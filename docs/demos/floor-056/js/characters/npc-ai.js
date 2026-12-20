@@ -87,6 +87,15 @@ function placeLabel(label,x,y,z,opacity){
   label.el.style.transform="translate("+p.x+"px,"+p.y+"px) translate(-50%,-100%)";
 }
 
+/* Gemini 二包：室內名牌過濾——玩家在室內只顯示同室內者，室外怪名牌不穿牆；
+   玩家在室外則隱藏室內 NPC 名牌。buildingAt 缺席時放行（降級）。 */
+function labelIndoorVisible(ax,az,ay){
+  if(typeof kernel.buildingAt!=="function")return true;
+  const pb=kernel.buildingAt(kernel.P.pos.x,kernel.P.pos.z,kernel.P.pos.y);
+  const ab=kernel.buildingAt(ax,az,ay);
+  if(pb)return ab===pb;
+  return !ab;
+}
 function updateLabels(){
   if(!kernel.P.started){
     kernel.npcs.forEach(n=>n.label.el.style.display="none");
@@ -95,14 +104,14 @@ function updateLabels(){
   }
   kernel.npcs.forEach(n=>{
     const d=Math.hypot(kernel.P.pos.x-n.pos.x,kernel.P.pos.z-n.pos.z);
-    if(d>21||(kernel.dialogue&&kernel.dialogue.npc===n)||(d>6&&kernel.lineBlocked(kernel.P.pos.x,kernel.P.pos.y+1.5,kernel.P.pos.z,
+    if(d>21||!labelIndoorVisible(n.pos.x,n.pos.z,n.pos.y)||(kernel.dialogue&&kernel.dialogue.npc===n)||(d>6&&kernel.lineBlocked(kernel.P.pos.x,kernel.P.pos.y+1.5,kernel.P.pos.z,
         n.pos.x,n.pos.y+1.3,n.pos.z,kernel.ACTOR_OCCLUDERS))){n.label.el.style.display="none";return}
     n.label.alert.textContent=kernel.dialogue&&kernel.dialogue.npc===n?"":"";
     placeLabel(n.label,n.pos.x,n.pos.y+n.labelY,n.pos.z,kernel.clamp((21-d)/5,0,1));
   });
   kernel.creatures.forEach(c=>{
     const d=Math.hypot(kernel.P.pos.x-c.pos.x,kernel.P.pos.z-c.pos.z);
-    if(c.deadT>0||d>34||Math.abs(kernel.P.pos.y-c.pos.y)>12||kernel.lineBlocked(kernel.P.pos.x,kernel.P.pos.y+1.4,kernel.P.pos.z,
+    if(c.deadT>0||d>34||!labelIndoorVisible(c.pos.x,c.pos.z,c.pos.y)||Math.abs(kernel.P.pos.y-c.pos.y)>12||kernel.lineBlocked(kernel.P.pos.x,kernel.P.pos.y+1.4,kernel.P.pos.z,
         c.pos.x,c.pos.y+1.0,c.pos.z)){c.label.el.style.display="none";return}
     c.label.alert.textContent=c.alert>=1?"!":c.alert>.18?"?":"";
     c.label.alert.classList.toggle("hot",c.alert>=1);
@@ -111,13 +120,19 @@ function updateLabels(){
       c.alert>.18?1:kernel.clamp((34-d)/7,0,1));
   });
   const ds=kernel.P.pos.distanceTo(kernel.snake.headPos);
-  if(kernel.snake.dead>0||ds>48)kernel.snake.label.el.style.display="none";
+  /* Gemini：村內安全區（牆內 WALL_R）隱藏 Geocrawler 名牌/血條；
+     距離近（<26m）、仇恨（alert>.18）或戰鬥中（attack/受擊）才顯示 */
+  const inVillage=Math.hypot(kernel.P.pos.x,kernel.P.pos.z)<(kernel.WALL_R||36);
+  const inCombat=!!kernel.snake.attack||kernel.snake.hitT>0;
+  const showSnake=kernel.snake.dead<=0&&ds<=48&&labelIndoorVisible(kernel.snake.headPos.x,kernel.snake.headPos.z,kernel.snake.headPos.y)&&
+    (inCombat||(!inVillage&&(ds<26||kernel.snake.alert>.18)));
+  if(!showSnake)kernel.snake.label.el.style.display="none";
   else{
     kernel.snake.label.alert.textContent=kernel.snake.alert>=1?"!":kernel.snake.alert>.18?"?":"";
     kernel.snake.label.alert.classList.toggle("hot",kernel.snake.alert>=1);
     kernel.snake.label.hp.style.transform="scaleX("+kernel.clamp(kernel.snake.hp/kernel.snake.max,0,1)+")";
     placeLabel(kernel.snake.label,kernel.snake.headPos.x,kernel.snake.headPos.y+2.2,kernel.snake.headPos.z,
-      kernel.clamp((48-ds)/9,0,1));
+      inCombat||kernel.snake.alert>=1?1:kernel.clamp((48-ds)/9,0,1));
   }
 }
 
@@ -129,6 +144,7 @@ export function register(context) {
   kernel.stopActor = stopActor;
   kernel.projectPoint = projectPoint;
   kernel.updateLabels = updateLabels;
+  kernel.labelIndoorVisible = labelIndoorVisible;
 }
 
 /** 依原單檔順序執行本模組的頂層敘述。 */

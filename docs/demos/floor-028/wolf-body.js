@@ -4,6 +4,7 @@
 // 每幀在 CPU 依腳掌落點、脊椎彎曲與頭頸姿勢變形；毛色、鞍紋、腹白、毛流與邊緣光在 onBeforeCompile 裡畫。
 // 單位公尺，區域座標 +Z 是鼻尖方向，原點在兩前後腳中間的地面。
 import * as THREE from 'three';
+import { createRigDriver } from './wolf-rig.js';
 
 const { smoothstep, clamp, lerp } = THREE.MathUtils;
 const PI = Math.PI;
@@ -352,7 +353,6 @@ function prepare(g) {
   return { leg, wLeg, wPaw, wNeck, wKnee, flexT };
 }
 
-// ---------------- 尾巴：環狀 loft，每幀重算中心線 ----------------
 const TAIL_RINGS = 20, TAIL_SIDES = 10;
 function tailGeometry(coat, tip) {
   const n = TAIL_RINGS * TAIL_SIDES, idx = [], colors = [];
@@ -395,7 +395,12 @@ const PALETTE = {
  * 建一隻狼。回傳 { group, eyeMat, update(w, dt, t, ctx) }。
  * group 由 wolves.js 放到世界座標（位置＝兩前後腳中間的地面、rotation.y＝朝向、首領 scale 1.3）。
  */
-export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) {
+/**
+ * @param {object} [o.model]  換用有骨架的外部模型：{ root（已縮放對齊本檔的狼身座標：腳在 y=0、頭朝 +z）, material,
+ *   restTips（模型四個腳掌著地點的靜止位置，鍵 LH／LF／RH／RF）, feet（步態用的四個腳位 [x, z]，順序同 legs）}。
+ *   程序化的身體、頭、尾與鏈甲照算但不畫，每幀的姿勢交給 wolf-rig.js 換算成骨頭變換（GPU 蒙皮）。
+ */
+export function createWolfBody({ leader = false, king = false, seed = 0, model = null } = {}) {
   const G = geometries(leader, king);
   const pal = king ? PALETTE.king : leader ? PALETTE.leader : PALETTE.wolf;
   const colors = {
@@ -422,10 +427,12 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
     group.add(m);
     return { mesh: m, w: G.prep.get(bind) };
   }
-  const bodyNear = skin(G.near), bodyFar = skin(G.far);
+  let bodyNear = null, bodyFar = null;
+  if (model) group.add(model.root);
+  else { bodyNear = skin(G.near); bodyFar = skin(G.far); }
   // 狼王的鏈甲：同一套蒙皮權重，跟著身體一起彎
   let armor = null;
-  if (king) {
+  if (king && !model) {
     const g = G.armor.clone();
     g.setAttribute('rest', G.armor.attributes.position);
     g.attributes.position.setUsage(THREE.DynamicDrawUsage); g.attributes.normal.setUsage(THREE.DynamicDrawUsage);
@@ -458,6 +465,7 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
   // 尾巴
   const tailGeo = tailGeometry(pal.coat, pal.tip);
   const tail = new THREE.Mesh(tailGeo, mats.tail); tail.castShadow = true; tail.frustumCulled = false; group.add(tail);
+  if (model) { neckPivot.visible = false; tail.visible = false; }   // 外部模型自帶頭與尾：程序化的照算但不畫
 
   // 接觸陰影
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 1.45).rotateX(-PI / 2),
@@ -467,8 +475,13 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
   // ---- 腳 ----
   const legs = [];
   for (const side of [-1, 1]) for (const end of [-1, 1]) {
-    legs.push({ side, end, beat: 0, wx: 0, wz: 0, fx: 0, fz: 0, lx: side * LEG_X, ly: 0, lz: end > 0 ? FRONT_Z : HIND_Z, lift: 0, stance: true, init: false });
+    legs.push({ side, end, beat: 0, wx: 0, wz: 0, fx: 0, fz: 0, lx: side * LEG_X, ly: 0, lz: end > 0 ? FRONT_Z : HIND_Z, lift: 0, stance: true, init: false,
+      x0: side * LEG_X, z0: end > 0 ? FRONT_Z : HIND_Z });       // x0／z0：這隻腳的靜止腳位（外部模型用它自己的腳位）
   }
+  if (model) legs.forEach((L, i) => { L.x0 = L.lx = model.feet[i][0]; L.z0 = L.lz = model.feet[i][1]; });
+  const rig = model ? createRigDriver(model.root, group, { restTips: model.restTips }) : null;
+  const tailDirs = Array.from({ length: TAIL_RINGS - 1 }, () => [0, 0, -1]);
+  const neckE = new THREE.Euler(), neckQ = new THREE.Quaternion(), headQ = new THREE.Quaternion();
   // legs 順序：[L hind, L front, R hind, R front]，與 prepare() 的 leg 索引一致
   const state = { armorFrame: 0, frame: 0, lastBody: null, travel: seed * 3, snap: 0, prevBite: 0, flexPhase: 0, look: 0, ready: false };
   const B = { y: 0, pitch: 0, roll: 0, flex: 0, x: 0, z: 0, neck: 0, cy: 0.86 };
@@ -499,6 +512,7 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
     const hx = Math.sin(w.heading), hz = Math.cos(w.heading);
     const rootX = w.x, rootZ = w.z, rootY = group.position.y;
     flash.value = Math.max(0, w.flash);
+    if (model && model.material.emissive) model.material.emissive.setRGB(0.55 * flash.value, 0.1 * flash.value, 0.06 * flash.value);   // 受擊閃紅
     // ---- 可見度與遠近細節 ----
     sphere.center.set(rootX, rootY + 0.8 * s, rootZ); sphere.radius = 1.2 * s;
     vp.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
@@ -507,8 +521,7 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
     const visible = frustum.intersectsSphere(sphere) && d2 < 260 * 260;
     const close = d2 < (king ? 45 * 45 : 18 * 18);
     if (visible || !state.ready) {           // 看不到時保留上一幀的模型（鳥瞰暫停時也有東西可看）
-      bodyNear.mesh.visible = close;
-      bodyFar.mesh.visible = !close;
+      if (bodyFar !== bodyNear) { bodyNear.mesh.visible = close; bodyFar.mesh.visible = !close; }
     }
 
     // ---- 姿勢參數 ----
@@ -539,6 +552,8 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
     B.z = 0.18 * snap + 0.06 * lunge - 0.08 * kbAmt * -kbLocalZ;
     B.x = 0;
     B.y += -0.17 * ov.crouch + 0.1 * ov.rear;
+    if (model) B.y -= 0.04 * smoothstep(speed, 1.5, 4);
+    if (model) B.y += 0.2 * ov.rear;                     // 模型身體較長（髖部在 z≈−0.76），人立時繞身體中心後仰會把髖部壓進地面：補回來   // 外部模型的腿在站姿幾乎打直：小跑以上把身體壓低一點，腿才搆得到鎖在地上的腳
     B.pitch += 0.1 * ov.crouch - 0.62 * ov.rear + ov.pitch;
     B.roll += ov.roll;
     // 倒地：側翻並貼地
@@ -554,7 +569,7 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
     const toLocal = (wx, wz) => { const dx = (wx - rootX) / s, dz = (wz - rootZ) / s; return [dx * cosH - dz * sinH, dx * sinH + dz * cosH]; };
     let fy = 0, hy = 0;
     legs.forEach((L, i) => {
-      const [rx, rz] = toWorld(L.side * LEG_X, L.end > 0 ? FRONT_Z : HIND_Z);
+      const [rx, rz] = toWorld(L.x0, L.z0);
       if (!L.init || !state.ready) { L.wx = L.fx = rx; L.wz = L.fz = rz; L.init = true; }
       if (fall > 0.3 || !visible || w.air > 0.05) {
         // 倒地或看不到：腳跟著身體，不鎖地
@@ -589,30 +604,30 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
       L.ly = (ctx.heightAt(L.wx, L.wz) - rootY) / s + L.lift + (L.end > 0 ? 0.42 * ov.rear : 0);
       if (w.air > 0.05) L.ly = 0.1 + (L.end > 0 ? 0.08 : 0.02);
       if (L.end > 0 && ov.rear > 0) L.lz += 0.12 * ov.rear;
+      if (model && L.end < 0 && ov.rear > 0) L.lz += 0.26 * ov.rear;   // 模型人立時髖部往前移約 0.26：後腳跟著收到身體下面
       if (L.end > 0) fy += L.ly * 0.5; else hy += L.ly * 0.5;
     });
     state.ready = true;
     // 身體依前後腳高度貼合坡面
     B.y += (fy + hy) * 0.5 * (1 - fall);
-    B.pitch += -Math.atan2(fy - hy, FRONT_Z - HIND_Z) * (1 - fall);
+    B.pitch += -Math.atan2(fy - hy, legs[1].z0 - legs[0].z0) * (1 - fall);   // 前後腳距（外部模型用它自己的腳位）
     // 趴下：前腳往前伸、後腳收在身下
     const lieF = lie;
 
     // ---- 變形身體 ----
-    const body = !visible ? null : bodyNear.mesh.visible ? bodyNear : bodyFar;
+    const pawB = legs.map((L) => {
+      // 倒地時腳掌位置＝身體帶著走＋踢腿
+      bodyPoint(L.x0, PAW_Y + 0.25, L.z0, P3);
+      const kick = fall > 0 ? Math.sin(t * 13 + L.side + L.end * 2) * 0.12 * fall : 0;
+      const bx = P3[0] + L.side * 0.25 * fall, by = P3[1] - 0.25 + kick, bz = P3[2] + kick * L.end;
+      const lzLie = L.lz + (L.end > 0 ? 0.22 : 0.06) * lieF;
+      return [lerp(L.lx, bx, fall), lerp(L.ly, by, fall), lerp(lzLie, bz, fall), L.lift];
+    });
+    const body = !visible || !bodyNear ? null : bodyNear.mesh.visible ? bodyNear : bodyFar;
     const deform = (body, every) => {
       const g = body.mesh.geometry, rest = g.attributes.rest, out = g.attributes.position;
       const { leg, wLeg, wPaw, wNeck, wKnee } = body.w;
       const neckA = B.neck;
-      const pawB = legs.map((L) => {
-        // 倒地時腳掌位置＝身體帶著走＋踢腿
-        const restZ = L.end > 0 ? FRONT_Z : HIND_Z;
-        bodyPoint(L.side * LEG_X, PAW_Y + 0.25, restZ, P3);
-        const kick = fall > 0 ? Math.sin(t * 13 + L.side + L.end * 2) * 0.12 * fall : 0;
-        const bx = P3[0] + L.side * 0.25 * fall, by = P3[1] - 0.25 + kick, bz = P3[2] + kick * L.end;
-        const lzLie = L.lz + (L.end > 0 ? 0.22 : 0.06) * lieF;
-        return [lerp(L.lx, bx, fall), lerp(L.ly, by, fall), lerp(lzLie, bz, fall), L.lift];
-      });
       // 內聯的 bodyPoint（逐頂點，直接讀寫陣列）
       const R = rest.array, O = out.array, flexT = body.w.flexT, cy = B.cy;
       const cr = Math.cos(B.roll), sr = Math.sin(B.roll), by = B.cy + B.y;
@@ -686,7 +701,8 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
         const bend = -0.55 - B.pitch + raise * (1 - f * 0.6) - 0.5 * f * (1 - run) * (1 - hunt); // 自然下垂、尾端微捲
         const ax = Math.sin(sway), ay = Math.cos(sway) * Math.sin(bend), az = -Math.cos(sway) * Math.cos(bend);
         const len = 0.032;
-        if (k > 0) { x += ax * len; y += ay * len; z += az * len; }
+        if (k > 0) { x += ax * len; y += ay * len; z += az * len; const d = tailDirs[k - 1]; d[0] = ax; d[1] = ay; d[2] = az; }
+        if (model) continue;
         const r = (0.035 + 0.06 * Math.sin(PI * Math.pow(f, 0.55))) * (1 - 0.8 * smoothstep(f, 0.72, 1)) * (k === TAIL_RINGS - 1 ? 0.3 : 1) * (king ? 1.35 : 1);
         // 環的局部座標：垂直於尾巴走向
         let sx = -az, sz = ax; const sl = Math.hypot(sx, sz) || 1; sx /= sl; sz /= sl;
@@ -696,15 +712,29 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
           attr.setXYZ(n++, x + r * (cu * sx + su * ux), y + r * su * uy, z + r * (cu * sz + su * uz));
         }
       }
-      attr.needsUpdate = true;
-      tailGeo.computeVertexNormals();
-      tailGeo.computeBoundingSphere();
+      if (!model) {
+        attr.needsUpdate = true;
+        tailGeo.computeVertexNormals();
+        tailGeo.computeBoundingSphere();
+      }
+    }
+    // ---- 外部模型：把上面算好的姿勢交給骨架 ----
+    if (rig && (visible || !state.rigReady)) {
+      state.rigReady = true;
+      // 狼王的頸部本來就壓低 0.14（程序化頭的造型），模型的靜止姿勢已經是自己的頭位，扣掉這個基準
+      neckE.set(B.pitch + B.flex + B.neck + (king ? 0.14 : 0), 0, B.roll, 'ZXY');
+      neckQ.setFromEuler(neckE);
+      headQ.setFromEuler(headJoint.rotation);
+      rig.update({ B, bodyPoint, pawB, neckQ, headQ, jawX: jaw.rotation.x, tailDirs });
     }
     blob.position.set(0, (fy + hy) * 0.5 + 0.02, -0.04);
     blob.material.opacity = 0.9 - 0.4 * fall;
     blob.scale.set(1 + fall * 0.8, 1, 1);
   }
 
-  return { group, eyeMat, update, armor: armor && armor.mesh };
+  // 頭部的世界座標（Boss 名牌掛在這裡）：有骨架的模型取 head 骨頭，程序化狼取頭部樞紐
+  const headNode = rig ? rig.bones.head : headJoint;
+  function headWorld(out) { headNode.updateWorldMatrix(true, false); return headNode.getWorldPosition(out); }
+  return { group, eyeMat, update, headWorld, armor: armor && armor.mesh };
 }
 const NO_POSE = { crouch: 0, rear: 0, pitch: 0, roll: 0, neck: 0, head: 0, jaw: 0, lock: 0, tail: 0, tailSwing: 0 };

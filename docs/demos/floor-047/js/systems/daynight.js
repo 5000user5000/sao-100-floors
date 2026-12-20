@@ -17,34 +17,17 @@ function toggleNight(){
 }
 
 function applyDayNight(){
-  const a=kernel.nightT<.5?DAY:DUSK, b=kernel.nightT<.5?DUSK:NIGHT, f=kernel.nightT<.5?kernel.nightT*2:(kernel.nightT-.5)*2;
-  const e=f*f*(3-2*f);
-  kernel.skyUni.uTop.value.copy(a.top).lerp(b.top,e);
-  kernel.skyUni.uMid.value.copy(a.mid).lerp(b.mid,e);
-  kernel.skyUni.uBot.value.copy(a.bot).lerp(b.bot,e);
-  kernel.skyUni.uSunDir.value.copy(a.sunDir).lerp(b.sunDir,e).normalize();
-  kernel.skyUni.uSunCol.value.copy(a.sun).lerp(b.sun,e);
-  kernel.skyUni.uNight.value=kernel.sstep(.55,.95,kernel.nightT);
-  kernel.scene.fog.color.copy(a.fog).lerp(b.fog,e);
-  kernel.scene.fog.near=kernel.lerp(90,55,kernel.nightT);kernel.scene.fog.far=kernel.lerp(340,240,kernel.nightT);
-  kernel.sun.color.copy(a.sun).lerp(b.sun,e);
-  kernel.sun.intensity=kernel.lerp(a.sunI,b.sunI,e);
-  kernel.hemi.intensity=kernel.lerp(a.hemiI,b.hemiI,e);
-  kernel.renderer.toneMappingExposure=kernel.lerp(a.exp,b.exp,e);
-  if("environmentIntensity" in kernel.scene)kernel.scene.environmentIntensity=kernel.lerp(a.env,b.env,e);
+  // 天空/光照/霧/時鐘由共用天空系統接管（sky-system.js + sky-preset.js），
+  // 本函數只保留本層夜間氛圍物件（窗光、路燈、螢火蟲、花粉）。
+  if(kernel.SkySystem)kernel.SkySystem.frame();
   const n=kernel.sstep(.35,.85,kernel.nightT);
   kernel.MAT.win.emissiveIntensity=n*1.25;
-  kernel.MAT.lamp.emissiveIntensity=.12+n*2.4;
+  kernel.MAT.lamp.emissiveIntensity=kernel.lampOverride===0?0.02:(.12+n*2.4); /* 路燈開關 */
   kernel.MAT.stain.emissiveIntensity=.34+n*.9;
   if(kernel.anim.rose)kernel.anim.rose.material.emissiveIntensity=.4+n*1.1;
   if(kernel.anim.fireflies)kernel.anim.fireflies.pts.material.opacity=n*.95;
   if(kernel.anim.pollen)kernel.anim.pollen.pts.material.opacity=(1-n)*.75;
-  kernel.cloudMesh.material.opacity=.94-n*.45;
-  kernel.cloudMesh.material.emissiveIntensity=.22-n*.16;
-  for(const L of kernel.nightLights)L.intensity=n*14;
-  const hrs=kernel.lerp(10.4,21.3,kernel.nightT);
-  const hh=Math.floor(hrs),mm=Math.floor((hrs-hh)*60);
-  kernel.$("clock").textContent=(hh<12?"AM ":"PM ")+((hh+11)%12+1)+":"+String(mm).padStart(2,"0");
+  for(const L of kernel.nightLights)L.intensity=kernel.lampOverride===0?0:n*14;
 }
 
 /** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */
@@ -63,8 +46,8 @@ export async function init(context) {
 kernel.nightT = 0;
 kernel.nightTarget = 0;
 
-DAY = {top:new kernel.THREE.Color(0x2f6fb8),mid:new kernel.THREE.Color(0x8ec3e8),bot:new kernel.THREE.Color(0xf2ddc0),
-  fog:new kernel.THREE.Color(0xcfe4ee),sun:new kernel.THREE.Color(0xfff0d4),sunI:2.9,hemiI:.55,exp:1.12,
+DAY = {top:new kernel.THREE.Color(0x2e86de),mid:new kernel.THREE.Color(0x8ec3e8),bot:new kernel.THREE.Color(0xf2ddc0),
+  fog:new kernel.THREE.Color(0xd8ecff),sun:new kernel.THREE.Color(0xfff0d4),sunI:2.9,hemiI:.55,exp:1.10,
   sunDir:new kernel.V3(.55,.62,.35).normalize(),env:.5};
 
 DUSK = {top:new kernel.THREE.Color(0x3a4a7d),mid:new kernel.THREE.Color(0xd97a6a),bot:new kernel.THREE.Color(0xf2b06a),

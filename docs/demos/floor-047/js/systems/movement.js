@@ -2,12 +2,13 @@
  * 第 47 層 回憶之丘與繁花之城 — 玩家更新
  * 職責：移動、跳躍、空中衝刺、戰鬥
  * 來源：原單檔 index.html 第 5231–5232 行（逐字保留，只改模組邊界）
- * 依賴（kernel 共享）：Snd, V3, angLerp, anim, attackPose, burst, cam, camera, choiceEl, clamp, colliderNear, damp, dlgState, groundH, joyVec, keys, lerp, monsters, npcs, player, poseChar, reduced, resolveCollisions, skyUni, started, sun, swordBase, swordHit, swordTip, touchSprint, updateHUD
+ * 依賴（kernel 共享）：ExpansionLogic, Snd, V3, angLerp, anim, attackPose, burst, cam, camera, choiceEl, clamp, colliderNear, damp, dlgState, groundH, joyVec, keys, lerp, monsters, npcs, player, poseChar, reduced, resolveCollisions, skyUni, started, sun, swordBase, swordHit, swordTip, touchSprint, updateHUD
  * 匯出（kernel 共享）：updatePlayer
  */
 
 let kernel;
 let stepAcc;
+const _dyn=[],_dynPool=[];let _wish,_tip,_base,_trailPool,_trailI=0; /* 每幀重用：dyn 陣列/物件、wish 與劍氣軌跡暫存 V3 */
 
 
 function updatePlayer(t,dt){
@@ -18,7 +19,7 @@ function updatePlayer(t,dt){
   if(p.grounded&&p.stamina<100){p.stamina=Math.min(100,p.stamina+38*dt);
     if((t*8|0)!==((t-dt)*8|0))kernel.updateHUD()}
   let ix=0,iz=0;
-  if(kernel.started&&!kernel.dlgState&&!kernel.choiceEl&&!p.sitting){
+  if(kernel.started&&!kernel.dlgState&&!kernel.choiceEl&&!kernel.loreOpen&&!kernel.exploreOpen&&!p.sitting){
     if(kernel.keys.KeyW||kernel.keys.ArrowUp)iz+=1;
     if(kernel.keys.KeyS||kernel.keys.ArrowDown)iz-=1;
     if(kernel.keys.KeyA||kernel.keys.ArrowLeft)ix-=1;
@@ -30,7 +31,7 @@ function updatePlayer(t,dt){
   p.sprint=!!(kernel.keys.ShiftLeft||kernel.keys.ShiftRight||kernel.touchSprint||(kernel.joyVec.m||0)>=.92);
   const f={x:-Math.sin(kernel.cam.yaw),z:-Math.cos(kernel.cam.yaw)};
   const r={x:-f.z,z:f.x};
-  const wish=new kernel.V3(f.x*iz+r.x*ix,0,f.z*iz+r.z*ix);
+  const wish=(_wish||(_wish=new kernel.V3())).set(f.x*iz+r.x*ix,0,f.z*iz+r.z*ix);
   const maxSp=(p.sprint?9.2:4.6)*(p.slowT>0?.45:1)*(p.atk?.22:1);
   const accel=p.grounded?11:3.2;
   if(p.dashT>0){p.dashT=Math.max(0,p.dashT-dt);
@@ -45,11 +46,15 @@ function updatePlayer(t,dt){
     p.yaw=kernel.angLerp(p.yaw,desired,1-Math.exp(-13*dt));
   }
   p.pos.x+=p.vel.x*dt;p.pos.z+=p.vel.z*dt;
-  const dyn=[...kernel.npcs.filter(n=>!n.sitting).map(n=>({x:n.pos.x,z:n.pos.z,r:.34})),
-             ...kernel.monsters.filter(m=>m.dead<=0).map(m=>({x:m.pos.x,z:m.pos.z,r:.8*m.scale}))];
-  if(!p.sitting)kernel.resolveCollisions(p.pos,.38,dyn);
-  const gy=kernel.groundH(p.pos.x,p.pos.z);
-  if(!p.grounded||p.y>gy+.02){
+  _dyn.length=0;let _di=0;
+  for(const n of kernel.npcs){if(n.sitting)continue;
+    const e=_dynPool[_di]||(_dynPool[_di]={x:0,z:0,r:.34});_di++;e.x=n.pos.x;e.z=n.pos.z;e.r=.34;_dyn.push(e)}
+  for(const m of kernel.monsters){if(m.dead>0)continue;
+    const e=_dynPool[_di]||(_dynPool[_di]={x:0,z:0,r:0});_di++;e.x=m.pos.x;e.z=m.pos.z;e.r=.8*m.scale;_dyn.push(e)}
+  if(!p.sitting)kernel.resolveCollisions(p.pos,.38,_dyn,p.y);
+  const gy=kernel.floorSupport?kernel.floorSupport(p.pos.x,p.pos.z,p.y):kernel.groundH(p.pos.x,p.pos.z); /* 樓梯/樓板支撐 */
+  if(p.grounded&&gy>=p.y-.55&&gy<=p.y+.62){p.y=gy;p.vy=0} /* 上下樓梯貼合斜面 */
+  else if(!p.grounded||p.y>gy+.02){
     if(!(p.dashT>0))p.vy-=21*dt;p.y+=p.vy*dt;
     if(p.y<=gy){p.y=gy;p.vy=0;p.grounded=true;p.jumps=0;p.dashT=0;
       kernel.burst(p.pos.x,gy+.15,p.pos.z,10,0xd8e8c8,1.6,.55,-2,.6);kernel.Snd.step(true)}
@@ -88,9 +93,11 @@ function updatePlayer(t,dt){
   // 劍光拖尾
   const tr=kernel.anim.trail;
   p.ch.root.updateMatrixWorld(true);
-  const tip=new kernel.V3(),base=new kernel.V3();
+  const tip=_tip||(_tip=new kernel.V3()),base=_base||(_base=new kernel.V3());
   kernel.swordTip.getWorldPosition(tip);kernel.swordBase.getWorldPosition(base);
-  tr.hist.push([tip,base]);
+  if(!_trailPool||_trailPool.length!==tr.N)_trailPool=Array.from({length:tr.N},()=>[new kernel.V3(),new kernel.V3()]);
+  const _pair=_trailPool[_trailI++%tr.N];_pair[0].copy(tip);_pair[1].copy(base); /* 環狀重用軌跡點，不每幀 new V3 */
+  tr.hist.push(_pair);
   while(tr.hist.length>tr.N)tr.hist.shift();
   const tp=tr.m.geometry.attributes.position;
   for(let i=0;i<tr.N;i++){
@@ -104,7 +111,8 @@ function updatePlayer(t,dt){
   if(p.atk&&Math.random()<.75)kernel.burst(tip.x,tip.y,tip.z,2,p.atk===3?0xffc94d:0x8ad4e8,.7,.55,0);
   // 相機
   const targetFov=p.dashT>0?68:p.sprint&&p.speed>6?63:p.atk===3?58:55;
-  kernel.camera.fov=kernel.damp(kernel.camera.fov,targetFov,5,dt);kernel.camera.updateProjectionMatrix();
+  const _nf=kernel.damp(kernel.camera.fov,targetFov,5,dt);
+  if(Math.abs(_nf-kernel.camera.fov)>1e-4){kernel.camera.fov=_nf;kernel.camera.updateProjectionMatrix()} /* fov 未變不重算投影 */
   kernel.cam.shake=Math.max(0,kernel.cam.shake-dt*1.5);
   let cx,cy,cz,lx,ly,lz;
   if(kernel.cam.scenic){
@@ -114,11 +122,15 @@ function updatePlayer(t,dt){
     kernel.camera.position.set(cx,cy,cz);kernel.camera.lookAt(lx,ly,lz);
   }else{
     if(!kernel.started)kernel.cam.yaw=Math.sin(t*.11)*.55;
-    const d=kernel.cam.dist*(innerWidth<640?.86:1);
+    const inside=kernel.playerInside;
+    const smallIn=inside&&(inside.w*inside.d<=85); // 花坊等小室內
+    const d=smallIn?kernel.ExpansionLogic.SMALL_INTERIOR_CAM_DIST /* 小室內相機 dist 固定 2.1m，斜樑近距淡出配合 */
+      :Math.min(kernel.cam.dist*(innerWidth<640?.86:1),inside?4.4:99);
+    const effPitch=inside?Math.max(kernel.cam.pitch,.12):kernel.cam.pitch; /* 室內俯仰下限 */
     const px=p.pos.x,py=p.y+1.72,pz=p.pos.z;
-    cx=px+Math.sin(kernel.cam.yaw)*Math.cos(kernel.cam.pitch)*d;
-    cz=pz+Math.cos(kernel.cam.yaw)*Math.cos(kernel.cam.pitch)*d;
-    cy=py+Math.sin(kernel.cam.pitch)*d;
+    cx=px+Math.sin(kernel.cam.yaw)*Math.cos(effPitch)*d;
+    cz=pz+Math.cos(kernel.cam.yaw)*Math.cos(effPitch)*d;
+    cy=py+Math.sin(effPitch)*d;
     { // 相機碰撞：沿視線檢查碰撞體，拉近避免穿樹穿牆
       let maxT=1;
       for(let i=2;i<=14;i++){const tt=i/14;
@@ -133,7 +145,7 @@ function updatePlayer(t,dt){
       }
       if(maxT<1){cx=kernel.lerp(px,cx,maxT);cz=kernel.lerp(pz,cz,maxT);cy=kernel.lerp(py+ .4,cy,maxT)}
     }
-    const minY=kernel.groundH(cx,cz)+.65;
+    const minY=Math.max(kernel.groundH(cx,cz)+.65,inside?p.y+.95:0);
     if(cy<minY)cy=minY;
     kernel.camera.position.x=kernel.damp(kernel.camera.position.x,cx,kernel.started?14:3,dt);
     kernel.camera.position.y=kernel.damp(kernel.camera.position.y,cy,kernel.started?11:3,dt);

@@ -36,7 +36,7 @@ export function createPacks(scene, { heightAt }) {
       scene.add(mesh.group);
       wolves.push(w);
     }
-    return { ...cfg, wolves, mode: 'rest', lowTimer: 0, searchA: 0, aggro: 0 };
+    return { ...cfg, wolves, mode: 'rest', lowTimer: 0, searchA: 0, aggro: 0, calmT: 0 };
   });
   let packsHuntAnnounced = false;
   const alive = (w) => w.active && !w.dead;
@@ -91,6 +91,7 @@ export function createPacks(scene, { heightAt }) {
     const events = [];
     const level = scentLevel(ctx.scent);
     const [px, pz] = ctx.player;
+    const sightM = ctx.sightM ?? CHOSEN.wolfSightM;   // 夜裡會縮短（main.js 依塔鐘與月光傳入）
     const [fx, fz] = windFromVector(ctx.wind);
 
     // --- 重生（README §5：血狼 180 秒、首領 600 秒，回到巢穴） ---
@@ -110,24 +111,30 @@ export function createPacks(scene, { heightAt }) {
       if (!pack.wolves.some(alive)) { pack.mode = 'rest'; continue; }
       const c = centroid(pack);
       const chasing = pack.mode === 'track' || pack.mode === 'hunt';
+      pack.calmT = Math.max(0, pack.calmT - ctx.dt);
       if (!ctx.playerActive) { if (chasing) pack.mode = 'return'; pack.aggro = 0; continue; }
+      // 試玩回饋（2026-12）：城牆外一段安全距離內狼群不追；追丟或被甩回城後，這群狼要休息一陣子才會再循跡
+      if (ctx.safe) {
+        if (chasing || pack.mode === 'surge') { pack.mode = 'return'; pack.calmT = CHOSEN.packCalmS; if (chasing) events.push({ type: 'safe', pack }); }
+        pack.aggro = 0; pack.lowTimer = 0; continue;
+      }
       if (pack.aggro > 0) pack.aggro = Math.max(0, pack.aggro - ctx.dt / CHOSEN.aggroS);
-      if (!chasing && shouldStartTracking(ctx.scent, ctx.player, c, ctx.wind)) {
+      if (!chasing && (pack.calmT <= 0 || pack.aggro > 0) && shouldStartTracking(ctx.scent, ctx.player, c, ctx.wind)) {
         pack.mode = level === 2 ? 'hunt' : 'track'; pack.lowTimer = 0;
         events.push({ type: 'track', pack });
         pack.wolves.forEach((w) => { if (alive(w)) w.howl = w.leader ? 1.6 : 0; });
       } else if (chasing) {
         if (ctx.scent < DESIGN.trackThreshold && pack.aggro <= 0) {
           pack.lowTimer += ctx.dt;
-          if (pack.lowTimer >= DESIGN.loseTrackS) { pack.mode = 'return'; pack.lowTimer = 0; events.push({ type: 'lost', pack }); }
+          if (pack.lowTimer >= DESIGN.loseTrackS) { pack.mode = 'return'; pack.lowTimer = 0; pack.calmT = CHOSEN.packCalmS; events.push({ type: 'lost', pack }); }
         } else {
           pack.lowTimer = 0;
           if (level === 2 && pack.mode === 'track') pack.mode = 'hunt';
           if (level < 2 && pack.mode === 'hunt') pack.mode = 'track';
         }
-      } else if (ctx.surge && pack.mode !== 'surge') {
-        pack.mode = 'surge'; events.push({ type: 'surge', pack });
-      } else if (!ctx.surge && pack.mode === 'surge') {
+      } else if (ctx.surge && pack.mode !== 'surge' && pack.calmT <= 0 && Math.hypot(px - pack.den[0], pz - pack.den[1]) <= CHOSEN.surgeRangeM) {
+        pack.mode = 'surge'; events.push({ type: 'surge', pack });   // 出巢潮只找巢附近（surgeRangeM 內）的人
+      } else if (pack.mode === 'surge' && (!ctx.surge || Math.hypot(px - pack.den[0], pz - pack.den[1]) > CHOSEN.surgeRangeM + 30)) {
         pack.mode = 'return';
       }
       // 雨停出巢潮：+50% 的兩隻出巢
@@ -176,7 +183,7 @@ export function createPacks(scene, { heightAt }) {
           w.stagger -= ctx.dt;
         } else if (chasing) {
           const spd = pack.mode === 'hunt' ? CHOSEN.wolfHuntSpeed : CHOSEN.wolfTrackSpeed;
-          if (dP < CHOSEN.wolfSightM) {                    // 近距離目視：散開成一圈圍住玩家
+          if (dP < sightM) {                    // 近距離目視：散開成一圈圍住玩家
             const ra = w.ringA + ctx.t * 0.12;
             tx = px + Math.cos(ra) * 1.5; tz = pz + Math.sin(ra) * 1.5; want = dP < 2.4 ? 1.6 : spd;
             // 撲咬：前搖 0.35 秒，結束時還在範圍內才咬中
@@ -197,7 +204,7 @@ export function createPacks(scene, { heightAt }) {
           } else if (pack.aggro > 0) {                     // 被攻擊卻沒有嗅跡：直接朝玩家去
             tx = px; tz = pz; want = spd;
           } else { sniff = 1; want = 1.2; tx = w.x + Math.cos(ctx.t + w.seed) * 3; tz = w.z + Math.sin(ctx.t + w.seed) * 3; }
-          if (want > 3 && dP > CHOSEN.wolfSightM) sniff = 0.55;
+          if (want > 3 && dP > sightM) sniff = 0.55;
           w.lie = Math.max(0, w.lie - ctx.dt * 2.5);
         } else if (pack.mode === 'surge') {
           w.wanderT -= ctx.dt;

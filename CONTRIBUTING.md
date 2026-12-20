@@ -1,5 +1,7 @@
 # 🤝 貢獻指南（Contributing Guide）
 
+> AI 開發樓層前先查 [共用系統接入索引](systems/integration/README.md)。新增共用系統時同步登記適用條件、來源與驗法。
+
 歡迎加入 **SAO 100 Floors**！無論你是寫劇本的、畫地圖的、設計 Boss 機制的、寫音樂的、懂 AI Prompt 工程的，還是單純熱愛艾恩葛朗特、想為某一層添磚加瓦的玩家，這裡都有你的位置。
 
 *English contributors are also warmly welcome! You can submit PRs in English or bilingual format.*
@@ -30,6 +32,7 @@
 不想管一整層也沒關係！你可以只做你最擅長的事：
 - 給某層寫一個支線任務或隱藏事件
 - 設計一名有血有肉的 NPC（例如 37 層的古怪武器鑑定師）
+- 製作或更新生物、怪物與 Boss。先搜[生物素材庫](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/)，再按[製作指南草案](systems/creatures/guides/CREATURE_CREATION_GUIDE.md)選擇模型、動作或行為。既有作品可參考[遷移範例](systems/creatures/guides/MIGRATION_GUIDE.md)。
 - 設計一套劍技動作拆解與前後搖數值
 - 幫某層補完 `environment.yaml`（氣溫、風速、氣味、地面材質觸感、聲景）
 - 寫一首城鎮或迷宮的原創配樂 / 編曲規格
@@ -47,6 +50,8 @@
 
 ## ✅ 提交 Pull Request 前的檢查清單
 
+涉及生物素材時，可依[投稿指南](systems/creatures/guides/SUBMISSION_GUIDE.md)附上[交件單](systems/creatures/guides/templates/HANDOFF.md)。請列出舊版或新增 ID、作品來源、權利狀態、實測範圍與仍缺的項目。這套分級供試行，不取代既有物種校驗。
+
 1. **命名規範**：
    - 樓層資料夾統一使用三位數編號：`floors/floor-001/` ～ `floors/floor-100/`。
    - 檔名使用小寫英文與連字號（kebab-case），例如 `boss.md`、`environment.yaml`、`quest-midnight-bell.md`。
@@ -62,6 +67,7 @@
    ```bash
    python scripts/validate_floors.py
    ```
+7. **登記共用系統**：新增或修改跨層共用功能時，在同一個 PR 更新 [接入索引](systems/integration/README.md#新增或更新共用系統) 的適用條件、來源、接法及驗法，並執行 `python scripts/validate_integration.py`。CI 自動查漏涵蓋 `docs/shared/` 的 JS、MJS、TS、CSS（展示與測試入口的例外見指引）。資料、資產、規格及其他路徑的共用程式由貢獻者登記、審查者核對。
 
 ---
 
@@ -89,6 +95,21 @@
 - **Tier 2（相容擴寫、支線、NPC 串門）**：`@原作者 / 層主` Review；7 天無回覆且不破壞原意時可由 2 位維護者批准合併。
 - **Tier 3（核心改寫）**：預設尊重原作者否決權，除非違反世界觀底線、原作者失聯超 30 天並經社群 RFC 投票，或改以 `rumors/`（酒館傳聞異聞錄）平行收錄。
 - **Tier 4（憲章／路線圖大改）**：於 `rfcs/` 公開討論 72 小時並獲社群共識。
+
+---
+
+## 🔍 PR 審查與合併沿用標準（維護者與協作者共同準則）
+
+為了讓每一份審查**有據可依、對所有人一視同仁，同時不因繁文縟節消耗創作者熱情**，本專案統一沿用以下四項合併準則：
+
+1. **工程與合規紅線不破例、不代改**：
+   - 凡涉及 CI 失敗或客觀工程紅線（如 `validate_demos.py` 圖片 ≤ 500 KB／`.glb` ≤ 3 MB 限制、禁止複製共用引擎模組、無效參數呼叫），維護者**不破例放行，也不越權代改作者的創作或資產檔**，一律清楚指出超標檔案與調整方式，待作者更新轉綠後優先合併。
+2. **法務授權與 AI 聲明必由作者本人確認**：
+   - PR 範本中的「🤖 AI 協作聲明」、「⚖️ 設定修改級別」與「✅ 提交前檢查清單」（世界觀憲章、非營利原創無侵權、CC BY-SA 4.0 / MIT 授權、本地驗證）涉及法律授權與人工審校責任，**維護者絕不代勾**，統一請作者編輯 PR 內文完成勾選。
+3. **不以純文書筆誤反覆卡關**：
+   - 當作者已完成實質審查、所需 RFC 共識、CI 綠燈與上述授權勾選，**僅餘不影響程式碼與法務原意的純格式／文書筆誤**（例如轉為 Ready 後標題仍殘留 `[Draft]` 前綴）時，維護者可直接協助修整標題／格式並公開說明後合併，避免為小細節反覆打回貢獻者。
+4. **合併後輕量銜接與非阻擋建議**：
+   - 技術改良（如防護性寫法、效能再優化）明確區分為「**非阻擋建議**」，不卡住已達標 PR；若多個獨立 PR 合併後出現跨模組銜接小問題或 CI 漏接測試，由維護者另開小修補上並 `@原作者` 知會，不回頭指責貢獻者。
 
 ---
 

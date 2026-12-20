@@ -1,0 +1,383 @@
+# 第 072 層道具目錄（v0.3）
+# 格式對照 floor-007/items/items.yaml 慣例；LA 完整規格見 item-la-truth-lens.md
+# 標示：provisional = 推論可調（價格與數值皆為暫定，待社群平衡討論）
+# 數值依據：systems/progression-curve.yaml Act VII（F061–F075）：玩家 Lv.78–96、
+#   旅館 3,200–6,500 Col/夜、金屬階梯 結晶龍鋼/星塵合金、
+#   關鍵素材 水晶龍結晶錠/極寒玄鐵/骸骨重甲片、結晶 特級回復/極限解毒
+# 紅線：max_weapon_tier_leap 1（支線/掉落裝備不超過 Act VII 鍛造階梯一階）；無魔法，純物理/劍技
+# 來源分層：地名 Ozmalt/Agarla 為原作正典；密碼/解析主題為官方解謎活動非正典借用；
+#   以下道具本體皆為本計畫原創（source_layer: original），Act VII 素材名依本計畫 progression-curve
+floor: 72
+version: "0.3"
+strata_act: 7
+power_cap: "裝備與 LA 不超過 Act VII 裝備階梯一階；LA 不提供戰鬥數值加成"
+ai_assisted: true
+human_curator: "@xela0227"
+items:
+  # ── 解析工具（本層主題核心：情報即力量）──
+  - id: "tool_inscription_rubbing_kit"
+    name_zh: "銘文拓印紙組"
+    name_en: "Inscription Rubbing Kit"
+    type: "analysis_tool"
+    rarity: "Common"
+    effect: "對銘文點使用，取得該銘文的拓本（情報登記用）；拓印時不能戰鬥，需隊友掩護"
+    source: "解析工坊區商店（analyst-workshop-district）；主線第一幕賽勒斯發放一組"
+    price_col: 450            # provisional
+    tradable: true
+    source_layer: "original"
+  - id: "tool_symbol_reference_basic"
+    name_zh: "符號對照表（基礎版）"
+    name_en: "Symbol Reference Table (Basic)"
+    type: "analysis_tool"
+    rarity: "Common"
+    effect: "主街區路標與價格牌符號顯示譯文（需先完成主線第一幕 flag_f072_symbol_ring_learned）"
+    source: "檔案館（analysts-archive）賽勒斯處領取／購買"
+    price_col: 800            # provisional；情報登記後檔案館價格下降（主線旗標連動）
+    tradable: true
+    source_layer: "original"
+  - id: "tool_symbol_reference_annotated"
+    name_zh: "符號對照表（註解版）"
+    name_en: "Symbol Reference Table (Annotated)"
+    type: "analysis_tool"
+    rarity: "Rare"
+    effect: "基礎版全部功能＋野外殘銘的已破解註解；Boss 房序列提示多標示一格（provisional）"
+    source: "檔案館以符號情報登記兌換（flag_f072_gatekeeper_intel_registered 後）；不可直接購買"
+    price_col: 0
+    tradable: false
+    source_layer: "original"
+  - id: "tool_timing_chart_scroll"
+    name_zh: "符號環時序表卷軸"
+    name_en: "Symbol Ring Timing Chart"
+    type: "analysis_tool"
+    rarity: "Uncommon"
+    effect: "標示機關橋開合與迷宮塔門的當日符號時序窗口；每日符號環晨間位置更新後失效，須重新購買或自行觀察記錄"
+    source: "情報交易所（intel-exchange）薇拉販售（付費買時間；自行觀察符號環免費）"
+    price_col: 1200           # provisional；薇拉報價比同行貴一成（人物卡既有設定）
+    tradable: true
+    source_layer: "original"
+  - id: "tool_intel_scroll_verified"
+    name_zh: "情報卷軸（驗證標示版）"
+    name_en: "Intel Scroll (Verified)"
+    type: "analysis_tool"
+    rarity: "Uncommon"
+    effect: "購買的情報附可信度標示與對照來源；未解鎖驗證服務時買到的情報無此標示，可能混入假格"
+    source: "情報交易所薇拉；需 flag_f072_vera_verification_unlocked（支線二完成）"
+    price_col: 1500           # provisional；驗證服務使價格貴一成（支線二既有設定），分支 B 更高
+    tradable: true
+    source_layer: "original"
+  - id: "tool_surveyor_kit"
+    name_zh: "測繪工具組"
+    name_en: "Surveyor's Kit"
+    type: "analysis_tool"
+    rarity: "Rare"
+    effect: "野外移動時自動記錄走過的路線（地圖迷霧揭露速度提升，provisional）；生活技素材"
+    source: "支線三《測繪者的遺失地圖》獎勵（quest-f072-side-lost-map 既有獎勵登記）"
+    price_col: 0
+    tradable: false
+    source_layer: "original"
+  - id: "tool_brass_magnifier"
+    name_zh: "黃銅放大鏡"
+    name_en: "Brass Magnifier"
+    type: "analysis_tool"
+    rarity: "Common"
+    effect: "讀取細小銘文與價格牌符號的物理工具（無數值加成；真理透鏡的平民版）"
+    source: "解析工坊區商店"
+    price_col: 600            # provisional
+    tradable: true
+    source_layer: "original"
+
+  # ── 消耗品（Act VII 結晶階梯 + 寒帶在地化）──
+  - id: "crystal_healing_premium"
+    name_zh: "特級回復結晶"
+    name_en: "Premium Healing Crystal"
+    type: "consumable_crystal"
+    rarity: "Rare"
+    effect: "瞬間大量回復 HP（語音指令 Heal!）；Act VII 標準結晶階梯"
+    source: "前線中繼堡壘補給（frontline-relay-bastion）、主街區道具店"
+    price_col: 8500           # provisional；對照旅館 3,200–6,500/夜，結晶為珍貴品
+    tradable: true
+    source_layer: "original（結晶階梯依 progression-curve Act VII）"
+  - id: "crystal_antidote_limit"
+    name_zh: "極限解毒結晶"
+    name_en: "Limit Antidote Crystal"
+    type: "consumable_crystal"
+    rarity: "Rare"
+    effect: "解除中毒等異常狀態（語音指令 Antidote!）；Act VII 標準結晶階梯"
+    source: "前線中繼堡壘補給、主街區道具店"
+    price_col: 6000           # provisional
+    tradable: true
+    source_layer: "original（結晶階梯依 progression-curve Act VII）"
+  - id: "crystal_teleport"
+    name_zh: "轉移結晶"
+    name_en: "Teleport Crystal"
+    type: "consumable_crystal"
+    rarity: "Rare"
+    effect: "傳送至已解鎖樓層主城（語音指令 Teleport!）；本層守門人房（Boss 房）內禁用，結晶在此房間不回應語音指令——呼應第 74 層結晶無效化的伏筆，攻略組須在進房前決定是否全員投入"
+    restricted_zones: ["labyrinth-tower"]  # 守門人房禁用（層主決定 2026-12-16）
+    source: "前線中繼堡壘補給（限量）"
+    price_col: 12000          # provisional
+    tradable: true
+    source_layer: "original（結晶階梯依 progression-curve Act VII）"
+  - id: "consumable_healing_potion_high"
+    name_zh: "高階回復藥水"
+    name_en: "High-Grade Healing Potion"
+    type: "consumable"
+    rarity: "Uncommon"
+    effect: "緩慢回復 HP（非瞬間；戰鬥中回復主力仍為結晶與 Battle Healing）"
+    source: "主街區道具店、前線中繼堡壘補給"
+    price_col: 1800           # provisional
+    tradable: true
+    source_layer: "original"
+  - id: "consumable_warming_drink"
+    name_zh: "堡壘熱飲（薑湯）"
+    name_en: "Bastion Warming Drink"
+    type: "consumable"
+    rarity: "Common"
+    effect: "緩解寒帶高空（日 6°C／夜 -4°C，environment.yaml）的疲勞感；料理類，無戰鬥數值"
+    source: "前線中繼堡壘食堂、主街區攤販"
+    price_col: 220            # provisional
+    tradable: true
+    source_layer: "original"
+  - id: "consumable_gear_oil"
+    name_zh: "機關潤滑油"
+    name_en: "Mechanism Lubricating Oil"
+    type: "consumable_tool"
+    rarity: "Common"
+    effect: "保養齒輪類裝備與機關橋絞盤；工坊委託與部分機關互動的消耗材料"
+    source: "解析工坊區商店；齒輪犬掉落的傳動齒輪可回收提煉（製作）"
+    price_col: 350            # provisional
+    tradable: true
+    source_layer: "original"
+  - id: "consumable_ice_cleats"
+    name_zh: "冰面防滑釘"
+    name_en: "Ice Cleats"
+    type: "consumable_tool"
+    rarity: "Common"
+    effect: "結霜石板與石林薄冰面（environment.yaml 觸感規格）行走防滑；耐久消耗品"
+    source: "主街區道具店、Agarla 村交易（flag_f072_agarla_trade_unlocked 後）"
+    price_col: 480            # provisional
+    tradable: true
+    source_layer: "original"
+
+  # ── 材料（Act VII 階梯在地化 + 野外掉落）──
+  - id: "material_crystallite_dragon_ingot"
+    name_zh: "水晶龍結晶錠"
+    name_en: "Crystallite Dragon Ingot"
+    type: "material"
+    rarity: "Epic"
+    effect: "Act VII 頂級鍛造素材（白龍礦級）；結晶龍鋼武器主材料"
+    source: "Agarla 村祖祠素材庫／村內稀有交易（支線一獎勵既有：稀有鍛造素材，flag_f072_agarla_trade_unlocked）；非野外掉落"
+    price_col: 45000          # provisional；村內交易價，分支 B 完成時無折扣（支線一既有設定）
+    tradable: true
+    source_layer: "original（素材名依 progression-curve Act VII）"
+  - id: "material_frost_iron"
+    name_zh: "極寒玄鐵"
+    name_en: "Frost Iron"
+    type: "material"
+    rarity: "Rare"
+    effect: "Act VII 鍛造素材；寒帶高空石台與外緣鋼鐵桁架帶的礦脈產出"
+    source: "符號石林深處礦點（symbol-stone-forest）、外緣鋼鐵桁架帶（outer-steel-rim）採集；銘文守衛少量掉落"
+    price_col: 6800           # provisional（收購價）
+    tradable: true
+    source_layer: "original（素材名依 progression-curve Act VII）"
+  - id: "material_bone_heavy_plate"
+    name_zh: "骸骨重甲片"
+    name_en: "Bone Heavy Armor Plate"
+    type: "material"
+    rarity: "Rare"
+    effect: "Act VII 重甲鍛造素材"
+    source: "倒置鐘塔遺跡（inverted-bell-tower-ruins）菁英怪銘文守衛掉落；遺跡深處拾取"
+    price_col: 7200           # provisional（收購價）
+    tradable: true
+    source_layer: "original（素材名依 progression-curve Act VII）"
+  - id: "material_brass_mechanism_parts"
+    name_zh: "黃銅機關零件"
+    name_en: "Brass Mechanism Parts"
+    type: "material"
+    rarity: "Uncommon"
+    effect: "鍛造與解析工坊素材（boss.md 一般掉落既有登記）"
+    source: "齒輪犬掉落；守層 Boss 一般掉落；解析工坊區收購"
+    price_col: 900            # provisional（收購價）
+    tradable: true
+    source_layer: "original"
+  - id: "material_inscription_slate_fragment"
+    name_zh: "銘文石板碎片"
+    name_en: "Inscription Slate Fragment"
+    type: "material"
+    rarity: "Uncommon"
+    effect: "鍛造與解析工坊素材（boss.md 一般掉落既有登記）；集齊可拼讀一段殘銘註解（情報用途，provisional）"
+    source: "符號石林拾取；守層 Boss 一般掉落"
+    price_col: 750            # provisional（收購價）
+    tradable: true
+    source_layer: "original"
+  - id: "material_sand_lizard_hide"
+    name_zh: "砂紋蜥背皮"
+    name_en: "Sand Lizard Hide"
+    type: "material"
+    rarity: "Common"
+    effect: "輕甲與皮革製品素材；背紋似符號，常被誤認情報（README 生態既有）"
+    source: "砂紋蜥掉落（石林外圍）"
+    price_col: 380            # provisional（收購價）
+    tradable: true
+    source_layer: "original"
+  - id: "material_gear_dog_transmission_gear"
+    name_zh: "齒輪犬傳動齒輪"
+    name_en: "Gear Hound Transmission Gear"
+    type: "material"
+    rarity: "Uncommon"
+    effect: "機關造物核心零件；工坊素材，可回收提煉機關潤滑油"
+    source: "齒輪犬掉落（弱點外露齒輪被劍技命中時掉率提升，provisional）"
+    price_col: 1100           # provisional（收購價）
+    tradable: true
+    source_layer: "original"
+  - id: "material_agarla_warmwood_cloth"
+    name_zh: "Agarla 厚織布"
+    name_en: "Agarla Heavy-Woven Cloth"
+    type: "material"
+    rarity: "Uncommon"
+    effect: "峽谷聚落厚織衣物素材（托瑪人物卡既有）；防寒斗篷製作材料"
+    source: "Agarla 村交易（flag_f072_agarla_trade_unlocked 後）"
+    price_col: 1600           # provisional
+    tradable: true
+    source_layer: "original"
+
+  # ── 裝備（數值 provisional，嚴守 tier leap ≤ 1）──
+  - id: "weapon_analyst_compass_blade"
+    name_zh: "解析士的圓規"
+    name_en: "Analyst's Compass Blade"
+    type: "equipment_weapon"
+    rarity: "Rare"
+    effect: "單手劍，實裝 Act VII 水準數值（非純外觀，層主決定 2026-12-16）：攻擊力略低於結晶龍鋼長劍（本層鍛造基準）、高於星塵合金短劍，不超過 Act VII 階梯一階（provisional）；劍尖圓規式配重使刺擊劍技命中判定略寬，對機關造物硬直破壞略高（物理配重，provisional +10%）"
+    source: "倒置鐘塔遺跡菁英怪銘文守衛稀有掉落（inverted-bell-tower-ruins；銘文守衛為守門人機關造物的量產原型，圓規是其校準工具的武器化版本）"
+    price_col: 0              # 掉落裝備，無商店標價
+    tradable: true
+    source_layer: "original"
+  - id: "weapon_crystallite_dragon_sword"
+    name_zh: "結晶龍鋼長劍"
+    name_en: "Crystallite Dragon-Steel Longsword"
+    type: "equipment_weapon"
+    rarity: "Epic"
+    effect: "Act VII 標準頂級鍛造單手劍（金屬階梯：結晶龍鋼）；數值為本層裝備基準錨點（provisional）"
+    source: "製作：水晶龍結晶錠＋極寒玄鐵，解析工坊區／前線鍛造師"
+    price_col: 98000          # provisional（成品市價參考）
+    tradable: true
+    source_layer: "original（金屬階梯依 progression-curve Act VII）"
+  - id: "weapon_stardust_alloy_dagger"
+    name_zh: "星塵合金短劍"
+    name_en: "Stardust Alloy Dagger"
+    type: "equipment_weapon"
+    rarity: "Rare"
+    effect: "AGI 型高速短劍（金屬階梯：星塵合金）；連擊劍技收招略快（物理配重，provisional）"
+    source: "製作：星塵合金（下層進口）＋黃銅機關零件，解析工坊區"
+    price_col: 54000          # provisional
+    tradable: true
+    source_layer: "original（金屬階梯依 progression-curve Act VII）"
+  - id: "armor_frost_iron_heavy"
+    name_zh: "極寒玄鐵重甲"
+    name_en: "Frost Iron Heavy Armor"
+    type: "equipment_armor"
+    rarity: "Rare"
+    effect: "STR 型重甲；寒帶環境耐久磨損較低（provisional）；負重需求高"
+    source: "製作：極寒玄鐵＋骸骨重甲片，解析工坊區／前線鍛造師"
+    price_col: 72000          # provisional
+    tradable: true
+    source_layer: "original（素材階梯依 progression-curve Act VII）"
+  - id: "armor_analyst_cloak"
+    name_zh: "解析士防寒斗篷"
+    name_en: "Analyst's Coldproof Cloak"
+    type: "equipment_armor"
+    rarity: "Uncommon"
+    effect: "防寒斗篷（賽勒斯人物卡既有：前線中繼堡壘配發）；寒帶疲勞累積減緩（provisional），防禦力低於同階輕甲"
+    source: "前線中繼堡壘補給配發／購買；Agarla 厚織布可製作改良版"
+    price_col: 9500           # provisional
+    tradable: true
+    source_layer: "original"
+  - id: "accessory_gatekeeper_seal"
+    name_zh: "守門人的印章"
+    name_en: "Gatekeeper's Seal"
+    type: "equipment_accessory"
+    rarity: "Rare"
+    effect: "裝飾品（boss.md 一般掉落既有登記）；無戰鬥數值，攻略紀念與社交訊號"
+    source: "守層 Boss 一般掉落"
+    price_col: 0
+    tradable: true
+    source_layer: "original"
+  - id: "furniture_symbol_disc_replica"
+    name_zh: "符號盤複製品"
+    name_en: "Symbol Disc Replica"
+    type: "furniture"
+    rarity: "Rare"
+    effect: "家具／裝飾（boss.md 稀有掉落既有登記）；盤面符號與廣場符號環同源，可擺設於玩家房產"
+    source: "守層 Boss 稀有掉落；解析工坊區限量仿製（provisional）"
+    price_col: 28000          # provisional（仿製品市價；掉落原版無標價）
+    tradable: true
+    source_layer: "original"
+
+  # ── 任務道具（對應 quests/，不可交易防軟鎖）──
+  - id: "quest_agarla_key_plate"
+    name_zh: "傳承鑰匙牌（缺刻）"
+    name_en: "Heritage Key Plate (Incomplete)"
+    type: "quest_item"
+    rarity: "Quest"
+    effect: "托瑪保管的祖祠鑰匙牌，缺最後一格刻痕；支線一完成時由托瑪親手補齊並嵌入機關門，不歸玩家所有"
+    source: "支線一《Agarla 村的失傳密碼》（quest-f072-side-lost-cipher）劇情物件"
+    price_col: 0
+    tradable: false
+    droppable: false
+    source_layer: "original"
+  - id: "quest_inscription_rubbing_set"
+    name_zh: "三處殘銘拓本"
+    name_en: "Rubbings of the Three Inscriptions"
+    type: "quest_item"
+    rarity: "Quest"
+    effect: "石林深處／鐘塔中層／機關橋橋墩三處殘銘的拓本（map.yaml inscription-* 互動點）；拼合後浮現缺失符號"
+    source: "支線一第二幕親自比對取得；分支 B 可向賽勒斯借石林拓本替代一處（托瑪態度轉冷，任務既有代價）"
+    price_col: 0
+    tradable: false
+    droppable: false
+    source_layer: "original"
+  - id: "quest_false_weakness_intel"
+    name_zh: "「守門人弱點全解」（情報副本）"
+    name_en: "\"Gatekeeper Weaknesses: Complete Guide\" (Intel Copy)"
+    type: "quest_item"
+    rarity: "Quest"
+    effect: "半真半假情報：前半機關時序正確，後半解鎖序列被動手腳；支線二驗證教學的比對對象"
+    source: "支線二《情報商的假情報事件》（quest-f072-side-false-intel）薇拉交付副本"
+    price_col: 0
+    tradable: false
+    droppable: false
+    source_layer: "original"
+  - id: "quest_surveyor_map_fragments"
+    name_zh: "測繪者地圖碎片（四片）"
+    name_en: "Surveyor's Map Fragments (x4)"
+    type: "quest_item"
+    rarity: "Quest"
+    effect: "四片碎片各標一段石林捷徑路線與符號註記（map.yaml fragment-1..4）；拼合開啟捷徑 flag_f072_stone_forest_shortcut_open"
+    source: "支線三《測繪者的遺失地圖》：鐘塔遺跡三片＋橋頭堡一片（quest-f072-side-lost-map）"
+    price_col: 0
+    tradable: false
+    droppable: false
+    source_layer: "original"
+  - id: "quest_shrine_record_rubbing"
+    name_zh: "祖祠記錄石板拓本"
+    name_en: "Shrine Record Slate Rubbing"
+    type: "quest_item"
+    rarity: "Quest"
+    effect: "建村者記錄石板的銘文拓本；Boss 房假符號辨識情報的一角（主線連動）；提及「符號是從上面一層帶下來的」（73 層接力伏筆）"
+    source: "支線一完成、祖祠開啟後（flag_f072_agarla_shrine_opened）於 agarla-ancestral-shrine 拓印"
+    price_col: 0
+    tradable: false
+    droppable: false
+    source_layer: "original"
+
+  # ── Boss LA（完整規格見 item-la-truth-lens.md）──
+  - id: "la_truth_lens"
+    name_zh: "真理透鏡"
+    name_en: "Lens of Truth"
+    type: "last_attack_bonus"
+    rarity: "LastAttackBonus"
+    effect: "裝備後可在野外看見銘文的隱藏註解（情報收集效率提升）；機關與 Boss 房中只加快符號比對速度、為解析隊爭取時間，不自動標示假符號，真假辨識仍須靠事前情報與玩家判斷；不提供任何戰鬥數值加成（boss.md 既有定案；效果邊界層主決定 2026-12-16）"
+    source: "守層 Boss「解析者・歐茲摩特守門人」Last Attack，全伺服器唯一"
+    price_col: 0
+    tradable: false           # 不可交易：LA 榮譽綁定持有者（層主決定 2026-12-16）
+    source_layer: "original"

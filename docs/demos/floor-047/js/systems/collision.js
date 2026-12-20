@@ -9,13 +9,14 @@
 let kernel;
 
  // {x,z,r} 圓 | {x,z,hw,hd,ry} 旋轉盒
-function colCircle(x,z,r){kernel.colliders.push({x,z,r})}
+function colCircle(x,z,r,y0,y1){kernel.colliders.push({x,z,r,y0,y1})}
 
-function colBox(x,z,hw,hd,ry){kernel.colliders.push({x,z,hw,hd,ry:ry||0,cos:Math.cos(ry||0),sin:Math.sin(ry||0)})}
+function colBox(x,z,hw,hd,ry,y0,y1){kernel.colliders.push({x,z,hw,hd,ry:ry||0,cos:Math.cos(ry||0),sin:Math.sin(ry||0),y0,y1})}
 
-function resolveCollisions(p,rad,extra){
+function resolveCollisions(p,rad,extra,refY){ /* refY: 角色腳底高度，樓上家具不擋樓下（y0/y1 範圍外略過） */
   for(let iter=0;iter<3;iter++){
     for(const c of kernel.colliderNear(p.x,p.z)){
+      if(refY!==undefined&&c.y0!==undefined&&(refY<c.y0-0.45||refY>c.y1))continue;
       const dx=p.x-c.x,dz=p.z-c.z;
       if(c.r!==undefined){const d2=dx*dx+dz*dz,rr2=c.r+rad;
         if(d2<rr2*rr2&&d2>1e-6){const d=Math.sqrt(d2);p.x=c.x+dx/d*rr2;p.z=c.z+dz/d*rr2}
@@ -35,6 +36,9 @@ function resolveCollisions(p,rad,extra){
       }
     }
     if(extra)for(const c of extra){const dx=p.x-c.x,dz=p.z-c.z,d2=dx*dx+dz*dz,rr2=c.r+rad;
+      if(d2<rr2*rr2&&d2>1e-6){const d=Math.sqrt(d2);p.x=c.x+dx/d*rr2;p.z=c.z+dz/d*rr2}}
+    if(kernel.dynamicColliders)for(const c of kernel.dynamicColliders){ /* 門/花門動態碰撞 */
+      const dx=p.x-c.x,dz=p.z-c.z,d2=dx*dx+dz*dz,rr2=c.r+rad;
       if(d2<rr2*rr2&&d2>1e-6){const d=Math.sqrt(d2);p.x=c.x+dx/d*rr2;p.z=c.z+dz/d*rr2}}
   }
   const rr3=Math.hypot(p.x,p.z+18);

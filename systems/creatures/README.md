@@ -1,13 +1,19 @@
 ---
 ai_assisted: true
-ai_role: "Codex 協助修訂物種格式、命令列校驗及測試，已由作者逐字審校"
-human_curator: "@CyberNovaPixelPulse"
-human_reviewed: true
+ai_role: "Codex 協助補充新舊模型索引的引用規則與校驗方式，新增素材庫導引待人工審閱"
+human_reviewed: false
 ---
 
 # ACL 物種資料草案 0.1
 
+[ACL 生物素材庫](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/)（[操作與同步說明](../../docs/creature-library/README.md)）提供圖鑑、模型預覽與 032／034 試接包。共用物種規格與正式紀錄以 `systems/creatures/` 為準。試接成功不代表已核准授權或完成人工驗收。
+
+
 一份 JSON 描述一種野外或迷宮生物。物種記錄體型、基準 HP、習性和物理行為，模型沿用[共用索引](../../assets/models/manifest.yaml)。各層自行決定等級、數量、出現地點、刷新及任務條件。既有樓層可繼續使用原資料，Cardinal 仍負責全局生態調整。[討論 #286](https://github.com/waterdolphinkiller/sao-100-floors/issues/286#issuecomment-7724732268)
+
+## 製作與登記（草案）
+
+準備新增生物時，先按[生物製作指南](guides/CREATURE_CREATION_GUIDE.md)查同名作品與可重用素材。現有模型可從[遷移指南](guides/MIGRATION_GUIDE.md)開始。只有模型或程式時，依[資產登記說明](registry/README.md)保留來源和缺件。物種數據足夠時再依下方格式送驗。模型登記本身不會核准物種、授權或跨層使用。
 
 ## 試填一筆
 
@@ -27,8 +33,8 @@ python scripts/test_validate_creatures.py -v
 ### 版本與檔名
 
 - `schema_version` 為格式版本 `"0.1"`。`creature_version` 是物種的三段數字版本，例如 `"1.0.0"`。同批檔案的物種 ID 和物種版本組合須唯一，引用時保留兩者。
-- 檔名用 `<creature_id>.json`。以下路徑相對於 `systems/creatures/`。教學檔放 `examples/`。建議收錄路徑為 `records/<creature_version>/<creature_id>.json`，例如 `records/1.0.0/my_hare.json` 與 `records/1.0.1/my_hare.json` 可並存。舊版本維持原內容。這份 PR 只含範例。
-- 本次仍在同一份未合併的 0.1 草案修訂。舊範例能讀取，舊草稿請重新校驗。這次收緊 ID、數值、顯示文字、審校者與模型用途，另支援身長、翼展及攻擊狀態。
+- 檔名用 `<creature_id>.json`。以下路徑相對於 `systems/creatures/`。教學檔放 `examples/`。建議收錄路徑為 `records/<creature_version>/<creature_id>.json`，例如 `records/1.0.0/my_hare.json` 與 `records/1.0.1/my_hare.json` 可並存。舊版本維持原內容。
+- 物種格式仍為 `0.1`。模型索引沒有逐模型版本。改動模型 ID 或適用樓層前，請先檢查引用它的各版物種。
 
 ## 必填欄位
 
@@ -41,9 +47,34 @@ python scripts/test_validate_creatures.py -v
 | `magic_allowed`、`behavior` | 前者固定 `false`。後者記錄起始狀態 `initial` 及狀態表 `states`。 |
 | `drops` | 各 `item_id` 不重複，各自獨立擲一次。`chance` 大於 0 且不超過 1，成功時給予正整數 `count`。 |
 | `habitats` | 至少一組不重複的 `floor`（整數 1–100）與 `zone`（野外 `field` 或迷宮 `labyrinth`）。 |
-| `model_id` | 空值或索引 `characters_and_monsters` 中唯一的 `minion` ID。棲息層須落在 `floors_usable` 範圍內，例如 `["001","002-010"]`。索引目前沒有逐模型版本。 |
+| `model_id` | 填 `null` 或符合[模型引用規則](#模型引用)的唯一 ID。每個棲息層都要在 `floors_usable` 內。 |
 
 體型、血量及掉落數量的正值上限為 9007199254740991，以便跨工具傳遞。這是數值表達限制，實際尺度與數值平衡仍須人工核對。
+
+## 模型引用
+
+在[共用索引](../../assets/models/manifest.yaml)找模型。校驗器每次執行都讀取這份 YAML。可以只有下列一區，也可以兩區並存。
+
+| 位置 | 可引用條件 | 範例 |
+| --- | --- | --- |
+| `characters_and_monsters` | `role` 等於 `minion` | `minion_kobold_sentinel` |
+| `shared_3d_library_v2.models` | `category` 等於 `monsters` | `monster_frenzied_boar` |
+
+物種檔只填 ID。分類取決於所在區段的指定欄位，與名稱前綴無關。兩區內及跨區的 ID 都必須唯一。怪物 ID 遵循物種 ID 的字元及長度限制。每個可引用的模型都要列出適用樓層，即使還沒有物種引用。其他分類只檢查索引結構、ID 和分類欄位。
+
+YAML 中的樓層用引號包住三位數字串，範圍包含兩端，例如 `["001","003-015"]` 不含第 2 層。
+
+### 用暫存檔試一次引用
+
+在上面的暫存副本中，將 `model_id` 改為 `"monster_frenzied_boar"`，將 `habitats` 改為 `[{"floor": 1, "zone": "field"}]`。按現行索引，校驗會通過。再把 `floor` 改成 32，會看到 `habitats[0].floor`、`032` 及允許範圍 `001-015`。這只測引用，範例的體型與數值不能當成野豬設定。
+
+### 新增模型或排查錯誤
+
+依[共用資產流程](../../assets/README.md)更新索引。同格式的新模型不需要修改 ACL 名單或程式。單獨放入 GLB 或只更新[展示清冊](../../docs/shared/models/manifest.json)不會加入可引用清單。可先用 `python scripts/validate_creatures.py --manifest 路徑/manifest.yaml 路徑/my_hare.json` 試驗。若自訂清冊只有新版區段，請明確指定物種檔。省略檔名會掃描所有收錄資料和引用舊模型的教學範例。提交前再用預設索引跑完整校驗。CI 會執行同一套校驗，校驗器不讀取 GLB。
+
+若收到 `not found`，請核對兩區的 ID 與清冊版本。若收到 `unsupported role` 或 `unsupported category`，請改選支援的模型。重複 ID 會列出兩個位置，索引從 0 開始。同一層 YAML 的重複字串鍵及重複合併鍵（`<<`）會指出行號，包含被合併的巢狀資料。單次合併可用本層欄位覆寫預設值。舊清冊若有缺少 `role` 的非怪物列，也需補上分類。
+
+通過校驗不會建立物種、認定模型已有動作或將生物列為完整可用。
 
 ## 選填描述與來源
 

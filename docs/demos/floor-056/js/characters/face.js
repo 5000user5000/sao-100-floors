@@ -19,26 +19,24 @@ function faceCanvas(o){
   const browC=o.old?0x8d867c:kernel.shadeC(o.hair||kernel.HAIR,.82);
   return kernel.cnv(W,H,g=>{
     const gr=g.createLinearGradient(0,0,0,H);
-    gr.addColorStop(0,kernel.css(kernel.mixC(skin,0xffffff,.10)));
+    // Gemini 膚色：基色 #FFE4D2（kernel.SKIN）、陰影 #E8B29A
+    gr.addColorStop(0,kernel.css(kernel.mixC(skin,0xffffff,.06)));
     gr.addColorStop(.45,kernel.css(skin));
-    gr.addColorStop(.82,kernel.css(kernel.mixC(skin,0xc98a68,.16)));
-    gr.addColorStop(1,kernel.css(kernel.mixC(skin,0xb47a5c,.30)));
+    gr.addColorStop(.82,kernel.css(kernel.mixC(skin,0xe8b29a,.45)));
+    gr.addColorStop(1,kernel.css(kernel.mixC(skin,0xe8b29a,.75)));
     g.fillStyle=gr;g.fillRect(0,0,W,H);
     // turn of the head: ears and back fall away, the face plane stays lit
-    [0,512,1024].forEach(x=>kernel.softBlob(g,x,H*.52,150,300,0xa8745c,.20));
-    kernel.softBlob(g,768,H*.5,190,320,0x9a6a52,.26);
+    [0,512,1024].forEach(x=>kernel.softBlob(g,x,H*.52,150,300,0xe0a888,.20));
+    kernel.softBlob(g,768,H*.5,190,320,0xd99a7c,.26);
     kernel.softBlob(g,CX,Y(.075),120,64,0xffffff,.20);            // forehead light
     kernel.softBlob(g,CX,Y(-.012),46,110,0xffffff,.13);           // nose bridge plane
     [-1,1].forEach(s=>{
       kernel.softBlob(g,X(s*.052),Y(-.018),58,40,0xffffff,.12);   // cheekbone
-      kernel.softBlob(g,X(s*.066),Y(-.062),52,64,0xb47a5c,.16);   // jaw turn
-      kernel.softBlob(g,X(s*.040),Y(.030),56,30,0xc08a6a,.15);    // eye socket
+      kernel.softBlob(g,X(s*.066),Y(-.062),52,64,0xe8b29a,.16);   // jaw turn
+      kernel.softBlob(g,X(s*.040),Y(.014),56,30,0xe8b29a,.15);    // eye socket
     });
     kernel.softBlob(g,CX,Y(-.118),70,30,0xa06a50,.22);            // under the chin
-    for(let i=0;i<2600;i++){g.globalAlpha=.025+R()*.05;
-      g.fillStyle=R()>.5?"#b97f60":"#ffffff";
-      g.beginPath();g.arc(R()*W,R()*H,.6+R()*1.7,0,7);g.fill()}
-    g.globalAlpha=1;
+    // Gemini：移除皮膚噪點（原 2600 點），只留柔和色塊（雀斑/鬍渣為角色特徵，保留）
     if(child)for(let i=0;i<46;i++){                        // freckles
       g.globalAlpha=.25+R()*.4;g.fillStyle="#a96b48";
       const s=R()>.5?1:-1;
@@ -46,8 +44,8 @@ function faceCanvas(o){
     g.globalAlpha=1;
     // blush
     [-1,1].forEach(s=>{
-      kernel.softBlob(g,X(s*.050),Y(child?-.040:-.036),child?52:46,26,0xe88a72,child?.5:fem?.38:.16);
-      kernel.softBlob(g,X(s*.042),Y(-.030),26,15,0xf0a184,child?.4:fem?.3:.1);
+      kernel.softBlob(g,X(s*.050),Y(child?-.040:-.036),child?52:46,26,0xe88a72,child?.5:fem?.32:.16); // 女腮紅 0.32
+      kernel.softBlob(g,X(s*.042),Y(-.030),26,15,0xf0a184,child?.4:fem?.26:.1);
     });
     kernel.softBlob(g,CX,Y(-.040),20,13,0xe88a72,child?.35:.14); // nose tip warmth
     if(old){                                               // age lines
@@ -65,8 +63,8 @@ function faceCanvas(o){
       });
     }
     /* eyes */
-    const ex=child?.036:.0345, ey=child?-.002:.004;
-    const ew=(child?.040:fem?.038:.036)*S, eh=(child?.038:fem?.033:.028)*1900;
+    const ex=.036, ey=child?-.006:-.012; // Gemini 眼位 ex0.036 / ey-0.012
+    const ew=(child?.040:fem?.038:.036)*S, eh=(child?.038:fem?.037:.030)*1900; // 女 eh0.037 男 eh0.030
     function eyePath(w,h){
       g.beginPath();
       g.moveTo(-w/2,h*.10);
@@ -94,10 +92,10 @@ function faceCanvas(o){
       // iris
       const ir=eh*.52, ix=ew*.02, iy=-eh*.02;
       const ig=g.createLinearGradient(0,iy-ir,0,iy+ir);
-      ig.addColorStop(0,kernel.css(kernel.shadeC(iris,.30)));
+      ig.addColorStop(0,kernel.css(kernel.shadeC(iris,.45)));   // 虹膜上緣暗壓 55%
       ig.addColorStop(.38,kernel.css(kernel.shadeC(iris,.72)));
       ig.addColorStop(.68,kernel.css(kernel.mixC(iris,0xffffff,.16)));
-      ig.addColorStop(1,kernel.css(kernel.mixC(iris,0xffe2b0,.42)));
+      ig.addColorStop(1,kernel.css(kernel.mixC(iris,0xffe2b0,.57))); // 下緣月牙 +35%
       g.fillStyle=ig;g.beginPath();g.arc(ix,iy,ir,0,7);g.fill();
       const RR=kernel.mulberry(99+(o.seed||7));
       for(let i=0;i<130;i++){                              // iris fibres
@@ -108,22 +106,20 @@ function faceCanvas(o){
         g.lineTo(ix+Math.cos(a+(RR()-.5)*.14)*r1,iy+Math.sin(a+(RR()-.5)*.14)*r1);g.stroke()}
       g.strokeStyle=kernel.css(kernel.shadeC(iris,.22),.95);g.lineWidth=4.5;   // limbal ring
       g.beginPath();g.arc(ix,iy,ir-2,0,7);g.stroke();
-      kernel.softBlob(g,ix,iy+ir*.62,ir*.72,ir*.4,kernel.mixC(iris,0xffe8bc,.6),.5); // reflected light
+      kernel.softBlob(g,ix,iy+ir*.62,ir*.72,ir*.4,kernel.mixC(iris,0xffe8bc,.6),.68); // 下緣月牙反光 +35%
       g.fillStyle="#120c09";                               // pupil
       g.beginPath();g.ellipse(ix,iy,ir*.34,ir*.40,0,0,7);g.fill();
       kernel.softBlob(g,ix,iy,ir*.5,ir*.55,0x000000,.35);
       // shadow the upper lid throws across the iris
       const sh2=g.createLinearGradient(0,-eh*.62,0,eh*.12);
-      sh2.addColorStop(0,"rgba(24,14,10,.78)");sh2.addColorStop(.65,"rgba(24,14,10,.34)");
+      sh2.addColorStop(0,"rgba(24,14,10,.55)");sh2.addColorStop(.65,"rgba(24,14,10,.22)"); // 上眼瞼壓暗 55%
       sh2.addColorStop(1,"rgba(24,14,10,0)");
       g.fillStyle=sh2;g.fillRect(-ew/2,-eh*.66,ew,eh*.82);
       // highlights: one window, one bounce, a rim of light below
       g.fillStyle="rgba(255,255,255,.97)";
-      g.beginPath();g.ellipse(ix-ir*.34,iy-ir*.40,ir*.21,ir*.26,-.4,0,7);g.fill();
+      g.beginPath();g.ellipse(ix-ir*.32,iy-ir*.38,ir*.16,ir*.19,-.4,0,7);g.fill(); // 主高光 r=0.16ir 左上
       g.fillStyle="rgba(220,240,255,.9)";
-      g.beginPath();g.arc(ix+ir*.40,iy+ir*.44,ir*.11,0,7);g.fill();
-      g.fillStyle="rgba(255,255,255,.75)";
-      g.beginPath();g.arc(ix-ir*.05,iy+ir*.72,ir*.07,0,7);g.fill();
+      g.beginPath();g.arc(ix+ir*.38,iy+ir*.42,ir*.07,0,7);g.fill(); // 副高光 0.07ir 右下
       g.strokeStyle="rgba(255,236,200,.8)";g.lineWidth=3;
       g.beginPath();g.arc(ix,iy,ir-4,Math.PI*.22,Math.PI*.78);g.stroke();
       g.restore();
@@ -156,7 +152,7 @@ function faceCanvas(o){
     });
     /* brows */
     [-1,1].forEach(s=>{
-      g.save();g.translate(X(s*(ex+.002)),Y(child?.040:fem?.046:.044));g.scale(s,1);
+      g.save();g.translate(X(s*(ex+.002)),Y(child?.034:fem?.038:.036));g.scale(s,1);
       const bw=ew*1.08, th=old?9:fem||child?5.5:8, lift=(o.browLift||0);
       g.fillStyle=kernel.css(browC,old?.9:.92);g.beginPath();
       g.moveTo(-bw/2,4+lift);
@@ -173,8 +169,8 @@ function faceCanvas(o){
       g.restore();
     });
     /* nose: bridge light, one shadow side, tip and nostrils */
-    kernel.softBlob(g,CX+3,Y(.004),9,66,0xffffff,.30);
-    kernel.softBlob(g,CX+17,Y(-.008),11,58,0xa8745c,.42);
+    kernel.softBlob(g,CX+3,Y(.004),9,66,0xffffff,.18); // 鼻樑減弱（配合幾何 0.028）
+    kernel.softBlob(g,CX+17,Y(-.008),11,58,0xe0a888,.30);
     kernel.softBlob(g,CX-16,Y(-.016),8,44,0xc08a6a,.16);
     kernel.softBlob(g,CX+4,Y(-.040),17,11,0xffffff,.26);
     kernel.softBlob(g,CX,Y(-.050),26,10,0x9a6450,.46);
@@ -229,7 +225,7 @@ function faceCanvas(o){
 function faceMat(o){
   const key=[o.seed,o.female?1:0,o.child?1:0,o.old?1:0,o.skin,o.hair,o.eyeCol,o.stubble].join("|");
   if(_faceCache.has(key))return _faceCache.get(key);
-  const m=new kernel.THREE.MeshStandardMaterial({map:kernel.tex(faceCanvas(o),false),roughness:.58,metalness:0,
+  const m=new kernel.THREE.MeshStandardMaterial({map:kernel.tex(faceCanvas(o),false),roughness:.72,metalness:0, // Gemini 皮膚
     emissive:0x2a1208,emissiveIntensity:.16});
   m.map.anisotropy=8;
   _faceCache.set(key,m);return m;

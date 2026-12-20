@@ -1,3 +1,4 @@
+// 原作者：kttcat。程式碼 MIT、造型設計 CC BY-SA 4.0，零外部模型貼圖；歡迎跨層使用，請標示來源（見 CREDITS.md）。
 // boss-aghyellr.js — 第四階段：火龍阿吉埃拉 Boss 戰（機制原型，本地大修包）
 // 規格對齊 floors/floor-007/boss.md：4 條血、前腳破勢低頭 6 秒 1.75x、
 // 威壓視線 2 秒、飛行影子判落點、55ms 頓幀、多邊形碎片消散＋LA。
@@ -170,15 +171,13 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
     state.active = true; state.dead = false; state.hp = MAX_HP; state.phase = 1;
     state.forelegHp = 450; state.forelegMax = 450; state.staggerCount = 0; state.pendingPhase = 0; state.gazeLeft = 0; state.postDelay = 0; state.hitstop = 0;
     group.visible = true; group.position.set(0, 24, -34); group.rotation.set(.5, 0, 0);
-    forelegs.forEach(lg => { lg.rotation.x = 0; });
     lavaMat.emissiveIntensity = .55; eyeMat.emissiveIntensity = .4;
     shards.forEach(s => root.remove(s)); shards.length = 0;
     setFsm('ENTER', 2.2); roar('roar');
   }
   function stop() {
     state.active = false; group.visible = false; breath.visible = false; embers.visible = false; headWeakRing.visible = false; legWarnMat.opacity = 0;
-    shadowRing.material.opacity = 0; shards.forEach(s => root.remove(s)); shards.length = 0;
-    forelegs.forEach(lg => { lg.rotation.x = 0; }); setFsm('HIDDEN', 0);
+    shadowRing.material.opacity = 0; setFsm('HIDDEN', 0);
   }
 
   function shatter() {
@@ -194,19 +193,6 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
     emit('congratulations', { la: '火龍的逆鱗' });
   }
 
-  // 前腳破勢共用觸發：揮劍與彈反扣至 0 都走同一條（第三次改狂暴掃尾）。
-  function triggerStagger() {
-    state.staggerCount += 1;
-    state.forelegHp = 450 + state.staggerCount * 250; state.forelegMax = state.forelegHp; // 破勢門檻遞增（boss.md）
-    if (state.staggerCount >= 3) {
-      state.sweepDone = 0; setFsm('FRENZY_TAIL', 2.4); roar('roar');
-      emit('frenzyTail', {});
-      return 'frenzy';
-    }
-    setFsm('HEAD_DOWN', 6); emit('headDown', { seconds: 6 });
-    return 'headDown';
-  }
-
   // 玩家揮劍命中：part = 'forelegs' | 'head' | 'body'
   function applyPlayerHit(baseDamage, partName = 'body', isSkill = false) {
     if (!state.active || state.dead || state.fsm === 'AIRBORNE' || state.fsm === 'ENTER') return null;
@@ -219,7 +205,17 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
     let stagger = null;
     if (partName === 'forelegs' && state.fsm !== 'HEAD_DOWN' && state.fsm !== 'FRENZY_TAIL') {
       state.forelegHp -= isSkill ? dmg * 2 : dmg; // 劍技雙倍破勢
-      if (state.forelegHp <= 0) stagger = triggerStagger();
+      if (state.forelegHp <= 0) {
+        state.staggerCount += 1;
+        state.forelegHp = 450 + state.staggerCount * 250; state.forelegMax = state.forelegHp; // 破勢門檻遞增（boss.md）
+        if (state.staggerCount >= 3) {
+          // 第三次斷腳不再低頭，改狂暴掃尾反制集火前腳（boss.md Phase 3）
+          stagger = 'frenzy'; state.sweepDone = 0; setFsm('FRENZY_TAIL', 2.4); roar('roar');
+          emit('frenzyTail', {});
+        } else {
+          stagger = 'headDown'; setFsm('HEAD_DOWN', 6); emit('headDown', { seconds: 6 });
+        }
+      }
     }
     const pct = state.hp / MAX_HP;
     const nextPhase = pct <= .25 ? 3 : pct <= .6 ? 2 : 1;
@@ -230,21 +226,21 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
   }
 
   // 完美彈反：打斷爪擊／掃尾前搖，短暫僵直並給前腳破勢進度
-  function applyParry() {
+  function applyParry(staggerBonus = 1) {
     if (!state.active || state.dead) return false;
     // 精準彈反：只在前搖末段有效（爪 1.0s 末 .35s、尾 .8s 末 .30s；狂暴掃尾全程可彈，provisional 待實機手感）
     const inWindow = (state.fsm === 'CLAW_PREP' && state.timer <= .35)
       || (state.fsm === 'TAIL_PREP' && state.timer <= .30)
       || state.fsm === 'FRENZY_TAIL';
     if (inWindow) {
-      state.hitstop = .055;
-      emit('parried', {});
-      // 狂暴掃尾期間不累積破勢（與揮劍判定一致，防連鎖狂暴）；其餘彈反扣至 0 觸發破勢。
-      if (state.fsm !== 'FRENZY_TAIL') {
-        state.forelegHp -= 120;
-        if (state.forelegHp <= 0) { triggerStagger(); return true; }
-      }
-      setFsm('IDLE', 1.6);
+      state.forelegHp -= Math.round(120 * staggerBonus); state.hitstop = .055; // 完美彈反破勢加成 provisional
+      if (state.forelegHp <= 0 && state.fsm !== 'FRENZY_TAIL') {
+        state.staggerCount += 1;
+        state.forelegHp = 450 + state.staggerCount * 250; state.forelegMax = state.forelegHp;
+        if (state.staggerCount >= 3) { state.sweepDone = 0; setFsm('FRENZY_TAIL', 2.4); roar('roar'); emit('frenzyTail', {}); }
+        else { setFsm('HEAD_DOWN', 6); emit('headDown', { seconds: 6 }); }
+      } else setFsm('IDLE', 1.6);
+      emit('parried', { staggerBonus });
       return true;
     }
     return false;
@@ -260,9 +256,9 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
     return interrupted;
   }
 
-  function playerHitCheck(info, range, arcCos, behind = false) {
-    if (!info?.pos) return false;
-    const dx = info.pos.x - group.position.x, dz = info.pos.z - group.position.z;
+  function playerHitCheck(px, pz, range, arcCos, behind = false) {
+    // px/pz 為 arena 本地座標（update 已扣 root 平移），與 group.position 同座標系。
+    const dx = px - group.position.x, dz = pz - group.position.z;
     const dist = Math.hypot(dx, dz);
     if (dist > range) return false;
     const fx = Math.sin(group.rotation.y), fz = Math.cos(group.rotation.y);
@@ -272,18 +268,15 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
 
   function update(dt, t, info = {}) {
     // info.pos 為世界座標，轉 arena 本地座標再跑全部判定（城中 root 在原點時不變）。
-    if (info.pos) info = { ...info, pos: { x: info.pos.x - root.position.x, z: info.pos.z - root.position.z } };
+    // info.pos 為世界座標；本地座標直接算進 px/pz，不展開複製 info（熱路徑零分配）。
     if (state.postDelay > 0) state.postDelay = Math.max(0, state.postDelay - dt);
     // 碎片消散永遠跑（頓幀不凍結消散）
     if (shards.length) {
-      for (let i = shards.length - 1; i >= 0; i--) {
-        const s = shards[i];
+      for (const s of shards) {
         s.position.addScaledVector(s.userData.vel, dt);
         s.userData.vel.y -= 3.2 * dt;
         s.rotation.x += s.userData.spin.x * dt; s.rotation.y += s.userData.spin.y * dt;
         s.scale.multiplyScalar(Math.max(0, 1 - dt * .55));
-        // 縮至近乎不可見就移除，不再每幀算物理；幾何／材質共用複用，不 dispose。
-        if (s.scale.x < .02) { root.remove(s); shards.splice(i, 1); }
       }
     }
     if (shockT < 1) {
@@ -294,7 +287,7 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
     if (!state.active || state.dead) return;
     if (state.hitstop > 0) { state.hitstop -= dt; return; } // 頓幀凍結 Boss 動作演算
 
-    const px = info.pos?.x ?? 0, pz = info.pos?.z ?? 18;
+    const px = info.pos ? info.pos.x - root.position.x : 0, pz = info.pos ? info.pos.z - root.position.z : 18;
     state.timer -= dt;
 
     // 待機動畫：翼扇、尾擺、呼吸（飛行時翼扇加快）
@@ -310,9 +303,6 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
       headWeakRing.rotation.z = t * 3.2;
       headWeakRing.scale.setScalar(1 + Math.sin(t * 10) * .08);
     }
-    // 右前腳揮爪後復位：非 CLAW_PREP 時角度插值回 0，不整場伸直。
-    if (state.fsm !== 'CLAW_PREP' && forelegs[1].rotation.x !== 0)
-      forelegs[1].rotation.x += (0 - forelegs[1].rotation.x) * Math.min(1, dt * 6);
     const legLow = state.forelegHp < state.forelegMax * .4 && state.forelegHp > 0 && state.fsm !== 'HEAD_DOWN' && state.fsm !== 'FRENZY_TAIL';
     legWarnMat.opacity = legLow ? .5 + Math.sin(t * 14) * .32 : 0;
 
@@ -383,7 +373,7 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
         state.breathTick -= dt;
         if (state.breathTick <= 0) {
           state.breathTick = .5;
-          if (playerHitCheck(info, 17, .82) && !info.behindPillar && !info.inMist)
+          if (playerHitCheck(px, pz, 17, .82) && !info.behindPillar && !info.inMist)
             emit('playerDamage', { amount: 85, kind: 'breath' });
         }
         if (state.timer <= 0) {

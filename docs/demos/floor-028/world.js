@@ -4,11 +4,13 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { noiseTexture, paintRock, pebbleGeometry } from './paint.js';
 import { buildCamp } from './camp.js';
+import { Q } from './quality.js';
 import { buildTown } from './town.js';
 import { inHall, hallHeight } from './boss-hall.js';
-import { buildWindShrine, buildCairns } from './shrine.js';
+import { buildWindShrine, buildCairns, shrineLayout } from './shrine.js';
 
-export const MAP_HALF = 130;          // 260 m × 260 m 的一小片狼之原（全層直徑 7.3 km）
+import { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, POIS, LAMB_START, CABINS, forestK, distToPolyline, smooth, rawHeight, groundHeight, onBridge, bridges, bridgeDeckY, BRIDGE_LEN } from './terrain.js';
+export { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, POIS, LAMB_START, CABINS, forestK, distToPolyline, groundHeight, onBridge, bridges, bridgeDeckY, BRIDGE_LEN };
 export const CAMP = [0, 98];          // 遺跡哨（南側出發點）
 export const GOAL = [-2, -112];       // 北側半倒石拱門（終點）
 // 風信祠【本計畫原創】：遺跡哨北方小丘上的主視覺地標（shrine.js），從出生點往北就看得到
@@ -16,14 +18,7 @@ export const SHRINE = [14, 64];
 export const nearShrine = (x, z, pad = 0) => Math.hypot(x - SHRINE[0], z - SHRINE[1]) < 6.2 + pad;
 // 主城黑岩關【本計畫原創】：在遺跡哨南方的山腳台地上（README §1 地形由南往北爬升、主城在南側山腳）。
 // 城內地面整平在 y 高度；北牆中央是城門，城門外一段緩坡接回碎石路。
-export const TOWN = { x0: -36, x1: 36, z0: 140, z1: 200, y: 1.2, plaza: [0, 168], gateHalf: 2.9 };
 export function inTown(x, z) { return z > TOWN.z0 - 1 && z < TOWN.z1 && x > TOWN.x0 && x < TOWN.x1; }
-
-// 碎石路（南→北蜿蜒）與溪水（西→東），座標 [x, z]，-Z 為北。
-export const ROAD = [[0, 139], [0, 124], [0, 110], [4, 84], [-6, 62], [-10, 40], [-3, 18], [8, 0], [10, -22], [2, -46], [-10, -68], [-8, -90], [-2, -112], [0, -126]];
-export const STREAM = [[-140, -30], [-96, -14], [-62, -4], [-30, 2], [-6, -6], [18, -18], [46, -28], [78, -22], [106, -8], [140, 2]];
-export const ROAD_HALF_W = 2.4;
-export const WATER_HALF_W = 3.4;
 
 // 三座遺跡石柱上的舊路標（原型目標，自選），與三座黑岩高點（落雷點）。
 export const MARKERS = [
@@ -31,70 +26,57 @@ export const MARKERS = [
   { id: 2, pos: [40, -8], name: '溪畔雙柱' },
   { id: 3, pos: [-46, -60], name: '北丘殘門' }
 ];
-export const OUTCROPS = [
-  { pos: [-58, -84], h: 7.5, r: 15 },
-  { pos: [64, -66], h: 8.5, r: 17 },
-  { pos: [-30, 70], h: 6.0, r: 13 },
-  { pos: [92, 40], h: 6.5, r: 14 }
-];
 
-// ---------- 幾何工具 ----------
-export function distToPolyline(x, z, pts) {
-  let best = Infinity, bestT = 0, bestI = 0;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-    const dx = bx - ax, dz = bz - az;
-    const len2 = dx * dx + dz * dz;
-    let t = ((x - ax) * dx + (z - az) * dz) / len2;
-    t = Math.max(0, Math.min(1, t));
-    const px = ax + dx * t, pz = az + dz * t;
-    const d = Math.hypot(x - px, z - pz);
-    if (d < best) { best = d; bestT = t; bestI = i; }
-  }
-  return { d: best, i: bestI, t: bestT };
-}
-const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-function rawHeight(x, z) {
-  let h = 2.6 * Math.sin(x * 0.021 + 0.7) * Math.cos(z * 0.017)
-        + 1.6 * Math.sin((x + z) * 0.033)
-        + 0.8 * Math.cos(x * 0.06 - z * 0.045)
-        + 0.35 * Math.sin(x * 0.17 + z * 0.11);
-  h += Math.max(0, -z) * 0.035;                // 地形由南往北爬升（README §1）
-  for (const o of OUTCROPS) {
-    const d2 = (x - o.pos[0]) ** 2 + (z - o.pos[1]) ** 2;
-    h += o.h * Math.exp(-d2 / (o.r * o.r));
-  }
-  const rim = Math.max(Math.abs(x), Math.abs(z));
-  h += smooth(MAP_HALF - 12, MAP_HALF + 20, rim) * 9; // 邊緣丘陵把這片草原圍起來
-  h += smooth(TOWN.z1, TOWN.z1 + 50, z) * 16;           // 主城背後（南方）的山
-  // 主城台地：城牆範圍內整平，北側一段緩坡從碎石路爬上城門
-  const m = smooth(TOWN.x1 + 16, TOWN.x1 + 2.5, Math.abs(x)) * smooth(112, TOWN.z0 - 2, z) * smooth(TOWN.z1 + 16, TOWN.z1 + 3, z);
-  if (m > 0) h = h * (1 - m) + TOWN.y * m;
-  return h;
-}
-
+const SHRINE_L = shrineLayout(SHRINE, groundHeight);   // 風信祠的台面與台階（站得上去）
+const PADS = [];                                       // 黑岩關裡走得上去的階梯石台（buildTown 回填：旗桿座、轉移門）
+const LEVELS = [];                                     // 多樓層建築（鐵爪聯隊本部）：依玩家目前的樓層回傳地板高度（buildTown 回填）
+/** 第五階段：洞穴之類的獨立空間登記一個 { heightAt(x, z) → 高度|null } 進來（與本部的樓層同一套）。 */
+export function registerLevel(L) { LEVELS.push(L); }
+let CAVE_SURF = null;
+/** 洞穴裡是石地（不吸氣味，同碎石路）。 */
+export function setCaveSurface(fn) { CAVE_SURF = fn; }
 export function heightAt(x, z) {
   if (inHall(x, z)) return hallHeight(x, z);          // 狼王的大廳（地圖外的要塞塔內部）
-  let h = rawHeight(x, z);
-  const s = distToPolyline(x, z, STREAM).d;
-  h -= 1.1 * (1 - smooth(2.5, 6.0, s));          // 溪床
-  const r = distToPolyline(x, z, ROAD).d;
-  h -= 0.12 * (1 - smooth(1.6, ROAD_HALF_W + 0.6, r)); // 碎石路略凹
-  return h;
+  const br = onBridge(x, z); if (br) return br.y;     // 溪上的橋：站在橋面上
+  for (const L of LEVELS) { const h = L.heightAt(x, z); if (h != null) return h; }
+  for (const p of PADS) {
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d < p.tiers[0][0]) { let h = 0; for (const [r, top] of p.tiers) if (d < r) h = top; return p.y + h; }
+  }
+  return SHRINE_L.floorAt(x, z) ?? groundHeight(x, z);
 }
+/** 地形網格用：不含風信祠石台（石台與台階是自己的模型）。 */
+const terrainAt = (x, z) => (inHall(x, z) ? hallHeight(x, z) : groundHeight(x, z));
 
 /** 溪水水面高度（只在溪道附近有意義）。 */
 export function waterLevelAt(x, z) {
+  if (Math.hypot(x - POND[0], z - POND[1]) < 10) return pondLevel();
   const { i, t } = distToPolyline(x, z, STREAM);
   const [ax, az] = STREAM[i], [bx, bz] = STREAM[i + 1];
   return rawHeight(ax + (bx - ax) * t, az + (bz - az) * t) - 0.5;
 }
 
+/** 林內不種樹的地方：林間空地、水潭、小徑、炭窯、洞口前、老杉倒木。pad＝額外留空的半徑。 */
+export function forestClear(x, z, pad = 0) {
+  if (Math.hypot(x - GLADE.pos[0], z - GLADE.pos[1]) < GLADE.r - 3 + pad * 0.5) return false;
+  if (Math.hypot(x - POND[0], z - POND[1]) < 11 + pad) return false;
+  if (Math.hypot(x - KILN[0], z - KILN[1]) < 14 + pad) return false;
+  if (Math.hypot(x - CAVE[0], z - CAVE[1]) < 16 + pad) return false;
+  if (Math.abs(x - OLD_TREE[0]) < 13 + pad && Math.abs(z - OLD_TREE[1]) < 5 + pad) return false;
+  if (z < -20 && distToPolyline(x, z, TRAIL).d < TRAIL_HALF_W + 0.6 + pad) return false;
+  if (onBridge(x, z, 3 + pad)) return false;          // 林中木橋與兩端的引道
+  if (CABINS.some((c) => Math.hypot(x - c.pos[0], z - c.pos[1]) < 10 + pad)) return false;   // 森林小木屋的空地
+  return true;
+}
+/** 水潭水面高度（terrain.js 的 POND_LEVEL）。 */
+export const pondLevel = () => POND_LEVEL;
+const inPond = (x, z) => Math.hypot(x - POND[0], z - POND[1]) < 9.2 && groundHeight(x, z) < pondLevel() - 0.05;
+
 /** 'water' | 'gravel' | 'grass'（溪水優先：碎石路涉水處算溪水）。 */
 export function surfaceAt(x, z) {
-  if (inTown(x, z) || inHall(x, z)) return 'gravel';   // 城內與大廳石地：不吸氣味                 // 城內不留嗅跡（README §2：城內不累積）
-  if (distToPolyline(x, z, STREAM).d < WATER_HALF_W) return 'water';
+  if (inTown(x, z) || inHall(x, z) || (CAVE_SURF && CAVE_SURF(x, z))) return 'gravel';   // 城內、大廳、洞穴的石地：不吸氣味（README §2）
+  if (onBridge(x, z)) return 'gravel';                // 橋面：石／木，不吸氣味、不算涉水
+  if (distToPolyline(x, z, STREAM).d < WATER_HALF_W || (x > 190 && inPond(x, z))) return 'water';
   if (distToPolyline(x, z, ROAD).d < ROAD_HALF_W) return 'gravel';
   return 'grass';
 }
@@ -116,27 +98,29 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
   };
 
   // --- 地形（頂點色分出三種地面） ---
-  // 地形往南多延伸到主城背後的山（z 到 +250）
-  const SIZE = MAP_HALF * 2 + 60, SEG = 230, SOUTH = 90, SEGZ = Math.round(SEG * (SIZE + SOUTH) / SIZE);
-  const tg = new THREE.PlaneGeometry(SIZE, SIZE + SOUTH, SEG, SEGZ);
+  // 地形往南多延伸到主城背後的山（z 到 +310）
+  // 第四階段起往東多延伸 140 m（針葉人狼森林與森林後的丘陵）
+  const SIZE = MAP_HALF * 2 + 60, SEG = 230, SOUTH = 150, EAST = 140, SEGZ = Math.round(SEG * (SIZE + SOUTH) / SIZE), SEGX = Math.round(SEG * (SIZE + EAST) / SIZE);
+  const tg = new THREE.PlaneGeometry(SIZE + EAST, SIZE + SOUTH, SEGX, SEGZ);
   tg.rotateX(-Math.PI / 2);
-  tg.translate(0, 0, SOUTH / 2);
+  tg.translate(EAST / 2, 0, SOUTH / 2);
   const pos = tg.attributes.position;
   const col = new Float32Array(pos.count * 3);
   const roadOff = new Float32Array(pos.count);   // 到碎石路中線的有號距離（給著色器畫車轍與路中草）
   const cGrassA = new THREE.Color(0x4a6a2e), cGrassB = new THREE.Color(0x6e783a), cGrassC = new THREE.Color(0x36532a), cHeath = new THREE.Color(0x5a4448);
   const cGravel = new THREE.Color(0x8f8a76), cGravelDark = new THREE.Color(0x6b665e);
   const cBed = new THREE.Color(0x4a4537), cBank = new THREE.Color(0x5d5a3c), cTown = new THREE.Color(0x6a5c4a), cTownWet = new THREE.Color(0x4a4036), cTownDust = new THREE.Color(0x857864);
-  const tmp = new THREE.Color();
+  const cLitter = new THREE.Color(0x4a3a26), cLitterDark = new THREE.Color(0x2e261b), cMoss = new THREE.Color(0x3b4a24), cDirt = new THREE.Color(0x6b5639);
+  const tmp = new THREE.Color(), tmp2 = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
-    pos.setY(i, heightAt(x, z));
+    pos.setY(i, terrainAt(x, z));
     const n = noise2(x * 0.08, z * 0.08), n2 = noise2(x * 0.5 + 40, z * 0.5);
     const sd = distToPolyline(x, z, STREAM).d, rq = distToPolyline(x, z, ROAD), rd = rq.d;
     {
       const [ax, az] = ROAD[rq.i], [bx, bz] = ROAD[rq.i + 1];
       const side = Math.sign((bx - ax) * (z - az) - (bz - az) * (x - ax)) || 1;
-      roadOff[i] = Math.min(6, rd) * side;
+      roadOff[i] = rd >= 6 ? 6 : rd * side;   // 遠離路面一律 +6：路的延長線上左右號誌翻轉時，內插不會穿過 0 畫出假車轍（城內南北中線）
     }
     tmp.copy(cGrassA).lerp(cGrassB, smooth(0.35, 0.8, n)).lerp(cGrassC, smooth(0.55, 0.95, n2) * 0.5);
     tmp.lerp(cHeath, smooth(0.62, 0.9, noise2(x * 0.03 + 71, z * 0.03 - 13)) * 0.55);   // 石楠叢的紫褐色塊
@@ -153,6 +137,13 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
       tmp.lerp(cTownWet, tw * smooth(0.55, 0.85, nd) * 0.8).lerp(cTownDust, tw * smooth(0.6, 0.9, nm) * 0.5);
       tmp.lerp(cGrassC, tw * smooth(0.7, 0.95, noise2(x * 0.2 + 3, z * 0.2 + 50)) * 0.45);   // 牆腳與角落冒出的雜草
     }
+    // 針葉林地：針葉落葉的褐色、苔蘚的暗綠斑塊；林間空地保留草色；小徑是踩實的泥土
+    const fk = forestK(x, z);
+    if (fk > 0) {
+      const glade = 1 - smooth(GLADE.r - 5, GLADE.r + 2, Math.hypot(x - GLADE.pos[0], z - GLADE.pos[1]));
+      tmp.lerp(tmp2.copy(cLitter).lerp(cMoss, smooth(0.45, 0.8, noise2(x * 0.06 + 31, z * 0.06 - 8))).lerp(cLitterDark, smooth(0.5, 0.9, n2) * 0.5), fk * (1 - glade * 0.85));
+    }
+    if (x > 0 && z < -20) { const td = distToPolyline(x, z, TRAIL).d; if (td < TRAIL_HALF_W + 0.8) tmp.lerp(cDirt, (1 - smooth(TRAIL_HALF_W - 0.4, TRAIL_HALF_W + 0.8, td)) * (0.75 + 0.25 * n2)); }
     if (sd < 4.2) tmp.lerp(cBed, 1 - smooth(2.5, 4.2, sd));
     col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
   }
@@ -205,7 +196,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
       for (let j = 0; j < per && k < COUNT; j++) {
         const t = rand(), off = (rand() * 2 - 1) * (ROAD_HALF_W - 0.2);
         const x = ax + (bx - ax) * t + nx * off, z = az + (bz - az) * t + nz * off;
-        if (surfaceAt(x, z) !== 'gravel') continue;
+        if (surfaceAt(x, z) !== 'gravel' || onBridge(x, z, 0.8)) continue;   // 橋面是鋪石，不撒碎石
         if (Math.abs(Math.abs(off) - 0.92) < 0.3 && rand() < 0.88) continue;   // 車轍裡少碎石
         p.set(x, heightAt(x, z) + 0.02, z);
         q.setFromEuler(new THREE.Euler(rand() * 0.6, rand() * 6.28, rand() * 0.6));
@@ -271,14 +262,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     const water = new THREE.Mesh(g, mat);
     water.receiveShadow = true;
     scene.add(water);
-    // 涉水處的踏石
-    const stoneGeo = new THREE.DodecahedronGeometry(0.55, 0); stoneGeo.scale(1.2, 0.4, 1);
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6d6a63, roughness: 0.85, flatShading: true });
-    [[5.5, -8.2], [7.6, -10.6], [9.4, -12.9], [11.4, -15.1]].forEach(([x, z]) => {
-      const st = new THREE.Mesh(stoneGeo, stoneMat);
-      st.position.set(x, waterLevelAt(x, z) + 0.02, z); st.rotation.y = rand() * 6;
-      st.castShadow = st.receiveShadow = true; scene.add(st);
-    });
+    // （原本碎石路過溪處的涉水踏石，2026-12 改成石拱橋：bridges.js）
   }
 
   // --- 草（InstancedMesh；草浪著色器：順著遊戲內風向一波波推進，浪峰的葉尖反白） ---
@@ -340,7 +324,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     };
     // 成簇分佈（參考第 41 層的手繪密度）：先撒「草叢中心」，每叢 6–24 片葉往外張開；
     // 大尺度雜訊決定哪裡是茂密草甸、哪裡是短草皮。顏色依地勢：溪邊濕地翠綠、坡地黃綠、高處乾草金黃，每叢一個色調
-    const COUNT = 140000, CLUMPED = 76000;   // 成簇的高草叢＋均勻鋪底的短草
+    const COUNT = Math.round(140000 * Q.grass), CLUMPED = Math.round(76000 * Q.grass);   // 低畫質約 35%   // 成簇的高草叢＋均勻鋪底的短草
     const im = new THREE.InstancedMesh(geo, mat, COUNT);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
     const c = new THREE.Color(), cLush = new THREE.Color(), cDry = new THREE.Color(), cMid = new THREE.Color();
@@ -527,9 +511,10 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
 
   // --- 主城黑岩關（town.js） ---
   const town = buildTown(scene, { town: TOWN, colliders, boxes, anim, rand, uTime: worldTime });
+  PADS.push(...town.pads); LEVELS.push(...town.levels);
 
   // --- 風信祠（主視覺地標）與碎石路兩側的路標石堆（shrine.js） ---
-  const shrine = buildWindShrine(scene, { center: SHRINE, heightAt, colliders, anim, rand, uTime: worldTime });
+  const shrine = buildWindShrine(scene, { center: SHRINE, heightAt: groundHeight, colliders, anim, rand, uTime: worldTime });
   {
     const spots = [];
     let acc = 0, side = 1;
@@ -644,7 +629,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     });
     // 雨
     rain.mat.opacity = 0.55 * ctx.stormAmt;
-    rain.lines.visible = ctx.stormAmt > 0.01;
+    rain.lines.visible = ctx.stormAmt > 0.01 && !ctx.indoor;
     if (rain.lines.visible) {
       const { N, arr, seeds } = rain;
       const cx = ctx.camPos.x, cy = ctx.camPos.y, cz = ctx.camPos.z;

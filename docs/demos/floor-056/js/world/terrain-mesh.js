@@ -40,10 +40,11 @@ export async function init(context) {
   for(let i=0;i<p.count;i++)p.setY(i,kernel.groundH(p.getX(i),p.getZ(i)));
   g.computeVertexNormals();
   const t=kernel.tex(kernel.groundC,false);t.anisotropy=4;
-  const m=new kernel.THREE.Mesh(g,new kernel.THREE.MeshStandardMaterial({map:t,roughness:.97,metalness:0,bumpMap:kernel.SOFTWARE?null:t,bumpScale:.35}));
+  // Gemini：地面 roughness .90（.88–.92 區間）＋降低 bump，消除燈籠圓點光斑
+  const m=new kernel.THREE.Mesh(g,new kernel.THREE.MeshStandardMaterial({map:t,roughness:.90,metalness:0,bumpMap:kernel.SOFTWARE?null:t,bumpScale:.18}));
   m.receiveShadow=true;kernel.scene.add(m);
   const far=new kernel.THREE.Mesh(new kernel.THREE.CircleGeometry(640,48),
-    new kernel.THREE.MeshStandardMaterial({color:0x565a52,roughness:1}));
+    new kernel.THREE.MeshStandardMaterial({color:0x565a52,roughness:.92}));
   far.rotation.x=-Math.PI/2;far.position.y=-3.2;kernel.scene.add(far);
 })();
 

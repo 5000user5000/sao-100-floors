@@ -1,10 +1,16 @@
 # 🤖 AI 協同共創指南（AI Collaboration Guide）
 
+> AI 開發樓層前先查 [共用系統接入索引](systems/integration/README.md)。新增共用系統時同步登記適用條件、來源與驗法。
+
 這個計畫誕生在 AI 爆發的時代。**我們非常鼓勵使用 AI 來加速建造 100 層艾恩葛朗特**——無論是 LLM、繪圖模型、3D 生成還是 AI 音樂工具。
 
 但我們的目標是**「高質感、邏輯自洽、可供未來模擬引擎使用的世界數據」**，而不是把整個倉庫變成毫無靈魂的 AI 洗稿垃圾場。請遵守以下原則：
 
 ---
+
+## 生物與怪物製作
+
+先查 [ACL 生物製作指南草案](systems/creatures/guides/CREATURE_CREATION_GUIDE.md)與[本機登記資料](docs/creature-library/registry/registry.json)，比對素材 ID、名稱、路徑和版本。查不到時再提議新 ID。替身、遠距模型與換版都要說明原作關係。核對時執行 `node scripts/build_acl_registry.mjs --check`。需要更新資料時按[投稿指南](systems/creatures/guides/SUBMISSION_GUIDE.md)操作，交代實際測試範圍，保留未確認的授權與人工審閱狀態。
 
 ## ✅ 鼓勵的 AI 使用方式（全力運用最新敘事工程技術！）
 

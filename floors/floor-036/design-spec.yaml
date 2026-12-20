@@ -1,0 +1,121 @@
+# 第 36 層「雙圖驛霧河測繪」引擎可載入規格
+# 全原創註明：原作未描寫第 36 層；本檔座標/數值/幀數據皆為本計畫原創校準值，
+# 公式為 repo 專案公式，非原作公式。承 35 層接口 flag_f035_*。
+floor: 36
+spec_id: "design-spec-floor-036"
+version: "1.0-doc-package"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 依方案與 35 層接口做數值校準，待逐字審校"
+canon_status: "original_design_reference"
+frame_rate_basis: 60
+units: {length: "m", time: "s", frame: "1/60s", currency: "Col"}
+source_tiers:
+  canon_via_floor35: "密歇/迷路森林地圖母題、無魔法、劍技/Switch、結晶通則"
+  original: "雙圖驛、霧河、4 NPC、4 任務、怪物、Boss 水門巨像、LA 霧河定線儀、本檔全部數值"
+progression:
+  strata_act: 4
+  diameter_km: 6.5
+  steel_visibility_percent: 30
+  recommended_level: [49, 53]
+  level_bands:
+    field: [49, 52]
+    labyrinth: [50, 53]
+    boss_raid_safe: [51, 55]
+  raid_size: 36
+  formulas:
+    exp_to_next: "round(120 * Lv^1.85)"
+    hp_max: "round(250 + (Lv-1)*140 + (Lv-1)^1.52 * 5.8)"
+    attributes: ["STR", "AGI"]
+    points_per_level: 3
+    note: "repo 專案公式，非原作公式"
+  level_table:
+    - {level: 49, hp_max: 9054, exp_to_next: 160710}
+    - {level: 50, hp_max: 9260, exp_to_next: 166831}
+    - {level: 51, hp_max: 9467, exp_to_next: 173056}
+    - {level: 52, hp_max: 9675, exp_to_next: 179386}
+    - {level: 53, hp_max: 9884, exp_to_next: 185820}
+  exp_decay: {below_player_by_8: 0.10, below_player_by_12: 0.0, last_attack_bonus_exp_mult: 1.15}
+  metal_tier: "精鍊秘銀 / 龍骨鋼"
+  key_materials: ["精鍊秘銀", "龍骨鋼", "河階測繪銅", "霧河沉木"]
+  inn_night_col: [700, 1200]
+  inn_median_col: 900
+  map_copy_fee_col: 300
+  twin_map_registration_fee_col: 0
+map:
+  coordinate_system: {origin: "雙圖驛轉移門廣場中心", x: "東正", z: "南正", y_up: true, scale: "1 unit = 1 m"}
+  radius_m: 3250
+  safe_spawn: {id: twin_map_ford_teleport_gate, pos: [0, 0, 0], zone_tag: safe_zone}
+  zones:
+    - {id: twin_map_ford, name_zh: "雙圖驛", pos: [0, 0, 0], zone_tag: safe_zone, radius_m: 450}
+    - {id: registry_office, name_zh: "雙圖登記所", pos: [55, 0, -35], zone_tag: safe_zone, radius_m: 20}
+    - {id: ferry_market, name_zh: "渡口市集", pos: [-80, 0, -60], zone_tag: safe_zone, radius_m: 70}
+    - {id: survey_tower, name_zh: "測繪塔", pos: [120, 0, 40], zone_tag: safe_zone, radius_m: 25}
+    - {id: caravan_river_depot, name_zh: "雲帆商隊河運棧", pos: [-140, 0, 30], zone_tag: safe_zone, radius_m: 45}
+    - {id: river_terraces, name_zh: "河階測繪台", pos: [900, 0, -700], zone_tag: field, radius_m: 900}
+    - {id: fog_river_ford, name_zh: "霧河淺灘", pos: [0, 0, -1500], zone_tag: field, radius_m: 1100, fog_tide_cycle_s: 900, crystal_escape: "normal"}
+    - {id: survey_labyrinth, name_zh: "測繪迷宮", pos: [1400, 0, -1400], zone_tag: labyrinth, radius_m: 240}
+    - {id: sluice_hall, name_zh: "水門大廳", pos: [1400, 30, -1400], zone_tag: labyrinth, diameter_m: 52, ceiling_m: 22, anti_crystal_zone: false}
+  route_markers: {count: 36, note: "三十六座路線標石/水位標尺（原創）"}
+  fog_of_war: "初抵僅亮雙圖驛；淺灘/河階親踏或登記雙地圖解鎖，霧潮改道不重置已解鎖"
+boss:
+  boss_id: "boss-floor-036-sluice-colossus"
+  name_zh: "霧河水門巨像"
+  source_tier: "original"
+  level: 53
+  hp_bars: 5
+  frame_data_file: "frame-data.json"
+  damage_pct_hp_basis: "同層合格裝備最大HP，減傷前"
+  enrage: {type: soft, per_hp_bar: "+10-15% dmg/atk_speed"}
+  last_attack_bonus: {item_zh: "霧河定線儀", type: surveying_instrument, source_tier: original}
+quests:
+  - {quest_id: quest-two-maps, flags_set: [flag_f036_twin_map_adopted], requires: [flag_f035_boss_cleared], shortcut_if: flag_f035_map_sharing_learned}
+  - {quest_id: quest-fog-tide-reroute, flags_set: [flag_f036_ford_route_surveyed]}
+  - {quest_id: quest-second-map-bearer, flags_set: [flag_f036_second_bearer_registered]}
+  - {quest_id: quest-glyph-stone-silent, flags_set: [flag_f036_glyph_stone_seen]}
+world_flags:
+  - flag_f036_twin_map_adopted
+  - flag_f036_ford_route_surveyed
+  - flag_f036_second_bearer_registered
+  - flag_f036_glyph_stone_seen
+  - flag_f036_labyrinth_entered
+  - flag_f036_caravan_river_node_active
+  - flag_f036_boss_cleared
+  - flag_f036_markers_polished
+  - flag_f036_ferry_rope_checked
+inbound_flags:
+  - {flag: flag_f035_boss_cleared, use: "36層轉移門解鎖判定"}
+  - {flag: flag_f035_map_sharing_learned, use: "雙地圖慣例/主線捷徑"}
+npcs:
+  - {character_id: char-f036-lu-heng, role: "雙圖登記員"}
+  - {character_id: char-f036-qin-du, role: "霧河擺渡人"}
+  - {character_id: char-f036-xiaoman, role: "測繪師學徒"}
+  - {character_id: char-f036-luo-fan, role: "雲帆商隊河運管事"}
+tech:
+  renderer: "Three.js WebGPURenderer + TSL (WebGL2 fallback)"
+  physics: "Rapier3D WASM"
+  streaming: "single-shell on-demand floor streaming"
+  note: "本地 demo 在 docs/demos/floor-036/（未送審）；共用模組相對 import 零複製"
+# THE SEED kernel flag_rules mirror (demo seed-runtime.js gatekeeper is runtime authority;
+# requires_flags/npc_present below must stay identical to it) [Original calibration]
+flag_rules:
+  - {flag: flag_f036_twin_map_adopted, set_when: "quest-two-maps completed", scope: player, persistent: true, requires_flags: [flag_f035_map_sharing_learned], npc_present: [registrar]}
+  - {flag: flag_f036_ford_route_surveyed, set_when: "quest-fog-tide-reroute completed", scope: player, persistent: true, requires_flags: [flag_f036_twin_map_adopted], npc_present: [apprentice]}
+  - {flag: flag_f036_glyph_stone_seen, set_when: "quest-glyph-stone-silent completed", scope: player, persistent: true, requires_flags: [flag_f036_ford_route_surveyed]}
+  - {flag: flag_f036_second_bearer_registered, set_when: "quest-second-map-bearer completed", scope: player, persistent: true, requires_flags: [flag_f036_twin_map_adopted], npc_present: [registrar]}
+  - {flag: flag_f036_labyrinth_entered, set_when: "first labyrinth entry", scope: player, persistent: true, requires_flags: [flag_f036_ford_route_surveyed]}
+  - {flag: flag_f036_caravan_river_node_active, set_when: "caravan manifest reconciled", scope: world, persistent: true, requires_flags: [flag_f036_ford_route_surveyed], npc_present: [steward]}
+  - {flag: flag_f036_boss_cleared, set_when: "sluice_colossus_hp_bars_zero", scope: world, persistent: true, requires_flags: [flag_f036_ford_route_surveyed]}
+  - {flag: flag_f036_markers_polished, set_when: "side quest markers polished", scope: player, persistent: true, npc_present: [apprentice]}
+  - {flag: flag_f036_ferry_rope_checked, set_when: "side quest ferry rope checked", scope: player, persistent: true, npc_present: [ferryman]}
+seed_kernel:
+  cycle_id: "cycle-f036-fog-tide"
+  deterministic_seed: 36036
+  fog_tide_cycle_s: 900
+  sensory_bus: "environment.yaml sensory values drive fog/water/temp in demo seed-runtime.js"
+  note: "THE SEED 實際接入：kernel 持有 flag/phase 權威，demo 只呈現；原創校準，非原作設定" 
+npc_contract_optional:
+  - {character_id: char-f036-lu-heng, aliases: ["陸衡"], appears_when: "always (registry_office)"}
+  - {character_id: char-f036-qin-du, aliases: ["秦渡"], appears_when: "always (ferry)"}
+  - {character_id: char-f036-xiaoman, aliases: ["小滿"], appears_when: "daytime (survey_tower/terraces)"}
+  - {character_id: char-f036-luo-fan, aliases: ["羅帆"], appears_when: "always (caravan_river_depot)"}
