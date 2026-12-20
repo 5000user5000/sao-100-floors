@@ -137,6 +137,8 @@ export function buildRoute(ground, lowSpec) {
   float gz = 1.0 - smoothstep(10.0, 30.0, distance(q, vec2(14.0, -1246.0)));
   float wn = texture2D(map, vMapUv * 0.19 + 0.3).r * 0.6 + texture2D(map, vMapUv * 0.07 + 0.7).g * 0.4;
   c *= 1.0 - 0.5 * smoothstep(0.48, 0.64, wn) * gz;
+  { float gd = sin(q.x * 0.19 + sin(q.y * 0.13) * 1.8) * sin(q.y * 0.17 + sin(q.x * 0.11) * 2.0) + 0.3 * sin(q.x * 0.47 - q.y * 0.39);
+    c *= mix(vec3(0.62, 0.66, 0.76), vec3(1.25, 1.12, 0.92), smoothstep(0.0, 0.35, gd)); } // R11 grotto-inner 日斑，與地表同步
   diffuseColor.rgb = c; }`);
     };
     if (!cave) m.material.onBeforeCompile = (sh) => {

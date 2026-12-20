@@ -119,7 +119,7 @@ diffuseColor.rgb *= cg * wg + cd * sp.x + cf * sp.y + cs * sp.z + cr * sp.w;
 // 豐饒林道：樹冠篩落的光斑（世界座標 cookie）
 float bkt = 1.0 - smoothstep(120.0, 200.0, distance(q, vec2(-450.0, -490.0)));
 float ck = sin(q.x * 0.23 + sin(q.y * 0.11) * 2.3) * sin(q.y * 0.21 + sin(q.x * 0.13) * 2.1) + 0.35 * sin(q.x * 0.61 + q.y * 0.47);
-diffuseColor.rgb *= mix(1.0, mix(0.68, 1.28, smoothstep(0.05, 0.45, ck)), bkt);
+diffuseColor.rgb *= mix(1.0, mix(0.52, 1.25, smoothstep(0.1, 0.5, ck)), bkt);
 // 目標卡 street/maze R6：樹冠斑駁光影 cookie（城鎮街道避開廣場中心；迷樹林地較強）
 { float stz = (1.0 - smoothstep(110.0, 140.0, length(q))) * smoothstep(24.5, 27.0, length(q));
   float mzz = 1.0 - smoothstep(90.0, 140.0, distance(q, vec2(-240.0, -740.0)));
@@ -139,8 +139,8 @@ vWet = vSplat.x * sht * (0.45 + 0.55 * wetN);
 diffuseColor.rgb *= 1.0 - 0.32 * vWet;
 // 目標卡 shroud R5：霧林地表疊暖色樹冠斑光，打破整片灰褐
 { float sw = 1.0 - smoothstep(100.0, 160.0, distance(q, vec2(-200.0, -230.0)));
-  float ck2 = sin(q.x * 0.19 + sin(q.y * 0.13) * 2.1) * sin(q.y * 0.17 + sin(q.x * 0.11) * 2.4) + 0.3 * sin(q.x * 0.53 - q.y * 0.41);
-  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.7, 0.72, 0.78), vec3(1.5, 1.28, 0.92), smoothstep(0.1, 0.5, ck2)), sw); }
+  float ck2 = sin(q.x * 0.31 + sin(q.y * 0.21) * 2.1) * sin(q.y * 0.29 + sin(q.x * 0.17) * 2.4) + 0.35 * sin(q.x * 0.83 - q.y * 0.67);
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.5, 0.52, 0.6), vec3(1.6, 1.32, 0.9), smoothstep(0.15, 0.45, ck2)), sw); } // R11 shroud: 斑光加密、對比加大（霧會吃掉一半）
 // 目標卡 grotto-inner R5：兩側崖腳窄溝濕痕（坡腳一帶），路中不鋪
 { float ic = smoothstep(1180.0, 1230.0, -vW.z); float ny = normalize(vWN).y;
   float band = smoothstep(0.9, 0.97, ny) * (1.0 - smoothstep(0.985, 0.998, ny));
@@ -157,6 +157,10 @@ diffuseColor.rgb *= mix(1.0, mix(0.5, 1.0, smoothstep(0.8, 0.997, normalize(vWN)
   float wet = smoothstep(0.52, 0.68, wn) * gateZone;
   c *= 1.0 - 0.5 * wet; vWet = max(vWet, wet * 0.8);
   diffuseColor.rgb = c; }
+// R11 grotto-inner：峽谷頂透下的大塊日斑，冷影暖光
+{ float gd = sin(q.x * 0.19 + sin(q.y * 0.13) * 1.8) * sin(q.y * 0.17 + sin(q.x * 0.11) * 2.0) + 0.3 * sin(q.x * 0.47 - q.y * 0.39);
+  float gin = inCave * smoothstep(40.0, 50.0, distance(q, vec2(-108.0, -1355.0)));
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.62, 0.66, 0.76), vec3(1.25, 1.12, 0.92), smoothstep(0.0, 0.35, gd)), gin); }
 // 目標卡 sluice R6：機關房地面往牆邊壓暗、靠牆濕線、零星水窪，打破平坦石盆
 { float d = distance(q, vec2(-108.0, -1355.0)); float sz = 1.0 - smoothstep(34.0, 48.0, d);
   float ny = normalize(vWN).y; float fl0 = smoothstep(0.8, 0.95, ny);
@@ -403,7 +407,12 @@ export class Grass {
 float bk = 1.0 - smoothstep(120.0, 200.0, distance(vGW, vec2(-450.0, -490.0)));
 diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.55) * vec3(1.1, 1.0, 0.72), bk);
 float ck = sin(vGW.x * 0.23 + sin(-vGW.y * 0.11) * 2.3) * sin(-vGW.y * 0.21 + sin(vGW.x * 0.13) * 2.1) + 0.35 * sin(vGW.x * 0.61 - vGW.y * 0.47);
-diffuseColor.rgb *= mix(1.0, mix(0.68, 1.28, smoothstep(0.05, 0.45, ck)), bk);
+diffuseColor.rgb *= mix(1.0, mix(0.52, 1.25, smoothstep(0.1, 0.5, ck)), bk);
+// R11 shroud: 霧林草卡降彩度、壓暗偏冷，跟地面斑光同步
+{ float sw = 1.0 - smoothstep(100.0, 160.0, distance(vGW, vec2(-200.0, -230.0)));
+  float ck2 = sin(vGW.x * 0.31 + sin(vGW.y * 0.21) * 2.1) * sin(vGW.y * 0.29 + sin(vGW.x * 0.17) * 2.4) + 0.35 * sin(vGW.x * 0.83 - vGW.y * 0.67);
+  vec3 g0 = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.6) * vec3(0.78, 0.84, 0.8);
+  diffuseColor.rgb = mix(diffuseColor.rgb, g0 * mix(0.6, 1.25, smoothstep(0.15, 0.45, ck2)), sw); }
 // target street R7: eaves-side grass cards share the terrain's cool shade
 { vec2 pp = vec2(vGW.x, -vGW.y); vec2 dd = vec2(-200.0, 220.0) / 297.0; float t = dot(pp, dd); float o = abs(pp.x * dd.y - pp.y * dd.x);
   float eave = smoothstep(7.0, 9.0, o) * (1.0 - smoothstep(17.0, 20.0, o)) * smoothstep(14.0, 24.0, t) * (1.0 - smoothstep(110.0, 125.0, t));
@@ -653,13 +662,14 @@ void main(){
   c += sp * mix(vec3(1.0,0.95,0.8), vec3(0.5,0.85,1.0), uNight) * 1.2;
   // 夜晚月光碎影：波紋法線打散成一道光帶
   float mg = pow(max(dot(reflect(-uMoon, n), v), 0.0), 48.0);
-  c += uNight * (mg * 0.3 * (0.5 + 0.5 * sin(p.x * 3.1 + p.y * 2.3 + uTime * 2.0)) + pow(max(dot(reflect(-uMoon, n), v), 0.0), 6.0) * 0.05) * vec3(0.75, 0.88, 1.0);
+  c += uNight * (mg * 0.55 * smoothstep(0.2, 0.9, 0.5 + 0.5 * sin(p.x * 3.1 + p.y * 2.3 + uTime * 2.0)) + pow(max(dot(reflect(-uMoon, n), v), 0.0), 6.0) * 0.05) * vec3(0.75, 0.88, 1.0);
   float edge = 1.0 - smoothstep(0.0, 0.6, vD);
   c = mix(c, vec3(0.85,0.95,0.92), edge * 0.25 * (1.0 - uNight));
   gl_FragColor = vec4(c, mix(0.82, 0.96, k));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * vec3(0.5, 0.66, 1.05) + vec3(mg * 0.25), uNight * 0.7); // R11 lake-night：霧後拉回深藍，留月光碎帶
 }`,
   });
   const m = new T.Mesh(g, mat); m.name = 'lake'; m.renderOrder = 1;

@@ -158,9 +158,9 @@ const shoreMist = (() => {
   const gs = [];
   for (let i = 0; i < LAKE.length; i++) {
     const a = LAKE[i], b = LAKE[(i + 1) % LAKE.length], L = Math.hypot(b.x - a.x, b.y - a.y);
-    for (let t = 0; t < L; t += 9) { const x = a.x + (b.x - a.x) * t / L, y = a.y + (b.y - a.y) * t / L, g = new T.PlaneGeometry(22, 12).rotateX(-Math.PI / 2); g.rotateY(-Math.atan2(b.y - a.y, b.x - a.x)); g.translate(x, WATER_LEVEL + 0.35, -y); gs.push(g); }
+    for (let t = 0; t < L; t += 9) { const x = a.x + (b.x - a.x) * t / L, y = a.y + (b.y - a.y) * t / L, g = new T.PlaneGeometry(22, 7).rotateX(-Math.PI / 2); g.rotateY(-Math.atan2(b.y - a.y, b.x - a.x)); g.translate(x, WATER_LEVEL + 0.35, -y); gs.push(g); }
   }
-  const m = new T.Mesh(mergeGeometries(gs), new T.MeshBasicMaterial({ map: glowTexture(), color: new T.Color('#6fa8d8').multiplyScalar(0.55), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+  const m = new T.Mesh(mergeGeometries(gs), new T.MeshBasicMaterial({ map: glowTexture(), color: new T.Color('#6fa8d8').multiplyScalar(0.32), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
   m.name = 'lake-shore-mist'; m.renderOrder = 3; m.visible = false; scene.add(m); return m;
 })();
 const hallFog = new T.Color('#0b1c20');
@@ -574,7 +574,7 @@ function frame() {
   // 霧林道：白天壓低能見度、偏藍灰霧與減光
   if (!state.night) {
     const sh = NODES[1], w = Math.max(0, Math.min(1, (170 - Math.hypot(state.x - sh.x, state.y - sh.y)) / 90));
-    scene.fog.color.set('#cfe2ee').lerp(fogShroud, w); scene.fog.near = 110 - 88 * w; scene.fog.far = FAR - (FAR - 190) * w;
+    scene.fog.color.set('#cfe2ee').lerp(fogShroud, w); scene.fog.near = 110 - 70 * w; /* R11 shroud：近處霧變薄，看清樹人與腳下 */ scene.fog.far = FAR - (FAR - 190) * w;
     hemi.intensity = 1.25 - 0.45 * w; sun.intensity = 2.9 - 1.7 * w;
   }
   { // 目標卡 hall R4：石廳內整體壓暗成近黑青，主光留給水晶燈與台座光池

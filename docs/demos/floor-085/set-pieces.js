@@ -324,8 +324,8 @@ export function buildPassageDress(scene, bridges) {
   });
   slab.wrapT = T.RepeatWrapping;
   const cob = canvasTex(256, 256, (x, w) => {
-    x.fillStyle = '#7d7466'; x.fillRect(0, 0, w, w);
-    for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) { const g = 150 + Math.random() * 50; x.fillStyle = `rgb(${g},${g - 8},${g - 22})`; x.beginPath(); x.ellipse(i * 28 + (j % 2) * 14 + 10, j * 28 + 14, 12 + Math.random() * 2, 10 + Math.random() * 2, Math.random(), 0, 6.29); x.fill(); }
+    x.fillStyle = '#5e574b'; x.fillRect(0, 0, w, w);
+    for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) { const g = 120 + Math.random() * 55; x.fillStyle = `rgb(${g},${g - 8},${g - 22})`; x.beginPath(); x.ellipse(i * 28 + (j % 2) * 14 + 10, j * 28 + 14, 12 + Math.random() * 2, 10 + Math.random() * 2, Math.random(), 0, 6.29); x.fill(); }
   });
   cob.wrapS = cob.wrapT = T.RepeatWrapping;
   const strip = (pts, w, tex, vScale, alphaEdge) => {
@@ -341,11 +341,10 @@ export function buildPassageDress(scene, bridges) {
   const deck = strip(dp, 2.4, slab, 9.6); deck.name = 'bridge-deck';
   // 目標卡 corridor P1：橋面按跨重複拱影（每 8 公尺一節），橋心留亮帶
   { const s0c = ((((bridges[0].y - lk.y) / uy) % 8) + 8) % 8;
-    deck.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-{ float s = vMapUv.y * 9.6 - ${s0c.toFixed(3)}; float ax = abs(vMapUv.x - 0.5) * 2.0;
-  float sh2 = smoothstep(0.1, 0.5, cos(s * 0.785398 + ax * ax * 1.6));
-  diffuseColor.rgb *= 1.0 - 0.42 * sh2; }`); };
-    deck.material.customProgramCacheKey = () => 'deck-r6'; }
+    deck.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float s = vMapUv.y * 9.6 - ${s0c.toFixed(3)}; float ax = abs(vMapUv.x - 0.5) * 2.0;
+  float d = fract(s * 0.125 + ax * ax * 0.12); float lit = smoothstep(0.3, 0.42, d) * (1.0 - smoothstep(0.88, 0.98, d)); outgoingLight *= 0.8 * mix(vec3(0.3, 0.32, 0.4), vec3(1.0), lit); } // 拱形影帶（光照後再壓）
+#include <opaque_fragment>`); }; // R11：拱影加深偏冷
+    deck.material.customProgramCacheKey = () => 'deck-r11'; }
   // 引道：第一節橋頭往南 45 公尺
   const s0 = Math.min(...dp.map((p) => p[3])), ap = [];
   for (let s = s0 - 45; s <= s0 + 0.3; s += 1.5) { const x = lk.x + ux * s, y = lk.y + uy * s; ap.push([x, heightAt(x, y) + 0.14, -0, s]); ap[ap.length - 1] = [x, y, heightAt(x, y) + 0.14, s]; }
@@ -518,6 +517,12 @@ export function buildPass12Dress(scene, env, lowSpec, terrain) {
   }
   const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.Float32BufferAttribute(pp, 3)); pg.setAttribute('uv', new T.Float32BufferAttribute(pu, 2)); pg.setIndex(pi); pg.computeVertexNormals();
   const trail = new T.Mesh(pg, new T.MeshLambertMaterial({ map: dirt, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+  // 林道光斑：樹蔭下明暗斑駁，路緣壓暗
+  trail.material.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vTW;').replace('#include <project_vertex>', '#include <project_vertex>\nvTW = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vTW;').replace('#include <map_fragment>', '#include <map_fragment>\n{ float d = sin(vTW.x * 0.37 + sin(vTW.y * 0.23)) * sin(vTW.y * 0.31 + sin(vTW.x * 0.19)) + 0.5 * sin(vTW.x * 0.9 + vTW.y * 0.7);\n  float e = smoothstep(0.0, 0.25, vMapUv.x) * smoothstep(1.0, 0.75, vMapUv.x);\n  diffuseColor.rgb *= mix(0.55, 1.3, smoothstep(0.1, 0.5, d)) * mix(0.7, 1.0, e); }');
+  };
+  trail.material.customProgramCacheKey = () => 'bounty-trail-dapple';
   trail.name = 'bounty-trail'; trail.renderOrder = 1; trail.receiveShadow = true; scene.add(trail);
   if (lowSpec) return { bounty: [trail], town: out };
   // 廣場：鏡頭前景兩側苔岩（廣場外緣、花圃之外）
