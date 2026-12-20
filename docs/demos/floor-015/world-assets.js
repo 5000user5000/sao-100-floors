@@ -2861,10 +2861,10 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
     onAsyncUpdate?.();
   }).catch(() => {});
 
-  // 2. Columnar Basalt Fjord Cliffs (./models/basalt_cliff_a.glb — 1 InstancedMesh Draw Call lining East & West gorges!)
+  // 2. Columnar Basalt Fjord Cliffs (./models/basalt_cliff_a.glb — 4 spatial-quadrant frustum-culled InstancedMeshes!)
   extractFloor15InstancedModel('basalt_cliff_a.glb', {
     targetHeight: 14.0,
-    sinkY: 0.85,
+    sinkY: 0.0,
     envMapIntensity: 0.78,
     roughnessScale: 1.22,
     decorateMaterial: (m) => {
@@ -2884,76 +2884,256 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
       return (seed - 1) / 2147483646;
     };
     const cliffSpecs = [];
-    const excludeCliff = (x, z) => {
-      if (Math.abs(z) < 12.5) return true; // Cableway corridor
-      if (x < 0 && z > -40 && z < -18) return true; // West switchback ramp
-      if (x > 0 && z > 25 && z < 46) return true; // East switchback ramp
-      if (x > 0 && z > -150 && z < -118) return true; // North Anchorpost ramp
-      if (x < 0 && z > 48 && z < 64) return true; // Quench-Vault mouth
-      if (x < 0 && (Math.abs(z + 78) < 8 || Math.abs(z - 6) < 8 || Math.abs(z - 92) < 8)) return true;
-      if (x > 0 && Math.abs(z + 48) < 8) return true;
-      return false;
+    const fjordCenterX = (z) => Math.sin(z * 0.017) * 5.0;
+    const fjordSlope = (z) => 5.0 * 0.017 * Math.cos(z * 0.017);
+
+    // Tight surgical clearance ONLY for walkable switchback road cores & Quench-Vault mouth
+    const isOnRampCore = (x, z) => (
+      segDist(x, z, -66, -34, -32, -24).dist < 5.6 || // Ramp A: West Brinehold -> Crustflat
+      segDist(x, z, 58, 32, 32, 42).dist < 5.6 ||     // Ramp B: East Saltledge -> Crustflat
+      segDist(x, z, 36, -124, 8, -148).dist < 6.8 ||  // Ramp C: Anchorpost -> Labyrinth
+      segDist(x, z, -34, 56, -54, 56).dist < 7.2      // Ramp D: Quench-Vault mouth
+    );
+    const nearNiche = (side, z) => (
+      side < 0
+        ? (Math.abs(z + 78) < 6.2 || Math.abs(z - 6) < 6.2 || Math.abs(z - 92) < 6.2)
+        : Math.abs(z + 48) < 6.2
+    );
+
+    // Align basalt_cliff_a.glb's wide local X-axis (~14.70m) tangent to the cliff wall and
+    // local Z-axis (~9.89m) along outward horizontal normal (nx, nz).
+    const addWallPanel = (x, z, nx, nz, baseY, topY, sx, sz, yawJitter = 0.16) => {
+      const nLen = Math.hypot(nx, nz) || 1;
+      const baseYaw = Math.atan2(nx / nLen, nz / nLen);
+      const ry = baseYaw + (rnd() < 0.5 ? 0 : Math.PI) + (rnd() - 0.5) * yawJitter;
+      const sy = Math.max(0.55, (topY - baseY) / 14.0);
+      cliffSpecs.push({ x, y: baseY, z, ry, sx, sy, sz });
     };
 
-    // Dense hexagonal basalt walls lining West & East fjord canyons (z = -148 .. +158)
-    for (const side of [-1, 1]) {
-      for (let z = -148; z <= 158; z += 9.5) {
-        const jz = z + (rnd() - 0.5) * 3.0;
-        const x = side * (42.5 + rnd() * 6.0);
-        if (excludeCliff(x, jz)) continue;
-        const baseY = Math.min(2.0, getFloor15Height(side * 34, jz));
-        const hScale = 1.95 + rnd() * 0.85; // 27m .. 39m towering hexagonal basalt columns!
-        const xzScale = 1.08 + rnd() * 0.48;
-        cliffSpecs.push({ x, y: baseY - 1.4, z: jz, ry: rnd() * Math.PI * 2, sx: xzScale, sy: hScale, sz: xzScale });
+    // Contour 1: West Fjord Canyon Wall (z = -172 .. +52, step 7.5m)
+    for (let z = -172; z <= 52; z += 7.5) {
+      const jz = z + (rnd() - 0.5) * 1.1;
+      const cx = fjordCenterX(jz);
+      const sl = fjordSlope(jz);
+      const floorY = Math.min(2.0, getFloor15Height(cx - 34, jz));
+      const plateauY = getFloor15Height(cx - 58, jz);
+      let relX, sx, sz, topY;
+      if (Math.abs(jz) < 10.5) {
+        // Under West cableway pier/deck (stays clear below 32.1m deck)
+        relX = -47.8;
+        sx = 1.15 + rnd() * 0.14;
+        sz = 1.38;
+        topY = 30.8;
+      } else if (nearNiche(-1, jz)) {
+        // Recessed directly behind West +20m shelter niches & rescue ladders
+        relX = -52.8;
+        sx = 1.05 + rnd() * 0.13;
+        sz = 1.08;
+        topY = (jz >= -42 && jz <= 46) ? 31.70 : (plateauY + 2.2 + rnd() * 1.6);
+      } else if (jz >= -42 && jz <= 46) {
+        // Along Brinehold Town Quay (strictly below 32.10m plaza deck)
+        relX = -47.4 + (rnd() - 0.5) * 1.8;
+        sx = 1.12 + rnd() * 0.18;
+        sz = 1.48 + rnd() * 0.17;
+        topY = 31.70;
+      } else {
+        // Wild West North & rim walls (craggy crowns fully hide smooth upper lip)
+        relX = -49.2 + (rnd() - 0.5) * 2.0;
+        sx = 1.15 + rnd() * 0.20;
+        sz = 1.62 + rnd() * 0.23;
+        topY = plateauY + 2.4 + rnd() * 2.2;
       }
+      const x = cx + relX;
+      if (isOnRampCore(x, jz)) continue;
+      addWallPanel(x, jz, 1, -sl, floorY - 2.2, topY, sx, sz);
     }
-    // Tight flanking basalt gorge walls framing Sunken Sluice Gate & Crustflat south canyon headlands!
-    [
-      { x: -16.5, y: -0.5, z: -155, ry: 0.4,  sx: 1.15, sy: 2.35, sz: 1.15 },
-      { x:  16.5, y: -0.5, z: -155, ry: 2.6,  sx: 1.15, sy: 2.40, sz: 1.15 },
-      { x: -26.0, y: -0.5, z: -150, ry: 1.2,  sx: 1.35, sy: 2.45, sz: 1.25 },
-      { x:  26.0, y: -0.5, z: -150, ry: 4.1,  sx: 1.35, sy: 2.45, sz: 1.25 },
-      { x: -31.0, y: -0.5, z: -138, ry: 2.1,  sx: 1.30, sy: 2.25, sz: 1.20 },
-      { x:  31.0, y: -0.5, z: -138, ry: 5.2,  sx: 1.30, sy: 2.25, sz: 1.20 },
-      { x: -24.0, y: -0.5, z: -166, ry: 0.9,  sx: 1.45, sy: 2.70, sz: 1.35 },
-      { x:  24.0, y: -0.5, z: -166, ry: 3.7,  sx: 1.45, sy: 2.70, sz: 1.35 },
-      // Far southern canyon mouth basalt headlands framing crustflat_tide vista (IMG_0156)
-      { x: -34.0, y: -1.0, z:  124, ry: 1.7,  sx: 1.45, sy: 2.35, sz: 1.35 },
-      { x:  34.0, y: -1.0, z:  124, ry: 4.4,  sx: 1.45, sy: 2.45, sz: 1.35 },
-      { x:  44.0, y: -1.0, z:  104, ry: 2.3,  sx: 1.55, sy: 2.55, sz: 1.45 },
-      { x:  42.0, y: -1.0, z:   82, ry: 0.8,  sx: 1.40, sy: 2.45, sz: 1.35 },
-      { x:  32.0, y: -1.0, z:  144, ry: 3.1,  sx: 1.65, sy: 2.60, sz: 1.50 },
-      { x: -32.0, y: -1.0, z:  144, ry: 5.0,  sx: 1.65, sy: 2.55, sz: 1.50 },
-      { x:  18.0, y: -1.0, z:  162, ry: 1.2,  sx: 1.75, sy: 2.40, sz: 1.55 },
-      { x: -36.0, y: -0.8, z:   42, ry: 2.8,  sx: 1.15, sy: 2.15, sz: 1.10 },
-      { x: -38.0, y: -0.8, z:   72, ry: 4.9,  sx: 1.25, sy: 2.25, sz: 1.15 }
-    ].forEach((c) => cliffSpecs.push(c));
+    // Staggered West-North upper-lip crags to eliminate any smooth upper rim peek-through
+    for (let z = -164; z <= -52; z += 15.0) {
+      const cx = fjordCenterX(z);
+      const sl = fjordSlope(z);
+      const x = cx - 52.0;
+      if (isOnRampCore(x, z)) continue;
+      const plateauY = getFloor15Height(cx - 60, z);
+      addWallPanel(x, z, 1, -sl, plateauY * 0.42, plateauY + 1.8 + rnd() * 1.4, 1.12 + rnd() * 0.18, 1.25);
+    }
 
-    const cliffIm = new THREE.InstancedMesh(asset.geometry, asset.material, cliffSpecs.length);
+    // Contour 2: East Fjord Canyon Wall (z = -172 .. +172, step 7.5m; Anchorpost bulge handled by 2b)
+    for (let z = -172; z <= 172; z += 7.5) {
+      const jz = z + (rnd() - 0.5) * 1.1;
+      if (jz >= -145 && jz <= -103) continue;
+      const cx = fjordCenterX(jz);
+      const sl = fjordSlope(jz);
+      const floorY = Math.min(2.0, getFloor15Height(cx + 34, jz));
+      const plateauY = getFloor15Height(cx + 58, jz);
+      let relX, sx, sz, topY;
+      if (Math.abs(jz) < 10.5) {
+        // Under East cableway pier/deck (stays clear below 28m deck)
+        relX = 47.8;
+        sx = 1.15 + rnd() * 0.14;
+        sz = 1.38;
+        topY = 26.8;
+      } else if (nearNiche(1, jz)) {
+        // Recessed directly behind East4 +20m shelter niche & rescue ladder
+        relX = 52.8;
+        sx = 1.05 + rnd() * 0.13;
+        sz = 1.08;
+        topY = plateauY + 1.8 + rnd() * 1.2;
+      } else if (jz >= -34 && jz <= 44) {
+        // Along Saltledge rim (clear of buildings at x >= 70)
+        relX = 48.2 + (rnd() - 0.5) * 1.8;
+        sx = 1.12 + rnd() * 0.18;
+        sz = 1.50 + rnd() * 0.18;
+        topY = plateauY + 0.4 + rnd() * 1.0;
+      } else {
+        // East Cliffline & towering East-South cliffs (adapts up to 42m+ height!)
+        relX = 49.5 + (rnd() - 0.5) * 2.0;
+        sx = 1.15 + rnd() * 0.23;
+        sz = 1.65 + rnd() * 0.25;
+        topY = plateauY + 2.6 + rnd() * 2.4;
+      }
+      const x = cx + relX;
+      if (isOnRampCore(x, jz)) continue;
+      addWallPanel(x, jz, -1, sl, floorY - 2.2, topY, sx, sz);
+    }
+    // Second staggered upper-shoulder row along tallest East-South cliffs (z = 52 .. 168)
+    for (let z = 52; z <= 168; z += 14.0) {
+      const cx = fjordCenterX(z);
+      const sl = fjordSlope(z);
+      const x = cx + 53.5;
+      const plateauY = getFloor15Height(cx + 62, z);
+      addWallPanel(x, z, -1, sl, plateauY * 0.42, plateauY + 1.8 + rnd() * 1.6, 1.18 + rnd() * 0.18, 1.25);
+    }
+
+    // Contour 2b: North Anchorpost Promontory curved cliff wall around (44, -124)
+    for (let deg = 105; deg <= 255; deg += 16) {
+      const ang = (deg * Math.PI) / 180;
+      const nx = Math.cos(ang);
+      const nz = Math.sin(ang);
+      const x = 44 + nx * 22.5;
+      const z = -124 + nz * 22.5;
+      if (isOnRampCore(x, z)) continue;
+      addWallPanel(x, z, nx, nz, -1.8, 21.75, 1.05 + rnd() * 0.17, 1.35 + rnd() * 0.17);
+    }
+
+    // Contour 3: West Brinehold-to-Fen South Dropoff Wall (terrain slopes z=52..76 from +32m down to +4m Fen!)
+    // Upper row hugs z=58.0; lower row covers z=70.0 with deep sz so zero smooth salt-striped slope peeks out.
+    for (let x = -58; x >= -172; x -= 9.5) {
+      if (isOnRampCore(x, 58.0)) continue;
+      const topY = x > -138 ? 31.70 : (getFloor15Height(x, 46) + 2.2);
+      addWallPanel(x, 58.0, 0, 1, 6.0, topY, 1.15 + rnd() * 0.17, 1.65 + rnd() * 0.18);
+    }
+    for (let x = -58; x >= -172; x -= 10.0) {
+      const jx = x - 4.8;
+      if (isOnRampCore(jx, 70.0)) continue;
+      const baseY = getFloor15Height(jx, 82) - 2.0;
+      addWallPanel(jx, 70.0, 0, 1, baseY, 25.0 + rnd() * 3.5, 1.18 + rnd() * 0.20, 1.75 + rnd() * 0.22);
+    }
+    // Contour 5: Carved basalt flanking wing-walls along Ramp A & Ramp B so ramps look cut through rock
+    const addRampFlanks = (ax, az, bx, bz, startY, endY, capCheck) => {
+      const dx = bx - ax;
+      const dz = bz - az;
+      const len = Math.hypot(dx, dz) || 1;
+      const tx = dx / len;
+      const tz = dz / len;
+      const px = -tz;
+      const pz = tx;
+      const offset = 9.0; // Clear walkable road width ~9.3m between inner rock faces
+      for (const side of [-1, 1]) {
+        for (const t of [0.22, 0.50, 0.78]) {
+          const rx = ax + dx * t + side * px * offset;
+          const rz = az + dz * t + side * pz * offset;
+          const rampY = startY * (1 - t) + endY * t;
+          const topY = Math.min(capCheck(rx, rz), rampY + 2.8 + rnd() * 1.4);
+          addWallPanel(rx, rz, -side * px, -side * pz, -1.8, topY, 0.92 + rnd() * 0.14, 0.88, 0.12);
+        }
+      }
+    };
+    addRampFlanks(-66, -34, -32, -24, 32.0, 0.35, (rx) => (rx < -54 ? 31.70 : 34.0));
+    addRampFlanks(58, 32, 32, 42, 28.0, 0.35, (rx) => (rx > 50 ? 28.5 : 31.0));
+    // Fen South Wall facing North into Brine-Mist Fen
+    for (let x = -56; x >= -156; x -= 10.0) {
+      const baseY = getFloor15Height(x, 148) - 2.0;
+      const topY = getFloor15Height(x, 180) + 2.0;
+      addWallPanel(x, 165, 0, -1, baseY, topY, 1.25 + rnd() * 0.20, 1.65 + rnd() * 0.25);
+    }
+    // South Shelter Niche (-44, 20, 92) backing basalt buttress anchoring it above the +4m Fen
+    addWallPanel(-49.5, 92, 1, 0, 1.5, 24.5, 0.95, 0.95, 0.12);
+    addWallPanel(-50.5, 86, 1, 0, 1.5, 24.5, 0.95, 0.95, 0.12);
+
+    // Contour 4: Sunken Sluice Gorge flanking walls (keeping |x| < 16.5 clear)
+    [
+      [-17.8, -155,  1, 0.00, 1.15, 33.0, 1.20],
+      [ 17.8, -155, -1, 0.00, 1.15, 33.6, 1.20],
+      [-26.5, -150,  1, 0.18, 1.35, 34.5, 1.35],
+      [ 26.5, -150, -1, 0.18, 1.35, 34.5, 1.35],
+      [-32.0, -138,  1, 0.15, 1.30, 32.0, 1.35],
+      [ 32.0, -138, -1, 0.15, 1.30, 21.75, 1.35],
+      [-25.0, -166,  1, 0.10, 1.45, 38.0, 1.45],
+      [ 25.0, -166, -1, 0.10, 1.45, 38.0, 1.45],
+      [-36.5, -164,  1, 0.25, 1.35, 37.0, 1.45],
+      [ 36.5, -164, -1, 0.25, 1.35, 37.0, 1.45]
+    ].forEach(([gx, gz, nx, nz, sx, topY, sz]) => {
+      addWallPanel(gx, gz, nx, nz, -1.2, topY, sx, sz, 0.20);
+    });
+    // Framing basalt headland buttresses & Southern canyon mouth rim arc (rad ~182m)
+    [
+      [-34.0, 124,  1, -0.25, 1.35, 33.5, 1.35],
+      [ 34.0, 124, -1, -0.25, 1.35, 34.5, 1.35],
+      [ 43.0, 104, -1, -0.15, 1.40, 36.5, 1.40],
+      [ 42.0,  82, -1, -0.10, 1.35, 34.0, 1.35],
+      [ 32.0, 144, -1, -0.35, 1.50, 37.0, 1.45],
+      [-32.0, 144,  1, -0.35, 1.50, 36.0, 1.45],
+      [-37.5,  42,  1,  0.10, 1.15, 31.2, 1.15],
+      [-38.5,  72,  1,  0.20, 1.25, 30.0, 1.20]
+    ].forEach(([hx, hz, nx, nz, sx, topY, sz]) => {
+      addWallPanel(hx, hz, nx, nz, -1.4, topY, sx, sz, 0.24);
+    });
+    for (let x = -46; x <= 46; x += 10.0) {
+      const z = Math.sqrt(182 * 182 - x * x);
+      const baseY = Math.min(1.5, getFloor15Height(x, z - 20)) - 2.0;
+      const topY = getFloor15Height(x, 198) + 2.0;
+      addWallPanel(x, z, -x, -z, baseY, topY, 1.25 + rnd() * 0.22, 1.65 + rnd() * 0.25);
+    }
+
+    // Partition into 4 frustum-culled spatial quadrant InstancedMeshes (NW, NE, SW, SE = 4 draw calls max)
+    const buckets = [[], [], [], []];
+    for (let i = 0; i < cliffSpecs.length; i++) {
+      const c = cliffSpecs[i];
+      const qIdx = (c.x < 0 ? 0 : 1) + (c.z < 0 ? 0 : 2);
+      buckets[qIdx].push(c);
+    }
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const sc = new THREE.Vector3();
     const pos = new THREE.Vector3();
     const upAxis = new THREE.Vector3(0, 1, 0);
     const tint = new THREE.Color();
-    for (let i = 0; i < cliffSpecs.length; i++) {
-      const c = cliffSpecs[i];
-      pos.set(c.x, c.y, c.z);
-      q.setFromAxisAngle(upAxis, c.ry);
-      sc.set(c.sx, c.sy, c.sz);
-      m.compose(pos, q, sc);
-      cliffIm.setMatrixAt(i, m);
-      // Deep charcoal volcanic basalt tone so +18m chalk-white salt band & warm braziers pop dramatically!
-      const shade = 0.44 + (i % 5) * 0.042;
-      tint.setRGB(shade * 0.92, shade * 0.96, shade * 1.04);
-      cliffIm.setColorAt(i, tint);
+    let globalIdx = 0;
+    for (let bIdx = 0; bIdx < buckets.length; bIdx++) {
+      const list = buckets[bIdx];
+      if (!list.length) continue;
+      const cliffIm = new THREE.InstancedMesh(asset.geometry, asset.material, list.length);
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        pos.set(c.x, c.y, c.z);
+        q.setFromAxisAngle(upAxis, c.ry);
+        sc.set(c.sx, c.sy, c.sz);
+        m.compose(pos, q, sc);
+        cliffIm.setMatrixAt(i, m);
+        // Deep charcoal volcanic basalt tone so +18m chalk-white salt band & warm braziers pop dramatically!
+        const shade = 0.44 + (globalIdx % 5) * 0.042;
+        tint.setRGB(shade * 0.92, shade * 0.96, shade * 1.04);
+        cliffIm.setColorAt(i, tint);
+        globalIdx++;
+      }
+      cliffIm.instanceMatrix.needsUpdate = true;
+      if (cliffIm.instanceColor) cliffIm.instanceColor.needsUpdate = true;
+      cliffIm.castShadow = false;
+      cliffIm.receiveShadow = true;
+      cliffIm.frustumCulled = true;
+      cliffIm.computeBoundingSphere();
+      scene.add(cliffIm);
     }
-    cliffIm.instanceMatrix.needsUpdate = true;
-    if (cliffIm.instanceColor) cliffIm.instanceColor.needsUpdate = true;
-    cliffIm.castShadow = false;
-    cliffIm.receiveShadow = true;
-    cliffIm.frustumCulled = false;
-    scene.add(cliffIm);
     onAsyncUpdate?.();
   }).catch(() => {});
 
