@@ -125,3 +125,18 @@ human_curator: "@SYZBZ"
 - Discord：https://discord.gg/B5aDevWKFs（專案官方伺服器，找第 20 層相關頻道或直接 @SYZBZ）
 
 不管你想寫一條傳聞、錄一支通關影片，還是攻堅鐵律——先留言打聲招呼，我們一起把影子走完最後一寸。🕰️
+
+## 🌐 RFC-0011 統一掛載：本層現況與待遷移清單（2026-12-21）
+
+依維護者公告「全塔共用系統將逐步統一掛載（RFC-0011 討論中）」，本層**不再新增或重複接入共用系統**，打磨重心轉回地圖環境與守層 Boss；已接項目維持現況運作，待統一掛載定案後一次遷移。
+
+**已接、維持不動**：LINK START（`shared/link-start-login.js`）、共用 BGM `BgmCrossfader`（本層四首配樂）、共用天空夜幕（`AincradSky`，白天日晷權威、preset 已登記）、Floor 001 GLB 角色/建築與 PBR/HDRI、Contact AO/Bloom 光影管線（`pipeline.render(scene)`）、系統選單與 sao-vfx 的保護性探測＋fallback。
+
+**統一掛載後待遷移**（定案前不動工）：
+- [ ] LINK START / 系統選單 / sao-vfx：改由主程式統一掛載，移除本層各自的動態 import 與探測，保留 fallback 行為驗收
+- [ ] BGM：遷移至統一掛載的播放器介面，本層只保留四首配樂的曲目對照（town/plains/combat/boss）與靜音連動
+- [ ] 天空：S04 `setEnvironmentOverride` handle/`release()`/`maxS`（scope `dome` 立場已於 Discussion #340 表達）定案後，移除本地 weight 混合權宜；白天影子判定不變為遷移驗收條件
+- [ ] GLB/光影管線：隨統一資產與管線掛載更新相對路徑，不複製共用檔進本層
+- [ ] 遷移後回歸驗收：夜幕過渡、靜音、存檔、Boss 影楔判定、SEO 浮動返回列
+
+**本層打磨優先序（RFC-0011 方向）**：地圖環境（子午營/砂光村實景、石陣與城鎮細節）→ 守層 Boss（機制與前搖手感、無縫競技場）→ 真人試玩與簽核。
