@@ -363,26 +363,87 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
   const steps = [];
   steps.push(() => {
     // ── 梯田地形 patch ──
+    // 2026-12-20 融合優化（純視覺，不改高度/碰撞/座標）：海岸水深色階→濕沙→乾沙→草地
+    // 連續漸層、陡坡岩層分層、沖溝暗/山脊亮、草地 fbm 色斑、路緣塵土暈、背山空氣透視。
     const X0 = 55, X1 = 350, Z0 = -300, Z1 = -52, SX = eco ? 112 : 180, SZ = eco ? 94 : 150;
     const geo = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0, SX, SZ);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
-    const c = new THREE.Color(), grassA = new THREE.Color(0xb9bd8d), grassB = new THREE.Color(0x93a86e),
-      dry = new THREE.Color(0xcbb98f), riserC = new THREE.Color(0xa99a7d),
-      beachC = new THREE.Color(0xe6d3a3), under = new THREE.Color(0x6f9a8d), rockC = new THREE.Color(0x9aa08e);
+    const hash2 = (ix, iz) => { const v = Math.sin(ix * 127.1 + iz * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const vnoise = (x, z) => {
+      const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
+      const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+      return lerp(lerp(hash2(ix, iz), hash2(ix + 1, iz), ux), lerp(hash2(ix, iz + 1), hash2(ix + 1, iz + 1), ux), uz);
+    };
+    const fbm = (x, z) => vnoise(x, z) * .55 + vnoise(x * 2.13 + 7, z * 2.13 + 3) * .3 + vnoise(x * 4.7 + 13, z * 4.7 + 9) * .15;
+    const hs = new Float32Array(pos.count), xs = new Float32Array(pos.count), zs = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i) + (X0 + X1) / 2, z = pos.getZ(i) + (Z0 + Z1) / 2;
       let h = secondCityHeightAt(x, z);
       if (mainHeightAt && x < 182 && z > -182) h = Math.max(h, mainHeightAt(x, z) - 0.05);
+      xs[i] = x; zs[i] = z; hs[i] = h;
       pos.setXYZ(i, x, h, z);
-      const t = contourT(x, z), band = Math.floor((t - 142) / 16);
-      const slope = Math.abs(secondCityHeightAt(x, z + 2.5) - h);
-      if (h < 0.2) c.copy(under).lerp(beachC, clamp01((h + 2) / 2.2));
-      else if (h < 2.6) c.copy(beachC).lerp(dry, clamp01(h / 3));
-      else if (slope > 1.4) c.copy(riserC).lerp(rockC, clamp01((h - 18) / 34) * .75); // 陡坡/海崖土石色，高處偏岩灰
-      else c.copy(band % 2 ? grassA : grassB).lerp(dry, clamp01((h - 12) / 34) * .32).lerp(rockC, clamp01((h - 42) / 22) * .35); // 橄欖灌叢坡地，高處轉岩色
-      const n = 0.94 + ((Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1 + 1) % 1 * 0.12;
+    }
+    const C = (hex) => new THREE.Color(hex);
+    const deepSea = C(0x185a7d), midSea = C(0x2f84a3), shallow = C(0x86c8ba),
+      wetSand = C(0xb08a5e), drySand = C(0xe6d3a3), algae = C(0x5d6b52),
+      grassA = C(0xb5bd86), grassB = C(0x8fae67), lush = C(0x6f9a58), dry = C(0xcbb98f),
+      earth = C(0xa3906f), rockWarm = C(0xab9c80), rockCool = C(0x8d968c), rockDark = C(0x767d72),
+      dust = C(0xd6c49c), quay = C(0xcabfa4), haze = C(0xa9c8cf), c = new THREE.Color(), c2 = new THREE.Color();
+    const W = SX + 1;
+    for (let i = 0; i < pos.count; i++) {
+      const x = xs[i], z = zs[i], h = hs[i], t = contourT(x, z);
+      const hl = hs[Math.max(0, i - 1)], hr = hs[Math.min(pos.count - 1, i + 1)];
+      const hu = hs[Math.max(0, i - W)], hd = hs[Math.min(pos.count - 1, i + W)];
+      const slope = Math.max(Math.abs(hr - hl), Math.abs(hd - hu)) / 2; // 每格(~1.65m)高差
+      const lap = (hl + hr + hu + hd) / 4 - h; // >0 沖溝/凹、<0 山脊/凸
+      const nBig = fbm(x * .021 + 40, z * .021), nMid = fbm(x * .05, z * .05 + 17), nFine = fbm(x * .16 + 9, z * .16);
+      if (h < -0.25) { // 水深色階：高度＋離岸距離雙梯度（外海 h 飽和，靠 e 拉開深淺）
+        const eSea = ellipseE(x, z);
+        const depthT = Math.min(smoothstep(-0.25, -2.2, h), smoothstep(1.0, 1.27, eSea));
+        c.copy(shallow).lerp(midSea, smoothstep(0, .55, depthT)).lerp(deepSea, smoothstep(.45, 1, depthT));
+        c.lerp(wetSand, smoothstep(-0.55, -0.25, h) * .45); // 淺灘透沙色
+      } else if (h < 2.8 && slope < 1.15) { // 沙灘：濕沙帶→乾沙→草緣
+        c.copy(wetSand).lerp(drySand, smoothstep(0.15, 1.5, h));
+        c.lerp(grassB, smoothstep(1.9, 2.8, h) * (0.35 + nMid * .65));
+        c.lerp(algae, (1 - smoothstep(-0.25, 0.55, h)) * .28); // 水線藻綠暈
+      } else {
+        // 草地色斑：橄欖基底＋乾黃斑＋濃綠斑（fbm，非台階條紋）
+        c.copy(grassB).lerp(grassA, nMid);
+        c.lerp(dry, smoothstep(.56, .8, nBig) * .55);
+        c.lerp(lush, smoothstep(.6, .85, fbm(x * .03 + 80, z * .03)) * .45);
+        c.lerp(dry, clamp01((h - 14) / 36) * .3); // 高處轉乾
+        c.lerp(rockCool, smoothstep(40, 56, h) * .42); // 山頂植被退場→岩色
+        // 坡面：緩草→陡土→岩層分層（層理隨高度＋噪聲扭曲）
+        const strata = .5 + .5 * Math.sin(h * 1.05 + nBig * 5.2);
+        c2.copy(rockWarm).lerp(rockCool, strata).lerp(rockDark, smoothstep(.78, .95, strata) * .5);
+        c.lerp(earth, smoothstep(.75, 1.7, slope) * .72);
+        c.lerp(c2, smoothstep(1.55, 2.9, slope));
+        if (h < 1.6) c.lerp(algae, (1 - smoothstep(0.1, 1.6, h)) * smoothstep(1.2, 2.4, slope) * .55); // 海崖水線濕岩/藻帶
+        if (lap > .18) c.lerp(lush, Math.min(.4, (lap - .18) * .5)); // 沖溝聚濕偏綠暗
+        if (lap < -.18) c.lerp(dry, Math.min(.35, (-lap - .18) * .45)); // 山脊乾燥亮
+        // 台地邊緣：牆腳土暈＋台唇草緣
+        if (ellipseE(x, z) < 1.02) for (const bt of RISERS) {
+          const dFoot = bt - 2.6 - t, dLip = t - bt - 1.6;
+          if (dFoot > -1 && dFoot < 3.4) c.lerp(earth, (1 - Math.abs(dFoot - 1.2) / 2.4) * .34);
+          if (dLip > -1 && dLip < 3) c.lerp(lush, (1 - Math.abs(dLip - 1) / 2.2) * .3);
+        }
+        // 路緣/巷緣塵土暈：路面不硬切草地
+        const rd = city2RoadInfo(x, z).d;
+        if (rd < 5.4) c.lerp(dust, (1 - smoothstep(2.7, 5.4, rd)) * .52);
+        if (ellipseE(x, z) < .99) {
+          const ld = Math.min(...CITY2_LANE_TS.map((lt) => Math.abs(t - lt)));
+          if (ld < 3.6) c.lerp(dust, (1 - smoothstep(1.6, 3.6, ld)) * .38);
+        }
+        // 港區石岸接地：碼頭周邊轉石鋪色，與沙/草漸入
+        const qd = Math.hypot(x - 305, z + 152);
+        if (qd < 26 && h < 5.5) c.lerp(quay, (1 - smoothstep(13, 26, qd)) * .58);
+        // 背山/側翼空氣透視：與遠景脊線同霾色融合
+        c.lerp(haze, smoothstep(246, 288, t) * .36);
+        if (h > 26) c.lerp(haze, smoothstep(.9, 1.08, ellipseE(x, z)) * .22);
+      }
+      const n = 0.95 + nFine * 0.1;
       colors[i * 3] = c.r * n; colors[i * 3 + 1] = c.g * n; colors[i * 3 + 2] = c.b * n;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -390,10 +451,72 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
     const terrain = new THREE.Mesh(geo, paper(THREE, 0xffffff, { vertexColors: true }));
     terrain.receiveShadow = true; terrain.name = 'lectio-terrain'; group.add(terrain);
 
+    // ── 海岸交界帶：淺水色階帶＋泡沫蕾絲（沿 h 等高線追蹤，不改地形）──
+    {
+      const coastPt = (theta, targetH) => {
+        const dx = Math.cos(theta) * SECOND_CITY.rx, dz = Math.sin(theta) * SECOND_CITY.rz;
+        let lo = .5, hi = 1.42;
+        if (baseHeight(SECOND_CITY.center[0] + dx * lo, SECOND_CITY.center[1] + dz * lo) < targetH) return null;
+        for (let k = 0; k < 22; k++) {
+          const mid = (lo + hi) / 2;
+          if (baseHeight(SECOND_CITY.center[0] + dx * mid, SECOND_CITY.center[1] + dz * mid) > targetH) lo = mid; else hi = mid;
+        }
+        const s = (lo + hi) / 2;
+        return [SECOND_CITY.center[0] + dx * s, SECOND_CITY.center[1] + dz * s];
+      };
+      const strip = (hIn, hOut, y, color, opacity, breakFn) => {
+        const P2 = [], I2 = []; let prev = -1;
+        const N = 200;
+        for (let i = 0; i <= N; i++) {
+          const th = i / N * Math.PI * 2;
+          const a = coastPt(th, hIn), b = coastPt(th, hOut);
+          const ok = a && b && !(a[0] < 192 && a[1] > -172) && (!breakFn || breakFn(th, a));
+          if (!ok) { prev = -1; continue; }
+          const base = P2.length / 3;
+          P2.push(a[0], y, a[1], b[0], y, b[1]);
+          if (prev >= 0) I2.push(prev, prev + 1, base, prev + 1, base + 1, base);
+          prev = base;
+        }
+        if (!I2.length) return;
+        const g2 = new THREE.BufferGeometry();
+        g2.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3));
+        g2.setIndex(I2);
+        const m2 = new THREE.Mesh(g2, new THREE.MeshBasicMaterial({
+          color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));
+        m2.renderOrder = 2; group.add(m2);
+      };
+      strip(-0.1, -2.05, .035, 0x6fc7b4, .46); // 淺水透光帶
+      strip(0.4, -1.55, .08, 0xf4fbf6, .72, (th) => fbm(Math.cos(th) * 9 + 30, Math.sin(th) * 9) > .34); // 主泡沫線（斷續蕾絲）
+      strip(-1.15, -2.0, .06, 0xeaf7f2, .42, (th) => fbm(Math.cos(th) * 13 + 60, Math.sin(th) * 13) > .46); // 外碎浪
+      // 海崖腳/港區礁石：石岸接地，崖腳密、沙灘疏
+      const rngC = mulberry(20261221), rocks = [];
+      for (let i = 0; i < 340; i++) {
+        const th = rngC() * Math.PI * 2, pt = coastPt(th, 0.25 + rngC() * .8);
+        if (!pt || (pt[0] < 192 && pt[1] > -172)) continue;
+        const cliff = Math.abs(baseHeight(pt[0], pt[1] + 3) - baseHeight(pt[0], pt[1])) > 1.6;
+        if (!cliff && rngC() < .45) continue;
+        const s = .55 + rngC() * (cliff ? 2.1 : 1.1);
+        rocks.push({ p: [pt[0] + (rngC() - .5) * 2.4, .12 + rngC() * .35, pt[1] + (rngC() - .5) * 2.4],
+          ry: rngC() * 6.28, rz: (rngC() - .5) * .5, s: [s, s * (.45 + rngC() * .4), s * (.7 + rngC() * .5)],
+          c: [0x8d968c, 0x9a8f78, 0x7d8578, 0xa89a80][Math.floor(rngC() * 4)] });
+      }
+      for (let i = 0; i < 46; i++) { // 港區石岸：碼頭兩側加密
+        const a = rngC() * Math.PI * 2, r = 15 + rngC() * 11;
+        const x = 308 + Math.cos(a) * r, z = -150 + Math.sin(a) * r * .72;
+        const h = baseHeight(x, z);
+        if (h > 2.2 || h < -1.6) continue;
+        const s = .6 + rngC() * 1.5;
+        rocks.push({ p: [x, Math.max(.1, h + .25), z], ry: rngC() * 6.28, s: [s, s * .55, s * .8],
+          c: [0x8d968c, 0x9a8f78, 0x7d8578][Math.floor(rngC() * 3)] });
+      }
+      im(new THREE.DodecahedronGeometry(1, 0), paper(THREE, 0xffffff), rocks);
+    }
+
     // ── 路面/巷道 ribbon 合併一幾何（盤山路＋等高線巷＋港區步道）──
-    const P = [], idx = [];
+    const P = [], idx = [], SP = [], SI = [];
     const ribbon = (pts, width) => {
-      let prev = -1;
+      let prev = -1, sPrev = -1;
+      const sw = width + 2.1; // 土色路肩：路面→塵土→草地三段過渡
       pts.forEach(([x, y, z], i) => {
         const [px, , pz] = pts[Math.max(0, i - 1)], [nx, , nz] = pts[Math.min(pts.length - 1, i + 1)];
         let dx = nx - px, dz = nz - pz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
@@ -401,6 +524,10 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
         P.push(x - dz * width / 2, y, z + dx * width / 2, x + dz * width / 2, y, z - dx * width / 2);
         if (prev >= 0) idx.push(prev, prev + 1, base, prev + 1, base + 1, base);
         prev = base;
+        const sBase = SP.length / 3;
+        SP.push(x - dz * sw / 2, y - .038, z + dx * sw / 2, x + dz * sw / 2, y - .038, z - dx * sw / 2);
+        if (sPrev >= 0) SI.push(sPrev, sPrev + 1, sBase, sPrev + 1, sBase + 1, sBase);
+        sPrev = sBase;
       });
     };
     ribbon(CITY2_ROAD.map(([x, z, y]) => [x, y + .07, z]), 5.2);
@@ -418,10 +545,16 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
     rg.setIndex(idx); rg.computeVertexNormals();
     const roads = new THREE.Mesh(rg, paper(THREE, 0xe2d4b4, { side: THREE.DoubleSide }));
     roads.receiveShadow = true; group.add(roads);
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3));
+    sg.setIndex(SI); sg.computeVertexNormals();
+    const shoulders = new THREE.Mesh(sg, paper(THREE, 0xc7b088, { side: THREE.DoubleSide }));
+    shoulders.receiveShadow = true; group.add(shoulders);
 
     // ── 擋土牆＋牆帽（沿擋土牆等高線，巷口/路口留缺口）──
-    const walls = [], caps = [];
-    const stoneTints = [0xb3a284, 0xa8977a, 0xbcab8e, 0x9d9a84];
+    const walls = [], caps = [], footStones = [], footShrubs = [], lipTufts = [];
+    const rngW = mulberry(20261222);
+    const stoneTints = [0xa08a6c, 0x96805f, 0xa89474, 0x8f8a72];
     for (const bt of RISERS) {
       const lowerY = terraceLevel(bt - 3);
       for (let x = 200; x <= 330; x += 3.4) {
@@ -430,7 +563,25 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
         const ry = -Math.atan(curveDeriv(x));
         // 高擋土牆：向下深嵌坡腳、向上托住上層切台（8m 階差）
         walls.push({ p: [x, lowerY + 2.1, z], ry, s: [3.6, 11.8, 1.3], c: pick(stoneTints) });
-        caps.push({ p: [x, lowerY + CITY2_TERRACE_STEP + .18, z], ry, s: [3.6, .36, 1.6], c: 0xd9cdb2 });
+        caps.push({ p: [x, lowerY + CITY2_TERRACE_STEP + .18, z], ry, s: [3.6, .36, 1.6], c: 0xc4b294 });
+        // 牆腳碎石＋灌木帶：擋土牆與台面草地之間不硬切（獨立 rng，不漂移既有排布）
+        if (rngW() < .8) {
+          const fx = x + (rngW() - .5) * 2.6, fs = .32 + rngW() * .62;
+          footStones.push({ p: [fx, lowerY + .16, contourZ(fx, bt - 3.2 - rngW() * 1.1)],
+            ry: rngW() * 6.28, s: [fs, fs * .55, fs * .8], c: stoneTints[Math.floor(rngW() * 4)] });
+        }
+        if (rngW() < .5) {
+          const fx = x + (rngW() - .5) * 3, fs = .5 + rngW() * .65;
+          footShrubs.push({ p: [fx, lowerY + .34 * fs, contourZ(fx, bt - 3.9 - rngW() * 1.4)],
+            ry: rngW() * 6.28, s: [fs * 1.3, fs * .68, fs * 1.3],
+            c: [0x74904e, 0x86a45c, 0x5d7f45][Math.floor(rngW() * 3)] });
+        }
+        if (rngW() < .55) { // 牆頂台唇草簇，軟化牆帽直線
+          const fx = x + (rngW() - .5) * 3;
+          lipTufts.push({ p: [fx, lowerY + CITY2_TERRACE_STEP + .28, contourZ(fx, bt + 1.9 + rngW())],
+            ry: rngW() * 6.28, rz: (rngW() - .5) * .3, s: [.8 + rngW() * .7, .8 + rngW() * .7, .8 + rngW() * .7],
+            c: [0x93b364, 0x86a45c, 0xa4bd72][Math.floor(rngW() * 3)] });
+        }
       }
       // 巷口兩側牆垛
       for (const ax of [...ALLEY_X, 254]) {
@@ -462,6 +613,9 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
       }
     }
     im(new THREE.BoxGeometry(1, 1, 1), paper(THREE, 0xffffff), [...walls, ...caps, ...edgeStones]);
+    im(new THREE.DodecahedronGeometry(1, 0), paper(THREE, 0xffffff), footStones);
+    im(new THREE.IcosahedronGeometry(.85, 1), paper(THREE, 0xffffff), footShrubs);
+    im(new THREE.ConeGeometry(.42, .85, 5), paper(THREE, 0xffffff), lipTufts, { shadow: false });
   });
 
   steps.push(() => {
@@ -731,6 +885,50 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
     const discGeo = new THREE.CircleGeometry(1, 20); discGeo.rotateX(-Math.PI / 2);
     const discIM = im(discGeo, new THREE.MeshBasicMaterial({ color: 0x2f4f3e, transparent: true, opacity: .18, depthWrite: false }), discs, { shadow: false });
     if (discIM) discIM.receiveShadow = false;
+
+    // ── 山體植被密度梯度＋草地色斑（獨立 rng，不漂移既有 scatter）──
+    {
+      const rngM = mulberry(20261223);
+      const scrub = [], pines = [], patches = [];
+      for (let guard = 0; guard < 5200 && (scrub.length < (eco ? 120 : 240) || pines.length < (eco ? 45 : 95)); guard++) {
+        const x = 188 + rngM() * 150, z = -272 + rngM() * 138, e = ellipseE(x, z);
+        if (e > .99) continue;
+        const h = secondCityHeightAt(x, z), t = contourT(x, z);
+        const dh = Math.abs(secondCityHeightAt(x, z + 3) - h);
+        if (!clearOf(x, z, 7.4)) continue;
+        // 灌叢：中低坡最密、高處退場（密度梯度），陡沖溝與平切台不種
+        const scrubP = smoothstep(4, 12, h) * (1 - smoothstep(34, 50, h)) * smoothstep(.7, 1.8, dh) * (1 - smoothstep(4.6, 6.4, dh));
+        if (scrub.length < (eco ? 120 : 240) && rngM() < scrubP * .85) {
+          const sc = .55 + rngM() * .95;
+          scrub.push({ p: [x, h + .36 * sc, z], ry: rngM() * 6.28, s: [sc * 1.35, sc * .66, sc * 1.35],
+            c: [0x5d7f45, 0x6f8f4e, 0x74904e, 0x87a75a][Math.floor(rngM() * 4)] });
+          continue;
+        }
+        // 松形錐：背山（t>238）與東西側翼，給山脊暗綠質感、與遠景脊線銜接
+        const pineZone = smoothstep(236, 252, t) + smoothstep(56, 76, Math.abs(x - 255)) * .8;
+        if (pines.length < (eco ? 45 : 95) && h > 15 && h < 54 && dh < 4.6 && rngM() < Math.min(1, pineZone) * (1 - smoothstep(44, 54, h)) * .8) {
+          const sc = .8 + rngM() * .9;
+          pines.push({ p: [x, h + 1.9 * sc, z], ry: rngM() * 6.28, rz: (rngM() - .5) * .1, s: [sc, sc * (1 + rngM() * .45), sc],
+            c: [0x46684a, 0x3f6142, 0x527550][Math.floor(rngM() * 3)] });
+        }
+      }
+      im(new THREE.IcosahedronGeometry(.9, 1), paper(THREE, 0xffffff), scrub);
+      im(new THREE.ConeGeometry(1.05, 4.4, 7), paper(THREE, 0xffffff), pines);
+      // 草地色斑圓盤：台面大尺度噪聲（頂點色之外的第二層），緩坡才貼
+      for (let guard = 0; patches.length < (eco ? 130 : 260) && guard < 4200; guard++) {
+        const x = 196 + rngM() * 138, z = -262 + rngM() * 124;
+        if (ellipseE(x, z) > .95 || !clearOf(x, z, 6.4)) continue;
+        const h = secondCityHeightAt(x, z);
+        if (h < 2.2 || Math.abs(secondCityHeightAt(x, z + 3) - h) > 1.5) continue;
+        const r = 2.1 + rngM() * 3.1;
+        patches.push({ p: [x, h + .03, z], ry: rngM() * 6.28, s: [r, 1, r * (.62 + rngM() * .5)],
+          c: [0x9db56e, 0xc2bd8a, 0x86a45c, 0xb5bd86][Math.floor(rngM() * 4)] });
+      }
+      const patchGeo = new THREE.CircleGeometry(1, 18); patchGeo.rotateX(-Math.PI / 2);
+      const patchIM = im(patchGeo, new THREE.MeshBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: .09, depthWrite: false }), patches, { shadow: false });
+      if (patchIM) { patchIM.receiveShadow = false; patchIM.renderOrder = 1; }
+    }
 
     // ── 路燈：盤山路＋等高線巷＋港區步道 ──
     const lampPts = [];
