@@ -12,6 +12,8 @@ aside {position:fixed;top:4%;left:4%;max-width:80vw;padding:1rem 1.4rem;
 strong {color:#f2c585;letter-spacing:.15em}
 h1 {margin:.1em 0;font-size:1.4rem}
 output {display:block;font-size:.88rem;overflow-wrap:anywhere;white-space:pre-line}
+#cluePortrait{float:left;width:64px;height:64px;margin:0 10px 4px 0;border-radius:50%;object-fit:cover;background:#14202c;border:2px solid #f2c585}
+#cluePortrait[hidden]{display:none}
 </style>
 <style>
 #summary,dialog b {display:block;white-space:pre-line;color:#ffdb93}
@@ -165,7 +167,7 @@ body:has(#menu[open])>:not(canvas):not(#menu){visibility:hidden}
 <div id="foes"></div><div id="hits"></div><div hidden id="combo"><b></b>連擊<i></i></div><div hidden id="combat"><button data-act="dash"></button><button data-act="main"></button><button data-act="guard"></button><button data-act="burst"></button><button data-act="attack">攻擊</button><button data-act="dodge">閃避</button></div><div hidden id="skillName"></div><div hidden id="quick"><b></b></div>
 <button hidden id="inspect"></button><output aria-live="polite">正在載入湖岸…</output>
 <dialog id="clueDialog" aria-labelledby="clue">
-  <h2 id="clue"></h2><div id="clueCards"></div><p id="clueText"></p><b id="clueNote"></b>
+  <img id="cluePortrait" hidden alt="" width="64" height="64"><h2 id="clue"></h2><div id="clueCards"></div><p id="clueText"></p><b id="clueNote"></b>
   <svg viewBox="0 0 320 134" width="100%" role="img" aria-label="昨日南流，今日北流。從西岸經廣場往東北到決鬥小島">
     <rect width="320" height="134" rx="10" fill="#14465b"/>
     <path d="M38 84H158V64L190 50L275 36" fill="none" stroke="#fff" stroke-dasharray="5 4"/>

@@ -8,7 +8,7 @@ const herbIcons = Object.keys(herbItems);
 export const iconIds = ['bait','bun','claw','core','crystal-calm','crystal-heal','crystal-warp','fang','film','fin','fur','gel','gill','iron','link','lockpick','lure-fish','lure-meat','mane','nail','pearl','pin','plate',
   'potion-rich','potion','ratchet','saw','scale','shard','shell','silver','spine','unlocker','wood','wrench'];
 export const gearIds = ['a1','a2','a3','c1','c2','c3','r1','r2','r3','s1','s2','s3'].map(c => 'f024_'+c);
-iconIds.push(...gearIds,'whet','brace','liner','plume','crest','beak','moss-shell','moss','spiral','glow-dust','moth-wing','glow-sac','wing-pair','gold-scale','gold-spine','gold-fin',...herbIcons,...Object.keys(lifeItems));
+iconIds.push(...gearIds,'whet','brace','liner','plume','crest','beak','moss-shell','moss','spiral','glow-dust','moth-wing','glow-sac','wing-pair','gold-scale','gold-spine','gold-fin',...herbIcons,...Object.keys(lifeItems),'winter-wick','winter-horn','winter-shade','winter-soup','winter-lamp');
 export const rarities = {common:{name:'一般',color:'#9fb1b8'},uncommon:{name:'少見',color:'#5fd08f'},rare:{name:'稀有',color:'#52b0ff'},epic:{name:'珍貴',color:'#c78cff'}};
 
 const order = Object.keys(rarities);

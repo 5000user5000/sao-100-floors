@@ -45,6 +45,9 @@ def wait_game(page, kind):
     page.wait_for_function(f"test24.life.opened", timeout=10000)
     if page.evaluate("Boolean(test24.life.view())"):
         page.wait_for_function("document.querySelector('#clueDialog')?.open", timeout=5000)
+        if kind == "herbs":  # 葛芸 teaches: her portrait sits by the name
+            page.wait_for_function("(() => { const i = document.querySelector('#cluePortrait'); return i && !i.hidden && i.complete && i.naturalWidth === 256; })()", timeout=5000)
+            shot(page, "portrait-lesson")
         page.locator("#clueChoices button", has_text="開始").first.tap()
     page.wait_for_function(f"test24.life.playing === '{kind}' && document.querySelector('#life canvas')", timeout=10000)
     page.wait_for_timeout(400)
