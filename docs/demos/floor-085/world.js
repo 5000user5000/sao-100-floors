@@ -1,5 +1,6 @@
 // 第 85 層試玩：地形、城鎮、五個野外區、石窟、第三人稱移動、小地圖與傳送；第三階段加入戰鬥、劇情與配樂
 import { codexKindOf } from './codex.js';
+import { Sylvern } from './sylvern.js';
 import { createTools, toolOf } from './tools.js';
 import { createPotions, POTIONS } from './potions.js';
 import { PLAYER } from './combat.js';
@@ -280,6 +281,8 @@ story.onShop = () => shopUI.toggle(true);
 const life = new Life(scene, { bag, hud, sfx, state, quest, names: (id) => itemInfo(id)?.name || id, tools,
   teach: () => quest.teachHints(), onResult: (kind, r) => { const s = quest.lifeResult(kind, r); if (s) { hud.flash('支線進度更新'); story.paintTracker?.(); } } });
 // 入門支線的物品往來：接取時領教學材料、交付時交出成品、完成時領工具（已有同款不補耐久）
+const sylvern = new Sylvern({ scene, quest, hud, state, lowSpec });
+story.onSylvern = (k) => { if (k === 'leave') story.afterClose = () => sylvern.leave(); };
 story.onEffects = (r) => {
   for (const id of r.give || []) { bag.add(id, 1); tutorialLock.add(id); }
   if (r.take) bag.remove(r.take, 1);
@@ -465,7 +468,7 @@ function frame() {
     }
   }
   fight.update(dt, t);
-  story.update(dt, t);
+  story.update(dt, t); sylvern.update(dt);
   potions.update(dt);
   { const k = potions.pick(), n = k ? bag.count(POTIONS[k].id) : 0, cd = Math.ceil(potions.cooldown); potionBtn.classList.toggle('off', !k); potionN.textContent = cd ? `${cd}s` : k ? `×${n}` : ''; }
   if (life.update() && !story.near && !story.open) { const p = document.getElementById('prompt'); p.classList.add('on'); p.textContent = `E　${life.label(life.near)}`; lifePrompt = true; } else if (lifePrompt && !story.near) { document.getElementById('prompt').classList.remove('on'); lifePrompt = false; }
@@ -602,7 +605,7 @@ loadEl.remove();
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, life, LIFE_DATA, tools, potions, usePotion,
+  sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, life, LIFE_DATA, tools, potions, usePotion,
   blocked: (x, y) => collider.blocked(x, y, 0.4),
   post, perf: () => ({ ...stats(), geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, foes: foes.list.length, buildings: blds.placed.length, colliders: collider.count, buildMs: Math.round(buildMs) }),
   ready: true,

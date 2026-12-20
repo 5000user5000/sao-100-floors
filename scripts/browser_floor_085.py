@@ -321,6 +321,14 @@ def main():
             perf[f"mobile-{nd}"] = m.evaluate("__f085.perf()")
             if out and nd in ("shroud", "hall"):
                 m.screenshot(path=str(out / f"19-mobile-{nd}.png"))
+        # 希爾文：開石脊後走近石脊 → 首次俯衝 → 停棲；兩個旗標之一與圖鑑解鎖、可互動
+        m.evaluate("(() => { const f = __f085; f.quest.set('flag_f085_ridge_open'); f.quest.save(); f.story.syncSluice(true); f.travel('sluice'); })()")
+        m.wait_for_function("!!__f085.sylvern.g", timeout=20000)
+        m.evaluate("(() => { const f = __f085, S = f.sylvern; f.place(S.P.c.x + 2, -S.P.c.z - 5, 0); })()")
+        m.wait_for_function("__f085.sylvern.mode === 'perch'", timeout=15000)
+        sy = m.evaluate("[__f085.quest.flag('flag_f085_sylvern_seen'), __f085.quest.unlocked('monsters', 'sylvern'), __f085.quest.available().includes('sylvernPerch')]")
+        assert sy == [True, True, True], f"sylvern swoop: {sy}"
+        perf["mobile-sluice-sylvern"] = m.evaluate("__f085.perf()")
         over = {k: v["triangles"] for k, v in perf.items() if k.startswith("mobile") and v["triangles"] > 50000}
         assert not over, f"phone views over 50k triangles: {over}"
         b.close()

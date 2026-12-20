@@ -161,7 +161,7 @@ export class Story {
   }
   showChoice(ch) {
     this.pendingChoice = null; this.choice = ch;
-    this.who.textContent = '選擇'; this.text.textContent = ch.id === 'lights' ? '在巡路圖上，第四盞燈該怎麼走？' : ch.id === 'follow' ? '要沿哪一條槽逆流而上？' : '導板要轉向哪條槽？';
+    this.who.textContent = '選擇'; this.text.textContent = ch.id === 'lights' ? '在巡路圖上，第四盞燈該怎麼走？' : ch.id === 'follow' ? '要沿哪一條槽逆流而上？' : ch.id === 'sylvern' ? '要怎麼回應牠？' : '導板要轉向哪條槽？';
     $('dnext').style.display = 'none'; $('dskip').style.display = 'none';
     this.choices.innerHTML = '';
     ch.options.forEach((o, i) => {
@@ -175,6 +175,7 @@ export class Story {
     this.sfx?.play(r.pickup ? 'pickup' : 'click'); this.syncShoes();
     this.syncSluice();
     this.paintTracker();
+    if (r.sylvern) this.onSylvern?.(r.sylvern);
     this.say(r.lines, r.retry ? ch : null);
   }
   close() { this.open = false; this.box.classList.remove('on'); this.paintTracker(); const a = this.afterClose; this.afterClose = null; a?.(); }
@@ -189,6 +190,7 @@ export class Story {
     if (sp) { this.speaker = sp; setPose(sp, 'Talk'); setFace(sp, lineTone(r.lines[0] || ['', ''], true)); }
     this.sfx?.play(r.pickup ? 'pickup' : 'click'); this.syncShoes();
     this.syncSluice(); this.paintTracker();
+    if (r.sylvern) this.onSylvern?.(r.sylvern);
     this.say(r.lines, r.choice);
     if (r.travel) setTimeout(() => this.onTravel(r.travel), 50);
     return true;

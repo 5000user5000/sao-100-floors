@@ -285,6 +285,15 @@ export function pickLocal(memo, id, stage, hour) {
 }
 
 // 互動點（平面座標）
+// 希爾文台詞（.omc/floor-085-work/text/sylvern-lines.md，原創補完）
+export const SYLVERN_LINES = {
+  swoop: '一道翼影掃過腳邊，抬頭才見飛龍貼著石脊掠過。',
+  perch: '石屑落水，叮咚兩響，岩台上的希爾文收攏雙翼，把頭偏向旁槽。',
+  meet: [['系統', '旁槽的流水撞上導板，一聲長，兩聲短。'], ['希爾文', '咕嚕……咕、咕。', 'none'], ['系統', '水聲又響了一回，這次牠閉著嘴，琥珀色的眼睛直望著你。']],
+  options: ['「咕嚕……咕、咕，這樣像嗎？」', '「這一回，咱們一起聽。」'],
+  replies: [['希爾文', '嘎——', 'worry'], ['希爾文', '咕。', 'smile']],
+  leave: ['系統', '青綠的翼膜一展，希爾文乘風滑回高洞口，底下的水聲還是一長兩短。'],
+};
 export const SPOTS = {
   heqing: { ...NPCS.heqing, label: '和禾青說話', r: 3 },
   barrel: { x: -35, y: 50, label: '查看木桶上的巡路圖', r: 3 },
@@ -299,6 +308,7 @@ export const SPOTS = {
   spyLever: { ...at(-5, -7), label: '從岸邊辨認對岸的回程拉桿', r: 3 },
   plate: { ...at(-5, 7), label: '轉動入口導板', r: 3 },
   lever: { ...at(5, -7), label: '拉下回程拉桿', r: 3 },
+  sylvernPerch: { ...at(-3, -12), label: '抬頭看希爾文', r: 6 },
   exit: { x: h9.x, y: h9.y + 20, label: '走上行出口', r: 4 },
   vendor: { x: -14, y: 20, label: '和商販聊聊・交易', r: 3 },
   fisher: { x: -28, y: 44, label: '和漁夫聊聊', r: 3 },
@@ -519,6 +529,7 @@ export const DIALOGUE = {
   exit: [['系統', '上行出口已開放。第 86 層尚未開放試玩，先回尼德拉特。']],
 };
 
+export const SIDE_FLAGS = ['flag_f085_sylvern_seen', 'flag_f085_sylvern_met']; // 希爾文（非主線，不影響步驟）
 export const FLAGS = ['flag_f085_route_taken', 'flag_f085_lights_read', 'flag_f085_flow_traced', 'flag_f085_ridge_open', 'flag_f085_trihead_defeated'];
 export const SAVE_KEY = 'f085.quest';
 export const SAVE_VERSION = 1;
@@ -536,7 +547,7 @@ export function parseSave(text) {
   if (!o || typeof o !== 'object' || o.v !== SAVE_VERSION) return s;
   if (Number.isInteger(o.step) && o.step >= 0 && o.step < STEPS.length) s.step = o.step;
   for (const k of ['flags', 'seen', 'lights', 'studs']) if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) for (const [a, b] of Object.entries(o[k])) if (b === true) s[k][a] = true;
-  for (const f of Object.keys(s.flags)) if (!FLAGS.includes(f)) delete s.flags[f];
+  for (const f of Object.keys(s.flags)) if (!FLAGS.includes(f) && !SIDE_FLAGS.includes(f)) delete s.flags[f];
   if (o.codex && typeof o.codex === 'object') for (const k of ['monsters', 'zones', 'drops', 'fish', 'herbs', 'ores', 'alchemy', 'goods']) { const c = o.codex[k]; if (c && typeof c === 'object' && !Array.isArray(c)) for (const [a, b] of Object.entries(c)) if (b === true && /^[a-z0-9_]+$/.test(a)) s.codex[k][a] = true; }
   if (o.sluice && typeof o.sluice === 'object') { s.sluice.spied = o.sluice.spied === true; s.sluice.plate = o.sluice.plate === true; }
   // 步驟不得超過旗標所證明的進度
@@ -581,6 +592,7 @@ export class Quest {
     if (id === 'flow') { out.push('studL', 'studR'); if (this.s.studs.L && this.s.studs.R) out.push('inlet'); }
     if (id === 'ridge') { out.push('spyLever'); if (this.s.sluice.spied) out.push('plate'); if (this.s.sluice.plate) out.push('lever'); }
     if (this.flag('flag_f085_trihead_defeated')) out.push('exit');
+    if (this.ridgeOpen && this.flag('flag_f085_sylvern_seen') && !this.flag('flag_f085_sylvern_met') && !this.sylvernAway) out.push('sylvernPerch');
     for (const q of SIDE) { const n = this.sideNext(q.id); if (n?.spot && !out.includes(n.spot)) out.push(n.spot); }
     return out;
   }
@@ -589,6 +601,9 @@ export class Quest {
     const st = this.step.id, s = this.s;
     s.seen[id] = true;
     switch (id) {
+      case 'sylvernPerch': // 希爾文：一次對話；開口即寫 met（跳過也算），選項只改當下回應
+        this.set('flag_f085_sylvern_met'); this.save();
+        return { lines: SYLVERN_LINES.meet, choice: { id: 'sylvern', options: SYLVERN_LINES.options }, sylvern: 'met' };
       case 'vendor': case 'fisher': case 'child': {
         const l = pickLocal(this.chat, id, localStage((f) => this.flag(f)), this.hour ? this.hour() : new Date().getHours());
         return { lines: [[FOLK.find((f) => f.id === id).name, l.text, l.tone]] };
@@ -680,6 +695,7 @@ export class Quest {
   followChoice() { return { id: 'follow', options: ['逆著左槽走', '逆著右槽走'] }; }
   // 選擇：回傳 { ok, lines }
   choose(id, i) {
+    if (id === 'sylvern') return { ok: true, lines: [SYLVERN_LINES.replies[i] || SYLVERN_LINES.replies[0], SYLVERN_LINES.leave], sylvern: 'leave' };
     if (id === 'lights' && this.step.id === 'lights') {
       if (i !== 1) return { ok: false, lines: DIALOGUE.choiceWrong, retry: true };
       this.set('flag_f085_lights_read'); this.advance(); return { ok: true, lines: DIALOGUE.lightsDone };

@@ -453,7 +453,7 @@ await test('對話立繪：六人三種表情的檔案都在且 ≤ 500KB；依�
 await test('圖鑑：4 魔物、9 區域、12 物品對應遊戲資料；首次解鎖存進主線存檔；未解鎖顯示 ???；損壞欄位忽略', async () => {
   const { CODEX, codexHTML } = await import('../docs/demos/floor-085/codex.js');
   const { ITEMS } = await import('../docs/demos/floor-085/drops.js');
-  assert.deepEqual(CODEX.monsters.map((m) => m.id), ['treefolk', 'mushroom', 'crab', 'boss']);
+  assert.deepEqual(CODEX.monsters.map((m) => m.id), ['treefolk', 'mushroom', 'crab', 'boss', 'sylvern']);
   assert.deepEqual(CODEX.zones.map((z) => z.id), NODES.map((n) => n.id));
   assert.deepEqual(CODEX.drops.map((d) => d.id).sort(), Object.keys(ITEMS).sort());
   const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
@@ -461,9 +461,9 @@ await test('圖鑑：4 魔物、9 區域、12 物品對應遊戲資料；首次�
   assert.ok(q.unlock('monsters', 'crab')); assert.ok(!q.unlock('monsters', 'crab'), '只解鎖一次'); q.unlock('zones', 'lake'); q.unlock('drops', 'wet_leaf');
   const q2 = new Quest(store); assert.ok(q2.unlocked('monsters', 'crab') && q2.unlocked('zones', 'lake') && q2.unlocked('drops', 'wet_leaf'), '讀檔保留');
   const html = codexHTML((k, id) => q2.unlocked(k, id));
-  assert.ok(html.includes('澤蟹') && !html.includes('霧樹人</b>')); assert.equal((html.match(/class="locked"/g) || []).length, 8, '每類一列尚未發現'); assert.ok(html.includes('尚未發現 3 項') && html.includes('尚未發現 8 項') && !html.includes('???'));
+  assert.ok(html.includes('澤蟹') && !html.includes('霧樹人</b>')); assert.equal((html.match(/class="locked"/g) || []).length, 8, '每類一列尚未發現'); assert.ok(html.includes('尚未發現 4 項') && html.includes('尚未發現 8 項') && !html.includes('???'));
   assert.equal((html.match(/data-jump=/g) || []).length, 8);
-  assert.ok(html.includes('1 / 4'));
+  assert.ok(html.includes('1 / 5'));
   const bad = parseSave(JSON.stringify({ v: SAVE_VERSION, codex: { monsters: { crab: true, 'x<y': true, mushroom: 1 }, zones: [1] } }));
   assert.deepEqual(bad.codex, { monsters: { crab: true }, zones: {}, drops: {}, fish: {}, herbs: {}, ores: {}, alchemy: {}, goods: {} });
 });
@@ -626,5 +626,17 @@ await test('教學材料與練習竿：借來的不能賣、多出來的照常�
   assert.ok(SKILL_STEPS['across-the-petals'].give.includes('f085_vendor_bran'));
   assert.equal(lifeInfo('f085_practice_rod').name, '短節練習竿');
   assert.equal(shop.sell('f085_practice_rod', 1).ok, false);
+});
+await test('希爾文：開石脊且目擊後才能互動；開口即寫 met；兩個選項都回應並起飛；旗標存檔保留', async () => {
+  const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const q = new Quest(store);
+  assert.ok(!q.available().includes('sylvernPerch'));
+  q.set('flag_f085_ridge_open'); assert.ok(!q.available().includes('sylvernPerch'), '未目擊');
+  q.set('flag_f085_sylvern_seen'); q.save(); assert.ok(q.available().includes('sylvernPerch'));
+  const r = q.interact('sylvernPerch'); assert.equal(r.choice.id, 'sylvern'); assert.equal(r.choice.options.length, 2); assert.ok(q.flag('flag_f085_sylvern_met'));
+  for (const i of [0, 1]) { const c = q.choose('sylvern', i); assert.equal(c.sylvern, 'leave'); assert.equal(c.lines.length, 2); }
+  assert.ok(!q.available().includes('sylvernPerch'), '對話後不再互動');
+  const q2 = new Quest(store); assert.ok(q2.flag('flag_f085_sylvern_seen') && q2.flag('flag_f085_sylvern_met'), '讀檔保留');
+  assert.ok(walkable(SPOTS.sylvernPerch.x, SPOTS.sylvernPerch.y));
 });
 console.log(`# ${n} tests passed`);
