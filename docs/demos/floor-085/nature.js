@@ -10,45 +10,54 @@ const ZONE_TINT = {
 };
 
 // 石窟谷道用細網格補丁，避免粗網格把谷底「蓋住」
+const smooth01 = (v) => { const t = Math.min(1, Math.max(0, v)); return t * t * (3 - 2 * t); };
 export const CAVE_BOX = { x0: -238, x1: 126, y0: 1176, y1: 1512 };
 const inBox = (x, y, b) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
 
-export function buildTerrain(lowSpec) {
+export function buildTerrain(lowSpec, mat) {
   const step = lowSpec ? 20 : 14;
   const R = FLOOR.radius + 20, cx = FLOOR.center.x, cy = FLOOR.center.y;
   const main = gridMesh(cx - R, cy - R, step, Math.ceil((2 * R) / step), Math.ceil((2 * R) / step), (x, y) => Math.hypot(x - cx, y - cy) <= R + step, CAVE_BOX);
-  const fs = lowSpec ? 6 : 4, B = CAVE_BOX;
+  const fs = lowSpec ? 8 : 4, B = CAVE_BOX;
   const patch = gridMesh(B.x0, B.y0, fs, Math.round((B.x1 - B.x0) / fs), Math.round((B.y1 - B.y0) / fs), () => true, null);
-  const mat = new T.MeshLambertMaterial({ vertexColors: true });
   const m = new T.Mesh(main, mat), pm = new T.Mesh(patch, mat);
   m.name = 'terrain'; pm.name = 'terrain-cave';
   m.add(pm);
+  m.receiveShadow = pm.receiveShadow = true;
   m.userData = { step, origin: [cx - R, cy - R], fine: fs };
   return m;
 }
 
 function gridMesh(ox, oy, step, nx, ny, keep, hole) {
   const n = Math.max(nx, ny);
-  const idx = [], pos = [], col = [];
+  const idx = [], pos = [], col = [], spl = [];
   const vid = new Int32Array((n + 1) * (n + 1)).fill(-1);
-  const c = new T.Color(), tint = new T.Color(), rock = new T.Color('#8d8a82'), sand = new T.Color('#c9b98d'), path = new T.Color('#b49a72');
+  const c = new T.Color(), tint = new T.Color(), ref = new T.Color('#7fb25a');
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
     const x = ox + i * step, y = oy + j * step;
     if (!keep(x, y)) continue;
     const h = heightAt(x, y);
     vid[j * (n + 1) + i] = pos.length / 3;
     pos.push(x, h, -y);
-    const { node } = nearestNode(x, y);
+    const { node, dist } = nearestNode(x, y);
+    // 草地色調倍率（以城鎮草色為 1）；其餘圖層用白色
     tint.set(ZONE_TINT[node.id]);
-    c.copy(tint).offsetHSL(0, 0, Math.sin(x * 0.07) * Math.cos(y * 0.05) * 0.04);
-    const rd = signedDist(x, y, RIDGE);
-    if (rd < 10 || h > 16) c.lerp(rock, Math.min(1, Math.max(0, (10 - rd) / 30) + Math.max(0, h - 16) / 20));
-    const ld = signedDist(x, y, LAKE);
-    if (ld < 6) c.lerp(sand, Math.min(1, (6 - ld) / 8));
-    if (caveDist(x, y) < 12 && node.n >= 7) c.set('#7d7a74');
-    const rt = routeDist(x, y);
-    if (rt < 3.2) c.lerp(path, 0.85 * (1 - rt / 3.2) + 0.15);
+    const lum = 1 + Math.sin(x * 0.07) * Math.cos(y * 0.05) * 0.08;
+    c.setRGB(Math.min(1.25, tint.r / ref.r) * lum, Math.min(1.25, tint.g / ref.g) * lum, Math.min(1.25, tint.b / ref.b) * lum);
+    // 權重：泥（路與林地）、石板（廣場）、沙（湖岸）、岩（岩山與石窟）
+    const rd = signedDist(x, y, RIDGE), ld = signedDist(x, y, LAKE), rt = routeDist(x, y);
+    let rock = Math.min(1, Math.max(0, (10 - rd) / 30) + Math.max(0, h - 16) / 20);
+    if (caveDist(x, y) < 12 && node.n >= 7) rock = 1;
+    let sand = ld < 7 ? Math.min(1, (7 - ld) / 6) : 0;
+    let flag = 0;
+    let dirt = Math.max(rt < 5 ? 0.9 * (1 - rt / 5) : 0, node.id === 'shroud' ? 0.7 * smooth01(1 - dist / 150) : node.id === 'maze' ? 0.3 : 0);
+    if (node.n >= 8 && dist < (node.id === 'hall' ? 33 : 21)) { flag = 1; rock = 0; }
+    const sum = dirt + flag + sand + rock;
+    if (sum > 1) { dirt /= sum; flag /= sum; sand /= sum; rock /= sum; }
+    const wg = Math.max(0, 1 - dirt - flag - sand - rock);
+    c.lerp(new T.Color(1, 1, 1), 1 - wg);
     col.push(c.r, c.g, c.b);
+    spl.push(dirt, flag, sand, rock);
   }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const a = vid[j * (n + 1) + i], b = vid[j * (n + 1) + i + 1], d = vid[(j + 1) * (n + 1) + i], e = vid[(j + 1) * (n + 1) + i + 1];
@@ -59,42 +68,51 @@ function gridMesh(ox, oy, step, nx, ny, keep, hole) {
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+  g.setAttribute('splat', new T.Float32BufferAttribute(spl, 4));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
 }
 
-// 路面：沿 ROUTE 的帶狀網格，貼地 0.12 公尺
-export function buildRoute() {
-  const pos = [], col = [], idx = [];
-  const c = new T.Color();
+// 路面：沿 ROUTE 的帶狀網格，貼地；泥土貼圖（石窟段石板），兩側邊緣透明漸隱
+export function buildRoute(ground, lowSpec) {
+  const pos = [], col = [], uv = [], idx = [];
   const pts = [];
   for (let i = 0; i < ROUTE.length - 1; i++) {
     const a = ROUTE[i], b = ROUTE[i + 1];
-    const k = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 4));
+    const k = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / (lowSpec ? 5 : 2)));
     for (let s = 0; s < k; s++) pts.push({ x: a.x + (b.x - a.x) * s / k, y: a.y + (b.y - a.y) * s / k });
   }
   pts.push(ROUTE[ROUTE.length - 1]);
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i], q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(i - 1, 0)];
-    let dx = q.x - o.x, dy = q.y - o.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
-    const w = p.y > 1200 ? 3.2 : 2.2;
-    for (const sgn of [-1, 1]) {
-      const x = p.x - dy * w * sgn, y = p.y + dx * w * sgn;
-      pos.push(x, heightAt(x, y) + 0.12, -y);
-      c.set(p.y > 1200 ? '#9b968c' : '#c2a77d').offsetHSL(0, 0, ((i * 7) % 5) * 0.01);
-      col.push(c.r, c.g, c.b);
+  const keep = pts.filter((p) => Math.hypot(p.x, p.y) > 21);
+  const meshes = [];
+  for (const cave of [false, true]) {
+    const P = keep.filter((p) => (p.y > 1200) === cave);
+    const pos = [], col = [], uv = [], idx = [];
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i], q = P[Math.min(i + 1, P.length - 1)], o = P[Math.max(i - 1, 0)];
+      let dx = q.x - o.x, dy = q.y - o.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+      const w = cave ? 3.4 : 2.4 + Math.sin(i * 0.37) * 0.3;
+      for (const [o2, al] of [[-w - 1.4, 0], [-w, 1], [w, 1], [w + 1.4, 0]]) {
+        const x = p.x - dy * o2, y = p.y + dx * o2;
+        pos.push(x, heightAt(x, y) + 0.08, -y);
+        uv.push(x / (cave ? 2.6 : 5), y / (cave ? 2.6 : 5));
+        col.push(1, 1, 1, al * (cave ? 1 : 0.95));
+      }
+      if (i < P.length - 1 && Math.hypot(P[i + 1].x - p.x, P[i + 1].y - p.y) < 6) for (let s = 0; s < 3; s++) { const k = i * 4 + s; idx.push(k, k + 4, k + 1, k + 1, k + 4, k + 5); }
     }
-    if (i < pts.length - 1) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new T.Float32BufferAttribute(col, 4));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: cave ? ground.flagstone : ground.dirt, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.name = cave ? 'route-cave' : 'route'; m.receiveShadow = true;
+    meshes.push(m);
   }
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  const m = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2 }));
-  m.name = 'route';
-  return m;
+  const grp = new T.Group(); grp.add(...meshes); grp.name = 'routes';
+  return grp;
 }
 
 export function buildLake() {

@@ -2,6 +2,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ROUTE, heightAt, rng, routeDist } from './data.js';
 import { Kit, G, roofGeo, arch } from './kit.js';
+import { worldMaterial, addCameraCut } from './dress.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const H = (x, y) => heightAt(x, y);
@@ -20,15 +21,7 @@ function flowerBed(k, x, y, w, d, r, rot = 0) {
 export function buildTown(scene) {
   const k = new Kit(), glow = new Kit(), r = rng(1);
   const n = node('nidrat');
-  // 廣場鋪面
-  k.add(new T.CylinderGeometry(22, 22, 0.4, 40), '#cdbfa8', 0, 0.55, 0);
-  k.add(new T.CylinderGeometry(23, 23, 0.3, 40), '#9b8f7c', 0, 0.45, 0);
-  // 轉移門、石碑、房舍、整備鋪與旅店改由 models.js 的 glb 擺放
-  for (let i = 0; i < 2; i++) k.add(new T.TorusGeometry(10 + i * 6, 0.25, 3, 40), '#a89a84', 0, 0.76, 0, Math.PI / 2, 0, 0);
-  // 花圃（石碑東側為主）
-  flowerBed(k, 0, -18, 10, 2.4, r);
-  flowerBed(k, 14, -12, 3, 6, r, 0.5);
-  flowerBed(k, -14, -12, 3, 6, r, -0.5);
+  // 廣場鋪面、花圃與矮籬改由 world.js（石板台階）與 dress.js（環境套件）處理
   // 北街口：倒扣木桶（巡路圖）
   const gx = -38, gy = 52;
   k.add(G.cyl10, '#8a6440', gx + 3, H(gx, gy) + 0.7, -gy + 2, 0, 0, 0, 1.3, 1.4, 1.3);
@@ -134,7 +127,7 @@ export function buildZones(scene, col) {
   return { troughs, foam };
 }
 
-export function buildCave(scene, col) {
+export function buildCave(scene, col, ground) {
   const k = new Kit(), glow = new Kit(), r = rng(7);
   const [g7, s8, h9] = NODES.slice(6);
   // 石窟入口：岩拱與刻紋石壁、淡色水晶燈
@@ -168,8 +161,8 @@ export function buildCave(scene, col) {
     glow.add(G.octa, '#cfeeff', h9.x + Math.cos(a) * 26, hh + 12.8, -(h9.y + Math.sin(a) * 26), 0, 0, 0, 0.8, 1.6, 0.8);
   }
   k.add(new T.CylinderGeometry(14, 14, 0.4, 32), '#2c7c96', h9.x, hh + 0.45, -h9.y);
-  const mat = new T.MeshLambertMaterial({ vertexColors: true });
-  const cave = k.mesh(mat); cave.name = 'cave';
+  const mat = ground ? addCameraCut(worldMaterial(ground.rockface, 6, '#ffffff', { vertexColors: true })) : new T.MeshLambertMaterial({ vertexColors: true });
+  const cave = k.mesh(mat); cave.name = 'cave'; cave.receiveShadow = true;
   const lamps = glow.mesh(new T.MeshBasicMaterial({ vertexColors: true }));
   const swirl = new T.Group();
   for (let i = 0; i < 4; i++) {

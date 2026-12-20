@@ -1,0 +1,560 @@
+// 第四階段美術：環境套件（models/env/env*.glb＋共用圖集）、地表貼圖混合、樹木 LOD、近景草花、城鎮道具、湖水、石窟頂蓋、天空與遠山。
+// 套件由 scripts/build_floor_085_env.py 產生、scripts/pack_floor_085_env.py 打包；圖集只下載一次，依材質名稱套上。
+import * as T from '../floor-041/three.module.min.js';
+import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
+import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, heightAt, signedDist, routeDist, nearestNode, rng, caveDist, walkable, inDisc } from './data.js';
+import { SPOTS } from './quest.js';
+
+const node = (id) => NODES.find((n) => n.id === id);
+const yawTo = (fx, fy) => Math.atan2(fx, -fy);
+const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// ── 載入 ──
+export async function loadEnv(lowSpec) {
+  const tl = new T.TextureLoader(), dir = './models/env/';
+  const tex = (f, srgb = true, wrap = false) => tl.loadAsync(dir + f).then((t) => {
+    if (srgb) t.colorSpace = T.SRGBColorSpace;
+    if (wrap) { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = lowSpec ? 2 : 8; }
+    t.flipY = false; if (wrap) t.flipY = true;
+    return t;
+  });
+  const [gltf, atlas, cards, ...grounds] = await Promise.all([
+    new GLTFLoader().loadAsync(dir + (lowSpec ? 'env_low.glb' : 'env.glb')),
+    tex(lowSpec ? 'env_512.jpg' : 'env_1024.jpg'), tex(lowSpec ? 'cards_512.png' : 'cards_1024.png'),
+    ...['grass', 'dirt', 'flagstone', 'sand', 'rockface'].map((g) => tex(`ground_${g}.jpg`, true, true)),
+  ]);
+  const ground = Object.fromEntries(['grass', 'dirt', 'flagstone', 'sand', 'rockface'].map((g, i) => [g, grounds[i]]));
+  const noFlip = (m) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif'); }; return m; };
+  const mats = {
+    main: new T.MeshLambertMaterial({ map: atlas }),
+    card: noFlip(new T.MeshLambertMaterial({ map: cards, alphaTest: 0.5, side: T.DoubleSide })),
+    cardglow: noFlip(new T.MeshLambertMaterial({ map: cards, alphaTest: 0.5, side: T.DoubleSide, emissiveMap: cards, emissive: '#bfefff', emissiveIntensity: 0.6 })),
+    cloth: new T.MeshLambertMaterial({ map: atlas, side: T.DoubleSide }),
+    glow: new T.MeshBasicMaterial({ map: atlas, color: '#fff2c8' }),
+  };
+  // 每個資產：依材質分組合併成單一幾何（套件節點皆無變換）
+  const assets = {};
+  for (const root of gltf.scene.children) {
+    const parts = {}, cols = [], points = {};
+    root.updateMatrixWorld(true);
+    root.traverse((o) => {
+      if (o.name.startsWith('P_')) { const p = new T.Vector3(); o.getWorldPosition(p); (points[o.name.replace(/_\d+$/, '')] ||= []).push(p); }
+      if (!o.isMesh) return;
+      const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      if (o.name.startsWith('COL_')) { g.computeBoundingBox(); cols.push(g.boundingBox.clone()); return; }
+      const k = /cardglow/.test(o.material.name) ? 'cardglow' : (o.material.name.match(/env85_(\w+?)(\.|$)/) || [])[1] || 'main';
+      (parts[k] ||= []).push(g);
+    });
+    assets[root.name] = { parts: Object.fromEntries(Object.entries(parts).map(([k, gs]) => [k, mergeGeos(gs)])), cols, points };
+  }
+  return { assets, mats, ground, cards, atlas };
+}
+
+export function mergeGeos(gs, extra) {
+  let n = 0, ni = 0;
+  for (const g of gs) { n += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+  const p = new Float32Array(n * 3), nr = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = new Uint32Array(ni);
+  const ex = extra ? new Float32Array(n) : null;
+  let o = 0, oi = 0;
+  gs.forEach((g, k) => {
+    const c = g.attributes.position.count;
+    p.set(g.attributes.position.array, o * 3);
+    if (g.attributes.normal) nr.set(g.attributes.normal.array, o * 3);
+    if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2);
+    if (ex) ex.fill(extra[k], o, o + c);
+    if (g.index) for (let i = 0; i < g.index.count; i++) idx[oi + i] = g.index.array[i] + o;
+    else for (let i = 0; i < c; i++) idx[oi + i] = i + o;
+    oi += g.index ? g.index.count : c; o += c;
+  });
+  const out = new T.BufferGeometry();
+  out.setAttribute('position', new T.BufferAttribute(p, 3));
+  out.setAttribute('normal', new T.BufferAttribute(nr, 3));
+  out.setAttribute('uv', new T.BufferAttribute(uv, 2));
+  if (ex) out.setAttribute('by', new T.BufferAttribute(ex, 1));
+  out.setIndex(new T.BufferAttribute(idx, 1));
+  out.computeBoundingSphere();
+  return out;
+}
+
+// ── 地表：五種貼圖依頂點權重混合（splat：泥、石板、沙、岩；其餘為草），以世界座標取樣，岩面三向投影 ──
+export function terrainMaterial(ground) {
+  const m = new T.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = (sh) => {
+    for (const k of ['grass', 'dirt', 'flagstone', 'sand', 'rockface']) sh.uniforms[`t_${k}`] = { value: ground[k] };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 splat;\nvarying vec4 vSplat;\nvarying vec3 vW;\nvarying vec3 vWN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSplat = splat;\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * normal);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform sampler2D t_grass, t_dirt, t_flagstone, t_sand, t_rockface;
+varying vec4 vSplat; varying vec3 vW; varying vec3 vWN;`)
+      .replace('#include <map_fragment>', `
+vec2 q = vW.xz;
+float big = texture2D(t_grass, q / 61.0).g;
+vec3 cg = mix(texture2D(t_grass, q / 7.0).rgb, texture2D(t_grass, q / 23.0 + 0.37).rgb, 0.35) * (0.78 + 0.36 * big) * vec3(0.92, 0.88, 0.7);
+vec3 cd = texture2D(t_dirt, q / 6.0).rgb;
+vec3 cf = texture2D(t_flagstone, q / 2.6).rgb;
+vec3 cs = texture2D(t_sand, q / 8.0).rgb;
+vec3 an = abs(normalize(vWN)); an = an / (an.x + an.y + an.z);
+vec3 cr = texture2D(t_rockface, vW.zy / 5.5).rgb * an.x + texture2D(t_rockface, q / 5.5).rgb * an.y + texture2D(t_rockface, vW.xy / 5.5).rgb * an.z;
+float strata = smoothstep(0.35, 0.8, sin(vW.y * 0.85 + sin(vW.x * 0.045 + vW.z * 0.03) * 2.2));
+cr *= mix(vec3(0.82, 0.84, 0.86), vec3(0.78, 0.52, 0.42), strata * 0.7);
+cr = mix(cr, vec3(0.36, 0.5, 0.26), smoothstep(0.72, 0.9, an.y * 3.0 - 1.4) * 0.55);
+float wg = max(0.0, 1.0 - vSplat.x - vSplat.y - vSplat.z - vSplat.w);
+diffuseColor.rgb *= cg * wg + cd * vSplat.x + cf * vSplat.y + cs * vSplat.z + cr * vSplat.w;`);
+  };
+  return m;
+}
+
+// 世界座標貼圖材質（頂面 xz、側面 xy/zy），用於廣場台階、石廳與石室地坪
+export function worldMaterial(tex, scale = 5, color = '#ffffff', opts = {}) {
+  const m = new T.MeshLambertMaterial({ color, ...opts });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.t_w = { value: tex };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2; varying vec3 vN2;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW2 = (modelMatrix * vec4(transformed, 1.0)).xyz; vN2 = normalize(mat3(modelMatrix) * normal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D t_w; varying vec3 vW2; varying vec3 vN2;`)
+      .replace('#include <map_fragment>', `
+vec3 an2 = abs(normalize(vN2));
+vec3 tw = an2.y > 0.6 ? texture2D(t_w, vW2.xz / ${scale.toFixed(1)}).rgb : (an2.x > an2.z ? texture2D(t_w, vW2.zy / ${scale.toFixed(1)}).rgb : texture2D(t_w, vW2.xy / ${scale.toFixed(1)}).rgb) * 0.78;
+diffuseColor.rgb *= tw;`);
+  };
+  return m;
+}
+
+// 鏡頭與角色之間的牆柱：抖動鏤空（石窟、石廳）
+export const cutUniforms = { uCam: { value: new T.Vector3() }, uPly: { value: new T.Vector3() }, uCut: { value: 0 } };
+export function addCameraCut(m) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    Object.assign(sh.uniforms, cutUniforms);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWc;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+vWc = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+#else
+vWc = (modelMatrix * vec4(transformed, 1.0)).xyz;
+#endif`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uCam, uPly; uniform float uCut; varying vec3 vWc;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+if (uCut > 0.5) {
+  vec3 ab = uPly - uCam; float t = clamp(dot(vWc - uCam, ab) / dot(ab, ab), 0.0, 1.0);
+  float d = length(vWc - (uCam + ab * t));
+  float dith = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
+  if (t < 0.9 && d < 2.2 + dith * 0.15 && vWc.y > uPly.y - 0.8) discard;
+}`);
+  };
+  m.customProgramCacheKey = () => 'cut' + (m.uuid);
+  return m;
+}
+
+// ── 分材質的實例集合 ──
+class Instancer {
+  constructor(env) { this.env = env; this.items = new Map(); }
+  add(name, x, y, ry = 0, s = 1, h = null) {
+    if (!this.env.assets[name]) return;
+    (this.items.get(name) || this.items.set(name, []).get(name)).push({ x, y, ry, s, h: h ?? heightAt(x, y) - 0.05 });
+  }
+  build(scene, collider, { solid = [], shadow = false, tag = 'prop', mat = null } = {}) {
+    const out = [], lights = [], m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3();
+    for (const [name, all] of this.items) {
+      const a = this.env.assets[name];
+      // 依 80 公尺分格，讓視錐與距離剔除生效
+      const cells = new Map();
+      for (const p of all) { const key = `${Math.floor(p.x / 80)}:${Math.floor(p.y / 80)}`; (cells.get(key) || cells.set(key, []).get(key)).push(p); }
+      for (const list of cells.values()) for (const [k, geo] of Object.entries(a.parts)) {
+        const material = mat?.[k] || this.env.mats[k];
+        const im = new T.InstancedMesh(geo, material, list.length);
+        list.forEach((p, i) => { im.setMatrixAt(i, m4.compose(v.set(p.x, p.h, -p.y), q.setFromAxisAngle(up, p.ry), s.setScalar(p.s))); });
+        im.computeBoundingSphere(); im.name = `${tag}:${name}:${k}`;
+        im.castShadow = shadow && k !== 'glow'; im.receiveShadow = true;
+        scene.add(im); out.push(im);
+      }
+      for (const p of all) {
+        const c = Math.cos(p.ry), sn = Math.sin(p.ry);
+        for (const lp of a.points.P_light || []) lights.push(new T.Vector3(p.x + (c * lp.x + sn * lp.z) * p.s, p.h + lp.y * p.s, -(p.y + (sn * lp.x - c * lp.z) * p.s)));
+        if (!collider || !solid.includes(name)) continue;
+        for (const b of a.cols) {
+          if (b.max.y < 0.5) continue;
+          const lx = (b.min.x + b.max.x) / 2 * p.s, lz = (b.min.z + b.max.z) / 2 * p.s;
+          collider.addBox(p.x + c * lx + sn * lz, p.y + sn * lx - c * lz, (b.max.x - b.min.x) / 2 * p.s, (b.max.z - b.min.z) / 2 * p.s, p.ry, tag);
+        }
+      }
+    }
+    return { meshes: out, lights };
+  }
+}
+
+const nearSpot = (x, y, r = 3.5) => Object.values(SPOTS).some((p) => Math.hypot(p.x - x, p.y - y) < r + (p.r || 0));
+
+// ── 樹木：四種樹各三級（精模／低模／交叉卡），依鏡頭距離與視錐每次重排實例 ──
+export class Trees {
+  constructor(scene, env, lowSpec, collider, keepOut) {
+    this.lowSpec = lowSpec;
+    const r = rng(851), sp = lowSpec ? 17 : 12;
+    const C = { x: 0, y: 700 }, R = 900;
+    const list = { tree_pine: [], tree_oak: [], tree_twist: [], tree_willow: [] };
+    for (let y = C.y - R; y < C.y + R; y += sp) for (let x = C.x - R; x < C.x + R; x += sp) {
+      const px = x + (r() - 0.5) * sp * 0.9, py = y + (r() - 0.5) * sp * 0.9;
+      if (!inDisc(px, py, 18)) continue;
+      if (routeDist(px, py) < 9 || signedDist(px, py, RIDGE) < 8) continue;
+      const ld = signedDist(px, py, LAKE);
+      if (ld < 7) continue;
+      if (Math.hypot(px, py) < 95 && !(py > 30 && Math.abs(px) > 60)) continue;
+      if (collider.blocked(px, py, 5) || keepOut?.(px, py)) continue;
+      const near = nearestNode(px, py);
+      if (near.dist < (near.node.id === 'lake' ? 34 : 22)) continue;
+      let kind = 'tree_pine', sy = 1;
+      const id = near.node.id;
+      if (id === 'bounty') kind = r() < 0.8 ? 'tree_oak' : 'tree_pine';
+      else if (id === 'maze') kind = r() < 0.65 ? 'tree_twist' : 'tree_pine';
+      else if (id === 'shroud') { kind = 'tree_pine'; sy = 1.35 + r() * 0.3; }
+      else if (ld < 45) kind = r() < 0.6 ? 'tree_willow' : 'tree_oak';
+      else if (id !== 'nidrat') kind = (Math.floor(px * 0.13) + Math.floor(py * 0.11)) % 3 === 0 ? 'tree_oak' : 'tree_pine';
+      const sc = 0.85 + r() * 0.5;
+      list[kind].push({ x: px, y: py, h: heightAt(px, py) - 0.25, s: sc, sy: sc * sy, ry: r() * 6.283 });
+    }
+    this.kinds = [];
+    this.total = 0;
+    for (const [kind, arr] of Object.entries(list)) {
+      if (!arr.length) continue;
+      this.total += arr.length;
+      for (const t of arr) collider.addCircle(t.x, t.y, 0.45 * t.s, 'tree');
+      const lv = (name) => Object.entries(env.assets[name].parts).map(([k, g]) => {
+        const im = new T.InstancedMesh(g, env.mats[k], arr.length); im.count = 0; im.frustumCulled = false; im.name = `${name}:${k}`; scene.add(im); return im;
+      });
+      this.kinds.push({ arr, near: lv(kind), far: lv(`${kind}_card`) });
+    }
+    this.last = new T.Vector3(1e9, 0, 0); this.lastDir = new T.Vector3();
+    this.frustum = new T.Frustum(); this.pm = new T.Matrix4(); this.sphere = new T.Sphere();
+  }
+  update(camera, far) {
+    const dir = camera.getWorldDirection(new T.Vector3());
+    if (this.last.distanceTo(camera.position) < 3 && dir.dot(this.lastDir) > 0.985) return;
+    this.last.copy(camera.position); this.lastDir.copy(dir);
+    camera.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(this.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const NEAR = this.lowSpec ? 32 : 70, m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3();
+    const cx = camera.position.x, cz = camera.position.z;
+    for (const k of this.kinds) {
+      let n = 0, f = 0;
+      for (const t of k.arr) {
+        const d = Math.hypot(t.x - cx, -t.y - cz);
+        if (d > far + 10) continue;
+        this.sphere.center.set(t.x, t.h + 6, -t.y); this.sphere.radius = 9 * t.sy;
+        if (!this.frustum.intersectsSphere(this.sphere)) continue;
+        m4.compose(v.set(t.x, t.h, -t.y), q.setFromAxisAngle(up, t.ry), s.set(t.s, t.sy, t.s));
+        if (d < NEAR) { for (const im of k.near) im.setMatrixAt(n, m4); n++; }
+        else { for (const im of k.far) im.setMatrixAt(f, m4); f++; }
+      }
+      for (const im of k.near) { im.count = n; im.instanceMatrix.needsUpdate = true; }
+      for (const im of k.far) { im.count = f; im.instanceMatrix.needsUpdate = true; }
+    }
+  }
+  set shadows(on) { for (const k of this.kinds) for (const im of k.near) im.castShadow = on; }
+}
+
+// ── 近景草花：鏡頭附近按 32 公尺分塊即時生成並快取，頂點著色器依距離壓低（淡出） ──
+const MIX = {
+  nidrat: [['card_grass', 6], ['card_flowers_white', 1], ['card_flowers_yellow', 1]],
+  shroud: [['card_fern', 4], ['card_grass', 2], ['card_bellflower', 1]],
+  bounty: [['card_grass', 5], ['card_fern', 2], ['card_flowers_yellow', 1], ['card_flowers_red', 1]],
+  maze: [['card_grass', 3], ['card_fern', 3]],
+  lake: [['card_grass', 5], ['card_flowers_white', 1], ['card_bellflower', 1]],
+  passage: [['card_grass', 5], ['card_flowers_white', 1], ['card_fern', 1], ['card_flowers_red', 1]],
+  grotto: [['card_fern', 2], ['card_grass', 2]],
+};
+export class Grass {
+  constructor(scene, env, lowSpec, collider) {
+    Object.assign(this, { scene, env, lowSpec, collider });
+    this.CH = 32; this.R = lowSpec ? 26 : 46; this.density = lowSpec ? 0.12 : 0.32;
+    this.cache = new Map();
+    this.uni = { uCamG: { value: new T.Vector3() }, uRG: { value: this.R }, uTime: { value: 0 } };
+    const mat = env.mats.card.clone();
+    mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, this.uni);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec3 nonPerturbedNormal = normal;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float by; uniform vec3 uCamG; uniform float uRG, uTime;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+float gd = distance(transformed.xz, uCamG.xz);
+float gk = 1.0 - smoothstep(uRG * 0.62, uRG, gd);
+float hh = transformed.y - by;
+transformed.x += sin(uTime * 1.7 + transformed.x * 0.4 + transformed.z * 0.3) * 0.06 * hh;
+transformed.y = by + hh * gk;`);
+    };
+    this.mat = mat;
+  }
+  chunk(i, j) {
+    const key = `${i}:${j}`;
+    if (this.cache.has(key)) return this.cache.get(key);
+    const r = rng(i * 7919 + j * 104729 + 85), gs = [], bys = [];
+    const n = Math.round(this.CH * this.CH * this.density);
+    const m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3();
+    for (let k = 0; k < n; k++) {
+      const x = (i + r()) * this.CH, y = (j + r()) * this.CH;
+      if (!inDisc(x, y, 22) || !walkable(x, y)) continue;
+      if (Math.hypot(x, y) < 24.5 || caveDist(x, y) < 18 || signedDist(x, y, RIDGE) < -2) continue;
+      const rt = routeDist(x, y);
+      if (rt < 2.6 && r() < 0.92) continue;
+      if (this.collider.blocked(x, y, 0.3)) continue;
+      const ld = signedDist(x, y, LAKE);
+      const { node } = nearestNode(x, y);
+      let name;
+      if (ld < 0) continue;
+      if (ld < 5) name = r() < 0.55 ? 'card_reeds' : 'card_grass';
+      else {
+        const mix = MIX[node.id] || MIX.passage, tot = mix.reduce((a, b) => a + b[1], 0);
+        let u = r() * tot; for (const [nm, w] of mix) { if ((u -= w) <= 0) { name = nm; break; } }
+        // 路旁花較多
+        if (rt < 6 && r() < 0.25) name = r() < 0.5 ? 'card_flowers_white' : 'card_flowers_yellow';
+      }
+      const a = this.env.assets[name]; const g0 = a && (a.parts.card || a.parts.cardglow);
+      if (!g0) continue;
+      const h = heightAt(x, y), sc = 0.8 + r() * 0.7;
+      const g = g0.clone().applyMatrix4(m4.compose(v.set(x, h - 0.04, -y), q.setFromAxisAngle(up, r() * 6.28), s.set(sc, sc * (0.8 + r() * 0.5), sc)));
+      const nrm = g.attributes.normal; for (let t = 0; t < nrm.count; t++) nrm.setXYZ(t, 0, 1, 0);
+      gs.push(g); bys.push(h - 0.04);
+    }
+    let mesh = null;
+    if (gs.length) {
+      mesh = new T.Mesh(mergeGeos(gs, bys), this.mat); mesh.name = 'grass'; mesh.receiveShadow = true;
+      mesh.frustumCulled = true; this.scene.add(mesh);
+    }
+    this.cache.set(key, mesh);
+    return mesh;
+  }
+  update(cam, t) {
+    this.uni.uCamG.value.copy(cam); this.uni.uTime.value = t;
+    const x = cam.x, y = -cam.z, R = this.R, CH = this.CH;
+    const vis = new Set();
+    let built = 0;
+    for (let j = Math.floor((y - R) / CH); j <= Math.floor((y + R) / CH); j++) for (let i = Math.floor((x - R) / CH); i <= Math.floor((x + R) / CH); i++) {
+      const dx = Math.max(0, Math.abs(x - (i + 0.5) * CH) - CH / 2), dy = Math.max(0, Math.abs(y - (j + 0.5) * CH) - CH / 2);
+      if (Math.hypot(dx, dy) > R) continue;
+      const key = `${i}:${j}`;
+      if (!this.cache.has(key) && built++ > 2) continue; // 每幀最多生成三塊
+      const m = this.chunk(i, j); if (m) vis.add(m);
+    }
+    for (const m of this.cache.values()) if (m) m.visible = vis.has(m);
+    if (this.cache.size > 160) for (const [k, m] of this.cache) if (!m || !vis.has(m)) { if (m) { this.scene.remove(m); m.geometry.dispose(); } this.cache.delete(k); }
+  }
+  warm(x, y) { this.update(new T.Vector3(x, 0, -y), 0); for (let k = 0; k < 8; k++) this.update(new T.Vector3(x, 0, -y), 0); }
+}
+
+// ── 城鎮與野外道具 ──
+export function buildProps(scene, env, collider, lowSpec) {
+  const I = new Instancer(env), r = rng(4085);
+  const ok = (x, y, rad = 1.2) => !nearSpot(x, y) && !collider.blocked(x, y, rad);
+  // 廣場：外環街燈、東側長椅、外圈矮籬與花叢（門後與石碑東側）
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8, x = Math.cos(a) * 25.5, y = Math.sin(a) * 25.5;
+    if (ok(x, y)) I.add('street_lamp', x, y, Math.atan2(-x, y) + Math.PI / 2);
+  }
+  for (const a of [-0.35, 0, 0.35]) { const x = Math.cos(a) * 27.5, y = Math.sin(a) * 27.5 + 2; if (ok(x, y)) I.add('bench', x, y, yawTo(-x, -y)); }
+  for (let i = 0; i < 40; i++) {
+    const a = Math.PI * 1.08 + (i / 40) * Math.PI * 0.84 + (i % 2) * 0.01; // 門後（南側）弧形矮籬
+    const x = Math.cos(a) * 26.5, y = Math.sin(a) * 26.5;
+    if (i % 9 === 4) continue;
+    if (ok(x, y, 0.6)) I.add(i % 3 === 1 ? 'shrub_flower' : 'shrub_round', x, y, r() * 6.28, 0.8 + r() * 0.3);
+  }
+  // 往霧林道的街：兩側籬笆、花箱、街燈、曬衣繩；門前留缺口
+  const d = { x: -200 / 297, y: 220 / 297 }, n = { x: d.y, y: -d.x };
+  const doors = [48, 66, 84, 102];
+  for (let t = 32; t < 116; t += 2) for (const side of [-1, 1]) {
+    if (doors.some((u) => Math.abs(u - t) < 2.5)) continue;
+    const off = 7.6, x = d.x * t + n.x * off * side, y = d.y * t + n.y * off * side;
+    if (ok(x, y, 0.4)) I.add('fence_wood', x, y, yawTo(n.x, n.y) + (r() - 0.5) * 0.04);
+  }
+  doors.forEach((t, k) => {
+    for (const side of [-1, 1]) {
+      const p = (o, dt = 0) => [d.x * (t + dt) + n.x * o * side, d.y * (t + dt) + n.y * o * side];
+      for (const dt of [-3.6, 3.6]) { const [x, y] = p(8.3, dt); if (ok(x, y, 0.5)) I.add(k % 2 ? 'flower_box' : 'shrub_flower', x, y, yawTo(n.x * side, n.y * side), 0.9); }
+      if ((k % 2 === 1) === (side > 0)) { const [x, y] = p(5.2, 0); if (ok(x, y)) I.add('street_lamp', x, y, yawTo(-n.x * side, -n.y * side) + Math.PI / 2); }
+      if (k < 3) { const [x, y] = p(13, 9); if (ok(x, y, 1.5)) I.add('laundry_line', x, y, yawTo(d.x, d.y) + Math.PI / 2); }
+    }
+  });
+  // 整備鋪前攤位與木桶木箱、旅店前長椅
+  const stalls = [[-22, 24, yawTo(1, -0.3)], [-23, 5, yawTo(1, 0.3)]];
+  for (const [x, y, ry] of stalls) if (ok(x, y, 2)) I.add('stall', x, y, ry);
+  for (const [x, y] of [[-24.5, 20], [-25, 21.2], [-24, 9.5], [24.5, 25], [25.4, 24], [23.6, 11]]) if (ok(x, y, 0.5)) I.add(r() < 0.5 ? 'barrel' : 'crate', x, y, r() * 6.28);
+  // 南側房舍後的矮石牆
+  for (let x = -44; x <= 44; x += 2.2) if (ok(x, -45, 0.4)) I.add('wall', x, -45, 0);
+  // 霧林道：苔石；豐饒林道：灌木；路緣石塊
+  const r2 = rng(99);
+  for (const nd of NODES.slice(1, 6)) for (let i = 0; i < 26; i++) {
+    const a = r2() * 6.28, dd = 8 + r2() * 60, x = nd.x + Math.cos(a) * dd, y = nd.y + Math.sin(a) * dd;
+    if (routeDist(x, y) < 4 || signedDist(x, y, LAKE) < 2 || !ok(x, y, 1.5)) continue;
+    const pick = nd.id === 'lake' ? ['shrub_lake', 'rock_mossy', 'rock_slab'] : nd.id === 'bounty' ? ['shrub_round', 'shrub_flower', 'rock_mossy'] : ['rock_mossy', 'rock_boulder', 'shrub_round', 'rock_cluster'];
+    I.add(pick[i % pick.length], x, y, r2() * 6.28, 0.8 + r2() * 0.8);
+  }
+  // 湖岸：岸石連綴
+  for (let i = 0; i < LAKE.length; i++) {
+    const a = LAKE[i], b = LAKE[(i + 1) % LAKE.length], L = Math.hypot(b.x - a.x, b.y - a.y);
+    for (let s = 0; s < L; s += lowSpec ? 9 : 5.5) {
+      const t = s / L, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+      const ox = (b.y - a.y) / L, oy = -(b.x - a.x) / L; // 指向外側（多邊形順時針與否不定，取高度較高一側）
+      const sgn = heightAt(x + ox * 2, y + oy * 2) > heightAt(x - ox * 2, y - oy * 2) ? 1 : -1;
+      const px = x + ox * sgn * 1.2, py = y + oy * sgn * 1.2;
+      if (nearSpot(px, py, 1)) continue;
+      I.add((s / 5.5 | 0) % 4 === 3 ? 'rock_slab' : 'shore_stones', px, py, Math.atan2(b.y - a.y, b.x - a.x) * -1 + (r() - 0.5) * 0.5, 0.9 + r() * 0.6, Math.max(heightAt(px, py), WATER_LEVEL - 0.3) - 0.1);
+    }
+  }
+  // 石窟入口峽谷：岩柱與岩塊
+  const g7 = node('grotto');
+  for (let i = 0; i < 18; i++) {
+    const a = r2() * 6.28, dd = 10 + r2() * 22, x = g7.x + Math.cos(a) * dd, y = g7.y - 20 + Math.sin(a) * dd;
+    if (routeDist(x, y) < 5 || !ok(x, y, 1)) continue;
+    I.add(i % 3 ? 'rock_cluster' : 'rock_spire', x, y, r2() * 6.28, 1.2 + r2() * 1.4);
+  }
+  const res = I.build(scene, collider, { solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_boulder', 'rock_spire', 'shrub_lake'], shadow: !lowSpec, tag: 'prop' });
+  return res;
+}
+
+// ── 石窟：機關房前後的谷道加上 4 公尺岩洞模組（有頂），內嵌水晶燈 ──
+export function buildTunnel(scene, env, collider) {
+  const [g7, s8, h9] = NODES.slice(6);
+  const segs = [];
+  for (const [a, b, s0, s1] of [[g7, s8, 22, 24], [s8, h9, 23, 36]]) {
+    const L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+    for (let s = s0; s < L - s1; s += 4) segs.push({ x: a.x + ux * s, y: a.y + uy * s, ry: yawTo(ux, uy) });
+  }
+  const mats = { main: addCameraCut(env.mats.main.clone()) };
+  const out = [], lights = [];
+  // 每 6 節一組（各自視錐剔除）
+  for (let k = 0; k < segs.length; k += 6) {
+    const I = new Instancer(env);
+    for (const p of segs.slice(k, k + 6)) I.add('cave_straight', p.x, p.y, p.ry, 1, heightAt(p.x, p.y) - 0.15);
+    const res = I.build(scene, null, { tag: 'tunnel', mat: mats });
+    out.push(...res.meshes); lights.push(...res.lights);
+  }
+  return { meshes: out, lights, segs, inside: (x, y) => segs.some((p) => Math.hypot(p.x - x, p.y - y) < 3.2) };
+}
+
+// ── 湖水：細網格帶深度屬性；淺綠到深藍、細波紋法線、菲涅耳天光 ──
+export function buildWater(lowSpec) {
+  const xs = LAKE.map((p) => p.x), ys = LAKE.map((p) => p.y);
+  const x0 = Math.min(...xs) - 10, x1 = Math.max(...xs) + 10, y0 = Math.min(...ys) - 10, y1 = Math.max(...ys) + 10;
+  const st = lowSpec ? 24 : 6, nx = Math.ceil((x1 - x0) / st), ny = Math.ceil((y1 - y0) / st);
+  const pos = [], dep = [], idx = [], vid = new Int32Array((nx + 1) * (ny + 1)).fill(-1);
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    const x = x0 + i * st, y = y0 + j * st;
+    if (signedDist(x, y, LAKE) > st * 1.6) continue;
+    vid[j * (nx + 1) + i] = pos.length / 3;
+    pos.push(x, WATER_LEVEL, -y);
+    dep.push(Math.max(0, WATER_LEVEL - heightAt(x, y)));
+  }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const a = vid[j * (nx + 1) + i], b = vid[j * (nx + 1) + i + 1], c = vid[(j + 1) * (nx + 1) + i], e = vid[(j + 1) * (nx + 1) + i + 1];
+    if (a < 0 || b < 0 || c < 0 || e < 0) continue;
+    idx.push(a, c, b, b, c, e);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute('depth', new T.Float32BufferAttribute(dep, 1));
+  g.setIndex(idx);
+  const uni = {
+    uTime: { value: 0 }, uNight: { value: 0 }, uSky: { value: new T.Color('#bfe0f2') }, uSun: { value: new T.Vector3(-0.45, 0.75, -0.3).normalize() },
+    fogColor: { value: new T.Color() }, fogNear: { value: 1 }, fogFar: { value: 1000 },
+  };
+  const mat = new T.ShaderMaterial({
+    uniforms: uni, transparent: true, fog: true, depthWrite: false,
+    vertexShader: `attribute float depth; varying float vD; varying vec3 vP;
+#include <fog_pars_vertex>
+void main(){ vD = depth; vP = position; vec4 mvPosition = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mvPosition;
+#include <fog_vertex>
+}`,
+    fragmentShader: `uniform float uTime, uNight; uniform vec3 uSky, uSun; varying float vD; varying vec3 vP;
+#include <fog_pars_fragment>
+void main(){
+  vec2 p = vP.xz;
+  vec2 w = vec2(sin(p.x*0.35+uTime*1.1)+sin(p.y*0.52-uTime*0.8)*0.7+sin((p.x+p.y)*0.9+uTime*1.9)*0.35,
+                cos(p.y*0.31+uTime*0.9)+cos(p.x*0.47+uTime*1.3)*0.7+cos((p.x-p.y)*0.8-uTime*1.6)*0.35);
+  vec3 n = normalize(vec3(w.x*0.06, 1.0, w.y*0.06));
+  vec3 v = normalize(cameraPosition - vec3(vP.x, vP.y, vP.z));
+  float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+  float k = smoothstep(0.0, 4.5, vD);
+  vec3 shallow = mix(vec3(0.42,0.80,0.72), vec3(0.10,0.30,0.36), uNight);
+  vec3 deep = mix(vec3(0.05,0.33,0.52), vec3(0.02,0.06,0.16), uNight);
+  vec3 c = mix(shallow, deep, k);
+  c = mix(c, uSky, 0.15 + fr * 0.55);
+  float sp = pow(max(dot(reflect(-uSun, n), v), 0.0), 120.0);
+  c += sp * mix(vec3(1.0,0.95,0.8), vec3(0.5,0.85,1.0), uNight) * 1.2;
+  float edge = 1.0 - smoothstep(0.0, 0.6, vD);
+  c = mix(c, vec3(0.9,0.97,0.95), edge * 0.35 * (1.0 - uNight));
+  gl_FragColor = vec4(c, mix(0.55, 0.92, k));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`,
+  });
+  const m = new T.Mesh(g, mat); m.name = 'lake'; m.renderOrder = 1;
+  m.userData.uni = uni;
+  return m;
+}
+
+// ── 天空：畫布漸層＋積雲（白天）／星空（夜晚）；遠山剪影環 ──
+export function skyTexture(night) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 256);
+  if (night) { g.addColorStop(0, '#040b22'); g.addColorStop(0.75, '#132a55'); g.addColorStop(1, '#2a4a78'); }
+  else { g.addColorStop(0, '#1f63c0'); g.addColorStop(0.6, '#3f8fe0'); g.addColorStop(0.86, '#86c2ee'); g.addColorStop(1, '#dcecf2'); }
+  x.fillStyle = g; x.fillRect(0, 0, 1024, 256);
+  x.fillStyle = night ? '#2a4a78' : '#e4f1f6'; x.fillRect(0, 256, 1024, 256);
+  const r = rng(night ? 5 : 6);
+  if (night) {
+    for (let i = 0; i < 700; i++) { x.fillStyle = `rgba(255,255,240,${0.3 + r() * 0.7})`; x.fillRect(r() * 1024, r() * 230, r() < 0.1 ? 2 : 1, r() < 0.1 ? 2 : 1); }
+  } else {
+    for (let k = 0; k < 26; k++) {
+      const cx = r() * 1024, cy = 150 + r() * 90, w = 30 + r() * 70;
+      for (let b = 0; b < 9; b++) {
+        const bx = cx + (r() - 0.5) * w * 1.6, by = cy - r() * w * 0.35, br = w * (0.25 + r() * 0.3) * (1 - (cy - 120) / 400);
+        const gr = x.createRadialGradient(bx, by - br * 0.3, br * 0.1, bx, by, br);
+        gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.7, 'rgba(240,246,252,0.8)'); gr.addColorStop(1, 'rgba(220,234,246,0)');
+        x.fillStyle = gr; x.beginPath(); x.ellipse(bx, by, br * 1.3, br * 0.8, 0, 0, 6.29); x.fill();
+      }
+    }
+  }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping;
+  return t;
+}
+
+export function buildMountains() {
+  const grp = new T.Group(), r = rng(31);
+  const layers = [[560, 70, '#8fb0c8', 0.0], [520, 45, '#6f97a8', 1.7]];
+  for (const [R, H, col, ph] of layers) {
+    const pos = [], N = 160;
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      const h = H * (0.35 + 0.35 * Math.sin(a * 3 + ph) ** 2 + 0.2 * Math.sin(a * 11 + ph * 2) + 0.1 * r());
+      pos.push(Math.cos(a) * R, -20, Math.sin(a) * R, Math.cos(a) * R, h, Math.sin(a) * R);
+    }
+    const idx = [];
+    for (let i = 0; i < N; i++) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: col, fog: false, side: T.DoubleSide, depthWrite: false }));
+    m.renderOrder = -1; grp.add(m);
+  }
+  grp.name = 'mountains';
+  return grp;
+}
+
+// 夜晚燈光：固定 4 盞點光源移到最近的燈位（數量不變，避免重編譯著色器）；燈頭光暈
+export class LampLights {
+  constructor(scene, spots, tex) {
+    this.spots = spots;
+    this.lights = [0, 1, 2, 3].map(() => { const l = new T.PointLight('#ffc77a', 0, 16, 1.6); scene.add(l); return l; });
+    const pg = new T.BufferGeometry().setFromPoints(spots);
+    this.halo = new T.Points(pg, new T.PointsMaterial({ size: 2.6, map: tex, color: '#ffd38a', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
+    this.halo.name = 'lamp-halos';
+    scene.add(this.halo);
+    this.on = false;
+  }
+  set night(on) { this.on = on; this.halo.material.opacity = on ? 0.9 : 0; if (!on) this.lights.forEach((l) => { l.intensity = 0; }); }
+  update(p) {
+    if (!this.on) return;
+    const s = this.spots.map((v) => [v, v.distanceToSquared(p)]).sort((a, b) => a[1] - b[1]);
+    this.lights.forEach((l, i) => { const e = s[i]; if (!e || e[1] > 70 * 70) { l.intensity = 0; return; } l.position.copy(e[0]); l.intensity = 14; });
+  }
+}

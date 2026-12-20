@@ -112,12 +112,25 @@ test('第二階段模型齊全：建築 8 種、魔物 3 種、Boss，各有 _lo
   }
 });
 test('模型大小：每個 glb ≤ 3MB、內嵌貼圖 ≤ 500KB', () => {
-  for (const f of readdirSync(join(DIR, 'models'))) {
-    const p = join(DIR, 'models', f);
+  for (const sub of ['models', 'models/env']) for (const f of readdirSync(join(DIR, sub))) {
+    const p = join(DIR, sub, f);
+    if (statSync(p).isDirectory()) continue;
+    if (/\.(jpg|png)$/.test(f)) { assert.ok(statSync(p).size <= 500 * 1024, `${f} texture`); continue; }
+    if (!f.endsWith('.glb')) continue;
     assert.ok(statSync(p).size <= 3 * 1024 * 1024, f);
     const j = glbJson(p);
     for (const im of j.images || []) assert.ok(j.bufferViews[im.bufferView].byteLength <= 500 * 1024, `${f} texture`);
   }
+});
+test('環境套件：兩級打包含樹（含遠景卡）、草花卡、道具與岩洞模組，不內嵌貼圖', () => {
+  const need = ['tree_pine', 'tree_oak', 'tree_twist', 'tree_willow', 'tree_pine_card', 'card_grass', 'card_fern', 'street_lamp', 'fence_wood', 'stall', 'shore_stones', 'cave_straight'];
+  for (const f of ['env.glb', 'env_low.glb']) {
+    const j = glbJson(join(DIR, 'models', 'env', f));
+    const roots = j.scenes[0].nodes.map((i) => j.nodes[i].name);
+    for (const n of need) assert.ok(roots.includes(n), `${f} ${n}`);
+    assert.equal((j.images || []).length, 0, f);
+  }
+  assert.ok(tris(glbJson(join(DIR, 'models', 'env', 'env_low.glb'))) < tris(glbJson(join(DIR, 'models', 'env', 'env.glb'))));
 });
 test('建築有 COL_* 碰撞盒與 P_* 互動點；魔物與 Boss 動作齊全', () => {
   for (const b of ['gate', 'shop', 'inn', 'house-a', 'house-b', 'grotto', 'bridge', 'stele']) {
