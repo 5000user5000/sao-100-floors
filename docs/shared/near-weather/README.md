@@ -55,6 +55,14 @@ const nearWeather = createNearWeather({
 });
 ```
 
+## 減少動態效果
+
+`reduceMotion` 預設 `'auto'`，跟著系統的減少動態效果和共用選單的「減少動態效果」（樓層在 `<body>` 加上 class `still`，見 [aincrad-ui 的 README](../aincrad-ui/README.md)），樓層不用多寫程式，玩家中途切換也會跟著變。開著時，粒子的速度降到 0.3 倍，雪片轉得更慢，鏡頭水珠關閉。
+
+[#305 定案](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7880816217)把「減少動態效果」訂為全畫面的無障礙開關，近景雨雪也在範圍內。各模組和樓層各自負責哪些效果，見[共用天空 README](../sky/README.md) 的「跟共用選單的「減少動態效果」連動」。
+
+樓層把它做成獨立開關時，傳 `setOptions({ reduceMotion: true })` 或 `false`，玩家自己的選擇優先；傳 `'auto'` 回到自動。
+
 ## 畫質
 
 畫質決定每種天氣的候選粒子上限。主效果用一次繪製，鏡頭水珠開啟時另用一次。桌面畫質及霧氣先在 CPU 剔除視錐外粒子，再以實例化面片繪製。`mobile` 和 `minimal` 的雪與雨在 GPU 更新位置和剔除，前者每片雪一個點，後者每條雨絲一個三角形。
