@@ -4,6 +4,9 @@ import {loadSpec} from './world-data.js';
 import {phaseAt, tempAt, totalMetres, stoneAt} from './world-engine.js';
 import * as I18N from './i18n.js';
 import FEATURES from './features/manifest.js';
+import {createApp3D} from './app3d.js';
+import {loadDeps} from './deps3d.js';
+import {mountTouch} from './touch3d.js';
 
 const listeners = {}, scenes = {}, flagDefaults = {};
 let booted = false;
@@ -19,7 +22,7 @@ const num = v => typeof v === 'number' && Number.isFinite(v);
 export function snapshot(s, scene){
   const ext = {};
   for (const [k, v] of Object.entries(s.ext)) if (!TRANSIENT_EXT.has(k)) ext[k] = {...v};
-  return {v: SAVE_VERSION, scene, lamp: s.player.lamp, metres: s.player.metres, tMin: s.clock.tMin, flags: {...s.flags}, ext};
+  return {v: SAVE_VERSION, scene, lamp: s.player.lamp, metres: s.player.metres, z: s.player.z, tMin: s.clock.tMin, flags: {...s.flags}, ext};
 }
 
 /** Apply a saved string onto a freshly reset `s`. Returns the scene id to enter, or null (nothing applied: bad or old save). */
@@ -37,6 +40,7 @@ export function restore(s, raw, {sceneIds, maxMetres}){
   }
   if (['coloured', 'white', 'dark'].includes(d.lamp)) s.player.lamp = d.lamp;
   s.player.metres = Math.min(Math.max(d.metres, 0), maxMetres);
+  if (num(d.z)) s.player.z = d.z;   // older saves have no z: it stays null, walk3d puts the player on the road
   s.clock.tMin = Math.max(d.tMin, 0);
   return d.scene !== 'boss' && sceneIds.includes(d.scene) ? d.scene : 'valley';
 }
@@ -53,7 +57,7 @@ function save(){
 }
 function saveSoon(){ if (!saveQueued){ saveQueued = true; queueMicrotask(() => setTimeout(save)); } }   // after the feature handlers of the same event ran
 
-const cv = $('c'), ctx = cv.getContext('2d');
+let app3d = null;           // set in boot(); never created at import time (selftest imports this file)
 
 export const G = {
   spec: null,                 // parsed environment.yaml (or FALLBACK)
@@ -66,6 +70,8 @@ export const G = {
   on(ev, fn){ (listeners[ev] ||= []).push(fn); },
   emit(ev, data){ (listeners[ev] || []).forEach(f => f(data)); },
 
+  /** 3D side of a scene (see CONTRACT.md): same id as the logic scene registered with registerScene. */
+  registerScene3D: def => app3d && app3d.registerScene3D(def),
   registerScene(sc){
     if (!sc.id || scenes[sc.id]) throw new Error('scene id missing or duplicated: ' + sc.id);
     scenes[sc.id] = sc;
@@ -82,6 +88,7 @@ export const G = {
     document.body.dataset.scene = id;
     document.querySelectorAll('[data-scene]').forEach(el => el.classList.toggle('hidden', el.dataset.scene !== id));
     if (next.enter) next.enter(G, params);
+    if (app3d) app3d.setScene3D(id, params);
     G.emit('scene:change', {from: prev && prev.id, to: id});
   },
 
@@ -122,7 +129,7 @@ export const G = {
     G.state = {
       scene: G.state ? G.state.scene : null,
       clock: {tMin:0, speed},
-      player: {lamp:'coloured', metres:0, moving:false, glare:0, lost:0},
+      player: {lamp:'coloured', metres:0, z:null, moving:false, glare:0, lost:0},
       flags: {...flagDefaults},
       msg: null,
       ext: {}
@@ -131,10 +138,6 @@ export const G = {
     if (booted) store.clear();    // restart = new game; only the language (f049_lang) survives
   }
 };
-
-// The canvas fills #stage (the window minus the docked info bar), so no dead band sits under the drawing.
-function resize(){ G.size.w = cv.width = cv.clientWidth; G.size.h = cv.height = cv.clientHeight; }
-new ResizeObserver(resize).observe(cv); resize();
 
 function hud(p){
   const s = G.state, t = I18N.t;
@@ -152,21 +155,18 @@ function hud(p){
   $('msg').textContent = s.msg ? t(s.msg.key, s.msg.params) : '';
 }
 
-let last = performance.now();
-function frame(now){
-  const dtReal = Math.min(0.1, (now - last) / 1000); last = now;
+/** One logic step (clock, scene update, HUD, 'tick'). Called by app3d's loop; drawing is app3d's job. */
+G.tick = function(dtReal){
   const sc = scenes[G.state.scene], s = G.state;
   const dtSim = dtReal * s.clock.speed;
   if (!sc.pauseClock) s.clock.tMin += dtSim / 60;
   const phase = phaseAt(G.spec, s.clock.tMin);
   G.frame = {dtReal, dtSim, phase};
   if (sc.update) sc.update(G, G.frame);
-  if (sc.draw) sc.draw(G, ctx, G.size.w, G.size.h, G.frame);
   hud(phase);
   if (sc.hud) sc.hud(G, G.frame);
   G.emit('tick', G.frame);
-  requestAnimationFrame(frame);
-}
+};
 
 addEventListener('keydown', e => {
   G.emit('key', e);
@@ -179,6 +179,16 @@ async function boot(){
   I18N.applyDom();
   const {spec, source} = await loadSpec();
   G.spec = spec; G.source = source;
+  G.size = {w: 0, h: 0};
+  try {
+    const THREE = await import('three');
+    app3d = createApp3D(G, THREE, await loadDeps(THREE));
+  } catch (e) {   // no WebGL, or the three.js CDN is unreachable: say so instead of a blank page
+    console.error(e);
+    $('nogl').classList.remove('hidden');
+    return;
+  }
+  G.app3d = app3d;                // exposed for inspection (scene, camera, renderer)
   const ids = new Set();
   for (const f of FEATURES){
     if (ids.has(f.id)) throw new Error('duplicate feature id: ' + f.id);
@@ -200,6 +210,9 @@ async function boot(){
   for (const ev of ['flag:set', 'scene:change', 'lamp:change', 'quest:accept', 'quest:verify', 'quest:turnin']) G.on(ev, saveSoon);
   addEventListener('pagehide', save);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
-  requestAnimationFrame(frame);
+  mountTouch(G);
+  $('sidetoggle').onclick = () => document.body.classList.toggle('side-open');   // narrow screens, boss scene only (CSS)
+  G.on('scene:change', () => document.body.classList.remove('side-open'));
+  app3d.start();
 }
 if (!new URLSearchParams(location.search).get('selftest')) boot();   // selftest imports this file for snapshot/restore only

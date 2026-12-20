@@ -22,6 +22,7 @@
     }
   }
   </script>
+  <link rel="stylesheet" href="../../shared/aincrad-hud/hud.css?v=1" />
 
   <style>
     :root {
@@ -940,6 +941,18 @@
         transition-duration: 0.01ms !important;
       }
     }
+
+    /* Shared aincrad-hud compatibility scoping for Boss Arena */
+    .th-root { z-index: 22; display: none; }
+    .th-root.th-editing { display: block !important; z-index: 60 !important; }
+    body:has(.modal-backdrop:not(.hidden)) .th-root:not(.th-editing),
+    body:has(.ls-overlay) .th-root:not(.th-editing),
+    body:has(#link-start-overlay) .th-root:not(.th-editing) { display: none !important; }
+    .th-root .th-hp, .th-root .th-stats, .th-root .th-menu { display: none !important; }
+    @media (pointer: coarse), (hover: none) {
+      body:has(#hud-layer.visible) .th-root { display: block; }
+      body:has(#hud-layer.visible) .controls-strip { display: none; }
+    }
   </style>
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -1101,19 +1114,7 @@
       </div>
     </div>
 
-    <!-- Mobile Touch Virtual Joystick & Combat Pad (auto-shown only on touch screens) -->
-    <div id="touch-controls" aria-label="行動裝置觸控操作">
-      <div class="joy-zone" id="boss-joy"><div class="joy-knob" id="boss-joy-knob"></div></div>
-      <div class="touch-pad">
-        <button type="button" class="t-btn" data-tact="switch">SW</button>
-        <button type="button" class="t-btn heal" data-tact="crystal">HEAL</button>
-        <button type="button" class="t-btn" data-tact="parry">PARRY</button>
-        <button type="button" class="t-btn" data-tact="climb">CLIMB</button>
-        <button type="button" class="t-btn" data-tact="dodge">DODGE</button>
-        <button type="button" class="t-btn skill" data-tact="skill">SKILL</button>
-        <button type="button" class="t-btn atk" data-tact="attack" style="grid-column: 2 / span 2; width: 100%; border-radius: 28px;">⚔ ATTACK</button>
-      </div>
-    </div>
+    <!-- Shared Aincrad Touch HUD mounts via createTouchHud() -->
 
     <!-- Pre-Battle Loadout Dialog -->
     <div class="modal-backdrop" id="menu-overlay" role="dialog" aria-modal="true" aria-labelledby="loadout-title">
@@ -1238,13 +1239,33 @@
     import { devMode, floorQuery } from './progress.js';
     import { Floor015BossGame } from './game.js?v=4';
     import { initSaoVfx } from '../../sao-vfx.js?v=3';
+    import { createTouchHud } from '../../shared/aincrad-hud/hud.js?v=1';
+    import { createActionBridge, bindKeyboard } from '../../shared/aincrad-hud/action-bridge.js?v=1';
+    import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 
     initSaoVfx();
+    let savedId = null;
     try {
-      const savedId = localStorage.getItem('sao_player_id');
+      savedId = localStorage.getItem('sao_player_id');
       const nameEl = document.querySelector('.sao-hp-name');
       if (savedId && nameEl) nameEl.textContent = savedId;
     } catch {}
+    const hasLoginOverlay = () => !!document.querySelector('[data-link-start], .ls-overlay, #link-start-overlay');
+    if (!savedId && !devMode) {
+      // Optional skippable Link Start login when entering boss arena directly with no player ID
+      try {
+        launchLinkStartLogin({
+          floorNumber: 15,
+          floorTitle: '斷潮重螯・克萊斯',
+          allowCustomId: true,
+          muted: true,
+          onComplete: ({ playerId }) => {
+            const nameEl = document.querySelector('.sao-hp-name');
+            if (playerId && nameEl) nameEl.textContent = playerId;
+          }
+        });
+      } catch {}
+    }
 
     const $ = (id) => document.getElementById(id);
     const hudLayer = $('hud-layer');
@@ -1609,49 +1630,76 @@
       game.setQuality(next);
     });
 
-    // Mobile Virtual Joystick & Action Pad bindings
-    const joyEl = $('boss-joy');
-    const joyKnob = $('boss-joy-knob');
-    let joyPtr = null;
-    const updateJoy = (cx, cy) => {
-      const r = joyEl.getBoundingClientRect();
-      const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
-      const maxR = r.width * 0.38;
-      let dx = cx - ox, dy = cy - oy;
-      const d = Math.hypot(dx, dy);
-      if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
-      joyKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
-      game.setTouchMove(dx / maxR, -dy / maxR);
+    // Shared S08 Action Bridge + Keyboard Focus Guard + S02 Touch HUD
+    const moveMap = {
+      'move.forward': 'forward',
+      'move.back': 'back',
+      'move.left': 'left',
+      'move.right': 'right'
     };
-    joyEl.addEventListener('pointerdown', (e) => {
-      joyPtr = e.pointerId;
-      joyEl.setPointerCapture(e.pointerId);
-      updateJoy(e.clientX, e.clientY);
-    });
-    joyEl.addEventListener('pointermove', (e) => {
-      if (e.pointerId === joyPtr) updateJoy(e.clientX, e.clientY);
-    });
-    const resetJoy = (e) => {
-      if (e.pointerId === joyPtr) {
-        joyPtr = null;
-        joyKnob.style.transform = 'translate3d(0,0,0)';
-        game.setTouchMove(0, 0);
-      }
-    };
-    joyEl.addEventListener('pointerup', resetJoy);
-    joyEl.addEventListener('pointercancel', resetJoy);
-    document.querySelectorAll('[data-tact]').forEach((btn) => {
-      btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        game.triggerTouchAction(btn.dataset.tact);
-      });
-    });
+    const isModalOpen = () =>
+      !menuOverlay.classList.contains('hidden') ||
+      !victoryOverlay.classList.contains('hidden') ||
+      !defeatOverlay.classList.contains('hidden') ||
+      hasLoginOverlay();
 
-    // Keyboard accessibility: allow Esc to re-open loadout when in menu/end screens or toggle mute hint
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && game.state === 'playing') {
-        setDialogVisible(menuOverlay, menuOverlay.classList.contains('hidden'), 'btn-start');
-      }
+    const bridge = createActionBridge({
+      dispatch(e) {
+        if (e.id === 'ui.back') {
+          if (game.state === 'playing' && !hasLoginOverlay()) {
+            const showLoadout = menuOverlay.classList.contains('hidden');
+            setDialogVisible(menuOverlay, showLoadout, 'btn-start');
+            if (showLoadout) unbindKeyboard.release();
+            return 'accepted';
+          }
+          return 'rejected';
+        }
+        if (game.state !== 'playing' || isModalOpen()) return 'rejected';
+        if (Object.hasOwn(moveMap, e.id)) {
+          game.bridgeMoves[moveMap[e.id]] = e.phase === 'start';
+          return 'accepted';
+        }
+        if (e.id === 'move.sprint') {
+          if (e.phase === 'tap') { game.triggerJumpOrDodge(); return 'accepted'; }
+          if (e.phase === 'hold') { game.bridgeSprint = true; return 'accepted'; }
+          if (e.phase === 'stop') { game.bridgeSprint = false; return 'accepted'; }
+          return 'rejected';
+        }
+        if (e.id === 'move.jump') {
+          if (e.phase === 'start') { game.triggerJumpOrDodge(); return 'accepted'; }
+          return 'accepted';
+        }
+        if (e.id === 'combat.attack') { game.triggerAttack(); return 'accepted'; }
+        if (e.id === 'combat.skill') { game.triggerSkill(); return 'accepted'; }
+        if (e.id === 'combat.burst') { game.triggerSwitch(); return 'accepted'; }
+        if (e.id === 'world.interact') { game.triggerCrystal(); return 'accepted'; }
+        return 'unsupported';
+      },
+      reset() { game.resetInput(); }
+    }, { scheme: 'b', holdMs: 180, deadzone: 0.18 });
+
+    const touchHud = createTouchHud({
+      bridge,
+      trapBack: false,
+      storage: devMode ? null : undefined
+    });
+    touchHud.showMinimap(false);
+    touchHud.setSkills([
+      { id: 'skill', label: ['劍技', 'Skill'] },
+      { id: 'burst', label: ['Switch', 'Switch'] }
+    ]);
+    touchHud.setWheel([
+      { dir: 'up', id: 'world.interact', label: ['結晶', 'Heal'] },
+      { dir: 'right', id: 'combat.skill', label: ['劍技', 'Skill'] },
+      { dir: 'left', id: 'combat.burst', label: ['Switch', 'Q'] }
+    ]);
+    const unbindKeyboard = bindKeyboard(bridge, {
+      isEnabled: () => game.state === 'playing' && !isModalOpen() && !touchHud.editing
+    });
+    window.addEventListener('pagehide', () => {
+      unbindKeyboard();
+      touchHud.destroy();
+      game.dispose();
     });
   </script>
 </body>

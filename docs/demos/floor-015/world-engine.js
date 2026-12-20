@@ -12,6 +12,20 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createFloor15PostPipeline, BLOOM_LAYER } from './world-post.js';
 import { buildFloor15Ecology } from './world-ecology.js';
 import { loadSharedGlb } from './shared-rig-loader.js';
+import { loadKiritoAvatar } from '../../shared/avatar/kirito-rig.js';
+import { createFollowCamera } from '../../shared/camera/follow-camera.js';
+import { createInteractTargets } from '../../shared/interact/target.js';
+import { AincradClock, validatePreset } from '../../shared/sky/sky-core.js';
+import { AincradSky, loadSkyData, loadPreset } from '../../shared/sky/sky-render.js';
+import { createNearWeather } from '../../shared/near-weather/near-weather.mjs';
+import { createSkySource } from '../../shared/near-weather/sky-source.mjs';
+import { devMode } from './progress.js';
+import {
+  createFloor15Stats,
+  createFloor15Exploration,
+  createFloor15QuestLog,
+  createFloor15LifeSkills
+} from './floor-systems.js';
 import { Floor015WorldAudio } from './world-audio.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, TIDE_PHASES, WEATHERS,
@@ -19,7 +33,7 @@ import {
 } from './world-data.js';
 import {
   createFloor15Materials, createFloor15HeightTexture, getFloor15Height, getFloor15WalkableHeight, getFloor15Surface,
-  buildFloor15Terrain, buildWorldArchitecture, buildNpcRig, buildMonsterRig, makeFloatingLabel
+  buildFloor15Terrain, buildWorldArchitecture, buildNpcRig, buildMonsterRig, makeFloatingLabel, loadFloor15Model
 } from './world-assets.js';
 
 const PBR_BASE = new URL('../floor-001/textures/pbr/', import.meta.url).href;
@@ -288,7 +302,51 @@ export class Floor015WorldEngine {
 
     // Player Kinematics & Combat
     this.keys = {};
+    this.bridgeMoves = { forward: false, back: false, left: false, right: false };
+    this.bridgeSprint = false;
     this.touchMove = { x: 0, z: 0 };
+    this.statsSys = null;
+    this.derivedStats = null;
+    this.staminaState = null;
+    this.playerAvatar = null;
+    this._bossFollowBodies = [];
+    this.aincradClock = new AincradClock();
+    this.aincradClock.setHours(13.5);
+    this.aincradSky = null;
+    this.skySource = null;
+    this.nearWeather = null;
+    this._gatherActive = null; // { id, startPos, ore }
+    this.exploration = createFloor15Exploration({ storage: devMode ? null : undefined });
+    this.questLog = createFloor15QuestLog({
+      flags: (name) => this.state.world_flags?.[name],
+      memoryOnly: devMode
+    });
+    this.lifeSkills = createFloor15LifeSkills({
+      hour: () => this.aincradClock.hours,
+      onEffect: (ev) => this._applyLifeSkillEffect(ev)
+    });
+    if (this.state.lifeSkills) {
+      this.lifeSkills.load(this.state.lifeSkills);
+    }
+    this.interactTargets = createInteractTargets({
+      margin: 0.5,
+      range: 4.5,
+      blocked: () => !this.started || this.paused || !this.isPlayCam()
+    });
+    this._initSharedStats();
+    this.followCam = createFollowCamera({
+      distance: 9.5,
+      height: 1.85,
+      minDistance: 1.8,
+      wallGap: 0.45,
+      bodyMargin: 0.45,
+      probeRadius: 0.22,
+      easeOut: 6.0,
+      follow: 14.0,
+      fadeStart: 1.6,
+      fadeEnd: 0.8,
+      cast: (origin, dir, far) => this._castCameraRay(origin, dir, far)
+    });
     this.playerPos = new THREE.Vector3(-104, 32.10, 2);
     this.playerVel = new THREE.Vector3();
     this.playerYaw = Math.PI * 0.5;
@@ -390,6 +448,7 @@ export class Floor015WorldEngine {
     this._initScene();
     this._initPlayer();
     this._initWorld();
+    this._initSharedSkyAndWeather();
     this._initVfxPools();
     this._initEvents();
     this.setQuality(this.qualityMode, true);
@@ -610,7 +669,7 @@ export class Floor015WorldEngine {
         this.scene.environment = envRT.texture;
         this.scene.environmentIntensity = intensity;
         this._hasEnvIBL = true;
-        if (setAsBackground) {
+        if (setAsBackground && !this.aincradSky) {
           this.scene.background = envRT.texture;
           this.scene.backgroundIntensity = 0.90;
           this.scene.backgroundBlurriness = 0.014;
@@ -991,66 +1050,90 @@ export class Floor015WorldEngine {
     this.playerFallback = fallback;
     this.playerRig = null;
 
-    // Load shared Floor 001 Kirito-style Swordsman GLB + Swappable Weapons (zero binary duplication!)
+    // Load official Shared Avatar v2 (46-bone kirito-anims.glb + automatic 11-bone fallback)
     this.walkPhase = 0;
-    loadSharedGlb('player_swordsman.glb', { targetHeight: 1.78, role: 'player' })
-      .then((rig) => {
-        if (!rig || !rig.group) return;
+    const mountWeaponOnRig = (rig, id, group, rx = Math.PI * 0.46, px = 0, py = -0.02, pz = 0.06) => {
+      const sock = rig.rightHandSocket || rig.rightHandBone;
+      if (!sock) return;
+      group.rotation.set(rx, 0, 0);
+      group.position.set(px, py, pz);
+      group.visible = this.state.weaponId === id;
+      sock.add(group);
+      this.weaponMeshes[id] = group;
+      this.menuDirty = true;
+    };
+    const buildHammerMesh = () => {
+      const hammerG = new THREE.Group();
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.026, 0.032, 1.05, 8),
+        new THREE.MeshStandardMaterial({ color: 0x4b3828, roughness: 0.72 })
+      );
+      shaft.position.y = 0.36;
+      const head = new THREE.Mesh(
+        new THREE.BoxGeometry(0.30, 0.19, 0.21),
+        new THREE.MeshStandardMaterial({ color: 0x67778a, roughness: 0.34, metalness: 0.84 })
+      );
+      head.position.y = 0.86;
+      const capL = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.12, 0.06, 8),
+        new THREE.MeshStandardMaterial({ color: 0xc2944f, roughness: 0.30, metalness: 0.86 })
+      );
+      capL.rotation.z = Math.PI / 2;
+      capL.position.set(-0.16, 0.86, 0);
+      const capR = capL.clone();
+      capR.position.x = 0.16;
+      hammerG.add(shaft, head, capL, capR);
+      return hammerG;
+    };
+    loadKiritoAvatar({
+      form: 'combat',
+      targetHeight: 1.78,
+      weaponPreset: 'elucidator'
+    })
+      .then((avatar) => {
+        if (!avatar || !avatar.group) return;
         fallback.visible = false;
-        this.playerRig = rig;
-        this.playerGroup.add(rig.group);
+        this.playerAvatar = avatar;
+        this.playerRig = avatar;
+        this.playerGroup.add(avatar.group);
         this._syncPlayerAvatarVisibility();
         this.menuDirty = true;
-        if (!rig.rightHandBone) return;
-
-        const mountWeapon = (id, group, rx = Math.PI * 0.46, px = 0, py = -0.02, pz = 0.06) => {
-          group.rotation.set(rx, 0, 0);
-          group.position.set(px, py, pz);
-          group.visible = this.state.weaponId === id;
-          rig.rightHandBone.add(group);
-          this.weaponMeshes[id] = group;
-          this.menuDirty = true;
-        };
-
-        // 1. Sculpted PBR Weathered Steel Warhammer (blunt weapon [1])
-        const hammerG = new THREE.Group();
-        const shaft = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.026, 0.032, 1.05, 8),
-          new THREE.MeshStandardMaterial({ color: 0x4b3828, roughness: 0.72 })
-        );
-        shaft.position.y = 0.36;
-        const head = new THREE.Mesh(
-          new THREE.BoxGeometry(0.30, 0.19, 0.21),
-          new THREE.MeshStandardMaterial({ color: 0x67778a, roughness: 0.34, metalness: 0.84 })
-        );
-        head.position.y = 0.86;
-        const capL = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.11, 0.12, 0.06, 8),
-          new THREE.MeshStandardMaterial({ color: 0xc2944f, roughness: 0.30, metalness: 0.86 })
-        );
-        capL.rotation.z = Math.PI / 2;
-        capL.position.set(-0.16, 0.86, 0);
-        const capR = capL.clone();
-        capR.position.x = 0.16;
-        hammerG.add(shaft, head, capL, capR);
-        mountWeapon('hammer', hammerG, Math.PI * 0.46, 0, -0.02, 0.05);
-
-        // 2. Shared Floor 001 Straight Sword GLB (slash weapon [2])
+        // Hide built-in preset mesh only when Floor 015 mounts its own weapons
+        if (avatar.sockets?.rightHandSocket) {
+          for (const ch of avatar.sockets.rightHandSocket.children) ch.visible = false;
+        }
+        mountWeaponOnRig(avatar, 'hammer', buildHammerMesh(), Math.PI * 0.46, 0, -0.02, 0.05);
         loadSharedGlb('weapon_straight_sword.glb', { targetHeight: 1.24, role: 'weapon_sword' }).then((w) => {
-          if (w?.group) mountWeapon('sword', w.group, Math.PI * 0.46, 0, -0.02, 0.06);
+          if (w?.group) mountWeaponOnRig(avatar, 'sword', w.group, Math.PI * 0.46, 0, -0.02, 0.06);
         }).catch(() => {});
-
-        // 3. Shared Floor 001 Steel Rapier GLB (pierce weapon [3])
         loadSharedGlb('weapon_rapier.glb', { targetHeight: 1.26, role: 'weapon_rapier' }).then((w) => {
-          if (w?.group) mountWeapon('rapier', w.group, Math.PI * 0.48, 0, -0.02, 0.07);
+          if (w?.group) mountWeaponOnRig(avatar, 'rapier', w.group, Math.PI * 0.48, 0, -0.02, 0.07);
         }).catch(() => {});
-
-        // 4. Shared Floor 001 Nodachi GLB tinted as Tide-Cleaver Falchion (LA reward [4])
-        loadSharedGlb('weapon_nodachi.glb', { targetHeight: 1.32, role: 'weapon_nodachi', tintHex: 0x7dd3fc, tintStrength: 0.28 }).then((w) => {
-          if (w?.group) mountWeapon('falchion', w.group, Math.PI * 0.46, 0, -0.02, 0.06);
+        // Use Floor 015's own Hunyuan3D Meshopt PBR Tide-Cleaver Falchion!
+        loadFloor15Model('tide_cleaver.glb', { targetHeight: 1.25, sinkY: 0, envMapIntensity: 1.38 }).then((w) => {
+          if (w?.group) {
+            mountWeaponOnRig(avatar, 'falchion', w.group, Math.PI * 0.44, 0, -0.04, 0.05);
+          } else {
+            loadSharedGlb('weapon_nodachi.glb', { targetHeight: 1.32, role: 'weapon_nodachi', tintHex: 0x7dd3fc, tintStrength: 0.28 }).then((fb) => {
+              if (fb?.group) mountWeaponOnRig(avatar, 'falchion', fb.group, Math.PI * 0.46, 0, -0.02, 0.06);
+            }).catch(() => {});
+          }
         }).catch(() => {});
       })
-      .catch(() => {});
+      .catch(() => {
+        // Fallback to legacy 11-bone rig if Shared Avatar v2 fails to load
+        loadSharedGlb('player_swordsman.glb', { targetHeight: 1.78, role: 'player' })
+          .then((rig) => {
+            if (!rig || !rig.group) return;
+            fallback.visible = false;
+            this.playerRig = rig;
+            this.playerGroup.add(rig.group);
+            this._syncPlayerAvatarVisibility();
+            this.menuDirty = true;
+            mountWeaponOnRig(rig, 'hammer', buildHammerMesh(), Math.PI * 0.46, 0, -0.02, 0.05);
+          })
+          .catch(() => {});
+      });
 
     // Multi-Layer Luminous Sword Skill Ribbon Slash Trail (white plasma core + weapon aura)
     this.slashArc = new THREE.Mesh(
@@ -1349,6 +1432,7 @@ export class Floor015WorldEngine {
       atkTimer: 1.5,
       windupTimer: 0,
       isWindingUp: false,
+      strikeAnimTimer: 0,
       slimeTimer: 4,
       hitFlash: 0,
       moveSpeed: 0,
@@ -1381,16 +1465,23 @@ export class Floor015WorldEngine {
     };
 
     window.addEventListener('keydown', (e) => {
-      if (!this.started || this.paused || e.isComposing) return;
+      if (!this.started || this.paused || e.isComposing || e.keyCode === 229) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (isEditableElement(e.target) || isEditableElement(document.activeElement)) return;
       const code = e.code;
-      this.keys[code] = true;
+      // WASD, ShiftLeft, Space, KeyF, Escape are owned by shared action-bridge (bindKeyboard)
+      // when mounted via world-ui.js; keep arrow keys and Floor 015 combat/camera hotkeys here.
+      if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight' || code === 'ShiftRight') {
+        this.keys[code] = true;
+      }
       if (e.repeat) return;
-      if (code === 'KeyE') this.triggerInteract();
+      if (code === 'KeyE') {
+        if (this.cb.onKeyInteract) this.cb.onKeyInteract();
+        else this.triggerInteract();
+      }
       if (code === 'KeyJ') this.performAttack(false);
       if (code === 'KeyR') this.performAttack(true);
       if (code === 'KeyQ') this.triggerSwitch();
-      if (code === 'KeyF') this.useFillet();
       if (code === 'KeyG') this.useOil();
       if (code === 'KeyC') this.toggleFirstPerson();
       if (code === 'KeyV') this.toggleCameraMode();
@@ -1398,9 +1489,9 @@ export class Floor015WorldEngine {
       if (code === 'Digit2') this.equipWeapon('sword');
       if (code === 'Digit3') this.equipWeapon('rapier');
       if (code === 'Digit4' && this.state.hasFalchion) this.equipWeapon('falchion');
-      if (code === 'Space') this.triggerJump();
     });
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+    window.addEventListener('blur', () => { this.resetInput('blur'); });
 
     this.canvas.addEventListener('pointerdown', (e) => {
       if (!this.started || this.paused) return;
@@ -1454,13 +1545,171 @@ export class Floor015WorldEngine {
   setPaused(p) {
     this.paused = !!p;
     if (p) {
-      this.keys = {};
-      this.dragging = false;
-      this.touchMove.x = 0;
-      this.touchMove.z = 0;
+      this.resetInput('paused');
     } else {
       this.menuDirty = true;
     }
+  }
+
+  resetInput() {
+    this.keys = {};
+    this.bridgeMoves.forward = false;
+    this.bridgeMoves.back = false;
+    this.bridgeMoves.left = false;
+    this.bridgeMoves.right = false;
+    this.bridgeSprint = false;
+    this.dragging = false;
+    this.touchMove.x = 0;
+    this.touchMove.z = 0;
+  }
+
+  async _initSharedSkyAndWeather() {
+    try {
+      this.nearWeather = createNearWeather({
+        scene: this.scene,
+        camera: this.camera,
+        renderer: this.renderer,
+        type: 'fog',
+        intensity: 0,
+        windDeg: 270,
+        windSpeed: 6,
+        firstPerson: false,
+        droplets: true,
+        reduceMotion: document.body.classList.contains('still')
+      });
+    } catch {}
+    try {
+      loadSkyData().catch(() => {});
+      const preset = await loadPreset('./sky-preset.json');
+      const errs = validatePreset(preset);
+      if (errs?.length) console.warn('[Floor015] sky-preset warnings:', errs);
+      const gl = this.renderer.getContext?.();
+      if (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext) {
+        this.aincradSky = new AincradSky({
+          renderer: this.renderer,
+          scene: this.scene,
+          camera: this.camera,
+          preset,
+          reduceFlicker: 'auto',
+          quality: this.qualityMode === 'fast' ? 'low' : 'medium',
+          progressive: true
+        });
+        this.skySource = createSkySource(this.aincradSky);
+        if (this.skyMesh) this.skyMesh.visible = false;
+        this.scene.background = null;
+        this.aincradSky.update(this.aincradClock.ms, 0);
+        this.aincradSky.refreshLighting?.({ environment: false });
+        this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog });
+        this._hasEnvIBL = this._hasEnvIBL || Boolean(this.scene.environment);
+      }
+    } catch (err) {
+      console.warn('[Floor015] AincradSky fallback to local sky dome:', err);
+    }
+  }
+
+  _syncNearWeather() {
+    if (!this.nearWeather) return;
+    const w = WEATHERS[this.weatherIdx];
+    const id = w?.id || 'crisp_fjord_sun';
+    let type = 'clear';
+    let intensity = 0;
+    if (id === 'squall_showers') { type = 'rain'; intensity = 0.68; }
+    else if (id === 'brine_valley_fog') { type = 'fog'; intensity = 0.72; }
+    else if (id === 'gale_overcast') { type = 'rain'; intensity = 0.25; }
+    const firstPerson = this.camMode === 'first';
+    const reduceMotion = document.body.classList.contains('still');
+    const windSpeed = w?.wind ?? 6;
+    const key = `${type}|${intensity}|${windSpeed}|${firstPerson}|${reduceMotion}`;
+    if (key === this._lastNearWeatherKey) return;
+    this._lastNearWeatherKey = key;
+    this.nearWeather.setOptions({
+      type,
+      intensity,
+      windDeg: 270,
+      windSpeed,
+      firstPerson,
+      droplets: true,
+      reduceMotion
+    });
+  }
+
+  _applyLifeSkillEffect(ev) {
+    const fx = ev?.effect;
+    if (!fx) return;
+    if (fx.hpAdd) {
+      this.state.hp = Math.min(this.state.hpMax, this.state.hp + fx.hpAdd);
+    }
+    if (fx.filletBuffMin) {
+      this.state.filletBuffMin = fx.filletBuffMin;
+    }
+    if (fx.oilBuff) {
+      const hrs = this.state.world_flags.flag_f015_salt_bath_tempering_unlocked ? 24 : 6;
+      this.state.oilTimerMin = hrs * 60;
+    }
+    if (fx.durabilityAdd) {
+      this.state.durability = Math.min(100, this.state.durability + fx.durabilityAdd);
+    }
+  }
+
+  setSkyRealTime() {
+    this.aincradClock.setMs(Date.now());
+    if (this.aincradSky) {
+      this.aincradSky.update(this.aincradClock.ms, 0);
+      this.aincradSky.refreshLighting?.({ environment: false });
+      this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog, scene: this.scene });
+    }
+    this.cb.onToast?.('🕒 已同步全塔即時 JST 塔鐘！', 'info');
+  }
+
+  setSkyComfort({ reduceFlicker, twinkle, nightVision } = {}) {
+    if (!this.aincradSky) return;
+    if (reduceFlicker !== undefined) this.aincradSky.setReduceFlicker(reduceFlicker);
+    if (twinkle !== undefined) this.aincradSky.setTwinkle(twinkle);
+    if (nightVision !== undefined) this.aincradSky.setNightVision(nightVision);
+  }
+
+  async _initSharedStats() {
+    try {
+      const resp = await fetch('../../shared/stats/stats-rules.json');
+      if (!resp.ok) return;
+      const rules = await resp.json();
+      this.statsSys = createFloor15Stats(rules);
+      this._refreshDerivedStats(true);
+    } catch {}
+  }
+
+  _refreshDerivedStats(resetSp = false) {
+    if (!this.statsSys) return;
+    const statuses = this.staminaState?.exhausted ? ['exhausted'] : [];
+    this.derivedStats = this.statsSys.derive({
+      level: this.state.lv,
+      weaponId: this.state.weaponId,
+      hasBoots: this.state.hasBoots,
+      hasCoat: this.state.hasCoat,
+      durabilityPct: this.state.durability,
+      statuses
+    });
+    if (!this.staminaState || resetSp) {
+      this.staminaState = this.statsSys.createStamina(this.derivedStats);
+    } else {
+      this.staminaState.sp = Math.min(this.derivedStats.sp_max, this.staminaState.sp);
+    }
+  }
+
+  _castCameraRay(origin, dir, far) {
+    const step = 0.75;
+    for (let d = step; d <= far; d += step) {
+      const sx = origin.x + dir.x * d;
+      const sy = origin.y + dir.y * d;
+      const sz = origin.z + dir.z * d;
+      if (this._resolveHorizontalColliders(sx, sz, sy - 0.55, 0.5, false).hit) {
+        return d;
+      }
+      if (sy < getFloor15WalkableHeight(sx, sz) + 0.65) {
+        return d;
+      }
+    }
+    return Infinity;
   }
 
   setTouchMove(x, z) {
@@ -1480,6 +1729,7 @@ export class Floor015WorldEngine {
     } else if (this.playerFallback) {
       this.playerFallback.visible = showAvatar;
     }
+    this.playerGroup.visible = showAvatar;
   }
 
   addCameraDrag(dx, dy) {
@@ -1492,9 +1742,18 @@ export class Floor015WorldEngine {
 
   triggerJump() {
     if (this.onGround && !this.ridingCage && this.isPlayCam() && !this.paused) {
+      if (this.statsSys && this.staminaState && this.derivedStats) {
+        const res = this.statsSys.trySpend(this.staminaState, 'jump', this.derivedStats);
+        if (!res.ok) {
+          this.cb.onToast?.('⚡ 體力不足，無法跳躍！', 'warn');
+          return false;
+        }
+        this.staminaState = res.state;
+      }
       this.playerVel.y = 7.4;
       this.onGround = false;
       this.dodgeTimer = 0.42;
+      this.playerAvatar?.playAction?.('Jump', { fadeIn: 0.08, duration: 0.55 });
 
       // Perfect Dodge / Just-Evade check against any nearby monster in crimson attack windup!
       for (let i = 0; i < this.monsters.length; i++) {
@@ -1597,6 +1856,19 @@ export class Floor015WorldEngine {
       this.scene.backgroundIntensity = mood === 'afternoon' ? 0.92 : (mood === 'dawn' ? 0.62 : 0.36);
       if (this.skyMesh) this.skyMesh.visible = mood !== 'afternoon';
     }
+    if (mood === 'afternoon' && !this.aincradSky) {
+      this.scene.backgroundIntensity = 0.92;
+      if (this.skyMesh) this.skyMesh.visible = false;
+    }
+    const hourMap = { afternoon: 13.5, dawn: 6.2, dusk: 17.6, warning: 20.5 };
+    if (hourMap[mood] != null) {
+      this.aincradClock.setHours(hourMap[mood]);
+      if (this.aincradSky) {
+        this.aincradSky.update(this.aincradClock.ms, 0);
+        this.aincradSky.refreshLighting?.({ environment: false });
+        this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog });
+      }
+    }
     this._moodFogColor.setHex(m.fog);
     this.scene.fog.color.setHex(m.fog);
     this.sun.color.setHex(m.sun);
@@ -1629,6 +1901,7 @@ export class Floor015WorldEngine {
     }
     this.playerPos.set(tx, y, tz);
     this.playerVel.set(0, 0, 0);
+    this.followCam?.reset?.();
     this.camMode = this.playCamMode || 'third';
     this.orbit.enabled = false;
     this._syncPlayerAvatarVisibility();
@@ -1647,6 +1920,7 @@ export class Floor015WorldEngine {
     for (const [id, mesh] of Object.entries(this.weaponMeshes)) {
       if (mesh) mesh.visible = id === weaponId;
     }
+    this._refreshDerivedStats(false);
     this.menuDirty = true;
     persistState(this.state);
     this.audio.playUiPing(960);
@@ -1776,8 +2050,14 @@ export class Floor015WorldEngine {
       return;
     }
     this.state.items['item-f015-smoked-fjord-fillet'] = cnt - 1;
-    this.state.hp = Math.min(this.state.hpMax, this.state.hp + 380);
-    this.state.filletBuffMin = 45;
+    // Route consumable through S17 lifeSkills idempotent item-use event bus
+    this.lifeSkills.inventory.add('item-f015-smoked-fjord-fillet', 1);
+    const useRes = this.lifeSkills.use.use('item-f015-smoked-fjord-fillet');
+    if (!useRes?.ok) {
+      this._applyLifeSkillEffect({ effect: { hpAdd: 380, filletBuffMin: 45 } });
+    }
+    this.state.lifeSkills = this.lifeSkills.toJSON();
+    this.playerAvatar?.playAction?.('EatSnack', { fadeIn: 0.14 });
     persistState(this.state);
     this.audio.playUiPing(660);
     this.cb.onToast?.('🍖 享用《索爾特崖煙燻峽鹽厚切魚排》！回復 380 HP，獲得 45 分鐘「驅寒穩息」。', 'good');
@@ -1792,8 +2072,13 @@ export class Floor015WorldEngine {
     }
     this.state.items['item-f015-salt-bath-oil'] = cnt - 1;
     const hrs = this.state.world_flags.flag_f015_salt_bath_tempering_unlocked ? 24 : 6;
-    this.state.oilTimerMin = hrs * 60;
-    this.state.durability = Math.min(100, this.state.durability + 15);
+    this.lifeSkills.inventory.add('item-f015-salt-bath-oil', 1);
+    const useRes = this.lifeSkills.use.use('item-f015-salt-bath-oil');
+    if (!useRes?.ok) {
+      this._applyLifeSkillEffect({ effect: { oilBuff: true, durabilityAdd: 15 } });
+    }
+    this.state.lifeSkills = this.lifeSkills.toJSON();
+    this.playerAvatar?.playAction?.('DrinkPotion', { fadeIn: 0.14 });
     persistState(this.state);
     this.audio.playUiPing(820);
     this.cb.onToast?.(`🧪 已塗抹《鹽浴回火防鏽油》！武器未來 ${hrs} 小時免疫鹽霧腐蝕損耗。`, 'good');
@@ -1844,11 +2129,25 @@ export class Floor015WorldEngine {
       }
     }
 
+    if (isSkill && this.statsSys && this.staminaState && this.derivedStats) {
+      const spRes = this.statsSys.trySpend(this.staminaState, 'skill', this.derivedStats, { hits: 2 });
+      if (!spRes.ok) {
+        this.cb.onToast?.(`⚡ 體力不足，無法發動劍技（${spRes.reason}）`, 'warn');
+        return;
+      }
+      this.staminaState = spRes.state;
+    }
     const wep = WEAPONS[this.state.weaponId] || WEAPONS.hammer;
     this.attackCd = wep.cooldown;
     if (isSkill) this.skillCd = 4.2;
     this.attackAnim = isSkill ? 0.48 : 0.30;
     this.comboStep = (this.comboStep + 1) % 3;
+    if (this.playerAvatar?.playAction) {
+      const actClip = isSkill
+        ? (wep.id === 'hammer' ? 'AxeHeavyCleave' : (wep.id === 'rapier' ? 'RapierFlurry' : 'SkillHorizontal'))
+        : (['Slash1', 'Slash2', 'Slash3'][this.comboStep]);
+      this.playerAvatar.playAction(actClip, { fadeIn: 0.06, duration: isSkill ? 0.56 : 0.34 });
+    }
 
     // Enter Four-Stage Frame State Machine (startup -> active -> post_motion_delay/recovery)
     this.combatPhase = 'startup';
@@ -1947,8 +2246,12 @@ export class Floor015WorldEngine {
           note = '正面雙螯格擋! 請繞側或用劍技';
         }
       }
-      // Low weapon durability penalty
-      if (this.state.durability < 25) dmg = Math.round(dmg * 0.72);
+      // Low weapon durability penalty (S16 shared stats-core + LEGACY_PROFILES.floor015)
+      if (this.statsSys) {
+        dmg = Math.round(dmg * this.statsSys.durabilityDamageMult(this.state.durability));
+      } else if (this.state.durability < 25) {
+        dmg = Math.round(dmg * 0.72);
+      }
 
       m.hp -= dmg;
       m.hitFlash = 0.24;
@@ -1969,11 +2272,15 @@ export class Floor015WorldEngine {
         isClashParry ? '#7deaff' : (isSkill ? '#fde047' : '#ff8a80')
       );
 
-      // Weapon salt-corrosion durability wear (1.20x in salty/wet zones without oil!)
+      // Weapon salt-corrosion durability wear (1.20x in salty/wet zones without oil! via S16 legacy adapter)
       const salty = !this.currentSurface.safe;
       const protectedOil = this.state.oilTimerMin > 0 || wep.antiRust;
       const wear = salty && !protectedOil ? 1.45 : 0.45;
-      this.state.durability = Math.max(5, +(this.state.durability - wear).toFixed(1));
+      if (this.statsSys) {
+        this.state.durability = this.statsSys.wearDurabilityPct(this.state.durability, wear);
+      } else {
+        this.state.durability = Math.max(5, +(this.state.durability - wear).toFixed(1));
+      }
 
       if (m.hp <= 0) {
         this._killMonster(m);
@@ -2013,6 +2320,7 @@ export class Floor015WorldEngine {
     const perfectWindow = this.combatPhase === 'post_motion_delay';
     this.switchCd = 7.5;
     this.switchBuffTimer = 2.5;
+    this.playerAvatar?.playAction?.('SwitchCall', { fadeIn: 0.08, duration: 0.5 });
     if (perfectWindow) {
       // Cancel post-motion delay cleanly!
       this.combatPhase = 'idle';
@@ -2114,11 +2422,22 @@ export class Floor015WorldEngine {
   }
 
   /* ==========================================================================
-   * INTERACTION DISPATCHER (E KEY)
+   * INTERACTION DISPATCHER (S14 createInteractTargets + S08 world.interact)
    * ========================================================================== */
-  triggerInteract() {
-    if (!this.activeInteractable || this.paused) return;
-    const it = this.activeInteractable;
+  triggerInteract(targetId = undefined) {
+    if (this.paused) return 'rejected';
+    const resolvedTarget = targetId ?? this.interactTargets.getInteractTarget();
+    if (!resolvedTarget) return 'rejected';
+    return this.interactTargets.dispatch({
+      id: 'world.interact',
+      phase: 'fire',
+      target: resolvedTarget,
+      time: performance.now()
+    });
+  }
+
+  _executeInteractable(it) {
+    if (!it || this.paused) return;
     this.audio.playUiPing(840);
 
     if (it.type === 'npc') {
@@ -2188,13 +2507,23 @@ export class Floor015WorldEngine {
         this.cb.onToast?.('這處風蝕精鋼礦脈剛採完，請稍候再來。', 'info');
         return;
       }
-      it.cooldown = 30;
-      it.mesh.scale.setScalar(0.45);
-      this.state.materials.weathered_steel_ore = (this.state.materials.weathered_steel_ore || 0) + 1;
-      this.audio.playHit(true);
-      this.cb.onToast?.('⛏️ 採得 Act II 核心礦材「風蝕精鋼碎塊 ×1」！', 'good');
-      persistState(this.state);
-      this._emitHud();
+      if (this._gatherActive?.id === it.id) {
+        this.cb.onToast?.('⛏️ 正在採集中，請保持站立原地完成讀條！', 'info');
+        return;
+      }
+      const gStart = this.lifeSkills.gather.start(it.id);
+      if (gStart?.ok) {
+        this._gatherActive = {
+          id: it.id,
+          ore: it,
+          startPos: this.playerPos.clone(),
+          startedAt: Date.now()
+        };
+        this.playerAvatar?.playAction?.('KneelInspect', { fadeIn: 0.12 });
+        this.cb.onToast?.('⛏️ 開始採集「風蝕精鋼原礦」…請站穩 1.6 秒（移動超過 2.5m 將中斷）', 'info');
+      } else {
+        this.cb.onToast?.('這處風蝕精鋼礦脈目前無法採集。', 'info');
+      }
       return;
     }
     if (it.type === 'ladder_up') {
@@ -2203,6 +2532,7 @@ export class Floor015WorldEngine {
       this.playerPos.set(n.topX, 20.6, n.z);
       this.playerVel.set(0, 0, 0);
       this.audio.playFootstep('wood');
+      this.playerAvatar?.playAction?.('ClimbUp', { fadeIn: 0.1, duration: 0.65 });
       this.cb.onToast?.(`🪜 已登上 ${n.name}！此處高於滿潮 +18m，完全安全。`, 'good');
 
       // Lotti's Quest (@bruceko) Niche Inspection Hooks!
@@ -2631,12 +2961,12 @@ export class Floor015WorldEngine {
 
     if (!this.isPlayCam() || this.paused) return;
 
-    // Input vector relative to camera yaw (keyboard WASD + mobile virtual joystick)
+    // Input vector relative to camera yaw (S08 action-bridge + arrow keys + mobile virtual joystick)
     let ix = this.touchMove.x, iz = this.touchMove.z;
-    if (this.keys['KeyW'] || this.keys['ArrowUp']) iz += 1;
-    if (this.keys['KeyS'] || this.keys['ArrowDown']) iz -= 1;
-    if (this.keys['KeyA'] || this.keys['ArrowLeft']) ix -= 1;
-    if (this.keys['KeyD'] || this.keys['ArrowRight']) ix += 1;
+    if (this.bridgeMoves.forward || this.keys['ArrowUp']) iz += 1;
+    if (this.bridgeMoves.back || this.keys['ArrowDown']) iz -= 1;
+    if (this.bridgeMoves.left || this.keys['ArrowLeft']) ix -= 1;
+    if (this.bridgeMoves.right || this.keys['ArrowRight']) ix += 1;
 
     const surf = getFloor15Surface(this.playerPos.x, this.playerPos.z, this.playerPos.y, this.waterY, this._surfaceScratch);
     // Check slime puddles from Reef-Mist Monitor (friction 0.22!)
@@ -2655,8 +2985,10 @@ export class Floor015WorldEngine {
     surf.effFriction = effFriction;
     this.currentSurface = surf;
 
-    // Zone Banner on Zone Change
+    // Zone Banner on Zone Change + S13 Exploration Visit/Walk Recording
     if (surf.zone !== this.lastZoneId) {
+      this.exploration?.walkRoute?.(this.lastZoneId, surf.zone);
+      this.exploration?.visitLocal?.(surf.zone);
       this.lastZoneId = surf.zone;
       this.cb.onZoneBanner?.(surf.zoneZh, `地表：${surf.surfaceZh} · 摩擦係數 ${effFriction.toFixed(2)}`);
     }
@@ -2667,7 +2999,21 @@ export class Floor015WorldEngine {
     if (waterDepth > 0.35) {
       speedMult = this.state.hasCoat ? 0.94 : 0.75;
     }
-    const baseSpeed = (this.keys['ShiftLeft'] || this.keys['ShiftRight'] ? 12.6 : 8.2) * speedMult;
+    const wantsSprint = this.bridgeSprint || this.keys['ShiftRight'];
+    const isMovingInput = Math.hypot(ix, iz) > 0.05;
+    let sprintingActive = wantsSprint && isMovingInput;
+    if (this.statsSys && this.staminaState && this.derivedStats) {
+      this._refreshDerivedStats(false);
+      const inCombat = this.monsters.some((m) => m.alive && m.mesh.visible && Math.hypot(m.pos.x - this.playerPos.x, m.pos.z - this.playerPos.z) < 16);
+      this.staminaState = this.statsSys.tickStamina(
+        this.staminaState,
+        dt,
+        { grounded: this.onGround, sprinting: sprintingActive, in_combat: inCombat, climbing: false },
+        this.derivedStats
+      );
+      sprintingActive = this.staminaState.sprinting;
+    }
+    const baseSpeed = (sprintingActive ? 12.6 : 8.2) * speedMult;
 
     // Smooth camera-basis movement with authentic surface traction damping
     const fwdX = -Math.sin(this.camYaw), fwdZ = -Math.cos(this.camYaw);
@@ -2791,7 +3137,18 @@ export class Floor015WorldEngine {
     this.playerGroup.position.copy(this.playerPos);
     this.playerGroup.rotation.y = this.playerYaw;
     this.walkPhase = (this.walkPhase || 0) + dt * horizSpd * 1.45;
-    if (this.playerRig?.updatePose) {
+    const normSpeed = Math.min(1.2, horizSpd / 10);
+    const wadeAmt = Math.min(1, waterDepth / 1.2);
+    if (this.playerAvatar?.update) {
+      this.playerAvatar.update(dt, {
+        speed: normSpeed,
+        walkPhase: this.walkPhase,
+        time: this.elapsed,
+        wade: wadeAmt,
+        grounded: this.onGround,
+        turnBank: 0
+      });
+    } else if (this.playerRig?.updatePose) {
       this.playerRig.updatePose({
         speed: Math.min(1, horizSpd / 10),
         walkPhase: this.walkPhase,
@@ -2799,12 +3156,35 @@ export class Floor015WorldEngine {
         combatReady: !surf.safe || this.attackAnim > 0,
         attackType: this.attackAnim > 0 ? (this.skillCd > 3.6 ? 'skill' : 'attack') : 'none',
         attackProg: this.attackAnim > 0 ? (1 - this.attackAnim / 0.35) : 0,
-        wading: Math.min(1, waterDepth / 1.2)
+        wading: wadeAmt
       });
     }
   }
 
   _updateMonstersAndWorld(dt) {
+    // S17 Timed Ore Gathering: cancel if player moves >2.5m away, complete when duration reached
+    if (this._gatherActive) {
+      const g = this._gatherActive;
+      if (this.playerPos.distanceTo(g.startPos) > 2.5) {
+        this.lifeSkills.gather.cancel();
+        this._gatherActive = null;
+        this.cb.onToast?.('⚠️ 移動離開礦脈，採集已中斷（不消耗冷卻、不獲經驗）。', 'warn');
+      } else if (Date.now() - g.startedAt >= 1600) {
+        const res = this.lifeSkills.gather.complete();
+        this._gatherActive = null;
+        if (res?.ok) {
+          g.ore.cooldown = 30;
+          g.ore.mesh.scale.setScalar(0.45);
+          this.state.materials.weathered_steel_ore = (this.state.materials.weathered_steel_ore || 0) + 1;
+          this.state.lifeSkills = this.lifeSkills.toJSON();
+          this.audio.playHit(true);
+          this.cb.onToast?.(`⛏️ 採得「風蝕精鋼碎塊 ×1」！採集熟練度 Lv.${this.lifeSkills.proficiency.level('gather')}`, 'good');
+          persistState(this.state);
+          this._emitHud();
+        }
+      }
+    }
+
     // Update Ore cooldowns
     for (const it of this.interactables) {
       if (it.type === 'ore' && it.cooldown > 0) {
@@ -2867,6 +3247,7 @@ export class Floor015WorldEngine {
           m.windupTimer -= dt;
           if (m.windupTimer <= 0) {
             m.isWindingUp = false;
+            m.strikeAnimTimer = 0.62;
             m.atkTimer = 2.1;
             this.attackTokenPool.releaseToken(m.idx);
             if (distToP <= m.def.attackRange + 1.4 && this.dodgeTimer <= 0) {
@@ -2956,11 +3337,43 @@ export class Floor015WorldEngine {
       m.pos.y = getFloor15WalkableHeight(m.pos.x, m.pos.z);
       // Organic breathing + crimson attack telegraph recoil + hit-flash micro-stagger (Template 5)
       if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - dt);
-      const breathe = Math.sin(this.elapsed * 3.1 + m.idx * 1.3) * 0.032;
-      const windupLift = m.isWindingUp ? (0.18 + Math.sin(this.elapsed * 38) * 0.05) : 0;
+      if (m.strikeAnimTimer > 0) m.strikeAnimTimer = Math.max(0, m.strikeAnimTimer - dt);
+      const animCtrl = m.mesh.userData.animCtrl;
+      const glbVisual = m.mesh.userData.glbVisual;
+      const breathe = animCtrl ? 0 : Math.sin(this.elapsed * 3.1 + m.idx * 1.3) * 0.032;
+      const windupLift = (!animCtrl && m.isWindingUp) ? (0.18 + Math.sin(this.elapsed * 38) * 0.05) : 0;
       m.mesh.position.set(m.pos.x, m.pos.y + breathe + windupLift, m.pos.z);
-      const telegraphScale = m.isWindingUp ? (1.06 + Math.sin(this.elapsed * 34) * 0.04) : (m.hitFlash > 0 ? 0.94 : 1.0);
+      const telegraphScale = m.isWindingUp ? (1.05 + Math.sin(this.elapsed * 34) * 0.03) : (m.hitFlash > 0 ? 0.95 : 1.0);
       m.mesh.scale.setScalar(telegraphScale);
+
+      if (animCtrl) {
+        if (m.hitFlash > 0.08) {
+          animCtrl.play('hit', { loop: false, timeScale: 1.25, fade: 0.08 });
+        } else if (m.strikeAnimTimer > 0) {
+          animCtrl.play('attack', { loop: false, timeScale: 1.20, fade: 0.08 });
+        } else if (m.isWindingUp) {
+          animCtrl.play('windup', { loop: true, timeScale: 1.15, fade: 0.12 });
+        } else if (m.moveSpeed > 2.6) {
+          animCtrl.play('run', { loop: true, timeScale: 1.12, fade: 0.16 });
+        } else if (m.moveSpeed > 0.35) {
+          animCtrl.play('walk', { loop: true, timeScale: 1.0, fade: 0.18 });
+        } else {
+          animCtrl.play('idle', { loop: true, timeScale: 1.0, fade: 0.22 });
+        }
+        animCtrl.mixer.update(dt);
+      } else if (glbVisual) {
+        // Lively procedural motion for unrigged shared GLBs (canyon wyvern hover/bank & cave arthropod scuttle)
+        const gaitAmp = Math.min(1.0, m.moveSpeed / 3.0);
+        if (m.def.flying) {
+          glbVisual.position.y = Math.sin(this.elapsed * 3.4 + m.idx * 1.7) * 0.42;
+          glbVisual.rotation.z = Math.sin(this.elapsed * 2.1 + m.idx) * 0.16;
+          glbVisual.rotation.x = m.isWindingUp ? 0.28 : (0.08 + gaitAmp * 0.14);
+        } else {
+          glbVisual.position.y = Math.abs(Math.sin(this.elapsed * 8.0 + m.idx)) * 0.08 * gaitAmp;
+          glbVisual.rotation.z = Math.sin(this.elapsed * 8.0 + m.idx) * 0.06 * gaitAmp;
+          glbVisual.rotation.x = m.isWindingUp ? -0.22 : (m.strikeAnimTimer > 0 ? 0.24 : 0);
+        }
+      }
 
       // Velocity-coupled Alternating Tripod/Tetrapod Gait & Wing Flapping (zero sliding statues!)
       const limbs = m.mesh.userData.limbs;
@@ -2998,21 +3411,26 @@ export class Floor015WorldEngine {
       }
     });
 
-    // Find Closest Interactable
-    let best = null, bestD = Infinity;
-    for (const it of this.interactables) {
+    // S14 Hysteresis-stabilized Interact Target Selection
+    const candidates = this.interactables.map((it) => {
       const d = Math.hypot(this.playerPos.x - it.x, this.playerPos.z - it.z);
       const dy = Math.abs(this.playerPos.y - it.y);
-      if (d < it.radius && dy < 4.5 && d < bestD) {
-        best = it;
-        bestD = d;
-      }
-    }
-    this.activeInteractable = this.isPlayCam() ? best : null;
-    const promptTxt = this.isPlayCam() && best ? best.label : '';
+      return {
+        id: it.id,
+        distance: d,
+        range: it.radius,
+        available: dy < 4.5 && (it.type !== 'ore' || it.cooldown <= 0),
+        prompt: it.label,
+        use: () => this._executeInteractable(it),
+        _raw: it
+      };
+    });
+    const picked = this.interactTargets.update(candidates);
+    this.activeInteractable = picked ? (candidates.find((c) => c.id === picked.id)?._raw || null) : null;
+    const promptTxt = picked ? picked.prompt : '';
     if (promptTxt !== this._lastPromptLabel) {
       this._lastPromptLabel = promptTxt;
-      this.cb.onInteractPrompt?.(promptTxt);
+      this.cb.onInteractPrompt?.(promptTxt, picked);
     }
 
     // Animate VFX particles (zero geometry leak + proper material disposal!)
@@ -3119,31 +3537,10 @@ export class Floor015WorldEngine {
       this.camera.lookAt(this._tmpTarget);
       return;
     }
-    this._tmpTarget.set(this.playerPos.x, this.playerPos.y + 1.85, this.playerPos.z);
-    const dirX = Math.sin(this.camYaw) * Math.cos(this.camPitch);
-    const dirY = Math.sin(this.camPitch);
-    const dirZ = Math.cos(this.camYaw) * Math.cos(this.camPitch);
-    // Analytical 6-step camera anti-clipping sweep against buildings, pillars & cliffs (zero GC!)
-    let safeDist = this.camDist;
-    for (let s = 1; s <= 6; s++) {
-      const d = (this.camDist * s) / 6;
-      const sx = this._tmpTarget.x + dirX * d;
-      const sy = this._tmpTarget.y + dirY * d + 0.55;
-      const sz = this._tmpTarget.z + dirZ * d;
-      const hitWall = this._resolveHorizontalColliders(sx, sz, sy - 0.6, 0.55, false).hit;
-      const hitGround = sy < getFloor15WalkableHeight(sx, sz) + 0.85;
-      if (hitWall || hitGround) {
-        safeDist = Math.max(2.4, d - 0.9);
-        break;
-      }
-    }
-    const cx = this._tmpTarget.x + dirX * safeDist;
-    const cy = this._tmpTarget.y + dirY * safeDist + 0.65;
-    const cz = this._tmpTarget.z + dirZ * safeDist;
-    this._tmpCamDesired.set(cx, Math.max(cy, getFloor15WalkableHeight(cx, cz) + 1.15), cz);
-    // Frame-rate-independent smoothing (consistent feel on 60Hz, 120Hz & 144Hz monitors!)
-    const alpha = 1 - Math.exp(-10.5 * dt);
-    this.camera.position.lerp(this._tmpCamDesired, alpha);
+    // S21 Shared Third-Person Follow Camera with Wall/Pillar/Boss Anti-Clipping
+    this.followCam.setOptions({ distance: this.camDist, height: 1.85 });
+    this.followCam.update(this.playerPos, this.camYaw, this.camPitch, dt);
+    this.followCam.apply(this.camera, this.camMode === 'third' ? this.playerGroup : null);
 
     // Directional Damped Camera Shake on Heavy Hit / Parry / Switch! (Zero-GC)
     if (this.shakeTimer > 0) {
@@ -3155,8 +3552,6 @@ export class Floor015WorldEngine {
       this.camera.position.z += this._shakeDir.z * osc;
       if (this.shakeTimer <= 0) this.shakeMag = 0;
     }
-
-    this.camera.lookAt(this._tmpTarget);
   }
 
   _emitHud() {
@@ -3181,7 +3576,10 @@ export class Floor015WorldEngine {
       drawCalls: this._perfStats.mainDrawCalls,
       totalDrawCalls: this._perfStats.drawCalls,
       triangles: this._perfStats.triangles,
-      qualityMode: this.qualityMode
+      qualityMode: this.qualityMode,
+      stamina: this.staminaState ? { sp: Math.round(this.staminaState.sp), max: this.derivedStats?.sp_max || 100, exhausted: !!this.staminaState.exhausted } : null,
+      loadTier: this.derivedStats?.load_tier || null,
+      avatarMode: this.playerAvatar?.rigMode || (this.playerRig ? 'legacy-11' : 'fallback')
     });
   }
 
@@ -3330,6 +3728,15 @@ export class Floor015WorldEngine {
       this.ecology.update(simDt, this.elapsed, this.waterY, w.wind, this.playerPos, this._fenFactor, this._surgeFactor);
     }
 
+    // S04 Update shared AincradSky v0.3 + lighting + near-camera weather
+    if (this.aincradSky) {
+      const tMs = this.aincradClock.tick(simDt);
+      this.aincradSky.update(tMs, dt);
+      this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog, scene: this.scene });
+    }
+    this._syncNearWeather();
+    this.nearWeather?.update?.(dt);
+
     // Keep sky dome centered on camera & update Floor-041-style planar mirrorRT sea reflection (throttled ~20Hz)
     if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
     this._updateMirrorReflection();
@@ -3444,6 +3851,14 @@ export class Floor015WorldEngine {
         this.camera.position.set(p.pos[0], p.pos[1], p.pos[2]);
         this.camera.lookAt(p.lookAt[0], p.lookAt[1], p.lookAt[2]);
         this.camera.updateMatrixWorld(true);
+        if (this.aincradSky) {
+          this.aincradClock.setHours(13.5);
+          this.aincradSky.update(this.aincradClock.ms, 0);
+          this.aincradSky.refreshLighting?.({ environment: false });
+          this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog });
+        }
+        this._syncNearWeather();
+        this.nearWeather?.update?.(0);
         if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
         this._shadowDirty = true;
         this._priorCamMat.makeScale(0, 0, 0);
@@ -3510,12 +3925,17 @@ export class Floor015WorldEngine {
   dispose() {
     this._disposed = true;
     if (this._rafId) cancelAnimationFrame(this._rafId);
-    this.audio?.stopBgm?.();
+    this.audio?.dispose?.();
     this.audio?.ctx?.close?.().catch?.(() => {});
     this.postPipeline?.dispose?.();
     this.mirrorRT?.dispose?.();
     this._envRT?.dispose?.();
     this.vfxPool?.dispose?.();
+    this.nearWeather?.dispose?.();
+    this.aincradSky?.dispose?.();
+    this.playerAvatar?.dispose?.();
+    this.interactTargets?.clear?.();
+    this.followCam?.clearBlockers?.();
     this.scene.traverse((obj) => {
       if (obj.geometry) obj.geometry.dispose();
       if (obj.material) {
