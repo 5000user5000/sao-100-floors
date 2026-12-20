@@ -41,6 +41,7 @@ button:disabled{opacity:.4;cursor:default}
 #src{font-size:11px;color:#9a9388;white-space:normal}
 .lamp-amber{color:#ffb44a}.lamp-white{color:#eef3ff}.lamp-dark{color:#7d8794}
 .hidden{display:none!important}
+#vol{width:84px;vertical-align:middle;accent-color:#ffae52}
 #lang{margin-left:auto;white-space:nowrap}
 #lang button.active{background:#8a5a1b;border-color:#ffae52;color:#fff}
 #overlay-root{position:fixed;inset:0;pointer-events:none}
@@ -105,6 +106,7 @@ body[data-scene="boss"].side-open #side{display:flex;position:absolute;left:0;ri
 <span class="grp"><span data-i18n="core.ui.speed"></span><button data-sp="60" data-i18n="core.speed.60"></button><button data-sp="300" data-i18n="core.speed.300"></button><button data-sp="1" data-i18n="core.speed.1"></button></span>
 </div>
 <button id="reset" data-i18n="core.ui.reset"></button>
+<span class="grp" id="audio-ctl"><button id="snd" data-i18n="audio.snd.off" aria-pressed="false"></button><input id="vol" type="range" min="0" max="100" step="5" value="60"></span>
 <div id="lang"><button data-lang="zh">中文</button><button data-lang="en">EN</button></div>
 <div id="msg"></div>
 </div>

@@ -213,7 +213,7 @@ export function makeValleyScene3D(){
     /* ---- the sword in your hand: a pivot that copies the camera's rotation, the sword as its child (left click swings it) ---- */
     {
       S.sword = buildSword(THREE); S.pivot = new THREE.Group(); S.pivot.add(S.sword); group.add(S.pivot); S.sw = null;
-      document.getElementById('c').addEventListener('pointerdown', e => { if (S.active && e.button === 0 && !S.sw) S.sw = {t: 0, hit: false}; });
+      document.getElementById('c').addEventListener('pointerdown', e => { if (S.active && e.button === 0 && !S.sw){ S.sw = {t: 0, hit: false}; G.emit('sword:swing'); } });
     }
     S.v = {p: new THREE.Vector3(), q: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), d: new THREE.Vector3(), spin: new THREE.Quaternion()};
   }
