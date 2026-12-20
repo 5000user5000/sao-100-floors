@@ -353,7 +353,7 @@ export class Trees {
       for (const t of Object.values(list).flat()) if (t.maze) { const z = Math.sin(t.x * 0.045 + Math.cos(t.y * 0.037) * 1.8) + Math.sin(t.y * 0.052 - t.x * 0.02); t.tint = TINTS[z > 0.5 ? 0 : z < -0.5 ? 1 : 2]; } }
     { const mz = Object.values(list).flat().filter((t) => t.maze && routeDist(t.x, t.y) < 40); for (const t of mz) TREE_FERNS.push([t.x, t.y, t.s]);
       if (!lowSpec && mz.length) scene.add(blobField(mz.map((t) => [t.x, t.y, 4.2 * t.s]), heightAt, 'maze-roots')); }
-    if (!lowSpec) { const roots = Object.values(list).flat().filter((t) => t.dark).map((t) => [t.x, t.y, 3.4 * t.s]); if (roots.length) scene.add(blobField(roots, heightAt, 'shroud-roots')); }
+    // R18：shroud-roots 弧形貼花已移除（pick.py 確認為淺色弧）
     this.last = new T.Vector3(1e9, 0, 0); this.lastDir = new T.Vector3();
     this.frustum = new T.Frustum(); this.pm = new T.Matrix4(); this.sphere = new T.Sphere();
   }

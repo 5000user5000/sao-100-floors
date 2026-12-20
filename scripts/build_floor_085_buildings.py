@@ -774,7 +774,7 @@ def build_gate():
 def build_stele():
     B = Build("stele")
     X, Z = np.array([1.0, 0, 0]), np.array([0, 0, 1.0])
-    rect(B, [-3, .01, 2.5], X, -Z, 6, 5, "cobble", (2, 2))
+    # R18：原 6x5 鋪石方塊與廣場鋪面色差成淺色方塊，移除（廣場已有鋪面）
     box(B, [-.8, 0, -.45], [.8, .22, .45], "rough", (2, 2), faces="xXYzZ")
     # the stele: 1.6 wide, 0.5 thick, a round top to 2.6 m
     w, t, y0, H = 1.6, .5, .22, 2.6

@@ -1,3 +1,4 @@
+// R18 加入薄層破岩（水閘谷岩壁）。
 // P2 近景道具（models/props/，擺放依 .omc/floor-085-work/models/preview-p2-props/README.md）：
 // 柱腳套環（石廳外圈 8 柱）、雙鈴燈花（湖畔岸邊）、板根（近路松樹基部）、
 // 廣場壓邊石（R 23.5 一圈）、紅果藤籃（攤位櫃台）、橡樹斷枝（豐饒林道路旁）。
@@ -5,6 +6,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
 import { meshH } from './set-pieces.js';
+import { SLUICE } from './quest.js';
 import { heightAt, NODES, rng, signedDist, routeDist, LAKE, ROUTE, WATER_LEVEL } from './data.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
@@ -34,7 +36,7 @@ const place = (x, y, h, ry, s = 1) => new T.Matrix4().compose(new T.Vector3(x, h
 export async function buildP2Props(scene, lowSpec, trees, terrain) {
   const gy = (x, y) => meshH(terrain, x, y); // 貼地形網格（非解析高度），避免沉進粗格地表
   const loader = new GLTFLoader();
-  const [collar, flower, root, curb, basket, branch] = await Promise.all(['pillar-collar', 'bell-lampflower', 'buttress-root', 'plaza-curb', 'berry-basket', 'bounty-branch'].map((n) => kitOf(loader, n, lowSpec)));
+  const [collar, flower, root, curb, basket, branch, ledge] = await Promise.all(['pillar-collar', 'bell-lampflower', 'buttress-root', 'plaza-curb', 'berry-basket', 'bounty-branch', 'thin-ledge'].map((n) => kitOf(loader, n, lowSpec)));
   // 套環：與 cliff.js 外圈列柱同一公式（半徑 34.2、每 45°），坐在柱礎頂（hh+0.8）
   const h9 = node('hall'), hh = heightAt(h9.x, h9.y), cm = [];
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8 + 0.2; cm.push(place(h9.x + Math.cos(a) * 34.2, h9.y + Math.sin(a) * 34.2, hh + 0.8, a)); }
@@ -83,7 +85,18 @@ export async function buildP2Props(scene, lowSpec, trees, terrain) {
       const nx = (-(q.y - p.y) / L) * sd, ny = ((q.x - p.x) / L) * sd, x = p.x + nx * 3.8, y = p.y + ny * 3.8;
       mzBr.push(place(x, y, gy(x, y) - 0.02, Math.atan2(-ny, -nx), 1.0));
     } }
+  // R18 薄層破岩：水閘谷兩側岩壁，水平射線打到牆面後沿法線外挑；第一片在希爾文棲架下方
+  const sat = (a, b) => ({ x: SLUICE.c.x + SLUICE.u.x * a + SLUICE.p.x * b, y: SLUICE.c.y + SLUICE.u.y * a + SLUICE.p.y * b });
+  const sh0 = heightAt(SLUICE.c.x, SLUICE.c.y), lm = [], rc = new T.Raycaster(), walls = scene.children.filter((o) => o.isMesh && !o.isInstancedMesh && !o.material.transparent);
+  const spots = [[-2, -1, 3.5 - 0.5, 3.0], [-12, -1, 2.6, 2.4], [8, -1, 5.2, 2.6], [-6, 1, 3.4, 2.5], [10, 1, 2.2, 2.2], [16, -1, 1.6, 2.0]].slice(0, lowSpec ? 2 : 6);
+  for (const [a, sg, dh, sc] of spots) {
+    const o = sat(a, 0), q = sat(a, sg * 40); rc.set(new T.Vector3(o.x, sh0 + dh, -o.y), new T.Vector3(q.x - o.x, 0, -(q.y - o.y)).normalize()); rc.far = 40;
+    const hit = rc.intersectObjects(walls, true)[0]; if (!hit || !hit.face) continue;
+    const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); n.y = 0; if (n.lengthSq() < 0.1) continue; n.normalize();
+    lm.push(new T.Matrix4().compose(hit.point.clone().addScaledVector(n, -0.04), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.atan2(n.x, n.z)), new T.Vector3(sc, sc, sc)));
+  }
   return {
+    sluice: (() => { const l = instance(scene, ledge, lm, 'ledge'), c = new T.Color(0.42, 0.46, 0.5); for (const im of l) { for (let i = 0; i < im.count; i++) im.setColorAt(i, c); } return l; })(), // 洞內暗，壓低亮度貼合岩壁
     hall: instance(scene, collar, cm, 'collar'), lake: instance(scene, flower, fm, 'lampflower'),
     passage: instance(scene, root, rootAt([...new Set([...pick(node('passage'), lowSpec ? 3 : 6), ...pick({ x: 100, y: 1040 }, lowSpec ? 3 : 6)])]), 'root'), shroud: instance(scene, root, rootAt([...new Set([...pick(node('shroud'), lowSpec ? 3 : 6), ...pick({ x: -152, y: 237 }, lowSpec ? 2 : 5)])]), 'root'),
     maze: [...instance(scene, root, rootAt(pick({ x: -231, y: 744 }, lowSpec ? 2 : 4)), 'root'), ...instance(scene, branch, mzBr, 'branch')],
