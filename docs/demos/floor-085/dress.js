@@ -121,7 +121,7 @@ float bkt = 1.0 - smoothstep(120.0, 200.0, distance(q, vec2(-450.0, -490.0)));
 float ck = sin(q.x * 0.23 + sin(q.y * 0.11) * 2.3) * sin(q.y * 0.21 + sin(q.x * 0.13) * 2.1) + 0.35 * sin(q.x * 0.61 + q.y * 0.47);
 diffuseColor.rgb *= mix(1.0, mix(0.68, 1.28, smoothstep(0.05, 0.45, ck)), bkt);
 // 目標卡 street/maze R6：樹冠斑駁光影 cookie（城鎮街道避開廣場中心；迷樹林地較強）
-{ float stz = (1.0 - smoothstep(110.0, 140.0, length(q))) * smoothstep(26.0, 34.0, length(q));
+{ float stz = (1.0 - smoothstep(110.0, 140.0, length(q))) * smoothstep(24.5, 27.0, length(q));
   float mzz = 1.0 - smoothstep(90.0, 140.0, distance(q, vec2(-240.0, -740.0)));
   float ck3 = sin(q.x * 0.27 + sin(q.y * 0.15) * 2.2) * sin(q.y * 0.25 + sin(q.x * 0.17) * 2.0) + 0.4 * sin(q.x * 0.71 + q.y * 0.53);
   float lit = smoothstep(0.0, 0.4, ck3);
@@ -407,7 +407,11 @@ diffuseColor.rgb *= mix(1.0, mix(0.68, 1.28, smoothstep(0.05, 0.45, ck)), bk);
 // target street R7: eaves-side grass cards share the terrain's cool shade
 { vec2 pp = vec2(vGW.x, -vGW.y); vec2 dd = vec2(-200.0, 220.0) / 297.0; float t = dot(pp, dd); float o = abs(pp.x * dd.y - pp.y * dd.x);
   float eave = smoothstep(7.0, 9.0, o) * (1.0 - smoothstep(17.0, 20.0, o)) * smoothstep(14.0, 24.0, t) * (1.0 - smoothstep(110.0, 125.0, t));
-  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.56, 0.7), eave); }`);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.34, 0.4, 0.56), eave);
+  // street R10: tree dapple on grass cards too (terrain already has it), so it reads where cards cover the ground
+  float stz = (1.0 - smoothstep(110.0, 140.0, length(vGW))) * smoothstep(24.5, 27.0, length(vGW));
+  float ck3 = sin(vGW.x * 0.27 + sin(-vGW.y * 0.15) * 2.2) * sin(-vGW.y * 0.25 + sin(vGW.x * 0.17) * 2.0) + 0.4 * sin(vGW.x * 0.71 - vGW.y * 0.53);
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.58, 0.64, 0.74), vec3(1.08, 1.04, 0.92), smoothstep(0.0, 0.4, ck3)), stz); }`);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float by; uniform vec3 uCamG; uniform float uRG, uTime; varying vec2 vGW;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
 float gd = distance(transformed.xz, uCamG.xz);

@@ -281,7 +281,7 @@ story.onShop = () => shopUI.toggle(true);
 const life = new Life(scene, { bag, hud, sfx, state, quest, names: (id) => itemInfo(id)?.name || id, tools,
   teach: () => quest.teachHints(), onResult: (kind, r) => { const s = quest.lifeResult(kind, r); if (s) { hud.flash('支線進度更新'); story.paintTracker?.(); } } });
 // 入門支線的物品往來：接取時領教學材料、交付時交出成品、完成時領工具（已有同款不補耐久）
-const sylvern = new Sylvern({ scene, quest, hud, state, lowSpec });
+const sylvern = new Sylvern({ scene, quest, hud, state, lowSpec, sfx, music });
 story.onSylvern = (k) => { if (k === 'leave') story.afterClose = () => sylvern.leave(); };
 story.onEffects = (r) => {
   for (const id of r.give || []) { bag.add(id, 1); tutorialLock.add(id); }

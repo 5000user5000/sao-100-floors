@@ -12,8 +12,8 @@ const at = (a, b) => ({ x: SLUICE.c.x + SLUICE.u.x * a + SLUICE.p.x * b, y: SLUI
 const bez = (a, b, c, t) => { const s = 1 - t; return a.clone().multiplyScalar(s * s).add(b.clone().multiplyScalar(2 * s * t)).add(c.clone().multiplyScalar(t * t)); };
 
 export class Sylvern {
-  constructor({ scene, quest, hud, state, lowSpec }) {
-    Object.assign(this, { scene, quest, hud, state, lowSpec });
+  constructor({ scene, quest, hud, state, lowSpec, sfx, music }) {
+    Object.assign(this, { scene, quest, hud, state, lowSpec, sfx, music });
     const h = heightAt(SLUICE.c.x, SLUICE.c.y), w = (p, y) => new T.Vector3(p.x, h + y, -p.y);
     this.P = { mouth: w(at(0, 20), 14), low: w(at(0, 0), 3), perch: (() => { const q = at(-2, -15); return new T.Vector3(q.x, Math.max(heightAt(q.x, q.y) + 0.2, h + 3.5), -q.y); })(), c: w(at(0, 0), 0) };
     this.mode = 'off'; this.t = 0; this.nextPatrol = 120;
@@ -51,19 +51,19 @@ export class Sylvern {
   fly(path, dur, after) { this.path = path; this.dur = dur; this.t = 0; this.after = after; this.mode = 'fly'; this.g.visible = true; this.shadow.visible = true; }
   swoop() {
     const { mouth, low, perch } = this.P;
-    const mid = low.clone().lerp(mouth, 0.35).setY(low.y + 6);
+    const mid = low.clone().lerp(mouth, 0.45).setY(low.y + 2.5); // 目標卡 R10：俯衝壓低、放慢，讓牠在鏡頭中段掠過
     // 前 1 秒洞口回聲（不現身），再俯衝 → 石脊上方 3 m 拉起 → 滑上岩台
-    this.mode = 'echo'; this.t = 0; this.hud.flash('高處的洞口傳來振翅的回聲……');
-    this.afterEcho = () => this.fly([[mouth, mid, low, 2.4, 'Glide'], [low, low.clone().lerp(perch, 0.5).setY(low.y + 7), perch, 2.6, 'Flap']], 5, () => {
+    this.mode = 'echo'; this.t = 0; this.hud.flash('高處的洞口傳來振翅的回聲……'); this.sfx?.play('syl-flap'); this.music?.duck?.(8);
+    this.afterEcho = () => { this.sfx?.play('syl-whoosh'); this.hud.flash(SYLVERN_LINES.swoop); this.fly([[mouth, mid, low, 3.4, 'Glide'], [low, low.clone().lerp(perch, 0.5).setY(low.y + 4), perch, 3.0, 'Flap']], 6.4, () => {
       this.quest.set('flag_f085_sylvern_seen'); this.quest.unlock('monsters', 'sylvern'); this.quest.save();
       this.land(); this.hud.flash(SYLVERN_LINES.perch);
-    });
+    }); };
   }
-  land() { this.mode = 'perch'; this.quest.sylvernAway = false; this.play('Land', 0.2); setTimeout(() => { if (this.mode === 'perch') this.play('Perch', 0.4); }, 900); }
+  land() { this.mode = 'perch'; this.quest.sylvernAway = false; this.play('Land', 0.2); setTimeout(() => this.sfx?.play('syl-call'), 700); setTimeout(() => { if (this.mode === 'perch') this.play('Perch', 0.4); }, 900); }
   leave() {
     if (!this.g) return;
     const { perch, mouth, c } = this.P; this.quest.sylvernAway = true;
-    this.play('Takeoff', 0.2);
+    this.play('Takeoff', 0.2); this.sfx?.play('syl-flap');
     this.mode = 'takeoff'; this.t = 0;
     this.afterTakeoff = () => this.fly([[perch, perch.clone().lerp(c, 0.4).setY(perch.y + 6), mouth, 3.2, 'Flap']], 3.2, () => this.home());
   }

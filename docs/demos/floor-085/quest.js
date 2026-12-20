@@ -292,6 +292,12 @@ export const SYLVERN_LINES = {
   meet: [['系統', '旁槽的流水撞上導板，一聲長，兩聲短。'], ['希爾文', '咕嚕……咕、咕。', 'none'], ['系統', '水聲又響了一回，這次牠閉著嘴，琥珀色的眼睛直望著你。']],
   options: ['「咕嚕……咕、咕，這樣像嗎？」', '「這一回，咱們一起聽。」'],
   replies: [['希爾文', '嘎——', 'worry'], ['希爾文', '咕。', 'smile']],
+  // 尼德拉特村民傳聞：首次目擊後，各人下一次交談說一句（之後回到一般閒聊）
+  rumors: {
+    fisher: ['漁夫', '我在石脊邊蹲了半天，總算看清了，先轉的是那片葉子似的尾巴，翅膀還平著呢。', 'none'],
+    vendor: ['商販', '有個客人來買布，說要希爾文翅膀那種綠，挑到最後，竟把布都舉到窗前透著光看。', 'smile'],
+    child: ['孩子', '我拿木匙敲水桶，一長兩短，娘在樓上也回了兩下，叫我快睡！', 'smile'],
+  },
   leave: ['系統', '青綠的翼膜一展，希爾文乘風滑回高洞口，底下的水聲還是一長兩短。'],
 };
 export const SPOTS = {
@@ -605,6 +611,7 @@ export class Quest {
         this.set('flag_f085_sylvern_met'); this.save();
         return { lines: SYLVERN_LINES.meet, choice: { id: 'sylvern', options: SYLVERN_LINES.options }, sylvern: 'met' };
       case 'vendor': case 'fisher': case 'child': {
+        if (this.flag('flag_f085_sylvern_seen') && !s.seen[`rumor_${id}`]) { s.seen[`rumor_${id}`] = true; this.save(); return { lines: [SYLVERN_LINES.rumors[id]] }; }
         const l = pickLocal(this.chat, id, localStage((f) => this.flag(f)), this.hour ? this.hour() : new Date().getHours());
         return { lines: [[FOLK.find((f) => f.id === id).name, l.text, l.tone]] };
       }

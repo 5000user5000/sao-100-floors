@@ -1,6 +1,6 @@
 // 原創 WebAudio 合成音效：腳步（草、石、水）、劍擊、拾取、介面點擊。不用音檔；第一次操作後才建立 AudioContext。
 // 跟配樂共用靜音開關（Music.muted）。
-export const SFX_KINDS = ['step-grass', 'step-stone', 'step-water', 'hit', 'pickup', 'click'];
+export const SFX_KINDS = ['step-grass', 'step-stone', 'step-water', 'hit', 'pickup', 'click', 'syl-whoosh', 'syl-flap', 'syl-call'];
 
 export class Sfx {
   constructor(music = null) { this.music = music; this.ctx = null; this.noise = null; this.count = 0; }
@@ -34,6 +34,10 @@ export class Sfx {
       case 'step-water': this.burst(t, 0.16, 'lowpass', 1800 * v, 1, 0.3, 0.3); this.tone(t + 0.02, 0.08, 'sine', 500 * v, 900, 0.08); break;
       case 'hit': this.burst(t, 0.12, 'highpass', 3000, 1, 0.5, 1.5); this.tone(t, 0.18, 'sawtooth', 1100 * v, 700, 0.12); this.tone(t, 0.1, 'square', 160, 70, 0.15); break;
       case 'pickup': this.tone(t, 0.09, 'triangle', 880, 900, 0.2); this.tone(t + 0.08, 0.16, 'triangle', 1320, 1340, 0.2); break;
+      // 希爾文：俯衝風聲（由低到高再回落）、振翅（低沉布面拍擊）、停棲低鳴（咕嚕）
+      case 'syl-whoosh': this.burst(t, 1.6, 'bandpass', 500 * v, 1.2, 0.35, 5); this.burst(t + 1.1, 1.0, 'bandpass', 2200 * v, 1.5, 0.25, 0.35); break;
+      case 'syl-flap': for (let i = 0; i < 3; i++) { this.burst(t + i * 0.32, 0.14, 'lowpass', 420 * v, 0.7, 0.45, 0.6); this.tone(t + i * 0.32, 0.1, 'sine', 90 * v, 60, 0.12); } break;
+      case 'syl-call': this.tone(t, 0.5, 'triangle', 170 * v, 120, 0.18); this.tone(t + 0.55, 0.22, 'triangle', 150 * v, 135, 0.14); this.tone(t + 0.82, 0.22, 'triangle', 150 * v, 130, 0.12); break;
       case 'click': this.tone(t, 0.035, 'square', 1500, 1200, 0.07); break;
     }
     this.count++; return true;

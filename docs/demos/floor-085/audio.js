@@ -28,6 +28,7 @@ export class Music {
     if (!this.els[k]) { const a = new Audio(`./audio/${TRACKS[k]}.ogg`); a.loop = true; a.preload = 'none'; a.volume = 0; this.els[k] = a; }
     return this.els[k];
   }
+  duck(sec) { this.duckT = sec; }
   play(k) { if (k !== this.want) { this.want = k; this.apply(); } }
   apply() {
     if (!this.started || this.muted) { for (const a of Object.values(this.els)) a.pause(); return; }
@@ -35,9 +36,10 @@ export class Music {
   }
   // 每幀：目標曲目音量淡入，其餘淡出
   update(dt) {
+    if (this.duckT > 0) this.duckT -= dt;
     if (!this.started || this.muted) return;
     for (const [k, a] of Object.entries(this.els)) {
-      const target = k === this.want ? VOL : 0;
+      const target = k === this.want ? VOL * ((this.duckT || 0) > 0 ? 0.708 : 1) : 0; // 希爾文首次俯衝：配樂降 3 dB
       const v = a.volume + Math.sign(target - a.volume) * Math.min(Math.abs(target - a.volume), (VOL / FADE) * dt);
       a.volume = Math.max(0, Math.min(1, v));
       if (target === 0 && a.volume === 0 && !a.paused) a.pause();

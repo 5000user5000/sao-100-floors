@@ -477,10 +477,10 @@ export function buildGodRays(scene) {
   const mat = new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.22, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false });
   const r = rng(5), gs = [];
   const tilt = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0.6).normalize(), 0.45);
-  const sets = [[0, -8, 6, 14], [-450, 490, 7, 22], [-160, 1440, 4, 6]];
+  const sets = [[-14, 12, 4, 8], [-450, 490, 7, 22], [-160, 1440, 4, 6]];
   for (const [cx, cy, n, spread] of sets) for (let i = 0; i < n; i++) {
     const x = cx + (r() - 0.5) * spread * 2, y = cy + (r() - 0.5) * spread * 2, w = 2 + r() * 3, len = 40;
-    if (cx === 0 && Math.abs(x) < 6) continue; // 目標卡 plaza R9：光束避開門心（pick.py：門心白光來自 god-rays 疊加）
+    if (cx === -14 && Math.abs(x) < 6) continue; // 目標卡 plaza R9：光束避開門心（pick.py：門心白光來自 god-rays 疊加）
     for (const rot of [0, Math.PI / 2]) {
       const g = new T.PlaneGeometry(w, len).translate(0, -len / 2, 0);
       g.applyMatrix4(new T.Matrix4().makeRotationY(rot + r()));

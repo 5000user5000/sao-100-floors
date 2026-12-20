@@ -361,7 +361,7 @@ await test('任務日誌：主線與已接支線列出步驟；進行中排前�
 });
 await test('音效：地面種類對應區域與涉水', () => {
   assert.equal(stepSurface('nidrat', false), 'step-stone'); assert.equal(stepSurface('shroud', false), 'step-grass');
-  assert.equal(stepSurface('lake', true), 'step-water'); assert.equal(SFX_KINDS.length, 6);
+  assert.equal(stepSurface('lake', true), 'step-water'); assert.equal(SFX_KINDS.length, 9);
 });
 await test('NPC：第 85 層專屬模型與手機低模都在，單檔 ≤ 3MB，不再借第 24 層村民', async () => {
   const { NPCS, FOLK } = await import('../docs/demos/floor-085/quest.js');
@@ -446,7 +446,7 @@ await test('Boss 台詞：21 個事件；旁白依序排隊只說一次；喊聲
 await test('對話立繪：六人三種表情的檔案都在且 ≤ 500KB；依說話者與語氣選圖，系統行不顯示', async () => {
   for (const id of ['heqing', 'cenzhou', 'shaoheng', 'fisher', 'vendor', 'child']) for (const t of ['none', 'smile', 'worry']) { const st = statSync(join(DIR, 'portraits', `${id}_${t}.webp`)); assert.ok(st.size > 1000 && st.size < 500 * 1024, id + t); }
   const src = readFileSync(join(DIR, 'story.js'), 'utf8'); const m = src.match(/export const PORTRAIT_IDS = (\{[^}]+\})/); assert.ok(m);
-  const ids = Object.fromEntries([...m[1].matchAll(/(\S+?): '(\w+)'/g)].map((x) => [x[1], x[2]])); assert.equal(Object.keys(ids).length, 6);
+  const ids = Object.fromEntries([...m[1].matchAll(/(\S+?): '(\w+)'/g)].map((x) => [x[1], x[2]])); assert.equal(Object.keys(ids).length, 7); assert.equal(ids['希爾文'], 'sylvern'); assert.ok(src.includes("PORTRAIT_PENDING = new Set(['sylvern'])"), '希爾文立繪未到檔前不載入');
   // portraitFor 依 lineTone：標記語氣優先，none 為自然；第一句無標記時微笑
   assert.ok(src.includes("return `./portraits/${id}_${lineTone(line, first) || 'none'}.webp`"));
 });
@@ -638,5 +638,6 @@ await test('希爾文：開石脊且目擊後才能互動；開口即寫 met；�
   assert.ok(!q.available().includes('sylvernPerch'), '對話後不再互動');
   const q2 = new Quest(store); assert.ok(q2.flag('flag_f085_sylvern_seen') && q2.flag('flag_f085_sylvern_met'), '讀檔保留');
   assert.ok(walkable(SPOTS.sylvernPerch.x, SPOTS.sylvernPerch.y));
+  for (const id of ['fisher', 'vendor', 'child']) { const a = q2.interact(id).lines[0][1], b = q2.interact(id).lines[0][1]; assert.ok(/希爾文|尾巴|一長兩短/.test(a), id + ' 傳聞'); assert.notEqual(a, b, id + ' 傳聞只說一次'); }
 });
 console.log(`# ${n} tests passed`);

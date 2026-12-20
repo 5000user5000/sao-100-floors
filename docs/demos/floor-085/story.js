@@ -41,9 +41,11 @@ function animate(f, dt) {
   for (const m of f.morphs) for (const [k, v] of Object.entries(f.face)) { const i = m.morphTargetDictionary[k]; if (i !== undefined) m.morphTargetInfluences[i] = v; }
 }
 // 對話立繪：說話者名稱 → portraits/<id>_<tone>.webp
-export const PORTRAIT_IDS = { 禾青: 'heqing', 岑舟: 'cenzhou', 邵衡: 'shaoheng', 漁夫: 'fisher', 商販: 'vendor', 孩子: 'child' };
+export const PORTRAIT_IDS = { 禾青: 'heqing', 岑舟: 'cenzhou', 邵衡: 'shaoheng', 漁夫: 'fisher', 商販: 'vendor', 孩子: 'child', 希爾文: 'sylvern' };
+// 立繪尚未到檔的角色：portraitFor 不載入（避免 404）。sylvern_{none,smile,worry}.webp 放進 portraits/ 後把 'sylvern' 移出此集合即可
+export const PORTRAIT_PENDING = new Set(['sylvern']);
 export function portraitFor(line, first) {
-  const id = PORTRAIT_IDS[line[0]]; if (!id) return null;
+  const id = PORTRAIT_IDS[line[0]]; if (!id || PORTRAIT_PENDING.has(id)) return null;
   return `./portraits/${id}_${lineTone(line, first) || 'none'}.webp`;
 }
 // 台詞語氣：資料可在台詞第三欄標 'smile'／'worry'；沒有時開場微笑，含困擾字眼時皺眉
@@ -114,7 +116,7 @@ export class Story {
     lever.add(blobShadow(2.2)); { const pb = blobShadow(3.4); pb.position.set(SPOTS.plate.x, heightAt(SPOTS.plate.x, SPOTS.plate.y) + 0.22, -SPOTS.plate.y); this.scene.add(pb); }
     // 目標卡 sluice R6：導板、拉桿、石脊三處焦點光暈
     { const gt = glowTexture(), mk = (x, y, hy, sc, col, op) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: gt, color: col, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending })); sp.position.set(x, heightAt(x, y) + hy, -y); sp.scale.setScalar(sc); this.scene.add(sp); return sp; };
-      mk(SPOTS.plate.x, SPOTS.plate.y, 1.2, 6, '#ffb860', 0.55); mk(SPOTS.lever.x, SPOTS.lever.y, 1.6, 5.5, '#ffc870', 0.6); mk(c.x, c.y, 0.8, 9, '#9fe0ff', 0.4); }
+      mk(SPOTS.plate.x, SPOTS.plate.y, 1.2, 6, '#ffb860', 0.55); mk(SPOTS.lever.x, SPOTS.lever.y, 1.6, 5.5, '#ffc870', 0.6); mk(c.x, c.y, 0.8, 5.5, '#9fe0ff', 0.28); } // R10：縮小石脊光暈，避免蓋住岩台上的希爾文
         this.sl = { water, ridge, plate, armG };
     // 碰撞：未退水時整條主槽擋路；退水後只留石脊
     const C = this.collider;
