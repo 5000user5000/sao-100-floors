@@ -149,6 +149,10 @@ def main():
                 page.screenshot(path=str(out / f"{name}.png"))
         # Boss：接近時咆哮、H 鍵破壞右頭（交戰中）→ 封印捲浪
         assert page.evaluate("__f085.boss.roars") >= 1, "boss did not roar on approach"
+        page.wait_for_timeout(400)
+        assert page.locator("#subtitle.on").count() == 1 and page.evaluate("__f085.bossLines.cur && __f085.bossLines.cur.group") == "opening", "boss opening subtitle missing"
+        if out:
+            page.screenshot(path=str(out / "14b-boss-subtitle.png"))
         assert page.evaluate("__f085.fight.tri.engaged"), "boss not engaged in hall"
         page.keyboard.press("KeyH")
         page.wait_for_timeout(500)

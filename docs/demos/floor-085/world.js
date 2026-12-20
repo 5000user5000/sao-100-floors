@@ -15,6 +15,7 @@ import { Sfx, stepSurface } from './sfx.js';
 import { Journal } from './journal.js';
 import { createBag, rollDrops, ITEMS } from './drops.js';
 import { Loot } from './loot.js';
+import { BossLines } from './boss-lines.js';
 import { Fight } from './fight.js';
 import { Story } from './story.js';
 import { Music, zoneTrack } from './audio.js';
@@ -200,6 +201,11 @@ const loot = new Loot(scene, { bag, sfx, hud, heightAt });
 fight.onDrop = (kind, x, y) => loot.drop(rollDrops(kind), x, y);
 fight.onBossDrop = () => { const l = rollDrops('boss'); for (const d of l) bag.add(d.item, d.n); if (l.length) sfx.play('pickup'); return l.map((d) => ({ ...d, name: ITEMS[d.item].name })); };
 const journal = new Journal(quest, sfx, bag);
+const subEl = document.getElementById('subtitle');
+const bossLines = new BossLines({ show: (l) => { subEl.classList.toggle('on', !!l); if (l) { subEl.querySelector('b').textContent = l.speaker; subEl.querySelector('span').textContent = l.text; } } });
+fight.lines = bossLines;
+const RETURN_KEY = 'f085.bossReturnSeen';
+let returnSeen = false; try { returnSeen = localStorage.getItem(RETURN_KEY) === '1'; } catch {}
 let stepPhase = 0;
 
 function travel(n) {
@@ -338,6 +344,11 @@ function frame() {
   fight.update(dt, t);
   story.update(dt, t);
   loot.update(dt, t, state.x, state.y);
+  bossLines.update();
+  // 擊敗三頭漩渦後第一次回到尼德拉特：三人的回城台詞（只播一次）
+  if (!returnSeen && quest.flag('flag_f085_trihead_defeated') && Math.hypot(state.x, state.y) < 60) {
+    returnSeen = true; try { localStorage.setItem(RETURN_KEY, '1'); } catch {} bossLines.group('return');
+  }
   const gh = heightAt(state.x, state.y);
   const ph = Math.max(gh, WATER_LEVEL - 0.6);
   player.position.set(state.x, ph + (mag > 0.08 ? Math.abs(Math.sin(t * 10)) * 0.06 : 0), -state.y);
@@ -443,7 +454,7 @@ loadEl.remove();
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot,
+  collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines,
   blocked: (x, y) => collider.blocked(x, y, 0.4),
   post, perf: () => ({ ...stats(), geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, foes: foes.list.length, buildings: blds.placed.length, colliders: collider.count, buildMs: Math.round(buildMs) }),
   ready: true,

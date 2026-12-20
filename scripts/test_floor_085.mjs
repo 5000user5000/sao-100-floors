@@ -418,4 +418,15 @@ await test('任務人物閒聊：無進行中步驟時依章節說一句，未�
   assert.ok(q.interact('heqing').lines.length > 1, '取圖前仍是主線對話');
   q.interact('barrel'); const h = q.interact('heqing').lines; assert.equal(h.length, 1); assert.equal(h[0][1], chatterLine('heqing', 'ch2').text);
 });
+await test('Boss 台詞：21 個事件；旁白依序排隊只說一次；喊聲同句 12 秒、任一喊聲 5 秒冷卻並插隊；字幕逐句顯示', async () => {
+  const { BOSS_LINES, BossLines, LINE_SEC } = await import('../docs/demos/floor-085/boss-lines.js');
+  assert.equal(BOSS_LINES.length, 21); assert.equal(new Set(BOSS_LINES.map((l) => l.event)).size, 21);
+  for (const g of ['opening', 'phase1', 'phase2', 'kirito', 'asuna', 'victory', 'return']) assert.ok(BOSS_LINES.some((l) => l.group === g), g);
+  let t = 0; const shown = []; const L = new BossLines({ now: () => t, show: (l) => shown.push(l?.event ?? null) });
+  L.group('opening'); assert.ok(!L.fire('hall_enter'), '旁白只說一次'); assert.equal(L.queue.length, 3);
+  assert.ok(L.fire('parry')); assert.equal(L.queue[0].event, 'parry', '喊聲插隊');
+  t = 2; assert.ok(!L.fire('left_hiss'), '任一喊聲間隔 5 秒'); t = 6; assert.ok(L.fire('left_hiss')); t = 11.5; assert.ok(!L.fire('parry'), '同句 12 秒'); t = 18.1; assert.ok(L.fire('parry'));
+  L.reset(); t = 100; L.group('victory'); L.update(); assert.equal(shown.at(-1), 'body_zero'); t += LINE_SEC - 0.1; L.update(); assert.equal(shown.at(-1), 'body_zero');
+  t += 0.2; L.update(); assert.equal(shown.at(-1), 'exit_open'); t += LINE_SEC; L.update(); t += LINE_SEC; L.update(); t += LINE_SEC; L.update(); assert.equal(shown.at(-1), null, '說完收起字幕');
+});
 console.log(`# ${n} tests passed`);

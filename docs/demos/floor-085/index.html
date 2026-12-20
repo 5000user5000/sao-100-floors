@@ -89,6 +89,8 @@ body.touch #prompt{bottom:270px}
 #journal.on{display:block}#journal h2{margin:0 0 8px;font-size:16px}#journal h3{margin:10px 0 4px;font-size:14px}#journal h3 small{opacity:.7;margin-left:6px}
 #journal ol{margin:0;padding-left:20px;font-size:13px}#journal li.done{opacity:.55;text-decoration:line-through}#journal li.now{color:#ffd27a}#journal .rw{font-size:12px;opacity:.8}
 #journal ul.bag{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}#journal ul.bag li{display:flex;align-items:center;gap:6px;font-size:12px}#journal ul.bag img{width:32px;height:32px;border-radius:4px;border:2px solid #ccc;background:#1a2630;padding:1px}#journal ul.bag b{margin-left:auto;opacity:.8}
+#subtitle{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);max-width:min(760px,90vw);padding:8px 16px;border-radius:8px;background:rgba(8,16,22,.62);color:#f4f1e6;font-size:15px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:25}
+#subtitle.on{opacity:1}#subtitle b{color:#ffd27a;margin-right:8px}
 </style>
 </head>
 <body>
@@ -112,6 +114,7 @@ body.touch #prompt{bottom:270px}
 </div>
 <div id="pbar" class="panel"><div class="row"><span>HP</span><span id="hptext"></span></div><div class="bar"><i id="hpfill"></i></div><div class="bar" style="height:6px"><i id="spfill"></i></div><div id="pstatus"></div></div>
 <div id="journal" class="panel" role="dialog" aria-label="任務日誌"><h2>任務日誌</h2><div id="jlist"></div><button id="closejournal">關閉 O</button></div>
+<div id="subtitle" aria-live="polite"><b></b><span></span></div>
 <div id="tracker" class="panel" aria-live="polite"></div>
 <div id="bossbar" class="panel"><h3><span>三頭漩渦 The Maelstrom Of Trihead</span><span id="bbars"></span></h3><div class="bar"><i id="bhpfill"></i></div><div id="bheads"></div><div id="bseal"></div></div>
 <div id="foebar" data-name=""><i></i></div>

@@ -279,6 +279,7 @@ export class Fight {
     this.tri.reset(); this.tri.engaged = true; this.boss.quiet = true;
     this.hud.flash('三頭漩渦　The Maelstrom Of Trihead');
     this.boss.play('Roar', 0.2); this.boss.roars++;
+    this.lines?.reset(); this.lines?.group('opening'); this.lines?.fire('combat_start');
   }
   disengage() {
     this.tri.reset(); this.boss.quiet = false;
@@ -288,6 +289,14 @@ export class Fight {
     this.boss.play('Idle', 0.3);
   }
   bossResult(r) {
+    const L = this.lines, bars = this.tri.barsLeft?.();
+    if (L && bars !== undefined && !r.death) {
+      if (bars <= 6) { L.fire('six_bars'); L.fire('sweep_hint'); }
+      if (bars <= 3) L.fire('three_bars');
+      if (r.broke && ['L', 'M', 'R'].every((k) => this.tri.heads[k].broken)) L.fire('all_heads_down');
+    }
+    if (r.waveCancelled) L?.fire('charge_broken');
+    if (r.death) L?.fire('body_zero');
     if (r.broke) {
       this.boss.setHead(r.broke, false);
       if (this.bite?.head === r.broke) { this.biteRings[r.broke].g.visible = false; this.bite = null; this.boss.play('Idle', 0.2); }
@@ -303,6 +312,7 @@ export class Fight {
       const a = this.boss.acts[BITE_CLIP[e.head]];
       this.boss.play(BITE_CLIP[e.head], 0.15, (a.getClip().duration * IMPACT) / e.tele);
       this.bite = { head: e.head, act: a };
+      this.lines?.fire('first_windup'); if (e.head === 'L') this.lines?.fire('left_hiss');
       const rg = this.biteRings[e.head]; rg.g.visible = true; rg.g.scale.setScalar(3.5);
       rg.g.position.set(e.target.x, heightAt(e.target.x, e.target.y) + 0.9, -e.target.y); rg.t = 0; rg.tele = e.tele;
     } else if (e.type === 'impact') {
@@ -310,18 +320,19 @@ export class Fight {
       if (this.bite?.head === e.head) this.bite.act.paused = true;
       if (!this.pc.dead && Math.hypot(this.state.x - e.target.x, this.state.y - e.target.y) < 3.5) {
         const r = this.hitPlayer({ dmg: TRIHEAD.dmg[e.head], status: TRIHEAD.status[e.head] }, hall.x, hall.y, TRIHEAD.name[e.head]);
-        if (r.parried) { this.tri.parry(e.head); this.hud.flash(`彈開${TRIHEAD.name[e.head]}！趁低垂攻擊`); }
+        if (r.parried) { this.lines?.fire('parry'); this.tri.parry(e.head); this.hud.flash(`彈開${TRIHEAD.name[e.head]}！趁低垂攻擊`); }
       }
     } else if (e.type === 'waveCharge') {
       this.boss.play('Wave', 0.2, (6 * 0.55) / TRIHEAD.waveCharge);
       this.waveG.visible = true; this.waveT = 0;
+      this.lines?.fire('right_charge'); this.lines?.fire('sweep_escape');
       this.hud.flash('環廳捲浪蓄力！退到外圈高階，或破壞右頭');
     } else if (e.type === 'wave') {
       this.waveG.visible = false;
       if (Math.hypot(this.state.x - hall.x, this.state.y - hall.y) < 27.5) this.hitPlayer({ dmg: TRIHEAD.waveDmg, guardable: false, parryable: false }, hall.x, hall.y, '環廳捲浪');
       else this.pop('躲過捲浪', this.player.position.clone().setY(this.ph + 2.3), 'ok');
     } else if (e.type === 'regrowWarn') {
-      this.boss.neck[e.head].getWorldPosition(wp);
+      this.boss.neck[e.head].getWorldPosition(wp); this.lines?.fire('neck_bubbles');
     } else if (e.type === 'regrow') {
       this.boss.setHead(e.head, true);
       this.hud.flash(`${TRIHEAD.name[e.head]}重生${e.head === 'R' ? '，捲浪封印解除' : ''}`);
@@ -353,6 +364,7 @@ export class Fight {
     this.onBossDefeated?.(first);
     const exp = 12850 + this.exp;
     const got = first ? (this.onBossDrop?.() || []) : [];
+    this.lines?.fire('exit_open'); this.lines?.fire('map_closeup');
     $('result-body').innerHTML = `<p>獲得經驗值　<b>${exp.toLocaleString()}</b></p><p>獲得 Col　<b>8,500</b></p>
       <p>掉落：${got.length ? got.map((d) => `${d.name} ×${d.n}`).join('、') : '（已領取）'}</p><p>Last Attack Bonus：待定</p>
       <p class="sub">彈開 ${this.parries} 次・擊倒野外魔物 ${this.kills} 隻。上行出口已開放（圓廳北側）。</p>`;
