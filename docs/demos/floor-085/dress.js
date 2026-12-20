@@ -52,6 +52,8 @@ export async function loadEnv(lowSpec) {
 }
 
 // 目標卡 street P0：攤位前、整備鋪與旅店門口不長草片
+// 目標卡 bounty R4：魔物出生點一圈短草（world.js 依菇菇位置填入）
+export const GRASS_HOLES = [];
 const STREET_CLEAR = [[-19.5, 24.5, 3.2], [-20.5, 5.5, 3.2], [-25.5, 14, 4], [26.5, 18, 4]];
 
 export function mergeGeos(gs, extra) {
@@ -373,6 +375,7 @@ vGW = transformed.xz;`);
       if (rt < 2.6 && r() < 0.92) continue;
       // 目標卡 shroud P1：霧林道路心草更少，植被收回路肩、成簇
       if (x < -120 && x > -300 && y > 140 && y < 320) { if (rt < 6 && r() < 0.9) continue; if (Math.sin(x * 0.19 + Math.cos(y * 0.13) * 2) * Math.cos(y * 0.17) < -0.15 && r() < 0.8) continue; }
+      if (GRASS_HOLES.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr) && r() < 0.85) continue;
       if (STREET_CLEAR.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr)) continue; // 攤前與店門留空
       if (this.collider.blocked(x, y, 0.3)) continue;
       const ld = signedDist(x, y, LAKE);

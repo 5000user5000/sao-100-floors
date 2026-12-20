@@ -8,8 +8,9 @@ import { Life } from './life.js';
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL, LAKE, signedDist } from './data.js';
 import { CAVE_BOX, buildTerrain, buildRoute, buildMist, buildLanternFlowers } from './nature.js';
-import { loadEnv, terrainMaterial, worldMaterial, addCameraCut, cutUniforms, Trees, Grass, buildProps, buildTunnel, buildWater, LampLights, mergeGeos } from './dress.js';
+import { loadEnv, terrainMaterial, worldMaterial, addCameraCut, cutUniforms, Trees, Grass, buildProps, buildTunnel, buildWater, LampLights, mergeGeos, GRASS_HOLES } from './dress.js';
 import { glowTexture } from './kit.js';
+import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
 import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, buildBountyDress, buildGrottoFerns, buildPassageDress, buildGodRays, buildPass12Dress } from './set-pieces.js';
 import { buildTown, buildZones, buildCave } from './places.js';
 import { Hud, joystick } from './hud.js';
@@ -146,6 +147,28 @@ for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh) { o.castShadow 
   }
   for (const b of town) b.merged = true;
 }
+// 目標卡 hall R4：台座光池、水晶燈落地光（加色，一個網格）、外圈柱後霧、boss 冷色邊光
+// 目標卡 lake-night R4：岸邊低而寬的加色霧帶（夜晚才開），同時提亮岸線
+const shoreMist = (() => {
+  const gs = [];
+  for (let i = 0; i < LAKE.length; i++) {
+    const a = LAKE[i], b = LAKE[(i + 1) % LAKE.length], L = Math.hypot(b.x - a.x, b.y - a.y);
+    for (let t = 0; t < L; t += 9) { const x = a.x + (b.x - a.x) * t / L, y = a.y + (b.y - a.y) * t / L, g = new T.PlaneGeometry(22, 12).rotateX(-Math.PI / 2); g.rotateY(-Math.atan2(b.y - a.y, b.x - a.x)); g.translate(x, WATER_LEVEL + 0.35, -y); gs.push(g); }
+  }
+  const m = new T.Mesh(mergeGeometries(gs), new T.MeshBasicMaterial({ map: glowTexture(), color: new T.Color('#6fa8d8').multiplyScalar(0.55), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+  m.name = 'lake-shore-mist'; m.renderOrder = 3; m.visible = false; scene.add(m); return m;
+})();
+const hallFog = new T.Color('#0b1c20');
+const hallGlow = new T.Group(); hallGlow.name = 'hall-glow'; hallGlow.visible = false; scene.add(hallGlow);
+{
+  const h9 = NODES[8], hh = heightAt(h9.x, h9.y), gt = glowTexture(), gs = [];
+  const pool = new T.Mesh(new T.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: gt, color: new T.Color('#bfe8ff').multiplyScalar(0.55), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+  pool.position.set(h9.x, hh + 0.78, -h9.y); pool.renderOrder = 2; hallGlow.add(pool);
+  for (const p of hallCliffs.crystalPts) { const g = new T.PlaneGeometry(8, 8).rotateX(-Math.PI / 2); g.translate(p.x, hh + 0.5, p.z); gs.push(g); }
+  if (gs.length) { const cg = new T.Mesh(mergeGeometries(gs), new T.MeshBasicMaterial({ map: gt, color: new T.Color('#5fffe0').multiplyScalar(0.4), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); cg.renderOrder = 2; hallGlow.add(cg); }
+  const fm = new T.SpriteMaterial({ map: gt, color: '#1d3a40', transparent: true, opacity: 0.5, depthWrite: false });
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + 0.3, sp = new T.Sprite(fm); sp.position.set(h9.x + Math.cos(a) * 36, hh + 5, -(h9.y + Math.sin(a) * 36)); sp.scale.set(22, 12, 1); hallGlow.add(sp); }
+}
 // 石廳：水晶柱上的光暈（加色，HDR 色值供泛光抓取）
 {
   const halo = new T.Points(new T.BufferGeometry().setFromPoints(hallCliffs.crystalPts), new T.PointsMaterial({ size: 6, map: glowTexture(), color: new T.Color(0.5, 1.0, 0.85).multiplyScalar(2.2), transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending }));
@@ -181,6 +204,7 @@ const flies = (() => {
 const zones = buildZones(scene, collider);
 const cave = buildCave(scene, collider, env.ground);
 const foes = new Foes(scene, gl, collider, lowSpec);
+for (const f of foes.list) if (f.kind === 'mushroom') GRASS_HOLES.push([f.hx, f.hy, 3.2]);
 const boss = new Boss(scene, gl, collider);
 // 雙面透明材質預設會分背面、正面兩次繪製；卡片類不需要，改單次（城鎮街景省下十餘次繪製呼叫）
 scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.side === T.DoubleSide && m.transparent) m.forceSinglePass = true; });
@@ -316,13 +340,13 @@ function setNight(on) {
     // 目標卡 lake-night P0：遠林沉進夜霧、岸邊草地偏藍綠
     scene.fog.color.set('#122a44'); scene.fog.near = 22; scene.fog.far = FAR * 0.5;
     hemi.color.set('#78a6d2'); hemi.groundColor.set('#1c4a48'); hemi.intensity = 1.0; sun.color.set('#9fb8ff'); sun.intensity = 0.45;
-    flowers.halos.material.opacity = 0.85; flowers.halos.material.size = 3.0; flowers.reflect.material.opacity = 0.6; mist.lakeMat.opacity = 0.62;
+    flowers.halos.material.opacity = 0.85; flowers.halos.material.size = 3.0; flowers.reflect.material.opacity = 0.6; mist.lakeMat.opacity = 0.62; shoreMist.visible = true;
     for (const k of trees.kinds) for (const im of [...k.far, ...k.near]) { const m = im.material; m.userData.base ??= m.color.clone(); m.color.copy(m.userData.base).multiplyScalar(k.far.includes(im) ? 0.5 : 0.62); } // 目標卡 lake-night：遠近樹都壓暗，岸線與花光跳出來 // 目標卡 lake-night P0：遠樹壓暗，岸線跳出來
   } else {
     for (const k of trees.kinds) for (const im of [...k.far, ...k.near]) if (im.material.userData.base) im.material.color.copy(im.material.userData.base);
     scene.fog.color.set('#cfe2ee'); scene.fog.near = 110; scene.fog.far = FAR;
     hemi.color.set('#d8ecff'); hemi.groundColor.set('#6e7a40'); hemi.intensity = 1.25; sun.color.set('#ffeccc'); sun.intensity = 2.9;
-    flowers.halos.material.opacity = 0.2; flowers.halos.material.size = 1.4; flowers.reflect.material.opacity = 0; mist.lakeMat.opacity = 0.12;
+    flowers.halos.material.opacity = 0.2; flowers.halos.material.size = 1.4; flowers.reflect.material.opacity = 0; mist.lakeMat.opacity = 0.12; shoreMist.visible = false;
   }
   skyset.setNight(on);
   moon.visible = on;
@@ -545,6 +569,16 @@ function frame() {
     const sh = NODES[1], w = Math.max(0, Math.min(1, (170 - Math.hypot(state.x - sh.x, state.y - sh.y)) / 90));
     scene.fog.color.set('#cfe2ee').lerp(fogShroud, w); scene.fog.near = 110 - 88 * w; scene.fog.far = FAR - (FAR - 190) * w;
     hemi.intensity = 1.25 - 0.45 * w; sun.intensity = 2.9 - 1.7 * w;
+  }
+  { // 目標卡 hall R4：石廳內整體壓暗成近黑青，主光留給水晶燈與台座光池
+    const h9 = NODES[8], w = Math.max(0, Math.min(1, (70 - Math.hypot(state.x - h9.x, state.y - h9.y)) / 30));
+    if (state.night) { hemi.intensity = 1.0; sun.intensity = 0.45; scene.fog.color.set('#122a44'); scene.fog.near = 22; scene.fog.far = FAR * 0.5; }
+    if (w > 0) {
+      hemi.intensity *= 1 - 0.78 * w; sun.intensity *= 1 - 0.9 * w;
+      scene.fog.color.lerp(hallFog, w); scene.fog.near = scene.fog.near * (1 - w) + 18 * w; scene.fog.far = scene.fog.far * (1 - w) + 140 * w;
+    }
+    for (const l of hallSet.lights) l.intensity = 40 + 110 * w;
+    hallGlow.visible = w > 0;
   }
   if (dist < 40 && hud.discover(node.id) && hud.open) hud.drawBig();
   if (dist < 40) quest.unlock('zones', node.id);

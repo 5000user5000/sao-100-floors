@@ -229,6 +229,10 @@ export class Boss {
       if (o.isMesh) for (const m of [].concat(o.material)) if (m.name === 'TriheadVeinGlow') this.vein = m;
       for (const k in HEAD_BONES) { if (o.name === HEAD_BONES[k]) this.head[k] = o; if (o.name === NECK_BONES[k]) this.neck[k] = o; }
     });
+    // 目標卡 hall R4：冷色邊光讓 boss 從暗廳中跳出來
+    const rimDone = new Set();
+    this.g.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { if (rimDone.has(m) || m.name === 'TriheadVeinGlow') continue; rimDone.add(m);
+      const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { prev?.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float fr = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 4.0); totalEmissiveRadiance += vec3(0.3, 0.7, 1.0) * fr * 0.55; }'); }; m.needsUpdate = true; } });
     this.headR = this.head.R;
     this.x = h9.x; this.y = h9.y;
     this.g.position.set(h9.x, heightAt(h9.x, h9.y) + 0.3, -h9.y);
