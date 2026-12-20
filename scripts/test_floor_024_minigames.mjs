@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import { minigames } from '../docs/demos/floor-024/minigame-flag.js';
-import { fishingSpots, fish, herbGame, ores, alchemy, items as lifeItems, fishBase, failureBase, buyBase, boardTemplates, brewRules } from '../docs/demos/floor-024/life-data.js';
+import { fishingSpots, fish, herbGame, ores, alchemy, kits, items as lifeItems, fishBase, failureBase, buyBase, boardTemplates, brewRules } from '../docs/demos/floor-024/life-data.js';
 import { createLife, loadMinigames, fishHere } from '../docs/demos/floor-024/life.js';
 import { createHerbs } from '../docs/demos/floor-024/herb.js';
 import { createBoard, draw, dayKey } from '../docs/demos/floor-024/board.js';
@@ -41,7 +41,7 @@ function make({games = true, hours = 8, weather = 'clear', boss = false, ready =
   const life = createLife({mg:games ? mg : null,store,bag,wallet,sfx:{play() {}},hours:() => clock.hours,weather:() => clock.weather,winter:() => false,bossDown:() => boss,
     busy:() => false,hurt:() => clock.hp,say:t => said.push(t),names:id => known[id]?.[0] ?? id,caught:(i,info) => caught.push([i,info]),now:() => clock.date,seed:() => 7});
   const herb = createHerbs({store,bag,wallet,sfx:{play() {}},hours:() => clock.hours,winter:() => false,low:() => true,busy:() => false,hurt:() => clock.hp,
-    say:t => said.push(t),picked:(i,info) => picked.push([i,info]),now:() => clock.date,games:() => life.on,play:(...a) => life.play(...a),brewed:(i,info) => brewed.push([i,info])});
+    say:t => said.push(t),picked:(i,info) => picked.push([i,info]),now:() => clock.date,games:() => life.on,play:(...a) => life.play(...a),teach:w => life.teach(w),chat:(w,h) => life.chat(w,h),brewed:(i,info) => brewed.push([i,info])});
   return {store,bag,wallet,life,herb,clock,said,picked,brewed,caught};
 }
 
@@ -68,7 +68,7 @@ test('data: every fish has a spot and a bite window, the herbs and recipes carry
     assert.ok(r.failure.base > 0 && !(r.failure.item in base),'failures are not sold at the shops');
   }
   const ids = Object.keys(lifeItems);
-  assert.equal(ids.length,23); // 10 fish, 11 failed brews, the first fishing kit and the pickaxe
+  assert.equal(ids.length,26); // 10 fish, 11 failed brews, 4 fishing kits and the pickaxe
   for (const id of ids) { assert.ok(known[id],id); assert.ok(hasIcon(id),id+' icon'); assert.ok(existsSync(join(root,'docs/demos/floor-024/icons',id+'.webp')),id); }
   assert.equal(new Set(ores.map(o => o.id)).size,3);
   for (const o of ores) assert.ok(base[o.item],o.item);
@@ -299,7 +299,7 @@ test('gear: 澄 gives the first fishing kit once, 岱衡 sells the pickaxe for 1
   m.life.use('life:kit');
   assert.equal(m.life.record.fishing.kit,1);
   assert.ok(m.bag.hasKeyItem('f024_gear_01'));
-  assert.ok(!m.life.spots().some(s => s.name === 'life:kit'));
+  assert.match(m.life.spots().find(s => s.name === 'life:kit').label,/換2級/,'the desk now sells the next tier');
   m.life.use('life:ore:'+ores[0].id);
   assert.match(m.said.at(-1),/礦鎬/);
   m.wallet.spend(m.wallet.col); m.wallet.add(100);
@@ -312,4 +312,35 @@ test('gear: 澄 gives the first fishing kit once, 岱衡 sells the pickaxe for 1
   assert.equal(m.wallet.col,0);
   m.life.use('life:fish:harbor');
   assert.match(m.life.view().title,/漁夫/,'the fisher lesson comes first');
+});
+
+test('kits: 澄 sells tiers 2–4 in turn, each softer on the line; the old one goes back', withGames, () => {
+  const m = make({hours:6});
+  m.bag.add('f024_gear_01',1);
+  m.wallet.spend(m.wallet.col); m.wallet.add(180+420+780);
+  assert.match(m.life.spots().find(s => s.name === 'life:kit').label,/2級.*180/);
+  for (const tier of [2,3,4]) { m.life.use('life:kit'); assert.equal(m.life.record.fishing.kit,tier); assert.ok(m.bag.hasKeyItem(kits[tier-1].item)); assert.ok(!m.bag.hasKeyItem(kits[tier-2].item)); }
+  assert.equal(m.wallet.col,0);
+  assert.ok(!m.life.spots().some(s => s.name === 'life:kit'),'nothing past tier 4');
+  assert.ok(kits.every((k,i) => !i || (k.rod.control > kits[i-1].rod.control && k.rare > kits[i-1].rare)));
+  m.bag.add('bait',1);
+  m.life.use('life:fish:harbor');
+  assert.equal(m.life.playing,'fishing');
+  m.life.close();
+});
+
+test('teachers repeat the lesson on request and have chat lines by the hour', withGames, () => {
+  const m = make();
+  assert.ok(m.life.teach('mining_smithy'));
+  assert.match(m.life.view().title,/岱衡/);
+  assert.equal(m.life.view().choices.length,1);
+  m.life.choose('go');
+  assert.equal(m.life.opened,false,'a replay starts nothing');
+  assert.ok(m.life.chat('fishing_fisher',8));
+  assert.notEqual(m.life.chat('fishing_fisher',8),m.life.chat('fishing_fisher',13));
+  assert.ok(m.life.chat('fishing_fisher',20),'the plain line at night');
+  assert.equal(m.life.chatLines('herbs_herbalist').length,3);
+  m.herb.use('herb:shop');
+  const teach = m.herb.view().choices.filter(c => c.to.startsWith('teach:')).map(c => c.to);
+  assert.deepEqual(teach,['teach:herbs_herbalist','teach:alchemy_herbalist']);
 });

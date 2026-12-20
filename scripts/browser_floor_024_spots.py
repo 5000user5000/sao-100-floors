@@ -65,4 +65,17 @@ def run(opened):
         SHOTS.mkdir(parents=True, exist_ok=True)
         sheet.save(SHOTS / "spots.png")
         (SHOTS / "spots.json").write_text(json.dumps(spots, ensure_ascii=False, indent=1), encoding="utf8")
+        # The sluice backwater opens once the guardian is down: the debug switch ?flag= stands in for the fight.
+        page.goto(page.url.split("?")[0] + "?flag=flag_f024_bellback_defeated")
+        page.wait_for_function("window.test24 && test24.life.on", timeout=90000)
+        sluice = next(x for x in spots if x["name"] == "life:fish:sluice")
+        assert page.evaluate("test24.life.spots().some(s => s.name === 'life:fish:sluice')")
+        page.evaluate(f"test24.player.set({sluice['x']},test24.stand({sluice['x']},{-sluice['y']},6) ?? 5.2,{-sluice['y']})")
+        page.wait_for_timeout(1500)
+        r = page.evaluate(CHECK, [sluice["x"], sluice["y"]])
+        label = page.evaluate("test24.quest.view().prompt?.label ?? ''")
+        assert r["ground"] is not None and r["ring"] >= 3 and "釣魚" in label, (r, label)
+        SHOTS.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(SHOTS / "sluice-after-boss.png"))
+        print("sluice after the guardian:", label, r)
         assert not bad, [(s["name"], s["x"], s["y"], s["ground"], s["ring"]) for s in bad]

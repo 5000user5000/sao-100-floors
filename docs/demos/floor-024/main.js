@@ -28,6 +28,7 @@ import { createGear } from './gear.js';
 import { createSmithy } from './smithy.js';
 import { createHerbs } from './herb.js';
 import { createLife, loadMinigames } from './life.js';
+import { folkLines } from './folk-lines.js';
 import { items as itemTable } from './drops-data.js';
 import { mountLife } from './life-panel.js';
 import { createHerbalist } from './herbalist-npc.js';
@@ -313,7 +314,7 @@ const nearLayer = createNearLayer({scene,camera});
   const failures = results.filter(r => r.status === 'rejected');
   for (const failure of failures) console.error(failure.reason);
   const eye = new T.Vector3(), direction = new T.Vector3();
-  const folks = talkToFolk({player:player.position,clock,talked:id => { hero.face.smile(); dayBoard?.talked(id); },flagsOn:() => readFlags(store,{review,listed:params.get('flag')})},meetXi({scene,player:player.position,land,clock},investigation(player.position,world,isle,clock,id => {
+  const folks = talkToFolk({player:player.position,clock,teach:(id,now) => id === 'fisher' && life.on && (now ? life.teach('fishing_fisher') : true),talked:id => { hero.face.smile(); dayBoard?.talked(id); },flagsOn:() => readFlags(store,{review,listed:params.get('flag')})},meetXi({scene,player:player.position,land,clock},investigation(player.position,world,isle,clock,id => {
     if (id === 'map') return true;
     eye.copy(player.position);
     eye.y += 1.55;
@@ -345,16 +346,16 @@ const nearLayer = createNearLayer({scene,camera});
   hud.setMap(fullCanvas);
   const sfxSpecs = await loadSfx(), sfx = createSfx(() => sound.line,sfxSpecs), loot = createLoot(scene,bag), wallet = createWallet(store), progress = createProgress({growth,vitals,bag,loot,sfx,wallet,cheer:() => hero.face.smile()});
   const gear = createGear({store,bag,wallet,sfx,level:() => growth.level,fighting:() => Boolean(foes.engaged || fight?.trouble),claimed:() => (dayBoard?.claimed?.length ?? 0) > 0});
-  const smithy = createSmithy({gear,bag,wallet,sfx});
+  const smithy = createSmithy({gear,bag,wallet,sfx,teach:who => (life.on ? (who ? life.teach(who) : true) : false),chat:() => (life.on ? life.chat('mining_smithy',clock.time.hours) : null)});
   const herbs = createHerbs({store,bag,wallet,sfx,hours:() => clock.time.hours,winter:() => Boolean(winter?.open),low:() => true,busy:() => paused(),hurt:() => vitals.now,say:text => progress.say(text),picked:(item,info) => dayBoard?.picked(item,info),
-    games:() => life.on,play:(...a) => life.play(...a),brewed:(item,info) => dayBoard?.brewed(item,info)});
+    games:() => life.on,play:(...a) => life.play(...a),teach:who => life.teach(who),chat:(who,h) => life.chat(who,h),brewed:(item,info) => dayBoard?.brewed(item,info)});
   // The shared minigames load only when minigame-flag.js is on; until then life.on is false and nothing of it shows.
   const bossDown = () => readFlags(store,{review,listed:params.get('flag')}).has(flags.bellbackDefeated);
   const life = createLife({mg:null,store,bag,wallet,sfx,hours:() => clock.time.hours,weather:() => lastTrip?.weather ?? 'clear',winter:() => Boolean(winter?.open),bossDown,
     busy:() => paused(),hurt:() => vitals.now,say:text => progress.say(text),names:id => itemTable[id]?.[0] ?? id,caught:(item,info) => dayBoard?.caught(item,info),
     mount:(game,o) => mountLife(game,o,mg)});
   let mg = null;
-  loadMinigames().then(m => { mg = m; if (m) life.attach(m); dayBoard?.rearm(); });
+  loadMinigames().then(m => { mg = m; if (m) { life.attach(m); folkLines.fisher.lines.push(...life.chatLines('fishing_fisher')); } dayBoard?.rearm(); });
   const herbalist = createHerbalist(scene,{height:(x,z) => footing({city,land})(x,z)}), herbView = createHerbView(scene,{herbs,height:(x,z) => footing({city,land})(x,z)});
   // The awning of the stall keeps the third-person camera out of it, like the shop boxes do.
   { const {at:[cx,cy],size:[w,d]} = herbalistData.cart, box = block(scene,[w+.1,2.3,d+.1],[cx,(footing({city,land})(cx,-cy) ?? .8)+1.15,-cy],0); box.visible = false; solids.push(box); }
