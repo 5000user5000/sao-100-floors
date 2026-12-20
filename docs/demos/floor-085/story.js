@@ -172,11 +172,12 @@ export class Story {
     this.paintTracker();
     this.say(r.lines, r.retry ? ch : null);
   }
-  close() { this.open = false; this.box.classList.remove('on'); this.paintTracker(); }
+  close() { this.open = false; this.box.classList.remove('on'); this.paintTracker(); const a = this.afterClose; this.afterClose = null; a?.(); }
   interact() {
     if (this.open) return this.next();
     const id = this.near; if (!id) return false;
     const r = this.quest.interact(id);
+    this.afterClose = id === 'vendor' ? () => this.onShop?.() : null;
     const sp = this.npcs[id] || this.folk.find((f) => f.def.id === id);
     this.spoke = false;
     if (sp) { this.speaker = sp; setPose(sp, 'Talk'); setFace(sp, lineTone(r.lines[0] || ['', ''], true)); }

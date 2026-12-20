@@ -85,6 +85,7 @@ body.touch #actpad{display:grid;position:fixed;right:12px;bottom:122px;grid-temp
 body.touch #pbar{bottom:auto;top:184px;width:200px}
 body.touch #prompt{bottom:270px}
 @media (max-aspect-ratio:1/1){#tracker{top:100px;max-width:200px}#bossbar{top:150px;width:92vw}}
+#shop{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,94vw);max-height:80vh;overflow:auto;padding:14px 16px;z-index:31}#shop.on{display:block}#shop h2{margin:0 0 6px;font-size:16px}#shop h3{margin:8px 0 4px;font-size:14px}#shop .sline{display:flex;gap:8px;align-items:center;font-size:13px}#shop .sline img{width:56px;height:56px;border-radius:8px;object-fit:cover}#shop .col{font-size:13px;margin:6px 0}ul.shop{list-style:none;margin:0;padding:0}ul.shop li{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px}ul.shop img{width:32px;height:32px;border:2px solid #776;border-radius:6px}ul.shop span{flex:1}ul.shop small{margin-left:6px;opacity:.7}
 #journal{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,92vw);max-height:78vh;overflow:auto;padding:14px 16px;z-index:30}
 #journal.on{display:block}#journal h2{margin:0 0 8px;font-size:16px}#journal h3{margin:10px 0 4px;font-size:14px}#journal h3 small{opacity:.7;margin-left:6px}
 #journal ol{margin:0;padding-left:20px;font-size:13px}#journal li.done{opacity:.55;text-decoration:line-through}#journal li.now{color:#ffd27a}#journal .rw{font-size:12px;opacity:.8}
@@ -116,6 +117,7 @@ body.touch #prompt{bottom:270px}
 <div id="side" class="panel" style="position:static;padding:12px"><h2>全層地圖・傳送</h2><div id="travel"></div><button id="closemap">關閉 Esc</button></div>
 </div>
 <div id="pbar" class="panel"><div class="row"><span>HP</span><span id="hptext"></span></div><div class="bar"><i id="hpfill"></i></div><div class="bar" style="height:6px"><i id="spfill"></i></div><div id="pstatus"></div></div>
+<div id="shop" class="panel" role="dialog" aria-label="商販"><h2>商販</h2><div class="sline"><img id="shopportrait" alt=""><span id="shopline"></span></div><div id="shoplist"></div><button id="closeshop">離開 Esc</button></div>
 <div id="journal" class="panel" role="dialog" aria-label="任務日誌"><h2>任務日誌</h2><div id="jlist"></div><button id="closejournal">關閉 O</button></div>
 <div id="fade"></div>
 <div id="subtitle" aria-live="polite"><b></b><span></span></div>

@@ -228,6 +228,13 @@ def main():
             assert r["near"] == fid and r["open"] and r["pose"] == "Talk" and r["who"], f"local {fid} not talkable {r}"
             assert r["pic"] and f"/portraits/{fid}_" in r["pic"], f"portrait missing for {fid} {r}"
             assert r["after"] == ("Walk" if fid == "child" else "Idle"), f"local {fid} pose after talk {r}"
+        # 商販：聊完開店；點購買扣 Col、進背包、換台詞；關店後收到告別句
+        r = page.evaluate("""(() => { const f = __f085, u = f.shopUI, open = u.open, c0 = f.wallet.col(), n0 = f.bag.count('f085_vendor_salt');
+          document.querySelector('#shoplist li[data-buy="f085_vendor_salt"] button').click();
+          const out = { open, paid: c0 - f.wallet.col(), got: f.bag.count('f085_vendor_salt') - n0, line: document.getElementById('shopline').textContent,
+            pic: document.getElementById('shopportrait').src, rows: document.querySelectorAll('#shoplist li[data-buy]').length };
+          u.toggle(false); out.closed = !u.open; return out; })()""")
+        assert r["open"] and r["paid"] == 60 and r["got"] == 1 and r["rows"] == 10 and "vendor_smile" in r["pic"] and r["closed"] and r["line"], f"vendor shop {r}"
         shoes = "(() => { const v = {}; __f085.story.npcs.cenzhou.g.traverse((o) => { if (o.name === 'Shoe_R_Light' || o.name === 'Boot_R') v[o.name] = o.visible; }); return v; })()"
         assert page.evaluate(shoes) == {"Shoe_R_Light": True, "Boot_R": False}, f"default shoes {page.evaluate(shoes)}"
         page.evaluate("""(async () => { const q = __f085.quest, s = __f085.story; q.set('flag_f085_lights_read');

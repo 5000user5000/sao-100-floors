@@ -300,7 +300,7 @@ export const SPOTS = {
   plate: { ...at(-5, 7), label: '轉動入口導板', r: 3 },
   lever: { ...at(5, -7), label: '拉下回程拉桿', r: 3 },
   exit: { x: h9.x, y: h9.y + 20, label: '走上行出口', r: 4 },
-  vendor: { x: -14, y: 20, label: '和商販聊聊', r: 3 },
+  vendor: { x: -14, y: 20, label: '和商販聊聊・交易', r: 3 },
   fisher: { x: -28, y: 44, label: '和漁夫聊聊', r: 3 },
   child: { x: -6, y: 32, label: '和孩子聊聊', r: 3 },
   // 支線（story.md「兩條選做支線」，台詞原創補完）

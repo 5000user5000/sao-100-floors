@@ -1,6 +1,7 @@
 // 第 85 層掉落：物品、稀有度、各魔物掉落表（原創補完；依 ecology.md 的森道樹人、林道蕈菇、湖畔與迴廊的蟹、boss.md 三頭漩渦）。
 // 背包規則用共用 life-skills 的 createInventory（#631）；本檔只負責掉落與圖示。
 import { createInventory } from '../../shared/life-skills/life-skills.js';
+import { SHOP_DATA } from './shop-data.js';
 
 export const RARITY = {
   common: { name: '普通', color: '#d8d4c8' },
@@ -23,6 +24,9 @@ export const ITEMS = {
   clearflow_crystal: { name: '清流結晶', rarity: 'epic', shape: 'crystal', tint: '#7fe0ff', desc: '圓廳池心凝出的結晶，握著能聽見水聲。' },
   seal_horn: { name: '右頭封印角', rarity: 'epic', shape: 'horn', tint: '#b0a0e0', desc: '破壞右頭時折下的角，上面刻著封印的紋。' },
 };
+// 商販賣的貨（背包可放）；圖示尚未畫，先用文字佔位
+export const GOODS = Object.fromEntries(SHOP_DATA.sell.map((e) => [e.id, { name: e.name, rarity: 'common', desc: e.description, category: e.category }]));
+export const itemInfo = (id) => ITEMS[id] || GOODS[id];
 // 每列：物品、機率、數量範圍；同一隻魔物各列獨立擲骰
 export const DROPS = {
   treefolk: [['wet_leaf', 0.7, 1, 2], ['moss_core', 0.25, 1, 1], ['bluebell_knot', 0.06, 1, 1]],
@@ -41,19 +45,22 @@ export function rollDrops(kind, rnd = Math.random) {
 export const BAG_KEY = 'f085.bag';
 export function createBag(store = null) {
   const inv = createInventory();
-  try { const o = JSON.parse(store?.getItem(BAG_KEY) || '{}'); for (const [k, v] of Object.entries(o)) if (ITEMS[k] && Number.isSafeInteger(v) && v > 0) inv.add(k, v); } catch {}
+  const save = () => { try { store?.setItem(BAG_KEY, JSON.stringify(inv.toJSON())); } catch {} };
+  try { const o = JSON.parse(store?.getItem(BAG_KEY) || '{}'); for (const [k, v] of Object.entries(o)) if (itemInfo(k) && Number.isSafeInteger(v) && v > 0) inv.add(k, v); } catch {}
   return {
     inv,
-    add(item, n = 1) { if (!ITEMS[item] || !inv.add(item, n)) return false; try { store?.setItem(BAG_KEY, JSON.stringify(inv.toJSON())); } catch {} return true; },
+    add(item, n = 1) { if (!itemInfo(item) || !inv.add(item, n)) return false; save(); return true; },
+    remove(item, n = 1) { if (!inv.remove(item, n)) return false; save(); return true; },
     count: (item) => inv.count(item),
     // 日誌用：依稀有度高到低、名稱排序
     list() {
       const order = Object.keys(RARITY);
-      return Object.entries(inv.toJSON()).map(([id, n]) => ({ id, n, ...ITEMS[id] }))
+      return Object.entries(inv.toJSON()).map(([id, n]) => ({ id, n, ...itemInfo(id) }))
         .sort((a, b) => order.indexOf(b.rarity) - order.indexOf(a.rarity) || a.name.localeCompare(b.name));
     },
   };
 }
 
 // 圖示：icons/<id>.webp（128×128 透明，原創）；稀有度色框由介面繪製
-export const itemIcon = (id) => (ITEMS[id] ? `./icons/${id}.webp` : '');
+const glyph = (ch) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="10" fill="#3a3326"/><text x="32" y="43" font-size="30" text-anchor="middle" fill="#e8dcc0">${ch}</text></svg>`);
+export const itemIcon = (id) => (ITEMS[id] ? `./icons/${id}.webp` : GOODS[id] ? glyph(GOODS[id].name[0]) : '');

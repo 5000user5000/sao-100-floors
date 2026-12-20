@@ -1,4 +1,5 @@
 // 第 85 層試玩：地形、城鎮、五個野外區、石窟、第三人稱移動、小地圖與傳送；第三階段加入戰鬥、劇情與配樂
+import { createWallet, createVendorShop, ShopUI } from './shop.js';
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL } from './data.js';
 import { CAVE_BOX, buildTerrain, buildRoute, buildMist, buildLanternFlowers } from './nature.js';
@@ -198,14 +199,18 @@ const sfx = new Sfx(music);
 fight.sfx = sfx; story.sfx = sfx;
 const bag0 = createBag(window.localStorage);
 // 拾取同時解鎖圖鑑物品
-const bag = { ...bag0, add: (item, n) => { const ok = bag0.add(item, n); if (ok) quest.unlock('drops', item); return ok; } };
-for (const it of bag0.list()) quest.unlock('drops', it.id);
+const bag = { ...bag0, add: (item, n) => { const ok = bag0.add(item, n); if (ok && ITEMS[item]) quest.unlock('drops', item); return ok; } };
+for (const it of bag0.list()) if (ITEMS[it.id]) quest.unlock('drops', it.id);
 for (const id of hud.discovered) quest.unlock('zones', id);
 if (quest.flag('flag_f085_trihead_defeated')) quest.unlock('monsters', 'boss');
 const loot = new Loot(scene, { bag, sfx, hud, heightAt });
 fight.onDrop = (kind, x, y) => loot.drop(rollDrops(kind), x, y);
 fight.onBossDrop = () => { const l = rollDrops('boss'); for (const d of l) bag.add(d.item, d.n); if (l.length) sfx.play('pickup'); return l.map((d) => ({ ...d, name: ITEMS[d.item].name })); };
 const journal = new Journal(quest, sfx, bag);
+const wallet = createWallet(window.localStorage);
+const shop = createVendorShop({ bag, wallet, store: window.localStorage });
+const shopUI = new ShopUI({ shop, bag, wallet, sfx, onClose: (l) => { if (l) hud.flash(`商販：${l[1]}`); } });
+story.onShop = () => shopUI.toggle(true);
 const subEl = document.getElementById('subtitle');
 const bossLines = new BossLines({ show: (l) => { subEl.classList.toggle('on', !!l); if (l) { subEl.querySelector('b').textContent = l.speaker; subEl.querySelector('span').textContent = l.text; } } });
 fight.lines = bossLines;
@@ -258,7 +263,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyO' && !e.repeat) journal.toggle();
   if (e.code === 'KeyM') hud.toggleMap();
   if (e.code === 'KeyN') setNight(!state.night);
-  if (e.code === 'Escape') { hud.toggleMap(false); if (journal.open) journal.toggle(false); }
+  if (e.code === 'Escape') { hud.toggleMap(false); if (journal.open) journal.toggle(false); if (shopUI.open) shopUI.toggle(false); }
   if (e.code === 'KeyH') {
     // 除錯：交戰中直接破壞右頭；未交戰時只切換顯示
     if (fight.tri.engaged && !fight.tri.dead && !fight.tri.heads.R.broken) fight.bossResult(fight.tri.damage(fight.tri.heads.R.hp / 1.2 + 1, 'R'));
@@ -462,7 +467,7 @@ loadEl.remove();
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines,
+  collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet,
   blocked: (x, y) => collider.blocked(x, y, 0.4),
   post, perf: () => ({ ...stats(), geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, foes: foes.list.length, buildings: blds.placed.length, colliders: collider.count, buildMs: Math.round(buildMs) }),
   ready: true,

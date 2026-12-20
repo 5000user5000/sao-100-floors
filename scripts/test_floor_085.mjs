@@ -1,5 +1,8 @@
 // 第 85 層試玩資料與幾何檢查：node scripts/test_floor_085.mjs
 import assert from 'node:assert/strict';
+import { createWallet, createVendorShop, tradeLine, resultEvent, START_COL } from '../docs/demos/floor-085/shop.js';
+import { SHOP_DATA } from '../docs/demos/floor-085/shop-data.js';
+import { createBag as mkBag } from '../docs/demos/floor-085/drops.js';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Collider } from '../docs/demos/floor-085/collide.js';
@@ -457,5 +460,28 @@ await test('魔物模型（第三版）：六個 glb 都在且 ≤ 3MB；蟹的�
   for (const k of ['crab', 'treefolk', 'mushroom']) for (const suf of ['', '_low']) { const st = statSync(join(DIR, 'models', `foe_${k}${suf}.glb`)); assert.ok(st.size > 1000 && st.size < 3 * 1024 * 1024, k + suf); }
   assert.ok(FOE_BODY.crab.r >= 1.2 && FOE_BODY.crab.top >= 2.6); assert.ok(FOE_STATS.crab.reach >= 3);
   for (const k of ['crab', 'treefolk', 'mushroom']) assert.ok(FOE_BODY[k], k);
+});
+await test('商販：調價、買賣、預算、存檔與每日補貨', () => {
+  const price = Object.fromEntries(SHOP_DATA.sell.map((e) => [e.id, e.price]));
+  assert.equal(price.f085_vendor_dew, 400); assert.equal(price.f085_vendor_amber, 850); assert.equal(price.f085_vendor_bran, 110);
+  assert.equal(SHOP_DATA.sell.length, 10); assert.equal(SHOP_DATA.buy.length, 33);
+  for (const ev of ['buy', 'sell', 'insufficient', 'full', 'limit', 'bye']) assert.ok(tradeLine(ev), ev);
+  const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
+  let t = new Date(2026, 0, 1, 10).getTime(); const now = () => t;
+  const bag = mkBag(store), wallet = createWallet(store), shop = createVendorShop({ bag, wallet, store, now });
+  assert.equal(wallet.col(), START_COL);
+  assert.equal(shop.buy('f085_vendor_dew', 1, { txId: 'a' }).ok, true);
+  assert.equal(wallet.col(), START_COL - 400); assert.equal(bag.count('f085_vendor_dew'), 1);
+  assert.equal(shop.buy('f085_vendor_dew', 1, { txId: 'a' }).duplicate, true); assert.equal(wallet.col(), START_COL - 400);
+  const r = shop.buy('f085_vendor_pick', 1); assert.equal(r.ok, false); assert.equal(resultEvent(r, 'buy'), 'insufficient');
+  bag.add('seal_horn', 9);
+  let sold = 0; while (shop.sell('seal_horn', 1).ok) sold++;
+  assert.equal(sold, 5); assert.equal(resultEvent(shop.sell('seal_horn', 1), 'sell'), 'limit');
+  assert.equal(shop.sell('f085_vendor_dew', 1).ok, false);
+  // 重新讀檔：Col、背包、庫存都還在
+  const bag2 = mkBag(store), w2 = createWallet(store), shop2 = createVendorShop({ bag: bag2, wallet: w2, store, now });
+  assert.equal(w2.col(), wallet.col()); assert.equal(bag2.count('seal_horn'), 4); assert.equal(shop2.stock('f085_vendor_dew'), 5);
+  assert.equal(shop2.budgetLeft(), 9600 - 5 * 1750);
+  t += 86400000; assert.equal(shop2.stock('f085_vendor_dew'), 6); assert.equal(shop2.budgetLeft(), 9600);
 });
 console.log(`# ${n} tests passed`);
