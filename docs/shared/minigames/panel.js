@@ -1,6 +1,6 @@
 // 小遊戲面板（可選）：canvas 畫面 + 大按鈕，單手可玩。
 // 按住畫面（或空白鍵）= 按住；需要點位置的階段（找草藥、敲礦、揮網）改為點擊。
-// mountMinigamePanel(parent, game, {onDone, onEvent, art, reducedMotion, colorBlind, labels}) → {el, destroy()}
+// mountMinigamePanel(parent, game, {onDone, onEvent, art, insetTop, reducedMotion, colorBlind, labels}) → {el, destroy()}
 // art: 圖檔資料夾 URL（例如 new URL('./assets/', import.meta.url)），省略時只畫向量圖形。
 // 釣魚、採藥、煉金、採礦的擬真畫面在 scenes.js。
 import { createScenes } from './scenes.js';
@@ -26,6 +26,26 @@ const PHASE = { cast: '拋竿', wait: '等待', bite: '咬鉤！', fight: '拉�
   chop: '切塊', read: '看傾向', notch: '砍缺口', back: '鋸背面', fall: '倒下', add: '加料', flip: '翻面', cover: '加蓋', serve: '起鍋', done: '完成', ready: '準備' };
 const QUALITY = { poor: '粗糙', normal: '普通', good: '良好', perfect: '完美' };
 
+/**
+ * 圖檔設定：art 可為資料夾 URL，或 {base, background, props:{名稱: URL}}。
+ * background 取代本遊戲背景；props 以道具名（如 'mortar'、'cooking/pot'、'bugs/net-ready'）取代單張圖。未指定的沿用 base 內預設圖。
+ */
+export function resolveArt(art, type) {
+  const cfg = art && typeof art === 'object' && !(art instanceof URL) ? art : { base: art };
+  const base = cfg.base ? String(cfg.base).replace(/\/?$/, '/') : null;
+  const over = { ...(cfg.props || {}) };
+  if (cfg.background && BG[type]) over[BG[type]] = cfg.background;
+  if (cfg.background && type === 'bugs') for (const k of ['bugs/grass', 'bugs/trunk', 'bugs/flowers']) over[k] ??= cfg.background;
+  const url = (name) => (over[name] ? String(over[name]) : base ? `${base}${name}.webp` : null);
+  return { base, url, overridden: (name) => name in over };
+}
+
+/** 上方保留區：insetTop（畫布座標，0–120）時把整個畫面等比縮小、置中下移，讓樓層標題不壓到畫面文字。 */
+export function insetTransform(W, H, top = 0) {
+  const t = Math.max(0, Math.min(120, +top || 0)); const s = (H - t) / H;
+  return { s, x: (W - W * s) / 2, y: t };
+}
+
 export function mountMinigamePanel(parent, game, o = {}) {
   const doc = parent.ownerDocument; const win = doc.defaultView;
   if (!doc.getElementById('mg-style')) { const st = doc.createElement('style'); st.id = 'mg-style'; st.textContent = CSS; doc.head.appendChild(st); }
@@ -42,19 +62,17 @@ export function mountMinigamePanel(parent, game, o = {}) {
 
   // 圖檔（可選）
   const img = {};
-  const artBase = o.art ? String(o.art).replace(/\/?$/, '/') : null;
+  const art = resolveArt(o.art, game.type); const artBase = art.base;
   const icon = (id) => { // 資料圖示 assets/icons/<id>.webp，載入失敗就不畫
     if (!artBase || o.icons === false || !id || id in img) return img[id] || null;
     img[id] = null; const im = new win.Image(); im.onload = () => { img[id] = im; }; im.src = `${artBase}icons/${id}.webp`; return null;
   };
   const asset = (path) => { // 子資料夾圖檔（assets/<path>.webp），給 scenes.js 用
-    if (!artBase || path in img) return img[path] || null;
-    img[path] = null; const im = new win.Image(); im.onload = () => { img[path] = im; }; im.src = `${artBase}${path}.webp`; return null;
+    if (path in img) return img[path] || null;
+    img[path] = null; const src = art.url(path); if (!src) return null;
+    const im = new win.Image(); im.onload = () => { img[path] = im; }; im.src = src; return null;
   };
-  if (o.art) {
-    const base = artBase;
-    for (const n of [BG[game.type], ...PROPS].filter(Boolean)) { const im = new win.Image(); im.onload = () => { img[n] = im; }; im.src = `${base}${n}.webp`; }
-  }
+  for (const n of [BG[game.type], ...PROPS].filter(Boolean)) asset(n);
 
   let note = '', shake = 0, raf = 0, last = win.performance.now(), actKey = '';
   let scene = null;
@@ -194,6 +212,7 @@ export function mountMinigamePanel(parent, game, o = {}) {
     game.step(dt);
     const st = game.state;
     ctx.save();
+    const ins = insetTransform(W, H, o.insetTop); if (ins.y) { ctx.fillStyle = '#0a101c'; ctx.fillRect(0, 0, W, H); ctx.translate(ins.x, ins.y); ctx.scale(ins.s, ins.s); }
     if (shake > 0) { shake -= dt; ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6); }
     ctx.clearRect(0, 0, W, H);
     if (img[BG[game.type]]) { ctx.globalAlpha = scene.has(game.type) ? 1 : 0.55; ctx.drawImage(img[BG[game.type]], 0, 0, W, H); ctx.globalAlpha = 1; }
