@@ -1,4 +1,4 @@
-// 共用解謎小遊戲：1A2B、燈陣、順序記憶、時機條。純 ES module，不依賴 three.js 或 DOM。
+// 共用解謎小遊戲：1A2B、燈陣、順序記憶、時機條、撬鎖。純 ES module，不依賴 three.js 或 DOM。
 // 亂數 rng()（回傳 0~1）與時間 now()（毫秒）由呼叫端注入；失敗回傳 { ok:false, reason }，不丟錯。
 // 存檔用 toJSON()／loadPuzzle()；跳過費用只回報給呼叫端，模組不扣款。
 
@@ -212,7 +212,71 @@ export function createTimingBar(opts = {}) {
   return g;
 }
 
-const MAKERS = { 'bulls-cows': createBullsCows, 'lights-out': createLightsOut, sequence: createSequence, 'timing-bar': createTimingBar };
+/** 寶箱撬鎖等級表：段數、角度容差（±度）、每輪可按下的時間窗（秒）。 */
+export const LOCK_TIERS = {
+  1: { stages: 1, tolerance: 25, window: 1.2 },
+  2: { stages: 2, tolerance: 16, window: 0.9 },
+  3: { stages: 3, tolerance: 10, window: 0.6 },
+  4: { stages: 4, tolerance: 6, window: 0.4 },
+};
+const angleDiff = (a, b) => ((a - b + 540) % 360) - 180;
+
+/**
+ * 撬鎖：轉盤角度對準刻槽，且節拍條（cycle 秒一輪）在時間窗內按下才算過一段。
+ * 失敗只回報 wear:1（扣撬鎖工具 1 點由呼叫端處理），已過段數保留，永不鎖死。
+ * unlockWithTool() 表示使用開鎖工具直接開啟；工具扣除同樣由呼叫端處理。
+ */
+export function createLockpick(opts = {}) {
+  const { tier = 1, cycle = 3, rng = Math.random, now = () => Date.now() } = opts;
+  const t = LOCK_TIERS[tier];
+  if (!t || !(cycle > t.window)) return fail('bad_tier');
+  const mk = () => ({ angle: Math.floor(rng() * 360), at: rng() * (cycle - t.window) });
+  const state = { tier, slots: Array.from({ length: t.stages }, mk), stage: 0, startedAt: now(), tries: 0, fails: 0, status: 'playing', openedBy: null };
+  const beat = (ms = now()) => (((ms - state.startedAt) / 1000) % cycle + cycle) % cycle;
+  const g = base('lockpick', { tier, cycle }, state, {
+    tier: t,
+    beat,
+    start() { state.startedAt = now(); return { ok: true }; },
+    /** angle：0~360 度；timing：節拍條位置（秒，0~cycle），省略時以 now() 計算。 */
+    attempt(angle, timing) {
+      if (state.status !== 'playing') return fail('finished');
+      if (!Number.isFinite(angle)) return fail('bad_angle');
+      if (timing !== undefined && !(Number.isFinite(timing) && timing >= 0 && timing <= cycle)) return fail('bad_timing');
+      const tm = timing ?? beat();
+      const slot = state.slots[state.stage];
+      const off = angleDiff(angle, slot.angle);
+      const okAngle = Math.abs(off) <= t.tolerance;
+      const okTime = tm >= slot.at && tm <= slot.at + t.window;
+      state.tries += 1;
+      if (!(okAngle && okTime)) {
+        state.fails += 1;
+        const why = [];
+        if (!okAngle) why.push(off < 0 ? 'left' : 'right');
+        if (!okTime) why.push(tm < slot.at ? 'early' : 'late');
+        return { ok: true, result: 'miss', wear: 1, why, stage: state.stage, stages: t.stages };
+      }
+      state.stage += 1;
+      if (state.stage < t.stages) return { ok: true, result: 'pass', wear: 0, stage: state.stage, stages: t.stages };
+      state.status = 'solved'; state.openedBy = 'pick';
+      return { ok: true, result: 'open', wear: 0, stage: state.stage, stages: t.stages };
+    },
+    /** 使用開鎖工具直接開啟，與等級、剩餘段數無關。已開啟回 finished，呼叫端不應再扣工具。 */
+    unlockWithTool() {
+      if (state.status !== 'playing') return fail('finished');
+      state.status = 'solved'; state.openedBy = 'tool';
+      return { ok: true, result: 'open', wear: 0, tool: 1 };
+    },
+    /** 提示：目前段刻槽角度與時間窗。 */
+    hint() {
+      if (!g.canHint()) return fail('hint_locked');
+      const s = state.slots[state.stage];
+      return { ok: true, angle: s.angle, from: s.at, to: s.at + t.window };
+    },
+  });
+  return g;
+}
+
+const MAKERS = { 'bulls-cows': createBullsCows, 'lights-out': createLightsOut, sequence: createSequence, 'timing-bar': createTimingBar, lockpick: createLockpick };
 
 /** 依類型建立：create('bulls-cows', opts)。 */
 export function createPuzzle(type, opts = {}) {
