@@ -27,7 +27,7 @@ status: integration_guide
 |S05|3D 渲染與光影|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/demos/floor-001/aincrad-lighting.js#createAincradCinemaPipeline docs/demos/floor-041/three.module.min.js|
 |S06|啟動、存讀、切換樓層|現行|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md|
 |S07|任何可見 UI 文字|現行|TECH_STACK_AND_ENGINE_MANUAL.md|
-|S08|3D 桌面鍵鼠、可操作入口與焦點切換、觸控 HUD|現行+可用|docs/shared/desktop-input/desktop.mjs#mountDesktop docs/shared/desktop-input/settings.mjs#createSettings docs/shared/desktop-input/bindings.mjs#defaults docs/shared/desktop-input/README.md TECH_STACK_AND_ENGINE_MANUAL.md docs/shared/aincrad-hud/action-bridge.js#createActionBridge,bindKeyboard|
+|S08|3D 桌面鍵鼠（現行預設不變，RFC-0004 僅供選用試行）、可操作入口與焦點切換、觸控 HUD|現行+可用|docs/shared/desktop-input/desktop.mjs#mountDesktop docs/shared/desktop-input/settings.mjs#createSettings docs/shared/desktop-input/bindings.mjs#defaults docs/shared/desktop-input/README.md TECH_STACK_AND_ENGINE_MANUAL.md docs/shared/aincrad-hud/action-bridge.js#createActionBridge,bindKeyboard|
 |S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js#BgmCrossfader docs/shared/audio/README.md docs/shared/audio/synth/synth.mjs#check docs/shared/audio/synth/cli.mjs docs/shared/audio/synth/README.md docs/shared/audio/synth/tests/synth.test.mjs docs/demos/floor-001/audio-engine.js#SaoAudioEngine docs/demos/floor-001/town-audio.js#TownAudioEngine|
 |S10|生物、NPC 或任務|現行+可用|systems/creatures/README.md systems/characters/README.md systems/CORE_MECHANICS_SPEC.md|
 |S11|戰鬥、技能或 Boss|現行|systems/CORE_MECHANICS_SPEC.md systems/combat/README.md systems/skills/README.md systems/bosses/README.md docs/demos/floor-001/palette.js#mountBar,readSlot,highlight docs/demos/floor-001/practice.js#createPractice|
@@ -119,9 +119,11 @@ F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedD
 手冊 §8.1 要求 UI 提供 `name_zh`、`name_en`。沿用本層 i18n 和網址／偏好優先序，靜態與動態文字、操作提示、選單、HUD、任務、錯誤及結算都要查。切換語言後重繪已開啟的 UI，驗插值、缺鍵回退、溢出、重入與進度不變。全文劇情翻譯範圍未決，列缺口。
 
 ### S08　鍵鼠、手把與觸控
-**桌面鍵鼠**　新建 3D 入口先讀 [桌面接入範例](../../docs/shared/desktop-input/README.md) 與手冊 §9。從樓層引入 `../../shared/desktop-input/desktop.mjs` 的 mountDesktop。既有入口先列衝突和回退方式，保留等價操作。所有場景共用設定及動作語意，F 只互動、E 劍技、Q 爆發、Space 跳、左 Shift／右鍵閃跑、Tab 輪盤。舊入口與 bindKeyboard 均不得同時處理相同事件。RFC-0004（#297）未定案的鍵鼠候選機制及 #355 提案不自動擴張為必要功能。
+**桌面鍵鼠現行預設不變**。新建與既有 3D 入口均依[技術手冊 §9](../../TECH_STACK_AND_ENGINE_MANUAL.md) 保留 WASD 移動、左鍵斬擊／蓄力、右鍵彈反、Space 閃避、Q 換手、Tab 鎖敵、F 捏結晶。依 [#297 決議](https://github.com/waterdolphinkiller/sao-100-floors/issues/297)，正式切換前須通過隔離實機與真人盲測（每項至少 9/10 成功、零誤觸且不低於原版），並完成至少 72 小時的 Tier 4 公開討論、取得社群共識。
 
-畫布或 isGameFocus 指定的非模態 HUD 取焦且已離開登入、文字與選單時才啟用。混用觸控時傳同一個 bridge 給 mountDesktop 與 createTouchHud，不再綁 bindKeyboard。F 透過 getInteractTarget 讀取 S14 目標，Z 必須提供 canUse 分別驗證短長按在按下與執行時的資格。逐幀 tick，換場／開面板立即 reset，卸載 dispose。用 createSettings 取得實際鍵表及提示，改鍵與匯入需預覽確認。跑 `node --test docs/shared/desktop-input/tests/*.test.mjs`。實測探索→選單→文字→戰鬥→失焦→返回，核對鎖鼠、卡鍵、改鍵、實際消耗及舊版回退。沒實機就 PENDING。手把另驗震動，觸控另驗方向及多指取消。
+**RFC-0004 僅供選用試行**。未選擇試行時，無須接入桌面模組或更換鍵位。選擇試行的樓層先列出衝突和回退方式，再依[桌面接入範例](../../docs/shared/desktop-input/README.md) 從 `../../shared/desktop-input/desktop.mjs` 引入 `mountDesktop`。試行版探索與戰鬥共用候選鍵表，F 互動、E 劍技、Q 爆發、Space 跳躍、左 Shift／右鍵閃避或疾跑、Tab 輪盤。保留原版供回退，停用重複監聽，勿將候選鍵表或 #355 提案當成必接規範。
+
+**試行接法與驗收**　畫布或 isGameFocus 指定的非模態 HUD 取焦且已離開登入、文字與選單時才啟用。混用觸控時傳同一個 bridge 給 mountDesktop 與 createTouchHud，不再綁 bindKeyboard。F 透過 getInteractTarget 讀取 S14 目標，Z 必須提供 canUse 分別驗證短長按在按下與執行時的資格。逐幀 tick，換場／開面板立即 reset，卸載 dispose。用 createSettings 取得實際鍵表及提示，改鍵與匯入需預覽確認。跑 `node --test docs/shared/desktop-input/tests/*.test.mjs`。實測探索→選單→文字→戰鬥→失焦→返回，核對鎖鼠、卡鍵、改鍵、實際消耗及舊版回退。沒實機就 PENDING。手把另驗震動，觸控另驗方向及多指取消。
 
 **既有 HUD 橋接**　從 `shared/aincrad-hud/action-bridge.js` 建立 `bridge = createActionBridge(adapter)`。樓層提供同步 `adapter.dispatch(e)`，依動作回傳 accepted、rejected 或 unsupported，不重送。用 `adapter.reset(reason)` 清除移動與疾跑，失焦、旋轉、切背景不可等待後續 stop。若採用 `unbind = bindKeyboard(bridge, {isEnabled, getInteractTarget})`，先移除重複按鍵處理，編輯、選單、文字輸入時停用，開面板立即 `unbind.release()`。離場呼叫 `unbind()`（有綁定時）和 `hud.destroy()`。驗同一動作只觸發一次、重入無殘留。執行 `node --test docs/shared/aincrad-hud/tests/*.test.mjs`，另記瀏覽器略過項目。
 
