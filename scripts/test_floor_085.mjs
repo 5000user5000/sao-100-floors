@@ -465,6 +465,7 @@ await test('商販：調價、買賣、預算、存檔與每日補貨', () => {
   const price = Object.fromEntries(SHOP_DATA.sell.map((e) => [e.id, e.price]));
   assert.equal(price.f085_vendor_dew, 400); assert.equal(price.f085_vendor_amber, 850); assert.equal(price.f085_vendor_bran, 110);
   assert.equal(SHOP_DATA.sell.length, 10); assert.equal(SHOP_DATA.buy.length, 33);
+  for (const e of SHOP_DATA.sell) { const st = statSync(join('docs/demos/floor-085/icons', `${e.id}.webp`)); assert.ok(st.size > 1000 && st.size <= 500 * 1024, e.id); }
   for (const ev of ['buy', 'sell', 'insufficient', 'full', 'limit', 'bye']) assert.ok(tradeLine(ev), ev);
   const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
   let t = new Date(2026, 0, 1, 10).getTime(); const now = () => t;

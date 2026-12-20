@@ -24,7 +24,7 @@ export const ITEMS = {
   clearflow_crystal: { name: '清流結晶', rarity: 'epic', shape: 'crystal', tint: '#7fe0ff', desc: '圓廳池心凝出的結晶，握著能聽見水聲。' },
   seal_horn: { name: '右頭封印角', rarity: 'epic', shape: 'horn', tint: '#b0a0e0', desc: '破壞右頭時折下的角，上面刻著封印的紋。' },
 };
-// 商販賣的貨（背包可放）；圖示尚未畫，先用文字佔位
+// 商販賣的貨（背包可放）
 export const GOODS = Object.fromEntries(SHOP_DATA.sell.map((e) => [e.id, { name: e.name, rarity: 'common', desc: e.description, category: e.category }]));
 export const itemInfo = (id) => ITEMS[id] || GOODS[id];
 // 每列：物品、機率、數量範圍；同一隻魔物各列獨立擲骰
@@ -62,5 +62,4 @@ export function createBag(store = null) {
 }
 
 // 圖示：icons/<id>.webp（128×128 透明，原創）；稀有度色框由介面繪製
-const glyph = (ch) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="10" fill="#3a3326"/><text x="32" y="43" font-size="30" text-anchor="middle" fill="#e8dcc0">${ch}</text></svg>`);
-export const itemIcon = (id) => (ITEMS[id] ? `./icons/${id}.webp` : GOODS[id] ? glyph(GOODS[id].name[0]) : '');
+export const itemIcon = (id) => (ITEMS[id] || GOODS[id] ? `./icons/${id}.webp` : '');
