@@ -38,6 +38,7 @@ status: integration_guide
 |S16|角色數值、負重、體力、耐久、異常狀態|可用|systems/stats/stats-rules.yaml systems/stats/stats.schema.json systems/stats/README.md rfcs/0010-character-stats-and-stamina.md docs/shared/stats/README.md docs/shared/stats/stats-rules.json docs/shared/stats/stats-core.js#ACTION_IDS,SPEND_ACTIONS,hpMax,strRequired,deriveStats,moveSpeed,actionCost,explainAction,canAct,spend,staminaTick,skillTiming,zeroPolicy,applyWear,repairItem,damageMultFromDurability,armsBlastWear docs/shared/stats/stats-core.d.ts docs/shared/stats/legacy.js#withRules,fromLegacy,LEGACY_PROFILES docs/shared/stats/legacy.d.ts|
 |S17|採集、配方、生活技能熟練度與使用物品|可用|docs/shared/life-skills/README.md docs/shared/life-skills/life-skills.js#createLifeSkills,createGathering,createRecipes,createProficiency,createItemUse,createInventory|
 |S18|任務或生活技能的解謎小遊戲（1A2B、燈陣、順序記憶、時機條、撬鎖）|可用|docs/shared/puzzles/README.md docs/shared/puzzles/puzzles.js#createPuzzle,loadPuzzle,createBullsCows,createLightsOut,createSequence,createTimingBar,createLockpick,LOCK_TIERS,qualityOf docs/shared/puzzles/puzzle-panel.js#mountPuzzlePanel|
+|S19|NPC 商店買賣、庫存補貨、報價與收購|可用|docs/shared/shop/README.md docs/shared/shop/shop.js#createShop,DEFAULT_SELL_RATIO|
 |S21|第三人稱鏡頭不穿牆、不穿進 Boss|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor|
 |S22|Demo 驗收：固定機位截圖、每視角三角面與繪製次數上限、手機觸控視窗|可用|docs/shared/acceptance/README.md docs/shared/acceptance/example.json docs/shared/acceptance/probe.js scripts/demo_acceptance.py|
 
@@ -210,6 +211,9 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 ### S17　生活技能
 有採集點、調製配方或可使用的消耗品時查 `shared/life-skills/README.md`。依 [#413](https://github.com/waterdolphinkiller/sao-100-floors/issues/413) 製作的第一版，可選用，不含畫面，互動入口沿用 S08。`createLifeSkills({nodes,recipes,effects,now,hour,onEffect})` 回傳 `gather`、`recipes`、`proficiency`、`use`、`inventory`。採集用 `start`、`cancel`、`complete`，取消不給物品、不加熟練度；`craft` 材料不足整筆拒絕；熟練度按種類分開；`use` 只呼叫一次 `onEffect`，由角色系統（S16）套用效果。存檔由樓層保存 `toJSON()`，`load()` 不重送效果，#386 定案前不寫入共用存檔。驗兩份野果煮一碗果湯、使用只扣一碗、取消不加熟練、讀檔不重複套用，執行 `node --test docs/shared/life-skills/tests/*.test.mjs`。已有自製採集或製作的樓層可沿用，不強制遷移。
+
+### S19　商店與收購
+有 NPC 商店、攤位或收購時查 `shared/shop/README.md`。依 [#411](https://github.com/waterdolphinkiller/sao-100-floors/issues/411) 與 [#410](https://github.com/waterdolphinkiller/sao-100-floors/issues/410) 製作的第一版，可選用，不含畫面與樓層資料。`createShop({id,shelf,restock,sellRatio,basePrice,isKey,buyBackBudget,now,wallet,inventory,persist})` 建立一間店，`quote` 報價不動背包，`buy`／`sell` 全部檢查通過才成交，同一 `txId` 只成交一次，`persist` 失敗整筆還原。收購價為基準價乘倍率（預設 0.5），關鍵物品拒收。補貨依注入時間按日或固定間隔，讀檔不補滿。#386 定案前不寫入共用存檔。驗兩攤搶最後一瓶、連按、寫檔失敗、0.4／0.6 倍率報價，執行 `node --test docs/shared/shop/tests/*.test.mjs`。
 
 ### S21　第三人稱鏡頭碰撞
 
