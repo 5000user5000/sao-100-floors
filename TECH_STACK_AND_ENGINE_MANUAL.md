@@ -534,8 +534,9 @@ export async function createAincradPhysics(groundFriction = 0.75) {
 ## 9. 🎮 跨端操控、手把雙馬達震動與 GPU 三檔自動畫質分級
 
 <!-- ai_assisted: true · human_reviewed: false · RFC-0004 desktop migration -->
-- **新建 3D 桌面入口**沿用 [共用鍵鼠模組](docs/shared/desktop-input/README.md) 與 [S08](systems/integration/README.md)。探索及戰鬥共用同一設定。WASD 移動、左 Ctrl 走跑、左 Shift／右鍵衝刺閃避或疾跑、Space 跳躍、左鍵普攻／蓄力、E 劍技、Q 爆發、F 互動、Tab 輪盤、Esc 返回、M 地圖、B 背包、C 角色、J 任務。其餘見 [RFC-0004 預設鍵位](rfcs/0004-unified-desktop-input.md#預設鍵位)。沒有對應能力時不得借鍵。手冊採用上述鍵義，不一併定案草案的閃避時機、彈反判定、飛行與體力數值。
-- **既有樓層分批移植**。原版保留 WASD、左鍵斬擊／蓄力、右鍵彈反、Space 閃避、Q Switch、Tab 鎖敵、F 結晶供回退。新版彈反、換手、鎖敵、結晶依序對應輪盤上、左、右、下，另保留可操作的替代入口。先核對原操作可達性、時限、焦點、消耗和舊技能欄，測過再切換。新舊監聽互斥。未通過時維持原版，列出受阻動作。
+- **桌面鍵鼠現行預設不變**。WASD 移動、左鍵斬擊／蓄力劍技、右鍵彈反、Space 閃避、Q 呼叫 `Switch!`、Tab 鎖敵、F 捏結晶。新建與既有樓層均維持現行預設，保留既有操作相容性。
+- **RFC-0004 候選鍵位，僅供選用試行**。有意試行的樓層可依 [S08](systems/integration/README.md) 接入[共用鍵鼠模組](docs/shared/desktop-input/README.md)。試行版探索與戰鬥共用[候選鍵表](rfcs/0004-unified-desktop-input.md#預設鍵位)，例如 F 互動、E 劍技、Q 爆發、Space 跳躍、Tab 輪盤。缺少對應能力時不得借鍵。新舊監聽互斥，保留原版供回退。
+- **正式切換條件**。依 [#297 決議](https://github.com/waterdolphinkiller/sao-100-floors/issues/297)，先以隔離實機與真人盲測比較右鍵彈反和右鍵閃避／衝刺（後者須提供免開輪盤的即時彈反入口），並比較閃避 A 放開判定與 B 按下即閃。每項測試須達 10 次至少成功 9 次、零誤觸且不低於原版。通過測試並完成至少 72 小時的 Tier 4 公開討論、取得社群共識後，才可正式切換預設。
 - **其他裝置**沿用原有支援。**Gamepad API 手把（彈反與 Boss 重踏觸發 `vibrationActuator.playEffect('dual-rumble', ...)` 雙馬達震動）** + 行動端自適應觸控。
 - **GPU** 三檔自動分級：
   - **Ultra（獨顯 / Apple Silicon）**：`1.55x` DPR + 全解析度體積霧 + 14-tap Contact AO + 雙平面即時水體反射。
