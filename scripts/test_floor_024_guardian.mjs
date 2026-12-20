@@ -12,7 +12,9 @@ import { heroes } from '../docs/demos/floor-024/combat-data.js';
 import { defeats, writeRecord, readRecord, key } from '../docs/demos/floor-024/boss.js';
 import { slotCount, reserveCount } from '../docs/demos/floor-024/skill-slots.js';
 import { keys } from '../docs/demos/floor-024/store.js';
-import { createWallet } from '../docs/demos/floor-024/wallet.js';
+import { createWallet, startCol } from '../docs/demos/floor-024/wallet.js';
+// New wallets start with startCol (no save); these tests begin from an empty wallet.
+const emptyWallet = store => { const w = createWallet(store); w.spend(startCol); return w; };
 import { talkStory } from '../docs/demos/floor-024/story-talk.js';
 
 const memory = () => { const data = new Map(); return {getItem:k => data.get(k) ?? null,setItem:(k,v) => data.set(k,v),data}; };
@@ -43,7 +45,7 @@ function arena(level) {
   const store = memory();
   if (level) store.setItem(keys.growth,JSON.stringify({version:1,level,exp:expToNext(level)-10,str:0,agi:0}));
   const growth = createGrowth(store), dropped = [], played = [];
-  const vitals = createVitals({max:growth.hp}), bag = createLocalBag({store}), wallet = createWallet(store);
+  const vitals = createVitals({max:growth.hp}), bag = createLocalBag({store}), wallet = emptyWallet(store);
   const loot = {drop:(...a) => dropped.push(a),take:() => false,prompt:() => null};
   const progress = createProgress({growth,vitals,bag,loot,sfx:{play:id => played.push(id)},wallet,random:() => 0});
   return {progress,growth,bag,wallet,dropped,played};

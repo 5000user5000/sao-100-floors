@@ -6,6 +6,8 @@ export const perDay = 3, changeHour = 4, exp = 10000; // the reward of a templat
 
 // Map metres. A spot is a place to walk to and look at.
 export const spots = {
+  'gauge-west':{center:[-433,1],reach:2.2,label:'查看西側水尺的刻線',area:'晨曦漁港'},
+  'gauge-east':{center:[-426,-1],reach:2.2,label:'查看東側水尺的刻線',area:'晨曦漁港'},
   'needle-a':{center:[-429,-4],reach:2.2,label:'查看繫船柱旁的木梭',area:'晨曦漁港'},
   'needle-b':{center:[-433,1],reach:2.2,label:'查看網架下的木梭',area:'晨曦漁港'},
   'needle-c':{center:[-426,-1],reach:2.2,label:'查看碼頭邊的木梭',area:'晨曦漁港'},
@@ -40,6 +42,7 @@ export const givers = {
   clerk:{name:'澄',center:[-430,3],reach:2.8,area:'晨曦漁港'},
   scribe:{name:'禾恩',center:[392.6,702.6],reach:2.8,area:'決鬥小島'},
   wright:{name:'芮',center:[-650,0],reach:2.8,area:'浮橋商業街'},
+  board:{name:'任務板',area:'帕納雷澤'},
   ...giverOf
 };
 
@@ -47,6 +50,16 @@ export const givers = {
 // `params` lists what the day may choose from; `count` is an inclusive range.
 // A `pick` card has two options of its own; the day draws one and it works like a card of that option's type.
 export const templates = {
+  'patrol-wick':{type:'patrol',title:'燈芯能撐多遠',giver:'guard',ask:'提燈走到舊城還剩多少油？替我跑一趟，好算巡夜的用量。',
+    goal:'走到蘆葦淺灘與沉沒舊城之間的步道兩端',params:{route:['sunken-town--reed-shore']},done:'換班前添半壺就夠了。',reward:{col:220,item:'wood',n:1}},
+  'talk-salt':{type:'talk',title:'鹽罐借給誰',giver:'mender',ask:'醃魚的鹽罐不見了，問問誰借去壓紙了。',
+    goal:'詢問市集的旅行商人與烘焙師傅',params:{who:['merchant','baker'],count:[2,2]},done:'罐底沾了麵粉，這下有眉目了。',reward:{col:150,item:'silver',n:1}},
+  'search-notch':{type:'search',title:'少了一格的水尺',giver:'clerk',ask:'水尺上有一格被船舷磨平了，幫我看看旁邊還剩幾道刻線。',
+    goal:'到晨曦漁港查看指定水尺',params:{spot:['gauge-west','gauge-east']},done:'還好旁邊的半格沒磨掉。',reward:{col:140,item:'iron',n:1}},
+  'collect-seal':{type:'collect',title:'漏水的餌盒',giver:'fisher',ask:'餌盒底下滲水了，帶點膠來補縫吧。',
+    goal:'交付沉沒舊城潮凝掉落的潮凝膠',params:{item:['gel'],count:[1,2]},done:'擱在膝上試了一會兒，褲子還是乾的。',reward:{col:240,item:'wood',n:1}},
+  'defeat-hook':{type:'defeat',title:'掛在腰間的釘袋',giver:'merchant',ask:'拾閘族扯走了釘袋，趁我撿釘子時替我看住路口。',
+    goal:'在沉沒舊城擊敗拾閘族',params:{kind:['goblin'],count:[1,2]},done:'數齊了，連彎的那根也在。',reward:{col:340,item:'iron',n:1}},
   'patrol-harbor':{type:'patrol',title:'桶底還有冰',giver:'fishmonger',ask:'挑魚的人走得慢，替我看看哪段路曬得最久。',
     goal:'從城內走到晨曦漁港，再走回來',params:{route:['panareze--dawn-harbor']},done:'這一段我就換肩快走。',reward:{col:180,item:'silver',n:1}},
   'patrol-wheel':{type:'patrol',title:'車輪試路',giver:'wright',ask:'空車都顛掉了銷子，幫我挨段看看。',needs:['pontoon-market'],
@@ -102,6 +115,11 @@ export const templates = {
 const gather = Object.fromEntries(Object.entries(herbCards).map(([id,c]) => ['gather-'+id.slice(5),{type:'gather',title:c.title,giver:c.giver,ask:c.ask,goal:c.goal,
   params:{item:[c.herb],count:c.count},done:c.done,reward:c.reward,night:c.night,low:c.low}]));
 Object.assign(templates,gather);
-export const names = {fisher:'漁夫',flower:'花販',ferry:'渡船工',mender:'補網老人',baker:'烘焙師傅',guard:'城鎮守衛',merchant:'旅行商人',child:'小孩',wright:'芮'};
+// The starter card (board-templates.md「歡迎來到 24 層」): always first on the board until its reward has been claimed once, never drawn.
+// Done by opening the board again after taking it, and handed in at the board itself.
+export const starter = 'welcome-24';
+templates[starter] = {type:'talk',title:'歡迎來到 24 層',giver:'board',starter:true,ask:'剛到帕納雷澤吧？先在這張單子上簽個名，再回頭看一眼任務板，就算報到完成。',
+  goal:'接下委託後，再查看一次任務板',params:{who:['board'],count:[1,1]},done:'報到完成。藥水和鹹卷收好，出城前先去市集逛逛。',reward:{col:100,item:'potion',n:2,more:{bun:1}}};
+export const names = {board:'任務板',fisher:'漁夫',flower:'花販',ferry:'渡船工',mender:'補網老人',baker:'烘焙師傅',guard:'城鎮守衛',merchant:'旅行商人',child:'小孩',wright:'芮'};
 export const kinds = {crab:'鋸額澤蟹',wolf:'蘆影狼',perch:'裂帆鱸',slime:'潮凝',goblin:'拾閘族'};
 export const routeNames = {'panareze--dawn-harbor':'帕納雷澤至晨曦漁港','panareze--reed-shore':'帕納雷澤至蘆葦淺灘','sunken-town--reed-shore':'蘆葦淺灘至沉沒舊城','panareze--duel-island':'帕納雷澤至決鬥小島','dawn-harbor--pontoon-market':'晨曦漁港至浮橋商業街'};

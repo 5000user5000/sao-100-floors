@@ -54,6 +54,8 @@ export function harborSound(player) {
     if (on) enable();
     else context?.suspend();
   }
+  // 'playback' keeps the sound on when an iPhone's ringer switch is silent. The touchend unlock is in hud.js.
+  if (globalThis.navigator?.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* older Safari */ }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) context?.suspend();
     else if (context) enable();

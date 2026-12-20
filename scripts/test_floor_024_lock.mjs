@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createWallet } from '../docs/demos/floor-024/wallet.js';
+import { createWallet, startCol } from '../docs/demos/floor-024/wallet.js';
+// New wallets start with startCol (no save); these tests begin from an empty wallet.
+const emptyWallet = store => { const w = createWallet(store); w.spend(startCol); return w; };
 import { createLocalBag } from '../docs/demos/floor-024/bag.js';
 import { createChests } from '../docs/demos/floor-024/chest.js';
 import { chests as chestData, ids as chestIds } from '../docs/demos/floor-024/chest-data.js';
@@ -18,7 +20,7 @@ const memory = () => { const data = new Map(); return {getItem:k => data.get(k) 
 const seeded = seed => () => { seed = (seed*1664525+1013904223)%4294967296; return seed/4294967296; };
 
 function chestRig(extra = {}) {
-  const store = extra.store ?? memory(), bag = createLocalBag({store}), wallet = createWallet(store), said = [], time = {ms:1e6};
+  const store = extra.store ?? memory(), bag = createLocalBag({store}), wallet = emptyWallet(store), said = [], time = {ms:1e6};
   const c = createChests({store,bag,wallet,sfx:{play() {}},say:t => said.push(t),rng:seeded(extra.seed ?? 5),now:() => time.ms});
   return {store,bag,wallet,c,said,time};
 }
@@ -149,7 +151,7 @@ test('without a lockpick or an unlock tool the option says where to buy, and not
 });
 
 function rulerRig() {
-  const store = memory(), bag = createLocalBag({store}), wallet = createWallet(store), said = [], gate = {open:false};
+  const store = memory(), bag = createLocalBag({store}), wallet = emptyWallet(store), said = [], gate = {open:false};
   const r = createRuler({store,bag,wallet,sfx:{play() {}},say:t => said.push(t),open:() => gate.open,rng:seeded(3)});
   return {store,bag,wallet,r,said,gate};
 }
@@ -200,7 +202,7 @@ test('the ruler waits for the open side channel, then the cabinet gives the 1A2B
 });
 
 function petRig(extra = {}) {
-  const store = memory(), bag = createLocalBag({store}), wallet = createWallet(store), said = [], env = {hours:12,rain:false};
+  const store = memory(), bag = createLocalBag({store}), wallet = emptyWallet(store), said = [], env = {hours:12,rain:false};
   const p = createPets({store,bag,wallet,sfx:{play() {}},say:t => said.push(t),hours:() => env.hours,rainy:() => env.rain});
   return {store,bag,wallet,p,said,env};
 }

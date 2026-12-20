@@ -6,6 +6,7 @@ import { embody } from './foe-body.js';
 import { createShots } from './foe-shots.js';
 import { createSteps } from './foe-steps.js';
 import { near } from './mover.js';
+import { flankHand } from './foe-pack.js';
 
 const clamp = (v,low,high) => Math.min(high,Math.max(low,v));
 const asleep = ['rest','return','dead'], attacking = ['warning','attack'];
@@ -215,6 +216,8 @@ export function createFoes(places, {stand, random = Math.random, emit = () => {}
         else ways.walk(far,angle,low,high);
       },
       side(far, angle, low, high, plan) {
+        // Just hit and not yet on an attack: it steps smartly aside, out of the next blow.
+        if (foe.hurtLately > 0 && !plan && far <= high) { steps.sidle(foe,angle+foe.hand*Math.PI/2,spec.gaits[0][1]*1.8,angle); return; }
         if (far > high) steps.sidle(foe,angle,spec.speed);
         else if (plan) steps.face(foe,angle);
         // Waiting, it goes to and fro in front of the player.
@@ -225,7 +228,7 @@ export function createFoes(places, {stand, random = Math.random, emit = () => {}
         if (far > high+1.5) { steps.walk(foe,angle,spec.speed); return; }
         // Round the player for a while, then it stops and shows its teeth.
         if (--foe.held < -80) foe.held = 70+Math.round(random()*120);
-        if (foe.held === 0 && random() < .4) foe.hand = -foe.hand;
+        if (foe.held === 0) foe.hand = flankHand(random() < .4 ? -foe.hand : foe.hand,crowd.slice(0,crowd.indexOf(foe)).filter(o => o.kind === kind && o.fighting && o.alive));
         if (foe.held < 0) { foe.speed = 0; if (steps.turn(foe,angle) > 1) { foe.play('walk',.18); foe.time += 1/60; } else { foe.play(spec.threat,.25); foe.time += 1/60; } return; }
         const off = clamp((far-(low+high)/2)*.8,-.7,1.3), x = foe.x, z = foe.z;
         steps.walk(foe,angle+foe.hand*(Math.PI/2-off),spec.pace);

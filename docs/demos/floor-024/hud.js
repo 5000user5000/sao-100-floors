@@ -31,6 +31,9 @@ function stamp(node, id) {
 
 // Keyboard, mouse and drag work with every interface, including none.
 function controls(canvas, send, reset) {
+  // iOS Safari only starts audio inside touchend or click, not the pointerdown the buttons use, so every tap also asks
+  // main.js to enable the sound; without it a phone heard neither the town music nor the blows in the yard.
+  for (const kind of ['touchend','click','keydown']) document.addEventListener(kind,() => send({id:'audio.unlock'}),{capture:true,passive:true});
   const turning = new Set(), down = new Set();
   let drag, attacking = false, dodging = false;
   const look = dx => send({id:'camera.look',dx,dy:0});
@@ -434,6 +437,7 @@ function menuPage(dialog, send, hosts, hold) {
       } else row.append(button('−',() => send({id:'menu.setting',key:r.key,dir:-1}),{className:'mstep'}),make('b',r.text),button('＋',() => send({id:'menu.setting',key:r.key,dir:1}),{className:'mstep'}));
       box.append(row);
     }
+    box.append(button('重看操作教學',() => send({id:'menu.page',page:'guide'}),{id:'replayGuide',className:'mval'}));
     return box;
   }
   // The equipment page: one card for each hero (attack, defence, load and the three places), then the pieces in the bag to wear or take off.

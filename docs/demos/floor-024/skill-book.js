@@ -31,7 +31,7 @@ export function createBook({heroes, loadout, blocked, equip, room = () => 0, mas
   const current = hero => heroes[hero].skills.find(s => s.id === chosen) ?? worn(hero);
   return {
     get open() { return open; },
-    toggle(hero) { open = !open; if (open) pick(hero,worn(hero).id); },
+    toggle(hero) { if (!open) pick(hero,worn(hero).id); open = !open; },
     close() { const was = open; open = false; return was; },
     // Another hero shows the same slot.
     slot(hero, to) { if (!slots.includes(to)) return false; pick(hero,worn(hero,to).id); },

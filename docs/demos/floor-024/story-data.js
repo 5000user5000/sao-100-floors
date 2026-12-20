@@ -63,7 +63,8 @@ Object.assign(scenes,{
   'console-release':{steps:[say('','導板轉向，箭頭指向側渠。',
     {note:'確認箭頭轉向側渠，再放開攔木柵。',choices:[{label:'放開攔木柵',to:'console-open',ok:true},{label:'拉回手柄',to:'console-guide'}]})]},
   'stairs-up':{steps:[say('','撞鐘背甲倒下後，北牆的鐵閘緩緩升起，一道向上的石階沒入光裡。',{note:'通往第 25 層的階梯已開放'}),
-    say('','階梯盡頭仍是白茫茫一片。第 25 層尚未開放，下一版再往上走。',{note:'第 25 層：敬請期待'})],effects:[{beat:'stairs'}]},
+    say('','階梯盡頭仍是白茫茫一片。第 25 層尚未開放，下一版再往上走。',{note:'第 25 層：敬請期待'})],effects:[{beat:'stairs'}],then:'ending'},
+  ending:{steps:[say('','第 24 層・帕納雷澤與決鬥小島　完',{note:'撞鐘背甲已倒，上行階梯已開。感謝遊玩，第 25 層下一版見。'})],effects:[{beat:'ending'}]},
   'console-open':{steps:[
     say('','漂木順著導板滑進側渠。主渠裡一小撮白穗打了個轉，從柵下穿過。',{note:'側渠開啟。沿檢修廊進入撞鐘背甲的閘室。'}),
     say('','閘室入口提示：看鐘身往哪邊擺，提防漂木。蘆葦一倒，水流就要轉向，移往穩固的平台。',{note:'檢修廊已在水渠旁現身，進度已保存。'})],

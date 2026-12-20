@@ -205,7 +205,7 @@ def records(browser, url):
     game = Game(browser, url, query="?map=review")
     page = game.page
     page.keyboard.press("m")
-    expect(page.locator("#trips button")).to_have_count(8)
+    expect(page.locator("#trips button")).to_have_count(10)
     page.locator("[data-place=bellback-arena]").click()
     page.wait_for_function("!test24.read().moving")
     assert abs(game.read()["z"]+2941) < .01

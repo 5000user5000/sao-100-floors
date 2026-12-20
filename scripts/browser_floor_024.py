@@ -22,6 +22,24 @@ class Server(ThreadingHTTPServer):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".mjs": "text/javascript"}  # the shared modules; Windows may not know it
+
+    def do_GET(self):
+        # The opening of LINK START is skipped in test pages, except where ?login asks for it.
+        path = self.path.split("?")[0]
+        if path.rstrip("/").endswith("floor-024") or path.endswith("floor-024/index.html"):
+            page = (ROOT / "docs/demos/floor-024/index.html").read_bytes().decode("utf8")
+            if "login" not in self.path.split("?", 1)[-1].replace("nologin", ""):
+                page = page.replace("<title>", "<script>window.floor024NoLogin = true</script><title>", 1)
+            body = page.encode("utf8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        super().do_GET()
+
     def log_message(self, *args):
         pass
 
@@ -33,7 +51,7 @@ def instrument(route):
     ).replace("frame(performance.now());", """
       window.test24 = {
         player: player.position, camera, actions, hud, solids, Raycaster: T.Raycaster, foes, vitals,
-        wilds, townLife, herbs, herbalist, chests, rulers, pets, stand:(x,z,y)=>footing({city,land})(x,z,y), quest, progress, growth, bag, loot, scene, music, ambient, sound, wallet, shop, gear, smithy, gearHouses, city, items, menu, settings, travel, winter, status, sail, crabLead, winterScene, xmas, snowCover, mastBlock,
+        wilds, townLife, herbs, herbalist, chests, rulers, pets, stand:(x,z,y)=>footing({city,land})(x,z,y), quest, progress, growth, bag, loot, scene, music, ambient, sound, wallet, shop, gear, smithy, gearHouses, city, items, menu, settings, travel, winter, status, sail, crabLead, winterScene, nearLayer, xmas, snowCover, mastBlock,
         get board(){ return dayBoard; },
         hours(){ return clock.time.hours; },
         get fight(){ return typeof fight === 'undefined' ? null : fight; },

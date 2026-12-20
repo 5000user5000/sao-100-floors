@@ -7,7 +7,7 @@ export const names = ['level-up','xp-gain','drop','pickup-common','pickup-rare',
   'quest-accept','quest-complete','event-reward-bell','quest-page','dialogue-start','dialogue-type','dialogue-skip','ferry-whistle','col-credit',
   'duel-countdown','duel-win','duel-lose','boss-warning','boss-phase-shift','boss-defeat',
   'crab-warn','crab-charge','crab-hit','perch-warn','perch-leap','perch-hit','wolf-growl','wolf-leap','wolf-hit',
-  'slime-warn','slime-slam','slime-hit','goblin-taunt','goblin-throw','goblin-hit','guard-warn','guard-punch','guard-hit',
+  'slime-warn','slime-slam','slime-hit','goblin-taunt','goblin-throw','goblin-hit','guard-warn','guard-punch','guard-hit','dummy-hit',
   ...['wood','stone','mud','water','grate','snow'].flatMap(m => [1,2,3].map(n => 'footstep-'+m+'-'+n)),
   'amb-lake-wave','amb-harbor-rope','amb-reeds','amb-sunken-drips','amb-sluice-flow','amb-plaza-crowd','amb-distant-bell','winter-chime'];
 const spacing = {'xp-gain':.1,'pickup-common':.16,drop:.1}; // seconds between two plays of a stackable sound

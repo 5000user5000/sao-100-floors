@@ -171,7 +171,7 @@ test('a broken record is kept and the board still works', () => {
   const store = memory();
   store.setItem('floor-024:board','not json');
   const m = make({store});
-  assert.equal(m.board.cards.length,perDay);
+  assert.equal(m.board.cards.length,perDay+1,'the daily cards after the starter card');
   assert.ok(m.board.warning);
   m.board.open(); m.board.skip();
   assert.equal(store.getItem('floor-024:board'),'not json');
@@ -183,7 +183,7 @@ test('the dialog is a list, a card, and a way back; skip closes the board', () =
   board.open();
   const list = board.view();
   assert.equal(list.skip,true);
-  assert.equal(list.choices.length,perDay+2);
+  assert.equal(list.choices.length,perDay+3,'the starter card, the daily cards, the main log and leave');
   assert.equal(board.choose('main'),'main');
   assert.equal(board.opened,false);
   board.open(); board.choose('card:1');
@@ -194,10 +194,10 @@ test('the dialog is a list, a card, and a way back; skip closes the board', () =
 
 test('the pool is the 25 templates of board-templates.md and the 5 of herb-quests.md', () => {
   const count = {};
-  for (const t of Object.values(templates)) count[t.type] = (count[t.type] ?? 0)+1;
-  assert.deepEqual(count,{patrol:4,talk:4,search:4,collect:4,defeat:4,pick:5,gather:5});
+  for (const t of Object.values(templates).filter(t => !t.starter)) count[t.type] = (count[t.type] ?? 0)+1;
+  assert.deepEqual(count,{patrol:5,talk:5,search:5,collect:5,defeat:5,pick:5,gather:5});
   for (const t of Object.values(templates)) { assert.ok(givers[t.giver],t.title); assert.ok(t.reward.col > 0 && t.reward.item); }
-  for (const g of Object.values(givers)) assert.ok(g.reach >= 1.4 && g.reach <= 3.2);
+  for (const g of Object.values(givers).filter(g => g.center)) assert.ok(g.reach >= 1.4 && g.reach <= 3.2);
 });
 
 test('a card that needs a place without a road is never drawn', () => {
@@ -235,14 +235,46 @@ test('a pick card works like its option, and a record of the old templates is dr
   const store = memory();
   store.setItem('floor-024:board',JSON.stringify({version:1,day:'2026-12-19',cards:[pick],claimed:['patrol-wild','defeat-crab']}));
   const m = make({store});
-  assert.equal(m.board.cards.length,1);
-  assert.ok(m.board.describe(m.board.cards[0]).goal.includes('紅圈桶蓋'));
+  assert.equal(m.board.cards.length,2,'the starter card leads the saved card');
+  assert.ok(m.board.describe(m.board.cards[1]).goal.includes('紅圈桶蓋'));
   assert.ok(!m.board.warning);
   assert.deepEqual(m.board.claimed,['defeat-crab']);
   const old = {template:'patrol-wild',params:{route:'x'},state:'open',progress:{}};
   store.setItem('floor-024:board',JSON.stringify({version:1,day:'2026-12-19',cards:[old,old,old],claimed:[]}));
   const again = make({store});
-  assert.equal(again.board.cards.length,perDay);
+  assert.equal(again.board.cards.length,perDay+1);
   assert.ok(again.board.cards.every(c => templates[c.template]));
   assert.ok(!again.board.warning);
+});
+test('the starter card 歡迎來到 24 層 comes first, is done by looking at the board again and pays its items once', () => {
+  const t = make();
+  assert.equal(t.board.cards[0].template,'welcome-24');
+  assert.equal(t.board.describe(t.board.cards[0]).title,'歡迎來到 24 層');
+  open(t.board,0);
+  assert.ok(t.board.view().choices.some(c => c.to === 'accept'));
+  t.board.choose('accept');
+  t.board.close();
+  t.board.open();
+  assert.ok(t.board.describe(t.board.cards[0]).ready,'a second look at the board completes it');
+  t.board.choose('card:0');
+  assert.ok(t.board.view().choices.some(c => c.to === 'deliver'));
+  t.board.choose('deliver');
+  assert.equal(t.board.cards[0].state,'done');
+  assert.equal(t.bag.count('potion'),2);
+  assert.equal(t.bag.count('bun'),1);
+  assert.equal(t.granted.length,1);
+  assert.equal(t.granted[0].col,100);
+  t.board.advance();
+  t.board.close();
+  t.board.open();
+  assert.ok(!t.board.cards.some(c => c.template === 'welcome-24'),'not offered once claimed');
+  const again = make({store:t.store,bag:t.bag});
+  assert.ok(!again.board.cards.some(c => c.template === 'welcome-24'),'nor after a reload');
+  t.set(at(2026,12,21));
+  t.board.open();
+  assert.ok(!t.board.cards.some(c => c.template === 'welcome-24'),'nor on a later day');
+});
+
+test('the starter card is never drawn among the daily cards', () => {
+  for (let d = 1; d <= 28; d++) assert.ok(!draw('2026-12-'+String(d).padStart(2,'0')).some(c => c.template === 'welcome-24'));
 });

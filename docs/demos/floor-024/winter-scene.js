@@ -5,8 +5,7 @@ import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { mast, lit, coldZones } from './winter-data.js';
 import { terrain } from './reed-ground.js';
 
-const nearRange = {laptop:62,phone:30}, box = 22, tall = 11;
-const counts = {laptop:420,phone:160,low:90}, drift = [.55,-.9,.4]; // metres a second: south-east, falling
+const nearRange = {laptop:62,phone:30};
 
 // `height(x, z)` is the ground under a point of the scene; `open` tells whether the event is on.
 export async function placeWinter(scene, {height, open}) {
@@ -106,15 +105,7 @@ export async function placeWinter(scene, {height, open}) {
   held.visible = false;
   let turned = 0;
 
-  const snowCount = Math.ceil(Math.max(...Object.values(counts))*1.6), spots = new Float32Array(snowCount*3), seed = new Float32Array(snowCount*3);
-  for (let i = 0; i < snowCount*3; i++) seed[i] = Math.random();
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position',new T.BufferAttribute(spots,3));
-  const flakes = new T.Points(geometry,new T.PointsMaterial({color:0xf4f8ff,size:.07,transparent:true,opacity:.85,depthWrite:false,sizeAttenuation:true}));
-  flakes.frustumCulled = false;
-  flakes.visible = false;
-  scene.add(flakes);
-  let clock = 0;
+  let want = 0;
 
   // `state`: player (position), camera, hours, zone, quality ('laptop', 'phone' or 'low'), time, dt.
   function update({player, camera, hours, zone, level, dt, quality = level, time, fine = false, keep = null, scale = 1}) {
@@ -133,7 +124,7 @@ export async function placeWinter(scene, {height, open}) {
     const near2 = Math.hypot(player.x-bay.x[0],player.z+(bay.y[0]+bay.y[1])/2) < 140;
     sheets.visible = on && near2;
     if (sheets.visible) freeze(lit(hours) ? 1 : .35);
-    if (!on) { flakes.visible = false; return; }
+    if (!on) { want = 0; return; }
     const close = Math.hypot(group.position.x-player.x,group.position.z-player.z) < nearRange[level === 'laptop' ? 'laptop' : 'phone'];
     near.scene.visible = close;
     far.scene.visible = !close;
@@ -142,21 +133,8 @@ export async function placeWinter(scene, {height, open}) {
     glow.intensity = night ? 9 : 0;
     // Snow falls only where the cold snap reaches, and at night more of it.
     const cold = coldZones.includes(zone);
-    flakes.visible = cold;
-    if (!cold) return;
-    const n = Math.round((counts[quality] ?? counts.phone)*(fine ? 1.6 : 1)*(night || fine ? 1 : .6)*scale);
-    flakes.material.size = fine ? .045 : .07;
-    geometry.setDrawRange(0,n);
-    // Every flake lives on a lattice of the world and the nearest copy to the camera is drawn; the low level lets it hang without falling.
-    if (quality !== 'low') clock += dt;
-    const c = camera.position, wrap = (w, at, size) => at+((w-at+size/2)%size+size)%size-size/2;
-    for (let i = 0; i < n; i++) {
-      const a = seed[i*3], b = seed[i*3+1], d = seed[i*3+2];
-      spots[i*3] = wrap(a*box+drift[0]*clock*(.7+d*.6),c.x,box);
-      spots[i*3+1] = wrap(b*tall+drift[1]*clock*(.8+a*.5),c.y-1,tall);
-      spots[i*3+2] = wrap(d*box+drift[2]*clock*(.7+b*.6),c.z,box);
-    }
-    geometry.attributes.position.needsUpdate = true;
+    // How much snow the shared near-weather layer is asked for: a cold snap and its night, or fine snow in light rain.
+    want = cold ? Math.min(1,(fine ? 1 : night ? 1 : .6)*scale)*(quality === 'low' ? .5 : 1) : 0;
   }
-  return {group,tree,flakes,sheets,held,hang,update,lantern:{geometry:bulb.geometry,material},get lit() { return material.emissiveIntensity; },dispose() { scene.remove(group,flakes,sheets); geometry.dispose(); }};
+  return {group,tree,sheets,held,get snow() { return want; },hang,update,lantern:{geometry:bulb.geometry,material},get lit() { return material.emissiveIntensity; },dispose() { scene.remove(group,sheets); }};
 }
