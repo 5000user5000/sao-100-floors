@@ -67,6 +67,16 @@ export const LOCALS = {
    "text": "邵衡拿石釘看水流，我拿麵包屑，偶爾還能多帶條魚回來。"
   },
   {
+   "when": "ch4",
+   "tone": "worry",
+   "text": "石窟裡聽見水聲突然小了，可別急著踩下去，石頭上的青苔還滑得很。"
+  },
+  {
+   "when": "ch4",
+   "tone": "none",
+   "text": "我在洞口釣過魚，頭頂一掠過翅膀的影子，整窩魚就全鑽進石縫了。"
+  },
+  {
    "when": "after",
    "tone": "smile",
    "text": "聽說你們打贏了三頭漩渦，我這條最大的魚可得留給你們加菜。"
@@ -107,6 +117,16 @@ export const LOCALS = {
    "when": "ch3",
    "tone": "none",
    "text": "邵衡訂的炭筆得裹兩層蠟紙，光是送到迴廊，紙角就能擠出水來。"
+  },
+  {
+   "when": "ch4",
+   "tone": "smile",
+   "text": "要進石窟的客人都愛買白粉筆，說是回頭找路時，黑石頭上那一撇特別好認。"
+  },
+  {
+   "when": "ch4",
+   "tone": "worry",
+   "text": "有人把圓廳的圖攤反了，我趕緊在邊上補了兩個字，蛇右。"
   },
   {
    "when": "after",
@@ -151,6 +171,16 @@ export const LOCALS = {
    "text": "我放的兩片葉子只回來一片，另一片會不會順著石槽跑遠了？"
   },
   {
+   "when": "ch4",
+   "tone": "none",
+   "text": "我拿兩條樹皮當水槽，娘一澆花，我就能試試看哪邊先乾。"
+  },
+  {
+   "when": "ch4",
+   "tone": "worry",
+   "text": "那條蛇有三個頭，要是牠們一起打噴嚏，躲在石階上也會淋濕吧？"
+  },
+  {
    "when": "after",
    "tone": "smile",
    "text": "你們打贏那條蛇啦，那我畫它的時候，三張嘴都得嘟起來！"
@@ -160,16 +190,90 @@ export const LOCALS = {
    "tone": "smile",
    "text": "今天出門的兩個哥哥都把鞋底拍給我看，我是這場比賽的裁判喔！"
   }
+ ],
+ "heqing": [
+  {
+   "when": "ch1",
+   "tone": "worry",
+   "text": "我把那張濕圖翻了個面，墨還在往外滲，第四個點都快跟桶底的釘子一樣大了。"
+  },
+  {
+   "when": "ch2",
+   "tone": "none",
+   "text": "我教孩子畫花，總得先畫出腳底下那塊土，省得一整排花懸在天上。"
+  },
+  {
+   "when": "ch4",
+   "tone": "smile",
+   "text": "我把北門的桶挪開了，等你們從石窟回來，並肩走也過得去。"
+  },
+  {
+   "when": "after",
+   "tone": "smile",
+   "text": "那兩個孩子回來就把腳往我跟前一伸，害我頭一回得替四隻鞋打分數。"
+  }
+ ],
+ "cenzhou": [
+  {
+   "when": "ch1",
+   "tone": "worry",
+   "text": "鞋匠問我腳有多長，我說等襪子擰乾了再量，省得又借錯一雙。"
+  },
+  {
+   "when": "ch3",
+   "tone": "none",
+   "text": "現在我畫完一條岸線，總要蹲下來，看看跟我差半個頭的人會把路看成什麼樣。"
+  },
+  {
+   "when": "ch4",
+   "tone": "worry",
+   "text": "石窟那段圖我留了兩個空格，一格畫去路，一格等你平安回來再畫。"
+  },
+  {
+   "when": "after",
+   "tone": "smile",
+   "text": "你看，這回我連上行出口都畫上了，紙還剩一角，夠我簽個名。"
+  }
+ ],
+ "shaoheng": [
+  {
+   "when": "ch1",
+   "tone": "none",
+   "text": "我這截炭筆得藏在右袖裡，左手整天泡在水裡，寫兩筆就只剩一手黑。"
+  },
+  {
+   "when": "ch3",
+   "tone": "worry",
+   "text": "你瞧那枚石釘，水都磨掉它半邊了，再晚些來，連泡沫也沒個地方打轉。"
+  },
+  {
+   "when": "ch4",
+   "tone": "none",
+   "text": "拉回程桿時用掌心試試，卡榫落到底，隔著手套都能覺出那一下。"
+  },
+  {
+   "when": "after",
+   "tone": "smile",
+   "text": "往上走的人多了，我得把回程那支箭頭再刻深些，免得讓鞋底磨平了。"
+  }
  ]
 };
 // 進度階段：由上往下取第一個符合；第四章至守層戰前沿用第三章
 export function localStage(flag) {
   if (flag('flag_f085_trihead_defeated')) return 'after';
+  if (flag('flag_f085_ridge_open') || flag('flag_f085_flow_traced')) return 'ch4';
   if (flag('flag_f085_lights_read')) return 'ch3';
   if (flag('flag_f085_route_taken')) return 'ch2';
   return 'ch1';
 }
 export function timeSlot(hour) { return hour >= 5 && hour < 10 ? 'morning' : hour >= 10 && hour < 17 ? 'noon' : 'night'; }
+// 任務人物閒聊：取不晚於目前階段的最後一章（未列的章節沿用前一章）
+const STAGES = ['ch1', 'ch2', 'ch3', 'ch4', 'after'];
+export function chatterLine(id, stage) {
+  const k = STAGES.indexOf(stage);
+  for (let i = k; i >= 0; i--) { const l = LOCALS[id]?.find((x) => x.when === STAGES[i]); if (l) return l; }
+  return null;
+}
 // 首次碰面或階段改變先說劇情句，之後時段句與劇情句交替；通關後兩句劇情句輪流
 export function pickLocal(memo, id, stage, hour) {
   let c = memo[id];
@@ -360,15 +464,15 @@ export class Quest {
         const l = pickLocal(this.chat, id, localStage((f) => this.flag(f)), this.hour ? this.hour() : new Date().getHours());
         return { lines: [[FOLK.find((f) => f.id === id).name, l.text, l.tone]] };
       }
-      case 'heqing': return { lines: this.flag('flag_f085_trihead_defeated') ? [['禾青', '帶隊的孩子說，這回連襪子都乾著。']] : DIALOGUE.heqing };
+      case 'heqing': return st === 'map' ? { lines: DIALOGUE.heqing } : this.chatter('heqing');
       case 'barrel':
         if (st === 'map') { this.set('flag_f085_route_taken'); this.advance(); return { lines: DIALOGUE.barrel, pickup: true }; }
         if (st === 'epilogue') { this.advance(); return { lines: DIALOGUE.epilogue }; }
         return { lines: [['巡路圖', '副本壓在木桶上，可隨時重讀。']] };
-      case 'cenzhou': if (st !== 'lights' && this.flag('flag_f085_lights_read')) return this.giver('two-left-shoes', 'shoes');
+      case 'cenzhou': if (st !== 'lights' && this.flag('flag_f085_lights_read')) return this.side('two-left-shoes') === 'done' ? this.chatter('cenzhou') : this.giver('two-left-shoes', 'shoes');
         return { lines: st === 'lights' ? DIALOGUE.cenzhou : [['岑舟', '這回我連根都畫上了。']], choice: this.mapChoice() };
       case 'flowers': case 'stone': case 'slope': s.lights[id] = true; this.save(); return { lines: DIALOGUE[id], choice: this.mapChoice() };
-      case 'shaoheng': if (st !== 'flow' && this.flag('flag_f085_flow_traced')) return this.giver('charcoal-arrows', 'arrows');
+      case 'shaoheng': if (st !== 'flow' && this.flag('flag_f085_flow_traced')) return this.side('charcoal-arrows') === 'done' ? this.chatter('shaoheng') : this.giver('charcoal-arrows', 'arrows');
         return { lines: DIALOGUE.shaoheng };
       case 'prints': case 'shoe': case 'cobbler': {
         const step = id === 'cobbler' ? 'deliver' : id;
@@ -388,6 +492,11 @@ export class Quest {
       case 'exit': return { lines: DIALOGUE.exit, travel: 'nidrat' };
     }
     return { lines: [] };
+  }
+  // 沒有進行中步驟時：依章節閒聊一句
+  chatter(id) {
+    const l = chatterLine(id, localStage((f) => this.flag(f)));
+    return { lines: [[NPCS[id].name, l.text, l.tone]] };
   }
   // 支線給予者：未接則接取，進行中給提示，完成後重訪台詞
   giver(qid, k) {

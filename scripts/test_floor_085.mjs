@@ -324,7 +324,7 @@ await test('支線「兩隻左腳鞋」：第二章後接取，依序查看鞋�
   const done = q.interact('cobbler'); assert.ok(done.lines.at(-1)[1].includes('兩個左腳印'));
   assert.equal(q.side('two-left-shoes'), 'done');
   assert.ok(!q.available().includes('cobbler'));
-  assert.ok(q.interact('cenzhou').lines[0][1].includes('成對'));
+  { const l = q.interact('cenzhou').lines; assert.equal(l.length, 1); assert.equal(l[0][0], '岑舟', '支線完成後改說章節閒聊'); }
 });
 await test('支線「炭筆畫不住的箭頭」：選低處可重選，兩處都壓在乾石面後完成', () => {
   const q = new Quest(null); q.s.step = 4; for (const f of ['flag_f085_route_taken', 'flag_f085_lights_read', 'flag_f085_flow_traced']) q.set(f);
@@ -373,10 +373,10 @@ await test('岑舟換鞋：模型有 Shoe_R_Light（預設顯示）與 Boot_R（
 });
 await test('街坊閒聊：依旗標取階段、時段分晨午夜；先劇情句再與時段句交替，進度改變重來，通關後兩句輪流', async () => {
   const { LOCALS, localStage, timeSlot, pickLocal } = await import('../docs/demos/floor-085/quest.js');
-  for (const k of ['fisher', 'vendor', 'child']) { assert.equal(LOCALS[k].length, 8); for (const l of LOCALS[k]) assert.ok(['smile', 'worry', 'none'].includes(l.tone)); }
+  for (const k of ['fisher', 'vendor', 'child']) { assert.equal(LOCALS[k].length, 10); for (const l of LOCALS[k]) assert.ok(['smile', 'worry', 'none'].includes(l.tone)); }
   const F = (...on) => (f) => on.includes(f);
   assert.equal(localStage(F()), 'ch1'); assert.equal(localStage(F('flag_f085_route_taken')), 'ch2');
-  assert.equal(localStage(F('flag_f085_route_taken', 'flag_f085_lights_read', 'flag_f085_ridge_open')), 'ch3');
+  assert.equal(localStage(F('flag_f085_route_taken', 'flag_f085_lights_read', 'flag_f085_ridge_open')), 'ch4'); assert.equal(localStage(F('flag_f085_route_taken', 'flag_f085_lights_read')), 'ch3');
   assert.equal(localStage(F('flag_f085_trihead_defeated')), 'after');
   assert.equal(timeSlot(5), 'morning'); assert.equal(timeSlot(9), 'morning'); assert.equal(timeSlot(10), 'noon'); assert.equal(timeSlot(17), 'night'); assert.equal(timeSlot(4), 'night');
   const memo = {};
@@ -407,5 +407,15 @@ await test('掉落：四種掉落表皆有稀有度與說明；擲骰依機率�
   mem.set(BAG_KEY, '{bad'); assert.equal(createBag(store).list().length, 0, '損壞存檔從空背包開始');
   const { bagHTML } = await import('../docs/demos/floor-085/journal.js');
   assert.ok(bagHTML(bag.list()).includes('data-item="wet_leaf"')); { const { itemIcon } = await import('../docs/demos/floor-085/drops.js'); assert.equal(itemIcon('wet_leaf'), './icons/wet_leaf.webp'); assert.ok(bagHTML(bag.list(), itemIcon).includes('border-color:#c27cff')); } assert.ok(bagHTML([]).includes('還沒有'));
+});
+await test('任務人物閒聊：無進行中步驟時依章節說一句，未列章節沿用前一章；ch4 由水流或石脊旗標判定', async () => {
+  const { LOCALS, chatterLine, localStage } = await import('../docs/demos/floor-085/quest.js');
+  for (const k of ['heqing', 'cenzhou', 'shaoheng']) { assert.equal(LOCALS[k].length, 4, k); assert.ok(chatterLine(k, 'after').when === 'after'); }
+  for (const k of ['fisher', 'vendor', 'child']) { assert.equal(LOCALS[k].filter((l) => l.when === 'ch4').length, 2, k); }
+  assert.equal(chatterLine('heqing', 'ch3').when, 'ch2', '禾青 ch3 沿用 ch2'); assert.equal(chatterLine('cenzhou', 'ch2').when, 'ch1');
+  assert.equal(localStage((f) => f === 'flag_f085_flow_traced' || f === 'flag_f085_lights_read'), 'ch4');
+  const q = new Quest(null);
+  assert.ok(q.interact('heqing').lines.length > 1, '取圖前仍是主線對話');
+  q.interact('barrel'); const h = q.interact('heqing').lines; assert.equal(h.length, 1); assert.equal(h[0][1], chatterLine('heqing', 'ch2').text);
 });
 console.log(`# ${n} tests passed`);
