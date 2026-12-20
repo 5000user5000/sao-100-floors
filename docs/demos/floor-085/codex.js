@@ -1,5 +1,6 @@
 // 圖鑑（.omc/floor-085-work/text/codex.md，原創）：魔物首次擊倒、區域首次造訪、物品首次拾取時解鎖；未解鎖顯示 ???
 import { CODEX_LIFE } from './codex-life.js';
+import { SHOP_DATA } from './shop-data.js';
 export const CODEX = {
  "monsters": [
   {
@@ -165,7 +166,9 @@ export const CODEX = {
   }
  ]
 };
-Object.assign(CODEX, CODEX_LIFE);
+// 商品來源的售價由 shop-data 帶入，改價不必改圖鑑文字
+const PRICE = Object.fromEntries(SHOP_DATA.sell.map((e) => [e.id, e.price]));
+Object.assign(CODEX, CODEX_LIFE, { goods: CODEX_LIFE.goods.map((e) => ({ ...e, source: `${e.source}（${PRICE[e.id]} Col）` })) });
 export const CODEX_KINDS = ['monsters', 'zones', 'drops', 'fish', 'herbs', 'ores', 'alchemy', 'goods'];
 const ITEM_KINDS = ['drops', 'fish', 'herbs', 'ores', 'alchemy', 'goods'];
 const KIND_OF = Object.fromEntries(ITEM_KINDS.flatMap((k) => CODEX[k].map((e) => [e.id, k])));

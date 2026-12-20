@@ -519,7 +519,9 @@ await test('生活與商品圖鑑：41 項涵蓋全部生活物品與商品；�
     alchemy: LIFE_DATA.alchemy.flatMap((a) => [a.id, a.failure.item]), goods: SHOP_DATA.sell.map((e) => e.id) };
   let total = 0;
   for (const [k, ids] of Object.entries(want)) { assert.deepEqual(CX[k].map((e) => e.id).sort(), [...ids].sort(), k); for (const id of ids) assert.equal(codexKindOf(id), k); total += ids.length; }
-  assert.equal(total, 41); assert.equal(codexKindOf('wet_leaf'), 'drops'); assert.equal(codexKindOf('nope'), null);
+  assert.equal(total, 41);
+  for (const e of SHOP_DATA.sell) assert.ok(CX.goods.find((g) => g.id === e.id).source.endsWith(`（${e.price} Col）`), e.id);
+  assert.ok(CX.goods.find((g) => g.id === 'f085_vendor_dew').source.includes('400 Col')); assert.equal(codexKindOf('wet_leaf'), 'drops'); assert.equal(codexKindOf('nope'), null);
   const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
   const q = new Quest(store);
   assert.equal(q.unlocked('fish', 'f085_fish_01'), false);
