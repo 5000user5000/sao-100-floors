@@ -200,7 +200,7 @@ export function buildLanternFlowers(scene, lowSpec) {
   const reflect = new T.Points(rg, new T.PointsMaterial({ size: 1.4, map: glowTexture(), vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
   reflect.name = 'lantern-reflections'; reflect.renderOrder = 2;
   scene.add(reflect);
-  return { mesh: im, halos, reflect, count: spots.length };
+  return { mesh: im, halos, reflect, count: spots.length, spots };
 }
 
 export { W };

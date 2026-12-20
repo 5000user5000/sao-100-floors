@@ -179,7 +179,7 @@ export function buildHallCliffs(scene, kit, lowSpec, collider) {
   const gs = [];
   const r2 = rng(5);
   for (let i = 0; i < 8; i++) {
-    const g = i === 7 ? new T.CylinderGeometry(0.8, 2.2, top - hh, 12, 1, true) : new T.CylinderGeometry(1.2 + r2() * 1.5, 3.5 + r2() * 3, top - hh, 12, 1, true);
+    const g = i === 7 ? new T.CylinderGeometry(0.5, 1.3, top - hh, 10, 1, true) : new T.CylinderGeometry(0.7 + r2() * 0.8, 1.8 + r2() * 1.6, top - hh, 10, 1, true);
     g.translate(0, -(top - hh) / 2, 0); g.rotateZ((r2() - 0.5) * 0.35); g.rotateX(0.18 + (r2() - 0.5) * 0.2);
     // 最後一道落在入口側鏡頭與 Boss 之間（圓心往南東 11 公尺）
     const [fx, fy] = i === 7 ? [h9.x + 13 * 0.486 - 6 * 0.874, h9.y - 13 * 0.874 - 6 * 0.486] : [h9.x + Math.cos(i * 0.9 + 2.2) * (9 + r2() * 5), h9.y + Math.sin(i * 0.9 + 2.2) * (9 + r2() * 5)]; // 圍著中央、避開 Boss 本體
@@ -187,13 +187,34 @@ export function buildHallCliffs(scene, kit, lowSpec, collider) {
   }
   const shafts = new T.Mesh(mergeGeometries(gs), new T.MeshBasicMaterial({ map: tex, color: new T.Color('#fff0c8').multiplyScalar(1.8), transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }));
   shafts.name = 'hall-shafts'; shafts.renderOrder = 3; scene.add(shafts); meshes.push(shafts);
+  // 破損列柱：外圈 8 根低多邊形石柱（高度不一）與相鄰柱間的半圓拱（部分斷裂），合併一次繪製
+  const ck = new Kit(), cr = rng(77), CR = 34.2, tops = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8 + 0.2, x = h9.x + Math.cos(a) * CR, y = h9.y + Math.sin(a) * CR;
+    const ht = i % 3 === 2 ? 4 + cr() * 2 : 9 + cr() * 1.5;
+    ck.add(new T.CylinderGeometry(1.3, 1.5, 0.8, 8), '#9a9688', x, hh + 0.4, -y);
+    ck.add(new T.CylinderGeometry(0.85, 0.95, ht, 8), '#b3ad9e', x, hh + 0.8 + ht / 2, -y, (cr() - 0.5) * 0.06, 0, (cr() - 0.5) * 0.06);
+    if (ht > 8) ck.add(new T.CylinderGeometry(1.25, 0.95, 0.6, 8), '#a49f90', x, hh + 0.8 + ht + 0.3, -y);
+    else ck.add(new T.DodecahedronGeometry(0.9, 0), '#8f8b7e', x + 1.6, hh + 0.7, -y + 0.8, cr(), cr(), 0);
+    tops.push({ a, x, y, top: ht > 8 ? hh + 0.8 + ht + 0.6 : null });
+    collider.addCircle(x, y, 1.2, 'pillar');
+  }
+  for (let i = 0; i < 8; i++) {
+    const p = tops[i], q = tops[(i + 1) % 8]; if (!p.top || !q.top) continue;
+    const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, span = Math.hypot(q.x - p.x, q.y - p.y), yaw = Math.atan2(q.y - p.y, q.x - p.x);
+    const arc = i % 4 === 1 ? Math.PI * 0.55 : Math.PI; // 每四拱斷一拱
+    ck.add(new T.TorusGeometry(span / 2, 0.55, 4, 10, arc), '#b3ad9e', mx, Math.min(p.top, q.top) - 0.2, -my, 0, yaw, 0); // TorusGeometry 在 XY 平面，繞 y 轉到柱間連線
+  }
+  const cols = ck.mesh(new T.MeshLambertMaterial({ vertexColors: true }));
+  cols.name = 'hall-colonnade'; scene.add(cols); meshes.push(cols);
   return { meshes, crystalPts: lights };
 }
 
 function shaftTexture() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 128;
   const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128);
-  g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 128);
+  // 上亮下淡：離地 40% 以下已幾乎透明，Boss 不被光柱蓋住
+  g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.35, 'rgba(255,255,255,0.4)'); g.addColorStop(0.6, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 128);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
   return t;
 }

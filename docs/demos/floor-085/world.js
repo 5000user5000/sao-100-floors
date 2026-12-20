@@ -117,6 +117,17 @@ for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh) { o.castShadow 
 }
 const mist = buildMist(scene);
 const flowers = buildLanternFlowers(scene, lowSpec);
+// 湖畔夜晚螢火：岸邊低空漂浮的月光色光點（一組 Points，頂點著色器飄動，HDR 色供泛光）
+const flies = (() => {
+  const pts = [], r = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(4242);
+  for (const p of flowers.spots || []) if (r() < 0.25) pts.push(new T.Vector3(p.x + (r() - 0.5) * 8, heightAt(p.x, p.y) + 0.6 + r() * 2.2, -p.y + (r() - 0.5) * 8));
+  if (!pts.length) for (let i = 0; i < 180; i++) { const x = NODES[4].x + (r() - 0.5) * 120, y = NODES[4].y + (r() - 0.5) * 120; pts.push(new T.Vector3(x, Math.max(heightAt(x, y), WATER_LEVEL) + 0.6 + r() * 2.2, -y)); }
+  const m = new T.PointsMaterial({ size: 0.9, map: glowTexture(), color: new T.Color('#cfe8ff').multiplyScalar(3), transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+  m.userData.t = { value: 0 };
+  m.onBeforeCompile = (sh) => { sh.uniforms.uT = m.userData.t; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat ph = position.x * 1.7 + position.z * 1.3;\ntransformed += vec3(sin(uT * 0.6 + ph), sin(uT * 0.9 + ph * 1.3) * 0.5, cos(uT * 0.5 + ph)) * 0.8;'); };
+  const p = new T.Points(new T.BufferGeometry().setFromPoints(pts.slice(0, lowSpec ? 120 : 260)), m); p.name = 'fireflies'; p.visible = false; scene.add(p);
+  return p;
+})();
 const zones = buildZones(scene, collider);
 const cave = buildCave(scene, collider, env.ground);
 const foes = new Foes(scene, gl, collider, lowSpec);
@@ -321,6 +332,8 @@ function frame() {
   cutUniforms.uCam.value.copy(camera.position); cutUniforms.uPly.value.set(state.x, ph + 1.2, -state.y);
   cutUniforms.uCut.value = inTunnel || Math.hypot(state.x - NODES[8].x, state.y - NODES[8].y) < 40 ? 1 : 0;
   moon.position.set(camera.position.x + 240, camera.position.y + 320, camera.position.z - 420); moon.lookAt(camera.position);
+  water.userData.uni.uMoon.value.set(240, 320, -420).normalize();
+  flies.visible = state.night && Math.hypot(state.x - NODES[4].x, state.y - NODES[4].y) < 220; flies.material.userData.t.value = t;
   // 森林分塊與石窟細網格距離剔除
   { const pc = terrain.children[0]; pc.geometry.boundingSphere || pc.geometry.computeBoundingSphere(); const bs = pc.geometry.boundingSphere; pc.visible = bs.center.distanceTo(camera.position) - bs.radius < scene.fog.far; }
   for (const b of blds.placed) b.g.visible = Math.hypot(b.x - camera.position.x, -b.y - camera.position.z) < scene.fog.far + 15;
@@ -343,7 +356,8 @@ function frame() {
   cave.swirl.rotation.y = -t * 0.8;
   zones.troughs.forEach((tr, k) => {
     for (let i = 0; i < 12; i++) {
-      let u = ((t * 0.08 + i / 12) % 1), y;
+      // 兩槽流速不同：繞回槽慢、順流槽快
+      let u = ((t * (tr.dir === 'loop' ? 0.05 : 0.16) + i / 12) % 1), y;
       if (tr.dir === 'loop') { const a = u * Math.PI * 2; y = tr.y1 - 30 + Math.sin(a) * 10; v3.set(tr.x + Math.cos(a) * 0.8, tr.h, -y); }
       else { y = tr.y1 - u * (tr.y1 - tr.y0); v3.set(tr.x + Math.sin(u * 30) * 0.5, tr.h, -y); }
       m4.makeTranslation(v3.x, v3.y, v3.z); zones.foam.setMatrixAt(k * 12 + i, m4);

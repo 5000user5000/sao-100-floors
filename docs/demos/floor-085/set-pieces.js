@@ -3,7 +3,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ROUTE, heightAt, rng, routeDist, nearestNode, caveDist } from './data.js';
 import { Instancer, nearSpot, mergeGeos, worldMaterial, addCameraCut } from './dress.js';
-import { Kit, glowTexture } from './kit.js';
+import { Kit, G, glowTexture } from './kit.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const yawTo = (fx, fy) => Math.atan2(fx, -fy);
@@ -65,6 +65,28 @@ export function buildPlazaDress(scene, env, lowSpec) {
     m.position.y = topH - h / 2; m.receiveShadow = true; tiers.add(m);
   }
   scene.add(tiers); out.push(tiers);
+  // 同心環石板分縫（極座標畫布，三階頂面共用一張世界座標 UV）＋外緣接地陰影
+  const joints = canvasTex(1024, 1024, (x, w) => {
+    const c = w / 2, k = c / 23.5; x.clearRect(0, 0, w, w); x.translate(c, c); x.strokeStyle = 'rgba(70,55,35,0.55)';
+    for (let r = 2.4; r < 23.5; r += 1.55) {
+      x.lineWidth = 2.2; x.beginPath(); x.arc(0, 0, r * k, 0, 6.29); x.stroke();
+      const n = Math.round((2 * Math.PI * r) / 1.9), off = (r * 7) % 1;
+      x.lineWidth = 1.6;
+      for (let i = 0; i < n; i++) { const a = ((i + off) / n) * 6.283; x.beginPath(); x.moveTo(Math.cos(a) * r * k, Math.sin(a) * r * k); x.lineTo(Math.cos(a) * (r + 1.55) * k, Math.sin(a) * (r + 1.55) * k); x.stroke(); }
+    }
+  });
+  const jg = [];
+  for (const [rr, hh2] of [[23.4, 0.725], [15.9, 0.845], [9.4, 0.965]]) {
+    const g = new T.CircleGeometry(rr, lowSpec ? 48 : 72).rotateX(-Math.PI / 2); g.translate(0, hh2, 0);
+    const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 47 + 0.5, -p.getZ(i) / 47 + 0.5);
+    jg.push(g.toNonIndexed());
+  }
+  const jm = new T.Mesh(mergeGeos(jg), new T.MeshBasicMaterial({ map: joints, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  jm.name = 'plaza-joints'; jm.renderOrder = 1;
+  const sh = new T.Mesh(new T.RingGeometry(23.5, 27.5, 72).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: canvasTex(256, 8, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(20,30,10,0.55)'); g.addColorStop(1, 'rgba(20,30,10,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false }));
+  { const p = sh.geometry.attributes.position, uv = sh.geometry.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (Math.hypot(p.getX(i), p.getZ(i)) - 23.5) / 4, 0.5); }
+  sh.position.y = 0.66; sh.name = 'plaza-contact-shadow';
+  scene.add(jm, sh); out.push(jm, sh);
   // 花圃：門後兩段弧，紅黃花卡＋深色土帶
   const r = rng(851), pts = [];
   const soilG = [];
@@ -114,7 +136,29 @@ export function buildStreetDress(scene, env, lowSpec) {
     pts.push([x, y, kinds[(r() * kinds.length) | 0], 1.3 + r() * 0.6]);
   }
   const fl = cardPatch(env, pts, env.mats.card); fl.name = 'street-flowers'; scene.add(fl);
-  return [...curbs, fl];
+  // 土路：細礫與兩道車轍（沿路面的薄帶），門前整塊鋪石
+  const rut = canvasTex(128, 256, (x, w, h) => {
+    x.clearRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) { const g = 90 + Math.random() * 80; x.fillStyle = `rgba(${g + 30},${g + 15},${g - 10},${0.25 + Math.random() * 0.4})`; x.fillRect(Math.random() * w, Math.random() * h, 1.5 + Math.random() * 2, 1.5 + Math.random() * 2); }
+    for (const cx of [w * 0.3, w * 0.7]) { const g = x.createLinearGradient(cx - 9, 0, cx + 9, 0); g.addColorStop(0, 'rgba(70,45,25,0)'); g.addColorStop(0.5, 'rgba(70,45,25,0.42)'); g.addColorStop(1, 'rgba(70,45,25,0)'); x.fillStyle = g; x.fillRect(cx - 9, 0, 18, h); }
+  });
+  rut.wrapT = T.RepeatWrapping;
+  const rp = [], ru = [], ri = [];
+  for (let t = 22; t <= 128; t += 2) {
+    const x = d.x * t, y = d.y * t, k = rp.length / 3;
+    for (const o of [-2.1, 2.1]) { const px = x + n.x * o, py = y + n.y * o; rp.push(px, heightAt(px, py) + 0.12, -py); ru.push(o < 0 ? 0 : 1, t / 4); }
+    if (t > 22) ri.push(k - 2, k, k - 1, k - 1, k, k + 1);
+  }
+  const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.Float32BufferAttribute(rp, 3)); rg.setAttribute('uv', new T.Float32BufferAttribute(ru, 2)); rg.setIndex(ri);
+  const ruts = new T.Mesh(rg, new T.MeshBasicMaterial({ map: rut, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+  ruts.name = 'street-ruts'; ruts.renderOrder = 1; scene.add(ruts);
+  const pk = new Kit();
+  for (const t of doors) for (const side of [-1, 1]) for (let o = 3.6; o < 8.4; o += 1.2) {
+    const x = d.x * t + n.x * o * side, y = d.y * t + n.y * o * side;
+    pk.add(G.box, '#d8d0c0', x, heightAt(x, y) + 0.06, -y, 0, Math.atan2(n.y, n.x), 0, 1.1, 0.14, 2.3);
+  }
+  const pave = pk.mesh(worldMaterial(env.ground.flagstone, 1.6, '#ffffff', { vertexColors: true })); pave.name = 'door-paving'; pave.receiveShadow = true; scene.add(pave);
+  return [...curbs, fl, ruts, pave];
 }
 
 // ── 石廳：濕石地坪、發光環紋、旗幟、崖壁、水晶點光 ──
@@ -139,9 +183,9 @@ export function buildHallDress(scene, env, lowSpec, collider) {
   const tiers = tk.mesh(worldMaterial(env.ground.flagstone, 2.2, '#8a959a', { vertexColors: true }));
   tiers.name = 'hall-tiers'; tiers.receiveShadow = true;
   const gk = new Kit();
-  for (const [r0, w] of [[30.2, 0.3], [24.2, 0.2], [17.2, 0.18]]) gk.add(new T.RingGeometry(r0, r0 + w, 96).rotateX(-Math.PI / 2), '#b8923e', h9.x, hh + 0.45, -h9.y);
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; gk.add(new T.PlaneGeometry(0.16, 13).rotateX(-Math.PI / 2).rotateY(-a + Math.PI / 2), '#a88436', h9.x + Math.cos(a) * 23.7, hh + 0.45, -(h9.y + Math.sin(a) * 23.7)); }
-  const inlay = gk.mesh(new T.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: '#fff0b0', emissive: '#1a1204', polygonOffset: true, polygonOffsetFactor: -2 }));
+  for (const [r0, w] of [[30.2, 0.14], [24.2, 0.1], [17.2, 0.09]]) gk.add(new T.RingGeometry(r0, r0 + w, 96).rotateX(-Math.PI / 2), '#8c7a52', h9.x, hh + 0.45, -h9.y);
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; gk.add(new T.PlaneGeometry(0.08, 13).rotateX(-Math.PI / 2).rotateY(-a + Math.PI / 2), '#7d6c48', h9.x + Math.cos(a) * 23.7, hh + 0.45, -(h9.y + Math.sin(a) * 23.7)); }
+  const inlay = gk.mesh(new T.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: '#c8b890', emissive: '#000000', polygonOffset: true, polygonOffsetFactor: -2 }));
   inlay.name = 'hall-inlay'; scene.add(tiers, inlay); out.push(tiers, inlay);
   ring.position.set(h9.x, hh + 0.7, -h9.y); ring.name = 'hall-glyph'; ring.renderOrder = 2;
   // 旗幟：深藍底、金邊、水晶紋
@@ -255,11 +299,11 @@ export function buildBountyDress(scene, lowSpec, terrain) {
   // 每張卡是一小片散落葉（約 14 片），比單片更有覆蓋率
   const tex = canvasTex(256, 256, (x) => {
     x.clearRect(0, 0, 256, 256);
-    const cols = ['#d98a2b', '#c4631f', '#e3b23c', '#a8521c', '#b8742a'], rr = rng(11);
+    const cols = ['#e07a18', '#b8400e', '#f0b020', '#8c2e0a', '#d65a12'], rr = rng(11);
     for (let i = 0; i < 14; i++) {
       x.save(); x.translate(30 + rr() * 196, 30 + rr() * 196); x.rotate(rr() * 6.28);
       x.fillStyle = cols[i % cols.length]; x.beginPath(); x.ellipse(0, 0, 16 + rr() * 6, 8 + rr() * 3, 0, 0, 6.29); x.fill();
-      x.strokeStyle = 'rgba(80,40,10,.6)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(-18, 0); x.lineTo(18, 0); x.stroke(); x.restore();
+      x.strokeStyle = 'rgba(50,20,5,.9)'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(-18, 0); x.lineTo(18, 0); x.stroke(); x.restore();
     }
   });
   const g = new T.PlaneGeometry(3.2, 3.2).rotateX(-Math.PI / 2);
@@ -272,7 +316,7 @@ export function buildBountyDress(scene, lowSpec, terrain) {
     else { const a = r() * 6.28, d = Math.sqrt(r()) * 140; x = b.x + Math.cos(a) * d; y = b.y + Math.sin(a) * d; }
     im.setMatrixAt(i, m4.compose(v.set(x, meshH(terrain, x, y) + 0.1, -y), q.setFromEuler(e.set((r() - 0.5) * 0.3, r() * 6.28, 0)), sc.setScalar(0.8 + r() * 1.2)));
     // 每片只取貼圖四分之一：用實例色深淺變化
-    im.setColorAt(i, new T.Color().setHSL(0.08, 0.3, 0.7 + r() * 0.3));
+    im.setColorAt(i, new T.Color().setScalar(0.85 + r() * 0.3));
   }
   im.receiveShadow = true; im.name = 'bounty-leaves'; scene.add(im);
   return [im];

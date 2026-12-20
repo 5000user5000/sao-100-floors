@@ -101,7 +101,11 @@ float strata = smoothstep(0.35, 0.8, sin(vW.y * 0.85 + sin(vW.x * 0.045 + vW.z *
 cr *= mix(vec3(0.82, 0.84, 0.86), vec3(0.78, 0.52, 0.42), strata * 0.7);
 cr = mix(cr, vec3(0.36, 0.5, 0.26), smoothstep(0.72, 0.9, an.y * 3.0 - 1.4) * 0.55);
 float wg = max(0.0, 1.0 - vSplat.x - vSplat.y - vSplat.z - vSplat.w);
-diffuseColor.rgb *= cg * wg + cd * vSplat.x + cf * vSplat.y + cs * vSplat.z + cr * vSplat.w;`);
+diffuseColor.rgb *= cg * wg + cd * vSplat.x + cf * vSplat.y + cs * vSplat.z + cr * vSplat.w;
+// 豐饒林道：樹冠篩落的光斑（世界座標 cookie）
+float bkt = 1.0 - smoothstep(120.0, 200.0, distance(q, vec2(-450.0, -490.0)));
+float ck = sin(q.x * 0.23 + sin(q.y * 0.11) * 2.3) * sin(q.y * 0.21 + sin(q.x * 0.13) * 2.1) + 0.35 * sin(q.x * 0.61 + q.y * 0.47);
+diffuseColor.rgb *= mix(1.0, mix(0.68, 1.28, smoothstep(0.05, 0.45, ck)), bkt);`);
   };
   return m;
 }
@@ -211,7 +215,7 @@ export class Trees {
       if (id === 'bounty') kind = r() < 0.8 ? 'tree_oak' : 'tree_pine';
       else if (id === 'maze') kind = r() < 0.65 ? 'tree_twist' : 'tree_pine';
       else if (id === 'shroud') { kind = 'tree_pine'; sy = 1.8 + r() * 0.5; }
-      else if (ld < 45) kind = r() < 0.6 ? 'tree_willow' : 'tree_oak';
+      else if (ld < 45) kind = 'tree_oak'; // 原垂柳成片直條狀，改闊葉（對齊夜景目標）
       else if (id !== 'nidrat') kind = (Math.floor(px * 0.13) + Math.floor(py * 0.11)) % 3 === 0 ? 'tree_oak' : 'tree_pine';
       const sc = 0.85 + r() * 0.5;
       list[kind].push({ x: px, y: py, h: heightAt(px, py) - 0.25, s: sc, sy: sc * sy, ry: r() * 6.283 });
@@ -279,7 +283,9 @@ export class Grass {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGW;').replace('#include <map_fragment>', `#include <map_fragment>
 // 豐饒林道：草卡降彩度、偏暖黃
 float bk = 1.0 - smoothstep(120.0, 200.0, distance(vGW, vec2(-450.0, -490.0)));
-diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.55) * vec3(1.1, 1.0, 0.72), bk);`);
+diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.55) * vec3(1.1, 1.0, 0.72), bk);
+float ck = sin(vGW.x * 0.23 + sin(-vGW.y * 0.11) * 2.3) * sin(-vGW.y * 0.21 + sin(vGW.x * 0.13) * 2.1) + 0.35 * sin(vGW.x * 0.61 - vGW.y * 0.47);
+diffuseColor.rgb *= mix(1.0, mix(0.68, 1.28, smoothstep(0.05, 0.45, ck)), bk);`);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float by; uniform vec3 uCamG; uniform float uRG, uTime; varying vec2 vGW;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
 float gd = distance(transformed.xz, uCamG.xz);
@@ -460,7 +466,7 @@ export function buildWater(lowSpec) {
   g.setAttribute('depth', new T.Float32BufferAttribute(dep, 1));
   g.setIndex(idx);
   const uni = {
-    uTime: { value: 0 }, uNight: { value: 0 }, uSky: { value: new T.Color('#bfe0f2') }, uSun: { value: new T.Vector3(-0.45, 0.75, -0.3).normalize() },
+    uTime: { value: 0 }, uNight: { value: 0 }, uMoon: { value: new T.Vector3(0.4, 0.5, -0.7).normalize() }, uSky: { value: new T.Color('#bfe0f2') }, uSun: { value: new T.Vector3(-0.45, 0.75, -0.3).normalize() },
     fogColor: { value: new T.Color() }, fogNear: { value: 1 }, fogFar: { value: 1000 },
   };
   const mat = new T.ShaderMaterial({
@@ -470,7 +476,7 @@ export function buildWater(lowSpec) {
 void main(){ vD = depth; vP = position; vec4 mvPosition = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
 }`,
-    fragmentShader: `uniform float uTime, uNight; uniform vec3 uSky, uSun; varying float vD; varying vec3 vP;
+    fragmentShader: `uniform float uTime, uNight; uniform vec3 uSky, uSun, uMoon; varying float vD; varying vec3 vP;
 #include <fog_pars_fragment>
 void main(){
   vec2 p = vP.xz;
@@ -486,6 +492,9 @@ void main(){
   c = mix(c, uSky, 0.15 + fr * 0.55);
   float sp = pow(max(dot(reflect(-uSun, n), v), 0.0), 120.0);
   c += sp * mix(vec3(1.0,0.95,0.8), vec3(0.5,0.85,1.0), uNight) * 1.2;
+  // 夜晚月光碎影：波紋法線打散成一道光帶
+  float mg = pow(max(dot(reflect(-uMoon, n), v), 0.0), 26.0);
+  c += uNight * mg * vec3(0.75, 0.88, 1.0) * 1.6;
   float edge = 1.0 - smoothstep(0.0, 0.6, vD);
   c = mix(c, vec3(0.9,0.97,0.95), edge * 0.35 * (1.0 - uNight));
   gl_FragColor = vec4(c, mix(0.55, 0.92, k));
