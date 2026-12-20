@@ -73,6 +73,12 @@ event_boss:
   source_tier: "canon"
   level_band: [65, 72]
   note: "聖誕活動Boss，非守層Boss；正典等級/HP查無"
+  recommended_party_size: 4
+  solo_allowed: true
+  hp_bars: 4
+  hp_per_bar: 20000
+  hp_total: 80000
+  activity_note: "血量為本計畫原創暫定值，待試玩調整；4 條血依 SAO Wiki，小說原文待核對；單人由 AI 夥伴補位"
 quests:
   - {quest_id: quest-only-one-map, flags_set: [flag_f035_map_sharing_learned]}
   - {quest_id: quest-weathercock-cheesecake, flags_set: [flag_f035_cheesecake_supply_secured]}
