@@ -40,6 +40,8 @@ affects:
 | MHCP001（副 agent） | 用世界模型回答玩家問題、導航、讀取與整理世界資料、出題 | 平常只讀；Cardinal 不在時代管，除訓練外可承接全部營運工作，仍用同一套工具和守門規則 |
 | The Seed 的 LoRA 訓練工具（選配） | 接收有版本的資料集，交回候選模型的調整檔（LoRA）和版本資訊 | 不能決定候選版是否上線。工具設計另在 the-seed 提 RFC |
 
+Online 模式的玩家客服走 the-seed [RFC-0004](https://github.com/waterdolphinkiller/the-seed/pull/10) 的客服端點。端點背後可以由 MHCP001 承接；第一期先用 `seed-server` 內建的客服，人格由部署設定提供，只讀該玩家自己可見的資料，沒有工具。
+
 營運工具和玩家回合分開處理：
 
 - **調整世界時**，引擎只提供該角色可讀的狀態與可用的操作。守門程式檢查工具參數、每次調整幅度、允許範圍和冷卻時間。引擎另外守住不可跨越的紅線。例如野豬數量低於保護門檻時，即使每天的狩獵上限都調得合法，當天仍不能打獵。
@@ -67,7 +69,7 @@ affects:
 
 部署者可透過開放介面選擇模型與 agent 執行框架。替換實作不改變引擎的寫入權、工具權限與守門規則。下文的「原版」指本部署選定、尚未套用自訓 LoRA 的基底模型。
 
-**第一期參考配置（Reference Profile）**：Cardinal 透過 OpenAI 相容介面呼叫外部模型，MHCP001 使用 Qwen4-35B-A3B 作為世界模型基底，執行框架採 OpenClaw（§2.8）。這些選擇不是接入條件。
+**第一期參考配置（Reference Profile）**：Cardinal 透過 OpenAI 相容介面呼叫外部模型，MHCP001 使用 Qwen4-35B-A3B 作為世界模型基底，執行框架採 OpenClaw（§2.8）。這些選擇不是接入條件。第一期營運時，Cardinal、MHCP001 與 Online 客服都先使用外部模型；自訓世界模型要等 Phase 0–3 驗收後才接上。
 
 | 模式 | 誰負責營運 | 世界模型 | 訓練 |
 | :--- | :--- | :--- | :--- |
@@ -164,10 +166,10 @@ GM 控制台要分清楚四個操作：
 
 [技術手冊](../TECH_STACK_AND_ENGINE_MANUAL.md)第 0、8 節規定第 1～99 層純單機，只有第 100 層開放全球同屏。**現有單機 demo 保留，原本的第 1～99 層不加網路同步或後端依賴。** 本提案另增 Online 模式，不要求層主把單機作品改成連線版。
 
-- **Online**：一台官方伺服器執行 `seed-server`、Cardinal 和 MHCP001。3D 客戶端連進同一個共用世界，送出動作，取得引擎確認的結果。
+- **Online**：一台官方伺服器執行 `seed-server`、Cardinal 和 MHCP001。客戶端連進同一個共用世界，送出動作，取得引擎確認的結果。共用世界的規則見 the-seed [RFC-0003](https://github.com/waterdolphinkiller/the-seed/pull/9)。第一個入口是網頁文字客戶端，透過 the-seed [RFC-0004](https://github.com/waterdolphinkiller/the-seed/pull/10) 的玩家 API（`/play`）遊玩；3D 客戶端之後接同一套 API。
 - **離線自架**：用 `git clone` 取得專案，在本機啟動同一套伺服器，讓客戶端連到 `localhost`。這是獨立的世界，不是官方世界的存檔副本。
 
-這兩種入口共用同一套引擎，不搬進瀏覽器，也不另寫一套 JavaScript 引擎。客戶端與伺服器的詳細介面，包括狀態分層、戰鬥分工和素材引用，都不在本案範圍，之後另提「引擎 ↔ 3D」RFC。
+這兩種入口共用同一套引擎，不搬進瀏覽器，也不另寫一套 JavaScript 引擎。文字遊玩的介面由 the-seed RFC-0004 定義。3D 需要的狀態分層、戰鬥分工和素材引用不在本案範圍，之後另提「引擎 ↔ 3D」RFC。
 
 ### 2.11 建議分六階段驗收
 
@@ -194,6 +196,7 @@ GM 控制台要分清楚四個操作：
 ## 3. 影響範圍（Impact）
 
 - 提案通過後，主要在 [`systems/cardinal/`](../systems/cardinal/) 新增元件，更新[系統說明](../systems/cardinal/README.md)和[路線圖](../ROADMAP.md)。不直接改 [SDK 唯讀副本](../systems/cardinal/seed/)。
+- 相關提案：[RFC-0009](https://github.com/waterdolphinkiller/sao-100-floors/pull/457) 延伸本案 §2.10 的 Online 願景，包括「全服只開一次門」；[RFC-0011](https://github.com/waterdolphinkiller/sao-100-floors/pull/630) 的主程式掛載與換區流程和本案不衝突，Online 的換區依 the-seed RFC-0004。
 - 不修改任何樓層內容，也不要求層主另交訓練資料或模型。作者照原本的流程維護樓層，合格區域可同時用於遊戲與資料整理。
 - 本案只提規格，依 [CONTRIBUTING 的 Tier 4 規則](../CONTRIBUTING.md)在 `rfcs/` 公開討論至少 72 小時，取得社群共識後再另開 PR 實作。
 
@@ -210,4 +213,4 @@ GM 控制台要分清楚四個操作：
 
 - Phase 0 已驗證部分組合（§2.11）。llama.cpp 對含 `linear_attn` 的測試樣本仍需在修正後重測。
 - 作者內容權重與生成內容比例上限的數值，在 Phase 2 依考試結果決定，寫進設定檔。
-- 跨區域旗標與帶值旗標屬於 SDK 的存檔格式，另在 the-seed 提 RFC。在那之前，跨層的狀態不靠模型記憶。
+- 跨區域旗標與存檔格式已在 the-seed 提出 [RFC-0002](https://github.com/waterdolphinkiller/the-seed/pull/8)（跨區存檔與共用旗標）與 [RFC-0003](https://github.com/waterdolphinkiller/the-seed/pull/9)（多人共用世界）。帶值旗標尚未提案。在那之前，跨層的狀態不靠模型記憶。
