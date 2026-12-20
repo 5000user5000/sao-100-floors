@@ -12,11 +12,13 @@ function fixture(options={}) {
   canvas.ownerDocument=doc;
   let time=0, state, active=true;
   const events=[], resets=[], errors=[];
-  const hooks={canvas,now:()=>time,active:()=>active,present:s=>state=s,onError:e=>errors.push(e),
+  const hooks={canvas,canUse:()=>true,now:()=>time,active:()=>active,present:s=>state=s,onError:e=>errors.push(e),
     adapter:{dispatch(e){events.push(e);return 'accepted'},reset:r=>resets.push(r)},...options};
   const api=mountDesktop(hooks);
   function fire(target,type,props={}) {
-    const e=Object.assign(new Event(type,{cancelable:true}),props);
+    const {timeStamp=time,...rest}=props;
+    const e=Object.assign(new Event(type,{cancelable:true}),rest);
+    Object.defineProperty(e,"timeStamp",{value:timeStamp});
     target.dispatchEvent(e);
     return e.defaultPrevented;
   }
@@ -129,4 +131,105 @@ test('UI thresholds and frame-boundary cancellation',()=>{
   f.key('KeyV'); f.tick(699); f.up('KeyV');
   f.key('KeyZ'); f.api.reset('scene'); f.tick(1200); f.up('KeyZ');
   assert.deepEqual(f.log(),['item.gadget:tap','quest.navigate:hold','quest.navigate:stop']);
+});
+
+import {createActionBridge} from '../../aincrad-hud/action-bridge.js';
+
+test('delayed delivery uses the physical interval, never advances unrelated keys on release',()=>{
+  const f=fixture();
+  f.tick(550);
+  f.key('KeyZ',{timeStamp:10}); f.key('ShiftLeft',{timeStamp:20});
+  f.up('KeyZ',{timeStamp:110}); f.up('ShiftLeft',{timeStamp:150});
+  assert.deepEqual(f.log(),['item.gadget:tap','move.sprint:tap']);
+  for (const code of ['KeyZ','ShiftLeft']) {
+    f.key(code,{timeStamp:151}); f.up(code,{timeStamp:541});
+  }
+  assert.deepEqual(f.events.slice(2).map(e=>e.phase),['hold','stop','hold','stop']);
+  assert.equal(f.events[2].heldMs,390);
+});
+test('gadget eligibility at press and execution is independent per phase',()=>{
+  let tap=false, hold=true;
+  const f=fixture({canUse:e=>e.phase==='tap'?tap:hold});
+  f.key('KeyZ'); tap=true; f.tick(100); f.up('KeyZ');
+  f.key('KeyZ'); tap=false; f.up('KeyZ');
+  f.key('KeyZ'); f.tick(450); hold=false; f.up('KeyZ');
+  f.key('KeyZ'); hold=true; f.tick(800); f.up('KeyZ');
+  assert.deepEqual(f.log(),['item.gadget:hold','item.gadget:stop']);
+  const g=fixture({canUse:undefined}); g.key('KeyZ'); g.up('KeyZ');
+  assert.deepEqual(g.log(),[]);
+});
+test('shared HUD and remapped keyboard use one interaction owner and last movement release',()=>{
+  const events=[];
+  const adapter={dispatch(e){events.push(e);return 'accepted'},reset(){}};
+  const bridge=createActionBridge(adapter,{scheme:'a'});
+  const prefs=createSettings();
+  prefs.remap('world.interact','KeyE',{swap:true}); prefs.confirm();
+  prefs.remap('move.forward','KeyN');
+  const f=fixture({bridge,adapter,getInteractTarget:()=> 'door',snapshot:prefs.confirm()});
+  const touch=(type,role)=>bridge.send({type,role,pointerId:1,x:0,y:-1,target:'door',time:0});
+  touch('touchstart','interact'); f.key('KeyE'); f.up('KeyE'); touch('touchend');
+  f.key('KeyE'); touch('touchstart','interact'); f.up('KeyE'); touch('touchend');
+  assert.deepEqual(events.map(e=>e.target),['door','door']);
+  for(const [role,code] of [['stick','KeyN'],['jump','Space']]){
+    events.length=0;
+    touch('touchstart',role); f.key(code); f.up(code);
+    assert.deepEqual(events.map(e=>e.phase),['start']);
+    touch('touchend'); assert.equal(events[1].phase,'stop');
+  }
+  events.length=0;
+  f.key('ShiftLeft'); touch('touchstart','sprint'); f.tick(200); f.up('ShiftLeft');
+  assert.deepEqual(events.map(e=>e.phase),['hold']);
+  touch('touchend'); assert.equal(events[1].phase,'stop');
+});
+test('non-modal game controls preserve W and own activation, forms still cancel',()=>{
+  const button={tagName:'BUTTON'}, field={tagName:'INPUT'};
+  const f=fixture({isGameFocus:el=>el===button||el===field});
+  f.key('KeyW'); f.doc.activeElement=button;
+  f.fire(f.canvas,'blur',{relatedTarget:button});
+  for(const code of ['Space','Enter','Tab']) assert.equal(f.key(code),false);
+  f.up('KeyW'); assert.deepEqual(f.log(),['move.forward:start','move.forward:stop']);
+  f.key('KeyW'); f.doc.activeElement=field;
+  f.fire(f.doc,'focusin'); f.key('KeyF');
+  assert.equal(f.resets.length,1);
+  assert.equal(f.events.length,3);
+});
+test('movement and scroll outside canvas veto pace without stopping W',()=>{
+  const f=fixture(); f.key('KeyW');
+  for(const event of ['mousemove','wheel','mousedown']) {
+    f.key('ControlLeft'); f.fire(f.win,event,{ctrlKey:true}); f.up('ControlLeft');
+  }
+  f.up('KeyW'); assert.deepEqual(f.log(),['move.forward:start','move.forward:stop']);
+});
+test('timer yields to queued release and fires before keyup without frame ticks',()=>{
+  const f=fixture(); let queued=true,seq=0;
+  const timers=new Map();
+  f.win.navigator={scheduling:{isInputPending:()=>queued}};
+  f.win.setTimeout=fn=>{timers.set(++seq,fn);return seq};
+  f.win.clearTimeout=id=>timers.delete(id);
+  function step(){const [id,fn]=timers.entries().next().value;timers.delete(id);fn()}
+  f.key('KeyZ'); f.tick(560); step(); step();
+  assert.deepEqual(f.log(),[]);
+  f.up('KeyZ',{timeStamp:90}); assert.equal(timers.size,0);
+  queued=false; f.key('ShiftLeft'); f.tick(780); step(); step();
+  assert.deepEqual(f.log(),['item.gadget:tap','move.sprint:hold']);
+  f.up('ShiftLeft'); assert.equal(f.events.at(-1).phase,'stop');
+  f.key('KeyZ'); f.api.dispose(); assert.equal(timers.size,0);
+});
+test('HUD background grants body focus only after an authorized pointer hit',()=>{
+  const surface={isConnected:true};
+  const f=fixture({isGameFocus:el=>el===surface});
+  f.doc.body={}; f.doc.activeElement=f.doc.body;
+  f.key('KeyF'); assert.deepEqual(f.log(),[]);
+  f.fire(f.doc,'pointerdown',{composedPath:()=>[surface]});
+  f.key('KeyW'); f.up('KeyW'); surface.isConnected=false;
+  f.key('KeyF'); assert.deepEqual(f.log(),['move.forward:start','move.forward:stop']);
+});
+test('external HUD reset cancels desktop timers and no stale releases reach a new scene',()=>{
+  const events=[];
+  const adapter={dispatch(e){events.push(e);return 'accepted'},reset(){}};
+  const bridge=createActionBridge(adapter);
+  const f=fixture({bridge,adapter});
+  f.key('KeyZ'); f.key('KeyW'); bridge.send({type:'reset',reason:'scene'});
+  f.tick(700); f.up('KeyW'); f.up('KeyZ');
+  assert.deepEqual(events.map(e=>e.phase),['start']);
 });

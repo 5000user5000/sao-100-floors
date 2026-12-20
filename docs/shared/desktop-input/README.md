@@ -18,10 +18,13 @@ const prefs = createSettings(); // 訪客，預設不讀寫儲存
 const input = mountDesktop({
   canvas, floor: scene.floorNumber, snapshot: prefs.snapshot(),
   active: () => scene.ready && !scene.modal && !scene.editing,
+  getInteractTarget: () => scene.currentTarget?.id,
+  canUse: e => e.id !== 'item.gadget' || scene.gadgetAvailable(e.phase, e.time),
+  isGameFocus: el => !!el.closest('[data-game-hud]'),
   adapter: {
     dispatch(e) {
       if (e.id === 'world.interact')
-        return scene.interactOnce() ? 'accepted' : 'rejected';
+        return scene.interactOnce(e.target) ? 'accepted' : 'rejected';
       if (e.id === 'move.forward') {
         scene.forward = e.phase === 'start';
         return 'accepted';
@@ -37,6 +40,49 @@ const input = mountDesktop({
 // 開選單、換場、改設定或換玩家前立即 input.reset('scene')。
 // 卸載時 input.dispose()。重新套用設定先卸載，再用新 snapshot 掛載。
 ```
+
+## 鍵鼠和觸控同時使用
+
+把同一個 bridge 實例傳給兩邊，不另綁 bindKeyboard。共用 adapter 但建立兩個 bridge 仍會重複互動。以下替代上例的掛載部分，沿用同一份 prefs 和 canvas。沿用已有 HUD 時直接傳原實例的橋接器，不重建 HUD。
+
+```js
+import { createActionBridge } from '../../shared/aincrad-hud/action-bridge.js';
+import { createTouchHud } from '../../shared/aincrad-hud/hud.js';
+import { createInteractTargets } from '../../shared/interact/target.js';
+
+const active = () => scene.ready && !scene.modal && !scene.editing;
+const pick = createInteractTargets({blocked: () => !active()});
+const adapter = {
+  dispatch: e => e.id === 'world.interact' ? pick.dispatch(e) : scene.dispatch(e),
+  reset: reason => scene.clearInput(reason)
+};
+const bridge = createActionBridge(adapter, {scheme:'a'});
+const hud = createTouchHud({bridge, root:scene.hudRoot});
+const input = mountDesktop({
+  canvas, adapter, bridge, active, snapshot:prefs.snapshot(), floor:scene.floorNumber,
+  getInteractTarget: pick.getInteractTarget,
+  canUse: e => e.id !== 'item.gadget' || scene.gadgetAvailable(e.phase, e.time),
+  isGameFocus: el => scene.hudRoot.contains(el),
+  present: state => scene.drawInputOverlay(state),
+  onError: error => scene.offerLegacyReload(error)
+});
+let removePrompt;
+const unsubscribe = pick.onChange(item => {
+  removePrompt?.();
+  removePrompt = item && hud.registerInteract({id:item.id, label:[item.prompt,item.prompt]});
+});
+// 每幀先 pick.update(scene.nearby)，再 input.tick()。離場時執行
+// unsubscribe(); removePrompt?.(); input.dispose(); hud.destroy();
+```
+
+- [S14 互動目標](../interact/README.md) 的 update、畫面提示、桌面 F 與手指共用同一個目標 ID。沒有目標或目標已變更時拒絕。手指先按互動時 F 不搶走目標。移動、跳躍、衝刺依改鍵後的動作接回橋接器，最後一個來源放開才結束。橋接器決定衝刺方案與門檻。任一端整體 reset 同時清除雙方輸入。
+- isGameFocus 只允許明確指定的非模態控制區。hudRoot 必須是專用容器，不傳整個 body。點按該區無焦點表面後，即使焦點落在 body 也保留鍵盤。按鈕與連結保留 Space、Enter、Tab。表單、組字、模態視窗及失焦取消。非原生面板開啟前呼叫 reset 並讓 active 回傳 false。畫布外移鼠、按滑鼠或捲動會取消左 Ctrl 的走跑切換，不中斷 W。
+
+## 長按與冷卻
+
+用 DOM event.timeStamp 判定按放間隔。自訂 now 必須與 performance.now() 同時間原點。瀏覽器有獨立計時器，不依賴幀率，在門檻後讓出事件處理機會並檢查待處理的輸入。主執行緒阻塞時仍可能延後派送，放開時按原始間隔補判。
+
+canUse({id,phase,time,pressedAt}) 是同步、無副作用的資格查詢。桌面短長按在按下時分別檢查 tap 與 hold，執行前再查該階段，必須明確回傳 true。未提供時停用道具 Z 的兩階段，其他動作維持原判定。道具使用和開選單可以有不同條件。場景應按 time 比對冷卻截止，dispatch 仍需驗證當下庫存與狀態，只有真正受理才扣資源。已受理的 hold 不因冷卻而吞掉 stop。共用橋接器的疾跑由原橋接器處理。
 
 ## 事件與回報
 
