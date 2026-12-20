@@ -1,8 +1,10 @@
 // 旅店「狼燈亭」室內互動（B1）【本計畫原創】：門（E 開關、關著會擋人、走遠自動關）、室內燈（壁爐閃爍、吊燈；
 // 玩家走遠就熄成 0，不增減燈數、不重編 shader）、床（休息＝存檔＋回滿 HP）、寄物箱（素材存取，localStorage）、
-// 布告板（懸賞／招募／路線／天氣預報）、室內相機（不穿牆、不穿天花板）。幾何在 town.js 的 buildInnInterior。
+// 布告板（懸賞／招募／路線／天氣預報）、室內相機（不穿牆、不穿天花板）。兩層：一樓酒吧、二樓客房（床與寄物箱在二樓）。
+// 幾何在 town-inn.js，樓層邏輯在 storey.js。
 // AI-assisted（Claude），human_curator: @clktease。
 import * as THREE from 'three';
+import { applyLevel, driveLights } from './storey.js';
 
 // 存檔讀寫都在 save-store.js（純函式，有 Node 測試）；這裡沿用舊的匯出名稱
 export { SAVE_KEY, LEGACY_STASH_KEY as STASH_KEY, loadSave } from './save-store.js';
@@ -15,7 +17,9 @@ export { SAVE_KEY, LEGACY_STASH_KEY as STASH_KEY, loadSave } from './save-store.
 export function createInn(inn, hooks) {
   const door = inn.door;
   const D = { open: 0, want: 0, farT: 0, hold: 0 };
-  let inside = false, panel = null;
+  let inside = false, panel = null, lastLevel = 1;
+  const st = inn.storey;
+  const levelNum = () => (st ? (st.level === 2 ? 2 : st.level === 1 ? 1 : 0) : 1);
   const $ = (id) => document.getElementById(id);
 
   // ---- 寄物箱 ----
@@ -34,7 +38,9 @@ export function createInn(inn, hooks) {
   const SUB = { door: '狼燈亭', bed: 'HP 全滿・記錄進度', chest: '存放／取出素材', board: '懸賞・招募・天氣' };
   function nearest(px, pz) {
     let best = null, bd = Infinity;
+    const lv = levelNum();
     for (const [key, pt] of Object.entries(inn.points)) {
+      if ((pt.lv || 1) !== lv) continue;
       const d = Math.hypot(px - pt.p.x, pz - pt.p.z);
       if (d < pt.reach && d < bd) { bd = d; best = key; }
     }
@@ -100,21 +106,24 @@ export function createInn(inn, hooks) {
     inn.paneMat.color.copy(PANE_DAY).lerp(PANE_NIGHT, 1 - day);
     inn.paneMat.emissiveIntensity = 0.03 + 0.37 * day;
     inside = isInside(px, pz);
+    // 樓層：決定地板高度與哪一層的家具會擋人；在二樓時門板不擋（二樓同一條線上沒有門）
+    if (st) {
+      st.step(px, pz);
+      const L = levelNum();
+      if (L !== lastLevel) { applyLevel(inn.L1, inn.L2, L); lastLevel = L; }
+    }
     // 門：動畫、碰撞（開到一半以上才讓人過）、玩家走遠 4 秒自動關
     // NPC 進出時替他們開門（hold 秒內保持開著，不改玩家自己的開／關）
     D.hold = Math.max(0, D.hold - dt);
     D.open += (Math.max(D.want, D.hold > 0 ? 1 : 0) - D.open) * Math.min(1, dt * 5);
     door.leaf.rotation.y = D.open * 1.62;
-    door.col.off = D.open > 0.55;
+    door.col.off = D.open > 0.55 || lastLevel !== 1;
     const dd = Math.hypot(px - door.pos.x, pz - door.pos.z);
     if (D.want && dd > 7) { D.farT += dt; if (D.farT > 4) { D.want = 0; D.farT = 0; } } else D.farT = 0;
     // 室內燈：門外 22 m 內才點（燈數固定，只改亮度）
     const dc = Math.hypot(px - inn.centre.x, pz - inn.centre.z);
     const on = THREE.MathUtils.clamp((26 - dc) / 8, 0, 1);
-    for (const L of inn.lights) {
-      const f = 1 - L.flicker * 0.5 + L.flicker * 0.5 * (0.6 * Math.sin(t * 13.1) * Math.sin(t * 7.3) + 0.4 * Math.sin(t * 21.7));
-      L.light.intensity = L.base * on * f;
-    }
+    driveLights(inn.lights, t, on, st ? st.level : 1);
     // 寄物箱蓋：面板開著就打開
     inn.chestLid.rotation.x += ((panel === 'chest' ? -1.15 : 0) - inn.chestLid.rotation.x) * Math.min(1, dt * 6);
     return inside;
@@ -124,8 +133,9 @@ export function createInn(inn, hooks) {
   const tmp = new THREE.Vector3();
   function clampCamera(px, py, pz, cx, cy, cz) {
     const [plx, plz] = inn.toLocal(px, pz), [clx, clz] = inn.toLocal(cx, cz);
-    // 西牆有凸出的壁爐與床，那一側多留 0.65 m
-    const x0 = -(inn.ix - 0.95), x1 = inn.ix - 0.3, bz = inn.iz - 0.3, top = inn.ceil - 0.15, bot = inn.y + 0.4;
+    // 西牆有凸出的壁爐，那一側多留 0.65 m；天花板看玩家在哪一層
+    const up = inn.ceil2 && py > (inn.FY1 + inn.FY2) / 2;
+    const x0 = -(inn.ix - 0.95), x1 = inn.ix - 0.3, bz = inn.iz - 0.3, top = (up ? inn.ceil2 : inn.ceil1 || inn.ceil) - 0.15, bot = up ? py - 1.1 : inn.y + 0.4;
     let k = 1;
     const lim = (p, c, lo, hi) => { const dv = c - p; if (Math.abs(dv) < 1e-5) return 1; return Math.max(0, ((dv > 0 ? hi : lo) - p) / dv); };
     if (clx < x0 || clx > x1) k = Math.min(k, lim(plx, clx, x0, x1));

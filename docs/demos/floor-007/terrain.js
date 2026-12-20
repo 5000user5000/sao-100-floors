@@ -95,6 +95,64 @@ export const LANDMARK_PADS = [
   { id: 'harin_tree_palace', x: -60, z: -150, core: 16, blend: 32, y: -0.15 },
 ];
 
+// 佈局單一真相源（建模／碰撞／layout-audit 共用，避免測試硬寫漂移）
+export const RING_STALLS = [
+  [21, -42], [30, -36], [40, -26], [-21, -42], [-30, -36], [-40, -26],
+  [47, -12], [48, 2], [47, 16], [-47, -12], [-48, 2], [-47, 16],
+  [23, 47], [34, 45], [-23, 47], [-34, 45],
+];
+// 外圈住宅帶（分層次序：鬥技場 r<=35.6 → 內/外圈走巷 → 市集 r~40-52
+// → 房屋 r62-90 → 山體 r118+；南北入口軸線清空，賭場貼山不動）。
+// 前 14 間為既有佈局（順序不動，逐棟子種子/藤蔓/貼片序列不漂移）；
+// 後 20 間為加密雙排：內排 r62-73（東/西/東北/西北，市集外側留走巷）、
+// 外排 r82-90（四象限聚落，山體之前），第三欄為尺度（高低/屋頂色由逐棟子種子）。
+export const OUTER_HOUSES = [
+  [56, -52], [72, -44], [40, -66], [-56, -52], [-72, -44], [-40, -66],
+  [56, 52], [72, 44], [40, 68], [-56, 52], [-72, 44], [-40, 68],
+  [82, 6], [-82, 6],
+  [84, -30, 1.02], [-85, -28, .9], [88, 19, .96], [-87, 20, 1.05],
+  [64, -63, .88], [-63, -64, 1.0], [64, -24, .92], [-65, -22, 1.04],
+  [66, 18, .86], [-65, 17, .98], [52, 64, .94], [-53, 63, .9],
+  [58, -34, 1.05], [-57, -35, .88], [62, 38, .97], [-61, 39, 1.03],
+  [44, -44, .85], [-45, -43, .93], [70, -8, 1.0], [-71, -7, .89],
+];
+
+// 走巷（分層次序做實：鬥技場 → 內圈走巷 → 市集 → 外圈走巷 → 房屋 → 山體）。
+// 單一真相源：場景鋪面、地圖投影、layout-audit 共用同一組半徑/角度，不手寫第二套。
+// 內圈 r36.8-44.5：看台外緣 r35.6 與石地廣場內緣 r44.5 之間整圈鋪面
+// （南排攤位 z40 立面朝此巷、村民環圈路線 r42.5 走此巷）。
+// 外圈 r53.8-59.6：市集外緣之外、房屋內面 r~59 之前，貼房屋門前。
+// 南角兩攤 [±34,45] r56.4 立面朝巷、攤身佔巷帶中段，兩側各留 ≥1.7m 通行
+// （layout-audit 驗），不搬攤免佈局漂移。
+// 放射連接道 6 條（角度 deg，atan2(z,x)，90=南、270=北）寬 3.2m，
+// 選位避攤位/房屋/棕櫚/噴泉（layout-audit 逐條驗淨空）；南北軸線已有
+// 迎賓大道與南棧道，不另開放射道、軸線不放物件的既有規則不變。
+// 走巷只鋪面、零碰撞，玩家可沿巷繞行進出市集與房屋區。
+export const ALLEYS = {
+  inner: { r0: 36.8, r1: 44.5 },
+  outer: { r0: 53.8, r1: 59.6 },
+  spokeWidth: 3.2,
+  spokesDeg: [355, 35, 145, 185, 205, 335],
+  // 道路分級（寬度遞減、色階遞淡）：主大道 8m（北迎賓大道既有 12m 高台＋
+  // 藍中軸，南北軸補齊入口到大道/棧道的銜接段）→ 環路 7.7/5.8m →
+  // 放射連接道 3.2m → 房屋間巷弄 2.2m。
+  mainWidth: 8,
+  mainSouthZ: [35.6, 47.5], // 南入口 → 木棧道步道（z47 起既有棧板）
+  mainNorthZ: [-35.6, -32.6], // 北入口 → 迎賓大道南端石階
+  laneWidth: 2.2,
+  // 巷弄：放射道外端續入房屋帶，折線穿房屋間隙接外圈步道（r92-99），
+  // 起點在外圈環路、終點在步道環，兩端都接環路、無斷頭；選線避房屋/
+  // 白屋/棕櫚 footprint（layout-audit 逐段驗淨空），轉角放木箱/燈籠。
+  lanes: [
+    [[56, -5], [80, 0], [93, -6], [94, -7]],
+    [[46, 33], [67, 32], [76, 40], [78, 42], [78, 54]],
+    [[-46, 33], [-67, 33], [-76, 40], [-78, 42], [-78, 54]],
+    [[-56, -5], [-79, 1], [-93, -6], [-94, -7]],
+    [[-51, -24], [-86, -39]],
+    [[51, -24], [80, -38], [86, -39]],
+  ],
+};
+
 export function createTerrainField(seed = TERRAIN_SEED) {
   const P = TERRAIN_PARAMS;
   const noise = makeNoise(seed);
@@ -156,8 +214,10 @@ export function createTerrainField(seed = TERRAIN_SEED) {
 
     // 3) 沉積：核心台地壓平（競技場／廣場／賭場）、沙灘帶、港灣平原
     const coreR = Math.hypot(x, z);
-    const coreFlat = 1 - smoothstep(64, 64 + P.terraceBlendM, coreR);
-    const casinoD = Math.hypot(x / 34, (z + 58) / 26);
+    // 壓平半徑跟廣場外擴：石地廣場 r92＋步道 r99，舊壓平只到 r64，
+    // 東側脊線 (h 18-31) 穿入外圈房屋與廣場。壓平至 r92、r118 外山體全高。
+    const coreFlat = 1 - smoothstep(92, 92 + P.terraceBlendM, coreR);
+    const casinoD = Math.hypot(x / 34, (z + 78) / 26); // 賭場北移貼山，台地壓平跟隨
     const casinoFlat = 1 - smoothstep(0.8, 1.5, casinoD);
     let deposition = Math.max(coreFlat, casinoFlat);
     h = lerp(h, P.arenaTerraceM, deposition);
@@ -277,7 +337,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   group.add(terrainMesh);
 
   // ---- seeded scatter ----
-  const rng = seededRng(TERRAIN_SEED + ':scatter');
+  let rng = seededRng(TERRAIN_SEED + ':scatter-trees'); // 子種子隔離：各物種獨立流，eco 減量/增刪物種不漂移其他物種（seed 漂移修）
   const dummy = new THREE.Object3D();
   const scatterStats = {};
 
@@ -317,6 +377,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   scatterStats.trees = treePts.length;
 
   // 岩石：脊線與陡坡多，大小由坡度決定
+  rng = seededRng(TERRAIN_SEED + ':scatter-rocks');
   const rockPts = sample(eco ? 110 : 200, (x, z, f, slope) =>
     f.height > -0.2 && f.deposition < 0.2 && Math.hypot(x, z) > 74
     && rng() < 0.15 + f.ridge * 0.7 + slope * 0.4);
@@ -335,6 +396,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   scatterStats.rocks = rockPts.length;
 
   // 水晶：縮小、場邊匯流點＋競技場外圈排水口，不進場中央
+  rng = seededRng(TERRAIN_SEED + ':scatter-crystals');
   const crystalPts = [];
   for (const [cx, cz] of CONFLUENCE)
     for (let i = 0; i < 4; i++) {
@@ -375,7 +437,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   // →草原北緣陡坡→骸骨草原→塔，多段座標登記在 floors/floor-007/map.yaml
   // （provisional 待實測）。此處石板只畫島內起段：順風海濱段、逆風西北陡坡段，
   // 遠段由 boss-aghyellr.js buildAegeanBackdrop 遠景道路分段貼地繪製。
-  // index.html exploreBlocked 半徑 84 封頂，玩家走不到任一條路線的遠段，無路線碰撞。
+  // index.html exploreBlocked 半徑 113 封頂，玩家走不到任一條路線的遠段，無路線碰撞。
   const ROUTES = {
     fairWind: [[26, 34], [30, 52], [18, 66], [-20, 66]],       // 順風：南側海濱平坦帶往西南港灣
     headWind: [[-30, -34], [-52, -58], [-72, -82], [-88, -104]], // 逆風：西北陡坡
@@ -420,27 +482,42 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   group.add(postIM, boardIM);
   scatterStats.signposts = signPts.length;
 
-  // 賭場街市集攤密度：台地邊緣一排攤位（箱＋棚，2 calls，棚色 seed 固定）
+  // 圈內市集：南排一列 + 東／西／四象限加攤（uyu：圈內市集多一些）。
+  // 全部在鬥技場看台 (r<=35.6) 外、石地廣場圈內；避南北入口通道、北大道 (|x|<12,z<-33)、
+  // 南棧道 (z>59)、噴泉 (16,46) 與推車／長椅。攤位朝場心，碰撞經 stallPlacements 同步 index。
+  const stallRng = seededRng(TERRAIN_SEED + ':stalls'); // 市集攤位獨立流，唔受 scatter 物種數量影響
   const stallPts = [];
   for (let i = 0; i < (eco ? 6 : 12); i++) {
-    const x = -33 + i * 6 + (rng() - 0.5) * 1.6;
-    stallPts.push({ x, z: 40 + (rng() - 0.5) * 2, rot: (rng() - 0.5) * 0.3 });
+    const x = -33 + i * 6 + (stallRng() - 0.5) * 1.6;
+    stallPts.push({ x, z: 40 + (stallRng() - 0.5) * 2, rot: Math.PI, jitter: (stallRng() - 0.5) * 0.12 });
   }
+  RING_STALLS.forEach(([x, z], i) => {
+    if (eco && i % 2 === 1) return; // eco 減半：16->8，總數 12->20（eco 6->14）
+    stallPts.push({ x, z, rot: Math.atan2(-x, -z), jitter: (stallRng() - 0.5) * 0.12 });
+  });
   const stallIM = new THREE.InstancedMesh(
     new THREE.BoxGeometry(2.6, 1.1, 1.8),
     new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 0.95 }), stallPts.length);
   const canopyIM2 = new THREE.InstancedMesh(
     new THREE.ConeGeometry(2.1, 0.8, 4),
     new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), stallPts.length);
+  const goodsIM = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1.7, 0.35, 1.0),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), stallPts.length);
   stallPts.forEach((pt, i) => {
-    dummy.rotation.set(0, pt.rot + Math.PI / 4, 0); dummy.scale.setScalar(1);
+    // rot = 立面朝場心；棚為四角錐，轉 -45 度與攤身對齊。
+    dummy.rotation.set(0, pt.rot + pt.jitter, 0); dummy.scale.setScalar(1);
     dummy.position.set(pt.x, 0.55, pt.z); dummy.updateMatrix(); stallIM.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(pt.x, 1.2, pt.z); dummy.updateMatrix(); goodsIM.setMatrixAt(i, dummy.matrix);
+    goodsIM.setColorAt(i, new THREE.Color().setHSL([0.08, 0.33, 0.58, 0.95][i % 4], 0.6, 0.5));
+    dummy.rotation.set(0, pt.rot + pt.jitter - Math.PI / 4, 0);
     dummy.position.set(pt.x, 1.85, pt.z); dummy.updateMatrix(); canopyIM2.setMatrixAt(i, dummy.matrix);
-    canopyIM2.setColorAt(i, new THREE.Color().setHSL([0.02, 0.58, 0.13][i % 3], 0.55, 0.55));
+    canopyIM2.setColorAt(i, new THREE.Color().setHSL([0.02, 0.58, 0.13, 0.75][i % 4], 0.55, 0.55));
   });
   stallIM.castShadow = canopyIM2.castShadow = true;
-  group.add(stallIM, canopyIM2);
+  group.add(stallIM, canopyIM2, goodsIM);
   scatterStats.stalls = stallPts.length;
+  const stallPlacements = stallPts.map((pt) => ({ x: pt.x, z: pt.z, w: 2.6, d: 1.8, rot: pt.rot + pt.jitter }));
 
   // ---- 建築密度層（賭場街／港灣／競技場周邊，位置由台地與路線決定）----
   // 材質因果：白牆、石材、陶瓦身份權重決定 instance color 與 roughness 分級；
@@ -449,34 +526,28 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   const densityNightMats = [];
   const groundY = (x, z) => Math.max(field.heightAt(x, z), 0);
   const buildings = [];
-  const addBuilding = (x, z, tx, tz, scale = 1) => {
+  const addBuilding = (x, z, tx, tz, scale = 1, yOverride = null) => {
+    const densityRng = seededRng(TERRAIN_SEED + ':density:' + x + ',' + z); // 逐棟子種子：eco 跳棟不漂移其餘房屋參數
     const f = field.fieldsAt(x, z);
     buildings.push({
-      x, z, y: groundY(x, z), rot: Math.atan2(tx - x, tz - z),
+      x, z, y: yOverride ?? groundY(x, z), rot: Math.atan2(tx - x, tz - z),
       w: (6 + densityRng() * 2.6) * scale, d: (5.4 + densityRng() * 1.6) * scale,
       h: (4.4 + densityRng() * 3.6) * scale, moisture: f.moisture,
       roof: [0xb56545, 0x2e5f9e, 0xc47a52, 0x8f9aa8][Math.floor(densityRng() * 4)],
       tier: densityRng() < 0.72, awning: densityRng() < 0.62,
     });
   };
-  // 賭場街：大道兩側雙排，立面朝大道；第二排 eco 減半
-  for (const side of [-1, 1]) {
-    for (let z = -40; z <= 24; z += 9.5) addBuilding(side * 31, z + (densityRng() - 0.5) * 1.4, 0, z);
-    for (let z = -34; z <= 18; z += 13) {
-      if (eco && densityRng() < 0.55) continue;
-      addBuilding(side * 40.5, z + (densityRng() - 0.5) * 1.6, 0, z, 0.92);
-    }
-  }
-  // 南市集後排：攤位之後的店屋，立面朝北向廣場
-  for (let x = -30; x <= 30; x += 10) {
-    if (Math.abs(x) < 6) continue;
-    addBuilding(x + (densityRng() - 0.5) * 1.5, 49, x, 30, 0.9);
-  }
-  // 港灣建築：沿西南海岸弧線，立面朝海，根位由 seed 與海岸場固定
-  for (const [x, z] of [[-38, 59], [-46, 63], [-54, 65], [-62, 63], [-69, 57], [-73, 49], [42, 56], [50, 60]]) {
-    if (eco && densityRng() < 0.4) continue;
-    addBuilding(x, z, x - 18, z + 26, 0.95);
-  }
+  // 房子主要在外圈（uyu 定案）：分層由中心向外＝鬥技場 → 內/外圈走巷
+  // → 市集（r~40-52）→ 房屋住宅帶（r62-90，市集外側、山體之前）→ 山體。
+  // 內圈鬥技場（看台 r<=35.6＋南北通道）不可有別建築，舊貼看台雙排全撤。
+  // 外圈 34 間雙排（內排 r62-73、外排 r82-90）立面朝場心，石地廣場 y=0 落地；
+  // 避南北入口軸線 |x|<24、迎賓大道/正面樓梯、賭場高台 z<-44&|x|<34、
+  // 南棧道 z59-65&|x|<46、噴泉 (16,46)；與白屋/棕櫚/攤位 footprint 無重疊
+  // （layout-audit 兩兩外接圓驗證）。碰撞/貼花經 densityPlacements 同步。
+  OUTER_HOUSES.forEach(([x, z, s = 0.95], i) => {
+    if (eco && i % 3 === 2) return; // eco 減密：34->23（既有 14 間 eco 10 不變）
+    addBuilding(x, z, 0, 0, s, 0);
+  });
 
   const T = { body: [], tier: [], roof: [], skirt: [], door: [], window: [], awning: [] };
   const local = (b, lx, ly, lz) => ({
@@ -486,8 +557,9 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     rot: b.rot,
   });
   const wallDry = new THREE.Color(0xf4ecdc), wallDamp = new THREE.Color(0xcbb99e);
-  const facadeRng = seededRng(TERRAIN_SEED + ':facade');
   for (const b of buildings) {
+    const facadeRng = seededRng(TERRAIN_SEED + ':facade:' + b.x + ',' + b.z); // 逐棟子種子（同 density）
+    const densityRng = seededRng(TERRAIN_SEED + ':density-facade:' + b.x + ',' + b.z);
     const wallC = wallDry.clone().lerp(wallDamp, clamp01(b.moisture) * 0.75);
     T.body.push({ ...local(b, 0, b.h / 2 - 0.25, 0), sx: b.w, sy: b.h, sz: b.d, color: wallC });
     T.skirt.push({
@@ -527,6 +599,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     cobaltC = new THREE.Color(0x2e5f9e), terraC = new THREE.Color(0xb56545);
   const facadeStats = { windowFrames: 0, shutters: 0, balconies: 0, porches: 0, cornices: 0, bands: 0, plaques: 0, pots: 0, laundry: 0 };
   for (const b of buildings) {
+    const facadeRng = seededRng(TERRAIN_SEED + ':facade-detail:' + b.x + ',' + b.z); // 立面細節逐棟子種子（修作用域：舊版引用上一迴圈變數，ReferenceError）
     const front = b.d / 2;
     // 屋簷線腳＋簷下陰影帶：主體頂部整圈，陰影帶在線腳下方貼牆
     F.stone.push({ ...local(b, 0, b.h - 0.32, 0), sx: b.w + 0.55, sy: 0.34, sz: b.d + 0.55, color: stoneC });
@@ -600,6 +673,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     winByBuilding.get(best).push(w);
   }
   for (const [b, wins] of winByBuilding) {
+    const facadeRng = seededRng(TERRAIN_SEED + ':facade-window:' + b.x + ',' + b.z); // 窗框百葉逐棟子種子（同作用域修）
     const front = b.d / 2;
     for (const w of wins) {
       F.stone.push({ ...local(b, w.bx, w.by, front + 0.03), sx: 1.08, sy: 1.48, sz: 0.1, color: stoneC });
@@ -764,6 +838,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   // 貨箱與木桶：港灣和市集邊緣，seed 固定散佈
   const cratePts = [], barrelPts = [];
   const cluster = (cx, cz, n) => {
+    const densityRng = seededRng(TERRAIN_SEED + ':crates:' + cx + ',' + cz); // 逐簇子種子，eco 減量不漂移其他簇
     for (let i = 0; i < n; i++) {
       const x = cx + (densityRng() - 0.5) * 7, z = cz + (densityRng() - 0.5) * 5;
       const p = { x, y: groundY(x, z) + 0.45, z, rot: densityRng() * Math.PI, sx: 0.9, sy: 0.9, sz: 0.9 };
@@ -802,12 +877,12 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   scatterStats.facade = facadeStats;
   scatterStats.facadeInstances = F.stone.length + F.painted.length + F.pots.length + F.foliage.length + F.porchCols.length;
   scatterStats.windowGrades = [0, 1, 2].map((g) => T.window.filter((w) => w.grade === g).length);
-  const densityPlacements = buildings.map((b) => ({ x: b.x, z: b.z, y: b.y, h: b.h }));
+  const densityPlacements = buildings.map((b) => ({ x: b.x, z: b.z, y: b.y, h: b.h, w: b.w, d: b.d, rot: b.rot }));
 
   // ---- 植被層次（喬木／灌木／草叢野花／藤蔓，依地形場分佈）----
   // 分佈由濕度、坡度、海拔、排水場決定：河道兩岸密、台地疏、陡坡稀，seed 固定根位。
   // 風場搖曳接既有統一風場：材質注入頂點擺動，update(t, wind) 由主迴圈驅動。
-  const vegRng = seededRng(TERRAIN_SEED + ':vegetation');
+  let vegRng = seededRng(TERRAIN_SEED + ':veg-cypress'); // 物種子種子隔離（同 scatter）
   const vegWindU = { uWindTime: { value: 0 }, uWindVec: { value: new THREE.Vector2(0, -0.3) } };
   const swayMat = (opts, amp = 0.16) => {
     const m = new THREE.MeshStandardMaterial(opts);
@@ -832,6 +907,11 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     let guard = count * 80;
     while (pts.length < count && guard-- > 0) {
       const x = (vegRng() - 0.5) * 320, z = (vegRng() - 0.5) * 320 - 10;
+      // 植被不入房屋 footprint：既有密度房屋＋白屋 (81,32)/(89,-11) 鏡像，棕櫚穿屋修。
+      // 加密新屋不入排除清單：其 footprint 地形 h<0.25，植被高度門檻本來不入；
+      // 排除清單不變，植被 seed 序列零漂移（加屋不令其他物種整體漂移）。
+      if (buildings.slice(0, eco ? 10 : 14).some((b) => Math.hypot(x - b.x, z - b.z) < 9)
+        || [[81, 32], [89, -11], [-81, 32], [-89, -11]].some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 10)) continue;
       const f = field.fieldsAt(x, z);
       const slope = field.slopeAt(x, z);
       if (accept(x, z, f, slope)) pts.push({ x, z, f, slope, rot: vegRng() * Math.PI * 2, s: 0.75 + vegRng() * 0.7 });
@@ -861,6 +941,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   vegStats.cypress = cypressPts.length;
 
   // 棕櫚：海岸濕潤低地與港灣外緣，斜幹加扁平樹冠，常夏標記
+  vegRng = seededRng(TERRAIN_SEED + ':veg-palms');
   const palmPts = vegSample(eco ? 26 : 48, (x, z, f, slope) =>
     f.height > 0.25 && f.height < 4.5 && slope < 0.4 && f.deposition < 0.3
     && Math.hypot(x, z) > 70 && vegRng() < 0.25 + f.moisture * 0.75);
@@ -885,6 +966,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   vegStats.palms = palmPts.length;
 
   // 橄欖樹結構補強：既有樹冠加分枝與上層色階樹冠，結構感與多層色階
+  vegRng = seededRng(TERRAIN_SEED + ':veg-olive-branch');
   const branchPts = [], upperCanopy = [];
   for (const p of treePts) {
     for (let k = 0; k < 3; k++) {
@@ -908,6 +990,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   vegStats.oliveUpperCanopy = upperCanopy.length;
 
   // 灌木：濕潤緩坡與河道兩岸密，台地外緣疏
+  vegRng = seededRng(TERRAIN_SEED + ':veg-shrubs');
   const shrubPts = vegSample(eco ? 140 : 260, (x, z, f, slope) =>
     f.height > 0.4 && f.height < 22 && slope < 0.7 && f.deposition < 0.35
     && Math.hypot(x, z) > 68 && vegRng() < 0.18 + f.moisture * 0.85);
@@ -921,6 +1004,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   vegStats.shrubs = shrubPts.length;
 
   // 草叢：排水濕度高處密，河岸與梯田邊緣成帶；野花點綴其間
+  vegRng = seededRng(TERRAIN_SEED + ':veg-grass');
   const grassPts = vegSample(eco ? 260 : 520, (x, z, f, slope) =>
     f.height > 0.3 && f.height < 18 && slope < 0.6 && f.deposition < 0.4
     && Math.hypot(x, z) > 66 && vegRng() < 0.12 + f.moisture * 1.05 + (f.terrace ?? 0) * 0.3);
@@ -932,6 +1016,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
       color: new THREE.Color().setHSL(0.24 + vegRng() * 0.08, 0.42, 0.32 + vegRng() * 0.16),
     })), { shadow: false });
   vegStats.grassTufts = grassPts.length;
+  vegRng = seededRng(TERRAIN_SEED + ':veg-flowers');
   const flowerPts = grassPts.filter(() => vegRng() < 0.36).map((p) => ({
     x: p.x + (vegRng() - 0.5) * 0.7, y: p.f.height + 0.62 * p.s, z: p.z + (vegRng() - 0.5) * 0.7,
     rot: vegRng() * Math.PI, sx: 1, sy: 1, sz: 1,
@@ -942,6 +1027,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   vegStats.wildflowers = flowerPts.length;
 
   // 藤蔓爬牆：建築立面側邊與牆腳往上爬，濕度高處密，避開門窗中心
+  vegRng = seededRng(TERRAIN_SEED + ':veg-vines');
   const vinePts = [];
   for (const b of buildings) {
     const n = eco ? 2 : 4;
@@ -969,7 +1055,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   // ---- 地表補滿層（空白區加密，依地形場分佈）----
   // 量測（4m 網格、物件 6m 覆蓋）：台地邊緣 35%、海岸 64%、陡坡 65%、高地 68% 最空。
   // 補法：地表色塊貼片、碎石、乾草簇、灌木叢、海岸礁石浮木小船，全批次、seed 固定。
-  const fillRng = seededRng(TERRAIN_SEED + ':ground-fill');
+  let fillRng = seededRng(TERRAIN_SEED + ':fill-patches'); // 物種子種子隔離（同 scatter）
   const fillSample = (count, accept) => {
     const pts = [];
     let guard = count * 90;
@@ -1006,6 +1092,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     })), { shadow: false });
 
   // 碎石與岩屑：陡坡、岩屑裙、海岸礁石同批，大小依坡度
+  fillRng = seededRng(TERRAIN_SEED + ':fill-stones');
   const stonePts = fillSample(fillCount(850), (x, z, f, slope) =>
     f.height > -0.7 && Math.hypot(x, z) > 36
     && fillRng() < 0.16 + slope * 0.75 + (f.talus ?? 0) * 0.5 + (f.height < 0.8 ? 0.35 : 0));
@@ -1020,6 +1107,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     }), { shadow: false });
 
   // 乾草簇與低灌木：台地邊緣、坡面、路線兩側加密
+  fillRng = seededRng(TERRAIN_SEED + ':fill-tufts');
   const tuftPts = fillSample(fillCount(1000), (x, z, f, slope) =>
     f.height > 0.15 && f.height < 24 && slope < 0.72 && Math.hypot(x, z) > 34
     && fillRng() < 0.22 + f.deposition * 0.45 + f.moisture * 0.5 + (1 - slope) * 0.2);
@@ -1042,6 +1130,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
       sx: p.s, sy: p.s * (0.85 + fillRng() * 0.5), sz: p.s,
       color: new THREE.Color().setHSL(0.16 + fillRng() * 0.1, 0.4, 0.34 + fillRng() * 0.18),
     })), { shadow: false });
+  fillRng = seededRng(TERRAIN_SEED + ':fill-scrub');
   const scrubPts = fillSample(fillCount(520), (x, z, f, slope) =>
     f.height > 0.3 && f.height < 26 && slope < 0.8 && Math.hypot(x, z) > 40
     && fillRng() < 0.14 + f.moisture * 0.55 + (f.terrace ?? 0) * 0.4 + f.deposition * 0.3);
@@ -1054,6 +1143,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     })), { shadow: false });
 
   // 海岸小件：浮木（沙灘）與小船（近岸水面），木件同批、船體帆面同批
+  fillRng = seededRng(TERRAIN_SEED + ':fill-coast');
   const driftPts = fillSample(fillCount(80), (x, z, f) =>
     f.height > -0.35 && f.height < 1.0 && Math.hypot(x, z) > 55);
   const boatPts = fillSample(fillCount(22), (x, z, f) =>
@@ -1084,30 +1174,8 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     scrub: scrubPts.length, driftwood: driftPts.length, boats: boatPts.length,
   };
 
-  // ---- 遠景層：可玩島外圍遠山與遠島剪影環 ----
-  // 程序化脊線剪影由同一 seed 衍生，低面數錐體拉長成山脊，霧效融合進天際；
-  // 只作背景層次，不進玩法碰撞，不讀 heightAt，效能只佔一個批次。
-  const backdropRng = seededRng(TERRAIN_SEED + ':backdrop');
-  const backdropPts = [];
-  const backdropCount = eco ? 26 : 44;
-  for (let i = 0; i < backdropCount; i++) {
-    const a = (i / backdropCount) * Math.PI * 2 + (backdropRng() - 0.5) * 0.1;
-    // 南向海面留更多空隙，北東向山巒連續，呼應近景脊線走向
-    if (Math.sin(a) > 0.72 && backdropRng() < 0.55) continue;
-    const radius = 285 + backdropRng() * 165;
-    const hgt = 26 + backdropRng() * 62 * (0.55 + 0.45 * Math.max(0, -Math.sin(a)));
-    backdropPts.push({
-      x: Math.cos(a) * radius, z: Math.sin(a) * radius - 20,
-      y: hgt / 2 - 6, rot: backdropRng() * Math.PI,
-      sx: 55 + backdropRng() * 85, sy: hgt, sz: 26 + backdropRng() * 38,
-      color: new THREE.Color().setHSL(0.55 + backdropRng() * 0.06, 0.22, 0.42 + backdropRng() * 0.14),
-    });
-  }
-  const backdropMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff, roughness: 1, flatShading: true, fog: true,
-  });
-  makeIM(new THREE.ConeGeometry(1, 1, 7), backdropMat, backdropPts, { shadow: false });
-  scatterStats.backdropPeaks = backdropPts.length;
+  // 外圈遠山由 distant.js 融合層負責（與地圖同源），此處不再另建剪影環，避免雙層山影。
+  scatterStats.backdropPeaks = 0;
 
   let tris = 0, calls = 0;
   group.traverse((o) => {
@@ -1122,7 +1190,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   return {
     group, field, heightAt: field.heightAt, seed: TERRAIN_SEED,
     stats: { addedCalls: calls, addedTris: Math.round(tris), scatter: scatterStats, segments: SEG },
-    densityPlacements,
+    densityPlacements, stallPlacements,
     update(t, wind) {
       vegWindU.uWindTime.value = t;
       if (wind) vegWindU.uWindVec.value.set(wind.x * 0.55, wind.z * 0.55);

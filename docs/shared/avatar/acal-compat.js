@@ -323,3 +323,32 @@ export function createClipCueClock(clipName, { duration = null, holdSeconds = 0,
     }
   };
 }
+
+// AI-assisted, human_reviewed: false. #385: opt-in for confirmed outfit IDs.
+// A missing Set means no permission. Never re-dispatch on an outfit update.
+export function outfitChoice(host, available) {
+  try {
+    if (ownField(host, 'accepted') !== true || ownField(host, 'phase') !== 'start') {
+      return {mode: 'keep'};
+    }
+    const action = ownField(host, 'actionId');
+    const resolved = ownField(host, 'resolved');
+    const direction = ownField(host, 'direction');
+    const stage = ownField(host, 'stage');
+    const supported =
+      (MOVEMENT_ACTIONS.has(action) && typeof resolved === 'string' && Object.hasOwn(GAIT_ACAL, resolved)) ||
+      (action === 'move.sprint' && (resolved === 'sprint' || resolved === 'backstep' ||
+        (resolved === 'dodge' && typeof direction === 'string' && Object.hasOwn(DODGE_ACAL, direction)))) ||
+      (action === 'combat.attack' && resolved === 'basic' && Number.isInteger(stage) && stage >= 1 && stage <= 3) ||
+      (action === 'combat.parry' && resolved === 'parry');
+    if (supported) {
+      const choice = visualChoice({accepted:true, phase:'start', actionId:action, resolved, direction, stage});
+      if (choice.mode === 'clip' && Set.prototype.has.call(available, choice.id)) {
+        return {mode:'clip', id:choice.id};
+      }
+    }
+  } catch {
+    // Invalid records and non-Sets cannot confirm compatibility.
+  }
+  return {mode:'native'};
+}

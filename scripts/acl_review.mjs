@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Advisory checks only. No loading models, scripts or external resources.
 export function namingIssues(names) {
   const seen = new Set(), duplicate = new Set()

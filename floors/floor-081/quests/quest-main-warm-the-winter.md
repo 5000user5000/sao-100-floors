@@ -5,6 +5,12 @@ ai_role: "人類層主定調角色、抉擇與平衡，逐項人工審稿；AI �
 human_curator: "@KevinSinceVol1"
 quest_id: "quest-f081-warm-the-winter"
 quest_type: "主線戰役"
+world_flags_set:
+  -  heating_pressure
+  -  caravan_supply
+  -  herd_affinity
+  -  pipe_repair_stage
+  -  boss_gate_unlocked
 ---
 
 # 主線《先把冬天煮熱》八章

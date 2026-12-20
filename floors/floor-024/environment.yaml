@@ -42,6 +42,9 @@ ferry:
   from: dawn-harbor
   to: duel-island
   interval_game_minutes: 30
-  suspend_at_wind_m_s: 8
+  crossing_game_minutes: 6
+  suspend_at_wind_m_s: 9
   suspend_weather: [lake_fog]
   walking_route: [dawn-harbor, panareze, duel-island]
+  # 繞過主城南側與東側的航線，公尺，x 向東、y 向北
+  path: [[-424, -10], [-416, -44], [-330, -150], [-200, -206], [180, -206], [420, -120], [520, 60], [540, 300], [470, 560], [406.2, 640], [406.2, 670]]

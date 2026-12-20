@@ -71,6 +71,10 @@ export const CHOSEN = Object.freeze({
   // 本原型自選；日夜與月相來自全塔共用天空（現實時間 JST、真實月相）。
   nightSightM: 8,
   surgeSightM: 25,             // 雨停出巢潮時的主動巡獵目視距離
+  // 試玩回饋（2026-12「出城沒多遠狼就來、一下子又來」）：
+  townSafeM: 45,               // 城牆外 45 m 內是安全帶：狼群不開始循跡、追到這裡就回巢
+  packCalmS: 150,              // 一群狼追丟（或被甩回安全帶）後休息 150 秒才會再循跡（被你先攻擊不算）
+  surgeRangeM: 150,            // 雨停出巢潮只會找離巢 150 m 內的人（不再全圖朝玩家圍過來）
   trailSpacingM: 1.0,          // 草地上每走 1 m 留一個嗅跡點（碎石／溪水不留）
   trailLifeS: 90,
   // 風向預報的方位權重（以主風向 N 為主）。
@@ -81,8 +85,8 @@ export const CHOSEN = Object.freeze({
   lightningIntervalS: [5, 11], // 真實秒數
   lightningRadiusM: 5,         // 落點 5 m 內被雷擊
   lightningStunS: 1.5,         // 被雷擊震倒 1.5 秒
-  speedOptions: [1, 10, 60],   // 天氣時鐘加速倍率；1× 為正式速度
-  defaultSpeed: 10,
+  speedOptions: [1, 4, 10, 60],   // 天氣時鐘加速倍率；1× 為正式速度
+  defaultSpeed: 4,             // 試玩回饋：10× 時約 9 分鐘一場雨＋出巢潮，探索一直被打斷；預設改成 4×（約 22 分鐘一場）
   // ---- 戰鬥（第二版新增）----
   // 「戰鬥中」＝最近 5 秒內打中狼或被咬；戰鬥中的 +3/s 取代走／跑的基礎累積，地面衰減照算（溪水裡戰鬥淨 −1/s）。
   combatWindowS: 5,
@@ -124,7 +128,8 @@ export const CRAFT = Object.freeze({
   // 擊倒掉落：[素材, 機率, 數量]，逐條擲骰
   drops: {
     wolf: [['hide', 0.65, 1], ['fang', 0.15, 1]],
-    leader: [['hide', 1, 2], ['fang', 1, 2], ['fang', 0.5, 1]]
+    leader: [['hide', 1, 2], ['fang', 1, 2], ['fang', 0.5, 1]],
+    boar: [['hide', 1, 1], ['fang', 0.6, 1]]          // 野豬（第四階段）：獠牙算狼牙
   },
   // 採集點：站定 workS 秒（移動、揮劍、被咬、被雷震倒即中斷）；採集中嗅跡每秒 +scentPerS（暴風雨中不累積）
   gather: {
@@ -144,6 +149,30 @@ export const CRAFT = Object.freeze({
     wolfPushMult: 0.8                    // 代價：倒齒吃掉擊退，對狼擊退 −20%
   }
 });
+
+// 黑岩關的店（2026-12 擴建，第三階段）【本計畫原創】。本原型沒有 Col：防具用素材以物易物，餐點記在鐵爪聯隊的帳上。
+export const SHOP = Object.freeze({
+  // 黑鋼甲冑：穿上後外觀改變（ally-gear.js 的外掛件），被咬的傷害打折；三件全穿 −15%
+  gear: {
+    mantle: { name: '狼皮披肩', cost: { hide: 3 }, cut: 0.04, look: { pelt: true }, note: '血狼硬皮縫的短披肩，擋風也擋牙。' },
+    pauldrons: { name: '黑岩鋼肩甲', cost: { iron: 2, hide: 1 }, cut: 0.05, look: { pauldrons: true }, note: '兩片疊起來的黑岩鋼，狼從側面撲上來時先咬到它。' },
+    cuirass: { name: '黑岩鋼胸甲', cost: { iron: 3, hide: 2, resin: 1 }, cut: 0.06, look: { cuirass: true }, note: '前後兩片黑岩鋼板，內襯用霧杉樹脂封過，不會吸汗發臭。' }
+  },
+  // 餐點與補給：place＝哪一家（food 炭火亭／bread 麵包坊／herb 藥草舖）。
+  // heal：立刻回復最大 HP 的比例；scent：嗅跡立刻增減；mult＋durS：一段時間內嗅跡累積倍率；noBleed＋durS：失血不加嗅跡
+  meals: {
+    stew: { place: 'food', name: '炭烤根菜燉肉', heal: 0.4, note: '大塊根菜和燉到化開的肉。吃完身上暖起來。' },
+    mint: { place: 'food', name: '高原薄荷茶', mult: 0.8, durS: 300, note: '涼得發麻。五分鐘內，嗅跡累積變慢兩成。' },
+    goat: { place: 'food', name: '煙燻山羊肉', heal: 0.15, scent: 15, note: '炭火亭的招牌，香到隔一條街都聞得到——狼也聞得到。嗅跡 +15。' },
+    rye: { place: 'bread', name: '黑麥硬麵包', heal: 0.2, note: '能放一個禮拜不壞，討伐隊人手一條。' },
+    bun: { place: 'bread', name: '蜂蜜捲', heal: 0.1, note: '剛出爐的，蜂蜜從捲縫裡流出來。' },
+    salve: { place: 'herb', name: '止血草膏', noBleed: true, durS: 300, note: '抹在傷口上，血味就散不出去。五分鐘內，失血不會增加嗅跡。' },
+    incense: { place: 'herb', name: '霧杉薰香', scent: -20, cost: { resin: 1 }, note: '用你帶來的霧杉樹脂現調。往身上一熏，嗅跡 −20。' }
+  }
+});
+
+/** 身上穿的防具合計減傷（0–1）。 */
+export function gearCut(worn = []) { return worn.reduce((a, k) => a + (SHOP.gear[k]?.cut || 0), 0); }
 
 /** 擊倒一隻狼的掉落。kind: 'wolf' | 'leader'。回傳 { hide: n, ... }（沒掉的不列）。 */
 export function rollDrops(kind, rand = Math.random) {

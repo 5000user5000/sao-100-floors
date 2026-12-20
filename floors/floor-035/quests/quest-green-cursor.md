@@ -48,8 +48,7 @@ state_machine:
   quest_id: "quest-green-cursor"
   initial: "rumor_heard"
   states: ["rumor_heard", "clue_gathering", "branch_public_warn", "branch_private_warn", "branch_silent", "news_returns", "resolved"]
-  world_flags_set:
-    - "flag_f035_green_cursor_warned"
+
   branch_costs:
     note: "各分支代價見第 3 節分支矩陣；分支一經選定寫入 world_flags，不可回溯"
   sensory_hooks:
