@@ -1018,6 +1018,21 @@ shared_audio_library_v1:
       fade_out_ms: 1200
       floors_usable: ["001-100"]
       license: "CC BY-SA 4.0"
+    - id: "bgm_christmas"
+      role: "seasonal_christmas"
+      source_label: "圣诞节专用游戏背景音乐"
+      name: "聖誕節專用遊戲背景音樂（Christmas Special BGM）"
+      path: "docs/demos/floor-001/audio/bgm-christmas.ogg"
+      relative_from_demo: "../floor-001/audio/bgm-christmas.ogg"
+      codec: "ogg_vorbis"
+      sample_rate_hz: 44100
+      channels: 2
+      duration_sec: 57.72
+      size_kb: 927.3
+      fade_in_ms: 1800
+      fade_out_ms: 1400
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
 
 # ==============================================================================
 # SAO 100 Floors Multi-Form Avatar & Animation Pack (`docs/shared/avatar/`)
