@@ -23,7 +23,7 @@ status: integration_guide
 |S01|登入、重入、玩家 ID|可用|docs/shared/link-start-login.js#launchLinkStartLogin|
 |S02|選單、HUD、偏好|可用|docs/shared/aincrad-ui/menu.js#createMenu,settingsPanel,syncSettings,paintVolume,symbol,quality docs/shared/aincrad-ui/menu.css docs/demos/floor-001/interface.css docs/shared/aincrad-hud/README.md docs/shared/aincrad-hud/hud.js#createTouchHud docs/shared/aincrad-hud/hud.css docs/shared/aincrad-hud/layout-prefs.js#loadPrefs,savePrefs,resetPrefs|
 |S03|玩家或 NPC 外觀與動畫|可用|systems/characters/README.md docs/shared/models/manifest.json assets/models/manifest.yaml docs/shared/avatar/README.md docs/shared/avatar/kirito-rig.js#loadKiritoAvatar docs/shared/avatar/kirito-anims.glb docs/shared/avatar/acal-compat.js#resolveClipAlias,visualChoice,createClipCueClock,outfitChoice docs/shared/avatar/catalog.json docs/shared/avatar/catalog.mjs#resolveMotion,selectMotion docs/shared/avatar/clip-data.mjs#CLIP_CATALOG,ONE_SHOT_CLIPS,BARE_HAND_CLIPS docs/shared/avatar/timeline.mjs#timingFor,cueClock docs/shared/avatar/pose-fallback.js#applyFallbackPose docs/shared/avatar/weapon-profiles.js#getWeaponPreset,ensureAvatarSockets docs/shared/models/rig-loader.js#loadModelFromUrl,autoRigFromUrl,getSmartGltfLoader,SAO_RIG_SPEC,buildAutoSkinnedHumanoid,enhanceNativePbrMaterial docs/demos/floor-001/town-player.js#loadTownPlayer docs/demos/floor-001/glb-rig-loader.js#loadSmartGlb,getSmartGltfLoader|
-|S04|戶外、天空與時鐘|現行+原型|docs/shared/sky/README.md docs/shared/sky/API.md docs/shared/sky/sky-core.js#AincradClock,validatePreset,jstToMs,getStarCatalog,starInfo docs/shared/sky/sky-render.js#AincradSky,loadPreset,loadStarData,loadSkyData,detectQuality docs/shared/sky/presets/index.json docs/shared/sky/sky-preset.schema.json docs/shared/sky/data/bsc5.bin docs/shared/sky/data/eclipses.json docs/shared/sky/data/dome-heights.json|
+|S04|戶外、天空、時鐘與近景天氣|現行+原型+可用|docs/shared/sky/README.md docs/shared/sky/API.md docs/shared/sky/sky-core.js#AincradClock,validatePreset,jstToMs,getStarCatalog,starInfo docs/shared/sky/sky-render.js#AincradSky,loadPreset,loadStarData,loadSkyData,detectQuality docs/shared/sky/presets/index.json docs/shared/sky/sky-preset.schema.json docs/shared/sky/data/bsc5.bin docs/shared/sky/data/eclipses.json docs/shared/sky/data/dome-heights.json docs/shared/near-weather/README.md docs/shared/near-weather/API.md docs/shared/near-weather/near-weather.mjs#createNearWeather docs/shared/near-weather/sky-source.mjs#createSkySource docs/shared/near-weather/weather-state.mjs#resolveWeather docs/shared/near-weather/near-weather-art.mjs#makeSnowTexture docs/shared/near-weather/near-weather-mobile.mjs#createMobilePrecipitation docs/shared/near-weather/demo-scene.js#createWinterScene|
 |S05|3D 渲染與光影|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/demos/floor-001/aincrad-lighting.js#createAincradCinemaPipeline docs/demos/floor-041/three.module.min.js|
 |S06|啟動、存讀、切換樓層|現行|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md|
 |S07|任何可見 UI 文字|現行|TECH_STACK_AND_ENGINE_MANUAL.md|
@@ -33,8 +33,10 @@ status: integration_guide
 |S11|戰鬥、技能或 Boss|現行|systems/CORE_MECHANICS_SPEC.md systems/combat/README.md systems/skills/README.md systems/bosses/README.md docs/demos/floor-001/palette.js#mountBar,readSlot,highlight docs/demos/floor-001/practice.js#createPractice|
 |S12|美術與模型載入|現行+可用|ART_DIRECTION_BIBLE.md lore/STRATA_BIBLE.md docs/demos/floor-001/env-model-loader.js#loadEnvGlb docs/demos/floor-001/town-assets.js#createTownPBRMaterials|
 |S13|地圖、迷霧、探索進度、快捷傳送資格|可用|docs/shared/exploration/README.md docs/shared/exploration/exploration.js#createExploration|
+|S14|門、寶箱、採集點等可互動物件的提示與觸發|可用|docs/shared/interact/README.md docs/shared/interact/target.js#createInteractTargets|
 |S15|作者手寫任務的進度、日誌與一次性獎勵|可用|docs/shared/quest-log/README.md docs/shared/quest-log/quest-log.js#createQuestLog,defineQuests docs/shared/quest-log/example-floor-024.js#floor024Quests|
 |S16|角色數值、負重、體力、耐久、異常狀態|可用|systems/stats/stats-rules.yaml systems/stats/stats.schema.json systems/stats/README.md rfcs/0010-character-stats-and-stamina.md docs/shared/stats/README.md docs/shared/stats/stats-rules.json docs/shared/stats/stats-core.js#ACTION_IDS,SPEND_ACTIONS,hpMax,strRequired,deriveStats,moveSpeed,actionCost,explainAction,canAct,spend,staminaTick,skillTiming,zeroPolicy,applyWear,repairItem,damageMultFromDurability,armsBlastWear docs/shared/stats/stats-core.d.ts docs/shared/stats/legacy.js#withRules,fromLegacy,LEGACY_PROFILES docs/shared/stats/legacy.d.ts|
+|S21|第三人稱鏡頭不穿牆、不穿進 Boss|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -101,6 +103,8 @@ status: integration_guide
 ### S04　天空、塔鐘、氣候
 戶外先讀 `shared/sky/README.md`、`presets/index.json`、本層 `environment.yaml`，函式全表和「從 v0.2 升級到 v0.3」見 `shared/sky/API.md`。可用 v0.3 原型（`SKY_CORE_VERSION` 為 `0.3.0`），採 Three.js WebGL2，其他渲染器先驗相容性。從 `sky-core.js` 取 AincradClock、validatePreset，從 `sky-render.js` 取 loadSkyData、loadPreset、AincradSky。`loadSkyData()` 只呼叫一次，載入 `data/` 的星表、日月蝕表和各層天幕高度；只用 v0.2 的 loadStarData 也能跑，但沒有日月蝕，天幕一律當 380 m。validatePreset 回傳錯誤陣列，選實存預設並核對樓層，缺預設不可猜 URL。先加燈光、設好 `renderer.shadowMap.enabled`，再 `new AincradSky({renderer,scene,camera,preset})`；有載入畫面的，收掉前 `await sky.precompile()`。每幀 `sky.update(clock.tick(dt),dt)`（dt 秒），再 `sky.applyLighting({sun,hemi,fog,scene})`（傳 scene 才有環境光照），卸載 dispose。閃爍、夜視等玩家設定接 S02 選單；`reduceFlicker` 預設跟著系統和共用選單的「減少動態效果」。統一 JST、35°N，核對[紅玉星決議](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7774665990)。自訂天幕、色調、遮蔽和天氣。驗同刻跨層、外緣接縫與玩法時間；共用天空本身改動時跑 `node scripts/test_sky_core.mjs` 和 `python scripts/sky_regress.py`。室內可說明無可見天空，仍查時鐘。勿把未發布的參數當已支援。
 
+**鏡頭前天氣**　需要近景雪花、雨絲或薄霧時，可採用 [接入說明](../../docs/shared/near-weather/README.md)。使用場景的同一份 Three.js，呼叫 `createNearWeather({scene,camera,renderer})`。可手動設定，或傳入 `source: createSkySource(sky)` 疊加在共用天空的既有天氣上。每幀先更新天空和相機，再呼叫 `nearWeather.update(dt)`，卸載時呼叫 `nearWeather.dispose()`。執行 `node --test docs/shared/near-weather/tests/*.test.mjs`，另在瀏覽器核對急轉及瞬移、第一／第三人稱、減少動態效果、畫質與強度為 0 時的畫面。
+
 ### S05　光影、渲染及畫質
 先讀技術手冊 §0、§2、§4、§9。對齊 Three.js、addons、import map 與 WebGL／WebGPU，避免重複實例。例：手冊 §0 談 r187，本基準 F001 的 index.html 用 0.170.0。先查當地版本與實際支援，不要順手升級。可用 `F1/aincrad-lighting.js`。此版 `createAincradCinemaPipeline(renderer,camera)` 捕捉 camera，非 WebGL2 會回傳 null，先檢查再逐幀 `pipeline.render(scene)`，換鏡先查是否須重建，卸載 `dispose()`。CONTRIBUTING 示例另傳 camera，現行實作不靠第二參數換鏡。禁止空參數、吞錯或以備援冒充成功。驗陰影、曝光、尺寸變更、高低畫質、Console/WebGL。DPR 上限桌面 1.55、行動 1.25。UI 的 auto/detail/smooth 對應實際品質由樓層明訂。
 
@@ -149,6 +153,9 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S13　探索紀錄
 有地圖、迷霧、購圖或快捷傳送時查 `shared/exploration/README.md`。依 [#415](https://github.com/waterdolphinkiller/sao-100-floors/issues/415) 製作的第一版，可選用，不含畫面。`createExploration({storage,readOnly})` 回傳紀錄器，以樓層加區域 ID 分開記 visited（親自到訪）、walked（走過的道路）、charted（看過地圖）。首次進層呼叫 `enterFloor(floor,hub)`，進區 `visit`、走路 `walk`、購圖 `chart`，地圖用 `level`、`known` 自行繪製，快捷傳送只看 `canTravel`。預設鍵 `aincrad-exploration.v1`，每筆紀錄分鍵新增，跨分頁寫入不互相覆蓋；購圖後以 `flush()` 確認保存，`unsaved` 表示尚未保存的筆數；毀損或未知版本回報 `unusable` 並保留原值。#386 定案前不寫入共用存檔。區域 ID 建議沿用 `sub_zones`。驗首次只亮主城、買鄰區地圖後重整兩區保留、迷宮深處隱藏、換層同名區域不連動、買圖區不可快捷傳送，執行 `node --test docs/shared/exploration/tests/*.test.mjs`。已有自製探索紀錄的樓層可沿用，不強制遷移。
 
+### S14　互動目標選取
+場景有兩個以上可互動物件時查 `shared/interact/README.md`。依 [#416](https://github.com/waterdolphinkiller/sao-100-floors/issues/416)「目標選取與提示」製作的第一版，可選用，不含畫面。`createInteractTargets({margin,range,blocked})` 每幀 `update(candidates)` 從物件的距離、可用條件、提示中選出唯一目標，回傳 `{id,prompt}` 給提示文字與 `hud.registerInteract`。目前目標仍可用時，另一個需近 `margin`（預設 0.5 m）才切換。把 `dispatch` 接到 S08 adapter 的 `world.interact`，`getInteractTarget` 傳給 `bindKeyboard`，鍵盤與觸控走同一動作。目標不符、已用過、`blocked()` 為真時回 rejected，每次 update 之間最多執行一次 `use()`。發獎、存檔與動畫留在樓層。驗並排物件提示與執行一致、站在中間不跳動、連按只發一次、輸入 ID 時不觸發，執行 `node --test docs/shared/interact/tests/*.test.mjs`。
+
 ### S15　任務日誌
 有作者手寫任務、委託或任務獎勵時查 `shared/quest-log/README.md`。依 [#414](https://github.com/waterdolphinkiller/sao-100-floors/issues/414) 製作的第一版，可選用，不含畫面，與 #405 的生成任務分開。`defineQuests(list)` 以樓層加任務 ID 定義步驟、前置與獎勵，`createQuestLog({quests,flags,storage,readOnly})` 記錄進度。樓層判定完成時呼叫 `advance`，只接受下一步；`claim` 先寫入已領再回傳獎勵，寫入失敗不給。旗標由樓層的 `flags()` 讀取，讀不到時不前進，並由 `unknownFlags` 列出待確認欄位。預設鍵 `aincrad-quest-log.v1`，寫前讀最新合併，毀損保留原值。#386 定案前不寫入共用存檔。驗不能跳步、重開續做、重進不重複領獎、同名任務跨層不衝突，執行 `node --test docs/shared/quest-log/tests/*.test.mjs`。
 
@@ -186,6 +193,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 - 體能 #315（共用模組見 S16）、鍵鼠 #297、存檔 #386、終局 #387、Cardinal PR #405（RFC-0007 草案）。決議中已明確的資料保護與焦點要求仍適用；未定案的公式、鍵表、資料欄位和網路協定不自動採用。
 - 新討論 #409 物品索引、#410 物價、#411 商店、#412 製作、#413 生活技能、#414 任務日誌（可用實作見 S15）、#415 探索地圖、#416 互動物件、#417 旅館與店員。依 X02、X04–X06 查現有規範與本層實作，保留可替換接點，不發明跨層套件。
 - 版本更新時比較本文 SHA 與目標 SHA 的 `docs/shared/`、`docs/demos/floor-001/`、`docs/sao-vfx.js`、`systems/`、`rfcs/`、`templates/`、手冊、Gold、貢獻指南、CI 與實際入口。對新增模組補觸發條件、檔案、匯出、狀態、驗法及替代路徑。對破壞性變更列舊新行為、受影響入口、過渡期和回退法，重測後才更新基準。不得把舊證據換上新 SHA。
+
+### S21　第三人稱鏡頭碰撞
+
+適用：樓層有第三人稱跟隨鏡頭，且有牆、窄門或大型 Boss。來源：[#486](https://github.com/waterdolphinkiller/sao-100-floors/issues/486)。先讀 `docs/shared/camera/README.md`。用 `createFollowCamera` 傳入軸對齊盒、膠囊體或樓層自己的 `cast(origin,dir,far)`，Boss 用 `addBody` 註冊膠囊體，離場 `removeBody`。每幀 `update(target,yaw,pitch,dt)` 後 `apply(camera,player)`。轉向輸入仍由樓層與 S08 處理。驗貼牆、貼身 Boss、穿過窄門三種情況。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 
