@@ -8,8 +8,8 @@
     "manifest_url": "https://github.com/waterdolphinkiller/sao-100-floors/blob/main/world-pack.yaml"
   },
   "updated_date": "2026-12-20",
-  "updated_at": "2026-12-20T16:05:40+08:00",
-  "commit": "45fee3d44b74f97b8cbf8a1c62332221c3250fbb",
+  "updated_at": "2026-12-20T16:27:38+08:00",
+  "commit": "b6125fd80e45ee293aacb19243f6df4069a45015",
   "canonical_url": "https://waterdolphinkiller.github.io/sao-100-floors/",
   "repository": "https://github.com/waterdolphinkiller/sao-100-floors",
   "non_commercial": true,
@@ -83,7 +83,7 @@
       "id": "ai-integration-contracts",
       "title": "AI-Native Integration Contracts & Versioned ACL Catalog",
       "summary": "Machine-verifiable shared-system S/X tables (validate_integration.py --json), The Seed world-pack.yaml portability, .sao.json cross-floor saves, and versioned ACL creature dependencies.",
-      "url": "https://github.com/waterdolphinkiller/sao-100-floors/blob/main/systems/integration/README.md"
+      "url": "https://waterdolphinkiller.github.io/sao-100-floors/tech-architecture.md#25-ai-native-floor-integration-contracts--versioned-acl"
     },
     {
       "id": "git-governance",
@@ -513,6 +513,12 @@
   ],
   "recent_changes": [
     {
+      "date": "2026-12-20T16:27:38+08:00",
+      "title": "feat(seo,geo): frontier 2026 SEO/GEO, live feeds, WebMCP, IndexNow & single-source sync",
+      "url": "https://github.com/waterdolphinkiller/sao-100-floors/commit/b6125fd80e45ee293aacb19243f6df4069a45015",
+      "category": "update"
+    },
+    {
       "date": "2026-12-20T15:56:42+08:00",
       "title": "feat(floor-015): integrate 14/14 L2 shared systems, rigged Boss & props, fix #510",
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/",
@@ -565,12 +571,6 @@
       "title": "feat(leaderboard): static prerender, Top 10 GitHub links, SEO/GEO, slim data, and weekly snapshots",
       "url": "https://waterdolphinkiller.github.io/sao-100-floors/leaderboard/",
       "category": "leaderboard"
-    },
-    {
-      "date": "2026-12-20T14:43:03+08:00",
-      "title": "feat(floor-015): add 8 Hunyuan3D Meshopt PBR GLBs, instanced cliffs & Nordic optical polish",
-      "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/",
-      "category": "playable-floor"
     }
   ]
 }

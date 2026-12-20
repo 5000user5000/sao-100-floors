@@ -86,7 +86,7 @@ INNOVATIONS_EN = [
         "id": "ai-integration-contracts",
         "title": "AI-Native Integration Contracts & Versioned ACL Catalog",
         "summary": "Machine-verifiable shared-system S/X tables (validate_integration.py --json), The Seed world-pack.yaml portability, .sao.json cross-floor saves, and versioned ACL creature dependencies.",
-        "url": f"{REPO_URL}/blob/main/systems/integration/README.md",
+        "url": f"{BASE_URL}/tech-architecture.md#25-ai-native-floor-integration-contracts--versioned-acl",
     },
     {
         "id": "git-governance",
@@ -642,7 +642,7 @@ def build_world_state(metrics: dict, lb_meta: dict | None, commits: list[dict]) 
     (DOCS / "world-state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def build_llms_files(metrics: dict, builders: list[dict], lb_meta: dict | None) -> None:
+def _write_llms_files(metrics: dict, builders: list[dict], lb_meta: dict | None) -> None:
     today = metrics["today"]
     llms_lines = [
         "# SAO 100 Floors — 刀劍神域 100 層開源共創計畫",
@@ -1448,6 +1448,23 @@ def sync_shared_models_catalog(manifest: dict | None, metrics: dict) -> None:
     page.write_text(txt, encoding="utf-8")
 
 
+def build_llms_files(
+    floors: list[dict] | dict,
+    builders: list[dict],
+    today: str | dict | None = None,
+    lb_meta: dict | None = None,
+) -> None:
+    """Backward-compatible entry point (supports legacy (floors, builders, today, lb_meta))."""
+    if isinstance(floors, dict):
+        _write_llms_files(floors, builders, today if isinstance(today, dict) else lb_meta)
+        return
+    date_str = today if isinstance(today, str) else head_commit_info()[1]
+    manifest = load_json_optional(DOCS / "shared" / "models" / "manifest.json")
+    metrics = collect_metrics(floors, builders, manifest if isinstance(manifest, dict) else None, lb_meta)
+    metrics["today"] = date_str
+    _write_llms_files(metrics, builders, lb_meta)
+
+
 def main() -> int:
     floors = json.loads((DOCS / "floors-data.json").read_text(encoding="utf-8"))
     builders = json.loads((DOCS / "builders.json").read_text(encoding="utf-8"))
@@ -1465,7 +1482,7 @@ def main() -> int:
     synced_pages = sync_homepage_static_seo(floors, metrics, commits)
     sync_markdown_companions(metrics)
     sync_shared_models_catalog(manifest if isinstance(manifest, dict) else None, metrics)
-    build_llms_files(metrics, builders, lb_meta if isinstance(lb_meta, dict) else None)
+    _write_llms_files(metrics, builders, lb_meta if isinstance(lb_meta, dict) else None)
 
     print(
         f"SEO/GEO sync complete (date={metrics['today']}): "
