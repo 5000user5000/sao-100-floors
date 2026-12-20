@@ -1324,13 +1324,13 @@ export const PRESET_DEFAULTS = Object.freeze({
 // Preset fields that give a floor's projection a look of its own. Without any of them (and with no
 // locked or shifted hour) the projection is the real sky above, so dome and open sky are one sky.
 const DOME_LOOK_KEYS = ['atmosphere', 'clouds', 'stars', 'sun', 'moon'];
-function hasValue(v) { return isObj(v) ? Object.keys(v).length > 0 : v != null; }
 /** True when a raw preset asks its projection to differ from the real sky. */
 function ownDomeLook(preset) {
   if (typeof preset.domeShowsReal === 'boolean') return !preset.domeShowsReal;   // already resolved
   const t = preset.time || {}, f = preset.fog || {}, d = preset.dome || {};
+  const { fields } = presetFieldRules();
   return t.lock != null || (t.offsetHours || 0) !== 0
-    || DOME_LOOK_KEYS.some((k) => hasValue(preset[k]))
+    || DOME_LOOK_KEYS.some((k) => isObj(preset[k]) && Object.keys(preset[k]).some((field) => fields[k].includes(field)))
     || preset.specials?.aurora != null || f.color != null || f.horizonHaze != null || (d.seams || 0) > 0;
 }
 
@@ -1386,9 +1386,13 @@ export function resolvePreset(preset = {}) {
   }
   if (p.dome.heightM == null) p.dome.heightM = Math.round(domeHeightM(p.floor));
   p.dome.areas = (Array.isArray(p.dome.areas) ? p.dome.areas : []).filter((a) => areaErrors(a).length === 0)
-    .map((a) => ({ center: [0, 0], rotationDeg: 0, ...a }));
+    .map((a) => ({ center: [0, 0], rotationDeg: 0, ...a }))
+    // one turn is enough: 1e60° would reach the shaders as Infinity radians (the same angle within ±360°)
+    .map((a) => (Math.abs(a.rotationDeg) > 360 ? { ...a, rotationDeg: a.rotationDeg % 360 } : a));
   const anyProjection = p.dome.areas.some((a) => a.show === 'projection');
-  p.domeShowsReal = anyProjection && !ownDomeLook(raw);
+  // a lock that resolved to none (an unknown name, a list) gives the dome no look of its own
+  const look = raw.time?.lock != null && p.time.lock == null ? { ...raw, time: { ...raw.time, lock: null } } : raw;
+  p.domeShowsReal = anyProjection && !ownDomeLook(look);
   if (p.dome.lightingFrom == null) p.dome.lightingFrom = anyProjection && !p.domeShowsReal ? 'dome' : 'real';
   p.hasProjection = anyProjection;
   p.edge = { ...p.edge, ...edgeView(p.floor) };
@@ -1414,6 +1418,9 @@ function usablePart(base, over) {
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 const isHex = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);   // 'toString' is not a lock hour
+const isPair = (v) => Array.isArray(v) && v.length === 2 && hasOwn(v, 0) && hasOwn(v, 1);
+/** A lock hour's name; an array or object is not one, even when it reads as one ("" + ['noon'] = 'noon'). */
+const isLockName = (v) => typeof v === 'string' && hasOwn(LOCK_HOURS, v);
 /** The value at a dotted path; undefined when a section on the way is not an object. */
 function pathGet(o, path) { return path.split('.').reduce((x, k) => (isObj(x) ? x[k] : undefined), o); }
 const GRADIENT_SETS = ['day', 'dusk', 'night'];
@@ -1424,6 +1431,11 @@ const GRADIENT_SETS = ['day', 'dusk', 'night'];
  * setPreset) takes the default for a value that is not a finite number or not #rrggbb, and brings a
  * number back into its range, so the renderer only ever gets finite numbers. test_sky_core.mjs
  * checks both lists against sky-preset.schema.json. (Built on first use: FOG_DENSITY_MAX is below.)
+ * The rest of the schema's structure is listed here too: the field names each object allows (the
+ * schema's additionalProperties: false; '' is the preset itself, 'dome.areas[]' each dome area), the
+ * fields that are true/false, the text fields and the fields with a fixed set of words. validatePreset
+ * reports a field name the schema does not know (a typo used to be ignored without a word) and a value
+ * of the wrong kind, such as "false" in quotes; resolvePreset takes the default for such a value.
  */
 let presetRules = null;
 function presetFieldRules() {
@@ -1444,7 +1456,28 @@ function presetFieldRules() {
       ['atmosphere.tint'], ['fog.color', true], ['clouds.color'], ['sun.tint'], ['moon.tint'],
       ['specials.aurora.colorA'], ['specials.aurora.colorB'],
       ...GRADIENT_SETS.flatMap((k) => [[`atmosphere.gradient.${k}.zenith`], [`atmosphere.gradient.${k}.horizon`]])
-    ]
+    ],
+    fields: {
+      '': ['$schema', 'id', 'floor', 'sample', 'name', 'notes', ...PRESET_SECTIONS],
+      time: ['lock', 'offsetHours'],
+      dome: ['heightM', 'areas', 'edgeFeatherM', 'edgeFadeDeg', 'seams', 'lightingFrom'],
+      'dome.areas[]': ['shape', 'show', 'center', 'radiusM', 'innerM', 'outerM', 'size', 'rotationDeg'],
+      atmosphere: ['turbidity', 'rayleigh', 'exposure', 'tint', 'gradient'],
+      'atmosphere.gradient': ['mix', ...GRADIENT_SETS],
+      ...Object.fromEntries(GRADIENT_SETS.map((k) => [`atmosphere.gradient.${k}`, ['zenith', 'horizon']])),
+      fog: ['color', 'density', 'densityCurve', 'heightM', 'horizonHaze'],
+      clouds: ['coverage', 'density', 'speed', 'altitudeM', 'windDeg', 'color'],
+      weather: ['type', 'intensity'],
+      stars: ['brightness', 'milkyWay'],
+      sun: ['tint', 'scale', 'intensity'],
+      moon: ['tint', 'scale', 'glow', 'forcePhase'],
+      specials: ['aurora'],
+      'specials.aurora': ['intensity', 'colorA', 'colorB', 'speed', 'nightOnly'],
+      edge: ['railing']
+    },
+    flags: ['sample', 'edge.railing', 'specials.aurora.nightOnly'],
+    texts: ['$schema', 'id', 'notes', 'name.zh', 'name.en'],
+    choices: [['weather.type', ['clear', 'rain', 'snow', 'fog']], ['dome.lightingFrom', ['dome', 'real']]]
   };
   return presetRules;
 }
@@ -1477,10 +1510,11 @@ function curveClashes(c) {
 function fogCurveErrors(c) {
   if (!Array.isArray(c) || c.length < 2 || c.length > 24) return ['fog.densityCurve: 2–24 points [hour, density] (one value: use fog.density)'];
   const errs = [];
-  c.forEach((pt, i) => {
-    if (!Array.isArray(pt) || pt.length !== 2) { errs.push(`fog.densityCurve[${i}]: [hour, density]`); return; }
+  for (let i = 0; i < c.length; i++) {
+    const pt = hasOwn(c, i) ? c[i] : undefined;
+    if (!isPair(pt)) { errs.push(`fog.densityCurve[${i}]: [hour, density]`); continue; }
     for (const e of [numberError(`fog.densityCurve[${i}] hour`, pt[0] ?? null, 0, 24), numberError(`fog.densityCurve[${i}] density`, pt[1] ?? null, 0, FOG_DENSITY_MAX)]) if (e) errs.push(e);
-  });
+  }
   if (errs.length) return errs;
   for (const [i, j] of curveClashes(c)) errs.push(`fog.densityCurve[${j}]: hour ${c[j][0]} is the same moment as point ${i} (hour ${c[i][0]}): points must be at least 1 ms of tower time apart, and 24 is 0`);
   return errs;
@@ -1494,7 +1528,7 @@ function keepUsableValues(p) {
   p.floor = finite(p.floor) ? Math.min(Math.max(Math.round(p.floor), 1), 100) : PRESET_DEFAULTS.floor;
   const lock = p.time.lock;
   if (typeof lock === 'number') p.time.lock = finite(lock) ? Math.min(Math.max(lock, 0), 24) : null;
-  else if (lock != null && !hasOwn(LOCK_HOURS, lock)) p.time.lock = null;
+  else if (lock != null && !isLockName(lock)) p.time.lock = null;
   if (p.fog.densityCurve != null && fogCurveErrors(p.fog.densityCurve).length) p.fog.densityCurve = null;
   // the gradient and aurora are still the caller's own objects (their defaults are null): copy them first
   const g = isObj(p.atmosphere.gradient) ? { ...p.atmosphere.gradient } : null;
@@ -1503,7 +1537,7 @@ function keepUsableValues(p) {
   p.specials.aurora = isObj(p.specials.aurora) ? { ...p.specials.aurora } : null;
   const at = (path) => { const keys = path.split('.'), key = keys.pop(); return [pathGet(p, keys.join('.')), key]; };
   const fallback = (box, key, path) => { const d = pathGet(PRESET_DEFAULTS, path); if (d === undefined) delete box[key]; else box[key] = d; };
-  const { numbers, colours } = presetFieldRules();
+  const { numbers, colours, flags, texts, choices } = presetFieldRules();
   for (const [path, lo, hi, nullable] of numbers) {
     const [box, key] = at(path);
     if (!isObj(box) || box[key] === undefined || (box[key] === null && nullable)) continue;
@@ -1514,6 +1548,10 @@ function keepUsableValues(p) {
     if (!isObj(box) || box[key] === undefined || (box[key] === null && nullable) || isHex(box[key])) continue;
     fallback(box, key, path);
   }
+  const keep = (path, ok) => { const [box, key] = at(path); if (isObj(box) && box[key] !== undefined && !ok(box[key])) fallback(box, key, path); };
+  for (const path of flags) keep(path, (v) => typeof v === 'boolean');
+  for (const path of texts) keep(path, (v) => typeof v === 'string');
+  for (const [path, words] of choices) keep(path, (v) => words.includes(v) || (v === null && pathGet(PRESET_DEFAULTS, path) === null));
   // a colour set without a colour is left out (it used to be drawn white); none left: no gradient
   const gr = p.atmosphere.gradient;
   if (gr) {
@@ -1521,6 +1559,13 @@ function keepUsableValues(p) {
     if (!GRADIENT_SETS.some((k) => gr[k])) p.atmosphere.gradient = null;
   }
 }
+/*
+ * A dome area's centre x and z each range from −10 000 to +10 000 km relative to the floor's
+ * centre. Each width, depth and radius can be up to 10 000 km. These bounds are far past any
+ * floor (Floor 5's crater disk is 500 km) and well inside 32-bit floats: past about 3.4e38 a
+ * size reached the shaders as Infinity. An area outside these bounds is reported and left out.
+ */
+const AREA_MAX_M = 1e7;
 /** What is wrong with one dome area (empty when it can be drawn). */
 function areaErrors(a) {
   if (!isObj(a)) return ['must be an object'];
@@ -1529,9 +1574,29 @@ function areaErrors(a) {
   if (!['projection', 'blocked'].includes(a.show)) e.push('show: projection | blocked');
   if (a.shape === 'disk' && !(finite(a.radiusM) && a.radiusM > 0)) e.push('radiusM: a disk needs a radius over 0');
   if (a.shape === 'ring' && !(finite(a.innerM) && a.innerM >= 0 && finite(a.outerM) && a.outerM > a.innerM)) e.push('innerM, outerM: a ring needs 0 ≤ innerM < outerM');
-  if (a.shape === 'rect' && !(Array.isArray(a.size) && a.size.length === 2 && a.size.every((v) => finite(v) && v > 0))) e.push('size: a rect needs [width, depth], both over 0');
-  if (a.center !== undefined && !(Array.isArray(a.center) && a.center.length === 2 && a.center.every(finite))) e.push('center: [x, z]');
+  if (a.shape === 'rect' && !(isPair(a.size) && a.size.every((v) => finite(v) && v > 0))) e.push('size: a rect needs [width, depth], both over 0');
+  if (a.center !== undefined && !(isPair(a.center) && a.center.every(finite))) e.push('center: [x, z]');
   if (a.rotationDeg !== undefined && !finite(a.rotationDeg)) e.push('rotationDeg: must be a number');
+  for (const [k, vs] of [['radiusM', [a.radiusM]], ['innerM', [a.innerM]], ['outerM', [a.outerM]], ['size', a.size], ['center', a.center]]) {
+    if (Array.isArray(vs) && vs.some((v) => finite(v) && Math.abs(v) > AREA_MAX_M)) {
+      const limit = `${AREA_MAX_M} m (10 000 km)`;
+      e.push(k === 'center' ? `center: x and z must each be within ±${limit} of the floor's centre` : `${k}: absolute value must be at most ${limit}`);
+    }
+  }
+  return e;
+}
+/*
+ * The schema's checks on an area's fields whatever its shape (a disk's innerM, a ring's size…). The
+ * renderer ignores the sizes a shape does not use, so resolvePreset keeps the area; validatePreset
+ * reports them, as the schema does.
+ */
+function areaFieldErrors(a) {
+  if (!isObj(a)) return [];
+  const sizes = { disk: ['radiusM'], ring: ['innerM', 'outerM'], rect: ['size'] };
+  const own = typeof a.shape === 'string' && hasOwn(sizes, a.shape) ? sizes[a.shape] : [];   // areaErrors checks these
+  const e = [];
+  for (const k of ['radiusM', 'innerM', 'outerM']) if (!own.includes(k) && a[k] !== undefined && !(finite(a[k]) && a[k] >= 0)) e.push(`${k}: a number 0 or over`);
+  if (!own.includes('size') && a.size !== undefined && !(isPair(a.size) && a.size.every((v) => finite(v) && v >= 0))) e.push('size: [width, depth], numbers 0 or over');
   return e;
 }
 const PRESET_SECTIONS = ['name', 'time', 'dome', 'atmosphere', 'fog', 'clouds', 'weather', 'stars', 'sun', 'moon', 'specials', 'edge'];
@@ -1562,24 +1627,37 @@ export function validatePreset(preset) {
   }
   const lock = pathGet(preset, 'time.lock');
   if (typeof lock === 'number') { const e = numberError('time.lock', lock, 0, 24); if (e) errs.push(e); }
-  else if (lock != null && !hasOwn(LOCK_HOURS, lock)) errs.push(`time.lock: unknown "${lock}"`);
-  const { numbers, colours } = presetFieldRules();
+  else if (typeof lock === 'string' && !isLockName(lock)) errs.push(`time.lock: unknown "${lock}" (${Object.keys(LOCK_HOURS).join(', ')} or an hour 0–24)`);
+  else if (lock != null && typeof lock !== 'string') errs.push('time.lock: a name such as "noon", an hour 0–24, or null (not a list or object)');
+  const { numbers, colours, fields, flags, texts, choices } = presetFieldRules();
+  for (const [at, names] of Object.entries(fields)) {
+    const boxes = at === '' ? [['', preset]] : at === 'dome.areas[]'
+      ? (Array.isArray(preset.dome?.areas) ? Array.from(preset.dome.areas, (a, i) => [`dome.areas[${i}].`, a]) : [])   // Array.from: a list with holes too
+      : [[`${at}.`, pathGet(preset, at)]];
+    for (const [prefix, box] of boxes) {
+      if (isObj(box)) for (const k of Object.keys(box)) if (!names.includes(k)) errs.push(`${prefix}${k}: not a preset field (see sky-preset.schema.json; a misspelt name is ignored)`);
+    }
+  }
+  for (const path of flags) { const v = pathGet(preset, path); if (v !== undefined && typeof v !== 'boolean') errs.push(`${path}: true or false${typeof v === 'string' ? ' (without quotes)' : ''}`); }
+  for (const path of texts) { const v = pathGet(preset, path); if (v !== undefined && typeof v !== 'string') errs.push(`${path}: must be text`); }
+  for (const [path, words] of choices) { const v = pathGet(preset, path); if (v !== undefined && !words.includes(v)) errs.push(`${path}: ${words.join(' | ')}${v === null ? ' (leave it out for the default)' : ''}`); }
   for (const [path, lo, hi, nullable] of numbers) { const e = numberError(path, pathGet(preset, path), lo, hi, nullable); if (e) errs.push(e); }
   for (const [path, nullable] of colours) {
     const v = pathGet(preset, path);
     if (v !== undefined && !(v === null && nullable) && !isHex(v)) errs.push(`${path}: must be #rrggbb`);
   }
   const d = isObj(preset.dome) ? preset.dome : {};
-  if (d.lightingFrom != null && !['dome', 'real'].includes(d.lightingFrom)) errs.push('dome.lightingFrom: dome | real');
   if (d.areas !== undefined) {
     if (!Array.isArray(d.areas)) errs.push('dome.areas: must be an array (leave it out for one disk the size of the floor above)');
     else {
       if (d.areas.length > 8) errs.push('dome.areas: at most 8');
-      d.areas.forEach((a, i) => areaErrors(a).forEach((e) => errs.push(`dome.areas[${i}]${isObj(a) ? '.' : ': '}${e}`)));
+      for (let i = 0; i < d.areas.length; i++) {
+        const a = hasOwn(d.areas, i) ? d.areas[i] : undefined;
+        const prefix = `dome.areas[${i}]${isObj(a) ? '.' : ': '}`;
+        for (const e of [...areaErrors(a), ...areaFieldErrors(a)]) errs.push(prefix + e);
+      }
     }
   }
-  const w = isObj(preset.weather) ? preset.weather : {};
-  if (w.type != null && !['clear', 'rain', 'snow', 'fog'].includes(w.type)) errs.push('weather.type: clear | rain | snow | fog');
   const curve = pathGet(preset, 'fog.densityCurve');
   if (curve != null) errs.push(...fogCurveErrors(curve));
   return errs;

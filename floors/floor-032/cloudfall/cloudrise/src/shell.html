@@ -2,9 +2,13 @@
 <html lang="zh-Hant">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="虹瀑群峰">
+<!--APP_MANIFEST-->
 <meta name="theme-color" content="#112830">
 <meta name="description" content="第32層原創地圖 · 本機探索版 · AI 協助，未人工審閱">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; img-src data: blob:; font-src data:; connect-src data: blob:; style-src 'unsafe-inline'; worker-src blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; img-src data: blob:; font-src data:; manifest-src 'self'; connect-src data: blob:; style-src 'unsafe-inline'; worker-src blob:">
 <title>虹瀑群峰與藏風谷 · 32 層 M11</title>
 <style>/*STYLES*/</style>
 <body>
@@ -17,7 +21,8 @@
 <canvas id="heading" width="760" height="114" aria-hidden="true"></canvas>
 <nav><button id="journalbtn" title="行旅簿 (G)" aria-label="行旅簿 G"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14V3H5a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h14M7 3v13m4-13v8l2.5-2 2.5 2V3"/></svg>行旅簿<kbd>G</kbd></button>
 <button id="mapbtn" title="地圖 (F)" aria-label="地圖 F"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg>地圖<kbd>F</kbd></button>
-<button id="helpbtn" title="操作 (M)" aria-label="操作 M"><svg viewBox="0 0 24 24"><path d="M2 6h20v12H2zm3 4h1m3 0h1m3 0h1m3 0h1M7 14h10"/></svg><kbd>M</kbd></button></nav>
+<button id="screen32" aria-label="全螢幕">全螢幕</button>
+<button id="helpbtn" title="操作 (M)" aria-label="操作設定"><svg viewBox="0 0 24 24"><path d="M2 6h20v12H2zm3 4h1m3 0h1m3 0h1m3 0h1M7 14h10"/></svg>設定<kbd>M</kbd></button></nav>
 <footer><div id="view"></div><div id="hint"></div></footer>
 </div>
 <div id="notice" role="status"></div>

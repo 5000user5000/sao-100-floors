@@ -37,3 +37,21 @@ git diff -- docs/creature-library/catalog docs/creature-library/registry
 ```
 
 `--sync` 依序呼叫網站同步及資產登記產生器，更新 `catalog/models.json`、`catalog/monsters.md` 與 `registry/registry.json`。產生器報錯時還原執行前的三份內容，中途強制終止不保證還原。工具不會自行採納候選、變更原模型、核准授權或升級驗收狀態。
+
+## 查詢、引用與交件
+
+在專案根目錄執行。工具唯讀取用本機清冊和圖鑑，先用 `node scripts/acl_scan.mjs --check` 核對同步狀態。查詢不寫回樓層。無命中時再查未登記作品與開發中的修訂。
+
+| 需求 | 操作 |
+| --- | --- |
+| 放置野怪、設計刷怪點或做新造型 | `node scripts/acl_search.mjs --query 狼` 搜尋名稱、別名、附註、ID 及路徑。先查全塔，再看指定樓層 |
+| 查適用範圍 | `node scripts/acl_search.mjs --floor 028 --min-level L2 --json` 包含來源、宣告、試接或採用任一相符。逐欄判讀 |
+| 找動作 | `node scripts/acl_search.mjs --format glb --rig --animation walk` 查主檔。核對遠距版、外部驅動、工具鏈與[動作對照](guides/ANIMATION_STANDARD.md) |
+| 更新既有作品 | `node scripts/acl_search.mjs --id monster_crab --handoff` 沿用 ID，核對[遷移流程](guides/MIGRATION_GUIDE.md)與修訂前後摘要 |
+| 新 GLB | `node scripts/acl_search.mjs --file docs/shared/models/monsters/monster_crab.glb` 改成實際路徑。按路徑或摘要找同源，遠距版不要重複登記 |
+| 新程式造型 | 用 `node scripts/acl_search.mjs --file docs/demos/floor-003/world.js` 取得文字線索與檔案摘要，另核對建構與更新位置，依[交件單](guides/templates/HANDOFF.md)補依賴與測試 |
+| 準備投稿 | 將輸出整理到[投稿說明](guides/SUBMISSION_GUIDE.md)，補實際分工與缺件。未測欄位保持未知 |
+
+可組合條件，詳見 `node scripts/acl_search.mjs --help`。類型 `--type` 搜尋名稱、ID、別名和附註，不推定分類。`--behavior` 只表示有行為證據，不能推定敵意。`--format kit` 獨立列出試接包。`--license` 搜尋已記錄的條款，`--verified` 只取有跨層與權利核准的 L5。一般查無結果回傳空清單，參數錯誤或交件未選到唯一作品回傳 2。
+
+引用時保留 asset_id 和 source_version。JSON 的 sources 相對於 docs，locations 相對於專案根目錄。核對來源與授權後，再依目標引擎驗證載入、動作、觸發、退出與重進。試接包依 [attach 範例](../../docs/creature-library/kit/README.md)在副本操作。資產 ID 不可直接當正式物種模型 ID。遇到問題時可回報 AI 工具、原始任務、版本、命中 ID、預期和實際結果，請先移除私人資訊。

@@ -25,7 +25,7 @@
 | `sky-core.js` | 純邏輯（不依賴 three.js）：塔鐘（現實時間、JST）、真實太陽和月亮（真實月相、月球視差）、日月蝕（NASA 表）、真實星表載入與「旋轉＋鏡像」、用 HR 編號定義星座、流星雨、層高與外緣模型、預設合併與驗證、大氣散射的 CPU 版 |
 | `sky-render.js` | three.js（WebGLRenderer、WebGL2 GLSL）：天空 shader、sky-view LUT、星點、月亮、太陽、日月蝕、雲、極光、流星、雨雪、星座線、畫質分級、給樓層的燈光與霧、天空的環境光照（PMREM）、遮擋區的占位網格 |
 | `sky-preset.schema.json` | 樓層預設的 JSON Schema（draft 2020-12） |
-| `presets/*.json` | 範例：F22 晴空、F55 飄雪、F80 雲海之上、F68 永夜血月（範例；第 68 層草案沿用中，最後由層主決定）、F88 極光（範例）、F100 真正的天空（本提案的建議，範例） |
+| `presets/*.json` | 範例：F22 晴空、F55 飄雪、F80 雲海之上、F68 永夜血月（範例，示範長夜與紅月，非第 68 層定案）、F88 極光（範例）、F100 真正的天空（本提案的建議，範例） |
 | `data/bsc5.bin` | Yale Bright Star Catalogue 5（9,096 顆，91 KB，真實、未旋轉的 J2000 資料），見 `CREDITS.md` |
 | `data/eclipses.json` | NASA 2001～2100 年日蝕 224 次、月蝕 228 次（33 KB），見 `CREDITS.md` |
 | `data/dome-heights.json` | 各層 `environment.yaml` 的天幕高度，由 `scripts/build_sky_dome_heights.py` 產生。網站部署時會自動重產，樓層改了天幕高度不用自己重跑 |
@@ -408,7 +408,7 @@ const visible = pole.el > edgeEl;                              // false：從懸
 
 | 區塊 | 作用 |
 |---|---|
-| `dome.areas` | **頭頂哪裡是天幕、哪裡被實體結構擋住**。在 `y = dome.heightM` 的平面上畫 `disk`／`ring`／`rect`，`show` 是 `projection` 或 `blocked`，後面的蓋過前面的；都沒蓋到的地方是外緣真正的天空。不寫＝一整片和上一層一樣大的天幕；`[]`＝全部是真正的天空（例如第 100 層的建議範例）。**實體結構由樓層自己畫**，`createBlockedProxy()` 只是原型用的平板 |
+| `dome.areas` | **頭頂哪裡是天幕、哪裡被實體結構擋住**。在 `y = dome.heightM` 的平面上畫 `disk`／`ring`／`rect`，`show` 是 `projection` 或 `blocked`，後面的蓋過前面的；都沒蓋到的地方是外緣真正的天空。不寫＝一整片和上一層一樣大的天幕；`[]`＝全部是真正的天空（例如第 100 層的建議範例）。以樓層中心為原點，`center` 的 `x`、`z` 各在 ±10,000 km（±1e7 m）內，長、寬及各半徑最多 10,000 km（1e7 m）。超過任一上限的區域會回報並略過（顯示卡用 32 位元浮點數，太大的值到了著色器會變成無限大）；`rotationDeg` 可以寫任何角度。**實體結構由樓層自己畫**，`createBlockedProxy()` 只是原型用的平板 |
 | `dome.edgeFeatherM` | 天幕的邊在天幕平面上淡出到外緣天空的寬度（公尺，預設 250） |
 | `dome.edgeFadeDeg` | 天幕跟外緣是同一時刻時，再從邊往內依「看過去的角度」淡入（預設 8°，0 是關掉）。低天幕的邊靠近地平線，固定公尺數在畫面上只剩一條線，所以加上角度。最寬只到該區寬度的 1/4（圓盤是半徑的一半），窄環和天窗中間仍是完整的天幕；`blocked` 區和鎖時間的樓層不套用 |
 | `dome.seams` | 投影面板接縫（外觀，例如第六幕的天穹人工光盤）。每一種畫質都會畫（`mobile`、`minimal` 也是）；只有漸進載入一開始那 1～3 秒的簡化版天空沒有，完整版淡入後就有。畫面上一格太小時（遠處、低解析度）接縫自己淡掉 |

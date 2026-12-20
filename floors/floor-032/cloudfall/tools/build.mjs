@@ -168,6 +168,7 @@ for (const f of Object.keys(result.metafile.inputs))
   if (fs.existsSync(f)) record(f, read(f))
 const source = (name) => record(name, read(name)).toString()
 const html = source(src + '/shell.html')
+  .replace('<!--APP_MANIFEST-->', pages ? '<link rel="manifest" href="./game.webmanifest">' : '')
   .replace('connect-src data:', mobile ? "connect-src 'self' data:" : 'connect-src data:')
   .replace(
     '/*STYLES*/',

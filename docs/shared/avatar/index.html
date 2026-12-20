@@ -228,12 +228,12 @@
       </div>
       <pre class="code-snip">import { loadKiritoAvatar } from '../../shared/avatar/kirito-rig.js';
 const kirito = await loadKiritoAvatar({ form: 'combat' });
-scene.add(kirito.group); // 71 動作＋8 武器＋盾牌/結晶＋ACAL 全自動</pre>
+scene.add(kirito.group); // 71 動作＋8 武器＋盾牌/結晶＋AVATAR v2</pre>
     </div>
   </aside>
 
   <div class="status-bar" id="statusBar">
-    <div>狀態：<b id="stAction">Idle</b> · ACAL：<b id="stAcal">M01</b> · 形態：<b id="stForm">relaxed</b></div>
+    <div>狀態：<b id="stAction">Idle</b> · v2 ID：<b id="stAcal">M01</b> · 形態：<b id="stForm">relaxed</b></div>
     <div>右手掛點：<b id="stRight">Back</b> · 左手掛點：<b id="stLeft">Off</b></div>
     <div>版本：<b id="stVer">2.0.0</b> · 捷徑：<b>1/2/3</b> · <b>J/K/L</b> · <b>Q</b> 星爆 · <b>Space</b> 翻滾</div>
   </div>
@@ -489,7 +489,7 @@ scene.add(kirito.group); // 71 動作＋8 武器＋盾牌/結晶＋ACAL 全自�
           btn.className = `clip-btn${isDual ? ' dual' : ''}`;
           btn.dataset.clip = name;
           btn.textContent = name;
-          if (acal) btn.title = `ACAL ${acal} · ${name}`;
+          if (acal) btn.title = `AVATAR v2 ${acal} · ${name}`;
           if (name === 'Idle') btn.classList.add('active');
           btn.addEventListener('click', async () => {
             if (autoStyleWeapon && STYLE_AUTO_PRESETS[name] && avatar) {

@@ -372,7 +372,7 @@ shared_3d_library_v2:
         - "4K 烘焙母版降採樣 3 通道 PBR：BaseColor + ORM(AO/Roughness/Metallic) + Normal(scale 0.85)"
         - "分區材質光澤：啞光布料 / 緞面銀白胸甲 / 半光皮革 / 高亮金屬扣具與雙腰包暗扣 / 微光澤頭髮"
         - "後腰對稱雙腰包（居中銀色暗扣）、胸帶縫線與圓角扣環、露指手套指節分層、靴口翻折陰影"
-        - "精修五官與髮際線：雙高光灰藍眼、C 型耳朵、V 型鬢角、後頸鋸齒發梢、耳後頸側無破面"
+        - "精修五官與髮際線：雙高光灰藍眼、C 型耳朵、V 型鬢角、後頸鋸齒髮梢、耳後頸側無破面"
         - "身高 1.70 m、居中貼地(minY=0)，靜態未綁骨可接 shared/models/rig-loader.js GPU 11 骨自動綁骨"
       notes: "Static unrigged mesh (joints=0); pair with getSmartGltfLoader() (MeshoptDecoder + WebP) and GPU 11-bone auto-skinning, or use hero_kirito.glb for the 46-bone black-coat version."
       floors_usable: ["001", "001-010"]

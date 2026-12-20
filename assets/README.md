@@ -57,11 +57,11 @@
 ### 1.8 🧊 全服擴充 3D PBR 共用模型庫（46 款全彩 PBR `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
 - **授權**：`CC BY-SA 4.0`（除第 24 層四隻怪物與動漫風角色、武器組（`art_style: anime-stylized`）外，採用 1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **84.40 MB**，單檔全數 ≤ 3 MB）
 - **目錄與完整視覺圖鑑**：[`docs/shared/models/README.md`](../docs/shared/models/README.md) · 機器可讀索引：[`docs/shared/models/manifest.json`](../docs/shared/models/manifest.json)
-- **在任何 `docs/demos/floor-XXX/` 中引用路徑**：`../../shared/models/<分類>/<檔名>.glb`（搭配 `../floor-001/glb-rig-loader.js` 的 `getSmartGltfLoader()`）
+- **在任何 `docs/demos/floor-XXX/` 中引用路徑**：`../../shared/models/<分類>/<檔名>.glb`（搭配 `../../shared/models/rig-loader.js` 的 `getSmartGltfLoader()`；`../floor-001/glb-rig-loader.js` 為向下兼容轉接層）
 
 #### 可操作玩家角色（4 款）與第 24 層配套武器
 
-第 24 層用 `?heroes=new` 載入角色，動作由樓層程式控制。其他樓層可用 GLTFLoader 載入下表檔案，路徑以 `../../shared/models/` 開頭（`hero_kirito_floor001.glb` 啟用了 `EXT_meshopt_compression` 與 `EXT_texture_webp`，請使用 `getSmartGltfLoader()` 載入）。
+第 24 層預設載入角色，動作由樓層程式控制。其他樓層可用 GLTFLoader 載入下表檔案，路徑以 `../../shared/models/` 開頭（`hero_kirito_floor001.glb` 啟用了 `EXT_meshopt_compression` 與 `EXT_texture_webp`，請使用 `getSmartGltfLoader()` 載入）。
 
 | 預覽 | 模型 | 遠距版 | 全身設定圖 | 三角面 |
 |---|---|---|---|---:|

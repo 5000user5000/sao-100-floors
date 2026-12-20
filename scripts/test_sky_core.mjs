@@ -491,7 +491,8 @@ describe('stars and presets', () => {
     assert.equal(real({ floor: 21, weather: { type: 'rain', intensity: 0.5 }, dome: { heightM: 300, edgeFeatherM: 100 } }), true);
     assert.equal(real({ floor: 21, time: { lock: 'dusk' } }), false);
     assert.equal(real({ floor: 21, time: { offsetHours: 2 } }), false);
-    for (const k of ['atmosphere', 'clouds', 'stars', 'sun', 'moon']) assert.equal(real({ floor: 21, [k]: { x: 1 } }), false, k);
+    for (const [k, look] of Object.entries({ atmosphere: { tint: '#ffffff' }, clouds: { coverage: 0.5 }, stars: { brightness: 2 },
+      sun: { scale: 2 }, moon: { glow: 2 } })) assert.equal(real({ floor: 21, [k]: look }), false, k);
     assert.equal(real({ floor: 21, fog: { horizonHaze: 0.2 } }), false);
     assert.equal(real({ floor: 21, fog: { color: '#808080' } }), false);
     assert.equal(real({ floor: 21, specials: { aurora: { color: '#80ffa0' } } }), false);
@@ -534,6 +535,60 @@ describe('stars and presets', () => {
     }
     // where the schema allows null, it is fine
     assert.deepEqual(errs({ floor: 94, fog: { color: null, heightM: null, densityCurve: null }, time: { lock: null }, specials: { aurora: null }, atmosphere: { gradient: null } }), []);
+  });
+
+  // Follow-up to v0.3 (area limits): sizes past 32-bit floats reached the shaders as Infinity
+  test('dome area sizes and each centre coordinate are bounded at 1e7 m', () => {
+    const LIMIT = 1e7;
+    const items = readJson(path.join(SKY, 'sky-preset.schema.json')).properties.dome.properties.areas.items.properties;
+    for (const k of ['radiusM', 'innerM', 'outerM']) assert.equal(items[k].maximum, LIMIT, `schema ${k}`);
+    assert.equal(items.size.items.maximum, LIMIT, 'schema size');
+    assert.deepEqual([items.center.items.minimum, items.center.items.maximum], [-LIMIT, LIMIT], 'schema center');
+    const area = (a) => ({ floor: 60, dome: { areas: [{ show: 'projection', ...a }] } });
+    // [area, reported field or null, kept after resolving]
+    const cases = [
+      [{ shape: 'disk', radiusM: 1e60 }, 'radiusM', false], [{ shape: 'disk', radiusM: LIMIT * 1.0000001 }, 'radiusM', false], [{ shape: 'disk', radiusM: LIMIT }, null, true],
+      [{ shape: 'rect', size: [1e40, 10] }, 'size', false], [{ shape: 'rect', size: [10, LIMIT] }, null, true],
+      [{ shape: 'ring', innerM: 0, outerM: 2e7 }, 'outerM', false], [{ shape: 'ring', innerM: 0, outerM: LIMIT }, null, true],
+      [{ shape: 'disk', radiusM: 100, center: [1e45, 0] }, 'center', false], [{ shape: 'disk', radiusM: 100, center: [0, -2e7] }, 'center', false],
+      [{ shape: 'disk', radiusM: 100, center: [LIMIT + 1, 0] }, 'center', false],
+      [{ shape: 'disk', radiusM: 100, center: [0, -LIMIT - 1] }, 'center', false],
+      [{ shape: 'disk', radiusM: 100, center: [-LIMIT, LIMIT] }, null, true],
+      [{ shape: 'disk', radiusM: 100, center: [LIMIT, -LIMIT] }, null, true],
+      [{ shape: 'disk', radiusM: 500000 }, null, true]   // Floor 5's crater disk
+    ];
+    for (const [a, field, kept] of cases) {
+      const pr = area(a), errs = core.validatePreset(pr);
+      if (field) assert.ok(errs.some((e) => e.startsWith(`dome.areas[0].${field}:`)), `${JSON.stringify(a)} is reported: ${errs.join('; ')}`);
+      else assert.deepEqual(errs, [], JSON.stringify(a));
+      const got = core.resolvePreset(pr).dome.areas;
+      assert.equal(got.length, kept ? 1 : 0, `${JSON.stringify(a)} is ${kept ? 'kept' : 'left out'}`);
+    }
+    // A direct setPreset call uses the resolved disk even if validation reports fields the disk
+    // does not use. The renderer only needs the resolved centre and radius for this shape.
+    for (const unused of [{ size: 2 }, { size: {} }, { innerM: 'x' }]) {
+      const pr = area({ shape: 'disk', radiusM: 2000, ...unused });
+      const got = core.resolvePreset(pr).dome.areas;
+      assert.equal(got.length, 1, JSON.stringify(unused));
+      assert.equal(got[0].radiusM, 2000, JSON.stringify(unused));
+    }
+    // a rotation is an angle: any finite number is fine, and it reaches the renderer within one turn
+    for (const r of [-30, 0, 45, 360, 725, -1e6, 1e60, -1e300]) {
+      const pr = area({ shape: 'rect', size: [10, 20], rotationDeg: r });
+      assert.deepEqual(core.validatePreset(pr), [], `rotationDeg ${r}`);
+      const got = core.resolvePreset(pr).dome.areas[0].rotationDeg;
+      assert.ok(Math.abs(got) <= 360 && Number.isFinite(Math.fround(got * Math.PI / 180)), `rotationDeg ${r} resolves to ${got}`);
+      if (Math.abs(r) <= 360) assert.equal(got, r, 'kept as written within one turn');
+      else if (Math.abs(r) < 1e15) assert.ok(Math.abs(Math.cos((got - r) * Math.PI / 180) - 1) < 1e-9, `${r}° and ${got}° are the same angle`);
+    }
+    // every number a shipped preset's areas hand to the shaders fits a 32-bit float
+    const dir = path.join(SKY, 'presets');
+    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'index.json')) {
+      for (const a of core.resolvePreset(readJson(path.join(dir, f))).dome.areas) {
+        const vs = [...a.center, a.radiusM, a.innerM, a.outerM, ...(a.size || []), a.rotationDeg].filter((v) => v !== undefined);
+        assert.ok(vs.every((v) => Number.isFinite(Math.fround(v)) && Math.abs(v) <= LIMIT), `${f}: ${JSON.stringify(a)}`);
+      }
+    }
   });
 
   // Codex round 3: the schema's own types and ranges, field by field. Every number and colour outside
@@ -645,6 +700,232 @@ describe('stars and presets', () => {
       for (const [h, d] of c) assert.ok(Math.abs(core.fogCurveDensity(c, h) - d) < 1e-12, `${JSON.stringify(c)} at ${h} h`);
       for (let i = 0; i < 96; i++) assert.ok(Number.isFinite(core.fogCurveDensity(c, i / 4)));
     }
+  });
+
+  // Follow-up to v0.3 (structure): the schema's field names, true/false, text and word fields. A small
+  // JSON Schema check, enough for the keywords sky-preset.schema.json uses, gives the schema's own answer.
+  const typeOfJson = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v === 'number' ? (Number.isInteger(v) ? 'integer' : 'number') : typeof v);
+  const SCHEMA_KEYWORDS = new Set(['$schema', '$id', '$ref', 'title', 'description', 'type', 'enum', 'const', 'minimum', 'maximum', 'exclusiveMinimum',
+    'pattern', 'items', 'prefixItems', 'minItems', 'maxItems', 'required', 'properties', 'additionalProperties', 'allOf', 'anyOf', 'oneOf', 'if', 'then', '$defs']);
+  const schemaOk = (v, n) => {   // n undefined: no rule (an absent items or then)
+    if (n === true || n === undefined) return true;
+    if (n === false) return false;
+    for (const k of Object.keys(n)) assert.ok(SCHEMA_KEYWORDS.has(k), `the test's schema check does not know "${k}"`);
+    if (n.$ref && !schemaOk(v, SCHEMA.$defs[n.$ref.split('/').pop()])) return false;
+    const t = typeOfJson(v);
+    if (n.type && ![].concat(n.type).some((x) => x === t || (x === 'number' && t === 'integer'))) return false;
+    if (n.enum && !n.enum.includes(v)) return false;
+    if ('const' in n && n.const !== v) return false;
+    if (typeof v === 'number' && ((n.minimum !== undefined && v < n.minimum) || (n.maximum !== undefined && v > n.maximum)
+      || (n.exclusiveMinimum !== undefined && v <= n.exclusiveMinimum))) return false;
+    if (typeof v === 'string' && n.pattern && !new RegExp(n.pattern).test(v)) return false;
+    if (t === 'array') {
+      if ((n.minItems !== undefined && v.length < n.minItems) || (n.maxItems !== undefined && v.length > n.maxItems)) return false;
+      const pre = n.prefixItems || [];
+      for (let i = 0; i < v.length; i++) {
+        if (!Object.hasOwn(v, i) || !schemaOk(v[i], i < pre.length ? pre[i] : n.items)) return false;
+      }
+    }
+    if (t === 'object') {
+      if (!(n.required || []).every((r) => Object.hasOwn(v, r))) return false;
+      for (const [k, x] of Object.entries(v)) {
+        if (n.properties && Object.hasOwn(n.properties, k)) { if (!schemaOk(x, n.properties[k])) return false; } else if (n.additionalProperties === false) return false;
+      }
+    }
+    if (n.allOf && !n.allOf.every((x) => schemaOk(v, x))) return false;
+    if (n.anyOf && !n.anyOf.some((x) => schemaOk(v, x))) return false;
+    if (n.oneOf && n.oneOf.filter((x) => schemaOk(v, x)).length !== 1) return false;
+    if (n.if && schemaOk(v, n.if) && !schemaOk(v, n.then)) return false;
+    return true;
+  };
+  // a preset with every field of the schema in it, and one area of each shape
+  const FULL_PRESET = () => ({
+    $schema: '../sky-preset.schema.json', id: 'full', floor: 60, sample: true, name: { zh: '全部', en: 'All' }, notes: 'every field',
+    time: { lock: 'noon', offsetHours: 1 },
+    dome: { heightM: 300, edgeFeatherM: 100, edgeFadeDeg: 8, seams: 0.2, lightingFrom: 'dome', areas: [
+      { shape: 'ring', show: 'projection', center: [0, 0], innerM: 10, outerM: 200, rotationDeg: 0 },
+      { shape: 'disk', show: 'blocked', center: [5, 5], radiusM: 20 },
+      { shape: 'rect', show: 'projection', center: [0, 50], size: [30, 40], rotationDeg: 15 }] },
+    atmosphere: { turbidity: 2, rayleigh: 1, exposure: 1, tint: '#ffeedd', gradient: { mix: 0.5, day: { ...GRAD_DAY }, dusk: { zenith: '#223344' }, night: { horizon: '#010203' } } },
+    fog: { color: '#cccccc', density: 0.001, densityCurve: [[0, 0.001], [12, 0.002]], heightM: 50, horizonHaze: 0.3 },
+    clouds: { coverage: 0.5, density: 1, speed: 1, altitudeM: 2000, windDeg: 90, color: '#ffffff' },
+    weather: { type: 'snow', intensity: 0.5 }, stars: { brightness: 1, milkyWay: 1 }, sun: { tint: '#ffffff', scale: 1, intensity: 1 },
+    moon: { tint: '#ffffff', scale: 1, glow: 1, forcePhase: 0.5 },
+    specials: { aurora: { intensity: 1, colorA: '#00ff88', colorB: '#8800ff', speed: 1, nightOnly: false } }, edge: { railing: false }
+  });
+  // every place the schema has a value, with the values it takes there (enum words, true/false, a colour, the range ends)
+  const schemaPlaces = () => {
+    const deref = (o) => (o && o.$ref ? { ...SCHEMA.$defs[o.$ref.split('/').pop()], ...o } : o);
+    const out = [];
+    const walk = (node, at) => {
+      node = deref(node);
+      const alts = [node, ...(node.oneOf || []).map(deref)], good = [];
+      for (const a of alts) {
+        if (a.enum) good.push(...a.enum);
+        if (a.type === 'boolean') good.push(true, false);
+        if (a.pattern) good.push('#a1b2c3');
+        else if (a.type === 'string') good.push('text');
+        if (a.type === 'number' || a.type === 'integer') good.push(...[a.minimum, a.maximum].filter((x) => x !== undefined));
+      }
+      if (at.length) out.push({ at, good, closed: alts.some((a) => a.additionalProperties === false) });
+      for (const a of alts) {
+        if (a.type === 'object' && a.properties) {
+          if (!at.length || a.additionalProperties === false) out.push({ at, good: [], closed: a.additionalProperties === false, object: true });
+          for (const [k, v] of Object.entries(a.properties)) walk(v, [...at, k]);
+        }
+        if (a.type === 'array' && at.at(-1) === 'areas') for (const i of [0, 1, 2]) walk(a.items, [...at, i]);
+      }
+    };
+    walk(SCHEMA, []);
+    return out;
+  };
+  const setAt = (o, at, v) => {
+    if (!at.length) return v;
+    let x = o;
+    for (const k of at.slice(0, -1)) x = x[k];
+    if (v === undefined) delete x[at.at(-1)]; else x[at.at(-1)] = v;
+    return o;
+  };
+  // what validatePreset checks beyond the schema (the schema cannot say these): a ring's innerM below its outerM
+  const BEYOND_SCHEMA = [/innerM, outerM: a ring needs 0 ≤ innerM < outerM/];
+
+  test('an invalid dome shape is reported without looking up inherited names or coercing it', () => {
+    const noCoercion = { toString() { assert.fail('a shape object must not be coerced'); } };
+    for (const shape of ['constructor', 'toString', '__proto__', ['disk'], noCoercion]) {
+      const pr = { floor: 60, dome: { areas: [{ shape, show: 'projection', radiusM: 10 }] } };
+      assert.ok(core.validatePreset(pr).some((e) => e.startsWith('dome.areas[0].shape:')));
+      assert.deepEqual(core.resolvePreset(pr).dome.areas, []);
+    }
+  });
+
+  test('preset schema checks use explicit object fields', () => {
+    assert.equal(schemaOk(Object.create({ floor: 60 }), SCHEMA), false, 'floor must be an own property');
+    const pr = { floor: 60, clouds: { constructor: 1 } };
+    assert.equal(schemaOk(pr, SCHEMA), false);
+    assert.ok(core.validatePreset(pr).some((e) => e.startsWith('clouds.constructor:')));
+  });
+
+  test('holes in the dome area list or coordinate pairs are reported', () => {
+    const disk = { shape: 'disk', show: 'projection', radiusM: 10 };
+    const rect = { shape: 'rect', show: 'projection' };
+    const areas = new Array(2);
+    areas[1] = disk;
+    const size = new Array(2);
+    size[0] = 10;
+    for (const [input, field, count] of [
+      [new Array(1), 'dome.areas[0]:', 0],
+      [areas, 'dome.areas[0]:', 1],
+      [[{ ...rect, size }], 'dome.areas[0].size:', 0],
+      [[{ ...disk, center: new Array(2) }], 'dome.areas[0].center:', 0],
+      [[{ ...disk, size }], 'dome.areas[0].size:', 1]
+    ]) {
+      const pr = { floor: 60, dome: { areas: input } };
+      assert.ok(core.validatePreset(pr).some((e) => e.startsWith(field)), field);
+      assert.equal(schemaOk(pr, SCHEMA), false, field);
+      assert.equal(core.resolvePreset(pr).dome.areas.length, count, field);
+    }
+  });
+
+  test('holes in fog curves use the constant fog density', () => {
+    const onePoint = new Array(2);
+    onePoint[1] = [12, 0.001];
+    for (const c of [new Array(2), onePoint, [new Array(2), [12, 0.001]]]) {
+      const pr = { floor: 60, fog: { densityCurve: c, density: 0.002 } };
+      assert.ok(core.validatePreset(pr).some((e) => e.startsWith('fog.densityCurve[0]')));
+      assert.equal(schemaOk(pr, SCHEMA), false);
+      const p = core.resolvePreset(pr);
+      assert.equal(p.fog.densityCurve, null);
+      assert.equal(core.fogDensityAt(p, 0), 0.002);
+    }
+  });
+
+  test('unknown appearance fields leave the dome showing the real sky', () => {
+    for (const key of ['atmosphere', 'clouds', 'stars', 'sun', 'moon']) {
+      const pr = { floor: 60, [key]: { coverge: 0.8 } };
+      assert.ok(core.validatePreset(pr).some((e) => e.startsWith(key + '.coverge:')));
+      for (const look of [pr[key], {}, null]) {
+        const p = core.resolvePreset({ ...pr, [key]: look });
+        assert.equal(p.domeShowsReal, true, key);
+        assert.equal(p.dome.lightingFrom, 'real', key);
+        assert.equal(core.resolvePreset(p).domeShowsReal, true, key);
+      }
+    }
+    const p = core.resolvePreset({ floor: 60, clouds: { coverge: 0.8, coverage: 0.5 } });
+    assert.equal(p.clouds.coverage, 0.5);
+    assert.equal(p.domeShowsReal, false);
+    assert.equal(p.dome.lightingFrom, 'dome');
+    assert.equal(core.resolvePreset(p).domeShowsReal, false);
+  });
+
+  test('the test\'s schema check takes every shipped preset and refuses what the schema refuses', () => {
+    const dir = path.join(SKY, 'presets');
+    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'index.json')) assert.ok(schemaOk(readJson(path.join(dir, f)), SCHEMA), f);
+    assert.ok(schemaOk(FULL_PRESET(), SCHEMA), 'the full preset');
+    for (const bad of [{}, { floor: 0 }, { floor: 1.5 }, { floor: 60, clouds: { coverge: 1 } }, { floor: 60, edge: { railing: 'false' } }, { floor: 60, time: { lock: ['noon'] } },
+      { floor: 60, dome: { areas: [{ shape: 'disk', show: 'projection' }] } }, { floor: 60, atmosphere: { gradient: { day: {} } } }, { floor: 60, fog: { densityCurve: [[0, 0.1], [25, 0.1]] } }]) {
+      assert.equal(schemaOk(bad, SCHEMA), false, JSON.stringify(bad));
+    }
+  });
+
+  test('validatePreset gives the schema\'s answer for every field, every misspelt name and every kind of wrong value', () => {
+    const places = schemaPlaces();
+    assert.ok(places.length >= 90, `${places.length} places found`);
+    const POOL = [undefined, null, true, false, 'false', 'noon', 'Dome', '#123456', 0, 0.5, 1, -1, 25, 1e7, [], ['noon'], [1, 2], {}, { zenith: '#123456' }];
+    let cases = 0;
+    const check = (pr, what) => {
+      cases++;
+      const want = schemaOk(pr, SCHEMA), before = JSON.stringify(pr);
+      let errs;
+      assert.doesNotThrow(() => { errs = core.validatePreset(pr); }, `${what}: validatePreset throws`);
+      if (want) assert.ok(errs.every((e) => BEYOND_SCHEMA.some((re) => re.test(e))), `${what}: the schema takes it, validatePreset says ${errs.join('; ')}`);
+      else assert.ok(errs.length > 0, `${what}: the schema refuses it, validatePreset passes it`);
+      assert.doesNotThrow(() => core.resolvePreset(pr), `${what}: resolvePreset throws`);
+      assert.equal(JSON.stringify(pr), before, `${what}: resolving never changes the caller's preset`);
+    };
+    for (const { at, good, closed, object } of places) {
+      const name = at.join('.') || '(preset)';
+      if (object) {
+        // a name the schema does not know: reported where the schema closes the object, fine where it does not (name: { ja })
+        for (const k of ['colour', 'coverge', '$comment']) {
+          const pr = FULL_PRESET(), box = at.reduce((x, key) => x[key], pr);
+          box[k] = 1;
+          check(pr, `${name}.${k}`);
+          if (closed) assert.ok(core.validatePreset(pr).some((e) => e.includes(k + ': not a preset field')), `${name}.${k} is named in the error`);
+        }
+        continue;
+      }
+      for (const v of [...new Set([...good, ...POOL])]) check(setAt(FULL_PRESET(), at, v), `${name} = ${JSON.stringify(v)}`);
+      for (const v of good) assert.ok(schemaOk(setAt(FULL_PRESET(), at, v), SCHEMA) || at.includes('areas') || at.includes('densityCurve'), `${name} = ${JSON.stringify(v)} is a value the schema takes`);
+    }
+    assert.ok(cases > 1500, `${cases} cases`);
+  });
+
+  test('malformed preset structures are reported, and resolving them takes the defaults', () => {
+    const errs = (pr) => core.validatePreset(pr);
+    const cases = [
+      [{ time: { lock: ['noon'] } }, 'time.lock', (p) => p.time.lock === null && p.domeShowsReal],
+      [{ weather: { type: null } }, 'weather.type', (p) => p.weather.type === 'clear'],
+      [{ weather: { type: 'hail' } }, 'weather.type', (p) => p.weather.type === 'clear'],
+      [{ edge: { railing: 'false' } }, 'edge.railing', (p) => p.edge.railing === true],
+      [{ specials: { aurora: { nightOnly: 'false', intensity: 2 } } }, 'specials.aurora.nightOnly', (p) => p.specials.aurora.nightOnly === undefined && p.specials.aurora.intensity === 2],
+      [{ clouds: { coverge: 0.8 } }, 'clouds.coverge', (p) => p.clouds.coverage === 0.35],
+      [{ cloud: { coverage: 0.8 } }, 'cloud', (p) => p.clouds.coverage === 0.35],
+      [{ name: { zh: 5 } }, 'name.zh', (p) => p.name.zh === core.PRESET_DEFAULTS.name.zh],
+      [{ dome: { lightingFrom: 'Dome' } }, 'dome.lightingFrom', (p) => p.dome.lightingFrom === 'real'],
+      [{ dome: { lightingFrom: 'Dome' }, clouds: { coverage: 0.9 } }, 'dome.lightingFrom', (p) => p.dome.lightingFrom === 'dome'],
+      [{ dome: { lightingFrom: null } }, 'dome.lightingFrom', (p) => p.dome.lightingFrom === 'real'],
+      [{ dome: { areas: [{ shape: 'disk', show: 'projection', radiusM: 50, innerM: 'x' }] } }, 'dome.areas[0].innerM', (p) => p.dome.areas.length === 1]
+    ];
+    for (const [part, field, resolved] of cases) {
+      const pr = { floor: 60, ...part }, before = JSON.stringify(pr);
+      assert.ok(errs(pr).some((e) => e.startsWith(field + ':')), `${JSON.stringify(part)} is reported at ${field}: ${errs(pr).join('; ')}`);
+      assert.ok(resolved(core.resolvePreset(pr)), `${JSON.stringify(part)} resolves to the default`);
+      assert.equal(JSON.stringify(pr), before, 'resolving never changes the caller\'s preset');
+    }
+    // what the schema leaves open stays open: other languages in name, true/false written as such
+    assert.deepEqual(errs({ floor: 60, name: { zh: '第 60 層', ja: '第60層' }, edge: { railing: false }, specials: { aurora: { nightOnly: false } } }), []);
+    assert.equal(core.resolvePreset({ floor: 60, edge: { railing: false } }).edge.railing, false);
+    assert.equal(core.resolvePreset({ floor: 60, time: { lock: 'noon' } }).time.lock, 'noon');
   });
 
   test('every shipped preset validates', () => {

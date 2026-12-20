@@ -13,7 +13,7 @@ export function createTour(ctx) {
   const { page, player, cam, P, S, npcs, inn, packs, boss, town, startAttack, innAct, enterBoss, heightAt, $ } = ctx;
   const T = { t: 0, ready: false, started: false, done: false, cues: [], music: [], segs: [], dlg: [] };
   const fade = mk('recFade'), title = mk('recTitle');
-  title.innerHTML = '<b>第 28 層　狼之原</b><span>FLOOR 28 — THE WOLF PLAINS</span><i>嗅跡與風向・機制原型導覽</i>';
+  title.innerHTML = '<b>第 28 層　狼之原</b><span>FLOOR 28 — THE WOLF PLAINS</span><i>嗅跡與風向・導覽</i>';
   let fadeV = 1; fade.style.opacity = '1';
 
   // ---------- 小工具 ----------
