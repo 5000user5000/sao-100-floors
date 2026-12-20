@@ -2,7 +2,7 @@
 // 不含樓層資料：貨架、價格、倍率由樓層傳入。時間由呼叫端注入（毫秒），存檔用 toJSON()／load()。
 // 錢包與背包由樓層提供轉接：
 //   wallet:    { col(): number, add(n): void }            （n 可為負）
-//   inventory: { count(id), add(id,n), remove(id,n): bool, canAdd?(id,n): bool }
+//   inventory: { count(id), add(id,n): bool|void（false 表示放不下）, remove(id,n): bool（僅 true 視為成功）, canAdd?(id,n): bool }
 
 export const VERSION = 1;
 export const DEFAULT_SELL_RATIO = 0.5;   // #386 維護者建議「基準價 × 倍率」；#410 例子為 0.4 與 0.6，預設取中間
@@ -33,6 +33,8 @@ export function createShop({
   if (!round) throw new Error(`unknown rounding: ${rounding}`);
   const subsidyLimit = subsidy == null ? 0 : subsidy.limit;
   if (!money(subsidyLimit)) throw new Error('subsidy.limit must be a non-negative safe integer');
+  if (restock && restock.mode === 'interval' && !(Number.isFinite(restock.everyMs) && restock.everyMs > 0))
+    throw new Error('restock.everyMs must be a positive finite number');
 
   const full = () => Object.fromEntries(Object.entries(shelf)
     .filter(([, s]) => Number.isFinite(s.stock)).map(([k, s]) => [k, s.stock]));
@@ -126,7 +128,9 @@ export function createShop({
     if (inventory.canAdd && !inventory.canAdd(item, n)) return { ok: false, reason: 'bag_full' };
     const result = { ok: true, item, n, cost };
     return commit(() => {
-      wallet.add(-cost); inventory.add(item, n);
+      wallet.add(-cost);
+      // 背包沒有 canAdd 時以 add() 回傳 false 判斷放不下：退回 Col，庫存、存檔與 txId 都不動，可用同一 txId 重試。
+      if (inventory.add(item, n) === false) { wallet.add(cost); return { ok: false, reason: 'bag_full', item }; }
       if (item in stock) stock[item] -= n;
       return null;
     }, () => { inventory.remove(item, n); wallet.add(cost); }, txId, result);

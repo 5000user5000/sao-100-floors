@@ -174,3 +174,37 @@ test('審查4：同店收購價高於售價預設拒收並回報物品；跨店�
   assert.equal(sub.sell('fish').ok, true);
   assert.equal(sub.sell('fish').reason, 'subsidy_exhausted');
 });
+
+test('審查5：背包無 canAdd 且 add 回傳 false 時退款、庫存與存檔不變，騰出空間後同一 txId 只成交一次', () => {
+  let c = 100; const bag = { junk: 1 }; let room = 0; let saves = 0;
+  const p = {
+    wallet: { col: () => c, add: (n) => { c += n; } },
+    inventory: {
+      count: (id) => bag[id] || 0,
+      add: (id, n) => { if (n > room) return false; room -= n; bag[id] = (bag[id] || 0) + n; return true; },
+      remove: (id, n) => { if ((bag[id] || 0) < n) return false; bag[id] -= n; return true; },
+    },
+  };
+  const s = createShop({ id: 's', shelf: { potion: { price: 10, stock: 2 } }, now: () => 0,
+    persist: () => { saves++; }, ...p });
+  const before = JSON.stringify(s.toJSON());
+  const r = s.buy('potion', 1, { txId: 'b1' });
+  assert.equal(r.ok, false); assert.equal(r.reason, 'bag_full');
+  assert.equal(c, 100); assert.deepEqual(bag, { junk: 1 });
+  assert.equal(s.quote('potion').stock, 2); assert.equal(saves, 0);
+  assert.equal(JSON.stringify(s.toJSON()), before);
+  room = 1;
+  const ok = s.buy('potion', 1, { txId: 'b1' });
+  assert.equal(ok.ok, true); assert.equal(ok.duplicate, undefined);
+  assert.equal(c, 90); assert.equal(bag.potion, 1); assert.equal(bag.junk, 1); assert.equal(s.quote('potion').stock, 1);
+  room = 5;
+  const again = s.buy('potion', 1, { txId: 'b1' });
+  assert.equal(again.duplicate, true); assert.equal(c, 90); assert.equal(bag.potion, 1); assert.equal(saves, 1);
+});
+
+test('interval 補貨的 everyMs 必須為正數', () => {
+  const p = player();
+  for (const everyMs of [0, -1, NaN, Infinity, undefined])
+    assert.throws(() => createShop({ id: 's', restock: { mode: 'interval', everyMs }, now: () => 0, ...p }), /everyMs/);
+  assert.doesNotThrow(() => createShop({ id: 's', restock: { mode: 'interval', everyMs: H }, now: () => 0, ...p }));
+});
