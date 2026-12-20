@@ -78,7 +78,20 @@ def rel_to_url_path(rel_posix: str) -> str:
     return "/" + rel_posix
 
 
-def build_sitemap(today: str) -> int:
+def load_leaderboard_meta() -> dict | None:
+    meta_path = DOCS / "leaderboard" / "meta.json"
+    if not meta_path.is_file():
+        return None
+    try:
+        data = json.loads(meta_path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("contentLastMod"):
+            return data
+    except Exception:
+        return None
+    return None
+
+
+def build_sitemap(today: str, lb_meta: dict | None = None) -> int:
     entries: list[tuple[str, str, str, str, bool]] = []
     seen_urls: set[str] = set()
 
@@ -109,6 +122,29 @@ def build_sitemap(today: str) -> int:
             if loc not in seen_urls:
                 seen_urls.add(loc)
                 entries.append((loc, git_lastmod(Path("docs") / file_rel, today), freq, prio, False))
+
+    # Contributor Leaderboard, scoring guide, and weekly snapshot archives
+    lb_lastmod = (lb_meta or {}).get("contentLastMod") or today
+    if (DOCS / "leaderboard" / "index.html").is_file():
+        loc = f"{BASE_URL}/leaderboard/"
+        seen_urls.add(loc)
+        entries.append((loc, lb_lastmod, "weekly", "0.90", False))
+    if (DOCS / "leaderboard" / "scoring.html").is_file():
+        loc = f"{BASE_URL}/leaderboard/scoring.html"
+        seen_urls.add(loc)
+        entries.append((loc, git_lastmod("tools/ledger/scoring.html", lb_lastmod), "monthly", "0.75", False))
+    if (DOCS / "leaderboard" / "weekly" / "index.html").is_file():
+        loc = f"{BASE_URL}/leaderboard/weekly/"
+        seen_urls.add(loc)
+        entries.append((loc, lb_lastmod, "weekly", "0.70", False))
+    for w in (lb_meta or {}).get("weeklyWeeks", []):
+        week_id = w.get("week", "")
+        week_date = w.get("date", lb_lastmod)
+        if re.fullmatch(r"\d{4}-W\d{2}", week_id) and (DOCS / "leaderboard" / "weekly" / week_id / "index.html").is_file():
+            loc = f"{BASE_URL}/leaderboard/weekly/{week_id}/"
+            if loc not in seen_urls:
+                seen_urls.add(loc)
+                entries.append((loc, week_date, "yearly", "0.65", False))
 
     # All playable floor demos and subpages
     if DEMOS_DIR.is_dir():
@@ -217,7 +253,7 @@ def sync_homepage_static_seo(
     return updated
 
 
-def build_llms_files(floors: list[dict], builders: list[dict], today: str) -> None:
+def build_llms_files(floors: list[dict], builders: list[dict], today: str, lb_meta: dict | None = None) -> None:
     lit_floors = [f for f in floors if f.get("status") != "open"]
     demo_floors = [
         f for f in floors
@@ -287,6 +323,22 @@ def build_llms_files(floors: list[dict], builders: list[dict], today: str) -> No
         "- [Monument of Builders & Rewards](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/docs/REWARDS.md): Floor Keeper ownership, Last Attack Bonus, and SVG Player Cards.",
     ])
 
+    if (DOCS / "leaderboard" / "index.html").is_file() or lb_meta:
+        algo = (lb_meta or {}).get("algorithm", "v1.1 · 共同作品先計分")
+        active_n = (lb_meta or {}).get("activeContributors", len(builders))
+        merged_n = (lb_meta or {}).get("mergedPrs", 0)
+        covered_n = (lb_meta or {}).get("floorsCovered", len(lit_floors))
+        lb_lines = [
+            "",
+            "## Contributor Leaderboard & Verifiable Ledger",
+            "",
+            f"- [Contributor Leaderboard ({algo})]({BASE_URL}/leaderboard/): Live static-prerendered contribution rankings across delivery, review, maintenance, and help ({active_n} active accounts, {merged_n} merged PRs, {covered_n} floors covered) with Top 10 GitHub profile links and weekly snapshots. Does not modify Player Cards or Floor Keeper rights.",
+            f"- [Leaderboard Markdown Companion]({BASE_URL}/leaderboard/index.md): Lightweight Markdown table of current rankings, Top 10 builders (including ties), and weekly archive links.",
+            f"- [Scoring Rules & Weights (v1.1)]({BASE_URL}/leaderboard/scoring.html): Exact weights, team-first delivery settlement, daily caps, repeat decay, and override review workflow.",
+            f"- [Weekly Contribution Snapshot Archives]({BASE_URL}/leaderboard/weekly/): Immutable ISO-week snapshots tracking rank deltas and project velocity over time.",
+        ]
+        llms_lines.extend(lb_lines)
+
     (DOCS / "llms.txt").write_text("\n".join(llms_lines) + "\n", encoding="utf-8")
 
     # Build llms-full.txt with structured floor registry & full links
@@ -321,6 +373,20 @@ def build_llms_files(floors: list[dict], builders: list[dict], today: str) -> No
         "Handles: " + ", ".join(f"@{b['handle']}" for b in builders),
     ])
 
+    if lb_meta and lb_meta.get("top10"):
+        full_lines.extend([
+            "",
+            f"## Leaderboard Top 10 Snapshot ({lb_meta.get('contentLastMod', today)}, {lb_meta.get('algorithm', 'v1.1')})",
+            "",
+            "| Rank | Account | Total | Role | GitHub |",
+            "| :---: | :--- | ---: | :--- | :--- |",
+        ])
+        for row in lb_meta["top10"]:
+            gh = row.get("githubUrl") or "—"
+            full_lines.append(
+                f"| #{row.get('rank')} | {row.get('name')} | {row.get('total')} | {row.get('role', '')} | {gh} |"
+            )
+
     (DOCS / "llms-full.txt").write_text("\n".join(full_lines) + "\n", encoding="utf-8")
 
 
@@ -328,10 +394,11 @@ def main() -> int:
     floors = json.loads((DOCS / "floors-data.json").read_text(encoding="utf-8"))
     builders = json.loads((DOCS / "builders.json").read_text(encoding="utf-8"))
     today = head_commit_date()
+    lb_meta = load_leaderboard_meta()
 
-    url_count = build_sitemap(today)
+    url_count = build_sitemap(today, lb_meta)
     synced_pages = sync_homepage_static_seo(floors, builders, today)
-    build_llms_files(floors, builders, today)
+    build_llms_files(floors, builders, today, lb_meta)
 
     print(
         f"SEO/GEO sync complete (date={today}): "

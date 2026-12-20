@@ -13,6 +13,7 @@ Thumbs.db
 *.wav.tmp
 *.blend1
 
-# Built from the shared UI sources / trailer assets during the Pages build
+# Built from the shared UI sources / trailer / leaderboard assets during the Pages build
 /docs/shared/aincrad-ui/aincrad-ui.zip
 /docs/media/
+/docs/leaderboard/
