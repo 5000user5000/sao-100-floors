@@ -456,6 +456,7 @@ const nearLayer = createNearLayer({scene,camera});
     'menu.page':e => menu.show(e.page),
     'menu.tab':e => menu.tab(e.tab),
     'menu.sort':e => menu.sort(e.sort),
+    'menu.filter':e => menu.filter(e.text),
     'menu.select':e => menu.select(e.item),
     'menu.use':e => menu.use(e.item),
     'menu.drop':e => menu.drop(e.item,e.all),
