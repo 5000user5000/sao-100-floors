@@ -217,9 +217,10 @@ def main():
               const raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
               const x = f.g.position.x, y = -f.g.position.z; __f085.place(x + 1.5, y, 0); await raf(); await raf();
               const near = s.near; s.interact(); await raf();
-              const out = {{ near, open: s.open, pose: f.pose, who: document.getElementById('dwho').textContent }};
+              const pe = document.getElementById('dportrait'); const out = {{ near, open: s.open, pose: f.pose, who: document.getElementById('dwho').textContent, pic: pe.classList.contains('on') && pe.complete && pe.naturalWidth === 256 ? pe.src : (pe.classList.contains('on') ? pe.src : '') }};
               s.skip(); await raf(); out.after = f.pose; return out; }})()""")
             assert r["near"] == fid and r["open"] and r["pose"] == "Talk" and r["who"], f"local {fid} not talkable {r}"
+            assert r["pic"] and f"/portraits/{fid}_" in r["pic"], f"portrait missing for {fid} {r}"
             assert r["after"] == ("Walk" if fid == "child" else "Idle"), f"local {fid} pose after talk {r}"
         shoes = "(() => { const v = {}; __f085.story.npcs.cenzhou.g.traverse((o) => { if (o.name === 'Shoe_R_Light' || o.name === 'Boot_R') v[o.name] = o.visible; }); return v; })()"
         assert page.evaluate(shoes) == {"Shoe_R_Light": True, "Boot_R": False}, f"default shoes {page.evaluate(shoes)}"

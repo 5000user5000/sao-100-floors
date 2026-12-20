@@ -91,6 +91,7 @@ body.touch #prompt{bottom:270px}
 #journal ul.bag{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}#journal ul.bag li{display:flex;align-items:center;gap:6px;font-size:12px}#journal ul.bag img{width:32px;height:32px;border-radius:4px;border:2px solid #ccc;background:#1a2630;padding:1px}#journal ul.bag b{margin-left:auto;opacity:.8}
 #subtitle{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);max-width:min(760px,90vw);padding:8px 16px;border-radius:8px;background:rgba(8,16,22,.62);color:#f4f1e6;font-size:15px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:25}
 #subtitle.on{opacity:1}#subtitle b{color:#ffd27a;margin-right:8px}
+#dportrait{display:none;position:absolute;left:8px;bottom:100%;width:128px;height:128px;margin-bottom:-12px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5));pointer-events:none}#dportrait.on{display:block}
 </style>
 </head>
 <body>
@@ -120,7 +121,7 @@ body.touch #prompt{bottom:270px}
 <div id="foebar" data-name=""><i></i></div>
 <div id="dmg"></div><div id="headtags"></div>
 <button id="prompt"></button>
-<div id="dialog" class="panel" role="dialog" aria-label="對話"><div id="dwho"></div><div id="dtext"></div><div id="dchoices"></div><div class="acts"><button id="dskip">跳過</button><button id="dnext">下一句 ▶</button></div></div>
+<div id="dialog" class="panel" role="dialog" aria-label="對話"><img id="dportrait" alt=""><div id="dwho"></div><div id="dtext"></div><div id="dchoices"></div><div class="acts"><button id="dskip">跳過</button><button id="dnext">下一句 ▶</button></div></div>
 <div id="actpad"><button id="b-arc">水平迴旋<small id="cd-arc"></small></button><button id="b-leap">音速衝擊<small id="cd-leap"></small></button><button id="b-dodge">閃避</button><button id="b-guard">格擋</button><button id="b-attack">攻擊</button><button id="b-use">互動</button></div>
 <div id="deadview"><div class="panel" style="position:static;padding:16px 24px">HP 歸零……回到最近的節點</div></div>
 <div id="result" role="dialog" aria-label="戰鬥結算"><div class="panel"><h2>CONGRATULATIONS</h2><div id="result-body"></div><button id="result-close">繼續</button></div></div>

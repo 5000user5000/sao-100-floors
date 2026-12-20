@@ -39,6 +39,12 @@ function animate(f, dt) {
   for (const k of ['Smile', 'Worry']) f.face[k] += (f.faceWant[k] - f.face[k]) * Math.min(1, dt * 6);
   for (const m of f.morphs) for (const [k, v] of Object.entries(f.face)) { const i = m.morphTargetDictionary[k]; if (i !== undefined) m.morphTargetInfluences[i] = v; }
 }
+// 對話立繪：說話者名稱 → portraits/<id>_<tone>.webp
+export const PORTRAIT_IDS = { 禾青: 'heqing', 岑舟: 'cenzhou', 邵衡: 'shaoheng', 漁夫: 'fisher', 商販: 'vendor', 孩子: 'child' };
+export function portraitFor(line, first) {
+  const id = PORTRAIT_IDS[line[0]]; if (!id) return null;
+  return `./portraits/${id}_${lineTone(line, first) || 'none'}.webp`;
+}
 // 台詞語氣：資料可在台詞第三欄標 'smile'／'worry'；沒有時開場微笑，含困擾字眼時皺眉
 export function lineTone(line, first) {
   if (line[2]) return line[2] === 'none' ? null : line[2];
@@ -122,7 +128,7 @@ export class Story {
   }
   // ── 對話 ──
   say(lines, choice = null) {
-    this.lines = lines.slice(); this.pendingChoice = choice; this.open = true;
+    this.lines = lines.slice(); this.pendingChoice = choice; this.open = true; this.spokeAny = false;
     this.box.classList.add('on'); this.choices.innerHTML = '';
     this.next();
   }
@@ -130,6 +136,8 @@ export class Story {
     if (!this.open) return;
     if (this.lines.length) {
       const line = this.lines.shift(), [who, txt] = line;
+      const pic = portraitFor(line, !this.spokeAny); this.spokeAny = true; const pe = $('dportrait');
+      pe.classList.toggle('on', !!pic); if (pic) pe.src = pic;
       if (this.speaker && who === this.speaker.def.name) { const tone = lineTone(line, !this.spoke); if (tone || this.spoke) setFace(this.speaker, tone); this.spoke = true; }
       this.who.textContent = who; this.text.textContent = txt;
       $('dnext').style.display = ''; $('dskip').style.display = '';
