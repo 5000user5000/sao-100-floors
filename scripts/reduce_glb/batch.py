@@ -25,10 +25,11 @@ def find_blender(explicit=None):
 def run_one(blender, src, out, extra):
     cmd = [blender, "-b", "--factory-startup", "-P", os.path.join(HERE, "reduce_glb.py"), "--", src, "--out", out, *extra]
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    for line in r.stdout.splitlines():
-        if line.startswith(TAG):
-            return json.loads(line[len(TAG):])
-    return {"input": src, "error": (r.stderr or r.stdout)[-800:]}
+    if r.returncode == 0:
+        for line in r.stdout.splitlines():
+            if line.startswith(TAG):
+                return json.loads(line[len(TAG):])
+    return {"input": src, "error": (r.stderr or r.stdout)[-800:], "returncode": r.returncode}
 
 
 def main():

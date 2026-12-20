@@ -32,6 +32,10 @@ def parse_args():
     a = p.parse_args(argv)
     if a.ratio is not None and not (0 < a.ratio <= 1):
         p.error("--ratio 必須介於 0 與 1")
+    if a.tris is not None and a.tris <= 0:
+        p.error("--tris 必須大於 0")
+    if a.max_texture < 0:
+        p.error("--max-texture 不可為負數")
     if not a.out:
         base, _ = os.path.splitext(a.input)
         a.out = base + "_low.glb" if a.low else base + "_reduced.glb"
@@ -117,15 +121,20 @@ def main():
     ratio = a.ratio if a.ratio is not None else min(1.0, a.tris / total)
     tex_before = textures()
 
-    skipped = []
+    # 共用同一份網格的物件只減面一次，避免匯出時拆成多份
+    groups = {}
     for o in meshes:
+        groups.setdefault(o.data.name, []).append(o)
+
+    skipped = []
+    for key in sorted(groups):
         if ratio >= 1.0:
             break
+        users = groups[key]
+        o = users[0]
         if o.data.shape_keys:
-            skipped.append({"mesh": o.name, "reason": "有形態鍵，未減面"})
+            skipped.extend({"mesh": u.name, "reason": "有形態鍵，未減面"} for u in users)
             continue
-        if o.data.users > 1:
-            o.data = o.data.copy()
         bpy.context.view_layer.objects.active = o
         weld(o)
         vg = None if a.no_seam_lock else lock_seams(o)
@@ -141,7 +150,25 @@ def main():
             m.invert_vertex_group = True
         with bpy.context.temp_override(object=o, active_object=o):
             bpy.ops.object.modifier_move_to_index(modifier=m.name, index=0)
-            bpy.ops.object.modifier_apply(modifier=m.name)
+        if o.data.users > 1:
+            # 多使用者網格不能直接套用修改器：只留減面修改器求值，再換給所有使用者
+            others = [x for x in o.modifiers if x != m]
+            shown = [x.show_viewport for x in others]
+            for x in others:
+                x.show_viewport = False
+            dg = bpy.context.evaluated_depsgraph_get()
+            reduced = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+            for x, v in zip(others, shown):
+                x.show_viewport = v
+            o.modifiers.remove(m)
+            old_data = o.data
+            for u in users:
+                u.data = reduced
+            if old_data.users == 0:
+                bpy.data.meshes.remove(old_data)
+        else:
+            with bpy.context.temp_override(object=o, active_object=o):
+                bpy.ops.object.modifier_apply(modifier=m.name)
         if vg:
             o.vertex_groups.remove(o.vertex_groups["__reduce_seam_lock"])
 
