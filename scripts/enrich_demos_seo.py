@@ -21,7 +21,7 @@ OG_IMAGE = f"{BASE_URL}/og-image.jpg"
 TITLE_OVERRIDES = {
     "demos/floor-030/index.html": "第 30 層：聽雨驛特里鐘與三十雨鐘（3D 實機世界）| SAO 100 Floors",
     "demos/floor-030/boss.html": "第 30 層 Boss 3D 實機試玩：三十雨鐘守衛 | SAO 100 Floors",
-    "demos/floor-049/index.html": "第 49 層：邁延山丘與暗夜交易道（資料驅動 2D 原型）| SAO 100 Floors",
+    "demos/floor-049/index.html": "第 49 層：邁延山丘與暗夜交易道（第一人稱 3D 實機）| SAO 100 Floors",
 }
 
 SHARED_META = {
