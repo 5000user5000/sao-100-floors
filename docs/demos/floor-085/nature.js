@@ -14,6 +14,18 @@ const smooth01 = (v) => { const t = Math.min(1, Math.max(0, v)); return t * t * 
 export const CAVE_BOX = { x0: -238, x1: 126, y0: 1176, y1: 1512 };
 const inBox = (x, y, b) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
 
+// 手機地形較粗：道具改貼網格實際表面（與 gridMesh 同原點、同對角線），避免坡上浮空或陷地
+const vH = (x, y) => (signedDist(x, y, LAKE) < 0 ? Math.min(heightAt(x, y), WATER_LEVEL - 0.9) : heightAt(x, y));
+function gridSurface(ox, oy, step, x, y) {
+  const i = Math.floor((x - ox) / step), j = Math.floor((y - oy) / step), x0 = ox + i * step, y0 = oy + j * step, u = (x - x0) / step, v = (y - y0) / step;
+  const ha = vH(x0, y0), hb = vH(x0 + step, y0), hd = vH(x0, y0 + step), he = vH(x0 + step, y0 + step);
+  return u + v <= 1 ? ha + u * (hb - ha) + v * (hd - ha) : he + (1 - u) * (hd - he) + (1 - v) * (hb - he);
+}
+export function surfaceAt(x, y) {
+  if (!globalThis.__f085LowSpec) return heightAt(x, y);
+  const B = CAVE_BOX; if (inBox(x, y, B)) return gridSurface(B.x0, B.y0, 8, x, y);
+  const R = FLOOR.radius + 20; return gridSurface(FLOOR.center.x - R, FLOOR.center.y - R, 24, x, y);
+}
 export function buildTerrain(lowSpec, mat) {
   const step = lowSpec ? 24 : 14; // budget-by-scene R8：手機地形格距 20→24，流水迴廊壓到 42k 以下
   const R = FLOOR.radius + 20, cx = FLOOR.center.x, cy = FLOOR.center.y;

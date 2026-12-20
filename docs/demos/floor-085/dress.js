@@ -5,6 +5,7 @@ import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
 import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, heightAt, signedDist, routeDist, nearestNode, rng, caveDist, walkable, inDisc } from './data.js';
 import { SPOTS } from './quest.js';
 import { blobField } from './kit.js';
+import { surfaceAt } from './nature.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const yawTo = (fx, fy) => Math.atan2(fx, -fy);
@@ -232,7 +233,7 @@ export class Instancer {
   constructor(env) { this.env = env; this.items = new Map(); }
   add(name, x, y, ry = 0, s = 1, h = null) {
     if (!this.env.assets[name]) return;
-    (this.items.get(name) || this.items.set(name, []).get(name)).push({ x, y, ry, s, h: h ?? heightAt(x, y) - 0.05 });
+    (this.items.get(name) || this.items.set(name, []).get(name)).push({ x, y, ry, s, h: h ?? surfaceAt(x, y) - 0.05 });
   }
   build(scene, collider, { solid = [], shadow = false, tag = 'prop', mat = null, cell = 80 } = {}) {
     const out = [], lights = [], m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3();
@@ -318,7 +319,7 @@ export class Trees {
       else if (ld < 45) kind = 'tree_oak'; // 原垂柳成片直條狀，改闊葉（對齊夜景目標）
       else if (id !== 'nidrat') kind = (Math.floor(px * 0.13) + Math.floor(py * 0.11)) % 3 === 0 ? 'tree_oak' : 'tree_pine';
       const sc = 0.85 + r() * 0.5;
-      list[kind].push({ x: px, y: py, h: heightAt(px, py) - 0.25, s: sc, sy: sc * sy, ry: r() * 6.283, dark: id === 'shroud', maze: id === 'maze' });
+      list[kind].push({ x: px, y: py, h: surfaceAt(px, py) - 0.25, s: sc, sy: sc * sy, ry: r() * 6.283, dark: id === 'shroud', maze: id === 'maze' });
     }
     this.kinds = [];
     this.total = 0;
@@ -531,6 +532,7 @@ export function buildProps(scene, env, collider, lowSpec) {
   for (const [x, y, ry] of stalls) if (ok(x, y, 2)) I.add('stall', x, y, ry);
   const blobs = [[-6, 18, 3.4, 1.8, Math.PI - 0.3], [-25.2, 14, 5, 15], [26.4, 18, 5, 15]]; // 目標卡 street P0：整備鋪、旅店簷下壓暗
   for (const [x, y, ry] of stalls) blobs.push([x, y, 4.6, 3.2, ry]);
+  for (let t = 34; t < 112; t += 5.5) for (const side of [-1, 1]) blobs.push([d.x * t + n.x * 12.6 * side, d.y * t + n.y * 12.6 * side, 6.5, 3.6, Math.atan2(d.y, d.x)]); // 目標卡 street R9：屋簷陰影帶
   for (const [x, y] of [[-24.5, 20], [-25, 21.2], [-24, 9.5], [-20.2, 26.4], [-19.4, 25.3], [-21, 3.2], [24.5, 25], [25.4, 24], [23.6, 11]]) if (ok(x, y, 0.5)) { I.add(r() < 0.5 ? 'barrel' : 'crate', x, y, r() * 6.28); blobs.push([x, y, 1.5]); }
   // 目標卡 street/plaza P0：攤腳、木桶、石碑的接觸軟陰影（合成一個網格）
   // 目標卡 street R5：路旁樹影斑（避開攤位紅白頂下方）

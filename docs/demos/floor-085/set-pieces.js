@@ -60,10 +60,10 @@ export function buildPlazaDress(scene, env, lowSpec) {
   const top = worldMaterial(env.ground.flagstone, 2.6, '#fff4e2', { vary: true }); // 目標卡 plaza P1
   { const prev = top.onBeforeCompile; top.onBeforeCompile = (S, r) => { prev.call(top, S, r); S.fragmentShader = S.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 // plaza P1 R8: dappled tree shade on the outer ring, kept off the gate-front channel
-{ float rr = length(vW2.xz); float ring = smoothstep(12.0, 16.0, rr) * (1.0 - smoothstep(23.0, 24.0, rr));
-  float lane = 1.0 - smoothstep(3.0, 6.0, abs(vW2.x)) * 1.0; ring *= 1.0 - (1.0 - smoothstep(3.0, 6.0, abs(vW2.x))) * step(vW2.z, 0.0);
-  float ck = sin(vW2.x * 0.42 + sin(vW2.z * 0.27) * 2.2) * sin(vW2.z * 0.39 + sin(vW2.x * 0.31) * 2.0) + 0.35 * sin(vW2.x * 1.1 - vW2.z * 0.9);
-  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.68, 0.76), ring * smoothstep(0.15, 0.45, ck)); }`); }; }
+{ float rr = length(vW2.xz); float ring = smoothstep(12.0, 15.0, rr) * (1.0 - smoothstep(23.0, 23.6, rr));
+  ring *= 1.0 - (1.0 - smoothstep(2.5, 5.0, abs(vW2.x))) * step(0.0, vW2.z);
+  float ck = sin(vW2.x * 0.9 + sin(vW2.z * 0.55) * 2.2) * sin(vW2.z * 0.8 + sin(vW2.x * 0.6) * 2.0) + 0.4 * sin(vW2.x * 2.1 - vW2.z * 1.7);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.55, 0.58, 0.68), ring * smoothstep(0.1, 0.4, ck)); }`); }; }
   const tiers = new T.Group(); tiers.name = 'plaza';
   // 三層台階合成一個網格兩個材質群組（側面雕紋以 UV 拉長取代各自的貼圖 repeat；底蓋看不到，捨去）
   const tg = [];
@@ -480,6 +480,7 @@ export function buildGodRays(scene) {
   const sets = [[0, -8, 6, 14], [-450, 490, 7, 22], [-160, 1440, 4, 6]];
   for (const [cx, cy, n, spread] of sets) for (let i = 0; i < n; i++) {
     const x = cx + (r() - 0.5) * spread * 2, y = cy + (r() - 0.5) * spread * 2, w = 2 + r() * 3, len = 40;
+    if (cx === 0 && Math.abs(x) < 6) continue; // 目標卡 plaza R9：光束避開門心（pick.py：門心白光來自 god-rays 疊加）
     for (const rot of [0, Math.PI / 2]) {
       const g = new T.PlaneGeometry(w, len).translate(0, -len / 2, 0);
       g.applyMatrix4(new T.Matrix4().makeRotationY(rot + r()));
@@ -550,7 +551,7 @@ export function buildPass12Dress(scene, env, lowSpec, terrain) {
     const c = hyd[(r() * hyd.length) | 0];
     for (let i = 0; i < 5; i++) { const a = i * 1.26 + r(), rr = 0.45 + r() * 0.3; k.add(G.ico, c, x + Math.cos(a) * rr, h + 1.0 + r() * 0.3, -(y + Math.sin(a) * rr), 0, 0, 0, 0.4 + r() * 0.1); }
   }
-  const bushes = k.mesh(new T.MeshLambertMaterial({ vertexColors: true })); bushes.name = 'street-hydrangea-roses'; bushes.castShadow = true; bushes.receiveShadow = true;
+  const bushes = k.mesh(new T.MeshLambertMaterial({ vertexColors: true, color: '#b4bccb' })); // 目標卡 street R9：籬邊繡球／玫瑰壓暗偏冷（pick.py 確認此網格） bushes.name = 'street-hydrangea-roses'; bushes.castShadow = true; bushes.receiveShadow = true;
   scene.add(bushes); out.push(bushes);
   return { bounty: [trail], town: out };
 }
