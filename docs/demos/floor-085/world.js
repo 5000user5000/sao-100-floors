@@ -188,7 +188,7 @@ const buildMs = performance.now() - t0;
 
 // 玩家：簡化人形（黑色長外套＋背劍）
 const player = new T.Group();
-player.add(blobShadow(1.4)); // 目標卡 plaza P0：人物腳下軟陰影
+player.add(blobShadow(2.4)); // 目標卡 plaza P0：人物腳下軟陰影
 const playerRim = { value: 0 };
 {
   // 身體各部位合併為單一頂點色網格（省繪製呼叫）
@@ -316,10 +316,10 @@ function setNight(on) {
     // 目標卡 lake-night P0：遠林沉進夜霧、岸邊草地偏藍綠
     scene.fog.color.set('#122a44'); scene.fog.near = 22; scene.fog.far = FAR * 0.5;
     hemi.color.set('#78a6d2'); hemi.groundColor.set('#1c4a48'); hemi.intensity = 1.0; sun.color.set('#9fb8ff'); sun.intensity = 0.45;
-    flowers.halos.material.opacity = 0.85; flowers.halos.material.size = 3.0; flowers.reflect.material.opacity = 0.6; mist.lakeMat.opacity = 0.4;
-    for (const k of trees.kinds) for (const im of k.far) im.material.color.setScalar(0.6); // 目標卡 lake-night P0：遠樹壓暗，岸線跳出來
+    flowers.halos.material.opacity = 0.85; flowers.halos.material.size = 3.0; flowers.reflect.material.opacity = 0.6; mist.lakeMat.opacity = 0.62;
+    for (const k of trees.kinds) for (const im of [...k.far, ...k.near]) { const m = im.material; m.userData.base ??= m.color.clone(); m.color.copy(m.userData.base).multiplyScalar(k.far.includes(im) ? 0.5 : 0.62); } // 目標卡 lake-night：遠近樹都壓暗，岸線與花光跳出來 // 目標卡 lake-night P0：遠樹壓暗，岸線跳出來
   } else {
-    for (const k of trees.kinds) for (const im of k.far) im.material.color.setScalar(1);
+    for (const k of trees.kinds) for (const im of [...k.far, ...k.near]) if (im.material.userData.base) im.material.color.copy(im.material.userData.base);
     scene.fog.color.set('#cfe2ee'); scene.fog.near = 110; scene.fog.far = FAR;
     hemi.color.set('#d8ecff'); hemi.groundColor.set('#6e7a40'); hemi.intensity = 1.25; sun.color.set('#ffeccc'); sun.intensity = 2.9;
     flowers.halos.material.opacity = 0.2; flowers.halos.material.size = 1.4; flowers.reflect.material.opacity = 0; mist.lakeMat.opacity = 0.12;
@@ -328,7 +328,7 @@ function setNight(on) {
   moon.visible = on;
   water.userData.uni.uNight.value = on ? 1 : 0; water.userData.uni.uSky.value.set(on ? '#1d3b66' : '#bfe0f2');
   lamps.night = on;
-  playerRim.value = on ? 0.7 : 0;
+  playerRim.value = on ? 1.3 : 0;
 }
 setNight(params.get('night') === '1');
 document.getElementById('nightbtn').onclick = () => setNight(!state.night);

@@ -157,8 +157,8 @@ export function buildMist(scene) {
     const x = p.x + (r() - 0.5) * 60 + 25, y = p.y + (r() - 0.5) * 60;
     if (signedDist(x, y, LAKE) > 0) continue;
     const sp = new T.Sprite(lm);
-    sp.position.set(x, WATER_LEVEL + 1.6, -y);
-    sp.scale.set(70, 10, 1);
+    sp.position.set(x, WATER_LEVEL + 0.9, -y); // 目標卡 lake-night：薄霧貼水
+    sp.scale.set(80, 6, 1);
     group.add(sp);
   }
   group.name = 'mist';

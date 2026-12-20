@@ -4,7 +4,7 @@ import * as T from '../floor-041/three.module.min.js';
 import { NODES, ROUTE, heightAt, rng, routeDist, nearestNode, caveDist } from './data.js';
 import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
 import { Instancer, nearSpot, mergeGeos, worldMaterial, addCameraCut } from './dress.js';
-import { Kit, G, glowTexture } from './kit.js';
+import { Kit, G, glowTexture, blobField } from './kit.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const yawTo = (fx, fy) => Math.atan2(fx, -fy);
@@ -116,6 +116,12 @@ export function buildPlazaDress(scene, env, lowSpec) {
   }
   const soil = new T.Mesh(mergeGeos(soilG.map((g) => g.toNonIndexed())), new T.MeshLambertMaterial({ color: '#5b4330' }));
   soil.receiveShadow = true; scene.add(soil); out.push(soil);
+  // 目標卡 plaza P1：台階外分簇的白花與黃花（併入同一批花卡，不加繪製呼叫）
+  for (const a of [0.18, 0.36, 0.62, 0.8, 1.05, 1.95, 0.95, 1.5 + 0.14, 1.5 - 0.14].map((v) => v * Math.PI)) {
+    const cx = Math.cos(a) * 25.6, cy = Math.sin(a) * 25.6, n = 5 + Math.floor(r() * 5), kind = r() < 0.6 ? 'card_flowers_white' : 'card_flowers_yellow';
+    if (Math.abs(Math.sin(a)) > 0.985) continue; // 南北主通道留空
+    for (let i = 0; i < n; i++) { const t = r() * 6.28, d = r() * 1.4; pts.push([cx + Math.cos(t) * d, cy + Math.sin(t) * d, kind, 1.2 + r() * 0.6]); }
+  }
   const beds = cardPatch(env, pts, env.mats.card, 0.68); beds.name = 'plaza-beds'; scene.add(beds); out.push(beds);
   // 矮籬：沿花圃外緣
   const I = new Instancer(env);
@@ -133,6 +139,15 @@ export function buildPlazaDress(scene, env, lowSpec) {
   }
   const hedges = hk.mesh(new T.MeshLambertMaterial({ vertexColors: true })); hedges.name = 'plaza-box-hedges'; hedges.receiveShadow = true; hedges.castShadow = !lowSpec;
   scene.add(hedges); out.push(hedges);
+  // 目標卡 plaza P1：外圈樹影貼片，避開門前南北主通道
+  const ts = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16 + r() * 0.03) * Math.PI * 2; if (Math.abs(Math.cos(a)) < 0.2) continue;
+    const d = 22 + r() * 5, sx = 4 + r() * 4;
+    ts.push([Math.cos(a) * d, Math.sin(a) * d, sx, sx * (0.5 + r() * 0.3), r() * 3]);
+  }
+  const tsh = blobField(ts, (x, y) => (Math.hypot(x, y) < 23.4 ? 0.72 - 0.38 : heightAt(x, y)), 'plaza-tree-shadows'); tsh.material = tsh.material.clone(); tsh.material.opacity = 0.8;
+  scene.add(tsh); out.push(tsh);
   return out;
 }
 
@@ -207,7 +222,7 @@ export function buildStreetDress(scene, env, lowSpec) {
 export function buildHallDress(scene, env, lowSpec, collider) {
   const h9 = node('hall'), hh = heightAt(h9.x, h9.y), out = [];
   const floor = new T.Mesh(new T.CircleGeometry(31.6, 64).rotateX(-Math.PI / 2),
-    worldMaterial(env.ground.flagstone, 2.2, '#6f7f86', { phong: true, shininess: 110, specular: '#9fc4cc' }));
+    worldMaterial(env.ground.flagstone, 2.2, '#6f7f86', { phong: true, shininess: 70, specular: '#6f8f98', vary: true })); // 目標卡 hall P1：打散濕石高光
   floor.position.set(h9.x, hh + 0.42, -h9.y); floor.receiveShadow = true; floor.name = 'hall-floor';
   // 發光環紋：同心圓、刻度、符文與放射線
   const glyph = canvasTex(1024, 1024, (x, w) => {

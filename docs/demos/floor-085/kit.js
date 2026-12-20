@@ -98,18 +98,20 @@ export function glowTexture() {
 let blobMat = null;
 export function blobMaterial() {
   if (!blobMat) {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 3, 32, 32, 32);
-    g.addColorStop(0, 'rgba(12,18,8,0.6)'); g.addColorStop(0.55, 'rgba(12,18,8,0.32)'); g.addColorStop(1, 'rgba(12,18,8,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-    blobMat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+    // alphaMap 取綠色通道：中心白（深影）往外漸黑（透明）
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
+    x.fillStyle = '#000'; x.fillRect(0, 0, 64, 64);
+    g.addColorStop(0, '#f2f2f2'); g.addColorStop(0.45, '#d8d8d8'); g.addColorStop(0.62, '#787878'); g.addColorStop(0.82, '#303030'); g.addColorStop(1, '#000000'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    blobMat = new T.MeshBasicMaterial({ color: '#0a1006', alphaMap: new T.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
   }
   return blobMat;
 }
 export function blobShadow(size = 1.6) {
-  const m = new T.Mesh(new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2), blobMaterial()); m.position.y = 0.05; m.name = 'blob'; m.renderOrder = 1;
+  const m = new T.Mesh(new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2), blobMaterial()); m.position.y = 0.22; m.name = 'blob'; m.renderOrder = 1;
   return m;
 }
 export function blobField(pts, heightAt, name = 'blob-field') {
-  const gs = pts.map(([x, y, sx, sz = sx, ry = 0]) => { const g = new T.PlaneGeometry(sx, sz).rotateX(-Math.PI / 2); g.rotateY(ry); g.translate(x, heightAt(x, y) + 0.06, -y); return g; });
+  const gs = pts.map(([x, y, sx, sz = sx, ry = 0]) => { const g = new T.PlaneGeometry(sx, sz).rotateX(-Math.PI / 2); g.rotateY(ry); g.translate(x, heightAt(x, y) + 0.42, -y); return g; });
   const m = new T.Mesh(mergeGeometries(gs), blobMaterial()); m.name = name; m.renderOrder = 1;
   return m;
 }

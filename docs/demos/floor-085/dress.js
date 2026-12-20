@@ -102,8 +102,8 @@ vec3 cs = texture2D(t_sand, q / 8.0).rgb;
 vec3 an = abs(normalize(vWN)); an = an / (an.x + an.y + an.z);
 vec3 cr = texture2D(t_rockface, vW.zy / 5.5).rgb * an.x + texture2D(t_rockface, q / 5.5).rgb * an.y + texture2D(t_rockface, vW.xy / 5.5).rgb * an.z;
 float strata = smoothstep(0.35, 0.8, sin(vW.y * 0.85 + sin(vW.x * 0.045 + vW.z * 0.03) * 2.2));
-cr *= mix(vec3(0.82, 0.84, 0.86), vec3(0.78, 0.52, 0.42), strata * 0.7);
-cr = mix(cr, vec3(0.36, 0.5, 0.26), smoothstep(0.72, 0.9, an.y * 3.0 - 1.4) * 0.55);
+cr *= mix(vec3(0.82, 0.84, 0.86), vec3(0.74, 0.6, 0.53), strata * 0.6); // 目標卡 grotto P0：紅色岩帶降飽和
+cr = mix(cr, vec3(0.36, 0.5, 0.26), smoothstep(0.72, 0.9, an.y * 3.0 - 1.4) * 0.55 * (1.0 - 0.85 * smoothstep(1180.0, 1230.0, -vW.z))); // 石窟內崖腳不鋪亮綠苔
 // 目標卡 street/bounty P0：土路邊緣以雜訊打散硬邊，邊帶混細砂礫，路心保持清楚
 vec4 sp = vSplat;
 float edge = sp.x * (1.0 - sp.x) * 4.0;
@@ -120,7 +120,11 @@ diffuseColor.rgb *= mix(1.0, mix(0.68, 1.28, smoothstep(0.05, 0.45, ck)), bkt);
 float sht = 1.0 - smoothstep(120.0, 180.0, distance(q, vec2(-200.0, -220.0)));
 float wetN = smoothstep(0.35, 0.7, texture2D(t_grass, q / 29.0 + 0.61).r);
 vWet = vSplat.x * sht * (0.45 + 0.55 * wetN);
-diffuseColor.rgb *= 1.0 - 0.32 * vWet;`)
+diffuseColor.rgb *= 1.0 - 0.32 * vWet;
+// 目標卡 grotto P0：石窟內崖腳陰影，往路中漸淡（以坡度當距崖腳的代理）
+float inCave = smoothstep(1180.0, 1230.0, -vW.z);
+diffuseColor.rgb *= mix(1.0, mix(0.5, 1.0, smoothstep(0.8, 0.997, normalize(vWN).y)), inCave);
+{ float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum) * vec3(0.62, 0.6, 0.56), inCave * wg * 0.85); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 V = normalize(cameraPosition - vW); float fr = pow(1.0 - max(dot(normalize(vWN), V), 0.0), 4.0);
   totalEmissiveRadiance += vWet * (0.05 + fr * 0.55) * vec3(0.62, 0.7, 0.78); }`);
@@ -451,7 +455,7 @@ export function buildProps(scene, env, collider, lowSpec) {
   // 整備鋪前攤位與木桶木箱、旅店前長椅
   const stalls = [[-22, 24, yawTo(1, -0.3)], [-23, 5, yawTo(1, 0.3)]];
   for (const [x, y, ry] of stalls) if (ok(x, y, 2)) I.add('stall', x, y, ry);
-  const blobs = [[-6, 18, 3.4, 1.8, Math.PI - 0.3]];
+  const blobs = [[-6, 18, 3.4, 1.8, Math.PI - 0.3], [-25.2, 14, 5, 15], [26.4, 18, 5, 15]]; // 目標卡 street P0：整備鋪、旅店簷下壓暗
   for (const [x, y, ry] of stalls) blobs.push([x, y, 4.6, 3.2, ry]);
   for (const [x, y] of [[-24.5, 20], [-25, 21.2], [-24, 9.5], [-20.2, 26.4], [-19.4, 25.3], [-21, 3.2], [24.5, 25], [25.4, 24], [23.6, 11]]) if (ok(x, y, 0.5)) { I.add(r() < 0.5 ? 'barrel' : 'crate', x, y, r() * 6.28); blobs.push([x, y, 1.5]); }
   // 目標卡 street/plaza P0：攤腳、木桶、石碑的接觸軟陰影（合成一個網格）
