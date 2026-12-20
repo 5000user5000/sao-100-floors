@@ -27,7 +27,7 @@ status: integration_guide
 |S05|3D 渲染與光影|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/demos/floor-001/aincrad-lighting.js#createAincradCinemaPipeline docs/demos/floor-041/three.module.min.js|
 |S06|啟動、存讀、切換樓層|現行|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md|
 |S07|任何可見 UI 文字|現行|TECH_STACK_AND_ENGINE_MANUAL.md|
-|S08|可操作入口與焦點切換、觸控 HUD|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/shared/aincrad-hud/action-bridge.js#createActionBridge,bindKeyboard|
+|S08|3D 桌面鍵鼠（現行預設不變，RFC-0004 僅供選用試行）、可操作入口與焦點切換、觸控 HUD|現行+可用|docs/shared/desktop-input/desktop.mjs#mountDesktop docs/shared/desktop-input/settings.mjs#createSettings docs/shared/desktop-input/bindings.mjs#defaults docs/shared/desktop-input/README.md TECH_STACK_AND_ENGINE_MANUAL.md docs/shared/aincrad-hud/action-bridge.js#createActionBridge,bindKeyboard|
 |S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js#BgmCrossfader docs/shared/audio/README.md docs/shared/audio/synth/synth.mjs#check docs/shared/audio/synth/cli.mjs docs/shared/audio/synth/README.md docs/shared/audio/synth/tests/synth.test.mjs docs/demos/floor-001/audio-engine.js#SaoAudioEngine docs/demos/floor-001/town-audio.js#TownAudioEngine|
 |S10|生物、NPC 或任務|現行+可用|systems/creatures/README.md systems/characters/README.md systems/CORE_MECHANICS_SPEC.md|
 |S11|戰鬥、技能或 Boss|現行|systems/CORE_MECHANICS_SPEC.md systems/combat/README.md systems/skills/README.md systems/bosses/README.md docs/demos/floor-001/palette.js#mountBar,readSlot,highlight docs/demos/floor-001/practice.js#createPractice|
@@ -119,9 +119,13 @@ F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedD
 手冊 §8.1 要求 UI 提供 `name_zh`、`name_en`。沿用本層 i18n 和網址／偏好優先序，靜態與動態文字、操作提示、選單、HUD、任務、錯誤及結算都要查。切換語言後重繪已開啟的 UI，驗插值、缺鍵回退、溢出、重入與進度不變。全文劇情翻譯範圍未決，列缺口。
 
 ### S08　鍵鼠、手把與觸控
-手冊 §9 是現行對照，WASD、左鍵攻擊／蓄力、右鍵彈反、Space 閃避、Q Switch、Tab 鎖敵、F 結晶。先列目標場景現有鍵位及衝突，勿擅改既有操作。所有裝置走相同動作語意與 §1 焦點守衛。驗探索→選單→文字→戰鬥→失焦→返回，查指標鎖定、卡鍵、重綁提示、手把震動、觸控方向及多指取消。沒實機就 PENDING。`rfcs/0004-unified-desktop-input.md` 的鍵表及 #355 事件約定仍屬草案。使用 #421 時依已合併模組的動作 ID 與實際介面，不擅改全塔鍵位。
+**桌面鍵鼠現行預設不變**。新建與既有 3D 入口均依[技術手冊 §9](../../TECH_STACK_AND_ENGINE_MANUAL.md) 保留 WASD 移動、左鍵斬擊／蓄力、右鍵彈反、Space 閃避、Q 換手、Tab 鎖敵、F 捏結晶。依 [#297 決議](https://github.com/waterdolphinkiller/sao-100-floors/issues/297)，正式切換前須通過隔離實機與真人盲測（每項至少 9/10 成功、零誤觸且不低於原版），並完成至少 72 小時的 Tier 4 公開討論、取得社群共識。
 
-從 `shared/aincrad-hud/action-bridge.js` 建立 `bridge = createActionBridge(adapter)`。樓層提供同步 `adapter.dispatch(e)`，依動作回傳 accepted、rejected 或 unsupported，不重送。用 `adapter.reset(reason)` 清除移動與疾跑，失焦、旋轉、切背景不可等待後續 stop。若採用 `unbind = bindKeyboard(bridge, {isEnabled, getInteractTarget})`，先移除重複按鍵處理，編輯、選單、文字輸入時停用，開面板立即 `unbind.release()`。離場呼叫 `unbind()`（有綁定時）和 `hud.destroy()`。驗同一動作只觸發一次、重入無殘留。執行 `node --test docs/shared/aincrad-hud/tests/*.test.mjs`，另記瀏覽器略過項目。
+**RFC-0004 僅供選用試行**。未選擇試行時，無須接入桌面模組或更換鍵位。選擇試行的樓層先列出衝突和回退方式，再依[桌面接入範例](../../docs/shared/desktop-input/README.md) 從 `../../shared/desktop-input/desktop.mjs` 引入 `mountDesktop`。試行版探索與戰鬥共用候選鍵表，F 互動、E 劍技、Q 爆發、Space 跳躍、左 Shift／右鍵閃避或疾跑、Tab 輪盤。保留原版供回退，停用重複監聽，勿將候選鍵表或 #355 提案當成必接規範。
+
+**試行接法與驗收**　畫布或 isGameFocus 指定的非模態 HUD 取焦且已離開登入、文字與選單時才啟用。混用觸控時傳同一個 bridge 給 mountDesktop 與 createTouchHud，不再綁 bindKeyboard。F 透過 getInteractTarget 讀取 S14 目標，Z 必須提供 canUse 分別驗證短長按在按下與執行時的資格。逐幀 tick，換場／開面板立即 reset，卸載 dispose。用 createSettings 取得實際鍵表及提示，改鍵與匯入需預覽確認。跑 `node --test docs/shared/desktop-input/tests/*.test.mjs`。實測探索→選單→文字→戰鬥→失焦→返回，核對鎖鼠、卡鍵、改鍵、實際消耗及舊版回退。沒實機就 PENDING。手把另驗震動，觸控另驗方向及多指取消。
+
+**既有 HUD 橋接**　從 `shared/aincrad-hud/action-bridge.js` 建立 `bridge = createActionBridge(adapter)`。樓層提供同步 `adapter.dispatch(e)`，依動作回傳 accepted、rejected 或 unsupported，不重送。用 `adapter.reset(reason)` 清除移動與疾跑，失焦、旋轉、切背景不可等待後續 stop。若採用 `unbind = bindKeyboard(bridge, {isEnabled, getInteractTarget})`，先移除重複按鍵處理，編輯、選單、文字輸入時停用，開面板立即 `unbind.release()`。離場呼叫 `unbind()`（有綁定時）和 `hud.destroy()`。驗同一動作只觸發一次、重入無殘留。執行 `node --test docs/shared/aincrad-hud/tests/*.test.mjs`，另記瀏覽器略過項目。
 
 ### S09　音效、音樂與空間聲景
 查 `audio/`、`shared/audio/README.md` 及 `bgm-player.js`。可用 `new BgmCrossfader({tracks,defaultVolume})`，只在使用者互動後 unlock／play，接 setMasterVolume、setMuted、setIntensity，離場 stop／destroy。檢查授權、路徑、解碼、切區淡化、背景暫停與回復，SFX 定位及戰鬥曲另驗。自動測試隔離靜音，不改系統音量，未真人聽驗勿宣稱聽感合格。原創合成樂譜／音效 JSON 用 `shared/audio/synth/`：`cli.mjs check` 校驗、`render --out` 出 WAV 試聽，格式見其 README。
@@ -154,7 +158,7 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 有地圖、迷霧、購圖或快捷傳送時查 `shared/exploration/README.md`。依 [#415](https://github.com/waterdolphinkiller/sao-100-floors/issues/415) 製作的第一版，可選用，不含畫面。`createExploration({storage,readOnly})` 回傳紀錄器，以樓層加區域 ID 分開記 visited（親自到訪）、walked（走過的道路）、charted（看過地圖）。首次進層呼叫 `enterFloor(floor,hub)`，進區 `visit`、走路 `walk`、購圖 `chart`，地圖用 `level`、`known` 自行繪製，快捷傳送只看 `canTravel`。預設鍵 `aincrad-exploration.v1`，每筆紀錄分鍵新增，跨分頁寫入不互相覆蓋；購圖後以 `flush()` 確認保存，`unsaved` 表示尚未保存的筆數；毀損或未知版本回報 `unusable` 並保留原值。#386 定案前不寫入共用存檔。區域 ID 建議沿用 `sub_zones`。驗首次只亮主城、買鄰區地圖後重整兩區保留、迷宮深處隱藏、換層同名區域不連動、買圖區不可快捷傳送，執行 `node --test docs/shared/exploration/tests/*.test.mjs`。已有自製探索紀錄的樓層可沿用，不強制遷移。
 
 ### S14　互動目標選取
-場景有兩個以上可互動物件時查 `shared/interact/README.md`。依 [#416](https://github.com/waterdolphinkiller/sao-100-floors/issues/416)「目標選取與提示」製作的第一版，可選用，不含畫面。`createInteractTargets({margin,range,blocked})` 每幀 `update(candidates)` 從物件的距離、可用條件、提示中選出唯一目標，回傳 `{id,prompt}` 給提示文字與 `hud.registerInteract`。目前目標仍可用時，另一個需近 `margin`（預設 0.5 m）才切換。把 `dispatch` 接到 S08 adapter 的 `world.interact`，`getInteractTarget` 傳給 `bindKeyboard`，鍵盤與觸控走同一動作。目標不符、已用過、`blocked()` 為真時回 rejected，每次 update 之間最多執行一次 `use()`。發獎、存檔與動畫留在樓層。驗並排物件提示與執行一致、站在中間不跳動、連按只發一次、輸入 ID 時不觸發，執行 `node --test docs/shared/interact/tests/*.test.mjs`。
+場景有兩個以上可互動物件時查 `shared/interact/README.md`。依 [#416](https://github.com/waterdolphinkiller/sao-100-floors/issues/416)「目標選取與提示」製作的第一版，可選用，不含畫面。`createInteractTargets({margin,range,blocked})` 每幀 `update(candidates)` 從物件的距離、可用條件、提示中選出唯一目標，回傳 `{id,prompt}` 給提示文字與 `hud.registerInteract`。目前目標仍可用時，另一個需近 `margin`（預設 0.5 m）才切換。把 `dispatch` 接到 S08 adapter 的 `world.interact`，`getInteractTarget` 傳給 `bindKeyboard`，若使用 S08 桌面模組則改傳給 `mountDesktop`，鍵盤與觸控走同一動作。目標不符、已用過、`blocked()` 為真時回 rejected，每次 update 之間最多執行一次 `use()`。發獎、存檔與動畫留在樓層。驗並排物件提示與執行一致、站在中間不跳動、連按只發一次、輸入 ID 時不觸發，執行 `node --test docs/shared/interact/tests/*.test.mjs`。
 
 ### S15　任務日誌
 有作者手寫任務、委託或任務獎勵時查 `shared/quest-log/README.md`。依 [#414](https://github.com/waterdolphinkiller/sao-100-floors/issues/414) 製作的第一版，可選用，不含畫面，與 #405 的生成任務分開。`defineQuests(list)` 以樓層加任務 ID 定義步驟、前置與獎勵，`createQuestLog({quests,flags,storage,readOnly})` 記錄進度。樓層判定完成時呼叫 `advance`，只接受下一步；`claim` 先寫入已領再回傳獎勵，寫入失敗不給。旗標由樓層的 `flags()` 讀取，讀不到時不前進，並由 `unknownFlags` 列出待確認欄位。預設鍵 `aincrad-quest-log.v1`，寫前讀最新合併，毀損保留原值。#386 定案前不寫入共用存檔。驗不能跳步、重開續做、重進不重複領獎、同名任務跨層不衝突，執行 `node --test docs/shared/quest-log/tests/*.test.mjs`。
