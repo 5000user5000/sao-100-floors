@@ -136,7 +136,7 @@ export function placeBuildings(scene, gl, collider) {
   { const done = new Set(); for (const b of placed) if (b.kind === 'bridge') b.g.traverse((o) => { if (o.isMesh && o.material?.name === 'bld85_water' && !done.has(o.material)) { done.add(o.material); o.material.color.multiplyScalar(0.55); o.material.color.offsetHSL(0, -0.25, 0); } }); }
   let portal = null;
   gate.traverse((o) => { if (o.isMesh && /Portal/.test(o.name)) portal = o; });
-  if (portal) { portal.material = portal.material.clone(); portal.material.transparent = true; portal.material.depthWrite = false; }
+  if (portal) { portal.material = portal.material.clone(); portal.material.transparent = true; portal.material.depthWrite = false; portal.material.color.set('#7fd6ff'); } // 目標卡 plaza P0 R8：門心偏青、不刷白
   return { placed, portal, bridges, houses: spots.length };
 }
 

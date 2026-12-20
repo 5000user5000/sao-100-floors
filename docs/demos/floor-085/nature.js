@@ -15,7 +15,7 @@ export const CAVE_BOX = { x0: -238, x1: 126, y0: 1176, y1: 1512 };
 const inBox = (x, y, b) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
 
 export function buildTerrain(lowSpec, mat) {
-  const step = lowSpec ? 20 : 14;
+  const step = lowSpec ? 24 : 14; // budget-by-scene R8：手機地形格距 20→24，流水迴廊壓到 42k 以下
   const R = FLOOR.radius + 20, cx = FLOOR.center.x, cy = FLOOR.center.y;
   const main = gridMesh(cx - R, cy - R, step, Math.ceil((2 * R) / step), Math.ceil((2 * R) / step), (x, y) => Math.hypot(x - cx, y - cy) <= R + step, CAVE_BOX);
   const fs = lowSpec ? 8 : 4, B = CAVE_BOX;

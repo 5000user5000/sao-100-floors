@@ -224,6 +224,10 @@ if (uCut > 0.5) {
 }
 
 // ── 分材質的實例集合 ──
+const EAVE_KINDS = /shrub|flower|bush|hedge|barrel|crate/, EAVE_C = new T.Color();
+function eaveW(x, y) { const dx = -200 / 297, dy = 220 / 297, t = x * dx + y * dy, o = Math.abs(x * dy - y * dx);
+  const sm = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+  return sm(7, 9, o) * (1 - sm(17, 20, o)) * sm(14, 24, t) * (1 - sm(110, 125, t)); }
 export class Instancer {
   constructor(env) { this.env = env; this.items = new Map(); }
   add(name, x, y, ry = 0, s = 1, h = null) {
@@ -241,6 +245,8 @@ export class Instancer {
         const material = mat?.[k] || this.env.mats[k];
         const im = new T.InstancedMesh(geo, material, list.length);
         list.forEach((p, i) => { im.setMatrixAt(i, m4.compose(v.set(p.x, p.h, -p.y), q.setFromAxisAngle(up, p.ry), s.setScalar(p.s))); });
+        // 目標卡 street R8：屋簷側（離街軸 8–17 公尺）花叢與灌木壓暗偏冷，與地面同調
+        if (EAVE_KINDS.test(name) && list.some((p) => eaveW(p.x, p.y) > 0)) list.forEach((p, i) => { const w = eaveW(p.x, p.y); im.setColorAt(i, EAVE_C.setRGB(1 - 0.45 * w, 1 - 0.38 * w, 1 - 0.22 * w)); });
         im.computeBoundingSphere(); im.name = `${tag}:${name}:${k}`;
         im.castShadow = (shadow === true || (Array.isArray(shadow) && shadow.includes(name))) && k !== 'glow'; im.receiveShadow = true;
         scene.add(im); out.push(im);
@@ -326,6 +332,9 @@ export class Trees {
       this.kinds.push({ arr, near: lv(kind, true), far: lv(`${kind}_card`, false) });
     }
     // 目標卡 shroud P0：霧林樹根接地處壓暗（桌機；合成一個網格）
+    // 目標卡 maze R8：迷樹樹冠依區塊分成三種色群（黃綠／深綠／橄欖），以低頻雜訊分區
+    { const TINTS = [new T.Color(1.12, 1.08, 0.78), new T.Color(0.78, 0.92, 0.78), new T.Color(1.0, 0.9, 0.74)];
+      for (const t of Object.values(list).flat()) if (t.maze) { const z = Math.sin(t.x * 0.045 + Math.cos(t.y * 0.037) * 1.8) + Math.sin(t.y * 0.052 - t.x * 0.02); t.tint = TINTS[z > 0.5 ? 0 : z < -0.5 ? 1 : 2]; } }
     { const mz = Object.values(list).flat().filter((t) => t.maze && routeDist(t.x, t.y) < 40); for (const t of mz) TREE_FERNS.push([t.x, t.y, t.s]);
       if (!lowSpec && mz.length) scene.add(blobField(mz.map((t) => [t.x, t.y, 4.2 * t.s]), heightAt, 'maze-roots')); }
     if (!lowSpec) { const roots = Object.values(list).flat().filter((t) => t.dark).map((t) => [t.x, t.y, 3.4 * t.s]); if (roots.length) scene.add(blobField(roots, heightAt, 'shroud-roots')); }
@@ -358,7 +367,7 @@ export class Trees {
         m4.compose(v.set(t.x, t.h, -t.y), q.setFromAxisAngle(up, t.ry), s.set(t.s, t.sy, t.s));
         // 霧林道：樹幹與樹冠壓暗（實例色）
         // 交接帶內兩種都畫，著色器抖動互補
-        if (d < NEAR + 1) { for (const im of k.near) { im.setMatrixAt(n, m4); im.setColorAt(n, t.dark ? DARK : WHITE); } n++; }
+        if (d < NEAR + 1) { for (const im of k.near) { im.setMatrixAt(n, m4); im.setColorAt(n, t.dark ? DARK : t.tint || WHITE); } n++; }
         if (d > NEAR - 11) { for (const im of k.far) im.setMatrixAt(f, m4); f++; }
       }
       for (const im of k.near) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }

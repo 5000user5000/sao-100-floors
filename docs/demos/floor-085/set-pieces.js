@@ -58,6 +58,12 @@ export function buildPlazaDress(scene, env, lowSpec) {
   const band = carvedBand(), out = [];
   const side = new T.MeshLambertMaterial({ map: band, color: '#a89a86' }); // 目標卡 plaza P0：立面壓暗、石沿提亮
   const top = worldMaterial(env.ground.flagstone, 2.6, '#fff4e2', { vary: true }); // 目標卡 plaza P1
+  { const prev = top.onBeforeCompile; top.onBeforeCompile = (S, r) => { prev.call(top, S, r); S.fragmentShader = S.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+// plaza P1 R8: dappled tree shade on the outer ring, kept off the gate-front channel
+{ float rr = length(vW2.xz); float ring = smoothstep(12.0, 16.0, rr) * (1.0 - smoothstep(23.0, 24.0, rr));
+  float lane = 1.0 - smoothstep(3.0, 6.0, abs(vW2.x)) * 1.0; ring *= 1.0 - (1.0 - smoothstep(3.0, 6.0, abs(vW2.x))) * step(vW2.z, 0.0);
+  float ck = sin(vW2.x * 0.42 + sin(vW2.z * 0.27) * 2.2) * sin(vW2.z * 0.39 + sin(vW2.x * 0.31) * 2.0) + 0.35 * sin(vW2.x * 1.1 - vW2.z * 0.9);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.68, 0.76), ring * smoothstep(0.15, 0.45, ck)); }`); }; }
   const tiers = new T.Group(); tiers.name = 'plaza';
   // 三層台階合成一個網格兩個材質群組（側面雕紋以 UV 拉長取代各自的貼圖 repeat；底蓋看不到，捨去）
   const tg = [];

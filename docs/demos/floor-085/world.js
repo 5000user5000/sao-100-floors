@@ -168,14 +168,14 @@ const hallGlow = new T.Group(); hallGlow.name = 'hall-glow'; hallGlow.visible = 
   const h9 = NODES[8], hh = heightAt(h9.x, h9.y), gt = glowTexture(), gs = [];
   const pool = new T.Mesh(new T.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: gt, color: new T.Color('#bfe8ff').multiplyScalar(0.55), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
   pool.position.set(h9.x, hh + 0.78, -h9.y); pool.renderOrder = 2; hallGlow.add(pool);
-  for (const p of hallCliffs.crystalPts) { const g = new T.PlaneGeometry(8, 8).rotateX(-Math.PI / 2); g.translate(p.x, hh + 0.5, p.z); gs.push(g); }
+  for (const p of hallCliffs.crystalPts) { const g = new T.PlaneGeometry(6, 6).rotateX(-Math.PI / 2); g.translate(p.x, hh + 0.5, p.z); gs.push(g); }
   if (gs.length) { const cg = new T.Mesh(mergeGeometries(gs), new T.MeshBasicMaterial({ map: gt, color: new T.Color('#5fffe0').multiplyScalar(0.4), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); cg.renderOrder = 2; hallGlow.add(cg); }
   const fm = new T.SpriteMaterial({ map: gt, color: '#1d3a40', transparent: true, opacity: 0.5, depthWrite: false });
   for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + 0.3, sp = new T.Sprite(fm); sp.position.set(h9.x + Math.cos(a) * 36, hh + 5, -(h9.y + Math.sin(a) * 36)); sp.scale.set(22, 12, 1); hallGlow.add(sp); }
 }
 // 石廳：水晶柱上的光暈（加色，HDR 色值供泛光抓取）
 {
-  const halo = new T.Points(new T.BufferGeometry().setFromPoints(hallCliffs.crystalPts), new T.PointsMaterial({ size: 6, map: glowTexture(), color: new T.Color(0.5, 1.0, 0.85).multiplyScalar(2.2), transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending }));
+  const halo = new T.Points(new T.BufferGeometry().setFromPoints(hallCliffs.crystalPts), new T.PointsMaterial({ size: 4, map: glowTexture(), color: new T.Color(0.5, 1.0, 0.85).multiplyScalar(2.2), transparent: true, opacity: 0.4, depthWrite: false, blending: T.AdditiveBlending }));
   halo.name = 'hall-crystal-halos'; scene.add(halo); pieces[pieces.length - 2].list.push(halo);
 }
 const mist = buildMist(scene);
