@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title data-text="title">32 層 ｜ 藏風谷・晨市探索機制原型</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../floor-001/interface.css" /><link
+    rel="stylesheet"
+    href="./hud.css"
+  />
+  <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css" /><link
+    rel="stylesheet"
+    href="./style.css"
+  />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
+    <meta name="description" content="SAO 100 Floors 第 32 層「虹瀑群峰與藏風谷」瀏覽器實機世界（層主：@CyberNovaPixelPulse）：巨木山城、霧瀑群峰、幽光深林與地下河湖。免安裝點擊即玩。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-032/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-032/" />
+  <meta property="og:title" content="32 層 ｜ 藏風谷・晨市探索機制原型" />
+  <meta property="og:description" content="SAO 100 Floors 第 32 層「虹瀑群峰與藏風谷」瀏覽器實機世界（層主：@CyberNovaPixelPulse）：巨木山城、霧瀑群峰、幽光深林與地下河湖。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="32 層 ｜ 藏風谷・晨市探索機制原型" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 32 層「虹瀑群峰與藏風谷」瀏覽器實機世界（層主：@CyberNovaPixelPulse）：巨木山城、霧瀑群峰、幽光深林與地下河湖。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"32 層 ｜ 藏風谷・晨市探索機制原型","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-032/","description":"SAO 100 Floors 第 32 層「虹瀑群峰與藏風谷」瀏覽器實機世界（層主：@CyberNovaPixelPulse）：巨木山城、霧瀑群峰、幽光深林與地下河湖。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+<body>
+    <canvas id="view"></canvas>
+    <!-- AI-assisted. A local sunrise and falls emblem, independent of game assets. -->
+    <section id="boot" data-stage="1" aria-labelledby="boot-title">
+      <div class="boot-arrival">
+        <svg class="boot-crest" viewBox="0 0 240 136" fill="none" aria-hidden="true">
+          <g stroke="#87aec2">
+            <path d="M55 89a66 66 0 0 1 130 0M63 87a58 58 0 0 1 114 0" opacity=".6" />
+            <path d="M48 86a73 73 0 0 1 144 0" stroke-dasharray="1 5" />
+            <path d="M28 94h41m102 0h41M5 100h78m74 0h78M36 106h60m48 0h60" />
+          </g>
+          <path d="m120 5 5 10-5 10-5-10zM18 96l4 4-4 4-4-4zm204 0 4 4-4 4-4-4z" fill="#d99b36" />
+          <path d="M91 72a29 29 0 0 1 58 0" stroke="#d99b36" stroke-width="2" />
+          <path d="M120 31v7m-20 0 3 5m37-5-3 5" stroke="#d99b36" />
+          <path d="m51 99 34-32 10 9 17-22 19 21 15-13 43 37z" fill="#d3e7ee" />
+          <path d="m49 99 36-25 14 13 15-28 9 19 11 7 13-15 43 29" fill="#77a4b9" />
+          <path
+            d="m49 99 36-25 14 13 15-28 9 19 11 7 13-15 43 29"
+            stroke="#385f77"
+            stroke-width="2"
+          />
+          <path
+            d="m85 74 14 13-14 12zm29-15 9 19 11 7-10 14h-10zm33 11 43 29h-31z"
+            fill="#426980"
+          />
+          <path d="M101 90h27l-7 27-5 10-7-10z" fill="#f8fcfd" />
+          <path
+            d="m108 94 5 23m3-23v35m7-35-4 19M90 112h14m24 0h22"
+            stroke="#69a6bf"
+            stroke-width="2"
+          />
+        </svg>
+        <div class="boot-floor" data-text="floor">第 32 層</div>
+        <h1 id="boot-title" data-text="floorName">虹瀑群峰與藏風谷</h1>
+        <p class="boot-subtitle" data-text="subtitle">晨市探索機制原型</p>
+        <div class="boot-steps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <p id="boot-stage" data-text="bootModules" role="status" aria-atomic="true">
+          正在載入遊戲模組…
+        </p>
+        <button id="boot-export" data-text="export" type="button" hidden>匯出試玩存檔</button>
+        <button id="boot-retry" data-text="retry" type="button" hidden>重新載入</button>
+      </div>
+    </section>
+    <input hidden id="load-save" data-label="import" type="file" accept=".json,application/json" />
+    <div id="hud-layer" inert>
+      <a href="./mobile/?touch=1" id="open-mobile" style="position:absolute;top:var(--top,16px);right:calc(76px + env(safe-area-inset-right));background:#102531df;color:#fff3cc;padding:12px;border-radius:8px;pointer-events:auto;text-decoration:none;font-size:14px">手機全圖</a>
+      <div id="cursor" hidden></div>
+      <div class="player-hud">
+        <div class="sao-hp-shell">
+          <div class="sao-hp-nameplate">
+            <span class="sao-hp-crest" aria-hidden="true"><span data-icon="seal"></span></span>
+            <span class="sao-hp-name">Aster</span>
+          </div>
+          <div class="sao-hp-gauge-col">
+            <div class="sao-hp-frame">
+              <div class="sao-bar-fill"></div>
+            </div>
+            <div class="sao-hp-subrow">
+              <span class="sao-hp-num">1000 / 1000</span>
+              <span class="sao-hp-lv">LV: 32</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <button
+        id="system"
+        data-action="profile"
+        data-label="openMenu"
+        aria-label="主選單 M"
+        aria-haspopup="dialog"
+      >
+        <span data-icon="menu"></span>
+      </button>
+      <div id="waypoint" hidden>
+        <span data-icon="jump" id="needle"></span><span id="range"></span>
+      </div>
+      <div id="notice" role="status"></div>
+      <div id="guide" data-text="guide"></div>
+      <button id="jump" data-label="jump" aria-label="跳躍"><span data-icon="jump"></span></button>
+      <div id="zone-banner" role="status">
+        <div id="zb-title"></div>
+        <div id="zb-sub" data-text="zoneSafety"></div>
+      </div>
+
+      <button type="button" id="interact-prompt" disabled></button>
+
+      <!-- Bottom-Left Canon SAO Circular Mini-Radar -->
+      <div class="sao-radar-wrap" hidden>
+        <div
+          class="sao-radar"
+          id="sao-radar"
+          role="button"
+          tabindex="0"
+          data-label="openMap"
+          aria-label="開啟地圖"
+          data-action="map"
+        >
+          <svg id="radar-plan" viewBox="0 0 100 100"></svg
+          ><span class="sao-radar-n" data-text="compass">北</span>
+          <span class="radar-player" id="radar-player"></span>
+        </div>
+        <div class="radar-coords" id="coords-text">X 0.0 · Z 0.0</div>
+      </div>
+    </div>
+    <dialog id="window" aria-labelledby="heading"></dialog>
+    <script type="module">
+      if (new URLSearchParams(location.search).get('lang') === 'en') {
+        const labels = await import('./i18n.js').catch(() => null);
+        if (labels) {
+          document.documentElement.lang = 'en';
+          for (const el of document.querySelectorAll('title, #boot [data-text]'))
+            el.textContent = labels.messages[el.dataset.text].name_en;
+        }
+      }
+      const retry = document.getElementById('boot-retry');
+      retry.addEventListener('click', () => location.reload());
+      const query = new URLSearchParams(location.search);
+      const device = await import('./device.js').catch(() => null);
+      const useMap = query.get('touch') === '1' ||
+        (device?.phoneInput() && !query.has('light') && !query.has('dev') &&
+         query.get('touch') !== '0' && query.get('market') !== '1');
+      if (useMap) {
+        location.replace('./mobile/' + location.search + location.hash);
+      } else import('./app.js').catch(async (error) => {
+        document.getElementById('boot').hidden = false;
+        retry.hidden = false;
+        const stage = document.getElementById('boot-stage');
+        // The module graph may fail before the save (and its language) can load.
+        const both = ({ name_zh, name_en }) => name_zh + ' / ' + name_en;
+        stage.textContent = both({
+          name_zh: '無法載入遊戲模組。',
+          name_en: 'Could not load the game modules.',
+        });
+        retry.textContent = both({ name_zh: '重新載入', name_en: 'Reload' });
+        const labels = await import('./i18n.js').catch(() => null);
+        if (labels) stage.textContent = both(labels.messages.moduleError);
+        console.error(error);
+      });
+    </script>
+    <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
+</body>
+</html>

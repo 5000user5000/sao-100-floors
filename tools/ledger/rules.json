@@ -1,0 +1,25 @@
+{
+  "version": "1.1",
+  "windowDays": 90,
+  "utcOffset": 8,
+  "weights": {
+    "共用系统": 10,
+    "可玩楼层": 10,
+    "世界与叙事": 8,
+    "美术与音频": 8,
+    "测试与工具": 8,
+    "站点与文档": 6,
+    "正式评审": 5,
+    "简短评审": 2,
+    "合并维护": 1,
+    "结案维护": 1,
+    "问题报告": 3,
+    "采纳解答": 4,
+    "协作留言": 1
+  },
+  "dailyCaps": { "交付": 30, "评审": 15, "维护": 6, "互助": 6 },
+  "repeatFactors": [1, 0.5, 0.25, 0.125],
+  "commentMin": 40,
+  "excludeAccounts": ["github-actions", "dependabot", "copilot", "claude", "gemini", "chatgpt", "cardinal-git"],
+  "overrides": {}
+}

@@ -1,0 +1,62 @@
+{
+  "$schema": "../sky-preset.schema.json",
+  "id": "floor-068",
+  "floor": 68,
+  "sample": true,
+  "name": {
+    "zh": "（範例）第 68 層・永夜血月",
+    "en": "(sample) Floor 68 · Eternal night, blood moon"
+  },
+  "notes": "Sample. Floor 68's draft refers to this sample in its environment.yaml; the floor keeper decides the final sky. Act VII 'blood-coloured twilight' taken to its end: the dome is locked at midnight and projects a swollen dark-red full moon. The real sky past the rim keeps the tower clock, so at noon the rim shows daylight — the dome is a simulation, never a spell.",
+  "time": {
+    "lock": "midnight"
+  },
+  "dome": {
+    "heightM": 340,
+    "seams": 0.3,
+    "edgeFeatherM": 600
+  },
+  "atmosphere": {
+    "turbidity": 2.0,
+    "exposure": 1.0,
+    "tint": "#f0d8d8",
+    "gradient": {
+      "mix": 0.45,
+      "day": {
+        "zenith": "#2a0d14",
+        "horizon": "#5a1a1c"
+      },
+      "dusk": {
+        "zenith": "#1e070d",
+        "horizon": "#5c1616"
+      },
+      "night": {
+        "zenith": "#1c060b",
+        "horizon": "#511217"
+      }
+    }
+  },
+  "fog": {
+    "color": "#2a0c10",
+    "density": 0.0011,
+    "horizonHaze": 0.7
+  },
+  "clouds": {
+    "coverage": 0.45,
+    "density": 0.9,
+    "speed": 0.6,
+    "altitudeM": 1500,
+    "windDeg": 200,
+    "color": "#a35a5a"
+  },
+  "stars": {
+    "brightness": 0.8,
+    "milkyWay": 0.6
+  },
+  "moon": {
+    "tint": "#ff3a22",
+    "scale": 4.6,
+    "glow": 5.0,
+    "forcePhase": 0.5
+  }
+}

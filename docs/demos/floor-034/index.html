@@ -13,32 +13,57 @@
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }</script>
+  <meta name="description" content="SAO 100 Floors 第 34 層「競獵之森與獸道哨站」瀏覽器實機世界（層主：@jacky013579）：受管制獵場：疏林、獸道草原、溪谷、岩脊與古森邊緣。免安裝點擊即玩。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-034/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-034/" />
+  <meta property="og:title" content="第 34 層・哨站鎮 3D — 競獵之森與獸道哨站" />
+  <meta property="og:description" content="SAO 100 Floors 第 34 層「競獵之森與獸道哨站」瀏覽器實機世界（層主：@jacky013579）：受管制獵場：疏林、獸道草原、溪谷、岩脊與古森邊緣。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="第 34 層・哨站鎮 3D — 競獵之森與獸道哨站" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 34 層「競獵之森與獸道哨站」瀏覽器實機世界（層主：@jacky013579）：受管制獵場：疏林、獸道草原、溪谷、岩脊與古森邊緣。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 34 層・哨站鎮 3D — 競獵之森與獸道哨站","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-034/","description":"SAO 100 Floors 第 34 層「競獵之森與獸道哨站」瀏覽器實機世界（層主：@jacky013579）：受管制獵場：疏林、獸道草原、溪谷、岩脊與古森邊緣。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head>
 <body>
 <canvas id="scene"></canvas>
 
 <div id="start-overlay">
-  <div class="sub">FLOOR 034 // HUNTING GROUNDS OF THE BEAST ROADS</div>
+  <div class="sub overline"><span class="line"></span><span class="diamond"></span><span>FLOOR 034 // HUNTING GROUNDS OF THE BEAST ROADS</span><span class="diamond"></span><span class="line"></span></div>
   <h1>競獵之森與獸道哨站</h1>
   <p class="desc">踏出轉移門，松脂與獸皮的氣味先撞上來。哨站鎮的告示板上只寫一句話：<br>
   <b>獵場不是無主之地，獵得太狠，整層樓會反過來獵你。</b><br>
   找獵場監哈洛・芬恩領你的第一張獵照。</p>
   <button id="link-start-btn" type="button">LINK START</button>
-  <div class="fine">WASD 移動・滑鼠拖曳視角・Shift 疾跑・E 互動・觸控搖桿支援<br>
-  生態狀態機 2D 原型：<a href="./board.html" style="color:#9fc7e8">board.html</a></div>
+  <div class="fine">WASD 移動・滑鼠拖曳視角・Shift 疾跑・E 互動・F 攻擊・Q 切換武器・M 地圖・Esc 選單・觸控搖桿支援<br>
+  生態狀態機 2D 原型：<a href="./board.html">board.html</a></div>
 </div>
 
 <div class="hud" id="hud-topleft" hidden>
-  <div id="player-name"><span id="player-id">PLAYER</span><span class="lv">Lv.48</span></div>
-  <div class="hp-wrap"><div id="hp-bar"></div></div>
-  <div class="hp-num">HP 18450 / 18450</div>
+  <div class="nameplate">
+    <div class="crest" aria-hidden="true"><span>34</span></div>
+    <div class="np-body">
+      <div id="player-name"><span id="player-id">PLAYER</span></div>
+      <div class="hp-wrap"><div id="hp-bar"></div></div>
+      <div class="hp-num"><span>HP 18450 / 18450</span><span class="lv">Lv.48</span></div>
+    </div>
+  </div>
 </div>
 <div class="hud" id="hud-topright" hidden>
-  <div id="clock">08:00</div>
+  <div class="chip" id="clock">08:00</div>
   <div id="route" class="drive">獸王路線：驅趕（drive）</div>
-  <canvas id="minimap" width="264" height="264"></canvas>
+  <div class="chip town" id="zone-state">安全區・圈內</div>
+  <div class="minimap-wrap">
+    <span class="minimap-n" aria-hidden="true">N</span>
+    <canvas id="minimap" width="264" height="264"></canvas>
+  </div>
+  <div class="minimap-legend"><span class="lg-board">◆</span> 告示板　<span class="lg-gate">●</span> 轉移門　<span class="lg-npc">●</span> NPC</div>
 </div>
-<div class="hud" id="objective" hidden><b>主線《獵權與獸道》第一幕</b><br><span id="objective-text">前往獵場告示板，找哈洛・芬恩領取獵照與驅獸哨。</span></div>
+<div id="zone-banner" aria-live="polite"><div id="zb-title"></div><div id="zb-sub"></div></div>
+<div class="hud" id="objective" hidden><div class="obj-label">QUEST</div><b>主線《獵權與獸道》第一幕</b><span id="objective-text">前往獵場告示板，找哈洛・芬恩領取獵照與驅獸哨。</span></div>
 <div class="hud" id="toolbar" hidden>
   <select id="quality" aria-label="畫質">
     <option value="auto">畫質：自動</option>
@@ -48,12 +73,18 @@
   </select>
   <button id="music-btn" type="button">♪ 配樂：開</button>
   <button id="board-btn" type="button">告示板</button>
+  <button id="map-btn" type="button">地圖</button>
+  <button id="menu-btn" type="button">選單</button>
 </div>
 <div class="hud" id="prompt"></div>
 <div class="hud" id="toast"></div>
 <div class="hud" id="status-line"></div>
-<div class="hud" id="controls-help" hidden>WASD 移動・拖曳視角・滾輪縮放<br>Shift 疾跑・E 互動・Esc 關閉面板</div>
+<div class="hud" id="controls-help" hidden>WASD 移動・拖曳視角・滾輪縮放<br>Shift 疾跑・E 互動・M 地圖・Esc 選單</div>
 <div id="joystick"><div id="joystick-knob"></div></div>
+<button id="interact-btn" type="button" hidden>互動</button>
+<button id="attack-btn" type="button" hidden>攻擊</button>
+<button id="weapon-btn" type="button" hidden>武器</button>
+<div id="teleport-flash" aria-hidden="true"></div>
 
 <section class="panel" id="dialog-panel" aria-live="polite">
   <button class="close-x" data-close="dialog-panel" type="button" aria-label="關閉">✕</button>
@@ -76,6 +107,83 @@
   <div id="board-log">調整各區獵壓（加權隻／日）再結算。E 區禁獵鎖定；休獵僅指數 &lt;40 的區可提案、同時最多一區（本板模擬生態效果，不含投票與補償）。</div>
 </section>
 
+<!-- 傳送選單：轉移門互動開啟，SAO 光學清單 -->
+<section class="panel" id="teleport-panel" aria-live="polite">
+  <button class="close-x" data-close="teleport-panel" type="button" aria-label="關閉">✕</button>
+  <h2>轉移門</h2>
+  <div class="role">TELEPORT GATE・第 34 層傳送點</div>
+  <div class="choices" id="teleport-choices"></div>
+</section>
+
+<!-- 全螢幕地圖：Canvas 程序繪製（鎮平面圖／安全區／五區指數／NPC 即時位置） -->
+<section class="overlay-panel" id="map-panel" aria-label="哨站鎮地圖">
+  <div class="map-head">
+    <div><h2>哨站鎮地圖</h2><div class="role">FLOOR 034 MAP・安全區與五獵區</div></div>
+    <button class="close-x" data-close="map-panel" type="button" aria-label="關閉地圖">✕</button>
+  </div>
+  <div class="map-body">
+    <canvas id="world-map" width="920" height="920"></canvas>
+    <aside class="map-side">
+      <div class="side-label">五區族群指數（即時）</div>
+      <div id="map-zones"></div>
+      <div class="side-label">圖例</div>
+      <ul class="map-legend">
+        <li><span class="lg-player">▲</span> 你（箭頭為朝向）</li>
+        <li><span class="lg-npc">●</span> NPC（標名）</li>
+        <li><span class="lg-gate">●</span> 轉移門</li>
+        <li><span class="lg-board">◆</span> 生態告示板</li>
+        <li><span class="lg-exit">◎</span> 獸道出口</li>
+        <li><span class="lg-safe">○</span> 安全區範圍（護欄環）</li>
+      </ul>
+      <p class="map-note">五區色帶依族群 band 著色；指數 &lt;20 為崩落，獸王將轉強攻路線。E 區為禁獵緩衝帶。</p>
+      <p class="map-note">關閉：Esc・✕・再按 M</p>
+    </aside>
+  </div>
+</section>
+
+<!-- 系統選單：SAO 右手下拉意象，四分頁皆接真實遊戲狀態 -->
+<section class="overlay-panel" id="menu-panel" aria-label="系統選單">
+  <div class="menu-head">
+    <div><h2>系統選單</h2><div class="role">MENU・第 34 層</div></div>
+    <button class="close-x" data-close="menu-panel" type="button" aria-label="關閉選單">✕</button>
+  </div>
+  <div class="menu-body">
+    <nav class="menu-tabs" role="tablist" aria-label="選單分頁">
+      <button type="button" role="tab" data-tab="char" class="active">角色</button>
+      <button type="button" role="tab" data-tab="quest">任務</button>
+      <button type="button" role="tab" data-tab="items">道具</button>
+      <button type="button" role="tab" data-tab="settings">設定</button>
+    </nav>
+    <div class="menu-pages">
+      <div class="menu-page active" id="page-char"></div>
+      <div class="menu-page" id="page-quest"></div>
+      <div class="menu-page" id="page-items"></div>
+      <div class="menu-page" id="page-settings">
+        <div class="side-label">畫質</div>
+        <div class="seg" id="quality-seg">
+          <button type="button" data-quality="auto">自動</button>
+          <button type="button" data-quality="high">精細</button>
+          <button type="button" data-quality="medium">均衡</button>
+          <button type="button" data-quality="low">流暢</button>
+        </div>
+        <div class="side-label">配樂</div>
+        <div class="seg"><button type="button" id="menu-music-btn">♪ 配樂：開</button></div>
+        <div class="side-label">操作說明</div>
+        <table class="help-table">
+          <tr><th>移動</th><td>WASD（鏡頭相對）／觸控左下搖桿</td></tr>
+          <tr><th>視角</th><td>滑鼠或手指拖曳畫面・滾輪縮放</td></tr>
+          <tr><th>疾跑</th><td>Shift</td></tr>
+          <tr><th>互動</th><td>E／靠近 NPC 或告示板點右下「對話」按鈕；轉移門旁開傳送選單</td></tr>
+          <tr><th>攻擊</th><td>F／J／右下「攻擊」按鈕；Q 或「武器」按鈕切換武器</td></tr>
+          <tr><th>地圖</th><td>M／工具列「地圖」／點小地圖</td></tr>
+          <tr><th>選單</th><td>Esc／工具列「選單」；↑↓ 切換分頁</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
 <script type="module" src="./main.js"></script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>

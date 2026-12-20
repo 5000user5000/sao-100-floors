@@ -1,0 +1,133 @@
+/* 案場可收手帳，不把對話直接鋪在木工與車道上。 */
+#terrace :is([data-work],#orderHint,#orderBook,#orderKeys)[hidden]{display:none!important}
+#terrace .tools [data-work=list]{color:#ffe3a8}
+#terrace .tools [data-work=list]:enabled:hover{color:#193f49}
+#terrace.onOrder .air :is(.routes,#knock,#walkMessage,[data-walk=design],[data-walk=quay],[data-walk=bazaar],[data-walk=flow],[data-walk=time]){display:none}
+#terrace .air[inert] :is(.angles,.compass,.over,#quiet,#orderHint,#orderKeys,#knock,#walkMessage,.routes,#sills){visibility:hidden;pointer-events:none}
+#terrace.still .air :is(#orderKeys,#orderHint){visibility:hidden;pointer-events:none}
+#terrace.onOrder .air .angles{bottom:var(--gap);left:calc(var(--gap) + 150px);right:auto}
+#terrace.onOrder .air .tools button{min-height:42px}
+#terrace .air #orderKeys{position:absolute;bottom:var(--gap);right:calc(var(--gap) + 57px);align-items:center;gap:7px}
+#terrace:not(.still) #orderKeys:not([hidden]){display:flex}
+#terrace .air #orderKeys button{min-width:60px;border-radius:26px;font-weight:700;letter-spacing:.03em;background:#fffcf0;color:#264b55;line-height:1.28;white-space:nowrap;min-height:48px}
+#terrace .air #orderKeys button[data-work=go]{background:#145972;color:#fffdf0;box-shadow:0 2px 10px #0e2f3c45,inset 0 0 0 3px #145972,inset 0 0 0 4px #e4c082;min-width:118px}
+#terrace .air #orderKeys button:active{transform:translateY(1px);filter:brightness(.92)}
+#terrace .air #orderHint{position:absolute;top:calc(var(--gap) + 76px);left:var(--gap);padding:11px 17px;max-width:min(366px,65vw);border-left:3px solid #e3ba6e;border-radius:3px 16px 16px 3px;background:linear-gradient(110deg,#153949ed,#214555c7);color:#fffefa;line-height:1.48;font-size:15px;pointer-events:none;text-shadow:0 1px 2px #132f3d}
+#orderHint b,#orderHint small{display:block}
+#orderHint b{font-size:13px;letter-spacing:.075em;color:#f7da92}
+#orderHint small{color:#edf7ed;font-size:13px}
+#terrace.onRide .air :is(.angles,.compass,[data-walk=quiet],[data-walk=fold]){display:none}
+#terrace.onRide .air #orderKeys{right:var(--gap)}
+#orderBook{position:absolute;inset:0;background:linear-gradient(0deg,#122c3b7a,#14354908 65%);padding:clamp(10px,2.7vw,36px);display:flex;align-items:end;justify-content:center;z-index:5;overscroll-behavior:contain}
+#orderBook .folio{width:min(100%,610px);border-radius:4px 21px 19px 8px;background:#fffcef;color:#173f4a;box-shadow:0 6px 30px #092a3540;overflow:auto;max-height:100%;padding:16px 28px 21px;border:1px solid #c7b98c;border-left:6px solid #2b7a79;scrollbar-width:thin}
+#orderBook:has(.commissions){justify-content:end;align-items:center}
+#orderBook:has(.commissions) .folio{width:min(100%,425px)}
+#orderBook header{font:600 14px/1.5 system-ui;color:#27716d;margin:0;flex-wrap:nowrap;gap:9px}
+#orderBook h2{font:bold clamp(19px,3.2vw,25px)/1.45 "Noto Serif TC","Microsoft JhengHei",serif;letter-spacing:.06em;color:#1d4956;margin:3px 0 8px;outline:none}
+#orderBook p{margin:8px 0 11px;line-height:1.75;font-size:16px;letter-spacing:.035em;color:#24444b}
+#orderBook small{font-size:13px;line-height:1.59;color:#496566}
+#orderBook .orderReply:not(:empty){border-left:2px solid #be6b28;padding:4px 12px;margin:9px 0;color:#8e431b;line-height:1.55;background:#f8eedc}
+#orderBook footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:12px 0 0}
+#orderBook button{min-height:45px;font-size:15px;line-height:1.42;touch-action:manipulation;border-radius:12px;font-weight:600;letter-spacing:.02em;background:#ebf2eb;border:1px solid #95beb4;color:#1c5358}
+#orderBook header button{background:transparent;border:0;color:#2c6263;min-height:42px;min-width:52px;padding:3px 5px;white-space:nowrap;font-size:14px;text-decoration:underline;text-underline-offset:4px}
+#orderBook footer button:only-child{background:#15576a;color:#fff9e8;border-color:#14596d}
+#terrace [data-work]{-webkit-tap-highlight-color:transparent}
+#orderBook [data-work]:enabled:active{filter:brightness(.9);transform:translateY(1px)}
+#orderBook button:focus-visible{outline:3px solid #bc7b24;outline-offset:2px}
+#orderBook .commissions{display:grid;gap:11px;margin:14px 0}
+#orderBook .commissions button{background:#fffcf1;text-align:left;padding:11px 13px;white-space:normal;font-weight:400;box-shadow:0 2px 0 #b7c9b240}
+#orderBook .commissions span{font-size:13px;display:flex;justify-content:space-between;align-items:center}
+#orderBook .commissions i{font-style:normal;color:#825019}
+#orderBook .commissions b{display:block;margin:3px 0;font-size:18px;letter-spacing:.04em}
+@media(hover:hover){#orderBook button:hover{background:#e3efe8;color:#285a55;border-color:#25746e}}
+@media(max-width:940px){
+  #terrace.onOrder .air .angles{left:calc(var(--gap) + 124px)}
+  #terrace:not(.onOrder) .air .tools:has([data-work=list]:not([hidden])) button{padding:3px 6px;min-width:38px}
+}
+@media(max-height:495px) and (min-width:510px){
+  #terrace .air #orderHint{top:calc(var(--gap) + 57px);max-width:min(267px,39vw);padding:6px 10px;font-size:13px}
+  #terrace .air #orderHint b,#terrace .air #orderHint small{font-size:12px;letter-spacing:.03em}
+  #terrace.onOrder .air .angles{left:calc(var(--gap) + 119px)}
+  #terrace #orderBook{padding:9px 14px;justify-content:flex-end;align-items:center}
+  #orderBook .folio{width:min(418px,57vw);padding:8px 18px 15px;max-height:calc(100dvh - 18px)}
+  #orderBook h2{font-size:19px}
+  #orderBook p{font-size:15px;line-height:1.5}
+  #orderBook footer{display:grid;gap:7px;grid-template-columns:1fr}
+  #orderBook footer button{padding-block:6px}
+}
+@media(max-width:719px) and (min-width:510px){
+  #terrace.onOrder .air #orderKeys{bottom:calc(var(--gap) + 53px);right:var(--gap)}
+  #terrace.onOrder .air #orderKeys button{padding:5px 10px;font-size:14px}
+  #terrace.onOrder .air #orderHint{top:calc(var(--gap) + 62px)}
+}
+@media(max-width:680px) and (min-height:496px),(max-width:509px){
+  #terrace.onOrder .air .angles{left:calc(var(--gap) + 121px);right:var(--gap);bottom:var(--gap)}
+  #terrace.onOrder .air .angles button{min-height:43px;font-size:13px;min-width:0}
+  #terrace.onOrder .air #orderKeys{left:calc(var(--gap) + 123px);bottom:calc(var(--gap) + 60px);right:var(--gap);gap:4px}
+  #terrace .air #orderKeys button{min-height:48px;min-width:48px;padding:5px 9px;font-size:14px}
+  #terrace .air #orderKeys button[data-work=go]{min-width:92px;flex:1}
+  #terrace .air #orderHint{top:calc(var(--gap) + 95px);max-width:calc(100% - 2 * var(--gap));padding:7px 11px;font-size:14px}
+  #terrace #orderBook{padding:11px}
+  #orderBook .folio{padding:12px 15px 16px;max-height:calc(100dvh - 22px)}
+  #orderBook footer{display:grid;grid-template-columns:1fr;gap:7px}
+  #orderBook p{font-size:15px;line-height:1.66}
+  #terrace:not(.onOrder) .air .tools:has([data-work=list]:not([hidden])){max-width:calc(100vw - 73px)}
+  #terrace:not(.onOrder) .air .tools:has([data-work=list]:not([hidden])) button{font-size:12px;min-width:0;flex:1;padding-inline:6px}
+}
+@media(max-width:350px){
+  #terrace:not(.onOrder) .air .tools:has([data-work=list]:not([hidden])) button{padding-inline:4px}
+  #terrace .air #orderKeys button{font-size:13px;padding-inline:6px}
+}
+
+#orderBook[data-page=gauge] .folio{width:min(100%,448px)}
+#orderBook[data-page=gauge] footer{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+#orderBook[data-page=gauge] footer button{padding:6px 3px;min-width:0}
+#orderBook[data-page=gauge] [data-work=measure]{background:#15576a;color:#fff9e8}
+#orderBook[data-page=gauge] button:disabled{background:#eeeadd;color:#807e74;border-color:#ccc9be}
+#orderBook[data-page=gauge] strong{color:#996329;display:block;margin-top:3px}
+@media(max-height:495px) and (min-width:510px){#orderBook[data-page=gauge] .folio{width:min(400px,49vw)}}
+@media(max-height:390px){#orderBook[data-page=gauge] h2{font-size:17px;margin-block:1px}#orderBook[data-page=gauge] p{font-size:14px;margin-block:3px}}
+
+#orderBook[data-page=tool] .folio{width:min(100%,476px);border-left-color:#346a88}
+#orderBook[data-page=tool] footer{display:grid;gap:6px;grid-template-columns:1fr 1fr 1fr}
+#orderBook[data-page=tool] footer button{padding:6px 4px;min-width:0}
+#orderBook[data-page=tool] footer button:disabled{background:#f1ebdd;color:#6a716b;border-color:#ccc9be}
+#orderBook[data-page=tool] [data-work=check]{background:#1a596d;color:#fffcef}
+#orderBook[data-page=tool] p{margin:4px 0 6px}
+#stationReadout{font-size:14px;line-height:1.6;display:block;color:#805024;letter-spacing:.04em}
+@media(max-height:495px) and (min-width:510px){#orderBook[data-page=tool] .folio{width:min(400px,49vw)}}
+@media(max-width:359px),(max-height:390px){
+  #orderBook[data-page=tool] footer{gap:4px}
+  #orderBook[data-page=tool] footer button{font-size:13px;letter-spacing:0}
+  #orderBook[data-page=tool] p,#orderBook[data-page=tool] .orderReply{font-size:14px}
+}
+
+#orderBook .postGesture{position:absolute;inset:0;touch-action:none;cursor:grab}
+#orderBook .postGesture:active{cursor:grabbing}
+#orderBook:has(.postGesture) .folio{position:relative;z-index:1}
+#terrace .air:has(+ #orderBook[data-page=tool]) .rain{opacity:0}
+
+/* 短邊橫握時，同一頁看清三個地點，不讓第三件落在看不見的卷軸底部。 */
+@media(max-height:495px) and (min-width:510px){
+  #terrace #orderBook[data-page=index]{align-items:center;justify-content:center}
+  #terrace #orderBook[data-page=index] .folio{width:min(856px,100%);padding:8px 18px 11px}
+  #orderBook[data-page=index] .commissions{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:9px 0}
+  #orderBook[data-page=index] .commissions button{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:10px}
+  #orderBook[data-page=index] .commissions span{color:#406e62;gap:5px;flex-wrap:wrap}
+  #orderBook[data-page=index] .commissions b{font-size:17px;letter-spacing:.02em}
+  #orderBook[data-page=index] .commissions small{line-height:1.5}
+  #orderBook[data-page=index] p{font-size:14px;margin:3px 0}
+  #orderBook[data-page=index] h2{font-size:19px;line-height:1.3;margin:1px 0}
+  #orderBook[data-page=index] footer{margin:4px 0 0}
+}
+@media(max-height:346px) and (min-width:510px){
+  #orderBook[data-page=index] .commissions{margin:6px 0}
+  #orderBook[data-page=index] .commissions button{padding:7px}
+  #orderBook[data-page=index] .commissions b{font-size:15px}
+}
+@media(min-height:345px) and (max-height:635px) and (max-width:509px){
+  #orderBook[data-page=index] .commissions{gap:7px;margin:6px 0}
+  #orderBook[data-page=index] .commissions button{padding:7px 10px}
+  #orderBook[data-page=index] .commissions b{font-size:16px;margin:1px 0}
+  #orderBook[data-page=index] p{font-size:14px;margin:4px 0}
+}

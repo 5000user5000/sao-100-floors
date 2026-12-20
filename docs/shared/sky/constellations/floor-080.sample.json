@@ -1,0 +1,25 @@
+{
+  "note": "Sample: how Floor 80's constellation draft binds its names to real catalogue stars by HR number. Names and lore belong to Floor 80; other floors may name the same stars differently. The pole star is the exception: its name is shared tower-wide (sky-core.js POLE_STAR), so it is referenced, not named, here. Only the two anchors used to fix the tower transform are bound here; the other constellations will be re-picked from the transformed catalogue.",
+  "floor": 80,
+  "constellations": [
+    {
+      "id": "pole-star",
+      "ref": "POLE_STAR",
+      "stars": [{ "ref": "POLE_STAR" }],
+      "lines": [],
+      "role": "north celestial pole of the tower sky (transform anchor); name shared tower-wide via POLE_STAR"
+    },
+    {
+      "id": "blank-plate",
+      "name": { "zh": "空白名板", "en": "The Blank Plate" },
+      "stars": [
+        { "hr": 8781, "name": "下右鉚" },
+        { "hr": 8775, "name": "上右鉚" },
+        { "hr": 15, "name": "上左鉚" },
+        { "hr": 39, "name": "下左鉚" }
+      ],
+      "lines": [[0, 1], [1, 2], [2, 3], [3, 0]],
+      "role": "culminates due south at ~31° at 21:00 JST on 11-06 (transform anchor); rivet names to be re-assigned by the writer after the mirror"
+    }
+  ]
+}

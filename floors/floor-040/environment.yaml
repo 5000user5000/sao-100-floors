@@ -1,11 +1,11 @@
-# 第 040 層共創試作。v1.0 已接入戶外晴霧雨、風速、光照與聲景。
+# 第 040 層共創試作。v1.0.4 已接入戶外晴霧雨、風速、光照與聲景。
 # 氣壓、溫濕度、晝夜、氣味與觸感仍是設計值。未模擬真實氣象。
 floor: 40
-zone_id: "floor-040-ravine"
-zone_name: "廣場街道、高地草原、鐘丘、湖畔、水道、赤岩隘口、岩橋與溪谷"
+zone_id: "floor-040-jaileum"
+zone_name: "傑伊雷烏姆、寒風荒原、監獄遺跡、岩壁迷宮與迷宮塔"
 human_curator: "@chiaomao666"
 ai_assisted: true
-ai_role: "依第四幕與雙路場景整理環境參數，待人工審校"
+ai_role: "依外傳地景與試玩區配置更新參數"
 
 physics:
   gravity_m_s2: 9.81
@@ -13,20 +13,19 @@ physics:
   air_density_kg_m3: 1.16
   reference: "轉移門廣場的石板面為相對高程零點"
   plaza_to_tower_m: 502
-  meadow_length_m: 400
-  meadow_max_width_m: 212.2
-  bridge_crossing_m: 8
-  creek_crossing_m: -2
+  perimeter_wall_m: 22
+  prison_court_m: [20, 30]
+  prison_wall_m: 12
 
 climate:
   base_temp_c:
-    day: 17.0
-    night: 10.5
+    day: 7.0
+    night: 1.5
   humidity_percent: 78
   wind:
     dominant_direction: "NW"
     speed_m_s_range: [1.5, 6.0]
-    gust_character: "走出轉移門時風從左臉掠過，橋面橫風拉直公會旗，谷底只偶爾有低枝搖動。"
+    gust_character: "風穿過西門鐵閘，出城後在岩壁轉角忽強忽弱。"
   # 每 45 秒抽取下一種天候，機率為抽樣權重。戶外按 T 可手動固定。
   weather_interval_s: 45
   weather_cycle:
@@ -47,27 +46,27 @@ lighting:
   sky_dome_ceiling_height_m: 320
   sunlight_kelvin_noon: 5400
   sunset_kelvin: 3100
-  night_ambient_source: "街燈照到林緣，橋頭以黃銅柱帽反光辨別路界。"
-  steel_castle_visibility: "第四幕目標約 30%。過橋抬頭可見上層底盤桁架，溪谷抬頭可見同一根鋼柱的鉚釘。"
+  night_ambient_source: "牢房窗欄與商店簷下的燈光。"
+  steel_castle_visibility: "迷宮塔頂連接上層底盤。"
 
 sensory_details:
   olfactory_scents:
     - source: "廣場街道排水溝"
       intensity: 0.31
-      note: "潮土味沿石板縫冒出，走近門廊才聞得到烘乾木料的氣味。"
-    - source: "溪岸"
+      note: "潮土味沿石板縫冒出，走近門廊才聞得到鐵閘上機油的氣味。"
+    - source: "岩壁"
       intensity: 0.58
-      note: "踩破的蕨葉混著濕苔。"
+      note: "風裡帶著碎石粉塵與濕苔的味道。"
   tactile_surfaces:
     - material: "廣場石板"
       friction: 0.72
       temperature_feel: "鞋底先抵住粗糙的石縫，跨出轉移門才踩上平滑石面。"
       footstep_feedback: "短促硬響，兩側店面帶來一次反射。"
-    - material: "溪谷濕土"
+    - material: "荒原碎石"
       friction: 0.56
       temperature_feel: "陰涼，腳跟下沉。"
-      footstep_feedback: "踩踏聲鈍，靠水側偶有淺水飛濺。"
+      footstep_feedback: "碎石短促碰撞。"
   soundscape_layers:
-    ambient_bed: "林冠風聲延續到橋面，谷底由流水聲蓋過。"
-    midground_events: ["獸群在水邊停步", "旗繩拍擊金屬扣環"]
-    spatial_acoustics: "橋上聽見遠處的水聲，走到溪岸時流水聲蓋過風聲。"
+    ambient_bed: "城內風聲受高牆阻隔，離開西門後逐漸增強。"
+    midground_events: ["怪物在監房外停步", "旗繩拍擊金屬扣環"]
+    spatial_acoustics: "岩壁轉角與囚室各有不同的回聲。"

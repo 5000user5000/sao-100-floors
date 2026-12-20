@@ -1,0 +1,17 @@
+{
+  "$schema": "../sky-preset.schema.json",
+  "id": "floor-100",
+  "floor": 100,
+  "sample": true,
+  "name": {
+    "zh": "（範例・建議）第 100 層・紅玉宮・真正的蒼穹",
+    "en": "(sample, suggestion) Floor 100 · Ruby Palace under the true sky"
+  },
+  "notes": "Sample and suggestion only. Floor 100 has no floor above, so this proposal suggests it faces the real sky: no projection, no seams, the real sky of the tower clock. What Floor 100's sky actually is (for example the stained-glass vault in lore/STRATA_BIBLE.md Act X) is for Floor 100's co-creation to decide. With no projection area, atmosphere, clouds, stars, sun and the other projection fields would have no effect (the open sky is the tower's), so this sample sets only the floor's fog density; a ruby-gold horizon glow would need a projection area or the floor's own effect.",
+  "dome": {
+    "areas": []
+  },
+  "fog": {
+    "density": 0.00012
+  }
+}

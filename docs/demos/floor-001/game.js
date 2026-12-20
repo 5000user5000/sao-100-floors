@@ -1,7 +1,7 @@
 import { createBudget } from './frame-budget.js?v=1';
 import { mountBar, lessons, readSlot } from './palette.js?v=2';
 import { skillLight } from './skill-light.js?v=2';
-import { chime } from './controls.js?v=2';
+import { chime } from './controls.js?v=3';
 /**
  * SAO 100 Floors — Floor 001 Playable 3D Vertical Slice Engine (Cathedral PBR Edition)
  * Encounter: Illfang the Kobold Lord (Moonlit Gothic Labyrinth Boss Rotunda)
@@ -22,7 +22,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { SaoAudioEngine } from './audio-engine.js?v=2';
+import { SaoAudioEngine } from './audio-engine.js?v=5';
 import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 
 const WEAPONS = {
@@ -1414,7 +1414,7 @@ export class Floor001SliceGame {
   startFight() {
     this.audio.init();
     this.audio.setPhase(1);
-    this.audio.startBgm();
+    this.audio.startBgm({ track: 'boss', fadeInMs: 1200, restart: true });
 
     this.state = 'playing';
     this.inputBuffer=null;
@@ -1424,6 +1424,8 @@ export class Floor001SliceGame {
     this.switchCount = 0;
     this.hitstopTimer = 0;
     this.shakeAmp = 0;
+    this._lastStepHalf = 0;
+    this._lastBossStepHalf = 0;
     this.portalGroup.visible = false;
 
     Object.assign(this.player, {
@@ -1505,14 +1507,14 @@ export class Floor001SliceGame {
       this.player.comboStep = (this.player.comboStep + 1) % 3;
       this.player.hitApplied = false;
       this._faceBoss(this.player);
-      this.audio.playSlash(false);
+      this.audio.playSlash(false, this.player.comboStep);
     } else if (act === 'skill') {
       this.player.action = 'skill';
       this.player.timer = 0.46;
       this.player.hitApplied = false;
       this._faceBoss(this.player);
       this.audio.playSkillCharge();
-      this.audio.playSlash(true);
+      this.audio.playSlash(true, lesson ?? this.player.comboStep);
       if (lesson!==null) {
         this.trailPoints.length=0;
         const [en,zh,,,,color]=lessons[lesson];
@@ -1528,10 +1530,12 @@ export class Floor001SliceGame {
       this.player.timer = 0.38;
       this.player.parryWindow = 0.28;
       this._faceBoss(this.player);
+      this.audio.playParryRaise?.();
     } else if (act === 'dodge') {
       this.player.action = 'dodge';
       this.player.timer = 0.38;
       this.player.invuln = 0.34;
+      this.audio.playDodge?.();
       this._spawnSparks(this.player.x, 0.25, this.player.z, 0xd8bd86, 16, 3.6);
     }
   }
@@ -1664,7 +1668,7 @@ export class Floor001SliceGame {
       this.state = 'victory';
       this.bossRig.root.visible = false;
       this.telegraphRing.material.opacity = 0;
-      this.audio.stopBgm();
+      this.audio.stopBgm({ fadeMs: 1200 });
       this.audio.playPolygonShatter();
       setTimeout(() => this.audio.playVictoryChord(), 380);
       this._spawnPolygonShatter(this.boss.x, this.boss.z);
@@ -1712,7 +1716,7 @@ export class Floor001SliceGame {
 
     if (this.player.hp <= 0) {
       this.state = 'defeat';
-      this.audio.stopBgm();
+      this.audio.stopBgm({ fadeMs: 1200 });
       this.audio.playPolygonShatter();
       this._spawnPolygonShatter(this.player.x, this.player.z);
       this.hud.onDefeat(this.ironman);
@@ -1841,6 +1845,11 @@ export class Floor001SliceGame {
     // Drive Kirito's GPU 9-bone skeletal stride & full-arm sword slash animation!
     if (mag > 0.01 && p.action === 'idle') {
       p.walkPhase = (p.walkPhase || 0) + dt * 11.5;
+      const stepHalf = Math.floor(p.walkPhase / Math.PI);
+      if (stepHalf !== this._lastStepHalf) {
+        this._lastStepHalf = stepHalf;
+        this.audio.playFootstep?.(stepHalf % 2 === 0 ? -0.09 : 0.09);
+      }
     }
     const targetSpd = (mag > 0.01 && p.action === 'idle') ? 0.85 : (p.action === 'dodge' ? 1.0 : 0.0);
     this._pAnimSpeed = (this._pAnimSpeed || 0) + (targetSpd - (this._pAnimSpeed || 0)) * Math.min(1, dt * 12);
@@ -1984,6 +1993,11 @@ export class Floor001SliceGame {
         if (Math.abs(stepWave) < 0.09 && this.shakeAmp < 0.04) {
           this.shakeAmp = 0.05;
         }
+        const bossStepHalf = Math.floor((this.elapsedFight * 5.2) / Math.PI);
+        if (bossStepHalf !== this._lastBossStepHalf) {
+          this._lastBossStepHalf = bossStepHalf;
+          this.audio.playBossStep?.(b.x - this.player.x);
+        }
       }
       this.bossRig.rightArm.rotation.set(Math.sin(this.elapsedFight * 4) * 0.15, 0, 0);
       if (dist < (b.phase === 2 ? 7.2 : 5.8) || b.timer <= 0) {
@@ -2016,6 +2030,7 @@ export class Floor001SliceGame {
         b.hitApplied = true;
         if (b.attackType === 'slam') {
           this._spawnShockwave(b.x, b.z, 0xe13d52, 10.5);
+          this.audio.playBossSlam?.(b.x - this.player.x);
           this.shakeAmp = 0.35;
         }
         const pDist = Math.hypot(this.player.x - b.x, this.player.z - b.z);

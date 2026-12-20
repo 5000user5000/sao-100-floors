@@ -1,0 +1,133 @@
+/* Floor 032 layout for shared interface controls. */
+#hud-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  color: white;
+  transition: opacity 0.25s;
+}
+#hud-layer.visible {
+  opacity: 1;
+}
+.player-hud {
+  position: absolute;
+}
+.sao-hp-shell,
+.sao-hp-nameplate,
+.sao-hp-subrow {
+  display: flex;
+  align-items: center;
+}
+.sao-hp-shell {
+  align-items: flex-start;
+  filter: drop-shadow(0 2px 2px #12263370);
+}
+.sao-hp-nameplate {
+  border: 1px solid #fffb;
+  border-radius: 3px;
+  gap: 7px;
+  padding: 7px 12px;
+}
+.sao-hp-gauge-col {
+  flex: 1;
+  padding-top: 3px;
+}
+.sao-hp-frame {
+  padding: 3px 7px 3px 3px;
+  background: #f3fafbe6;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+.sao-bar-fill {
+  height: 9px;
+  clip-path: inherit;
+}
+.sao-hp-subrow {
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 4px 10px;
+  font: 600 12px var(--font-mono);
+}
+#zone-banner,
+#interact-prompt {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+#zone-banner {
+  background: linear-gradient(90deg, transparent, #172738bd 20% 80%, transparent);
+  border-block: 1px solid #fff9;
+}
+#zb-title {
+  font: 600 25px var(--font-serif);
+  letter-spacing: 0.2em;
+}
+#zb-sub {
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  margin-top: 4px;
+}
+#zone-banner.show,
+#interact-prompt.show {
+  opacity: 1;
+}
+#interact-prompt {
+  background: #fffef3f2;
+  color: #213543;
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  padding: 8px 26px;
+  border: 0;
+  cursor: pointer;
+}
+#interact-prompt.show {
+  pointer-events: auto;
+}
+.sao-radar-wrap {
+  position: absolute;
+  left: 24px;
+  bottom: 28px;
+  text-align: center;
+}
+.sao-radar {
+  position: relative;
+  cursor: pointer;
+  width: 136px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #fffb;
+  background: #152b38a8;
+  box-shadow:
+    0 0 0 4px #182d3544,
+    inset 0 0 24px #10232f80;
+  overflow: hidden;
+}
+.sao-radar-n,
+.radar-player,
+.radar-blip {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.sao-radar-n {
+  top: 8%;
+  left: 50%;
+  font: 700 12px var(--font-mono);
+}
+.radar-blip {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.radar-player {
+  width: 14px;
+  height: 18px;
+  background: white;
+  clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
+}
+.radar-coords {
+  margin-top: 9px;
+  font: 12px var(--font-mono);
+  text-shadow: 0 1px 3px black;
+}

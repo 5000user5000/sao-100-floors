@@ -3,16 +3,16 @@ import * as T from 'three';
 import {actor,height as actorHeight} from './humanoid.js';
 import {beast} from './figures.js';
 import {guardian} from './vault.js';
-import {clamp} from './routes.mjs';
+import {clamp} from './jaileum.mjs';
 
 const $=id=>document.getElementById(id);
 const catalogue=[
  ['PLAYER   /   01',partyNames.player,'單手直劍　·　青綠與金色飾帶',1.72,()=>actor(0)],
  ['PLAYER   /   02',partyNames.ally,'細劍　·　赤銅色飾帶',1.62,()=>actor(1)],
- ['FIELD   /   01','霜鬃岩狼','岩橋　·　雙色頸鬃與長尾',1.83,()=>beast('wolf')],
- ['FIELD   /   02','銅角山豬','溪谷　·　厚肩、獠牙與褐色背棘',1.92,()=>beast('boar')],
- ['LABYRINTH   /   01','巡階石衛','守門廳　·　青色核心',3.8,s=>guardian(s,true)],
- ['BOSS   /   01','鉚鎧巨像','守層王房　·　環形背甲與重拳',6.9,s=>guardian(s,false)]
+ ['FIELD   /   01','狗頭人','監獄遺跡　·　犬首與鐵領',1.83,()=>beast('kobold')],
+ ['FIELD   /   02','史萊姆','監獄長廊　·　軟體怪物',1.92,()=>beast('slime')],
+ ['LABYRINTH   /   01','冷酷的獄吏長','獄吏長關口　·　鐵面具與暗紅護甲',5.1,s=>guardian(s,true)],
+ ['BOSS   /   01','典獄長布拉肯','典獄長王房　·　環形背甲與重拳',6.9,s=>guardian(s,false)]
 ];
 export function gallery(renderer,exit){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,1,.03,90);

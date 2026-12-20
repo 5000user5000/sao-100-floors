@@ -1,0 +1,66 @@
+{
+  "$schema": "../../../shared/sky/sky-preset.schema.json",
+  "id": "floor-056",
+  "floor": 56,
+  "name": {
+    "zh": "第 56 層・帕尼村",
+    "en": "Floor 56 · Pani"
+  },
+  "notes": "Gemini dusk palette #5B5EA6/#E88B8C/#FFBA70, dusk key light #FFBA78 x1.65, hemi zenith #6E74B8 / ground #5E463C x0.85, dusk fog #D99374 near48 far195, night fog #1B2338 near35 far155 (near/far + light values live in js/sky-preset.js overlay); warm canyon rock, lantern strings; day keeps lead-grey backlight warmed toward amber, night keeps lullaby star sky with enlarged moon. Steel underside ~55% visible (Act VI).",
+  "dome": {
+    "heightM": 340,
+    "seams": 0.55
+  },
+  "atmosphere": {
+    "turbidity": 2.6,
+    "rayleigh": 0.85,
+    "exposure": 1.08,
+    "tint": "#f0dfc8",
+    "gradient": {
+      "mix": 0.55,
+      "day": {
+        "zenith": "#55647a",
+        "horizon": "#e6c9a0"
+      },
+      "dusk": {
+        "zenith": "#5b5ea6",
+        "horizon": "#ffba70"
+      },
+      "night": {
+        "zenith": "#050d1c",
+        "horizon": "#2c3550"
+      }
+    }
+  },
+  "fog": {
+    "color": "#d99374",
+    "density": 0.0042,
+    "horizonHaze": 0.8
+  },
+  "clouds": {
+    "coverage": 0.62,
+    "density": 1.05,
+    "speed": 1.5,
+    "altitudeM": 1000,
+    "windDeg": 260,
+    "color": "#e8c9c0"
+  },
+  "weather": {
+    "type": "fog",
+    "intensity": 0.3
+  },
+  "stars": {
+    "brightness": 1.25,
+    "milkyWay": 1.1
+  },
+  "sun": {
+    "tint": "#ffd7a8",
+    "scale": 1.0,
+    "intensity": 1.0
+  },
+  "moon": {
+    "tint": "#dbe8ff",
+    "scale": 1.45,
+    "glow": 1.3
+  }
+}

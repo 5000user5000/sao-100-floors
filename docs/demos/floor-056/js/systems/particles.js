@@ -136,7 +136,7 @@ for(let i=0;i<900;i++){impData.push({life:0,max:1,vx:0,vy:0,vz:0,g:9,drag:1,r:1,
 
 impHead = 0;
 
-kernel.glowSmall = staticGlows(kernel.glowPts,1.9,0xffb968,.5);
+kernel.glowSmall = staticGlows(kernel.glowPts,1.9,0xffb95a,.5);
 
 kernel.glowBig = staticGlows(kernel.bigGlowPts,5.2,0xff9a44,.62);
 
@@ -180,6 +180,6 @@ kernel.fireLights = [];
 
 (kernel.SOFTWARE?[[-32.2,3.4,5.4],[kernel.WELL.x+1,3,kernel.WELL.z]]:
   [[-32.2,3.4,5.4],[-32.2,3.4,-5.4],[kernel.WELL.x+1,3,kernel.WELL.z],[-4,3,-10],[kernel.TREE.x+4,8,kernel.TREE.z+10]]).forEach(p=>{
-  const L=new kernel.THREE.PointLight(0xff9a4a,14,26,1.9);L.position.set(p[0],p[1],p[2]);
+  const L=new kernel.THREE.PointLight(0xff9a4a,14,11,1.6);L.position.set(p[0],p[1],p[2]); // Gemini：燈籠點光 distance11 decay1.6，收斂夜間光斑
   kernel.scene.add(L);kernel.fireLights.push(L)});
 }
