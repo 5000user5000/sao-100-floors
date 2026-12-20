@@ -1,8 +1,8 @@
 // Free walking for the valley (WASD / arrows, Shift to run, + the camera's heading). x is player.metres, z is player.z.
 // The collision and walking-speed rules are the pure functions in render/terrain.js and world-engine.js.
-import {walkSpeed, totalMetres} from './world-engine.js';
+import {walkSpeed} from './world-engine.js';
 
-const RUN = 3;         // Shift
+const RUN = 8;         // Shift. The road is 3 km: at a real 1.4 m/s it is a 36-minute walk, so the sprint is a game speed, not a human one (the boss arena already moves at 6.5).
 const STEP_M = 0.16;   // as floor 041: no single sub-step may be longer than the thinnest obstacle
 
 /** Pure. Move p={x,z} by (dx,dz) metres in sub-steps; X and Z are tested separately so a wall is slid along, not stuck on. */
@@ -10,7 +10,7 @@ export function moveBy(T, spec, p, dx, dz, xMax){
   const dist = Math.hypot(dx, dz), steps = Math.max(1, Math.ceil(dist / STEP_M));
   const vx = dx / steps, vz = dz / steps;
   for (let i = 0; i < steps; i++){
-    const nx = p.x + vx, nz = p.z + vz;
+    const nx = Math.min(p.x + vx, xMax), nz = p.z + vz;   // the last sub-step lands on xMax itself, so a walk to the end really reaches it
     const x0 = p.x, z0 = p.z;   // "moved" means a coordinate really changed: a zero component must not count as a move
     if (nx >= 0 && nx <= xMax && !T.blocked(nx, p.z, spec)) p.x = nx;
     if (!T.blocked(p.x, nz, spec)) p.z = nz;
@@ -28,6 +28,9 @@ function slide(T, spec, p, vx, vz, xMax){
     if (tx >= 0 && tx <= xMax && !T.blocked(tx, tz, spec)){ p.x = tx; p.z = tz; return; }
   }
 }
+
+/** Pure. The avatar rig's 0..1 speed (walk .3 / run .6 / sprint 1) from real metres per second. */
+export const rigSpeed = v => v < 0.1 ? 0 : v < 3 ? 0.3 : v < 7 ? 0.6 : 1;
 
 /** Pure. The nearest unblocked z at this x (a save from before a collision box grew, a wall nudged): stay in the same place, not on the valley road. */
 export function freeNear(T, spec, x, z){
@@ -64,7 +67,7 @@ export function createWalker(G, cam, T){
 
   /** Once per frame, before G.tick, only while the active 3D scene allows free walking. */
   return function walk(dtReal){
-    const spec = G.spec, pl = G.state.player, total = totalMetres(spec);
+    const spec = G.spec, pl = G.state.player, end = T.walkEnd(spec);
     // z is unset (new game, old save) or the logic moved us (truss spider, restart): stand on the road at x
     const onPurpose = placed && placed.x === pl.metres && placed.z === pl.z;
     if (!onPurpose){
@@ -76,12 +79,12 @@ export function createWalker(G, cam, T){
     const keys = mag > 0.05, m = walkMode(keys, wasKeys, pl.moving), auto = m.auto;   // the Go/Stop toggle still walks straight ahead
     pl.moving = m.moving; wasKeys = m.wasKeys;
     const df = auto ? 1 : f, n = Math.hypot(df, s) || 1;
-    // Two clocks: legs run on real time (Shift or the stick's rim = x3); only the Go/Stop auto-walk, a hurry-along tool, runs on the world clock.
+    // Two clocks: legs run on real time (Shift or the stick's rim = x8); only the Go/Stop auto-walk, a hurry-along tool, runs on the world clock.
     const dist = keys ? walkSpeed(pl.lamp) * dtReal * (shift || pad.run ? RUN : 1) * mag : auto ? walkSpeed(pl.lamp) * dtReal * G.state.clock.speed : 0, h = cam.heading;
     const p = {x: pl.metres, z: pl.z};
     if (dist){
       const ux = (df * Math.cos(h) - s * Math.sin(h)) / n, uz = (df * Math.sin(h) + s * Math.cos(h)) / n;
-      moveBy(T, spec, p, ux * dist, uz * dist, total);
+      moveBy(T, spec, p, ux * dist, uz * dist, end);
     }
     const moved = Math.hypot(p.x - pl.metres, p.z - pl.z) > 1e-6;
     pl.metres = p.x; pl.z = p.z; lastX = p.x; if (placed && (p.x !== placed.x || p.z !== placed.z)) placed = null;

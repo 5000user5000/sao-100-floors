@@ -6,7 +6,7 @@
 // The valley's night fog is the point of this floor: nothing here is lit or glows beyond the fog except where a pillar or beam rises above it.
 import {lookAt} from '../daycycle.js';
 import {shadowBand} from '../world-engine.js';
-import {buildSword, tintSword, swordPose, swingPhase, swingHits, SWING_TOTAL, SPIDER_R, DEATH_S} from './sword.js';
+import {swingPhase, swingHits, SWING_TOTAL, SPIDER_R, DEATH_S} from './sword.js';
 import {buildPillars, makePillarMaterial, rng} from './pillars.js';
 import {buildRoadside} from './roadside.js';
 
@@ -93,7 +93,7 @@ export function makeValleyScene3D(){
     }
     /* ---- west end: the 140 m pass, a seven-storey warehouse tower across it with the road tunnelling through the base ---- */
     {
-      const gx = T.valleyLength(spec) + 260 + 25, gd = 50, H = 66, face = gx - gd / 2, rz = T.roadZ(gx);
+      const {gx, gd} = T.towerSite(spec), H = 66, face = gx - gd / 2, rz = T.roadZ(gx);
       let zA = null, zB = null;
       for (let z = -80; z <= 200; z += 2) if (T.valleyHeight(gx, z, spec) < 10){ if (zA === null) zA = z; zB = z; }
       zA = (zA ?? -42) - 2; zB = (zB ?? 98) + 2;
@@ -207,13 +207,16 @@ export function makeValleyScene3D(){
       const view = document.getElementById('view'), mk = css => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;pointer-events:none;display:none;' + css; view.appendChild(d); return d; };
       S.veil = mk('inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(255,247,225,0) 18%,rgba(255,247,225,.92) 100%);opacity:0');
       S.gloom = mk('inset:0;background:radial-gradient(ellipse at 50% 40%,rgba(2,3,6,.55) 10%,rgba(2,3,6,.95) 100%);opacity:0');
-      S.badge = mk('left:50%;bottom:16px;transform:translateX(-50%);padding:5px 14px;border-radius:14px;font-size:13px;background:rgba(10,12,18,.8);border:1px solid rgba(160,200,255,.35);color:#cfe6ff;white-space:nowrap');
-      S.hint = mk('left:50%;bottom:56px;transform:translateX(-50%);max-width:80%;padding:8px 16px;border-radius:14px;font-size:15px;line-height:1.5;text-align:center;background:rgba(10,12,18,.82);border:1px solid rgba(255,200,120,.45);color:#fff3da;transition:opacity .4s');
+      S.badge = mk('left:50%;transform:translateX(-50%);padding:5px 14px;border-radius:14px;font-size:13px;background:rgba(10,12,18,.8);border:1px solid rgba(160,200,255,.35);color:#cfe6ff;white-space:nowrap');
+      S.hint = mk('left:50%;transform:translateX(-50%);max-width:80%;padding:8px 16px;border-radius:14px;font-size:15px;line-height:1.5;text-align:center;background:rgba(10,12,18,.82);border:1px solid rgba(255,200,120,.45);color:#fff3da;transition:opacity .4s');
+      S.badge.classList.add('pill'); S.hint.classList.add('pill');   // index.html gives the three bottom-centre pills one shared slot above the site's backlink
     }
-    /* ---- the sword in your hand: a pivot that copies the camera's rotation, the sword as its child (left click swings it) ---- */
+    /* ---- the swing: left click or F starts the timer that decides the hit; the avatar's own Slash clip (avatar3d.js) is the picture ---- */
     {
-      S.sword = buildSword(THREE); S.pivot = new THREE.Group(); S.pivot.add(S.sword); group.add(S.pivot); S.sw = null;
-      document.getElementById('c').addEventListener('pointerdown', e => { if (S.active && e.button === 0 && !S.sw){ S.sw = {t: 0, hit: false}; G.emit('sword:swing'); } });
+      S.sw = null;
+      const swing = () => { if (S.active && !S.sw){ S.sw = {t: 0, hit: false}; G.emit('sword:swing'); } };
+      document.getElementById('c').addEventListener('pointerdown', e => { if (e.button === 0 && e.pointerType === 'mouse') swing(); });   // a touch on the canvas is camera look, not a cut
+      G.on('key', e => { if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey) swing(); });   // the touch layer's Swing button sends this key
     }
     S.v = {p: new THREE.Vector3(), q: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), d: new THREE.Vector3(), spin: new THREE.Quaternion()};
   }
@@ -231,8 +234,8 @@ export function makeValleyScene3D(){
     const {THREE, G, cam, spec, terrain: T} = ctx, pl = G.state.player, L = lookAt(spec, G.state.clock.tMin), v = S.v;
     const dtSim = dt * G.state.clock.speed;   // world clock: lighting, glare, the spider swarm. Legs and the lantern run on real time (walk3d).
     S.t += dt; const t = S.t;
-    const x = pl.metres, z = pl.z ?? T.roadZ(x), gy = T.surfaceY(x, z, spec), bob = pl.moving ? Math.abs(Math.sin(t * 7)) * 0.045 : 0;
-    cam.pos.set(x, gy + bob, z);
+    const x = pl.metres, z = pl.z ?? T.roadZ(x), gy = T.surfaceY(x, z, spec);
+    cam.pos.set(x, gy, z);
     const h = cam.heading, fx = Math.cos(h), fz = Math.sin(h), rx = -Math.sin(h), rz = Math.cos(h);
     const [sa, sb] = shadowBand(spec), inBand = x >= sa && x <= sb, under = smooth(sa - 40, sa + 40, x) * (1 - smooth(sb - 40, sb + 40, x));
     const noon = L.noon, night = L.phase === 'full_night', dark = pl.lamp === 'dark';
@@ -241,7 +244,8 @@ export function makeValleyScene3D(){
     const col = LAMP_COL[pl.lamp] ?? 0x000000, vis = L.vis, reach = Math.min(vis, 40);
     const flick = pl.lamp === 'coloured' ? 1 + 0.07 * Math.sin(t * 13) + 0.05 * Math.sin(t * 5.3 + 1) : 1;
     const sway = pl.moving ? Math.sin(t * 7) * 0.025 : Math.sin(t * 1.3) * 0.006;
-    const hx = x + fx * 0.55 + rx * 0.3, hz = z + fz * 0.55 + rz * 0.3, hy = gy + 1.05 + bob + sway;
+    const av = G.app3d && G.app3d.avatar, hand = av && av.rig ? av.hand : null;   // the lantern hangs from the avatar's left hand once the body has loaded
+    const hx = hand ? hand.x : x + fx * 0.55 + rx * 0.3, hz = hand ? hand.z : z + fz * 0.55 + rz * 0.3, hy = hand ? hand.y - 0.14 : gy + 1.05 + sway;
     S.lamp.position.set(hx, hy, hz); S.lamp.scale.setScalar(0.75);
     S.light.position.set(hx, hy + 0.3, hz);
     S.light.visible = !dark;
@@ -282,7 +286,9 @@ export function makeValleyScene3D(){
     S.bandMat.opacity = 0.58 * noon;
     S.veil.style.opacity = String(Math.pow(clamp01(pl.glare / spec.glare.max), 1.15));
     S.gloom.style.opacity = String(under * 0.5 * (night ? 0.4 : 1));
-    const msg = inBand && L.phase === 'direct_noon' ? G.t('core.canvas.shadow') : under > 0.6 ? G.t('core.canvas.underBeam') : '';
+    // one pill at a time in the shared slot: the message line beats a one-time hint, which beats the zone label
+    const busy = G.state.msg || (G.state.ext.valley && G.state.ext.valley.hint);
+    const msg = busy ? '' : inBand && L.phase === 'direct_noon' ? G.t('core.canvas.shadow') : under > 0.6 ? G.t('core.canvas.underBeam') : '';
     if (S.badge.textContent !== msg) S.badge.textContent = msg;
     S.badge.style.display = msg ? 'block' : 'none';
 
@@ -335,22 +341,15 @@ export function makeValleyScene3D(){
       for (const l of H.legs){ l.fem.rotation.z = 0.9 + Math.sin(t * 12 * crawl + l.k * 1.7) * 0.25 * crawl + curl; l.tib.rotation.z = -1.9 - curl; }
     } else H.g.visible = false;
 
-    /* the sword: breathes, sways with your walk, and a left click cuts */
+    /* the sword: a left click cuts */
     if (S.sw){
       S.sw.t += dt;
       const ph = swingPhase(S.sw.t);
       if (ph === 'strike' && sp && !(sp.dead > 0) && swingHits(x, z, h, sp.x, sp.z)) sp.dead = DEATH_S;
       if (S.sw.t >= SWING_TOTAL) S.sw = null;
     }
-    const P = swordPose(S.sw ? S.sw.t : null), calm = S.sw ? 0 : 1;
-    const wob = (pl.moving ? Math.sin(t * 7) * 0.012 : Math.sin(t * 1.3) * 0.004) * calm, lift = (pl.moving ? Math.abs(Math.sin(t * 7)) * 0.012 : Math.sin(t * 1.3) * 0.004) * calm;
-    S.pivot.position.set(cam.pos.x, cam.pos.y + cam.eye, cam.pos.z);
-    S.pivot.rotation.set(cam.look.pitch, -Math.PI / 2 - h, 0, 'YXZ');
-    tintSword(S.sword, night ? (dark ? 0.3 : 0.5) : 0.5 + 0.3 * noon, dark ? 0 : 0.6);   // lit by the lantern or the day, never by itself
-    S.sword.position.set(P.x + wob, P.y + lift, P.z); S.sword.rotation.set(P.rx, P.ry, P.rz);
-
     /* one-time hints (picked in features/valley.js) */
-    const hint = ev && ev.hint, txt = hint ? G.t(hint.key) : '';
+    const hint = G.state.msg ? null : ev && ev.hint, txt = hint ? G.t(hint.key) : '';
     if (S.hint.textContent !== txt) S.hint.textContent = txt;
     S.hint.style.display = hint ? 'block' : 'none'; if (hint) S.hint.style.opacity = hint.left < 0.5 ? String(hint.left / 0.5) : '1';
   }

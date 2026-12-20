@@ -412,7 +412,7 @@ export function makeHollowScene3D(){
     const L = lookAt(G.spec, G.state.clock.tMin);
     const y = S.TR.surfaceY(pl.metres, pl.z, spec);
     S.yS = S.yS === null ? y : S.yS + (y - S.yS) * Math.min(1, dt * 14);
-    cam.pos.set(pl.metres, S.yS + (pl.moving ? Math.abs(Math.sin(performance.now() / 160)) * 0.05 : 0), pl.z);
+    cam.pos.set(pl.metres, S.yS, pl.z);
 
     S.glowMat.color.setScalar(1 - 0.65 * L.noon);   // emissive things dim by day
     const col = {coloured: 0xffb44a, white: 0xeef3ff}[pl.lamp]; S.lantern.intensity = col ? 40 : 0; if (col) S.lantern.color.setHex(col);   // the player's own lantern

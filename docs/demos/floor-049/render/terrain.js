@@ -86,6 +86,19 @@ const depthOf = (spec) => spec.depthM ?? DEPTH_M
 /** Length of the road between stone 1 and the last stone: stoneGapM x (stones - 1) = 2800 m for the repo values. */
 export const valleyLength = (spec) => spec.stoneGapM * (spec.stones - 1)
 
+const PASS_GAP = 260 // from the last stone to the pass tower's front face: the valley closes up to it
+const TOWER_D = 50 // the tower's depth along the road
+const TOWER_STOP = 12 // the walkable road ends this far short of the front face
+
+/** The pass tower across the west gate: x of its front face and of its centre, and its depth. The road past the last stone runs up to it. */
+export function towerSite(spec) {
+  const face = valleyLength(spec) + PASS_GAP
+  return { face, gx: face + TOWER_D / 2, gd: TOWER_D }
+}
+
+/** Furthest x anyone can stand on: just short of the tower's front face (the caravans' route ends here too). */
+export const walkEnd = (spec) => towerSite(spec).face - TOWER_STOP
+
 /** Road centre line z: hugs the north wall foot with a slight wobble. */
 export function roadZ(x) {
   return -(FLOOR_N - ROAD_GAP - ROAD_W / 2) + 1.4 * Math.sin(x / 90)
@@ -186,7 +199,7 @@ export function valleyHeight(x, z, spec, detail = true) {
   // East end: cargo ramp climbs to the ridge. West end: the valley narrows to the 140 m gate, then closes.
   h = Math.max(h, depth * smoothstep(0, RAMP_LEN, -x))
   const L = valleyLength(spec)
-  const closed = smoothstep(L + 90, L + 260, x) * smoothstep(GATE_W / 2, GATE_W / 2 + 60, Math.abs(z - GATE_C))
+  const closed = smoothstep(L + 90, towerSite(spec).face, x) * smoothstep(GATE_W / 2, GATE_W / 2 + 60, Math.abs(z - GATE_C))
   return Math.max(h, depth * closed)
 }
 

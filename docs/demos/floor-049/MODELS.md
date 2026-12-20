@@ -1,3 +1,9 @@
+---
+ai_assisted: true
+ai_role: "AI 協助彙整候選模型與授權條件；共用素材庫的既有結論由層主人工核對後標註，未下載任何外部素材"
+human_curator: "@dimon-kee"
+---
+
 # Floor 049 — model shortlist (for the floor keeper to decide; nothing downloaded)
 
 > **SUPERSEDED IN PART, 2026-12-20.** The repo already ships a shared model library at
