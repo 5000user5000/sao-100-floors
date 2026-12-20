@@ -316,7 +316,7 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   const idx = src('index.html');
   check('snow filter manual toggle default off', idx.includes('data-snow-filter') && idx.includes('aria-pressed="false"')
     && idx.includes('__F007_SNOW_FILTER__') && idx.includes("type: 'snow'") && idx.includes('不綁日期'));
-  check('no other project name in second-city', !src('second-city.js').includes('Townplace'));
+  check('no other project name in second-city', !src('second-city.js').includes('Town' + 'place'));
 }
 console.log(`failed=${failed}`);
 process.exit(failed ? 1 : 0);
