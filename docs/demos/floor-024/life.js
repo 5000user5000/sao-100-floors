@@ -3,7 +3,8 @@
 // The shared module is imported only when minigame-flag.js is on, so a repo without docs/shared/minigames sends no request for it.
 import { keys } from './store.js';
 import { minigames as enabled } from './minigame-flag.js';
-import { fishingSpots, fish, ores, talk, pickPrice } from './life-data.js';
+import { fishingSpots, fish, ores, talk, pickPrice, kits } from './life-data.js';
+import { bands } from './folk-lines.js';
 
 export const MG_URL = '../../shared/minigames/';
 export const reach = 2.4;
@@ -84,6 +85,7 @@ export function createLife(ctx) {
     if (game) return close();
     if (!lesson) return false;
     const l = lesson; lesson = null;
+    if (l.replay) return true;
     l.done?.({status:'aborted',lesson:true}); // nothing was played: the owner gives everything back
     return true;
   }
@@ -110,7 +112,9 @@ export function createLife(ctx) {
     if (bag.count('bait') < 1) return say('要先買蟹肉餌（繫舟雜貨店）才能下竿'),true;
     bag.remove('bait',1); // the bait goes with the cast; a snapped line does not give it back
     const at = {zone:spot.zone,hours:hour,weather};
-    play('fishing',{species,zone:spot.zone,hour,weather,bait:true},'釣魚｜'+spot.name,r => {
+    const kit = kits[Math.min(kits.length,fishing.kit)-1];
+    const weighed = species.map(f => (['rare','legendary'].includes(f.rarity) ? {...f,weight:kit.rare} : f));
+    play('fishing',{species:weighed,rod:kit.rod,zone:spot.zone,hour,weather,bait:true},'釣魚｜'+spot.name,r => {
       if ((r.status === 'success' || r.status === 'skipped') && r.item && bag.add(r.item,1)) {
         fishing.caught[r.item] = (fishing.caught[r.item] ?? 0)+1;
         if (r.size) fishing.best[r.item] = Math.max(fishing.best[r.item] ?? 0,r.size);
@@ -146,7 +150,7 @@ export function createLife(ctx) {
     spots() {
       if (!ctx.mg) return [];
       return [
-        ...(fishing.kit < 1 ? [{name:'life:kit',...kitDesk,label:'向澄領取第一套釣具'}] : []),
+        ...(fishing.kit < kits.length ? [{name:'life:kit',...kitDesk,label:fishing.kit < 1 ? '向澄領取第一套釣具' : '向澄換'+kits[fishing.kit].tier+'級釣具（'+kits[fishing.kit].price+' Col）'}] : []),
         ...(!mining.pick ? [{name:'life:pick',...pickDesk,label:'向岱衡買礦鎬（'+pickPrice+' Col）'}] : []),
         ...fishingSpots.filter(s => !s.postBoss || ctx.bossDown?.()).map(s => ({name:'life:fish:'+s.zone,center:[s.x,s.y],reach,label:'釣魚（'+s.name+'）'})),
         ...ores.map(o => ({name:'life:ore:'+o.id,center:[o.x,o.y],reach,label:'採礦：'+o.name+(veinState(o) === 'ready' ? '' : '（'+(veinState(o) === 'spent' ? '今天挖完了' : '還沒鬆開')+'）')}))
@@ -162,9 +166,13 @@ export function createLife(ctx) {
       if (!ctx.mg || game || ctx.busy?.()) return false;
       const [,what,id] = name.split(':');
       if (what === 'kit') {
-        if (fishing.kit >= 1) return false;
-        fishing.kit = 1; put(keys.fishing,fishing); bag.add('f024_gear_01',1); sfx?.play('pickup-common');
-        return say('澄：「港務處留著一套舊釣具，竿子直、線也新換過。蟹肉餌到繫舟雜貨店買。」'),true;
+        const next = kits[fishing.kit];
+        if (!next) return false;
+        if (next.price && !ctx.wallet?.spend(next.price)) return say('Col 不夠，'+next.tier+'級釣具要 '+next.price+' Col'),true;
+        if (fishing.kit >= 1) bag.remove(kits[fishing.kit-1].item,1);
+        fishing.kit = next.tier; put(keys.fishing,fishing); bag.add(next.item,1); sfx?.play('pickup-common');
+        return say(next.tier === 1 ? '澄：「港務處留著一套舊釣具，竿子直、線也新換過。蟹肉餌到繫舟雜貨店買。」'
+          : '澄：「'+next.tier+'級的竿子吃得住急拉，線也比較不容易斷。舊的我收回港務處了。」（不能回售）'),true;
       }
       if (what === 'pick') {
         if (mining.pick) return false;
@@ -183,14 +191,23 @@ export function createLife(ctx) {
       if (hp !== null && lastHp !== null && hp < lastHp-.01) { close(); say('被打斷了'); }
       lastHp = hp;
     },
+    // A teacher repeats the lesson on request; nothing starts after it.
+    teach(who) { if (!talk[who] || game || lesson) return false; lesson = {replay:true,who}; sfx?.play('quest-page'); return true; },
+    // One of the later chat lines of a teacher: the morning or noon line by the hour (folk-lines bands), otherwise the plain one.
+    chat(who, hours) {
+      const lines = talk[who]?.lines.filter(l => l.event === 'chat') ?? [], band = Object.keys(bands).find(k => hours >= bands[k][0] && hours < bands[k][1]);
+      return (lines.find(l => l.time && l.time === band) ?? lines.find(l => l.info))?.text ?? null;
+    },
+    chatLines:who => talk[who]?.lines.filter(l => l.event === 'chat').map(({event:_,...l}) => l) ?? [],
     view() {
       if (!lesson) return null;
       const g = talk[lesson.who];
+      if (lesson.replay) return {title:g.name+'｜再說一次',text:g.lines.filter(l => l.event === 'first').map(l => '「'+l.text+'」').join('\n'),note:'',chart:false,skip:true,next:'',choices:[{label:'知道了',to:'leave'}]};
       return {title:g.name+'｜第一次動手',text:g.lines.filter(l => l.event === 'first').map(l => '「'+l.text+'」').join('\n'),note:'讀完按「開始」才開始計時，只在第一次出現',chart:false,skip:true,next:'',
         choices:[{label:'開始',to:'go',big:true},{label:'先不了',to:'leave'}]};
     },
-    advance:() => (lesson ? go() : false),
-    choose:to => (lesson ? (to === 'go' ? go() : skip()) : false),
+    advance:() => (lesson ? (lesson.replay ? skip() : go()) : false),
+    choose:to => (lesson ? (to === 'go' && !lesson.replay ? go() : skip()) : false),
     skip,
     close
   };

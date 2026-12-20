@@ -839,8 +839,8 @@ export function createPages(canvas, drop) {
       find('#sound').setAttribute('aria-pressed',String(Boolean(state.sound)));
       if (state.dialog) {
         text('#clue',state.dialog.title);
-        { const face = find('#cluePortrait'), src = portraitOf(state.dialog.title);
-          face.hidden = !src; if (src && face.getAttribute('src') !== src) face.src = src; face.onerror = () => { face.hidden = true; }; }
+        { const face = find('#cluePortrait'), src = portraitOf(state.dialog.title,state.dialog.mood);
+          face.hidden = !src; if (src && face.getAttribute('src') !== src) face.src = src; face.onerror = () => { const calm = portraitOf(state.dialog.title); if (face.getAttribute('src') !== calm) face.src = calm; else face.hidden = true; }; }
         text('#clueText',state.dialog.text);
         text('#clueNote',state.dialog.note);
         cards(state.dialog.cards ?? []);

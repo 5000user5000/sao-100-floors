@@ -127,9 +127,10 @@ export function createHerbs(ctx) {
   }
   function menu() {
     if (!open()) return {title:herbalist.name,text:'現在休息中。營業時間 '+clockText(herbalist.hours[0])+' 至 '+clockText(herbalist.hours[1])+'。',note,chart:false,skip:true,next:'',choices:[back]};
-    const mood = hours() < herbalist.morning[1] ? herbalist.lines.morning : buying() ? herbalist.lines.noon : herbalist.lines.night;
+    const chat = games() && ctx.chat?.('herbs_herbalist',hours());
+    const mood = chat ? '「'+chat+'」' : hours() < herbalist.morning[1] ? herbalist.lines.morning : buying() ? herbalist.lines.noon : herbalist.lines.night;
     return {title:herbalist.name+'｜藥草攤',text:wallet$()+'\n'+mood+'\n'+(buying() ? '今日收購額度剩 '+leftBudget()+' Col' : '現在只賣不收')+'\n今日還能代調 '+brewLeft()+' 瓶',note,chart:false,skip:true,next:'',
-      choices:[{label:'買藥草與藥水',to:'buy'},...(buying() ? [{label:'賣藥草',to:'sell'}] : []),{label:'代調藥水',to:'brew'},{label:'配方書',to:'books'},{label:'問藥草在哪裡',to:'ask'},back]};
+      choices:[{label:'買藥草與藥水',to:'buy'},...(buying() ? [{label:'賣藥草',to:'sell'}] : []),{label:'代調藥水',to:'brew'},{label:'配方書',to:'books'},{label:'問藥草在哪裡',to:'ask'},...(games() ? [{label:'請教採藥',to:'teach:herbs_herbalist'},{label:'請教代調',to:'teach:alchemy_herbalist'}] : []),back]};
   }
   function buy() {
     return {title:herbalist.name+'｜買東西',text:wallet$()+'\n每天 06:00 補貨；調成的藥水不能回賣',note,chart:false,skip:true,next:'',
@@ -147,7 +148,7 @@ export function createHerbs(ctx) {
   function brewPage() {
     const at = screen.at === 'tangli';
     return {title:(at ? '藥師棠梨' : herbalist.name)+'｜代調藥水',text:wallet$()+'\n拿藥草來，付手續費，當場調好；今天還能調 '+brewLeft()+' 瓶，和棠梨合計',note,chart:false,skip:true,next:'',
-      choices:[...Object.entries(recipes).map(([id,r]) => ({label:r.name+'　'+brewing.fee(id)+' Col：'+Object.entries(r.herbs).map(([h,n]) => names(h)+'×'+n).join('、')+(brewing.why(id) ? '（'+(reasons[brewing.why(id)] ?? '')+'）' : ''),to:'brew:'+id,icon:product[id]})),at ? back : menuBack]};
+      choices:[...Object.entries(recipes).map(([id,r]) => ({label:r.name+'　'+brewing.fee(id)+' Col：'+Object.entries(r.herbs).map(([h,n]) => names(h)+'×'+n).join('、')+(brewing.why(id) ? '（'+(reasons[brewing.why(id)] ?? '')+'）' : ''),to:'brew:'+id,icon:product[id]})),...(at && games() ? [{label:'請教代調',to:'teach:alchemy_tangli'}] : []),at ? back : menuBack]};
   }
   function ask() {
     return {title:herbalist.name,text:herbalist.lines.way+'\n'+herbalist.lines.mist,note,chart:false,skip:true,next:'',choices:[menuBack]};
@@ -177,6 +178,7 @@ export function createHerbs(ctx) {
       save();
       return true;
     }
+    if (to.startsWith('teach:') && games()) { screen = null; note = ''; return ctx.teach?.(to.slice(6)) ?? false; }
     if (['menu','buy','sell','books','brew','ask'].includes(to)) return to === 'sell' && !buying() ? false : go(to);
     const [verb,id] = to.split(':');
     if (!open() && !(verb === 'brew' && screen.at === 'tangli')) return false;

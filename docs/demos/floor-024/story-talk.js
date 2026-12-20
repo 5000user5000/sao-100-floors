@@ -97,7 +97,7 @@ export function talkStory(ctx, quest) {
     },
     advance:() => owner() ? owner().advance() : director.advance(),
     choose(to) {
-      if (!owner()) return director.choose(to);
+      if (!owner()) return director.playing ? director.choose(to) : (quest.choose?.(to) || director.choose(to));
       const result = owner().choose(to);
       if (result === 'main') director.play(pick('board'));
       else if (result === 'festival') ctx.winter.openPage();
