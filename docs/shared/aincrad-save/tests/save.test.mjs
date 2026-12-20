@@ -1089,3 +1089,21 @@ test('舊版的匯出紀錄沒有 restorable 欄位：當成未知，不取消�
   assert.equal(b.changed_since_export, true);
   assert.equal(await a.read(), raw);
 });
+
+for (const when of ['before load', 'after load']) {
+  test(`明確傳入的舊鍵來源在 openSave 時固定，之後改設定物件不影響（${when}）`, async () => {
+    const source = (h) => { const m = new Map([[LEGACY_KEY, JSON.stringify(createDefault(15, h))]]); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
+    const A = source('A'), B = source('B');
+    const originalB = B.getItem(LEGACY_KEY);
+    const cfg = { floor: 24, adapter: memoryAdapter(), legacy: A, channel: null, storage: null, dev: false };
+    const s = openSave(cfg);
+    try {
+      if (when === 'before load') cfg.legacy = B;
+      assert.equal((await s.load()).doc.player.handle, 'A');
+      if (when === 'after load') cfg.legacy = B;
+      assert.equal((await s.patch((w) => w.setFlag('flag_f024_test', true))).ok, true);
+      assert.equal(B.getItem(LEGACY_KEY), originalB, 'B 一個位元組都沒變');
+      assert.equal(A.getItem(LEGACY_KEY), await s.exportJSON());
+    } finally { s.close(); }
+  });
+}

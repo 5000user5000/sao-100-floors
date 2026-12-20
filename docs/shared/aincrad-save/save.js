@@ -416,10 +416,11 @@ function digest(text) {
 export function openSave(options = {}) {
   const { floor, adapter, handle, channel, mirror = LEGACY_MIRROR, fallback = 'memory', onStorageIssue } = options;
   // 讀全域物件可能丟例外（例如沒有同源權限的頁面）：用 safeGet 包起來；明確傳 null 表示不用
-  // 舊鍵來源：明確傳入（null = 不用舊鍵）；沒傳時每次重新取 globalThis.localStorage，取值丟例外就是「讀取例外」
-  const legacyGiven = options.legacy !== undefined;
-  const legacyStore = () => (legacyGiven ? options.legacy : globalThis.localStorage);
-  const legacy = legacyGiven ? options.legacy : true; // 只用來判斷「有沒有設定舊鍵」
+  // 舊鍵來源：明確傳入的物件在這裡固定下來（null = 不用舊鍵），之後改 options 也不影響這個 session；
+  // 沒傳時每次重新取 globalThis.localStorage，取值丟例外就是「讀取例外」
+  const suppliedLegacy = options.legacy;
+  const legacyStore = () => (suppliedLegacy === undefined ? globalThis.localStorage : suppliedLegacy);
+  const legacy = suppliedLegacy === undefined ? true : suppliedLegacy; // 只用來判斷「有沒有設定舊鍵」
   const storage = options.storage !== undefined ? options.storage : safeGet(() => globalThis.navigator?.storage);
   const indexedDB = options.indexedDB !== undefined ? options.indexedDB : safeGet(() => globalThis.indexedDB);
   const dev = options.dev !== undefined ? options.dev : safeGet(() => devFromURL()) === true;
