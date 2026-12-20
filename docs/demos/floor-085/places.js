@@ -134,7 +134,7 @@ export function buildCave(scene, col, ground) {
   // 石窟入口：岩拱與刻紋石壁、淡色水晶燈
   for (let i = 0; i < 14; i++) {
     const a = r() * 6.28, d = 9 + r() * 6, x = g7.x + Math.cos(a) * d, y = g7.y + Math.sin(a) * d;
-    if (routeDist(x, y) < 8) continue;
+    if (routeDist(x, y) < 8 || globalThis.__f085LowSpec) continue; // budget-by-scene：手機石窟拿掉舊岩塊（由 grotto-gate-kit 取代）
     k.add(G.dodec, '#6f6c66', x, H(x, y) + 1, -y, r(), r(), 0, 3 + r() * 3);
   }
   // 谷道上方的石拱，營造洞窟感
@@ -163,9 +163,11 @@ export function buildCave(scene, col, ground) {
     float floorF = step(0.6, ny) * (1.0 - step(${fl} + 0.3, vW2.y));
     diffuseColor.rgb *= mix(1.0, mix(1.15, 0.42, smoothstep(3.0, 15.0, d)), floorF);
     diffuseColor.rgb *= 1.0 - 0.45 * floorF * smoothstep(17.0, 19.2, d);
-    float pn = texture2D(t_w, vW2.xz / 9.0 + 0.37).r * 0.6 + texture2D(t_w, vW2.xz / 3.7 + 0.11).g * 0.4;
-    float pud = smoothstep(0.5, 0.56, pn) * floorF * smoothstep(5.0, 9.0, d) * (1.0 - smoothstep(17.0, 18.5, d));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.18, 0.24, 0.27), pud * 0.8);
+    float pn = sin(vW2.x * 0.55 + sin(vW2.z * 0.37) * 2.0) * sin(vW2.z * 0.61 + sin(vW2.x * 0.29) * 1.8) + 0.18 * sin(vW2.x * 2.1 + vW2.z * 1.7);
+    float pud = smoothstep(0.78, 0.86, pn) * floorF * smoothstep(3.0, 6.0, d) * (1.0 - smoothstep(16.5, 18.0, d));
+    vec3 V = normalize(cameraPosition - vW2); float gl = pow(1.0 - max(V.y, 0.0), 2.0);
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.32, 0.36, 0.4) + gl * vec3(0.15, 0.18, 0.22), pud);
+    diffuseColor.rgb += pud * (1.0 - smoothstep(0.68, 0.9, pn)) * 0.0;
     float cap = step(0.6, ny) * step(${top} - 0.5, vW2.y);
     diffuseColor.rgb *= mix(mix(0.55, 1.0, step(0.6, ny)), 1.35, cap) * (1.0 - floorF) + floorF;
   } }`); };

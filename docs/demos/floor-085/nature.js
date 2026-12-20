@@ -184,7 +184,7 @@ export function buildLanternFlowers(scene, lowSpec) {
   const geo = merge([stem, bell]);
   // 目標卡 lake-night P0：燈花依疏密分簇（低頻雜訊門檻），簇間留出通往水邊的空隙
   const clump = (x, y) => Math.sin(x * 0.11 + Math.sin(y * 0.07) * 1.6) * Math.cos(y * 0.09 - Math.sin(x * 0.05) * 1.3);
-  const spots = lanternSpots(lowSpec ? 460 : 1100).filter((p) => clump(p.x, p.y) > -0.25).slice(0, lowSpec ? 380 : 900);
+  const spots = lanternSpots(lowSpec ? 300 : 1100).filter((p) => clump(p.x, p.y) > -0.25).slice(0, lowSpec ? 230 : 900);
   // 霧林道路旁的藍花
   const r = rng(77);
   for (let i = 0; i < (lowSpec ? 70 : 140); i++) {

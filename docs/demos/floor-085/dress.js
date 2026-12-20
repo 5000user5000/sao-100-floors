@@ -54,6 +54,7 @@ export async function loadEnv(lowSpec) {
 // 目標卡 street P0：攤位前、整備鋪與旅店門口不長草片
 // 目標卡 bounty R4：魔物出生點一圈短草（world.js 依菇菇位置填入）
 export const GRASS_HOLES = [];
+export const TREE_FERNS = []; // 目標卡 maze R7：迷樹樹腳補蕨叢（草卡系統依區塊生成）
 const STREET_CLEAR = [[-19.5, 24.5, 3.2], [-20.5, 5.5, 3.2], [-25.5, 14, 4], [26.5, 18, 4]];
 
 export function mergeGeos(gs, extra) {
@@ -124,6 +125,12 @@ diffuseColor.rgb *= mix(1.0, mix(0.68, 1.28, smoothstep(0.05, 0.45, ck)), bkt);
   float ck3 = sin(q.x * 0.27 + sin(q.y * 0.15) * 2.2) * sin(q.y * 0.25 + sin(q.x * 0.17) * 2.0) + 0.4 * sin(q.x * 0.71 + q.y * 0.53);
   float lit = smoothstep(0.0, 0.4, ck3);
   diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.62, 0.66, 0.74), vec3(1.14, 1.06, 0.9), lit), min(1.0, stz * 1.3 + mzz)); }
+// target street R7: eaves side darker/cooler, road centre slightly warm
+{ vec2 pp = vec2(q.x, -q.y); vec2 dd = vec2(-200.0, 220.0) / 297.0; float t = dot(pp, dd); float o = abs(pp.x * dd.y - pp.y * dd.x);
+  float zt = smoothstep(14.0, 24.0, t) * (1.0 - smoothstep(110.0, 125.0, t));
+  float eave = smoothstep(7.0, 9.0, o) * (1.0 - smoothstep(17.0, 20.0, o)) * zt;
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.48, 0.62), eave);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(1.06, 1.03, 0.94), (1.0 - smoothstep(3.0, 7.0, o)) * zt); }
 // 霧林道濕泥：泥地權重 × 斑塊雜訊，壓暗並在掠射角加天光反射
 float sht = 1.0 - smoothstep(120.0, 180.0, distance(q, vec2(-200.0, -220.0)));
 float wetN = smoothstep(0.35, 0.7, texture2D(t_grass, q / 29.0 + 0.61).r);
@@ -305,7 +312,7 @@ export class Trees {
       else if (ld < 45) kind = 'tree_oak'; // 原垂柳成片直條狀，改闊葉（對齊夜景目標）
       else if (id !== 'nidrat') kind = (Math.floor(px * 0.13) + Math.floor(py * 0.11)) % 3 === 0 ? 'tree_oak' : 'tree_pine';
       const sc = 0.85 + r() * 0.5;
-      list[kind].push({ x: px, y: py, h: heightAt(px, py) - 0.25, s: sc, sy: sc * sy, ry: r() * 6.283, dark: id === 'shroud' });
+      list[kind].push({ x: px, y: py, h: heightAt(px, py) - 0.25, s: sc, sy: sc * sy, ry: r() * 6.283, dark: id === 'shroud', maze: id === 'maze' });
     }
     this.kinds = [];
     this.total = 0;
@@ -319,6 +326,8 @@ export class Trees {
       this.kinds.push({ arr, near: lv(kind, true), far: lv(`${kind}_card`, false) });
     }
     // 目標卡 shroud P0：霧林樹根接地處壓暗（桌機；合成一個網格）
+    { const mz = Object.values(list).flat().filter((t) => t.maze && routeDist(t.x, t.y) < 40); for (const t of mz) TREE_FERNS.push([t.x, t.y, t.s]);
+      if (!lowSpec && mz.length) scene.add(blobField(mz.map((t) => [t.x, t.y, 4.2 * t.s]), heightAt, 'maze-roots')); }
     if (!lowSpec) { const roots = Object.values(list).flat().filter((t) => t.dark).map((t) => [t.x, t.y, 3.4 * t.s]); if (roots.length) scene.add(blobField(roots, heightAt, 'shroud-roots')); }
     this.last = new T.Vector3(1e9, 0, 0); this.lastDir = new T.Vector3();
     this.frustum = new T.Frustum(); this.pm = new T.Matrix4(); this.sphere = new T.Sphere();
@@ -384,7 +393,11 @@ export class Grass {
 float bk = 1.0 - smoothstep(120.0, 200.0, distance(vGW, vec2(-450.0, -490.0)));
 diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.55) * vec3(1.1, 1.0, 0.72), bk);
 float ck = sin(vGW.x * 0.23 + sin(-vGW.y * 0.11) * 2.3) * sin(-vGW.y * 0.21 + sin(vGW.x * 0.13) * 2.1) + 0.35 * sin(vGW.x * 0.61 - vGW.y * 0.47);
-diffuseColor.rgb *= mix(1.0, mix(0.68, 1.28, smoothstep(0.05, 0.45, ck)), bk);`);
+diffuseColor.rgb *= mix(1.0, mix(0.68, 1.28, smoothstep(0.05, 0.45, ck)), bk);
+// target street R7: eaves-side grass cards share the terrain's cool shade
+{ vec2 pp = vec2(vGW.x, -vGW.y); vec2 dd = vec2(-200.0, 220.0) / 297.0; float t = dot(pp, dd); float o = abs(pp.x * dd.y - pp.y * dd.x);
+  float eave = smoothstep(7.0, 9.0, o) * (1.0 - smoothstep(17.0, 20.0, o)) * smoothstep(14.0, 24.0, t) * (1.0 - smoothstep(110.0, 125.0, t));
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.56, 0.7), eave); }`);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float by; uniform vec3 uCamG; uniform float uRG, uTime; varying vec2 vGW;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
 float gd = distance(transformed.xz, uCamG.xz);
@@ -431,6 +444,19 @@ vGW = transformed.xz;`);
       const g = g0.clone().applyMatrix4(m4.compose(v.set(x, h - 0.04, -y), q.setFromAxisAngle(up, r() * 6.28), s.set(sc, sc * (0.8 + r() * 0.5), sc)));
       const nrm = g.attributes.normal; for (let t = 0; t < nrm.count; t++) nrm.setXYZ(t, 0, 1, 0);
       gs.push(g); bys.push(h - 0.04);
+    }
+    // 目標卡 maze R7：樹腳一圈蕨叢＋短草，遮住樹幹直插地面的接縫
+    for (const [tx, ty, ts] of TREE_FERNS) {
+      if (tx < i * this.CH || tx >= (i + 1) * this.CH || ty < j * this.CH || ty >= (j + 1) * this.CH) continue;
+      const nf = this.lowSpec ? 2 : 5;
+      for (let k = 0; k < nf; k++) {
+        const a0 = (k / nf) * 6.28 + r(), rr = (0.9 + r() * 1.1) * ts, x = tx + Math.cos(a0) * rr, y = ty + Math.sin(a0) * rr;
+        const g0 = this.env.assets[k % 3 ? 'card_fern' : 'card_grass']?.parts.card; if (!g0) continue;
+        const h = heightAt(x, y), sc = 1.0 + r() * 0.6;
+        const g = g0.clone().applyMatrix4(m4.compose(v.set(x, h - 0.04, -y), q.setFromAxisAngle(up, r() * 6.28), s.set(sc, sc, sc)));
+        const nrm = g.attributes.normal; for (let t = 0; t < nrm.count; t++) nrm.setXYZ(t, 0, 1, 0);
+        gs.push(g); bys.push(h - 0.04);
+      }
     }
     let mesh = null;
     if (gs.length) {
