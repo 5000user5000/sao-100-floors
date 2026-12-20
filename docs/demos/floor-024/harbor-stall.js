@@ -5,14 +5,14 @@ export const counter = {x:-430,y:1.81,z:-3.02,width:3.5};
 // Trays: [x, colour of the catch]. The ledger and the inkwell keep the middle of the counter.
 export const trays = [[-431.45,0x9fb3bd],[-430.85,0xc85a48],[-428.75,0x8fa6b4]];
 export const legs = [[-432,-5],[-432,-2.6],[-428,-5],[-428,-2.6]];
-export const netPost = [-428,-2.6];
+export const netPost = [-428,-5]; // the back right post, away from the talking space
 
 export function dressStall(T, scene) {
   const group = new T.Group();
   group.name = 'harbor-stall-dress';
   const wood = new T.MeshStandardMaterial({color:0x6b4a2c,roughness:.85});
-  const fish = new T.MeshStandardMaterial({roughness:.35,metalness:.25});
-  const tray = new T.BoxGeometry(.5,.06,.34);
+  const fish = new T.MeshStandardMaterial({roughness:.3,metalness:.2,emissive:0x2a2a28});
+  const tray = new T.BoxGeometry(.56,.07,.38);
   const body = new T.SphereGeometry(1,8,5);
   const catchMesh = new T.InstancedMesh(body,fish,trays.length*4);
   const at = new T.Object3D(), tint = new T.Color();
@@ -24,7 +24,7 @@ export function dressStall(T, scene) {
     for (let k=0;k<4;k++) {
       at.position.set(x-.15+k*.1,counter.y+.075,counter.z+(k%2 ? .05 : -.05));
       at.rotation.set(0,.5+k*.35,0);
-      at.scale.set(.15,.028,.045);
+      at.scale.set(.17,.034,.052);
       at.updateMatrix();
       catchMesh.setMatrixAt(i*4+k,at.matrix);
       catchMesh.setColorAt(i*4+k,tint.set(colour).offsetHSL(0,0,(k%2)*.06));
@@ -77,6 +77,21 @@ export function dressStall(T, scene) {
   const floats = new T.InstancedMesh(new T.SphereGeometry(.045,6,4),new T.MeshStandardMaterial({color:0xd98a3a,roughness:.6}),3);
   [-.18,0,.18].forEach((dz,i) => { at.position.set(netPost[0]+.2,1.68,netPost[1]+.02+dz); at.rotation.set(0,0,0); at.scale.set(1,1,1); at.updateMatrix(); floats.setMatrixAt(i,at.matrix); });
   group.add(floats);
+  // Morning light of the harbour, local only: a warm soft pool on the boards in front of the stall and a faint shaft
+  // slanting in from the east. Additive quads; the global light and the water stay as they are.
+  const warm = (inner, strength) => new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+    polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,
+    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec2 vUv;void main(){${inner}gl_FragColor=vec4(vec3(.42,.27,.11)*a*${strength},1.);}`});
+  const glow = new T.Mesh(new T.PlaneGeometry(9,6).rotateX(-Math.PI/2),warm('float a=1.-smoothstep(.15,1.,length((vUv-.5)*2.));',.55));
+  glow.position.set(-427.5,.813,-.8);
+  glow.name = 'morning-pool';
+  group.add(glow);
+  const shaft = new T.Mesh(new T.PlaneGeometry(2.2,5.5),warm('float a=(1.-smoothstep(.2,1.,abs(vUv.x-.5)*2.))*smoothstep(0.,.5,vUv.y)*(1.-smoothstep(.75,1.,vUv.y));',.22));
+  shaft.position.set(-426.2,3.2,-1.4);
+  shaft.rotation.set(0,-.9,.5);
+  shaft.name = 'morning-shaft';
+  group.add(shaft);
   scene.add(group);
   return group;
 }

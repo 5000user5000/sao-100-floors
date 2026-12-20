@@ -149,6 +149,13 @@ export function groundMaterial(T,kind,isle) {
       float stone=gHash(floor(tile))-.5;
       base*=1.+stone*.29*lod+.13*(n-.5)+.13*grit;
       base=mix(base,base*.28,joint);
+      ${kind==='quay' ? `
+        // Under the stall the boards and their seams sink into shade.
+        vec2 stall=abs(p-vec2(-430.,-3.7));
+        float under=1.-smoothstep(0.,.5,max(stall.x-2.6,stall.y-1.6));
+        base*=1.-.25*under;
+        base=mix(base,base*.12,joint*under);
+      ` : ''}
       ${kind==='isle' ? `
         // The last boards of the walkway lie on the bank.
         vec2 bank=p-${point(isle.center)};
