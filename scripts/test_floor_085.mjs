@@ -116,7 +116,7 @@ await test('第二階段模型齊全：建築 8 種、魔物 3 種、Boss，各�
   for (const f of need) {
     const hi = glbJson(join(DIR, 'models', `${f}.glb`)), lo = glbJson(join(DIR, 'models', `${f}_low.glb`));
     assert.ok(tris(lo) <= tris(hi), f);
-    assert.ok(tris(hi) < 16000, `${f} ${tris(hi)}`);
+    assert.ok(tris(hi) < (f === "boss_trihead" ? 22000 : 16000), `${f} ${tris(hi)}`); // Boss 第二輪模型核准 fine ≤22k
     assert.ok(!(hi.extensionsUsed || []).some((e) => /draco|meshopt|basisu/i.test(e)), `${f} needs a decoder`);
   }
 });
@@ -498,5 +498,10 @@ await test('生活技能：資料對應共用小遊戲、每區有魚有藥、�
   assert.deepEqual(missingFor(LIFE_DATA.alchemy[0], { count: () => 0 }), LIFE_DATA.alchemy[0].order);
   assert.equal(gameHour(true), 22); assert.ok(['clear', 'fog', 'rain'].includes(weatherAt(0)));
   assert.equal(await loadMinigames('./no-such-dir/'), null);
+});
+await test('Boss 第二輪模型：封印角與水脈材質都在（右頭斷時藏角、水脈脈動）', () => {
+  for (const suf of ['', '_low']) { const j = glbJson(join(DIR, 'models', `boss_trihead${suf}.glb`));
+    assert.ok(j.nodes.some((n) => n.name === 'SealHornRightMesh'), 'horn' + suf); assert.ok(j.materials.some((m) => m.name === 'TriheadVeinGlow'), 'vein' + suf); }
+  const src = readFileSync(join(DIR, 'models.js'), 'utf8'); assert.match(src, /SealHornRightMesh/); assert.match(src, /1\.7 \+ 0\.5 \* Math\.sin/);
 });
 console.log(`# ${n} tests passed`);

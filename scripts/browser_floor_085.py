@@ -202,7 +202,7 @@ def main():
         lt = page.evaluate("""(async () => { const f = __f085, raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
           const foe = f.foes.list.find((q) => q.st !== 'dead'); const orig = Math.random; Math.random = () => 0.01;
           const before = f.sfx.count; f.place(foe.x + 6, foe.y, 0); await raf(); f.fight.killFoe(foe); Math.random = orig;
-          const onGround = f.loot.items.length, vis = f.loot.mesh.visible; await new Promise((r) => setTimeout(r, 700));
+          const onGround = f.loot.items.length; await raf(); const vis = f.loot.mesh.visible; await new Promise((r) => setTimeout(r, 700));
           for (const it of [...f.loot.items]) { f.place(it.x, it.y, 0); await raf(); }
           return { onGround, vis, left: f.loot.items.length, bag: f.bag.list().length, sfx: f.sfx.count - before, kind: foe.kind }; })()""")
         assert lt["onGround"] >= 3 and lt["vis"] and lt["left"] == 0 and lt["bag"] >= 3 and lt["sfx"] >= 3, f"loot {lt}"
