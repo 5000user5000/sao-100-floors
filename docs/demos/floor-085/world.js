@@ -8,7 +8,7 @@ import { Life } from './life.js';
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL, LAKE, signedDist } from './data.js';
 import { CAVE_BOX, buildTerrain, buildRoute, buildMist, buildLanternFlowers } from './nature.js';
-import { loadEnv, terrainMaterial, worldMaterial, addCameraCut, cutUniforms, Trees, Grass, buildProps, buildTunnel, buildWater, LampLights } from './dress.js';
+import { loadEnv, terrainMaterial, worldMaterial, addCameraCut, cutUniforms, Trees, Grass, buildProps, buildTunnel, buildWater, LampLights, mergeGeos } from './dress.js';
 import { glowTexture } from './kit.js';
 import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, buildBountyDress, buildGrottoFerns, buildPassageDress, buildGodRays, buildPass12Dress } from './set-pieces.js';
 import { buildTown, buildZones, buildCave } from './places.js';
@@ -127,6 +127,25 @@ pieces.push({ at: [NODES[8].x, NODES[8].y], r: lowSpec ? 90 : 200, list: [...hal
 const rays = buildGodRays(scene);
 // 門、側件等小零件不投影：省下陰影貼圖的繪製呼叫
 for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh) { o.castShadow = !lowSpec && !/Door|Side|Window|Sign/.test(o.name); o.receiveShadow = true; } });
+// 村舍合併（桌機；手機保留逐棟距離剔除以壓三角面）：同材質的房舍零件烘進世界座標合成一個網格（12 棟房原本各自數個繪製呼叫）
+{
+  const town = lowSpec ? [] : blds.placed.filter((b) => /^(house-a|house-b|ab|shop|inn|stele|gate)$/.test(b.kind)), by = new Map();
+  scene.updateMatrixWorld(true);
+  for (const b of town) b.g.traverse((o) => {
+    if (!o.isMesh || !o.visible || Array.isArray(o.material) || o.isSkinnedMesh || /Portal|Crystal/.test(o.name) || o.material.transparent) return;
+    const names = Object.keys(o.geometry.attributes).filter((k) => !['position', 'normal', 'uv'].includes(k));
+    if (names.length || o.morphTargetInfluences) return;
+    const k = o.material.uuid + (o.castShadow ? 's' : '');
+    if (!by.has(k)) by.set(k, { mat: o.material, cast: o.castShadow, gs: [], src: [] });
+    const e = by.get(k); e.gs.push(o.geometry.clone().applyMatrix4(o.matrixWorld)); e.src.push(o);
+  });
+  for (const e of by.values()) {
+    if (e.src.length < 2) continue;
+    for (const o of e.src) o.visible = false, o.userData.merged = true;
+    const m = new T.Mesh(mergeGeos(e.gs), e.mat); m.castShadow = e.cast; m.receiveShadow = true; m.name = 'town-merged'; m.matrixAutoUpdate = false; scene.add(m);
+  }
+  for (const b of town) b.merged = true;
+}
 // 石廳：水晶柱上的光暈（加色，HDR 色值供泛光抓取）
 {
   const halo = new T.Points(new T.BufferGeometry().setFromPoints(hallCliffs.crystalPts), new T.PointsMaterial({ size: 6, map: glowTexture(), color: new T.Color(0.5, 1.0, 0.85).multiplyScalar(2.2), transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending }));
@@ -472,7 +491,7 @@ function frame() {
   flies.visible = state.night && Math.hypot(state.x - NODES[4].x, state.y - NODES[4].y) < 220; flies.material.userData.t.value = t; flowers.reflect.material.userData.t.value = t;
   // 森林分塊與石窟細網格距離剔除
   { const pc = terrain.children[0]; pc.geometry.boundingSphere || pc.geometry.computeBoundingSphere(); const bs = pc.geometry.boundingSphere; pc.visible = bs.center.distanceTo(camera.position) - bs.radius < scene.fog.far; }
-  for (const b of blds.placed) b.g.visible = Math.hypot(b.x - camera.position.x, -b.y - camera.position.z) < scene.fog.far + 15;
+  for (const b of blds.placed) if (!b.merged) b.g.visible = Math.hypot(b.x - camera.position.x, -b.y - camera.position.z) < scene.fog.far + 15;
   trees.update(camera, scene.fog.far);
   // 霧團逐一繪製（每團一次呼叫）：只畫 180 公尺內，城鎮街景不再算到霧林道的 40 多團
   // 目標卡 shroud P0：近處霧團（22 公尺內）不擋樹人與玩家

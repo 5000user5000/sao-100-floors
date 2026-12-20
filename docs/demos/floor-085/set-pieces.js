@@ -2,6 +2,7 @@
 // 依 art-target 各板的 P0／P1 清單；共用 dress.js 的環境套件與材質。
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ROUTE, heightAt, rng, routeDist, nearestNode, caveDist } from './data.js';
+import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
 import { Instancer, nearSpot, mergeGeos, worldMaterial, addCameraCut } from './dress.js';
 import { Kit, G, glowTexture } from './kit.js';
 
@@ -58,12 +59,19 @@ export function buildPlazaDress(scene, env, lowSpec) {
   const side = new T.MeshLambertMaterial({ map: band });
   const top = worldMaterial(env.ground.flagstone, 2.6, '#fff4e2');
   const tiers = new T.Group(); tiers.name = 'plaza';
+  // 三層台階合成一個網格兩個材質群組（側面雕紋以 UV 拉長取代各自的貼圖 repeat；底蓋看不到，捨去）
+  const tg = [];
   for (const [r, topH, h] of [[23.5, 0.72, 0.6], [16, 0.84, 0.3], [9.5, 0.96, 0.3]]) {
-    const t = band.clone(); t.wrapS = T.RepeatWrapping; t.repeat.set(Math.round((2 * Math.PI * r) / (h > 0.4 ? 3 : 1.6)), 1); t.needsUpdate = true;
-    const sm = side.clone(); sm.map = t;
-    const m = new T.Mesh(new T.CylinderGeometry(r, r + 0.15, h, lowSpec ? 48 : 72), [sm, top, top]);
-    m.position.y = topH - h / 2; m.receiveShadow = true; tiers.add(m);
+    const g = new T.CylinderGeometry(r, r + 0.15, h, lowSpec ? 48 : 72).toNonIndexed(), rep = Math.round((2 * Math.PI * r) / (h > 0.4 ? 3 : 1.6));
+    const [gs, gt] = g.groups, uv = g.attributes.uv;
+    for (let i = gs.start; i < gs.start + gs.count; i++) uv.setX(i, uv.getX(i) * rep);
+    const keep = (gr) => { const o = new T.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) { const a = g.attributes[k]; o.setAttribute(k, new T.BufferAttribute(a.array.slice(gr.start * a.itemSize, (gr.start + gr.count) * a.itemSize), a.itemSize)); } o.translate(0, topH - h / 2, 0); return o; };
+    tg.push([keep(gs), keep(gt)]);
   }
+  const sideG = mergeGeometries(tg.map((x) => x[0])), topG = mergeGeometries(tg.map((x) => x[1]));
+  const all = mergeGeometries([sideG, topG], true);
+  band.wrapS = T.RepeatWrapping; band.needsUpdate = true;
+  const tm = new T.Mesh(all, [side, top]); tm.receiveShadow = true; tiers.add(tm);
   // 各階頂緣壓頂石（外挑、較亮）與牆腳暗線，讓雕紋牆面有厚度
   const lipK = new Kit();
   for (const [r, topH, h] of [[23.5, 0.72, 0.6], [16, 0.84, 0.3], [9.5, 0.96, 0.3]]) {
