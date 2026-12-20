@@ -61,7 +61,7 @@ const nearWeather = createNearWeather({
 
 [#305 定案](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7880816217)把「減少動態效果」訂為全畫面的無障礙開關，近景雨雪也在範圍內。各模組和樓層各自負責哪些效果，見[共用天空 README](../sky/README.md) 的「跟共用選單的「減少動態效果」連動」。
 
-樓層把它做成獨立開關時，傳 `setOptions({ reduceMotion: true })` 或 `false`，玩家自己的選擇優先；傳 `'auto'` 回到自動。
+樓層把它做成獨立開關時，傳 `setOptions({ reduceMotion: true })` 或 `false`；傳 `'auto'` 回到自動。全畫面的「減少動態效果」開著時，不要把先前儲存的單項關閉值套回模組；關掉全畫面開關後，才恢復玩家原本的選擇。
 
 ## 畫質
 

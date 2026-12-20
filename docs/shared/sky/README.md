@@ -14,7 +14,7 @@
 > - **雨雪**：天空自己的雨雪（preset 的 `weather`）落下和飄動的速度降到 0.3 倍。
 > - **畫面抖色**（dither）：改成靜止的圖樣，不再逐幀變化。
 >
-> 以上就是它做的全部事情。雲跟著風飄、極光整體飄動屬於緩慢的移動，沒有改。[#305 定案](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7880816217)要求「減少動態效果」開著時，畫面每秒的亮度閃動不超過 3 次（見下方「跟共用選單的「減少動態效果」連動」）。在 sky-lab 實測（headless Chrome、1280×720、high 畫質，每 1/30 秒一幀錄 10 秒，畫面切成 4×4 格計算相對亮度）：第 88 層範例在雙子座流星雨期間的深夜（極光速度開到最大 10、流星預覽 ×20），以及第 55 層範例的白天大雪（`intensity: 1`），一般閃光（WCAG 2.x 的定義：亮度一升一降相差 0.1 以上，較暗的一邊低於 0.8）每秒都是 0 次；相鄰兩幀任一格的亮度最多差 0.003。夜空本身很暗（平均相對亮度約 0.01～0.02），本來就達不到閃光的門檻。這個量測不包含樓層自己的泛光和特效，也沒有檢查紅色閃光。
+> 以上就是它做的全部事情。雲跟著風飄、極光整體飄動屬於緩慢的移動，沒有改。[#305 定案](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7880816217)要求「減少動態效果」開著時，全畫面每秒的亮度閃動不超過 3 次（見下方「跟共用選單的「減少動態效果」連動」）。為了檢查共用天空，我們在 sky-lab 固定鏡頭，每 1/30 秒擷取一幀，每段 300 幀：這次抽測的 4×4 分格平均相對亮度，沒有出現達到門檻的成對明暗變化。分格平均會稀釋小範圍的變化；結果也不涵蓋紅色閃光、樓層的後處理、鏡頭前天氣、選單或技能等其他圖層。樓層接入後，仍要驗證玩家看到的合成畫面。
 >
 > 共用天空本身**沒有閃電**。樓層自己做的閃電、爆炸、閃光等效果，也請一起接到同一個開關。設定方式見下方「玩家顯示設定」。
 
@@ -160,15 +160,24 @@ sky.comfort;                   // 目前的設定 { twinkle, reduceFlicker, redu
 | 泛光（bloom）、閃電、爆炸、技能閃光 | **樓層** | 樓層自己接同一個開關，例如調低或關掉泛光；閃光類效果每秒不超過 3 次 |
 
 ```js
-// 樓層的設定頁（照 aincrad-ui README 的接法）：收到 toggle-quiet 時
-prefs.quiet = !prefs.quiet;
-document.body.classList.toggle('still', prefs.quiet || matchMedia('(prefers-reduced-motion: reduce)').matches);
-syncSettings(dialog, prefs);
-// 天空和鏡頭前天氣不用另外呼叫：兩者預設 'auto'，會跟著 <body class="still">
-// 樓層自己的泛光、閃光等效果，在這裡一起切換
+// 樓層的設定頁（照 aincrad-ui README 的接法）：啟動時和每次切換都呼叫同一個同步函式
+function syncQuiet() {
+  document.body.classList.toggle('still', Boolean(prefs.quiet));
+  syncSettings(dialog, prefs);
+  // 天空和鏡頭前天氣不用另外呼叫：兩者預設 'auto'，自己會跟著系統設定和 <body class="still">
+}
+
+syncQuiet();                 // 啟動時（讀完存檔之後）
+
+function onToggleQuiet() {   // 收到 toggle-quiet 時
+  prefs.quiet = !prefs.quiet;
+  syncQuiet();
+}
 ```
 
-- 想把「減少閃爍」做成另一個獨立開關的樓層，呼叫 `sky.setReduceFlicker(true)` 或 `false`（鏡頭前天氣是 `setOptions({ reduceMotion: true })` 或 `false`），玩家自己的選擇優先；傳 `'auto'` 回到自動。
+- `still` 只寫玩家在選單裡的選擇。不要在按鈕的回呼裡把當下的系統設定一起寫進去：系統設定之後關掉時，class 不會跟著拿掉。天空和鏡頭前天氣本來就會自己跟著系統設定。
+- 樓層自己的泛光或遊戲 UI 也需要「實際是否開著」時，在同步函式裡算 `prefs.quiet || matchMedia('(prefers-reduced-motion: reduce)').matches`，啟動、選單切換和系統設定的 `change` 事件都重算一次，卸載時解除監聽。要把兩者合起來寫進 `still` 的樓層也一樣。
+- 想把「減少閃爍」做成另一個獨立開關的樓層，呼叫 `sky.setReduceFlicker(true)` 或 `false`（鏡頭前天氣是 `setOptions({ reduceMotion: true })` 或 `false`）；傳 `'auto'` 回到自動。全畫面的「減少動態效果」開著時，不要把先前儲存的單項關閉值套回模組；關掉全畫面開關後，才恢復玩家原本的選擇。
 - 建立天空時傳 `reduceFlicker: false`，自動跟隨就會關掉。存檔裡還沒有玩家的選擇時，請傳 `'auto'` 或乾脆不傳。
 - `sky.comfort.reduceFlicker` 是目前實際的狀態，`sky.comfort.reduceFlickerAuto` 表示是否在自動跟隨；鏡頭前天氣看 `getState().reduceMotion`。
 - 在 sky-lab 的「顯示與舒適度」面板可以試：「減少閃爍」選「自動」，再勾「模擬共用選單的『減少動態效果』」。
@@ -477,13 +486,13 @@ const visible = pole.el > edgeEl;                              // false：從懸
 
 [#305 定案](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7880816217)（2026-12-20，方案 B：公開聲明＋四條護欄）：劇情或樓層可以有條件地改變**這位玩家畫面上**共用天空的時刻和天氣，例如一段劇情暫時切到黃昏或雨天，或整層常駐永夜，避免「頭頂黑夜、遠處大白天」。這是畫面呈現的選項，不代表塔外真的變了，也不改變世界觀。不需要人工核可，只要守住下面四條規則。
 
-> **目前還沒有這個功能。** 這個版本的外緣天空一律照塔鐘，樓層能改的只有天幕（`time.lock`、`time.offsetHours`）。覆寫的介面會在之後的 PR 加上；在那之前，請不要用其他方式改共用天空。下面是之後的介面要守住的規則，樓層可以先照著規劃。
+> **目前還沒有覆寫外緣天空的介面。** 外緣天空的時刻一律照塔鐘；既有的天幕時刻（`time.lock`、`time.offsetHours`）和樓層自己的霧、天氣設定照常有效。覆寫的介面會在之後的 PR 加上；在那之前，請不要用其他方式改共用天空。下面是之後的介面要守住的規則，樓層可以先照著規劃。
 
 1. **塔鐘不能改**：覆寫只改這位玩家看到的畫面。JST 塔鐘、任務、存檔和跨層同步一律照塔鐘（`AincradClock`）。
 2. **優先序**（左邊蓋過右邊）：玩家的「減少動態效果」（`prefs.quiet`）＞ 全塔事件（日食、月食）＞ 劇情暫時覆寫 ＞ 樓層常駐覆寫 ＞ 塔鐘。
    - 覆寫不能把「減少動態效果」關掉的效果打開。
    - 全塔事件進行時，覆寫不能把事件蓋掉。
-   - 劇情的暫時覆寫在劇情結束時一定要交還；交還後回到樓層的常駐覆寫，沒有就回到塔鐘。
+   - 劇情的暫時覆寫在劇情結束時一定要撤掉，再依仍然有效的優先序決定畫面；沒有全塔事件時，回到樓層的常駐覆寫或塔鐘。
 3. **畫面不是塔鐘時刻時，不畫全塔同步的流星**：流星照塔鐘全塔同步，畫面改了時刻就先不畫，避免提前看到同一顆流星，或看到兩次。
 4. **公開寫明**：樓層的常駐覆寫寫在這一層的 sky preset 裡，並在樓層的 README 用一兩句話說明視覺上的理由。
 
