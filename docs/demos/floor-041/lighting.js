@@ -1,6 +1,6 @@
 // One geometry pass, a quarter-size light buffer and a depth-aware composite.
 // Work in linear light. Only the final canvas pass applies display encoding.
-export function coastLight(T, renderer, cam, twilight, preview = false) {
+export function coastLight(T, renderer, cam, twilight, preview = false, afternoon = false) {
   const hdr = preview && renderer.extensions.has('EXT_color_buffer_float')
   const type = hdr ? T.HalfFloatType : T.UnsignedByteType
   const gl = renderer.getContext()
@@ -16,7 +16,7 @@ export function coastLight(T, renderer, cam, twilight, preview = false) {
   const vertexShader = 'varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}'
   function pass(fragmentShader, uniforms) {
     const mat = new T.ShaderMaterial({
-      defines: hdr ? { QUAY_HDR: 1 } : {},
+      defines: { ...(hdr ? { QUAY_HDR: 1 } : {}), AFTERNOON: afternoon ? '1.0' : '0.0' },
       vertexShader,
       fragmentShader,
       uniforms,
@@ -32,21 +32,23 @@ export function coastLight(T, renderer, cam, twilight, preview = false) {
   const bloom = pass(
     `
   varying vec2 coord;uniform sampler2D picture;uniform vec2 texel;
+  uniform float dusk;
   void main(){
+   float day=AFTERNOON*(1.-dusk);
    vec3 light=vec3(0.);
    for(int i=0;i<4;i++){
     vec2 p=vec2(i%2,i/2)*2.-1.;
     vec3 c=texture2D(picture,coord+texel*p).rgb;
     #ifdef QUAY_HDR
-    light+=min(c,vec3(6.))*smoothstep(.85,1.65,dot(c,vec3(.32,.52,.16)));
+    light+=min(c,vec3(6.))*smoothstep(.85+.25*day,1.65+.3*day,dot(c,vec3(.32,.52,.16)));
     #else
-    light+=c*smoothstep(.53,.91,dot(c,vec3(.32,.52,.16)));
+    light+=c*smoothstep(.53+.19*day,.91+.07*day,dot(c,vec3(.32,.52,.16)));
     #endif
    }
    gl_FragColor=vec4(light*.25,1.);
   }
  `,
-    { picture: { value: surface.texture }, texel },
+    { picture: { value: surface.texture }, texel, dusk: twilight },
   )
   const composite = pass(
     `
@@ -82,6 +84,7 @@ export function coastLight(T, renderer, cam, twilight, preview = false) {
    return 1.-min(.64,occlusion*.154)*(1.-smoothstep(41.,88.,-p.z));
   }
   void main(){
+   float day=AFTERNOON*(1.-dusk);
    vec3 c=texture2D(picture,coord).rgb;
    vec3 glow=texture2D(light,coord).rgb*2.;
    for(int j=0;j<10;j++){
@@ -93,7 +96,7 @@ export function coastLight(T, renderer, cam, twilight, preview = false) {
    c*=mix(vec3(.94,.96,1.),vec3(1.),ao)*ao;
    #ifdef QUAY_HDR
    // Narkowicz ACES fit on linear scene light, before display encoding.
-   c=max(vec3(0.),c+glow*(.065+.12*dusk))*.89;
+   c=max(vec3(0.),c+glow*(.065+.12*dusk))*(.89-.09*day);
    c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
    #else
    c+=glow*(.145+.24*dusk)*(1.-c*.81);
@@ -101,8 +104,8 @@ export function coastLight(T, renderer, cam, twilight, preview = false) {
    // A restrained contrast curve and warm highlights help the white walls retain colour.
    c=pow(max(vec3(.0),c),vec3(.45455));
    c=mix(c, c*c*(3.-2.*c),.23);
-   c+=vec3(.021,.025,.06)*(1.-c)*(1.-.56*dusk);
-   c*=vec3(1.016,1.,.974);
+   c+=mix(vec3(.021,.025,.06),vec3(.012,.016,.023),day)*(1.-c)*(1.-.56*dusk);
+   c*=mix(vec3(1.016,1.,.974),vec3(1.),day);
    vec2 r=coord-.5;c*=1.033-.362*dot(r,r);
    gl_FragColor=vec4(c,1.);
   }

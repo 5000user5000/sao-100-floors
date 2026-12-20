@@ -31,6 +31,16 @@ const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(63, 1, 0.065, 1200)
 const englishUI = new URLSearchParams(location.search).get('lang') === 'en'
 const preview = new URLSearchParams(location.search).get('p0') === '1'
+const afternoon = preview && new URLSearchParams(location.search).get('lighting') !== 'classic'
+// Keep the quay bake's azimuth. Share the elevation across the sky and moving shadows.
+const daylight = afternoon
+  ? { offset: new V(-29, 24, 28), sun: 0xffe3c3, direct: 3.85, sky: 0xb6cbe1, ground: 0xe1b995, fill: 0.84, fog: 0x899bad }
+  : { offset: new V(-29, 41, 28), sun: 0xfff3de, direct: 3.19, sky: 0xd2eaff, ground: 0xffe1cc, fill: 1.34, fog: 0x9bc0e7 }
+const duskOffset = new V(-43, 12, 21)
+function fogDensity(map, dusk) {
+  if (afternoon && !dusk) return map ? 0.00082 : 0.0052
+  return map ? 0.00062 : 0.0037
+}
 const bounce = { value: 1 }
 const roughStone = { value: 1 }
 // Three r170 normalizes the screen derivatives. This is slope gain, not metres.
@@ -54,11 +64,10 @@ const resize = () => {
 }
 resize()
 window.onresize = resize
-scene.fog = new T.FogExp2(0x9bc0e7, 0.0071)
-const hemi = new T.HemisphereLight(0xd2eaff, 0xffe1cc, 1.34),
-  sun = new T.DirectionalLight(0xfff3de, 3.19)
+scene.fog = new T.FogExp2(daylight.fog, fogDensity(false, false))
+const hemi = new T.HemisphereLight(daylight.sky, daylight.ground, daylight.fill),
+  sun = new T.DirectionalLight(daylight.sun, daylight.direct)
 scene.add(hemi, sun)
-sun.position.set(-44, 41, 28)
 r.shadowMap.enabled = true
 r.shadowMap.type = T.PCFSoftShadowMap
 r.shadowMap.autoUpdate = false
@@ -67,6 +76,7 @@ sun.castShadow = true
 // The shadow frustum reaches west over Sunset Lane and the Net Wharf and east over the springs.
 sun.shadow.mapSize.set(3072, 3072)
 sun.target.position.set(-15, 0, 0)
+sun.position.copy(sun.target.position).add(daylight.offset)
 scene.add(sun.target)
 Object.assign(sun.shadow.camera, { left: -60, right: 66, top: 31, bottom: -31, near: 0.5, far: 140 })
 sun.shadow.normalBias = 0.029
@@ -240,7 +250,12 @@ const sky = mesh(
  color=mix(color,cloudBank.rgb+detail.b*.036,cover);
  c=mix(c,cloudBank.g*.75,cover);
 
+ #ifdef QUAY_AFTERNOON
+ color=mix(color,vec3(.76,.80,.84),.24+.16*(1.-h));
+ float sun=clamp(dot(d,normalize(daySun)),0.,1.);
+ #else
  float sun=max(0.,dot(d,normalize(vec3(-.64,.55,.53))));
+ #endif
  color+=vec3(.88,.66,.38)*(pow(sun,37.)*.43+pow(sun,900.));
  gl_FragColor=vec4(color,1.);}`,
   }),
@@ -1634,6 +1649,11 @@ outgoingLight+=image*image*wet*1.19;
 }
 const skyDay = sky.material,
   seaDay = water.material
+if (afternoon) {
+  skyDay.defines.QUAY_AFTERNOON = 1
+  skyDay.uniforms.daySun = { value: daylight.offset }
+  skyDay.fragmentShader = 'uniform vec3 daySun;\n' + skyDay.fragmentShader
+}
 for (let mat of [skyDay, seaDay]) {
   mat.uniforms.dusk = twilight
   mat.fragmentShader = 'uniform float dusk;\n' + mat.fragmentShader
@@ -1658,13 +1678,14 @@ gl_FragColor=vec4(pow(max(vec3(0.),mix(col,night,dusk)),vec3(2.2)),1.);`,
 function changeLight() {
   let on = twilight.value === 0
   twilight.value = on ? 1 : 0
-  hemi.color.set(on ? 0x9cb6ff : 0xd2eaff)
-  hemi.groundColor.set(on ? 0xe3a293 : 0xffe1cc)
-  hemi.intensity = on ? 0.88 : 1.34
-  sun.position.set(...(on ? [-58, 12, 21] : [-44, 41, 28]))
-  sun.color.set(on ? 0xff8664 : 0xfff3de)
-  sun.intensity = on ? 0.99 : 3.19
-  scene.fog.color.set(on ? 0x855d89 : 0x9bc0e7)
+  hemi.color.set(on ? 0x9cb6ff : daylight.sky)
+  hemi.groundColor.set(on ? 0xe3a293 : daylight.ground)
+  hemi.intensity = on ? 0.88 : daylight.fill
+  sun.position.copy(sun.target.position).add(on ? duskOffset : daylight.offset)
+  sun.color.set(on ? 0xff8664 : daylight.sun)
+  sun.intensity = on ? 0.99 : daylight.direct
+  scene.fog.color.set(on ? 0x855d89 : daylight.fog)
+  scene.fog.density = fogDensity(air, on)
   r.shadowMap.needsUpdate = true
   prior.makeScale(0, 0, 0)
   $('#light').classList.toggle('on', on)
@@ -1987,7 +2008,7 @@ function mode(a) {
   $('#walk').classList.toggle('on', !air)
   $('#stick').style.visibility = a ? 'hidden' : ''
   pins.hidden = !a || hidden
-  scene.fog.density = a ? 0.00062 : 0.0037
+  scene.fog.density = fogDensity(a, twilight.value)
   joy = [0, 0]
   if (air) frameBay()
 }
@@ -2337,7 +2358,7 @@ function tick(now) {
 }
 // The central quay uses a fixed shadow camera. Carry the same sun vector
 // into outlying streets and refresh only after moving a block, not per frame.
-const focus = new V(), lightOffset = new V()
+const focus = new V()
 function districtShadows() {
   focus.set(-15,0,0)
   if (!air && (Math.abs(cam.position.x)>48 || cam.position.z < -33 || cam.position.z>30)) {
@@ -2347,14 +2368,13 @@ function districtShadows() {
     focus.y = Math.max(0,Math.min(53,extension.height(focus.x,focus.z)))+2
   }
   if (sun.target.position.distanceToSquared(focus) < 16*16 && !r.shadowMap.needsUpdate) return
-  lightOffset.set(...(twilight.value ? [-43,12,21] : [-29,41,28]))
-  sun.position.copy(focus).add(lightOffset)
+  sun.position.copy(focus).add(twilight.value ? duskOffset : daylight.offset)
   sun.target.position.copy(focus)
   sun.target.updateMatrixWorld()
   r.shadowMap.needsUpdate = true
 }
 const animateAir = buildAir({ T, scene, cam, renderer: r, twilight })
-const illustrate = coastLight(T, r, cam, twilight, preview)
+const illustrate = coastLight(T, r, cam, twilight, preview, afternoon)
 warp(0)
 if (new URLSearchParams(location.search).get('bake') === '1') {
   import('./bake.js').then(({ bakeQuay }) => bakeQuay(T, cube, batches.get(cube), sun))
