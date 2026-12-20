@@ -241,9 +241,10 @@ export function createPoser(body, hero, {sole}) {
       if (higher.distanceTo(hip) >= ankle.distanceTo(hip)) break;
       [slope,curl,ankle] = [next,bent,higher];
     }
-    // The knee points ahead of the leg whichever way the leg hangs.
-    const aside = V(0,1,0), open = -clamp(toe,-60,60)*.6*rad, down = ankle.clone().sub(hip).normalize().applyAxisAngle(aside,-open);
-    const pole = V(s === 'R' ? -.12 : .12,down.z,-down.y).applyAxisAngle(aside,open);
+    // The knee points ahead of the leg whichever way the leg hangs, and turns with its foot: a foot turned out or in
+    // (as the hero turns on the spot) takes the knee with it, so the shin never twists against the foot.
+    const aside = V(0,1,0), open = -clamp(toe,-75,75)*rad, down = ankle.clone().sub(hip).normalize().applyAxisAngle(aside,-open);
+    const pole = V(s === 'R' ? -.04 : .04,down.z,-down.y).applyAxisAngle(aside,open);
     const {l,normal} = limb('thigh'+s,'calf'+s,hip,ankle,lengths,pole,1);
     turned('calf'+s,turn(frame(V().subVectors(rest['foot'+s].p,rest['calf'+s].p),hinge.clone().negate()),frame(l,normal)));
     turned('foot'+s,spin.clone().multiply(about(1,0,0,slope)));
