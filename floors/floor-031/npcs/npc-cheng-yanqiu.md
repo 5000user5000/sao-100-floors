@@ -56,7 +56,7 @@ persona:
     evening: "熄爐擦拭鍛錘、在門廊抽旱菸檢視當日武器維護帳單"
   morality_and_affinity_thresholds:
     - {condition: "morality_f031 >= 20 (綠名守法執序)", reaction: "主動給予武器成品與維護 95 折常客優惠（與守秩軍陣營 -10% 折扣取最高單一優惠、不疊加）"}
-    - {condition: "morality_f031 <= -50 (橘名犯罪代碼)", reaction: "冷臉警告『別把血腥味帶進我的工坊』，武器維護費上調 +20%，但仍按系統規則提供基礎修理"}
+    - {condition: "morality_f031 ≤ -50 (橘名犯罪代碼)", reaction: "冷臉警告『別把血腥味帶進我的工坊』，武器維護費上調 +20%，但仍按系統規則提供基礎修理"}
     - {condition: "flag_f031_sq_escort_intact", reaction: "態度極為熱絡，武器強化手續費額外減免並趕製精鍊秘銀破甲箭支援第三幕"}
   dialogue_hooks:
     - "在黑鐵鑄兵坊對話可接取通用支線《礦脈谷的護送車隊》（護送高地秘銀運礦車穿越黑霧深林）"

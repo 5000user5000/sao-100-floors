@@ -56,7 +56,7 @@ persona:
     evening: "親赴貧民窟通鋪或城外暗巷招攬入選玩家、發布黑市懸賞與秘道任務"
   morality_and_affinity_thresholds:
     - {condition: "morality_f031 > -20 且未持有 flag_f031_trial_dirty_win", reaction: "貧民窟排水鐵柵暗門守衛直接拒絕驗證，無法進入地下暗影黑市"}
-    - {condition: "持有 flag_f031_trial_dirty_win 或 morality_f031 <= -20 (灰名／橘名／紅名)", reaction: "准許進入圈外地下暗影黑市，親自現身招攬並開放黑市聲望商店 Lv.1 與暗殺委託欄"}
+    - {condition: "持有 flag_f031_trial_dirty_win 或 morality_f031 ≤ -20 (灰名／橘名／紅名)", reaction: "准許進入圈外地下暗影黑市，親自現身招攬並開放黑市聲望商店 Lv.1 與暗殺委託欄"}
     - {condition: "黑市聲望 Lv.2（親信） / Lv.3（核心）", reaction: "聲望商店分別解鎖 -15% 與 -30% 折扣，開放購買暗影鍛造圖紙與限量護符「夜鴉之眼」"}
     - {condition: "flag_f031_bm_hostage_hint_leaked（暗留逃生圖被察覺）", reaction: "冷笑扣發 1,500 Col 委託獎金並警告玩家『別在暗渠裡耍小聰明』"}
   dialogue_hooks:

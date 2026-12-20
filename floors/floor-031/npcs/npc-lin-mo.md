@@ -57,8 +57,8 @@ persona:
   morality_and_affinity_thresholds:
     - {condition: "flag_f031_trial_honorable_win", reaction: "豎起大拇指讚歎正面彈反漂亮，提醒今晚守秩軍與商會肯定會同時登門"}
     - {condition: "flag_f031_trial_tactical_win", reaction: "笑稱玩家把出界規則算到了毫米級，建議去灰石旅宿找白小滿聊聊"}
-    - {condition: "flag_f031_trial_dirty_win (morality_f031 <= -15)", reaction: "無奈聳肩提醒『衛兵已經盯上你了』，並壓低聲音暗示貧民窟通鋪那邊晚上會很熱鬧"}
-    - {condition: "morality_f031 <= -50 (橘名犯罪代碼)", reaction: "在安全圈內仍維持基本交談，但勸玩家少在北門衛兵眼皮底下晃悠"}
+    - {condition: "flag_f031_trial_dirty_win (morality_f031 ≤ -15)", reaction: "無奈聳肩提醒『衛兵已經盯上你了』，並壓低聲音暗示貧民窟通鋪那邊晚上會很熱鬧"}
+    - {condition: "morality_f031 ≤ -50 (橘名犯罪代碼)", reaction: "在安全圈內仍維持基本交談，但勸玩家少在北門衛兵眼皮底下晃悠"}
   dialogue_hooks:
     - "主線開場於轉移門廣場／演武場對話，領取制式訓練木劍並報名制式試劍會"
     - "試劍會獲勝後對話，開啟主線第一幕『四大落腳處選擇（貧民窟 150 Col／灰石旅宿 650 Col／要塞上房 950 Col／城外露宿 0 Col）』"

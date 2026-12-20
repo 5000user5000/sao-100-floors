@@ -58,7 +58,7 @@ persona:
     - {condition: "morality_f031 >= 20 (綠名守法執序)", reaction: "主動行軍禮免除城門盤查，直接開放要塞武庫通道；若已加入守秩軍則同步解鎖專屬支線《北門哨塔的肅清令》"}
     - {condition: "morality_f031 in [10, 19] & flag_f031_trial_honorable_win", reaction: "親自前來招攬玩家加入守秩軍，並解鎖專屬支線《北門哨塔的肅清令》"}
     - {condition: "morality_f031 in [-49, -20] (灰名灰色傾向)", reaction: "神色冷峻，下令城門與要塞吊橋衛兵對玩家進行嚴格盤查，拒絕授與守秩軍職務"}
-    - {condition: "morality_f031 <= -50 (橘名犯罪代碼)", reaction: "立刻拔劍警戒並通報全城衛兵追捕，要塞武庫與駐軍廳徹底封鎖拒絕服務"}
+    - {condition: "morality_f031 ≤ -50 (橘名犯罪代碼)", reaction: "立刻拔劍警戒並通報全城衛兵追捕，要塞武庫與駐軍廳徹底封鎖拒絕服務"}
   dialogue_hooks:
     - "試劍會正大光明取勝（flag_f031_trial_honorable_win）後於當晚會面，邀請加入守秩軍並談判待遇"
     - "加入守秩軍且善惡值 ≥ +10 時對話，承接陣營專屬支線《北門哨塔的肅清令》"
