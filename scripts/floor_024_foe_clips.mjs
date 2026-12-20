@@ -1,6 +1,6 @@
-// Reads the clips of a monster's GLB and tells where its joints and its skin are.
-// node scripts/floor_024_foe_clips.mjs file.glb               prints the clips, joints and facts of a file
-// node scripts/floor_024_foe_clips.mjs file.glb clip [joint ...] prints joints in every frame of a clip
+// Reads the clips of a monster's GLB and tells where its joints and its skin are, for the numbers in foe-data.js.
+// node scripts/floor_024_foe_clips.mjs                              prints foe-weapons.js
+// node scripts/floor_024_foe_clips.mjs file.glb [clip [joint ...]]  prints the facts of a file, or joints in every frame
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -59,9 +59,57 @@ export function readClips(name) {
   };
 }
 
+// What each monster hits with: the joint it starts from, and its far end as a joint with a place on it or the point of the
+// skin of some joints that is farthest from the start while the clip stands at `t` seconds.
+const weapons = {
+  crab:{from:'handR',skin:/^(hand|finger)R$/,clip:'pinch',t:.8},
+  frostcrab:{from:'handR',skin:/^(hand|finger)R$/,clip:'pinch',t:.8},
+  wolf:{from:'head',skin:/^(head|jaw)$/,clip:'bite',t:.667},
+  slime:null,
+  goblin:{from:'handR',to:'weapon',on:[.5,-.15,.17]},
+  guard:{from:'pistonA',skin:/^hammer$/,clip:'punch',t:1.15},
+  perch:{from:'spine3',skin:/^(head|jaw)$/,clip:'leap',t:.8},
+  heron:{from:'head',skin:/^head$/,clip:'dive',t:1.3},
+  snail:{from:'body',skin:/^(body|shell)$/,clip:'ram',t:1.33},
+  moth:null,
+  goldperch:{from:'body',skin:/^(head|jaw)$/,clip:'leap',t:1.4}
+};
+const others = {slam:{from:'shield',skin:/^shield$/,clip:'slam',t:1.1}};
+const read = {};
+// The weapon of an attack in every step from the one before it can hit, as [x, y, z] of both ends. The way the whole
+// creature goes is left out, because the rules move it.
+export function weaponPath(kind, file, attack) {
+  const weapon = others[kind === 'guard' && attack.id] ?? weapons[kind];
+  if (!weapon || !attack.strike) return null;
+  const foe = read[file] ??= readClips(file), span = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  let nth = -1;
+  if (weapon.skin) {
+    const world = foe.pose(weapon.clip, weapon.t), start = foe.joint(world, weapon.from), all = foe.skin(world, n => weapon.skin.test(n));
+    nth = all.reduce((best, p, i) => span(p, start) > span(all[best], start) ? i : best, 0);
+  }
+  const rows = [];
+  for (let step = attack.strike[0] - 1; step <= attack.strike[1]; step++) {
+    const [begun, clip] = attack.clips.findLast(([at]) => at <= step), world = foe.pose(clip, (step - begun) / 60);
+    const [x, , z] = foe.joint(world, 'root'), end = nth < 0 ? at(foe.matrix(world, weapon.to), weapon.on) : foe.skin(world, n => weapon.skin.test(n))[nth];
+    rows.push([foe.joint(world, weapon.from), end].flatMap(p => [p[0] - x, p[1], p[2] - z]).map(v => Number(v.toFixed(2)) + 0));
+  }
+  return rows;
+}
+
+export async function weaponFile() {
+  const {foes} = await import('../docs/demos/floor-024/foe-data.js');
+  const kinds = Object.entries(foes).map(([kind, spec]) => {
+    const ways = spec.attacks.map(attack => [attack.id, weaponPath(kind, spec.file, attack)]).filter(way => way[1]);
+    return ways.length ? `  ${kind}:{\n${ways.map(([id, rows]) => `    ${id}:[\n${rows.map(r => '      ' + r.join(',')).join(',\n')}\n    ]`).join(',\n')}\n  }` : '';
+  }).filter(Boolean);
+  return `// Made by scripts/floor_024_foe_clips.mjs from the clips. One row a step, from the step before the weapon can hit: its near end
+// and its far end as x, y, z from the spot the monster stands on.
+export const weapons = {\n${kinds.join(',\n')}\n};\n`;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [file, clip, ...joints] = process.argv.slice(2), foe = file && readClips(file);
-  if (!file) console.log('node scripts/floor_024_foe_clips.mjs file.glb [clip [joint ...]]');
+  if (!file) process.stdout.write(await weaponFile());
   else if (!clip) console.log(foe.clips.join(' '), '\n' + foe.names.join(' '), JSON.stringify(foe.facts));
   else for (let f = 0; f <= Math.round(foe.length(clip) * 30); f++) {
     const world = foe.pose(clip, f / 30);
