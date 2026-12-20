@@ -6,6 +6,7 @@ import { createActions } from '../docs/demos/floor-024/actions.js';
 import { createMapState, mapData, inside } from '../docs/demos/floor-024/map-state.js';
 import { createCity } from '../docs/demos/floor-024/city-map.js';
 import { createLand } from '../docs/demos/floor-024/land.js';
+import { nearby, progress, progress2 } from '../docs/demos/floor-024/quest.js';
 import { slide } from '../docs/demos/floor-024/walk.js';
 import { field as sunkenTown } from '../docs/demos/floor-024/sunken-plan.js';
 import { field as reedShore } from '../docs/demos/floor-024/reed-ground.js';
@@ -68,6 +69,7 @@ test('arrival spots are clear to stand on, near their stone and away from quest 
     for (let i=0;i<40;i++) {
       const r = (i%4+1)/4, a = i*Math.PI/20, px = x+r*Math.cos(a), py = y+r*Math.sin(a);
       assert.notEqual(city.stand(px,py,level,land.on) ?? land.stand(px,py,level),null,id+' '+px+', '+py);
+      assert.equal(nearby({x:px,z:-py},isle.spots),null,id);
     }
     assert.ok(inside([x,y],outline) && inside(stone,outline),id);
     const far = gap([x,y],stone);
@@ -201,8 +203,9 @@ test('input is let go during a trip and the camera turns to the planned heading'
   assert.equal(actions.yaw,-.29);
 });
 
-test('a trip does not change the map record', async () => {
-  const storage = memory({[key]:both});
+test('a trip changes neither quest records nor the map record', async () => {
+  const storage = memory({[key]:both}), first = progress(storage), second = progress2(storage);
+  first.record('logbook'); second.record();
   const before = [...storage.items], game = setup({storage});
   game.travel.request('dawn-harbor');
   await run(game.travel,.6);

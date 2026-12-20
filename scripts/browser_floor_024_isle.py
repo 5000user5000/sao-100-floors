@@ -32,7 +32,6 @@ def place(page, x, y, level=.8):
 
 
 def count(page):
-    page.wait_for_timeout(2000)  # lets the picture settle: the pipeline makes its buffers lazily
     return page.evaluate("[test24.read().geometry,review24.renderer.info.memory.textures]")
 
 
@@ -76,8 +75,6 @@ def run(opened):
         assert page.evaluate(HERE), "let go inside 450 m"
         leave(page)
         visit(page)
-        leave(page)
-        visit(page)  # a warm-up round: the first visits create buffers lazily
         leave(page)
         twice = count(page)
         visit(page)

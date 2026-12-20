@@ -1,7 +1,7 @@
 """Who the townspeople are: base body, build, pose, face, colours and what their hands do. floor_024_folk_wear.py explains the words of a look.
 
 build: scale of every joint along x, y, z. pose: turns of the joints in the rest pose, in degrees. stance: turns added while standing.
-carries: arms that keep still while walking. seat: height of what the person sits on. work(0 to 1): turns of the trade, added to the idle clip.
+carries: arms that keep still while walking (hold: how far they still swing, degrees). seat: height of what the person sits on. work(0 to 1): turns of the trade, added to the idle clip.
 stroll: turns added while walking. stow: a mesh that folds away into the body while walking (what the person sits on). tint: colour of the baked shade.
 """
 from floor_024_folk_kit import ease, wave
@@ -127,7 +127,7 @@ PEOPLE = {
                   hair=dict(dark="3E2A1C", mid="6B4A31", light="A67C54"), hairline=((0, 44), (40, 40), (62, 22), (80, 6), (100, -4), (125, -30), (180, -44)),
                   beard=dict(full=.001, color="6B4A31", light="A67C54", wide=-1), bare=dict(neck=(.040, .030, .054, .02), arm=.60))),
     "child": dict(
-        base="female", carries=".R", glance=-1, swing=20, work=play,
+        base="female", carries=".R", glance=-1, swing=22, work=play, wave_side=".L", gait=dict(frames=18, speed=1.05, bob=.019),
         build=dict(all=(.78, .78, .78), hips=(.76, .84, .72), spine=(.90, .96, .70), chest=(.80, .84, .70), upperChest=(.70, .78, .70), neck=(.80, .80, .50), head=(.99, .99, .97),
                    leftShoulder=(.64, .78, .78), leftUpperArm=(.72, .92, .92), leftLowerArm=(.72, .94, .94), leftUpperLeg=(.80, 1.02, .70), leftLowerLeg=(.80, 1.02, .70)),
         pose=dict(leftUpperArm=(0, 70, 0), leftLowerArm=(-16, 0, 0), leftHand=(6, 6, 8), rightUpperArm=(-10, -66, 0), rightLowerArm=(-78, 0, 24), rightHand=(-20, 0, 0),
@@ -151,4 +151,60 @@ PEOPLE = {
                   brow=dict(color="1E1614", line=((-.020, .0195, .0026), (-.008, .0220, .0034), (.008, .0225, .0028), (.024, .0170, .0005))),
                   white="EFE7DC", hair=dict(dark="17120F", mid="2C2320", light="5C4A40"), hairline=((0, 44), (40, 40), (62, 22), (80, 6), (100, -4), (125, -30), (180, -44)),
                   beard=dict(full=.003, color="241B18", light="4C3B32", wide=.027), bare=dict(neck=(.060, .030, .052, .02), arm=.60))),
+    # Passers-by: no stall or post of their own, made to walk the streets between the others.
+    "matron": dict(
+        base="female", carries=".L", swing=14, glance=1, tint=(.60, .60, .62),
+        build=dict(hips=(1.16, 1.18, 1), spine=(1.24, 1.30, 1), chest=(1.16, 1.16, 1), upperChest=(1.10, 1.12, 1), neck=(1.12, 1.10, .72), head=(.98, .98, .98),
+                   leftUpperArm=(.98, 1.20, 1.20), leftLowerArm=(.98, 1.14, 1.14), leftUpperLeg=(1.10, 1.10, .98), leftLowerLeg=(1.08, 1.08, .98)),
+        pose=dict(leftUpperArm=(0, 61, 0), leftLowerArm=(-72, 0, -20), leftHand=(34, 14, 0), rightHand=(6, -6, -8),
+                  leftThumbProximal=(0, 14, 22), leftThumbIntermediate=(0, 10, 12), rightUpperArm=(0, -74, 0), rightLowerArm=(-16, 0, 0), leftUpperLeg=(0, -3, 0)) | fingers("left", HALF),
+        face=dict(eyes=(.90, .74), jaw=1.14, width=1.08, chin=.001, nose=.002, flat=.35),
+        look=dict(skin="E8B794", blush="D87660", rosy=.45, lips="B85E54", lip=.5, line="8A4636", age=.45, smile=1.1, crease=.0046,
+                  iris=("4C3A2E", "9A7656", .96), gaze=.10, near=.03, lash=dict(color="2E2020", wide=.0026, low=.0006, wing=.0030),
+                  brow=dict(color="4A2C22", line=((-.020, .0178, .0016), (-.006, .0210, .0026), (.010, .0212, .0021), (.023, .0155, .0004))),
+                  hair=dict(dark="3E2219", mid="6A3A28", light="A2654A"), hairline=((0, 40), (40, 36), (62, 20), (78, 6), (100, 2), (125, -26), (180, -42)),
+                  bare=dict(neck=(.040, .045, .056, .030), arm=.425))),
+    "porter": dict(
+        base="male", carries=".L.R", hold=0, glance=1,
+        stance={"Spine": (2, 0, 0), "Chest": (-2, 0, 0), "Head": (2, 0, 0)},
+        stroll={"Spine": (3, 0, 0), "Chest": (-2, 0, 0)},
+        build=dict(hips=(1.10, 1.12, 1), spine=(1.14, 1.24, 1), chest=(1.20, 1.24, 1), upperChest=(1.24, 1.18, 1), neck=(1.26, 1.20, .90), head=(.99, .99, 1),
+                   leftShoulder=(1.18, 1.1, 1.1), leftUpperArm=(1.0, 1.36, 1.36), leftLowerArm=(1.0, 1.30, 1.30), leftHand=(1.06, 1.14, 1.20),
+                   leftUpperLeg=(1.16, 1.16, 1), leftLowerLeg=(1.14, 1.14, 1)),
+        pose=dict(leftUpperArm=(-14, 66, 0), leftLowerArm=(-58, 0, -34), leftHand=(10, 0, 30), rightUpperArm=(-14, -66, 0), rightLowerArm=(-58, 0, 34), rightHand=(10, 0, -30),
+                  leftUpperLeg=(0, -6, 0), leftLowerLeg=(1, 3, 0)) | fingers("left", HALF) | fingers("right", HALF),
+        face=dict(eyes=(.92, .76), sink=.001, jaw=1.12, width=1.04, chin=.004, nose=.006, nostrils=.3, ears=.004),
+        look=dict(skin="C98A62", blush="B45A40", rosy=.30, lips="9A5848", lip=.4, line="6E3A2A", age=.3, smile=1.6, crease=.0048,
+                  iris=("3E4A38", "8A9A72", .96), gaze=.10, near=.03, lash=dict(color="241C1A", wide=.0024, low=.0006, wing=.0022, shape=[.6, .9, 1, .8]),
+                  brow=dict(color="2A1E18", line=((-.020, .0175, .0030), (-.008, .0200, .0038), (.008, .0205, .0032), (.024, .0160, .0006))),
+                  hair=dict(dark="1E1612", mid="3A2A20", light="6E5440"), hairline=((0, 44), (40, 40), (62, 22), (80, 6), (100, -4), (125, -30), (180, -44)),
+                  bare=dict(neck=(.070, .030, .052, .02), arm=.40))),
+    # Ge Yun, the herbalist at her cart (concept/herbalist/ge-yun.png).
+    "herbalist": dict(
+        base="female", glance=1, work=watch,
+        stance={"Spine": (0, 1, 2), "Head": (2, -1.5, -3)},
+        build=dict(hips=(1.02, 1.02, 1), spine=(1.04, 1.06, 1.01), chest=(1.02, 1.02, 1.01), neck=(1, 1, .78), head=(.97, .97, .97),
+                   leftUpperArm=(1.0, 1.06, 1.06), leftLowerArm=(1.0, 1.06, 1.06), leftUpperLeg=(1.04, 1.04, 1.03), leftLowerLeg=(1.02, 1.02, 1.03)),
+        pose=dict(leftUpperArm=(0, 72, 0), leftLowerArm=(-14, -3, 0), leftHand=(8, 8, 8), rightUpperArm=(0, -72, 0), rightLowerArm=(-14, 3, 0), rightHand=(8, -8, -8),
+                  leftUpperLeg=(0, -4, 0), leftLowerLeg=(0, 3, 0)) | fingers("left", LOOSE) | fingers("right", LOOSE),
+        face=dict(eyes=(.92, .78), jaw=1.04, width=1.0, chin=.002, nose=.003, flat=.30),
+        look=dict(skin="EBC3A0", blush="D88068", rosy=.30, lips="B86A5C", lip=.45, line="7E4434", smile=.6, crease=.0044,
+                  iris=("4A3220", "9A7048", 1.0), gaze=.08, near=.04, lash=dict(color="231816", wide=.0030, low=.0006, wing=.0036),
+                  brow=dict(color="2E2018", line=((-.020, .0170, .0016), (-.006, .0205, .0026), (.010, .0212, .0022), (.024, .0172, .0005))),
+                  hair=dict(dark="1E1410", mid="3A2A20", light="6E5240"), hairline=((0, 42), (40, 38), (62, 22), (78, 8), (100, 2), (125, -26), (180, -42)),
+                  bare=dict(neck=(.050, .040, .052, .030), arm=.44))),
+    "elder": dict(
+        base="male", carries=".R", hold=12, swing=8, glance=-1, wave_side=".L", work=watch, gait=dict(frames=32, speed=.80, bob=.008),
+        stance={"Spine": (9, 0, 0), "Chest": (7, 0, 0), "Neck": (-6, 0, 0), "Head": (-5, 0, 0)},
+        stroll={"Spine": (10, 0, 0), "Chest": (7, 0, 0), "Neck": (-6, 0, 0), "Head": (-6, 0, 0), "LowerArm.L": (-10, 0, 0)},
+        build=dict(all=(.97, .97, .97), hips=(1.0, 1.04, 1), spine=(1.02, 1.08, .97), chest=(1.0, 1.04, .97), upperChest=(1.0, 1.02, .97), neck=(1.0, 1.0, .80), head=(1, 1, 1),
+                   leftUpperArm=(.98, 1.0, 1.0), leftLowerArm=(.98, 1.0, 1.0), leftUpperLeg=(1.0, 1.0, .97), leftLowerLeg=(1.0, 1.0, .97)),
+        pose=dict(leftUpperArm=(0, 72, 0), leftLowerArm=(-16, -3, 0), leftHand=(8, 8, 8), rightUpperArm=(-6, -66, 0), rightLowerArm=(-42, 0, 16), rightHand=(14, -6, 0),
+                  leftUpperLeg=(0, -5, 0), leftLowerLeg=(0, 4, 0)) | fingers("left", LOOSE) | fingers("right", FIST),
+        face=dict(eyes=(.82, .60), sink=.003, jaw=1.0, width=.98, chin=.005, nose=.011, nostrils=.3, ears=.010, beard=dict(full=.004, wide=.030)),
+        look=dict(skin="DDA884", blush="C46A50", rosy=.34, lips="A06A60", lip=.3, line="74402F", age=1.0, smile=1.4, crease=.0058,
+                  iris=("5A5446", "A8A28C", .92), gaze=.14, near=.03, lash=dict(color="5A524C", wide=.0018, low=.0007, wing=.0014, shape=[.6, .9, 1, .8]),
+                  brow=dict(color="D8D4CA", line=((-.020, .0172, .0034), (-.008, .0182, .0050), (.008, .0178, .0046), (.024, .0105, .0014))),
+                  hair=dict(dark="9A968E", mid="C9C5BC", light="EEEBE4"), hairline=((0, 52), (40, 46), (62, 26), (80, 6), (100, -4), (125, -30), (180, -44)),
+                  beard=dict(full=.004, color="D6D1C6", light="F2EFE8", wide=.030), bare=dict(neck=(.050, .030, .054, .02), arm=.60))),
 }

@@ -6,9 +6,10 @@ import numpy as np
 
 from floor_024_kit import rgb, spline
 from floor_024_folk_kit import curve, ease, length, mix, rough, shadow, stroke, unit
-from floor_024_folk_wear import ARM, cloth, even, hair_base, hair_rect, hang, leather, levels, ring, shadow_hex, sleeve, sleeve_paint, solid, strands
+from floor_024_folk_wear import ARM, cloth, even, hair_base, hair_rect, hang, leather, levels, moves_with, ring, shadow_hex, sleeve, sleeve_paint, solid, strands
 
 X, Z = np.array([1.0, 0, 0]), np.array([0, 0, 1.0])
+from floor_024_folk_kit import BONES as BONES_  # noqa: E402
 
 
 def plain(color):
@@ -258,12 +259,16 @@ def long_sleeves(f, color, cuff, over, start=.45, end=2.90, room=(.010, .013, .0
         names = [side + j for j in ARM]
         sleeve(f, side, end, ([0, .25, .6, .85, 1], room), rect, over, start=start, rows=18)
         _, centre, d, flesh = f.body.limb(names, end - .22, end + .06, 5)
-        a, rows = np.linspace(0, 2 * np.pi, 14, endpoint=False), []
+        a, rows, middles = np.linspace(0, 2 * np.pi, 14, endpoint=False), [], []
         for t, out in ((.0, .012), (.02, .022), (.5, .021), (.93, .019), (1, .014), (.95, .002)):
             c, q, r = (np.array([np.interp(t * 4, range(5), m[:, k]) for k in range(m.shape[1])]) for m in (centre, d, flesh[:, None]))
             u = unit(X - unit(q) * unit(q)[0])
             rows.append(c + (r[0] + out) * (np.cos(a)[:, None] * u + np.sin(a)[:, None] * np.cross(unit(q), u)))
-        f.grid(np.array(rows), band, closed=True)
+            middles.append(c)
+        # The cuff moves with the wrist inside it: by the nearest skin it took the hip it hangs beside.
+        tag = ".L" if side == "left" else ".R"
+        w = f.body.weights_near(np.array(middles), count=12, only=["LowerArm" + tag, "Hand" + tag])
+        f.grid(np.array(rows), band, np.repeat(w, len(a), 0), closed=True)
     return rect
 
 
@@ -369,6 +374,51 @@ def halberd(f, tag=".R", tall=1.74):
     blade(f, [(-.012, .030), (-.050, .030), (-.105, -.020), (-.060, -.004), (-.012, -.026)], top, out, Z, .007, steel, w)
     for turn_ in (out, np.cross(out, Z)):
         blade(f, [(-.016, 0), (.016, 0), (.011, .10), (0, .20), (-.011, .10)], pole + Z * tall, turn_, Z, .006, steel, w)
+
+
+def cane(f, tag=".R"):
+    """A walking stick with a curved handle; the foot is on the ground a little ahead of the hand."""
+    at, d = grip(f.body, tag)
+    w, ahead = "Hand" + tag, np.array([0, -1.0, 0])
+    foot = np.array([at[0] + .01, at[1] - .07, .012])
+    up = unit(at - foot)
+    stick = f.rect(16, 200, lambda s: wood("6A4A32", 1)(s))
+    tube(f, [foot, foot + up * .3, at - up * .02, at + up * .035], [.010, .0115, .0125, .0125], stick, w, 6, caps=True)
+    hook = [at + up * (.035 + .025 * math.sin(t)) + ahead * (.035 - .035 * math.cos(t)) for t in np.linspace(0, math.pi * 1.25, 8)]
+    tube(f, hook, .0125, stick, w, 6, caps=True)
+    tube(f, [foot - up * .004, foot + up * .03], .0125, f.rect(10, 10, plain("3A3230")), w, 6, caps=True)
+    f.stick = foot - up * .004  # where the walk puts it down (build_floor_024_folk.hold_the_stick)
+
+
+def crate(f, under=None):
+    """A wooden crate of fish and roots held in front with both hands. It goes with the left forearm; the right hand keeps to it
+    because the arms that carry do not swing."""
+    b = f.body
+    (left, _), (right, _) = grip(b, ".L"), grip(b, ".R")
+    mid = (left + right) / 2
+    half = np.array([abs(left[0] - right[0]) / 2 - .012, .135, .115])
+    c = mid + [0, -.03, .035]
+    held = dict(w="LowerArm.L")
+    planks = f.rect(150, 110, wood("9C7A52", 3))
+    for k in range(3):
+        for s in (1, -1):
+            if k == 2 and s == 1:
+                continue
+            box(f, c + np.eye(3)[k] * half[k] * s * .96, np.where(np.arange(3) == k, .008, half * .98), planks, **held)
+    frame = f.rect(80, 20, wood("74563A"))
+    for x in (-1, 1):
+        for y in (-1, 1):
+            box(f, c + [x * half[0] * .95, y * half[1] * .95, 0], (.016, .016, half[2]), frame, **held)
+    top = c[2] + half[2] - .02
+    scales = f.rect(60, 30, lambda s: mix(mix(np.broadcast_to(rgb("9AA8B0"), (len(s.u), 3)), rgb("E1E8E6"), ease(.5, .2, s.v)), rgb("4E5E6A"), .6 * ease(.4, .6, np.sin(s.u * 40) * np.sin(s.v * 9))))
+    for i, (x, y, turn_) in enumerate(((-.07, -.03, .3), (.05, .02, -.2), (-.01, .07, .1), (.09, -.06, .4))):
+        d = np.array([math.cos(turn_), math.sin(turn_), 0])
+        t = np.linspace(-1, 1, 9)
+        body = [c * [1, 1, 0] + [x, y, top + .012 * (i % 2)] + d * .095 * k for k in t]
+        r = .024 * (1 - np.abs(t) ** 2) ** .6 + .002
+        r[-1] = .016
+        tube(f, body, r, scales, held["w"], 6, caps=True)
+    return c
 
 
 def toy_boat(f, tag=".R"):
@@ -491,3 +541,125 @@ def sash_mark(s, color, centre, size):
         out = np.maximum(out, stroke(x, z, curve([(-1, .45 * k - .1, .04), (-.5, .45 * k + .22, .13), (0, .45 * k, .13), (.5, .45 * k + .22, .13), (1, .45 * k - .05, .04)]), .03))
     return color, front * out
 
+
+
+# ---------- the herbalist ----------
+
+def straw_hat(f, color="CDA86A", band="5E6B48", leaf="9A5A30"):
+    """A woven sun hat: a broad brim that droops all round, a low round crown, a cloth band and a dry leaf tucked in it."""
+    tone = rgb(color)
+
+    def paint(s):
+        rings = np.sin(s.v * 2 * np.pi * 34)
+        over = np.sin(s.u * 2 * np.pi * 120 + np.pi * np.floor(s.v * 34 * 2))
+        out = tone * (1 + .10 * rings * over + .05 * rough(s.p, 30, 4))[:, None]
+        out = mix(out, shadow(tone, .55), .55 * ease(.25, .9, -rings) * ease(.1, .2, np.abs(over)))
+        out = mix(out, shadow(tone, .45), .7 * ease(.21, .235, s.v) * ease(.275, .25, s.v))
+        out = mix(out, shadow(tone, .62), .6 * ease(-.1, -.5, s.n[:, 2]))
+        return mix(out, rgb(band) * (1 + .06 * np.sin(s.u * 300))[:, None], ease(.585, .595, s.v) * ease(.705, .695, s.v))
+    hat(f, [(.000, 1.0, -.002), (-.018, 1.0, .060), (-.040, 1.0, .135), (-.054, 1.0, .182), (-.050, 1.0, .188), (-.038, 1.0, .140), (-.012, 1.0, .064),
+            (.008, 1.0, .010), (.040, 1.0, .008), (.070, .93, .006), (.090, .76, .003), (.100, .46, 0), (.102, .03, 0)],
+        f.rect(360, 140, paint), front=36, back=14, rows=15, cols=28, wave=lambda a, k: k * (.006 * np.cos(2 * a) + .004 * np.sin(3 * a + 1)))
+    b, tone_ = f.body, rgb(leaf)
+    rect = f.rect(36, 70, lambda s: mix(mix(tone_ * (1 + .12 * np.sin(s.v * 40))[:, None], shadow(tone_, .55), .7 * ease(.5, .9, np.abs(np.sin(s.v * 14 + np.abs(s.u - .5) * 9)))),
+                                        tone_ * 1.5, .8 * ease(.05, .02, np.abs(s.u - .5))))
+    root = b.skull_at(70, 40, .030)
+    path = np.array([root, root + [.020, .010, .035], root + [.032, .030, .075], root + [.030, .055, .105]])
+    rows = bend(path, 9)
+    wide = np.interp(np.linspace(0, 1, 9), [0, .15, .5, .85, 1], [.004, .020, .028, .016, .002])
+    lobes = 1 + .25 * np.sin(np.linspace(0, 1, 9) * 3 * np.pi) ** 2
+    g = np.array([[p + np.array([.3, -1, 0]) / 1.044 * w * k * q + Z * .004 * (1 - q * q) for q in (-1, 0, 1)] for p, w, k in zip(rows, wide, lobes)])
+    for flip in (False, True):
+        f.grid(b.on_head(g.reshape(-1, 3)).reshape(g.shape), rect, "Head", q=g, flip=flip)
+
+
+def braid(f, look, under, side=-1, long=.40):
+    """One thick braid from behind the ear over the shoulder and down the front, tied off above a loose tuft.
+    under: cloth it lies on. side: -1 the right shoulder."""
+    b, v, tree, tone = f.body, levels(f.body), solid(*under), look["hair"]
+
+    def on_front(x, z, lift):
+        hit = tree.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0)))[0]
+        return np.array([x, (hit.y if hit else -.10) - lift, z])
+    top = tree.ray_cast(Vector((side * .085, -.005, 2)), Vector((0, 0, -1)))[0]
+    keys = [b.on_head(b.skull_at(side * 128, -22, .010)), b.on_head(b.skull_at(side * 108, -44, .016)),
+            np.array([side * .080, -.006, (top.z if top else v["shoulder"]) + .026]),
+            on_front(side * .080, v["shoulder"] - .07, .024), on_front(side * .076, v["shoulder"] - .20, .022), on_front(side * .072, v["shoulder"] - long, .020)]
+    rows = 30
+    path = bend(keys, rows)
+    t = np.linspace(0, 1, rows)
+    r = (.0175 - .006 * t) * (1 + .22 * np.abs(np.cos(np.pi * t * 10)))
+    r[:3] *= [.7, .85, .95]
+    dark, mid, light = (rgb(tone[k]) for k in ("dark", "mid", "light"))
+
+    def paint(s):
+        k = np.abs(((s.v * 10 + np.abs(s.u - .5) * 1.6) % 1) - .5)
+        out = mix(np.broadcast_to(mid, (len(s.u), 3)), dark, .85 * ease(.32, .5, k) + .3 * ease(.6, 1, np.sin(s.u * 70)))
+        return mix(out, light, .35 * ease(.15, 0, k) * ease(-.2, .6, s.n[:, 2] - s.n[:, 1]))
+    head, neck = np.eye(len(BONES_))[BONES_.index("Head")], np.eye(len(BONES_))[BONES_.index("Neck")]
+    chest = b.weights_near(path, only=["Chest", "Spine"])
+    k = ease(.12, .32, t)[:, None]
+    w = np.where(t[:, None] < .12, head, (1 - k) * (head * .3 + neck * .7) + k * chest)
+    tube(f, path, r, f.rect(48, 240, paint), np.repeat(w, 8, 0), 8)
+    end, d = path[-1], unit(path[-1] - path[-2])
+    tie = f.rect(10, 10, plain("8E4A4A"))
+    tube(f, [end - d * .004, end + d * .012], .0125, tie, np.repeat(w[-1:], 12, 0), 6)
+    tuft = [end + d * x for x in (.010, .030, .055, .075)]
+    tube(f, tuft, [.010, .016, .013, .003], f.rect(30, 60, strands(tone["dark"], tone["mid"], tone["light"], 7)), np.repeat(w[-1:], 32, 0), 8, caps=True)
+
+
+def herb_kit(f, under, skirt, z):
+    """What hangs from the belt: four small sachets on cords at the left hip, a knife in a leather sheath at the right,
+    and a patch pocket with sprigs of herbs on the right of the skirt. under: the outer cloth, skirt: (points, weights) of the
+    skirt, z: height of the belt."""
+    tree = solid(*under)
+    weigh = lambda g: moves_with(g, skirt[0], skirt[1])  # noqa: E731
+
+    def on_front(x, zz, lift):
+        hit = tree.ray_cast(Vector((x, -1, zz)), Vector((0, 1, 0)))[0]
+        return np.array([x, (hit.y if hit else -.12) - lift, zz])
+    colors = ("E6DCC0", "9A7AA0", "C9A040", "5A6A8E")
+
+    def bags(s):
+        i = np.clip(np.floor(s.u * 4), 0, 3).astype(int)
+        base = np.array([rgb(c) for c in colors])[i]
+        u = (s.u * 4) % 1
+        out = base * (1 + .04 * rough(s.p, 40, 2))[:, None]
+        out = mix(out, base * .55, .6 * ease(-.1, -.6, s.n[:, 2]))
+        sprig = np.maximum(stroke(u, s.v, [(.5, .35, .012), (.5, .75, .012)], .01), stroke(np.abs(u - .5), s.v, [(0, .45, .01), (.12, .55, .02)], .01))
+        return mix(out, mix(base * 1.25 + .1, np.array([.35, .5, .3]), .5), .8 * sprig * ease(.3, .4, s.v))
+    rect, cord = f.rect(120, 40, bags), f.rect(8, 30, plain("7A3A34"))
+    a = np.linspace(0, 2 * np.pi, 6, endpoint=False)
+    hook = on_front(.085, z - .005, .012)
+    for i, (x, drop, size) in enumerate(((.072, .085, 1.0), (.098, .120, .95), (.122, .095, 1.05), (.146, .130, .9))):
+        c = on_front(x, z - drop, .030 * size)
+        prof = [(.000, .004), (.010, .006), (.016, .013), (.034, .021), (.056, .019), (.070, .008)]
+        g = np.array([[c + [r * size * math.cos(t), r * size * math.sin(t) * .8, -h * size] for t in a] for h, r in prof])
+        f.grid(g, rect, weigh(g), closed=True, span=(i / 4, (i + 1) / 4, 0, 1), flip=True, caps=True)
+        top = c + [0, 0, .002]
+        tube(f, [hook, (hook + top) / 2 + [0, -.004, -.006], top], .0022, cord, weigh(np.repeat([hook, top, top], 4, 0)), 4)
+    ring_ = [hook + [.009 * math.cos(t), 0, .009 * math.sin(t)] for t in np.linspace(0, 2 * np.pi, 10, endpoint=False)]
+    tube(f, ring_, .0024, f.rect(8, 8, plain("B08A4A")), weigh(np.repeat(ring_ + ring_[:1], 4, 0)), 4, closed=True)
+    # the knife
+    c = on_front(-.105, z - .10, .016)
+    hide = f.rect(40, 80, leather("6E4428", lambda s: [("3E2616", stroke(s.u, s.v, [(.18, .1, .01), (.18, .9, .01)], .01) + stroke(s.u, s.v, [(.82, .1, .01), (.82, .9, .01)], .01))]))
+    outline = [(-.024, .070), (-.026, .020), (-.020, -.040), (-.008, -.085), (0, -.095), (.010, -.080), (.022, -.035), (.026, .020), (.024, .070)]
+    across = np.array([math.cos(.15), -math.sin(.15) * .3, -math.sin(.15)])
+    up = unit(np.cross(np.array([0, -1.0, 0]), across))
+    blade(f, outline, c, across, up, .007, hide, weigh(np.repeat([c], len(outline) + 1, 0)))
+    tube(f, [c + up * .066, c + up * .085, c + up * .125, c + up * .132], [.011, .010, .011, .007], f.rect(16, 40, wood("8A6440", 1)), weigh(np.repeat([c + up * .1], 24, 0)), 6, caps=True)
+    # the pocket on the skirt and what sticks out of it
+    pocket = f.rect(60, 60, cloth("6A7444", None, lambda s: [("4A5230", ease(.08, .04, np.minimum(np.minimum(s.u, 1 - s.u), 1 - s.v)) * .8), ("4A5230", ease(.03, .01, np.abs(s.v - .86)) * .9)]))
+    g = laid_on(f, tree, (-.085, z - .20), (.050, .058), pocket, weigh, lift=.010)
+    sprigs(f, g[0].mean(0) + [0, -.008, -.012], weigh)
+
+
+def sprigs(f, at, weigh):
+    """A few stalks of herbs with small white flowers, standing up out of a pocket."""
+    stalk = f.rect(20, 60, lambda s: mix(mix(np.broadcast_to(rgb("6E8A4A"), (len(s.u), 3)), rgb("A8C27A"), .5 * ease(.6, .9, np.sin(s.v * 30))),
+                                         rgb("F2F0E4"), ease(.82, .9, s.v)))
+    for k, (dx, lean, tall) in enumerate(((-.022, -.20, .085), (-.006, -.05, .105), (.010, .10, .090), (.024, .25, .070))):
+        base = at + [dx, -.004, 0]
+        tip = base + [lean * .05, -.010, tall]
+        path = [base, base + (tip - base) * .5 + [0, -.006, 0], tip]
+        tube(f, path, [.0040, .0045, .0075], stalk, weigh(np.repeat(path, 5, 0)), 5, caps=True)

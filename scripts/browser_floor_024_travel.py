@@ -32,12 +32,13 @@ def instrument(route):
         ("frame(performance.now());", """
           window.test24 = {
             send:e => actions.dispatch(e),
+            music, ambient, sound, townLife,
             teleport(x,z,yaw) { player.position.set(x,.8,z); if (yaw !== undefined) actions.face(yaw); },
             read:() => ({x:player.position.x,z:player.position.z,yaw:actions.yaw,turned:player.rotation.y,
               camera:camera.position.toArray(),radius:map.radius,nav:map.nav?.id ?? null,place:placeLabel,
               draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,
               geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,
-              programs:renderer.info.programs.length,ferry:ferry.position.toArray(),moving:travel.moving})
+              programs:renderer.info.programs.length,goal:quest.goal(),board:quest.view().board,ferry:ferry.position.toArray(),moving:travel.moving})
           };
           frame(performance.now());"""),
     ]:
@@ -64,7 +65,7 @@ class Game:
         page.add_init_script(SOUND+";"+script)
         if places:
             record = json.dumps(dict(version=1, places=list(places), routes=list(routes), charts=[]))
-            page.add_init_script("if (!localStorage.getItem('floor-024:map') && !localStorage.getItem('floor-024:map')) localStorage.setItem('floor-024:map',"+json.dumps(record)+")")
+            page.add_init_script("if (!localStorage.getItem('floor-024:map') && !(JSON.parse(localStorage.getItem('floor-024:save')||'{}').data||{})['floor-024:map']) localStorage.setItem('floor-024:map',"+json.dumps(record)+")")
         page.goto(url+query)
         page.wait_for_function("window.test24", timeout=90000)
 
@@ -130,6 +131,14 @@ def keyboard(browser, url):
     for place, (x, z) in STONES.items():
         game.stand(x-1, z)
         expect(page.locator("#inspect")).to_have_text("F · 使用路石")
+    # The logbook keeps F for itself, and an open dialog refuses a trip.
+    game.stand(-430, -1.2, -1.57)
+    expect(page.locator("#inspect")).to_have_text("F · 翻閱航簿")
+    page.keyboard.press("f")
+    expect(page.locator("#clueDialog")).to_be_visible()
+    assert page.evaluate("test24.send({id:'travel.to',place:'panareze'})") == "rejected"
+    page.keyboard.press("Escape")
+    expect(page.locator("#clueDialog")).to_be_hidden()
     game.close()
     print(f"PASS keyboard: {seconds:.3f} s of fade over {len(moving)} frames", flush=True)
 
@@ -162,11 +171,12 @@ def pointer(browser, url, mobile):
     now = game.read()
     assert now["nav"] is None and abs(now["radius"]-60) < .01 and "晨曦漁港" in now["place"], now
     expect(page.locator("#crossing")).to_contain_text("渡船")
+    assert abs(page.evaluate("shoreGain")-.105) < .001, page.evaluate("shoreGain")
     press("#openMap")
     press("[data-place=duel-island]")
     game.arrived("duel-island")
     page.wait_for_timeout(500)
-    assert "決鬥小島" in game.read()["place"]
+    assert "決鬥小島" in game.read()["place"] and abs(page.evaluate("shoreGain")-.025) < .001
     game.close()
     print("PASS", "touch" if mobile else "mouse", flush=True)
 
@@ -199,9 +209,12 @@ def records(browser, url):
     page.locator("[data-place=bellback-arena]").click()
     page.wait_for_function("!test24.read().moving")
     assert abs(game.read()["z"]+2941) < .01
-    assert page.evaluate("localStorage.getItem('floor-024:map')") is None
+    assert page.evaluate("(JSON.parse(localStorage.getItem('floor-024:save')||'{}').data||{})['floor-024:map']") is None
     game.close()
     print("PASS records, hud=off and review", flush=True)
+
+
+CAPACITY = "() => test24.townLife.people.length + 4"
 
 
 def leaks(browser, url):
@@ -217,18 +230,21 @@ def leaks(browser, url):
     lap(6)
     page.wait_for_timeout(1000)
     before = game.read()
-    record = page.evaluate("localStorage.getItem('floor-024:map')")
+    record = page.evaluate("(JSON.parse(localStorage.getItem('floor-024:save')||'{}').data||{})['floor-024:map']")
     lap(50)
     page.wait_for_timeout(1000)
     after = game.read()
     print("trips", {k: (before[k], after[k]) for k in ["geometries", "textures", "programs", "draws"]}, flush=True)
-    assert page.evaluate("localStorage.getItem('floor-024:map')") == record
+    assert page.evaluate("(JSON.parse(localStorage.getItem('floor-024:save')||'{}').data||{})['floor-024:map']") == record
     lap(1)  # 50 trips end at the isle, so finish the round and compare the same view.
     page.wait_for_timeout(1000)
     after = game.read()
     print("after the round", {k: after[k] for k in ["geometries", "textures", "programs", "draws"]}, flush=True)
+    # A walker or a crowd kit is uploaded when it is first drawn, which depends on the hour the trips ended at: a one-time cost of at most
+    # two geometries or textures each and one shader program for the crowd, not a leak (a leak would grow with the 50 trips).
+    lazy = 2*page.evaluate(CAPACITY)
     for k in ["geometries", "textures", "programs"]:
-        assert after[k] <= before[k], (k, before[k], after[k])
+        assert after[k] <= before[k]+(1 if k == "programs" else lazy), (k, before[k], after[k])
     game.close()
     print("PASS 50 trips", flush=True)
 

@@ -1,0 +1,98 @@
+# 第 24 層技能設計
+
+## 目前如何取得
+
+[戰鬥資料](../../docs/demos/floor-024/combat-data.js)載入兩名角色共 44 招，桐人（kirito）29 招、亞絲娜（asuna）15 招。[學習紀錄](../../docs/demos/floor-024/learned.js)只記兩人共用的欄別。初次進入或紀錄無法讀取時四欄全開，打開[技能書](../../docs/demos/floor-024/skill-book.js)選欄、預覽並裝備即可使用。若有效紀錄只開部分欄，未開欄的招式可預覽和配裝，施放時才會被擋下。目前沒有逐招讀書、交任務或打首領的學習條件。
+
+[技能註記](../../docs/demos/floor-024/skill-notes.js)的 used 表示資料標為原著中本人用過，kind 表示同類武器招式，own 表示本作設計。這些標籤不代表已核實出處。每人各欄第一招為現行初裝。末欄的任務、技能書與首領皆為**原創補完**，僅供未來成長模式使用。
+
+| 角色 | 欄別 | 名稱 | 技能 ID | 來源標籤 | 成長模式取得途徑（草案） |
+| --- | --- | --- | --- | --- | --- |
+| kirito | dash | 音速衝擊 | `sonic_leap` | used | 初裝 |
+| kirito | main | 垂直弧斬 | `vertical_arc` | used | 初裝 |
+| kirito | guard | 格擋 | `guard` | own | 初裝 |
+| kirito | burst | 水平四方斬 | `horizontal_square` | kind | 初裝 |
+| kirito | main | 斜斬 | `slant` | kind | 技能書 |
+| kirito | main | 水平斬 | `horizontal` | used | 技能書 |
+| kirito | main | 垂直斬 | `vertical` | kind | 技能書 |
+| kirito | main | 水平弧斬 | `horizontal_arc` | kind | 技能書 |
+| kirito | main | 蛇咬 | `snake_bite` | used | 技能書 |
+| kirito | main | 銳爪 | `sharp_nail` | kind | 技能書 |
+| kirito | main | 兇猛支點 | `savage_fulcrum` | kind | 技能書 |
+| kirito | dash | 憤怒刺擊 | `rage_spike` | kind | 任務 |
+| kirito | dash | 奪命擊 | `vorpal_strike` | used | 任務 |
+| kirito | dash | 雷霆墜 | `lightning_fall` | kind | 任務 |
+| kirito | dash | 雙重環斬 | `double_circular` | used | 任務 |
+| kirito | main | 鋸齒波 | `serration_wave` | kind | 技能書 |
+| kirito | main | 閃打 | `senda` | kind | 技能書 |
+| kirito | main | 水月 | `suigetsu` | kind | 技能書 |
+| kirito | main | 弦月 | `gengetsu` | kind | 技能書 |
+| kirito | main | 擁抱者 | `embracer` | used | 技能書 |
+| kirito | guard | 旋轉盾 | `spinning_shield` | kind | 任務 |
+| kirito | guard | 十字格擋 | `cross_block` | kind | 任務 |
+| kirito | burst | 垂直四方斬 | `vertical_square` | used | 首領 |
+| kirito | burst | 流星碎擊 | `meteor_break` | kind | 首領 |
+| kirito | burst | 七大罪 | `deadly_sins` | used | 首領 |
+| kirito | burst | 咆哮八度 | `howling_octave` | kind | 首領 |
+| kirito | burst | 新星升騰 | `nova_ascension` | kind | 首領 |
+| kirito | burst | 星爆氣流斬 | `starburst_stream` | used | 首領 |
+| kirito | burst | 日蝕 | `the_eclipse` | used | 首領 |
+| asuna | dash | 流星 | `shooting_star` | used | 初裝 |
+| asuna | main | 線性突刺 | `linear` | used | 初裝 |
+| asuna | guard | 架開 | `parry` | own | 初裝 |
+| asuna | burst | 星屑飛濺 | `star_splash` | kind | 初裝 |
+| asuna | dash | 閃光穿刺 | `flashing_penetrator` | kind | 任務 |
+| asuna | main | 疾紋 | `streak` | kind | 技能書 |
+| asuna | main | 斜刺 | `oblique` | used | 技能書 |
+| asuna | main | 葉紋 | `folium` | kind | 技能書 |
+| asuna | main | 平行刺 | `parallel_sting` | used | 技能書 |
+| asuna | main | 對角刺 | `diagonal_sting` | kind | 技能書 |
+| asuna | main | 三角刺 | `triangular` | used | 技能書 |
+| asuna | burst | 四重痛 | `quadruple_pain` | used | 首領 |
+| asuna | burst | 中子 | `neutron` | used | 首領 |
+| asuna | burst | 星淚 | `starry_tear` | used | 首領 |
+| asuna | burst | 聖母聖詠 | `mothers_rosario` | used | 首領 |
+
+## 裝備與施放現況
+
+- [配裝](../../docs/demos/floor-024/loadout.js)依角色分存於 `floor-024:loadout`，每欄一招，只能換成本人同欄技能。未知或放錯欄的 ID 讀檔時回退該欄初裝。學習紀錄另存於 `floor-024:skills`，兩份格式皆為 v1。
+- 最後一次交戰後須等 480 格（8 秒）才可換裝。拒絕函式可接收賽事名稱，目前呼叫端只傳經過格數。換裝保留能量、清除待發攻擊，該欄重新冷卻。
+- [施放規則](../../docs/demos/floor-024/skills.js)每秒 60 格。突進 dash 冷卻 360 格，主力 main 240 格，防守 guard 放下後 60 格，大招 burst 須滿 100 能量，施放歸零。能量只供大招使用。攻擊最多預存 24 格，只留最新一招。
+- 防守涵蓋正前方左右各 70 度，起手依各招 `parry` 格數判彈刀，之後承受原傷害乘 `factor`。格擋前 10 格可彈刀，後續承傷 30%。架開前 15 格可彈刀，後續承傷 50%。
+
+## 成長與學習流程（原創補完）
+
+[核心規範 §1、§3](../../systems/CORE_MECHANICS_SPEC.md)要求升級自動增加技能槽，完整施放且命中敵怪時，對應武器熟練度增加 1 至 3，上限 1000。以下槽數、門檻及結算方式為本層暫案。
+
+1. 每位角色 Lv.1 有 4 個技能槽，對應戰鬥四欄。核心規範 §1 與[技能系統說明](../../systems/skills/README.md)只寫槽位隨等級增加，未定幾級加一欄，以下為本層提案（**暫定，原創補完**，層主 2026-12-19 決定採用）：達 Lv.40、45、50 各加一欄，之後每 10 級加一欄（Lv.60、70、80、90、100），Lv.100 共 12 欄。本層等級範圍內，Lv.38–39 為 4 欄，Lv.40–44 為 5 欄，Lv.45–49 為 6 欄。新增槽放備選招式，須換入對應戰鬥欄才可出手。更換備選同樣受脫戰限制。升級不需配點，讀檔按等級重算，不重複加槽。
+2. 依角色與武器類別分記熟練度，體術另計。從起手到收招完成，只要至少一段命中敵怪就結算一次。按命中不同段數 1、2、3 以上分別加 1、2、3，同段掃中多名敵人只算一段。空揮、中斷、木人、決鬥與單純防守不計。初裝門檻為 0，確保有可練習的起手招。尚無初裝的類別須先由訓練場提供零門檻練習招。
+3. 初裝自動習得。技能書途徑由帕納雷澤訓練場提供指定招式的教材，閱讀並在木人前完成一次教學預演。任務途徑由城鎮守衛發放突進或防守試課，依招式完成一次穿越標線或成功彈刀並回報。試課可暫用目標招，不寫入配裝。
+4. 首次擊敗撞鐘背甲取得 `flag_f024_bellback_defeated` 後，回訓練場開放兩人表列的首領教材，逐招選讀。既有通關紀錄可補領，無須重打或搶最後一擊。
+5. 完成來源條件後，技能書、任務、首領三路分別要求熟練度 50、100、300。未達標保留資格，達標時自動登記角色與技能 ID，重複觸發不重發。已學清單不占槽，裝入備選或戰鬥欄才占槽。上述門檻不追溯既有試玩存檔。
+
+## [RFC #494](https://github.com/waterdolphinkiller/sao-100-floors/issues/494) 欄位對照
+
+以下按提案正文對照，尚待定案。轉換建議為原創補完。
+
+| RFC 欄位 | 現有資料與待辦 |
+| --- | --- |
+| `skill_id` | 沿用 `id`，另查全塔 snake_case ID 衝突。 |
+| `name_zh`、`name_en`、`name_ja` | 中文取 `name`，英文待補。日文僅在原著來源核實後取註記首欄，略過占位符。 |
+| `weapon_category` | 逐招對照共用武器清單，須區分單手劍、雙劍、細劍與體術。 |
+| `tags` | 依 `dash` 位移、`thrust` 與多段 `hits` 建議標籤，再人工核對。 |
+| `required_proficiency` | 現行無逐招門檻，草案採上節數值，限 0–1000。 |
+| `combat_spec.frames_60fps` | 依序取 `windup`、`active`、`recover`，秒數由格數除以 60。 |
+| `combat_spec.hit_frames_60fps` | 取 `hits` 各段起訖格，確認兩端是否含入。 |
+| `combat_spec.hit_multiplier` | `damage` 為逐段傷害，須除以同角色同條件普攻平均傷害，逐段對齊。 |
+| `connect` | 預設 false，連段索引 `then` 不直接換算成接技許可。 |
+| `source` | own 對應 original，used、kind 待考證後再填 canon 或 original。 |
+| `source_ref` | 原著招式需補逐招出處，來源標籤不足以代替引用。 |
+| `unique` | 逐招審核獨有資格，角色限定配裝不足以判定。 |
+| `floors_usable` | 目前只確認第 24 層 demo，跨層範圍待共用資料確認。 |
+| `floor_tuning` | 記本層欄別、冷卻、能量與換裝限制，保留防守參數，待防守範本定案。 |
+
+## 實作缺口與驗收
+
+- 成長與存檔尚缺逐招資格、熟練度、備選槽與升級連動。建議 v2 將 v1 已開欄全部招式保留給兩名角色，維持現有配裝，明確區分新成長檔與舊試玩檔。測試跨角色隔離、升級重讀及 熟練度從 999 增加 3 時封頂於 1000。
+- 教材、試課、首領補領與未達門檻提示尚未接入。測試重複交件、先通關後開書、滿槽學習和未習得時禁止正式配裝。
+- 補齊來源、武器分類、普攻基準與防守格式，再驗證格秒一致、命中窗與倍率等長。超過 RFC 上位連擊建議的 8 擊者須逐招說明代價或另走獨有技審查。核對賽事換裝封鎖是否接線。

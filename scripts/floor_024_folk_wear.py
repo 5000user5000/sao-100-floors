@@ -649,7 +649,11 @@ def sleeve(f, side, end, room, rect, over=None, start=.45, rows=16, cols=14, wea
         for _ in range(3):
             g = tuck(g, over)
             g[1:-1] = g[1:-1] * .6 + (g[:-2] + g[2:] + np.roll(g, 1, 1)[1:-1] + np.roll(g, -1, 1)[1:-1]) * .1
-    f.grid(g, rect, closed=True, flip=side == "right")
+    # Each ring moves with the arm at its middle. Weighted by the nearest skin, the inside of a loose sleeve took the ribs
+    # and stayed behind when the elbow bent or the arm rose, pulling the cloth into a web under the arm.
+    tag = ".L" if side == "left" else ".R"
+    ring_w = f.body.weights_near(centre, count=12, only=["UpperArm" + tag, "LowerArm" + tag, "Hand" + tag, "Chest"])
+    f.grid(g, rect, np.repeat(ring_w, cols, 0), closed=True, flip=side == "right")
 
 
 def sleeve_paint(color, long=.40, round_=.42, gathers=.14):
@@ -670,7 +674,7 @@ def rolled_sleeves(f, color, over, end=2.20, full=1.0):
     for side in ("left", "right"):
         sleeve(f, side, end, ([0, .25, .6, .85, 1], [.010, .014, .018, .024 * full, .016 * full]), rect, over, rows=18 if full == 1 else 12)
         _, centre, d, flesh = f.body.limb([side + j for j in ARM], end - .13, end + .10, 7)
-        a, rows = np.linspace(0, 2 * np.pi, 16, endpoint=False), []
+        a, rows, middles = np.linspace(0, 2 * np.pi, 16, endpoint=False), [], []
         for t, out in zip((0, .06, .25, .46, .52, .62, .85, 1, .97), (.014, .026, .031, .027, .022, .028, .027, .017, .004)):
             i = t * 6
             c = np.array([np.interp(i, range(7), centre[:, k]) for k in range(3)])
@@ -678,7 +682,11 @@ def rolled_sleeves(f, color, over, end=2.20, full=1.0):
             u = unit(np.array([1.0, 0, 0]) - q * q[0])
             r = np.interp(i, range(7), flesh) + out * full + .0016 * np.cos(a * 5 + 9 * t)
             rows.append(c + r[:, None] * (np.cos(a)[:, None] * u + np.sin(a)[:, None] * np.cross(q, u)))
-        f.grid(np.array(rows), roll, closed=True)
+            middles.append(c)
+        # The roll moves with the arm inside it, not with the ribs it hangs beside.
+        tag = ".L" if side == "left" else ".R"
+        w = f.body.weights_near(np.array(middles), count=12, only=["UpperArm" + tag, "LowerArm" + tag, "Hand" + tag])
+        f.grid(np.array(rows), roll, np.repeat(w, len(a), 0), closed=True)
 
 
 # ---------- clothes for the lower body ----------
@@ -888,12 +896,16 @@ def puffed_sleeves(f, color, over=None, end=2.50):
     for side in ("left", "right"):
         sleeve(f, side, end, ([0, .2, .45, .80, .94, 1], [.008, .016, .020, .030, .022, .006]), rect, over, start=.45 if over else .60, rows=17, weave=.004)
         _, centre, d, flesh = f.body.limb([side + j for j in ARM], end - .05, end + .13, 5)
-        a, rows = np.linspace(0, 2 * np.pi, 20, endpoint=False), []
+        a, rows, middles = np.linspace(0, 2 * np.pi, 20, endpoint=False), [], []
         for t, out, frill in ((.10, .005, 0), (.14, .010, 0), (.42, .009, 0), (.46, .005, 0), (.7, .010, .002), (.95, .016, .0045), (.93, .004, .003)):
             c, q, r = (np.array([np.interp(t * 4, range(5), m[:, k]) for k in range(m.shape[1])]) for m in (centre, d, flesh[:, None]))
             u = unit(np.array([1.0, 0, 0]) - unit(q) * unit(q)[0])
             rows.append(c + (r[0] + out + frill * np.cos(a * 7))[:, None] * (np.cos(a)[:, None] * u + np.sin(a)[:, None] * np.cross(unit(q), u)))
-        f.grid(np.array(rows), band, closed=True)
+            middles.append(c)
+        # The band moves with the forearm inside it, not with the waist it hangs beside.
+        tag = ".L" if side == "left" else ".R"
+        w = f.body.weights_near(np.array(middles), count=12, only=["UpperArm" + tag, "LowerArm" + tag, "Hand" + tag])
+        f.grid(np.array(rows), band, np.repeat(w, len(a), 0), closed=True)
     return rect
 
 
@@ -1001,8 +1013,9 @@ def shawl(f, under, color, trim, tied=True, paint=None):
     f.grid(ball, rect, "Chest", closed=True, caps=True, span=(0, 1, 0, .4))
 
 
-def basket(f, side="left"):
-    """A flat basket on the forearm, filled with cut flowers. A separate object on the same picture and skeleton."""
+def basket(f, side="left", fill="flowers"):
+    """A flat basket on the forearm, filled with cut flowers (or with what was bought at the market: fill="market").
+    A separate object on the same picture and skeleton."""
     b = f.body
     tag = ".L" if side == "left" else ".R"
     elbow, wrist = b.bone_at["LowerArm" + tag], b.bone_at["Hand" + tag]
@@ -1033,6 +1046,8 @@ def basket(f, side="left"):
     d = unit(np.gradient(np.array(arch), axis=0))
     f.grid(np.array([[p + (math.cos(q) * .011) * ahead + math.sin(q) * .0045 * np.cross(d_, ahead) for q in np.linspace(0, 2 * np.pi, 5, endpoint=False)] for p, d_ in zip(arch, d)]),
            weave, closed=True, flip=True, span=(0, .25, 0, 1), **held)
+    if fill == "market":
+        return groceries(f, at, held)
     dice = np.random.default_rng(11)
     petals = [f.rect(26, 26, lambda s, c=c, core=core: mix(mix(np.broadcast_to(rgb(c), (len(s.u), 3)), shadow(rgb(c), .62), .8 * ease(.30, .12, np.hypot(s.u - .5, s.v - .5))), rgb(core),
                                                           ease(.13, .11, np.hypot(s.u - .5, s.v - .5)))) for c, core in (("F2E9DF", "E0A63C"), ("E58A86", "F3D58A"), ("8C7FC0", "F1E2A0"), ("E9B64B", "8A5426"))]
@@ -1059,3 +1074,25 @@ def basket(f, side="left"):
 
 
 # ---------- people ----------
+
+
+def groceries(f, at, held):
+    """A cabbage, a loaf, apples and two leeks in a basket. at(x, y, z): a place in the basket, x along the forearm."""
+    from floor_024_folk_trades import tube  # the trades build on this file
+    def lump(c, r, rect, rows=7, cols=12, wobble=0.0):
+        a, t = np.linspace(0, 2 * np.pi, cols, endpoint=False), np.linspace(.04, .96, rows) * np.pi
+        f.grid(np.array([[at(*(np.array(c) + np.array(r) * [math.sin(v) * math.cos(u), math.sin(v) * math.sin(u), -math.cos(v)] * (1 + wobble * math.sin(3 * u + 2 * v))))
+                          for u in a] for v in t]), rect, closed=True, caps=True, **held)
+    leaves = f.rect(70, 60, lambda s: mix(mix(np.broadcast_to(rgb("8DB060"), (len(s.u), 3)), rgb("D6E4A2"), .8 * ease(.04, .01, np.abs((s.u * 5 + .4 * s.v) % 1 - .5))),
+                                          rgb("557A38"), .6 * ease(.55, .95, s.v)))
+    lump((-.060, .015, .088), (.056, .054, .050), leaves, wobble=.06)
+    crust = f.rect(60, 40, lambda s: mix(mix(np.broadcast_to(rgb("C8873E"), (len(s.u), 3)), rgb("E8C07A"), .9 * ease(.04, .01, np.abs((s.u * 4) % 1 - .5)) * ease(.3, .45, s.v)),
+                                         rgb("8A5426"), .5 * ease(.6, .2, s.v)))
+    lump((.060, -.035, .084), (.080, .036, .030), crust, cols=14)
+    apple = f.rect(30, 30, lambda s: mix(mix(np.broadcast_to(rgb("C2402E"), (len(s.u), 3)), rgb("E9A33E"), .45 * ease(.3, .9, np.sin(s.u * 6.3 + 1))), rgb("7A2218"), .5 * ease(.5, .1, s.v)))
+    for x, y in ((.085, .045), (.040, .062), (.112, .004)):
+        lump((x, y, .078), (.027, .027, .025), apple, rows=5, cols=8)
+    stalk = f.rect(20, 70, lambda s: mix(mix(np.broadcast_to(rgb("F0EEDC"), (len(s.u), 3)), rgb("9CC070"), ease(.45, .6, s.v)), rgb("4F7A34"), ease(.75, .95, s.v)))
+    for y, lean in ((-.050, .0), (-.068, .012)):
+        tube(f, [at(.04, y, .062), at(-.05, y - lean, .115), at(-.15, y - 2 * lean, .175), at(-.20, y - 3 * lean, .205)], [.013, .012, .009, .004], stalk, held["w"], 6,
+             node=held["node"], caps=True)
