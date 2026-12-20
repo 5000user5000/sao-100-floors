@@ -1,0 +1,94 @@
+// 程序幾何工具：把多個帶頂點色的幾何合併成單一網格，減少繪製呼叫。
+import * as T from '../floor-041/three.module.min.js';
+
+const tmpC = new T.Color();
+
+export function painted(geo, color) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  tmpC.set(color);
+  const n = g.attributes.position.count, c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { c[i * 3] = tmpC.r; c[i * 3 + 1] = tmpC.g; c[i * 3 + 2] = tmpC.b; }
+  g.setAttribute('color', new T.BufferAttribute(c, 3));
+  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k);
+  return g;
+}
+
+export function merge(geos) {
+  let n = 0;
+  for (const g of geos) n += g.attributes.position.count;
+  const p = new Float32Array(n * 3), nr = new Float32Array(n * 3), c = new Float32Array(n * 3);
+  let o = 0;
+  for (const g of geos) {
+    p.set(g.attributes.position.array, o * 3);
+    nr.set(g.attributes.normal.array, o * 3);
+    c.set(g.attributes.color.array, o * 3);
+    o += g.attributes.position.count;
+  }
+  const out = new T.BufferGeometry();
+  out.setAttribute('position', new T.BufferAttribute(p, 3));
+  out.setAttribute('normal', new T.BufferAttribute(nr, 3));
+  out.setAttribute('color', new T.BufferAttribute(c, 3));
+  out.computeBoundingSphere();
+  return out;
+}
+
+const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), s = new T.Vector3(), v = new T.Vector3();
+
+export class Kit {
+  constructor() { this.parts = []; }
+  add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
+    const g = painted(geo.clone(), color);
+    m4.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), s.set(sx, sy, sz));
+    g.applyMatrix4(m4);
+    this.parts.push(g);
+    return this;
+  }
+  mesh(material) {
+    const m = new T.Mesh(merge(this.parts), material);
+    this.parts = [];
+    return m;
+  }
+  get size() { return this.parts.length; }
+}
+
+export const G = {
+  box: new T.BoxGeometry(1, 1, 1),
+  cyl4o: new T.CylinderGeometry(0.5, 0.5, 1, 4, 1, true),
+  cyl6: new T.CylinderGeometry(0.5, 0.5, 1, 6),
+  cyl10: new T.CylinderGeometry(0.5, 0.5, 1, 10),
+  cone4: new T.ConeGeometry(0.7071, 1, 4, 1, true),
+  cone7: new T.ConeGeometry(0.5, 1, 7, 1, true),
+  ico: new T.IcosahedronGeometry(0.5, 0),
+  ico1: new T.IcosahedronGeometry(0.5, 1),
+  dodec: new T.DodecahedronGeometry(0.5, 0),
+  octa: new T.OctahedronGeometry(0.5, 0),
+};
+
+// 屋頂：三角柱
+export const roofGeo = (() => {
+  const sh = new T.Shape();
+  sh.moveTo(-0.5, 0); sh.lineTo(0.5, 0); sh.lineTo(0, 0.5); sh.lineTo(-0.5, 0);
+  const g = new T.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false });
+  g.translate(0, 0, -0.5);
+  return g;
+})();
+
+export function arch(radius, tube, color, kit, x, y, z, ry = 0) {
+  kit.add(new T.TorusGeometry(radius, tube, 5, 12, Math.PI), color, x, y, z, 0, ry, 0);
+}
+
+// 柔光點貼圖（canvas 產生，無外部檔案）
+export function glowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.25, 'rgba(255,255,255,.55)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  return t;
+}
