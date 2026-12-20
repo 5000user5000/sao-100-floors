@@ -223,6 +223,8 @@ export class Boss {
     this.head = {}; this.neck = {};
     this.g.traverse((o) => {
       if (o.isMesh) o.frustumCulled = false;
+      if (o.name === 'SealHornRightMesh') this.horn = o;
+      if (o.isMesh) for (const m of [].concat(o.material)) if (m.name === 'TriheadVeinGlow') this.vein = m;
       for (const k in HEAD_BONES) { if (o.name === HEAD_BONES[k]) this.head[k] = o; if (o.name === NECK_BONES[k]) this.neck[k] = o; }
     });
     this.headR = this.head.R;
@@ -254,6 +256,7 @@ export class Boss {
   setHead(k, on) {
     if (!this.head[k]) return;
     this.hidden[k] = !on;
+    if (k === 'R' && this.horn) this.horn.visible = on; // 斷頭瞬間封印角一起折落（掉落物另由 fight 給）
     if (on) { this.grow[k] = 0; const clip = k === 'R' ? 'RegrowRight' : k === 'L' ? 'RegrowLeft' : null; if (clip) this.play(clip, 0.1); }
   }
   get headRHidden() { return this.hidden.R; }
@@ -268,6 +271,9 @@ export class Boss {
     }
     this.g.visible = this.g.userData.gone ? false : Math.hypot(this.x - camPos.x, -this.y - camPos.z) < 220;
     if (this.g.visible) this.mixer.update(dt);
+    // 水脈慢速脈動：自發光 1.2–2.2，約 4.8 秒一輪
+    this.pulseT = (this.pulseT || 0) + dt;
+    if (this.vein) this.vein.emissiveIntensity = 1.7 + 0.5 * Math.sin(this.pulseT * 1.3);
     for (const k in this.head) {
       if (this.hidden[k]) this.head[k].scale.setScalar(0.0001);
       else if (this.grow[k] < 1) { this.grow[k] = Math.min(1, this.grow[k] + dt / 1.2); this.head[k].scale.multiplyScalar(Math.max(0.05, this.grow[k])); }
