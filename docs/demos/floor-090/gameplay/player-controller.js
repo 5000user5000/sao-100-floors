@@ -12,11 +12,16 @@ import * as THREE from 'three';
 import { loadTownPlayer } from '../../floor-001/town-player.js?v=1';
 import { loadSmartGlb } from '../../floor-001/glb-rig-loader.js?v=17';
 import { METRICS, TELEPORT_POINTS } from '../config/world-data.js';
-import { getTerrainHeight, querySubZone } from '../engine/terrain-collision.js';
+import { getTerrainHeight, querySubZone, sampleSurfaceType } from '../engine/terrain-collision.js';
 
-export function createPlayerAndCameraController(scene, camera, domElement, collisionWorld) {
+export function createPlayerAndCameraController(scene, camera, domElement, collisionWorld, { onFootstep = null } = {}) {
   const spawn = TELEPORT_POINTS[0]; // 轉移門星環大廣場 (0, 0, +685)
-  const playerPos = new THREE.Vector3(spawn.x, getTerrainHeight(spawn.x, spawn.z) + 0.25, spawn.z);
+  let initFloorY = collisionWorld.sampleFloorY ? collisionWorld.sampleFloorY(spawn.x, spawn.z, 65) : getTerrainHeight(spawn.x, spawn.z);
+  // 轉移門四層圓弧石壇 GLB 非同步載入前，先將出生點安全預置於羅盤頂面高度 (+1.62m)，徹底杜絕開局卡進石壇內部！
+  if (Math.hypot(spawn.x, spawn.z - 686.0) < 10.5 && initFloorY < 3.0) {
+    initFloorY += 1.62;
+  }
+  const playerPos = new THREE.Vector3(spawn.x, initFloorY + 0.14, spawn.z);
   const playerVel = new THREE.Vector3();
   let playerYaw = spawn.yaw;
   let prevYaw = spawn.yaw;
@@ -55,8 +60,8 @@ export function createPlayerAndCameraController(scene, camera, domElement, colli
           enableAutoRig: false
         });
         if (sword?.group) {
-          sword.group.position.set(0.04, -0.14, -0.05);
-          sword.group.rotation.set(0.16, 0.08, -2.52);
+          sword.group.position.set(0.06, -0.04, -0.09);
+          sword.group.rotation.set(0.22, 0.12, -2.48);
           loaded.backSocket.add(sword.group);
         }
       }
@@ -393,7 +398,12 @@ export function createPlayerAndCameraController(scene, camera, domElement, colli
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         playerYaw += diff * Math.min(1, 14.0 * dt);
+        const prevStepBucket = Math.floor(walkPhase / Math.PI);
         walkPhase += stepDist * 2.35;
+        const nextStepBucket = Math.floor(walkPhase / Math.PI);
+        if (onGround && onFootstep && nextStepBucket > prevStepBucket) {
+          onFootstep(sampleSurfaceType(playerPos.x, playerPos.z), isSprint);
+        }
       }
 
       let turnDelta = playerYaw - prevYaw;
@@ -476,6 +486,15 @@ export function createPlayerAndCameraController(scene, camera, domElement, colli
         flyVel.lerp(_wishVel, Math.min(1, 10.5 * dt));
         flyPos.addScaledVector(flyVel, dt);
 
+        // 城盤內（r < 735m）防穿地護欄：低頭按 W 直衝時貼地滑行不穿入地底
+        if (Math.hypot(flyPos.x, flyPos.z) < 735) {
+          const minFlyY = getTerrainHeight(flyPos.x, flyPos.z) + 1.2;
+          if (flyPos.y < minFlyY) {
+            flyPos.y = minFlyY;
+            if (flyVel.y < 0) flyVel.y = 0;
+          }
+        }
+
         camera.position.copy(flyPos);
         camera.lookAt(flyPos.x + lookDir.x * 20, flyPos.y + lookDir.y * 20, flyPos.z + lookDir.z * 20);
       }
@@ -502,6 +521,18 @@ export function createPlayerAndCameraController(scene, camera, domElement, colli
     };
   }
 
+  /** 當非同步 GLB 碰撞殼載入並重建全城 BVH 後，自動確保角色安全站於最新地表／石壇頂面之上，絕不被新載入模型罩住卡死！ */
+  function snapPlayerAboveFloor() {
+    if (!collisionWorld?.sampleFloorY) return;
+    const topY = collisionWorld.sampleFloorY(playerPos.x, playerPos.z, playerPos.y + 4.5);
+    if (Number.isFinite(topY) && topY > playerPos.y + 0.05 && topY <= playerPos.y + 4.4) {
+      playerPos.y = topY + 0.08;
+      playerVel.y = 0;
+      onGround = true;
+      avatarAnchor.position.copy(playerPos);
+    }
+  }
+
   return {
     update,
     setMode,
@@ -511,6 +542,7 @@ export function createPlayerAndCameraController(scene, camera, domElement, colli
     toggleFreeFly: cycleMode,
     applyConceptView,
     teleportTo,
+    snapPlayerAboveFloor,
     getMode: () => mode,
     getFlyBaseSpeed: () => Math.round(flyBaseSpeed),
     getPlayerPos: () => playerPos,

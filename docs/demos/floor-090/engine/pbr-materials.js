@@ -18,6 +18,15 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { PALETTE } from '../config/world-data.js';
 
 const SHARED_PBR_BASE = new URL('../../floor-001/textures/pbr/', import.meta.url);
+const F090_PBR_2K_BASE = new URL('../textures/pbr_2k/', import.meta.url);
+const F090_TEX_2K_BASE = new URL('../textures/', import.meta.url);
+const F090_2K_OVERRIDES = new Set([
+  'castle_stone_diff.webp', 'castle_stone_nor.webp', 'castle_stone_rough.webp',
+  'oak_wood_diff.webp', 'oak_wood_nor.webp', 'oak_wood_rough.webp',
+  'dark_iron_diff.webp', 'dark_iron_nor.webp', 'dark_iron_rough.webp',
+  'plaster_diff.webp', 'plaster_nor.webp', 'plaster_rough.webp',
+  'roof_diff.webp', 'roof_nor.webp', 'roof_rough.webp'
+]);
 const _texLoader = new THREE.TextureLoader();
 const _texCache = new Map();
 
@@ -25,7 +34,17 @@ export function loadSharedPbrTexture(filename, { isColor = false } = {}) {
   const key = `${filename}::${isColor ? 'srgb' : 'lin'}`;
   if (_texCache.has(key)) return _texCache.get(key);
 
-  const url = new URL(filename, SHARED_PBR_BASE).href;
+  let url;
+  if (F090_2K_OVERRIDES.has(filename)) {
+    // 第 90 層全面升級原生 2K 實拍 PBR（涵蓋全城 36 款 Blender 道具、石壆、城牆、巨鐘與天幕建築！）
+    url = new URL(filename, F090_PBR_2K_BASE).href;
+  } else if (filename === 'cobble_diff.webp') {
+    url = new URL('cobble_2k_diff.webp', F090_TEX_2K_BASE).href;
+  } else if (filename === 'cobble_nor.webp') {
+    url = new URL('cobble_2k_nor.webp', F090_TEX_2K_BASE).href;
+  } else {
+    url = new URL(filename, SHARED_PBR_BASE).href;
+  }
   const tex = _texLoader.load(url);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;

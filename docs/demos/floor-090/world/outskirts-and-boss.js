@@ -18,6 +18,7 @@ import { METRICS, OUTSKIRTS_AND_BOSS_SLOTS } from '../config/world-data.js';
 import { getGorgeFactor, getTerrainHeight } from '../engine/terrain-collision.js';
 import { injectClayShader } from '../engine/asset-slots.js';
 import { spawnGlbClones, spawnGlbInstanced } from '../engine/glb-batch-spawner.js';
+import { createOverlookStonePavingMaterial } from './hero-south-overlook.js';
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -36,6 +37,18 @@ function distToSegment2D(px, pz, ax, az, bx, bz) {
   return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
 }
 
+const _outskirtsShadowProxyMat = new THREE.MeshBasicMaterial({
+  colorWrite: false,
+  depthWrite: false
+});
+
+function makeOutskirtsShadowCollider(geo) {
+  const m = new THREE.Mesh(geo, _outskirtsShadowProxyMat);
+  m.castShadow = true;
+  m.receiveShadow = false;
+  return m;
+}
+
 function buildResonanceGateProxy(
   container,
   slotRegistry,
@@ -48,13 +61,11 @@ function buildResonanceGateProxy(
   const clearOpening = 6.4;
   const pillarW = (width - clearOpening) * 0.5;
 
-  // 隱藏左右雙門墩物理碰撞盒（保留中間 6.4m 暢通穿行門道）
+  // 低模雙門墩保留作為軟陰影代理，物理碰撞全面升級為 100% 貼身純幾何 Trimesh 碰撞殼（中央 6.4m 拱門暢通無阻！）
   for (const side of [-1, 1]) {
-    const pCol = new THREE.Mesh(new THREE.BoxGeometry(pillarW, height + 2.0, depth), mats.monument);
+    const pCol = makeOutskirtsShadowCollider(new THREE.BoxGeometry(pillarW, height + 2.0, depth));
     pCol.position.set(side * (clearOpening * 0.5 + pillarW * 0.5), height * 0.5, 0);
-    pCol.visible = false;
     container.add(pCol);
-    slotRegistry.registerCollider(pCol);
 
     if (addFlankWalls) {
       const flankSegments = [
@@ -74,11 +85,14 @@ function buildResonanceGateProxy(
     }
   }
 
-  // 掛載 Blender 5.3 獨立精雕《雙峰尖削白石門墩 & 13.6m 暗鍛鐵雙星盤咬合齒輪巨門扇》.glb (對照 views/05.jpg！)
+  // 掛載 2K 原生 PBR《雙峰白石 & 青銅雙星盤咬合齒輪共鳴門》.glb ＋ 100% 貼身 Trimesh 碰撞殼！
   spawnGlbClones(container, './models/landmarks/f090_resonance_gate.glb', [{ x: 0, y: 0, z: 0 }], {
-    targetHeight: height + 3.2,
-    sinkY: 0.45,
-    f090Materials: mats
+    targetHeight: height + 4.5,
+    sinkY: 0.78,
+    frostStrength: 0.22,
+    envMapIntensity: 1.25,
+    castShadow: false,
+    colliderUrl: './models/colliders/f090_resonance_gate_col.glb'
   });
 }
 
@@ -443,78 +457,124 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
             g.add(slotRegistry.makeBlockMesh(braceGeo, mats.coldSteel, { wireframeMat: mats.wireSteel, collide: false }));
           }
 
+          // 以 Blender 5.3 精雕《冷鋼斜頂防雪貨棚》f090_cargo_shed.glb 徹底替換早期灰盒方塊庫房棚！
+          const cargoShedPlacements = [];
           for (const side of [-1, 1]) {
-            const shedGeo = new THREE.BoxGeometry(28.0, 11.5, 16.0);
-            shedGeo.translate(side * 28.0, 5.75, -d * 0.24);
-            g.add(slotRegistry.makeBlockMesh(shedGeo, mats.stone));
+            const shedCol = makeOutskirtsShadowCollider(new THREE.BoxGeometry(28.0, 11.5, 16.0));
+            shedCol.position.set(side * 28.0, 5.75, -d * 0.24);
+            g.add(shedCol);
+            slotRegistry.registerCollider(shedCol);
 
-            const shedWin = new THREE.BoxGeometry(20.0, 2.2, 16.4);
-            shedWin.translate(side * 28.0, 4.2, -d * 0.24);
-            g.add(new THREE.Mesh(shedWin, mats.warmEmissive));
+            cargoShedPlacements.push({
+              x: side * 28.0,
+              y: 0,
+              z: -d * 0.24,
+              rotY: 0
+            });
           }
+          spawnGlbInstanced(g, './models/props/f090_cargo_shed.glb', cargoShedPlacements, {
+            targetHeight: 13.0,
+            sinkY: 0.12,
+            frostStrength: 0.20,
+            envMapIntensity: 1.15,
+            castShadow: false
+          });
 
+          // Batch 3：掛載 3 座 11.5 萬面 Tripo 原生 PBR《重載暗鋼懸崖絞盤吊臂》（低模陰影代理投射輪廓陰影！）
+          const cranePlacements = [];
           for (let ci = -1; ci <= 1; ci++) {
             const cx = ci * 28.0;
-            const winchHouse = new THREE.BoxGeometry(10.5, 15.5, 12.5);
-            winchHouse.translate(cx, 7.75, 8.0);
-            g.add(slotRegistry.makeBlockMesh(winchHouse, mats.coldSteel, { wireframeMat: mats.wireSteel }));
+            const winchCol = makeOutskirtsShadowCollider(new THREE.BoxGeometry(10.5, 14.0, 12.0));
+            winchCol.position.set(cx, 7.0, 8.0);
+            g.add(winchCol);
 
-            const boomGeo = new THREE.BoxGeometry(4.2, 3.8, 44.0);
-            boomGeo.rotateX(-0.26);
-            boomGeo.translate(cx, 18.5, 29.5);
-            g.add(slotRegistry.makeBlockMesh(boomGeo, mats.silverSteel, { wireframeMat: mats.wireSteel, collide: false }));
-
-            const tieGeo = new THREE.CylinderGeometry(0.35, 0.35, 28.0, 6);
-            tieGeo.rotateX(0.65);
-            tieGeo.translate(cx, 19.0, 14.0);
-            g.add(new THREE.Mesh(tieGeo, mats.silverSteel));
+            cranePlacements.push({
+              x: cx,
+              y: 0,
+              z: 17.5,
+              rotY: -Math.PI * 0.5
+            });
 
             const crateHolder = new THREE.Group();
-            crateHolder.position.set(cx, -14.0, 48.5);
+            crateHolder.position.set(cx, -14.0, 32.5);
 
-            const cableGeo = new THREE.CylinderGeometry(0.24, 0.24, 38.0, 6);
-            cableGeo.translate(0, 19.0, 0);
+            const cableGeo = new THREE.CylinderGeometry(0.22, 0.22, 34.0, 6);
+            cableGeo.translate(0, 17.0, 0);
             crateHolder.add(new THREE.Mesh(cableGeo, mats.silverSteel));
 
-            const crateGeo = new THREE.BoxGeometry(8.2, 6.8, 7.6);
-            crateHolder.add(slotRegistry.makeBlockMesh(crateGeo, mats.stone, { collide: false }));
+            spawnGlbClones(crateHolder, '../floor-080/models/props/wooden_military_crate.glb', [{ x: 0, y: -2.4, z: 0, rotY: ci * 0.4 }], {
+              targetHeight: 4.8,
+              sinkY: 0.0,
+              frostStrength: 0.28,
+              castShadow: false
+            });
             g.add(crateHolder);
             craneCrates.push({ holder: crateHolder, phase: (ci + 1) * 2.1 });
           }
+          spawnGlbClones(g, './models/outskirts/f090_cliff_winch_crane.glb', cranePlacements, {
+            targetHeight: 28.5,
+            sinkY: 0.72,
+            frostStrength: 0.20,
+            envMapIntensity: 1.26,
+            castShadow: false,
+            colliderUrl: './models/colliders/f090_cliff_winch_crane_col.glb'
+          });
+
+          // 懸崖物資平台共用工業道具（烤火鐵桶爐與金屬工具箱）
+          spawnGlbInstanced(g, '../floor-080/models/props/metal_toolbox.glb', [
+            { x: -16, y: 0, z: -2, rotY: 0.4 },
+            { x: 16, y: 0, z: -2, rotY: -0.6 },
+            { x: 0, y: 0, z: -8, rotY: 1.1 }
+          ], { targetHeight: 0.52, sinkY: 0.02, frostStrength: 0.24 });
+          spawnGlbInstanced(g, './models/props/f090_hearth_stove.glb', [
+            { x: -12, y: 0, z: -12, rotY: 0.2 },
+            { x: 12, y: 0, z: -12, rotY: -0.5 }
+          ], { targetHeight: 1.36, sinkY: 0.03, frostStrength: 0.14 });
         } else if (s.id === 'windbreak-arch-camp') {
           // ===================================================================
           // 【微地標 #1：西郊《斷拱守風營》8 人前哨駐營擴編版 (64×54m)】
-          // L 型雙跨巨型神殿斷拱防風巨壁 + 7 座營帳石棚（1 主測繪棚 + 4 雙人防寒斜脊行軍帳 + 2 後勤棚）+ 8 人圍坐大篝火三腳吊鍋圈！
+          // Batch 3 升級：L 型雙跨 11.5 萬面 Tripo 原生 PBR《破碎神殿斷拱》防風巨壁 + 7 座營帳石棚 + 8 人圍坐大篝火吊鍋圈！
           // ===================================================================
-          // 1) 西北與東北 L 型雙跨巨型傾斜大理石神殿斷拱屏障
-          const mainArch = new THREE.Group();
-          mainArch.position.set(-4.5, -1.0, -16.5);
-          mainArch.rotation.set(0.07, 0.12, -0.05);
+          // 1) 西北與東北 L 型雙跨原生 PBR 巨型神殿斷拱防風屏障（隱藏石柱碰撞盒防穿模）
+          const campArchPlacements = [
+            { x: -4.5, y: 0, z: -16.5, rotY: 0.12, tiltX: 0.05, tiltZ: -0.04, scale: 1.0 },
+            { x: 15.5, y: 0, z: -8.5, rotY: -0.82, tiltX: 0.04, tiltZ: -0.06, scale: 0.76 }
+          ];
+          for (const cap of campArchPlacements) {
+            for (const side of [-1, 1]) {
+              const pCol = makeOutskirtsShadowCollider(new THREE.CylinderGeometry(2.1 * cap.scale, 2.5 * cap.scale, 18.0 * cap.scale, 8));
+              const off = side * 9.5 * cap.scale;
+              pCol.position.set(
+                cap.x + Math.cos(cap.rotY) * off,
+                9.0 * cap.scale,
+                cap.z - Math.sin(cap.rotY) * off
+              );
+              g.add(pCol);
+            }
+          }
+          spawnGlbClones(g, './models/outskirts/f090_ruined_temple_arch.glb', campArchPlacements, {
+            targetHeight: 22.5,
+            sinkY: 1.15,
+            frostStrength: 0.28,
+            envMapIntensity: 1.12,
+            castShadow: false,
+            colliderUrl: './models/colliders/f090_ruined_temple_arch_col.glb'
+          });
 
-          const colA = new THREE.CylinderGeometry(2.0, 2.35, 23.5, 14);
-          colA.translate(-10.5, 11.75, 0);
-          mainArch.add(slotRegistry.makeBlockMesh(colA, mats.monument));
-
-          const colB = new THREE.CylinderGeometry(1.95, 2.3, 19.2, 14);
-          colB.translate(7.5, 9.6, 0);
-          mainArch.add(slotRegistry.makeBlockMesh(colB, mats.monument));
-
-          const lintelMain = new THREE.BoxGeometry(22.5, 3.6, 4.8);
-          lintelMain.rotateZ(-0.11);
-          lintelMain.translate(-1.8, 22.0, 0);
-          mainArch.add(slotRegistry.makeBlockMesh(lintelMain, mats.monument));
-
-          // 東北側翼折角副斷拱（形成 L 型避風港灣）
-          const colC = new THREE.CylinderGeometry(1.75, 2.05, 14.2, 12);
-          colC.translate(18.5, 7.1, 7.2);
-          mainArch.add(slotRegistry.makeBlockMesh(colC, mats.monument));
-
-          const sideLintel = new THREE.BoxGeometry(14.5, 2.8, 4.0);
-          sideLintel.rotateY(-0.55);
-          sideLintel.rotateZ(-0.16);
-          sideLintel.translate(13.0, 16.5, 3.6);
-          mainArch.add(slotRegistry.makeBlockMesh(sideLintel, mats.monument));
-          g.add(mainArch);
+          // 營地共用暖冬補給道具（烤火鐵桶爐、木長凳、餐桌與防風提燈）
+          spawnGlbInstanced(g, './models/props/f090_hearth_stove.glb', [
+            { x: -8.2, y: 0, z: -2.0, rotY: 0.4 },
+            { x: 8.6, y: 0, z: -2.6, rotY: -0.8 }
+          ], { targetHeight: 1.32, sinkY: 0.03, frostStrength: 0.14 });
+          spawnGlbInstanced(g, './models/props/f090_cafe_table_set.glb', [
+            { x: 5.2, y: 0, z: -2.2, rotY: 0.25 }
+          ], { targetHeight: 1.03, sinkY: 0.02, frostStrength: 0.16, cullDistance: 155, castShadow: false });
+          spawnGlbInstanced(g, '../floor-080/models/props/Lantern_01.glb', [
+            { x: -10.2, y: 0, z: 2.2, rotY: 0.4 },
+            { x: -8.6, y: 0, z: 10.6, rotY: 1.2 },
+            { x: 9.8, y: 0, z: 2.0, rotY: -0.6 },
+            { x: 8.2, y: 0, z: 10.2, rotY: -1.4 }
+          ], { targetHeight: 0.58, sinkY: 0.02, frostStrength: 0.16, cullDistance: 140, castShadow: false });
 
           // 2) 外圍半環抱乾砌防風矮石圍牆（留出南側營門開口）
           for (let wi = 0; wi < 10; wi++) {
@@ -836,13 +896,17 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
             targetHeight: 2.35,
             invertSwordTipDown: true,
             frostStrength: 0.34,
-            envMapIntensity: 1.65
+            envMapIntensity: 1.65,
+            cullDistance: 230,
+            castShadow: false
           });
           spawnGlbInstanced(g, '../floor-001/models/weapon_nodachi.glb', cairnSwordsB, {
             targetHeight: 2.75,
             invertSwordTipDown: true,
             frostStrength: 0.34,
-            envMapIntensity: 1.65
+            envMapIntensity: 1.65,
+            cullDistance: 230,
+            castShadow: false
           });
         } else if (s.id === 'boss-hundred-blade-pilgrim') {
           const legsGeo = new THREE.BoxGeometry(1.25, 2.5, 0.75);
@@ -1036,8 +1100,8 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
   root.add(viaductGroup);
 
   const viaductCurve = new THREE.CubicBezierCurve3(
-    new THREE.Vector3(-695.0, 18.4, 253.0),
-    new THREE.Vector3(-538.0, 33.0, 152.0),
+    new THREE.Vector3(-667.0, 36.4, 241.0),
+    new THREE.Vector3(-525.0, 36.5, 162.0),
     new THREE.Vector3(-336.0, 21.5, 561.0),
     new THREE.Vector3(-240.0, 13.8, 575.0)
   );
@@ -1102,9 +1166,15 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
       vDummy.updateMatrix();
       vParapetInst.setMatrixAt(i * 2 + si, vDummy.matrix);
 
-      lDummy.position.set(pm.x + wxOff, pm.y + 2.38, pm.z + wzOff);
-      lDummy.rotation.set(0, 0, 0);
-      lDummy.scale.setScalar(1);
+      if (i < spanCount - 2) {
+        lDummy.position.set(pm.x + wxOff, pm.y + 2.38, pm.z + wzOff);
+        lDummy.rotation.set(0, 0, 0);
+        lDummy.scale.setScalar(1);
+      } else {
+        // 停用緊貼西門門洞的最後 2 段橋欄球燈，消除門洞黃球穿模
+        lDummy.position.set(0, -999, 0);
+        lDummy.scale.setScalar(0);
+      }
       lDummy.updateMatrix();
       vLampInst.setMatrixAt(i * 2 + si, lDummy.matrix);
     }
@@ -1139,80 +1209,192 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
   westGateGroup.rotation.y = gateYaw;
   viaductGroup.add(westGateGroup);
 
-  const towerBaseY = 3.0;
-  const towerTopY = 26.2;
-  const towerH = towerTopY - towerBaseY;
-  for (const side of [-1, 1]) {
-    const tCenterZ = side * 12.7;
-    const tBodyGeo = new THREE.BoxGeometry(13.6, towerH, 11.8);
-    tBodyGeo.translate(0, towerBaseY + towerH * 0.5, tCenterZ);
-    westGateGroup.add(slotRegistry.makeBlockMesh(tBodyGeo, mats.monument));
+  // 3B 西門雙塔運補關卡＋貼牆南北雙翼引道（v4.3 升級哥德堡壘切石＋統一主城手鑿圓角深炭青灰大石板 Shader＋100% 貼身 Trimesh 碰撞！）
+  const rampTexLoader = new THREE.TextureLoader();
+  const gateRoadTex = rampTexLoader.load('./textures/cobble_2k_diff.webp');
+  gateRoadTex.colorSpace = THREE.SRGBColorSpace;
+  gateRoadTex.wrapS = gateRoadTex.wrapT = THREE.RepeatWrapping;
+  gateRoadTex.anisotropy = 8;
+  const gateRoadNor = rampTexLoader.load('./textures/cobble_2k_nor.webp');
+  gateRoadNor.wrapS = gateRoadNor.wrapT = THREE.RepeatWrapping;
+  gateRoadNor.anisotropy = 8;
+  const gateSnowDiff = rampTexLoader.load('./textures/snow_2k_diff.webp');
+  gateSnowDiff.colorSpace = THREE.SRGBColorSpace;
+  gateSnowDiff.wrapS = gateSnowDiff.wrapT = THREE.RepeatWrapping;
+  gateSnowDiff.anisotropy = 8;
+  // 將 6 座新弧形哥德雕石燈柱轉為世界座標供石板局部暖金光澤反照（收緊半徑防止整條斜坡染成紅磚！）
+  const rampWarmLocal = [
+    [13.68,  -8.40, 7.2, 0.72],
+    [13.68,   8.40, 7.2, 0.72],
+    [15.63, -18.48, 7.0, 0.70],
+    [22.64, -27.45, 7.0, 0.68],
+    [15.63,  18.48, 7.0, 0.70],
+    [22.64,  27.45, 7.0, 0.68],
+    [ 0.00,   0.00, 8.2, 0.58]
+  ];
+  const cosG = Math.cos(gateYaw), sinG = Math.sin(gateYaw);
+  const rampWarmWorld = rampWarmLocal.map(([lx, lz, r, inten]) => [
+    -240.0 + lx * cosG + lz * sinG,
+    575.0 - lx * sinG + lz * cosG,
+    r,
+    inten
+  ]);
+  const unifiedWestPavingMat = createOverlookStonePavingMaterial(
+    gateRoadTex,
+    gateRoadNor,
+    gateSnowDiff,
+    rampWarmWorld,
+    [],
+    { useSouthWallSnow: false }
+  );
 
-    const capGeo = new THREE.ConeGeometry(7.2, 4.6, 4);
-    capGeo.rotateY(Math.PI * 0.25);
-    capGeo.translate(0, towerTopY + 2.3, tCenterZ);
-    westGateGroup.add(slotRegistry.makeBlockMesh(capGeo, mats.coldSteel, { wireframeMat: mats.wireSteel }));
+  // (1) 實心連續城門橋台：東緣精準收口於 X = +4.46m，頂面 Y = 14.995m 採用與主城 100% 統一之手鑿圓角深炭青灰大石板 Shader！
+  const plinthGeo = new THREE.BoxGeometry(13.96, 13.0, 23.0);
+  plinthGeo.translate(-2.52, 8.495, 0);
+  const plinthMesh = slotRegistry.makeBlockMesh(plinthGeo, unifiedWestPavingMat, { collide: true, castShadow: false });
+  plinthMesh.name = 'f090_west_gate_solid_road_plinth';
+  westGateGroup.add(plinthMesh);
 
-    const winGeo = new THREE.BoxGeometry(14.0, 1.8, 3.6);
-    winGeo.translate(0, 21.8, tCenterZ);
-    westGateGroup.add(new THREE.Mesh(winGeo, mats.warmEmissive));
+  // (2) 雙塔城樓全面升級為 H3.5 2K《A-04 雙塔防風城門樓》＋ 貼身中空 Trimesh 碰撞殼
+  spawnGlbClones(westGateGroup, './models/landmarks/f090_north_gatehouse.glb', [
+    { x: 0, y: 14.95, z: 0, rotY: Math.PI * 0.5 }
+  ], {
+    targetHeight: 19.5,
+    sinkY: 0.25,
+    frostStrength: 0.02,
+    envMapIntensity: 1.18,
+    castShadow: false,
+    colliderUrl: './models/colliders/f090_north_gatehouse_col.glb'
+  });
+
+  // (3) 貼牆南北雙翼哥德堡壘引道（已內建多段扶壁、壓頂垛口、圓潤 3D 雪帽與雕石燈柱；地板掛接統一城鎮大石板 Shader！）
+  spawnGlbClones(westGateGroup, './models/arch/f090_west_split_ramp_3b.glb', [
+    { x: 0, y: 0, z: 0, rotY: 0 }
+  ], {
+    preserveOriginY: true,
+    sinkY: 0,
+    frostStrength: 0.08,
+    envMapIntensity: 1.12,
+    castShadow: false,
+    collide: true,
+    exactCollider: true
+  }).then((holders) => {
+    for (const h of holders) {
+      h.traverse((node) => {
+        if (!node.isMesh) return;
+        const m = node.material;
+        const mName = (m?.name || node.name || '');
+        if (/UnifiedPaving/i.test(mName)) {
+          node.material = unifiedWestPavingMat;
+        }
+      });
+    }
+  });
+
+  // (4) 無縫焊死西門雙塔與南北兩側外城角塔之間的城牆空隙
+  const westConnectorMats = [];
+  const wcDummy = new THREE.Object3D();
+  for (const sideZ of [-13.8, 13.8]) {
+    wcDummy.position.set(0.0, 2.2, sideZ);
+    wcDummy.rotation.set(0, Math.PI * 0.5, 0);
+    wcDummy.scale.set(11.6, 13.8, 4.8);
+    wcDummy.updateMatrix();
+    westConnectorMats.push(wcDummy.matrix.clone());
   }
+  spawnGlbInstanced(westGateGroup, './models/props/f090_city_wall_segment.glb', westConnectorMats, {
+    fitBoxSize: true,
+    sinkY: 0,
+    frostStrength: 0.14,
+    envMapIntensity: 1.06,
+    castShadow: false,
+    collide: true
+  });
 
-  const gatePlinthH = 12.65 - towerBaseY;
-  const gatePlinthGeo = new THREE.BoxGeometry(13.0, gatePlinthH, 14.0);
-  gatePlinthGeo.translate(0, towerBaseY + gatePlinthH * 0.5, 0);
-  westGateGroup.add(slotRegistry.makeBlockMesh(gatePlinthGeo, mats.stone));
+  // (5) 西門引道中央凹龕懸掛 3 幅深藍金紋公會垂旗（對齊新扶壁柱之間凹龕，已移除重複舊雪條與醜黑細柱燈！）
+  {
+    const bCanvas = document.createElement('canvas');
+    bCanvas.width = 256;
+    bCanvas.height = 512;
+    const bctx = bCanvas.getContext('2d');
+    bctx.clearRect(0, 0, 256, 512);
+    // 燕尾旗底形
+    bctx.beginPath();
+    bctx.moveTo(8, 0);
+    bctx.lineTo(248, 0);
+    bctx.lineTo(248, 430);
+    bctx.lineTo(128, 504);
+    bctx.lineTo(8, 430);
+    bctx.closePath();
+    const bgGrad = bctx.createLinearGradient(0, 0, 0, 504);
+    bgGrad.addColorStop(0.0, '#182442');
+    bgGrad.addColorStop(0.55, '#1f2d4f');
+    bgGrad.addColorStop(1.0, '#121b33');
+    bctx.fillStyle = bgGrad;
+    bctx.fill();
+    // 雙層金邊
+    bctx.strokeStyle = '#d4a84e';
+    bctx.lineWidth = 10;
+    bctx.stroke();
+    bctx.strokeStyle = '#8d6826';
+    bctx.lineWidth = 3;
+    bctx.strokeRect(24, 18, 208, 392);
+    // 中央金色蒼穹翼徽（對稱幾何展翼＋十字星劍）
+    bctx.save();
+    bctx.translate(128, 210);
+    bctx.fillStyle = '#e0b75e';
+    for (const s of [-1, 1]) {
+      bctx.beginPath();
+      bctx.moveTo(0, -14);
+      bctx.lineTo(s * 76, -54);
+      bctx.lineTo(s * 62, -26);
+      bctx.lineTo(s * 82, -16);
+      bctx.lineTo(s * 54, 4);
+      bctx.lineTo(s * 64, 24);
+      bctx.lineTo(s * 24, 18);
+      bctx.lineTo(0, 32);
+      bctx.closePath();
+      bctx.fill();
+    }
+    bctx.fillStyle = '#f2d080';
+    bctx.fillRect(-5, -96, 10, 178);
+    bctx.fillRect(-26, -42, 52, 9);
+    bctx.beginPath();
+    bctx.moveTo(0, -112);
+    bctx.lineTo(14, -84);
+    bctx.lineTo(0, -68);
+    bctx.lineTo(-14, -84);
+    bctx.closePath();
+    bctx.fill();
+    bctx.restore();
 
-  const lintelBottomY = 19.8;
-  const lintelH = 5.2;
-  const gateLintelGeo = new THREE.BoxGeometry(11.6, lintelH, 14.4);
-  gateLintelGeo.translate(0, lintelBottomY + lintelH * 0.5, 0);
-  westGateGroup.add(slotRegistry.makeBlockMesh(gateLintelGeo, mats.monument));
-
-  for (const side of [-1, 1]) {
-    const corbelGeo = new THREE.BoxGeometry(10.8, 2.6, 1.6);
-    corbelGeo.translate(0, lintelBottomY - 1.3, side * 6.0);
-    westGateGroup.add(slotRegistry.makeBlockMesh(corbelGeo, mats.monument));
-  }
-
-  const rampLen = Math.hypot(46.0, 6.7);
-  const rampStartTopY = 15.0;
-  const rampEndTopY = getTerrainHeight(-194.0, 581.7) + 0.28;
-  const rampBaseY = 3.0;
-
-  const rampShape = new THREE.Shape();
-  rampShape.moveTo(-1.0, rampBaseY);
-  rampShape.lineTo(rampLen, rampBaseY);
-  rampShape.lineTo(rampLen, rampEndTopY);
-  rampShape.lineTo(0.0, rampStartTopY);
-  rampShape.lineTo(-1.0, rampStartTopY);
-  rampShape.closePath();
-
-  const rampGeo = new THREE.ExtrudeGeometry(rampShape, { depth: 9.6, bevelEnabled: false });
-  rampGeo.translate(0, 0, -4.8);
-  westGateGroup.add(slotRegistry.makeBlockMesh(rampGeo, mats.traversal));
-
-  const railEndL = rampLen - 1.2;
-  const railEndY = rampStartTopY + (rampEndTopY - rampStartTopY) * (railEndL / rampLen);
-  const railShape = new THREE.Shape();
-  railShape.moveTo(0, rampStartTopY);
-  railShape.lineTo(railEndL, railEndY);
-  railShape.lineTo(railEndL, railEndY + 0.92);
-  railShape.lineTo(0, rampStartTopY + 0.92);
-  railShape.closePath();
-
-  for (const sideZ of [-4.46, 4.46]) {
-    const rGeo = new THREE.ExtrudeGeometry(railShape, { depth: 0.68, bevelEnabled: false });
-    rGeo.translate(0, 0, sideZ - 0.34);
-    westGateGroup.add(slotRegistry.makeBlockMesh(rGeo, mats.stone));
-
-    for (let li = 1; li <= 3; li++) {
-      const lt = li / 4;
-      const lx = rampLen * lt;
-      const ly = rampStartTopY + (rampEndTopY - rampStartTopY) * lt + 1.28;
-      const lamp = new THREE.Mesh(vLampGeo, mats.warmEmissive);
-      lamp.position.set(lx, ly, sideZ);
-      westGateGroup.add(lamp);
+    const bannerTex = new THREE.CanvasTexture(bCanvas);
+    bannerTex.colorSpace = THREE.SRGBColorSpace;
+    const bannerMat = new THREE.MeshStandardMaterial({
+      map: bannerTex,
+      alphaTest: 0.35,
+      side: THREE.DoubleSide,
+      roughness: 0.78,
+      metalness: 0.14
+    });
+    const rodMat = new THREE.MeshStandardMaterial({
+      color: 0x22262e,
+      roughness: 0.45,
+      metalness: 0.82
+    });
+    const bannerSpots = [
+      { z: -5.6, x: 14.32, topY: 15.15, w: 2.35, h: 6.8 },
+      { z:  0.0, x: 14.32, topY: 15.15, w: 2.35, h: 6.8 },
+      { z:  5.6, x: 14.32, topY: 15.15, w: 2.35, h: 6.8 }
+    ];
+    for (const bs of bannerSpots) {
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(bs.w, bs.h), bannerMat);
+      cloth.position.set(bs.x, bs.topY - bs.h * 0.5, bs.z);
+      cloth.rotation.y = Math.PI * 0.5;
+      westGateGroup.add(cloth);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, bs.w + 0.5, 8), rodMat);
+      rod.rotation.x = Math.PI * 0.5;
+      rod.position.set(bs.x - 0.04, bs.topY + 0.02, bs.z);
+      westGateGroup.add(rod);
     }
   }
 
@@ -1242,26 +1424,27 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
     { pt: cP2Center, baseY: getTerrainHeight(cP2Center.x, cP2Center.z) - 3.0 }
   ];
 
+  // Batch 3：東谷 3 座索道塔全面替換為 11.6 萬面 Tripo 原生 PBR《石座鋼桁架雙滑輪索道塔》（對照 views/04.jpg！）
   for (const ts of towerSpecs) {
-    const th = Math.max(12.0, ts.pt.y - ts.baseY);
+    const th = Math.max(14.0, ts.pt.y - ts.baseY);
     const pylonGroup = new THREE.Group();
     pylonGroup.position.set(ts.pt.x, ts.baseY, ts.pt.z);
     pylonGroup.rotation.y = cableYaw;
 
-    const mastGeo = new THREE.BoxGeometry(4.6, th - 0.8, 4.6);
-    mastGeo.translate(0, (th - 0.8) * 0.5, 0);
-    pylonGroup.add(slotRegistry.makeBlockMesh(mastGeo, mats.coldSteel, { wireframeMat: mats.wireSteel }));
+    const mastCol = makeOutskirtsShadowCollider(new THREE.BoxGeometry(5.6, th, 5.6));
+    mastCol.position.y = th * 0.5;
+    pylonGroup.add(mastCol);
 
-    const crossArmGeo = new THREE.BoxGeometry(2.4, 1.4, halfGauge * 2 + 2.4);
-    crossArmGeo.translate(0, th - 0.6, 0);
-    pylonGroup.add(slotRegistry.makeBlockMesh(crossArmGeo, mats.coldSteel, { wireframeMat: mats.wireSteel }));
-
-    for (const side of [-1, 1]) {
-      const wMesh = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.55, 16), mats.silverSteel);
-      wMesh.rotation.x = Math.PI * 0.5;
-      wMesh.position.set(0, th, side * halfGauge);
-      pylonGroup.add(wMesh);
-    }
+    spawnGlbClones(pylonGroup, './models/outskirts/f090_cableway_tower.glb', [
+      { x: 0, y: 0, z: 0, rotY: Math.PI * 0.5 }
+    ], {
+      targetHeight: th + 2.2,
+      sinkY: 0.85,
+      frostStrength: 0.22,
+      envMapIntensity: 1.26,
+      castShadow: false,
+      colliderUrl: './models/colliders/f090_cableway_tower_col.glb'
+    });
     cableGroup.add(pylonGroup);
   }
 
@@ -1282,24 +1465,25 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
   cableGroup.add(new THREE.Mesh(new THREE.TubeGeometry(cableCurveNorth, 56, 0.18, 6, false), mats.silverSteel));
   cableGroup.add(new THREE.Mesh(new THREE.TubeGeometry(cableCurveSouth, 56, 0.18, 6, false), mats.silverSteel));
 
+  // Batch 3：6 隻動態迴轉原礦吊籃全面升級為 11.7 萬面 Tripo 原生 PBR《鉚釘冷鋼原礦吊籃》！
   for (let bi = 0; bi < 6; bi++) {
     const isInbound = bi < 3;
     const laneIdx = bi % 3;
     const basket = new THREE.Group();
 
-    const hangerGeo = new THREE.CylinderGeometry(0.13, 0.13, 4.0, 6);
-    hangerGeo.translate(0, -2.0, 0);
+    const hangerGeo = new THREE.CylinderGeometry(0.11, 0.11, 1.8, 6);
+    hangerGeo.translate(0, -0.9, 0);
     basket.add(new THREE.Mesh(hangerGeo, mats.silverSteel));
 
-    const tubGeo = new THREE.CylinderGeometry(2.0, 1.45, 2.3, 8);
-    tubGeo.translate(0, -4.6, 0);
-    basket.add(slotRegistry.makeBlockMesh(tubGeo, mats.coldSteel, { wireframeMat: mats.wireSteel, collide: false }));
-
-    if (isInbound) {
-      const oreLoad = new THREE.ConeGeometry(1.65, 1.2, 6);
-      oreLoad.translate(0, -3.2, 0);
-      basket.add(new THREE.Mesh(oreLoad, mats.silverSteel));
-    }
+    spawnGlbClones(basket, './models/outskirts/f090_ore_gondola.glb', [
+      { x: 0, y: -5.8, z: 0, rotY: isInbound ? cableYaw : cableYaw + Math.PI }
+    ], {
+      targetHeight: 4.8,
+      sinkY: 0.0,
+      frostStrength: 0.18,
+      envMapIntensity: 1.28,
+      castShadow: false
+    });
 
     cableGroup.add(basket);
     oreBaskets.push({
@@ -1502,7 +1686,7 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
   }
 
   // =========================================================================
-  // 4. 荒原神殿斷拱、16 處破碎柱列遺蹟與 6 尊荒廢上古持劍守望巨石像
+  // 4. Batch 3：荒原 9 處原生 PBR《破碎星海神殿斷拱》＋ 6 尊 2K 原生 PBR《無銘持劍守望巨石像》（GPU InstancedMesh 合批！）
   // =========================================================================
   const ruinArchCoords = [
     [-345, 85, 0.4, 16.5],
@@ -1516,92 +1700,64 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
     [355, -25, 0.5, 18.0]
   ];
 
+  const ruinArchPlacements = [];
   for (const [rx, rz, rYaw, rH] of ruinArchCoords) {
     if (getGorgeFactor(rx, rz) > 0.02) continue;
-    const ry = getTerrainHeight(rx, rz) - 0.8;
-    const archGroup = new THREE.Group();
-    archGroup.position.set(rx, ry, rz);
-    archGroup.rotation.y = rYaw;
+    const ry = getTerrainHeight(rx, rz);
+    const sc = rH / 17.5;
+    ruinArchPlacements.push({ x: rx, y: ry, z: rz, rotY: rYaw, scale: sc });
 
-    const colL = new THREE.CylinderGeometry(1.25, 1.45, rH, 12);
-    colL.translate(-5.2, rH * 0.5, 0);
-    archGroup.add(slotRegistry.makeBlockMesh(colL, mats.monument));
-
-    const colR = new THREE.CylinderGeometry(1.25, 1.45, rH * 0.74, 12);
-    colR.translate(5.2, rH * 0.37, 0);
-    archGroup.add(slotRegistry.makeBlockMesh(colR, mats.monument));
-
-    const lintel = new THREE.BoxGeometry(8.2, 2.3, 2.6);
-    lintel.translate(-2.4, rH + 0.9, 0);
-    archGroup.add(slotRegistry.makeBlockMesh(lintel, mats.monument));
-    root.add(archGroup);
+    // 左右雙石柱低模代理保留軟陰影，物理碰撞全面升級為貼身 Trimesh 碰撞殼（中央拱門自由穿越！）
+    for (const side of [-1, 1]) {
+      const off = side * 7.8 * sc;
+      const pCol = makeOutskirtsShadowCollider(new THREE.CylinderGeometry(1.6 * sc, 1.9 * sc, rH * 0.9, 8));
+      pCol.position.set(rx + Math.cos(rYaw) * off, ry + rH * 0.45, rz - Math.sin(rYaw) * off);
+      root.add(pCol);
+    }
   }
+  spawnGlbInstanced(root, './models/outskirts/f090_ruined_temple_arch.glb', ruinArchPlacements, {
+    targetHeight: 17.5,
+    sinkY: 1.15,
+    frostStrength: 0.30,
+    envMapIntensity: 1.12,
+    castShadow: false,
+    colliderUrl: './models/colliders/f090_ruined_temple_arch_col.glb'
+  });
 
   const sentinelStatues = [
     { x: -124, z: -48, yaw: 0.95, scale: 1.05, tiltZ: 0.08, brokenTop: false },
     { x: 128, z: -142, yaw: -1.12, scale: 1.12, tiltZ: -0.14, brokenTop: true },
-    { x: -312, z: 228, yaw: 0.42, scale: 1.18, tiltZ: 0.34, brokenTop: false },
-    { x: -468, z: -162, yaw: 0.78, scale: 1.0, tiltZ: -0.22, brokenTop: true },
+    { x: -312, z: 228, yaw: 0.42, scale: 1.18, tiltZ: 0.24, brokenTop: false },
+    { x: -468, z: -162, yaw: 0.78, scale: 1.0, tiltZ: -0.18, brokenTop: true },
     { x: 232, z: 312, yaw: -1.45, scale: 1.08, tiltZ: 0.11, brokenTop: false },
     { x: 488, z: 215, yaw: -2.25, scale: 1.15, tiltZ: -0.09, brokenTop: false }
   ];
 
+  const statuePlacements = [];
   for (const st of sentinelStatues) {
     if (getGorgeFactor(st.x, st.z) > 0.02) continue;
-    const sy = getTerrainHeight(st.x, st.z) - 0.9;
-    const sg = new THREE.Group();
-    sg.position.set(st.x, sy, st.z);
-    sg.rotation.y = st.yaw;
-    sg.scale.setScalar(st.scale);
+    const sy = getTerrainHeight(st.x, st.z);
+    statuePlacements.push({
+      x: st.x,
+      y: sy,
+      z: st.z,
+      rotY: st.yaw,
+      tiltZ: st.tiltZ * 0.65,
+      scale: st.scale
+    });
 
-    const ped1 = new THREE.BoxGeometry(6.4, 2.2, 6.4);
-    ped1.translate(0, 1.1, 0);
-    sg.add(slotRegistry.makeBlockMesh(ped1, mats.stone));
-
-    const ped2 = new THREE.BoxGeometry(4.6, 1.6, 4.6);
-    ped2.translate(0, 2.9, 0);
-    sg.add(slotRegistry.makeBlockMesh(ped2, mats.monument));
-
-    const bodyRoot = new THREE.Group();
-    bodyRoot.position.set(0, 3.6, 0);
-    bodyRoot.rotation.z = st.tiltZ;
-
-    const robeLower = new THREE.CylinderGeometry(1.35, 1.85, 3.8, 8);
-    robeLower.translate(0, 1.9, 0);
-    bodyRoot.add(slotRegistry.makeBlockMesh(robeLower, mats.monument));
-
-    const chestH = st.brokenTop ? 1.5 : 2.6;
-    const torso = new THREE.CylinderGeometry(1.55, 1.25, chestH, 8);
-    torso.translate(0, 3.8 + chestH * 0.5, -0.1);
-    bodyRoot.add(slotRegistry.makeBlockMesh(torso, mats.monument));
-
-    const cloak = new THREE.BoxGeometry(3.1, 3.4 + chestH * 0.7, 0.85);
-    cloak.rotateX(0.14);
-    cloak.translate(0, 2.4 + chestH * 0.35, -1.05);
-    bodyRoot.add(slotRegistry.makeBlockMesh(cloak, mats.stone));
-
-    if (!st.brokenTop) {
-      const hoodedHead = new THREE.ConeGeometry(0.88, 1.65, 7);
-      hoodedHead.translate(0, 6.9, 0.05);
-      bodyRoot.add(slotRegistry.makeBlockMesh(hoodedHead, mats.monument));
-    } else {
-      const fallenHead = new THREE.CylinderGeometry(1.1, 1.3, 2.1, 7);
-      fallenHead.rotateZ(1.28);
-      fallenHead.translate(3.8, -2.4, 1.8);
-      bodyRoot.add(slotRegistry.makeBlockMesh(fallenHead, mats.monument));
-    }
-
-    const stoneBlade = new THREE.BoxGeometry(0.75, 4.8, 0.32);
-    stoneBlade.translate(0, 2.4, 1.48);
-    bodyRoot.add(slotRegistry.makeBlockMesh(stoneBlade, mats.stone));
-
-    const stoneCross = new THREE.BoxGeometry(2.35, 0.42, 0.52);
-    stoneCross.translate(0, 4.65, 1.48);
-    bodyRoot.add(slotRegistry.makeBlockMesh(stoneCross, mats.monument));
-
-    sg.add(bodyRoot);
-    root.add(sg);
+    const stCol = makeOutskirtsShadowCollider(new THREE.CylinderGeometry(3.2 * st.scale, 3.8 * st.scale, 13.5 * st.scale, 10));
+    stCol.position.set(st.x, sy + 6.75 * st.scale, st.z);
+    root.add(stCol);
   }
+  spawnGlbInstanced(root, './models/outskirts/f090_guardian_statue.glb', statuePlacements, {
+    targetHeight: 16.0,
+    sinkY: 1.05,
+    frostStrength: 0.28,
+    envMapIntensity: 1.15,
+    castShadow: false,
+    colliderUrl: './models/colliders/f090_guardian_statue_col.glb'
+  });
 
   const shatteredRuinSites = [
     [-255, 135, 0.3], [-365, -35, 1.2], [-435, 195, -0.7], [-545, 155, 0.5],
@@ -1760,85 +1916,98 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
         pineAMats.push(vDummy.matrix.clone());
       }
 
-      // 林緣伴生低矮覆雪凍原灌木球
+      // 林緣伴生精雕覆霜冬青灌木與微光花簇（取代多面體假灌木球！）
       if (rRand() < 0.72) {
         const sx = tx + (rRand() - 0.5) * 8.5;
         const sz = tz + (rRand() - 0.5) * 8.5;
         if (getGorgeFactor(sx, sz) < 0.03) {
-          const bScale = 1.1 + rRand() * 1.4;
-          vDummy.position.set(sx, getTerrainHeight(sx, sz) + bScale * 0.25, sz);
-          vDummy.rotation.set(0, rRand() * Math.PI, 0);
-          vDummy.scale.set(bScale * 1.3, bScale * 0.72, bScale * 1.2);
-          vDummy.updateMatrix();
-          shrubMats.push(vDummy.matrix.clone());
+          const bScale = 0.85 + rRand() * 0.95;
+          shrubMats.push({
+            x: sx,
+            y: getTerrainHeight(sx, sz),
+            z: sz,
+            rotY: rRand() * Math.PI * 2,
+            scale: bScale
+          });
         }
       }
     }
   }
 
-  // 批次掛載 Blender 5.3 獨立建模的兩款高海拔覆雪寒松 .glb（徹底取代舊版圓錐積木假樹！）
+  // 批次掛載 Blender 5.3 獨立建模的兩款高海拔覆雪寒松 .glb（免投高模陰影以省 ShadowMap 算力，保留接收陰影！）
   spawnGlbInstanced(root, './models/foliage/f090_alpine_pine_a.glb', pineAMats, {
     targetHeight: 12.0,
     sinkY: 0.05,
-    frostStrength: 0.18
+    frostStrength: 0.18,
+    castShadow: false
   });
   spawnGlbInstanced(root, './models/foliage/f090_alpine_pine_b.glb', pineBMats, {
     targetHeight: 9.6,
     sinkY: 0.05,
-    frostStrength: 0.18
+    frostStrength: 0.18,
+    castShadow: false
   });
 
   if (shrubMats.length > 0) {
-    const shrubInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.0, 0), frostPineFoliageMat, shrubMats.length);
-    shrubInst.castShadow = true;
-    shrubInst.receiveShadow = true;
-    shrubMats.forEach((m, i) => shrubInst.setMatrixAt(i, m));
-    shrubInst.instanceMatrix.needsUpdate = true;
-    shrubInst.computeBoundingSphere();
-    shrubInst.matrixAutoUpdate = false;
-    shrubInst.updateMatrix();
-    root.add(shrubInst);
+    spawnGlbInstanced(root, './models/props/f090_snow_bush.glb', shrubMats, {
+      targetHeight: 1.15,
+      sinkY: 0.06,
+      frostStrength: 0.16,
+      cullDistance: 210,
+      castShadow: false
+    });
   }
 
-  // 破雪風化冷岩巨石簇
-  const boulderGeo = new THREE.DodecahedronGeometry(1.0, 0);
-  const boulderMats = [];
+  // 破雪風化冷玄武岩巨石簇（0 積分 Blender 精雕 2 款覆雪玄武岩巨石替換原本 580 顆多面體假石頭！免投陰影省算力）
+  const cragAPlacements = [];
+  const boulderBPlacements = [];
 
-  for (let attempt = 0; attempt < 1800 && boulderMats.length < 580; attempt++) {
+  for (let attempt = 0; attempt < 1800 && (cragAPlacements.length + boulderBPlacements.length) < 420; attempt++) {
     const ang = rRand() * Math.PI * 2;
-    const rad = 105 + Math.sqrt(rRand()) * 630;
+    const rad = 115 + Math.sqrt(rRand()) * 620;
     const cx = Math.cos(ang) * rad;
     const cz = Math.sin(ang) * rad;
-    if (!isClearOutskirtsSpot(cx, cz, 3.2)) continue;
+    if (!isClearOutskirtsSpot(cx, cz, 3.6)) continue;
 
-    const clusterCount = 1 + Math.floor(rRand() * 2.5);
+    const clusterCount = 1 + Math.floor(rRand() * 2.2);
     for (let k = 0; k < clusterCount; k++) {
-      const ox = cx + (k === 0 ? 0 : (rRand() - 0.5) * 8.0);
-      const oz = cz + (k === 0 ? 0 : (rRand() - 0.5) * 8.0);
+      const ox = cx + (k === 0 ? 0 : (rRand() - 0.5) * 9.0);
+      const oz = cz + (k === 0 ? 0 : (rRand() - 0.5) * 9.0);
       if (getGorgeFactor(ox, oz) > 0.04) continue;
       const oy = getTerrainHeight(ox, oz);
-      const sx = (k === 0 ? 2.8 : 1.4) + rRand() * (k === 0 ? 4.6 : 2.2);
-      const sy = (k === 0 ? 1.5 : 0.85) + rRand() * (k === 0 ? 2.6 : 1.4);
-      const sz = (k === 0 ? 2.4 : 1.3) + rRand() * (k === 0 ? 3.8 : 1.9);
-
-      vDummy.position.set(ox, oy + sy * 0.22, oz);
-      vDummy.rotation.set(rRand() * 0.5, rRand() * Math.PI * 2, rRand() * 0.5);
-      vDummy.scale.set(sx, sy, sz);
-      vDummy.updateMatrix();
-      boulderMats.push(vDummy.matrix.clone());
+      const useTallCrag = k === 0 && rRand() < 0.34;
+      const sc = useTallCrag ? 0.85 + rRand() * 1.15 : 0.72 + rRand() * 1.25;
+      const entry = {
+        x: ox,
+        y: oy,
+        z: oz,
+        tiltX: (rRand() - 0.5) * 0.14,
+        rotY: rRand() * Math.PI * 2,
+        tiltZ: (rRand() - 0.5) * 0.14,
+        scale: sc
+      };
+      if (useTallCrag) cragAPlacements.push(entry);
+      else boulderBPlacements.push(entry);
     }
   }
 
-  if (boulderMats.length > 0) {
-    const boulderInst = new THREE.InstancedMesh(boulderGeo, wildRockMat, boulderMats.length);
-    boulderInst.castShadow = true;
-    boulderInst.receiveShadow = true;
-    boulderMats.forEach((m, i) => boulderInst.setMatrixAt(i, m));
-    boulderInst.instanceMatrix.needsUpdate = true;
-    boulderInst.computeBoundingSphere();
-    boulderInst.matrixAutoUpdate = false;
-    boulderInst.updateMatrix();
-    root.add(boulderInst);
+  if (cragAPlacements.length > 0) {
+    spawnGlbInstanced(root, './models/props/f090_snow_rock_b.glb', cragAPlacements, {
+      targetHeight: 6.2,
+      sinkY: 0.55,
+      frostStrength: 0.12,
+      cullDistance: 460,
+      castShadow: false
+    });
+  }
+  if (boulderBPlacements.length > 0) {
+    spawnGlbInstanced(root, './models/props/f090_snow_rock_a.glb', boulderBPlacements, {
+      targetHeight: 3.1,
+      sinkY: 0.32,
+      frostStrength: 0.12,
+      cullDistance: 420,
+      castShadow: false
+    });
   }
 
   // =========================================================================
@@ -1881,40 +2050,55 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
     else wildStraightSwords.push(entry);
   }
 
-  spawnGlbInstanced(root, '../floor-001/models/weapon_straight_sword.glb', wildStraightSwords, {
-    targetHeight: 2.35,
-    invertSwordTipDown: true,
-    frostStrength: 0.36,
-    envMapIntensity: 1.65,
-    castShadow: false
-  });
-  spawnGlbInstanced(root, '../floor-001/models/weapon_rapier.glb', wildRapiers, {
-    targetHeight: 2.45,
-    invertSwordTipDown: true,
-    frostStrength: 0.36,
-    envMapIntensity: 1.70,
-    castShadow: false
-  });
-  spawnGlbInstanced(root, '../floor-001/models/weapon_nodachi.glb', wildNodachis, {
-    targetHeight: 2.95,
-    invertSwordTipDown: true,
-    frostStrength: 0.36,
-    envMapIntensity: 1.68,
-    castShadow: false
-  });
+  // 分為南北 3 區段合批＋250m 視距剔除：在守燈廊城內與南側鳥瞰時 0 繪製（省 518 萬面），步出北門立即 100% 滿血顯現！
+  const swordZones = [
+    { straight: [], rapier: [], nodachi: [] },
+    { straight: [], rapier: [], nodachi: [] },
+    { straight: [], rapier: [], nodachi: [] }
+  ];
+  for (const e of wildStraightSwords) swordZones[e.z > 0 ? 0 : e.z > -220 ? 1 : 2].straight.push(e);
+  for (const e of wildRapiers) swordZones[e.z > 0 ? 0 : e.z > -220 ? 1 : 2].rapier.push(e);
+  for (const e of wildNodachis) swordZones[e.z > 0 ? 0 : e.z > -220 ? 1 : 2].nodachi.push(e);
 
-  // 前線營地精雕 .glb 道具補強（8 人斷拱守風營 & 北門劍前最後孤營）
+  for (const zBucket of swordZones) {
+    spawnGlbInstanced(root, '../floor-001/models/weapon_straight_sword.glb', zBucket.straight, {
+      targetHeight: 2.35,
+      invertSwordTipDown: true,
+      frostStrength: 0.36,
+      envMapIntensity: 1.65,
+      cullDistance: 250,
+      castShadow: false
+    });
+    spawnGlbInstanced(root, '../floor-001/models/weapon_rapier.glb', zBucket.rapier, {
+      targetHeight: 2.45,
+      invertSwordTipDown: true,
+      frostStrength: 0.36,
+      envMapIntensity: 1.70,
+      cullDistance: 250,
+      castShadow: false
+    });
+    spawnGlbInstanced(root, '../floor-001/models/weapon_nodachi.glb', zBucket.nodachi, {
+      targetHeight: 2.95,
+      invertSwordTipDown: true,
+      frostStrength: 0.36,
+      envMapIntensity: 1.68,
+      cullDistance: 250,
+      castShadow: false
+    });
+  }
+
+  // 前線營地精雕 .glb 道具補強（8 人斷拱守風營 & 北門劍前最後孤營 — 170m 遠距剔除＋免投陰影）
   spawnGlbClones(root, '../floor-001/models/env/env_gothic_brazier.glb', [
     { x: -12.5, y: getTerrainHeight(-12.5, -372), z: -372, rotY: 0.3 },
     { x: -374, y: getTerrainHeight(-374, 128), z: 128, rotY: 0.8 }
-  ], { targetHeight: 2.05, frostStrength: 0.26 });
+  ], { targetHeight: 2.05, frostStrength: 0.26, cullDistance: 170, castShadow: false });
 
   spawnGlbInstanced(root, '../floor-080/models/props/wooden_military_crate.glb', [
     { x: -16.5, y: getTerrainHeight(-16.5, -375), z: -375, rotY: 0.2, scale: 1.0 },
     { x: -15.1, y: getTerrainHeight(-15.1, -375.4), z: -375.4, rotY: 0.7, scale: 0.92 },
     { x: -386, y: getTerrainHeight(-386, 102), z: 102, rotY: 0.4, scale: 1.05 },
     { x: -384.5, y: getTerrainHeight(-384.5, 102.5), z: 102.5, rotY: -0.3, scale: 0.95 }
-  ], { targetHeight: 0.95, frostStrength: 0.34 });
+  ], { targetHeight: 0.95, frostStrength: 0.34, cullDistance: 170, castShadow: false });
 
   function update(elapsed) {
     for (const c of craneCrates) {

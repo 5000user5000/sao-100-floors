@@ -405,6 +405,7 @@ export function createAssetSlotRegistry(materials) {
     makeBoundsFrame,
     makeLabelSprite,
     mountSlot,
+    getSlotGroups: () => slotGroups,
     registerCollider,
     getColliderMeshes: () => colliderMeshes,
     setWireframeVisible,

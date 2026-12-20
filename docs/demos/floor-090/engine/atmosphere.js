@@ -58,7 +58,7 @@ export function createAtmosphereSystem(scene, renderer) {
         const envRT = pmrem.fromEquirectangular(hdrTex);
         scene.environment = envRT.texture;
         if ('environmentIntensity' in scene) {
-          scene.environmentIntensity = 0.54;
+          scene.environmentIntensity = 0.42;
         }
         hdrTex.dispose();
         pmrem.dispose();
@@ -122,13 +122,29 @@ export function createAtmosphereSystem(scene, renderer) {
         float sunAmt = max(0.0, dot(d, normalize(uSunDir)));
         col += uGlow * pow(sunAmt, 5.0) * 0.42 + uGlow * exp(-abs(d.y) * 9.0) * 0.22;
 
-        if (d.y > 0.01 && uAurora > 0.05) {
-          vec3 starCell = floor(d * 460.0);
-          float s = hash31(starCell);
-          if (s > 0.9935) {
-            float twinkle = 0.65 + 0.35 * sin(uTime * 1.8 + s * 620.0);
-            float starVis = smoothstep(0.02, 0.28, d.y) * clamp(uAurora * 1.4, 0.25, 1.0);
-            col += vec3(0.86, 0.92, 1.0) * twinkle * starVis * ((s - 0.9935) * 150.0);
+        // 真圓形高海拔柔光微星（雙尺度球面 Voronoi 圓點，徹底消除方塊像素點！）
+        if (d.y > 0.01 && uAurora > 0.04) {
+          float starVis = smoothstep(0.02, 0.30, d.y) * clamp(uAurora * 1.45, 0.30, 1.0);
+          for (int layer = 0; layer < 2; layer++) {
+            float freq = layer == 0 ? 210.0 : 380.0;
+            vec3 p = d * freq;
+            vec3 cell = floor(p);
+            vec3 f = fract(p) - 0.5;
+            float s = hash31(cell + float(layer) * 37.1);
+            if (s > (layer == 0 ? 0.978 : 0.986)) {
+              vec3 jitter = vec3(
+                hash31(cell + 11.7) - 0.5,
+                hash31(cell + 23.3) - 0.5,
+                hash31(cell + 41.9) - 0.5
+              ) * 0.58;
+              float dist = length(f - jitter);
+              float core = smoothstep(0.24, 0.02, dist);
+              float halo = smoothstep(0.46, 0.05, dist) * 0.28;
+              float twinkle = 0.68 + 0.32 * sin(uTime * (1.4 + fract(s * 91.0) * 1.6) + s * 620.0);
+              vec3 sCol = mix(vec3(0.76, 0.87, 1.0), vec3(1.0, 0.92, 0.80), fract(s * 313.7));
+              float bright = (layer == 0 ? 1.35 : 0.85) * (0.55 + fract(s * 57.3) * 0.75);
+              col += sCol * (core + halo) * twinkle * starVis * bright;
+            }
           }
         }
 
@@ -158,25 +174,40 @@ export function createAtmosphereSystem(scene, renderer) {
   root.add(lowerBastionGroup);
 
   const lowerStoneMat = new THREE.MeshStandardMaterial({
-    color: 0x5c6473,
-    roughness: 0.85,
-    metalness: 0.16
+    color: 0x454d5d,
+    roughness: 0.88,
+    metalness: 0.14
   });
   const lowerRoofMat = new THREE.MeshStandardMaterial({
-    color: 0x39414f,
-    roughness: 0.82,
-    metalness: 0.18
+    color: 0x313846,
+    roughness: 0.84,
+    metalness: 0.16
   });
   const lowerWindowMat = new THREE.MeshBasicMaterial({
-    color: 0xf4ae5c
+    color: 0xa46832
   });
 
-  // 緊接在 Y=-35m 岩鐵底盤下方與外圍，向外凸（Convex 正圓錐外坡）一階一階延伸至濃雲深處！
+  // 柔焦徑向暖光暈貼圖（供下層 89 層萬家燈海柔和星光光暈使用，消除死黃硬方塊感）
+  const haloCanvas = document.createElement('canvas');
+  haloCanvas.width = 64;
+  haloCanvas.height = 64;
+  const hctx = haloCanvas.getContext('2d');
+  const hgrad = hctx.createRadialGradient(32, 32, 1, 32, 32, 31);
+  hgrad.addColorStop(0.0, 'rgba(255, 224, 168, 1.0)');
+  hgrad.addColorStop(0.28, 'rgba(244, 158, 72, 0.72)');
+  hgrad.addColorStop(0.62, 'rgba(218, 108, 36, 0.24)');
+  hgrad.addColorStop(1.0, 'rgba(180, 72, 18, 0.0)');
+  hctx.fillStyle = hgrad;
+  hctx.fillRect(0, 0, 64, 64);
+  const lowerHaloTex = new THREE.CanvasTexture(haloCanvas);
+  lowerHaloTex.colorSpace = THREE.SRGBColorSpace;
+
+  // 緊接在 Y=-35m 岩鐵底盤下方與外圍，壓低 14m 柔和退入雲霧，避免橘窗方塊貼近觀景台！
   const cliffSteps = [
-    { topY: -26, h: 18, rInner: 760, rOuter: 798, houseClusters: 54, towers: 18 },
-    { topY: -44, h: 20, rInner: 790, rOuter: 836, houseClusters: 64, towers: 22 },
-    { topY: -64, h: 22, rInner: 828, rOuter: 882, houseClusters: 72, towers: 24 },
-    { topY: -86, h: 26, rInner: 874, rOuter: 938, houseClusters: 80, towers: 26 }
+    { topY: -40, h: 22, rInner: 766, rOuter: 804, houseClusters: 54, towers: 18 },
+    { topY: -58, h: 22, rInner: 796, rOuter: 842, houseClusters: 64, towers: 22 },
+    { topY: -78, h: 24, rInner: 834, rOuter: 888, houseClusters: 72, towers: 24 },
+    { topY: -100, h: 28, rInner: 880, rOuter: 944, houseClusters: 80, towers: 26 }
   ];
 
   const towerTransforms = [];
@@ -271,6 +302,78 @@ export function createAtmosphereSystem(scene, renderer) {
     lowerBastionGroup.add(inst);
   }
 
+  // 下層 1–89 層多色溫柔和萬家燈火光暈點陣（1 Draw Call，讓遠看與觀景長廊俯視如寶石火海！）
+  const lowerGlowPos = [];
+  const lowerGlowCol = [];
+  const lowerGlowSize = [];
+  const lowerGlowPhase = [];
+  const warmPalette = [
+    new THREE.Color(0xffb45c),
+    new THREE.Color(0xf08c3a),
+    new THREE.Color(0xffcf88),
+    new THREE.Color(0xdc6f2b)
+  ];
+  for (const step of cliffSteps) {
+    const count = step.houseClusters * 3;
+    for (let gi = 0; gi < count; gi++) {
+      const ang = (gi / count) * Math.PI * 2 + (rand() - 0.5) * 0.06;
+      const gr = step.rInner + 8 + rand() * (step.rOuter - step.rInner + 14);
+      const gy = step.topY + 2.5 + rand() * 8.5;
+      lowerGlowPos.push(Math.cos(ang) * gr, gy, Math.sin(ang) * gr);
+      const c = warmPalette[Math.floor(rand() * warmPalette.length)];
+      lowerGlowCol.push(c.r, c.g, c.b);
+      lowerGlowSize.push(14.0 + rand() * 20.0);
+      lowerGlowPhase.push(rand() * Math.PI * 2);
+    }
+  }
+  const lowerGlowGeo = new THREE.BufferGeometry();
+  lowerGlowGeo.setAttribute('position', new THREE.Float32BufferAttribute(lowerGlowPos, 3));
+  lowerGlowGeo.setAttribute('color', new THREE.Float32BufferAttribute(lowerGlowCol, 3));
+  lowerGlowGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(lowerGlowSize, 1));
+  lowerGlowGeo.setAttribute('aPhase', new THREE.Float32BufferAttribute(lowerGlowPhase, 1));
+
+  const lowerGlowUniforms = {
+    uTime: { value: 0 },
+    uStrength: { value: 1.0 },
+    uMap: { value: lowerHaloTex }
+  };
+  const lowerGlowMat = new THREE.ShaderMaterial({
+    uniforms: lowerGlowUniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+    vertexShader: /* glsl */ `
+      attribute float aSize;
+      attribute float aPhase;
+      uniform float uTime;
+      varying vec3 vColor;
+      varying float vPulse;
+      void main() {
+        vColor = color;
+        vPulse = 0.78 + 0.22 * sin(uTime * 1.45 + aPhase);
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPos;
+        gl_PointSize = clamp(aSize * (520.0 / max(40.0, -mvPos.z)), 2.5, 42.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform float uStrength;
+      varying vec3 vColor;
+      varying float vPulse;
+      void main() {
+        vec4 tex = texture2D(uMap, gl_PointCoord);
+        float a = tex.a * vPulse * uStrength * 0.42;
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(vColor * tex.rgb, a);
+      }
+    `
+  });
+  const lowerGlowPoints = new THREE.Points(lowerGlowGeo, lowerGlowMat);
+  lowerGlowPoints.frustumCulled = false;
+  lowerBastionGroup.add(lowerGlowPoints);
+
   // =========================================================================
   // 4. 濃密立體平流層雲海 Shader（徹底封死深藍假海面 + 近崖雲霧裂隙與萬家燈火透雲暖暈）
   // =========================================================================
@@ -355,9 +458,9 @@ export function createAtmosphereSystem(scene, renderer) {
         vec3 warmSubsurface = vec3(0.96, 0.62, 0.26) * coneBand * cloudThin * cityClusters * 0.68 * uLanternStrength;
         col += warmSubsurface;
 
-        // 遠景平滑融入平流層地平線霧色
-        float horizonFade = smoothstep(1150.0, 3950.0, r);
-        col = mix(col, uFogColor, horizonFade * 0.82);
+        // 遠景平滑融入平流層地平線霧色（消除硬水平雲海界線）
+        float horizonFade = smoothstep(1050.0, 3600.0, r);
+        col = mix(col, uFogColor, horizonFade * 0.94);
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -397,25 +500,25 @@ export function createAtmosphereSystem(scene, renderer) {
         float f = cloudFbm(uv + drift);
         float wisp = smoothstep(0.36, 0.86, f);
 
-        // 近崖 (750~910m) 留出大塊雲隙讓下層階梯石城露出來；外圍 (950m+) 漸轉濃密雲浪
+        // 近崖 (750~910m) 留出大塊雲隙讓下層階梯石城露出來；外圍漸轉柔霧無硬切邊
         float nearRift = smoothstep(755.0, 960.0, r);
-        float farFade = 1.0 - smoothstep(2100.0, 2850.0, r);
-        float alpha = clamp(wisp * (0.28 + 0.62 * nearRift) * farFade, 0.0, 0.88);
+        float farFade = 1.0 - smoothstep(1800.0, 2750.0, r);
+        float alpha = clamp(wisp * (0.24 + 0.56 * nearRift) * farFade, 0.0, 0.72);
 
         vec3 col = mix(uCloudShadow * 1.1, uCloudLight * 1.08, wisp);
-        col = mix(col, uFogColor, smoothstep(1400.0, 2800.0, r) * 0.7);
+        col = mix(col, uFogColor, smoothstep(1250.0, 2650.0, r) * 0.88);
         gl_FragColor = vec4(col, alpha);
       }
     `
   });
   const upperCloudMist = new THREE.Mesh(upperMistGeo, upperMistMat);
-  upperCloudMist.position.y = -52.0;
+  upperCloudMist.position.y = -58.0;
   lowerBastionGroup.add(upperCloudMist);
 
-  // 5. 東側 -10m 封底巨峽谷《冰霧配重裂谷》底部翻湧寒霧層
-  const gorgeMistGeo = new THREE.PlaneGeometry(680, 680);
-  gorgeMistGeo.rotateX(-Math.PI * 0.5);
-  const gorgeMistMat = new THREE.ShaderMaterial({
+  // (C) 近崖輕柔翻湧雲氣帶 (Y = -36m，輕撫第 90 層 35m 承重岩盤底緣與下層城郭銜接處)
+  const rimVeilGeo = new THREE.RingGeometry(738, 1380, 96, 8);
+  rimVeilGeo.rotateX(-Math.PI * 0.5);
+  const rimVeilMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     uniforms: cloudUniforms,
@@ -431,19 +534,64 @@ export function createAtmosphereSystem(scene, renderer) {
       varying vec3 vWorldPos;
       uniform float uTime;
       uniform vec3 uCloudLight;
+      uniform vec3 uCloudShadow;
       ${cloudShaderChunk}
       void main() {
-        float d = length(vWorldPos.xz - vec2(430.0, 220.0));
-        float radial = 1.0 - smoothstep(140.0, 330.0, d);
-        float f = cloudFbm(vWorldPos.xz * 0.012 + vec2(uTime * 0.04, -uTime * 0.03));
-        float alpha = smoothstep(0.32, 0.82, f) * radial * 0.58;
-        gl_FragColor = vec4(uCloudLight * 1.12, alpha);
+        float r = length(vWorldPos.xz);
+        float band = smoothstep(742.0, 820.0, r) * (1.0 - smoothstep(1040.0, 1360.0, r));
+        float f = cloudFbm(vWorldPos.xz * 0.0052 + vec2(-uTime * 0.022, uTime * 0.015));
+        float wisp = smoothstep(0.42, 0.88, f);
+        float alpha = band * wisp * 0.42;
+        if (alpha < 0.008) discard;
+        vec3 col = mix(uCloudShadow * 1.15, uCloudLight * 1.12, wisp);
+        gl_FragColor = vec4(col, alpha);
       }
     `
   });
-  const gorgeMist = new THREE.Mesh(gorgeMistGeo, gorgeMistMat);
-  gorgeMist.position.set(430, -14.5, 220);
-  root.add(gorgeMist);
+  const rimCloudVeil = new THREE.Mesh(rimVeilGeo, rimVeilMat);
+  rimCloudVeil.position.y = -36.0;
+  lowerBastionGroup.add(rimCloudVeil);
+
+  // 5. 東側 -10m 封底巨峽谷《冰霧配重裂谷》3 層錯落高度翻湧寒霧層（立體深淵雲氣！）
+  const gorgeMistLayers = [
+    { y: -17.0, size: 700, freq: 0.011, speedX: 0.036, speedZ: -0.028, alphaScale: 0.62 },
+    { y: -5.5,  size: 640, freq: 0.015, speedX: -0.026, speedZ: 0.032, alphaScale: 0.42 },
+    { y: 8.0,   size: 560, freq: 0.019, speedX: 0.022, speedZ: 0.018, alphaScale: 0.24 }
+  ];
+  for (const layer of gorgeMistLayers) {
+    const gmGeo = new THREE.PlaneGeometry(layer.size, layer.size);
+    gmGeo.rotateX(-Math.PI * 0.5);
+    const gmMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: cloudUniforms,
+      vertexShader: /* glsl */ `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec3 vWorldPos;
+        uniform float uTime;
+        uniform vec3 uCloudLight;
+        ${cloudShaderChunk}
+        void main() {
+          float d = length(vWorldPos.xz - vec2(430.0, 220.0));
+          float radial = 1.0 - smoothstep(125.0, ${(layer.size * 0.48).toFixed(1)}, d);
+          float f = cloudFbm(vWorldPos.xz * ${layer.freq.toFixed(4)} + vec2(uTime * ${layer.speedX.toFixed(4)}, uTime * ${layer.speedZ.toFixed(4)}));
+          float alpha = smoothstep(0.34, 0.84, f) * radial * ${layer.alphaScale.toFixed(3)};
+          if (alpha < 0.008) discard;
+          gl_FragColor = vec4(uCloudLight * 1.14, alpha);
+        }
+      `
+    });
+    const gmMesh = new THREE.Mesh(gmGeo, gmMat);
+    gmMesh.position.set(430, layer.y, 220);
+    root.add(gmMesh);
+  }
 
   // 6. 高空西北風場細雪粒子
   const snowCount = 900;
@@ -455,16 +603,86 @@ export function createAtmosphereSystem(scene, renderer) {
   }
   const snowGeo = new THREE.BufferGeometry();
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+  const snowFlakeCanvas = document.createElement('canvas');
+  snowFlakeCanvas.width = 32;
+  snowFlakeCanvas.height = 32;
+  const sfCtx = snowFlakeCanvas.getContext('2d');
+  const sfGrad = sfCtx.createRadialGradient(16, 16, 1, 16, 16, 15);
+  sfGrad.addColorStop(0.0, 'rgba(240, 247, 255, 1.0)');
+  sfGrad.addColorStop(0.42, 'rgba(220, 234, 248, 0.75)');
+  sfGrad.addColorStop(1.0, 'rgba(200, 220, 245, 0.0)');
+  sfCtx.fillStyle = sfGrad;
+  sfCtx.fillRect(0, 0, 32, 32);
+  const snowFlakeTex = new THREE.CanvasTexture(snowFlakeCanvas);
   const snowMat = new THREE.PointsMaterial({
-    color: 0xdce8f5,
-    size: 0.24,
+    color: 0xe6f0fa,
+    map: snowFlakeTex,
+    size: 0.30,
     transparent: true,
-    opacity: 0.52,
+    opacity: 0.72,
+    alphaTest: 0.02,
     depthWrite: false
   });
   const snowPoints = new THREE.Points(snowGeo, snowMat);
   snowPoints.frustumCulled = false;
   root.add(snowPoints);
+
+  // 6B. 貼地風吹雪霧（Ground Drifting Snow Wisps — 僅 1 Draw Call，讓平流層寒風貼著石板街面緩緩掠過！）
+  const wispCount = 160;
+  const wispPos = new Float32Array(wispCount * 3);
+  const wispSeed = new Float32Array(wispCount * 2);
+  for (let i = 0; i < wispCount; i++) {
+    wispPos[i * 3] = (rand() - 0.5) * 110;
+    wispPos[i * 3 + 1] = 0.25 + rand() * 2.4;
+    wispPos[i * 3 + 2] = (rand() - 0.5) * 110;
+    wispSeed[i * 2] = 0.65 + rand() * 1.15;      // 尺寸係數
+    wispSeed[i * 2 + 1] = rand() * Math.PI * 2;  // 呼吸相位
+  }
+  const wispGeo = new THREE.BufferGeometry();
+  wispGeo.setAttribute('position', new THREE.BufferAttribute(wispPos, 3));
+  wispGeo.setAttribute('aSeed', new THREE.BufferAttribute(wispSeed, 2));
+  const wispUniforms = {
+    uTime: { value: 0 },
+    uWind: { value: 1.0 },
+    uColor: { value: new THREE.Color(0xcfdcf0) }
+  };
+  const wispMat = new THREE.ShaderMaterial({
+    uniforms: wispUniforms,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+      attribute vec2 aSeed;
+      uniform float uTime;
+      varying float vAlpha;
+      void main() {
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        float dist = max(1.0, -mvPos.z);
+        float nearFade = smoothstep(2.5, 9.5, dist);
+        float farFade = 1.0 - smoothstep(32.0, 62.0, dist);
+        float breath = 0.55 + 0.45 * sin(uTime * 0.85 + aSeed.y);
+        vAlpha = nearFade * farFade * breath * 0.13;
+        gl_Position = projectionMatrix * mvPos;
+        gl_PointSize = clamp(aSeed.x * (210.0 / dist), 6.0, 96.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      varying float vAlpha;
+      void main() {
+        vec2 uv = gl_PointCoord - 0.5;
+        // 橫向拉長成貼地風吹雪絲霧形狀
+        vec2 stretched = vec2(uv.x * 1.1, uv.y * 2.6);
+        float d = length(stretched);
+        float soft = smoothstep(0.50, 0.04, d);
+        float a = soft * soft * vAlpha;
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(uColor, a);
+      }
+    `
+  });
+  const wispPoints = new THREE.Points(wispGeo, wispMat);
+  wispPoints.frustumCulled = false;
+  root.add(wispPoints);
 
   let currentPhase = TIME_PHASES.evening;
   let userLanternFactor = 1.0;
@@ -489,8 +707,9 @@ export function createAtmosphereSystem(scene, renderer) {
     cloudUniforms.uCloudShadow.value.setHex(p.cloudShadow);
     cloudUniforms.uFogColor.value.setHex(p.fogColor);
     cloudUniforms.uLanternStrength.value = p.lanternGlow * userLanternFactor;
+    lowerGlowUniforms.uStrength.value = p.lanternGlow * userLanternFactor;
 
-    lowerWindowMat.color.setHex(phaseId === 'noon' ? 0x998b78 : PALETTE.starfireAmber);
+    lowerWindowMat.color.setHex(phaseId === 'noon' ? 0x8b7e6d : 0xd9893c);
 
     sunLight.color.setHex(p.sunColor);
     sunLight.intensity = p.sunIntensity;
@@ -507,6 +726,7 @@ export function createAtmosphereSystem(scene, renderer) {
   function setLanternSeaMultiplier(mult) {
     userLanternFactor = mult;
     cloudUniforms.uLanternStrength.value = currentPhase.lanternGlow * userLanternFactor;
+    lowerGlowUniforms.uStrength.value = currentPhase.lanternGlow * userLanternFactor;
   }
 
   const _snapTarget = new THREE.Vector3();
@@ -514,6 +734,7 @@ export function createAtmosphereSystem(scene, renderer) {
   function update(dt, elapsed, focusPos, windFactor = 0.8) {
     skyUniforms.uTime.value = elapsed;
     cloudUniforms.uTime.value = elapsed;
+    lowerGlowUniforms.uTime.value = elapsed;
 
     const texelWorld = (shadowExtent * 2) / 2048;
     _snapTarget.set(
@@ -541,6 +762,23 @@ export function createAtmosphereSystem(scene, renderer) {
     }
     snowGeo.attributes.position.needsUpdate = true;
     snowPoints.position.set(focusPos.x, focusPos.y, focusPos.z);
+
+    // 更新貼地風吹雪霧（順西北平流層山風低空貼地掠過！）
+    wispUniforms.uTime.value = elapsed;
+    wispUniforms.uWind.value = windFactor;
+    const wArr = wispGeo.attributes.position.array;
+    const gwx = 6.2 * windFactor * dt;
+    const gwz = 5.1 * windFactor * dt;
+    for (let i = 0; i < wispCount; i++) {
+      let x = wArr[i * 3] + gwx;
+      let z = wArr[i * 3 + 2] + gwz;
+      if (x > 55) x -= 110;
+      if (z > 55) z -= 110;
+      wArr[i * 3] = x;
+      wArr[i * 3 + 2] = z;
+    }
+    wispGeo.attributes.position.needsUpdate = true;
+    wispPoints.position.set(focusPos.x, Math.max(0.0, focusPos.y - 1.4), focusPos.z);
   }
 
   return {
