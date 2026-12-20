@@ -393,7 +393,7 @@ await test('街坊閒聊：依旗標取階段、時段分晨午夜；先劇情�
 await test('掉落：四種掉落表皆有稀有度與說明；擲骰依機率與數量範圍；背包用共用 createInventory 並存檔', async () => {
   const { ITEMS, RARITY, DROPS, rollDrops, createBag, BAG_KEY } = await import('../docs/demos/floor-085/drops.js');
   for (const k of ['treefolk', 'mushroom', 'crab', 'boss']) { assert.ok(DROPS[k].length >= 3, k); for (const [it, p, lo, hi] of DROPS[k]) { assert.ok(ITEMS[it], it); assert.ok(p > 0 && p <= 1 && lo >= 1 && hi >= lo); } }
-  for (const [id, it] of Object.entries(ITEMS)) { assert.ok(RARITY[it.rarity], id); assert.ok(it.name && it.desc && it.shape, id); }
+  for (const [id, it] of Object.entries(ITEMS)) { assert.ok(RARITY[it.rarity], id); assert.ok(it.name && it.desc, id); const st = statSync(join(DIR, 'icons', `${id}.webp`)); assert.ok(st.size > 1000 && st.size < 500 * 1024, id + ' 圖示'); }
   for (const k of ['treefolk', 'mushroom', 'crab']) assert.ok(DROPS[k].some(([it]) => ITEMS[it].rarity === 'rare'), k + ' 有稀有掉落');
   assert.deepEqual(rollDrops('crab', () => 0.99), [], '擲高全不掉');
   assert.deepEqual(rollDrops('treefolk', () => 0), [{ item: 'wet_leaf', n: 1 }, { item: 'moss_core', n: 1 }, { item: 'bluebell_knot', n: 1 }]);
@@ -406,6 +406,6 @@ await test('掉落：四種掉落表皆有稀有度與說明；擲骰依機率�
   assert.equal(createBag(store).count('wet_leaf'), 2, '讀檔保留'); assert.equal(bag.list()[0].id, 'clearflow_crystal', '稀有度高者在前');
   mem.set(BAG_KEY, '{bad'); assert.equal(createBag(store).list().length, 0, '損壞存檔從空背包開始');
   const { bagHTML } = await import('../docs/demos/floor-085/journal.js');
-  assert.ok(bagHTML(bag.list()).includes('data-item="wet_leaf"')); assert.ok(bagHTML([]).includes('還沒有'));
+  assert.ok(bagHTML(bag.list()).includes('data-item="wet_leaf"')); { const { itemIcon } = await import('../docs/demos/floor-085/drops.js'); assert.equal(itemIcon('wet_leaf'), './icons/wet_leaf.webp'); assert.ok(bagHTML(bag.list(), itemIcon).includes('border-color:#c27cff')); } assert.ok(bagHTML([]).includes('還沒有'));
 });
 console.log(`# ${n} tests passed`);

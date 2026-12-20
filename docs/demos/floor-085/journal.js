@@ -1,10 +1,10 @@
 // 任務日誌面板：列出主線與已接支線（進行中在前、完成在後），每步標示完成與目前步驟。
-import { itemIcon } from './drops.js';
+import { itemIcon, RARITY } from './drops.js';
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function bagHTML(items, icon = () => '') {
   if (!items.length) return '<h3>背包</h3><p class="rw">還沒有拾取任何物品。</p>';
-  return '<h3>背包</h3><ul class="bag">' + items.map((it) => `<li data-item="${esc(it.id)}" data-rarity="${it.rarity}" title="${esc(it.desc)}"><img alt="" src="${icon(it.id)}"><span>${esc(it.name)}</span><b>×${it.n}</b></li>`).join('') + '</ul>';
+  return '<h3>背包</h3><ul class="bag">' + items.map((it) => `<li data-item="${esc(it.id)}" data-rarity="${it.rarity}" title="${esc(it.desc)}"><img alt="" style="border-color:${RARITY[it.rarity]?.color}" src="${icon(it.id)}"><span>${esc(it.name)}</span><b>×${it.n}</b></li>`).join('') + '</ul>';
 }
 
 export function journalHTML(list) {

@@ -196,6 +196,8 @@ def main():
         assert page.locator("#journal.on").count() == 1, "journal did not open"
         assert page.locator('#journal section[data-quest="main"]').count() == 1, "main quest missing from journal"
         assert page.locator('#journal ul.bag li img').count() >= 3, "bag icons missing from journal"
+        page.wait_for_function("[...document.querySelectorAll('#journal ul.bag img')].every((i) => i.complete)", timeout=5000)
+        assert page.evaluate("[...document.querySelectorAll('#journal ul.bag img')].every((i) => i.naturalWidth === 128)"), "bag icon images failed to load"
         if out:
             page.screenshot(path=str(out / "25-journal.png"))
         page.keyboard.press("KeyO"); page.wait_for_timeout(100)

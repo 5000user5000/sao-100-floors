@@ -8,7 +8,7 @@ export const RARITY = {
   rare: { name: '稀有', color: '#5aa8ff' },
   epic: { name: '史詩', color: '#c27cff' },
 };
-// shape：圖示外形（leaf／core／bulb／dust／cap／gold／claw／shell／pearl／scale／crystal／horn）
+// shape／tint：舊版暫用圖示的外形與色調，保留作美術說明
 export const ITEMS = {
   wet_leaf: { name: '霧樹人的濕枯葉', rarity: 'common', shape: 'leaf', tint: '#8a7a4a', desc: '樹人抬根時抖落的枯葉，背面還凝著霧。' },
   moss_core: { name: '苔紋木芯', rarity: 'uncommon', shape: 'core', tint: '#5f7a3c', desc: '年輪間長著一圈細苔，敲起來是悶聲。' },
@@ -55,31 +55,5 @@ export function createBag(store = null) {
   };
 }
 
-// 暫用圖示：畫布生成（稀有度色框＋外形），回傳 dataURL；正式美術待補
-const cache = {};
-export function itemIcon(id, size = 48) {
-  if (cache[id]) return cache[id];
-  const it = ITEMS[id]; if (!it || typeof document === 'undefined') return '';
-  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), s = size / 48;
-  g.scale(s, s);
-  g.fillStyle = '#1a2630'; g.fillRect(0, 0, 48, 48);
-  g.strokeStyle = RARITY[it.rarity].color; g.lineWidth = 3; g.strokeRect(1.5, 1.5, 45, 45);
-  g.fillStyle = it.tint; g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 1.5;
-  const P = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.stroke(); };
-  const C = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.29); g.fill(); g.stroke(); };
-  switch (it.shape) {
-    case 'leaf': P([[10, 38], [18, 14], [38, 10], [32, 32]]); break;
-    case 'core': C(24, 24, 14); g.fillStyle = 'rgba(0,0,0,.25)'; C(24, 24, 8); C(24, 24, 3); break;
-    case 'bulb': C(24, 28, 11); P([[22, 17], [24, 6], [27, 17]]); break;
-    case 'dust': for (let i = 0; i < 9; i++) C(12 + (i % 3) * 12, 14 + ((i / 3) | 0) * 10, 3.5); break;
-    case 'cap': g.beginPath(); g.arc(24, 28, 16, Math.PI, 0); g.closePath(); g.fill(); g.stroke(); break;
-    case 'gold': g.beginPath(); g.arc(24, 24, 13, Math.PI, 0); g.closePath(); g.fill(); g.stroke(); P([[21, 24], [27, 24], [26, 38], [22, 38]]); break;
-    case 'claw': P([[10, 36], [18, 12], [26, 22], [36, 10], [32, 30], [20, 38]]); break;
-    case 'shell': P([[8, 30], [24, 10], [40, 30], [24, 38]]); break;
-    case 'pearl': C(24, 24, 12); g.fillStyle = '#fff'; C(19, 19, 3); break;
-    case 'scale': P([[24, 8], [38, 22], [24, 40], [10, 22]]); break;
-    case 'crystal': P([[24, 6], [34, 18], [30, 40], [18, 40], [14, 18]]); break;
-    case 'horn': P([[14, 40], [20, 20], [34, 6], [28, 24], [24, 40]]); break;
-  }
-  return (cache[id] = c.toDataURL());
-}
+// 圖示：icons/<id>.webp（128×128 透明，原創）；稀有度色框由介面繪製
+export const itemIcon = (id) => (ITEMS[id] ? `./icons/${id}.webp` : '');
