@@ -177,10 +177,23 @@ function onToggleQuiet() {   // 收到 toggle-quiet 時
 
 - `still` 只寫玩家在選單裡的選擇。不要在按鈕的回呼裡把當下的系統設定一起寫進去：系統設定之後關掉時，class 不會跟著拿掉。天空和鏡頭前天氣本來就會自己跟著系統設定。
 - 樓層自己的泛光或遊戲 UI 也需要「實際是否開著」時，在同步函式裡算 `prefs.quiet || matchMedia('(prefers-reduced-motion: reduce)').matches`，啟動、選單切換和系統設定的 `change` 事件都重算一次，卸載時解除監聽。要把兩者合起來寫進 `still` 的樓層也一樣。
-- 想把「減少閃爍」做成另一個獨立開關的樓層，呼叫 `sky.setReduceFlicker(true)` 或 `false`（鏡頭前天氣是 `setOptions({ reduceMotion: true })` 或 `false`）；傳 `'auto'` 回到自動。全畫面的「減少動態效果」開著時，不要把先前儲存的單項關閉值套回模組；關掉全畫面開關後，才恢復玩家原本的選擇。
+- 想把「減少閃爍」做成另一個獨立開關的樓層，呼叫 `sky.setReduceFlicker(true)` 或 `false`（鏡頭前天氣是 `setOptions({ reduceMotion: true })` 或 `false`）；傳 `'auto'` 回到自動。全畫面的「減少動態效果」開著時，不要把先前儲存的單項關閉值套回模組；如果模組已經套過單項關閉值，打開全畫面開關時也要主動把該模組切到開啟或自動。單項偏好另存，關掉全畫面開關後才套回（見下方 `syncOverrides()`）。
 - 建立天空時傳 `reduceFlicker: false`，自動跟隨就會關掉。存檔裡還沒有玩家的選擇時，請傳 `'auto'` 或乾脆不傳。
 - `sky.comfort.reduceFlicker` 是目前實際的狀態，`sky.comfort.reduceFlickerAuto` 表示是否在自動跟隨；鏡頭前天氣看 `getState().reduceMotion`。
 - 在 sky-lab 的「顯示與舒適度」面板可以試：「減少閃爍」選「自動」，再勾「模擬共用選單的『減少動態效果』」。
+
+沒有單項設定的樓層用上面的 `syncQuiet()` 就夠了。有單項設定的樓層，可以把下面的邏輯放進同步函式（天空和鏡頭前天氣都建立之後），讀檔、切換全畫面開關和改單項選擇時都重算。單項值是 `true`、`false` 或 `'auto'`：
+
+```js
+// savedSky、savedNear 是玩家自己存的單項選擇；不要用被全畫面開關強制之後的實際值覆寫它們
+function syncOverrides(prefs, sky, near, savedSky, savedNear) {
+  document.body.classList.toggle('still', Boolean(prefs.quiet));
+  sky.setReduceFlicker(prefs.quiet ? true : (savedSky ?? 'auto'));
+  near.setOptions({ reduceMotion: prefs.quiet ? true : (savedNear ?? 'auto') });
+}
+```
+
+全畫面開關關著時，明確的單項值照原本的 API 生效，`'auto'` 仍跟著系統設定。
 
 ### 星座連線與名稱：遊戲預設不顯示
 
