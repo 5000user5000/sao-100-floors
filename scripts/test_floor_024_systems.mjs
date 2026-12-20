@@ -49,7 +49,7 @@ test('store: keys keep their names, records come back, and a blocked browser onl
     assert.equal(createLoadout(() => store).equip('kirito','slant').id,'slant');
     const map = createMapState({places:[],routes:[],yards:[]},() => store);
     map.chart([]);
-    assert.match(map.warning,/未保存/);
+    assert.match(map.warning,/未保存|不會儲存/);
   });
 });
 

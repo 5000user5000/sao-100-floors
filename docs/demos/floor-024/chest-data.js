@@ -1,5 +1,5 @@
 // Chests of the wilds: floors/floor-024/system-design.md (寶箱開鎖). Places are in map metres, the contents are fixed for each chest.
-// `tier` is the lock of puzzles.js createLockpick (1 to 4 stages). No DOM and no Three.js here.
+// `tier` is the lock of the shared puzzles module (createLockpick) (1 to 4 stages). No DOM and no Three.js here.
 export const reach = 1.6;
 export const chests = {
   'reed-1':{area:'reed',name:'蘆葦淺灘的舊木箱',tier:1,at:[-25,1458],loot:{col:60,items:{gel:2,fin:1}}},

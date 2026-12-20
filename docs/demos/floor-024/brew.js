@@ -1,5 +1,5 @@
 // 調藥邏輯：備好藥草與工錢 → 時機條決定品質 → 扣料給成品。藥草背包、錢與日期由呼叫端注入，這裡沒有 DOM。
-import { createTimingBar } from './puzzles.js';
+import { createTimingBar } from '../../shared/puzzles/puzzles.js';
 import { dailyLimit, power, recipes, timing } from './brew-data.js';
 
 const nightNow = hours => hours >= 18 || hours < 5;

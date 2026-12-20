@@ -1,6 +1,6 @@
 // 舊水閘控制台的 1A2B 密碼鎖（四位不重複數字，十次機會，五次後可提示，八次後可跳過）。
 // 進度存在 floor-024:lock。目前沒有接進主線：文件的控制台是「導板→攔木柵」，沒有密碼，故由主線負責人決定接在哪一步。
-import { createBullsCows, loadPuzzle } from './puzzles.js';
+import { createBullsCows, loadPuzzle } from '../../shared/puzzles/puzzles.js';
 
 const rules = {length:4,unique:true,maxTries:10,hintAfter:5,skipAfter:8};
 

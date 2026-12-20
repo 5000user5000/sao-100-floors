@@ -1,9 +1,9 @@
-// The chests of the wilds: a lock of puzzles.js (createLockpick) to pick with the angle of the dial and the beat of the bar, or to open with an unlock tool.
+// The chests of the wilds: a lock of the shared puzzles module (createLockpick) to pick with the angle of the dial and the beat of the bar, or to open with an unlock tool.
 // Rules of floors/floor-024/system-design.md (寶箱開鎖): a lockpick set has 5 wear points and a miss costs one, success, leaving and interruption cost none;
 // the stages done stay; an unlock tool opens at any stage and costs no wear; what the chest holds is saved once and can be taken later for free.
 // The dialogue is the box the board and the shops use. No DOM and no Three.js here.
 import { keys } from './store.js';
-import { createLockpick, loadPuzzle } from './puzzles.js';
+import { createLockpick, loadPuzzle } from '../../shared/puzzles/puzzles.js';
 import { chests, ids, reach } from './chest-data.js';
 import { lockpickWear } from './tool-data.js';
 import { items as known } from './drops-data.js';

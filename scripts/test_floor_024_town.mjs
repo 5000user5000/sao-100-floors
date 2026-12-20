@@ -10,7 +10,7 @@ import { crowdCap, crowdModels, crowdPool, crowdRoutes, walkers } from '../docs/
 import { createBrewing } from '../docs/demos/floor-024/brew.js';
 import { dailyLimit, recipes } from '../docs/demos/floor-024/brew-data.js';
 import { createSluiceLock } from '../docs/demos/floor-024/sluice-lock.js';
-import { createBullsCows } from '../docs/demos/floor-024/puzzles.js';
+import { createBullsCows } from '../docs/shared/puzzles/puzzles.js';
 
 const at = p => new URL('../docs/demos/floor-024/'+p,import.meta.url);
 const read = n => JSON.parse(readFileSync(at(`world/${n}.json`)));
