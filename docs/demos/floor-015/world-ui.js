@@ -8,6 +8,7 @@
 import {
   createMenu, quality, settingsPanel, syncSettings, paintVolume, symbol
 } from '../../shared/aincrad-ui/menu.js?v=1';
+import { devMode, floorQuery } from './progress.js';
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 import { initSaoVfx } from '../../sao-vfx.js';
 import { Floor015WorldEngine } from './world-engine.js';
@@ -208,7 +209,7 @@ function applyWorldLang(l) {
   if ($('t-jump')) $('t-jump').textContent = C.touch.jump;
   if ($('t-skill')) $('t-skill').textContent = C.touch.skill;
   if ($('t-atk')) $('t-atk').textContent = C.touch.atk;
-  const suffix = lang === 'en' ? '?lang=en' : '';
+  const suffix = floorQuery(lang);
   $('link-hero-boss').href = `./boss.html${suffix}`;
   $('link-hero-home').href = lang === 'en' ? '../../en/' : '../../';
 }
@@ -650,7 +651,7 @@ function renderJournal() {
 
   return `${caption('第 15 層 5 條核心與共創劇本')}
     ${questHtml}
-    ${caption('WORLD FLAGS（已同步 localStorage sao_save_state）')}
+    ${caption(devMode ? 'WORLD FLAGS（開發模式 · 僅分頁暫存 / Tab only）' : 'WORLD FLAGS（已同步 localStorage sao_save_state）')}
     <div class="f15-chip-grid">${flagsHtml}</div>
     ${caption('延伸查閱')}
     ${row('rumors', '潮痕亭酒館異聞錄', '布萊恩港流傳的三則真假秘聞與伏筆', 'rumor')}
@@ -1193,7 +1194,7 @@ function confirmBossGate() {
       addToast(lang === 'en'
         ? '⛩ Opening Sunken Sluice Boss Gate — entering Crassus the Tide-Breaker Arena!'
         : '⛩ 推開沉潮海閘塔頂層青銅巨門，傳送至「斷潮重螯・克萊斯」Boss 決戰廳！', 'skill');
-      const suffix = lang === 'en' ? '?lang=en' : '';
+      const suffix = floorQuery(lang);
       document.body.classList.add('depart');
       setTimeout(() => location.assign(`./boss.html${suffix}`), motion() ? 220 : 0);
     }
