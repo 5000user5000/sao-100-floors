@@ -14,7 +14,7 @@ async function npcFigure(id, def, lowSpec) {
     const gl = await loader.loadAsync(`./models/npc/npc_${def.model}${lowSpec ? '_low' : ''}.glb`);
     const g = gl.scene, mixer = new T.AnimationMixer(g), acts = {}, morphs = [];
     for (const c of gl.animations) acts[c.name] = mixer.clipAction(c);
-    g.traverse((o) => { if (o.isMesh) { o.castShadow = !lowSpec; if (o.morphTargetDictionary) morphs.push(o); } });
+    g.traverse((o) => { if (o.userData.visible === false) o.visible = false; if (o.isMesh) { o.castShadow = !lowSpec; if (o.morphTargetDictionary) morphs.push(o); } });
     const f = { g, mixer, acts, morphs, pose: null, face: { Smile: 0, Worry: 0, Blink: 0 }, faceWant: { Smile: 0, Worry: 0 }, blinkT: 2 + Math.random() * 3 };
     setPose(f, 'Idle');
     return f;
@@ -68,6 +68,7 @@ export class Story {
       this.scene.add(f.g); this.npcs[id] = { ...f, def };
       this.collider.addCircle(def.x, def.y, 0.45, 'npc');
     }));
+    this.syncShoes();
     this.folk = [];
     await Promise.all(FOLK.map(async (def) => {
       const f = await npcFigure(def.id, def, this.lowSpec);
@@ -75,6 +76,12 @@ export class Story {
       if (def.path) setPose(f, 'Walk'); else this.collider.addCircle(def.x, def.y, 0.45, 'npc');
       this.scene.add(f.g); this.folk.push(f);
     }));
+  }
+  // 「兩隻左腳鞋」完成後（含讀檔）岑舟換回成對的靴子
+  syncShoes() {
+    const n = this.npcs.cenzhou; if (!n) return;
+    const done = this.quest.shoesPaired;
+    n.g.traverse((o) => { if (o.name === 'Shoe_R_Light') o.visible = !done; if (o.name === 'Boot_R') o.visible = done; });
   }
   buildSluice() {
     const { c, u, p, halfLen, halfW } = SLUICE, h = heightAt(c.x, c.y);
@@ -152,7 +159,7 @@ export class Story {
   pick(i) {
     const ch = this.choice; this.choice = null; this.choices.innerHTML = '';
     const r = this.quest.choose(ch.id, i);
-    this.sfx?.play(r.pickup ? 'pickup' : 'click');
+    this.sfx?.play(r.pickup ? 'pickup' : 'click'); this.syncShoes();
     this.syncSluice();
     this.paintTracker();
     this.say(r.lines, r.retry ? ch : null);
@@ -165,7 +172,7 @@ export class Story {
     const sp = this.npcs[id];
     this.spoke = false;
     if (sp) { this.speaker = sp; setPose(sp, 'Talk'); setFace(sp, lineTone(r.lines[0] || ['', ''], true)); }
-    this.sfx?.play(r.pickup ? 'pickup' : 'click');
+    this.sfx?.play(r.pickup ? 'pickup' : 'click'); this.syncShoes();
     this.syncSluice(); this.paintTracker();
     this.say(r.lines, r.choice);
     if (r.travel) setTimeout(() => this.onTravel(r.travel), 50);

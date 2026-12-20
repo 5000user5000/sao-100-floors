@@ -196,6 +196,16 @@ def main():
           return { pose: n.pose, morphs: n.morphs.length, folk: Object.fromEntries(s.folk.map((f) => [f.def.id, f.pose])), src: Object.values(s.npcs).every((q) => q.acts.Talk) }; })()""")
         assert npc["pose"] == "Idle" and npc["morphs"] > 0 and npc["src"], f"npc model not wired {npc}"
         assert npc["folk"] == {"vendor": "Idle", "fisher": "Idle", "child": "Walk"}, f"townsfolk poses {npc}"
+        shoes = "(() => { const v = {}; __f085.story.npcs.cenzhou.g.traverse((o) => { if (o.name === 'Shoe_R_Light' || o.name === 'Boot_R') v[o.name] = o.visible; }); return v; })()"
+        assert page.evaluate(shoes) == {"Shoe_R_Light": True, "Boot_R": False}, f"default shoes {page.evaluate(shoes)}"
+        page.evaluate("""(async () => { const q = __f085.quest, s = __f085.story; q.set('flag_f085_lights_read');
+          if (q.side('two-left-shoes') === 'unknown') await q.log.accept(85, 'two-left-shoes');
+          for (const st of ['prints', 'shoe', 'deliver']) if (q.sideNext('two-left-shoes')?.id === st) q.sideStep('two-left-shoes', st);
+          await q.claimed; s.syncShoes(); })()""")
+        assert page.evaluate(shoes) == {"Shoe_R_Light": False, "Boot_R": True}, f"shoes not swapped {page.evaluate(shoes)}"
+        url = page.url
+        page.reload(); page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
+        assert page.evaluate(shoes) == {"Shoe_R_Light": False, "Boot_R": True}, "shoes not swapped after reload"
         page.evaluate("__f085.setNight(false); __f085.travel('maze')")
         page.wait_for_timeout(400)
         if out:

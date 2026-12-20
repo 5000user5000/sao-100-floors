@@ -13,25 +13,25 @@ import { FLOOR, NODES, LAKE, RIDGE, ROUTE, heightAt, walkable, inDisc, pointInPo
 
 const DIR = 'docs/demos/floor-085';
 let n = 0;
-const test = (name, fn) => { fn(); n++; console.log(`ok ${n} - ${name}`); };
+const test = async (name, fn) => { await fn(); n++; console.log(`ok ${n} - ${name}`); };
 
 const yaml = readFileSync('floors/floor-085/README.md', 'utf8');
-test('九個節點依序 1–9，轉移門為原點', () => {
+await test('九個節點依序 1–9，轉移門為原點', () => {
   assert.equal(NODES.length, 9);
   NODES.forEach((p, i) => assert.equal(p.n, i + 1));
   assert.deepEqual([NODES[0].x, NODES[0].y], [0, 0]);
   assert.ok(yaml.includes('尼德拉特'));
 });
-test('節點座標與 map.yaml 提案一致、折線合計約 2057 公尺', () => {
+await test('節點座標與 map.yaml 提案一致、折線合計約 2057 公尺', () => {
   const want = [[0, 0], [-200, 220], [-450, 490], [-240, 740], [105, 830], [100, 1120], [0, 1270], [-110, 1350], [-160, 1440]];
   NODES.forEach((p, i) => assert.deepEqual([p.x, p.y], want[i]));
   assert.ok(Math.abs(routeLength() - 2057) < 3, routeLength());
 });
-test('所有節點在 1800 公尺圓盤內且可行走', () => {
+await test('所有節點在 1800 公尺圓盤內且可行走', () => {
   assert.equal(FLOOR.radius, 900);
   for (const p of NODES) { assert.ok(inDisc(p.x, p.y, 30), p.id); assert.ok(walkable(p.x, p.y), p.id); }
 });
-test('湖為簡單多邊形，位於東側且不含任何節點', () => {
+await test('湖為簡單多邊形，位於東側且不含任何節點', () => {
   assert.ok(LAKE.length >= 12);
   for (const p of NODES) assert.ok(!pointInPoly(p.x, p.y, LAKE), p.id);
   const cx = LAKE.reduce((s, p) => s + p.x, 0) / LAKE.length;
@@ -41,16 +41,16 @@ test('湖為簡單多邊形，位於東側且不含任何節點', () => {
   const d = signedDist(NODES[4].x, NODES[4].y, LAKE);
   assert.ok(d > 0 && d < 80, `lake node shore dist ${d}`);
 });
-test('湖水面低於岸邊、湖心地形在水面下', () => {
+await test('湖水面低於岸邊、湖心地形在水面下', () => {
   const lx = LAKE.reduce((s, p) => s + p.x, 0) / LAKE.length, ly = LAKE.reduce((s, p) => s + p.y, 0) / LAKE.length;
   if (pointInPoly(lx, ly, LAKE)) assert.ok(heightAt(lx, ly) < WATER_LEVEL);
   for (const p of NODES.slice(0, 6)) assert.ok(heightAt(p.x, p.y) > WATER_LEVEL, p.id);
 });
-test('石窟三節點位於北側岩山內，入口在岩山邊緣', () => {
+await test('石窟三節點位於北側岩山內，入口在岩山邊緣', () => {
   for (const p of NODES.slice(7)) assert.ok(pointInPoly(p.x, p.y, RIDGE), p.id);
   assert.ok(Math.abs(signedDist(NODES[6].x, NODES[6].y, RIDGE)) < 60);
 });
-test('路線連續、經過每個節點、全程可行走且不入湖', () => {
+await test('路線連續、經過每個節點、全程可行走且不入湖', () => {
   for (const p of NODES) assert.ok(routeDist(p.x, p.y) < 0.5, p.id);
   for (let i = 0; i < ROUTE.length - 1; i++) {
     const a = ROUTE[i], b = ROUTE[i + 1];
@@ -61,30 +61,30 @@ test('路線連續、經過每個節點、全程可行走且不入湖', () => {
     }
   }
 });
-test('路面坡度溫和（每公尺高差 < 0.35）', () => {
+await test('路面坡度溫和（每公尺高差 < 0.35）', () => {
   for (let i = 0; i < ROUTE.length - 1; i++) {
     const a = ROUTE[i], b = ROUTE[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y);
     const s = Math.abs(heightAt(b.x, b.y) - heightAt(a.x, a.y)) / L;
     assert.ok(s < 0.35, `slope ${s.toFixed(2)} at ${i}`);
   }
 });
-test('高度場有限且範圍合理', () => {
+await test('高度場有限且範圍合理', () => {
   for (let x = -900; x <= 900; x += 60) for (let y = -200; y <= 1600; y += 60) {
     if (!inDisc(x, y)) continue;
     const h = heightAt(x, y);
     assert.ok(Number.isFinite(h) && h > -12 && h < 80, `${x},${y}: ${h}`);
   }
 });
-test('燈花沿湖岸、在水外 10 公尺內，數量足夠', () => {
+await test('燈花沿湖岸、在水外 10 公尺內，數量足夠', () => {
   const s = lanternSpots(900);
   assert.ok(s.length >= 800, s.length);
   for (const p of s) { const d = signedDist(p.x, p.y, LAKE); assert.ok(d >= 1.5 && d <= 10); }
 });
-test('不可走出圓盤與湖心', () => {
+await test('不可走出圓盤與湖心', () => {
   assert.ok(!walkable(0, 700 + 890));
   assert.ok(!walkable(950, 700));
 });
-test('素材限制：無超過 500KB 圖檔或 3MB glb，未複製共用引擎檔', () => {
+await test('素材限制：無超過 500KB 圖檔或 3MB glb，未複製共用引擎檔', () => {
   const banned = new Set(['link-start-login.js', 'aincrad-lighting.js', 'shared-rig-loader.js', 'glb-rig-loader.js', 'env-model-loader.js', 'sao-vfx.js', 'three.module.min.js', 'three.module.js']);
   for (const f of readdirSync(DIR)) {
     const st = statSync(join(DIR, f));
@@ -96,7 +96,7 @@ test('素材限制：無超過 500KB 圖檔或 3MB glb，未複製共用引擎�
   assert.ok(html.includes("'../../shared/link-start-login.js'"));
   assert.ok(html.includes('nologin'));
 });
-test('模組只以相對路徑匯入、無 CDN', () => {
+await test('模組只以相對路徑匯入、無 CDN', () => {
   for (const f of readdirSync(DIR).filter((f) => f.endsWith('.js'))) {
     const src = readFileSync(join(DIR, f), 'utf8');
     for (const m of src.matchAll(/from '([^']+)'/g)) assert.ok(m[1].startsWith('.'), `${f}: ${m[1]}`);
@@ -105,7 +105,7 @@ test('模組只以相對路徑匯入、無 CDN', () => {
 });
 const glbJson = (f) => { const b = readFileSync(f); return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()); };
 const tris = (j) => j.meshes.reduce((s, m) => s + m.primitives.reduce((a, p) => a + (p.indices != null ? j.accessors[p.indices].count / 3 : 0), 0), 0);
-test('第二階段模型齊全：建築 8 種、魔物 3 種、Boss，各有 _low，低模三角數較少', () => {
+await test('第二階段模型齊全：建築 8 種、魔物 3 種、Boss，各有 _low，低模三角數較少', () => {
   const need = ['gate', 'stele', 'shop', 'inn', 'house-a', 'house-b', 'grotto', 'bridge'].map((b) => `bld_${b}`).concat(['foe_treefolk', 'foe_mushroom', 'foe_crab', 'boss_trihead']);
   for (const f of need) {
     const hi = glbJson(join(DIR, 'models', `${f}.glb`)), lo = glbJson(join(DIR, 'models', `${f}_low.glb`));
@@ -114,7 +114,7 @@ test('第二階段模型齊全：建築 8 種、魔物 3 種、Boss，各有 _lo
     assert.ok(!(hi.extensionsUsed || []).some((e) => /draco|meshopt|basisu/i.test(e)), `${f} needs a decoder`);
   }
 });
-test('模型大小：每個 glb ≤ 3MB、內嵌貼圖 ≤ 500KB', () => {
+await test('模型大小：每個 glb ≤ 3MB、內嵌貼圖 ≤ 500KB', () => {
   for (const sub of ['models', 'models/env']) for (const f of readdirSync(join(DIR, sub))) {
     const p = join(DIR, sub, f);
     if (statSync(p).isDirectory()) continue;
@@ -125,7 +125,7 @@ test('模型大小：每個 glb ≤ 3MB、內嵌貼圖 ≤ 500KB', () => {
     for (const im of j.images || []) assert.ok(j.bufferViews[im.bufferView].byteLength <= 500 * 1024, `${f} texture`);
   }
 });
-test('環境套件：兩級打包含樹（含遠景卡）、草花卡、道具與岩洞模組，不內嵌貼圖', () => {
+await test('環境套件：兩級打包含樹（含遠景卡）、草花卡、道具與岩洞模組，不內嵌貼圖', () => {
   const need = ['tree_pine', 'tree_oak', 'tree_twist', 'tree_willow', 'tree_pine_card', 'card_grass', 'card_fern', 'street_lamp', 'fence_wood', 'stall', 'shore_stones', 'cave_straight'];
   for (const f of ['env.glb', 'env_low.glb']) {
     const j = glbJson(join(DIR, 'models', 'env', f));
@@ -135,7 +135,7 @@ test('環境套件：兩級打包含樹（含遠景卡）、草花卡、道具�
   }
   assert.ok(tris(glbJson(join(DIR, 'models', 'env', 'env_low.glb'))) < tris(glbJson(join(DIR, 'models', 'env', 'env.glb'))));
 });
-test('建築有 COL_* 碰撞盒與 P_* 互動點；魔物與 Boss 動作齊全', () => {
+await test('建築有 COL_* 碰撞盒與 P_* 互動點；魔物與 Boss 動作齊全', () => {
   for (const b of ['gate', 'shop', 'inn', 'house-a', 'house-b', 'grotto', 'bridge', 'stele']) {
     const names = glbJson(join(DIR, 'models', `bld_${b}.glb`)).nodes.map((n) => n.name);
     assert.ok(names.some((n) => n.startsWith('COL_')), b);
@@ -150,7 +150,7 @@ test('建築有 COL_* 碰撞盒與 P_* 互動點；魔物與 Boss 動作齊全',
   for (const c of ['Idle', 'Roar', 'RegrowRight']) assert.ok(boss.animations.some((a) => a.name === c), c);
   assert.ok(boss.nodes.some((n) => n.name === 'HeadRight'));
 });
-test('碰撞：旋轉矩形與圓擋住玩家，旁邊可通過', () => {
+await test('碰撞：旋轉矩形與圓擋住玩家，旁邊可通過', () => {
   const c = new Collider();
   c.addBox(10, 10, 4, 1, Math.PI / 4, 'wall');
   c.addCircle(-5, 3, 0.5, 'tree');
@@ -164,7 +164,7 @@ test('碰撞：旋轉矩形與圓擋住玩家，旁邊可通過', () => {
   assert.ok(c.blocked(14.5, 0) && c.blocked(17.5, 0));
 });
 // ── 第三階段：戰鬥、Boss、任務、存檔 ──
-test('連擊三段倍率遞增，第三段後重新起手；劍技耗 SP 並有冷卻', () => {
+await test('連擊三段倍率遞增，第三段後重新起手；劍技耗 SP 並有冷卻', () => {
   const p = new PlayerCombat();
   const a = p.attack(); assert.equal(a.step, 1);
   p.tick(COMBO[0].dur + 0.01); assert.equal(p.attack().step, 2);
@@ -176,7 +176,7 @@ test('連擊三段倍率遞增，第三段後重新起手；劍技耗 SP 並有�
   p.tick(SKILLS.arc.cd); p.sp = 10; assert.equal(p.skill('leap'), null, 'SP 不足');
   assert.equal(dealDamage(40, 1.5), 60);
 });
-test('格擋三成傷害且免異常；0.2 秒內起防或出刀為彈開；閃避無敵', () => {
+await test('格擋三成傷害且免異常；0.2 秒內起防或出刀為彈開；閃避無敵', () => {
   const p = new PlayerCombat();
   p.guard(true); p.tick(0.5);
   let r = p.incoming({ dmg: 100, status: 'bleed', facingDiff: 0.2 });
@@ -191,7 +191,7 @@ test('格擋三成傷害且免異常；0.2 秒內起防或出刀為彈開；閃�
   const d = new PlayerCombat(); d.dodge(); assert.ok(d.incoming({ dmg: 999 }).dodged);
   const u = new PlayerCombat(); u.guard(true); u.tick(1); assert.equal(u.incoming({ dmg: 700, guardable: false, parryable: false }).dmg, 700, '捲浪不能格擋');
 });
-test('異常：出血與中毒持續扣血、緩速與孢子降速、暈眩不能行動；HP 歸零為死亡', () => {
+await test('異常：出血與中毒持續扣血、緩速與孢子降速、暈眩不能行動；HP 歸零為死亡', () => {
   const p = new PlayerCombat();
   p.incoming({ dmg: 0, status: 'bleed' }); p.tick(1);
   assert.ok(Math.abs(p.hp - (PLAYER.hp - STATUS.bleed.dps)) < 1e-6);
@@ -199,7 +199,7 @@ test('異常：出血與中毒持續扣血、緩速與孢子降速、暈眩不�
   p.status.stun = 1; assert.ok(!p.canAct()); assert.equal(p.attack(), null);
   p.incoming({ dmg: 99999 }); assert.ok(p.dead); p.reset(); assert.ok(!p.dead && p.hp === PLAYER.hp);
 });
-test('魔物：毒蟹正面格擋、側背弱點；樹人慢而重、蕈菇範圍附加中毒與孢子', () => {
+await test('魔物：毒蟹正面格擋、側背弱點；樹人慢而重、蕈菇範圍附加中毒與孢子', () => {
   assert.equal(foeDamageMul('crab', 0.2), 0.15);
   assert.equal(foeDamageMul('crab', Math.PI / 2), 1.5);
   assert.equal(foeDamageMul('crab', Math.PI), 1.5);
@@ -210,7 +210,7 @@ test('魔物：毒蟹正面格擋、側背弱點；樹人慢而重、蕈菇範�
   assert.ok(m.aoe && m.status.includes('poison') && m.status.includes('spore'));
 });
 const run = (b, sec, tgt = () => ({ x: 0, y: 0 })) => { const ev = []; for (let i = 0; i < sec * 20; i++) ev.push(...b.update(0.05, tgt)); return ev; };
-test('Boss：九條血條、三段頭擊順序與間隔依 boss.md', () => {
+await test('Boss：九條血條、三段頭擊順序與間隔依 boss.md', () => {
   const b = new Trihead(); b.engaged = true;
   assert.equal(b.barsLeft(), 9); assert.equal(b.tier(), 0);
   assert.equal(Math.round(b.headMax), Math.round(TRIHEAD.hpMax * 0.03));
@@ -222,14 +222,14 @@ test('Boss：九條血條、三段頭擊順序與間隔依 boss.md', () => {
   const b3 = new Trihead(); b3.engaged = true; b3.hp = b3.barSize * 2; assert.equal(b3.tier(), 2);
   assert.deepEqual(run(b3, 9).filter((e) => e.type === 'telegraph').map((e) => e.head).slice(0, 3), ['M', 'R', 'L']);
 });
-test('Boss：斬擊 ×1.2 只計一次；打頭同時扣部位與本體，打軀幹只扣本體', () => {
+await test('Boss：斬擊 ×1.2 只計一次；打頭同時扣部位與本體，打軀幹只扣本體', () => {
   const b = new Trihead();
   assert.equal(b.damage(100, 'body').dealt, 120); assert.equal(b.hp, TRIHEAD.hpMax - 120);
   assert.equal(b.heads.L.hp, b.headMax);
   b.damage(50, 'L'); assert.equal(b.heads.L.hp, b.headMax - 60); assert.equal(b.hp, TRIHEAD.hpMax - 180);
   assert.equal(b.damage(100, 'body', 'pierce').dealt, 100);
 });
-test('Boss：破壞右頭封印環廳捲浪，重生後下一輪才重新計數；蓄力中破壞立即中斷', () => {
+await test('Boss：破壞右頭封印環廳捲浪，重生後下一輪才重新計數；蓄力中破壞立即中斷', () => {
   const b = new Trihead(); b.engaged = true; b.hp = b.barSize * 3 - 1; // 第三段：每輪蓄力
   let ev = run(b, 12);
   assert.ok(ev.some((e) => e.type === 'waveCharge'), '應蓄力');
@@ -246,7 +246,7 @@ test('Boss：破壞右頭封印環廳捲浪，重生後下一輪才重新計數�
   ev = run(c, 2);
   assert.ok(ev.some((e) => e.type === 'regrow' && e.head === 'R') && !c.sealed);
 });
-test('Boss：先破右頭再破左頭，左頭先恢復、右頭仍封招；倒下後無殘留攻擊', () => {
+await test('Boss：先破右頭再破左頭，左頭先恢復、右頭仍封招；倒下後無殘留攻擊', () => {
   const b = new Trihead(); b.engaged = true; b.hp = b.barSize * 3 - 1;
   b.damage(b.heads.R.hp, 'R'); run(b, 2); b.damage(b.heads.L.hp, 'L');
   const ev = run(b, TRIHEAD.regrow.L + 0.5);
@@ -260,7 +260,7 @@ test('Boss：先破右頭再破左頭，左頭先恢復、右頭仍封招；倒�
   // 彈開延長破綻
   const e = new Trihead(); e.parry('M'); assert.equal(e.exposed.M, TRIHEAD.expose + TRIHEAD.parryDroop);
 });
-test('任務：第一、二章流程與旗標；看完三處才可改圖，選錯可立即重選', () => {
+await test('任務：第一、二章流程與旗標；看完三處才可改圖，選錯可立即重選', () => {
   const q = new Quest(null);
   assert.equal(q.step.id, 'map');
   q.interact('barrel'); assert.ok(q.flag('flag_f085_route_taken')); assert.equal(q.step.id, 'toLake');
@@ -271,7 +271,7 @@ test('任務：第一、二章流程與旗標；看完三處才可改圖，選�
   const bad = q.choose('lights', 0); assert.ok(!bad.ok && bad.retry); assert.ok(!q.flag('flag_f085_lights_read'));
   assert.ok(q.choose('lights', 1).ok); assert.ok(q.flag('flag_f085_lights_read')); assert.equal(q.step.id, 'flow');
 });
-test('任務：第三、四章石釘、走錯回岔口、導板與拉桿；人在石脊上不復位', () => {
+await test('任務：第三、四章石釘、走錯回岔口、導板與拉桿；人在石脊上不復位', () => {
   const q = new Quest(null); q.s.step = 3; q.set('flag_f085_lights_read'); q.set('flag_f085_route_taken');
   assert.ok(!q.available().includes('inlet'));
   q.interact('studR'); assert.equal(q.interact('studL').choice.id, 'follow');
@@ -291,7 +291,7 @@ test('任務：第三、四章石釘、走錯回岔口、導板與拉桿；人�
   q.interact('barrel'); assert.equal(q.step.id, 'done');
   assert.equal(q.interact('exit').travel, 'nidrat');
 });
-test('存檔：有版本號，損壞、版本不符或越權步驟都安全回退', () => {
+await test('存檔：有版本號，損壞、版本不符或越權步驟都安全回退', () => {
   const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
   const q = new Quest(store); q.interact('barrel');
   const saved = JSON.parse(mem.get(SAVE_KEY)); assert.equal(saved.v, SAVE_VERSION); assert.ok(saved.flags.flag_f085_route_taken);
@@ -305,13 +305,13 @@ test('存檔：有版本號，損壞、版本不符或越權步驟都安全回�
   const q2 = new Quest(bad); q2.interact('barrel'); assert.equal(q2.step.id, 'toLake');
   assert.equal(FLAGS.length, 5);
 });
-test('互動點在可行走地面；配樂對應區域且檔案存在', () => {
+await test('互動點在可行走地面；配樂對應區域且檔案存在', () => {
   for (const [k, p] of Object.entries(SPOTS)) assert.ok(walkable(p.x, p.y), k);
   assert.equal(STEPS.at(-1).id, 'done');
   assert.equal(zoneTrack('nidrat'), 'town'); assert.equal(zoneTrack('maze'), 'forest'); assert.equal(zoneTrack('lake'), 'lake'); assert.equal(zoneTrack('hall'), 'cave');
   for (const f of Object.values(TRACKS)) { const st = statSync(join(DIR, 'audio', `${f}.ogg`)); assert.ok(st.size > 1000 && st.size < 500 * 1024, f); }
 });
-test('支線「兩隻左腳鞋」：第二章後接取，依序查看鞋印、找右鞋、送回整備鋪，獎勵只領一次', () => {
+await test('支線「兩隻左腳鞋」：第二章後接取，依序查看鞋印、找右鞋、送回整備鋪，獎勵只領一次', () => {
   const q = new Quest(null);
   assert.equal(q.side('two-left-shoes'), 'unknown');
   assert.ok(!q.available().includes('prints'));
@@ -326,7 +326,7 @@ test('支線「兩隻左腳鞋」：第二章後接取，依序查看鞋印、�
   assert.ok(!q.available().includes('cobbler'));
   assert.ok(q.interact('cenzhou').lines[0][1].includes('成對'));
 });
-test('支線「炭筆畫不住的箭頭」：選低處可重選，兩處都壓在乾石面後完成', () => {
+await test('支線「炭筆畫不住的箭頭」：選低處可重選，兩處都壓在乾石面後完成', () => {
   const q = new Quest(null); q.s.step = 4; for (const f of ['flag_f085_route_taken', 'flag_f085_lights_read', 'flag_f085_flow_traced']) q.set(f);
   q.interact('shaoheng'); assert.equal(q.side('charcoal-arrows'), 'active');
   const c = q.interact('mark1').choice; assert.equal(c.options.length, 2);
@@ -336,7 +336,7 @@ test('支線「炭筆畫不住的箭頭」：選低處可重選，兩處都壓�
   assert.ok(!q.choose('mark2', 1).ok, '重訪不重領');
   for (const sq of SIDE) { assert.ok(sq.reward.note); for (const st of sq.steps) assert.ok(SPOTS[st.spot], st.spot); }
 });
-test('任務日誌：主線與已接支線列出步驟；進行中排前、完成排後；文字轉義', () => {
+await test('任務日誌：主線與已接支線列出步驟；進行中排前、完成排後；文字轉義', () => {
   const q = new Quest(null);
   let j = q.journal(); assert.equal(j.length, 1); assert.equal(j[0].id, 'main'); assert.ok(j[0].steps.every((s) => !s.done));
   q.interact('barrel'); j = q.journal(); assert.ok(j[0].steps[0].done && !j[0].steps[1].done);
@@ -347,15 +347,28 @@ test('任務日誌：主線與已接支線列出步驟；進行中排前、完�
   assert.ok(html.indexOf('data-quest="x"') > html.indexOf('data-quest="main"'), '完成排後'); assert.ok(html.includes('&lt;b&gt;'));
   assert.ok(html.includes('class="now"'));
 });
-test('音效：地面種類對應區域與涉水', () => {
+await test('音效：地面種類對應區域與涉水', () => {
   assert.equal(stepSurface('nidrat', false), 'step-stone'); assert.equal(stepSurface('shroud', false), 'step-grass');
   assert.equal(stepSurface('lake', true), 'step-water'); assert.equal(SFX_KINDS.length, 6);
 });
-test('NPC：第 85 層專屬模型與手機低模都在，單檔 ≤ 3MB，不再借第 24 層村民', async () => {
+await test('NPC：第 85 層專屬模型與手機低模都在，單檔 ≤ 3MB，不再借第 24 層村民', async () => {
   const { NPCS, FOLK } = await import('../docs/demos/floor-085/quest.js');
   for (const d of [...Object.values(NPCS), ...FOLK]) for (const suf of ['', '_low']) {
     const st = statSync(join(DIR, 'models', 'npc', `npc_${d.model}${suf}.glb`)); assert.ok(st.size > 1000 && st.size < 3 * 1024 * 1024, d.model + suf);
   }
   for (const d of FOLK) { assert.ok(walkable(d.x, d.y), d.id); if (d.path) for (let a = 0; a < 6.28; a += 0.4) assert.ok(walkable(d.x + Math.cos(a) * d.path.r, d.y + Math.sin(a) * d.path.r), d.id); }
+});
+await test('岑舟換鞋：模型有 Shoe_R_Light（預設顯示）與 Boot_R（預設隱藏）；支線完成與讀檔後換成靴子', async () => {
+  for (const suf of ['', '_low']) {
+    const b = readFileSync(join(DIR, 'models', 'npc', `npc_cenzhou${suf}.glb`)), len = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + len).toString());
+    const node = (nm) => j.nodes.find((x) => x.name === nm);
+    assert.ok(node('Shoe_R_Light') && node('Boot_R'), suf); assert.equal(node('Boot_R').extras?.visible, false, suf);
+  }
+  const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const q = new Quest(store); q.s.step = 3; q.set('flag_f085_route_taken'); q.set('flag_f085_lights_read'); q.save();
+  assert.ok(!q.shoesPaired); q.interact('cenzhou'); q.interact('prints'); q.interact('shoe'); assert.ok(!q.shoesPaired);
+  q.interact('cobbler'); await q.claimed; await new Promise((r) => setTimeout(r, 20));
+  assert.ok(q.shoesPaired); assert.equal(q.side('two-left-shoes'), 'done');
+  assert.ok(new Quest(store).shoesPaired, '讀檔後仍是成對的鞋');
 });
 console.log(`# ${n} tests passed`);

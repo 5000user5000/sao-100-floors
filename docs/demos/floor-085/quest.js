@@ -173,6 +173,7 @@ export class Quest {
     this.s = parseSave(raw);
     this.log = createQuestLog({ quests: SIDE_DEFS, flags: (f) => this.flag(f), storage: store || undefined, memoryOnly: !store, key: SIDE_KEY });
   }
+  get shoesPaired() { const st = this.side('two-left-shoes'); return st === 'done' || st === 'ready'; }
   side(id) { return this.log.state(85, id); }
   sideNext(id) { return this.log.next(85, id); }
   // 支線：依序前進，最後一步完成時領獎（只領一次）
