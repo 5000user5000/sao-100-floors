@@ -1,7 +1,7 @@
 // Herbs and the herbalist: gathering at the spots of the wilds, 葛芸's counter (buy, sell, books, commissions) and the timing bar of a brew.
-// The pieces of PR #631 (life-skills.js) do the gathering; the dialogue is the box the board and the shops use. No DOM and no Three.js here.
+// The shared life-skills module (docs/shared/life-skills) does the gathering; the dialogue is the box the board and the shops use. No DOM and no Three.js here.
 import { keys } from './store.js';
-import { createGathering, createProficiency } from './life-skills.js';
+import { createGathering, createProficiency } from '../../shared/life-skills/life-skills.js';
 import { createBrewing } from './brew.js';
 import { recipes, power, timing, dailyLimit } from './brew-data.js';
 import { herbs, herbIds, areas, reach, seconds, herbalist, buyPrice, potions, product, books, marks } from './herb-data.js';
