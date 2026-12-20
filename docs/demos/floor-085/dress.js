@@ -271,14 +271,13 @@ export class Trees {
     TREE_U.cam.value.copy(camera.position); TREE_U.near.value = this.lowSpec ? 32 : 70;
     const dir = camera.getWorldDirection(new T.Vector3());
     // pass 12：每幀只重建一種樹（輪流），把清單重建的三角形跳動分散到幾幀
-    this.force = this.last.distanceTo(camera.position) > 20; // 傳送：一次全部重建
-    if (this.force) this.pending = undefined;
+    // 傳送：重新開始一輪（仍逐幀分種重建，由傳送淡入遮住）
+    if (this.last.distanceTo(camera.position) > 20) this.pending = undefined;
     if (this.pending === undefined || this.pending >= this.kinds.length) {
       if (this.last.distanceTo(camera.position) < 1.5 && dir.dot(this.lastDir) > 0.99) return;
       this.last.copy(camera.position); this.lastDir.copy(dir); this.pending = 0;
     }
-    const only = this.force ? null : this.kinds[this.pending++];
-    if (this.force) this.pending = this.kinds.length;
+    const only = this.kinds[this.pending++];
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const NEAR = this.lowSpec ? 32 : 70, m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3();
@@ -534,12 +533,12 @@ void main(){
   vec3 shallow = mix(vec3(0.03,0.16,0.18), vec3(0.06,0.18,0.24), uNight);
   vec3 deep = mix(vec3(0.006,0.06,0.13), vec3(0.01,0.04,0.11), uNight);
   vec3 c = mix(shallow, deep, k);
-  c = mix(c, uSky * mix(0.6, 0.35, uNight), 0.06 + fr * 0.4);
+  c = mix(c, uSky * mix(0.6, 0.1, uNight), 0.06 + fr * 0.4);
   float sp = pow(max(dot(reflect(-uSun, n), v), 0.0), 120.0);
   c += sp * mix(vec3(1.0,0.95,0.8), vec3(0.5,0.85,1.0), uNight) * 1.2;
   // 夜晚月光碎影：波紋法線打散成一道光帶
-  float mg = pow(max(dot(reflect(-uMoon, n), v), 0.0), 14.0);
-  c += uNight * (mg * 2.2 + pow(max(dot(reflect(-uMoon, n), v), 0.0), 6.0) * 0.35) * vec3(0.75, 0.88, 1.0);
+  float mg = pow(max(dot(reflect(-uMoon, n), v), 0.0), 48.0);
+  c += uNight * (mg * 0.5 * (0.5 + 0.5 * sin(p.x * 3.1 + p.y * 2.3 + uTime * 2.0)) + pow(max(dot(reflect(-uMoon, n), v), 0.0), 6.0) * 0.05) * vec3(0.75, 0.88, 1.0);
   float edge = 1.0 - smoothstep(0.0, 0.6, vD);
   c = mix(c, vec3(0.85,0.95,0.92), edge * 0.25 * (1.0 - uNight));
   gl_FragColor = vec4(c, mix(0.82, 0.96, k));

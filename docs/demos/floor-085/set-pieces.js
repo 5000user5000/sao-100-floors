@@ -485,7 +485,7 @@ export function buildPass12Dress(scene, env, lowSpec, terrain) {
   if (lowSpec) return { bounty: [trail], town: out };
   // 廣場：鏡頭前景兩側苔岩（廣場外緣、花圃之外）
   const I = new Instancer(env);
-  for (const [x, y, s] of [[-12, 23, 2.4], [-14.5, 21, 1.3], [-10, 25, 1.0], [12.5, 22.5, 2.2], [10, 25, 1.1], [15, 20.5, 0.9]]) if (!nearSpot(x, y, 1)) I.add('rock_mossy', x, y, r() * 6.28, s);
+  for (const [x, y, s] of [[-15.5, 22, 1.6], [-18, 19.5, 1.3], [-13.5, 24.5, 1.0], [12.5, 22.5, 2.2], [10, 25, 1.1], [15, 20.5, 0.9]]) if (!nearSpot(x, y, 1)) I.add('rock_mossy', x, y, r() * 6.28, s);
   out.push(...I.build(scene, null, { shadow: ['rock_mossy'], tag: 'plaza-rock', cell: 1000 }).meshes);
   // 街道：籬笆內側繡球花叢、籬笆上的攀爬玫瑰（合併一次繪製）
   const d = { x: -200 / 297, y: 220 / 297 }, n = { x: d.y, y: -d.x }, doors = [48, 66, 84, 102], k = new Kit();
@@ -505,6 +505,14 @@ export function buildPass12Dress(scene, env, lowSpec, terrain) {
         for (let i = 0; i < 3; i++) k.add(G.ico, r() < 0.6 ? '#c8283c' : '#ee88a8', px + (r() - 0.5) * 0.6, h + 0.5 + r() * 1.2, -(py + (r() - 0.5) * 0.5), 0, 0, 0, 0.18 + r() * 0.06);
       }
     }
+  }
+  // 鏡頭近處左右兩側再補幾叢（街口 t 26–46，貼花帶內緣）
+  for (let t = 26; t < 46; t += 2.6) for (const side of [-1, 1]) {
+    if (doors.some((u) => Math.abs(u - t) < 3)) continue;
+    const off = 7.4 + r() * 0.4, x = d.x * t + n.x * off * side, y = d.y * t + n.y * off * side, h = heightAt(x, y);
+    k.add(G.ico, '#3f6e34', x, h + 0.6, -y, 0, 0, 0, 1.0, 0.75, 1.0);
+    const c = hyd[(r() * hyd.length) | 0];
+    for (let i = 0; i < 5; i++) { const a = i * 1.26 + r(), rr = 0.45 + r() * 0.3; k.add(G.ico, c, x + Math.cos(a) * rr, h + 1.0 + r() * 0.3, -(y + Math.sin(a) * rr), 0, 0, 0, 0.4 + r() * 0.1); }
   }
   const bushes = k.mesh(new T.MeshLambertMaterial({ vertexColors: true })); bushes.name = 'street-hydrangea-roses'; bushes.castShadow = true; bushes.receiveShadow = true;
   scene.add(bushes); out.push(bushes);

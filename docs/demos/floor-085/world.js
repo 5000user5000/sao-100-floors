@@ -133,7 +133,7 @@ const moonStreak = (() => {
   const fade = x.createLinearGradient(0, 0, 64, 0); fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.5, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
   x.globalCompositeOperation = 'destination-out'; x.fillStyle = fade; x.fillRect(0, 0, 64, 512);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapT = T.RepeatWrapping;
-  const m = new T.Mesh(new T.PlaneGeometry(12, 220).rotateX(-Math.PI / 2).translate(0, 0, -110), new T.MeshBasicMaterial({ map: t, color: new T.Color(2.0, 2.3, 2.8), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+  const m = new T.Mesh(new T.PlaneGeometry(12, 220).rotateX(-Math.PI / 2).translate(0, 0, -110), new T.MeshBasicMaterial({ map: t, color: new T.Color(0.8, 0.9, 1.1), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
   m.name = 'moon-streak'; m.visible = false; m.renderOrder = 2; scene.add(m);
   return m;
 })();
@@ -221,6 +221,8 @@ function travel(n) {
   state.x = n.x - (i ? dx / L : 0) * off; state.y = n.y - (i ? dy / L : -1) * off;
   state.yaw = state.camYaw = i ? Math.atan2(dx, dy) : Math.PI;
   hud.flash(`傳送至　${n.name}`);
+  // 傳送淡入：遮住樹木分幀重建與草塊生成
+  const fd = document.getElementById('fade'); fd.classList.add('cut'); requestAnimationFrame(() => requestAnimationFrame(() => fd.classList.remove('cut')));
 }
 
 const start = params.get('node');
