@@ -5,10 +5,11 @@
 | 檔案 | 內容 |
 | --- | --- |
 | `synth.mjs` | `check`、`checkTrack`、`checkEffect`、`render`、`renderTrack`、`renderEffect`、`encodeWav`、`kindOf` |
+| `loudness.mjs` | `measureLoudness`、`integratedLoudness`、`truePeak`、`judgeLoudness`：BS.1770 積分響度與真峰值 |
 | `cli.mjs` | 命令列：校驗、渲染成 WAV |
 | `examples/track-example.json` | 樂譜範例（四小節循環） |
 | `examples/sfx-example.json` | 音效範例（選單確認音） |
-| `tests/synth.test.mjs` | Node 測試 |
+| `tests/synth.test.mjs`、`tests/loudness.test.mjs` | Node 測試 |
 
 ## 用法
 
@@ -23,6 +24,7 @@ node --test docs/shared/audio/synth/tests/
 - 路徑可為檔案或目錄（目錄只讀其中的 `.json`）；含 `voices` 的視為樂譜，含 `layers` 的視為音效。
 - `check` 有任何檔案不合格時結束碼為 1，可放進 CI 或樓層自己的測試。
 - `render` 輸出單聲道 22050 Hz、16-bit PCM WAV，檔名取 `id`。樂譜渲染一個循環（不循環時渲染整首），峰值壓到 0.9；音效峰值壓到 0.92。同一份 JSON 每次輸出相同。
+- `render` 每行另列積分響度（LUFS，ITU-R BS.1770 K 加權、-70／-10 LU 閘控）與真峰值（dBTP）。加 `--target-lufs <LUFS>` 時依積分響度判定：偏離超過 ±3 LU（`--tolerance` 可改）或真峰值高於 -1 dBTP 即不合格。響度不以簡單 RMS 判定：RMS 忽略人耳頻率權重，低頻多的聲音會被高估、高頻多的會被低估。
 - `check` 與 `render` 逐檔處理：某檔結構錯誤只會讓該檔失敗並列出檔名與欄位位置（例如 `voices[0].instrument`），其餘檔案照常檢查，最後結束碼為 1。
 - `id` 同時是輸出檔名，樂譜與音效共用同一規則：英數開頭，只含英數、`_`、`-`，最長 64 字元（不可含 `/`、`\`、`.`）。寫檔前會確認路徑仍在 `--out` 目錄內；同一批出現重複 `id`（含僅大小寫不同，如 `Demo` 與 `demo`）時後者報錯、不覆蓋。路徑不存在只記該路徑的錯，其餘路徑照常檢查。
 - 渲染上限：拍號分子 1–32；取樣率 8000–48000 Hz；單次渲染最多 `RENDER_BUDGET_SAMPLES`（22050 × 600，約 10 分鐘）個取樣。配置記憶體前先以 `estimateSamples` 預估，超過即報錯。
