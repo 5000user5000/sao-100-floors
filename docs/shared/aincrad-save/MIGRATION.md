@@ -1,6 +1,6 @@
 # 各層本地鍵對照表
 
-各樓層目前存在瀏覽器裡的鍵，對應到共用存檔的哪裡；或者應該繼續留在本地。盤點基準是 upstream `3fafb1b`（2026-12-20）。
+各樓層目前存在瀏覽器裡的鍵，對應到共用存檔的哪裡；或者應該繼續留在本地。盤點基準是 upstream `1ec7cb0`（2026-12-20）。
 
 **這份只是對照，本 PR 沒有改任何樓層的程式。** 要不要改、什麼時候改，由各層層主決定。改的時候：
 
@@ -24,6 +24,7 @@
 | 同一個 store 的 `last-export`、`quarantine-<時間>`、`quarantine-legacy-<時間>` | 上次匯出的紀錄；重新開始或匯入前的舊主檔、舊鍵原文 | 隔離區是給玩家找回舊資料用的，模組不會自動刪除 |
 | `aincrad-save.main` | 選用的 `localStorageAdapter` 主鍵（只在樓層明確選用時存在），和 `sao_save_state` 分開 | 同上，屬於共用存檔 |
 | `aincrad-hud.layout.v1` | 共用觸控 HUD 的版面偏好（第 10、27、32 手機版、47、55、56、80 層透過 `createTouchHud()` 使用） | 留在本地 |
+| `avatar:p2:favs` | 共用角色模型庫（`docs/shared/avatar/library.html`）的收藏 | 留在本地 |
 | `aincrad-exploration.v1`、`aincrad-quest-log.v1` | 共用探索紀錄、任務日誌模組的預設鍵，目前沒有樓層引用 | 這兩個模組的 README 寫明目前不寫入共用存檔；之後要不要接，由模組維護者決定 |
 
 ## 第 1 層
@@ -63,10 +64,11 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 | `sao_save_state` | 舊的共用存檔，含 `floor015_world` 和 `flag_f015_*` | 改用模組的 writer：旗標用 `setFlag`，本層狀態用 `setWorld`，Boss 用 `clearBoss()` |
 | `f015.ui.prefs.v1`、`sao_f015_lang` | 偏好、語言 | 留在本地 |
 
-第 15 層目前直接讀寫舊鍵，有兩個寫入點：
+第 15 層目前直接讀寫舊鍵（讀寫集中在 `progress.js`），有兩個寫入點：
 
 - `world-data.js` 的存檔函式每次寫入前會重新讀舊鍵。`player` 保留其他欄位，用本頁的值覆寫 handle、等級、經驗、HP、HP 上限、Col 和游標顏色；`inventory` 保留其他層的物品和結晶，改寫第 15 層自己的物品，裝備欄位裡其他層的武器會保留，其餘裝備欄位由本頁決定；`world_flags` 只覆寫 `flag_f015_*`。另外會把 `schema_version` 寫成 `"1.0"`、`current_floor` 寫成 15。
 - `game.js` 的 Boss 勝利在勝利當下讀舊鍵，寫入 `cleared_bosses`、解鎖第 16 層和兩個 `flag_f015_*`，也會把 `schema_version` 寫成 `"1.0"`。
+- 網址帶 `?dev=1` 時，兩個寫入點都只寫 session 鍵 `floor-015:dev:progress`，不寫舊鍵（第一次讀取可以讀舊鍵的內容）。這個 session 鍵留在 session。
 
 過渡期：第 15 層仍讀寫舊鍵。共用主檔建立後，第 15 層後續寫入舊鍵的進度不會自動合併。其他樓層透過共用模組成功寫入正式主檔，且舊鍵鏡像成功時，舊鍵會更新為共用主檔的內容；此時第 15 層下次可能讀不到上次只存在舊鍵的進度。單純 `load()` 不會鏡像；儲存裝置出問題而降級時、樓層關掉鏡像時，或瀏覽器拒絕寫入 localStorage 時，舊鍵也不會更新。遷移前建議先備份，再由層主與站長協調接入順序。目前還沒有樓層改用模組，所以現在不會發生；站長在第 15 層遷移、實機驗證後把 `LEGACY_MIRROR` 改成 `false`。
 

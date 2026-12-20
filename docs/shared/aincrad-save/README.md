@@ -88,4 +88,5 @@ python docs/shared/aincrad-save/tests/test_save_schema.py -v
 
 - `tests/save.test.mjs`：模組本身的測試（Node 18+，不需安裝套件），包括審查時提出的每個重現案例。選定的寫入樣本另以第 32 層既有的 v1.0 驗證器 `docs/demos/floor-032/save-schema.js` 複驗。
 - `tests/test_save_schema.py`：用 `jsonschema`（版本鎖在 `systems/creatures/requirements.txt`）檢查 `systems/save-schema.json`。
-- `tests/idb-check.html`：在瀏覽器裡測試 IndexedDB 後端，包括兩個 session 同時寫入、預設後端是 IndexedDB、真實交易在寫入後被中止、資料庫版本衝突時不讀舊鍵。在 repo 根目錄執行 `python -m http.server 8000 --bind 127.0.0.1`，再開啟 `http://127.0.0.1:8000/docs/shared/aincrad-save/tests/idb-check.html`。
+- `tests/idb-check.html`：在瀏覽器裡測試 IndexedDB 後端，包括兩個 session 同時寫入、預設後端是 IndexedDB、真實交易在寫入後被中止、資料庫版本衝突時不讀舊鍵。
+- `tests/storage-states.html`：四種儲存狀態（正常 IndexedDB、讀取出錯、提交中止、localStorage 額度用盡）的驗收，每種記錄這個 session 的結果、重新開啟後的主檔、舊鍵和隔離副本。只用測試專用的資料庫和鍵名，結束時清掉。開法同上，換成 `storage-states.html`。在 repo 根目錄執行 `python -m http.server 8000 --bind 127.0.0.1`，再開啟 `http://127.0.0.1:8000/docs/shared/aincrad-save/tests/idb-check.html`。
