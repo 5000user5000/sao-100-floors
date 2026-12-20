@@ -5,7 +5,7 @@ import { lightPeople } from './people-light.js';
 import { folk, needed, shaded, shown } from './folk-places.js';
 
 // What a person carries has its own mesh in the file. Here it joins the body, which saves a draw and a shadow draw.
-function joined(model) {
+export function joined(model) {
   const meshes = [];
   model.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
   const body = meshes.find(m => m.name === 'Body');
@@ -19,7 +19,7 @@ function joined(model) {
 
 // Townspeople who stand at their trade, breathe, glance and blink.
 export function createFolk(scene) {
-  const people = folk.map(({file,center:[x,y],yaw},i) => ({file,yaw,at:new T.Vector3(x,.8,-y),start:i*1.7,blink:2+i}));
+  const people = folk.map(({file,center:[x,y],yaw,always},i) => ({file,yaw,always,at:new T.Vector3(x,.8,-y),start:i*1.7,blink:2+i}));
   let time = 0, loading = false;
 
   async function load(p) {
@@ -49,7 +49,7 @@ export function createFolk(scene) {
       // One file at a time, so that a group does not arrive in a single frame.
       if (!p.asked && !loading && needed(distance)) load(p);
       if (!p.model) continue;
-      p.model.visible = shown(distance,hours);
+      p.model.visible = shown(distance,hours,p.always);
       if (!p.model.visible) continue;
       p.body.castShadow = shaded(distance);
       p.mixer.update(dt);
