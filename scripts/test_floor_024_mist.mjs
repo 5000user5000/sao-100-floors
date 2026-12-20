@@ -104,15 +104,19 @@ test('the bridgehead lamp posts stand outside the 2.6 m walkway, and the bend bu
   assert.ok(Math.hypot(1850+bx-1800,(950-bz)-943) > 5);
 });
 
-test('the low turf mounds on the satellite isles are solid too, and a walker goes round them to the isle centre', () => {
-  const mounds = data.places.length && land.props.filter(p => p.kind === 'mound');
+test('the low turf mounds on the satellite isles are walked over: the ground rises smoothly to their tops', () => {
+  const mounds = land.props.filter(p => p.kind === 'mound');
   assert.equal(mounds.length,6);
-  for (const {center:[x,y],radius} of mounds) {
-    assert.equal(land.stand(x,y),null,x+','+y);
-    assert.ok([0,1,2,3].some(k => land.stand(x+Math.cos(k*Math.PI/2)*(radius+.6),y+Math.sin(k*Math.PI/2)*(radius+.6)) !== null),'room beside '+x+','+y);
+  for (const {center:[x,y],rise,reach} of mounds) {
+    const top = land.stand(x,y,.8+rise);
+    assert.ok(Math.abs(top-(.8+rise)) < 1e-9,'top of '+x+','+y+': '+top);
+    assert.ok(land.stand(x,y) !== null,'reachable from the isle level');
+    assert.equal(land.stand(x+reach+.1,y),.8,'flat beyond the mound');
+    // No step is higher than a walker climbs.
+    for (let d = 0; d < reach; d += .05) assert.ok(Math.abs(land.bump(x+d,y)-land.bump(x+d+.05,y)) < .05);
   }
-  // From the west bridge landing to the far side of the west isle, past both mounds.
+  // From the west bridge landing straight over a mound to the far side, following the ground.
   const p = {x:1811,z:-947.4};
-  follow(p,[[1815.5,950],[1818.5,946.5]]);
+  follow(p,[[1812.56,945.94],[1816.54,945.32],[1815.5,950]]);
   assert.ok(land.stand(p.x,-p.z) !== null);
 });
