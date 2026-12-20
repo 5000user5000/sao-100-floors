@@ -35,6 +35,12 @@ export function freeNear(T, spec, x, z){
   return T.roadZ(x);   // shortcut: only looks 8 m either side; a bigger blocker falls back to the valley road
 }
 
+/** Pure. Letting go of the keys ends the key walk first, so the frame of release does not read the old `moving` as the Go/Stop auto-walk (which runs on the world clock and always goes forward). */
+export function walkMode(keys, wasKeys, moving){
+  if (!keys && wasKeys){ moving = false; wasKeys = false; }
+  return {auto: !keys && moving, moving, wasKeys};
+}
+
 const KEYS = {KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r'};
 
 /** Analog input from the touch stick (touch3d.js): f forward, s right, both -1..1; run = pushed to the rim. */
@@ -67,7 +73,8 @@ export function createWalker(G, cam, T){
     }
     const kf = (held.has('f') ? 1 : 0) - (held.has('b') ? 1 : 0), ks = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0);
     const f = kf + pad.f, s = ks + pad.s, len = Math.hypot(f, s), mag = Math.min(1, len);   // keys are full strength, the stick is analog
-    const keys = mag > 0.05, auto = !keys && pl.moving;   // the Go/Stop toggle still walks straight ahead
+    const keys = mag > 0.05, m = walkMode(keys, wasKeys, pl.moving), auto = m.auto;   // the Go/Stop toggle still walks straight ahead
+    pl.moving = m.moving; wasKeys = m.wasKeys;
     const df = auto ? 1 : f, n = Math.hypot(df, s) || 1;
     // Two clocks: legs run on real time (Shift or the stick's rim = x3); only the Go/Stop auto-walk, a hurry-along tool, runs on the world clock.
     const dist = keys ? walkSpeed(pl.lamp) * dtReal * (shift || pad.run ? RUN : 1) * mag : auto ? walkSpeed(pl.lamp) * dtReal * G.state.clock.speed : 0, h = cam.heading;
@@ -79,6 +86,5 @@ export function createWalker(G, cam, T){
     const moved = Math.hypot(p.x - pl.metres, p.z - pl.z) > 1e-6;
     pl.metres = p.x; pl.z = p.z; lastX = p.x; if (placed && (p.x !== placed.x || p.z !== placed.z)) placed = null;
     if (keys){ pl.moving = moved; wasKeys = true; }
-    else if (wasKeys){ pl.moving = false; wasKeys = false; }
   };
 }

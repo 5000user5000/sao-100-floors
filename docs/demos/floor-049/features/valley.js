@@ -1,10 +1,29 @@
 // Owner: core. The valley walk: scene "valley" (stone 1 -> 8, 180-minute light cycle, lantern, truss spiders).
 import {glareStep, spiderGrabs, shadowBand, stoneAt, totalMetres} from '../world-engine.js';
+import {inHollow} from './hollow.js';
 import {SPIDER_EVERY_S} from '../world-data.js';
 import {makeValleyScene3D} from '../scenes/valley3d.js';
+import {spawnSpider, stepSpider} from '../scenes/sword.js';
 
 const $ = id => document.getElementById(id);
 let inShadow = false;
+
+export const SAFE_M = 30;       // the east-end start: no spiders, no glare, nothing to hurry for (a stage choice: the setting gives no start-area size)
+export const HINT_S = 7;        // seconds a hint stays up
+/** Pure. Which one-time hint is due, or null. Order = priority. `flags` are the hint flags already spent. */
+export function pickHint({metres, lamp, phaseId, total, inBand, flags}){
+  const safe = metres < SAFE_M, due = [
+    ['core.hint.end', metres >= total],
+    ['core.hint.noon', phaseId === 'direct_noon' && !safe],
+    ['core.hint.dark', lamp === 'dark' && !safe],
+    ['core.hint.hollow', inBand],
+    ['core.hint.leave', !safe],
+    ['core.hint.safe', safe]];
+  const hit = due.find(([k, on]) => on && !flags[HINT_FLAG[k]]);
+  return hit ? hit[0] : null;
+}
+export const HINT_FLAG = {'core.hint.safe': 'flag_f049_hint_safe', 'core.hint.leave': 'flag_f049_hint_leave', 'core.hint.dark': 'flag_f049_hint_dark',
+  'core.hint.noon': 'flag_f049_hint_noon', 'core.hint.hollow': 'flag_f049_hint_hollow', 'core.hint.end': 'flag_f049_hint_end'};
 
 const valley = {
   id: 'valley',
@@ -12,18 +31,38 @@ const valley = {
   update(G, {dtSim, phase: p}){
     const {spec, state: s} = G, pl = s.player, ext = s.ext.valley, total = totalMetres(spec);
     const [bandFrom, bandTo] = shadowBand(spec);
-    inShadow = pl.metres >= bandFrom && pl.metres <= bandTo;
+    const safe = pl.metres < SAFE_M, dtReal = dtSim / (s.clock.speed || 1);
+    inShadow = (pl.metres >= bandFrom && pl.metres <= bandTo) || safe;   // the start area clears glare like a pillar's shadow
     pl.glare = glareStep(spec, pl.glare, dtSim, p.phase === 'direct_noon', inShadow, null);
     // walking itself (WASD, collision, speed) is walk3d.js; this scene only reacts to where the player is
 
+    // the 4 s judgement now sends a real spider crawling in from the edge of what you can sense; it grabs only if it reaches you
     ext.spiderClock += dtSim;
+    const hunted = !safe && spiderGrabs(p.phase, pl.metres, pl.lamp, pl.moving, spec);
     if (ext.spiderClock >= SPIDER_EVERY_S){
       ext.spiderClock = 0;
-      if (spiderGrabs(p.phase, pl.metres, pl.lamp, pl.moving, spec)){
+      if (hunted && !ext.spider) ext.spider = spawnSpider(pl.metres, pl.z ?? 0, ext.heading, spec.night.detectM + 2, ext.spawns++);
+    }
+    const sp = ext.spider;
+    if (sp){
+      if (sp.dead > 0 && !sp.counted){ sp.counted = true; ext.kills++; G.setMsg('core.msg.spiderSlain', {n: ext.kills}); }
+      const r = stepSpider(sp, pl.metres, pl.z ?? 0, hunted, Math.min(dtReal, 0.1));
+      if (r === 'gone') ext.spider = null;
+      else if (r === 'grab'){
         const back = Math.max(0, (stoneAt(spec, pl.metres) - 1) * spec.stoneGapM);
-        pl.metres = back; pl.moving = false; pl.lost++;
+        pl.metres = back; pl.moving = false; pl.lost++; ext.spider = null;
         G.setMsg('core.msg.spider', {stone: stoneAt(spec, back)});
       }
+    }
+
+    // one-time hints, one at a time, each only when its moment comes
+    if (ext.hint){
+      ext.hint.left -= dtReal;
+      if (ext.hint.left <= 0 || (ext.hint.key === 'core.hint.safe' && !safe)) ext.hint = null;
+    }
+    if (!ext.hint){
+      const key = pickHint({metres: pl.metres, lamp: pl.lamp, phaseId: p.phase, total, inBand: inHollow(spec, pl.metres), flags: s.flags});
+      if (key){ G.setFlag(HINT_FLAG[key]); ext.hint = {key, left: HINT_S}; }
     }
 
     if (pl.metres >= total){
@@ -62,11 +101,11 @@ const valley = {
 
 export default {
   id: 'valley',
-  flags: {flag_f049_valley_crossed: false},
+  flags: {flag_f049_valley_crossed: false, ...Object.fromEntries(Object.values(HINT_FLAG).map(f => [f, false]))},
   install(G){
     G.registerScene(valley);
     G.registerScene3D(makeValleyScene3D());
-    G.on('reset', () => { G.state.ext.valley = {spiderClock: 0}; });
+    G.on('reset', () => { G.state.ext.valley = {spiderClock: 0, spider: null, spawns: 0, kills: 0, heading: 0, hint: null}; });
     document.querySelectorAll('[data-lamp]').forEach(b => b.onclick = () => G.setLamp(b.dataset.lamp));
     document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { G.state.clock.speed = +b.dataset.sp; });
     document.querySelectorAll('[data-start]').forEach(b => b.onclick = () => {

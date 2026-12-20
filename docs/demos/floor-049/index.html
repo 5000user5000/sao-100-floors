@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <title>Floor 049 Demo</title>
 <style>
 
@@ -25,7 +25,9 @@ html,body{margin:0;height:100%;display:flex;flex-direction:column;background:#0b
 #side{--side-w:clamp(380px,28vw,480px);flex:none;margin:12px 12px 12px 0;width:var(--side-w);display:flex;flex-direction:column;gap:8px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
 #side .panel{position:static;max-width:none;box-sizing:border-box;width:100%;flex:none;max-height:40vh;overflow-y:auto}
 #side #hud{position:sticky;top:0;z-index:1;max-height:none;overflow:visible;font-family:ui-monospace,monospace;white-space:nowrap}
-#info{position:static;max-width:none;border-radius:0;border-width:1px 0 0;font-size:12px;max-height:22vh;overflow:auto;flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 18px}
+#info{position:static;max-width:none;border-radius:0;border-width:1px 0 0;font-size:12px;max-height:22vh;overflow:auto;flex:none}
+#info[open]{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 18px}
+#info>summary{grid-column:1/-1;cursor:pointer;color:#c8b795;padding:2px 0}
 b{color:#ffd27a}
 button{margin:2px 3px 2px 0;padding:4px 9px;border-radius:4px;border:1px solid #5a4b38;background:#1d1a16;color:#e8e3d8;cursor:pointer;font-family:inherit}
 button.active{background:#8a5a1b;border-color:#ffae52;color:#fff}
@@ -109,18 +111,18 @@ body[data-scene="boss"].side-open #side{display:flex;position:absolute;left:0;ri
 <div class="bar"><div class="fill" id="pfill"></div></div>
 <span id="state"></span><br>
 </div>
-<span id="src"></span>
+<span id="src" hidden></span>
 </div>
 </div>
 
 </div>
 
-<div class="panel" id="info" data-scene="valley">
+<details class="panel" id="info" data-scene="valley"><summary data-i18n="core.info.more"></summary>
 <div data-i18n-html="core.info.numbers"></div>
 <div data-i18n-html="core.info.lamps"></div>
 <div data-i18n-html="core.info.demo"></div>
 <div data-i18n-html="core.info.pillars"></div>
-</div>
+</details>
 
 <div id="overlay-root"></div>
 

@@ -142,7 +142,7 @@ export function makeBossScene3D(K){
     const mkLabel = () => {
       const c = document.createElement('canvas'); c.width = 512; c.height = 96;
       const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
-      const sp = new T.Sprite(new T.SpriteMaterial({map: tex, transparent: true, depthTest: false, fog: false})); sp.renderOrder = 900; sp.scale.set(6.5, 1.22, 1);
+      const sp = new T.Sprite(new T.SpriteMaterial({map: tex, transparent: true, depthTest: false, fog: false})); sp.renderOrder = 900; sp.layers.set(1); sp.scale.set(6.5, 1.22, 1);   // layer 1 = drawn after the bloom (app3d.js), never smeared by it
       let last = '';
       sp.userData.set = (text, col = '#e8e0d0') => {
         if (last === text + col) return; last = text + col;
@@ -152,7 +152,7 @@ export function makeBossScene3D(K){
       };
       group.add(sp); return sp;
     };
-    S.labels = Object.fromEntries(['tower', 'back', 'exit', 'drop', 'mast4', 'shade', 'p0', 'p1'].map(k => [k, mkLabel()]));
+    S.labels = Object.fromEntries(['tower', 'back', 'exit', 'drop', 'mast4', 'shade', 'p0', 'p1', 'hint'].map(k => [k, mkLabel()]));
 
     /* screen overlays: glare veil, wash, night, dark-lamp vignette */
     const vig = document.createElement('canvas'); vig.width = vig.height = 256;
@@ -160,7 +160,7 @@ export function makeBossScene3D(K){
     gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,6,1)'); vx.fillStyle = gr; vx.fillRect(0, 0, 256, 256);
     const quad = (col, map) => {
       const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({color: col, map, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false}));
-      m.renderOrder = 1000; m.frustumCulled = false; group.add(m); return m;
+      m.renderOrder = 1000; m.layers.set(1); m.frustumCulled = false; group.add(m); return m;
     };
     S.veil = quad(0xfffcf0); S.washQ = quad(0xffffff); S.shadeQ = quad(0x2a6aa8);   // shadeQ: cold tint while standing in a mast shadow
      S.night = quad(0x00000a); S.vig = quad(0xffffff, new T.CanvasTexture(vig));
@@ -459,6 +459,16 @@ export function makeBossScene3D(K){
       q.position.copy(ctx.camera.position).add(S.v3.set(0, 0, -d).applyQuaternion(ctx.camera.quaternion)); q.quaternion.copy(ctx.camera.quaternion);
       q.scale.set(h * ctx.camera.aspect, h, 1); q.material.opacity = a;
     };
+    /* on-screen action prompt: the dodge during a telegraph, "Space + seconds" while the output window is open, nothing otherwise */
+    const hint = S.labels.hint, hm = f && f.move, hid = mode === 'fight' && hm && (hm.id === 'wash' ? (!hm.fired || hm.hold) : !hm.fired) ? hm.id : null;
+    const htext = hid ? G.t('boss.act.' + hid) : (mode === 'fight' && f && f.win && !hm ? G.t('boss.act.hit', {s: Math.ceil(f.win.left)}) : '');
+    hint.visible = !!htext;
+    if (htext){
+      const hh = 2 * Math.tan(T.MathUtils.degToRad(ctx.camera.fov / 2)) * 1;
+      hint.userData.set(htext, hid ? '#ffd27a' : '#9dffb8');
+      hint.position.copy(ctx.camera.position).add(S.v3.set(0, -hh * 0.3, -1).applyQuaternion(ctx.camera.quaternion));
+      hint.scale.set(hh * 0.16 * 512 / 96, hh * 0.16, 1);
+    }
     place(S.veil, 0.6, veil); S.washQ.material.color.setHex(S.lockedIn ? 0xff3a1a : 0xffffff); place(S.washQ, 0.55, S.lockedIn ? tintOpacity(performance.now(), REDUCED_MOTION.matches) : wash); place(S.shadeQ, 0.57, shade); place(S.night, 0.5, dark4 ? 0.6 : 0); place(S.vig, 0.52, lamp === 'dark' ? 0.93 : 0); place(S.lockVig, 0.53, vignetteOpacity(S.lockedIn, veil, GLARE_VEIL[4]));
   }
 

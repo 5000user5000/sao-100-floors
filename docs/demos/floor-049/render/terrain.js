@@ -236,7 +236,7 @@ function zLines(z0, z1) {
  * The terrain mesh. `material` is cloned with vertex colours switched on (the instanced props use
  * instance colours, which a vertex-coloured material cannot share); the clone keeps the shared uniforms.
  */
-export function buildTerrain(THREE, spec, material) {
+export function buildTerrain(THREE, spec, material, opts = {}) {
   const b = terrainBounds(spec)
   const depth = depthOf(spec)
   const xs = []
@@ -289,6 +289,37 @@ export function buildTerrain(THREE, spec, material) {
   const mat = material.clone()
   mat.onBeforeCompile = material.onBeforeCompile
   mat.customProgramCacheKey = material.customProgramCacheKey
+  if (opts.roadMarks) {
+    // Road marks drawn in the fragment shader (the mesh grid is too coarse for a 0.6 m kerb): wheel ruts, a rubble line along both edges, pebbles.
+    // They only read vWorld, so no texture or asset is involved. The bays widen the south edge exactly like laybyExtra().
+    const lay = laybySites(spec).slice(0, 3)
+    while (lay.length < 3) lay.push({ x: -1e6, length: 40, extra: 0 })
+    const lx = lay.map((l) => l.x.toFixed(1)).join(', ')
+    const base = material.onBeforeCompile
+    mat.onBeforeCompile = function (shader, r) {
+      base.call(this, shader, r)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        'diffuseColor.rgb *= vec3(0.86, 0.93, 1.05) * (0.9 + 0.1 * uNoon);',
+        `diffuseColor.rgb *= vec3(0.86, 0.93, 1.05) * (0.9 + 0.1 * uNoon);
+        if (abs(vWorld.y) < 3.0) {
+          float rd = vWorld.z - (${roadZ(0).toFixed(3)} + 1.4 * sin(vWorld.x / 90.0));
+          float lx[3] = float[3](${lx});
+          float ex = 0.0;
+          for (int i = 0; i < 3; i++) ex = max(ex, ${lay[0].extra.toFixed(1)} * (1.0 - smoothstep(${(lay[0].length / 2 - 6).toFixed(1)}, ${(lay[0].length / 2 + 6).toFixed(1)}, abs(vWorld.x - lx[i]))));
+          float lim = ${(ROAD_W / 2).toFixed(1)} + (rd > 0.0 ? ex : 0.0), ar = abs(rd);
+          vec2 cell = floor(vWorld.xz * 2.2);
+          float h1 = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+          float onRoad = 1.0 - smoothstep(lim - 0.2, lim + 0.2, ar);
+          float rut = (smoothstep(1.0, 1.35, ar) - smoothstep(1.75, 2.1, ar)) * onRoad;
+          float kerb = smoothstep(lim - 0.9, lim - 0.5, ar) * (1.0 - smoothstep(lim + 0.5, lim + 0.9, ar));
+          diffuseColor.rgb *= 1.0 - 0.38 * rut;
+          diffuseColor.rgb *= mix(1.0, 0.8 + 0.5 * h1, onRoad * 0.6);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.49, 0.47) * (0.55 + 0.7 * h1), kerb * (0.55 + 0.45 * h1) * 0.8);
+        }`,
+      )
+    }
+    mat.customProgramCacheKey = () => 'valley049-terrain-roadmarks'
+  }
   mat.userData = material.userData
   mat.vertexColors = true
   const mesh = new THREE.Mesh(geo, mat)

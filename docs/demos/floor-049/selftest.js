@@ -258,6 +258,9 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   ok("[移動] 站進碰撞框裡（舊存檔、框被外擴）會被挪到最近的空位，不是丟回谷底的路", !T.blocked(1005, fz, SB) && Math.abs(fz - 103.9) < 3 && Math.abs(fz - T.roadZ(1005)) > 50);
   ok("[移動] 往外找不到空位（找不到的大塊）才退回路上", W.freeNear(T, {...S, blockers: [{x0: 1000, x1: 1010, z0: 80, z1: 130}]}, 1005, 100) === T.roadZ(1005));
 
+  ok("[移動] 鬆開方向鍵那一幀不觸發 Go/Stop 自動走（否則被世界時鐘倍速向前推一下，60× 時瞬移約 1.4 m）", W.walkMode(false, true, true).auto === false && W.walkMode(false, true, true).moving === false);
+  ok("[移動] Go/Stop 自動走照常（沒按鍵、moving 為真、非從按鍵來）", W.walkMode(false, false, true).auto === true && W.walkMode(true, false, true).auto === false);
+
   /* ---- 兩個時鐘：腿跑真實時間，不乘 clock.speed；place() 的位置不會被拍回路上 ---- */
   if (typeof addEventListener === "function" && typeof KeyboardEvent === "function"){
     const mkG = (speed, lamp) => ({spec: S, state: {player: {metres: 100, z: null, lamp, moving: false}, clock: {speed}}}), cam = {heading: 0};
@@ -310,6 +313,46 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   const lockMv = {id: "noon", locked: true, fired: false};
   ok("[鎖定提示] 區內且已鎖定才亮；挨打那一刻（fired）、區外、未鎖定、洗色一律立刻熄，不留餘暉", LC.lockedOn(lockMv, true) && !LC.lockedOn({...lockMv, fired: true}, true) && !LC.lockedOn(lockMv, false) && !LC.lockedOn({...lockMv, locked: false}, true) && !LC.lockedOn({...lockMv, id: "wash"}, true) && !LC.lockedOn(null, true));
   ok("[鎖定提示] 暗角隨眩光縮放：眩光 0 時為 0，滿級明顯大於 0，沒鎖定時為 0", LC.vignetteOpacity(true, 0, 0.82) === 0 && LC.vignetteOpacity(true, 0.82, 0.82) > 0.5 && LC.vignetteOpacity(true, 0.4, 0.82) < LC.vignetteOpacity(true, 0.82, 0.82) && LC.vignetteOpacity(false, 0.82, 0.82) === 0);
+  /* ---- 劍、徒步蛛、安全區、分區提示 ---- */
+  const SW = await import("./scenes/sword.js"), VF = await import("./features/valley.js"), PI = VF.pickHint;
+  ok("[劍] 扇形判定：正前方近處命中；身後、太遠、偏出扇形都不中", SW.swingHits(0, 0, 0, 2, 0) && !SW.swingHits(0, 0, 0, -2, 0) && !SW.swingHits(0, 0, 0, SW.REACH + SW.SPIDER_R + 0.5, 0) && !SW.swingHits(0, 0, 0, 0, 2.2));
+  ok("[劍] 揮擊分前搖／出刀／收招三段，之後回到 null；動作確實在動（出刀姿勢≠待機姿勢）", SW.swingPhase(0) === "windup" && SW.swingPhase(SW.SWING.windup + 0.01) === "strike" && SW.swingPhase(SW.SWING.windup + SW.SWING.strike + 0.01) === "recover" && SW.swingPhase(SW.SWING_TOTAL) === null && SW.swordPose(SW.SWING.windup + 0.07).rz !== SW.swordPose(null).rz);
+  ok("[劍] 連點節流：整個揮擊（含鎖定）比出刀段長，出刀前不能再揮", SW.SWING_TOTAL > SW.SWING.windup + SW.SWING.strike + SW.SWING.recover);
+  const sp0 = SW.spawnSpider(100, 0, 0, S.night.detectM + 2, 0), steps = n => { const sp = SW.spawnSpider(100, 0, 0, S.night.detectM + 2, 0); let r = null; for (let i = 0; i < n && !r; i++) r = SW.stepSpider(sp, 100, 0, true, 0.1); return {sp, r}; };
+  ok("[蛛] 從探測範圍外一點點的地方出現（detectM + 2），在你前方", Math.abs(Math.hypot(sp0.x - 100, sp0.z) - (S.night.detectM + 2)) < 1e-9 && sp0.x > 100);
+  ok("[蛛] 熄燈移動時爬向你，到身邊停一下才抓（不會瞬間抓）；沿路沒抓", steps(10).r === null && steps(400).r === "grab");
+  ok("[蛛] 給你的反應時間大於一次揮擊的前搖＋出刀（不是無解）", (S.night.detectM + 2 - SW.GRAB_DIST) / SW.SPIDER_SPEED + SW.GRAB_DELAY > SW.SWING.windup + SW.SWING.strike);
+  { const sp = SW.spawnSpider(100, 0, 0, 10, 0); let r = null; for (let i = 0; i < 100 && !r; i++) r = SW.stepSpider(sp, 100, 0, false, 0.1);
+    ok("[蛛] 你停下（或點燈）它就不前進、不抓，過一陣自己走掉", r === "gone" && Math.abs(sp.x - sp0.x) < 1e-9 && sp.hold === 0); }
+  { const sp = SW.spawnSpider(100, 0, 0, 10, 0); sp.dead = SW.DEATH_S; let r = null, n = 0; while (!r && n < 100){ r = SW.stepSpider(sp, 100, 0, true, 0.1); n++; }
+    ok("[蛛] 砍死的蛛不再前進、不抓人，死亡動畫走完就移除", r === "gone" && sp.hold === 0 && Math.hypot(sp.x - 100, sp.z) > SW.GRAB_DIST); }
+  const H0 = {metres: 5, lamp: "dark", phaseId: "full_night", total: 2800, inBand: false, flags: {}};
+  ok("[安全區] 起點在安全區內，不管燈狀態只提示「安全區」，熄燈／正午提示不出", PI(H0) === "core.hint.safe" && PI({...H0, phaseId: "direct_noon"}) === "core.hint.safe" && VF.SAFE_M < S.stoneGapM);
+  ok("[提示] 走出安全區才給目標；熄燈給蛛的提示；正午給眩光；停在柱腳段給白燈窪；到終點給抵達（依序優先）", PI({...H0, metres: 100, lamp: "coloured", phaseId: "long_dusk_first"}) === "core.hint.leave" && PI({...H0, metres: 100}) === "core.hint.dark" && PI({...H0, metres: 100, lamp: "coloured", phaseId: "direct_noon"}) === "core.hint.noon" && PI({...H0, metres: 1300, lamp: "coloured", phaseId: "long_dusk_first", inBand: true}) === "core.hint.hollow" && PI({...H0, metres: 2800}) === "core.hint.end");
+  ok("[提示] 同一條只出一次：旗標用掉後同樣條件不再出（回頭再走出安全區也不重來）", PI({...H0, metres: 100, flags: {flag_f049_hint_dark: true, flag_f049_hint_leave: true}}) === null && PI({...H0, metres: 3, flags: {flag_f049_hint_safe: true}}) === null);
+  ok("[提示] 每條提示的旗標都已登記進 valley 功能", Object.values(VF.HINT_FLAG).every(f => f in (FEATURES.find(x => x.id === "valley") || {}).flags));
+  const CORE = (await import("./strings/core.js")).default;
+  ok("[提示] 中英兩邊都有全部提示與砍蛛訊息，且不是空字串", [...Object.keys(VF.HINT_FLAG), "core.msg.spiderSlain"].every(k => CORE.zh[k] && CORE.en[k]));
+}
+
+/* ---- 夜間商道：商隊、路邊物件、里程石、白燈窪燈火（scenes/roadside.js 的純函式；畫面由瀏覽器實測） ---- */
+{
+  const T = await import("./render/terrain.js"), R = await import("./scenes/roadside.js"), L = T.valleyLength(S), sites = R.roadsideSites(T, S), stones = T.stoneSites(S), rz = T.roadZ;
+  const hit = (a, b, m = 0) => a.x0 - m < b.x1 && a.x1 + m > b.x0 && a.z0 - m < b.z1 && a.z1 + m > b.z0, any = rs => rs.some((a, i) => rs.slice(i + 1).some(b => hit(a, b)));
+  const times = Array.from({length: 60}, (_, i) => i * 53.7), at = t => Array.from({length: R.CARAVANS}, (_, i) => R.unitRects(T, i, t, L)).flat().filter(Boolean);
+  ok("[商道] 沿路至少 8 間燈鋪、6 座神龕、6 輛翻車、30 根燈杆、15 堆貨", sites.shops.length >= 8 && sites.shrines.length >= 6 && sites.wrecks.length >= 6 && sites.posts.length >= 30 && sites.heaps.length >= 15);
+  ok("[商道] 固定物件全在路肩外：任何一處都沒有壓進 11 m 路面", sites.rects.every(r => { for (let x = Math.floor(r.x0); x <= r.x1 + 1; x++) if (r.z0 < rz(x) + R.ROAD_HALF + 0.2) return false; return true; }));
+  ok("[商道] 固定物件互不重疊，也不貼著計程石柱（1 m 內）", !any(sites.rects) && !sites.rects.some(r => stones.some(s => hit(r, {x0: s.x - 1, x1: s.x + 1, z0: s.z - 1, z1: s.z + 1}))));
+  ok("[商道] 商隊兩個方向各至少 16 支，且都比走路慢（追得上、不是追不上）", [1, -1].every(d => Array.from({length: R.CARAVANS}, (_, i) => R.caravanLead(i, 0, L).dir).filter(x => x === d).length >= 16 && R.SPEED[d] < walkSpeed("coloured")));
+  ok("[商道] 任何時刻商隊的任兩個單位都不重疊（對向與同向）", times.every(t => !any(at(t))));
+  ok("[商道] 商隊守在自己的車道：全在路面內，對向兩道之間永遠留出 ≥ 2 m 的縫讓人走過", times.every(t => { const u = at(t), n = u.filter(r => r.z1 < rz((r.x0 + r.x1) / 2)), s = u.filter(r => r.z0 > rz((r.x0 + r.x1) / 2)); return u.every(r => r.z0 > rz(r.x0) - R.ROAD_HALF - 0.3 && r.z1 < rz(r.x1) + R.ROAD_HALF + 0.3) && Math.min(...s.map(r => r.z0 - rz((r.x0 + r.x1) / 2))) + Math.min(...n.map(r => rz((r.x0 + r.x1) / 2) - r.z1)) >= 2; }));
+  ok("[商道] 路沒被堵死：任何一個 x、任何時刻，路面上都有一條 ≥ 1.2 m 寬的空檔（商隊加固定物件）", times.filter((_, i) => i % 6 === 0).every(t => { const all = [...at(t), ...sites.rects]; for (let x = 0; x <= L; x += 7){ const cut = all.filter(r => r.x0 <= x && r.x1 >= x).map(r => [r.z0, r.z1]).sort((a, b) => a[0] - b[0]); let z = rz(x) - R.ROAD_HALF, best = 0; for (const [a, b] of cut){ best = Math.max(best, a - z); z = Math.max(z, b); } if (Math.max(best, rz(x) + R.ROAD_HALF - z) < 1.2) return false; } return true; }));
+  ok("[商道] 商隊不撞固定物件", times.every(t => at(t).every(u => !sites.rects.some(r => hit(u, r)))));
+  ok("[商道] 兩端淡出：路線頭尾單位沒有碰撞箱、中段有，不會在眼前憑空冒出來", R.routeFade(-140, L) === 0 && R.routeFade(L / 2, L) === 1 && R.unitRects(T, 0, 0, L).some(r => r === null) && at(0).length > 0);
+  const marks = R.stoneMarks(S);
+  ok("[里程石] 第 n 根石柱掛 n 盞燈（遠遠數燈就知道走到哪），桅桿隨之加高", marks.length === S.stones && marks.every((m, i) => m.lamps === i + 1 && m.n === i + 1 && (i === 0 || m.mast > marks[i - 1].mast)));
+  const hl = R.hollowLights(T, S), ps = T.pillarSites(S), xs = ps.map(p => p.x), zs = ps.map(p => p.z);
+  ok("[白燈窪] 路上看得見的白燈：每戶一盞（約六十戶），都在四根巨柱圍成的範圍內", hl.lights.length === hl.lots.houses.length && hl.lights.length >= 55 && hl.lights.every(([x, z]) => x > Math.min(...xs) && x < Math.max(...xs) && z > Math.min(...zs) - 3 && z < Math.max(...zs) + 3));
 }
 
 document.body.innerHTML = "<pre style='padding:20px;font-size:14px;line-height:1.7'>" +

@@ -370,6 +370,7 @@ const CSS = `<style>
 .f49o.win .card{border-color:#9a8f4a;background:#100e06;box-shadow:0 0 60px rgba(255,220,120,.25)}
 .f49o.win .eyebrow{color:#e6c870}.f49o.win h2{color:#ffe9a8;text-shadow:0 0 18px rgba(255,220,120,.5);font-size:36px}
 .f49o p{margin:8px 0;line-height:1.7;font-size:14px;color:#e8d8d4}.f49o .core{color:#ffd9a0}.f49o .st{font-size:12px;color:#a89;}
+.f49o .act{margin:0 0 10px;font-size:30px;font-weight:bold;line-height:1.3;color:#ffd27a}.f49o details{margin:8px 0;text-align:left}.f49o summary{cursor:pointer;color:#a89;font-size:12px;text-align:center}
 .f49o .row{margin-top:18px;display:flex;gap:12px;justify-content:center}
 .f49o button{padding:9px 18px;font-size:14px;border-radius:6px;border:1px solid #7a1520;background:#2a0a10;color:#ffe;cursor:pointer}
 .f49o button.pri{background:#8a1a28}
@@ -378,13 +379,15 @@ function mkOverlay(cls, parts){
   const el = document.createElement('div');
   el.className = 'f49o ' + cls;
   el.innerHTML = CSS + `<div class="card"><div class="eyebrow" data-i18n="${parts.eyebrow}"></div><h2 data-i18n="${parts.title}"></h2>` +
-    `<p class="d1"></p><p class="core d2"></p><p class="st d3"></p><div class="row"><button class="b1" data-i18n="${parts.back}"></button><button class="b2 pri" data-i18n="${parts.again}"></button></div></div>`;
+    (parts.act ? `<p class="act"></p>` : '') + `<p class="d1"></p>` +
+    (parts.act ? `<details class="why"><summary data-i18n="boss.defeat.why"></summary><p class="core d2"></p></details>` : `<p class="core d2"></p>`) + `<p class="st d3"></p><div class="row"><button class="b1" data-i18n="${parts.back}"></button><button class="b2 pri" data-i18n="${parts.again}"></button></div></div>`;
   return el;
 }
 function renderDefeat(G){
   const e = G.state.ext.boss, el = document.getElementById('defeat-overlay'), d = e && e.dead, t = G.t;
   if (!el || !d) return;
   const cause = ['lamp', 'fall', 'noon', 'drop', 'sweep', 'dust'].includes(d.cause) ? d.cause : 'drop';
+  el.querySelector('.act').textContent = t('boss.defeat.do.' + cause);
   el.querySelector('.d1').textContent = t('boss.defeat.cause.' + cause) + (d.obeyed && cause !== 'lamp' ? ' ' + t('boss.defeat.obeyed', {n: d.obeyed}) : '');
   el.querySelector('.d2').textContent = t('boss.defeat.core');
   el.querySelector('.d3').textContent = t('boss.defeat.stats', {t: fmtT(d.t), n: d.ph + 1, pct: (d.hp * 100).toFixed(1)});
@@ -445,7 +448,7 @@ export default {
 
     loadBoss().then(r => { BOSS.kind = r.kind; BOSS.err = r.err || ''; if (r.B) BOSS.B = r.B; const e = G.state && G.state.ext.boss; if (e && e.mode === 'prep') e.B = BOSS.B; });
 
-    const dead = mkOverlay('', {eyebrow: 'boss.defeat.eyebrow', title: 'boss.defeat.title', back: 'boss.defeat.back', again: 'boss.defeat.retry'});
+    const dead = mkOverlay('', {act: true, eyebrow: 'boss.defeat.eyebrow', title: 'boss.defeat.title', back: 'boss.defeat.back', again: 'boss.defeat.retry'});
     const won = mkOverlay('win', {eyebrow: 'boss.victory.eyebrow', title: 'boss.victory.title', back: 'boss.victory.back', again: 'boss.victory.again'});
     G.mountOverlay('defeat-overlay', dead); G.mountOverlay('victory-overlay', won);
     const retry = () => { const e = G.state.ext.boss; e.keys = {}; newFight(G, e); };

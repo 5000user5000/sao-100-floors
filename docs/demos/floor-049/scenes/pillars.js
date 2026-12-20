@@ -5,7 +5,7 @@
 // the sawn-off maintenance ladder.
 export const SKY_CEIL_M = 840;   // environment.yaml line 58 (lighting.sky_dome_ceiling_datum: "about 840 m" from the valley floor). world-data.js does not parse it into spec, so it stays a constant
 const PANELS = 24, ROW_H = 42, PANEL_T = 1.2;   // pillar skin: 24 plates per ring, a ring every 42 m
-const C = {steel: 0x2a323c, steel2: 0x242b34, rib: 0x1d242d, core: 0x07090c, rivet: 0x5b7088, silk: 0x9aa0a8, wood: 0x4a3b2a, cut: 0xd9dde2};
+const C = {steel: 0x38424e, steel2: 0x2f3844, rib: 0x2a333e, core: 0x07090c, rivet: 0xaec3da, silk: 0x9aa0a8, wood: 0x4a3b2a, cut: 0xd9dde2};
 
 export function rng(seed){ let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -15,13 +15,15 @@ export function makePillarMaterial(material){
   high.userData = material.userData;
   high.onBeforeCompile = (shader, r) => {
     base.call(high, shader, r);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', `
+    // Fog only ever thickens with distance (a 40 m dusk fog would erase an 840 m steel column outright, so it is capped: the steel stays a dim, readable shape).
+    // Toward the top the fog colour turns into the sky's own colour in that view direction, so the column dissolves into the sky instead of ending in a hard edge.
+    shader.uniforms.uSkyTop = high.userData.uniforms.skyTop;
+    shader.fragmentShader = 'uniform vec3 uSkyTop;\n' + shader.fragmentShader.replace('#include <fog_fragment>', `
       #if defined( USE_FOG ) && defined( FOG_EXP2 )
-        float hz = smoothstep( 60.0, 260.0, vWorld.y );
-        float fd2 = vFogDepth * vFogDepth * mix( 1.0, 0.002, hz );
-        float fogF = 1.0 - exp( - fogDensity * fogDensity * fd2 );
-        fogF = max( fogF, smoothstep( 560.0, 840.0, vWorld.y ) );
-        gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogF );
+        float fogF = min( 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth ), 0.8 );
+        fogF = max( fogF, smoothstep( 520.0, 840.0, vWorld.y ) );
+        vec3 fogTo = mix( fogColor, uSkyTop, smoothstep( 0.0, 0.6, normalize( vWorld - cameraPosition ).y ) );
+        gl_FragColor.rgb = mix( gl_FragColor.rgb, fogTo, fogF );
       #endif`);
   };
   high.customProgramCacheKey = () => 'valley049-high';
