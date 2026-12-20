@@ -1,4 +1,5 @@
 // 第 85 層試玩：地形、城鎮、五個野外區、石窟、第三人稱移動、小地圖與傳送；第三階段加入戰鬥、劇情與配樂
+import { codexKindOf } from './codex.js';
 import { createWallet, createVendorShop, ShopUI } from './shop.js';
 import { Life } from './life.js';
 import * as T from '../floor-041/three.module.min.js';
@@ -201,8 +202,8 @@ const sfx = new Sfx(music);
 fight.sfx = sfx; story.sfx = sfx;
 const bag0 = createBag(window.localStorage);
 // 拾取同時解鎖圖鑑物品
-const bag = { ...bag0, add: (item, n) => { const ok = bag0.add(item, n); if (ok && ITEMS[item]) quest.unlock('drops', item); return ok; } };
-for (const it of bag0.list()) if (ITEMS[it.id]) quest.unlock('drops', it.id);
+const bag = { ...bag0, add: (item, n) => { const ok = bag0.add(item, n); if (ok && codexKindOf(item)) quest.unlock(codexKindOf(item), item); return ok; } };
+for (const it of bag0.list()) if (codexKindOf(it.id)) quest.unlock(codexKindOf(it.id), it.id);
 for (const id of hud.discovered) quest.unlock('zones', id);
 if (quest.flag('flag_f085_trihead_defeated')) quest.unlock('monsters', 'boss');
 const loot = new Loot(scene, { bag, sfx, hud, heightAt });

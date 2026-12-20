@@ -1,5 +1,6 @@
 // 第 85 層試玩資料與幾何檢查：node scripts/test_floor_085.mjs
 import assert from 'node:assert/strict';
+import { CODEX as CX, codexKindOf, codexHTML as cxHTML } from '../docs/demos/floor-085/codex.js';
 import { fishFor, herbsFor, missingFor, gameHour, weatherAt, loadMinigames } from '../docs/demos/floor-085/life.js';
 import { LIFE_DATA } from '../docs/demos/floor-085/life-data.js';
 import { itemInfo as lifeInfo } from '../docs/demos/floor-085/drops.js';
@@ -453,10 +454,10 @@ await test('圖鑑：4 魔物、9 區域、12 物品對應遊戲資料；首次�
   assert.ok(q.unlock('monsters', 'crab')); assert.ok(!q.unlock('monsters', 'crab'), '只解鎖一次'); q.unlock('zones', 'lake'); q.unlock('drops', 'wet_leaf');
   const q2 = new Quest(store); assert.ok(q2.unlocked('monsters', 'crab') && q2.unlocked('zones', 'lake') && q2.unlocked('drops', 'wet_leaf'), '讀檔保留');
   const html = codexHTML((k, id) => q2.unlocked(k, id));
-  assert.ok(html.includes('澤蟹') && !html.includes('霧樹人</b>')); assert.equal((html.match(/class="locked"/g) || []).length, 4 + 9 + 12 - 3);
+  assert.ok(html.includes('澤蟹') && !html.includes('霧樹人</b>')); assert.equal((html.match(/class="locked"/g) || []).length, 4 + 9 + 12 + 41 - 3);
   assert.ok(html.includes('1 / 4'));
   const bad = parseSave(JSON.stringify({ v: SAVE_VERSION, codex: { monsters: { crab: true, 'x<y': true, mushroom: 1 }, zones: [1] } }));
-  assert.deepEqual(bad.codex, { monsters: { crab: true }, zones: {}, drops: {} });
+  assert.deepEqual(bad.codex, { monsters: { crab: true }, zones: {}, drops: {}, fish: {}, herbs: {}, ores: {}, alchemy: {}, goods: {} });
 });
 await test('魔物模型（第三版）：六個 glb 都在且 ≤ 3MB；蟹的受擊半徑、攻擊距離與頭頂高度配合 2.23 公尺新模型', async () => {
   const { FOE_BODY, FOE_STATS } = await import('../docs/demos/floor-085/combat.js');
@@ -506,5 +507,21 @@ await test('Boss 第二輪模型：封印角與水脈材質都在（右頭斷時
   for (const suf of ['', '_low']) { const j = glbJson(join(DIR, 'models', `boss_trihead${suf}.glb`));
     assert.ok(j.nodes.some((n) => n.name === 'SealHornRightMesh'), 'horn' + suf); assert.ok(j.materials.some((m) => m.name === 'TriheadVeinGlow'), 'vein' + suf); }
   const src = readFileSync(join(DIR, 'models.js'), 'utf8'); assert.match(src, /SealHornRightMesh/); assert.match(src, /1\.7 \+ 0\.5 \* Math\.sin/);
+});
+await test('生活與商品圖鑑：41 項涵蓋全部生活物品與商品；進背包（商品＝買下）才解鎖並存進主線存檔', () => {
+  const want = { fish: LIFE_DATA.fish.map((x) => x.id), herbs: LIFE_DATA.herbs.map((x) => x.id), ores: LIFE_DATA.ores.map((x) => x.id),
+    alchemy: LIFE_DATA.alchemy.flatMap((a) => [a.id, a.failure.item]), goods: SHOP_DATA.sell.map((e) => e.id) };
+  let total = 0;
+  for (const [k, ids] of Object.entries(want)) { assert.deepEqual(CX[k].map((e) => e.id).sort(), [...ids].sort(), k); for (const id of ids) assert.equal(codexKindOf(id), k); total += ids.length; }
+  assert.equal(total, 41); assert.equal(codexKindOf('wet_leaf'), 'drops'); assert.equal(codexKindOf('nope'), null);
+  const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
+  const q = new Quest(store);
+  assert.equal(q.unlocked('fish', 'f085_fish_01'), false);
+  assert.match(cxHTML((k, id) => q.unlocked(k, id)), /data-codex="fish:f085_fish_01" class="locked"/);
+  assert.equal(q.unlock('fish', 'f085_fish_01'), true); assert.equal(q.unlock('fish', 'f085_fish_01'), false);
+  q.unlock('goods', 'f085_vendor_dew');
+  const q2 = new Quest(store); assert.ok(q2.unlocked('fish', 'f085_fish_01') && q2.unlocked('goods', 'f085_vendor_dew'));
+  const html = cxHTML((k, id) => q2.unlocked(k, id), (id) => `src="./icons/${id}.webp"`);
+  assert.match(html, /<h3>魚<small>1 \/ 8<\/small>/); assert.match(html, /<h3>商品<small>1 \/ 10<\/small>/); assert.match(html, /src="\.\/icons\/f085_fish_01\.webp"/);
 });
 console.log(`# ${n} tests passed`);

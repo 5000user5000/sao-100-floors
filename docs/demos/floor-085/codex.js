@@ -1,4 +1,5 @@
 // 圖鑑（.omc/floor-085-work/text/codex.md，原創）：魔物首次擊倒、區域首次造訪、物品首次拾取時解鎖；未解鎖顯示 ???
+import { CODEX_LIFE } from './codex-life.js';
 export const CODEX = {
  "monsters": [
   {
@@ -164,17 +165,23 @@ export const CODEX = {
   }
  ]
 };
-export const CODEX_KINDS = ['monsters', 'zones', 'drops'];
+Object.assign(CODEX, CODEX_LIFE);
+export const CODEX_KINDS = ['monsters', 'zones', 'drops', 'fish', 'herbs', 'ores', 'alchemy', 'goods'];
+const ITEM_KINDS = ['drops', 'fish', 'herbs', 'ores', 'alchemy', 'goods'];
+const KIND_OF = Object.fromEntries(ITEM_KINDS.flatMap((k) => CODEX[k].map((e) => [e.id, k])));
+/** 物品 ID → 圖鑑分類（drops／fish／herbs／ores／alchemy／goods）；不在圖鑑回傳 null */
+export const codexKindOf = (id) => KIND_OF[id] || null;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // 圖鑑頁面：unlocked(kind, id) 回傳是否已解鎖
 export function codexHTML(unlocked, icon = () => '') {
-  const sec = { monsters: '魔物', zones: '區域', drops: '物品' };
+  const sec = { monsters: '魔物', zones: '區域', drops: '物品', fish: '魚', herbs: '草藥', ores: '礦石', alchemy: '煉金', goods: '商品' };
   return CODEX_KINDS.map((k) => {
     const list = CODEX[k], n = list.filter((e) => unlocked(k, e.id)).length;
     return `<h3>${sec[k]}<small>${n} / ${list.length}</small></h3><ul class="codex">` + list.map((e) => {
       if (!unlocked(k, e.id)) return `<li data-codex="${k}:${esc(e.id)}" class="locked"><b>???</b><p>???</p></li>`;
-      const extra = k === 'monsters' ? `<p class="rw">習性：${esc(e.habit)}</p><p class="rw">弱點：${esc(e.weakness)}</p>` : '';
-      const img = k === 'drops' && icon(e.id) ? `<img alt="" src="${icon(e.id)}">` : '';
+      let extra = k === 'monsters' ? `<p class="rw">習性：${esc(e.habit)}</p><p class="rw">弱點：${esc(e.weakness)}</p>` : '';
+      const img = ITEM_KINDS.includes(k) && icon(e.id) ? `<img alt="" ${icon(e.id)}>` : '';
+      if (e.source) extra += `<p class="rw">來源：${esc(e.source)}</p>`;
       return `<li data-codex="${k}:${esc(e.id)}">${img}<b>${esc(e.name)}</b><p>${esc(e.description)}</p>${extra}</li>`;
     }).join('') + '</ul>';
   }).join('');
