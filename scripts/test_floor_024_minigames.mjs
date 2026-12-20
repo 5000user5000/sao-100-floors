@@ -29,10 +29,16 @@ const withGames = {skip:mg ? false : 'shared minigames not found (set F024_MINIG
 
 const memory = () => { const data = new Map(); return {getItem:k => data.get(k) ?? null,setItem:(k,v) => data.set(k,v),data}; };
 const at = (h = 8, d = 19) => new Date(2026,11,d,h,0,0);
-function make({games = true, hours = 8, weather = 'clear', boss = false} = {}) {
+// `ready`: the lessons are read, the fishing kit and the pickaxe are owned (the tests of those start without).
+function make({games = true, hours = 8, weather = 'clear', boss = false, ready = true} = {}) {
   const store = memory(), bag = createLocalBag({store}), wallet = createWallet(store), said = [], picked = [], brewed = [], caught = [];
   const clock = {date:at(hours),hours,weather,hp:1000};
-  const life = createLife({mg:games ? mg : null,store,bag,sfx:{play() {}},hours:() => clock.hours,weather:() => clock.weather,winter:() => false,bossDown:() => boss,
+  if (ready) {
+    store.setItem('floor-024:life',JSON.stringify({version:1,taught:{fishing:true,herbs:true,mining:true,alchemy:true},said:{}}));
+    store.setItem('floor-024:fishing',JSON.stringify({version:1,kit:1,caught:{},best:{}}));
+    store.setItem('floor-024:mining',JSON.stringify({version:1,day:'',used:{},next:{},pick:true}));
+  }
+  const life = createLife({mg:games ? mg : null,store,bag,wallet,sfx:{play() {}},hours:() => clock.hours,weather:() => clock.weather,winter:() => false,bossDown:() => boss,
     busy:() => false,hurt:() => clock.hp,say:t => said.push(t),names:id => known[id]?.[0] ?? id,caught:(i,info) => caught.push([i,info]),now:() => clock.date,seed:() => 7});
   const herb = createHerbs({store,bag,wallet,sfx:{play() {}},hours:() => clock.hours,winter:() => false,low:() => true,busy:() => false,hurt:() => clock.hp,
     say:t => said.push(t),picked:(i,info) => picked.push([i,info]),now:() => clock.date,games:() => life.on,play:(...a) => life.play(...a),brewed:(i,info) => brewed.push([i,info])});
@@ -62,7 +68,7 @@ test('data: every fish has a spot and a bite window, the herbs and recipes carry
     assert.ok(r.failure.base > 0 && !(r.failure.item in base),'failures are not sold at the shops');
   }
   const ids = Object.keys(lifeItems);
-  assert.equal(ids.length,21);
+  assert.equal(ids.length,23); // 10 fish, 11 failed brews, the first fishing kit and the pickaxe
   for (const id of ids) { assert.ok(known[id],id); assert.ok(hasIcon(id),id+' icon'); assert.ok(existsSync(join(root,'docs/demos/floor-024/icons',id+'.webp')),id); }
   assert.equal(new Set(ores.map(o => o.id)).size,3);
   for (const o of ores) assert.ok(base[o.item],o.item);
@@ -179,7 +185,8 @@ test('brewing with the game: start takes herbs and fee; fail gives the failure p
   assert.equal(game.result().status,'fail');
   assert.equal(m.bag.count(alchemy.potion.failure.item),1);
   assert.equal(m.bag.count('herb-white-seam'),0,'no refund on failure');
-  assert.match(m.said.at(-1),/調壞了/);
+  assert.match(m.said.at(-2),/調壞了/);
+  assert.match(m.said.at(-1),/^葛芸：/,'and a fail line');
   // A success counts towards the daily two.
   m.bag.add('herb-white-seam',4); m.bag.add('herb-ladle-lily',2);
   let made = 0;
@@ -237,4 +244,72 @@ test('mining: three digs a vein a day, then it waits for tomorrow', withGames, (
   assert.equal(m.life.veinState(vein),'spent');
   m.clock.date = new Date(m.clock.date.getTime()+24*3600e3);
   assert.equal(m.life.veinState(vein),'ready');
+});
+
+test('board: the fishing and brewing kinds wait for the import, and a failed import keeps them off', async () => {
+  assert.equal(await loadMinigames(true,'file:///nowhere/at/all/'),null,'a missing module resolves to null');
+  let loaded = false;
+  const days = [...Array(60).keys()].map(d => new Date(2026,0,1+d,12));
+  const day = days.find(d => draw(dayKey(d),() => true,true).some(c => needsGames(templates[c.template])));
+  const store = memory(), bag = createLocalBag({store});
+  const board = createBoard({store,bag,grant:() => true,sfx:{play() {}},games:() => loaded,bossDown:() => true,now:() => day});
+  const gameCards = () => board.cards.filter(c => needsGames(templates[c.template])).length;
+  assert.equal(gameCards(),0,'nothing before the import settles');
+  assert.equal(board.rearm(),false,'import failed: the flag-off draw stays');
+  assert.equal(gameCards(),0);
+  loaded = true;
+  assert.equal(board.rearm(),true,'import loaded: today is drawn again with the new kinds');
+  assert.ok(gameCards() > 0);
+  loaded = false;
+  assert.equal(board.rearm(),true,'a later failed load takes them off while untouched');
+  assert.equal(gameCards(),0);
+});
+
+test('first time: a lesson comes before the game; leaving it gives the brew back in full', withGames, () => {
+  const m = make({ready:false});
+  m.wallet.add(500);
+  m.bag.add('herb-white-seam',2); m.bag.add('herb-ladle-lily',1);
+  m.herb.use('herb:shop'); m.herb.choose('brew');
+  const col = m.wallet.col;
+  assert.ok(m.herb.choose('brew:potion'));
+  assert.ok(m.life.opened && !m.life.current);
+  assert.match(m.life.view().title,/葛芸/);
+  assert.equal(m.life.view().text.split('\n').length,4);
+  m.life.choose('leave');
+  assert.equal(m.wallet.col,col,'fee back');
+  assert.equal(m.bag.count('herb-white-seam'),2,'herbs back');
+  m.herb.use('herb:shop'); m.herb.choose('brew'); m.herb.choose('brew:potion');
+  m.life.choose('go');
+  assert.equal(m.life.playing,'alchemy');
+  mgGame(m).autoComplete('perfect');
+  assert.match(m.said.at(-1),/^葛芸：「/,'a perfect line after the game');
+  m.bag.add('herb-white-seam',2); m.bag.add('herb-ladle-lily',1);
+  assert.ok(m.herb.use('herb:tangli'));
+  m.herb.choose('brew:potion');
+  assert.equal(m.life.playing,'alchemy','the two counters share one lesson');
+  m.life.close();
+});
+
+test('gear: 澄 gives the first fishing kit once, 岱衡 sells the pickaxe for 120 Col', withGames, () => {
+  const m = make({ready:false,hours:6});
+  m.bag.add('bait',1);
+  m.life.use('life:fish:harbor');
+  assert.match(m.said.at(-1),/澄/);
+  assert.equal(m.bag.count('bait'),1);
+  m.life.use('life:kit');
+  assert.equal(m.life.record.fishing.kit,1);
+  assert.ok(m.bag.hasKeyItem('f024_gear_01'));
+  assert.ok(!m.life.spots().some(s => s.name === 'life:kit'));
+  m.life.use('life:ore:'+ores[0].id);
+  assert.match(m.said.at(-1),/礦鎬/);
+  m.wallet.spend(m.wallet.col); m.wallet.add(100);
+  m.life.use('life:pick');
+  assert.equal(m.life.record.mining.pick,false,'not enough Col');
+  m.wallet.add(20);
+  m.life.use('life:pick');
+  assert.equal(m.life.record.mining.pick,true);
+  assert.ok(m.bag.hasKeyItem('f024_pick'));
+  assert.equal(m.wallet.col,0);
+  m.life.use('life:fish:harbor');
+  assert.match(m.life.view().title,/漁夫/,'the fisher lesson comes first');
 });

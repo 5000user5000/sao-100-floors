@@ -350,11 +350,11 @@ const nearLayer = createNearLayer({scene,camera});
     games:() => life.on,play:(...a) => life.play(...a),brewed:(item,info) => dayBoard?.brewed(item,info)});
   // The shared minigames load only when minigame-flag.js is on; until then life.on is false and nothing of it shows.
   const bossDown = () => readFlags(store,{review,listed:params.get('flag')}).has(flags.bellbackDefeated);
-  const life = createLife({mg:null,store,bag,sfx,hours:() => clock.time.hours,weather:() => lastTrip?.weather ?? 'clear',winter:() => Boolean(winter?.open),bossDown,
+  const life = createLife({mg:null,store,bag,wallet,sfx,hours:() => clock.time.hours,weather:() => lastTrip?.weather ?? 'clear',winter:() => Boolean(winter?.open),bossDown,
     busy:() => paused(),hurt:() => vitals.now,say:text => progress.say(text),names:id => itemTable[id]?.[0] ?? id,caught:(item,info) => dayBoard?.caught(item,info),
     mount:(game,o) => mountLife(game,o,mg)});
   let mg = null;
-  loadMinigames().then(m => { mg = m; if (m) life.attach(m); });
+  loadMinigames().then(m => { mg = m; if (m) life.attach(m); dayBoard?.rearm(); });
   const herbalist = createHerbalist(scene,{height:(x,z) => footing({city,land})(x,z)}), herbView = createHerbView(scene,{herbs,height:(x,z) => footing({city,land})(x,z)});
   // The awning of the stall keeps the third-person camera out of it, like the shop boxes do.
   { const {at:[cx,cy],size:[w,d]} = herbalistData.cart, box = block(scene,[w+.1,2.3,d+.1],[cx,(footing({city,land})(cx,-cy) ?? .8)+1.15,-cy],0); box.visible = false; solids.push(box); }
@@ -377,7 +377,7 @@ const nearLayer = createNearLayer({scene,camera});
   const menu = createMenu({gear,save:store.exportText ? store : null,reload:() => setTimeout(() => location.reload(),400),bag,items,settings,sfx,story:quest.story,get board() { return dayBoard; },objective:() => quest.view().objective ?? '',go:to => to === 'map' ? toggleMap() : book.toggle(active())});
   const ambient = createAmbient({line:() => sound.line,specs:sfxSpecs,voice,noise:() => sfx.noise()}), steps = createFootsteps({play:(id,options) => sfx.play(id,options)}), foeSound = createFoeSound({play:id => sfx.play(id)});
   const festival = () => Boolean(winter?.open);
-  dayBoard = createBoard({store,bag,sfx,festival,bossDown,grant:reward => progress.reward(reward),ends:id => { const p = charted.routes.find(r => r.id === id)?.points; return p && [p[0],p[p.length-1]]; },places:id => charted.routes.some(r => r.id.split('--').includes(id))});
+  dayBoard = createBoard({store,bag,sfx,festival,bossDown,games:() => life.on,grant:reward => progress.reward(reward),ends:id => { const p = charted.routes.find(r => r.id === id)?.points; return p && [p[0],p[p.length-1]]; },places:id => charted.routes.some(r => r.id.split('--').includes(id))});
   questOffers = id => id === 'board' ? dayBoard.cards.some(c => c.state === 'open') : id.startsWith('pet:') ? pets.state(id.slice(4)) === 'idle' : false;
   const crabLead = createCrab();
   winter = createWinter({store,bag,wallet,sfx,mode:params.get('winter') ?? '',crab:crabLead,point:() => [player.position.x,-player.position.z],mid:id => middleOf(charted.routes.find(r => r.id === id)?.points)});
