@@ -67,56 +67,83 @@ export function createDefault(floor, handle = 'PLAYER', now = new Date()) {
   };
 }
 
-// ---------- 驗證：v1.0 必填欄位 + v1.1 選填欄位 ----------
+// ---------- 驗證：對照 systems/save-schema.json 的每個已定義欄位 ----------
+// 不認得的欄位照樣保留；已定義的欄位（必填或選填）都要符合型別和範圍。
+// 例外：schema_version 接受任何 1.x（較新的次版本照常讀寫並保留字串），schema 本身只列 1.0、1.1。
+const FLOOR_TAG_RE = /^f\d{3}$/;
+const isStr = (v) => typeof v === 'string';
+const isStrOrNull = (v) => v === null || typeof v === 'string';
+const isArr = Array.isArray;
 export function validate(d) {
   const e = [];
-  const need = (ok, msg) => ok || e.push(msg);
+  const need = (ok, msg) => { if (!ok) e.push(msg); return ok; };
+  const opt = (o, k, ok, msg) => { if (k in o) need(ok(o[k]), msg); };
   if (!isObj(d)) return ['not an object'];
-  need(typeof d.schema_version === 'string', 'schema_version');
+  need(isStr(d.schema_version) && /^1\.\d+$/.test(d.schema_version), 'schema_version');
+  opt(d, 'saved_at_iso', isStr, 'saved_at_iso');
   const p = d.player;
-  need(isObj(p), 'player');
-  if (isObj(p)) {
-    need(typeof p.handle === 'string', 'player.handle');
+  if (need(isObj(p), 'player')) {
+    need(isStr(p.handle), 'player.handle');
     need(isInt(p.level, 1, 150), 'player.level');
     for (const k of ['exp', 'hp', 'col']) need(isInt(p[k]), `player.${k}`);
     need(isInt(p.hp_max, 1), 'player.hp_max');
     need(['Green', 'Orange', 'Red'].includes(p.cursor_color), 'player.cursor_color');
+    opt(p, 'guild_id', isStrOrNull, 'player.guild_id');
+    if ('skill_slots' in p && need(isArr(p.skill_slots), 'player.skill_slots'))
+      p.skill_slots.forEach((s, i) => need(isObj(s) && isStr(s.skill_id) && isInt(s.proficiency, 0, 1000), `player.skill_slots[${i}]`));
   }
   const g = d.progression;
-  need(isObj(g), 'progression');
-  if (isObj(g)) {
+  if (need(isObj(g), 'progression')) {
     need(isInt(g.current_floor, 1, 100), 'progression.current_floor');
     for (const k of ['unlocked_floors', 'cleared_bosses'])
-      need(Array.isArray(g[k]) && g[k].every((n) => isInt(n, 1, 100)), `progression.${k}`);
+      need(isArr(g[k]) && g[k].every((n) => isInt(n, 1, 100)), `progression.${k}`);
+    opt(g, 'last_attack_bonuses', (v) => isArr(v) && v.every(isStr), 'progression.last_attack_bonuses');
   }
   const inv = d.inventory;
-  need(isObj(inv), 'inventory');
-  if (isObj(inv)) {
-    need(isObj(inv.equipped), 'inventory.equipped');
-    need(isObj(inv.crystals), 'inventory.crystals');
-    need(Array.isArray(inv.items), 'inventory.items');
-    (inv.items || []).forEach((it, i) => {
-      need(isObj(it) && typeof it.item_id === 'string' && isInt(it.qty, 1), `inventory.items[${i}]`);
-      if (isObj(it) && 'category' in it) need(CATEGORIES.includes(it.category), `inventory.items[${i}].category`);
-      for (const b of ['indestructible', 'key_item'])
-        if (isObj(it) && b in it) need(typeof it[b] === 'boolean', `inventory.items[${i}].${b}`);
-    });
+  if (need(isObj(inv), 'inventory')) {
+    if (need(isObj(inv.equipped), 'inventory.equipped'))
+      for (const s of EQUIP_SLOTS) opt(inv.equipped, s, isStrOrNull, `inventory.equipped.${s}`);
+    if (need(isObj(inv.crystals), 'inventory.crystals'))
+      for (const c of CRYSTALS) opt(inv.crystals, c, (v) => isInt(v), `inventory.crystals.${c}`);
+    if (need(isArr(inv.items), 'inventory.items'))
+      inv.items.forEach((it, i) => {
+        const at = `inventory.items[${i}]`;
+        if (!need(isObj(it) && isStr(it.item_id) && isInt(it.qty, 1), at)) return;
+        opt(it, 'durability', (v) => isInt(v), `${at}.durability`);
+        opt(it, 'enhance_level', (v) => isInt(v, 0, 15), `${at}.enhance_level`);
+        opt(it, 'crafted_by', isStrOrNull, `${at}.crafted_by`);
+        opt(it, 'category', (v) => CATEGORIES.includes(v), `${at}.category`);
+        for (const k of ['name_zh', 'name_en']) opt(it, k, isStr, `${at}.${k}`);
+        for (const k of ['indestructible', 'key_item']) opt(it, k, (v) => typeof v === 'boolean', `${at}.${k}`);
+      });
   }
   need(isObj(d.world_flags) && Object.values(d.world_flags).every(isFlagValue), 'world_flags');
-  if ('key_items' in d) {
-    need(Array.isArray(d.key_items), 'key_items');
-    (d.key_items || []).forEach((k, i) =>
-      need(isObj(k) && typeof k.item_id === 'string' && k.qty === 1, `key_items[${i}]`));
+  if ('key_items' in d && need(isArr(d.key_items), 'key_items'))
+    d.key_items.forEach((k, i) => {
+      const at = `key_items[${i}]`;
+      if (!need(isObj(k) && isStr(k.item_id) && k.qty === 1, at)) return;
+      opt(k, 'from_floor', (v) => isInt(v, 1, 100), `${at}.from_floor`);
+      for (const f of ['obtained_at_iso', 'name_zh', 'name_en']) opt(k, f, isStr, `${at}.${f}`);
+    });
+  if ('save_meta' in d && need(isObj(d.save_meta), 'save_meta')) {
+    const m = d.save_meta;
+    opt(m, 'rev', (v) => isInt(v), 'save_meta.rev');
+    for (const k of ['created_by', 'written_by']) opt(m, k, (v) => isStr(v) && FLOOR_TAG_RE.test(v), `save_meta.${k}`);
+    opt(m, 'placeholder_player', (v) => typeof v === 'boolean', 'save_meta.placeholder_player');
+    opt(m, 'migrated_from', isStr, 'save_meta.migrated_from');
+    if ('key_item_log' in m && need(isArr(m.key_item_log) && m.key_item_log.length <= 50, 'save_meta.key_item_log'))
+      m.key_item_log.forEach((x, i) => need(isObj(x) && isStr(x.item_id) && isStr(x.by) && FLOOR_TAG_RE.test(x.by) && isStr(x.reason) && isStr(x.at), `save_meta.key_item_log[${i}]`));
   }
+  for (const k of Object.keys(d)) if (WORLD_RE.test(k)) need(isObj(d[k]), k);
   return e;
 }
 
-// 把原始字串分類：empty / ok / readonly（主版本較新）/ unusable（壞掉）
+// 把原始字串分類：empty / ok / readonly（主版本較新）/ unusable（壞掉）。不會丟例外
 export function inspect(raw) {
   if (raw == null) return { status: 'empty', doc: null };
   let doc;
   try { doc = JSON.parse(raw); } catch { return { status: 'unusable', reason: 'json', doc: null }; }
-  const m = /^(\d+)\.(\d+)$/.exec(doc?.schema_version ?? '');
+  const m = isObj(doc) && isStr(doc.schema_version) ? /^(\d+)\.(\d+)$/.exec(doc.schema_version) : null;
   if (!m) return { status: 'unusable', reason: 'schema_version', doc: null };
   if (Number(m[1]) > 1) return { status: 'readonly', reason: 'newer-major', doc };
   const errors = validate(doc);
@@ -173,8 +200,13 @@ function makeWriter(doc, me, floor, log) {
     hasKeyItem: (id) => hasKeyItem(doc, id),
     count(id) { return doc.inventory.items.filter((it) => it.item_id === id).reduce((n, it) => n + it.qty, 0); },
     addItem(item_id, qty = 1, extra = {}) {
-      if (!isInt(qty, 1)) throw new RangeError('qty');
-      if (keyIds().has(item_id) || extra.key_item === true) throw new Error(`${item_id} is a key item; use addKeyItem`);
+      if (typeof item_id !== 'string' || !item_id) throw new TypeError('item_id');
+      if (!isInt(qty, 1)) throw new RangeError('qty must be a positive integer');
+      if (!isObj(extra)) throw new TypeError('extra must be an object');
+      // item_id、qty 只能用參數給；關鍵物品一律走 addKeyItem
+      for (const k of ['item_id', 'qty']) if (k in extra) throw new Error(`extra.${k} is not allowed; pass it as an argument`);
+      if ('key_item' in extra) throw new Error(`${item_id} is a key item; use addKeyItem`);
+      if (keyIds().has(item_id)) throw new Error(`${item_id} is a key item; use addKeyItem`);
       if ('category' in extra && !CATEGORIES.includes(extra.category)) throw new TypeError(`category: ${extra.category}`);
       const unique = 'durability' in extra || 'enhance_level' in extra;
       const stack = !unique && doc.inventory.items.find((it) =>
@@ -185,6 +217,7 @@ function makeWriter(doc, me, floor, log) {
       } else doc.inventory.items.push({ item_id, qty, ...clone(extra) });
     },
     removeItem(item_id, qty = 1) {
+      if (!isInt(qty, 1)) throw new RangeError('qty must be a positive integer');
       // 只有關鍵物品（在 key_items[]，或舊資料在 items 裡標了 key_item: true）不能賣、丟、合成。
       // indestructible 只表示沒有耐久（#315），不影響能不能用掉或賣掉。
       if (keyIds().has(item_id) || doc.inventory.items.some((it) => it.item_id === item_id && it.key_item === true))
@@ -225,6 +258,7 @@ function makeWriter(doc, me, floor, log) {
     },
     equip(slot, item_id) {
       if (!EQUIP_SLOTS.includes(slot)) throw new TypeError(`slot: ${slot}`);
+      if (item_id != null && typeof item_id !== 'string') throw new TypeError('equipped item_id must be a string or null');
       doc.inventory.equipped[slot] = item_id ?? null;
     },
     addCrystals(kind, delta) {
@@ -235,6 +269,7 @@ function makeWriter(doc, me, floor, log) {
       return true;
     },
     setPlayer(partial) {
+      if (!isObj(partial)) throw new TypeError('setPlayer needs an object');
       const allowed = ['handle', 'level', 'exp', 'hp', 'hp_max', 'col', 'cursor_color', 'guild_id', 'skill_slots'];
       for (const [k, v] of Object.entries(partial)) {
         if (!allowed.includes(k)) throw new Error(`player.${k} is not writable`);
@@ -338,24 +373,52 @@ export function localStorageAdapter(ls = globalThis.localStorage, mainKey = `${D
 
 // ---------- Session ----------
 // openSave({ floor: 80 })：預設存在 IndexedDB。
-// IndexedDB 開不了（私密瀏覽）或寫入時出錯（空間不足）時降級：fallback 'memory'（預設）只存在記憶體裡，遊戲照玩，
-// 關掉分頁就沒了；fallback 'readonly' 之後都不寫。降級時呼叫一次 onStorageIssue({ backend, reason, notice })，
+//
+// 舊鍵 sao_save_state（legacy 指向 localStorage）：
+// - 只在「確認」正式主檔是空的時匯入一次。load() 會在同一個交易裡把匯入結果寫成主檔；patch() 則和第一次寫入一起寫。
+// - 舊鍵存在但不能匯入（無法解析、版本太新、格式不合）時，load / patch 回報 readonly 或 unusable（source: 'legacy'），
+//   不寫入、不鏡像，舊鍵原文不動；玩家確認後才能用 replace() 重新開始或匯入，舊鍵原文會先存進隔離區。
+// - 之後每次寫入只往舊鍵鏡像（LEGACY_MIRROR），絕不回讀。
+//
+// 儲存裝置出問題（IndexedDB 打不開、讀寫出錯、空間不足）時降級，並呼叫一次 onStorageIssue({ backend, reason, notice })：
+// - 之前讀到過主檔內容時，以那份內容為基準繼續（fallback 'memory' 存在記憶體，關掉分頁就沒了；'readonly' 之後都不寫）。
+// - 沒有讀到過主檔時，不知道正式存檔裡有什麼：不讀舊鍵、不鏡像，load() 回報 'unavailable'。
+//   fallback 'memory' 時樓層仍可用 patch() 開一份臨時存檔（不會保存），玩家可以用 exportFile / importFile 明確匯出、匯入。
 // 樓層用 notice（STORAGE_NOTICE）提示玩家；storageStatus() 隨時可查。
-// legacy 指向 localStorage：共用存檔是空的時從舊鍵 sao_save_state 匯入一次；之後每次寫入只往舊鍵鏡像，不回讀。
-export function openSave({ floor, adapter, legacy = globalThis.localStorage, readOnly = false, handle, channel, storage = globalThis.navigator?.storage, dev = devFromURL(), indexedDB = globalThis.indexedDB, mirror = LEGACY_MIRROR, fallback = 'memory', onStorageIssue } = {}) {
-  let askedPersist = false;
-  if (dev) readOnly = true;
+const errText = (e) => String(e?.message ?? e ?? 'unavailable');
+const safeGet = (get) => { try { return get() ?? null; } catch { return null; } };
+// 簡單的內容指紋（FNV-1a），備份提醒用來分辨「匯出的那份」和「現在這份」
+function digest(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return `${text.length}:${(h >>> 0).toString(16)}`;
+}
+
+export function openSave(options = {}) {
+  const { floor, adapter, handle, channel, mirror = LEGACY_MIRROR, fallback = 'memory', onStorageIssue } = options;
+  // 讀全域物件可能丟例外（例如沒有同源權限的頁面）：用 safeGet 包起來；明確傳 null 表示不用
+  const legacy = options.legacy !== undefined ? options.legacy : safeGet(() => globalThis.localStorage);
+  const storage = options.storage !== undefined ? options.storage : safeGet(() => globalThis.navigator?.storage);
+  const indexedDB = options.indexedDB !== undefined ? options.indexedDB : safeGet(() => globalThis.indexedDB);
+  const dev = options.dev !== undefined ? options.dev : safeGet(() => devFromURL()) === true;
+  const readOnly = options.readOnly === true || dev;
   if (!['memory', 'readonly'].includes(fallback)) throw new TypeError(`fallback must be 'memory' or 'readonly': ${fallback}`);
   const me = `f${floorTag(floor)}`;
+  let askedPersist = false;
   let store = adapter || null;
   let backend = adapter ? 'custom' : null;
   let issue = null; // 降級原因
-  let lastRaw = null; // 最後一次讀到或寫入成功的內容，降級成記憶體時接著用
+  // 正式主檔的可信快照：undefined = 還沒讀到過；null = 確認是空的；字串 = 最後一次讀到或寫入成功的內容
+  let snap;
+  let mirrorOK = true; // 降級後只有從可信內容接著玩時才繼續鏡像
   let ready;
+  const note = (raw) => { if (!issue) snap = raw; };
   const degrade = (reason) => {
     if (issue) return;
-    issue = String(reason?.message ?? reason ?? 'unavailable');
-    store = memoryAdapter(new Map(lastRaw == null ? [] : [[SLOT, lastRaw]]));
+    issue = errText(reason);
+    const trusted = typeof snap === 'string';
+    store = memoryAdapter(new Map(trusted ? [[SLOT, snap]] : []));
+    mirrorOK = trusted;
     backend = fallback === 'readonly' ? 'readonly' : 'memory';
     try { onStorageIssue?.({ backend, reason: issue, notice: STORAGE_NOTICE }); } catch { /* 樓層的提示出錯不擋遊戲 */ }
   };
@@ -373,22 +436,82 @@ export function openSave({ floor, adapter, legacy = globalThis.localStorage, rea
     })());
     return store;
   };
-  const ownChannel = channel === undefined && typeof BroadcastChannel === 'function';
-  let bc = ownChannel ? new BroadcastChannel('aincrad-save') : channel;
-  const legacyRaw = () => { try { return legacy?.getItem(LEGACY_KEY) ?? null; } catch { return null; } };
-  const playerId = () => { try { return legacy?.getItem('sao_player_id') || 'PLAYER'; } catch { return 'PLAYER'; } };
-  const mirrorOut = (text) => { if (legacy && mirror) { try { legacy.setItem(LEGACY_KEY, text); } catch { /* 鏡像失敗不擋遊戲 */ } } };
+  // 讀主檔；儲存出錯就降級，改讀記憶體
+  const readMain = async (key = SLOT) => {
+    const st = await S();
+    try {
+      const raw = await st.read(key);
+      if (key === SLOT) note(raw);
+      return raw;
+    } catch (e) {
+      degrade(e);
+      return store.read(key);
+    }
+  };
+  let bc = null, ownChannel = false;
+  if (channel !== undefined) bc = channel;
+  else if (typeof BroadcastChannel === 'function') {
+    try { bc = new BroadcastChannel('aincrad-save'); ownChannel = true; } catch { bc = null; }
+  }
+  const announce = (msg) => { if (!issue) try { bc?.postMessage(msg); } catch { /* 頻道關了就算了 */ } };
+  const legacyRaw = () => safeGet(() => legacy?.getItem(LEGACY_KEY));
+  const playerId = () => safeGet(() => legacy?.getItem('sao_player_id')) || 'PLAYER';
+  const mirrorOut = (text) => {
+    if (!legacy || !mirror || (issue && !mirrorOK)) return;
+    try { legacy.setItem(LEGACY_KEY, text); } catch { /* 鏡像失敗不擋遊戲 */ }
+  };
+  const RO = () => ({ ok: false, status: 'readonly', reason: 'storage', notice: STORAGE_NOTICE });
+  const UNAVAILABLE = (reason = 'storage') => ({ ok: false, status: 'unavailable', reason, notice: STORAGE_NOTICE });
 
-  // 決定這次的基準存檔（純函式，在交易裡執行）。舊鍵只在共用存檔是空的時讀一次
+  // 決定這次的基準存檔（純函式，不丟例外，可以在交易裡執行）。
+  // 只有在正式後端上確認主檔是空的時，才看舊鍵。
   function pick(raw) {
     const cur = inspect(raw);
-    if (cur.status !== 'empty' || !legacy) return cur;
-    const leg = inspect(legacyRaw());
-    if (leg.status !== 'ok') return cur;
+    if (cur.status !== 'empty' || issue || !legacy) return cur;
+    const lr = legacyRaw();
+    if (lr == null) return cur;
+    const leg = inspect(lr);
+    if (leg.status !== 'ok') return { status: leg.status, reason: leg.reason, source: 'legacy', doc: leg.status === 'readonly' ? leg.doc : null };
     const doc = leg.doc;
     doc.save_meta = { ...(isObj(doc.save_meta) ? doc.save_meta : {}), migrated_from: `localStorage:${LEGACY_KEY}` };
-    return { status: 'ok', doc, from: 'legacy' };
+    return { status: 'ok', doc, source: 'legacy' };
   }
+  const view = (r) => ({ status: r.status, reason: r.reason, source: r.source, doc: r.doc == null ? null : clone(r.doc), backend, persistent: !issue });
+
+  // patch 回呼：不丟例外，所有資料問題都變成結果物件；store.update 丟出來的一定是儲存問題
+  const writeBody = (fn) => (raw) => {
+    note(raw);
+    try {
+      const base = pick(raw);
+      if (base.status === 'unusable' || base.status === 'readonly')
+        return { result: { ok: false, status: base.status, reason: base.reason, source: base.source } };
+      const before = base.doc || createDefault(floor, handle || playerId());
+      const doc = clone(before);
+      doc.key_items = Array.isArray(doc.key_items) ? doc.key_items : [];
+      doc.save_meta = isObj(doc.save_meta) ? doc.save_meta : {};
+      const removed = [];
+      const value = fn(makeWriter(doc, me, floor, removed));
+      if (typeof value?.then === 'function') {
+        Promise.resolve(value).catch(() => {}); // 非同步回呼稍後的錯誤也吃掉，不變成未處理的拒絕
+        throw new TypeError('patch callback must be synchronous (IndexedDB transaction)');
+      }
+      const bad = checkInvariants({ ...before, key_items: before.key_items || [] }, doc, me, removed);
+      if (bad.length) throw new Error(`save guard: ${bad.join(', ')}`);
+      doc.saved_at_iso = new Date().toISOString();
+      doc.save_meta.rev = (isInt(doc.save_meta.rev) ? doc.save_meta.rev : 0) + 1;
+      doc.save_meta.written_by = me;
+      // 版本字串只升不降：讀到 1.3 就保留 1.3
+      const minor = /^1\.(\d+)$/.exec(doc.schema_version)?.[1];
+      if (minor == null || Number(minor) < Number(WRITE_VERSION.split('.')[1])) doc.schema_version = WRITE_VERSION;
+      // 檢查的是最後要寫的內容（含版本、修訂號）
+      const errors = validate(doc);
+      if (errors.length) throw new Error(`save invalid: ${errors.join(', ')}`);
+      const text = JSON.stringify(doc);
+      return { puts: [[SLOT, text]], result: { ok: true, status: 'ok', value, doc, text, created: !base.doc || base.source === 'legacy' } };
+    } catch (e) {
+      return { result: { ok: false, status: 'rejected', reason: errText(e) } };
+    }
+  };
 
   const api = {
     floor, me,
@@ -404,64 +527,64 @@ export function openSave({ floor, adapter, legacy = globalThis.localStorage, rea
       await S();
       return { backend, persistent: !issue, reason: issue, notice: issue ? STORAGE_NOTICE : null };
     },
+    // status：ok / empty / readonly（版本太新）/ unusable（壞掉）/ unavailable（儲存裝置出問題，又沒有可信的存檔內容）。
+    // source: 'legacy' 表示內容或問題來自舊鍵。
     async load() {
-      let raw;
-      try { raw = await (await S()).read(); } catch (e) { degrade(e); raw = await store.read(); }
-      if (raw != null) lastRaw = raw;
+      const raw = await readMain();
+      if (issue && raw == null) return { ...view({ status: 'unavailable', reason: 'storage' }), notice: STORAGE_NOTICE };
       const r = pick(raw);
-      return { status: r.status, reason: r.reason, doc: clone(r.doc), backend, persistent: !issue };
+      // 確認主檔是空的、舊鍵可以匯入：這次就寫成主檔（同一個交易裡再確認一次主檔還是空的）。dev／唯讀不寫
+      if (r.source === 'legacy' && r.status === 'ok' && !readOnly) {
+        const text = JSON.stringify(r.doc);
+        try {
+          const done = await store.update((cur) => {
+            note(cur);
+            return cur == null ? { puts: [[SLOT, text]], result: true } : { result: false };
+          });
+          if (done) { note(text); return view(r); }
+          return api.load(); // 別的分頁剛好先寫了：重讀
+        } catch (e) {
+          degrade(e);
+          return { ...view({ status: 'unavailable', reason: 'storage' }), notice: STORAGE_NOTICE };
+        }
+      }
+      return view(r);
     },
-    // 結果一律是物件：成功 { ok: true, status: 'ok', value, doc }；
-    // 不寫入時 { ok: false, status, reason }，status 是 'readonly'、'unusable' 或 'rejected'（寫了不該寫的、驗證不過）。
-    // 被拒絕的寫入一個位元組都不寫。儲存裝置出錯（例如空間不足）時降級（見 openSave 說明）再試一次，不丟例外。
+    // 結果一律是物件，不丟例外：成功 { ok: true, status: 'ok', value, doc, persistent }；
+    // 不寫入時 { ok: false, status, reason }，status 是 'readonly'、'unusable'、'rejected'（寫了不該寫的、驗證不過）或 'unavailable'。
+    // 被拒絕的寫入一個位元組都不寫。回呼在一次 patch 裡最多執行一次：
+    // 交易沒有成功提交時，降級並把同一份結果放進記憶體，不會再跑一次回呼。
     async patch(fn) {
       if (readOnly) return { ok: false, status: 'readonly', reason: 'session' };
+      if (typeof fn !== 'function') return { ok: false, status: 'rejected', reason: 'patch needs a function' };
       await S();
-      if (backend === 'readonly') return { ok: false, status: 'readonly', reason: 'storage', notice: STORAGE_NOTICE };
-      const attempt = () => store.update((raw) => {
-        if (raw != null) lastRaw = raw;
-        const base = pick(raw);
-        if (base.status === 'unusable' || base.status === 'readonly') return { result: { ok: false, status: base.status, reason: base.reason } };
-        const before = base.doc || createDefault(floor, handle || playerId());
-        const doc = clone(before);
-        doc.key_items = Array.isArray(doc.key_items) ? doc.key_items : [];
-        doc.save_meta = isObj(doc.save_meta) ? doc.save_meta : {};
-        const removed = [];
-        let value;
-        try {
-          value = fn(makeWriter(doc, me, floor, removed));
-          if (typeof value?.then === 'function') throw new TypeError('patch callback must be synchronous (IndexedDB transaction)');
-          const bad = checkInvariants({ ...before, key_items: before.key_items || [] }, doc, me, removed);
-          if (bad.length) throw new Error(`save guard: ${bad.join(', ')}`);
-          const errors = validate(doc);
-          if (errors.length) throw new Error(`save invalid: ${errors.join(', ')}`);
-        } catch (e) {
-          return { result: { ok: false, status: 'rejected', reason: String(e?.message ?? e) } };
-        }
-        doc.saved_at_iso = new Date().toISOString();
-        doc.save_meta.rev = (doc.save_meta.rev ?? 0) + 1;
-        doc.save_meta.written_by = me;
-        // 版本字串只升不降：讀到 1.3 就保留 1.3
-        if (Number(doc.schema_version.split('.')[1]) < Number(WRITE_VERSION.split('.')[1])) doc.schema_version = WRITE_VERSION;
-        const text = JSON.stringify(doc);
-        return { puts: [[SLOT, text]], result: { ok: true, status: 'ok', value, doc, text, created: !base.doc } };
-      });
+      if (backend === 'readonly') return RO();
+      let ran = null;
+      const body = writeBody(fn);
+      const run = (raw) => { const out = body(raw); ran = { raw, result: out.result }; return out; };
       let result;
       try {
-        result = await attempt();
+        result = await store.update(run);
       } catch (e) {
-        if (issue) throw e; // 記憶體後端不會出錯；真的出錯就是程式問題
+        if (issue) return UNAVAILABLE(errText(e)); // 記憶體後端不會出錯；真的出錯也不丟例外
+        if (ran) note(ran.raw); // 回呼讀到的是正式主檔的內容，可以當基準
         degrade(e);
-        if (backend === 'readonly') return { ok: false, status: 'readonly', reason: 'storage', notice: STORAGE_NOTICE };
-        result = await attempt();
+        if (backend === 'readonly') return RO();
+        if (ran) {
+          result = ran.result;
+          if (result.ok) await store.update(() => ({ puts: [[SLOT, result.text]] }));
+        } else {
+          result = await store.update(run); // 回呼還沒跑過
+        }
       }
       if (result.ok) {
-        lastRaw = result.text;
-        if (issue) result.persistent = false;
+        note(result.text);
+        result.persistent = !issue;
+        result.backend = backend;
         mirrorOut(result.text);
-        bc?.postMessage({ rev: result.doc.save_meta.rev, by: me });
+        announce({ rev: result.doc.save_meta.rev, by: me });
         // 第一次成功寫入後，請瀏覽器不要在空間不足時自動清掉（被拒絕也照常玩，不提示）
-        if (!askedPersist && typeof storage?.persist === 'function') {
+        if (!issue && !askedPersist && typeof storage?.persist === 'function') {
           askedPersist = true;
           try { Promise.resolve(storage.persist()).catch(() => {}); } catch { /* 不支援就算了 */ }
         }
@@ -470,42 +593,65 @@ export function openSave({ floor, adapter, legacy = globalThis.localStorage, rea
       }
       return result;
     },
-    // 玩家明確選擇「放棄損壞的存檔、重新開始」或「匯入 .sao.json」時才用；舊內容留在隔離區
+    // 玩家明確選擇「放棄損壞的存檔、重新開始」或「匯入 .sao.json」時才用。
+    // 舊主檔（以及還沒匯入、即將被鏡像蓋掉的舊鍵原文）和新內容在同一個交易裡存進隔離區；交易失敗就什麼都不改，回報失敗。
     async replace(rawOrNull, { confirmed } = {}) {
-      if (readOnly || confirmed !== true) return { ok: false, reason: 'needs player confirmation' };
+      if (readOnly) return { ok: false, status: 'readonly', reason: 'session' };
+      if (confirmed !== true) return { ok: false, status: 'rejected', reason: 'needs player confirmation' };
       await S();
-      if (backend === 'readonly') return { ok: false, status: 'readonly', reason: 'storage', notice: STORAGE_NOTICE };
-      const next = rawOrNull == null ? createDefault(floor, handle || playerId()) : inspect(rawOrNull);
-      const doc = rawOrNull == null ? next : next.doc;
-      if (rawOrNull != null && next.status !== 'ok') return { ok: false, reason: next.reason };
+      if (backend === 'readonly') return RO();
+      let doc;
+      if (rawOrNull == null) doc = createDefault(floor, handle || playerId());
+      else {
+        const next = inspect(rawOrNull);
+        if (next.status !== 'ok') return { ok: false, status: next.status === 'readonly' ? 'readonly' : 'unusable', reason: next.reason };
+        doc = next.doc;
+      }
       doc.saved_at_iso = new Date().toISOString();
       const text = JSON.stringify(doc);
-      const r = await store.update((raw) => {
-        const puts = [[SLOT, text]];
-        if (raw != null) puts.push([`quarantine-${Date.now()}`, raw]);
-        return { puts, result: { ok: true, quarantined: raw != null } };
-      });
-      lastRaw = text;
-      mirrorOut(text);
-      bc?.postMessage({ rev: doc.save_meta?.rev ?? 0, by: me, replaced: true });
+      const wasIssue = !!issue;
+      let r;
+      try {
+        r = await store.update((raw) => {
+          note(raw);
+          const ts = Date.now();
+          const puts = [[SLOT, text]];
+          if (raw != null) puts.push([`quarantine-${ts}`, raw]);
+          else if (!issue && legacy && mirror) {
+            const lr = legacyRaw();
+            if (lr != null) puts.push([`quarantine-legacy-${ts}`, lr]);
+          }
+          return { puts, result: { ok: true, status: 'ok', quarantined: puts.length > 1 } };
+        });
+      } catch (e) {
+        if (!wasIssue) degrade(e);
+        return { ...UNAVAILABLE(), backend };
+      }
+      note(text);
+      r.persistent = !issue;
+      r.backend = backend;
+      if (issue) mirrorOK = false; // 臨時匯入的內容不推到舊鍵
+      else mirrorOut(text);
+      announce({ rev: doc.save_meta?.rev ?? 0, by: me, replaced: true });
       return r;
     },
-    async exportJSON() { return (await S()).read(); },
-    // 備份提醒用：上次匯出時的 rev 和時間；要不要提醒、何時提醒由各層決定（RFC §2.7）
+    // 目前的主檔原文（降級時是記憶體裡的內容）；沒有內容回 null
+    async exportJSON() { return readMain(); },
+    // 備份提醒用：上次匯出時的 rev、時間，以及現在的內容是不是匯出的那一份；要不要提醒、何時提醒由各層決定（RFC §2.7）
     async backupStatus() {
-      const st = await S();
-      const [raw, last] = await Promise.all([st.read(), st.read(EXPORT_KEY)]);
+      const raw = await readMain();
+      const last = await readMain(EXPORT_KEY);
       const r = inspect(raw);
       const rev = r.doc?.save_meta?.rev ?? 0;
       let exp = null;
       try { exp = last ? JSON.parse(last) : null; } catch { exp = null; }
-      return { rev, exported_rev: exp?.rev ?? null, exported_at: exp?.at ?? null, changed_since_export: r.status === 'ok' && rev !== (exp?.rev ?? null) };
+      const same = raw != null && isObj(exp) && (exp.digest ? exp.digest === digest(raw) : false);
+      return { rev, exported_rev: exp?.rev ?? null, exported_at: exp?.at ?? null, changed_since_export: r.status === 'ok' && !same, persistent: !issue };
     },
-    // 下載 .sao.json 備份；匯入走 replace(text, { confirmed: true })
+    // 下載 .sao.json 備份；匯入走 importFile
     async exportFile({ filename, document = globalThis.document, URL: U = globalThis.URL, Blob: B = globalThis.Blob } = {}) {
-      const st = await S();
-      const raw = await st.read();
-      if (raw == null) return { ok: false, reason: 'empty' };
+      const raw = await readMain();
+      if (raw == null) return { ok: false, status: issue ? 'unavailable' : 'empty', reason: 'empty' };
       const name = filename || `aincrad-save-${new Date().toISOString().slice(0, 10)}.sao.json`;
       const url = U.createObjectURL(new B([raw], { type: 'application/json' }));
       const a = document.createElement('a');
@@ -514,19 +660,27 @@ export function openSave({ floor, adapter, legacy = globalThis.localStorage, rea
       setTimeout(() => U.revokeObjectURL(url), 0);
       const rev = inspect(raw).doc?.save_meta?.rev ?? 0;
       // 只記在旁邊的鍵，不改存檔本身
-      if (!readOnly) try { await st.update(() => ({ puts: [[EXPORT_KEY, JSON.stringify({ rev, at: new Date().toISOString() })]] }), EXPORT_KEY); } catch { /* 記不到也不影響下載 */ }
-      return { ok: true, filename: name, bytes: raw.length };
+      if (!readOnly) try { await store.update(() => ({ puts: [[EXPORT_KEY, JSON.stringify({ rev, at: new Date().toISOString(), digest: digest(raw) })]] }), EXPORT_KEY); } catch { /* 記不到也不影響下載 */ }
+      return { ok: true, filename: name, bytes: raw.length, persistent: !issue };
     },
     // 匯入 .sao.json（<input type=file> 的 File 或 Blob）。先讓玩家確認，舊存檔會留在隔離區
     async importFile(file, { confirmed } = {}) {
-      if (confirmed !== true) return { ok: false, reason: 'needs player confirmation' };
-      if (!file || typeof file.text !== 'function') return { ok: false, reason: 'not a file' };
-      if (file.size > MAX_IMPORT_BYTES) return { ok: false, reason: 'too large' };
-      return api.replace(await file.text(), { confirmed: true });
+      if (confirmed !== true) return { ok: false, status: 'rejected', reason: 'needs player confirmation' };
+      if (!file || typeof file.text !== 'function') return { ok: false, status: 'rejected', reason: 'not a file' };
+      if (file.size > MAX_IMPORT_BYTES) return { ok: false, status: 'rejected', reason: 'too large' };
+      let text;
+      try { text = await file.text(); } catch (e) { return { ok: false, status: 'rejected', reason: errText(e) }; }
+      return api.replace(text, { confirmed: true });
     },
-    onChange(cb) { if (!bc) return () => {}; const c = bc; const h = (e) => cb(e.data); c.addEventListener('message', h); return () => c.removeEventListener('message', h); },
+    // 自己傳 channel 進來時，卸載前請先呼叫這裡回傳的取消函式
+    onChange(cb) {
+      if (!bc) return () => {};
+      const c = bc; const h = (e) => cb(e.data);
+      c.addEventListener('message', h);
+      return () => c.removeEventListener('message', h);
+    },
     // 樓層卸載時呼叫：關掉本模組自己開的 BroadcastChannel（樓層自己傳進來的 channel 不動）
-    close() { if (ownChannel) bc?.close(); bc = null; },
+    close() { if (ownChannel) try { bc?.close(); } catch { /* 已關閉 */ } bc = null; },
   };
   return api;
 }
