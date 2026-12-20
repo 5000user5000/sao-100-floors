@@ -1,25 +1,36 @@
-// second-city.js — 第二城（東北沿岸山城，255,-205）：梯田台地＋盤山之字路＋40 棟白牆鈷藍建築
-// 維護者拍板擴可走世界：主城外環 NE 出口沿盤山路可走至第二城，出生點傳送門雙向直達。
-// 高度分層：港區低（y≈3）→ 住宅坡地中（y≈12–20）→ 瞭望塔高（y≈28）。
-// 全部 InstancedMesh／合併幾何，新增 draw calls 約 14；碰撞為座標式 OBB（index 讀 CITY2_COLLIDERS）。
+// second-city.js — Lectio 萊克西奧（原作主城，東北海岸山城 255,-205）：山體起伏＋海岸灣岬＋城市嵌進山坡＋40 棟錯落白牆建築
+// uyu 定：此城即 Lectio 原作主城。核心功能：傳送門廣場、旅店、市集、港口勞務。
+// 維護者拍板擴可走世界：鬥技場外環 NE 出口沿盤山路可走至 Lectio，出生點傳送門雙向直達。
+// 高度分層（總高差 48m）：港區 y3.5 → 住宅嵌坡台面 y11.5/19.5/27.5/35.5/43.5/51.5（每階 8m）→ 瞭望塔基座 y55（塔頂最高）。
+// 2026-12-20 山城化：等高線台面只是嵌坡的切台，台面之間是陡坡/高擋土牆；台面外山體有山脊與沖溝起伏、
+// 北側背山隆起、東西側翼抬升，海岸線以灣岬調制橢圓收邊（海灣＋岬角＋海崖），不是平地擺台地。
+// 房屋沿等高線弧錯落（不排格）、大小高低變化、藍圓頂/紅坡頂/平頂混、基礎裙牆向下嵌坡。
+// 全部 InstancedMesh／合併幾何；碰撞為座標式 OBB（index 讀 CITY2_COLLIDERS）。
 // 不改賭場／抗火／Boss 數值。
 
-export const SECOND_CITY = { center: [255, -205], rx: 92, rz: 76 };
+export const LECTIO = { name: 'Lectio', name_zh: '萊克西奧', role_zh: '原作主城' };
+export const SECOND_CITY = { center: [255, -205], rx: 92, rz: 76 }; // 內部代號（檔名/識別字沿用，玩家可見名稱一律 Lectio）
 export const CITY2_PORTAL = { x: 262, z: -148, landing: [252, -140] }; // 山城傳送門（港區入口廣場東側）
 export const MAIN_PORT = { x: -16, z: 74, boat: [-16, 84], landing: [-10, 62] };   // 主城南岸港口（出生棧道西側）
-export const CITY2_PORT = { x: 308, z: -150, boat: [320, -142], landing: [302, -154] }; // 第二城山腳港口（東南沿岸）
+export const CITY2_PORT = { x: 308, z: -150, boat: [320, -142], landing: [302, -154] }; // Lectio 山腳港口（東南沿岸）
 export const MAIN_PORTAL = { x: 6.5, z: 58, landing: [-3.5, 58] };     // 主城傳送門（出生點東側，不擋出生朝向）
 
 // 盤山之字路：主城外環 NE（r113）→ 港區 → 住宅坡地 → 瞭望塔，[x, z, 路面 y]
+export const CITY2_PORTAL_Y = 14; // 傳送門高台（港區上方第一切台）
 export const CITY2_ROAD = [
-  [80, -80, 0], [122, -104, 2], [158, -84, 4], [188, -124, 6], [222, -104, 8],
-  [248, -142, 10], [210, -158, 13], [196, -182, 16], [210, -206, 19],
-  [196, -230, 22], [228, -248, 24], [255, -250, 26],
+  [80, -80, 0], [122, -104, 2], [158, -84, 5], [188, -124, 9], [222, -104, 12],
+  [248, -142, 14], [210, -158, 22], [196, -182, 30], [210, -206, 38],
+  [196, -230, 46], [228, -248, 52], [255, -250, 54],
 ];
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const smoothstep = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
+// 確定性種子 RNG（同 seed 同城，新增內容不漂移既有排布的原則沿用）
+function mulberry(seed) {
+  let s = seed >>> 0;
+  return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
 
 export function city2RoadInfo(x, z) {
   let best = { d: Infinity, y: 0 };
@@ -33,41 +44,154 @@ export function city2RoadInfo(x, z) {
   return best;
 }
 
-// 40 棟建築：港區 8（低）＋住宅三排 27（中）＋上坡 5（高）；確定性排布，避盤山路（audit 驗）
+// ── 梯田等高線 ──────────────────────────────────────────────────────────────
+// 等高線座標 t = -z + curve(x)：curve 讓台地邊緣呈海灣弧形，房屋/擋土牆/巷道共用同一函式。
+export const CITY2_CURVE = (x) => 14 * Math.sin((x - 255) / 48) + 6 * Math.sin((x - 255) / 23 + 1.3);
+const curveDeriv = (x) => (14 / 48) * Math.cos((x - 255) / 48) + (6 / 23) * Math.cos((x - 255) / 23 + 1.3);
+const contourT = (x, z) => -z + CITY2_CURVE(x);
+const contourZ = (x, t) => CITY2_CURVE(x) - t;
+// 台面（t 中心→高度）與擋土牆邊界（t→下層高度）：台面平坦、邊界 4m 內陡升 3.5m
+export const CITY2_TERRACE_STEP = 8; // 每階高差 8m，港區→上城總高差 48m
+export const CITY2_TERRACES = [
+  { t: 150, y: 3.5, tier: 'harbour' }, { t: 166, y: 11.5, tier: 'residential' },
+  { t: 182, y: 19.5, tier: 'residential' }, { t: 198, y: 27.5, tier: 'residential' },
+  { t: 214, y: 35.5, tier: 'residential' }, { t: 230, y: 43.5, tier: 'upper' },
+  { t: 244, y: 51.5, tier: 'upper' },
+];
+const RISERS = [158, 174, 190, 206, 222, 237]; // 擋土牆/陡坡等高線 t
+function terraceLevel(t) {
+  let h = 3.5;
+  for (const b of RISERS) h += CITY2_TERRACE_STEP * smoothstep(b - 2.2, b + 2.2, t);
+  return h;
+}
+export const CITY2_LANE_TS = [154.8, 170.8, 186.8, 202.8, 218.8, 234.8]; // 等高線巷（嵌坡切台邊緣步道）
+// 山體起伏：沿坡向的山脊/沖溝（相位隨 t 扭轉，脊線不直）、北側背山、東西側翼。
+// 只作用在切台之外；房屋/巷道/市集切台由 padTarget 壓平，城市是嵌進山坡而非山坡遷就城市。
+function mountainRelief(x, z) {
+  const t = contourT(x, z);
+  const inland = clamp01((t - 140) / 100);
+  const ridge = Math.sin((x - 255) / 17 + Math.sin(t / 38) * 1.15) * .62
+    + Math.sin((x - 255) / 7.3 - t / 55 + 1.2) * .38;
+  const gully = -Math.pow(Math.max(0, Math.sin((x - 255) / 27 + 2.1 + Math.sin(t / 60))), 3) * 3.2 * inland;
+  const backMountain = smoothstep(242, 268, t) * 13 - smoothstep(272, 294, t) * 9;
+  const flanks = Math.pow(Math.abs(x - 255) / 88, 2) * 11 * inland;
+  return ridge * (1.4 + inland * 6.4) + gully + backMountain + flanks;
+}
+const ellipseE = (x, z) => Math.hypot((x - SECOND_CITY.center[0]) / SECOND_CITY.rx, (z - SECOND_CITY.center[1]) / SECOND_CITY.rz);
+
+// 放射階梯巷 x 位置（天階 254 另計）：房屋與擋土牆在巷口留缺口
+const ALLEY_X = [238, 270, 296];
+const nearAlley = (x, z, pad = 0) =>
+  (z < -146 && z > -238 && ALLEY_X.some((ax) => Math.abs(x - ax) < 3.4 + pad)) ||
+  (z < -148 && z > -216 && Math.abs(x - 254) < 3.6 + pad);
+
+// ── 40 棟建築：沿等高線弧錯落 ──────────────────────────────────────────────
+// 每台面沿弧取位、間距不均、留巷口；大小/高低/屋頂型式逐棟變化，朝向沿等高線法線（面海）。
+export const CITY2_STALLS = Array.from({ length: 8 }, (_, i) => {
+  const x = 276 + i * 4.4;
+  return { x, z: contourZ(x, 170.8), y: 11.5 }; // 市集街：第一住宅台面等高線巷（俯瞰港區）
+});
 function buildBuildingList() {
-  const list = [];
-  const rows = [
-    { tier: 'harbour', z: -162, xs: [224, 236, 248, 260, 272, 284, 296, 308, 318], y: 3 },
-    { tier: 'residential', z: -188, xs: [222, 235, 248, 261, 274, 287, 300, 312], y: 12 },
-    { tier: 'residential', z: -206, xs: [224, 237, 250, 263, 276, 289, 302, 314], y: 16 },
-    { tier: 'residential', z: -224, xs: [222, 235, 248, 261, 274, 287, 300, 312], y: 20 },
-    { tier: 'upper', z: -240, xs: [224, 238, 272, 286, 300, 312, 318], y: 24 },
+  const rng = mulberry(20261220);
+  const plan = [ // [台面索引, 棟數, x 範圍]
+    [0, 2, 212, 284], [1, 7, 206, 322], [2, 8, 206, 324], [3, 9, 204, 328],
+    [4, 8, 210, 322], [5, 4, 224, 308], [6, 2, 228, 284],
   ];
-  let i = 0;
-  for (const row of rows) for (const x of row.xs) {
-    const s = 0.85 + ((i * 37) % 10) / 28; // 確定性尺度變化
-    list.push({
-      x, z: row.z + ((i * 13) % 5) - 2, y: row.y, tier: row.tier,
-      w: 7.5 * s, d: 6.5 * s, h: (row.tier === 'harbour' ? 5.2 : 6.4) * s,
-      ry: ((i * 29) % 7 - 3) * 0.045, dome: i % 3 !== 2,
-    });
-    i++;
+  const roofCycle = ['flat', 'flat', 'hip', 'flat', 'flat', 'hip', 'flat', 'dome']; // 平頂為主、橙坡頂次之、藍圓頂地標配給 1/8
+  const list = [];
+  let ri = Math.floor(rng() * roofCycle.length);
+  for (const [ti, count, x0, x1] of plan) {
+    const { t, y, tier } = CITY2_TERRACES[ti];
+    const cands = [];
+    for (let x = x0; x <= x1; x += 1.5) {
+      const w = tier === 'harbour' ? 5.6 + rng() * 2.2 : 5.8 + rng() * 4.4;
+      const d = 5 + rng() * 2.6, z = contourZ(x, t) + (rng() - .5) * 2.2;
+      if (ellipseE(x, z) > .92) continue;
+      if (city2RoadInfo(x, z).d < Math.hypot(w, d) / 2 + 1.9) continue;
+      if (Math.hypot(x - 248, z + 142) < 13.5) continue;
+      if (Math.hypot(x - CITY2_PORTAL.x, z - CITY2_PORTAL.z) < 11) continue;
+      if (Math.hypot(x - CITY2_PORT.landing[0], z - CITY2_PORT.landing[1]) < 9.5) continue;
+      if (Math.hypot(x - 255, z + 254) < 13) continue;
+      if (CITY2_STALLS.some((s2) => Math.hypot(x - s2.x, z - s2.z) < 4.6)) continue;
+      if (nearAlley(x, z, w / 2 - 1.6)) continue;
+      cands.push({ x, z, w, d, score: rng() - Math.abs(x - 262) / 230 }); // 密度中心密、邊緣疏
+    }
+    if (cands.length < count * 3) for (let x = x0; x <= x1; x += 1.5) { // 放寬池：小屋補滿
+      const w = 5.2 + rng() * 1.6, d = 4.8 + rng() * 1.6, z = contourZ(x, t) + (rng() - .5) * 2.2;
+      if (ellipseE(x, z) > .94) continue;
+      if (city2RoadInfo(x, z).d < Math.hypot(w, d) / 2 + 1.7) continue;
+      if (Math.hypot(x - 248, z + 142) < 13) continue;
+      if (Math.hypot(x - CITY2_PORTAL.x, z - CITY2_PORTAL.z) < 10.5) continue;
+      if (Math.hypot(x - CITY2_PORT.landing[0], z - CITY2_PORT.landing[1]) < 9) continue;
+      if (nearAlley(x, z, w / 2 - 1.8)) continue;
+      cands.push({ x, z, w, d, score: rng() * .5 - Math.abs(x - 262) / 230 });
+    }
+    cands.sort((a, b) => b.score - a.score);
+    const placed = [];
+    for (const gap of [10.6, 9.6, 8.8, 8.0, 7.4, 6.9]) {
+      for (const c of cands) {
+        if (placed.length >= count) break;
+        if (placed.some((b) => Math.abs(c.x - b.x) < gap)) continue;
+        if (list.some((b) => Math.hypot(c.x - b.x, c.z - b.z) < (c.w + b.w) / 2 + 1.2)) continue;
+        placed.push(c);
+      }
+      if (placed.length >= count) break;
+    }
+    placed.sort((a, b) => a.x - b.x);
+    for (const c of placed) {
+      const tall = rng() < .18;
+      const roof = roofCycle[ri++ % roofCycle.length];
+      list.push({
+        x: c.x, z: c.z, y, tier, w: c.w, d: c.d, roof,
+        h: tier === 'harbour' ? 4.2 + rng() * 2.4 : tall ? 7.6 + rng() * 1.6 : 4.4 + rng() * 3.4,
+        ry: -Math.atan(curveDeriv(c.x)) + (rng() - .5) * .09,
+        roofH: roof === 'dome' ? 1.5 + rng() * 1.1 : roof === 'hip' ? 1.7 + rng() * 1.2 : .32,
+        tint: rng(), shutter: Math.floor(rng() * 4), annex: rng() < .42,
+        doorSide: (rng() - .5) * .5,
+      });
+    }
   }
   return list;
 }
+const CITY2_LOOKOUT_POS = [255, -254];
 export const CITY2_BUILDINGS = buildBuildingList();
-export const CITY2_STALLS = Array.from({ length: 8 }, (_, i) => ({ x: 270 + i * 4.6, z: -154.5, y: 4.5 })); // 廣場→碼頭主軸市集小攤
+export const CITY2_LOOKOUT = { x: 255, z: -254, y: 55, r: 4.2 }; // 基座最高，塔頂約 y72 為全城最高
+// ── Lectio 主城核心功能錨點 ──
+export const LECTIO_PORTAL_PLAZA = { x: CITY2_PORTAL.x, z: CITY2_PORTAL.z, y: 14 };
+export const LECTIO_MARKET = { x: CITY2_STALLS.reduce((a, t) => a + t.x, 0) / CITY2_STALLS.length,
+  z: CITY2_STALLS.reduce((a, t) => a + t.z, 0) / CITY2_STALLS.length, y: 11.5 };
+export const LECTIO_LABOUR = { x: 296, z: -152, y: 3.5 }; // 港區貨箱旁搬貨勞務點
+const _innBuilding = CITY2_BUILDINGS
+  .filter((b) => b.y === 11.5 || b.y === 19.5)
+  .sort((a, b) => Math.hypot(a.x - CITY2_PORTAL.landing[0], a.z - CITY2_PORTAL.landing[1])
+    - Math.hypot(b.x - CITY2_PORTAL.landing[0], b.z - CITY2_PORTAL.landing[1]))[0];
+_innBuilding.roof = 'dome'; _innBuilding.h = Math.max(_innBuilding.h, 7.4); // 旅店藍圓頂地標
+export const LECTIO_INN = { x: _innBuilding.x, z: _innBuilding.z, y: _innBuilding.y,
+  doorX: _innBuilding.x + Math.sin(_innBuilding.ry) * (_innBuilding.d / 2 + 2.2),
+  doorZ: _innBuilding.z + Math.cos(_innBuilding.ry) * (_innBuilding.d / 2 + 2.2),
+  ry: _innBuilding.ry, building: _innBuilding };
 export const CITY2_COLLIDERS = [...CITY2_BUILDINGS.map((b) => ({ x: b.x, z: b.z, hw: b.w / 2 + .35, hd: b.d / 2 + .35, ry: b.ry })),
   ...CITY2_STALLS.map((t) => ({ x: t.x, z: t.z, hw: 1.5, hd: 1.1, ry: 0 }))];
-export const CITY2_LOOKOUT = { x: 255, z: -254, y: 28, r: 4.2 };
+
 // 階梯路線資料先行（與 Three 解耦）：只借資料先行機制，不複製任何 layout 座標/名稱/常數；
-// 第二城座標（255,-205）與階梯建模皆為本層自有（原作道路為貼地色帶，階梯為自加）。
+// Lectio 座標（255,-205）與階梯建模皆為本層自有（原作道路為貼地色帶，階梯為自加）。
 export const CITY2_SEED = 'f007-city2-20261219';
 export const CITY2_STAIRS = [
-  { id: 'sky-stair', name_zh: '天階', from: [254, -154, 4.5], to: [254, -196, 16], width: 3.2, stepH: 0.2 },
-  { id: 'contour-lane-1', name_zh: '等高線巷一', from: [228, -178, 9], to: [292, -178, 9], width: 2.4, stepH: 0.2 },
-  { id: 'contour-lane-2', name_zh: '等高線巷二', from: [230, -196, 14], to: [294, -196, 14], width: 2.4, stepH: 0.2 },
-  { id: 'contour-lane-3', name_zh: '等高線巷三', from: [232, -214, 18], to: [292, -214, 18], width: 2.4, stepH: 0.2 },
+  { id: 'sky-stair', name_zh: '天階', from: [254, -154, 11.5], to: [254, -212, 35.5], width: 3.2, stepH: 0.2 },
+  // 放射階梯巷：逐台面分段（每段跨一面擋土牆，台階面與台面高度對齊）
+  ...ALLEY_X.flatMap((ax, ai) => {
+    const segs = [];
+    const top = ax === 296 ? 3 : 5; // 東巷只上到第三台面（港區側）
+    for (let i = 0; i < top; i++) {
+      const a = CITY2_TERRACES[i], b = CITY2_TERRACES[i + 1];
+      segs.push({
+        id: `alley-${ax}-${i + 1}`, name_zh: `階梯巷${'一二三'[ai]}段${i + 1}`,
+        from: [ax, +contourZ(ax, a.t).toFixed(2), a.y], to: [ax, +contourZ(ax, b.t).toFixed(2), b.y],
+        width: 2.6, stepH: 0.2,
+      });
+    }
+    return segs;
+  }),
 ];
 export function city2LayoutData() {
   return { seed: CITY2_SEED, center: SECOND_CITY.center, road: CITY2_ROAD,
@@ -90,49 +214,85 @@ export function city2StairInfo(x, z) {
   return best;
 }
 
+// 切台壓平目標：房屋台面/等高線巷/市集/風車台。回傳 {y, w} w=壓平權重（邊緣漸入山坡）。
+function padTarget(x, z) {
+  let best = null;
+  const consider = (d, r, y) => {
+    if (d > r + 5) return;
+    const w = 1 - smoothstep(r, r + 5, d);
+    if (!best || w > best.w) best = { y, w };
+  };
+  consider(Math.hypot(x - 236, z + 240), 6.5, 50); // 風車台（盤山路山脊肩部，優先於鄰屋台面）
+  consider(Math.hypot(x - 305, z + 152), 21, 3.5); // 港區盆地：碼頭/貨箱/渡船落點貼水，不被東側山坡埋掉
+  for (const b of CITY2_BUILDINGS) consider(Math.hypot(x - b.x, z - b.z), Math.max(b.w, b.d) * .72, b.y);
+  for (const st of CITY2_STALLS) consider(Math.hypot(x - st.x, z - st.z), 3.2, st.y);
+  const t = contourT(x, z);
+  for (const lt of CITY2_LANE_TS) {
+    const d = Math.abs(t - lt);
+    if (d < 7 && ellipseE(x, z) < .98) {
+      const w = (1 - smoothstep(2.2, 7, d)) * .92;
+      if (!best || w > best.w) best = { y: terraceLevel(lt), w };
+    }
+  }
+  return best;
+}
+
 function baseHeight(x, z) {
-  // 山坡：南低北高＋橢圓收邊入海；梯田量化（2.8m 台階部分混合）
-  const e = Math.hypot((x - SECOND_CITY.center[0]) / SECOND_CITY.rx, (z - SECOND_CITY.center[1]) / SECOND_CITY.rz);
-  const edge = 1 - smoothstep(0.78, 1.18, e);
-  let h = clamp01((-148 - z) / 104) * 30 * edge - 2.2 * (1 - edge);
-  const step = Math.round(h / 2.8) * 2.8;
-  h = lerp(h, step, 0.62 * edge);
-  return h;
+  // 海岸山體：等高線切台高度 + 山脊/沖溝/背山/側翼起伏；海岸線灣岬調制，海崖陡收邊入海。
+  const theta = Math.atan2((z - SECOND_CITY.center[1]) / SECOND_CITY.rz, (x - SECOND_CITY.center[0]) / SECOND_CITY.rx);
+  const coastMod = 1 + .055 * Math.sin(theta * 5 + 1.7) + .035 * Math.sin(theta * 9 - .6);
+  const e = ellipseE(x, z) / coastMod;
+  const edge = 1 - smoothstep(0.98, 1.13, e);
+  let mountain = terraceLevel(contourT(x, z)) + mountainRelief(x, z);
+  if (mountain > 57) mountain = 57 + (mountain - 57) * .25; // 背山軟上限：瞭望塔（基座55/塔頂72）仍為最高地標
+  const pad = edge > 0 ? padTarget(x, z) : null;
+  if (pad) mountain = lerp(mountain, pad.y, pad.w);
+  return lerp(-2.4, mountain, edge);
 }
 
 export function secondCityHeightAt(x, z) {
   let h = baseHeight(x, z);
-  // 盤山路走廊：路基隆起連主城，路面壓平
+  // 盤山路走廊：路基隆起連主城，路面壓平（邊坡陡收，不埋鄰屋）
   const road = city2RoadInfo(x, z);
-  if (road.d < 34) {
-    const ridge = road.y - 0.35 - Math.max(0, road.d - 5) * 0.5;
+  if (road.d < 42) {
+    // 盤山路沿西側山脊切出：路基是寬山脊而非窄堤，之字彎外側陡落、內側切坡
+    const ridge = road.y - 0.35 - Math.max(0, road.d - 4) * 0.48;
     h = Math.max(h, ridge);
     h = lerp(h, road.y, 1 - smoothstep(2.6, 6.5, road.d));
-  }
-  // 建築台地壓平（貼坡基座）
-  for (const b of CITY2_BUILDINGS) {
-    const d = Math.hypot(x - b.x, z - b.z);
-    if (d < 9) h = lerp(h, b.y, 1 - smoothstep(5.5, 9, d));
   }
   const ld = Math.hypot(x - CITY2_LOOKOUT.x, z - CITY2_LOOKOUT.z);
   if (ld < 11) h = lerp(h, CITY2_LOOKOUT.y, 1 - smoothstep(6, 11, ld));
   const pd = Math.hypot(x - CITY2_PORTAL.x, z - CITY2_PORTAL.z);
-  if (pd < 10) h = lerp(h, 10, 1 - smoothstep(5, 10, pd)); // 傳送門廣場與港區路面同高
+  if (pd < 9) h = lerp(h, CITY2_PORTAL_Y, 1 - smoothstep(4.5, 9, pd)); // 傳送門石台廣場（高台，擋土牆圍邊）
   const stair = city2StairInfo(x, z);
   if (stair) h = stair.y; // 可走高度按階梯函式：不懸空不穿階
   return h;
 }
 
 export function inSecondCityWalkable(x, z) {
-  const e = Math.hypot((x - SECOND_CITY.center[0]) / SECOND_CITY.rx, (z - SECOND_CITY.center[1]) / SECOND_CITY.rz);
-  if (e < 0.98) return true;
+  if (ellipseE(x, z) < 0.98) return true;
   return city2RoadInfo(x, z).d < 13; // 盤山路走廊
+}
+
+// ── paper() 材質工廠（Townplace 紙雕：3 階 toon、陰影面偏冷、flat shading）──
+let _toonMap = null;
+function paper(THREE, color, opts = {}) {
+  if (!_toonMap) {
+    _toonMap = new THREE.DataTexture(new Uint8Array([
+      77, 94, 138, 255, 171, 176, 184, 255, 255, 252, 242, 255,
+    ]), 3, 1, THREE.RGBAFormat);
+    _toonMap.minFilter = _toonMap.magFilter = THREE.NearestFilter;
+    _toonMap.needsUpdate = true;
+  }
+  const m = new THREE.MeshToonMaterial({ color, gradientMap: _toonMap, ...opts });
+  m.flatShading = true;
+  return m;
 }
 
 export function buildPortal(THREE, x, y, z, ry = 0) {
   const g = new THREE.Group(); g.name = 'city-portal'; g.position.set(x, y, z); g.rotation.y = ry;
-  const stone = new THREE.MeshStandardMaterial({ color: 0xe8dfc8, roughness: .85 });
-  const cobalt = new THREE.MeshStandardMaterial({ color: 0x2456a6, roughness: .4, metalness: .1 });
+  const stone = paper(THREE, 0xe8dfc8);
+  const cobalt = paper(THREE, 0x2456a6);
   for (const s of [-1, 1]) {
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(.7, 4.6, .7), stone);
     pillar.position.set(s * 1.9, 2.3, 0); pillar.castShadow = true; g.add(pillar);
@@ -153,22 +313,19 @@ export function buildPortal(THREE, x, y, z, ry = 0) {
 
 export function buildFerryBoat(THREE, x, y, z, ry = 0) {
   const g = new THREE.Group(); g.name = 'ferry-boat'; g.position.set(x, y, z); g.rotation.y = ry;
-  const hullMat = new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: .9 });
+  const hullMat = paper(THREE, 0x7a5230);
   const hull = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 1.2, 11, 8), hullMat);
   hull.rotation.x = Math.PI / 2; hull.scale.set(1, 1, .55); hull.position.y = .8; hull.castShadow = true; g.add(hull);
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(3.6, .35, 9.4),
-    new THREE.MeshStandardMaterial({ color: 0xc9a86a, roughness: .95 }));
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(3.6, .35, 9.4), paper(THREE, 0xc9a86a));
   deck.position.y = 1.75; g.add(deck);
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.9, 3.4),
-    new THREE.MeshStandardMaterial({ color: 0xebe7df, roughness: .85 }));
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.9, 3.4), paper(THREE, 0xebe7df));
   cabin.position.set(0, 2.85, -1.6); cabin.castShadow = true; g.add(cabin);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.3, 1.3, 4),
-    new THREE.MeshStandardMaterial({ color: 0x2456a6, roughness: .5 }));
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.3, 1.3, 4), paper(THREE, 0x2456a6));
   roof.position.set(0, 4.45, -1.6); roof.rotation.y = Math.PI / 4; g.add(roof);
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(.09, .12, 7.5, 6), hullMat);
   mast.position.set(0, 5.4, 1.8); g.add(mast);
   const sail = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 4.6),
-    new THREE.MeshStandardMaterial({ color: 0xf7f1de, roughness: .9, side: THREE.DoubleSide }));
+    paper(THREE, 0xf7f1de, { side: THREE.DoubleSide }));
   sail.position.set(0, 5.6, 1.72); g.add(sail);
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(.3, 8, 6),
     new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc46b, emissiveIntensity: 1.2 }));
@@ -177,221 +334,434 @@ export function buildFerryBoat(THREE, x, y, z, ry = 0) {
 }
 
 export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null, scheduler = null } = {}) {
-  // 開場分批建構：碰撞/BFS 資料（CITY2_COLLIDERS/ROAD/STAIRS）為純資料先載，
-  // 幾何分 4 步經 frameJobs 分批（每幀最多 3 個/2ms 預算由呼叫端佇列保證）；
-  // 出生點附近（主城傳送門/港口）由 index 先建，第二城未建區碰撞先行不穿模，
+  // 開場分批建構：碰撞/BFS 資料為純資料先載，幾何分 4 步經 frameJobs 分批；
   // 傳送/渡船前 ensureBuilt() 同步補完。不做完整空間分段，鳥瞰靠合併/instanced。
-  const group = new THREE.Group(); group.name = 'second-city'; scene.add(group);
+  const group = new THREE.Group(); group.name = 'lectio'; scene.add(group);
   const dummy = new THREE.Object3D();
+  const rng = mulberry(20261220);
+  const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+  // InstancedMesh 輔助：items = {p:[x,y,z], ry, rx, rz, s:[sx,sy,sz], c:color}
+  function im(geo, mat, items, { shadow = true } = {}) {
+    if (!items.length) return null;
+    const m = new THREE.InstancedMesh(geo, mat, items.length);
+    const col = new THREE.Color();
+    items.forEach((it, i) => {
+      dummy.position.set(...it.p);
+      dummy.rotation.order = it.order || 'XYZ'; dummy.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0);
+      dummy.scale.set(...(it.s || [1, 1, 1]));
+      dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+      if (it.c !== undefined) m.setColorAt(i, col.set(it.c));
+    });
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    m.castShadow = shadow; m.receiveShadow = true;
+    group.add(m); return m;
+  }
+  const local = (b, ox, oy, oz) => [
+    b.x + ox * Math.cos(b.ry) + oz * Math.sin(b.ry), b.y + oy,
+    b.z - ox * Math.sin(b.ry) + oz * Math.cos(b.ry)];
 
   const steps = [];
   steps.push(() => {
-  // 梯田地形 patch（覆蓋盤山走廊＋第二城；與主地形重疊區取主地形下 0.05 防 z-fight）
-  const X0 = 55, X1 = 350, Z0 = -300, Z1 = -52, SX = eco ? 98 : 147, SZ = eco ? 82 : 124;
-  const geo = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0, SX, SZ);
-  geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position;
-  const colors = new Float32Array(pos.count * 3);
-  const c = new THREE.Color(), dry = new THREE.Color(0xcbb98a), grass = new THREE.Color(0x8a9a5b),
-    stoneC = new THREE.Color(0xd8cdb4), beachC = new THREE.Color(0xe8d9b0), under = new THREE.Color(0x7d9a8e);
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) + (X0 + X1) / 2, z = pos.getZ(i) + (Z0 + Z1) / 2;
-    let h = secondCityHeightAt(x, z);
-    if (mainHeightAt && x < 182 && z > -182) h = Math.max(h, mainHeightAt(x, z) - 0.05);
-    pos.setXYZ(i, x, h, z);
-    if (h < 0.2) c.copy(under).lerp(beachC, clamp01((h + 2) / 2.2));
-    else if (h < 4) c.copy(beachC).lerp(dry, clamp01(h / 4));
-    else c.copy(dry).lerp(grass, clamp01((h - 4) / 18)).lerp(stoneC, clamp01((h - 20) / 12) * .6);
-    colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96 }));
-  terrain.receiveShadow = true; terrain.name = 'second-city-terrain'; group.add(terrain);
-
-  });
-  steps.push(() => {
-  // 盤山路面 ribbon（單一幾何）
-  {
-    const P = [], idx = [];
-    CITY2_ROAD.forEach(([x, z, y], i) => {
-      const [px, pz] = CITY2_ROAD[Math.max(0, i - 1)], [nx, nz] = CITY2_ROAD[Math.min(CITY2_ROAD.length - 1, i + 1)];
-      let dx = nx - px, dz = nz - pz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-      P.push(x - dz * 2.6, y + .07, z + dx * 2.6, x + dz * 2.6, y + .07, z - dx * 2.6);
-      if (i > 0) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-    });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-    g.setIndex(idx); g.computeVertexNormals();
-    const road = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xe6d9bd, roughness: .95, side: THREE.DoubleSide }));
-    road.receiveShadow = true; group.add(road);
-  }
-
-  // 40 棟建築：白牆／鈷藍圓頂或陶瓦錐頂／暖窗，全部 InstancedMesh
-  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshStandardMaterial({ color: 0xebe7df, roughness: .85 }), CITY2_BUILDINGS.length);
-  const domes = CITY2_BUILDINGS.filter((b) => b.dome), cones = CITY2_BUILDINGS.filter((b) => !b.dome);
-  const domeIM = new THREE.InstancedMesh(new THREE.SphereGeometry(.62, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 0x2456a6, roughness: .42, metalness: .08 }), domes.length);
-  const coneIM = new THREE.InstancedMesh(new THREE.ConeGeometry(.72, .55, 4),
-    new THREE.MeshStandardMaterial({ color: 0xb75d43, roughness: .9 }), cones.length);
-  const winIM = new THREE.InstancedMesh(new THREE.PlaneGeometry(.85, 1.15),
-    new THREE.MeshStandardMaterial({ color: 0xffd98a, emissive: 0xffb84d, emissiveIntensity: .85 }), CITY2_BUILDINGS.length * 2);
-  CITY2_BUILDINGS.forEach((b, i) => {
-    dummy.position.set(b.x, b.y + b.h / 2 - .3, b.z); dummy.rotation.set(0, b.ry, 0);
-    dummy.scale.set(b.w, b.h, b.d); dummy.updateMatrix(); walls.setMatrixAt(i, dummy.matrix);
-    for (let k = 0; k < 2; k++) {
-      const ox = (k ? 1 : -1) * b.w * .24;
-      dummy.position.set(b.x + ox * Math.cos(b.ry) + (b.d / 2 + .03) * Math.sin(b.ry),
-        b.y + b.h * .55, b.z - ox * Math.sin(b.ry) + (b.d / 2 + .03) * Math.cos(b.ry));
-      dummy.rotation.set(0, b.ry, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
-      winIM.setMatrixAt(i * 2 + k, dummy.matrix);
+    // ── 梯田地形 patch ──
+    const X0 = 55, X1 = 350, Z0 = -300, Z1 = -52, SX = eco ? 112 : 180, SZ = eco ? 94 : 150;
+    const geo = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0, SX, SZ);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+    const c = new THREE.Color(), grassA = new THREE.Color(0xb9bd8d), grassB = new THREE.Color(0x93a86e),
+      dry = new THREE.Color(0xcbb98f), riserC = new THREE.Color(0xa99a7d),
+      beachC = new THREE.Color(0xe6d3a3), under = new THREE.Color(0x6f9a8d), rockC = new THREE.Color(0x9aa08e);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) + (X0 + X1) / 2, z = pos.getZ(i) + (Z0 + Z1) / 2;
+      let h = secondCityHeightAt(x, z);
+      if (mainHeightAt && x < 182 && z > -182) h = Math.max(h, mainHeightAt(x, z) - 0.05);
+      pos.setXYZ(i, x, h, z);
+      const t = contourT(x, z), band = Math.floor((t - 142) / 16);
+      const slope = Math.abs(secondCityHeightAt(x, z + 2.5) - h);
+      if (h < 0.2) c.copy(under).lerp(beachC, clamp01((h + 2) / 2.2));
+      else if (h < 2.6) c.copy(beachC).lerp(dry, clamp01(h / 3));
+      else if (slope > 1.4) c.copy(riserC).lerp(rockC, clamp01((h - 18) / 34) * .75); // 陡坡/海崖土石色，高處偏岩灰
+      else c.copy(band % 2 ? grassA : grassB).lerp(dry, clamp01((h - 12) / 34) * .32).lerp(rockC, clamp01((h - 42) / 22) * .35); // 橄欖灌叢坡地，高處轉岩色
+      const n = 0.94 + ((Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1 + 1) % 1 * 0.12;
+      colors[i * 3] = c.r * n; colors[i * 3 + 1] = c.g * n; colors[i * 3 + 2] = c.b * n;
     }
-  });
-  domes.forEach((b, i) => {
-    dummy.position.set(b.x, b.y + b.h - .3, b.z); dummy.rotation.set(0, b.ry, 0);
-    dummy.scale.set(b.w, b.h * .62, b.d); dummy.updateMatrix(); domeIM.setMatrixAt(i, dummy.matrix);
-  });
-  cones.forEach((b, i) => {
-    dummy.position.set(b.x, b.y + b.h + b.h * .24, b.z); dummy.rotation.set(0, b.ry + Math.PI / 4, 0);
-    dummy.scale.set(b.w, b.h, b.d); dummy.updateMatrix(); coneIM.setMatrixAt(i, dummy.matrix);
-  });
-  walls.castShadow = walls.receiveShadow = true; domeIM.castShadow = coneIM.castShadow = true;
-  group.add(walls, domeIM, coneIM, winIM);
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    const terrain = new THREE.Mesh(geo, paper(THREE, 0xffffff, { vertexColors: true }));
+    terrain.receiveShadow = true; terrain.name = 'lectio-terrain'; group.add(terrain);
 
+    // ── 路面/巷道 ribbon 合併一幾何（盤山路＋等高線巷＋港區步道）──
+    const P = [], idx = [];
+    const ribbon = (pts, width) => {
+      let prev = -1;
+      pts.forEach(([x, y, z], i) => {
+        const [px, , pz] = pts[Math.max(0, i - 1)], [nx, , nz] = pts[Math.min(pts.length - 1, i + 1)];
+        let dx = nx - px, dz = nz - pz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+        const base = P.length / 3;
+        P.push(x - dz * width / 2, y, z + dx * width / 2, x + dz * width / 2, y, z - dx * width / 2);
+        if (prev >= 0) idx.push(prev, prev + 1, base, prev + 1, base + 1, base);
+        prev = base;
+      });
+    };
+    ribbon(CITY2_ROAD.map(([x, z, y]) => [x, y + .07, z]), 5.2);
+    for (const lt of CITY2_LANE_TS) {
+      const pts = [];
+      for (let x = 202; x <= 330; x += 4) {
+        const z = contourZ(x, lt);
+        if (ellipseE(x, z) > .97 || city2RoadInfo(x, z).d < 3.4) { if (pts.length > 1) ribbon(pts, lt < 160 ? 4.4 : 2.7); pts.length = 0; continue; }
+        pts.push([x, terraceLevel(lt) + .07, z]);
+      }
+      if (pts.length > 1) ribbon(pts, lt < 160 ? 4.4 : 2.7);
+    }
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    rg.setIndex(idx); rg.computeVertexNormals();
+    const roads = new THREE.Mesh(rg, paper(THREE, 0xe2d4b4, { side: THREE.DoubleSide }));
+    roads.receiveShadow = true; group.add(roads);
+
+    // ── 擋土牆＋牆帽（沿擋土牆等高線，巷口/路口留缺口）──
+    const walls = [], caps = [];
+    const stoneTints = [0xb3a284, 0xa8977a, 0xbcab8e, 0x9d9a84];
+    for (const bt of RISERS) {
+      const lowerY = terraceLevel(bt - 3);
+      for (let x = 200; x <= 330; x += 3.4) {
+        const z = contourZ(x, bt);
+        if (ellipseE(x, z) > .97 || city2RoadInfo(x, z).d < 5.2 || nearAlley(x, z, .6)) continue;
+        const ry = -Math.atan(curveDeriv(x));
+        // 高擋土牆：向下深嵌坡腳、向上托住上層切台（8m 階差）
+        walls.push({ p: [x, lowerY + 2.1, z], ry, s: [3.6, 11.8, 1.3], c: pick(stoneTints) });
+        caps.push({ p: [x, lowerY + CITY2_TERRACE_STEP + .18, z], ry, s: [3.6, .36, 1.6], c: 0xd9cdb2 });
+      }
+      // 巷口兩側牆垛
+      for (const ax of [...ALLEY_X, 254]) {
+        const z = contourZ(ax, bt);
+        if (ellipseE(ax, z) > .97) continue;
+        for (const s of [-1, 1]) walls.push({ p: [ax + s * 2.1, lowerY + 3.4, z], s: [.8, 10.4, 2.6], c: 0xa8977a });
+      }
+    }
+    // 傳送門高台圍牆環
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * Math.PI * 2, x = CITY2_PORTAL.x + Math.cos(a) * 7.8, z = CITY2_PORTAL.z + Math.sin(a) * 7.8;
+      const gy = baseHeight(x, z), hh = Math.max(1, CITY2_PORTAL_Y - gy);
+      walls.push({ p: [x, gy + hh / 2, z], ry: -a, s: [3.2, hh, 1], c: pick(stoneTints) });
+    }
+    // 盤山路下坡側擋土牆＋路緣石
+    const edgeStones = [];
+    for (let i = 0; i < CITY2_ROAD.length - 1; i++) {
+      const [ax, az, ay] = CITY2_ROAD[i], [bx, bz, by] = CITY2_ROAD[i + 1];
+      const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / 4);
+      let dx = bx - ax, dz = bz - az; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      for (let k = 0; k <= n; k++) {
+        const t = k / Math.max(1, n), x = lerp(ax, bx, t), z = lerp(az, bz, t), y = lerp(ay, by, t);
+        for (const s of [-1, 1]) {
+          const ex = x - dz * s * 2.85, ez = z + dx * s * 2.85;
+          edgeStones.push({ p: [ex, y + .16, ez], ry: Math.atan2(dx, dz), s: [.55, .34, 1.5], c: pick(stoneTints) });
+          const gy = baseHeight(ex - dz * s * 1.2, ez + dx * s * 1.2);
+          if (y - gy > 1.7) walls.push({ p: [ex - dz * s * .8, gy + (y - gy) / 2, ez + dx * s * .8], ry: Math.atan2(dx, dz), s: [1, y - gy + .4, 4.1], c: pick(stoneTints) });
+        }
+      }
+    }
+    im(new THREE.BoxGeometry(1, 1, 1), paper(THREE, 0xffffff), [...walls, ...caps, ...edgeStones]);
   });
+
   steps.push(() => {
-  // 階梯 InstancedMesh：一條天階＋等高線巷＋門口石台階，全部 1 call
-  {
-    const steps = [];
+    // ── 40 棟建築：白牆（#EBE7DF 上限，奶油色系微差）/三種屋頂/窗/門/遮陽棚 ──
+    const wallTints = [0xebe7df, 0xf3ead8, 0xe9e2d2, 0xf0e6da, 0xf2ddd2, 0xdfe8ea];
+    const shutterTints = [0x2456a6, 0x2456a6, 0x2e7d86, 0xe8dfc8];
+    const walls = [], plinths = [], domes = [], hips = [], slabs = [], annexes = [];
+    const windows = [], shutters = [], doors = [], awnings = [];
+    for (const b of CITY2_BUILDINGS) {
+      const tint = wallTints[Math.min(wallTints.length - 1, Math.floor(b.tint * wallTints.length))];
+      walls.push({ p: [b.x, b.y + b.h / 2 - .25, b.z], ry: b.ry, s: [b.w, b.h, b.d], c: tint });
+      plinths.push({ p: [b.x, b.y + .18, b.z], ry: b.ry, s: [b.w + .55, .75, b.d + .55], c: 0xb3a284 });
+      // 基礎裙牆：石砌向下嵌進山坡，下坡側露出高牆、上坡側埋入切台
+      plinths.push({ p: [b.x, b.y - 2.6, b.z], ry: b.ry, s: [b.w + .3, 5.6, b.d + .3], c: 0xa8977a });
+      const topY = b.y + b.h - .25;
+      if (b.roof === 'dome') {
+        domes.push({ p: [b.x, topY, b.z], ry: b.ry, s: [b.w * 1.02, b.roofH * 2.3, b.d * 1.02] });
+        slabs.push({ p: [b.x, topY + .05, b.z], ry: b.ry, s: [b.w + .3, .22, b.d + .3], c: 0xd9cdb2 });
+      } else if (b.roof === 'hip') {
+        hips.push({ p: [b.x, topY + b.roofH / 2, b.z], ry: b.ry + Math.PI / 4, s: [b.w * 1.12, b.roofH, b.d * 1.12], c: pick([0xc2704e, 0xb75d43, 0xcb7f57]) });
+        slabs.push({ p: [b.x, topY + .02, b.z], ry: b.ry, s: [b.w + .45, .2, b.d + .45], c: 0xe8dfc8 });
+      } else { // flat + pergola/annex
+        slabs.push({ p: [b.x, topY + .16, b.z], ry: b.ry, s: [b.w + .5, .34, b.d + .5], c: pick([0xd8c39a, 0xc2704e, 0xd8c39a, 0xe2d4b4]) });
+        if (b.annex) annexes.push({ p: local(b, -b.w * .22, b.h + .55, -b.d * .18), ry: b.ry, s: [2.3, 1.7, 2.1], c: tint });
+      }
+      if (b.annex && b.roof !== 'flat') // 煙囪/屋頂小間
+        annexes.push({ p: local(b, b.w * .3, b.h + .35, -b.d * .25), ry: b.ry, s: [.62, 1.5, .62], c: 0xb3a284 });
+      // 窗：正面 2-3 列 × 樓層，側面偶有
+      const floors = b.h > 6.9 ? 3 : b.h > 5 ? 2 : 1;
+      const cols = b.w > 8.2 ? 3 : 2;
+      for (let f = 0; f < floors; f++) for (let ci = 0; ci < cols; ci++) {
+        const ox = (ci - (cols - 1) / 2) * b.w * .3, oy = 1.9 + f * 2.15;
+        if (oy > b.h - .9) continue;
+        if (f === 0 && Math.abs(ox - b.doorSide * b.w) < 1.1) continue; // 門位讓窗
+        windows.push({ p: local(b, ox, oy, b.d / 2 + .04), ry: b.ry, c: rng() < .82 ? 0x1d4e9e : 0x9fc4d8 });
+        for (const s of [-1, 1])
+          shutters.push({ p: local(b, ox + s * .56, oy, b.d / 2 + .03), ry: b.ry, c: shutterTints[b.shutter] });
+      }
+      if (rng() < .6) windows.push({ p: local(b, b.w / 2 + .04, 2.6, 0), ry: b.ry + Math.PI / 2, c: 0x1d4e9e });
+      doors.push({ p: local(b, b.doorSide * b.w, 1.05, b.d / 2 + .04), ry: b.ry, c: pick([0x1d4e9e, 0x1d4e9e, 0x6e4a2f, 0x2e7d86]) });
+      if (b.tier === 'harbour' || rng() < .3) // 門口遮陽棚
+        awnings.push({ p: local(b, b.doorSide * b.w, 2.45, b.d / 2 + .75), ry: b.ry, rx: -.42, order: 'YXZ', s: [2.4, .09, 1.6], c: pick([0xc96f3b, 0x2e7d86, 0xd8c39a]) });
+    }
+    im(new THREE.BoxGeometry(1, 1, 1), paper(THREE, 0xffffff), [...walls, ...plinths, ...slabs, ...annexes, ...awnings]);
+    im(new THREE.SphereGeometry(.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), paper(THREE, 0x2456a6), domes);
+    im(new THREE.ConeGeometry(.72, 1, 4), paper(THREE, 0xffffff), hips);
+    im(new THREE.PlaneGeometry(.74, 1.08),
+      paper(THREE, 0xffffff), windows, { shadow: false });
+    im(new THREE.PlaneGeometry(.34, 1.08), paper(THREE, 0xffffff), shutters, { shadow: false });
+    im(new THREE.PlaneGeometry(1.05, 2.1), paper(THREE, 0xffffff), doors, { shadow: false });
+  });
+
+  steps.push(() => {
+    // ── 階梯：天階＋放射階梯巷＋門口石台階，全部 1 call ──
+    const stepItems = [];
     for (const r of CITY2_STAIRS) {
       const [ax, az, ay] = r.from, [bx, bz, by] = r.to;
-      const len = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.ceil(Math.abs(by - ay) / 0.2), Math.round(len / 0.95)); // stepRise≤0.2
+      const len = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.ceil(Math.abs(by - ay) / 0.2), Math.round(len / 0.95));
       const ry = Math.atan2(bx - ax, bz - az);
       for (let i = 0; i < n; i++) {
         const t = (i + .5) / n, x = lerp(ax, bx, t), z = lerp(az, bz, t);
-        steps.push({ x, z, y: city2StairInfo(x, z).y, ry, w: r.width, d: len / n + .08 });
+        stepItems.push({ p: [x, city2StairInfo(x, z).y - .17, z], ry, s: [r.width, 1, len / n + .1], c: pick([0xd8cdb4, 0xcfc0a4, 0xe2d6bc]) });
       }
+      // 天階/巷口平台
+      stepItems.push({ p: [ax, ay - .17, az], ry, s: [r.width + 1.2, 1, 2.2], c: 0xd8cdb4 });
     }
-    for (const b of CITY2_BUILDINGS) for (let k = 0; k < 2; k++) // 門口石台階（南向兩級）
-      steps.push({ x: b.x + Math.sin(b.ry) * (b.d / 2 + .45 + k * .55),
-        z: b.z + Math.cos(b.ry) * (b.d / 2 + .45 + k * .55),
-        y: b.y - .16 - k * .18, ry: b.ry, w: 2.2, d: .6 });
-    const stepIM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, .34, 1),
-      new THREE.MeshStandardMaterial({ color: 0xd8cdb4, roughness: .92 }), steps.length);
-    steps.forEach((st, i) => {
-      dummy.position.set(st.x, st.y - .17, st.z); dummy.rotation.set(0, st.ry, 0);
-      dummy.scale.set(st.w, 1, st.d); dummy.updateMatrix(); stepIM.setMatrixAt(i, dummy.matrix);
-    });
+    for (const b of CITY2_BUILDINGS) for (let k = 0; k < 2; k++)
+      stepItems.push({ p: local(b, b.doorSide * b.w, -.16 - k * .18, b.d / 2 + .5 + k * .55), ry: b.ry, s: [2.2, 1, .62], c: 0xd8cdb4 });
+    const stepIM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, .34, 1), paper(THREE, 0xffffff), stepItems.length);
+    { const col = new THREE.Color();
+      stepItems.forEach((it, i) => {
+        dummy.position.set(...it.p); dummy.rotation.set(0, it.ry, 0); dummy.scale.set(...it.s);
+        dummy.updateMatrix(); stepIM.setMatrixAt(i, dummy.matrix); stepIM.setColorAt(i, col.set(it.c));
+      });
+      if (stepIM.instanceColor) stepIM.instanceColor.needsUpdate = true; }
     stepIM.castShadow = stepIM.receiveShadow = true;
     group.add(stepIM);
-  }
+    // 天階兩側矮牆
+    const cheeks = [];
+    for (let z = -156; z >= -210; z -= 4.2) {
+      const y = city2StairInfo(254, z)?.y ?? 11.5;
+      for (const s of [-1, 1]) cheeks.push({ p: [254 + s * 2.05, y + .45, z], s: [.5, 1.15, 4.4], c: 0xb3a284 });
+    }
+    const boxItems = [...cheeks];
 
-  // 市集小攤（廣場→碼頭主軸高頻設施，instanced 2 calls）
-  {
-    const counters = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 1.1, 1.8),
-      new THREE.MeshStandardMaterial({ color: 0x9a7a54, roughness: .95 }), CITY2_STALLS.length);
-    const canopies = new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 1.0, 4),
-      new THREE.MeshStandardMaterial({ color: 0xc96f3b, roughness: .9 }), CITY2_STALLS.length);
+    // ── 市集小攤（港區步道沿弧）──
+    const counters = [], canopies = [], stallCrates = [], stallPosts = [];
     CITY2_STALLS.forEach((t, i) => {
-      dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
-      dummy.position.set(t.x, t.y + .55, t.z); dummy.updateMatrix(); counters.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(t.x, t.y + 2.2, t.z); dummy.rotation.set(0, Math.PI / 4, 0);
-      dummy.updateMatrix(); canopies.setMatrixAt(i, dummy.matrix);
+      const ry = -Math.atan(curveDeriv(t.x));
+      counters.push({ p: [t.x, t.y + .55, t.z], ry, s: [2.6, 1.1, 1.8], c: 0x9a7a54 });
+      canopies.push({ p: [t.x, t.y + 2.25, t.z], ry: ry + Math.PI / 4, s: [1, 1, 1], c: pick([0xc96f3b, 0x2e7d86, 0xd8c39a, 0xc94f7c]) });
+      stallCrates.push({ p: [t.x + 1.8, t.y + .45, t.z + .6], ry: i * .7, s: [.9, .9, .9], c: 0xb08a5a });
+      for (const sx of [-1.15, 1.15]) for (const sz of [-.8, .8])
+        stallPosts.push({ p: [t.x + sx * Math.cos(ry) + sz * Math.sin(ry), t.y + 1.05, t.z - sx * Math.sin(ry) + sz * Math.cos(ry)] });
     });
-    counters.castShadow = canopies.castShadow = true;
-    group.add(counters, canopies);
-  }
+    boxItems.push(...counters);
+    im(new THREE.ConeGeometry(2.1, 1.05, 4), paper(THREE, 0xffffff), canopies);
+    boxItems.push(...stallCrates);
+    im(new THREE.CylinderGeometry(.06, .07, 2.1, 5), paper(THREE, 0x6e5638), stallPosts);
 
-  // 瞭望塔／燈塔尖塔（上層地標）
-  {
-    const stone = new THREE.MeshStandardMaterial({ color: 0xe8dfc8, roughness: .85 });
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.4, 13, 12), stone);
-    tower.position.set(CITY2_LOOKOUT.x, CITY2_LOOKOUT.y + 6.5, CITY2_LOOKOUT.z); tower.castShadow = true;
+    // ── 瞭望塔（高遠地標）＋廣場 ──
+    const stone = paper(THREE, 0xe8dfc8), cobalt = paper(THREE, 0x2456a6);
+    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 9.2, .5, 24), paper(THREE, 0xd9cdb2));
+    plaza.position.set(CITY2_LOOKOUT.x, CITY2_LOOKOUT.y + .1, CITY2_LOOKOUT.z); plaza.receiveShadow = true; group.add(plaza);
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.5, 13, 12), stone);
+    tower.position.set(CITY2_LOOKOUT.x, CITY2_LOOKOUT.y + 6.5, CITY2_LOOKOUT.z); tower.castShadow = true; group.add(tower);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(2.85, 3.05, 1.1, 12), cobalt);
+    band.position.set(CITY2_LOOKOUT.x, CITY2_LOOKOUT.y + 10.6, CITY2_LOOKOUT.z); group.add(band);
     const deck = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, .6, 12), stone);
-    deck.position.set(CITY2_LOOKOUT.x, CITY2_LOOKOUT.y + 13.2, CITY2_LOOKOUT.z);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 3.2, 12),
-      new THREE.MeshStandardMaterial({ color: 0x2456a6, roughness: .42 }));
-    roof.position.set(CITY2_LOOKOUT.x, CITY2_LOOKOUT.y + 15.6, CITY2_LOOKOUT.z); roof.castShadow = true;
+    deck.position.set(CITY2_LOOKOUT.x, CITY2_LOOKOUT.y + 13.2, CITY2_LOOKOUT.z); group.add(deck);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 3.4, 12), cobalt);
+    roof.position.set(CITY2_LOOKOUT.x, CITY2_LOOKOUT.y + 15.7, CITY2_LOOKOUT.z); roof.castShadow = true; group.add(roof);
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(.85, 10, 8),
       new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc46b, emissiveIntensity: 1.4 }));
-    beacon.position.set(CITY2_LOOKOUT.x, CITY2_LOOKOUT.y + 13.9, CITY2_LOOKOUT.z);
-    group.add(tower, deck, roof, beacon);
-  }
+    beacon.position.set(CITY2_LOOKOUT.x, CITY2_LOOKOUT.y + 13.9, CITY2_LOOKOUT.z); group.add(beacon);
+    const slits = [0, 2.2, 4.4].map((a, i) => ({
+      p: [CITY2_LOOKOUT.x + Math.sin(a) * 3.05, CITY2_LOOKOUT.y + 4 + i * 3, CITY2_LOOKOUT.z + Math.cos(a) * 3.05], ry: a, c: 0xffd98a }));
+    im(new THREE.PlaneGeometry(.55, 1.1),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffb84d, emissiveIntensity: .7 }), slits, { shadow: false });
 
-  // 港區碼頭＋貨箱（低層）
-  {
-    const pier = new THREE.Mesh(new THREE.BoxGeometry(34, 1.2, 7),
-      new THREE.MeshStandardMaterial({ color: 0x9a7a54, roughness: .95 }));
-    pier.position.set(310, 2.3, -148); pier.rotation.y = -.5; pier.receiveShadow = true; group.add(pier);
-    const crates = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 1.4, 1.4),
-      new THREE.MeshStandardMaterial({ color: 0xb08a5a, roughness: .95 }), 18);
-    for (let i = 0; i < 18; i++) {
-      dummy.position.set(290 + (i % 6) * 2.6, 4.2 + Math.floor(i / 6) * 1.42, -157 + (i % 2) * 2.2);
-      dummy.rotation.set(0, i * .37, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
-      crates.setMatrixAt(i, dummy.matrix);
+    // ── 風車（西側上台地剪影地標，與瞭望塔對望）──
+    {
+      const wx = 236, wz = -240, wy = 50; // 上城切台（瞭望塔之下）
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 5, 1, 14), paper(THREE, 0xd9cdb2));
+      plinth.position.set(wx, wy, wz); plinth.receiveShadow = true; group.add(plinth);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 3.1, 8.6, 12), paper(THREE, 0xf3ead8));
+      body.position.set(wx, wy + 4.8, wz); body.castShadow = true; group.add(body);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(2.7, 2.2, 12), paper(THREE, 0xc2704e));
+      cap.position.set(wx, wy + 10.2, wz); cap.castShadow = true; group.add(cap);
+      const hub = new THREE.Mesh(new THREE.SphereGeometry(.55, 10, 8), paper(THREE, 0xc2704e));
+      hub.position.set(wx, wy + 9.3, wz + 2.5); group.add(hub);
+      const blades = [];
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2 + .5;
+        blades.push({ p: [wx + Math.cos(a) * 3.1, wy + 9.3 + Math.sin(a) * 3.1, wz + 2.55], rz: a + Math.PI / 2, s: [.34, 6.4, .1], c: 0xf7f1de });
+      }
+      im(new THREE.BoxGeometry(1, 1, 1), paper(THREE, 0xffffff), blades);
+      const wmDoor = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 2.1), paper(THREE, 0x1d4e9e));
+      wmDoor.position.set(wx, wy + 1.55, wz + 3.02); group.add(wmDoor);
     }
-    crates.castShadow = true; group.add(crates);
-  }
 
+    // ── 港口：棧橋板/樁/繫船柱/貨箱/木桶/小船/吊桿 ──
+    const pierA = -.5, pierC = [310, -148];
+    const pierLocal = (lx, ly, lz) => [pierC[0] + lx * Math.cos(pierA) + lz * Math.sin(pierA), ly,
+      pierC[1] - lx * Math.sin(pierA) + lz * Math.cos(pierA)];
+    const planks = [], posts = [], bollards = [];
+    for (let i = 0; i < 17; i++) {
+      const lx = -16 + i * 2;
+      planks.push({ p: pierLocal(lx, 3.55, 0), ry: pierA, s: [1.85, .32, 7], c: pick([0x9a7a54, 0xa8895e, 0x8f6f4a]) });
+      if (i % 2 === 0) for (const s of [-1, 1]) {
+        posts.push({ p: pierLocal(lx, 1.7, s * 3.3), s: [1, 1.35, 1] });
+        bollards.push({ p: pierLocal(lx, 4.15, s * 3.1), s: [1, 1, 1] });
+      }
+    }
+    boxItems.push(...planks);
+    im(new THREE.CylinderGeometry(.22, .26, 3.4, 6), paper(THREE, 0x6e5638), posts);
+    im(new THREE.CylinderGeometry(.24, .3, .85, 7), paper(THREE, 0x3a3f46), bollards);
+    const crates = [], barrels = [];
+    for (let i = 0; i < 18; i++)
+      crates.push({ p: [292 + (i % 6) * 2.6, 4.3 + Math.floor(i / 6) * 1.42, -156 + (i % 2) * 2.2], ry: i * .37, s: [1.4, 1.4, 1.4], c: pick([0xb08a5a, 0xa37c4e, 0xbd9868]) });
+    for (let i = 0; i < 10; i++)
+      barrels.push({ p: [298 + (i % 5) * 1.7, 4.05, -151.5 + Math.floor(i / 5) * 1.8], s: [1, 1, 1], c: pick([0x8a6238, 0x7a5230]) });
+    boxItems.push(...crates);
+    // Lectio 核心功能招牌：旅店（藍牌＋雙燈籠）/市集（陶土牌）/勞務（木牌）
+    const inn = LECTIO_INN;
+    boxItems.push({ p: [inn.doorX, inn.y + 3.1, inn.doorZ], ry: inn.ry, s: [3.4, .85, .18], c: 0x2456a6 });
+    boxItems.push({ p: [LECTIO_MARKET.x - 17, LECTIO_MARKET.y + 3.4, LECTIO_MARKET.z + 2], s: [4.2, .9, .18], c: 0xc2704e });
+    boxItems.push({ p: [LECTIO_LABOUR.x, LECTIO_LABOUR.y + 2.6, LECTIO_LABOUR.z], s: [3, .8, .18], c: 0x8a6238 });
+    for (const sgn of [-1, 1]) boxItems.push({ p: [inn.doorX + Math.cos(inn.ry) * sgn * 1.9, inn.y + 1.5, inn.doorZ - Math.sin(inn.ry) * sgn * 1.9], s: [.22, 3, .22], c: 0x6e5638 });
+    im(new THREE.BoxGeometry(1, 1, 1), paper(THREE, 0xffffff), boxItems);
+    im(new THREE.SphereGeometry(.34, 9, 7),
+      new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc46b, emissiveIntensity: 1.3 }),
+      [-1, 1].map((sgn) => ({ p: [inn.doorX + Math.cos(inn.ry) * sgn * 1.9, inn.y + 3.15, inn.doorZ - Math.sin(inn.ry) * sgn * 1.9] })), { shadow: false });
+    im(new THREE.CylinderGeometry(.55, .62, 1.15, 9), paper(THREE, 0xffffff), barrels);
+    const boats = [[330, -124, .9], [319, -116, 1.25], [340, -144, .45]];
+    im(new THREE.CylinderGeometry(1.15, .55, 6.8, 7), paper(THREE, 0xffffff),
+      boats.map(([x, z, ry], i) => ({ p: [x, .95, z], rx: Math.PI / 2, ry, order: 'YXZ', s: [1.2, 1, .8], c: pick([0x7a5230, 0x8a5a34, 0x9c3d34]) })));
+    im(new THREE.CylinderGeometry(.07, .1, 5.2, 6), paper(THREE, 0x6e5638),
+      boats.map(([x, z]) => ({ p: [x, 3.4, z] })));
+    im(new THREE.PlaneGeometry(2.2, 3.1), paper(THREE, 0xf7f1de, { side: THREE.DoubleSide }),
+      boats.map(([x, z, ry]) => ({ p: [x, 3.7, z], ry })), { shadow: false });
+    const craneMat = paper(THREE, 0x6e5638);
+    const cranePost = new THREE.Mesh(new THREE.BoxGeometry(.55, 7.5, .55), craneMat);
+    cranePost.position.set(305, 7.2, -145); cranePost.castShadow = true; group.add(cranePost);
+    const craneArm = new THREE.Mesh(new THREE.BoxGeometry(8.5, .45, .45), craneMat);
+    craneArm.position.set(308.5, 10.6, -144); craneArm.rotation.y = -.35; craneArm.rotation.z = .16; group.add(craneArm);
+    const hookCrate = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.3, 1.3), paper(THREE, 0xb08a5a));
+    hookCrate.position.set(312, 7.8, -143); group.add(hookCrate);
   });
+
   steps.push(() => {
-  // 盤山路燈＋路緣石（instanced，夜間暖光點綴、不洗白）
-  {
+    // ── 植被 scatter：密度梯度（市集軸密、邊緣疏、留白）、抖動、避路避巷 ──
+    const laneTs = CITY2_LANE_TS;
+    const clearOf = (x, z, houseD) =>
+      city2RoadInfo(x, z).d > 5.5 && !nearAlley(x, z, .8) &&
+      !CITY2_BUILDINGS.some((b) => Math.hypot(x - b.x, z - b.z) < houseD) &&
+      !CITY2_STALLS.some((s) => Math.hypot(x - s.x, z - s.z) < 4.5) &&
+      Math.hypot(x - CITY2_PORTAL.x, z - CITY2_PORTAL.z) > 9 &&
+      Math.hypot(x - CITY2_LOOKOUT.x, z - CITY2_LOOKOUT.z) > 10 &&
+      laneTs.every((lt) => Math.abs(contourT(x, z) - lt) > 2.4);
+    const scatter = (count, houseD, minH = 1.4) => {
+      const pts = [];
+      for (let guard = 0; pts.length < count && guard++ < count * 30;) {
+        const x = 192 + rng() * 142, z = -266 + rng() * 128, e = ellipseE(x, z);
+        if (e > .96 || rng() < e * .5) continue; // 密度梯度：邊緣疏
+        const h = secondCityHeightAt(x, z);
+        if (h < minH || !clearOf(x, z, houseD)) continue;
+        if (Math.abs(secondCityHeightAt(x, z + 3) - h) > 5.2) continue; // 不在海崖/陡沖溝上種樹
+        pts.push([x, h, z]);
+      }
+      return pts;
+    };
+    const treePts = scatter(eco ? 64 : 128, 7.6);
+    const trunks = [], canopies = [], discs = [];
+    for (const b of CITY2_BUILDINGS)
+      discs.push({ p: [b.x, b.y + .04, b.z], ry: b.ry, s: [b.w * .62, 1, b.d * .62] });
+    for (const [x, h, z] of treePts) {
+      const s = .75 + rng() * .85, tilt = (rng() - .5) * .14;
+      trunks.push({ p: [x, h + .85 * s, z], ry: rng() * 6.28, rz: tilt, s: [s, s, s] });
+      canopies.push({ p: [x, h + 2.6 * s, z], ry: rng() * 6.28, s: [s * 1.3, s * .92, s * 1.3], c: pick([0x6f8f4e, 0x7fa055, 0x5d7f45, 0x87a75a]) });
+      canopies.push({ p: [x + (rng() - .5) * 1.6, h + 3.3 * s, z + (rng() - .5) * 1.6], ry: rng() * 6.28, s: [s * .85, s * .6, s * .85], c: pick([0x7fa055, 0x87a75a, 0x6f8f4e]) });
+      discs.push({ p: [x, h + .04, z], s: [1.9 * s, 1, 1.9 * s] });
+    }
+    im(new THREE.CylinderGeometry(.16, .32, 1.8, 6), paper(THREE, 0x6e5638), trunks);
+    im(new THREE.IcosahedronGeometry(1.4, 1), paper(THREE, 0xffffff), canopies);
+    // 絲柏：盤山路邊＋天階兩側＋瞭望塔環（垂直節奏）
+    const cypress = [];
+    for (let i = 0; i < CITY2_ROAD.length - 1; i++) {
+      const [ax, az, ay] = CITY2_ROAD[i], [bx, bz, by] = CITY2_ROAD[i + 1];
+      const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / 21);
+      let dx = bx - ax, dz = bz - az; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      for (let k = 1; k <= n; k++) {
+        const t = k / (n + 1), s = (k + i) % 2 ? 1 : -1;
+        const x = lerp(ax, bx, t) - dz * s * 4.6, z = lerp(az, bz, t) + dx * s * 4.6;
+        if (ellipseE(x, z) > .98) continue;
+        cypress.push({ p: [x, secondCityHeightAt(x, z) + 2.3, z], ry: rng() * 6.28, s: [1, .85 + rng() * .5, 1] });
+      }
+    }
+    for (const z of [-162, -178]) for (const s of [-1, 1])
+      cypress.push({ p: [254 + s * 3.6, (city2StairInfo(254, z)?.y ?? 6) + 2.3, z], s: [1, 1.05, 1] });
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2 + .4;
+      cypress.push({ p: [CITY2_LOOKOUT.x + Math.cos(a) * 7.4, CITY2_LOOKOUT.y + 2.3, CITY2_LOOKOUT.z + Math.sin(a) * 7.4], s: [1, 1.1, 1] });
+    }
+    im(new THREE.ConeGeometry(.62, 4.8, 7), paper(THREE, 0x3f6142), cypress);
+    // 灌木＋草叢＋九重葛（牆腳/屋前 accent，配給）
+    const shrubs = scatter(eco ? 80 : 160, 6.2).map(([x, h, z]) => {
+      const s = .55 + rng() * .8;
+      return { p: [x, h + .42 * s, z], ry: rng() * 6.28, s: [s * 1.25, s * .7, s * 1.25], c: pick([0x74904e, 0x86a45c, 0x5d7f45]) };
+    });
+    im(new THREE.IcosahedronGeometry(.85, 1), paper(THREE, 0xffffff), shrubs);
+    const grass = scatter(eco ? 110 : 230, 5.6).map(([x, h, z]) => {
+      const s = .6 + rng() * .9;
+      return { p: [x, h + .34 * s, z], ry: rng() * 6.28, rz: (rng() - .5) * .3, s: [s, s, s], c: pick([0x93b364, 0x86a45c, 0xa4bd72]) };
+    });
+    im(new THREE.ConeGeometry(.42, .85, 5), paper(THREE, 0xffffff), grass, { shadow: false });
+    const boug = [];
+    for (const b of CITY2_BUILDINGS) if (rng() < .62)
+      boug.push({ p: local(b, (rng() < .5 ? -1 : 1) * b.w * .42, .85, b.d / 2 + .55), ry: rng() * 6.28, s: [1.15, .8, 1.15], c: pick([0xc94f7c, 0xd96a8a, 0xb83a5e]) });
+    for (const bt of RISERS) for (let x = 214; x <= 322; x += 9 + rng() * 14) {
+      const z = contourZ(x, bt - 2.6);
+      if (ellipseE(x, z) > .96 || nearAlley(x, z, .4) || city2RoadInfo(x, z).d < 5) continue;
+      boug.push({ p: [x, terraceLevel(bt - 3) + .8, z], ry: rng() * 6.28, s: [1.3, .95, 1.3], c: pick([0xc94f7c, 0xd96a8a]) });
+    }
+    im(new THREE.IcosahedronGeometry(.8, 1), paper(THREE, 0xffffff), boug);
+    // 假陰影圓盤（接地，1 call；真陰影之外補接觸感）
+    const discGeo = new THREE.CircleGeometry(1, 20); discGeo.rotateX(-Math.PI / 2);
+    const discIM = im(discGeo, new THREE.MeshBasicMaterial({ color: 0x2f4f3e, transparent: true, opacity: .18, depthWrite: false }), discs, { shadow: false });
+    if (discIM) discIM.receiveShadow = false;
+
+    // ── 路燈：盤山路＋等高線巷＋港區步道 ──
     const lampPts = [];
     for (let i = 0; i < CITY2_ROAD.length - 1; i++) {
       const [ax, az, ay] = CITY2_ROAD[i], [bx, bz, by] = CITY2_ROAD[i + 1];
-      const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / 16);
+      const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / 17);
       for (let k = 1; k <= n; k++) {
         const t = k / (n + 1);
-        lampPts.push([lerp(ax, bx, t) + 3.1, lerp(ay, by, t), lerp(az, bz, t)]);
+        lampPts.push([lerp(ax, bx, t) + 3.2, lerp(ay, by, t), lerp(az, bz, t)]);
       }
     }
-    const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(.07, .09, 3.2, 6),
-      new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: .7 }), lampPts.length);
-    const glows = new THREE.InstancedMesh(new THREE.SphereGeometry(.26, 8, 6),
-      new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc46b, emissiveIntensity: 1.2 }), lampPts.length);
-    lampPts.forEach(([x, y, z], i) => {
-      dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
-      dummy.position.set(x, y + 1.6, z); dummy.updateMatrix(); poles.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(x, y + 3.35, z); dummy.updateMatrix(); glows.setMatrixAt(i, dummy.matrix);
-    });
-    group.add(poles, glows);
-  }
+    for (const lt of [154.8, 186.8, 218.8])
+      for (let x = 222; x <= 318; x += 27) {
+        const z = contourZ(x, lt - 2.2);
+        if (ellipseE(x, z) < .96 && !nearAlley(x, z, 0)) lampPts.push([x, terraceLevel(lt), z]);
+      }
+    im(new THREE.CylinderGeometry(.07, .1, 3.2, 6), paper(THREE, 0x3a3f46),
+      lampPts.map(([x, y, z]) => ({ p: [x, y + 1.6, z] })));
+    im(new THREE.SphereGeometry(.27, 8, 6),
+      new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc46b, emissiveIntensity: 1.2 }),
+      lampPts.map(([x, y, z]) => ({ p: [x, y + 3.35, z] })), { shadow: false });
 
-  // 橄欖樹散佈（避路避屋，確定性）
-  {
-    let seed = 20261219;
-    const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-    const pts = [];
-    for (let guard = 0; pts.length < (eco ? 36 : 64) && guard++ < 900;) {
-      const x = 180 + rnd() * 150, z = -262 + rnd() * 118;
-      if (city2RoadInfo(x, z).d < 9) continue;
-      if (CITY2_BUILDINGS.some((b) => Math.hypot(x - b.x, z - b.z) < 8.5)) continue;
-      const h = secondCityHeightAt(x, z);
-      if (h < 1.5) continue;
-      pts.push([x, h, z, .8 + rnd() * .7]);
-    }
-    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(.16, .3, 1.7, 6),
-      new THREE.MeshStandardMaterial({ color: 0x6e5638, roughness: 1 }), pts.length);
-    const canopies = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.35, 1),
-      new THREE.MeshStandardMaterial({ color: 0x6f7f4a, roughness: .95, flatShading: true }), pts.length);
-    pts.forEach(([x, h, z, s], i) => {
-      dummy.rotation.set(0, i * 1.7, .05); dummy.scale.setScalar(s);
-      dummy.position.set(x, h + .8 * s, z); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(x, h + 2.5 * s, z); dummy.scale.set(s * 1.25, s * .72, s * 1.25);
-      dummy.updateMatrix(); canopies.setMatrixAt(i, dummy.matrix);
-    });
-    trunks.castShadow = canopies.castShadow = true;
-    group.add(trunks, canopies);
-  }
-
-  const portal = buildPortal(THREE, CITY2_PORTAL.x, 10, CITY2_PORTAL.z, -0.5);
-  group.add(portal);
-  group.add(buildFerryBoat(THREE, CITY2_PORT.boat[0], 0.55, CITY2_PORT.boat[1], 0.7));
-  group.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) { o.matrixAutoUpdate = false; o.updateMatrix(); } });
-  portal.userData.ring.matrixAutoUpdate = true; portal.userData.disc.matrixAutoUpdate = true;
+    const portal = buildPortal(THREE, CITY2_PORTAL.x, CITY2_PORTAL_Y, CITY2_PORTAL.z, -0.5);
+    group.add(portal);
+    const portalPlaza = new THREE.Mesh(new THREE.CylinderGeometry(6.3, 6.3, .3, 24), paper(THREE, 0xd3c3a2));
+    portalPlaza.position.set(CITY2_PORTAL.x, CITY2_PORTAL_Y + .02, CITY2_PORTAL.z); portalPlaza.receiveShadow = true; group.add(portalPlaza);
+    group.add(buildFerryBoat(THREE, CITY2_PORT.boat[0], 0.55, CITY2_PORT.boat[1], 0.7));
+    group.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) { o.matrixAutoUpdate = false; o.updateMatrix(); } });
+    portal.userData.ring.matrixAutoUpdate = true; portal.userData.disc.matrixAutoUpdate = true;
   });
+
   const stats = { meshes: 0, tris: 0, buildings: CITY2_BUILDINGS.length };
   let nextStep = 0;
   const runStep = () => {

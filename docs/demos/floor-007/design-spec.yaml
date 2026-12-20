@@ -6,8 +6,8 @@ spec_id: "design-spec-floor-007"
 version: "0.2"
 human_reviewed: false
 source_tiers:
-  canon_anchor: "常夏、沃爾普塔、沃爾普塔賭場（原作錨點，見 CASINO-HALL-README）"
-  original: "鬥技場市集、Elias Vane（伊萊亞斯・韋恩）·落潮先生、賠率即情報、第二城山城（原創擴充，維護者拍板開放）"
+  canon_anchor: "常夏、Lectio 萊克西奧（原作主城，東北海岸山城）、沃爾普塔、沃爾普塔賭場（原作錨點，見 CASINO-HALL-README）"
+  original: "鬥技場市集、Elias Vane（伊萊亞斯・韋恩）·落潮先生、賠率即情報（原創擴充，維護者拍板開放）"
 map_space:
   coordinate_system: {origin: "鬥技場中心", x: "東正", z: "南正", y_up: true, scale: "1 unit = 1 m"}
   playable_radius_m: 113
@@ -18,31 +18,32 @@ map_space:
     - {id: market-ring, name_zh: "鬥技場市集", pos: [0, 0, 0], zone_tag: town, radius_m: 47, note: "攤位環 r47，南排攤前巷 z≈36.8"}
     - {id: spawn-boardwalk, name_zh: "出生點（南側木棧道）", pos: [0, 2.1, 58], zone_tag: safe_zone, spawn: true}
     - {id: teleport-gate, name_zh: "傳送門（主城出生點）", pos: [6.5, 0, 58], zone_tag: safe_zone, note: "出生點東側，不擋出生朝向"}
-    - {id: main-port, name_zh: "主城南岸港口", pos: [-16, 0, 74], zone_tag: harbour}
-    - {id: second-city-port, name_zh: "第二城港口", pos: [308, 2, -150], zone_tag: harbour}
-    - {id: second-city, name_zh: "第二城（東北沿岸山城）", pos: [255, 16, -205], zone_tag: town, note: "梯田台地 40 棟，完整可走"}
-    - {id: second-city-portal, name_zh: "第二城傳送門", pos: [262, 10, -148], zone_tag: town}
+    - {id: main-port, name_zh: "南岸港口", pos: [-16, 0, 74], zone_tag: harbour}
+    - {id: lectio-port, name_zh: "Lectio 港口", pos: [308, 2, -150], zone_tag: harbour}
+    - {id: lectio, name_zh: "Lectio 萊克西奧（原作主城・東北海岸山城）", pos: [255, 36, -205], zone_tag: town, note: "嵌坡台地 40 棟完整可走；核心功能：傳送門廣場、旅店、市集、港口勞務"}
+    - {id: lectio-portal-plaza, name_zh: "Lectio 傳送門廣場", pos: [262, 14, -148], zone_tag: town}
   edges:
     - {from: spawn-boardwalk, to: arena, mode: walk}
     - {from: arena, to: volputa-casino, mode: walk, note: "南北通道，入口淨空"}
-    - {from: arena, to: second-city, mode: walk, note: "東北盤山之字路（外環 NE 出口 80,-80 起）"}
-    - {from: teleport-gate, to: second-city-portal, mode: teleport}
-    - {from: main-port, to: second-city-port, mode: ferry}
-second_city:
-  status: "正式開放（維護者拍板擴可走世界）：完整可走全區，盤山路＋傳送門＋渡船三路連通"
+    - {from: arena, to: lectio, mode: walk, note: "東北盤山之字路（外環 NE 出口 80,-80 起）"}
+    - {from: teleport-gate, to: lectio-portal-plaza, mode: teleport}
+    - {from: main-port, to: lectio-port, mode: ferry}
+lectio:
+  status: "原作主城正式開放（維護者拍板擴可走世界）：完整可走全區，盤山路＋傳送門＋渡船三路連通"
+  core_functions: ["傳送門廣場（262,14,-148）", "旅店（藍圓頂，休息互動）", "市集（第一住宅台面 8 攤）", "港口勞務（搬貨 +300/日，與南岸共用每日上限）"]
   center: [255, 0, -205]
   # 高度分層（梯田台地實作值，second-city.js）
   height_tiers:
-    - {id: harbour-low, name_zh: "碼頭低層", y_m: [2, 6], note: "港口 y2、港區建築 y3、廣場→碼頭主軸市集攤 y4.5；傳送門/渡船/市集高頻設施壓此軸"}
-    - {id: residential-slope-mid, name_zh: "山城廣場/住宅中層", y_m: [12, 16, 20], note: "三排梯田住宅，盤山路串連"}
-    - {id: lookout-tower-high, name_zh: "尖塔/燈塔地標上層", y_m: 28, note: "瞭望燈塔＋暖光信標，俯瞰海灣與主城方向；三段高差截圖可讀"}
-  layout_data: "只借資料先行機制：CITY2_SEED f007-city2-20261219，layout 資料（road/buildings/stairs/stalls）與 Three 解耦，地圖/blockout/3D 共用同種子同資料源（city2LayoutData）；不複製任何 layout 座標/名稱/常數，第二城座標 255,-205 為自有，原作道路為貼地色帶、階梯建模為自加不宣稱借用"
+    - {id: harbour-low, name_zh: "碼頭低層", y_m: [2, 14], note: "港口 y2、港區建築 y3.5、傳送門高台 y14、市集街 y11.5；高頻設施壓港區→市集主軸"}
+    - {id: residential-slope-mid, name_zh: "嵌坡住宅中層", y_m: [11.5, 19.5, 27.5, 35.5, 43.5, 51.5], note: "六階切台每階 8m 嵌進海岸山坡，台面外山脊/沖溝起伏、北側背山、海岸灣岬海崖；盤山之字路 y0→54 串連，總高差 48m"}
+    - {id: lookout-tower-high, name_zh: "尖塔/燈塔地標上層", y_m: 55, note: "瞭望塔基座 y55、塔頂約 y72 全城最高，俯瞰海灣與主城方向；山城高差截圖可讀"}
+  layout_data: "只借資料先行機制：CITY2_SEED f007-city2-20261219，layout 資料（road/buildings/stairs/stalls）與 Three 解耦，地圖/blockout/3D 共用同種子同資料源（city2LayoutData）；不複製任何 layout 座標/名稱/常數，Lectio 座標 255,-205 為自有，原作道路為貼地色帶、階梯建模為自加不宣稱借用"
   stairs:
-    - {id: sky-stair, name_zh: "天階", from: [254, -154, 4.5], to: [254, -196, 16], width_m: 3.2, step_h_m: 0.2, note: "InstancedMesh 一條天階 1 call（含等高線巷/門口台階同批）"}
+    - {id: sky-stair, name_zh: "天階", from: [254, -154, 11.5], to: [254, -212, 35.5], width_m: 3.2, step_h_m: 0.2, note: "InstancedMesh 一條天階 1 call（含等高線巷/門口台階同批）"}
     - {id: contour-lanes, name_zh: "等高線小台階巷", note: "z=-178/-196/-214 三條，y 9/14/18"}
     - {id: door-steps, name_zh: "門口石台階", note: "40 棟南向兩級，同 instanced 批"}
     - {height_rule: "碰撞/可走高度按階梯高度函式 city2StairInfo，heightAt 對齊台階面"}
-  acceptance: "規劃圖 SVG 中英版標第二城＋三層高度標籤＋港口 POI；layout-audit 驗建築避路/入口淨空/BFS 連通/傳送門與港口落點"
+  acceptance: "規劃圖 SVG 中英版標 Lectio 主城＋高度標籤＋港口 POI；layout-audit 驗建築避路/入口淨空/BFS 連通/傳送門與港口落點"
 lighting_zones:
   # 燈光分區驗收段：夜間三區各有刻意亮度，不以全場均亮為準
   - id: town-warm-windows
@@ -87,14 +88,14 @@ npcs:
 tech:
   renderer: "Three.js r170（floor-041 共用檔）+ importmap；不跟進 WebGPU/TSL（手機相容優先）"
   tone_mapping: "ACES（現行 renderer 設定）"
-  light_presets: "正午/夜晚雙光預設沿用 applySkyTime 單一合成點（S04），第二城不另設光源系統"
-  second_city_calls: "InstancedMesh 控 calls：第二城新增 mesh 約 33（40 棟/攤位/路燈/樹/階梯全 instanced）"
+  light_presets: "正午/夜晚雙光預設沿用 applySkyTime 單一合成點（S04），Lectio 不另設光源系統"
+  lectio_calls: "InstancedMesh 控 calls：Lectio 新增 mesh 約 33（40 棟/攤位/路燈/樹/階梯全 instanced）"
   step_rise_max_m: 0.2
   stairs_calls_budget: 1
   budgets:
     measured_desktop: {fps: 60, calls: [606, 650], tris: 2060000, p95_ms: 16.9, note: "ROG Chrome 實測 2026-12-19，合併後 main"}
     hall_calls_before_merge: [1107, 1125]
-    hall_merge: "大廳靜態合批（material+cast/receiveShadow，透明排除，?merge=0 rollback）：Node 量測 mesh 1657→999（象限分桶）、tris 不變、shadow caster 362→52；實機 calls/FPS 待驗"
+    hall_merge: "大廳靜態合批（material+cast/receiveShadow，透明排除，?merge=0 rollback）：Node 量測 mesh 1657→1056（10m 格）、tris 不變、shadow caster 362→72；實機 calls/FPS 待驗"
     scenery_calls_target: 120
     combat_calls_target: 150
   pbr:

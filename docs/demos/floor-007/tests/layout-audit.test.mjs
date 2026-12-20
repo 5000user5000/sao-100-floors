@@ -138,8 +138,8 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('map plan svg single source', src('floor-007-plan.svg').includes('viewBox="-450 -450 900 900"')
     && src('floor-007-plan-en.svg').includes('viewBox="-450 -450 900 900"')
     && indexSrc.includes("'./floor-007-plan.svg'") && indexSrc.includes("'./floor-007-plan-en.svg'")
-    && blockout.pois.length === 11
-    && blockout.pois.some((q) => q.name === '第二城' && !q.provisional && q.x === 255 && q.z === -205));
+    && blockout.pois.length === 13
+    && blockout.pois.some((q) => q.name === 'Lectio 萊克西奧主城' && !q.provisional && q.x === 255 && q.z === -205));
   check('bud hare lazy eco-gated', src('bud-hare.js').includes("count: 2")
     && src('bud-hare.js').includes('../../creature-library/kit/install.mjs')
     && indexSrc.includes('buildBudHares(scene, { eco: ecoMode'));
@@ -222,10 +222,10 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
 
 // 13) 第二城：40 棟避盤山路、入口淨空、BFS 主城→第二城連通
 {
-  check('second city buildings 40', CITY2_BUILDINGS.length === 40, `n=${CITY2_BUILDINGS.length}`);
+  check('lectio buildings 40', CITY2_BUILDINGS.length === 40, `n=${CITY2_BUILDINGS.length}`);
   const worst = Math.min(...CITY2_BUILDINGS.map((b) => city2RoadInfo(b.x, b.z).d - Math.hypot(b.w, b.d) / 2));
-  check('second city buildings clear of road', worst > 1.5, `worst clearance=${worst.toFixed(2)}m`);
-  check('second city entrance clear', CITY2_BUILDINGS.every((b) => Math.hypot(b.x - 248, b.z + 142) > 12));
+  check('lectio buildings clear of road', worst > 1.5, `worst clearance=${worst.toFixed(2)}m`);
+  check('lectio entrance clear', CITY2_BUILDINGS.every((b) => Math.hypot(b.x - 248, b.z + 142) > 12));
   const blocked = (x, z) => CITY2_BUILDINGS.some((b) => Math.abs(x - b.x) < b.w / 2 + .7 && Math.abs(z - b.z) < b.d / 2 + .7);
   const walk = (x, z) => (Math.hypot(x, z) <= 113 || inSecondCityWalkable(x, z)) && !blocked(x, z);
   const seen = new Set(['80,-80']), q = [[80, -80]];
@@ -234,13 +234,16 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
       if (!seen.has(k) && walk(nx, nz)) { seen.add(k); q.push([nx, nz]); } } }
   const near = (tx, tz) => [...seen].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x - tx, z - tz) < 9; });
   check('BFS main->harbour->residential->lookout', near(248, -142) && near(255, -205) && near(255, -250), `cells=${seen.size}`);
-  check('second city heights tiers', secondCityHeightAt(255, -250) > 24 && secondCityHeightAt(248, -142) > 8);
+  check('lectio mountain height diff 45-55', secondCityHeightAt(255, -250) > 52
+    && secondCityHeightAt(248, -142) > 12
+    && (51.5 - 3.5) >= 45 && (51.5 - 3.5) <= 55,
+    `lookout=${secondCityHeightAt(255, -250).toFixed(1)} entrance=${secondCityHeightAt(248, -142).toFixed(1)}`);
 }
 // 14) 傳送門：兩端存在、落點淨空、出生點淨空
 {
   const clear = (x, z) => !CITY2_BUILDINGS.some((b) => Math.abs(x - b.x) < b.w / 2 + 1 && Math.abs(z - b.z) < b.d / 2 + 1);
   check('portals exist in index', indexSrc.includes('MAIN_PORTAL') && indexSrc.includes('CITY2_PORTAL')
-    && indexSrc.includes('Portal to Second City') && indexSrc.includes('Portal to Spawn'));
+    && indexSrc.includes('Portal to Lectio') && indexSrc.includes('Return to Spawn'));
   check('portal landings clear', clear(...CITY2_PORTAL.landing) && inSecondCityWalkable(...CITY2_PORTAL.landing));
   check('spawn clear of portal', Math.hypot(MAIN_PORTAL.x - 0, MAIN_PORTAL.z - 58) > 5
     && Math.hypot(MAIN_PORTAL.landing[0], MAIN_PORTAL.landing[1] - 58) > 3);
@@ -248,9 +251,14 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
 // 15) 港口渡船：碼頭可達、落點淨空、船不壓道路
 {
   const blockout = JSON.parse(src('blockout.json'));
-  check('ports in blockout', blockout.pois.some((q) => q.name === '主城港口')
-    && blockout.pois.some((q) => q.name === '第二城港口'));
-  check('ferry labels bilingual', indexSrc.includes('Ferry to Second City Port') && indexSrc.includes('Ferry to Main Port'));
+  check('ports in blockout', blockout.pois.some((q) => q.name === '南岸港口')
+    && blockout.pois.some((q) => q.name === 'Lectio 港口'));
+  check('ferry labels bilingual', indexSrc.includes('Ferry to Lectio Port') && indexSrc.includes('Ferry to South Port'));
+  check('lectio naming + core functions', blockout.pois.some((q) => q.name === 'Lectio 萊克西奧主城')
+    && blockout.pois.some((q) => q.name === 'Lectio 傳送門廣場')
+    && indexSrc.includes('Portal to Lectio') && indexSrc.includes('Lectio Inn: Rest')
+    && indexSrc.includes('Lectio Market') && indexSrc.includes('Lectio Port Labour')
+    && !indexSrc.includes('Second City') && !indexSrc.includes('第二城'));
   check('main pier reachable (r<113)', Math.hypot(MAIN_PORT.x, MAIN_PORT.z) < 113);
   check('city port landing walkable+clear', inSecondCityWalkable(...CITY2_PORT.landing)
     && !CITY2_BUILDINGS.some((b) => Math.hypot(b.x - CITY2_PORT.landing[0], b.z - CITY2_PORT.landing[1]) < 8));

@@ -946,6 +946,13 @@ export function createCasinoHall(THREE, opts = {}) {
   const hallFreeze = opts.hallFreeze ?? !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('hallfreeze') === '0');
   if (hallFreeze) {
     const dynamic = new Set([...spinners, rouletteBall].filter(Boolean));
+    // detectAnimated：動態標記／spinner／輪盤球／NPC 子樹一律排除合併
+    const detectAnimated = (o) => {
+      for (let a = o; a; a = a.parent) {
+        if (a === npcs.group || dynamic.has(a) || a.visible === false || a.userData?.dynamic || a.userData?.animated) return true;
+      }
+      return false;
+    };
     group.traverse(o => {
       for (let a = o; a; a = a.parent) if (a === npcs.group || dynamic.has(a)) return;
       o.matrixAutoUpdate = false; o.updateMatrix();
@@ -962,25 +969,34 @@ export function createCasinoHall(THREE, opts = {}) {
   // instanced、多材質、透明（保排序）、shader 材質、隱藏件。colliders/interactables 為座標式，不受影響。
   // rollback：?merge=0（與室外合批同一開關）或 opts.merge=false。
   const mergeStats = { before: 0, after: 0, mergedMeshes: 0, mergedGroups: 0, disabled: false };
+  const mergedCells = [];
   const hallMerge = opts.merge ?? !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('merge') === '0');
   if (!hallMerge) mergeStats.disabled = true;
   else if (THREE.BufferGeometry && THREE.BufferAttribute && THREE.Matrix4?.prototype?.invert) {
     group.updateMatrixWorld?.(true);
     const dynamic = new Set([...spinners, rouletteBall].filter(Boolean));
+    // detectAnimated：動態標記／spinner／輪盤球／NPC 子樹一律排除合併
+    const detectAnimated = (o) => {
+      for (let a = o; a; a = a.parent) {
+        if (a === npcs.group || dynamic.has(a) || a.visible === false || a.userData?.dynamic || a.userData?.animated) return true;
+      }
+      return false;
+    };
     const groups = new Map();
     group.traverse(o => {
       if (o.isMesh && o.visible) mergeStats.before++;
       if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material)) return;
       if (!o.material || o.material.transparent || o.material.isShaderMaterial || o.userData?.noMerge || o.userData?.dynamic) return; // skip dynamic 標記
-      for (let a = o; a; a = a.parent) { if (a === npcs.group || dynamic.has(a) || a.visible === false || a.userData?.dynamic) return; }
+      if (detectAnimated(o)) return;
       const g = o.geometry;
       if (!g?.attributes?.position?.array || g.morphAttributes?.position?.length) return;
       if (typeof g.clone !== 'function' || typeof g.applyMatrix4 !== 'function') return;
       const sig = ['position', 'normal', 'uv', 'color'].filter(a => g.attributes[a]).join(',');
       const wp = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
-      const quad = `${wp.x >= HALL_CONFIG.center[0] ? 1 : 0}${wp.z >= HALL_CONFIG.center[2] ? 1 : 0}`; // 象限分桶保 frustum culling
-      const key = `${quad}|${o.material.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${sig}`;
-      if (!groups.has(key)) groups.set(key, { material: o.material, cast: o.castShadow, receive: o.receiveShadow, sig, items: [] });
+      // key = 材質 + 陰影旗標 + 10m 格（保 frustum culling 與距離門檻裁切）
+      const cell = `${Math.floor((wp.x - HALL_CONFIG.center[0]) / 10)},${Math.floor((wp.z - HALL_CONFIG.center[2]) / 10)}`;
+      const key = `${cell}|${o.material.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${sig}`;
+      if (!groups.has(key)) groups.set(key, { material: o.material, cast: o.castShadow, receive: o.receiveShadow, sig, cell, items: [] });
       groups.get(key).items.push(o);
     });
     const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
@@ -1004,6 +1020,9 @@ export function createCasinoHall(THREE, opts = {}) {
       merged.computeBoundingSphere?.();
       const m = new THREE.Mesh(merged, grp.material);
       m.name = 'hall-merged-static'; m.castShadow = grp.cast; m.receiveShadow = grp.receive;
+      m.raycast = () => {}; // 合併格不參與 raycast（互動走座標式 colliders/interactables）
+      m.userData.mergedCell = grp.cell;
+      mergedCells.push(m);
       m.matrixAutoUpdate = false; m.updateMatrix();
       group.add(m);
       mergeStats.mergedMeshes += grp.items.length; mergeStats.mergedGroups++;
@@ -1026,7 +1045,7 @@ export function createCasinoHall(THREE, opts = {}) {
     }
     return best;
   }
-  return { group, colliders, interactables, npcs, nearestInteract, mergeStats,
+  return { group, colliders, interactables, npcs, nearestInteract, mergeStats, mergedCells,
     update(t) {
       lastT = t;
       for (const s of spinners) s.rotation.y = t * (t < roulette.spinUntil ? 4.5 : .7);
