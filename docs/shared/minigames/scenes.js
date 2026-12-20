@@ -533,6 +533,7 @@ export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, ba
   // ---------- 伐木 ----------
   // 樹圖為 960×540 整張疊圖，根部在 (480,443)，切口高度約 y=400；EDGE 為切口高度的樹幹左右緣。
   const EDGE = { tree_01: [476, 505], tree_02: [453, 476], tree_03: [455, 511], tree_04: [476, 495] };
+  const ART_LEAN = { tree_01: 14, tree_02: -20, tree_03: 4, tree_04: -8 }; // 圖中樹幹的實際傾角
   const Wd = { axe: 0, dust: false, fallen: false, creak: 0 };
   function woodcutting(st, dt) {
     const id = st.tree.id, base = asset?.(`woodcutting/${id}`);
@@ -545,18 +546,18 @@ export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, ba
     ctx.save(); ctx.scale(k, k);
     const sway = reduced ? 0 : (st.sway - st.lean * 0.3) * 0.6;
     const tilt = ph === 'back' && st.hinge < 0.3 ? side * (0.3 - st.hinge) * 10 : 0; // 鉸鏈變薄，樹開始往缺口側點頭
-    const fallA = dir * 82 * Math.min(1, (fallT / 2) ** 2);
+    // 倒下：切口以上的同一張樹圖繞鉸鏈轉到貼地（含圖本身傾角），樹樁與切口留在原地
+    const lean0 = ART_LEAN[id] ?? st.lean;
+    const fallA = dir ? (dir * 95 - lean0) * Math.min(1, (fallT / 2) ** 2) : 0;
     const hingeX = side > 0 ? R - wid * st.notch : L + wid * st.notch;
     const drawTree = (extra) => {
-      if (Wd.fallen) { // 倒地圖；倒向與圖相反時左右翻轉
-        ctx.save(); if (dir && dir !== st.target) { ctx.translate(960, 0); ctx.scale(-1, 1); } ctx.drawImage(asset(`woodcutting/${id}_fallen`) || base, 0, 0, 960, 540); ctx.restore(); return;
-      }
       const ang = (sway + tilt + fallA) * Math.PI / 180;
       // 切口以下（樹樁）不動
       ctx.save(); ctx.beginPath(); ctx.rect(0, CUT + 2, 960, 540); ctx.clip(); ctx.drawImage(base, 0, 0, 960, 540); ctx.restore();
       // 切口以上繞鉸鏈轉
-      ctx.save(); ctx.beginPath(); ctx.rect(0, -400, 960, CUT + 402); ctx.clip();
+      ctx.save();
       const px = side ? hingeX : ROOT.x; ctx.translate(px, CUT); ctx.rotate(ang); ctx.translate(-px, -CUT);
+      ctx.beginPath(); ctx.rect(0, -400, 960, CUT + 402); ctx.clip(); // 在樹的座標系裁切，轉動後整棵上半部都在
       ctx.drawImage(base, 0, 0, 960, 540); extra?.(); ctx.restore();
     };
     const cuts = () => {
@@ -580,9 +581,7 @@ export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, ba
       }
     };
     drawTree();
-    if (!Wd.fallen) { // 切口畫在樹樁與樹幹交界，倒下時跟著上半部
-      ctx.save(); if (fallA) { ctx.translate(hingeX, CUT); ctx.rotate(fallA * Math.PI / 180 * 0.15); ctx.translate(-hingeX, -CUT); } cuts(); ctx.restore();
-    }
+    cuts(); // 切口與樹樁不動
     // 讀傾向：鉛垂線對照樹幹軸線
     if (ph === 'read' || ph === 'notch') {
       ctx.setLineDash([8, 8]); ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ROOT.x, ROOT.y); ctx.lineTo(ROOT.x, 90); ctx.stroke(); ctx.setLineDash([]);
