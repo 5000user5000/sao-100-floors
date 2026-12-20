@@ -166,6 +166,7 @@ jobs:
           python scripts/generate_player_cards.py
           python scripts/enrich_demos_seo.py
           python scripts/build_seo_files.py
+          python scripts/test_build_seo_files.py
           mkdir -p docs/media
           cp .github/sao-100-floors-trailer.mp4 .github/sao-100-floors-trailer.webp docs/media/
 
@@ -200,6 +201,11 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Notify IndexNow for recently updated URLs
+        if: github.event_name == 'push' || github.event_name == 'schedule'
+        continue-on-error: true
+        run: python scripts/ping_indexnow.py --max-age-days 2
 
       - name: Auto-deliver live SAO Player Card to merged PR
         if: github.event_name == 'push' && steps.merged-pr.outputs.pr_number != ''
