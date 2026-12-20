@@ -123,6 +123,14 @@ float sht = 1.0 - smoothstep(120.0, 180.0, distance(q, vec2(-200.0, -220.0)));
 float wetN = smoothstep(0.35, 0.7, texture2D(t_grass, q / 29.0 + 0.61).r);
 vWet = vSplat.x * sht * (0.45 + 0.55 * wetN);
 diffuseColor.rgb *= 1.0 - 0.32 * vWet;
+// 目標卡 shroud R5：霧林地表疊暖色樹冠斑光，打破整片灰褐
+{ float sw = 1.0 - smoothstep(100.0, 160.0, distance(q, vec2(-200.0, -230.0)));
+  float ck2 = sin(q.x * 0.19 + sin(q.y * 0.13) * 2.1) * sin(q.y * 0.17 + sin(q.x * 0.11) * 2.4) + 0.3 * sin(q.x * 0.53 - q.y * 0.41);
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.7, 0.72, 0.78), vec3(1.5, 1.28, 0.92), smoothstep(0.1, 0.5, ck2)), sw); }
+// 目標卡 grotto-inner R5：兩側崖腳窄溝濕痕（坡腳一帶），路中不鋪
+{ float ic = smoothstep(1180.0, 1230.0, -vW.z); float ny = normalize(vWN).y;
+  float band = smoothstep(0.9, 0.97, ny) * (1.0 - smoothstep(0.985, 0.998, ny));
+  vWet = max(vWet, band * ic * 0.15); diffuseColor.rgb *= 1.0 - 0.42 * band * ic; }
 // 目標卡 grotto P0：石窟內崖腳陰影，往路中漸淡（以坡度當距崖腳的代理）
 float inCave = smoothstep(1180.0, 1230.0, -vW.z);
 diffuseColor.rgb *= mix(1.0, mix(0.5, 1.0, smoothstep(0.8, 0.997, normalize(vWN).y)), inCave);
@@ -470,6 +478,14 @@ export function buildProps(scene, env, collider, lowSpec) {
   for (const [x, y, ry] of stalls) blobs.push([x, y, 4.6, 3.2, ry]);
   for (const [x, y] of [[-24.5, 20], [-25, 21.2], [-24, 9.5], [-20.2, 26.4], [-19.4, 25.3], [-21, 3.2], [24.5, 25], [25.4, 24], [23.6, 11]]) if (ok(x, y, 0.5)) { I.add(r() < 0.5 ? 'barrel' : 'crate', x, y, r() * 6.28); blobs.push([x, y, 1.5]); }
   // 目標卡 street/plaza P0：攤腳、木桶、石碑的接觸軟陰影（合成一個網格）
+  // 目標卡 street R5：路旁樹影斑（避開攤位紅白頂下方）
+  const r3 = rng(4242);
+  for (let t = 30; t < 118; t += 4.5) for (const side of [-1, 1]) {
+    if (r3() < 0.45) continue;
+    const off = 4 + r3() * 6, x = d.x * t + n.x * off * side, y = d.y * t + n.y * off * side;
+    if (stalls.some(([sx, sy]) => Math.hypot(x - sx, y - sy) < 4)) continue;
+    const sz = 3 + r3() * 4; blobs.push([x, y, sz, sz * (0.5 + r3() * 0.4), r3() * 3]);
+  }
   scene.add(blobField(blobs, heightAt, 'street-contact'));
   // 南側房舍後的矮石牆
   for (let x = -44; x <= 44; x += 2.2) if (ok(x, -45, 0.4)) I.add('wall', x, -45, 0);

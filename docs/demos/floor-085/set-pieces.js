@@ -141,9 +141,9 @@ export function buildPlazaDress(scene, env, lowSpec) {
   scene.add(hedges); out.push(hedges);
   // 目標卡 plaza P1：外圈樹影貼片，避開門前南北主通道
   const ts = [];
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16 + r() * 0.03) * Math.PI * 2; if (Math.abs(Math.cos(a)) < 0.2) continue;
-    const d = 22 + r() * 5, sx = 4 + r() * 4;
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26 + r() * 0.03) * Math.PI * 2; if (Math.abs(Math.cos(a)) < 0.2) continue;
+    const d = 20 + r() * 7, sx = 4 + r() * 5;
     ts.push([Math.cos(a) * d, Math.sin(a) * d, sx, sx * (0.5 + r() * 0.3), r() * 3]);
   }
   const tsh = blobField(ts, (x, y) => (Math.hypot(x, y) < 23.4 ? 0.72 - 0.38 : heightAt(x, y)), 'plaza-tree-shadows'); tsh.material = tsh.material.clone(); tsh.material.opacity = 0.8;
