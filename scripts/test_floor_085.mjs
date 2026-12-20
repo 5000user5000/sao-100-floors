@@ -454,7 +454,8 @@ await test('圖鑑：4 魔物、9 區域、12 物品對應遊戲資料；首次�
   assert.ok(q.unlock('monsters', 'crab')); assert.ok(!q.unlock('monsters', 'crab'), '只解鎖一次'); q.unlock('zones', 'lake'); q.unlock('drops', 'wet_leaf');
   const q2 = new Quest(store); assert.ok(q2.unlocked('monsters', 'crab') && q2.unlocked('zones', 'lake') && q2.unlocked('drops', 'wet_leaf'), '讀檔保留');
   const html = codexHTML((k, id) => q2.unlocked(k, id));
-  assert.ok(html.includes('澤蟹') && !html.includes('霧樹人</b>')); assert.equal((html.match(/class="locked"/g) || []).length, 4 + 9 + 12 + 41 - 3);
+  assert.ok(html.includes('澤蟹') && !html.includes('霧樹人</b>')); assert.equal((html.match(/class="locked"/g) || []).length, 8, '每類一列尚未發現'); assert.ok(html.includes('尚未發現 3 項') && html.includes('尚未發現 8 項') && !html.includes('???'));
+  assert.equal((html.match(/data-jump=/g) || []).length, 8);
   assert.ok(html.includes('1 / 4'));
   const bad = parseSave(JSON.stringify({ v: SAVE_VERSION, codex: { monsters: { crab: true, 'x<y': true, mushroom: 1 }, zones: [1] } }));
   assert.deepEqual(bad.codex, { monsters: { crab: true }, zones: {}, drops: {}, fish: {}, herbs: {}, ores: {}, alchemy: {}, goods: {} });
@@ -517,11 +518,11 @@ await test('生活與商品圖鑑：41 項涵蓋全部生活物品與商品；�
   const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
   const q = new Quest(store);
   assert.equal(q.unlocked('fish', 'f085_fish_01'), false);
-  assert.match(cxHTML((k, id) => q.unlocked(k, id)), /data-codex="fish:f085_fish_01" class="locked"/);
+  assert.ok(!cxHTML((k, id) => q.unlocked(k, id)).includes('fish:f085_fish_01'));
   assert.equal(q.unlock('fish', 'f085_fish_01'), true); assert.equal(q.unlock('fish', 'f085_fish_01'), false);
   q.unlock('goods', 'f085_vendor_dew');
   const q2 = new Quest(store); assert.ok(q2.unlocked('fish', 'f085_fish_01') && q2.unlocked('goods', 'f085_vendor_dew'));
   const html = cxHTML((k, id) => q2.unlocked(k, id), (id) => `src="./icons/${id}.webp"`);
-  assert.match(html, /<h3>魚<small>1 \/ 8<\/small>/); assert.match(html, /<h3>商品<small>1 \/ 10<\/small>/); assert.match(html, /src="\.\/icons\/f085_fish_01\.webp"/);
+  assert.match(html, /<h3 id="cx-fish">魚<small>1 \/ 8<\/small>/); assert.match(html, /<h3 id="cx-goods">商品<small>1 \/ 10<\/small>/); assert.match(html, /src="\.\/icons\/f085_fish_01\.webp"/);
 });
 console.log(`# ${n} tests passed`);

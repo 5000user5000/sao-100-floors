@@ -175,14 +175,17 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // 圖鑑頁面：unlocked(kind, id) 回傳是否已解鎖
 export function codexHTML(unlocked, icon = () => '') {
   const sec = { monsters: '魔物', zones: '區域', drops: '物品', fish: '魚', herbs: '草藥', ores: '礦石', alchemy: '煉金', goods: '商品' };
-  return CODEX_KINDS.map((k) => {
-    const list = CODEX[k], n = list.filter((e) => unlocked(k, e.id)).length;
-    return `<h3>${sec[k]}<small>${n} / ${list.length}</small></h3><ul class="codex">` + list.map((e) => {
-      if (!unlocked(k, e.id)) return `<li data-codex="${k}:${esc(e.id)}" class="locked"><b>???</b><p>???</p></li>`;
+  // 分類跳轉列：手機上不必一路捲動
+  const chips = '<nav class="cxchips">' + CODEX_KINDS.map((k) => `<button data-jump="${k}">${sec[k]}</button>`).join('') + '</nav>';
+  return chips + CODEX_KINDS.map((k) => {
+    const list = CODEX[k], open = list.filter((e) => unlocked(k, e.id)), left = list.length - open.length;
+    const rows = open.map((e) => {
       let extra = k === 'monsters' ? `<p class="rw">習性：${esc(e.habit)}</p><p class="rw">弱點：${esc(e.weakness)}</p>` : '';
       const img = ITEM_KINDS.includes(k) && icon(e.id) ? `<img alt="" ${icon(e.id)}>` : '';
       if (e.source) extra += `<p class="rw">來源：${esc(e.source)}</p>`;
       return `<li data-codex="${k}:${esc(e.id)}">${img}<b>${esc(e.name)}</b><p>${esc(e.description)}</p>${extra}</li>`;
-    }).join('') + '</ul>';
+    });
+    if (left) rows.push(`<li class="locked" data-left="${left}">尚未發現 ${left} 項</li>`);
+    return `<h3 id="cx-${k}">${sec[k]}<small>${open.length} / ${list.length}</small></h3><ul class="codex">${rows.join('')}</ul>`;
   }).join('');
 }

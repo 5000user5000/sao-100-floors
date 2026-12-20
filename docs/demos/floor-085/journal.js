@@ -28,6 +28,7 @@ export class Journal {
     const tabs = `<div class="jtabs"><button data-tab="quests" aria-pressed="${this.tab !== 'codex'}">任務・背包</button><button data-tab="codex" aria-pressed="${this.tab === 'codex'}">圖鑑</button></div>`;
     this.list.innerHTML = tabs + (this.tab === 'codex' ? codexHTML((k, id) => this.quest.unlocked(k, id), iconAttrs)
       : journalHTML(this.quest.journal()) + (this.bag ? bagHTML(this.bag.list(), itemIcon) : ''));
+    for (const b of this.list.querySelectorAll('.cxchips button')) b.onclick = () => { this.list.querySelector(`#cx-${b.dataset.jump}`)?.scrollIntoView({ block: 'start' }); };
     for (const b of this.list.querySelectorAll('.jtabs button')) b.onclick = () => { this.tab = b.dataset.tab; this.sfx?.play('click'); this.paint(); };
   }
   get open() { return this.el.classList.contains('on'); }
