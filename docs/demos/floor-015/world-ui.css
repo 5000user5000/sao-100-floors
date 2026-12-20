@@ -272,6 +272,37 @@ body:has(dialog[open]) :is(#interact-prompt, .top-orbs, #zone-banner, #toast-fee
   font-size: 10.5px;
   color: var(--muted);
 }
+.sp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.sp-track {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  transform: skewX(-28deg);
+  overflow: hidden;
+}
+.sp-fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #0ea5e9, #7de8ff);
+  transform-origin: left center;
+  transition: transform 0.08s linear;
+}
+.sp-fill.exhausted { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+.sp-text {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: #bae6fd;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+}
 .status-strip {
   margin-top: 6px;
   display: flex;
@@ -1015,4 +1046,24 @@ body:has(dialog[open]) :is(#interact-prompt, .top-orbs, #zone-banner, #toast-fee
 .still *, .still *::before, .still *::after, .still dialog::backdrop {
   transition-duration: 0s !important;
   animation: none !important;
+}
+
+/* Shared aincrad-hud compatibility scoping for Floor 015 */
+.th-root {
+  z-index: 28;
+  display: none;
+}
+.th-root.th-editing { display: block !important; z-index: 60 !important; }
+body:has(#title-overlay:not(.hidden)) .th-root:not(.th-editing),
+body:has(dialog[open]) .th-root:not(.th-editing),
+body:has(.ls-overlay) .th-root:not(.th-editing),
+body:has(#link-start-overlay) .th-root:not(.th-editing) {
+  display: none !important;
+}
+.th-root .th-hp,
+.th-root .th-stats,
+.th-root .th-menu { display: none !important; }
+@media (pointer: coarse), (hover: none) {
+  body:has(#hud-layer.visible) .th-root { display: block; }
+  body:has(#hud-layer.visible) .hotbar { display: none; }
 }

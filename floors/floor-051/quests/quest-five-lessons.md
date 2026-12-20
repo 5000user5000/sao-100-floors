@@ -16,7 +16,7 @@ world_flags_set:
   - "flag_f051_formation_table"
   - "flag_f051_signal_partial"
   - "flag_f051_boss_gate_open"
-version: "V0.3.0.5"
+version: "V0.3.0.6"
 ai_assisted: true
 ai_workflow: "人類層主定五次造訪五堂課、撤退重整與唯一 NPC；AI 協助把課表落成任務目標、失敗結算與旗標規格，經人工審校"
 human_curator: "SmileBear (@billcheng749)"
@@ -133,4 +133,4 @@ human_curator: "SmileBear (@billcheng749)"
 
 **狀態機（全鏈共用）**：`available → active → retreat_settled（撤退結算，可續）→ completed`；每週任務另有 `expired`（week_id 切換自動作廢、不懲罰）。`retreat_settled` 是本層任務系統與一般 MMORPG 任務日誌的關鍵差異：撤退是合法的推進狀態，不是失敗重來。共用任務日誌 RFC（#409–#417）定版時，本狀態機只換欄位名、不換語意（比照 interfaces.md 資料契約原則）。
 
-**旗標登錄（防撞名，新增旗標先在此登錄）**：`flag_f051_lesson_progress`（0–5）、`flag_f051_armor_codex`、`flag_f051_formation_table`、`flag_f051_signal_partial`、`flag_f051_boss_gate_open`、`flag_f051_boss_memory_global`／`_party`（boss.md §4）、`flag_f051_unsent_letter`、`flag_f051_ninth_day`、`flag_f051_supply_duty_week`、`flag_f051_deep_pit_seal_stage`、`flag_f051_deep_pit_open`、`flag_f051_ritual_record`、`flag_f051_smilebear_met`（npcs/npc-smilebear.md，首次遭遇解鎖情報板「安靜是預警」條目）。命名規則 `flag_f051_<主題>`；隊伍私有旗標（boss_memory_party）永不跨層、永不公開，其餘皆可由情報板讀取。
+**旗標登錄（防撞名，新增旗標先在此登錄）**：`flag_f051_lesson_progress`（0–5）、`flag_f051_armor_codex`、`flag_f051_formation_table`、`flag_f051_signal_partial`、`flag_f051_boss_gate_open`、`flag_f051_boss_memory_global`／`_party`（boss.md §4）、`flag_f051_unsent_letter`、`flag_f051_ninth_day`、`flag_f051_supply_duty_week`、`flag_f051_deep_pit_seal_stage`、`flag_f051_deep_pit_open`、`flag_f051_ritual_record`、`flag_f051_smilebear_met`（npcs/npc-smilebear.md，首次遭遇解鎖情報板「安靜是預警」條目）、`flag_f051_boss_cleared`（interfaces.md §6.15，世界旗標：試作收割者擊破、上升樓梯永久開啟，寫入後不可逆）、`flag_f051_gate_registered`（interfaces.md §6.16，世界旗標：轉移門首次登錄、結晶落點改 A 區平台，寫入後不可逆；旗標總數 16）。命名規則 `flag_f051_<主題>`；隊伍私有旗標（boss_memory_party）永不跨層、永不公開，其餘皆可由情報板讀取。
