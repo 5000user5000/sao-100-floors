@@ -95,10 +95,13 @@ export async function buildP2Props(scene, lowSpec, trees, terrain) {
     const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); n.y = 0; if (n.lengthSq() < 0.1) continue; n.normalize();
     lm.push(new T.Matrix4().compose(hit.point.clone().addScaledVector(n, -0.04), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.atan2(n.x, n.z)), new T.Vector3(sc, sc, sc)));
   }
+  // R19 霧林：(-156,236) 一帶地面平淡，散放斷枝當落葉堆，避開路面
+  const sr = rng(1907), sfm = [];
+  for (let k = 0; k < 400 && sfm.length < (lowSpec ? 5 : 16); k++) { const a = sr() * 6.283, d = 2.5 + sr() * 11, x = -154 + Math.cos(a) * d, y = 233 + Math.sin(a) * d; if (routeDist(x, y) < 2.2) continue; sfm.push(place(x, y, gy(x, y) - 0.02, sr() * 6.283, 1.3 + sr() * 0.7)); }
   return {
     sluice: (() => { const l = instance(scene, ledge, lm, 'ledge'), c = new T.Color(0.42, 0.46, 0.5); for (const im of l) { for (let i = 0; i < im.count; i++) im.setColorAt(i, c); } return l; })(), // 洞內暗，壓低亮度貼合岩壁
     hall: instance(scene, collar, cm, 'collar'), lake: instance(scene, flower, fm, 'lampflower'),
-    passage: instance(scene, root, rootAt([...new Set([...pick(node('passage'), lowSpec ? 3 : 6), ...pick({ x: 100, y: 1040 }, lowSpec ? 3 : 6)])]), 'root'), shroud: instance(scene, root, rootAt([...new Set([...pick(node('shroud'), lowSpec ? 3 : 6), ...pick({ x: -152, y: 237 }, lowSpec ? 2 : 5)])]), 'root'),
+    passage: instance(scene, root, rootAt([...new Set([...pick(node('passage'), lowSpec ? 3 : 6), ...pick({ x: 100, y: 1040 }, lowSpec ? 3 : 6)])]), 'root'), shroud: instance(scene, root, rootAt([...new Set([...pick(node('shroud'), lowSpec ? 3 : 6), ...pick({ x: -152, y: 237 }, lowSpec ? 2 : 5)])]), 'root').concat(instance(scene, branch, sfm, 'branch')),
     maze: [...instance(scene, root, rootAt(pick({ x: -231, y: 744 }, lowSpec ? 2 : 4)), 'root'), ...instance(scene, branch, mzBr, 'branch')],
     plaza: [...instance(scene, curb, km, 'curb'), ...instance(scene, basket, bm, 'basket')], bounty: instance(scene, branch, brm, 'branch'),
   };

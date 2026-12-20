@@ -273,8 +273,8 @@ export function buildHallDress(scene, env, lowSpec, collider) {
   const inlay = gk.mesh(new T.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: '#c8b890', emissive: '#000000', polygonOffset: true, polygonOffsetFactor: -2 }));
   inlay.name = 'hall-inlay'; scene.add(tiers, inlay); out.push(tiers, inlay);
   ring.position.set(h9.x, hh + 0.7, -h9.y); ring.name = 'hall-glyph'; ring.renderOrder = 2;
-  { const st = canvasTex(128, 128, (x, w, h) => { const g = x.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(0.6, 'rgba(0,0,0,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }); // R18：盤繞身軀下的柔和陰影
-    const sh = new T.Mesh(new T.CircleGeometry(15, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false })); sh.position.set(h9.x, hh + 0.72, -h9.y); sh.renderOrder = 3; sh.name = 'hall-coil-shadow'; scene.add(sh); out.push(sh); }
+  { const st = canvasTex(128, 128, (x, w, h) => { const g = x.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, '#1c1c1c'); g.addColorStop(0.55, '#3a3a3a'); g.addColorStop(0.8, '#9a9a9a'); g.addColorStop(1, '#ffffff'); x.fillStyle = g; x.fillRect(0, 0, w, h); }); // R19：盤身陰影改乘法混合（光照後壓暗），衰減收緊在身下
+    const sh = new T.Mesh(new T.CircleGeometry(12, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: st, transparent: true, blending: T.MultiplyBlending, premultipliedAlpha: true, depthWrite: false, fog: false })); sh.position.set(h9.x + 1.5, hh + 0.72, -(h9.y - 3)); sh.renderOrder = 3; sh.name = 'hall-coil-shadow'; scene.add(sh); out.push(sh); }
   // 旗幟：深藍底、金邊、水晶紋
   const bt = canvasTex(128, 320, (x, w, h) => {
     const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1b2c4e'); g.addColorStop(1, '#0f1a30'); x.fillStyle = g;
