@@ -1,4 +1,4 @@
-<!-- ai_assisted: true · human_reviewed: false -->
+<!-- ai_assisted: true · human_reviewed: true -->
 
 ## 樓層生態與野怪
 

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Geometry hints only. Never infer device compatibility, rights or release status.
 const bands = [[5000, 'S'], [20000, 'A'], [50000, 'B'], [100000, 'C'], [Infinity, 'D']]
 
