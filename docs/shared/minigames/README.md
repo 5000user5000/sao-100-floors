@@ -1,0 +1,69 @@
+# 生活技能小遊戲（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲）
+
+採集與製作時用的小遊戲。每種都照實際動作拆成步驟，而不是只按一次時機條。規則與畫面分開：規則是純 ES module，不依賴 DOM 或 three.js；`panel.js` 是可選的觸控面板，`sfx.js` 是可選的音效。試玩：`docs/shared/minigames/demo.html`。
+
+| 類型 | 建立 | 步驟 | 結果欄位 |
+|---|---|---|---|
+| `fishing` | `createFishing({species, zone, hour, weather, rod, line, bait})` | 按住蓄力拋竿（往返，附弧線預覽）→ 等待，小抖動是試咬，提早揚竿會嚇跑魚 → 大幅下沉時揚竿 → 拉扯：按住收線、放開放線，魚有體力與動作（休息、游動、猛衝、逃竄），張力過高斷線、太鬆脫鉤、線放光逃走 → 上岸 | `species, name, size, rarity, item` |
+| `herbs` | `createHerbGathering({herb, field, decoys, hour})` | 在相似植物中認出正確那株 → 按住撥土（過頭會刮傷）→ 選工具：挖根、剪莖、摘花 → 依根向拖曳方向、按住施力，壓力停在綠區；太猛一段段斷根 | `intact, freshness, toolOk` |
+| `alchemy` | `createBrew({recipe})` | 研缽研磨到目標細度 → 按住加火控溫 → 依序投料 → 依方向攪拌、看顏色變化 → 對的顏色出鍋。錯序、過攪、太冷做出失敗品；過熱、逆攪可得變種 | `item, variant, color, orderErrors` |
+| `mining` | `createMining({ore})` | 敲礦面聽聲（清脆＝裂縫）→ 礦石轉動，裂縫轉到鎬下時放手下鎬，力道依硬度 → 打偏或過猛崩角降純度 | `purity` |
+| `smithing` | `createSmithing({recipe})` | 按住鼓風燒到指定火色 → 出爐，點部位，短按輕敲、長按重敲 → 冷了回爐，冷敲會裂 → 降到淬火溫度時淬火 | `accuracy, reheats` |
+| `cooking` | `createCooking({dish})` | 依食譜步驟：等速切塊、按住加火讓指針停在火力區、熟度到標記時加料／翻面／加蓋、起鍋 | `doneness, burnt` |
+| `bugs` | `createBugCatching({bug})` | 按住慢慢靠近（蟲在動時容易發現你）→ 進入範圍後點位置揮網；停著時網到翅膀完整 | `intact` |
+
+`createMinigame(type, opts)` 依類型建立。範例資料在 `sample-data.js`（魚 12、礦 8、鍛造 4、料理 10、草藥 10、煉金 10、蟲 8，全為原創），樓層請換成自己的資料，欄位說明見各檔開頭註解。
+
+## 共通介面
+
+- 時間只靠 `step(dt秒)` 推進，大步會拆成 50ms 小步；亂數用 `seed` 或注入 `rng`。同種子、同操作，結果相同。
+- 輸入只有三種：`press()`、`release()`（單鍵按住／放開，滑鼠、觸控、空白鍵都可）、`choose({...})`（點選位置或按鈕）。錯誤回傳 `{ok:false, reason}`，不丟錯；結束後回 `reason:'finished'`。
+- `state`：目前階段與畫面需要的數值。`result()`：`{status, score, quality, ...}`，`status` 為 `success`、`fail`、`skipped`、`aborted`；`quality` 為 `poor`、`normal`、`good`、`perfect`，與 S17、S18 相同。
+- 事件：`on(type, fn)`，`'*'` 收全部。可接音效、動畫或鏡頭震動，例如釣魚的 `cast`、`splash`、`nibble`、`bite`、`hook`、`fish-mode`、`tension-warn`、`reel`、`snap`、`escape`、`land`。
+- `hints()`：目前階段的提示文字。
+
+## 無障礙
+
+- `difficulty: 'easy'|'normal'|'hard'` 或 0–1，`assist: true` 再放寬一級：判定窗、溫度帶、容差都跟著變寬。
+- `autoComplete(quality)` 直接以指定品質完成（`status:'skipped'`），給無法操作的玩家或測試用；`abort()` 放棄。
+- 面板顏色只用藍（安全）與橙（危險），危險區另加斜線紋與文字；`reducedMotion: true`（預設跟隨系統）關閉畫面震動與浮標晃動。按鈕最小 52px。
+
+## 接到 S17 生活技能
+
+```js
+import { createMinigame, grantToInventory, craftWithOutcome } from '../../shared/minigames/index.js';
+import { mountMinigamePanel } from '../../shared/minigames/panel.js';
+import { createMinigameSfx } from '../../shared/minigames/sfx.js';
+
+const sfx = createMinigameSfx({ volume: settings.sfx });       // 可省略，省略時無聲
+const game = createMinigame('herbs', { herb: myHerb, hour: clock.hour(), seed: Date.now() });
+sfx.attach(game);
+const panel = mountMinigamePanel(overlay, game, {
+  art: new URL('../../shared/minigames/assets/', import.meta.url),  // 可省略，省略時畫向量圖形
+  onDone(r) {
+    grantToInventory(life.inventory, r, { proficiency: life.proficiency, kind: 'gather' }); // 存成 item@good
+    panel.destroy();
+  },
+});
+// 煉金：成功才 craft，品質與變種寫入
+craftWithOutcome(life.recipes, recipeDefs, recipeId, brewGame.result());
+```
+
+- `grantToInventory` 把不同品質分開堆疊（`item@good`；普通品質不加後綴），可用 `idFor` 自訂。失敗、放棄不給。
+- `craftWithOutcome` 只在成功時呼叫 `recipes.craft`，暫時以小遊戲品質與變種成品取代配方預設；失敗不扣材料，是否另扣由樓層決定。
+- 鍛打接 S20：`forge.craft` 後以 `smithingBonus(outcome)` 取得建議耐久倍率，是否採用由樓層決定。
+
+## 圖與音效
+
+- `assets/`：七張面板背景與道具圖；`assets/icons/<資料 id>.webp`：範例資料圖示（草藥另有 `<id>_lookalike`）。缺圖時面板照常運作；資料不在範例中時傳 `icons: false` 避免多餘請求。
+- `sfx/`：32 個 synth v1 音效 JSON，瀏覽器內以 `docs/shared/audio/synth` 合成，不含音檔。事件與音效對照在 `SFX_MAP`，樓層可改。
+- 全部為原創，不含任何既有遊戲的名稱、圖或文字。
+
+## 驗證
+
+```bash
+node --test docs/shared/minigames/tests/
+node docs/shared/audio/synth/cli.mjs check docs/shared/minigames/sfx
+```
+
+測試涵蓋每種遊戲的成功、失敗、邊界與固定種子重現。存檔：小遊戲是短流程，不提供 `toJSON`；中斷時樓層直接重開即可。
