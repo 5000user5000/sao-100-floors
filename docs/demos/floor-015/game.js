@@ -15,6 +15,7 @@
  *   saves progress matching systems/save-schema.json, awards LA Bonus "碎潮曲刃 (Tide-Cleaver Falchion)".
  */
 
+import { readProgress, writeProgress } from './progress.js';
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
@@ -2195,7 +2196,7 @@ export class Floor015BossGame {
 
     // Write Floor 15 clear state strictly matching systems/save-schema.json v1.0
     try {
-      const raw = localStorage.getItem('sao_save_state');
+      const raw = readProgress();
       const save = raw ? JSON.parse(raw) : {};
       const handle = localStorage.getItem('sao_player_id') || save.player?.handle || 'KIRITO';
       save.schema_version = '1.0';
@@ -2229,7 +2230,7 @@ export class Floor015BossGame {
       }
       save.world_flags.flag_f015_sluice_gate_balanced = true;
       save.world_flags.flag_f015_boss_cleared = true;
-      localStorage.setItem('sao_save_state', JSON.stringify(save));
+      writeProgress(save);
     } catch {}
 
     const rank = (this.elapsedFight < 120 && (this.parryCount >= 2 || this.pillarStuckCount >= 1))
