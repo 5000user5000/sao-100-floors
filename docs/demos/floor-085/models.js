@@ -105,6 +105,16 @@ export function placeBuildings(scene, gl, collider) {
   const g7 = node('grotto'), pa = node('passage');
   const L = Math.hypot(pa.x - g7.x, pa.y - g7.y), ux = (pa.x - g7.x) / L, uy = (pa.y - g7.y) / L;
   put('grotto', g7.x + ux * 8, g7.y + uy * 8, yawTo(ux, uy));
+  // 目標卡 12-grotto-gate R5：拱門內改成深暗隧道，深處一點藍光（取代平板褐色內壁的觀感）
+  {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#05080b'; x.fillRect(0, 0, 64, 128);
+    const g = x.createRadialGradient(32, 78, 2, 32, 78, 30); g.addColorStop(0, 'rgba(70,140,200,0.6)'); g.addColorStop(0.35, 'rgba(20,50,80,0.4)'); g.addColorStop(1, 'rgba(5,8,11,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 128);
+    const gx = g7.x + ux * 8 - ux * 1.6, gy = g7.y + uy * 8 - uy * 1.6;
+    const tun = new T.Mesh(new T.PlaneGeometry(7, 10), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c) }));
+    tun.position.set(gx, heightAt(gx, gy) + 5, -gy); tun.rotation.y = Math.atan2(ux, -uy) ; tun.name = 'grotto-tunnel'; scene.add(tun);
+  }
   // grotto-gate-kit 以兩座 CrystalLamp 取代石門自帶晶燈
   placed[placed.length - 1].g.traverse((o) => { if (/Grotto_Main_Crystal/.test(o.name)) o.visible = false; });
   // 流水迴廊拱橋：每 8 公尺一節，沿主線
@@ -231,6 +241,10 @@ export class Boss {
       if (o.isMesh) for (const m of [].concat(o.material)) if (m.name === 'TriheadVeinGlow') this.vein = m;
       for (const k in HEAD_BONES) { if (o.name === HEAD_BONES[k]) this.head[k] = o; if (o.name === NECK_BONES[k]) this.neck[k] = o; }
     });
+    // 目標卡 hall R5：盤身用自己的材質實例，壓暗讓頭部比盤身亮
+    { const bodyMats = new Map(); this.g.traverse((o) => { if (!o.isMesh || /Head|Jaw|Crest|Seal/.test(o.name)) return;
+      o.material = [].concat(o.material).map((m) => { if (m.name === 'TriheadVeinGlow') return m; if (!bodyMats.has(m)) { const c = m.clone(); c.color.multiplyScalar(0.5); if (c.emissive) c.emissive.multiplyScalar(0.4); bodyMats.set(m, c); } return bodyMats.get(m); });
+      if (o.material.length === 1) o.material = o.material[0]; }); }
     // 目標卡 hall R4：冷色邊光讓 boss 從暗廳中跳出來
     const rimDone = new Set();
     this.g.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { if (rimDone.has(m) || m.name === 'TriheadVeinGlow') continue; rimDone.add(m);

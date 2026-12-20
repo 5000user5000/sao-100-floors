@@ -126,7 +126,15 @@ diffuseColor.rgb *= 1.0 - 0.32 * vWet;
 // 目標卡 grotto P0：石窟內崖腳陰影，往路中漸淡（以坡度當距崖腳的代理）
 float inCave = smoothstep(1180.0, 1230.0, -vW.z);
 diffuseColor.rgb *= mix(1.0, mix(0.5, 1.0, smoothstep(0.8, 0.997, normalize(vWN).y)), inCave);
-{ float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum) * vec3(0.62, 0.6, 0.56), inCave * wg * 0.85); }`)
+{ float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum) * vec3(0.62, 0.6, 0.56), inCave * wg * 0.85); }
+// 目標卡 12-grotto-gate R5：石窟口鋪石壓低明度、加深縫線，石階前有濕斑
+{ float gateZone = (1.0 - smoothstep(14.0, 34.0, distance(q, vec2(14.0, -1246.0)))) * inCave;
+  vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11));
+  c *= mix(1.0, 0.7 * (0.72 + 0.4 * smoothstep(0.25, 0.6, l)), inCave);
+  float wn = texture2D(t_grass, q / 5.3 + 0.41).r * 0.6 + texture2D(t_grass, q / 2.1 + 0.13).g * 0.4;
+  float wet = smoothstep(0.52, 0.68, wn) * gateZone;
+  c *= 1.0 - 0.5 * wet; vWet = max(vWet, wet * 0.8);
+  diffuseColor.rgb = c; }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 V = normalize(cameraPosition - vW); float fr = pow(1.0 - max(dot(normalize(vWN), V), 0.0), 4.0);
   totalEmissiveRadiance += vWet * (0.05 + fr * 0.55) * vec3(0.62, 0.7, 0.78); }`);

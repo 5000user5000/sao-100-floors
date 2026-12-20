@@ -116,6 +116,17 @@ export function buildRoute(ground, lowSpec) {
     g.setIndex(idx);
     g.computeVertexNormals();
     const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: cave ? ground.flagstone : ground.dirt, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    if (cave) m.material.onBeforeCompile = (sh) => {
+      // 目標卡 12-grotto-gate R5：石窟路面壓暗、縫線加深、近石階濕斑
+      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+{ vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11));
+  c *= 0.68 * (0.68 + 0.45 * smoothstep(0.25, 0.6, l));
+  vec2 q = vec2(vMapUv.x, -vMapUv.y) * 2.6;
+  float gz = 1.0 - smoothstep(10.0, 30.0, distance(q, vec2(14.0, -1246.0)));
+  float wn = texture2D(map, vMapUv * 0.19 + 0.3).r * 0.6 + texture2D(map, vMapUv * 0.07 + 0.7).g * 0.4;
+  c *= 1.0 - 0.5 * smoothstep(0.48, 0.64, wn) * gz;
+  diffuseColor.rgb = c; }`);
+    };
     if (!cave) m.material.onBeforeCompile = (sh) => {
       // 目標卡 street/bounty P0：路緣以低頻雜訊打散硬邊、邊帶偏細砂礫色，路心不變
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>

@@ -31,6 +31,32 @@ function convert(src, cache) {
     emissive: src.emissive, emissiveMap: src.emissiveMap, emissiveIntensity: glow ? 4.5 : src.emissiveIntensity,
   });
   if (/strata|moss|main/.test(src.name)) desaturate(m, /strata/.test(src.name) ? 0.5 : 0.75);
+  if (src.name === 'GrottoGate_Stone') {
+    // 目標卡 12-grotto-gate R5：紅岩帶降飽和壓暗成磚紅灰；苔帶壓暗、雜訊打斷、垂直面變細
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW; varying vec3 vGN;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+        { mat4 mw = modelMatrix;
+          #ifdef USE_INSTANCING
+          mw = modelMatrix * instanceMatrix;
+          #endif
+          vGW = (mw * vec4(transformed, 1.0)).xyz; vGN = normalize(mat3(mw) * objectNormal); }`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW; varying vec3 vGN;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11));
+          float red = smoothstep(0.04, 0.18, c.r - max(c.g, c.b));
+          c = mix(c, mix(vec3(l), c, 0.45) * 0.82, red);
+          float moss = smoothstep(0.02, 0.12, c.g - max(c.r, c.b));
+          float n = fract(sin(dot(floor(vGW.xz * 1.7 + vGW.y * 0.9), vec2(12.9898, 78.233))) * 43758.5453);
+          float n2 = sin(vGW.x * 2.3 + vGW.z * 1.7) * sin(vGW.y * 3.1 + vGW.x * 0.7);
+          float vert = 1.0 - smoothstep(0.35, 0.8, abs(normalize(vGN).y));
+          float keep = smoothstep(0.15, 0.6, n * 0.6 + n2 * 0.4 + 0.3) * (1.0 - 0.75 * vert);
+          vec3 dk = mix(vec3(l) * vec3(0.55, 0.6, 0.5), c * 0.62, 0.55);
+          c = mix(c, mix(dk, c * 0.7, keep), moss);
+          diffuseColor.rgb = c * 0.9; }`);
+    };
+    m.customProgramCacheKey = () => 'gate-stone-r5';
+  }
   if (/strata/.test(src.name)) {
     // 岩層斜傾：以世界座標剪切 v（相鄰片在接縫處同一世界點偏移相同，岩層連續不斷）
     const prev = m.onBeforeCompile;
