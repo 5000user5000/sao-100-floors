@@ -355,5 +355,40 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   ok("[白燈窪] 路上看得見的白燈：每戶一盞（約六十戶），都在四根巨柱圍成的範圍內", hl.lights.length === hl.lots.houses.length && hl.lights.length >= 55 && hl.lights.every(([x, z]) => x > Math.min(...xs) && x < Math.max(...xs) && z > Math.min(...zs) - 3 && z < Math.max(...zs) + 3));
 }
 
+/* ---- 聲音：synthplayer.js 的排程算術與 audio 功能的純規則（實際發聲由瀏覽器實測） ---- */
+{
+  const SP = await import("./synthplayer.js"), AU = await import("./features/audio.js"), REF = await import("../../shared/audio/synth/synth.mjs");
+  const track = await (await fetch("../../shared/audio/synth/examples/track-example.json")).json();
+  const pass = SP.trackPass(track), seq = track.voices.flatMap(v => v.sequence).filter(n => n !== null);
+  const rec = () => { const ev = []; return {ev, setValueAtTime: (v, t) => ev.push(["set", v, t]), linearRampToValueAtTime: (v, t) => ev.push(["ramp", v, t])}; };
+  const env = {attack: 0.1, decay: 0.2, sustain: 0.5, release: 0.4};
+  ok("[聲音] 一個循環的長度與離線渲染一致", Math.abs(pass.seconds - REF.renderTrack(track).duration) < 1e-9);
+  ok("[聲音] 範例樂譜每個聲部每小節的音符都排進循環，且都落在循環內", pass.notes.length === seq.reduce((n, name) => n + track.patterns[name].length, 0) && pass.notes.every(n => n.at >= 0 && n.at < pass.seconds));
+  const half = {...track, loop: {startBeat: 4, endBeat: 8}, bars: 2, voices: [{instrument: Object.keys(track.instruments)[0], sequence: ["A", "A"]}], patterns: {A: [[0, 60, 1, 1], [2, 62, 1, 1]]}, instruments: Object.fromEntries(Object.entries(track.instruments).slice(0, 1))};
+  const hp = SP.trackPass(half);
+  ok("[聲音] 循環點不在 0：只排循環內的小節，並以循環起點歸零", hp.notes.length === 2 && hp.notes[0].at === 0 && Math.abs(hp.notes[1].at - 2 * 60 / half.bpm) < 1e-9 && Math.abs(hp.seconds - 4 * 60 / half.bpm) < 1e-9);
+  ok("[聲音] 包絡線：起音中點 0.5、衰減到持平、持平、釋音中點、釋音後 0", [[0.05, 0.5], [0.3, 0.5], [0.6, 0.5], [1.2, 0.25], [1.4, 0]].every(([t, v]) => Math.abs(SP.envelopeAt(t, 1, env) - v) < 1e-9) && SP.envelopeAt(0.2, 1, env) > 0.5);
+  { const p = rec(); SP.shape(p, 10, 1, env, 0.8);
+    ok("[聲音] 包絡線排程：從 0 起，起音到峰值，持平，音符結束時落在持平值，釋音結束歸 0", p.ev[0].join() === "set,0,10" && Math.abs(p.ev[1][1] - 0.8) < 1e-9 && Math.abs(p.ev[1][2] - 10.1) < 1e-9 && p.ev.some(e => e[0] === "set" && Math.abs(e[1] - 0.4) < 1e-9 && Math.abs(e[2] - 11) < 1e-9) && p.ev.at(-1).join() === "ramp,0,11.4"); }
+  { const p = rec(); SP.shape(p, 0, 0.1, env, 1);
+    ok("[聲音] 音符比起音＋衰減還短：和離線渲染一樣在音符結束時直接跳到持平值，釋音接著走完", p.ev.some(e => e[0] === "set" && e[1] === 0.5 && e[2] === 0.1) && p.ev.at(-1).join() === "ramp,0,0.5"); }
+  const starts = SP.passStarts(5, 0.7, 0, 5, 2);
+  ok("[聲音] 循環排程：一次排到前方 2 秒，每個循環剛好接在上一個後面", starts.length === 3 && starts.every((t, i) => t === 5 + i * 0.7) && SP.passStarts(5, 0.7, 3, 5, 2).length === 0);
+  ok("[聲音] 循環排程不漂移：跑 100 萬個循環後起點仍是 起點＋k×長度", SP.passStarts(5, 1 / 3, 1e6, 5 + 1e6 / 3, 0.5)[0] === 5 + 1e6 * (1 / 3));
+  const calls = [], fake = {cut: s => calls.push(["cut", s]), playEffect: (fx, d) => calls.push(["fx", fx, d])};
+  AU.knock(fake, "descent");
+  ok("[聲音] 吹燈鼬撞倒提燈：先全靜音 0.5 秒，蛛垂降的聲音接在靜音結束時", AU.SILENCE_S === 0.5 && calls.map(c => c[0] + ":" + c[c.length - 1]).join() === "cut:0.5,fx:0.5" && calls[1][1] === "descent");
+  AU.knock(fake, undefined);
+  ok("[聲音] 蛛垂降的音效沒載到也照樣靜音，不丟錯", calls.length === 3 && calls[2][0] === "cut");
+  const CUES = await import("./cues.js");
+  ok("[聲音] 呼吸與蛛垂降兩個音效符合合成格式（synth.mjs 校驗無錯）", REF.check(CUES.BREATH).length === 0 && REF.check(CUES.SPIDER_DESCENT).length === 0);
+  ok("[聲音] 熄燈：只剩呼吸（環境聲全撤），Boss 戰沒有環境聲", AU.bedsFor("valley", "full_night", 0, "dark").join() === "breath" && AU.bedsFor("white-lamp-hollow", "direct_noon", 0, "dark").join() === "breath" && AU.bedsFor("boss", "full_night", 0, "coloured").length === 0);
+  ok("[聲音] 環境聲隨時段：全夜點彩燈有燈蛾；收秤風只在長昏（後）前半小時；白燈不招蛾", AU.bedsFor("valley", "full_night", 5, "coloured").includes("moths-on-lamp-glass") && !AU.bedsFor("valley", "full_night", 5, "white").includes("moths-on-lamp-glass") && AU.bedsFor("valley", "long_dusk_second", 29, "white").includes("closing-wind-hooks") && !AU.bedsFor("valley", "long_dusk_second", 30, "white").includes("closing-wind-hooks") && !AU.bedsFor("valley", "long_dusk_first", 5, "white").includes("closing-wind-hooks"));
+  const dusk = await (await fetch("../../../floors/floor-049/music/02-duskway.json")).json();
+  ok("[聲音] 商路曲的 stem 表：長昏／全夜 tap+column、正照只剩泛音、熄燈只剩 white；沒有 states 的曲子全開", AU.stemsFor(dusk, "long_dusk_second", "coloured").join() === "tap,column" && AU.stemsFor(dusk, "full_night", "white").join() === "tap,column" && AU.stemsFor(dusk, "direct_noon", "coloured").join() === "harmonic" && AU.stemsFor(dusk, "direct_noon", "dark").join() === "white" && AU.stemsFor({}, "full_night", "dark") === null && AU.stemsFor(undefined, "full_night", "dark") === null);
+  ok("[聲音] 商路曲每個 stem 名都有聲部，states 引用的 stem 都存在", Object.values(dusk.states).every(st => !st.stems || st.stems.every(n => dusk.voices.some(v => v.stem === n))));
+  ok("[聲音] 各場景放哪首：谷地是商路曲、Boss 戰按階段換曲、備戰／結束與白燈窪不放", AU.pieceFor("valley") === "duskway" && [0, 1, 2, 3].every(i => AU.pieceFor("boss", {mode: "fight", f: {ph: i}}) === "dawncaller-p" + (i + 1)) && AU.pieceFor("boss", {mode: "prep", f: null}) === null && AU.pieceFor("boss", {mode: "dead", f: {ph: 1}}) === null && AU.pieceFor("white-lamp-hollow") === null);
+}
+
 document.body.innerHTML = "<pre style='padding:20px;font-size:14px;line-height:1.7'>" +
   out.join("\n") + "\n\n" + out.filter(l=>l.startsWith("PASS")).length + " / " + out.length + " 通過</pre>";
