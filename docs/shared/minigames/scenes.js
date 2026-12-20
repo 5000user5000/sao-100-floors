@@ -1,12 +1,14 @@
-// 面板的擬真場景（釣魚、採藥、煉金、採礦）：只負責畫面與粒子，不改規則。
+// 面板的擬真場景（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲）：只負責畫面與粒子，不改規則。
 // panel.js 內部使用；畫面座標固定 640×360。所有動態都以 reduced（減少動態）收斂成靜態。
+
+import { GLOW } from './smithing.js';
 
 const OK = '#3d9df2', BAD = '#f28c28', FG = '#eef4ff';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const rgb = (c, a = 1) => `rgba(${c.map(Math.round).join(',')},${a})`;
 
-export function createScenes({ ctx, W, H, img, icon, reduced, o, game, bar, text, prop }) {
+export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, bar, text, prop }) {
   let T = 0;
   const fx = [];
   const add = (p) => { if (!reduced || p.keep) fx.push({ vx: 0, vy: 0, g: 0, r: 3, c: FG, kind: 'dot', ...p, max: p.life }); };
@@ -162,7 +164,7 @@ export function createScenes({ ctx, W, H, img, icon, reduced, o, game, bar, text
         if (Hb.wrong[i]) { ctx.strokeStyle = BAD; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(X - 14, Y - 26); ctx.lineTo(X + 14, Y + 2); ctx.moveTo(X + 14, Y - 26); ctx.lineTo(X - 14, Y + 2); ctx.stroke(); }
       });
       // 圖鑑卡：對照葉形
-      hud(60); text('撥開草叢，找出和圖鑑相同的葉形', 92, 30, 16);
+      hud(60); text(pointer.touch ? '點一下撥開草叢，同一株再點一下採下' : '撥開草叢，找出和圖鑑相同的葉形', 92, 30, 16);
       const cx = 6, cy = 44; ctx.fillStyle = 'rgba(244,233,200,.92)'; ctx.fillRect(cx, cy, 74, 98); ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 2; ctx.strokeRect(cx, cy, 74, 98);
       const ref = icon(st.herb.id); if (ref) ctx.drawImage(ref, cx + 7, cy + 18, 60, 60);
       text('圖鑑', cx + 5, cy + 15, 12, '#4a3518'); text(st.herb.name.slice(0, 5), cx + 5, cy + 92, 13, '#2a1d0c');
@@ -357,8 +359,194 @@ export function createScenes({ ctx, W, H, img, icon, reduced, o, game, bar, text
     if (game.phase === 'survey') text('點岩石邊緣輕敲，清脆聲 = 裂縫', 20, H - 16, 15);
   }
 
+  // ---------- 共用：子資料夾圖 ----------
+  const pic = (path, x, y, w, { rot = 0, alpha = 1, flip = false, sy = 1 } = {}) => {
+    const im = asset?.(path); if (!im) return false;
+    const h = w * im.height / im.width;
+    ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.scale(flip ? -1 : 1, sy);
+    ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore(); return true;
+  };
+  const bg = (path) => { const im = asset?.(path); if (im) ctx.drawImage(im, 0, 0, W, H); return !!im; };
+
+  // ---------- 鍛打 ----------
+  const FIRE = [0, 650, 750, 850, 950, 1050, 1150];
+  const BILLET = [[0, 'billet-dark'], [800, 'billet-red'], [1000, 'billet-hot']];
+  const S = { swing: 0, spark: 0, sparkAt: null, cracks: [], quench: null, warm: 0 };
+  function billet(x, y, w, temp, rot = 0) {
+    let i = 0; while (i < BILLET.length - 1 && temp >= BILLET[i + 1][0]) i += 1;
+    ctx.save();
+    if (temp < 650) ctx.filter = `brightness(${(0.45 + 0.55 * temp / 650).toFixed(2)}) saturate(${(0.2 + 0.8 * temp / 650).toFixed(2)})`;
+    const ok = pic(`smithing/${BILLET[i][1]}`, x, y, w, { rot });
+    const nx = BILLET[i + 1]; // 接近下一階時淡入，降溫時跟著淡出（變暗）
+    if (nx) { const a = clamp((temp - (nx[0] - 120)) / 120); if (a > 0) pic(`smithing/${nx[1]}`, x, y, w, { rot, alpha: a }); }
+    ctx.restore();
+    if (!ok) { ctx.fillStyle = rgb(glowRgb(temp)); ctx.fillRect(x - w / 2, y - w * 0.12, w, w * 0.24); }
+  }
+  const glowRgb = (t) => { const g = [...GLOW].reverse().find((x) => t >= x.t); return g ? g.rgb : [60, 55, 55]; };
+  function glowScale(st) { // 六色火色溫標
+    const x0 = 30, y0 = 18, sw = 62;
+    GLOW.forEach((g, i) => {
+      ctx.fillStyle = rgb(g.rgb); ctx.fillRect(x0 + i * sw, y0, sw - 4, 16);
+      if (g.name === st.recipe.glow) { ctx.strokeStyle = FG; ctx.lineWidth = 3; ctx.strokeRect(x0 + i * sw - 2, y0 - 2, sw, 20); }
+      text(g.name, x0 + i * sw + 4, y0 + 34, 12);
+    });
+    const k = clamp((st.temp - 600) / 650); ctx.fillStyle = FG; ctx.beginPath(); ctx.moveTo(x0 + k * sw * 6, y0 + 18); ctx.lineTo(x0 + k * sw * 6 - 7, y0 + 30); ctx.lineTo(x0 + k * sw * 6 + 7, y0 + 30); ctx.fill();
+    text(`${st.temp}°C　${st.glow}`, x0 + sw * 6 + 10, y0 + 15, 16, st.glow === st.recipe.glow ? OK : FG);
+  }
+  function smithing(st, dt) {
+    const ph = game.phase, X = W / 2;
+    S.swing = Math.max(0, S.swing - dt * 5); S.spark = Math.max(0, S.spark - dt * 4);
+    const fire = (x, y, w, t) => { const f = FIRE.filter((v) => t >= v).pop(); const pulse = st.holding && ph === 'heat' && !reduced ? 1 + Math.sin(T * 20) * 0.03 : 1; pic(`smithing/fire-${String(f).padStart(3, '0')}`, x, y, w * pulse); };
+    hud(96); glowScale(st);
+    if (ph === 'heat') {
+      fire(X, H * 0.66, 280, st.temp);
+      billet(X, H * 0.55, 180, st.temp);
+      pic('smithing/tongs', X + 150, H * 0.5, 160, { rot: -0.9 });
+      if (st.holding && !reduced && Math.random() < 0.5) add({ x: X + (Math.random() - 0.5) * 160, y: H * 0.6, vx: (Math.random() - 0.5) * 30, vy: -80 - Math.random() * 80, life: 0.8, c: '#ffb347', r: 1.5 });
+      text(st.glow === st.recipe.glow ? '火色到了，出爐！' : `按住鼓風，燒到「${st.recipe.glow}」`, 30, 82, 16, st.glow === st.recipe.glow ? OK : FG);
+    } else if (ph === 'hammer' || (game.done && !S.quench)) {
+      fire(80, H * 0.76, 130, Math.max(650, st.temp));
+      pic('smithing/anvil', X, H * 0.72, 320);
+      const by = H * 0.53; billet(X - 10, by, 190, st.temp);
+      for (const c of S.cracks) { ctx.strokeStyle = BAD; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(c - 4, by - 10); ctx.lineTo(c + 3, by); ctx.lineTo(c - 2, by + 10); ctx.stroke(); }
+      const sx = (sp) => X - 10 + (st.spots.length > 1 ? (st.spots.indexOf(sp) / (st.spots.length - 1) - 0.5) * 140 : 0);
+      st.spots.forEach((sp) => { const want = st.next?.spot === sp; ctx.strokeStyle = want ? OK : 'rgba(238,244,255,.5)'; ctx.lineWidth = want ? 3 : 1.5; ctx.setLineDash(want ? [] : [4, 4]); ctx.beginPath(); ctx.arc(sx(sp), by, 16, 0, 7); ctx.stroke(); ctx.setLineDash([]); text(sp + (sp === st.spot ? ' ●' : ''), sx(sp) - 18, by + 40, 13, sp === st.spot ? OK : FG); });
+      // 錘子：按住舉高，放開揮下
+      const hx = sx(st.spot) + 40, lift = st.charge * 90 * (1 - S.swing);
+      pic('smithing/hammer', hx, by - 55 - lift * 0.6, 110, { rot: -0.2 - st.charge * 0.7 * (1 - S.swing) + S.swing * 0.4 });
+      if (S.spark > 0 && S.sparkAt !== null) pic('smithing/sparks', S.sparkAt, by - 10, 110 * (1.2 - S.spark * 0.2), { alpha: S.spark });
+      if (st.temp < st.work[0]) text('鐵坯變暗了 → 回爐', 30, 82, 16, BAD);
+      else if (st.next) text(`下一擊：${st.next.spot}・${st.next.force === 'heavy' ? '重（長按）' : '輕（短按）'}　${st.done + 1}/${st.total}`, 30, 82, 16);
+    } else {
+      pic('smithing/trough', X, H * 0.74, 340);
+      if (S.quench) {
+        S.quench.t += dt; const q = S.quench.t;
+        if (q < 0.35) billet(X, lerp(H * 0.45, H * 0.68, q / 0.35), 170, st.temp);
+        pic('smithing/steam', X, H * 0.55 - q * 50, 150 + q * 60, { alpha: clamp(1.4 - q * 0.6) });
+        if (q < 1.2 && Math.random() < 0.4) ring(X + (Math.random() - 0.5) * 160, H * 0.68, 4, 'rgba(255,255,255,.6)', 0.6);
+      } else {
+        billet(X, H * 0.45 + (reduced ? 0 : Math.sin(T * 2) * 2), 170, st.temp);
+        pic('smithing/tongs', X + 130, H * 0.4, 160, { rot: -0.9 });
+        const inQ = st.temp >= st.quenchBand[0] && st.temp <= st.quenchBand[1];
+        text(`淬火區 ${st.quenchBand[0]}–${st.quenchBand[1]}°C${inQ ? '　現在入水！' : ''}`, 30, 82, 16, inQ ? OK : FG);
+      }
+    }
+  }
+
+  // ---------- 料理 ----------
+  const C = { knife: 0, toss: 0, tossIn: 0, lidOn: false, lid: 0, drop: null, plate: 0 };
+  function cooking(st, dt) {
+    const plan = st.plan || [], pot = st.dish.vessel ? st.dish.vessel === 'pot' : plan.includes('cover'), X = W / 2, ph = game.phase;
+    C.knife = Math.max(0, C.knife - dt * 6); C.toss = Math.max(0, C.toss - dt * 1.8);
+    const res = game.result(); const plated = res.status === 'success' || res.status === 'skipped';
+    hud(110);
+    if (ph === 'chop') {
+      pic('cooking/board', X, H * 0.66, 360);
+      const k = st.chops / (st.step.count || 4);
+      const food = k < 0.34 ? 'chop-whole' : k < 0.99 ? 'chop-half' : 'chop-done';
+      pic(`cooking/${food}`, X - 30, H * 0.6, 170);
+      pic('cooking/knife', X + 110, H * 0.5 + (C.knife > 0 ? 30 : -10), 150, { rot: C.knife > 0 ? 0.1 : -0.35 });
+      text(`切塊 ${st.chops}/${st.step.count || 4}　等速連點`, 30, 40, 16);
+    } else {
+      if (plated) C.plate = Math.min(1, C.plate + dt * 1.6);
+      const vx = X - C.plate * 150, va = 1 - C.plate * 0.6;
+      // 火：大小依火力，三檔圖
+      const heat = st.heat;
+      if (heat > 0.03 && !plated) { const f = heat < 0.4 ? 'heat-low' : heat < 0.65 ? 'heat-mid' : 'heat-high'; const fl = reduced ? 1 : 1 + Math.sin(T * 17) * 0.05; pic(`cooking/${f}`, vx, H * 0.9 - heat * 18, (60 + heat * 100) * fl); }
+      // 翻炒：按住大火時偶爾小翻
+      if (!pot && st.holding && heat > 0.5 && !reduced) { C.tossIn -= dt; if (C.tossIn <= 0) { C.toss = Math.max(C.toss, 0.5); C.tossIn = 1.1; } }
+      const has = C.added || st.doneness > 0.05;
+      if (pot) {
+        const lidY = H * 0.4 - (1 - C.lid) * 60;
+        C.lid = C.lidOn ? Math.min(1, C.lid + dt * 3) : 0;
+        pic(`cooking/${has ? 'pot-stew' : 'pot'}`, vx, H * 0.55, 230, { alpha: va });
+        if (C.lidOn) { const jig = heat > 0.4 && !reduced ? Math.sin(T * 30) * heat * 2 : 0; pic('cooking/lid', vx + jig, lidY, 205, { alpha: va }); if (heat > 0.35 && Math.random() < heat * 0.3) add({ x: vx + 110, y: lidY + 6, vx: 20, vy: -40, life: 1.2, c: 'rgba(240,240,240,.5)', r: 6 + Math.random() * 6 }); }
+        else if (heat > 0.3 && Math.random() < heat * 0.4) add({ x: vx + (Math.random() - 0.5) * 160, y: H * 0.52, vy: -15, life: 0.5, c: 'rgba(255,240,200,.8)', kind: 'bubble', r: 3 });
+      } else {
+        const t = C.toss, up = Math.sin(t * Math.PI) * 40;
+        pic(`cooking/${t > 0 ? 'pan-flip' : has ? 'pan-fry' : 'pan'}`, vx, H * 0.56 - up, 300, { rot: -t * 0.25, alpha: va });
+        if (heat > 0.4 && has && Math.random() < 0.3) add({ x: vx + (Math.random() - 0.5) * 140, y: H * 0.55, vx: (Math.random() - 0.5) * 60, vy: -90, g: 200, life: 0.4, c: '#ffe2a8', r: 1.5 });
+      }
+      if (C.drop) { C.drop.t += dt; const k = clamp(C.drop.t / 0.45); pic('cooking/chop-done', vx, lerp(H * 0.2, H * 0.55, k * k), 110, { alpha: 1 - k * 0.5 }); if (k >= 1) { burst(vx, H * 0.55, 10, '#ffcf8a', 120); C.drop = null; } }
+      if (st.burn > 0.05 && !plated) add({ x: vx + (Math.random() - 0.5) * 120, y: H * 0.5, vx: 10, vy: -50, life: 1.4, c: `rgba(50,45,40,${0.3 + st.burn * 0.5})`, r: 8 });
+      if (plated) { // 擺盤
+        const px = lerp(W + 120, X + 90, C.plate);
+        pic(`cooking/${pot ? 'soup' : 'plate'}`, px, H * 0.62, 250);
+        if (Math.random() < 0.15) add({ x: px + (Math.random() - 0.5) * 60, y: H * 0.5, vx: 4, vy: -30, life: 1.5, c: 'rgba(255,255,255,.35)', r: 7 });
+      }
+      bar(40, 40, 260, 16, st.heat, st.band, '火力', st.band[1] + 0.1);
+      const at = st.step?.at; bar(40, 88, 260, 12, st.doneness / 1.2, at !== undefined ? [(at - st.window) / 1.2, (at + st.window) / 1.2] : null, `熟度 ${Math.round(st.doneness * 100)}%`, 1 / 1.2);
+      if (st.step) text(`步驟 ${st.step.index + 1}/${st.steps}：${{ heat: '控火', add: '加料', flip: '翻面', cover: '加蓋', serve: '起鍋' }[st.step.do] || ''}${st.step.do === 'heat' ? `（${{ low: '小火', mid: '中火', high: '大火' }[st.step.band]} ${st.inBand.toFixed(1)}/${st.step.secs}s）` : ''}`, 320, 54, 16);
+    }
+  }
+
+  // ---------- 捕蟲 ----------
+  const LOOKS = ['blue', 'orange', 'dragonfly', 'moth'];
+  const HOME = { flowers: [[0.18, 0.7], [0.82, 0.74], [0.6, 0.86]], grass: [[0.15, 0.78], [0.86, 0.7], [0.5, 0.9]], trunk: [[0.12, 0.42], [0.2, 0.72], [0.85, 0.8]] };
+  const B = { others: null, last: null, face: 1, net: null };
+  const hashId = (id) => [...String(id)].reduce((a, ch) => a + ch.charCodeAt(0), 0);
+  function bugs(st, dt) {
+    const look = st.bug.look || LOOKS[hashId(st.bug.id) % 4];
+    const place = st.bug.scene || { blue: 'flowers', orange: 'flowers', dragonfly: 'grass', moth: 'trunk' }[look];
+    bg(`bugs/${place}`);
+    if (!B.others) B.others = LOOKS.filter((l) => l !== look).map((l, i) => ({ look: l, home: HOME[place][i], x: HOME[place][i][0], y: HOME[place][i][1], mode: 'rest', t: 0, vx: 0, vy: 0 }));
+    const startle = st.alert > 0.55;
+    for (const b of B.others) { // 其他三隻：停著，被驚動就飛走，過一陣子回來
+      if (b.mode === 'rest' && startle) { b.mode = 'fly'; b.vx = (b.x < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.2); b.vy = -0.35 - Math.random() * 0.2; b.t = 0; }
+      if (b.mode === 'fly') { b.x += b.vx * dt; b.y += b.vy * dt; b.t += dt; if (b.y < -0.2 || b.x < -0.2 || b.x > 1.2) { b.mode = 'gone'; b.t = 0; } }
+      if (b.mode === 'gone') { b.t += dt; if (b.t > 4 && !startle) { b.mode = 'back'; b.x = b.home[0] + (b.home[0] < 0.5 ? -0.4 : 0.4); b.y = -0.1; } }
+      if (b.mode === 'back') { b.x = lerp(b.x, b.home[0], clamp(dt * 1.5)); b.y = lerp(b.y, b.home[1], clamp(dt * 1.5)); if (Math.hypot(b.x - b.home[0], b.y - b.home[1]) < 0.01) b.mode = 'rest'; }
+      if (b.mode !== 'gone') {
+        const fly = b.mode !== 'rest';
+        const flap = fly && !reduced ? 0.6 + 0.4 * Math.abs(Math.sin(T * 28 + b.home[0] * 9)) : 1;
+        pic(`bugs/${b.look}-${fly ? 'fly' : 'rest'}`, b.x * W, b.y * H, 52, { sy: flap, flip: b.vx < 0 });
+      }
+    }
+    // 目標蟲
+    const X = st.pos.x * W, Y = st.pos.y * H;
+    if (B.last) { const dx = st.pos.x - B.last.x; if (Math.abs(dx) > 0.0005) B.face = dx > 0 ? 1 : -1; }
+    B.last = { ...st.pos };
+    const res = game.result();
+    const caught = res.status === 'success';
+    if (!caught) {
+      const flap = !st.resting && !reduced ? 0.55 + 0.45 * Math.abs(Math.sin(T * 30)) : 1;
+      if (!pic(`bugs/${look}-${st.resting ? 'rest' : 'fly'}`, X, Y, st.resting ? 70 : 76, { sy: flap, flip: B.face < 0 })) { ctx.fillStyle = BAD; ctx.beginPath(); ctx.arc(X, Y, 10, 0, 7); ctx.fill(); }
+      if (st.alert > 0.6) text('！', X - 6, Y - 40, 26, BAD);
+    }
+    if (game.phase === 'swing' && !game.done) { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X, Y, st.radius * W, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    // 網：靠近時變大；點擊播放三格揮網
+    if (B.net) {
+      B.net.t += dt; const t = B.net.t, nx = B.net.x * W, ny = B.net.y * H;
+      const frame = t < 0.08 ? 'net-ready' : t < 0.18 ? 'net-swing' : 'net-down';
+      pic(`bugs/${frame}`, nx + (frame === 'net-down' ? 30 : 60), ny + (frame === 'net-down' ? 10 : 50), frame === 'net-down' ? 150 : 170);
+      if (t > 0.9 && !caught) B.net = null;
+    } else if (!caught) {
+      const k = 1 - st.distance;
+      pic('bugs/net-ready', lerp(W - 50, W - 120, k), lerp(H - 30, H - 100, k), 110 + k * 70);
+    }
+    hud(64);
+    bar(40, 30, 200, 12, 1 - st.distance, [0.75, 1], '距離');
+    bar(300, 30, 200, 12, st.alert, null, st.alert > 0.6 ? '警覺　快停下！' : '警覺', 0.7);
+    text(`${st.bug.name}${st.resting ? '　停著' : '　移動中'}`, 20, H - 16, 15, st.resting ? OK : FG);
+  }
+
   function onEvent(e) {
     const st = game.state;
+    if (game.type === 'smithing') {
+      if (e.type === 'strike') { S.swing = 1; S.spark = 1; const sp = st.spots; S.sparkAt = W / 2 - 10 + (sp.length > 1 ? (sp.indexOf(e.spot) / (sp.length - 1) - 0.5) * 140 : 0); burst(S.sparkAt, H * 0.53, e.force === 'heavy' ? 22 : 10, '#ffd27a', e.force === 'heavy' ? 240 : 150, 'spark', 300, 0.5); }
+      if (e.type === 'crack') S.cracks.push(W / 2 - 10 + (Math.random() - 0.5) * 120);
+      if (e.type === 'quench') { S.quench = { t: 0 }; burst(W / 2, H * 0.68, 16, 'rgba(200,230,255,.9)', 140); }
+    }
+    if (game.type === 'cooking') {
+      if (e.type === 'chop') { C.knife = 1; burst(W / 2 - 30, H * 0.62, 4, '#f08a3c', 90, 'chip', 300, 0.4); }
+      if (e.type === 'add') { C.added = true; C.drop = { t: 0 }; }
+      if (e.type === 'flip') C.toss = 1;
+      if (e.type === 'cover') C.lidOn = true;
+    }
+    if (game.type === 'bugs') {
+      if (e.type === 'net') B.net = { t: 0, x: pointer.netX, y: pointer.netY };
+      if (e.type === 'flee' && B.others) for (const b of B.others) if (b.mode === 'rest') { b.mode = 'fly'; b.vx = (b.x < 0.5 ? -0.4 : 0.4); b.vy = -0.5; }
+    }
     if (game.type === 'fishing') {
       if (e.type === 'cast') { const ph = 0.95; F.cast = { t: 0, dur: reduced ? 0.01 : 0.55, from: rodTip(ph), d: e.distance }; }
       if (e.type === 'nibble') { const p = water(st.distance); ring(p.x, p.y, 4, 'rgba(255,255,255,.7)', 0.7); }
@@ -414,7 +602,7 @@ export function createScenes({ ctx, W, H, img, icon, reduced, o, game, bar, text
     }
   }
 
-  const draw = { fishing, herbs, alchemy, mining };
+  const draw = { fishing, herbs, alchemy, mining, smithing, cooking, bugs };
   return {
     has: (type) => type in draw,
     draw(st, dt) { T += dt; draw[game.type](st, dt); drawFx(dt); },

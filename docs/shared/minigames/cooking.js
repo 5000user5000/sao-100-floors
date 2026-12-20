@@ -4,7 +4,7 @@ import { createBase, expose, clamp } from './core.js';
 export const HEAT_BANDS = { low: [0.15, 0.4], mid: [0.4, 0.65], high: [0.65, 0.9] };
 
 /**
- * dish: {id, name, item, steps:[...]}
+ * dish: {id, name, item, steps:[...], vessel?:'pan'|'pot'}（vessel 只給面板用；省略時有加蓋步驟就用鍋）
  *  {do:'chop', count}                        連點切塊，節奏越平均越好
  *  {do:'heat', band:'low'|'mid'|'high', secs} 按住加火、放開減火，在區內累計秒數
  *  {do:'add', item, at:0–1}                   熟度到 at 附近時加入（choose({add:item})）
@@ -32,7 +32,7 @@ export function createCooking(opts = {}) {
   const impl = {
     snapshot: () => {
       const st = step();
-      return { dish: { id: dish.id, name: dish.name }, step: st ? { index: s.i, ...st } : null, steps: dish.steps.length,
+      return { dish: { id: dish.id, name: dish.name, vessel: dish.vessel || null }, plan: dish.steps.map((x) => x.do), step: st ? { index: s.i, ...st } : null, steps: dish.steps.length,
         heat: +s.heat.toFixed(3), band: bandNow(), doneness: +s.done.toFixed(3), burn: +s.burn.toFixed(3),
         inBand: +s.inBand.toFixed(2), chops: s.chops.length, holding: s.holding, window: win };
     },

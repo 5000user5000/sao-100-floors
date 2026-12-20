@@ -2,7 +2,7 @@
 // 停著時網到翅膀完整；飛行中網到可能受損。
 import { createBase, expose, clamp } from './core.js';
 
-/** bug: {id, name, item, hops: 停下前連跳/飛幾段, rest: 停留秒數, speed, wary 0–1, perches?} */
+/** bug: {id, name, item, hops: 停下前連跳/飛幾段, rest: 停留秒數, speed, wary 0–1, perches?, look?: 'blue'|'orange'|'dragonfly'|'moth', scene?: 'grass'|'trunk'|'flowers'}（look／scene 只給面板用） */
 export function createBugCatching(opts = {}) {
   const b = createBase('bugs', opts);
   const bug = { hops: 1, rest: 1.6, speed: 0.5, wary: 0.5, ...(opts.bug || { id: 'bug', name: '昆蟲', item: 'bug' }) };
@@ -38,7 +38,7 @@ export function createBugCatching(opts = {}) {
 
   const impl = {
     snapshot: () => ({
-      bug: { id: bug.id, name: bug.name }, distance: +s.dist.toFixed(3), alert: +s.alert.toFixed(3), resting: s.mode === 'rest',
+      bug: { id: bug.id, name: bug.name, look: bug.look || null, scene: bug.scene || null }, distance: +s.dist.toFixed(3), alert: +s.alert.toFixed(3), resting: s.mode === 'rest',
       pos: { x: +s.pos.x.toFixed(3), y: +s.pos.y.toFixed(3) }, radius, flees: s.flees, swings: s.swings, holding: s.holding,
     }),
     press() { s.holding = true; return { ok: true }; },

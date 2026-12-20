@@ -17,8 +17,8 @@ border:2px solid var(--mg-accent);background:transparent;color:var(--mg-fg);touc
 .mg-panel .mg-msg{min-height:2.8em;margin-top:6px}
 @media (prefers-reduced-motion: reduce){.mg-panel *{transition:none!important}}`;
 
-const BG = { fishing: 'fishing', mining: 'mining', smithing: 'forging', cooking: 'cooking', herbs: 'herbalism', alchemy: 'alchemy', bugs: 'bug-catching' };
-const PROPS = ['bobber', 'fish-shadow', 'pickaxe', 'hammer', 'pot', 'mortar', 'net', 'butterfly-blue', 'butterfly-orange'];
+const BG = { fishing: 'fishing', mining: 'mining', smithing: 'forging', cooking: 'cooking', herbs: 'herbalism', alchemy: 'alchemy' };
+const PROPS = ['bobber', 'fish-shadow', 'pickaxe', 'mortar'];
 // 色盲友善：藍＝安全、橙＝危險，並同時用斜線紋與文字標示
 const OK = '#3d9df2', BAD = '#f28c28', FG = '#eef4ff', DIM = 'rgba(238,244,255,.35)';
 const PHASE = { cast: '拋竿', wait: '等待', bite: '咬鉤！', fight: '拉扯', find: '辨認', clear: '撥土', tool: '選工具', extract: '取出',
@@ -46,6 +46,10 @@ export function mountMinigamePanel(parent, game, o = {}) {
   const icon = (id) => { // 資料圖示 assets/icons/<id>.webp，載入失敗就不畫
     if (!artBase || o.icons === false || !id || id in img) return img[id] || null;
     img[id] = null; const im = new win.Image(); im.onload = () => { img[id] = im; }; im.src = `${artBase}icons/${id}.webp`; return null;
+  };
+  const asset = (path) => { // 子資料夾圖檔（assets/<path>.webp），給 scenes.js 用
+    if (!artBase || path in img) return img[path] || null;
+    img[path] = null; const im = new win.Image(); im.onload = () => { img[path] = im; }; im.src = `${artBase}${path}.webp`; return null;
   };
   if (o.art) {
     const base = artBase;
@@ -88,13 +92,18 @@ export function mountMinigamePanel(parent, game, o = {}) {
     const st = game.state;
     if (game.type === 'herbs' && game.phase === 'find') {
       const best = st.plants.map((pl) => ({ pl, d: Math.hypot(pl.x - p.x, pl.y - p.y) })).sort((a, b) => a.d - b.d)[0];
-      if (best && best.d < 0.12) { scene.pointer.tap = best.pl.i; game.choose({ plant: best.pl.i }); }
+      // 觸控沒有滑過，第一下先撥開草叢，同一株再點一下才採
+      scene.pointer.touch = e.pointerType !== 'mouse';
+      if (best && best.d < 0.12) {
+        if (scene.pointer.touch && scene.pointer.tap !== best.pl.i) { scene.pointer.tap = best.pl.i; scene.onEvent({ type: 'part' }); }
+        else { scene.pointer.tap = best.pl.i; game.choose({ plant: best.pl.i }); }
+      }
     } else if (game.type === 'herbs') {
       game.choose({ angle: Math.atan2(p.x - 0.5, (0.55 - p.y) * H / W) * 180 / Math.PI }); game.press(); hold.classList.add('on');
     } else if (game.type === 'mining') {
       const tap = (Math.atan2(p.x - 0.5, -(p.y - 0.5 - 14 / H) * H / W) * 180 / Math.PI + 360) % 360;
       scene.pointer.tapAngle = tap; game.choose({ tap });
-    } else game.choose({ x: p.x, y: p.y });
+    } else { scene.pointer.netX = p.x; scene.pointer.netY = p.y; scene.onEvent({ type: 'net' }); game.choose({ x: p.x, y: p.y }); }
     renderActions(true);
   });
   cv.addEventListener('pointermove', (e) => {
@@ -146,7 +155,9 @@ export function mountMinigamePanel(parent, game, o = {}) {
     smithing: { heat: '按住鼓風', hammer: '短按輕敲／長按重敲' }[game.phase], cooking: game.phase === 'chop' ? '切' : '按住加火', bugs: '按住靠近', woodcutting: { notch: '按住舉斧，放開砍', back: '按住鋸，放手停' }[game.phase] }[game.type] || '按住');
 
   // ---------- 繪圖 ----------
+  let ui = 1; // 直式手機畫面窄，放大文字與條
   const bar = (x, y, w, h, v, zone, label, danger) => {
+    h *= ui;
     ctx.strokeStyle = FG; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
     if (zone) { ctx.fillStyle = OK; ctx.globalAlpha = 0.45; ctx.fillRect(x + w * zone[0], y, w * (zone[1] - zone[0]), h); ctx.globalAlpha = 1; }
     if (danger !== undefined) { // 危險區畫斜線
@@ -154,27 +165,13 @@ export function mountMinigamePanel(parent, game, o = {}) {
       for (let k = -h; k < w; k += 8) { ctx.beginPath(); ctx.moveTo(x + k, y + h); ctx.lineTo(x + k + h, y); ctx.stroke(); } ctx.restore();
     }
     ctx.fillStyle = FG; ctx.fillRect(x + w * Math.min(1, Math.max(0, v)) - 2, y - 4, 4, h + 8);
-    if (label) { ctx.font = '14px system-ui'; ctx.fillText(label, x, y - 6); }
+    if (label) { ctx.font = `${Math.round(14 * ui)}px system-ui`; ctx.fillText(label, x, y - 6, Math.max(w, W - x - 8)); }
   };
-  const text = (t, x, y, size = 16, c = FG) => { ctx.fillStyle = c; ctx.font = `${size}px system-ui`; ctx.fillText(t, x, y); };
+  const text = (t, x, y, size = 16, c = FG) => { ctx.fillStyle = c; ctx.font = `${Math.round(size * ui)}px system-ui`; ctx.fillText(t, x, y, Math.max(40, W - x - 8)); };
   const prop = (n, x, y, s) => { if (img[n]) ctx.drawImage(img[n], x - s / 2, y - s / 2, s, s); return !!img[n]; };
-  scene = createScenes({ ctx, W, H, img, icon, reduced, o, game, bar, text, prop });
+  scene = createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, bar, text, prop });
 
   const draw = {
-    smithing(st) {
-      const g = st.glowRgb; ctx.fillStyle = `rgb(${g.join(',')})`; ctx.fillRect(W / 2 - 120, H * 0.5, 240, 30);
-      prop('hammer', W / 2 + 160, H * 0.4, 90);
-      const f = (t) => t / 1400; bar(40, 40, 300, 16, f(st.temp), [f(st.work[0]), f(st.work[1])], `${st.temp}°C　${st.glow}（目標 ${st.recipe.glow}）`, f(st.work[1] + 250));
-      if (st.next) text(`下一擊：${st.next.spot}・${st.next.force === 'heavy' ? '重' : '輕'}　(${st.done + 1}/${st.total})`, 40, 100, 18);
-      if (game.phase === 'quench') text(`淬火區 ${st.quenchBand[0]}–${st.quenchBand[1]}°C`, 40, 100, 18);
-      if (st.holding) bar(40, H - 40, 200, 10, st.charge, [0.5, 1], '舉錘（過綠線為重敲）');
-    },
-    cooking(st) {
-      prop('pot', W / 2, H * 0.6, 160) || (ctx.fillStyle = '#333', ctx.fillRect(W / 2 - 90, H * 0.55, 180, 60));
-      bar(40, 40, 260, 16, st.heat, st.band, `火力`, st.band[1] + 0.1);
-      const at = st.step?.at; bar(40, 90, 260, 12, st.doneness / 1.2, at !== undefined ? [(at - st.window) / 1.2, (at + st.window) / 1.2] : null, `熟度 ${Math.round(st.doneness * 100)}%`, 1 / 1.2);
-      if (st.step) text(`步驟 ${st.step.index + 1}/${st.steps}：${PHASE[st.step.do]}${st.step.do === 'heat' ? `（${{ low: '小火', mid: '中火', high: '大火' }[st.step.band]} ${st.inBand.toFixed(1)}/${st.step.secs}s）` : ''}${st.step.do === 'chop' ? `（${st.chops}/${st.step.count}）` : ''}`, 320, 54);
-    },
     woodcutting(st) {
       ctx.fillStyle = '#3b5a2e'; ctx.fillRect(0, H * 0.82, W, H * 0.18);
       const ang = st.fall ? st.fall.dir * Math.min(90, st.fall.t * st.fall.t * 30) : st.sway;
@@ -189,18 +186,11 @@ export function mountMinigamePanel(parent, game, o = {}) {
       if (game.phase === 'notch') { bar(30, 60, 220, 14, st.power, st.powerBand, '力道', st.powerBand[1]); bar(30, 100, 220, 12, st.notch / 0.6, st.notchBand.map((x) => x / 0.6), '缺口深度', st.notchBand[1] / 0.6); }
       if (game.phase === 'back') bar(30, 60, 220, 14, 1 - st.hinge, [0.8, 0.95], `鉸鏈剩 ${Math.round(st.hinge * 100)}%`, 0.95);
     },
-    bugs(st) {
-      const X = st.pos.x * W, Y = st.pos.y * H;
-      if (!prop('butterfly-orange', X, Y, st.resting ? 50 : 60)) { ctx.fillStyle = BAD; ctx.beginPath(); ctx.arc(X, Y, 10, 0, 7); ctx.fill(); }
-      if (st.resting) text('停', X + 22, Y - 16, 14, OK);
-      if (game.phase === 'swing') { ctx.strokeStyle = DIM; ctx.beginPath(); ctx.arc(X, Y, st.radius * W, 0, 7); ctx.stroke(); }
-      bar(40, 30, 200, 12, 1 - st.distance, [0.75, 1], '距離');
-      bar(300, 30, 200, 12, st.alert, null, '警覺', 0.7);
-    },
   };
 
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (cv.clientWidth) ui = Math.min(1.7, Math.max(1, 560 / cv.clientWidth));
     game.step(dt);
     const st = game.state;
     ctx.save();
