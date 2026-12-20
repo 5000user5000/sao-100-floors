@@ -492,7 +492,7 @@ function frame() {
   water.visible = Math.hypot(camera.position.x - 160, -camera.position.z - 780) < scene.fog.far + 260;
   for (const m of props.meshes) { m.boundingSphere || m.computeBoundingSphere(); m.visible = m.boundingSphere.center.distanceTo(camera.position) - m.boundingSphere.radius < (lowSpec ? 90 : 160); }
   // 動態：光幕、漩渦、白沫、燈花呼吸
-  if (blds.portal) blds.portal.material.opacity = 0.6 + Math.sin(t * 2) * 0.15;
+  if (blds.portal) blds.portal.material.opacity = 0.42 + Math.sin(t * 2) * 0.1; // P0：壓低門心白光，保留旋紋
   boss.update(dt, state.x, state.y, camera.position);
   cave.swirl.rotation.y = -t * 0.8;
   zones.troughs.forEach((tr, k) => {

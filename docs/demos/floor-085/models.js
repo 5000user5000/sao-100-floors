@@ -117,6 +117,18 @@ export function placeBuildings(scene, gl, collider) {
   return { placed, portal, bridges, houses: spots.length };
 }
 
+// 腳下軟陰影（共用材質，徑向漸層）
+let blobMat = null;
+function blobShadow() {
+  if (!blobMat) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 4, 32, 32, 32);
+    g.addColorStop(0, 'rgba(10,20,5,0.55)'); g.addColorStop(1, 'rgba(10,20,5,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    blobMat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  }
+  const m = new T.Mesh(new T.PlaneGeometry(1.6, 1.6).rotateX(-Math.PI / 2), blobMat); m.position.y = 0.04; m.name = 'foe-blob'; m.renderOrder = 1;
+  return m;
+}
+
 // ── 野外魔物 ──
 const ZONE_FOES = [
   // kind, 中心節點, 數量, 半徑, 過濾
@@ -154,6 +166,7 @@ export class Foes {
         for (const k of ['Attack', 'Hit', 'Death']) if (acts[k]) { acts[k].setLoop(T.LoopOnce); acts[k].clampWhenFinished = false; }
         const f = { kind, g, mixer, acts, cur: null, x, y, hx: x, hy: y, tx: x, ty: y, yaw: r() * 6.28, speed, wait: r() * 3, range: rad === 'trough' ? 0 : 10, trough: rad === 'trough', busy: 0 };
         g.name = `foe_${kind}`;
+        if (kind === 'mushroom') g.add(blobShadow());
         scene.add(g);
         this.play(f, 'Idle');
         mixer.update(r() * 2);
