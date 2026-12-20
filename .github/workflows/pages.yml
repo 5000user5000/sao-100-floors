@@ -165,6 +165,7 @@ jobs:
           python scripts/sync_builders.py
           python scripts/generate_player_cards.py
           python scripts/enrich_demos_seo.py
+          python scripts/build_encyclopedia_and_weekly.py
           python scripts/build_seo_files.py
           python scripts/test_build_seo_files.py
           mkdir -p docs/media
