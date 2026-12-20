@@ -1,4 +1,4 @@
-"""The clips of Bell-back, 60 steps a second. Wind-up times are those of the guardian fight's design.
+"""The clips of Bell-back, 60 steps a second. Wind-up times are those of system-design.md, section 守層戰.
 
 Clips stay in place. Only `sweep` turns the joint `root` (half a turn to its right) and `brake` moves it ahead; drop these tracks to do that from outside.
 Every clip that is no loop starts and ends in the first pose of `idle`, except sleep -> wake, charge -> rush -> brake and death; `stagger` and `crash` start in the blow, fade into them in a tenth of a second.

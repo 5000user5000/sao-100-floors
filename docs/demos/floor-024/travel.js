@@ -61,6 +61,13 @@ export function createTravel({map, at, move, busy = () => '', prepare = () => {}
       go(place);
       return '';
     },
+    // Whether the ferry may take the player to a stone now: '' or the reason. Nothing starts.
+    canBoard(id) {
+      if (!stones.some(p => p.id === id && p.open)) return '這條航線尚未開放';
+      if (phase !== 'idle') return '正在傳送';
+      return blocked() || '';
+    },
+    place:id => stones.find(p => p.id === id),
     // The ferry carries the player to a stone that is open, even one not walked to yet. Returns '' when it sails.
     board(id) {
       const place = stones.find(p => p.id === id && p.open);

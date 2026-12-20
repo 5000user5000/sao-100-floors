@@ -158,6 +158,63 @@ def dress_merchant(f, look):
     pack(f, (vest, long), "7C5A3C", "96704A", "4E3424")
 
 
+def dress_matron(f, look):
+    start = len(f.parts)
+    bun_hair(f, look, bun=False)
+    coif(f, f.parts[start:], "B4553F", "E6CFA0")
+    blouse = shirt(f, "EDE2CC", look["bare"]["neck"], collar=False)
+    top = bodice(f, "5C4A3E", deep=.06, wide=.095)
+    puffed_sleeves(f, "EDE2CC", solid(top, blouse))
+    body = naked(f)
+    long, sway = skirt(f, (body,), "4E6078", .985, .085, width=.32, trim="C9B48A")
+    apron(f, (long,), "E3D6BA", .985, .30, 66, folds=.007, waves=4, corner=.08, rect=(220, 230), skirt=(long[0], sway))
+    boots(f, "4E3A2E", .21, wide=.92, toe=.88)
+    basket(f, fill="market")
+
+
+def dress_porter(f, look):
+    short_hair(f, look)
+    knit_cap(f, "5A6A70", "8A9A9A")
+    shirt(f, "CDBE9E", look["bare"]["neck"])
+    legs = trousers(f, "5C5244", .30)
+    vest = waistcoat(f, "6A4E36", deep=.10, count=3, button="4A3424")
+    rolled_sleeves(f, "CDBE9E", solid(vest))
+    boots(f, "4A3628", .36)
+    belt(f, (legs, vest), .985, "3E2A1C")
+    crate(f)
+
+
+def dress_elder(f, look):
+    short_hair(f, look)
+    moustache(f, look, 1.2)
+    flat_cap(f, "6E6A5E", "4A473F")
+    coat, trim = "5E6A58", "4A5446"
+    shirt(f, "DCD3BE", look["bare"]["neck"])
+    trousers(f, "57514A", .30, .55)
+    vest = waistcoat(f, coat, deep=.12, hem=.085, button="8A6A44", count=3, bound=coat)
+    long_sleeves(f, coat, trim, solid(vest), start=.40, room=(.007, .010, .013, .015, .012))
+    long, sway = skirts(f, vest, coat, .52, .225, trim, folds=.016, count=6)
+    boots(f, "45362C", .30)
+    belt(f, (vest, long), waist(vest), "4A3222")
+    scarf(f, (vest, long), "8E6A4A", "C9B48A", thick=.022, tail=.18)
+    cane(f)
+
+
+def dress_herbalist(f, look):
+    bun_hair(f, look, part=-10, bun=False)
+    straw_hat(f)
+    shirt(f, "E4DAC4", look["bare"]["neck"], collar=False)
+    trousers(f, "5A3A2C", .29, .86)
+    tunic = waistcoat(f, "6B7546", deep=.05, hem=.085, count=0, sign=lambda s: [], bound="5E6A3E")
+    long, sway = skirts(f, tunic, "6B7546", .47, .215, folds=.014, count=7)
+    rolled_sleeves(f, "E4DAC4", solid(tunic), end=2.40, full=.75)
+    boots(f, "7A5A40", .30, wide=.95, toe=.92)
+    z = waist(tunic)
+    belt(f, (tunic, long), z, "6A4028", tall=.030)
+    braid(f, look, [tunic, long])
+    herb_kit(f, [tunic, long], (long[0], sway), z)
+
+
 def idle(p, person, seated):
     """Four seconds of breathing with one small glance to the side, on top of the stance and the work of the person."""
     breath, look = wave(p * 2), ease(.30, .42, p) * (1 - ease(.64, .80, p))
@@ -173,13 +230,58 @@ def idle(p, person, seated):
 
 
 def stroll(p, person):
-    """What the upper body does while walking. An arm that carries something hardly swings."""
+    """What the upper body does while walking. An arm that carries something swings a little and bobs with the steps,
+    so what it holds moves with the walk without flying about."""
     step, carries = math.cos(2 * math.pi * p), person.get("carries", "")
+    bounce = math.cos(4 * math.pi * p)
     pose = dict(Spine=(1.5, 0, 2 * step), Chest=(1, 0, 3.5 * step), Neck=(-1, 0, -2 * step), Head=(-1.2 + .6 * wave(p * 2, 1, .2), 0, -3.2 * step))
     for tag, s in ((".L", 1), (".R", -1)):
         swing = person.get("swing", 16) * s * step
-        pose["UpperArm" + tag], pose["LowerArm" + tag] = ((2.5 * s * step, 0, 0), (0, 0, 0)) if tag in carries else ((swing, 0, 0), (-9 + .45 * swing, 0, 0))
+        hold = person.get("hold", 4.5) * s * step
+        pose["UpperArm" + tag], pose["LowerArm" + tag] = ((hold, 0, 0), (-2.2 * bounce, 0, 0)) if tag in carries else ((swing, 0, 0), (-9 + .45 * swing, 0, 0))
     for bone, turn_ in person.get("stroll", {}).items():
+        pose[bone] = tuple(np.add(pose.get(bone, (0, 0, 0)), turn_))
+    return pose
+
+
+def calm(person):
+    """The person without the work of their trade, for the short clips."""
+    return {k: v for k, v in person.items() if k != "work"}
+
+
+def free_arms(person):
+    """The sides whose hands hold nothing, the waving hand first."""
+    carries = person.get("carries", "")
+    first = person.get("wave_side", ".R")
+    return [t for t in (first, ".L" if first == ".R" else ".R") if t not in carries]
+
+
+def talk(p, person, seated):
+    """Two seconds of talking: nods on the words, the chest lifting, the free hand opening forward and back."""
+    pose = idle(p, calm(person), seated)
+    out = .5 - .5 * math.cos(2 * math.pi * p)
+    words = max(0, wave(p * 4)) ** .8
+    for bone, turn_ in {"Head": (4 * words - 1.5 * out, 0, 4 * wave(p, 1, .1)), "Neck": (1.5 * words, 0, 0), "Chest": (-1.5 * out, 0, 1.5 * wave(p))}.items():
+        pose[bone] = tuple(np.add(pose.get(bone, (0, 0, 0)), turn_))
+    free = free_arms(person)
+    if free:
+        tag, s = free[0], 1 if free[0] == ".L" else -1
+        for bone, turn_ in {"UpperArm" + tag: (-14 * out, 0, 0), "LowerArm" + tag: (-48 * out + 6 * wave(p * 4) * out, 0, 0),
+                            "Hand" + tag: (-12 * out, 0, -s * 10 * out)}.items():
+            pose[bone] = tuple(np.add(pose.get(bone, (0, 0, 0)), turn_))
+    return pose
+
+
+def greet(p, person, seated):
+    """A wave of the free hand: the arm out to the side, the forearm raised beside the head (turning about the same axis as
+    the arm, or the elbow would bend it forward), the hand swung three times, then lowered."""
+    pose = idle(p * .5, calm(person), seated)
+    tag = free_arms(person)[0]
+    s = 1 if tag == ".L" else -1
+    up = ease(.0, .22, p) * (1 - ease(.80, 1, p))
+    hello = wave(p * 3) * ease(.18, .30, p) * (1 - ease(.72, .84, p))
+    for bone, turn_ in {"UpperArm" + tag: (-14 * up, -s * 50 * up, 0), "LowerArm" + tag: (-22 * up, -s * (74 + 16 * hello) * up, 0),
+                        "Hand" + tag: (0, -s * 8 * hello * up, 0), "Head": (-2 * up, 0, s * 6 * up), "Chest": (0, -s * 2 * up, s * 2 * up)}.items():
         pose[bone] = tuple(np.add(pose.get(bone, (0, 0, 0)), turn_))
     return pose
 
@@ -193,7 +295,7 @@ def stowed(f, node):
 
 
 def stow_while_walking(objects, frames):
-    """Keys Stow at 1 through the Walk clip, in a slot of the same action, so the file still has just Idle and Walk."""
+    """Keys Stow at 1 through the Walk clip, in a slot of the same action; the other clips keep what he sits on."""
     walk = bpy.data.actions["Walk"]
     for obj in objects.values():
         keys = obj.data.shape_keys
@@ -216,13 +318,78 @@ def stow_while_walking(objects, frames):
         keys.animation_data.action = None
 
 
-def make(name):
-    person = PEOPLE[name]
+def stick_path(walk, frames, down=.45, lift=.045):
+    """Where the foot of a walking stick goes in one cycle, from its place at rest (across, back, up). It is put down
+    with the left foot, so with the right hand forward, and runs back with the ground as the feet do while it is down."""
+    reach = walk.reach / walk.stand * down
+
+    def at(p):
+        p %= 1
+        if p < down:
+            return 0, -reach + 2 * reach * p / down, 0
+        s = (p - down) / (1 - down)
+        return 0, reach - 2 * reach * (ease(0, 1, s) * .8 + s * .2), lift * math.sin(math.pi * s)
+    return at
+
+
+def hold_the_stick(rig, foot, clips):
+    """Keys the right arm in every key of the clips so the foot of the stick in the hand is where clips[name] =
+    (frames, step, path) puts it: path(p) is the way from where the stick would stand under the hand. The hand turns
+    about the wrist to point the stick there, and the elbow bends until the stick, which does not get longer, reaches."""
+    from mathutils import Matrix, Vector
+    hand, arm, data, scene = rig.pose.bones["Hand.R"], rig.pose.bones["LowerArm.R"], rig.animation_data, bpy.context.scene
+    local = hand.bone.matrix_local.inverted() @ Vector(foot)
+
+    def turned(bone, about, q):
+        bone.matrix = Matrix.Translation(about) @ q.to_matrix().to_4x4() @ Matrix.Translation(-about) @ bone.matrix
+        bpy.context.view_layer.update()
+
+    def point(to):
+        h = hand.matrix.translation.copy()
+        turned(hand, h, (hand.matrix @ local - h).rotation_difference(to - h))
+        return (hand.matrix @ local).z - to.z
+
+    for bone in (hand, arm):
+        bone.rotation_mode = "QUATERNION"
+    for name, (frames, step, path) in clips.items():
+        action = bpy.data.actions[name]
+        data.action = action
+        if action.slots:
+            data.action_slot = action.slots[0]
+        keys = range(0, frames + 1, step)
+        moved = []
+        for f in keys:
+            scene.frame_set(f)
+            moved.append(hand.head - hand.bone.head_local)
+        under = Vector(foot) + sum(moved, Vector()) / len(moved) * Vector((1, 1, 0))
+        for f in keys:
+            scene.frame_set(f)
+            to = under + Vector(path(f / frames))
+            miss, last, bend = point(to), None, 0.0
+            for _ in range(8):
+                if abs(miss) < .002:
+                    break
+                slope = -1.0 if last is None or abs(miss - last[0]) < 1e-6 else (miss - last[0]) / (bend - last[1])
+                step_ = max(-.15, min(.15, -miss / slope)) if last is not None else .03 * (1 if miss < 0 else -1)
+                last = miss, bend
+                bend += step_
+                turned(arm, arm.matrix.translation.copy(), Matrix.Rotation(step_, 4, "X").to_quaternion())
+                miss = point(to)
+            arm.keyframe_insert("rotation_quaternion", frame=f)
+            hand.keyframe_insert("rotation_quaternion", frame=f)
+        data.action = None
+    for bone in rig.pose.bones:
+        bone.rotation_quaternion, bone.location = (1, 0, 0, 0), (0, 0, 0)
+
+
+def make(name, person=None, dress=None, out=None, clips=("Idle", "Walk", "Talk", "Wave"), finish=None):
+    """finish(objects, rig): a last change before the export, such as a lower count of faces."""
+    person = person or PEOPLE[name]
     body = Body(root / f"scripts/data/floor_024_folk_{person['base']}.npz", person["build"], person["pose"], person["face"])
     f = Figure("Folk " + name, body)
     skin(f, person["look"])
     eyes(f, person["look"])
-    globals()["dress_" + name](f, person["look"])
+    (dress or globals()["dress_" + name])(f, person["look"])
     if "stow" in person:
         stowed(f, person["stow"])
     tip = min(p["p"][p["p"][:, 2] < .03, 1].min(initial=0) for p in f.parts if p["node"] == "Body")
@@ -232,19 +399,41 @@ def make(name):
         o.parent = rig
         o.modifiers.new("Armature", "ARMATURE").object = rig
     bpy.context.scene.render.fps = FPS
-    walk = Walk(body, tip, seconds=24 / FPS)
+    # gait: frames of one cycle of two steps, speed in m/s and the up-and-down of the hips; a child steps short and quick.
+    gait = dict(frames=24, speed=1.2, bob=.014) | person.get("gait", {})
+    frames = gait["frames"]
+    walk = Walk(body, tip, speed=gait["speed"], seconds=frames / FPS)
     seated = walk.sit(person["seat"] + .085) if "seat" in person else {}
-    record(rig, "Idle", 96, lambda p: idle(p, person, seated), 4)
-    record(rig, "Walk", 24, walk.clip(lambda p: stroll(p, person)), 1)
+    still = lambda p: (0, 0, 0)  # noqa: E731
+    made = {}
+    if "Idle" in clips:
+        record(rig, "Idle", 96, lambda p: idle(p, person, seated), 4)
+        made["Idle"] = 96, 4, still
+    if "Walk" in clips:
+        record(rig, "Walk", frames, walk.clip(lambda p: stroll(p, person), bob=gait["bob"]), 1)
+        made["Walk"] = frames, 1, stick_path(walk, frames)
+    if "Talk" in clips:
+        record(rig, "Talk", 48, lambda p: talk(p, person, seated), 2)
+        made["Talk"] = 48, 2, still
+    if "Wave" in clips and free_arms(person):
+        record(rig, "Wave", 36, lambda p: greet(p, person, seated), 2)
+        made["Wave"] = 36, 2, still
+    if getattr(f, "stick", None) is not None:
+        hold_the_stick(rig, f.stick, made)
     if "stow" in person:
-        stow_while_walking(objects, 24)
-    out = root / "docs/demos/floor-024" / f"folk_{name}.glb"
+        stow_while_walking(objects, frames)
+    if finish:
+        finish(objects, rig)
+    out = out or root / "docs/demos/floor-024" / f"folk_{name}.glb"
     export(out, animations=True)
     count = {n: sum(len(p.vertices) - 2 for p in o.data.polygons) for n, o in objects.items()}
     high = [v.co.z for v in objects["Body"].data.vertices]
-    print("FOLK", out.name, out.stat().st_size, "bytes", count, "triangles", round(min(high), 3), round(max(high), 3), "m")
+    clips = [a.name for a in bpy.data.actions if a.users]
+    print("FOLK", out.name, out.stat().st_size, "bytes", count, "triangles", round(min(high), 3), round(max(high), 3), "m", clips, gait)
+    return out
 
 
-for name in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else PEOPLE:
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    make(name)
+if __name__ == "__main__":
+    for name in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else PEOPLE:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        make(name)

@@ -1,5 +1,5 @@
-// The new Asuna: heroes.js loads her as the floor's Asuna.
-// This file holds the measures of the new figure and may be read without a browser.
+// The new Asuna: heroes.js loads her as the floor's Asuna. Her moves, reach and numbers stay those of
+// combat-data.js; this file holds the measures of the new figure and may be read without a browser.
 import { clearFace, warmSkin } from './yuuki.js';
 import { paint } from './expression.js';
 

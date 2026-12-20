@@ -18,6 +18,28 @@ output {display:block;font-size:.88rem;overflow-wrap:anywhere;white-space:pre-li
 #clueText {white-space:pre-line}
 #clueChoices,#clueSteps {display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem}
 #clueChoices:empty {display:none}
+#clueMeter {position:relative;height:28px;margin:.7rem 0;border-radius:14px;background:#0c1e2a;border:2px solid #5d7d8c;overflow:hidden}
+#clueMeter[hidden] {display:none}
+#clueDial {position:relative;width:min(34vh,150px);aspect-ratio:1;margin:.6rem auto;border-radius:50%;background:radial-gradient(#25414f,#0c1e2a);border:3px solid #8fb0bf;touch-action:none;cursor:pointer}
+#clueDial[hidden] {display:none}
+#clueDial {--glow:0;box-shadow:0 0 calc(var(--glow)*26px) calc(var(--glow)*5px) rgba(255,214,120,calc(var(--glow)*.95));border-color:color-mix(in srgb,#ffd678 calc(var(--glow)*100%),#8fb0bf)}
+#clueDial::before {content:'';position:absolute;inset:5px;border-radius:50%;background:repeating-conic-gradient(#8fb0bf88 0 1deg,transparent 1deg 15deg);-webkit-mask:radial-gradient(circle,transparent 78%,#000 79%);mask:radial-gradient(circle,transparent 78%,#000 79%)}
+#clueDial.warm {animation:dialWarm .35s ease-in-out infinite alternate}
+@keyframes dialWarm {to{transform:translate(1px,-1px)}}
+#clueMeter.soft .zone {opacity:.55;filter:blur(3px)}
+@media(max-height:520px){#clueDialog:has(#clueDial:not([hidden])){display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);column-gap:1rem;align-items:start;max-height:calc(100vh - 12px);max-width:min(96vw,34rem);padding:.5rem .8rem;overflow:auto}
+#clueDialog:has(#clueDial:not([hidden])) > *{grid-column:2;margin-top:.25rem;margin-bottom:0}
+#clueDialog:has(#clueDial:not([hidden])) #clueDial{grid-column:1;grid-row:1/span 5;width:140px;margin:.4rem 0}
+#clueDialog:has(#clueDial:not([hidden])) h2{font-size:1rem;margin:0}
+#clueDialog:has(#clueDial:not([hidden])) #clueMeter{margin:.3rem 0;height:22px}
+#clueDialog:has(#clueDial:not([hidden])) #clueChoices{margin-top:.3rem;gap:.35rem}
+#clueDialog:has(#clueDial:not([hidden])) #clueChoices button{min-height:44px}
+#clueDialog:has(#clueDial:not([hidden])) #clueChoices button.big{min-height:44px;min-width:100px;font-size:1rem}}
+#clueDial .needle {position:absolute;left:50%;top:6%;width:5px;height:44%;margin-left:-2.5px;transform-origin:50% 100%;border-radius:3px;background:#ffe2ac;box-shadow:0 0 6px #ffe2ac}
+#clueDial .hub {position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px;border-radius:50%;background:#ffe2ac}
+#clueMeter .zone {position:absolute;top:0;bottom:0;background:linear-gradient(#5be07a,#2f9f50);box-shadow:0 0 8px #5be07a}
+#clueMeter .needle {position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 6px #fff,0 0 0 1px #0007}
+#clueChoices button.big {min-height:52px;min-width:120px;font-size:1.1rem}
 #clueSkip {background:#3b4f5e;color:#ffe2ac}
 #board {font-size:.8rem}
 button {border:0;border-radius:.5rem;background:#ffda92;color:#142937;padding:.8rem;font:inherit;cursor:pointer;pointer-events:auto}
@@ -54,6 +76,7 @@ body{user-select:none;-webkit-user-select:none}
   #lv{display:flex;align-items:center;gap:6px;width:218px;box-sizing:border-box;margin-top:5px;padding:2px 9px;background:#132933d9;border:1px solid #8babae;color:#dff3ee;font:700 11px/1.3 sans-serif}#lv[hidden]{display:none}
 #lv i{flex:1;height:4px;background:#0009}#lv i:after{content:"";display:block;height:100%;background:#7fc8ff;transform-origin:left;transform:scaleX(var(--left,0))}#lv small{font-weight:400;opacity:.8}
 #lv[data-up]{animation:lvup 1.6s ease-out}@keyframes lvup{0%,60%{background:#ffda92;color:#142937}100%{background:#132933d9}}
+#fx{display:flex;gap:4px;margin-top:5px;max-width:218px}#fx[hidden]{display:none}#fx span{position:relative;width:26px;height:26px;display:grid;place-items:center;box-sizing:border-box;border:1px solid #8babae;background:#132933d9;color:#dff3ee;font:700 13px/1 sans-serif}#fx span:after{content:attr(data-left);position:absolute;right:1px;bottom:0;font-size:8px;font-weight:400}#fx span:before{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:currentColor;transform-origin:left;transform:scaleX(var(--left,1))}#fx .poison{color:#8bd36a}#fx .bleed{color:#f0645a}#fx .slow{color:#7fc8ff}#fx .stun{color:#ffda92}
 #hp i,#foes i{display:block;background:#0009}#hp i{flex:1;height:8px}#hp b{min-width:34px;text-align:right}
 #hp i:after,#foes i:after{content:'';display:block;height:100%;background:#7fdc8f;transform-origin:left;transform:scaleX(var(--left,1))}#hp.low i:after{background:#f0645a}
 #foes{position:fixed;inset:0;overflow:hidden;pointer-events:none}#foes div{position:absolute;transform:translate(-50%,-100%);width:104px;color:#fff;font:700 12px/1.4 sans-serif;text-align:center;white-space:nowrap;text-shadow:0 0 3px #10303f,0 1px 2px #000}
@@ -123,9 +146,7 @@ body:has(#menu[open])>:not(canvas):not(#menu){visibility:hidden}
 <link rel="stylesheet" href="menu-sao.css">
 <style>
 /* ?hud=shared: the shared interface covers the picture at z-index 40. What it lacks stands above it, the rest of ours goes. */
-[data-hud=shared] :is(#hp,#stick,#hero,#combat,#inspect,#minimap,#openMap,#openBook,#switch,.th-stats,.th-jump,.no-hp .th-hp){display:none}
-/* The world batch has no hero, skill book, menu or sound controls. */
-#hero,#openBook,#openMenu,nav label.round,#rail-bag,#rail-log,#rail-skills,#rail-save,#rail-settings{display:none}
+[data-hud=shared] :is(#hp,#fx,#stick,#hero,#combat,#inspect,#minimap,#openMap,#openBook,#switch,.th-stats,.th-jump,.no-hp .th-hp){display:none}
 [data-hud=shared] :is(nav,header,aside){z-index:41}
 [data-hud=shared] nav{left:72px;right:auto;top:13px}
 [data-hud=shared] header{left:126px;top:13px;pointer-events:none}
@@ -134,17 +155,17 @@ body:has(#menu[open])>:not(canvas):not(#menu){visibility:hidden}
 @media (pointer:fine) and (hover:hover){[data-hud=shared] :is(.th-zone,.th-stick){display:none}}
 </style>
 <div id="stick"><i></i></div>
-<header><button id="hero" title="切換主角">桐人</button><h1>帕納雷澤</h1><div hidden id="lv"><b></b><i></i><small></small></div><div hidden id="hp"><span>HP</span><i></i><b></b></div></header>
+<div id="cold" aria-hidden="true"></div><header><button id="hero" title="切換主角">桐人</button><h1>帕納雷澤</h1><div hidden id="lv"><b></b><i></i><small></small></div><div hidden id="hp"><span>HP</span><i></i><b></b></div><div hidden id="fx" role="status" aria-label="狀態效果"></div></header>
 <nav><label class="round"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z M16 8q5 4 0 8m3-11q8 7 0 14"/></svg><button id="sound" aria-pressed="true">音效開</button></label>
 <button class="round" id="openMap" aria-label="開啟全層地圖"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14m6-12v14"/></svg></button>
 <button class="round" id="openBook" aria-label="開啟技能書"><svg viewBox="0 0 24 24"><path d="M12 6q-4-3-9-2v14q5-1 9 2 4-3 9-2V4q-5-1-9 2zm0 0v14"/></svg></button>
 <button class="round" id="openMenu" aria-label="開啟選單"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <button class="round" id="switch" aria-label="切換主角"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="3"/><path d="M3 20q0-10 13-6m1-11 4 4-4 4m-2-4h6"/></svg></button></nav>
-<aside><strong>24F　／　帕納雷澤</strong><div id="board"></div><div id="crossing"></div><div id="summary"></div><div id="heroMessage" role="status"></div><button hidden id="reset">用本次進度取代損壞存檔</button></aside>
+<aside><strong>24F　／　湖岸調查</strong><div id="board"></div><div id="crossing"></div><div id="summary"></div><div id="heroMessage" role="status"></div><button hidden id="reset">用本次進度取代損壞存檔</button></aside>
 <div id="foes"></div><div id="hits"></div><div hidden id="combo"><b></b>連擊<i></i></div><div hidden id="combat"><button data-act="dash"></button><button data-act="main"></button><button data-act="guard"></button><button data-act="burst"></button><button data-act="attack">攻擊</button><button data-act="dodge">閃避</button></div><div hidden id="skillName"></div><div hidden id="quick"><b></b></div>
 <button hidden id="inspect"></button><output aria-live="polite">正在載入湖岸…</output>
 <dialog id="clueDialog" aria-labelledby="clue">
-  <h2 id="clue"></h2><p id="clueText"></p><b id="clueNote"></b>
+  <h2 id="clue"></h2><div id="clueCards"></div><p id="clueText"></p><b id="clueNote"></b>
   <svg viewBox="0 0 320 134" width="100%" role="img" aria-label="昨日南流，今日北流。從西岸經廣場往東北到決鬥小島">
     <rect width="320" height="134" rx="10" fill="#14465b"/>
     <path d="M38 84H158V64L190 50L275 36" fill="none" stroke="#fff" stroke-dasharray="5 4"/>

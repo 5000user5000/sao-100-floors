@@ -1,6 +1,6 @@
 # 第 24 層 WebAudio 原創樂譜
 
-本目錄的 JSON 是可由 WebAudio（oscillator、gain envelope、filter、noise source）直接解譯的樂譜資料，不依賴瀏覽器或音檔。播放端的接線留待接入 Demo 後處理。
+本目錄的 JSON 是可由 WebAudio（oscillator、gain envelope、filter、noise source）直接解譯的樂譜資料，不依賴瀏覽器或音檔。現有 `music.js` 只播放 OGG，`audio.js` 只合成水聲與短提示；接線端未在本任務修改。
 
 ## 格式
 
@@ -58,6 +58,8 @@
 | `duel.json` | 決鬥小島・岳的決鬥 | B Dorian，112 BPM；乾脆三角波對答是 5/4 的主旋律。 |
 | `rain.json` | 雨天疊加層 | D Dorian 疊加，64 BPM；高頻噪音雨滴與 sine 滴水做環境主線。 |
 | `defeat.json` | 失敗／倒下短句 | D Dorian，68 BPM；sine 下行旋律，6 小節不循環。 |
+| `mist-isles.json` | 霧隱群島 | E Dorian，72 BPM；浮標鈴音、低通霧氣 pad 與三拍湖水噪音。 |
+| `winter-night.json` | 活動限定・主城冬夜燈會 | D Dorian，72 BPM、6/8；暖色 pad、木質鈴與串聯燈籠音，6拍慢三拍。 |
 
 全部旋律與節奏均為本文件及樂譜資料的原創內容，未引用或改編 SAO 原作或其他既有作品配樂。
 
@@ -75,6 +77,7 @@
 | Boss 第二階段／任務結算 | 勝利 | 0.8 秒，先終止水流噪音，於 2 秒後進 D 大調 | C#→D 轉移後可用半音上行銜接 |
 | 任一底層曲 | 雨天 | 3.0 秒疊入、4.0 秒疊出；切勿重啟底層曲 | 雨層為 D Dorian 疊加，與 D 調曲最自然 |
 | 任一戰鬥 | 失敗 | 0.4 秒抽掉戰鬥高頻，播放 6 小節後 1.2 秒靜音 | 不同調硬切，失敗短句由 D Dorian 下行收束 |
+| 漁港／野外探索 | 霧隱群島 | 2.4 秒交叉淡化，霧散後保留浮標鈴尾韻；霧區內抽掉高頻湖水層 | A／E 共同音可銜接；E Dorian 與現有野外探索同調 |
 
 ## 檢查
 
@@ -85,7 +88,7 @@ node floors/floor-024/music/check.mjs
 node floors/floor-024/music/render.mjs
 ```
 
-校驗器會檢查 JSON 可解析性、必要欄位、小節限制、各聲部序列長度、小節內事件長度、循環點、樂器參數、MIDI 音域與原創宣告。渲染器會把每份 JSON 各渲染一個循環（失敗短句渲染完整一輪）為立體聲 22050 Hz、16-bit PCM WAV，輸出至 `.omc/floor-024-work/music-preview/<id>.wav`。
+校驗器會檢查 JSON 可解析性、必要欄位、小節限制、各聲部序列長度、小節內事件長度、循環點、樂器參數、MIDI 音域與原創宣告。渲染器會把每份 JSON 各渲染一個循環（失敗短句渲染完整一輪）為立體聲 22050 Hz、16-bit PCM WAV，輸出至 `$F024_WORK_DIR/music-preview/<id>.wav`（`F024_WORK_DIR` 未設定時為系統暫存目錄下的 `floor-024-work`）。
 
 ## V2 混音預設與目標響度
 
@@ -100,4 +103,6 @@ node floors/floor-024/music/render.mjs
 | `boss-phase-1` | 約 -18 dBFS RMS | 5.8 kHz 低通、鐘板金屬尾端不尖銳 |
 | `boss-phase-2` | 約 -17 dBFS RMS | 壓力聲改三角波、5.4 kHz 低通，保留第二階段衝擊 |
 
-V2 前後預覽輸出至 `.omc/floor-024-work/music-v2/after-<id>.wav` 與 `before-<id>.wav`。
+V2 前後預覽輸出至 `$F024_WORK_DIR/music-v2/after-<id>.wav` 與 `before-<id>.wav`。
+
+執行樂曲與音效 renderer 後，響度報告會寫入 `$F024_WORK_DIR/loudness-report.md`，記錄簡化 RMS、峰值、目標响度與 ±3 dB 判定；所有輸出封頂於 -1 dBFS。

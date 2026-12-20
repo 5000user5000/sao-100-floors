@@ -1,0 +1,224 @@
+// The daily board: three cards a day drawn from hand-written templates, taken, done and handed in at the board. No DOM and no Three.js here.
+// The dialogue it shows has the shape of the story's dialog (title, text, note, skip, next, choices), so the HUD draws it like any other.
+import { keys } from './store.js';
+import { types, perDay, changeHour, exp, spots, givers, templates, names, kinds, routeNames } from './board-data.js';
+import { items } from './drops-data.js';
+
+const hours = 3600e3, near = 6; // metres from the end of a road that counts as having reached it
+
+// The game day has no midnight: it turns at 04:00 local time, and the same day always gives the same draw.
+export function dayKey(date) {
+  const d = new Date(date.getTime()-changeHour*hours), two = n => String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate());
+}
+function seeded(text) {
+  let h = 2166136261;
+  for (const c of text) h = Math.imul(h^c.charCodeAt(0),16777619);
+  return () => {
+    h = (h+0x6D2B79F5)|0;
+    let t = Math.imul(h^h>>>15,1|h);
+    t = t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+// Which cards a day holds: at most one of each type; only the template and its parameters are chosen.
+export function draw(key, available = () => true) {
+  const random = seeded('floor-024:'+key), pool = Object.keys(types);
+  for (let i = pool.length-1; i > 0; i--) { const j = Math.floor(random()*(i+1)); [pool[i],pool[j]] = [pool[j],pool[i]]; }
+  const cards = [];
+  for (const type of pool) {
+    if (cards.length >= perDay) break;
+    const ids = Object.keys(templates).filter(id => templates[id].type === type && available(templates[id]));
+    if (!ids.length) continue;
+    const template = ids[Math.floor(random()*ids.length)], t = templates[template], params = {};
+    if (t.options) {
+      const choices = Object.keys(t.options), option = choices[Math.floor(random()*choices.length)], {type:_,...rest} = t.options[option];
+      Object.assign(params,{option},rest);
+    } else {
+      for (const [name,list] of Object.entries(t.params)) {
+        if (name === 'count') params.count = list[0]+Math.floor(random()*(list[1]-list[0]+1));
+        else if (name !== 'who') params[name] = list[Math.floor(random()*list.length)];
+      }
+      // Some people are asked, each only once.
+      if (t.params.who) {
+        const left = [...t.params.who];
+        params.who = [];
+        while (params.who.length < params.count) params.who.push(left.splice(Math.floor(random()*left.length),1)[0]);
+      }
+    }
+    cards.push({template,params,state:'open',progress:{}});
+  }
+  return cards;
+}
+
+const valid = card => card && templates[card.template] && card.params && ['open','taken','done'].includes(card.state) && card.progress && typeof card.progress === 'object'
+  && (!templates[card.template].options || templates[card.template].options[card.params.option])
+  && (!(templates[card.template].params?.who) || Array.isArray(card.params.who));
+// Cards drawn under another set of templates are dropped and the day is drawn again.
+const kindOf = card => { const t = templates[card.template]; return t.options ? t.options[card.params.option].type : t.type; };
+
+// `ctx`: store, bag, grant({exp,item,col}) -> true, ends(routeId) -> [[x,y],[x,y]] in map metres, sfx.play(id), now() -> Date.
+export function createBoard(ctx) {
+  const {store,bag,grant,sfx} = ctx, now = ctx.now ?? (() => new Date());
+  let day = '', cards = [], claimed = [], locked = false, warning = '', screen = null, shown = null, clock = 0;
+  const available = t => (!t.params?.route || t.params.route.some(id => ctx.ends?.(id))) && (t.needs ?? []).every(id => ctx.places?.(id) ?? true);
+  try {
+    const raw = store?.getItem(keys.board) ?? null;
+    if (raw !== null) {
+      const data = JSON.parse(raw);
+      if (data?.version !== 1 || typeof data.day !== 'string' || !Array.isArray(data.cards) || !Array.isArray(data.claimed)) throw Error();
+      ({day} = data);
+      cards = data.cards.filter(valid);
+      claimed = data.claimed.filter(id => templates[id]);
+      if (cards.length !== data.cards.length) { cards = []; day = ''; }
+    }
+  } catch { locked = true; warning = '任務板紀錄無法讀取，已保留原資料'; }
+  function save() {
+    if (locked) return;
+    try { store?.setItem(keys.board,JSON.stringify({version:1,day,cards,claimed})); } catch { warning = '本次任務板進度未保存'; }
+  }
+  // A new day replaces the cards. A clock set back keeps the last draw.
+  function sync() {
+    const today = dayKey(now());
+    if (day && today <= day) return;
+    day = today;
+    cards = draw(today,available);
+    save();
+  }
+  sync();
+  const spec = card => templates[card.template];
+  const need = card => card.params.count ?? 1;
+  const ready = card => {
+    const p = card.progress, type = kindOf(card);
+    if (type === 'patrol') return Boolean(p.a && p.b);
+    if (type === 'talk') return card.params.who.every(id => p.told?.includes(id));
+    if (type === 'search') return Boolean(p.found);
+    if (type === 'collect') return bag.count(card.params.item) >= need(card);
+    if (type === 'gather') return (p.n ?? 0) >= need(card) && bag.count(card.params.item) >= need(card);
+    return (p.n ?? 0) >= need(card);
+  };
+  const taken = type => cards.filter(c => c.state === 'taken' && kindOf(c) === type);
+  function goal(card) {
+    const type = kindOf(card), p = card.params, d = card.progress;
+    if (type === 'patrol') return '走到「'+(routeNames[p.route] ?? p.route)+'」的兩端（'+(d.a ? '一端到了' : '還沒到')+'、'+(d.b ? '另一端到了' : '還沒到')+'）';
+    if (type === 'talk') return '和'+p.who.map(id => names[id]).join('、')+'說話（已問 '+(d.told?.length ?? 0)+'/'+p.who.length+'）';
+    if (type === 'search') return '到'+spots[p.spot].area+'，調查'+spots[p.spot].label.replace('查看','')+(d.found ? '（已調查）' : '');
+    if (type === 'gather') return '親手採集'+items[p.item][0]+' ×'+need(card)+(spec(card).night ? '（夜間）' : '')+(spec(card).low ? '（退水時）' : '')+'（已採 '+Math.min(d.n ?? 0,need(card))+'，背包現有 '+bag.count(p.item)+'）';
+    if (type === 'collect') return '準備'+items[p.item][0]+' ×'+need(card)+'（背包現有 '+bag.count(p.item)+'）';
+    return '擊敗'+kinds[p.kind]+' ×'+need(card)+'（已擊敗 '+Math.min(d.n ?? 0,need(card))+'）';
+  }
+  const where = card => { const g = givers[spec(card).giver]; return g.area+'的'+g.name; };
+  const text = reward => reward.col+' Col、經驗值 '+exp+'、'+items[reward.item][0]+' ×'+(reward.n ?? 1);
+  const rewardText = card => {
+    const {reward} = spec(card);
+    return claimed.includes(card.template) ? '此委託已領過獎勵，仍可交件' : text(reward);
+  };
+  const mark = card => card.state === 'done' ? '已交件' : card.state === 'taken' ? (ready(card) ? '可交件' : '進行中') : '未接';
+  function progress(type, change) {
+    let any = false;
+    for (const card of taken(type)) if (!ready(card) && change(card)) any = true;
+    if (any) save();
+  }
+  function finish(card) {
+    const {reward} = spec(card), first = !claimed.includes(card.template);
+    if (first && !bag.add(reward.item,reward.n ?? 1)) { shown = '背包已滿，騰出位置再來交件。'; return; }
+    if (['collect','gather'].includes(kindOf(card))) bag.remove(card.params.item,need(card));
+    if (first) { grant({exp,item:reward.item,col:reward.col}); claimed.push(card.template); }
+    card.state = 'done';
+    save();
+    sfx?.play('quest-complete');
+    shown = givers[spec(card).giver].name+'：「'+spec(card).done+'」'+(first ? '\n獲得 '+text(reward) : '\n（已領過獎勵）');
+  }
+  function setScreen(next) { screen = next; sfx?.play('quest-page'); }
+  return {
+    get day() { return day; },
+    get warning() { return warning; },
+    get cards() { return cards; },
+    get claimed() { return claimed; },
+    get opened() { return screen !== null; },
+    describe:card => ({title:spec(card).title,type:spec(card).type,state:card.state,goal:goal(card),ready:ready(card),reward:rewardText(card)}),
+    update(dt) { clock += dt; if (clock >= 5) { clock = 0; if (screen === null) sync(); } },
+    // Spots to look at for the search cards in hand.
+    // Where to look for the search cards in hand, and where a finished card is handed back to whoever gave it.
+    spots() {
+      const looks = taken('search').filter(c => !c.progress.found).map(c => ({name:'search:'+c.params.spot,center:spots[c.params.spot].center,reach:spots[c.params.spot].reach,label:spots[c.params.spot].label}));
+      const hands = cards.flatMap((c,i) => c.state === 'taken' && ready(c) ? [{name:'deliver:'+i,center:givers[spec(c).giver].center,reach:givers[spec(c).giver].reach,label:'向'+givers[spec(c).giver].name+'交件：'+spec(c).title}] : []);
+      return [...looks,...hands];
+    },
+    // A finished card is handed in to its giver; the dialogue closes with the answer.
+    deliver(name) {
+      const i = Number(name.replace('deliver:','')), card = cards[i];
+      if (!card || card.state !== 'taken' || !ready(card) || screen !== null) return false;
+      screen = {card:i,remote:true};
+      finish(card);
+      return true;
+    },
+    found(name) {
+      const spot = name.replace('search:','');
+      progress('search',card => card.params.spot === spot && (card.progress.found = true));
+      sfx?.play('quest-complete');
+    },
+    // The player stands here (map metres). Both ends of a road have to be reached after the card was taken.
+    visit(x, y) {
+      progress('patrol',card => {
+        const ends = ctx.ends?.(card.params.route);
+        if (!ends) return false;
+        let changed = false;
+        for (const [flag,[ex,ey]] of [['a',ends[0]],['b',ends[1]]]) if (!card.progress[flag] && Math.hypot(x-ex,y-ey) <= near) { card.progress[flag] = true; changed = true; }
+        return changed;
+      });
+    },
+    talked(id) { progress('talk',card => card.params.who.includes(id) && !card.progress.told?.includes(id) && (card.progress.told = [...(card.progress.told ?? []),id])); },
+    // A herb was picked (not bought): counts for the cards taken before it, when the hour or the water asked for fits.
+    picked(item, {night = false,low = false} = {}) { progress('gather',card => card.params.item === item && (!spec(card).night || night) && (!spec(card).low || low) && (card.progress.n = (card.progress.n ?? 0)+1)); },
+    killed(kind) { progress('defeat',card => card.params.kind === kind && (card.progress.n = (card.progress.n ?? 0)+1)); },
+    open() { sync(); screen = 'list'; shown = null; sfx?.play('quest-page'); },
+    close() { screen = null; },
+    view() {
+      if (screen === null) return null;
+      if (screen === 'list') {
+        return {title:'任務板',text:'今日委託（'+day+'，每日 04:00 換單）\n'+cards.map(c => '・'+spec(c).title+'　'+mark(c)).join('\n'),
+          note:'主線委託另列，同一委託的獎勵只領一次',chart:false,skip:true,next:'',
+          choices:[...cards.map((c,i) => ({label:'「'+mark(c)+'」'+spec(c).title,to:'card:'+i})),{label:'主線委託紀錄',to:'main'},...(ctx.festival?.() ? [{label:'年末委託',to:'festival'}] : []),{label:'離開',to:'leave'}]};
+      }
+      if (shown) return {title:'任務板',text:shown,note:'',chart:false,skip:true,next:'返回',choices:[]};
+      const card = cards[screen.card], s = spec(card);
+      const choices = [];
+      if (card.state === 'open') choices.push({label:'接取',to:'accept'});
+      choices.push({label:'返回',to:'list'});
+      return {title:s.title+'（'+types[s.type]+'）',text:givers[s.giver].name+'：「'+s.ask+'」\n目標：'+goal(card)+'\n報酬：'+rewardText(card)+(card.state === 'done' ? '\n已交件' : card.state === 'taken' ? '\n完成後到'+where(card)+'交件' : ''),
+        note:'',chart:false,skip:true,next:'',choices};
+    },
+    advance() {
+      if (!shown) return false;
+      shown = null; screen = screen.remote ? null : 'list';
+      return true;
+    },
+    // Returns 'main' when the player asks for the story's own board.
+    choose(to) {
+      if (screen === null || shown) return false;
+      if (to === 'leave') { screen = null; return true; }
+      if (to === 'main') { screen = null; return 'main'; }
+      if (to === 'festival' && ctx.festival?.()) { screen = null; return 'festival'; }
+      if (to === 'list') { setScreen('list'); return true; }
+      if (to.startsWith('card:') && screen === 'list') {
+        const i = Number(to.slice(5));
+        if (!cards[i]) return false;
+        setScreen({card:i});
+        return true;
+      }
+      const card = screen?.card !== undefined ? cards[screen.card] : null;
+      if (!card) return false;
+      if (to === 'accept' && card.state === 'open') {
+        card.state = 'taken';
+        card.progress = {};
+        save();
+        sfx?.play('quest-accept');
+        return true;
+      }
+      return false;
+
+    },
+    skip() { screen = null; shown = null; return true; }
+  };
+}

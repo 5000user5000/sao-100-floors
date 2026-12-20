@@ -3,7 +3,7 @@
 import { keys } from './store.js';
 
 export const quickSlots = 3;
-export const defaults = {music:1,sfx:1,quality:'auto',sensitivity:1,skipStory:false,sort:'name',quick:['potion','crystal-heal','potion-rich']};
+export const defaults = {music:1,sfx:1,quality:'auto',sensitivity:1,skipStory:false,sort:'name',guided:false,quick:['potion','crystal-heal','potion-rich']};
 export const qualities = [['auto','自動'],['high','高（筆電）'],['mid','中（手機）'],['low','低']];
 // What the page offers, in order. A range goes from `min` to `max` in steps of `step`.
 export const rows = [
@@ -23,6 +23,7 @@ function clean(key, value) {
   if (row?.kind === 'range') return Number.isFinite(value) ? round(Math.min(row.max,Math.max(row.min,value))) : defaults[key];
   if (row?.kind === 'choice') return row.options.some(([id]) => id === value) ? value : defaults[key];
   if (row?.kind === 'toggle') return typeof value === 'boolean' ? value : defaults[key];
+  if (key === 'guided') return typeof value === 'boolean' ? value : defaults.guided;
   if (key === 'sort') return sorts.some(([id]) => id === value) ? value : defaults.sort;
   if (key === 'quick') return Array.isArray(value) && value.length === quickSlots && value.every(id => typeof id === 'string') ? [...value] : [...defaults.quick];
   return undefined;

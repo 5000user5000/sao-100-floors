@@ -2,7 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { leg, rig } from '../docs/demos/floor-024/kirito.js';
+import { heroes } from '../docs/demos/floor-024/combat-data.js';
+import { gaits } from '../docs/demos/floor-024/gait.js';
+import { leg, refit, rig } from '../docs/demos/floor-024/kirito.js';
 
 const read = name => {
   const bytes = readFileSync(new URL('../docs/demos/floor-024/'+name,import.meta.url)), size = bytes.readUInt32LE(12);
@@ -33,6 +35,14 @@ test('both figures have the same joints',() => {
   assert.deepEqual(a,b);
 });
 
+test('only the measures of his legs change',() => {
+  const all = {...gaits}, old = gaits.kirito;
+  refit(all);
+  assert.equal(gaits.kirito,old);
+  for (const key of Object.keys(old)) if (!['leg','sole'].includes(key)) assert.equal(all.kirito[key],old[key],key);
+  assert.equal(heroes.kirito.bladeLength,1.022);
+});
+
 test('his legs are as long as the joints of the figure say',() => {
   const {nodes} = read('hero_kirito.glb').json, node = name => nodes.find(n => n.name === name).translation;
   assert.ok(Math.abs(Math.hypot(...node('CalfL'))-leg.upper) < .002);
@@ -48,4 +58,5 @@ test('a sheathed blade stays inside its scabbard and the guard rests on the mout
     assert.ok(tip-guard <= -end,`${letter}: blade ${tip-guard}, scabbard ${-end}`);
     assert.ok(tip+guard > -end,`${letter}: the old place pushed the tip through`);
   }
+  assert.match(readFileSync(new URL('../docs/demos/floor-024/weapons.js',import.meta.url),'utf8'),/sheathed \?\? guardAt/);
 });

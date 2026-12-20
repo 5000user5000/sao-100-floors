@@ -7,6 +7,7 @@ import { mapData, createMapState } from '../docs/demos/floor-024/map-state.js';
 import { slide } from '../docs/demos/floor-024/walk.js';
 import { speeds, wish } from '../docs/demos/floor-024/mover.js';
 import { fogAt, fogPeak, nearestBuoy, buoys, lower } from '../docs/demos/floor-024/mist-isles.js';
+import { wanted } from '../docs/demos/floor-024/ambient.js';
 
 const read = name => JSON.parse(readFileSync(new URL('../docs/demos/floor-024/world/'+name+'.json',import.meta.url)));
 const world = read('data'), shapes = read('shapes'), city = createCity(read('city'));
@@ -88,4 +89,5 @@ test('the fog thickens towards the isles, the buoy bells ring within earshot, th
   assert.equal(nearestBuoy([1850,950],1850+bx,-950+bz).gain,1);
   assert.equal(nearestBuoy([1850,950],1850,-1100).gain,0);
   assert.ok(lower < 0 && Math.abs(lower+1.65) < 1e-9);
+  assert.ok(wanted('mist-isles',12).includes('amb-distant-bell'));
 });

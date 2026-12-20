@@ -1,15 +1,16 @@
 import { keys } from './store.js';
 import { lightPeople } from './people-light.js';
 import { createExpression } from './expression.js';
-import { createStride } from './stride.js';
-import { loadKirito } from './kirito.js';
-import { loadAsuna } from './asuna.js';
-import { loadYuuki } from './yuuki.js';
+import { heroes as fighters } from './combat-data.js';
+import { gaits } from './gait.js';
+import { enlist, loadYuuki } from './yuuki.js';
+import { refit, loadKirito } from './kirito.js';
+import * as asuna from './asuna.js';
 
-// The floor's own figures; stride.js walks them until the fight brings its poses. A guest is not remembered.
+// Kirito and Asuna are the party; Yuuki stands by as a guest. A guest is not remembered, so the saved hero stays as it is.
 const heroes = [
   {id:'kirito', name:'桐人', yaw:-Math.PI/2, load:loadKirito},
-  {id:'asuna', name:'亞絲娜', yaw:-Math.PI/2, load:loadAsuna},
+  {id:'asuna', name:'亞絲娜', yaw:-Math.PI/2, load:asuna.loadAsuna},
   {id:'yuuki', name:'優西', yaw:-Math.PI/2, guest:true, load:loadYuuki}
 ];
 const key = keys.hero;
@@ -36,7 +37,10 @@ export function release(model) {
   });
   resources.forEach(r => r.dispose());
 }
+// Puts the figures' numbers into the shared tables once, when the party is built.
+let fitted = false;
 export async function createHeroes(player, store) {
+  if (!fitted) { fitted = true; enlist(fighters,gaits); refit(gaits); asuna.refit(gaits); }
   let message = '';
   const cache = new Map();
   let current, busy = false, disposed = false;
@@ -53,12 +57,6 @@ export async function createHeroes(player, store) {
         model.group.traverse(n => { if (n.isMesh) n.castShadow = n.receiveShadow = true; });
         lightPeople(model.group);
         model.finish?.();
-        // The floor's own figures have no clips of their own yet.
-        if (model.rig) {
-          const walk = createStride(model.model), own = model.updatePose.bind(model);
-          let last = 0;
-          model.updatePose = pose => { walk(pose,Math.max(0,(pose.time ?? 0)-last)); last = pose.time ?? 0; own(pose); };
-        }
         cache.set(entry,model);
       }
       if (current) cache.get(current).group.removeFromParent();

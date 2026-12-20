@@ -12,7 +12,10 @@ import floor_024_yuuki_head as drawn
 from floor_024_yuuki_head import V
 
 PIXEL, CHIN, CHIN_V = .00054, 1.452, 667
-SKIN, SHADE = "FFD6B6", "B08868"
+# Warmer than the sheet's paper white: by the forge and the evening lamps the game greys people's light (people-light.js),
+# and FFD6B6 came out chalky. CHEEK and JAW are the soft tones that round the face without new faces.
+SKIN, SHADE = "F8C5A0", "AA7354"
+CHEEK, JAW, BLUSH = "E29E7A", "C47E62", "EE9A86"
 WHITE, WHITE_SHADE = "F4F4F6", "B0B3C2"
 HAIR, HAIR_SHADE, HAIR_LIGHT, HAIR_LINE = "393C46", "25272F", "666C7F", "111318"
 LINE = "14151B"
@@ -66,6 +69,13 @@ class Face(Scale, drawn.Face):
         lay(np.clip((edge - p[:, 2]) / .0007 + .5, 0, 1), SHADE)
         lay(area(x, v, [(-4.5, 508), (-1.5, 513), (-1.5, 541), (-12, 527)], .8), SHADE)
         lay(stroke(x, v, [(-1.6, 526, .3), (-1.4, 534, 1.2), (-1.4, 541, .3)], .8), LINE)
+        # Soft modelling, under the flat shadows' edges: the cheeks darken towards the ears, a band of shade along the
+        # jaw from below the cheekbone to the chin, a little colour on the cheeks under the eyes.
+        below_eye = ease(470, 520, v)
+        lay(ease(56, 124, h) * below_eye, CHEEK, .6)
+        jaw = ease(-50, 14, v - (636 - .55 * h)) * (1 - ease(667, 690, v - .2 * h))
+        lay(jaw * ease(12, 80, h), JAW, .62)
+        lay(np.exp(-((h - 80) / 21) ** 2 - ((v - 518) / 13) ** 2), BLUSH, .2)
         return c, 0 * x, .86, 0
 
     def eye_paint(self, p, n):
