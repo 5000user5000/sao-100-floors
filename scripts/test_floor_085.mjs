@@ -1,5 +1,8 @@
 // 第 85 層試玩資料與幾何檢查：node scripts/test_floor_085.mjs
 import assert from 'node:assert/strict';
+import { fishFor, herbsFor, missingFor, gameHour, weatherAt, loadMinigames } from '../docs/demos/floor-085/life.js';
+import { LIFE_DATA } from '../docs/demos/floor-085/life-data.js';
+import { itemInfo as lifeInfo } from '../docs/demos/floor-085/drops.js';
 import { createWallet, createVendorShop, tradeLine, resultEvent, START_COL } from '../docs/demos/floor-085/shop.js';
 import { SHOP_DATA } from '../docs/demos/floor-085/shop-data.js';
 import { createBag as mkBag } from '../docs/demos/floor-085/drops.js';
@@ -484,5 +487,16 @@ await test('商販：調價、買賣、預算、存檔與每日補貨', () => {
   assert.equal(w2.col(), wallet.col()); assert.equal(bag2.count('seal_horn'), 4); assert.equal(shop2.stock('f085_vendor_dew'), 5);
   assert.equal(shop2.budgetLeft(), 9600 - 5 * 1750);
   t += 86400000; assert.equal(shop2.stock('f085_vendor_dew'), 6); assert.equal(shop2.budgetLeft(), 9600);
+});
+await test('生活技能：資料對應共用小遊戲、每區有魚有藥、收購清單的魚藥礦都拿得到、缺共用模組時關閉', async () => {
+  assert.equal(LIFE_DATA.fish.length, 8); assert.equal(LIFE_DATA.herbs.length, 8); assert.equal(LIFE_DATA.ores.length, 5); assert.equal(LIFE_DATA.alchemy.length, 5);
+  for (const z of ['lake', 'passage', 'grotto']) for (const h of [7, 12, 17, 22]) for (const w of ['clear', 'fog', 'rain']) assert.ok(fishFor(z, h, w).species.length > 0, `${z} ${h} ${w}`);
+  assert.deepEqual(fishFor('lake', 7, 'fog').species.map((f) => f.id), ['f085_fish_01']); assert.equal(fishFor('lake', 7, 'fog').relaxed, false);
+  assert.equal(herbsFor('shroud').length, 4); assert.equal(herbsFor('bounty').length, 4);
+  for (const r of LIFE_DATA.alchemy) for (const id of r.order) assert.ok(lifeInfo(id), `${r.id} ${id}`);
+  for (const e of SHOP_DATA.buy) assert.ok(lifeInfo(e.id), `buy-back item has a source: ${e.id}`);
+  assert.deepEqual(missingFor(LIFE_DATA.alchemy[0], { count: () => 0 }), LIFE_DATA.alchemy[0].order);
+  assert.equal(gameHour(true), 22); assert.ok(['clear', 'fog', 'rain'].includes(weatherAt(0)));
+  assert.equal(await loadMinigames('./no-such-dir/'), null);
 });
 console.log(`# ${n} tests passed`);

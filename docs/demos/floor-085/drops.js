@@ -2,6 +2,7 @@
 // 背包規則用共用 life-skills 的 createInventory（#631）；本檔只負責掉落與圖示。
 import { createInventory } from '../../shared/life-skills/life-skills.js';
 import { SHOP_DATA } from './shop-data.js';
+import { LIFE_DATA } from './life-data.js';
 
 export const RARITY = {
   common: { name: '普通', color: '#d8d4c8' },
@@ -26,7 +27,16 @@ export const ITEMS = {
 };
 // 商販賣的貨（背包可放）
 export const GOODS = Object.fromEntries(SHOP_DATA.sell.map((e) => [e.id, { name: e.name, rarity: 'common', desc: e.description, category: e.category }]));
-export const itemInfo = (id) => ITEMS[id] || GOODS[id];
+// 背包可放的生活物品：魚、草藥、礦、煉金成品與失敗品
+const RAR = { legendary: 'epic' };
+export const LIFE_ITEMS = Object.fromEntries([
+  ...LIFE_DATA.fish.map((f) => [f.id, { name: f.name, rarity: RAR[f.rarity] || f.rarity, desc: f.habit }]),
+  ...LIFE_DATA.herbs.map((h) => [h.id, { name: h.name, rarity: 'common', desc: h.feature }]),
+  ...LIFE_DATA.ores.map((o) => [o.id, { name: o.name, rarity: o.rarity, desc: o.cue }]),
+  ...LIFE_DATA.alchemy.flatMap((a) => [[a.id, { name: a.name, rarity: 'uncommon', desc: `${a.colorName}色的${a.name}。` }],
+    [a.failure.item, { name: a.failure.name, rarity: 'common', desc: `調${a.name}失手的產物。` }]]),
+]);
+export const itemInfo = (id) => ITEMS[id] || GOODS[id] || LIFE_ITEMS[id];
 // 每列：物品、機率、數量範圍；同一隻魔物各列獨立擲骰
 export const DROPS = {
   treefolk: [['wet_leaf', 0.7, 1, 2], ['moss_core', 0.25, 1, 1], ['bluebell_knot', 0.06, 1, 1]],
@@ -62,4 +72,6 @@ export function createBag(store = null) {
 }
 
 // 圖示：icons/<id>.webp（128×128 透明，原創）；稀有度色框由介面繪製
-export const itemIcon = (id) => (ITEMS[id] || GOODS[id] ? `./icons/${id}.webp` : '');
+// 生活物品圖示尚未畫：先用名稱首字佔位
+const glyph = (ch) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="10" fill="#26333a"/><text x="32" y="43" font-size="30" text-anchor="middle" fill="#e0ecf0">${ch}</text></svg>`);
+export const itemIcon = (id) => (ITEMS[id] || GOODS[id] ? `./icons/${id}.webp` : LIFE_ITEMS[id] ? glyph(LIFE_ITEMS[id].name[0]) : '');

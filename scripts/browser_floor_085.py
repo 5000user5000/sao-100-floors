@@ -3,6 +3,7 @@ python scripts/browser_floor_085.py [--shots DIR]
 檢查：零 console error、零 404、LINK START 可 SKIP、各區可傳送、地圖與觸控搖桿可用。"""
 import argparse
 import json
+import os
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -13,9 +14,19 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# 共用小遊戲尚未合併時，可用 F085_MINIGAMES=<目錄> 疊在 /shared/minigames/ 下測生活技能
+MG_DIR = os.environ.get("F085_MINIGAMES")
+
+
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
+
+    def translate_path(self, path):
+        p = path.split("?")[0]
+        if MG_DIR and p.startswith("/shared/minigames/"):
+            return os.path.join(MG_DIR, p[len("/shared/minigames/"):])
+        return super().translate_path(path)
 
 
 class Server(ThreadingHTTPServer):
@@ -235,6 +246,19 @@ def main():
             pic: document.getElementById('shopportrait').src, rows: document.querySelectorAll('#shoplist li[data-buy]').length };
           u.toggle(false); out.closed = !u.open; return out; })()""")
         assert r["open"] and r["paid"] == 60 and r["got"] == 1 and r["rows"] == 10 and "vendor_smile" in r["pic"] and r["closed"] and r["line"], f"vendor shop {r}"
+        # 生活技能：有共用小遊戲才放採集點；釣、採、礦、煉金各試一處（自動完成）並確認進背包
+        page.wait_for_function("__f085.life.ready !== undefined", timeout=20000)
+        has_mg = page.evaluate("__f085.life.ready")
+        exists = (ROOT / "docs/shared/minigames/index.js").exists() or bool(MG_DIR)
+        assert has_mg == exists, f"life skills feature check {has_mg} vs module present {exists}"
+        if has_mg:
+            for kind in ("fishing", "herbs", "mining", "alchemy"):
+                r = page.evaluate(f"""(async () => {{ const f = __f085, s = f.life.spots.find((q) => q.kind === '{kind}'); f.quest.set('flag_f085_ridge_open');
+                  if (s.kind === 'alchemy') for (const id of f.LIFE_DATA.alchemy[0].order) f.bag.add(id, 1);
+                  f.place(s.x + 1.2, s.y, 0); const raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); await raf(); await raf();
+                  const before = JSON.stringify(f.bag.inv.toJSON()), st = f.life.start(); if (st.ok) {{ st.game.autoComplete('good'); await raf(); if (f.life.game) f.life.finish(st.game.result()); }}
+                  return {{ near: f.life.near === s, ok: st.ok, changed: before !== JSON.stringify(f.bag.inv.toJSON()), open: f.life.open }}; }})()""")
+                assert r["near"] and r["ok"] and r["changed"] and not r["open"], f"life {kind} {r}"
         shoes = "(() => { const v = {}; __f085.story.npcs.cenzhou.g.traverse((o) => { if (o.name === 'Shoe_R_Light' || o.name === 'Boot_R') v[o.name] = o.visible; }); return v; })()"
         assert page.evaluate(shoes) == {"Shoe_R_Light": True, "Boot_R": False}, f"default shoes {page.evaluate(shoes)}"
         page.evaluate("""(async () => { const q = __f085.quest, s = __f085.story; q.set('flag_f085_lights_read');
@@ -284,6 +308,8 @@ def main():
         b.close()
     srv.shutdown()
     print(json.dumps(perf, ensure_ascii=False, indent=1))
+    # 共用小遊戲未合併時，功能檢查的動態 import 會得到 404，屬預期
+    errors = [e for e in errors if '/shared/minigames/' not in e and not (not MG_DIR and not (ROOT / 'docs/shared/minigames/index.js').exists() and e.endswith('Failed to load resource: the server responded with a status of 404 (File not found)'))]
     if errors:
         print("ERRORS:", *errors, sep="\n  ")
         raise SystemExit(1)

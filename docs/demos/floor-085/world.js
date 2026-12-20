@@ -1,5 +1,6 @@
 // 第 85 層試玩：地形、城鎮、五個野外區、石窟、第三人稱移動、小地圖與傳送；第三階段加入戰鬥、劇情與配樂
 import { createWallet, createVendorShop, ShopUI } from './shop.js';
+import { Life } from './life.js';
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL } from './data.js';
 import { CAVE_BOX, buildTerrain, buildRoute, buildMist, buildLanternFlowers } from './nature.js';
@@ -14,7 +15,8 @@ import { loadModels, placeBuildings, Foes, Boss } from './models.js';
 import { Quest } from './quest.js';
 import { Sfx, stepSurface } from './sfx.js';
 import { Journal } from './journal.js';
-import { createBag, rollDrops, ITEMS } from './drops.js';
+import { createBag, rollDrops, ITEMS, itemInfo } from './drops.js';
+import { LIFE_DATA } from './life-data.js';
 import { Loot } from './loot.js';
 import { BossLines } from './boss-lines.js';
 import { Fight } from './fight.js';
@@ -211,9 +213,31 @@ const wallet = createWallet(window.localStorage);
 const shop = createVendorShop({ bag, wallet, store: window.localStorage });
 const shopUI = new ShopUI({ shop, bag, wallet, sfx, onClose: (l) => { if (l) hud.flash(`商販：${l[1]}`); } });
 story.onShop = () => shopUI.toggle(true);
+// 生活技能：共用小遊戲存在時才放採集點（功能檢查見 life.js）
+const life = new Life(scene, { bag, hud, sfx, state, quest, names: (id) => itemInfo(id)?.name || id });
+const lifeSpots = (() => {
+  const N = Object.fromEntries(NODES.map((n) => [n.id, n])), out = [];
+  for (const [x, y] of [[153, 782], [159, 830], [171, 896]]) out.push({ kind: 'fishing', zone: 'lake', x, y });
+  zones.troughs.forEach((tr, k) => out.push({ kind: 'fishing', zone: 'passage', x: tr.x + (k ? 1.6 : -1.6), y: tr.y0 + 30 + k * 18 }));
+  const cv = (a, off) => { const g = N.grotto, s = N.sluice, L = Math.hypot(s.x - g.x, s.y - g.y), ux = (s.x - g.x) / L, uy = (s.y - g.y) / L; return { x: g.x + ux * a * L - uy * off, y: g.y + uy * a * L + ux * off }; };
+  const ridge = () => quest.flag('flag_f085_ridge_open');
+  // 石窟水道：台階細流兩側（石脊固定後開放）
+  const st = grottoSet.meshes.find((m) => m.name === 'grotto-stream');
+  if (st) {
+    st.updateMatrixWorld();
+    for (const [lx, lz] of [[2.3 * 1.35 - 1.2, -4], [2.3 * 1.35 + 1.4, 0.2]]) { const v = new T.Vector3(lx, 0, lz).applyMatrix4(st.matrixWorld); out.push({ kind: 'fishing', zone: 'grotto', x: v.x, y: -v.z, gate: ridge }); }
+  }
+  LIFE_DATA.ores.map((o) => o.id).forEach((id, i) => out.push({ kind: 'mining', ore: id, ...cv(0.08 + i * 0.17, i % 2 ? 5 : -5) }));
+  for (const [z, pts] of [['shroud', [[-20, 10], [0, -10], [20, -40]]], ['bounty', [[10, 20], [20, -30], [30, -20]]]]) for (const [dx, dy] of pts) out.push({ kind: 'herbs', zone: z, x: N[z].x + dx, y: N[z].y + dy });
+  out.push({ kind: 'alchemy', x: -38, y: 54 });
+  return out;
+})();
+life.init(lifeSpots).then((on) => { life.ready = on; });
+document.getElementById('closelife').onclick = () => life.close();
 const subEl = document.getElementById('subtitle');
 const bossLines = new BossLines({ show: (l) => { subEl.classList.toggle('on', !!l); if (l) { subEl.querySelector('b').textContent = l.speaker; subEl.querySelector('span').textContent = l.text; } } });
 fight.lines = bossLines;
+let lifePrompt = false;
 const RETURN_KEY = 'f085.bossReturnSeen';
 let returnSeen = false; try { returnSeen = localStorage.getItem(RETURN_KEY) === '1'; } catch {}
 let stepPhase = 0;
@@ -263,20 +287,21 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyO' && !e.repeat) journal.toggle();
   if (e.code === 'KeyM') hud.toggleMap();
   if (e.code === 'KeyN') setNight(!state.night);
-  if (e.code === 'Escape') { hud.toggleMap(false); if (journal.open) journal.toggle(false); if (shopUI.open) shopUI.toggle(false); }
+  if (e.code === 'Escape') { hud.toggleMap(false); if (journal.open) journal.toggle(false); if (shopUI.open) shopUI.toggle(false); if (life.open) life.close(); }
   if (e.code === 'KeyH') {
     // 除錯：交戰中直接破壞右頭；未交戰時只切換顯示
     if (fight.tri.engaged && !fight.tri.dead && !fight.tri.heads.R.broken) fight.bossResult(fight.tri.damage(fight.tri.heads.R.hp / 1.2 + 1, 'R'));
     else hud.flash(boss.toggleRightHead() ? '右頭重生（RegrowRight）' : '右頭已斷（除錯：H）');
   }
   if (e.repeat) return;
+  if (life.open || shopUI.open) return;
   if (story.open) {
     if (e.code === 'Enter' || e.code === 'KeyE' || e.code === 'Space') story.next();
     if (e.code === 'Escape') story.skip();
     const d = /^Digit([1-9])$/.exec(e.code); if (d && story.choice) story.pick(+d[1] - 1);
     return;
   }
-  if (e.code === 'KeyE') story.interact();
+  if (e.code === 'KeyE' && !story.interact() && life.near) life.start();
   if (e.code === 'KeyJ') fight.attack();
   if (e.code === 'KeyK') fight.skill('arc');
   if (e.code === 'KeyL') fight.skill('leap');
@@ -291,7 +316,9 @@ tap('b-attack', () => fight.attack());
 tap('b-arc', () => fight.skill('arc'));
 tap('b-leap', () => fight.skill('leap'));
 tap('b-dodge', () => fight.dodge(moveAngle()));
-tap('b-use', () => story.interact());
+const use = () => { if (life.open) return; if (story.open || story.near) return story.interact(); if (life.near) life.start(); };
+tap('b-use', use);
+document.getElementById('prompt').onclick = use;
 tap('b-guard', () => fight.guard(true));
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) document.getElementById('b-guard').addEventListener(ev, () => fight.guard(false));
 const stick = joystick(document.getElementById('joy'), document.querySelector('#joy i'));
@@ -355,6 +382,7 @@ function frame() {
   }
   fight.update(dt, t);
   story.update(dt, t);
+  if (life.update() && !story.near && !story.open) { const p = document.getElementById('prompt'); p.classList.add('on'); p.textContent = `E　${life.label(life.near)}`; lifePrompt = true; } else if (lifePrompt && !story.near) { document.getElementById('prompt').classList.remove('on'); lifePrompt = false; }
   loot.update(dt, t, state.x, state.y);
   bossLines.update();
   // 擊敗三頭漩渦後第一次回到尼德拉特：三人的回城台詞（只播一次）
@@ -467,7 +495,7 @@ loadEl.remove();
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet,
+  collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, life, LIFE_DATA,
   blocked: (x, y) => collider.blocked(x, y, 0.4),
   post, perf: () => ({ ...stats(), geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, foes: foes.list.length, buildings: blds.placed.length, colliders: collider.count, buildMs: Math.round(buildMs) }),
   ready: true,
