@@ -453,7 +453,7 @@ test('close()：關掉模組自己開的 BroadcastChannel，之後的寫入不�
   other.close();
 });
 
-// ---------- 第二輪審查的重現案例（每一項對應一個問題） ----------
+// ---------- 資料保全的邊界案例（審查時提出的重現案例） ----------
 const sample = (handle = 'MAIN', rev = 7) => {
   const d = createDefault(24, handle);
   d.save_meta.rev = rev;
@@ -470,7 +470,7 @@ const mapOf = (d) => memoryAdapter(new Map([[SLOT, typeof d === 'string' ? d : J
 const quiet = (adapter, opts = {}) => openSave({ floor: 24, adapter, dev: false, legacy: null, storage: null, channel: null, ...opts });
 const markFlag = (s) => s.patch((w) => w.setFlag('flag_f024_mark', true));
 
-test('問題 1：主檔是空的、舊鍵存在但不能匯入（壞掉、版本太新、缺欄位）時不覆寫舊鍵', async () => {
+test('主檔是空的、舊鍵存在但不能匯入（壞掉、版本太新、缺欄位）時不覆寫舊鍵', async () => {
   const cases = [
     ['json', '{invalid', 'unusable'],
     ['newer-major', JSON.stringify({ ...sample('FUTURE'), schema_version: '2.0' }), 'readonly'],
@@ -496,7 +496,7 @@ test('問題 1：主檔是空的、舊鍵存在但不能匯入（壞掉、版本
   }
 });
 
-test('問題 2：主檔打不開時不當成沒有主檔，不讀舊鍵也不鏡像；跨 session 也一樣', async () => {
+test('主檔打不開時不當成沒有主檔，不讀舊鍵也不鏡像；跨 session 也一樣', async () => {
   const blocked = { open() { throw Object.assign(new Error('VersionError'), { name: 'VersionError' }); } };
   const stale = JSON.stringify(createDefault(15, 'STALE'));
   const l = countingLegacy(stale);
@@ -517,7 +517,7 @@ test('問題 2：主檔打不開時不當成沒有主檔，不讀舊鍵也不鏡
   assert.equal(l.reads, 0);
 });
 
-test('問題 2：主檔確認是空的才匯入，而且 load() 當場寫成主檔，之後舊鍵怎麼變都不再讀', async () => {
+test('主檔確認是空的才匯入，而且 load() 當場寫成主檔，之後舊鍵怎麼變都不再讀', async () => {
   const a = memoryAdapter();
   const l = countingLegacy(JSON.stringify(sample('A')));
   const s = quiet(a, { legacy: l });
@@ -529,7 +529,7 @@ test('問題 2：主檔確認是空的才匯入，而且 load() 當場寫成主�
   assert.equal(l.reads, 1, '舊鍵只讀一次');
 });
 
-test('問題 2：dev／唯讀 session 看得到舊鍵內容，但不寫成主檔', async () => {
+test('dev／唯讀 session 看得到舊鍵內容，但不寫成主檔', async () => {
   const a = memoryAdapter();
   const l = countingLegacy(JSON.stringify(sample('A')));
   const s = quiet(a, { legacy: l, dev: true });
@@ -537,7 +537,7 @@ test('問題 2：dev／唯讀 session 看得到舊鍵內容，但不寫成主檔
   assert.equal(a.map.size, 0);
 });
 
-test('問題 2：讀到過主檔再降級，以那份內容為基準繼續，鏡像照常', async () => {
+test('讀到過主檔再降級：以那份內容為基準在本分頁繼續，不鏡像、不讀舊鍵', async () => {
   const good = mapOf(sample('KNOWN'));
   let down = false;
   const flaky = { read: (k) => (down ? Promise.reject(new Error('InvalidStateError')) : good.read(k)), update: (fn, k) => (down ? Promise.reject(new Error('InvalidStateError')) : good.update(fn, k)) };
@@ -550,11 +550,12 @@ test('問題 2：讀到過主檔再降級，以那份內容為基準繼續，鏡
   assert.equal(p.persistent, false);
   assert.equal(p.doc.player.handle, 'KNOWN');
   assert.equal(hasKeyItem(p.doc, 'flute'), true);
-  assert.equal(JSON.parse(l.key).player.handle, 'KNOWN');
+  assert.equal(JSON.parse(l.key).player.handle, 'STALE', '降級後不鏡像');
+  assert.equal(l.writes, 0);
   assert.equal(l.reads, 0);
 });
 
-test('問題 3：Writer 寫出違反 save-schema 的內容一律拒絕，兩個鍵都不變', async () => {
+test('Writer 寫出違反 save-schema 的內容一律拒絕，兩個鍵都不變', async () => {
   const bad = {
     equip: (w) => w.equip('boots', 42),
     enhance: (w) => w.addItem('hat', 1, { enhance_level: 16 }),
@@ -582,7 +583,7 @@ test('問題 3：Writer 寫出違反 save-schema 的內容一律拒絕，兩個�
   }
 });
 
-test('問題 3：看不懂的擴充欄位照樣保留；save_meta.rev 型別錯誤的存檔不能寫', async () => {
+test('看不懂的擴充欄位照樣保留；save_meta.rev 型別錯誤的存檔不能寫', async () => {
   const d = sample();
   d.custom_ext = { keep: true };
   d.inventory.items.push({ item_id: 'ore', qty: 1, x_note: 'keep' });
@@ -600,7 +601,7 @@ test('問題 3：看不懂的擴充欄位照樣保留；save_meta.rev 型別錯�
   assert.equal(await b.read(), raw);
 });
 
-test('問題 4：容器型別錯誤時回報 unusable，不丟例外、不降級、不寫入', async () => {
+test('容器型別錯誤時回報 unusable，不丟例外、不降級、不寫入', async () => {
   const mutate = {
     'inventory.items': (d) => { d.inventory.items = {}; },
     key_items: (d) => { d.key_items = 'bad'; },
@@ -623,7 +624,7 @@ test('問題 4：容器型別錯誤時回報 unusable，不丟例外、不降級
   }
 });
 
-test('問題 5：交易沒有提交時，回呼不會再跑一次（提交失敗、前置失敗兩組）', async () => {
+test('交易沒有提交時，回呼不會再跑一次（提交失敗、前置失敗兩組）', async () => {
   for (const mode of ['after-callback', 'before-get']) {
     const a = mapOf(sample());
     const l = countingLegacy(JSON.stringify(createDefault(15, 'STALE')));
@@ -650,7 +651,7 @@ test('問題 5：交易沒有提交時，回呼不會再跑一次（提交失敗
   }
 });
 
-test('問題 5：fallback readonly 時交易失敗，回呼只跑一次，回報 readonly', async () => {
+test('fallback readonly 時交易失敗，回呼只跑一次，回報 readonly', async () => {
   const a = mapOf(sample());
   let calls = 0;
   const adapter = { read: (k) => a.read(k), async update(fn) { fn(await a.read()); throw new Error('QuotaExceededError'); } };
@@ -660,7 +661,7 @@ test('問題 5：fallback readonly 時交易失敗，回呼只跑一次，回報
   assert.equal(r.status, 'readonly');
 });
 
-test('問題 6：重新開始、匯入的交易失敗時走降級流程，保留原主檔並回報失敗', async () => {
+test('重新開始、匯入的交易失敗時走降級流程，保留原主檔並回報失敗', async () => {
   for (const mode of ['replace', 'import']) {
     const a = mapOf(sample('ORIGINAL'));
     const raw = await a.read();
@@ -682,7 +683,7 @@ test('問題 6：重新開始、匯入的交易失敗時走降級流程，保留
   }
 });
 
-test('問題 6：exportJSON、backupStatus 讀取失敗時降級，不丟例外', async () => {
+test('exportJSON、backupStatus 讀取失敗時降級，不丟例外', async () => {
   for (const mode of ['exportJSON', 'backupStatus']) {
     let notes = 0;
     const fail = () => Promise.reject(new Error('InvalidStateError'));
@@ -694,7 +695,7 @@ test('問題 6：exportJSON、backupStatus 讀取失敗時降級，不丟例外'
   }
 });
 
-test('問題 6：降級後匯入檔案只存在記憶體，回報 persistent: false，不推到舊鍵', async () => {
+test('降級後匯入檔案只存在記憶體，回報 persistent: false，不推到舊鍵', async () => {
   const blocked = { open() { throw new Error('SecurityError'); } };
   const l = countingLegacy(JSON.stringify(createDefault(15, 'STALE')));
   const s = quiet(undefined, { legacy: l, indexedDB: blocked });
@@ -708,7 +709,7 @@ test('問題 6：降級後匯入檔案只存在記憶體，回報 persistent: fa
   assert.equal(l.reads, 0);
 });
 
-test('問題 7：讀取全域 localStorage 會丟例外時，session 照樣建立、通知一次、可以繼續玩', async () => {
+test('讀取全域 localStorage 會丟例外時，session 照樣建立、通知一次、可以繼續玩', async () => {
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw Object.assign(new Error('denied'), { name: 'SecurityError' }); } });
   try {
@@ -729,7 +730,7 @@ test('問題 7：讀取全域 localStorage 會丟例外時，session 照樣建�
   }
 });
 
-test('問題 8：一般耗材、只有 indestructible、劇情物品、兩個標記都有、舊資料', async () => {
+test('一般耗材、只有 indestructible、劇情物品、兩個標記都有、舊資料', async () => {
   const d = sample();
   d.inventory.items.push(
     { item_id: 'potion', qty: 2, category: 'consumable' },
@@ -746,7 +747,7 @@ test('問題 8：一般耗材、只有 indestructible、劇情物品、兩個標
   await rejected(s.patch((w) => w.removeItem('flute')), /key item/);
 });
 
-test('問題 9：非同步回呼被拒絕後，不會冒出未處理的拒絕', async () => {
+test('非同步回呼被拒絕後，不會冒出未處理的拒絕', async () => {
   const unhandled = [];
   const h = (e) => unhandled.push(String(e));
   process.on('unhandledRejection', h);
@@ -767,7 +768,7 @@ test('問題 9：非同步回呼被拒絕後，不會冒出未處理的拒絕', 
   } finally { process.off('unhandledRejection', h); }
 });
 
-test('問題 10：extra 不能覆蓋 item_id、qty；數量要是正整數', async () => {
+test('extra 不能覆蓋 item_id、qty；數量要是正整數', async () => {
   const a = mapOf(sample());
   const raw = await a.read();
   const s = quiet(a);
@@ -778,7 +779,7 @@ test('問題 10：extra 不能覆蓋 item_id、qty；數量要是正整數', asy
   assert.equal(await a.read(), raw);
 });
 
-test('問題 11：備份提醒比對內容，不只比對 rev（同 rev、重新開始、再匯出、失敗回滾）', async () => {
+test('備份提醒比對內容，不只比對 rev（同 rev、重新開始、再匯出、失敗回滾）', async () => {
   const a = mapOf(sample());
   const s = quiet(a);
   const doc = { createElement: () => ({ click() {}, remove() {} }), body: { appendChild() {} } };
@@ -812,4 +813,178 @@ test('外部傳入的頻道：close() 不替呼叫方關閉，onChange 的取消
   assert.equal(handlers.size, 1);
   off();
   assert.equal(handlers.size, 0);
+});
+
+test('錯誤訊息是空字串的儲存錯誤，和一般錯誤一樣降級：不標成已保存、不讀舊鍵、不鏡像、不廣播', async () => {
+  for (const make of [() => new Error(''), () => new Error('offline'), () => ({}), () => undefined]) {
+    const l = countingLegacy(JSON.stringify(createDefault(15, 'STALE')));
+    let posts = 0, notes = 0;
+    const s = quiet(undefined, {
+      legacy: l, indexedDB: { open() { throw make(); } },
+      channel: { postMessage: () => posts++ }, onStorageIssue: () => notes++,
+    });
+    const r = await s.load();
+    assert.equal(r.status, 'unavailable');
+    assert.equal(r.persistent, false);
+    const st = await s.storageStatus();
+    assert.equal(st.backend, 'memory');
+    assert.equal(st.persistent, false);
+    assert.ok(st.notice);
+    const p = await markFlag(s);
+    assert.equal(p.persistent, false);
+    assert.deepEqual([l.reads, l.writes, posts, notes], [0, 0, 0, 1]);
+  }
+});
+
+test('降級後的寫入不把舊快照鏡像回舊鍵：另一個分頁寫的新進度留在主檔和舊鍵', async () => {
+  const a = mapOf(createDefault(24, 'FIRST'));
+  const l = countingLegacy(await a.read());
+  const first = quiet({ read: (k) => a.read(k), update: async () => { throw new Error('connection closed'); } }, { legacy: l });
+  await first.load();
+  const next = quiet(a, { legacy: l });
+  await next.patch((w) => { w.addKeyItem({ item_id: 'flute' }); w.setPlayer({ handle: 'SECOND' }); });
+  const r = await markFlag(first);
+  assert.equal(r.ok, true);
+  assert.equal(r.persistent, false);
+  assert.equal(r.doc.player.handle, 'FIRST', '只有 A 的記憶體是舊快照加上臨時變更');
+  const main = JSON.parse(await a.read());
+  assert.equal(main.player.handle, 'SECOND');
+  assert.equal(hasKeyItem(main, 'flute'), true);
+  assert.equal(JSON.parse(l.key).player.handle, 'SECOND', '舊鍵維持另一個分頁的版本');
+  assert.equal(hasKeyItem(JSON.parse(l.key), 'flute'), true);
+});
+
+test('舊鍵讀取丟例外時不當成沒有：主檔是空的就不建立主檔、不鏡像，確認替換也回報失敗', async () => {
+  for (const method of ['load', 'patch', 'replace']) {
+    const a = memoryAdapter();
+    const raw = JSON.stringify(sample('ONLY_SAVE'));
+    let writes = 0;
+    const legacy = {
+      getItem(k) { if (k === LEGACY_KEY) throw Object.assign(new Error('read unavailable'), { name: 'SecurityError' }); return null; },
+      setItem() { writes++; },
+    };
+    const s = quiet(a, { legacy });
+    const l = await s.load();
+    assert.equal(l.status, 'unavailable', method);
+    assert.equal(l.reason, 'legacy-unreadable');
+    assert.equal(l.source, 'legacy');
+    if (method !== 'load') {
+      const r = method === 'patch' ? await markFlag(s) : await s.replace(null, { confirmed: true });
+      assert.equal(r.ok, false, method);
+      assert.equal(r.status, 'unavailable');
+      assert.equal(r.reason, 'legacy-unreadable');
+    }
+    assert.equal(a.map.size, 0, `${method}：沒有建立主檔`);
+    assert.equal(writes, 0, `${method}：沒有寫舊鍵`);
+    void raw;
+  }
+  // 主檔已經存在時，讀不到舊鍵不影響
+  const b = mapOf(sample('MAIN'));
+  const t = quiet(b, { legacy: { getItem() { throw new Error('x'); }, setItem() {} } });
+  assert.equal((await t.load()).status, 'ok');
+  assert.equal((await markFlag(t)).ok, true);
+});
+
+test('明確停用舊鍵（legacy: null）和沒有這個鍵：主檔是空的就照常建立新存檔', async () => {
+  for (const legacy of [null, countingLegacy(null)]) {
+    const a = memoryAdapter();
+    const s = quiet(a, { legacy });
+    assert.equal((await s.load()).status, 'empty');
+    assert.equal((await markFlag(s)).ok, true);
+    assert.ok(a.map.get(SLOT));
+  }
+});
+
+test('舊資料標 key_item 的物品：一般 addItem、removeItem 都拒絕，修訂號不變', async () => {
+  const d = createDefault(24, 'OLD');
+  d.inventory.items = [{ item_id: 'quest', qty: 1, key_item: true }, { item_id: 'ore', qty: 2 }];
+  const a = mapOf(d);
+  const raw = await a.read();
+  const s = quiet(a);
+  await rejected(s.patch((w) => w.addItem('quest', 2)), /key item/);
+  await rejected(s.patch((w) => w.addItem('quest', 1, { durability: 10 })), /key item/);
+  await rejected(s.patch((w) => w.removeItem('quest', 1)), /key item/);
+  assert.equal(await a.read(), raw);
+  const ok = await s.patch((w) => w.addItem('ore', 3));
+  assert.equal(ok.ok, true, '一般堆疊照常');
+  assert.equal(ok.doc.inventory.items.find((it) => it.item_id === 'ore').qty, 5);
+});
+
+test('同一毫秒連續兩次確認替換：原檔和中間版本都留在隔離區', async () => {
+  const a = memoryAdapter(new Map([[SLOT, JSON.stringify(sample('ORIGINAL'))]]));
+  const s = quiet(a);
+  const t = quiet(a); // 另一個分頁
+  const real = Date.now;
+  Date.now = () => 1777000000123;
+  try {
+    assert.equal((await s.replace(JSON.stringify(sample('FIRST')), { confirmed: true })).quarantined, true);
+    assert.equal((await t.replace(JSON.stringify(sample('MIDDLE')), { confirmed: true })).quarantined, true);
+    assert.equal((await s.replace(JSON.stringify(sample('LAST')), { confirmed: true })).quarantined, true);
+  } finally { Date.now = real; }
+  const saved = [...a.map.entries()].filter(([k]) => k.startsWith('quarantine-')).map(([, v]) => JSON.parse(v).player.handle).sort();
+  assert.deepEqual(saved, ['FIRST', 'MIDDLE', 'ORIGINAL']);
+  assert.equal(stored(a).player.handle, 'LAST');
+});
+
+test('localStorage 後端：寫隔離副本失敗時主檔不變，重開仍是原檔', async () => {
+  const db = new Map();
+  const ls = { getItem: (k) => db.get(k) ?? null, setItem(k, v) { if (k.includes('quarantine-')) throw Object.assign(new Error('quota'), { name: 'QuotaExceededError' }); db.set(k, v); } };
+  const old = JSON.stringify(sample('OLD_MAIN'));
+  db.set('aincrad-save.main', old);
+  const s = quiet(localStorageAdapter(ls));
+  await s.load();
+  const r = await s.replace(JSON.stringify(sample('IMPORT')), { confirmed: true });
+  assert.equal(r.ok, false);
+  assert.equal(r.status, 'unavailable');
+  assert.equal(db.get('aincrad-save.main'), old, '主檔一個位元組都沒變');
+  const reopened = quiet(localStorageAdapter(ls));
+  assert.equal((await reopened.load()).doc.player.handle, 'OLD_MAIN');
+});
+
+test('匯出超過匯入上限的存檔：照樣下載原文，回報實際位元組數和不能匯回，備份提醒不取消', async () => {
+  const a = memoryAdapter();
+  const s = quiet(a);
+  let file;
+  const env = { document: { body: { appendChild() {} }, createElement: () => ({ click() {}, remove() {} }) }, URL: { createObjectURL(b) { file = b; return 'blob:x'; }, revokeObjectURL() {} } };
+  assert.equal((await s.patch((w) => w.setWorld({ text: '雲'.repeat(1750000) }))).ok, true);
+  const r = await s.exportFile(env);
+  assert.equal(r.ok, true);
+  assert.equal(r.bytes, file.size);
+  assert.ok(r.bytes > MAX_IMPORT_BYTES);
+  assert.equal(r.restorable, false);
+  const b = await s.backupStatus();
+  assert.equal(b.changed_since_export, true);
+  assert.equal(b.exported_restorable, false);
+  const back = await quiet(memoryAdapter()).importFile(file, { confirmed: true });
+  assert.equal(back.ok, false);
+  assert.equal(back.reason, 'too large');
+});
+
+test('匯出剛好等於匯入上限（含多位元組文字）：可以匯回，備份提醒取消', async () => {
+  const a = memoryAdapter();
+  const s = quiet(a);
+  await s.patch((w) => w.setWorld({ text: '雲' }));
+  const size = (t) => new Blob([t]).size;
+  const base = size(a.map.get(SLOT));
+  // 每次寫入時間戳長度固定，修訂號從 1 變 2 多不出位數
+  await s.patch((w) => w.setWorld({ text: '雲' + 'a'.repeat(MAX_IMPORT_BYTES - base) }));
+  let file;
+  const env = { document: { body: { appendChild() {} }, createElement: () => ({ click() {}, remove() {} }) }, URL: { createObjectURL(b) { file = b; return 'blob:x'; }, revokeObjectURL() {} } };
+  const r = await s.exportFile(env);
+  assert.equal(r.bytes, MAX_IMPORT_BYTES);
+  assert.equal(r.restorable, true);
+  assert.equal((await s.backupStatus()).changed_since_export, false);
+  const back = await quiet(memoryAdapter()).importFile(file, { confirmed: true });
+  assert.equal(back.ok, true);
+});
+
+test('稀疏陣列等序列化後才變壞的內容：寫入前就拒絕', async () => {
+  const a = memoryAdapter();
+  const s = quiet(a);
+  await markFlag(s);
+  const raw = a.map.get(SLOT);
+  const r = await s.patch((w) => w.setPlayer({ skill_slots: new Array(1) }));
+  assert.equal(r.status, 'rejected');
+  assert.equal(a.map.get(SLOT), raw);
+  assert.equal(inspect(a.map.get(SLOT)).status, 'ok');
 });
