@@ -9,6 +9,8 @@ Base URL: https://waterdolphinkiller.github.io/sao-100-floors/
 - [SAO 100 Floors 3D Observatory (Traditional Chinese)](./): Interactive Three.js Aincrad 3D observatory, 30 playable demo showcase, 100-floor atlas, and Monument of Builders.
 - [SAO 100 Floors 3D Observatory (English)](en/): Full English edition covering 30 playable worlds, architecture specs, governance, and contribution portal.
 - [SAO 100 Floors 3D Observatory (Japanese / 日本語)](ja/): Japanese edition covering the uncharted Floors 76–99 frontier (11 open) and 30 live browser builds.
+- [100-Floor Text-First Encyclopedia (67 Dossiers)](floors/): Static crawlable HTML & Markdown pages for every built floor with physics/climate specs, boss mechanics, and Play links.
+- [Weekly Build Dispatch Reports](weekly/): Auto-generated ISO-week HTML & Markdown summaries tracking new 3D demos, lore updates, and contributor velocity.
 - [Technical Architecture & Innovation Dossier](tech-architecture.md): Deep factual digest of Cardinal neuro-symbolic simulation, transformed BSC5 sky, WebGPU/Rapier3D/WebGL2 multi-engine stack, AI integration contracts, and WebMCP.
 - [Live World-State JSON](world-state.json): Canonical machine-readable statistics, playable worlds catalog, shared labs, innovations, and feed endpoints.
 - [Atom / JSON Changelog Feeds](feed.xml): Real-time commit and floor-release feeds at `feed.xml` (Atom 1.0) and `feed.json` (JSON Feed 1.1).

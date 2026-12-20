@@ -99,6 +99,34 @@ class SeoOutputsTest(unittest.TestCase):
             self.assertIn(str(d), html_txt)
             self.assertIn(str(fd), html_txt)
 
+    def test_generated_encyclopedia_and_weekly_if_present(self) -> None:
+        floors_idx = DOCS / "floors" / "index.html"
+        weekly_idx = DOCS / "weekly" / "index.html"
+        if not floors_idx.is_file() and not weekly_idx.is_file():
+            return
+        if floors_idx.is_file():
+            pages = sorted((DOCS / "floors").glob("floor-*/index.html"))
+            self.assertGreaterEqual(len(pages), 30)
+            for sample in (floors_idx, pages[0], pages[-1]):
+                txt = sample.read_text(encoding="utf-8")
+                self.assertIn('rel="canonical"', txt)
+                self.assertIn('rel="alternate" type="text/markdown"', txt)
+                blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', txt, re.S)
+                self.assertGreaterEqual(len(blocks), 1, str(sample))
+                json.loads(blocks[0])
+            sm_text = (DOCS / "sitemap.xml").read_text(encoding="utf-8")
+            self.assertIn("/floors/</loc>", sm_text)
+        if weekly_idx.is_file():
+            wpages = sorted((DOCS / "weekly").glob("*/index.html"))
+            self.assertGreaterEqual(len(wpages), 1)
+            for sample in (weekly_idx, wpages[0]):
+                txt = sample.read_text(encoding="utf-8")
+                blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', txt, re.S)
+                self.assertGreaterEqual(len(blocks), 1, str(sample))
+                json.loads(blocks[0])
+            sm_text = (DOCS / "sitemap.xml").read_text(encoding="utf-8")
+            self.assertIn("/weekly/</loc>", sm_text)
+
 
 if __name__ == "__main__":
     unittest.main()
