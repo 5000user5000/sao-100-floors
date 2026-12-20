@@ -178,6 +178,7 @@ diffuseColor.rgb *= mix(1.0, mix(0.5, 1.0, smoothstep(0.8, 0.997, normalize(vWN)
   vec3 c = diffuseColor.rgb;
   c *= mix(vec3(1.0), mix(1.1, 0.45, rim) * vec3(1.0, 0.97, 0.92), sz * fl0);
   float wall = (1.0 - fl0) * sz; c *= 1.0 - 0.35 * wall;
+  { float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(c, vec3(l) * vec3(0.86, 0.93, 1.05), wall * 0.75); } // R17 sluice：牆面冷灰、與米褐地面分開
   float band = smoothstep(0.6, 0.75, ny) * (1.0 - smoothstep(0.8, 0.9, ny)) * sz;
   c *= 1.0 - 0.55 * band; vWet = max(vWet, band * 0.35);
   float pn = sin(q.x * 0.43 + sin(q.y * 0.31) * 2.0) * sin(q.y * 0.47 + sin(q.x * 0.27) * 1.7) + 0.15 * sin(q.x * 1.9 + q.y * 1.3);

@@ -191,6 +191,9 @@ vec3 sluiceK = vec3(1.0), sluiceAdd = vec3(0.0);
     float wet = (1.0 - smoothstep(0.9, 2.4, ac)) * smoothstep(-14.0, -6.0, al) * floorF;
     sluiceK *= mix(vec3(1.0), vec3(0.42, 0.48, 0.56), wet);
     sluiceAdd += wet * vec3(0.08, 0.12, 0.16) * (0.6 + 0.4 * sin(al * 1.7 + ac * 3.0)); // 水痕反光（冷色、帶細紋）
+    // R17：閘板前（主槽遠端）細碎水光，靜態閃點
+    float sp = sin(vW2.x * 7.3 + sin(vW2.z * 5.1) * 2.0) * sin(vW2.z * 6.7 + sin(vW2.x * 4.3) * 2.0);
+    sluiceAdd += wet * smoothstep(4.0, 12.0, al) * smoothstep(0.82, 0.95, sp) * vec3(0.55, 0.7, 0.85);
     float cap = step(0.6, ny) * step(${top} - 0.5, vW2.y);
     diffuseColor.rgb *= mix(mix(0.5, 1.0, step(0.6, ny)) * vec3(0.9, 0.95, 1.05), vec3(1.0), cap) * (1.0 - floorF) + floorF;
     sluiceK *= mix(1.0, 0.72, cap * (1.0 - floorF)); // 前景石欄頂壓暗（光照後才看得出）

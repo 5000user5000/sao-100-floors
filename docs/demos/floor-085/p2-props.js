@@ -85,7 +85,7 @@ export async function buildP2Props(scene, lowSpec, trees, terrain) {
     } }
   return {
     hall: instance(scene, collar, cm, 'collar'), lake: instance(scene, flower, fm, 'lampflower'),
-    passage: instance(scene, root, rootAt([...new Set([...pick(node('passage'), lowSpec ? 3 : 6), ...pick({ x: 100, y: 1040 }, lowSpec ? 3 : 6)])]), 'root'), shroud: instance(scene, root, rootAt(pick(node('shroud'), lowSpec ? 3 : 6)), 'root'),
+    passage: instance(scene, root, rootAt([...new Set([...pick(node('passage'), lowSpec ? 3 : 6), ...pick({ x: 100, y: 1040 }, lowSpec ? 3 : 6)])]), 'root'), shroud: instance(scene, root, rootAt([...new Set([...pick(node('shroud'), lowSpec ? 3 : 6), ...pick({ x: -152, y: 237 }, lowSpec ? 2 : 5)])]), 'root'),
     maze: [...instance(scene, root, rootAt(pick({ x: -231, y: 744 }, lowSpec ? 2 : 4)), 'root'), ...instance(scene, branch, mzBr, 'branch')],
     plaza: [...instance(scene, curb, km, 'curb'), ...instance(scene, basket, bm, 'basket')], bounty: instance(scene, branch, brm, 'branch'),
   };
