@@ -39,6 +39,7 @@ status: integration_guide
 |S17|採集、配方、生活技能熟練度與使用物品|可用|docs/shared/life-skills/README.md docs/shared/life-skills/life-skills.js#createLifeSkills,createGathering,createRecipes,createProficiency,createItemUse,createInventory|
 |S18|任務或生活技能的解謎小遊戲（1A2B、燈陣、順序記憶、時機條、撬鎖）|可用|docs/shared/puzzles/README.md docs/shared/puzzles/puzzles.js#createPuzzle,loadPuzzle,createBullsCows,createLightsOut,createSequence,createTimingBar,createLockpick,LOCK_TIERS,qualityOf docs/shared/puzzles/puzzle-panel.js#mountPuzzlePanel|
 |S19|NPC 商店買賣、庫存補貨、報價與收購|可用|docs/shared/shop/README.md docs/shared/shop/shop.js#createShop,DEFAULT_SELL_RATIO|
+|S20|鍛造配方、裝備實例、強化、耐久與修理|可用|docs/shared/forge/README.md docs/shared/forge/forge.js#createForge,FORGE_VERSION|
 |S21|第三人稱鏡頭不穿牆、不穿進 Boss|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor|
 |S22|Demo 驗收：固定機位截圖、每視角三角面與繪製次數上限、手機觸控視窗|可用|docs/shared/acceptance/README.md docs/shared/acceptance/example.json docs/shared/acceptance/probe.js scripts/demo_acceptance.py|
 
@@ -216,6 +217,9 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 ### S19　商店與收購
 有 NPC 商店、攤位或收購時查 `shared/shop/README.md`。依 [#411](https://github.com/waterdolphinkiller/sao-100-floors/issues/411) 與 [#410](https://github.com/waterdolphinkiller/sao-100-floors/issues/410) 製作的第一版，可選用，不含畫面與樓層資料。`createShop({id,shelf,restock,sellRatio,basePrice,isKey,buyBackBudget,now,wallet,inventory,persist})` 建立一間店，`quote` 報價不動背包，`buy`／`sell` 全部檢查通過才成交，同一 `txId` 只成交一次，`persist` 失敗整筆還原。收購價為基準價乘倍率（預設 0.5），關鍵物品拒收。補貨依注入時間按日或固定間隔，讀檔不補滿。#386 定案前不寫入共用存檔。驗兩攤搶最後一瓶、連按、寫檔失敗、0.4／0.6 倍率報價，執行 `node --test docs/shared/shop/tests/*.test.mjs`。
+
+### S20　鍛造
+有工坊製作、裝備強化或修理時查 `shared/forge/README.md`。依 [#412](https://github.com/waterdolphinkiller/sao-100-floors/issues/412) 製作的第一版，可選用，不含畫面與樓層數值。`createForge({recipes,inventory,rng,now,enhance,repair})` 提供 `craft`、`enhance`、`damage`、`canEquip`、`repair`。材料不足或用到劇情保護物品時整筆拒絕；裝備有流水號與製作者；強化成功率與失敗處理由樓層設定，預設失敗不降級；耐久歸零不能裝備，修理費依倍率計算。同一 `opId` 重送不重複結算。背包介面與生活技能相同，耐久損耗公式以 S16 為準。存檔由樓層保存 `toJSON()`，#386 定案前不寫入共用存檔。驗證執行 `node --test docs/shared/forge/tests/*.test.mjs`。代號 S17–S19 可能已被其他進行中的分支使用，合併時視情況調整。
 
 ### S21　第三人稱鏡頭碰撞
 
