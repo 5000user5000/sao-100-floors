@@ -173,7 +173,8 @@ export function buildCave(scene, col, ground) {
   // 目標卡 sluice R6：圓形石室地面中心亮、往石欄壓暗；靠欄濕線與零星水窪；石欄頂面提亮成舞台邊
   { const prev = mat.onBeforeCompile, cx = s8.x.toFixed(2), cz = (-s8.y).toFixed(2), top = (sh + 2.2).toFixed(2), fl = (sh + 0.35).toFixed(2);
     mat.onBeforeCompile = (S, r) => { prev?.call(mat, S, r); if (!S.fragmentShader.includes('vW2')) return;
-      S.fragmentShader = S.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      S.fragmentShader = S.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = outgoingLight * sluiceK + sluiceAdd;\n#include <opaque_fragment>').replace('#include <color_fragment>', `#include <color_fragment>
+vec3 sluiceK = vec3(1.0), sluiceAdd = vec3(0.0);
 { float d = distance(vW2.xz, vec2(${cx}, ${cz})); float sz = 1.0 - step(21.5, d); float ny = normalize(vN2).y;
   if (sz > 0.0) {
     float floorF = step(0.6, ny) * (1.0 - step(${fl} + 0.3, vW2.y));
@@ -184,10 +185,17 @@ export function buildCave(scene, col, ground) {
     vec3 V = normalize(cameraPosition - vW2); float gl = pow(1.0 - max(V.y, 0.0), 2.0);
     diffuseColor.rgb *= mix(vec3(1.0), vec3(0.32, 0.36, 0.4) + gl * vec3(0.15, 0.18, 0.22), pud);
     diffuseColor.rgb += pud * (1.0 - smoothstep(0.68, 0.9, pn)) * 0.0;
+    // R16 sluice P0：沿主槽軸（往 Boss 房方向）一道濕亮水痕，水窪沿線；前景石欄頂不再提亮
+    vec2 rel = vW2.xz - vec2(${cx}, ${cz}); vec2 ax = normalize(vec2(${(h9.x - s8.x).toFixed(1)}, ${(-(h9.y - s8.y)).toFixed(1)}));
+    float al = dot(rel, ax), ac = abs(rel.x * ax.y - rel.y * ax.x) + 0.35 * sin(al * 0.6);
+    float wet = (1.0 - smoothstep(0.9, 2.4, ac)) * smoothstep(-14.0, -6.0, al) * floorF;
+    sluiceK *= mix(vec3(1.0), vec3(0.42, 0.48, 0.56), wet);
+    sluiceAdd += wet * vec3(0.08, 0.12, 0.16) * (0.6 + 0.4 * sin(al * 1.7 + ac * 3.0)); // 水痕反光（冷色、帶細紋）
     float cap = step(0.6, ny) * step(${top} - 0.5, vW2.y);
-    diffuseColor.rgb *= mix(mix(0.55, 1.0, step(0.6, ny)), 1.35, cap) * (1.0 - floorF) + floorF;
+    diffuseColor.rgb *= mix(mix(0.5, 1.0, step(0.6, ny)) * vec3(0.9, 0.95, 1.05), vec3(1.0), cap) * (1.0 - floorF) + floorF;
+    sluiceK *= mix(1.0, 0.72, cap * (1.0 - floorF)); // 前景石欄頂壓暗（光照後才看得出）
   } }`); };
-    const pk = mat.customProgramCacheKey?.bind(mat); mat.customProgramCacheKey = () => (pk ? pk() : '') + 'sluice-r6'; }
+    const pk = mat.customProgramCacheKey?.bind(mat); mat.customProgramCacheKey = () => (pk ? pk() : '') + 'sluice-r16'; }
   const cave = k.mesh(mat); cave.name = 'cave'; cave.receiveShadow = true;
   const lamps = glow.mesh(new T.MeshBasicMaterial({ vertexColors: true }));
   const swirl = new T.Group();

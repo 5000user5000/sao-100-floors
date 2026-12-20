@@ -163,7 +163,7 @@ diffuseColor.rgb /= max(vColor.rgb, vec3(0.01));
   diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.6, 0.64, 0.74), vec3(1.1, 1.04, 0.92), smoothstep(0.0, 0.4, c3)), stz);
   // R15 街道車轍：離路中線約 0.9 m 兩道深色帶（G 通道存橫向位移），中間微亮；只在城鎮街道段
   { float o = (vColor.g - 0.5) * 10.0, t = dot(vec2(m.x, -m.y), vec2(-200.0, 220.0) / 297.0);
-    float zt = smoothstep(16.0, 26.0, t) * (1.0 - smoothstep(105.0, 120.0, t)) * stz;
+    float zt = smoothstep(4.0, 10.0, t) * (1.0 - smoothstep(105.0, 120.0, t)) * smoothstep(23.6, 25.0, length(m)) * (1.0 - smoothstep(110.0, 140.0, length(m))); // R16：延伸到廣場邊
     float wob = 0.12 * sin(t * 0.37) + 0.06 * sin(t * 1.3);
     float rut = (1.0 - smoothstep(0.12, 0.32, abs(abs(o + wob) - 0.95))) * (0.75 + 0.25 * sin(t * 2.1 + o));
     diffuseColor.rgb *= mix(1.0, 0.6, rut * zt);

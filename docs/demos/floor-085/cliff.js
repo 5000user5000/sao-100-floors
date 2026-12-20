@@ -162,7 +162,9 @@ export function buildGrottoCliffs(scene, kit, lowSpec, collider, gate) {
   const meshes = P.build(scene, 'grotto', { shadow: !lowSpec });
   // 新套件：按 instanceGroup 分組
   const groups = new Map();
-  for (const [piece, x, y, h, ry, sc, sy, grp, mobile] of GATE_ITEMS) {
+  // R16 grotto-inner P1：右側崖面一道細滲水（沿用入口 Seep 件），內段峽谷方向約 2.51 rad，右壁取 −π
+  const INNER = [['GrottoGate_Seep', -43.1, 1315.3, heightAt(-43.1, 1315.3) - 0.3, 2.51 - Math.PI, 1, 1.6, 'GrottoGate_Seep@inner', 1]];
+  for (const [piece, x, y, h, ry, sc, sy, grp, mobile] of [...GATE_ITEMS, ...INNER]) {
     if (lowSpec && !mobile) continue;
     const k = gate[piece]; if (!k) continue;
     const m = new T.Matrix4().compose(new T.Vector3(x, h, -y), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), ry), new T.Vector3(sc, sc * sy, sc));

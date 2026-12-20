@@ -180,6 +180,15 @@ export function buildStreetDress(scene, env, lowSpec) {
     const off = 8.2 + r() * 1.1, x = d.x * t + n.x * off * side, y = d.y * t + n.y * off * side;
     pts.push([x, y, kinds[(r() * kinds.length) | 0], 1.3 + r() * 0.6]);
   }
+  // R16 street：土路兩側路緣石外的草叢（併入花帶同一次繪製）
+  for (let i = 0; i < ROUTE.length - 1; i++) {
+    const a = ROUTE[i], b = ROUTE[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+    for (let s = 0; s < L; s += lowSpec ? 3.2 : 1.6) {
+      const x = a.x + ux * s, y = a.y + uy * s, dd = Math.hypot(x, y); if (dd < 24 || dd > 120 || r() < 0.35) continue;
+      const sg = r() < 0.5 ? -1 : 1, o = 3.05 + r() * 0.6, px = x - uy * o * sg, py = y + ux * o * sg;
+      if (!nearSpot(px, py, 0.6)) pts.push([px, py, r() < 0.85 ? 'card_grass' : 'card_flowers_white', 0.7 + r() * 0.5]);
+    }
+  }
   const fl = cardPatch(env, pts, env.mats.card); fl.name = 'street-flowers'; scene.add(fl);
   // 土路：細礫與兩道車轍（沿路面的薄帶），門前整塊鋪石
   const rut = canvasTex(128, 256, (x, w, h) => {
@@ -308,16 +317,29 @@ export function buildGrottoFerns(scene, env, lowSpec) {
     const s = L - 45 + r() * 42, sg = r() < 0.5 ? -1 : 1, o = sg * (3.4 + r() * 1.6);
     pts.push([pa.x + ux * s - uy * o, pa.y + uy * s + ux * o, r() < 0.8 ? 'card_fern' : 'card_flowers_white', 1.6 + r() * 1.0]);
   }
-  // R15 grotto-inner P1：石窟內段（入口→機關房）兩側崖腳蕨叢與白花，路中不放
+  const m = cardPatch(env, pts, env.mats.card); m.name = 'grotto-ferns'; scene.add(m);
+  // R15/R16 grotto-inner P1：石窟內段（入口→機關房）兩側崖腳蕨叢與白花，路中不放。
+  // 用 InstancedMesh＋實例色壓暗（洞內偏暗、冷），共用卡片材質不複製
+  const inner = { card_fern: [], card_flowers_white: [] };
   { const s8 = node('sluice'), L2 = Math.hypot(s8.x - g7.x, s8.y - g7.y), vx = (s8.x - g7.x) / L2, vy = (s8.y - g7.y) / L2;
     for (let i = 0; i < (lowSpec ? 20 : 55); i++) {
       const s = 6 + r() * (L2 - 30), sg = r() < 0.5 ? -1 : 1, o = sg * (5.4 + r() * 2.6);
       const x = g7.x + vx * s - vy * o, y = g7.y + vy * s + vx * o;
       if (routeDist(x, y) < 3.8) continue;
-      pts.push([x, y, r() < 0.7 ? 'card_fern' : 'card_flowers_white', 1.2 + r() * 0.9]);
+      inner[r() < 0.7 ? 'card_fern' : 'card_flowers_white'].push([x, y, 1.2 + r() * 0.9, r() * 6.28, r()]);
     } }
-  const m = cardPatch(env, pts, env.mats.card); m.name = 'grotto-ferns'; scene.add(m);
-  return [m];
+  const out = [m], M = new T.Matrix4(), Q = new T.Quaternion(), V = new T.Vector3(), S = new T.Vector3(), C = new T.Color();
+  for (const [name, list] of Object.entries(inner)) {
+    const g0 = env.assets[name] && (env.assets[name].parts.card || env.assets[name].parts.cardglow); if (!g0 || !list.length) continue;
+    const g = g0.clone(); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+    const im = new T.InstancedMesh(g, env.mats.card, list.length);
+    list.forEach(([x, y, sc, ry, k], i) => {
+      im.setMatrixAt(i, M.compose(V.set(x, heightAt(x, y) - 0.03, -y), Q.setFromAxisAngle(new T.Vector3(0, 1, 0), ry), S.setScalar(sc)));
+      im.setColorAt(i, name === 'card_fern' ? C.setRGB(0.42 + 0.12 * k, 0.5 + 0.1 * k, 0.46) : C.setRGB(0.62, 0.64, 0.66));
+    });
+    im.computeBoundingSphere(); im.receiveShadow = true; im.name = 'grotto-inner-ferns'; scene.add(im); out.push(im);
+  }
+  return out;
 }
 
 // ── 流水迴廊：橋面淺色長石板與橋頭卵石引道 ──

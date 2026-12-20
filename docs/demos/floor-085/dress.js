@@ -164,6 +164,13 @@ diffuseColor.rgb *= mix(1.0, mix(0.5, 1.0, smoothstep(0.8, 0.997, normalize(vWN)
 { float gd = sin(q.x * 0.19 + sin(q.y * 0.13) * 1.8) * sin(q.y * 0.17 + sin(q.x * 0.11) * 2.0) + 0.3 * sin(q.x * 0.47 - q.y * 0.39);
   float gin = inCave * smoothstep(40.0, 50.0, distance(q, vec2(-108.0, -1355.0)));
   diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.62, 0.66, 0.76), vec3(1.25, 1.12, 0.92), smoothstep(0.0, 0.35, gd)), gin); }
+// R16 grotto-inner P0：崖壁層理紅褐岩帶（低彩度），只在陡面、隨高度成帶、沿崖略起伏
+{ float steep = 1.0 - smoothstep(0.55, 0.8, normalize(vWN).y);
+  float zc = inCave * smoothstep(40.0, 50.0, distance(q, vec2(-108.0, -1355.0)));
+  float hb = vW.y + 0.6 * sin(q.x * 0.13 + q.y * 0.07) + 0.3 * sin(q.x * 0.41 - q.y * 0.29);
+  float band = smoothstep(0.35, 0.8, sin(hb * 0.95)) * (0.6 + 0.4 * smoothstep(-0.2, 0.6, sin(hb * 0.17 + 1.3)));
+  float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(l) * vec3(1.7, 0.95, 0.66), band * steep * zc * 0.85); }
 // 目標卡 sluice R6：機關房地面往牆邊壓暗、靠牆濕線、零星水窪，打破平坦石盆
 { float d = distance(q, vec2(-108.0, -1355.0)); float sz = 1.0 - smoothstep(34.0, 48.0, d);
   float ny = normalize(vWN).y; float fl0 = smoothstep(0.8, 0.95, ny);
