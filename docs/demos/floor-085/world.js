@@ -129,7 +129,7 @@ const rays = buildGodRays(scene);
 for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh) { o.castShadow = !lowSpec && !/Door|Side|Window|Sign/.test(o.name); o.receiveShadow = true; } });
 // 石廳：水晶柱上的光暈（加色，HDR 色值供泛光抓取）
 {
-  const halo = new T.Points(new T.BufferGeometry().setFromPoints(hallCliffs.crystalPts), new T.PointsMaterial({ size: 9, map: glowTexture(), color: new T.Color(0.5, 1.0, 0.85).multiplyScalar(2.2), transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending }));
+  const halo = new T.Points(new T.BufferGeometry().setFromPoints(hallCliffs.crystalPts), new T.PointsMaterial({ size: 6, map: glowTexture(), color: new T.Color(0.5, 1.0, 0.85).multiplyScalar(2.2), transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending }));
   halo.name = 'hall-crystal-halos'; scene.add(halo); pieces[pieces.length - 2].list.push(halo);
 }
 const mist = buildMist(scene);
@@ -201,6 +201,7 @@ function tryMove(nx, ny) {
   else if (ok(nx, state.y)) state.x = nx;
   else if (ok(state.x, ny)) state.y = ny;
 }
+let hallDim = 0;
 const fight = new Fight({ scene, camera, foes, boss, player, state, hud, music, quest, lowSpec, tryMove,
   onRespawn: () => { potions?.stop(); const n = NODES.find((m) => m.id === (state.lastNode === 'hall' ? 'sluice' : state.lastNode)) || NODES[0]; travel(n); hud.flash(`在 ${n.short} 重新站起`); },
   onBossDefeated: () => { hud.discovered.add('hall'); } });
@@ -480,7 +481,11 @@ function frame() {
   water.userData.uni.uTime.value = t;
   for (const p of pieces) { const on = Math.hypot(state.x - p.at[0], state.y - p.at[1]) < p.r; for (const m of p.list) m.visible = on; }
   for (const m of fallMats) m.map.offset.y = (t * 0.6) % 1;
-  hallSet.ring.material.opacity = 0.6 + Math.sin(t * 1.6) * 0.15;
+  { // P0: dim the cyan floor rings while any red warning is up so it reads clearly
+    const warn = fight.foeRings.some((r) => r.g.visible) || Object.values(fight.biteRings).some((r) => r.g.visible);
+    hallDim += ((warn ? 1 : 0) - hallDim) * Math.min(1, dt * 8);
+    hallSet.ring.material.opacity = (0.6 + Math.sin(t * 1.6) * 0.15) * (1 - 0.94 * hallDim);
+  }
   rays.visible = !state.night;
   lamps.update(player.position);
   for (const m of tunnel.meshes) m.visible = m.boundingSphere.center.distanceTo(camera.position) < (lowSpec ? 70 : 110);

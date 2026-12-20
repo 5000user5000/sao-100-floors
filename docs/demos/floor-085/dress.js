@@ -420,6 +420,7 @@ export function buildProps(scene, env, collider, lowSpec) {
   const doors = [48, 66, 84, 102];
   for (let t = 32; t < 116; t += 2) for (const side of [-1, 1]) {
     if (doors.some((u) => Math.abs(u - t) < 2.5)) continue;
+    if (((t - 32) / 2) % 6 === 5) continue; // 籬笆分段：每五片留一個缺口
     const off = 7.6, x = d.x * t + n.x * off * side, y = d.y * t + n.y * off * side;
     if (ok(x, y, 0.4)) I.add('fence_wood', x, y, yawTo(n.x, n.y) + (r() - 0.5) * 0.04);
   }
@@ -434,7 +435,7 @@ export function buildProps(scene, env, collider, lowSpec) {
   // 整備鋪前攤位與木桶木箱、旅店前長椅
   const stalls = [[-22, 24, yawTo(1, -0.3)], [-23, 5, yawTo(1, 0.3)]];
   for (const [x, y, ry] of stalls) if (ok(x, y, 2)) I.add('stall', x, y, ry);
-  for (const [x, y] of [[-24.5, 20], [-25, 21.2], [-24, 9.5], [24.5, 25], [25.4, 24], [23.6, 11]]) if (ok(x, y, 0.5)) I.add(r() < 0.5 ? 'barrel' : 'crate', x, y, r() * 6.28);
+  for (const [x, y] of [[-24.5, 20], [-25, 21.2], [-24, 9.5], [-20.2, 26.4], [-19.4, 25.3], [-21, 3.2], [24.5, 25], [25.4, 24], [23.6, 11]]) if (ok(x, y, 0.5)) I.add(r() < 0.5 ? 'barrel' : 'crate', x, y, r() * 6.28);
   // 南側房舍後的矮石牆
   for (let x = -44; x <= 44; x += 2.2) if (ok(x, -45, 0.4)) I.add('wall', x, -45, 0);
   // 霧林道：苔石；豐饒林道：灌木；路緣石塊
@@ -464,7 +465,7 @@ export function buildProps(scene, env, collider, lowSpec) {
     if (routeDist(x, y) < 5 || !ok(x, y, 1)) continue;
     I.add(i % 3 ? 'rock_cluster' : 'rock_spire', x, y, r2() * 6.28, 1.2 + r2() * 1.4);
   }
-  const res = I.build(scene, collider, { solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_boulder', 'rock_spire', 'shrub_lake'], shadow: lowSpec ? false : ['street_lamp', 'stall', 'rock_boulder', 'rock_spire', 'rock_cluster'], tag: 'prop', cell: lowSpec ? 60 : 160 });
+  const res = I.build(scene, collider, { solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_boulder', 'rock_spire', 'shrub_lake'], shadow: lowSpec ? false : ['street_lamp', 'stall', 'barrel', 'crate', 'rock_boulder', 'rock_spire', 'rock_cluster'], tag: 'prop', cell: lowSpec ? 60 : 160 });
   return res;
 }
 

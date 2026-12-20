@@ -12,8 +12,8 @@ const $ = (id) => document.getElementById(id);
 const dirTo = (ax, ay, bx, by) => Math.atan2(bx - ax, by - ay); // 與玩家 yaw 同慣例
 
 function ring(r0, r1, color) {
-  const m = new T.Mesh(new T.RingGeometry(r0, r1, 40), new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false, side: T.DoubleSide }));
-  m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 2;
+  const m = new T.Mesh(new T.RingGeometry(r0, r1, 40), new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, side: T.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 4;
   return m;
 }
 function disc(color) {
