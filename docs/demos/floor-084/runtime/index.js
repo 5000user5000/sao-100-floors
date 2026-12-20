@@ -214,7 +214,7 @@ async function mount() {
         sound.effect('chime', 0);
         switch (i) {
             case 1:
-                hud.message('兩聲急鐘後風向轉換。逆風時靠內欄通過。');
+                hud.message('兩聲急鐘，風向即將改變。沿橋中央前進，強風時格擋可抵住側風。');
                 break;
             case 2:
                 if (progress.story === 0) {
@@ -440,7 +440,9 @@ async function mount() {
         if (elapsedMs >= 95) {
             lastHudAt = timestamp;
             const zone = ZONES.find(z => mover.at.x < (z.to + 1) * 8) ?? ZONES[6];
-            hud.location(zone.name, objectives(), hint, Math.min(1, Math.max(0, mover.at.x / 239)));
+            const onWindBridge = mover.at.x >= 72 && mover.at.x < 104;
+            const zoneLabel = onWindBridge ? `${zone.name} · 格擋抗側風` : zone.name;
+            hud.location(zoneLabel, objectives(), hint, Math.min(1, Math.max(0, mover.at.x / 239)));
             hud.stats(party.hp, party.heals, progress.coins, party.combo, party.bossLive && !party.clear ? PHASES[party.phase].name : '', party.bossHp / BOSS_HP, party.stance, party.tell, party.hurt, Boolean(combat.getTarget()));
             sound.mix(mover.at.x >= 72 && mover.at.x < 104, party.bossLive && !party.clear, party.hp < 20);
         }
