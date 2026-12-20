@@ -326,6 +326,26 @@ export const SIDE = [
       { id: 'mark2', text: '替第二處沖淡的標記選一塊高於水痕的石面', spot: 'mark2' },
     ],
     reward: { id: 'map_f085_flow_arrows', kind: 'map', note: '巡路圖上的常駐流向箭頭' } },
+  // 生活技能入門支線（floors/floor-085/quests/skill-quests.md）：首次教學對話後接取，步驟由小遊戲結果推進
+  { floor: 85, id: 'one-white-stroke', title: '補一道白線', giver: 'heqing', requires: ['flag_f085_route_taken'],
+    steps: [
+      { id: 'herb', text: '到霧天之陰伏森道剪一株三筆霧莎（採藥，借用草剪）' },
+      { id: 'brew', text: '在主城煉金台調出白樁描線膏（煉金）' },
+      { id: 'deliver', text: '把白樁描線膏交給禾青', spot: 'heqing' },
+    ],
+    reward: { id: 'tool_f085_shears', kind: 'tool', note: '彎口草剪、插畫「三筆霧莎與白樁描線膏」' } },
+  { floor: 85, id: 'across-the-petals', title: '浮標過花', giver: 'cenzhou', requires: ['flag_f085_lights_read'],
+    steps: [
+      { id: 'fish', text: '在幻燈湖畔釣起花影短鯽（釣魚）' },
+      { id: 'deliver', text: '把花影短鯽交給岑舟量身', spot: 'cenzhou' },
+    ],
+    reward: { id: 'illust_f085_petal_bobber', kind: 'illustration', note: '插畫「花影短鯽過花圖」' } },
+  { floor: 85, id: 'under-the-seam', title: '石縫下的一盞燈', giver: 'shaoheng', requires: ['flag_f085_flow_traced'],
+    steps: [
+      { id: 'ore', text: '在清流石窟入口敲下一份淡燈晶砂（採礦，借用探礦鎬）' },
+      { id: 'deliver', text: '把晶砂倒進邵衡的黑布盤', spot: 'shaoheng' },
+    ],
+    reward: { id: 'tool_f085_pick', kind: 'tool', note: '短柄探礦鎬、插畫「淡燈晶砂層縫圖」' } },
 ];
 export const SIDE_KEY = 'f085.sidequests';
 const SIDE_DEFS = defineQuests(SIDE);
@@ -345,6 +365,111 @@ export const SIDE_LINES = {
   mark1: [['系統', '第一枚方向印落在乾石面上，箭頭朝向下游。']],
   mark2: [['系統', '第二枚方向印也壓好了。'], ['邵衡', '走到對岸回個頭，還看得見路，這才算修好。'], ['系統', '支線完成：巡路圖上解鎖常駐流向箭頭。']],
 };
+
+// 帶路人首次教學（life-gaps-spec 四）：播完（或跳過）即接取對應入門支線
+export const TEACH = {
+ "heqing": {
+  "quest": "one-white-stroke",
+  "requires": [
+   "flag_f085_route_taken"
+  ],
+  "lines": [
+   [
+    "禾青",
+    "這根樁子的白線淡得快看不見了，下一個走進霧裡的人會認錯路。",
+    "none"
+   ],
+   [
+    "禾青",
+    "漆我自己調。霧林裡有種草，莖節底下長三道白線，剪下來和濕枯葉、晶砂一起熬。",
+    "smile"
+   ],
+   [
+    "禾青",
+    "只是旁邊還長著白環莎，線繞成一整圈的那種，剪錯了膏就不白。",
+    "worry"
+   ],
+   [
+    "禾青",
+    "草剪借你。剪對一株帶回來，我教你怎麼熬。",
+    "smile"
+   ],
+   [
+    "系統",
+    "接取支線「補一道白線」。"
+   ]
+  ]
+ },
+ "cenzhou": {
+  "quest": "across-the-petals",
+  "requires": [
+   "flag_f085_lights_read"
+  ],
+  "lines": [
+   [
+    "岑舟",
+    "你看那片花影底下，浮標動了三次，我一次都沒釣到。",
+    "worry"
+   ],
+   [
+    "岑舟",
+    "不是魚聰明，是我太急。牠啄的是花影的邊，還沒吞。",
+    "none"
+   ],
+   [
+    "岑舟",
+    "竿子先借你，餌我出。等紅標整個滑出花影再提，比我手快就算你贏。",
+    "smile"
+   ],
+   [
+    "系統",
+    "接取支線「浮標過花」。"
+   ]
+  ]
+ },
+ "shaoheng": {
+  "quest": "under-the-seam",
+  "requires": [
+   "flag_f085_flow_traced"
+  ],
+  "lines": [
+   [
+    "邵衡",
+    "洞口這塊灰綠砂岩我圈過了，別處的晶燈一盞都不能敲。",
+    "none"
+   ],
+   [
+    "邵衡",
+    "層縫下緣那排淡綠的亮點，就是晶砂。鎬尖對著縫，不是對著亮點。",
+    "none"
+   ],
+   [
+    "邵衡",
+    "敲太重，晶粒碎成粉，收回去也只能當砂賣。",
+    "worry"
+   ],
+   [
+    "邵衡",
+    "鎬先借你。敲下一份完整的，倒在我的黑布盤上給我看。",
+    "smile"
+   ],
+   [
+    "系統",
+    "接取支線「石縫下的一盞燈」。"
+   ]
+  ]
+ }
+};
+// 入門支線各步：完成哪個小遊戲結果、交付時的台詞與獎勵
+export const SKILL_STEPS = {
+  'one-white-stroke': { herb: { kind: 'herbs', item: 'f085_herbs_01' }, brew: { kind: 'alchemy', item: 'f085_alchemy_01' }, give: ['wet_leaf', 'f085_ores_01'], deliverItem: 'f085_alchemy_01', tool: 'f085_vendor_shears',
+    done: [['禾青', '從那棵樹回頭看，白線清清楚楚的，這把剪子就交給你啦。', 'smile'], ['系統', '支線完成：獲得彎口草剪、插畫「三筆霧莎與白樁描線膏」。']], wait: [['禾青', '先記住三筆白線，繞成一圈的白環莎可得留下。']] },
+  'across-the-petals': { fish: { kind: 'fishing', item: 'f085_fish_01' }, deliverItem: 'f085_fish_01',
+    done: [['岑舟', '才兩指寬的嘴，倒挺會挑軟的地方下口。', 'smile'], ['岑舟', '竿子歸你啦，下回換我站在旁邊數你丟幾團餌。', 'smile'], ['系統', '支線完成：獲得插畫「花影短鯽過花圖」。']], wait: [['岑舟', '這一下是牠在啄邊兒，手腕先別動。']] },
+  'under-the-seam': { ore: { kind: 'mining', item: 'f085_ores_01' }, deliverItem: 'f085_ores_01', tool: 'f085_vendor_pick',
+    done: [['邵衡', '攤開來看，六個角都在，這一鎬收得好。', 'smile'], ['邵衡', '圖上那道短線是你敲的，往後照這個角度就行。'], ['系統', '支線完成：獲得短柄探礦鎬、插畫「淡燈晶砂層縫圖」。']], wait: [['邵衡', '摸摸這道縫，指尖沾砂的地方才好下鎬。']] },
+};
+const TEACH_QUEST = Object.fromEntries(Object.entries(TEACH).map(([g, t]) => [g, t.quest]));
 
 // 主線步驟：每步的目標、地點、提示（跳過對話時顯示）
 export const STEPS = [
@@ -456,7 +581,7 @@ export class Quest {
     if (id === 'flow') { out.push('studL', 'studR'); if (this.s.studs.L && this.s.studs.R) out.push('inlet'); }
     if (id === 'ridge') { out.push('spyLever'); if (this.s.sluice.spied) out.push('plate'); if (this.s.sluice.plate) out.push('lever'); }
     if (this.flag('flag_f085_trihead_defeated')) out.push('exit');
-    for (const q of SIDE) { const n = this.sideNext(q.id); if (n && !out.includes(n.spot)) out.push(n.spot); }
+    for (const q of SIDE) { const n = this.sideNext(q.id); if (n?.spot && !out.includes(n.spot)) out.push(n.spot); }
     return out;
   }
   // 互動：回傳 { lines, choice?, travel? }
@@ -468,15 +593,15 @@ export class Quest {
         const l = pickLocal(this.chat, id, localStage((f) => this.flag(f)), this.hour ? this.hour() : new Date().getHours());
         return { lines: [[FOLK.find((f) => f.id === id).name, l.text, l.tone]] };
       }
-      case 'heqing': return st === 'map' ? { lines: DIALOGUE.heqing } : this.chatter('heqing');
+      case 'heqing': return st === 'map' ? { lines: DIALOGUE.heqing } : this.skill('heqing') || this.chatter('heqing');
       case 'barrel':
         if (st === 'map') { this.set('flag_f085_route_taken'); this.advance(); return { lines: DIALOGUE.barrel, pickup: true }; }
         if (st === 'epilogue') { this.advance(); return { lines: DIALOGUE.epilogue }; }
         return { lines: [['巡路圖', '副本壓在木桶上，可隨時重讀。']] };
-      case 'cenzhou': if (st !== 'lights' && this.flag('flag_f085_lights_read')) return this.side('two-left-shoes') === 'done' ? this.chatter('cenzhou') : this.giver('two-left-shoes', 'shoes');
+      case 'cenzhou': if (st !== 'lights' && this.flag('flag_f085_lights_read')) return this.side('two-left-shoes') === 'unknown' ? this.giver('two-left-shoes', 'shoes') : this.skill('cenzhou') || (this.side('two-left-shoes') === 'done' ? this.chatter('cenzhou') : this.giver('two-left-shoes', 'shoes'));
         return { lines: st === 'lights' ? DIALOGUE.cenzhou : [['岑舟', '這回我連根都畫上了。']], choice: this.mapChoice() };
       case 'flowers': case 'stone': case 'slope': s.lights[id] = true; this.save(); return { lines: DIALOGUE[id], choice: this.mapChoice() };
-      case 'shaoheng': if (st !== 'flow' && this.flag('flag_f085_flow_traced')) return this.side('charcoal-arrows') === 'done' ? this.chatter('shaoheng') : this.giver('charcoal-arrows', 'arrows');
+      case 'shaoheng': if (st !== 'flow' && this.flag('flag_f085_flow_traced')) return this.side('charcoal-arrows') === 'unknown' ? this.giver('charcoal-arrows', 'arrows') : this.skill('shaoheng') || (this.side('charcoal-arrows') === 'done' ? this.chatter('shaoheng') : this.giver('charcoal-arrows', 'arrows'));
         return { lines: DIALOGUE.shaoheng };
       case 'prints': case 'shoe': case 'cobbler': {
         const step = id === 'cobbler' ? 'deliver' : id;
@@ -496,6 +621,33 @@ export class Quest {
       case 'exit': return { lines: DIALOGUE.exit, travel: 'nidrat' };
     }
     return { lines: [] };
+  }
+  // 入門支線：首次（條件滿足）播教學並接取；進行中給提示；到交付步驟時交付領獎。沒事回 null
+  skill(giver) {
+    const t = TEACH[giver], qid = t.quest, st = this.side(qid), cfg = SKILL_STEPS[qid];
+    if (st === 'unknown') {
+      if (!t.requires.every((f) => this.flag(f))) return null;
+      this.log.accept(85, qid); return { lines: t.lines, accepted: qid, give: cfg.give || [] };
+    }
+    if (st === 'done' || st === 'ready') return null;
+    const n = this.sideNext(qid);
+    if (n?.id === 'deliver') { this.sideStep(qid, 'deliver'); return { lines: cfg.done, pickup: true, take: cfg.deliverItem, reward: cfg.tool || null }; }
+    return { lines: cfg.wait };
+  }
+  /** 小遊戲結果推進入門支線；回傳推進的 [支線, 步驟] 或 null */
+  lifeResult(kind, r) {
+    if (!r || !(r.status === 'success' || r.status === 'skipped')) return null;
+    for (const qid of Object.values(TEACH_QUEST)) {
+      const n = this.sideNext(qid), want = n && SKILL_STEPS[qid][n.id];
+      if (want && want.kind === kind && want.item === r.item) { this.sideStep(qid, n.id); return [qid, n.id]; }
+    }
+    return null;
+  }
+  /** 小遊戲的借用與指定：進行中的入門支線 */
+  teachHints() {
+    const nx = (q) => this.sideNext(q)?.id;
+    return { herb: nx('one-white-stroke') === 'herb' ? 'f085_herbs_01' : null, shears: nx('one-white-stroke') === 'herb',
+      fish: nx('across-the-petals') === 'fish' ? 'f085_fish_01' : null, pick: nx('under-the-seam') === 'ore' };
   }
   // 沒有進行中步驟時：依章節閒聊一句
   chatter(id) {

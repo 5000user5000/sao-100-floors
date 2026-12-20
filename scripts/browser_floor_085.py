@@ -263,10 +263,20 @@ def main():
             for kind in ("fishing", "herbs", "mining", "alchemy"):
                 r = page.evaluate(f"""(async () => {{ const f = __f085, s = f.life.spots.find((q) => q.kind === '{kind}'); f.quest.set('flag_f085_ridge_open');
                   if (s.kind === 'alchemy') for (const id of f.LIFE_DATA.alchemy[0].order) f.bag.add(id, 1);
+                  if (s.kind === 'mining' && !f.tools.usable('pick')) {{ f.bag.add('f085_vendor_pick', 1); f.tools.gained('pick'); }}
                   f.place(s.x + 1.2, s.y, 0); const raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); await raf(); await raf();
                   await new Promise((r) => setTimeout(r, 700)); const before = JSON.stringify(f.bag.inv.toJSON()), st = f.life.start(); if (st.ok) {{ st.game.autoComplete('good'); await raf(); if (f.life.game) f.life.finish(st.game.result()); }}
                   return {{ near: f.life.near === s, ok: st.ok, changed: before !== JSON.stringify(f.bag.inv.toJSON()), open: f.life.open }}; }})()""")
                 assert r["near"] and r["ok"] and r["changed"] and not r["open"], f"life {kind} {r}"
+        # 藥水：按 1 扣一瓶並進冷卻，回復持續；冷卻中按 2 不扣
+        page.keyboard.press("Escape")
+        r = page.evaluate("""(async () => { const f = __f085; f.bag.add('f085_vendor_dew', 1); f.bag.add('f085_vendor_amber', 1); f.fight.pc.hp = 1000;
+          const n0 = f.bag.count('f085_vendor_dew'), a0 = f.bag.count('f085_vendor_amber');
+          window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit1' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit1' }));
+          await new Promise((r) => setTimeout(r, 1500));
+          window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit2' }));
+          return { used: n0 - f.bag.count('f085_vendor_dew'), amber: a0 - f.bag.count('f085_vendor_amber'), cd: f.potions.cooldown, hp: f.fight.pc.hp }; })()""")
+        assert r["used"] == 1 and r["amber"] == 0 and r["cd"] > 25 and r["hp"] > 1000, f"potion {r}"
         shoes = "(() => { const v = {}; __f085.story.npcs.cenzhou.g.traverse((o) => { if (o.name === 'Shoe_R_Light' || o.name === 'Boot_R') v[o.name] = o.visible; }); return v; })()"
         assert page.evaluate(shoes) == {"Shoe_R_Light": True, "Boot_R": False}, f"default shoes {page.evaluate(shoes)}"
         page.evaluate("""(async () => { const q = __f085.quest, s = __f085.story; q.set('flag_f085_lights_read');

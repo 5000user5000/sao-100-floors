@@ -177,6 +177,7 @@ export class Story {
     if (this.open) return this.next();
     const id = this.near; if (!id) return false;
     const r = this.quest.interact(id);
+    this.onEffects?.(r);
     this.afterClose = id === 'vendor' ? () => this.onShop?.() : null;
     const sp = this.npcs[id] || this.folk.find((f) => f.def.id === id);
     this.spoke = false;

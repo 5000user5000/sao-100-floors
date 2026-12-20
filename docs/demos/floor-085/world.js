@@ -1,5 +1,8 @@
 // 第 85 層試玩：地形、城鎮、五個野外區、石窟、第三人稱移動、小地圖與傳送；第三階段加入戰鬥、劇情與配樂
 import { codexKindOf } from './codex.js';
+import { createTools, toolOf } from './tools.js';
+import { createPotions, POTIONS } from './potions.js';
+import { PLAYER } from './combat.js';
 import { createWallet, createVendorShop, ShopUI } from './shop.js';
 import { Life } from './life.js';
 import * as T from '../floor-041/three.module.min.js';
@@ -193,7 +196,7 @@ function tryMove(nx, ny) {
   else if (ok(state.x, ny)) state.y = ny;
 }
 const fight = new Fight({ scene, camera, foes, boss, player, state, hud, music, quest, lowSpec, tryMove,
-  onRespawn: () => { const n = NODES.find((m) => m.id === (state.lastNode === 'hall' ? 'sluice' : state.lastNode)) || NODES[0]; travel(n); hud.flash(`在 ${n.short} 重新站起`); },
+  onRespawn: () => { potions?.stop(); const n = NODES.find((m) => m.id === (state.lastNode === 'hall' ? 'sluice' : state.lastNode)) || NODES[0]; travel(n); hud.flash(`在 ${n.short} 重新站起`); },
   onBossDefeated: () => { hud.discovered.add('hall'); } });
 if (quest.flag('flag_f085_trihead_defeated')) fight.setDefeated();
 const story = new Story({ scene, quest, hud, collider, state, lowSpec, onTravel: (id) => travel(NODES.find((n) => n.id === id)), fight });
@@ -212,10 +215,25 @@ fight.onBossDrop = () => { const l = rollDrops('boss'); for (const d of l) bag.a
 const journal = new Journal(quest, sfx, bag);
 const wallet = createWallet(window.localStorage);
 const shop = createVendorShop({ bag, wallet, store: window.localStorage });
-const shopUI = new ShopUI({ shop, bag, wallet, sfx, onClose: (l) => { if (l) hud.flash(`商販：${l[1]}`); } });
+const tools = createTools({ bag, store: window.localStorage });
+const shopUI = new ShopUI({ shop, bag, wallet, sfx, tools, onClose: (l) => { if (l) hud.flash(`商販：${l[1]}`); } });
 story.onShop = () => shopUI.toggle(true);
 // 生活技能：共用小遊戲存在時才放採集點（功能檢查見 life.js）
-const life = new Life(scene, { bag, hud, sfx, state, quest, names: (id) => itemInfo(id)?.name || id });
+const life = new Life(scene, { bag, hud, sfx, state, quest, names: (id) => itemInfo(id)?.name || id, tools,
+  teach: () => quest.teachHints(), onResult: (kind, r) => { const s = quest.lifeResult(kind, r); if (s) { hud.flash('支線進度更新'); story.paintTracker?.(); } } });
+// 入門支線的物品往來：接取時領教學材料、交付時交出成品、完成時領工具（已有同款不補耐久）
+story.onEffects = (r) => {
+  for (const id of r.give || []) bag.add(id, 1);
+  if (r.take) bag.remove(r.take, 1);
+  if (r.reward && bag.count(r.reward) < 1) { bag.add(r.reward, 1); const k = toolOf(r.reward); if (k) tools.gained(k); }
+};
+// 藥水：數字鍵 1／2、手機「藥」鍵、背包「使用」
+const potions = createPotions({ bag, pc: fight.pc, maxHp: PLAYER.hp, ctx: () => ({ talking: story.open, minigame: life.open }) });
+const usePotion = (kind) => { if (!kind) { hud.flash('背包裡沒有藥水'); return { ok: false, reason: 'none' }; } const r = potions.use(kind); hud.flash(r.msg); if (r.ok) sfx.play('pickup'); return r; };
+journal.extra = (id) => { const k = toolOf(id); if (k) return `<small class="dur">${tools.label(k)}${tools.broken(k) ? '（損壞）' : ''}</small>`;
+  const pk = Object.keys(POTIONS).find((q) => POTIONS[q].id === id); return pk ? `<button class="use" data-use="${pk}">使用</button>` : ''; };
+journal.onUse = (k) => usePotion(k);
+const potionBtn = document.getElementById('b-potion'), potionN = document.getElementById('potion-n');
 const lifeSpots = (() => {
   const N = Object.fromEntries(NODES.map((n) => [n.id, n])), out = [];
   for (const [x, y] of [[153, 782], [159, 830], [171, 896]]) out.push({ kind: 'fishing', zone: 'lake', x, y });
@@ -303,6 +321,8 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'KeyE' && !story.interact() && life.near) life.start();
+  if (e.code === 'Digit1') usePotion('dew');
+  if (e.code === 'Digit2') usePotion('amber');
   if (e.code === 'KeyJ') fight.attack();
   if (e.code === 'KeyK') fight.skill('arc');
   if (e.code === 'KeyL') fight.skill('leap');
@@ -319,6 +339,7 @@ tap('b-leap', () => fight.skill('leap'));
 tap('b-dodge', () => fight.dodge(moveAngle()));
 const use = () => { if (life.open) return; if (story.open || story.near) return story.interact(); if (life.near) life.start(); };
 tap('b-use', use);
+tap('b-potion', () => usePotion(potions.pick()));
 document.getElementById('prompt').onclick = use;
 tap('b-guard', () => fight.guard(true));
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) document.getElementById('b-guard').addEventListener(ev, () => fight.guard(false));
@@ -383,6 +404,8 @@ function frame() {
   }
   fight.update(dt, t);
   story.update(dt, t);
+  potions.update(dt);
+  { const k = potions.pick(), n = k ? bag.count(POTIONS[k].id) : 0, cd = Math.ceil(potions.cooldown); potionBtn.classList.toggle('off', !k); potionN.textContent = cd ? `${cd}s` : k ? `×${n}` : ''; }
   if (life.update() && !story.near && !story.open) { const p = document.getElementById('prompt'); p.classList.add('on'); p.textContent = `E　${life.label(life.near)}`; lifePrompt = true; } else if (lifePrompt && !story.near) { document.getElementById('prompt').classList.remove('on'); lifePrompt = false; }
   loot.update(dt, t, state.x, state.y);
   bossLines.update();
@@ -496,7 +519,7 @@ loadEl.remove();
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, life, LIFE_DATA,
+  collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, life, LIFE_DATA, tools, potions, usePotion,
   blocked: (x, y) => collider.blocked(x, y, 0.4),
   post, perf: () => ({ ...stats(), geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, foes: foes.list.length, buildings: blds.placed.length, colliders: collider.count, buildMs: Math.round(buildMs) }),
   ready: true,

@@ -1,5 +1,9 @@
 // 第 85 層試玩資料與幾何檢查：node scripts/test_floor_085.mjs
 import assert from 'node:assert/strict';
+import { createPotions, POTIONS, POTION_CD } from '../docs/demos/floor-085/potions.js';
+import { createTools, TOOLS } from '../docs/demos/floor-085/tools.js';
+import { baitFor, handPenalty, BAIT } from '../docs/demos/floor-085/life.js';
+import { TEACH, SKILL_STEPS } from '../docs/demos/floor-085/quest.js';
 import { CODEX as CX, codexKindOf, codexHTML as cxHTML } from '../docs/demos/floor-085/codex.js';
 import { fishFor, herbsFor, missingFor, gameHour, weatherAt, loadMinigames, minigamesEnabled, Life } from '../docs/demos/floor-085/life.js';
 import { LIFE_DATA } from '../docs/demos/floor-085/life-data.js';
@@ -331,7 +335,8 @@ await test('支線「兩隻左腳鞋」：第二章後接取，依序查看鞋�
   const done = q.interact('cobbler'); assert.ok(done.lines.at(-1)[1].includes('兩個左腳印'));
   assert.equal(q.side('two-left-shoes'), 'done');
   assert.ok(!q.available().includes('cobbler'));
-  { const l = q.interact('cenzhou').lines; assert.equal(l.length, 1); assert.equal(l[0][0], '岑舟', '支線完成後改說章節閒聊'); }
+  assert.equal(q.interact('cenzhou').accepted, 'across-the-petals', '原支線完成後下一次說話播教學');
+  { const l = q.interact('cenzhou').lines; assert.equal(l.length, 1); assert.equal(l[0][0], '岑舟', '教學進行中給提示'); }
 });
 await test('支線「炭筆畫不住的箭頭」：選低處可重選，兩處都壓在乾石面後完成', () => {
   const q = new Quest(null); q.s.step = 4; for (const f of ['flag_f085_route_taken', 'flag_f085_lights_read', 'flag_f085_flow_traced']) q.set(f);
@@ -341,7 +346,7 @@ await test('支線「炭筆畫不住的箭頭」：選低處可重選，兩處�
   assert.ok(q.choose('mark1', 1).ok); assert.equal(q.sideNext('charcoal-arrows').id, 'mark2');
   assert.ok(q.choose('mark2', 1).pickup); assert.equal(q.side('charcoal-arrows'), 'done');
   assert.ok(!q.choose('mark2', 1).ok, '重訪不重領');
-  for (const sq of SIDE) { assert.ok(sq.reward.note); for (const st of sq.steps) assert.ok(SPOTS[st.spot], st.spot); }
+  for (const sq of SIDE) { assert.ok(sq.reward.note); for (const st of sq.steps) assert.ok(st.spot ? SPOTS[st.spot] : SKILL_STEPS[sq.id]?.[st.id], st.id); }
 });
 await test('任務日誌：主線與已接支線列出步驟；進行中排前、完成排後；文字轉義', () => {
   const q = new Quest(null);
@@ -423,7 +428,9 @@ await test('任務人物閒聊：無進行中步驟時依章節說一句，未�
   assert.equal(localStage((f) => f === 'flag_f085_flow_traced' || f === 'flag_f085_lights_read'), 'ch4');
   const q = new Quest(null);
   assert.ok(q.interact('heqing').lines.length > 1, '取圖前仍是主線對話');
-  q.interact('barrel'); const h = q.interact('heqing').lines; assert.equal(h.length, 1); assert.equal(h[0][1], chatterLine('heqing', 'ch2').text);
+  q.interact('barrel'); assert.equal(q.interact('heqing').accepted, 'one-white-stroke', '取圖後第一次先教學');
+  q.lifeResult('herbs', { status: 'success', item: 'f085_herbs_01' }); q.lifeResult('alchemy', { status: 'success', item: 'f085_alchemy_01' }); q.interact('heqing');
+  const h = q.interact('heqing').lines; assert.equal(h.length, 1); assert.equal(h[0][1], chatterLine('heqing', 'ch2').text);
 });
 await test('Boss 台詞：21 個事件；旁白依序排隊只說一次；喊聲同句 12 秒、任一喊聲 5 秒冷卻並插隊；字幕逐句顯示', async () => {
   const { BOSS_LINES, BossLines, LINE_SEC } = await import('../docs/demos/floor-085/boss-lines.js');
@@ -531,5 +538,79 @@ await test('生活與商品圖鑑：41 項涵蓋全部生活物品與商品；�
   const q2 = new Quest(store); assert.ok(q2.unlocked('fish', 'f085_fish_01') && q2.unlocked('goods', 'f085_vendor_dew'));
   const html = cxHTML((k, id) => q2.unlocked(k, id), (id) => `src="./icons/${id}.webp"`);
   assert.match(html, /<h3 id="cx-fish">魚<small>1 \/ 8<\/small>/); assert.match(html, /<h3 id="cx-goods">商品<small>1 \/ 10<\/small>/); assert.match(html, /src="\.\/icons\/f085_fish_01\.webp"/);
+});
+const memStore = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
+await test('藥水：1,000→1,300（12 秒）、共用 30 秒冷卻、用不了時不扣不進冷卻、倒下停止回復、手機鍵先晨露', () => {
+  const bag = mkBag(memStore()); bag.add(POTIONS.dew.id, 2); bag.add(POTIONS.amber.id, 1);
+  const pc = { hp: 1000, dead: false }, c = { talking: false, minigame: false };
+  const P = createPotions({ bag, pc, maxHp: 1500, ctx: () => c });
+  const r = P.use('dew'); assert.ok(r.ok); assert.equal(r.msg, '使用晨露回復藥，開始回復'); assert.equal(bag.count(POTIONS.dew.id), 1); assert.equal(P.cooldown, POTION_CD);
+  for (let i = 0; i < 130; i++) { P.update(0.1); if (i === 50) pc.hp -= 100; } // 回復途中被咬，回復繼續
+  assert.equal(pc.hp, 1200); assert.equal(P.active, false);
+  const cd = P.use('amber'); assert.equal(cd.ok, false); assert.equal(cd.reason, 'cooldown'); assert.match(cd.msg, /藥水還在冷卻（17 秒）/); assert.equal(bag.count(POTIONS.amber.id), 1);
+  P.update(30); pc.hp = 1500; const full = P.use('dew'); assert.equal(full.reason, 'full'); assert.equal(full.msg, 'HP 已滿，不需要使用晨露回復藥'); assert.equal(P.cooldown, 0); assert.equal(bag.count(POTIONS.dew.id), 1);
+  pc.hp = 500; for (const [k, v] of [['talking', 'talking'], ['minigame', 'minigame']]) { c[k] = true; assert.equal(P.use('dew').reason, v); c[k] = false; }
+  pc.dead = true; assert.equal(P.use('dew').reason, 'dead'); pc.dead = false;
+  assert.equal(bag.count(POTIONS.dew.id), 1); assert.equal(P.cooldown, 0);
+  assert.ok(P.use('dew').ok); P.update(3); const mid = pc.hp; pc.dead = true; P.update(1); pc.dead = false; P.update(5); assert.equal(pc.hp, mid, '倒下後回復停止');
+  assert.equal(P.use('dew').reason, 'none'); assert.equal(P.use('dew').msg, '背包裡沒有晨露回復藥');
+  assert.equal(P.pick(), 'amber'); bag.remove(POTIONS.amber.id, 1); assert.equal(P.pick(), null);
+  const pc2 = { hp: 0, dead: false }, b2 = mkBag(memStore()); b2.add(POTIONS.amber.id, 1); const P2 = createPotions({ bag: b2, pc: pc2, maxHp: 1500 }); assert.ok(P2.use('amber').ok); P2.update(20); assert.equal(pc2.hp, 525);
+});
+await test('釣餌：拋竿才扣；湖畔先浮麩、石窟先沉珠；無餌也能釣；有餌時非常見魚較多', async () => {
+  const bag = mkBag(memStore()); assert.equal(baitFor('lake', bag), null);
+  bag.add(BAIT.bran, 3); bag.add(BAIT.sinker, 1);
+  assert.equal(baitFor('lake', bag), BAIT.bran); assert.equal(baitFor('passage', bag), BAIT.bran); assert.equal(baitFor('grotto', bag), BAIT.sinker);
+  bag.remove(BAIT.sinker, 1); assert.equal(baitFor('grotto', bag), BAIT.bran);
+  const src = readFileSync(join(DIR, 'life.js'), 'utf8'); assert.match(src, /game\.on\('cast'/); assert.match(src, /bait: !!bait/); assert.match(src, /・無餌/);
+  const mg = await import('file:///D:/work_git/sao-shared-minigames/docs/shared/minigames/fishing.js').catch(() => null);
+  if (mg) { // 共用模組在本機時比較：同一組亂數，有餌時非常見比例較高
+    const { pickWeighted } = await import('file:///D:/work_git/sao-shared-minigames/docs/shared/minigames/core.js');
+    const sp = LIFE_DATA.fish.filter((f) => f.zones.includes('lake')).map(({ weather: _w, hours: _h, ...f }) => f);
+    const rate = (bait) => { let r = 1, rare = 0; const rng = () => ((r = (r * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 1000; i++) { const f = pickWeighted(sp, rng, (x) => (mg.RARITY_WEIGHT[x.rarity] ?? 10) * (x.rarity !== 'common' && bait ? 1.5 : 1)); if (f.rarity !== 'common') rare++; } return rare; };
+    assert.ok(rate(false) < rate(true));
+  }
+});
+await test('工具：鎬必需、耐久 30→29、損壞、修理 440／990、Col 不足不修、徒手品質較低、耐久存檔', () => {
+  const store = memStore(), bag = mkBag(store), T = createTools({ bag, store });
+  assert.equal(T.usable('pick'), false);
+  const src = readFileSync(join(DIR, 'life.js'), 'utf8'); assert.match(src, /需要短柄探礦鎬/);
+  bag.add(TOOLS.pick.id, 1); T.gained('pick'); assert.equal(T.dur('pick'), 30); assert.equal(T.wear('pick').left, 29); assert.equal(T.label('pick'), '耐久 29/30');
+  for (let i = 0; i < 19; i++) T.wear('pick'); assert.equal(T.dur('pick'), 10); assert.equal(T.repairCost('pick'), 440);
+  const T2 = createTools({ bag, store }); assert.equal(T2.dur('pick'), 10, '耐久存檔');
+  for (let i = 0; i < 9; i++) T.wear('pick'); const last = T.wear('pick'); assert.ok(last.broke); assert.ok(T.broken('pick') && !T.usable('pick')); assert.equal(bag.count(TOOLS.pick.id), 1);
+  assert.equal(T.repairCost('pick'), 990);
+  let col = 900; const w = { col: () => col, add: (n) => { col += n; } };
+  assert.equal(T.repair('pick', w).reason, 'not_enough_col'); assert.equal(col, 900); assert.ok(T.broken('pick'));
+  col = 1000; assert.deepEqual(T.repair('pick', w), { ok: true, cost: 990 }); assert.equal(col, 10); assert.equal(T.dur('pick'), 30); assert.equal(T.repair('pick', w).reason, 'full');
+  bag.add(TOOLS.pick.id, 1); T.gained('pick'); assert.equal(T.dur('pick'), 30);
+  const good = { status: 'success', score: 0.95, quality: 'perfect', intact: 1 };
+  const cut = handPenalty(good, 'cut'), dig = handPenalty(good, 'dig');
+  assert.ok(cut.score < good.score && dig.score < cut.score); assert.equal(cut.intact, 0.75); assert.equal(dig.intact, 0.5); assert.notEqual(dig.quality, 'perfect');
+  assert.equal(handPenalty(good, 'pinch'), good, '摘花徒手不扣');
+});
+await test('帶路人教學：條件滿足才播、播完即接取（跳過也算）、不重播、主線與原支線優先、小遊戲推進、交付領工具', () => {
+  const store = memStore(), q = new Quest(store);
+  const r0 = q.interact('heqing'); assert.ok(!r0.accepted, '主線第一步先播主線');
+  q.interact('barrel'); assert.ok(q.flag('flag_f085_route_taken'));
+  const r1 = q.interact('heqing'); assert.equal(r1.accepted, 'one-white-stroke'); assert.equal(r1.lines.length, 5); assert.deepEqual(r1.lines.at(-1), ['系統', '接取支線「補一道白線」。']);
+  assert.deepEqual(r1.give, ['wet_leaf', 'f085_ores_01']);
+  assert.ok(r1.lines.slice(0, 4).every((l) => ['smile', 'worry', 'none'].includes(l[2])));
+  assert.ok(q.journal().some((j) => j.title === '補一道白線'));
+  const q2 = new Quest(store); assert.ok(!q2.interact('heqing').accepted, '重新整理後不重播');
+  assert.equal(q2.teachHints().shears, true); assert.equal(q2.teachHints().herb, 'f085_herbs_01');
+  assert.equal(q2.lifeResult('herbs', { status: 'fail' }), null);
+  assert.deepEqual(q2.lifeResult('herbs', { status: 'success', item: 'f085_herbs_01' }), ['one-white-stroke', 'herb']);
+  assert.deepEqual(q2.lifeResult('alchemy', { status: 'success', item: 'f085_alchemy_01' }), ['one-white-stroke', 'brew']);
+  const d = q2.interact('heqing'); assert.equal(d.take, 'f085_alchemy_01'); assert.equal(d.reward, 'f085_vendor_shears'); assert.equal(q2.side('one-white-stroke') === 'done' || q2.side('one-white-stroke') === 'ready', true);
+  // 岑舟：原支線「兩隻左腳鞋」先給，下一次才教學
+  q2.set('flag_f085_lights_read'); q2.s.step = 3;
+  assert.equal(q2.interact('cenzhou').accepted, undefined); assert.equal(q2.side('two-left-shoes'), 'active');
+  assert.equal(q2.interact('cenzhou').accepted, 'across-the-petals'); assert.equal(q2.teachHints().fish, 'f085_fish_01');
+  // 邵衡：條件未到不教
+  q2.s.step = 3; assert.ok(!q2.skill('shaoheng'));
+  q2.set('flag_f085_flow_traced'); q2.s.step = 4; q2.interact('shaoheng'); assert.equal(q2.interact('shaoheng').accepted, 'under-the-seam'); assert.equal(q2.teachHints().pick, true);
+  assert.equal(TEACH.cenzhou.lines.length, 4); assert.equal(TEACH.shaoheng.lines.length, 5);
+  for (const [qid, c] of Object.entries(SKILL_STEPS)) assert.ok(c.done.length && c.wait.length, qid);
 });
 console.log(`# ${n} tests passed`);

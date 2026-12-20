@@ -3,9 +3,10 @@ import { itemIcon, iconAttrs, RARITY } from './drops.js';
 import { codexHTML } from './codex.js';
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-export function bagHTML(items, icon = () => '') {
+/** extra(id) → 附加 HTML（工具耐久、藥水「使用」鈕） */
+export function bagHTML(items, icon = () => '', extra = () => '') {
   if (!items.length) return '<h3>背包</h3><p class="rw">還沒有拾取任何物品。</p>';
-  return '<h3>背包</h3><ul class="bag">' + items.map((it) => `<li data-item="${esc(it.id)}" data-rarity="${it.rarity}" title="${esc(it.desc)}"><img alt="" style="border-color:${RARITY[it.rarity]?.color}" ${iconAttrs(it.id)}><span>${esc(it.name)}</span><b>×${it.n}</b></li>`).join('') + '</ul>';
+  return '<h3>背包</h3><ul class="bag">' + items.map((it) => `<li data-item="${esc(it.id)}" data-rarity="${it.rarity}" title="${esc(it.desc)}"><img alt="" style="border-color:${RARITY[it.rarity]?.color}" ${iconAttrs(it.id)}><span>${esc(it.name)}${extra(it.id)}</span><b>×${it.n}</b></li>`).join('') + '</ul>';
 }
 
 export function journalHTML(list) {
@@ -27,8 +28,9 @@ export class Journal {
   paint() {
     const tabs = `<div class="jtabs"><button data-tab="quests" aria-pressed="${this.tab !== 'codex'}">任務・背包</button><button data-tab="codex" aria-pressed="${this.tab === 'codex'}">圖鑑</button></div>`;
     this.list.innerHTML = tabs + (this.tab === 'codex' ? codexHTML((k, id) => this.quest.unlocked(k, id), iconAttrs)
-      : journalHTML(this.quest.journal()) + (this.bag ? bagHTML(this.bag.list(), itemIcon) : ''));
+      : journalHTML(this.quest.journal()) + (this.bag ? bagHTML(this.bag.list(), itemIcon, this.extra || (() => '')) : ''));
     for (const b of this.list.querySelectorAll('.cxchips button')) b.onclick = () => { this.list.querySelector(`#cx-${b.dataset.jump}`)?.scrollIntoView({ block: 'start' }); };
+    for (const b of this.list.querySelectorAll('[data-use]')) b.onclick = () => { this.onUse?.(b.dataset.use); this.paint(); };
     for (const b of this.list.querySelectorAll('.jtabs button')) b.onclick = () => { this.tab = b.dataset.tab; this.sfx?.play('click'); this.paint(); };
   }
   get open() { return this.el.classList.contains('on'); }
