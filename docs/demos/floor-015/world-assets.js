@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../floor-010/vendor/libs/meshopt_decoder.module.js';
 import { loadEnvGlb } from '../floor-001/env-model-loader.js?v=2';
@@ -2956,24 +2957,108 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
     onAsyncUpdate?.();
   }).catch(() => {});
 
-  // 3. Tide-Breaker Crassus Boss Sentinel (./models/boss_crassus.glb) guarding the Sunken Sluice Gate approach!
-  loadFloor15Model('boss_crassus.glb', {
-    targetMaxHoriz: 8.6,
-    sinkY: 0.14,
-    envMapIntensity: 1.18,
-    castShadow: true,
-    receiveShadow: true
-  }).then((res) => {
-    if (!res) return;
-    res.group.name = 'f15_boss_crassus';
-    const bx = -1.2;
-    const bz = -142.5;
-    const by = getFloor15Height(bx, bz);
-    res.group.position.set(bx, by, bz);
-    res.group.rotation.y = 0.22;
-    scene.add(res.group);
-    anim.crassusSentinel = res.group;
-    anim.qaAuditRoots.push(res.group);
+  // (Floor 015 Boss Crassus belongs strictly inside the Sunken Sluice Boss Arena ./boss.html;
+  //  the exterior Sunken Sluice approach is guarded by the two Lv.30 Elite Sluice Armored Guards.)
+
+  // 3a. Blender-Sculpted Wax-Sealed Fjord Salt Cargo Clusters (./models/harbor_salt_crates.glb — 1 InstancedMesh Draw Call!)
+  extractFloor15InstancedModel('harbor_salt_crates.glb', {
+    targetHeight: 1.15,
+    sinkY: 0.03,
+    envMapIntensity: 0.92,
+    roughnessScale: 1.05
+  }).then((asset) => {
+    if (!asset) return;
+    const crateCoords = [
+      // Brinehold Harbor Plaza & Belltower Wharf (+32m)
+      { x: -102.5, z: -11.5, ry: 0.4,  sc: 1.08 },
+      { x: -102.0, z:  11.8, ry: 2.1,  sc: 1.00 },
+      { x:  -89.5, z:  21.5, ry: 1.2,  sc: 1.05 },
+      { x:  -72.5, z:  11.5, ry: -0.7, sc: 0.96 },
+      // Klaus's Brine-Smithy Forecourt
+      { x:  -99.0, z: -26.5, ry: 0.85, sc: 1.12 },
+      { x:  -88.5, z: -25.0, ry: 2.6,  sc: 0.95 },
+      // Main Cableway West Loading Pier
+      { x:  -61.5, z:  -9.8, ry: 0.15, sc: 1.10 },
+      { x:  -61.5, z:  10.2, ry: 3.05, sc: 1.04 },
+      // East Saltledge Cloud-Sail Caravan Depot (+28m)
+      { x:   61.5, z:  11.5, ry: -1.1, sc: 1.16 },
+      { x:   66.5, z:  13.2, ry: 0.65, sc: 1.08 },
+      { x:   62.0, z: -10.5, ry: 2.4,  sc: 1.10 },
+      { x:   72.5, z:  -7.5, ry: -0.4, sc: 1.02 },
+      // North Anchorpost Vanguard Base (+22m)
+      { x:   49.5, z: -119.5, ry: 1.8, sc: 1.06 },
+      { x:   38.5, z: -129.0, ry: -0.9, sc: 1.00 }
+    ];
+    const crateIm = new THREE.InstancedMesh(asset.geometry, asset.material, crateCoords.length);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const sc = new THREE.Vector3();
+    const pos = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
+    crateCoords.forEach((c, idx) => {
+      const cy = getFloor15Height(c.x, c.z);
+      pos.set(c.x, cy, c.z);
+      q.setFromAxisAngle(up, c.ry);
+      sc.setScalar(c.sc);
+      m.compose(pos, q, sc);
+      crateIm.setMatrixAt(idx, m);
+    });
+    crateIm.instanceMatrix.needsUpdate = true;
+    crateIm.castShadow = true;
+    crateIm.receiveShadow = true;
+    scene.add(crateIm);
+    onAsyncUpdate?.();
+  }).catch(() => {});
+
+  // 3b. Blender-Sculpted Nordic Maritime Storm-Lantern Posts (./models/harbor_lantern_post.glb — 1 InstancedMesh Draw Call!)
+  extractFloor15InstancedModel('harbor_lantern_post.glb', {
+    targetHeight: 3.95,
+    sinkY: 0.06,
+    envMapIntensity: 1.05,
+    roughnessScale: 1.0
+  }).then((asset) => {
+    if (!asset) return;
+    if (asset.material && asset.material.emissiveIntensity !== undefined) {
+      asset.material.emissiveIntensity = 1.9;
+    }
+    const lampCoords = [
+      // Brinehold Cliffside Promenade & Town Main Street
+      { x: -112.0, z: -13.5, ry:  0.0 },
+      { x: -112.0, z:  13.5, ry:  0.0 },
+      { x:  -96.0, z:  -9.5, ry:  1.57 },
+      { x:  -96.0, z:   9.5, ry: -1.57 },
+      { x:  -80.0, z:  -9.5, ry:  1.57 },
+      { x:  -80.0, z:   9.5, ry: -1.57 },
+      { x:  -64.0, z: -13.0, ry:  0.0 },
+      { x:  -64.0, z:  13.0, ry:  0.0 },
+      { x:  -64.0, z:  28.0, ry:  0.0 },
+      { x:  -84.0, z: -26.0, ry: -1.57 },
+      // East Saltledge Village Promenade
+      { x:   58.5, z:  -9.5, ry:  3.14 },
+      { x:   58.5, z:   9.5, ry:  3.14 },
+      { x:   73.0, z: -13.0, ry:  1.57 },
+      { x:   73.0, z:  13.0, ry: -1.57 },
+      // North Anchorpost Vanguard Base
+      { x:   51.0, z: -124.0, ry: 3.14 },
+      { x:   37.5, z: -121.0, ry: 0.45 }
+    ];
+    const lampIm = new THREE.InstancedMesh(asset.geometry, asset.material, lampCoords.length);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const sc = new THREE.Vector3(1, 1, 1);
+    const pos = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
+    lampCoords.forEach((c, idx) => {
+      const ly = getFloor15Height(c.x, c.z);
+      pos.set(c.x, ly, c.z);
+      q.setFromAxisAngle(up, c.ry);
+      m.compose(pos, q, sc);
+      lampIm.setMatrixAt(idx, m);
+    });
+    lampIm.instanceMatrix.needsUpdate = true;
+    lampIm.castShadow = true;
+    lampIm.receiveShadow = true;
+    scene.add(lampIm);
     onAsyncUpdate?.();
   }).catch(() => {});
 
@@ -3821,6 +3906,8 @@ export function buildMonsterRig(typeId, mats) {
   });
   while (g.children.length > 0) g.remove(g.children[0]);
   limbs.length = 0;
+  const fallbackGroup = new THREE.Group();
+  fallbackGroup.name = `fallback_${typeId}`;
   for (const b of matBuckets.values()) {
     if (!b.geos.length) continue;
     const merged = b.geos.length === 1 ? b.geos[0] : BufferGeometryUtils.mergeGeometries(b.geos, false);
@@ -3832,8 +3919,9 @@ export function buildMonsterRig(typeId, mats) {
     m.castShadow = b.castShadow;
     m.receiveShadow = true;
     if (b.isBloom) m.layers.enable(BLOOM_LAYER);
-    g.add(m);
+    fallbackGroup.add(m);
   }
+  g.add(fallbackGroup);
 
   // Floating SAO Monster HP Bar (shared geometries + materials)
   const hpBarBg = new THREE.Mesh(S.hpBgGeo, S.hpBgMat);
@@ -3841,11 +3929,174 @@ export function buildMonsterRig(typeId, mats) {
   hpBarFill.position.z = 0.01;
   const hpWrap = new THREE.Group();
   hpWrap.add(hpBarBg, hpBarFill);
-  hpWrap.position.y = typeId === 'cable_osprey' ? 3.8 : (typeId === 'sluice_guard' ? 2.85 : 2.15);
+  hpWrap.position.y = typeId === 'cable_osprey' ? 4.35 : (typeId === 'sluice_guard' ? 3.25 : 2.15);
   g.add(hpWrap);
 
   g.userData.limbs = limbs;
   g.userData.hpWrap = hpWrap;
   g.userData.hpFill = hpBarFill;
+  g.userData.fallbackGroup = fallbackGroup;
+
+  // Stream matching creature GLB from shared public library (../../shared/models/monsters/*, zero duplication!)
+  attachSharedMonsterGlb(typeId, g, fallbackGroup);
   return g;
+}
+
+const SHARED_MONSTER_BASE = new URL('../../shared/models/monsters/', import.meta.url).href;
+const _sharedMonsterCache = new Map();
+
+// Canonical mapping from Floor 015 wild monster species -> SAO 100 Floors Shared Monster Library (CC BY-SA 4.0)
+const SHARED_MONSTER_MAP = {
+  brine_hermit: {
+    file: 'monster_crab.glb',
+    targetHeight: 1.28,
+    yOffset: 0.0,
+    yawOffset: 0,
+    tintHex: 0xdfe8ec,
+    tintStrength: 0.16,
+    clips: { idle: 'idle', walk: 'side', run: 'walk', windup: 'threat', attack: 'pinch', hit: 'hit', death: 'death' }
+  },
+  sluice_guard: {
+    file: 'monster_lockguard.glb',
+    targetHeight: 2.85,
+    yOffset: 0.0,
+    yawOffset: 0,
+    tintHex: null,
+    tintStrength: 0.0,
+    clips: { idle: 'idle', walk: 'walk', run: 'walk', windup: 'alert', attack: 'slam', hit: 'hit', death: 'death' }
+  },
+  reef_monitor: {
+    file: 'monster_reedshade_wolf.glb',
+    targetHeight: 1.48,
+    yOffset: 0.0,
+    yawOffset: 0,
+    tintHex: 0x2f6359,
+    tintStrength: 0.24,
+    clips: { idle: 'idle', walk: 'walk', run: 'run', windup: 'growl', attack: 'bite', hit: 'hit', death: 'death' }
+  },
+  hollow_lobster: {
+    file: 'monster_armored_cave_spider.glb',
+    targetHeight: 1.78,
+    yOffset: 0.0,
+    yawOffset: 0,
+    tintHex: 0x5c7a96,
+    tintStrength: 0.22,
+    clips: null
+  },
+  cable_osprey: {
+    file: 'monster_canyon_wyvern.glb',
+    targetHeight: 2.65,
+    yOffset: 1.65,
+    yawOffset: 0,
+    tintHex: 0x627c94,
+    tintStrength: 0.18,
+    clips: null
+  }
+};
+
+function _loadSharedMonsterTemplate(file) {
+  if (!_sharedMonsterCache.has(file)) {
+    const loader = getFloor15ModelLoader();
+    const url = `${SHARED_MONSTER_BASE}${file}`;
+    _sharedMonsterCache.set(file, new Promise((resolve) => {
+      loader.load(
+        url,
+        (gltf) => {
+          const root = gltf.scene;
+          root.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(root);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+          resolve({ scene: root, animations: gltf.animations || [], box, size, center });
+        },
+        undefined,
+        (err) => {
+          console.warn(`[Floor015] Shared monster fallback active for ${file}:`, err);
+          resolve(null);
+        }
+      );
+    }));
+  }
+  return _sharedMonsterCache.get(file);
+}
+
+function attachSharedMonsterGlb(typeId, rootGroup, fallbackGroup) {
+  const cfg = SHARED_MONSTER_MAP[typeId];
+  if (!cfg) return;
+  _loadSharedMonsterTemplate(cfg.file).then((tpl) => {
+    if (!tpl || !tpl.scene) return;
+    const clone = SkeletonUtils.clone(tpl.scene);
+    const scale = tpl.size.y > 0.001 ? (cfg.targetHeight / tpl.size.y) : 1.0;
+    clone.scale.setScalar(scale);
+    clone.position.set(
+      -tpl.center.x * scale,
+      -tpl.box.min.y * scale + cfg.yOffset,
+      -tpl.center.z * scale
+    );
+    if (cfg.yawOffset) clone.rotation.y = cfg.yawOffset;
+
+    const tintCol = cfg.tintHex != null ? new THREE.Color(cfg.tintHex) : null;
+    clone.traverse((n) => {
+      if (!n.isMesh) return;
+      n.castShadow = true;
+      n.receiveShadow = true;
+      if (n.isSkinnedMesh) n.frustumCulled = false;
+      const mats = Array.isArray(n.material) ? n.material : [n.material];
+      const nextMats = mats.map((m) => {
+        if (!m) return m;
+        const mc = m.clone();
+        _calibrateLocalPbrMaterial(mc, { envMapIntensity: 1.12, roughnessScale: 1.0 });
+        if (tintCol && cfg.tintStrength > 0 && mc.color) {
+          mc.color.lerp(tintCol, cfg.tintStrength);
+        }
+        return mc;
+      });
+      n.material = Array.isArray(n.material) ? nextMats : nextMats[0];
+    });
+
+    const wrap = new THREE.Group();
+    wrap.name = `shared_mob_${typeId}`;
+    wrap.add(clone);
+    rootGroup.add(wrap);
+    rootGroup.userData.glbVisual = wrap;
+    if (fallbackGroup) fallbackGroup.visible = false;
+
+    if (tpl.animations.length > 0 && cfg.clips) {
+      const mixer = new THREE.AnimationMixer(clone);
+      const actions = new Map();
+      for (const clip of tpl.animations) {
+        actions.set(clip.name, mixer.clipAction(clip));
+      }
+      const ctrl = {
+        mixer,
+        actions,
+        clips: cfg.clips,
+        activeKey: null,
+        play(stateKey, { loop = true, timeScale = 1.0, fade = 0.16 } = {}) {
+          const clipName = cfg.clips[stateKey] || cfg.clips.idle;
+          const next = actions.get(clipName);
+          if (!next) return;
+          if (this.activeKey === stateKey && loop) {
+            next.timeScale = timeScale;
+            return;
+          }
+          const prevName = this.activeKey ? (cfg.clips[this.activeKey] || cfg.clips.idle) : null;
+          const prev = prevName ? actions.get(prevName) : null;
+          next.enabled = true;
+          next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+          next.clampWhenFinished = !loop;
+          next.timeScale = timeScale;
+          next.reset();
+          if (prev && prev !== next) prev.crossFadeTo(next, fade, false);
+          else next.fadeIn(fade);
+          next.play();
+          this.activeKey = stateKey;
+        }
+      };
+      ctrl.play('idle', { loop: true, fade: 0.01 });
+      rootGroup.userData.animCtrl = ctrl;
+    }
+  }).catch(() => {});
 }
