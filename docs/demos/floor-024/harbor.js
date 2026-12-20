@@ -41,22 +41,24 @@ export function glintsOf(land, road) {
 }
 
 const glintTime = {value:0};
-// A soft dark disc lying on the boards (2 triangles).
+// A soft dark disc lying on the boards (2 triangles), multiplied into the deck so it darkens the timber in any light.
+// Fog fades it back to white (no change).
 function blob(T) {
-  const geometry = new T.PlaneGeometry(1.1,1.1).rotateX(-Math.PI/2);
-  const material = new T.ShaderMaterial({transparent:true,depthWrite:false,fog:true,uniforms:T.UniformsUtils.merge([T.UniformsLib.fog]),
-    vertexShader:'#include <fog_pars_vertex>\nvarying vec2 vUv;\nvoid main(){vUv=uv;vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
-    fragmentShader:'#include <fog_pars_fragment>\nvarying vec2 vUv;\nvoid main(){float r=length(vUv-.5)*2.;gl_FragColor=vec4(.03,.02,.01,.8*(1.-smoothstep(.1,1.,r)));\n#include <fog_fragment>\n}',
+  const geometry = new T.PlaneGeometry(1.5,1.5).rotateX(-Math.PI/2);
+  const material = new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.MultiplyBlending,premultipliedAlpha:true,fog:true,
+    uniforms:T.UniformsUtils.merge([T.UniformsLib.fog]),
+    vertexShader:'#include <fog_pars_vertex>\nvarying vec2 vUv;\nvoid main(){vUv=position.xz/1.5+.5;vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+    fragmentShader:'#include <fog_pars_fragment>\nvarying vec2 vUv;\nvoid main(){float r=length(vUv-.5)*2.;float k=1.-smoothstep(.15,1.,r);\ngl_FragColor=vec4(mix(vec3(1.),vec3(.3,.26,.24),k),1.);}',
     polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
   return [geometry,material];
 }
 // A small sun glint flat on the water that twinkles on and off; the instance's yaw holds its phase.
 function glint(T) {
-  const geometry = new T.PlaneGeometry(.9,.22).rotateX(-Math.PI/2);
+  const geometry = new T.PlaneGeometry(1.3,.3).rotateX(-Math.PI/2);
   const material = new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:true,
     uniforms:{...T.UniformsUtils.merge([T.UniformsLib.fog]),gTime:glintTime},
-    vertexShader:'#include <fog_pars_vertex>\nuniform float gTime;\nvarying vec2 vUv;\nvarying float vOn;\nvoid main(){vUv=uv;float ph=atan(instanceMatrix[0].z,instanceMatrix[0].x);vOn=pow(max(0.,sin(gTime*1.7+ph*3.)),3.);vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
-    fragmentShader:'#include <fog_pars_fragment>\nvarying vec2 vUv;\nvarying float vOn;\nvoid main(){vec2 d=(vUv-.5)*vec2(1.,3.)*2.;float a=(1.-smoothstep(0.,1.,length(d)))*vOn;gl_FragColor=vec4(vec3(1.,.93,.78)*a*1.6,1.);\n#include <fog_fragment>\ngl_FragColor.rgb*=1.-fogDepthFade();\n}'});
+    vertexShader:'#include <fog_pars_vertex>\nuniform float gTime;\nvarying vec2 vUv;\nvarying float vOn;\nvoid main(){vUv=position.xz/vec2(1.3,.3)+.5;float ph=atan(instanceMatrix[0].z,instanceMatrix[0].x);vOn=pow(max(0.,sin(gTime*1.7+ph*3.)),2.);vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+    fragmentShader:'#include <fog_pars_fragment>\nvarying vec2 vUv;\nvarying float vOn;\nvoid main(){vec2 d=(vUv-.5)*vec2(1.,3.)*2.;float a=(1.-smoothstep(0.,1.,length(d)))*vOn;gl_FragColor=vec4(vec3(1.,.93,.78)*a*2.6,1.);\n#include <fog_fragment>\ngl_FragColor.rgb*=1.-fogDepthFade();\n}'});
   // Additive: fog must fade it to nothing, not to the fog colour.
   material.fragmentShader = material.fragmentShader.replace('\n#include <fog_fragment>\ngl_FragColor.rgb*=1.-fogDepthFade();','\n#ifdef USE_FOG\n#ifdef FOG_EXP2\nfloat ff=1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);\n#else\nfloat ff=smoothstep(fogNear,fogFar,vFogDepth);\n#endif\ngl_FragColor.rgb*=1.-ff;\n#endif');
   return [geometry,material];
@@ -102,7 +104,7 @@ export async function loadHarbor(scene, land) {
     stock('Beacon',piles.map(([x,y])=>[x,-3.83,-y]));
     // A short soft shadow at the foot of every post of a timber bridge, and glints on the water beside it.
     if (road.surface === 'boards') {
-      stock('Blob',rails.map(([x,y,turn]) => [x-Math.sin(turn)*.42,.812,-(y+Math.cos(turn)*.42)]));
+      stock('Blob',rails.map(([x,y,turn]) => [x-Math.sin(turn)*.55,.835,-(y+Math.cos(turn)*.55)]));
       stock('Glint',glintsOf(land,road).map(([x,y,h]) => [x,.12,-y,1,h*6.283]));
     }
   }

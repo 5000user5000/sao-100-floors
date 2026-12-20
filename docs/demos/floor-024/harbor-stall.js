@@ -12,25 +12,37 @@ export function dressStall(T, scene) {
   group.name = 'harbor-stall-dress';
   const wood = new T.MeshStandardMaterial({color:0x6b4a2c,roughness:.85});
   const fish = new T.MeshStandardMaterial({roughness:.3,metalness:.2,emissive:0x2a2a28});
-  const tray = new T.BoxGeometry(.56,.07,.38);
-  const body = new T.SphereGeometry(1,8,5);
-  const catchMesh = new T.InstancedMesh(body,fish,trays.length*4);
-  const at = new T.Object3D(), tint = new T.Color();
-  trays.forEach(([x,colour],i) => {
-    const box = new T.Mesh(tray,wood);
-    box.position.set(x,counter.y+.03,counter.z);
-    box.castShadow = box.receiveShadow = true;
-    group.add(box);
+  const at = new T.Object3D();
+  // Each tray is a shallow wooden box on a low block, raised on a block above the counter's lip and tipped 30 degrees towards the front so the catch faces the quay,
+  // with a pale bed of ice that sets the fish off from the counter.
+  const tray = new T.BoxGeometry(.56,.05,.38), rim = new T.BoxGeometry(.56,.07,.03), side = new T.BoxGeometry(.03,.07,.38);
+  const bed = new T.MeshStandardMaterial({color:0xdfeaf0,roughness:.4,emissive:0x1c2226});
+  const body = new T.SphereGeometry(1,8,5), stand = new T.BoxGeometry(.5,.2,.14);
+  trays.forEach(([x,colour]) => {
+    const holder = new T.Group();
+    holder.position.set(x,counter.y+.13,counter.z+.02);
+    holder.rotation.x = .55;
+    const base = new T.Mesh(tray,wood);
+    base.castShadow = base.receiveShadow = true;
+    const ice = new T.Mesh(new T.PlaneGeometry(.5,.32).rotateX(-Math.PI/2),bed);
+    ice.position.y = .027;
+    holder.add(base,ice);
+    for (const z of [-.175,.175]) { const r = new T.Mesh(rim,wood); r.position.set(0,.035,z); holder.add(r); }
+    for (const sx of [-.265,.265]) { const r = new T.Mesh(side,wood); r.position.set(sx,.035,0); holder.add(r); }
     for (let k=0;k<4;k++) {
-      at.position.set(x-.15+k*.1,counter.y+.075,counter.z+(k%2 ? .05 : -.05));
-      at.rotation.set(0,.5+k*.35,0);
-      at.scale.set(.17,.034,.052);
-      at.updateMatrix();
-      catchMesh.setMatrixAt(i*4+k,at.matrix);
-      catchMesh.setColorAt(i*4+k,tint.set(colour).offsetHSL(0,0,(k%2)*.06));
+      const one = new T.Mesh(body,fish.clone());
+      one.material.color.set(colour).offsetHSL(0,0,(k%2)*.06);
+      one.position.set(-.15+k*.1,.05,k%2 ? .05 : -.05);
+      one.rotation.y = .5+k*.35;
+      one.scale.set(.17,.034,.052);
+      holder.add(one);
     }
+    group.add(holder);
+    // The back of the tray rests on a block.
+    const block = new T.Mesh(stand,wood);
+    block.position.set(x,counter.y+.1,counter.z-.12);
+    group.add(block);
   });
-  group.add(catchMesh);
   // The counter catches the morning light under the awning (an additive strip; no light of its own).
   const pool = new T.Mesh(new T.PlaneGeometry(counter.width,.5).rotateX(-Math.PI/2),new T.ShaderMaterial({transparent:true,depthWrite:false,
     blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,
