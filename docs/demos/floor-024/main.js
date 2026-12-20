@@ -37,9 +37,22 @@ import { lookAtHero } from './see-through.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { lightPeople, setPeopleLight } from './people-light.js';
 import { fitCamera } from './camera-clip.js';
+import { createHeroes } from './heroes.js';
+import { loadNpc, loadProps } from './npcs.js';
+import { makeClerk } from './clerk.js';
+import { createFolk } from './folk.js';
+import { placeGearShops } from './gear-shops.js';
+import { placeFigures } from './figures.js';
+import { limitTextures } from './texture-budget.js';
+import { placeWinter } from './winter-scene.js';
+import { placeXmas } from './xmas.js';
+import { seasonOf, mast as winterMast } from './winter-data.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 import { AincradClock } from '../../shared/sky/sky-core.js';
 import { AincradSky, loadStarData } from '../../shared/sky/sky-render.js';
+
+// Shrinks the textures of every model but the heroes, the guardian and the town kit as they load (180 MB budget).
+limitTextures();
 
 function block(parent, dimensions, position, color) {
   const mesh = new T.Mesh(new T.BoxGeometry(...dimensions),
@@ -63,31 +76,15 @@ async function place(scene, path, height, x, z, yaw = 0) {
   return model;
 }
 
-async function loadProps() {
-  const { scene } = await getSmartGltfLoader().loadAsync('./props.glb');
-  return (name, parent, position, yaw = 0) => {
-    const source = scene.getObjectByName(name);
-    if (!source) throw Error('道具不存在 ' + name);
-    const copy = source.clone();
-    copy.position.set(...position);
-    copy.rotation.set(0, yaw, 0);
-    parent.add(copy);
-    return copy;
-  };
-}
-
-// A plain stand-in for the walker. The characters come with the next change.
-function walker() {
-  const body = new T.Group();
-  const cloth = new T.MeshStandardMaterial({ color: 0x25272e });
-  const skin = new T.MeshStandardMaterial({ color: 0xe6c3a3 });
-  const torso = new T.Mesh(new T.CapsuleGeometry(.26, .75, 4, 10), cloth);
-  torso.position.y = .98;
-  const head = new T.Mesh(new T.SphereGeometry(.2, 14, 10), skin);
-  head.position.y = 1.72;
-  body.add(torso, head);
-  return body;
-}
+// Where the two workshops of the plaza quay stand (map metres); `stand` is the keeper's place from the shop's origin.
+// `box` is the solid body for walking and the camera.
+const workshops = {
+  smithy:{model:{at:[-113,34.25],stand:[-1.05,-2.5]},box:{at:[-113,34.5],size:[6,5.1,4.4]}},
+  tailor:{model:{at:[-70,33.75],stand:[1,-.9]},box:{at:[-70,34.2],size:[4.6,4.9,3.6]}}
+};
+const inShop = (x,y) => Object.values(workshops).some(({box:{at,size}}) => Math.abs(x-at[0]) < size[0]/2 && Math.abs(y-at[1]) < size[2]/2);
+// The recorder sits by the map table on the duel isle.
+const recorderSeat = [392.6,702.6];
 
 export async function start() {
   const [world,shapes,cityData] = await Promise.all(['data','shapes','city'].map(async name => {
@@ -131,7 +128,10 @@ export async function start() {
   const clock = new AincradClock();
   const live = readFlags(store,{review,listed:params.get('flag')});
   const charted = mapData(world,shapes,live), [yard] = charted.yards;
-  const city = createCity({...cityData,yard:yard.objects});
+  const city = createCity({...cityData,yard:yard.objects}), stoodOn = city.stand;
+  let xmas = null, winterOpen = () => false;
+  // The workshops, and in the year-end weeks the mast and the fir of the plaza, cannot be walked through.
+  city.stand = (x,y,from,beyond) => inShop(x,y) || winterOpen() && (Math.hypot(x-winterMast.center[0],y-winterMast.center[1]) < winterMast.solid || xmas?.solid(x,y)) ? null : stoodOn(x,y,from,beyond);
   const land = createLand(charted,city,[sunkenTown,reedShore,lockChamber]), zones = createZones(world,charted.places);
   const isle = land.islands.find(i => i.ring), {table:desk,bell} = isle.spots;
   const shores = [...city.islands,...land.decks].map(d => d.polygon);
@@ -141,9 +141,13 @@ export async function start() {
   const player = new T.Group();
   scene.add(player);
   player.position.y = .8;
-  const prop = await loadProps();
-  const avatar = walker();
-  player.add(avatar);
+  const [prop, hero, recorder] = await Promise.all([
+    loadProps(), createHeroes(player,store), loadNpc('./npc_hoen.glb',[recorderSeat[0],.8,-recorderSeat[1]],-1.35)
+  ]);
+  scene.add(recorder.model);
+  // Two thirds of his triangles would go through the shadow pass again; the light of the isle is soft enough without it.
+  recorder.model.traverse(o => { o.castShadow = false; o.userData.flat = true; });
+  const updateFolk = createFolk(scene);
   // Night fill so the walker stays readable between the path lamps.
   const glow = new T.PointLight(0xbcd2ff,0,9,1.4);
   glow.position.set(2.2,2.6,.8);
@@ -170,6 +174,9 @@ export async function start() {
   prop('Stall',scene,[-430,.8,-3.5]);
   prop('Ledger',scene,[-430.05,1.81,-2.86],.08);
   prop('Inkwell',scene,[-429.62,1.81,-2.92]);
+  // The harbour clerk turns the notice board above the stall by its hand line.
+  const notice = block(scene,[1.88,.71,.03],[-429.12,2.45,-3.32],0x254133);
+  const turnBoard = await makeClerk(scene,notice,prop), clerkAt = new T.Vector3(-430,.8,-3);
   const [deskX,deskY] = desk.center;
   prop('Table',scene,[deskX,.8,-deskY],-Math.PI/2);
   prop('Map',scene,[deskX,1.568,-deskY-.1],-Math.PI/2);
@@ -181,6 +188,19 @@ export async function start() {
   prop('Buoy',buoy,[0,0,0]);
   prop('Pennant',buoy,[0,1.68,0],Math.PI/2);
   scene.add(boat);
+  const stand = (x,z) => footing({city,land})(x,z);
+  // The year-end decorations show from 12/20 to 1/6, or always with ?winter=on.
+  winterOpen = () => params.get('winter') === 'on' || (params.get('winter') !== 'off' && seasonOf(new Date()) !== null);
+  const winterScene = await placeWinter(scene,{height:stand,open:winterOpen});
+  winterScene.hang(boat);
+  xmas = placeXmas(scene,{data:city,ground:{surface:city.surface,stand:stoodOn},height:stand,open:winterOpen,hung:() => '',lantern:winterScene.lantern});
+  const gearHouses = await placeGearShops(scene,workshops,{height:stand});
+  for (const {box:{at,size}} of Object.values(workshops)) {
+    const body = block(scene,size,[at[0],size[1]/2+(stoodOn(at[0],at[1]) ?? .8),-at[1]],0);
+    body.visible = false;
+    solids.push(body);
+  }
+  const figures = await placeFigures(scene,{stand,isle,open:winterOpen});
   const ferry = boat.clone();
   scene.add(ferry);
   harbor.canopy(ferry);
@@ -238,6 +258,7 @@ export async function start() {
     'world.interact':() => travel.near() ? toggleMap() : false,
     'move.sprint':e => { sprint = e.phase === 'start'; },
     'ui.map':toggleMap,
+    'party.select':e => { hero.select(e.slot); },
     'travel.to'(e) {
       const refusal = travel.request(e.place);
       if (refusal) { mapNote = refusal; return false; }
@@ -382,7 +403,7 @@ export async function start() {
   let carried = 0;
   let animation;
   follow(0);
-  let elapsed = 0;
+  let elapsed = 0, stride = 0;
   function frame(now) {
     animation = requestAnimationFrame(frame);
     timer.update(now);
@@ -392,6 +413,8 @@ export async function start() {
     slow = sample.slow;
     if (level !== sample.level) { level = sample.level; applyQuality(); }
     elapsed += dt;
+    const speed = paused() ? 0 : Math.hypot(...mover.velocity);
+    stride += speed*dt*2.4;
     sky.update(clock.tick(dt), dt);
     sun.target.position.copy(player.position);
     sky.applyLighting({ sun, hemi, fog: scene.fog });
@@ -450,6 +473,15 @@ export async function start() {
     reed.update(player.position,camera.position,{level,time:elapsed,hours,evening,wind,wet:groundWetness,fog:scene.fog.color,sun,lamp:quayLight});
     map.update([player.position.x,-player.position.z],dt);
     if (elapsed >= mapDue) { mapDue = elapsed+1/15; drawMap(false); }
+    hero.updatePose({speed,time:elapsed,walkPhase:stride,turnBank:0});
+    updateFolk(player.position,hours,dt);
+    recorder.model.visible = Math.hypot(player.position.x-recorderSeat[0],player.position.z+recorderSeat[1]) < 80;
+    if (recorder.model.visible) recorder.update(dt,false);
+    if (level === 'laptop' || player.position.distanceToSquared(clerkAt) < 900) turnBoard(0,dt,player.position.x < -415,false);
+    gearHouses.update(player.position,level,dt,() => false);
+    figures.update(player.position,level,dt);
+    winterScene.update({player:player.position,camera,hours,zone:zone?.id,level,dt,time:elapsed});
+    xmas.update({player:player.position,camera,hours,level,dt,time:elapsed});
     present();
     pipeline.render(scene, camera);
   }
@@ -470,6 +502,7 @@ export async function start() {
     timer.dispose();
     pipeline.dispose();
     sky.dispose();
+    hero.dispose();
     const resources = new Set();
     scene.traverse(object => {
       if (object.isInstancedMesh) resources.add(object);
@@ -484,6 +517,6 @@ export async function start() {
     renderer.dispose();
   });
   ready = true;
-  notes = failures.map(f => '模型載入失敗｜' + f.reason.message).join('\n');
+  notes = [hero.message,...failures.map(f => '模型載入失敗｜' + f.reason.message)].filter(Boolean).join('\n');
   frame(performance.now());
 }

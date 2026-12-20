@@ -22,8 +22,8 @@ status: integration_guide
 |---|---|---|---|
 |S01|登入、重入、玩家 ID|可用|docs/shared/link-start-login.js#launchLinkStartLogin|
 |S02|選單、HUD、偏好|可用|docs/shared/aincrad-ui/menu.js#createMenu,settingsPanel,syncSettings,paintVolume,symbol,quality docs/shared/aincrad-ui/menu.css docs/demos/floor-001/interface.css docs/shared/aincrad-hud/README.md docs/shared/aincrad-hud/hud.js#createTouchHud docs/shared/aincrad-hud/hud.css docs/shared/aincrad-hud/layout-prefs.js#loadPrefs,savePrefs,resetPrefs|
-|S03|玩家或 NPC 外觀與動畫|可用|systems/characters/README.md docs/shared/models/manifest.json assets/models/manifest.yaml docs/shared/avatar/README.md docs/shared/avatar/kirito-rig.js#loadKiritoAvatar docs/shared/avatar/kirito-anims.glb docs/shared/avatar/acal-compat.js#resolveClipAlias,visualChoice,createClipCueClock,outfitChoice docs/shared/avatar/catalog.json docs/shared/avatar/catalog.mjs#resolveMotion,selectMotion docs/shared/avatar/clip-data.mjs#CLIP_CATALOG,ONE_SHOT_CLIPS,BARE_HAND_CLIPS docs/shared/avatar/timeline.mjs#timingFor,cueClock docs/shared/avatar/pose-fallback.js#applyFallbackPose docs/shared/avatar/weapon-profiles.js#getWeaponPreset,ensureAvatarSockets docs/shared/models/rig-loader.js#loadModelFromUrl,autoRigFromUrl,getSmartGltfLoader,SAO_RIG_SPEC,buildAutoSkinnedHumanoid,enhanceNativePbrMaterial docs/demos/floor-001/town-player.js#loadTownPlayer docs/demos/floor-001/glb-rig-loader.js#loadSmartGlb,getSmartGltfLoader|
-|S04|戶外、天空與時鐘|現行+原型|docs/shared/sky/README.md docs/shared/sky/API.md docs/shared/sky/sky-core.js#AincradClock,validatePreset,jstToMs,getStarCatalog,starInfo docs/shared/sky/sky-render.js#AincradSky,loadPreset,loadStarData,loadSkyData,detectQuality docs/shared/sky/presets/index.json docs/shared/sky/sky-preset.schema.json docs/shared/sky/data/bsc5.bin docs/shared/sky/data/eclipses.json docs/shared/sky/data/dome-heights.json|
+|S03|玩家或 NPC 外觀與動畫|可用|systems/characters/README.md docs/shared/models/manifest.json assets/models/manifest.yaml docs/shared/avatar/README.md docs/shared/avatar/kirito-rig.js#loadKiritoAvatar docs/shared/avatar/kirito-anims.glb docs/shared/avatar/acal-compat.js#resolveClipAlias,visualChoice,createClipCueClock,outfitChoice docs/shared/avatar/library.html docs/shared/avatar/library.css docs/shared/avatar/library.mjs docs/shared/avatar/library-data.mjs#entries,search,packet docs/shared/avatar/viewer.mjs#mount docs/shared/avatar/catalog.json docs/shared/avatar/catalog.mjs#resolveMotion,selectMotion docs/shared/avatar/clip-data.mjs#CLIP_CATALOG,ONE_SHOT_CLIPS,BARE_HAND_CLIPS docs/shared/avatar/timeline.mjs#timingFor,cueClock docs/shared/avatar/pose-fallback.js#applyFallbackPose docs/shared/avatar/weapon-profiles.js#getWeaponPreset,ensureAvatarSockets docs/shared/models/rig-loader.js#loadModelFromUrl,autoRigFromUrl,getSmartGltfLoader,SAO_RIG_SPEC,buildAutoSkinnedHumanoid,enhanceNativePbrMaterial docs/demos/floor-001/town-player.js#loadTownPlayer docs/demos/floor-001/glb-rig-loader.js#loadSmartGlb,getSmartGltfLoader|
+|S04|戶外、天空、時鐘與近景天氣|現行+原型+可用|docs/shared/sky/README.md docs/shared/sky/API.md docs/shared/sky/sky-core.js#AincradClock,validatePreset,jstToMs,getStarCatalog,starInfo docs/shared/sky/sky-render.js#AincradSky,loadPreset,loadStarData,loadSkyData,detectQuality docs/shared/sky/presets/index.json docs/shared/sky/sky-preset.schema.json docs/shared/sky/data/bsc5.bin docs/shared/sky/data/eclipses.json docs/shared/sky/data/dome-heights.json docs/shared/near-weather/README.md docs/shared/near-weather/API.md docs/shared/near-weather/near-weather.mjs#createNearWeather docs/shared/near-weather/sky-source.mjs#createSkySource docs/shared/near-weather/weather-state.mjs#resolveWeather docs/shared/near-weather/near-weather-art.mjs#makeSnowTexture docs/shared/near-weather/near-weather-mobile.mjs#createMobilePrecipitation docs/shared/near-weather/demo-scene.js#createWinterScene|
 |S05|3D 渲染與光影|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/demos/floor-001/aincrad-lighting.js#createAincradCinemaPipeline docs/demos/floor-041/three.module.min.js|
 |S06|啟動、存讀、切換樓層|現行|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md|
 |S07|任何可見 UI 文字|現行|TECH_STACK_AND_ENGINE_MANUAL.md|
@@ -33,9 +33,11 @@ status: integration_guide
 |S11|戰鬥、技能或 Boss|現行|systems/CORE_MECHANICS_SPEC.md systems/combat/README.md systems/skills/README.md systems/bosses/README.md docs/demos/floor-001/palette.js#mountBar,readSlot,highlight docs/demos/floor-001/practice.js#createPractice|
 |S12|美術與模型載入|現行+可用|ART_DIRECTION_BIBLE.md lore/STRATA_BIBLE.md docs/demos/floor-001/env-model-loader.js#loadEnvGlb docs/demos/floor-001/town-assets.js#createTownPBRMaterials|
 |S13|地圖、迷霧、探索進度、快捷傳送資格|可用|docs/shared/exploration/README.md docs/shared/exploration/exploration.js#createExploration|
+|S14|門、寶箱、採集點等可互動物件的提示與觸發|可用|docs/shared/interact/README.md docs/shared/interact/target.js#createInteractTargets|
 |S15|作者手寫任務的進度、日誌與一次性獎勵|可用|docs/shared/quest-log/README.md docs/shared/quest-log/quest-log.js#createQuestLog,defineQuests docs/shared/quest-log/example-floor-024.js#floor024Quests|
 |S16|角色數值、負重、體力、耐久、異常狀態|可用|systems/stats/stats-rules.yaml systems/stats/stats.schema.json systems/stats/README.md rfcs/0010-character-stats-and-stamina.md docs/shared/stats/README.md docs/shared/stats/stats-rules.json docs/shared/stats/stats-core.js#ACTION_IDS,SPEND_ACTIONS,hpMax,strRequired,deriveStats,moveSpeed,actionCost,explainAction,canAct,spend,staminaTick,skillTiming,zeroPolicy,applyWear,repairItem,damageMultFromDurability,armsBlastWear docs/shared/stats/stats-core.d.ts docs/shared/stats/legacy.js#withRules,fromLegacy,LEGACY_PROFILES docs/shared/stats/legacy.d.ts|
 |S17|採集、配方、生活技能熟練度與使用物品|可用|docs/shared/life-skills/README.md docs/shared/life-skills/life-skills.js#createLifeSkills,createGathering,createRecipes,createProficiency,createItemUse,createInventory|
+|S21|第三人稱鏡頭不穿牆、不穿進 Boss|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -93,7 +95,7 @@ status: integration_guide
 ### S03　玩家、NPC 外觀、骨架及動畫
 先讀 `systems/characters/README.md` 和 `shared/models/{README.md,manifest.json}`。核對 `assets/models/manifest.yaml` 的 floors_usable、面數、身高、壓縮與授權。共用或自製外觀均可，保留已有角色。主城可沿用 `F1/town-player.js` 的 `await loadTownPlayer()`，掛 `group`，每幀 `updatePose({speed,time,walkPhase,turnBank})`。驗實際回傳、Run／Idle、Chest、backSocket 與回退身分。
 
-**AVATAR 資源查詢**。模型、服裝、表情、裝備、NPC 與動作先查 [清冊](../../docs/shared/avatar/catalog.json) 的 routes、assets、clips。可執行 `node scripts/avatar/find.mjs 鐵匠`。主線用 `avatar@2/Jump` 這類明確鍵。辨識舊碼用 `resolveMotion`，僅在 `selectMotion` 回傳 clip 時交給 `playAction`。查無版本或相容證據時保留原生表現。核對 [限制與驗法](../../docs/shared/avatar/README.md)，執行 `node scripts/avatar/build.mjs` 及 `node --test docs/shared/avatar/tests/*.test.mjs`。
+**AVATAR 資源查詢**。使用[角色素材庫](../../docs/shared/avatar/library.html)查詢、試播及複製 AI 任務。保留[原實驗室](../../docs/shared/avatar/index.html)。網站與命令列共用搜尋邏輯，預覽未驗證跨角色相容。模型、服裝、表情、裝備、NPC 與動作先查 [清冊](../../docs/shared/avatar/catalog.json) 的 routes、assets、clips。可執行 `node scripts/avatar/find.mjs 鐵匠`。主線用 `avatar@2/Jump` 這類明確鍵。辨識舊碼用 `resolveMotion`，僅在 `selectMotion` 回傳 clip 時交給 `playAction`。查無版本或相容證據時保留原生表現。核對 [限制與驗法](../../docs/shared/avatar/README.md)，執行 `node scripts/avatar/build.mjs` 及 `node --test docs/shared/avatar/tests/*.test.mjs`。
 
 **共用 Avatar v2**。需要共用角色的骨架、持武器與動畫時，先讀 [Avatar 接入說明](../../docs/shared/avatar/README.md)。沿用樓層的 Three.js import map，從 `shared/avatar/kirito-rig.js` 匯入 `loadKiritoAvatar`。呼叫後確認回傳的 `group`，掛入場景並每幀呼叫 `update(dt, {speed, walkPhase, wade, grounded})`。預設主模型與回退模型取自 F001，動畫庫位於 `shared/avatar/kirito-anims.glb`。如需換資產，依說明傳入 `playerUrl`、`animsUrl`、`fallbackUrl`。用現有遊戲入口驗 Idle／Run、裝卸武器、掛點及實際支援的動作，再用 `forceFallback: true` 驗 11 骨回退。離場呼叫 `dispose()` 停止動畫，從場景移除 `group` 並按本層所有權清理資源，重進時確認無殘留。
 
@@ -101,6 +103,8 @@ status: integration_guide
 
 ### S04　天空、塔鐘、氣候
 戶外先讀 `shared/sky/README.md`、`presets/index.json`、本層 `environment.yaml`，函式全表和「從 v0.2 升級到 v0.3」見 `shared/sky/API.md`。可用 v0.3 原型（`SKY_CORE_VERSION` 為 `0.3.0`），採 Three.js WebGL2，其他渲染器先驗相容性。從 `sky-core.js` 取 AincradClock、validatePreset，從 `sky-render.js` 取 loadSkyData、loadPreset、AincradSky。`loadSkyData()` 只呼叫一次，載入 `data/` 的星表、日月蝕表和各層天幕高度；只用 v0.2 的 loadStarData 也能跑，但沒有日月蝕，天幕一律當 380 m。validatePreset 回傳錯誤陣列，選實存預設並核對樓層，缺預設不可猜 URL。先加燈光、設好 `renderer.shadowMap.enabled`，再 `new AincradSky({renderer,scene,camera,preset})`；有載入畫面的，收掉前 `await sky.precompile()`。每幀 `sky.update(clock.tick(dt),dt)`（dt 秒），再 `sky.applyLighting({sun,hemi,fog,scene})`（傳 scene 才有環境光照），卸載 dispose。閃爍、夜視等玩家設定接 S02 選單；`reduceFlicker` 預設跟著系統和共用選單的「減少動態效果」。統一 JST、35°N，核對[紅玉星決議](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7774665990)。自訂天幕、色調、遮蔽和天氣。驗同刻跨層、外緣接縫與玩法時間；共用天空本身改動時跑 `node scripts/test_sky_core.mjs` 和 `python scripts/sky_regress.py`。室內可說明無可見天空，仍查時鐘。勿把未發布的參數當已支援。
+
+**鏡頭前天氣**　需要近景雪花、雨絲或薄霧時，可採用 [接入說明](../../docs/shared/near-weather/README.md)。使用場景的同一份 Three.js，呼叫 `createNearWeather({scene,camera,renderer})`。可手動設定，或傳入 `source: createSkySource(sky)` 疊加在共用天空的既有天氣上。每幀先更新天空和相機，再呼叫 `nearWeather.update(dt)`，卸載時呼叫 `nearWeather.dispose()`。執行 `node --test docs/shared/near-weather/tests/*.test.mjs`，另在瀏覽器核對急轉及瞬移、第一／第三人稱、減少動態效果、畫質與強度為 0 時的畫面。
 
 ### S05　光影、渲染及畫質
 先讀技術手冊 §0、§2、§4、§9。對齊 Three.js、addons、import map 與 WebGL／WebGPU，避免重複實例。例：手冊 §0 談 r187，本基準 F001 的 index.html 用 0.170.0。先查當地版本與實際支援，不要順手升級。可用 `F1/aincrad-lighting.js`。此版 `createAincradCinemaPipeline(renderer,camera)` 捕捉 camera，非 WebGL2 會回傳 null，先檢查再逐幀 `pipeline.render(scene)`，換鏡先查是否須重建，卸載 `dispose()`。CONTRIBUTING 示例另傳 camera，現行實作不靠第二參數換鏡。禁止空參數、吞錯或以備援冒充成功。驗陰影、曝光、尺寸變更、高低畫質、Console/WebGL。DPR 上限桌面 1.55、行動 1.25。UI 的 auto/detail/smooth 對應實際品質由樓層明訂。
@@ -148,6 +152,9 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S13　探索紀錄
 有地圖、迷霧、購圖或快捷傳送時查 `shared/exploration/README.md`。依 [#415](https://github.com/waterdolphinkiller/sao-100-floors/issues/415) 製作的第一版，可選用，不含畫面。`createExploration({storage,readOnly})` 回傳紀錄器，以樓層加區域 ID 分開記 visited（親自到訪）、walked（走過的道路）、charted（看過地圖）。首次進層呼叫 `enterFloor(floor,hub)`，進區 `visit`、走路 `walk`、購圖 `chart`，地圖用 `level`、`known` 自行繪製，快捷傳送只看 `canTravel`。預設鍵 `aincrad-exploration.v1`，每筆紀錄分鍵新增，跨分頁寫入不互相覆蓋；購圖後以 `flush()` 確認保存，`unsaved` 表示尚未保存的筆數；毀損或未知版本回報 `unusable` 並保留原值。#386 定案前不寫入共用存檔。區域 ID 建議沿用 `sub_zones`。驗首次只亮主城、買鄰區地圖後重整兩區保留、迷宮深處隱藏、換層同名區域不連動、買圖區不可快捷傳送，執行 `node --test docs/shared/exploration/tests/*.test.mjs`。已有自製探索紀錄的樓層可沿用，不強制遷移。
 
+### S14　互動目標選取
+場景有兩個以上可互動物件時查 `shared/interact/README.md`。依 [#416](https://github.com/waterdolphinkiller/sao-100-floors/issues/416)「目標選取與提示」製作的第一版，可選用，不含畫面。`createInteractTargets({margin,range,blocked})` 每幀 `update(candidates)` 從物件的距離、可用條件、提示中選出唯一目標，回傳 `{id,prompt}` 給提示文字與 `hud.registerInteract`。目前目標仍可用時，另一個需近 `margin`（預設 0.5 m）才切換。把 `dispatch` 接到 S08 adapter 的 `world.interact`，`getInteractTarget` 傳給 `bindKeyboard`，鍵盤與觸控走同一動作。目標不符、已用過、`blocked()` 為真時回 rejected，每次 update 之間最多執行一次 `use()`。發獎、存檔與動畫留在樓層。驗並排物件提示與執行一致、站在中間不跳動、連按只發一次、輸入 ID 時不觸發，執行 `node --test docs/shared/interact/tests/*.test.mjs`。
+
 ### S15　任務日誌
 有作者手寫任務、委託或任務獎勵時查 `shared/quest-log/README.md`。依 [#414](https://github.com/waterdolphinkiller/sao-100-floors/issues/414) 製作的第一版，可選用，不含畫面，與 #405 的生成任務分開。`defineQuests(list)` 以樓層加任務 ID 定義步驟、前置與獎勵，`createQuestLog({quests,flags,storage,readOnly})` 記錄進度。樓層判定完成時呼叫 `advance`，只接受下一步；`claim` 先寫入已領再回傳獎勵，寫入失敗不給。旗標由樓層的 `flags()` 讀取，讀不到時不前進，並由 `unknownFlags` 列出待確認欄位。預設鍵 `aincrad-quest-log.v1`，寫前讀最新合併，毀損保留原值。#386 定案前不寫入共用存檔。驗不能跳步、重開續做、重進不重複領獎、同名任務跨層不衝突，執行 `node --test docs/shared/quest-log/tests/*.test.mjs`。
 
@@ -158,9 +165,6 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 常數只改 `systems/stats/stats-rules.yaml`，再執行 `python scripts/build_stats_rules.py` 產生 `docs/shared/stats/stats-rules.json`。樓層讀 JSON，import `docs/shared/stats/stats-core.js` 的具名匯出（純 ES module，不碰 DOM、Three.js，沒有全域狀態，不需要初始化或清理）。舊 demo 可用 `legacy.js` 的 `fromLegacy(rules, profile)` 保留原本的 HP、體力或耐久數字，再逐項換成共用規則。沒有自由配點：`deriveStats()` 只收等級，收到 `str`／`agi` 會丟錯。`spend()` 只收一次性動作，疾跑與攀爬交給 `staminaTick()`；HUD 要顯示能不能做、拒絕原因和剩餘 SP 時用 `explainAction()`，與實際扣款同一套判定。破防等有持續時間的狀態由樓層依 `duration_s` 計時，`docs/shared/stats/README.md` 有範例。替代路徑：不接模組時，依 RFC §2 和 YAML 的數字自行實作，並以 `stats.schema.json` 的 `$defs` 核對物品與存檔欄位。
 
 驗證：`python scripts/build_stats_rules.py --check`、`python scripts/test_build_stats_rules.py`、`node --test "docs/shared/stats/tests/*.test.mjs"`；改了型別宣告時另跑 `tsc --noEmit --strict` 編譯 `stats-core.d.ts` 與 `legacy.d.ts`（指令見 `docs/shared/stats/README.md`）；物品 frontmatter 用 `python scripts/validate_item_stats.py`（只發警告）。樓層實測：Lv.1 HP 342、Lv.78 HP 14,500；超載時不能閃避或疾跑；SP 歸零進入力竭，攀爬與疾跑在同一幀停止；破防 1.1 秒內只能說話；探索模式耐久歸零是損壞可修、鐵人模式碎裂。失敗時：`--check` 不同步、`deriveStats()` 丟錯、或數字跟 YAML 不符，先確認 JSON 已重建、沒有傳入舊的配點欄位。
-
-### S17　生活技能
-有採集點、調製配方或可使用的消耗品時查 `shared/life-skills/README.md`。依 [#413](https://github.com/waterdolphinkiller/sao-100-floors/issues/413) 製作的第一版，可選用，不含畫面，互動入口沿用 S08。`createLifeSkills({nodes,recipes,effects,now,hour,onEffect})` 回傳 `gather`、`recipes`、`proficiency`、`use`、`inventory`。採集用 `start`、`cancel`、`complete`，取消不給物品、不加熟練度；`craft` 材料不足整筆拒絕；熟練度按種類分開；`use` 只呼叫一次 `onEffect`，由角色系統（S16）套用效果。存檔由樓層保存 `toJSON()`，`load()` 不重送效果，#386 定案前不寫入共用存檔。驗兩份野果煮一碗果湯、使用只扣一碗、取消不加熟練、讀檔不重複套用，執行 `node --test docs/shared/life-skills/tests/*.test.mjs`。已有自製採集或製作的樓層可沿用，不強制遷移。
 
 ## 3　沿功能查漏，沒有共用程式也要核對資料契約
 
@@ -188,6 +192,13 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 - 體能 #315（共用模組見 S16）、鍵鼠 #297、存檔 #386、終局 #387、Cardinal PR #405（RFC-0007 草案）。決議中已明確的資料保護與焦點要求仍適用；未定案的公式、鍵表、資料欄位和網路協定不自動採用。
 - 新討論 #409 物品索引、#410 物價、#411 商店、#412 製作、#413 生活技能、#414 任務日誌（可用實作見 S15）、#415 探索地圖、#416 互動物件、#417 旅館與店員。依 X02、X04–X06 查現有規範與本層實作，保留可替換接點，不發明跨層套件。
 - 版本更新時比較本文 SHA 與目標 SHA 的 `docs/shared/`、`docs/demos/floor-001/`、`docs/sao-vfx.js`、`systems/`、`rfcs/`、`templates/`、手冊、Gold、貢獻指南、CI 與實際入口。對新增模組補觸發條件、檔案、匯出、狀態、驗法及替代路徑。對破壞性變更列舊新行為、受影響入口、過渡期和回退法，重測後才更新基準。不得把舊證據換上新 SHA。
+
+### S17　生活技能
+有採集點、調製配方或可使用的消耗品時查 `shared/life-skills/README.md`。依 [#413](https://github.com/waterdolphinkiller/sao-100-floors/issues/413) 製作的第一版，可選用，不含畫面，互動入口沿用 S08。`createLifeSkills({nodes,recipes,effects,now,hour,onEffect})` 回傳 `gather`、`recipes`、`proficiency`、`use`、`inventory`。採集用 `start`、`cancel`、`complete`，取消不給物品、不加熟練度；`craft` 材料不足整筆拒絕；熟練度按種類分開；`use` 只呼叫一次 `onEffect`，由角色系統（S16）套用效果。存檔由樓層保存 `toJSON()`，`load()` 不重送效果，#386 定案前不寫入共用存檔。驗兩份野果煮一碗果湯、使用只扣一碗、取消不加熟練、讀檔不重複套用，執行 `node --test docs/shared/life-skills/tests/*.test.mjs`。已有自製採集或製作的樓層可沿用，不強制遷移。
+
+### S21　第三人稱鏡頭碰撞
+
+適用：樓層有第三人稱跟隨鏡頭，且有牆、窄門或大型 Boss。來源：[#486](https://github.com/waterdolphinkiller/sao-100-floors/issues/486)。先讀 `docs/shared/camera/README.md`。用 `createFollowCamera` 傳入軸對齊盒、膠囊體或樓層自己的 `cast(origin,dir,far)`，Boss 用 `addBody` 註冊膠囊體，離場 `removeBody`。每幀 `update(target,yaw,pitch,dt)` 後 `apply(camera,player)`。轉向輸入仍由樓層與 S08 處理。驗貼牆、貼身 Boss、穿過窄門三種情況。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 

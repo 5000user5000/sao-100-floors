@@ -8,7 +8,7 @@ archetype: "裝甲機關造物 / 結陣指揮與聲音信號"
 recommended_raid_size: 36
 weaknesses: ["鈍器破甲（錘、棍、斧的打擊技）", "關節裝甲接縫", "信號鈴（破壞後結陣增援延遲）"]
 last_attack_bonus: "校準刻痕・試作型（Calibration Mark: Prototype）"
-version: "V0.3.0.5"
+version: "V0.3.0.6"
 phase2_formation:
   wave_interval_seconds: 90
   first_wave_arrival_seconds: 30
@@ -61,7 +61,8 @@ human_curator: "SmileBear (@billcheng749)"
 ## 3. 掉落與伏筆
 
 - 裝甲核心（高階破甲素材）、校準刻痕・試作型（Last Attack Bonus）。
-- 戰後施工日誌殘頁揭示：試作收割者的編號是「試作三號」——一號與二號在哪裡，文件沒寫。伏筆指向 75 層。
+- 戰後施工日誌殘頁揭示：試作收割者的編號是「試作三號」——一號與二號在哪裡，文件沒寫。伏筆指向 75 層。日誌內容擊破後 24 小時內免費公開張貼，不販售（`interfaces.md` §6.15）。
+- 擊破後運作（樓梯通行權、記憶凍結、場地轉紀念、出口快照）見 `interfaces.md` §6.15；本 Boss 不重生，擊破是世界事件不是農場開關。
 
 ## 4. 校準記憶：副本不重置（V0.3.0.1）
 
