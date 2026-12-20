@@ -34,7 +34,7 @@ pip install playwright && playwright install chromium   # 或用已安裝的 Edg
 python scripts/demo_acceptance.py path/to/config.json --out acceptance-out --channel msedge
 ```
 
-輸出：每個機位與裝置一張 `名稱-裝置.png`、`report.json`、`report.md`。有超標、頁面錯誤或 HTTP 4xx/5xx 時結束碼為 1，設定檔錯誤為 2。
+輸出：每個機位與裝置一張 `名稱-裝置.png`、`report.json`、`report.md`。有超標、頁面錯誤或 HTTP 4xx/5xx 時結束碼為 1，設定檔錯誤為 2。`/favicon.ico` 的 4xx 預設忽略；其他要忽略的路徑可在設定檔加 `"ignore_http": ["/路徑結尾"]`。
 
 ## 量法說明
 

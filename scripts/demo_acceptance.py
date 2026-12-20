@@ -6,6 +6,7 @@ import argparse
 import functools
 import http.server
 import json
+import math
 import sys
 import threading
 from pathlib import Path
@@ -13,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROBE = ROOT / "docs/shared/acceptance/probe.js"
 METRICS = ("draw_calls", "triangles", "texture_mb", "frame_ms_p95")
+DEFAULT_IGNORE_HTTP = ("/favicon.ico",)
 DEFAULT_DEVICES = {
     "desktop": {"width": 1280, "height": 720, "scale": 1, "touch": False},
     "phone": {"width": 844, "height": 390, "scale": 3, "touch": True},
@@ -21,6 +23,17 @@ DEFAULT_DEVICES = {
 
 class ConfigError(ValueError):
     pass
+
+
+def is_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def positive_int(data, key, default):
+    v = data.get(key, default)
+    if not isinstance(v, int) or isinstance(v, bool) or v <= 0:
+        raise ConfigError(f"{key} must be a positive integer")
+    return v
 
 
 def load_config(data, demo=None):
@@ -35,7 +48,7 @@ def load_config(data, demo=None):
         base = DEFAULT_DEVICES.get(name, DEFAULT_DEVICES["desktop"])
         merged = {**base, **dev}
         for key in ("width", "height"):
-            if not isinstance(merged[key], int) or merged[key] <= 0:
+            if not isinstance(merged[key], int) or isinstance(merged[key], bool) or merged[key] <= 0:
                 raise ConfigError(f"devices.{name}.{key} must be a positive integer")
         devices[name] = merged
     budgets = data.get("budgets") or {}
@@ -59,7 +72,7 @@ def load_config(data, demo=None):
             for key in ("position", "target"):
                 v = cam.get(key)
                 if v is not None and (not isinstance(v, list) or len(v) != 3
-                                      or not all(isinstance(n, (int, float)) for n in v)):
+                                      or not all(is_number(n) for n in v)):
                     raise ConfigError(f"views[{i}].camera.{key} must be three numbers")
         own = view.get("budgets") or {}
         for dev, limits in own.items():
@@ -75,10 +88,24 @@ def load_config(data, demo=None):
         "demo": str(demo).replace("\\", "/"),
         "devices": devices,
         "views": out,
-        "ready_timeout_ms": int(data.get("ready_timeout_ms", 60000)),
-        "settle_ms": int(data.get("settle_ms", 1500)),
-        "sample_ms": int(data.get("sample_ms", 2000)),
+        "ready_timeout_ms": positive_int(data, "ready_timeout_ms", 60000),
+        "settle_ms": positive_int(data, "settle_ms", 1500),
+        "sample_ms": positive_int(data, "sample_ms", 2000),
+        "ignore_http": ignore_list(data.get("ignore_http")),
     }
+
+
+def ignore_list(extra):
+    if extra is None:
+        extra = []
+    if not isinstance(extra, list) or not all(isinstance(x, str) and x for x in extra):
+        raise ConfigError("ignore_http must be a list of URL path suffixes")
+    return list(DEFAULT_IGNORE_HTTP) + extra
+
+
+def http_ignored(url, ignore):
+    path = url.split("?", 1)[0].split("#", 1)[0]
+    return any(path.endswith(s) for s in ignore)
 
 
 def check_limits(limits, where):
@@ -87,7 +114,7 @@ def check_limits(limits, where):
     for key, value in limits.items():
         if key not in METRICS:
             raise ConfigError(f"{where}.{key} is not one of {', '.join(METRICS)}")
-        if not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0:
+        if not is_number(value) or value <= 0:
             raise ConfigError(f"{where}.{key} must be a positive number")
 
 
@@ -148,8 +175,11 @@ def run_device(browser, cfg, base, name, dev, out, errors):
         page = ctx.new_page()
         tag = f"{view['name']}/{name}"
         page.on("pageerror", lambda e, t=tag: errors.append(f"{t}: {e}"))
-        page.on("console", lambda m, t=tag: errors.append(f"{t}: {m.text}") if m.type == "error" else None)
-        page.on("response", lambda r, t=tag: errors.append(f"{t}: HTTP {r.status} {r.url}") if r.status >= 400 else None)
+        # Chromium also logs a console error for a failed resource; skip it when the URL is ignored.
+        page.on("console", lambda m, t=tag: errors.append(f"{t}: {m.text}") if m.type == "error"
+                and not http_ignored((m.location or {}).get("url", ""), cfg["ignore_http"]) else None)
+        page.on("response", lambda r, t=tag: errors.append(f"{t}: HTTP {r.status} {r.url}")
+                if r.status >= 400 and not http_ignored(r.url, cfg["ignore_http"]) else None)
         problems, measured = [], None
         try:
             page.goto(view_url(base, view), wait_until="load")

@@ -60,8 +60,9 @@
         for (const m of [o.material].flat()) {
           if (!m) continue;
           Object.values(m).forEach(add);
-          const u = renderer.properties?.get?.(m)?.uniforms ?? {};
-          for (const x of Object.values(u)) [x?.value].flat().forEach(add);
+          for (const u of [m.uniforms, renderer.properties?.get?.(m)?.uniforms]) {
+            for (const x of Object.values(u ?? {})) [x?.value].flat().forEach(add);
+          }
         }
       });
       if (scene.background?.isTexture) add(scene.background);
