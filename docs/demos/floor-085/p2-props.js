@@ -40,8 +40,9 @@ export async function buildP2Props(scene, lowSpec, trees, terrain) {
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8 + 0.2; cm.push(place(h9.x + Math.cos(a) * 34.2, h9.y + Math.sin(a) * 34.2, hh + 0.8, a)); }
   // 燈花：湖畔節點附近的岸邊（離水 1.5–5 m），避開路面
   const lk = node('lake'), r = rng(8505), fm = [];
-  for (let k = 0; k < 6000 && fm.length < (lowSpec ? 8 : 18); k++) {
-    const a = r() * 6.283, d = 8 + r() * 60, x = lk.x + Math.cos(a) * d, y = lk.y + Math.sin(a) * d, sd = signedDist(x, y, LAKE), gh = heightAt(x, y);
+  for (let k = 0; k < 9000 && fm.length < (lowSpec ? 10 : 26); k++) {
+    const c = k % 2 ? lk : { x: 150, y: 805 }; // R13：一半集中在湖畔夜景鏡頭前的岸線
+    const a = r() * 6.283, d = (k % 2 ? 8 + r() * 60 : 4 + r() * 30), x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d, sd = signedDist(x, y, LAKE), gh = heightAt(x, y);
     if (sd < 2 || sd > 10 || gh < WATER_LEVEL + 0.8 || routeDist(x, y) < 3) continue; // 岸上、離水不遠
     fm.push(place(x, y, gy(x, y) - 0.03, r() * 6.283, 0.8 + r() * 0.5));
   }
@@ -51,7 +52,7 @@ export async function buildP2Props(scene, lowSpec, trees, terrain) {
   const rootAt = (list) => list.map((t) => { const s = t.s * 0.9, v = new T.Vector3(0, 0, -1.16 * s).applyAxisAngle(new T.Vector3(0, 1, 0), t.ry); return place(t.x - v.x, t.y + v.z, t.h + 0.25, t.ry, s); });
   // 壓邊石：廣場圓心 + 23.5 × 段中線方向，+z 朝外，y 0.60；每 5° 一段
   const km = [];
-  for (let i = 0; i < 72; i++) { const a = (i + 0.5) * (Math.PI / 36), dx = Math.cos(a), dy = Math.sin(a); km.push(place(dx * 23.5, dy * 23.5, 0.6, yawTo(dx, dy))); }
+  for (let i = 0; i < 72; i++) { const a = (i + 0.5) * (Math.PI / 36), dx = Math.cos(a), dy = Math.sin(a); km.push(place(dx * 23.5, dy * 23.5, 0.65, yawTo(dx, dy))); }
   // 藤籃：兩個攤位（dress.js stalls）櫃台。攤位網格為單件本地幾何；在本地中心往下射線量櫃台高，再加攤位底高
   const bm = [], ray = new T.Raycaster(); let st = null;
   scene.traverse((o) => { if (o.name === 'prop:stall:main') st = o; });
@@ -62,15 +63,21 @@ export async function buildP2Props(scene, lowSpec, trees, terrain) {
   }
   // 斷枝：豐饒林道路緣，斷口（+x）朝路
   const b3 = node('bounty'), rb = rng(3303), brm = [];
-  const near = ROUTE.filter((p) => Math.hypot(p.x - b3.x, p.y - b3.y) < 60);
-  for (let i = 0; i < (lowSpec ? 3 : 6) && near.length; i++) {
-    const p = near[(rb() * near.length) | 0], q = near[Math.min(near.length - 1, near.indexOf(p) + 1)], tx = q.x - p.x || 1, ty = q.y - p.y, L = Math.hypot(tx, ty), side = rb() < 0.5 ? -1 : 1;
+  // R13：除節點周邊外，再撒在林道固定鏡頭（-401, 485）前後 20 m 的路緣
+  const near = ROUTE.filter((p) => Math.hypot(p.x - b3.x, p.y - b3.y) < 60), cam = ROUTE.filter((p) => Math.hypot(p.x + 401, p.y - 485) < 20);
+  for (let i = 0; i < (lowSpec ? 5 : 10) && near.length; i++) {
+    const pool = i % 2 && cam.length > 1 ? cam : near;
+    const p = pool[(rb() * pool.length) | 0], q = pool[Math.min(pool.length - 1, pool.indexOf(p) + 1)], tx = q.x - p.x || 1, ty = q.y - p.y, L = Math.hypot(tx, ty), side = rb() < 0.5 ? -1 : 1;
     const nx = (-ty / L) * side, ny = (tx / L) * side, x = p.x + nx * (3.4 + rb()), y = p.y + ny * (3.4 + rb());
     brm.push(place(x, y, gy(x, y) - 0.02, Math.atan2(-ny, -nx), 0.9 + rb() * 0.3));
   }
+  // R13：林道固定鏡頭前景兩根（以 pick.py 量到的路緣點，斷口朝路）
+  for (const [x, y, ry] of [[-407.5, 487.6, 0.4], [-404.6, 484.1, 2.6]]) brm.push(place(x, y, gy(x, y) - 0.02, ry, 1.1));
+  // 板根樹皮在日光下偏橘紅：壓暗、降彩度，跟松樹幹同色調
+  root.forEach((p) => { if (p.mat.color && !p.mat.userData.r13) { p.mat.userData.r13 = 1; p.mat.color.multiplyScalar(0.5).offsetHSL(0, -0.3, 0); } });
   return {
     hall: instance(scene, collar, cm, 'collar'), lake: instance(scene, flower, fm, 'lampflower'),
-    passage: instance(scene, root, rootAt(pick(node('passage'), lowSpec ? 3 : 6)), 'root'), shroud: instance(scene, root, rootAt(pick(node('shroud'), lowSpec ? 3 : 6)), 'root'),
+    passage: instance(scene, root, rootAt([...new Set([...pick(node('passage'), lowSpec ? 3 : 6), ...pick({ x: 100, y: 1040 }, lowSpec ? 3 : 6)])]), 'root'), shroud: instance(scene, root, rootAt(pick(node('shroud'), lowSpec ? 3 : 6)), 'root'),
     plaza: [...instance(scene, curb, km, 'curb'), ...instance(scene, basket, bm, 'basket')], bounty: instance(scene, branch, brm, 'branch'),
   };
 }
