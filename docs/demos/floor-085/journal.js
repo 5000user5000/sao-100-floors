@@ -1,5 +1,11 @@
 // 任務日誌面板：列出主線與已接支線（進行中在前、完成在後），每步標示完成與目前步驟。
+import { itemIcon } from './drops.js';
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+export function bagHTML(items, icon = () => '') {
+  if (!items.length) return '<h3>背包</h3><p class="rw">還沒有拾取任何物品。</p>';
+  return '<h3>背包</h3><ul class="bag">' + items.map((it) => `<li data-item="${esc(it.id)}" data-rarity="${it.rarity}" title="${esc(it.desc)}"><img alt="" src="${icon(it.id)}"><span>${esc(it.name)}</span><b>×${it.n}</b></li>`).join('') + '</ul>';
+}
 
 export function journalHTML(list) {
   const sorted = [...list.filter((q) => q.state !== 'done'), ...list.filter((q) => q.state === 'done')];
@@ -11,15 +17,15 @@ export function journalHTML(list) {
 }
 
 export class Journal {
-  constructor(quest, sfx) {
-    this.quest = quest; this.sfx = sfx;
+  constructor(quest, sfx, bag = null) {
+    this.quest = quest; this.sfx = sfx; this.bag = bag;
     this.el = document.getElementById('journal'); this.list = document.getElementById('jlist'); this.btn = document.getElementById('journalbtn');
     this.btn.addEventListener('click', () => this.toggle());
     document.getElementById('closejournal').addEventListener('click', () => this.toggle(false));
   }
   get open() { return this.el.classList.contains('on'); }
   toggle(on = !this.open) {
-    if (on) this.list.innerHTML = journalHTML(this.quest.journal());
+    if (on) this.list.innerHTML = journalHTML(this.quest.journal()) + (this.bag ? bagHTML(this.bag.list(), itemIcon) : '');
     this.el.classList.toggle('on', on); this.btn.setAttribute('aria-pressed', String(on));
     this.sfx?.play('click');
   }

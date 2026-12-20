@@ -13,6 +13,8 @@ import { loadModels, placeBuildings, Foes, Boss } from './models.js';
 import { Quest } from './quest.js';
 import { Sfx, stepSurface } from './sfx.js';
 import { Journal } from './journal.js';
+import { createBag, rollDrops, ITEMS } from './drops.js';
+import { Loot } from './loot.js';
 import { Fight } from './fight.js';
 import { Story } from './story.js';
 import { Music, zoneTrack } from './audio.js';
@@ -192,7 +194,11 @@ const story = new Story({ scene, quest, hud, collider, state, lowSpec, onTravel:
 await story.loadNpcs();
 const sfx = new Sfx(music);
 fight.sfx = sfx; story.sfx = sfx;
-const journal = new Journal(quest, sfx);
+const bag = createBag(window.localStorage);
+const loot = new Loot(scene, { bag, sfx, hud, heightAt });
+fight.onDrop = (kind, x, y) => loot.drop(rollDrops(kind), x, y);
+fight.onBossDrop = () => { const l = rollDrops('boss'); for (const d of l) bag.add(d.item, d.n); if (l.length) sfx.play('pickup'); return l.map((d) => ({ ...d, name: ITEMS[d.item].name })); };
+const journal = new Journal(quest, sfx, bag);
 let stepPhase = 0;
 
 function travel(n) {
@@ -330,6 +336,7 @@ function frame() {
   }
   fight.update(dt, t);
   story.update(dt, t);
+  loot.update(dt, t, state.x, state.y);
   const gh = heightAt(state.x, state.y);
   const ph = Math.max(gh, WATER_LEVEL - 0.6);
   player.position.set(state.x, ph + (mag > 0.08 ? Math.abs(Math.sin(t * 10)) * 0.06 : 0), -state.y);
@@ -435,7 +442,7 @@ loadEl.remove();
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  collider, foes, boss, blds, fight, story, quest, music, sfx, journal,
+  collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot,
   blocked: (x, y) => collider.blocked(x, y, 0.4),
   post, perf: () => ({ ...stats(), geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, foes: foes.list.length, buildings: blds.placed.length, colliders: collider.count, buildMs: Math.round(buildMs) }),
   ready: true,

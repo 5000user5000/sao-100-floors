@@ -183,10 +183,19 @@ def main():
           return { free, blocked, kind: foe.kind };
         })()""")
         assert cam["blocked"] < cam["free"] - 1.5, f"camera did not pull in for foe {cam}"
+        # 掉落：擊倒魔物後地上出現掉落物，走近自動拾取、播拾取音效，日誌背包列出並有圖示
+        lt = page.evaluate("""(async () => { const f = __f085, raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const foe = f.foes.list.find((q) => q.st !== 'dead'); const orig = Math.random; Math.random = () => 0.01;
+          const before = f.sfx.count; f.place(foe.x + 6, foe.y, 0); await raf(); f.fight.killFoe(foe); Math.random = orig;
+          const onGround = f.loot.items.length, vis = f.loot.mesh.visible; await new Promise((r) => setTimeout(r, 700));
+          for (const it of [...f.loot.items]) { f.place(it.x, it.y, 0); await raf(); }
+          return { onGround, vis, left: f.loot.items.length, bag: f.bag.list().length, sfx: f.sfx.count - before, kind: foe.kind }; })()""")
+        assert lt["onGround"] >= 3 and lt["vis"] and lt["left"] == 0 and lt["bag"] >= 3 and lt["sfx"] >= 3, f"loot {lt}"
         # 任務日誌：O 開啟，列出主線與已接支線
         page.keyboard.press("KeyO"); page.wait_for_timeout(200)
         assert page.locator("#journal.on").count() == 1, "journal did not open"
         assert page.locator('#journal section[data-quest="main"]').count() == 1, "main quest missing from journal"
+        assert page.locator('#journal ul.bag li img').count() >= 3, "bag icons missing from journal"
         if out:
             page.screenshot(path=str(out / "25-journal.png"))
         page.keyboard.press("KeyO"); page.wait_for_timeout(100)

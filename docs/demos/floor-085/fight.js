@@ -156,6 +156,7 @@ export class Fight {
     this.ringFor(f, false);
     this.foes.play(f, 'Death', 0.1);
     this.hud.flash(`擊倒 ${FOE_STATS[f.kind].name}　EXP +${FOE_STATS[f.kind].exp}`);
+    this.onDrop?.(f.kind, f.x, f.y);
   }
   ringFor(f, on) {
     let r = this.foeRings.find((q) => q.used === f);
@@ -351,8 +352,9 @@ export class Fight {
     const first = this.quest.bossDefeated();
     this.onBossDefeated?.(first);
     const exp = 12850 + this.exp;
+    const got = first ? (this.onBossDrop?.() || []) : [];
     $('result-body').innerHTML = `<p>獲得經驗值　<b>${exp.toLocaleString()}</b></p><p>獲得 Col　<b>8,500</b></p>
-      <p>掉落（暫定）：三頭漩渦之鱗 ×3、清流結晶 ×1</p><p>Last Attack Bonus：待定</p>
+      <p>掉落：${got.length ? got.map((d) => `${d.name} ×${d.n}`).join('、') : '（已領取）'}</p><p>Last Attack Bonus：待定</p>
       <p class="sub">彈開 ${this.parries} 次・擊倒野外魔物 ${this.kills} 隻。上行出口已開放（圓廳北側）。</p>`;
     this.el.result.classList.add('on');
   }
