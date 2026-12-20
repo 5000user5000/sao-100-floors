@@ -125,7 +125,10 @@ diffuseColor.rgb *= mix(1.0, mix(0.52, 1.25, smoothstep(0.1, 0.5, ck)), bkt);
   float mzz = 1.0 - smoothstep(90.0, 140.0, distance(q, vec2(-240.0, -740.0)));
   float ck3 = sin(q.x * 0.27 + sin(q.y * 0.15) * 2.2) * sin(q.y * 0.25 + sin(q.x * 0.17) * 2.0) + 0.4 * sin(q.x * 0.71 + q.y * 0.53);
   float lit = smoothstep(0.0, 0.4, ck3);
-  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.62, 0.66, 0.74), vec3(1.14, 1.06, 0.9), lit), min(1.0, stz * 1.3 + mzz)); }
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.62, 0.66, 0.74), vec3(1.14, 1.06, 0.9), lit), min(1.0, stz * 1.3 + mzz));
+  // R14 maze：疊一層細斑（目標卡樹影較碎），加深暗部
+  float ck4 = ck3 + 0.55 * sin(q.x * 1.3 + q.y * 0.9) * sin(q.y * 1.1 - q.x * 0.7);
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.62, 0.66, 0.76), vec3(1.12, 1.06, 0.94), smoothstep(-0.05, 0.3, ck4)), mzz); }
 // target street R7: eaves side darker/cooler, road centre slightly warm
 { vec2 pp = vec2(q.x, -q.y); vec2 dd = vec2(-200.0, 220.0) / 297.0; float t = dot(pp, dd); float o = abs(pp.x * dd.y - pp.y * dd.x);
   float zt = smoothstep(14.0, 24.0, t) * (1.0 - smoothstep(110.0, 125.0, t));
@@ -408,6 +411,11 @@ float bk = 1.0 - smoothstep(120.0, 200.0, distance(vGW, vec2(-450.0, -490.0)));
 diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.55) * vec3(1.1, 1.0, 0.72), bk);
 float ck = sin(vGW.x * 0.23 + sin(-vGW.y * 0.11) * 2.3) * sin(-vGW.y * 0.21 + sin(vGW.x * 0.13) * 2.1) + 0.35 * sin(vGW.x * 0.61 - vGW.y * 0.47);
 diffuseColor.rgb *= mix(1.0, mix(0.52, 1.25, smoothstep(0.1, 0.5, ck)), bk);
+// R14 maze：草卡跟地表同一組樹影
+{ vec2 q = vGW; float mz = 1.0 - smoothstep(90.0, 140.0, distance(q, vec2(-240.0, -740.0)));
+  float c3 = sin(q.x * 0.27 + sin(q.y * 0.15) * 2.2) * sin(q.y * 0.25 + sin(q.x * 0.17) * 2.0) + 0.4 * sin(q.x * 0.71 + q.y * 0.53);
+  float c4 = c3 + 0.55 * sin(q.x * 1.3 + q.y * 0.9) * sin(q.y * 1.1 - q.x * 0.7);
+  diffuseColor.rgb *= mix(1.0, mix(0.5, 1.15, smoothstep(0.0, 0.4, c3)) * mix(0.8, 1.05, smoothstep(-0.05, 0.3, c4)), mz); }
 // R11 shroud: 霧林草卡降彩度、壓暗偏冷，跟地面斑光同步
 { float sw = 1.0 - smoothstep(100.0, 160.0, distance(vGW, vec2(-200.0, -230.0)));
   float ck2 = sin(vGW.x * 0.31 + sin(vGW.y * 0.21) * 2.1) * sin(vGW.y * 0.29 + sin(vGW.x * 0.17) * 2.4) + 0.35 * sin(vGW.x * 0.83 - vGW.y * 0.67);

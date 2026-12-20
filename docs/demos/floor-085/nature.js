@@ -151,7 +151,15 @@ export function buildRoute(ground, lowSpec) {
   vec2 q = vec2(vMapUv.x, -vMapUv.y) * 5.0;
   float bkt = 1.0 - smoothstep(120.0, 200.0, distance(q, vec2(-450.0, -490.0)));
   float ck = sin(q.x * 0.23 + sin(q.y * 0.11) * 2.3) * sin(q.y * 0.21 + sin(q.x * 0.13) * 2.1) + 0.35 * sin(q.x * 0.61 + q.y * 0.47);
-  diffuseColor.rgb *= mix(1.0, mix(0.7, 1.3, smoothstep(0.05, 0.45, ck)), bkt); }`);
+  diffuseColor.rgb *= mix(1.0, mix(0.7, 1.3, smoothstep(0.05, 0.45, ck)), bkt);
+  // R14 迷樹：路面疊上與地表同一組樹影（q 與地表 q 同座標）
+  vec2 m = q; float mzz = 1.0 - smoothstep(90.0, 140.0, distance(m, vec2(-240.0, -740.0)));
+  float c3 = sin(m.x * 0.27 + sin(m.y * 0.15) * 2.2) * sin(m.y * 0.25 + sin(m.x * 0.17) * 2.0) + 0.4 * sin(m.x * 0.71 + m.y * 0.53);
+  float c4 = c3 + 0.55 * sin(m.x * 1.3 + m.y * 0.9) * sin(m.y * 1.1 - m.x * 0.7);
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.5, 0.54, 0.64), vec3(1.15, 1.06, 0.9), smoothstep(0.0, 0.4, c3)) * mix(0.8, 1.05, smoothstep(-0.05, 0.3, c4)), mzz);
+  // R14 城鎮街道：土路也疊街道樹影（廣場外 27–140 m）
+  float stz = (1.0 - smoothstep(110.0, 140.0, length(m))) * smoothstep(26.0, 29.0, length(m));
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.6, 0.64, 0.74), vec3(1.1, 1.04, 0.92), smoothstep(0.0, 0.4, c3)), stz); }`);
     };
     m.name = cave ? 'route-cave' : 'route'; m.receiveShadow = true;
     meshes.push(m);

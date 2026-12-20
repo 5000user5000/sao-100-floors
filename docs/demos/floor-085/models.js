@@ -177,7 +177,7 @@ export class Foes {
         for (const k of ['Attack', 'Hit', 'Death']) if (acts[k]) { acts[k].setLoop(T.LoopOnce); acts[k].clampWhenFinished = false; }
         const f = { kind, g, mixer, acts, cur: null, x, y, hx: x, hy: y, tx: x, ty: y, yaw: r() * 6.28, speed, wait: r() * 3, range: rad === 'trough' ? 0 : 10, trough: rad === 'trough', busy: 0 };
         g.name = `foe_${kind}`;
-        g.add(blobShadow(kind === 'treefolk' ? 5.5 : kind === 'crab' ? 3 : 3.6)); // 核心深、外圈淡：腳下接觸影＋身後草色壓暗
+        g.add(blobShadow(kind === 'treefolk' ? 5.5 : kind === 'crab' ? 3 : 5.2)); if (kind === 'mushroom') { const b2 = blobShadow(8.5); b2.material = b2.material.clone(); b2.material.opacity = 0.35; b2.position.set(-0.8, 0.2, -1.2); g.add(b2); } // R14 bounty：蘑菇傘下大片軟影（偏向背光側） // 核心深、外圈淡：腳下接觸影＋身後草色壓暗
         scene.add(g);
         this.play(f, 'Idle');
         mixer.update(r() * 2);

@@ -74,10 +74,19 @@ export async function buildP2Props(scene, lowSpec, trees, terrain) {
   // R13：林道固定鏡頭前景兩根（以 pick.py 量到的路緣點，斷口朝路）
   for (const [x, y, ry] of [[-407.5, 487.6, 0.4], [-404.6, 484.1, 2.6]]) brm.push(place(x, y, gy(x, y) - 0.02, ry, 1.1));
   // 板根樹皮在日光下偏橘紅：壓暗、降彩度，跟松樹幹同色調
-  root.forEach((p) => { if (p.mat.color && !p.mat.userData.r13) { p.mat.userData.r13 = 1; p.mat.color.multiplyScalar(0.5).offsetHSL(0, -0.3, 0); } });
+  root.forEach((p) => { if (p.mat.color && !p.mat.userData.r13) { p.mat.userData.r13 = 1; if (/Bark/.test(p.mat.name)) p.mat.color.setRGB(0.42, 0.5, 0.52); else p.mat.color.multiplyScalar(0.6); } }); // R14：冷色乘掉樹皮貼圖的紅
+  // R14 迷樹（目標卡 maze P1）：鏡頭 (-231, 744) 附近的松樹補板根、路緣兩根斷枝
+  const mzBr = [];
+  { const P = ROUTE.filter((p) => Math.hypot(p.x + 231, p.y - 744) < 25);
+    for (let i = 0; i < (lowSpec ? 2 : 4) && P.length > 1; i++) {
+      const k = Math.min(P.length - 2, (rb() * P.length) | 0), p = P[k], q = P[k + 1], L = Math.hypot(q.x - p.x, q.y - p.y) || 1, sd = i % 2 ? 1 : -1;
+      const nx = (-(q.y - p.y) / L) * sd, ny = ((q.x - p.x) / L) * sd, x = p.x + nx * 3.8, y = p.y + ny * 3.8;
+      mzBr.push(place(x, y, gy(x, y) - 0.02, Math.atan2(-ny, -nx), 1.0));
+    } }
   return {
     hall: instance(scene, collar, cm, 'collar'), lake: instance(scene, flower, fm, 'lampflower'),
     passage: instance(scene, root, rootAt([...new Set([...pick(node('passage'), lowSpec ? 3 : 6), ...pick({ x: 100, y: 1040 }, lowSpec ? 3 : 6)])]), 'root'), shroud: instance(scene, root, rootAt(pick(node('shroud'), lowSpec ? 3 : 6)), 'root'),
+    maze: [...instance(scene, root, rootAt(pick({ x: -231, y: 744 }, lowSpec ? 2 : 4)), 'root'), ...instance(scene, branch, mzBr, 'branch')],
     plaza: [...instance(scene, curb, km, 'curb'), ...instance(scene, basket, bm, 'basket')], bounty: instance(scene, branch, brm, 'branch'),
   };
 }
