@@ -6,7 +6,7 @@ import { merge, painted, glowTexture } from './kit.js';
 const W = (x, y) => new T.Vector3(x, heightAt(x, y), -y);
 
 const ZONE_TINT = {
-  nidrat: '#7fb25a', shroud: '#4f7466', bounty: '#86b04a', maze: '#6a8a52', lake: '#6fa86a', passage: '#7aa070', grotto: '#8a8a80', sluice: '#8a8a80', hall: '#8a8a80',
+  nidrat: '#7fb25a', shroud: '#4f7466', bounty: '#9a9c58', maze: '#6a8a52', lake: '#6fa86a', passage: '#7aa070', grotto: '#8a8a80', sluice: '#8a8a80', hall: '#8a8a80',
 };
 
 // 石窟谷道用細網格補丁，避免粗網格把谷底「蓋住」
@@ -50,12 +50,14 @@ function gridMesh(ox, oy, step, nx, ny, keep, hole) {
     if (caveDist(x, y) < 12 && node.n >= 7) rock = 1;
     let sand = ld < 7 ? Math.min(1, (7 - ld) / 6) : 0;
     let flag = 0;
-    let dirt = Math.max(rt < 5 ? 0.9 * (1 - rt / 5) : 0, node.id === 'shroud' ? 0.7 * smooth01(1 - dist / 150) : node.id === 'maze' ? 0.3 : 0);
+    let dirt = Math.max(rt < 5 ? 0.9 * (1 - rt / 5) : 0, node.id === 'shroud' ? 0.95 * smooth01((1 - dist / 170) * 1.6) : node.id === 'maze' ? 0.3 : 0);
     if (node.n >= 8 && dist < (node.id === 'hall' ? 33 : 21)) { flag = 1; rock = 0; }
     const sum = dirt + flag + sand + rock;
     if (sum > 1) { dirt /= sum; flag /= sum; sand /= sum; rock /= sum; }
     const wg = Math.max(0, 1 - dirt - flag - sand - rock);
     c.lerp(new T.Color(1, 1, 1), 1 - wg);
+    // 霧林道：泥地偏深褐、濕
+    if (node.id === 'shroud') c.lerp(new T.Color(0.27, 0.24, 0.25), dirt * 0.95);
     col.push(c.r, c.g, c.b);
     spl.push(dirt, flag, sand, rock);
   }

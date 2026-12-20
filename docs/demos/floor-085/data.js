@@ -99,7 +99,17 @@ export function caveDist(x, y) {
 export const WATER_LEVEL = -1.2;
 
 // 地形高度（公尺）
+// 石窟入口峽谷：路旁 16 公尺內壓到路面高度，讓崖壁而非地形隆起框住路
 export function heightAt(x, y) {
+  const h = rawHeight(x, y), P = NODES[5], G = NODES[6];
+  const dx = G.x - P.x, dy = G.y - P.y, t = ((x - P.x) * dx + (y - P.y) * dy) / (dx * dx + dy * dy);
+  if (t < 0.4 || t > 1.08) return h;
+  const d = segDist(x, y, P, G);
+  if (d > 16) return h;
+  const w = smooth(16, 9, d) * smooth(0.4, 0.55, t), road = rawHeight(P.x + dx * t, P.y + dy * t);
+  return h + (Math.min(h, road + 0.15) - h) * w;
+}
+function rawHeight(x, y) {
   let h = 2.2 * Math.sin(x * 0.011 + 1.3) * Math.cos(y * 0.009) + 1.4 * Math.sin((x + y) * 0.023) + 0.6 * Math.cos(x * 0.05 - y * 0.041);
   // 東北緩升、西南略低
   h += (y - 700) * 0.006;
@@ -124,6 +134,9 @@ export function heightAt(x, y) {
   h = base;
   const cd = caveDist(x, y);
   if (cd < 26) h = h * smooth(8, 26, cd) + caveFloor(x, y) * (1 - smooth(8, 26, cd));
+  // 圓廳：整片地坪壓平到崖壁環外（半徑 44 內），前景不再露出隆起地形
+  const hd = Math.hypot(x - NODES[8].x, y - NODES[8].y);
+  if (hd < 52) h = h * smooth(44, 52, hd) + caveFloor(x, y) * (1 - smooth(44, 52, hd));
   return h * (1 - flat * 0.6) + routeH(x, y) * flat * 0.6;
 }
 

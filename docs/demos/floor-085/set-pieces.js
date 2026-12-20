@@ -3,7 +3,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ROUTE, heightAt, rng, routeDist, nearestNode, caveDist } from './data.js';
 import { Instancer, nearSpot, mergeGeos, worldMaterial, addCameraCut } from './dress.js';
-import { Kit } from './kit.js';
+import { Kit, glowTexture } from './kit.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const yawTo = (fx, fy) => Math.atan2(fx, -fy);
@@ -131,7 +131,18 @@ export function buildHallDress(scene, env, lowSpec, collider) {
     for (let i = 0; i < 24; i++) { x.save(); x.rotate((i / 24) * 6.283); x.translate(0, -300); x.lineWidth = 3; x.beginPath(); x.moveTo(-12, 14); x.lineTo(0, -16); x.lineTo(12, 14); x.moveTo(-8, 2); x.lineTo(8, 2); x.stroke(); x.restore(); }
     for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.283 - Math.PI / 2; x.lineWidth = 4; x.beginPath(); x.moveTo(Math.cos(a) * 150, Math.sin(a) * 150); x.lineTo(Math.cos(a) * 500, Math.sin(a) * 500); x.stroke(); }
   }, false);
-  const ring = new T.Mesh(new T.PlaneGeometry(44, 44).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: glyph, color: '#3fe6ff', transparent: true, opacity: 0.75, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
+  const ring = new T.Mesh(new T.PlaneGeometry(44, 44).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: glyph, color: new T.Color('#3fe6ff').multiplyScalar(2.2), transparent: true, opacity: 0.75, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
+  // 外圈兩階低台（向外下降）與金色嵌環
+  const tk = new Kit();
+  tk.add(new T.CylinderGeometry(33.6, 33.6, 0.5, 72), '#d9d4c8', h9.x, hh + 0.15, -h9.y);
+  tk.add(new T.CylinderGeometry(35.4, 35.4, 0.3, 72), '#b9b4a8', h9.x, hh - 0.05, -h9.y);
+  const tiers = tk.mesh(worldMaterial(env.ground.flagstone, 2.2, '#8a959a', { vertexColors: true }));
+  tiers.name = 'hall-tiers'; tiers.receiveShadow = true;
+  const gk = new Kit();
+  for (const [r0, w] of [[30.2, 0.3], [24.2, 0.2], [17.2, 0.18]]) gk.add(new T.RingGeometry(r0, r0 + w, 96).rotateX(-Math.PI / 2), '#b8923e', h9.x, hh + 0.45, -h9.y);
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; gk.add(new T.PlaneGeometry(0.16, 13).rotateX(-Math.PI / 2).rotateY(-a + Math.PI / 2), '#a88436', h9.x + Math.cos(a) * 23.7, hh + 0.45, -(h9.y + Math.sin(a) * 23.7)); }
+  const inlay = gk.mesh(new T.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: '#fff0b0', emissive: '#1a1204', polygonOffset: true, polygonOffsetFactor: -2 }));
+  inlay.name = 'hall-inlay'; scene.add(tiers, inlay); out.push(tiers, inlay);
   ring.position.set(h9.x, hh + 0.7, -h9.y); ring.name = 'hall-glyph'; ring.renderOrder = 2;
   // 旗幟：深藍底、金邊、水晶紋
   const bt = canvasTex(128, 320, (x, w, h) => {
@@ -148,14 +159,7 @@ export function buildHallDress(scene, env, lowSpec, collider) {
     banners.setMatrixAt(i, m4.compose(new T.Vector3(x, hh + 7.5, -y), q.setFromAxisAngle(up, yawTo(h9.x - x, h9.y - y)), new T.Vector3(1, 1, 1)));
   }
   banners.name = 'hall-banners';
-  // 崖壁：外圈大型岩柱與岩塊（與鏡頭鏤空共用材質）
-  const I = new Instancer(env), r = rng(909);
-  for (let i = 0; i < 30; i++) {
-    const a = (i / 30) * Math.PI * 2, d = 36 + r() * 3, x = h9.x + Math.cos(a) * d, y = h9.y + Math.sin(a) * d;
-    if (routeDist(x, y) < 6) continue;
-    I.add(i % 3 ? 'rock_spire' : 'rock_cluster', x, y, r() * 6.28, i % 3 ? 5.5 + r() * 2.5 : 5 + r() * 2, hh - 0.5);
-  }
-  const cliffs = I.build(scene, null, { tag: 'hall-cliff', mat: { main: addCameraCut(env.mats.main.clone()) } }).meshes;
+  // 崖壁、圓頂與水晶柱改由 cliff.js 的崖壁套件提供
   // 水晶點光（冷綠）兩盞，加上偏藍的頂部補光
   const lights = [];
   for (const a of [0.9, 0.9 + Math.PI]) {
@@ -164,49 +168,29 @@ export function buildHallDress(scene, env, lowSpec, collider) {
   }
   if (lowSpec) lights.length = 0;
   scene.add(floor, ring, banners, ...lights);
-  out.push(floor, ring, banners, ...cliffs);
+  out.push(floor, ring, banners);
   return { meshes: out, ring, lights, center: new T.Vector3(h9.x, hh, -h9.y) };
 }
 
-// ── 石窟入口：兩側崖壁岩柱、石階、細瀑布 ──
-export function buildGrottoDress(scene, env, lowSpec) {
-  const g7 = node('grotto'), pa = node('passage'), I = new Instancer(env), r = rng(1270), out = [];
+// ── 石窟入口：前景蕨叢（環境卡片） ──
+export function buildGrottoFerns(scene, env, lowSpec) {
+  const g7 = node('grotto'), pa = node('passage'), r = rng(1301), pts = [];
   const L = Math.hypot(g7.x - pa.x, g7.y - pa.y), ux = (g7.x - pa.x) / L, uy = (g7.y - pa.y) / L;
-  for (let s = L * 0.55; s < L + 6; s += lowSpec ? 7 : 4.5) for (const sg of [-1, 1]) {
-    const off = 10 + r() * 4, x = pa.x + ux * s - uy * off * sg, y = pa.y + uy * s + ux * off * sg;
-    I.add(r() < 0.6 ? 'rock_spire' : 'rock_cluster', x, y, r() * 6.28, 3.5 + r() * 3, heightAt(x, y) - 1);
+  for (let i = 0; i < (lowSpec ? 24 : 70); i++) {
+    const s = L - 45 + r() * 42, sg = r() < 0.5 ? -1 : 1, o = sg * (3.4 + r() * 1.6);
+    pts.push([pa.x + ux * s - uy * o, pa.y + uy * s + ux * o, r() < 0.8 ? 'card_fern' : 'card_flowers_white', 1.6 + r() * 1.0]);
   }
-  // 石階：門前 26 公尺內每 1.7 公尺一道橫向路緣
-  for (let s = L - 30; s < L - 4; s += 1.7) for (const o of [-1.05, 1.05]) {
-    const x = pa.x + ux * s - uy * o, y = pa.y + uy * s + ux * o;
-    I.add('curb_straight', x, y, yawTo(ux, uy), 1, heightAt(x, y) - 0.03);
-  }
-  out.push(...I.build(scene, null, { tag: 'grotto-cliff', shadow: !lowSpec }).meshes);
-  // 細瀑布：崖面上的捲動水紋片
-  const wt = canvasTex(64, 256, (x, w, h) => {
-    x.clearRect(0, 0, w, h);
-    for (let i = 0; i < 26; i++) { const px = 4 + Math.random() * (w - 8); const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(225,245,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(px, Math.random() * h * 0.5, 2 + Math.random() * 3, h * 0.6); }
-  });
-  wt.wrapT = T.RepeatWrapping;
-  const gs = [];
-  for (const [s, sg] of [[L - 14, -1], [L - 22, 1], [L - 8, 1]]) {
-    const off = 8.5, x = pa.x + ux * s - uy * off * sg, y = pa.y + uy * s + ux * off * sg, h = heightAt(x, y);
-    const g = new T.PlaneGeometry(1.6, 9).translate(0, 4.5, 0);
-    g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x, h - 0.3, -y), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), yawTo(uy * sg, -ux * sg)), new T.Vector3(1, 1, 1)));
-    gs.push(g.toNonIndexed());
-  }
-  const falls = new T.Mesh(mergeGeos(gs), new T.MeshBasicMaterial({ map: wt, transparent: true, depthWrite: false, side: T.DoubleSide, color: '#e8f8ff' }));
-  falls.name = 'waterfalls'; scene.add(falls); out.push(falls);
-  return { meshes: out, falls };
+  const m = cardPatch(env, pts, env.mats.card); m.name = 'grotto-ferns'; scene.add(m);
+  return [m];
 }
 
 // ── 霧林道：樹根、積水 ──
-export function buildShroudDress(scene, trees) {
+export function buildShroudDress(scene, trees, env, lowSpec) {
   const sh = node('shroud'), k = new Kit(), r = rng(202), out = [];
   const pine = trees.kinds.find((q) => q.near[0]?.name.startsWith('tree_pine'));
   let n = 0;
   for (const t of pine ? pine.arr : []) {
-    if (Math.hypot(t.x - sh.x, t.y - sh.y) > 150 || routeDist(t.x, t.y) > 22 || n++ > 70) continue;
+    if (Math.hypot(t.x - sh.x, t.y - sh.y) > 150 || routeDist(t.x, t.y) > 70 || n++ > (lowSpec ? 60 : 160)) continue;
     for (let i = 0; i < 4; i++) {
       const a = r() * 6.28 + i * 1.57;
       k.add(new T.TorusGeometry(1.4, 0.22, 3, 6, Math.PI * 0.55), '#4a3626', t.x + Math.cos(a) * 0.9, t.h + 0.05, -(t.y + Math.sin(a) * 0.9), 0, -a + Math.PI / 2, Math.PI / 2 - 0.15, t.s);
@@ -215,7 +199,7 @@ export function buildShroudDress(scene, trees) {
   if (k.size) { const roots = k.mesh(new T.MeshLambertMaterial({ vertexColors: true })); roots.name = 'roots'; roots.receiveShadow = true; scene.add(roots); out.push(roots); }
   // 積水：路面上的扁平橢圓，高光反射天光
   const gs = [];
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 40; i++) {
     const p = ROUTE[8 + Math.floor(r() * 12)]; if (!p || Math.hypot(p.x - sh.x, p.y - sh.y) > 140) continue;
     const x = p.x + (r() - 0.5) * 3, y = p.y + (r() - 0.5) * 3, g = new T.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
     g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x, heightAt(x, y) + 0.13, -y), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), r() * 3), new T.Vector3(1 + r() * 1.5, 1, 0.6 + r() * 0.6)));
@@ -225,7 +209,73 @@ export function buildShroudDress(scene, trees) {
     const pud = new T.Mesh(mergeGeos(gs), new T.MeshPhongMaterial({ color: '#2c3a48', shininess: 140, specular: '#c8d8e8', transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -4 }));
     pud.name = 'puddles'; scene.add(pud); out.push(pud);
   }
+  // 藍色風鈴草叢：林地與路旁成簇
+  const pts = [];
+  for (let c = 0; c < (lowSpec ? 30 : 70); c++) {
+    const a = r() * 6.28, d = 10 + r() * 130, cx = sh.x + Math.cos(a) * d, cy = sh.y + Math.sin(a) * d;
+    if (routeDist(cx, cy) < 3) continue;
+    for (let i = 0; i < 6; i++) pts.push([cx + (r() - 0.5) * 3, cy + (r() - 0.5) * 3, 'card_bellflower', 1.9 + r() * 0.8]);
+  }
+  const blue = new T.Mesh(cardPatch(env, pts, env.mats.card).geometry, env.mats.card.clone());
+  blue.material.color.set('#9fc0ff'); blue.material.emissive = new T.Color('#2c5cff'); blue.material.emissiveIntensity = 0.55;
+  blue.name = 'shroud-bluebells'; scene.add(blue); out.push(blue);
+  // 界樁：木樁＋白環＋尖頂，沿路兩側（合併一次繪製）
+  const pk = new Kit();
+  for (let i = 6; i < 22; i += 2) {
+    const a = ROUTE[i], b2 = ROUTE[i + 1]; if (!a || !b2 || Math.hypot(a.x - sh.x, a.y - sh.y) > 150) continue;
+    const L = Math.hypot(b2.x - a.x, b2.y - a.y) || 1, nx = -(b2.y - a.y) / L, ny = (b2.x - a.x) / L;
+    for (const sg of [-1, 1]) {
+      const x = a.x + nx * 4.2 * sg, y = a.y + ny * 4.2 * sg, h = heightAt(x, y);
+      pk.add(new T.CylinderGeometry(0.16, 0.2, 2.2, 6), '#5a4330', x, h + 1.1, -y);
+      pk.add(new T.ConeGeometry(0.17, 0.4, 6), '#4a3626', x, h + 2.4, -y);
+      for (const yy of [1.55, 1.75, 1.95]) pk.add(new T.CylinderGeometry(0.175, 0.175, 0.07, 6), '#e8e4da', x, h + yy, -y);
+    }
+  }
+  if (pk.size) { const posts = pk.mesh(new T.MeshLambertMaterial({ vertexColors: true })); posts.name = 'shroud-posts'; scene.add(posts); out.push(posts); }
+  // 霧堤：低矮柔光霧團（一組 Points，一次繪製）
+  const mp = [];
+  for (let i = 0; i < (lowSpec ? 30 : 70); i++) { const a = r() * 6.28, d = 15 + r() * 140, x = sh.x + Math.cos(a) * d, y = sh.y + Math.sin(a) * d; mp.push(new T.Vector3(x, heightAt(x, y) + 1.2 + r() * 1.5, -y)); }
+  const mist = new T.Points(new T.BufferGeometry().setFromPoints(mp), new T.PointsMaterial({ size: 26, map: glowTexture(), color: '#c9d6de', transparent: true, opacity: 0.32, depthWrite: false }));
+  mist.name = 'shroud-mistbanks'; scene.add(mist); out.push(mist);
   return out;
+}
+
+// ── 豐饒林道：落葉（地面小卡片，一次繪製） ──
+// 粗網格地形的實際表面高度（與 nature.js 三角化相同：a-b-d、b-e-d），落葉等貼地小片需貼這個而非 heightAt
+function meshH(terrain, x, y) {
+  const st = terrain.userData.step, [ox, oy] = terrain.userData.origin;
+  const i = Math.floor((x - ox) / st), j = Math.floor((y - oy) / st), u = (x - ox) / st - i, v = (y - oy) / st - j;
+  const H = (a, b) => heightAt(ox + (i + a) * st, oy + (j + b) * st);
+  return u + v <= 1 ? H(0, 0) + (H(1, 0) - H(0, 0)) * u + (H(0, 1) - H(0, 0)) * v
+    : H(1, 1) + (H(0, 1) - H(1, 1)) * (1 - u) + (H(1, 0) - H(1, 1)) * (1 - v);
+}
+export function buildBountyDress(scene, lowSpec, terrain) {
+  // 先前落葉看不見：以 heightAt 擺放，但 14 公尺粗網格的面高於平滑高度，整片落葉埋在地面下
+  const b = node('bounty'), r = rng(303), n = lowSpec ? 900 : 2600;
+  // 每張卡是一小片散落葉（約 14 片），比單片更有覆蓋率
+  const tex = canvasTex(256, 256, (x) => {
+    x.clearRect(0, 0, 256, 256);
+    const cols = ['#d98a2b', '#c4631f', '#e3b23c', '#a8521c', '#b8742a'], rr = rng(11);
+    for (let i = 0; i < 14; i++) {
+      x.save(); x.translate(30 + rr() * 196, 30 + rr() * 196); x.rotate(rr() * 6.28);
+      x.fillStyle = cols[i % cols.length]; x.beginPath(); x.ellipse(0, 0, 16 + rr() * 6, 8 + rr() * 3, 0, 0, 6.29); x.fill();
+      x.strokeStyle = 'rgba(80,40,10,.6)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(-18, 0); x.lineTo(18, 0); x.stroke(); x.restore();
+    }
+  });
+  const g = new T.PlaneGeometry(3.2, 3.2).rotateX(-Math.PI / 2);
+  const im = new T.InstancedMesh(g, new T.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: T.DoubleSide }), n);
+  const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), sc = new T.Vector3();
+  for (let i = 0; i < n; i++) {
+    // 一半集中在路旁 10 公尺內（鏡頭常看的位置）
+    let x, y;
+    if (i % 2) { const p = ROUTE[(r() * ROUTE.length) | 0]; x = p.x + (r() - 0.5) * 20; y = p.y + (r() - 0.5) * 20; if (Math.hypot(x - b.x, y - b.y) > 160) { x = b.x + (r() - 0.5) * 30; y = b.y + (r() - 0.5) * 30; } }
+    else { const a = r() * 6.28, d = Math.sqrt(r()) * 140; x = b.x + Math.cos(a) * d; y = b.y + Math.sin(a) * d; }
+    im.setMatrixAt(i, m4.compose(v.set(x, meshH(terrain, x, y) + 0.1, -y), q.setFromEuler(e.set((r() - 0.5) * 0.3, r() * 6.28, 0)), sc.setScalar(0.8 + r() * 1.2)));
+    // 每片只取貼圖四分之一：用實例色深淺變化
+    im.setColorAt(i, new T.Color().setHSL(0.08, 0.3, 0.7 + r() * 0.3));
+  }
+  im.receiveShadow = true; im.name = 'bounty-leaves'; scene.add(im);
+  return [im];
 }
 
 // ── 光束：加色漸層交叉片（白天；廣場、豐饒林道、石廳） ──

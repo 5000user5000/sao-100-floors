@@ -2,9 +2,9 @@
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL } from './data.js';
 import { CAVE_BOX, buildTerrain, buildRoute, buildMist, buildLanternFlowers } from './nature.js';
-import { loadEnv, terrainMaterial, worldMaterial, addCameraCut, cutUniforms, Trees, Grass, buildProps, buildTunnel, buildWater, skyTexture, buildMountains, LampLights } from './dress.js';
+import { loadEnv, terrainMaterial, worldMaterial, addCameraCut, cutUniforms, Trees, Grass, buildProps, buildTunnel, buildWater, LampLights } from './dress.js';
 import { glowTexture } from './kit.js';
-import { buildPlazaDress, buildStreetDress, buildHallDress, buildGrottoDress, buildShroudDress, buildGodRays } from './set-pieces.js';
+import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, buildBountyDress, buildGrottoFerns, buildGodRays } from './set-pieces.js';
 import { buildTown, buildZones, buildCave } from './places.js';
 import { Hud, joystick } from './hud.js';
 import { Collider } from './collide.js';
@@ -14,6 +14,9 @@ import { Quest } from './quest.js';
 import { Fight } from './fight.js';
 import { Story } from './story.js';
 import { Music, zoneTrack } from './audio.js';
+import { buildSky } from './sky.js';
+import { Post } from './post.js';
+import { loadCliffKit, buildGrottoCliffs, buildHallCliffs } from './cliff.js';
 
 const params = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -47,14 +50,13 @@ if (!lowSpec) {
 }
 scene.add(hemi, sun, sun.target);
 
-// 天空穹頂（頂點色漸層）
-const skyGeo = new T.SphereGeometry(650, 24, 12);
-const skyTex = { day: skyTexture(false), night: skyTexture(true) };
-const skyMat = new T.MeshBasicMaterial({ map: skyTex.day, side: T.BackSide, fog: false, depthWrite: false, toneMapped: false });
-const sky = new T.Mesh(skyGeo, skyMat);
-sky.renderOrder = -2;
-const mountains = buildMountains();
-scene.add(sky, mountains);
+// 天空全景與兩圈岩嶺
+const skyset = buildSky(lowSpec);
+scene.add(skyset.sky, skyset.ridges);
+// 泛光與暖色調色：桌機預設開，手機預設關（?post=0/1 覆寫）
+const post = new Post(renderer);
+post.enabled = params.has('post') ? params.get('post') !== '0' : !lowSpec;
+post.setSize(innerWidth, innerHeight);
 const moon = new T.Mesh(new T.CircleGeometry(16, 20), new T.MeshBasicMaterial({ color: '#fdf6dc', fog: false }));
 scene.add(moon);
 
@@ -88,26 +90,30 @@ const lamps = new LampLights(scene, [...props.lights, ...tunnel.lights], glowTex
 // 各區重點場景（依距離整組顯示）
 const pieces = [
   { at: [0, 0], r: 260, list: [...buildPlazaDress(scene, env, lowSpec), ...buildStreetDress(scene, env, lowSpec)] },
-  { at: [NODES[1].x, NODES[1].y], r: 260, list: buildShroudDress(scene, trees) },
+  { at: [NODES[1].x, NODES[1].y], r: 260, list: buildShroudDress(scene, trees, env, lowSpec) },
+  { at: [NODES[2].x, NODES[2].y], r: 220, list: buildBountyDress(scene, lowSpec, terrain) },
 ];
 const hallSet = buildHallDress(scene, env, lowSpec, collider);
-const grottoSet = buildGrottoDress(scene, env, lowSpec);
-pieces.push({ at: [NODES[8].x, NODES[8].y], r: 200, list: hallSet.meshes }, { at: [NODES[6].x, NODES[6].y], r: lowSpec ? 110 : 220, list: grottoSet.meshes });
+// 濕石地坪：桌機以天空全景作反射貼圖（手機維持高光假反射）
+if (!lowSpec) {
+  const fl = hallSet.meshes.find((m) => m.name === 'hall-floor'), env = new T.TextureLoader().load('./textures/sky-night-1024.webp');
+  env.colorSpace = T.SRGBColorSpace;
+  env.mapping = T.EquirectangularReflectionMapping;
+  Object.assign(fl.material, { envMap: env, reflectivity: 0.35, combine: T.MixOperation, shininess: 140 });
+  fl.material.color.set('#5d6c74'); fl.material.needsUpdate = true;
+}
+const cliffKit = await loadCliffKit(lowSpec);
+const grottoSet = buildGrottoCliffs(scene, cliffKit, lowSpec, collider);
+const hallCliffs = buildHallCliffs(scene, cliffKit, lowSpec, collider);
+const fallMats = cliffKit.materials.filter((m) => m.userData.scroll);
+pieces.push({ at: [NODES[8].x, NODES[8].y], r: lowSpec ? 90 : 200, list: [...hallSet.meshes, ...hallCliffs.meshes] }, { at: [NODES[6].x, NODES[6].y], r: lowSpec ? 110 : 220, list: [...grottoSet.meshes, ...buildGrottoFerns(scene, env, lowSpec)] });
 const rays = buildGodRays(scene);
-for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh) { o.castShadow = !lowSpec; o.receiveShadow = true; } });
-// 石廳：周邊淡綠水晶燈（發光柱＋光暈）
+// 門、側件等小零件不投影：省下陰影貼圖的繪製呼叫
+for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh) { o.castShadow = !lowSpec && !/Door|Side|Window|Sign/.test(o.name); o.receiveShadow = true; } });
+// 石廳：水晶柱上的光暈（加色，HDR 色值供泛光抓取）
 {
-  const h9 = NODES[8], hh = heightAt(h9.x, h9.y), g = new T.OctahedronGeometry(1, 0);
-  const cm = new T.MeshLambertMaterial({ color: '#7fe8c8', emissive: '#2fbf9a', emissiveIntensity: 0.9, transparent: true, opacity: 0.9 });
-  const im = new T.InstancedMesh(g, cm, 8), m4 = new T.Matrix4(), q = new T.Quaternion(), pts = [];
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + 0.2, x = h9.x + Math.cos(a) * 30, y = h9.y + Math.sin(a) * 30;
-    im.setMatrixAt(i, m4.compose(new T.Vector3(x, hh + 3.2, -y), q.identity(), new T.Vector3(0.9, 3.2, 0.9)));
-    collider.addCircle(x, y, 0.8, 'crystal'); pts.push(new T.Vector3(x, hh + 3.5, -y));
-  }
-  im.name = 'hall-crystals'; scene.add(im);
-  const halo = new T.Points(new T.BufferGeometry().setFromPoints(pts), new T.PointsMaterial({ size: 9, map: glowTexture(), color: '#7fffd8', transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending }));
-  halo.name = 'hall-crystal-halos'; scene.add(halo);
+  const halo = new T.Points(new T.BufferGeometry().setFromPoints(hallCliffs.crystalPts), new T.PointsMaterial({ size: 9, map: glowTexture(), color: new T.Color(0.5, 1.0, 0.85).multiplyScalar(2.2), transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending }));
+  halo.name = 'hall-crystal-halos'; scene.add(halo); pieces[pieces.length - 2].list.push(halo);
 }
 const mist = buildMist(scene);
 const flowers = buildLanternFlowers(scene, lowSpec);
@@ -115,6 +121,8 @@ const zones = buildZones(scene, collider);
 const cave = buildCave(scene, collider, env.ground);
 const foes = new Foes(scene, gl, collider, lowSpec);
 const boss = new Boss(scene, gl, collider);
+// 雙面透明材質預設會分背面、正面兩次繪製；卡片類不需要，改單次（城鎮街景省下十餘次繪製呼叫）
+scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.side === T.DoubleSide && m.transparent) m.forceSinglePass = true; });
 const buildMs = performance.now() - t0;
 
 // 玩家：簡化人形（黑色長外套＋背劍）
@@ -175,14 +183,15 @@ function setNight(on) {
   document.body.classList.toggle('night', on);
   document.getElementById('nightbtn').setAttribute('aria-pressed', String(on));
   if (on) {
-    skyMat.map = skyTex.night; mountains.children.forEach((m, i) => m.material.color.set(i ? '#0e1c33' : '#18294a')); scene.fog.color.set('#132845'); scene.fog.near = 30; scene.fog.far = FAR * 0.7;
+    scene.fog.color.set('#132845'); scene.fog.near = 30; scene.fog.far = FAR * 0.7;
     hemi.color.set('#7f98dc'); hemi.groundColor.set('#1d3548'); hemi.intensity = 1.0; sun.color.set('#9fb8ff'); sun.intensity = 0.45;
     flowers.halos.material.opacity = 0.85; flowers.halos.material.size = 3.0; flowers.reflect.material.opacity = 0.6; mist.lakeMat.opacity = 0.3;
   } else {
-    skyMat.map = skyTex.day; mountains.children.forEach((m, i) => m.material.color.set(i ? '#6f97a8' : '#8fb0c8')); scene.fog.color.set('#cfe2ee'); scene.fog.near = 110; scene.fog.far = FAR;
+    scene.fog.color.set('#cfe2ee'); scene.fog.near = 110; scene.fog.far = FAR;
     hemi.color.set('#d8ecff'); hemi.groundColor.set('#6e7a40'); hemi.intensity = 1.25; sun.color.set('#ffeccc'); sun.intensity = 2.9;
     flowers.halos.material.opacity = 0.2; flowers.halos.material.size = 1.4; flowers.reflect.material.opacity = 0; mist.lakeMat.opacity = 0.12;
   }
+  skyset.setNight(on);
   moon.visible = on;
   water.userData.uni.uNight.value = on ? 1 : 0; water.userData.uni.uSky.value.set(on ? '#1d3b66' : '#bfe0f2');
   lamps.night = on;
@@ -249,8 +258,9 @@ const up = (e) => drags.delete(e.pointerId);
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', (e) => { state.dist = T.MathUtils.clamp(state.dist * (1 + Math.sign(e.deltaY) * 0.1), 3.5, 60); e.preventDefault(); }, { passive: false });
 
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); });
 
+const stats = () => (post.enabled && post.stats) || renderer.info.render;
 // 主迴圈
 const clock = new T.Clock();
 const m4 = new T.Matrix4(), v3 = new T.Vector3();
@@ -306,7 +316,7 @@ function frame() {
   }
   camera.position.set(cx, ch, -cy);
   camera.lookAt(state.x, ph + 1.5, -state.y);
-  sky.position.copy(camera.position); mountains.position.set(camera.position.x, 0, camera.position.z);
+  skyset.follow(camera);
   sun.position.set(state.x + SUN_DIR.x * 150, ph + SUN_DIR.y * 150, -state.y + SUN_DIR.z * 150); sun.target.position.set(state.x, ph, -state.y);
   cutUniforms.uCam.value.copy(camera.position); cutUniforms.uPly.value.set(state.x, ph + 1.2, -state.y);
   cutUniforms.uCut.value = inTunnel || Math.hypot(state.x - NODES[8].x, state.y - NODES[8].y) < 40 ? 1 : 0;
@@ -315,11 +325,12 @@ function frame() {
   { const pc = terrain.children[0]; pc.geometry.boundingSphere || pc.geometry.computeBoundingSphere(); const bs = pc.geometry.boundingSphere; pc.visible = bs.center.distanceTo(camera.position) - bs.radius < scene.fog.far; }
   for (const b of blds.placed) b.g.visible = Math.hypot(b.x - camera.position.x, -b.y - camera.position.z) < scene.fog.far + 15;
   trees.update(camera, scene.fog.far);
-  for (const sp of mist.group.children) sp.visible = sp.position.distanceTo(camera.position) < scene.fog.far * 0.9;
+  // 霧團逐一繪製（每團一次呼叫）：只畫 180 公尺內，城鎮街景不再算到霧林道的 40 多團
+  for (const sp of mist.group.children) sp.visible = sp.position.distanceTo(camera.position) < Math.min(scene.fog.far * 0.9, 180);
   grass.update(camera.position, t);
   water.userData.uni.uTime.value = t;
   for (const p of pieces) { const on = Math.hypot(state.x - p.at[0], state.y - p.at[1]) < p.r; for (const m of p.list) m.visible = on; }
-  grottoSet.falls.material.map.offset.y = (t * 0.9) % 1;
+  for (const m of fallMats) m.map.offset.y = (t * 0.6) % 1;
   hallSet.ring.material.opacity = 0.6 + Math.sin(t * 1.6) * 0.15;
   rays.visible = !state.night;
   lamps.update(player.position);
@@ -354,9 +365,9 @@ function frame() {
   music.update(dt);
   if (!(fight.tri.engaged && !fight.tri.dead)) music.play(zoneTrack(node.id));
   hud.update(state, state.yaw, node, inZone);
-  renderer.render(scene, camera);
+  post.render(scene, camera);
   fpsAcc += dt; fpsN++;
-  if (fpsAcc > 1) { fpsEl.textContent = `${Math.round(fpsN / fpsAcc)} fps · ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000).toFixed(1)}k tris`; fpsAcc = fpsN = 0; }
+  if (fpsAcc > 1) { fpsEl.textContent = `${Math.round(fpsN / fpsAcc)} fps · ${stats().calls} calls · ${(stats().triangles / 1000).toFixed(1)}k tris`; fpsAcc = fpsN = 0; }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -364,10 +375,10 @@ loadEl.remove();
 
 // 測試與截圖用
 window.__f085 = {
-  scene, renderer, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
+  scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
   collider, foes, boss, blds, fight, story, quest, music,
   blocked: (x, y) => collider.blocked(x, y, 0.4),
-  perf: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, foes: foes.list.length, buildings: blds.placed.length, colliders: collider.count, buildMs: Math.round(buildMs) }),
+  post, perf: () => ({ ...stats(), geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, foes: foes.list.length, buildings: blds.placed.length, colliders: collider.count, buildMs: Math.round(buildMs) }),
   ready: true,
 };

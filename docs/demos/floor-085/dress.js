@@ -276,13 +276,18 @@ export class Grass {
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.uni);
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); vec3 nonPerturbedNormal = normal;');
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float by; uniform vec3 uCamG; uniform float uRG, uTime;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGW;').replace('#include <map_fragment>', `#include <map_fragment>
+// 豐饒林道：草卡降彩度、偏暖黃
+float bk = 1.0 - smoothstep(120.0, 200.0, distance(vGW, vec2(-450.0, -490.0)));
+diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.55) * vec3(1.1, 1.0, 0.72), bk);`);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float by; uniform vec3 uCamG; uniform float uRG, uTime; varying vec2 vGW;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
 float gd = distance(transformed.xz, uCamG.xz);
 float gk = 1.0 - smoothstep(uRG * 0.62, uRG, gd);
 float hh = transformed.y - by;
 transformed.x += sin(uTime * 1.7 + transformed.x * 0.4 + transformed.z * 0.3) * 0.06 * hh;
-transformed.y = by + hh * gk;`);
+transformed.y = by + hh * gk;
+vGW = transformed.xz;`);
     };
     this.mat = mat;
   }
@@ -494,58 +499,13 @@ void main(){
   return m;
 }
 
-// ── 天空：畫布漸層＋積雲（白天）／星空（夜晚）；遠山剪影環 ──
-export function skyTexture(night) {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
-  const x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 0, 256);
-  if (night) { g.addColorStop(0, '#040b22'); g.addColorStop(0.75, '#132a55'); g.addColorStop(1, '#2a4a78'); }
-  else { g.addColorStop(0, '#1f63c0'); g.addColorStop(0.6, '#3f8fe0'); g.addColorStop(0.86, '#86c2ee'); g.addColorStop(1, '#dcecf2'); }
-  x.fillStyle = g; x.fillRect(0, 0, 1024, 256);
-  x.fillStyle = night ? '#2a4a78' : '#e4f1f6'; x.fillRect(0, 256, 1024, 256);
-  const r = rng(night ? 5 : 6);
-  if (night) {
-    for (let i = 0; i < 700; i++) { x.fillStyle = `rgba(255,255,240,${0.3 + r() * 0.7})`; x.fillRect(r() * 1024, r() * 230, r() < 0.1 ? 2 : 1, r() < 0.1 ? 2 : 1); }
-  } else {
-    // 動漫積雲：先畫偏藍的底部陰影，再疊純白團塊與亮邊
-    for (let k = 0; k < 22; k++) {
-      const cx = r() * 1024, cy = 175 + r() * 60, w = 26 + r() * 46, blobs = [];
-      for (let b = 0; b < 11; b++) blobs.push([cx + (r() - 0.5) * w * 2.2, cy - r() * w * 0.55 * (1 - Math.abs(b - 5) / 8), w * (0.22 + r() * 0.22)]);
-      x.fillStyle = '#b9cfe6'; for (const [bx, by, br] of blobs) { x.beginPath(); x.ellipse(bx, by + br * 0.25, br * 1.15, br * 0.72, 0, 0, 6.29); x.fill(); }
-      x.fillStyle = '#ffffff'; for (const [bx, by, br] of blobs) { x.beginPath(); x.ellipse(bx, by - br * 0.08, br * 1.05, br * 0.62, 0, 0, 6.29); x.fill(); }
-    }
-  }
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping;
-  return t;
-}
-
-export function buildMountains() {
-  const grp = new T.Group(), r = rng(31);
-  const layers = [[560, 70, '#8fb0c8', 0.0], [520, 45, '#6f97a8', 1.7]];
-  for (const [R, H, col, ph] of layers) {
-    const pos = [], N = 160;
-    for (let i = 0; i <= N; i++) {
-      const a = (i / N) * Math.PI * 2;
-      const h = H * (0.35 + 0.35 * Math.sin(a * 3 + ph) ** 2 + 0.2 * Math.sin(a * 11 + ph * 2) + 0.1 * r());
-      pos.push(Math.cos(a) * R, -20, Math.sin(a) * R, Math.cos(a) * R, h, Math.sin(a) * R);
-    }
-    const idx = [];
-    for (let i = 0; i < N; i++) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-    const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: col, fog: false, side: T.DoubleSide, depthWrite: false }));
-    m.renderOrder = -1; grp.add(m);
-  }
-  grp.name = 'mountains';
-  return grp;
-}
-
 // 夜晚燈光：固定 4 盞點光源移到最近的燈位（數量不變，避免重編譯著色器）；燈頭光暈
 export class LampLights {
   constructor(scene, spots, tex) {
     this.spots = spots;
     this.lights = [0, 1, 2, 3].map(() => { const l = new T.PointLight('#ffc77a', 0, 16, 1.6); scene.add(l); return l; });
     const pg = new T.BufferGeometry().setFromPoints(spots);
-    this.halo = new T.Points(pg, new T.PointsMaterial({ size: 2.6, map: tex, color: '#ffd38a', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
+    this.halo = new T.Points(pg, new T.PointsMaterial({ size: 2.6, map: tex, color: new T.Color('#ffd38a').multiplyScalar(2.6), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
     this.halo.name = 'lamp-halos';
     scene.add(this.halo);
     this.on = false;

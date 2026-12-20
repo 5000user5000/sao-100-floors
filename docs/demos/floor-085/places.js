@@ -150,16 +150,10 @@ export function buildCave(scene, col, ground) {
     const a = (i / 20) * 6.28; if (i % 10 === 2) continue;
     k.add(G.box, '#6e6a62', s8.x + Math.cos(a) * 20, sh + 4, -(s8.y + Math.sin(a) * 20), 0, a - Math.PI / 2, 0, 6.6, 8, 1.6);
   }
-  // 三頭漩渦圓形石廳（佔位）：環柱、外圈高階乾紋、中央漩渦池
+  // 三頭漩渦圓形石廳：地坪基座、中央漩渦池
   const hh = H(h9.x, h9.y);
   k.add(new T.CylinderGeometry(32, 32, 0.6, 36), '#8a857b', h9.x, hh + 0.1, -h9.y);
-  for (let i = 0; i < 3; i++) k.add(new T.CylinderGeometry(32 - i * 1.6, 32 - i * 1.6, 0.6, 36, 1, true), '#a29d92', h9.x, hh + 0.5 + i * 0.6, -h9.y, 0, 0, 0, 1, 1 + i, 1);
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * 6.28;
-    k.add(G.cyl10, '#b7b2a6', h9.x + Math.cos(a) * 26, hh + 6, -(h9.y + Math.sin(a) * 26), 0, 0, 0, 1.8, 12, 1.8);
-    col.addCircle(h9.x + Math.cos(a) * 26, h9.y + Math.sin(a) * 26, 0.95, 'pillar');
-    glow.add(G.octa, '#cfeeff', h9.x + Math.cos(a) * 26, hh + 12.8, -(h9.y + Math.sin(a) * 26), 0, 0, 0, 0.8, 1.6, 0.8);
-  }
+  // 外圈高階與十二根灰柱已移除：改由 cliff.js 的崖壁環、水晶柱與金色底座
   k.add(new T.CylinderGeometry(14, 14, 0.4, 32), '#2c7c96', h9.x, hh + 0.45, -h9.y);
   const mat = ground ? addCameraCut(worldMaterial(ground.rockface, 6, '#ffffff', { vertexColors: true })) : new T.MeshLambertMaterial({ vertexColors: true });
   const cave = k.mesh(mat); cave.name = 'cave'; cave.receiveShadow = true;
