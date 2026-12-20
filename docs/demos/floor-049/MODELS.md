@@ -1,5 +1,21 @@
 # Floor 049 — model shortlist (for the floor keeper to decide; nothing downloaded)
 
+> **SUPERSEDED IN PART, 2026-12-20.** The repo already ships a shared model library at
+> `docs/shared/models/` (45 models in `manifest.json`, 82.29 MB of `.glb`, 53 `.glb` on disk,
+> **CC BY-SA 4.0, "original non-commercial fan creation"**). Reference it with the manifest's own
+> `relative_base: "../../shared/models/"` and load it with `getSmartGltfLoader()` from
+> `../floor-001/glb-rig-loader.js`. Referencing a file already in the repo adds no binary and is
+> not redistribution, so **the outside-source hunt below, and the Quaternius redistribution
+> problem, do not apply to anything that library already covers.**
+>
+> Verified against the manifest on disk, not from a summary. For this floor it holds
+> `monster_armored_cave_spider` (1964 KB, 95k tris, 1.9 m) — a plausible stand-in for the truss
+> spider, whose behaviour is already written — and `prop_polyhedron_crystal` (964 KB, 0.45 m).
+> Note `all_models_include_full_pbr_color_textures: false`: not every model carries full PBR.
+> Nothing in it matches the lamp moths, the lamp-snuffing weasel, the giant columns, the night
+> trusses, the hand lanterns or the carts; those still have to be made. **Check that library
+> first; read the rest of this file only for what it does not cover.**
+
 Status: the repo ships **zero** models for this floor. `modelloader.js` is wired up; scenes fall back to procedural geometry until a model is listed in `models/manifest.json` (`{"enabled": ["name.glb"]}`).
 
 Caveat: sizes below are from memory, **not re-verified** (no downloads, no per-asset license check). Open each page and confirm the license line before picking.
@@ -12,7 +28,7 @@ The site-level licenses were checked on 2026-12-17 against third-party write-ups
 - Floor-001's own models are meshopt + 1K WebP; match that. Raw glTF from the sites below usually exceeds 3 MB, so budget a `gltfpack -cc -tc` / meshopt pass (a conversion tool, not an asset).
 - `CONTRIBUTING.md`: no official game unpacked assets, no unlicensed third-party work. `docs/shared/models/` already labels repo-made assets CC BY-SA 4.0; third-party CC0 files would need their own credit line, so decide where they live.
 
-## Sources (all general-purpose libraries)
+## Sources (outside libraries — only for what `docs/shared/models/` does not cover)
  | Source | License | Link |
 |---|---|---|
 | Poly Haven models | CC0 | https://polyhaven.com/models |
