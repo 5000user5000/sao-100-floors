@@ -399,7 +399,7 @@ export const SAVE_KEY = 'f085.quest';
 export const SAVE_VERSION = 1;
 
 export function freshState() {
-  return { v: SAVE_VERSION, step: 0, flags: {}, seen: {}, lights: {}, studs: {}, sluice: { spied: false, plate: false } };
+  return { v: SAVE_VERSION, step: 0, flags: {}, seen: {}, lights: {}, studs: {}, sluice: { spied: false, plate: false }, codex: { monsters: {}, zones: {}, drops: {} } };
 }
 
 // 讀檔：版本不符或內容損壞一律回到新進度
@@ -412,6 +412,7 @@ export function parseSave(text) {
   if (Number.isInteger(o.step) && o.step >= 0 && o.step < STEPS.length) s.step = o.step;
   for (const k of ['flags', 'seen', 'lights', 'studs']) if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) for (const [a, b] of Object.entries(o[k])) if (b === true) s[k][a] = true;
   for (const f of Object.keys(s.flags)) if (!FLAGS.includes(f)) delete s.flags[f];
+  if (o.codex && typeof o.codex === 'object') for (const k of ['monsters', 'zones', 'drops']) { const c = o.codex[k]; if (c && typeof c === 'object' && !Array.isArray(c)) for (const [a, b] of Object.entries(c)) if (b === true && /^[a-z_]+$/.test(a)) s.codex[k][a] = true; }
   if (o.sluice && typeof o.sluice === 'object') { s.sluice.spied = o.sluice.spied === true; s.sluice.plate = o.sluice.plate === true; }
   // 步驟不得超過旗標所證明的進度
   const need = [null, 'flag_f085_route_taken', 'flag_f085_route_taken', 'flag_f085_lights_read', 'flag_f085_flow_traced', 'flag_f085_ridge_open', 'flag_f085_trihead_defeated', 'flag_f085_trihead_defeated'];
@@ -428,6 +429,9 @@ export class Quest {
     this.chat = {};
     this.log = createQuestLog({ quests: SIDE_DEFS, flags: (f) => this.flag(f), storage: store || undefined, memoryOnly: !store, key: SIDE_KEY });
   }
+  // 圖鑑：首次解鎖回傳 true 並存檔
+  unlock(kind, id) { const c = this.s.codex[kind]; if (!c || c[id]) return false; c[id] = true; this.save(); return true; }
+  unlocked(kind, id) { return !!this.s.codex[kind]?.[id]; }
   get shoesPaired() { const st = this.side('two-left-shoes'); return st === 'done' || st === 'ready'; }
   side(id) { return this.log.state(85, id); }
   sideNext(id) { return this.log.next(85, id); }

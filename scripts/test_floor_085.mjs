@@ -436,4 +436,20 @@ await test('對話立繪：六人三種表情的檔案都在且 ≤ 500KB；依�
   // portraitFor 依 lineTone：標記語氣優先，none 為自然；第一句無標記時微笑
   assert.ok(src.includes("return `./portraits/${id}_${lineTone(line, first) || 'none'}.webp`"));
 });
+await test('圖鑑：4 魔物、9 區域、12 物品對應遊戲資料；首次解鎖存進主線存檔；未解鎖顯示 ???；損壞欄位忽略', async () => {
+  const { CODEX, codexHTML } = await import('../docs/demos/floor-085/codex.js');
+  const { ITEMS } = await import('../docs/demos/floor-085/drops.js');
+  assert.deepEqual(CODEX.monsters.map((m) => m.id), ['treefolk', 'mushroom', 'crab', 'boss']);
+  assert.deepEqual(CODEX.zones.map((z) => z.id), NODES.map((n) => n.id));
+  assert.deepEqual(CODEX.drops.map((d) => d.id).sort(), Object.keys(ITEMS).sort());
+  const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const q = new Quest(store); assert.ok(!q.unlocked('monsters', 'crab'));
+  assert.ok(q.unlock('monsters', 'crab')); assert.ok(!q.unlock('monsters', 'crab'), '只解鎖一次'); q.unlock('zones', 'lake'); q.unlock('drops', 'wet_leaf');
+  const q2 = new Quest(store); assert.ok(q2.unlocked('monsters', 'crab') && q2.unlocked('zones', 'lake') && q2.unlocked('drops', 'wet_leaf'), '讀檔保留');
+  const html = codexHTML((k, id) => q2.unlocked(k, id));
+  assert.ok(html.includes('澤蟹') && !html.includes('霧樹人</b>')); assert.equal((html.match(/class="locked"/g) || []).length, 4 + 9 + 12 - 3);
+  assert.ok(html.includes('1 / 4'));
+  const bad = parseSave(JSON.stringify({ v: SAVE_VERSION, codex: { monsters: { crab: true, 'x<y': true, mushroom: 1 }, zones: [1] } }));
+  assert.deepEqual(bad.codex, { monsters: { crab: true }, zones: {}, drops: {} });
+});
 console.log(`# ${n} tests passed`);

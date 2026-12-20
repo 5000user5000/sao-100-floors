@@ -204,6 +204,12 @@ def main():
         assert page.evaluate("[...document.querySelectorAll('#journal ul.bag img')].every((i) => i.naturalWidth === 128)"), "bag icon images failed to load"
         if out:
             page.screenshot(path=str(out / "25-journal.png"))
+        page.locator('#journal .jtabs button[data-tab="codex"]').click(); page.wait_for_timeout(150)
+        cx = page.evaluate("[document.querySelectorAll('#journal ul.codex li').length, document.querySelectorAll('#journal ul.codex li:not(.locked)').length]")
+        assert cx[0] == 25 and cx[1] >= 3, f"codex entries {cx}"
+        if out:
+            page.screenshot(path=str(out / "26-codex.png"))
+        page.locator('#journal .jtabs button[data-tab="quests"]').click()
         page.keyboard.press("KeyO"); page.wait_for_timeout(100)
         assert page.locator("#journal.on").count() == 0, "journal did not close"
         assert page.evaluate("__f085.sfx.play('click') !== undefined"), "sfx missing"

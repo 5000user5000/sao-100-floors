@@ -1,5 +1,6 @@
 // 任務日誌面板：列出主線與已接支線（進行中在前、完成在後），每步標示完成與目前步驟。
 import { itemIcon, RARITY } from './drops.js';
+import { codexHTML } from './codex.js';
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function bagHTML(items, icon = () => '') {
@@ -23,9 +24,15 @@ export class Journal {
     this.btn.addEventListener('click', () => this.toggle());
     document.getElementById('closejournal').addEventListener('click', () => this.toggle(false));
   }
+  paint() {
+    const tabs = `<div class="jtabs"><button data-tab="quests" aria-pressed="${this.tab !== 'codex'}">任務・背包</button><button data-tab="codex" aria-pressed="${this.tab === 'codex'}">圖鑑</button></div>`;
+    this.list.innerHTML = tabs + (this.tab === 'codex' ? codexHTML((k, id) => this.quest.unlocked(k, id), itemIcon)
+      : journalHTML(this.quest.journal()) + (this.bag ? bagHTML(this.bag.list(), itemIcon) : ''));
+    for (const b of this.list.querySelectorAll('.jtabs button')) b.onclick = () => { this.tab = b.dataset.tab; this.sfx?.play('click'); this.paint(); };
+  }
   get open() { return this.el.classList.contains('on'); }
   toggle(on = !this.open) {
-    if (on) this.list.innerHTML = journalHTML(this.quest.journal()) + (this.bag ? bagHTML(this.bag.list(), itemIcon) : '');
+    if (on) this.paint();
     this.el.classList.toggle('on', on); this.btn.setAttribute('aria-pressed', String(on));
     this.sfx?.play('click');
   }

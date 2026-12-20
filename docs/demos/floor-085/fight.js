@@ -156,7 +156,7 @@ export class Fight {
     this.ringFor(f, false);
     this.foes.play(f, 'Death', 0.1);
     this.hud.flash(`擊倒 ${FOE_STATS[f.kind].name}　EXP +${FOE_STATS[f.kind].exp}`);
-    this.onDrop?.(f.kind, f.x, f.y);
+    this.onDrop?.(f.kind, f.x, f.y); this.quest.unlock?.('monsters', f.kind);
   }
   ringFor(f, on) {
     let r = this.foeRings.find((q) => q.used === f);
@@ -360,7 +360,7 @@ export class Fight {
     this.boss.col.off = true;
   }
   showResult() {
-    const first = this.quest.bossDefeated();
+    const first = this.quest.bossDefeated(); this.quest.unlock?.('monsters', 'boss');
     this.onBossDefeated?.(first);
     const exp = 12850 + this.exp;
     const got = first ? (this.onBossDrop?.() || []) : [];

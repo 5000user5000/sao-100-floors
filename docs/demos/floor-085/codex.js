@@ -1,0 +1,181 @@
+// 圖鑑（.omc/floor-085-work/text/codex.md，原創）：魔物首次擊倒、區域首次造訪、物品首次拾取時解鎖；未解鎖顯示 ???
+export const CODEX = {
+ "monsters": [
+  {
+   "id": "treefolk",
+   "name": "霧樹人",
+   "description": "森道裡有些樹會把落葉收在根間，走一步就替自己鋪一層新土。等到風停了，別的樹梢都安靜下來，牠肩頭的枯枝仍在互相敲打，枝縫裡偶爾漏出一點藍花的幽光。",
+   "habit": "常在霧裡久立，抬根時濕葉成片落下。",
+   "weakness": "起手慢但不易打斷，先退出枝臂所及，等牠落空再貼近。"
+  },
+  {
+   "id": "mushroom",
+   "name": "狂熱蘑菇",
+   "description": "林窗下的落葉堆常常一齊鼓起，露出幾頂橘紅的小傘。傘沿一圈細褶像摺扇般收攏，把金黃色的粉末擠進空氣裡，等粉塵落定，連附近的樹根也換了顏色。",
+   "habit": "循著腳步追來，靠近後向四周噴出帶毒孢粉。",
+   "weakness": "菌傘收緊時可搶先打斷，來不及就退到噴粉範圍外。"
+  },
+  {
+   "id": "crab",
+   "name": "澤蟹",
+   "description": "湖岸泥地上兩行細點一路歪向石槽，盡頭常有一面青黑的甲殼。牠用細鉗把泡軟的葉片一張張翻過來，遇到靴影便將雙鉗並在眼前，只留一道能看清來路的窄縫。",
+   "habit": "沿水線覓食，舉鉗防禦後會迅速反擊。",
+   "weakness": "鉗擊距離短，引牠出鉗落空，趁雙鉗分開時還擊。"
+  },
+  {
+   "id": "boss",
+   "name": "三頭漩渦",
+   "description": "圓廳裡的水先動，接著才是三道深灰色的長頸。藍紫鰭冠從白霧裡依次露出，紅色眼縫各自盯著不同方向。石槽邊緣磨得格外光滑，那是右頭反覆借力留下的痕跡。",
+   "habit": "三頭輪番出擊，破壞後分別重生，頸根冒泡是回場前兆。",
+   "weakness": "弱斬擊。迎頭格擋連擊，攻破蛇的右頭可中斷並暫封全身攻擊。"
+  }
+ ],
+ "zones": [
+  {
+   "id": "nidrat",
+   "name": "尼德拉特·轉移門廣場",
+   "description": "白藍水晶柱的影子橫過花圃，石碑兩側各有一條小路。沿著倒扣木桶上的三道白漆，就能找到北門林口。"
+  },
+  {
+   "id": "shroud",
+   "name": "霧天之陰伏森道",
+   "description": "筆直樹幹在藍灰霧裡排成一道道窄門。鞋底才剛陷進濕泥，前方木樁旁的藍花便從霧裡浮了出來。"
+  },
+  {
+   "id": "bounty",
+   "name": "喧響豐饒林道",
+   "description": "日光從樹冠間漏下，把地上的金菇照得透亮。蟲鳴忽然歇下時，仔細聽得見菌傘撥動枯葉的沙沙聲。"
+  },
+  {
+   "id": "maze",
+   "name": "惑人彷徨迷樹",
+   "description": "三岔樹根把林徑分成幾條相似的窄路。想走出這片林子，蹲下來看看淺水溝裡的落葉往哪一頭漂去。"
+  },
+  {
+   "id": "lake",
+   "name": "幻燈搖曳湖畔",
+   "description": "青綠湖水把對岸的樹林倒掛在腳邊。西岸草坡上有一株花探出水面，起風時，湖裡便多了幾盞碎燈。"
+  },
+  {
+   "id": "passage",
+   "name": "盈滿流水迴廊",
+   "description": "兩道石槽並肩穿過長廊，一團白沫在石釘旁兜圈，另一團已往湖邊漂遠。循著來水的方向便能找到石窟。"
+  },
+  {
+   "id": "grotto",
+   "name": "清流石窟·入口",
+   "description": "外頭的風聲在洞口停住，淡綠晶燈照出石壁的古老凹紋。順著細紋滲下的水珠，在腳邊映出一線藍白。"
+  },
+  {
+   "id": "sluice",
+   "name": "清流石窟·水流機關房",
+   "description": "導板轉向旁槽時，水位沿著刻線一格格下降。等最後一道白沫散去，對岸的拉桿便和石脊連成一線。"
+  },
+  {
+   "id": "hall",
+   "name": "三頭漩渦·圓形石廳",
+   "description": "階狀石壁圍住一池暗水，同心刻紋從池邊延伸到腳下。站在高階往下看，幾道乾紋正好穿過整圈濕痕。"
+  }
+ ],
+ "drops": [
+  {
+   "id": "wet_leaf",
+   "name": "霧樹人的濕枯葉",
+   "rarity": "common",
+   "source": "treefolk",
+   "description": "一掀開葉柄，水珠便沿著葉脈滾回掌心，裡頭還裹著幾粒黑泥。"
+  },
+  {
+   "id": "moss_core",
+   "name": "苔紋木芯",
+   "rarity": "uncommon",
+   "source": "treefolk",
+   "description": "指甲順著年輪劃了一圈，在最窄的木縫裡勾出一條細綠絨線。"
+  },
+  {
+   "id": "bluebell_knot",
+   "name": "藍花根瘤",
+   "rarity": "rare",
+   "source": "treefolk",
+   "description": "攤開纏成小結的根鬚，掌紋間便透出一抹冷藍。"
+  },
+  {
+   "id": "frenzy_spore",
+   "name": "狂熱孢粉",
+   "rarity": "common",
+   "source": "mushroom",
+   "description": "剛收進袋裡就染黃了袋口，輕輕一捏，粉末又從針腳間鑽出來。"
+  },
+  {
+   "id": "cap_shard",
+   "name": "收縮菌傘片",
+   "rarity": "uncommon",
+   "source": "mushroom",
+   "description": "放在攤平的紙上量了兩回，第二回竟比第一回短了半指。"
+  },
+  {
+   "id": "glade_gold",
+   "name": "林窗金菇",
+   "rarity": "rare",
+   "source": "mushroom",
+   "description": "把傘面朝光一轉，薄薄的金邊底下透出一排乳白菌褶。"
+  },
+  {
+   "id": "crab_pincer",
+   "name": "鮮蟹細鉗",
+   "rarity": "common",
+   "source": "crab",
+   "description": "兩枚鉗尖合起來幾乎看不見縫，內側還夾著半片葉脈。"
+  },
+  {
+   "id": "trough_shell",
+   "name": "濕槽甲殼",
+   "rarity": "uncommon",
+   "source": "crab",
+   "description": "青灰殼面一道深一道淺，倒過來看，活像石工畫在槽壁的水位線。"
+  },
+  {
+   "id": "reflection_pearl",
+   "name": "倒影珍珠",
+   "rarity": "rare",
+   "source": "crab",
+   "description": "珠面映著一小截顛倒的樹梢，轉動手腕，整片湖岸便繞了半圈。"
+  },
+  {
+   "id": "trihead_scale",
+   "name": "三頭漩渦之鱗",
+   "rarity": "rare",
+   "source": "boss",
+   "description": "三片並排時，彎曲的鱗緣恰好接成一段弧，像圓廳地上的水紋。"
+  },
+  {
+   "id": "clearflow_crystal",
+   "name": "清流結晶",
+   "rarity": "epic",
+   "source": "boss",
+   "description": "指尖貼住晶面，能感到細細的震動，鬆開手後那陣水聲才停。"
+  },
+  {
+   "id": "seal_horn",
+   "name": "右頭封印角",
+   "rarity": "epic",
+   "source": "boss",
+   "description": "角尖留著石槽磨出的平面，斷口那一圈淡紫紋路正好在此收束。"
+  }
+ ]
+};
+export const CODEX_KINDS = ['monsters', 'zones', 'drops'];
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// 圖鑑頁面：unlocked(kind, id) 回傳是否已解鎖
+export function codexHTML(unlocked, icon = () => '') {
+  const sec = { monsters: '魔物', zones: '區域', drops: '物品' };
+  return CODEX_KINDS.map((k) => {
+    const list = CODEX[k], n = list.filter((e) => unlocked(k, e.id)).length;
+    return `<h3>${sec[k]}<small>${n} / ${list.length}</small></h3><ul class="codex">` + list.map((e) => {
+      if (!unlocked(k, e.id)) return `<li data-codex="${k}:${esc(e.id)}" class="locked"><b>???</b><p>???</p></li>`;
+      const extra = k === 'monsters' ? `<p class="rw">習性：${esc(e.habit)}</p><p class="rw">弱點：${esc(e.weakness)}</p>` : '';
+      const img = k === 'drops' && icon(e.id) ? `<img alt="" src="${icon(e.id)}">` : '';
+      return `<li data-codex="${k}:${esc(e.id)}">${img}<b>${esc(e.name)}</b><p>${esc(e.description)}</p>${extra}</li>`;
+    }).join('') + '</ul>';
+  }).join('');
+}

@@ -196,7 +196,12 @@ const story = new Story({ scene, quest, hud, collider, state, lowSpec, onTravel:
 await story.loadNpcs();
 const sfx = new Sfx(music);
 fight.sfx = sfx; story.sfx = sfx;
-const bag = createBag(window.localStorage);
+const bag0 = createBag(window.localStorage);
+// 拾取同時解鎖圖鑑物品
+const bag = { ...bag0, add: (item, n) => { const ok = bag0.add(item, n); if (ok) quest.unlock('drops', item); return ok; } };
+for (const it of bag0.list()) quest.unlock('drops', it.id);
+for (const id of hud.discovered) quest.unlock('zones', id);
+if (quest.flag('flag_f085_trihead_defeated')) quest.unlock('monsters', 'boss');
 const loot = new Loot(scene, { bag, sfx, hud, heightAt });
 fight.onDrop = (kind, x, y) => loot.drop(rollDrops(kind), x, y);
 fight.onBossDrop = () => { const l = rollDrops('boss'); for (const d of l) bag.add(d.item, d.n); if (l.length) sfx.play('pickup'); return l.map((d) => ({ ...d, name: ITEMS[d.item].name })); };
@@ -438,6 +443,7 @@ function frame() {
     hemi.intensity = 1.25 - 0.45 * w; sun.intensity = 2.9 - 1.7 * w;
   }
   if (dist < 40 && hud.discover(node.id) && hud.open) hud.drawBig();
+  if (dist < 40) quest.unlock('zones', node.id);
   if (dist < 40) state.lastNode = node.id;
   music.update(dt);
   if (!(fight.tri.engaged && !fight.tri.dead)) music.play(zoneTrack(node.id));
