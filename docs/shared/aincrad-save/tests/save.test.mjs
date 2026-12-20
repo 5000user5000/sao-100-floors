@@ -1204,3 +1204,59 @@ test('addLastAttackBonus 新增、去重、只增不減、拒絕空值與相容�
   assert.equal(r2.value, false);
   assert.deepEqual(stored(adapter).progression.last_attack_bonuses, ['la_ironlord_crest']);
 });
+
+test('明確標 key_item: false 的同 ID 一般物品不會被當成關鍵物品', async () => {
+  const id = 'item-f021-soran-heirloom-flute';
+  const norm = { item_id: id, qty: 1, key_item: false, category: 'equipment', durability: 15 };
+  const old = { item_id: id, qty: 1 };
+
+  // 1. 只有 key_item: false
+  {
+    const base = createDefault(24);
+    base.inventory.items = [{ item_id: id, qty: 2, key_item: false, category: 'material' }];
+    const { adapter, s } = session(24, { raw: JSON.stringify(base) });
+    assert.equal(hasKeyItem(base, id), false);
+    const r = await s.patch((w) => w.removeKeyItem(id, { reason: 'story-turn-in' }));
+    assert.equal(r.ok, true);
+    assert.equal(r.value, false);
+    const d = stored(adapter);
+    assert.equal(d.inventory.items[0].qty, 2);
+    assert.equal(d.save_meta.key_item_log, undefined);
+    assert.equal(hasKeyItem(d, id), false);
+  }
+
+  // 2. false 排在未標記舊笛子前面、與後面
+  for (const items of [[norm, old], [old, norm]]) {
+    const base = createDefault(24);
+    base.inventory.items = structuredClone(items);
+    const { adapter, s } = session(24, { raw: JSON.stringify(base) });
+    const r = await s.patch((w) => w.removeKeyItem(id, { reason: 'story-turn-in' }));
+    assert.equal(r.ok, true);
+    assert.equal(r.value, true);
+    const d = stored(adapter);
+    assert.deepEqual(d.inventory.items, [norm]);
+    assert.equal(hasKeyItem(d, id), false);
+  }
+
+  // 3. key_item: true 堆疊 qty: 2 只減 1
+  {
+    const base = createDefault(24);
+    base.inventory.items = [{ item_id: id, qty: 2, key_item: true }];
+    const { adapter, s } = session(24, { raw: JSON.stringify(base) });
+    const r = await s.patch((w) => w.removeKeyItem(id, { reason: 'story-turn-in' }));
+    assert.equal(r.value, true);
+    assert.equal(stored(adapter).inventory.items[0].qty, 1);
+  }
+
+  // 4. addKeyItem 不搬 key_item: false 的同 ID 一般物品
+  {
+    const base = createDefault(24);
+    base.inventory.items = [{ item_id: id, qty: 2, key_item: false, category: 'material' }];
+    const { adapter, s } = session(24, { raw: JSON.stringify(base) });
+    const r = await s.patch((w) => w.addKeyItem({ item_id: id, name_zh: '笛子' }));
+    assert.equal(r.value, true);
+    const d = stored(adapter);
+    assert.equal(d.inventory.items[0].qty, 2);
+    assert.equal(d.key_items.length, 1);
+  }
+});

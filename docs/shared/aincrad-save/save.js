@@ -167,10 +167,16 @@ export function isUnlocked(doc, n) {
 }
 // 開發、試玩用：網址帶 ?dev=1 時略過解鎖檢查，而且整個 session 只讀不寫
 export const devFromURL = (search = globalThis.location?.search ?? '') => new URLSearchParams(search).get('dev') === '1';
+function legacyKeyIndex(items, id) {
+  if (!Array.isArray(items)) return -1;
+  const marked = items.findIndex((it) => it.item_id === id && it.key_item === true && it.qty >= 1);
+  if (marked >= 0) return marked;
+  return items.findIndex((it) => it.item_id === id && !('key_item' in it) && it.qty >= 1);
+}
 export function hasKeyItem(doc, id) {
   if (doc?.key_items?.some((k) => k.item_id === id)) return true;
-  // 過渡期：舊樓層可能把關鍵物品放在 inventory.items
-  return !!doc?.inventory?.items?.some((it) => it.item_id === id && it.qty >= 1);
+  // 過渡期：舊樓層可能把關鍵物品放在 inventory.items（標了 key_item: false 的一般物品不算）
+  return legacyKeyIndex(doc?.inventory?.items, id) >= 0;
 }
 export function itemsByTab(doc) {
   const tabs = { equipment: [], consumable: [], material: [], uncategorized: [], key: clone(doc?.key_items || []) };
@@ -243,8 +249,8 @@ function makeWriter(doc, me, floor, log) {
     addKeyItem({ item_id, name_zh, name_en }) {
       if (typeof item_id !== 'string' || !item_id) throw new TypeError('item_id');
       if (keyIds().has(item_id)) return false;
-      // 過渡期：若舊存檔把它放在 items，搬一個過來
-      const i = doc.inventory.items.findIndex((it) => it.item_id === item_id);
+      // 過渡期：若舊存檔把它放在 items，搬一個過來（不碰標了 key_item: false 的一般物品）
+      const i = legacyKeyIndex(doc.inventory.items, item_id);
       if (i >= 0 && --doc.inventory.items[i].qty === 0) doc.inventory.items.splice(i, 1);
       const entry = { item_id, qty: 1, from_floor: floor, obtained_at_iso: new Date().toISOString() };
       if (name_zh) entry.name_zh = name_zh;
@@ -260,8 +266,7 @@ function makeWriter(doc, me, floor, log) {
         doc.key_items.splice(i, 1);
       } else {
         const items = doc.inventory.items;
-        let j = items.findIndex((it) => it.item_id === item_id && it.key_item === true && it.qty >= 1);
-        if (j < 0) j = items.findIndex((it) => it.item_id === item_id && it.qty >= 1);
+        const j = legacyKeyIndex(items, item_id);
         if (j < 0) return false;
         if (--items[j].qty <= 0) items.splice(j, 1);
       }
