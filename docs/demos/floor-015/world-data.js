@@ -5,7 +5,8 @@
  * 100% Magic-Free Physical Spec (Act II · Lv. 26-30 · Steel Visibility 20%).
  */
 
-export const SAVE_KEY = 'sao_save_state';
+import { readProgress, writeProgress } from './progress.js';
+export { SAVE_KEY } from './progress.js';
 
 export const DEFAULT_WORLD_FLAGS = {
   flag_f015_salt_convoy_canyon_route: false,
@@ -582,7 +583,7 @@ function isFloor015WorldFlag(key) {
 export function loadPersistedState() {
   const st = createDefaultState();
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = readProgress();
     if (!raw) return st;
     const save = JSON.parse(raw);
     if (save.world_flags && typeof save.world_flags === 'object') {
@@ -672,7 +673,7 @@ export function loadPersistedState() {
 
 export function persistState(st) {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = readProgress();
     const save = raw ? JSON.parse(raw) : {};
     const prevPlayer = (save.player && typeof save.player === 'object') ? save.player : {};
     const handle = localStorage.getItem('sao_player_id') || prevPlayer.handle || 'KIRITO';
@@ -793,7 +794,7 @@ export function persistState(st) {
       materials: st.materials,
       quests: st.quests
     };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    writeProgress(save);
   } catch {}
 }
 

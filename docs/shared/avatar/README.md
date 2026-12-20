@@ -7,6 +7,14 @@
 
 ---
 
+## 角色素材庫
+
+用 HTTP 開啟 [角色素材庫](library.html)，例如在專案根目錄執行 `python3 -m http.server 8000 --bind 127.0.0.1 -d docs`，瀏覽 `http://127.0.0.1:8000/shared/avatar/library.html`。以 [AI 接入](library.html#ai) 取得任務或在 [製作中心](library.html#make) 查規格。收藏只存在此瀏覽器。預覽在開啟詳情後才使用 WebGL，未綁骨模型只檢視原檔。動畫以預設玩家或程序降級示範，逐格用事件表幀率，沒有事件表時採 24 Hz。未核實的服裝、授權與實機效果均須另查。
+
+網站和命令列共用 `library-data.mjs`。清冊格式 2 加入外觀樣本、預覽、幾何及提交紀錄。低模合併在角色詳情，非人形跨庫項目獨立列示。模型清單源自共用 manifest 和 `scripts/avatar/build.mjs` 的樓層補充檔。增修 GLB 後，在 `scripts/avatar/provenance.json` 按路徑記錄該檔提交者、完整提交 ID、日期、檔案 SHA-256，可用 `git log -1 --format="%an %H %as" -- <path>` 和 `shasum -a 256 <path>` 核對。提交者不等同原作者。未提交資源前三欄填 null。再執行 `node scripts/avatar/build.mjs --write`，核對清冊差異與測試的庫存數量。詳情網址使用 `#item/` 加上 URL 編碼後的鍵。
+
+瀏覽器驗收可用已安裝 Playwright 和 Chromium 的環境，在專案根目錄執行 `node docs/shared/avatar/tests/library.browser.cjs`。可用 `CHROME_BIN` 指向 Chrome。測試以暫時的本機 HTTP 連線載入 42 個檔案，驗證桌面與手機尺寸、舊碼防誤用、盾牌掛點、播放、逐格、換骨架、表情、遠距版、收藏及 AI 摘要。設 `AVATAR_OFFLINE` 為已打包 HTML 絕對路徑時改測離線操作，略過批次載入。測試不代表人工審閱或真機效能。
+
 ## AVATAR 資源查詢與舊資料遷移
 
 AI 協作，`human_reviewed: false`。從 [catalog.json](catalog.json) 找入口。程式與素材遵循專案各自授權，清冊沒有替素材補授權。
