@@ -8,7 +8,7 @@ import { CODEX as CX, codexKindOf, codexHTML as cxHTML } from '../docs/demos/flo
 import { fishFor, herbsFor, missingFor, gameHour, weatherAt, loadMinigames, minigamesEnabled, Life } from '../docs/demos/floor-085/life.js';
 import { LIFE_DATA } from '../docs/demos/floor-085/life-data.js';
 import { itemInfo as lifeInfo } from '../docs/demos/floor-085/drops.js';
-import { createWallet, createVendorShop, tradeLine, resultEvent, START_COL } from '../docs/demos/floor-085/shop.js';
+import { createWallet, createVendorShop, createTutorialLock, tradeLine, resultEvent, START_COL } from '../docs/demos/floor-085/shop.js';
 import { SHOP_DATA } from '../docs/demos/floor-085/shop-data.js';
 import { createBag as mkBag } from '../docs/demos/floor-085/drops.js';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -612,5 +612,19 @@ await test('帶路人教學：條件滿足才播、播完即接取（跳過也�
   q2.set('flag_f085_flow_traced'); q2.s.step = 4; q2.interact('shaoheng'); assert.equal(q2.interact('shaoheng').accepted, 'under-the-seam'); assert.equal(q2.teachHints().pick, true);
   assert.equal(TEACH.cenzhou.lines.length, 4); assert.equal(TEACH.shaoheng.lines.length, 5);
   for (const [qid, c] of Object.entries(SKILL_STEPS)) assert.ok(c.done.length && c.wait.length, qid);
+});
+await test('教學材料與練習竿：借來的不能賣、多出來的照常收、用掉後鎖定跟著減；岑舟給短節練習竿', () => {
+  const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
+  const bag = mkBag(store), wallet = createWallet(store), lock = createTutorialLock(store, bag), shop = createVendorShop({ bag, wallet, store, lock, now: () => new Date(2026, 0, 1, 10).getTime() });
+  bag.add('wet_leaf', 1); lock.add('wet_leaf');
+  assert.equal(shop.sell('wet_leaf', 1).ok, false);
+  bag.add('wet_leaf', 1); assert.equal(shop.sell('wet_leaf', 1).ok, true); assert.equal(bag.count('wet_leaf'), 1);
+  assert.equal(shop.sell('wet_leaf', 1).ok, false);
+  bag.remove('wet_leaf', 1); bag.add('wet_leaf', 1); assert.equal(shop.sell('wet_leaf', 1).ok, true); // 用掉後鎖定歸零
+  assert.equal(createTutorialLock(store).locked('wet_leaf'), 0);
+  assert.equal(SKILL_STEPS['across-the-petals'].tool, 'f085_practice_rod');
+  assert.ok(SKILL_STEPS['across-the-petals'].give.includes('f085_vendor_bran'));
+  assert.equal(lifeInfo('f085_practice_rod').name, '短節練習竿');
+  assert.equal(shop.sell('f085_practice_rod', 1).ok, false);
 });
 console.log(`# ${n} tests passed`);

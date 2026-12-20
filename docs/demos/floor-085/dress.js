@@ -4,6 +4,7 @@ import * as T from '../floor-041/three.module.min.js';
 import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
 import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, heightAt, signedDist, routeDist, nearestNode, rng, caveDist, walkable, inDisc } from './data.js';
 import { SPOTS } from './quest.js';
+import { blobField } from './kit.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const yawTo = (fx, fy) => Math.atan2(fx, -fy);
@@ -49,6 +50,9 @@ export async function loadEnv(lowSpec) {
   }
   return { assets, mats, ground, cards, atlas };
 }
+
+// 目標卡 street P0：攤位前、整備鋪與旅店門口不長草片
+const STREET_CLEAR = [[-19.5, 24.5, 3.2], [-20.5, 5.5, 3.2], [-25.5, 14, 4], [26.5, 18, 4]];
 
 export function mergeGeos(gs, extra) {
   let n = 0, ni = 0;
@@ -100,8 +104,14 @@ vec3 cr = texture2D(t_rockface, vW.zy / 5.5).rgb * an.x + texture2D(t_rockface, 
 float strata = smoothstep(0.35, 0.8, sin(vW.y * 0.85 + sin(vW.x * 0.045 + vW.z * 0.03) * 2.2));
 cr *= mix(vec3(0.82, 0.84, 0.86), vec3(0.78, 0.52, 0.42), strata * 0.7);
 cr = mix(cr, vec3(0.36, 0.5, 0.26), smoothstep(0.72, 0.9, an.y * 3.0 - 1.4) * 0.55);
-float wg = max(0.0, 1.0 - vSplat.x - vSplat.y - vSplat.z - vSplat.w);
-diffuseColor.rgb *= cg * wg + cd * vSplat.x + cf * vSplat.y + cs * vSplat.z + cr * vSplat.w;
+// 目標卡 street/bounty P0：土路邊緣以雜訊打散硬邊，邊帶混細砂礫，路心保持清楚
+vec4 sp = vSplat;
+float edge = sp.x * (1.0 - sp.x) * 4.0;
+float en = texture2D(t_grass, q / 3.1 + 0.23).g + 0.5 * texture2D(t_grass, q / 1.3 + 0.71).r - 0.75;
+sp.x = clamp(sp.x + en * edge * 0.85, 0.0, 1.0);
+cd = mix(cd, cs * vec3(0.86, 0.82, 0.76), edge * 0.45 * smoothstep(0.0, 0.3, en + 0.15));
+float wg = max(0.0, 1.0 - sp.x - sp.y - sp.z - sp.w);
+diffuseColor.rgb *= cg * wg + cd * sp.x + cf * sp.y + cs * sp.z + cr * sp.w;
 // 豐饒林道：樹冠篩落的光斑（世界座標 cookie）
 float bkt = 1.0 - smoothstep(120.0, 200.0, distance(q, vec2(-450.0, -490.0)));
 float ck = sin(q.x * 0.23 + sin(q.y * 0.11) * 2.3) * sin(q.y * 0.21 + sin(q.x * 0.13) * 2.1) + 0.35 * sin(q.x * 0.61 + q.y * 0.47);
@@ -120,7 +130,7 @@ diffuseColor.rgb *= 1.0 - 0.32 * vWet;`)
 
 // 世界座標貼圖材質（頂面 xz、側面 xy/zy），用於廣場台階、石廳與石室地坪
 export function worldMaterial(tex, scale = 5, color = '#ffffff', opts = {}) {
-  const { phong, ...rest } = opts;
+  const { phong, vary, ...rest } = opts;
   const m = phong ? new T.MeshPhongMaterial({ color, ...rest }) : new T.MeshLambertMaterial({ color, ...rest });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.t_w = { value: tex };
@@ -130,7 +140,10 @@ export function worldMaterial(tex, scale = 5, color = '#ffffff', opts = {}) {
       .replace('#include <map_fragment>', `
 vec3 an2 = abs(normalize(vN2));
 vec3 tw = an2.y > 0.6 ? texture2D(t_w, vW2.xz / ${scale.toFixed(1)}).rgb : (an2.x > an2.z ? texture2D(t_w, vW2.zy / ${scale.toFixed(1)}).rgb : texture2D(t_w, vW2.xy / ${scale.toFixed(1)}).rgb) * 0.78;
-diffuseColor.rgb *= tw;`);
+diffuseColor.rgb *= tw;${vary ? `
+// 低頻色差打散重複：大尺度取樣同一貼圖的亮度
+float lv = dot(texture2D(t_w, vW2.xz / 41.0 + 0.3).rgb, vec3(0.33)) + 0.5 * dot(texture2D(t_w, vW2.xz / 17.0 + 0.7).rgb, vec3(0.33));
+diffuseColor.rgb *= mix(vec3(0.9, 0.88, 0.84), vec3(1.06, 1.04, 1.0), smoothstep(0.55, 1.05, lv));` : ''}`);
   };
   return m;
 }
@@ -264,6 +277,8 @@ export class Trees {
       });
       this.kinds.push({ arr, near: lv(kind, true), far: lv(`${kind}_card`, false) });
     }
+    // 目標卡 shroud P0：霧林樹根接地處壓暗（桌機；合成一個網格）
+    if (!lowSpec) { const roots = Object.values(list).flat().filter((t) => t.dark).map((t) => [t.x, t.y, 3.4 * t.s]); if (roots.length) scene.add(blobField(roots, heightAt, 'shroud-roots')); }
     this.last = new T.Vector3(1e9, 0, 0); this.lastDir = new T.Vector3();
     this.frustum = new T.Frustum(); this.pm = new T.Matrix4(); this.sphere = new T.Sphere();
   }
@@ -354,6 +369,7 @@ vGW = transformed.xz;`);
       if (rt < 2.6 && r() < 0.92) continue;
       // 目標卡 shroud P1：霧林道路心草更少，植被收回路肩、成簇
       if (x < -120 && x > -300 && y > 140 && y < 320) { if (rt < 6 && r() < 0.9) continue; if (Math.sin(x * 0.19 + Math.cos(y * 0.13) * 2) * Math.cos(y * 0.17) < -0.15 && r() < 0.8) continue; }
+      if (STREET_CLEAR.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr)) continue; // 攤前與店門留空
       if (this.collider.blocked(x, y, 0.3)) continue;
       const ld = signedDist(x, y, LAKE);
       const { node } = nearestNode(x, y);
@@ -435,7 +451,11 @@ export function buildProps(scene, env, collider, lowSpec) {
   // 整備鋪前攤位與木桶木箱、旅店前長椅
   const stalls = [[-22, 24, yawTo(1, -0.3)], [-23, 5, yawTo(1, 0.3)]];
   for (const [x, y, ry] of stalls) if (ok(x, y, 2)) I.add('stall', x, y, ry);
-  for (const [x, y] of [[-24.5, 20], [-25, 21.2], [-24, 9.5], [-20.2, 26.4], [-19.4, 25.3], [-21, 3.2], [24.5, 25], [25.4, 24], [23.6, 11]]) if (ok(x, y, 0.5)) I.add(r() < 0.5 ? 'barrel' : 'crate', x, y, r() * 6.28);
+  const blobs = [[-6, 18, 3.4, 1.8, Math.PI - 0.3]];
+  for (const [x, y, ry] of stalls) blobs.push([x, y, 4.6, 3.2, ry]);
+  for (const [x, y] of [[-24.5, 20], [-25, 21.2], [-24, 9.5], [-20.2, 26.4], [-19.4, 25.3], [-21, 3.2], [24.5, 25], [25.4, 24], [23.6, 11]]) if (ok(x, y, 0.5)) { I.add(r() < 0.5 ? 'barrel' : 'crate', x, y, r() * 6.28); blobs.push([x, y, 1.5]); }
+  // 目標卡 street/plaza P0：攤腳、木桶、石碑的接觸軟陰影（合成一個網格）
+  scene.add(blobField(blobs, heightAt, 'street-contact'));
   // 南側房舍後的矮石牆
   for (let x = -44; x <= 44; x += 2.2) if (ok(x, -45, 0.4)) I.add('wall', x, -45, 0);
   // 霧林道：苔石；豐饒林道：灌木；路緣石塊

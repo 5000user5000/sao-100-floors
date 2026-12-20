@@ -16,11 +16,29 @@ export function createWallet(store = null) {
   return { col: () => col, add(n) { col += n; try { store?.setItem(COL_KEY, String(col)); } catch {} } };
 }
 
-export function createVendorShop({ bag, wallet, store = null, now = Date.now }) {
+// 教學鎖：支線借出的教學材料記在這裡，背包數量不超過鎖定數時不能賣（多出來的照常收購）
+export const LOCK_KEY = 'f085.tutorialLock';
+export function createTutorialLock(store = null, bag = null) {
+  let lock = {};
+  try { const o = JSON.parse(store?.getItem(LOCK_KEY) || '{}'); for (const k in o) if (/^[a-z0-9_]+$/.test(k) && Number.isInteger(o[k]) && o[k] > 0) lock[k] = o[k]; } catch {}
+  const save = () => { try { store?.setItem(LOCK_KEY, JSON.stringify(lock)); } catch {} };
+  const api = {
+    add(id, n = 1) { lock[id] = (lock[id] || 0) + n; save(); },
+    sub(id, n = 1) { if (!lock[id]) return; lock[id] = Math.max(0, lock[id] - n); if (!lock[id]) delete lock[id]; save(); },
+    locked: (id) => lock[id] || 0,
+    /** 教學材料被用掉（例如拋竿扣餌）後，鎖定數不超過背包現有數 */
+    clamp(id, have) { if ((lock[id] || 0) > have) { if (have > 0) lock[id] = have; else delete lock[id]; save(); } },
+  };
+  // 背包扣物品時同步收緊鎖定數
+  if (bag) { const rm = bag.remove.bind(bag); bag.remove = (id, n = 1) => { const r = rm(id, n); api.clamp(id, bag.count(id)); return r; }; }
+  return api;
+}
+
+export function createVendorShop({ bag, wallet, store = null, now = Date.now, lock = null }) {
   const shelf = Object.fromEntries(SHOP_DATA.sell.map((e) => [e.id, { price: e.price, stock: e.stock }]));
   const shop = createShop({
     id: SHOP_DATA.id, shelf, restock: { mode: 'daily', dayOf: localDay }, buyBackBudget: SHOP_DATA.dailyBudget,
-    basePrice: (id) => BUY_PRICE[id], sellRatio: 1, now, wallet, inventory: bag,
+    basePrice: (id) => (lock && (lock.clamp(id, bag.count(id)), lock.locked(id) > 0) && bag.count(id) <= lock.locked(id) ? undefined : BUY_PRICE[id]), sellRatio: 1, now, wallet, inventory: bag,
     persist: (data) => { try { store?.setItem(SHOP_KEY, JSON.stringify(data)); return true; } catch { return false; } },
   });
   try { const d = JSON.parse(store?.getItem(SHOP_KEY) || 'null'); if (d) shop.load(d); } catch {}

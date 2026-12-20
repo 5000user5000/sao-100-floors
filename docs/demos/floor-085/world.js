@@ -3,7 +3,7 @@ import { codexKindOf } from './codex.js';
 import { createTools, toolOf } from './tools.js';
 import { createPotions, POTIONS } from './potions.js';
 import { PLAYER } from './combat.js';
-import { createWallet, createVendorShop, ShopUI } from './shop.js';
+import { createWallet, createVendorShop, createTutorialLock, ShopUI } from './shop.js';
 import { Life } from './life.js';
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL, LAKE, signedDist } from './data.js';
@@ -14,7 +14,7 @@ import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, bu
 import { buildTown, buildZones, buildCave } from './places.js';
 import { Hud, joystick } from './hud.js';
 import { Collider } from './collide.js';
-import { Kit } from './kit.js';
+import { Kit, blobShadow } from './kit.js';
 import { loadModels, placeBuildings, Foes, Boss } from './models.js';
 import { Quest } from './quest.js';
 import { Sfx, stepSurface } from './sfx.js';
@@ -152,6 +152,8 @@ for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh) { o.castShadow 
   halo.name = 'hall-crystal-halos'; scene.add(halo); pieces[pieces.length - 2].list.push(halo);
 }
 const mist = buildMist(scene);
+const backFog = new T.Sprite(new T.SpriteMaterial({ map: glowTexture(), color: '#dfe8ee', transparent: true, opacity: 0.42, depthWrite: false }));
+backFog.scale.set(13, 10, 1); backFog.visible = false; backFog.name = 'treefolk-backfog'; scene.add(backFog);
 // 湖面月光帶：水面上一條朝月亮方位延伸的加色長片，橫向碎紋隨時間滑動（夜晚、湖畔才顯示）
 const moonStreak = (() => {
   const c = document.createElement('canvas'); c.width = 64; c.height = 512; const x = c.getContext('2d');
@@ -186,6 +188,7 @@ const buildMs = performance.now() - t0;
 
 // 玩家：簡化人形（黑色長外套＋背劍）
 const player = new T.Group();
+player.add(blobShadow(1.4)); // 目標卡 plaza P0：人物腳下軟陰影
 const playerRim = { value: 0 };
 {
   // 身體各部位合併為單一頂點色網格（省繪製呼叫）
@@ -240,7 +243,8 @@ fight.onDrop = (kind, x, y) => loot.drop(rollDrops(kind), x, y);
 fight.onBossDrop = () => { const l = rollDrops('boss'); for (const d of l) bag.add(d.item, d.n); if (l.length) sfx.play('pickup'); return l.map((d) => ({ ...d, name: ITEMS[d.item].name })); };
 const journal = new Journal(quest, sfx, bag);
 const wallet = createWallet(window.localStorage);
-const shop = createVendorShop({ bag, wallet, store: window.localStorage });
+const tutorialLock = createTutorialLock(window.localStorage, bag);
+const shop = createVendorShop({ bag, wallet, store: window.localStorage, lock: tutorialLock });
 const tools = createTools({ bag, store: window.localStorage });
 const shopUI = new ShopUI({ shop, bag, wallet, sfx, tools, onClose: (l) => { if (l) hud.flash(`商販：${l[1]}`); } });
 story.onShop = () => shopUI.toggle(true);
@@ -249,7 +253,7 @@ const life = new Life(scene, { bag, hud, sfx, state, quest, names: (id) => itemI
   teach: () => quest.teachHints(), onResult: (kind, r) => { const s = quest.lifeResult(kind, r); if (s) { hud.flash('支線進度更新'); story.paintTracker?.(); } } });
 // 入門支線的物品往來：接取時領教學材料、交付時交出成品、完成時領工具（已有同款不補耐久）
 story.onEffects = (r) => {
-  for (const id of r.give || []) bag.add(id, 1);
+  for (const id of r.give || []) { bag.add(id, 1); tutorialLock.add(id); }
   if (r.take) bag.remove(r.take, 1);
   if (r.reward && bag.count(r.reward) < 1) { bag.add(r.reward, 1); const k = toolOf(r.reward); if (k) tools.gained(k); }
 };
@@ -313,7 +317,9 @@ function setNight(on) {
     scene.fog.color.set('#122a44'); scene.fog.near = 22; scene.fog.far = FAR * 0.5;
     hemi.color.set('#78a6d2'); hemi.groundColor.set('#1c4a48'); hemi.intensity = 1.0; sun.color.set('#9fb8ff'); sun.intensity = 0.45;
     flowers.halos.material.opacity = 0.85; flowers.halos.material.size = 3.0; flowers.reflect.material.opacity = 0.6; mist.lakeMat.opacity = 0.4;
+    for (const k of trees.kinds) for (const im of k.far) im.material.color.setScalar(0.6); // 目標卡 lake-night P0：遠樹壓暗，岸線跳出來
   } else {
+    for (const k of trees.kinds) for (const im of k.far) im.material.color.setScalar(1);
     scene.fog.color.set('#cfe2ee'); scene.fog.near = 110; scene.fog.far = FAR;
     hemi.color.set('#d8ecff'); hemi.groundColor.set('#6e7a40'); hemi.intensity = 1.25; sun.color.set('#ffeccc'); sun.intensity = 2.9;
     flowers.halos.material.opacity = 0.2; flowers.halos.material.size = 1.4; flowers.reflect.material.opacity = 0; mist.lakeMat.opacity = 0.12;
@@ -495,7 +501,13 @@ function frame() {
   trees.update(camera, scene.fog.far);
   // 霧團逐一繪製（每團一次呼叫）：只畫 180 公尺內，城鎮街景不再算到霧林道的 40 多團
   // 目標卡 shroud P0：近處霧團（22 公尺內）不擋樹人與玩家
-  for (const sp of mist.group.children) { const d = sp.position.distanceTo(camera.position); sp.visible = d < Math.min(scene.fog.far * 0.9, 180) && (state.night || d > 22); }
+  { // 目標卡 shroud P0：最近的樹人背後留一塊亮霧，把輪廓從背景分出來
+    let best = null, bd = 40;
+    if (!state.night) for (const f of foes.list) if (f.kind === 'treefolk' && f.g.visible) { const d = Math.hypot(f.x - state.x, f.y - state.y); if (d < bd) { bd = d; best = f; } }
+    backFog.visible = !!best;
+    if (best) { const dx = best.g.position.x - camera.position.x, dz = best.g.position.z - camera.position.z, L = Math.hypot(dx, dz) || 1; backFog.position.set(best.g.position.x + dx / L * 7, best.g.position.y + 3.2, best.g.position.z + dz / L * 7); }
+  }
+  for (const sp of mist.group.children) { const d = sp.position.distanceTo(camera.position); sp.visible = d < Math.min(scene.fog.far * 0.9, 180) && (state.night ? d > 12 : d > 30); } // 目標卡 shroud P0：近處霧片避開樹人與玩家
   grass.update(camera.position, t);
   water.userData.uni.uTime.value = t;
   for (const p of pieces) { const on = Math.hypot(state.x - p.at[0], state.y - p.at[1]) < p.r; for (const m of p.list) m.visible = on; }

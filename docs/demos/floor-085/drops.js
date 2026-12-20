@@ -36,7 +36,9 @@ export const LIFE_ITEMS = Object.fromEntries([
   ...LIFE_DATA.alchemy.flatMap((a) => [[a.id, { name: a.name, rarity: 'uncommon', desc: `${a.colorName}色的${a.name}。` }],
     [a.failure.item, { name: a.failure.name, rarity: 'common', desc: `調${a.name}失手的產物。` }]]),
 ]);
-export const itemInfo = (id) => ITEMS[id] || GOODS[id] || LIFE_ITEMS[id];
+// 教學專用物品：支線獎勵，商販不收
+export const TUTORIAL_ITEMS = { f085_practice_rod: { name: '短節練習竿', rarity: 'common', desc: '岑舟借你的短竿，竿節纏著舊麻線。教學專用，商販不收。', category: 'tool' } };
+export const itemInfo = (id) => ITEMS[id] || GOODS[id] || LIFE_ITEMS[id] || TUTORIAL_ITEMS[id];
 // 每列：物品、機率、數量範圍；同一隻魔物各列獨立擲骰
 export const DROPS = {
   treefolk: [['wet_leaf', 0.7, 1, 2], ['moss_core', 0.25, 1, 1], ['bluebell_knot', 0.06, 1, 1]],

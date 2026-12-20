@@ -56,8 +56,8 @@ function carvedBand() {
 // ── 廣場：雕紋台階側面、紅黃花圃、外圈矮籬、光束 ──
 export function buildPlazaDress(scene, env, lowSpec) {
   const band = carvedBand(), out = [];
-  const side = new T.MeshLambertMaterial({ map: band });
-  const top = worldMaterial(env.ground.flagstone, 2.6, '#fff4e2');
+  const side = new T.MeshLambertMaterial({ map: band, color: '#a89a86' }); // 目標卡 plaza P0：立面壓暗、石沿提亮
+  const top = worldMaterial(env.ground.flagstone, 2.6, '#fff4e2', { vary: true }); // 目標卡 plaza P1
   const tiers = new T.Group(); tiers.name = 'plaza';
   // 三層台階合成一個網格兩個材質群組（側面雕紋以 UV 拉長取代各自的貼圖 repeat；底蓋看不到，捨去）
   const tg = [];
@@ -75,7 +75,7 @@ export function buildPlazaDress(scene, env, lowSpec) {
   // 各階頂緣壓頂石（外挑、較亮）與牆腳暗線，讓雕紋牆面有厚度
   const lipK = new Kit();
   for (const [r, topH, h] of [[23.5, 0.72, 0.6], [16, 0.84, 0.3], [9.5, 0.96, 0.3]]) {
-    lipK.add(new T.CylinderGeometry(r + 0.28, r + 0.28, 0.12, lowSpec ? 48 : 72, 1, true), '#e8dcc4', 0, topH - 0.06, 0);
+    lipK.add(new T.CylinderGeometry(r + 0.28, r + 0.28, 0.12, lowSpec ? 48 : 72, 1, true), '#fff6e4', 0, topH - 0.06, 0);
     lipK.add(new T.CylinderGeometry(r + 0.17, r + 0.2, 0.07, lowSpec ? 48 : 72, 1, true), '#5a4b38', 0, topH - h + 0.035, 0);
   }
   const lips = lipK.mesh(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })); lips.name = 'plaza-lips';

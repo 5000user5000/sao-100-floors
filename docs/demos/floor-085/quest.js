@@ -339,7 +339,7 @@ export const SIDE = [
       { id: 'fish', text: '在幻燈湖畔釣起花影短鯽（釣魚）' },
       { id: 'deliver', text: '把花影短鯽交給岑舟量身', spot: 'cenzhou' },
     ],
-    reward: { id: 'illust_f085_petal_bobber', kind: 'illustration', note: '插畫「花影短鯽過花圖」' } },
+    reward: { id: 'illust_f085_petal_bobber', kind: 'illustration', note: '短節練習竿、插畫「花影短鯽過花圖」' } },
   { floor: 85, id: 'under-the-seam', title: '石縫下的一盞燈', giver: 'shaoheng', requires: ['flag_f085_flow_traced'],
     steps: [
       { id: 'ore', text: '在清流石窟入口敲下一份淡燈晶砂（採礦，借用探礦鎬）' },
@@ -464,8 +464,8 @@ export const TEACH = {
 export const SKILL_STEPS = {
   'one-white-stroke': { herb: { kind: 'herbs', item: 'f085_herbs_01' }, brew: { kind: 'alchemy', item: 'f085_alchemy_01' }, give: ['wet_leaf', 'f085_ores_01'], deliverItem: 'f085_alchemy_01', tool: 'f085_vendor_shears',
     done: [['禾青', '從那棵樹回頭看，白線清清楚楚的，這把剪子就交給你啦。', 'smile'], ['系統', '支線完成：獲得彎口草剪、插畫「三筆霧莎與白樁描線膏」。']], wait: [['禾青', '先記住三筆白線，繞成一圈的白環莎可得留下。']] },
-  'across-the-petals': { fish: { kind: 'fishing', item: 'f085_fish_01' }, deliverItem: 'f085_fish_01',
-    done: [['岑舟', '才兩指寬的嘴，倒挺會挑軟的地方下口。', 'smile'], ['岑舟', '竿子歸你啦，下回換我站在旁邊數你丟幾團餌。', 'smile'], ['系統', '支線完成：獲得插畫「花影短鯽過花圖」。']], wait: [['岑舟', '這一下是牠在啄邊兒，手腕先別動。']] },
+  'across-the-petals': { fish: { kind: 'fishing', item: 'f085_fish_01' }, give: ['f085_vendor_bran'], deliverItem: 'f085_fish_01', tool: 'f085_practice_rod',
+    done: [['岑舟', '才兩指寬的嘴，倒挺會挑軟的地方下口。', 'smile'], ['岑舟', '竿子歸你啦，下回換我站在旁邊數你丟幾團餌。', 'smile'], ['系統', '支線完成：獲得短節練習竿、插畫「花影短鯽過花圖」。']], wait: [['岑舟', '這一下是牠在啄邊兒，手腕先別動。']] },
   'under-the-seam': { ore: { kind: 'mining', item: 'f085_ores_01' }, deliverItem: 'f085_ores_01', tool: 'f085_vendor_pick',
     done: [['邵衡', '攤開來看，六個角都在，這一鎬收得好。', 'smile'], ['邵衡', '圖上那道短線是你敲的，往後照這個角度就行。'], ['系統', '支線完成：獲得短柄探礦鎬、插畫「淡燈晶砂層縫圖」。']], wait: [['邵衡', '摸摸這道縫，指尖沾砂的地方才好下鎬。']] },
 };

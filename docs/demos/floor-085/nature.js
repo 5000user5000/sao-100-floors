@@ -101,7 +101,7 @@ export function buildRoute(ground, lowSpec) {
       const p = P[i], q = P[Math.min(i + 1, P.length - 1)], o = P[Math.max(i - 1, 0)];
       let dx = q.x - o.x, dy = q.y - o.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
       const w = cave ? 3.4 : 2.4 + Math.sin(i * 0.37) * 0.3;
-      for (const [o2, al] of [[-w - 1.4, 0], [-w, 1], [w, 1], [w + 1.4, 0]]) {
+      for (const [o2, al] of (cave ? [[-w - 1.4, 0], [-w, 1], [w, 1], [w + 1.4, 0]] : [[-w - 2.2, 0], [-w + 0.4, 1], [w - 0.4, 1], [w + 2.2, 0]])) {
         const x = p.x - dy * o2, y = p.y + dx * o2;
         pos.push(x, heightAt(x, y) + 0.08, -y);
         uv.push(x / (cave ? 2.6 : 5), y / (cave ? 2.6 : 5));
@@ -116,6 +116,18 @@ export function buildRoute(ground, lowSpec) {
     g.setIndex(idx);
     g.computeVertexNormals();
     const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: cave ? ground.flagstone : ground.dirt, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    if (!cave) m.material.onBeforeCompile = (sh) => {
+      // 目標卡 street/bounty P0：路緣以低頻雜訊打散硬邊、邊帶偏細砂礫色，路心不變
+      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+{ float e = vColor.a; float n = texture2D(map, vMapUv * 0.31 + 0.17).g + 0.6 * texture2D(map, vMapUv * 0.9 + 0.53).r - 0.8;
+  diffuseColor.a = smoothstep(0.08, 0.7, e + n * 0.75 * (1.0 - e * 0.7)) * 0.95;
+  diffuseColor.rgb *= mix(vec3(1.05, 1.0, 0.9), vec3(1.0), smoothstep(0.4, 0.95, e));
+  // 豐饒林道：路面也疊上與地表同一張樹冠光斑
+  vec2 q = vec2(vMapUv.x, -vMapUv.y) * 5.0;
+  float bkt = 1.0 - smoothstep(120.0, 200.0, distance(q, vec2(-450.0, -490.0)));
+  float ck = sin(q.x * 0.23 + sin(q.y * 0.11) * 2.3) * sin(q.y * 0.21 + sin(q.x * 0.13) * 2.1) + 0.35 * sin(q.x * 0.61 + q.y * 0.47);
+  diffuseColor.rgb *= mix(1.0, mix(0.7, 1.3, smoothstep(0.05, 0.45, ck)), bkt); }`);
+    };
     m.name = cave ? 'route-cave' : 'route'; m.receiveShadow = true;
     meshes.push(m);
   }

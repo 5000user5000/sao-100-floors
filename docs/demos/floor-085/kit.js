@@ -1,5 +1,6 @@
 // 程序幾何工具：把多個帶頂點色的幾何合併成單一網格，減少繪製呼叫。
 import * as T from '../floor-041/three.module.min.js';
+import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
 
 const tmpC = new T.Color();
 
@@ -91,4 +92,24 @@ export function glowTexture() {
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   return t;
+}
+
+// 接觸軟陰影：共用徑向漸層材質；blobShadow 掛在會動的物件下，blobField 把靜物腳下的陰影合成一個網格
+let blobMat = null;
+export function blobMaterial() {
+  if (!blobMat) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 3, 32, 32, 32);
+    g.addColorStop(0, 'rgba(12,18,8,0.6)'); g.addColorStop(0.55, 'rgba(12,18,8,0.32)'); g.addColorStop(1, 'rgba(12,18,8,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    blobMat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+  }
+  return blobMat;
+}
+export function blobShadow(size = 1.6) {
+  const m = new T.Mesh(new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2), blobMaterial()); m.position.y = 0.05; m.name = 'blob'; m.renderOrder = 1;
+  return m;
+}
+export function blobField(pts, heightAt, name = 'blob-field') {
+  const gs = pts.map(([x, y, sx, sz = sx, ry = 0]) => { const g = new T.PlaneGeometry(sx, sz).rotateX(-Math.PI / 2); g.rotateY(ry); g.translate(x, heightAt(x, y) + 0.06, -y); return g; });
+  const m = new T.Mesh(mergeGeometries(gs), blobMaterial()); m.name = name; m.renderOrder = 1;
+  return m;
 }
