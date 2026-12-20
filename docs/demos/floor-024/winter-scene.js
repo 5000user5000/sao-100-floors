@@ -1,5 +1,5 @@
 // What the year-end event puts into the scene: the sail tree with its lanterns, lanterns along the harbour boat and the snow near the camera.
-// The dates and places are in winter-data.js; the crab is placed with the other monsters.
+// The rules are in winter.js and winter-data.js; the crab is a foe (foe-data.js `frostcrab`) and is drawn by the foe view.
 import * as T from 'three';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { mast, lit, coldZones } from './winter-data.js';

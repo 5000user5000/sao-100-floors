@@ -1,5 +1,5 @@
-// The new Kirito: heroes.js loads him as the floor's Kirito.
-// This file holds the measures of the new figure and may be read without a browser.
+// The new Kirito: heroes.js loads him as the floor's Kirito. His moves, reach and numbers stay those of
+// combat-data.js; this file holds the measures of the new figure and may be read without a browser.
 import { clearFace, warmSkin } from './yuuki.js';
 import { paint } from './expression.js';
 
@@ -23,7 +23,7 @@ export const sole = {height:.096,heel:-.066,ball:.098,toe:.190,bend:32};
 export function refit(gaits) { gaits.kirito = {...gaits.kirito,leg,sole}; }
 
 // Where his fringe begins, and how bright his skin is against the light of the game. See yuuki.js.
-export const chin = 1.450, lift = [1.95,1.50,1.46];
+export const chin = 1.450, lift = [1.45,1.22,1.20];
 
 export async function loadKirito() {
   const T = await import('three'), {getSmartGltfLoader} = await import('../floor-001/glb-rig-loader.js');

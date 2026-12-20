@@ -10,8 +10,6 @@ export async function makeClerk(scene, board, prop) {
   const line = { x: axle.x - 1.12, z: axle.z - .105 };
   const npc = await loadNpc('./npc_cheng.glb', [line.x - .29, DECK, -3.78], 0);
   scene.add(npc.model);
-  // Under the stall roof she stands in its shade; a shadow of her own would only cost another pass of her triangles.
-  npc.model.traverse(o => { o.userData.flat = true; });
   prop('BoardFrame', board, [0, 0, -.03]);
   prop('Pulley', board, [-1.12, 0, 0]);
   const rope = prop('HandLine', scene, [line.x, axle.y, line.z]);

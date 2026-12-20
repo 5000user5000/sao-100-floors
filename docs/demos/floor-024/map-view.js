@@ -36,7 +36,8 @@ function label(ctx, text, x, y, size, color = '#fff') {
 }
 
 // Draws onto two square canvases handed to whichever interface is installed.
-export function createMapView(state, mini, full, city, stones = () => []) {
+// `shops()` gives small round marks [{center,label,color}] for the places the player may enter now (the HUD only draws the canvas).
+export function createMapView(state, mini, full, city, stones = () => [], shops = () => []) {
   mini.width = mini.height = 256;
   full.width = full.height = 1400;
   const view = {x:500,y:1520,span:4300}; // map point in the centre and metres across
@@ -142,6 +143,18 @@ export function createMapView(state, mini, full, city, stones = () => []) {
         if (level === 'seen') label(ctx,'？',...project(place.center),42,ink.goal);
         else if (plan && place.id === 'panareze') streets(ctx,project);
         else land(ctx,place,project,5);
+      }
+      for (const {center,label:text,color} of shops()) {
+        const [x,y] = project(center);
+        if (Math.hypot(x-c,y-c) > c-14) continue;
+        ctx.beginPath();
+        ctx.arc(x,y,9,0,7);
+        ctx.fillStyle = color;
+        ctx.strokeStyle = '#0b2530';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fill();
+        label(ctx,text,x,y,13);
       }
       if (goal) {
         const {angle,distance,outside} = rim(point,goal,radius*.86);

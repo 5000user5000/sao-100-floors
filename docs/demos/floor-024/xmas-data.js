@@ -1,4 +1,4 @@
-// Where the city decorations of the year-end event stand. No DOM and no Three.js here.
+// Where the city decorations of the year-end event stand (floors/floor-024/events/winter-night.md, "全城裝飾"). No DOM and no Three.js here.
 // Map metres: x east, y north; the scene's z is -y. The yaw of a piece turns its +Z side, which is the side that is seen.
 import { local, deckHeight } from './city-map.js';
 
@@ -22,6 +22,7 @@ export const clear = [[0,4.5],[3.7,3.1],[-10,8],[-16.5,-18.5],[-16,17],[-12.4,17
 const away = 3.6;
 // The arcade keeps its door and windows behind a colonnade this deep.
 const arcade = 2.7;
+const overhang = .45;
 const doorTypes = ['house-arcade','house-narrow','house-wide'];
 
 const ring = (cx, cy, r, a) => [cx+r*Math.cos(a*rad),cy+r*Math.sin(a*rad)];
@@ -69,12 +70,18 @@ export function placements(data, ground, {phone = true} = {}) {
   out.candle = candles;
 
   // Ice on the eaves of the streets of the west bank, away from the doors.
+  // The roofs overhang the walls by `overhang` (city.js): a gable-side house has its eave along the front, a gable-front house along both sides.
   const west = data.buildings.filter(b => b.center[0] < -100 && ['house-narrow','house-wide'].includes(b.type));
-  const eaves = [];
+  const eaves = [], line = (b, t) => t.depth/2+overhang;
+  const sites = [];
   for (const {b} of rank(west.map(b => ({b})),[-123,0])) {
-    const t = types[b.type], x = t.door.x <= 0 ? t.width/2-1.6 : -(t.width/2-1.6);
-    const at = local(b,x,-t.depth/2-.1);
-    if (eaves.length < pick('icicle')) eaves.push({at,y:level(at)+t.eave-.05,yaw:b.rot*rad,building:b.id});
+    const t = types[b.type];
+    if (t.roof === 'gable-side') for (const x of [-3.2,3.2]) sites.push({b,t,at:local(b,x,-line(b,t)-.05),turn:0});
+    else for (const s of [-1,1]) sites.push({b,t,at:local(b,s*(t.width/2+overhang+.05),-t.depth/2+.6),turn:Math.PI/2});
+  }
+  // Wide houses first, so the short phone list sits on the street front.
+  for (const e of [...sites.filter(s => s.turn === 0),...sites.filter(s => s.turn)]) {
+    if (eaves.length < pick('icicle') && far(e.at)) eaves.push({at:e.at,y:level(e.at)+e.t.eave-.05,yaw:e.b.rot*rad+e.turn,building:e.b.id});
   }
   out.icicle = eaves;
 
