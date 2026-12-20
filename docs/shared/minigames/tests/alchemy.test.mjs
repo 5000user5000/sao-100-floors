@@ -82,3 +82,16 @@ test('同種子同操作結果相同；難度放寬溫度帶', () => {
   const e = createBrew({ recipe: R, difficulty: 'easy' }).state.band, h = createBrew({ recipe: R, difficulty: 'hard' }).state.band;
   assert.ok(e[1] - e[0] > h[1] - h[0]);
 });
+
+test('提示用 names 顯示材料名稱，缺名時退回 ID', () => {
+  const [a, b2] = R.order;
+  const g = createBrew({ recipe: R, seed: 1, names: { [a]: '甲草' } });
+  grindAll(g);
+  const line = g.hints()[0];
+  assert.ok(line.includes('甲草'), line);
+  assert.ok(!line.includes(a), line);
+  if (b2) assert.ok(line.includes(b2), line);
+  assert.equal(g.state.recipe.orderNames[0], '甲草');
+  const f = createBrew({ recipe: R, seed: 1, names: (id) => `名-${id}` });
+  assert.ok(f.hints()[0].includes(`名-${a}`));
+});

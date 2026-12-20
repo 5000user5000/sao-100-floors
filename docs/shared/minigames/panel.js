@@ -2,6 +2,8 @@
 // 按住畫面（或空白鍵）= 按住；需要點位置的階段（找草藥、敲礦、揮網）改為點擊。
 // mountMinigamePanel(parent, game, {onDone, onEvent, art, reducedMotion, colorBlind, labels}) → {el, destroy()}
 // art: 圖檔資料夾 URL（例如 new URL('./assets/', import.meta.url)），省略時只畫向量圖形。
+// 釣魚、採藥、煉金、採礦的擬真畫面在 scenes.js。
+import { createScenes } from './scenes.js';
 
 const CSS = `
 .mg-panel{--mg-bg:rgba(10,16,28,.94);--mg-fg:#eef4ff;--mg-accent:#f2b84b;--mg-ok:#3d9df2;--mg-bad:#f28c28;--mg-tap:52px;
@@ -51,8 +53,10 @@ export function mountMinigamePanel(parent, game, o = {}) {
   }
 
   let note = '', shake = 0, raf = 0, last = win.performance.now(), actKey = '';
+  let scene = null;
   const unsub = game.on('*', (e) => {
     o.onEvent?.(e);
+    scene?.onEvent(e);
     const say = { nibble: '浮標輕點……', bite: '大幅下沉！', spooked: '太早了，魚跑了', miss: '錯過了', snap: '線斷了', escape: '魚跑掉了', hook: '上鉤！',
       'wrong-plant': `認錯了${e.difference ? `：${e.difference}` : ''}`, snap_herb: '', scuff: '刮到根了', 'branch-free': '一段根鬆開了', tool: e.correct ? '工具正確' : '工具不合適',
       tap: e.sound === 'ring' ? '清脆——有裂縫' : '悶聲', strike: e.result ? { clean: '漂亮的一擊', off: '打偏，崩了一角', 'too-hard': '太用力了', 'too-soft': '力道不夠' }[e.result] : (e.correct ? '好！' : '不對'),
@@ -84,15 +88,20 @@ export function mountMinigamePanel(parent, game, o = {}) {
     const st = game.state;
     if (game.type === 'herbs' && game.phase === 'find') {
       const best = st.plants.map((pl) => ({ pl, d: Math.hypot(pl.x - p.x, pl.y - p.y) })).sort((a, b) => a.d - b.d)[0];
-      if (best && best.d < 0.12) game.choose({ plant: best.pl.i });
+      if (best && best.d < 0.12) { scene.pointer.tap = best.pl.i; game.choose({ plant: best.pl.i }); }
     } else if (game.type === 'herbs') {
-      game.choose({ angle: Math.atan2(p.x - 0.5, 0.75 - p.y) * 180 / Math.PI }); game.press(); hold.classList.add('on');
+      game.choose({ angle: Math.atan2(p.x - 0.5, (0.55 - p.y) * H / W) * 180 / Math.PI }); game.press(); hold.classList.add('on');
     } else if (game.type === 'mining') {
-      game.choose({ tap: (Math.atan2(p.x - 0.5, -(p.y - 0.5) * H / W) * 180 / Math.PI + 360) % 360 });
+      const tap = (Math.atan2(p.x - 0.5, -(p.y - 0.5 - 14 / H) * H / W) * 180 / Math.PI + 360) % 360;
+      scene.pointer.tapAngle = tap; game.choose({ tap });
     } else game.choose({ x: p.x, y: p.y });
     renderActions(true);
   });
-  cv.addEventListener('pointermove', (e) => { if (game.type === 'herbs' && game.phase === 'extract' && e.buttons) { const p = toLocal(e); game.choose({ angle: Math.atan2(p.x - 0.5, 0.75 - p.y) * 180 / Math.PI }); } });
+  cv.addEventListener('pointermove', (e) => {
+    const p = toLocal(e); scene.pointer.x = p.x; scene.pointer.y = p.y;
+    if (game.type === 'herbs' && game.phase === 'extract' && e.buttons) game.choose({ angle: Math.atan2(p.x - 0.5, (0.55 - p.y) * H / W) * 180 / Math.PI });
+  });
+  cv.addEventListener('pointerleave', () => { scene.pointer.x = -1; scene.pointer.y = -1; });
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 
   function actionsFor(st) {
@@ -149,64 +158,9 @@ export function mountMinigamePanel(parent, game, o = {}) {
   };
   const text = (t, x, y, size = 16, c = FG) => { ctx.fillStyle = c; ctx.font = `${size}px system-ui`; ctx.fillText(t, x, y); };
   const prop = (n, x, y, s) => { if (img[n]) ctx.drawImage(img[n], x - s / 2, y - s / 2, s, s); return !!img[n]; };
+  scene = createScenes({ ctx, W, H, img, icon, reduced, o, game, bar, text, prop });
 
   const draw = {
-    fishing(st) {
-      ctx.fillStyle = 'rgba(30,70,110,.55)'; ctx.fillRect(0, H * 0.45, W, H * 0.55);
-      if (st.arc) { ctx.strokeStyle = DIM; ctx.setLineDash([6, 6]); ctx.beginPath(); st.arc.forEach((p, i) => { const X = 40 + p.x * 26, Y = H * 0.45 - p.y * 12; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.stroke(); ctx.setLineDash([]); bar(40, 40, 240, 16, st.power, null, `距離 ${st.aimDistance.toFixed(1)} m`); }
-      const bx = 40 + Math.min(st.distance, 22) * 26, by = H * 0.47 + (reduced ? 0 : st.bobber * 18) + (st.biting ? 10 : 0);
-      if (game.phase !== 'cast' && game.phase !== 'ready') {
-        ctx.strokeStyle = DIM; ctx.beginPath(); ctx.moveTo(20, 40); ctx.lineTo(bx, by); ctx.stroke();
-        if (!prop('bobber', bx, by, 40)) { ctx.fillStyle = st.biting ? BAD : OK; ctx.beginPath(); ctx.arc(bx, by, 8, 0, 7); ctx.fill(); }
-        if (st.biting) text('！咬鉤', bx - 20, by - 26, 20, BAD);
-      }
-      if (game.phase === 'fight') {
-        prop('fish-shadow', bx, H * 0.75, 90);
-        bar(40, 40, 300, 18, st.tension / (st.maxTension * 1.15), [0.2, 0.74], `張力 ${Math.round(st.tension * 100)}`, 0.74);
-        bar(40, 90, 300, 10, st.stamina, null, `魚體力 ${Math.round(st.stamina * 100)}%`);
-        text(`距離 ${st.distance.toFixed(1)} m　${{ rest: '休息', swim: '游動', dart: '猛衝', run: '逃竄' }[st.mode]}`, 360, 54);
-      }
-    },
-    herbs(st) {
-      if (st.plants) for (const p of st.plants) {
-        const X = p.x * W, Y = p.y * H;
-        const ic = p.variant === 2 ? null : icon(p.variant === 0 ? st.herb.id : `${st.herb.id}_lookalike`);
-        if (ic) { ctx.drawImage(ic, X - 32, Y - 40, 64, 64); continue; }
-        ctx.strokeStyle = p.variant === 2 ? '#7a9' : '#9d6'; ctx.lineWidth = 3;
-        for (let k = -2; k <= 2; k += 1) { ctx.beginPath(); ctx.moveTo(X, Y + 20); const tipX = X + k * 9, tipY = Y - 18 + Math.abs(k) * 3; ctx.lineTo(tipX, tipY);
-          if (p.variant === 0) ctx.lineTo(tipX + 7, tipY); else if (p.variant === 1) ctx.lineTo(tipX + 3, tipY + 7); ctx.stroke(); }
-        if (p.variant !== 2) { ctx.fillStyle = p.variant === 0 ? '#f4e9c8' : '#e9e2d0'; ctx.beginPath(); ctx.arc(X, Y - 20, 4, 0, 7); ctx.fill(); }
-      } else {
-        ctx.fillStyle = '#5a3d25'; ctx.fillRect(0, H * 0.55, W, H * 0.45);
-        ctx.fillStyle = `rgba(120,85,50,${st.soil})`; ctx.beginPath(); ctx.ellipse(W / 2, H * 0.6, 110, 40, 0, 0, 7); ctx.fill();
-        ctx.strokeStyle = '#9d6'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(W / 2, H * 0.6); ctx.lineTo(W / 2, H * 0.25); ctx.stroke();
-        st.branches.forEach((br, i) => { const a = br.angle * Math.PI / 180, L = 70 + i * 15; ctx.strokeStyle = br.snapped ? BAD : i === st.branch?.index ? FG : '#d9c39a';
-          ctx.setLineDash(br.snapped ? [4, 4] : []); ctx.beginPath(); ctx.moveTo(W / 2, H * 0.6); ctx.lineTo(W / 2 - Math.sin(a) * L, H * 0.6 + Math.cos(a) * L); ctx.stroke(); ctx.setLineDash([]); });
-        if (game.phase === 'extract') {
-          const a = st.pullAngle * Math.PI / 180; ctx.strokeStyle = OK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W / 2, H * 0.6); ctx.lineTo(W / 2 + Math.sin(a) * 90, H * 0.6 - Math.cos(a) * 90); ctx.stroke();
-          bar(40, 40, 260, 18, st.pressure, st.band, `施力（綠區）　根 ${st.branch ? st.branch.index + 1 : '-'} / ${st.branches.length}`, st.band[1]);
-        }
-        if (game.phase === 'clear') bar(40, 40, 260, 14, 1 - st.soil, null, '撥土');
-      }
-      text(`${st.herb.name}　${st.herb.feature || ''}`, 20, H - 16, 15);
-    },
-    alchemy(st) {
-      const c = st.color; ctx.fillStyle = '#2b2b30'; ctx.beginPath(); ctx.ellipse(W / 2, H * 0.62, 120, 70, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ctx.beginPath(); ctx.ellipse(W / 2, H * 0.58, 100, 34, 0, 0, 7); ctx.fill();
-      const tgt = o.targetColor || null; if (tgt) { ctx.fillStyle = `rgb(${tgt.join(',')})`; ctx.fillRect(W - 70, 20, 50, 30); text('目標色', W - 72, 66, 13); }
-      if (!reduced) for (let k = 0; k < st.bubbles * 8; k += 1) { ctx.strokeStyle = DIM; ctx.beginPath(); ctx.arc(W / 2 - 80 + ((k * 37 + game.state.time * 60) % 160), H * 0.56, 4, 0, 7); ctx.stroke(); }
-      if (st.grinding) { prop('mortar', W / 2, H * 0.3, 90); bar(40, 40, 260, 16, st.grinding.fineness, [st.grinding.target - 0.08, st.grinding.target + 0.08], `研磨 ${o.names?.[st.grinding.id] || st.grinding.id} 細度`); }
-      else { const lo = 10, hi = 90, f = (t) => (t - lo) / (hi - lo); bar(40, 40, 260, 16, f(st.temp), [f(st.band[0]), f(st.band[1])], `溫度 ${st.temp.toFixed(0)}°C`, f(st.band[1] + 8));
-        text(`攪拌 ↻${st.stirs.cw} ↺${st.stirs.ccw}　已投入 ${st.added.length}/${st.recipe.order.length}`, 40, 90, 14); }
-    },
-    mining(st) {
-      const cx = W / 2, cy = H / 2, R = 110; ctx.fillStyle = '#6d6a66'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
-      for (const c of st.cracks) if (c.found) { const a = (c.angle - 90) * Math.PI / 180; ctx.strokeStyle = OK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * R * 0.5, cy + Math.sin(a) * R * 0.5); ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.stroke(); }
-      ctx.fillStyle = FG; ctx.beginPath(); ctx.moveTo(cx - 10, cy - R - 22); ctx.lineTo(cx + 10, cy - R - 22); ctx.lineTo(cx, cy - R - 4); ctx.fill();
-      prop('pickaxe', cx + 140, cy - 80, 80);
-      bar(40, H - 40, 240, 14, st.power, st.powerBand, '力道', st.powerBand[1]);
-      text(`純度 ${Math.round(st.purity * 100)}%　進度 ${Math.round(st.progress * 100)}%`, 340, H - 30);
-    },
     smithing(st) {
       const g = st.glowRgb; ctx.fillStyle = `rgb(${g.join(',')})`; ctx.fillRect(W / 2 - 120, H * 0.5, 240, 30);
       prop('hammer', W / 2 + 160, H * 0.4, 90);
@@ -252,8 +206,8 @@ export function mountMinigamePanel(parent, game, o = {}) {
     ctx.save();
     if (shake > 0) { shake -= dt; ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6); }
     ctx.clearRect(0, 0, W, H);
-    if (img[BG[game.type]]) { ctx.globalAlpha = 0.55; ctx.drawImage(img[BG[game.type]], 0, 0, W, H); ctx.globalAlpha = 1; }
-    draw[game.type]?.(st);
+    if (img[BG[game.type]]) { ctx.globalAlpha = scene.has(game.type) ? 1 : 0.55; ctx.drawImage(img[BG[game.type]], 0, 0, W, H); ctx.globalAlpha = 1; }
+    if (scene.has(game.type)) scene.draw(st, dt); else draw[game.type]?.(st);
     const res = game.result();
     if (res.status === 'success' || res.status === 'skipped') { const ic = icon(res.item); if (ic) ctx.drawImage(ic, W / 2 - 64, H / 2 - 64, 128, 128); }
     text(PHASE[game.phase] || game.phase, W - 120, H - 16, 20, game.phase === 'bite' ? BAD : FG);

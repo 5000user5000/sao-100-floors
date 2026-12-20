@@ -4,11 +4,11 @@ import { renderEffect } from '../audio/synth/synth.mjs';
 
 /** 事件 → 音效 id。函式形式可依事件內容選音。 */
 export const SFX_MAP = {
-  fishing: { cast: 'fish-cast', splash: 'fish-splash', nibble: 'fish-nibble', bite: 'fish-bite', 'tension-warn': 'fish-strain', snap: 'fish-snap', land: 'fish-land', reel: 'fish-reel' },
-  mining: { tap: 'mine-hit', strike: (e) => (e.result === 'off' || e.result === 'too-hard' ? 'mine-crack' : 'mine-hit'), 'break-free': 'mine-fall', shatter: 'mine-crack' },
+  fishing: { cast: 'fish-cast', splash: 'fish-splash', nibble: 'fish-nibble', bite: 'fish-bite', 'tension-warn': 'fish-strain', snap: 'fish-snap', land: 'fish-land', reel: 'fish-reel', hook: 'fish-splash', escape: 'fish-splash' },
+  mining: { tap: (e) => (e.sound === 'ring' ? 'mine-ring' : 'mine-thud'), strike: (e) => (e.result === 'off' || e.result === 'too-hard' ? 'mine-crack' : 'mine-hit'), 'break-free': 'mine-fall', shatter: 'mine-crack' },
   smithing: { strike: (e) => (e.force === 'heavy' ? 'forge-hard' : 'forge-soft'), crack: 'forge-mid', quench: 'forge-quench' },
   cooking: { add: 'cook-add', flip: 'cook-add', cover: 'cook-add', chop: 'cook-add', step: (e) => (e.step?.do === 'heat' ? 'cook-fire' : null), late: 'cook-burn', fail: 'cook-burn', success: 'cook-boil' },
-  herbs: { clear: null, scuff: 'herb-dig', tool: (e) => (e.tool === 'dig' ? 'herb-dig' : 'herb-cut'), 'branch-free': 'herb-root', snap: 'herb-cut', harvest: 'herb-root' },
+  herbs: { found: 'herb-rustle', 'wrong-plant': 'herb-rustle', cleared: 'herb-dig', scuff: 'herb-dig', tool: (e) => (e.tool === 'dig' ? 'herb-dig' : 'herb-cut'), 'branch-free': 'herb-root', snap: 'herb-cut', harvest: 'herb-root' },
   alchemy: { grind: 'alchemy-grind', add: 'alchemy-pour', stir: 'alchemy-stir', decant: 'alchemy-color', ruined: 'alchemy-fail', 'boil-over': 'alchemy-bubble', success: 'alchemy-success' },
   woodcutting: { chop: 'mine-hit', creak: 'mine-crack', thud: 'mine-fall' },
   bugs: { swing: 'bug-swing', flee: 'bug-escape', success: 'bug-caught' },

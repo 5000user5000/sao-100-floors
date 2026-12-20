@@ -6,6 +6,7 @@ import { createBase, expose, clamp, lerp } from './core.js';
  * recipe: {id, name, item, order:[材料ID], grind?:{材料ID: 0–1 目標細度}, temp:[lo,hi] °C,
  *          stir:{dir:'cw'|'ccw', turns}, color:[r,g,b], base?:[r,g,b], failure?:{item,name},
  *          variants?:[{id, when:'hot'|'cold'|'reverse'|'over', item, name}]}
+ * opts.names: 材料 ID → 顯示名稱（物件 {id:name} 或函式 id => name），提示與面板用；缺名時顯示 ID。
  */
 export function createBrew(opts = {}) {
   const b = createBase('alchemy', opts);
@@ -19,6 +20,7 @@ export function createBrew(opts = {}) {
     stirs: { cw: 0, ccw: 0 }, mix: 0, inBand: 0, above: 0, below: 0, brewTime: 0, bubbles: 0,
   };
   const target = (id) => r.grind[id] ?? 0.6;
+  const nameOf = (id) => (typeof opts.names === 'function' ? opts.names(id) : opts.names?.[id]) || id;
   b.setPhase('grind');
 
   const color = () => {
@@ -50,7 +52,7 @@ export function createBrew(opts = {}) {
 
   const impl = {
     snapshot: () => ({
-      recipe: { id: r.id, name: r.name, order: r.order.slice(), temp: r.temp.slice(), stir: { ...r.stir } },
+      recipe: { id: r.id, name: r.name, order: r.order.slice(), orderNames: r.order.map(nameOf), temp: r.temp.slice(), stir: { ...r.stir } },
       grinding: b.phase === 'grind' ? { id: r.order[s.gi], fineness: +s.ground[s.gi].toFixed(2), target: target(r.order[s.gi]) } : null,
       ground: s.ground.map((x) => +x.toFixed(2)), added: s.added.slice(), temp: +s.temp.toFixed(1), band,
       stirs: { ...s.stirs }, mix: +s.mix.toFixed(3), color: color(), bubbles: +s.bubbles.toFixed(2), holding: s.holding,
@@ -101,7 +103,7 @@ export function createBrew(opts = {}) {
       if (s.temp > band[1] + 25) { b.emit('boil-over', {}); b.finish('fail', { reason: 'boil-over', item: r.failure?.item || null, name: r.failure?.name || null }); }
     },
     auto: () => ({ item: r.item, name: r.name, color: r.color }),
-    hints: () => ({ grind: ['按研磨，細度到目標刻度就換下一樣'], brew: [`依序投入：${r.order.join(' → ')}`, `${r.temp[0]}–${r.temp[1]}°C，${r.stir.dir === 'cw' ? '順時針' : '逆時針'} ${r.stir.turns} 圈`, '顏色到目標就出鍋'] }[b.phase] || []),
+    hints: () => ({ grind: [`研磨${nameOf(r.order[s.gi])}，細度到目標刻度就換下一樣`], brew: [`依序投入：${r.order.map(nameOf).join(' → ')}`, `${r.temp[0]}–${r.temp[1]}°C，${r.stir.dir === 'cw' ? '順時針' : '逆時針'} ${r.stir.turns} 圈`, '顏色到目標就出鍋'] }[b.phase] || []),
   };
   return expose(b, impl);
 }

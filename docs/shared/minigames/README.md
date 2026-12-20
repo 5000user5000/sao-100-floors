@@ -1,12 +1,12 @@
 # 生活技能小遊戲（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲、伐木）
 
-採集與製作時用的小遊戲。每種都照實際動作拆成步驟，而不是只按一次時機條。規則與畫面分開：規則是純 ES module，不依賴 DOM 或 three.js；`panel.js` 是可選的觸控面板，`sfx.js` 是可選的音效。試玩：`docs/shared/minigames/demo.html`。
+採集與製作時用的小遊戲。每種都照實際動作拆成步驟，而不是只按一次時機條。規則與畫面分開：規則是純 ES module，不依賴 DOM 或 three.js；`panel.js` 是可選的觸控面板（釣魚、採藥、煉金、採礦的擬真畫面在 `scenes.js`），`sfx.js` 是可選的音效。試玩：`docs/shared/minigames/demo.html`。
 
 | 類型 | 建立 | 步驟 | 結果欄位 |
 |---|---|---|---|
 | `fishing` | `createFishing({species, zone, hour, weather, rod, line, bait})` | 按住蓄力拋竿（往返，附弧線預覽）→ 等待，小抖動是試咬，提早揚竿會嚇跑魚 → 大幅下沉時揚竿 → 拉扯：按住收線、放開放線，魚有體力與動作（休息、游動、猛衝、逃竄），張力過高斷線、太鬆脫鉤、線放光逃走 → 上岸 | `species, name, size, rarity, item` |
 | `herbs` | `createHerbGathering({herb, field, decoys, hour})` | 在相似植物中認出正確那株 → 按住撥土（過頭會刮傷）→ 選工具：挖根、剪莖、摘花 → 依根向拖曳方向、按住施力，壓力停在綠區；太猛一段段斷根 | `intact, freshness, toolOk` |
-| `alchemy` | `createBrew({recipe})` | 研缽研磨到目標細度 → 按住加火控溫 → 依序投料 → 依方向攪拌、看顏色變化 → 對的顏色出鍋。錯序、過攪、太冷做出失敗品；過熱、逆攪可得變種 | `item, variant, color, orderErrors` |
+| `alchemy` | `createBrew({recipe, names})` | 研缽研磨到目標細度 → 按住加火控溫 → 依序投料 → 依方向攪拌、看顏色變化 → 對的顏色出鍋。錯序、過攪、太冷做出失敗品；過熱、逆攪可得變種 | `item, variant, color, orderErrors` |
 | `mining` | `createMining({ore})` | 敲礦面聽聲（清脆＝裂縫）→ 礦石轉動，裂縫轉到鎬下時放手下鎬，力道依硬度 → 打偏或過猛崩角降純度 | `purity` |
 | `smithing` | `createSmithing({recipe})` | 按住鼓風燒到指定火色 → 出爐，點部位，短按輕敲、長按重敲 → 冷了回爐，冷敲會裂 → 降到淬火溫度時淬火 | `accuracy, reheats` |
 | `cooking` | `createCooking({dish})` | 依食譜步驟：等速切塊、按住加火讓指針停在火力區、熟度到標記時加料／翻面／加蓋、起鍋 | `doneness, burnt` |
@@ -21,7 +21,7 @@
 - 輸入只有三種：`press()`、`release()`（單鍵按住／放開，滑鼠、觸控、空白鍵都可）、`choose({...})`（點選位置或按鈕）。錯誤回傳 `{ok:false, reason}`，不丟錯；結束後回 `reason:'finished'`。
 - `state`：目前階段與畫面需要的數值。`result()`：`{status, score, quality, ...}`，`status` 為 `success`、`fail`、`skipped`、`aborted`；`quality` 為 `poor`、`normal`、`good`、`perfect`，與 S17、S18 相同。
 - 事件：`on(type, fn)`，`'*'` 收全部。可接音效、動畫或鏡頭震動，例如釣魚的 `cast`、`splash`、`nibble`、`bite`、`hook`、`fish-mode`、`tension-warn`、`reel`、`snap`、`escape`、`land`。
-- `hints()`：目前階段的提示文字。
+- `hints()`：目前階段的提示文字。煉金傳 `names`（`{材料ID: 名稱}` 或 `id => 名稱`）時提示顯示名稱，缺名時顯示 ID。
 
 ## 無障礙
 
@@ -57,7 +57,8 @@ craftWithOutcome(life.recipes, recipeDefs, recipeId, brewGame.result());
 ## 圖與音效
 
 - `assets/`：七張面板背景與道具圖；`assets/icons/<資料 id>.webp`：範例資料圖示（草藥另有 `<id>_lookalike`）。缺圖時面板照常運作；資料不在範例中時傳 `icons: false` 避免多餘請求。
-- `sfx/`：32 個 synth v1 音效 JSON，瀏覽器內以 `docs/shared/audio/synth` 合成，不含音檔。事件與音效對照在 `SFX_MAP`，樓層可改。
+- 面板畫面：釣魚有岸邊、釣竿、拋竿弧線與落水、漣漪、浮標晃動與下沉、拉扯時竿彎與線色（藍安全、橙危險且變虛線）、魚往兩側拉；採藥有草叢撥開、圖鑑葉形對照、撥土土塊、土中根系剖面與順根方向；煉金有研缽晃動與粉堆、火焰隨溫度、溫度計、投料落鍋、攪拌漩渦、顏色漸變與目標色對照；採礦有轉動的岩塊、敲擊火花或塵土、礦脈裂縫、舉鎬高度＝力道、崩角與碎石。
+- `sfx/`：35 個 synth v1 音效 JSON，瀏覽器內以 `docs/shared/audio/synth` 合成，不含音檔。事件與音效對照在 `SFX_MAP`，樓層可改。
 - 全部為原創，不含任何既有遊戲的名稱、圖或文字。
 
 ## 驗證

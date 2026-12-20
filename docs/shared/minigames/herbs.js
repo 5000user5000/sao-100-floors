@@ -48,7 +48,7 @@ export function createHerbGathering(opts = {}) {
     snapshot: () => ({
       herb: { id: herb.id, name: herb.name, feature: herb.feature, method: herb.method },
       plants: b.phase === 'find' ? plants.map((p) => ({ ...p })) : null,
-      soil: +s.soil.toFixed(3), tool: s.tool, holding: s.holding, pressure: +s.pressure.toFixed(3), band: [m.lo, +(m.hi + (w - 1) * 0.12).toFixed(3)],
+      soil: +s.soil.toFixed(3), scuff: +s.scuff.toFixed(3), tool: s.tool, holding: s.holding, pressure: +s.pressure.toFixed(3), band: [m.lo, +(m.hi + (w - 1) * 0.12).toFixed(3)],
       pullAngle: s.pull, branch: b.phase === 'extract' ? { index: s.cur, of: branches.length, ...branches[s.cur] } : null,
       branches: branches.map((x) => ({ ...x, progress: +x.progress.toFixed(2) })), intact: +s.intact.toFixed(3), wrong: s.wrong, freshness: +fresh().toFixed(3),
     }),
