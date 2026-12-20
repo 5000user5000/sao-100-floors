@@ -11,6 +11,8 @@ import { Collider } from './collide.js';
 import { Kit } from './kit.js';
 import { loadModels, placeBuildings, Foes, Boss } from './models.js';
 import { Quest } from './quest.js';
+import { Sfx, stepSurface } from './sfx.js';
+import { Journal } from './journal.js';
 import { Fight } from './fight.js';
 import { Story } from './story.js';
 import { Music, zoneTrack } from './audio.js';
@@ -188,6 +190,10 @@ const fight = new Fight({ scene, camera, foes, boss, player, state, hud, music, 
 if (quest.flag('flag_f085_trihead_defeated')) fight.setDefeated();
 const story = new Story({ scene, quest, hud, collider, state, lowSpec, onTravel: (id) => travel(NODES.find((n) => n.id === id)), fight });
 await story.loadNpcs();
+const sfx = new Sfx(music);
+fight.sfx = sfx; story.sfx = sfx;
+const journal = new Journal(quest, sfx);
+let stepPhase = 0;
 
 function travel(n) {
   const off = n.id === 'nidrat' ? 14 : n.id === 'hall' ? 18 : 6;
@@ -229,9 +235,10 @@ document.getElementById('nightbtn').onclick = () => setNight(!state.night);
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   keys.add(e.code);
+  if (e.code === 'KeyO' && !e.repeat) journal.toggle();
   if (e.code === 'KeyM') hud.toggleMap();
   if (e.code === 'KeyN') setNight(!state.night);
-  if (e.code === 'Escape') hud.toggleMap(false);
+  if (e.code === 'Escape') { hud.toggleMap(false); if (journal.open) journal.toggle(false); }
   if (e.code === 'KeyH') {
     // 除錯：交戰中直接破壞右頭；未交戰時只切換顯示
     if (fight.tri.engaged && !fight.tri.dead && !fight.tri.heads.R.broken) fight.bossResult(fight.tri.damage(fight.tri.heads.R.hp / 1.2 + 1, 'R'));
@@ -313,6 +320,9 @@ function frame() {
     const speed = (run ? 18 : 7) * mag * mm;
     const dir = state.camYaw + Math.atan2(fx, fy);
     tryMove(state.x + Math.sin(dir) * speed * dt, state.y + Math.cos(dir) * speed * dt);
+    // 腳步聲：依步幅觸發，地面種類依所在區域與是否涉水
+    stepPhase += speed * dt / (run ? 2.6 : 1.7);
+    if (stepPhase >= 1) { stepPhase -= 1; sfx.play(stepSurface(state.lastNode || 'nidrat', heightAt(state.x, state.y) < WATER_LEVEL - 0.1)); }
     if (!fight.busy && !fight.pc.guarding) {
     let dyaw = dir - state.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
     state.yaw += dyaw * Math.min(1, dt * 12);
@@ -425,7 +435,7 @@ loadEl.remove();
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  collider, foes, boss, blds, fight, story, quest, music,
+  collider, foes, boss, blds, fight, story, quest, music, sfx, journal,
   blocked: (x, y) => collider.blocked(x, y, 0.4),
   post, perf: () => ({ ...stats(), geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, foes: foes.list.length, buildings: blds.placed.length, colliders: collider.count, buildMs: Math.round(buildMs) }),
   ready: true,

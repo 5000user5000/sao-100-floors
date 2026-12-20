@@ -148,7 +148,7 @@ export class Fight {
       this.pop(part === 'body' ? `${r.dealt}` : `${TRIHEAD.name[part]} ${r.dealt}`, wp, part === 'body' ? '' : 'crit');
       this.bossResult(r);
     }
-    if (any) this.pc.gainSp();
+    if (any) { this.pc.gainSp(); this.sfx?.play('hit'); }
   }
   aggro(f) { if (f.st === 'idle' || f.st === 'return') { f.st = 'chase'; } }
   killFoe(f) {

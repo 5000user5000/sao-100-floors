@@ -4,6 +4,9 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Collider } from '../docs/demos/floor-085/collide.js';
 import { PlayerCombat, PLAYER, COMBO, SKILLS, GUARD, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD } from '../docs/demos/floor-085/combat.js';
+import { SIDE } from '../docs/demos/floor-085/quest.js';
+import { journalHTML } from '../docs/demos/floor-085/journal.js';
+import { stepSurface, SFX_KINDS } from '../docs/demos/floor-085/sfx.js';
 import { Quest, parseSave, freshState, SAVE_KEY, SAVE_VERSION, STEPS, SPOTS, SLUICE, onRidge, FLAGS } from '../docs/demos/floor-085/quest.js';
 import { zoneTrack, TRACKS } from '../docs/demos/floor-085/audio.js';
 import { FLOOR, NODES, LAKE, RIDGE, ROUTE, heightAt, walkable, inDisc, pointInPoly, signedDist, routeDist, routeLength, lanternSpots, nearestNode, WATER_LEVEL } from '../docs/demos/floor-085/data.js';
@@ -307,5 +310,45 @@ test('互動點在可行走地面；配樂對應區域且檔案存在', () => {
   assert.equal(STEPS.at(-1).id, 'done');
   assert.equal(zoneTrack('nidrat'), 'town'); assert.equal(zoneTrack('maze'), 'forest'); assert.equal(zoneTrack('lake'), 'lake'); assert.equal(zoneTrack('hall'), 'cave');
   for (const f of Object.values(TRACKS)) { const st = statSync(join(DIR, 'audio', `${f}.ogg`)); assert.ok(st.size > 1000 && st.size < 500 * 1024, f); }
+});
+test('支線「兩隻左腳鞋」：第二章後接取，依序查看鞋印、找右鞋、送回整備鋪，獎勵只領一次', () => {
+  const q = new Quest(null);
+  assert.equal(q.side('two-left-shoes'), 'unknown');
+  assert.ok(!q.available().includes('prints'));
+  q.s.step = 3; q.set('flag_f085_route_taken'); q.set('flag_f085_lights_read');
+  const offer = q.interact('cenzhou'); assert.ok(offer.lines.some((l) => l[1].includes('接取')));
+  assert.equal(q.side('two-left-shoes'), 'active');
+  assert.ok(q.available().includes('prints')); assert.ok(!q.available().includes('cobbler'), '不能跳步交貨');
+  assert.deepEqual(q.interact('cobbler').lines, [], '跳步無效');
+  q.interact('prints'); assert.ok(q.interact('shoe').pickup);
+  const done = q.interact('cobbler'); assert.ok(done.lines.at(-1)[1].includes('兩個左腳印'));
+  assert.equal(q.side('two-left-shoes'), 'done');
+  assert.ok(!q.available().includes('cobbler'));
+  assert.ok(q.interact('cenzhou').lines[0][1].includes('成對'));
+});
+test('支線「炭筆畫不住的箭頭」：選低處可重選，兩處都壓在乾石面後完成', () => {
+  const q = new Quest(null); q.s.step = 4; for (const f of ['flag_f085_route_taken', 'flag_f085_lights_read', 'flag_f085_flow_traced']) q.set(f);
+  q.interact('shaoheng'); assert.equal(q.side('charcoal-arrows'), 'active');
+  const c = q.interact('mark1').choice; assert.equal(c.options.length, 2);
+  const low = q.choose('mark1', 0); assert.ok(low.retry); assert.equal(q.sideNext('charcoal-arrows').id, 'mark1');
+  assert.ok(q.choose('mark1', 1).ok); assert.equal(q.sideNext('charcoal-arrows').id, 'mark2');
+  assert.ok(q.choose('mark2', 1).pickup); assert.equal(q.side('charcoal-arrows'), 'done');
+  assert.ok(!q.choose('mark2', 1).ok, '重訪不重領');
+  for (const sq of SIDE) { assert.ok(sq.reward.note); for (const st of sq.steps) assert.ok(SPOTS[st.spot], st.spot); }
+});
+test('任務日誌：主線與已接支線列出步驟；進行中排前、完成排後；文字轉義', () => {
+  const q = new Quest(null);
+  let j = q.journal(); assert.equal(j.length, 1); assert.equal(j[0].id, 'main'); assert.ok(j[0].steps.every((s) => !s.done));
+  q.interact('barrel'); j = q.journal(); assert.ok(j[0].steps[0].done && !j[0].steps[1].done);
+  q.s.step = 3; q.set('flag_f085_lights_read'); q.interact('cenzhou'); q.interact('prints');
+  j = q.journal(); const side = j.find((e) => e.id === 'two-left-shoes');
+  assert.equal(side.state, 'active'); assert.deepEqual(side.steps.map((s) => s.done), [true, false, false]);
+  const html = journalHTML([{ id: 'x', title: '<b>', kind: '支線', state: 'done', steps: [{ text: 'a', done: true }] }, ...j]);
+  assert.ok(html.indexOf('data-quest="x"') > html.indexOf('data-quest="main"'), '完成排後'); assert.ok(html.includes('&lt;b&gt;'));
+  assert.ok(html.includes('class="now"'));
+});
+test('音效：地面種類對應區域與涉水', () => {
+  assert.equal(stepSurface('nidrat', false), 'step-stone'); assert.equal(stepSurface('shroud', false), 'step-grass');
+  assert.equal(stepSurface('lake', true), 'step-water'); assert.equal(SFX_KINDS.length, 6);
 });
 console.log(`# ${n} tests passed`);

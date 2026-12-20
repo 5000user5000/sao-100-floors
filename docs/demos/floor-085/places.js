@@ -141,11 +141,11 @@ export function buildCave(scene, col, ground) {
   void arch;
   // 水流機關房：圓形石室（主槽、導板、拉桿與石脊見 story.js）
   const sh = H(s8.x, s8.y);
-  k.add(new T.CylinderGeometry(20, 20, 0.5, 28), '#8c877d', s8.x, sh + 0.1, -s8.y);
+  k.add(new T.CylinderGeometry(20, 20, 0.5, 28), '#d2c9b4', s8.x, sh + 0.1, -s8.y);
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * 6.28; if (i % 10 === 2) continue;
     // 低矮石欄（原 8 公尺高牆在鏡頭上緣形成深色板塊）
-    k.add(G.box, '#a39d8c', s8.x + Math.cos(a) * 20, sh + 1.2, -(s8.y + Math.sin(a) * 20), 0, a - Math.PI / 2, 0, 6.6, 2.4, 1.2);
+    k.add(G.box, '#d8cfba', s8.x + Math.cos(a) * 20, sh + 1.2, -(s8.y + Math.sin(a) * 20), 0, a - Math.PI / 2, 0, 6.6, 2.4, 1.2);
   }
   // 三頭漩渦圓形石廳：地坪基座、中央漩渦池
   const hh = H(h9.x, h9.y);

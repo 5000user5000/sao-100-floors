@@ -169,6 +169,29 @@ def main():
             assert t in tags, f"no colliders tagged {t}"
         anims = page.evaluate("__f085.foes.list.filter((q) => q.cur && q.cur.isRunning()).length")
         assert anims >= 3, f"foe animations not running ({anims})"
+        # 鏡頭：魔物站在鏡頭與玩家之間時，鏡頭距離應縮短（共用 follow-camera 膠囊）
+        cam = page.evaluate("""(async () => {
+          const f = __f085, s = f.state, raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          f.travel('passage'); await raf(); s.pitch = 0.15; s.dist = 9; s.camYaw = 0; s.yaw = 0;
+          const d0 = () => f.camera.position.distanceTo({ x: s.x, y: f.camera.position.y, z: -s.y });
+          await raf(); const free = d0();
+          const foe = f.foes.list.find((q) => q.kind === 'treefolk') || f.foes.list[0];
+          const saved = { x: foe.x, y: foe.y, vis: foe.g.visible };
+          let blocked = 0;
+          for (let i = 0; i < 4; i++) { foe.x = s.x; foe.y = s.y - 4.5; foe.g.visible = true; await raf(); blocked = d0(); }
+          foe.x = saved.x; foe.y = saved.y; foe.g.visible = saved.vis;
+          return { free, blocked, kind: foe.kind };
+        })()""")
+        assert cam["blocked"] < cam["free"] - 1.5, f"camera did not pull in for foe {cam}"
+        # 任務日誌：O 開啟，列出主線與已接支線
+        page.keyboard.press("KeyO"); page.wait_for_timeout(200)
+        assert page.locator("#journal.on").count() == 1, "journal did not open"
+        assert page.locator('#journal section[data-quest="main"]').count() == 1, "main quest missing from journal"
+        if out:
+            page.screenshot(path=str(out / "25-journal.png"))
+        page.keyboard.press("KeyO"); page.wait_for_timeout(100)
+        assert page.locator("#journal.on").count() == 0, "journal did not close"
+        assert page.evaluate("__f085.sfx.play('click') !== undefined"), "sfx missing"
         page.evaluate("__f085.setNight(false); __f085.travel('maze')")
         page.wait_for_timeout(400)
         if out:

@@ -122,6 +122,7 @@ export class Story {
   pick(i) {
     const ch = this.choice; this.choice = null; this.choices.innerHTML = '';
     const r = this.quest.choose(ch.id, i);
+    this.sfx?.play(r.pickup ? 'pickup' : 'click');
     this.syncSluice();
     this.paintTracker();
     this.say(r.lines, r.retry ? ch : null);
@@ -131,6 +132,7 @@ export class Story {
     if (this.open) return this.next();
     const id = this.near; if (!id) return false;
     const r = this.quest.interact(id);
+    this.sfx?.play(r.pickup ? 'pickup' : 'click');
     this.syncSluice(); this.paintTracker();
     this.say(r.lines, r.choice);
     if (r.travel) setTimeout(() => this.onTravel(r.travel), 50);

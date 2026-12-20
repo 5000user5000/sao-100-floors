@@ -1,6 +1,7 @@
 // 第 85 層主線「第四盞燈往哪走」：步驟、旗標、互動點與存檔（純邏輯，供測試）。
 // 依 floors/floor-085/story.md；台詞為原創補完。
 import { NODES } from './data.js';
+import { defineQuests, createQuestLog } from '../../shared/quest-log/quest-log.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const [lk, pa, g7, s8, h9] = ['lake', 'passage', 'grotto', 'sluice', 'hall'].map(node);
@@ -41,6 +42,47 @@ export const SPOTS = {
   plate: { ...at(-5, 7), label: '轉動入口導板', r: 3 },
   lever: { ...at(5, -7), label: '拉下回程拉桿', r: 3 },
   exit: { x: h9.x, y: h9.y + 20, label: '走上行出口', r: 4 },
+  // 支線（story.md「兩條選做支線」，台詞原創補完）
+  prints: { x: lk.x + 10, y: lk.y - 4, label: '查看乾岸上的兩串鞋印', r: 3.5 },
+  shoe: { x: lk.x + 26, y: lk.y + 30, label: '撥開草叢', r: 3.5 },
+  cobbler: { x: -17, y: 14, label: '把左鞋交給整備鋪', r: 3.5 },
+  mark1: { x: pa.x - 4, y: pa.y - 20, label: '查看被水沖淡的標記', r: 3 },
+  mark2: { x: pa.x + 4, y: pa.y - 12, label: '查看被水沖淡的標記', r: 3 },
+};
+
+// 支線定義：交給共用任務日誌（docs/shared/quest-log）記錄進度與一次性獎勵
+export const SIDE = [
+  { floor: 85, id: 'two-left-shoes', title: '兩隻左腳鞋', giver: 'cenzhou', requires: ['flag_f085_lights_read'],
+    steps: [
+      { id: 'prints', text: '沿湖畔乾岸查看兩串鞋印', spot: 'prints' },
+      { id: 'shoe', text: '在草坡找到岑舟晾在草叢裡的右鞋', spot: 'shoe' },
+      { id: 'deliver', text: '把錯穿的左鞋送回尼德拉特西側整備鋪', spot: 'cobbler' },
+    ],
+    reward: { id: 'journal_f085_two_left_prints', kind: 'illustration', note: '日誌插畫「兩個左腳印」' } },
+  { floor: 85, id: 'charcoal-arrows', title: '炭筆畫不住的箭頭', giver: 'shaoheng', requires: ['flag_f085_flow_traced'],
+    steps: [
+      { id: 'mark1', text: '替第一處沖淡的標記選一塊高於水痕的石面', spot: 'mark1' },
+      { id: 'mark2', text: '替第二處沖淡的標記選一塊高於水痕的石面', spot: 'mark2' },
+    ],
+    reward: { id: 'map_f085_flow_arrows', kind: 'map', note: '巡路圖上的常駐流向箭頭' } },
+];
+export const SIDE_KEY = 'f085.sidequests';
+const SIDE_DEFS = defineQuests(SIDE);
+const sideOf = (id) => SIDE.find((q) => q.id === id);
+
+export const SIDE_LINES = {
+  shoesOffer: [['岑舟', '鞋匠借我的那雙……你看，兩隻都是左腳。我的右鞋大概還晾在草坡上。'], ['岑舟', '乾岸上有兩串鞋印，一串是我的，一串是我往回找鞋時踩的。幫我順著看看？'], ['系統', '接取支線「兩隻左腳鞋」。']],
+  shoesWait: [['岑舟', '我站低一點替你看著水，你往乾岸那邊找。']],
+  shoesDone: [['岑舟', '（低頭看了看成對的鞋）走起來不拐了。圖也畫得直一點。']],
+  prints: [['系統', '兩串鞋印都是左腳。一串直直往水邊走，另一串繞上草坡又停住。']],
+  shoe: [['系統', '草叢裡晾著一隻右鞋，鞋尖朝著太陽，裡頭塞了一團乾草。'], ['系統', '再把岑舟腳上錯穿的那隻左鞋帶回尼德拉特西側整備鋪。']],
+  cobbler: [['整備鋪', '我就說少了一隻！借出去兩隻左腳，難怪他走路像在畫圓。'], ['整備鋪', '這張是他留下的鞋印拓本，你收著，算是謝禮。'], ['系統', '支線完成：獲得日誌插畫「兩個左腳印」。']],
+  arrowsOffer: [['邵衡', '我畫的箭頭，漲一次水就淡一次。不是炭筆不好，是畫得太低。'], ['邵衡', '前面兩處標記，你替我挑塊石面壓上方向印。要高過水痕。'], ['系統', '接取支線「炭筆畫不住的箭頭」。']],
+  arrowsWait: [['邵衡', '看石面上那道深色的線，水到過那裡。印要壓在上面。']],
+  arrowsDone: [['邵衡', '圖上那兩枚箭頭，現在漲水也沖不掉了。']],
+  markLow: [['系統', '方向印壓在濕石面上，水一漫就糊成一團。再選一次。']],
+  mark1: [['系統', '第一枚方向印落在乾石面上，箭頭朝向下游。']],
+  mark2: [['系統', '第二枚方向印也壓好了。'], ['邵衡', '走到對岸回個頭，還看得見路，這才算修好。'], ['系統', '支線完成：巡路圖上解鎖常駐流向箭頭。']],
 };
 
 // 主線步驟：每步的目標、地點、提示（跳過對話時顯示）
@@ -122,6 +164,14 @@ export class Quest {
     let raw = null;
     try { raw = store?.getItem(SAVE_KEY); } catch {}
     this.s = parseSave(raw);
+    this.log = createQuestLog({ quests: SIDE_DEFS, flags: (f) => this.flag(f), storage: store || undefined, memoryOnly: !store, key: SIDE_KEY });
+  }
+  side(id) { return this.log.state(85, id); }
+  sideNext(id) { return this.log.next(85, id); }
+  // 支線：依序前進，最後一步完成時領獎（只領一次）
+  sideStep(id, step) {
+    this.log.advance(85, id, step);
+    if (this.side(id) === 'ready') this.claimed = this.log.claim(85, id);
   }
   save() { try { this.store?.setItem(SAVE_KEY, JSON.stringify(this.s)); } catch {} }
   get step() { return STEPS[this.s.step]; }
@@ -139,6 +189,7 @@ export class Quest {
     if (id === 'flow') { out.push('studL', 'studR'); if (this.s.studs.L && this.s.studs.R) out.push('inlet'); }
     if (id === 'ridge') { out.push('spyLever'); if (this.s.sluice.spied) out.push('plate'); if (this.s.sluice.plate) out.push('lever'); }
     if (this.flag('flag_f085_trihead_defeated')) out.push('exit');
+    for (const q of SIDE) { const n = this.sideNext(q.id); if (n && !out.includes(n.spot)) out.push(n.spot); }
     return out;
   }
   // 互動：回傳 { lines, choice?, travel? }
@@ -148,12 +199,22 @@ export class Quest {
     switch (id) {
       case 'heqing': return { lines: this.flag('flag_f085_trihead_defeated') ? [['禾青', '帶隊的孩子說，這回連襪子都乾著。']] : DIALOGUE.heqing };
       case 'barrel':
-        if (st === 'map') { this.set('flag_f085_route_taken'); this.advance(); return { lines: DIALOGUE.barrel }; }
+        if (st === 'map') { this.set('flag_f085_route_taken'); this.advance(); return { lines: DIALOGUE.barrel, pickup: true }; }
         if (st === 'epilogue') { this.advance(); return { lines: DIALOGUE.epilogue }; }
         return { lines: [['巡路圖', '副本壓在木桶上，可隨時重讀。']] };
-      case 'cenzhou': return { lines: st === 'lights' ? DIALOGUE.cenzhou : [['岑舟', '這回我連根都畫上了。']], choice: this.mapChoice() };
+      case 'cenzhou': if (st !== 'lights' && this.flag('flag_f085_lights_read')) return this.giver('two-left-shoes', 'shoes');
+        return { lines: st === 'lights' ? DIALOGUE.cenzhou : [['岑舟', '這回我連根都畫上了。']], choice: this.mapChoice() };
       case 'flowers': case 'stone': case 'slope': s.lights[id] = true; this.save(); return { lines: DIALOGUE[id], choice: this.mapChoice() };
-      case 'shaoheng': return { lines: DIALOGUE.shaoheng };
+      case 'shaoheng': if (st !== 'flow' && this.flag('flag_f085_flow_traced')) return this.giver('charcoal-arrows', 'arrows');
+        return { lines: DIALOGUE.shaoheng };
+      case 'prints': case 'shoe': case 'cobbler': {
+        const step = id === 'cobbler' ? 'deliver' : id;
+        if (this.sideNext('two-left-shoes')?.id !== step) return { lines: [] };
+        this.sideStep('two-left-shoes', step); return { lines: SIDE_LINES[id], pickup: id !== 'prints' };
+      }
+      case 'mark1': case 'mark2':
+        if (this.sideNext('charcoal-arrows')?.id !== id) return { lines: [] };
+        return { lines: [['系統', '石槽邊的箭頭被水沖得只剩一半。要把方向印壓在哪裡？']], choice: { id, options: ['貼近水面的濕石面', '高出水痕一掌的乾石面'] } };
       case 'studL': case 'studR': s.studs[id.slice(-1)] = true; this.save(); return { lines: DIALOGUE[id], choice: s.studs.L && s.studs.R && st === 'flow' ? this.followChoice() : null };
       case 'inlet': this.set('flag_f085_flow_traced'); this.advance(); return { lines: DIALOGUE.inlet };
       case 'spyLever': s.sluice.spied = true; this.save(); return { lines: DIALOGUE.spyLever };
@@ -164,6 +225,24 @@ export class Quest {
       case 'exit': return { lines: DIALOGUE.exit, travel: 'nidrat' };
     }
     return { lines: [] };
+  }
+  // 支線給予者：未接則接取，進行中給提示，完成後重訪台詞
+  giver(qid, k) {
+    const st = this.side(qid);
+    if (st === 'unknown') { this.log.accept(85, qid); return { lines: SIDE_LINES[k + 'Offer'] }; }
+    return { lines: SIDE_LINES[k + (st === 'done' || st === 'ready' ? 'Done' : 'Wait')] };
+  }
+  // 任務日誌：主線與已接支線，含每步完成狀態
+  journal() {
+    const main = STEPS.filter((x) => x.id !== 'done');
+    const out = [{ id: 'main', title: '第四盞燈往哪走', kind: '主線', state: this.step.id === 'done' ? 'done' : 'active',
+      steps: main.map((x, i) => ({ text: x.goal, done: i < this.s.step })) }];
+    for (const e of this.log.entries()) {
+      const q = sideOf(e.id);
+      out.push({ id: e.id, title: q.title, kind: '支線', state: e.state === 'active' ? 'active' : 'done', reward: q.reward.note,
+        steps: q.steps.map((x, i) => ({ text: x.text, done: i < e.done })) });
+    }
+    return out;
   }
   mapChoice() {
     if (this.step.id !== 'lights') return null;
@@ -180,6 +259,10 @@ export class Quest {
     if (id === 'follow' && this.step.id === 'flow') {
       if (i !== 1) return { ok: false, lines: DIALOGUE.wrongWay, retry: true };
       return { ok: true, lines: [['系統', '逆著右槽往上走，前方就是清流石窟入口。到入口標記上游導板。']] };
+    }
+    if ((id === 'mark1' || id === 'mark2') && this.sideNext('charcoal-arrows')?.id === id) {
+      if (i !== 1) return { ok: false, lines: SIDE_LINES.markLow, retry: true };
+      this.sideStep('charcoal-arrows', id); return { ok: true, lines: SIDE_LINES[id], pickup: id === 'mark2' };
     }
     if (id === 'plate' && this.step.id === 'ridge') {
       if (i !== 1) return { ok: false, lines: DIALOGUE.plateWrong, retry: true };
