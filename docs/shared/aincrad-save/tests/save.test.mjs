@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   openSave, memoryAdapter, inspect, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
-  LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL, localStorageAdapter, LEGACY_NOTICE,
+  LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL, localStorageAdapter, LEGACY_NOTICE, STORAGE_NOTICE,
 } from '../save.js';
+import { hpMax as statsHpMax } from '../../stats/stats-core.js';
 
 const FIXTURE = readFileSync(new URL('./fixtures/aincrad-save-mixed-floors.json', import.meta.url), 'utf8');
 const FLUTE = 'item-f021-soran-heirloom-flute';
@@ -1107,3 +1108,99 @@ for (const when of ['before load', 'after load']) {
     } finally { s.close(); }
   });
 }
+
+test('hpMax 採用 #444 公式且 Lv 1–150 與 stats-core 一致', () => {
+  assert.equal(hpMax(1), 342);
+  assert.equal(hpMax(78), 14500);
+  for (let lv = 1; lv <= 150; lv++) {
+    assert.equal(hpMax(lv), statsHpMax(lv), `Lv ${lv}`);
+  }
+  const d1 = createDefault(1);
+  assert.equal(d1.player.hp, 342);
+  assert.equal(d1.player.hp_max, 342);
+});
+
+test('removeKeyItem 可移除舊位置與未標記的過渡期關鍵物品', async () => {
+  const base = JSON.parse(FIXTURE);
+  base.inventory.items.push({ item_id: 'old-quest-letter', qty: 1, key_item: true });
+  base.inventory.items.push({ item_id: 'old-stacked-token', qty: 2, key_item: true });
+  base.inventory.items.push({ item_id: 'potion-keep', qty: 3, category: 'consumable' });
+  const { adapter, s } = session(80, { raw: JSON.stringify(base) });
+
+  await rejected(s.patch((w) => w.removeKeyItem('old-quest-letter')), /story reason/);
+
+  const r1 = await s.patch((w) => w.removeKeyItem('old-quest-letter', { reason: 'quest-turn-in' }));
+  assert.equal(r1.ok, true);
+  assert.equal(r1.value, true);
+  let doc = stored(adapter);
+  assert.equal(hasKeyItem(doc, 'old-quest-letter'), false);
+  assert.equal(doc.save_meta.key_item_log.at(-1).item_id, 'old-quest-letter');
+
+  const r2 = await s.patch((w) => w.removeKeyItem(FLUTE, { reason: 'flute-return' }));
+  assert.equal(r2.ok, true);
+  assert.equal(r2.value, true);
+  doc = stored(adapter);
+  assert.equal(hasKeyItem(doc, FLUTE), false);
+  assert.equal(doc.save_meta.key_item_log.at(-1).item_id, FLUTE);
+
+  const r3 = await s.patch((w) => w.removeKeyItem('old-stacked-token', { reason: 'consume-one' }));
+  assert.equal(r3.ok, true);
+  assert.equal(r3.value, true);
+  doc = stored(adapter);
+  assert.equal(doc.inventory.items.find((it) => it.item_id === 'old-stacked-token')?.qty, 1);
+  assert.equal(doc.inventory.items.find((it) => it.item_id === 'potion-keep')?.qty, 3);
+});
+
+test('寫入時儲存空間不足降級：patch 與後續 load 附 STORAGE_NOTICE，onStorageIssue 只發一次', async () => {
+  const base = JSON.stringify(createDefault(80));
+  const { s: normalS } = session(80, { raw: base });
+  const normalLoad = await normalS.load();
+  assert.equal('notice' in normalLoad, false);
+  const normalPatch = await normalS.patch((w) => w.setFlag('flag_f080_ok', true));
+  assert.equal('notice' in normalPatch, false);
+
+  let issues = 0;
+  let failWrite = false;
+  const mem = new Map([[SLOT, base]]);
+  const adapter = {
+    async read(k = SLOT) { return mem.get(k) ?? null; },
+    async update(fn, k = SLOT) {
+      if (failWrite) throw new Error('QuotaExceededError');
+      const out = fn(mem.get(k) ?? null);
+      for (const [kk, v] of out?.puts || []) mem.set(kk, v);
+      return out?.result;
+    },
+  };
+  const s = openSave({ floor: 80, adapter, legacy: null, channel: null, onStorageIssue: () => { issues++; } });
+  await s.load();
+  failWrite = true;
+  const p = await s.patch((w) => w.setFlag('flag_f080_after_quota', true));
+  assert.equal(p.ok, true);
+  assert.equal(p.persistent, false);
+  assert.deepEqual(p.notice, STORAGE_NOTICE);
+  const l = await s.load();
+  assert.equal(l.persistent, false);
+  assert.deepEqual(l.notice, STORAGE_NOTICE);
+  assert.equal(issues, 1);
+});
+
+test('addLastAttackBonus 新增、去重、只增不減、拒絕空值與相容舊檔', async () => {
+  const base = JSON.parse(FIXTURE);
+  delete base.progression.last_attack_bonuses;
+  const raw = JSON.stringify(base);
+  const { adapter, s } = session(55, { raw });
+
+  await rejected(s.patch((w) => w.addLastAttackBonus('')), /non-empty string/);
+  await rejected(s.patch((w) => w.addLastAttackBonus(123)), /non-empty string/);
+  assert.equal(adapter.map.get(SLOT), raw, '主檔不變');
+
+  const r1 = await s.patch((w) => w.addLastAttackBonus('la_ironlord_crest'));
+  assert.equal(r1.ok, true);
+  assert.equal(r1.value, true);
+  assert.deepEqual(stored(adapter).progression.last_attack_bonuses, ['la_ironlord_crest']);
+
+  const r2 = await s.patch((w) => w.addLastAttackBonus('la_ironlord_crest'));
+  assert.equal(r2.ok, true);
+  assert.equal(r2.value, false);
+  assert.deepEqual(stored(adapter).progression.last_attack_bonuses, ['la_ironlord_crest']);
+});

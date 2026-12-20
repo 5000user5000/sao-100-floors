@@ -43,7 +43,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 
 | 鍵 | 內容 | 對應 |
 |---|---|---|
-| `f007_bag_v1` | 背包（字串陣列） | `pass_vip_beach`、`quest_sealed_ledger` → `key_items[]`；`spice_heat_resistant` → `inventory.items`（`consumable`）；`la_wyrm_reverse_scale` → `inventory.items`（`material`）並記入 `progression.last_attack_bonuses` |
+| `f007_bag_v1` | 背包（字串陣列） | `pass_vip_beach`、`quest_sealed_ledger` → `key_items[]`；`spice_heat_resistant` → `inventory.items`（`consumable`）；`la_wyrm_reverse_scale` → `inventory.items`（`material`）並用 `addLastAttackBonus()` 記入 `progression.last_attack_bonuses` |
 | `f007_life_v1` | 料理、釣魚熟練度和圖鑑 | `floor007_world.life` |
 
 | `floor007-casino-v1` | 賭場：持有的獎品、已領獎、已解鎖、籌碼餘額、每日次數 | 獎品裡的裝備 → `inventory.items`（`equipment`），回復水晶 → `inventory.crystals.healing`；籌碼是賭場籌碼不是 Col，和已領、已解鎖一起放 `floor007_world.casino`（要不要換算成 Col 由層主決定）；每日次數和牌局暫存留在本地 |
@@ -170,7 +170,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 | 鍵 | 內容 | 對應 |
 |---|---|---|
 | `sao055-expansion-v1` | 收集、魚類圖鑑、補給日期 | `floor055_world` |
-| `sao055-boss-ironlord` | `{clears, best, la}` | 留在本地；`clears > 0` 可補 `clearBoss()`；`la` 記入 `progression.last_attack_bonuses` |
+| `sao055-boss-ironlord` | `{clears, best, la}` | 留在本地；`clears > 0` 可補 `clearBoss()`；`la` 用 `addLastAttackBonus()` 記入 `progression.last_attack_bonuses` |
 | `sao-audio-055` | 語音、音量 | 留在本地 |
 
 ## 第 56 層
@@ -178,7 +178,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 | 鍵 | 內容 | 對應 |
 |---|---|---|
 | `sao56-expansion-v1` | Col、背包、護送與線索進度、收集 | `coins` → `player.col`；`inventory` → `inventory.items`（逐項標分類）；進度 → `flag_f056_*` 或 `floor056_world`；收集 → `floor056_world` |
-| `sao56-boss-record` | `{clears, deaths, bestTime, la, lastClear}` | 留在本地；`clears > 0` 可補 `clearBoss()`；`la` 記入 `progression.last_attack_bonuses` |
+| `sao56-boss-record` | `{clears, deaths, bestTime, la, lastClear}` | 留在本地；`clears > 0` 可補 `clearBoss()`；`la` 用 `addLastAttackBonus()` 記入 `progression.last_attack_bonuses` |
 | `sao-audio-056` | 語音、音量 | 留在本地 |
 
 ## 第 60 層

@@ -49,8 +49,8 @@ export function floorTag(n) {
 // systems/progression-curve.yaml 各幕 player_level_range 的下限
 const ACT_ENTRY = [[10, 1], [20, 21], [30, 34], [40, 46], [50, 56], [60, 68], [75, 78], [85, 94], [95, 106], [100, 118]];
 export const entryLevel = (floor) => ACT_ENTRY.find(([last]) => floor <= last)[1];
-// systems/CORE_MECHANICS_SPEC.md §2
-export const hpMax = (lv) => Math.round(250 + (lv - 1) * 140 + Math.pow(lv - 1, 1.52) * 5.8);
+// systems/CORE_MECHANICS_SPEC.md §2 (#444)
+export const hpMax = (lv) => Math.round(342 + (lv - 1) * 128.356 + Math.pow(lv - 1, 1.52) * 5.8);
 
 export function createDefault(floor, handle = 'PLAYER', now = new Date()) {
   const tag = floorTag(floor);
@@ -256,8 +256,15 @@ function makeWriter(doc, me, floor, log) {
     removeKeyItem(item_id, { reason } = {}) {
       if (typeof reason !== 'string' || !reason.trim()) throw new Error('removeKeyItem needs a story reason');
       const i = doc.key_items.findIndex((k) => k.item_id === item_id);
-      if (i < 0) return false;
-      doc.key_items.splice(i, 1);
+      if (i >= 0) {
+        doc.key_items.splice(i, 1);
+      } else {
+        const items = doc.inventory.items;
+        let j = items.findIndex((it) => it.item_id === item_id && it.key_item === true && it.qty >= 1);
+        if (j < 0) j = items.findIndex((it) => it.item_id === item_id && it.qty >= 1);
+        if (j < 0) return false;
+        if (--items[j].qty <= 0) items.splice(j, 1);
+      }
       log.push(item_id);
       const m = doc.save_meta;
       m.key_item_log = [...(m.key_item_log || []), { item_id, by: me, reason, at: new Date().toISOString() }].slice(-50);
@@ -289,6 +296,13 @@ function makeWriter(doc, me, floor, log) {
     clearBoss() {
       if (!doc.progression.cleared_bosses.includes(floor)) doc.progression.cleared_bosses.push(floor);
       if (floor < 100 && !doc.progression.unlocked_floors.includes(floor + 1)) doc.progression.unlocked_floors.push(floor + 1);
+    },
+    addLastAttackBonus(id) {
+      if (typeof id !== 'string' || !id) throw new TypeError('last attack bonus id must be a non-empty string');
+      doc.progression.last_attack_bonuses ||= [];
+      if (doc.progression.last_attack_bonuses.includes(id)) return false;
+      doc.progression.last_attack_bonuses.push(id);
+      return true;
     },
   };
   return w;
@@ -517,7 +531,7 @@ export function openSave(options = {}) {
     doc.save_meta = { ...(isObj(doc.save_meta) ? doc.save_meta : {}), migrated_from: `localStorage:${LEGACY_KEY}` };
     return { status: 'ok', doc, source: 'legacy' };
   }
-  const view = (r) => ({ status: r.status, reason: r.reason, source: r.source, doc: r.doc == null ? null : clone(r.doc), backend, persistent: !degraded, ...(r.notice ? { notice: r.notice } : {}) });
+  const view = (r) => ({ status: r.status, reason: r.reason, source: r.source, doc: r.doc == null ? null : clone(r.doc), backend, persistent: !degraded, ...(r.notice || degraded ? { notice: r.notice || STORAGE_NOTICE } : {}) });
 
   // patch 回呼：不丟例外，所有資料問題都變成結果物件；store.update 丟出來的一定是儲存問題
   const writeBody = (fn) => (raw) => {
@@ -622,6 +636,7 @@ export function openSave(options = {}) {
         note(result.text);
         result.persistent = !degraded;
         result.backend = backend;
+        if (degraded) result.notice = STORAGE_NOTICE;
         mirrorOut(result.text);
         announce({ rev: result.doc.save_meta.rev, by: me });
         // 第一次成功寫入後，請瀏覽器不要在空間不足時自動清掉（被拒絕也照常玩，不提示）
@@ -675,6 +690,7 @@ export function openSave(options = {}) {
       note(text);
       r.persistent = !degraded;
       r.backend = backend;
+      if (degraded) r.notice = STORAGE_NOTICE;
       mirrorOut(text); // 降級時不會鏡像
       announce({ rev: doc.save_meta?.rev ?? 0, by: me, replaced: true });
       return r;
