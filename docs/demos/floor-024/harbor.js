@@ -43,10 +43,10 @@ export function glintsOf(land, road) {
 const glintTime = {value:0};
 // A soft dark disc lying on the boards (2 triangles).
 function blob(T) {
-  const geometry = new T.PlaneGeometry(.8,.8).rotateX(-Math.PI/2);
+  const geometry = new T.PlaneGeometry(1.1,1.1).rotateX(-Math.PI/2);
   const material = new T.ShaderMaterial({transparent:true,depthWrite:false,fog:true,uniforms:T.UniformsUtils.merge([T.UniformsLib.fog]),
     vertexShader:'#include <fog_pars_vertex>\nvarying vec2 vUv;\nvoid main(){vUv=uv;vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
-    fragmentShader:'#include <fog_pars_fragment>\nvarying vec2 vUv;\nvoid main(){float r=length(vUv-.5)*2.;gl_FragColor=vec4(.05,.03,.02,.62*(1.-smoothstep(.15,1.,r)));\n#include <fog_fragment>\n}',
+    fragmentShader:'#include <fog_pars_fragment>\nvarying vec2 vUv;\nvoid main(){float r=length(vUv-.5)*2.;gl_FragColor=vec4(.03,.02,.01,.8*(1.-smoothstep(.1,1.,r)));\n#include <fog_fragment>\n}',
     polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
   return [geometry,material];
 }
@@ -102,10 +102,18 @@ export async function loadHarbor(scene, land) {
     stock('Beacon',piles.map(([x,y])=>[x,-3.83,-y]));
     // A short soft shadow at the foot of every post of a timber bridge, and glints on the water beside it.
     if (road.surface === 'boards') {
-      stock('Blob',rails.map(([x,y,turn]) => [x-Math.sin(turn)*.22,.812,-(y+Math.cos(turn)*.22)]));
+      stock('Blob',rails.map(([x,y,turn]) => [x-Math.sin(turn)*.42,.812,-(y+Math.cos(turn)*.42)]));
       stock('Glint',glintsOf(land,road).map(([x,y,h]) => [x,.12,-y,1,h*6.283]));
     }
   }
+  // Wave highlights on the water round the harbour quay (14 m square at -430, 0), 1-5 m out.
+  const quayGlints = [];
+  for (let i=0;i<36;i++) {
+    const h = Math.abs(Math.sin(i*78.233)*43758.5453)%1, side = i%4, along = -6.5+13*((i*.618)%1), out = 8+4*h;
+    const [x,z] = [[along,out],[along,-out],[out,along],[-out,along]][side];
+    quayGlints.push([-430+x,.12,z,1,h*6.283]);
+  }
+  stock('Glint',quayGlints);
   // Paired lamp posts at the bridgehead: a post sunk in the lake and its lamp, which glows by day too.
   stock('Beacon',headPosts().map(([x,y]) => [x,-1.6,-y]));
   stock('HeadLamp',headPosts().map(([x,y]) => [x,3.09,-y]));

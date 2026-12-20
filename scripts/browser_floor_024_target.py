@@ -10,14 +10,10 @@ TAG = os.environ.get("F024_TAG", "after")
 VIEWS = [
     ("mist-bridge", 1763, 936.47, [[1755.5, 3.3, -935.2], [1812, 1.4, -948.5]], 0),
     ("harbor", -426, 1, [[-421, 3.4, 3.6], [-430, 1.9, -3]], 0),
+    # Looking down at the counter so the catch on it reads.
+    ("harbor-counter", -426, 1, [[-429.6, 3.5, .4], [-430, 1.75, -3]], 0),
 ]
-NEAR = """([x,y]) => {
-  const out = [], v = new test24.scene.position.constructor();
-  test24.scene.traverse(o => { if (!o.isMesh && !o.isInstancedMesh) return; o.geometry.computeBoundingSphere?.();
-    const s = o.geometry.boundingSphere; if (!s) return; v.copy(s.center).applyMatrix4(o.matrixWorld);
-    const d = Math.hypot(v.x-x,v.z+y); if (d < s.radius*1.2+5) out.push([o.name,o.parent?.name,o.parent?.parent?.name,+d.toFixed(1),+s.radius.toFixed(1),o.visible]); });
-  return out;
-}"""
+
 
 
 def run(opened):
@@ -29,8 +25,6 @@ def run(opened):
             page.evaluate(f"test24.player.set({x},test24.stand({x},{-y},6) ?? .85,{-y}); window.shotCamera = {json.dumps(cam) if cam else 'null'}")
             page.wait_for_timeout(6000)
             page.screenshot(path=str(SHOTS / f"{name}-{TAG}.png"))
-            info[name] = page.evaluate(NEAR, [x, y]) if os.environ.get("F024_NEAR") else None
             info[name + ":cam"] = page.evaluate("test24.camera.position.toArray()")
         page.evaluate("window.shotCamera = null")
-        (SHOTS / f"near-{TAG}.json").write_text(json.dumps(info, ensure_ascii=False, indent=0), encoding="utf8")
         print("target shots:", TAG)
