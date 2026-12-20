@@ -1313,7 +1313,7 @@ W1–W4 先並行，合併驗收後再做 W5、W6。W7 會改到多數模組，�
 
 - Col 錢包（wallet.js，鍵 `floor-024:wallet`）；任務板獎勵依 board-templates.md 附 Col，每模板只給一次。怪物不直接掉 Col（drops.md 無此項），Col 來自任務與賣素材。
 - 兩家店（shop.js、shop-data.js）：旅行商人 06–22 時、繫舟雜貨店全日；庫存與每日 300 Col 收購額度（lead 已採納改為每店各 450，待改 `shop-data.js`）於本機午夜重置（鍵 `floor-024:shop`），賣價為基準價 50%。介面沿用對話框，經 story-talk 與 hud.js。繫舟雜貨店暫無模型（只有灰盒停留點）。
-- 消耗品（items.js）：回復藥水、結晶、麵包可用，行動列 #quick 與 Z/X 鍵；轉移結晶經 `travel.warp()`；麻痺結晶僅計時（尚無麻痺機制）；誘餌預留給釣魚。
+- 消耗品（items.js）：回復藥水、結晶、麵包可用，行動列 #quick 與 Z/X 鍵；轉移結晶經 `travel.warp()`；麻痺結晶僅計時（尚無麻痺機制）；蟹肉餌在釣點拋竿時扣除。
 - 旅店住宿固定 500 Col（shop.md 區間 350–650 的中間值；lead 已採納改為 350，待改 `shop-data.js`），回滿 HP。共用 HUD（?hud=shared）尚未接 #quick。
 
 ## 批次20 實作狀態:背包與主選單

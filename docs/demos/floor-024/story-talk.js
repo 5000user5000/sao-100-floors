@@ -88,6 +88,7 @@ export function talkStory(ctx, quest) {
       if (name.startsWith('chest:')) return extra()[0].use(name);
       if (name.startsWith('ruler:')) return extra()[1].use(name);
       if (name.startsWith('pet:')) return extra()[2].use(name);
+      if (name.startsWith('life:')) return extra()[3].use(name);
       if (name.startsWith('winter:')) return ctx.winter.use(name);
       if (name.startsWith('search:')) return ctx.board.found(name);
       if (name.startsWith('deliver:')) return ctx.board.deliver(name);

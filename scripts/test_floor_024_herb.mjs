@@ -278,7 +278,8 @@ test('a herb commission counts only plants picked after it was taken, at the hou
   assert.equal(board.describe(night).ready,false);
   board.picked('herb-moon-eye',{night:true});
   assert.equal(board.describe(night).ready,true);
-  assert.ok(board.deliver('deliver:0'));
+  assert.equal(board.deliver('deliver:0'),false,'handed in at the board');
+  board.open(); board.choose('card:'+board.cards.indexOf(night)); board.choose('deliver');
   assert.equal(bag.count('herb-moon-eye'),0);
   assert.equal(got.at(-1).col,280);
 });
