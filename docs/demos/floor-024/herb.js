@@ -215,14 +215,16 @@ export function createHerbs(ctx) {
         if (!room(fail)) return result(reasons.bag_full,'inventory-full');
         const ticket = brewing.begin(id);
         if (!ticket.ok) return result(reasons[ticket.reason] ?? '現在調不了','inventory-full');
+        const who = screen.at === 'tangli' ? 'alchemy_tangli' : 'alchemy_herbalist';
         screen = null; note = '';
         const handle = ctx.play('alchemy',{recipe:alchemy[id],names},'代調｜'+recipes[id].name,r => {
           const done = brewing.settle(ticket,r);
+          if (r.lesson) { wallet.add(ticket.paid); save(); return say('還沒開始調，藥草和工錢都還給你了'); }
           save();
           say(done.status === 'success' ? '調好了'+recipes[id].name+'（'+qualityNames[done.quality]+'），今天還能調 '+done.left+' 瓶'
             : done.status === 'fail' ? '調壞了，只剩一份'+alchemy[id].failure.name+'；材料與工錢不退' : '中途停手，藥草都還給你了，工錢不退');
           sfx?.play(done.status === 'success' ? 'xp-gain' : 'quest-page');
-        });
+        },who);
         if (!handle) { brewing.settle(ticket,{status:'aborted'}); wallet.add(ticket.paid); return result('現在調不了'); }
         return true;
       }

@@ -10,6 +10,14 @@ max-height:calc(100vh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bo
 @media (orientation:portrait){#life{width:100vw;left:0;transform:none;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}}
 body.mg-on #stick,body.mg-on #combat,body.mg-on #inspect,body.mg-on #quick{display:none!important}`;
 
+// Floor 24's own herb and alchemy art over the shared defaults (minigame-art/); the rest comes from the shared assets.
+const here = name => new URL('./minigame-art/'+name,import.meta.url).href;
+const floorArt = {herbs:{background:here('herb-background.webp')},alchemy:{background:here('alchemy-background.webp'),props:{mortar:here('alchemy-mortar.webp')}}};
+export const artFor = type => ({base:new URL('../../shared/minigames/assets/',import.meta.url).href,...floorArt[type]});
+
+// The title sits over the top ~38 css px; the canvas keeps that strip free (canvas units, 640 wide, at most 120).
+const inset = box => Math.min(120,Math.round(38*640/Math.max(280,box.clientWidth-12)));
+
 export function mountLife(game, {title = '', names} = {}, mg) {
   if (!mg) return null;
   if (!document.getElementById('life-style')) { const st = document.createElement('style'); st.id = 'life-style'; st.textContent = css; document.head.appendChild(st); }
@@ -20,7 +28,7 @@ export function mountLife(game, {title = '', names} = {}, mg) {
   head.append(h,quit); box.append(head); document.body.append(box); document.body.classList.add('mg-on');
   // The panel labels the brew buttons from a {id: name} table.
   const table = typeof names === 'function' ? Object.fromEntries((game.state.recipe?.order ?? []).map(id => [id,names(id)])) : names;
-  const panel = mg.mountMinigamePanel(box,game,{art:new URL('../../shared/minigames/assets/',import.meta.url),icons:false,names:table});
+  const panel = mg.mountMinigamePanel(box,game,{art:artFor(game.type),insetTop:inset(box),icons:false,names:table});
   const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); game.abort(); } };
   window.addEventListener('keydown',onKey,true);
   return {el:box,destroy() { window.removeEventListener('keydown',onKey,true); panel?.destroy?.(); box.remove(); document.body.classList.remove('mg-on'); }};

@@ -67,7 +67,10 @@ const kindOf = card => { const t = templates[card.template]; return t.options ? 
 export function createBoard(ctx) {
   const {store,bag,grant,sfx} = ctx, now = ctx.now ?? (() => new Date());
   let day = '', cards = [], claimed = [], locked = false, warning = '', screen = null, shown = null, clock = 0;
-  const games = ctx.games ?? gamesOn;
+  // `ctx.games()`: the shared minigames have loaded (main.js passes life.on). Until then, and for good when the import fails, the day is
+  // drawn as with the flag off; once they load, an untouched draw of today is drawn again with the new kinds (rearm).
+  const games = () => (typeof ctx.games === 'function' ? Boolean(ctx.games()) : ctx.games ?? gamesOn);
+  let drawnWith = null;
   // The sluice water opens only once the guardian is down.
   const available = t => (t.zone !== 'sluice' || Boolean(ctx.bossDown?.())) && (!t.params?.route || t.params.route.some(id => ctx.ends?.(id))) && (t.needs ?? []).every(id => ctx.places?.(id) ?? true);
   try {
@@ -91,7 +94,8 @@ export function createBoard(ctx) {
     if (day && today <= day) return;
     day = today;
     const first = cards.find(c => c.template === starter && c.state !== 'done');
-    cards = [...(first ? [first] : []),...draw(today,available,games)];
+    drawnWith = games();
+    cards = [...(first ? [first] : []),...draw(today,available,drawnWith)];
     save();
   }
   // The starter card leads the list until it has been claimed; once handed in it leaves at the next look at the board.
@@ -102,6 +106,18 @@ export function createBoard(ctx) {
   }
   sync();
   welcome();
+  // Called once the import has settled (main.js): an untouched draw of today follows whether the minigames are there. A failed import
+  // takes the fishing and brewing cards off again; a loaded one adds them. Taken or handed-in cards are never redrawn.
+  function rearm() {
+    const want = games(), has = cards.some(c => needsGames(templates[c.template]));
+    if (cards.some(c => c.state !== 'open' && c.template !== starter)) return false;
+    if (want ? drawnWith === true : !has) return false;
+    const first = cards.find(c => c.template === starter);
+    drawnWith = want;
+    cards = [...(first ? [first] : []),...draw(day,available,want)];
+    save();
+    return true;
+  }
   const spec = card => templates[card.template];
   const need = card => card.params.count ?? 1;
   const ready = card => {
@@ -163,6 +179,7 @@ export function createBoard(ctx) {
     get cards() { return cards; },
     get claimed() { return claimed; },
     get opened() { return screen !== null; },
+    rearm,
     describe:card => ({title:spec(card).title,type:spec(card).type,state:card.state,goal:goal(card),ready:ready(card),reward:rewardText(card)}),
     update(dt) { clock += dt; if (clock >= 5) { clock = 0; if (screen === null) sync(); } },
     // Spots to look at for the search cards in hand.

@@ -13,7 +13,7 @@ G = "test24.life.current"
 
 def shot(page, name):
     SHOTS.mkdir(parents=True, exist_ok=True)
-    page.screenshot(path=str(SHOTS / f"{name}.png"))
+    page.screenshot(path=str(SHOTS / f"after-{name}.png"))
 
 
 def state(page):
@@ -41,8 +41,21 @@ def hold(page, down):
 
 
 def wait_game(page, kind):
+    # The first time, a lesson box comes first: read it and start.
+    page.wait_for_function(f"test24.life.opened", timeout=10000)
+    if page.evaluate("Boolean(test24.life.view())"):
+        page.wait_for_function("document.querySelector('#clueDialog')?.open", timeout=5000)
+        page.locator("#clueChoices button", has_text="開始").first.tap()
     page.wait_for_function(f"test24.life.playing === '{kind}' && document.querySelector('#life canvas')", timeout=10000)
     page.wait_for_timeout(400)
+
+
+def check_title(page):
+    # The floor title sits in the strip the panel keeps free: the canvas drawing starts below it.
+    head = page.locator("#life header span").bounding_box()
+    cv = page.locator("#life canvas").bounding_box()
+    inset = page.evaluate("(() => { const c = document.querySelector('#life canvas'); const x = c.getContext('2d'); const W = c.width; let y = 0; for (; y < 120; y++) { const d = x.getImageData(W/2, y, 1, 1).data; if (d[0] + d[1] + d[2] > 60) break; } return y * c.getBoundingClientRect().height / c.height; })()")
+    assert head["y"] + head["height"] <= cv["y"] + inset + 2, (head, cv, inset)
 
 
 def check_layout(page):
@@ -194,12 +207,15 @@ def run(opened):
         go(page, node[0], node[1], "白縫葉")
         wait_game(page, "herbs")
         check_layout(page)
+        check_title(page)
         play_herb(page)
         page.wait_for_function("!test24.life.opened", timeout=10000)
         herb_ok = bag("herb-white-seam") == 1
         print("herbs:", "picked" if herb_ok else "failed", page.evaluate("test24.herbs.state('herb-white-seam:0')"))
 
-        # Fishing at the dawn harbour with one bait.
+        # Fishing at the dawn harbour with one bait, after 澄 hands out the first kit.
+        go(page, -430, 3, "釣具")
+        page.wait_for_function("test24.bag.hasKeyItem('f024_gear_01')", timeout=5000)
         page.evaluate("test24.bag.add('bait',1)")
         go(page, -431, -6, "釣魚")
         wait_game(page, "fishing")
@@ -232,9 +248,11 @@ def run(opened):
         page.wait_for_function("test24.life.on", timeout=15000)
         page.evaluate("test24.bag.add('bait',1)")
         morning(page)
+        go(page, -430, 3, "釣具")
         go(page, -431, -6, "釣魚")
         wait_game(page, "fishing")
         check_layout(page)
+        check_title(page)
         shot(page, "fishing-portrait")
         page.locator("#life header button").tap()
         page.wait_for_function("!test24.life.opened", timeout=5000)
