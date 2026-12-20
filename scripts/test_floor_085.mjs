@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { Collider } from '../docs/demos/floor-085/collide.js';
 import { FLOOR, NODES, LAKE, RIDGE, ROUTE, heightAt, walkable, inDisc, pointInPoly, signedDist, routeDist, routeLength, lanternSpots, nearestNode, WATER_LEVEL } from '../docs/demos/floor-085/data.js';
 
 const DIR = 'docs/demos/floor-085';
@@ -95,5 +96,52 @@ test('模組只以相對路徑匯入、無 CDN', () => {
     for (const m of src.matchAll(/from '([^']+)'/g)) assert.ok(m[1].startsWith('.'), `${f}: ${m[1]}`);
     assert.ok(!/https?:\/\/cdn/.test(src), f);
   }
+});
+const glbJson = (f) => { const b = readFileSync(f); return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()); };
+const tris = (j) => j.meshes.reduce((s, m) => s + m.primitives.reduce((a, p) => a + (p.indices != null ? j.accessors[p.indices].count / 3 : 0), 0), 0);
+test('第二階段模型齊全：建築 8 種、魔物 3 種、Boss，各有 _low，低模三角數較少', () => {
+  const need = ['gate', 'stele', 'shop', 'inn', 'house-a', 'house-b', 'grotto', 'bridge'].map((b) => `bld_${b}`).concat(['foe_treefolk', 'foe_mushroom', 'foe_crab', 'boss_trihead']);
+  for (const f of need) {
+    const hi = glbJson(join(DIR, 'models', `${f}.glb`)), lo = glbJson(join(DIR, 'models', `${f}_low.glb`));
+    assert.ok(tris(lo) <= tris(hi), f);
+    assert.ok(tris(hi) < 16000, `${f} ${tris(hi)}`);
+    assert.ok(!(hi.extensionsUsed || []).some((e) => /draco|meshopt|basisu/i.test(e)), `${f} needs a decoder`);
+  }
+});
+test('模型大小：每個 glb ≤ 3MB、內嵌貼圖 ≤ 500KB', () => {
+  for (const f of readdirSync(join(DIR, 'models'))) {
+    const p = join(DIR, 'models', f);
+    assert.ok(statSync(p).size <= 3 * 1024 * 1024, f);
+    const j = glbJson(p);
+    for (const im of j.images || []) assert.ok(j.bufferViews[im.bufferView].byteLength <= 500 * 1024, `${f} texture`);
+  }
+});
+test('建築有 COL_* 碰撞盒與 P_* 互動點；魔物與 Boss 動作齊全', () => {
+  for (const b of ['gate', 'shop', 'inn', 'house-a', 'house-b', 'grotto', 'bridge', 'stele']) {
+    const names = glbJson(join(DIR, 'models', `bld_${b}.glb`)).nodes.map((n) => n.name);
+    assert.ok(names.some((n) => n.startsWith('COL_')), b);
+    assert.ok(names.some((n) => n.startsWith('P_')), b);
+  }
+  assert.ok(glbJson(join(DIR, 'models', 'bld_house-a.glb')).nodes.some((n) => n.name === 'HouseA_SideR'));
+  for (const f of ['treefolk', 'mushroom', 'crab']) {
+    const clips = glbJson(join(DIR, 'models', `foe_${f}.glb`)).animations.map((a) => a.name);
+    for (const c of ['Idle', 'Walk', 'Attack', 'Hit', 'Death']) assert.ok(clips.includes(c), `${f} ${c}`);
+  }
+  const boss = glbJson(join(DIR, 'models', 'boss_trihead.glb'));
+  for (const c of ['Idle', 'Roar', 'RegrowRight']) assert.ok(boss.animations.some((a) => a.name === c), c);
+  assert.ok(boss.nodes.some((n) => n.name === 'HeadRight'));
+});
+test('碰撞：旋轉矩形與圓擋住玩家，旁邊可通過', () => {
+  const c = new Collider();
+  c.addBox(10, 10, 4, 1, Math.PI / 4, 'wall');
+  c.addCircle(-5, 3, 0.5, 'tree');
+  assert.ok(c.blocked(10, 10));
+  assert.ok(c.blocked(10 + 3 * Math.SQRT1_2, 10 + 3 * Math.SQRT1_2));
+  assert.ok(!c.blocked(10 + 3, 10 - 3));
+  assert.ok(c.blocked(-5.6, 3, 0.4) && !c.blocked(-6.2, 3, 0.4));
+  assert.ok(!c.blocked(100, 100));
+  // 跨格的物件在各格都查得到
+  c.addBox(16, 0, 3, 3, 0);
+  assert.ok(c.blocked(14.5, 0) && c.blocked(17.5, 0));
 });
 console.log(`# ${n} tests passed`);

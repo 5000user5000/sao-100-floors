@@ -4,6 +4,8 @@ import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL } from
 import { CAVE_BOX, buildTerrain, buildRoute, buildLake, buildForest, buildMist, buildLanternFlowers } from './nature.js';
 import { buildTown, buildZones, buildCave } from './places.js';
 import { Hud, joystick } from './hud.js';
+import { Collider } from './collide.js';
+import { loadModels, placeBuildings, Foes, Boss } from './models.js';
 
 const params = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -52,12 +54,19 @@ function meshTop(x, y) {
   for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) h = Math.max(h, heightAt(ox + (i + a) * st, oy + (j + b) * st));
   return h;
 }
-const forest = buildForest(scene, lowSpec);
+// glb 建築先擺放，森林再避開建築並登記樹幹碰撞
+const loadEl = document.getElementById('loading');
+const gl = await loadModels(lowSpec, (a, b) => { loadEl.textContent = `載入模型 ${a}/${b}…`; });
+const collider = new Collider();
+const town = buildTown(scene);
+const blds = placeBuildings(scene, gl, collider);
+const forest = buildForest(scene, lowSpec, collider);
 const mist = buildMist(scene);
 const flowers = buildLanternFlowers(scene, lowSpec);
-const town = buildTown(scene);
-const zones = buildZones(scene);
-const cave = buildCave(scene);
+const zones = buildZones(scene, collider);
+const cave = buildCave(scene, collider);
+const foes = new Foes(scene, gl, collider, lowSpec);
+const boss = new Boss(scene, gl, collider);
 const buildMs = performance.now() - t0;
 
 // 玩家：簡化人形（黑色長外套＋背劍）
@@ -118,6 +127,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') hud.toggleMap();
   if (e.code === 'KeyN') setNight(!state.night);
   if (e.code === 'Escape') hud.toggleMap(false);
+  if (e.code === 'KeyH') hud.flash(boss.toggleRightHead() ? '右頭重生（RegrowRight）' : '右頭已斷（除錯：H）');
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
@@ -167,9 +177,10 @@ function frame() {
     const speed = (run ? 18 : 7) * mag;
     const dir = state.camYaw + Math.atan2(fx, fy);
     const nx = state.x + Math.sin(dir) * speed * dt, ny = state.y + Math.cos(dir) * speed * dt;
-    if (walkable(nx, ny)) { state.x = nx; state.y = ny; }
-    else if (walkable(nx, state.y)) state.x = nx;
-    else if (walkable(state.x, ny)) state.y = ny;
+    const ok = (x, y) => walkable(x, y) && !collider.blocked(x, y, 0.4);
+    if (ok(nx, ny)) { state.x = nx; state.y = ny; }
+    else if (ok(nx, state.y)) state.x = nx;
+    else if (ok(state.x, ny)) state.y = ny;
     let dyaw = dir - state.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
     state.yaw += dyaw * Math.min(1, dt * 12);
   }
@@ -193,9 +204,12 @@ function frame() {
   moon.position.set(camera.position.x + 240, camera.position.y + 320, camera.position.z - 420); moon.lookAt(camera.position);
   // 森林分塊與石窟細網格距離剔除
   { const pc = terrain.children[0]; pc.geometry.boundingSphere || pc.geometry.computeBoundingSphere(); const bs = pc.geometry.boundingSphere; pc.visible = bs.center.distanceTo(camera.position) - bs.radius < scene.fog.far; }
+  for (const b of blds.placed) b.g.visible = Math.hypot(b.x - camera.position.x, -b.y - camera.position.z) < scene.fog.far + 15;
   for (const c of forest.chunks) c.visible = c.boundingSphere.center.distanceTo(camera.position) - c.boundingSphere.radius < scene.fog.far;
   // 動態：光幕、漩渦、白沫、燈花呼吸
-  town.portal.material.opacity = 0.45 + Math.sin(t * 2) * 0.12;
+  if (blds.portal) blds.portal.material.opacity = 0.6 + Math.sin(t * 2) * 0.15;
+  foes.update(dt, state.x, state.y, camera.position);
+  boss.update(dt, state.x, state.y, camera.position);
   cave.swirl.rotation.y = -t * 0.8;
   zones.troughs.forEach((tr, k) => {
     for (let i = 0; i < 12; i++) {
@@ -218,12 +232,14 @@ function frame() {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-document.getElementById('loading').remove();
+loadEl.remove();
 
 // 測試與截圖用
 window.__f085 = {
   scene, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  perf: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, buildMs: Math.round(buildMs) }),
+  collider, foes, boss, blds,
+  blocked: (x, y) => collider.blocked(x, y, 0.4),
+  perf: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, foes: foes.list.length, buildings: blds.placed.length, colliders: collider.count, buildMs: Math.round(buildMs) }),
   ready: true,
 };

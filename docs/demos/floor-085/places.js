@@ -6,22 +6,6 @@ import { Kit, G, roofGeo, arch } from './kit.js';
 const node = (id) => NODES.find((n) => n.id === id);
 const H = (x, y) => heightAt(x, y);
 
-function house(k, x, y, rot, w, d, floors, r) {
-  const h0 = H(x, y), hh = 3.2 * floors;
-  const ca = Math.cos(rot), sa = Math.sin(rot);
-  k.add(G.box, '#efe2c8', x, h0 + hh / 2 - 0.4, -y, 0, rot, 0, w, hh, d);
-  k.add(G.box, '#8a6a4a', x, h0 + 0.2, -y, 0, rot, 0, w + 0.3, 0.8, d + 0.3);
-  k.add(roofGeo, r() < 0.5 ? '#c4643b' : '#b5532e', x, h0 + hh - 0.4, -y, 0, rot, 0, w + 1, w * 0.9, d + 1);
-  k.add(G.box, '#a89c8c', x + ca * w * 0.25, h0 + hh + w * 0.35, -y + sa * w * 0.25, 0, rot, 0, 0.7, 2.2, 0.7);
-  // 門窗（正面 +z 方向轉 rot）
-  const fx = x + sa * (d / 2 + 0.02), fy = y - ca * (d / 2 + 0.02);
-  k.add(G.box, '#6b4a2e', fx, h0 + 1.0, -fy, 0, rot, 0, 1.1, 2.0, 0.1);
-  for (const o of [-1, 1]) {
-    k.add(G.box, '#5f8fb0', fx + ca * o * w * 0.3, h0 + 2.2, -(fy - sa * o * w * 0.3), 0, rot, 0, 0.9, 0.9, 0.1);
-    k.add(G.box, '#d4433a', fx + ca * o * w * 0.3, h0 + 1.65, -(fy - sa * o * w * 0.3) + 0.05, 0, rot, 0, 1.0, 0.25, 0.3);
-  }
-}
-
 function flowerBed(k, x, y, w, d, r, rot = 0) {
   const h = H(x, y);
   k.add(G.box, '#3f7a3a', x, h + 0.35, -y, 0, rot, 0, w, 0.7, d);
@@ -39,50 +23,20 @@ export function buildTown(scene) {
   // 廣場鋪面
   k.add(new T.CylinderGeometry(22, 22, 0.4, 40), '#cdbfa8', 0, 0.55, 0);
   k.add(new T.CylinderGeometry(23, 23, 0.3, 40), '#9b8f7c', 0, 0.45, 0);
-  for (let i = 0; i < 3; i++) k.add(new T.CylinderGeometry(9 - i * 2, 9.5 - i * 2, 0.35, 24), '#e6ddcc', 0, 0.8 + i * 0.35, 8);
+  // 轉移門、石碑、房舍、整備鋪與旅店改由 models.js 的 glb 擺放
   for (let i = 0; i < 2; i++) k.add(new T.TorusGeometry(10 + i * 6, 0.25, 3, 40), '#a89a84', 0, 0.76, 0, Math.PI / 2, 0, 0);
-  // 轉移門：雙柱＋尖拱
-  for (const o of [-1, 1]) {
-    k.add(G.cyl10, '#f1ece0', o * 3.4, 6.2, 8, 0, 0, 0, 1.3, 9, 1.3);
-    k.add(G.box, '#e7e0d0', o * 3.4, 2.0, 8, 0, 0, 0, 2, 1.2, 2);
-    k.add(G.cone4, '#f1ece0', o * 3.4, 12, 8, 0, Math.PI / 4, 0, 1.2, 2.4, 1.2);
-    // 水晶柱
-    k.add(G.box, '#e3dccb', o * 9, 2, 10, 0, 0, 0, 1.8, 1.8, 1.8);
-    glow.add(G.octa, '#bfe8ff', o * 9, 5.4, 10, 0, 0.4, 0, 1.4, 5, 1.4);
-  }
-  arch(3.4, 0.55, '#f1ece0', k, 0, 10.7, 8);
-  k.add(G.cone4, '#f1ece0', 0, 15.2, 8, 0, Math.PI / 4, 0, 1.2, 2.6, 1.2);
-  // 石碑
-  k.add(G.box, '#9a9890', 5, 1.4, -1, 0, -0.3, 0, 3, 0.7, 2.2);
-  k.add(G.box, '#b8b6ae', 5, 3.4, -1, 0, -0.3, 0, 2.2, 3.4, 0.6);
-  k.add(G.cyl10, '#b8b6ae', 5, 5.1, -1, Math.PI / 2, -0.3, 0, 2.2, 0.6, 2.2);
   // 花圃（石碑東側為主）
-  flowerBed(k, 10, 2, 6, 2.2, r, 0.3);
-  flowerBed(k, -10, 2, 6, 2.2, r, -0.3);
   flowerBed(k, 0, -18, 10, 2.4, r);
   flowerBed(k, 14, -12, 3, 6, r, 0.5);
   flowerBed(k, -14, -12, 3, 6, r, -0.5);
-  // 房舍：廣場四周與北門路邊
-  const spots = [[-38, 10, 0.3], [-46, -12, 1.4], [-30, -34, 0.9], [38, 16, -0.4], [48, -8, -1.4], [32, -32, -0.8],
-    [-62, 36, 0.6], [-56, 62, 0.2], [26, 50, -0.3], [52, 40, -0.9], [-18, -52, 0.1], [14, -54, -0.1], [-74, -8, 1.6], [70, 20, -1.5]];
-  for (const [x, y, rot] of spots) house(k, x, y, rot + Math.PI, 7 + r() * 3, 6 + r() * 2, r() < 0.4 ? 2 : 1, r);
-  // 北門：木門柱＋倒扣木桶（巡路圖）
+  // 北街口：倒扣木桶（巡路圖）
   const gx = -38, gy = 52;
-  for (const o of [-1, 1]) k.add(G.box, '#7a5838', gx + o * 4, H(gx, gy) + 3, -gy, 0, 0.75, 0, 0.8, 6, 0.8);
-  k.add(G.box, '#7a5838', gx, H(gx, gy) + 6.2, -gy, 0, 0.75, 0, 9, 0.7, 0.7);
   k.add(G.cyl10, '#8a6440', gx + 3, H(gx, gy) + 0.7, -gy + 2, 0, 0, 0, 1.3, 1.4, 1.3);
   k.add(G.box, '#f4eedc', gx + 3, H(gx, gy) + 1.45, -gy + 2, 0, 0.3, 0, 1.0, 0.03, 0.8);
-  // 西側整備鋪：遮棚
-  k.add(G.box, '#3e5c8a', -40, 4.4, 4, 0, 0.3, 0, 6, 0.3, 3);
   const mat = new T.MeshLambertMaterial({ vertexColors: true });
   const town = k.mesh(mat); town.name = 'town';
-  const crystals = glow.mesh(new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85 }));
-  // 傳送光幕
-  const portal = new T.Mesh(new T.PlaneGeometry(5.6, 9.5), new T.MeshBasicMaterial({ color: '#7fdcff', transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false }));
-  portal.position.set(0, 6.3, 8);
-  portal.name = 'portal';
-  scene.add(town, crystals, portal);
-  return { town, portal };
+  scene.add(town);
+  return { town };
 }
 
 function stake(k, x, y, rot = 0) {
@@ -91,7 +45,7 @@ function stake(k, x, y, rot = 0) {
   for (let i = 0; i < 3; i++) k.add(G.box, '#f5f2ea', x, h + 1.0 + i * 0.28, -y, 0, rot, 0, 0.29, 0.12, 0.29);
 }
 
-export function buildZones(scene) {
+export function buildZones(scene, col) {
   const k = new Kit(), glow = new Kit(), r = rng(9);
   // 三道白漆木樁：尼德拉特→湖畔沿路每 30 公尺
   for (let i = 4; i < ROUTE.length; i += 1) {
@@ -112,6 +66,7 @@ export function buildZones(scene) {
   // 豐饒林道：大果樹地標、莓叢、蘑菇圈
   const b = node('bounty');
   k.add(G.cyl10, '#6b4d33', b.x - 20, H(b.x - 20, b.y) + 7, -(b.y + 8), 0, 0, 0, 3, 14, 3);
+  col.addCircle(b.x - 20, b.y + 8, 1.6, 'tree');
   k.add(G.ico1, '#5e9c38', b.x - 20, H(b.x - 20, b.y) + 18, -(b.y + 8), 0, 0, 0, 20, 14, 20);
   for (let i = 0; i < 24; i++) {
     const a = r() * 6.28, x = b.x - 20 + Math.cos(a) * (6 + r() * 6), y = b.y + 8 + Math.sin(a) * (6 + r() * 6);
@@ -135,6 +90,7 @@ export function buildZones(scene) {
     k.add(new T.TorusGeometry(5, 0.9, 5, 10, Math.PI * 0.8), '#4a382a', rx + Math.cos(a) * 4, rh, -(ry + Math.sin(a) * 4), 0, -a, 0);
   }
   k.add(G.cyl10, '#4a382a', rx, rh + 5, -ry, 0, 0, 0.1, 2.6, 10, 2.6);
+  col.addCircle(rx, ry, 1.5, 'tree');
   k.add(G.ico1, '#3f5e3a', rx, rh + 12, -ry, 0, 0, 0, 14, 8, 14);
   for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 18; i++) {
     const a = (i / 18) * 6.28 + ring * 0.2; if ((i + ring * 5) % 6 === 0) continue;
@@ -142,6 +98,7 @@ export function buildZones(scene) {
     if (Math.hypot(x - m.x, y - m.y) < 10) continue;
     const near = ROUTE.some((p) => Math.hypot(p.x - x, p.y - y) < 7); if (near) continue;
     k.add(G.cyl6, '#4d3b2e', x, H(x, y) + 3, -y, 0.2 * Math.sin(i), 0, 0.25 * Math.cos(i), 1.2, 7, 1.2);
+    col.addCircle(x, y, 0.7, 'tree');
     k.add(G.ico, '#4f6e43', x, H(x, y) + 7, -y, 0, i, 0, 6, 4, 6);
   }
   // 細溝：迷樹往湖畔
@@ -160,15 +117,12 @@ export function buildZones(scene) {
   // 流水迴廊：兩條石槽與石釘
   const pa = node('passage');
   const troughs = [];
-  for (const o of [-7, 7]) {
-    const x = pa.x + o, y0 = pa.y - 90, y1 = pa.y + 20, cy = (y0 + y1) / 2, h = H(x, cy);
-    k.add(G.box, '#a8a49a', x - 1.6, h + 0.6, -cy, 0, 0, 0, 0.6, 1.4, y1 - y0);
-    k.add(G.box, '#a8a49a', x + 1.6, h + 0.6, -cy, 0, 0, 0, 0.6, 1.4, y1 - y0);
-    k.add(G.box, '#4fb8d0', x, h + 0.5, -cy, 0, 0, 0, 2.6, 0.2, y1 - y0);
-    for (let j = 0; j < 5; j++) k.add(G.cyl6, '#c8c2b4', x + (j % 2 ? 0.6 : -0.6), h + 0.8, -(y0 + 12 + j * 20), 0, 0, 0, 0.35, 0.9, 0.35);
-    troughs.push({ x, y0, y1, h: h + 0.65, dir: o < 0 ? 'loop' : 'down' });
+  // 石槽改為 glb 拱橋模組（models.js），這裡只記錄兩側分流槽供白沫動畫：左槽繞回、右槽順流
+  for (const o of [-4.5, 4.5]) {
+    const y0 = pa.y - 78, y1 = pa.y + 6, x = pa.x + 2 * (pa.y - (y0 + y1) / 2) / 290 + o;
+    troughs.push({ x, y0, y1, h: H(pa.x, (y0 + y1) / 2) + 0.35, dir: o < 0 ? 'loop' : 'down' });
   }
-  for (let i = 0; i < 8; i++) { const x = pa.x + (r() - 0.5) * 50, y = pa.y + (r() - 0.5) * 60; k.add(G.dodec, '#8a8f86', x, H(x, y) + 0.5, -y, r(), r(), 0, 1.5 + r() * 2); }
+  for (let i = 0; i < 8; i++) { const x = pa.x + (r() < 0.5 ? -1 : 1) * (12 + r() * 14), y = pa.y + (r() - 0.5) * 60; k.add(G.dodec, '#8a8f86', x, H(x, y) + 0.5, -y, r(), r(), 0, 1.5 + r() * 2); }
   const mat = new T.MeshLambertMaterial({ vertexColors: true });
   const zones = k.mesh(mat); zones.name = 'zones';
   const g = glow.mesh(new T.MeshBasicMaterial({ vertexColors: true }));
@@ -180,13 +134,10 @@ export function buildZones(scene) {
   return { troughs, foam };
 }
 
-export function buildCave(scene) {
+export function buildCave(scene, col) {
   const k = new Kit(), glow = new Kit(), r = rng(7);
   const [g7, s8, h9] = NODES.slice(6);
   // 石窟入口：岩拱與刻紋石壁、淡色水晶燈
-  const ang = Math.atan2(s8.y - g7.y, s8.x - g7.x);
-  const gy = H(g7.x, g7.y);
-  arch(7, 2.2, '#7a766e', k, g7.x, gy, -g7.y, ang + Math.PI / 2);
   for (let i = 0; i < 14; i++) {
     const a = r() * 6.28, d = 9 + r() * 6, x = g7.x + Math.cos(a) * d, y = g7.y + Math.sin(a) * d;
     if (routeDist(x, y) < 8) continue;
@@ -219,6 +170,7 @@ export function buildCave(scene) {
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * 6.28;
     k.add(G.cyl10, '#b7b2a6', h9.x + Math.cos(a) * 26, hh + 6, -(h9.y + Math.sin(a) * 26), 0, 0, 0, 1.8, 12, 1.8);
+    col.addCircle(h9.x + Math.cos(a) * 26, h9.y + Math.sin(a) * 26, 0.95, 'pillar');
     glow.add(G.octa, '#cfeeff', h9.x + Math.cos(a) * 26, hh + 12.8, -(h9.y + Math.sin(a) * 26), 0, 0, 0, 0.8, 1.6, 0.8);
   }
   k.add(new T.CylinderGeometry(14, 14, 0.4, 32), '#2c7c96', h9.x, hh + 0.45, -h9.y);

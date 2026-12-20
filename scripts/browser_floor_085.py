@@ -22,18 +22,23 @@ class Server(ThreadingHTTPServer):
     request_queue_size = 128
 
 
+# name, JS 擺位（__f085 為 f）, camYaw 偏移, pitch, dist, night
+FOE = "(() => {{ const o = f.foes.list.filter((q) => q.kind === '{0}')[{1}]; f.place(o.x, o.y - 9, 0); }})()"
 SHOTS = [
-    # name, node, camYaw offset, pitch, dist, night
-    ("01-plaza", "nidrat", 0.0, 0.28, 22, False),
-    ("02-shroud", "shroud", 0.0, 0.18, 10, False),
-    ("03-bounty", "bounty", 0.5, 0.22, 14, False),
-    ("04-maze", "maze", 0.3, 0.35, 22, False),
-    ("05-lake-day", "@140,790,0.25", 0.9, 0.22, 14, False),
-    ("06-lake-night", "@140,790,0.15", 0.0, 0.1, 8, True),
-    ("07-passage", "passage", 0.0, 0.35, 16, False),
-    ("08-grotto", "grotto", 0.0, 0.25, 14, False),
-    ("09-sluice", "sluice", 0.0, 0.6, 26, False),
-    ("10-hall", "hall", 0.0, 0.55, 38, False),
+    ("01-plaza", "f.travel('nidrat')", 0.0, 0.28, 22, False),
+    ("02-town-street", "f.place(-24, 26, -0.74)", 0.0, 0.3, 16, False),
+    ("03-shop", "f.place(-17, 14, -Math.PI / 2)", 0.4, 0.22, 10, False),
+    ("04-inn", "f.place(18, 18, Math.PI / 2)", -0.4, 0.22, 12, False),
+    ("05-shroud-treefolk", FOE.format("treefolk", 0), 0.3, 0.2, 9, False),
+    ("06-bounty-mushroom", FOE.format("mushroom", 1), 0.3, 0.25, 8, False),
+    ("07-maze-treefolk", FOE.format("treefolk", 6), 0.3, 0.25, 10, False),
+    ("08-lake-crab", FOE.format("crab", 0), 0.3, 0.3, 8, False),
+    ("09-lake-night", "f.place(140, 790, 0.15)", 0.0, 0.1, 8, True),
+    ("10-passage-bridges", "f.place(100, 1035, 0)", 0.0, 0.3, 12, False),
+    ("11-passage-crab", FOE.format("crab", 7), 0.3, 0.35, 9, False),
+    ("12-grotto-gate", "f.place(13, 1249, -0.59)", -0.25, 0.25, 11, False),
+    ("13-sluice", "f.travel('sluice')", 0.0, 0.6, 26, False),
+    ("14-hall-boss", "f.place(-160 + 22 * 0.486, 1440 - 22 * 0.874, -0.507)", 0.35, 0.18, 12, False),
 ]
 
 
@@ -64,21 +69,41 @@ def main():
         page.goto(base + "?nologin&all=1")
         page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
         for name, node, yaw, pitch, dist, night in SHOTS:
-            page.evaluate(f"""(() => {{ const f = __f085; {'f.place(' + node[1:] + ')' if node.startswith('@') else "f.travel('" + node + "')"}; f.setNight({str(night).lower()});
+            page.evaluate(f"""(() => {{ const f = __f085; {node}; f.setNight({str(night).lower()});
               f.state.camYaw += {yaw}; f.state.pitch = {pitch}; f.state.dist = {dist}; }})()""")
-            page.wait_for_timeout(1300)
+            page.wait_for_timeout(1600)
             perf[name] = page.evaluate("__f085.perf()")
             if out:
                 page.screenshot(path=str(out / f"{name}.png"))
+        # Boss：接近時咆哮、H 鍵隱藏右頭
+        assert page.evaluate("__f085.boss.roars") >= 1, "boss did not roar on approach"
+        page.keyboard.press("KeyH")
+        page.wait_for_timeout(500)
+        assert page.evaluate("__f085.boss.headR.visible") is False
+        if out:
+            page.screenshot(path=str(out / "15-hall-boss-righthead-off.png"))
+        page.keyboard.press("KeyH")
+        page.wait_for_timeout(1500)
+        assert page.evaluate("__f085.boss.headR.visible") is True
+        # 碰撞：建築牆與柱擋住玩家，門口與主線不擋
+        page.evaluate("__f085.place(2.4, 12, Math.PI)")
+        page.keyboard.down("KeyW"); page.wait_for_timeout(2500); page.keyboard.up("KeyW")
+        gy = page.evaluate("__f085.state.y")
+        assert gy > 0.8, f"walked through the gate pillar (y={gy})"
+        tags = page.evaluate("(() => { const s = new Set(); for (const l of __f085.collider.grid.values()) for (const o of l) s.add(o.tag); return [...s]; })()")
+        for t in ("gate", "shop", "inn", "house-a", "grotto", "bridge", "tree", "pillar", "boss"):
+            assert t in tags, f"no colliders tagged {t}"
+        anims = page.evaluate("__f085.foes.list.filter((q) => q.cur && q.cur.isRunning()).length")
+        assert anims >= 3, f"foe animations not running ({anims})"
         page.evaluate("__f085.setNight(false); __f085.travel('maze')")
         page.wait_for_timeout(400)
         if out:
-            page.screenshot(path=str(out / "11-minimap-hud.png"))
+            page.screenshot(path=str(out / "16-minimap-hud.png"))
         page.keyboard.press("KeyM")
         page.wait_for_timeout(300)
         assert page.locator("#mapview.on").count() == 1
         if out:
-            page.screenshot(path=str(out / "12-fullmap.png"))
+            page.screenshot(path=str(out / "17-fullmap.png"))
         page.locator('#travel button[data-node="passage"]').click()
         page.wait_for_timeout(300)
         near = page.evaluate("Math.hypot(__f085.state.x-100, __f085.state.y-1120)")
@@ -97,11 +122,15 @@ def main():
         assert mv > 2, f"joystick did not move ({mv})"
         perf["mobile-plaza"] = m.evaluate("__f085.perf()")
         if out:
-            m.screenshot(path=str(out / "13-mobile.png"))
-        for nd in ("shroud", "bounty", "maze", "lake", "passage"):
+            m.screenshot(path=str(out / "18-mobile-plaza.png"))
+        for nd in ("shroud", "bounty", "maze", "lake", "passage", "grotto", "sluice", "hall"):
             m.evaluate(f"__f085.travel('{nd}')")
-            m.wait_for_timeout(600)
+            m.wait_for_timeout(700)
             perf[f"mobile-{nd}"] = m.evaluate("__f085.perf()")
+            if out and nd in ("shroud", "hall"):
+                m.screenshot(path=str(out / f"19-mobile-{nd}.png"))
+        over = {k: v["triangles"] for k, v in perf.items() if k.startswith("mobile") and v["triangles"] > 50000}
+        assert not over, f"phone views over 50k triangles: {over}"
         b.close()
     srv.shutdown()
     print(json.dumps(perf, ensure_ascii=False, indent=1))

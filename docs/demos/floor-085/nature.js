@@ -134,13 +134,13 @@ function treeGeos() {
   return { pine, broad, twist, tall };
 }
 
-export function buildForest(scene, lowSpec) {
+export function buildForest(scene, lowSpec, col) {
   const geos = treeGeos();
   const mat = new T.MeshLambertMaterial({ vertexColors: true });
   const r = rng(851);
   const sp = lowSpec ? 20 : 14;
   const CH = 160;
-  const buckets = new Map();
+  const buckets = new Map(), trunks = [];
   const cx = FLOOR.center.x, cy = FLOOR.center.y;
   for (let y = cy - FLOOR.radius; y < cy + FLOOR.radius; y += sp) for (let x = cx - FLOOR.radius; x < cx + FLOOR.radius; x += sp) {
     const px = x + (r() - 0.5) * sp * 0.9, py = y + (r() - 0.5) * sp * 0.9;
@@ -150,6 +150,7 @@ export function buildForest(scene, lowSpec) {
     if (signedDist(px, py, LAKE) < 7) continue;
     if (signedDist(px, py, RIDGE) < 8) continue;
     if (Math.hypot(px, py) < 95 && !(py > 30 && Math.abs(px) > 60)) continue;
+    if (col && col.blocked(px, py, 5)) continue;
     const near = nearestNode(px, py);
     if (near.dist < (near.node.id === 'lake' ? 34 : 22)) continue;
     let kind = treeKind(px, py);
@@ -157,7 +158,9 @@ export function buildForest(scene, lowSpec) {
     if (kind === 'twist' && r() < 0.35) kind = 'pine';
     const key = `${kind}:${Math.floor(px / CH)}:${Math.floor(py / CH)}`;
     if (!buckets.has(key)) buckets.set(key, []);
-    buckets.get(key).push([px, py, 0.75 + r() * 0.6, r() * Math.PI * 2]);
+    const sc = 0.75 + r() * 0.6;
+    buckets.get(key).push([px, py, sc, r() * Math.PI * 2]);
+    trunks.push([px, py, sc]);
   }
   const m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), s = new T.Vector3(), v = new T.Vector3();
   const chunks = [];
@@ -175,7 +178,9 @@ export function buildForest(scene, lowSpec) {
     chunks.push(im);
     total += list.length;
   }
-  return { chunks, total };
+  // 樹幹碰撞（第二步加入，避免與建築互斥檢查混在一起）
+  if (col) for (const [x, y, sc] of trunks) col.addCircle(x, y, 0.4 * sc, 'tree');
+  return { chunks, total, trunks: trunks.length };
 }
 
 // 霧林道：藍灰霧片（billboard sprite）
