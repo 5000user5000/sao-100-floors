@@ -1425,12 +1425,12 @@
     "sources": [
       {
         "path": "demos/floor-020/3d.html",
-        "line": 1341,
+        "line": 1369,
         "anchor": "bossGroup=new THREE.Group()"
       },
       {
         "path": "demos/floor-020/3d.html",
-        "line": 2856,
+        "line": 2913,
         "anchor": "function updateBoss(dt)"
       }
     ],
