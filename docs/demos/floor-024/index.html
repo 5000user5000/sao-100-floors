@@ -128,6 +128,14 @@ body{user-select:none;-webkit-user-select:none}
 :root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 header{margin:var(--st) 0 0 var(--sl)}nav{margin:var(--st) var(--sr) 0 0}#minimap{margin:var(--st) var(--sr) 0 0}
 aside,output{margin:var(--st) var(--sr) var(--sb) var(--sl)}
+/* Keep the two bottom panels 12px apart, including their padding and borders. */
+@media (width > 640px) and (height > 520px) and (pointer:fine) {
+  :root:not([data-hud=shared]) {
+    --panel-limit:calc(50vw - 16px - 6px);
+  }
+  :root:not([data-hud=shared]) aside {box-sizing:border-box;max-width:min(418px,calc(var(--panel-limit) - var(--sl)))}
+  :root:not([data-hud=shared]) output {box-sizing:border-box;max-width:min(47vw + 20px,var(--panel-limit) - var(--sr))}
+}
 #stick{margin:0 0 var(--sb) var(--sl)}#combo{margin-left:var(--sl)}
 #inspect,#combat button{margin:0 var(--sr) var(--sb) 0}
 </style>

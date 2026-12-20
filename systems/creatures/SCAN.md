@@ -55,3 +55,19 @@ git diff -- docs/creature-library/catalog docs/creature-library/registry
 可組合條件，詳見 `node scripts/acl_search.mjs --help`。類型 `--type` 搜尋名稱、ID、別名和附註，不推定分類。`--behavior` 只表示有行為證據，不能推定敵意。`--format kit` 獨立列出試接包。`--license` 搜尋已記錄的條款，`--verified` 只取有跨層與權利核准的 L5。一般查無結果回傳空清單，參數錯誤或交件未選到唯一作品回傳 2。
 
 引用時保留 asset_id 和 source_version。JSON 的 sources 相對於 docs，locations 相對於專案根目錄。核對來源與授權後，再依目標引擎驗證載入、動作、觸發、退出與重進。試接包依 [attach 範例](../../docs/creature-library/kit/README.md)在副本操作。資產 ID 不可直接當正式物種模型 ID。遇到問題時可回報 AI 工具、原始任務、版本、命中 ID、預期和實際結果，請先移除私人資訊。
+
+## 開發後的規格檢查
+
+在專案根目錄執行。把檔名換成本次交付的主檔、遠距版或程式造型。先依[動作規格](guides/ANIMATION_STANDARD.md)確認這次宣稱的能力，再填入實際片段名。未宣稱的動作不必補。
+
+```sh
+node scripts/acl_scan.mjs --check --review=docs/shared/models/monsters/monster_crab.glb --expect=idle,walk --crowd=main
+node scripts/acl_scan.mjs --check --review=docs/demos/floor-003/world.js
+node scripts/acl_scan.mjs --base=origin/main --check --review --json
+node --test scripts/acl_review.test.mjs
+```
+
+- `--review` 列出已登記來源、異動 GLB 及程式候選的建議。指定檔案時只縮小提醒範圍，整庫錯誤仍顯示。程式候選按名稱推測，可能只是載入器或特效。未命中請用查詢工具的 `--file` 讀取指定來源，人工確認。
+- `--expect` 比對單一 GLB 內嵌片段的原始大小寫。外部驅動、別名、遠距版共用主檔動畫，都可附對照說明。名稱檢查只找未命名與同名，未檢查骨架語意或動畫品質。
+- `--crowd=main` 或 `--crowd=low` 選用[多隻同屏估工參考](guides/MODEL_STANDARD.md#估算第一版預算)，KB 以 1000 位元組計。單體 Boss 另測，預設不套預算。
+- JSON 的 `findings` 含嚴重程度、代碼、修正建議與適用路徑。`error` 先修正來源再查，`warning` 回查候選、命名或對照，`manual` 列出需補的權利及實測證據。搭配 `--check` 時只有錯誤會使驗證失敗。規格檢查不得搭配 `--sync`，不改檔、不上傳、不核准。

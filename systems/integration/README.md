@@ -27,7 +27,7 @@ status: integration_guide
 |S05|3D 渲染與光影|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/demos/floor-001/aincrad-lighting.js#createAincradCinemaPipeline docs/demos/floor-041/three.module.min.js|
 |S06|啟動、存讀、切換樓層|現行|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md|
 |S07|任何可見 UI 文字|現行|TECH_STACK_AND_ENGINE_MANUAL.md|
-|S08|可操作入口與焦點切換、觸控 HUD|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/shared/aincrad-hud/action-bridge.js#createActionBridge,bindKeyboard|
+|S08|3D 桌面鍵鼠（現行預設不變，RFC-0004 僅供選用試行）、可操作入口與焦點切換、觸控 HUD|現行+可用|docs/shared/desktop-input/desktop.mjs#mountDesktop docs/shared/desktop-input/settings.mjs#createSettings docs/shared/desktop-input/bindings.mjs#defaults docs/shared/desktop-input/README.md TECH_STACK_AND_ENGINE_MANUAL.md docs/shared/aincrad-hud/action-bridge.js#createActionBridge,bindKeyboard|
 |S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js#BgmCrossfader docs/shared/audio/README.md docs/shared/audio/synth/synth.mjs#check docs/shared/audio/synth/cli.mjs docs/shared/audio/synth/README.md docs/shared/audio/synth/tests/synth.test.mjs docs/demos/floor-001/audio-engine.js#SaoAudioEngine docs/demos/floor-001/town-audio.js#TownAudioEngine|
 |S10|生物、NPC 或任務|現行+可用|systems/creatures/README.md systems/characters/README.md systems/CORE_MECHANICS_SPEC.md|
 |S11|戰鬥、技能或 Boss|現行|systems/CORE_MECHANICS_SPEC.md systems/combat/README.md systems/skills/README.md systems/bosses/README.md docs/demos/floor-001/palette.js#mountBar,readSlot,highlight docs/demos/floor-001/practice.js#createPractice|
@@ -37,7 +37,10 @@ status: integration_guide
 |S15|作者手寫任務的進度、日誌與一次性獎勵|可用|docs/shared/quest-log/README.md docs/shared/quest-log/quest-log.js#createQuestLog,defineQuests docs/shared/quest-log/example-floor-024.js#floor024Quests|
 |S16|角色數值、負重、體力、耐久、異常狀態|可用|systems/stats/stats-rules.yaml systems/stats/stats.schema.json systems/stats/README.md rfcs/0010-character-stats-and-stamina.md docs/shared/stats/README.md docs/shared/stats/stats-rules.json docs/shared/stats/stats-core.js#ACTION_IDS,SPEND_ACTIONS,hpMax,strRequired,deriveStats,moveSpeed,actionCost,explainAction,canAct,spend,staminaTick,skillTiming,zeroPolicy,applyWear,repairItem,damageMultFromDurability,armsBlastWear docs/shared/stats/stats-core.d.ts docs/shared/stats/legacy.js#withRules,fromLegacy,LEGACY_PROFILES docs/shared/stats/legacy.d.ts|
 |S17|採集、配方、生活技能熟練度與使用物品|可用|docs/shared/life-skills/README.md docs/shared/life-skills/life-skills.js#createLifeSkills,createGathering,createRecipes,createProficiency,createItemUse,createInventory|
+|S18|任務或生活技能的解謎小遊戲（1A2B、燈陣、順序記憶、時機條、撬鎖）|可用|docs/shared/puzzles/README.md docs/shared/puzzles/puzzles.js#createPuzzle,loadPuzzle,createBullsCows,createLightsOut,createSequence,createTimingBar,createLockpick,LOCK_TIERS,qualityOf docs/shared/puzzles/puzzle-panel.js#mountPuzzlePanel|
+|S19|NPC 商店買賣、庫存補貨、報價與收購|可用|docs/shared/shop/README.md docs/shared/shop/shop.js#createShop,DEFAULT_SELL_RATIO|
 |S21|第三人稱鏡頭不穿牆、不穿進 Boss|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor|
+|S22|Demo 驗收：固定機位截圖、每視角三角面與繪製次數上限、手機觸控視窗|可用|docs/shared/acceptance/README.md docs/shared/acceptance/example.json docs/shared/acceptance/probe.js scripts/demo_acceptance.py|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -118,9 +121,13 @@ F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedD
 手冊 §8.1 要求 UI 提供 `name_zh`、`name_en`。沿用本層 i18n 和網址／偏好優先序，靜態與動態文字、操作提示、選單、HUD、任務、錯誤及結算都要查。切換語言後重繪已開啟的 UI，驗插值、缺鍵回退、溢出、重入與進度不變。全文劇情翻譯範圍未決，列缺口。
 
 ### S08　鍵鼠、手把與觸控
-手冊 §9 是現行對照，WASD、左鍵攻擊／蓄力、右鍵彈反、Space 閃避、Q Switch、Tab 鎖敵、F 結晶。先列目標場景現有鍵位及衝突，勿擅改既有操作。所有裝置走相同動作語意與 §1 焦點守衛。驗探索→選單→文字→戰鬥→失焦→返回，查指標鎖定、卡鍵、重綁提示、手把震動、觸控方向及多指取消。沒實機就 PENDING。`rfcs/0004-unified-desktop-input.md` 的鍵表及 #355 事件約定仍屬草案。使用 #421 時依已合併模組的動作 ID 與實際介面，不擅改全塔鍵位。
+**桌面鍵鼠現行預設不變**。新建與既有 3D 入口均依[技術手冊 §9](../../TECH_STACK_AND_ENGINE_MANUAL.md) 保留 WASD 移動、左鍵斬擊／蓄力、右鍵彈反、Space 閃避、Q 換手、Tab 鎖敵、F 捏結晶。依 [#297 決議](https://github.com/waterdolphinkiller/sao-100-floors/issues/297)，正式切換前須通過隔離實機與真人盲測（每項至少 9/10 成功、零誤觸且不低於原版），並完成至少 72 小時的 Tier 4 公開討論、取得社群共識。
 
-從 `shared/aincrad-hud/action-bridge.js` 建立 `bridge = createActionBridge(adapter)`。樓層提供同步 `adapter.dispatch(e)`，依動作回傳 accepted、rejected 或 unsupported，不重送。用 `adapter.reset(reason)` 清除移動與疾跑，失焦、旋轉、切背景不可等待後續 stop。若採用 `unbind = bindKeyboard(bridge, {isEnabled, getInteractTarget})`，先移除重複按鍵處理，編輯、選單、文字輸入時停用，開面板立即 `unbind.release()`。離場呼叫 `unbind()`（有綁定時）和 `hud.destroy()`。驗同一動作只觸發一次、重入無殘留。執行 `node --test docs/shared/aincrad-hud/tests/*.test.mjs`，另記瀏覽器略過項目。
+**RFC-0004 僅供選用試行**。未選擇試行時，無須接入桌面模組或更換鍵位。選擇試行的樓層先列出衝突和回退方式，再依[桌面接入範例](../../docs/shared/desktop-input/README.md) 從 `../../shared/desktop-input/desktop.mjs` 引入 `mountDesktop`。試行版探索與戰鬥共用候選鍵表，F 互動、E 劍技、Q 爆發、Space 跳躍、左 Shift／右鍵閃避或疾跑、Tab 輪盤。保留原版供回退，停用重複監聽，勿將候選鍵表或 #355 提案當成必接規範。
+
+**試行接法與驗收**　畫布或 isGameFocus 指定的非模態 HUD 取焦且已離開登入、文字與選單時才啟用。混用觸控時傳同一個 bridge 給 mountDesktop 與 createTouchHud，不再綁 bindKeyboard。F 透過 getInteractTarget 讀取 S14 目標，Z 必須提供 canUse 分別驗證短長按在按下與執行時的資格。逐幀 tick，換場／開面板立即 reset，卸載 dispose。用 createSettings 取得實際鍵表及提示，改鍵與匯入需預覽確認。跑 `node --test docs/shared/desktop-input/tests/*.test.mjs`。實測探索→選單→文字→戰鬥→失焦→返回，核對鎖鼠、卡鍵、改鍵、實際消耗及舊版回退。沒實機就 PENDING。手把另驗震動，觸控另驗方向及多指取消。
+
+**既有 HUD 橋接**　從 `shared/aincrad-hud/action-bridge.js` 建立 `bridge = createActionBridge(adapter)`。樓層提供同步 `adapter.dispatch(e)`，依動作回傳 accepted、rejected 或 unsupported，不重送。用 `adapter.reset(reason)` 清除移動與疾跑，失焦、旋轉、切背景不可等待後續 stop。若採用 `unbind = bindKeyboard(bridge, {isEnabled, getInteractTarget})`，先移除重複按鍵處理，編輯、選單、文字輸入時停用，開面板立即 `unbind.release()`。離場呼叫 `unbind()`（有綁定時）和 `hud.destroy()`。驗同一動作只觸發一次、重入無殘留。執行 `node --test docs/shared/aincrad-hud/tests/*.test.mjs`，另記瀏覽器略過項目。
 
 ### S09　音效、音樂與空間聲景
 查 `audio/`、`shared/audio/README.md` 及 `bgm-player.js`。可用 `new BgmCrossfader({tracks,defaultVolume})`，只在使用者互動後 unlock／play，接 setMasterVolume、setMuted、setIntensity，離場 stop／destroy。檢查授權、路徑、解碼、切區淡化、背景暫停與回復，SFX 定位及戰鬥曲另驗。自動測試隔離靜音，不改系統音量，未真人聽驗勿宣稱聽感合格。原創合成樂譜／音效 JSON 用 `shared/audio/synth/`：`cli.mjs check` 校驗、`render --out` 出 WAV 試聽，格式見其 README。
@@ -130,6 +137,8 @@ F040 分別沿用 F1/audio-engine.js 的 SaoAudioEngine 和 town-audio.js 的 To
 ### S10　生物、NPC、任務
 
 需要放置野怪或配置刷怪點時，先用 `node scripts/acl_search.mjs --query 狼`（替換關鍵字）查現有作品，再依[引用與交件流程](../creatures/SCAN.md)核對版本、授權、依賴與目標樓層。驗證查詢可執行 `node --test scripts/acl_search.test.mjs`。
+
+交件前依[本機規格檢查](../creatures/SCAN.md)跑 `node scripts/acl_scan.mjs --check --review`，並用 `node --test scripts/acl_review.test.mjs` 驗證。提醒與人工待查項分開記錄。
 
 製作或盤點生物先查[製作指南草案](../creatures/guides/CREATURE_CREATION_GUIDE.md)和[資產登記說明](../creatures/registry/README.md)，沿用既有 ID，找不到作者或尚未驗收時保留未知。先用 [本機掃描](../creatures/SCAN.md) `node scripts/acl_scan.mjs --check` 找出模型變更與待查線索。登記變更可用 `node scripts/build_acl_registry.mjs --check` 核對。這套分級仍在討論，現行物種校驗照常執行。
 
@@ -153,7 +162,7 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 有地圖、迷霧、購圖或快捷傳送時查 `shared/exploration/README.md`。依 [#415](https://github.com/waterdolphinkiller/sao-100-floors/issues/415) 製作的第一版，可選用，不含畫面。`createExploration({storage,readOnly})` 回傳紀錄器，以樓層加區域 ID 分開記 visited（親自到訪）、walked（走過的道路）、charted（看過地圖）。首次進層呼叫 `enterFloor(floor,hub)`，進區 `visit`、走路 `walk`、購圖 `chart`，地圖用 `level`、`known` 自行繪製，快捷傳送只看 `canTravel`。預設鍵 `aincrad-exploration.v1`，每筆紀錄分鍵新增，跨分頁寫入不互相覆蓋；購圖後以 `flush()` 確認保存，`unsaved` 表示尚未保存的筆數；毀損或未知版本回報 `unusable` 並保留原值。#386 定案前不寫入共用存檔。區域 ID 建議沿用 `sub_zones`。驗首次只亮主城、買鄰區地圖後重整兩區保留、迷宮深處隱藏、換層同名區域不連動、買圖區不可快捷傳送，執行 `node --test docs/shared/exploration/tests/*.test.mjs`。已有自製探索紀錄的樓層可沿用，不強制遷移。
 
 ### S14　互動目標選取
-場景有兩個以上可互動物件時查 `shared/interact/README.md`。依 [#416](https://github.com/waterdolphinkiller/sao-100-floors/issues/416)「目標選取與提示」製作的第一版，可選用，不含畫面。`createInteractTargets({margin,range,blocked})` 每幀 `update(candidates)` 從物件的距離、可用條件、提示中選出唯一目標，回傳 `{id,prompt}` 給提示文字與 `hud.registerInteract`。目前目標仍可用時，另一個需近 `margin`（預設 0.5 m）才切換。把 `dispatch` 接到 S08 adapter 的 `world.interact`，`getInteractTarget` 傳給 `bindKeyboard`，鍵盤與觸控走同一動作。目標不符、已用過、`blocked()` 為真時回 rejected，每次 update 之間最多執行一次 `use()`。發獎、存檔與動畫留在樓層。驗並排物件提示與執行一致、站在中間不跳動、連按只發一次、輸入 ID 時不觸發，執行 `node --test docs/shared/interact/tests/*.test.mjs`。
+場景有兩個以上可互動物件時查 `shared/interact/README.md`。依 [#416](https://github.com/waterdolphinkiller/sao-100-floors/issues/416)「目標選取與提示」製作的第一版，可選用，不含畫面。`createInteractTargets({margin,range,blocked})` 每幀 `update(candidates)` 從物件的距離、可用條件、提示中選出唯一目標，回傳 `{id,prompt}` 給提示文字與 `hud.registerInteract`。目前目標仍可用時，另一個需近 `margin`（預設 0.5 m）才切換。把 `dispatch` 接到 S08 adapter 的 `world.interact`，`getInteractTarget` 傳給 `bindKeyboard`，若使用 S08 桌面模組則改傳給 `mountDesktop`，鍵盤與觸控走同一動作。目標不符、已用過、`blocked()` 為真時回 rejected，每次 update 之間最多執行一次 `use()`。發獎、存檔與動畫留在樓層。驗並排物件提示與執行一致、站在中間不跳動、連按只發一次、輸入 ID 時不觸發，執行 `node --test docs/shared/interact/tests/*.test.mjs`。
 
 ### S15　任務日誌
 有作者手寫任務、委託或任務獎勵時查 `shared/quest-log/README.md`。依 [#414](https://github.com/waterdolphinkiller/sao-100-floors/issues/414) 製作的第一版，可選用，不含畫面，與 #405 的生成任務分開。`defineQuests(list)` 以樓層加任務 ID 定義步驟、前置與獎勵，`createQuestLog({quests,flags,storage,readOnly})` 記錄進度。樓層判定完成時呼叫 `advance`，只接受下一步；`claim` 先寫入已領再回傳獎勵，寫入失敗不給。旗標由樓層的 `flags()` 讀取，讀不到時不前進，並由 `unknownFlags` 列出待確認欄位。預設鍵 `aincrad-quest-log.v1`，寫前讀最新合併，毀損保留原值。#386 定案前不寫入共用存檔。驗不能跳步、重開續做、重進不重複領獎、同名任務跨層不衝突，執行 `node --test docs/shared/quest-log/tests/*.test.mjs`。
@@ -165,6 +174,13 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 常數只改 `systems/stats/stats-rules.yaml`，再執行 `python scripts/build_stats_rules.py` 產生 `docs/shared/stats/stats-rules.json`。樓層讀 JSON，import `docs/shared/stats/stats-core.js` 的具名匯出（純 ES module，不碰 DOM、Three.js，沒有全域狀態，不需要初始化或清理）。舊 demo 可用 `legacy.js` 的 `fromLegacy(rules, profile)` 保留原本的 HP、體力或耐久數字，再逐項換成共用規則。沒有自由配點：`deriveStats()` 只收等級，收到 `str`／`agi` 會丟錯。`spend()` 只收一次性動作，疾跑與攀爬交給 `staminaTick()`；HUD 要顯示能不能做、拒絕原因和剩餘 SP 時用 `explainAction()`，與實際扣款同一套判定。破防等有持續時間的狀態由樓層依 `duration_s` 計時，`docs/shared/stats/README.md` 有範例。替代路徑：不接模組時，依 RFC §2 和 YAML 的數字自行實作，並以 `stats.schema.json` 的 `$defs` 核對物品與存檔欄位。
 
 驗證：`python scripts/build_stats_rules.py --check`、`python scripts/test_build_stats_rules.py`、`node --test "docs/shared/stats/tests/*.test.mjs"`；改了型別宣告時另跑 `tsc --noEmit --strict` 編譯 `stats-core.d.ts` 與 `legacy.d.ts`（指令見 `docs/shared/stats/README.md`）；物品 frontmatter 用 `python scripts/validate_item_stats.py`（只發警告）。樓層實測：Lv.1 HP 342、Lv.78 HP 14,500；超載時不能閃避或疾跑；SP 歸零進入力竭，攀爬與疾跑在同一幀停止；破防 1.1 秒內只能說話；探索模式耐久歸零是損壞可修、鐵人模式碎裂。失敗時：`--check` 不同步、`deriveStats()` 丟錯、或數字跟 YAML 不符，先確認 JSON 已重建、沒有傳入舊的配點欄位。
+
+### S18　解謎小遊戲
+任務或生活技能需要解開機關時查 `shared/puzzles/README.md`。可選用，規則與畫面分開。`createPuzzle(type,opts)` 建立 1A2B、燈陣、順序記憶、時機條或撬鎖，`input` 錯誤回傳 `{ok:false,reason}`；時機條的 `quality` 可接 S17 配方品質。上鎖寶箱用 `createLockpick({tier,cycle})`，難度分級見 `LOCK_TIERS`，以 `attempt(angle,timing)` 作答。失敗 N 次後可開放 `hint()` 與 `skip()`，跳過費用只回報，由樓層扣除。存檔用 `toJSON()`、`loadPuzzle()`，#386 定案前不寫入共用存檔。觸控面板 `mountPuzzlePanel` 用 CSS 變數換外觀。執行 `node --test docs/shared/puzzles/tests/`。已有自製解謎的樓層可沿用，不強制遷移。
+
+### S22　Demo 驗收腳本
+
+依 [#487](https://github.com/waterdolphinkiller/sao-100-floors/issues/487) 製作的第一版，可選用，不納入 CI。樓層在場景建好後設 `window.__demo = {renderer, scene, camera, setView?}`，再寫一份機位設定（格式見 `docs/shared/acceptance/example.json`），執行 `python scripts/demo_acceptance.py 設定檔 --channel msedge`。腳本在桌機與手機觸控視窗各拍每個機位，量繪製次數、三角面與貼圖記憶體估計，超過設定上限時結束碼為 1，並輸出 `report.json`、`report.md`。全塔尚無統一上限，數字由樓層自訂並在 PR 說明。驗證 `python scripts/test_demo_acceptance.py`。編號 S17–S21 由其他分支使用，合併順序不同時可能需要重新編號。
 
 ## 3　沿功能查漏，沒有共用程式也要核對資料契約
 
@@ -195,6 +211,9 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 ### S17　生活技能
 有採集點、調製配方或可使用的消耗品時查 `shared/life-skills/README.md`。依 [#413](https://github.com/waterdolphinkiller/sao-100-floors/issues/413) 製作的第一版，可選用，不含畫面，互動入口沿用 S08。`createLifeSkills({nodes,recipes,effects,now,hour,onEffect})` 回傳 `gather`、`recipes`、`proficiency`、`use`、`inventory`。採集用 `start`、`cancel`、`complete`，取消不給物品、不加熟練度；`craft` 材料不足整筆拒絕；熟練度按種類分開；`use` 只呼叫一次 `onEffect`，由角色系統（S16）套用效果。存檔由樓層保存 `toJSON()`，`load()` 不重送效果，#386 定案前不寫入共用存檔。驗兩份野果煮一碗果湯、使用只扣一碗、取消不加熟練、讀檔不重複套用，執行 `node --test docs/shared/life-skills/tests/*.test.mjs`。已有自製採集或製作的樓層可沿用，不強制遷移。
+
+### S19　商店與收購
+有 NPC 商店、攤位或收購時查 `shared/shop/README.md`。依 [#411](https://github.com/waterdolphinkiller/sao-100-floors/issues/411) 與 [#410](https://github.com/waterdolphinkiller/sao-100-floors/issues/410) 製作的第一版，可選用，不含畫面與樓層資料。`createShop({id,shelf,restock,sellRatio,basePrice,isKey,buyBackBudget,now,wallet,inventory,persist})` 建立一間店，`quote` 報價不動背包，`buy`／`sell` 全部檢查通過才成交，同一 `txId` 只成交一次，`persist` 失敗整筆還原。收購價為基準價乘倍率（預設 0.5），關鍵物品拒收。補貨依注入時間按日或固定間隔，讀檔不補滿。#386 定案前不寫入共用存檔。驗兩攤搶最後一瓶、連按、寫檔失敗、0.4／0.6 倍率報價，執行 `node --test docs/shared/shop/tests/*.test.mjs`。
 
 ### S21　第三人稱鏡頭碰撞
 

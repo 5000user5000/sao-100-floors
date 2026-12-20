@@ -618,6 +618,7 @@ export function loadPersistedState() {
       if (typeof w.hasFalchion === 'boolean') st.hasFalchion = st.hasFalchion || w.hasFalchion;
       if (typeof w.freeCablePass === 'boolean') st.freeCablePass = w.freeCablePass;
       if (w.title) st.title = w.title;
+      if (w.lifeSkills && typeof w.lifeSkills === 'object') st.lifeSkills = w.lifeSkills;
       if (w.items && typeof w.items === 'object') Object.assign(st.items, w.items);
       if (w.materials && typeof w.materials === 'object') Object.assign(st.materials, w.materials);
       if (w.quests && typeof w.quests === 'object') {
@@ -792,7 +793,8 @@ export function persistState(st) {
       title: st.title,
       items: st.items,
       materials: st.materials,
-      quests: st.quests
+      quests: st.quests,
+      lifeSkills: st.lifeSkills || null
     };
     writeProgress(save);
   } catch {}
