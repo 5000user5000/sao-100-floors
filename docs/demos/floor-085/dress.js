@@ -108,7 +108,8 @@ diffuseColor.rgb *= cg * wg + cd * vSplat.x + cf * vSplat.y + cs * vSplat.z + cr
 
 // 世界座標貼圖材質（頂面 xz、側面 xy/zy），用於廣場台階、石廳與石室地坪
 export function worldMaterial(tex, scale = 5, color = '#ffffff', opts = {}) {
-  const m = new T.MeshLambertMaterial({ color, ...opts });
+  const { phong, ...rest } = opts;
+  const m = phong ? new T.MeshPhongMaterial({ color, ...rest }) : new T.MeshLambertMaterial({ color, ...rest });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.t_w = { value: tex };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2; varying vec3 vN2;')
@@ -150,25 +151,25 @@ if (uCut > 0.5) {
 }
 
 // ── 分材質的實例集合 ──
-class Instancer {
+export class Instancer {
   constructor(env) { this.env = env; this.items = new Map(); }
   add(name, x, y, ry = 0, s = 1, h = null) {
     if (!this.env.assets[name]) return;
     (this.items.get(name) || this.items.set(name, []).get(name)).push({ x, y, ry, s, h: h ?? heightAt(x, y) - 0.05 });
   }
-  build(scene, collider, { solid = [], shadow = false, tag = 'prop', mat = null } = {}) {
+  build(scene, collider, { solid = [], shadow = false, tag = 'prop', mat = null, cell = 80 } = {}) {
     const out = [], lights = [], m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3();
     for (const [name, all] of this.items) {
       const a = this.env.assets[name];
       // 依 80 公尺分格，讓視錐與距離剔除生效
       const cells = new Map();
-      for (const p of all) { const key = `${Math.floor(p.x / 80)}:${Math.floor(p.y / 80)}`; (cells.get(key) || cells.set(key, []).get(key)).push(p); }
+      for (const p of all) { const key = cell >= 1000 ? "all" : `${Math.floor(p.x / cell)}:${Math.floor(p.y / cell)}`; (cells.get(key) || cells.set(key, []).get(key)).push(p); }
       for (const list of cells.values()) for (const [k, geo] of Object.entries(a.parts)) {
         const material = mat?.[k] || this.env.mats[k];
         const im = new T.InstancedMesh(geo, material, list.length);
         list.forEach((p, i) => { im.setMatrixAt(i, m4.compose(v.set(p.x, p.h, -p.y), q.setFromAxisAngle(up, p.ry), s.setScalar(p.s))); });
         im.computeBoundingSphere(); im.name = `${tag}:${name}:${k}`;
-        im.castShadow = shadow && k !== 'glow'; im.receiveShadow = true;
+        im.castShadow = (shadow === true || (Array.isArray(shadow) && shadow.includes(name))) && k !== 'glow'; im.receiveShadow = true;
         scene.add(im); out.push(im);
       }
       for (const p of all) {
@@ -186,7 +187,7 @@ class Instancer {
   }
 }
 
-const nearSpot = (x, y, r = 3.5) => Object.values(SPOTS).some((p) => Math.hypot(p.x - x, p.y - y) < r + (p.r || 0));
+export const nearSpot = (x, y, r = 3.5) => Object.values(SPOTS).some((p) => Math.hypot(p.x - x, p.y - y) < r + (p.r || 0));
 
 // ── 樹木：四種樹各三級（精模／低模／交叉卡），依鏡頭距離與視錐每次重排實例 ──
 export class Trees {
@@ -209,7 +210,7 @@ export class Trees {
       const id = near.node.id;
       if (id === 'bounty') kind = r() < 0.8 ? 'tree_oak' : 'tree_pine';
       else if (id === 'maze') kind = r() < 0.65 ? 'tree_twist' : 'tree_pine';
-      else if (id === 'shroud') { kind = 'tree_pine'; sy = 1.35 + r() * 0.3; }
+      else if (id === 'shroud') { kind = 'tree_pine'; sy = 1.8 + r() * 0.5; }
       else if (ld < 45) kind = r() < 0.6 ? 'tree_willow' : 'tree_oak';
       else if (id !== 'nidrat') kind = (Math.floor(px * 0.13) + Math.floor(py * 0.11)) % 3 === 0 ? 'tree_oak' : 'tree_pine';
       const sc = 0.85 + r() * 0.5;
@@ -248,8 +249,8 @@ export class Trees {
         if (d < NEAR) { for (const im of k.near) im.setMatrixAt(n, m4); n++; }
         else { for (const im of k.far) im.setMatrixAt(f, m4); f++; }
       }
-      for (const im of k.near) { im.count = n; im.instanceMatrix.needsUpdate = true; }
-      for (const im of k.far) { im.count = f; im.instanceMatrix.needsUpdate = true; }
+      for (const im of k.near) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; }
+      for (const im of k.far) { im.count = f; im.visible = f > 0; im.instanceMatrix.needsUpdate = true; }
     }
   }
   set shadows(on) { for (const k of this.kinds) for (const im of k.near) im.castShadow = on; }
@@ -258,7 +259,7 @@ export class Trees {
 // ── 近景草花：鏡頭附近按 32 公尺分塊即時生成並快取，頂點著色器依距離壓低（淡出） ──
 const MIX = {
   nidrat: [['card_grass', 6], ['card_flowers_white', 1], ['card_flowers_yellow', 1]],
-  shroud: [['card_fern', 4], ['card_grass', 2], ['card_bellflower', 1]],
+  shroud: [['card_fern', 4], ['card_grass', 2], ['card_bellflower', 3]],
   bounty: [['card_grass', 5], ['card_fern', 2], ['card_flowers_yellow', 1], ['card_flowers_red', 1]],
   maze: [['card_grass', 3], ['card_fern', 3]],
   lake: [['card_grass', 5], ['card_flowers_white', 1], ['card_bellflower', 1]],
@@ -268,7 +269,7 @@ const MIX = {
 export class Grass {
   constructor(scene, env, lowSpec, collider) {
     Object.assign(this, { scene, env, lowSpec, collider });
-    this.CH = 32; this.R = lowSpec ? 26 : 46; this.density = lowSpec ? 0.12 : 0.32;
+    this.CH = lowSpec ? 32 : 48; this.R = lowSpec ? 26 : 46; this.density = lowSpec ? 0.12 : 0.32;
     this.cache = new Map();
     this.uni = { uCamG: { value: new T.Vector3() }, uRG: { value: this.R }, uTime: { value: 0 } };
     const mat = env.mats.card.clone();
@@ -407,7 +408,7 @@ export function buildProps(scene, env, collider, lowSpec) {
     if (routeDist(x, y) < 5 || !ok(x, y, 1)) continue;
     I.add(i % 3 ? 'rock_cluster' : 'rock_spire', x, y, r2() * 6.28, 1.2 + r2() * 1.4);
   }
-  const res = I.build(scene, collider, { solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_boulder', 'rock_spire', 'shrub_lake'], shadow: !lowSpec, tag: 'prop' });
+  const res = I.build(scene, collider, { solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_boulder', 'rock_spire', 'shrub_lake'], shadow: lowSpec ? false : ['street_lamp', 'stall', 'rock_boulder', 'rock_spire', 'rock_cluster'], tag: 'prop', cell: lowSpec ? 60 : 160 });
   return res;
 }
 
@@ -506,14 +507,12 @@ export function skyTexture(night) {
   if (night) {
     for (let i = 0; i < 700; i++) { x.fillStyle = `rgba(255,255,240,${0.3 + r() * 0.7})`; x.fillRect(r() * 1024, r() * 230, r() < 0.1 ? 2 : 1, r() < 0.1 ? 2 : 1); }
   } else {
-    for (let k = 0; k < 26; k++) {
-      const cx = r() * 1024, cy = 150 + r() * 90, w = 30 + r() * 70;
-      for (let b = 0; b < 9; b++) {
-        const bx = cx + (r() - 0.5) * w * 1.6, by = cy - r() * w * 0.35, br = w * (0.25 + r() * 0.3) * (1 - (cy - 120) / 400);
-        const gr = x.createRadialGradient(bx, by - br * 0.3, br * 0.1, bx, by, br);
-        gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.7, 'rgba(240,246,252,0.8)'); gr.addColorStop(1, 'rgba(220,234,246,0)');
-        x.fillStyle = gr; x.beginPath(); x.ellipse(bx, by, br * 1.3, br * 0.8, 0, 0, 6.29); x.fill();
-      }
+    // 動漫積雲：先畫偏藍的底部陰影，再疊純白團塊與亮邊
+    for (let k = 0; k < 22; k++) {
+      const cx = r() * 1024, cy = 175 + r() * 60, w = 26 + r() * 46, blobs = [];
+      for (let b = 0; b < 11; b++) blobs.push([cx + (r() - 0.5) * w * 2.2, cy - r() * w * 0.55 * (1 - Math.abs(b - 5) / 8), w * (0.22 + r() * 0.22)]);
+      x.fillStyle = '#b9cfe6'; for (const [bx, by, br] of blobs) { x.beginPath(); x.ellipse(bx, by + br * 0.25, br * 1.15, br * 0.72, 0, 0, 6.29); x.fill(); }
+      x.fillStyle = '#ffffff'; for (const [bx, by, br] of blobs) { x.beginPath(); x.ellipse(bx, by - br * 0.08, br * 1.05, br * 0.62, 0, 0, 6.29); x.fill(); }
     }
   }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping;

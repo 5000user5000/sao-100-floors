@@ -1,7 +1,7 @@
 // 地形、湖水、路線、森林、霧與湖岸燈花
 import * as T from '../floor-041/three.module.min.js';
-import { FLOOR, NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, heightAt, signedDist, routeDist, inDisc, nearestNode, treeKind, lanternSpots, rng, caveDist } from './data.js';
-import { Kit, G, merge, painted, glowTexture } from './kit.js';
+import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, FLOOR, heightAt, signedDist, routeDist, nearestNode, lanternSpots, rng, caveDist } from './data.js';
+import { merge, painted, glowTexture } from './kit.js';
 
 const W = (x, y) => new T.Vector3(x, heightAt(x, y), -y);
 
@@ -115,92 +115,6 @@ export function buildRoute(ground, lowSpec) {
   return grp;
 }
 
-export function buildLake() {
-  const sh = new T.Shape(LAKE.map((p) => new T.Vector2(p.x, p.y)));
-  const g = new T.ShapeGeometry(sh, 2);
-  g.rotateX(-Math.PI / 2);
-  // 外擴少許以蓋住岸線
-  const mat = new T.MeshPhongMaterial({ color: '#3fb3b0', transparent: true, opacity: 0.82, shininess: 90, specular: '#cfffff', emissive: '#0a3a40' });
-  const m = new T.Mesh(g, mat);
-  m.position.y = WATER_LEVEL;
-  m.scale.set(1.01, 1, 1.01);
-  m.name = 'lake';
-  return m;
-}
-
-// 樹種幾何
-function treeGeos() {
-  const pine = merge([
-    painted(G.cyl4o.clone().scale(0.5, 4, 0.5).translate(0, 2, 0), '#5a4230'),
-    painted(G.cone7.clone().scale(4.2, 6, 4.2).translate(0, 5.5, 0), '#2f5a3a'),
-    painted(G.cone7.clone().scale(3, 5, 3).translate(0, 8.5, 0), '#35663f'),
-  ]);
-  const broad = merge([
-    painted(G.cyl4o.clone().scale(0.7, 4.5, 0.7).translate(0, 2.2, 0), '#6b4d33'),
-    painted(G.ico.clone().scale(6.4, 6, 6.4).translate(0, 7, 0), '#68a240'),
-  ]);
-  const twist = merge([
-    painted(G.cyl4o.clone().scale(0.9, 5, 0.9).rotateZ(0.25).translate(-0.6, 2.4, 0), '#4d3b2e'),
-    painted(G.cyl4o.clone().scale(0.6, 4, 0.6).rotateZ(-0.7).translate(1.2, 5, 0), '#4d3b2e'),
-    painted(G.ico.clone().scale(5, 3, 5).translate(2.2, 7, 0), '#4f6e43'),
-    painted(G.ico.clone().scale(3.5, 2.6, 3.5).translate(-1.8, 5.8, 1), '#5c7c48'),
-  ]);
-  const tall = merge([
-    painted(G.cyl4o.clone().scale(0.6, 12, 0.6).translate(0, 6, 0), '#4a4038'),
-    painted(G.cone7.clone().scale(3.4, 8, 3.4).translate(0, 14, 0), '#2c4c44'),
-  ]);
-  return { pine, broad, twist, tall };
-}
-
-export function buildForest(scene, lowSpec, col) {
-  const geos = treeGeos();
-  const mat = new T.MeshLambertMaterial({ vertexColors: true });
-  const r = rng(851);
-  const sp = lowSpec ? 20 : 14;
-  const CH = 160;
-  const buckets = new Map(), trunks = [];
-  const cx = FLOOR.center.x, cy = FLOOR.center.y;
-  for (let y = cy - FLOOR.radius; y < cy + FLOOR.radius; y += sp) for (let x = cx - FLOOR.radius; x < cx + FLOOR.radius; x += sp) {
-    const px = x + (r() - 0.5) * sp * 0.9, py = y + (r() - 0.5) * sp * 0.9;
-    if (!inDisc(px, py, 18)) continue;
-    const rt = routeDist(px, py);
-    if (rt < 9) continue;
-    if (signedDist(px, py, LAKE) < 7) continue;
-    if (signedDist(px, py, RIDGE) < 8) continue;
-    if (Math.hypot(px, py) < 95 && !(py > 30 && Math.abs(px) > 60)) continue;
-    if (col && col.blocked(px, py, 5)) continue;
-    const near = nearestNode(px, py);
-    if (near.dist < (near.node.id === 'lake' ? 34 : 22)) continue;
-    let kind = treeKind(px, py);
-    if (near.node.id === 'shroud' && near.dist < 160) kind = 'tall';
-    if (kind === 'twist' && r() < 0.35) kind = 'pine';
-    const key = `${kind}:${Math.floor(px / CH)}:${Math.floor(py / CH)}`;
-    if (!buckets.has(key)) buckets.set(key, []);
-    const sc = 0.75 + r() * 0.6;
-    buckets.get(key).push([px, py, sc, r() * Math.PI * 2]);
-    trunks.push([px, py, sc]);
-  }
-  const m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), s = new T.Vector3(), v = new T.Vector3();
-  const chunks = [];
-  let total = 0;
-  for (const [key, list] of buckets) {
-    const kind = key.split(':')[0];
-    const im = new T.InstancedMesh(geos[kind], mat, list.length);
-    list.forEach(([x, y, sc, rot], i) => {
-      m4.compose(v.set(x, heightAt(x, y) - 0.3, -y), q.setFromAxisAngle(up, rot), s.set(sc, sc * (0.9 + (i % 5) * 0.06), sc));
-      im.setMatrixAt(i, m4);
-    });
-    im.computeBoundingSphere();
-    im.name = 'forest';
-    scene.add(im);
-    chunks.push(im);
-    total += list.length;
-  }
-  // 樹幹碰撞（第二步加入，避免與建築互斥檢查混在一起）
-  if (col) for (const [x, y, sc] of trunks) col.addCircle(x, y, 0.4 * sc, 'tree');
-  return { chunks, total, trunks: trunks.length };
-}
-
 // 霧林道：藍灰霧片（billboard sprite）
 export function buildMist(scene) {
   const tex = glowTexture();
@@ -249,7 +163,7 @@ export function buildLanternFlowers(scene, lowSpec) {
   const mat = new T.MeshBasicMaterial({ vertexColors: true });
   const im = new T.InstancedMesh(geo, mat, spots.length);
   const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), s = new T.Vector3(), v = new T.Vector3(), c = new T.Color();
-  const cyan = new T.Color('#5ff0ff'), violet = new T.Color('#b08cff');
+  const cyan = new T.Color('#2fc4ff'), violet = new T.Color('#9060ff');
   const hp = new Float32Array(spots.length * 3), hc = new Float32Array(spots.length * 3);
   spots.forEach((p, i) => {
     const h = Math.max(heightAt(p.x, p.y), WATER_LEVEL);
@@ -271,7 +185,20 @@ export function buildLanternFlowers(scene, lowSpec) {
   const halos = new T.Points(pg, pm);
   halos.name = 'lantern-halos';
   scene.add(halos);
-  return { mesh: im, halos, count: spots.length };
+  // 水面倒影：離水 6 公尺內的燈花，以水面為鏡像放一顆拉長的淡光點（只在夜晚顯示）
+  const rp = [], rc = [];
+  spots.forEach((p, i) => {
+    if (signedDist(p.x, p.y, LAKE) > 6) return;
+    const y = hp[i * 3 + 1];
+    for (let k = 1; k <= 3; k++) { rp.push(hp[i * 3], 2 * WATER_LEVEL - y + 0.3 * k, hp[i * 3 + 2]); rc.push(hc[i * 3] * (1 - k * 0.2), hc[i * 3 + 1] * (1 - k * 0.2), hc[i * 3 + 2] * (1 - k * 0.2)); }
+  });
+  const rg = new T.BufferGeometry();
+  rg.setAttribute('position', new T.Float32BufferAttribute(rp.map((v, i) => (i % 3 === 1 ? Math.max(v, WATER_LEVEL - 2.5) : v)), 3));
+  rg.setAttribute('color', new T.Float32BufferAttribute(rc, 3));
+  const reflect = new T.Points(rg, new T.PointsMaterial({ size: 1.4, map: glowTexture(), vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
+  reflect.name = 'lantern-reflections'; reflect.renderOrder = 2;
+  scene.add(reflect);
+  return { mesh: im, halos, reflect, count: spots.length };
 }
 
 export { W };

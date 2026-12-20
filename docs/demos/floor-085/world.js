@@ -4,6 +4,7 @@ import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL } from
 import { CAVE_BOX, buildTerrain, buildRoute, buildMist, buildLanternFlowers } from './nature.js';
 import { loadEnv, terrainMaterial, worldMaterial, addCameraCut, cutUniforms, Trees, Grass, buildProps, buildTunnel, buildWater, skyTexture, buildMountains, LampLights } from './dress.js';
 import { glowTexture } from './kit.js';
+import { buildPlazaDress, buildStreetDress, buildHallDress, buildGrottoDress, buildShroudDress, buildGodRays } from './set-pieces.js';
 import { buildTown, buildZones, buildCave } from './places.js';
 import { Hud, joystick } from './hud.js';
 import { Collider } from './collide.js';
@@ -63,16 +64,6 @@ const env = await loadEnv(lowSpec);
 const terrain = buildTerrain(lowSpec, terrainMaterial(env.ground));
 const water = buildWater(lowSpec);
 scene.add(terrain, buildRoute(env.ground, lowSpec), water);
-// 廣場：三層同心石板台階（側面加深），中央門座
-{
-  const pm = worldMaterial(env.ground.flagstone, 2.6, '#fff4e2');
-  const tiers = new T.Group(); tiers.name = 'plaza';
-  for (const [r, top, h] of [[23.5, 0.72, 0.6], [16, 0.84, 0.3], [9.5, 0.96, 0.3]]) {
-    const m = new T.Mesh(new T.CylinderGeometry(r, r + 0.15, h, lowSpec ? 48 : 72), pm);
-    m.position.y = top - h / 2; m.receiveShadow = true; tiers.add(m);
-  }
-  scene.add(tiers);
-}
 // 鏡頭不得低於網格三角面：取所在格四角的最高點
 function meshTop(x, y) {
   const B = CAVE_BOX, fine = x > B.x0 + 14 && x < B.x1 - 14 && y > B.y0 + 14 && y < B.y1 - 14;
@@ -94,6 +85,15 @@ const trees = new Trees(scene, env, lowSpec, collider);
 const forest = { total: trees.total };
 const grass = new Grass(scene, env, lowSpec, collider);
 const lamps = new LampLights(scene, [...props.lights, ...tunnel.lights], glowTexture());
+// 各區重點場景（依距離整組顯示）
+const pieces = [
+  { at: [0, 0], r: 260, list: [...buildPlazaDress(scene, env, lowSpec), ...buildStreetDress(scene, env, lowSpec)] },
+  { at: [NODES[1].x, NODES[1].y], r: 260, list: buildShroudDress(scene, trees) },
+];
+const hallSet = buildHallDress(scene, env, lowSpec, collider);
+const grottoSet = buildGrottoDress(scene, env, lowSpec);
+pieces.push({ at: [NODES[8].x, NODES[8].y], r: 200, list: hallSet.meshes }, { at: [NODES[6].x, NODES[6].y], r: lowSpec ? 110 : 220, list: grottoSet.meshes });
+const rays = buildGodRays(scene);
 for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh) { o.castShadow = !lowSpec; o.receiveShadow = true; } });
 // 石廳：周邊淡綠水晶燈（發光柱＋光暈）
 {
@@ -176,12 +176,12 @@ function setNight(on) {
   document.getElementById('nightbtn').setAttribute('aria-pressed', String(on));
   if (on) {
     skyMat.map = skyTex.night; mountains.children.forEach((m, i) => m.material.color.set(i ? '#0e1c33' : '#18294a')); scene.fog.color.set('#132845'); scene.fog.near = 30; scene.fog.far = FAR * 0.7;
-    hemi.color.set('#6f86c8'); hemi.groundColor.set('#10202a'); hemi.intensity = 0.55; sun.color.set('#9fb8ff'); sun.intensity = 0.45;
-    flowers.halos.material.opacity = 1; flowers.halos.material.size = 3.6; mist.lakeMat.opacity = 0.3;
+    hemi.color.set('#7f98dc'); hemi.groundColor.set('#1d3548'); hemi.intensity = 1.0; sun.color.set('#9fb8ff'); sun.intensity = 0.45;
+    flowers.halos.material.opacity = 0.85; flowers.halos.material.size = 3.0; flowers.reflect.material.opacity = 0.6; mist.lakeMat.opacity = 0.3;
   } else {
     skyMat.map = skyTex.day; mountains.children.forEach((m, i) => m.material.color.set(i ? '#6f97a8' : '#8fb0c8')); scene.fog.color.set('#cfe2ee'); scene.fog.near = 110; scene.fog.far = FAR;
     hemi.color.set('#d8ecff'); hemi.groundColor.set('#6e7a40'); hemi.intensity = 1.25; sun.color.set('#ffeccc'); sun.intensity = 2.9;
-    flowers.halos.material.opacity = 0.25; flowers.halos.material.size = 1.6; mist.lakeMat.opacity = 0.12;
+    flowers.halos.material.opacity = 0.2; flowers.halos.material.size = 1.4; flowers.reflect.material.opacity = 0; mist.lakeMat.opacity = 0.12;
   }
   moon.visible = on;
   water.userData.uni.uNight.value = on ? 1 : 0; water.userData.uni.uSky.value.set(on ? '#1d3b66' : '#bfe0f2');
@@ -315,8 +315,13 @@ function frame() {
   { const pc = terrain.children[0]; pc.geometry.boundingSphere || pc.geometry.computeBoundingSphere(); const bs = pc.geometry.boundingSphere; pc.visible = bs.center.distanceTo(camera.position) - bs.radius < scene.fog.far; }
   for (const b of blds.placed) b.g.visible = Math.hypot(b.x - camera.position.x, -b.y - camera.position.z) < scene.fog.far + 15;
   trees.update(camera, scene.fog.far);
+  for (const sp of mist.group.children) sp.visible = sp.position.distanceTo(camera.position) < scene.fog.far * 0.9;
   grass.update(camera.position, t);
   water.userData.uni.uTime.value = t;
+  for (const p of pieces) { const on = Math.hypot(state.x - p.at[0], state.y - p.at[1]) < p.r; for (const m of p.list) m.visible = on; }
+  grottoSet.falls.material.map.offset.y = (t * 0.9) % 1;
+  hallSet.ring.material.opacity = 0.6 + Math.sin(t * 1.6) * 0.15;
+  rays.visible = !state.night;
   lamps.update(player.position);
   for (const m of tunnel.meshes) m.visible = m.boundingSphere.center.distanceTo(camera.position) < (lowSpec ? 70 : 110);
   water.visible = Math.hypot(camera.position.x - 160, -camera.position.z - 780) < scene.fog.far + 260;
@@ -334,7 +339,7 @@ function frame() {
     }
   });
   zones.foam.instanceMatrix.needsUpdate = true;
-  if (state.night) flowers.halos.material.size = 3.4 + Math.sin(t * 1.5) * 0.5;
+  if (state.night) flowers.halos.material.size = 2.8 + Math.sin(t * 1.5) * 0.4;
   // 區域判定與發現
   const { node, dist } = nearestNode(state.x, state.y);
   const inZone = dist < ZONE_RADIUS;
@@ -359,7 +364,7 @@ loadEl.remove();
 
 // 測試與截圖用
 window.__f085 = {
-  scene, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
+  scene, renderer, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
   collider, foes, boss, blds, fight, story, quest, music,
   blocked: (x, y) => collider.blocked(x, y, 0.4),
