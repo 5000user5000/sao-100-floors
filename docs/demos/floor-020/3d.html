@@ -11,16 +11,14 @@
 <meta property="og:title" content="Floor 020 太陽平原與古石陣 — 3D 實機版 Demo">
 <meta property="og:description" content="SAO 100 Floors 第 20 層「太陽平原與古石陣」互動體驗分頁（層主：@SYZBZ）——金色草原、巨石環陣、長影帶城鎮與東側迷宮塔。整層是一座巨型日晷，影子同時是地圖與時鐘。">
 <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/3d.html">
-<meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-020/assets/02-sun-plain-stone-array.jpg">
-<meta property="og:image:width" content="1600">
-<meta property="og:image:height" content="1066">
-<meta property="og:image:alt" content="Floor 020 太陽平原與古石陣概念圖：金色草原上的巨石環陣與長影">
+<meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg">
+<meta property="og:image:alt" content="SAO 100 Floors 艾恩葛朗特 100 層">
 <meta property="og:site_name" content="SAO 100 Floors 艾恩葛朗特 100 層">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Floor 020 太陽平原與古石陣 — 3D 實機版 Demo">
 <meta name="twitter:description" content="SAO 100 Floors 第 20 層「太陽平原與古石陣」互動體驗分頁（層主：@SYZBZ）——金色草原、巨石環陣、長影帶城鎮與東側迷宮塔。整層是一座巨型日晷，影子同時是地圖與時鐘。">
-<meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-020/assets/02-sun-plain-stone-array.jpg">
-<meta name="twitter:image:alt" content="Floor 020 太陽平原與古石陣概念圖：金色草原上的巨石環陣與長影">
+<meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg">
+<meta name="twitter:image:alt" content="SAO 100 Floors 艾恩葛朗特 100 層">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -31,7 +29,7 @@
   "name": "Floor 020 太陽平原與古石陣 — 3D 實機版 Demo",
   "description": "SAO 100 Floors 第 20 層「太陽平原與古石陣」互動體驗分頁（層主：@SYZBZ）——金色草原、巨石環陣、長影帶城鎮與東側迷宮塔。整層是一座巨型日晷，影子同時是地圖與時鐘。",
   "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/3d.html",
-  "image": "https://waterdolphinkiller.github.io/sao-100-floors/floors/floor-020/assets/02-sun-plain-stone-array.jpg",
+  "image": "https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg",
   "inLanguage": "zh-Hant",
   "author": {
     "@type": "Person",
@@ -2075,9 +2073,9 @@ pre.hemiGnd.copy(hemi.groundColor);pre.fogC.copy(scene.fog.color);pre.fogD=scene
 SKYSHARED.sky.applyLighting({hemi:hemi,fog:scene.fog});
 if(pre&&w<1){
 hemi.intensity=pre.hemiI+(hemi.intensity-pre.hemiI)*w;
-hemi.color.copy(pre.hemiSky).lerp(hemi.color,w);
-hemi.groundColor.copy(pre.hemiGnd).lerp(hemi.groundColor,w);
-scene.fog.color.copy(pre.fogC).lerp(scene.fog.color,w);
+hemi.color.lerp(pre.hemiSky,1-w);
+hemi.groundColor.lerp(pre.hemiGnd,1-w);
+scene.fog.color.lerp(pre.fogC,1-w);
 scene.fog.density=pre.fogD+(scene.fog.density-pre.fogD)*w;
 }
 }
@@ -3711,6 +3709,6 @@ startGame('GUEST-'+Math.floor(1000+Math.random()*9000));
 }
 boot();
 </script>
-<a class="sao-seo-backlink" href="https://waterdolphinkiller.github.io/sao-100-floors/">艾恩葛朗特 100 層</a>
+<a id="sao-seo-backlink" href="../../" style="position:fixed;right:12px;bottom:12px;z-index:9999;padding:8px 12px;background:rgba(10,14,24,.85);color:#f5d67b;border:1px solid #c9a227;border-radius:999px;text-decoration:none;font:600 13px/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.45);backdrop-filter:blur(4px)">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>
