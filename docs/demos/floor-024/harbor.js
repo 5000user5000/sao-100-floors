@@ -1,4 +1,11 @@
 const spacing = 4; // length of the rail model
+// The west isle of the Mist Isles, where the long bridge lands: a pair of lamp posts stands just outside the rails so the
+// landing reads through the fog. [map x, y, heading of the bridge in radians]. The 2.6 m walkway stays clear (posts at 1.65 m).
+export const bridgeheads = [[1808.4,946.6,Math.atan2(5.5,13)]];
+export const headOffset = 1.65;
+export const headPosts = () => bridgeheads.flatMap(([x,y,a]) => [1,-1].map(side => [x-Math.sin(a)*headOffset*side,y+Math.cos(a)*headOffset*side]));
+// Water glints beside the boards of a bridge: every `glintStep` metres along each open side, a little way out.
+const glintStep = 2.6;
 
 // Rails, lamp heads and piles for the open sides of a road and its platforms.
 export function railings(land, road) {
@@ -18,6 +25,41 @@ export function railings(land, road) {
     if (deck.surface === 'boards') for (let i=0;i<=count;i+=2) piles.push(post(i));
   }
   return {rails,lamps,piles};
+}
+
+// Points on the water beside the boards of a road: [x, y, phase], 0.6–2.4 m out from the posts.
+export function glintsOf(land, road) {
+  const out = [];
+  for (const {deck,a,ux,uy,length,barrier} of land.sides) {
+    if ((deck.road ?? deck) !== road || barrier || deck.surface !== 'boards') continue;
+    for (let s = 1; s < length; s += glintStep) {
+      const h = Math.abs(Math.sin(s*12.9898+a[0]*.0078)*43758.5453)%1, out_ = .6+1.8*h;
+      out.push([a[0]+ux*s+uy*out_,a[1]+uy*s-ux*out_,h]);
+    }
+  }
+  return out;
+}
+
+const glintTime = {value:0};
+// A soft dark disc lying on the boards (2 triangles).
+function blob(T) {
+  const geometry = new T.PlaneGeometry(.8,.8).rotateX(-Math.PI/2);
+  const material = new T.ShaderMaterial({transparent:true,depthWrite:false,fog:true,uniforms:T.UniformsUtils.merge([T.UniformsLib.fog]),
+    vertexShader:'#include <fog_pars_vertex>\nvarying vec2 vUv;\nvoid main(){vUv=uv;vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+    fragmentShader:'#include <fog_pars_fragment>\nvarying vec2 vUv;\nvoid main(){float r=length(vUv-.5)*2.;gl_FragColor=vec4(.05,.03,.02,.62*(1.-smoothstep(.15,1.,r)));\n#include <fog_fragment>\n}',
+    polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+  return [geometry,material];
+}
+// A small sun glint flat on the water that twinkles on and off; the instance's yaw holds its phase.
+function glint(T) {
+  const geometry = new T.PlaneGeometry(.9,.22).rotateX(-Math.PI/2);
+  const material = new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:true,
+    uniforms:{...T.UniformsUtils.merge([T.UniformsLib.fog]),gTime:glintTime},
+    vertexShader:'#include <fog_pars_vertex>\nuniform float gTime;\nvarying vec2 vUv;\nvarying float vOn;\nvoid main(){vUv=uv;float ph=atan(instanceMatrix[0].z,instanceMatrix[0].x);vOn=pow(max(0.,sin(gTime*1.7+ph*3.)),3.);vec4 mvPosition=modelViewMatrix*instanceMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+    fragmentShader:'#include <fog_pars_fragment>\nvarying vec2 vUv;\nvarying float vOn;\nvoid main(){vec2 d=(vUv-.5)*vec2(1.,3.)*2.;float a=(1.-smoothstep(0.,1.,length(d)))*vOn;gl_FragColor=vec4(vec3(1.,.93,.78)*a*1.6,1.);\n#include <fog_fragment>\ngl_FragColor.rgb*=1.-fogDepthFade();\n}'});
+  // Additive: fog must fade it to nothing, not to the fog colour.
+  material.fragmentShader = material.fragmentShader.replace('\n#include <fog_fragment>\ngl_FragColor.rgb*=1.-fogDepthFade();','\n#ifdef USE_FOG\n#ifdef FOG_EXP2\nfloat ff=1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);\n#else\nfloat ff=smoothstep(fogNear,fogFar,vFogDepth);\n#endif\ngl_FragColor.rgb*=1.-ff;\n#endif');
+  return [geometry,material];
 }
 
 export async function loadHarbor(scene, land) {
@@ -50,7 +92,7 @@ export async function loadHarbor(scene, land) {
   }
   // Rails, lamps and piles of every road share one mesh each and only the ones near the player are filled in, so a long road costs
   // three draws and never the whole floor's triangles. Thin posts: no shadow of their own.
-  const windows = {Rail:[],Lamp:[],Beacon:[]};
+  const windows = {Rail:[],Lamp:[],Beacon:[],HeadLamp:[],Blob:[],Glint:[]};
   const reach = {laptop:160,phone:90};
   const stock = (name,points) => windows[name].push(...points.map(p => ({x:p[0],z:p[2],m:matrixOf(p)})));
   for (const road of land.roads.filter(r => r.surface !== 'pier')) {
@@ -58,12 +100,24 @@ export async function loadHarbor(scene, land) {
     stock('Rail',rails.map(([x,y,turn,s,thin])=>[x,.8,-y,s,turn,thin]));
     stock('Lamp',lamps.map(([x,y])=>[x,1.94,-y]));
     stock('Beacon',piles.map(([x,y])=>[x,-3.83,-y]));
+    // A short soft shadow at the foot of every post of a timber bridge, and glints on the water beside it.
+    if (road.surface === 'boards') {
+      stock('Blob',rails.map(([x,y,turn]) => [x-Math.sin(turn)*.22,.812,-(y+Math.cos(turn)*.22)]));
+      stock('Glint',glintsOf(land,road).map(([x,y,h]) => [x,.12,-y,1,h*6.283]));
+    }
   }
+  // Paired lamp posts at the bridgehead: a post sunk in the lake and its lamp, which glows by day too.
+  stock('Beacon',headPosts().map(([x,y]) => [x,-1.6,-y]));
+  stock('HeadLamp',headPosts().map(([x,y]) => [x,3.09,-y]));
   stock('Beacon',[[-424,.8,-5.5],[-424,.8,5.5]]);
   stock('Lamp',[[-424,5.49,-5.5],[-424,5.49,5.5],[-430.9,3.25,-2.75]]);
+  const head = thin.Lamp.clone();
+  head.emissive.set(0xffc874);
+  head.emissiveIntensity = 1.5;
+  const extra = {HeadLamp:[kit.getObjectByName('Lamp').geometry,head],Blob:blob(T),Glint:glint(T)};
   const shown = Object.entries(windows).map(([name,list]) => {
-    const source = kit.getObjectByName(name);
-    const mesh = new T.InstancedMesh(source.geometry,thin[name] ?? source.material,Math.max(1,list.length));
+    const [geometry,material] = extra[name] ?? [kit.getObjectByName(name).geometry,thin[name] ?? kit.getObjectByName(name).material];
+    const mesh = new T.InstancedMesh(geometry,material,Math.max(1,list.length));
     mesh.count = 0;
     mesh.visible = false;
     mesh.frustumCulled = false;
@@ -74,6 +128,7 @@ export async function loadHarbor(scene, land) {
   });
   let around = null, wide = null;
   function fill(x,z,quality) {
+    glintTime.value = performance.now()/1000;
     if (around && wide === quality && Math.hypot(x-around[0],z-around[1]) < 4) return;
     around = [x,z]; wide = quality;
     const r2 = reach[quality === 'laptop' ? 'laptop' : 'phone']**2;

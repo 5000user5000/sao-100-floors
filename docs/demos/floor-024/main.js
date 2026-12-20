@@ -90,6 +90,7 @@ import { createTownLife } from './town-life.js';
 import { folk } from './folk-places.js';
 import { update as updateLeaves } from './foliage.js';
 import { loadHarbor } from './harbor.js';
+import { dressStall } from './harbor-stall.js';
 import { mergeFlat } from './flat-merge.js';
 import { landmarks } from './landmarks.js';
 import { shadowProxy } from './shadow-proxies.js';
@@ -241,6 +242,7 @@ export async function start() {
   for (const x of [-1.8,1.8]) proxy([1.4,5.6,1.8],[x,3.6,-4.5]);
   proxy([.5,1.8,.5],[3.7,1.7,-3.1]);
   prop('Stall',scene,[-430,.8,-3.5]);
+  dressStall(T,scene);
   const ledger = prop('Ledger',scene,[-430.05,1.81,-2.86],.08);
   prop('Inkwell',scene,[-429.62,1.81,-2.92]);
   const [deskX,deskY] = desk.center;

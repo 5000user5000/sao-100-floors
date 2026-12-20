@@ -91,3 +91,15 @@ test('the fog thickens towards the isles, the buoy bells ring within earshot, th
   assert.ok(lower < 0 && Math.abs(lower+1.65) < 1e-9);
   assert.ok(wanted('mist-isles',12).includes('amb-distant-bell'));
 });
+
+test('the bridgehead lamp posts stand outside the 2.6 m walkway, and the bend buoy is off the bridge', async () => {
+  const { headPosts, bridgeheads } = await import('../docs/demos/floor-024/harbor.js');
+  const [[x,y,a]] = bridgeheads;
+  for (const [px,py] of headPosts()) {
+    const across = Math.abs(-(px-x)*Math.sin(a)+(py-y)*Math.cos(a));
+    assert.ok(across > 1.3+.25,`post ${across.toFixed(2)} m from the centre line`);
+  }
+  const [bx,bz] = buoys[3];
+  // The bridge passes (1800, 943); the buoy floats 5 m or more to its side.
+  assert.ok(Math.hypot(1850+bx-1800,(950-bz)-943) > 5);
+});
