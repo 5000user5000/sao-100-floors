@@ -103,3 +103,16 @@ test('the bridgehead lamp posts stand outside the 2.6 m walkway, and the bend bu
   // The bridge passes (1800, 943); the buoy floats 5 m or more to its side.
   assert.ok(Math.hypot(1850+bx-1800,(950-bz)-943) > 5);
 });
+
+test('the low turf mounds on the satellite isles are solid too, and a walker goes round them to the isle centre', () => {
+  const mounds = data.places.length && land.props.filter(p => p.kind === 'mound');
+  assert.equal(mounds.length,6);
+  for (const {center:[x,y],radius} of mounds) {
+    assert.equal(land.stand(x,y),null,x+','+y);
+    assert.ok([0,1,2,3].some(k => land.stand(x+Math.cos(k*Math.PI/2)*(radius+.6),y+Math.sin(k*Math.PI/2)*(radius+.6)) !== null),'room beside '+x+','+y);
+  }
+  // From the west bridge landing to the far side of the west isle, past both mounds.
+  const p = {x:1811,z:-947.4};
+  follow(p,[[1815.5,950],[1818.5,946.5]]);
+  assert.ok(land.stand(p.x,-p.z) !== null);
+});
