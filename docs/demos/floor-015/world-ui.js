@@ -8,6 +8,9 @@
 import {
   createMenu, quality, settingsPanel, syncSettings, paintVolume, symbol
 } from '../../shared/aincrad-ui/menu.js?v=1';
+import { createTouchHud } from '../../shared/aincrad-hud/hud.js?v=1';
+import { createActionBridge, bindKeyboard } from '../../shared/aincrad-hud/action-bridge.js?v=1';
+import { devMode, floorQuery } from './progress.js';
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 import { initSaoVfx } from '../../sao-vfx.js';
 import { Floor015WorldEngine } from './world-engine.js';
@@ -208,7 +211,7 @@ function applyWorldLang(l) {
   if ($('t-jump')) $('t-jump').textContent = C.touch.jump;
   if ($('t-skill')) $('t-skill').textContent = C.touch.skill;
   if ($('t-atk')) $('t-atk').textContent = C.touch.atk;
-  const suffix = lang === 'en' ? '?lang=en' : '';
+  const suffix = floorQuery(lang);
   $('link-hero-boss').href = `./boss.html${suffix}`;
   $('link-hero-home').href = lang === 'en' ? '../../en/' : '../../';
 }
@@ -297,6 +300,8 @@ const HUD = {
   hpFill: $('hud-hp-fill'),
   hpText: $('hud-hp-text'),
   durText: $('hud-dur-text'),
+  spFill: $('hud-sp-fill'),
+  spText: $('hud-sp-text'),
   zDot: $('hud-zone-dot'),
   zText: $('hud-zone-text'),
   surfText: $('hud-surface-text'),
@@ -325,6 +330,9 @@ for (let i = 0; i < DMG_POOL_SIZE; i++) {
 }
 let _lastHpRatio = -1;
 let _lastHpInt = -1;
+let touchHud = null;
+let unbindKeyboard = null;
+let bridge = null;
 
 const engine = new Floor015WorldEngine({
   canvas: $('world-canvas'),
@@ -355,14 +363,27 @@ const engine = new Floor015WorldEngine({
       clearTimeout(bannerTimer);
       bannerTimer = setTimeout(() => $('zone-banner').classList.remove('show'), 3200);
     },
-    onInteractPrompt(txt) {
+    onInteractPrompt(txt, picked) {
       if (txt) {
         interactBtn.textContent = txt;
         interactBtn.disabled = false;
         interactBtn.classList.add('show');
+        if (touchHud && picked) {
+          touchHud.clearInteract();
+          touchHud.registerInteract({ id: picked.id, label: [txt.replace(/^\[E\]\s*/, ''), 'ACT'], icon: 'hand' });
+        }
       } else {
         interactBtn.disabled = true;
         interactBtn.classList.remove('show');
+        touchHud?.clearInteract();
+      }
+    },
+    onKeyInteract() {
+      const target = engine.interactTargets?.getInteractTarget?.();
+      if (bridge && target) {
+        bridge.send({ type: 'fire', id: 'world.interact', detail: { target } });
+      } else {
+        engine.triggerInteract(target);
       }
     },
     onOpenNpc(npcId) {
@@ -409,6 +430,13 @@ const engine = new Floor015WorldEngine({
         ? ` · 防鏽 ${Math.ceil(st.oilTimerMin / 60)}h`
         : (WEAPONS[st.weaponId]?.antiRust ? ' · 抗鹽氧化膜' : ' · 易鏽');
       HUD.durText.textContent = `耐久 ${Math.round(st.durability)}%${oilTag}`;
+      if (d.stamina && HUD.spFill && HUD.spText) {
+        const spRatio = Math.max(0, Math.min(1, d.stamina.sp / Math.max(1, d.stamina.max)));
+        HUD.spFill.style.transform = `scaleX(${spRatio.toFixed(3)})`;
+        HUD.spFill.classList.toggle('exhausted', !!d.stamina.exhausted);
+        const loadStr = d.loadTier ? ` · ${d.loadTier.toUpperCase()}` : '';
+        HUD.spText.textContent = `SP ${d.stamina.sp}/${d.stamina.max}${loadStr}`;
+      }
 
       HUD.zDot.className = `zone-dot ${d.surface.safe ? '' : (d.surface.zone === 'labyrinth' ? 'danger' : 'field')}`;
       HUD.zText.textContent = d.surface.zoneZh;
@@ -440,7 +468,10 @@ const engine = new Floor015WorldEngine({
  * PREFERENCE SYNC (SHARED AINCRAD-UI SETTINGS -> FLOOR 015 ENGINE & AUDIO)
  * ============================================================================ */
 function syncPrefs({ applyQuality = true } = {}) {
-  document.body.classList.toggle('still', !motion());
+  const still = !motion();
+  document.body.classList.toggle('still', still);
+  engine.setSkyComfort?.({ reduceFlicker: still ? true : 'auto' });
+  engine._syncNearWeather?.();
   if (radarWrap) radarWrap.hidden = !prefs.radar;
   if (prefs.radar && latestHud) drawRadar(latestHud);
   engine.audio.setMuted(prefs.muted);
@@ -647,10 +678,22 @@ function renderJournal() {
   const flagsHtml = Object.entries(st.world_flags).map(([k, v]) =>
     `<span class="f15-chip${v ? ' on' : ''}">${v ? '✓' : '·'} ${esc(k)}</span>`
   ).join('');
+  const qlEntries = engine.questLog?.entries?.() || [];
+  const qlSummary = qlEntries.length
+    ? `<div class="f15-chip-grid">${qlEntries.map((e) =>
+        `<span class="f15-chip${e.state === 'done' ? ' on' : ''}">${esc(e.id)} · ${esc(e.state)}</span>`
+      ).join('')}</div>`
+    : '';
+  const lsGatherLv = engine.lifeSkills?.proficiency?.level?.('gather') ?? 1;
+  const lsBrewLv = engine.lifeSkills?.proficiency?.level?.('brew') ?? 1;
+  const lsForgeLv = engine.lifeSkills?.proficiency?.level?.('forge') ?? 1;
 
-  return `${caption('第 15 層 5 條核心與共創劇本')}
+  return `${caption('共用任務日誌同步（S15 · 跨分頁安全防重複領獎）')}
+    ${qlSummary}
+    ${caption(`生活技能熟練度（S17）· 採集 Lv.${lsGatherLv} / 調製 Lv.${lsBrewLv} / 鍛造 Lv.${lsForgeLv}`)}
+    ${caption('第 15 層 5 條核心與共創劇本')}
     ${questHtml}
-    ${caption('WORLD FLAGS（已同步 localStorage sao_save_state）')}
+    ${caption(devMode ? 'WORLD FLAGS（開發模式 · 僅分頁暫存 / Tab only）' : 'WORLD FLAGS（已同步 localStorage sao_save_state）')}
     <div class="f15-chip-grid">${flagsHtml}</div>
     ${caption('延伸查閱')}
     ${row('rumors', '潮痕亭酒館異聞錄', '布萊恩港流傳的三則真假秘聞與伏筆', 'rumor')}
@@ -704,13 +747,16 @@ function fjordMapSvg() {
 function renderMap() {
   const curZone = engine.currentSurface.zone;
   const rows = Object.values(LANDMARKS).map((lm) => {
-    const tag = lm.safe ? `+${lm.elev}m 安全` : `+${lm.elev}m 圈外`;
-    return row(`warp-${lm.id}`, esc(lm.name), `${tag} · ${esc(lm.note)}`, 'next', lm.zone === curZone);
+    const level = engine.exploration?.levelForLocal?.(lm.zone) || (lm.safe ? 'visited' : 'hidden');
+    const canTravel = lm.zone === 'brinehold' || (engine.exploration?.canTravelToLocal?.(lm.zone) ?? true);
+    const expBadge = level === 'visited' ? '已到訪' : (level === 'charted' ? '已購圖・未到訪' : '未探索');
+    const tag = `${lm.safe ? `+${lm.elev}m 安全` : `+${lm.elev}m 圈外`} · ${expBadge}`;
+    return row(`warp-${lm.id}`, esc(lm.name), `${tag} · ${esc(lm.note)}`, canTravel ? 'next' : 'seal', lm.zone === curZone, !canTravel);
   }).join('');
 
   return `${fjordMapSvg()}
     ${row('boss', '沉潮海閘塔頂層 · 斷潮重螯・克萊斯', '直接進入守層 Boss 決戰廳（保留目前存檔與裝備）', 'sword')}
-    ${caption('第 15 層 12 大地標快速傳送')}
+    ${caption('第 15 層 12 大地標快速傳送（S13 探索資格：僅限親自到訪區域）')}
     <div class="f15-route">${rows}</div>
     <p class="f15-footnote">目前座標 X ${Math.round(engine.playerPos.x)}　Y ${engine.playerPos.y.toFixed(1)}m　Z ${Math.round(engine.playerPos.z)}　·　水位 ${engine.waterY.toFixed(1)}m</p>`;
 }
@@ -764,6 +810,9 @@ function renderTools() {
     ${caption('快捷工具')}
     ${exploring() ? row('toggle-pov', engine.camMode === 'first' ? '切換為第三人稱冒險視角 (3P)' : '切換為第一人稱沉浸視角 (1P)', '快捷鍵 C · 第一／第三人稱即時切換', 'npc') : ''}
     ${exploring() ? row('toggle-cam', engine.camMode === 'orbit' ? '返回冒險視角' : '切換全圖俯瞰軌道視角', '快捷鍵 V · 可高空環視 8.6 km 峽灣', 'eye') : ''}
+    ${row('sky-realtime', '同步全塔即時塔鐘 (JST)', 'S04 共用天空 · 對齊真實日月星表與日月蝕', 'globe')}
+    ${row('sky-nv-toggle', '切換天空夜視（浦金野效應）', 'S04 顯示舒適度設定', 'eye')}
+    ${row('edit-hud', '調整觸控按鍵配置', '拖曳、縮放與透明度（跨層共用版面）', 'settings')}
     ${row('toggle-lang', lang === 'en' ? '切換介面語言：繁體中文' : 'Switch HUD Language: English', '雙語即時切換', 'globe')}
     ${row('boss', '守層挑戰 · 斷潮重螯・克萊斯', '直接前往沉潮海閘塔頂層 Boss 決戰廳', 'sword')}`;
 }
@@ -810,11 +859,18 @@ function renderNpc() {
     if (q.status === 'available') {
       addAct('接取支線《聽鐘的測潮人》', '領取三根青銅共鳴水位管', () => {
         q.status = 'active';
+        engine.questLog?.accept?.(15, 'bell_listener');
         engine.audio.playTuningFork(132, false);
         addToast('📜 已接取《聽鐘的測潮人》！低潮時前往底谷 3 處藍色標記點按 [E] 打入青銅水位管。', 'good');
       }, true);
     } else if (q.status === 'active' && planted >= 3) {
-      addAct('回報 3 根水位管數據', '領取《校準懷錶型潮汐刻度尺》＋ 1,800 Col', () => {
+      addAct('回報 3 根水位管數據', '領取《校準懷錶型潮汐刻度尺》＋ 1,800 Col', async () => {
+        await engine.questLog?.accept?.(15, 'bell_listener');
+        await engine.questLog?.advance?.(15, 'bell_listener', 'accept');
+        await engine.questLog?.advance?.(15, 'bell_listener', 'plant-pipes');
+        await engine.questLog?.advance?.(15, 'bell_listener', 'report');
+        const reward = await engine.questLog?.claim?.(15, 'bell_listener');
+        if (!reward && q.status === 'completed') return;
         q.status = 'completed';
         f.flag_f015_resonance_pipes_calibrated = true;
         st.hasDial = true;
@@ -823,6 +879,16 @@ function renderNpc() {
         addToast('🧭 任務完成！獲得《校準懷錶型潮汐刻度尺》與 1,800 Col，HUD 已解鎖迷宮提前 9m15s 精準倒數！', 'good');
       }, true);
     }
+    const chartMapPrice = 120;
+    addAct(`購買峽灣探勘海圖（${chartMapPrice} Col）`, 'S13 解鎖鹽灘／斷崖／鹽沼地圖資訊（未到訪前不可傳送）', () => {
+      if (st.col < chartMapPrice) return addToast('柯爾不足！', 'warn');
+      if (engine.exploration?.chartFjord?.()) {
+        st.col -= chartMapPrice;
+        addToast('🗺️ 已購得峽灣海圖！地圖已顯示鄰近區域（快捷傳送仍需親自抵達後解鎖）。', 'good');
+      } else {
+        addToast('⚠️ 地圖紀錄暫時無法保存，本次不收費。', 'warn');
+      }
+    });
     const chartPrice = f.flag_f015_north_niche_prioritized ? 27 : 30;
     addAct(`購買當日手抄潮汐表（${chartPrice} Col）`, '即時讀取水位、鋼柱頻率與淬火室露口條件', () => {
       if (st.col < chartPrice) return addToast('柯爾不足！', 'warn');
@@ -980,6 +1046,23 @@ function renderNpc() {
       st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 1;
       addToast('🧪 已購入《鹽浴回火防鏽油 ×1》！', 'good');
     });
+    const craftOilReady = (st.materials.salt_shell_shard || 0) >= 1 && (st.materials.weathered_steel_ore || 0) >= 1;
+    addAct('調製《鹽浴回火防鏽油》（鹽甲×1＋精鋼×1）', `S17 生活技能調製 · 目前調製 Lv.${engine.lifeSkills?.proficiency?.level?.('brew') ?? 1}`, () => {
+      const inv = engine.lifeSkills.inventory;
+      const shells = st.materials.salt_shell_shard || 0;
+      const ore = st.materials.weathered_steel_ore || 0;
+      const haveShell = inv.count('salt_shell_shard');
+      const haveOre = inv.count('weathered_steel_ore');
+      if (shells > haveShell) inv.add('salt_shell_shard', shells - haveShell);
+      if (ore > haveOre) inv.add('weathered_steel_ore', ore - haveOre);
+      const res = engine.lifeSkills.recipes.craft('craft_anti_rust_oil');
+      if (!res?.ok) return addToast('材料不足（需結晶鹽甲片×1 ＋ 風蝕精鋼碎塊×1）！', 'warn');
+      st.materials.salt_shell_shard = Math.max(0, shells - 1);
+      st.materials.weathered_steel_ore = Math.max(0, ore - 1);
+      st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 1;
+      st.lifeSkills = engine.lifeSkills.toJSON();
+      addToast(`⚗️ 調製成功！獲得《鹽浴回火防鏽油 ×1》（調製 Lv.${engine.lifeSkills.proficiency.level('brew')}）`, 'good');
+    }, craftOilReady);
   } else if (activeNpcId === 'lotti') {
     const q = st.quests.tide_niche_keeper;
     if (q.status === 'active' && q.northRopeFound && !q.leftSupply) {
@@ -1047,7 +1130,9 @@ function content(id) {
  * MENU NAVIGATION, DIALOG LOCK & CONFIRMATION SHEET
  * ============================================================================ */
 function lockEngine() {
-  engine.setPaused(sheet.open || ask.open);
+  const paused = sheet.open || ask.open || !!touchHud?.editing;
+  if (paused) unbindKeyboard?.release?.();
+  engine.setPaused(paused);
 }
 
 function show(id, update = false) {
@@ -1193,7 +1278,7 @@ function confirmBossGate() {
       addToast(lang === 'en'
         ? '⛩ Opening Sunken Sluice Boss Gate — entering Crassus the Tide-Breaker Arena!'
         : '⛩ 推開沉潮海閘塔頂層青銅巨門，傳送至「斷潮重螯・克萊斯」Boss 決戰廳！', 'skill');
-      const suffix = lang === 'en' ? '?lang=en' : '';
+      const suffix = floorQuery(lang);
       document.body.classList.add('depart');
       setTimeout(() => location.assign(`./boss.html${suffix}`), motion() ? 220 : 0);
     }
@@ -1251,6 +1336,24 @@ function useAction(action) {
   if (action === 'toggle-cam') {
     engine.toggleCameraMode();
     if (sheet.open) show(page, true);
+    return;
+  }
+  if (action === 'edit-hud') {
+    closeWindow();
+    touchHud?.editLayout(true);
+    lockEngine();
+    return;
+  }
+  if (action === 'sky-realtime') {
+    engine.setSkyRealTime?.();
+    if (sheet.open) show('tools', true);
+    return;
+  }
+  if (action === 'sky-nv-toggle') {
+    const cur = engine.aincradSky?.comfort?.nightVision ?? true;
+    engine.setSkyComfort?.({ nightVision: !cur });
+    addToast(!cur ? '🌙 已開啟天空夜視（浦金野效應）' : '☀️ 已關閉天空夜視', 'info');
+    if (sheet.open) show('tools', true);
     return;
   }
   if (action === 'toggle-lang') {
@@ -1312,11 +1415,15 @@ function useAction(action) {
   } else if (type === 'npcact') {
     const fn = npcHandlers[Number(k)];
     if (!fn) return;
+    const finalize = (res) => {
+      persistState(engine.state);
+      engine._syncWorldFlagsVisuals();
+      engine._emitHud();
+      if (res !== 'closed' && sheet.open) show('npc', true);
+    };
     const res = fn();
-    persistState(engine.state);
-    engine._syncWorldFlagsVisuals();
-    engine._emitHud();
-    if (res !== 'closed' && sheet.open) show('npc', true);
+    if (res && typeof res.then === 'function') res.then(finalize);
+    else finalize(res);
   }
 }
 
@@ -1429,42 +1536,93 @@ $('hb-switch')?.addEventListener('click', () => engine.triggerSwitch());
 $('hb-fillet').addEventListener('click', () => engine.useFillet());
 $('hb-oil').addEventListener('click', () => engine.useOil());
 
-// Mobile Virtual Joystick & Action Pad
-const wJoy = $('world-joy');
-const wKnob = $('world-joy-knob');
-let wJoyPtr = null;
-const updateWorldJoy = (cx, cy) => {
-  const r = wJoy.getBoundingClientRect();
-  const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
-  const maxR = r.width * 0.38;
-  let dx = cx - ox, dy = cy - oy;
-  const d = Math.hypot(dx, dy);
-  if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
-  wKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
-  engine.setTouchMove(dx / maxR, -dy / maxR);
+// Shared S08 Action Bridge + Keyboard Focus Guard + S02 Shared Touch HUD
+const moveMap = {
+  'move.forward': 'forward',
+  'move.back': 'back',
+  'move.left': 'left',
+  'move.right': 'right'
 };
-wJoy.addEventListener('pointerdown', (e) => {
-  wJoyPtr = e.pointerId;
-  wJoy.setPointerCapture(e.pointerId);
-  engine.audio.ensure();
-  updateWorldJoy(e.clientX, e.clientY);
-});
-wJoy.addEventListener('pointermove', (e) => {
-  if (e.pointerId === wJoyPtr) updateWorldJoy(e.clientX, e.clientY);
-});
-const resetWorldJoy = (e) => {
-  if (e.pointerId === wJoyPtr) {
-    wJoyPtr = null;
-    wKnob.style.transform = 'translate3d(0,0,0)';
-    engine.setTouchMove(0, 0);
+bridge = createActionBridge({
+  dispatch(e) {
+    if (e.id === 'ui.back') {
+      if (ask.open || sheet.open) { back(); return 'accepted'; }
+      if (exploring()) { show(lastTab); return 'accepted'; }
+      return 'rejected';
+    }
+    if (!exploring() || sheet.open || ask.open || touchHud?.editing) return 'rejected';
+    if (Object.hasOwn(moveMap, e.id)) {
+      engine.bridgeMoves[moveMap[e.id]] = e.phase === 'start';
+      return 'accepted';
+    }
+    if (e.id === 'move.sprint') {
+      if (e.phase === 'tap') { engine.triggerJump(); return 'accepted'; }
+      if (e.phase === 'hold') { engine.bridgeSprint = true; return 'accepted'; }
+      if (e.phase === 'stop') { engine.bridgeSprint = false; return 'accepted'; }
+      return 'rejected';
+    }
+    if (e.id === 'move.jump') {
+      if (e.phase === 'start') { engine.triggerJump(); return 'accepted'; }
+      return 'accepted';
+    }
+    if (e.id === 'camera.look') {
+      engine.addCameraDrag(e.dx || 0, e.dy || 0);
+      return 'accepted';
+    }
+    if (e.id === 'world.interact') {
+      if (e.target) return engine.triggerInteract(e.target);
+      // Floor 015 compatibility: KeyF with no nearby interactable consumes smoked fjord fillet!
+      engine.useFillet();
+      return 'accepted';
+    }
+    if (e.id === 'combat.attack') {
+      engine.audio.ensure();
+      engine.performAttack(false);
+      return 'accepted';
+    }
+    if (e.id === 'combat.skill') {
+      engine.audio.ensure();
+      engine.performAttack(true);
+      return 'accepted';
+    }
+    if (e.id === 'combat.burst') {
+      engine.audio.ensure();
+      engine.triggerSwitch();
+      return 'accepted';
+    }
+    return 'unsupported';
+  },
+  reset() {
+    engine.resetInput();
   }
-};
-wJoy.addEventListener('pointerup', resetWorldJoy);
-wJoy.addEventListener('pointercancel', resetWorldJoy);
-$('t-atk').addEventListener('pointerdown', (e) => { e.preventDefault(); engine.audio.ensure(); engine.performAttack(false); });
-$('t-skill').addEventListener('pointerdown', (e) => { e.preventDefault(); engine.audio.ensure(); engine.performAttack(true); });
-$('t-jump').addEventListener('pointerdown', (e) => { e.preventDefault(); engine.triggerJump(); });
-$('t-interact').addEventListener('pointerdown', (e) => { e.preventDefault(); engine.triggerInteract(); });
+}, { scheme: 'b', holdMs: 180, deadzone: 0.18 });
+
+touchHud = createTouchHud({
+  bridge,
+  trapBack: false,
+  storage: devMode ? null : undefined,
+  onEditEnd: () => lockEngine()
+});
+touchHud.showMinimap(false);
+touchHud.setSkills([
+  { id: 'skill', label: ['劍技', 'Skill'] },
+  { id: 'burst', label: ['連攜', 'Switch'] }
+]);
+touchHud.setWheel([
+  { dir: 'up', id: 'combat.burst', label: ['Switch', 'Q'] },
+  { dir: 'right', id: 'combat.skill', label: ['劍技', 'R'] },
+  { dir: 'left', id: 'world.interact', label: ['互動', 'E'] }
+]);
+
+unbindKeyboard = bindKeyboard(bridge, {
+  getInteractTarget: () => engine.interactTargets?.getInteractTarget?.(),
+  isEnabled: () => exploring() && !sheet.open && !ask.open && !touchHud?.editing && !document.querySelector('[data-link-start], .ls-overlay, #link-start-overlay')
+});
+
+window.addEventListener('pagehide', () => {
+  unbindKeyboard?.();
+  touchHud?.destroy?.();
+});
 
 window.addEventListener('pageshow', (e) => {
   document.body.classList.remove('depart');

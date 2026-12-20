@@ -12,18 +12,43 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
+      - name: Check integration and report static floor dependencies
+        run: |
+          python scripts/validate_integration.py
+          python scripts/test_validate_integration.py
+          python scripts/test_integration_impact.py
+          python scripts/test_integration_adoption.py
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python scripts/integration_impact.py --base HEAD^1
+          else
+            python scripts/integration_impact.py
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Summarize adoption evidence
+        run: |
+          python scripts/integration_adoption.py --test-modules --output "$RUNNER_TEMP/adoption.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: integration-adoption
+          path: ${{ runner.temp }}/adoption.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Run floor spec validator and site generators
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python scripts/validate_integration.py
-          python scripts/test_validate_integration.py
           python scripts/validate_floors.py
           python scripts/validate_demos.py
           python scripts/test_validate_floors.py
@@ -32,6 +57,43 @@ jobs:
           python scripts/build_site_data.py
           python scripts/sync_builders.py
           python scripts/generate_player_cards.py
+
+  floor-024:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check for floor 24 changes
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if git diff --name-only "$BASE" HEAD | grep -Eq '^(docs/demos/floor-024/|floors/floor-024/|scripts/[^/]*floor_024|\.github/workflows/validate\.yml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - if: steps.changes.outputs.run == 'true'
+        run: "python -m pip install --only-binary=:all: PyYAML==6.0.3"
+      - if: steps.changes.outputs.run == 'true'
+        run: python scripts/build_floor_024_world.py --check
+      - if: steps.changes.outputs.run == 'true'
+        run: node scripts/test_floor_024.mjs
 
   creatures:
     runs-on: ubuntu-latest
@@ -72,3 +134,52 @@ jobs:
         run: python systems/cardinal/sync_seed.py --check
       - name: Test the floor-001 demonstration converter (uses the pinned Seed copy)
         run: python systems/cardinal/test_convert_floors.py -v
+
+  stats:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install stats build dependencies
+        run: |
+          python -m pip install --only-binary=:all: -r systems/stats/requirements.txt
+      - name: Check stats-rules.json is built from stats-rules.yaml
+        run: python scripts/build_stats_rules.py --check
+      - name: Test the stats build script
+        run: python scripts/test_build_stats_rules.py -v
+      - name: Test the item stats check
+        run: python scripts/test_validate_item_stats.py -v
+      - name: Item stats (warnings only, never blocks)
+        run: python scripts/validate_item_stats.py
+      - name: Test the shared stats module
+        run: node --test "docs/shared/stats/tests/*.test.mjs"
+      - name: Type-check the stats declarations (strict)
+        run: npx --yes --package typescript@7.1.2 tsc --noEmit --strict --module nodenext --moduleResolution nodenext --target es2022 docs/shared/stats/stats-core.d.ts docs/shared/stats/legacy.d.ts
+
+  shared-sky:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Shared sky numeric tests (sun, moon, NASA eclipses, floor stack, wind)
+        run: node scripts/test_sky_core.mjs
+      - name: Dome heights table (the Pages deploy rebuilds it, so out of date is only a warning)
+        run: python scripts/build_sky_dome_heights.py --warn

@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared character stats & stamina module (pure ES modules). Tests (from the repository root): node --test \"docs/shared/stats/tests/*.test.mjs\""
+}

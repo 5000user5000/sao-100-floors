@@ -97,6 +97,7 @@ export function buildBackdrop(scene) {
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       q.setFromEuler(e.set(0, -a - Math.PI / 2, 0));
       if (ring.r < 250 && z > 90 && Math.abs(x) < TOWN.x1 + 70) { m4.makeScale(0, 0, 0); im.setMatrixAt(i, m4); continue; }   // 主城那一側改種真的樹
+      if (ring.r < 250 && x > 100 && Math.abs(z) < 135) { m4.makeScale(0, 0, 0); im.setMatrixAt(i, m4); continue; }   // 東側已經是真的森林（第四階段）
       m4.compose(new THREE.Vector3(x, heightAt(Math.max(-MAP_HALF, Math.min(MAP_HALF, x)), Math.max(-MAP_HALF, Math.min(MAP_HALF, z))) + ring.y, z), q,
         new THREE.Vector3(w, ring.h * (0.8 + rand() * 0.4), 1));
       im.setMatrixAt(i, m4);

@@ -78,6 +78,7 @@
     </section>
     <input hidden id="load-save" data-label="import" type="file" accept=".json,application/json" />
     <div id="hud-layer" inert>
+      <a href="./mobile/?touch=1" id="open-mobile" style="position:absolute;top:var(--top,16px);right:calc(76px + env(safe-area-inset-right));background:#102531df;color:#fff3cc;padding:12px;border-radius:8px;pointer-events:auto;text-decoration:none;font-size:14px">手機全圖</a>
       <div id="cursor" hidden></div>
       <div class="player-hud">
         <div class="sao-hp-shell">
@@ -148,7 +149,14 @@
       }
       const retry = document.getElementById('boot-retry');
       retry.addEventListener('click', () => location.reload());
-      import('./app.js').catch(async (error) => {
+      const query = new URLSearchParams(location.search);
+      const device = await import('./device.js').catch(() => null);
+      const useMap = query.get('touch') === '1' ||
+        (device?.phoneInput() && !query.has('light') && !query.has('dev') &&
+         query.get('touch') !== '0' && query.get('market') !== '1');
+      if (useMap) {
+        location.replace('./mobile/' + location.search + location.hash);
+      } else import('./app.js').catch(async (error) => {
         document.getElementById('boot').hidden = false;
         retry.hidden = false;
         const stage = document.getElementById('boot-stage');
