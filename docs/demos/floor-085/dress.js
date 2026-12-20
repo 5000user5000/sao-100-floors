@@ -87,7 +87,7 @@ export function terrainMaterial(ground) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D t_grass, t_dirt, t_flagstone, t_sand, t_rockface;
-varying vec4 vSplat; varying vec3 vW; varying vec3 vWN;`)
+varying vec4 vSplat; varying vec3 vW; varying vec3 vWN; float vWet = 0.0;`)
       .replace('#include <map_fragment>', `
 vec2 q = vW.xz;
 float big = texture2D(t_grass, q / 61.0).g;
@@ -105,7 +105,15 @@ diffuseColor.rgb *= cg * wg + cd * vSplat.x + cf * vSplat.y + cs * vSplat.z + cr
 // 豐饒林道：樹冠篩落的光斑（世界座標 cookie）
 float bkt = 1.0 - smoothstep(120.0, 200.0, distance(q, vec2(-450.0, -490.0)));
 float ck = sin(q.x * 0.23 + sin(q.y * 0.11) * 2.3) * sin(q.y * 0.21 + sin(q.x * 0.13) * 2.1) + 0.35 * sin(q.x * 0.61 + q.y * 0.47);
-diffuseColor.rgb *= mix(1.0, mix(0.68, 1.28, smoothstep(0.05, 0.45, ck)), bkt);`);
+diffuseColor.rgb *= mix(1.0, mix(0.68, 1.28, smoothstep(0.05, 0.45, ck)), bkt);
+// 霧林道濕泥：泥地權重 × 斑塊雜訊，壓暗並在掠射角加天光反射
+float sht = 1.0 - smoothstep(120.0, 180.0, distance(q, vec2(-200.0, -220.0)));
+float wetN = smoothstep(0.35, 0.7, texture2D(t_grass, q / 29.0 + 0.61).r);
+vWet = vSplat.x * sht * (0.45 + 0.55 * wetN);
+diffuseColor.rgb *= 1.0 - 0.32 * vWet;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{ vec3 V = normalize(cameraPosition - vW); float fr = pow(1.0 - max(dot(normalize(vWN), V), 0.0), 4.0);
+  totalEmissiveRadiance += vWet * (0.05 + fr * 0.55) * vec3(0.62, 0.7, 0.78); }`);
   };
   return m;
 }

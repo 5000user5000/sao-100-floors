@@ -119,6 +119,17 @@ for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh) { o.castShadow 
   halo.name = 'hall-crystal-halos'; scene.add(halo); pieces[pieces.length - 2].list.push(halo);
 }
 const mist = buildMist(scene);
+// 湖面月光帶：水面上一條朝月亮方位延伸的加色長片，橫向碎紋隨時間滑動（夜晚、湖畔才顯示）
+const moonStreak = (() => {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 512; const x = c.getContext('2d');
+  for (let i = 0; i < 260; i++) { const y = Math.random() * 512, w = 6 + Math.random() * 40 * (1 - y / 700); x.fillStyle = `rgba(220,235,255,${0.25 + Math.random() * 0.6})`; x.fillRect(32 - w / 2 + (Math.random() - 0.5) * 10, y, w, 1 + Math.random() * 2); }
+  const fade = x.createLinearGradient(0, 0, 64, 0); fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.5, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+  x.globalCompositeOperation = 'destination-out'; x.fillStyle = fade; x.fillRect(0, 0, 64, 512);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapT = T.RepeatWrapping;
+  const m = new T.Mesh(new T.PlaneGeometry(9, 220).rotateX(-Math.PI / 2).translate(0, 0, -110), new T.MeshBasicMaterial({ map: t, color: new T.Color(1.6, 1.8, 2.2), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+  m.name = 'moon-streak'; m.visible = false; m.renderOrder = 2; scene.add(m);
+  return m;
+})();
 const flowers = buildLanternFlowers(scene, lowSpec);
 // 湖畔夜晚螢火：岸邊低空漂浮的月光色光點（一組 Points，頂點著色器飄動，HDR 色供泛光）
 const flies = (() => {
@@ -336,6 +347,8 @@ function frame() {
   cutUniforms.uCut.value = inTunnel || Math.hypot(state.x - NODES[8].x, state.y - NODES[8].y) < 40 ? 1 : 0;
   moon.position.set(camera.position.x + 240, camera.position.y + 320, camera.position.z - 420); moon.lookAt(camera.position);
   water.userData.uni.uMoon.value.set(240, 320, -420).normalize();
+  moonStreak.visible = state.night && water.visible && Math.hypot(state.x - NODES[4].x, state.y - NODES[4].y) < 240;
+  if (moonStreak.visible) { moonStreak.position.set(camera.position.x, WATER_LEVEL + 0.05, camera.position.z); moonStreak.rotation.y = Math.atan2(-240, 420); moonStreak.material.map.offset.y = (t * 0.05) % 1; }
   flies.visible = state.night && Math.hypot(state.x - NODES[4].x, state.y - NODES[4].y) < 220; flies.material.userData.t.value = t;
   // 森林分塊與石窟細網格距離剔除
   { const pc = terrain.children[0]; pc.geometry.boundingSphere || pc.geometry.computeBoundingSphere(); const bs = pc.geometry.boundingSphere; pc.visible = bs.center.distanceTo(camera.position) - bs.radius < scene.fog.far; }

@@ -30,6 +30,22 @@ function convert(src, cache) {
     emissive: src.emissive, emissiveMap: src.emissiveMap, emissiveIntensity: glow ? 4.5 : src.emissiveIntensity,
   });
   if (/strata|moss|main/.test(src.name)) desaturate(m, /strata/.test(src.name) ? 0.5 : 0.75);
+  if (/strata/.test(src.name)) {
+    // 岩層斜傾：以世界座標剪切 v（相鄰片在接縫處同一世界點偏移相同，岩層連續不斷）
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (s) => {
+      prev(s);
+      s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+      #ifdef USE_MAP
+      { vec4 wp = modelMatrix * vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+        wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        #endif
+        vMapUv.y += dot(wp.xz, vec2(0.021, 0.013)); }
+      #endif`);
+    };
+    m.customProgramCacheKey = () => 'desat-strata-shear';
+  }
   if (/falls|water/.test(src.name) && m.map) { m.map = m.map.clone(); m.map.wrapT = T.RepeatWrapping; m.map.needsUpdate = true; m.userData.scroll = true; }
   cache.set(src.name, m);
   return m;
@@ -153,13 +169,8 @@ export function buildLakeCliffs(scene, kit) {
 export function buildHallCliffs(scene, kit, lowSpec, collider) {
   const h9 = node('hall'), s8 = node('sluice'), hh = heightAt(h9.x, h9.y), r = rng(919), P = new Placer(kit);
   const R = 37, n = lowSpec ? 30 : 38, door = Math.atan2(s8.y - h9.y, s8.x - h9.x);
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    if (Math.abs(Math.atan2(Math.sin(a - door), Math.cos(a - door))) < 0.2) continue;
-    const x = h9.x + Math.cos(a) * R, y = h9.y + Math.sin(a) * R;
-    // 正面朝圓心：前進方向為法線轉 +90°
-    P.add(i % 4 === 1 ? 'cliff_mossy' : 'cliff_tall', x, y, hh - 1, a + Math.PI / 2 + Math.PI, lowSpec ? 1.95 : 1.55, 1.3 + r() * 0.15);
-  }
+  // 牆面改為 set-pieces.js 的廢墟拱廊牆（buildHallDress）；這裡只留圓頂、鐘乳石與水晶
+  void n; void door;
   const ds = R / 22;
   for (let i = 0; i < 8; i++) P.add('hall_dome', h9.x, h9.y, hh + 2, (i / 8) * Math.PI * 2, ds);
   for (let i = 0; i < 14; i++) {

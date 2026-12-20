@@ -47,7 +47,7 @@ function carvedBand() {
         for (const s of [-1, 1]) { x.beginPath(); x.ellipse(cx + s * 34, cy - 10, 10, 4, s * 0.6, 0, 6.29); x.stroke(); }
       }
     };
-    scroll(1.5, '#f0e2c6', 3); scroll(0, '#7d6a50', 3.5);
+    scroll(2, '#f6ead0', 3); scroll(0, '#4e4030', 4.5); // 浮雕：亮邊在上、深槽在下
     for (let k = 0; k <= 16; k++) { x.fillStyle = '#8a765a'; x.fillRect(k * 32 - 1, 14, 2, h - 28); }
   });
 }
@@ -64,7 +64,14 @@ export function buildPlazaDress(scene, env, lowSpec) {
     const m = new T.Mesh(new T.CylinderGeometry(r, r + 0.15, h, lowSpec ? 48 : 72), [sm, top, top]);
     m.position.y = topH - h / 2; m.receiveShadow = true; tiers.add(m);
   }
-  scene.add(tiers); out.push(tiers);
+  // 各階頂緣壓頂石（外挑、較亮）與牆腳暗線，讓雕紋牆面有厚度
+  const lipK = new Kit();
+  for (const [r, topH, h] of [[23.5, 0.72, 0.6], [16, 0.84, 0.3], [9.5, 0.96, 0.3]]) {
+    lipK.add(new T.CylinderGeometry(r + 0.28, r + 0.28, 0.12, lowSpec ? 48 : 72, 1, true), '#e8dcc4', 0, topH - 0.06, 0);
+    lipK.add(new T.CylinderGeometry(r + 0.17, r + 0.2, 0.07, lowSpec ? 48 : 72, 1, true), '#5a4b38', 0, topH - h + 0.035, 0);
+  }
+  const lips = lipK.mesh(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })); lips.name = 'plaza-lips';
+  scene.add(tiers, lips); out.push(tiers, lips);
   // 同心環石板分縫（極座標畫布，三階頂面共用一張世界座標 UV）＋外緣接地陰影
   const joints = canvasTex(1024, 1024, (x, w) => {
     const c = w / 2, k = c / 23.5; x.clearRect(0, 0, w, w); x.translate(c, c); x.strokeStyle = 'rgba(70,55,35,0.55)';
@@ -232,6 +239,27 @@ export function buildHallDress(scene, env, lowSpec, collider) {
   banners.name = 'hall-banners';
   // 崖壁、圓頂與水晶柱改由 cliff.js 的崖壁套件提供
   // 水晶點光（冷綠）兩盞，加上偏藍的頂部補光
+  // 廢墟拱廊牆：32 跨，每跨背牆＋壁柱＋暗色拱龕＋拱圈＋簷帶，牆頂高低不一（斷垣）
+  const s8 = node('sluice'), door = Math.atan2(s8.y - h9.y, s8.x - h9.x), wk = new Kit(), wr = rng(3301), RW = 37.6, NB = 32;
+  for (let i = 0; i < NB; i++) {
+    const a = ((i + 0.5) / NB) * Math.PI * 2;
+    if (Math.abs(Math.atan2(Math.sin(a - door), Math.cos(a - door))) < 0.16) continue;
+    const ry = a + Math.PI / 2, P = (d, y) => [h9.x + Math.cos(a) * d, y, -(h9.y + Math.sin(a) * d)];
+    const bw = (2 * Math.PI * RW) / NB + 0.3, top = i % 5 === 2 ? 9 + wr() * 2 : 14 + wr() * 4;
+    wk.add(G.box, '#8d8878', ...P(RW + 0.6, hh + top / 2), 0, ry, 0, bw, top, 1.2);
+    // 壁柱在跨邊
+    const pa = (i / NB) * Math.PI * 2, PP = (d, y) => [h9.x + Math.cos(pa) * d, y, -(h9.y + Math.sin(pa) * d)];
+    wk.add(G.box, '#a39d8c', ...PP(RW - 0.2, hh + Math.min(top, 12) / 2), 0, pa + Math.PI / 2, 0, 1.3, Math.min(top, 12), 1.4);
+    // 拱龕（暗）與拱圈
+    wk.add(G.box, '#272a2a', ...P(RW - 0.05, hh + 3.6), 0, ry, 0, bw * 0.55, 6.2, 0.2);
+    wk.add(new T.TorusGeometry(bw * 0.3, 0.32, 4, 8, Math.PI), '#b4ae9c', ...P(RW - 0.15, hh + 6.7), 0, ry, 0);
+    // 簷帶
+    if (top > 10) wk.add(G.box, '#9c9685', ...P(RW - 0.3, hh + 9.6), 0, ry, 0, bw, 0.55, 1.0);
+    // 斷垣碎塊
+    if (top < 12) wk.add(G.dodec, '#7f7a6c', ...P(RW - 1.6, hh + 0.5), wr(), wr(), 0, 1.2 + wr());
+  }
+  const ruins = wk.mesh(worldMaterial(env.ground.flagstone, 3.2, '#c8c2b4', { vertexColors: true }));
+  ruins.name = 'hall-ruin-walls'; ruins.receiveShadow = true; scene.add(ruins); out.push(ruins);
   const lights = [];
   for (const a of [0.9, 0.9 + Math.PI]) {
     const l = new T.PointLight('#6fffe0', lowSpec ? 0 : 40, 46, 1.4);
@@ -286,8 +314,20 @@ export function buildPassageDress(scene, bridges) {
   const s0 = Math.min(...dp.map((p) => p[3])), ap = [];
   for (let s = s0 - 45; s <= s0 + 0.3; s += 1.5) { const x = lk.x + ux * s, y = lk.y + uy * s; ap.push([x, heightAt(x, y) + 0.14, -0, s]); ap[ap.length - 1] = [x, y, heightAt(x, y) + 0.14, s]; }
   const appr = strip(ap, 1.7, cob, 3.4); appr.name = 'bridge-approach'; appr.material.map.repeat.set(1, 1);
-  scene.add(deck, appr);
-  return [deck, appr];
+  // 雕花欄板：橋面兩側低欄（壓頂＋雕紋欄板），合併兩次繪製
+  const band = carvedBand(); band.wrapS = T.RepeatWrapping;
+  const pg = [], ck = new Kit();
+  for (const b of bridges) for (const sgn of [-1, 1]) {
+    const cx = b.x + nx * 2.35 * sgn, cy = b.y + ny * 2.35 * sgn, h = b.h + 0.93, yaw = Math.atan2(uy, ux);
+    const g = new T.PlaneGeometry(8, 0.75); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 2.6);
+    g.rotateY(yaw); g.translate(cx, h + 0.45, -cy); pg.push(g.toNonIndexed());
+    ck.add(G.box, '#d8d0bc', cx, h + 0.88, -cy, 0, yaw, 0, 8, 0.14, 0.34);
+    ck.add(G.box, '#cfc6b0', cx, h + 0.05, -cy, 0, yaw, 0, 8, 0.12, 0.3);
+  }
+  const panels = new T.Mesh(mergeGeos(pg), new T.MeshLambertMaterial({ map: band, side: T.DoubleSide })); panels.name = 'bridge-rail-panels';
+  const cap = ck.mesh(new T.MeshLambertMaterial({ vertexColors: true })); cap.name = 'bridge-rail-caps';
+  scene.add(deck, appr, panels, cap);
+  return [deck, appr, panels, cap];
 }
 
 // ── 霧林道：樹根、積水 ──
@@ -299,7 +339,8 @@ export function buildShroudDress(scene, trees, env, lowSpec) {
     if (Math.hypot(t.x - sh.x, t.y - sh.y) > 150 || routeDist(t.x, t.y) > 70 || n++ > (lowSpec ? 60 : 160)) continue;
     for (let i = 0; i < 4; i++) {
       const a = r() * 6.28 + i * 1.57;
-      k.add(new T.TorusGeometry(1.4, 0.22, 3, 6, Math.PI * 0.55), '#4a3626', t.x + Math.cos(a) * 0.9, t.h + 0.05, -(t.y + Math.sin(a) * 0.9), 0, -a + Math.PI / 2, Math.PI / 2 - 0.15, t.s);
+      // 平躺貼地（動態檢查發現舊的直立半環在迷樹區像拱門）
+      k.add(new T.TorusGeometry(1.4, 0.22, 3, 6, Math.PI * 0.4), '#4a3626', t.x, t.h + 0.08, -t.y, -Math.PI / 2 + 0.2, 0, a, t.s);
     }
   }
   // 近景大根：霧林道中段（樹人出沒處）周圍的松樹加粗大板根
@@ -363,7 +404,7 @@ function meshH(terrain, x, y) {
 }
 export function buildBountyDress(scene, lowSpec, terrain) {
   // 先前落葉看不見：以 heightAt 擺放，但 14 公尺粗網格的面高於平滑高度，整片落葉埋在地面下
-  const b = node('bounty'), r = rng(303), n = lowSpec ? 900 : 2600;
+  const b = node('bounty'), r = rng(303), n = lowSpec ? 500 : 1100; // 動態檢查：2600 張在路旁鋪成整片橘毯，減量
   // 每張卡是一小片散落葉（約 14 片），比單片更有覆蓋率
   const tex = canvasTex(256, 256, (x) => {
     x.clearRect(0, 0, 256, 256);
@@ -374,13 +415,13 @@ export function buildBountyDress(scene, lowSpec, terrain) {
       x.strokeStyle = 'rgba(50,20,5,.9)'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(-18, 0); x.lineTo(18, 0); x.stroke(); x.restore();
     }
   });
-  const g = new T.PlaneGeometry(3.2, 3.2).rotateX(-Math.PI / 2);
+  const g = new T.PlaneGeometry(2.2, 2.2).rotateX(-Math.PI / 2);
   const im = new T.InstancedMesh(g, new T.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: T.DoubleSide }), n);
   const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), sc = new T.Vector3();
   for (let i = 0; i < n; i++) {
     // 一半集中在路旁 10 公尺內（鏡頭常看的位置）
     let x, y;
-    if (i % 2) { const p = ROUTE[(r() * ROUTE.length) | 0]; x = p.x + (r() - 0.5) * 20; y = p.y + (r() - 0.5) * 20; if (Math.hypot(x - b.x, y - b.y) > 160) { x = b.x + (r() - 0.5) * 30; y = b.y + (r() - 0.5) * 30; } }
+    if (i % 4 === 0) { const p = ROUTE[(r() * ROUTE.length) | 0]; x = p.x + (r() - 0.5) * 20; y = p.y + (r() - 0.5) * 20; if (Math.hypot(x - b.x, y - b.y) > 160) { x = b.x + (r() - 0.5) * 30; y = b.y + (r() - 0.5) * 30; } }
     else { const a = r() * 6.28, d = Math.sqrt(r()) * 140; x = b.x + Math.cos(a) * d; y = b.y + Math.sin(a) * d; }
     im.setMatrixAt(i, m4.compose(v.set(x, meshH(terrain, x, y) + 0.1, -y), q.setFromEuler(e.set((r() - 0.5) * 0.3, r() * 6.28, 0)), sc.setScalar(0.8 + r() * 1.2)));
     // 每片只取貼圖四分之一：用實例色深淺變化
