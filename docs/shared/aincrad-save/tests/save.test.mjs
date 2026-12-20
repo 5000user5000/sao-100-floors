@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   openSave, memoryAdapter, inspect, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
-  LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL, localStorageAdapter,
+  LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL, localStorageAdapter, LEGACY_NOTICE,
 } from '../save.js';
 
 const FIXTURE = readFileSync(new URL('./fixtures/aincrad-save-mixed-floors.json', import.meta.url), 'utf8');
@@ -720,11 +720,17 @@ test('讀取全域 localStorage 會丟例外時，session 照樣建立、通知�
     assert.equal((await s.storageStatus()).backend, 'memory');
     assert.equal(notes, 1);
     s.close();
-    // 只有舊鍵不能用時，主檔照常
-    const a = memoryAdapter();
-    const t = openSave({ floor: 24, adapter: a, dev: false, storage: null });
+    // 只有舊鍵不能用、主檔已經存在時，主檔照常
+    const t = openSave({ floor: 24, adapter: mapOf(sample()), dev: false, storage: null, channel: null });
     assert.equal((await markFlag(t)).persistent, true);
-    t.close();
+    // 主檔是空的：取 localStorage 被拒算「讀取例外」，不建立主檔，回報可顯示的提示
+    const e = memoryAdapter();
+    const u = openSave({ floor: 24, adapter: e, dev: false, storage: null, channel: null });
+    const l = await u.load();
+    assert.equal(l.reason, 'legacy-unreadable');
+    assert.equal(l.notice, LEGACY_NOTICE);
+    assert.equal((await markFlag(u)).reason, 'legacy-unreadable');
+    assert.equal(e.map.size, 0);
   } finally {
     if (saved) Object.defineProperty(globalThis, 'localStorage', saved); else delete globalThis.localStorage;
   }
@@ -987,4 +993,99 @@ test('稀疏陣列等序列化後才變壞的內容：寫入前就拒絕', async
   assert.equal(r.status, 'rejected');
   assert.equal(a.map.get(SLOT), raw);
   assert.equal(inspect(a.map.get(SLOT)).status, 'ok');
+});
+
+test('取 globalThis.localStorage 本身被拒：主檔是空的就不建立主檔；恢復後仍能匯入舊存檔', async () => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const old = JSON.stringify(sample('OLD'));
+  const ls = fakeLocalStorage({ [LEGACY_KEY]: old });
+  let denied = true;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { if (denied) throw Object.assign(new Error('denied'), { name: 'SecurityError' }); return ls; } });
+  try {
+    const a = memoryAdapter();
+    const s = openSave({ floor: 24, adapter: a, dev: false, storage: null, channel: null });
+    const l = await s.load();
+    assert.equal(l.status, 'unavailable');
+    assert.equal(l.reason, 'legacy-unreadable');
+    let calls = 0;
+    const p = await s.patch((w) => { calls++; w.setFlag('flag_f024_new', true); });
+    assert.equal(p.ok, false);
+    assert.equal(calls, 0, '回呼沒有執行');
+    assert.equal(a.map.size, 0, '沒有建立正式主檔');
+    denied = false; // 同一個 session 下次重試就讀得到
+    const again = await s.load();
+    assert.equal(again.status, 'ok');
+    assert.equal(again.doc.player.handle, 'OLD');
+    assert.equal(stored(a).player.handle, 'OLD', '恢復後匯入舊存檔');
+    assert.equal(ls.getItem(LEGACY_KEY), old);
+  } finally {
+    if (saved) Object.defineProperty(globalThis, 'localStorage', saved); else delete globalThis.localStorage;
+  }
+});
+
+test('舊鍵讀不到時，關掉鏡像也一樣拒絕確認替換和匯入；load、patch、replace、importFile 都附同一個提示', async () => {
+  for (const mirror of [true, false]) {
+    const a = memoryAdapter();
+    let readable = false;
+    const ls = { m: new Map([[LEGACY_KEY, JSON.stringify(sample('ONLY_SAVE'))]]), getItem(k) { if (!readable) throw new Error('read unavailable'); return this.m.get(k) ?? null; }, setItem(k, v) { this.m.set(k, v); } };
+    const s = quiet(a, { legacy: ls, mirror });
+    const f = JSON.stringify(sample('IMPORT'));
+    const results = [
+      await s.load(),
+      await markFlag(s),
+      await s.replace(null, { confirmed: true }),
+      await s.importFile({ text: async () => f, size: f.length }, { confirmed: true }),
+    ];
+    for (const r of results) {
+      assert.equal(r.status, 'unavailable', `mirror=${mirror}`);
+      assert.equal(r.reason, 'legacy-unreadable');
+      assert.equal(r.notice, LEGACY_NOTICE);
+    }
+    assert.equal(a.map.size, 0, `mirror=${mirror}：主檔沒建立`);
+    assert.equal((await s.storageStatus()).persistent, true, '主檔後端沒有降級');
+    readable = true;
+    assert.equal((await s.load()).doc.player.handle, 'ONLY_SAVE', `mirror=${mirror}：恢復後照常匯入`);
+  }
+});
+
+test('匯出壞掉、欄位不合、主版本較新的存檔：照樣下載救援，但回報不能匯回和原因，提醒不取消', async () => {
+  const bad = { ...sample() }; bad.key_items = 'bad';
+  const cases = [
+    ['{"schema_version":"1.0","pla', 'unusable:json'],
+    [JSON.stringify(bad), 'unusable:invalid'],
+    [JSON.stringify({ ...sample(), schema_version: '2.0' }), 'newer-major'],
+  ];
+  for (const [raw, reason] of cases) {
+    const a = mapOf(raw);
+    const s = quiet(a);
+    let file;
+    const env = { document: { body: { appendChild() {} }, createElement: () => ({ click() {}, remove() {} }) }, URL: { createObjectURL(b) { file = b; return 'blob:x'; }, revokeObjectURL() {} } };
+    const r = await s.exportFile(env);
+    assert.equal(r.ok, true, reason);
+    assert.equal(r.restorable, false, reason);
+    assert.equal(r.reason, reason);
+    assert.equal(await file.text(), raw, '原文照樣下載');
+    const b = await s.backupStatus();
+    assert.equal(b.exported_restorable, false);
+    assert.equal(b.exported_reason, reason);
+    const back = await quiet(memoryAdapter()).importFile(file, { confirmed: true });
+    assert.equal(back.ok, false, `${reason}：真的匯不回去`);
+  }
+});
+
+test('舊版的匯出紀錄沒有 restorable 欄位：當成未知，不取消提醒', async () => {
+  const a = mapOf(sample());
+  const raw = await a.read();
+  // 先正常匯出一次取得指紋，再把紀錄改成舊格式（拿掉 restorable）
+  const s = quiet(a);
+  const env = { document: { body: { appendChild() {} }, createElement: () => ({ click() {}, remove() {} }) }, URL: { createObjectURL() { return 'blob:x'; }, revokeObjectURL() {} } };
+  await s.exportFile(env);
+  assert.equal((await s.backupStatus()).changed_since_export, false);
+  const rec = JSON.parse(a.map.get(EXPORT_KEY));
+  delete rec.restorable;
+  a.map.set(EXPORT_KEY, JSON.stringify(rec));
+  const b = await s.backupStatus();
+  assert.equal(b.exported_restorable, null);
+  assert.equal(b.changed_since_export, true);
+  assert.equal(await a.read(), raw);
 });

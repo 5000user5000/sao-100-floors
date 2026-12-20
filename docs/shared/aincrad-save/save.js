@@ -25,6 +25,11 @@ export const STORAGE_NOTICE = {
   zh: '這個瀏覽器目前無法保存進度（可能是私密瀏覽或儲存空間不足）。可以繼續遊玩，但關閉分頁後進度會消失；需要的話請先匯出備份。',
   en: 'This browser cannot save your progress right now (private browsing or storage full). You can keep playing, but progress is lost when the tab closes; export a backup if you need one.',
 };
+// 舊鍵暫時讀不到時給玩家看的提示（正式主檔本身沒問題，所以不降級、不開臨時存檔）
+export const LEGACY_NOTICE = {
+  zh: '暫時讀不到舊存檔。為了保留原進度，目前沒有建立新存檔。請稍後重試。',
+  en: 'Your older save cannot be read right now. To keep that progress safe, no new save was created. Please try again later.',
+};
 export const EQUIP_SLOTS = ['main_hand', 'off_hand', 'coat_armor', 'boots', 'accessory'];
 export const CRYSTALS = ['healing', 'antidote', 'teleport', 'corridor'];
 
@@ -383,6 +388,8 @@ export function localStorageAdapter(ls = globalThis.localStorage, mainKey = `${D
 // - 只在「確認」正式主檔是空的時匯入一次。load() 會在同一個交易裡把匯入結果寫成主檔；patch() 則和第一次寫入一起寫。
 // - 舊鍵存在但不能匯入（無法解析、版本太新、格式不合）時，load / patch 回報 readonly 或 unusable（source: 'legacy'），
 //   不寫入、不鏡像，舊鍵原文不動；玩家確認後才能用 replace() 重新開始或匯入，舊鍵原文會先存進隔離區。
+// - 沒有傳 legacy 時每次都重新取 globalThis.localStorage；取物件本身就被拒（例如封鎖 cookie）也算讀取例外，下次再試。
+//   明確傳 legacy: null 才表示不用舊鍵。
 // - 舊鍵讀取時丟例外（不是「沒有這個鍵」）時，不當成空的：主檔是空的就回報 unavailable，不建立正式主檔、不鏡像，等讀得到再說。
 // - 之後每次成功寫入只往舊鍵鏡像（LEGACY_MIRROR），絕不回讀。
 //
@@ -409,7 +416,10 @@ function digest(text) {
 export function openSave(options = {}) {
   const { floor, adapter, handle, channel, mirror = LEGACY_MIRROR, fallback = 'memory', onStorageIssue } = options;
   // 讀全域物件可能丟例外（例如沒有同源權限的頁面）：用 safeGet 包起來；明確傳 null 表示不用
-  const legacy = options.legacy !== undefined ? options.legacy : safeGet(() => globalThis.localStorage);
+  // 舊鍵來源：明確傳入（null = 不用舊鍵）；沒傳時每次重新取 globalThis.localStorage，取值丟例外就是「讀取例外」
+  const legacyGiven = options.legacy !== undefined;
+  const legacyStore = () => (legacyGiven ? options.legacy : globalThis.localStorage);
+  const legacy = legacyGiven ? options.legacy : true; // 只用來判斷「有沒有設定舊鍵」
   const storage = options.storage !== undefined ? options.storage : safeGet(() => globalThis.navigator?.storage);
   const indexedDB = options.indexedDB !== undefined ? options.indexedDB : safeGet(() => globalThis.indexedDB);
   const dev = options.dev !== undefined ? options.dev : safeGet(() => devFromURL()) === true;
@@ -475,17 +485,20 @@ export function openSave(options = {}) {
   const readLegacy = () => {
     if (!legacy) return { kind: 'disabled', raw: null };
     try {
-      const raw = legacy.getItem(LEGACY_KEY);
+      const ls = legacyStore();
+      if (ls == null) return { kind: 'disabled', raw: null }; // 這個環境沒有 localStorage
+      const raw = ls.getItem(LEGACY_KEY);
       return raw == null ? { kind: 'missing', raw: null } : { kind: 'found', raw };
     } catch (e) {
       return { kind: 'error', raw: null, reason: errText(e) };
     }
   };
-  const playerId = () => safeGet(() => legacy?.getItem('sao_player_id')) || 'PLAYER';
+  const playerId = () => (legacy && safeGet(() => legacyStore()?.getItem('sao_player_id'))) || 'PLAYER';
   const mirrorOut = (text) => {
     if (!legacy || !mirror || degraded) return;
-    try { legacy.setItem(LEGACY_KEY, text); } catch { /* 鏡像失敗不擋遊戲 */ }
+    try { legacyStore()?.setItem(LEGACY_KEY, text); } catch { /* 鏡像失敗不擋遊戲 */ }
   };
+  const LEGACY_UNREADABLE = () => ({ ok: false, status: 'unavailable', reason: 'legacy-unreadable', source: 'legacy', doc: null, notice: LEGACY_NOTICE });
   const RO = () => ({ ok: false, status: 'readonly', reason: 'storage', notice: STORAGE_NOTICE });
   const UNAVAILABLE = (reason = 'storage') => ({ ok: false, status: 'unavailable', reason, notice: STORAGE_NOTICE });
 
@@ -495,7 +508,7 @@ export function openSave(options = {}) {
     const cur = inspect(raw);
     if (cur.status !== 'empty' || degraded) return cur;
     const lr = readLegacy();
-    if (lr.kind === 'error') return { status: 'unavailable', reason: 'legacy-unreadable', source: 'legacy', doc: null };
+    if (lr.kind === 'error') return LEGACY_UNREADABLE();
     if (lr.kind !== 'found') return cur;
     const leg = inspect(lr.raw);
     if (leg.status !== 'ok') return { status: leg.status, reason: leg.reason, source: 'legacy', doc: leg.status === 'readonly' ? leg.doc : null };
@@ -503,7 +516,7 @@ export function openSave(options = {}) {
     doc.save_meta = { ...(isObj(doc.save_meta) ? doc.save_meta : {}), migrated_from: `localStorage:${LEGACY_KEY}` };
     return { status: 'ok', doc, source: 'legacy' };
   }
-  const view = (r) => ({ status: r.status, reason: r.reason, source: r.source, doc: r.doc == null ? null : clone(r.doc), backend, persistent: !degraded });
+  const view = (r) => ({ status: r.status, reason: r.reason, source: r.source, doc: r.doc == null ? null : clone(r.doc), backend, persistent: !degraded, ...(r.notice ? { notice: r.notice } : {}) });
 
   // patch 回呼：不丟例外，所有資料問題都變成結果物件；store.update 丟出來的一定是儲存問題
   const writeBody = (fn) => (raw) => {
@@ -511,7 +524,7 @@ export function openSave(options = {}) {
     try {
       const base = pick(raw);
       if (base.status === 'unusable' || base.status === 'readonly' || base.status === 'unavailable')
-        return { result: { ok: false, status: base.status, reason: base.reason, source: base.source, ...(base.status === 'unavailable' ? { notice: STORAGE_NOTICE } : {}) } };
+        return { result: { ok: false, status: base.status, reason: base.reason, source: base.source, ...(base.notice ? { notice: base.notice } : {}) } };
       const before = base.doc || createDefault(floor, handle || playerId());
       const doc = clone(before);
       doc.key_items = Array.isArray(doc.key_items) ? doc.key_items : [];
@@ -644,10 +657,10 @@ export function openSave(options = {}) {
           // 隔離副本放在主檔前面（localStorage 後端依這個順序寫，旁鍵失敗時主檔不變）
           const puts = [];
           if (raw != null) puts.push([quarantineKey('quarantine'), raw]);
-          else if (!degraded && legacy && mirror) {
-            // 主檔是空的：舊鍵原文即將被鏡像蓋掉，先保全；讀不到舊鍵就不替換
+          else if (!degraded && legacy) {
+            // 主檔是空的：先保全舊鍵原文（鏡像開著時它即將被蓋掉）。讀不到舊鍵就不替換，關掉鏡像時也一樣
             const lr = readLegacy();
-            if (lr.kind === 'error') return { result: { ok: false, status: 'unavailable', reason: 'legacy-unreadable', source: 'legacy', notice: STORAGE_NOTICE } };
+            if (lr.kind === 'error') { const { doc: _d, ...res } = LEGACY_UNREADABLE(); return { result: res }; }
             if (lr.kind === 'found') puts.push([quarantineKey('quarantine-legacy'), lr.raw]);
           }
           puts.push([SLOT, text]);
@@ -675,9 +688,10 @@ export function openSave(options = {}) {
       const rev = r.doc?.save_meta?.rev ?? 0;
       let exp = null;
       try { exp = last ? JSON.parse(last) : null; } catch { exp = null; }
-      // 只有「能匯回」的那份匯出才算備份；太大不能匯回的匯出不消掉提醒
-      const same = raw != null && isObj(exp) && exp.restorable !== false && (exp.digest ? exp.digest === digest(raw) : false);
-      return { rev, exported_rev: exp?.rev ?? null, exported_at: exp?.at ?? null, exported_restorable: isObj(exp) ? exp.restorable !== false : null, changed_since_export: r.status === 'ok' && !same, persistent: !degraded };
+      // 只有確定「能匯回」的那份匯出才算備份；不能匯回或舊紀錄沒寫的（未知），都不消掉提醒
+      const same = raw != null && isObj(exp) && exp.restorable === true && (exp.digest ? exp.digest === digest(raw) : false);
+      const known = isObj(exp) && typeof exp.restorable === 'boolean';
+      return { rev, exported_rev: exp?.rev ?? null, exported_at: exp?.at ?? null, exported_restorable: known ? exp.restorable : null, exported_reason: known && !exp.restorable ? (exp.reason ?? null) : null, changed_since_export: r.status === 'ok' && !same, persistent: !degraded };
     },
     // 下載 .sao.json 備份；匯入走 importFile
     async exportFile({ filename, document = globalThis.document, URL: U = globalThis.URL, Blob: B = globalThis.Blob } = {}) {
@@ -687,7 +701,12 @@ export function openSave(options = {}) {
       const blob = new B([raw], { type: 'application/json' });
       // 實際檔案大小（位元組），中文一個字是 3 個位元組
       const bytes = Number.isSafeInteger(blob?.size) ? blob.size : utf8Bytes(raw);
-      const restorable = bytes <= MAX_IMPORT_BYTES;
+      // 能不能匯回：用本版 importFile 的規則判斷（大小、格式、版本），不保證別的裝置有足夠空間
+      const check = inspect(raw);
+      const whyNot = bytes > MAX_IMPORT_BYTES ? 'too large'
+        : check.status === 'ok' ? null
+          : check.status === 'readonly' ? 'newer-major' : `unusable:${check.reason}`;
+      const restorable = whyNot == null;
       const url = U.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = name;
@@ -695,9 +714,9 @@ export function openSave(options = {}) {
       setTimeout(() => U.revokeObjectURL(url), 0);
       const rev = inspect(raw).doc?.save_meta?.rev ?? 0;
       // 只記在旁邊的鍵，不改存檔本身
-      if (!readOnly) try { await store.update(() => ({ puts: [[EXPORT_KEY, JSON.stringify({ rev, at: new Date().toISOString(), digest: digest(raw), restorable })]] }), EXPORT_KEY); } catch { /* 記不到也不影響下載 */ }
-      // 超過匯入上限時照樣讓玩家把原文存下來，但明白回報這份不能用 importFile 匯回
-      return { ok: true, filename: name, bytes, restorable, ...(restorable ? {} : { reason: 'too large to import back', limit: MAX_IMPORT_BYTES }), persistent: !degraded };
+      if (!readOnly) try { await store.update(() => ({ puts: [[EXPORT_KEY, JSON.stringify({ rev, at: new Date().toISOString(), digest: digest(raw), restorable, ...(whyNot ? { reason: whyNot } : {}) })]] }), EXPORT_KEY); } catch { /* 記不到也不影響下載 */ }
+      // 不能匯回（太大、壞掉、版本較新）時照樣讓玩家把原文存下來救援，但明白回報原因
+      return { ok: true, filename: name, bytes, restorable, ...(restorable ? {} : { reason: whyNot, limit: MAX_IMPORT_BYTES }), persistent: !degraded };
     },
     // 匯入 .sao.json（<input type=file> 的 File 或 Blob）。先讓玩家確認，舊存檔會留在隔離區
     async importFile(file, { confirmed } = {}) {
