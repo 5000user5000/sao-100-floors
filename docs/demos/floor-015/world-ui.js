@@ -18,6 +18,7 @@ import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, WEATHERS, NPC_DEFS,
   QUEST_CATALOG, TAVERN_RUMORS, getPrice, loadPersistedState, persistState
 } from './world-data.js';
+import { MAP_ROADS, MAP_POIS } from './world-fill.js';
 
 try { initSaoVfx(); } catch {}
 
@@ -130,7 +131,7 @@ const UI_COPY = {
   zh: {
     docTitle: '第 15 層：潮汐鹽峽與懸索渡口（完整 3D 探索世界）| SAO 100 Floors',
     heroTitle: '第 15 層：潮汐鹽峽與懸索渡口',
-    heroDesc: '完整 PBR 貼圖呈現布萊恩港主城、雙擺青銅潮鐘樓、650 公尺可搭乘高空鐵索吊籠、東岸索爾特崖、白殼鹽灘、鋼柱潮穴（6×8m 防鏽鋼柱）、隱藏沉鐵淬火室、海霧鹽沼與沉潮海閘塔。<br>內建 5 位完整 NPC 與 5 條聯動劇本（含 <code>@bruceko</code> 洛緹支線）、5 種野外迷宮怪即時戰鬥、18 公尺動態潮汐物理，直通守層 Boss「斷潮重螯・克萊斯」！',
+    heroDesc: '完整 PBR 貼圖呈現布萊恩港主城、雙擺青銅潮鐘樓、可搭乘高空鐵索吊籠（實走渡口跨度 116m / 探索區約 208m×288m，世界觀設定 650m 峽谷）、東岸索爾特崖聚落、白殼鹽灘、鋼柱潮穴、隱藏沉鐵淬火室、海霧鹽沼與沉潮海閘塔。<br>內建 7 位 NPC（含東岸村民）、5 條聯動劇本（含 <code>@bruceko</code> 洛緹支線與退潮沉鐵採集）、6 座寶箱與故事小景、18m 動態潮汐事件，直通守層 Boss「斷潮重螯・克萊斯」！',
     enterWorld: 'LINK START · 進入第 15 層世界',
     enterOrbit: '全層俯瞰視角（觀潮模擬）',
     enterBoss: '直赴克萊斯 Boss 決戰廳',
@@ -153,7 +154,7 @@ const UI_COPY = {
   en: {
     docTitle: 'Floor 015: Tidal Salt-Fjord & Cable Crossings (Full 3D World) | SAO 100 Floors',
     heroTitle: 'Floor 015: Tidal Salt-Fjord & Cable Crossings',
-    heroDesc: 'Full PBR-textured Aincrad Act II open world: Brinehold (+32m), Twin-Pendulum Bronze Bell Tower, rideable 650m Triple Cableway, Saltledge (+28m), White Crustflat, Rivet-Pillar Hollow (6×8m steel columns), hidden Submerged Quench-Vault, Brine-Mist Fen, and Sunken Sluice Labyrinth.<br>Includes all 5 NPCs & 5 branching quests (featuring <code>@bruceko</code>’s Lotti), 5 real-time monster species, 18m dynamic tide physics, and direct entry to Boss <strong>Crassus the Tide-Breaker</strong>!',
+    heroDesc: 'Full PBR-textured Aincrad Act II open world (playable crossing 116m / ~208m×288m zone; canon lore 650m gorge / Ø8.6km floor): Brinehold (+32m), Twin-Pendulum Bell Tower, rideable Triple Cableway, Saltledge village facilities (+28m), White Crustflat, Rivet-Pillar Hollow, hidden Quench-Vault, Brine-Mist Fen, and Sunken Sluice Labyrinth.<br>Includes 7 NPCs (incl. East villagers), 5 quests (<code>@bruceko</code>’s Lotti & low-tide sunken iron), 6 loot chests & story vignettes, 18m dynamic tide events, and direct entry to Boss <strong>Crassus the Tide-Breaker</strong>!',
     enterWorld: 'LINK START · Enter Floor 015 World',
     enterOrbit: 'Full-Floor Orbit Overview (Tide Sim)',
     enterBoss: 'Jump to Crassus Boss Chamber',
@@ -233,18 +234,74 @@ function makeRadarBase(flooded) {
   const c = document.createElement('canvas');
   c.width = 152; c.height = 152;
   const ctx = c.getContext('2d');
-  const cx = 76, cy = 76;
-  ctx.fillStyle = '#182434';
-  ctx.beginPath(); ctx.arc(cx, cy, 72, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = flooded ? 'rgba(20, 118, 168, 0.85)' : 'rgba(220, 214, 200, 0.34)';
-  ctx.fillRect(cx - 17, 6, 34, 140);
-  ctx.fillStyle = 'rgba(38, 110, 98, 0.55)';
-  ctx.beginPath(); ctx.arc(cx - 34, cy + 38, 18, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#7dd3fc';
+  const cx = 76, cy = 76, scale = 0.36;
+  const rx = (x) => cx + x * scale;
+  const ry = (z) => cy + z * scale;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, 72, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = '#152230';
+  ctx.fillRect(0, 0, 152, 152);
+  // West & East cliff plateaus
+  ctx.fillStyle = '#25394d';
+  ctx.fillRect(0, 0, rx(-45), 152);
+  ctx.fillRect(rx(45), 0, 152 - rx(45), 152);
+  // Central Salt Fjord (changes with live waterY)
+  ctx.fillStyle = flooded ? 'rgba(20, 118, 168, 0.88)' : 'rgba(210, 204, 188, 0.36)';
+  ctx.fillRect(rx(-45), 0, rx(45) - rx(-45), 152);
+  // Brine-Mist Fen
+  ctx.fillStyle = 'rgba(38, 118, 102, 0.52)';
+  ctx.beginPath(); ctx.arc(rx(-96), ry(102), 18, 0, Math.PI * 2); ctx.fill();
+  // All walkable roads, ramps & boardwalks
+  ctx.strokeStyle = 'rgba(226, 200, 148, 0.72)';
   ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.moveTo(cx - 20, cy); ctx.lineTo(cx + 20, cy); ctx.stroke();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const poly of MAP_ROADS) {
+    ctx.beginPath();
+    poly.forEach(([px, pz], idx) => {
+      if (idx === 0) ctx.moveTo(rx(px), ry(pz));
+      else ctx.lineTo(rx(px), ry(pz));
+    });
+    ctx.stroke();
+  }
+  // Cableway highlight span
+  ctx.strokeStyle = '#7dd3fc';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath(); ctx.moveTo(rx(-58), ry(0)); ctx.lineTo(rx(58), ry(0)); ctx.stroke();
+  // Gathering nodes (faint cyan dots)
+  ctx.fillStyle = 'rgba(125, 211, 252, 0.72)';
+  for (const nd of MAP_POIS.nodes) {
+    if (nd.lowTideOnly && flooded) continue;
+    ctx.beginPath(); ctx.arc(rx(nd.x), ry(nd.z), 1.5, 0, Math.PI * 2); ctx.fill();
+  }
+  // Story vignettes (lavender dots)
+  ctx.fillStyle = '#c4b5fd';
+  for (const st of MAP_POIS.stories) {
+    ctx.beginPath(); ctx.arc(rx(st.x), ry(st.z), 1.9, 0, Math.PI * 2); ctx.fill();
+  }
+  // Shelter shrines (amber diamonds)
+  ctx.fillStyle = '#fbbf24';
+  for (const sh of MAP_POIS.shrines) {
+    const sx = rx(sh.x), sy = ry(sh.z);
+    ctx.beginPath(); ctx.moveTo(sx, sy - 2.8); ctx.lineTo(sx + 2.6, sy); ctx.lineTo(sx, sy + 2.8); ctx.lineTo(sx - 2.6, sy); ctx.closePath(); ctx.fill();
+  }
+  // Loot chests (gold squares)
+  ctx.fillStyle = '#fde047';
+  for (const ch of MAP_POIS.chests) {
+    ctx.fillRect(rx(ch.x) - 1.8, ry(ch.z) - 1.8, 3.6, 3.6);
+  }
+  // Village facilities (mint dots)
+  ctx.fillStyle = '#5eead4';
+  for (const fc of MAP_POIS.facilities) {
+    ctx.fillRect(rx(fc.x) - 1.5, ry(fc.z) - 1.5, 3, 3);
+  }
+  // Boss gate beacon
   ctx.fillStyle = '#f43f5e';
-  ctx.beginPath(); ctx.arc(cx, cy - 60, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(rx(0), ry(-152), 4.0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(214, 168, 90, 0.55)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(cx, cy, 72, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = '#d6a85a';
   ctx.font = 'bold 10px Consolas, monospace';
   ctx.textAlign = 'center';
@@ -703,44 +760,78 @@ function renderJournal() {
 function fjordMapSvg() {
   const pos = engine.playerPos;
   const flooded = engine.waterY > 2.2;
-  // Map world X (-130..105) -> SVG X (24..376), world Z (-168..120) -> SVG Y (16..118)
-  const mapX = (x) => 24 + Math.max(0, Math.min(1, (x + 130) / 235)) * 352;
-  const mapY = (z) => 16 + Math.max(0, Math.min(1, (z + 168) / 288)) * 102;
+  // Map world X (-130..108) -> SVG X (20..380), world Z (-168..126) -> SVG Y (14..122)
+  const mapX = (x) => 20 + Math.max(0, Math.min(1, (x + 130) / 238)) * 360;
+  const mapY = (z) => 14 + Math.max(0, Math.min(1, (z + 168) / 294)) * 108;
   const px = mapX(pos.x);
   const py = mapY(pos.z);
 
+  const roadPaths = MAP_ROADS.map((poly) =>
+    `<polyline points="${poly.map(([x, z]) => `${mapX(x).toFixed(1)},${mapY(z).toFixed(1)}`).join(' ')}" fill="none" stroke="#e2c894" stroke-opacity=".68" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`
+  ).join('');
+  const nodeDots = MAP_POIS.nodes.filter((n) => !(n.lowTideOnly && flooded)).map((n) =>
+    `<circle cx="${mapX(n.x).toFixed(1)}" cy="${mapY(n.z).toFixed(1)}" r="2" fill="${n.lowTideOnly ? '#fb923c' : '#7dd3fc'}" opacity=".88"/>`
+  ).join('');
+  const chestIcons = MAP_POIS.chests.map((ch) => {
+    const done = engine.state?.openedChests?.[ch.id];
+    return `<rect x="${(mapX(ch.x) - 2.6).toFixed(1)}" y="${(mapY(ch.z) - 2.6).toFixed(1)}" width="5.2" height="5.2" fill="${done ? '#64748b' : '#fde047'}" stroke="#1e293b" stroke-width=".7"/>`;
+  }).join('');
+  const storyDots = MAP_POIS.stories.map((st) =>
+    `<circle cx="${mapX(st.x).toFixed(1)}" cy="${mapY(st.z).toFixed(1)}" r="2.7" fill="#c4b5fd" stroke="#1e1b4b" stroke-width=".7"/>`
+  ).join('');
+  const shrineMarks = MAP_POIS.shrines.map((sh) => {
+    const sx = mapX(sh.x), sy = mapY(sh.z);
+    return `<path d="M${sx.toFixed(1)} ${(sy - 4).toFixed(1)} ${(sx + 3.6).toFixed(1)} ${sy.toFixed(1)} ${sx.toFixed(1)} ${(sy + 4).toFixed(1)} ${(sx - 3.6).toFixed(1)} ${sy.toFixed(1)}Z" fill="#fbbf24" stroke="#451a03" stroke-width=".8"/>`;
+  }).join('');
+  const facMarks = MAP_POIS.facilities.map((fc) =>
+    `<circle cx="${mapX(fc.x).toFixed(1)}" cy="${mapY(fc.z).toFixed(1)}" r="2.3" fill="#5eead4" opacity=".9"/>`
+  ).join('');
+
   const pins = [
-    ['labyrinth', '海閘塔', '#fb7185'],
-    ['anchorpost', '錨石站', '#fde68a'],
-    ['plaza', '布萊恩港', '#7ceeff'],
-    ['saltledge', '索爾特崖', '#34e0a1'],
-    ['rivet_hollow', '鋼柱潮穴', '#93c5fd'],
-    ['fen', '鹽沼', '#5eead4']
+    ['labyrinth', '海閘塔', '#fb7185', 0, -9],
+    ['anchorpost', '錨石站', '#fde68a', 0, -9],
+    ['plaza', '布萊恩港', '#7ceeff', -12, 14],
+    ['saltledge', '索爾特崖', '#34e0a1', 6, 14],
+    ['rivet_hollow', '鋼柱潮穴', '#93c5fd', 0, 14],
+    ['fen', '鹽沼', '#5eead4', -14, 13]
   ];
 
-  return `<svg class="fjord-chart" viewBox="0 0 400 134" role="img" aria-label="第 15 層潮汐鹽峽地勢圖，金色菱形為目前位置">
-    <rect x="0" y="0" width="400" height="134" fill="#1b3146"/>
+  return `<svg class="fjord-chart" viewBox="0 0 400 154" role="img" aria-label="第 15 層潮汐鹽峽地勢圖，含道路與所有 POI">
+    <rect x="0" y="0" width="400" height="136" fill="#172a3d"/>
     <!-- West & East cliffs -->
-    <path d="M0 0 H152 Q165 55 150 134 H0 Z" fill="#2c4358" opacity=".88"/>
-    <path d="M400 0 H248 Q236 58 254 134 H400 Z" fill="#2b4555" opacity=".88"/>
+    <path d="M0 0 H152 Q165 55 150 136 H0 Z" fill="#294055" opacity=".92"/>
+    <path d="M400 0 H248 Q236 58 254 136 H400 Z" fill="#284252" opacity=".92"/>
+    <!-- Saltledge Plateau Highlight -->
+    <rect x="${mapX(55).toFixed(1)}" y="${mapY(-24).toFixed(1)}" width="${(mapX(95) - mapX(55)).toFixed(1)}" height="${(mapY(26) - mapY(-24)).toFixed(1)}" rx="4" fill="#355564" opacity=".65"/>
     <!-- Central Salt Fjord (shifts color with live waterY!) -->
-    <path d="M152 0 H248 Q236 58 254 134 H150 Q165 55 152 0 Z" fill="${flooded ? '#1b78a8' : '#b7b5a6'}" opacity="${flooded ? '.82' : '.34'}"/>
+    <path d="M152 0 H248 Q236 58 254 136 H150 Q165 55 152 0 Z" fill="${flooded ? '#1b78a8' : '#c0bbb0'}" opacity="${flooded ? '.82' : '.38'}"/>
     <!-- Brine-Mist Fen -->
-    <ellipse cx="${mapX(-96).toFixed(1)}" cy="${mapY(102).toFixed(1)}" rx="30" ry="15" fill="#2c7a72" opacity=".48"/>
-    <!-- 650m Triple Cableway Span -->
-    <line x1="${mapX(-58).toFixed(1)}" y1="${mapY(0).toFixed(1)}" x2="${mapX(68).toFixed(1)}" y2="${mapY(2).toFixed(1)}" stroke="#f8d288" stroke-width="1.6" stroke-dasharray="4 3"/>
-    ${pins.map(([id, label, col]) => {
+    <ellipse cx="${mapX(-96).toFixed(1)}" cy="${mapY(102).toFixed(1)}" rx="30" ry="15" fill="#2c7a72" opacity=".52"/>
+    <!-- Walkable roads, boardwalk, switchbacks & causeway -->
+    ${roadPaths}
+    <!-- 116m playable Triple Cableway Span (canon 650m lore) -->
+    <line x1="${mapX(-58).toFixed(1)}" y1="${mapY(0).toFixed(1)}" x2="${mapX(58).toFixed(1)}" y2="${mapY(0).toFixed(1)}" stroke="#7dd3fc" stroke-width="2" stroke-dasharray="4 3"/>
+    <!-- POIs -->
+    ${nodeDots}
+    ${storyDots}
+    ${facMarks}
+    ${shrineMarks}
+    ${chestIcons}
+    ${pins.map(([id, label, col, dx, dy]) => {
       const lm = LANDMARKS[id];
       const cx = mapX(lm.x), cy = mapY(lm.z);
-      return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="${col}" stroke="#fff" stroke-width="1.1"/>
-        <text x="${cx.toFixed(1)}" y="${(cy + 13).toFixed(1)}" text-anchor="middle">${label}</text>`;
+      return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.8" fill="${col}" stroke="#fff" stroke-width="1"/>
+        <text x="${(cx + dx).toFixed(1)}" y="${(cy + dy).toFixed(1)}" text-anchor="middle" style="font-size:8.5px;font-weight:700;fill:#f8fafc;paint-order:stroke;stroke:#0f1b28;stroke-width:2.6px;stroke-linejoin:round">${label}</text>`;
     }).join('')}
     <!-- Live Player Diamond -->
     <g transform="translate(${px.toFixed(1)} ${py.toFixed(1)})">
-      <path d="M0-9 7 0 0 9-7 0Z" fill="#ffb536" stroke="#fff6d6" stroke-width="1.5"/>
-      <circle r="2.2" fill="#5e3e15"/>
+      <path d="M0-8 6.5 0 0 8-6.5 0Z" fill="#ffb536" stroke="#fff6d6" stroke-width="1.4"/>
+      <circle r="2" fill="#5e3e15"/>
     </g>
-    <text x="386" y="16" text-anchor="end" class="chart-compass">N ▲</text>
+    <text x="388" y="14" text-anchor="end" class="chart-compass">N ▲</text>
+    <!-- Legend bar -->
+    <rect x="0" y="136" width="400" height="18" fill="#0f1b28"/>
+    <text x="10" y="148" style="font-size:8px;fill:#cbd5e1">◆ 石龕　■ 寶箱　● 採集(橘=沉鐵)　● 故事小景　● 村莊設施　─ 道路/棧道　實走寬 208m</text>
   </svg>`;
 }
 
@@ -809,7 +900,7 @@ function renderTools() {
     ).join('')}</div>
     ${caption('快捷工具')}
     ${exploring() ? row('toggle-pov', engine.camMode === 'first' ? '切換為第三人稱冒險視角 (3P)' : '切換為第一人稱沉浸視角 (1P)', '快捷鍵 C · 第一／第三人稱即時切換', 'npc') : ''}
-    ${exploring() ? row('toggle-cam', engine.camMode === 'orbit' ? '返回冒險視角' : '切換全圖俯瞰軌道視角', '快捷鍵 V · 可高空環視 8.6 km 峽灣', 'eye') : ''}
+    ${exploring() ? row('toggle-cam', engine.camMode === 'orbit' ? '返回冒險視角' : '切換全圖俯瞰軌道視角', '快捷鍵 V · 俯瞰實走區 208m×288m（全層設定 Ø8.6 km）', 'eye') : ''}
     ${row('sky-realtime', '同步全塔即時塔鐘 (JST)', 'S04 共用天空 · 對齊真實日月星表與日月蝕', 'globe')}
     ${row('sky-nv-toggle', '切換天空夜視（浦金野效應）', 'S04 顯示舒適度設定', 'eye')}
     ${row('edit-hud', '調整觸控按鍵配置', '拖曳、縮放與透明度（跨層共用版面）', 'settings')}
@@ -924,7 +1015,7 @@ function renderNpc() {
         }, true);
       }
     }
-    addAct('從西站搭乘高空懸索吊籠前往東岸', st.freeCablePass ? '持有免費通行牌' : '單程 15 Col · 橫跨 650m 峽灣', () => {
+    addAct('從西站搭乘高空懸索吊籠前往東岸', st.freeCablePass ? '持有免費通行牌' : '單程 15 Col · 實走跨度 116m（全層設定 650m）', () => {
       closeWindow();
       engine.activeInteractable = engine.interactables.find((i) => i.id === 'cable_w');
       engine.triggerInteract();

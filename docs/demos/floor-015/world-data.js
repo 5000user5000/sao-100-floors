@@ -484,14 +484,14 @@ export const QUEST_CATALOG = {
   quench_seal: {
     id: 'quench_seal',
     type: '隱藏事件',
-    title: '退潮底谷的鍛造鐵印',
-    en: "The Forgemaster's Seal in the Low-Tide Vault",
+    title: '沉鐵淬火（退潮底谷的鍛造鐵印）',
+    en: "Sunken Iron Temper & The Forgemaster's Seal",
     giver: '防鏽鐵匠・克勞斯',
-    summary: '串聯 F014→F033《無名鍛造大師》長線！趁最低潮（水位 < 1.2m）潛入鋼柱潮穴西側「沉鐵淬火室」，選擇正面擊破巨螯蝦取礦，或敲碎入口鹽殼聲東擊西無傷拓印完整石碑銘文！',
+    summary: '串聯 F014→F033《無名鍛造大師》長線！退潮期間於白殼鹽灘收集 3 塊「潮蝕沉鐵」，並可潛入鋼柱潮穴西側「沉鐵淬火室」拓印石碑銘文，解鎖 24h 鹽浴回火！',
     objectives: [
-      '於最低潮（水位 < 1.2m）進入鋼柱潮穴西側裂縫「沉鐵淬火室」',
-      '選擇「敲碎入口鹽殼聲東擊西拓印（保全 F033 完整線索）」或「正面擊殺洞內巨螯蝦取礦」',
-      '將拓印回報給克勞斯，解鎖 24 小時鹽浴回火防鏽加工'
+      '於退潮狀態（水位 ≤ 1.65m）在白殼鹽灘採集 3 塊「潮蝕沉鐵」',
+      '於最低潮（水位 < 1.2m）進入鋼柱潮穴西側裂縫「沉鐵淬火室」拓印石碑或擊殺巨螯蝦',
+      '回報鹽崖鍛造街鐵匠克勞斯，解鎖 24 小時鹽浴回火防鏽加工'
     ]
   },
   tide_niche_keeper: {
@@ -543,7 +543,7 @@ export function createDefaultState() {
       before_the_bell: { status: 'active', step: 0, winches: [false, false, false], valvePulled: false },
       bell_listener:   { status: 'available', pipes: [false, false, false], ladderRepaired: false },
       salt_convoy:     { status: 'available', choice: null, canyonKills: 0 },
-      quench_seal:     { status: 'available', choice: null, stealthLured: false, rubbed: false },
+      quench_seal:     { status: 'available', choice: null, stealthLured: false, rubbed: false, sunkenIron: 0 },
       tide_niche_keeper: {
         status: 'available',
         southInspected: false,
@@ -552,7 +552,9 @@ export function createDefaultState() {
         priority: null         // 'north' | 'south'
       }
     },
-    world_flags: { ...DEFAULT_WORLD_FLAGS }
+    world_flags: { ...DEFAULT_WORLD_FLAGS },
+    openedChests: {},
+    tideEvents: { lowGatherCount: 0, lowGatherClaimed: false, surgeRefugeClaimed: false }
   };
 }
 
@@ -626,6 +628,8 @@ export function loadPersistedState() {
           if (w.quests[k]) Object.assign(st.quests[k], w.quests[k]);
         }
       }
+      if (w.openedChests && typeof w.openedChests === 'object') st.openedChests = { ...w.openedChests };
+      if (w.tideEvents && typeof w.tideEvents === 'object') Object.assign(st.tideEvents, w.tideEvents);
     }
     // Authoritative cross-floor sync from save.player (falls back to floor015_world or defaults when absent)
     const sharedPlayer = (save.player && typeof save.player === 'object') ? save.player : null;
@@ -794,7 +798,9 @@ export function persistState(st) {
       items: st.items,
       materials: st.materials,
       quests: st.quests,
-      lifeSkills: st.lifeSkills || null
+      lifeSkills: st.lifeSkills || null,
+      openedChests: st.openedChests || {},
+      tideEvents: st.tideEvents || null
     };
     writeProgress(save);
   } catch {}

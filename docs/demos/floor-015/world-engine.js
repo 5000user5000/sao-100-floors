@@ -35,6 +35,7 @@ import {
   createFloor15Materials, createFloor15HeightTexture, getFloor15Height, getFloor15WalkableHeight, getFloor15Surface,
   buildFloor15Terrain, buildWorldArchitecture, buildNpcRig, buildMonsterRig, makeFloatingLabel, loadFloor15Model
 } from './world-assets.js';
+import { buildFloor15MapFill } from './world-fill.js';
 
 const PBR_BASE = new URL('../floor-001/textures/pbr/', import.meta.url).href;
 
@@ -294,7 +295,7 @@ export class Floor015WorldEngine {
     // Camera Mode: 'third' (playable 3rd-person RPG) | 'first' (1st-person immersive walkthrough) | 'orbit' (full-floor overview)
     this.camMode = 'third';
     this.playCamMode = 'third';
-    this.camYaw = Math.PI * 0.48;
+    this.camYaw = -Math.PI * 0.50; // Face EAST across Brinehold plaza toward Cableway & Salt Fjord
     this.camPitch = 0.28;
     this.camDist = 9.5;
     this.dragging = false;
@@ -1367,25 +1368,38 @@ export class Floor015WorldEngine {
       { id: 'boss_portal', type: 'boss_portal', x: 0, y: 8.5, z: -178, radius: 6.5, label: '[E] 推開海閘巨門 · 迎戰守層 Boss「斷潮重螯・克萊斯」⚔' }
     );
 
-    // 3. SPAWN ALL 5 CANONICAL FLOOR 015 MONSTER SPECIES!
+    // Spawn Map Fill Pack (props every 15-20m, road curbs, tidal gauges, gathering nodes, chests, ruins, village facilities & patrols)
+    this.mapFill = buildFloor15MapFill(this.scene, this.mats, {
+      getFloor15Height,
+      getFloor15WalkableHeight,
+      addCircleCollider: (x, z, r, minY, maxY) => this.colliders.push({ type: 'circle', x, z, r, minY, maxY }),
+      onAsyncUpdate: () => { this._shadowDirty = true; this.menuDirty = true; }
+    });
+    if (this.mapFill?.extraInteractables?.length) {
+      this.interactables.push(...this.mapFill.extraInteractables);
+    }
+
+    // 3. SPAWN ALL 5 CANONICAL FLOOR 015 MONSTER SPECIES (18 total incl. low-tide patrols!)
     const spawns = [
       // White Crustflat: Brine-Crust Hermits (Lv.26)
-      { type: 'brine_hermit', x: -16, z: -14 },
-      { type: 'brine_hermit', x: 14,  z: -28 },
-      { type: 'brine_hermit', x: -24, z: 10, nicheCentral: true },
-      { type: 'brine_hermit', x: -32, z: 4,  nicheCentral: true },
-      { type: 'brine_hermit', x: 18,  z: 22 },
+      { type: 'brine_hermit', x: -16, z: -14, patrol: [[-22, -10], [-10, -24], [-18, -36]] },
+      { type: 'brine_hermit', x: 14,  z: -28, patrol: [[10, -22], [22, -32], [14, -42]] },
+      { type: 'brine_hermit', x: -24, z: 10, nicheCentral: true, patrol: [[-26, 6], [-18, 12], [-28, 16]] },
+      { type: 'brine_hermit', x: -32, z: 4,  nicheCentral: true, patrol: [[-34, 0], [-26, 4], [-32, 10]] },
+      { type: 'brine_hermit', x: 18,  z: 22, patrol: [[12, 18], [24, 24], [18, 34]] },
+      { type: 'brine_hermit', x: 6,   z: -62, patrol: [[-4, -56], [12, -62], [8, -76]] },
+      { type: 'brine_hermit', x: -18, z: -88, patrol: [[-24, -80], [-10, -90], [-18, -102]] },
       // Southwest Brine-Mist Fen: Reef-Mist Monitors (Lv.27)
-      { type: 'reef_monitor', x: -84,  z: 92 },
-      { type: 'reef_monitor', x: -108, z: 112 },
-      { type: 'reef_monitor', x: -78,  z: 124 },
+      { type: 'reef_monitor', x: -84,  z: 92, patrol: [[-88, 86], [-78, 94], [-86, 104]] },
+      { type: 'reef_monitor', x: -108, z: 112, patrol: [[-112, 106], [-102, 114], [-110, 120]] },
+      { type: 'reef_monitor', x: -78,  z: 124, patrol: [[-84, 120], [-72, 124], [-78, 130]] },
       // East Cliffline Walk: Cable-Ospreys (Lv.28)
-      { type: 'cable_osprey', x: 72, z: -50 },
-      { type: 'cable_osprey', x: 74, z: -78 },
-      { type: 'cable_osprey', x: 68, z: -104 },
+      { type: 'cable_osprey', x: 72, z: -50, patrol: [[68, -44], [82, -52], [72, -62]] },
+      { type: 'cable_osprey', x: 74, z: -78, patrol: [[68, -72], [84, -78], [74, -88]] },
+      { type: 'cable_osprey', x: 68, z: -104, patrol: [[64, -96], [76, -104], [66, -112]] },
       // Rivet-Pillar Hollow & Quench-Vault: Tide-Hollow Lobsters (Lv.29)
-      { type: 'hollow_lobster', x: -8,  z: 58 },
-      { type: 'hollow_lobster', x: 12,  z: 50 },
+      { type: 'hollow_lobster', x: -8,  z: 58, patrol: [[-14, 54], [-4, 62], [-10, 68]] },
+      { type: 'hollow_lobster', x: 12,  z: 50, patrol: [[8, 46], [18, 52], [12, 60]] },
       { type: 'hollow_lobster', x: -47, z: 56, vaultGuard: true },
       // Sunken Sluice Labyrinth: Sluice Armored Guards (Lv.30 Elite)
       { type: 'sluice_guard', x: -5, z: -165, labyrinthGuard: true },
@@ -1397,7 +1411,7 @@ export class Floor015WorldEngine {
     [
       { txt: '索橋鎮・布萊恩港', sub: 'BRINEHOLD +32m', x: -94, y: 58, z: 6, col: '#fde68a' },
       { txt: '雙擺青銅潮鐘樓', sub: 'E2 TIDE BELL', x: -78, y: 61, z: 26, col: '#fbbf24' },
-      { txt: '650m 主懸索渡口', sub: 'TRIPLE CABLEWAY', x: 0, y: 45, z: 0, col: '#7dd3fc' },
+      { txt: '主懸索渡口（實走 116m）', sub: 'TRIPLE CABLEWAY', x: 0, y: 45, z: 0, col: '#7dd3fc' },
       { txt: '東岸採鹽村・索爾特崖', sub: 'SALTLEDGE +28m', x: 74, y: 44, z: 4, col: '#7dd3fc' },
       { txt: '白殼鹽灘', sub: 'CRUSTFLAT 0m', x: 0, y: 12, z: -16, col: '#e2e8f0' },
       { txt: '鋼柱潮穴 (6×8m 鋼柱)', sub: '68Hz -> 132Hz', x: 0, y: 39, z: 54, col: '#f87171' },
@@ -1441,7 +1455,10 @@ export class Floor015WorldEngine {
       distractedPos: null,
       nicheCentral: !!sp.nicheCentral,
       vaultGuard: !!sp.vaultGuard,
-      labyrinthGuard: !!sp.labyrinthGuard
+      labyrinthGuard: !!sp.labyrinthGuard,
+      patrolPts: sp.patrol || null,
+      patrolIdx: 0,
+      alertTimer: 0
     });
   }
 
@@ -2475,7 +2492,7 @@ export class Floor015WorldEngine {
         speed
       };
       this.audio.playCableWinch(this.state.world_flags.flag_f015_cableway_reinforced);
-      this.cb.onToast?.(`🚠 搭乘高空懸索吊籠橫渡 650 公尺潮汐鹽峽${fare === 0 ? '（瑪爾塔終身免票！）' : '（支付 15 Col）'}`, 'info');
+      this.cb.onToast?.(`🚠 搭乘高空懸索吊籠橫渡潮汐鹽峽（實走 116m / 全層設定 650m）${fare === 0 ? '（瑪爾塔終身免票！）' : '（支付 15 Col）'}`, 'info');
       persistState(this.state);
       this._emitHud();
       return;
@@ -2654,6 +2671,149 @@ export class Floor015WorldEngine {
       // Save full Floor 015 progress & gear so boss.html loads it seamlessly!
       persistState(this.state);
       this.cb.onEnterBoss?.();
+      return;
+    }
+    if (it.type === 'fill_node') {
+      const nd = it.nodeDef;
+      if (nd.lowTideOnly && this.waterY > 1.65) {
+        this.cb.onToast?.('🌊 退潮水位降至 1.65m 以下後，「潮蝕沉鐵」才會露出！', 'warn');
+        return;
+      }
+      if (it.cooldown > 0) {
+        this.cb.onToast?.(`「${nd.label}」剛採集完，尚需冷卻 ${Math.ceil(it.cooldown)} 秒。`, 'info');
+        return;
+      }
+      it.cooldown = 32;
+      const nv = this.mapFill?.nodeVisuals?.get(nd.id);
+      if (nv) nv.holder.scale.setScalar(0.55);
+      this.playerAvatar?.playAction?.('KneelInspect', { fadeIn: 0.1 });
+      this.audio.playHit(nd.kind === 'sunken_iron' || nd.kind === 'iron_ore');
+      if (nd.kind === 'sunken_iron') {
+        this.state.materials.weathered_steel_ore = (this.state.materials.weathered_steel_ore || 0) + 1;
+        const q = this.state.quests.quench_seal;
+        if (q.status === 'available') q.status = 'active';
+        q.sunkenIron = Math.min(3, (q.sunkenIron || 0) + 1);
+        this.cb.onToast?.(`⚒️ 退潮採得「潮蝕沉鐵」×1！（沉鐵淬火進度 ${q.sunkenIron}/3${q.sunkenIron >= 3 ? ' — 可回報西岸鐵匠克勞斯！' : ''}）`, 'good');
+      } else if (nd.kind === 'iron_ore') {
+        this.state.materials.weathered_steel_ore = (this.state.materials.weathered_steel_ore || 0) + 1;
+        this.cb.onToast?.(`⛏️ 採集「${nd.label}」成功！獲得風蝕精鋼碎塊 ×1`, 'good');
+      } else if (nd.kind === 'herb') {
+        this.state.hp = Math.min(this.state.hpMax, this.state.hp + 120);
+        this.state.items['item-f015-smoked-fjord-fillet'] = (this.state.items['item-f015-smoked-fjord-fillet'] || 0) + 1;
+        this.cb.onToast?.(`🌿 採集「${nd.label}」！回復 120 HP 並製成驅寒魚排補給 ×1`, 'good');
+      } else {
+        this.state.materials.salt_shell_shard = (this.state.materials.salt_shell_shard || 0) + 1;
+        this.state.col += 65;
+        this.cb.onToast?.(`💎 採集「${nd.label}」成功！結晶鹽甲片 ×1 ＋ 65 Col`, 'good');
+      }
+      // Playable Tide Event 1: Low-tide Harvest Sprint!
+      if (this.tidePhase.id === 'low_tide') {
+        this.state.tideEvents = this.state.tideEvents || { lowGatherCount: 0, lowGatherClaimed: false, surgeRefugeClaimed: false };
+        this.state.tideEvents.lowGatherCount = (this.state.tideEvents.lowGatherCount || 0) + 1;
+        if (!this.state.tideEvents.lowGatherClaimed && this.state.tideEvents.lowGatherCount >= 2) {
+          this.state.tideEvents.lowGatherClaimed = true;
+          this.state.col += 450;
+          this.state.exp += 120;
+          this.audio.playQuestComplete();
+          this.cb.onToast?.('🌊【退潮搶採事件達成！】趁低潮窗口連採 2 處資源，獎勵 +450 Col / +120 EXP！', 'skill');
+        }
+      }
+      persistState(this.state);
+      this._emitHud();
+      return;
+    }
+    if (it.type === 'loot_chest') {
+      const ch = it.chestDef;
+      this.state.openedChests = this.state.openedChests || {};
+      if (this.state.openedChests[ch.id]) {
+        this.cb.onToast?.(`寶箱「${ch.name}」已經開啟過了。`, 'info');
+        return;
+      }
+      this.state.openedChests[ch.id] = true;
+      this.state.col += ch.col;
+      if (ch.mat) this.state.materials[ch.mat] = (this.state.materials[ch.mat] || 0) + (ch.matQty || 1);
+      if (ch.item) this.state.items[ch.item] = (this.state.items[ch.item] || 0) + (ch.itemQty || 1);
+      this.audio.playQuestComplete();
+      this.cb.onToast?.(`🎁 開啟「${ch.name}」！獲得 ${ch.col} Col、${MATERIALS[ch.mat]?.name || '素材'} ×${ch.matQty || 1} 與補給品！`, 'good');
+      persistState(this.state);
+      this._emitHud();
+      return;
+    }
+    if (it.type === 'story') {
+      this.cb.onZoneBanner?.(it.title || '環境調查', it.text || '');
+      this.cb.onToast?.(`📖 ${it.title}：${it.text}`, 'info');
+      return;
+    }
+    if (it.type === 'tide_gauge') {
+      const surgeSoon = this.tidePhase.id === 'rising_surge' || (this.tidePhase.id === 'low_tide' && (4.0 - this.tideHours) * 60 <= 25);
+      this.audio.playTuningFork(surgeSoon ? 132 : 68, true);
+      if (surgeSoon && !this.state.tideEvents?.surgeRefugeClaimed) {
+        this.state.tideEvents = this.state.tideEvents || { lowGatherCount: 0, lowGatherClaimed: false, surgeRefugeClaimed: false };
+        this.state.tideEvents.surgeRefugeClaimed = true;
+        this.state.col += 600;
+        this.state.exp += 180;
+        this.cb.onToast?.('🔔【潮鐘校準事件達成！】即時回報急漲刻度，獎勵 +600 Col / +180 EXP！', 'skill');
+        persistState(this.state);
+        this._emitHud();
+      } else {
+        this.cb.onToast?.(`📏 潮位刻度柱讀數：水位 ${this.waterY.toFixed(1)}m / 18m · 鋼柱共鳴 ${Math.round(this.pillarHz)} Hz（${this.tidePhase.zh}）`, 'info');
+      }
+      return;
+    }
+    if (it.type === 'shrine_refuge') {
+      this.state.hp = Math.min(this.state.hpMax, this.state.hp + 150);
+      const urgent = this.tidePhase.id === 'rising_surge' || this.tidePhase.id === 'high_tide' || (this.tidePhase.id === 'low_tide' && (4.0 - this.tideHours) * 60 <= 25);
+      if (urgent && !this.state.tideEvents?.surgeRefugeClaimed) {
+        this.state.tideEvents = this.state.tideEvents || { lowGatherCount: 0, lowGatherClaimed: false, surgeRefugeClaimed: false };
+        this.state.tideEvents.surgeRefugeClaimed = true;
+        this.state.col += 600;
+        this.state.exp += 180;
+        this.audio.playQuestComplete();
+        this.cb.onToast?.(`⛩️【怒潮避險事件達成！】成功抵達「${it.shrineDef.label}」，獎勵 +600 Col / +180 EXP 並回復 150 HP！`, 'skill');
+      } else {
+        this.cb.onToast?.(`⛩️ 已於「${it.shrineDef.label}」整息片刻（HP +150，高於滿潮 +18m 安全圈）。`, 'good');
+      }
+      persistState(this.state);
+      this._emitHud();
+      return;
+    }
+    if (it.type === 'village_market') {
+      if (this.state.col >= 180) {
+        this.state.col -= 180;
+        this.state.items['item-f015-smoked-fjord-fillet'] = (this.state.items['item-f015-smoked-fjord-fillet'] || 0) + 1;
+        this.state.items['item-f015-salt-bath-oil'] = (this.state.items['item-f015-salt-bath-oil'] || 0) + 1;
+        this.cb.onToast?.('🛒 索爾特崖鹽市集組合包（-180 Col）：獲得煙燻魚排 ×1 ＋ 鹽浴防鏽油 ×1！', 'good');
+        persistState(this.state);
+        this._emitHud();
+      } else {
+        this.cb.onToast?.('🛒 鹽市集組合包需 180 Col（魚排×1＋防鏽油×1）。', 'warn');
+      }
+      return;
+    }
+    if (it.type === 'village_rest') {
+      this.state.hp = this.state.hpMax;
+      persistState(this.state);
+      this.cb.onToast?.('🏕️ 在東岸「鹽工休息棚」小憩，HP 已全滿並自動完成存檔！', 'good');
+      this._emitHud();
+      return;
+    }
+    if (it.type === 'village_repair') {
+      this.state.durability = 100;
+      persistState(this.state);
+      this.cb.onToast?.('🔧 東岸修理補給台完成武器磨刃與防鏽清理，耐久恢復 100%！', 'good');
+      this._emitHud();
+      return;
+    }
+    if (it.type === 'ferry_schedule') {
+      const w = WEATHERS[this.weatherIdx];
+      const maxWind = this.state.world_flags.flag_f015_cableway_reinforced ? 16.0 : 14.0;
+      const status = w.wind > maxWind ? '停駛警戒（強風紅旗）' : '正常行駛（約 15 秒一班）';
+      this.cb.onToast?.(`🚠 東岸候船班次表：${status} · 陣風 ${w.wind.toFixed(1)} / 上限 ${maxWind} m/s · 跨度 116m`, 'info');
+      return;
+    }
+    if (it.type === 'villager_talk') {
+      this.cb.onToast?.(`💬 ${it.name}：${it.text}`, 'info');
+      return;
     }
   }
 
@@ -3185,11 +3345,17 @@ export class Floor015WorldEngine {
       }
     }
 
-    // Update Ore cooldowns
+    // Update Ore & fill_node cooldowns
     for (const it of this.interactables) {
       if (it.type === 'ore' && it.cooldown > 0) {
         it.cooldown = Math.max(0, it.cooldown - dt);
         if (it.cooldown === 0) it.mesh.scale.setScalar(1.0);
+      } else if (it.type === 'fill_node' && it.cooldown > 0) {
+        it.cooldown = Math.max(0, it.cooldown - dt);
+        if (it.cooldown === 0) {
+          const nv = this.mapFill?.nodeVisuals?.get(it.id);
+          if (nv) nv.holder.scale.setScalar(1.0);
+        }
       }
     }
 
@@ -3300,15 +3466,24 @@ export class Floor015WorldEngine {
       } else {
         this.attackTokenPool.releaseToken(m.idx);
         m.isWindingUp = false;
-        // Gentle idle patrol around home coordinate
-        const ang = this.elapsed * 0.55 + m.home.x;
-        const tx = m.home.x + Math.cos(ang) * 3.5;
-        const tz = m.home.z + Math.sin(ang) * 3.5;
+        // Multi-waypoint patrol routes (fallback to gentle loop around home)
+        let tx, tz;
+        if (m.patrolPts && m.patrolPts.length > 0) {
+          const wp = m.patrolPts[m.patrolIdx % m.patrolPts.length];
+          tx = wp[0]; tz = wp[1];
+          if (Math.hypot(tx - m.pos.x, tz - m.pos.z) < 1.2) {
+            m.patrolIdx = (m.patrolIdx + 1) % m.patrolPts.length;
+          }
+        } else {
+          const ang = this.elapsed * 0.55 + m.home.x;
+          tx = m.home.x + Math.cos(ang) * 3.5;
+          tz = m.home.z + Math.sin(ang) * 3.5;
+        }
         const dx = tx - m.pos.x, dz = tz - m.pos.z;
         const d = Math.hypot(dx, dz);
         if (d > 0.3) {
-          m.pos.x += (dx / d) * 1.4 * dt;
-          m.pos.z += (dz / d) * 1.4 * dt;
+          m.pos.x += (dx / d) * 1.9 * dt;
+          m.pos.z += (dz / d) * 1.9 * dt;
           m.mesh.rotation.y = Math.atan2(dx, dz);
         }
       }
@@ -3727,6 +3902,7 @@ export class Floor015WorldEngine {
       const w = WEATHERS[this.weatherIdx];
       this.ecology.update(simDt, this.elapsed, this.waterY, w.wind, this.playerPos, this._fenFactor, this._surgeFactor);
     }
+    this.mapFill?.update?.(simDt, this.elapsed, this.waterY, this.state);
 
     // S04 Update shared AincradSky v0.3 + lighting + near-camera weather
     if (this.aincradSky) {
@@ -3815,7 +3991,12 @@ export class Floor015WorldEngine {
       ground_contact: { pos: [-96, 33.4, 3.5],  lookAt: [-104, 32.6, 2.0] },
       boss_vista:     { pos: [6.2, 9.2, -121],  lookAt: [0, 9.2, -154] },
       hud_ring_menu:  { pos: [-82, 42.0, -28],  lookAt: [-78, 36.0, 26] },
-      crustflat_tide: { pos: [-24, 7.8, 22],    lookAt: [2, 8.5, 58] }
+      crustflat_tide: { pos: [-24, 7.8, 22],    lookAt: [2, 8.5, 58] },
+      east_village:   { pos: [60, 32.8, 12],    lookAt: [71, 29.0, -5] },
+      east_boardwalk: { pos: [72.5, 31.8, -28], lookAt: [74.0, 26.2, -68] },
+      low_tide_gathering: { pos: [-28, 7.2, -14], lookAt: [-16, 1.0, -28] },
+      ruins_and_boss_approach: { pos: [14, 11.2, -124], lookAt: [0, 2.5, -154] },
+      north_ruins:    { pos: [-56, 36.5, -62],  lookAt: [-74, 29.0, -82] }
     };
     const raycaster = new THREE.Raycaster();
     const downDir = new THREE.Vector3(0, -1, 0);
@@ -3874,6 +4055,9 @@ export class Floor015WorldEngine {
           if (box.isEmpty()) return;
           const cx = (box.min.x + box.max.x) * 0.5;
           const cz = (box.min.z + box.max.z) * 0.5;
+          // Elevated +20m Shelter Niche shrines rest on the stone ledge at y=20.6m
+          const isNicheShrine = box.min.y > 18.0 && (Math.hypot(cx + 45.2, cz + 79.2) < 4 || Math.hypot(cx + 46.2, cz - 4.8) < 4 || Math.hypot(cx + 45.2, cz - 89.2) < 4 || Math.hypot(cx - 43.8, cz + 49.2) < 4);
+          if (isNicheShrine) return;
           const expectedY = getFloor15WalkableHeight(cx, cz);
           origin.set(cx, box.min.y + 1.5, cz);
           raycaster.set(origin, downDir);
@@ -3896,7 +4080,7 @@ export class Floor015WorldEngine {
           const m = this.monsters[i];
           if (m.alive && !m.def.flying) checkRoot(m.mesh, `mob_${m.def.id}_${m.idx}`, -0.22);
         }
-        const roots = this.animRefs?.qaAuditRoots || [];
+        const roots = [...(this.animRefs?.qaAuditRoots || []), ...(this.mapFill?.qaRoots || [])];
         for (let i = 0; i < roots.length; i++) {
           checkRoot(roots[i], roots[i].name || `arch_${i}`, -0.45);
         }
@@ -3917,7 +4101,60 @@ export class Floor015WorldEngine {
         qualityMode: this.qualityMode,
         drsScale: this.drs ? Number(this.drs.scale.toFixed(2)) : 1,
         attackTokensInUse: this.attackTokenPool.countActive()
-      })
+      }),
+      runFunctionalChecks: () => {
+        // 1. Camera-relative W movement test (rotate yaw +90°, press forward, check dot product)
+        const savedPos = this.playerPos.clone();
+        const savedYaw = this.camYaw;
+        const savedMode = this.camMode;
+        const savedStarted = this.started;
+        const savedPaused = this.paused;
+        this.started = true; this.paused = false; this.camMode = 'third';
+        this.playerPos.set(-96, 32.1, 2); this.playerVel.set(0, 0, 0);
+        this.camYaw = 0.0; // Facing -Z (North)
+        this.bridgeMoves.forward = true;
+        this._updatePlayer(0.15);
+        const dxN = this.playerPos.x - (-96), dzN = this.playerPos.z - 2;
+        const lenN = Math.hypot(dxN, dzN) || 1;
+        const dotNorth = (dxN * 0 + dzN * (-1)) / lenN;
+        // Now rotate camera 90° to face +X (East: camYaw = -PI/2)
+        this.playerPos.set(-96, 32.1, 2); this.playerVel.set(0, 0, 0);
+        this.camYaw = -Math.PI * 0.5;
+        this._updatePlayer(0.15);
+        const dxE = this.playerPos.x - (-96), dzE = this.playerPos.z - 2;
+        const lenE = Math.hypot(dxE, dzE) || 1;
+        const dotEast = (dxE * 1 + dzE * 0) / lenE;
+        this.bridgeMoves.forward = false;
+
+        // 2. Low-tide sunken iron quest link test
+        const prevIron = this.state.quests.quench_seal.sunkenIron || 0;
+        const prevWater = this.waterY;
+        this.waterY = 0.25;
+        const ironNode = this.interactables.find((i) => i.id === 'sunken_iron_1');
+        if (ironNode) { ironNode.cooldown = 0; this._executeInteractable(ironNode); }
+        const afterIron = this.state.quests.quench_seal.sunkenIron || 0;
+        // Restore
+        this.state.quests.quench_seal.sunkenIron = prevIron;
+        if (ironNode) ironNode.cooldown = 0;
+        this.waterY = prevWater;
+
+        // 3. East village interactables count (X >= 55 && X <= 105)
+        const eastTypes = [...new Set(this.interactables.filter((i) => i.x >= 55 && i.x <= 105).map((i) => i.type))];
+        const eastCount = this.interactables.filter((i) => i.x >= 55 && i.x <= 105).length;
+
+        this.playerPos.copy(savedPos); this.camYaw = savedYaw; this.camMode = savedMode;
+        this.started = savedStarted; this.paused = savedPaused;
+        return {
+          camRelDotNorth: Number(dotNorth.toFixed(3)),
+          camRelDotEast: Number(dotEast.toFixed(3)),
+          sunkenIronBefore: prevIron,
+          sunkenIronAfter: afterIron,
+          eastInteractableCount: eastCount,
+          eastInteractableTypes: eastTypes,
+          monsterCount: this.monsters.length,
+          totalInteractables: this.interactables.length
+        };
+      }
     };
   }
 
