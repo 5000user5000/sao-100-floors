@@ -9,6 +9,6 @@ export const openLocalStore = async () => {
     return storage;
   } catch {
     const memory = new Map();
-    return {getItem:key => memory.get(key) ?? null,setItem:(key,value) => { memory.set(key,String(value)); }};
+    return {memoryOnly:true,getItem:key => memory.get(key) ?? null,setItem:(key,value) => { memory.set(key,String(value)); }};
   }
 };
