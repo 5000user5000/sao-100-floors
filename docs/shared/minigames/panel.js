@@ -17,7 +17,7 @@ border:2px solid var(--mg-accent);background:transparent;color:var(--mg-fg);touc
 .mg-panel .mg-msg{min-height:2.8em;margin-top:6px}
 @media (prefers-reduced-motion: reduce){.mg-panel *{transition:none!important}}`;
 
-const BG = { fishing: 'fishing', mining: 'mining', smithing: 'forging', cooking: 'cooking', herbs: 'herbalism', alchemy: 'alchemy' };
+const BG = { fishing: 'fishing', mining: 'mining', smithing: 'forging', cooking: 'cooking', herbs: 'herbalism', alchemy: 'alchemy', woodcutting: 'woodcutting' };
 const PROPS = ['bobber', 'fish-shadow', 'pickaxe', 'mortar'];
 // 色盲友善：藍＝安全、橙＝危險，並同時用斜線紋與文字標示
 const OK = '#3d9df2', BAD = '#f28c28', FG = '#eef4ff', DIM = 'rgba(238,244,255,.35)';
@@ -67,7 +67,7 @@ export function mountMinigamePanel(parent, game, o = {}) {
       crack: '金屬太冷，裂了', add: e.inOrder === false ? '順序錯了' : '', flee: '被發現，飛走了', 'in-reach': '進入網的範圍', 'bug-land': '停下了', late: '慢了一步', 'tension-warn': '張力過高！' }[e.type];
     if (e.type === 'snap' && game.type === 'herbs') note = '根斷了';
     else if (say !== undefined && say !== '') note = say;
-    if (!reduced && ['bite', 'snap', 'strike', 'crack', 'flee'].includes(e.type)) shake = 0.25;
+    if (!reduced && ['bite', 'snap', 'strike', 'crack', 'flee', 'thud'].includes(e.type)) shake = 0.25;
     if (e.type === 'success' || e.type === 'fail') { renderActions(true); o.onDone?.(game.result(), game); }
   });
 
@@ -197,9 +197,9 @@ export function mountMinigamePanel(parent, game, o = {}) {
     if (shake > 0) { shake -= dt; ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6); }
     ctx.clearRect(0, 0, W, H);
     if (img[BG[game.type]]) { ctx.globalAlpha = scene.has(game.type) ? 1 : 0.55; ctx.drawImage(img[BG[game.type]], 0, 0, W, H); ctx.globalAlpha = 1; }
-    if (scene.has(game.type)) scene.draw(st, dt); else draw[game.type]?.(st);
+    if (!scene.has(game.type) || scene.draw(st, dt) === false) draw[game.type]?.(st);
     const res = game.result();
-    if (res.status === 'success' || res.status === 'skipped') { const ic = icon(res.item); if (ic) ctx.drawImage(ic, W / 2 - 64, H / 2 - 64, 128, 128); }
+    if (res.status === 'success' || res.status === 'skipped') { const ic = icon(res.item); if (ic) { ctx.fillStyle = 'rgba(4,10,20,.6)'; ctx.beginPath(); ctx.arc(W - 64, 64, 54, 0, 7); ctx.fill(); ctx.drawImage(ic, W - 112, 16, 96, 96); } } // 成品圖示放右上，不擋場景
     text(PHASE[game.phase] || game.phase, W - 120, H - 16, 20, game.phase === 'bite' ? BAD : FG);
     ctx.restore();
     const r = game.result();

@@ -681,6 +681,7 @@ export const DISHES = [
  {
   "id": "cooking_02",
   "name": "茶斑芋羹",
+  "vessel": "pot",
   "item": "cooking_02",
   "inputs": {
    "fish_02": 1,
@@ -915,6 +916,7 @@ export const DISHES = [
  {
   "id": "cooking_10",
   "name": "墨環酸果湯",
+  "vessel": "pot",
   "item": "cooking_10",
   "inputs": {
    "fish_10": 1,

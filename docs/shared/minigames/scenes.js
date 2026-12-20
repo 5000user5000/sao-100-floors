@@ -1,4 +1,4 @@
-// 面板的擬真場景（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲）：只負責畫面與粒子，不改規則。
+// 面板的擬真場景（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲、伐木）：只負責畫面與粒子，不改規則。
 // panel.js 內部使用；畫面座標固定 640×360。所有動態都以 reduced（減少動態）收斂成靜態。
 
 import { GLOW } from './smithing.js';
@@ -530,6 +530,85 @@ export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, ba
     text(`${st.bug.name}${st.resting ? '　停著' : '　移動中'}`, 20, H - 16, 15, st.resting ? OK : FG);
   }
 
+  // ---------- 伐木 ----------
+  // 樹圖為 960×540 整張疊圖，根部在 (480,443)，切口高度約 y=400；EDGE 為切口高度的樹幹左右緣。
+  const EDGE = { tree_01: [476, 505], tree_02: [453, 476], tree_03: [455, 511], tree_04: [476, 495] };
+  const Wd = { axe: 0, dust: false, fallen: false, creak: 0 };
+  function woodcutting(st, dt) {
+    const id = st.tree.id, base = asset?.(`woodcutting/${id}`);
+    if (!base) return false;                       // 沒圖的樹由 panel 畫向量版
+    const k = W / 960, CUT = 400, ROOT = { x: 480, y: 443 };
+    const [L, R] = EDGE[id] || [466, 494], wid = R - L, ph = game.phase;
+    const side = st.side || 0, mine = side === st.target; // 疊圖畫在目標側；選另一側時改畫向量切口
+    Wd.axe = Math.max(0, Wd.axe - dt * 5); Wd.creak = Math.max(0, Wd.creak - dt);
+    const fallT = st.fall ? st.fall.t : 0, dir = st.fall ? st.fall.dir : 0;
+    ctx.save(); ctx.scale(k, k);
+    const sway = reduced ? 0 : (st.sway - st.lean * 0.3) * 0.6;
+    const tilt = ph === 'back' && st.hinge < 0.3 ? side * (0.3 - st.hinge) * 10 : 0; // 鉸鏈變薄，樹開始往缺口側點頭
+    const fallA = dir * 82 * Math.min(1, (fallT / 2) ** 2);
+    const hingeX = side > 0 ? R - wid * st.notch : L + wid * st.notch;
+    const drawTree = (extra) => {
+      if (Wd.fallen) { // 倒地圖；倒向與圖相反時左右翻轉
+        ctx.save(); if (dir && dir !== st.target) { ctx.translate(960, 0); ctx.scale(-1, 1); } ctx.drawImage(asset(`woodcutting/${id}_fallen`) || base, 0, 0, 960, 540); ctx.restore(); return;
+      }
+      const ang = (sway + tilt + fallA) * Math.PI / 180;
+      // 切口以下（樹樁）不動
+      ctx.save(); ctx.beginPath(); ctx.rect(0, CUT + 2, 960, 540); ctx.clip(); ctx.drawImage(base, 0, 0, 960, 540); ctx.restore();
+      // 切口以上繞鉸鏈轉
+      ctx.save(); ctx.beginPath(); ctx.rect(0, -400, 960, CUT + 402); ctx.clip();
+      const px = side ? hingeX : ROOT.x; ctx.translate(px, CUT); ctx.rotate(ang); ctx.translate(-px, -CUT);
+      ctx.drawImage(base, 0, 0, 960, 540); extra?.(); ctx.restore();
+    };
+    const cuts = () => {
+      if (!side) return;
+      // 缺口：從倒向側往內加深
+      const nd = wid * st.notch, ne = side > 0 ? R : L;
+      const ov = asset(`woodcutting/${id}_notch`);
+      if (mine && ov) { ctx.save(); ctx.beginPath(); ctx.rect(side > 0 ? ne - nd - 1 : ne - 20, CUT - 25, nd + 21, 60); ctx.clip(); ctx.drawImage(ov, 0, 0, 960, 540); ctx.restore(); }
+      else if (nd > 0.5) { ctx.fillStyle = '#e9cf9a'; ctx.strokeStyle = '#5a3a1a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ne, CUT - nd * 0.8); ctx.lineTo(ne - side * nd, CUT); ctx.lineTo(ne, CUT + 4); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      // 背面鋸口
+      if (st.back > 0) {
+        const bd = wid * st.back, be = side > 0 ? L : R, sv = asset(`woodcutting/${id}_saw`);
+        if (mine && sv) { ctx.save(); ctx.beginPath(); ctx.rect(side > 0 ? be - 20 : be - bd, CUT - 20, bd + 20, 40); ctx.clip(); ctx.drawImage(sv, 0, 0, 960, 540); ctx.restore(); }
+        ctx.strokeStyle = '#2a1a0a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(be, CUT - 6); ctx.lineTo(be + side * bd, CUT - 6); ctx.stroke();
+        if (st.back > 0.12) { ctx.fillStyle = '#f2c94c'; ctx.strokeStyle = '#7a5a10'; ctx.beginPath(); ctx.moveTo(be - side * 14, CUT - 11); ctx.lineTo(be + side * 6, CUT - 6); ctx.lineTo(be - side * 14, CUT - 1); ctx.closePath(); ctx.fill(); ctx.stroke(); } // 楔子
+      }
+      // 鉸鏈（缺口尖到鋸口之間）：藍＝剛好，橙＝太薄或太厚
+      if (ph === 'back' || ph === 'notch') {
+        const a = side > 0 ? L + wid * st.back : R - wid * st.back, ok = st.hinge >= 0.05 && st.hinge <= 0.22;
+        ctx.strokeStyle = ph === 'back' ? (ok ? OK : BAD) : 'rgba(238,244,255,.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(Math.min(a, hingeX), CUT + 8); ctx.lineTo(Math.max(a, hingeX), CUT + 8); ctx.stroke();
+      }
+    };
+    drawTree();
+    if (!Wd.fallen) { // 切口畫在樹樁與樹幹交界，倒下時跟著上半部
+      ctx.save(); if (fallA) { ctx.translate(hingeX, CUT); ctx.rotate(fallA * Math.PI / 180 * 0.15); ctx.translate(-hingeX, -CUT); } cuts(); ctx.restore();
+    }
+    // 讀傾向：鉛垂線對照樹幹軸線
+    if (ph === 'read' || ph === 'notch') {
+      ctx.setLineDash([8, 8]); ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ROOT.x, ROOT.y); ctx.lineTo(ROOT.x, 90); ctx.stroke(); ctx.setLineDash([]);
+      const la = st.lean * Math.PI / 180; ctx.strokeStyle = BAD; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(ROOT.x, ROOT.y); ctx.lineTo(ROOT.x + Math.sin(la) * 340, ROOT.y - Math.cos(la) * 340); ctx.stroke();
+    }
+    // 斧與鋸
+    if (ph === 'notch' && side) {
+      const raise = st.power * (1 - Wd.axe);
+      const ax = asset('woodcutting/axe'); if (ax) { ctx.save(); ctx.translate((side > 0 ? R : L) + side * 70, CUT - 30 - raise * 70); ctx.scale(side > 0 ? -1 : 1, 1); ctx.rotate(-0.6 + raise * 0.9 - Wd.axe * 0.5); ctx.drawImage(ax, -75, -75, 150, 150); ctx.restore(); }
+    }
+    if (ph === 'back' && side) {
+      const sw = asset('woodcutting/handsaw'), off = st.holding && !reduced ? Math.sin(T * 14) * 18 : 0;
+      if (sw) { ctx.save(); ctx.translate((side > 0 ? L : R) - side * 80 + off, CUT - 6); ctx.scale(side > 0 ? 1 : -1, 1); ctx.drawImage(sw, -80, -80, 160, 160); ctx.restore(); }
+      if (st.holding && Math.random() < 0.6) add({ x: ((side > 0 ? L : R) + side * wid * st.back) * k, y: (CUT - 4) * k, vx: (Math.random() - 0.5) * 30, vy: 10, g: 300, life: 0.6, c: '#e9cf9a', r: 1.5 });
+    }
+    ctx.restore();
+    if (Wd.creak > 0 && !Wd.fallen) text('嘎吱……', W / 2 + 40, 120, 22, BAD);
+    hud(118);
+    const L1 = `傾向 ${st.lean > 0 ? '右' : st.lean < 0 ? '左' : '直'} ${Math.abs(st.lean)}°　要倒向 ${st.target > 0 ? '右' : '左'}`;
+    text(L1, 30, 34, 16);
+    if (ph === 'notch') { bar(30, 62, 220, 14, st.power, st.powerBand, '力道', st.powerBand[1]); bar(300, 62, 220, 12, st.notch / 0.6, st.notchBand.map((x) => x / 0.6), `缺口深度 ${Math.round(st.notch * 100)}%`, st.notchBand[1] / 0.6); }
+    if (ph === 'back') bar(30, 62, 260, 14, 1 - st.hinge, [0.78, 0.95], `鉸鏈剩 ${Math.round(st.hinge * 100)}%　藍色時放手`, 0.95);
+    if (ph === 'fall') text(`往${dir > 0 ? '右' : '左'}倒！快退開`, 30, 70, 20, BAD);
+    return true;
+  }
+
   function onEvent(e) {
     const st = game.state;
     if (game.type === 'smithing') {
@@ -542,6 +621,12 @@ export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, ba
       if (e.type === 'add') { C.added = true; C.drop = { t: 0 }; }
       if (e.type === 'flip') C.toss = 1;
       if (e.type === 'cover') C.lidOn = true;
+    }
+    if (game.type === 'woodcutting') {
+      const k = W / 960;
+      if (e.type === 'chop') { Wd.axe = 1; const st2 = st, ed = EDGE[st2.tree.id] || [466, 494]; const x = (st2.side > 0 ? ed[1] : ed[0]) * k; burst(x, 400 * k, e.result === 'clean' ? 10 : 4, '#e9cf9a', 140, 'chip', 400, 0.6); }
+      if (e.type === 'creak') Wd.creak = 1.4;
+      if (e.type === 'thud') { Wd.fallen = true; for (let i = 0; i < 8; i += 1) burst(W / 2 + e.dir * (40 + i * 22), 440 * k, 5, 'rgba(170,150,110,.75)', 70, 'dot', -15, 1.4); }
     }
     if (game.type === 'bugs') {
       if (e.type === 'net') B.net = { t: 0, x: pointer.netX, y: pointer.netY };
@@ -602,10 +687,10 @@ export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, ba
     }
   }
 
-  const draw = { fishing, herbs, alchemy, mining, smithing, cooking, bugs };
+  const draw = { fishing, herbs, alchemy, mining, smithing, cooking, bugs, woodcutting };
   return {
     has: (type) => type in draw,
-    draw(st, dt) { T += dt; draw[game.type](st, dt); drawFx(dt); },
+    draw(st, dt) { T += dt; const r = draw[game.type](st, dt); drawFx(dt); return r; },
     onEvent,
     pointer,
   };
