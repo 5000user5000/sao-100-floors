@@ -270,13 +270,21 @@ export class Trees {
   update(camera, far) {
     TREE_U.cam.value.copy(camera.position); TREE_U.near.value = this.lowSpec ? 32 : 70;
     const dir = camera.getWorldDirection(new T.Vector3());
-    if (this.last.distanceTo(camera.position) < 1.5 && dir.dot(this.lastDir) > 0.99) return;
-    this.last.copy(camera.position); this.lastDir.copy(dir);
+    // pass 12：每幀只重建一種樹（輪流），把清單重建的三角形跳動分散到幾幀
+    this.force = this.last.distanceTo(camera.position) > 20; // 傳送：一次全部重建
+    if (this.force) this.pending = undefined;
+    if (this.pending === undefined || this.pending >= this.kinds.length) {
+      if (this.last.distanceTo(camera.position) < 1.5 && dir.dot(this.lastDir) > 0.99) return;
+      this.last.copy(camera.position); this.lastDir.copy(dir); this.pending = 0;
+    }
+    const only = this.force ? null : this.kinds[this.pending++];
+    if (this.force) this.pending = this.kinds.length;
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const NEAR = this.lowSpec ? 32 : 70, m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3();
     const cx = camera.position.x, cz = camera.position.z;
     for (const k of this.kinds) {
+      if (only && k !== only) continue;
       let n = 0, f = 0;
       for (const t of k.arr) {
         const d = Math.hypot(t.x - cx, -t.y - cz);

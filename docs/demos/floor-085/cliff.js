@@ -149,6 +149,23 @@ export function buildGrottoCliffs(scene, kit, lowSpec, collider) {
     g.rotateX(-Math.PI / 2 + Math.atan2(rise, len)); g.translate(2.3 * 1.35, rise / 2 + 0.12, -len / 2 + 0.4);
     const st = new T.Mesh(g, wm); st.position.set(sx, road(sx, sy) + 0.02, -sy); st.rotation.y = ry; st.name = 'grotto-stream'; st.renderOrder = 2;
     scene.add(st); meshes.push(st);
+    // pass 12：細流落在台階邊與底部的水花（一組 Points，頂點著色器拋物線彈跳，一次繪製）
+    const N = lowSpec ? 18 : 48, pos = new Float32Array(N * 3), seed = new Float32Array(N), rs = rng(77);
+    for (let i = 0; i < N; i++) {
+      const u = i < N * 0.45 ? 0.98 : rs(), z = 0.4 - len * (1 - u), y = rise * (1 - u) + 0.12 + 0.05;
+      pos.set([2.3 * 1.35 + (rs() - 0.5) * 0.8, y, z + (rs() - 0.5) * 0.4], i * 3); seed[i] = rs();
+    }
+    const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(pos, 3)); pg.setAttribute('seed', new T.BufferAttribute(seed, 1));
+    const su = { uTime: { value: 0 } };
+    const pm = new T.ShaderMaterial({ uniforms: su, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+      vertexShader: `attribute float seed; uniform float uTime; varying float vA;
+        void main(){ float t = fract(uTime * (1.4 + seed) + seed * 7.0); vec3 p = position;
+          p.y += 0.55 * t * (1.0 - t) * 4.0 * (0.5 + seed); p.x += (seed - 0.5) * 0.6 * t; p.z += (fract(seed * 13.0) - 0.5) * 0.5 * t;
+          vA = 1.0 - t; vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_PointSize = (14.0 + 14.0 * seed) * (1.0 - 0.4 * t) * 60.0 / -mv.z; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying float vA; void main(){ vec2 c = gl_PointCoord - 0.5; float d = dot(c, c); if (d > 0.25) discard; gl_FragColor = vec4(vec3(1.6, 1.8, 2.0) * vA, vA * (1.0 - d * 4.0)); }` });
+    const sp = new T.Points(pg, pm); sp.name = 'grotto-splash'; sp.frustumCulled = false; sp.renderOrder = 3;
+    sp.onBeforeRender = () => { su.uTime.value = performance.now() / 1000; };
+    st.add(sp); meshes.push(sp);
   }
   return { meshes, water: meshes.filter((m) => m.material.userData.scroll) };
 }

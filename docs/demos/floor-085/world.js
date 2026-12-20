@@ -4,7 +4,7 @@ import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL } from
 import { CAVE_BOX, buildTerrain, buildRoute, buildMist, buildLanternFlowers } from './nature.js';
 import { loadEnv, terrainMaterial, worldMaterial, addCameraCut, cutUniforms, Trees, Grass, buildProps, buildTunnel, buildWater, LampLights } from './dress.js';
 import { glowTexture } from './kit.js';
-import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, buildBountyDress, buildGrottoFerns, buildPassageDress, buildGodRays } from './set-pieces.js';
+import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, buildBountyDress, buildGrottoFerns, buildPassageDress, buildGodRays, buildPass12Dress } from './set-pieces.js';
 import { buildTown, buildZones, buildCave } from './places.js';
 import { Hud, joystick } from './hud.js';
 import { Collider } from './collide.js';
@@ -93,10 +93,11 @@ const forest = { total: trees.total };
 const grass = new Grass(scene, env, lowSpec, collider);
 const lamps = new LampLights(scene, [...props.lights, ...tunnel.lights], glowTexture());
 // 各區重點場景（依距離整組顯示）
+const p12 = buildPass12Dress(scene, env, lowSpec, terrain);
 const pieces = [
-  { at: [0, 0], r: 260, list: [...buildPlazaDress(scene, env, lowSpec), ...buildStreetDress(scene, env, lowSpec)] },
+  { at: [0, 0], r: 260, list: [...buildPlazaDress(scene, env, lowSpec), ...buildStreetDress(scene, env, lowSpec), ...p12.town] },
   { at: [NODES[1].x, NODES[1].y], r: 260, list: buildShroudDress(scene, trees, env, lowSpec) },
-  { at: [NODES[2].x, NODES[2].y], r: 220, list: buildBountyDress(scene, lowSpec, terrain) },
+  { at: [NODES[2].x, NODES[2].y], r: 220, list: [...buildBountyDress(scene, lowSpec, terrain), p12.bounty[0]] },
   { at: [NODES[5].x, NODES[5].y], r: 240, list: buildPassageDress(scene, blds.bridges || []) },
 ];
 const hallSet = buildHallDress(scene, env, lowSpec, collider);
@@ -131,7 +132,7 @@ const moonStreak = (() => {
   const fade = x.createLinearGradient(0, 0, 64, 0); fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.5, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
   x.globalCompositeOperation = 'destination-out'; x.fillStyle = fade; x.fillRect(0, 0, 64, 512);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapT = T.RepeatWrapping;
-  const m = new T.Mesh(new T.PlaneGeometry(9, 220).rotateX(-Math.PI / 2).translate(0, 0, -110), new T.MeshBasicMaterial({ map: t, color: new T.Color(1.6, 1.8, 2.2), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+  const m = new T.Mesh(new T.PlaneGeometry(16, 220).rotateX(-Math.PI / 2).translate(0, 0, -110), new T.MeshBasicMaterial({ map: t, color: new T.Color(3.2, 3.6, 4.4), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
   m.name = 'moon-streak'; m.visible = false; m.renderOrder = 2; scene.add(m);
   return m;
 })();

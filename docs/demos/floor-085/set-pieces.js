@@ -367,10 +367,10 @@ export function buildShroudDress(scene, trees, env, lowSpec) {
   for (let c = 0; c < (lowSpec ? 30 : 70); c++) {
     const a = r() * 6.28, d = 10 + r() * 130, cx = sh.x + Math.cos(a) * d, cy = sh.y + Math.sin(a) * d;
     if (routeDist(cx, cy) < 3) continue;
-    for (let i = 0; i < 6; i++) pts.push([cx + (r() - 0.5) * 3, cy + (r() - 0.5) * 3, 'card_bellflower', 1.9 + r() * 0.8]);
+    for (let i = 0; i < 6; i++) pts.push([cx + (r() - 0.5) * 3, cy + (r() - 0.5) * 3, 'card_bellflower', 2.9 + r() * 1.1]);
   }
   const blue = new T.Mesh(cardPatch(env, pts, env.mats.card).geometry, env.mats.card.clone());
-  blue.material.color.set('#9fc0ff'); blue.material.emissive = new T.Color('#2c5cff'); blue.material.emissiveIntensity = 0.55;
+  blue.material.color.set('#9fc0ff'); blue.material.emissive = new T.Color('#2c5cff'); blue.material.emissiveIntensity = 0.8;
   blue.name = 'shroud-bluebells'; scene.add(blue); out.push(blue);
   // 界樁：木樁＋白環＋尖頂，沿路兩側（合併一次繪製）
   const pk = new Kit();
@@ -455,4 +455,58 @@ export function buildGodRays(scene) {
   const m = new T.Mesh(mergeGeos(gs), mat); m.name = 'god-rays'; m.renderOrder = 3; m.frustumCulled = false;
   scene.add(m);
   return m;
+}
+
+// ── pass 12：廣場前景岩、街道繡球與攀爬玫瑰、豐饒林道土徑（桌機優先；土徑兩端都做） ──
+export function buildPass12Dress(scene, env, lowSpec, terrain) {
+  const out = [], r = rng(1212);
+  // 豐饒林道：蜿蜒土徑穿過蘑菇鏡頭（貼粗網格高度）
+  const dirt = canvasTex(128, 256, (x, w, h) => {
+    x.clearRect(0, 0, w, h);
+    const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(120,86,50,0)'); g.addColorStop(0.18, 'rgba(132,96,58,0.85)'); g.addColorStop(0.5, 'rgba(150,112,70,0.95)'); g.addColorStop(0.82, 'rgba(132,96,58,0.85)'); g.addColorStop(1, 'rgba(120,86,50,0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 700; i++) { const c = 80 + Math.random() * 90; x.fillStyle = `rgba(${c + 30},${c + 10},${c - 20},${0.2 + Math.random() * 0.4})`; x.fillRect(w * 0.15 + Math.random() * w * 0.7, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3); }
+  });
+  dirt.wrapT = T.RepeatWrapping;
+  const path = [[-412, 462], [-409.5, 476], [-404, 489], [-398, 502], [-396, 516], [-400, 530], [-394, 546], [-388, 562]]; // 林窗下穿過蘑菇鏡頭
+  const pp = [], pu = [], pi = []; let acc = 0;
+  for (let i = 0; i < path.length - 1; i++) {
+    const [ax, ay] = path[i], [bx, by] = path[i + 1], L = Math.hypot(bx - ax, by - ay);
+    for (let s = 0; s < L; s += 1.5) {
+      const t = s / L, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, nx = -(by - ay) / L, ny = (bx - ax) / L, w = 1.5 + Math.sin(acc * 0.3) * 0.3, k = pp.length / 3;
+      for (const o of [-w, w]) { const px = x + nx * o, py = y + ny * o; pp.push(px, meshH(terrain, px, py) + 0.08, -py); pu.push(o < 0 ? 0 : 1, acc / 5); }
+      if (k > 0) pi.push(k - 2, k, k - 1, k - 1, k, k + 1);
+      acc += 1.5;
+    }
+  }
+  const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.Float32BufferAttribute(pp, 3)); pg.setAttribute('uv', new T.Float32BufferAttribute(pu, 2)); pg.setIndex(pi); pg.computeVertexNormals();
+  const trail = new T.Mesh(pg, new T.MeshLambertMaterial({ map: dirt, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+  trail.name = 'bounty-trail'; trail.renderOrder = 1; trail.receiveShadow = true; scene.add(trail);
+  if (lowSpec) return { bounty: [trail], town: out };
+  // 廣場：鏡頭前景兩側苔岩（廣場外緣、花圃之外）
+  const I = new Instancer(env);
+  for (const [x, y, s] of [[-12, 23, 2.4], [-14.5, 21, 1.3], [-10, 25, 1.0], [12.5, 22.5, 2.2], [10, 25, 1.1], [15, 20.5, 0.9]]) if (!nearSpot(x, y, 1)) I.add('rock_mossy', x, y, r() * 6.28, s);
+  out.push(...I.build(scene, null, { shadow: ['rock_mossy'], tag: 'plaza-rock', cell: 1000 }).meshes);
+  // 街道：籬笆內側繡球花叢、籬笆上的攀爬玫瑰（合併一次繪製）
+  const d = { x: -200 / 297, y: 220 / 297 }, n = { x: d.y, y: -d.x }, doors = [48, 66, 84, 102], k = new Kit();
+  const hyd = ['#7f9be8', '#a9b8f0', '#f1f1f6', '#e6a3c6', '#8fa8ee'];
+  for (let t = 34; t < 114; t += 3.4) for (const side of [-1, 1]) {
+    if (doors.some((u) => Math.abs(u - t) < 3)) continue;
+    const off = 10.1 + r() * 0.5, x = d.x * t + n.x * off * side, y = d.y * t + n.y * off * side, h = heightAt(x, y);
+    if (r() < 0.55) {
+      k.add(G.ico, '#3f6e34', x, h + 0.6, -y, 0, 0, 0, 1.1, 0.8, 1.1);
+      const c = hyd[(r() * hyd.length) | 0];
+      for (let i = 0; i < 5; i++) { const a = i * 1.26 + r(), rr = 0.5 + r() * 0.35; k.add(G.ico, c, x + Math.cos(a) * rr, h + 1.05 + r() * 0.3, -(y + Math.sin(a) * rr), 0, 0, 0, 0.42 + r() * 0.12); }
+    } else {
+      // 攀爬玫瑰：沿籬笆一段葉牆＋點點花
+      for (let j = 0; j < 4; j++) {
+        const u = (j - 1.5) * 0.7, px = x + d.x * u, py = y + d.y * u;
+        k.add(G.ico, j % 2 ? '#356a2e' : '#447a36', px, h + 0.7 + r() * 0.5, -py, 0, 0, 0, 0.6, 0.9, 0.4);
+        for (let i = 0; i < 3; i++) k.add(G.ico, r() < 0.6 ? '#c8283c' : '#ee88a8', px + (r() - 0.5) * 0.6, h + 0.5 + r() * 1.2, -(py + (r() - 0.5) * 0.5), 0, 0, 0, 0.18 + r() * 0.06);
+      }
+    }
+  }
+  const bushes = k.mesh(new T.MeshLambertMaterial({ vertexColors: true })); bushes.name = 'street-hydrangea-roses'; bushes.castShadow = true; bushes.receiveShadow = true;
+  scene.add(bushes); out.push(bushes);
+  return { bounty: [trail], town: out };
 }
