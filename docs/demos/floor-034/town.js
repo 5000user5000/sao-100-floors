@@ -704,6 +704,7 @@ export function buildTown(THREE, scene, onNotice) {
 
   /* ---------- 天空、上層底盤、光 ---------- */
   scene.background = new THREE.Color(0x9fc4d8);
+  let legacySky = null;
   scene.fog = new THREE.Fog(0xb4cdd6, 200, 760);
   { // 天空漸層穹頂（黎明：地平暖白→天頂青藍）＋太陽光暈
     const skyTex = canvasTexture(THREE, 512, 512, (g, w, h) => {
@@ -722,6 +723,7 @@ export function buildTown(THREE, scene, onNotice) {
       new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false }));
     sky.renderOrder = -10;
     scene.add(sky);
+    legacySky = sky; // Shared Sky 接入成功後由 main 隱藏（fallback 保留）
   }
   const hemi = new THREE.HemisphereLight(0xcfe4ee, 0x5e6e4a, 0.95);
   scene.add(hemi);
@@ -733,10 +735,12 @@ export function buildTown(THREE, scene, onNotice) {
   sun.shadow.camera.top = 190; sun.shadow.camera.bottom = -190;
   sun.shadow.camera.far = 520; sun.shadow.bias = -0.0006;
   scene.add(sun);
-  // 上層底盤陰影（鋼鐵可見度 30%：底盤＋護欄＋哨塔）
+  // 上層底盤（鋼鐵可見度 30%）：環形底面（內徑留天幕投影，仿 floor-001 ring 做法，
+  // Shared Sky 天幕在 y=340 投影、實體環 y=150 為第 35 層底面邊緣）
   const disc = new THREE.Mesh(
-    new THREE.CircleGeometry(640, 48),
-    new THREE.MeshStandardMaterial({ color: 0x4c545c, roughness: 0.7, metalness: 0.55, side: THREE.DoubleSide })
+    new THREE.RingGeometry(270, 640, 64, 1),
+    new THREE.MeshStandardMaterial({ color: 0x5a646e, roughness: 0.7, metalness: 0.55,
+      emissive: 0x1a2028, emissiveIntensity: 0.35, side: THREE.DoubleSide })
   );
   disc.rotation.x = Math.PI / 2; disc.position.y = 150;
   scene.add(disc);
@@ -1555,7 +1559,9 @@ export function buildTown(THREE, scene, onNotice) {
   colliders.push({ x: LANDMARKS.tower.x + 11.3, z: LANDMARKS.tower.z - 11.3, r: 5 });
 
   /* ---------- 市場攤位 / 推車代理（條紋棚＋多樣貨物＋吊燈籠，每攤 4 件） ---------- */
+  const stallSpots = []; // {x,z,ry} 攤位清單（攤販站位/稽核用）
   function stall(x, z, ry, awningColor, variant = 0) {
+    stallSpots.push({ x, z, ry });
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
     const frameParts = [
       { geo: new THREE.BoxGeometry(3.4, 1.05, 1.6), p: [0, 0.55, 0], c: PAL.pine },
@@ -2372,14 +2378,130 @@ export function buildTown(THREE, scene, onNotice) {
     if (part.instanceColor) part.instanceColor.needsUpdate = true;
   let crowdVisible = CROWD_MAX;
   const crowdDummy = new THREE.Object3D();
+  /* 人流避障：環道只避開環形街區建築，民居/招牌店/攤位/路燈/水井/木樁等
+     散佈碰撞體原未避開，人流會直接穿過（攤販穿模根因）。每幀把環道位置
+     推出全部碰撞體（圓形＋建築矩形，迭代 3 次收斂），沿障礙邊緣繞行。 */
+  const CROWD_R = 0.4; // 人流身體半徑（含擺臂）＋安全邊距
+  let crowdObstacles = null, crowdObstacleKey = "";
+  function refreshCrowdObstacles() {
+    const key = colliders.length + "/" + boxColliders.length;
+    if (key === crowdObstacleKey) return;
+    crowdObstacleKey = key;
+    crowdObstacles = crowdAgents.map(ag => ({
+      circles: colliders.filter(c =>
+        Math.abs(Math.hypot(c.x, c.z) - ag.ringR) < c.r + 3.5),
+      boxes: boxColliders.filter(b =>
+        Math.abs(Math.hypot(b.x, b.z) - ag.ringR) < Math.hypot(b.hw, b.hd) + 3.5)
+    }));
+  }
+  function avoidObstacles(agIdx, x, z) {
+    const obs = crowdObstacles[agIdx];
+    for (let iter = 0; iter < 3; iter++) {
+      let moved = false;
+      for (const c of obs.circles) {
+        const dx = x - c.x, dz = z - c.z, min = c.r + CROWD_R;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < min * min) {
+          const d = Math.sqrt(d2) || 0.001;
+          x = c.x + dx / d * min; z = c.z + dz / d * min; moved = true;
+        }
+      }
+      for (const b of obs.boxes) {
+        const dx = x - b.x, dz = z - b.z;
+        if (dx * dx + dz * dz > 400) continue;
+        const cos = Math.cos(b.ry), sin = Math.sin(b.ry);
+        const lx = dx * cos - dz * sin, lz = dx * sin + dz * cos;
+        const px = b.hw + CROWD_R - Math.abs(lx), pz = b.hd + CROWD_R - Math.abs(lz);
+        if (px > 0 && pz > 0) {
+          let nlx = lx, nlz = lz;
+          if (px < pz) nlx = Math.sign(lx || 1) * (b.hw + CROWD_R);
+          else nlz = Math.sign(lz || 1) * (b.hd + CROWD_R);
+          x = b.x + nlx * cos + nlz * sin;
+          z = b.z - nlx * sin + nlz * cos; moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    return [x, z];
+  }
+  /* 攤販：每攤一名，站攤台後方（local -z，距櫃台後緣 0.75m 不重疊），
+     面朝顧客側（+z）；instanced 分件與人流共用幾何，待機微晃＋偶爾抬手招呼 */
+  const vendorSpots = stallSpots.map((s, i) => {
+    const lx = (i % 3 - 1) * 0.55, lz = -1.55;
+    return {
+      x: s.x + lx * Math.cos(s.ry) + lz * Math.sin(s.ry),
+      z: s.z - lx * Math.sin(s.ry) + lz * Math.cos(s.ry),
+      yaw: s.ry, phase: i * 1.37, scale: 0.94 + (i % 4) * 0.04,
+      color: [0x8a5a34, 0x3f6e5a, 0xa84a3a, 0x4a6a8a][i % 4]
+    };
+  });
+  const mkVendorPart = geo => {
+    const im = new THREE.InstancedMesh(geo,
+      new THREE.MeshStandardMaterial({ roughness: 0.95 }), vendorSpots.length);
+    im.frustumCulled = false; im.castShadow = false;
+    group.add(im); return im;
+  };
+  const vendorBodyGeo = mergeGeo([ // 軀幹＋雙腿合併（靜止站姿，省 draw）
+    { geo: new THREE.BoxGeometry(0.42, 0.72, 0.25), p: [0, 1.14, 0] },
+    { geo: new THREE.CylinderGeometry(0.25, 0.35, 0.5, 8), p: [0, 0.66, 0] },
+    { geo: new THREE.BoxGeometry(0.44, 0.09, 0.27), p: [0, 0.94, 0] },
+    { geo: new THREE.BoxGeometry(0.15, 0.78, 0.17), p: [-0.13, 0.45, 0] },
+    { geo: new THREE.BoxGeometry(0.15, 0.78, 0.17), p: [0.13, 0.45, 0] },
+    { geo: new THREE.BoxGeometry(0.15, 0.09, 0.28), p: [-0.13, 0.04, 0.05] },
+    { geo: new THREE.BoxGeometry(0.15, 0.09, 0.28), p: [0.13, 0.04, 0.05] }
+  ]);
+  const vendorParts = {
+    body: mkVendorPart(vendorBodyGeo), head: mkVendorPart(crowdHead.geometry),
+    hair: mkVendorPart(crowdHair.geometry),
+    armL: mkVendorPart(crowdLimbGeo), armR: mkVendorPart(crowdLimbGeo)
+  };
+  vendorSpots.forEach((v, i) => {
+    vendorParts.body.setColorAt(i, new THREE.Color(v.color));
+    vendorParts.armL.setColorAt(i, new THREE.Color(v.color));
+    vendorParts.armR.setColorAt(i, new THREE.Color(v.color));
+    vendorParts.head.setColorAt(i, new THREE.Color(0xd9a37e));
+    vendorParts.hair.setColorAt(i, new THREE.Color(0x2a2018));
+  });
+  for (const part of Object.values(vendorParts))
+    if (part.instanceColor) part.instanceColor.needsUpdate = true;
+  let vendorT = 0;
+  function updateVendors(dt) {
+    vendorT += dt;
+    vendorSpots.forEach((v, i) => {
+      const sway = Math.sin(vendorT * 1.3 + v.phase) * 0.05;
+      const wave = Math.max(0, Math.sin(vendorT * 0.45 + v.phase * 2.1)) ** 6;
+      const cosY = Math.cos(v.yaw), sinY = Math.sin(v.yaw), s = v.scale;
+      const place = (im, lx, ly, swingX) => {
+        crowdDummy.position.set(v.x + (lx * cosY) * s, ly * s, v.z - (lx * sinY) * s);
+        crowdDummy.rotation.set(swingX, v.yaw, sway * 0.4, "YXZ");
+        crowdDummy.scale.setScalar(s);
+        crowdDummy.updateMatrix();
+        im.setMatrixAt(i, crowdDummy.matrix);
+      };
+      place(vendorParts.body, 0, 0, sway * 0.3);
+      place(vendorParts.head, 0, 1.74, sway * 0.3);
+      place(vendorParts.hair, 0, 1.78, sway * 0.3);
+      place(vendorParts.armL, -0.28, 1.44, -0.25 + sway); // 手扶櫃台意象
+      place(vendorParts.armR, 0.28, 1.44, -0.25 - wave * 2.2); // 偶爾抬手招呼
+    });
+    for (const part of Object.values(vendorParts)) part.instanceMatrix.needsUpdate = true;
+  }
   function updateCrowd(dt) {
+    refreshCrowdObstacles();
     for (let i = 0; i < crowdVisible; i++) {
       const ag = crowdAgents[i];
       ag.ang += ag.dir * ag.speed * dt;
       ag.phase += dt * 7;
-      const x = Math.cos(ag.ang) * ag.ringR, z = Math.sin(ag.ang) * ag.ringR;
+      const rawX = Math.cos(ag.ang) * ag.ringR, rawZ = Math.sin(ag.ang) * ag.ringR;
+      const [x, z] = avoidObstacles(i, rawX, rawZ);
       const bob = Math.abs(Math.sin(ag.phase)) * 0.06;
-      const yaw = Math.atan2(-Math.sin(ag.ang) * ag.dir, Math.cos(ag.ang) * ag.dir);
+      // 朝向依實際位移（繞障時轉向障礙邊緣），靜止/首幀用切線方向
+      let yaw = Math.atan2(-Math.sin(ag.ang) * ag.dir, Math.cos(ag.ang) * ag.dir);
+      if (ag.x !== undefined && dt > 0) {
+        const mvx = x - ag.x, mvz = z - ag.z;
+        if (mvx * mvx + mvz * mvz > 1e-6) yaw = Math.atan2(mvx, mvz);
+      }
+      ag.x = x; ag.z = z; ag.yaw = yaw;
       const s = ag.scale, swing = Math.sin(ag.phase) * 0.55;
       const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
       const place = (im, lx, ly, swingX) => {
@@ -2401,6 +2523,38 @@ export function buildTown(THREE, scene, onNotice) {
       part.count = crowdVisible;
       part.instanceMatrix.needsUpdate = true;
     }
+    updateVendors(dt);
+  }
+  /* 人流稽核：全員環道全周取樣（避障後位置）與碰撞體交集，應為 0；
+     攤販另查與攤台櫃體（local |x|<1.85,|z|<0.95）間距 */
+  function crowdAudit(steps = 360) {
+    refreshCrowdObstacles();
+    const hits = [];
+    crowdAgents.forEach((ag, i) => {
+      for (let k = 0; k < steps; k++) {
+        const a = k / steps * Math.PI * 2;
+        const [x, z] = avoidObstacles(i, Math.cos(a) * ag.ringR, Math.sin(a) * ag.ringR);
+        for (const c of crowdObstacles[i].circles)
+          if (Math.hypot(x - c.x, z - c.z) < c.r + 0.34)
+            hits.push({ agent: i, kind: "circle", x: +x.toFixed(1), z: +z.toFixed(1) });
+        for (const b of crowdObstacles[i].boxes) {
+          const dx = x - b.x, dz = z - b.z;
+          const cos = Math.cos(b.ry), sin = Math.sin(b.ry);
+          const lx = dx * cos - dz * sin, lz = dx * sin + dz * cos;
+          if (Math.abs(lx) < b.hw + 0.34 && Math.abs(lz) < b.hd + 0.34)
+            hits.push({ agent: i, kind: "box", x: +x.toFixed(1), z: +z.toFixed(1) });
+        }
+      }
+    });
+    vendorSpots.forEach((v, i) => {
+      const s = stallSpots[i];
+      const dx = v.x - s.x, dz = v.z - s.z;
+      const cos = Math.cos(s.ry), sin = Math.sin(s.ry);
+      const lx = dx * cos - dz * sin, lz = dx * sin + dz * cos;
+      if (Math.abs(lx) < 1.85 + 0.3 && Math.abs(lz) < 0.95 + 0.3)
+        hits.push({ vendor: i, kind: "stall", lx: +lx.toFixed(2), lz: +lz.toFixed(2) });
+    });
+    return hits;
   }
   updateCrowd(0);
   { // 燈籠串（商業街/酒吧區跨街弧線）＋民居晾衣繩＋水井（裝飾群組，流暢檔隱藏）
@@ -2554,8 +2708,10 @@ export function buildTown(THREE, scene, onNotice) {
     return glbStatus;
   }
 
-  let t = 0;
+  let t = 0, nightFactor = 0;
   return {
+    sun, hemi, legacySky, disc,
+    setNightFactor(n) { nightFactor = Math.max(0, Math.min(1, n)); },
     group, colliders, boxColliders, landmarks: LANDMARKS, drawBoard, loadGlbs, glbStatus,
     cityStats: { buildings: houseSpecs.length, cityBuildings, shops: CITY_SHOPS.length,
       crowdMax: CROWD_MAX, boxColliders: boxColliders.length, cornerTowers: cornerTowers.length },
@@ -2571,7 +2727,7 @@ export function buildTown(THREE, scene, onNotice) {
         hits.push({ kind: "cornerTower", x: +tw.x.toFixed(1), z: +tw.z.toFixed(1), angDeg: tw.angDeg });
       return hits;
     },
-    crowdAgents,
+    crowdAgents, stallSpots, vendorSpots, crowdAudit,
     setCityQuality(level) {
       crowdVisible = level === "low" ? 24 : level === "medium" ? 56 : CROWD_MAX;
       decorGroup.visible = level !== "low";
@@ -2613,7 +2769,7 @@ export function buildTown(THREE, scene, onNotice) {
       beacon.material.emissiveIntensity = 1.3 + Math.sin(t * 2.2) * 0.5;
       safeRingMat.opacity = 0.27 + Math.sin(t * 1.6) * 0.09;
       runeTileMat.opacity = 0.42 + Math.sin(t * 2.1) * 0.16;
-      lanternMat.emissiveIntensity = 1.28 + Math.sin(t * 7.3) * 0.05 + Math.sin(t * 13.7) * 0.03;
+      lanternMat.emissiveIntensity = (1.28 + nightFactor * 1.5) + Math.sin(t * 7.3) * 0.05 + Math.sin(t * 13.7) * 0.03;
       for (const f of flags) { // 三角旗擺動（便宜 rotation）
         f.mesh.rotation.y = f.base + Math.sin(t * 2.2 + f.phase) * 0.3;
         f.mesh.rotation.z = Math.sin(t * 3.1 + f.phase) * 0.07;
