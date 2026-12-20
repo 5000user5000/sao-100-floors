@@ -274,7 +274,7 @@ export function inSecondCityWalkable(x, z) {
   return city2RoadInfo(x, z).d < 13; // 盤山路走廊
 }
 
-// ── paper() 材質工廠（Townplace 紙雕：3 階 toon、陰影面偏冷、flat shading）──
+// ── paper() 材質工廠（紙雕：3 階 toon、陰影面偏冷、flat shading）──
 let _toonMap = null;
 function paper(THREE, color, opts = {}) {
   if (!_toonMap) {

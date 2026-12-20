@@ -311,5 +311,12 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('labour 300/day cap', l1.ok && l1.amount === 300 && chips === 800 && l2.ok === false
     && c.getState().labourClaimedToday === true);
 }
+// 18) 雪花濾鏡：手動開關、預設關、不綁日期；註解不提其他專案名
+{
+  const idx = src('index.html');
+  check('snow filter manual toggle default off', idx.includes('data-snow-filter') && idx.includes('aria-pressed="false"')
+    && idx.includes('__F007_SNOW_FILTER__') && idx.includes("type: 'snow'") && idx.includes('不綁日期'));
+  check('no other project name in second-city', !src('second-city.js').includes('Townplace'));
+}
 console.log(`failed=${failed}`);
 process.exit(failed ? 1 : 0);

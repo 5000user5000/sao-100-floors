@@ -380,7 +380,7 @@
         hint: '場景會在背景載入；選好語言，按開始才進入 LINK START 登入。', back: '← 回到樓層',
         other: '其他', notesTitle: '最近更新',
         notes: [
-          ['進行中', 'Lectio 萊克西奧（原作主城）開放：海岸山城嵌坡台地＋盤山之字路＋40 棟建築可走全區；傳送門廣場、旅店、市集、港口勞務 300/日；出生點傳送門與南岸渡船雙向直達；大廳靜態合批、設計規格入層。'],
+          ['進行中', 'Lectio 萊克西奧（原作主城）開放：海岸山城嵌坡台地＋盤山之字路＋40 棟建築可走全區；傳送門廣場、旅店、市集、港口勞務 300/日；出生點傳送門與南岸渡船雙向直達；大廳靜態合批、設計規格入層；❄️ 雪花濾鏡手動開關（地圖內，不綁日期）。'],
           ['進行中', '莊家 Elias Vane（伊萊亞斯・韋恩）落地、遠景山脊重做、海岸水深色階與邊界過渡、Lectio 預留區（東北沿岸）。'],
           ['#604', 'SVG 規劃圖地圖（中英）、外圈遠景融合、生物署名與芽角兔試接。'],
           ['#430', '完整地圖設定與拓撲圖、Demo 效能分級（手機 mobile tier 與 FPS 逐級降檔）。'],
@@ -392,7 +392,7 @@
         hint: 'The scene loads in the background. Pick a language, then press start to enter LINK START login.', back: '← Back to floors',
         other: 'Other', notesTitle: 'Recent updates',
         notes: [
-          ['In progress', 'Lectio (the original main city) open: coastal mountain town embedded in the slope, switchback road and 40 buildings fully walkable; portal plaza, inn, market and port labour +300/day; spawn portal and south ferry link both ways. Hall static batching; design spec added.'],
+          ['In progress', 'Lectio (the original main city) open: coastal mountain town embedded in the slope, switchback road and 40 buildings fully walkable; portal plaza, inn, market and port labour +300/day; spawn portal and south ferry link both ways. Hall static batching; design spec added; ❄️ manual snow filter toggle in the map (not date-bound).'],
           ['In progress', 'Banker Elias Vane, rebuilt distant ridgelines, coastal depth shading and boundary transitions, Lectio reserve (northeast coast).'],
           ['#604', 'SVG planning-map (zh/en), distant-scenery fusion, creature credits and bud-hare trial.'],
           ['#430', 'Complete map settings with topology map, plus demo performance tiers (mobile tier and step-down FPS scaling).'],
@@ -722,7 +722,19 @@ const seaFx = buildSea(THREE, mat, mesh, scene);
 const skyFx = buildSky(THREE, scene); // 漸層天空球：eco／共用天空載入失敗時的 fallback
 // 共用天空 v0.2：預設跟塔鐘（JST 真實月相／流星雨全塔同步），夜賽以 time.lock 覆寫鎖午夜。
 // mobile tier 預設、eco 停用（eco 亦不載 sky 反射，見 ecoMode 註解）、?sky=off 全關；動態載入失敗 warn 降級漸層天空，燈光不接管（sun/hemi/fog 維持本層）。
-const sharedSky = { sky: null, clock: null, ready: false, failed: false };
+const sharedSky = { sky: null, clock: null, ready: false, failed: false, preset: null, snow: false };
+// ❄️ 雪花濾鏡（DLC 式可選濾鏡）：手動開關、預設關、不綁日期/季節；共用天空 weather 切換。
+function applySnowFilter(on) {
+  sharedSky.snow = !!on;
+  if (sharedSky.ready && sharedSky.preset) {
+    const preset = JSON.parse(JSON.stringify(sharedSky.preset));
+    preset.weather = sharedSky.snow ? { type: 'snow', intensity: 0.7 } : { type: 'clear', intensity: 0 };
+    sharedSky.sky.setPreset(preset);
+  }
+  document.querySelectorAll('[data-snow-filter]').forEach(b => { b.setAttribute('aria-pressed', String(sharedSky.snow)); b.style.background = sharedSky.snow ? '#d9b45b' : '#10201c'; b.style.color = sharedSky.snow ? '#10201c' : '#fff8e6'; });
+  return sharedSky.snow;
+}
+window.__F007_SNOW_FILTER__ = applySnowFilter;
 async function initSharedSky() {
   if (ecoMode || new URLSearchParams(location.search).get('sky') === 'off') return;
   try {
@@ -730,9 +742,11 @@ async function initSharedSky() {
       import('../../shared/sky/sky-core.js'), import('../../shared/sky/sky-render.js')]);
     await loadStarData();
     const preset = await loadPreset('../../shared/sky/presets/floor-007.json');
+    sharedSky.preset = preset;
     sharedSky.clock = new AincradClock();
     sharedSky.sky = new AincradSky({ renderer, scene, camera, preset, quality: 'mobile' });
     sharedSky.ready = true;
+    if (sharedSky.snow) applySnowFilter(true); // 載入前已開雪花：接管後套用
     skyFx.sky.visible = false; // 共用天空接管：隱藏漸層天空球，免遮蓋星空／月相（維護者 PR #337 指出）
     if (state.night) sharedSky.clock.setHours?.(0); // 夜賽鎖定覆寫 provisional
   } catch (err) { sharedSky.failed = true; skyFx.sky.visible = true; console.warn('[floor-007] 共用天空載入失敗，降級漸層天空', err); }
@@ -1440,7 +1454,7 @@ el.innerHTML=`<div style="display:grid;gap:10px;place-items:center;width:min(96v
 <img alt="第七層全層規劃圖" draggable="false" style="position:absolute;user-select:none;-webkit-user-drag:none">
 <span id="f007PlanPoint" role="img" aria-label="目前位置" style="position:absolute;width:18px;height:18px;margin:-9px;border-radius:50%;background:#2f7fe0;border:3px solid #fff;box-shadow:0 1px 5px #0006;pointer-events:none"><span id="f007PlanArrow" style="position:absolute;left:50%;top:-17px;margin-left:-6px;border:6px solid transparent;border-bottom:11px solid #2f7fe0;transform-origin:6px 26px"></span></span>
 </div>
-<div id="f007SkyTime" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:96vw" role="group" aria-label="天空時間">${skyBtn('morning','🌅 早上')}${skyBtn('noon','☀️ 中午')}${skyBtn('golden','🌇 黃昏')}${skyBtn('night','🌙 夜晚')}${skyBtn('live','🕐 實時 LIVE')}</div>
+<div id="f007SkyTime" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:96vw" role="group" aria-label="天空時間">${skyBtn('morning','🌅 早上')}${skyBtn('noon','☀️ 中午')}${skyBtn('golden','🌇 黃昏')}${skyBtn('night','🌙 夜晚')}${skyBtn('live','🕐 實時 LIVE')}<button data-snow-filter aria-pressed="false" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">❄️ 雪花</button></div>
 <button id="f007MapLife" style="min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🍲 生活技能・稀有魚圖鑑</button>
 </div>`;
 document.body.appendChild(el);
@@ -1487,6 +1501,7 @@ function applyLang(){ const en=window.__F007_MENU__?.lang==='en';
   el.querySelector('#f007MapLife').textContent=en?'🍲 Life skills · Rare fish guide':'🍲 生活技能・稀有魚圖鑑';
   const skyLabels=en?['🌅 Morning','☀️ Noon','🌇 Golden hour','🌙 Night','🕐 Live']:['🌅 早上','☀️ 中午','🌇 黃昏','🌙 夜晚','🕐 實時 LIVE'];
   el.querySelectorAll('[data-sky-time]').forEach((b,k)=>b.textContent=skyLabels[k]);
+  const snowBtn=el.querySelector('[data-snow-filter]'); if(snowBtn) snowBtn.textContent=en?'❄️ Snow':'❄️ 雪花';
   const src=en?'./floor-007-plan-en.svg':'./floor-007-plan.svg';
   el.querySelector('#f007PlanSvgLink').href=src;
   image.alt=en?'Floor 7 full-floor plan':'第七層全層規劃圖';
@@ -1510,6 +1525,7 @@ view.onlostpointercapture=e=>touches.delete(e.pointerId);
 el.addEventListener('click',e=>{if(e.target===el)toggle(false);});
 el.querySelector('#f007MapLife').addEventListener('click',e=>{e.stopPropagation();toggle(false);lifeSkills.openPanel();});
 el.querySelectorAll('[data-sky-time]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();window.__F007_SKY_TIME__?.(b.dataset.skyTime);}));
+el.querySelector('[data-snow-filter]')?.addEventListener('click',e=>{e.stopPropagation();const on=window.__F007_SNOW_FILTER__?.(e.currentTarget.getAttribute('aria-pressed')!=='true');setStatus(on?'❄️ 雪花濾鏡：開（手動，不綁日期）':'❄️ 雪花濾鏡：關');});
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat)toggle();if(e.code==='Escape'&&open)toggle(false);});
 setInterval(()=>{if(open)draw();},500);
 return{toggle,draw};})();
