@@ -28,10 +28,157 @@ export const NPCS = {
 
 // 城鎮與湖畔的路人（第 85 層專屬模型，不可互動）；path 為繞圈行走的圓心與半徑
 export const FOLK = [
-  { id: 'vendor', model: 'vendor', x: -14, y: 20 },
-  { id: 'fisher', model: 'fisher', x: lk.x + 4, y: lk.y - 14 },
-  { id: 'child', model: 'child', x: -6, y: 32, path: { r: 4, speed: 0.35 } },
+  { id: 'vendor', name: '商販', model: 'vendor', x: -14, y: 20 },
+  { id: 'fisher', name: '漁夫', model: 'fisher', x: -28, y: 44 },
+  { id: 'child', name: '孩子', model: 'child', x: -6, y: 32, path: { r: 4, speed: 0.35 } },
 ];
+
+// 街坊閒聊（.omc/floor-085-work/text/locals-dialogue.md，原創）：每次一句，tone 為 smile／worry／none
+export const LOCALS = {
+ "fisher": [
+  {
+   "when": "morning",
+   "tone": "smile",
+   "text": "今早第一竿就沉得很，拉上來一瞧，半截樹根還掛著我昨天丟的鉤。"
+  },
+  {
+   "when": "noon",
+   "tone": "none",
+   "text": "正午的魚都躲在岸邊那片樹影底下，我也想去擠個位子。"
+  },
+  {
+   "when": "night",
+   "tone": "worry",
+   "text": "入夜收線得慢，岸上那排藍花一晃，我就分不清哪顆是浮子了。"
+  },
+  {
+   "when": "ch1",
+   "tone": "worry",
+   "text": "岑舟那雙鞋擰出來的水，都夠我養半桶小魚了，他究竟走哪條路回來的？"
+  },
+  {
+   "when": "ch2",
+   "tone": "none",
+   "text": "在湖邊看不準遠近，就往水裡彈顆小石子，等那圈波紋過去再瞧。"
+  },
+  {
+   "when": "ch3",
+   "tone": "smile",
+   "text": "邵衡拿石釘看水流，我拿麵包屑，偶爾還能多帶條魚回來。"
+  },
+  {
+   "when": "after",
+   "tone": "smile",
+   "text": "聽說你們打贏了三頭漩渦，我這條最大的魚可得留給你們加菜。"
+  },
+  {
+   "when": "after",
+   "tone": "none",
+   "text": "那兩個新手剛才跟我借了抄網，說要撈岑舟上回掉進湖裡的那支筆。"
+  }
+ ],
+ "vendor": [
+  {
+   "when": "morning",
+   "tone": "none",
+   "text": "早上這批紙剛裁好，邊角留給禾青夾在巡路圖裡當路條。"
+  },
+  {
+   "when": "noon",
+   "tone": "smile",
+   "text": "趁太陽還照得到我這半邊攤子，濕了的圖攤開來曬，算你免費。"
+  },
+  {
+   "when": "night",
+   "tone": "worry",
+   "text": "燈下看兩捆繩都是灰的，勞駕替我摸摸哪捆打了雙結。"
+  },
+  {
+   "when": "ch1",
+   "tone": "smile",
+   "text": "禾青買炭筆總挑最短的，說這樣彎腰剪花才不會戳著肚子。"
+  },
+  {
+   "when": "ch2",
+   "tone": "worry",
+   "text": "岑舟託我留張大一點的紙，莫非那湖又比他畫的寬了？"
+  },
+  {
+   "when": "ch3",
+   "tone": "none",
+   "text": "邵衡訂的炭筆得裹兩層蠟紙，光是送到迴廊，紙角就能擠出水來。"
+  },
+  {
+   "when": "after",
+   "tone": "smile",
+   "text": "上行的路一開，頭一筆生意竟是兩塊洗鞋的皂，還得切得一樣重。"
+  },
+  {
+   "when": "after",
+   "tone": "none",
+   "text": "往上走要帶張圖嗎，背面我留白了，回來時好添上你走過的路。"
+  }
+ ],
+ "child": [
+  {
+   "when": "morning",
+   "tone": "smile",
+   "text": "你蹲下來看，花圃裡每一滴露水都裝得下一座倒過來的轉移門！"
+  },
+  {
+   "when": "noon",
+   "tone": "none",
+   "text": "我在等石碑的影子碰到鞋尖，碰到了就輪我去顧攤。"
+  },
+  {
+   "when": "night",
+   "tone": "worry",
+   "text": "天黑了你能陪我走到北門嗎，我認得路，可是那排桶會咚咚叫。"
+  },
+  {
+   "when": "ch1",
+   "tone": "none",
+   "text": "禾青叫我壓住這張圖，我換隻手給你看，底下還有個濕腳印。"
+  },
+  {
+   "when": "ch2",
+   "tone": "smile",
+   "text": "如果湖裡那盞燈也有根，魚游過去會不會被絆倒呀？"
+  },
+  {
+   "when": "ch3",
+   "tone": "worry",
+   "text": "我放的兩片葉子只回來一片，另一片會不會順著石槽跑遠了？"
+  },
+  {
+   "when": "after",
+   "tone": "smile",
+   "text": "你們打贏那條蛇啦，那我畫它的時候，三張嘴都得嘟起來！"
+  },
+  {
+   "when": "after",
+   "tone": "smile",
+   "text": "今天出門的兩個哥哥都把鞋底拍給我看，我是這場比賽的裁判喔！"
+  }
+ ]
+};
+// 進度階段：由上往下取第一個符合；第四章至守層戰前沿用第三章
+export function localStage(flag) {
+  if (flag('flag_f085_trihead_defeated')) return 'after';
+  if (flag('flag_f085_lights_read')) return 'ch3';
+  if (flag('flag_f085_route_taken')) return 'ch2';
+  return 'ch1';
+}
+export function timeSlot(hour) { return hour >= 5 && hour < 10 ? 'morning' : hour >= 10 && hour < 17 ? 'noon' : 'night'; }
+// 首次碰面或階段改變先說劇情句，之後時段句與劇情句交替；通關後兩句劇情句輪流
+export function pickLocal(memo, id, stage, hour) {
+  let c = memo[id];
+  if (!c || c.stage !== stage) c = memo[id] = { stage, n: 0 };
+  const lines = LOCALS[id], story = lines.filter((l) => l.when === stage), slot = lines.find((l) => l.when === timeSlot(hour));
+  const l = c.n % 2 === 0 ? story[(c.n / 2) % story.length] : slot;
+  c.n++;
+  return l;
+}
 
 // 互動點（平面座標）
 export const SPOTS = {
@@ -49,6 +196,9 @@ export const SPOTS = {
   plate: { ...at(-5, 7), label: '轉動入口導板', r: 3 },
   lever: { ...at(5, -7), label: '拉下回程拉桿', r: 3 },
   exit: { x: h9.x, y: h9.y + 20, label: '走上行出口', r: 4 },
+  vendor: { x: -14, y: 20, label: '和商販聊聊', r: 3 },
+  fisher: { x: -28, y: 44, label: '和漁夫聊聊', r: 3 },
+  child: { x: -6, y: 32, label: '和孩子聊聊', r: 3 },
   // 支線（story.md「兩條選做支線」，台詞原創補完）
   prints: { x: lk.x + 10, y: lk.y - 4, label: '查看乾岸上的兩串鞋印', r: 3.5 },
   shoe: { x: lk.x + 26, y: lk.y + 30, label: '撥開草叢', r: 3.5 },
@@ -171,6 +321,7 @@ export class Quest {
     let raw = null;
     try { raw = store?.getItem(SAVE_KEY); } catch {}
     this.s = parseSave(raw);
+    this.chat = {};
     this.log = createQuestLog({ quests: SIDE_DEFS, flags: (f) => this.flag(f), storage: store || undefined, memoryOnly: !store, key: SIDE_KEY });
   }
   get shoesPaired() { const st = this.side('two-left-shoes'); return st === 'done' || st === 'ready'; }
@@ -189,7 +340,7 @@ export class Quest {
   get ridgeOpen() { return this.flag('flag_f085_ridge_open') || this.s.sluice.plate; }
   // 依目前進度可用的互動點
   available() {
-    const id = this.step.id, out = ['heqing'];
+    const id = this.step.id, out = ['heqing', 'vendor', 'fisher', 'child'];
     if (id === 'map' || id === 'epilogue') out.push('barrel');
     if (this.s.step >= 2) out.push('cenzhou');
     if (id === 'lights') out.push('flowers', 'stone', 'slope');
@@ -205,6 +356,10 @@ export class Quest {
     const st = this.step.id, s = this.s;
     s.seen[id] = true;
     switch (id) {
+      case 'vendor': case 'fisher': case 'child': {
+        const l = pickLocal(this.chat, id, localStage((f) => this.flag(f)), this.hour ? this.hour() : new Date().getHours());
+        return { lines: [[FOLK.find((f) => f.id === id).name, l.text, l.tone]] };
+      }
       case 'heqing': return { lines: this.flag('flag_f085_trihead_defeated') ? [['禾青', '帶隊的孩子說，這回連襪子都乾著。']] : DIALOGUE.heqing };
       case 'barrel':
         if (st === 'map') { this.set('flag_f085_route_taken'); this.advance(); return { lines: DIALOGUE.barrel, pickup: true }; }

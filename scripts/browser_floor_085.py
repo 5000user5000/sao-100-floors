@@ -196,6 +196,16 @@ def main():
           return { pose: n.pose, morphs: n.morphs.length, folk: Object.fromEntries(s.folk.map((f) => [f.def.id, f.pose])), src: Object.values(s.npcs).every((q) => q.acts.Talk) }; })()""")
         assert npc["pose"] == "Idle" and npc["morphs"] > 0 and npc["src"], f"npc model not wired {npc}"
         assert npc["folk"] == {"vendor": "Idle", "fisher": "Idle", "child": "Walk"}, f"townsfolk poses {npc}"
+        # 街坊：三人都能搭話，說話時播 Talk，結束後回到原本動作
+        for fid in ("vendor", "fisher", "child"):
+            r = page.evaluate(f"""(async () => {{ const s = __f085.story, f = s.folk.find((q) => q.def.id === '{fid}');
+              const raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+              const x = f.g.position.x, y = -f.g.position.z; __f085.place(x + 1.5, y, 0); await raf(); await raf();
+              const near = s.near; s.interact(); await raf();
+              const out = {{ near, open: s.open, pose: f.pose, who: document.getElementById('dwho').textContent }};
+              s.skip(); await raf(); out.after = f.pose; return out; }})()""")
+            assert r["near"] == fid and r["open"] and r["pose"] == "Talk" and r["who"], f"local {fid} not talkable {r}"
+            assert r["after"] == ("Walk" if fid == "child" else "Idle"), f"local {fid} pose after talk {r}"
         shoes = "(() => { const v = {}; __f085.story.npcs.cenzhou.g.traverse((o) => { if (o.name === 'Shoe_R_Light' || o.name === 'Boot_R') v[o.name] = o.visible; }); return v; })()"
         assert page.evaluate(shoes) == {"Shoe_R_Light": True, "Boot_R": False}, f"default shoes {page.evaluate(shoes)}"
         page.evaluate("""(async () => { const q = __f085.quest, s = __f085.story; q.set('flag_f085_lights_read');

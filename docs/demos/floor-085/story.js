@@ -41,7 +41,7 @@ function animate(f, dt) {
 }
 // 台詞語氣：資料可在台詞第三欄標 'smile'／'worry'；沒有時開場微笑，含困擾字眼時皺眉
 export function lineTone(line, first) {
-  if (line[2]) return line[2];
+  if (line[2]) return line[2] === 'none' ? null : line[2];
   if (/不對勁|糊|淡|拐|反了|找不到|沖/.test(line[1])) return 'worry';
   return first ? 'smile' : null;
 }
@@ -169,7 +169,7 @@ export class Story {
     if (this.open) return this.next();
     const id = this.near; if (!id) return false;
     const r = this.quest.interact(id);
-    const sp = this.npcs[id];
+    const sp = this.npcs[id] || this.folk.find((f) => f.def.id === id);
     this.spoke = false;
     if (sp) { this.speaker = sp; setPose(sp, 'Talk'); setFace(sp, lineTone(r.lines[0] || ['', ''], true)); }
     this.sfx?.play(r.pickup ? 'pickup' : 'click'); this.syncShoes();
@@ -207,10 +207,12 @@ export class Story {
       const p = f.def.path, fx = p ? f.def.x + Math.cos(f.a) * p.r : f.def.x, fy = p ? f.def.y + Math.sin(f.a) * p.r : f.def.y;
       f.g.visible = Math.hypot(x - fx, y - fy) < (this.lowSpec ? 50 : 140);
       if (!f.g.visible) continue;
-      if (p) { f.a += (p.speed / p.r) * dt * 3; f.g.position.set(fx, heightAt(fx, fy), -fy); f.g.rotation.y = Math.atan2(-Math.sin(f.a), -Math.cos(f.a)); }
+      if (p && !(this.open && this.speaker === f)) { f.a += (p.speed / p.r) * dt * 3; f.g.position.set(fx, heightAt(fx, fy), -fy); f.g.rotation.y = Math.atan2(-Math.sin(f.a), -Math.cos(f.a)); }
+      if (p) { SPOTS[f.def.id].x = fx; SPOTS[f.def.id].y = fy; }
+      if (this.speaker === f) f.g.rotation.y = Math.atan2(x - fx, -(y - fy)) + Math.PI;
       animate(f, dt);
     }
-    if (this.speaker && !this.open) { setPose(this.speaker, 'Idle'); setFace(this.speaker, null); this.speaker = null; }
+    if (this.speaker && !this.open) { setPose(this.speaker, this.speaker.def.path ? 'Walk' : 'Idle'); setFace(this.speaker, null); this.speaker = null; }
     // 最近的可用互動點
     let best = null, bd = Infinity;
     const avail = this.quest.available();

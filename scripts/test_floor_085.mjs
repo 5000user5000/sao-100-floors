@@ -371,4 +371,23 @@ await test('岑舟換鞋：模型有 Shoe_R_Light（預設顯示）與 Boot_R（
   assert.ok(q.shoesPaired); assert.equal(q.side('two-left-shoes'), 'done');
   assert.ok(new Quest(store).shoesPaired, '讀檔後仍是成對的鞋');
 });
+await test('街坊閒聊：依旗標取階段、時段分晨午夜；先劇情句再與時段句交替，進度改變重來，通關後兩句輪流', async () => {
+  const { LOCALS, localStage, timeSlot, pickLocal } = await import('../docs/demos/floor-085/quest.js');
+  for (const k of ['fisher', 'vendor', 'child']) { assert.equal(LOCALS[k].length, 8); for (const l of LOCALS[k]) assert.ok(['smile', 'worry', 'none'].includes(l.tone)); }
+  const F = (...on) => (f) => on.includes(f);
+  assert.equal(localStage(F()), 'ch1'); assert.equal(localStage(F('flag_f085_route_taken')), 'ch2');
+  assert.equal(localStage(F('flag_f085_route_taken', 'flag_f085_lights_read', 'flag_f085_ridge_open')), 'ch3');
+  assert.equal(localStage(F('flag_f085_trihead_defeated')), 'after');
+  assert.equal(timeSlot(5), 'morning'); assert.equal(timeSlot(9), 'morning'); assert.equal(timeSlot(10), 'noon'); assert.equal(timeSlot(17), 'night'); assert.equal(timeSlot(4), 'night');
+  const memo = {};
+  assert.equal(pickLocal(memo, 'fisher', 'ch1', 12).when, 'ch1');
+  assert.equal(pickLocal(memo, 'fisher', 'ch1', 12).when, 'noon');
+  assert.equal(pickLocal(memo, 'fisher', 'ch1', 20).when, 'ch1');
+  assert.equal(pickLocal(memo, 'fisher', 'ch2', 20).when, 'ch2', '進度改變先說劇情句');
+  const a = [0, 1, 2, 3].map(() => pickLocal(memo, 'child', 'after', 7));
+  assert.deepEqual(a.map((l) => l.when), ['after', 'morning', 'after', 'morning']); assert.notEqual(a[0].text, a[2].text);
+  const q = new Quest(null); q.hour = () => 8;
+  const r = q.interact('vendor'); assert.equal(r.lines.length, 1); assert.equal(r.lines[0][0], '商販'); assert.ok(q.available().includes('child'));
+  assert.equal(q.step.id, 'map', '閒聊不改進度');
+});
 console.log(`# ${n} tests passed`);
