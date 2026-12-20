@@ -18,7 +18,7 @@ test('all eight townspeople have lines for every weather, hour and the fallback'
 });
 
 test('the line follows the weather and the hour, both matches first, and is the one in the document', () => {
-  const doc = readFileSync(new URL('../floors/floor-024/npcs/folk-dialogue.md',import.meta.url),'utf8');
+  const doc = readFileSync(new URL('../floors/floor-024/folk-dialogue.md',import.meta.url),'utf8');
   const said = (id,hours,weather,n = 0) => lineFor(id,{hours,weather},n).text;
   assert.equal(said('fisher',8,'clear'),'日頭一照，魚都躲到船底吃早飯去啦。');
   assert.equal(said('fisher',14,'light_rain'),'雨點打得浮子直跳，害我白提了八回竿。');

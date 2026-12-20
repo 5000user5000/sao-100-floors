@@ -1,3 +1,18 @@
+---
+quest_id: quest-f024-sluice-lock
+floor: 24
+strata_act: 3
+title_zh: "師傅留的第四個刻痕"
+title_en: "The Master's Fourth Notch"
+quest_type: "支線"
+estimated_duration_min: 15
+recommended_level: "38-42"
+prerequisites: [flag_f024_channel_open]
+world_flags_set: [flag_f024_sluice_ruler_done]
+ai_assisted: true
+ai_workflow: "Codex 依舊水閘與 1A2B 密碼鎖機制草擬流程，Claude 協助校對。"
+---
+
 # 支線｜師傅留的第四個刻痕
 
 原創補完，數值暫定（provisional）。舊水閘的 1A2B 密碼鎖只裝在橋匠的舊工具櫃上。櫃子與[主線控制台](bells.md)分開，解謎不影響開渠、首領或上樓，也不消耗寶箱工具。

@@ -1,3 +1,18 @@
+---
+quest_id: quest-f024-lost-pets
+floor: 24
+strata_act: 3
+title_zh: "帕納雷澤尋寵委託"
+title_en: "Lost Pets of Panareze"
+quest_type: "日常任務"
+estimated_duration_min: 10
+recommended_level: "38-42"
+prerequisites: ["抵達帕納雷澤轉移門廣場"]
+world_flags_set: []
+ai_assisted: true
+ai_workflow: "Codex 依每日委託格式與地圖草擬尋寵委託，Claude 協助校對。"
+---
+
 # 帕納雷澤轉移門廣場｜尋寵委託
 
 原創補完，數量、報酬與距離均為 provisional。格式沿用[每日委託](board-templates.md)，委託獨立結算，不推進劇情，全程不需戰鬥。地名見[地圖](../map.yaml)。

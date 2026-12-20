@@ -1,3 +1,18 @@
+---
+quest_id: quest-f024-bells-script
+floor: 24
+strata_act: 3
+title_zh: "湖面之下的鐘聲｜主線劇情稿"
+title_en: "Bells Beneath the Lake: Script"
+quest_type: "主線"
+estimated_duration_min: 35
+recommended_level: "38-42"
+prerequisites: ["抵達帕納雷澤"]
+world_flags_set: [flag_f024_channel_open, flag_f024_bellback_defeated]
+ai_assisted: true
+ai_workflow: "Claude 依主線規格 bells.md 草擬對白、演出與教學提示文本。"
+---
+
 # 湖面之下的鐘聲｜主線劇情草稿
 
 **狀態**　使用者已通過，待接入遊戲。接入時所有對話都要可跳過（使用者要求）。

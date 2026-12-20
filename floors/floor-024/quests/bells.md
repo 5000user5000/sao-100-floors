@@ -5,6 +5,7 @@ strata_act: 3
 title_zh: 湖面之下的鐘聲
 title_en: Bells Beneath the Lake
 quest_type: 主線
+recommended_level: "38-42"
 estimated_duration_min: 35
 prerequisites: [抵達帕納雷澤]
 world_flags_set: [flag_f024_channel_open, flag_f024_bellback_defeated]

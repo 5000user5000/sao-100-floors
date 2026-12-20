@@ -1,3 +1,18 @@
+---
+quest_id: quest-f024-herb-basket
+floor: 24
+strata_act: 3
+title_zh: "一只會漏水的藥籃"
+title_en: "The Leaking Herb Basket"
+quest_type: "支線 / 生活技"
+estimated_duration_min: 20
+recommended_level: "38-42"
+prerequisites: ["抵達帕納雷澤"]
+world_flags_set: []
+ai_assisted: true
+ai_workflow: "Codex 依採藥手冊草擬委託範本與小支線，Claude 協助校對。"
+---
+
 # 採藥委託與支線｜一只會漏水的藥籃
 
 原創補完，晨 05–10、午 10–17、夜 17 至翌日 05，數值均為 provisional。採集位置、時段與重生見[湖岸採藥手冊](../items/herbs.md)。藥師棠梨在帕納雷澤市集的花攤旁工作，離席時可把藥草放進她的交件籃。
