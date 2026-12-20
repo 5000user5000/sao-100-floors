@@ -504,7 +504,7 @@ export function buildWater(lowSpec) {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const a = vid[j * (nx + 1) + i], b = vid[j * (nx + 1) + i + 1], c = vid[(j + 1) * (nx + 1) + i], e = vid[(j + 1) * (nx + 1) + i + 1];
     if (a < 0 || b < 0 || c < 0 || e < 0) continue;
-    idx.push(a, c, b, b, c, e);
+    idx.push(a, b, c, b, e, c); // 正面朝上（先前反向，從上方看會被背面剔除，白天湖面整片消失）
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
@@ -531,18 +531,18 @@ void main(){
   vec3 v = normalize(cameraPosition - vec3(vP.x, vP.y, vP.z));
   float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   float k = smoothstep(0.0, 4.5, vD);
-  vec3 shallow = mix(vec3(0.42,0.80,0.72), vec3(0.10,0.30,0.36), uNight);
-  vec3 deep = mix(vec3(0.05,0.33,0.52), vec3(0.02,0.06,0.16), uNight);
+  vec3 shallow = mix(vec3(0.03,0.16,0.18), vec3(0.06,0.18,0.24), uNight);
+  vec3 deep = mix(vec3(0.006,0.06,0.13), vec3(0.01,0.04,0.11), uNight);
   vec3 c = mix(shallow, deep, k);
-  c = mix(c, uSky, 0.15 + fr * 0.55);
+  c = mix(c, uSky * mix(0.6, 0.35, uNight), 0.06 + fr * 0.4);
   float sp = pow(max(dot(reflect(-uSun, n), v), 0.0), 120.0);
   c += sp * mix(vec3(1.0,0.95,0.8), vec3(0.5,0.85,1.0), uNight) * 1.2;
   // 夜晚月光碎影：波紋法線打散成一道光帶
   float mg = pow(max(dot(reflect(-uMoon, n), v), 0.0), 14.0);
-  c += uNight * (mg * 5.0 + pow(max(dot(reflect(-uMoon, n), v), 0.0), 6.0) * 0.35) * vec3(0.75, 0.88, 1.0);
+  c += uNight * (mg * 2.2 + pow(max(dot(reflect(-uMoon, n), v), 0.0), 6.0) * 0.35) * vec3(0.75, 0.88, 1.0);
   float edge = 1.0 - smoothstep(0.0, 0.6, vD);
-  c = mix(c, vec3(0.9,0.97,0.95), edge * 0.35 * (1.0 - uNight));
-  gl_FragColor = vec4(c, mix(0.55, 0.92, k));
+  c = mix(c, vec3(0.85,0.95,0.92), edge * 0.25 * (1.0 - uNight));
+  gl_FragColor = vec4(c, mix(0.82, 0.96, k));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>

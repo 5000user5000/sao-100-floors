@@ -2,7 +2,7 @@
 // 模型皆由 scripts/build_floor_085_*.py 以 Blender 產生；手機使用 _low 版本。
 import * as T from '../floor-041/three.module.min.js';
 import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
-import { NODES, heightAt, rng, routeDist, signedDist, LAKE, walkable } from './data.js';
+import { NODES, heightAt, rng, routeDist, signedDist, LAKE, walkable , WATER_LEVEL } from './data.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 // 平面朝向 (fx,fy) → glb 正面（局部 +z）的 rotation.y
@@ -199,7 +199,7 @@ export class Foes {
       }
       let dyaw = f.yaw - f.g.rotation.y; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
       f.g.rotation.y += dyaw * Math.min(1, dt * 5);
-      f.g.position.set(f.x, heightAt(f.x, f.y) - (f.trough ? 0.1 : 0), -f.y);
+      f.g.position.set(f.x, f.trough ? heightAt(f.x, f.y) - 0.1 : Math.max(heightAt(f.x, f.y), WATER_LEVEL - 0.6), -f.y); // 淺灘涉水：不沉到湖底
       f.mixer.update(dt);
     }
     return active;

@@ -452,4 +452,10 @@ await test('圖鑑：4 魔物、9 區域、12 物品對應遊戲資料；首次�
   const bad = parseSave(JSON.stringify({ v: SAVE_VERSION, codex: { monsters: { crab: true, 'x<y': true, mushroom: 1 }, zones: [1] } }));
   assert.deepEqual(bad.codex, { monsters: { crab: true }, zones: {}, drops: {} });
 });
+await test('魔物模型（第三版）：六個 glb 都在且 ≤ 3MB；蟹的受擊半徑、攻擊距離與頭頂高度配合 2.23 公尺新模型', async () => {
+  const { FOE_BODY, FOE_STATS } = await import('../docs/demos/floor-085/combat.js');
+  for (const k of ['crab', 'treefolk', 'mushroom']) for (const suf of ['', '_low']) { const st = statSync(join(DIR, 'models', `foe_${k}${suf}.glb`)); assert.ok(st.size > 1000 && st.size < 3 * 1024 * 1024, k + suf); }
+  assert.ok(FOE_BODY.crab.r >= 1.2 && FOE_BODY.crab.top >= 2.6); assert.ok(FOE_STATS.crab.reach >= 3);
+  for (const k of ['crab', 'treefolk', 'mushroom']) assert.ok(FOE_BODY[k], k);
+});
 console.log(`# ${n} tests passed`);

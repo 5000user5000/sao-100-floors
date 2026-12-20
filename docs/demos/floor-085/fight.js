@@ -1,8 +1,8 @@
 // 第 85 層戰鬥：玩家連擊／劍技／閃避／格擋、野外魔物追擊與預兆攻擊、三頭漩渦 Boss 戰與結算。
 // 規則與數值在 combat.js（純邏輯），這裡負責畫面、動作與輸入。
 import * as T from '../floor-041/three.module.min.js';
-import { PlayerCombat, PLAYER, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD, angDiff } from './combat.js';
-import { NODES, heightAt, walkable } from './data.js';
+import { PlayerCombat, PLAYER, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD, angDiff , FOE_BODY } from './combat.js';
+import { NODES, heightAt, walkable , WATER_LEVEL } from './data.js';
 
 const IMPACT = 0.5; // 攻擊動作片段中的命中點比例
 const BITE_CLIP = { L: 'BiteLeft', M: 'Bite', R: 'BiteRight' };
@@ -123,7 +123,7 @@ export class Fight {
     for (const f of this.foes.list) {
       if (f.st === 'dead' || !f.g.visible) continue;
       const d = Math.hypot(f.x - x, f.y - y);
-      if (d > reach + 0.9 || (!all && angDiff(yaw, dirTo(x, y, f.x, f.y)) > PLAYER.frontArc)) continue;
+      if (d > reach + FOE_BODY[f.kind].r || (!all && angDiff(yaw, dirTo(x, y, f.x, f.y)) > PLAYER.frontArc)) continue;
       const facing = Math.PI - f.g.rotation.y;
       const rel = angDiff(facing, dirTo(f.x, f.y, x, y));
       const m = foeDamageMul(f.kind, rel, f.st === 'windup');
@@ -238,14 +238,14 @@ export class Fight {
       }
       let dyaw = f.yaw - f.g.rotation.y; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
       f.g.rotation.y += dyaw * Math.min(1, dt * 6);
-      f.g.position.set(f.x, heightAt(f.x, f.y) - (f.trough ? 0.1 : 0), -f.y);
+      f.g.position.set(f.x, f.trough ? heightAt(f.x, f.y) - 0.1 : Math.max(heightAt(f.x, f.y), WATER_LEVEL - 0.6), -f.y); // 淺灘涉水：不沉到湖底
       f.mixer.update(dt);
     }
     // 魔物血條（最近攻擊的目標）
     this.lastFoeT = (this.lastFoeT || 0) - dt;
     const lf = this.lastFoe;
     if (lf && this.lastFoeT > 0 && lf.st !== 'dead' && lf.g.visible) {
-      wp.set(lf.x, heightAt(lf.x, lf.y) + (lf.kind === 'treefolk' ? 4.8 : 2.4), -lf.y);
+      wp.set(lf.x, heightAt(lf.x, lf.y) + FOE_BODY[lf.kind].top, -lf.y);
       const s = this.screen(wp, {});
       this.el.foe.style.display = s.ok ? 'block' : 'none';
       this.el.foe.style.transform = `translate(${s.x - 50}px, ${s.y}px)`;

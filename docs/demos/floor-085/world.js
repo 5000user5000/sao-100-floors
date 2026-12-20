@@ -133,7 +133,7 @@ const moonStreak = (() => {
   const fade = x.createLinearGradient(0, 0, 64, 0); fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.5, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
   x.globalCompositeOperation = 'destination-out'; x.fillStyle = fade; x.fillRect(0, 0, 64, 512);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapT = T.RepeatWrapping;
-  const m = new T.Mesh(new T.PlaneGeometry(16, 220).rotateX(-Math.PI / 2).translate(0, 0, -110), new T.MeshBasicMaterial({ map: t, color: new T.Color(3.2, 3.6, 4.4), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+  const m = new T.Mesh(new T.PlaneGeometry(12, 220).rotateX(-Math.PI / 2).translate(0, 0, -110), new T.MeshBasicMaterial({ map: t, color: new T.Color(2.0, 2.3, 2.8), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
   m.name = 'moon-streak'; m.visible = false; m.renderOrder = 2; scene.add(m);
   return m;
 })();
@@ -381,8 +381,8 @@ function frame() {
       const bodies = [];
       for (const f of foes.list) {
         if (!f.g.visible || Math.hypot(f.x - state.x, f.y - state.y) > L + 4) continue;
-        const h = heightAt(f.x, f.y), big = f.kind === 'treefolk', r = big ? 1.1 : 0.8;
-        bodies.push({ capsules: [{ a: { x: f.x, y: h + r * 0.5, z: -f.y }, b: { x: f.x, y: h + (big ? 3.4 : 1.4), z: -f.y }, radius: r }] });
+        const h = heightAt(f.x, f.y), CAP = { treefolk: [1.1, 3.4], crab: [1.0, 2.0], mushroom: [0.8, 1.4] }, [r, top] = CAP[f.kind] || CAP.mushroom;
+        bodies.push({ capsules: [{ a: { x: f.x, y: h + r * 0.5, z: -f.y }, b: { x: f.x, y: h + top, z: -f.y }, radius: r }] });
       }
       if (boss.g.visible && !boss.g.userData.gone && Math.hypot(boss.x - state.x, boss.y - state.y) < L + 10) bodies.push({ capsules: [{ a: { x: boss.x, y: boss.g.position.y + 2, z: -boss.y }, b: { x: boss.x, y: boss.g.position.y + 8, z: -boss.y }, radius: 3.4 }] });
       if (bodies.length) {

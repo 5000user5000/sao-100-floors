@@ -36,7 +36,8 @@ function gridMesh(ox, oy, step, nx, ny, keep, hole) {
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
     const x = ox + i * step, y = oy + j * step;
     if (!keep(x, y)) continue;
-    const h = heightAt(x, y);
+    // 湖內頂點壓到水面下：粗網格內插會把淺灘抬出水面（白天看到一片沙地蓋住湖水）
+    const h = signedDist(x, y, LAKE) < 0 ? Math.min(heightAt(x, y), WATER_LEVEL - 0.9) : heightAt(x, y);
     vid[j * (n + 1) + i] = pos.length / 3;
     pos.push(x, h, -y);
     const { node, dist } = nearestNode(x, y);
