@@ -48,32 +48,35 @@ export function createForge({
   let done = {};      // opId → 先前結果，重按或讀檔後重送不重複結算
 
   // 材料與費用按物品 ID 合計後才檢查，避免同一貨幣分兩筆各自通過。
+  // 合計超出安全整數時回傳 null，由呼叫端拒絕。
   const need = (inputs = {}, fee = 0) => {
     const total = {};
     for (const [id, n] of Object.entries(inputs)) total[id] = (total[id] || 0) + n;
     if (fee > 0) total[currency] = (total[currency] || 0) + fee;
-    return total;
+    return Object.values(total).every(Number.isSafeInteger) ? total : null;
   };
   const lacking = (total) => Object.entries(total)
     .filter(([id, n]) => inventory.count(id) < n)
     .map(([id, n]) => ({ item: id, need: n, have: inventory.count(id) }));
-  // 逐筆扣除並檢查結果；途中失敗就把已扣的加回去。
+  // 逐筆扣除，remove() 只有回傳 true 才算成功；途中失敗就把已扣的加回去。
+  const refund = (taken) => { for (const [tid, tn] of taken) inventory.add(tid, tn); };
   const pay = (total) => {
     const taken = [];
     for (const [id, n] of Object.entries(total)) {
-      if (inventory.remove(id, n) === false) {
-        for (const [tid, tn] of taken) inventory.add(tid, tn);
+      if (inventory.remove(id, n) !== true) {
+        refund(taken);
         return fail('remove-failed', { item: id });
       }
       taken.push([id, n]);
     }
-    return null;
+    return { ok: true, taken };
   };
   const charge = (inputs, fee) => {
     if (!validCost(inputs, fee)) return fail('invalid-cost');
     const prot = usesProtected(inputs);
     if (prot.length) return fail('protected', { items: prot });
     const total = need(inputs, fee);
+    if (!total) return fail('invalid-cost');
     const lack = lacking(total);
     if (lack.length) return fail('missing', { missing: lack });
     return pay(total);
@@ -92,8 +95,8 @@ export function createForge({
     return once(opId, () => {
       const r = defs.get(recipeId);
       if (!r) return fail('unknown');
-      const err = charge(r.inputs, r.fee);
-      if (err) return err;
+      const paid = charge(r.inputs, r.fee);
+      if (!paid.ok) return paid;
       if (r.output.equipment) {
         const e = r.output.equipment;
         serial += 1;
@@ -104,7 +107,11 @@ export function createForge({
         return { ok: true, uid, equipment: view(gear[uid]) };
       }
       const amount = r.output.amount || 1;
-      inventory.add(r.output.item, amount);
+      // 成品放不進背包：退回實際扣掉的材料與費用，不記錄、opId 不結算，可用同一 opId 重試。
+      if (inventory.add(r.output.item, amount) === false) {
+        refund(paid.taken);
+        return fail('bag-full', { item: r.output.item });
+      }
       log({ type: 'craft', recipe: r.id, item: r.output.item, amount, maker });
       return { ok: true, item: r.output.item, amount };
     });
@@ -119,8 +126,8 @@ export function createForge({
       const rate = policy.rates[next - 1];
       if (rate === undefined) return fail('max-level');
       const { inputs = {}, fee = 0 } = policy.cost(next) || {};
-      const err = charge(inputs, fee);
-      if (err) return err;
+      const paid = charge(inputs, fee);
+      if (!paid.ok) return paid;
       const success = rng() < rate;
       const from = g.level;
       if (success) {
@@ -176,8 +183,8 @@ export function createForge({
         const cost = repairCost(uid);
         if (!Number.isSafeInteger(cost) || cost < 0) return fail('invalid-cost');
         if (cost === 0) return fail('not-damaged');
-        const err = charge({}, cost);
-        if (err) return err;
+        const paid = charge({}, cost);
+        if (!paid.ok) return paid;
         g.durability = g.maxDurability;
         g.broken = false;
         log({ type: 'repair', uid, cost });
@@ -188,6 +195,10 @@ export function createForge({
       history: structuredClone(history), done: structuredClone(done) }),
     load(data) {
       if (!data || data.version !== FORGE_VERSION) return fail('version', { expected: FORGE_VERSION, got: data?.version });
+      const isMap = (v) => v == null || (typeof v === 'object' && !Array.isArray(v));
+      const serialOk = data.serial == null || (Number.isSafeInteger(data.serial) && data.serial >= 0);
+      if (!serialOk || !isMap(data.gear) || !isMap(data.done) || !(data.history == null || Array.isArray(data.history)))
+        return fail('bad-data');
       serial = data.serial || 0;
       gear = structuredClone(data.gear || {});
       history = structuredClone(data.history || []);

@@ -218,3 +218,50 @@ test('需要工坊識別碼；兩個工坊的劍存讀後仍各自獨立', () =>
   assert.equal(b2.forge.get(ub).level, 0);
   assert.equal(a2.forge.get(ub), null);
 });
+
+test('成品放不進背包時退回材料與費用，不記錄，同一 opId 騰出空間後只成交一次', () => {
+  const base = inv({ ore: 4, col: 1000, ingot: 3, 'story-key': 1, stone: 10 });
+  let room = false;
+  const inventory = { ...base, add(id, n = 1) { if (id === 'ingot' && !room) return false; base.add(id, n); return true; } };
+  const { forge } = setup({ inventory });
+  const before = JSON.stringify(base.toJSON());
+  const r = forge.craft('ingot', { opId: 'full' });
+  assert.equal(r.ok, false); assert.equal(r.reason, 'bag-full');
+  assert.equal(JSON.stringify(base.toJSON()), before);
+  assert.deepEqual(forge.toJSON().history, []); assert.deepEqual(forge.toJSON().done, {});
+  room = true;
+  assert.equal(forge.craft('ingot', { opId: 'full' }).ok, true);
+  assert.equal(forge.craft('ingot', { opId: 'full' }).duplicate, true);
+  assert.equal(base.count('ore'), 2); assert.equal(base.count('col'), 995); assert.equal(base.count('ingot'), 4);
+  assert.equal(forge.toJSON().history.length, 1);
+});
+
+test('remove() 非 true 一律視為失敗並還原', () => {
+  const base = inv({ ore: 4, col: 1000 });
+  const inventory = { ...base, remove: (id, n) => (id === 'col' ? undefined : base.remove(id, n)) };
+  const { forge } = setup({ inventory });
+  const r = forge.craft('ingot');
+  assert.equal(r.ok, false); assert.equal(r.reason, 'remove-failed');
+  assert.equal(base.count('ore'), 4); assert.equal(base.count('col'), 1000);
+});
+
+test('費用合計超出安全整數時拒絕，不動背包', () => {
+  const big = Number.MAX_SAFE_INTEGER;
+  const { forge, inventory } = setup({ recipes: [{ id: 'x', inputs: { col: big }, fee: big, output: { item: 'y' } }], items: { col: big } });
+  const r = forge.craft('x');
+  assert.equal(r.ok, false); assert.equal(r.reason, 'invalid-cost');
+  assert.equal(inventory.count('col'), big);
+});
+
+test('load() 欄位型別不符時拒絕並保留現狀', () => {
+  const { forge } = setup();
+  forge.craft('sword');
+  const snap = JSON.stringify(forge.toJSON());
+  const good = forge.toJSON();
+  for (const bad of [{ serial: -1 }, { serial: 1.5 }, { gear: [] }, { history: {} }, { done: 'x' }]) {
+    const r = forge.load({ ...good, ...bad });
+    assert.equal(r.ok, false); assert.equal(r.reason, 'bad-data');
+    assert.equal(JSON.stringify(forge.toJSON()), snap);
+  }
+  assert.equal(forge.load(good).ok, true);
+});
