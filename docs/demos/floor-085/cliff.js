@@ -137,6 +137,18 @@ export function buildGrottoCliffs(scene, kit, lowSpec, collider) {
   return { meshes, water: meshes.filter((m) => m.material.userData.scroll) };
 }
 
+// ── 幻燈湖對岸：低矮層岩崖一列（面向湖畔試玩鏡頭，距離約 230 公尺） ──
+export function buildLakeCliffs(scene, kit) {
+  const P = new Placer(kit), cx = 140, cy = 790, r = rng(55);
+  for (let a = 0.35; a <= 1.45; a += 0.075) {
+    const d = 150 + Math.sin(a * 7) * 10, x = cx + Math.sin(a) * d, y = cy + Math.cos(a) * d;
+    // 正面朝鏡頭：前進方向為「朝鏡頭方向」轉 +90°
+    const fx = cx - x, fy = cy - y, th = Math.atan2(fx, -fy);
+    P.add(r() < 0.5 ? 'cliff_straight' : 'cliff_mossy', x, y, -6 + r() * 2, th, 3.2, 1.6 + r() * 0.6);
+  }
+  return P.build(scene, 'lake-cliff');
+}
+
 // ── 圓形石廳：一圈高崖壁、八片圓頂（中央天井）、鐘乳石、水晶柱 ──
 export function buildHallCliffs(scene, kit, lowSpec, collider) {
   const h9 = node('hall'), s8 = node('sluice'), hh = heightAt(h9.x, h9.y), r = rng(919), P = new Placer(kit);

@@ -194,6 +194,7 @@ export class Instancer {
 export const nearSpot = (x, y, r = 3.5) => Object.values(SPOTS).some((p) => Math.hypot(p.x - x, p.y - y) < r + (p.r || 0));
 
 // ── 樹木：四種樹各三級（精模／低模／交叉卡），依鏡頭距離與視錐每次重排實例 ──
+const DARK = new T.Color(0.5, 0.47, 0.45), WHITE = new T.Color(1, 1, 1);
 export class Trees {
   constructor(scene, env, lowSpec, collider, keepOut) {
     this.lowSpec = lowSpec;
@@ -218,7 +219,7 @@ export class Trees {
       else if (ld < 45) kind = 'tree_oak'; // 原垂柳成片直條狀，改闊葉（對齊夜景目標）
       else if (id !== 'nidrat') kind = (Math.floor(px * 0.13) + Math.floor(py * 0.11)) % 3 === 0 ? 'tree_oak' : 'tree_pine';
       const sc = 0.85 + r() * 0.5;
-      list[kind].push({ x: px, y: py, h: heightAt(px, py) - 0.25, s: sc, sy: sc * sy, ry: r() * 6.283 });
+      list[kind].push({ x: px, y: py, h: heightAt(px, py) - 0.25, s: sc, sy: sc * sy, ry: r() * 6.283, dark: id === 'shroud' });
     }
     this.kinds = [];
     this.total = 0;
@@ -250,10 +251,11 @@ export class Trees {
         this.sphere.center.set(t.x, t.h + 6, -t.y); this.sphere.radius = 9 * t.sy;
         if (!this.frustum.intersectsSphere(this.sphere)) continue;
         m4.compose(v.set(t.x, t.h, -t.y), q.setFromAxisAngle(up, t.ry), s.set(t.s, t.sy, t.s));
-        if (d < NEAR) { for (const im of k.near) im.setMatrixAt(n, m4); n++; }
+        // 霧林道：樹幹與樹冠壓暗（實例色）
+        if (d < NEAR) { for (const im of k.near) { im.setMatrixAt(n, m4); im.setColorAt(n, t.dark ? DARK : WHITE); } n++; }
         else { for (const im of k.far) im.setMatrixAt(f, m4); f++; }
       }
-      for (const im of k.near) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; }
+      for (const im of k.near) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
       for (const im of k.far) { im.count = f; im.visible = f > 0; im.instanceMatrix.needsUpdate = true; }
     }
   }
@@ -493,8 +495,8 @@ void main(){
   float sp = pow(max(dot(reflect(-uSun, n), v), 0.0), 120.0);
   c += sp * mix(vec3(1.0,0.95,0.8), vec3(0.5,0.85,1.0), uNight) * 1.2;
   // 夜晚月光碎影：波紋法線打散成一道光帶
-  float mg = pow(max(dot(reflect(-uMoon, n), v), 0.0), 26.0);
-  c += uNight * mg * vec3(0.75, 0.88, 1.0) * 1.6;
+  float mg = pow(max(dot(reflect(-uMoon, n), v), 0.0), 14.0);
+  c += uNight * (mg * 5.0 + pow(max(dot(reflect(-uMoon, n), v), 0.0), 6.0) * 0.35) * vec3(0.75, 0.88, 1.0);
   float edge = 1.0 - smoothstep(0.0, 0.6, vD);
   c = mix(c, vec3(0.9,0.97,0.95), edge * 0.35 * (1.0 - uNight));
   gl_FragColor = vec4(c, mix(0.55, 0.92, k));

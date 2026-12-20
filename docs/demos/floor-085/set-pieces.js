@@ -109,6 +109,15 @@ export function buildPlazaDress(scene, env, lowSpec) {
     if (!nearSpot(x, y, 1)) I.add('shrub_round', x, y, a * 9, 0.95 + r() * 0.2);
   }
   out.push(...I.build(scene, null, { shadow: false, tag: 'hedge', cell: 1000 }).meshes);
+  // 門後兩段方整樹籬（花圃後緣），頂面帶亮綠
+  const hk = new Kit();
+  for (const [a0, a1] of [[1.13, 1.42], [1.58, 1.87]]) for (let a = a0 + 0.012; a < a1; a += 0.03) {
+    const x = Math.cos(a * Math.PI) * 27.4, y = Math.sin(a * Math.PI) * 27.4, ry = -a * Math.PI + Math.PI / 2;
+    hk.add(G.box, '#3c7232', x, 0.62 + 0.6, -y, 0, ry, 0, 2.7, 1.2, 1.3);
+    hk.add(G.box, '#5d9a3e', x, 0.62 + 1.24, -y, 0, ry, 0, 2.6, 0.1, 1.2);
+  }
+  const hedges = hk.mesh(new T.MeshLambertMaterial({ vertexColors: true })); hedges.name = 'plaza-box-hedges'; hedges.receiveShadow = true; hedges.castShadow = !lowSpec;
+  scene.add(hedges); out.push(hedges);
   return out;
 }
 
@@ -121,7 +130,7 @@ export function buildStreetDress(scene, env, lowSpec) {
       const x = a.x + ux * s, y = a.y + uy * s, d = Math.hypot(x, y);
       if (d < 26 || d > 125) continue;
       for (const sg of [-1, 1]) {
-        const px = x - uy * 3.3 * sg, py = y + ux * 3.3 * sg;
+        const px = x - uy * 2.75 * sg, py = y + ux * 2.75 * sg;
         if (!nearSpot(px, py, 0.5)) I.add('curb_straight', px, py, Math.atan2(uy, ux) * -1, 1, heightAt(px, py) - 0.02);
       }
     }
@@ -158,7 +167,25 @@ export function buildStreetDress(scene, env, lowSpec) {
     pk.add(G.box, '#d8d0c0', x, heightAt(x, y) + 0.06, -y, 0, Math.atan2(n.y, n.x), 0, 1.1, 0.14, 2.3);
   }
   const pave = pk.mesh(worldMaterial(env.ground.flagstone, 1.6, '#ffffff', { vertexColors: true })); pave.name = 'door-paving'; pave.receiveShadow = true; scene.add(pave);
-  return [...curbs, fl, ruts, pave];
+  // 整備鋪拱廊：盾牌與鐵燈（鋪面朝 +x，正面在 x=-25.3）
+  const shieldTex = canvasTex(64, 80, (x, w, h) => {
+    x.clearRect(0, 0, w, h); x.beginPath(); x.moveTo(4, 4); x.lineTo(w - 4, 4); x.lineTo(w - 4, h * 0.5); x.quadraticCurveTo(w - 6, h - 8, w / 2, h - 2); x.quadraticCurveTo(6, h - 8, 4, h * 0.5); x.closePath();
+    x.fillStyle = '#26407a'; x.fill(); x.lineWidth = 4; x.strokeStyle = '#d6b45a'; x.stroke();
+    x.fillStyle = '#e8c860'; x.beginPath(); x.moveTo(w / 2, 18); x.lineTo(w / 2 + 8, 34); x.lineTo(w / 2, 56); x.lineTo(w / 2 - 8, 34); x.closePath(); x.fill();
+  });
+  const sg = [];
+  for (const yy of [8.6, 11.8, 16.2, 19.4]) { const g = new T.PlaneGeometry(0.75, 0.95).rotateY(Math.PI / 2); g.translate(-25.15, 2.6, -yy); sg.push(g.toNonIndexed()); }
+  const shields = new T.Mesh(mergeGeos(sg), new T.MeshLambertMaterial({ map: shieldTex, alphaTest: 0.5, side: T.DoubleSide })); shields.name = 'shop-shields';
+  const lk = new Kit(), lg = new Kit();
+  for (const yy of [10.2, 17.8]) {
+    lk.add(G.box, '#2a2622', -24.9, 3.35, -yy, 0, 0, 0, 0.7, 0.06, 0.06);
+    lk.add(G.box, '#2a2622', -24.6, 3.05, -yy, 0, 0, 0, 0.32, 0.5, 0.32);
+    lg.add(G.box, '#ffd27a', -24.6, 3.05, -yy, 0, 0, 0, 0.24, 0.4, 0.24);
+  }
+  const lampF = lk.mesh(new T.MeshLambertMaterial({ vertexColors: true })), glass = lg.mesh(new T.MeshBasicMaterial({ color: new T.Color(3, 2.3, 1.2) }));
+  lampF.name = 'shop-lamps'; glass.name = 'shop-lamp-glass';
+  scene.add(shields, lampF, glass);
+  return [...curbs, fl, ruts, pave, shields, lampF, glass];
 }
 
 // ── 石廳：濕石地坪、發光環紋、旗幟、崖壁、水晶點光 ──
@@ -228,6 +255,41 @@ export function buildGrottoFerns(scene, env, lowSpec) {
   return [m];
 }
 
+// ── 流水迴廊：橋面淺色長石板與橋頭卵石引道 ──
+export function buildPassageDress(scene, bridges) {
+  const lk = node('lake'), pa = node('passage'), L = Math.hypot(pa.x - lk.x, pa.y - lk.y), ux = (pa.x - lk.x) / L, uy = (pa.y - lk.y) / L, nx = -uy, ny = ux;
+  const slab = canvasTex(128, 512, (x, w, h) => {
+    x.fillStyle = '#e4dcc8'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 500; i++) { x.fillStyle = `rgba(${150 + Math.random() * 60},${140 + Math.random() * 50},110,0.15)`; x.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+    x.strokeStyle = 'rgba(110,95,70,0.75)'; x.lineWidth = 3;
+    for (const cx of [w / 3, (2 * w) / 3]) { x.beginPath(); x.moveTo(cx, 0); x.lineTo(cx, h); x.stroke(); }
+    for (let c = 0; c < 3; c++) for (let yy = (c * 57) % 128; yy < h; yy += 128) { x.beginPath(); x.moveTo((c * w) / 3, yy); x.lineTo(((c + 1) * w) / 3, yy); x.stroke(); }
+  });
+  slab.wrapT = T.RepeatWrapping;
+  const cob = canvasTex(256, 256, (x, w) => {
+    x.fillStyle = '#7d7466'; x.fillRect(0, 0, w, w);
+    for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) { const g = 150 + Math.random() * 50; x.fillStyle = `rgb(${g},${g - 8},${g - 22})`; x.beginPath(); x.ellipse(i * 28 + (j % 2) * 14 + 10, j * 28 + 14, 12 + Math.random() * 2, 10 + Math.random() * 2, Math.random(), 0, 6.29); x.fill(); }
+  });
+  cob.wrapS = cob.wrapT = T.RepeatWrapping;
+  const strip = (pts, w, tex, vScale, alphaEdge) => {
+    const pos = [], uv = [], idx = [];
+    pts.forEach(([x, y, h, s], i) => { for (const o of [-w, w]) { pos.push(x + nx * o, h, -(y + ny * o)); uv.push(o < 0 ? 0 : 1, s / vScale); } if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); } });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    return new T.Mesh(g, new T.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2 }));
+  };
+  // 橋面：每節橋中軸 ±4 公尺，高度取該節橋面（局部 y=0.9）
+  const dp = [];
+  for (const b of bridges) for (const dz of [-4, 4]) { const s = (b.y - lk.y) / uy + dz; dp.push([lk.x + ux * s, lk.y + uy * s, b.h + 0.93, s]); }
+  dp.sort((a, b) => a[3] - b[3]);
+  const deck = strip(dp, 2.4, slab, 9.6); deck.name = 'bridge-deck';
+  // 引道：第一節橋頭往南 45 公尺
+  const s0 = Math.min(...dp.map((p) => p[3])), ap = [];
+  for (let s = s0 - 45; s <= s0 + 0.3; s += 1.5) { const x = lk.x + ux * s, y = lk.y + uy * s; ap.push([x, heightAt(x, y) + 0.14, -0, s]); ap[ap.length - 1] = [x, y, heightAt(x, y) + 0.14, s]; }
+  const appr = strip(ap, 1.7, cob, 3.4); appr.name = 'bridge-approach'; appr.material.map.repeat.set(1, 1);
+  scene.add(deck, appr);
+  return [deck, appr];
+}
+
 // ── 霧林道：樹根、積水 ──
 export function buildShroudDress(scene, trees, env, lowSpec) {
   const sh = node('shroud'), k = new Kit(), r = rng(202), out = [];
@@ -239,6 +301,12 @@ export function buildShroudDress(scene, trees, env, lowSpec) {
       const a = r() * 6.28 + i * 1.57;
       k.add(new T.TorusGeometry(1.4, 0.22, 3, 6, Math.PI * 0.55), '#4a3626', t.x + Math.cos(a) * 0.9, t.h + 0.05, -(t.y + Math.sin(a) * 0.9), 0, -a + Math.PI / 2, Math.PI / 2 - 0.15, t.s);
     }
+  }
+  // 近景大根：霧林道中段（樹人出沒處）周圍的松樹加粗大板根
+  for (const t of pine && !lowSpec ? pine.arr : []) { // 手機省略（三角數）
+    if (Math.hypot(t.x + 152, t.y - 237) > 45) continue;
+    // 圓弧平躺在地面（先在 XY 平面轉角度，再放倒），像繞樹幹外擴的板根
+    for (let i = 0; i < 5; i++) k.add(new T.TorusGeometry(1.9, 0.38, 4, 7, Math.PI * 0.32), '#3a2a1e', t.x, t.h + 0.12, -t.y, -Math.PI / 2 + 0.22, 0, r() * 0.4 + i * 1.26, t.s);
   }
   if (k.size) { const roots = k.mesh(new T.MeshLambertMaterial({ vertexColors: true })); roots.name = 'roots'; roots.receiveShadow = true; scene.add(roots); out.push(roots); }
   // 積水：路面上的扁平橢圓，高光反射天光

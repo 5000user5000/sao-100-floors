@@ -4,7 +4,7 @@ import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL } from
 import { CAVE_BOX, buildTerrain, buildRoute, buildMist, buildLanternFlowers } from './nature.js';
 import { loadEnv, terrainMaterial, worldMaterial, addCameraCut, cutUniforms, Trees, Grass, buildProps, buildTunnel, buildWater, LampLights } from './dress.js';
 import { glowTexture } from './kit.js';
-import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, buildBountyDress, buildGrottoFerns, buildGodRays } from './set-pieces.js';
+import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, buildBountyDress, buildGrottoFerns, buildPassageDress, buildGodRays } from './set-pieces.js';
 import { buildTown, buildZones, buildCave } from './places.js';
 import { Hud, joystick } from './hud.js';
 import { Collider } from './collide.js';
@@ -16,7 +16,7 @@ import { Story } from './story.js';
 import { Music, zoneTrack } from './audio.js';
 import { buildSky } from './sky.js';
 import { Post } from './post.js';
-import { loadCliffKit, buildGrottoCliffs, buildHallCliffs } from './cliff.js';
+import { loadCliffKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
 
 const params = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -92,6 +92,7 @@ const pieces = [
   { at: [0, 0], r: 260, list: [...buildPlazaDress(scene, env, lowSpec), ...buildStreetDress(scene, env, lowSpec)] },
   { at: [NODES[1].x, NODES[1].y], r: 260, list: buildShroudDress(scene, trees, env, lowSpec) },
   { at: [NODES[2].x, NODES[2].y], r: 220, list: buildBountyDress(scene, lowSpec, terrain) },
+  { at: [NODES[5].x, NODES[5].y], r: 240, list: buildPassageDress(scene, blds.bridges || []) },
 ];
 const hallSet = buildHallDress(scene, env, lowSpec, collider);
 // 濕石地坪：桌機以天空全景作反射貼圖（手機維持高光假反射）
@@ -106,6 +107,8 @@ const cliffKit = await loadCliffKit(lowSpec);
 const grottoSet = buildGrottoCliffs(scene, cliffKit, lowSpec, collider);
 const hallCliffs = buildHallCliffs(scene, cliffKit, lowSpec, collider);
 const fallMats = cliffKit.materials.filter((m) => m.userData.scroll);
+// 湖對岸低矮岩崖（只在桌機；遠景靠霧壓成剪影）
+if (!lowSpec) pieces.push({ at: [NODES[4].x, NODES[4].y], r: 260, list: buildLakeCliffs(scene, cliffKit) });
 pieces.push({ at: [NODES[8].x, NODES[8].y], r: lowSpec ? 90 : 200, list: [...hallSet.meshes, ...hallCliffs.meshes] }, { at: [NODES[6].x, NODES[6].y], r: lowSpec ? 110 : 220, list: [...grottoSet.meshes, ...buildGrottoFerns(scene, env, lowSpec)] });
 const rays = buildGodRays(scene);
 // 門、側件等小零件不投影：省下陰影貼圖的繪製呼叫
