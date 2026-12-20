@@ -30,6 +30,8 @@ human_curator: "@NatsusakaCalice"
 
 她總是先勸退，再出劍。戰鬥開始時，她只想讓這四十八個人也睡下去。打到最後，她才發現眼前有人接得住她的劍，也就有人能替她落下那一擊。
 
+**她的誓**：README 第 2 節的四條誓約，她都立過，也都守著。她面對敵人從不背過身，只把背留給同伴。她用這個姿勢守著他們，也因此不必看他們的眼睛：她從來沒有問過他們願不願意。
+
 **稱號與本名**：血條、系統提示與所有台詞都只用稱號「未至黎明的夜天使」。本名到終章〈早安〉才揭曉，戰鬥中不得出現。
 
 ## 2. 外觀與登場
@@ -45,7 +47,7 @@ human_curator: "@NatsusakaCalice"
 
 建模用的尺寸、色碼、拆件與提示詞見第 10 節。
 
-**登場**：玩家走進庭院時，她正替樹根裡的一名沉睡者拂去肩上的霜。她起身，夜色的花瓣在背後收攏成翼，光環亮起。樹根間隱約可見更多閉著眼睛的人，每個人都繫著一束光。
+**登場**：玩家走進庭院時，她正替樹根裡的一名沉睡者拂去肩上的霜。她起身轉向玩家，把沉睡者留在身後。夜色的花瓣在背後收攏成翼，光環亮起。樹根間隱約可見更多閉著眼睛的人，每個人都繫著一束光。
 
 ## 3. 場地
 
@@ -99,7 +101,7 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 
 ### 分身「花影」
 
-細根束成人形，覆上花瓣，重現她的劍招。同時最多 3 具；若第 5 章導回餘熱，最多 4 具。分身承受少量傷害便會散開。
+細根束成人形，覆上花瓣，重現她的劍招。同時最多 3 具；若第 5 章導回餘熱，最多 4 具。分身承受少量傷害便會散開。分身和她一樣，只從目標的正面出劍。
 
 | 辨識方式 | 本體 | 分身 |
 | --- | --- | --- |
@@ -149,9 +151,20 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 | 招式 | 前兆 | 類型 | 應對 |
 | --- | --- | --- | --- |
 | 花影齊斬 | 本體與分身同時舉劍 1.3 秒 | 多方向斬擊 | 由花瓣流向找出本體，其餘方向以格擋撐過 |
-| 落櫻斬 | 花瓣沿斬線讓開 0.9 秒 | 斬擊 | 依花瓣縫隙判斷方向後閃避 |
+| 落櫻斬 | 花瓣沿斬線讓開 0.9 秒 | 斬擊 | 依縫的方向閃避，見下表 |
 | 掠翼突刺（轉暗） | 雙翼後掠 1.1 秒，身體壓低 | 突刺 | 橫向閃避 |
 | 根潮 | 石板隆起 1.3 秒，霜瓣滑落 | 打擊 | 從未隆起的石板通過，斬斷細根 |
+
+**落櫻斬的閃法**：往縫下方有空位的那一側閃。
+
+| 縫的方向 | 閃法 |
+| --- | --- |
+| 橫 | 後退，左右都會被掃到 |
+| 直 | 往左或往右 |
+| 左上到右下 | 往左 |
+| 右上到左下 | 往右 |
+
+直劈與斜斬時，她會往前踏一步，後退會被追上。
 
 ### 第三階段：極夜（血條 4–2）
 
@@ -159,7 +172,7 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 
 | 招式 | 前兆 | 類型 | 應對 |
 | --- | --- | --- | --- |
-| 無光之影 | 光環、雙翼與劍身的光同時熄滅 1.0 秒，腳步聲換位 | 斬擊 | 聽腳步，或看地面依序亮起的花瓣找出本體 |
+| 無光之影 | 光環、雙翼與劍身的光同時熄滅 1.0 秒，腳步聲換位 | 斬擊 | 聽腳步，或看地面依序亮起的花瓣找出本體。她換位後仍停在目標的正面才出劍 |
 | 花眠之擁 | 地面根紋由外向內發亮 1.5 秒 | 束縛 | 離開根紋。被纏住者由隊友在 6 秒內斬斷細根，逾時直接進入花眠 |
 | 極光斷（轉暗） | 舉劍過頭，主根與雙翼同時轉亮 1.6 秒 | 大範圍斬擊 | 盾衛列隊輪替格擋 |
 
@@ -199,7 +212,7 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 | 橫掃 | 右腳後撤 0.9 秒 | 斬擊 | 後退，或格擋 |
 | 直刺 | 劍尖對準目標 1.0 秒 | 突刺 | 橫向閃避，收劍時有 1.5 秒破綻 |
 
-被斬斷的主根失去束縛，開始無差別攻擊，石板隆起 1.0 秒後破土。她會擋下射向沉睡者的根，也會替自己身後的玩家擋下一次。
+被斬斷的主根失去束縛，開始無差別攻擊，石板隆起 1.0 秒後破土。她會擋下射向沉睡者的根，也會替自己身後的玩家擋下一次。這是她第一次把背留給玩家。
 
 #### 最後一擊
 
@@ -224,7 +237,7 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
   - 第二階段首次「花影齊斬」，一次倒下太多人，樁連續亮起。
   - 第三階段光環熄滅後的換位。
   - 第四階段仍以為受到致命傷會被救，繼續用命換輸出。
-- **誓約的判定**：見 [`README.md`](./README.md) 第 2 節。立下「信念不可動搖」時，不可退到外圈重整；「不追退者」則保證她不追擊退到外圈的人。
+- **誓約的判定**：見 [`README.md`](./README.md) 第 2 節。玩家沒有立誓時，她仍守著底線：只從正面出劍、不攻擊倒地的人、不追戰敗離開的人。立下「信念不可動搖」時，不可退到外圈重整；「不追退者」則保證她不追擊退到外圈的人。
 - **櫻嵐龍的援助**：若玩家先前斬斷牠的寄生枝並放牠離去，牠會在第二階段扯斷一束側根，使「根潮」少發動一次（見 [`monsters.md`](./monsters.md)）。
 - **公平原則**：致命攻擊都有動作、花瓣或地面、聲音三種前兆，不要求只靠單一感官判斷。
 
@@ -417,7 +430,7 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 
 | 項目 | 未央 | 負曉 |
 | --- | --- | --- |
-| 全長 | 約 1.15 m：劍身 0.92 m，護手中心 4 cm，握把 14 cm，柄尾 5 cm | 相同 |
+| 全長 | 約 1.3 m：劍身 1.07 m，護手中心 4 cm，握把 14 cm，柄尾 5 cm | 相同 |
 | 護手兩端，也就是刃的起點 | 寬 16 cm | 寬 17 cm |
 | 離護手 12 cm | 寬 9.5 cm | 寬 10 cm |
 | 劍身中段 | 寬 5.5 cm | 寬 6.5 cm |
@@ -544,7 +557,7 @@ CLOTH: four split panels of ink-violet cloth, almost black, from waist to mid-ca
 WINGS: exactly one pair, shaped like the wings of a large bird, growing from the back plate. Fully spread, they measure a little more than two and a half times her height from tip to tip. The wing bones are slim twisted dark roots with smooth rounded joints. Long narrow blade-shaped feathers in three clear layers, each feather built from overlapping near-black flower petals. Feather surfaces stay almost black like the night sky; a hair-thin teal line runs along the edges, with a trace of pale violet on the three outermost tips only.
 HALO: one complete upright ring of pure aurora light behind the head; the inner ring measures just under two head-heights across. It has no solid parts. The inner ring is a clean, unbroken, solid-looking band of blinding cold white light, about one fifteenth as thick as the ring is wide, clearly the strongest light in the image, with a crisp inner edge and darkness inside it. From this ring, translucent aurora curtains stream outward in all directions, uneven in length, tapering to points like slow tongues of light, with fine radial streaks like thin silk in wind. Color shifts from cold white to aurora teal to faint violet, then dissolves into the dark. It flows like northern lights; it does not burn.
 ROOTS: bark-covered roots about as thick as her armored forearm, with a faint teal glow deep in the cracks, leave the center of her back plate, hang down behind her and sink into the stone floor. Their exact number is given under COMPOSITION. No other roots are visible.
-SWORDS: a matched pair of otherworldly fantasy swords that look molten, pulled upward and frozen rather than cut or forged. In both, guard and blade are one continuous shape: the two outer ends of the wide guard are exactly where the two cutting edges begin. From there the edges sweep inward in long concave curves and narrow slowly and steadily all the way to a fine point, with no step, notch or seam, like a drop of light being drawn upward. The two ends of the guard are clear points and the widest place of the whole sword; right after them the edges already curve inward, with no bulge, shoulder, spade or diamond shape. The narrowing is slow: one hand's width above the guard the blade is still more than half as wide as the guard, so the guard never looks like a separate crossbar. Her right hand holds the first, like a strip of northern lights frozen into a sword. It is long, about four times the height of her head, never short or dagger-like; even when foreshortened it reads as at least two and a half head-heights. The whole blade bends, not just a stripe inside a straight blade. It looks like a ribbon of clear water that was gently twisted while being pulled upward and then froze: about five soft, unevenly spaced bends that get smaller toward the tip, each shifting the blade by only a tenth of its width, with left and right edges that do not run parallel. The blade is clear, wet-looking translucent ice in broad, clean planes of color, divided lengthwise into two bands: one smooth, clear and deeper aurora teal, the other lighter with a fine frosted grain, with a thin cold white line between them. It is brightest along the upper two thirds and sinks into deep saturated teal near the guard; a soft bright spot glows at each twist, and one edge carries a crisp cold white rim. The guard is matte pale silver steel that looks like stretched molten silver: long smooth flow lines gather at the grip, fan out to both ends, and stream up into the crystal, where the steel thins and dissolves into the light. Both ends of the guard rise and turn directly into the edges of the blade. A few soft, feathered wisps of aurora light, like mist torn by wind, slant upward from one edge and stay close to the blade. Oval off-white leather grip that simply rounds off at the end. The second sword rests at her right hip in a wide plain black hard scabbard with a rounded end. Its hilt and the flared root of its blade stay visible above the scabbard: one single piece of matte black steel, never silver or shiny, flowing down from the blade over the guard and ending in two blunt tips that drop toward the grip; black leather, thin frost, no glow. An empty pale grey hard scabbard, wide at the mouth and tapering slowly to a rounded end, hangs at her left hip; its mouth is a plainly visible dark, empty opening with no handle in it. There are only these two swords.
+SWORDS: a matched pair of otherworldly fantasy swords that look molten, pulled upward and frozen rather than cut or forged. In both, guard and blade are one continuous shape: the two outer ends of the wide guard are exactly where the two cutting edges begin. From there the edges sweep inward in long concave curves and narrow slowly and steadily all the way to a fine point, with no step, notch or seam, like a drop of light being drawn upward. The two ends of the guard are clear points and the widest place of the whole sword; right after them the edges already curve inward, with no bulge, shoulder, spade or diamond shape. The narrowing is slow: one hand's width above the guard the blade is still more than half as wide as the guard, so the guard never looks like a separate crossbar. Her right hand holds the first, like a strip of northern lights frozen into a sword. It is long, about four and a half times the height of her head, never short or dagger-like; even when foreshortened it reads as at least two and a half head-heights. The whole blade bends, not just a stripe inside a straight blade. It looks like a ribbon of clear water that was gently twisted while being pulled upward and then froze: about five soft, unevenly spaced bends that get smaller toward the tip, each shifting the blade by only a tenth of its width, with left and right edges that do not run parallel. The blade is clear, wet-looking translucent ice in broad, clean planes of color, divided lengthwise into two bands: one smooth, clear and deeper aurora teal, the other lighter with a fine frosted grain, with a thin cold white line between them. It is brightest along the upper two thirds and sinks into deep saturated teal near the guard; a soft bright spot glows at each twist, and one edge carries a crisp cold white rim. The guard is matte pale silver steel that looks like stretched molten silver: long smooth flow lines gather at the grip, fan out to both ends, and stream up into the crystal, where the steel thins and dissolves into the light. Both ends of the guard rise and turn directly into the edges of the blade. A few soft, feathered wisps of aurora light, like mist torn by wind, slant upward from one edge and stay close to the blade. Oval off-white leather grip that simply rounds off at the end. The second sword rests at her right hip in a wide plain black hard scabbard with a rounded end. Its hilt and the flared root of its blade stay visible above the scabbard: one single piece of matte black steel, never silver or shiny, flowing down from the blade over the guard and ending in two blunt tips that drop toward the grip; black leather, thin frost, no glow. An empty pale grey hard scabbard, wide at the mouth and tapering slowly to a rounded end, hangs at her left hip; its mouth is a plainly visible dark, empty opening with no handle in it. There are only these two swords.
 ```
 
 #### 概念圖：構圖（九選一）
@@ -682,7 +695,7 @@ Keep everything else exactly the same: camera angle, framing, pose, hands, face,
 除了底圖，再附上選定的「概念圖：雙劍」當第二張圖。
 
 ```text
-Edit the first attached image. Change only the swords, using the second attached image as the exact design reference. Keep the full length of the blade: long and slim, about four times the height of her head unless it is cropped by the frame. Replace the sword in her right hand with the light-filled crystal sword on the left of the reference. Keep the position of her hand, the direction and angle of the sword, and its perspective; if the old blade is cropped by the frame, crop the new one at the same edge. Guard and blade are one continuous shape: the outer ends of the guard are where the cutting edges begin, and the edges narrow slowly from there to the tip. It keeps the soft, uneven bends, the two lengthwise bands, the bright rim and the feathered wisps of the reference. Its glow falls softly on her gauntlet but stays clearly dimmer than the halo.
+Edit the first attached image. Change only the swords, using the second attached image as the exact design reference. Keep the full length of the blade: long and slim, about four and a half times the height of her head unless it is cropped by the frame. Replace the sword in her right hand with the light-filled crystal sword on the left of the reference. Keep the position of her hand, the direction and angle of the sword, and its perspective; if the old blade is cropped by the frame, crop the new one at the same edge. Guard and blade are one continuous shape: the outer ends of the guard are where the cutting edges begin, and the edges narrow slowly from there to the tip. It keeps the soft, uneven bends, the two lengthwise bands, the bright rim and the feathered wisps of the reference. Its glow falls softly on her gauntlet but stays clearly dimmer than the halo.
 If a sheathed sword is visible at her right hip, replace its hilt and the visible root of its blade with those of the black sword on the right of the reference: one piece of matte black steel, never silver, with thin frost and no glow, and make its scabbard plain black. If an empty scabbard is visible at her left hip, make it plain pale grey.
 Keep everything else exactly the same: camera angle, framing, pose, hand, face, expression, hair, armor, halo, wings, petals, background, colors and painting style. No light beams, no text, no watermark.
 ```
@@ -694,7 +707,7 @@ Keep everything else exactly the same: camera angle, framing, pose, hand, face, 
 - **眼睛**：灰色，不偏綠，也不偏紫。
 - **光環**：直徑將近兩個頭高。內圈寬約直徑的十五分之一，低於二十分之一就要修。
 - **雙翼**：一對，近黑色。只有每側最外三片的尖端帶淡紫。
-- **劍長**：約四個頭長。透視縮短時，也不少於兩個半。
+- **劍長**：約四個半頭長。透視縮短時，也不少於兩個半。
 - **護手**：兩端是整把劍最寬的地方，也是刃的起點。往上一個手掌寬的地方，劍身仍有護手的一半以上。沒有鼓起、菱形或階梯，也不像另外裝上去的橫桿。
 - **劍的數量**：只有兩把。左腰的灰鞘是空的，右腰的黑劍沒有拔出。
 - **階段**：第一階段收翼、三條主根；第二階段展翼、兩條；第三階段展翼、一條；第四階段沒有翼、光環與主根。
@@ -706,7 +719,7 @@ Keep everything else exactly the same: camera angle, framing, pose, hand, face, 
 確認劍的造型用。這段可以單獨使用，不必加上其他段落。
 
 ```text
-Weapon concept art, portrait format 2:3, high-end anime game key visual, painterly digital illustration with soft blended shading, very thin tinted linework and luminous translucent color. Two matching one-handed fantasy swords stand upright side by side, points up, full length visible, seen straight from the front, against a plain near-black blue-grey background with faint haze. Both are 1.15 m long and share one otherworldly design language: they look molten, pulled upward and then frozen, with long slow curves and surfaces worn smooth by water. The swords are the only subject and are painted with rich, luminous color, like a hand-painted game key visual and not like a product render.
+Weapon concept art, portrait format 2:3, high-end anime game key visual, painterly digital illustration with soft blended shading, very thin tinted linework and luminous translucent color. Two matching one-handed fantasy swords stand upright side by side, points up, full length visible, seen straight from the front, against a plain near-black blue-grey background with faint haze. Both are 1.3 m long and share one otherworldly design language: they look molten, pulled upward and then frozen, with long slow curves and surfaces worn smooth by water. The swords are the only subject and are painted with rich, luminous color, like a hand-painted game key visual and not like a product render.
 
 SHARED SILHOUETTE, the most important point: guard and blade are one continuous shape. The two outer ends of the wide guard are exactly where the two cutting edges begin. From there the edges sweep inward in long concave curves and narrow slowly and steadily all the way to a fine point, like a drop of light being drawn upward. There is no step, notch, gap or seam between guard and blade, and no separate crossbar. The blade never has a section of constant width.
 
@@ -765,13 +778,13 @@ Square texture of a halo made of pure aurora light, flat front view, perfectly c
 **未央**
 
 ```text
-Otherworldly fantasy one-handed sword that looks molten, pulled upward and frozen, for image-to-3D, isolated object, flat side view, near-orthographic, plain mid-grey background, even diffuse lighting. Total length 1.15 m. Guard and blade are one continuous shape: the two outer ends of the guard are exactly where the two cutting edges begin, and from there the edges sweep inward in long concave curves and narrow slowly and steadily to a fine point, without any step, notch or seam. Width: 16 cm at the guard, 9.5 cm a little above it, 5.5 cm in the middle, 2.3 cm near the tip; 7 mm thick at the center, thinning toward the edges. The blade looks like a ribbon of clear water that was gently twisted while being pulled upward and then froze: about five soft, unevenly spaced bends that get smaller toward the tip, each shifting the blade by about a tenth of its width, with left and right edges that do not run parallel and a tip that leans slightly to one side. It is semi-translucent pale teal ice, smooth and wet-looking, divided lengthwise into a clear smooth band and a lighter band with a fine frosted grain, filling the full width between the ends of the guard, with slightly uneven edges like melting ice. The guard is matte pale silver steel with long smooth flow lines like stretched molten silver: they gather at the grip, fan out to both ends, and stream up into the crystal, where the steel thins out with an irregular border. Both ends of the guard rise and turn directly into the edges of the blade. Three bending steel strands of uneven thickness run up the center and fade out within the lower third. Oval off-white leather grip without a metal collar, slightly swollen in the middle, simply rounded off at the end. No crossbar guard, no chiseled or faceted surfaces, no hammered dents, no rock texture, no spikes, no star shapes, no evenly repeated kris waves, no ball pommel, not a curved saber, no flowers, leaves or plant shapes, not a medieval knight sword, no gem, no engraving, no glow, no wisps.
+Otherworldly fantasy one-handed sword that looks molten, pulled upward and frozen, for image-to-3D, isolated object, flat side view, near-orthographic, plain mid-grey background, even diffuse lighting. Total length 1.3 m. Guard and blade are one continuous shape: the two outer ends of the guard are exactly where the two cutting edges begin, and from there the edges sweep inward in long concave curves and narrow slowly and steadily to a fine point, without any step, notch or seam. Width: 16 cm at the guard, 9.5 cm a little above it, 5.5 cm in the middle, 2.3 cm near the tip; 7 mm thick at the center, thinning toward the edges. The blade looks like a ribbon of clear water that was gently twisted while being pulled upward and then froze: about five soft, unevenly spaced bends that get smaller toward the tip, each shifting the blade by about a tenth of its width, with left and right edges that do not run parallel and a tip that leans slightly to one side. It is semi-translucent pale teal ice, smooth and wet-looking, divided lengthwise into a clear smooth band and a lighter band with a fine frosted grain, filling the full width between the ends of the guard, with slightly uneven edges like melting ice. The guard is matte pale silver steel with long smooth flow lines like stretched molten silver: they gather at the grip, fan out to both ends, and stream up into the crystal, where the steel thins out with an irregular border. Both ends of the guard rise and turn directly into the edges of the blade. Three bending steel strands of uneven thickness run up the center and fade out within the lower third. Oval off-white leather grip without a metal collar, slightly swollen in the middle, simply rounded off at the end. No crossbar guard, no chiseled or faceted surfaces, no hammered dents, no rock texture, no spikes, no star shapes, no evenly repeated kris waves, no ball pommel, not a curved saber, no flowers, leaves or plant shapes, not a medieval knight sword, no gem, no engraving, no glow, no wisps.
 ```
 
 **負曉**
 
 ```text
-Otherworldly fantasy one-handed sword that looks molten, pulled upward and frozen, for image-to-3D, isolated object, flat side view, near-orthographic, plain mid-grey background, even diffuse lighting. Total length 1.15 m. Guard and blade are one single piece of matte black steel without any border: the two outer ends of the guard are exactly where the two cutting edges begin, and from there the edges sweep inward in long concave curves and narrow slowly and steadily to a point, without any step, notch or seam. Width: 17 cm at the guard, 10 cm a little above it, 6.5 cm in the middle, 3.3 cm near the tip; 8 mm thick at the center. The blade looks gently twisted while being pulled upward: three or four soft, unevenly spaced bends that get smaller toward the tip, each shifting the blade by about a tenth of its width, with left and right edges that do not run parallel. Broad clean surfaces, calm smooth edges and a clean thin grey edge line, no wear. Long smooth flow lines run down from the blade, pour over the guard and end in two blunt rounded tips that drop slightly toward the grip. One vein of dark smoky grey, unlit crystal starts as a fine thread at the center of the guard, grows to 1 to 2 cm wide and follows the twist of the blade from side to side up to the tip. Oval unused black leather grip without a metal collar, slightly swollen in the middle, simply rounded off at the end. No crossbar guard, no chiseled or faceted surfaces, no hammered dents, no rock texture, no spikes, no star shapes, no evenly repeated kris waves, no ball pommel, not a curved saber, no flowers, leaves or plant shapes, not a medieval knight sword, no gem, no engraving, no glow.
+Otherworldly fantasy one-handed sword that looks molten, pulled upward and frozen, for image-to-3D, isolated object, flat side view, near-orthographic, plain mid-grey background, even diffuse lighting. Total length 1.3 m. Guard and blade are one single piece of matte black steel without any border: the two outer ends of the guard are exactly where the two cutting edges begin, and from there the edges sweep inward in long concave curves and narrow slowly and steadily to a point, without any step, notch or seam. Width: 17 cm at the guard, 10 cm a little above it, 6.5 cm in the middle, 3.3 cm near the tip; 8 mm thick at the center. The blade looks gently twisted while being pulled upward: three or four soft, unevenly spaced bends that get smaller toward the tip, each shifting the blade by about a tenth of its width, with left and right edges that do not run parallel. Broad clean surfaces, calm smooth edges and a clean thin grey edge line, no wear. Long smooth flow lines run down from the blade, pour over the guard and end in two blunt rounded tips that drop slightly toward the grip. One vein of dark smoky grey, unlit crystal starts as a fine thread at the center of the guard, grows to 1 to 2 cm wide and follows the twist of the blade from side to side up to the tip. Oval unused black leather grip without a metal collar, slightly swollen in the middle, simply rounded off at the end. No crossbar guard, no chiseled or faceted surfaces, no hammered dents, no rock texture, no spikes, no star shapes, no evenly repeated kris waves, no ball pommel, not a curved saber, no flowers, leaves or plant shapes, not a medieval knight sword, no gem, no engraving, no glow.
 ```
 
 #### 3D 劍鞘
@@ -781,13 +794,13 @@ Otherworldly fantasy one-handed sword that looks molten, pulled upward and froze
 **未央的鞘**
 
 ```text
-Empty hard sword scabbard for image-to-3D, isolated object, full length visible, flat side view, near-orthographic, plain mid-grey background, even diffuse lighting. About 75 cm long, straight, with a flat oval cross-section: 9 cm wide at the mouth, narrowing slowly and evenly to a blunt, rounded end. Plain, matte pale grey surface. The mouth flares open very slightly, its rim worn down to the base material, with a dark empty opening. No sword, no handle, no belt, no metal fittings, no engraving, no gem, no pattern, no glow.
+Empty hard sword scabbard for image-to-3D, isolated object, full length visible, flat side view, near-orthographic, plain mid-grey background, even diffuse lighting. About 90 cm long, straight, with a flat oval cross-section: 9 cm wide at the mouth, narrowing slowly and evenly to a blunt, rounded end. Plain, matte pale grey surface. The mouth flares open very slightly, its rim worn down to the base material, with a dark empty opening. No sword, no handle, no belt, no metal fittings, no engraving, no gem, no pattern, no glow.
 ```
 
 **負曉的鞘**
 
 ```text
-Empty hard sword scabbard for image-to-3D, isolated object, full length visible, flat side view, near-orthographic, plain mid-grey background, even diffuse lighting. About 75 cm long, straight, with a flat oval cross-section: 10 cm wide at the mouth, narrowing slowly and evenly to a blunt, rounded end. Plain, matte black surface without a single scratch. The mouth is cut straight, with a dark empty opening. No sword, no handle, no belt, no metal fittings, no engraving, no gem, no pattern, no frost, no glow.
+Empty hard sword scabbard for image-to-3D, isolated object, full length visible, flat side view, near-orthographic, plain mid-grey background, even diffuse lighting. About 90 cm long, straight, with a flat oval cross-section: 10 cm wide at the mouth, narrowing slowly and evenly to a blunt, rounded end. Plain, matte black surface without a single scratch. The mouth is cut straight, with a dark empty opening. No sword, no handle, no belt, no metal fittings, no engraving, no gem, no pattern, no frost, no glow.
 ```
 
 #### 排除詞
