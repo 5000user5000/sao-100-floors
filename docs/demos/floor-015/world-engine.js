@@ -583,9 +583,9 @@ export class Floor015WorldEngine {
 
   _initScene() {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x7ca8ce);
-    this.scene.fog = new THREE.FogExp2(0x8bb4d6, 0.0068);
-    this._moodFogColor.setHex(0x8bb4d6);
+    this.scene.background = new THREE.Color(0xb4c2cc);
+    this.scene.fog = new THREE.FogExp2(0xb4c2cc, 0.0068);
+    this._moodFogColor.setHex(0xb4c2cc);
 
     this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.35, 1200);
     this.camera.position.set(-116, 40, 12);
@@ -644,12 +644,12 @@ export class Floor015WorldEngine {
       }
     );
 
-    // v4.0 Cinematic Three-Point Coastal Fjord Lighting:
-    // Golden 22.5° oblique side-backlight + Key-to-Fill ratio 4.9:1 (3.35 Sun vs 0.68 cool/warm Hemi)
-    this.hemi = new THREE.HemisphereLight(0x9ec5ff, 0x3b322c, 0.68);
+    // v4.1 Nordic Coastal Fjord Lighting (IMG_0154..IMG_0157):
+    // Cool 5500K crisp Nordic daylight contrasting warm amber harbor lanterns & sluice braziers
+    this.hemi = new THREE.HemisphereLight(0x9fb8cc, 0x2b323b, 0.78);
     this.scene.add(this.hemi);
 
-    this.sun = new THREE.DirectionalLight(0xfff1dc, 3.35);
+    this.sun = new THREE.DirectionalLight(0xeaf3ff, 2.95);
     this.sun.position.set(-124, 96, 136);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -673,11 +673,11 @@ export class Floor015WorldEngine {
       uDusk: this.mats.duskUniform,
       uWarn: { value: 0.0 },
       uLinearOut: { value: 1.0 },
-      uZenith: { value: new THREE.Color(0x0f499c) },
-      uMidSky: { value: new THREE.Color(0x3194e8) },
-      uHorizon: { value: new THREE.Color(0x9bc1df) },
+      uZenith: { value: new THREE.Color(0x3a546b) },
+      uMidSky: { value: new THREE.Color(0x7490a6) },
+      uHorizon: { value: new THREE.Color(0xb8c6d0) },
       uSunDir: { value: new THREE.Vector3(-0.62, 0.382, 0.684).normalize() },
-      uSunCol: { value: new THREE.Color(0xf8cc84) }
+      uSunCol: { value: new THREE.Color(0xedf4ff) }
     };
     const sky = new THREE.Mesh(
       new THREE.SphereGeometry(780, 36, 22),
@@ -730,8 +730,8 @@ export class Floor015WorldEngine {
             vec4 litEdge = textureLod(uCumulus, vec2(cloudUV.x - 0.002, clamp(cloudUV.y + 0.016, 0.012, 0.988)), 1.35);
             cloudBank.rgb = mix(cloudBank.rgb * vec3(0.95, 0.982, 1.0), vec3(1.0, 0.99, 0.945), smoothstep(0.08, 0.68, cloudBank.a - litEdge.a));
             cloudBank.rgb += vec3(0.09, 0.08, 0.07) * (billow.x + billow.y);
-            float cover = cloudBank.a * smoothstep(0.01, 0.095, h) * (1.0 - smoothstep(0.46, 0.68, h));
-            color = mix(color, cloudBank.rgb + detail.b * 0.032, cover);
+            float cover = cloudBank.a * smoothstep(0.01, 0.11, h) * (1.0 - smoothstep(0.44, 0.68, h)) * 0.68;
+            color = mix(color, mix(uHorizon * 1.03, cloudBank.rgb + detail.b * 0.024, 0.74), cover);
 
             // Crisp solar disk & Mie glow
             float sunDot = max(0.0, dot(d, normalize(uSunDir)));
@@ -803,8 +803,8 @@ export class Floor015WorldEngine {
       uMirror: { value: this.mirrorRT.texture },
       uMirrorVP: { value: this.mirrorVP },
       uDeepCol: { value: new THREE.Color('#0C3552') },
-      uShallowCol: { value: new THREE.Color('#198296') },
-      uFoamCol: { value: new THREE.Color('#E8F5FA') },
+      uShallowCol: { value: new THREE.Color('#1F6370') },
+      uFoamCol: { value: new THREE.Color('#CFDDE2') },
       uZenithCol: this.skyUniforms.uZenith,
       uHorizonCol: this.skyUniforms.uHorizon,
       uSunDir: this.skyUniforms.uSunDir,
@@ -935,9 +935,9 @@ export class Floor015WorldEngine {
           nightWater = mix(nightWater, uFoamCol * vec3(0.76, 0.72, 0.86), foam * 0.82);
           col = mix(col, nightWater, clamp(uDusk, 0.0, 1.0));
 
-          // Soft dry-shore alpha feathering (fog handled once by #include <fog_fragment>)
-          float edgeAlpha = smoothstep(0.0, 0.22, waterDepth);
-          float alpha = clamp(mix(0.78, 0.98, depthExt) + foam * 0.20, 0.0, 0.98) * max(edgeAlpha, foam * 0.88);
+          // Soft dry-shore alpha feathering (eliminates rectangular heightmap texel edges on salt flats!)
+          float edgeAlpha = smoothstep(0.02, 0.36, waterDepth);
+          float alpha = clamp(mix(0.72, 0.96, depthExt) + foam * 0.16, 0.0, 0.96) * edgeAlpha;
 
           gl_FragColor = vec4(pow(max(vec3(0.0), col), vec3(2.2)), alpha);
           #include <fog_fragment>
@@ -1312,7 +1312,7 @@ export class Floor015WorldEngine {
 
     // Floating 3D Landmark Signs so Orbit Overview & Exploration feel instantly readable!
     [
-      { txt: '索橋鎮・布萊恩港', sub: 'BRINEHOLD +32m', x: -94, y: 49, z: 6, col: '#fde68a' },
+      { txt: '索橋鎮・布萊恩港', sub: 'BRINEHOLD +32m', x: -94, y: 58, z: 6, col: '#fde68a' },
       { txt: '雙擺青銅潮鐘樓', sub: 'E2 TIDE BELL', x: -78, y: 61, z: 26, col: '#fbbf24' },
       { txt: '650m 主懸索渡口', sub: 'TRIPLE CABLEWAY', x: 0, y: 45, z: 0, col: '#7dd3fc' },
       { txt: '東岸採鹽村・索爾特崖', sub: 'SALTLEDGE +28m', x: 74, y: 44, z: 4, col: '#7dd3fc' },
@@ -1576,7 +1576,7 @@ export class Floor015WorldEngine {
 
   setLightingMood(mood = 'afternoon') {
     const MOODS = {
-      afternoon: { zh: '午後晴空', dusk: 0.0, warn: 0.0, zenith: 0x0f499c, mid: 0x3194e8, horizon: 0x9bc1df, fog: 0x94bad8, sun: 0xfff1dc, sunInt: 3.35, hemiSky: 0x9ec5ff, hemiGnd: 0x3b322c, hemiInt: 0.68, sunDir: [-0.62, 0.382, 0.684] },
+      afternoon: { zh: '北歐冷光', dusk: 0.0, warn: 0.0, zenith: 0x3a546b, mid: 0x7490a6, horizon: 0xb8c6d0, fog: 0xb4c2cc, sun: 0xeaf3ff, sunInt: 2.95, hemiSky: 0x9fb8cc, hemiGnd: 0x2b323b, hemiInt: 0.78, sunDir: [-0.62, 0.382, 0.684] },
       dawn:      { zh: '晨曦薄霧', dusk: 0.42, warn: 0.0, zenith: 0x1a3366, mid: 0x6b84b8, horizon: 0xf0b58e, fog: 0xc29c8c, sun: 0xffcc96, sunInt: 2.85, hemiSky: 0xf4c7a8, hemiGnd: 0x4a403a, hemiInt: 0.58, sunDir: [-0.68, 0.258, -0.58] },
       dusk:      { zh: '黃昏金雲', dusk: 1.0, warn: 0.0, zenith: 0x12183c, mid: 0x4f3d78, horizon: 0xe87448, fog: 0x52456b, sun: 0xff8d52, sunInt: 2.60, hemiSky: 0x7a96e0, hemiGnd: 0x2d2438, hemiInt: 0.52, sunDir: [0.58, 0.225, 0.72] },
       warning:   { zh: '紅蓮警戒', dusk: 0.72, warn: 1.0, zenith: 0x24070e, mid: 0x56101e, horizon: 0x8a1524, fog: 0x52121d, sun: 0xff4c5e, sunInt: 2.55, hemiSky: 0xd9384a, hemiGnd: 0x281218, hemiInt: 0.52, sunDir: [0.0, 0.34, -0.88] }
@@ -3100,6 +3100,9 @@ export class Floor015WorldEngine {
       this.camera.lookAt(-12, 22, -4);
       return;
     }
+    if (this.camMode === 'qa') {
+      return;
+    }
     if (this.camMode === 'orbit') {
       this.orbit.update();
       return;
@@ -3401,11 +3404,11 @@ export class Floor015WorldEngine {
   _attachQaRig() {
     if (typeof window === 'undefined') return;
     const presets = {
-      hero_spawn:     { pos: [-114, 37.5, 16],  lookAt: [-68, 35.5, 8] },
+      hero_spawn:     { pos: [-112, 40.5, 34],  lookAt: [-70, 37.0, 12] },
       ground_contact: { pos: [-96, 33.4, 3.5],  lookAt: [-104, 32.6, 2.0] },
-      boss_vista:     { pos: [14, 15.5, -138],  lookAt: [0, 10.5, -174] },
+      boss_vista:     { pos: [6.2, 9.2, -121],  lookAt: [0, 9.2, -154] },
       hud_ring_menu:  { pos: [-82, 42.0, -28],  lookAt: [-78, 36.0, 26] },
-      crustflat_tide: { pos: [-26, 8.5, 24],    lookAt: [0, 4.0, 52] }
+      crustflat_tide: { pos: [-24, 7.8, 22],    lookAt: [2, 8.5, 58] }
     };
     const raycaster = new THREE.Raycaster();
     const downDir = new THREE.Vector3(0, -1, 0);
@@ -3414,11 +3417,19 @@ export class Floor015WorldEngine {
     const diagClayMat = new THREE.MeshStandardMaterial({ color: 0xc8c8c8, roughness: 0.82, metalness: 0.04 });
 
     const renderFrames = (count = 8) => {
+      let mainDC = 0;
       for (let i = 0; i < count; i++) {
         this._updateMirrorReflection();
-        if (this.useCinemaPipeline && this.postPipeline) this.postPipeline.render();
-        else this.renderer.render(this.scene, this.camera);
+        this.renderer.info.reset();
+        if (this.useCinemaPipeline && this.postPipeline) mainDC = this.postPipeline.render();
+        else {
+          this.renderer.render(this.scene, this.camera);
+          mainDC = this.renderer.info.render.calls;
+        }
       }
+      this._perfStats.drawCalls = this.renderer.info.render.calls;
+      this._perfStats.mainDrawCalls = mainDC;
+      this._perfStats.triangles = this.renderer.info.render.triangles;
     };
 
     window.__QA_RIG__ = {
@@ -3427,11 +3438,13 @@ export class Floor015WorldEngine {
       teleportAndSettle: (id) => {
         const p = presets[id] || presets.hero_spawn;
         this.started = true;
-        this.camMode = 'orbit';
+        this.camMode = 'qa';
         this.orbit.enabled = false;
+        this.orbit.target.set(p.lookAt[0], p.lookAt[1], p.lookAt[2]);
         this.camera.position.set(p.pos[0], p.pos[1], p.pos[2]);
         this.camera.lookAt(p.lookAt[0], p.lookAt[1], p.lookAt[2]);
         this.camera.updateMatrixWorld(true);
+        if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
         this._shadowDirty = true;
         this._priorCamMat.makeScale(0, 0, 0);
         renderFrames(8);
