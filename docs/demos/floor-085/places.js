@@ -150,19 +150,13 @@ export function buildCave(scene, col) {
     arch(9, 1.6, '#6c6962', k, x, H(x, y), -y, Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2);
     glow.add(G.octa, '#d8f4ff', x + 5, H(x, y) + 3, -y, 0, 0, 0, 0.6, 1.4, 0.6);
   }
-  // 水流機關房（佔位）：圓形石室、主槽／旁槽、入口導板、對岸回程拉桿、退水石脊
+  // 水流機關房：圓形石室（主槽、導板、拉桿與石脊見 story.js）
   const sh = H(s8.x, s8.y);
   k.add(new T.CylinderGeometry(20, 20, 0.5, 28), '#8c877d', s8.x, sh + 0.1, -s8.y);
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * 6.28; if (i % 10 === 2) continue;
     k.add(G.box, '#6e6a62', s8.x + Math.cos(a) * 20, sh + 4, -(s8.y + Math.sin(a) * 20), 0, a - Math.PI / 2, 0, 6.6, 8, 1.6);
   }
-  k.add(G.box, '#3fa6c8', s8.x, sh + 0.42, -s8.y, 0, 0.5, 0, 26, 0.2, 5);
-  k.add(G.box, '#3fa6c8', s8.x - 4, sh + 0.42, -(s8.y + 8), 0, -0.4, 0, 18, 0.2, 2.4);
-  k.add(G.box, '#9e9a90', s8.x, sh + 0.55, -s8.y, 0, 0.5 + Math.PI / 2, 0, 2.2, 0.3, 24);
-  k.add(G.box, '#c8b27a', s8.x - 8, sh + 1.3, -(s8.y - 6), 0, 0.9, 0, 3.2, 2.2, 0.3);
-  k.add(G.cyl6, '#5a4a3c', s8.x + 9, sh + 1.4, -(s8.y + 6), 0.4, 0, 0, 0.3, 2.8, 0.3);
-  glow.add(G.ico, '#ffd080', s8.x + 9, sh + 2.8, -(s8.y + 6.5), 0, 0, 0, 0.6);
   // 三頭漩渦圓形石廳（佔位）：環柱、外圈高階乾紋、中央漩渦池
   const hh = H(h9.x, h9.y);
   k.add(new T.CylinderGeometry(32, 32, 0.6, 36), '#8a857b', h9.x, hh + 0.1, -h9.y);

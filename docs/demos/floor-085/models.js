@@ -212,47 +212,66 @@ export class Foes {
 }
 
 // ── Boss：三頭漩渦 ──
+export const BOSS_SCALE = 1.4;
+const HEAD_BONES = { L: 'HeadLeft', M: 'HeadMid', R: 'HeadRight' };
+const NECK_BONES = { L: 'NeckLeft1', M: 'NeckMid1', R: 'NeckRight1' };
 export class Boss {
   constructor(scene, gl, collider) {
     const src = gl.boss_trihead, h9 = node('hall'), s8 = node('sluice');
     this.g = src.scene;
     this.g.name = 'boss_trihead';
-    this.g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; if (o.name === 'HeadRight') this.headR = o; });
+    this.head = {}; this.neck = {};
+    this.g.traverse((o) => {
+      if (o.isMesh) o.frustumCulled = false;
+      for (const k in HEAD_BONES) { if (o.name === HEAD_BONES[k]) this.head[k] = o; if (o.name === NECK_BONES[k]) this.neck[k] = o; }
+    });
+    this.headR = this.head.R;
     this.x = h9.x; this.y = h9.y;
     this.g.position.set(h9.x, heightAt(h9.x, h9.y) + 0.3, -h9.y);
+    this.g.scale.setScalar(BOSS_SCALE);
     this.g.rotation.y = yawTo(s8.x - h9.x, s8.y - h9.y);
+    this.facing = Math.atan2(s8.x - h9.x, s8.y - h9.y); // 平面朝向（與玩家 yaw 同慣例）
     scene.add(this.g);
-    collider.addCircle(h9.x, h9.y, 6, 'boss');
+    this.radius = 6 * BOSS_SCALE;
+    this.col = collider.addCircle(h9.x, h9.y, this.radius, 'boss');
     this.mixer = new T.AnimationMixer(this.g);
     this.acts = {};
     for (const c of src.animations) this.acts[c.name] = this.mixer.clipAction(c);
     for (const k of ['Roar', 'Bite', 'BiteLeft', 'BiteRight', 'Wave', 'Death', 'RegrowRight', 'RegrowLeft']) if (this.acts[k]) { this.acts[k].setLoop(T.LoopOnce); this.acts[k].clampWhenFinished = true; }
-    this.mixer.addEventListener('finished', () => this.play('Idle', 0.4));
-    this.cur = null; this.armed = true; this.roars = 0;
+    this.mixer.addEventListener('finished', () => { if (!this.dead) this.play('Idle', 0.4); });
+    this.cur = null; this.armed = true; this.roars = 0; this.dead = false; this.quiet = false;
+    this.hidden = { L: false, M: false, R: false }; this.grow = { L: 1, M: 1, R: 1 };
     this.play('Idle');
   }
-  play(name, fade = 0.3) {
-    const a = this.acts[name]; if (!a) return;
-    a.reset().play();
+  play(name, fade = 0.3, timeScale = 1) {
+    const a = this.acts[name]; if (!a) return null;
+    a.reset(); a.paused = false; a.timeScale = timeScale; a.play();
     if (this.cur && this.cur !== a) this.cur.crossFadeTo(a, fade, false);
     this.cur = a;
+    return a;
   }
-  // 右頭可隱藏（部位破壞預覽）；重新顯示時播放 RegrowRight（關節由 0 放大到 1）
-  toggleRightHead() {
-    if (!this.headR) return false;
-    if (this.headR.visible) { this.headR.visible = false; this.headR.scale.setScalar(0.0001); }
-    else { this.headR.visible = true; this.headR.scale.setScalar(1); this.play('RegrowRight', 0.1); }
-    return this.headR.visible;
+  // 部位破壞：隱藏頭（關節縮到近 0，留下斷頸）；重生時放大並播放 Regrow 動作
+  setHead(k, on) {
+    if (!this.head[k]) return;
+    this.hidden[k] = !on;
+    if (on) { this.grow[k] = 0; const clip = k === 'R' ? 'RegrowRight' : k === 'L' ? 'RegrowLeft' : null; if (clip) this.play(clip, 0.1); }
   }
+  get headRHidden() { return this.hidden.R; }
+  // 除錯 H：切換右頭
+  toggleRightHead() { this.setHead('R', this.hidden.R); return !this.hidden.R; }
+  headWorld(k, v) { this.head[k].getWorldPosition(v); return v; }
   update(dt, px, py, camPos) {
     const d = Math.hypot(px - this.x, py - this.y);
-    if (this.armed && d < 42) { this.armed = false; this.roars++; this.play('Roar', 0.2); }
-    if (d > 58) this.armed = true;
-    this.g.visible = Math.hypot(this.x - camPos.x, -this.y - camPos.z) < 220;
+    if (!this.quiet && !this.dead) {
+      if (this.armed && d < 42) { this.armed = false; this.roars++; this.play('Roar', 0.2); }
+      if (d > 58) this.armed = true;
+    }
+    this.g.visible = this.g.userData.gone ? false : Math.hypot(this.x - camPos.x, -this.y - camPos.z) < 220;
     if (this.g.visible) this.mixer.update(dt);
-    // 隱藏中的右頭不受動畫縮放影響
-    if (this.headR && !this.headR.visible) this.headR.scale.setScalar(0.0001);
+    for (const k in this.head) {
+      if (this.hidden[k]) this.head[k].scale.setScalar(0.0001);
+      else if (this.grow[k] < 1) { this.grow[k] = Math.min(1, this.grow[k] + dt / 1.2); this.head[k].scale.multiplyScalar(Math.max(0.05, this.grow[k])); }
+    }
     return d;
   }
 }
-

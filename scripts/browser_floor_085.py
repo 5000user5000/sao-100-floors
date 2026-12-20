@@ -42,6 +42,78 @@ SHOTS = [
 ]
 
 
+def phase3(page, out):
+    """第三階段：對話與跳過、擊倒魔物、破壞右頭封印捲浪、Boss 擊破結算、石脊阻擋。"""
+    ev = page.evaluate
+    ev("localStorage.removeItem('f085.quest')")
+    page.goto(page.url.split("?")[0] + "?nologin&all=1")
+    page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
+    # 對話：禾青 → 下一句 → 跳過；木桶取圖寫旗標
+    ev("__f085.place(5, 16.5, 0)")
+    page.wait_for_timeout(300)
+    assert page.locator("#prompt.on").count() == 1, "no talk prompt near heqing"
+    page.keyboard.press("KeyE")
+    assert page.locator("#dialog.on").count() == 1
+    first = page.locator("#dtext").inner_text()
+    page.locator("#dnext").click()
+    assert page.locator("#dtext").inner_text() != first, "next did not advance"
+    if out:
+        page.screenshot(path=str(out / "20-dialog-heqing.png"))
+    page.locator("#dskip").click()
+    assert page.locator("#dialog.on").count() == 0, "skip did not close dialog"
+    ev("__f085.place(-35, 47.5, 0)")
+    page.wait_for_timeout(300)
+    page.keyboard.press("KeyE")
+    page.locator("#dskip").click()
+    assert ev("__f085.quest.flag('flag_f085_route_taken')"), "route flag not set"
+    assert "route_taken" in ev("localStorage.getItem('f085.quest')")
+    # 湖畔改圖：選錯可重選
+    ev("__f085.quest.reachNode('lake'); for (const k of ['flowers','stone']) __f085.quest.interact(k)")
+    ev("__f085.place(125, 875, 0)")
+    page.wait_for_timeout(300)
+    page.keyboard.press("KeyE")
+    page.locator("#dskip").click()
+    page.locator('#dchoices button[data-choice="0"]').click()
+    page.locator("#dskip").click()
+    assert page.locator('#dchoices button[data-choice="1"]').count() == 1, "no retry after wrong choice"
+    if out:
+        page.screenshot(path=str(out / "21-lake-choice.png"))
+    page.locator('#dchoices button[data-choice="1"]').click()
+    page.locator("#dskip").click()
+    assert ev("__f085.quest.flag('flag_f085_lights_read')")
+    # 石脊：未開時主槽擋路
+    assert ev("(() => { const S = __f085.story; return __f085.blocked(S.blockFull.cx, S.blockFull.cy); })()"), "channel not blocking"
+    # 擊倒一隻蕈菇
+    ev("(() => { const f = __f085, o = f.foes.list.find((q) => q.kind === 'mushroom'); f.place(o.x, o.y - 2.5, 0); f.state.camYaw = 0; f.state.pitch = .3; f.state.dist = 8; })()")
+    k0 = ev("__f085.fight.kills")
+    for _ in range(16):
+        page.keyboard.press("KeyJ"); page.wait_for_timeout(250)
+        if ev("__f085.fight.kills") > k0:
+            break
+    assert ev("__f085.fight.kills") > k0, "could not kill a mushroom"
+    if out:
+        page.screenshot(path=str(out / "22-foe-kill.png"))
+    # Boss：破右頭後無捲浪；擊破→碎片→結算→出口
+    ev("(() => { const q = __f085.quest; ['flag_f085_flow_traced','flag_f085_ridge_open'].forEach((f) => q.set(f)); q.s.step = 5; __f085.story.syncSluice(true); __f085.story.paintTracker(); })()")
+    ev("__f085.place(-160 + 14 * 0.486, 1440 - 14 * 0.874, -0.507); __f085.state.camYaw += 0.3; __f085.state.pitch = .25; __f085.state.dist = 14")
+    page.wait_for_timeout(600)
+    assert ev("__f085.fight.tri.engaged")
+    ev("(() => { const t = __f085.fight.tri; t.hp = t.barSize * 3 - 1; __f085.fight.bossResult(t.damage(t.heads.R.hp, 'R')); __f085.fight.pc.hp = 1e9; })()")
+    waves = ev("""new Promise((res) => { let n = 0; const t0 = performance.now(); const id = setInterval(() => { const t = __f085.fight.tri;
+        if (t.act && t.act.type === 'wave') n++; if (performance.now() - t0 > 9000) { clearInterval(id); res(n); } }, 100); })""")
+    assert waves == 0, "wave charged while right head broken"
+    assert ev("__f085.fight.tri.sealed")
+    if out:
+        page.screenshot(path=str(out / "23-boss-sealed.png"))
+    ev("(() => { const f = __f085.fight; f.bossResult(f.tri.damage(f.tri.hp, 'body')); })()")
+    page.wait_for_selector("#result.on", timeout=12000)
+    assert ev("__f085.quest.flag('flag_f085_trihead_defeated') && __f085.boss.g.userData.gone")
+    if out:
+        page.screenshot(path=str(out / "24-boss-result.png"))
+    page.locator("#result-close").click()
+    assert "exit" in ev("__f085.quest.available()")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--shots")
@@ -75,16 +147,18 @@ def main():
             perf[name] = page.evaluate("__f085.perf()")
             if out:
                 page.screenshot(path=str(out / f"{name}.png"))
-        # Boss：接近時咆哮、H 鍵隱藏右頭
+        # Boss：接近時咆哮、H 鍵破壞右頭（交戰中）→ 封印捲浪
         assert page.evaluate("__f085.boss.roars") >= 1, "boss did not roar on approach"
+        assert page.evaluate("__f085.fight.tri.engaged"), "boss not engaged in hall"
         page.keyboard.press("KeyH")
         page.wait_for_timeout(500)
-        assert page.evaluate("__f085.boss.headR.visible") is False
+        assert page.evaluate("__f085.boss.hidden.R && __f085.fight.tri.sealed"), "right head not broken/sealed"
         if out:
             page.screenshot(path=str(out / "15-hall-boss-righthead-off.png"))
-        page.keyboard.press("KeyH")
-        page.wait_for_timeout(1500)
-        assert page.evaluate("__f085.boss.headR.visible") is True
+        page.evaluate("__f085.travel('nidrat')")
+        page.wait_for_timeout(600)
+        assert not page.evaluate("__f085.fight.tri.engaged || __f085.boss.hidden.R"), "boss not reset after leaving"
+        phase3(page, out)
         # 碰撞：建築牆與柱擋住玩家，門口與主線不擋
         page.evaluate("__f085.place(2.4, 12, Math.PI)")
         page.keyboard.down("KeyW"); page.wait_for_timeout(2500); page.keyboard.up("KeyW")

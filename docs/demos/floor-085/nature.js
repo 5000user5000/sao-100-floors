@@ -219,7 +219,7 @@ export function buildLanternFlowers(scene, lowSpec) {
   const stem = painted(new T.CylinderGeometry(0.5, 0.5, 1, 3, 1, true).scale(0.05, 0.9, 0.05).translate(0, 0.45, 0), '#3b6a4a');
   const bell = painted(new T.ConeGeometry(0.26, 0.4, 6, 1, true).rotateX(Math.PI).translate(0, 0.86, 0.08), '#ffffff');
   const geo = merge([stem, bell]);
-  const spots = lanternSpots(lowSpec ? 520 : 900);
+  const spots = lanternSpots(lowSpec ? 380 : 900);
   // 霧林道路旁的藍花
   const r = rng(77);
   for (let i = 0; i < (lowSpec ? 70 : 140); i++) {

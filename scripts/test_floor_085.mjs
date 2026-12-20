@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Collider } from '../docs/demos/floor-085/collide.js';
+import { PlayerCombat, PLAYER, COMBO, SKILLS, GUARD, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD } from '../docs/demos/floor-085/combat.js';
+import { Quest, parseSave, freshState, SAVE_KEY, SAVE_VERSION, STEPS, SPOTS, SLUICE, onRidge, FLAGS } from '../docs/demos/floor-085/quest.js';
+import { zoneTrack, TRACKS } from '../docs/demos/floor-085/audio.js';
 import { FLOOR, NODES, LAKE, RIDGE, ROUTE, heightAt, walkable, inDisc, pointInPoly, signedDist, routeDist, routeLength, lanternSpots, nearestNode, WATER_LEVEL } from '../docs/demos/floor-085/data.js';
 
 const DIR = 'docs/demos/floor-085';
@@ -143,5 +146,153 @@ test('碰撞：旋轉矩形與圓擋住玩家，旁邊可通過', () => {
   // 跨格的物件在各格都查得到
   c.addBox(16, 0, 3, 3, 0);
   assert.ok(c.blocked(14.5, 0) && c.blocked(17.5, 0));
+});
+// ── 第三階段：戰鬥、Boss、任務、存檔 ──
+test('連擊三段倍率遞增，第三段後重新起手；劍技耗 SP 並有冷卻', () => {
+  const p = new PlayerCombat();
+  const a = p.attack(); assert.equal(a.step, 1);
+  p.tick(COMBO[0].dur + 0.01); assert.equal(p.attack().step, 2);
+  p.tick(COMBO[1].dur + 0.01); const c = p.attack(); assert.equal(c.step, 3); assert.ok(c.hits[0] > COMBO[0].mult);
+  p.tick(COMBO[2].dur + 0.01); assert.equal(p.attack().step, 1);
+  p.tick(5); p.sp = 100;
+  assert.ok(p.skill('arc')); assert.equal(p.sp, 100 - SKILLS.arc.sp);
+  p.tick(SKILLS.arc.dur + 0.01); assert.equal(p.skill('arc'), null, '冷卻中');
+  p.tick(SKILLS.arc.cd); p.sp = 10; assert.equal(p.skill('leap'), null, 'SP 不足');
+  assert.equal(dealDamage(40, 1.5), 60);
+});
+test('格擋三成傷害且免異常；0.2 秒內起防或出刀為彈開；閃避無敵', () => {
+  const p = new PlayerCombat();
+  p.guard(true); p.tick(0.5);
+  let r = p.incoming({ dmg: 100, status: 'bleed', facingDiff: 0.2 });
+  assert.ok(r.guarded); assert.equal(r.dmg, 30); assert.ok(!p.status.bleed);
+  r = p.incoming({ dmg: 100, status: 'bleed', facingDiff: 2.5 });
+  assert.ok(!r.guarded && r.dmg === 100 && p.status.bleed === STATUS.bleed.dur, '背對不能擋');
+  const q = new PlayerCombat(); q.tick(1); q.guard(true); q.tick(GUARD.parry - 0.05);
+  assert.ok(q.incoming({ dmg: 100, facingDiff: 0 }).parried); assert.equal(q.hp, PLAYER.hp);
+  const w = new PlayerCombat(); w.tick(1); w.attack(); w.tick(0.1);
+  assert.ok(w.incoming({ dmg: 100, facingDiff: 0 }).parried, '出刀彈開');
+  assert.ok(!w.incoming({ dmg: 100, facingDiff: 0, parryable: false }).parried);
+  const d = new PlayerCombat(); d.dodge(); assert.ok(d.incoming({ dmg: 999 }).dodged);
+  const u = new PlayerCombat(); u.guard(true); u.tick(1); assert.equal(u.incoming({ dmg: 700, guardable: false, parryable: false }).dmg, 700, '捲浪不能格擋');
+});
+test('異常：出血與中毒持續扣血、緩速與孢子降速、暈眩不能行動；HP 歸零為死亡', () => {
+  const p = new PlayerCombat();
+  p.incoming({ dmg: 0, status: 'bleed' }); p.tick(1);
+  assert.ok(Math.abs(p.hp - (PLAYER.hp - STATUS.bleed.dps)) < 1e-6);
+  p.status.slow = 2; p.status.spore = 2; assert.ok(Math.abs(p.speedMul() - STATUS.slow.mul * STATUS.spore.mul) < 1e-9);
+  p.status.stun = 1; assert.ok(!p.canAct()); assert.equal(p.attack(), null);
+  p.incoming({ dmg: 99999 }); assert.ok(p.dead); p.reset(); assert.ok(!p.dead && p.hp === PLAYER.hp);
+});
+test('魔物：毒蟹正面格擋、側背弱點；樹人慢而重、蕈菇範圍附加中毒與孢子', () => {
+  assert.equal(foeDamageMul('crab', 0.2), 0.15);
+  assert.equal(foeDamageMul('crab', Math.PI / 2), 1.5);
+  assert.equal(foeDamageMul('crab', Math.PI), 1.5);
+  assert.equal(foeDamageMul('crab', 0.2, true), 1, '出招中正面不擋');
+  assert.equal(foeDamageMul('treefolk', 0), 1);
+  const { treefolk: t, mushroom: m, crab: c } = FOE_STATS;
+  assert.ok(t.atk > c.atk && t.atk > m.atk && t.tele > c.tele && t.chase < c.chase && !t.stagger);
+  assert.ok(m.aoe && m.status.includes('poison') && m.status.includes('spore'));
+});
+const run = (b, sec, tgt = () => ({ x: 0, y: 0 })) => { const ev = []; for (let i = 0; i < sec * 20; i++) ev.push(...b.update(0.05, tgt)); return ev; };
+test('Boss：九條血條、三段頭擊順序與間隔依 boss.md', () => {
+  const b = new Trihead(); b.engaged = true;
+  assert.equal(b.barsLeft(), 9); assert.equal(b.tier(), 0);
+  assert.equal(Math.round(b.headMax), Math.round(TRIHEAD.hpMax * 0.03));
+  const ev = run(b, 14).filter((e) => e.type === 'telegraph').map((e) => e.head);
+  assert.deepEqual(ev.slice(0, 4), ['L', 'M', 'R', 'L']);
+  assert.ok(!run(new Trihead(), 1).length, '未接戰不出招');
+  const b2 = new Trihead(); b2.engaged = true; b2.hp = b2.barSize * 5; assert.equal(b2.tier(), 1);
+  assert.deepEqual(run(b2, 9).filter((e) => e.type === 'telegraph').map((e) => e.head).slice(0, 3), ['R', 'L', 'M']);
+  const b3 = new Trihead(); b3.engaged = true; b3.hp = b3.barSize * 2; assert.equal(b3.tier(), 2);
+  assert.deepEqual(run(b3, 9).filter((e) => e.type === 'telegraph').map((e) => e.head).slice(0, 3), ['M', 'R', 'L']);
+});
+test('Boss：斬擊 ×1.2 只計一次；打頭同時扣部位與本體，打軀幹只扣本體', () => {
+  const b = new Trihead();
+  assert.equal(b.damage(100, 'body').dealt, 120); assert.equal(b.hp, TRIHEAD.hpMax - 120);
+  assert.equal(b.heads.L.hp, b.headMax);
+  b.damage(50, 'L'); assert.equal(b.heads.L.hp, b.headMax - 60); assert.equal(b.hp, TRIHEAD.hpMax - 180);
+  assert.equal(b.damage(100, 'body', 'pierce').dealt, 100);
+});
+test('Boss：破壞右頭封印環廳捲浪，重生後下一輪才重新計數；蓄力中破壞立即中斷', () => {
+  const b = new Trihead(); b.engaged = true; b.hp = b.barSize * 3 - 1; // 第三段：每輪蓄力
+  let ev = run(b, 12);
+  assert.ok(ev.some((e) => e.type === 'waveCharge'), '應蓄力');
+  // 在蓄力中破壞右頭
+  const c = new Trihead(); c.engaged = true; c.hp = c.barSize * 3 - 1;
+  for (let i = 0; i < 400 && c.act?.type !== 'wave'; i++) c.update(0.05);
+  assert.equal(c.act?.type, 'wave');
+  const r = c.damage(c.heads.R.hp, 'R');
+  assert.ok(r.broke === 'R' && r.waveCancelled && c.sealed && !c.act);
+  ev = run(c, TRIHEAD.regrow.R - 1);
+  assert.ok(!ev.some((e) => e.type === 'waveCharge' || e.type === 'wave'), '封印期間不排捲浪');
+  assert.ok(!ev.some((e) => e.type === 'telegraph' && e.head === 'R'), '斷頭不出招');
+  assert.ok(ev.some((e) => e.type === 'regrowWarn' && e.head === 'R'));
+  ev = run(c, 2);
+  assert.ok(ev.some((e) => e.type === 'regrow' && e.head === 'R') && !c.sealed);
+});
+test('Boss：先破右頭再破左頭，左頭先恢復、右頭仍封招；倒下後無殘留攻擊', () => {
+  const b = new Trihead(); b.engaged = true; b.hp = b.barSize * 3 - 1;
+  b.damage(b.heads.R.hp, 'R'); run(b, 2); b.damage(b.heads.L.hp, 'L');
+  const ev = run(b, TRIHEAD.regrow.L + 0.5);
+  assert.ok(ev.some((e) => e.type === 'regrow' && e.head === 'L'));
+  assert.ok(b.heads.R.broken && b.sealed && !ev.some((e) => e.type === 'waveCharge'));
+  // 部位歸零取消待發的頭擊
+  const c = new Trihead(); c.engaged = true; for (let i = 0; i < 200 && c.act?.type !== 'bite'; i++) c.update(0.05);
+  const h = c.act.head, r = c.damage(c.heads[h].hp, h); assert.equal(r.cancel, h); assert.equal(c.act, null);
+  const d = new Trihead(); d.engaged = true; const k = d.damage(d.hp, 'body'); assert.ok(k.death && d.dead);
+  assert.deepEqual(run(d, 10), []);
+  // 彈開延長破綻
+  const e = new Trihead(); e.parry('M'); assert.equal(e.exposed.M, TRIHEAD.expose + TRIHEAD.parryDroop);
+});
+test('任務：第一、二章流程與旗標；看完三處才可改圖，選錯可立即重選', () => {
+  const q = new Quest(null);
+  assert.equal(q.step.id, 'map');
+  q.interact('barrel'); assert.ok(q.flag('flag_f085_route_taken')); assert.equal(q.step.id, 'toLake');
+  assert.ok(!q.reachNode('maze')); assert.ok(q.reachNode('lake')); assert.equal(q.step.id, 'lights');
+  assert.equal(q.interact('cenzhou').choice, null);
+  q.interact('flowers'); q.interact('stone'); assert.equal(q.interact('stone').choice, null);
+  const r = q.interact('slope'); assert.equal(r.choice.id, 'lights');
+  const bad = q.choose('lights', 0); assert.ok(!bad.ok && bad.retry); assert.ok(!q.flag('flag_f085_lights_read'));
+  assert.ok(q.choose('lights', 1).ok); assert.ok(q.flag('flag_f085_lights_read')); assert.equal(q.step.id, 'flow');
+});
+test('任務：第三、四章石釘、走錯回岔口、導板與拉桿；人在石脊上不復位', () => {
+  const q = new Quest(null); q.s.step = 3; q.set('flag_f085_lights_read'); q.set('flag_f085_route_taken');
+  assert.ok(!q.available().includes('inlet'));
+  q.interact('studR'); assert.equal(q.interact('studL').choice.id, 'follow');
+  assert.ok(q.choose('follow', 0).retry); assert.ok(q.s.studs.L && q.s.studs.R, '記號保留');
+  q.choose('follow', 1); assert.ok(q.available().includes('inlet'));
+  q.interact('inlet'); assert.ok(q.flag('flag_f085_flow_traced')); assert.equal(q.step.id, 'ridge');
+  assert.ok(!q.available().includes('plate'));
+  q.interact('spyLever'); assert.ok(q.available().includes('plate'));
+  assert.ok(q.choose('plate', 0).retry); assert.ok(!q.ridgeOpen);
+  q.choose('plate', 1); assert.ok(q.ridgeOpen && !q.flag('flag_f085_ridge_open'));
+  assert.ok(!q.leaveSluice(SLUICE.c.x, SLUICE.c.y), '石脊上禁用復位'); assert.ok(onRidge(SLUICE.c.x, SLUICE.c.y));
+  assert.ok(q.leaveSluice(SLUICE.c.x - SLUICE.u.x * 40, SLUICE.c.y - SLUICE.u.y * 40)); assert.ok(!q.ridgeOpen);
+  q.choose('plate', 1); q.interact('lever'); assert.ok(q.flag('flag_f085_ridge_open')); assert.equal(q.step.id, 'boss');
+  assert.ok(!q.leaveSluice(0, 0), '固定後不復位');
+  assert.ok(q.bossDefeated()); assert.equal(q.step.id, 'epilogue'); assert.ok(q.available().includes('exit'));
+  assert.ok(!q.bossDefeated(), '只結算一次');
+  q.interact('barrel'); assert.equal(q.step.id, 'done');
+  assert.equal(q.interact('exit').travel, 'nidrat');
+});
+test('存檔：有版本號，損壞、版本不符或越權步驟都安全回退', () => {
+  const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const q = new Quest(store); q.interact('barrel');
+  const saved = JSON.parse(mem.get(SAVE_KEY)); assert.equal(saved.v, SAVE_VERSION); assert.ok(saved.flags.flag_f085_route_taken);
+  assert.equal(new Quest(store).step.id, 'toLake');
+  assert.deepEqual(parseSave('{oops'), freshState());
+  assert.deepEqual(parseSave(JSON.stringify({ v: 99, step: 3 })), freshState());
+  assert.equal(parseSave(JSON.stringify({ v: SAVE_VERSION, step: 5, flags: { flag_f085_route_taken: true } })).step, 2);
+  const s = parseSave(JSON.stringify({ v: SAVE_VERSION, step: 'x', flags: { evil: true, flag_f085_route_taken: 1 }, studs: [1] }));
+  assert.equal(s.step, 0); assert.deepEqual(s.flags, {}); assert.deepEqual(s.studs, {});
+  const bad = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('full'); } };
+  const q2 = new Quest(bad); q2.interact('barrel'); assert.equal(q2.step.id, 'toLake');
+  assert.equal(FLAGS.length, 5);
+});
+test('互動點在可行走地面；配樂對應區域且檔案存在', () => {
+  for (const [k, p] of Object.entries(SPOTS)) assert.ok(walkable(p.x, p.y), k);
+  assert.equal(STEPS.at(-1).id, 'done');
+  assert.equal(zoneTrack('nidrat'), 'town'); assert.equal(zoneTrack('maze'), 'forest'); assert.equal(zoneTrack('lake'), 'lake'); assert.equal(zoneTrack('hall'), 'cave');
+  for (const f of Object.values(TRACKS)) { const st = statSync(join(DIR, 'audio', `${f}.ogg`)); assert.ok(st.size > 1000 && st.size < 500 * 1024, f); }
 });
 console.log(`# ${n} tests passed`);

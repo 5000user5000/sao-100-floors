@@ -1,11 +1,16 @@
-// 第 85 層 · 第一階段：地形、城鎮、五個野外區、石窟入口與佔位房間、第三人稱移動、小地圖與傳送
+// 第 85 層試玩：地形、城鎮、五個野外區、石窟、第三人稱移動、小地圖與傳送；第三階段加入戰鬥、劇情與配樂
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL } from './data.js';
 import { CAVE_BOX, buildTerrain, buildRoute, buildLake, buildForest, buildMist, buildLanternFlowers } from './nature.js';
 import { buildTown, buildZones, buildCave } from './places.js';
 import { Hud, joystick } from './hud.js';
 import { Collider } from './collide.js';
+import { Kit } from './kit.js';
 import { loadModels, placeBuildings, Foes, Boss } from './models.js';
+import { Quest } from './quest.js';
+import { Fight } from './fight.js';
+import { Story } from './story.js';
+import { Music, zoneTrack } from './audio.js';
 
 const params = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -72,20 +77,40 @@ const buildMs = performance.now() - t0;
 // 玩家：簡化人形（黑色長外套＋背劍）
 const player = new T.Group();
 {
-  const coat = new T.MeshLambertMaterial({ color: '#23262e' }), skin = new T.MeshLambertMaterial({ color: '#f0d2b8' }), hair = new T.MeshLambertMaterial({ color: '#1b1b22' });
-  const body = new T.Mesh(new T.CapsuleGeometry(0.34, 0.9, 4, 8), coat); body.position.y = 0.95;
-  const head = new T.Mesh(new T.SphereGeometry(0.24, 12, 8), skin); head.position.y = 1.75;
-  const hairM = new T.Mesh(new T.SphereGeometry(0.26, 12, 8, 0, 6.3, 0, 1.7), hair); hairM.position.y = 1.8;
-  const sword = new T.Mesh(new T.BoxGeometry(0.06, 1.1, 0.14), new T.MeshLambertMaterial({ color: '#9aa4b4' }));
-  sword.position.set(0.12, 1.25, 0.3); sword.rotation.z = 0.5;
-  const skirt = new T.Mesh(new T.ConeGeometry(0.46, 0.7, 8, 1, true), coat); skirt.position.y = 0.55;
-  player.add(body, head, hairM, sword, skirt);
+  // 身體各部位合併為單一頂點色網格（省繪製呼叫）
+  const kit = new Kit();
+  kit.add(new T.CapsuleGeometry(0.34, 0.9, 4, 8), '#23262e', 0, 0.95, 0);
+  kit.add(new T.SphereGeometry(0.24, 12, 8), '#f0d2b8', 0, 1.75, 0);
+  kit.add(new T.SphereGeometry(0.26, 12, 8, 0, 6.3, 0, 1.7), '#1b1b22', 0, 1.8, 0);
+  kit.add(new T.ConeGeometry(0.46, 0.7, 8, 1, true), '#23262e', 0, 0.55, 0);
+  const body = kit.mesh(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+  // 劍掛在右肩樞紐，揮劍時轉動樞紐；rig 供迴旋與翻滾
+  const sword = new T.Mesh(new T.BoxGeometry(0.06, 1.1, 0.14), new T.MeshLambertMaterial({ color: '#cfd8e6' }));
+  sword.position.set(0, 0.62, 0);
+  const pivot = new T.Group(); pivot.position.set(0.36, 1.3, 0.1); pivot.add(sword);
+  const rig = new T.Group(); rig.add(body, pivot);
+  player.add(rig); player.userData.pivot = pivot; player.userData.rig = rig;
 }
 scene.add(player);
 
-const state = { x: 0, y: 14, yaw: Math.PI, camYaw: Math.PI, pitch: 0.32, dist: 9, night: false };
+const state = { x: 0, y: 14, yaw: Math.PI, camYaw: Math.PI, pitch: 0.32, dist: 9, night: false, lastNode: 'nidrat' };
 const keys = new Set();
 const hud = new Hud({ onTravel: (n) => travel(n) });
+
+const quest = new Quest(window.localStorage);
+const music = new Music(document.getElementById('mutebtn'));
+const ok = (x, y) => walkable(x, y) && !collider.blocked(x, y, 0.4);
+function tryMove(nx, ny) {
+  if (ok(nx, ny)) { state.x = nx; state.y = ny; }
+  else if (ok(nx, state.y)) state.x = nx;
+  else if (ok(state.x, ny)) state.y = ny;
+}
+const fight = new Fight({ scene, camera, foes, boss, player, state, hud, music, quest, lowSpec, tryMove,
+  onRespawn: () => { const n = NODES.find((m) => m.id === (state.lastNode === 'hall' ? 'sluice' : state.lastNode)) || NODES[0]; travel(n); hud.flash(`在 ${n.short} 重新站起`); },
+  onBossDefeated: () => { hud.discovered.add('hall'); } });
+if (quest.flag('flag_f085_trihead_defeated')) fight.setDefeated();
+const story = new Story({ scene, quest, hud, collider, state, lowSpec, onTravel: (id) => travel(NODES.find((n) => n.id === id)), fight });
+await story.loadNpcs();
 
 function travel(n) {
   const off = n.id === 'nidrat' ? 14 : n.id === 'hall' ? 18 : 6;
@@ -127,10 +152,36 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') hud.toggleMap();
   if (e.code === 'KeyN') setNight(!state.night);
   if (e.code === 'Escape') hud.toggleMap(false);
-  if (e.code === 'KeyH') hud.flash(boss.toggleRightHead() ? '右頭重生（RegrowRight）' : '右頭已斷（除錯：H）');
+  if (e.code === 'KeyH') {
+    // 除錯：交戰中直接破壞右頭；未交戰時只切換顯示
+    if (fight.tri.engaged && !fight.tri.dead && !fight.tri.heads.R.broken) fight.bossResult(fight.tri.damage(fight.tri.heads.R.hp / 1.2 + 1, 'R'));
+    else hud.flash(boss.toggleRightHead() ? '右頭重生（RegrowRight）' : '右頭已斷（除錯：H）');
+  }
+  if (e.repeat) return;
+  if (story.open) {
+    if (e.code === 'Enter' || e.code === 'KeyE' || e.code === 'Space') story.next();
+    if (e.code === 'Escape') story.skip();
+    const d = /^Digit([1-9])$/.exec(e.code); if (d && story.choice) story.pick(+d[1] - 1);
+    return;
+  }
+  if (e.code === 'KeyE') story.interact();
+  if (e.code === 'KeyJ') fight.attack();
+  if (e.code === 'KeyK') fight.skill('arc');
+  if (e.code === 'KeyL') fight.skill('leap');
+  if (e.code === 'Space') { fight.dodge(moveAngle()); e.preventDefault(); }
+  if (e.code === 'KeyQ') fight.guard(true);
 });
-addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
+addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyQ') fight.guard(false); });
+addEventListener('blur', () => { keys.clear(); fight.guard(false); });
+// 觸控動作鍵
+const tap = (id, fn) => document.getElementById(id).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
+tap('b-attack', () => fight.attack());
+tap('b-arc', () => fight.skill('arc'));
+tap('b-leap', () => fight.skill('leap'));
+tap('b-dodge', () => fight.dodge(moveAngle()));
+tap('b-use', () => story.interact());
+tap('b-guard', () => fight.guard(true));
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) document.getElementById('b-guard').addEventListener(ev, () => fight.guard(false));
 const stick = joystick(document.getElementById('joy'), document.querySelector('#joy i'));
 let runToggle = false;
 document.getElementById('runbtn').onclick = (e) => { runToggle = !runToggle; e.currentTarget.setAttribute('aria-pressed', String(runToggle)); };
@@ -158,32 +209,36 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 // 主迴圈
 const clock = new T.Clock();
 const m4 = new T.Matrix4(), v3 = new T.Vector3();
+function inputVec() {
+  let fx = 0, fy = 0;
+  if (hud.open || story.open) return [0, 0];
+  if (keys.has('KeyW') || keys.has('ArrowUp')) fy += 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) fy -= 1;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) fx -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) fx += 1;
+  return [fx + stick.x, fy - stick.y];
+}
+function moveAngle() { const [fx, fy] = inputVec(); return Math.hypot(fx, fy) > 0.08 ? state.camYaw + Math.atan2(fx, fy) : undefined; }
 let fpsAcc = 0, fpsN = 0;
 const fpsEl = document.getElementById('fps');
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   // 移動（相對鏡頭方向）
-  let fx = 0, fy = 0;
-  if (!hud.open) {
-    if (keys.has('KeyW') || keys.has('ArrowUp')) fy += 1;
-    if (keys.has('KeyS') || keys.has('ArrowDown')) fy -= 1;
-    if (keys.has('KeyA') || keys.has('ArrowLeft')) fx -= 1;
-    if (keys.has('KeyD') || keys.has('ArrowRight')) fx += 1;
-    fx += stick.x; fy -= stick.y;
-  }
-  const mag = Math.min(1, Math.hypot(fx, fy));
+  const [fx, fy] = inputVec();
+  const mm = fight.moveMul();
+  const mag = Math.min(1, Math.hypot(fx, fy)) * (mm > 0 ? 1 : 0);
   if (mag > 0.08) {
-    const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || runToggle;
-    const speed = (run ? 18 : 7) * mag;
+    const run = (keys.has('ShiftLeft') || keys.has('ShiftRight') || runToggle) && !fight.tri.engaged;
+    const speed = (run ? 18 : 7) * mag * mm;
     const dir = state.camYaw + Math.atan2(fx, fy);
-    const nx = state.x + Math.sin(dir) * speed * dt, ny = state.y + Math.cos(dir) * speed * dt;
-    const ok = (x, y) => walkable(x, y) && !collider.blocked(x, y, 0.4);
-    if (ok(nx, ny)) { state.x = nx; state.y = ny; }
-    else if (ok(nx, state.y)) state.x = nx;
-    else if (ok(state.x, ny)) state.y = ny;
+    tryMove(state.x + Math.sin(dir) * speed * dt, state.y + Math.cos(dir) * speed * dt);
+    if (!fight.busy && !fight.pc.guarding) {
     let dyaw = dir - state.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
     state.yaw += dyaw * Math.min(1, dt * 12);
+    }
   }
+  fight.update(dt, t);
+  story.update(dt, t);
   const gh = heightAt(state.x, state.y);
   const ph = Math.max(gh, WATER_LEVEL - 0.6);
   player.position.set(state.x, ph + (mag > 0.08 ? Math.abs(Math.sin(t * 10)) * 0.06 : 0), -state.y);
@@ -208,7 +263,6 @@ function frame() {
   for (const c of forest.chunks) c.visible = c.boundingSphere.center.distanceTo(camera.position) - c.boundingSphere.radius < scene.fog.far;
   // 動態：光幕、漩渦、白沫、燈花呼吸
   if (blds.portal) blds.portal.material.opacity = 0.6 + Math.sin(t * 2) * 0.15;
-  foes.update(dt, state.x, state.y, camera.position);
   boss.update(dt, state.x, state.y, camera.position);
   cave.swirl.rotation.y = -t * 0.8;
   zones.troughs.forEach((tr, k) => {
@@ -225,6 +279,9 @@ function frame() {
   const { node, dist } = nearestNode(state.x, state.y);
   const inZone = dist < ZONE_RADIUS;
   if (dist < 40 && hud.discover(node.id) && hud.open) hud.drawBig();
+  if (dist < 40) state.lastNode = node.id;
+  music.update(dt);
+  if (!(fight.tri.engaged && !fight.tri.dead)) music.play(zoneTrack(node.id));
   hud.update(state, state.yaw, node, inZone);
   renderer.render(scene, camera);
   fpsAcc += dt; fpsN++;
@@ -238,7 +295,7 @@ loadEl.remove();
 window.__f085 = {
   scene, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  collider, foes, boss, blds,
+  collider, foes, boss, blds, fight, story, quest, music,
   blocked: (x, y) => collider.blocked(x, y, 0.4),
   perf: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, foes: foes.list.length, buildings: blds.placed.length, colliders: collider.count, buildMs: Math.round(buildMs) }),
   ready: true,

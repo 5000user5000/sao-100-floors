@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>尼德拉特與清流石窟｜第 085 層 · 試玩 v0.1</title>
+<title>尼德拉特與清流石窟｜第 085 層 · 試玩 v0.3</title>
 <link rel="icon" href="data:,">
 <script type="importmap">{"imports":{"three":"../floor-041/three.module.min.js"}}</script>
 <meta name="description" content="SAO 100 Floors 第 85 層「尼德拉特與清流石窟」瀏覽器試玩：轉移門廣場、霧林道、豐饒林道、迷樹、幻燈湖畔、流水迴廊與清流石窟。原創補完場景。">
@@ -39,18 +39,65 @@ body.touch #help{display:none}
 @media (max-aspect-ratio:1/1){#mapview{flex-direction:column}#bigmap{width:92vw;height:92vw}#minimap{width:120px;height:120px}.btns{top:140px}header{padding:6px 10px}header h1{font-size:13px}#zone{font-size:12px}}
 body.night header,body.night .btns button{border-color:rgba(160,200,255,.45)}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#0c1a26;z-index:30;font-size:15px}
+#pbar{position:fixed;left:12px;bottom:46px;width:min(300px,60vw);padding:8px 10px;font-size:12px}
+.bar{height:10px;background:rgba(0,0,0,.45);border-radius:5px;overflow:hidden;margin:3px 0}
+.bar i{display:block;height:100%;width:100%;background:#5bd06a;transition:width .12s}
+#spfill{background:#4fb6ff}
+#pbar .row{display:flex;justify-content:space-between;color:#d8e8ee}
+#pstatus{color:#ffb4a0;min-height:14px}
+#bossbar{position:fixed;left:50%;top:12px;transform:translateX(-50%);width:min(520px,60vw);padding:8px 12px;display:none;z-index:5}
+#bossbar.on{display:block}
+#bossbar h3{margin:0;font-size:14px;display:flex;justify-content:space-between}
+#bhpfill{background:#d8434a}
+#bheads{display:flex;gap:6px;font-size:12px;flex-wrap:wrap}
+#bheads span{border:2px solid;border-radius:6px;padding:1px 6px}
+#bheads span.broken{opacity:.55;text-decoration:line-through}
+#bseal{font-size:12px;color:#9dff9a;min-height:14px}
+#foebar{position:fixed;left:0;top:0;width:100px;height:6px;background:rgba(0,0,0,.5);border-radius:3px;display:none;pointer-events:none}
+#foebar i{display:block;height:100%;background:#e04a3a}
+#foebar::before{content:attr(data-name);position:absolute;top:-15px;left:0;font-size:11px;white-space:nowrap;text-shadow:0 1px 2px #000}
+#dmg,#headtags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.pop{position:absolute;left:0;top:0;font-weight:700;font-size:18px;text-shadow:0 1px 3px #000;opacity:0;white-space:nowrap}
+.pop.crit{color:#ffd24a;font-size:21px}.pop.block{color:#a8b8c8}.pop.hurt{color:#ff6b5a}.pop.ok{color:#9dff9a}.pop.skill{color:#7fe0ff;font-size:16px}
+.htag{position:absolute;left:0;top:0;display:none;padding:2px 8px;border:2px solid;border-radius:6px;background:rgba(10,20,30,.75);font-size:13px;font-weight:700}
+#tracker{position:fixed;left:12px;top:132px;max-width:260px;padding:8px 12px;font-size:12px;display:flex;flex-direction:column;gap:2px}
+#tracker b{color:#ffe6a8;font-size:12px}#tracker small{color:#a8c4cc}
+#prompt{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);display:none;z-index:6;background:rgba(40,80,60,.85)}
+#prompt.on{display:block}
+#dialog{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:min(640px,92vw);padding:12px 16px;display:none;z-index:15}
+#dialog.on{display:block}
+#dwho{color:#ffd27a;font-weight:700;margin-bottom:4px}
+#dtext{font-size:15px;line-height:1.6;min-height:48px}
+#dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+#dchoices{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+#deadview,#result{position:fixed;inset:0;display:none;z-index:25;align-items:center;justify-content:center;background:rgba(40,0,0,.45);font-size:22px}
+#deadview.on,#result.on{display:flex}
+#result{background:rgba(6,14,24,.7)}
+#result .panel{position:static;padding:18px 26px;font-size:15px;min-width:280px}
+#result h2{margin:0 0 8px;color:#bff2ff;letter-spacing:.1em}
+#result .sub{font-size:12px;color:#a8c4cc}
+#actpad{display:none}
+body.touch #actpad{display:grid;position:fixed;right:12px;bottom:122px;grid-template-columns:repeat(3,58px);gap:8px;z-index:4}
+#actpad button{width:58px;height:58px;border-radius:50%;padding:0;font-size:12px;position:relative}
+#actpad #b-attack{background:rgba(150,40,40,.75)}
+#actpad small{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:#fff;background:rgba(0,0,0,.35);border-radius:50%;pointer-events:none}
+#actpad small:empty{display:none}
+body.touch #pbar{bottom:auto;top:184px;width:200px}
+body.touch #prompt{bottom:270px}
+@media (max-aspect-ratio:1/1){#tracker{top:100px;max-width:200px}#bossbar{top:150px;width:92vw}}
 </style>
 </head>
 <body>
 <div id="stage"></div>
-<header class="panel"><small>FLOOR 085 / v0.1</small><h1>尼德拉特與清流石窟</h1><div id="zone">載入中…</div><div id="coords"></div><div id="fps"></div></header>
+<header class="panel"><small>FLOOR 085 / v0.3</small><h1>尼德拉特與清流石窟</h1><div id="zone">載入中…</div><div id="coords"></div><div id="fps"></div></header>
 <canvas id="minimap" width="200" height="200" aria-label="小地圖，點擊開啟全層地圖"></canvas>
 <div class="btns">
 <button id="mapbtn">地圖 M</button>
 <button id="nightbtn" aria-pressed="false">夜晚 N</button>
+<button id="mutebtn" aria-pressed="false">音樂 開</button>
 <a href="../../#atlas"><button tabindex="-1">百層塔圖</button></a>
 </div>
-<div id="help" class="panel">WASD 移動・Shift 奔跑・拖曳轉視角・滾輪縮放・M 地圖・N 日夜</div>
+<div id="help" class="panel">WASD 移動・Shift 奔跑・J 攻擊・K/L 劍技・Space 閃避・Q 格擋（按住）・E 互動・M 地圖・N 日夜</div>
 <div id="joy"><i></i></div>
 <button id="runbtn" aria-pressed="false">奔跑</button>
 <div id="toast" class="panel"></div>
@@ -58,6 +105,16 @@ body.night header,body.night .btns button{border-color:rgba(160,200,255,.45)}
 <canvas id="bigmap"></canvas>
 <div id="side" class="panel" style="position:static;padding:12px"><h2>全層地圖・傳送</h2><div id="travel"></div><button id="closemap">關閉 Esc</button></div>
 </div>
+<div id="pbar" class="panel"><div class="row"><span>HP</span><span id="hptext"></span></div><div class="bar"><i id="hpfill"></i></div><div class="bar" style="height:6px"><i id="spfill"></i></div><div id="pstatus"></div></div>
+<div id="tracker" class="panel" aria-live="polite"></div>
+<div id="bossbar" class="panel"><h3><span>三頭漩渦 The Maelstrom Of Trihead</span><span id="bbars"></span></h3><div class="bar"><i id="bhpfill"></i></div><div id="bheads"></div><div id="bseal"></div></div>
+<div id="foebar" data-name=""><i></i></div>
+<div id="dmg"></div><div id="headtags"></div>
+<button id="prompt"></button>
+<div id="dialog" class="panel" role="dialog" aria-label="對話"><div id="dwho"></div><div id="dtext"></div><div id="dchoices"></div><div class="acts"><button id="dskip">跳過</button><button id="dnext">下一句 ▶</button></div></div>
+<div id="actpad"><button id="b-arc">水平迴旋<small id="cd-arc"></small></button><button id="b-leap">音速衝擊<small id="cd-leap"></small></button><button id="b-dodge">閃避</button><button id="b-guard">格擋</button><button id="b-attack">攻擊</button><button id="b-use">互動</button></div>
+<div id="deadview"><div class="panel" style="position:static;padding:16px 24px">HP 歸零……回到最近的節點</div></div>
+<div id="result" role="dialog" aria-label="戰鬥結算"><div class="panel"><h2>CONGRATULATIONS</h2><div id="result-body"></div><button id="result-close">繼續</button></div></div>
 <div id="loading">連線至第 85 層…</div>
 <script type="module">
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
