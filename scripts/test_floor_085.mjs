@@ -446,7 +446,7 @@ await test('Boss 台詞：21 個事件；旁白依序排隊只說一次；喊聲
 await test('對話立繪：六人三種表情的檔案都在且 ≤ 500KB；依說話者與語氣選圖，系統行不顯示', async () => {
   for (const id of ['heqing', 'cenzhou', 'shaoheng', 'fisher', 'vendor', 'child']) for (const t of ['none', 'smile', 'worry']) { const st = statSync(join(DIR, 'portraits', `${id}_${t}.webp`)); assert.ok(st.size > 1000 && st.size < 500 * 1024, id + t); }
   const src = readFileSync(join(DIR, 'story.js'), 'utf8'); const m = src.match(/export const PORTRAIT_IDS = (\{[^}]+\})/); assert.ok(m);
-  const ids = Object.fromEntries([...m[1].matchAll(/(\S+?): '(\w+)'/g)].map((x) => [x[1], x[2]])); assert.equal(Object.keys(ids).length, 7); assert.equal(ids['希爾文'], 'sylvern'); assert.ok(src.includes("PORTRAIT_PENDING = new Set(['sylvern'])"), '希爾文立繪未到檔前不載入');
+  const ids = Object.fromEntries([...m[1].matchAll(/(\S+?): '(\w+)'/g)].map((x) => [x[1], x[2]])); assert.equal(Object.keys(ids).length, 7); assert.equal(ids['希爾文'], 'sylvern'); assert.ok(src.includes('PORTRAIT_PENDING = new Set()')); for (const e of ['none', 'smile', 'worry']) assert.ok(statSync(new URL(`../docs/demos/floor-085/portraits/sylvern_${e}.webp`, import.meta.url)).size <= 500000, `sylvern_${e}`);
   // portraitFor 依 lineTone：標記語氣優先，none 為自然；第一句無標記時微笑
   assert.ok(src.includes("return `./portraits/${id}_${lineTone(line, first) || 'none'}.webp`"));
 });

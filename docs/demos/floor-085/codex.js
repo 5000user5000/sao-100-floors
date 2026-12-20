@@ -36,7 +36,9 @@ export const CODEX = {
    "name": "希爾文",
    "description": "名號飛龍・非敵對｜清流石窟·水流機關房。岩藍的鱗片貼著翼根，收翼時幾乎與崖壁同色，只有象牙色的角片露在岩沿上。旁槽通水後，牠常沿主槽滑翔，轉彎前先扭動葉形尾鰭。若聽見兩聲短鳴，留心聽聽導板下的水。",
    "habit": "站在貼牆凹處能看清牠拉起時的翼面；留在石脊上也不會受傷。",
-   "weakness": "無法鎖定或攻擊，無掉落物。"
+   "weakness": "無法鎖定或攻擊，無掉落物。",
+   "icon": "./icons/codex/sylvern_icon.webp",
+   "art": "./icons/codex/sylvern.webp"
   }
  ],
  "zones": [
@@ -191,7 +193,8 @@ export function codexHTML(unlocked, icon = () => '') {
     const list = CODEX[k], open = list.filter((e) => unlocked(k, e.id)), left = list.length - open.length;
     const rows = open.map((e) => {
       let extra = k === 'monsters' ? `<p class="rw">習性：${esc(e.habit)}</p><p class="rw">弱點：${esc(e.weakness)}</p>` : '';
-      const img = ITEM_KINDS.includes(k) && icon(e.id) ? `<img alt="" ${icon(e.id)}>` : '';
+      const img = ITEM_KINDS.includes(k) && icon(e.id) ? `<img alt="" ${icon(e.id)}>` : e.icon ? `<img alt="" src="${esc(e.icon)}">` : '';
+      if (e.art) extra += `<img class="cxart" alt="${esc(e.name)}" loading="lazy" src="${esc(e.art)}">`; // 魔物圖鑑大圖（目前只有希爾文）
       if (e.source) extra += `<p class="rw">來源：${esc(e.source)}</p>`;
       return `<li data-codex="${k}:${esc(e.id)}">${img}<b>${esc(e.name)}</b><p>${esc(e.description)}</p>${extra}</li>`;
     });

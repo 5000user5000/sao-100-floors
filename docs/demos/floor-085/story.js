@@ -42,8 +42,8 @@ function animate(f, dt) {
 }
 // 對話立繪：說話者名稱 → portraits/<id>_<tone>.webp
 export const PORTRAIT_IDS = { 禾青: 'heqing', 岑舟: 'cenzhou', 邵衡: 'shaoheng', 漁夫: 'fisher', 商販: 'vendor', 孩子: 'child', 希爾文: 'sylvern' };
-// 立繪尚未到檔的角色：portraitFor 不載入（避免 404）。sylvern_{none,smile,worry}.webp 放進 portraits/ 後把 'sylvern' 移出此集合即可
-export const PORTRAIT_PENDING = new Set(['sylvern']);
+// 立繪尚未到檔的角色：portraitFor 不載入（避免 404）。目前全部到檔
+export const PORTRAIT_PENDING = new Set();
 export function portraitFor(line, first) {
   const id = PORTRAIT_IDS[line[0]]; if (!id || PORTRAIT_PENDING.has(id)) return null;
   return `./portraits/${id}_${lineTone(line, first) || 'none'}.webp`;

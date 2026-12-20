@@ -31,6 +31,7 @@ import { Music, zoneTrack } from './audio.js';
 import { buildSky } from './sky.js';
 import { clearDistance } from '../../shared/camera/follow-camera.js';
 import { Post } from './post.js';
+import { buildP2Props } from './p2-props.js';
 import { loadCliffKit, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
 
 const params = new URLSearchParams(location.search);
@@ -125,6 +126,11 @@ const gateKit = await loadGateKit(lowSpec, cliffKit.cache);
 cliffKit.materials = [...cliffKit.cache.values()];
 const grottoSet = buildGrottoCliffs(scene, cliffKit, lowSpec, collider, gateKit);
 const hallCliffs = buildHallCliffs(scene, cliffKit, lowSpec, collider);
+// P2 近景道具：依區域整組顯示
+{ const p2 = await buildP2Props(scene, lowSpec, trees, terrain), N = (id) => NODES.find((n) => n.id === id);
+  pieces.push({ at: [N('hall').x, N('hall').y], r: lowSpec ? 90 : 200, list: p2.hall }, { at: [N('lake').x, N('lake').y], r: lowSpec ? 120 : 200, list: p2.lake },
+    { at: [N('passage').x, N('passage').y], r: 160, list: p2.passage }, { at: [N('shroud').x, N('shroud').y], r: 160, list: p2.shroud },
+    { at: [0, 0], r: 200, list: p2.plaza }, { at: [N('bounty').x, N('bounty').y], r: 160, list: p2.bounty }); }
 const fallMats = cliffKit.materials.filter((m) => m.userData.scroll);
 // 湖對岸低矮岩崖（只在桌機；遠景靠霧壓成剪影）
 if (!lowSpec) pieces.push({ at: [NODES[4].x, NODES[4].y], r: 260, list: buildLakeCliffs(scene, cliffKit) });

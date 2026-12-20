@@ -430,7 +430,7 @@ export function buildShroudDress(scene, trees, env, lowSpec) {
 
 // ── 豐饒林道：落葉（地面小卡片，一次繪製） ──
 // 粗網格地形的實際表面高度（與 nature.js 三角化相同：a-b-d、b-e-d），落葉等貼地小片需貼這個而非 heightAt
-function meshH(terrain, x, y) {
+export function meshH(terrain, x, y) {
   const st = terrain.userData.step, [ox, oy] = terrain.userData.origin;
   const i = Math.floor((x - ox) / st), j = Math.floor((y - oy) / st), u = (x - ox) / st - i, v = (y - oy) / st - j;
   const H = (a, b) => heightAt(ox + (i + a) * st, oy + (j + b) * st);
