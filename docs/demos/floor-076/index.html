@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
 <title>第 76 層：弧光之層 Arcturia（風晶山貫通版）| SAO 100 Floors</title>
-<meta name="description" content="SAO 100 Floors 第 76 層「弧光之層」瀏覽器 3D Demo：爐心市、遠征隊名冊牆、90 分鐘弧流週期（Demo 加速為 90 秒）、鰭片林與導光迷宮塔。門不認鑰匙，只認光。"/>
+<meta name="description" content="SAO 100 Floors 第 76 層「弧光之層」瀏覽器 3D Demo：爐心市、遠征隊名冊牆、90 分鐘弧流週期（Demo 加速為 90 秒）、風晶山水晶洞與導光迷宮塔。門不認鑰匙，只認光。"/>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
@@ -145,7 +145,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
   <h1>弧光之層</h1><div class="en">ARCTURIA — THE ARC-LIGHT STRATUM</div>
   <p>踏出轉移門，第一口氣吸不到底。整座城市由鋼鐵支架、巨大齒輪與蒸汽管線構成，下方是深不見底的雲海。<br/>工廠深處傳來斷斷續續的播報：「遠征人數八十名，歸還人數零名，任務尚未完成。」</p>
   <button id="startBtn">LINK START</button>
-  <button id="caveStartBtn" style="display:block;margin:12px auto 0;padding:8px 20px;border:1px solid #72c4d5;border-radius:18px;background:#142934;color:#dffbff;font:inherit;cursor:pointer">從拾晶棚洞口開始</button>
+  <button id="caveStartBtn" style="display:block;margin:12px auto 0;padding:8px 20px;border:1px solid #72c4d5;border-radius:18px;background:#142934;color:#dffbff;font:inherit;cursor:pointer">從風晶山水晶洞口開始</button>
   <div class="foot">WASD / 虛擬搖桿移動・拖曳看四周・E 互動<br/>SAO 100 Floors 開源同人共創・非營利原創內容・CC BY-SA 4.0</div>
 </div>
 
@@ -1557,7 +1557,7 @@ function buildCrystalMountain(){
   const lantern=new THREE.Mesh(new THREE.OctahedronGeometry(.42),M.lamp);lantern.position.set(1.85,4.54,1.65);stall.add(lantern);
   const lamp=new THREE.PointLight(0xffc480,105,15,1.75);lamp.position.copy(lantern.position);stall.add(lamp);
   colliders.push({x:CAVE.x-11.4,z:CAVE.z+2.15,r:2.27});
-  const a=sign('拾晶棚・風晶山',11.0);a.position.set(0,11.9,24.75);group.add(a);
+  const a=sign('風晶山・水晶洞',11.0);a.position.set(0,11.9,24.75);group.add(a);
   const b=sign('往風晶礦島',8.6);b.rotation.y=Math.PI/2;b.position.set(24.7,10.9,0);group.add(b);
   CAVE.shards=list.length;
 }
@@ -1724,7 +1724,7 @@ npc('葛倫・星鋼',40,146,0x5e4630,-1.57,'glen');
 npc('茶屋老闆娘・阿篠',-38,116,0x6e4a3a,1.57,'sera');
 npc('鐵匠鋪老闆・鐵心',20,128,0x4e3a30,-1.2,'glen');
 npc('拾晶人・老陳',-16,150,0x5e5a3a,1.2,'glen');
-{const[ndx,ndz]=DELTA(150,-96);npc('拾晶棚・小滿',150+ndx-8,-96+ndz+6,0x4e6e5a,-2.2,'sera');}
+{const[ndx,ndz]=DELTA(150,-96);npc('風晶山・小滿',150+ndx-8,-96+ndz+6,0x4e6e5a,-2.2,'sera');}
 /* 第三人稱：桐人模型（共用 GLB） */
 (async()=>{
   try{
@@ -1744,7 +1744,7 @@ npc('拾晶人・老陳',-16,150,0x5e5a3a,1.2,'glen');
 
     const MAP={'伊恩・維爾':'F076_Ian','瑟拉・繫風':'F076_Sera','葛倫・星鋼':'F076_Glen',
       '鐵匠鋪老闆・鐵心':'F076_Tiexin','茶屋老闆娘・阿篠':'F076_Shino',
-      '拾晶人・老陳':'F076_Chen','拾晶棚・小滿':'F076_Xiaoman','守冊機・零號':'F076_Zero'};
+      '拾晶人・老陳':'F076_Chen','風晶山・小滿':'F076_Xiaoman','守冊機・零號':'F076_Zero'};
     /* GLB 原點在腳底；爐心市地面是梯田石階頂面 y≈1.95，島外（瑟拉/小滿/零號）地面 y=0 */
     const TOWN=new Set(['F076_Ian','F076_Glen','F076_Shino','F076_Tiexin','F076_Chen']);
     for(const n of npcs){
@@ -2264,7 +2264,7 @@ const PHASES=[
   {id:'still', name:'靜弧', dur:30, desc:'光帶退至外緣，電弧稀疏。全層移動最安全，市集最熱鬧。', bandFrom:-520,bandTo:-430,intensity:.34,bell:196},
   {id:'rising',name:'漲弧', dur:20, desc:'光帶向中央推進，風壓上升。鋼橋與棧道開始積電，導光機關逐格充能。', bandFrom:-430,bandTo:-60,intensity:.72,bell:262},
   {id:'full',  name:'滿弧', dur:15, desc:'光帶橫貫中央——導光迷宮塔的門，現在開著。裸露金屬持續積電。', bandFrom:-60,bandTo:60,intensity:1.25,bell:392},
-  {id:'ebbing',name:'退弧', dur:25, desc:'光帶緩退、餘電消散。蒼穹風晶在鰭片根部凝結，採集效率最高。', bandFrom:60,bandTo:520,intensity:.5,bell:147},
+  {id:'ebbing',name:'退弧', dur:25, desc:'光帶緩退、餘電消散。蒼穹風晶在風晶山的岩縫間凝結，採集效率最高。', bandFrom:60,bandTo:520,intensity:.5,bell:147},
 ];
 let phaseIdx=0,phaseT=0,bandX=PHASES[0].bandFrom;
 const phaseBtns=[...document.querySelectorAll('#phaseBtns button')];
@@ -2369,7 +2369,7 @@ const INTERACTS=[
     if(flags.roster)say('遠征隊名冊牆',['歸還欄的第一行已經寫下。牆下的油燈還亮著——八十個名字，正在等剩下的人回來。']);
     else if(crystalCount<8)say('遠征隊名冊牆',[
       '八十個名字刻在牆上，歸還欄全是空白。牆下刻著一行小字：「持八枚蒼穹風晶者，方能記名。」',
-      `目前持有：${crystalCount} / 8。風晶是工廠動力核心的碎片，不會被消耗。鰭片林、拾晶棚與迷宮死路盡頭都有。`]);
+      `目前持有：${crystalCount} / 8。風晶是工廠動力核心的碎片，不會被消耗。雲緣草甸北邊、風晶山水晶洞一帶與迷宮死路盡頭都有。`]);
     else modal.style.display='flex';
   }},
   {x:13,z:103,r:11,label:'伊恩・維爾（測弧員）',action(){
@@ -2377,7 +2377,7 @@ const INTERACTS=[
       say('伊恩・維爾',[
         '新面孔。先說好，我左手小指沒知覺了——它先麻，代表弧流比時刻表早到。比任何儀器都準。',
         '這座爐心市是八十人遠征隊建的，在我們抵達之前。工廠停工多年，動力系統失控，弧流就是它週期性的放電。八十個人全失蹤了，只剩一具機械在工廠深處播報歸還人數。',
-        '名冊牆上八十個名字，歸還欄全空。要持有八枚蒼穹風晶——工廠動力核心的碎片——才寫得上去，不消耗。還有，北邊那艘遠征旗艦是遠征隊留下的——失控後一直繞著爐心市漂流，自動砲塔還在運作，怕核心碎片的共振，集齊十八枚它會大幅衰弱。鰭片林、拾晶棚、迷宮死路盡頭都有。',
+        '名冊牆上八十個名字，歸還欄全空。要持有八枚蒼穹風晶——工廠動力核心的碎片——才寫得上去，不消耗。還有，北邊那艘遠征旗艦是遠征隊留下的——失控後一直繞著爐心市漂流，自動砲塔還在運作，怕核心碎片的共振，集齊十八枚它會大幅衰弱。雲緣草甸北邊、風晶山水晶洞一帶、迷宮死路盡頭都有。',
       ]);
     }else if(flags.bossDown)say('伊恩・維爾',['播報聲停了，你聽見了嗎？幾十年來第一次。……走吧，77 層見。記得回來添一行。']);
     else if(crystalCount<8)say('伊恩・維爾',[`風晶 ${crystalCount} / 8。退弧去撿，滿弧躲銅柱。工廠的播報聲……你也聽見了吧。`]);
@@ -2390,12 +2390,12 @@ const INTERACTS=[
       say('瑟拉・繫風',[
         '哎呀，新面孔。情報的價值，等於你少挨的電。伊恩的時刻表精確但貴，我的民間估計便宜一半、誤差大一倍——趕時間的人都買我的。',
         '我以前是攻略組的斥候，61 層那次探路，整隊只回來我一個。從那之後我不進迷宮了，改賣情報——這座工廠八十個人沒回來，我太懂那種感覺了。',
-        '免費送你一條：找風晶別只盯著鰭片林，水管迷宮的死路盡頭藏了好幾枚。還有，記名的時候……如果選了寫亡者那頁，來找我，情報打九折。',
+        '免費送你一條：找風晶別只盯著草甸北邊，風晶山的水晶洞裡和水管迷宮的死路盡頭都藏了好幾枚。還有，記名的時候……如果選了寫亡者那頁，來找我，情報打九折。',
       ]);
     }else if(flags.bossDown)say('瑟拉・繫風',['遠征旗艦墜落的消息，我已經賣給三個商隊了。……開玩笑的，這條免費。播報聲停了，八十個人終於可以休息了。']);
     else if(crystalCount>=18)say('瑟拉・繫風',['十八枚全齊？我的情報網都沒你快。那艘旗艦現在怕得要命，去吧，我在這裡等你的好消息——這條情報，免費。']);
     else say('瑟拉・繫風',[
-      `風晶 ${crystalCount} / 18。死路盡頭、鰭片林、拾晶棚，就這三個地方。`,
+      `風晶 ${crystalCount} / 18。草甸北邊、風晶山水晶洞、迷宮死路盡頭，就這三個地方。`,
       '滿弧時站在外緣喊的話會被弧流帶得很遠——信不信隨你，反正買的人很多。',
     ]);
   }},
@@ -2422,7 +2422,7 @@ const INTERACTS=[
     }else{
       say('葛倫・星鋼',[
         '我只在退弧時段淬火。滿弧時淬的刃，刃口會記住電的脾氣——沒人驗證過，但我的刀確實不電人。',
-        `想打雲穹鈦鋼劍，拿六枚蒼穹風晶來。你現在有 ${crystalCount} 枚。鰭片林、拾晶棚、迷宮死路盡頭都有——退弧去撿，別在滿弧逞強。`,
+        `想打雲穹鈦鋼劍，拿六枚蒼穹風晶來。你現在有 ${crystalCount} 枚。雲緣草甸北邊、風晶山水晶洞一帶、迷宮死路盡頭都有——退弧去撿，別在滿弧逞強。`,
         '不過先說好：風晶也是那艘旗艦的剋星，集齊十八枚它就弱得像沒了動力的廢船。拿來鍛劍，還是留著壓制它，你自己選。',
       ]);
     }
@@ -2445,25 +2445,25 @@ const INTERACTS=[
         '你的劍刃口有點鈍了。去挑戰那艘旗艦之前，先集風晶削弱牠，再來我這裡把劍磨利——順序別搞反。',
       ]);
     }else if(flags.bossDown)say('鐵心',['聽說你把遠征旗艦擊沉了。劍拿來我看看——刃口還好，葛倫的手藝確實沒話說。下次維修免費，算我請的。']);
-    else say('鐵心',['磨刀補甲，隨到隨修。集風晶的時候小心鰭片伏蛛，牠們的毒腺能腐蝕刃口，沾到要馬上擦。']);
+    else say('鐵心',['磨刀補甲，隨到隨修。集風晶的時候小心水晶洞裡的伏蛛，牠們的毒腺能腐蝕刃口，沾到要馬上擦。']);
   }},
   {x:-16,z:150,r:11,label:'拾晶人・老陳',action(){
     if(!flags.metChen){flags.metChen=true;
       say('老陳',[
-        '我在拾晶棚撿了半輩子風晶，年輕時還跟攻略組跑過前線。現在腰不行了，就在鎮上曬曬太陽，給年輕人指指路。',
-        '風晶這東西，退弧的時候在鰭片根部凝結，亮得跟星星一樣。撿的時候輕手輕腳，鰭片伏蛛就在旁邊結網。',
+        '我在風晶山一帶撿了半輩子風晶，年輕時還跟攻略組跑過前線。現在腰不行了，就在鎮上曬曬太陽，給年輕人指指路。',
+        '風晶這東西，退弧的時候在風晶山的岩縫間凝結，亮得跟星星一樣。撿的時候輕手輕腳，水晶洞裡的伏蛛就在旁邊結網。',
         '名冊牆那邊……我老伴的名字在下層的牆上。這層的牆，希望寫的都是活人。',
       ]);
     }else say('老陳',[`風晶 ${crystalCount} 枚啦？不錯不錯。記住，退弧撿晶，滿弧躲柱，老頭子的經驗談，免費。`]);
   }},
-  {x:254.5,z:-267,r:11,label:'拾晶棚・小滿',action(){
+  {x:254.5,z:-267,r:11,label:'風晶山・小滿',action(){
     if(!flags.metXiaoman){flags.metXiaoman=true;
       say('小滿',[
-        '我是小滿，拾晶棚最年輕的採晶者！老陳是我師父，他說我撿晶的速度比逐弧狼還快。',
+        '我是小滿，風晶山最年輕的採晶者！老陳是我師父，他說我撿晶的速度比逐弧狼還快。',
         '這附近的風晶我都標記過了，你撿走沒關係——反正退弧之後還會再凝結。',
         '等我攢夠錢，我要去 80 層看雲海穿破點。聽說那裡的風大到能把人吹回 76 層呢！',
       ]);
-    }else say('小滿',['退弧快到了，鰭片根部開始發亮了。撿晶的時候小心伏蛛，牠的網在滿弧時會發光，很好認。']);
+    }else say('小滿',['退弧快到了，風晶山的岩縫開始發亮了。撿晶的時候小心伏蛛，牠的網在滿弧時會發光，很好認。']);
   }},
   {x:-580,z:295,r:10,label:'航海羅盤（遺物）',action(){
     flags.relicCompass=true;saveGame();
@@ -2828,7 +2828,7 @@ function drawMinimap(){
   dot(0,140,7,'#d8b87e','爐心市');
   dot(0,102,5,'#fff2cf','名冊牆');
   dot(-311,-23,5,'#c9a0dc','繫風營');
-  dot(262,-273,5,'#7fe3ff','拾晶棚');
+  dot(262,-273,5,'#7fe3ff','風晶山');
   dot(52,-427,8,'#ff8a8a','迷宮塔');
   dot(-577,-472,6,'#c9a0dc','觀測島');dot(612,-542,6,'#7fe3ff','礦島');
   dot(577,227,6,'#d8b87e','碼頭');dot(-595,297,6,'#b8c4cc','遺跡');
