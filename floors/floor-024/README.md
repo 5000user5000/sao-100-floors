@@ -14,7 +14,7 @@ ai_role: "Codex 協助規劃地圖、任務、環境與守層生物，起草文�
 
 # 第 24 層　帕納雷澤與決鬥小島
 
-開發續接請先看[工作清單與目前進度](worklog.md)，再對照[系統設計](system-design.md)與[實測紀錄](development-notes.md)。
+開發續接請先看[系統設計](system-design.md)，再對照[實測紀錄](development-notes.md)。
 
 > 踏出轉移門，一艘滿載的漁船從浮橋旁駛過。橋板依次抬起，魚販伸腳抵住滾動的木桶，朝對岸喊：「今天第二班也不來了？」
 

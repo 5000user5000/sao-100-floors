@@ -1,4 +1,4 @@
-"""葛芸's herb cart after the accepted sheet .omc/floor-024-work/concept/herbalist/cart.png.
+"""葛芸's herb cart after the accepted sheet $F024_WORK_DIR/concept/herbalist/cart.png.
 
 blender -b --factory-startup --python-exit-code 1 -P scripts/build_floor_024_herb_cart.py
 

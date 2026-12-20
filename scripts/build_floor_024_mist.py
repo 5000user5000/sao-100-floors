@@ -1,4 +1,4 @@
-"""Build mist.glb and mist_low.glb: the mist isles after the accepted sheets (.omc/floor-024-work/concept-mist/isles.png
+"""Build mist.glb and mist_low.glb: the mist isles after the accepted sheets ($F024_WORK_DIR/concept-mist/isles.png
 and plan.png). Willow isle in the middle, north, west and east isles, three timber bridges 2.6 m clear between their
 rails, a small pier to the south and three bell buoys.
 

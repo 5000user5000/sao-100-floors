@@ -130,7 +130,7 @@ node floors/floor-024/sfx/check.mjs
 node floors/floor-024/sfx/render.mjs
 ```
 
-校驗器檢查必要欄位、原創宣告、環境 8–20 秒循環或一般短音範圍、各層時長、ADSR、濾波器、音高走向及結尾。渲染器輸出立體聲 22050 Hz、16-bit PCM 至 `.omc/floor-024-work/sfx-preview/<id>.wav`；可在命令尾附一個或多個 ID 只渲染指定音效。
+校驗器檢查必要欄位、原創宣告、環境 8–20 秒循環或一般短音範圍、各層時長、ADSR、濾波器、音高走向及結尾。渲染器輸出立體聲 22050 Hz、16-bit PCM 至 `$F024_WORK_DIR/sfx-preview/<id>.wav`（`F024_WORK_DIR` 未設定時為系統暫存目錄下的 `floor-024-work`）；可在命令尾附一個或多個 ID 只渲染指定音效。
 
 ## V2 混音目標
 
@@ -138,5 +138,5 @@ node floors/floor-024/sfx/render.mjs
 
 前後預覽分別輸出至：
 
-- `.omc/floor-024-work/music-v2/sfx-before/<id>.wav`
-- `.omc/floor-024-work/music-v2/sfx-after/<id>.wav`
+- `$F024_WORK_DIR/music-v2/sfx-before/<id>.wav`
+- `$F024_WORK_DIR/music-v2/sfx-after/<id>.wav`

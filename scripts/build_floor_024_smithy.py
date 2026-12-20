@@ -1,4 +1,4 @@
-"""The smithy quarter of Panareze after the accepted sheets in .omc/floor-024-work/concept-smithy/:
+"""The smithy quarter of Panareze after the accepted sheets in $F024_WORK_DIR/concept-smithy/:
 
   smithy.glb / smithy_low.glb     回鉚鐵鋪, the waterside stone-and-timber forge
   tailor.glb / tailor_low.glb     折帆裁縫舖, the sail-cloth tailor

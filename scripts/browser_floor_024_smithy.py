@@ -1,9 +1,13 @@
 """The two workshops by touch on a phone: buying, wearing, enhancing and repairing in the dialogue box, the equipment page of the menu, and the wear in a real fight."""
+import os as _os, tempfile as _tempfile
+from pathlib import Path as _Path
+# Scratch/concept dir outside the repo; override with F024_WORK_DIR.
+WORK_DIR = _Path(_os.environ.get("F024_WORK_DIR") or _Path(_tempfile.gettempdir()) / "floor-024-work")
 from pathlib import Path
 
 PHONE = dict(viewport={"width": 844, "height": 390}, has_touch=True, is_mobile=True)
 OPEN = "(()=>{const e=document.querySelector('#clueDialog');return Boolean(e && e.open)})()"
-SHOTS = Path(__file__).resolve().parent.parent / ".omc" / "floor-024-work" / "batch32-shots"
+SHOTS = WORK_DIR / "batch32-shots"
 SPOTS = {"smithy": (-114, 30.6, "回鉚鐵鋪"), "tailor": (-69, 30.6, "折帆裁縫舖")}
 
 

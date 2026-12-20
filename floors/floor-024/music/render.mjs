@@ -1,14 +1,17 @@
 import { mkdir, readdir, readFile, writeFile, copyFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
 
 const sampleRate = 22050;
 const musicDir = dirname(fileURLToPath(import.meta.url));
 const repoDir = resolve(musicDir, "..", "..", "..");
-const outputDir = join(repoDir, ".omc", "floor-024-work", "music-preview");
-const compareDir = join(repoDir, ".omc", "floor-024-work", "music-v2");
-const winterPreview = join(repoDir, ".omc", "floor-024-work", "winter-preview");
-const loudnessReport = join(repoDir, ".omc", "floor-024-work", "loudness-report.md");
+// Preview output (WAV, loudness report) goes outside the repo; override with F024_WORK_DIR.
+const workDir = process.env.F024_WORK_DIR || join(tmpdir(), "floor-024-work");
+const outputDir = join(workDir, "music-preview");
+const compareDir = join(workDir, "music-v2");
+const winterPreview = join(workDir, "winter-preview");
+const loudnessReport = join(workDir, "loudness-report.md");
 const loudnessRows = [];
 const peakLimit = 10**(-1/20);
 const requested = process.argv.slice(2).map(name => name.replace(/\.json$/, ""));
@@ -217,4 +220,4 @@ for (const id of tracks) {
   console.log(`${track.id}.wav  ${duration.toFixed(3)} 秒  ${(left.length * 4 + 44).toLocaleString()} bytes`);
 }
 
-await mkdir(join(repoDir, ".omc", "floor-024-work"), {recursive:true});
+await mkdir(workDir, {recursive:true});

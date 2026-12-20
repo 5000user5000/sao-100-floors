@@ -1,4 +1,4 @@
-"""The town's cats and dogs after the accepted sheet .omc/floor-024-work/concept/pets/ (團子 tuanzi, 夜墨 yemo, 灰灰 huihui;
+"""The town's cats and dogs after the accepted sheet $F024_WORK_DIR/concept/pets/ (團子 tuanzi, 夜墨 yemo, 灰灰 huihui;
 麥穗 maisui, 小魚 xiaoyu).
 
 blender -b --factory-startup --python-exit-code 1 -P scripts/build_floor_024_pets.py

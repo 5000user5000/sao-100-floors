@@ -1,4 +1,4 @@
-"""Four new field foes of floor 24, after .omc/floor-024-work/concept/new-foes: mist heron, moss snail, reed moth, gold perch.
+"""Four new field foes of floor 24, after $F024_WORK_DIR/concept/new-foes: mist heron, moss snail, reed moth, gold perch.
 
 blender -b --factory-startup --python-exit-code 1 -P scripts/build_floor_024_newfoes.py [-- heron snail moth perch] [-- nopreview]
 
@@ -7,6 +7,10 @@ Every foe gets one skinned mesh on one skeleton, clips as glTF actions (lower ca
 same skeleton without clips. All colour comes from one small shared 256 px picture of cel-shaded swatches plus three painted charts
 (moth fore and hind wing, perch sail), so every file carries the same few kilobytes of texture.
 """
+import os as _os, tempfile as _tempfile
+from pathlib import Path as _Path
+# Scratch/concept dir outside the repo; override with F024_WORK_DIR.
+WORK_DIR = _Path(_os.environ.get("F024_WORK_DIR") or _Path(_tempfile.gettempdir()) / "floor-024-work")
 import math
 import sys
 from pathlib import Path
@@ -19,8 +23,8 @@ from mathutils import Matrix, Quaternion, Vector
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = ROOT / "docs/demos/floor-024"
-WORK = ROOT / ".omc/floor-024-work/new-foes-models"
-CONCEPT = ROOT / ".omc/floor-024-work/concept/new-foes"
+WORK = WORK_DIR / "new-foes-models"
+CONCEPT = WORK_DIR / "concept/new-foes"
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 TAU = 2 * math.pi
 DETAIL = 1  # 2 for the near file: twice the rows and twice the points a ring

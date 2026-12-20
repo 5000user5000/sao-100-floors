@@ -1,8 +1,12 @@
 """Batch 29 in the browser: status icons, the ferry crossing, the stairs to floor 25, the tutorial page and the trimmed quality."""
+import os as _os, tempfile as _tempfile
+from pathlib import Path as _Path
+# Scratch/concept dir outside the repo; override with F024_WORK_DIR.
+WORK_DIR = _Path(_os.environ.get("F024_WORK_DIR") or _Path(_tempfile.gettempdir()) / "floor-024-work")
 import pathlib
 PHONE = dict(viewport={"width": 844, "height": 390}, has_touch=True, is_mobile=True)
 READY = "window.test24 && document.querySelector('output').textContent.includes('WASD')"
-SHOTS = pathlib.Path(__file__).resolve().parents[1] / ".omc" / "floor-024-work" / "batch29-shots"
+SHOTS = WORK_DIR / "batch29-shots"
 
 
 def load(page, query, slot):

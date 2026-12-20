@@ -1,15 +1,18 @@
 import { mkdir, readdir, readFile, writeFile, copyFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
 
 const sampleRate = 22050;
 const sfxDir = dirname(fileURLToPath(import.meta.url));
 const musicDir = join(sfxDir, "..", "music");
 const repoDir = resolve(sfxDir, "..", "..", "..");
-const outputDir = join(repoDir, ".omc", "floor-024-work", "sfx-preview");
-const compareDir = join(repoDir, ".omc", "floor-024-work", "music-v2");
-const winterPreview = join(repoDir, ".omc", "floor-024-work", "winter-preview");
-const loudnessReport = join(repoDir, ".omc", "floor-024-work", "loudness-report.md");
+// Preview output (WAV, loudness report) goes outside the repo; override with F024_WORK_DIR.
+const workDir = process.env.F024_WORK_DIR || join(tmpdir(), "floor-024-work");
+const outputDir = join(workDir, "sfx-preview");
+const compareDir = join(workDir, "music-v2");
+const winterPreview = join(workDir, "winter-preview");
+const loudnessReport = join(workDir, "loudness-report.md");
 const loudnessRows = [];
 const peakLimit = 10**(-1/20);
 const requested = process.argv.slice(2).map(name => name.replace(/\.json$/, ""));
@@ -216,7 +219,7 @@ for (const id of ids) {
   console.log(`${effect.id}.wav  ${effect.duration.toFixed(3)} 秒  ${(44 + left.length * 4).toLocaleString()} bytes`);
 }
 
-const musicPreviewDir = join(repoDir, ".omc", "floor-024-work", "music-preview");
+const musicPreviewDir = join(workDir, "music-preview");
 const musicNames=(await readdir(musicPreviewDir)).filter(name=>name.endsWith(".wav")).sort();
 const musicRows=[];
 for(const name of musicNames) {
@@ -258,7 +261,7 @@ const report=[
   `- 標準：目標與實測 RMS 差在 ±3 dB 視為正常；峰值若超過 -1 dBFS，渲染器會自動等比例壓回。`,
   `- 統計：樂曲 ${musicRows.length} 首，音效 ${loudnessRows.length} 個；明顯過響 ${over} 項，明顯過小 ${under} 項。`
 ].join("\n");
-await mkdir(join(repoDir,".omc","floor-024-work"),{recursive:true});
+await mkdir(workDir,{recursive:true});
 await writeFile(loudnessReport,report,"utf8");
 
 function sfxLoudnessCount(rows,status) {

@@ -1,5 +1,5 @@
 """Build causeway-kit.glb: the pieces of the side-channel causeway after the accepted sheet
-(.omc/floor-024-work/concept-causeway/causeway.png), to be repeated along the routes reed-shore--old-sluice and
+($F024_WORK_DIR/concept-causeway/causeway.png), to be repeated along the routes reed-shore--old-sluice and
 old-sluice--bellback-arena of world/shapes.json (4.2 m wide).
 
 blender -b --factory-startup --python-exit-code 1 -P scripts/build_floor_024_causeway.py

@@ -1,4 +1,4 @@
-"""Christmas event models of floor 24, after the accepted sheets in .omc/floor-024-work/concept-winter/.
+"""Christmas event models of floor 24, after the accepted sheets in $F024_WORK_DIR/concept-winter/.
 
     python scripts/build_floor_024_winter.py
         winter_crab.glb and winter_crab_low.glb: the frost-sail marsh crab (霜帆澤蟹).

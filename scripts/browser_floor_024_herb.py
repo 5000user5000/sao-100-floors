@@ -1,4 +1,8 @@
 """Herb gathering, 葛芸's stall, the brewing bar and drinking, by touch on a phone."""
+import os as _os, tempfile as _tempfile
+from pathlib import Path as _Path
+# Scratch/concept dir outside the repo; override with F024_WORK_DIR.
+WORK_DIR = _Path(_os.environ.get("F024_WORK_DIR") or _Path(_tempfile.gettempdir()) / "floor-024-work")
 PHONE = dict(viewport={"width": 844, "height": 390}, has_touch=True, is_mobile=True)
 OPEN = "(()=>{const e=document.querySelector('#clueDialog');return Boolean(e && e.open)})()"
 STALL = (-30, 100.2)
@@ -42,7 +46,7 @@ def run(opened):
         assert stop["height"] >= 44 and stop["width"] >= 100, stop
         bar = meter.bounding_box()
         assert bar["x"] >= 0 and bar["x"] + bar["width"] <= 845, bar
-        page.screenshot(path=".omc/floor-024-work/batch43-shots/brew-bar-phone.png")
+        page.screenshot(path=str(WORK_DIR / "batch43-shots/brew-bar-phone.png"))
         tap(page, "停")
         assert page.evaluate("test24.bag.count('potion')") == 1
         page.locator("#clueSkip").tap()

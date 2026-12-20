@@ -1,4 +1,8 @@
 """葛芸's real stall, the chest lockpick dial, the 1A2B ruler quest and the lost pets, by touch on a phone."""
+import os as _os, tempfile as _tempfile
+from pathlib import Path as _Path
+# Scratch/concept dir outside the repo; override with F024_WORK_DIR.
+WORK_DIR = _Path(_os.environ.get("F024_WORK_DIR") or _Path(_tempfile.gettempdir()) / "floor-024-work")
 PHONE = dict(viewport={"width": 844, "height": 390}, has_touch=True, is_mobile=True)
 OPEN = "(()=>{const e=document.querySelector('#clueDialog');return Boolean(e && e.open)})()"
 READY = "window.test24 && document.querySelector('output').textContent.includes('WASD')"
@@ -64,7 +68,7 @@ def run(opened):
         assert page.locator("#clueMeter .zone").bounding_box()["width"] > 8
         page.evaluate("test24.chests.dial(test24.chests.puzzle('reed-1').state.slots[0].angle)")
         page.wait_for_function("getComputedStyle(document.querySelector('#clueDial')).getPropertyValue('--glow') === '1'", timeout=3000)
-        page.screenshot(path=".omc/floor-024-work/batch45-shots/lockpick-phone-full.png")
+        page.screenshot(path=str(WORK_DIR / "batch45-shots/lockpick-phone-full.png"))
         page.evaluate("test24.chests.dial(0)")
         tap(page, "先放著")
         tap(page, "使用開鎖工具")

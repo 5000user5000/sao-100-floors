@@ -101,7 +101,7 @@ Intel Arc Pro 140T、無頭 Edge、1920×1080、無垂直同步。繪製次數�
 
 兩者都不投影時，廣場由 1,048,903 降到 714,689 面，差額正好是兩者之和。S1-04 因此改用 300 面以內的代理投影。
 
-**M11 守衛減面（2026-12-18）**：共用檔 `docs/shared/models/npcs/npc_town_gate_guard.glb` 由 221,450 面、2,746,464 B 降到 45,960 面、717,712 B（701 KB，33,779 個頂點，仍是一個網格）。做法：`scripts/build_floor_024_gateguard_lod.py` 以 Blender 從提交 `ea7b837f` 的原檔減面並保留 UV 接縫，`scripts/floor_024_glb_tool.mjs` 負責解開 meshopt 與把原本的 WebP 貼圖原封放回，貼圖沒有重新編碼。正、側、背三面對照 `.omc/floor-024-work/gateguard-lod/compare.png`，近看 `compare_closeup.png`，看不出差異。減面後先是 1,584,788 B，沒有 meshopt；之後補回 `EXT_meshopt_compression`（貼圖不動），降到 717,712 B，與其他共用模型一致。PR 分支 `feat/gate-guard-lod`（提交 `6e2bb9a7`）。使用者同意直接覆蓋共用檔，第 34 層 `docs/demos/floor-034/npc.js` 也會換成新版。廣場三角面尚未重量。
+**M11 守衛減面（2026-12-18）**：共用檔 `docs/shared/models/npcs/npc_town_gate_guard.glb` 由 221,450 面、2,746,464 B 降到 45,960 面、717,712 B（701 KB，33,779 個頂點，仍是一個網格）。做法：`scripts/build_floor_024_gateguard_lod.py` 以 Blender 從提交 `ea7b837f` 的原檔減面並保留 UV 接縫，`scripts/floor_024_glb_tool.mjs` 負責解開 meshopt 與把原本的 WebP 貼圖原封放回，貼圖沒有重新編碼。正、側、背三面對照 `$F024_WORK_DIR/gateguard-lod/compare.png`，近看 `compare_closeup.png`，看不出差異。減面後先是 1,584,788 B，沒有 meshopt；之後補回 `EXT_meshopt_compression`（貼圖不動），降到 717,712 B，與其他共用模型一致。PR 分支 `feat/gate-guard-lod`（提交 `6e2bb9a7`）。使用者同意直接覆蓋共用檔，第 34 層 `docs/demos/floor-034/npc.js` 也會換成新版。廣場三角面尚未重量。
 
 兩位主角都載入後，貼圖約 191 MB，超過上限 180 MB。其中材質 173.7 MB、只放在 shader 的 1.5 MB、換下後仍留在快取的主角 16 MB。現有量測只看得到第一項，S1-03 會補上後兩項。
 

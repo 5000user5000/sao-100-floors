@@ -88,7 +88,7 @@ node floors/floor-024/music/check.mjs
 node floors/floor-024/music/render.mjs
 ```
 
-校驗器會檢查 JSON 可解析性、必要欄位、小節限制、各聲部序列長度、小節內事件長度、循環點、樂器參數、MIDI 音域與原創宣告。渲染器會把每份 JSON 各渲染一個循環（失敗短句渲染完整一輪）為立體聲 22050 Hz、16-bit PCM WAV，輸出至 `.omc/floor-024-work/music-preview/<id>.wav`。
+校驗器會檢查 JSON 可解析性、必要欄位、小節限制、各聲部序列長度、小節內事件長度、循環點、樂器參數、MIDI 音域與原創宣告。渲染器會把每份 JSON 各渲染一個循環（失敗短句渲染完整一輪）為立體聲 22050 Hz、16-bit PCM WAV，輸出至 `$F024_WORK_DIR/music-preview/<id>.wav`（`F024_WORK_DIR` 未設定時為系統暫存目錄下的 `floor-024-work`）。
 
 ## V2 混音預設與目標響度
 
@@ -103,6 +103,6 @@ node floors/floor-024/music/render.mjs
 | `boss-phase-1` | 約 -18 dBFS RMS | 5.8 kHz 低通、鐘板金屬尾端不尖銳 |
 | `boss-phase-2` | 約 -17 dBFS RMS | 壓力聲改三角波、5.4 kHz 低通，保留第二階段衝擊 |
 
-V2 前後預覽輸出至 `.omc/floor-024-work/music-v2/after-<id>.wav` 與 `before-<id>.wav`。
+V2 前後預覽輸出至 `$F024_WORK_DIR/music-v2/after-<id>.wav` 與 `before-<id>.wav`。
 
-執行樂曲與音效 renderer 後，響度報告會寫入 `.omc/floor-024-work/loudness-report.md`，記錄簡化 RMS、峰值、目標响度與 ±3 dB 判定；所有輸出封頂於 -1 dBFS。
+執行樂曲與音效 renderer 後，響度報告會寫入 `$F024_WORK_DIR/loudness-report.md`，記錄簡化 RMS、峰值、目標响度與 ±3 dB 判定；所有輸出封頂於 -1 dBFS。
