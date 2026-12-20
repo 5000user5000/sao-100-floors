@@ -7,6 +7,8 @@ import { ZONE_DEFS, bandOf, settleDay, bossRoute, describeSettle, createEcologyS
 import { buildTown, LANDMARKS, FENCE_R, CITY_GATES, CITY_SHOPS } from "./town.js";
 import { NPC_DEFS, createNpcFigure } from "./npc.js";
 import { createTownAudio } from "./audio.js";
+import { createSfxBank } from "./sfx.js";
+const sfxBank = createSfxBank(); // SoundForge 全塔共用音效（相對路徑引用，零二進位）
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -47,6 +49,9 @@ try {
 }
 
 const town = buildTown(THREE, scene, notice);
+/* 共用模組狀態（Shared Sky v0.3 / 鍛造 S20，皆動態 import、失敗保留本地版） */
+let sharedSky = null, skyClock = null, skyState = "pending", forge = null, forgeState = "pending";
+let reduceFlicker = false;
 const ecology = createEcologyState();
 town.drawBoard(ecology);
 town.setZoneBands(ecology);
@@ -55,7 +60,7 @@ town.setZoneBands(ecology);
 const player = {
   pos: new THREE.Vector3(0, 0, 14),
   yaw: Math.PI,           // 面向北（告示板方向）
-  speed: 0, walkPhase: 0,
+  speed: 0, walkPhase: 0, vy: 0, grounded: true,
   avatar: null, glb: null
 };
 {
@@ -133,14 +138,20 @@ function updateNpcs(dt) {
       const tx = target.x + 2.5, tz = target.z + 2.5;
       const dx = tx - npc.pos.x, dz = tz - npc.pos.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 0.6) {
+      if (dist < 0.6 || (npc.stuckT || 0) > 2.5) {
         npc.routeIdx = nextIdx;
         npc.dwell = npc.def.route[nextIdx][1];
-        npc.speed = 0;
+        npc.speed = 0; npc.stuckT = 0;
       } else {
         npc.speed = 1.45;
+        const prevX = npc.pos.x, prevZ = npc.pos.z;
         npc.pos.x += dx / dist * npc.speed * dt;
         npc.pos.z += dz / dist * npc.speed * dt;
+        // NPC 與玩家共用碰撞（原直線移動會穿建築/攤位）；目標在碰撞體內時
+        // 被擋在邊緣，卡住逾時視同抵達（stuckT），不無限推牆
+        resolveCollisions(npc.pos, { x: prevX, z: prevZ });
+        const moved = Math.hypot(npc.pos.x - prevX, npc.pos.z - prevZ);
+        npc.stuckT = moved < npc.speed * dt * 0.3 ? (npc.stuckT || 0) + dt : 0;
         npc.fig.group.rotation.y = Math.atan2(dx, dz);
       }
     }
@@ -226,10 +237,12 @@ let dragging = false, lastPX = 0, lastPY = 0;
 // 多點觸控分流：視角拖曳只認 canvas 上按下的那根 pointerId，
 // 搖桿/按鈕的觸點事件冒泡到 window 時一律忽略（真機「邊走邊滑視角亂跳」根因）
 let camPointerId = null;
+let camDownX = 0, camDownY = 0, camDownT = 0, camDownMouse = false;
 addEventListener("keydown", e => {
   keys[e.code] = true;
   if (e.code === "KeyE") interact();
   if ((e.code === "KeyF" || e.code === "KeyJ") && started && !e.repeat) attack();
+  if (e.code === "Space" && started) { e.preventDefault(); if (!e.repeat) jump(); }
   if (e.code === "KeyQ" && started && !e.repeat) equipWeapon(weaponIdx + 1);
   if (e.code === "KeyM" && started) toggleMap();
   if (e.code === "Escape" && started) {
@@ -249,11 +262,19 @@ canvas.addEventListener("pointerdown", e => {
   if (camPointerId !== null) return; // 已有視角觸點，後按的指頭不搶
   camPointerId = e.pointerId; dragging = true;
   lastPX = e.clientX; lastPY = e.clientY;
+  camDownX = e.clientX; camDownY = e.clientY; camDownT = performance.now();
+  camDownMouse = e.pointerType === "mouse" && e.button === 0;
   try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
 });
 function endCamDrag(e) {
   if (e.pointerId !== camPointerId) return;
   camPointerId = null; dragging = false;
+  // 桌機滑鼠左鍵：點擊（位移<6px、<400ms）揮劍，拖曳轉視角不誤觸；
+  // attack() 內含 started/面板開啟檢查，觸控不走此路（有攻擊按鈕）
+  if (camDownMouse && e.type === "pointerup" &&
+      Math.hypot(e.clientX - camDownX, e.clientY - camDownY) < 6 &&
+      performance.now() - camDownT < 400) attack();
+  camDownMouse = false;
 }
 addEventListener("pointerup", endCamDrag);
 addEventListener("pointercancel", endCamDrag);
@@ -413,6 +434,7 @@ function closePanels() {
   $("map-panel").classList.remove("open");
   $("menu-panel").classList.remove("open");
   $("teleport-panel").classList.remove("open");
+  $("forge-panel").classList.remove("open");
   clearInterval(mapTimer);
   if (talkingNpc) { talkingNpc.talking = false; talkingNpc = null; }
 }
@@ -507,6 +529,8 @@ function nearestInteract() {
   if (bd < 5.2 && bd < bestD + 1) best = { kind: "board", label: "查看獵場告示板" };
   const gd = Math.hypot(player.pos.x, player.pos.z);
   if (gd < 8.5 && gd < bestD + 2) best = { kind: "teleport", label: "開啟傳送選單" };
+  const wd = Math.hypot(LANDMARKS.workshop.x - player.pos.x, LANDMARKS.workshop.z - player.pos.z);
+  if (wd < 9 && wd < bestD + 2) best = { kind: "forge", label: "圖克工坊・皮革防具訂製" };
   return best;
 }
 const isTouch = matchMedia("(pointer: coarse)").matches;
@@ -518,6 +542,7 @@ function interact() {
   closePanels();
   if (hit.kind === "npc") openDialog(hit.npc);
   else if (hit.kind === "teleport") openTeleport();
+  else if (hit.kind === "forge") openForge();
   else $("board-panel").classList.add("open");
 }
 
@@ -545,6 +570,7 @@ function applyQuality(level) {
   scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
   town.setVegetationVisible(q.veg);
   town.setCityQuality(level); // 人流/裝飾密度（流暢檔減量）
+  if (sharedSky) sharedSky.setQuality({ high: "high", medium: "low", low: "minimal" }[level]);
   resize();
   notice("畫質：" + { high: "精細", medium: "均衡", low: "流暢" }[level] +
     (q.pipe ? "（光影管線開）" : "（光影管線關，標準渲染）"));
@@ -689,6 +715,16 @@ function drawMinimap() {
   g.fillText("N", c, 17); g.shadowBlur = 0;
 }
 
+/* ---------- 跳躍（空白鍵/觸控按鈕；重力落地，空中可移動與攻擊） ---------- */
+const JUMP_V = 5.6, GRAVITY = 15; // 最高約 1.05m、滯空約 0.75s
+function jump() {
+  if (!started || !player.grounded ||
+      document.querySelector(".panel.open, .overlay-panel.open")) return false;
+  player.vy = JUMP_V; player.grounded = false;
+  if (!sfxBank.play("jump", { gain: 0.4 })) sfx(500, 900, 0.12, 0.03);
+  return true;
+}
+
 /* ---------- 主迴圈 ---------- */
 let started = false;
 let gameMinutes = 8 * 60;
@@ -712,9 +748,14 @@ function frame(now) {
     }
   }
   if (started) {
-    gameMinutes += dt * 1; // 1 秒 = 1 遊戲分鐘
-    const hh = Math.floor(gameMinutes / 60) % 24, mm = Math.floor(gameMinutes % 60);
-    clockEl.textContent = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+    gameMinutes += dt * 1; // 生態/作息加速時鐘（與塔鐘 JST 分開，不合併）
+    if (skyClock) { // HUD 顯示塔鐘 JST（Shared Sky 同步）
+      const jt = new Date(skyClock.ms + 9 * 3600e3);
+      clockEl.textContent = `JST ${String(jt.getUTCHours()).padStart(2, "0")}:${String(jt.getUTCMinutes()).padStart(2, "0")}`;
+    } else {
+      const hh = Math.floor(gameMinutes / 60) % 24, mm = Math.floor(gameMinutes % 60);
+      clockEl.textContent = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+    }
 
     // 移動（鏡頭相對）
     let ix = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x;
@@ -739,10 +780,26 @@ function frame(now) {
       while (dy < -Math.PI) dy += Math.PI * 2;
       player.yaw += dy * Math.min(1, dt * 12);
       player.walkPhase += dt * player.speed * 2.1;
+      const stepIdx = Math.floor(player.walkPhase / Math.PI);
+      if (player.grounded && stepIdx !== frame._stepIdx) {
+        frame._stepIdx = stepIdx;
+        sfxBank.footstep(surfaceAt(player.pos.x, player.pos.z),
+          { sprint, pan: stepIdx % 2 ? 0.09 : -0.09 });
+      }
     } else {
       player.speed = 0;
     }
     resolveCollisions(player.pos, prevPos);
+    if (!player.grounded) { // 跳躍物理：水平碰撞照常（不穿牆），落地歸零＋落地音
+      player.pos.y += player.vy * dt;
+      player.vy -= GRAVITY * dt;
+      if (player.pos.y <= 0) {
+        player.pos.y = 0; player.vy = 0; player.grounded = true;
+        const surf = surfaceAt(player.pos.x, player.pos.z);
+        if (!sfxBank.play(surf === "grass" || surf === "mud-leaf" ? "landGrass" : "landStone",
+            { gain: 0.55 })) sfx(180, 70, 0.1, 0.05);
+      }
+    }
     // 出護欄切野外曲＋安全區進出（共用同一判定）
     const r = Math.hypot(player.pos.x, player.pos.z);
     const zone = r > FENCE_R + 4 ? "field" : "town";
@@ -759,7 +816,7 @@ function frame(now) {
     if (hit) {
       prompt.innerHTML = isTouch ? hit.label : `<b>E</b>　${hit.label}`;
       prompt.classList.add("show");
-      ibtn.textContent = hit.kind === "npc" ? "對話" : hit.kind === "teleport" ? "傳送" : "查看";
+      ibtn.textContent = hit.kind === "npc" ? "對話" : hit.kind === "teleport" ? "傳送" : hit.kind === "forge" ? "訂製" : "查看";
       ibtn.hidden = false;
     } else { prompt.classList.remove("show"); ibtn.hidden = true; }
     drawMinimap();
@@ -779,9 +836,10 @@ function frame(now) {
   // 第三人稱鏡頭
   const cx = player.pos.x - Math.sin(camYaw) * Math.cos(camPitch) * camDist;
   const cz = player.pos.z - Math.cos(camYaw) * Math.cos(camPitch) * camDist;
-  const cy = 1.7 + Math.sin(camPitch) * camDist;
+  const cy = 1.7 + player.pos.y + Math.sin(camPitch) * camDist;
   camera.position.set(cx, Math.max(0.55, cy), cz);
-  camera.lookAt(player.pos.x, 1.65 - Math.min(0, camPitch) * 2.2, player.pos.z);
+  camera.lookAt(player.pos.x, 1.65 + player.pos.y - Math.min(0, camPitch) * 2.2, player.pos.z);
+  updateSharedSky(dt);
   if (pipeline && QUALITY[qualityLevel].pipe) pipeline.render(scene);
   else renderer.render(scene, camera);
 }
@@ -1043,12 +1101,22 @@ function renderMenu() {
     `<div class="item-row${hasLicense ? "" : " locked"}"><div class="item-ico">哨</div><div>` +
     `<div class="q-head"><b>驅獸哨</b>${hasLicense ? '<span class="pill on">持有</span>' : '<span class="pill off">未持有</span>'}</div>` +
     `<p>吹哨引怪有冷卻，獸群會適應哨音的音高與節奏——省著用。每人一支、不可交易。</p></div></div>` +
-    `<div class="side-label">武器（點按裝備／Q 切換／F 攻擊）</div>` +
+    `<div class="side-label">武器（點按裝備／Q 切換／F 或滑鼠左鍵攻擊）</div>` +
     WEAPONS.map((w, i) =>
       `<div class="item-row"><div class="item-ico">劍</div><div>` +
       `<div class="q-head"><b>${w.name}</b>` +
       (i === weaponIdx ? '<span class="pill on">裝備中</span>' : `<button type="button" class="equip-btn" data-weapon="${i}">裝備</button>`) +
       `</div><p>劍技《${w.skill}》・傷害 ${w.dmg[0]}–${w.dmg[1]}・冷卻 ${w.cd}s・射程 ${w.reach}m</p></div></div>`).join("") +
+    `<div class="side-label">背包（圖克工坊訂製用）</div>` +
+    `<div class="kv"><b>Col</b><span class="val">${invCount("col").toLocaleString()}</span></div>` +
+    Object.entries(MATERIALS).map(([id, m]) =>
+      `<div class="kv"><b>${m.name}</b><span class="val">× ${invCount(id)}</span></div>`).join("") +
+    (forgeGear().length
+      ? `<div class="side-label">訂製防具（圖克・皮）</div>` + forgeGear().map(g =>
+          `<div class="item-row"><div class="item-ico">甲</div><div><div class="q-head"><b>${ARMOR_DEFS[g.base].name}${g.level ? " +" + g.level : ""}</b>` +
+          `<span class="pill ${g.broken ? "off" : "on"}">${g.broken ? "損壞" : "耐久 " + Math.ceil(g.durability) + "/" + g.maxDurability}</span></div>` +
+          `<p>防禦 ${ARMOR_DEFS[g.base].def + g.level * 6}・${g.uid}・工坊可強化/修理</p></div></div>`).join("")
+      : `<p class="map-note">尚無訂製防具——去皮革工坊找圖克（地圖西南側工坊地標旁按 E）。</p>`) +
     `<div class="side-label">素材圖鑑（Act IV）</div>` +
     [["高地秘銀", "銀", "D 區岩脊礦脈與獵獲皆可得，鍛造高階武器的基底。"],
      ["地龍鱗片", "鱗", "岩脊地龍的鱗，防具與投擲刃的韌性來源。"],
@@ -1089,6 +1157,16 @@ document.querySelectorAll("#quality-seg button").forEach(b => b.onclick = () => 
   renderMenu();
 });
 $("menu-music-btn").onclick = async () => { await $("music-btn").onclick(); renderMenu(); };
+$("menu-sfx-btn").onclick = () => {
+  const m = sfxBank.setMuted(!sfxBank.muted);
+  $("menu-sfx-btn").textContent = m ? "🔇 音效：關" : "🔊 音效：開";
+  if (!m) sfxBank.play("confirm", { gain: 0.5 });
+};
+$("menu-flicker-btn").onclick = () => {
+  reduceFlicker = !reduceFlicker;
+  $("menu-flicker-btn").textContent = "減少閃爍：" + (reduceFlicker ? "開" : "自動");
+  if (sharedSky) sharedSky.setReduceFlicker(reduceFlicker ? true : "auto");
+};
 $("map-btn").onclick = toggleMap;
 $("menu-btn").onclick = toggleMenu;
 document.querySelector(".minimap-wrap").addEventListener("click", toggleMap);
@@ -1186,7 +1264,8 @@ function equipWeapon(idx, announce = true) {
   weaponIdx = ((idx % WEAPONS.length) + WEAPONS.length) % WEAPONS.length;
   weaponMeshes.forEach((m, i) => m.visible = i === weaponIdx);
   slashArc.material.color.set(WEAPONS[weaponIdx].color);
-  if (announce) { toast(`裝備：${WEAPONS[weaponIdx].name}（劍技《${WEAPONS[weaponIdx].skill}》）`); sfx(660, 990, 0.12, 0.04); }
+  if (announce) { toast(`裝備：${WEAPONS[weaponIdx].name}（劍技《${WEAPONS[weaponIdx].skill}》）`);
+    if (!sfxBank.play("confirm", { gain: 0.5 })) sfx(660, 990, 0.12, 0.04); }
   if ($("menu-panel").classList.contains("open")) renderMenu();
   return WEAPONS[weaponIdx];
 }
@@ -1197,7 +1276,7 @@ function attack() {
   if (now < attackCdUntil) return null;
   attackCdUntil = now + w.cd * 1000;
   swingStart = now;
-  sfx(1400, 300, 0.14, 0.035);
+  if (!sfxBank.play(w.id === "rapier" ? "thrust" : "slash", { gain: 0.55 })) sfx(1400, 300, 0.14, 0.035);
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
   let hit = null;
   for (const d of dummies) {
@@ -1210,7 +1289,7 @@ function attack() {
     dmg = Math.round(w.dmg[0] + Math.random() * (w.dmg[1] - w.dmg[0]));
     hit.hp -= dmg; hit.shake = 1;
     damageFloater(hit.x, 2.6, hit.z, String(dmg));
-    sfx(220, 90, 0.12, 0.06);
+    if (!sfxBank.play("hit", { gain: 0.6 })) sfx(220, 90, 0.12, 0.06);
     if (hit.hp <= 0) {
       damageFloater(hit.x, 3.3, hit.z, "擊破！", "#7fd95e");
       toast(`${hit.label}被擊破，木樁重新立起（HP ${hit.maxHp}）`);
@@ -1233,7 +1312,7 @@ function updateWeapons(now) {
   const swayFwd = moving ? Math.cos(wp) * 0.055 : 0;
   const bobY = moving ? Math.abs(Math.sin(wp)) * 0.055 : Math.sin(now / 900) * 0.012;
   const lat = 0.30 + swayLat, fwd = 0.06 + swayFwd;
-  weaponGroup.position.set(player.pos.x + rx * lat + fx * fwd, 0.88 + bobY,
+  weaponGroup.position.set(player.pos.x + rx * lat + fx * fwd, 0.88 + player.pos.y + bobY,
     player.pos.z + rz * lat + fz * fwd);
   weaponGroup.rotation.set(0, player.yaw, 0, "YXZ");
   const m = weaponMeshes[weaponIdx];
@@ -1244,7 +1323,7 @@ function updateWeapons(now) {
     m.rotation.set(0.5 + (moving ? Math.cos(wp) * 0.16 : Math.sin(now / 1100) * 0.03), 0,
       0.35 + (moving ? Math.sin(wp) * 0.10 : 0)); // 垂手持劍＋步態擺動
   }
-  slashArc.position.set(player.pos.x + fx * 0.6, 1.25, player.pos.z + fz * 0.6);
+  slashArc.position.set(player.pos.x + fx * 0.6, 1.25 + player.pos.y, player.pos.z + fz * 0.6);
   slashArc.rotation.set(-1.05, player.yaw, swinging ? (1 - p) * 1.7 - 0.85 : 0);
   slashArc.material.opacity = swinging ? Math.sin(p * Math.PI) * 0.75 : 0;
   for (const d of dummies) {
@@ -1260,7 +1339,8 @@ function updateWeapons(now) {
   }
 }
 // pointerdown 即觸發（不用 click）：搖桿按住行走時另一指點攻擊立即揮砍，邊走邊砍
-for (const [id, fn] of [["attack-btn", () => attack()], ["weapon-btn", () => equipWeapon(weaponIdx + 1)]]) {
+for (const [id, fn] of [["attack-btn", () => attack()], ["weapon-btn", () => equipWeapon(weaponIdx + 1)],
+    ["jump-btn", () => jump()]]) {
   $(id).addEventListener("pointerdown", e => { e.preventDefault(); fn(); });
 }
 
@@ -1301,14 +1381,276 @@ function teleportToSpot(id) {
   closePanels();
   const flash = $("teleport-flash");
   flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go");
-  sfx(523, 1568, 0.5, 0.05);
-  setTimeout(() => sfx(784, 2093, 0.45, 0.04), 140);
-  player.pos.set(spot.x, 0, spot.z);
+  if (!sfxBank.play("teleport", { gain: 0.7 })) {
+    sfx(523, 1568, 0.5, 0.05);
+    setTimeout(() => sfx(784, 2093, 0.45, 0.04), 140);
+  }
+  player.pos.set(spot.x, 0, spot.z); player.vy = 0; player.grounded = true;
   player.yaw = spot.yaw;
   camYaw = spot.yaw + Math.PI;
   showZoneBanner(spot.name, "TELEPORT ／ 第 34 層");
   return { id: spot.id, x: spot.x, z: spot.z };
 }
+
+/* ---------- 共用模組接入：鍛造 S20（圖克工坊）＋ Shared Sky v0.3 ＋ SoundForge ----------
+   鍛造：docs/shared/forge/forge.js createForge（純邏輯無 UI，UI 本層自建）
+   天空：docs/shared/sky/sky-render.js AincradSky + sky-core AincradClock（JST 同步）
+   音效：sfx.js 薄 bank 引用 floor-001 global SoundForge ogg（CC BY-SA 4.0）
+   reduce_glb（S23）為 Blender 離線工具、非 runtime，本層零二進位不適用（見 PR 說明）。 */
+
+/* 背包（鍛造 inventory 轉接層；Col 為可堆疊物品 col） */
+const MATERIALS = {
+  leather: { name: "獸皮革", price: 180 },
+  "earth-dragon-scale": { name: "地龍鱗片", price: 1150 },   // economy.md 收購帶 900–1,400 中值
+  "highland-mithril": { name: "高地秘銀", price: 2200 },      // 1,800–2,600 中值
+  "ancient-amber-resin": { name: "古森琥珀樹脂", price: 1500 } // 1,200–1,800 中值
+};
+const inventory = { col: 5000, leather: 6, "earth-dragon-scale": 2, "highland-mithril": 1, "ancient-amber-resin": 1 };
+function invCount(id) { return inventory[id] || 0; }
+const invAdapter = {
+  count: id => invCount(id),
+  add(id, n) { inventory[id] = invCount(id) + n; return true; },
+  remove(id, n) { if (invCount(id) < n) return false; inventory[id] -= n; return true; }
+};
+const ARMOR_DEFS = {
+  "f34-hunter-leather": { name: "獵手皮甲", def: 42 },
+  "f34-scale-weave": { name: "鱗紋獵甲", def: 68 },
+  "f34-mithril-scale": { name: "秘銀鑲鱗甲", def: 96 }
+};
+const FORGE_RECIPES = [
+  { id: "tuke-hunter-leather", name: "獵手皮甲", fee: 600, def: 42,
+    inputs: { leather: 3, "earth-dragon-scale": 1 },
+    output: { equipment: { base: "f34-hunter-leather", maxDurability: 120 } },
+    desc: "獸皮革鞣製＋鱗片護心，散人入門甲。" },
+  { id: "tuke-scale-weave", name: "鱗紋獵甲", fee: 1200, def: 68,
+    inputs: { leather: 3, "earth-dragon-scale": 2, "ancient-amber-resin": 1 },
+    output: { equipment: { base: "f34-scale-weave", maxDurability: 180 } },
+    desc: "鱗片交織、樹脂封邊，獸道獵團制式。" },
+  { id: "tuke-mithril-scale", name: "秘銀鑲鱗甲", fee: 2400, def: 96,
+    inputs: { leather: 2, "earth-dragon-scale": 2, "highland-mithril": 1, "ancient-amber-resin": 1 },
+    output: { equipment: { base: "f34-mithril-scale", maxDurability: 260 } },
+    desc: "秘銀絲鑲邊的鱗甲，圖克壓箱手藝。" }
+];
+async function initForge() {
+  if (forge) return forgeState;
+  try {
+    const { createForge } = await import("../../shared/forge/forge.js");
+    forge = createForge({
+      recipes: FORGE_RECIPES.map(({ id, inputs, fee, output }) => ({ id, inputs, fee, output })),
+      inventory: invAdapter,
+      rng: Math.random,
+      workshopId: "f34-tuke",
+      currency: "col",
+      enhance: { rates: [0.9, 0.75, 0.6], cost: lv => ({ inputs: {}, fee: 400 * lv }), onFail: "keep", failWear: 4 },
+      repair: { costPerPoint: 6, brokenMultiplier: 1.5 }
+    });
+    forgeState = "ok";
+  } catch (e) {
+    forgeState = "error: " + e.message;
+    notice("鍛造共用模組載入失敗，工坊訂製暫停：" + e.message, true);
+  }
+  return forgeState;
+}
+function forgeGear() { return forge ? forge.list() : []; }
+function craftArmor(recipeId) {
+  if (!forge) return { ok: false, reason: "forge-unavailable" };
+  const r = forge.craft(recipeId, { maker: "圖克・皮" });
+  if (r.ok) {
+    sfxBank.play("anvil", { gain: 0.7 });
+    setTimeout(() => sfxBank.play("quench", { gain: 0.55 }), 450);
+    setTimeout(() => sfxBank.play("pickup", { gain: 0.5 }), 900);
+    toast(`訂製完成：${ARMOR_DEFS[r.equipment.base].name}（${r.uid}）`);
+  } else {
+    sfxBank.play("denied", { gain: 0.5 });
+    toast(r.reason === "missing" ? "素材或 Col 不足——先向圖克買素材" : "訂製失敗：" + r.reason);
+  }
+  renderForge(); if ($("menu-panel").classList.contains("open")) renderMenu();
+  return r;
+}
+function buyMaterial(id) {
+  const m = MATERIALS[id]; if (!m) return { ok: false };
+  if (invCount("col") < m.price) { sfxBank.play("denied", { gain: 0.5 }); toast("Col 不足"); return { ok: false, reason: "missing-col" }; }
+  inventory.col -= m.price; inventory[id] = invCount(id) + 1;
+  sfxBank.play("pickup", { gain: 0.5 });
+  toast(`購入 ${m.name} ×1（${m.price.toLocaleString()} Col）`);
+  renderForge();
+  return { ok: true, id, count: inventory[id], col: inventory.col };
+}
+function enhanceArmor(uid) {
+  if (!forge) return { ok: false, reason: "forge-unavailable" };
+  const r = forge.enhance(uid, {});
+  sfxBank.play(r.ok && r.success ? "anvil" : "denied", { gain: 0.65 });
+  toast(r.ok ? (r.success ? `強化成功 +${r.level}` : "強化失敗（不降級，耐久磨損）") : "強化失敗：" + r.reason);
+  renderForge(); return r;
+}
+function repairArmor(uid) {
+  if (!forge) return { ok: false, reason: "forge-unavailable" };
+  const cost = forge.repairCost(uid);
+  const r = forge.repair(uid, {});
+  sfxBank.play(r.ok ? "anvil" : "denied", { gain: 0.6 });
+  toast(r.ok ? `修理完成（${cost} Col）` : "修理失敗：" + r.reason);
+  renderForge(); return r;
+}
+function renderForge() {
+  const wrap = $("forge-body"); if (!wrap) return;
+  const invLine = `<div class="kv"><b>Col</b><span class="val">${invCount("col").toLocaleString()}</span></div>` +
+    Object.entries(MATERIALS).map(([id, m]) =>
+      `<div class="kv"><b>${m.name} ×${invCount(id)}</b><button type="button" class="equip-btn" data-buy="${id}">買 1（${m.price.toLocaleString()} Col）</button></div>`).join("");
+  const recipes = FORGE_RECIPES.map(r => {
+    const need = Object.entries(r.inputs).map(([id, n]) =>
+      `${MATERIALS[id].name}×${n}${invCount(id) >= n ? "" : "（缺）"}`).join("＋");
+    const can = forge && Object.entries(r.inputs).every(([id, n]) => invCount(id) >= n) && invCount("col") >= r.fee;
+    return `<div class="item-row"><div class="item-ico">甲</div><div>
+      <div class="q-head"><b>${r.name}</b><span class="pill amber">防禦 ${r.def}</span>
+      <button type="button" class="equip-btn" data-craft="${r.id}" ${can ? "" : "disabled"}>訂製（工錢 ${r.fee.toLocaleString()} Col）</button></div>
+      <p>${r.desc}<br>素材：${need}</p></div></div>`;
+  }).join("");
+  const gear = forgeGear().map(g =>
+    `<div class="item-row"><div class="item-ico">甲</div><div>
+      <div class="q-head"><b>${ARMOR_DEFS[g.base].name}${g.level ? " +" + g.level : ""}</b>
+      <span class="pill ${g.broken ? "off" : "on"}">耐久 ${Math.ceil(g.durability)}/${g.maxDurability}</span>
+      <button type="button" class="equip-btn" data-enhance="${g.uid}">強化</button>
+      <button type="button" class="equip-btn" data-repair="${g.uid}">修理</button></div>
+      <p>${g.uid}・防禦 ${ARMOR_DEFS[g.base].def + g.level * 6}</p></div></div>`).join("");
+  wrap.innerHTML =
+    `<p class="map-note">「皮不會說謊，秤會。素材帶獵照印記我才收——磨邊鱗別拿來。」初始背包為 demo 訂製體驗素材；素材售價依 economy.md 收購帶中值。</p>` +
+    `<div class="side-label">背包／向圖克買素材</div>${invLine}` +
+    `<div class="side-label">訂製防具</div>${recipes}` +
+    (gear ? `<div class="side-label">已訂製（強化成功率 90/75/60%，失敗不降級）</div>${gear}` : "");
+  wrap.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => buyMaterial(b.dataset.buy));
+  wrap.querySelectorAll("[data-craft]").forEach(b => b.onclick = () => craftArmor(b.dataset.craft));
+  wrap.querySelectorAll("[data-enhance]").forEach(b => b.onclick = () => enhanceArmor(b.dataset.enhance));
+  wrap.querySelectorAll("[data-repair]").forEach(b => b.onclick = () => repairArmor(b.dataset.repair));
+}
+async function openForge() {
+  await initForge();
+  closePanels(); renderForge();
+  $("forge-panel").classList.add("open");
+  sfxBank.play("swipe", { gain: 0.45 });
+}
+
+/* 地面材質判定（腳步聲）：石板（廣場/街道/城門路）/木板（市場・工坊棧道）/
+   土路落葉（巷弄・獸道）/草地（城外草原）——幾何判定對應地板分區 */
+function surfaceAt(x, z) {
+  const r = Math.hypot(x, z);
+  for (const k of ["market", "workshop", "scale"]) {
+    const lm = LANDMARKS[k];
+    if (Math.hypot(x - lm.x, z - lm.z) < 13) return "wood";
+  }
+  if (r > FENCE_R + 4) { // 城外：獸道軸線附近土路，其餘草地
+    const ang = Math.atan2(z, x); // 與 CITY_GATES.ang 同慣例
+    for (const ga of CITY_GATES.map(g => g.ang)) {
+      let d = Math.abs(ang - ga); if (d > Math.PI) d = Math.PI * 2 - d;
+      if (d * r < 7) return "mud-leaf";
+    }
+    return "grass";
+  }
+  if (r < 34) return "stone"; // 廣場石板
+  const ringDist = [42, 72, 102, 132, 156].some(rr => Math.abs(r - rr) < 4.5);
+  return ringDist ? "stone" : "mud-leaf"; // 環形街道石板／巷弄土路
+}
+
+/* Shared Sky v0.3：JST 同步天空＋上層天幕投影＋夜間補光下限（保證可玩）
+   preset inline（floor 34，天幕高由 dome-heights 表自動取 340m）；
+   實體上層底盤（town disc y=150）保留為第 35 層底面，天幕投影在其外圈。 */
+const SKY_PRESET_034 = {
+  id: "floor-034", floor: 34, name: { zh: "競獵之森與獸道哨站", en: "Hunting Grounds of the Beast Roads" },
+  dome: { edgeFeatherM: 300, seams: 0 },
+  atmosphere: { turbidity: 1.05, rayleigh: 1.0, exposure: 1.03 },
+  fog: { density: 0.0011, horizonHaze: 0.34 },
+  clouds: { coverage: 0.32, density: 0.8, speed: 1.0, altitudeM: 1700, windDeg: 70 },
+  stars: { brightness: 1.3, milkyWay: 1.35 },
+  moon: { glow: 1.1 }
+};
+/* 警戒六角穹頂（本地 overlay，仿 floor-001：生態崩落 assault 時開啟） */
+let warningDome = null;
+function buildWarningDome() {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.BackSide, fog: false,
+    uniforms: { uTime: { value: 0 }, uAlpha: { value: 0.16 } },
+    vertexShader: `varying vec3 vP; void main(){ vP = position;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `varying vec3 vP; uniform float uTime; uniform float uAlpha;
+      float hexEdge(vec2 p){ p = abs(p);
+        return max(dot(p, vec2(0.8660254, 0.5)), p.y); }
+      void main(){
+        vec3 d = normalize(vP);
+        vec2 uv = vec2(atan(d.z, d.x) * 14.0, d.y * 22.0);
+        vec2 g = vec2(uv.x + uv.y * 0.5, uv.y);
+        vec2 id = floor(g); vec2 f = fract(g) - 0.5;
+        float e = hexEdge(f);
+        float line = smoothstep(0.46, 0.5, e);
+        float pulse = 0.75 + 0.25 * sin(uTime * 2.4);
+        gl_FragColor = vec4(vec3(1.0, 0.16, 0.2), line * uAlpha * pulse);
+      }`
+  });
+  warningDome = new THREE.Mesh(new THREE.SphereGeometry(760, 40, 24), mat);
+  warningDome.renderOrder = -5; warningDome.visible = false;
+  scene.add(warningDome);
+}
+async function initSharedSky() {
+  if (sharedSky || skyState === "loading") return skyState;
+  skyState = "loading";
+  try {
+    const [{ AincradClock }, { AincradSky, loadSkyData }] = await Promise.all([
+      import("../../shared/sky/sky-core.js"),
+      import("../../shared/sky/sky-render.js")
+    ]);
+    skyClock = new AincradClock();
+    const hourParam = params.get("skyHour");
+    if (hourParam !== null) { skyClock.setHours(Number(hourParam)); skyClock.setSpeed(0); }
+    loadSkyData().catch(() => {}); // 星表/蝕表/層高非同步補齊，不擋建天空
+    sharedSky = new AincradSky({
+      renderer, scene, camera, preset: SKY_PRESET_034,
+      quality: { high: "high", medium: "low", low: "minimal" }[qualityLevel],
+      starMode: "aincrad", reduceFlicker: reduceFlicker ? true : "auto"
+    });
+    scene.fog = new THREE.FogExp2(0xb4cdd6, SKY_PRESET_034.fog.density); // applyLighting 只支援 FogExp2 密度
+    if (town.legacySky) town.legacySky.visible = false;
+    scene.background = null;
+    buildWarningDome();
+    skyState = "ok";
+    updateSharedSky(0.016, true);
+    notice("Shared Sky 已接入（JST 同步天空）");
+  } catch (e) {
+    skyState = "error: " + e.message;
+    notice("Shared Sky 載入失敗，保留本地晨光天空：" + e.message, true);
+  }
+  return skyState;
+}
+let _lastKeyDir = null;
+function updateSharedSky(dt, force = false) {
+  if (!sharedSky || !skyClock) return;
+  const ms = skyClock.tick(dt);
+  sharedSky.update(ms, dt, { previewSpeed: skyClock.following ? 1 : Math.max(1, skyClock.speed) });
+  if (force) sharedSky.refreshLighting();
+  sharedSky.applyLighting({ sun: town.sun, hemi: town.hemi, fog: scene.fog, scene, distance: 260 });
+  const L = sharedSky.lighting || {};
+  const night = L.night ?? 0;
+  // 夜間能見度下限（仿 floor-001 補光）：燈火強化＋hemi 下限＋曝光微升，保證可玩
+  town.hemi.intensity = Math.max(town.hemi.intensity, 0.42);
+  town.setNightFactor(night);
+  renderer.toneMappingExposure = 1.05 + night * 0.22;
+  // 太陽/月亮方向變動才重渲靜態陰影
+  if (L.keyDir && (!_lastKeyDir || _lastKeyDir.distanceToSquared(L.keyDir) > 0.0008)) {
+    _lastKeyDir = L.keyDir.clone();
+    renderer.shadowMap.needsUpdate = true;
+  }
+  // 生態崩落（獸王強攻）→ 警戒六角穹頂
+  if (warningDome) {
+    const assault = bossRoute(ecology.pop, ecology.rest).key === "assault";
+    warningDome.visible = assault;
+    if (assault) warningDome.material.uniforms.uTime.value = performance.now() / 1000;
+  }
+}
+
+/* UI 音效：按鈕點擊/確認/取消/選單滑入（SoundForge global） */
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || b.disabled) return;
+  if (b.classList.contains("close-x")) sfxBank.play("cancel", { gain: 0.45 });
+  else if (b.id === "menu-btn" || b.id === "map-btn") sfxBank.play("swipe", { gain: 0.45 });
+  else if (!b.dataset.craft && !b.dataset.buy) sfxBank.play("click", { gain: 0.4 });
+}, true);
 
 /* ---------- LINK START ---------- */
 async function begin(pid) {
@@ -1318,12 +1660,14 @@ async function begin(pid) {
   for (const id of ["hud-topleft", "hud-topright", "objective", "toolbar", "controls-help"])
     $(id).hidden = false;
   $("player-id").textContent = playerId;
-  $("attack-btn").hidden = false; $("weapon-btn").hidden = false;
+  $("attack-btn").hidden = false; $("weapon-btn").hidden = false; $("jump-btn").hidden = false;
   // 進場先設安全區狀態（避免第一次判定誤觸），再跳一次區域橫幅
   zoneState = Math.hypot(player.pos.x, player.pos.z) > FENCE_R + 4 ? "field" : "town";
   updateZoneState(zoneState, false);
   const entryZone = zoneState;
   setTimeout(() => { if (zoneState === entryZone) updateZoneState(entryZone, true); }, 350);
+  sfxBank.unlock(); sfxBank.preload();
+  initSharedSky(); initForge();
   await audio.start();
   toast("歡迎來到哨站鎮。告示板在廣場東北側，哈洛通常在那附近。", 5200);
   // 首幀後延遲載入共用資產
@@ -1360,10 +1704,15 @@ window.__f034 = {
   player, ecology, flags, npcs, audio, town, npcModelStatus, loadNpcGlbs,
   settle, interact, openDialog, begin, renderer, scene, camera, resolveCollisions,
   openMap, toggleMap, openMenu, toggleMenu, showMenuTab, drawWorldMap,
-  attack, equipWeapon, openTeleport, teleportToSpot, WEAPONS, TELEPORT_SPOTS, dummies,
+  attack, equipWeapon, openTeleport, teleportToSpot, WEAPONS, TELEPORT_SPOTS, dummies, jump,
   get weapon() { return WEAPONS[weaponIdx].id; },
   get weaponPos() { return { x: weaponGroup.position.x, y: weaponGroup.position.y, z: weaponGroup.position.z }; },
   get cam() { return { yaw: camYaw, pitch: camPitch, dist: camDist, camPointerId }; },
-  teleport(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) { player.yaw = yaw; camYaw = yaw + Math.PI; } },
-  setCamera(yaw, pitch, dist) { camYaw = yaw; camPitch = pitch; camDist = dist; }
+  teleport(x, z, yaw) { player.pos.set(x, 0, z); player.vy = 0; player.grounded = true; if (yaw !== undefined) { player.yaw = yaw; camYaw = yaw + Math.PI; } },
+  setCamera(yaw, pitch, dist) { camYaw = yaw; camPitch = pitch; camDist = dist; },
+  sfxBank, openForge, craftArmor, buyMaterial, enhanceArmor, repairArmor,
+  get sky() { return skyState; }, get forgeState() { return forgeState; },
+  get skyNight() { return sharedSky?.lighting?.night ?? null; },
+  setSkyHour(h) { if (skyClock) { skyClock.setHours(h); skyClock.setSpeed(0); updateSharedSky(0.016, true); } },
+  inventory, forgeGear, surfaceAt
 };
