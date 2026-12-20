@@ -534,7 +534,11 @@ export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, ba
   // 樹圖為 960×540 整張疊圖，根部在 (480,443)，切口高度約 y=400；EDGE 為切口高度的樹幹左右緣。
   const EDGE = { tree_01: [476, 505], tree_02: [453, 476], tree_03: [455, 511], tree_04: [476, 495] };
   const ART_LEAN = { tree_01: 14, tree_02: -20, tree_03: 4, tree_04: -8 }; // 圖中樹幹的實際傾角
-  const Wd = { axe: 0, dust: false, fallen: false, creak: 0 };
+  const ART_TOP = { tree_01: 67, tree_02: 87, tree_03: 57, tree_04: 58 };     // 樹冠頂 y
+  // 放大樹：以根為中心最多 1.6 倍，但樹冠不超出畫面；根往倒向的反側移，倒下時整棵留在畫面內
+  const woodView = (st) => { const id = st.tree.id, s = Math.min(1.6, (Wd.rootY - 10) / (443 - (ART_TOP[id] ?? 60))); return { s, rx: 480 - (st.target || 1) * 190 }; };
+  const woodPt = (st, x, y) => { const v = woodView(st), k = W / 960; return { x: ((x - 480) * v.s + v.rx) * k, y: ((y - 443) * v.s + Wd.rootY) * k }; };
+  const Wd = { axe: 0, dust: false, fallen: false, creak: 0, rootY: 470 };
   function woodcutting(st, dt) {
     const id = st.tree.id, base = asset?.(`woodcutting/${id}`);
     if (!base) return false;                       // 沒圖的樹由 panel 畫向量版
@@ -544,6 +548,7 @@ export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, ba
     Wd.axe = Math.max(0, Wd.axe - dt * 5); Wd.creak = Math.max(0, Wd.creak - dt);
     const fallT = st.fall ? st.fall.t : 0, dir = st.fall ? st.fall.dir : 0;
     ctx.save(); ctx.scale(k, k);
+    const view = woodView(st); ctx.translate(view.rx, Wd.rootY); ctx.scale(view.s, view.s); ctx.translate(-480, -443);
     const sway = reduced ? 0 : (st.sway - st.lean * 0.3) * 0.6;
     const tilt = ph === 'back' && st.hinge < 0.3 ? side * (0.3 - st.hinge) * 10 : 0; // 鉸鏈變薄，樹開始往缺口側點頭
     // 倒下：切口以上的同一張樹圖繞鉸鏈轉到貼地（含圖本身傾角），樹樁與切口留在原地
@@ -595,7 +600,7 @@ export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, ba
     if (ph === 'back' && side) {
       const sw = asset('woodcutting/handsaw'), off = st.holding && !reduced ? Math.sin(T * 14) * 18 : 0;
       if (sw) { ctx.save(); ctx.translate((side > 0 ? L : R) - side * 80 + off, CUT - 6); ctx.scale(side > 0 ? 1 : -1, 1); ctx.drawImage(sw, -80, -80, 160, 160); ctx.restore(); }
-      if (st.holding && Math.random() < 0.6) add({ x: ((side > 0 ? L : R) + side * wid * st.back) * k, y: (CUT - 4) * k, vx: (Math.random() - 0.5) * 30, vy: 10, g: 300, life: 0.6, c: '#e9cf9a', r: 1.5 });
+      if (st.holding && Math.random() < 0.6) add({ ...woodPt(st, (side > 0 ? L : R) + side * wid * st.back, CUT - 4), vx: (Math.random() - 0.5) * 30, vy: 10, g: 300, life: 0.6, c: '#e9cf9a', r: 1.5 });
     }
     ctx.restore();
     if (Wd.creak > 0 && !Wd.fallen) text('嘎吱……', W / 2 + 40, 120, 22, BAD);
@@ -623,9 +628,9 @@ export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, ba
     }
     if (game.type === 'woodcutting') {
       const k = W / 960;
-      if (e.type === 'chop') { Wd.axe = 1; const st2 = st, ed = EDGE[st2.tree.id] || [466, 494]; const x = (st2.side > 0 ? ed[1] : ed[0]) * k; burst(x, 400 * k, e.result === 'clean' ? 10 : 4, '#e9cf9a', 140, 'chip', 400, 0.6); }
+      if (e.type === 'chop') { Wd.axe = 1; const st2 = st, ed = EDGE[st2.tree.id] || [466, 494]; const p = woodPt(st2, st2.side > 0 ? ed[1] : ed[0], 400); burst(p.x, p.y, e.result === 'clean' ? 10 : 4, '#e9cf9a', 140, 'chip', 400, 0.6); }
       if (e.type === 'creak') Wd.creak = 1.4;
-      if (e.type === 'thud') { Wd.fallen = true; for (let i = 0; i < 8; i += 1) burst(W / 2 + e.dir * (40 + i * 22), 440 * k, 5, 'rgba(170,150,110,.75)', 70, 'dot', -15, 1.4); }
+      if (e.type === 'thud') { Wd.fallen = true; const r0 = woodPt(st, 480, 443); for (let i = 0; i < 8; i += 1) burst(r0.x + e.dir * (40 + i * 40), r0.y, 5, 'rgba(170,150,110,.75)', 70, 'dot', -15, 1.4); }
     }
     if (game.type === 'bugs') {
       if (e.type === 'net') B.net = { t: 0, x: pointer.netX, y: pointer.netY };

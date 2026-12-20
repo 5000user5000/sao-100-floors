@@ -71,7 +71,7 @@ function start() {
   window.__game = game;
   detachSfx?.(); detachSfx = sfx.attach(game); sfx.setEnabled($('sound').checked);
   panel = mountMinigamePanel($('stage'), game, {
-    art: new URL('./assets/', import.meta.url), reducedMotion: $('reduced').checked, names, icons: type !== 'smithing' && type !== 'woodcutting', targetColor: type === 'alchemy' ? d.color : null,
+    art: new URL('./assets/', import.meta.url), reducedMotion: $('reduced').checked, names, icons: type !== 'smithing', targetColor: type === 'alchemy' ? d.color : null,
     onEvent: (e) => { if (e.type !== 'phase') $('log').textContent = `${e.t}s ${e.type}\n` + $('log').textContent.slice(0, 2000); },
     onDone: (r) => {
       const res = type === 'alchemy' ? craftWithOutcome(life.recipes, recipes, d.id, r) : grantToInventory(life.inventory, r, { proficiency: life.proficiency, kind: type });
