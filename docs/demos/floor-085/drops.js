@@ -72,6 +72,9 @@ export function createBag(store = null) {
 }
 
 // 圖示：icons/<id>.webp（128×128 透明，原創）；稀有度色框由介面繪製
-// 生活物品圖示尚未畫：先用名稱首字佔位
+// 生活物品圖示：先試 icons/<id>.webp，檔案不存在時 <img> 的 onerror 換成名稱首字佔位（iconFallback）
 const glyph = (ch) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="10" fill="#26333a"/><text x="32" y="43" font-size="30" text-anchor="middle" fill="#e0ecf0">${ch}</text></svg>`);
-export const itemIcon = (id) => (ITEMS[id] || GOODS[id] ? `./icons/${id}.webp` : LIFE_ITEMS[id] ? glyph(LIFE_ITEMS[id].name[0]) : '');
+export const itemIcon = (id) => (itemInfo(id) ? `./icons/${id}.webp` : '');
+export const iconFallback = (id) => (LIFE_ITEMS[id] ? glyph(LIFE_ITEMS[id].name[0]) : '');
+// <img> 屬性：圖示＋缺圖時的佔位
+export const iconAttrs = (id) => { const fb = iconFallback(id); return `src="${itemIcon(id)}"` + (fb ? ` data-fb="${fb.replace(/"/g, '&quot;')}" onerror="this.onerror=null;this.src=this.dataset.fb"` : ''); };

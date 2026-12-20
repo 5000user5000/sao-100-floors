@@ -1,7 +1,7 @@
 // 第 85 層商販：共用 createShop（#634）＋本層貨架、收購價、每日收購額與交易台詞。
 import { createShop } from '../../shared/shop/shop.js';
 import { SHOP_DATA } from './shop-data.js';
-import { itemIcon, RARITY } from './drops.js';
+import { itemIcon, iconAttrs, RARITY } from './drops.js';
 
 export const COL_KEY = 'f085.col', SHOP_KEY = 'f085.shop', START_COL = 1620;
 const BUY_PRICE = Object.fromEntries(SHOP_DATA.buy.map((e) => [e.id, e.price]));
@@ -36,10 +36,10 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export function shopHTML(shop, bag, wallet) {
   const buy = SHOP_DATA.sell.map((e) => {
     const q = shop.quote(e.id);
-    return `<li data-buy="${e.id}" title="${esc(e.description)}"><img alt="" src="${itemIcon(e.id)}"><span>${esc(e.name)}<small>庫存 ${q.stock}</small></span><button ${q.buyReason ? 'disabled' : ''}>${q.buy} Col</button></li>`;
+    return `<li data-buy="${e.id}" title="${esc(e.description)}"><img alt="" ${iconAttrs(e.id)}><span>${esc(e.name)}<small>庫存 ${q.stock}</small></span><button ${q.buyReason ? 'disabled' : ''}>${q.buy} Col</button></li>`;
   }).join('');
   const own = bag.list().map((it) => ({ it, q: shop.quote(it.id) })).filter(({ q }) => q.sell != null && !q.sellReason);
-  const sell = own.length ? own.map(({ it, q }) => `<li data-sell="${it.id}"><img alt="" style="border-color:${RARITY[it.rarity]?.color}" src="${itemIcon(it.id)}"><span>${esc(it.name)}<small>×${it.n}</small></span><button>${q.sell} Col</button></li>`).join('') : '<li class="rw">背包裡沒有這裡收的東西。</li>';
+  const sell = own.length ? own.map(({ it, q }) => `<li data-sell="${it.id}"><img alt="" style="border-color:${RARITY[it.rarity]?.color}" ${iconAttrs(it.id)}><span>${esc(it.name)}<small>×${it.n}</small></span><button>${q.sell} Col</button></li>`).join('') : '<li class="rw">背包裡沒有這裡收的東西。</li>';
   return `<p class="col">持有 <b>${wallet.col()}</b> Col　今日收購額剩 ${shop.budgetLeft()} Col</p><h3>購買</h3><ul class="shop">${buy}</ul><h3>出售</h3><ul class="shop">${sell}</ul>`;
 }
 

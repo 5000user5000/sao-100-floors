@@ -498,6 +498,9 @@ await test('生活技能：資料對應共用小遊戲、每區有魚有藥、�
   assert.deepEqual(missingFor(LIFE_DATA.alchemy[0], { count: () => 0 }), LIFE_DATA.alchemy[0].order);
   assert.equal(gameHour(true), 22); assert.ok(['clear', 'fog', 'rain'].includes(weatherAt(0)));
   assert.equal(await loadMinigames('./no-such-dir/'), null);
+  const ids = [...LIFE_DATA.fish, ...LIFE_DATA.herbs, ...LIFE_DATA.ores].map((x) => x.id).concat(LIFE_DATA.alchemy.flatMap((a) => [a.id, a.failure.item]));
+  assert.equal(ids.length, 31);
+  for (const id of ids) { const st = statSync(join(DIR, 'icons', `${id}.webp`)); assert.ok(st.size > 500 && st.size <= 500 * 1024, id); }
 });
 await test('Boss 第二輪模型：封印角與水脈材質都在（右頭斷時藏角、水脈脈動）', () => {
   for (const suf of ['', '_low']) { const j = glbJson(join(DIR, 'models', `boss_trihead${suf}.glb`));

@@ -221,11 +221,11 @@ const lifeSpots = (() => {
   zones.troughs.forEach((tr, k) => out.push({ kind: 'fishing', zone: 'passage', x: tr.x + (k ? 1.6 : -1.6), y: tr.y0 + 30 + k * 18 }));
   const cv = (a, off) => { const g = N.grotto, s = N.sluice, L = Math.hypot(s.x - g.x, s.y - g.y), ux = (s.x - g.x) / L, uy = (s.y - g.y) / L; return { x: g.x + ux * a * L - uy * off, y: g.y + uy * a * L + ux * off }; };
   const ridge = () => quest.flag('flag_f085_ridge_open');
-  // 石窟水道：台階細流兩側（石脊固定後開放）
+  // 石窟水道：台階細流下的水潭（石脊固定後開放；機關房主槽旁沒有可站的水邊，只放一處）
   const st = grottoSet.meshes.find((m) => m.name === 'grotto-stream');
   if (st) {
     st.updateMatrixWorld();
-    for (const [lx, lz] of [[2.3 * 1.35 - 1.2, -4], [2.3 * 1.35 + 1.4, 0.2]]) { const v = new T.Vector3(lx, 0, lz).applyMatrix4(st.matrixWorld); out.push({ kind: 'fishing', zone: 'grotto', x: v.x, y: -v.z, gate: ridge }); }
+    for (const [lx, lz] of [[2.3 * 1.35 - 1.2, -4]]) { const v = new T.Vector3(lx, 0, lz).applyMatrix4(st.matrixWorld); out.push({ kind: 'fishing', zone: 'grotto', x: v.x, y: -v.z, gate: ridge }); }
   }
   LIFE_DATA.ores.map((o) => o.id).forEach((id, i) => out.push({ kind: 'mining', ore: id, ...cv(0.08 + i * 0.17, i % 2 ? 5 : -5) }));
   for (const [z, pts] of [['shroud', [[-20, 10], [0, -10], [20, -40]]], ['bounty', [[10, 20], [20, -30], [30, -20]]]]) for (const [dx, dy] of pts) out.push({ kind: 'herbs', zone: z, x: N[z].x + dx, y: N[z].y + dy });

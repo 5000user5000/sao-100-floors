@@ -72,6 +72,8 @@ export class Life {
   /** 開始小遊戲；opts.recipe 指定煉金配方，opts.seed 測試用 */
   start(s = this.near, opts = {}) {
     if (!this.mg || !s || this.game) return { ok: false, reason: 'unavailable' };
+    // 觸控放開時合成的 click 會落在面板下的互動鈕：關閉後 0.6 秒內不重開
+    if (performance.now() - (this.closedAt || -1e9) < 600) return { ok: false, reason: 'cooldown' };
     const seed = opts.seed ?? (Date.now() & 0x7fffffff), mg = this.mg;
     let game;
     if (s.kind === 'fishing') {
@@ -98,7 +100,10 @@ export class Life {
     this.game = game; this.kind = s.kind;
     this.el.classList.add('on'); this.el.querySelector('h2').textContent = this.label(s);
     const host = this.el.querySelector('.mg-host'); host.innerHTML = '';
-    this.panel = mg.mountMinigamePanel(host, game, { icons: false, onDone: (r) => this.finish(r) });
+    this.panel = mg.mountMinigamePanel(host, game, { icons: false, names: Object.fromEntries((LIFE_DATA.alchemy.find((r) => r.id === game.state?.recipe?.id)?.order || []).map((id) => [id, this.names(id)])), onDone: (r) => this.finish(r) });
+    // 共用面板的煉金提示直接列材料 ID：換成物品名稱
+    const msg = host.querySelector('.mg-msg'), ids = s.kind === 'alchemy' ? game.state.recipe.order : [];
+    if (msg && ids.length) { this.mo = new MutationObserver(() => { let t = msg.textContent, c = t; for (const id of ids) c = c.split(id).join(this.names(id)); if (c !== t) msg.textContent = c; }); this.mo.observe(msg, { childList: true, characterData: true, subtree: true }); }
     this.sfx?.play('click');
     return { ok: true, game };
   }
@@ -111,9 +116,10 @@ export class Life {
     this.paid = null; this.close(); return got;
   }
   close() {
+    this.mo?.disconnect(); this.mo = null;
     if (this.panel) { this.panel.destroy?.(); this.panel = null; }
     if (this.game && this.game.result().status === 'playing') { this.game.abort(); for (const id of this.paid || []) this.bag.add(id, 1); }
     this.paid = null;
-    this.game = null; this.el.classList.remove('on');
+    this.game = null; this.el.classList.remove('on'); this.closedAt = performance.now();
   }
 }

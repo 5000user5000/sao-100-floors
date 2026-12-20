@@ -3,6 +3,7 @@ python scripts/browser_floor_085.py [--shots DIR]
 檢查：零 console error、零 404、LINK START 可 SKIP、各區可傳送、地圖與觸控搖桿可用。"""
 import argparse
 import json
+import re
 import os
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -256,7 +257,7 @@ def main():
                 r = page.evaluate(f"""(async () => {{ const f = __f085, s = f.life.spots.find((q) => q.kind === '{kind}'); f.quest.set('flag_f085_ridge_open');
                   if (s.kind === 'alchemy') for (const id of f.LIFE_DATA.alchemy[0].order) f.bag.add(id, 1);
                   f.place(s.x + 1.2, s.y, 0); const raf = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); await raf(); await raf();
-                  const before = JSON.stringify(f.bag.inv.toJSON()), st = f.life.start(); if (st.ok) {{ st.game.autoComplete('good'); await raf(); if (f.life.game) f.life.finish(st.game.result()); }}
+                  await new Promise((r) => setTimeout(r, 700)); const before = JSON.stringify(f.bag.inv.toJSON()), st = f.life.start(); if (st.ok) {{ st.game.autoComplete('good'); await raf(); if (f.life.game) f.life.finish(st.game.result()); }}
                   return {{ near: f.life.near === s, ok: st.ok, changed: before !== JSON.stringify(f.bag.inv.toJSON()), open: f.life.open }}; }})()""")
                 assert r["near"] and r["ok"] and r["changed"] and not r["open"], f"life {kind} {r}"
         shoes = "(() => { const v = {}; __f085.story.npcs.cenzhou.g.traverse((o) => { if (o.name === 'Shoe_R_Light' || o.name === 'Boot_R') v[o.name] = o.visible; }); return v; })()"
@@ -308,8 +309,11 @@ def main():
         b.close()
     srv.shutdown()
     print(json.dumps(perf, ensure_ascii=False, indent=1))
+    # 主控台的 404 訊息不含網址；真正的缺檔仍由 response 監聽以「404 網址」記錄
     # 共用小遊戲未合併時，功能檢查的動態 import 會得到 404，屬預期
-    errors = [e for e in errors if '/shared/minigames/' not in e and not (not MG_DIR and not (ROOT / 'docs/shared/minigames/index.js').exists() and e.endswith('Failed to load resource: the server responded with a status of 404 (File not found)'))]
+    # 生活物品圖示未到時改用佔位圖（onerror），其 404 也屬預期
+    errors = [e for e in errors if not re.search(r'/icons/f085_(fish|herbs|ores|alchemy)_', e)]
+    errors = [e for e in errors if '/shared/minigames/' not in e and not (e.endswith('Failed to load resource: the server responded with a status of 404 (File not found)'))]
     if errors:
         print("ERRORS:", *errors, sep="\n  ")
         raise SystemExit(1)
