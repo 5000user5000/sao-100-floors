@@ -1319,8 +1319,9 @@ export class AincradSky {
    * @param {'aincrad'|'earth'} [o.starMode]  'earth' = untouched real sky, for comparison only
    * Player display settings (a floor wires these into its own settings menu; see README):
    * @param {number}  [o.twinkle=1]          star twinkle 0..1 (1 = realistic)
-   * @param {boolean|'auto'} [o.reduceFlicker='auto'] reduce flicker: no twinkle, slow aurora shimmer, soft meteors, still
-   *                                   dither. 'auto' follows the system's reduce-motion setting and <body class="still">
+   * @param {boolean|'auto'} [o.reduceFlicker='auto'] reduce flicker: no twinkle, slow aurora shimmer, soft meteors, slow
+   *                                   rain and snow, still dither. 'auto' follows the system's reduce-motion setting
+   *                                   and <body class="still">
    * @param {boolean} [o.nightVision=true]   Purkinje shift in the dark (blue-grey, colour fades)
    * @param {number}  [o.northDeg=0]  where true north is in this floor's world: degrees from −Z toward +X
    *                                   (0 = the shared convention, −Z north; 90 = north at +X)
@@ -2343,7 +2344,11 @@ export class AincradSky {
     // clouds move with the wind of the tower clock (same clouds on every floor at the same moment)
     this._updateWind(ms);
     this._updateCloudFog();
-    this.weatherUniforms.uWTime.value = this.elapsed;
+    // the sky's own rain and snow: reducing flicker slows them to 0.3, like the near-weather module's
+    // reduceMotion. A frozen animation keeps them still, so screenshots repeat.
+    const wRate = this._comfort.reduceFlicker ? 0.3 : 1;
+    this._wTime = this._frozenElapsed != null ? this._frozenElapsed * wRate : (this._wTime ?? 0) + dt * wRate;
+    this.weatherUniforms.uWTime.value = this._wTime;
 
     // sky-view LUTs: the real sky always; the projection's only when there is one and it differs
     this._renderLut(this.lutReal, this._w(st.real.sun.dir), this._turbReal, 1);
@@ -2465,8 +2470,8 @@ export class AincradSky {
   }
   /**
    * One switch for photosensitive / motion-sensitive players: no star twinkle (brightness or
-   * colour), slow aurora shimmer, soft meteors that fade in and out (at most two in any second), a still
-   * dither pattern. true / false is the player's choice. 'auto' (the default) turns it on while the
+   * colour), slow aurora shimmer, soft meteors that fade in and out (at most two in any second), rain
+   * and snow at 0.3 of their speed, a still dither pattern. true / false is the player's choice. 'auto' (the default) turns it on while the
    * system asks for reduced motion (prefers-reduced-motion) or <body> has class `still` (the shared
    * menu's 減少動態效果, docs/shared/aincrad-ui), and keeps following both as they change.
    */

@@ -82,7 +82,7 @@ new AincradSky({ renderer, scene, camera, preset,
 | `setStarMode(mode)` | `'aincrad'` 或 `'earth'`。 |
 | `setNorth(deg)` | 這一層的真北在哪：0 = −Z（共用慣例）、90 = +X、180 = +Z。日月星、風、樓層光照一起轉。旋轉 `sky.group` 沒有用。 |
 | `setTwinkle(x)` | 星星閃爍強度 0～1（玩家設定）。 |
-| `setReduceFlicker(on)` | 減少閃爍（玩家設定，優先於 `setTwinkle`）：關掉星星的亮度與色彩閃爍，放慢極光的光束抖動，降低流星亮度並改成淡入淡出，畫面抖色改成靜止。流星仍可能出現。`true`／`false` 是玩家的選擇；`'auto'`（預設）在系統要求減少動態效果（`prefers-reduced-motion`）或 `<body>` 有 class `still` 時打開，並持續跟著變。 |
+| `setReduceFlicker(on)` | 減少閃爍（玩家設定，優先於 `setTwinkle`）：關掉星星的亮度與色彩閃爍，放慢極光的光束抖動，降低流星亮度並改成淡入淡出，天空自己的雨雪放慢到 0.3 倍，畫面抖色改成靜止。流星仍可能出現。`true`／`false` 是玩家的選擇；`'auto'`（預設）在系統要求減少動態效果（`prefers-reduced-motion`）或 `<body>` 有 class `still` 時打開，並持續跟著變。 |
 | `setNightVision(on)` | 夜視（浦金野效應），預設開（玩家設定）。 |
 | `comfort` | 目前的玩家設定 `{ twinkle, reduceFlicker, reduceFlickerAuto, nightVision }`（唯讀）；`reduceFlicker` 是實際狀態，`reduceFlickerAuto` 表示是否自動跟隨。 |
 | `setEnvironment(on)` | 開關天空的環境光照。環境光照只在樓層要用時才編譯、才拍：第一次 `applyLighting({ scene })` 或 `setEnvironment(true)`。要在 `precompile()` 裡就編好，先呼叫 `setEnvironment(true)`。 |
