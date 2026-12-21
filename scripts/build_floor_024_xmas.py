@@ -4,7 +4,7 @@
     blender -b --factory-startup --python-exit-code 1 -P scripts/build_floor_024_xmas.py [-- fir fir_low wreath ...]
 
 Writes into docs/demos/floor-024/ (near file / _low file, triangle limits laptop / phone):
-    xmas_fir             harbour fir, about 8 m with the compass star           38,000 / 18,000
+    xmas_fir             snowy fir in an iron-hooped barrel, 8.11 m with the star ring  31,088 / 9,204
     xmas_wreath          holly-and-reed wreath for a door                         250 / 150
     xmas_rail_ribbon     red ribbon, rope and three lamps for one railing bay     400 / 240
     xmas_window_candle   glass candle lamp for a window sill                      150 / 80
@@ -44,6 +44,7 @@ PAL = dict(
     glow="FFD27A", candle="F1D27E", flame="FFB040", ice="CDE5F2", holly="2E6A38", berry="B5262A",
     straw="D3B061", straw_dark="A9873F", navy="33457A", navy_dark="243258", carrot="E8742A", coal="2B2A2E",
     snowman="F5F7FA", sack="E3D5B4", glass="E8F2F0", iron="4A4A4E", pine="3F7040",
+    gold="F2CC58", ball_green="3B7D48", kraft="D6AC78", wood_mid="B07F4C", snow_shade="CBD8E8",
 )
 NAMES = list(PAL)
 GRID = 8  # cells across and down, 16 px each
@@ -245,8 +246,8 @@ def materials(needles=False):
 ORDER = ["XmasNeedles", "XmasPaint", "XmasBrass", "XmasGlass", "XmasPane", "XmasGlow"]
 
 
-def mesh(g, name):
-    return g.mesh(name, [m for m in ORDER if any(f[2] == m for f in g.faces)])
+def mesh(g, name, sharp=40):
+    return g.mesh(name, [m for m in ORDER if any(f[2] == m for f in g.faces)], sharp=sharp)
 
 
 def gl(p):
@@ -387,172 +388,357 @@ def bundle(P, at, r, low, lean=False):
             tube(Pb, pts + pts2[1:], .01, 3, "net")
 
 
-# ---------- the fir ----------
+# ---------- the fir (v2 sheet: xmas_tree_v2_views.png / xmas_tree_v2_details.png) ----------
 
-TIP_Z = 7.15            # top of the needles
-STAR_Z = 7.62           # centre of the compass star
+TIP_Z = 7.0             # top of the needles
+STAR_Z = 7.62           # centre of the star ring
+RING_R = .43            # star ring: centre line radius; tube radius below, so the top is at 8.11
+RING_T = .045
 BASE_R = 2.55
+BARREL_H = .92
+# The quest hook keeps the point it had on the first fir (the quest and its tests read these).
+HOOK = {False: [-2.1, .85, 0.0], True: [-2.057, .992, 0.0]}
+
+
+def smooth01(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
 
 
 def tiers(low):
-    count = 15 if low else 22
+    count = 7 if low else 9
     out = []
     for k in range(count):
         t = k / (count - 1)
-        z = 1.40 + t * (TIP_Z - .25 - 1.40)
-        R = BASE_R * ((TIP_Z + .25 - z) / (TIP_Z + .25 - 1.40)) ** .9
-        droop = .30 + .26 * R
-        out.append((z, max(R, .22), droop, k * 2.39996))
+        z = 1.92 + (TIP_Z - .55 - 1.92) * (1 - (1 - t) ** 1.2)
+        R = BASE_R * ((TIP_Z + .1 - z) / (TIP_Z + .1 - 1.92)) ** .9
+        droop = .4 + .2 * R
+        out.append((z, max(R, .4), droop, k * 2.39996))
     return out
 
 
 def tier_point(z, R, droop, t, m):
-    """A point on a tier skirt: t from the trunk (0) to the tip (1); m the length factor of this column."""
-    r = .12 + (R * m - .12) * t
-    zz = z - droop * t ** 1.5 + .06 * t ** 6 * m
-    return r, zz
+    """A point on a tier: t from the trunk (0) to the tip (1); m the length factor of this column."""
+    r = .1 + (R * m - .1) * t
+    return r, z - droop * t ** 1.6
 
 
-def envelope(z, low):
-    best = 0
-    for tz, R, droop, _ in tiers(low):
-        if tz - droop <= z <= tz:
-            t = ((tz - z) / droop) ** (1 / 1.5)
-            best = max(best, .12 + (R - .12) * t)
-    return best
+def lobe(u, sharp=.7):
+    """Length factor across one lobe (u 0..1): round in the middle, shorter at the seams."""
+    return math.sin(math.pi * u) ** sharp
 
 
-def skirt(g, z, R, droop, phase, low, rng, scale=1.0, rows=None, snow=True):
-    branches = max(4, int(R * (4.5 if low else 7)))
-    cols = branches * 4  # four columns a clump: a rounded lobe
-    rows = rows or (3 if low else 5)
-    length = [(1.0, .94, .8, .94)[j % 4] for j in range(cols)]
-    length = [m * rng.uniform(.88, 1.08) * scale for m in length]
+def tier(g, z, R, droop, phase, low, rng, lights, balls, fringe=True):
+    lobes = max(5, int(round(R * (4.2 if low else 5.2))))
+    sub = 4 if low else 6
+    cols = lobes * sub
+    rows = 3 if low else 5
+    jitter = [rng.uniform(.93, 1.05) for _ in range(lobes)]
+    m = []
+    for j in range(cols):
+        u = (j % sub) / sub
+        m.append((.8 + .2 * lobe(u)) * jitter[j // sub] * (1 - (.05 if j % 2 else 0)))
+    greens = ["fir_dark", "fir", "fir_light", "fir_tip"]
     grid = []
     for i in range(rows + 1):
         t = i / rows
         row = []
         for j in range(cols):
             a = phase + TAU * j / cols
-            m = 1 - (1 - length[j]) * t ** 1.1
-            r, zz = tier_point(z, R, droop, t, m)
-            if j % 4 == 0:
-                zz -= .05 * R * t ** 2
+            mm = 1 - (1 - m[j]) * t ** 1.2
+            r, zz = tier_point(z, R, droop, t, mm)
             row.append(np.array([r * math.cos(a), r * math.sin(a), zz]))
         grid.append(row)
-    greens = ["fir_dark", "fir", "fir_light", "fir_tip"]
     for i in range(rows):
         for j in range(cols):
             j2 = (j + 1) % cols
             q = [grid[i][j], grid[i][j2], grid[i + 1][j2], grid[i + 1][j]]
-            level = min(3, int((i + .5) / rows * 4 + rng.uniform(-.4, .6)))
-            sh = [.55 + .45 * i / rows] * 2 + [.55 + .45 * (i + 1) / rows] * 2
+            level = min(3, int((i + .5) / rows * 3.4 + rng.uniform(-.3, .5)))
+            sh = [.42 + .5 * i / rows] * 2 + [.42 + .5 * (i + 1) / rows] * 2
             face(g, q, greens[max(0, level)], "XmasNeedles", sh, up=(0, 0, 1))
-            if snow and i == rows - 1 and j % 4 == 0 and rng.random() < .4:
-                lift = np.array([0, 0, .035])
-                mid = np.mean(q, 0)
-                sq = [mid + (v - mid) * rng.uniform(.55, .75) + lift for v in q]
-                face(g, sq, "snow", "XmasPaint", 1.0, up=(0, 0, 1))
+    # the drooping needle fringe under the tier, darker
+    if fringe:
+        frows = 2
+        fg = []
+        for i in range(frows + 1):
+            t = .45 + .55 * i / frows
+            row = []
+            for j in range(cols):
+                a = phase + TAU * (j + .5) / cols
+                r, zz = tier_point(z - droop * .3, R * .93, droop * .9, t, m[j])
+                row.append(np.array([r * math.cos(a), r * math.sin(a), zz - .04]))
+            fg.append(row)
+        for i in range(frows):
+            for j in range(cols):
+                j2 = (j + 1) % cols
+                q = [fg[i][j], fg[i][j2], fg[i + 1][j2], fg[i + 1][j]]
+                face(g, q, "fir" if i == 0 else "fir_light", "XmasNeedles", [.45, .45, .62, .62], up=(0, 0, 1))
+    # snow: a rounded blanket on each lobe that follows the branch and rolls over its edge
+    srows = 2 if low else 3
+    lip = [(72, .97), (40, .92), (8, .85), (-28, .76), (-62, .66), (-100, .55)] if not low else [(45, .92), (-10, .8), (-70, .6)]
+    thick = .07 + .035 * R
+    edge = []
+    for j in range(cols + 1):
+        u = (j % sub) / sub if j < cols else 0
+        edge.append(.6 + .2 * lobe(u, .5) + (.04 * rng.uniform(-1, 1) if j % sub else 0))
+    for j in range(cols):
+        if j % sub == 0 and j:
+            pass
+        ring_rows = []
+        for jj in (j, j + 1):
+            jm = jj % cols
+            a = phase + TAU * jj / cols
+            out = np.array([math.cos(a), math.sin(a), 0])
+            te = edge[jj] if jj < cols else edge[0]
+            rr = thick * (.55 + .45 * lobe(((jj % sub) / sub) if jj < cols else 0, .5))
+            pts, shades, cols_ = [], [], []
+            for i in range(srows + 1):
+                t = .06 + (te - .06) * i / srows
+                r, zz = tier_point(z, R, droop, t, m[jm])
+                h = rr * (.5 + .8 * smooth01(i / srows * 1.4)) * (1.0 if i < srows else .9)
+                pts.append(np.array([r * out[0], r * out[1], zz + h + .015]))
+                shades.append(1.0)
+                cols_.append("snow")
+            r_e, z_e = tier_point(z, R, droop, te, m[jm])
+            # the roll over the edge, round its own centre
+            c = np.array([r_e * out[0], r_e * out[1], z_e + rr * .95 * .9])
+            for deg, sh in lip:
+                th = math.radians(deg)
+                pts.append(c + out * rr * .95 * math.cos(th) + np.array([0, 0, rr * .95 * math.sin(th)]))
+                shades.append(sh)
+                cols_.append("snow" if deg > 0 else "snow_shade")
+            ring_rows.append((pts, shades, cols_))
+        (pa, sa, ca), (pb, sb, cb) = ring_rows
+        for i in range(len(pa) - 1):
+            q = [pa[i], pb[i], pb[i + 1], pa[i + 1]]
+            face(g, q, ca[i + 1], "XmasPaint", [sa[i], sb[i], sb[i + 1], sa[i + 1]], up=(0, 0, 1) if i < srows else None,
+                 ref=None if i < srows else (0, 0, q[0][2] - .5))
+    # lights at the needle tips of each lobe, balls hung under the snow edge between them
+    for L in range(lobes):
+        j = L * sub + sub // 2
+        a = phase + TAU * j / cols
+        r, zz = tier_point(z, R, droop, 1.0, m[j])
+        lights.append(np.array([r * math.cos(a), r * math.sin(a), zz + .01]))
+        a2 = phase + TAU * (L * sub + rng.uniform(.1, .45) * sub) / cols
+        tb = rng.uniform(.84, .94)
+        r2, z2 = tier_point(z, R, droop, tb, .95)
+        balls.append((a2, r2 + .02, z2 - .03))
+        if R > 2.0 and not low:
+            a3 = phase + TAU * (L * sub + rng.uniform(.55, .9) * sub) / cols
+            tb = rng.uniform(.4, .62)
+            r3, z3 = tier_point(z, R, droop, tb, .9)
+            balls.append((a3, r3 + .03, z3 - .06))
+        if R > 1.6:
+            a4 = phase + TAU * (L * sub + rng.uniform(.2, .8) * sub) / cols
+            r4, z4 = tier_point(z, R, droop, rng.uniform(.5, .8), .9)
+            lights.append(np.array([r4 * math.cos(a4), r4 * math.sin(a4), z4 - .02]))
     return grid
 
 
-def compass_star(P, low):
-    """Brass eight-point compass star in a ring, facing -Y, centre at the origin."""
-    pts = []
-    for k in range(16):
-        a = TAU * k / 16
-        r = .40 if k % 4 == 0 else (.26 if k % 2 == 0 else .075)
-        pts.append(np.array([r * math.sin(a), 0, r * math.cos(a)]))
-    for sgn in (-1, 1):
-        apex = np.array([0, sgn * .07, 0])
-        for k in range(16):
-            a, b = pts[k], pts[(k + 1) % 16]
-            # each tip in two tones, light on one side of its ridge
-            col = "brass" if k % 2 == 0 else "brass_dark"
-            P.face([a, b, apex], col, "XmasBrass", [1, .8, 1.05], ref=(0, -sgn * .2, 0), smooth=False)
-    k = 24 if low else 40
-    for rr in ((.44,) if low else (.44, .40)):
-        ring = [np.array([rr * math.sin(TAU * i / k), 0, rr * math.cos(TAU * i / k)]) for i in range(k)]
-        tube(P, ring, .02 if rr > .42 else .012, 4 if low else 5, "brass", "XmasBrass", closed=True)
+def envelope(z, low):
+    """Outer radius of the tree at height z, snow and lobes included, smoothed for the ribbon."""
+    best = 0
+    for tz, R, droop, _ in tiers(low):
+        if tz - droop - .1 <= z <= tz + .25:
+            t = min(1, max(0, (tz - z) / droop)) ** (1 / 1.6)
+            best = max(best, .1 + (R * 1.02 - .1) * t)
+    return best
+
+
+def light_bead(P, at, low, r=.04):
+    bipyramid(P, at, r, "glow", "XmasGlow", 4 if low else 5, r * 1.2)
+
+
+def ball(P, at, r, col, low, rng):
+    """A bauble with a brass cap and a little light spot; its top hangs at `at`."""
+    c = np.asarray(at, float) - (0, 0, r)
+    Pb = Place(P.g, None, c)
+    sides, rows = (6, 4) if low else (8, 6)
+    sphere(Place(P.g, None, c - (0, 0, r)), r, sides, rows, col, "XmasGlass", lit=(.55, 1.08))
     if not low:
-        for k2 in range(4):
-            a = TAU * k2 / 4
-            bipyramid(P, (.47 * math.sin(a), 0, .47 * math.cos(a)), .03, "brass", "XmasBrass", 5)
-    tube(P, [(0, 0, -.44), (0, 0, -.38)], .02, 4, "brass", "XmasBrass")
+        lathe(Pb, [(0, r * .88), (r * .3, r * .88), (r * .26, r * 1.12), (0, r * 1.14)], 4, "brass", "XmasBrass", [.7, .7, 1, 1])
+    else:
+        bipyramid(Pb, (0, 0, r), r * .3, "brass", "XmasBrass", 3, r * .3)
+
+
+def ribbon(g, P, low, lights):
+    """A narrow red ribbon spiralling 3.25 turns down the tree, its edges a little wavy, with a row of tiny lights."""
+    turns, n = 3.25, (150 if low else 360)
+    z0, z1 = 6.45, 1.15
+    zs = np.linspace(z1 - .3, z0 + .4, 160)
+    env = np.array([envelope(z, low) for z in zs])
+    env = np.array([env[max(0, i - 10):i + 11].max() for i in range(len(env))])
+    env = np.convolve(np.pad(env, 8, mode="edge"), np.ones(17) / 17, mode="valid")
+    path, nrm = [], []
+    for i in range(n):
+        t = i / (n - 1)
+        z = z0 - (z0 - z1) * t
+        a = .9 + TAU * turns * t
+        r = float(np.interp(z, zs, env)) + .07
+        out = np.array([math.cos(a), math.sin(a), .38])
+        path.append(np.array([r * math.cos(a), r * math.sin(a), z]))
+        nrm.append(out / np.linalg.norm(out))
+    across = 3 if low else 5
+    width = .15
+    strips = []
+    for k, p in enumerate(path):
+        d = lw.unit(path[min(k + 1, n - 1)] - path[max(k - 1, 0)])
+        side = lw.unit(np.cross(nrm[k], d))
+        wave = .018 * math.sin(k * (.55 if not low else 1.5))
+        row = []
+        for s in range(across):
+            v = s / (across - 1) - .5
+            edge = abs(v) * 2
+            row.append(p + side * v * width + nrm[k] * (wave * edge ** 2 + .012 * math.cos(v * math.pi)))
+        strips.append(row)
+    for k in range(n - 1):
+        for s in range(across - 1):
+            q = [strips[k][s], strips[k][s + 1], strips[k + 1][s + 1], strips[k + 1][s]]
+            edge = s == 0 or s == across - 2
+            sh = .72 + .3 * (1 - abs((s + .5) / (across - 1) - .5) * 2)
+            face(g, q, "red_dark" if edge and not low else "red", "XmasNeedles", sh, up=nrm[k])
+    step = 7 if low else 9
+    for k in range(4, n - 2, step):
+        light_bead(P, path[k] + nrm[k] * .03, low, .028)
+        lights.append(None)
+
+
+def barrel(P, low):
+    sides = 20 if low else 32
+    prof = [(0, .02), (.62, .02), (.66, 0), (.74, .2), (.78, .46), (.75, .72), (.7, BARREL_H), (.64, BARREL_H), (.6, BARREL_H - .08), (0, BARREL_H - .08)]
+    staves = sides // 2 if low else sides // 2
+    lathe(P, prof, sides, "wood", "XmasPaint", [.45, .45, .5, .78, .95, .88, 1, .9, .55, .5],
+          colfn=lambda j, i: ("bark" if j >= 7 else "wood_mid" if (i // 2) % 2 else "wood"))
+    if not low:
+        # seams between the staves
+        for i in range(staves):
+            a = TAU * i / staves
+            pts = [np.array([(rr + .004) * math.cos(a), (rr + .004) * math.sin(a), z]) for rr, z in ((.66, .01), (.74, .2), (.78, .46), (.75, .72), (.7, BARREL_H - .01))]
+            band(P, pts, .012, lambda k, a=a: (math.cos(a), math.sin(a), 0), "wood_dark", both=False)
+    for z0, z1 in ((.1, .2), (.68, .78)):
+        r0 = float(np.interp(z0, [p[1] for p in prof[2:7]], [p[0] for p in prof[2:7]])) + .015
+        r1 = float(np.interp(z1, [p[1] for p in prof[2:7]], [p[0] for p in prof[2:7]])) + .015
+        lathe(P, [(r0 - .02, z0), (r0, z0), (r1, z1), (r1 - .02, z1)], sides, "iron", "XmasBrass", [.5, .75, 1, .6], smooth=False)
+        if not low:
+            for i in range(10):
+                a = TAU * (i + .5) / 10
+                rm, zm = (r0 + r1) / 2 + .01, (z0 + z1) / 2
+                bipyramid(P, (rm * math.cos(a), rm * math.sin(a), zm), .016, "coal", "XmasBrass", 4)
+
+
+def gift_box(P, at, size, turn, col, low):
+    R = rz(turn)
+    c = np.asarray(at, float) + (0, 0, size[2] / 2)
+    box(P, c, size, col, rot=R, shade=(.6, 1.0))
+    k = .01
+    box(P, c, (size[0] + k, size[1] * .1, size[2] + k), "red", rot=R, shade=(.65, 1))
+    box(P, c, (size[0] * .1, size[1] + k, size[2] + k), "red", rot=R, shade=(.65, 1))
+    top = c + (0, 0, size[2] / 2 + .005)
+    m = min(size[0], size[1])
+    segs = 4 if low else 7
+    for sgn in (-1, 1):
+        for ang in ((0,) if low else (0, .5)):
+            Rb = R @ rz(ang * sgn)
+            loop = [top + Rb @ np.array([sgn * m * .2 * (1 - math.cos(math.pi * t)), 0, m * .16 * math.sin(math.pi * t)]) for t in np.linspace(0, 1, segs)]
+            band(P, loop, m * .07, lambda k_, Rb=Rb: Rb @ np.array([0, 1, 0]), "red", both=not low)
+    if not low:
+        for sgn in (-1, 1):
+            tail = [top + R @ np.array([sgn * m * t * .3, -m * t * .25, -t * .02]) for t in np.linspace(0, 1, 3)]
+            band(P, tail, m * .06, (0, 0, 1), "red_dark")
+    bipyramid(P, top + (0, 0, .012), m * .05, "red_dark", sides=4)
+
+
+def four_star(P, at, long, wide, depth, low, col="glow", mat="XmasGlow"):
+    """A four-pointed star facing -Y: the up and down points `long`, the side points `wide`."""
+    at = np.asarray(at, float)
+    tips = [(0, long), (wide, 0), (0, -long * .72), (-wide, 0)]
+    waist = min(long, wide) * .2
+    rim = []
+    for k in range(4):
+        rim.append(np.array([tips[k][0], 0, tips[k][1]]))
+        a = TAU * (k + .5) / 4
+        rim.append(np.array([waist * math.sin(a), 0, waist * math.cos(a)]))
+    for sgn in (-1, 1):
+        apex = at + (0, sgn * depth, 0)
+        for k in range(8):
+            a, b = at + rim[k], at + rim[(k + 1) % 8]
+            P.face([a, b, apex], col, mat, [1.0, .75, 1.1] if k % 2 == 0 else [.75, 1.0, 1.1], ref=at + (0, -sgn * .3, 0), smooth=False)
+
+
+def star_ring(P, low):
+    """The golden ring with a four-pointed star in it and a small star on each side, facing -Y; centre at the origin."""
+    k, s = (32, 6) if low else (64, 10)
+    def at(i, j):
+        a, b = TAU * i / k, TAU * j / s
+        rr = RING_R + RING_T * math.cos(b)
+        return np.array([rr * math.sin(a), RING_T * math.sin(b), rr * math.cos(a)])
+    for i in range(k):
+        for j in range(s):
+            q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]
+            ctr = np.array([RING_R * math.sin(TAU * (i + .5) / k), 0, RING_R * math.cos(TAU * (i + .5) / k)])
+            lit = .8 + .25 * math.cos(TAU * (j + .5) / s - 1.2)
+            P.face(q, "brass", "XmasGlow", lit, ref=ctr)
+    four_star(P, (0, 0, .02), .34, .24, .07, low)
+    for sgn in (-1, 1):
+        four_star(P, (sgn * RING_R, 0, 0), .15, .1, .05, low)
 
 
 def fir(low):
     materials(needles=True)
     rng = np.random.default_rng(1224)
-    g = Geo()   # needles and trunk
-    d = Geo()   # ornaments
+    g = Geo()   # needles, snow, ribbon, trunk, barrel
+    d = Geo()   # balls, lights, star, gifts
     P = Place(d)
-    # trunk
-    tube(Place(g), [(0, 0, 0), (0, 0, 1.2), (0, 0, 4), (0, 0, TIP_Z)], [.2, .17, .11, .03], 6 if low else 8, "bark")
-    lathe(Place(g), [(0, 0), (.32, 0), (.2, .12), (0, .12)], 6 if low else 8, "bark", shade=[.5, .5, .7, .7])
+    tube(Place(g), [(0, 0, BARREL_H - .1), (0, 0, 2.0), (0, 0, 4.5), (0, 0, TIP_Z - .2)], [.16, .13, .09, .03], 6 if low else 8, "bark")
+    barrel(Place(g), low)
+    lights, balls = [], []
     for z, R, droop, ph in tiers(low):
-        skirt(g, z, R, droop, ph, low, rng)
-        if not low:
-            skirt(g, z - droop * .35, R * .72, droop * .7, ph + .5, low, rng, rows=3, snow=False)
-    # crown: a small cone of needles under the star
-    lathe(Place(g), [(0, TIP_Z - .7), (.24, TIP_Z - .62), (.11, TIP_Z - .25), (.05, TIP_Z), (0, TIP_Z + .02)], 6 if low else 10, "fir",
-          "XmasNeedles", [.6, .7, .9, 1, 1])
-    # garland: red and white rope spiralling down 3.5 turns
-    turns, n = 3.5, (130 if low else 240)
-    path = []
-    for i in range(n):
-        t = i / (n - 1)
-        z = 6.75 - t * (6.75 - 1.15)
-        a = .6 + TAU * turns * t
-        r = envelope(z, low) * 1.0 + .12
-        path.append(np.array([r * math.cos(a), r * math.sin(a), z]))
-    sides = 5 if low else 8
-    tube(P, path, .17, sides, "red", colfn=lambda k, i: "red" if ((k // 2 + i) // (sides // 2)) % 2 == 0 else "cream")
-    # ornaments, spread by the golden angle
-    kinds = ["bell", "lantern", "float", "bell", "shell", "bell", "conch", "lantern", "bell", "shell", "float", "conch"]
-    count = 60
-    lights = []
-    for k in range(count):
-        t = (k + .5) / count
-        z = 1.45 + t * (6.55 - 1.45)
-        a = 1.1 + k * 2.39996
-        kind = kinds[k % len(kinds)]
-        r = envelope(z, low) * .93
-        at = np.array([r * math.cos(a), r * math.sin(a), z])
-        Pk = Place(d, rz(a + math.pi / 2), at, 2.0 + .3 * (z < 3.5))
-        c = ORNAMENT[kind](Pk, low)
-        if kind == "lantern":
-            lights.append(gl(Pk.p(c)))
-    # the compass star and its brass neck
-    lathe(P, [(0, TIP_Z - .12), (.07, TIP_Z - .12), (.09, TIP_Z), (.05, TIP_Z + .1), (.07, STAR_Z - .45), (0, STAR_Z - .42)],
-          6 if low else 10, "brass", "XmasBrass", [.6, .8, 1, .8, 1, 1])
-    compass_star(Place(d, None, (0, 0, STAR_Z)), low)
-    # gifts and net bundles at the foot, leaving the west hook side open
-    for at, size, turn in (((.3, -2.75, 0), (.95, .75, .7), .15), ((-.75, -2.85, 0), (.55, .5, .45), -.3), ((1.5, -2.45, 0), (.6, .55, .45), .5),
-                           ((2.7, .3, 0), (.65, .6, .5), 1.2), ((.4, 2.7, 0), (.7, .6, .5), .1)):
-        crate(P, at, size, turn, low)
-    for at, r in (((-1.75, -2.3, 0), .4), ((1.0, -3.3, 0), .3), ((-.8, 2.65, 0), .36)):
-        bundle(P, at, r, low)
-    # hook point: tip of the second-lowest tier on the west side (-X)
-    z, R, droop, _ = tiers(low)[1]
-    hr, hz = tier_point(z, R, droop, .85, 1.0)
-    hook = np.array([-hr, 0, hz - .1])
+        tier(g, z, R, droop, ph, low, rng, lights, balls, fringe=not low or R > 1.2)
+    # the top: a narrow cone of needles and a cap of snow under the star's neck
+    lathe(Place(g), [(0, TIP_Z - .75), (.32, TIP_Z - .62), (.16, TIP_Z - .3), (.06, TIP_Z - .05), (0, TIP_Z)], 6 if low else 12, "fir",
+          "XmasNeedles", [.5, .7, .9, 1, 1])
+    lathe(Place(g), [(0, TIP_Z - .62), (.3, TIP_Z - .66), (.33, TIP_Z - .6), (.27, TIP_Z - .54), (.12, TIP_Z - .5), (0, TIP_Z - .47)],
+          6 if low else 12, "snow", "XmasPaint", [.6, .7, 1, 1, 1, 1])
+    # baubles: four colours, two sizes, spread evenly over the tiers
+    colours = ["gold", "red", "cream", "ball_green"]
+    for k, (a, r, z) in enumerate(balls):
+        big = k % 3 != 2
+        rad = (.14 if big else .095) * (1.0 if z < 4.5 else .85)
+        ball(P, (r * math.cos(a), r * math.sin(a), z), rad, colours[(k * 3 + k // 4) % 4], low, rng)
+    tip_lights = list(lights)
+    print("XMAS parts", len(balls), "balls", len(lights), "lights", d.triangles(), "decor so far")
+    for p in lights:
+        light_bead(P, p, low)
+    ribbon(g, P, low, [])
+    # the star and its neck
+    lathe(P, [(0, TIP_Z - .12), (.08, TIP_Z - .12), (.1, TIP_Z), (.06, TIP_Z + .04), (.045, STAR_Z - RING_R - .02), (0, STAR_Z - RING_R)],
+          6 if low else 12, "brass", "XmasBrass", [.6, .85, 1, .8, 1, 1])
+    star_ring(Place(d, None, (0, 0, STAR_Z)), low)
+    # three gifts at the front right foot of the barrel
+    for at, size, turn, col in (((1.15, -.95, 0), (.55, .5, .6), .35, "kraft"), ((1.6, -.45, 0), (.45, .42, .4), .9, "cream"),
+                                ((.7, -1.4, 0), (.4, .38, .34), -.2, "cream")):
+        gift_box(P, at, size, turn, col, low)
+    # the halo sprites sit on a dozen of the tip lights, spread round and up the tree
+    pick = sorted(tip_lights, key=lambda p: p[2])
+    spots = [gl(pick[int(i * (len(pick) - 1) / 11)]) for i in range(12)]
     tag = "_Low" if low else ""
     root = bpy.data.objects.new("XmasFir" + tag, None)
     bpy.context.scene.collection.objects.link(root)
-    a, b = mesh(g, "Fir_Needles" + tag), mesh(d, "Fir_Decor" + tag)
+    a, b = mesh(g, "Fir_Needles" + tag, 75), mesh(d, "Fir_Decor" + tag)
     a.parent = b.parent = root
+    hook = HOOK[low]
     hk = bpy.data.objects.new("Hook_West" + tag, None)
     bpy.context.scene.collection.objects.link(hk)
-    hk.location = hook
+    hk.location = (hook[0], -hook[2], hook[1])
     hk.parent = root
     root["xmas_fir"] = {
-        "name": "港灣冷杉", "lod": "far" if low else "near", "height": round(STAR_Z + .49, 2), "radius": BASE_R,
-        "hook": gl(hook), "lights": lights, "star": gl((0, 0, STAR_Z)),
+        "name": "港灣冷杉", "lod": "far" if low else "near", "height": round(STAR_Z + RING_R + RING_T + .01, 2), "radius": BASE_R,
+        "hook": hook, "lights": spots, "star": gl((0, 0, STAR_Z)),
         "note": "Origin: middle of the foot, +Y up, west = -X. hook: glTF point on the low west branch (also the empty Hook_West). "
-                "lights: glTF centres of the storm-lantern glass. The glass, ornaments and rope share materials.",
+                "lights: glTF points of a dozen tip lights for the halo sprites. Paint, needles and brass share one palette; "
+                "the baubles are XmasGlass, the lights and the star ring XmasGlow.",
     }
-    return export("xmas_fir_low" if low else "xmas_fir", g.triangles() + d.triangles(), 18000 if low else 38000)
+    return export("xmas_fir_low" if low else "xmas_fir", g.triangles() + d.triangles(), 9204 if low else 31088)
 
 
 def quantize(path):
