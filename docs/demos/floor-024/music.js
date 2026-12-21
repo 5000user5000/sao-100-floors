@@ -2,12 +2,14 @@
 // No DOM and no Three.js here.
 import { createScore, lengthOf } from './score.js';
 
-export const calm = 5, linger = 3; // seconds a fight and the town hold on after the last cause
+// Seconds: a fight must hold `onset` before its music comes (walking past a sleeping crab is no fight), then the music holds `calm`
+// after the last foe; the town holds `linger`.
+export const onset = .5, calm = 4, linger = 3;
 export const scoreNames = ['town-day','town-night','harbor','field-explore','field-combat','duel','boss-phase-1','boss-phase-2','victory','defeat','rain','winter-night'];
 const harbor = new Set(['dawn-harbor','pontoon-market','duel-island']);
 const town = new Set(['panareze']);
 // Seconds of crossfade when this track arrives (music/README.md「轉場建議」).
-const fades = {duel:1,'field-combat':.6,'boss-phase-1':.8,'boss-phase-2':.4,victory:.3,defeat:.4,harbor:2,'field-explore':2.4,'town-day':2,'town-night':3};
+const fades = {duel:1,'field-combat':.5,'boss-phase-1':.8,'boss-phase-2':.4,victory:.3,defeat:.4,harbor:2,'field-explore':2.4,'town-day':2,'town-night':3};
 const rainIn = 3, rainOut = 4;
 
 export async function loadScores(base = new URL('./music/',import.meta.url), fetcher = fetch) {
@@ -21,13 +23,14 @@ export async function loadScores(base = new URL('./music/',import.meta.url), fet
 // The kind of music for now. `boss` is 1 or 2 while the guardian fights, `duel` while Yue does. Stepping out of reach for a moment,
 // or crossing a kerb, must not restart a track.
 export function createChoice() {
-  let now = 'field', fought = Infinity, left = Infinity;
+  let now = 'field', fought = Infinity, left = Infinity, held = 0;
   return ({fighting,inTown,zone = null,boss = 0,duel = false}, dt) => {
     fought = fighting ? 0 : fought+dt;
+    held = fighting ? held+dt : 0;
     left = inTown || town.has(zone) ? 0 : left+dt;
     if (boss) now = 'boss'+boss;
     else if (duel) now = 'duel';
-    else if (fighting || now === 'fight' && fought < calm) now = 'fight';
+    else if (fighting && (held >= onset || now === 'fight') || now === 'fight' && fought < calm) now = 'fight';
     else if (town.has(zone) || inTown || now === 'town' && left < linger) now = 'town';
     else now = harbor.has(zone) ? 'harbor' : 'field';
     return now;
