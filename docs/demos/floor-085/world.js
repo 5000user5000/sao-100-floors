@@ -141,23 +141,25 @@ const rays = buildGodRays(scene);
 for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh) { o.castShadow = !lowSpec && !/Door|Side|Window|Sign/.test(o.name); o.receiveShadow = true; } });
 // 村舍合併（桌機；手機保留逐棟距離剔除以壓三角面）：同材質的房舍零件烘進世界座標合成一個網格（12 棟房原本各自數個繪製呼叫）
 {
-  const town = lowSpec ? [] : blds.placed.filter((b) => /^(house-a|house-b|ab|shop|inn|stele|gate)$/.test(b.kind)), by = new Map();
+  const town = lowSpec ? [] : blds.placed.filter((b) => /^(house-a|house-b|ab|shop|inn|stele|gate|bridge)$/.test(b.kind)), by = new Map(); // R28：流水迴廊拱橋 11 節也一起合併（同材質零件），壓繪製次數
   scene.updateMatrixWorld(true);
-  for (const b of town) b.g.traverse((o) => {
+  for (const b of town) b.g.traverse((o) => { const grp = b.kind === 'bridge' ? 'bridge' : 'town'; // 橋另成一組，包圍球不跨到主城
     if (!o.isMesh || !o.visible || Array.isArray(o.material) || o.isSkinnedMesh || /Portal|Crystal/.test(o.name) || o.material.transparent) return;
     const names = Object.keys(o.geometry.attributes).filter((k) => !['position', 'normal', 'uv'].includes(k));
     if (names.length || o.morphTargetInfluences) return;
-    const k = o.material.uuid + (o.castShadow ? 's' : '');
-    if (!by.has(k)) by.set(k, { mat: o.material, cast: o.castShadow, gs: [], src: [] });
+    const k = grp + o.material.uuid + (o.castShadow ? 's' : '');
+    if (!by.has(k)) by.set(k, { mat: o.material, cast: o.castShadow, gs: [], src: [], grp });
     const e = by.get(k); e.gs.push(o.geometry.clone().applyMatrix4(o.matrixWorld)); e.src.push(o);
   });
   for (const e of by.values()) {
     if (e.src.length < 2) continue;
     for (const o of e.src) o.visible = false, o.userData.merged = true;
-    const m = new T.Mesh(mergeGeos(e.gs), e.mat); m.castShadow = e.cast; m.receiveShadow = true; m.name = 'town-merged'; m.matrixAutoUpdate = false; scene.add(m);
+    const m = new T.Mesh(mergeGeos(e.gs), e.mat); m.castShadow = e.cast; m.receiveShadow = true; m.name = e.grp === 'bridge' ? 'bridge-merged' : 'town-merged'; m.matrixAutoUpdate = false; scene.add(m);
   }
   for (const b of town) b.merged = true;
 }
+const bridgeMerged = []; scene.traverse((o) => { if (o.name === 'bridge-merged') bridgeMerged.push(o); });
+const bridgeC = (() => { const bs = blds.placed.filter((b) => b.kind === 'bridge'); return bs.length ? { x: bs.reduce((a, b) => a + b.x, 0) / bs.length, y: bs.reduce((a, b) => a + b.y, 0) / bs.length } : { x: 0, y: 0 }; })();
 // 目標卡 hall R4：台座光池、水晶燈落地光（加色，一個網格）、外圈柱後霧、boss 冷色邊光
 // 目標卡 lake-night R4：岸邊低而寬的加色霧帶（夜晚才開），同時提亮岸線
 const shoreMist = (() => {
@@ -526,7 +528,7 @@ function frame() {
       const bodies = [];
       for (const f of foes.list) {
         if (!f.g.visible || Math.hypot(f.x - state.x, f.y - state.y) > L + 4) continue;
-        const h = heightAt(f.x, f.y), CAP = { treefolk: [1.1, 3.4], crab: [1.0, 2.0], mushroom: [0.8, 1.4] }, [r, top] = CAP[f.kind] || CAP.mushroom;
+        const h = heightAt(f.x, f.y), CAP = { treefolk: [1.1, 3.4], crab: [1.0, 2.0], freshcrab: [1.0, 2.0], mushroom: [0.8, 1.4] }, [r, top] = CAP[f.kind] || CAP.mushroom;
         bodies.push({ capsules: [{ a: { x: f.x, y: h + r * 0.5, z: -f.y }, b: { x: f.x, y: h + top, z: -f.y }, radius: r }] });
       }
       if (boss.g.visible && !boss.g.userData.gone && Math.hypot(boss.x - state.x, boss.y - state.y) < L + 10) bodies.push({ capsules: [{ a: { x: boss.x, y: boss.g.position.y + 2, z: -boss.y }, b: { x: boss.x, y: boss.g.position.y + 8, z: -boss.y }, radius: 3.4 }] });
@@ -549,6 +551,7 @@ function frame() {
   flies.visible = state.night && Math.hypot(state.x - NODES[4].x, state.y - NODES[4].y) < 220; flies.material.userData.t.value = t; flowers.reflect.material.userData.t.value = t;
   // 森林分塊與石窟細網格距離剔除
   { const pc = terrain.children[0]; pc.geometry.boundingSphere || pc.geometry.computeBoundingSphere(); const bs = pc.geometry.boundingSphere; pc.visible = bs.center.distanceTo(camera.position) - bs.radius < scene.fog.far; }
+  if (bridgeMerged.length) { const on = Math.hypot(bridgeC.x - camera.position.x, -bridgeC.y - camera.position.z) < scene.fog.far + 60; for (const m of bridgeMerged) m.visible = on; } // R28：合併後的拱橋照舊依距離隱藏
   for (const b of blds.placed) if (!b.merged) b.g.visible = Math.hypot(b.x - camera.position.x, -b.y - camera.position.z) < (lowSpec && b.kind === 'bridge' ? 44 : scene.fog.far + 15); // budget-by-scene：手機流水迴廊只畫近處幾節拱橋
   trees.update(camera, scene.fog.far);
   // 霧團逐一繪製（每團一次呼叫）：只畫 180 公尺內，城鎮街景不再算到霧林道的 40 多團
