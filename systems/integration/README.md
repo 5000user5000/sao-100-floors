@@ -52,6 +52,7 @@ status: integration_guide
 |S30|角色眨眼、受擊與微笑表情|可用|docs/shared/avatar/README.md docs/shared/avatar/expression.js#createExpression,paintExpression,findFaces,EXPRESSION_NAMES,EXPRESSION_TIMING|
 |S31|租攤位、寄售物品、NPC 店員代售與櫃台保管箱|可用|docs/shared/stall/README.md docs/shared/stall/stall.js#createStall,STALL_VERSION|
 |S32|命中頓幀、相機震動、FOV 收縮與手機震動|可用|docs/shared/feel/README.md docs/shared/feel/feel.js#createFeel,hitStop,createShake,createBuzz,createPunch,browserVibrate,EVENTS,STOPS,PULSES|
+|S34|角色動漫描邊（骨架角色可用、遠距變細、手機降級）|可用|docs/shared/outline/README.md docs/shared/outline/outline.js#createOutline docs/shared/outline/outline-core.js#DEFAULTS,LEVELS,levelConfig,widthAt,approach,pickMeshes|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -273,6 +274,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S32　打擊手感
 
 適用：樓層有近戰或受擊，要頓幀、相機震動或手機震動。來源：第 24 層戰鬥。先讀 `docs/shared/feel/README.md`。`createFeel({vibrate,now,reducedMotion,events})` 不含 DOM 與 three.js，`vibrate` 用 `browserVibrate()`。命中呼叫 `landed({heavy,crit,last,burst})`，受擊等用 `emit(事件名)`，頓幀幀數用 `hitStop`。每幀 `step(dt,hold)` 回傳位移、滾轉與 FOV 減量，由樓層套到相機。設定用 `setOptions({motion,buzz})`，系統減少動態用 `setReducedMotion`。強度表可整組由樓層傳入。驗落空不頓幀、連續輕擊不連震、特寫時相機靜止、減少動態時不晃，執行 `node --test docs/shared/feel/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S34　角色描邊
+
+適用：樓層要讓角色、NPC 或怪物有動漫風的外框線，或要標示任務目標物。先讀 `docs/shared/outline/README.md`。three.js 由樓層傳入，`createOutline(THREE,{level})` 建立，`add(id,root,{color,width})` 註冊角色，每幀 `update(dt,camera,寬,高)`。線寬以螢幕像素計，遠了變細、超過距離不畫。每個描邊網格多一次繪製，手機用 `phone`，關閉用 `off`。驗骨架動作時線跟著動、遠近線寬變化、`off` 不增加繪製次數，執行 `node --test docs/shared/outline/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 
