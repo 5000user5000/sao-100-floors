@@ -28,6 +28,8 @@ import { buildLower89StarlightAbyss } from './world/lower-89-abyss.js';
 import { buildOutskirtsAndBoss } from './world/outskirts-and-boss.js';
 import { createPlayerAndCameraController } from './gameplay/player-controller.js';
 import { createFloor090Hud } from './ui/hud.js';
+import { createTownAmbientLife } from './gameplay/town-ambient-life.js';
+import { createFloor090LandmarkInspector } from './gameplay/landmark-inspect.js';
 
 async function initFloor090World() {
   // 載入可選純資料微調檔 config/scene-overrides.json（零編輯器耦合，缺檔或空檔時直接略過）
@@ -328,6 +330,10 @@ async function initFloor090World() {
   useCinemaPipeline = Boolean(cinemaPipeline) && hud.prefs.quality !== 'smooth';
   atmosphere.setTimePhase(atmosphere.getCurrentPhase().id, cinemaPipeline);
 
+  // Phase 2.1：零二進位增量活城巡邏住民（按 P 開關）與 20 處五模式去公式化現場檢視（行近按 E）
+  const ambientLife = createTownAmbientLife(worldRoot, collisionWorld, { defaultEnabled: true, bindHotkeyP: true });
+  const landmarkInspector = createFloor090LandmarkInspector();
+
   window.addEventListener(
     'resize',
     () => {
@@ -390,7 +396,7 @@ async function initFloor090World() {
     });
   }
 
-  window.__f090Debug = { scene, renderer, camera, cinemaPipeline, collisionWorld, controller, winterAudio, bvhStats, bvhFullReady, bvhTriangles: bvhStats.triangleCount };
+  window.__f090Debug = { scene, renderer, camera, cinemaPipeline, collisionWorld, controller, winterAudio, ambientLife, landmarkInspector, bvhStats, bvhFullReady, bvhTriangles: bvhStats.triangleCount };
 
   if (urlParams.get('profile') === '1') {
     setTimeout(() => {
@@ -571,6 +577,8 @@ async function initFloor090World() {
     elapsed += dt;
 
     const playerState = controller.update(dt, elapsed);
+    ambientLife.update(dt, elapsed, camera.position);
+    landmarkInspector.update(playerState);
     const clockState = megaclock.update(elapsed, () => winterAudio.triggerPendulumBeat());
     southOverlook.update(elapsed);
     outskirts.update(elapsed);

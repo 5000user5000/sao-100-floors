@@ -133,6 +133,15 @@
   - **動作防誤判（`3C`）**：裝備摩擦／跳躍／落地壓至 `30%` 音量，嚴格綁定 `Space` 起跳意圖與陡降坡比門檻防斜坡誤播，移除 `ui_hover` 並為 `sys_teleport` 補 `0.65s` 防重入鎖。
   - **環境床退居 BGM 背後（`4C`）**：四時段風場、極光底吟、巨輪轉動（限 `Y ≥ 23m` 或 `Z ≤ 310m`）與 `38Hz` 巨擺音整體乘 `0.40x`（壓低 `60%`），讓位給 3 首 D 小調城鎮組曲。
 
+### 2026-12-21（v5.8 預備模組與 Boss Gate 1 封板）｜活城環境漫步、去公式化五類現場互動與《凜冬時獄王》雙路線拆件藍圖
+- **城鎮環境路人與巡邏守衛自動漫步模組（`gameplay/town-ambient-life.js`，`0 KB` 新增模型體積）**：
+  - 100% 複用主倉 `docs/shared/models/npcs/` 6 款現成衛兵、前衛騎士、鐵匠、斥候與商販 `.glb` 及 `rig-loader.js` 自動綁骨器，按 `config/world-data.js` 真實座標鋪設 7 條廣場與主街巡行路線。
+  - 每幀經 `collisionWorld.sampleFloorY` 貼合斜坡與階梯（防浮空／陷雪），內建 `165m` 視距剔除（`0` 新增 `PointLight`），支援 `[P]` 熱鍵一鍵開關（持久化於 `localStorage` `f090.ambient.life.v1`）與完整 `dispose()` 卸載接口。
+- **地標互動銘牌「去公式化」五分類重構（`gameplay/landmark-inspect.js`，複用 `S14` `docs/shared/interact/target.js`）**：
+  - 淘汰早期千篇一律的「五感描寫＋木牌引號金句」導覽公式，將全城 15 座地標與城外 5 處奇觀拆分為五種截然不同的敘事型態：**（A）真實碑刻與留信**（全城僅託付迴廊、觀景台青銅牌、招募公告牆、北門警告牌 4 處保留引號原句）、**（B）純動態無聲瞬間留白**（鑄鐘坊等待第 12 秒共振落錘、浴場門外冰爪靴、壯行酒空碗、劍前孤營無折返靴印）、**（C）攻略組硬核冷數據／貨單／沙盤標記**（鐘樓 `68.2 kPa` 儀表、倉棧火印貨單、總部紅蠟黑旗）、**（D）高寒生活煙火切片**（麵包塞護甲取暖、結冰斜石板試鞋齒）與**（E）巨構物理聲景**。
+- **守層 Boss《凜冬時獄王・克羅諾斯巨像》`/blender-hard-surface-glb` v2.0 Gate 1 三件式雙路線藍圖定案**：
+  - 跳出舊文字草稿限制，鎖定第 90 層核心視覺支柱（**齒輪 × 冬日 × 威猛 × 時間**），產出標準無鏡像空手 A-pose 正／右／背三視圖與獨立硬表面雙層背齒輪＋刻度鐘擺巨斧白底正交藍圖，並輸出 `specs/f090_boss_kronos_character_spec.json`、`specs/f090_boss_back_gear_halo_parts.json` 與 `specs/f090_boss_pendulum_greataxe_parts.json`。
+
 ---
 
 ## 三、核心架構決策（ADR）
@@ -143,6 +152,10 @@
 - **ADR-04｜動態真物理 `PointLight` 池（上限 12 盞）＋ Shader 近似 PBR 遠景高光**：以動態吸附池避免 `NUM_POINT_LIGHTS` 暴增拖垮 FPS，並搭配 `uTownAoMap.g` 與法線點積高光維持遠景一致質感。
 - **ADR-05｜主倉共用包零複製與 Floor 090 獨立音場庫**：46 件冬日道具路由至 `docs/shared/winter-christmas-pack/`；音效自 `v5.7` 起改由 Floor 090 專屬 `audio/sfx/`（`224` 檔、`10.59 MB`、`manifest.json`）與 `engine/winter-audio.js` 本地載入，零觸碰 `docs/demos/floor-001/`。
 - **ADR-06｜3D 立體花窗＋遠景 `_lod.glb` 色溫統一管線**：已升級 3D 花窗之主建築排除於貼圖像素自發光遮罩 `autoWindowEmissive` 外；遠景 `_lod.glb` 則統一改寫為深紅琥珀至火焰橙漸層，消除貼圖雜訊與遠近色溫斷層。
+
+- **ADR-07｜守層 Boss《凜冬時獄王》Route B ＋ Route A 三件式拆件防融化與實機雙齒輪反轉架構**：
+  - **問題根因**：若將背負雙層鏤空大齒輪與長柄巨斧直接畫入 Tripo v3 角色三視圖，（1）多視角 SDF 重建會將鏤空輪輻與齒槽融化黏死於背部毛皮披肩與頭盔後腦；（2）蒙皮自動權重會令金屬背齒輪隨肩臂揮動產生橡膠拉伸變形，且長柄武器極易彎曲。
+  - **工程解法**：嚴格依 `/blender-hard-surface-glb` v2.0 拆為三顆獨立 `.glb`：① 本體 `f090_boss_kronos_body.glb`（**Route B**，空手 `45°` A-pose、白毛披肩收束於肩胛上方留出腋下淨空與背部六角插槽、`EMIT` 烘焙、零跨部件權重平滑、`≤ 4` 骨骼權重／頂點）；② 背負雙層星晷齒輪 `f090_boss_back_gear_halo.glb`（**Route A** 純 Python `bpy`/`bmesh` 數學建模，剛性掛載於 `mixamorig:Spine2` 的 `socket_back_halo`，內含獨立子節點 `GearRing_Outer` 與 `GearRing_Inner` 供 Three.js 每幀正反向獨立旋轉與發條倒轉蓄力演出，零蒙皮變形）；③ 刻度鐘擺巨斧 `f090_boss_pendulum_greataxe.glb`（**Route A** 純 Python 直軸建模，剛性掛載於 `mixamorig:RightHand` 的 `socket_hand_R`）。
 
 ---
 
@@ -164,9 +177,9 @@
 ### 三首同調無縫組曲規格（`audio/bgm/`）
 | 檔名 | 曲名 | 調性與接點設計 | 轉檔體積 |
 | --- | --- | --- | --- |
-| `hearthside_vigil.ogg` | Hearthside Vigil | D 小調，首尾去打擊樂收束於環境長音 Pad 與自然消散吉他和弦 | `2.15 MB` |
-| `before_the_first_snow.ogg` | Before the First Snow | 同上（D 小調無縫互接規格） | `2.14 MB` |
-| `before_the_deep_snow.ogg` | Before the Deep Snow | 同上（D 小調無縫互接規格） | `2.23 MB` |
+| `hearthside_vigil.ogg` | Hearthside Vigil | D 小調，首尾去打擊樂收束於環境長音 Pad 與自然消散吉他和弦 | `1.88 MB`（PR #701 合規壓縮） |
+| `before_the_first_snow.ogg` | Before the First Snow | 同上（D 小調無縫互接規格） | `1.87 MB`（PR #701 合規壓縮） |
+| `before_the_deep_snow.ogg` | Before the Deep Snow | 同上（D 小調無縫互接規格） | `1.88 MB`（PR #701 合規壓縮） |
 
 實機端 `engine/bgm-player.js` 採雙 `HTMLAudioElement` 交替串流播放、Fisher–Yates 洗牌防連播與 **2.5 秒等功率（`sin / cos`）首尾 Crossfade**，預設混音基準增益 `0.34`，並連動 SAO 系統選單音量條與 `visibilitychange` 背景暫停。
 
