@@ -16,15 +16,23 @@ const FOG_COLOR = 0xd3d8d3;
 
 function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
-function numberSprite(n) {
+// 燈籠編號：刻在燈籠頂上一方小石印（實體網格，正常深度測試；巨龜擋在前面時會被擋住）。
+// 四個側面都陰刻同一個數字並填墨，平台與觀測亭兩個角度都讀得到。
+function numberBlock(n) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
   const g = cv.getContext('2d');
-  g.fillStyle = 'rgba(28,32,34,0.82)'; g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = '#8fb3ac'; g.lineWidth = 6; g.stroke();
-  g.fillStyle = '#e6e2d6'; g.font = 'bold 80px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 64, 70);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false }));
-  s.scale.set(1.5, 1.5, 1); return s;
+  g.fillStyle = '#b9b4a6'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 900; i++) { const v = 150 + Math.random() * 60; g.fillStyle = `rgba(${v},${v - 4},${v - 14},0.35)`; g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
+  g.strokeStyle = 'rgba(60,58,52,0.55)'; g.lineWidth = 5; g.strokeRect(7, 7, 114, 114);
+  g.font = 'bold 92px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(236,232,220,0.85)'; g.fillText(String(n), 66, 72);          // 陰刻下緣受光的亮邊
+  g.fillStyle = '#23272a'; g.fillText(String(n), 64, 69);                          // 填墨
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0 });
+  const plain = new THREE.MeshStandardMaterial({ color: 0xb9b4a6, roughness: 0.92, metalness: 0 });   // 頂、底面不刻字（避免 6／9 倒看混淆）
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), [mat, mat, plain, plain, mat, mat]);
+  m.castShadow = true; m.receiveShadow = true; m.name = `lantern-number-${n}`;
+  return m;
 }
 
 // 天穹：濕潤春日的淡天色（天頂淡青灰、地平線霧白、太陽方向一團暖光），對應馬遠、夏圭畫中的留白天空
@@ -369,13 +377,13 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
     });
   }
 
-  // ---------- 六座石燈籠（寫實 GLB，放大 1.6 倍以便辨識；編號貼在上方） ----------
+  // ---------- 六座石燈籠（寫實 GLB，放大 1.6 倍以便辨識；編號石印刻在燈籠頂上） ----------
   const lanterns = [];
   for (let i = 0; i < 6; i++) {
     const p = lanternPos(i), d = lanternDir(i), [ex, ez, nx, nz] = LANTERN_EDGE[i], n = new THREE.Vector3(nx, 0, nz);
     const g = new THREE.Group(); g.position.copy(p); g.rotation.y = Math.atan2(-nx, -nz); // 燈籠正面朝池
     const m = shadowed(G.lantern_song.scene.clone(true)); m.scale.setScalar(1.6); g.add(m);
-    const sp = numberSprite(i + 1); sp.position.y = 3.6; g.add(sp);
+    const sp = numberBlock(i + 1); sp.position.y = new THREE.Box3().setFromObject(m).max.y + 0.26; g.add(sp);
     const ringMat = new THREE.MeshBasicMaterial({ color: 0x8fb3ac, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.1, 40), ringMat); ring.rotation.x = -Math.PI / 2;
     ring.position.copy(p).addScaledVector(n, -1.2).setY(0.18); root.add(ring);
