@@ -327,7 +327,7 @@ export function buildTribula(THREE, scene, { eco = false, mainHeightAt = null } 
 
   // ── 村口警告牌＋傳聞佈告欄＋井＋燈籠（夜間氛圍：暖光點綴、不加真光源）──
   {
-    const posts = [], boards = [], lamps = [];
+    const posts = [], boards = [], lamps = [], lampPosts = []; // 燈籠柱先收集、迴圈後一次合批
     const sign = (x, z, ry, w = 2.2) => {
       const y = groundY(x, z);
       posts.push({ p: [x - Math.cos(ry) * w * .38, y + 1.15, z + Math.sin(ry) * w * .38], s: [1, 1, 1] });
@@ -351,11 +351,11 @@ export function buildTribula(THREE, scene, { eco = false, mainHeightAt = null } 
     const lampPts = [[-91, -96.2], [-99, -97.8], [-106, -98.6], [-113, -101.4], [-95, -110], [-119, -96], [-104, -85.5]];
     for (const [x, z] of lampPts) {
       const y = groundY(x, z);
-      posts.length = 0;
+      lampPosts.push({ p: [x, y + 1.15, z] });
       lamps.push({ p: [x, y + 2.35, z] });
-      im(new THREE.CylinderGeometry(.07, .09, 2.3, 6), paper(THREE, 0x4a3b2c), [{ p: [x, y + 1.15, z] }]);
+      // 柱身不在迴圈內建 mesh，迴圈後與燈球各一次 im 合批（視覺同原逐根）
     }
-    im(new THREE.SphereGeometry(.3, 9, 7),
+    im(new THREE.CylinderGeometry(.07, .09, 2.3, 6), paper(THREE, 0x4a3b2c), lampPosts); im(new THREE.SphereGeometry(.3, 9, 7),
       new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc46b, emissiveIntensity: 1.5 }), lamps, { shadow: false });
   }
 
