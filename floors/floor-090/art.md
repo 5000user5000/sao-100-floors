@@ -49,7 +49,7 @@ human_curator: "@tommykm"
 
 ### 雙路線角色與硬表面掛載紅線（`/blender-hard-surface-glb` v2.0）
 - **有機軀體走 Route B（Tripo v3 無鏡像空手 `45°` A-pose ＋ Headless Blender Kensei 15 步）**：強制 `EMIT` 烘焙（防金屬變黑）、顏色＋3D 空間雙重語義拆件、零跨部件權重平滑（防大衣／披肩爆刺）、每頂點 `≤ 4` 骨骼權重，長大衣配 `cloth_coat_front / cloth_coat_back` 專屬下擺骨。
-- **幾何齒輪、武器與提燈走 Route A（100% 純 Python `bpy/bmesh` 剛性插槽掛載）**：如守層 Boss **《凜冬時獄王・克羅諾斯巨像》** 背負之 `Ø3.40 m` 正反雙層星晷大齒輪（掛載於 `mixamorig:Spine2`）與 `4.35 m` 刻度鐘擺巨斧（掛載於 `mixamorig:RightHand`）、菁英怪 **《霜齒發條試劍衛》** 之 `2.25 m` 雙齒音叉重斬戟，以及層主 **`TOMMYKM`** 之防風六角煤油提燈與 `T·KM` 青銅校準錘，徹底杜絕 AI 網格融化黏連與蒙皮橡膠變形。
+- **幾何齒輪、武器與提燈走 Route A（100% 純 Python `bpy/bmesh` 剛性插槽掛載）**：如守層 Boss **《凜冬時獄王・克羅諾斯巨像》** 背負之 `Ø3.40 m` 正反雙層星晷大齒輪（掛載於 `mixamorig:Spine2`）與 `4.35 m` 刻度鐘擺巨斧（掛載於 `mixamorig:RightHand`）、菁英怪 **《斷鐘背縛巨怪・霜脊刑徒》** 之 背脊深插之 `Ø2.05 m` 斷裂冷白鋼大齒輪與雙鍛鐵巨釘，以及層主 **`TOMMYKM`** 之右腿冷白鋼助行支架與《半截白鋼斷劍改裝防風提燈手杖》，徹底杜絕 AI 網格融化黏連與蒙皮橡膠變形。
 
 ### 實機驗收與效能實測基準（`ADR-01..06` 已通過）
 - **資產與貼圖紅線**：`TOTAL_GLB = 178`、`DRACO_COUNT = 0`（嚴禁 Draco）、單檔 `.glb ≤ 2.90 MB`、零 4K 貼圖、WebP 單檔 `≤ 500 KB`；大型建築掛載 `≤ 24,000 tris` 純幾何 `*_col.glb`，並拆出鏡頭白名單 `cameraBvh` ＋ `< 1.35 m` `4×4 Bayer Dither` 防窄巷彈鏡。
