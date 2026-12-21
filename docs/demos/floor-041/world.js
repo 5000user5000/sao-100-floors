@@ -32,8 +32,11 @@ const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(63, 1, 0.065, 1200)
 const englishUI = new URLSearchParams(location.search).get('lang') === 'en'
-const preview = new URLSearchParams(location.search).get('p0') === '1'
-const afternoon = preview && new URLSearchParams(location.search).get('lighting') !== 'classic'
+// Keep the comparison controls opt-in while using the same rendering by default.
+const lightingParams = new URLSearchParams(location.search)
+const preview = lightingParams.get('p0') === '1'
+const enhanced = lightingParams.get('p0') !== '0'
+const afternoon = enhanced && lightingParams.get('lighting') !== 'classic'
 // Keep the quay bake's azimuth. Share the elevation across the sky and moving shadows.
 const daylight = afternoon
   ? { offset: new V(-29, 24, 28), sun: 0xffe3c3, direct: 3.85, sky: 0xb6cbe1, ground: 0xe1b995, fill: 0.84, fog: 0x899bad }
@@ -525,7 +528,7 @@ const paving = texture(1536, (c, n) => {
 })
 paving.repeat.set(10, 4)
 const ground = flat(paving, 0, 0, -6, 80, 32)
-if (preview) {
+if (enhanced) {
   const stoneMap = new T.TextureLoader().load('./assets/limestone.webp', () => {
     relief.needsUpdate = true
   })
@@ -1342,7 +1345,7 @@ foliage()
 stage('foliage')
 const sail = fleet({ T, scene, texture, twilight })
 // Grain and salt pitting, mapped in world space to preserve scale on instances
-const surfaces = preview ? surfaceAtlas() : null
+const surfaces = enhanced ? surfaceAtlas() : null
 const material = new T.MeshLambertMaterial({ side: T.DoubleSide })
 const smoothMaterial = material.clone()
 smoothMaterial.defines = {SMOOTH_FINISH: 1}
@@ -1403,7 +1406,7 @@ smoothMaterial.onBeforeCompile = material.onBeforeCompile = function (sh) {
 
  #include <opaque_fragment>`,
       )
-  if (preview) {
+  if (enhanced) {
     if (this !== smoothMaterial) surfaces.apply(sh, this.color)
     addDaylight(sh, true)
   }
@@ -1574,8 +1577,8 @@ const lightPools = texture(2048, (c, n) => {
   for (let x of hallBays) pool(x, 2.8, 3.2, 4, 0.61)
 })
 lightPools.colorSpace = T.NoColorSpace
-const quayGI = preview ? new T.TextureLoader().load('./assets/quay-gi.png') : null
-if (preview) {
+const quayGI = enhanced ? new T.TextureLoader().load('./assets/quay-gi.png') : null
+if (enhanced) {
   quayGI.flipY = false
   quayGI.generateMipmaps = false
   quayGI.minFilter = T.LinearFilter
@@ -1621,8 +1624,8 @@ for (let surface of [ground, disk]) {
     sh.uniforms.noiseW = { value: noiseField }
     sh.uniforms.dusk = twilight
     sh.uniforms.lit = { value: lightPools }
-    if (preview) addDaylight(sh, false)
-    if (preview && surface === ground) {
+    if (enhanced) addDaylight(sh, false)
+    if (enhanced && surface === ground) {
       sh.uniforms.roughStone = roughStone
       sh.fragmentShader = 'uniform float roughStone;\n' + sh.fragmentShader.replace(
         '#include <roughnessmap_fragment>',
@@ -1764,7 +1767,9 @@ const standardHint = () =>
     : 'WASD 移動　拖曳環視　Shift 快走<br>1–8 切換地點　F 飛行　V 取景　M 鳥瞰　L 黃昏　H 淨景'
 const galleryLink = $('header a + a')
 const gallery = new URL('./showcase.html', location.href)
-if (preview) gallery.searchParams.set('p0', '1')
+for (const key of ['p0', 'lighting']) {
+  if (lightingParams.has(key)) gallery.searchParams.set(key, lightingParams.get(key))
+}
 if (englishUI) {
   gallery.searchParams.set('lang', 'en')
   galleryLink.textContent = 'Asset gallery'
@@ -2408,7 +2413,7 @@ function districtShadows() {
   r.shadowMap.needsUpdate = true
 }
 const animateAir = buildAir({ T, scene, cam, renderer: r, twilight })
-const illustrate = coastLight(T, r, cam, twilight, preview, afternoon)
+const illustrate = coastLight(T, r, cam, twilight, enhanced, afternoon)
 warp(0)
 if (progressive) {
   for (const index of [4,7]) tabs[index].disabled = true

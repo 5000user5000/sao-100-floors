@@ -1,7 +1,7 @@
 // One geometry pass, a quarter-size light buffer and a depth-aware composite.
 // Work in linear light. Only the final canvas pass applies display encoding.
-export function coastLight(T, renderer, cam, twilight, preview = false, afternoon = false) {
-  const hdr = preview && renderer.extensions.has('EXT_color_buffer_float')
+export function coastLight(T, renderer, cam, twilight, enhanced = false, afternoon = false) {
+  const hdr = enhanced && renderer.extensions.has('EXT_color_buffer_float')
   const type = hdr ? T.HalfFloatType : T.UnsignedByteType
   const gl = renderer.getContext()
   const available = hdr ? gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)?.[0] ?? 0

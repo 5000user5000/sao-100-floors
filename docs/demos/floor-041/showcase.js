@@ -7,7 +7,7 @@ import { surfaceAtlas } from './assets/materials/surfaces.js'
 const $ = id => document.getElementById(id)
 const options = new URLSearchParams()
 for (const [key,value] of new URLSearchParams(location.search)) {
-  if (['cat','lang','p0'].includes(key)) options.set(key,value)
+  if (['cat','lang','p0','lighting'].includes(key)) options.set(key,value)
 }
 const coast = document.querySelector('header a')
 const coastURL = () => './' + (options.size ? '?' + options : '')
