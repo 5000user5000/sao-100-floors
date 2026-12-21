@@ -9,6 +9,7 @@ import {shadowBand} from '../world-engine.js';
 import {swingPhase, swingHits, SWING_TOTAL, SPIDER_R, DEATH_S} from './sword.js';
 import {buildPillars, makePillarMaterial, rng} from './pillars.js';
 import {buildRoadside} from './roadside.js';
+import {buildGroundwork} from './groundwork.js';
 
 const BEAM_DEPTH = 18, BRACE_DEPTH = 12, BRACE_WIDTH = 9;   // truss heights/widths the setting does not give
 const HUNTER_SCALE = 0.85;       // the spider that crawls in at you is a little smaller than the nest spiders (presentation)
@@ -120,6 +121,7 @@ export function makeValleyScene3D(){
     S.halo = halo;
     S.road = buildRoadside(ctx, halo);   // caravans, lamp stalls, posts, shrines, heaps, wrecks, mile stones, the Hollow's lights (scenes/roadside.js)
     S.stones = S.road.stones;
+    S.ground = buildGroundwork(ctx);   // scree, cairns and wind-blown cloth (scenes/groundwork.js)
     S.beadMat = new THREE.MeshBasicMaterial({color: 0xffffff});
     const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), S.beadMat, glow.length), m4 = new THREE.Matrix4(), col = new THREE.Color();
     const hp = new Float32Array(glow.length * 3), hc = new Float32Array(glow.length * 3);
@@ -280,7 +282,7 @@ export function makeValleyScene3D(){
     S.stoneLight.position.set(near.x, near.y, near.z); S.stoneLight.color.setHex(near.c);
     S.stoneLight.distance = vis * 0.6; S.stoneLight.intensity = (nd < vis * 2 ? 0.7 * reach : 0) * (1 - noon);
 
-    S.road.update(t, noon, x, z);
+    S.road.update(t, noon, x, z); S.ground.update(t, x, z);
 
     /* pillar shadow stretch, glare veil, under-beam gloom */
     S.bandMat.opacity = 0.58 * noon;

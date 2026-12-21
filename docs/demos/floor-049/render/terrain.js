@@ -328,7 +328,23 @@ export function buildTerrain(THREE, spec, material, opts = {}) {
           diffuseColor.rgb *= 1.0 - 0.38 * rut;
           diffuseColor.rgb *= mix(1.0, 0.8 + 0.5 * h1, onRoad * 0.6);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.49, 0.47) * (0.55 + 0.7 * h1), kerb * (0.55 + 0.45 * h1) * 0.8);
-        }`,
+          // README 暗夜交易道 / 避讓台: scree pebbles off the road, stone flags in the three bays
+          float dcam = length(vWorld - cameraPosition);
+          float near = 1.0 - smoothstep(30.0, 110.0, dcam);
+          if (near > 0.0) {
+          vec2 pc = vWorld.xz * 1.35, pf = fract(pc) - 0.5, pi = floor(pc);
+          float hp = fract(sin(dot(pi, vec2(127.1, 311.7))) * 43758.5453);
+          float pebble = 1.0 - smoothstep(0.05 + 0.1 * fract(hp * 13.7) - 0.03, 0.05 + 0.1 * fract(hp * 13.7), length(pf - (vec2(fract(hp * 7.13), fract(hp * 3.71)) - 0.5) * 0.5));
+          pebble *= step(0.3, hp) * (1.0 - 0.8 * onRoad) * near;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.33, 0.33) * (0.6 + 0.9 * fract(hp * 31.3)), pebble * 0.85);
+          float inBay = step(0.001, ex) * step(0.0, rd) * step(5.5, ar) * (1.0 - step(lim - 0.3, ar));
+          vec2 ff = abs(fract(vWorld.xz / 1.7) - 0.5);
+          float joint = smoothstep(0.455, 0.49, max(ff.x, ff.y));
+          float flag = fract(sin(dot(floor(vWorld.xz / 1.7), vec2(12.1, 74.7))) * 4375.5);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.45, 0.44) * (0.75 + 0.4 * flag) * (1.0 - 0.6 * joint), inBay * 0.9);
+          }
+        }
+`,
       )
     }
     mat.customProgramCacheKey = () => 'valley049-terrain-roadmarks'

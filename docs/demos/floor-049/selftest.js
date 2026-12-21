@@ -284,6 +284,7 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   const looks = S.phases.map((p, i) => D.lookAt(S, S.phases.slice(0, i).reduce((a, q) => a + q.min, 0) + p.min / 2));
   ok("[光照] 四個時段正中央：phase 對、能見度 = spec 的 valley_visibility_m（全夜 8、正照 600）", looks.every((l, i) => l.phase === S.phases[i].phase && l.vis === S.phases[i].vis));
   ok("[光照] 霧濃度 = 1.98 / 能見度", looks.every(l => Math.abs(l.density - 1.98 / l.vis) < 1e-9));
+  ok("[光照] 四段平台期（段首 + BLEND_MIN 起）霧濃度 = 1.98 / spec 能見度（40／600／35／8 m）；起點按鈕與跳段都落在平台期", S.phases.every((p, i) => { const t0 = S.phases.slice(0, i).reduce((a, q) => a + q.min, 0), l = D.lookAt(S, t0 + D.BLEND_MIN); return Math.abs(l.density - 1.98 / p.vis) < 1e-9 && l.vis === p.vis; }) && [...document.querySelectorAll("[data-start]")].every(b => S.phases.some((p, i) => { const t0 = S.phases.slice(0, i).reduce((a, q) => a + q.min, 0); return +b.dataset.start === t0 + D.BLEND_MIN; })));
   ok("[光照] 正照 noon ≈ 1、全夜與長昏 ≈ 0；全夜太陽最弱", looks[1].noon > 0.85 && looks[3].noon === 0 && looks[0].noon < 0.2 && looks[3].sun < looks[0].sun);
   ok("[光照] 一輪結束接回起點（第 180 分 = 第 0 分）", D.lookAt(S, 180).phase === D.lookAt(S, 0).phase && Math.abs(D.lookAt(S, 179.999).density - D.lookAt(S, 0).density) < 0.002);
   let maxD = 0, maxS = 0, prev = D.lookAt(S, 0);
@@ -437,6 +438,33 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   ok("[HUD] 選單鈕是 button，用 aria-controls 指向存在的 #side，預設收起（aria-expanded=false）", mb.tagName === "BUTTON" && mb.getAttribute("aria-controls") === "side" && !!q("#side") && mb.getAttribute("aria-expanded") === "false" && !document.body.classList.contains("menu-open"));
   ok("[HUD] 眩光條是 role=meter，有下限；上限與名稱由 menu.js 依語言填", m.getAttribute("role") === "meter" && m.getAttribute("aria-valuemin") === "0");
   ok("[HUD] 抽屜裡收著：時段與數字、任務欄、重新開始／聲音／語言（頂列元件搬進 #side）與說明", ["hud", "info"].every(id => q("#side #" + id)) && !!q("#msg") && !q("#ui #msg"));
+}
+
+/* ---- 谷底碎石（scenes/groundwork.js 的純函式） ---- */
+{
+  const T = await import("./render/terrain.js"), GW = await import("./scenes/groundwork.js"), g = GW.groundSites(T, S), g2 = GW.groundSites(T, S);
+  ok("[谷底] 碎石確定性、碎石不壓路面（距路中線 > 6 m）", JSON.stringify(g) === JSON.stringify(g2) && g.rocks.length >= 300 && g.rocks.every(q => Math.abs(q.z - T.roadZ(q.x)) > 5.9));
+}
+
+/* ---- 小地圖：以玩家為中心的 240 m 雷達；底圖開場烘一次（blocked()），標記全來自場景的純函式 ---- */
+{
+  const MM = await import("./minimap.js"), T = await import("./render/terrain.js"), R = await import("./scenes/roadside.js"), HL = await import("./scenes/hollow-layout.js");
+  const O = MM.mapObjects(S), g = MM.mapGrid(S), lots = HL.hollowLots(T.pillarSites(S)), road = R.roadsideSites(T, S), K = (MM.SIZE - 2 * MM.INSET) / MM.SPAN;
+  const rgba = new Uint8ClampedArray(g.w * g.h * 4), rows = [5, 20, 40, 60, 80];
+  rows.forEach(j => MM.bakeRows(S, g, rgba, j, j + 1));
+  const px = (i, j) => rgba[(j * g.w + i) * 4 + 3] === 255 && rgba[(j * g.w + i) * 4] === 40 && rgba[(j * g.w + i) * 4 + 1] === 66;   // the walkable-floor colour
+  ok("[小地圖] 底圖每一格＝blocked() 的結果：可走的格子是地板色、不可走的不是（抽樣五列、每 7 格一點）", rows.every(j => { for (let i = 0; i < g.w; i += 7) if (px(i, j) === T.blocked(g.x0 + (i + 0.5) * g.cell, g.z0 + (j + 0.5) * g.cell, S)) return false; return true; }));
+  ok("[小地圖] 烘焙範圍涵蓋整條可走的路再各加半個視窗（東端到塔腳）、也涵蓋路面與南北牆腳", g.x0 <= -MM.SPAN / 2 && g.x0 + g.w * g.cell >= T.walkEnd(S) + MM.SPAN / 2 && g.z0 <= -42 - MM.SPAN / 2 && g.z0 + g.h * g.cell >= 290 + MM.SPAN / 2);
+  ok("[小地圖] 每個標記對應場景裡的真物件：里程石 8、巨柱 4、夜梁 4、避讓台 3、戶 = hollowLots 的戶數、燈鋪／神龕 = roadsideSites、塔 = towerSite", O.stones.length === S.stones && O.pillars.length === 4 && O.beams.length === 4 && O.laybys.length === 3 && O.houses.length === lots.houses.length && O.houses.length >= 55 && O.shops.length === road.shops.length && O.shrines.length === road.shrines.length && O.tower.x0 === T.towerSite(S).face && JSON.stringify([O.depot, O.inn]) === JSON.stringify([lots.depot, lots.inn]));
+  ok("[小地圖] 夜梁影帶＝shadowBand（1200–1600 m）、四根巨柱的位置與半徑與 pillarSites 逐一相同", JSON.stringify(O.band) === JSON.stringify(shadowBand(S)) && O.pillars.every((p, i) => p.x === T.pillarSites(S)[i].x && p.radius === T.pillarSites(S)[i].radius));
+  ok("[小地圖] 比例：路面 ≥ 6 px 寬、巨柱直徑 ≥ 25 px、畫面邊長 ≤ 190 px（不擠到左上的名牌）、一屏比谷底（332 m）窄", 11 * K >= 6 && 46 * K >= 25 && MM.SIZE <= 190 && MM.SPAN < 332);
+  const tile = new Uint8ClampedArray(g.w * g.h * 4); MM.bakeRows(S, g, tile, 40, 60, 100, 120);
+  ok("[小地圖] 按瓦片烘（列範圍）和整列烘結果逐格相同，瓦片外一格不動", (() => { const full = new Uint8ClampedArray(g.w * g.h * 4); MM.bakeRows(S, g, full, 40, 60); for (let j = 38; j < 62; j++) for (let i = 98; i < 122; i++) for (let k = 0; k < 4; k++){ const o = (j * g.w + i) * 4 + k, inside = j >= 40 && j < 60 && i >= 100 && i < 120; if (tile[o] !== (inside ? full[o] : 0)) return false; } return true; })());
+  const half = 70, e = MM.rimPoint(1000, 0, half), n = MM.rimPoint(0, -400, half), d = MM.rimPoint(300, 300, half);
+  ok("[小地圖] 範圍外的目標標在邊框上、方向不變：正東在右緣中點、正北在上緣中點、東南落在右下角", Math.abs(e.x - half) < 1e-9 && Math.abs(e.y) < 1e-9 && Math.abs(n.y + half) < 1e-9 && Math.abs(n.x) < 1e-9 && Math.abs(d.x - half) < 1e-9 && Math.abs(d.y - half) < 1e-9);
+  const msrc = await (await fetch("./minimap.js")).text();
+  ok("[小地圖] 可及性保留：role=img、aria-label 走 G.t('core.map.aria') 且隨語言更新、中英各一條且不同", /setAttribute\('role', 'img'\)/.test(msrc) && /G\.t\('core\.map\.aria'\)/.test(msrc) && /G\.on\('lang:change', label\)/.test(msrc) && !!I18N.STRINGS.core.zh["core.map.aria"] && !!I18N.STRINGS.core.en["core.map.aria"] && I18N.STRINGS.core.zh["core.map.aria"] !== I18N.STRINGS.core.en["core.map.aria"]);
+  ok("[小地圖] 沒有第二個 3D 通道：不碰 renderTarget、post.js、THREE", !/renderTarget|post\.js|THREE|WebGL/.test(msrc));
 }
 
 /* ---- LINK START 登入、勝利畫面、短視窗的提燈面板 ---- */
