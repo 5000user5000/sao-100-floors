@@ -44,6 +44,7 @@ status: integration_guide
 |S22|Demo 驗收：固定機位截圖、每視角三角面與繪製次數上限、手機觸控視窗|可用|docs/shared/acceptance/README.md docs/shared/acceptance/example.json docs/shared/acceptance/probe.js scripts/demo_acceptance.py|
 |S23|模型面數過高、要做遠距或手機版模型|可用|scripts/reduce_glb/README.md scripts/reduce_glb/reduce_glb.py scripts/reduce_glb/batch.py scripts/reduce_glb/test_reduce_glb.py|
 |S24|採集與製作的小遊戲（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲、伐木）|可用|docs/shared/minigames/README.md docs/shared/minigames/index.js#createMinigame docs/shared/minigames/core.js#grantToInventory,craftWithOutcome docs/shared/minigames/fishing.js#createFishing docs/shared/minigames/herbs.js#createHerbGathering docs/shared/minigames/alchemy.js#createBrew docs/shared/minigames/mining.js#createMining docs/shared/minigames/smithing.js#createSmithing,smithingBonus docs/shared/minigames/cooking.js#createCooking docs/shared/minigames/bugs.js#createBugCatching docs/shared/minigames/woodcutting.js#createWoodcutting docs/shared/minigames/panel.js#mountMinigamePanel docs/shared/minigames/scenes.js#createScenes docs/shared/minigames/sfx.js#createMinigameSfx docs/shared/minigames/sample-data.js#FISH,ORES,SMITH_RECIPES,DISHES,HERBS,BREWS,BUGS,TREES docs/shared/minigames/tests/helpers.mjs#run|
+|S25|手機或低階裝置畫面卡頓、要自動降低解析度|可用|docs/shared/dynres/README.md docs/shared/dynres/dynres.js#createDynres,step,createState,enabled,DEFAULTS|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -233,6 +234,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S21　第三人稱鏡頭碰撞
 
 適用：樓層有第三人稱跟隨鏡頭，且有牆、窄門或大型 Boss。來源：[#486](https://github.com/waterdolphinkiller/sao-100-floors/issues/486)。先讀 `docs/shared/camera/README.md`。用 `createFollowCamera` 傳入軸對齊盒、膠囊體或樓層自己的 `cast(origin,dir,far)`，Boss 用 `addBody` 註冊膠囊體，離場 `removeBody`。每幀 `update(target,yaw,pitch,dt)` 後 `apply(camera,player)`。轉向輸入仍由樓層與 S08 處理。驗貼牆、貼身 Boss、穿過窄門三種情況。編號可能依其他進行中的共用項目調整。
+
+### S25　動態解析度
+
+適用：3D 樓層在手機或低階裝置會持續掉幀。先讀 `docs/shared/dynres/README.md`。用 `createDynres({on,apply})` 建立，`apply(scale)` 由樓層乘上自己的基礎像素比後設定算圖器。每幀 `sample(now,ms)`，暫停或載入後 `reset(now)`。`?dynres=0` 可關閉。門檻與上下限可覆寫，預設見 `DEFAULTS`。不含畫質選單，沿用 S02 或樓層自訂。驗持續慢幀會逐級降到下限、恢復順暢後才調回、`?dynres=0` 不變，執行 `node --test docs/shared/dynres/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 
