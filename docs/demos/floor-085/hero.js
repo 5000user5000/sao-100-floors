@@ -12,11 +12,12 @@ import * as yuuki from '../floor-024/yuuki.js';
 import { paint } from '../floor-024/expression.js';
 
 const DIR = '../floor-024/';
-// 第 24 層的隊伍：桐人、亞絲娜，優希為客串。第 85 層主角固定桐人；手機用本層的 _phone（約 6.4k 面，表情留在獨立臉部網格）
+// 第 24 層的隊伍：桐人、亞絲娜、有紀，預設桐人。手機用本層的 _phone（各約 6k 面，表情留在獨立臉部網格；武器也用減半的 _phone）
+const PH = './models/';
 const ROSTER = [
-  { id: 'kirito', name: '桐人', mod: kirito, letter: 'K', arms: 'arms.glb', phone: './models/hero_kirito_phone.glb' },
-  { id: 'asuna', name: '亞絲娜', mod: asuna, letter: 'A', arms: 'arms.glb' },
-  { id: 'yuuki', name: '優希', mod: yuuki, letter: 'Y', arms: 'arms_yuuki.glb' }
+  { id: 'kirito', name: '桐人', mod: kirito, letter: 'K', arms: 'arms.glb', phone: PH + 'hero_kirito_phone.glb', phoneArms: PH + 'arms_phone.glb' },
+  { id: 'asuna', name: '亞絲娜', mod: asuna, letter: 'A', arms: 'arms.glb', phone: PH + 'hero_asuna_phone.glb', phoneArms: PH + 'arms_phone.glb' },
+  { id: 'yuuki', name: '有紀', mod: yuuki, letter: 'Y', arms: 'arms_yuuki.glb', phone: PH + 'hero_yuuki_phone.glb', phoneArms: PH + 'arms_yuuki_phone.glb' }
 ];
 let fitted = false;
 function fit() {
@@ -27,7 +28,7 @@ function fit() {
 async function loadOne(entry, low) {
   const loader = getSmartGltfLoader();
   const [{ scene: model }, { scene: kit }] = await Promise.all([
-    loader.loadAsync(low && entry.phone ? entry.phone : `${DIR}hero_${entry.id}${low ? '_low' : ''}.glb`), loader.loadAsync(DIR + entry.arms)]);
+    loader.loadAsync(low && entry.phone ? entry.phone : `${DIR}hero_${entry.id}${low ? '_low' : ''}.glb`), loader.loadAsync(low && entry.phoneArms ? entry.phoneArms : DIR + entry.arms)]);
   const group = new T.Group();
   let face;
   model.traverse((n) => { if (n.isSkinnedMesh) { n.frustumCulled = false; n.castShadow = !low; if (n.morphTargetDictionary) face = n; } });
