@@ -15,7 +15,7 @@ function mix(base, want, k) {
   const out = {...base};
   for (const [key,value] of Object.entries(want)) {
     const from = base[key];
-    if (typeof value === 'number' && typeof from === 'number') out[key] = lerp(from,value,k);
+    if (typeof value === 'number' && (typeof from === 'number' || from === undefined)) out[key] = lerp(from ?? 0,value,k);
     else if (Array.isArray(value) && Array.isArray(from)) out[key] = from.map((v,i) => i < value.length ? lerp(v,value[i],k) : v);
     else if (value && typeof value === 'object' && !Array.isArray(value) && from && typeof from === 'object') out[key] = mix(from,value,k);
     else out[key] = value;
@@ -24,7 +24,7 @@ function mix(base, want, k) {
 }
 
 export function createFloorPhoto({renderer, scene, camera, render, player, hero, fight, ground, free, level, notify, landmarks,
-  canShoot, hideForShot, lights, floorName = '第 24 層 帕納雷澤', root}) {
+  canShoot, hideForShot, lights, look, floorName = '第 24 層 帕納雷澤', root}) {
   const actors = new Map();
   function actor(id, lead) {
     const model = hero.models()[id], kit = fight.photoKit(id), {poser,gear} = kit;
@@ -127,7 +127,7 @@ export function createFloorPhoto({renderer, scene, camera, render, player, hero,
       return a;
     },
     poses:groupPoses,
-    ground, free, level, notify, landmarks, canShoot, hideForShot,
+    ground, free, level, notify, landmarks, canShoot, hideForShot, look,
     key:null,
     defaults:{inward:0},
     quality:{pixelRatio:2,phoneRatio:1.5,shadow:2048,lights},
