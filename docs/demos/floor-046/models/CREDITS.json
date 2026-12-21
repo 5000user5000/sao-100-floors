@@ -1,6 +1,6 @@
 {
  "license": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
- "note": "Poly Haven CC0 textures baked into the GLBs in this folder. hall_wuzi / lantern_song / pavilion_tingfeng / steel_pillar_rock / K12 / K13 come from the F046 modular kit (C:\\tools\\f046-kit, built with Blender 4.5); bixi.glb (boss) is built by build_bixi.py v4 (C:\\tools\\f046-boss) and uses no textures — see boss_model. Geometry itself is original procedural work (AI-assisted, curated by @olivervvvv).",
+ "note": "Poly Haven CC0 textures baked into the GLBs in this folder. hall_wuzi / lantern_song / pavilion_tingfeng / steel_pillar_rock / K12 / K13 come from the F046 modular kit (C:\\tools\\f046-kit, built with Blender 4.5); bixi.glb (boss) is built by build_bixi.py v5 (C:\\tools\\f046-boss) and uses no textures — see boss_model. Geometry itself is original procedural work (AI-assisted, curated by @olivervvvv).",
  "assets": [
   {
    "id": "rough_wood",
@@ -285,13 +285,14 @@
  "boss_model": {
   "file": "bixi.glb",
   "name": "無字碑・贔屓 (floor 46 boss)",
-  "version": "v4 B+ (2026-12-21)",
-  "style": "ART_DIRECTION_BIBLE §1 B+ semi-realistic anime 3D: faceted shell planes, serrated shell rim, head/forelimbs +20%, plate scales; three colour blocks (celadon shell #7A9893 / moss skin #5F6553 / lime-white stele #C8C2B2); soft layered shading in boss-mats.js, no outlines",
+  "version": "v5 B+ continuous shell (2026-12-21)",
+  "style": "ART_DIRECTION_BIBLE §1 B+ semi-realistic anime 3D: carapace is one continuous domed mesh (no gaps, no separate plates); scutes laid out like a real tortoise (5 hexagonal vertebrals, 4 costals per side, 24 marginals = nuchal + 11 pairs + 2 supracaudal, matching the 24 serrations) drawn as shallow seam lines, concentric growth rings and per-scute tone on the shell surface, each scute slightly domed; stele base pressed into a shell-conforming stone saddle; head/forelimbs +20%, plate scales; three colour blocks (celadon shell #7A9893 / moss skin #5F6553 / lime-white stele #B5AFA0); soft layered shading in boss-mats.js, no outlines",
   "author": "@olivervvvv (AI-assisted procedural modelling, curated)",
-  "tools": "Blender 4.5 (bpy, procedural script build_bixi.py) -> gltf-transform optimize (meshopt, no textures); runtime shading three.js r187 onBeforeCompile (boss-mats.js)",
+  "tools": "Blender 4.5 (bpy, procedural script build_bixi.py v5) -> gltf-transform optimize (meshopt, no textures); runtime shading three.js r187 onBeforeCompile (boss-mats.js)",
   "source": "original procedural geometry and materials; no scanned, purchased or downloaded meshes or textures",
   "license": "same as repository (original work)",
-  "triangles": 25336,
-  "previous": "v3 photoreal version used Poly Haven CC0 textures rock_pitted_mossy / marble_rock_01 / brown_leather; removed from this file because v4 no longer uses them"
+  "triangles": 31444,
+  "previous": "v3 photoreal version used Poly Haven CC0 textures rock_pitted_mossy / marble_rock_01 / brown_leather; removed from this file because v4 no longer uses them",
+  "changes_v5": "v4 faceted shell planes with deep dark grooves read as separate tiles (curator feedback 2026-12-21) -> continuous dome; stele looked semi-transparent in sunlight: cut-face vertex jitter opened hairline seams between the 4 pre-cut fragments showing the lighter core faces, and the stone was close to sky luminance -> jitter limited to interior cut vertices, stone darkened #C8C2B2 -> #B5AFA0"
  }
 }

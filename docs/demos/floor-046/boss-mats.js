@@ -2,7 +2,7 @@
 // 載入後依材質名稱套用；換成別的模型時名稱對不上就整段略過。
 //   0. 柔和分層明暗（soft layered shading）：直射光的受光量改成三層柔邊色階（暗面／半調／亮面），
 //      仍保留 PBR 的粗糙度與清漆反應，所以殼、皮、碑三種表面的光澤差異還在。不加任何描邊。
-//   1. 殼（天青釉）：中等光澤＋清漆；盾片中央略亮，往溝緣漸暗（aScute）；溝縫為暗苔綠霧面。
+//   1. 殼（天青釉）：中等光澤＋清漆；v5 背甲是一整片連續穹頂，盾片（5 脊盾＋兩側各 4 肋盾＋24 緣盾）只用\n//      細刻線（約 3.5 cm、同色系壓暗）、同心生長紋與每片色調微差畫在殼面上，沒有縫隙。
 //   2. 皮（苔綠）：低光澤；程序化分塊鱗紋（3D Voronoi），每塊鱗片色調略有差異、鱗縫略暗略凹。
 //      頭、頸、前肢比後肢與尾巴略亮，從觀測亭往下看時亮的一端就是頭。
 //   3. 碑（石灰白）：粗石，大顆粒凹凸；少量由碑頂往下的淡水痕。碑面依規格無字。
@@ -35,6 +35,34 @@ float bxBand(float d) {
   return mix(d, s, 0.5);
 }`;
 
+
+// 背甲盾片佈局（v5）：★ 與 C:/tools/f046-boss/scripts/build_bixi.py 的 SC_RM / SC_V / SC_C / scute_field 一致，改一邊要改另一邊。
+// 輸入 Blender 平面座標 (x, y)（公尺，-y = 頭），回傳 (盾片編號, 離最近盾縫的距離 m)。0–4 脊盾、5–12 肋盾、100–123 緣盾（100 = 頸盾）。
+const SCUTE_GLSL = /* glsl */`
+const float BX_A = 4.5, BX_C = 5.6, BX_RM = 0.84, BX_NM = 24.0, BX_TAU = 6.28318531;
+vec2 bxCen(int i) {
+  if (i < 5) return vec2(0.0, i == 0 ? -3.15 : i == 1 ? -1.40 : i == 2 ? 0.35 : i == 3 ? 2.10 : 3.85);
+  int k = i - 5; float s = k < 4 ? -1.0 : 1.0; int j = k - (k < 4 ? 0 : 4);
+  return vec2(s * 2.8, j == 0 ? -2.30 : j == 1 ? -0.55 : j == 2 ? 1.20 : 2.95);
+}
+vec2 bxScute(vec2 p) {
+  vec2 q = p / vec2(BX_A, BX_C); float rn = length(q), rxy = length(p), mpr = rxy / max(rn, 1e-6);
+  vec2 res = vec2(0.0);
+  if (rn < BX_RM) {
+    int k = 0; float bd = 1e9;
+    for (int i = 0; i < 13; i++) { vec2 d = p - bxCen(i); float e = dot(d, d); if (e < bd) { bd = e; k = i; } }
+    vec2 c1 = bxCen(k); float best = (BX_RM - rn) * mpr;
+    for (int i = 0; i < 13; i++) { if (i != k) { vec2 c = bxCen(i), n = normalize(c - c1); best = min(best, dot((c1 + c) * 0.5 - p, n)); } }
+    res = vec2(float(k), best);
+  } else {
+    float th = mod(atan(q.x, -q.y), BX_TAU), s = th / BX_TAU * BX_NM, da = 0.0, idx = 100.0;
+    if (s >= BX_NM - 1.0) s -= BX_NM;
+    if (s < 1.0) { da = 1.0 - abs(s); } else { float f = fract(s); da = min(f, 1.0 - f); idx = 100.0 + floor(s); }
+    res = vec2(idx, min(da * (BX_TAU / BX_NM) * rxy, (rn - BX_RM) * mpr));
+  }
+  return res;
+}`;
+
 // 把 RE_Direct_Physical 的 irradiance 換成分層版本（只動這一行；陰影仍由 directLight.color 帶入）
 const LAYERED = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
   'vec3 irradiance = dotNL * directLight.color;', 'vec3 irradiance = bxBand( dotNL ) * directLight.color;');
@@ -62,26 +90,6 @@ function restPos(mesh, rootInv) {
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M); a[i * 3] = v.x; a[i * 3 + 1] = v.y; a[i * 3 + 2] = v.z; }
   mesh.geometry.setAttribute('aBxP', new THREE.BufferAttribute(a, 3));
   return a;
-}
-
-// 每個背甲頂點離最近盾溝頂點的距離 → 0（溝緣）…1（盾片中央）
-function scuteWeight(shellMesh, sp, gp) {
-  const CELL = 0.4, grid = new Map(), key = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512);
-  for (let i = 0; i < gp.length / 3; i++) {
-    const k = key(Math.floor(gp[i * 3] / CELL), Math.floor(gp[i * 3 + 1] / CELL), Math.floor(gp[i * 3 + 2] / CELL));
-    let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(i);
-  }
-  const n = sp.length / 3, out = new Float32Array(n), MAXD = 0.8, R = Math.ceil(MAXD / CELL);
-  for (let i = 0; i < n; i++) {
-    const x = sp[i * 3], y = sp[i * 3 + 1], z = sp[i * 3 + 2], cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), cz = Math.floor(z / CELL);
-    let best = MAXD * MAXD;
-    for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let c = -R; c <= R; c++) {
-      const arr = grid.get(key(cx + a, cy + b, cz + c)); if (!arr) continue;
-      for (const j of arr) { const dx = gp[j * 3] - x, dy = gp[j * 3 + 1] - y, dz = gp[j * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz; if (d < best) best = d; }
-    }
-    out[i] = Math.sqrt(best) / MAXD;
-  }
-  shellMesh.geometry.setAttribute('aScute', new THREE.BufferAttribute(out, 1));
 }
 
 const SKIN_SCALES = (freq, tint) => ({
@@ -112,22 +120,29 @@ export function applyBossMaterials(rig) {
     rig.mats.add(front);
   }
 
-  // ---- 1. 殼：天青釉 ----
-  const shell = byName.get('M_bixi_shell'), groove = byName.get('M_bixi_shell_groove');
-  if (shell && groove) {
-    for (const s of shell) { const g = groove.find((o) => o.parent === s.parent) || groove[0]; scuteWeight(s, restPos(s, rootInv), restPos(g, rootInv)); }
+  // ---- 1. 殼：天青釉（v5 連續穹頂；盾片只用淺刻線＋生長紋＋色調畫在殼面上，不挖縫） ----
+  const shell = byName.get('M_bixi_shell');
+  if (shell) {
+    for (const s of shell) restPos(s, rootInv);
     for (const m of new Set(shell.map((o) => o.material))) {
       if (m.clearcoat !== undefined) { m.clearcoat = 0.4; m.clearcoatRoughness = 0.32; }
-      patch(m, 'bx-shell-bplus', {
-        vert: 'attribute float aScute; attribute vec3 aBxP; varying float vScute; varying vec3 vBxP;', vertMain: 'vScute = aScute; vBxP = aBxP;',
-        frag: 'varying float vScute; varying vec3 vBxP; float bxG;',
-        afterColor: `bxG = smoothstep(0.05, 0.7, vScute);
-          diffuseColor.rgb *= mix(0.68, 1.06, bxG) * (0.96 + 0.08 * bxNoise(vBxP * 0.6));`,      // 盾片中央亮、溝緣暗（柔和兩層）
-        afterRough: 'roughnessFactor = mix(0.7, roughnessFactor, bxG);',
-        afterLights: '#ifdef USE_CLEARCOAT\n material.clearcoat *= 0.3 + 0.7 * bxG;\n#endif',
+      patch(m, 'bx-shell-v5', {
+        vert: 'attribute vec3 aBxP; varying vec3 vBxP;', vertMain: 'vBxP = aBxP;',
+        frag: `varying vec3 vBxP; float bxD, bxSeam, bxRing; ${SCUTE_GLSL}`,
+        afterColor: `{ vec2 sf = bxScute(vec2(vBxP.x, -vBxP.z)); bxD = sf.y;           // glTF (x, -z) = Blender (x, y)
+          float fw = max(fwidth(bxD), 1e-4);
+          bxSeam = 1.0 - smoothstep(0.018 - fw, 0.018 + fw, bxD);                      // 盾縫：約 3.5 cm 寬的細刻線
+          float rp = fract(bxD / 0.17), rf = max(fwidth(bxD / 0.17), 1e-3);
+          bxRing = (1.0 - smoothstep(0.08 - rf, 0.08 + rf, min(rp, 1.0 - rp))) * smoothstep(0.08, 0.16, bxD) * (1.0 - smoothstep(0.45, 0.75, bxD));   // 同心生長紋，盾片中央（初生甲）留白
+          float id = sf.x, h = fract(sin(id * 12.9898) * 43758.5453);
+          float tone = (id >= 100.0 ? (mod(id, 2.0) < 0.5 ? 1.0 : 0.92) : 1.0) * (0.94 + 0.12 * h);
+          diffuseColor.rgb *= tone * mix(0.82, 1.06, smoothstep(0.0, 0.8, bxD)) * (1.0 - 0.13 * bxRing) * (0.97 + 0.06 * bxNoise(vBxP * 0.6));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.64, 0.58), bxSeam); }`,   // 縫線：同色系壓暗（不是黑線、不是缺口）
+        afterRough: 'roughnessFactor = mix(roughnessFactor, 0.75, bxSeam);',
+        afterNormal: 'normal = bxBump(-vViewPosition, normal, -0.012 * bxSeam - 0.004 * bxRing, 1.0);',
+        afterLights: '#ifdef USE_CLEARCOAT\n material.clearcoat *= 1.0 - 0.7 * bxSeam;\n#endif',
       });
     }
-    for (const gm of new Set(groove.map((o) => o.material))) patch(gm, 'bx-groove-bplus', {});
   }
 
   // ---- 腹甲、爪、眼：只套分層明暗 ----

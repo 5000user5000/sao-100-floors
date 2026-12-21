@@ -1,5 +1,5 @@
 // 第 46 層｜Boss 模型載入層（可替換）
-// 目前是 B+ 畫風的程序化模型（Blender 程序化建模，build_bixi.py v4；ART_DIRECTION_BIBLE §1 日系半寫實動畫 3D）。之後換成 Meshy 生成的版本時，
+// 目前是 B+ 畫風的程序化模型（Blender 程序化建模，build_bixi.py v5：連續穹頂背甲；ART_DIRECTION_BIBLE §1 日系半寫實動畫 3D）。之後換成 Meshy 生成的版本時，
 // 只要提供一個 glb（+Z 為面向、1 單位 = 1 m、腳底在 y≈0、原點約在背甲中心），並在 NODES 裡對上節點名稱即可；
 // 也可以用網址 ?boss=<glb 路徑> 臨時載入。缺的「選配節點」會列在 rig.missing，在 HUD 的偵錯行和 window.__demo 顯示，不會靜默吞掉。
 import * as THREE from 'three';
