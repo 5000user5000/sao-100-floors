@@ -373,7 +373,10 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
       skills.gain(skillRules.energy.parry);
       skills.release();
       skills.lower();
-      strike.follow(spec.parried,own(idle()));
+      // A guard with a counter (Yuuki's Whirl Parry) turns on into it as soon as the stop is over.
+      const counter = skills.kit[2].counter;
+      if (counter) pending = counter;
+      else strike.follow(spec.parried,own(idle()));
       fx.slash(new T.Vector3(...point),up,out,spec.id,true);
       feel.guarded();
       stop = 6;

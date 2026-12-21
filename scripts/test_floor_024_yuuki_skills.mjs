@@ -20,10 +20,10 @@ const far = (a,b) => Math.hypot(...a.map((v,i) => v-b[i]));
 const aim = ([a,b]) => b.map((v,i) => (v-a[i])/far(a,b));
 const degrees = (a,b) => Math.acos(Math.min(1,a.reduce((s,v,i) => s+v*b[i],0)))*180/Math.PI;
 const steps = (from,to,by = 1) => Array.from({length:Math.round((to-from)/by)+1},(_,i) => from+i*by);
-const attacks = hero.skills.filter(s => !s.guard);
+const attacks = hero.skills.filter(s => !s.guard), counter = hero.skills[2].counter;
 // Every way a move can begin: from the guard and from the moment each cut of the loop lets a skill in, and the loop chained.
 const starts = [hero.ready,...hero.moves.map(m => poseAt(begin(m,hero.ready),m.windup+m.active))];
-const plays = [...attacks.flatMap(raw => starts.map((pose,i) => ({name:raw.id+(i ? ' after '+i : ''),raw,move:begin(raw,pose)}))),
+const plays = [{name:'counter',raw:counter,move:begin(counter,hero.ready)},...attacks.flatMap(raw => starts.map((pose,i) => ({name:raw.id+(i ? ' after '+i : ''),raw,move:begin(raw,pose)}))),
   ...hero.moves.map((raw,i) => ({name:'cut '+(i+1),raw,move:begin(raw,poseAt(begin(hero.moves[(i+3)%4],hero.ready),Infinity))}))];
 
 test('her own loop, two leaps, two main skills, her guard and Mother\'s Rosario', () => {
@@ -51,7 +51,9 @@ test('her own loop, two leaps, two main skills, her guard and Mother\'s Rosario'
   assert.deepEqual([find('swallow_turn').dash,lengthOf(find('swallow_turn')),lengthOf(find('violet_quartet')),lengthOf(find('sky_flip'))],[6,39,60,35]);
   const guard = find('whirl_parry');
   assert.deepEqual([guard.factor,guard.parry,guard.pace],[.4,12,.45]);
-  assert.equal(guard.counter,undefined,'no free counter-cut until the floor owner decides');
+  // The floor owner's choice: a parry turns on into one free cut.
+  assert.deepEqual([guard.counter.id,guard.counter.hits.length],['whirl_counter',1]);
+  assert.ok(lengthOf(guard.counter) <= 30 && guard.counter.recover <= 15);
 });
 
 test('the numbers follow the rule of the floor owner', t => {
@@ -65,6 +67,8 @@ test('the numbers follow the rule of the floor owner', t => {
     if (s.slot !== 'burst') assert.ok(times >= 1.4 && times <= 1.75,s.id);
   }
   const burst = find('mothers_rosario');
+  // The counter after a parry is a regular single hit: at least 2.5 times her average, below every main skill, far below the burst.
+  assert.ok(counter.damage[0] >= 2.5*average && counter.damage[0] < Math.min(...['violet_quartet','sky_flip'].map(id => worth(find(id)))));
   assert.deepEqual([burst.damage.slice(0,10).every(d => d === 410),burst.damage[10],worth(burst)],[true,1700,5800]);
   assert.ok(attacks.filter(s => s.slot !== 'burst').every(s => worth(s) < worth(burst)/3));
 });

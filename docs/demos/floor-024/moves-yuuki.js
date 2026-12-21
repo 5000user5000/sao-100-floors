@@ -69,7 +69,11 @@ const skills = [
     ...leftward(chain([[8,'UR','DL',5,{step:'right',go:.35}],[18,'UL','DR',4,{step:'left',go:.6,keys:[{at:-3.5,hand:[.3,-.22,1.3],blade:[-.05,-.95,.3]}]}],[26,'R','L',5,{step:'right',go:.8,lean:16,hips:[.06,-.2]}],
       [41,'DL','UR',6,{step:'left',go:1.1,keys:hop(-4,8,.3)}]],13),15)},
   // Half a turn on the heel takes the blow aside.
-  {slot:'guard',id:'whirl_parry',name:'迴身撥',guard:true,factor:.4,parry:12,pace:.45,light:'purple'},
+  // After a parry the turn goes on into one free backhand cut (the floor owner's choice): 700, a single hit of a regular
+  // skill (2.5 times her average hit and more), far below her burst.
+  {slot:'guard',id:'whirl_parry',name:'迴身撥',guard:true,factor:.4,parry:12,pace:.45,light:'purple',
+    counter:{id:'whirl_counter',name:'迴身反斬',light:'purple',damage:[700],stop:5,heavy:true,
+      ...chain([[10,'R','L',6,{step:'right',go:.45,wide:.4,hips:[.06,-.18],keys:spin(-9,0)}]],10)}},
   // Five thrusts down, five across, and the eleventh where they cross: an upright cross, one bead lit by each.
   {id:'mothers_rosario',slot:'burst',name:'聖母聖詠',windup:22,active:86,recover:36,foot:[[0,'right'],[49,'left'],[90,'right']],thrust:true,then:0,fixed:true,
     light:'purple',linger:.8,
@@ -93,4 +97,4 @@ const skills = [
       {at:-12,flip:0,rise:0},{at:-9,flip:40,rise:.35},{at:-6,flip:180,rise:.9},{at:-2,flip:330,rise:.55},{at:1,flip:360,rise:0},
       {at:-9,left:[-.04,.12]},{at:-6,left:[.06,.4]},{at:-1,left:[-.1,.05]},{at:3,left:[-.16,0]}]}]],11),12)}
 ];
-export const yuukiSkills = skills.map(s => s.guard ? s : fit(s,s.id === 'mothers_rosario' ? 'asuna' : 'kirito'));
+export const yuukiSkills = skills.map(s => s.guard ? {...s,...(s.counter && {counter:fit(s.counter)})} : fit(s,s.id === 'mothers_rosario' ? 'asuna' : 'kirito'));
