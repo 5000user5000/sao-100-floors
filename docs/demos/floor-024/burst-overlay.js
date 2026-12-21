@@ -58,7 +58,7 @@ export function createBurstOverlay(doc = document) {
         name.parentElement.style.opacity = String(enter*(1-out));
         slash.style.transform = `translateY(-50%) skewY(-4deg) scaleX(${enter})`;
         flash.style.opacity = view.calm ? '0' : String(Math.max(0,1-s/.12)*.7+out*.9);
-      } else flash.style.opacity = String(view.flash*(view.last ? 1 : .45));
+      } else flash.style.opacity = String(view.flash*view.peak);
     }
   };
 }

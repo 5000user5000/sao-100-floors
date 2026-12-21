@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { heroes } from '../docs/demos/floor-024/combat-data.js';
-import { createCinema, cinema } from '../docs/demos/floor-024/burst-cinema.js';
+import { createCinema, cinema, softFinal } from '../docs/demos/floor-024/burst-cinema.js';
 import { createMastery } from '../docs/demos/floor-024/mastery.js';
 import { createLoadout } from '../docs/demos/floor-024/loadout.js';
 
@@ -55,4 +55,27 @@ test('with reduced motion the cut-in is short and nothing flashes or stops longe
   c.hit(true);
   assert.equal(c.view().flash,0);
   assert.equal(c.stop(9),9);
+});
+
+test('the seven signed skills end a burst on a short, faint flash; other bursts keep the big one; calm never flashes', () => {
+  const soft = softFinal.length/60, kirito = heroes.kirito.skills, asuna = heroes.asuna.skills;
+  assert.ok(softFinal.peak <= .35 && soft <= .1);
+  const last = (skill, calm = false) => {
+    const c = createCinema({calm});
+    c.start(skill,'#fff');
+    while (!c.step());
+    c.hit(true);
+    const v = c.view();
+    let n = 0;
+    while (c.view()) { c.step(); n++; }
+    return {strength:v.flash*v.peak,n};
+  };
+  for (const skill of [kirito.find(s => s.id === 'howling_octave'),...asuna.filter(s => s.id === 'star_splash')]) {
+    const {strength,n} = last(skill);
+    assert.ok(strength <= .35 && n <= softFinal.length,`${skill.id} ${strength} ${n}`);
+    assert.equal(last(skill,true).strength,0,`${skill.id} calm`);
+  }
+  const other = asuna.find(s => s.slot === 'burst' && s.id !== 'star_splash');
+  assert.ok(other);
+  assert.deepEqual(last(other),{strength:1,n:cinema.final});
 });
