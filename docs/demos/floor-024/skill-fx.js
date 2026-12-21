@@ -1,17 +1,19 @@
 import * as T from 'three';
 import { budgetOf, cuesAt, has, palettes, signatures, tintAt, tintFor } from './skill-fx-data.js';
+import { createYuukiCues, deepColor, shader as yuukiShader } from './yuuki-fx.js';
 
 // The signature light of the sword skills (see skill-fx-data.js for the timing). One draw at most: one instanced mesh of
 // quads that face the camera, lie along a line or lie flat, each drawn by its own shape in one shader; the full-screen
 // tint is DOM over the canvas. Both are hidden while nothing shows, so an idle scene draws nothing more. All slots are made once.
+// Yuuki's skills (yuuki-fx.js) are kinds 16 and up of the same mesh and use the same tint: still one draw.
 const K = {glow:0,chevron:1,crescent:2,shock:3,slit:4,square:5,sparkle:7,eight:8,octave:9,comet:10,needle:11,rings:12,line:13,star:14,burst:15};
-const FACE = 0, ALONG = 1, FLAT = 2;
+const FACE = 0, ALONG = 1, FLAT = 2, UPRIGHT = 3;
 
 export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = {}) {
   const vec = () => new T.Vector3();
   const colors = {};
   for (const [hero,p] of Object.entries(palettes)) colors[hero] = Object.fromEntries(Object.entries(p).map(([k,v]) => [k,new T.Color(v)]));
-  const size = 72;
+  const size = 128;
   const slots = Array.from({length:size}, () => ({kind:0,align:FACE,p:vec(),axis:vec(),v:vec(),len:1,wide:1,rot:0,age:1,life:0,a:0,b:0,mark:0,color:new T.Color()}));
   const plane = new T.PlaneGeometry();
   const info = new T.InstancedBufferAttribute(new Float32Array(size*4),4);
@@ -28,10 +30,13 @@ export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = 
     const float TAU=6.28318;
     float hash(float n){ return fract(sin(n*91.7)*43758.5); }
     float seg(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.)); }
+    ${yuukiShader}
     void main(){
       float t=s.x, kind=s.y, p1=s.z, p2=s.w, r=length(q), ang=atan(q.y,q.x), light=0., deep=0.;
       float fade=1.-smoothstep(.55,1.,t);
-      if(kind<.5){
+      if(kind>15.5){
+        light=yuuki(t,kind-16.,p1,p2,q,r,ang,deep);
+      }else if(kind<.5){
         // Startup: the blade fills with light, flickering along its length.
         float y=abs(q.y), taper=1.-smoothstep(.7,1.,abs(q.x));
         float flick=.75+.25*sin(q.x*13.-time*31.)*sin(q.x*5.+time*17.);
@@ -135,7 +140,7 @@ export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = 
         float lying=step(1.5,p1);
         light=(1.7*(1.-smoothstep(0.,.03,d))+.6*(1.-smoothstep(0.,.14,d))+.25*lying*(1.-smoothstep(.0,.9,r)))*smoothstep(0.,.12,t)*fade*(1.-.4*lying);
         deep=smoothstep(.03,.12,d);
-      }else{
+      }else if(kind<15.5){
         // A burst of uneven spikes.
         float k=ang/TAU*13., i=floor(k), f=abs(fract(k)-.5)*2.;
         float reach=(.45+.55*hash(i+p2))*smoothstep(0.,.15,t);
@@ -143,7 +148,8 @@ export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = 
         light=(1.6*spike+1.8*(1.-smoothstep(0.,.25,r)))*fade;
       }
       float a=min(1.,light);
-      vec3 col=mix(mix(tint,tint*vec3(.35,.4,.7),deep*.6),vec3(1.),smoothstep(1.05,1.6,light));
+      vec3 dark=kind>15.5 ? mix(tint,${deepColor},deep*.7) : mix(tint,tint*vec3(.35,.4,.7),deep*.6);
+      vec3 col=mix(dark,vec3(1.),smoothstep(1.05,1.6,light));
       gl_FragColor=vec4(col*a,a*.45);
     }`});
   const quads = new T.InstancedMesh(plane,material,size);
@@ -191,7 +197,7 @@ export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = 
   function take() {
     for (let n = 0; n < size; n++) {
       const s = slots[(ring+n)%size];
-      if (s.age >= s.life && s !== glow.slot) { ring = (ring+n+1)%size; return s; }
+      if (s.age >= s.life && s !== glow.slot && !keep.has(s)) { ring = (ring+n+1)%size; return s; }
     }
     const s = slots[ring];
     ring = (ring+1)%size;
@@ -213,6 +219,10 @@ export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = 
     slot.axis.multiplyScalar(1/slot.len);
   }
   const alive = s => s && s.age < s.life;
+  const keep = new Set();
+  const startTint = t => { tint = t; tintAge = 0; veil.color.value.set(t.color); veil.lines.value = t.lines ? 1 : 0; };
+  const yuuki = createYuukiCues({take,between,alive,keep,setTint:startTint,FACE,ALONG,FLAT,UPRIGHT,
+    spawn:(kind, align, point, len, wide, life, color) => spawn(kind,align,point,len,wide,life,color)},{calm,quality});
 
   // ctx: hilt, tip (Vector3), at (the hero's feet), yaw, target (where the blows meet, chest high), dash (metres).
   function cue(id, c0, ctx) {
@@ -361,16 +371,17 @@ export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = 
           }
         }
         const t = tintFor(id,c0,calm);
-        if (t) { tint = t; tintAge = 0; veil.color.value.set(t.color); veil.lines.value = t.lines ? 1 : 0; }
+        if (t) startTint(t);
         return;
       }
     }
   }
 
   return {
-    has,
+    has:id => has(id) || yuuki.has(id),
     // One step of a skill: whatever its cues ask for. place(ctx) fills in where things are, only when needed.
     step(raw, step, place) {
+      if (yuuki.has(raw.id)) return yuuki.step(raw,step,place);
       if (!has(raw.id)) return 0;
       let ctx = null;
       return cuesAt(raw,step,c0 => { ctx ??= place(); cue(raw.id,c0,ctx); });
@@ -384,8 +395,8 @@ export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = 
       for (const s of slots) {
         if (s.age >= s.life) continue;
         s.age += dt;
-        if (s.age >= s.life) { if (s === glow.slot) glow.slot = null; continue; }
-        if (s.kind === K.sparkle && s.v.lengthSq()) { s.p.addScaledVector(s.v,dt); s.v.multiplyScalar(1-1.6*dt); s.v.y -= 1.2*dt; }
+        if (s.age >= s.life) { if (s === glow.slot) glow.slot = null; if (keep.delete(s)) yuuki.expire(s); continue; }
+        if ((s.kind === K.sparkle || yuuki.moves(s.kind)) && s.v.lengthSq()) { s.p.addScaledVector(s.v,dt); s.v.multiplyScalar(1-1.6*dt); s.v.y -= 1.2*dt; }
         const n = quads.count++;
         pen.position.copy(s.p);
         if (s.align === FACE) {
@@ -400,9 +411,14 @@ export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = 
           normal.crossVectors(s.axis,side);
           pen.quaternion.setFromRotationMatrix(basis.makeBasis(s.axis,side,normal));
           pen.scale.set(s.len,s.wide,1);
-        } else {
+        } else if (s.align === FLAT) {
           side.crossVectors(Y,s.axis).normalize();
           pen.quaternion.setFromRotationMatrix(basis.makeBasis(s.axis,side,Y));
+          pen.scale.set(s.len,s.wide,1);
+        } else {
+          // Upright, in the plane of the way ahead and up.
+          side.crossVectors(s.axis,Y).normalize();
+          pen.quaternion.setFromRotationMatrix(basis.makeBasis(s.axis,Y,side));
           pen.scale.set(s.len,s.wide,1);
         }
         pen.updateMatrix();
@@ -421,10 +437,12 @@ export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = 
       showVeil(Boolean(tint) && veil.alpha.value > 0);
     },
     // The live pieces, for tests: how many quads and whether the tint shows.
-    get shown() { return {quads:quads.count,tint:screen.visible ? veil.alpha.value : 0}; },
+    get shown() { return {quads:quads.count,draws:quads.visible ? 1 : 0,tint:screen.visible ? veil.alpha.value : 0}; },
     clear() {
       for (const s of slots) s.age = s.life = 0;
       glow.slot = null;
+      keep.clear();
+      yuuki.clear();
       held.square = held.shadow = held.octave = held.comet = null;
       stars.length = 0;
       pointCount = 0;
@@ -436,7 +454,7 @@ export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = 
     // One picture with every shape, so their shaders are ready before the first skill.
     warm(camera, point) {
       // Long enough to outlive the first frame's time step; clear() follows.
-      for (const kind of Object.values(K)) spawn(kind,FACE,point,.01,.01,30,colors.kirito.light);
+      for (const kind of [...Object.values(K),...yuuki.kinds]) spawn(kind,FACE,point,.01,.01,30,colors.kirito.light);
       this.update(1/60,camera);
     }
   };

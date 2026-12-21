@@ -7,7 +7,6 @@ import { begin, bladeAt, lengthOf, limbAt, place, poseAt, refoot } from './moves
 import { createStrike, standing, standingSide, stepOf, turnsOf } from './strike.js';
 import { createStrikeFx, looks } from './strike-fx.js';
 import { createSkillFx } from './skill-fx.js';
-import { createYuukiFx } from './yuuki-fx.js';
 import { createStrikeSound } from './strike-sound.js';
 import { createStrikeDebug } from './strike-debug.js';
 import { createCombo } from './combo.js';
@@ -37,7 +36,7 @@ const each = (value, i) => Array.isArray(value) ? value[i] : value;
 
 export async function createFight({quality = () => 'laptop', player, hero, scene, pieces, field, ground, line, skillsOf, debug, foes, vitals, struck = () => {}, status = null, kit = null, edge = {attack:() => 1, guard:() => 1}, wear = () => {}, thump = () => {}, fallen, learn = {cast() {}, parried() {}}}) {
   const arms = await loadWeapons(heroes), dummiesHere = createDummies(pieces,field), targets = [...dummiesHere,...foes.targets];
-  const calm = matchMedia('(prefers-reduced-motion:reduce)'), fx = createStrikeFx(scene,{calm:calm.matches}), skillFx = createSkillFx(scene,{calm:calm.matches,quality}), yuukiFx = createYuukiFx(scene,{calm:calm.matches,quality});
+  const calm = matchMedia('(prefers-reduced-motion:reduce)'), fx = createStrikeFx(scene,{calm:calm.matches}), skillFx = createSkillFx(scene,{calm:calm.matches,quality});
   const sound = createStrikeSound(line), cinema = createCinema({calm:calm.matches}), combo = createCombo(), tracing = debug ? createStrikeDebug(scene,targets) : null;
   const posers = new Map(), strikes = new Map(), rules = new Map(), kick = new T.Vector3(), mover = createMover(), screen = new T.Vector3();
   let spec, poser, gear, gait, drawing, clock = 0, drawn = 0, shares = {torso:0,arms:0,body:0};
@@ -144,9 +143,9 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
         trails[hand] = true;
       } else endTrail(hand);
     }
-    // Skills with a signature light (skill-fx.js, Yuuki's in yuuki-fx.js) draw their figures there instead.
-    const signer = skillFx.has(raw.id) ? skillFx : yuukiFx.has(raw.id) ? yuukiFx : null, signed = Boolean(signer);
-    if (signed) signer.step(raw,step,() => {
+    // Skills with a signature light (skill-fx.js, Yuuki's through yuuki-fx.js in the same mesh) draw their figures there instead.
+    const signed = skillFx.has(raw.id);
+    if (signed) skillFx.step(raw,step,() => {
       const [hilt,tip] = limb(each(by,0))(1), last = windows.length-1;
       Object.assign(where,{yaw:player.rotation.y,dash:raw.dash ?? 0,end:windows[last][1],lastImpact:Math.floor((windows[last][0]+windows[last][1])/2)});
       where.hilt.fromArray(hilt);
@@ -637,7 +636,6 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       show = skill && {skill,idle:calm.matches && !asked ? -Infinity : resting-12,over:false};
       fx.clear();
       skillFx.clear();
-      yuukiFx.clear();
     },
     since:() => since,
     held:() => gear?.held() ?? null,
@@ -666,10 +664,11 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       gear.reveal(twin,shine(),light && looks[light].color);
     },
     // After the camera has moved, which the streaks of light face.
-    light(dt, camera) { fx.update(stop ? 0 : dt,camera); skillFx.update(stop ? 0 : dt,camera,dt); yuukiFx.update(stop ? 0 : dt,camera,dt); },
+    light(dt, camera) { fx.update(stop ? 0 : dt,camera); skillFx.update(stop ? 0 : dt,camera,dt); },
     // The signature light of the skills, for tests.
     get skillFx() { return skillFx.shown; },
-    get yuukiFx() { return yuukiFx.shown; },
+    // Yuuki's light is in the same mesh; kept under her name for her tests.
+    get yuukiFx() { return skillFx.shown; },
     // Puts every effect in front of the camera for one picture, so that the first attack finds its shaders ready.
     warm(camera) {
       const at = camera.getWorldDirection(new T.Vector3()).multiplyScalar(4).add(camera.position), up = new T.Vector3(0,1,0);
@@ -680,9 +679,8 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       for (const mark of ['square','star']) fx.figure(mark,at.toArray(),0,4,spec.id);
       fx.update(1/60,camera);
       skillFx.warm(camera,at);
-      yuukiFx.warm(camera,at);
     },
-    clear() { fx.clear(); skillFx.clear(); yuukiFx.clear(); },
+    clear() { fx.clear(); skillFx.clear(); },
     // Forget the way so far, after a jump to another place. He who fell gets up there.
     halt() {
       mover.stop();
