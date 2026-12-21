@@ -104,7 +104,8 @@ def shared(session, width, height):
             wheel(page,fingers,dx,dy)
             expect(page.locator(panel)).to_be_visible()
             page.wait_for_timeout(700)  # the browser swallows a tap that comes right after a swipe
-            page.locator(panel+" form button").tap()
+            # The map and the book are pages of the menu window now; its close button ends them.
+            page.locator("#menuClose").tap()
             expect(page.locator(panel)).to_be_hidden()
         page.locator(".th-pm[data-slot='2']").tap()
         expect(page.locator(".th-pm[data-slot='2']")).to_have_class("th-btn th-pm active",timeout=60000)

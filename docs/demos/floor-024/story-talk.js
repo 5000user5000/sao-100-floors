@@ -47,7 +47,10 @@ export function talkStory(ctx, quest) {
     const {steps:ask,effects:asked} = scenes['ferry-ask'], {steps,effects} = scenes['ferry-out'];
     return {steps:[...ask,...steps],effects:[...asked,...effects]};
   }
-  const target = () => director.playing || owner() ? 'story' : here() ? 'story-'+here() : quest.target();
+  // A clue of the main quest not yet found comes before a desk in the same place: the logbook lies on 澄's counter, where the
+  // fishing-kit desk also is, and would otherwise never be offered while the kit is on sale.
+  const unfound = () => { const clue = quest.target(); return clue && !(quest.clues?.() ?? {})[clue === 'map' ? 'route' : clue] ? clue : null; };
+  const target = () => director.playing || owner() ? 'story' : unfound() ?? (here() ? 'story-'+here() : quest.target());
   // The next tutorial step that fits where the player is and what is done, once each.
   function wanted() {
     const clues = quest.clues?.() ?? {}, any = clues.logbook || clues.buoy, both = clues.logbook && clues.buoy;
@@ -79,7 +82,7 @@ export function talkStory(ctx, quest) {
   return {
     ...quest,target,update,
     inspect() {
-      const name = here();
+      const name = unfound() ? null : here();
       if (director.playing || owner()) return false;
       if (!name) return quest.inspect();
       if (name.startsWith('shop:')) return ctx.shop.open(name.slice(5));
@@ -125,7 +128,7 @@ export function talkStory(ctx, quest) {
     story,
     paused:() => director.playing || Boolean(owner()) || quest.paused(),
     view() {
-      const view = quest.view(), name = here();
+      const view = quest.view(), name = unfound() ? null : here();
       return {...view,prompt:view.prompt && !name ? view.prompt : name ? {target:'story',label:all()[name].label} : null,dialog:owner()?.view() ?? director.view() ?? view.dialog};
     }
   };

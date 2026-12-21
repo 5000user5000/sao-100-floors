@@ -205,7 +205,8 @@ def records(browser, url):
     game = Game(browser, url, query="?map=review")
     page = game.page
     page.keyboard.press("m")
-    expect(page.locator("#trips button")).to_have_count(10)
+    # The ten places and yards of the first version, with the seven stones of travel-stops.js added since (two of them stand for planned places).
+    expect(page.locator("#trips button")).to_have_count(15)
     page.locator("[data-place=bellback-arena]").click()
     page.wait_for_function("!test24.read().moving")
     assert abs(game.read()["z"]+2941) < .01

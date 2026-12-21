@@ -288,9 +288,9 @@ const nearLayer = createNearLayer({scene,camera});
       renderer.toneMapping = tone;
     }
   }
-  function watchPrograms() {
+  function watchPrograms(root = scene) {
     const fresh = [];
-    scene.traverse(o => {
+    root.traverse(o => {
       if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
       const list = [o.material].flat();
       if (list.every(m => compiled.has(m))) return;
@@ -925,6 +925,9 @@ const nearLayer = createNearLayer({scene,camera});
   snowCover.prepare();
   await warmPrograms();
   ready = true;
+  // Something added straight to the scene later (a shop keeper streamed in as the quay comes near) starts its build at once,
+  // not up to twenty pictures later, so the picture that first shows it does not build it.
+  scene.addEventListener('childadded',({child}) => { watchPrograms(child); });
   notes = failures.map(f => '模型載入失敗｜' + f.reason.message).join('\n');
   fight.warm(camera);
   frame(performance.now());
