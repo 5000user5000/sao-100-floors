@@ -1,9 +1,9 @@
 import * as T from 'three';
 import { budgetOf, cuesAt, has, palettes, signatures, tintAt, tintFor } from './skill-fx-data.js';
 
-// The signature light of the sword skills (see skill-fx-data.js for the timing). Two draws at most: one instanced mesh of
-// quads that face the camera, lie along a line or lie flat, each drawn by its own shape in one shader, and a full-screen
-// tint. Both are hidden while nothing shows, so an idle scene draws nothing more. All slots are made once.
+// The signature light of the sword skills (see skill-fx-data.js for the timing). One draw at most: one instanced mesh of
+// quads that face the camera, lie along a line or lie flat, each drawn by its own shape in one shader; the full-screen
+// tint is DOM over the canvas. Both are hidden while nothing shows, so an idle scene draws nothing more. All slots are made once.
 const K = {glow:0,chevron:1,crescent:2,shock:3,slit:4,square:5,sparkle:7,eight:8,octave:9,comet:10,needle:11,rings:12,line:13,star:14,burst:15};
 const FACE = 0, ALONG = 1, FLAT = 2;
 
@@ -152,22 +152,33 @@ export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = 
   quads.renderOrder = 5;
   quads.setColorAt(0,slots[0].color);
   scene.add(quads);
-  // The tint: a quad in clip space over the whole picture, with speed lines towards the edges if asked.
-  const veil = {color:{value:new T.Color()},alpha:{value:0},lines:{value:0},time:uniforms.time};
-  const screen = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:veil,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,
-    vertexShader:'varying vec2 q; void main(){ q=position.xy; gl_Position=vec4(position.xy,0.,1.); }',fragmentShader:`
-    uniform vec3 color; uniform float alpha, lines, time; varying vec2 q;
-    void main(){
-      float a=atan(q.y,q.x), r=length(q);
-      float n=fract(sin(floor(a*38./6.2832*6.)*71.3)*913.7);
-      float streak=step(.55,n)*smoothstep(.35,1.1,r);
-      float k=alpha*(1.+lines*streak*1.4);
-      gl_FragColor=vec4(mix(color,vec3(1.),lines*streak*.6),min(.85,k));
-    }`}));
-  screen.frustumCulled = false;
-  screen.renderOrder = 999;
-  screen.visible = false;
-  scene.add(screen);
+  // The tint: plain DOM over the canvas, not a quad in the scene. A quad there is blended in linear light before the
+  // cinema pipeline's tone mapping, gamma and bloom, so an alpha of .32 came out as a two-thirds white screen. Over the
+  // finished picture the alpha is what one sees, and it adds no draw call. Speed lines towards the edges if asked.
+  const veil = {color:{value:new T.Color()},alpha:{value:0},lines:{value:0}};
+  const doc = globalThis.document;
+  const screen = {visible:false,root:null,lines:null};
+  if (doc?.body) {
+    const root = screen.root = doc.createElement('div');
+    root.id = 'skill-tint';
+    root.setAttribute('aria-hidden','true');
+    root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:0;display:none;overflow:hidden';
+    const lines = screen.lines = doc.createElement('div');
+    lines.style.cssText = 'position:absolute;inset:-25%;background:repeating-conic-gradient(from 0deg at 50% 50%,transparent 0deg 3.2deg,#fff 3.4deg 3.8deg,transparent 4deg 7deg);'+
+      '-webkit-mask:radial-gradient(circle at 50% 50%,transparent 0 22%,#000 60%);mask:radial-gradient(circle at 50% 50%,transparent 0 22%,#000 60%)';
+    root.append(lines);
+    // First in the body: over the canvas (not positioned), under every positioned piece of the HUD that follows.
+    doc.body.prepend(root);
+  }
+  const showVeil = on => {
+    screen.visible = on;
+    if (!screen.root) return;
+    screen.root.style.display = on ? 'block' : 'none';
+    if (!on) return;
+    screen.root.style.background = '#'+veil.color.value.getHexString(T.SRGBColorSpace);
+    screen.root.style.opacity = String(Math.min(.85,veil.alpha.value));
+    screen.lines.style.display = veil.lines.value ? 'block' : 'none';
+  };
 
   let time = 0, ring = 0, tint = null, tintAge = 0;
   const glow = {slot:null}, held = {square:null,shadow:null,octave:null,comet:null};
@@ -406,7 +417,7 @@ export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = 
         veil.alpha.value = tintAt(tint,tintAge);
         if (tintAge >= tint.seconds) tint = null;
       }
-      screen.visible = Boolean(tint) && veil.alpha.value > 0;
+      showVeil(Boolean(tint) && veil.alpha.value > 0);
     },
     // The live pieces, for tests: how many quads and whether the tint shows.
     get shown() { return {quads:quads.count,tint:screen.visible ? veil.alpha.value : 0}; },
@@ -418,14 +429,13 @@ export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = 
       pointCount = 0;
       tint = null;
       quads.count = 0;
-      quads.visible = screen.visible = false;
+      quads.visible = false;
+      showVeil(false);
     },
-    // One picture with every shape and the tint, so their shaders are ready before the first skill.
+    // One picture with every shape, so their shaders are ready before the first skill.
     warm(camera, point) {
       // Long enough to outlive the first frame's time step; clear() follows.
       for (const kind of Object.values(K)) spawn(kind,FACE,point,.01,.01,30,colors.kirito.light);
-      tint = {seconds:30,alpha:.001,lines:true};
-      tintAge = .01;
       this.update(1/60,camera);
     }
   };
