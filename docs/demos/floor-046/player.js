@@ -25,24 +25,50 @@ export async function createPlayer({ scene }) {
   else { sword.position.set(0.35, 0.95, 0.15); body.add(sword); }
   sword.traverse((o) => { if (o.isMesh) o.castShadow = true; });
 
-  // 盾：素木團牌（直徑 0.8 m 拼板圓牌、藤條包邊、背後皮把手；無紋章、無金屬面）。
-  // 掛在 body 底下，每幀跟到左手骨的位置；朝向以身體為準（舉盾時正對前方），不跟手骨亂轉。
+  // 盾：素木團牌（直徑 0.8 m、五片直拼木板、藤條纏繞包邊、背後兩道橫檔＋藤纏把手；無紋章、無金屬面）。
+  // 木面：Poly Haven fine_grained_wood（CC0，與院門同一組貼圖）寫實 PBR；藤條：程序生成的斜纏紋理（canvas，無外部檔）。
+  // 盾掛在左手骨（rig.leftHandBone）底下：位置由手骨決定，翻滾、倒地時一起轉；朝向每幀用身體座標系重算（平時側掛、舉盾正對前方），把手對準手心。
   const shield = new THREE.Group(); shield.name = 'player-shield';
-  { const wood = new THREE.MeshStandardMaterial({ color: 0x8a6f52, roughness: 0.82, metalness: 0 });
-    const wood2 = new THREE.MeshStandardMaterial({ color: 0x7a6047, roughness: 0.85, metalness: 0 });
-    const rattan = new THREE.MeshStandardMaterial({ color: 0x5e4a34, roughness: 0.7, metalness: 0 });
-    const R = 0.4, T = 0.045, boards = 5, bw = (2 * R) / boards;
-    for (let i = 0; i < boards; i++) {           // 五片直拼木板，圓形外輪廓（每片按所在位置的弦長裁高）
-      const cx = -R + bw * (i + 0.5), half = Math.sqrt(Math.max(0, R * R - (Math.abs(cx) + (Math.abs(cx) > bw * 0.6 ? bw * 0.35 : 0)) ** 2));
-      const b = new THREE.Mesh(new THREE.BoxGeometry(bw - 0.006, half * 2, T), i % 2 ? wood2 : wood); b.position.x = cx; shield.add(b);
+  const R = 0.4, T = 0.038, GRIP_Z = -T / 2 - 0.05;
+  { const tl = new THREE.TextureLoader();
+    const wt = (n, srgb) => { const t = tl.load(`./textures/door_wood_${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.6, 1.6); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const wmap = wt('diff', true), wnor = wt('nor', false), wrough = wt('rough', false);
+    const plank = (tint, off) => { const m = new THREE.MeshStandardMaterial({ map: wmap.clone(), normalMap: wnor.clone(), roughnessMap: wrough.clone(), color: tint, roughness: 1, metalness: 0, normalScale: new THREE.Vector2(1.5, 1.5) });
+      for (const k of ['map', 'normalMap', 'roughnessMap']) { m[k].offset.set(off, off * 0.37); m[k].needsUpdate = true; } return m; };
+    const tints = [0xcdb397, 0xbfa283, 0xd3bb9e, 0xb89c7d, 0xc8ae90];
+    const boards = 5, bw = (2 * R) / boards, gap = 0.009;
+    for (let i = 0; i < boards; i++) {           // 每片板 = 圓與直條的交集，外緣是真的圓弧；板間留 9 mm 縫，縫後襯一片深色底板
+      const x0 = -R + bw * i + gap / 2, x1 = -R + bw * (i + 1) - gap / 2, sh = new THREE.Shape(), N = 10;
+      const yAt = (x) => Math.sqrt(Math.max(0, R * R - x * x));
+      sh.moveTo(x0, -yAt(x0)); for (let k = 0; k <= N; k++) { const x = x0 + (x1 - x0) * k / N; sh.lineTo(x, -yAt(x)); }
+      for (let k = N; k >= 0; k--) { const x = x0 + (x1 - x0) * k / N; sh.lineTo(x, yAt(x)); }
+      const g = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1, curveSegments: 4 });
+      g.translate(0, 0, -T / 2);
+      const b = new THREE.Mesh(g, plank(tints[i], i * 0.21)); b.name = 'shield-plank'; shield.add(b);
     }
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.005, R - 0.005, T * 0.9, 40), wood); disc.rotation.x = Math.PI / 2; shield.add(disc);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.028, 8, 40), rattan); shield.add(rim);
-    for (const y of [-0.17, 0.17]) { const bat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.03), wood2); bat.position.set(0, y, -T / 2 - 0.015); shield.add(bat); }   // 背後兩道橫檔
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.035), rattan); grip.position.set(0, 0, -T / 2 - 0.045); shield.add(grip); }
-  body.add(shield);
-  shield.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  const handW = new THREE.Vector3(), SH_HOLD = new THREE.Euler(0.12, Math.PI / 2 - 0.18, 0), SH_RAISE = new THREE.Euler(0, 0, 0);
+    const backing = new THREE.Mesh(new THREE.CircleGeometry(R - 0.006, 48), new THREE.MeshStandardMaterial({ color: 0x2a2017, roughness: 0.95, side: THREE.DoubleSide })); backing.position.z = -T / 2 + 0.006; shield.add(backing);
+    // 藤條包邊：canvas 斜纏紋
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 32; const cx = cv.getContext('2d');
+    cx.fillStyle = '#6b5233'; cx.fillRect(0, 0, 256, 32);
+    for (let x = -32; x < 288; x += 8) { const gr = cx.createLinearGradient(x, 0, x + 8, 0); gr.addColorStop(0, '#4a3822'); gr.addColorStop(0.45, '#9a7c52'); gr.addColorStop(1, '#4a3822');
+      cx.fillStyle = gr; cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x + 8, 0); cx.lineTo(x + 18, 32); cx.lineTo(x + 10, 32); cx.fill(); }
+    const rt = new THREE.CanvasTexture(cv); rt.colorSpace = THREE.SRGBColorSpace; rt.wrapS = rt.wrapT = THREE.RepeatWrapping; rt.repeat.set(16, 1); rt.anisotropy = 8;
+    const rb = new THREE.CanvasTexture(cv); rb.wrapS = rb.wrapT = THREE.RepeatWrapping; rb.repeat.set(16, 1);
+    const rattan = new THREE.MeshStandardMaterial({ map: rt, bumpMap: rb, bumpScale: 2.2, roughness: 0.78, metalness: 0 });
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(R + 0.004, 0.026, 10, 72), rattan); rim.scale.z = 1.25; shield.add(rim);
+    const batMat = plank(0x9e8163, 0.5);
+    for (const y of [-0.16, 0.16]) { const bat = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.022), batMat); bat.position.set(0, y, -T / 2 - 0.011); shield.add(bat); }   // 背後兩道橫檔
+    // 把手：兩塊木座＋藤纏握桿（直立，左手直握）
+    const rh = new THREE.CanvasTexture(cv); rh.colorSpace = THREE.SRGBColorSpace; rh.wrapS = rh.wrapT = THREE.RepeatWrapping; rh.repeat.set(4, 1); rh.rotation = Math.PI / 2;
+    const gripMat = new THREE.MeshStandardMaterial({ map: rh, roughness: 0.8, metalness: 0 });
+    for (const y of [-0.085, 0.085]) { const blk = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.035, 0.05), batMat); blk.position.set(0, y, -T / 2 - 0.025); shield.add(blk); }
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.2, 12), gripMat); grip.position.set(0, 0, GRIP_Z); shield.add(grip); }
+  const handBone = rig.leftHandBone || null;
+  (handBone || body).add(shield);
+  shield.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const SH_HOLD = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, Math.PI / 2 - 0.18, 0)), SH_RAISE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.04, 0.1, 0));
+  const GRIP_LOCAL = new THREE.Vector3(0, 0, GRIP_Z), GRIP_RAISED = new THREE.Vector3(0, 0, GRIP_Z - 0.03), _hw = new THREE.Vector3(), _q = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _m = new THREE.Matrix4(), _mi = new THREE.Matrix4(), _one = new THREE.Vector3(1, 1, 1), _off = new THREE.Vector3();
+  const _bq = new THREE.Quaternion(), _rq = new THREE.Quaternion();
 
   // 劍氣弧（攻擊時一閃）
   const slashMat = new THREE.MeshBasicMaterial({ color: 0xe6e2d6, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
@@ -134,7 +160,7 @@ export async function createPlayer({ scene }) {
       const atk = this.attackT > 0 && !this.shield;
       rig.updatePose({ speed: this.animSpd, walkPhase: this.walkPhase, time: this.animTime, combatReady: true, attackType: atk ? 'attack' : 'none', attackProg: atk ? 1 - this.attackT / ATK_T : 0 });
       const B = rig.bones;
-      if (this.shield && B) { B.leftArm.rotation.set(-1.32, 0.42, -0.18); B.leftForeArm.rotation.set(-0.95, 0, 0.55); B.spine.rotation.x += 0.08; }
+      if (this.shield && B) { const sp = P.SHIELD_POSE; B.leftArm.rotation.set(...sp.arm); B.leftForeArm.rotation.set(...sp.fore); B.spine.rotation.x += 0.08; }
     } else {
       const bob = this.moving ? Math.abs(Math.sin(this.walkT)) * 0.06 : Math.sin(performance.now() / 900) * 0.01;
       rig.group.position.y = bob; rig.group.rotation.x = this.moving ? 0.09 : 0;
@@ -142,12 +168,16 @@ export async function createPlayer({ scene }) {
     }
     if (this.dodgeT > 0) { const k = 1 - this.dodgeT / DODGE_T; rig.group.rotation.x = k * Math.PI * 2; rig.group.position.y = 0.55 * Math.sin(k * Math.PI) + 0.45; rig.group.position.z = 0; }
     if (this.down > 0 || this.dead) { rig.group.rotation.x = -1.35; rig.group.position.y = 0.25; }
-    // 盾：跟著左手骨；平時側掛在左手外側，舉盾時正對前方擋在胸前
-    body.updateMatrixWorld(true);
-    if (rig.leftHandBone) { rig.leftHandBone.getWorldPosition(handW); body.worldToLocal(handW); } else handW.set(0.3, 0.95, 0.1);
-    if (this.shield) { shield.position.set(handW.x * 0.4, Math.max(handW.y, 1.0), Math.max(handW.z, 0.3) + 0.12); shield.rotation.copy(SH_RAISE); }
-    else { shield.position.set(handW.x + 0.12, handW.y + 0.02, handW.z); shield.rotation.copy(SH_HOLD); }
-    if (this.dodgeT > 0 || this.down > 0 || this.dead) { shield.position.applyEuler(rig.group.rotation); shield.position.y += rig.group.position.y; }
+    // 盾：綁在左手骨上。世界朝向 = 身體朝向 × 翻滾／倒地旋轉 × 握持姿勢；位置 = 手心（把手中心對準手骨）。
+    group.updateMatrixWorld(true);
+    body.getWorldQuaternion(_bq); _rq.setFromEuler(rig.group.rotation);
+    _q.copy(_bq).multiply(_rq).multiply(this.shield ? SH_RAISE : SH_HOLD);
+    if (handBone) {
+      handBone.getWorldPosition(_hw);
+      _off.copy(this.shield ? GRIP_RAISED : GRIP_LOCAL).applyQuaternion(_q);   // 舉盾時手指會往前伸，盾面再往前 3 cm 免得手指穿出盾面 _hw.sub(_off);          // 盾心 = 手心 − 把手偏移
+      _m.compose(_hw, _q, _one); _mi.copy(handBone.matrixWorld).invert(); _m.premultiply(_mi);
+      _m.decompose(shield.position, shield.quaternion, shield.scale);
+    } else { shield.position.set(0.3, 0.95, 0.1); shield.quaternion.copy(this.shield ? SH_RAISE : SH_HOLD); }
     // 劍氣
     if (this.attackT > 0) { const k = 1 - this.attackT / ATK_T; slash.position.set(Math.sin(this.yaw) * 0.6, 1.1, Math.cos(this.yaw) * 0.6); slash.rotation.set(-Math.PI / 2, 0, -this.yaw + Math.PI / 2 - (k * 1.6 - 0.8)); slashMat.opacity = 0.55 * Math.sin(k * Math.PI); } else slashMat.opacity = 0;
     // 受擊閃白
@@ -157,6 +187,7 @@ export async function createPlayer({ scene }) {
     return this.dead ? 'dead' : '';
   };
   P.ATK_RANGE = ATK_RANGE;
+  P.SHIELD_POSE = { arm: [-1.6, 0.4, -0.6], fore: [0, 1.2, 1.4] };   // 舉盾時左上臂／前臂（手停在胸前偏左，盾心約在胸口高）
   P.dispose = function () {
     scene.remove(group);
     group.traverse((o) => { if (o.geometry) o.geometry.dispose(); const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) { for (const k of Object.keys(m)) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose(); } });
