@@ -332,7 +332,11 @@ def main():
         m = ctx.new_page()
         m.on("pageerror", lambda e: errors.append("mobile " + str(e)))
         m.on("console", lambda x: x.type == "error" and errors.append("mobile " + x.text))
+        # 手機預設是共用觸控介面；先確認它載入，再用 ?hud=own 測本層原本的搖桿
         m.goto(base + "?nologin")
+        m.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
+        assert m.evaluate("document.documentElement.dataset.hud") == "shared", "shared touch HUD not loaded"
+        m.goto(base + "?nologin&hud=own")
         m.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
         # R25：手機觸控按鈕至少 44px；對話時收起搖桿與動作鍵
         small = m.evaluate("[...document.querySelectorAll('.btns button, #actpad button')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect()).filter((r) => r.height < 44 || r.width < 44).length")

@@ -32,6 +32,8 @@ import { buildSky } from './sky.js';
 import { clearDistance } from '../../shared/camera/follow-camera.js';
 import { Post } from './post.js';
 import { createHero } from './hero.js';
+import { createSharedHud } from './hud-shared.js';
+import { createFeel, hitStop, browserVibrate } from '../../shared/feel/feel.js';
 import { buildP2Props } from './p2-props.js';
 import { loadCliffKit, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
 
@@ -270,6 +272,10 @@ const fight = new Fight({ scene, camera, foes, boss, player, state, hud, music, 
   onRespawn: () => { potions?.stop(); const n = NODES.find((m) => m.id === (state.lastNode === 'hall' ? 'sluice' : state.lastNode)) || NODES[0]; travel(n); hud.flash(`在 ${n.short} 重新站起`); },
   onBossDefeated: () => { hud.discovered.add('hall'); } });
 if (quest.flag('flag_f085_trihead_defeated')) fight.setDefeated();
+// 共用打擊手感（docs/shared/feel，來源第 24 層）：命中與受擊的鏡頭晃動、手機震動
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const feel = createFeel({ vibrate: browserVibrate(), reducedMotion: still.matches });
+{ const own = fight.pop.bind(fight); fight.pop = (text, wp, cls = '') => { if (cls === 'hurt') feel.emit('hurt'); else if ((cls === '' || cls === 'crit') && /\d/.test(text)) feel.landed({ crit: cls === 'crit' }); return own(text, wp, cls); }; }
 // 角色動作跟著戰鬥：攻擊、劍技、閃避
 if (hero) for (const [k, run] of [['attack', () => hero.attack()], ['skill', (id) => hero.attack(id)], ['dodge', () => hero.dodge()]]) {
   const own = fight[k].bind(fight); fight[k] = (...a) => { const ok = own(...a); if (ok) run(...a); return ok; };
@@ -458,6 +464,13 @@ tap('b-potion', () => usePotion(potions.pick()));
 document.getElementById('prompt').onclick = use;
 tap('b-guard', () => fight.guard(true));
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) document.getElementById('b-guard').addEventListener(ev, () => fight.guard(false));
+// 共用觸控介面：手機預設開啟，?hud=own 切回本層觸控鍵，?hud=shared 桌機也開
+const hudMode = params.get('hud') || (touch ? 'shared' : 'own');
+const shud = hudMode === 'shared' ? await createSharedHud({
+  attack: () => fight.attack(), skill: (id) => fight.skill(id), dodge: () => fight.dodge(moveAngle()), use: () => (use(), true),
+  run: (on) => { runToggle = on; }, fighting: () => !!fight.tri.engaged,
+  look: (dx, dy) => { state.camYaw -= dx * 0.005; state.pitch = Math.max(0.05, Math.min(1.2, state.pitch + dy * 0.004)); } }) : null;
+if (shud) for (const id of ['joy', 'actpad', 'runbtn']) document.getElementById(id)?.style.setProperty('display', 'none');
 const stick = joystick(document.getElementById('joy'), document.querySelector('#joy i'));
 let runToggle = false;
 document.getElementById('runbtn').onclick = (e) => { runToggle = !runToggle; e.currentTarget.setAttribute('aria-pressed', String(runToggle)); };
@@ -493,7 +506,8 @@ function inputVec() {
   if (keys.has('KeyS') || keys.has('ArrowDown')) fy -= 1;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) fx -= 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) fx += 1;
-  return [fx + stick.x, fy - stick.y];
+  const [sx, sy] = shud ? shud.vec() : [0, 0];
+  return [fx + stick.x + sx, fy - stick.y + sy];
 }
 function moveAngle() { const [fx, fy] = inputVec(); return Math.hypot(fx, fy) > 0.08 ? state.camYaw + Math.atan2(fx, fy) : undefined; }
 let fpsAcc = 0, fpsN = 0;
@@ -568,6 +582,8 @@ function frame() {
   }
   camera.position.set(cx, ch, -cy);
   camera.lookAt(state.x, ph + 1.5, -state.y);
+  { const v = feel.step(dt, hud.open || story.open); camera.position.x += v.x; camera.position.y += v.y; camera.position.z += v.z; camera.rotateZ(v.roll); }
+  shud?.hp(fight.pc.hp, PLAYER.hp);
   skyset.follow(camera);
   sun.position.set(state.x + SUN_DIR.x * 150, ph + SUN_DIR.y * 150, -state.y + SUN_DIR.z * 150); sun.target.position.set(state.x, ph, -state.y);
   cutUniforms.uCam.value.copy(camera.position); cutUniforms.uPly.value.set(state.x, ph + 1.2, -state.y);
