@@ -8,6 +8,7 @@
  */
 
 import * as THREE from 'three';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { BLOOM_LAYER } from './world-assets.js';
 export { SWORD_SKILLS, SWORD_SKILL_MAP, DEFAULT_EQUIPPED_SKILLS } from './world-data.js';
 
@@ -458,30 +459,64 @@ export function createTrainingDummies(scene, mats, getWalkableHeight) {
   });
   const woodPostMat = mats?.wood || new THREE.MeshStandardMaterial({ color: 0x6b4f38, roughness: 0.85 });
 
-  // Ground training pad border posts & wooden rack framing the terrace
+  // Ground training pad border posts batched into 1 InstancedMesh (5 DC -> 1 DC!)
   const fencePositions = [
-    [-125.5, -6.5], [-125.5, 0], [-125.5, 6.5], [-119.5, -6.8], [-119.5, 6.8]
+    [-133.5, -6.5], [-133.5, 0], [-133.5, 6.5], [-126.2, -6.8], [-126.2, 6.8]
   ];
   const postGeo = new THREE.CylinderGeometry(0.14, 0.16, 1.35, 8);
-  fencePositions.forEach(([fx, fz]) => {
-    const p = new THREE.Mesh(postGeo, woodPostMat);
-    p.position.set(fx, getWalkableHeight(fx, fz) + 0.65, fz);
-    p.receiveShadow = true;
-    root.add(p);
+  const postIm = new THREE.InstancedMesh(postGeo, woodPostMat, fencePositions.length);
+  const _dm = new THREE.Matrix4();
+  fencePositions.forEach(([fx, fz], idx) => {
+    _dm.makeTranslation(fx, getWalkableHeight(fx, fz) + 0.65, fz);
+    postIm.setMatrixAt(idx, _dm);
   });
+  postIm.instanceMatrix.needsUpdate = true;
+  postIm.receiveShadow = true;
+  root.add(postIm);
 
   const dummySpecs = [
-    { id: 'dummy_0', name: '訓練木人・甲', x: -120.2, z: -4.2, armored: false, rotY: Math.PI * 0.42 },
-    { id: 'dummy_1', name: '訓練木人・乙（重裝）', x: -123.0, z: 0.0, armored: true, rotY: Math.PI * 0.5 },
-    { id: 'dummy_2', name: '訓練木人・丙', x: -120.2, z: 4.2, armored: false, rotY: Math.PI * 0.58 }
+    { id: 'dummy_0', name: '訓練木人・甲', x: -128.5, z: -4.2, armored: false, rotY: Math.PI * 0.42 },
+    { id: 'dummy_1', name: '訓練木人・乙（重裝）', x: -131.0, z: 0.0, armored: true, rotY: Math.PI * 0.5 },
+    { id: 'dummy_2', name: '訓練木人・丙', x: -128.5, z: 4.2, armored: false, rotY: Math.PI * 0.58 }
   ];
 
   const baseGeo = new THREE.CylinderGeometry(0.42, 0.52, 0.24, 10);
-  const poleGeo = new THREE.CylinderGeometry(0.08, 0.10, 1.68, 8);
-  const torsoGeo = new THREE.CylinderGeometry(0.28, 0.23, 0.78, 10);
-  const shoulderGeo = new THREE.BoxGeometry(0.76, 0.18, 0.24);
-  const headGeo = new THREE.CylinderGeometry(0.17, 0.16, 0.34, 10);
-  const plateGeo = new THREE.BoxGeometry(0.44, 0.52, 0.09);
+  const baseIm = new THREE.InstancedMesh(baseGeo, ironStandMat, dummySpecs.length);
+  dummySpecs.forEach((sp, idx) => {
+    _dm.makeTranslation(sp.x, getWalkableHeight(sp.x, sp.z) + 0.12, sp.z);
+    baseIm.setMatrixAt(idx, _dm);
+  });
+  baseIm.instanceMatrix.needsUpdate = true;
+  baseIm.castShadow = true;
+  baseIm.receiveShadow = true;
+  root.add(baseIm);
+
+  // Merge each dummy's 6 pivot parts into 1 vertex-colored mesh (18 DC -> 3 DC, preserves emissive hit flash!)
+  const bakePart = (geo, mat4, hex) => {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    if (mat4) g.applyMatrix4(mat4);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    const c = new THREE.Color(hex);
+    const arr = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    for (const a of Object.keys(g.attributes)) {
+      if (a !== 'position' && a !== 'normal' && a !== 'uv' && a !== 'color') g.deleteAttribute(a);
+    }
+    geo.dispose();
+    return g;
+  };
+  const sharedDummyGeo = BufferGeometryUtils.mergeGeometries([
+    bakePart(new THREE.CylinderGeometry(0.08, 0.10, 1.68, 8), new THREE.Matrix4().makeTranslation(0, 0.84, 0), 0x6b4f38),
+    bakePart(new THREE.CylinderGeometry(0.28, 0.23, 0.78, 10), new THREE.Matrix4().makeTranslation(0, 1.02, 0), 0xe6be54),
+    bakePart(new THREE.BoxGeometry(0.76, 0.18, 0.24), new THREE.Matrix4().makeTranslation(0, 1.32, 0), 0xe6be54),
+    bakePart(new THREE.CylinderGeometry(0.17, 0.16, 0.34, 10), new THREE.Matrix4().makeTranslation(0, 1.62, 0), 0xe6be54),
+    bakePart(new THREE.BoxGeometry(0.44, 0.52, 0.09), new THREE.Matrix4().makeTranslation(0, 1.04, 0.24), 0xe6be54),
+    bakePart(new THREE.TorusGeometry(0.29, 0.04, 6, 12), new THREE.Matrix4().compose(new THREE.Vector3(0, 0.72, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), new THREE.Vector3(1, 1, 1)), 0x2f3842)
+  ], false);
 
   const dummies = dummySpecs.map((sp) => {
     const y = getWalkableHeight(sp.x, sp.z);
@@ -489,33 +524,15 @@ export function createTrainingDummies(scene, mats, getWalkableHeight) {
     holder.position.set(sp.x, y, sp.z);
     holder.rotation.y = sp.rotY;
 
-    const base = new THREE.Mesh(baseGeo, ironStandMat);
-    base.position.y = 0.12;
-    base.castShadow = true;
-    base.receiveShadow = true;
-    holder.add(base);
-
     const pivot = new THREE.Group();
     pivot.position.y = 0.22;
     const matCopy = goldArmorMat.clone();
+    matCopy.color.setHex(0xffffff);
+    matCopy.vertexColors = true;
 
-    const pole = new THREE.Mesh(poleGeo, woodPostMat);
-    pole.position.y = 0.84;
-    const torso = new THREE.Mesh(torsoGeo, matCopy);
-    torso.position.y = 1.02;
-    torso.castShadow = true;
-    const shoulder = new THREE.Mesh(shoulderGeo, matCopy);
-    shoulder.position.y = 1.32;
-    const head = new THREE.Mesh(headGeo, matCopy);
-    head.position.y = 1.62;
-    head.castShadow = true;
-    const breast = new THREE.Mesh(plateGeo, matCopy);
-    breast.position.set(0, 1.04, 0.24);
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.04, 6, 12), ironStandMat);
-    band.rotation.x = Math.PI / 2;
-    band.position.y = 0.72;
-
-    pivot.add(pole, torso, shoulder, head, breast, band);
+    const bodyMesh = new THREE.Mesh(sharedDummyGeo, matCopy);
+    bodyMesh.castShadow = true;
+    pivot.add(bodyMesh);
     holder.add(pivot);
     root.add(holder);
 

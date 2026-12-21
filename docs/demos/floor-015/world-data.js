@@ -164,7 +164,7 @@ export const LANDMARKS = {
     id: 'plaza',
     name: '布萊恩港・轉移門廣場',
     zone: 'brinehold',
-    x: -108, z: 0, elev: 32,
+    x: -98.5, z: 0, elev: 32,
     safe: true,
     note: '海拔 +32m 安全圈主城西側轉移門拱廊'
   },
@@ -220,7 +220,7 @@ export const LANDMARKS = {
     id: 'quench_vault',
     name: '隱藏：沉鐵淬火室',
     zone: 'quench_vault',
-    x: -44, z: 56, elev: 0.2,
+    x: -36, z: 56, elev: 0.2,
     safe: false,
     note: '最低潮 40 分鐘露口・無名鍛造大師古爐與 F033 銘文石碑'
   },
@@ -244,7 +244,7 @@ export const LANDMARKS = {
     id: 'anchorpost',
     name: '北岬避潮前哨・錨石站',
     zone: 'anchorpost',
-    x: 44, z: -124, elev: 22,
+    x: 45.5, z: -120.0, elev: 22,
     safe: true,
     note: '海拔 +22m 攻略前哨（高於滿潮 4m）・DKB/ALS 會師基地'
   },
@@ -308,7 +308,7 @@ export const LANDMARKS = {
     id: 'training_grounds',
     name: '布萊恩港・劍技訓練場',
     zone: 'brinehold',
-    x: -115, z: 0, elev: 32,
+    x: -124.5, z: 0, elev: 32,
     safe: true,
     note: '安全圈內 3 座黃金甲冑訓練木人・可自由測試劍技連擊、格擋與爆氣'
   }
@@ -652,7 +652,7 @@ export const NPC_DEFS = [
     name: '渡口鐵索匠・瑪爾塔',
     en: 'Marta the Cable-Master',
     role: '主懸索渡口總管（系統原住民）',
-    x: -57, z: 5.5, elev: 32, rotY: -1.1,
+    x: -60.0, z: 5.8, elev: 32, rotY: -1.1,
     coatHex: 0x3b424c, trimHex: 0xc28135, hairHex: 0x8b3a2b,
     catchphrase: '「紅旗掛上去就是 14 公尺側風，你拿一百萬柯爾來我也不鬆煞車閘！」',
     questIds: ['salt_convoy']
@@ -672,7 +672,7 @@ export const NPC_DEFS = [
     name: '防鏽鐵匠・克勞斯',
     en: 'Klaus the Brine-Smith',
     role: '鹽崖鍛造街首席鐵匠（系統原住民）',
-    x: -95, z: -21, elev: 32, rotY: 0.4,
+    x: -94.0, z: -23.8, elev: 32, rotY: 0.35,
     coatHex: 0x2b2320, trimHex: 0xe07a3c, hairHex: 0x9ca3af,
     catchphrase: '「普通水淬出來的刀，在這裡吹兩天海風就開始生紅斑。想讓高碳鋼咬住鹽峽，得用鹽去馴服它。」',
     questIds: ['quench_seal']
@@ -724,7 +724,7 @@ export const NPC_DEFS = [
     name: '盾衛隊長・巴倫',
     en: 'Captain Baron (DKB)',
     role: '錨石站 DKB 先遣盾衛',
-    x: 42, z: -119, elev: 22, rotY: 2.8,
+    x: 45.5, z: -116.5, elev: 22, rotY: 2.8,
     coatHex: 0xcbd5e1, trimHex: 0xb91c1c, hairHex: 0x475569,
     catchphrase: '「北西古閘的舊洩壓閥突然紊亂，清掉那隻重裝哨兵並重設燈陣機關！」',
     questIds: ['ruin_valves']
@@ -734,7 +734,7 @@ export const NPC_DEFS = [
     name: '斥候・奧托',
     en: 'Scout Otto',
     role: '西南鹽沼／礁灣漁村偵察員',
-    x: -106, z: 114, elev: 4, rotY: -0.9,
+    x: -102.5, z: 113.5, elev: 4, rotY: -0.9,
     coatHex: 0x3b4d3b, trimHex: 0xa38b6d, hairHex: 0x52463a,
     catchphrase: '「礁灣碼頭藏著一隻走私鹽庫密碼箱，聽說解開 1A2B 暗號就能打開它！」',
     shopId: 'wharf_fishmonger',
