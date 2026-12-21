@@ -163,6 +163,14 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
         }
       } else if (!show) for (const hit of sweep(blade,targets,play.struck[i],reach.player)) land(hit,blade,raw,i);
     });
+    // A swing that met nothing in a fight: once, at the point of the sword when its last window closes.
+    const last = windows.length-1;
+    if (!show && combat && !play.landed && !play.missed && step === windows[last][1]-1) {
+      play.missed = true;
+      const [x,y,z] = limb(each(by,last))(1)[1];
+      numbers.push({id:++tags,point:new T.Vector3(x,y+.2,z),value:'MISS',heavy:false,miss:true,age:0});
+      sound.whiff(spec.id);
+    }
   }
   // A star opens at the point of the sword, the square stands around the target.
   function figureAt(tip, mark) {
@@ -178,6 +186,7 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
     const target = targets.find(t => t.id === id), {foot} = target, damage = move.damage[i], heavy = each(move.heavy,i), share = target.share?.(point) ?? (target.drill?.weak ? dummies.drill.weak : 1);
     hits++;
     since = 0;
+    if (strike.play) strike.play.landed = true;
     const lastBlow = i === move.hits.length-1, bursting = move.slot === 'burst' && !show;
     stop = bursting ? cinema.stop(each(move.stop,i)) : each(move.stop,i);
     if (bursting) { cinema.hit(lastBlow); if (lastBlow) sound.boom(lit()); }
@@ -659,9 +668,10 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
     get cinema() { return cinema.view(); },
     get notice() { return clock-told < reading ? message : ''; },
     // Numbers float at a share of the picture's width and height.
-    view:camera => combat || combo.count || numbers.length ? {ready:combat,skills:skills.view(),title:title && named(camera),count:combo.count,left:combo.left,numbers:numbers.map(({id,point,value,heavy,age}) => {
-      const {x,y} = screen.copy(point).setY(point.y+age*.008).project(camera);
-      return {id,value,heavy,x:x*.5+.5,y:.5-y*.5,age:age/floating};
+    view:camera => combat || combo.count || numbers.length ? {ready:combat,skills:skills.view(),title:title && named(camera),count:combo.count,left:combo.left,numbers:numbers.map(({id,point,value,heavy,miss = false,age}) => {
+      // A miss drifts up less, and not at all when motion is to be kept down.
+      const {x,y} = screen.copy(point).setY(point.y+age*(miss ? calm.matches ? 0 : .004 : .008)).project(camera);
+      return {id,value,heavy,miss,x:x*.5+.5,y:.5-y*.5,age:age/floating};
     }),foes:foes.bars(camera,aim)} : null,
     get engaged() { return combat; },
     probe:() => ({id:spec.id,confirmed:Boolean(strike.play?.confirmed),move:strike.play?.index,next:strike.next,settling:Boolean(strike.rest),count:combo.count,stop,hits,swings,drawn:ready(),shares,poser,gait,mode,combat,target:aim.foot,skill:strike.play?.raw.name ?? null,guard:skills.guard,energy:skills.energy,rules:skills,blow,flinch,drill:targets.find(t => t.drill)?.drill,targets,down,foes:foes.foes,

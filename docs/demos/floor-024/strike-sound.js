@@ -85,6 +85,23 @@ export function createStrikeSound(line) {
       air.stop(t + 1.2);
     }
   }
+  // A swing that met nothing: a soft, low rush of air.
+  function whiff(look) {
+    const ctx = line();
+    // The swing itself has already been heard and has set up the line.
+    if (!ctx || ctx !== context) return;
+    const t = ctx.currentTime, air = ctx.createBufferSource(), shape = ctx.createBiquadFilter(), g = ctx.createGain();
+    air.buffer = noise;
+    shape.type = 'lowpass';
+    shape.frequency.setValueAtTime(700, t);
+    shape.frequency.exponentialRampToValueAtTime(260, t + .22);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(.05, t + .05);
+    g.gain.exponentialRampToValueAtTime(.0001, t + .24);
+    air.connect(shape).connect(g).connect(bus);
+    air.start(t);
+    air.stop(t + .25);
+  }
   // The last blow of a burst: a deep boom under the usual hit.
   function boom(look) {
     play(look, true, true);
@@ -103,6 +120,7 @@ export function createStrikeSound(line) {
   return {
     shout,
     boom,
+    whiff,
     swing(look, heavy) { play(look, heavy, false); },
     hit(look, heavy) { play(look, heavy, true); }
   };
