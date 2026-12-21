@@ -32,16 +32,21 @@ def run(session):
           window.all = [...list,{...list[2].counter,slot:'main'}];
         }""")
         for skill, button, looks in CASTS:
-            row = page.evaluate("""([id,button,near,looks]) => {
+            row = page.evaluate("""([id,button,near,looks,shots]) => {
               const {renderer} = review24, {info} = renderer, raw = all.find(s => s.id === id), {fight} = test24;
-              fight.probe().rules.equip(raw); put(...near); ready(); put(...near); tick(20);
+              fight.probe().rules.equip(raw); window.shotCamera = null; put(...near); ready(); put(...near); tick(20);
+              // Over her shoulder towards the dummy, kept still and far enough back for the whole cross of Mother's Rosario.
+              const P = test24.player;
+              if (shots) window.shotCamera = id === 'mothers_rosario' ? [[P.x-4.6,P.y+2.4,P.z+3.4],[P.x+2,P.y+1.4,P.z-.1]] : [[P.x-3,P.y+2.2,P.z+2.4],[P.x+2,P.y+1.1,P.z-.1]];
               tick(3,() => {},true);
               info.autoReset = false;
+              info.reset(); tick(1,() => {},true);
+              window.idle = info.render.calls;
               const steps = looks.map(([cue,i,after]) => { const [start,end] = raw.hits.at(i); return (cue === 'release' ? start : Math.floor((start+end)/2))+after; });
               send(button);
               window.seen = 0; window.began = false; window.steps = steps;
-              return {steps};
-            }""",[skill,button,spot(1.8,pi),looks])
+              return {steps,idle};
+            }""",[skill,button,spot(1.8,pi),looks,bool(SHOTS)])
             rows = []
             while True:
                 got = page.evaluate("""() => {
@@ -52,12 +57,13 @@ def run(session):
                     if (p.skill && p.t >= steps[seen]) {
                       info.reset(); tick(1,() => {},true);
                       seen++;
-                      return {t:p.t,calls:info.render.calls,...fight.yuukiFx};
+                      return {t:p.t,calls:info.render.calls-idle,...fight.yuukiFx};
                     }
                     tick(1);
                   }
                   info.autoReset = true;
                   tick(240);
+                  window.shotCamera = null;
                   return {done:true,left:fight.yuukiFx};
                 }""")
                 if got.get("done"):
@@ -70,4 +76,6 @@ def run(session):
             assert all(r["quads"] > 0 for r in rows), f"{skill}: no signature light {rows}"
             assert got["left"]["quads"] == 0 and got["left"]["tint"] == 0, f"{skill} left light behind {got}"
             assert max(r["tint"] for r in rows) <= .35, f"{skill} tint {rows}"
-            print(f"  yuuki {skill}: {len(rows)} moments, at most {max(r['quads'] for r in rows)} quads, tint {max(r['tint'] for r in rows):.2f}",flush=True)
+            # Her light is in the one mesh of skill-fx.js: one draw at most (calls also counts the shared strike sparks).
+            assert max(r["draws"] for r in rows) <= 1, f"{skill} draws {rows}"
+            print(f"  yuuki {skill}: {len(rows)} moments, at most {max(r['quads'] for r in rows)} quads, {max(r['draws'] for r in rows)} draw (scene +{max(r['calls'] for r in rows)}), tint {max(r['tint'] for r in rows):.2f}",flush=True)

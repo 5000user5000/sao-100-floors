@@ -2,13 +2,16 @@
 // A burst first freezes the fight (foes and dummies wait), the camera comes close to the hero's face and the name is called;
 // then the camera snaps back and the skill plays, with a flash on every blow and a larger one on the last.
 import { notes } from './skill-notes.js';
-import { has } from './skill-fx-data.js';
+import { has as signedHere } from './skill-fx-data.js';
+import { has as signedYuuki } from './yuuki-fx-data.js';
+
+const has = id => signedHere(id) || signedYuuki(id);
 
 // Steps of the cut-in (with reduced motion a short one), how much longer the hit-stop of a burst blow is,
 // and how long a flash lasts after a blow and after the last one.
 export const cinema = {length:72,calm:30,stop:1.6,flash:10,final:30};
 // The skills with a signature light (skill-fx-data.js) draw their own climax, so their last flash is short and faint
-// enough to leave the star and the octave ring in sight: 6 steps (100 ms) at .35 at most. Other bursts keep the big one.
+// enough to leave the star, the octave ring and Yuuki's cross of beads in sight: 6 steps (100 ms) at .35 at most. Other bursts keep the big one.
 export const softFinal = {length:6,peak:.35};
 // How strong a flash is at its start: the last of a burst, a signed burst's last, any other blow.
 const peakOf = (last, soft) => last ? soft ? softFinal.peak : 1 : .45;

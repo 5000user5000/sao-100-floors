@@ -88,6 +88,8 @@ export function createYuukiCues(pool, {calm = false, quality = () => 'laptop'} =
   const pal = Object.fromEntries(Object.entries(palette).map(([k,v]) => [k,new T.Color(v)]));
   let glow = null, wheel = null, count = 0;
   const points = Array.from({length:12}, () => vec()), strokes = [];
+  // The cross of Mother's Rosario: heights of the upright beads and offsets of the level ones from its middle, in metres.
+  const cross = {centre:vec(),right:vec()}, rosary = {down:[1,.5,-.5,-1,-1.5],across:[-1,-.5,0,.5,1]};
   const Y = new T.Vector3(0,1,0), a = vec(), b = vec(), fwd = vec(), right = vec();
   const spawn = (kind, align, point, len, wide, life, color, extra) => {
     const s = pool.spawn(kind,align,point,len,wide,life,color);
@@ -164,18 +166,30 @@ export function createYuukiCues(pool, {calm = false, quality = () => 'laptop'} =
             spawn(K.sparkle,FACE,tip,.9,.9,.25,pal.core);
             break;
           case 'rosary': {
-            // One bead lights with each thrust; the cross grows with them; the eleventh opens like a flower.
-            if (!c.i) { count = 0; strokes.length = 0; }
+            // An upright cross in front of her, facing the camera behind her: five beads top to bottom, five left to right,
+            // one lit with each thrust and joined to the last by a bright line; the eleventh opens like a flower in the middle.
+            if (!c.i) {
+              count = 0; strokes.length = 0;
+              cross.centre.copy(target).addScaledVector(fwd,-.35).setY(at.y+1.55);
+              cross.right.copy(right);
+            }
             if (!c.last) {
-              const p = points[count % points.length].copy(tip);
-              strokes.push(spawn(K.bead,FACE,p,.34,.34,until(ctx.lastImpact)+.3,pal.light));
-              if (c.i % 5) between(spawn(K.seg,ALONG,p,1,.05,until(ctx.lastImpact)+.3,pal.second,{b:3}),points[(count-1) % points.length],p);
+              const k = count, p = points[k % points.length].copy(cross.centre);
+              if (k < 5) p.y += rosary.down[k]; else p.addScaledVector(cross.right,rosary.across[k-5]);
+              const life = until(ctx.lastImpact)+.35;
+              strokes.push(spawn(K.bead,FACE,p,.62,.62,life,pal.light));
+              if (k % 5) {
+                const line = spawn(K.seg,ALONG,p,1,.16,life,pal.second,{b:3});
+                between(line,points[(k-1) % points.length],p);
+                strokes.push(line);
+              }
+              spawn(K.sparkle,FACE,tip,.35,.25,.2,pal.second);
               count++;
               break;
             }
-            for (const k of strokes) if (alive(k)) { k.a = 1.2; k.age = 0; k.life = .35; }
-            spawn(K.bloom,FACE,tip,1.3,1.3,.45,pal.second);
-            scatter(K.sparkle,tip,many,2.4,.4,pal.second);
+            for (const k of strokes) if (alive(k)) { k.a = 1.2; k.age = 0; k.life = .4; }
+            spawn(K.bloom,FACE,cross.centre,2,2,.5,pal.second);
+            scatter(K.sparkle,cross.centre,many,2.4,.4,pal.second);
             break;
           }
           case 'swipe':

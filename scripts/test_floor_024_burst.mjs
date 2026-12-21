@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { heroes } from '../docs/demos/floor-024/combat-data.js';
+import { yuukiSkills } from '../docs/demos/floor-024/moves-yuuki.js';
 import { createCinema, cinema, softFinal } from '../docs/demos/floor-024/burst-cinema.js';
 import { createMastery } from '../docs/demos/floor-024/mastery.js';
 import { createLoadout } from '../docs/demos/floor-024/loadout.js';
@@ -70,7 +71,8 @@ test('the seven signed skills end a burst on a short, faint flash; other bursts 
     while (c.view()) { c.step(); n++; }
     return {strength:v.flash*v.peak,n};
   };
-  for (const skill of [kirito.find(s => s.id === 'howling_octave'),...asuna.filter(s => s.id === 'star_splash')]) {
+  for (const skill of [kirito.find(s => s.id === 'howling_octave'),...asuna.filter(s => s.id === 'star_splash'),yuukiSkills.find(s => s.id === 'mothers_rosario')]) {
+    assert.ok(skill);
     const {strength,n} = last(skill);
     assert.ok(strength <= .35 && n <= softFinal.length,`${skill.id} ${strength} ${n}`);
     assert.equal(last(skill,true).strength,0,`${skill.id} calm`);
