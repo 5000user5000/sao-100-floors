@@ -13,11 +13,15 @@
 // （生物庫）。故沿用本層程序化 paper() 等價實作（同 second-city.js），
 // instanced 合批、calls 增量小。碰撞為座標式 OBB（index 讀 TRIBULA_COLLIDERS）。
 
+import { curveRoad } from './second-city.js'; // 曲線路心單一實作（單向依賴，無循環）
+
 export const TRIBULA = { name: 'Tribula', name_zh: '特里布拉', center: [-107, -98], rx: 29, rz: 23.5 };
-// 之字山路：主城西北外環 → 村口。折返上山再緩降入村，坡度皆 <9%。
-export const TRIBULA_PATH = [
+// 之字山路：主城西北外環 → 村口。折返彎圓弧化、路段帶緩彎，全程曲線；
+// 折返上山再緩降入村，坡度皆 <11%。控制點為骨架，路心為密取樣曲線。
+export const TRIBULA_PATH_CONTROL = [
   [-58, -70, 0], [-76, -78, 1.6], [-64, -94, 2.6], [-84, -101, 1.2], [-91, -98, 0.4],
 ];
+export const TRIBULA_PATH = curveRoad(TRIBULA_PATH_CONTROL, { radius: 9, bow: 1.8 });
 export const TRIBULA_GATE = { x: -91, z: -98 };       // 村口（警告牌旁）
 export const TRIBULA_CHURCH = { x: -121, z: -106, ry: 0.62, towerH: 15.5 }; // 全村最高
 export const TRIBULA_RUIN = { x: -125, z: -92, ry: 0.4 };
@@ -211,7 +215,7 @@ export function buildTribula(THREE, scene, { eco = false, mainHeightAt = null } 
         sPrev = sBase;
       });
     };
-    // 山路逐段取樣貼地（折返點平台在下方另建）
+    // 山路沿曲線路心取樣貼地（彎道不做平台）
     const pathPts = [];
     for (let i = 0; i < TRIBULA_PATH.length - 1; i++) {
       const [ax, az, ay] = TRIBULA_PATH[i], [bx, bz, by] = TRIBULA_PATH[i + 1];

@@ -6,8 +6,8 @@ import { readFileSync } from 'node:fs';
 import { createTerrainField, seededRng, OUTER_HOUSES, RING_STALLS, ALLEYS } from '../terrain.js';
 import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, buildAudience } from '../scenery.js';
 import { createCasino } from '../casino.js';
-import { CITY2_BUILDINGS, CITY2_ROAD, CITY2_ROAD_PLATFORMS, city2RoadInfo, inSecondCityWalkable, secondCityHeightAt, MAIN_PORTAL, CITY2_PORTAL, MAIN_PORT, CITY2_PORT, CITY2_STAIRS, CITY2_SEED, city2StairInfo, city2LayoutData } from '../second-city.js';
-import { TRIBULA, TRIBULA_PATH, TRIBULA_HOUSES, TRIBULA_CHURCH, TRIBULA_RUIN, TRIBULA_GATE, TRIBULA_RUMOURS, tribulaPathInfo, tribulaLaneInfo, tribulaHeightAt, inTribulaWalkable } from '../tribula.js';
+import { CITY2_BUILDINGS, CITY2_ROAD, CITY2_ROAD_CONTROL, CITY2_ROAD_BENDS, city2RoadInfo, inSecondCityWalkable, secondCityHeightAt, MAIN_PORTAL, CITY2_PORTAL, MAIN_PORT, CITY2_PORT, CITY2_STAIRS, CITY2_SEED, city2StairInfo, city2LayoutData } from '../second-city.js';
+import { TRIBULA, TRIBULA_PATH, TRIBULA_PATH_CONTROL, TRIBULA_HOUSES, TRIBULA_CHURCH, TRIBULA_RUIN, TRIBULA_GATE, TRIBULA_RUMOURS, tribulaPathInfo, tribulaLaneInfo, tribulaHeightAt, inTribulaWalkable } from '../tribula.js';
 import { NE_HAMLET_HOUSES } from '../boss-aghyellr.js';
 
 let failed = 0;
@@ -16,6 +16,38 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ' ' + detail : ''}`);
 };
 const src = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+// 曲線路心量測：最大坡度、最小轉彎半徑（相鄰三點外接圓）、最長近直線段
+// （累計轉向 <6° 的最長弧長）——彎度要顧、不要直線長段的量化判準。
+const curveMetrics = (R) => {
+  let maxGrade = 0, minRadius = Infinity;
+  for (let i = 1; i < R.length; i++) {
+    const d = Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]);
+    maxGrade = Math.max(maxGrade, Math.abs(R[i][2] - R[i - 1][2]) / d);
+  }
+  for (let i = 1; i < R.length - 1; i++) {
+    const a = R[i - 1], b = R[i], c = R[i + 1];
+    const A = Math.hypot(b[0] - a[0], b[1] - a[1]), B = Math.hypot(c[0] - b[0], c[1] - b[1]),
+      C = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    const area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+    if (area > 1e-6) minRadius = Math.min(minRadius, A * B * C / (4 * area));
+  }
+  const heads = R.slice(1).map((p, i) => Math.atan2(p[1] - R[i][1], p[0] - R[i][0]));
+  let longestStraight = 0;
+  for (let i = 0; i < heads.length; i++) {
+    let turn = 0, d = 0;
+    for (let j = i; j < heads.length; j++) {
+      if (j > i) {
+        let dh = heads[j] - heads[j - 1];
+        while (dh > Math.PI) dh -= Math.PI * 2;
+        while (dh < -Math.PI) dh += Math.PI * 2;
+        turn += Math.abs(dh);
+      }
+      d += Math.hypot(R[j + 1][0] - R[j][0], R[j + 1][1] - R[j][1]);
+      if (turn < 0.105) longestStraight = Math.max(longestStraight, d); else break;
+    }
+  }
+  return { maxGrade, minRadius, longestStraight };
+};
 const indexSrc = src('index.html'), scenerySrc = src('scenery.js'),
   terrainSrc = src('terrain.js'), hallSrc = src('js/world/casino-hall.js');
 
@@ -347,31 +379,26 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('BFS main->tribula gate->church->graveyard', nearT(-91, -98) && nearT(-117, -104) && nearT(-126, -106),
     `cells=${seenT.size}`);
   const fieldT = createTerrainField();
-  const pathGrade = Math.max(...TRIBULA_PATH.slice(1).map((p, i) => {
-    const a = TRIBULA_PATH[i]; return Math.abs(p[2] - a[2]) / Math.hypot(p[0] - a[0], p[1] - a[1]); }));
-  check('tribula path grade <12% + terrain carved to path', pathGrade < 0.12
+  const tm = curveMetrics(TRIBULA_PATH);
+  check('tribula path curved: grade <11%, radius >=5m, no straight >12m', tm.maxGrade < 0.11
+    && tm.minRadius >= 5 && tm.longestStraight < 12
     && TRIBULA_PATH.every(([x, z, y]) => Math.abs(fieldT.heightAt(x, z) - y) < 0.35),
-    `grade=${(pathGrade * 100).toFixed(1)}%`);
+    `grade=${(tm.maxGrade * 100).toFixed(1)}% radius=${tm.minRadius.toFixed(1)}m straight=${tm.longestStraight.toFixed(1)}m`);
   check('tribula height finite + gate low church high',
     Number.isFinite(tribulaHeightAt(-107, -98)) && tribulaHeightAt(-121, -106) > tribulaHeightAt(-91, -98));
 }
-// 20) 兩城通道之字路：坡度、折返交替、平台、路廊淨空、BFS、scatter 避路
+// 20) 兩城通道之字路：曲線彎度、坡度、無平台、路廊淨空、BFS、scatter 避路
 {
-  const grades = CITY2_ROAD.slice(1).map((p, i) => {
-    const a = CITY2_ROAD[i]; return (p[2] - a[2]) / Math.hypot(p[0] - a[0], p[1] - a[1]); });
-  check('switchback grades all <16% (was 28.8%)', Math.max(...grades) < 0.16,
-    `max=${(Math.max(...grades) * 100).toFixed(1)}% legs=${grades.length}`);
-  // 折返：相鄰段方向叉積符號交替（之字），允許入口/登頂銜接段同號
-  const crosses = [];
-  for (let i = 1; i < CITY2_ROAD.length - 1; i++) {
-    const a = CITY2_ROAD[i - 1], b = CITY2_ROAD[i], c = CITY2_ROAD[i + 1];
-    crosses.push(Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])));
-  }
-  const alternations = crosses.filter((v, i) => i > 0 && v !== 0 && crosses[i - 1] !== 0 && v !== crosses[i - 1]).length;
-  check('switchback turns alternate (zigzag)', alternations >= 10, `alternations=${alternations}/${crosses.length - 1}`);
-  check('switchback platforms at every turn', CITY2_ROAD_PLATFORMS.length === CITY2_ROAD.length - 2
-    && CITY2_ROAD_PLATFORMS.every((p) => city2RoadInfo(p.x, p.z).d < 0.01),
-    `platforms=${CITY2_ROAD_PLATFORMS.length}`);
+  const cm = curveMetrics(CITY2_ROAD);
+  check('switchback curved: grade <13% (was 28.8% straight)', cm.maxGrade < 0.13,
+    `max=${(cm.maxGrade * 100).toFixed(1)}% pts=${CITY2_ROAD.length}`);
+  check('switchback bend radius >=4.5m + no straight run >18m',
+    cm.minRadius >= 4.5 && cm.longestStraight < 18,
+    `radius=${cm.minRadius.toFixed(1)}m straight=${cm.longestStraight.toFixed(1)}m bends=${CITY2_ROAD_BENDS.length}`);
+  check('switchback no turn platforms (bend markers only)',
+    CITY2_ROAD_BENDS.length === 13
+    && !src('second-city.js').includes('ROAD_' + 'PLATFORMS')
+    && !src('second-city.js').includes('CylinderGeometry(5.4, 6.1')); // 平台圓台建模已移除
   const hamletClear = Math.min(...NE_HAMLET_HOUSES.map((h) => city2RoadInfo(h.x, h.z).d - 6.1));
   check('NE hamlet relocated clear of road', hamletClear > 8, `worst clearance=${hamletClear.toFixed(1)}m`);
   check('backdrop tribula grid removed + east road seg removed',
@@ -381,7 +408,7 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     && terrainSrc.includes('tribulaPathInfo(x, z).d > 4.6'));
   const fieldC = createTerrainField();
   check('channel entrance not buried by mountain',
-    CITY2_ROAD.slice(0, 10).every(([x, z, y]) => Math.abs(fieldC.heightAt(x, z) - y) < 0.4),
+    CITY2_ROAD.every(([x, z, y]) => Math.abs(fieldC.heightAt(x, z) - y) < 0.4),
     `h(74,-54)=${fieldC.heightAt(74, -54).toFixed(2)} h(94,-82)=${fieldC.heightAt(94, -82).toFixed(2)}`);
   const blockedC = (x, z) => CITY2_BUILDINGS.some((b) => Math.abs(x - b.x) < b.w / 2 + .7 && Math.abs(z - b.z) < b.d / 2 + .7)
     || NE_HAMLET_HOUSES.some((h) => Math.abs(x - h.x) < 5.2 && Math.abs(z - h.z) < 4.7);
@@ -393,7 +420,9 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   const nearC = (tx, tz) => [...seenC].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x - tx, z - tz) < 9; });
   check('BFS volupta->switchback->portal->lookout', nearC(248, -142) && nearC(255, -250), `cells=${seenC.size}`);
   const blockoutC = JSON.parse(src('blockout.json'));
-  check('blockout road/tribula same source', blockoutC.secondCity.road.length === CITY2_ROAD.length
+  check('blockout road/tribula same source (control skeletons)',
+    JSON.stringify(blockoutC.secondCity.road) === JSON.stringify(CITY2_ROAD_CONTROL)
+    && JSON.stringify(blockoutC.tribula.path) === JSON.stringify(TRIBULA_PATH_CONTROL)
     && blockoutC.tribula.houses === TRIBULA_HOUSES.length && blockoutC.tribula.safeZone === false);
 }
 console.log(`failed=${failed}`);

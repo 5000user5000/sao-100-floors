@@ -16,20 +16,153 @@ export const CITY2_PORT = { x: 308, z: -150, boat: [320, -142], landing: [302, -
 export const MAIN_PORTAL = { x: 6.5, z: 58, landing: [-3.5, 58] };     // 主城傳送門（出生點東側，不擋出生朝向）
 
 // 盤山之字路（switchback）：主城外環 NE → 傳送門廣場 → 住宅坡地 → 瞭望塔，[x, z, 路面 y]；
-// 不走直線陡坡：折返腿拉長降坡、轉彎留平台、建模避開路徑或作擋土/護欄。
+// 不走直線陡坡、也不走折線尖角：折返彎是連續圓弧髮夾彎，路段本身帶緩彎，
+// 全程曲線；轉彎不做平台，燈籠/路牌只作彎道標示，建模避開路徑或作擋土/護欄。
 export const CITY2_PORTAL_Y = 14; // 傳送門高台（港區上方第一切台）
-export const CITY2_ROAD = [
-  // 主城外環 NE → 傳送門廣場：之字折返切過山環（舊直線段被山體埋住、
-  // 且穿過東北遠景聚落屋群）；每段坡度 <9%，折返點留平台/觀景點。
+// 控制點（之字骨架）：主城外環 NE → 傳送門廣場之字切過山環（舊直線段被
+// 山體埋住、且穿過東北遠景聚落屋群），再之字折返上山至瞭望塔
+// （舊段坡度達 28.8% 陡坡，拉長折返腿降至 <13%）。
+export const CITY2_ROAD_CONTROL = [
   [74, -54, 0], [94, -82, 2.4], [112, -66, 4.2], [136, -90, 6], [154, -74, 7.8],
   [178, -98, 9.6], [196, -82, 11.2], [220, -106, 12.8], [238, -122, 13.6], [248, -142, 14],
-  // 傳送門廣場 → 瞭望塔：之字折返上山（舊段坡度達 28.8% 陡坡，
-  // 拉長折返腿降至 <13%，轉彎平台兼觀景點）。
-  [196, -155.5, 19], [242, -169, 24], [196, -182.5, 29], [242, -196, 34],
-  [196, -209.5, 39], [242, -223, 44], [210, -237, 48.5], [255, -250, 54],
 ];
-// 折返平台（轉彎處觀景點）：路心外側半圓台＋燈籠/路牌，audit 驗淨空
-export const CITY2_ROAD_PLATFORMS = CITY2_ROAD.slice(1, -1).map(([x, z, y], i) => ({ x, z, y, turn: i + 1 }));
+// 上段（傳送門廣場 → 瞭望塔）平行腿 serpentine：腿與腿平行、間距 13.5m，
+// 折返是半徑 6.75m 半圓髮夾彎（不抄近路，弧長完整保留，坡度才壓得住）；
+// 對角 V 形折返圓弧化會抄掉四成路長、弧段坡度衝上 28%，故不用。
+const CITY2_ROAD_UPPER = { xWest: 196, xEast: 242, zFirst: -155.5, zStep: 13.5, legs: 5 };
+// 折線骨架 → 連續曲線路心：每個折返點以圓弧（fillet）取代尖角，半徑盡量
+// 取大（受相鄰腿長限制）；腿段中段以 sin² 緩彎側偏，兩端切線連續，
+// 路面/切山/淨空/BFS 全部讀同一條密取樣曲線，不再有筆直長段。
+export function curveRoad(control, { radius = 12, bow = 2.4, step = 3.2 } = {}) {
+  const pts = [];
+  const push = (x, z, y) => {
+    const last = pts[pts.length - 1];
+    if (!last || Math.hypot(x - last[0], z - last[1]) > .4) pts.push([x, z, y]);
+  };
+  // 各折返點的圓弧切點與圓心
+  const bends = control.map((b, i) => {
+    if (i === 0 || i === control.length - 1) return null;
+    const a = control[i - 1], c = control[i + 1];
+    const d1 = [b[0] - a[0], b[1] - a[1]], d2 = [c[0] - b[0], c[1] - b[1]];
+    const l1 = Math.hypot(...d1), l2 = Math.hypot(...d2);
+    const u1 = [d1[0] / l1, d1[1] / l1], u2 = [d2[0] / l2, d2[1] / l2];
+    const cos = Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1]));
+    const delta = Math.acos(cos); // 轉向角
+    const trim = Math.min(radius * Math.tan(delta / 2), .46 * Math.min(l1, l2));
+    const r = trim / Math.tan(delta / 2);
+    const bis = [-u1[0] + u2[0], -u1[1] + u2[1]], bl = Math.hypot(...bis) || 1;
+    const dist = r / Math.cos(delta / 2);
+    return {
+      r, trim,
+      from: [b[0] - u1[0] * trim, b[1] - u1[1] * trim, b[2] - (b[2] - a[2]) * trim / l1],
+      to: [b[0] + u2[0] * trim, b[1] + u2[1] * trim, b[2] + (c[2] - b[2]) * trim / l2],
+      center: [b[0] + bis[0] / bl * dist, b[1] + bis[1] / bl * dist],
+    };
+  });
+  for (let i = 0; i < control.length - 1; i++) {
+    const start = i === 0 ? control[0] : bends[i].to;
+    const end = i === control.length - 2 ? control[i + 1] : bends[i + 1].from;
+    const dx = end[0] - start[0], dz = end[1] - start[1], len = Math.hypot(dx, dz);
+    const n = Math.max(1, Math.round(len / step));
+    const side = i % 2 ? 1 : -1; // 緩彎左右交替，路段不筆直
+    const bowAmp = Math.min(bow, len * .09);
+    for (let k = i === 0 ? 0 : 1; k <= n; k++) {
+      const t = k / n, off = bowAmp * side * Math.sin(Math.PI * t) ** 2;
+      push(start[0] + dx * t - dz / (len || 1) * off,
+        start[1] + dz * t + dx / (len || 1) * off,
+        start[2] + (end[2] - start[2]) * t);
+    }
+    const bend = bends[i + 1];
+    if (bend) { // 圓弧髮夾彎：繞圓心等角取樣，y 沿弧長緩升
+      const a0 = Math.atan2(bend.from[1] - bend.center[1], bend.from[0] - bend.center[0]);
+      let a1 = Math.atan2(bend.to[1] - bend.center[1], bend.to[0] - bend.center[0]);
+      while (a1 - a0 > Math.PI) a1 -= Math.PI * 2;
+      while (a1 - a0 < -Math.PI) a1 += Math.PI * 2;
+      const m = Math.max(3, Math.round(Math.abs(a1 - a0) * bend.r / step));
+      for (let k = 1; k <= m; k++) {
+        const t = k / m, ang = a0 + (a1 - a0) * t;
+        push(bend.center[0] + Math.cos(ang) * bend.r,
+          bend.center[1] + Math.sin(ang) * bend.r,
+          bend.from[2] + (bend.to[2] - bend.from[2]) * t);
+      }
+    }
+  }
+  return pts;
+}
+// 上段 serpentine 路心：入口斜腿 → 半圓髮夾彎＋帶緩彎的平行腿交替 → 出口斜腿；
+// y 按全段弧長均分（傳送門 14 → 瞭望塔 54），坡度全程一致、不在彎上陡升。
+function upperRoad() {
+  const { xWest, xEast, zFirst, zStep, legs } = CITY2_ROAD_UPPER;
+  const r = zStep / 2, pts = [];
+  const push = (x, z) => {
+    const last = pts[pts.length - 1];
+    if (!last || Math.hypot(x - last[0], z - last[1]) > .4) pts.push([x, z, 0]);
+  };
+  const leg = (ax, az, bx, bz, side) => { // 帶 sin² 緩彎的腿段，兩端切線連續
+    const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
+    const n = Math.max(2, Math.round(len / 3.2)), bowAmp = Math.min(2.4, len * .06);
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, off = bowAmp * side * Math.sin(Math.PI * t) ** 2;
+      push(ax + dx * t - dz / len * off, az + dz * t + dx / len * off);
+    }
+  };
+  const hairpin = (cx, cz, west) => { // 半圓髮夾彎：由南腿切點繞外側到北腿切點
+    const m = 8;
+    for (let k = 0; k <= m; k++) {
+      const ang = Math.PI / 2 + (west ? 1 : -1) * Math.PI * k / m;
+      push(cx + Math.cos(ang) * r, cz + Math.sin(ang) * r);
+    }
+  };
+  leg(248, -142, xWest, zFirst, -1); // 入口斜腿（傳送門廣場西出）
+  for (let i = 0; i < legs; i++) {
+    const zLeg = zFirst - zStep * (i + 1), east = i % 2 === 0;
+    hairpin(east ? xWest : xEast, zLeg + r, east);
+    leg(east ? xWest : xEast, zLeg, east ? xEast : xWest, zLeg, i % 2 ? 1 : -1);
+  }
+  leg(xEast, zFirst - zStep * legs, 255, -250, 1); // 出口斜腿至瞭望塔
+  let total = 0;
+  const cum = pts.map((p, i) => (total += i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0));
+  pts.forEach((p, i) => { p[2] = CITY2_PORTAL_Y + (54 - CITY2_PORTAL_Y) * cum[i] / total; });
+  return pts;
+}
+// 接點平滑：傳送門廣場轉向與出口斜腿接點以二次 Bezier 圓弧化，不留尖角
+function smoothJunction(pts, idx, trim) {
+  const at = (dir) => {
+    let d = 0;
+    for (let i = idx; dir > 0 ? i < pts.length - 1 : i > 0; i += dir) {
+      const seg = Math.hypot(pts[i + dir][0] - pts[i][0], pts[i + dir][1] - pts[i][1]);
+      if (d + seg >= trim) {
+        const t = (trim - d) / seg;
+        return { i: dir > 0 ? i : i + dir, p: [0, 1, 2].map((k) => pts[i][k] + (pts[i + dir][k] - pts[i][k]) * t) };
+      }
+      d += seg;
+    }
+    return { i: dir > 0 ? pts.length - 1 : 0, p: pts[dir > 0 ? pts.length - 1 : 0] };
+  };
+  const A = at(-1), C = at(1), B = pts[idx], arc = [];
+  for (let k = 0; k <= 8; k++) {
+    const t = k / 8, u = 1 - t;
+    arc.push([0, 1, 2].map((j) => u * u * A.p[j] + 2 * u * t * B[j] + t * t * C.p[j]));
+  }
+  return [...pts.slice(0, A.i + 1), ...arc, ...pts.slice(C.i + 1)];
+}
+const _lowerRoad = curveRoad(CITY2_ROAD_CONTROL);
+let _road = [..._lowerRoad, ...upperRoad().slice(1)];
+_road = smoothJunction(_road, _lowerRoad.length - 1, 13);
+_road = smoothJunction(_road,
+  _road.reduce((bi, p, i) => Math.hypot(p[0] - 242, p[1] + 223) < Math.hypot(_road[bi][0] - 242, _road[bi][1] + 223) ? i : bi, 0), 12);
+export const CITY2_ROAD = _road;
+// 折返彎頂：只放彎道燈籠/路牌作標示，不做平台建模
+export const CITY2_ROAD_BENDS = [
+  ...CITY2_ROAD_CONTROL.slice(1, -1).map(([x, z, y]) => ({ x, z, y })),
+  ...Array.from({ length: CITY2_ROAD_UPPER.legs }, (_, i) => {
+    const east = i % 2 === 0, { xWest, xEast, zFirst, zStep } = CITY2_ROAD_UPPER;
+    const x = (east ? xWest : xEast) + (east ? -1 : 1) * zStep / 2;
+    const z = zFirst - zStep * (i + .5);
+    return { x, z, y: CITY2_ROAD.reduce((best, p) =>
+      Math.hypot(p[0] - x, p[1] - z) < Math.hypot(best[0] - x, best[1] - z) ? p : best)[2] };
+  }),
+];
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const smoothstep = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -102,8 +235,8 @@ export const CITY2_STALLS = Array.from({ length: 8 }, (_, i) => {
 function buildBuildingList() {
   const rng = mulberry(20261220);
   const plan = [ // [台面索引, 棟數, x 範圍]
-    [0, 2, 212, 284], [1, 6, 200, 328], [2, 9, 200, 330], [3, 9, 198, 334],
-    [4, 8, 204, 328], [5, 4, 224, 308], [6, 2, 228, 284], // 之字路切台面，住宅台面 x 範圍放寬補滿
+    [0, 2, 212, 284], [1, 6, 200, 328], [2, 9, 190, 336], [3, 9, 198, 334],
+    [4, 8, 200, 332], [5, 4, 224, 308], [6, 2, 228, 284], // 之字路切台面，住宅台面 x 範圍放寬補滿
   ];
   const roofCycle = ['flat', 'flat', 'hip', 'flat', 'flat', 'hip', 'flat', 'dome']; // 平頂為主、橙坡頂次之、藍圓頂地標配給 1/8
   const list = [];
@@ -136,7 +269,7 @@ function buildBuildingList() {
     }
     cands.sort((a, b) => b.score - a.score);
     const placed = [];
-    for (const gap of [10.6, 9.6, 8.8, 8.0, 7.4, 6.9, 6.3, 5.8]) { // 之字路切台面後補滿 40 棟的放寬階梯
+    for (const gap of [10.6, 9.6, 8.8, 8.0, 7.4, 6.9, 6.3, 5.8, 5.2, 4.8]) { // 之字路切台面後補滿 40 棟的放寬階梯
       for (const c of cands) {
         if (placed.length >= count) break;
         if (placed.some((b) => Math.abs(c.x - b.x) < gap)) continue;
@@ -815,17 +948,16 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
   });
 
   steps.push(() => {
-    // ── 之字路折返平台＋護石＋路燈：轉彎留觀景平台，建模作擋土/護欄不擋路 ──
-    const platforms = [], lampPosts = [], lampHeads = [], guardStones = [], signs = [];
-    CITY2_ROAD_PLATFORMS.forEach(({ x, z, y }, i) => {
-      platforms.push({ p: [x, y + .02, z], s: [1, 1, 1] });
+    // ── 之字路彎道標示＋護石：彎頂外側燈籠/路牌（不做平台），護石作擋土/護欄不擋路 ──
+    const lampPosts = [], lampHeads = [], guardStones = [], signs = [];
+    CITY2_ROAD_BENDS.forEach(({ x, z, y }, i) => {
       const a = i * 2.4;
       const lx = x + Math.cos(a) * 4.4, lz = z + Math.sin(a) * 4.4;
-      lampPosts.push({ p: [lx, y + 1.25, lz] });
-      lampHeads.push({ p: [lx, y + 2.65, lz] });
+      if (city2RoadInfo(lx, lz).d < 3.1) return; // 標示不落路面
+      lampPosts.push({ p: [lx, secondCityHeightAt(lx, lz) + 1.25, lz] });
+      lampHeads.push({ p: [lx, secondCityHeightAt(lx, lz) + 2.65, lz] });
       if (i % 3 === 1) signs.push({ p: [x - Math.cos(a) * 4.2, y + 1.7, z - Math.sin(a) * 4.2], ry: a, s: [1.7, .5, .09], c: 0xf2e8d2 });
     });
-    im(new THREE.CylinderGeometry(5.4, 6.1, .5, 18), paper(THREE, 0xd9cdb2), platforms);
     im(new THREE.CylinderGeometry(.08, .1, 2.5, 6), paper(THREE, 0x4a3b2c), lampPosts);
     im(new THREE.SphereGeometry(.32, 9, 7),
       new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc46b, emissiveIntensity: 1.4 }), lampHeads, { shadow: false });
@@ -882,14 +1014,16 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
     im(new THREE.IcosahedronGeometry(1.4, 1), paper(THREE, 0xffffff), canopies);
     // 絲柏：盤山路邊＋天階兩側＋瞭望塔環（垂直節奏）
     const cypress = [];
-    for (let i = 0; i < CITY2_ROAD.length - 1; i++) {
-      const [ax, az, ay] = CITY2_ROAD[i], [bx, bz, by] = CITY2_ROAD[i + 1];
-      const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / 21);
-      let dx = bx - ax, dz = bz - az; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-      for (let k = 1; k <= n; k++) {
-        const t = k / (n + 1), s = (k + i) % 2 ? 1 : -1;
-        const x = lerp(ax, bx, t) - dz * s * 4.6, z = lerp(az, bz, t) + dx * s * 4.6;
-        if (ellipseE(x, z) > .98) continue;
+    { // 沿曲線弧長每 ~21m 一棵（路心已密取樣，不能按段數）
+      let acc = 0, side = 1;
+      for (let i = 1; i < CITY2_ROAD.length; i++) {
+        const [ax, az] = CITY2_ROAD[i - 1], [bx, bz] = CITY2_ROAD[i];
+        acc += Math.hypot(bx - ax, bz - az);
+        if (acc < 21) continue;
+        acc = 0; side = -side;
+        let dx = bx - ax, dz = bz - az; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+        const x = bx - dz * side * 4.6, z = bz + dx * side * 4.6;
+        if (ellipseE(x, z) > .98 || city2RoadInfo(x, z).d < 3.4) continue;
         cypress.push({ p: [x, secondCityHeightAt(x, z) + 2.3, z], ry: rng() * 6.28, s: [1, .85 + rng() * .5, 1] });
       }
     }
@@ -971,12 +1105,15 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
 
     // ── 路燈：盤山路＋等高線巷＋港區步道 ──
     const lampPts = [];
-    for (let i = 0; i < CITY2_ROAD.length - 1; i++) {
-      const [ax, az, ay] = CITY2_ROAD[i], [bx, bz, by] = CITY2_ROAD[i + 1];
-      const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / 17);
-      for (let k = 1; k <= n; k++) {
-        const t = k / (n + 1);
-        lampPts.push([lerp(ax, bx, t) + 3.2, lerp(ay, by, t), lerp(az, bz, t)]);
+    { // 沿曲線弧長每 ~17m 一盞，偏路側 3.2m（垂直路向）
+      let acc = 0;
+      for (let i = 1; i < CITY2_ROAD.length; i++) {
+        const [ax, az, ay] = CITY2_ROAD[i - 1], [bx, bz, by] = CITY2_ROAD[i];
+        const len = Math.hypot(bx - ax, bz - az);
+        acc += len;
+        if (acc < 17) continue;
+        acc = 0;
+        lampPts.push([bx - (bz - az) / len * 3.2, by, bz + (bx - ax) / len * 3.2]);
       }
     }
     for (const lt of [154.8, 186.8, 218.8])
