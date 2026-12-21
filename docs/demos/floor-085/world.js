@@ -253,8 +253,8 @@ const playerRim = { value: 0 };
 }
 scene.add(player);
 // 正式角色：沿用第 24 層的英雄模型（hero.js）；載入失敗時保留上面的簡化人形
-// 主角固定桐人、預設開啟（桌機 hero_kirito.glb，手機本層 _phone）；?hero=off 退回簡化人形
-const hero = params.get('hero') === 'off' ? null : await createHero(player, { low: lowSpec, prefer: 'kirito' }).catch((e) => { console.warn('hero', e); return null; });
+// 主角預設桐人，可切換亞絲娜、有紀（Tab 依序、Shift+1/2/3 指定、選單「主角」鈕、手機共用介面的隊伍頭像）；預設開啟（桌機 hero_kirito.glb，手機本層 _phone）；?hero=off 退回簡化人形
+const hero = params.get('hero') === 'off' ? null : await createHero(player, { low: lowSpec, prefer: params.get('hero') || 'kirito' }).catch((e) => { console.warn('hero', e); return null; });
 if (hero) player.userData.rig.visible = false;
 
 const state = { x: 0, y: 14, yaw: Math.PI, camYaw: Math.PI, pitch: 0.32, dist: 9, night: false, lastNode: 'nidrat' };
@@ -279,6 +279,8 @@ const still = matchMedia('(prefers-reduced-motion: reduce)');
 const feel = createFeel({ vibrate: browserVibrate(), reducedMotion: still.matches });
 { const own = fight.pop.bind(fight); fight.pop = (text, wp, cls = '') => { if (cls === 'hurt') feel.emit('hurt'); else if ((cls === '' || cls === 'crit') && /\d/.test(text)) feel.landed({ crit: cls === 'crit' }); return own(text, wp, cls); }; }
 // 角色動作跟著戰鬥：攻擊、劍技、閃避
+// 劍技名稱跟著目前角色（數值仍是 combat.js 的 arc／leap）
+if (hero) { const own = fight.pc.skill.bind(fight.pc); fight.pc.skill = (id) => { const s = own(id); return s && { ...s, name: hero.skillName(id) || s.name }; }; }
 if (hero) for (const [k, run] of [['attack', () => hero.attack()], ['skill', (id) => hero.attack(id)], ['dodge', () => hero.dodge()]]) {
   const own = fight[k].bind(fight); fight[k] = (...a) => { const ok = own(...a); if (ok) run(...a); return ok; };
 }
@@ -444,6 +446,10 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'KeyE' && !story.interact() && life.near) life.start();
+  // 1、2 是藥水；切換主角用 Tab 依序，或 Shift+1/2/3 指定
+  const pick = /^Digit([1-3])$/.exec(e.code);
+  if (pick && e.shiftKey) { switchHero(+pick[1]); return; }
+  if (e.code === 'Tab' && hero) { e.preventDefault(); switchHero(0); return; }
   if (e.code === 'Digit1') usePotion('dew');
   if (e.code === 'Digit2') usePotion('amber');
   if (e.code === 'KeyJ') fight.attack();
@@ -458,6 +464,7 @@ addEventListener('blur', () => { keys.clear(); fight.guard(false); });
 const tap = (id, fn) => document.getElementById(id).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
 tap('b-attack', () => fight.attack());
 tap('b-arc', () => fight.skill('arc'));
+document.getElementById('herobtn').onclick = () => switchHero(0);
 tap('b-leap', () => fight.skill('leap'));
 tap('b-dodge', () => fight.dodge(moveAngle()));
 const use = () => { if (life.open) return; if (story.open || story.near) return story.interact(); if (life.near) life.start(); };
@@ -469,7 +476,7 @@ for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) document.getEle
 // 共用觸控介面：手機預設開啟，?hud=own 切回本層觸控鍵，?hud=shared 桌機也開
 const hudMode = params.get('hud') || (touch ? 'shared' : 'own');
 const shud = hudMode === 'shared' ? await createSharedHud({
-  attack: () => fight.attack(), skill: (id) => fight.skill(id), dodge: () => fight.dodge(moveAngle()), use: () => (use(), true),
+  attack: () => fight.attack(), skill: (id) => fight.skill(id), select: (slot) => switchHero(slot), dodge: () => fight.dodge(moveAngle()), use: () => (use(), true),
   run: (on) => { runToggle = on; }, fighting: () => !!fight.tri.engaged,
   look: (dx, dy) => { state.camYaw -= dx * 0.005; state.pitch = Math.max(0.05, Math.min(1.2, state.pitch + dy * 0.004)); } }) : null;
 // 共用介面的 HP 在左上：本層標題框（樓層名、座標）與任務追蹤移到它下方
@@ -478,6 +485,21 @@ if (shud) {
     if (!hp || !head) return; head.style.top = Math.round(hp.bottom + 6) + 'px'; if (tr) tr.style.top = Math.round(head.getBoundingClientRect().bottom + 6) + 'px'; };
   below(); requestAnimationFrame(below); addEventListener('resize', () => requestAnimationFrame(below));
 }
+// 切換主角：slot 0 = 下一位。位置、朝向、血量都留在 player／fight，不重設。
+function switchHero(slot) {
+  if (!hero || fight.pc.dead) return;
+  const p = slot ? hero.select(slot) : hero.cycle();
+  p.then(() => {}).catch((e) => hud.flash('角色載入失敗：' + e.message));
+}
+function heroLabels() {
+  if (!hero) return;
+  const name = hero.name, arc = hero.skillName('arc'), leap = hero.skillName('leap');
+  const btn = document.getElementById('herobtn'); if (btn) btn.firstChild.textContent = '主角 ' + name;
+  for (const [id, t] of [['b-arc', arc], ['b-leap', leap]]) { const b = document.getElementById(id); if (b) b.firstChild.textContent = t; }
+  const help = document.getElementById('help'); if (help) help.textContent = help.textContent.replace(/K\/L 劍技（[^）]*）|K\/L 劍技/, `K/L 劍技（${arc}／${leap}）`);
+  shud?.setHero(hero.party(), { arc, leap });
+}
+if (hero) { heroLabels(); hero.onChange(() => { heroLabels(); hud.flash(`切換主角：${hero.name}`); }); }
 if (shud) for (const id of ['joy', 'actpad', 'runbtn', 'pbar', 'help']) document.getElementById(id)?.style.setProperty('display', 'none');
 const stick = joystick(document.getElementById('joy'), document.querySelector('#joy i'));
 let runToggle = false;
@@ -700,7 +722,7 @@ loadEl.remove();
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, life, LIFE_DATA, tools, potions, usePotion,
+  hero, switchHero, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, life, LIFE_DATA, tools, potions, usePotion,
   blocked: (x, y) => collider.blocked(x, y, 0.4),
   post, perf: () => ({ ...stats(), geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, foes: foes.list.length, buildings: blds.placed.length, colliders: collider.count, buildMs: Math.round(buildMs) }),
   ready: true,

@@ -9,7 +9,7 @@ async function load() {
   return { createTouchHud, createActionBridge };
 }
 
-// act：{ attack, skill(id), dodge, run(on), use, look(dx,dy), fighting() }
+// act：{ attack, skill(id), dodge, run(on), use, look(dx,dy), fighting(), select(slot) }
 export async function createSharedHud(act, parts = load) {
   let shared;
   try { shared = await parts(); } catch (e) { console.warn('aincrad-hud', e); return null; }
@@ -26,6 +26,8 @@ export async function createSharedHud(act, parts = load) {
       if (id === 'combat.skill') return phase === 'stop' ? 'accepted' : yes(act.skill('arc'));
       if (id === 'combat.burst') return phase === 'stop' ? 'accepted' : yes(act.skill('leap'));
       if (id === 'world.interact') return yes(act.use());
+      // 切換主角：點隊伍頭像（照第 24 層 hud-shared.js 的 setParty 接法）
+      if (id === 'party.select') { if (phase !== 'stop' && act.select) act.select(e.slot ?? e.detail?.slot); return act.select ? 'accepted' : 'unsupported'; }
       if (id === 'ui.wheel') return 'accepted';
       // 左上選單鈕：展開／收起本層按鈕列（地圖、夜晚、音樂、日誌、百層塔圖）
       if (id === 'ui.back') { const d = document.documentElement.dataset; d.f85menu = d.f85menu === 'open' ? '' : 'open'; return 'accepted'; }
@@ -50,6 +52,11 @@ export async function createSharedHud(act, parts = load) {
   return {
     touch,
     vec() { let x = 0, y = 0; for (const id of held) { x += dirs[id][0]; y += dirs[id][1]; } return [x, y]; },
+    // 隊伍頭像與兩個劍技鍵的名稱跟著目前主角
+    setHero(party, names) {
+      touch.setParty(party.map(({ slot, id, name, active }) => ({ slot, id, label: [name, ''], active })));
+      touch.setSkills([{ id: 'arc', label: [names.arc, ''] }, { id: 'leap', label: [names.leap, ''] }]);
+    },
     hp(now, max) { const k = Math.round(now) + '/' + max; if (k !== shown) { shown = k; touch.setHp(now, max); } },
     prompt(label) { touch.clearInteract(); if (label) touch.registerInteract({ id: 'use', label: [label, ''], icon: 'hand' }); }
   };

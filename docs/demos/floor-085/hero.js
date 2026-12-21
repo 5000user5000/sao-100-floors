@@ -19,6 +19,15 @@ const ROSTER = [
   { id: 'asuna', name: '亞絲娜', mod: asuna, letter: 'A', arms: 'arms.glb', phone: PH + 'hero_asuna_phone.glb', phoneArms: PH + 'arms_phone.glb' },
   { id: 'yuuki', name: '有紀', mod: yuuki, letter: 'Y', arms: 'arms_yuuki.glb', phone: PH + 'hero_yuuki_phone.glb', phoneArms: PH + 'arms_yuuki_phone.glb' }
 ];
+// 第 85 層的兩個劍技鍵（combat.js 的 arc／leap，數值不變）各角色對應第 24 層招式資料裡的劍技：動作與顯示名稱跟著換。
+// 第 24 層沒有有紀專屬的招式組（她沿用桐人的單手劍動作），這裡從單手劍招式另選兩招，與桐人區隔。
+const SKILLS = {
+  kirito: { arc: { move: 'horizontal_arc', name: '水平迴旋' }, leap: { move: 'sonic_leap', name: '音速衝擊' } },
+  asuna: { arc: { move: 'parallel_sting', name: '平行刺' }, leap: { move: 'shooting_star', name: '流星' } },
+  yuuki: { arc: { move: 'snake_bite', name: '蛇咬' }, leap: { move: 'rage_spike', name: '憤怒刺擊' } }
+};
+export const skillName = (hero, kind) => SKILLS[hero]?.[kind]?.name;
+export const roster = () => ROSTER.map((r, i) => ({ slot: i + 1, id: r.id, name: r.name }));
 let fitted = false;
 function fit() {
   if (fitted) return; fitted = true;
@@ -52,27 +61,38 @@ async function loadOne(entry, low) {
 export async function createHero(player, { low = false, prefer = 'kirito' } = {}) {
   fit();
   const cache = new Map();
-  let cur = null, last = null, move = null, moveT = 0, spin = 0, combo = 0;
+  let cur = null, last = null, move = null, moveT = 0, spin = 0, combo = 0, want = null;
+  const listeners = new Set();
+  const fetch = (entry) => { let p = cache.get(entry.id); if (!p) { p = loadOne(entry, low); cache.set(entry.id, p); p.catch(() => cache.delete(entry.id)); } return p; };
+  // 切換：新角色載入完成前畫面維持原角色；連按時只換到最後選的那位。位置與朝向在 player 上，血量在 fight.pc，都不受影響。
   async function use(id) {
     const entry = ROSTER.find((r) => r.id === id) || ROSTER[0];
-    let h = cache.get(entry.id);
-    if (!h) { h = await loadOne(entry, low); cache.set(entry.id, h); }
+    want = entry.id;
+    const h = await fetch(entry);
+    if (want !== entry.id || cur === h) return cur;
     if (cur) cur.holder.removeFromParent();
-    player.add(h.holder); cur = h; last = null; move = null;
+    player.add(h.holder); cur = h; last = null; move = null; combo = 0;
     h.gait.reset({ ...bodyOf(), mode: 'walk' });
+    for (const f of listeners) f(entry.id);
     return h;
   }
   // 第 24 層 gait 的方位：前方 = (-cos yaw, +sin yaw)；換算成第 85 層玩家的 rotation.y
   const bodyOf = () => ({ x: player.position.x, y: player.position.y, z: player.position.z, yaw: player.rotation.y - Math.PI / 2 });
   await use(prefer);
+  // 其餘角色在背景預先載入（不加進場景，不佔繪製次數），切換時不必等下載
+  setTimeout(() => { for (const r of ROSTER) fetch(r).catch((e) => console.warn('hero preload', r.id, e)); }, 1500);
   return {
     get id() { return cur.entry.id; },
+    get name() { return cur.entry.name; },
+    onChange: (f) => listeners.add(f),
+    skillName: (kind) => skillName(cur.entry.id, kind),
     party: () => ROSTER.map((r, i) => ({ slot: i + 1, id: r.id, name: r.name, active: r.id === cur.entry.id })),
-    select: (slot) => { const r = ROSTER[slot - 1]; if (r && r.id !== cur.entry.id) use(r.id); },
-    cycle() { const i = ROSTER.findIndex((r) => r.id === cur.entry.id); return use(ROSTER[(i + 1) % ROSTER.length].id); },
-    // 攻擊：沿用第 24 層招式資料的一般連段（依序 1→2→3）
+    select: (slot) => { const r = ROSTER[slot - 1]; return r ? use(r.id) : Promise.resolve(cur); },
+    cycle() { const i = ROSTER.findIndex((r) => r.id === (want || cur.entry.id)); return use(ROSTER[(i + 1) % ROSTER.length].id); },
+    // 攻擊：沿用第 24 層招式資料的一般連段（依序 1→2→3）；劍技換成該角色對應的第 24 層劍技動作
     attack(kind) {
-      const moves = cur.spec.moves; const m = kind === 'arc' ? moves[moves.length - 1] : moves[combo++ % Math.min(3, moves.length)];
+      const moves = cur.spec.moves, sk = SKILLS[cur.entry.id]?.[kind];
+      const m = (sk && cur.spec.skills.find((x) => x.id === sk.move && x.path)) || (kind ? moves[moves.length - 1] : moves[combo++ % Math.min(3, moves.length)]);
       move = begin(m, cur.spec.ready); moveT = 0;
     },
     dodge() { spin = 0.35; move = null; },

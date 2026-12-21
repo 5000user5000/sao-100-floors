@@ -136,10 +136,12 @@ def phase3(page, out):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--shots")
+    ap.add_argument("--hero", default="kirito", help="開場主角：kirito／asuna／yuuki")
     args = ap.parse_args()
     srv = Server(("127.0.0.1", 0), partial(Handler, directory=str(ROOT / "docs")))
     Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_port}/demos/floor-085/"
+    pick = "" if args.hero == "kirito" else f"hero={args.hero}&"
     errors, perf = [], {}
     out = Path(args.shots) if args.shots else None
     if out:
@@ -159,7 +161,7 @@ def main():
         page.keyboard.down("KeyW"); page.wait_for_timeout(800); page.keyboard.up("KeyW")
         moved = page.evaluate("Math.hypot(__f085.state.x, __f085.state.y - 14)")
         assert moved > 2, f"W did not move player ({moved})"
-        page.goto(base + "?nologin&all=1&debug" + ("&minigames=1" if MG_DIR else ""))
+        page.goto(base + "?" + pick + "nologin&all=1&debug" + ("&minigames=1" if MG_DIR else ""))
         page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
         for name, node, yaw, pitch, dist, night in SHOTS:
             page.evaluate(f"""(() => {{ const f = __f085; {node}; f.setNight({str(night).lower()});
@@ -333,10 +335,23 @@ def main():
         m.on("pageerror", lambda e: errors.append("mobile " + str(e)))
         m.on("console", lambda x: x.type == "error" and errors.append("mobile " + x.text))
         # 手機預設是共用觸控介面；先確認它載入，再用 ?hud=own 測本層原本的搖桿
-        m.goto(base + "?nologin")
+        m.goto(base + "?" + pick + "nologin")
         m.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
         assert m.evaluate("document.documentElement.dataset.hud") == "shared", "shared touch HUD not loaded"
-        m.goto(base + "?nologin&hud=own")
+        # 切換主角：共用介面的隊伍頭像三位；點下一位後位置、朝向、血量不變
+        assert m.locator(".th-pm").count() == 3, "party buttons missing"
+        m.evaluate("(() => { const f = __f085; f.place(3, 20, 1.2); f.fight.pc.hp = 900; })()")
+        m.wait_for_timeout(300)
+        before = m.evaluate("[__f085.hero.id, __f085.state.x, __f085.state.y, __f085.state.yaw, __f085.fight.pc.hp]")
+        nxt = m.locator(".th-pm:not(.active)").first
+        slot = nxt.get_attribute("data-slot")
+        want = {"1": "kirito", "2": "asuna", "3": "yuuki"}[slot]
+        box = nxt.bounding_box(); m.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        m.wait_for_function(f"__f085.hero.id === '{want}'", timeout=20000)
+        after = m.evaluate("[__f085.hero.id, __f085.state.x, __f085.state.y, __f085.state.yaw, __f085.fight.pc.hp]")
+        assert after[1:] == before[1:], f"hero switch moved player {before} -> {after}"
+        assert m.locator(".th-pm.active").get_attribute("data-slot") == slot, "party active not updated"
+        m.goto(base + "?" + pick + "nologin&hud=own")
         m.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
         # R25：手機觸控按鈕至少 44px；對話時收起搖桿與動作鍵
         small = m.evaluate("[...document.querySelectorAll('.btns button, #actpad button')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect()).filter((r) => r.height < 44 || r.width < 44).length")
@@ -367,6 +382,8 @@ def main():
         assert sy == [True, True, True], f"sylvern swoop: {sy}"
         perf["mobile-sluice-sylvern"] = m.evaluate("__f085.perf()")
         over = {k: v["triangles"] for k, v in perf.items() if k.startswith("mobile") and v["triangles"] > 50000}
+        busy = {k: v["calls"] for k, v in perf.items() if not k.startswith("mobile") and v["calls"] > 110}
+        assert not busy, f"desktop views over 110 draw calls: {busy}"
         assert not over, f"phone views over 50k triangles: {over}"
         b.close()
     srv.shutdown()
