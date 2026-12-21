@@ -74,7 +74,11 @@ export function createFloorPhoto({renderer, scene, camera, render, player, hero,
         const {sword,...rest} = want, k = Math.min(1,since/.3);
         apply(mix(gait.pose(),rest,k*k*(3-2*k)),sword ? 1 : 0,dt || 1/60);
       },
-      face({smile,blink}) { paintExpression(faces,{smile,blink,hurt:0}); },
+      // paintExpression lets a smile hold the eyes open; the blink for the picture closes them over the smile.
+      face({smile,blink}) {
+        paintExpression(faces,{smile,blink:0,hurt:0});
+        if (blink) for (const f of faces) { const i = f.morphTargetDictionary?.Blink; if (i !== undefined) f.morphTargetInfluences[i] = blink; }
+      },
       opacity(v) {
         if (v >= 1 && !lit.length) return;
         if (!lit.length) model.group.traverse(n => { for (const m of [n.material].flat().filter(Boolean)) lit.push([m,m.transparent,m.opacity,m.depthWrite]); });

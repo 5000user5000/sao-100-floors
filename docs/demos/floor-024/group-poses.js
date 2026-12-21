@@ -23,8 +23,8 @@ export const groupPoses = [
       left:{twist:-10,nod:-2,arms:{right:{swing:8,bend:42,out:150,curl:4},left:{swing:-4,bend:10,out:10,curl:20}}},
       // A V beside the face, the other hand at the hip.
       center:{twist:0,nod:-3,arms:{right:{swing:40,bend:122,out:36,curl:30},left:{swing:-10,bend:70,out:38,curl:40}}},
-      // Both hands up in a V in front of the shoulders, the head a little to one side.
-      right:{twist:10,nod:4,arms:{right:{swing:42,bend:120,out:22,curl:30},left:{swing:42,bend:120,out:22,curl:30}}}
+      // Both hands up in a V beside the shoulders, clear of the chin, the head a little to one side.
+      right:{twist:10,nod:4,arms:{right:{swing:44,bend:104,out:30,curl:30},left:{swing:44,bend:104,out:30,curl:30}}}
     }},
   {id:'signature',name:'招牌架式',
     byHero:{
