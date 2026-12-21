@@ -21,6 +21,8 @@ import { worlds } from './realm-plan.js';
 import { performanceMeter, screenBudget } from './viewer-performance.js';
 import { meadows, fields } from './bloom.js';
 import { phases, crownHall } from './crown-hall.js';
+import { eggDuration, shellState, stages } from './hatch.js';
+import { floor as hallFloor } from './flight.js';
 import { duskStreet } from './evening.js';
 import { waterfront } from './harbor.js';
 import { overhead } from './spire.js';
@@ -28,7 +30,7 @@ import { openWater } from './horizon.js';
 import { wheelCourt } from './yard.js';
 import { studio } from './studio.js';
 import { T, pi, cos, sin } from './kit.js';
-import { step, point, center } from './layout.js';
+import { step, point, center, tower } from './layout.js';
 import { climate, time } from './sky.js';
 import { buildTower } from './tower.js';
 import { buildCity } from './city.js';
@@ -85,7 +87,32 @@ function advance(seconds) {
 }
 let phase = 0,
   hall,
-  seal = 0;
+  elapsedEgg = 0,
+  previewEgg = false;
+const inEgg = () => current.id === 'T02' && eggDuration(phase) > 0;
+function toggleEgg() {
+  previewEgg = !previewEgg;
+  last = 0;
+  dirty = true;
+  modes();
+}
+function advanceEgg(dt) {
+  if (!inEgg() || !previewEgg) return;
+  elapsedEgg = Math.min(eggDuration(phase), elapsedEgg + dt);
+  const state = shellState(phase, elapsedEgg);
+  if (!state.remaining) {
+    showPhase(state.next);
+    return;
+  }
+  dirty = true;
+}
+function showEggTime() {
+  const node = by('eggClock');
+  if (!node) return;
+  const t = Math.ceil(eggDuration(phase) - elapsedEgg);
+  const label = t + (en ? ' s' : ' 秒');
+  if (node.textContent !== label) node.textContent = label;
+}
 const topView = (id) => id === 'T02' || id === 'T03';
 function modes() {
   const id = current.id,
@@ -126,13 +153,25 @@ function modes() {
     );
   }
   if (topView(id)) {
-    phases.forEach((label, i) => option(label, id === 'T02' && i === phase, () => showPhase(i)));
-    if (phase === 3 && id === 'T02')
-      option(['銅槽 · ' + streets[seal][0], 'Seal · ' + streets[seal][1]], true, () => {
-        seal = (seal + 1) % 5;
-        wording();
-      });
+    for (const i of stages) option(phases[i], id === 'T02' && i === phase, () => showPhase(i));
     option(['上行門', 'Ascent'], id === 'T03', () => go('T03'));
+    if (inEgg()) {
+      const label = previewEgg
+        ? ['暫停 P', 'Pause P']
+        : elapsedEgg
+          ? ['繼續 P', 'Resume P']
+          : ['預覽孵化 P', 'Hatch P'];
+      option(label, previewEgg, toggleEgg);
+      const timer = document.createElement('span');
+      timer.id = 'eggClock';
+      bar.append(timer);
+      showEggTime();
+      if (elapsedEgg > 0 && !previewEgg)
+        option(['重看', 'Restart'], false, () => {
+          elapsedEgg = 0;
+          toggleEgg();
+        });
+    }
   }
   if (fields.includes(id)) {
     option(['五行世界', 'Realms'], false, () => go(worlds[[1, 4, 0, 3, 2][fields.indexOf(id)]]));
@@ -207,8 +246,11 @@ function modes() {
   bar.hidden = !bar.childElementCount;
 }
 function showPhase(i) {
+  const reset = current.id !== 'T02' || !!eggDuration(i) !== inEgg();
   phase = i;
-  if (current.id !== 'T02') go('T02');
+  elapsedEgg = 0;
+  previewEgg = false;
+  if (reset) go('T02');
   else wording();
 }
 const canvas = document.querySelector('canvas');
@@ -268,8 +310,8 @@ const text = {
   map: ['直徑 5.80 km　／　11 區', '5.80 km　/　11 zones'],
   inspect: ['自由鏡頭　·　拖曳環視', 'Free camera　·　Drag to look'],
   instructions: [
-    '地圖環境瀏覽　·　不讀寫遊戲進度\n選擇下方地名切換機位。五梭城可查門牌、商店、後巷及樹木。\n\n拖曳環視，滾輪或雙指縮放。全景可右鍵拖移。WASD 移動，Q / E 升降，Shift 加速。\n花海按 N 近看花朵、G 看陣風。P 暫停或播放環境動畫。\n方向鍵左右切換機位，R 重設鏡頭，H 隱藏介面，暮色望塔街按 L 切換實距。\n\n自由鏡頭沒有碰撞限制。',
-    'Environment viewer · No game saves\nChoose a view below. Open the city to inspect shops, back lanes and trees.\n\nDrag to look, pinch or scroll to zoom. Right-drag to pan the atlas. Move with WASD, Q / E for height, Shift for speed.\nIn a meadow use N for a close-up and G for wind. P pauses or resumes motion.\nArrows change views. R resets, H hides controls, L switches distance at dusk on Tower Avenue.\n\nFree camera without collision.',
+    '地圖環境瀏覽　·　不讀寫遊戲進度\n選擇下方地名切換機位。五梭城可查門牌、商店、後巷及樹木。\n\n拖曳環視，滾輪或雙指縮放。全景可右鍵拖移。WASD 移動，Q / E 升降，Shift 加速。\n花海按 N 近看花朵、G 看陣風。P 暫停或播放環境動畫。\n方向鍵左右切換機位，R 重設鏡頭，H 隱藏介面，暮色望塔街按 L 切換實距。\n\n塔頂圓廳可選黑蛋與黑白蛋，按 P 預覽孵化或暫停。\n自由鏡頭沒有碰撞限制。',
+    'Environment viewer · No game saves\nChoose a view below. Open the city to inspect shops, back lanes and trees.\n\nDrag to look, pinch or scroll to zoom. Right-drag to pan the atlas. Move with WASD, Q / E for height, Shift for speed.\nIn a meadow use N for a close-up and G for wind. P pauses or resumes motion.\nArrows change views. R resets, H hides controls, L switches distance at dusk on Tower Avenue.\n\nIn the Crown Hall select an egg and press P to preview or pause hatching.\nFree camera without collision.',
   ],
 };
 let en = new URLSearchParams(location.search).get('lang') === 'en',
@@ -326,6 +368,8 @@ function wording() {
   if (address) $('#pick span').textContent = address.id + ' · ' + address.name + ' · ' + address.form;
   by('pick').title = t('pick');
   by('info').textContent = atlas ? t('map') : t('inspect');
+  if (inEgg())
+    by('info').textContent = en ? 'Shell study · P to play or pause' : '孵化預覽 · P 播放或暫停';
   if (sites.includes(current.id))
     by('info').textContent = en ? '4 YARD　5 QUAY　6 SPIRE' : '4 製輪院　5 水門　6 暮塔';
   if (['C01', 'S01', 'S03'].includes(current.id))
@@ -402,6 +446,8 @@ function release() {
 }
 function go(id, storeIndex = -1, site = null, angle = 'street') {
   macro = null;
+  previewEgg = false;
+  elapsedEgg = 0;
   townShadow = null;
   pressure = 0;
   last = 0;
@@ -419,6 +465,10 @@ function go(id, storeIndex = -1, site = null, angle = 'street') {
   const view = site ? townView(site, angle) : shop >= 0 ? shopCamera(shop) : v;
   camera.position.fromArray(view.eye);
   pivot.fromArray(view.target);
+  if (inEgg()) {
+    camera.position.fromArray(point(step, tower - 10.6, 0, hallFloor + 4.18));
+    pivot.fromArray(point(step, tower, 0, hallFloor + 2.48));
+  }
   camera.rotation.order = 'YXZ';
   camera.lookAt(pivot);
   camera.near = atlas ? 5 : address || shop >= 0 ? 0.32 : 0.16;
@@ -461,7 +511,17 @@ function render(waterOnly) {
     hall ??= crownHall(scene);
     spire.roof.visible = false;
   }
-  if (hall) hall(top, current.id === 'T02' ? phase : 0, current.id === 'T03', p, seal);
+  if (hall) {
+    const egg = inEgg() ? shellState(phase, elapsedEgg) : null;
+    if (egg) showEggTime();
+    hall(
+      top,
+      current.id === 'T02' ? (egg ? (egg.dual ? 3 : 1) : phase) : 0,
+      current.id === 'T03',
+      p,
+      egg,
+    );
+  }
   shops(shop);
   const inField = fields.includes(current.id);
   background.visible =
@@ -713,10 +773,7 @@ canvas.onkeydown = (e) => {
       if (!motion) advance(2.3);
     }
   }
-  if (k === 'v' && current.id === 'T02' && phase === 3) {
-    seal = (seal + 1) % 5;
-    wording();
-  }
+  if (k === 'p' && inEgg()) toggleEgg();
   if (k === 'r') go(current.id, shop, address, angleMode);
   if (
     k === 'p' &&
@@ -753,6 +810,7 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
+  advanceEgg(Math.min(0.35, frameDt));
   if (keys.size) {
     const speed =
         (atlas
