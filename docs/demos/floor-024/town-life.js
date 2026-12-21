@@ -2,6 +2,7 @@ import * as T from 'three';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { compile as peopleShader, lightPeople } from './people-light.js';
 import { joined } from './folk.js';
+import { lodFile } from './npcs.js';
 import { createCrowd, createWalker, crowdShare, fit, routeFrom, stopsFor } from './town-walk.js';
 import { crowdCap, crowdHair, crowdKinds, crowdLook, crowdModels, crowdOutfits, crowdPool, crowdRoutes, walkers as walkerData } from './town-life-data.js';
 
@@ -29,7 +30,7 @@ async function bakeCrowd(name) {
   // The head is the top of the body (a child's a little more); there what is not skin is hair, below it what is not skin is cloth.
   let low = Infinity, high = -Infinity;
   for (let i=0;i<count;i++) { low = Math.min(low,data[i*4+1]); high = Math.max(high,data[i*4+1]); }
-  const neck = low+(high-low)*(name.includes('child') ? .78 : .845), head = new Float32Array(count);
+  const neck = low+(high-low)*(/child|kid/.test(name) ? .78 : .845), head = new Float32Array(count);
   for (let i=0;i<count;i++) head[i] = data[i*4+1] > neck ? 1 : 0;
   const vat = new T.DataTexture(data,count,FRAMES,T.RGBAFormat,T.FloatType);
   vat.minFilter = vat.magFilter = T.NearestFilter;
@@ -89,7 +90,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
   async function load(p) {
     loading = p.asked = true;
     try {
-      const {scene:model,animations} = await getSmartGltfLoader().loadAsync(p.file);
+      const {scene:model,animations} = await getSmartGltfLoader().loadAsync(lodFile(p.file,level));
       p.mixer = new T.AnimationMixer(model);
       p.actions = Object.fromEntries(animations.map(a => [a.name,p.mixer.clipAction(a)]));
       for (const need of ['Idle','Walk','Talk']) if (!p.actions[need]) throw Error(p.file+' 缺少動作 '+need);
@@ -134,7 +135,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
   let drawn = [];
   function drawCrowd(player, hours, dt, phone) {
     const names = crowdModels[phone ? 'phone' : 'laptop'], reach = phone ? 32 : 50;
-    for (const n of crowdModels.laptop) if (!names.includes(n)) { const m = meshes.get(n); if (m) { m.count = 0; m.visible = false; } }
+    for (const [n,m] of meshes) if (!names.includes(n)) { m.count = 0; m.visible = false; }
     const pool = names.map(() => []), near = [];
     drawn = [];
     let moved = 0;

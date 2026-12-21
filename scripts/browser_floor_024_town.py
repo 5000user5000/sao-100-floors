@@ -50,6 +50,6 @@ def run(session):
         page.wait_for_function(f"({CROWD})() >= 8", timeout=120000)
         page.wait_for_timeout(2000)
         assert 8 <= page.evaluate(f"({CROWD})()") <= 10
-        assert page.evaluate(f"({KITS})()") <= 4  # the four light stand-ins only, never a walker's heavy body
+        assert page.evaluate(f"({KITS})()") <= 4  # four light kits only (stand-ins and _low bodies), never a walker's heavy body
         assert page.evaluate("test24.townLife.looks()") >= 8  # every one drawn wears a look of his own
         assert page.evaluate(f"({SHOWN})()") <= 1

@@ -3,12 +3,13 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { lightPeople } from './people-light.js';
 import { joined } from './folk.js';
+import { lodFile } from './npcs.js';
 import { needed, shaded } from './folk-places.js';
 import { herbalist } from './herb-data.js';
 
 // 葛芸 (folk_herbalist.glb, Idle) and her cart (herb_cart.glb). The cart stays all day and the player cannot walk through it (cartBlockers); she stands
 // behind it only while she works (hours in herbalist.hours). Until the cart file arrives, or when it fails, a few boxes stand in for it.
-export function createHerbalist(scene, {height = () => .8} = {}) {
+export function createHerbalist(scene, {height = () => .8, quality = () => 'laptop'} = {}) {
   const [cx,cy] = herbalist.cart.at, [kx,ky] = herbalist.keeper.at;
   const root = new T.Group(), group = new T.Group(), boxes = new T.Group();
   root.visible = false;
@@ -35,7 +36,7 @@ export function createHerbalist(scene, {height = () => .8} = {}) {
       group.add(cart);
       group.remove(boxes);
     }).catch(error => { console.warn(error); });
-    const {scene:source,animations} = await loader.loadAsync(herbalist.keeper.file);
+    const {scene:source,animations} = await loader.loadAsync(lodFile(herbalist.keeper.file,quality()));
     const clip = animations.find(a => a.name === 'Idle');
     if (!clip) throw Error(herbalist.keeper.file+' 缺少動作 Idle');
     model = clone(source);

@@ -106,7 +106,7 @@ test('the crowd is spread over the streets, fades with the hour and never blocks
   const left = crowd.members.filter(m => m.fade > .5).length;
   assert.ok(left > 0 && left < 15,`${left}`);
   assert.ok(crowdCap.phone < crowdCap.laptop && crowdModels.phone.length <= crowdModels.laptop.length);
-  for (const name of crowdModels.laptop) {
+  for (const name of [...crowdModels.laptop,...crowdModels.phone]) {
     const bytes = readFileSync(at(name+'.glb')), g = JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
     assert.ok(g.animations.some(a => a.name === 'Walk'),name);
   }
@@ -124,7 +124,10 @@ test('the crowd wears at least ten looks on laptop and phone, and no two members
     assert.ok(new Set(shown.map(l => l.split('|')[1])).size >= 10,level);
   }
   // The walkers' bodies lent to the crowd are townspeople without a story of their own.
-  for (const n of crowdModels.laptop) assert.ok(!/herbalist|ferry|guard|mender/.test(n),n);
+  for (const n of [...crowdModels.laptop,...crowdModels.phone]) assert.ok(!/herbalist|ferry|guard|mender/.test(n),n);
+  // Children and old people walk among the crowd on both levels; the phone only borrows the light _low bodies.
+  for (const level of ['laptop','phone']) assert.ok([/child|kid/,/elder/].every(k => crowdModels[level].some(n => k.test(n))),level);
+  assert.ok(crowdModels.phone.every(n => n.startsWith('crowd_') || n.endsWith('_low')));
 });
 
 test('the old sluice lock is a 1A2B game that keeps its progress and opens when solved', () => {
