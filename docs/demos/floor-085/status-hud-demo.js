@@ -1,5 +1,5 @@
-// 示範：?statushud=1 時改用共用狀態顯示層（docs/shared/status-hud，S36）顯示地名、目標、血條與怪物名牌。
-// 不帶參數時畫面完全不變。只讀本層現有狀態，不改戰鬥與任務。
+// 預設改用共用狀態顯示層（docs/shared/status-hud，S36）顯示地名、目標、血條與怪物名牌。
+// ?statushud=0 切回本層原本的標題框與任務追蹤。只讀本層現有狀態，不改戰鬥與任務。
 import * as T from 'three';
 import { createStatusHud } from '../../shared/status-hud/status-hud.js';
 import { PLAYER, FOE_STATS } from './combat.js';
@@ -10,14 +10,16 @@ export function attachStatusHud({ fight, story, hud, state }) {
   const css = document.createElement('style');
   // The objective and the message sit just above whichever of the key help (desktop) or the joystick (touch) is shown.
   css.textContent = '[data-statushud=on] :is(header.panel,#pbar,#tracker,#foebar){display:none!important}'
-    + '[data-statushud=on] .sh-message{bottom:calc(var(--f85-floor,18px) + var(--sb))}'
-    + '[data-statushud=on] .sh-objective{bottom:auto;top:auto}';
+    + '[data-statushud=on]:not([data-hud=shared]) .sh-message{bottom:calc(var(--f85-floor,18px) + var(--sb))}'
+    + '[data-statushud=on]:not([data-hud=shared]) .sh-objective{bottom:auto;top:auto}';
   document.head.append(css);
   const status = createStatusHud({ name: '85F', colors: { accent: '#9fe3ff', title: '#d8f4ff', exp: '#9fe3ff' }, foldKey: '' });
   const v = new T.Vector3(), out = {};
   const { objective, message } = status.nodes, root = message.parentElement;
   // Keeps the bottom-left boxes clear of #help and #joy, and the objective just above the message.
   function lift() {
+    // With the shared touch HUD, status-hud.css already places these under its top-left buttons.
+    if (document.documentElement.dataset.hud === 'shared') { objective.style.bottom = ''; return; }
     let floor = 18;
     for (const id of ['help', 'joy']) {
       const n = document.getElementById(id);

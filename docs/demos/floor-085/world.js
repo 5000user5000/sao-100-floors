@@ -688,7 +688,8 @@ function frame() {
   if (fpsAcc > 1) { fpsEl.textContent = `${Math.round(fpsN / fpsAcc)} fps · ${stats().calls} calls · ${(stats().triangles / 1000).toFixed(1)}k tris`; fpsAcc = fpsN = 0; }
   requestAnimationFrame(frame);
 }
-const statusHud = new URLSearchParams(location.search).has('statushud')
+// 共用狀態顯示層（S36）預設開啟，?statushud=0 切回本層標題框與任務追蹤
+const statusHud = new URLSearchParams(location.search).get('statushud') !== '0'
   ? (await import('./status-hud-demo.js')).attachStatusHud({ fight, story, hud, state }) : null;
 requestAnimationFrame(frame);
 loadEl.remove();
