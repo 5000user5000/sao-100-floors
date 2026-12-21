@@ -145,8 +145,11 @@ def keyboard(browser, url):
 
 def tap_on_map(game, place, mobile):
     """Find the place on the chart the way a player does: zoomed out, at its drawn position."""
-    game.page.wait_for_timeout(400)  # the window's opening animation moves the chart
-    box = game.page.locator("#mapCanvas canvas").bounding_box()
+    # The window's opening animation moves the chart; on a busy machine it takes longer than its nominal time.
+    box, last = game.page.locator("#mapCanvas canvas").bounding_box(), None
+    while box != last:
+        game.page.wait_for_timeout(200)
+        last, box = box, game.page.locator("#mapCanvas canvas").bounding_box()
     x, z, _ = SPOTS[place]
     point = (box["x"]+box["width"]*(.5+(x-500)/4300), box["y"]+box["height"]*(.5-(-z-1520)/4300))
     (game.page.touchscreen.tap if mobile else game.page.mouse.click)(*point)
@@ -256,7 +259,11 @@ def blackout(browser, url):
     page = game.page
     page.evaluate("() => { window.gate = new Promise(go => { window.open24 = go; }); }")
     page.wait_for_timeout(1000)
-    plain = game.read()["draws"]
+    # Townsfolk walk in and out of view, so the plain picture's draws move by one or two from moment to moment: take its busiest.
+    plain = 0
+    for _ in range(6):
+        plain = max(plain, game.read()["draws"])
+        page.wait_for_timeout(200)
     page.evaluate("test24.send({id:'travel.to',place:'dawn-harbor'})")
     page.wait_for_timeout(1200)
     image = Image.open(BytesIO(page.screenshot())).convert("RGB")
