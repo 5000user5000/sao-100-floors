@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { initialQuality, sampleQuality, trimOf } from './quality.js';
-import { createDynres, enabled as dynresOn } from './dynres.js';
+import { createDynres, enabled as dynresOn } from '../../shared/dynres/dynres.js';
 import { createOutline } from './outline.js';
 import { makeGround } from './ground.js';
 import { makeCauseway } from './causeway.js';
