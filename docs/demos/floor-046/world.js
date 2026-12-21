@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { buildOuterGround, distToGravel } from './ground.js';
 import { POND, HALL, PAV, PAL, LANTERN_EDGE, COURT, WATERGATE, lanternPos, lanternDir, lanternReach } from './config.js';
 import { buildCourt } from './court.js';
 import { createPond } from './pond.js';
@@ -215,6 +216,12 @@ function foliage(mat, sunDir) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunW;')
       .replace('#include <normal_fragment_begin>', `float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;
 vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;`)
+      // 遠處葉片不消失：alpha 貼圖在 mipmap 裡會被平均到低於 alphaTest，每降一級 mip 把 alpha 放大 32%（alpha-to-coverage 銳化）
+      .replace('#include <alphatest_fragment>', `#ifdef USE_MAP
+{ vec2 tsz = vec2(textureSize(map, 0)); vec2 ddx = dFdx(vMapUv * tsz), ddy = dFdy(vMapUv * tsz);
+  float lod = max(0.0, 0.5 * log2(max(dot(ddx, ddx), dot(ddy, ddy)))); diffuseColor.a *= 1.0 + lod * 0.32; }
+#endif
+#include <alphatest_fragment>`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 sunV = normalize((viewMatrix * vec4(uSunW, 0.0)).xyz);
   float fwd = pow(clamp(dot(normalize(-vViewPosition), sunV), 0.0, 1.0), 3.0);
@@ -278,13 +285,7 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
     const s = new THREE.Shape(); pts.forEach(([x, z], i) => (i ? s.lineTo(x, -z) : s.moveTo(x, -z))); s.closePath();   // 形狀座標 (x, -z)
     const g = new THREE.ShapeGeometry(s); g.rotateX(-Math.PI / 2);
     const paving = new THREE.Mesh(g, pavingMat); paving.receiveShadow = true; paving.name = 'court-paving'; root.add(paving);
-    const outerMat = grassMat.clone(); outerMat.color = new THREE.Color(0xb3bc9c); outerMat.normalMap = null;   // 1.8 km 大三角形用螢幕導數算切線會失準（高空看成黑色），遠景草坡不用法線貼圖
-    const os = new THREE.Shape(); os.moveTo(-900, 900); os.lineTo(900, 900); os.lineTo(900, -900); os.lineTo(-900, -900); os.closePath();
-    // 扣掉：院內（方磚蓋住）、門前草地與石板路（court.js，y ≈ 0）、牆外大池（水面在 -0.5，不能被草坡蓋住）
-    const pz0 = WATERGATE.outerZ, pz1 = WATERGATE.outerZ + 120, cx = X + 0.2;
-    const hp = [[-cx, ZN - 0.2], [cx, ZN - 0.2], [cx, ZS], [70, ZS], [70, pz0], [130, pz0], [130, pz1], [-130, pz1], [-130, pz0], [-70, pz0], [-70, ZS], [-cx, ZS]];
-    const oh = new THREE.Path(); hp.forEach(([x, z], i) => (i ? oh.lineTo(x, -z) : oh.moveTo(x, -z))); oh.closePath(); os.holes.push(oh);
-    const outer = new THREE.Mesh(new THREE.ShapeGeometry(os).rotateX(-Math.PI / 2), outerMat); outer.position.y = -0.35; outer.name = 'outer-land'; root.add(outer);
+    // 牆外地面（草地＋碎石小徑＋濕泥）改由 ground.js 建
   }
 
   // ---------- 方池：池壁、池底、北東西三面方整條石壓頂、南面自然駁岸 ----------
@@ -363,6 +364,7 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
 
   // ---------- 無字殿院：四面粉牆、Boss 大門、鐵柵水門、牆外柳岸（court.js） ----------
   const waterNormals = tl.load('./textures/waternormals.png'); waterNormals.wrapS = waterNormals.wrapT = THREE.RepeatWrapping; waterNormals.repeat.set(6, 6);
+  buildOuterGround({ root, tex, noise });
   const court = buildCourt({ root, G, instanced, TRS, stoneMat, rockMat, grassMat, pavingMat, tex, slabGeometry, rng, waterNormals });
 
   // ---------- 牆外：北面竹林（三種竹叢變體，隨機旋轉縮放），東西與南側垂柳 ----------
@@ -372,10 +374,16 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
     const plant = (x, z) => { lists[pick()].push(TRS(x, -0.3, z, r() * 6.28, 0.85 + r() * 0.35, 0.85 + r() * 0.45)); };
     for (let x = -COURT.x - 14; x <= COURT.x + 14; x += 5.2) for (let row = 0; row < 2; row++) plant(x + (row ? 2.6 : 0) + (r() - 0.5) * 3, COURT.zN - 4.5 - row * 6.5 - r() * 3);
     for (const sx of [-1, 1]) for (let z = COURT.zN; z <= -24; z += 7) plant(sx * (COURT.x + 4.5 + r() * 4), z + (r() - 0.5) * 3);
+    // 牆外第二圈（俯瞰看得到的範圍）：碎石小徑外側的竹林塊與柳；離路面中線至少 4 m，不進院內
+    const ok = (x, z, m = 4) => distToGravel(x, z) > m && !(Math.abs(x) < COURT.x + 3 && z > COURT.zN - 3 && z < COURT.zS + 3) && z < WATERGATE.outerZ - 3;
+    const grove = (cx, cz, n, rad) => { for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * rad, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (ok(x, z)) plant(x, z); } };
+    for (const [cx, cz, n, rad] of [[-62, -70, 9, 11], [-58, -30, 7, 9], [-66, 2, 6, 9], [60, -78, 8, 10], [66, -40, 7, 10], [-20, -92, 8, 12], [24, -90, 7, 11], [-92, -48, 6, 10], [94, -20, 5, 9]]) grove(cx, cz, n, rad);
+    for (const sx of [-1, 1]) for (let z = -20; z <= 20; z += 8) { const x = sx * (COURT.x + 5.5 + r() * 2.5); if (ok(x, z, 3) && Math.abs(z + 8) > 9) plant(x, z + (r() - 0.5) * 3); }   // 東西牆外第一排往南補齊（避開觀測亭）
     // 牆外植物不投影（陽光在東南，影子落向園外；省下一整趟陰影繪製）
     for (const k of Object.keys(lists)) { const g = instanced(G[k].scene, lists[k], { cast: false }); g.name = `bamboo-${k}`; root.add(g); }
-    const willows = [...court.willows];                                     // 柳岸：牆外大池北岸（court.js）＋東西牆外南段
+    const willows = [...court.willows];                                     // 柳岸：牆外大池北岸（court.js）＋東西牆外南段＋小徑旁
     for (const sx of [-1, 1]) for (let z = 8; z <= 24; z += 14) willows.push(TRS(sx * (COURT.x + 6 + r() * 3), -0.3, z + (r() - 0.5) * 4, r() * 6.28, 0.95 + r() * 0.3));
+    for (const [x, z] of [[-52, 30], [-70, 36], [-88, 30], [54, 28], [72, 36], [90, 26], [-106, 38], [108, 34], [-60, 14], [62, 0]]) { const jx = x + (r() - 0.5) * 4, jz = z + (r() - 0.5) * 3; if (ok(jx, jz)) willows.push(TRS(jx, -0.3, jz, r() * 6.28, 0.95 + r() * 0.3)); }
     const wg = instanced(G.K25.scene, willows, { cast: false }); wg.name = 'willows'; root.add(wg);
   }
 

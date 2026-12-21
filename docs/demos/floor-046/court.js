@@ -151,9 +151,7 @@ export function buildCourt({ root, G, instanced, TRS, stoneMat, rockMat, grassMa
   {
     const zA = ZS, zB = WATERGATE.outerZ, L = zB - zA;
     const plane = (w, l, tile) => { const g = new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2); g.attributes.uv.array.forEach((v, i, a) => { a[i] = v * (i % 2 ? l : w) / tile; }); return g; };
-    const gm = grassMat.clone(); for (const k of ['map', 'normalMap', 'roughnessMap']) { gm[k] = grassMat[k].clone(); gm[k].repeat.set(1, 1); gm[k].needsUpdate = true; } gm.color = new THREE.Color(0xc4c9a8);
-    const g1 = new THREE.Mesh(plane(70 + W0, L, 2.5), gm); g1.position.set((-70 + W0) / 2, -0.02, zA + L / 2); g1.receiveShadow = true; g1.name = 'outer-lawn-w'; root.add(g1);
-    const g2 = new THREE.Mesh(plane(70 - W1, L, 2.5), gm); g2.position.set((70 + W1) / 2, -0.02, zA + L / 2); g2.receiveShadow = true; g2.name = 'outer-lawn-e'; root.add(g2);
+    // 門前兩側草地改由 ground.js 的牆外地面（草＋碎石＋濕泥）統一鋪
     const pm = new THREE.MeshStandardMaterial({ map: pavingMat.map.clone(), normalMap: pavingMat.normalMap.clone(), roughnessMap: pavingMat.roughnessMap.clone(), roughness: 1, color: 0xcfcbbf });
     for (const k of ['map', 'normalMap', 'roughnessMap']) { pm[k].repeat.set(1, 1); pm[k].needsUpdate = true; }
     const path = new THREE.Mesh(plane(6, L - 1, 3), pm); path.position.set(0, 0.004, zA + (L - 1) / 2 + 0.5); path.receiveShadow = true; path.name = 'outer-path'; root.add(path);

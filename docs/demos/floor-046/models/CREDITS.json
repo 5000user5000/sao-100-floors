@@ -166,7 +166,7 @@
    "authors_raw": {
     "Amal Kumar": "All"
    },
-   "used_for": "textures/grass_diff.webp, grass_nor.webp, grass_rough.webp — garden ground outside the platform, west mound (聽雨亭土丘)",
+   "used_for": "textures/grass_diff.webp, grass_nor.webp, grass_rough.webp — garden ground outside the platform, west mound (聽雨亭土丘); outer-ground grass mix (ground.js, tinted greener in shader)",
    "color_adjusted": true,
    "adjustment": "tinted in material (color 0xb2b29c; outside-wall land 0x8f977f)"
   },
@@ -276,6 +276,30 @@
    "used_for": "textures/door_wood_diff.webp, door_wood_nor.webp, door_wood_rough.webp: Boss gate leaves and door frame of the wordless-hall court (court.js); also the six plain wooden lantern posts (world.js, tinted lighter #F2E6D2 multiplier); also the player's plain wooden round shield planks and back battens (player.js, tinted per plank)",
    "color_adjusted": true,
    "adjustment": "1K resize; albedo desaturated 40% and rescaled to weathered unpainted-wood mean #8A7A66 (source mean #42301F); roughness to greyscale; WebP q75-85"
+  },
+  {
+   "id": "gravel_floor_02",
+   "name": "Gravel Floor 02",
+   "type": "texture",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/gravel_floor_02",
+   "license": "CC0",
+   "author": "Jenelle van Heerden (Processing), Dimitrios Savva (Photography)",
+   "used_for": "textures/gravel_diff.webp, gravel_nor.webp, gravel_rough.webp — gravel footpaths outside the court wall (ground.js)",
+   "color_adjusted": true,
+   "adjustment": "darkened to stream-stone grey in shader"
+  },
+  {
+   "id": "brown_mud_02",
+   "name": "Brown Mud 02",
+   "type": "texture",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/brown_mud_02",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "used_for": "textures/mud_diff.webp, mud_nor.webp, mud_rough.webp — wet mud patches outside the court wall (ground.js)",
+   "color_adjusted": true,
+   "adjustment": "darkened in shader, lower roughness for wet look"
   }
  ],
  "not_polyhaven": [
