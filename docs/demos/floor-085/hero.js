@@ -12,9 +12,9 @@ import * as yuuki from '../floor-024/yuuki.js';
 import { paint } from '../floor-024/expression.js';
 
 const DIR = '../floor-024/';
-// 第 24 層的隊伍：桐人、亞絲娜，優希為客串
+// 第 24 層的隊伍：桐人、亞絲娜，優希為客串。第 85 層主角固定桐人；手機用本層的 _phone（約 6.4k 面，表情留在獨立臉部網格）
 const ROSTER = [
-  { id: 'kirito', name: '桐人', mod: kirito, letter: 'K', arms: 'arms.glb' },
+  { id: 'kirito', name: '桐人', mod: kirito, letter: 'K', arms: 'arms.glb', phone: './models/hero_kirito_phone.glb' },
   { id: 'asuna', name: '亞絲娜', mod: asuna, letter: 'A', arms: 'arms.glb' },
   { id: 'yuuki', name: '優希', mod: yuuki, letter: 'Y', arms: 'arms_yuuki.glb' }
 ];
@@ -27,10 +27,10 @@ function fit() {
 async function loadOne(entry, low) {
   const loader = getSmartGltfLoader();
   const [{ scene: model }, { scene: kit }] = await Promise.all([
-    loader.loadAsync(`${DIR}hero_${entry.id}${low ? '_low' : ''}.glb`), loader.loadAsync(DIR + entry.arms)]);
+    loader.loadAsync(low && entry.phone ? entry.phone : `${DIR}hero_${entry.id}${low ? '_low' : ''}.glb`), loader.loadAsync(DIR + entry.arms)]);
   const group = new T.Group();
   let face;
-  model.traverse((n) => { if (n.isSkinnedMesh) { n.frustumCulled = false; n.castShadow = !low; face = n; } });
+  model.traverse((n) => { if (n.isSkinnedMesh) { n.frustumCulled = false; n.castShadow = !low; if (n.morphTargetDictionary) face = n; } });
   group.add(model);
   const spec = fighters[entry.id];
   const body = { group, model, rig: { ...entry.mod.rig, knee: new T.Vector3(1, 0, 0) }, face, hasSkin: true,

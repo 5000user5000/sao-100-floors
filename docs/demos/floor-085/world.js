@@ -251,8 +251,8 @@ const playerRim = { value: 0 };
 }
 scene.add(player);
 // 正式角色：沿用第 24 層的英雄模型（hero.js）；載入失敗時保留上面的簡化人形
-// 試接中，預設關閉：?hero=kirito|asuna|yuuki 開啟。待解：下半身沒入地面；手機 _low 11,528 面會讓四個景點超過 5 萬面預算
-const hero = !params.has('hero') ? null : await createHero(player, { low: lowSpec, prefer: params.get('hero') || 'kirito' }).catch((e) => { console.warn('hero', e); return null; });
+// 主角固定桐人、預設開啟（桌機 hero_kirito.glb，手機本層 _phone）；?hero=off 退回簡化人形
+const hero = params.get('hero') === 'off' ? null : await createHero(player, { low: lowSpec, prefer: 'kirito' }).catch((e) => { console.warn('hero', e); return null; });
 if (hero) player.userData.rig.visible = false;
 
 const state = { x: 0, y: 14, yaw: Math.PI, camYaw: Math.PI, pitch: 0.32, dist: 9, night: false, lastNode: 'nidrat' };
