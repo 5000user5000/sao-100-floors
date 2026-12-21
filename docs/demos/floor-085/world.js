@@ -470,7 +470,7 @@ const shud = hudMode === 'shared' ? await createSharedHud({
   attack: () => fight.attack(), skill: (id) => fight.skill(id), dodge: () => fight.dodge(moveAngle()), use: () => (use(), true),
   run: (on) => { runToggle = on; }, fighting: () => !!fight.tri.engaged,
   look: (dx, dy) => { state.camYaw -= dx * 0.005; state.pitch = Math.max(0.05, Math.min(1.2, state.pitch + dy * 0.004)); } }) : null;
-if (shud) for (const id of ['joy', 'actpad', 'runbtn']) document.getElementById(id)?.style.setProperty('display', 'none');
+if (shud) for (const id of ['joy', 'actpad', 'runbtn', 'pbar', 'help']) document.getElementById(id)?.style.setProperty('display', 'none');
 const stick = joystick(document.getElementById('joy'), document.querySelector('#joy i'));
 let runToggle = false;
 document.getElementById('runbtn').onclick = (e) => { runToggle = !runToggle; e.currentTarget.setAttribute('aria-pressed', String(runToggle)); };
