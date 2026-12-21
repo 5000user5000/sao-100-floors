@@ -22,6 +22,8 @@
 //   again    may follow on itself. Else it takes turns with the others, and `after` waits for another to come first
 //   pause    steps before it attacks again, from a least to a most
 export const weaken = 1.5, limits = {alive:6,attacking:2,near:20}, flinch = {light:18,heavy:24,parried:72};
+// Every wild foe's blows are multiplied by this: at 1 a Lv.38 player took 6-12 blows to fall, which the floor owner found too easy (now about 4-7).
+export const harm = 1.7;
 export const revival = {after:3600,away:20}; // a dead one comes back after so many steps, once the player is so far away
 
 export const foes = {
