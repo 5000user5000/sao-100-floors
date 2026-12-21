@@ -46,6 +46,7 @@ status: integration_guide
 |S24|採集與製作的小遊戲（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲、伐木）|可用|docs/shared/minigames/README.md docs/shared/minigames/index.js#createMinigame docs/shared/minigames/core.js#grantToInventory,craftWithOutcome docs/shared/minigames/fishing.js#createFishing docs/shared/minigames/herbs.js#createHerbGathering docs/shared/minigames/alchemy.js#createBrew docs/shared/minigames/mining.js#createMining docs/shared/minigames/smithing.js#createSmithing,smithingBonus docs/shared/minigames/cooking.js#createCooking docs/shared/minigames/bugs.js#createBugCatching docs/shared/minigames/woodcutting.js#createWoodcutting docs/shared/minigames/panel.js#mountMinigamePanel docs/shared/minigames/scenes.js#createScenes docs/shared/minigames/sfx.js#createMinigameSfx docs/shared/minigames/sample-data.js#FISH,ORES,SMITH_RECIPES,DISHES,HERBS,BREWS,BUGS,TREES docs/shared/minigames/tests/helpers.mjs#run|
 |S25|手機或低階裝置畫面卡頓、要自動降低解析度|可用|docs/shared/dynres/README.md docs/shared/dynres/dynres.js#createDynres,step,createState,enabled,DEFAULTS|
 |S26|玩家中毒、出血、緩速、暈眩等異常與藥水增益的計時|可用|docs/shared/status/README.md docs/shared/status/status.js#createStatus,DEFAULT_GRACE docs/shared/status/example-floor-024.js#floor024Kinds,floor024Casts,floor024Buffs|
+|S29|快捷傳送、路石解鎖、傳送淡出淡入|可用|docs/shared/travel/README.md docs/shared/travel/travel.js#createTravel,allOpen,TEXTS,REASONS,TIMING|
 |S30|角色眨眼、受擊與微笑表情|可用|docs/shared/avatar/README.md docs/shared/avatar/expression.js#createExpression,paintExpression,findFaces,EXPRESSION_NAMES,EXPRESSION_TIMING|
 |S31|租攤位、寄售物品、NPC 店員代售與櫃台保管箱|可用|docs/shared/stall/README.md docs/shared/stall/stall.js#createStall,STALL_VERSION|
 
@@ -245,6 +246,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S26　玩家異常與增益狀態
 
 適用：樓層有怪物命中附帶異常、行動鎖定或藥水增益。先讀 `docs/shared/status/README.md`。用 `createStatus({vitals,kinds,buffs,casts,grace,roll,immune})` 建立，狀態種類、數值與名稱全部由樓層傳入，範例表在 `example-floor-024.js`。命中時 `afflict(來源)`，喝藥 `boost(id,大小,秒數)`，每幀 `step(dt)`，移動乘 `pace`，`stunned` 時擋輸入，HUD 用 `view()`。數值規範以 S16 為準，本模組只管計時與觸發，不含畫面與存檔。驗持續傷害不扣最後 1 點、鎖定後保護時間、增益取大，執行 `node --test docs/shared/status/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S29　路石快捷傳送
+
+適用：樓層有路石、轉移門或傳送水晶，要在走過的地點之間移動。來源：第 24 層路石。先讀 `docs/shared/travel/README.md`。`createTravel({stones,at,move,unlocked,busy,prepare,store,key,all})` 不含畫面；`always` 路石一開始可用，`visit` 路石走近後記在樓層指定的儲存鍵，其他路石由 `unlocked(place)` 決定，可接 S13 的 `canTravel`。`request(id)` 回傳空字串代表出發，否則是給玩家的原因；每幀 `step(dt)`，依 `view().dark` 畫黑幕，全黑時呼叫一次 `move`。`busy()` 回傳的代碼對應決鬥、守層戰等拒絕文字。網址加 `?travel=all`（`allOpen`）全部開放且不存檔，供測試。驗未到訪不能傳、走近後重整仍記得、戰鬥中拒絕、連按只傳一次、慢場景維持全黑，執行 `node --test docs/shared/travel/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### S30　臉部表情
 
