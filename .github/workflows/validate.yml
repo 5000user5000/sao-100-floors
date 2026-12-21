@@ -63,6 +63,8 @@ jobs:
           python scripts/test_validate_floors.py
           python scripts/test_sync_builders.py
           python scripts/test_check_floor_claims.py
+          python scripts/test_inventory_totals.py
+          python scripts/inventory_totals.py --warn
           python scripts/build_site_data.py
           python scripts/sync_builders.py
           python scripts/generate_player_cards.py
