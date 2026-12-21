@@ -1,7 +1,7 @@
 // The monsters as rules: what each is doing, where it stands, who may attack and what a blow does to it. No Three.js here.
 //   rest, notice, approach, warning, attack, recover, staggered, return, dead, and for some block or flee
 // The picture only reads clip and time from here, so what is seen and what hits is the same moment.
-import { foes as kinds, flinch, limits, revival, weaken } from './foe-data.js';
+import { foes as kinds, flinch, harm, limits, revival, weaken } from './foe-data.js';
 import { embody } from './foe-body.js';
 import { createShots } from './foe-shots.js';
 import { createSteps } from './foe-steps.js';
@@ -178,7 +178,7 @@ export function createFoes(places, {stand, random = Math.random, emit = () => {}
     function begin(attack) {
       foe.plan = attack;
       foe.struck.clear();
-      Object.assign(foe,{reach:attack.thick ?? 0,damage:attack.damage ?? 0,heavy:Boolean(attack.heavy),carry:attack.carry ?? 0,flinch:attack.heavy ? flinch.heavy : flinch.light,speed:0,eager:false,wait:0});
+      Object.assign(foe,{reach:attack.thick ?? 0,damage:Math.round((attack.damage ?? 0)*harm),heavy:Boolean(attack.heavy),carry:attack.carry ?? 0,flinch:attack.heavy ? flinch.heavy : flinch.light,speed:0,eager:false,wait:0});
       foe.shielded = Boolean(attack.shield);
       if (!attack.shield) foe.last = attack.id;
       enter(attack.shield ? 'block' : 'warning');
@@ -266,7 +266,7 @@ export function createFoes(places, {stand, random = Math.random, emit = () => {}
       }
       if (plan.shot?.at === t) {
         const [l,u,f] = plan.shot.from, s = Math.sin(foe.yaw), c = Math.cos(foe.yaw);
-        shots.send(foe,plan.shot,plan.damage,foe.x+l*c+f*s,foe.y+u,foe.z-l*s+f*c,player);
+        shots.send(foe,plan.shot,Math.round((plan.damage ?? 0)*harm),foe.x+l*c+f*s,foe.y+u,foe.z-l*s+f*c,player);
         emit('throw',foe,foe.x,foe.y,foe.z);
       }
       if (plan.strike && t === plan.strike[0]) emit('strike',foe,foe.x,foe.y,foe.z);
