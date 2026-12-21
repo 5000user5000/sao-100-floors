@@ -1,4 +1,4 @@
-"""The Maelstrom of Trihead, boss of floor 85, after .omc/floor-085-work/concept/boss/trihead.png.
+"""The Maelstrom of Trihead, boss of floor 85, after the team concept art.
 Axes as in glTF: X to the serpent's left, Y up, +Z forward, metres. Seen from the front the RIGHT head is on the player's left (-X).
 
 blender -b --factory-startup --python-exit-code 1 -P scripts/build_floor_085_boss.py [-- low|fine]

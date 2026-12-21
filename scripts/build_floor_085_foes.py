@@ -1,4 +1,4 @@
-"""The field foes of floor 85, after .omc/floor-085-work/concept/foes/: treefolk (mist forest), frenzy mushroom (forest trail),
+"""The field foes of floor 85, after the team concept art: treefolk (mist forest), frenzy mushroom (forest trail),
 poison crab (flowing-water corridor). Axes as in glTF: X to the creature's left, Y up, +Z forward, metres.
 
 blender -b --factory-startup --python-exit-code 1 -P scripts/build_floor_085_foes.py [-- treefolk mushroom crab]

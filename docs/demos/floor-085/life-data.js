@@ -1,4 +1,4 @@
-// 第 85 層生活技能資料：由 .omc/floor-085-work/text/life-skills.md 轉出（tools/gen_life_data.py），欄位對應共用小遊戲。
+// 第 85 層生活技能資料：依生活技能設定整理，欄位對應共用小遊戲。
 export const LIFE_DATA = {
  "fish": [
   {

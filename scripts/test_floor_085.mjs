@@ -563,9 +563,9 @@ await test('釣餌：拋竿才扣；湖畔先浮麩、石窟先沉珠；無餌�
   assert.equal(baitFor('lake', bag), BAIT.bran); assert.equal(baitFor('passage', bag), BAIT.bran); assert.equal(baitFor('grotto', bag), BAIT.sinker);
   bag.remove(BAIT.sinker, 1); assert.equal(baitFor('grotto', bag), BAIT.bran);
   const src = readFileSync(join(DIR, 'life.js'), 'utf8'); assert.match(src, /game\.on\('cast'/); assert.match(src, /bait: !!bait/); assert.match(src, /・無餌/);
-  const mg = await import('file:///D:/work_git/sao-shared-minigames/docs/shared/minigames/fishing.js').catch(() => null);
-  if (mg) { // 共用模組在本機時比較：同一組亂數，有餌時非常見比例較高
-    const { pickWeighted } = await import('file:///D:/work_git/sao-shared-minigames/docs/shared/minigames/core.js');
+  const mg = await import(new URL('../docs/shared/minigames/fishing.js', import.meta.url).href);
+  { // 共用模組比較：同一組亂數，有餌時非常見比例較高
+    const { pickWeighted } = await import(new URL('../docs/shared/minigames/core.js', import.meta.url).href);
     const sp = LIFE_DATA.fish.filter((f) => f.zones.includes('lake')).map(({ weather: _w, hours: _h, ...f }) => f);
     const rate = (bait) => { let r = 1, rare = 0; const rng = () => ((r = (r * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 1000; i++) { const f = pickWeighted(sp, rng, (x) => (mg.RARITY_WEIGHT[x.rarity] ?? 10) * (x.rarity !== 'common' && bait ? 1.5 : 1)); if (f.rarity !== 'common') rare++; } return rare; };
     assert.ok(rate(false) < rate(true));

@@ -1,4 +1,4 @@
-// 第 85 層商販資料：由 .omc/floor-085-work/text/shop.md 轉出；晨露藥、濃藥、浮麩餌依 sim/economy.md 調價。
+// 第 85 層商販資料：依 floors/floor-085/items/shop.md 整理；晨露藥、濃藥、浮麩餌依 sim/economy.md 調價。
 export const SHOP_DATA = {
  "id": "vendor",
  "dailyBudget": 9600,

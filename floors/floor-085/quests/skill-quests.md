@@ -1,6 +1,24 @@
+---
+quest_id: "quest-f085-life-skill-intro"
+floor: 85
+strata_act: 9
+title_zh: "尼德拉特｜生活技能入門支線"
+title_en: "Nidrat Life-Skill Primers"
+quest_type: "支線任務"
+estimated_duration_min: 20
+cross_floor_thread: ""
+prerequisites:
+  - "浮標過花：讀完湖畔的燈（第二章）"
+  - "石縫下的一盞燈：找到石窟入口（第三章）"
+  - "補一道白線：取得巡路圖（第一章）"
+world_flags_set: []
+ai_assisted: true
+ai_workflow: "層主定方向；Claude Code 協助起草支線與對白"
+---
+
 # 尼德拉特｜生活技能入門支線
 
-原創補完，Demo 尚未接入。三條支線各自開放，對話可跳過，不影響主線。每條要用對應的生活技能小遊戲成功一次。工具與材料見[商販](../items/shop.md)與[生活技能](../items/life-skills.md)。
+原創補完，Demo 已接入。三條支線各自開放，對話可跳過，不影響主線。每條要用對應的生活技能小遊戲成功一次。工具與材料見[商販](../items/shop.md)與[生活技能](../items/life-skills.md)。
 
 - 接課時借用工具，解鎖該課操作。
 - 教學用的材料與成品只記在任務內，不能出售或帶出。

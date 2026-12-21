@@ -1,4 +1,4 @@
-// 藥水（.omc/floor-085-work/text/life-gaps-spec.md 一）：持續回復、兩種共用 30 秒冷卻；用不了時不扣、不進冷卻。
+// 藥水（原創）：持續回復、兩種共用 30 秒冷卻；用不了時不扣、不進冷卻。
 export const POTIONS = {
   dew: { id: 'f085_vendor_dew', name: '晨露回復藥', pct: 0.2, dur: 12 },
   amber: { id: 'f085_vendor_amber', name: '琥色濃縮藥', pct: 0.35, dur: 16 },

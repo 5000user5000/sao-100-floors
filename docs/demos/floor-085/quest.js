@@ -33,7 +33,7 @@ export const FOLK = [
   { id: 'child', name: '孩子', model: 'child', x: -6, y: 32, path: { r: 4, speed: 0.35 } },
 ];
 
-// 街坊閒聊（.omc/floor-085-work/text/locals-dialogue.md，原創）：每次一句，tone 為 smile／worry／none
+// 街坊閒聊（原創）：每次一句，tone 為 smile／worry／none
 export const LOCALS = {
  "fisher": [
   {
@@ -285,7 +285,7 @@ export function pickLocal(memo, id, stage, hour) {
 }
 
 // 互動點（平面座標）
-// 希爾文台詞（.omc/floor-085-work/text/sylvern-lines.md，原創補完）
+// 希爾文台詞（原創補完）
 export const SYLVERN_LINES = {
   swoop: '一道翼影掃過腳邊，抬頭才見飛龍貼著石脊掠過。',
   perch: '石屑落水，叮咚兩響，岩台上的希爾文收攏雙翼，把頭偏向旁槽。',

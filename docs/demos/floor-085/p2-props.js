@@ -1,5 +1,5 @@
 // R18 加入薄層破岩（水閘谷岩壁）。
-// P2 近景道具（models/props/，擺放依 .omc/floor-085-work/models/preview-p2-props/README.md）：
+// P2 近景道具（models/props/）：
 // 柱腳套環（石廳外圈 8 柱）、雙鈴燈花（湖畔岸邊）、板根（近路松樹基部）、
 // 廣場壓邊石（R 23.5 一圈）、紅果藤籃（攤位櫃台）、橡樹斷枝（豐饒林道路旁）。
 // 每件 glb 依子網格各建一個 InstancedMesh；桌機細模、手機 _low。

@@ -1,4 +1,4 @@
-// 生活與商品圖鑑（.omc/floor-085-work/text/codex-life.md，原創）：物品第一次進背包時解鎖（商品＝買下時）
+// 生活與商品圖鑑（原創）：物品第一次進背包時解鎖（商品＝買下時）
 export const CODEX_LIFE = {
  "fish": [
   {

@@ -1,4 +1,4 @@
-// 第 85 層場景資料（原創布局提案，依 .omc layout/map.yaml）。純資料與幾何函式，不依賴 three.js，供 scripts/test_floor_085.mjs 檢查。
+// 第 85 層場景資料（原創布局提案）。純資料與幾何函式，不依賴 three.js，供 scripts/test_floor_085.mjs 檢查。
 // 座標：轉移門廣場為原點，x 向東、y 向北（公尺）。three.js 世界座標為 (x, 高度, -y)。
 
 // minigames：生活技能（釣魚、採藥、採礦、煉金），載入 docs/shared/minigames

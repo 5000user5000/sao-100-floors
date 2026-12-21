@@ -1,4 +1,4 @@
-// 圖鑑（.omc/floor-085-work/text/codex.md，原創）：魔物首次擊倒、區域首次造訪、物品首次拾取時解鎖；未解鎖顯示 ???
+// 圖鑑（原創）：魔物首次擊倒、區域首次造訪、物品首次拾取時解鎖；未解鎖顯示 ???
 import { CODEX_LIFE } from './codex-life.js';
 import { SHOP_DATA } from './shop-data.js';
 export const CODEX = {

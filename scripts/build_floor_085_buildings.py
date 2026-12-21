@@ -1,5 +1,5 @@
-"""Floor 85 (Nidrat) buildings after the accepted line drawings in .omc/floor-085-work/buildings/ and the town sheets in
-.omc/floor-085-work/concept/town/: red tile roofs, white plaster, dark timber, carved white stone.
+"""Floor 85 (Nidrat) buildings after the accepted line drawings and town concept sheets:
+red tile roofs, white plaster, dark timber, carved white stone.
 
 blender -b --factory-startup --python-exit-code 1 -P scripts/build_floor_085_buildings.py -- [gate] [stele] [shop] [inn] [house-a] [house-b] [grotto] [bridge]
 (no names: all of them)
