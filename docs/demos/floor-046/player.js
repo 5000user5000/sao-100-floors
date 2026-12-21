@@ -4,6 +4,8 @@ import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
 import { PLATFORM, pushOutOfPond } from './config.js';
 
 export const PLAYER_MODEL_URL = '../floor-001/models/player_swordsman.glb';
+export const SWORD_MODEL_URL = '../floor-001/models/weapon_straight_sword.glb';
+const SWORD_LEN = 1.0;
 const SPEED = 6.4, SHIELD_SPEED = 2.6, DODGE_DIST = 5.6, DODGE_T = 0.45, DODGE_CD = 0.85, ATK_T = 0.42, ATK_HIT_T = 0.16, ATK_RANGE = 3.4;
 
 export async function createPlayer({ scene }) {
@@ -14,12 +16,11 @@ export async function createPlayer({ scene }) {
   const body = new THREE.Group(); body.add(rig.group); group.add(body);
   scene.add(group);
 
-  // 手持：劍（掛在右手骨，找不到骨頭就掛在身側）
+  // 手持：劍＝共用庫 floor-001 單手直劍 weapon_straight_sword.glb（相對路徑引用，不複製）。全長約 1.0 m，握把中心對齊右手骨。
   const sword = new THREE.Group(); sword.name = 'player-sword';
-  { const bm = new THREE.MeshStandardMaterial({ color: 0xc4c7c3, roughness: 0.28, metalness: 0.85 }), hm = new THREE.MeshStandardMaterial({ color: 0x5a4636, roughness: 0.7 });
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.85, 0.012), bm); blade.position.y = 0.52; sword.add(blade);
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.035, 0.05), hm); guard.position.y = 0.09; sword.add(guard);
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 8), hm); sword.add(grip); }
+  const wRes = await loadModelFromUrl(SWORD_MODEL_URL, { targetHeight: SWORD_LEN, role: 'weapon_sword' });
+  if (!wRes) throw new Error('共用武器模型載入失敗：' + SWORD_MODEL_URL);
+  wRes.group.position.set(0, -0.12, 0); sword.add(wRes.group);
   if (rig.rightHandBone) { rig.rightHandBone.add(sword); sword.position.set(0.01, -0.02, 0.02); sword.rotation.set(Math.PI * 0.44, 0, 0.10); }
   else { sword.position.set(0.35, 0.95, 0.15); body.add(sword); }
   sword.traverse((o) => { if (o.isMesh) o.castShadow = true; });
