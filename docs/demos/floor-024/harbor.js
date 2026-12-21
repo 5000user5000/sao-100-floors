@@ -4,12 +4,20 @@ const spacing = 4; // length of the rail model
 export const bridgeheads = [[1808.4,946.6,Math.atan2(5.5,13)]];
 export const headOffset = 1.65;
 export const headPosts = () => bridgeheads.flatMap(([x,y,a]) => [1,-1].map(side => [x-Math.sin(a)*headOffset*side,y+Math.cos(a)*headOffset*side]));
+// Roads whose rails carry the cloth knots (bridge-knot.glb): the long plank bridge to the Mist Isles.
+export const knotted = new Set(['duel-island--mist-isles']);
+// Height of the middle of the rail model's top bar above the deck.
+export const railTop = 1.08;
+// Near props of the bridge and the stall: the full model on a laptop, the _low one on a phone, nothing beyond `propReach`.
+export const propReach = {laptop:45,phone:28};
+// The fish basket at the left leg of the fish stall: [x, y, z, yaw] in the scene. Mouth towards the quay, rope coil towards the counter.
+export const basketAt = [-432.45,.8,-2.25,0];
 // Water glints beside the boards of a bridge: every `glintStep` metres along each open side, a little way out.
 const glintStep = 2.6;
 
 // Rails, lamp heads and piles for the open sides of a road and its platforms.
 export function railings(land, road) {
-  const rails = [], lamps = [], piles = [];
+  const rails = [], lamps = [], piles = [], knots = [];
   const joined = p => land.sides.some(({a}) => Math.hypot(a[0]-p[0],a[1]-p[1]) < .3);
   for (const {deck,a,b,ux,uy,length,back,barrier} of land.sides) {
     if ((deck.road ?? deck) !== road || barrier || length < .4) continue;
@@ -19,12 +27,17 @@ export function railings(land, road) {
     for (let i=0;i<count;i++) {
       rails.push([...post(i),turn,step/spacing]);
       if ((back ? count-i : i)%4 === 0) lamps.push(post(i));
+      // A blue cloth knot with a rope loop on the top rail, every sixth bay, the two sides taking turns three bays apart.
+      if (knotted.has(road.id) && deck.surface === 'boards' && (i+(back ? 3 : 0))%6 === 1) {
+        const [x,y] = post(i);
+        knots.push([x+ux*step/2,y+uy*step/2,turn]);
+      }
     }
     // The model has a post at its start only. Close an open end with one turned round, a little thinner.
     if (!joined(b)) rails.push([...post(count),turn+Math.PI,step/spacing,.97]);
     if (deck.surface === 'boards') for (let i=0;i<=count;i+=2) piles.push(post(i));
   }
-  return {rails,lamps,piles};
+  return {rails,lamps,piles,knots};
 }
 
 // Points on the water beside the boards of a road: [x, y, phase], 0.6–2.4 m out from the posts.
@@ -95,10 +108,15 @@ export async function loadHarbor(scene, land) {
   // Rails, lamps and piles of every road share one mesh each and only the ones near the player are filled in, so a long road costs
   // three draws and never the whole floor's triangles. Thin posts: no shadow of their own.
   const windows = {Rail:[],Lamp:[],Beacon:[],HeadLamp:[],Blob:[],Glint:[]};
+  const loader = getSmartGltfLoader();
+  const near = await Promise.all(['bridge-knot','bridge-knot_low','fish-basket','fish-basket_low'].map(name => loader.loadAsync('./'+name+'.glb').then(g => g.scene)));
+  const parts = model => { const out = []; model.updateMatrixWorld(true); model.traverse(o => { if (o.isMesh) out.push(o); }); return out; };
+  const props = [{name:'Knot',models:near.slice(0,2),list:[]},{name:'Basket',models:near.slice(2),list:[]}];
   const reach = {laptop:160,phone:90};
   const stock = (name,points) => windows[name].push(...points.map(p => ({x:p[0],z:p[2],m:matrixOf(p)})));
   for (const road of land.roads.filter(r => r.surface !== 'pier')) {
-    const {rails,lamps,piles} = railings(land,road);
+    const {rails,lamps,piles,knots} = railings(land,road);
+    props[0].list.push(...knots.map(([x,y,turn]) => ({x,z:-y,m:matrixOf([x,.8+railTop,-y,1,turn+Math.PI])})));
     stock('Rail',rails.map(([x,y,turn,s,thin])=>[x,.8,-y,s,turn,thin]));
     stock('Lamp',lamps.map(([x,y])=>[x,1.94,-y]));
     stock('Beacon',piles.map(([x,y])=>[x,-3.83,-y]));
@@ -136,6 +154,21 @@ export async function loadHarbor(scene, land) {
     scene.add(mesh);
     return {list,mesh};
   });
+  props[1].list.push({x:basketAt[0],z:basketAt[2],m:matrixOf([basketAt[0],basketAt[1],basketAt[2],1,basketAt[3]])});
+  // One instanced mesh per mesh of each model; a mesh's own transform in its file is kept.
+  for (const prop of props) prop.sets = prop.models.map((model,k) => parts(model).map(source => {
+    const mesh = new T.InstancedMesh(source.geometry,source.material,Math.max(1,prop.list.length));
+    mesh.count = 0;
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    mesh.name = 'harbor:'+prop.name+(k ? 'Low' : '');
+    mesh.userData.flat = true;
+    mesh.userData.own = source.matrixWorld.clone();
+    scene.add(mesh);
+    return mesh;
+  }));
   let around = null, wide = null;
   function fill(x,z,quality) {
     glintTime.value = performance.now()/1000;
@@ -149,6 +182,17 @@ export async function loadHarbor(scene, land) {
       mesh.visible = n > 0;
       mesh.instanceMatrix.needsUpdate = true;
     }
+    const laptop = quality === 'laptop', p2 = propReach[laptop ? 'laptop' : 'phone']**2, own = new T.Matrix4();
+    for (const {list,sets} of props) sets.forEach((meshes,k) => {
+      const use = (k === 0) === laptop;
+      for (const mesh of meshes) {
+        let n = 0;
+        if (use) for (const p of list) if ((p.x-x)**2+(p.z-z)**2 < p2) mesh.setMatrixAt(n++,own.multiplyMatrices(p.m,mesh.userData.own));
+        mesh.count = n;
+        mesh.visible = n > 0;
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+    });
   }
   const mine = name => land.props.filter(p => p.kind === name).map(p => [p.center[0],p.level ?? .8,-p.center[1],1,p.rot*Math.PI/180]);
   batch('Casks',[[-435,.8,-6.8],[-433.7,.8,-6.8],...mine('Casks')]);

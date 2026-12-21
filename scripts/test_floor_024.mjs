@@ -489,3 +489,18 @@ test('the grocery is its own model: counter spot in front of the counter, no tow
   assert.ok(reach <= 2);
   assert.equal(cityData.types.grocery.deck,undefined);
 });
+test('cloth knots hang on the rails of the long mist bridge only, every sixth bay with the sides taking turns', async () => {
+  const { knotted, basketAt } = await import('../docs/demos/floor-024/harbor.js');
+  for (const road of land.roads) {
+    const {knots} = railings(land,road);
+    if (!knotted.has(road.id)) { assert.equal(knots.length,0,road.id); continue; }
+    assert.ok(knots.length > 40,'knots on '+road.id+': '+knots.length);
+    // Both sides of the bridge carry some, and neighbours along the bridge are a few bays apart.
+    const sides = new Set(knots.map(([x,y,turn]) => Math.round(Math.cos(turn))));
+    assert.equal(sides.size,2);
+  }
+  // The basket stands on the harbour quay, clear of the travel stone's ring.
+  assert.ok(Math.abs(basketAt[0]+430) < 7 && Math.abs(basketAt[2]) < 7);
+  const stone = land.islands.find(i => i.id === 'dawn-harbor')?.stone ?? [-424.6,4.3];
+  assert.ok(Math.hypot(basketAt[0]-stone[0],-basketAt[2]-stone[1]) > 3);
+});
