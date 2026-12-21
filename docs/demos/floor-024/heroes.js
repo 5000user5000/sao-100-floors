@@ -11,7 +11,7 @@ import * as asuna from './asuna.js';
 const heroes = [
   {id:'kirito', name:'桐人', yaw:-Math.PI/2, load:loadKirito},
   {id:'asuna', name:'亞絲娜', yaw:-Math.PI/2, load:asuna.loadAsuna},
-  {id:'yuuki', name:'優西', yaw:-Math.PI/2, guest:true, load:loadYuuki}
+  {id:'yuuki', name:'有紀', yaw:-Math.PI/2, guest:true, load:loadYuuki}
 ];
 const key = keys.hero;
 export function storedHero(storage) {
