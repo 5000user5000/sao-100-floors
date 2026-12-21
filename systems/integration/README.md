@@ -269,6 +269,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 適用：樓層有近戰或受擊，要頓幀、相機震動或手機震動。來源：第 24 層戰鬥。先讀 `docs/shared/feel/README.md`。`createFeel({vibrate,now,reducedMotion,events})` 不含 DOM 與 three.js，`vibrate` 用 `browserVibrate()`。命中呼叫 `landed({heavy,crit,last,burst})`，受擊等用 `emit(事件名)`，頓幀幀數用 `hitStop`。每幀 `step(dt,hold)` 回傳位移、滾轉與 FOV 減量，由樓層套到相機。設定用 `setOptions({motion,buzz})`，系統減少動態用 `setReducedMotion`。強度表可整組由樓層傳入。驗落空不頓幀、連續輕擊不連震、特寫時相機靜止、減少動態時不晃，執行 `node --test docs/shared/feel/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
+### S35　水面
+
+適用：樓層有湖、港灣、淺灘或水池。來源：第 24 層港灣湖面、第 85 層石窟湖。先讀 `docs/shared/water/README.md`。用 `createWaterMaterial(T,{preset,phone,...})` 建立，`T` 為樓層的 three.js；網格要有 `depth` 頂點屬性，用 `fillDepth(位置,水面高度,groundAt)` 算，陸地為負數自動隱藏。每幀 `update(dt,{sun,night,sky,paused})`。預設有 `harbor`、`reed`、`grotto`，顏色、波紋、泡沫寬度都可覆寫；手機傳 `phone` 省略細波紋。不含倒影、折射與水下效果。驗岸邊泡沫、陸地不顯示、暫停時靜止，執行 `node --test docs/shared/water/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
 ### 新增或更新共用系統
 
 1. 全塔規格和資料留在 `systems/`，瀏覽器可直接使用的資源放 `docs/shared/`。樓層專屬轉接留在本層。只有範例可用時指向範例，不移動既有模組。單純提議列 §4。
