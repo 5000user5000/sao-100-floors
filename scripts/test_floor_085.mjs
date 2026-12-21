@@ -649,4 +649,13 @@ await test('旅店：隨時可住；HP 滿不收費、錢不夠不住、住了�
   state = 'ok'; assert.ok(q.choose('inn', 0).rest);
   let called = false; q.innRest = () => { called = true; return 'ok'; }; assert.ok(!q.choose('inn', 1).rest); assert.ok(!called, '選「不用了」不收費');
 });
+await test('小地圖標記：開場只有禾青、商販、旅店；解鎖後才出現岑舟、邵衡；希爾文只在可互動時標出', async () => {
+  const { minimapPois } = await import('../docs/demos/floor-085/quest.js');
+  const ids = (q) => minimapPois(q).map((p) => p.id).sort();
+  const q = new Quest(null); assert.deepEqual(ids(q), ['heqing', 'inn', 'vendor']);
+  for (const p of minimapPois(q)) assert.ok(p.ch.length === 1 && Number.isFinite(p.x) && Number.isFinite(p.y), 'one-char label and position');
+  q.s.step = 3; assert.ok(ids(q).includes('cenzhou') && ids(q).includes('shaoheng'));
+  q.set('flag_f085_ridge_open'); q.set('flag_f085_sylvern_seen'); assert.ok(ids(q).includes('sylvernPerch'));
+  q.set('flag_f085_sylvern_met'); assert.ok(!ids(q).includes('sylvernPerch'));
+});
 console.log(`# ${n} tests passed`);

@@ -538,6 +538,13 @@ export const DIALOGUE = {
 
 export const SIDE_FLAGS = ['flag_f085_sylvern_seen', 'flag_f085_sylvern_met']; // 希爾文（非主線，不影響步驟）
 export const FLAGS = ['flag_f085_route_taken', 'flag_f085_lights_read', 'flag_f085_flow_traced', 'flag_f085_ridge_open', 'flag_f085_trihead_defeated'];
+// R25 小地圖標記：依目前可互動的點決定（沒解鎖的人物不先標出）
+export function minimapPois(q) {
+  const av = new Set(q.available()), out = [];
+  for (const [id, ch, color] of [['heqing', '禾', '#c9a23a'], ['cenzhou', '岑', '#c9a23a'], ['shaoheng', '邵', '#c9a23a'], ['sylvernPerch', '希', '#5fbf8f'], ['vendor', '商', '#b0703b'], ['inn', '宿', '#3b6fb0']])
+    if (av.has(id) && SPOTS[id]) out.push({ id, x: SPOTS[id].x, y: SPOTS[id].y, ch, color });
+  return out;
+}
 export const SAVE_KEY = 'f085.quest';
 export const INN_PRICE = 60; // R24：旅店一晚（起始 1620 Col）
 export const SAVE_VERSION = 1;

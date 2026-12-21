@@ -85,6 +85,21 @@ body.touch #actpad{display:grid;position:fixed;right:12px;bottom:122px;grid-temp
 #actpad small:empty{display:none}#actpad #potion-n{inset:auto 0 4px 0;background:none;font-size:11px;display:block}
 body.touch #pbar{bottom:auto;top:184px;width:200px}
 body.touch #prompt{bottom:270px}
+/* R25 手機 UI：觸控按鈕至少 44px；對話時收起搖桿與動作鍵；直向互動提示移到動作鍵上方；橫向重排避免重疊 */
+body.touch .btns button,body.touch #dialog .acts button,body.touch #prompt{min-height:44px}
+#dialog{box-sizing:border-box}
+body.touch:has(#dialog.on) :is(#joy,#runbtn,#actpad,#prompt){visibility:hidden}
+@media (max-aspect-ratio:1/1){body.touch #prompt{bottom:330px}}
+@media (min-aspect-ratio:1/1) and (max-height:500px){
+  body.touch #minimap{width:110px;height:110px}
+  body.touch .btns{top:8px;right:auto;left:50%;transform:translateX(-50%);flex-direction:row;gap:6px}
+  body.touch .btns button{padding:4px 8px}
+  body.touch #pbar{top:60px;left:50%;transform:translateX(-50%);width:200px}
+  body.touch #actpad{right:10px;bottom:10px}
+  body.touch #runbtn{right:214px;bottom:16px}
+  body.touch #prompt{bottom:150px}
+  body.touch #tracker{top:118px;max-width:190px}
+}
 @media (max-aspect-ratio:1/1){#tracker{top:100px;max-width:200px}#bossbar{top:150px;width:92vw}}
 #life{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(680px,98vw);max-height:96vh;max-height:96dvh;overflow:auto;padding:8px 10px;z-index:61}#life.on{display:block}#life h2{margin:0 0 6px;font-size:15px}#closelife{float:right}#life canvas{max-width:100%;height:auto}@media (orientation:landscape) and (max-height:500px){#life{width:min(820px,98vw);padding:6px 8px}#life h2{font-size:13px;margin:0 0 4px}#life .mg-panel{display:grid;grid-template-columns:minmax(0,1fr) 210px;grid-template-rows:auto auto 1fr;column-gap:8px;padding:6px}#life .mg-panel canvas{grid-row:1/4;max-height:calc(100dvh - 70px);width:auto;max-width:100%;justify-self:center}#life .mg-panel .mg-msg{margin-top:0;font-size:13px}#life .mg-panel .mg-row{margin-top:4px;align-content:flex-start}#life .mg-panel .mg-row button{flex:1 1 90px}}
 #shop{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(460px,96vw);max-height:92vh;max-height:92dvh;overflow:auto;padding:10px 14px;z-index:60}#closeshop{position:sticky;top:0;float:right;z-index:1}@media (orientation:landscape) and (max-height:500px){#shop{width:min(760px,96vw)}#shop ul.shop{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}#shop .sline img{width:40px;height:40px}}#shop.on{display:block}#shop h2{margin:0 0 6px;font-size:16px}#shop h3{margin:8px 0 4px;font-size:14px}#shop .sline{display:flex;gap:8px;align-items:center;font-size:13px}#shop .sline img{width:56px;height:56px;border-radius:8px;object-fit:cover}#shop .col{font-size:13px;margin:6px 0}ul.shop{list-style:none;margin:0;padding:0}ul.shop li{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px}ul.shop img{width:32px;height:32px;border:2px solid #776;border-radius:6px}ul.shop span{flex:1}ul.shop small{margin-left:6px;opacity:.7}

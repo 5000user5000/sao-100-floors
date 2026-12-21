@@ -120,8 +120,16 @@ export async function buildP2Props(scene, lowSpec, trees, terrain, collider = nu
   const cdm = [1, 5].map((i) => { const a = (i / 8) * Math.PI * 2 + Math.PI / 8 + 0.2, x = h9.x + Math.cos(a) * 32.6, y = h9.y + Math.sin(a) * 32.6; return place(x, y, hh + 0.44, yawTo(h9.x - x, h9.y - y), 1.6); });
   // R24 屋簷吊燈：街心水平射線打到的房屋立面，往街心推 0.35 m；原點在頂鉤，燈底離地 3.35 − 0.72×1.3 = 2.41 m
   const sd = { x: -200 / 297, y: 220 / 297 }, ltm = [];
-  for (const [fx, fy] of [[-40.9, 24.5], [-50.2, 73.9], [-79.3, 65.4]]) { // R24：街心水平射線（R23 版）打到的立面點，已含外推 0.35 m
-    const t = fx * sd.x + fy * sd.y, cx = sd.x * t - fx, cy = sd.y * t - fy; ltm.push(place(fx, fy, gy(fx, fy) + 3.35, yawTo(cx, cy), 1.3)); }
+  // R25：射線在載入時就打得到（建築此時尚未合併，先更新世界矩陣）。R24 失敗是因為每個取樣點只往一側打，剛好都打在沒有房子的那側；改成兩側都掃、每棟最多一盞，再隔棟取一盞
+  { scene.updateMatrixWorld(true); const bm = []; scene.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && /^bld85_main/.test(o.material?.name || '')) bm.push(o); });
+    const seen = new Map();
+    for (let t = 26; t <= 120; t += 4) for (const side of [1, -1]) {
+      const sx = sd.x * t, sy = sd.y * t, nx = sd.y * side, ny = -sd.x * side; rc.set(new T.Vector3(sx, gy(sx, sy) + 3.0, -sy), new T.Vector3(nx, 0, -ny)); rc.far = 18;
+      const h = rc.intersectObjects(bm, false)[0]; if (!h || !h.face || seen.has(h.object.uuid)) continue;
+      const fn = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (Math.abs(fn.y) > 0.3) continue; // 只掛牆面，不掛屋頂
+      const px = h.point.x - nx * 0.35, py = -h.point.z + ny * 0.35; seen.set(h.object.uuid, place(px, py, gy(px, py) + 3.35, yawTo(-nx, -ny), 1.3));
+    }
+    [...seen.values()].forEach((M, i) => { if (i % 2 === 0) ltm.push(M); }); }
   return {
     p3: [[[h9.x, h9.y], instance(scene, candle, cdm, 'candle')], [[-20, 30], instance(scene, lantern, ltm, 'lantern')], [[-152, 237], instance(scene, leaves, lvm, 'leaves')], [[SLUICE.c.x, SLUICE.c.y], instance(scene, winch, wnm, 'winch')]],
     fg,

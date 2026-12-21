@@ -327,6 +327,12 @@ def main():
         m.on("console", lambda x: x.type == "error" and errors.append("mobile " + x.text))
         m.goto(base + "?nologin")
         m.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
+        # R25：手機觸控按鈕至少 44px；對話時收起搖桿與動作鍵
+        small = m.evaluate("[...document.querySelectorAll('.btns button, #actpad button')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect()).filter((r) => r.height < 44 || r.width < 44).length")
+        assert small == 0, f"{small} touch buttons under 44px"
+        m.evaluate("document.getElementById('dialog').classList.add('on')")
+        assert m.evaluate("getComputedStyle(document.getElementById('joy')).visibility") == "hidden", "joystick visible under dialog"
+        m.evaluate("document.getElementById('dialog').classList.remove('on')")
         box = m.locator("#joy").bounding_box()
         cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
         m.mouse.move(cx, cy); m.mouse.down(); m.mouse.move(cx, cy - 50); m.wait_for_timeout(900); m.mouse.up()

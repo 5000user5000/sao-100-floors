@@ -18,7 +18,7 @@ import { Hud, joystick } from './hud.js';
 import { Collider } from './collide.js';
 import { Kit, blobShadow } from './kit.js';
 import { loadModels, placeBuildings, Foes, Boss } from './models.js';
-import { Quest, SLUICE, INN_PRICE, SPOTS as QSPOTS } from './quest.js';
+import { Quest, SLUICE, INN_PRICE, SPOTS as QSPOTS, minimapPois } from './quest.js';
 import { Sfx, stepSurface } from './sfx.js';
 import { Journal } from './journal.js';
 import { createBag, rollDrops, ITEMS, itemInfo } from './drops.js';
@@ -290,7 +290,7 @@ const life = new Life(scene, { bag, hud, sfx, state, quest, names: (id) => itemI
 const sylvern = new Sylvern({ scene, quest, hud, state, lowSpec, sfx, music });
 story.onSylvern = (k) => { if (k === 'leave') story.afterClose = () => sylvern.leave(); };
 // R24 旅店：收費、HP 回滿、藥水效果結束、存檔，並把倒下後的復活點設在主城
-hud.pois = [{ x: QSPOTS.inn.x, y: QSPOTS.inn.y, ch: '宿', color: '#3b6fb0' }, { x: QSPOTS.vendor?.x ?? 0, y: QSPOTS.vendor?.y ?? 0, ch: '商', color: '#b0703b' }].filter((q) => q.x || q.y);
+hud.pois = () => minimapPois(quest); // R25：小地圖標記（任務人物兼生活技能老師、希爾文棲架、商販、旅店）
 quest.innRest = () => {
   if (fight.pc.hp >= PLAYER.hp) return 'full';
   if (wallet.col() < INN_PRICE) return 'poor';
