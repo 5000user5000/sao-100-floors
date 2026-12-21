@@ -4,6 +4,7 @@
   blender -b --factory-startup -P scripts/reduce_glb/reduce_glb.py -- IN.glb
       [--out OUT.glb | --low] (--ratio 0.5 | --tris 20000)
       [--max-texture 1024] [--symmetry X|Y|Z] [--no-seam-lock]
+      [--recompress meshopt|draco] [--compare 對照.png] [--inventory 清冊.json]
 
 最後一行輸出 JSON 摘要（前綴 REDUCE_GLB_SUMMARY=）。
 """
@@ -12,8 +13,13 @@ import json
 import os
 import sys
 
+import tempfile
+
 import bpy
 import bmesh
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import glbtools  # noqa: E402
 
 
 def parse_args():
@@ -29,6 +35,9 @@ def parse_args():
     p.add_argument("--max-texture", type=int, default=0, help="貼圖最長邊上限；0 表示不動貼圖")
     p.add_argument("--symmetry", choices=["X", "Y", "Z"], default=None)
     p.add_argument("--no-seam-lock", action="store_true", help="不鎖 UV 接縫頂點")
+    p.add_argument("--recompress", choices=["meshopt", "draco"], help="輸出後用 gltf-transform 再壓縮；找不到工具則略過")
+    p.add_argument("--compare", help="輸出前後三視圖對照 PNG")
+    p.add_argument("--inventory", help="更新此 JSON 清冊中對應列的 triangles 與 size_kb")
     a = p.parse_args(argv)
     if a.ratio is not None and not (0 < a.ratio <= 1):
         p.error("--ratio 必須介於 0 與 1")
@@ -42,17 +51,22 @@ def parse_args():
     return a
 
 
-def check_input(path):
-    with open(path, "rb") as f:
-        head = f.read(20)
-        if head[:4] != b"glTF":
-            sys.exit("輸入不是 .glb")
-        n = int.from_bytes(head[12:16], "little")
-        meta = json.loads(f.read(n))
-    used = set(meta.get("extensionsUsed", []))
-    blocked = used & {"EXT_meshopt_compression", "KHR_meshopt_compression"}
-    if blocked:
-        sys.exit("輸入使用 %s，Blender 無法讀取；請先解壓（見 README）" % ", ".join(sorted(blocked)))
+def prepare_input(path, tmpdir):
+    """有 meshopt／draco 壓縮時先用 gltf-transform 解開。回傳 (給 Blender 讀的路徑, 原壓縮)。"""
+    try:
+        used = glbtools.compression(glbtools.read_meta(path))
+    except ValueError as e:
+        sys.exit(str(e))
+    if not used:
+        return path, used
+    dst = os.path.join(tmpdir, "decoded.glb")
+    try:
+        glbtools.decompress(path, dst)
+    except (FileNotFoundError, RuntimeError) as e:
+        if set(used) <= glbtools.DRACO:
+            return path, used  # Blender 可直接讀 Draco
+        sys.exit("輸入使用 %s，需先解壓：%s" % (", ".join(used), e))
+    return dst, used
 
 
 def tri_count(obj):
@@ -111,9 +125,10 @@ def lock_seams(obj):
 
 def main():
     a = parse_args()
-    check_input(a.input)
+    tmp = tempfile.TemporaryDirectory()
+    src, used = prepare_input(a.input, tmp.name)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=a.input)
+    bpy.ops.import_scene.gltf(filepath=src)
 
     meshes = sorted((o for o in bpy.data.objects if o.type == "MESH"), key=lambda o: o.name)
     before = {o.name: tri_count(o) for o in meshes}
@@ -180,6 +195,8 @@ def main():
                 img.scale(max(1, round(w * s)), max(1, round(h * s)))
 
     after = {o.name: tri_count(o) for o in meshes}
+    animations = sorted(x.name for x in bpy.data.actions)
+    tex_after = textures()
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=a.out, export_format="GLB", export_image_format="AUTO",
@@ -187,15 +204,34 @@ def main():
         export_apply=False, export_yup=True, export_extras=True,
         export_draco_mesh_compression_enable=False,
     )
+    if a.compare:  # 先畫對照圖：重壓後 Blender 讀不了
+        import compare_views
+        compare_views.render(src, a.out, a.compare, sum(before.values()), sum(after.values()))
+    recompressed = None
+    if a.recompress:
+        try:
+            recompressed = a.recompress if glbtools.recompress(a.out, a.recompress) else "skipped: 找不到 gltf-transform"
+        except RuntimeError as e:
+            recompressed = "failed: %s" % e
+    inventory = None
+    if a.inventory:
+        try:
+            old, new = glbtools.update_inventory(a.inventory, a.out)
+            inventory = {"file": a.inventory, "before": old, "after": new}
+        except (LookupError, ValueError) as e:
+            sys.exit("清冊未更新：%s" % e)
     summary = {
         "input": a.input, "output": a.out, "ratio": round(ratio, 6),
         "tris_before": sum(before.values()), "tris_after": sum(after.values()),
         "per_mesh": {k: [before[k], after[k]] for k in before},
         "skipped": skipped,
-        "textures_before": tex_before, "textures_after": textures(),
+        "textures_before": tex_before, "textures_after": tex_after,
         "bytes_before": os.path.getsize(a.input), "bytes_after": os.path.getsize(a.out),
-        "animations": sorted(x.name for x in bpy.data.actions),
+        "animations": animations,
+        "input_compression": used, "recompress": recompressed,
+        "compare": a.compare, "inventory": inventory,
     }
+    tmp.cleanup()
     print("REDUCE_GLB_SUMMARY=" + json.dumps(summary, ensure_ascii=False, sort_keys=True))
 
 
