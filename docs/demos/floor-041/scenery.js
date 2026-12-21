@@ -385,7 +385,16 @@ export function buildCoast({
     uv = [],
     rgb = [],
     ix = []
+  // Street blocks share a quad index pattern. Store vertex attributes once
+  // per block and leave movable decorations and instanced trim to the kit.
+  let restored, recording, blockIndex
+  function facades(saved,capture) {
+    restored = saved?.blocks
+    recording = capture ? (capture.blocks = []) : null
+    blockIndex = 0
+  }
   function face(id, tint, a, b, c, d, shade = [1, 1, 1, 1]) {
+    if (restored) return
     const k = pos.length / 3,
       col = new T.Color(tint),
       x = id % 4,
@@ -400,13 +409,26 @@ export function buildCoast({
     ix.push(k, k + 1, k + 2, k, k + 2, k + 3)
   }
   function flush() {
-    if (!ix.length) return
+    if (!restored && !ix.length) return
     const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-    g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
-    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-    g.setIndex(ix)
-    g.computeVertexNormals()
+    if (restored) {
+      const vertices = restored[blockIndex++]
+      const count = vertices.length/11
+      let offset = 0
+      for (const [name,width] of [['position',3],['color',3],['uv',2],['normal',3]]) {
+        g.setAttribute(name,new T.BufferAttribute(vertices.subarray(offset,offset+width*count),width))
+        offset += width*count
+      }
+      for (let k=0;k<count;k+=4) ix.push(k,k+1,k+2,k,k+2,k+3)
+      g.setIndex(ix)
+    } else {
+      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+      g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+      g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+      g.setIndex(ix)
+      g.computeVertexNormals()
+      if (recording) recording.push(g.attributes)
+    }
     g.computeBoundingSphere()
     const group = new T.Mesh(g, paint)
     group.receiveShadow = group.castShadow = true
@@ -423,7 +445,7 @@ export function buildCoast({
     const p = (u, v, w = 0) => [x + C * u + S * w, y + v, z - S * u + C * w]
     const block = (c, u, v, w, b, h, d, roll = 0) => box(c, ...p(u, v, w), b, h, d, 0, a, roll)
     const panel = (id, c, u, v, w, b, h, s) =>
-      face(id, c, p(u - b / 2, v, w), p(u + b / 2, v, w), p(u + b / 2, v + h, w), p(u - b / 2, v + h, w), s)
+      !restored && face(id, c, p(u - b / 2, v, w), p(u + b / 2, v, w), p(u + b / 2, v + h, w), p(u - b / 2, v + h, w), s)
     return { p, block, panel }
   }
 
@@ -1965,7 +1987,7 @@ export function buildCoast({
   const drop = new T.Object3D()
   // Builders shared with the outer districts; their random stream continues after the coast.
   animateCoast.kit = {
-    house, belvedere, cypress, crown, frame, flush, solids, hills, plank, pile, crate, lobsterPot, lifeRing, waveTile,
+    house, facades, belvedere, cypress, crown, frame, flush, solids, hills, plank, pile, crate, lobsterPot, lifeRing, waveTile,
     rock: (x, y, z, r, ratio, ang) => rock(x, y, z, r, ratio, ang, true),
   }
   return animateCoast

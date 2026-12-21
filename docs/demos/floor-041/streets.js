@@ -3,7 +3,7 @@ import { streetFurniture } from './assets/street/courts.js'
 // Keep front doors, stoops, shortcuts and the collision raster in the same
 // local frame as the house kit. A positive local Z points out to the street.
 export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevation,
-  mask,streets,size,shade,batch,stops}) {
+  mask,streets,size,shade,batch,stops,layout}) {
   const {sin, cos, abs, hypot, PI} = Math
   const {box,cyl,ball,leaf,cluster,rod} = batch
   const chalk=0xffefd7, stone=0xd3b391, teal=0x1b5662, iron=0x243f51, gold=0xe2a448
@@ -80,37 +80,50 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
     parcels.push({x,z,w,d,a,door,y,low,main,annex})
     return true
   }
-  // Give named buildings first choice, then close gaps in established blocks.
-  for(const [X,Z,W,D,ang,main] of boxes.sort((a,b)=>Number(b[5])-Number(a[5]))) {
-    if (occupied(X,Z,.75) || !free(X,Z)) continue
-    const facing=frontage(X,Z,W,D,ang*PI/180)
-    if(!facing) continue
-    const {a,w,d,t,offset}=facing
-    const setBack=main?2.4:1.05+random()*1.65
-    for(let shift=Math.max(0,Math.min(main?1.2:6.5,t-setBack));shift>=0;shift=Math.max(0,shift-.5)) {
-      const x=X+sin(a)*shift+cos(a)*shift*offset, z=Z+cos(a)*shift-sin(a)*shift*offset
-      if(fits(x,z,w,d,a,.45) && parcel(x,z,w,d,a,main,false)) break
-      if(!shift) break
+  function plan() {
+    // Give named buildings first choice, then close gaps in established blocks.
+    for(const [X,Z,W,D,ang,main] of boxes.sort((a,b)=>Number(b[5])-Number(a[5]))) {
+      if (occupied(X,Z,.75) || !free(X,Z)) continue
+      const facing=frontage(X,Z,W,D,ang*PI/180)
+      if(!facing) continue
+      const {a,w,d,t,offset}=facing
+      const setBack=main?2.4:1.05+random()*1.65
+      for(let shift=Math.max(0,Math.min(main?1.2:6.5,t-setBack));shift>=0;shift=Math.max(0,shift-.5)) {
+        const x=X+sin(a)*shift+cos(a)*shift*offset, z=Z+cos(a)*shift-sin(a)*shift*offset
+        if(fits(x,z,w,d,a,.45) && parcel(x,z,w,d,a,main,false)) break
+        if(!shift) break
+      }
+    }
+    const anchors=parcels.slice()
+    for(const lot of anchors) {
+      const {x,z,w,d,a}=lot
+      if(z>152 || z < -165 || x < -200 || x < -96 && z < -42) continue
+      const gap=random()<.56?1.22:2.9
+      for(const side of [1,-1]) {
+        const width=4.15+random()*1.5,depth=Math.max(3.9,Math.min(5.6,d))
+        const u=side*((w+width)/2+gap), v=(d-depth)/2-random()*1.15
+        const X=x+cos(a)*u+sin(a)*v,Z=z-sin(a)*u+cos(a)*v
+        if(!fits(X,Z,width,depth,a,.74)) continue
+        let front=false
+        for(let i=depth/2+.5;i<depth/2+6;i+=.5) {
+          const U=X+sin(a)*i,V=Z+cos(a)*i
+          if(streetAt(U,V)){front=true;break}
+          if(!free(U,V))break
+        }
+        if(front && parcel(X,Z,width,depth,a,false,true)) break
+      }
     }
   }
-  const anchors=parcels.slice()
-  for(const lot of anchors) {
-    const {x,z,w,d,a}=lot
-    if(z>152 || z < -165 || x < -200 || x < -96 && z < -42) continue
-    const gap=random()<.56?1.22:2.9
-    for(const side of [1,-1]) {
-      const width=4.15+random()*1.5,depth=Math.max(3.9,Math.min(5.6,d))
-      const u=side*((w+width)/2+gap), v=(d-depth)/2-random()*1.15
-      const X=x+cos(a)*u+sin(a)*v,Z=z-sin(a)*u+cos(a)*v
-      if(!fits(X,Z,width,depth,a,.74)) continue
-      let front=false
-      for(let i=depth/2+.5;i<depth/2+6;i+=.5) {
-        const U=X+sin(a)*i,V=Z+cos(a)*i
-        if(streetAt(U,V)){front=true;break}
-        if(!free(U,V))break
-      }
-      if(front && parcel(X,Z,width,depth,a,false,true)) break
+  // Restore the same collision footprints and random sequence as the planner.
+  if (layout.saved) {
+    for (const lot of layout.saved.parcels) {
+      parcels.push(lot)
+      blockLot(lot.x,lot.z,lot.w,lot.d,lot.a)
     }
+    layout.resume(layout.saved.seed)
+  } else {
+    plan()
+    if (layout.capture) Object.assign(layout.capture,{parcels:parcels.slice(),seed:layout.seed()})
   }
   // Courtyards and paths are painted into the ground itself to follow grades.
   // Only the last few centimetres of each threshold need a physical step.
@@ -179,9 +192,11 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
   }
   ctx.restore()
   const bucket=({x,z})=>Math.floor(x/44)+16*Math.floor(z/44)
+  kit.flush()
+  kit.facades(layout.saved,layout.capture)
   let previous
   for(const lot of parcels.sort((a,b)=>bucket(a)-bucket(b))) {
-    if(bucket(lot)!==previous)kit.flush()
+    if(previous!==undefined && bucket(lot)!==previous)kit.flush()
     previous=bucket(lot)
     const {x,z,w,d,a,y,door,low,main,annex}=lot
     const floors=main?3:annex?(random()<.48?1:2):w<4.5?1:2+Number(random()<.34)
@@ -205,6 +220,7 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
     }
   }
   kit.flush()
+  kit.facades()
   let lamps=0
   for(const {gx,gz,a,width,fore} of gardens) {
     if(width<.65 || !free(gx,gz))continue
@@ -238,5 +254,5 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
       }
     }
   }
-  return {signs,houses:parcels.length, infill:parcels.length-anchors.length, courts:gardens.length, lamps}
+  return {signs,houses:parcels.length, infill:parcels.filter(lot=>lot.annex).length, courts:gardens.length, lamps}
 }

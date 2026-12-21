@@ -11,7 +11,10 @@ import { buildCrossings } from './crossings.js'
 // The planned neighbourhoods around the playable coast. Keep the original
 // quay, stairs, ferry, lighthouse, cats and their collision code intact.
 export async function addDistricts(T, scene, kit, plant, options) {
-  const { ground, boxes, trees, bridges, streetStart } = await (await fetch(new URL('./blockout.json', import.meta.url))).json()
+  const {stage, pause, capture} = options
+  const { ground, boxes, trees, bridges, streetStart } = await options.districtData ?? await (await fetch(new URL('./blockout.json', import.meta.url))).json()
+  const saved = await options.prebuilt
+  stage('district data')
   const size = 1920
   const sheet = document.createElement('canvas')
   sheet.width = sheet.height = size
@@ -140,25 +143,32 @@ export async function addDistricts(T, scene, kit, plant, options) {
   }
   const graded = createLandmarkTerrain(naturalHeight)
   const elevation = (x,z) => poolHeight(x,z,railHeight(x,z,graded(x,z)))
+  stage('ground raster')
+  await pause()
   const landmarks = buildLandmarks({T,scene,kit,plant,elevation,...options})
   const crossing = buildCrossings(bridges,elevation,kit,options.batch)
+  stage('landmarks')
+  await pause()
   const terrain = new T.PlaneGeometry(480, 480, 480, 480).rotateX(-Math.PI/2).translate(0, 0, 20)
   const pos = terrain.attributes.position
   const sand = new Uint8Array(pos.count)
   for (let i = 0; i < pos.count; i++) {
     const x=pos.getX(i), z=pos.getZ(i)
-    pos.setY(i,elevation(x,z))
+    pos.setY(i,saved ? saved.heights[i] : elevation(x,z))
     if(x<-141 && z>68 && z<184) {
       const row=(z+220)*4, k=row*size+(x+240)*4
       if(crops[k]===4 || (shore[row] && x>=shore[row] && x<=shore[row]+1.5)) sand[i]=1
     }
   }
   terrain.setAttribute('beach',new T.BufferAttribute(sand,1))
+  if (capture) capture.heights = Float32Array.from(sand, (_,i)=>pos.getY(i))
   terrain.computeVertexNormals()
   const surface = new T.Mesh(terrain, districtMaterial(T,tex,options.clock,options.noise))
   surface.receiveShadow = true
   scene.add(surface)
 
+  stage('terrain mesh')
+  await pause()
   // A narrow, non-playable bluff beyond the map keeps the high plateau
   // from ending in a straight vertical cut below the outer arcade.
   const bank = [], tones = []
@@ -251,10 +261,15 @@ export async function addDistricts(T, scene, kit, plant, options) {
       ['水上別墅',-14,177,0,.02], ['巨魚釣場',-114,73,-.72,0],
       ['白貓橋',82,122,-2.25,.02], ['月牙橋',-136,180,1.78,.02],
     ]
+  stage('cliffs')
+  await pause()
   seed=4107
   dressSquares(ctx)
   const stats=layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevation,
-    mask,streets,size,shade,batch:options.batch,stops})
+    mask,streets,size,shade,batch:options.batch,stops,
+    layout:{saved,capture,seed:()=>seed,resume:value=>{seed=value}}})
+  stage('street buildings')
+  await pause()
   function tree(kind,x,z,scale) {
     if (crops[Math.floor((z+220)*4)*size+Math.floor((x+240)*4)]===4) return
     if (x > 100 && z < -50) {
@@ -278,6 +293,7 @@ export async function addDistricts(T, scene, kit, plant, options) {
   landscape({kit,batch:options.batch,crops,size,pixels,tree,free,mask,
     random,elevation,streetAt,reserved,stops,shade,stats})
   addCourts({kit,batch:options.batch,free,streetAt,elevation,reserved,crops,size,ctx,mask,stops,shade,stats,pixels})
+  stage('landscape')
   return {
     free,
     animate: landmarks.animate,

@@ -19,6 +19,8 @@ import { buildAir } from './air.js'
 import { keeper } from './mio.js'
 import { buildCoast, lighthouseGround, causeway, northGround, southGround } from './scenery.js'
 import { buildDistricts, districtGround, districtBlocked, districtClearing, gradeHill, clearRock } from './districts.js'
+import {stage, milestone, pause, progressive, capture, prebuilt, districtData} from './startup.js'
+stage('navigation and modules')
 const $ = (s) => document.querySelector(s),
   pi = Math.PI,
   sin = Math.sin,
@@ -649,6 +651,7 @@ const cafe = townKit({
   rim: (x, ...args) => rim(cafeX(x), ...args),
   rod: (a, b, ...args) => rod(pointWest(a), pointWest(b), ...args),
 })
+stage('renderer and textures')
 const trees = forest(scene)
 function tree(x,y,z,s) {
   trees.plant('lemon',x,y,z,s)
@@ -1286,6 +1289,7 @@ for (let i = 0; i < 420; i++) {
   obj(twig, pick([0xfe7ca2, 0xc51552, 0xde4788]), x, 0.024, z, 0.047, 0.007, 0.028, 0, rnd() * pi)
 }
 const twilight = { value: 0 }
+stage('plaza')
 const coast = buildCoast({
   plant: trees.plant,
   gradeHill,
@@ -1317,18 +1321,25 @@ for (const [kind, list] of garden) garden.set(kind, list.filter((m) => {
 }))
 for (const [g, list] of batches) batches.set(g, list.filter(([m]) => !districtClearing(m.elements[12], m.elements[13], m.elements[14])))
 trees.clear(districtClearing)
+stage('coast')
 const animateDistricts = buildDistricts({
   plant: trees.plant,
   T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit: coast.kit,
   clock: seaTime, noiseField, twilight,
 })
-// Emit the extra houses before batching their shutters, roofs and plantings.
-const extension = await addDistricts(T, scene, coast.kit, trees.plant, {
-  batch: { box, cyl, ball, rod, cluster, obj, cone, rim, leaf },
-  clock: seaTime, twilight, noise: noiseField,
-})
-water.material.uniforms.islands.value = extension.texture
+stage('near districts')
+let extension = {free:()=>false, height:()=>0, animate:()=>{}}
+async function populate() {
+  extension = await addDistricts(T, scene, coast.kit, trees.plant, {
+    stage, pause, capture, prebuilt, districtData,
+    batch: { box, cyl, ball, rod, cluster, obj, cone, rim, leaf },
+    clock: seaTime, twilight, noise: noiseField,
+  })
+  water.material.uniforms.islands.value = extension.texture
+}
+if (!progressive) await populate()
 foliage()
+stage('foliage')
 const sail = fleet({ T, scene, texture, twilight })
 // Grain and salt pitting, mapped in world space to preserve scale on instances
 const surfaces = preview ? surfaceAtlas() : null
@@ -1428,68 +1439,72 @@ const eased = new T.BoxGeometry(1, 1, 1, 3, 3, 3)
     normal.setXYZ(i, n.x, n.y, n.z)
   }
 }
-const cells = new Map()
-for (let [g, arr] of batches) {
-  const profile = sceneProfiles.get(g)
-  for (let item of arr) {
-    const e = item[0].elements,
-      sz = Math.hypot(e[0], e[1], e[2]),
-      h = Math.hypot(e[4], e[5], e[6])
-    let geom = profile ?? g
-    const x = e[12],
-      z = e[14],
-      far = (Math.abs(x) > 38 && !(x < -34 && x > -76 && z > -14 && z < 16) && !(x > 33 && x < 50 && z > -4 && z < 14)) || z > 35 || z < -26
-    if (!profile && g.type === 'TorusGeometry' && (sz < 0.156 || (far && sz < 1.6))) {
-      const gauge = Math.max(0.025, Math.round(g.parameters.tube * 32) / 32)
-      if (!lowRings.has(gauge)) lowRings.set(gauge, new T.TorusGeometry(1, gauge, 4, 12))
-      geom = lowRings.get(gauge)
+function emitInstances() {
+  const cells = new Map()
+  for (let [g, arr] of batches) {
+    const profile = sceneProfiles.get(g)
+    for (let item of arr) {
+      const e = item[0].elements,
+        sz = Math.hypot(e[0], e[1], e[2]),
+        h = Math.hypot(e[4], e[5], e[6])
+      let geom = profile ?? g
+      const x = e[12],
+        z = e[14],
+        far = (Math.abs(x) > 38 && !(x < -34 && x > -76 && z > -14 && z < 16) && !(x > 33 && x < 50 && z > -4 && z < 14)) || z > 35 || z < -26
+      if (!profile && g.type === 'TorusGeometry' && (sz < 0.156 || (far && sz < 1.6))) {
+        const gauge = Math.max(0.025, Math.round(g.parameters.tube * 32) / 32)
+        if (!lowRings.has(gauge)) lowRings.set(gauge, new T.TorusGeometry(1, gauge, 4, 12))
+        geom = lowRings.get(gauge)
+      }
+      if (g === cube && !far && h >= 0.075 && h < 2 && sz >= 0.1 && sz < 4) {
+        const depth = Math.hypot(e[8], e[9], e[10])
+        if (depth >= 0.1 && depth < 3 && Math.max(sz, h, depth) < 7 * Math.min(sz, h, depth)) geom = eased
+      }
+      if (g === sphere && sz < 0.235) {
+        // Keep the lanterns and rail finials framing the gate round at eye level.
+        const gateFixture = sz >= 0.08 && Math.abs(x) < 6 && z > -19 && z < -2 && e[13] > 1
+        if (!gateFixture) geom = sz < 0.069 ? pebble : bead
+      }
+      if (g === cylinder) {
+        if (sz < 0.046 && h > 0.073) geom = dowel
+        else if (sz < 0.145 && h > sz * 5) geom = slimDowel
+        else if (sz < 0.076) geom = twigCap
+        else if (sz < 0.173) geom = smallCap
+        else if (far && sz < 1.1) geom = smallCap
+      }
+      if (g === ico && (sz < 0.186 || (far && sz < 0.86))) geom = pebble
+      const width =
+        geom === cube || geom === dowel || geom === smallCap || geom === pebble || geom === cylinder ? 32 : 56
+      const section = arr.length < 320 ? 0 : districtKey(x, width) + districtKey(z, width) * 32
+      const id = geom.id + ':' + section
+      if (!cells.has(id)) cells.set(id, [geom, []])
+      cells.get(id)[1].push(item)
     }
-    if (g === cube && !far && h >= 0.075 && h < 2 && sz >= 0.1 && sz < 4) {
-      const depth = Math.hypot(e[8], e[9], e[10])
-      if (depth >= 0.1 && depth < 3 && Math.max(sz, h, depth) < 7 * Math.min(sz, h, depth)) geom = eased
-    }
-    if (g === sphere && sz < 0.235) {
-      // Keep the lanterns and rail finials framing the gate round at eye level.
-      const gateFixture = sz >= 0.08 && Math.abs(x) < 6 && z > -19 && z < -2 && e[13] > 1
-      if (!gateFixture) geom = sz < 0.069 ? pebble : bead
-    }
-    if (g === cylinder) {
-      if (sz < 0.046 && h > 0.073) geom = dowel
-      else if (sz < 0.145 && h > sz * 5) geom = slimDowel
-      else if (sz < 0.076) geom = twigCap
-      else if (sz < 0.173) geom = smallCap
-      else if (far && sz < 1.1) geom = smallCap
-    }
-    if (g === ico && (sz < 0.186 || (far && sz < 0.86))) geom = pebble
-    const width =
-      geom === cube || geom === dowel || geom === smallCap || geom === pebble || geom === cylinder ? 32 : 56
-    const section = arr.length < 320 ? 0 : districtKey(x, width) + districtKey(z, width) * 32
-    const id = geom.id + ':' + section
-    if (!cells.has(id)) cells.set(id, [geom, []])
-    cells.get(id)[1].push(item)
+  }
+  for (let [geo, arr] of cells.values()) {
+    let o = new T.InstancedMesh(geo, geo.userData.smoothFinish ? smoothMaterial : material, arr.length)
+    arr.forEach(([mt, c], i) => {
+      o.setMatrixAt(i, mt)
+      o.setColorAt(i, c)
+    })
+    o.computeBoundingSphere()
+    o.matrixAutoUpdate = false
+    if (
+      geo === pebble ||
+      geo === bead ||
+      geo === twigCap ||
+      geo === dowel ||
+      geo === slimDowel ||
+      geo.type === 'TorusGeometry'
+    )
+      reflectedDetails.push(o)
+    o.castShadow = geo !== pebble
+    o.receiveShadow = true
+    scene.add(o)
   }
 }
-for (let [geo, arr] of cells.values()) {
-  let o = new T.InstancedMesh(geo, geo.userData.smoothFinish ? smoothMaterial : material, arr.length)
-  arr.forEach(([mt, c], i) => {
-    o.setMatrixAt(i, mt)
-    o.setColorAt(i, c)
-  })
-  o.computeBoundingSphere()
-  o.matrixAutoUpdate = false
-  if (
-    geo === pebble ||
-    geo === bead ||
-    geo === twigCap ||
-    geo === dowel ||
-    geo === slimDowel ||
-    geo.type === 'TorusGeometry'
-  )
-    reflectedDetails.push(o)
-  o.castShadow = geo !== pebble
-  o.receiveShadow = true
-  scene.add(o)
-}
+emitInstances()
+stage('instances')
 // Switch between the bright coast and the summer lantern festival.
 const lights = []
 const halo = texture(128, (c, n) => {
@@ -1505,34 +1520,37 @@ function glow(x, y, z, w) {
   lights.push([x, y, z, w])
 }
 // GPU-facing quads draw the lanterns in a single pass.
-for (let [geo, arr] of batches)
-  for (let [mt, col] of arr) {
-    const e = mt.elements
-    if ([0xffdf8a, 0xffde91, 0xffe6a2, 0xffd57b, 0xffca67, 0xffcd6b, 0xffdc8e].includes(col.getHex())) {
-      glow(e[12], e[13], e[14], Math.max(0.91, Math.abs(e[0]) * 9))
+function emitLights() {
+  for (let [geo, arr] of batches)
+    for (let [mt, col] of arr) {
+      const e = mt.elements
+      if ([0xffdf8a, 0xffde91, 0xffe6a2, 0xffd57b, 0xffca67, 0xffcd6b, 0xffdc8e].includes(col.getHex())) {
+        glow(e[12], e[13], e[14], Math.max(0.91, Math.abs(e[0]) * 9))
+      }
     }
-  }
-const halos = new T.InstancedMesh(
-  cut,
-  new T.ShaderMaterial({
-    uniforms: { halo: { value: halo }, dusk: twilight },
-    vertexShader: `varying vec2 v;void main(){
- v=uv;vec4 p=viewMatrix*vec4(instanceMatrix[3].xyz,1.);
- float s=instanceMatrix[0][0];p.z+=min(.32,s*.12);p.xy+=position.xy*s;
- gl_Position=projectionMatrix*p;}`,
-    fragmentShader: `uniform sampler2D halo;uniform float dusk;varying vec2 v;void main(){gl_FragColor=texture2D(halo,v)*vec4(1.,.79,.6,.31+dusk*.56);}`,
-    transparent: true,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-  }),
-  lights.length,
-)
-lights.forEach(([x, y, z, size], i) =>
-  halos.setMatrixAt(i, new T.Matrix4().makeScale(size, size, size).setPosition(x, y, z)),
-)
-halos.frustumCulled = false
-halos.renderOrder = 6
-scene.add(halos)
+  const halos = new T.InstancedMesh(
+    cut,
+    new T.ShaderMaterial({
+      uniforms: { halo: { value: halo }, dusk: twilight },
+      vertexShader: `varying vec2 v;void main(){
+   v=uv;vec4 p=viewMatrix*vec4(instanceMatrix[3].xyz,1.);
+   float s=instanceMatrix[0][0];p.z+=min(.32,s*.12);p.xy+=position.xy*s;
+   gl_Position=projectionMatrix*p;}`,
+      fragmentShader: `uniform sampler2D halo;uniform float dusk;varying vec2 v;void main(){gl_FragColor=texture2D(halo,v)*vec4(1.,.79,.6,.31+dusk*.56);}`,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+    lights.length,
+  )
+  lights.forEach(([x, y, z, size], i) =>
+    halos.setMatrixAt(i, new T.Matrix4().makeScale(size, size, size).setPosition(x, y, z)),
+  )
+  halos.frustumCulled = false
+  halos.renderOrder = 6
+  scene.add(halos)
+}
+emitLights()
 const lightPools = texture(2048, (c, n) => {
   c.fillStyle = 'black'
   c.fillRect(0, 0, n, n)
@@ -2013,6 +2031,7 @@ function mode(a) {
   if (air) frameBay()
 }
 function warp(i) {
+  if (!extension.stops && (i === 4 || i === 7)) return
   mode(false)
   prior.makeScale(0, 0, 0)
   let [x, z, y, p] = views[i]
@@ -2029,7 +2048,7 @@ function visit(x, z, angle = 0, tilt = -0.09) {
   select(zoneAt(x, z))
 }
 const plan = setupPlan(() => flying ? cam.position : pos, resetControls, englishUI)
-{
+function setupTravel() {
   const menu = $('#fastTravel')
   menu.add(new Option(englishUI ? 'Fast travel' : '快速移動', ''))
   menu.ariaLabel = menu.options[0].textContent
@@ -2283,6 +2302,10 @@ beacon.position.lerpVectors(lantern, chair, 0.5)
 beacon.scale.y = lantern.distanceTo(chair)
 beacon.quaternion.setFromUnitVectors(new V(0, 1, 0), lantern.clone().sub(chair).normalize())
 scene.add(beacon)
+// While building districts, render on input instead of submitting an
+// identical camera view after every yield. Resume animation on publication.
+let assembling = false, firstFrame = true
+const loadingCamera = new T.Matrix4()
 let last = performance.now()
 function tick(now) {
   let t = now * 0.001,
@@ -2322,6 +2345,14 @@ function tick(now) {
       if (active !== zone) select(zone)
     }
   }
+  if (assembling && closeCat < 0 && !r.shadowMap.needsUpdate) {
+    cam.updateMatrix()
+    if (loadingCamera.equals(cam.matrix) && mirrorCam.aspect === cam.aspect) {
+      requestAnimationFrame(tick)
+      return
+    }
+    loadingCamera.copy(cam.matrix)
+  }
   const walking = !hidden && !flying && !air && closeCat < 0
   mio.enter.hidden = !walking || active !== 7 || Math.hypot(pos.x-116,pos.z-218) >= 13
   const atPier = Math.abs(pos.x) < 6.3 && pos.z > 21 && pos.z < 27
@@ -2351,9 +2382,12 @@ function tick(now) {
   sky.material.uniforms.t.value = t
   dust.position.y = 0.53 + 0.23 * sin(t * 1.4)
   trees.update(cam)
+  if (firstFrame) stage('animation and trees')
   districtShadows()
   reflect()
+  if (firstFrame) stage('reflections and shadows')
   illustrate(scene)
+  firstFrame = false
   requestAnimationFrame(tick)
 }
 // The central quay uses a fixed shadow camera. Carry the same sun vector
@@ -2376,9 +2410,48 @@ function districtShadows() {
 const animateAir = buildAir({ T, scene, cam, renderer: r, twilight })
 const illustrate = coastLight(T, r, cam, twilight, preview, afternoon)
 warp(0)
-if (new URLSearchParams(location.search).get('bake') === '1') {
+if (progressive) {
+  for (const index of [4,7]) tabs[index].disabled = true
+}
+stage('lighting and controls')
+if (capture) {
+  window.f041Layout = capture
+} else if (new URLSearchParams(location.search).get('bake') === '1') {
   import('./bake.js').then(({ bakeQuay }) => bakeQuay(T, cube, batches.get(cube), sun))
-} else tick(last)
+} else {
+  tick(last)
+  assembling = progressive
+  loadingCamera.copy(cam.matrix)
+  stage('main render submission')
+  $('#err').remove()
+  // Let the first frame reach the compositor before starting outer districts.
+  await new Promise(resolve=>requestAnimationFrame(resolve))
+  milestone('playable')
+  if (progressive) {
+    batches.clear()
+    garden.clear()
+    lights.length = 0
+    try {
+      await populate()
+    } catch (error) {
+      assembling = false
+      throw error
+    }
+    foliage()
+    stage('outer foliage')
+    await pause()
+    emitInstances()
+    emitLights()
+    for (const index of [4,7]) tabs[index].disabled = false
+    assembling = false
+    stage('outer instances')
+    r.shadowMap.needsUpdate = true
+    prior.makeScale(0,0,0)
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+  }
+  milestone('complete')
+}
+setupTravel()
 // ?debug exposes the camera for layout checks and screenshots.
 if (/[?&]debug\b/.test(location.search))
   window.f041 = {
@@ -2406,7 +2479,7 @@ if (/[?&]debug\b/.test(location.search))
       pitch = p
     },
   }
-$('#err').remove()
+$('#err')?.remove()
 const back = document.querySelector('header a')
 if (back) back.href = (englishUI ? '../../en/' : '../../') + '?floor=41#atlas'
 if (englishUI) {
