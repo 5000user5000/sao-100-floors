@@ -52,6 +52,7 @@ status: integration_guide
 |S30|角色眨眼、受擊與微笑表情|可用|docs/shared/avatar/README.md docs/shared/avatar/expression.js#createExpression,paintExpression,findFaces,EXPRESSION_NAMES,EXPRESSION_TIMING|
 |S31|租攤位、寄售物品、NPC 店員代售與櫃台保管箱|可用|docs/shared/stall/README.md docs/shared/stall/stall.js#createStall,STALL_VERSION|
 |S32|命中頓幀、相機震動、FOV 收縮與手機震動|可用|docs/shared/feel/README.md docs/shared/feel/feel.js#createFeel,hitStop,createShake,createBuzz,createPunch,browserVibrate,EVENTS,STOPS,PULSES|
+|S33|普通攻擊刀光、命中斬痕、突刺光束|可用|docs/shared/sword-trail/README.md docs/shared/sword-trail/sword-trail.js#createSwordTrail,DEFAULT_COLORS docs/shared/sword-trail/trail-core.js#createRibbon,buildRibbon,ribbonFade,createPool,levelConfig|
 |S34|角色動漫描邊（骨架角色可用、遠距變細、手機降級）|可用|docs/shared/outline/README.md docs/shared/outline/outline.js#createOutline docs/shared/outline/outline-core.js#DEFAULTS,LEVELS,levelConfig,widthAt,approach,pickMeshes|
 |S35|湖、港灣、淺灘水面材質（水深漸變、岸邊泡沫、手機版）|可用|docs/shared/water/README.md docs/shared/water/water-material.js#createWaterMaterial docs/shared/water/water-core.js#resolveWater,createWaterClock,fillDepth,shoreMix,PRESETS,DEFAULTS|
 
@@ -275,6 +276,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S32　打擊手感
 
 適用：樓層有近戰或受擊，要頓幀、相機震動或手機震動。來源：第 24 層戰鬥。先讀 `docs/shared/feel/README.md`。`createFeel({vibrate,now,reducedMotion,events})` 不含 DOM 與 three.js，`vibrate` 用 `browserVibrate()`。命中呼叫 `landed({heavy,crit,last,burst})`，受擊等用 `emit(事件名)`，頓幀幀數用 `hitStop`。每幀 `step(dt,hold)` 回傳位移、滾轉與 FOV 減量，由樓層套到相機。設定用 `setOptions({motion,buzz})`，系統減少動態用 `setReducedMotion`。強度表可整組由樓層傳入。驗落空不頓幀、連續輕擊不連震、特寫時相機靜止、減少動態時不晃，執行 `node --test docs/shared/feel/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S33　劍光
+
+適用：樓層有近戰揮劍，需要斬擊帶、命中斬痕或突刺光束。來源：第 24 層普通攻擊特效。先讀 `docs/shared/sword-trail/README.md`。`createSwordTrail({THREE,scene,camera,colors,level})` 由樓層傳入 three.js 與顏色表；揮劍時每幀 `sample(hilt,tip,look,{hand})`，揮完 `end(hand)`，命中 `mark(point,along,heavy,look,normal)`，突刺 `thrust(hilt,tip,look,heavy)`，每幀 `update(dt)`，離開 `dispose()`。`level:'phone'` 減少取樣並關閉火花。繪製 2 至 3 次，每幀不配置物件。招式專屬特效由樓層自理。驗揮劍有白芯彩尾且約 0.16 秒淡出、雙手各自成帶、重擊有光環與火花、換場後場景不留物件，執行 `node --test docs/shared/sword-trail/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### S34　角色描邊
 
