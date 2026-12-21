@@ -16,33 +16,43 @@ const FOG_COLOR = 0xd3d8d3;
 
 function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
-// 燈籠編號：刻在燈籠頂上一顆圓鼓形小石印（實體網格，正常深度測試；巨龜擋在前面時會被擋住）。
-// 鼓身只陰刻「一個」數字並填墨；石鼓每次渲染前繞 Y 軸轉到數字面朝向目前的鏡頭——圓鼓轉動看不出來，
-// 但任何角度（平台、觀測亭）都只讀得到一個號碼，不會像方塊那樣同時看到兩面「2 2」。頂、底面不刻字（避免 6／9 倒看混淆）。
-const _stampCam = new THREE.Vector3();
-function numberBlock(n) {
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
-  const g = cv.getContext('2d');
-  g.fillStyle = '#b9b4a6'; g.fillRect(0, 0, 512, 128);
-  for (let i = 0; i < 3600; i++) { const v = 150 + Math.random() * 60; g.fillStyle = `rgba(${v},${v - 4},${v - 14},0.35)`; g.fillRect(Math.random() * 512, Math.random() * 128, 2, 2); }
-  g.strokeStyle = 'rgba(60,58,52,0.55)'; g.lineWidth = 5; g.strokeRect(256 - 58, 9, 116, 110);   // 數字外框只圍住正面那一格
-  g.font = 'bold 92px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = 'rgba(236,232,220,0.85)'; g.fillText(String(n), 258, 72);          // 陰刻下緣受光的亮邊
-  g.fillStyle = '#23272a'; g.fillText(String(n), 256, 69);                          // 填墨（u = 0.5 → 鼓身 -Z 面）
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0 });
-  const plain = new THREE.MeshStandardMaterial({ color: 0xb9b4a6, roughness: 0.92, metalness: 0 });
-  // 圓周 2π·0.4 ≈ 2.5 m；數字格寬 116/512 ≈ 0.57 m，正面看與舊方塊（0.62 m）同大
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.62, 40), [mat, plain, plain]);
-  m.castShadow = true; m.receiveShadow = true; m.name = `lantern-number-${n}`;
-  m.onBeforeRender = (renderer, scene, camera) => {
-    if (!camera.isPerspectiveCamera || !m.parent) return;          // 陰影（正交）鏡頭不轉
-    m.parent.worldToLocal(camera.getWorldPosition(_stampCam));
-    m.rotation.y = Math.atan2(-(_stampCam.x - m.position.x), -(_stampCam.z - m.position.z));
-    m.updateMatrix(); m.matrixWorld.multiplyMatrices(m.parent.matrixWorld, m.matrix);
-    m.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, m.matrixWorld); m.normalMatrix.getNormalMatrix(m.modelViewMatrix);
-  };
-  return m;
+// 燈籠編號：不再浮字。每座燈籠旁立一根素木樁（木架），樁身兩面淺刻宋代縱式算籌記數：
+// 一＝丨、二＝‖、三＝|||、四＝||||、五＝|||||、六＝丄（上一橫當五、下一豎當一）。
+// 刻痕是貼在樁面上的薄片：alphaMap 只露出槽，槽色比木頭暗一階，法線貼圖做出槽壁的明暗；刻痕高約 12 cm，6 m 內看得清。
+const TALLY_PX = 128, TALLY_M = 0.15;                                   // 貼片 128 px = 15 cm 見方
+function tallyStrokes(n) {   // 回傳刻痕矩形（像素，左上原點）：[x, y, w, h]
+  const H = 100, y0 = (TALLY_PX - H) / 2, w = 9;                        // 槽寬 9 px ≈ 1.05 cm，槽長 100 px ≈ 11.7 cm
+  if (n === 6) return [[TALLY_PX / 2 - 34, y0, 68, w], [TALLY_PX / 2 - w / 2, y0 + 26, w, H - 26]];
+  const gap = 15, x0 = TALLY_PX / 2 - ((n - 1) * gap + w) / 2;
+  return Array.from({ length: n }, (_, i) => [x0 + i * gap, y0, w, H]);
+}
+function tallyTextures(n) {
+  // 高度場：槽內 0、槽外 1，邊緣斜一點（刀刻 V 槽）
+  const S = TALLY_PX, hgt = new Float32Array(S * S).fill(1), strokes = tallyStrokes(n), bev = 3;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    let h = 1;
+    for (const [sx, sy, sw, sh] of strokes) {
+      const dx = Math.max(sx - x, x - (sx + sw), 0), dy = Math.max(sy - y, y - (sy + sh), 0);
+      const inX = Math.min(x - sx, sx + sw - x), inY = Math.min(y - sy, sy + sh - y);
+      if (dx === 0 && dy === 0) h = Math.min(h, Math.max(0, 1 - Math.min(inX, inY) / bev));
+    }
+    hgt[y * S + x] = h;
+  }
+  const mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; };
+  const cc = mk(), nc = mk(), cg = cc.getContext('2d'), ng = nc.getContext('2d');
+  const ci = cg.createImageData(S, S), ni = ng.createImageData(S, S), at = (x, y) => hgt[Math.min(S - 1, Math.max(0, y)) * S + Math.min(S - 1, Math.max(0, x))];
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = (y * S + x) * 4, h = hgt[y * S + x];
+    const v = Math.round(255 * (1 - h));                                  // alphaMap：槽內不透明、槽外全透明（只看綠色通道）
+    ci.data[i] = ci.data[i + 1] = ci.data[i + 2] = v; ci.data[i + 3] = 255;
+    const gx = (at(x + 1, y) - at(x - 1, y)) * 1.6, gy = (at(x, y + 1) - at(x, y - 1)) * 1.6;
+    const len = Math.hypot(gx, gy, 1);
+    ni.data[i] = Math.round((-gx / len * 0.5 + 0.5) * 255); ni.data[i + 1] = Math.round((gy / len * 0.5 + 0.5) * 255); ni.data[i + 2] = Math.round((1 / len * 0.5 + 0.5) * 255); ni.data[i + 3] = 255;
+  }
+  cg.putImageData(ci, 0, 0); ng.putImageData(ni, 0, 0);
+  const alpha = new THREE.CanvasTexture(cc); alpha.anisotropy = 4;
+  const normal = new THREE.CanvasTexture(nc); normal.anisotropy = 4;
+  return { alpha, normal };
 }
 
 function skyDome(sunDir) {
@@ -374,19 +384,42 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
     });
   }
 
-  // ---------- 六座石燈籠（寫實 GLB，放大 1.6 倍以便辨識；編號石印刻在燈籠頂上） ----------
+  // ---------- 六座石燈籠（寫實 GLB，放大 1.6 倍以便辨識）；編號只淺刻在燈籠旁素木樁上（算籌，不浮字） ----------
   const lanterns = [];
+  const postMap = (k, srgb) => { const t = tex(`./textures/door_wood_${k}.webp`, srgb, 1); t.repeat.set(0.35, 2.2); return t; };
+  const postMat = new THREE.MeshStandardMaterial({ map: postMap('diff', true), normalMap: postMap('nor', false), roughnessMap: postMap('rough', false), roughness: 1, metalness: 0, color: 0xf2e6d2 });   // 素木：比門板淺一階（風化灰白木）
+  const POST = { w: 0.16, h: 1.25, carveY: 0.98 };
+  const postGeo = new THREE.BoxGeometry(POST.w, POST.h, POST.w), capGeo = new THREE.BoxGeometry(POST.w + 0.05, 0.05, POST.w + 0.05), carveGeo = new THREE.PlaneGeometry(TALLY_M, TALLY_M);
+  const PLATFORM_EYE = new THREE.Vector3(0, 0, -32);                    // 平台內側（玩家在殿前平台活動的中心）
   for (let i = 0; i < 6; i++) {
     const p = lanternPos(i), d = lanternDir(i), [ex, ez, nx, nz] = LANTERN_EDGE[i], n = new THREE.Vector3(nx, 0, nz);
     const g = new THREE.Group(); g.position.copy(p); g.rotation.y = Math.atan2(-nx, -nz); // 燈籠正面朝池
     const m = shadowed(G.lantern_song.scene.clone(true)); m.scale.setScalar(1.6); g.add(m);
-    const sp = numberBlock(i + 1); sp.position.y = new THREE.Box3().setFromObject(m).max.y + 0.26; g.add(sp);
+    // 素木樁：立在燈籠側邊（沿池岸切線方向離燈籠 0.45 m），刻痕面一面朝平台內側、一面朝較近的觀測亭
+    const lb = new THREE.Box3().setFromObject(m), t = new THREE.Vector3(-nz, 0, nx);
+    const postPos = p.clone().addScaledVector(t, Math.max(lb.max.x, -lb.min.x, lb.max.z, -lb.min.z) + 0.45).addScaledVector(n, 0.1);
+    const post = new THREE.Group(); post.name = `lantern-post-${i + 1}`; post.position.copy(postPos); post.rotation.y = g.rotation.y;
+    const postMesh = new THREE.Mesh(postGeo, postMat); postMesh.position.y = POST.h / 2; postMesh.castShadow = postMesh.receiveShadow = true; post.add(postMesh);
+    const cap = new THREE.Mesh(capGeo, postMat); cap.position.y = POST.h + 0.025; cap.castShadow = cap.receiveShadow = true; post.add(cap);
+    const tt = tallyTextures(i + 1);
+    const carveMat = new THREE.MeshStandardMaterial({ color: 0x45382a, roughness: 1, metalness: 0, alphaMap: tt.alpha, normalMap: tt.normal, normalScale: new THREE.Vector2(1.2, 1.2), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const faces = [n, n.clone().negate(), t, t.clone().negate()];
+    const pav = i < 3 ? PAV.west : PAV.east, toPav = new THREE.Vector3(pav.x - postPos.x, 0, pav.z - postPos.z).normalize();
+    const toPlat = PLATFORM_EYE.clone().sub(postPos).setY(0).normalize();
+    const best = (dir, skip) => faces.filter((f) => f !== skip).reduce((a, f) => (f.dot(dir) > a.dot(dir) ? f : a));
+    const fA = best(toPlat), fB = best(toPav, fA);
+    for (const f of [fA, fB]) {
+      const c = new THREE.Mesh(carveGeo, carveMat); c.name = `lantern-tally-${i + 1}`;
+      c.position.copy(postPos).addScaledVector(f, POST.w / 2 + 0.002).setY(POST.carveY); c.lookAt(c.position.clone().add(f));
+      root.add(c);
+    }
+    root.add(post);
     const ringMat = new THREE.MeshBasicMaterial({ color: 0x8fb3ac, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.1, 40), ringMat); ring.rotation.x = -Math.PI / 2;
     ring.position.copy(p).addScaledVector(n, -1.2).setY(0.18); root.add(ring);
     root.add(g);
     const reach = lanternReach(i);
-    lanterns.push({ n: i + 1, pos: p, dir: d, normal: n, reach, group: g, ring, ringMat, sprite: sp,
+    lanterns.push({ n: i + 1, pos: p, dir: d, normal: n, reach, group: g, ring, ringMat, post,
       stand: p.clone().addScaledVector(n, -1.0),                                 // 坦克站位（燈籠與池岸之間）
       water: new THREE.Vector3(POND.x, POND.waterY, POND.z).addScaledVector(d, reach - 1.4) });
     void ex; void ez;
