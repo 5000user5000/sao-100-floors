@@ -92,13 +92,14 @@ function restPos(mesh, rootInv) {
   return a;
 }
 
-const SKIN_SCALES = (freq, tint) => ({
+// v6：皮膚細鱗（頻率 4.2 ≈ 24 cm 一格、縫線淺）；覆瓦鱗本身已是幾何，只留極淡的色調變化（seam 0.25）
+const SKIN_SCALES = (freq, tint, seam = 1.0) => ({
   vert: 'attribute vec3 aBxP; varying vec3 vBxP;', vertMain: 'vBxP = aBxP;', frag: 'varying vec3 vBxP; float bxSeam;',
   afterColor: `{ vec4 c = bxCell(vBxP * ${freq.toFixed(2)});
       bxSeam = 1.0 - smoothstep(0.02, 0.12, c.x);                               // 鱗縫
-      diffuseColor.rgb *= ${tint} * (0.93 + 0.12 * c.y) * (1.0 - 0.2 * bxSeam); }`,
+      diffuseColor.rgb *= ${tint} * (0.95 + 0.08 * c.y) * (1.0 - ${(0.14 * seam).toFixed(3)} * bxSeam); }`,
   afterRough: 'roughnessFactor = clamp(roughnessFactor + 0.1 * bxSeam, 0.6, 1.0);',
-  afterNormal: 'normal = bxBump(-vViewPosition, normal, -bxSeam * 0.01, 1.0);',
+  afterNormal: `normal = bxBump(-vViewPosition, normal, -bxSeam * ${(0.006 * seam).toFixed(4)}, 1.0);`,
 });
 
 export function applyBossMaterials(rig) {
@@ -114,8 +115,8 @@ export function applyBossMaterials(rig) {
     const list = byName.get(nm); if (!list) continue;
     const base = list[0].material, plate = nm.endsWith('plate');
     const front = base.clone(); front.name = nm + '_fore';
-    patch(front, `bx-${nm}-fore`, SKIN_SCALES(plate ? 1.1 : 1.7, '1.06'));
-    patch(base, `bx-${nm}-hind`, SKIN_SCALES(plate ? 1.1 : 1.7, '0.86'));
+    patch(front, `bx-${nm}-fore-v6`, SKIN_SCALES(plate ? 6.0 : 4.2, '1.06', plate ? 0.25 : 0.75));
+    patch(base, `bx-${nm}-hind-v6`, SKIN_SCALES(plate ? 6.0 : 4.2, '0.86', plate ? 0.25 : 0.75));
     for (const o of list) { restPos(o, rootInv); if (fore.has(o)) o.material = front; }
     rig.mats.add(front);
   }
