@@ -202,6 +202,99 @@
    "used_for": "textures/grass_diff.webp, grass_nor.webp, grass_rough.webp — garden ground outside the platform, west mound (聽雨亭土丘)",
    "color_adjusted": true,
    "adjustment": "tinted in material (color 0xb2b29c; outside-wall land 0x8f977f)"
+  },
+  {
+   "id": "bark_willow_02",
+   "name": "Bark Willow 02",
+   "type": "texture",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/bark_willow_02",
+   "license": "CC0",
+   "author": "Charlotte Baglioni (All)",
+   "authors_raw": {
+    "Charlotte Baglioni": "All"
+   },
+   "used_for": "K25 weeping willow bark",
+   "color_adjusted": true,
+   "adjustment": "per-vertex colour tint only"
+  },
+  {
+   "id": "pine_bark",
+   "name": "Pine Bark",
+   "type": "texture",
+   "source": "Poly Haven",
+   "url": "https://polyhaven.com/a/pine_bark",
+   "license": "CC0",
+   "author": "Dimitrios Savva (All)",
+   "authors_raw": {
+    "Dimitrios Savva": "All"
+   },
+   "used_for": "K30 black pine bark",
+   "color_adjusted": true,
+   "adjustment": "per-vertex colour tint only (darkened)"
+  },
+  {
+   "id": "Bamboo001A",
+   "name": "Bamboo 001 A",
+   "type": "material",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/Bamboo001A",
+   "license": "CC0 1.0 (https://docs.ambientcg.com/license/)",
+   "author": "ambientCG (API v2 full_json has no per-asset author field; credited at site level only)",
+   "authors_raw": null,
+   "used_for": "K24 bamboo culm colour/normal/roughness",
+   "color_adjusted": true,
+   "adjustment": "vertex colour tint per culm (green/yellow-green variation)"
+  },
+  {
+   "id": "LeafSet013",
+   "name": "Leaf Set 013",
+   "type": "atlas",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/LeafSet013",
+   "license": "CC0 1.0 (https://docs.ambientcg.com/license/)",
+   "author": "ambientCG (API v2 full_json has no per-asset author field; credited at site level only)",
+   "authors_raw": null,
+   "used_for": "K25 willow leaf card atlas (A_willow)",
+   "color_adjusted": true,
+   "adjustment": "recoloured to spring yellow-green, narrowed 0.8x, cut into sprites, strands self-drawn"
+  },
+  {
+   "id": "LeafSet020",
+   "name": "Leaf Set 020",
+   "type": "atlas",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/LeafSet020",
+   "license": "CC0 1.0 (https://docs.ambientcg.com/license/)",
+   "author": "ambientCG (API v2 full_json has no per-asset author field; credited at site level only)",
+   "authors_raw": null,
+   "used_for": "K27 peach + K24 bamboo leaf cards",
+   "color_adjusted": true,
+   "adjustment": "recoloured; bamboo narrowed 0.62x; blossoms self-painted"
+  },
+  {
+   "id": "PineNeedles001",
+   "name": "Pine Needles 001",
+   "type": "atlas",
+   "source": "ambientCG",
+   "url": "https://ambientcg.com/a/PineNeedles001",
+   "license": "CC0 1.0 (https://docs.ambientcg.com/license/)",
+   "author": "ambientCG (API v2 full_json has no per-asset author field; credited at site level only)",
+   "authors_raw": null,
+   "used_for": "K30 black pine needle tufts (A_pine)",
+   "color_adjusted": true,
+   "adjustment": "recoloured dry brown -> dark green, composed into tufts"
+  },
+  {
+   "id": "large_floor_tiles_02",
+   "name": "Large Floor Tiles 02",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/large_floor_tiles_02",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "used_for": "textures/paving_*.webp: court paving (world.js), 3 m per tile sheet, world-space moss/colour weathering in shader",
+   "color_adjusted": true,
+   "adjustment": "resized/WebP-compressed only"
   }
  ],
  "not_polyhaven": [
@@ -217,7 +310,9 @@
   }
  ],
  "procedural_in_code": [
-  "paving (world.js pavingTextures: canvas-generated flagstones, original)",
-  "garden walls / distant hills / pond coping (world.js, procedural geometry, original)"
- ]
+  "garden walls / distant hills / pond coping (world.js, procedural geometry, original)",
+  "court paving UV/macro-variation + moss transition (world.js addGroundWeathering, original shader)",
+  "far mountain ridge layers (world.js ridgeTexture, canvas-generated, original)"
+ ],
+ "kit_models_added_v2": "K09/K10 (court wall + tile cap), wall_moongate, K24/K24_b/K24_c (bamboo variants), K25 (willow), K30 (black pine), K31 (banana) are from the F046 modular kit (C:\\tools\\f046-kit, plant leaf cards re-edited: clean alpha edge, spherical canopy normals, double-sided). Textures listed above. Peach/pear/crabapple (K27-K29) are NOT used in this demo."
 }
