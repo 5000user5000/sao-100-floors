@@ -53,8 +53,8 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     spec = heroes[id];
     gait = createGait(gaits[id]);
     gait.reset({...body(),mode:combat ? 'combat' : 'walk'});
-    if (!posers.has(id)) {
-      posers.set(id,createPoser(hero.models()[id],spec,gaits[id]));
+    if (!posers.has(id)) posers.set(id,createPoser(hero.models()[id],spec,gaits[id]));
+    if (!strikes.has(id)) {
       strikes.set(id,createStrike(spec));
       rules.set(id,skillsOf(id));
     }
@@ -638,6 +638,12 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       skillFx.clear();
     },
     since:() => since,
+    // The poser and the sword of any loaded hero, for the group photo. A model gets one poser, shared with the fight.
+    photoKit(id) {
+      if (!posers.has(id)) posers.set(id,createPoser(hero.models()[id],heroes[id],gaits[id]));
+      arms[id].wield(kit?.worn?.(id).weapon?.code ?? null);
+      return {poser:posers.get(id),gear:arms[id],spec:heroes[id],gait:gaits[id]};
+    },
     held:() => gear?.held() ?? null,
     // After hero.updatePose. rest is the part of a step that has not run yet.
     update(dt, rest, camera) {

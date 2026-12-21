@@ -75,6 +75,7 @@ import { createNearLayer } from './near-layer.js';
 import { createSolidGrid } from './solid-grid.js';
 import { placeXmas } from './xmas.js';
 import { photoMode, setupPhoto } from './photo.js';
+import { createFloorPhoto } from './group-photo-floor.js';
 import { fir as xmasFir } from './xmas-data.js';
 import { createCrab, lead } from './winter-crab.js';
 import { crab as crabSpec, coldZones, mast as winterMast, middleOf, snowfall } from './winter-data.js';
@@ -219,7 +220,7 @@ export async function start() {
   scene.add(recorder.model);
   const updateFolk = createFolk(scene,() => level);
   const lookDir = new T.Vector3();
-  const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:footing({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir)});
+  const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:footing({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),shown:() => !groupPhoto?.busy});
   const harbor = await loadHarbor(scene,land);
   const lightPath = landmarks(scene,world,land,harbor);
   const townKit = (await getSmartGltfLoader().loadAsync('./town.glb')).scene;
@@ -345,7 +346,7 @@ const nearLayer = createNearLayer({scene,camera});
     idle:() => !book.open && !mapOpen && !travel.moving && !sail.active && !foes.engaged && !fight.trouble,stone:() => Boolean(travel.near()),beaten:() => readRecord(store).beaten},folks);
   const map = createMapState(charted,() => store,review);
   const miniCanvas = document.createElement('canvas'), fullCanvas = document.createElement('canvas');
-  let fight;
+  let fight, groupPhoto = null;
   const travel = createTravel({stops:travelStops,store,key:'floor-024:stops',all:allOpen(location.search),map,prepare:id => Promise.all([sunken.prepare(id) ?? reed.prepare(id) ?? chamber.prepare(id) ?? updateIsle.prepare(id) ?? updateMist.prepare(id),wilds?.prepare(id)]),move:arrive,at:() => [player.position.x,-player.position.z],busy:() => fight?.trouble ?? ''});
   const updateTravel = createTravelView(scene,travel.points);
   // Which quest givers have something to offer now; filled in once the board and the pets exist.
@@ -417,7 +418,7 @@ const nearLayer = createNearLayer({scene,camera});
   }
   let coldLevel = 0, mapOpen = false, mapNote = '', mapDue = 0, placeLabel = '', crossing = '', ready = false, notes = '', chosen = null;
   const menuReady = () => menu.opened || !(quest.paused() || mapOpen || book.open || travel.moving || sail.active);
-  const paused = () => menu.opened || book.open || mapOpen || quest.paused() || travel.moving || sail.active;
+  const paused = () => menu.opened || book.open || mapOpen || quest.paused() || travel.moving || sail.active || Boolean(groupPhoto?.busy);
   function drawMap(full) {
     const point = [player.position.x,-player.position.z];
     const heading = Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y));
@@ -462,7 +463,8 @@ const nearLayer = createNearLayer({scene,camera});
     'save.reset':quest.resetDamaged,
     'ui.map':toggleMap,
     'ui.inventory':() => menuReady() && menu.bag(),
-    'ui.menu':e => e.close ? menu.close() : menuReady() && menu.toggle(),
+    'ui.menu':e => groupPhoto?.busy ? groupPhoto.close() : e.close ? menu.close() : menuReady() && menu.toggle(),
+    'photo.open':() => groupPhoto?.busy ? groupPhoto.phase === 'preview' && groupPhoto.close() : groupPhoto?.open(),
     'menu.page':e => menu.show(e.page),
     'menu.tab':e => menu.tab(e.tab),
     'menu.sort':e => menu.sort(e.sort),
@@ -529,6 +531,54 @@ const nearLayer = createNearLayer({scene,camera});
   },1.31,() => settings.get('sensitivity')); // Arrivals face the canal and the fish market.
   player.rotation.y = actions.yaw;
   hud.connect(actions);
+  // The group photo (S37): P or the camera button, never in a fight. The fir is put behind the party when it stands.
+  // A spot is free when it has ground at about the same height and nothing solid stands between it and the hero, at the knee or the chest.
+  const sight = new T.Raycaster(), from = new T.Vector3(), way = new T.Vector3();
+  groupPhoto = photo ? null : createFloorPhoto({renderer,scene,camera,render:() => pipeline.render(scene,camera),player,hero,fight,
+    ground:(x,z) => footing({city,land})(x,z) ?? player.position.y,
+    free(x,z) {
+      const y = footing({city,land})(x,z), p = player.position;
+      if (y == null || Math.abs(y-p.y) > .6) return false;
+      return [.4,1.2].every(h => {
+        from.set(p.x,p.y+h,p.z); way.set(x-p.x,y-p.y,z-p.z);
+        const far = way.length()+.35;
+        sight.set(from,way.normalize()); sight.far = far;
+        return !sight.intersectObjects(solids,false).length;
+      });
+    },
+    level:() => trimOf(trim).near ? 'phone' : level,
+    notify:text => progress.say(text),
+    landmarks:() => winter.open ? [{name:'聖誕樹',at:[xmasFir.center[0],-xmasFir.center[1]]}] : [],
+    lights:() => [sun],
+    canShoot() {
+      if (paused() && !groupPhoto?.busy) return '請先關閉目前的視窗';
+      if (fight.engaged || fight.trouble) return '戰鬥中無法合照';
+      if (fight.since() < 300) return '剛交手過，請稍候再合照';
+      const p = player.position, all = foes.foes?.all ?? [];
+      if (all.some(f => f.phase !== undefined && f.alive && Math.hypot(f.x-p.x,f.z-p.z) < 60)) return '頭目區無法合照';
+      let near = false;
+      scene.traverse(o => { if (!near && o.name === 'Monster' && o.visible && Math.hypot(o.position.x-p.x,o.position.z-p.z) < 15) near = true; });
+      return near ? '附近有敵人，無法合照' : true;
+    },
+    hideForShot() {
+      const hidden = [];
+      const hide = o => { if (o?.visible) { o.visible = false; hidden.push(o); } };
+      scene.traverse(o => { if (o.name === 'Monster') hide(o); });
+      townLife?.meshes?.forEach?.(hide);
+      hide(sky.rain);
+      // A phone keeps the frame within what it drew before: the shop keepers and the quest board step out of the picture.
+      if (trimOf(trim).near || level !== 'laptop') {
+        const ours = o => { for (let n = o; n; n = n.parent) if (n === player || n.name?.startsWith('GroupPhoto')) return true; return false; };
+        scene.traverse(o => { if (o.name?.endsWith('_rig') && !ours(o)) hide(o); });
+        hide(questBoard);
+      }
+      return () => hidden.forEach(o => { o.visible = true; });
+    }});
+  if (groupPhoto) {
+    const nav = document.getElementById('openMenu')?.parentElement;
+    nav?.insertBefore(groupPhoto.button({className:'round gp-desk',title:'合照（P）'}),document.getElementById('openMenu'));
+    document.body.append(groupPhoto.button({className:'gp-phone',title:'合照'}));
+  }
   const flag = new T.Group();
   flag.position.set(-432,5.3,-2.6);
   flag.rotation.y = -Math.PI/4;
@@ -784,7 +834,7 @@ const nearLayer = createNearLayer({scene,camera});
     if (book.open || sail.active) follow(0);
     hero.updatePose({speed:0,time:elapsed,walkPhase:0,turnBank:0});
     skills.mastery?.check();
-    fight.update(paused() && !book.open ? 0 : dt,carried/step,camera);
+    if (!groupPhoto?.busy) fight.update(paused() && !book.open ? 0 : dt,carried/step,camera);
     const trip = quest.update(dt);
     lastTrip = trip;
     outline.update(quest.target(),dt,paused());
@@ -820,7 +870,7 @@ const nearLayer = createNearLayer({scene,camera});
     foeSound.update(group);
     steps.update({x:player.position.x,z:player.position.z,height:player.position.y,zone:here.zone,road:onRoad,walking:!paused() && !travel.moving && !fight.trouble,snow:cold},dt);
     // The shared board has 95,000 triangles, so it only shows where it can be read.
-    if (questBoard) questBoard.visible = Math.hypot(player.position.x+16.5,player.position.z-18.5) < 45;
+    if (questBoard && !groupPhoto?.busy) questBoard.visible = Math.hypot(player.position.x+16.5,player.position.z-18.5) < 45;
     const motion = pose(x,8.6,elapsed,wind);
     boat.position.set(x,motion.y,8.6);
     boat.rotation.set(motion.roll,0,motion.pitch);
@@ -888,6 +938,7 @@ const nearLayer = createNearLayer({scene,camera});
     burstOverlay.render(paused() ? null : fight.cinema);
     present();
     shoot?.aim();
+    groupPhoto?.update(dt);
     pipeline.render(scene, camera);
   }
   function resetTime() {

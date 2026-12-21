@@ -123,6 +123,12 @@ body{user-select:none;-webkit-user-select:none}
   #combat [data-act=guard]{right:46px;bottom:190px}#combat [data-act=burst]{right:46px;bottom:258px;width:64px;height:64px}
   body:has(#combat:not([hidden])) #inspect{bottom:310px}
 }
+/* Group photo (S37): a camera beside the menu button; on touch a small one above the skill keys. The interface hides for the picture. */
+html.gp-busy body>*:not(canvas):not(.gp-preview){visibility:hidden!important}
+.round.gp-desk{width:44px;height:44px;background:#132933f2;border-color:#8babae}
+.gp-phone{position:fixed;z-index:2;right:26px;bottom:318px;width:40px;height:40px;display:none}
+@media not all and (pointer:fine) and (hover:hover){.gp-phone{display:grid}.gp-desk{display:none}}
+@media(max-height:520px) and (pointer:coarse){.gp-phone{right:20px;bottom:206px}}
 @media(max-height:520px) and (pointer:coarse){#combat [data-act=dash]{right:152px;bottom:98px}#combat [data-act=main]{right:104px;bottom:143px}
   #combat [data-act=guard]{right:38px;bottom:152px}#combat [data-act=burst]{right:222px;bottom:62px}
   body:has(#combat:not([hidden])) #inspect{right:262px;bottom:4%}}
