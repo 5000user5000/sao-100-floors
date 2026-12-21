@@ -31,6 +31,7 @@ import { Music, zoneTrack } from './audio.js';
 import { buildSky } from './sky.js';
 import { clearDistance } from '../../shared/camera/follow-camera.js';
 import { Post } from './post.js';
+import { createHero } from './hero.js';
 import { buildP2Props } from './p2-props.js';
 import { loadCliffKit, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
 
@@ -247,6 +248,10 @@ const playerRim = { value: 0 };
   player.add(rig); player.userData.pivot = pivot; player.userData.rig = rig;
 }
 scene.add(player);
+// 正式角色：沿用第 24 層的英雄模型（hero.js）；載入失敗時保留上面的簡化人形
+// 試接中，預設關閉：?hero=kirito|asuna|yuuki 開啟。待解：下半身沒入地面；手機 _low 11,528 面會讓四個景點超過 5 萬面預算
+const hero = !params.has('hero') ? null : await createHero(player, { low: lowSpec, prefer: params.get('hero') || 'kirito' }).catch((e) => { console.warn('hero', e); return null; });
+if (hero) player.userData.rig.visible = false;
 
 const state = { x: 0, y: 14, yaw: Math.PI, camYaw: Math.PI, pitch: 0.32, dist: 9, night: false, lastNode: 'nidrat' };
 const keys = new Set();
@@ -265,6 +270,10 @@ const fight = new Fight({ scene, camera, foes, boss, player, state, hud, music, 
   onRespawn: () => { potions?.stop(); const n = NODES.find((m) => m.id === (state.lastNode === 'hall' ? 'sluice' : state.lastNode)) || NODES[0]; travel(n); hud.flash(`在 ${n.short} 重新站起`); },
   onBossDefeated: () => { hud.discovered.add('hall'); } });
 if (quest.flag('flag_f085_trihead_defeated')) fight.setDefeated();
+// 角色動作跟著戰鬥：攻擊、劍技、閃避
+if (hero) for (const [k, run] of [['attack', () => hero.attack()], ['skill', (id) => hero.attack(id)], ['dodge', () => hero.dodge()]]) {
+  const own = fight[k].bind(fight); fight[k] = (...a) => { const ok = own(...a); if (ok) run(...a); return ok; };
+}
 const story = new Story({ scene, quest, hud, collider, state, lowSpec, onTravel: (id) => travel(NODES.find((n) => n.id === id)), fight });
 await story.loadNpcs();
 const sfx = new Sfx(music);
@@ -516,6 +525,7 @@ function frame() {
   const ph = Math.max(gh, WATER_LEVEL - 0.6, deckAt(state.x, state.y));
   player.position.set(state.x, ph + (mag > 0.08 ? Math.abs(Math.sin(t * 10)) * 0.06 : 0), -state.y);
   player.rotation.y = -state.yaw;
+  hero?.update(dt, { time: t, run: mag > 0.08 && (keys.has('ShiftLeft') || keys.has('ShiftRight') || runToggle), fighting: fight.pc.guarding || !!fight.swing });
   // 鏡頭
   // 鏡頭被地形擋住時往角色拉近（谷道、岩壁）
   let cx, cy, ch;
