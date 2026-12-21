@@ -1,9 +1,9 @@
 // All milestones are relative to navigation. Stage durations include browser
 // waits only where explicitly labelled. Resource transfers can overlap CPU.
-const params = new URLSearchParams(location.search)
-export const capture = params.has('buildLayout') ? {} : null
-const classic = params.get('startup') === 'classic' || !!capture || params.has('bake')
-export const progressive = !classic && params.get('startup') !== 'prebuilt' && !['stop','cat','view'].some(key=>params.has(key))
+import {debug, englishUI, directLink, startup, buildLayout, bake} from './options.js'
+export const capture = buildLayout ? {} : null
+const classic = startup === 'classic' || !!capture || bake
+export const progressive = !classic && startup !== 'prebuilt' && !directLink
 const report = window.f041Loading = {progressive, prebuilt:false, stages:[]}
 let last = 0
 export function stage(name) {
@@ -19,11 +19,11 @@ export async function pause() {
 export function milestone(name) {
   stage(name)
   report[name] = Math.round(last)
-  if (params.has('timing')) {
+  if (debug) {
     const panel = document.querySelector('#startupTiming') || document.createElement('button')
     panel.id = 'startupTiming'
     panel.style.cssText = 'position:fixed;right:12px;top:20%;z-index:1000;padding:8px;background:#102738de;color:white;border:0;white-space:pre;text-align:left;font:12px/1.5 monospace'
-    const en = params.get('lang') === 'en'
+    const en = englishUI
     panel.textContent = (en ? 'Playable ' : '可操作 ') + report.playable + ' ms'
     if (report.complete) {
       panel.textContent += (en ? '   Full scene ' : '   全圖 ') + report.complete + ' ms'
@@ -38,7 +38,7 @@ export function milestone(name) {
     file:r.name.split('/').pop(), ms:Math.round(r.duration), bytes:r.transferSize,
     start:Math.round(r.startTime), end:Math.round(r.responseEnd)
   }))
-  if (params.has('timing')) {
+  if (debug) {
     console.table(report.stages)
     console.table(report.resources)
   }

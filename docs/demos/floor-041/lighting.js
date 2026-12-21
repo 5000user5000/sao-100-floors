@@ -1,7 +1,7 @@
 // One geometry pass, a quarter-size light buffer and a depth-aware composite.
 // Work in linear light. Only the final canvas pass applies display encoding.
-export function coastLight(T, renderer, cam, twilight, enhanced = false, afternoon = false) {
-  const hdr = enhanced && renderer.extensions.has('EXT_color_buffer_float')
+export function coastLight(T, renderer, cam, twilight) {
+  const hdr = renderer.extensions.has('EXT_color_buffer_float')
   const type = hdr ? T.HalfFloatType : T.UnsignedByteType
   const gl = renderer.getContext()
   const available = hdr ? gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)?.[0] ?? 0
@@ -16,7 +16,7 @@ export function coastLight(T, renderer, cam, twilight, enhanced = false, afterno
   const vertexShader = 'varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}'
   function pass(fragmentShader, uniforms) {
     const mat = new T.ShaderMaterial({
-      defines: { ...(hdr ? { QUAY_HDR: 1 } : {}), AFTERNOON: afternoon ? '1.0' : '0.0' },
+      defines: hdr ? { QUAY_HDR: 1 } : {},
       vertexShader,
       fragmentShader,
       uniforms,
@@ -34,7 +34,7 @@ export function coastLight(T, renderer, cam, twilight, enhanced = false, afterno
   varying vec2 coord;uniform sampler2D picture;uniform vec2 texel;
   uniform float dusk;
   void main(){
-   float day=AFTERNOON*(1.-dusk);
+   float day=1.-dusk;
    vec3 light=vec3(0.);
    for(int i=0;i<4;i++){
     vec2 p=vec2(i%2,i/2)*2.-1.;
@@ -84,7 +84,7 @@ export function coastLight(T, renderer, cam, twilight, enhanced = false, afterno
    return 1.-min(.64,occlusion*.154)*(1.-smoothstep(41.,88.,-p.z));
   }
   void main(){
-   float day=AFTERNOON*(1.-dusk);
+   float day=1.-dusk;
    vec3 c=texture2D(picture,coord).rgb;
    vec3 glow=texture2D(light,coord).rgb*2.;
    for(int j=0;j<10;j++){

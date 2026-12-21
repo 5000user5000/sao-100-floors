@@ -31,19 +31,12 @@ const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
   pick = (a) => a[Math.floor(rnd() * a.length)]
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(63, 1, 0.065, 1200)
-const englishUI = new URLSearchParams(location.search).get('lang') === 'en'
-// Keep the comparison controls opt-in while using the same rendering by default.
-const lightingParams = new URLSearchParams(location.search)
-const preview = lightingParams.get('p0') === '1'
-const enhanced = lightingParams.get('p0') !== '0'
-const afternoon = enhanced && lightingParams.get('lighting') !== 'classic'
+import {debug, englishUI, requestedView, requestedCat, destination, linkOptions, bake} from './options.js'
 // Keep the quay bake's azimuth. Share the elevation across the sky and moving shadows.
-const daylight = afternoon
-  ? { offset: new V(-29, 24, 28), sun: 0xffe3c3, direct: 3.85, sky: 0xb6cbe1, ground: 0xe1b995, fill: 0.84, fog: 0x899bad }
-  : { offset: new V(-29, 41, 28), sun: 0xfff3de, direct: 3.19, sky: 0xd2eaff, ground: 0xffe1cc, fill: 1.34, fog: 0x9bc0e7 }
+const daylight = { offset: new V(-29, 24, 28), sun: 0xffe3c3, direct: 3.85, sky: 0xb6cbe1, ground: 0xe1b995, fill: 0.84, fog: 0x899bad }
 const duskOffset = new V(-43, 12, 21)
 function fogDensity(map, dusk) {
-  if (afternoon && !dusk) return map ? 0.00082 : 0.0052
+  if (!dusk) return map ? 0.00082 : 0.0052
   return map ? 0.00062 : 0.0037
 }
 const bounce = { value: 1 }
@@ -255,12 +248,8 @@ const sky = mesh(
  color=mix(color,cloudBank.rgb+detail.b*.036,cover);
  c=mix(c,cloudBank.g*.75,cover);
 
- #ifdef QUAY_AFTERNOON
  color=mix(color,vec3(.76,.80,.84),.24+.16*(1.-h));
  float sun=clamp(dot(d,normalize(daySun)),0.,1.);
- #else
- float sun=max(0.,dot(d,normalize(vec3(-.64,.55,.53))));
- #endif
  color+=vec3(.88,.66,.38)*(pow(sun,37.)*.43+pow(sun,900.));
  gl_FragColor=vec4(color,1.);}`,
   }),
@@ -528,21 +517,19 @@ const paving = texture(1536, (c, n) => {
 })
 paving.repeat.set(10, 4)
 const ground = flat(paving, 0, 0, -6, 80, 32)
-if (enhanced) {
-  const stoneMap = new T.TextureLoader().load('./assets/limestone.webp', () => {
-    relief.needsUpdate = true
-  })
-  stoneMap.colorSpace = T.SRGBColorSpace
-  stoneMap.wrapS = stoneMap.wrapT = T.MirroredRepeatWrapping
-  stoneMap.repeat.set(25, 10)
-  stoneMap.anisotropy = 4
-  const relief = stoneMap.clone()
-  relief.colorSpace = T.NoColorSpace
-  // Both textures share the asynchronously loaded source.
-  ground.material = new T.MeshStandardMaterial({
-    map: stoneMap, bumpMap: relief, bumpScale: reliefScale, roughness: .88, roughnessMap: relief,
-  })
-}
+const stoneMap = new T.TextureLoader().load('./assets/limestone.webp', () => {
+  relief.needsUpdate = true
+})
+stoneMap.colorSpace = T.SRGBColorSpace
+stoneMap.wrapS = stoneMap.wrapT = T.MirroredRepeatWrapping
+stoneMap.repeat.set(25, 10)
+stoneMap.anisotropy = 4
+const relief = stoneMap.clone()
+relief.colorSpace = T.NoColorSpace
+// Both textures share the asynchronously loaded source.
+ground.material = new T.MeshStandardMaterial({
+  map: stoneMap, bumpMap: relief, bumpScale: reliefScale, roughness: .88, roughnessMap: relief,
+})
 box(stone, 0, -1.51, -6, 80, 3, 32)
 const waves = waveMosaic(texture,pick)
 let disk = mesh(new T.CircleGeometry(6.55, 96), new T.MeshLambertMaterial({ map: waves }), 0, 0.016, 0.4)
@@ -1345,7 +1332,7 @@ foliage()
 stage('foliage')
 const sail = fleet({ T, scene, texture, twilight })
 // Grain and salt pitting, mapped in world space to preserve scale on instances
-const surfaces = enhanced ? surfaceAtlas() : null
+const surfaces = surfaceAtlas()
 const material = new T.MeshLambertMaterial({ side: T.DoubleSide })
 const smoothMaterial = material.clone()
 smoothMaterial.defines = {SMOOTH_FINISH: 1}
@@ -1406,10 +1393,8 @@ smoothMaterial.onBeforeCompile = material.onBeforeCompile = function (sh) {
 
  #include <opaque_fragment>`,
       )
-  if (enhanced) {
-    if (this !== smoothMaterial) surfaces.apply(sh, this.color)
-    addDaylight(sh, true)
-  }
+  if (this !== smoothMaterial) surfaces.apply(sh, this.color)
+  addDaylight(sh, true)
 }
 // Shared static geometry. Bucket only the dense surfaces by district.
 // Small ornamentation uses cheaper profiles; each region can be culled independently.
@@ -1577,12 +1562,10 @@ const lightPools = texture(2048, (c, n) => {
   for (let x of hallBays) pool(x, 2.8, 3.2, 4, 0.61)
 })
 lightPools.colorSpace = T.NoColorSpace
-const quayGI = enhanced ? new T.TextureLoader().load('./assets/quay-gi.png') : null
-if (enhanced) {
-  quayGI.flipY = false
-  quayGI.generateMipmaps = false
-  quayGI.minFilter = T.LinearFilter
-}
+const quayGI = new T.TextureLoader().load('./assets/quay-gi.png')
+quayGI.flipY = false
+quayGI.generateMipmaps = false
+quayGI.minFilter = T.LinearFilter
 function addDaylight(sh, volume) {
   sh.uniforms.quayGI = { value: quayGI }
   sh.uniforms.bounce = bounce
@@ -1624,8 +1607,8 @@ for (let surface of [ground, disk]) {
     sh.uniforms.noiseW = { value: noiseField }
     sh.uniforms.dusk = twilight
     sh.uniforms.lit = { value: lightPools }
-    if (enhanced) addDaylight(sh, false)
-    if (enhanced && surface === ground) {
+    addDaylight(sh, false)
+    if (surface === ground) {
       sh.uniforms.roughStone = roughStone
       sh.fragmentShader = 'uniform float roughStone;\n' + sh.fragmentShader.replace(
         '#include <roughnessmap_fragment>',
@@ -1670,11 +1653,8 @@ outgoingLight+=image*image*wet*1.19;
 }
 const skyDay = sky.material,
   seaDay = water.material
-if (afternoon) {
-  skyDay.defines.QUAY_AFTERNOON = 1
-  skyDay.uniforms.daySun = { value: daylight.offset }
-  skyDay.fragmentShader = 'uniform vec3 daySun;\n' + skyDay.fragmentShader
-}
+skyDay.uniforms.daySun = { value: daylight.offset }
+skyDay.fragmentShader = 'uniform vec3 daySun;\n' + skyDay.fragmentShader
 for (let mat of [skyDay, seaDay]) {
   mat.uniforms.dusk = twilight
   mat.fragmentShader = 'uniform float dusk;\n' + mat.fragmentShader
@@ -1767,11 +1747,8 @@ const standardHint = () =>
     : 'WASD 移動　拖曳環視　Shift 快走<br>1–8 切換地點　F 飛行　V 取景　M 鳥瞰　L 黃昏　H 淨景'
 const galleryLink = $('header a + a')
 const gallery = new URL('./showcase.html', location.href)
-for (const key of ['p0', 'lighting']) {
-  if (lightingParams.has(key)) gallery.searchParams.set(key, lightingParams.get(key))
-}
+gallery.search = linkOptions().toString()
 if (englishUI) {
-  gallery.searchParams.set('lang', 'en')
   galleryLink.textContent = 'Asset gallery'
 }
 catButton.textContent = englishUI ? 'Cats' : '看貓'
@@ -1886,7 +1863,7 @@ const surveys = [
   [-4.34, 5.64, -4.62, -.44, -.40, '傳送門近景', 'Gate detail', 'gate-detail'],
   [0, 3.6, 1.3, 0, .06, '傳送門全景', 'Transfer gate', 'gate'],
 ]
-if (preview) surveys.push([-9.9, .72, 1.3, 2.34, -.75, '石灰岩地磚', 'Limestone paving', 'stone'])
+if (debug) surveys.push([-9.9, .72, 1.3, 2.34, -.75, '石灰岩地磚', 'Limestone paving', 'stone'])
 let survey = -1
 const surveyButton = document.createElement('button')
 surveyButton.id = 'survey'
@@ -1912,7 +1889,7 @@ surveyButton.onclick = nextSurvey
 
 // Preview controls keep the same base colour and camera for each comparison.
 const comparisons = new Map()
-if (preview) {
+if (debug) {
   const bar = document.createElement('nav')
   bar.id = 'material-preview'
   bar.setAttribute('aria-label', englishUI ? 'Material comparison' : '材質比較')
@@ -2413,7 +2390,7 @@ function districtShadows() {
   r.shadowMap.needsUpdate = true
 }
 const animateAir = buildAir({ T, scene, cam, renderer: r, twilight })
-const illustrate = coastLight(T, r, cam, twilight, enhanced, afternoon)
+const illustrate = coastLight(T, r, cam, twilight)
 warp(0)
 if (progressive) {
   for (const index of [4,7]) tabs[index].disabled = true
@@ -2421,7 +2398,7 @@ if (progressive) {
 stage('lighting and controls')
 if (capture) {
   window.f041Layout = capture
-} else if (new URLSearchParams(location.search).get('bake') === '1') {
+} else if (bake) {
   import('./bake.js').then(({ bakeQuay }) => bakeQuay(T, cube, batches.get(cube), sun))
 } else {
   tick(last)
@@ -2458,7 +2435,7 @@ if (capture) {
 }
 setupTravel()
 // ?debug exposes the camera for layout checks and screenshots.
-if (/[?&]debug\b/.test(location.search))
+if (debug)
   window.f041 = {
     walkSpeed: WALK_SPEED,
     treeCounts: trees.counts,
@@ -2500,10 +2477,7 @@ if (englishUI) {
   $('#hint').innerHTML = standardHint()
 }
 // Stable links to inspection views also work without exposing the debug camera.
-const requestedView = new URLSearchParams(location.search).get('view')
 const viewIndex = surveys.findIndex(view => view[7] === requestedView)
-const requestedCat = new URLSearchParams(location.search).get('cat')
-const destination = new URLSearchParams(location.search).get('stop')
 const requestedStop = extension.stops.find(([name]) => name === destination)
 if (requestedCat !== null && cats[requestedCat]?.home) inspectCat(Number(requestedCat))
 else if (requestedStop) visit(...requestedStop.slice(1))

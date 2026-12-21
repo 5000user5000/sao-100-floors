@@ -80,7 +80,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT))) as server, sync_playwright() as driver:
         Thread(target=server.serve_forever, daemon=True).start()
-        link = f"http://127.0.0.1:{server.server_port}/{FLOOR}/?p0=1&debug&timing"
+        link = f"http://127.0.0.1:{server.server_port}/{FLOOR}/?debug"
         browser = driver.chromium.launch(headless=True, args=["--enable-unsafe-swiftshader"])
         if args.compare:
             compare(browser, link)

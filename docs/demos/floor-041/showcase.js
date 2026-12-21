@@ -5,10 +5,8 @@ import { levelAt } from './assets/vegetation/trees.js'
 import { surfaceAtlas } from './assets/materials/surfaces.js'
 
 const $ = id => document.getElementById(id)
-const options = new URLSearchParams()
-for (const [key,value] of new URLSearchParams(location.search)) {
-  if (['cat','lang','p0','lighting'].includes(key)) options.set(key,value)
-}
+import {linkOptions} from './options.js'
+const options = linkOptions(true)
 const coast = document.querySelector('header a')
 const coastURL = () => './' + (options.size ? '?' + options : '')
 coast.href = coastURL()
