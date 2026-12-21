@@ -79,3 +79,17 @@ test('the seven signed skills end a burst on a short, faint flash; other bursts 
   assert.ok(other);
   assert.deepEqual(last(other),{strength:1,n:cinema.final});
 });
+test('the burst overlay stacks over the canvas but under the HUD, in the layer of the skill tint', async () => {
+  const { readFileSync } = await import('node:fs');
+  const dir = new URL('../docs/demos/floor-024/',import.meta.url);
+  const z = (src,re) => Number(src.match(re)?.[1]);
+  const overlay = readFileSync(new URL('burst-overlay.js',dir),'utf8'), tint = readFileSync(new URL('skill-fx.js',dir),'utf8');
+  const html = readFileSync(new URL('index.html',dir),'utf8');
+  const burst = z(overlay,/#burst-cinema\{[^}]*z-index:(\d+)/), skill = z(tint,/#?pointer-events:none;z-index:(\d+)/);
+  const hud = Math.min(...[...html.matchAll(/(?:header|#minimap|#combat)[^{]*\{[^}]*z-index:(\d+)/g)].map(m => Number(m[1])));
+  assert.ok(Number.isFinite(burst) && Number.isFinite(hud));
+  assert.equal(burst,skill,'same layer as the skill tint');
+  assert.ok(burst < hud,`burst z-index ${burst} under the HUD ${hud}`);
+  assert.match(overlay,/pointer-events:none/);
+  assert.match(overlay,/doc\.body\.prepend\(root\)/,'first in the body, so later HUD pieces paint over it');
+});
