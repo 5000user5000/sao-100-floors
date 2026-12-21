@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>共用天空・回歸截圖 · SAO 100 Floors</title>
+  <style>
+    body { margin: 16px; background: #0b1018; color: #e8f1ff; font: 13px/1.5 system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+    h1 { font-size: 16px; margin: 0 0 4px; }
+    #status { color: #9fb3c8; margin: 0 0 12px; }
+    table { border-collapse: collapse; }
+    td, th { border: 1px solid #23324a; padding: 4px 6px; vertical-align: top; text-align: left; }
+    th { color: #9fb3c8; font-weight: normal; }
+    td img { display: block; width: 240px; height: auto; image-rendering: pixelated; }
+    .pass { color: #8be28b; } .fail { color: #ff8f8f; } .new { color: #ffd38a; }
+    iframe { position: fixed; left: 0; top: 0; border: 0; visibility: hidden; }
+  </style>
+</head>
+<body>
+  <h1>共用天空・回歸截圖</h1>
+  <p id="status">準備中…</p>
+  <table id="out"><tr><th>場景</th><th>結果</th><th>基準圖</th><th>這次</th><th>差異（×8）</th></tr></table>
+  <script type="module">
+    // Renders every scene of scenes.json in sky-lab (one fresh iframe each, animation and clock held),
+    // compares it with baseline/<id>.png and shows the difference. scripts/sky_regress.py runs this
+    // page in headless Chrome (SwiftShader) with ?report=… and saves the results; opened by hand in
+    // a normal browser it runs on the GPU, whose pixels differ a little from the SwiftShader baselines.
+    const q = new URLSearchParams(location.search);
+    const mode = q.get('mode') === 'update' ? 'update' : 'compare';
+    const report = q.get('report');
+    const only = (q.get('only') || '').split(',').filter(Boolean);
+    const cfg = await (await fetch('scenes.json', { cache: 'no-store' })).json();
+    const tol = cfg.tolerance;
+    const [W, H] = cfg.size;
+    const $ = (id) => document.getElementById(id);
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    async function pixels(src) {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0);
+      return g.getImageData(0, 0, c.width, c.height);
+    }
+    function compare(a, b) {
+      if (a.width !== b.width || a.height !== b.height) return { meanAbs: 255, overPct: 100, diff: null, sizeMismatch: true };
+      const n = a.width * a.height, d = new ImageData(a.width, a.height);
+      let sum = 0, over = 0;
+      for (let i = 0; i < n * 4; i += 4) {
+        const dr = Math.abs(a.data[i] - b.data[i]), dg = Math.abs(a.data[i + 1] - b.data[i + 1]), db = Math.abs(a.data[i + 2] - b.data[i + 2]);
+        const m = Math.max(dr, dg, db);
+        sum += (dr + dg + db) / 3;
+        if (m > tol.overLevel) over++;
+        d.data[i] = Math.min(255, m * 8); d.data[i + 1] = Math.min(255, m * 2); d.data[i + 2] = 0; d.data[i + 3] = 255;
+      }
+      const c = document.createElement('canvas');
+      c.width = a.width; c.height = a.height;
+      c.getContext('2d').putImageData(d, 0, 0);
+      return { meanAbs: sum / n, overPct: (100 * over) / n, diff: c.toDataURL('image/png') };
+    }
+    async function render(sc) {
+      const f = document.createElement('iframe');
+      f.width = W; f.height = H;
+      f.src = `../../../demos/sky-lab/index.html?${sc.params}&q=${sc.q || 'high'}&freeze=1`;
+      document.body.appendChild(f);
+      try {
+        const t0 = performance.now();
+        while (!f.contentWindow?.__skyLab) {
+          const err = f.contentDocument?.getElementById('err')?.textContent;
+          if (err) throw new Error(err);
+          if (performance.now() - t0 > 120000) throw new Error('sky-lab did not start in 120 s');
+          await sleep(100);
+        }
+        const L = f.contentWindow.__skyLab;
+        await L.sky.precompile();          // the full sky and every star, no fade (progressive loading)
+        L.hideUi(true);
+        L.capture(); L.capture();          // first frames: lighting and the sky's environment light settle
+        return L.capture();
+      } finally {
+        f.remove();
+      }
+    }
+
+    const scenes = cfg.scenes.filter((s) => !only.length || only.includes(s.id));
+    const results = [];
+    for (const [k, sc] of scenes.entries()) {
+      $('status').textContent = `${mode === 'update' ? '更新基準圖' : '比對'}：${k + 1}/${scenes.length} ${sc.zh}`;
+      const r = { id: sc.id, zh: sc.zh };
+      try {
+        r.current = await render(sc);
+        let base = null;
+        try { base = await pixels(`baseline/${sc.id}.png?${Date.now()}`); } catch { /* no baseline yet */ }
+        if (!base) r.status = 'new';
+        else {
+          const c = compare(await pixels(r.current), base);
+          Object.assign(r, { meanAbs: +c.meanAbs.toFixed(3), overPct: +c.overPct.toFixed(3), diff: c.diff, sizeMismatch: !!c.sizeMismatch });
+          r.status = c.meanAbs <= (sc.meanAbs ?? tol.meanAbs) && c.overPct <= (sc.overPct ?? tol.overPct) ? 'pass' : 'fail';
+        }
+      } catch (e) {
+        r.status = 'error'; r.error = String(e?.message || e);
+      }
+      results.push(r);
+      const tr = document.createElement('tr');
+      const img = (src) => (src ? `<img src="${src}">` : '—');
+      tr.innerHTML = `<td>${sc.zh}<br><code>${sc.id}</code></td>
+        <td class="${r.status === 'pass' ? 'pass' : r.status === 'new' ? 'new' : 'fail'}">${{ pass: '通過', fail: '不同', new: '沒有基準圖', error: '錯誤' }[r.status]}${r.meanAbs != null ? `<br>平均差 ${r.meanAbs}<br>超過門檻 ${r.overPct}%` : ''}${r.error ? `<br>${r.error}` : ''}</td>
+        <td>${img(r.status === 'new' || r.status === 'error' ? null : `baseline/${sc.id}.png`)}</td><td>${img(r.current)}</td><td>${img(r.diff)}</td>`;
+      $('out').appendChild(tr);
+    }
+    const n = (s) => results.filter((r) => r.status === s).length;
+    $('status').textContent = `${mode === 'update' ? '更新基準圖' : '比對'}完成：通過 ${n('pass')}、不同 ${n('fail')}、沒有基準圖 ${n('new')}、錯誤 ${n('error')}（門檻：平均差 ≤ ${tol.meanAbs}、差超過 ${tol.overLevel} 的像素 ≤ ${tol.overPct}%）`;
+    window.__regress = { mode, results };
+    if (report) {
+      await fetch(report, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode, size: cfg.size, tolerance: tol, userAgent: navigator.userAgent, results }) });
+    }
+  </script>
+</body>
+</html>

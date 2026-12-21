@@ -95,7 +95,7 @@ export function makeTextures(THREE) {
     const cards = [
       ['沃爾普塔賭場', 'VOLUPTA', '#173d75', '#ffd166'], ['鬥技場門票', '30 / 80 VC', '#a63d40', '#fff3d6'],
       ['巨蟹 vs 鬣犬', '賠率即情報', '#146c7e', '#ffffff'], ['海濱小吃', '椰子飲 12 VC', '#f7f1df', '#8a4526'],
-      ['香料市集', '耐熱香料', '#7a4a8c', '#ffffff'], ['情報屋', '阿爾戈在門前', '#243447', '#9fd3e2'],
+      ['香料市集', '耐熱香料', '#7a4a8c', '#ffffff'], ['情報屋', 'Elias Vane在門前', '#243447', '#9fd3e2'],
       ['常夏旅店', '海景房', '#2456a6', '#ffffff'], ['籌碼兌換', '100 VC = 1', '#8a6847', '#fff3d6']
     ];
     cards.forEach(([title, sub, bg, fg], i) => {

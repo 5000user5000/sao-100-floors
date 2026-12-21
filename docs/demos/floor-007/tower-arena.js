@@ -89,5 +89,7 @@ export function createFader(doc = document) {
   el.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s;z-index:40';
   doc.body.append(el);
   const go = (o) => new Promise((r) => { el.style.opacity = o; setTimeout(r, 470); });
-  return { out: () => go('1'), into: () => go('0') };
+  // snap：無過渡即時黑/亮（reduced-motion 仍要遮住同步建構，不看凍結幀）
+  const snap = (o) => { el.style.transition = 'none'; el.style.opacity = o; void el.offsetHeight; el.style.transition = 'opacity .45s'; };
+  return { out: () => go('1'), into: () => go('0'), snap };
 }

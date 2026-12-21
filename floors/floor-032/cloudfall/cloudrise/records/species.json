@@ -1,0 +1,483 @@
+{
+  "ai_assisted": true,
+  "human_reviewed": false,
+  "version": "M11.0",
+  "sources": {
+    "floors/floor-032/monsters.md": "70a2a192334c6b7a5f33a837812bbec0a9b5a565d812cef9def9a1e1b3161174", "floors/floor-032/README.md": "b2291309d847bb9e7e5667b366ed3bb2165514ed99015a9afc649af0e1350cc6",
+    "floors/floor-032/environment.yaml": "4af79c697d96f4affd25678f231b77df7de50dbfaff1a57af661442cf0a1f6e5", "floors/floor-032/boss.md": "f7535eabbaa7b2f6dc45072abc7ef07807d1e56aa3189490b3200e94e003c236",
+    "M10 生物清冊": "e4f71f8820de80710c1b36927e6eea7aa1e6163c4d4cf89edfb783586956bba9", "ACL 參照圖鑑 v4.1": "899c77ec50c713b7a98cd13640326ec0fd040908f46e000d5c971f05b28f311e",
+    "M10 交付紀錄": "e816e7db9a97094ea940522e0d0a6baab1c41369ea78cf76c8ee5d38c7174168"
+  },
+  "counts": {"elite":6,"observe":25,"ordinary":32,"regional":3,"guardian":1},
+  "byBandCombatObserve": {"天穹":[2,5],"雲上":[7,3],"群峰":[7,6],"深林":[9,6],"地底":[10,5],"迷宮":[7,0]},
+  "byBatchCombatObserve": {"1":[18,10],"2":[13,8],"3":[11,7]},
+  "samples": ["035","022","040","008","049","061","001"],
+  "pilot": {
+    "id": "f032-firefly-creek", "species": "芽角兔", "predator": "灰頸貂",
+    "sites": ["螢溪回水灣","西根道","東水車外林地"],
+    "window_minutes": 10, "count_at": "螢溪回水灣", "unique_player_caused_defeats_to_shift": 8, "recover_below": 3, "consecutive_quiet_windows": 2,
+    "normal_slots": [4,4,4],
+    "shifted_slots": [2,5,5],
+    "respawn_seconds": [45,75],
+    "move_existing_animals": false, "price_effect": false, "progression_effect": false
+  },
+  "subZones": [
+    {"id":"town","tag":"safe_zone","sites":["市集","住宅橋","觀景環廊","公用菜畦","共用烤爐","主城站"]},
+    {"id":"villages","tag":"safe_zone","sites":["林村","牧村","漁村"]},
+    {"id":"east","tag":"field","sites":["曬索坪","舊運材橋"]},
+    {"id":"north","tag":"field","sites":["林內棧道","南鞍","西稜","北脊礦棚","公共礦道"]},
+    {"id":"lower","tag":"field","sites":["西根道","東水車階梯","螢溪","乾碼頭","根廳","沉階湖","舊引水坡道"]},
+    {"id":"tower","tag":"labyrinth","sites":["塔基東門","塔基水門","礦道塔門","寬水渠","濾池檢修梯","前庭","集水庭"],"anti_crystal_zone":false}
+  ],
+  "markedOutposts": ["北脊礦棚","南鞍驛站","森林獵人營地","地底研究營地","瀑布觀景站"],
+  "rules": {
+    "noCombatSpawn": ["安全圈","玩家腳下","唯一通道"],
+    "stopChaseBeforeBoundary": true, "minHuntingRoutes": 2, "allowOnlyHarmlessInSafeZone": true, "visibleWarningRequired": true, "groupRefill": "individual", "relationshipRequiredToSpawn": false,
+    "regionalBypassRequired": true, "rareRefreshOnWeatherChange": false, "guardianRepeat": false, "preserveOffscreenTimersAndCounts": true
+  },
+  "species": [
+    {
+      "id": "001", "name": "岩鬃地龍", "category": "菁英", "band": "天穹", "habitat": "北脊暖岩", "batch": 1, "rig": "蜥形骨架", "appearance": "全長約4.6公尺，頸後一排板鱗像岩層翹起", "dimension": "全長", "sizeM": 4.6, "behavior": "白天貼岩取暖，傍晚沿碎石坡下探林線",
+      "ecology": "常搶走灰頸貂剛捕到的芽角兔", "cue": "見鬃鱗從後往前豎起就退出掃尾範圍，也可走遮雨小徑", "use": "鱗片可疊縫成護肩外層", "reward": "Lv.52～54 · 6,200 EXP · 135 珂爾 · 地龍鱗片 40% · 重現 12～18 分鐘", "combat": true, "respawnSeconds": [720,1080],
+      "source": "monsters.md:66-75", "level": [52,54], "exp": 6200, "col": 135, "item": "地龍鱗片", "chancePct": 40, "sampleSource": "README.md:63", "relations": ["035","040"], "timeHints": ["白天","傍晚"],
+      "aclRef": "creature:f032_species_001@0.1.0", "aclStatus": "design", "spawnMode": "elite", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":32,"clearance":"暖岩連碎石坡，掃尾外留遮雨繞徑","layer":"surface","encounter":"菁英","fallback":"暖岩下的碎鱗","slots":null}
+    },
+    {
+      "id": "002", "name": "白襪山鴉", "category": "野生動物", "band": "天穹", "habitat": "北脊暖岩上方的石縫", "batch": 1, "rig": "鳥翼骨架", "appearance": "體長約36公分，黑羽下露出兩截雪白的腿", "dimension": "體長", "sizeM": 0.36,
+      "behavior": "清晨排在石縫前輪流藏食，聽到腳步便假裝埋石子", "ecology": "趁岩鬃地龍翻身，叼走牠身下的碎肉", "cue": "遠遠停步，等牠叼回石子再看真正的藏食處", "use": "蹲守觀察牠藏食與換窩", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 90～150 秒", "combat": false, "respawnSeconds": [90,150],
+      "source": "monsters.md:77-86", "relations": ["001"], "timeHints": ["清晨"], "aclRef": "creature:f032_species_002@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false,
+      "areaCap": null, "proposal": {"medium":"飛行","roamRadiusM":15,"clearance":"石縫起落與藏食平面","layer":"surface","encounter":null,"fallback":"石縫裡的藏食石子","slots":null}
+    },
+    {
+      "id": "003", "name": "銅肩鵟", "category": "主動型", "band": "天穹", "habitat": "北脊礦棚外的碎石灘", "batch": 1, "rig": "鳥翼骨架", "appearance": "翼展約2.3公尺，兩肩各有一塊銅褐色斑", "dimension": "翼展", "sizeM": 2.3, "behavior": "晴天逆風懸停，收翅俯衝後貼地滑跑",
+      "ecology": "專挑嘴裡塞滿食物的白襪山鴉下手", "cue": "雙肩的斑點合攏時橫移，趁牠滑跑收腳時靠近", "use": "飛羽可做帽飾與書寫羽筆", "reward": "Lv.49～51 · 1,750 EXP · 37 珂爾 · 銅斑飛羽 30% · 重現 95～145 秒", "combat": true, "respawnSeconds": [95,145],
+      "source": "monsters.md:88-97", "level": [49,51], "exp": 1750, "col": 37, "item": "銅斑飛羽", "chancePct": 30, "relations": ["002"], "timeHints": [], "aclRef": "creature:f032_species_003@0.1.0", "aclStatus": "design",
+      "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"飛行","roamRadiusM":36,"clearance":"俯衝斜線接滑跑帶，側面能退","layer":"surface","encounter":"普通","fallback":"碎石灘的滑爪痕","slots":[4,4,4]}
+    },
+    {
+      "id": "004", "name": "扇鰭石鰍", "category": "野生動物", "band": "天穹", "habitat": "北脊蓄水湖的淺石灘", "batch": 2, "rig": "魚形骨架", "appearance": "體長約19公分，扇形胸鰭有三圈細紋", "dimension": "體長", "sizeM": 0.19, "behavior": "黃昏逆著入湖的細流爬過淺石，受驚便貼底",
+      "ecology": "白襪山鴉會在水淺處翻石找牠", "cue": "看準小石後成對張開的扇紋，讓釣餌順流沉到石背", "use": "可釣來裹粉煎脆，配香草食用", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 80～130 秒", "combat": false, "respawnSeconds": [80,130], "source": "monsters.md:99-108",
+      "relations": ["002"], "timeHints": ["傍晚"], "aclRef": "creature:f032_species_004@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"水下","roamRadiusM":4,"clearance":"淺石細流與石背","layer":"surface","encounter":null,"fallback":"淺石背的扇形擦痕","slots":null}
+    },
+    {
+      "id": "005", "name": "雙線蜉蝣", "category": "環境限定", "band": "天穹", "habitat": "北脊蓄水湖的回流處", "batch": 2, "rig": "六足骨架", "appearance": "體長約2公分，兩根白尾絲比身體長兩倍", "dimension": "體長", "sizeM": 0.02, "behavior": "雨歇的黃昏成群升降，貼水產卵時尾絲劃出雙線",
+      "ecology": "扇鰭石鰍會離開石底搶食落水的成蟲", "cue": "等雙線在回流處打圈，往第一圈魚紋旁下餌", "use": "觀察水流方向，找湖畔釣點", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 5～8 分鐘", "combat": false, "respawnSeconds": [300,480], "source": "monsters.md:110-119",
+      "relations": ["004"], "timeHints": ["傍晚"], "aclRef": "creature:f032_species_005@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": true, "areaCap": null,
+      "proposal": {"medium":"水面","roamRadiusM":5,"clearance":"湖畔回流水面及低空","layer":"surface","encounter":null,"fallback":"岸邊成對的蛻殼","slots":null}
+    },
+    {
+      "id": "006", "name": "垂簾蛛", "category": "環境限定", "band": "天穹", "habitat": "北脊礦棚背風面的簷角", "batch": 3, "rig": "蜘蛛骨架", "appearance": "體長約3公分，腹部扁圓，灰背嵌著一點紅", "dimension": "體長", "sizeM": 0.03, "behavior": "晨霧結珠時捲起網底，起風又將網分成幾條細簾",
+      "ecology": "攔住被湖風吹到棚下的雙線蜉蝣", "cue": "看簾尾往哪側飄，選簷下蛛絲垂直的角落晾紙", "use": "替拓印的旅人指示避風處", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 4～6 分鐘", "combat": false, "respawnSeconds": [240,360], "source": "monsters.md:121-130", "relations": ["005"],
+      "timeHints": ["清晨"], "aclRef": "creature:f032_species_006@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": true, "areaCap": null,
+      "proposal": {"medium":"懸掛","roamRadiusM":1,"clearance":"避風簷角與垂網淨空","layer":"surface","encounter":null,"fallback":"掛露的斷蛛簾","slots":null}
+    },
+    {
+      "id": "007", "name": "雙舵雲鰩", "category": "稀有生物", "band": "天穹", "habitat": "北脊內側雲隙與蓄水湖上空", "batch": 3, "rig": "蝠翼骨架", "appearance": "翼展約26公尺，灰藍翼膜下垂著一對長舵尾", "dimension": "翼展", "sizeM": 26,
+      "behavior": "雷雨放晴後乘上升氣流成列遷徙，全程不落地", "ecology": "白襪山鴉會順著牠翼尖捲起的氣流翻身滑翔", "cue": "從礦棚看湖面，雙尾的影子掠過倒影時抬頭找下一隻", "use": "遠觀遷徙，按尾紋辨認個體，無法乘騎", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 60～90 分鐘", "combat": false, "respawnSeconds": [3600,5400],
+      "source": "monsters.md:132-141", "relations": ["002"], "timeHints": [], "aclRef": "creature:f032_species_007@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false,
+      "areaCap": null, "proposal": {"medium":"飛行","roamRadiusM":120,"clearance":"湖上連續雲隙，翼展全幅避峰，無落點","layer":"surface","encounter":null,"fallback":"湖畔舊觀察圖上的雙尾剪影","slots":null}
+    },
+    {
+      "id": "008", "name": "坡角羊", "category": "溫和獵物", "band": "雲上", "habitat": "南鞍", "batch": 1, "rig": "四足草食骨架", "appearance": "肩高約90公分，雙角順著額坡後彎，腹毛垂成捲", "dimension": "肩高", "sizeM": 0.9, "behavior": "晨昏沿等高線吃草，受襲時成羊靠攏護群",
+      "ecology": "梳毛鷚常站上牠的背，啄走捲毛間的草蜱", "cue": "看角尖是否排成一列，想單挑可去坡下找離群個體", "use": "捲毛可與貂絨合製軟墊", "reward": "Lv.48～50 · 1,400 EXP · 30 珂爾 · 捲毛 35% · 重現 75～110 秒", "combat": true, "respawnSeconds": [75,110],
+      "source": "monsters.md:145-154", "level": [48,50], "exp": 1400, "col": 30, "item": "捲毛", "chancePct": 35, "sampleSource": "README.md:60", "relations": ["009"], "timeHints": ["清晨","傍晚"],
+      "aclRef": "creature:f032_species_008@0.1.0", "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":20,"clearance":"等高草地留集群和坡下離群空間","layer":"surface","encounter":"群體","fallback":"短草地的捲毛","slots":[4,4,4]}
+    },
+    {
+      "id": "009", "name": "梳毛鷚", "category": "野生動物", "band": "雲上", "habitat": "南鞍剪毛棚外的矮籬", "batch": 1, "rig": "鳥翼骨架", "appearance": "體長約16公分，細喙微彎，黃眉直延到後頸", "dimension": "體長", "sizeM": 0.16, "behavior": "春晨銜毛築巢，風大時把長毛繞過籬枝再拉斷",
+      "ecology": "從坡角羊背上帶走草蜱和鬆脫的底絨", "cue": "等牠銜毛飛走，循著掛絨的矮籬找回剪毛棚", "use": "循巢材認路，也能在籬外看牠編巢", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 60～100 秒", "combat": false, "respawnSeconds": [60,100], "source": "monsters.md:156-165",
+      "relations": ["008"], "timeHints": ["清晨"], "aclRef": "creature:f032_species_009@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"飛行","roamRadiusM":10,"clearance":"低籬至棚外，避開屋簷","layer":"surface","encounter":null,"fallback":"矮籬纏絨","slots":null}
+    },
+    {
+      "id": "010", "name": "折耳山猞", "category": "主動型", "band": "雲上", "habitat": "南鞍草坡上緣的石埂", "batch": 1, "rig": "四足獵獸骨架", "appearance": "體長約1.3公尺，耳端向外折，尾根有一圈白毛", "dimension": "體長", "sizeM": 1.3, "behavior": "薄暮伏在高草裡，先順坡撲落再折回石埂",
+      "ecology": "埋伏在坡角羊回群的路上，專追落單的羊", "cue": "白尾圈翹出草面時往坡側閃，避開牠折返的直線", "use": "絨皮可做冬帽的護耳", "reward": "Lv.49～51 · 1,650 EXP · 34 珂爾 · 斑絨皮 30% · 重現 90～135 秒", "combat": true, "respawnSeconds": [90,135],
+      "source": "monsters.md:167-176", "level": [49,51], "exp": 1650, "col": 34, "item": "斑絨皮", "chancePct": 30, "relations": ["008"], "timeHints": ["傍晚"], "aclRef": "creature:f032_species_010@0.1.0", "aclStatus": "design",
+      "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":18,"clearance":"高草伏點與下撲折返石埂","layer":"surface","encounter":"普通","fallback":"高草裡的伏臥印","slots":[4,4,4]}
+    },
+    {
+      "id": "011", "name": "犁鼻豚", "category": "溫和獵物", "band": "雲上", "habitat": "南鞍草坡下的濕地", "batch": 1, "rig": "重獸骨架", "appearance": "肩高約68公分，鼻端寬扁，背上兩列硬鬃朝前", "dimension": "肩高", "sizeM": 0.68, "behavior": "雨後用鼻盤翻草根，受驚後退，挨打才頂撞",
+      "ecology": "梳毛鷚跟在翻起的草皮後面啄幼蟲", "cue": "看泥溝末端新翻的草塊，從舊溝那頭繞過牠", "use": "背鬃可扎成清理羊毛的硬刷", "reward": "Lv.47～49 · 1,150 EXP · 25 珂爾 · 硬背鬃 35% · 重現 65～100 秒", "combat": true, "respawnSeconds": [65,100],
+      "source": "monsters.md:178-187", "level": [47,49], "exp": 1150, "col": 25, "item": "硬背鬃", "chancePct": 35, "relations": ["009"], "timeHints": [], "aclRef": "creature:f032_species_011@0.1.0", "aclStatus": "design",
+      "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":12,"clearance":"濕地草根，身後保留退路","layer":"surface","encounter":"小型","fallback":"翻出的球根","slots":[4,4,4]}
+    },
+    {
+      "id": "012", "name": "赤頰穴鼬", "category": "群居型", "band": "雲上", "habitat": "南鞍乾草坡的連通土穴", "batch": 2, "rig": "小獸骨架", "appearance": "體長約52公分，兩頰鏽紅，尾尖扁如小鏟", "dimension": "體長", "sizeM": 0.52,
+      "behavior": "午後輪班守穴，遇敵時一隻拍地，兩隻從鄰洞包抄", "ecology": "會把犁鼻豚翻出的球根拖回穴裡啃食", "cue": "見尾尖拍地揚塵就退出洞群，別站在兩個洞口之間", "use": "細軟頰毛可做繪圖筆", "reward": "Lv.48～50 · 1,350 EXP · 29 珂爾 · 赤頰軟毛 30% · 重現 80～120 秒", "combat": true,
+      "respawnSeconds": [80,120], "source": "monsters.md:189-198", "level": [48,50], "exp": 1350, "col": 29, "item": "赤頰軟毛", "chancePct": 30, "relations": ["011"], "timeHints": ["白天"],
+      "aclRef": "creature:f032_species_012@0.1.0", "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":10,"clearance":"多洞口間留兩側包抄及退出空間","layer":"surface","encounter":"群體","fallback":"成對的穴口足印","slots":[4,4,4]}
+    },
+    {
+      "id": "013", "name": "曳穗雉", "category": "主動型", "band": "雲上", "habitat": "南鞍西側高草叢", "batch": 2, "rig": "鳥翼骨架", "appearance": "連尾長約1.6公尺，三根穗狀尾羽拖在草尖上", "dimension": "連尾長", "sizeM": 1.6, "behavior": "晨霧未散時沿草圈巡地，遇入侵者便展翅橫掃",
+      "ecology": "追趕來偷蛋的赤頰穴鼬，常把牠逼回洞口", "cue": "三根尾穗倒向一邊時，往尾穗那側退，避開另一翼", "use": "長羽可紮成牧棚的風向標", "reward": "Lv.48～50 · 1,450 EXP · 31 珂爾 · 穗尾羽 30% · 重現 80～120 秒", "combat": true, "respawnSeconds": [80,120],
+      "source": "monsters.md:200-209", "level": [48,50], "exp": 1450, "col": 31, "item": "穗尾羽", "chancePct": 30, "relations": ["012"], "timeHints": ["清晨"], "aclRef": "creature:f032_species_013@0.1.0", "aclStatus": "design",
+      "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":12,"clearance":"草圈兩側容納翼掃","layer":"surface","encounter":"普通","fallback":"草圈旁的尾羽","slots":[4,4,4]}
+    },
+    {
+      "id": "014", "name": "縫葉蜂", "category": "野生動物", "band": "雲上", "habitat": "南鞍剪毛棚後的花坡", "batch": 2, "rig": "六足骨架", "appearance": "體長約3公分，腹帶栗褐，後足掛著淡金花粉", "dimension": "體長", "sizeM": 0.03, "behavior": "晴午從葉緣剪下半圓，抱著葉片倒退鑽進空莖",
+      "ecology": "偏在坡角羊啃過的矮草間找中空斷莖築巢", "cue": "沿半圓缺口找花叢，觀察沾粉的工蜂從哪一側飛回", "use": "循採粉路線找正在開花的香草", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 100～160 秒", "combat": false, "respawnSeconds": [100,160], "source": "monsters.md:211-220",
+      "relations": ["008"], "timeHints": ["白天"], "aclRef": "creature:f032_species_014@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"飛行","roamRadiusM":6,"clearance":"花坡低空至空莖","layer":"surface","encounter":null,"fallback":"半圓葉缺","slots":null}
+    },
+    {
+      "id": "015", "name": "披草穴熊", "category": "菁英", "band": "雲上", "habitat": "南鞍西稜外側的土坡", "batch": 3, "rig": "重獸骨架", "appearance": "肩高約1.7公尺，背毛粗曲，走動時掛著成片草皮", "dimension": "肩高", "sizeM": 1.7,
+      "behavior": "入夜扒開草皮找食，抬起前掌時泥土從趾縫落下", "ecology": "掘開赤頰穴鼬的糧窖，吃掉秋天囤積的球根", "cue": "兩掌同時落土就往側面走，等牠拔出前掌再接近", "use": "粗毛可織成門前刮泥墊", "reward": "Lv.51～53 · 5,100 EXP · 112 珂爾 · 捲鉤熊毛 35% · 重現 11～16 分鐘", "combat": true,
+      "respawnSeconds": [660,960], "source": "monsters.md:222-231", "level": [51,53], "exp": 5100, "col": 112, "item": "捲鉤熊毛", "chancePct": 35, "relations": ["012"], "timeHints": ["夜晚"],
+      "aclRef": "creature:f032_species_015@0.1.0", "aclStatus": "design", "spawnMode": "elite", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":18,"clearance":"土坡前掌落點兩側可退","layer":"surface","encounter":"菁英","fallback":"草皮底的爪印","slots":null}
+    },
+    {
+      "id": "016", "name": "窗翅長喙蛾", "category": "稀有生物", "band": "雲上", "habitat": "南鞍觀景台下方的岩花叢", "batch": 3, "rig": "蛾蝶骨架", "appearance": "翼展約17公分，四翅各有一扇透光的橢圓薄膜", "dimension": "翼展", "sizeM": 0.17,
+      "behavior": "無風的黃昏懸在花前，長喙伸進花管，足尖始終懸空", "ecology": "接替縫葉蜂訪花，能探到蜂舌夠不到的深層花蜜", "cue": "從觀景台迎著餘光看，四個亮斑懸停時可見長喙展開", "use": "隔著透明翅窗觀察雲海上的晚霞", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 25～40 分鐘", "combat": false,
+      "respawnSeconds": [1500,2400], "source": "monsters.md:233-242", "relations": ["014"], "timeHints": ["傍晚"], "aclRef": "creature:f032_species_016@0.1.0", "aclStatus": "design", "spawnMode": "observe",
+      "timerStart": "離開視野且活動結束", "conditionClock": false, "areaCap": null, "proposal": {"medium":"飛行","roamRadiusM":5,"clearance":"岩花前留懸停淨空","layer":"surface","encounter":null,"fallback":"花管旁的粉痕","slots":null}
+    },
+    {
+      "id": "017", "name": "覆舟角牛", "category": "區域首領", "band": "雲上", "habitat": "南鞍遠離步道的碗形草窪", "batch": 3, "rig": "重獸骨架", "appearance": "肩高約2.6公尺，兩角向內合攏，側看像翻覆的船底", "dimension": "肩高", "sizeM": 2.6,
+      "behavior": "日暮沿窪底磨角，受挑戰後沿磨出的環溝奔跑，再切向圓心", "ecology": "角背磨出的鹽泥乾後，坡角羊會沿環溝舔食", "cue": "角尖朝外時留在圈內，轉向圓心時跨溝到外圈，沿窪緣可直接繞過", "use": "角片可磨成嵌花髮梳，挑戰全憑自願", "reward": "Lv.53～55 · 10,800 EXP · 230 珂爾 · 舟角薄片 40% · 重現 35～45 分鐘",
+      "combat": true, "respawnSeconds": [2100,2700], "source": "monsters.md:244-253", "level": [53,55], "exp": 10800, "col": 230, "item": "舟角薄片", "chancePct": 40, "relations": ["008"], "timeHints": ["傍晚"],
+      "aclRef": "creature:f032_species_017@0.1.0", "aclStatus": "design", "spawnMode": "regional", "timerStart": "離場結算", "conditionClock": false, "areaCap": 1,
+      "proposal": {"medium":"地表","roamRadiusM":35,"clearance":"碗窪環道及切心路徑，外緣繞道","layer":"surface","encounter":"首領","fallback":"窪地的磨角環溝","slots":[1]}
+    },
+    {
+      "id": "018", "name": "梨頰雀", "category": "野生動物", "band": "群峰", "habitat": "市集梨攤與住宅橋果架", "batch": 1, "rig": "鳥翼骨架", "appearance": "體長約 14 cm，灰喙兩側各有一塊梨黃圓斑", "dimension": "體長", "sizeM": 0.14, "behavior": "清晨在梨堆旁跳，專挑果皮裂開的地方啄",
+      "ecology": "守在藏籽鼯常停的枝下，撿牠剝落的果肉", "cue": "看牠叼著梨絲飛過哪道拱門，就能找到住宅橋的果架", "use": "從市集認路去住宅橋", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 45～90 秒", "combat": false, "respawnSeconds": [45,90], "source": "monsters.md:257-266",
+      "relations": ["019"], "timeHints": ["清晨"], "aclRef": "creature:f032_species_018@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"飛行","roamRadiusM":8,"clearance":"梨攤至果架分段起落，不占攤前","layer":"surface","encounter":null,"fallback":"果架下的梨絲","slots":null}
+    },
+    {
+      "id": "019", "name": "藏籽鼯", "category": "野生動物", "band": "群峰", "habitat": "住宅橋巨木、主城站簷下與野梨林", "batch": 1, "rig": "小獸骨架", "appearance": "身長約 24 cm，栗色飛膜鑲著一道奶白細邊", "dimension": "身長", "sizeM": 0.24,
+      "behavior": "傍晚把梨籽塞滿兩頰，滑到車站的老樹洞藏好", "ecology": "梨頰雀啄果時，牠從果背抽走露出的籽", "cue": "白邊展開時往牠落腳的老樹下看，便能認出站口", "use": "在樹冠間辨認主城站", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 75～120 秒", "combat": false, "respawnSeconds": [75,120],
+      "source": "monsters.md:268-277", "relations": ["018"], "timeHints": ["傍晚"], "aclRef": "creature:f032_species_019@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false,
+      "areaCap": null, "proposal": {"medium":"滑翔","roamRadiusM":18,"clearance":"樹冠落差和老樹洞，避開站口","layer":"surface","encounter":null,"fallback":"樹洞散落梨籽","slots":null}
+    },
+    {
+      "id": "020", "name": "拱耳蝠", "category": "野生動物", "band": "群峰", "habitat": "觀景環廊的石拱內緣", "batch": 2, "rig": "蝠翼骨架", "appearance": "翼展約 32 cm，雙耳在額前彎成一拱，翼尖有半透明的薄斑", "dimension": "翼展", "sizeM": 0.32,
+      "behavior": "薄暮沿拱頂捕蟲，起風便貼著背風面折返", "ecology": "叼走被瀑霧吹進環廊的旗尾豆娘", "cue": "找牠連續折返的那排石拱，能避開迎面吹來的水霧", "use": "挑選背風的觀瀑座位", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 90～150 秒", "combat": false, "respawnSeconds": [90,150],
+      "source": "monsters.md:279-288", "relations": ["030"], "timeHints": ["傍晚"], "aclRef": "creature:f032_species_020@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false,
+      "areaCap": null, "proposal": {"medium":"飛行","roamRadiusM":12,"clearance":"沿拱背風折返，避行人淨高","layer":"surface","encounter":null,"fallback":"拱簷下的棲痕","slots":null}
+    },
+    {
+      "id": "021", "name": "簷脊蝸", "category": "野生動物", "band": "群峰", "habitat": "市集外廊的瓦溝與石槽", "batch": 2, "rig": "軟體骨架", "appearance": "殼長約 6 cm，褐殼頂有一道突起，兩面斜如屋瓦", "dimension": "殼長", "sizeM": 0.06,
+      "behavior": "雨停後沿瓦溝往上爬，在濕苔間刮出一道細痕", "ecology": "沿著旗尾豆娘羽化留下的空殼刮食綠藻", "cue": "順著新亮的爬痕找瓦口，能看見滴水在殼背分成兩股", "use": "雨後近看蝸殼導水", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 120～210 秒", "combat": false, "respawnSeconds": [120,210],
+      "source": "monsters.md:290-299", "relations": ["030"], "timeHints": [], "aclRef": "creature:f032_species_021@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false,
+      "areaCap": null, "proposal": {"medium":"附著","roamRadiusM":1,"clearance":"瓦溝及連續濕苔","layer":"surface","encounter":null,"fallback":"瓦溝的苔面細線","slots":null}
+    },
+    {
+      "id": "022", "name": "繩尾蜥", "category": "溫和獵物", "band": "群峰", "habitat": "曬索坪", "batch": 1, "rig": "蜥形骨架", "appearance": "全長約 1.1 m，尾占三分之二，粗鱗交錯如麻繩", "dimension": "全長", "sizeM": 1.1, "behavior": "晴天趴在暖木上曬背，受驚便用尾巴吊到板下",
+      "ecology": "在橋頭等旗尾豆娘停上濕繩，一探頭就把牠叼走", "cue": "留意木板下的尾尖，沿牠纏住的橫梁找藏身處", "use": "和柔皮一起製作旅行護具", "reward": "Lv.47～49 · 1,100 EXP · 24 珂爾 · 耐磨鱗 30% · 重現 60～90 秒", "combat": true, "respawnSeconds": [60,90],
+      "source": "monsters.md:301-310", "level": [47,49], "exp": 1100, "col": 24, "item": "耐磨鱗", "chancePct": 30, "sampleSource": "README.md:58", "relations": ["030"], "timeHints": [],
+      "aclRef": "creature:f032_species_022@0.1.0", "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"懸掛","roamRadiusM":8,"clearance":"暖木至板下橫梁，避開橋頭主通道","layer":"surface","encounter":"普通","fallback":"暖木下的蛻鱗","slots":[4,4,4]}
+    },
+    {
+      "id": "023", "name": "捲耳麂", "category": "溫和獵物", "band": "群峰", "habitat": "曬索坪外側的野梨樹坡", "batch": 2, "rig": "四足草食骨架", "appearance": "肩高約 78 cm，耳尖內捲，喉下長著一撮赤毛", "dimension": "肩高", "sizeM": 0.78,
+      "behavior": "天亮後吃落梨，受驚先跺腳，再沿等高線跑", "ecology": "跟在藏籽鼯身後，吃牠咬斷果梗時掉下的梨", "cue": "兩耳朝你攤平時停步，讓牠先過，便不會驚動整片樹坡", "use": "填製護耳和冬帽", "reward": "Lv.46～48 · 900 EXP · 20 珂爾 · 赤喉絨 35% · 重現 50～85 秒", "combat": true,
+      "respawnSeconds": [50,85], "source": "monsters.md:312-321", "level": [46,48], "exp": 900, "col": 20, "item": "赤喉絨", "chancePct": 35, "relations": ["019"], "timeHints": ["清晨"], "aclRef": "creature:f032_species_023@0.1.0",
+      "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":16,"clearance":"樹坡等高逃線","layer":"surface","encounter":"小型","fallback":"林間落梨的咬痕","slots":[4,4,4]}
+    },
+    {
+      "id": "024", "name": "轍背獾", "category": "主動型", "band": "群峰", "habitat": "舊運材橋兩端的廢木垛", "batch": 1, "rig": "四足獵獸骨架", "appearance": "身長約 1.3 m，寬背上有兩道平行的灰白凹紋", "dimension": "身長", "sizeM": 1.3,
+      "behavior": "日夜沿舊車轍往返，見人便壓肩直衝，過橋墩才回頭", "ecology": "把繩尾蜥從暖木上趕走，翻找底下的蜥卵", "cue": "看牠壓低肩膀就退進橋墩旁的讓車位，等牠衝過再走", "use": "縫製背籃的耐磨底襯", "reward": "Lv.48～50 · 1,450 EXP · 30 珂爾 · 獾背革 30% · 重現 75～115 秒", "combat": true,
+      "respawnSeconds": [75,115], "source": "monsters.md:323-332", "level": [48,50], "exp": 1450, "col": 30, "item": "獾背革", "chancePct": 30, "relations": ["022"], "timeHints": ["全天"],
+      "aclRef": "creature:f032_species_024@0.1.0", "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":20,"clearance":"廢木垛直衝帶，橋墩側保留讓車位","layer":"surface","encounter":"普通","fallback":"轍邊翻起的泥塊","slots":[4,4,4]}
+    },
+    {
+      "id": "025", "name": "收傘蛛", "category": "主動型", "band": "群峰", "habitat": "舊運材橋外側的斜撐間", "batch": 2, "rig": "蜘蛛骨架", "appearance": "足展約 1.4 m，灰腹有八道放射紋，長足末端泛褐", "dimension": "足展", "sizeM": 1.4,
+      "behavior": "霧裡把前足攤在網上，感到震動就收足垂撲", "ecology": "用撐木間的斜網攔截成群的旗尾豆娘", "cue": "看網上露珠朝中央滑動就離開網影，牠會吊在原處收絲", "use": "編成貨籃口的束網", "reward": "Lv.49～51 · 1,750 EXP · 36 珂爾 · 彈絲 25% · 重現 90～135 秒", "combat": true,
+      "respawnSeconds": [90,135], "source": "monsters.md:334-343", "level": [49,51], "exp": 1750, "col": 36, "item": "彈絲", "chancePct": 25, "relations": ["030"], "timeHints": [], "aclRef": "creature:f032_species_025@0.1.0",
+      "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"懸掛","roamRadiusM":5,"clearance":"斜撐外緣網影，垂撲下有落點","layer":"surface","encounter":"普通","fallback":"撐木間的空斜網","slots":[4,4,4]}
+    },
+    {
+      "id": "026", "name": "翻帆蛇", "category": "主動型", "band": "群峰", "habitat": "曬索坪外緣向陽的橫枝", "batch": 3, "rig": "蛇形骨架", "appearance": "全長約 2.2 m，側腹收著兩摺黃褐色寬鱗", "dimension": "全長", "sizeM": 2.2, "behavior": "晴午懸在枝下，展平肋骨向經過的身影滑撲",
+      "ecology": "尾巴纏住樹枝，探入木縫找繩尾蜥", "cue": "黃腹攤寬時繞到樹幹背面，牠滑出後很難改向", "use": "做防潑水的地圖套", "reward": "Lv.50～51 · 1,900 EXP · 40 珂爾 · 帆紋蛇皮 25% · 重現 105～155 秒", "combat": true, "respawnSeconds": [105,155],
+      "source": "monsters.md:345-354", "level": [50,51], "exp": 1900, "col": 40, "item": "帆紋蛇皮", "chancePct": 25, "relations": ["022"], "timeHints": ["白天"], "aclRef": "creature:f032_species_026@0.1.0", "aclStatus": "design",
+      "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"滑翔","roamRadiusM":14,"clearance":"橫枝至地面滑撲，樹幹可遮蔽","layer":"surface","encounter":"普通","fallback":"枝下的舊蛇蛻","slots":[4,4,4]}
+    },
+    {
+      "id": "027", "name": "棋斑豺", "category": "群居型", "band": "群峰", "habitat": "舊運材橋外的卸木坡", "batch": 1, "rig": "四足獵獸骨架", "appearance": "肩高約 72 cm，黑褐方斑沿腰側排開，尾尖白亮", "dimension": "肩高", "sizeM": 0.72,
+      "behavior": "黃昏兩三隻沿木垛分頭包抄，以高舉的尾尖互相定位", "ecology": "尾隨轍背獾，搶叼被牠從木縫裡驚出的繩尾蜥", "cue": "兩排白尾分開時退到木垛短邊，讓豺群從同一面接近", "use": "拼縫棋盤桌墊", "reward": "Lv.49～50 · 1,550 EXP · 33 珂爾 · 棋斑皮 25% · 重現 85～125 秒", "combat": true,
+      "respawnSeconds": [85,125], "source": "monsters.md:356-365", "level": [49,50], "exp": 1550, "col": 33, "item": "棋斑皮", "chancePct": 25, "relations": ["022","024"], "timeHints": ["傍晚"],
+      "aclRef": "creature:f032_species_027@0.1.0", "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":22,"clearance":"木垛兩翼連通，短邊可撤","layer":"surface","encounter":"群體","fallback":"木垛兩側的足印","slots":[4,4,4]}
+    },
+    {
+      "id": "028", "name": "偏牙山豬", "category": "菁英", "band": "群峰", "habitat": "曬索坪下方的野梨林空地", "batch": 3, "rig": "重獸骨架", "appearance": "肩高約 1.6 m，一側長牙向外彎，另一側磨得平短", "dimension": "肩高", "sizeM": 1.6,
+      "behavior": "雨後愛在泥地翻根，用長牙掀起一片帶根的草皮", "ecology": "擠走樹下的捲耳麂，獨占熟透的落梨", "cue": "先看哪邊的牙沾滿新泥，牠向那側掀土時可從短牙側繞過", "use": "雕成梨形的店門把手", "reward": "Lv.51～53 · 4,900 EXP · 105 珂爾 · 彎牙 35% · 重現 11～16 分鐘", "combat": true,
+      "respawnSeconds": [660,960], "source": "monsters.md:367-376", "level": [51,53], "exp": 4900, "col": 105, "item": "彎牙", "chancePct": 35, "relations": ["023"], "timeHints": [], "aclRef": "creature:f032_species_028@0.1.0",
+      "aclStatus": "design", "spawnMode": "elite", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":18,"clearance":"野梨林翻土空地，兩側有退距","layer":"surface","encounter":"菁英","fallback":"樹根旁的翻泥槽","slots":null}
+    },
+    {
+      "id": "029", "name": "虹喉岩鴿", "category": "稀有生物", "band": "群峰", "habitat": "觀景環廊朝天瀑的石欄", "batch": 3, "rig": "鳥翼骨架", "appearance": "體長約 38 cm，青灰羽，喉下疊著三圈有金屬光澤的短羽", "dimension": "體長", "sizeM": 0.38,
+      "behavior": "雨後初晴落在欄上，喝一口水便仰頭一次", "ecology": "沿簷脊蝸刮開的苔道啄取濕潤的細砂", "cue": "背向日光往旁挪幾步，等牠仰首，綠色頸羽會在瀑虹前轉成紫紅", "use": "找出頸羽與瀑虹同框的觀景角度", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 15～25 分鐘", "combat": false, "respawnSeconds": [900,1500],
+      "source": "monsters.md:378-387", "relations": ["021"], "timeHints": [], "aclRef": "creature:f032_species_029@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false,
+      "areaCap": null, "proposal": {"medium":"飛行","roamRadiusM":12,"clearance":"石欄停棲和起飛淨空","layer":"surface","encounter":null,"fallback":"石欄上的落羽","slots":null}
+    },
+    {
+      "id": "030", "name": "旗尾豆娘", "category": "環境限定", "band": "群峰", "habitat": "天瀑東壁的水窪與近瀑繩架", "batch": 1, "rig": "六足骨架", "appearance": "體長約 5 cm，細長的青腹末端有一小片赭紅斑", "dimension": "體長", "sizeM": 0.05,
+      "behavior": "午後在水窪上起舞，西南風強時整群隨細霧往上飄", "ecology": "遭繩尾蜥追食時離開繩架，落回潮濕的石面", "cue": "看見一串紅尾升過石欄，就能在東壁望見倒捲的霧", "use": "預判逆流霧瀑出現的時刻", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 30～60 秒", "combat": false, "respawnSeconds": [30,60],
+      "source": "monsters.md:389-398", "relations": ["022"], "timeHints": ["白天"], "aclRef": "creature:f032_species_030@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": true,
+      "areaCap": null, "proposal": {"medium":"飛行","roamRadiusM":8,"clearance":"濕繩至水窪，沿瀑壁升降","layer":"surface","encounter":null,"fallback":"濕繩旁的空殼","slots":null}
+    },
+    {
+      "id": "031", "name": "銀鱒", "category": "野生動物", "band": "深林", "habitat": "螢溪回水灣的急緩流交界", "batch": 1, "rig": "魚形骨架", "appearance": "體長約 42 cm，側線像一條敲出細紋的銀帶，尾鰭透紅", "dimension": "體長", "sizeM": 0.42,
+      "behavior": "入夜逆流定在石後，側身啄食水面的落蟲", "ecology": "螢蟲墜水時，牠會從暗處翻上來吞食", "cue": "找連續兩次閃銀光的水紋，在上游一點下餌讓水帶過去", "use": "釣獲後可賣給廚師或做長桌烤銀鱒", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 90～150 秒", "combat": false, "respawnSeconds": [90,150],
+      "source": "monsters.md:402-411", "relations": ["044"], "timeHints": ["夜晚"], "aclRef": "creature:f032_species_031@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false,
+      "areaCap": null, "proposal": {"medium":"水下","roamRadiusM":10,"clearance":"石後緩流接開放水面","layer":"surface","encounter":null,"fallback":"水邊石縫的魚鱗","slots":null}
+    },
+    {
+      "id": "032", "name": "雙眉鸕鶿", "category": "野生動物", "band": "深林", "habitat": "回水灣外側的平石灘", "batch": 2, "rig": "鳥翼骨架", "appearance": "體長約 82 cm，眼上兩道長白羽，曲喙末端赭黃", "dimension": "體長", "sizeM": 0.82,
+      "behavior": "傍晚成對潛水，吃飽就並排站在扁石上晾翅", "ecology": "從下游潛近，把銀鱒趕進同伴守候的淺灘", "cue": "看到兩串氣泡朝岸邊合攏，便移到上游釣尚未散開的魚", "use": "觀察合作捕魚，另選釣位", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 180～270 秒", "combat": false, "respawnSeconds": [180,270],
+      "source": "monsters.md:413-422", "relations": ["031"], "timeHints": ["傍晚"], "aclRef": "creature:f032_species_032@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false,
+      "areaCap": null, "proposal": {"medium":"水陸","roamRadiusM":18,"clearance":"平石灘與可下潛深水連通","layer":"surface","encounter":null,"fallback":"扁石上的雙排蹼印","slots":null}
+    },
+    {
+      "id": "033", "name": "枯葉鰍", "category": "野生動物", "band": "深林", "habitat": "螢溪淺灘的褐葉堆", "batch": 2, "rig": "魚形骨架", "appearance": "體長約 16 cm，扁頭帶短鬚，背紋如一根分岔的葉脈", "dimension": "體長", "sizeM": 0.16,
+      "behavior": "白天把身子埋入落葉，只留兩根鬚在水外探動", "ecology": "銀鱒游近時貼底不動，等魚影過去才拱出葉堆", "cue": "留意逆著水流翹起的葉尖，在它旁邊輕放沉餌", "use": "可釣來煮香草魚湯", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 60～105 秒", "combat": false, "respawnSeconds": [60,105],
+      "source": "monsters.md:424-433", "relations": ["031"], "timeHints": ["白天"], "aclRef": "creature:f032_species_033@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false,
+      "areaCap": null, "proposal": {"medium":"水下","roamRadiusM":3,"clearance":"淺灘底部積葉","layer":"surface","encounter":null,"fallback":"落葉底的淺溝","slots":null}
+    },
+    {
+      "id": "034", "name": "琥珀蜂", "category": "野生動物", "band": "深林", "habitat": "西根道採脂林隙的老樹裂口", "batch": 1, "rig": "六足骨架", "appearance": "體長約 4 cm，後腿各有一撮能裹住樹脂的金毛", "dimension": "體長", "sizeM": 0.04,
+      "behavior": "晴暖時懸在樹皮前，刮下軟樹脂揉成小球帶回巢", "ecology": "灰頸貂成群跑過樹根時，採脂的蜂一齊飛離樹幹", "cue": "找後腿還沒沾上金球的蜂，跟牠到有新鮮樹脂的裂口", "use": "尋找古森琥珀樹脂的採集處", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 45～80 秒", "combat": false, "respawnSeconds": [45,80],
+      "source": "monsters.md:435-444", "relations": ["040"], "timeHints": [], "aclRef": "creature:f032_species_034@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false,
+      "areaCap": null, "proposal": {"medium":"飛行","roamRadiusM":6,"clearance":"樹皮裂口朝林隙留出起飛面","layer":"surface","encounter":null,"fallback":"樹皮上的刮脂痕","slots":null}
+    },
+    {
+      "id": "035", "name": "芽角兔", "category": "溫和獵物", "band": "深林", "habitat": "螢溪", "batch": 1, "rig": "小獸骨架", "appearance": "身長約 48 cm，兩耳間探出一對嫩芽形短角", "dimension": "身長", "sizeM": 0.48, "behavior": "清早啃嫩蕨，雨後改吃樹根旁的蕈，受驚便跳開",
+      "ecology": "灰頸貂逼近時鑽過根拱，常在另一頭突然折回", "cue": "沿剛咬斷的蕨梗找足印，雨後改查蕈帽邊的成對齒痕", "use": "和耐磨鱗一起製作旅行護具", "reward": "Lv.46～48 · 800 EXP · 18 珂爾 · 柔皮 40% · 重現 45～75 秒", "combat": true, "respawnSeconds": [45,75],
+      "source": "monsters.md:446-455", "level": [46,48], "exp": 800, "col": 18, "item": "柔皮", "chancePct": 40, "sampleSource": "README.md:57", "relations": ["040"], "timeHints": ["清晨"],
+      "aclRef": "creature:f032_species_035@0.1.0", "aclStatus": "working", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":12,"clearance":"嫩蕨和根拱可穿行，兩端有折返餘地","layer":"surface","encounter":"小型","fallback":"蕨梗足印或蕈帽雙齒痕","slots":[4,4,4]}
+    },
+    {
+      "id": "036", "name": "掃蕨鹿", "category": "溫和獵物", "band": "深林", "habitat": "螢溪與西根道之間的濕窪", "batch": 2, "rig": "四足草食骨架", "appearance": "肩高約 94 cm，額角寬扁，背上有三列蕨葉形白紋", "dimension": "肩高", "sizeM": 0.94,
+      "behavior": "細雨裡用扁角掃開朽葉找塊根，被逼到臥處才回撞", "ecology": "芽角兔常跟著牠，吃落葉下露出的嫩蕨", "cue": "看泥上扇形掃痕朝哪邊收窄，從寬的一頭繞開牠的臥處", "use": "縫成採脂人用的防濕圍裙", "reward": "Lv.47～49 · 1,200 EXP · 26 珂爾 · 鹿皮 30% · 重現 70～100 秒", "combat": true,
+      "respawnSeconds": [70,100], "source": "monsters.md:457-466", "level": [47,49], "exp": 1200, "col": 26, "item": "鹿皮", "chancePct": 30, "relations": ["035"], "timeHints": [], "aclRef": "creature:f032_species_036@0.1.0",
+      "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":14,"clearance":"濕窪至臥處，保留回撞後路","layer":"surface","encounter":"小型","fallback":"角尖掃開的落葉","slots":[4,4,4]}
+    },
+    {
+      "id": "037", "name": "斷紋雲豹", "category": "主動型", "band": "深林", "habitat": "西根道外側的低枝與倒木", "batch": 1, "rig": "四足獵獸骨架", "appearance": "肩高約 80 cm，黑色背紋斷成數截，圓耳後各有一枚赤斑", "dimension": "肩高", "sizeM": 0.8,
+      "behavior": "晨昏伏在橫枝上，等人走到枝影末端便縱身下撲", "ecology": "蹲守芽角兔常折返的根拱，偶爾撲空撞散落葉", "cue": "看到兩點赤斑一起伏低就踏出枝影，等牠落地轉身再走", "use": "做林間過夜的披毯", "reward": "Lv.49～51 · 1,800 EXP · 38 珂爾 · 斷紋毛皮 25% · 重現 95～140 秒", "combat": true,
+      "respawnSeconds": [95,140], "source": "monsters.md:468-477", "level": [49,51], "exp": 1800, "col": 38, "item": "斷紋毛皮", "chancePct": 25, "relations": ["035"], "timeHints": ["清晨","傍晚"],
+      "aclRef": "creature:f032_species_037@0.1.0", "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"樹棲","roamRadiusM":12,"clearance":"橫枝下有可走落葉地，枝影外能閃","layer":"surface","encounter":"小型","fallback":"根拱旁的散葉","slots":[4,4,4]}
+    },
+    {
+      "id": "038", "name": "鼓腹蟒", "category": "主動型", "band": "深林", "habitat": "東水車階梯外的盤根窪地", "batch": 2, "rig": "蛇形骨架", "appearance": "全長約 3.8 m，腹鱗寬大，鼓起時露出淡褐橫帶", "dimension": "全長", "sizeM": 3.8,
+      "behavior": "雨夜伏在積水邊，鼓腹撐緊兩根樹根，再向前彈出", "ecology": "沿掃蕨鹿翻過的濕土找跟來覓食的芽角兔", "cue": "樹根間露出橫帶時，改走階梯內側，避開牠的正前方", "use": "拼成雨披肩上的疊片", "reward": "Lv.49～51 · 1,850 EXP · 39 珂爾 · 寬腹鱗 30% · 重現 105～150 秒", "combat": true,
+      "respawnSeconds": [105,150], "source": "monsters.md:479-488", "level": [49,51], "exp": 1850, "col": 39, "item": "寬腹鱗", "chancePct": 30, "relations": ["035","036"], "timeHints": ["夜晚"],
+      "aclRef": "creature:f032_species_038@0.1.0", "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":10,"clearance":"兩根間保留直線彈出和側移空間","layer":"surface","encounter":"普通","fallback":"積水旁的蛇蛻","slots":[4,4,4]}
+    },
+    {
+      "id": "039", "name": "梳鉗螯蝦", "category": "主動型", "band": "深林", "habitat": "回水灣通往乾碼頭的淺水支汊", "batch": 3, "rig": "蟹形骨架", "appearance": "身長約 1.2 m，兩螯內側長滿彎曲的梳齒", "dimension": "身長", "sizeM": 1.2,
+      "behavior": "退水時倒推砂礫築穴，見動靜就橫移夾擊", "ecology": "梳開積葉，抓藏在底下的枯葉鰍", "cue": "兩螯張開時先退回乾地，牠合鉗後會倒游回穴", "use": "磨製整理捲毛的梳片", "reward": "Lv.50～52 · 2,050 EXP · 43 珂爾 · 梳齒蝦殼 30% · 重現 110～165 秒", "combat": true,
+      "respawnSeconds": [110,165], "source": "monsters.md:490-499", "level": [50,52], "exp": 2050, "col": 43, "item": "梳齒蝦殼", "chancePct": 30, "relations": ["033"], "timeHints": [], "aclRef": "creature:f032_species_039@0.1.0",
+      "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"水陸","roamRadiusM":9,"clearance":"支汊砂礫灘橫向展螯","layer":"surface","encounter":"普通","fallback":"岸邊的砂穴","slots":[4,4,4]}
+    },
+    {
+      "id": "040", "name": "灰頸貂", "category": "群居型", "band": "深林", "habitat": "西根道", "batch": 1, "rig": "四足獵獸骨架", "appearance": "身長約 68 cm，灰頸毛連成一圈，長尾末端漆黑", "dimension": "身長", "sizeM": 0.68, "behavior": "晨昏沿樹根分頭追逐，從採脂林隙兩側合圍",
+      "ecology": "成群圍捕芽角兔，卻常被下到林線的岩鬃地龍搶走獵物", "cue": "貂群一起棄獵物上樹時，繞開前方岩坡再去採脂", "use": "和捲毛合做長椅軟墊", "reward": "Lv.49～50 · 1,600 EXP · 32 珂爾 · 貂絨 25% · 重現 90～120 秒", "combat": true, "respawnSeconds": [90,120],
+      "source": "monsters.md:501-510", "level": [49,50], "exp": 1600, "col": 32, "item": "貂絨", "chancePct": 25, "sampleSource": "README.md:59", "relations": ["001","035"], "timeHints": ["清晨","傍晚"],
+      "aclRef": "creature:f032_species_040@0.1.0", "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":24,"clearance":"採脂林隙兩側可合圍，東側有避戰線","layer":"surface","encounter":"群體","fallback":"樹根兩側交錯足印","slots":[4,4,4]}
+    },
+    {
+      "id": "041", "name": "苔盔蟻", "category": "群居型", "band": "深林", "habitat": "西根道旁長滿青苔的腐木", "batch": 2, "rig": "六足骨架", "appearance": "體長約 52 cm，額甲凹槽塞滿濕苔，節足赭紅", "dimension": "體長", "sizeM": 0.52,
+      "behavior": "午後排成兩列搬運菌絲，頭一隻敲地便分列護巢", "ecology": "琥珀蜂掉落的樹脂球會被工蟻搬回去補巢縫", "cue": "前排舉頭露出紅足就離開搬運線，從隊尾繞過", "use": "裁作採集籃的護角", "reward": "Lv.48～50 · 1,450 EXP · 31 珂爾 · 苔盔甲片 30% · 重現 75～120 秒", "combat": true,
+      "respawnSeconds": [75,120], "source": "monsters.md:512-521", "level": [48,50], "exp": 1450, "col": 31, "item": "苔盔甲片", "chancePct": 30, "relations": ["034"], "timeHints": ["白天"],
+      "aclRef": "creature:f032_species_041@0.1.0", "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":8,"clearance":"腐木旁留雙列通道","layer":"surface","encounter":"群體","fallback":"樹脂封住的巢縫","slots":[4,4,4]}
+    },
+    {
+      "id": "042", "name": "簾鬚大鯢", "category": "菁英", "band": "深林", "habitat": "螢溪上游瀑腳旁的側潭", "batch": 3, "rig": "蜥形骨架", "appearance": "全長約 4.6 m，闊嘴垂著兩排肉鬚，扁尾布滿青斑", "dimension": "全長", "sizeM": 4.6,
+      "behavior": "暮色裡把鬚攤在水面，遇到波動便吸水前撲", "ecology": "把銀鱒趕到潭角，張開闊嘴連水帶魚一起吸入", "cue": "肉鬚一齊朝嘴心收攏時離開潭角，等牠吐水再靠近", "use": "製作涉水靴的防水靴面", "reward": "Lv.52～54 · 5,900 EXP · 128 珂爾 · 青斑厚皮 35% · 重現 12～17 分鐘", "combat": true,
+      "respawnSeconds": [720,1020], "source": "monsters.md:523-532", "level": [52,54], "exp": 5900, "col": 128, "item": "青斑厚皮", "chancePct": 35, "relations": ["031"], "timeHints": ["傍晚"],
+      "aclRef": "creature:f032_species_042@0.1.0", "aclStatus": "design", "spawnMode": "elite", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"水陸","roamRadiusM":18,"clearance":"側潭角落與前撲水面，避開主渡點","layer":"surface","encounter":"菁英","fallback":"潭角扇形滑痕","slots":null}
+    },
+    {
+      "id": "043", "name": "借燈鷺", "category": "稀有生物", "band": "深林", "habitat": "回水灣背光的倒木尖端", "batch": 3, "rig": "鳥翼骨架", "appearance": "站高約 1.3 m，墨色長翅，兩根白冠羽垂到胸前", "dimension": "站高", "sizeM": 1.3,
+      "behavior": "無風夜裡把翅膀合成一頂篷，低頭凝視篷下的水面", "ecology": "等銀鱒擺尾攪亮水藻，循著亮痕落喙", "cue": "從倒木側邊看，水裡的藻光會在牠合翅時照亮白冠羽", "use": "觀賞藻光映羽與夜間捕魚", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 20～30 分鐘", "combat": false, "respawnSeconds": [1200,1800],
+      "source": "monsters.md:534-543", "relations": ["031"], "timeHints": ["夜晚"], "aclRef": "creature:f032_species_043@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false,
+      "areaCap": null, "proposal": {"medium":"水岸","roamRadiusM":6,"clearance":"倒木尖端留展翅及落喙水面","layer":"surface","encounter":null,"fallback":"岸旁的長趾印","slots":null}
+    },
+    {
+      "id": "044", "name": "螢蟲", "category": "環境限定", "band": "深林", "habitat": "螢溪回水灣兩岸的蕨叢", "batch": 1, "rig": "六足骨架", "appearance": "體長約 2 cm，腹末兩節透出柔和的黃綠光", "dimension": "體長", "sizeM": 0.02,
+      "behavior": "入夜從蕨間零星升起，受驚便熄光，停穩後再亮", "ecology": "銀鱒躍出水面捉蟲時，附近的同伴隨即散成一圈", "cue": "在岸邊停步，等光點重新浮起，分辨移動的蟲光與根邊的蕈光", "use": "從岸邊或住宅橋觀賞生命之夜", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 25～55 秒", "combat": false, "respawnSeconds": [25,55],
+      "source": "monsters.md:545-554", "relations": ["031"], "timeHints": ["夜晚"], "aclRef": "creature:f032_species_044@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": true,
+      "areaCap": null, "proposal": {"medium":"飛行","roamRadiusM":5,"clearance":"蕨叢上方留成環散開空間","layer":"surface","encounter":null,"fallback":"蕨根的空蛹殼","slots":null}
+    },
+    {
+      "id": "045", "name": "斷木巨狸", "category": "區域首領", "band": "深林", "habitat": "回水灣外側遠離步道的支流灘地", "batch": 3, "rig": "重獸骨架", "appearance": "身長約 5.4 m，扁尾寬過肩背，門齒染著橘紅樹汁", "dimension": "身長", "sizeM": 5.4,
+      "behavior": "清晨拖回整段倒木補巢，轉身時木梢掃過半片灘地", "ecology": "築巢留下的枝縫成了枯葉鰍的藏身處，引來雙眉鸕鶿探頭啄食", "cue": "見木梢拖出弧線就往外退，趁牠鬆口重咬時靠近，也可沿主岸繞過", "use": "雕成河狸造型的旅店門牌", "reward": "Lv.54～56 · 11,200 EXP · 235 珂爾 · 巨狸門齒 40% · 重現 35～48 分鐘",
+      "combat": true, "respawnSeconds": [2100,2880], "source": "monsters.md:556-565", "level": [54,56], "exp": 11200, "col": 235, "item": "巨狸門齒", "chancePct": 40, "relations": ["032","033"], "timeHints": ["清晨"],
+      "aclRef": "creature:f032_species_045@0.1.0", "aclStatus": "design", "spawnMode": "regional", "timerStart": "離場結算", "conditionClock": false, "areaCap": 1,
+      "proposal": {"medium":"水陸","roamRadiusM":36,"clearance":"支流灘容倒木轉身，步道在掃擊外","layer":"surface","encounter":"首領","fallback":"岸邊的築巢枝條","slots":[1]}
+    },
+    {
+      "id": "046", "name": "盲魚", "category": "野生動物", "band": "地底", "habitat": "沉階湖入水口", "batch": 1, "rig": "魚形骨架", "appearance": "體長約 14 cm，乳白無眼，下頷垂四根細鬚", "dimension": "體長", "sizeM": 0.14, "behavior": "晝夜逆流懸游，啄食漂落的藻屑",
+      "ecology": "跟在石耳蟹下游，接食牠翻石揚起的碎藻", "cue": "看見白鬚齊朝上游，從魚群前方放餌順流漂下", "use": "可垂釣，熬魚湯", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 60～100 秒", "combat": false, "respawnSeconds": [60,100], "source": "monsters.md:569-578",
+      "relations": ["049"], "timeHints": ["全天"], "aclRef": "creature:f032_species_046@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"水下","roamRadiusM":7,"clearance":"入水口連續水流","layer":"cave","encounter":null,"fallback":"水底石面的啄痕","slots":null}
+    },
+    {
+      "id": "047", "name": "船腹螺", "category": "野生動物", "band": "地底", "habitat": "沉階湖舊埠石階", "batch": 1, "rig": "軟體骨架", "appearance": "殼長約 9 cm，栗色船底形，殼脊嵌一線白砂", "dimension": "殼長", "sizeM": 0.09, "behavior": "入夜貼著石階邊緣刮藻，留下窄窄一道淺痕",
+      "ecology": "盲魚沿刮痕撿食剝落的藻片", "cue": "從側面看水下平行的淺痕，可數出沒入湖裡的階數", "use": "描出舊埠水下輪廓", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 120～210 秒", "combat": false, "respawnSeconds": [120,210], "source": "monsters.md:580-589", "relations": ["046"],
+      "timeHints": ["夜晚"], "aclRef": "creature:f032_species_047@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"附著","roamRadiusM":1,"clearance":"石階水線濕面","layer":"cave","encounter":null,"fallback":"石階的刮藻細線","slots":null}
+    },
+    {
+      "id": "048", "name": "棉掌蝠", "category": "野生動物", "band": "地底", "habitat": "乾碼頭下方的樑縫", "batch": 2, "rig": "蝠翼骨架", "appearance": "翼展約 38 cm，拇指根各長一撮米色絨毛", "dimension": "翼展", "sizeM": 0.38, "behavior": "黃昏離樑覓食，天亮前貼著岩棚便道飛回",
+      "ecology": "雙囊鼴翻鬆蕈床時，牠會掠地捕食驚起的飛蟲", "cue": "清晨跟著低飛的蝠群走，能從岔洞認出回碼頭的路", "use": "辨認岩棚便道的出口", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 150～240 秒", "combat": false, "respawnSeconds": [150,240], "source": "monsters.md:591-600",
+      "relations": ["050"], "timeHints": ["傍晚"], "aclRef": "creature:f032_species_048@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"飛行","roamRadiusM":18,"clearance":"乾碼頭樑縫至岩棚，避開洞頂","layer":"cave","encounter":null,"fallback":"石樑下的舊棲痕","slots":null}
+    },
+    {
+      "id": "049", "name": "石耳蟹", "category": "溫和獵物", "band": "地底", "habitat": "根廳", "batch": 1, "rig": "蟹形骨架", "appearance": "殼寬約 85 cm，兩側各翹起一片灰岩色耳殼", "dimension": "殼寬", "sizeM": 0.85, "behavior": "晝夜在暗處摩擦石殼，翻石找食，受擾才揮螯",
+      "ecology": "用小螯從石縫剝下船腹螺，再交給大螯壓碎", "cue": "先聞磨石聲，再看兩股落砂，從大螯對側繞過", "use": "配樹脂製作燈罩", "reward": "Lv.49～51 · 1,800 EXP · 38 珂爾 · 石殼 30% · 重現 90～150 秒", "combat": true, "respawnSeconds": [90,150],
+      "source": "monsters.md:602-611", "level": [49,51], "exp": 1800, "col": 38, "item": "石殼", "chancePct": 30, "sampleSource": "README.md:61", "relations": ["047"], "timeHints": ["全天"],
+      "aclRef": "creature:f032_species_049@0.1.0", "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"水岸","roamRadiusM":8,"clearance":"根廳暗石間留雙螯展開位置","layer":"cave","encounter":"小型","fallback":"摩亮的碎石殼","slots":[4,4,4]}
+    },
+    {
+      "id": "050", "name": "雙囊鼴", "category": "溫和獵物", "band": "地底", "habitat": "根廳通往岩棚的白蕈床", "batch": 2, "rig": "小獸骨架", "appearance": "體長約 62 cm，粉鼻扁平，頰囊垂到前足", "dimension": "體長", "sizeM": 0.62,
+      "behavior": "夜裡分兩頰收存蕈傘和蕈柄，窩口受踩才頂人", "ecology": "叩螺鼠常把空殼塞進牠挖過的淺坑", "cue": "看頰囊便知去向，跟著空頰個體可找到新蕈床", "use": "縫製拓印用的軟墊", "reward": "Lv.46～48 · 900 EXP · 20 珂爾 · 細絨 35% · 重現 55～85 秒", "combat": true, "respawnSeconds": [55,85],
+      "source": "monsters.md:613-622", "level": [46,48], "exp": 900, "col": 20, "item": "細絨", "chancePct": 35, "relations": ["054"], "timeHints": ["夜晚"], "aclRef": "creature:f032_species_050@0.1.0", "aclStatus": "design",
+      "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":7,"clearance":"白蕈床淺坑，洞口避開便道","layer":"cave","encounter":"小型","fallback":"蕈床旁的淺坑","slots":[4,4,4]}
+    },
+    {
+      "id": "051", "name": "褶領螈", "category": "主動型", "band": "地底", "habitat": "地下河石橋下的淺灘", "batch": 1, "rig": "蜥形骨架", "appearance": "身長約 1.6 m，頸側有三摺赤褐色皮褶", "dimension": "身長", "sizeM": 1.6, "behavior": "全天伏在水陸交界，向踏出水紋的獵物猛撲",
+      "ecology": "把盲魚逼到橋墩死角，張口連水吞入", "cue": "皮褶逐摺張開時橫移，牠撲空後會伏地排水", "use": "縫製可收摺水袋", "reward": "Lv.48～50 · 1,500 EXP · 31 珂爾 · 褶皮 30% · 重現 80～120 秒", "combat": true, "respawnSeconds": [80,120], "source": "monsters.md:624-633",
+      "level": [48,50], "exp": 1500, "col": 31, "item": "褶皮", "chancePct": 30, "relations": ["046"], "timeHints": ["全天"], "aclRef": "creature:f032_species_051@0.1.0", "aclStatus": "design", "spawnMode": "ordinary",
+      "timerStart": "離場結算", "conditionClock": false, "areaCap": null, "proposal": {"medium":"水陸","roamRadiusM":12,"clearance":"橋下淺灘，撲擊留在橋面下","layer":"cave","encounter":"普通","fallback":"岸石上的腹部滑痕","slots":[4,4,4]}
+    },
+    {
+      "id": "052", "name": "梳趾壁蛛", "category": "主動型", "band": "地底", "habitat": "舊河床側壁的斜裂隙", "batch": 2, "rig": "蜘蛛骨架", "appearance": "足展約 1.3 m，前足扁長，內緣密排梳齒", "dimension": "足展", "sizeM": 1.3, "behavior": "入夜把絲牽到碎石上，感到拉扯就貼壁衝下",
+      "ecology": "常把感震絲鋪在叩螺鼠搬殼的小徑上", "cue": "看哪幾顆碎石懸在地面上方，從絲線外側通過", "use": "編作採蕈籃的濾網", "reward": "Lv.49～51 · 1,750 EXP · 36 珂爾 · 梳絲 25% · 重現 90～140 秒", "combat": true, "respawnSeconds": [90,140],
+      "source": "monsters.md:635-644", "level": [49,51], "exp": 1750, "col": 36, "item": "梳絲", "chancePct": 25, "relations": ["054"], "timeHints": ["夜晚"], "aclRef": "creature:f032_species_052@0.1.0", "aclStatus": "design",
+      "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"附著","roamRadiusM":8,"clearance":"側壁下衝接碎石，絲線外能走","layer":"cave","encounter":"普通","fallback":"碎石間的舊感震絲","slots":[4,4,4]}
+    },
+    {
+      "id": "053", "name": "井繩蛇", "category": "主動型", "band": "地底", "habitat": "沉階湖舊埠外的垂根", "batch": 3, "rig": "蛇形骨架", "appearance": "身長約 2.4 m，麻褐斜紋，尾端扁得像濕繩", "dimension": "身長", "sizeM": 2.4, "behavior": "雨後用尾纏根，頭朝下探向岸邊行經的獵物",
+      "ecology": "趁叩螺鼠埋頭挑螺時，從上方捲起一隻", "cue": "垂根都在滴水，只有蛇頭逆著水滴往上縮，先退離根下", "use": "包覆防滑的提籃把手", "reward": "Lv.50～52 · 2,000 EXP · 42 珂爾 · 斜紋蛇蛻 20% · 重現 110～160 秒", "combat": true, "respawnSeconds": [110,160],
+      "source": "monsters.md:646-655", "level": [50,52], "exp": 2000, "col": 42, "item": "斜紋蛇蛻", "chancePct": 20, "relations": ["054"], "timeHints": [], "aclRef": "creature:f032_species_053@0.1.0", "aclStatus": "design",
+      "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"懸掛","roamRadiusM":6,"clearance":"垂根下方臨岸淨空，側方可退","layer":"cave","encounter":"普通","fallback":"岸根的蛇蛻","slots":[4,4,4]}
+    },
+    {
+      "id": "054", "name": "叩螺鼠", "category": "群居型", "band": "地底", "habitat": "沉階湖碎石岸", "batch": 1, "rig": "小獸骨架", "appearance": "體長約 44 cm，門齒赭黃，尾尖有一圈白毛", "dimension": "體長", "sizeM": 0.44, "behavior": "黃昏三五隻輪流敲殼，放哨的遇敵就甩尾包抄",
+      "ecology": "把船腹螺搬到同一塊凹石上敲開", "cue": "白尾從兩邊分開時，退出凹石旁的空地，讓鼠群從同側追來", "use": "綁成清理船印凹槽的小刷", "reward": "Lv.47～49 · 1,050 EXP · 23 珂爾 · 白尾毛 35% · 重現 60～90 秒", "combat": true, "respawnSeconds": [60,90],
+      "source": "monsters.md:657-666", "level": [47,49], "exp": 1050, "col": 23, "item": "白尾毛", "chancePct": 35, "relations": ["047"], "timeHints": ["傍晚"], "aclRef": "creature:f032_species_054@0.1.0", "aclStatus": "design",
+      "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"水岸","roamRadiusM":12,"clearance":"凹石兩側可分列，岸邊有退路","layer":"cave","encounter":"群體","fallback":"凹石上的碎螺殼","slots":[4,4,4]}
+    },
+    {
+      "id": "055", "name": "筏足甲", "category": "群居型", "band": "地底", "habitat": "地下河緩流處的濕石灘", "batch": 2, "rig": "六足骨架", "appearance": "體長約 32 cm，六足扁寬，足端有倒鉤", "dimension": "體長", "sizeM": 0.32, "behavior": "雨後數隻鉤足並排漂行，靠岸便散開撲向動靜",
+      "ecology": "結筏時把足藏在內側，免被褶領螈逐隻拖走", "cue": "一排足尖翻出水面就是要拆筏，往上游走可避開登岸處", "use": "做釣網上緣的浮片", "reward": "Lv.48～50 · 1,350 EXP · 29 珂爾 · 浮甲片 30% · 重現 70～110 秒", "combat": true, "respawnSeconds": [70,110],
+      "source": "monsters.md:668-677", "level": [48,50], "exp": 1350, "col": 29, "item": "浮甲片", "chancePct": 30, "relations": ["051"], "timeHints": [], "aclRef": "creature:f032_species_055@0.1.0", "aclStatus": "design",
+      "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"水陸","roamRadiusM":14,"clearance":"緩流登岸面可並排，保留上游避讓","layer":"cave","encounter":"群體","fallback":"岸邊的成列足痕","slots":[4,4,4]}
+    },
+    {
+      "id": "056", "name": "抱砧獺", "category": "菁英", "band": "地底", "habitat": "根廳下游的礫石洲", "batch": 1, "rig": "四足獵獸骨架", "appearance": "身長約 2.2 m，胸前有一袋厚皮，兜著扁圓河石", "dimension": "身長", "sizeM": 2.2, "behavior": "清晨仰漂敲殼，遇敵抱石翻滾上灘",
+      "ecology": "專挑剛換殼的石耳蟹，拖到洲上拆食", "cue": "腹毛翻白時讓開滾行路線，河石脫手後牠會先折回撿石", "use": "縫製礦工背袋的承重底", "reward": "Lv.51～53 · 4,900 EXP · 105 珂爾 · 厚兜皮 40% · 重現 11～15 分鐘", "combat": true, "respawnSeconds": [660,900],
+      "source": "monsters.md:679-688", "level": [51,53], "exp": 4900, "col": 105, "item": "厚兜皮", "chancePct": 40, "relations": ["049"], "timeHints": ["清晨"], "aclRef": "creature:f032_species_056@0.1.0", "aclStatus": "design",
+      "spawnMode": "elite", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"水陸","roamRadiusM":18,"clearance":"礫石洲滾行帶連淺水，石落處能折返","layer":"cave","encounter":"菁英","fallback":"河石上的敲殼痕","slots":null}
+    },
+    {
+      "id": "057", "name": "蓑泥貘", "category": "菁英", "band": "地底", "habitat": "岩棚便道外的滴水窪", "batch": 2, "rig": "重獸骨架", "appearance": "肩高約 1.7 m，背鬃長及膝，末端墜滿泥塊", "dimension": "肩高", "sizeM": 1.7, "behavior": "夜裡拱泥找根，受驚就側身甩出背鬃上的硬泥",
+      "ecology": "沿雙囊鼴的地道拱開蕈床，露出埋在底下的嫩根", "cue": "泥塊互撞、長鬃外張時退開，引牠經過滴水處可沖掉泥塊", "use": "編成背籃的擋雨簾", "reward": "Lv.52～54 · 5,800 EXP · 126 珂爾 · 蓑鬃 40% · 重現 13～17 分鐘", "combat": true, "respawnSeconds": [780,1020],
+      "source": "monsters.md:690-699", "level": [52,54], "exp": 5800, "col": 126, "item": "蓑鬃", "chancePct": 40, "relations": ["050"], "timeHints": ["夜晚"], "aclRef": "creature:f032_species_057@0.1.0", "aclStatus": "design",
+      "spawnMode": "elite", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":16,"clearance":"滴水窪泥地可側甩，避開岩棚便道","layer":"cave","encounter":"菁英","fallback":"滴水處的舊泥團","slots":null}
+    },
+    {
+      "id": "058", "name": "半窗蛾", "category": "稀有生物", "band": "地底", "habitat": "沉階湖水線上的舊灶磚", "batch": 3, "rig": "蛾蝶骨架", "appearance": "翼展約 18 cm，茶色翅面各有半扇透明拱窗", "dimension": "翼展", "sizeM": 0.18,
+      "behavior": "雨停後的清晨伏在磚縫吸鹽，展翅時兩扇窗才合攏", "ecology": "幼蟲吃雙囊鼴搬運時掉在磚縫的乾蕈屑", "cue": "蹲到與磚面齊高，等牠展翅，可透過翅窗看見倒映的石拱", "use": "臨摹成窗飾花樣", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 15～25 分鐘", "combat": false, "respawnSeconds": [900,1500],
+      "source": "monsters.md:701-710", "relations": ["050"], "timeHints": ["清晨"], "aclRef": "creature:f032_species_058@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": false,
+      "areaCap": null, "proposal": {"medium":"附著","roamRadiusM":2,"clearance":"水線灶磚縫與展翼空間","layer":"cave","encounter":null,"fallback":"磚縫的翅粉","slots":null}
+    },
+    {
+      "id": "059", "name": "漏壺貝", "category": "環境限定", "band": "地底", "habitat": "地下河石橋旁的階狀水窪", "batch": 3, "rig": "軟體骨架", "appearance": "殼長約 16 cm，兩瓣深凹，出水管像歪斜的壺嘴", "dimension": "殼長", "sizeM": 0.16,
+      "behavior": "雨後濾食泥水，水流一混濁便依序噴水排砂", "ecology": "石耳蟹在上游翻石時，常引得整排漏壺貝吐砂", "cue": "從最後噴水的那隻往回找，能在濁水中定位翻石處", "use": "循噴水次序追蹤蟹群", "reward": "觀察／生活互動，無擊殺獎勵 · 重現 90～150 秒", "combat": false, "respawnSeconds": [90,150],
+      "source": "monsters.md:712-721", "relations": ["049"], "timeHints": [], "aclRef": "creature:f032_species_059@0.1.0", "aclStatus": "design", "spawnMode": "observe", "timerStart": "離開視野且活動結束", "conditionClock": true,
+      "areaCap": null, "proposal": {"medium":"水面","roamRadiusM":2,"clearance":"階狀水窪間可視，保留吐砂面","layer":"cave","encounter":null,"fallback":"岸邊的排砂紋","slots":null}
+    },
+    {
+      "id": "060", "name": "甕喉鼉", "category": "區域首領", "band": "地底", "habitat": "沉階湖側灣的沉水灶臺", "batch": 3, "rig": "蜥形骨架", "appearance": "身長約 4.8 m，喉囊如陶甕，背甲排成三列磚脊", "dimension": "身長", "sizeM": 4.8,
+      "behavior": "晝夜伏在灶間，先沿灶孔吐氣再撲上淺岸，半血後改從側面繞襲", "ecology": "循抱砧獺的敲石聲潛近，搶走牠剛敲開的蟹", "cue": "看灶孔冒泡的先後，避開最後一串氣泡正前方，也可沿高岸繞行", "use": "製作耐熱的爐邊踏板", "reward": "Lv.54～56 · 11,500 EXP · 242 珂爾 · 磚脊甲 45% · 重現 35～45 分鐘", "combat": true,
+      "respawnSeconds": [2100,2700], "source": "monsters.md:723-732", "level": [54,56], "exp": 11500, "col": 242, "item": "磚脊甲", "chancePct": 45, "relations": ["056"], "timeHints": ["全天"],
+      "aclRef": "creature:f032_species_060@0.1.0", "aclStatus": "design", "spawnMode": "regional", "timerStart": "離場結算", "conditionClock": false, "areaCap": 1,
+      "proposal": {"medium":"水陸","roamRadiusM":32,"clearance":"側灣沉灶和側襲岸帶，高岸可繞","layer":"cave","encounter":"首領","fallback":"灶孔內的爪痕","slots":[1]}
+    },
+    {
+      "id": "061", "name": "巡渠獸", "category": "迷宮專屬", "band": "迷宮", "habitat": "塔內水渠", "batch": 1, "rig": "四足獵獸骨架", "appearance": "肩高約 1.2 m，鼻梁覆厚皮，背毛分成兩道深褐稜線", "dimension": "肩高", "sizeM": 1.2, "behavior": "全天沿乾渠來回巡路，轉彎先貼牆嗅一圈",
+      "ecology": "追逐落地銜泥的泥靴燕，常在牆根留下鼻印", "cue": "沿牆的濕鼻印到哪裡中斷，牠就在哪裡轉身，貼另一側錯身", "use": "補強搬運背帶", "reward": "Lv.50～52 · 2,200 EXP · 46 珂爾 · 厚韌皮 25% · 重現 2～3 分鐘", "combat": true, "respawnSeconds": [120,180],
+      "source": "monsters.md:736-745", "level": [50,52], "exp": 2200, "col": 46, "item": "厚韌皮", "chancePct": 25, "sampleSource": "README.md:62", "relations": ["062"], "timeHints": ["全天"],
+      "aclRef": "creature:f032_species_061@0.1.0", "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":20,"clearance":"乾渠沿牆巡迴，另一側能錯身","layer":"tower","encounter":"普通","fallback":"牆角的濕鼻印","slots":[4,4,4]}
+    },
+    {
+      "id": "062", "name": "泥靴燕", "category": "迷宮專屬", "band": "迷宮", "habitat": "塔頂前庭外沿與水渠拱下", "batch": 1, "rig": "鳥翼骨架", "appearance": "翼展約 95 cm，叉尾長，足羽沾泥如短靴", "dimension": "翼展", "sizeM": 0.95,
+      "behavior": "白天往返水渠與巢穴，護巢時沿同一條斜線低掠", "ecology": "會從巡渠獸蹭過的牆縫叼走粗毛墊巢", "cue": "尾叉合攏時離開巢下的泥點帶，等牠掠過再走", "use": "製作蘸墨繪圖筆", "reward": "Lv.47～49 · 1,150 EXP · 25 珂爾 · 燕尾羽 30% · 重現 60～95 秒", "combat": true,
+      "respawnSeconds": [60,95], "source": "monsters.md:747-756", "level": [47,49], "exp": 1150, "col": 25, "item": "燕尾羽", "chancePct": 30, "relations": ["061"], "timeHints": ["白天"], "aclRef": "creature:f032_species_062@0.1.0",
+      "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"飛行","roamRadiusM":18,"clearance":"水渠拱下斜掠，避開前庭門","layer":"tower","encounter":"小型","fallback":"巢下的泥點帶","slots":[4,4,4]}
+    },
+    {
+      "id": "063", "name": "陶輪甲", "category": "迷宮專屬", "band": "迷宮", "habitat": "下層濾池旁的乾槽", "batch": 2, "rig": "六足骨架", "appearance": "體長約 74 cm，赤陶色弧甲，腹側六足能抱成一輪", "dimension": "體長", "sizeM": 0.74,
+      "behavior": "全天在斜槽刮食乾藻，受驚就收足滾下坡", "ecology": "滾過槽底會壓散泥靴燕留在池旁的泥團", "cue": "最後一對足收進殼時走出槽線，等牠在平地翻身", "use": "拼作屋簷導水瓦", "reward": "Lv.48～50 · 1,400 EXP · 30 珂爾 · 弧甲 30% · 重現 75～115 秒", "combat": true,
+      "respawnSeconds": [75,115], "source": "monsters.md:758-767", "level": [48,50], "exp": 1400, "col": 30, "item": "弧甲", "chancePct": 30, "relations": ["062"], "timeHints": ["全天"], "aclRef": "creature:f032_species_063@0.1.0",
+      "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":12,"clearance":"乾槽連平地翻身點，側邊可離槽","layer":"tower","encounter":"小型","fallback":"斜槽的滾痕","slots":[4,4,4]}
+    },
+    {
+      "id": "064", "name": "偏舵狸", "category": "迷宮專屬", "band": "迷宮", "habitat": "寬水渠彎道內側", "batch": 2, "rig": "四足獵獸骨架", "appearance": "體長約 1.1 m，扁尾一邊覆長毛，另一邊露硬鱗", "dimension": "體長", "sizeM": 1.1, "behavior": "入夜拖尾繞彎，以長毛掃起渠灰後側撲",
+      "ecology": "跟在巡渠獸後面，撿食被牠掀出牆腳的蟲", "cue": "灰塵揚起前看地上的弧形尾痕，從弧線外側切過彎道", "use": "拼接耐磨靴跟", "reward": "Lv.49～51 · 1,800 EXP · 37 珂爾 · 舵尾鱗 25% · 重現 95～145 秒", "combat": true, "respawnSeconds": [95,145],
+      "source": "monsters.md:769-778", "level": [49,51], "exp": 1800, "col": 37, "item": "舵尾鱗", "chancePct": 25, "relations": ["061"], "timeHints": ["夜晚"], "aclRef": "creature:f032_species_064@0.1.0", "aclStatus": "design",
+      "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"地表","roamRadiusM":12,"clearance":"彎內尾掃及側撲，保留外弧","layer":"tower","encounter":"普通","fallback":"彎道弧形尾痕","slots":[4,4,4]}
+    },
+    {
+      "id": "065", "name": "織籃蛛", "category": "迷宮專屬", "band": "迷宮", "habitat": "濾池內圈的溢水孔", "batch": 3, "rig": "蜘蛛骨架", "appearance": "足展約 1.5 m，腹端有六枚象牙色紡錘形絲疣", "dimension": "足展", "sizeM": 1.5, "behavior": "傍晚在孔下結深網，獵物靠近就提網兜起",
+      "ecology": "常修補被陶輪甲滾破的網底，留下層層白結", "cue": "見網底白結一起升高就退開，或直接走外圈檢修梯", "use": "編織兜魚網", "reward": "Lv.49～51 · 1,850 EXP · 39 珂爾 · 籃蛛絲 25% · 重現 100～150 秒", "combat": true, "respawnSeconds": [100,150],
+      "source": "monsters.md:780-789", "level": [49,51], "exp": 1850, "col": 39, "item": "籃蛛絲", "chancePct": 25, "relations": ["063"], "timeHints": ["傍晚"], "aclRef": "creature:f032_species_065@0.1.0", "aclStatus": "design",
+      "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"懸掛","roamRadiusM":5,"clearance":"內圈溢水孔下留網深，避開檢修梯","layer":"tower","encounter":"普通","fallback":"孔下白結殘網","slots":[4,4,4]}
+    },
+    {
+      "id": "066", "name": "鼓掌蛙", "category": "迷宮專屬", "band": "迷宮", "habitat": "上行坡道旁的滲水凹地", "batch": 3, "rig": "蜥形骨架", "appearance": "蹲高約 70 cm，前掌寬圓，橙色趾墊排成半圈", "dimension": "蹲高", "sizeM": 0.7,
+      "behavior": "雨天伏在積水裡，左右前掌輪流拍向近身的動靜", "ecology": "趁泥靴燕低頭銜泥時拍水，把牠驚離覓食地", "cue": "先看哪隻掌露出橙色，向那側外緣退，避開另一掌的落點", "use": "墊在木凳腳下消音", "reward": "Lv.50～52 · 2,050 EXP · 43 珂爾 · 掌墊 25% · 重現 115～170 秒", "combat": true,
+      "respawnSeconds": [115,170], "source": "monsters.md:791-800", "level": [50,52], "exp": 2050, "col": 43, "item": "掌墊", "chancePct": 25, "relations": ["062"], "timeHints": [], "aclRef": "creature:f032_species_066@0.1.0",
+      "aclStatus": "design", "spawnMode": "ordinary", "timerStart": "離場結算", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"水岸","roamRadiusM":8,"clearance":"坡側凹地掌擊外緣可退，避開坡道","layer":"tower","encounter":"小型","fallback":"凹地旁的前掌印","slots":[4,4,4]}
+    },
+    {
+      "id": "067", "name": "聽雨者・苔背", "category": "守層者", "band": "迷宮", "habitat": "中央迷宮塔最上層集水庭", "batch": 1, "rig": "守護者骨架", "appearance": "肩高約 5 m，寬掌有蹼，灰褐長毛間長著鳥巢蕨", "dimension": "肩高", "sizeM": 5,
+      "behavior": "全天守在橋頭，以肩推和拍水試探來人，架體耐久剩四成時下一次拍水改為連拍", "ecology": "曾把掉出巢的泥靴燕雛鳥托回枝上", "cue": "單人可全程打擋水架下緣，雙圈等第二掌，最後收掌後 3 秒內擊中側縫多耗 25% 耐久", "use": "只破架不傷本體，破架即開第 33 層，聽雨鈴可掛在家中",
+      "reward": "Lv.50 · 全場 180,000 EXP · 高地秘銀、古森琥珀樹脂 · 尾刀限定聽雨鈴 · 不另給珂爾 · 不重生", "combat": true, "respawnSeconds": null, "source": "monsters.md:802-811", "level": [50,50], "exp": 180000, "col": 0, "target": "擋水架",
+      "relations": ["062"], "timeHints": ["全天"], "aclRef": null, "aclStatus": null, "spawnMode": "guardian", "timerStart": "無", "conditionClock": false, "areaCap": null,
+      "proposal": {"medium":"塔庭","roamRadiusM":0,"clearance":"固定集水庭，檢查雙掌、架側窗口與退庭動線","layer":"tower","encounter":"首領","fallback":"野外僅舊掌印與半圓石龕，不能代替庭內試煉","slots":[1]}
+    }
+  ]
+}

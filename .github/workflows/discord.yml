@@ -1,0 +1,83 @@
+name: Discord Cardinal Notifications
+
+on:
+  issues:
+    types: [opened, labeled, reopened]
+  workflow_run:
+    workflows: ["Validate 100-Floor Specs", "Deploy 100-Floor Tower to GitHub Pages"]
+    types: [requested, completed]
+  schedule:
+    - cron: '13,43 * * * *'
+    - cron: '0 13 * * 0'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'preview 預演不傳送 / test 連線測試 / sync 同步新事件'
+        type: choice
+        default: preview
+        options: [preview, test, sync]
+      channel:
+        description: '通知頻道'
+        type: choice
+        default: all
+        options: [all, claims, review, monument, demo, assets, seed, weekly]
+
+permissions:
+  contents: read
+  actions: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  notify:
+    if: >-
+      github.repository == 'waterdolphinkiller/sao-100-floors' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'issues' || contains(github.event.issue.labels.*.name, 'floor-claim')) &&
+      (github.event_name != 'workflow_run' ||
+       github.event.workflow_run.event == 'pull_request' ||
+       (github.event.workflow_run.name == 'Deploy 100-Floor Tower to GitHub Pages' &&
+        github.event.workflow_run.conclusion == 'success'))
+    # 只讓符合條件的工作排隊，避免自動事件取代手動連線測試。
+    concurrency:
+      group: discord-cardinal-main
+      queue: max
+    # workflow_run 預設只能讀取快取。此工作只用 main 的程式記錄已送出的通知。
+    cache-mode: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      # 永遠只讀取預設分支的通知工具，不取用 PR 程式碼或其產物。
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+          sparse-checkout: tools/discord
+          sparse-checkout-cone-mode: false
+      - name: Run notification tests
+        run: node --test --test-reporter=dot tools/discord/*.test.mjs
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: inputs.mode != 'preview'
+        with:
+          path: .discord-state/seen.json
+          key: discord-seen-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: discord-seen-v1-
+      - name: Read public records and route messages
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode || 'sync' }}
+          CHANNEL: ${{ inputs.channel || 'all' }}
+          DISCORD_CLAIMS_WEBHOOK: ${{ secrets.DISCORD_CLAIMS_WEBHOOK }}
+          DISCORD_REVIEW_WEBHOOK: ${{ secrets.DISCORD_REVIEW_WEBHOOK }}
+          DISCORD_MONUMENT_WEBHOOK: ${{ secrets.DISCORD_MONUMENT_WEBHOOK }}
+          DISCORD_DEMO_WEBHOOK: ${{ secrets.DISCORD_DEMO_WEBHOOK }}
+          DISCORD_ASSETS_WEBHOOK: ${{ secrets.DISCORD_ASSETS_WEBHOOK }}
+          DISCORD_SEED_WEBHOOK: ${{ secrets.DISCORD_SEED_WEBHOOK }}
+          DISCORD_WEEKLY_WEBHOOK: ${{ secrets.DISCORD_WEEKLY_WEBHOOK }}
+        run: node tools/discord/sync.mjs
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: always() && steps.sync.outputs.changed == 'true'
+        with:
+          path: .discord-state/seen.json
+          key: discord-seen-v1-${{ github.run_id }}-${{ github.run_attempt }}

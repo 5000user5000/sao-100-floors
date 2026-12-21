@@ -156,7 +156,7 @@ export function keeper(T, english, twilight) {
   document.body.append(panel)
   panel.querySelector('strong').textContent = tr('三環燈塔　歸港獸・澪', 'Mio, Keeper of the Harbor')
   const leave = panel.querySelector('#leave')
-  leave.textContent = tr('返回港灣', 'Return')
+  leave.textContent = tr('返回塔外', 'Return outside')
   const prompt = panel.querySelector('p')
   let current = 0, misses = [0, 0, 0], rise = handles === 7 ? 1 : 0
   function button(id, text, action, selected = false, disabled = false) {

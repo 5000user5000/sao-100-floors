@@ -1,0 +1,116 @@
+# 第 36 層空間拓撲與座標規格（Floor 36 Spatial Map Spec）
+# 全原創註明：原作未描寫第 36 層；座標/地標/點位皆為本計畫原創校準值。
+# THE SEED 介面點位（刷怪點/巡邏/boss入口/任務點），怪物 AI/尋路/掉落由引擎框架提供。
+floor: 36
+map_version: "1.0"
+name_zh: "第 36 層：雙圖驛霧河測繪"
+name_en: "Floor 36: Twin-Map Ford & the Fog River Survey"
+strata_act: 4
+ai_assisted: true
+ai_role: "AI 依 README/environment/design-spec 座標化拓撲，待逐字審校"
+human_curator: "@roblox01011"
+canon_status: "original_design_reference"
+
+coordinate_system:
+  origin: "雙圖驛轉移門廣場 (0, 0, 0)"
+  axes: "x 向東、y 向北、z 向上（公尺）；zone_id 為正本"
+  gltf_axes: "X = 東、Y = 上、-Z = 北"
+
+dimensions:
+  diameter_m: 6500.0
+  radius_m: 3250.0
+  ceiling_z_m: 270.0
+  steel_visibility_percent: 30
+
+zones:
+  - zone_id: "floor-036-twin-map-ford-town"
+    name_zh: "雙圖驛"
+    name_en: "Twin-Map Ford"
+    zone_tag: "safe_zone"
+    safe_zone: true
+    compass: "center"
+    center: {x: 0.0, y: 0.0}
+    radius_m: 450.0
+    spawn: {type: "teleport_gate", safe: true, pos: {x: 0.0, y: 0.0, floor_z: 0.0}, requires_flag: "flag_f035_boss_cleared"}
+    landmarks:
+      - {name_zh: "轉移門廣場", pos: {x: 0.0, y: 0.0, floor_z: 0.0}}
+      - {name_zh: "雙圖登記所", pos: {x: 55.0, y: 35.0, floor_z: 0.0}}
+      - {name_zh: "渡口市集（斜棚攤位）", pos: {x: -80.0, y: 60.0, floor_z: 0.0}}
+      - {name_zh: "測繪塔", pos: {x: 120.0, y: -40.0, floor_z: 0.0}}
+      - {name_zh: "雲帆商隊河運棧", pos: {x: -140.0, y: -30.0, floor_z: 0.0}}
+      - {name_zh: "旅館（約900 Col/晚，原創定價）", pos: {x: 70.0, y: -90.0, floor_z: 0.0}}
+    quest_points:
+      - {quest: "quest-two-maps", npc: "npc-twin-map-registrar", flag: "flag_f036_twin_map_adopted"}
+      - {quest: "quest-second-map-bearer", npc: "npc-fog-river-ferryman", flag: "flag_f036_second_bearer_registered"}
+  - zone_id: "floor-036-river-terraces"
+    name_zh: "河階測繪台"
+    name_en: "River Terraces"
+    zone_tag: "field"
+    safe_zone: false
+    compass: "NE"
+    center: {x: 900.0, y: 700.0}
+    radius_m: 900.0
+    recommended_level: "49-52"
+    landmarks:
+      - {name_zh: "測繪台", pos: {x: 900.0, y: 700.0, floor_z: 18.0}}
+      - {name_zh: "刻文石遠眺點（不可抵達，38層方向伏筆）", pos: {x: 1500.0, y: 1100.0, floor_z: 30.0}}
+    spawn_points:
+      - {id: "spawn-f036-terrace-wolf", monster_zh: "河階霧狼 Lv.51", patrol_radius_m: 180.0}
+      - {id: "spawn-f036-marker-lizard", monster_zh: "標石苔蜥 Lv.50", patrol_radius_m: 60.0}
+    quest_points:
+      - {quest: "quest-glyph-stone-silent", npc: "npc-survey-apprentice", flag: "flag_f036_glyph_stone_seen"}
+  - zone_id: "floor-036-fog-river-ford"
+    name_zh: "霧河淺灘"
+    name_en: "Fog River Ford"
+    zone_tag: "field"
+    safe_zone: false
+    compass: "N"
+    center: {x: 0.0, y: 1500.0}
+    radius_m: 1100.0
+    recommended_level: "49-52"
+    landmarks:
+      - {name_zh: "三十六座路線標石/水位標尺（沿河階分布）", pos: {x: 0.0, y: 1500.0, floor_z: 2.0}}
+      - {name_zh: "渡船棧橋", pos: {x: -200.0, y: 1100.0, floor_z: 3.0}}
+    spawn_points:
+      - {id: "spawn-f036-ford-crab", monster_zh: "霧河淺灘蟹 Lv.49", patrol_radius_m: 100.0}
+      - {id: "spawn-f036-fog-eel", monster_zh: "霧潮鰻 Lv.52", patrol_radius_m: 140.0}
+    quest_points:
+      - {quest: "quest-fog-tide-reroute", npc: "npc-survey-apprentice", flag: "flag_f036_ford_route_surveyed"}
+    cycles:
+      - {id: "fog_tide_cycle", period_s: 900, telegraph_s: 3, note: "物理水位改寫石列路線"}
+  - zone_id: "floor-036-survey-labyrinth"
+    name_zh: "測繪迷宮"
+    name_en: "Survey Labyrinth"
+    zone_tag: "labyrinth"
+    safe_zone: false
+    compass: "NE"
+    center: {x: 1400.0, y: 1400.0}
+    radius_m: 240.0
+    recommended_level: "50-53"
+    landmarks:
+      - {name_zh: "迷宮入口（雙持圖人確認點）", pos: {x: 1250.0, y: 1250.0, floor_z: 10.0}}
+      - {name_zh: "配重室", pos: {x: 1400.0, y: 1450.0, floor_z: 20.0}}
+    spawn_points:
+      - {id: "spawn-f036-gear-beast", monster_zh: "水門齒輪獸 Lv.53 菁英", patrol_radius_m: 50.0}
+    quest_points:
+      - {quest: "labyrinth-entry", npc: null, flag: "flag_f036_labyrinth_entered"}
+  - zone_id: "floor-036-sluice-hall"
+    name_zh: "水門大廳"
+    name_en: "Sluice Hall"
+    zone_tag: "boss_room"
+    safe_zone: false
+    compass: "NE"
+    center: {x: 1400.0, y: 1400.0}
+    radius_m: 26.0
+    recommended_level: "53"
+    landmarks:
+      - {name_zh: "Boss 房入口", pos: {x: 1400.0, y: 1374.0, floor_z: 30.0}}
+      - {name_zh: "東西路線指揮標石台", pos: {x: 1380.0, y: 1400.0, floor_z: 32.0}}
+    boss: {boss_id: "boss-floor-036-sluice-colossus", hp_bars: 5, flag: "flag_f036_boss_cleared"}
+
+connections:
+  - {from: "floor-036-twin-map-ford-town", to: "floor-036-river-terraces", via: "河階道"}
+  - {from: "floor-036-twin-map-ford-town", to: "floor-036-fog-river-ford", via: "渡口/淺灘石列（霧潮改道）"}
+  - {from: "floor-036-river-terraces", to: "floor-036-survey-labyrinth", via: "測繪台後山道"}
+  - {from: "floor-036-survey-labyrinth", to: "floor-036-sluice-hall", via: "配重室水門"}
+  - {from: "floor-036-sluice-hall", to: "floor-037", via: "轉移門（flag_f036_boss_cleared 解鎖判定，不定義37層主題）"}

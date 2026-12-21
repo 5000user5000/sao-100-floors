@@ -1,10 +1,14 @@
 // 第 028 層「狼之原」機制原型：景觀層（黑岩崖壁、玄武岩柱、針葉林、溪中石與白沫、暴風雲幕、雨幕）。
 // AI-assisted（Claude），human_curator: @clktease。
-// 全部程序生成（ShaderMaterial／InstancedMesh），不用貼圖或模型檔；手法參考 docs/demos/floor-041。
+// 全部程序生成（ShaderMaterial／InstancedMesh），手法參考 docs/demos/floor-041。
+// 北側崖壁第十七版起改用離線烘焙的 models/north-cliff.glb（tools/bake-cliff.mjs：山脊、排水溝、崩積錐、玄武岩柱），
+// 載入前與載入失敗時仍顯示下面程序生成的舊崖壁。
 import * as THREE from 'three';
 import { paintRock, weatherStone, needleTexture, barkTexture } from './paint.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt, waterLevelAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN, nearShrine } from './world.js';
+import { Q } from './quality.js';
+import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
+import { heightAt, waterLevelAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN, nearShrine, FOREST, forestClear, POIS, onBridge } from './world.js';
 
 function mulberry(seed) {
   let a = seed >>> 0;
@@ -26,7 +30,7 @@ function samplePolyline(pts, step) {
   });
 }
 
-export function buildScenery(scene) {
+export function buildScenery(scene, { colliders = [] } = {}) {
   const rand = mulberry(28041);
   const shared = { uTime: { value: 0 }, uWind: { value: new THREE.Vector2(0, 1) }, uGust: { value: 0.3 } };
   const updaters = [];
@@ -42,6 +46,7 @@ export function buildScenery(scene) {
     [[10, -132], [42, -138], [78, -132], [108, -116], [128, -92], [150, -70]]
   ];
   // 玄武岩：藍灰底、層理帶一點赭黃（參考第 41 層冷暖交錯的岩色）；崖腳頂點色預先壓暗（烘焙的環境遮蔽）
+  const oldCliff = [];
   const cDark = new THREE.Color(0x353a44), cMid = new THREE.Color(0x5f6570), cWet = new THREE.Color(0x48525f), cMoss = new THREE.Color(0x4a5a2c), cOchre = new THREE.Color(0x7d6c52);
   for (const line of cliffLines) {
     const S = samplePolyline(line, 2.2);
@@ -91,8 +96,35 @@ export function buildScenery(scene) {
     const m = new THREE.Mesh(g, basalt);
     m.material.side = THREE.DoubleSide;
     m.castShadow = true; m.receiveShadow = true;
-    scene.add(m);
+    scene.add(m); oldCliff.push(m);
   }
+  // 烘焙崖壁：位置 int16（節點縮放還原）、法線 int8、顏色存 sRGB 的 uint8 → 這裡轉回線性浮點；材質沿用上面的玄武岩（即時打光）
+  const cliff = { ready: false, foot: [], blocks: () => false };
+  getSmartGltfLoader().loadAsync(new URL('./models/north-cliff.glb', import.meta.url).href).then((gltf) => {
+    const root = gltf.scene;
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const c = o.geometry.attributes.color;
+      if (c) {
+        const f = new Float32Array(c.count * 3);
+        for (let i = 0; i < c.count; i++) { f[i * 3] = Math.pow(c.getX(i), 2.2); f[i * 3 + 1] = Math.pow(c.getY(i), 2.2); f[i * 3 + 2] = Math.pow(c.getZ(i), 2.2); }
+        o.geometry.setAttribute('color', new THREE.BufferAttribute(f, 3));
+      }
+      o.material = basalt; o.castShadow = true; o.receiveShadow = true;
+    });
+    scene.add(root);
+    for (const m of oldCliff) { scene.remove(m); m.geometry.dispose(); }
+    // 碰撞：崖腳取樣 [x, z, 往草原的法線 x, z, 崩積錐寬]；站上崩積錐一半以上或穿進崖壁就擋住
+    const foot = (gltf.scenes?.[0] || root).userData?.foot || root.userData?.foot || [];
+    cliff.foot = foot; cliff.ready = true;
+    cliff.blocks = (x, z) => {
+      if (z > -95 && Math.abs(x) < 100) return false;
+      let best = 400, b = null;
+      for (const f of foot) { const d = (x - f[0]) ** 2 + (z - f[1]) ** 2; if (d < best) { best = d; b = f; } }
+      if (!b) return false;
+      return (x - b[0]) * b[2] + (z - b[1]) * b[3] < b[4] * 0.55;
+    };
+  }).catch((e) => console.warn('[f028] 北側崖壁模型載入失敗，沿用程序生成的崖壁', e));
 
   // ================= 玄武岩柱群（六角柱 InstancedMesh：崖腳、黑岩高點周圍） =================
   {
@@ -188,7 +220,7 @@ export function buildScenery(scene) {
       if (d > 34) return false;
       const [ax, az] = line[i], [bx, bz] = line[i + 1];
       const px = ax + (bx - ax) * t, pz = az + (bz - az) * t;
-      return d < 7 || Math.hypot(x, z) > Math.hypot(px, pz);   // 崖腳 7 m 內、或在崖後
+      return d < 12 || Math.hypot(x, z) > Math.hypot(px, pz);   // 崖腳 12 m 內（崩積錐上不種樹）、或在崖後
     });
     const tryAdd = (x, z, s) => {
       if (behindCliff(x, z)) return;
@@ -196,11 +228,21 @@ export function buildScenery(scene) {
       if (Math.hypot(x - GOAL[0], z - GOAL[1]) < 16 || Math.hypot(x - CAMP[0], z - CAMP[1]) < 18 || nearShrine(x, z, 9)) return;
       if (distToPolyline(x, z, ROAD).d < 5 || distToPolyline(x, z, STREAM).d < 6.5) return;
       if (MARKERS.some((m) => Math.hypot(x - m.pos[0], z - m.pos[1]) < 10)) return;
+      if (Object.values(POIS).some((m) => Math.hypot(x - m.pos[0], z - m.pos[1]) < m.r + 3)) return;   // 草原地標（第六階段）
       if (OUTCROPS.some((o) => Math.hypot(x - o.pos[0], z - o.pos[1]) < o.r * 0.7)) return;
+      if (x > FOREST.x0 - 14 && !forestClear(x, z, 1.6 + s)) return;   // 林間空地、水潭、小徑、炭窯、洞口前留空
+      if (x > FOREST.x0 - 14 && spots.some((q) => Math.abs(q[0] - x) < 3.1 && Math.abs(q[1] - z) < 3.1)) return;   // 林內樹幹不疊在一起
       spots.push([x, z, s]);
+      if (x > FOREST.x0 - 6 && Math.abs(z) < FOREST.z1 + 8) colliders.push({ x, z, r: 0.28 * s + 0.22 });   // 林內的樹幹擋人
     };
-    // 東側人狼森林（密）
-    for (let i = 0; i < 900; i++) { const x = 100 + Math.pow(rand(), 0.7) * 60, z = (rand() * 2 - 1) * 150; tryAdd(x, z, 0.85 + rand() * 0.9); }
+    // 東側人狼森林（第四階段延伸到 x 236）：林緣較疏，往裡越密；雜訊決定一片片的密林與稀處，再往東是丘陵上的樹
+    for (let i = 0; i < 900; i++) { const x = 100 + Math.pow(rand(), 0.7) * 20, z = (rand() * 2 - 1) * 150; tryAdd(x, z, 0.85 + rand() * 0.9); }
+    for (let i = 0; i < 2700; i++) {   // 林內疏一些（原 4200）：留出小木屋、動物活動的空間
+      const x = FOREST.x0 - 2 + rand() * (FOREST.x1 + 40 - FOREST.x0), z = (rand() * 2 - 1) * (FOREST.z1 + 30);
+      const dens = 0.35 + 0.65 * Math.min(1, (x - FOREST.x0) / 30) * (0.45 + 0.75 * noise2(x * 0.025 + 5, z * 0.025 - 9));
+      if (rand() > dens) continue;
+      tryAdd(x, z, 0.9 + rand() * 1.0 + Math.min(0.4, (x - FOREST.x0) / 200));
+    }
     // 北側山腳與西側（疏）
     for (let i = 0; i < 260; i++) { tryAdd((rand() * 2 - 1) * 140, -112 - rand() * 18, 0.7 + rand() * 0.7); }
     for (let i = 0; i < 260; i++) { tryAdd(-110 - rand() * 40, (rand() * 2 - 1) * 140, 0.75 + rand() * 0.8); }
@@ -244,7 +286,7 @@ export function buildScenery(scene) {
       const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, list.length);
       list.forEach(([x, z, s], i) => {
         q.setFromEuler(e.set((rand() - 0.5) * 0.06, rand() * 6.28, (rand() - 0.5) * 0.06));
-        m4.compose(v.set(x, heightAt(x, z) - 0.15, z), q, sc.set(s, s * (0.85 + rand() * 0.5), s));
+        m4.compose(v.set(x, heightAt(x, z) - 0.15, z), q, sc.set(s, s * (0.85 + rand() * 0.5) * (x > FOREST.x0 - 4 ? 1.45 : 1), s));   // 林內的雲杉更高、枝下更空（相機與人走得過）
         crowns.setMatrixAt(i, m4); trunks.setMatrixAt(i, m4);
         crowns.setColorAt(i, c.setHSL(0.27 + rand() * 0.1, 0.3 + rand() * 0.2, 0.62 + rand() * 0.18, THREE.SRGBColorSpace));
       });
@@ -258,7 +300,7 @@ export function buildScenery(scene) {
     const rocks = [];
     S.forEach((p, i) => {
       if (Math.abs(p.x) > MAP_HALF + 6) return;
-      if (Math.hypot(p.x - 8, p.z + 12) < 9) return;      // 涉水踏石附近留空
+      if (onBridge(p.x, p.z, 3)) return;                  // 橋下與兩側留空
       const n = rand() < 0.55 ? 1 : 2;
       for (let k = 0; k < n; k++) {
         const off = (rand() * 2 - 1) * (WATER_HALF_W - 0.6);
@@ -401,7 +443,8 @@ export function buildScenery(scene) {
       float fade = smoothstep(0.0, 0.15, vH) * smoothstep(1.0, 0.75, vH);
       gl_FragColor = vec4(uTint, a * fade * uAmt);
     }`;
-  const curtains = [[6, 520, 15, 0.55], [14, 900, 12, 0.42], [30, 1400, 9, 0.36]].map(([r, dens, spd, amt]) => {
+  const curtains = [[6, 520, 15, 0.55], [14, 900, 12, 0.42], [30, 1400, 9, 0.36]].slice(0, Q.rain).map(   // 低畫質少最外一層雨幕
+    ([r, dens, spd, amt]) => {
     const mat = new THREE.ShaderMaterial({
       uniforms: { uTime: shared.uTime, uWind: shared.uWind, uSlant: { value: 0.3 }, uAmt: { value: 0 }, uDensity: { value: dens }, uSpeed: { value: spd }, uTint: { value: new THREE.Color(0xc9d3dc) } },
       vertexShader: RAIN_VS, fragmentShader: RAIN_FS,
@@ -439,11 +482,11 @@ export function buildScenery(scene) {
     curtains.forEach((c) => {
       c.mat.uniforms.uAmt.value = ctx.stormAmt * c.amt;
       c.mat.uniforms.uSlant.value = 0.15 + 0.2 * ctx.windSpeed / 9;
-      c.m.visible = ctx.stormAmt > 0.01;
+      c.m.visible = ctx.stormAmt > 0.01 && !ctx.indoor;   // 旅店室內不下雨
       c.m.position.set(cx, cy + 4, cz);
     });
     // 遠方雨牆：預警 90 秒內從 360 m 推進到 40 m（朝上風方向的一段弧）
-    const wallOn = ctx.build > 0 && ctx.stormAmt < 0.95;
+    const wallOn = ctx.build > 0 && ctx.stormAmt < 0.95 && !ctx.indoor;
     wall.visible = wallOn;
     if (wallOn) {
       const r = THREE.MathUtils.lerp(360, 40, Math.min(1, ctx.build + ctx.stormAmt));
@@ -456,5 +499,5 @@ export function buildScenery(scene) {
     }
   }
 
-  return { update };
+  return { update, cliff };
 }

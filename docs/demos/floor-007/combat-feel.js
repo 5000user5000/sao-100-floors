@@ -75,12 +75,12 @@ export function clearInput(keys, joy) {
   if (joy) { joy.x = 0; joy.y = 0; joy.id = null; }
 }
 
-// 右手掛點：保留 46 骨 town-player，依序找 rightHandBone 欄位、骨骼名稱、backSocket、group。
-// 握持角度 provisional，待實機微調。
-export const WEAPON_GRIP = Object.freeze({ rotation: [0.5, 0, 0.7], provisional: true });
-const RIGHT_HAND_RE = /right.*hand|hand.*right|righthand/i;
+// 右手掛點：優先採用已校準的 KiritoRightPalmSocket / rightHandBone，其次匹配 HandR / Hand.R 骨骼名，最後降級 backSocket/group。
+export const WEAPON_GRIP = Object.freeze({ rotation: [0, 0, 0], gripOffset: -0.145, legacyRotation: [0.5, 0, 0.7], provisional: false });
+const RIGHT_HAND_RE = /right.*hand|hand.*right|righthand|hand\.?r$|r_?hand/i;
 export function findRightHandSocket(player) {
   if (!player) return null;
+  if (player.rightHandSocket) return { socket: player.rightHandSocket, via: 'rightHandSocket' };
   if (player.rightHandBone) return { socket: player.rightHandBone, via: 'rightHandBone' };
   let found = null;
   player.group?.traverse?.((o) => { if (!found && o.name && RIGHT_HAND_RE.test(o.name)) found = o; });
@@ -92,9 +92,14 @@ export function findRightHandSocket(player) {
 export function attachWeaponToRightHand(player, weaponGroup, warn = console.warn) {
   const found = findRightHandSocket(player);
   if (!found || !weaponGroup) { warn('[floor-007] 右手掛點或武器缺席，武器未掛載'); return { status: 'fallback', via: null }; }
-  weaponGroup.rotation.set(...WEAPON_GRIP.rotation); // provisional 握持角
+  if (found.socket?.name === 'KiritoRightPalmSocket' || found.socket?.userData?.calibratedPalm) {
+    weaponGroup.rotation.set(0, Math.PI * 0.5, 0); // straight-sword X-wide crossguard aligned with calibrated Kirito palm!
+    weaponGroup.position.set(0, WEAPON_GRIP.gripOffset, 0);
+  } else {
+    weaponGroup.rotation.set(...WEAPON_GRIP.legacyRotation);
+  }
   found.socket.add(weaponGroup);
-  if (found.via.endsWith('fallback')) warn(`[floor-007] 右手骨未找到，武器改掛 ${found.via}（provisional）`);
+  if (found.via.endsWith('fallback')) warn(`[floor-007] 右手骨未找到，武器改掛 ${found.via}`);
   return { status: 'attached', via: found.via };
 }
 

@@ -3,7 +3,7 @@
 # Three.js 轉換：X = map.x、Y = map.floor_z、Z = -map.y（北為 -Z）
 # 座標對齊 3D Demo（docs/demos/floor-007）既有地標位置；遠景地標為壓縮呈現，標 provisional
 floor: 7
-map_version: "1.1"
+map_version: "1.2"
 name_zh: "第 7 層：常夏賭場都市沃爾普塔與怪物鬥技場"
 name_en: "Floor 7: Volupta, the Ever-Summer Casino City"
 human_curator: "@kttcat"
@@ -51,7 +51,7 @@ landmarks:
     floor_z: 0
     top_z: 16
     provisional: true
-    note: "東北遠景，環狀白屋加中央藍圓頂；生活圈 NPC 所在"
+    note: "樓層東偏北邊緣（東北東緣）遠景，環狀白屋加中央藍圓頂；轉移門廣場在圓心，生活圈 NPC 所在，座標 provisional"
   - id: "labyrinth_tower"
     name_zh: "迷宮塔"
     kind: "labyrinth_tower"
@@ -69,7 +69,7 @@ landmarks:
     floor_z: 0
     top_z: 40
     provisional: true
-    note: "北側巨樹與藍頂亭；精靈巡邏隊警戒旗標的門控點"
+    note: "西北部森林、韋爾迪亞草原北緣、特里布拉村東北方；巨樹與藍頂亭，精靈巡邏隊警戒旗標的門控點，座標 provisional"
   - id: "tribra_village"
     name_zh: "特里布拉村"
     kind: "village"
@@ -98,14 +98,23 @@ landmarks:
     provisional: true
     note: "哈林樹宮外圍邊界保護區，精靈巡邏與門控所及之處；本版只作邊界地帶敘事，不開放進入，座標 provisional 待實測"
   - id: "teleport_gate"
-    name_zh: "轉移門"
+    name_zh: "萊克西奧轉移門廣場"
     kind: "teleport_gate"
+    x: 128
+    y: 118
+    floor_z: 0
+    top_z: 14
+    provisional: true
+    note: "唯一轉移門，位於萊克西奧圓形主街區圓心、樓層東偏北邊緣；新到玩家第一安全區，座標與 lexio 地標同點 provisional；items.yaml quest_sealed_ledger deliver_to「轉移門」即指此點，護送至此完成交接（flag_f007_ledger_delivered_up）"
+  - id: "ledger_handover"
+    name_zh: "賭場北側商隊集結廣場"
+    kind: "handover_point"
     x: 0
     y: 78
     floor_z: 0
     top_z: 14
     provisional: true
-    note: "賭場北側廣場；封蠟帳本交付點（items.yaml quest_sealed_ledger deliver_to）"
+    note: "賭場北側廣場，商隊集結與貨物清點點（provisional）；不是第二座轉移門，也不是封蠟帳本交付點——帳本 deliver_to 為萊克西奧圓心的 teleport_gate，舊版誤標於此座標，本版更正"
 
 routes:
   # 路線定義以 README lore 為準（2026-12-15 層主拍板 a）：雙路線終點同為迷宮塔，
@@ -121,7 +130,7 @@ routes:
     segments:
       - from: "lexio"
         to: "volupta_arena"
-        note: "萊克西奧南行進沃爾普塔，商隊與觀光客主線；下層商隊耐熱香料經此運入"
+        note: "起點 lexio 圓心即 teleport_gate（128, 118，唯一轉移門）；萊克西奧南行進沃爾普塔，商隊與觀光客主線，下層商隊耐熱香料經此運入，封蠟帳本亦護送至此轉移門交付"
       - from: "volupta_arena"
         to: "volupta_harbor"
         note: "穿城往西南海濱平坦帶，地形平坦、怪物稀少"

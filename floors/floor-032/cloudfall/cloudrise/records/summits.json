@@ -1,0 +1,600 @@
+{
+  "ai_assisted": true,
+  "human_reviewed": false,
+  "tag": "11-commons",
+  "sha256": "4de0445b877674bfda23d54715cf0c89b2ef9207d7b4e7eaa3b4ba8b94564717",
+  "stats": {"peaks":85,"entries":68,"roads":28,"dry":318,"climbs":74,"down":27,"regions":14,"photos":85},
+  "sources": ["records/space.json","design/ridges.json","src/ui.mjs","85 峰實走紀錄","峰頂取景","山坡取景"],
+  "peaks": [
+    {
+      "id": "P01", "name": "藏風谷市集", "region": "market", "subregion": "market-market", "layer": "surface", "xyz": [6.97,0.01889999955892563,961.82], "yaw": 3.141592653589793, "kind": "人文",
+      "clue": "轉移門往藏風谷市集約 25 m，朝北沿街走。轉移門前的彩旗。", "detail": "朝南看，兩排屋簷之間拉著三角旗，攤架夾出的石板路正對圓拱。", "road": "L006", "approach": [6.97,0.014100000262260437,971.4200000000001], "access": "F 選 P01，從圓點循線約 10 m，全程步行。", "photo": "P01",
+      "pitch": 0.135, "facing": "南", "source": "design/ridges.json#P01", "terrain": "寬台地", "cityNode": "world:market", "center": [6.97,-0.15,961.82], "fTop": [6.97,0.01889999955892563,961.82],
+      "entry": [6.97,0.014100000262260437,971.4200000000001], "segment": 1, "t": 0.2, "connection": {"from":"world:market","to":"world:gate","along":9.6,"gap":0.014,"turn":"北"}, "length": 9.6,
+      "profile": {"low":0.014,"high":0.019,"up":0.005,"down":0}, "climbs": []
+    },
+    {
+      "id": "P02", "name": "住宅橋", "region": "city", "subregion": "city-home", "layer": "surface", "xyz": [585.45,18.070429999999998,892.12], "yaw": -1.43116998663535, "kind": "人文", "clue": "天瀑環廊往住宅橋約 512 m，朝東沿街走。矮屋間的石板街。",
+      "detail": "往西的街面到一間藍屋頂矮房旁展寬，兩側樹下散著一地小花。", "road": "L036", "approach": [570.23818,18.04804,894.14836], "access": "F 選 P02，從圓點循線約 15 m，全程步行。", "photo": "P02", "pitch": 0.135, "facing": "西",
+      "source": "design/ridges.json#P02", "terrain": "寬台地", "cityNode": "world:home", "center": [585.45,18,892.12], "fTop": [585.45,18.04843,892.12], "entry": [570.23818,18.04804,894.14836], "segment": 64, "t": 0,
+      "connection": {"from":"world:view","to":"world:home","along":512.401,"gap":0.048,"turn":"東"}, "length": 15.346, "profile": {"low":18.048,"high":18.048,"up":0,"down":0}, "climbs": []
+    },
+    {
+      "id": "P03", "name": "西根道", "region": "city", "subregion": "city-root", "layer": "surface", "xyz": [-613.33,-59.93659,794.55], "yaw": 1.6580627893946132, "kind": "人文", "clue": "工坊往西根道約 599 m，朝西北沿街走。岔口的三層黃屋。",
+      "detail": "沿黃屋左側的窄路入街，右側石路直往高處。左手還有一處圓池。", "road": "L018", "approach": [-597.393014,-59.958980000000004,801.8950239999999], "access": "F 選 P03，從圓點循線約 18 m，全程步行。", "photo": "P03", "pitch": 0.135, "facing": "東",
+      "source": "design/ridges.json#P03", "terrain": "寬台地", "cityNode": "world:root", "center": [-613.33,-60,794.55], "fTop": [-613.33,-59.95859,794.55], "entry": [-597.393014,-59.958980000000004,801.8950239999999],
+      "segment": 74, "t": 0.2, "connection": {"from":"world:forge","to":"world:root","along":599.455,"gap":0.041,"turn":"西北"}, "length": 17.548, "profile": {"low":-59.959,"high":-59.959,"up":0,"down":0}, "climbs": []
+    },
+    {
+      "id": "P04", "name": "高街", "region": "city", "subregion": "city-hill", "layer": "surface", "xyz": [-383.33,60.06926,278.79], "yaw": 2.8797932657906435, "kind": "人文", "clue": "旅店往高街約 741 m，朝北沿街走。藍邊圓池與路牌。",
+      "detail": "朝來路看，左邊岔口有木牌，右邊池沿嵌了一圈藍色花紋。", "road": "L033", "approach": [-378.4166,60.04687,295.37429], "access": "F 選 P04，從圓點循線約 17 m，全程步行。", "photo": "P04", "pitch": 0.135, "facing": "南", "source": "design/ridges.json#P04",
+      "terrain": "寬台地", "cityNode": "world:hill", "center": [-383.33,60,278.79], "fTop": [-383.33,60.04726,278.79], "entry": [-378.4166,60.04687,295.37429], "segment": 92, "t": 0,
+      "connection": {"from":"world:inn","to":"world:hill","along":740.758,"gap":0.047,"turn":"北"}, "length": 17.297, "profile": {"low":60.047,"high":60.047,"up":0,"down":0}, "climbs": []
+    },
+    {
+      "id": "P05", "name": "風鈴巷", "region": "city", "subregion": "city-easttown", "layer": "surface", "xyz": [271.82,38.069649999999996,446.06], "yaw": -1.2915436464758039, "kind": "人文", "clue": "高街往風鈴巷約 666 m，朝東沿街走。雙尖頂間的直街。",
+      "detail": "兩座紅瓦尖頂分立街道兩旁，近處左側有彩旗與棚頂，右側有樹蔭。", "road": "L034", "approach": [254.01825,38.04726,441.5479], "access": "F 選 P05，從圓點循線約 18 m，全程步行。", "photo": "P05", "pitch": 0.135, "facing": "西",
+      "source": "design/ridges.json#P05", "terrain": "寬台地", "cityNode": "world:easttown", "center": [271.82,38,446.06], "fTop": [271.82,38.04765,446.06], "entry": [254.01825,38.04726,441.5479], "segment": 83, "t": 0,
+      "connection": {"from":"world:hill","to":"world:easttown","along":665.608,"gap":0.047,"turn":"東"}, "length": 18.365, "profile": {"low":38.047,"high":38.048,"up":0,"down":0}, "climbs": []
+    },
+    {
+      "id": "P06", "name": "主城站", "region": "city", "subregion": "city-station", "layer": "surface", "xyz": [-132.42,22.037119999999998,1498.48], "yaw": 0, "kind": "人文", "clue": "轉移門往主城站約 514 m，朝西南沿街走。站前的樹蔭圓坪。",
+      "detail": "從土面踏回石街，左邊圓坪被樹包圍，沿右手街道能找到架高的橫樑。", "road": "L007", "approach": [-126.92919,22.03673,1486.8646], "access": "F 選 P06，從圓點循線約 13 m，全程步行。", "photo": "P06", "pitch": 0.135, "facing": "北",
+      "source": "design/ridges.json#P06", "terrain": "寬台地", "cityNode": "world:station", "center": [-132.42,22,1498.48], "fTop": [-132.42,22.037119999999998,1498.48], "entry": [-126.92919,22.03673,1486.8646], "segment": 64,
+      "t": 0, "connection": {"from":"world:gate","to":"world:station","along":513.942,"gap":0.037,"turn":"西南"}, "length": 12.848, "profile": {"low":22.037,"high":22.037,"up":0,"down":0}, "climbs": []
+    },
+    {
+      "id": "P07", "name": "P07 寬台地", "region": "pasture", "subregion": "pasture-P07", "layer": "surface", "xyz": [-592.42,240,2725.15], "yaw": 0, "kind": "眺望", "clue": "南鞍驛站往西稜約 604 m，朝南入徑。亂石間的塔冠。",
+      "detail": "從一排大石頭的空隙看去，灰色塔冠才剛露出草地。附近幾乎找不到樹蔭。", "road": "L009", "approach": [-403.367806,61.26231799999999,2360.1481160000003], "access": "F 選 P07，從圓點循線約 545 m，上攀。", "photo": "P07", "pitch": 0.135, "facing": "北",
+      "source": "design/ridges.json#P07", "terrain": "寬台地", "cityNode": null, "center": [-592.42,240,2725.15], "fTop": [-592.42,240,2725.15], "entry": [-403.367806,61.26231799999999,2360.1481160000003], "segment": 73, "t": 0.4,
+      "connection": {"from":"world:saddle","to":"world:west","along":603.504,"gap":0.038,"turn":"南"}, "length": 545.291, "profile": {"low":61.262,"high":240,"up":187.933,"down":9.195},
+      "climbs": [{"track":"C001","reverse":false,"from":2,"to":3,"start":[-474,68.11,2598],"end":[-522,236.325,2646],"length":186.93}]
+    },
+    {
+      "id": "P08", "name": "P08 寬台地", "region": "headwater", "subregion": "headwater-P08", "layer": "surface", "xyz": [648.18,82,-1470.61], "yaw": -1.5707963267948966, "kind": "觀察", "clue": "公共礦道地表入口，朝東入徑。藍葉下的林心。",
+      "detail": "粗樹幹把去路分成數條窄縫，腳邊藍白色闊葉比遠處的景物更容易認。", "road": "L014", "approach": [264.85,84.03946,-1477.58], "access": "F 選 P08，從圓點循線約 628 m，上攀。終點比路口低 2 m。", "photo": "P08", "pitch": 0.135, "facing": "西",
+      "source": "design/ridges.json#P08", "terrain": "寬台地", "cityNode": null, "center": [648.18,82,-1470.61], "fTop": [648.18,82,-1470.61], "entry": [264.85,84.03946,-1477.58], "segment": 139, "t": 1,
+      "connection": {"from":"world:mine","to":"world:shaft","along":1146.051,"gap":0.039,"turn":"東"}, "length": 627.657, "profile": {"low":6.45,"high":84.039,"up":75.55,"down":77.589},
+      "climbs": [{"track":"C002","reverse":false,"from":14,"to":15,"start":[462,39.58,-1378],"end":[486,69.045,-1394],"length":47.653}]
+    },
+    {
+      "id": "P09", "name": "P09 寬台地", "region": "orchard", "subregion": "orchard-P09", "layer": "surface", "xyz": [892.12,64,-857.27], "yaw": 1.4660765716752369, "kind": "眺望", "clue": "瀑布觀景站往天瀑口約 638 m，朝西南入徑。紫花帶外的尖石。",
+      "detail": "兩條淡紫花帶夾著草地，一棵深色樹的右方遠處有幾根高低不一的尖石。", "road": "L051", "approach": [1552.19887,-78.68191666666665,-709.75375], "access": "F 選 P09，從圓點循線約 852 m，上攀。", "photo": "P09", "pitch": 0.135, "facing": "東",
+      "source": "design/ridges.json#P09", "terrain": "寬台地", "cityNode": null, "center": [892.12,64,-857.27], "fTop": [892.12,64,-857.27], "entry": [1552.19887,-78.68191666666665,-709.75375], "segment": 106,
+      "t": 0.3333333333333333, "connection": {"from":"world:lip","to":"world:look","along":886.598,"gap":0.054,"turn":"西南"}, "length": 851.941, "profile": {"low":-81.525,"high":64,"up":145.525,"down":2.843},
+      "climbs": [{"track":"C003","reverse":false,"from":13,"to":14,"start":[1210,33.445,-898],"end":[1202,39.685,-898],"length":10.298}]
+    },
+    {
+      "id": "P10", "name": "P10 寬台地", "region": "amber", "subregion": "amber-P10", "layer": "surface", "xyz": [-1791.21,125,878.18], "yaw": -1.0122909661567112, "kind": "眺望", "clue": "松風坡往西稜約 636 m，朝東北入徑。黃草盡頭的灰脊。",
+      "detail": "沿孤立的針葉樹往右看，低矮岩脊橫過整片草地，崖腳點著幾簇紅色。", "road": "L010", "approach": [-2122.3843039999997,68.60012599999999,1140.0464339999999], "access": "F 選 P10，從圓點循線約 463 m，上攀。", "photo": "P10", "pitch": 0.135, "facing": "西北",
+      "source": "design/ridges.json#P10", "terrain": "寬台地", "cityNode": null, "center": [-1791.21,125,878.18], "fTop": [-1791.21,125,878.18], "entry": [-2122.3843039999997,68.60012599999999,1140.0464339999999], "segment": 135,
+      "t": 0.4, "connection": {"from":"world:west","to":"world:pine","along":1100.067,"gap":0.038,"turn":"東北"}, "length": 463.208, "profile": {"low":54.855,"high":125,"up":70.145,"down":13.745},
+      "climbs": [{"track":"C004","reverse":false,"from":4,"to":5,"start":[-1962,81.33500000000001,1022],"end":[-1934,112.095,1014],"length":43.239}]
+    },
+    {
+      "id": "P11", "name": "P11 寬台地", "region": "blossom", "subregion": "blossom-P11", "layer": "surface", "xyz": [1867.88,75,634.24], "yaw": 0.29670597283903605, "kind": "眺望", "clue": "瀑潭往瀑布觀景站約 117 m，朝南入徑。粉花樹與獨立岩柱。",
+      "detail": "左側的灰岩柱在一排矮花樹之後，右側一株高大的粉花樹與深綠樹冠相間。", "road": "L048", "approach": [2108.72361,-108.84065999999999,-324.22066], "access": "F 選 P11，從圓點循線約 1205 m，上攀。", "photo": "P11", "pitch": 0.135, "facing": "北",
+      "source": "design/ridges.json#P11", "terrain": "寬台地", "cityNode": null, "center": [1867.88,75,634.24], "fTop": [1867.88,75,634.24], "entry": [2108.72361,-108.84065999999999,-324.22066], "segment": 74, "t": 0,
+      "connection": {"from":"world:look","to":"world:pool","along":628.733,"gap":0.053,"turn":"南"}, "length": 1204.835, "profile": {"low":-118.305,"high":75,"up":225.065,"down":41.224},
+      "climbs": [{"track":"C005","reverse":false,"from":25,"to":26,"start":[1986,-24.36,438],"end":[1958,61.99,482],"length":106.368}]
+    },
+    {
+      "id": "P12", "name": "P12 寬台地", "region": "sky", "subregion": "sky-P12", "layer": "surface", "xyz": [-466.97,185,-2760], "yaw": 2.6529004630313806, "kind": "眺望", "clue": "北脊礦棚往避雨口約 5 m，朝西北入徑。白地外的赭色平頂。",
+      "detail": "白色地面上散布圓石，石頭後面有一道平緩的赭色高地，兩端向下收。", "road": "L013", "approach": [-269.273938,210.03906999999998,-2401.8301500000002], "access": "F 選 P12，從圓點循線約 421 m，全程步行。終點比路口低 25 m。", "photo": "P12", "pitch": 0.135,
+      "facing": "東南", "source": "design/ridges.json#P12", "terrain": "寬台地", "cityNode": null, "center": [-466.97,185,-2760], "fTop": [-466.97,185,-2760], "entry": [-269.273938,210.03906999999998,-2401.8301500000002],
+      "segment": 178, "t": 0.8, "connection": {"from":"world:pass","to":"world:mine","along":1458.967,"gap":0.039,"turn":"西北"}, "length": 421.032, "profile": {"low":180.735,"high":210.039,"up":4.265,"down":29.304},
+      "climbs": []
+    },
+    {
+      "id": "P13", "name": "P13 中峰", "region": "mine", "subregion": "mine-P13", "layer": "surface", "xyz": [-947.88,112,-2160.61], "yaw": 1.9198621771937625, "kind": "觀察", "clue": "避雨口往北脊礦棚約 720 m，朝西北入徑。紅岩三折。",
+      "detail": "沿左側裸土的彎道看，岩壁的輪廓連著起伏，最靠左的尖頂最高。", "road": "L013", "approach": [-898.25909,73.869348,-2044.432602], "access": "F 選 P13，從圓點循線約 147 m，上攀。", "photo": "P13", "pitch": 0.135, "facing": "東",
+      "source": "design/ridges.json#P13", "terrain": "中峰", "cityNode": null, "center": [-947.88,112,-2160.61], "fTop": [-947.88,112,-2160.61], "entry": [-898.25909,73.869348,-2044.432602], "segment": 88, "t": 0.4,
+      "connection": {"from":"world:pass","to":"world:mine","along":720.379,"gap":0.039,"turn":"西北"}, "length": 147.477, "profile": {"low":73.685,"high":112,"up":38.315,"down":0.184},
+      "climbs": [{"track":"C006","reverse":false,"from":3,"to":4,"start":[-930,95.01,-2106],"end":[-938,109.255,-2114],"length":19.167}]
+    },
+    {
+      "id": "P14", "name": "P14 中峰", "region": "pasture", "subregion": "pasture-P14", "layer": "surface", "xyz": [-369.39,38,2167.58], "yaw": 0.08726646259971647, "kind": "眺望", "clue": "西稜往南鞍驛站約 818 m，朝東北入徑。吊橋與塔影。",
+      "detail": "橋面從右側斜伸到對岸，循著橋索看向另一端，灰塔在橋頭左邊露出來。", "road": "L009", "approach": [-668.003442,35.73536732353501,2172.8947780000003], "access": "F 選 P14，從圓點循線約 374 m，上攀。", "photo": "P14", "pitch": 0.135, "facing": "北",
+      "source": "design/ridges.json#P14", "terrain": "中峰", "cityNode": null, "center": [-369.39,38,2167.58], "fTop": [-369.39,38,2167.58], "entry": [-668.003442,35.73536732353501,2172.8947780000003], "segment": 113, "t": 0.8,
+      "connection": {"from":"world:saddle","to":"world:west","along":936.759,"gap":0.038,"turn":"東北"}, "length": 374.207, "profile": {"low":-8.71,"high":38,"up":46.71,"down":44.445},
+      "climbs": [{"track":"C007","reverse":false,"from":6,"to":7,"start":[-378,19.475,2130],"end":[-378,35.415000000000006,2146],"length":24.339}]
+    },
+    {
+      "id": "P15", "name": "P15 中峰", "region": "mine", "subregion": "mine-P15", "layer": "surface", "xyz": [20.91,72,-1275.45], "yaw": 2.356194490192345, "kind": "眺望", "clue": "公共礦道地表入口，朝東入徑。紅坡上的樹列。",
+      "detail": "從裸露的土面望向左前方，樹木沿著赭色斜脊排列，低處的樹冠更密。", "road": "L014", "approach": [264.85,84.03946,-1477.58], "access": "F 選 P15，從圓點循線約 571 m，全程步行。終點比路口低 12 m。", "photo": "P15", "pitch": 0.135, "facing": "東南",
+      "source": "design/ridges.json#P15", "terrain": "中峰", "cityNode": null, "center": [20.91,72,-1275.45], "fTop": [20.91,72,-1275.45], "entry": [264.85,84.03946,-1477.58], "segment": 139, "t": 1,
+      "connection": {"from":"world:mine","to":"world:shaft","along":1146.051,"gap":0.039,"turn":"東"}, "length": 571.038, "profile": {"low":15.615,"high":84.039,"up":56.385,"down":68.424}, "climbs": []
+    },
+    {
+      "id": "P16", "name": "P16 中峰", "region": "mine", "subregion": "mine-P16", "layer": "surface", "xyz": [-940.91,149,-982.73], "yaw": -1.7453292519943295, "kind": "眺望", "clue": "森林獵人營地往避雨口約 409 m，朝東入徑。黃草與斷崖。",
+      "detail": "黃草叢在腳前分開，對面的灰色崖線一路向右延伸，到右端忽然凹下。", "road": "L041", "approach": [-1615.061328,84.86532600000001,-1321.971764], "access": "F 選 P16，從圓點循線約 1098 m，上攀。", "photo": "P16", "pitch": 0.135, "facing": "西",
+      "source": "design/ridges.json#P16", "terrain": "中峰", "cityNode": null, "center": [-940.91,149,-982.73], "fTop": [-940.91,149,-982.73], "entry": [-1615.061328,84.86532600000001,-1321.971764], "segment": 50, "t": 0.4,
+      "connection": {"from":"world:camp","to":"world:pass","along":408.699,"gap":0.05,"turn":"東"}, "length": 1097.994, "profile": {"low":-15.695,"high":149,"up":178.87,"down":114.735},
+      "climbs": [{"track":"C008","reverse":false,"from":20,"to":21,"start":[-942,-12.055,-1054],"end":[-942,147.21,-998],"length":171.957}]
+    },
+    {
+      "id": "P17", "name": "P17 中峰", "region": "woods", "subregion": "woods-camp", "layer": "surface", "xyz": [-1554.24,109,-1087.27], "yaw": -1.1693705988362006, "kind": "觀察", "clue": "森林獵人營地往避雨口約 409 m，朝東入徑。雙樹與山口。",
+      "detail": "兩棵尖樹緊挨，樹後的兩側山坡往中間降下，低口恰好藏在樹冠背後。", "road": "L041", "approach": [-1615.061328,84.86532600000001,-1321.971764], "access": "F 選 P17，從圓點循線約 343 m，上攀。", "photo": "P17", "pitch": 0.135, "facing": "西北",
+      "source": "design/ridges.json#P17", "terrain": "中峰", "cityNode": null, "center": [-1554.24,109,-1087.27], "fTop": [-1554.24,109,-1087.27], "entry": [-1615.061328,84.86532600000001,-1321.971764], "segment": 50, "t": 0.4,
+      "connection": {"from":"world:camp","to":"world:pass","along":408.699,"gap":0.05,"turn":"東"}, "length": 342.516, "profile": {"low":42.115,"high":109,"up":66.885,"down":42.75},
+      "climbs": [{"track":"C009","reverse":false,"from":6,"to":7,"start":[-1530,58.99,-1210],"end":[-1518,72.875,-1194],"length":26.289}]
+    },
+    {
+      "id": "P18", "name": "P18 中峰", "region": "creek", "subregion": "creek-creek", "layer": "surface", "xyz": [-1052.42,52,1087.27], "yaw": -1.0995574287564276, "kind": "眺望", "clue": "螢溪回水灣往西根道約 98 m，朝南入徑。橘樹掛崖。",
+      "detail": "青綠草地對面是深色斷崖。橘色樹叢從崖頂一路散落到左側凹口。", "road": "L019", "approach": [-1169.160766,-106.44709400467762,967.8157540000001], "access": "F 選 P18，從圓點循線約 303 m，上攀。", "photo": "P18", "pitch": 0.135, "facing": "西北",
+      "source": "design/ridges.json#P18", "terrain": "中峰", "cityNode": null, "center": [-1052.42,52,1087.27], "fTop": [-1052.42,52,1087.27], "entry": [-1169.160766,-106.44709400467762,967.8157540000001], "segment": 72,
+      "t": 0.8, "connection": {"from":"world:root","to":"world:creek","along":592.234,"gap":0.041,"turn":"南"}, "length": 303.133, "profile": {"low":-106.447,"high":52,"up":158.447,"down":0},
+      "climbs": [{"track":"C010","reverse":false,"from":4,"to":5,"start":[-1126,-67.32499999999999,1014],"end":[-1082,25.37,1054],"length":111.205}]
+    },
+    {
+      "id": "P19", "name": "P19 中峰", "region": "sky", "subregion": "sky-P61", "layer": "surface", "xyz": [-2083.94,194,-1874.85], "yaw": 1.6755160819145563, "kind": "眺望", "clue": "避雨口往磨石稜約 318 m，朝西北入徑。白石間的塔尖。",
+      "detail": "白色坡面上大石與碎石混在一起。偏右的地平線只露出塔身上端。", "road": "L012", "approach": [-1846.85823,162.93986600000002,-1693.9030539999999], "access": "F 選 P19，從圓點循線約 359 m，上攀。", "photo": "P19", "pitch": 0.135, "facing": "東",
+      "source": "design/ridges.json#P19", "terrain": "中峰", "cityNode": null, "center": [-2083.94,194,-1874.85], "fTop": [-2083.94,194,-1874.85], "entry": [-1846.85823,162.93986600000002,-1693.9030539999999], "segment": 142,
+      "t": 0.4, "connection": {"from":"world:ridge","to":"world:pass","along":1149.611,"gap":0.039,"turn":"西北"}, "length": 359.39, "profile": {"low":138.835,"high":194,"up":55.165,"down":24.105},
+      "climbs": [{"track":"C011","reverse":false,"from":3,"to":4,"start":[-2014,139.575,-1882],"end":[-2050,192.85000000000002,-1886],"length":67.657}]
+    },
+    {
+      "id": "P20", "name": "P20 中峰", "region": "falls", "subregion": "falls-P20", "layer": "surface", "xyz": [2996.97,84,-397.27], "yaw": -1.9373154697137058, "kind": "眺望", "clue": "瀑潭往瀑布觀景站約 117 m，朝南入徑。矮脊旁的石針。",
+      "detail": "近處青草很高，對面深色山脊把塔擋去大半，右側仍有細長石柱露出。", "road": "L048", "approach": [2108.72361,-108.84065999999999,-324.22066], "access": "F 選 P20，從圓點循線約 2184 m，上攀。", "photo": "P20", "pitch": 0.135, "facing": "西",
+      "source": "design/ridges.json#P20", "terrain": "中峰", "cityNode": null, "center": [2996.97,84,-397.27], "fTop": [2996.97,84,-397.27], "entry": [2108.72361,-108.84065999999999,-324.22066], "segment": 74, "t": 0,
+      "connection": {"from":"world:look","to":"world:pool","along":628.733,"gap":0.053,"turn":"南"}, "length": 2183.915, "profile": {"low":-118.305,"high":84,"up":276.115,"down":83.274},
+      "climbs": [{"track":"C012","reverse":false,"from":38,"to":39,"start":[2978,-47.305,-322],"end":[3002,83.71000000000001,-382],"length":152.088}]
+    },
+    {
+      "id": "P21", "name": "P21 中峰", "region": "falls", "subregion": "falls-pool", "layer": "surface", "xyz": [2530,153,-146.36], "yaw": -0.9773843811168246, "kind": "眺望", "clue": "瀑潭往瀑布觀景站約 117 m，朝南入徑。青草坡與遠塔。",
+      "detail": "灰塔在視野左邊，塔下是成片深青樹冠。右側崖頂的地勢平緩得多。", "road": "L048", "approach": [2108.72361,-108.84065999999999,-324.22066], "access": "F 選 P21，從圓點循線約 2161 m，上攀。", "photo": "P21", "pitch": 0.135, "facing": "西北",
+      "source": "design/ridges.json#P21", "terrain": "中峰", "cityNode": null, "center": [2530,153,-146.36], "fTop": [2530,153,-146.36], "entry": [2108.72361,-108.84065999999999,-324.22066], "segment": 74, "t": 0,
+      "connection": {"from":"world:look","to":"world:pool","along":628.733,"gap":0.053,"turn":"南"}, "length": 2161.149, "profile": {"low":-118.305,"high":153,"up":329.355,"down":67.514},
+      "climbs": [{"track":"C013","reverse":false,"from":37,"to":38,"start":[2594,2.035,-218],"end":[2502,138.91500000000002,-190],"length":177.602}]
+    },
+    {
+      "id": "P22", "name": "P22 中峰", "region": "mine", "subregion": "mine-P60", "layer": "surface", "xyz": [-787.58,68,-1484.55], "yaw": -0.6108652381980153, "kind": "觀察", "clue": "北脊礦棚往避雨口約 381 m，朝南入徑。疊層紅岩。",
+      "detail": "裸露岩壁上有一層層深淺不一的橫紋，左上方的白坡從紅岩後面探出。", "road": "L013", "approach": [-583.770582,139.7538880042667,-2210.730432], "access": "F 選 P22，從圓點循線約 869 m，上攀。終點比路口低 72 m。", "photo": "P22", "pitch": 0.135, "facing": "西北",
+      "source": "design/ridges.json#P22", "terrain": "中峰", "cityNode": null, "center": [-787.58,68,-1484.55], "fTop": [-787.58,68,-1484.55], "entry": [-583.770582,139.7538880042667,-2210.730432], "segment": 132, "t": 0.8,
+      "connection": {"from":"world:pass","to":"world:mine","along":1083.39,"gap":0.039,"turn":"南"}, "length": 868.944, "profile": {"low":11.13,"high":149.67,"up":66.786,"down":138.54},
+      "climbs": [{"track":"C014","reverse":false,"from":11,"to":12,"start":[-766,18.45,-1518],"end":[-786,64.045,-1506],"length":53.307}]
+    },
+    {
+      "id": "P23", "name": "P23 中峰", "region": "amber", "subregion": "amber-L010-80", "layer": "surface", "xyz": [-1784.24,99,1373.03], "yaw": 0.3141592653589793, "kind": "眺望", "clue": "西稜往松風坡約 773 m，朝東北入徑。崖邊的紅葉。",
+      "detail": "黃草地左邊，一簇橘紅樹冠從灰崖下露出。越過右側凹口，可以找到塔頂。", "road": "L010", "approach": [-1957.61203,71.15213000000001,1415.27395], "access": "F 選 P23，從圓點循線約 218 m，上攀。", "photo": "P23", "pitch": 0.135, "facing": "北",
+      "source": "design/ridges.json#P23", "terrain": "中峰", "cityNode": null, "center": [-1784.24,99,1373.03], "fTop": [-1784.24,99,1373.03], "entry": [-1957.61203,71.15213000000001,1415.27395], "segment": 96, "t": 0,
+      "connection": {"from":"world:west","to":"world:pine","along":772.737,"gap":0.038,"turn":"東北"}, "length": 217.651, "profile": {"low":45.53,"high":99,"up":53.47,"down":25.622},
+      "climbs": [{"track":"C015","reverse":false,"from":3,"to":4,"start":[-1858,46.870000000000005,1402],"end":[-1830,90.64500000000001,1382],"length":57.167}]
+    },
+    {
+      "id": "P24", "name": "P24 中峰", "region": "amber", "subregion": "amber-west", "layer": "surface", "xyz": [-1505.45,25,2286.06], "yaw": 0.03490658503988659, "kind": "觀察", "clue": "西稜往南鞍驛站約 379 m，朝西南入徑。兩樹之間。",
+      "detail": "左右兩片橙色樹冠圍住了前方低處。右邊岩坡一路升高，坡頂也有秋樹。", "road": "L009", "approach": [-1081.3338820000001,76.49496200000004,2087.85207], "access": "F 選 P24，從圓點循線約 930 m，上攀。終點比路口低 51 m。", "photo": "P24", "pitch": 0.135,
+      "facing": "北", "source": "design/ridges.json#P24", "terrain": "中峰", "cityNode": null, "center": [-1505.45,25,2286.06], "fTop": [-1505.45,25,2286.06], "entry": [-1081.3338820000001,76.49496200000004,2087.85207],
+      "segment": 167, "t": 0.4, "connection": {"from":"world:saddle","to":"world:west","along":1374.946,"gap":0.038,"turn":"西南"}, "length": 930.281, "profile": {"low":-34.85,"high":81.285,"up":91.015,"down":142.51},
+      "climbs": [{"track":"C016","reverse":false,"from":16,"to":17,"start":[-1442,-25.36,2270],"end":[-1466,1.75,2290],"length":41.466}]
+    },
+    {
+      "id": "P25", "name": "P25 中峰", "region": "amber", "subregion": "amber-P25", "layer": "surface", "xyz": [-2592.73,118,1714.55], "yaw": 0.715584993317675, "kind": "觀察", "clue": "松風坡往西稜約 553 m，朝西南入徑。林下的兩種秋色。",
+      "detail": "腳前一紅一黃兩叢矮灌木，後方除了橘樹，還有一株極瘦高的綠樹。", "road": "L010", "approach": [-2179.9293159999997,59.198978,1082.229554], "access": "F 選 P25，從圓點循線約 896 m，上攀。", "photo": "P25", "pitch": 0.135, "facing": "東北",
+      "source": "design/ridges.json#P25", "terrain": "中峰", "cityNode": null, "center": [-2592.73,118,1714.55], "fTop": [-2592.73,118,1714.55], "entry": [-2179.9293159999997,59.198978,1082.229554], "segment": 145, "t": 0.4,
+      "connection": {"from":"world:west","to":"world:pine","along":1182.927,"gap":0.038,"turn":"西南"}, "length": 896.211, "profile": {"low":-31.065,"high":118,"up":149.065,"down":90.264},
+      "climbs": [{"track":"C017","reverse":false,"from":7,"to":8,"start":[-2606,-24.44,1598],"end":[-2606,115.205,1686],"length":174.797}]
+    },
+    {
+      "id": "P26", "name": "P26 中峰", "region": "woods", "subregion": "woods-P26", "layer": "surface", "xyz": [-1665.76,52,-160.3], "yaw": -1.6580627893946132, "kind": "觀察", "clue": "森林獵人營地往避雨口約 8 m，朝東南入徑。暗壁下的花帶。",
+      "detail": "淡紫花沿林下空地繞了一圈，越過樹幹就是一面灰黑色的高岩壁。", "road": "L041", "approach": [-1813.40475,112.04999000000001,-988.85419], "access": "F 選 P26，從圓點循線約 1177 m，上攀。終點比路口低 60 m。", "photo": "P26", "pitch": 0.135, "facing": "西",
+      "source": "design/ridges.json#P26", "terrain": "中峰", "cityNode": null, "center": [-1665.76,52,-160.3], "fTop": [-1665.76,52,-160.3], "entry": [-1813.40475,112.04999000000001,-988.85419], "segment": 1, "t": 0,
+      "connection": {"from":"world:camp","to":"world:pass","along":8.356,"gap":0.05,"turn":"東南"}, "length": 1177.483, "profile": {"low":-14.76,"high":116.325,"up":73.925,"down":133.975},
+      "climbs": [{"track":"C018","reverse":false,"from":18,"to":19,"start":[-1634,32.59,-154],"end":[-1650,50.175,-150],"length":24.663}]
+    },
+    {
+      "id": "P27", "name": "P27 中峰", "region": "pasture", "subregion": "pasture-farm", "layer": "surface", "xyz": [1338.18,62,2070], "yaw": 0.8028514559173915, "kind": "眺望", "clue": "漁村往牧村約 369 m，朝南入徑。兩片樹海的交界。",
+      "detail": "黃綠草坡下，粉色樹冠從左邊鋪來，右邊則連成深青色的林海。", "road": "L045", "approach": [1397.876314,-14.759917999999994,1949.0241059999998], "access": "F 選 P27，從圓點循線約 173 m，上攀。", "photo": "P27", "pitch": 0.135, "facing": "東北",
+      "source": "design/ridges.json#P27", "terrain": "中峰", "cityNode": null, "center": [1338.18,62,2070], "fTop": [1338.18,62,2070], "entry": [1397.876314,-14.759917999999994,1949.0241059999998], "segment": 76, "t": 0.8,
+      "connection": {"from":"world:farm","to":"world:fish","along":641.264,"gap":0.052,"turn":"南"}, "length": 172.814, "profile": {"low":-14.76,"high":62,"up":76.76,"down":0},
+      "climbs": [{"track":"C019","reverse":false,"from":4,"to":5,"start":[1390,13.504999999999999,2022],"end":[1342,60.269999999999996,2058],"length":77.052}]
+    },
+    {
+      "id": "P28", "name": "P28 中峰", "region": "sky", "subregion": "sky-P28", "layer": "surface", "xyz": [-1735.45,191,-2355.76], "yaw": 2.321287905152458, "kind": "觀察", "clue": "避雨口往磨石稜約 4 m，朝西北入徑。斑石旁的小空隙。",
+      "detail": "左手大石密布深斑，貼近時鏡頭會收近。往右看是低平白地和零星岩丘。", "road": "L012", "approach": [-1585.39328,164.04998999999998,-1865.99756], "access": "F 選 P28，從圓點循線約 604 m，上攀。", "photo": "P28", "pitch": 0.135, "facing": "東南",
+      "source": "design/ridges.json#P28", "terrain": "中峰", "cityNode": null, "center": [-1735.45,191,-2355.76], "fTop": [-1735.45,191,-2355.76], "entry": [-1585.39328,164.0652968877773,-1865.99756], "segment": 181, "t": 0,
+      "connection": {"from":"world:ridge","to":"world:pass","along":1463.96,"gap":0.05,"turn":"西北"}, "length": 604.153, "profile": {"low":136.855,"high":191,"up":67.065,"down":40.115},
+      "climbs": [{"track":"C020","reverse":false,"from":7,"to":8,"start":[-1726,153.85500000000002,-2306],"end":[-1738,190.19,-2330],"length":47.562}]
+    },
+    {
+      "id": "P29", "name": "P29 中峰", "region": "orchard", "subregion": "orchard-bridge", "layer": "surface", "xyz": [1017.58,109,13.94], "yaw": -1.6580627893946132, "kind": "眺望", "clue": "舊運材橋往曬索坪約 27 m，朝東入徑。塔與索端。",
+      "detail": "左腳外側能找到攀索最上一截木踏板，正前方的塔身高過兩側崖頂。", "road": "L003", "approach": [984.3432628571429,15.806598571428571,32.72028171428576], "access": "F 選 P29，從圓點循線約 119 m，上攀。", "photo": "P29", "pitch": 0.135, "facing": "西",
+      "source": "design/ridges.json#P29", "terrain": "中峰", "cityNode": null, "center": [1017.58,109,13.94], "fTop": [1017.58,109,13.94], "entry": [984.3432628571429,15.806598571428571,32.72028171428576], "segment": 1,
+      "t": 0.9428571428571428, "connection": {"from":"world:yard","to":"world:bridge","along":523.877,"gap":0.035,"turn":"東"}, "length": 118.757, "profile": {"low":15.807,"high":109,"up":93.193,"down":0},
+      "climbs": [{"track":"C021","reverse":false,"from":1,"to":2,"start":[1002,17.65,30],"end":[1018,108.965,18],"length":96.715}]
+    },
+    {
+      "id": "P30", "name": "P30 中峰", "region": "blossom", "subregion": "blossom-P30", "layer": "surface", "xyz": [724.85,81,1679.7], "yaw": 0.41887902047863906, "kind": "眺望", "clue": "東水車往漁村約 148 m，朝南入徑。粉樹旁的綠尖。",
+      "detail": "粉花樹立在兩株針葉樹之間，右側崖頂還有一排粉色樹冠。", "road": "L046", "approach": [909.3939359999999,-25.37226805177505,1303.8729420000002], "access": "F 選 P30，從圓點循線約 639 m，上攀。", "photo": "P30", "pitch": 0.135, "facing": "東北",
+      "source": "design/ridges.json#P30", "terrain": "中峰", "cityNode": null, "center": [724.85,81,1679.7], "fTop": [724.85,81,1679.7], "entry": [909.3939359999999,-25.37226805177505,1303.8729420000002], "segment": 121,
+      "t": 0.8, "connection": {"from":"world:fish","to":"world:wheel","along":996.838,"gap":0.052,"turn":"南"}, "length": 638.821, "profile": {"low":-28.31,"high":81,"up":109.872,"down":3.5},
+      "climbs": [{"track":"C022","reverse":false,"from":5,"to":6,"start":[870,-26.4,1636],"end":[834,12.165,1654],"length":56.802}]
+    },
+    {
+      "id": "P31", "name": "P31 中峰", "region": "blossom", "subregion": "blossom-P31", "layer": "surface", "xyz": [2327.88,76,627.27], "yaw": -0.017453292519943295, "kind": "眺望", "clue": "漁村往東水車約 35 m，朝北入徑。橋索與石柱。",
+      "detail": "左側高樹遮住一截橋身，細索從枝葉旁向右上方斜伸，遠處是尖石和圓山。", "road": "L046", "approach": [1672.77304,-89.94806,1782.05715], "access": "F 選 P31，從圓點循線約 1463 m，上攀。", "photo": "P31", "pitch": 0.135, "facing": "北",
+      "source": "design/ridges.json#P31", "terrain": "中峰", "cityNode": null, "center": [2327.88,76,627.27], "fTop": [2327.88,76,627.27], "entry": [1672.77304,-89.94806,1782.05715], "segment": 3, "t": 1,
+      "connection": {"from":"world:fish","to":"world:wheel","along":34.875,"gap":0.052,"turn":"北"}, "length": 1462.958, "profile": {"low":-99.18,"high":76,"up":193.143,"down":27.195},
+      "climbs": [{"track":"C023","reverse":false,"from":19,"to":20,"start":[2302,-45.510000000000005,674],"end":[2322,74.935,638],"length":130.213}]
+    },
+    {
+      "id": "P32", "name": "P32 中峰", "region": "creek", "subregion": "creek-P32", "layer": "surface", "xyz": [-829.39,44,1380], "yaw": 1.3264502315156903, "kind": "眺望", "clue": "流螢灣往螢溪回水灣約 367 m，朝西南入徑。橫跨谷口的兩條橋。",
+      "detail": "從青草地往東看，左側塔旁和右側崖邊各伸出一段橋面，中間露出粉色林帶。", "road": "L031", "approach": [-606.031644,-82.04848799999999,1424.101746], "access": "F 選 P32，從圓點循線約 396 m，上攀。", "photo": "P32", "pitch": 0.135, "facing": "東",
+      "source": "design/ridges.json#P32", "terrain": "中峰", "cityNode": null, "center": [-829.39,44,1380], "fTop": [-829.39,44,1380], "entry": [-606.031644,-82.04848799999999,1424.101746], "segment": 44, "t": 0.4,
+      "connection": {"from":"world:bend","to":"world:creek","along":367.013,"gap":0.046,"turn":"西南"}, "length": 395.533, "profile": {"low":-82.048,"high":44,"up":128.998,"down":2.95},
+      "climbs": [{"track":"C024","reverse":false,"from":4,"to":5,"start":[-826,-53.59,1474],"end":[-834,42.965,1394],"length":130.488}]
+    },
+    {
+      "id": "P33", "name": "P33 中峰", "region": "amber", "subregion": "amber-west", "layer": "surface", "xyz": [-1728.48,13,1930.61], "yaw": 1.5184364492350666, "kind": "觀察", "clue": "西稜往松風坡約 580 m，朝西南入徑。崖腳空坪。",
+      "detail": "黃褐色空坪正對陡直的淺灰岩壁，右側壁面降下去的地方才有橘色樹叢。", "road": "L010", "approach": [-1813.630106,82.27091800000001,1536.45033], "access": "F 選 P33，從圓點循線約 748 m，全程步行。終點比路口低 69 m。", "photo": "P33", "pitch": 0.135, "facing": "東",
+      "source": "design/ridges.json#P33", "terrain": "中峰", "cityNode": null, "center": [-1728.48,13,1930.61], "fTop": [-1728.48,13,1930.61], "entry": [-1813.630106,82.27091800000001,1536.45033], "segment": 71, "t": 0.4,
+      "connection": {"from":"world:west","to":"world:pine","along":580.064,"gap":0.038,"turn":"西南"}, "length": 747.949, "profile": {"low":-35.205,"high":82.271,"up":51.34,"down":120.611}, "climbs": []
+    },
+    {
+      "id": "P34", "name": "P34 中峰", "region": "fish", "subregion": "fish-P34", "layer": "surface", "xyz": [2216.36,42,2160.61], "yaw": -0.9250245035569946, "kind": "眺望", "clue": "漁村往牧村約 369 m，朝南入徑。山坳裡的粉色長帶。",
+      "detail": "兩叢矮樹之間，粉花林填滿兩側山坡的缺口，霧裡的塔只剩輪廓。", "road": "L045", "approach": [1397.876314,-14.759917999999994,1949.0241059999998], "access": "F 選 P34，從圓點循線約 1082 m，上攀。", "photo": "P34", "pitch": 0.135, "facing": "西北",
+      "source": "design/ridges.json#P34", "terrain": "中峰", "cityNode": null, "center": [2216.36,42,2160.61], "fTop": [2216.36,42,2160.61], "entry": [1397.876314,-14.759917999999994,1949.0241059999998], "segment": 76, "t": 0.8,
+      "connection": {"from":"world:farm","to":"world:fish","along":641.264,"gap":0.052,"turn":"南"}, "length": 1082.177, "profile": {"low":-26.915,"high":45.645,"up":129.61,"down":72.85},
+      "climbs": [{"track":"C025","reverse":false,"from":13,"to":14,"start":[2218,-21.78,2226],"end":[2218,31.875,2190],"length":66.69}]
+    },
+    {
+      "id": "P35", "name": "P35 中峰", "region": "fish", "subregion": "fish-P35", "layer": "surface", "xyz": [3171.21,88,648.18], "yaw": -1.1868238913561442, "kind": "眺望", "clue": "漁村往東水車約 35 m，朝北入徑。林間的石尖。",
+      "detail": "看兩根高樹幹中間，遠處尖石的顏色比周圍山坡深。向左還有一小片粉林。", "road": "L046", "approach": [1672.77304,-89.94806,1782.05715], "access": "F 選 P35，從圓點循線約 2069 m，上攀。", "photo": "P35", "pitch": 0.135, "facing": "西",
+      "source": "design/ridges.json#P35", "terrain": "中峰", "cityNode": null, "center": [3171.21,88,648.18], "fTop": [3171.21,88,648.18], "entry": [1672.77304,-89.94806,1782.05715], "segment": 3, "t": 1,
+      "connection": {"from":"world:fish","to":"world:wheel","along":34.875,"gap":0.052,"turn":"北"}, "length": 2069.38, "profile": {"low":-104.72,"high":88,"up":257.373,"down":79.425},
+      "climbs": [{"track":"C026","reverse":false,"from":24,"to":25,"start":[3074,-63.1,662],"end":[3130,80.36500000000001,654],"length":158.367}]
+    },
+    {
+      "id": "P36", "name": "P36 中峰", "region": "sky", "subregion": "sky-P28", "layer": "surface", "xyz": [-1282.42,85,-2634.55], "yaw": 1.7627825445142729, "kind": "觀察", "clue": "北脊礦棚往避雨口約 311 m，朝西北入徑。紅白兩壁。",
+      "detail": "岩層從左邊灰白忽然轉為赭紅，腳下也有銀灰與黃褐兩種草交錯生長。", "road": "L013", "approach": [-524.550296,148.76492199999998,-2246.108506], "access": "F 選 P36，從圓點循線約 1515 m，上攀。終點比路口低 64 m。", "photo": "P36", "pitch": 0.135, "facing": "東",
+      "source": "design/ridges.json#P36", "terrain": "中峰", "cityNode": null, "center": [-1282.42,85,-2634.55], "fTop": [-1282.42,85,-2634.55], "entry": [-524.550296,148.76492199999998,-2246.108506], "segment": 141, "t": 0.4,
+      "connection": {"from":"world:pass","to":"world:mine","along":1152.995,"gap":0.039,"turn":"西北"}, "length": 1515.328, "profile": {"low":22.913,"high":152.395,"up":102.588,"down":166.352},
+      "climbs": [{"track":"C027","reverse":false,"from":20,"to":21,"start":[-1298,44.239999999999995,-2730],"end":[-1306,53.53,-2722],"length":14.794}]
+    },
+    {
+      "id": "P37", "name": "P37 中峰", "region": "amber", "subregion": "amber-pine", "layer": "surface", "xyz": [-2599.7,69,780.61], "yaw": 0.8203047484373349, "kind": "觀察", "clue": "松風坡往林村約 44 m，朝西南入徑。一高一低的橘樹。",
+      "detail": "近處樹下有鮮紅灌木，另一棵橘樹立在岩坡之間的低處，兩旁石壁向內收。", "road": "L038", "approach": [-2388.681214,73.91078,570.313448], "access": "F 選 P37，從圓點循線約 305 m，上攀。終點比路口低 5 m。", "photo": "P37", "pitch": 0.135, "facing": "東北",
+      "source": "design/ridges.json#P37", "terrain": "中峰", "cityNode": null, "center": [-2599.7,69,780.61], "fTop": [-2599.7,69,780.61], "entry": [-2388.681214,73.91078,570.313448], "segment": 5, "t": 0.4,
+      "connection": {"from":"world:pine","to":"world:woods","along":43.981,"gap":0.049,"turn":"西南"}, "length": 305.032, "profile": {"low":52.245,"high":73.911,"up":16.755,"down":21.666},
+      "climbs": [{"track":"C028","reverse":false,"from":1,"to":2,"start":[-2550,52.245000000000005,734],"end":[-2558,64.61500000000001,742],"length":17.195}]
+    },
+    {
+      "id": "P38", "name": "P38 中峰", "region": "falls", "subregion": "falls-P58", "layer": "surface", "xyz": [1386.97,90,6.97], "yaw": -1.5184364492350666, "kind": "眺望", "clue": "瀑布觀景站往曬索坪約 441 m，朝西入徑。拱橋上方的塔。",
+      "detail": "身前草地逐漸收窄，左下方的橋有連續拱孔，橋後的塔和深色岩柱幾乎重疊。", "road": "L047", "approach": [1511.2935,-33.997890000000005,52.31483], "access": "F 選 P38，從圓點循線約 201 m，上攀。", "photo": "P38", "pitch": 0.135, "facing": "西",
+      "source": "design/ridges.json#P38", "terrain": "中峰", "cityNode": null, "center": [1386.97,90,6.97], "fTop": [1386.97,90,6.97], "entry": [1511.2935,-33.997890000000005,52.31483], "segment": 76, "t": 0,
+      "connection": {"from":"world:yard","to":"world:look","along":622.635,"gap":0.052,"turn":"西"}, "length": 200.801, "profile": {"low":-33.998,"high":90,"up":123.998,"down":0},
+      "climbs": [{"track":"C029","reverse":false,"from":2,"to":3,"start":[1478,-22.28,42],"end":[1390,90,10],"length":156.432}]
+    },
+    {
+      "id": "P39", "name": "P39 中峰", "region": "amber", "subregion": "amber-pine", "layer": "surface", "xyz": [-2955.15,36,501.82], "yaw": 0.9599310885968813, "kind": "觀察", "clue": "松風坡往林村約 44 m，朝西南入徑。紅灌木後的窄峰。",
+      "detail": "紅葉灌木旁有大片淡黃色小花。兩棵深綠樹後方的灰色山峰向上收窄。", "road": "L038", "approach": [-2388.681214,73.91078,570.313448], "access": "F 選 P39，從圓點循線約 1192 m，全程步行。終點比路口低 38 m。", "photo": "P39", "pitch": 0.135, "facing": "東北",
+      "source": "design/ridges.json#P39", "terrain": "中峰", "cityNode": null, "center": [-2955.15,36,501.82], "fTop": [-2955.15,36,501.82], "entry": [-2388.681214,73.91078,570.313448], "segment": 5, "t": 0.4,
+      "connection": {"from":"world:pine","to":"world:woods","along":43.981,"gap":0.049,"turn":"西南"}, "length": 1191.688, "profile": {"low":-27.83,"high":73.911,"up":88.78,"down":126.691}, "climbs": []
+    },
+    {
+      "id": "P40", "name": "P40 中峰", "region": "quarry", "subregion": "quarry-P40", "layer": "surface", "xyz": [-2327.88,183,-1435.76], "yaw": 1.0297442586766543, "kind": "眺望", "clue": "磨石稜往避雨口約 601 m，朝西北入徑。裸地和白坡的交界。",
+      "detail": "近處褐色硬地散著圓石，左側兩處突起的岩頂已經變白，右側仍是草坡。", "road": "L012", "approach": [-2175.00462,136.87253,-1263.957568], "access": "F 選 P40，從圓點循線約 314 m，上攀。", "photo": "P40", "pitch": 0.135, "facing": "東北",
+      "source": "design/ridges.json#P40", "terrain": "中峰", "cityNode": null, "center": [-2327.88,183,-1435.76], "fTop": [-2327.88,183,-1435.76], "entry": [-2175.00462,136.87253,-1263.957568], "segment": 74, "t": 0.4,
+      "connection": {"from":"world:ridge","to":"world:pass","along":601.406,"gap":0.039,"turn":"西北"}, "length": 313.765, "profile": {"low":86.565,"high":183,"up":96.435,"down":50.308},
+      "climbs": [{"track":"C030","reverse":false,"from":2,"to":3,"start":[-2310,89.88,-1378],"end":[-2334,179.15,-1414],"length":101.746}]
+    },
+    {
+      "id": "P41", "name": "P41 中峰", "region": "amber", "subregion": "amber-west", "layer": "surface", "xyz": [-1198.79,128,1993.33], "yaw": -0.9773843811168246, "kind": "觀察", "clue": "西稜往南鞍驛站約 198 m，朝東北入徑。秋草短徑。",
+      "detail": "近處橘紅枝葉貼著草梢，前方一棵瘦長的常綠樹高出整排秋色樹冠。", "road": "L009", "approach": [-1243.75241,114.81048000000001,2021.27779], "access": "F 選 P41，從圓點循線約 60 m，全程步行。", "photo": "P41", "pitch": 0.135, "facing": "西北",
+      "source": "design/ridges.json#P41", "terrain": "中峰", "cityNode": null, "center": [-1198.79,128,1993.33], "fTop": [-1198.79,128,1993.33], "entry": [-1243.75241,114.81048000000001,2021.27779], "segment": 190, "t": 0,
+      "connection": {"from":"world:saddle","to":"world:west","along":1556.213,"gap":0.038,"turn":"東北"}, "length": 59.878, "profile": {"low":114.81,"high":128,"up":13.19,"down":0}, "climbs": []
+    },
+    {
+      "id": "P42", "name": "P42 中峰", "region": "sky", "subregion": "sky-pass", "layer": "surface", "xyz": [-1393.94,83,-2132.73], "yaw": -0.7853981633974483, "kind": "觀察", "clue": "避雨口往北脊礦棚約 417 m，朝北入徑。白谷孤樹。",
+      "detail": "白草地盡頭只有一株明顯的針葉樹，灰白山壁從兩側夾過來。", "road": "L013", "approach": [-1183.35326,86.52499,-1955.95806], "access": "F 選 P42，從圓點循線約 451 m，下索再上攀。終點比路口低 4 m。", "photo": "P42", "pitch": 0.135, "facing": "西北",
+      "source": "design/ridges.json#P42", "terrain": "中峰", "cityNode": null, "center": [-1393.94,83,-2132.73], "fTop": [-1393.94,83,-2132.73], "entry": [-1183.35326,86.52499,-1955.95806], "segment": 51, "t": 0,
+      "connection": {"from":"world:pass","to":"world:mine","along":416.638,"gap":0.039,"turn":"北"}, "length": 450.864, "profile": {"low":19.635,"high":86.525,"up":66.225,"down":69.75},
+      "climbs": [
+        {"track":"C031","reverse":true,"from":2,"to":3,"start":[-1194,79.165,-2014],"end":[-1234,44.269999999999996,-2014],"length":53.354},
+        {"track":"C032","reverse":false,"from":13,"to":14,"start":[-1294,43.365,-2174],"end":[-1306,62.735,-2162],"length":26.041}
+      ]
+    },
+    {
+      "id": "P43", "name": "P43 中峰", "region": "woods", "subregion": "woods-P43", "layer": "surface", "xyz": [-1610,65,327.58], "yaw": 1.8151424220741028, "kind": "眺望", "clue": "螢溪回水灣往西根道約 101 m，朝北入徑。山頭露出的塔冠。",
+      "detail": "左邊一座圓山遮住塔身，塔冠剛好落在山頂上。樹幹旁有塊淺色大石。", "road": "L019", "approach": [-1166.1111779999999,-106.303922,966.846162], "access": "F 選 P43，從圓點循線約 1007 m，上攀。", "photo": "P43", "pitch": 0.135, "facing": "東",
+      "source": "design/ridges.json#P43", "terrain": "中峰", "cityNode": null, "center": [-1610,65,327.58], "fTop": [-1610,65,327.58], "entry": [-1166.1111779999999,-106.303922,966.846162], "segment": 72, "t": 0.4,
+      "connection": {"from":"world:root","to":"world:creek","along":589.03,"gap":0.041,"turn":"北"}, "length": 1007.065, "profile": {"low":-133.2,"high":65,"up":198.2,"down":26.896},
+      "climbs": [{"track":"C033","reverse":false,"from":14,"to":15,"start":[-1590,-18.95,270],"end":[-1614,62.32,298],"length":91.37}]
+    },
+    {
+      "id": "P44", "name": "P44 中峰", "region": "mine", "subregion": "mine-shaft", "layer": "surface", "xyz": [104.55,105,-1665.76], "yaw": 2.426007660272118, "kind": "眺望", "clue": "公共礦道往北脊礦棚約 179 m，朝西入徑。黃草地上的三種山色。",
+      "detail": "近處黃草、遠處紅坡，中間夾著一片青藍樹叢。轉向右邊就是高塔。", "road": "L014", "approach": [248.981262,68.156472,-1655.045358], "access": "F 選 P44，從圓點循線約 182 m，全程步行。", "photo": "P44", "pitch": 0.135, "facing": "東南",
+      "source": "design/ridges.json#P44", "terrain": "中峰", "cityNode": null, "center": [104.55,105,-1665.76], "fTop": [104.55,105,-1665.76], "entry": [248.981262,68.156472,-1655.045358], "segment": 118, "t": 0.4,
+      "connection": {"from":"world:mine","to":"world:shaft","along":966.715,"gap":0.039,"turn":"西"}, "length": 181.682, "profile": {"low":61.02,"high":105,"up":43.98,"down":7.136}, "climbs": []
+    },
+    {
+      "id": "P45", "name": "P45 中峰", "region": "pasture", "subregion": "pasture-P45", "layer": "surface", "xyz": [1296.36,44,2550.91], "yaw": -0.6806784082777885, "kind": "觀察", "clue": "牧村往漁村約 10 m，朝東南入徑。林下的回程索。",
+      "detail": "蕨叢前方的樹幹旁，一列細窄踏板向上貼著岩壁延伸，回牧村要從這裡攀回去。", "road": "L045", "approach": [1095.788372,104.05155,2331.677714], "access": "F 選 P45，從圓點循線約 337 m，下索。終點比路口低 60 m。", "photo": "P45", "pitch": 0.135, "facing": "西北",
+      "source": "design/ridges.json#P45", "terrain": "中峰", "cityNode": null, "center": [1296.36,44,2550.91], "fTop": [1296.36,44,2550.91], "entry": [1095.788372,104.05155,2331.677714], "segment": 1, "t": 0.4,
+      "connection": {"from":"world:farm","to":"world:fish","along":10.26,"gap":0.052,"turn":"東南"}, "length": 337.494, "profile": {"low":44,"high":104.052,"up":0.23,"down":60.282},
+      "climbs": [{"track":"C034","reverse":true,"from":8,"to":9,"start":[1282,55.465,2538],"end":[1290,44.870000000000005,2546],"length":15.78}]
+    },
+    {
+      "id": "P46", "name": "P46 中峰", "region": "sky", "subregion": "sky-pass", "layer": "surface", "xyz": [-1533.33,193,-1721.52], "yaw": -0.4363323129985824, "kind": "眺望", "clue": "避雨口往森林獵人營地約 139 m，朝東入徑。白坡上的黑點。",
+      "detail": "白坡往西北展開，左下有零星深色小樹，坡頂孤立的石尖很容易辨認。", "road": "L041", "approach": [-1596.5536,148.20906,-1731.14265], "access": "F 選 P46，從圓點循線約 85 m，上攀。", "photo": "P46", "pitch": 0.135, "facing": "西北",
+      "source": "design/ridges.json#P46", "terrain": "中峰", "cityNode": null, "center": [-1533.33,193,-1721.52], "fTop": [-1533.33,193,-1721.52], "entry": [-1596.5536,148.20906,-1731.14265], "segment": 101, "t": 0,
+      "connection": {"from":"world:camp","to":"world:pass","along":824.948,"gap":0.05,"turn":"東"}, "length": 85.472, "profile": {"low":148.209,"high":193,"up":44.791,"down":0},
+      "climbs": [{"track":"C035","reverse":false,"from":1,"to":2,"start":[-1570,153.465,-1722],"end":[-1542,192.075,-1722],"length":48.169}]
+    },
+    {
+      "id": "P47", "name": "P47 中峰", "region": "amber", "subregion": "amber-P47", "layer": "surface", "xyz": [-2104.85,61,2460.3], "yaw": 0.5585053606381855, "kind": "眺望", "clue": "西稜往松風坡約 588 m，朝西南入徑。紅土地邊的層疊山線。",
+      "detail": "腳下紅土地只有幾叢短草，對面山線連續起伏，橙紅樹冠散在坡腳與稜頂。", "road": "L010", "approach": [-1820.826386,81.929988,1532.957614], "access": "F 選 P47，從圓點循線約 1163 m，上攀。終點比路口低 21 m。", "photo": "P47", "pitch": 0.135, "facing": "東北",
+      "source": "design/ridges.json#P47", "terrain": "中峰", "cityNode": null, "center": [-2104.85,61,2460.3], "fTop": [-2104.85,61,2460.3], "entry": [-1820.826386,81.929988,1532.957614], "segment": 72, "t": 0.4,
+      "connection": {"from":"world:west","to":"world:pine","along":588.073,"gap":0.038,"turn":"西南"}, "length": 1163.026, "profile": {"low":-70.69,"high":81.93,"up":131.69,"down":152.62},
+      "climbs": [{"track":"C036","reverse":false,"from":8,"to":9,"start":[-2106,-27.475,2362],"end":[-2130,46.68,2406],"length":93.912}]
+    },
+    {
+      "id": "P48", "name": "P48 中峰", "region": "woods", "subregion": "woods-woods", "layer": "surface", "xyz": [-2523.03,166,-195.15], "yaw": 2.740166925631097, "kind": "眺望", "clue": "林村往磨石稜約 146 m，朝東入徑。山口斜線。",
+      "detail": "草坪右前方兩座石峰一高一低，一道窄長的淺色斜線穿過它們之間的缺口。", "road": "L039", "approach": [-2620.06844,43.958870000000005,-180.53126], "access": "F 選 P48，從圓點循線約 195 m，上攀。", "photo": "P48", "pitch": 0.135, "facing": "東南",
+      "source": "design/ridges.json#P48", "terrain": "中峰", "cityNode": null, "center": [-2523.03,166,-195.15], "fTop": [-2523.03,166,-195.15], "entry": [-2620.06844,43.958870000000005,-180.53126], "segment": 18, "t": 0,
+      "connection": {"from":"world:woods","to":"world:ridge","along":146.123,"gap":0.049,"turn":"東"}, "length": 195.149, "profile": {"low":43.959,"high":166,"up":122.041,"down":0},
+      "climbs": [{"track":"C037","reverse":false,"from":2,"to":3,"start":[-2538,87.245,-214],"end":[-2526,166,-198],"length":85.396}]
+    },
+    {
+      "id": "P49", "name": "P49 中峰", "region": "amber", "subregion": "amber-L010-150", "layer": "surface", "xyz": [-2258.18,121,1331.21], "yaw": 0.17453292519943295, "kind": "眺望", "clue": "松風坡往西稜約 800 m，朝西南入徑。平崖與尖峰。",
+      "detail": "右側長崖像被削平，左側卻有連續的尖峰。最右邊草叢旁還留著索端木樁。", "road": "L010", "approach": [-2036.884648,62.37587811126734,1276.2222900000002], "access": "F 選 P49，從圓點循線約 287 m，上攀。", "photo": "P49", "pitch": 0.135, "facing": "北",
+      "source": "design/ridges.json#P49", "terrain": "中峰", "cityNode": null, "center": [-2258.18,121,1331.21], "fTop": [-2258.18,121,1331.21], "entry": [-2036.884648,62.37587811126734,1276.2222900000002], "segment": 115,
+      "t": 0.8, "connection": {"from":"world:west","to":"world:pine","along":935.349,"gap":0.038,"turn":"西南"}, "length": 287.156, "profile": {"low":49.94,"high":121,"up":71.06,"down":12.436},
+      "climbs": [{"track":"C038","reverse":false,"from":2,"to":3,"start":[-2230,55.230000000000004,1314],"end":[-2246,120.71000000000001,1326],"length":71.448}]
+    },
+    {
+      "id": "P50", "name": "P50 中峰", "region": "orchard", "subregion": "orchard-P50", "layer": "surface", "xyz": [622,60,6], "yaw": -1.5707963267948966, "kind": "觀察", "clue": "塔基東門往舊運材橋約 30 m，朝南入徑。樹幹夾住的塔身。",
+      "detail": "貼著樹叢往西看，塔身被近處樹幹切成小段，左側空隙露出連排橋拱。", "road": "L004", "approach": [119.29927,0.03556,-8.31866], "access": "F 選 P50，從圓點循線約 652 m，上攀。", "photo": "P50", "pitch": 0.135, "facing": "西",
+      "source": "design/ridges.json#P50", "terrain": "中峰", "cityNode": null, "center": [620.3,60,6.97], "fTop": [622,60,6], "entry": [119.29927,0.03556,-8.31866], "segment": 110, "t": 0,
+      "connection": {"from":"world:bridge","to":"world:east","along":882.398,"gap":0.036,"turn":"南"}, "length": 652.284, "profile": {"low":-75.23,"high":60,"up":135.23,"down":75.266},
+      "climbs": [{"track":"C039","reverse":false,"from":6,"to":7,"start":[582,-75.23,-62],"end":[610,59.825,-2],"length":154.798}]
+    },
+    {
+      "id": "P51", "name": "P51 中峰", "region": "quarry", "subregion": "quarry-P63", "layer": "surface", "xyz": [-2557.88,157,-1198.79], "yaw": 0.24434609527920614, "kind": "眺望", "clue": "磨石稜往避雨口約 361 m，朝西北入徑。索端與三座石峰。",
+      "detail": "左邊木樁標出回程索端。往右依序能找到細石針、白色平頂和一座褐色石峰。", "road": "L012", "approach": [-2349.25994,138.69823,-1100.38637], "access": "F 選 P51，從圓點循線約 359 m，上攀。", "photo": "P51", "pitch": 0.135, "facing": "北",
+      "source": "design/ridges.json#P51", "terrain": "中峰", "cityNode": null, "center": [-2557.88,157,-1198.79], "fTop": [-2557.88,157,-1198.79], "entry": [-2349.25994,138.69823,-1100.38637], "segment": 45, "t": 0,
+      "connection": {"from":"world:ridge","to":"world:pass","along":360.842,"gap":0.039,"turn":"西北"}, "length": 358.624, "profile": {"low":73.085,"high":157,"up":83.915,"down":65.613},
+      "climbs": [{"track":"C040","reverse":false,"from":5,"to":6,"start":[-2502,73.08500000000001,-1210],"end":[-2562,156.93,-1204],"length":113.64}]
+    },
+    {
+      "id": "P52", "name": "P52 中峰", "region": "mine", "subregion": "mine-P52", "layer": "surface", "xyz": [27.88,92,-2306.97], "yaw": 2.0420352248333655, "kind": "觀察", "clue": "北脊礦棚往高地蓄水湖約 666 m，朝南入徑。紅谷裡的青樹。",
+      "detail": "黃草盡頭的谷底有幾棵深青樹，背後一整面赭色岩壁把遠景遮住。", "road": "L049", "approach": [366.44089,159.15505000000002,-2329.29116], "access": "F 選 P52，從圓點循線約 642 m，下索再上攀。終點比路口低 67 m。", "photo": "P52", "pitch": 0.135, "facing": "東南",
+      "source": "design/ridges.json#P52", "terrain": "中峰", "cityNode": null, "center": [27.88,92,-2306.97], "fTop": [27.88,92,-2306.97], "entry": [366.44089,159.15505000000002,-2329.29116], "segment": 81, "t": 0,
+      "connection": {"from":"world:mine","to":"world:head","along":665.766,"gap":0.053,"turn":"南"}, "length": 641.73, "profile": {"low":35.18,"high":159.155,"up":56.82,"down":123.975},
+      "climbs": [
+        {"track":"C041","reverse":true,"from":15,"to":16,"start":[190,39.08,-2196],"end":[186,35.86,-2198],"length":5.516},
+        {"track":"C042","reverse":false,"from":22,"to":23,"start":[90,72.845,-2266],"end":[82,78.16499999999999,-2266],"length":9.776}
+      ]
+    },
+    {
+      "id": "P53", "name": "P53 中峰", "region": "orchard", "subregion": "orchard-P53", "layer": "surface", "xyz": [278.79,120,-425.15], "yaw": -2.5656340004316647, "kind": "眺望", "clue": "塔基東門往舊運材橋約 31 m，朝北入徑。近塔草地。",
+      "detail": "兩側尖樹襯出塔身的直立石稜，連一排排狹長的開口也能看清楚。", "road": "L004", "approach": [120.833652,0.03556,-8.762068], "access": "F 選 P53，從圓點循線約 581 m，上攀。", "photo": "P53", "pitch": 0.135, "facing": "西南",
+      "source": "design/ridges.json#P53", "terrain": "中峰", "cityNode": null, "center": [278.79,120,-425.15], "fTop": [278.79,120,-425.15], "entry": [120.833652,0.03556,-8.762068], "segment": 109, "t": 0.8,
+      "connection": {"from":"world:bridge","to":"world:east","along":880.8,"gap":0.036,"turn":"北"}, "length": 580.559, "profile": {"low":-0.285,"high":120,"up":121.215,"down":1.251},
+      "climbs": [{"track":"C043","reverse":false,"from":10,"to":11,"start":[134,23.68,-348],"end":[180,83.245,-370],"length":81.93}]
+    },
+    {
+      "id": "P54", "name": "P54 中峰", "region": "woods", "subregion": "woods-P54", "layer": "surface", "xyz": [-1129.09,117,195.15], "yaw": 1.7453292519943295, "kind": "眺望", "clue": "螢溪回水灣往西根道約 228 m，朝西北入徑。綠坡上的兩個樹影。",
+      "detail": "遠塔在左，右側兩株針葉樹一高一矮。腳下草色從濃綠漸漸過渡到裸土。", "road": "L019", "approach": [-1047.6714519999998,-124.56765197574686,927.510232], "access": "F 選 P54，從圓點循線約 972 m，上攀。", "photo": "P54", "pitch": 0.135, "facing": "東",
+      "source": "design/ridges.json#P54", "terrain": "中峰", "cityNode": null, "center": [-1129.09,117,195.15], "fTop": [-1129.09,117,195.15], "entry": [-1047.6714519999998,-124.56765197574686,927.510232], "segment": 56,
+      "t": 0.8, "connection": {"from":"world:root","to":"world:creek","along":462.534,"gap":0.041,"turn":"西北"}, "length": 972.211, "profile": {"low":-134.72,"high":117,"up":251.72,"down":10.152},
+      "climbs": [{"track":"C044","reverse":false,"from":10,"to":11,"start":[-1034,-27.05,346],"end":[-1058,46.915,314],"length":86.709}]
+    },
+    {
+      "id": "P55", "name": "P55 中峰", "region": "woods", "subregion": "woods-P55", "layer": "surface", "xyz": [-3164.24,54,-446.06], "yaw": 2.2165681500327987, "kind": "眺望", "clue": "林村往磨石稜約 141 m，朝西入徑。兩棵高樹外的林線。",
+      "detail": "兩棵近樹下面開著紫白小花，左邊山坡上還有一排排更矮的深綠小樹。", "road": "L039", "approach": [-2620.003742,43.342082000000005,-175.70618000000002], "access": "F 選 P55，從圓點循線約 976 m，上攀。", "photo": "P55", "pitch": 0.135, "facing": "東南",
+      "source": "design/ridges.json#P55", "terrain": "中峰", "cityNode": null, "center": [-3164.24,54,-446.06], "fTop": [-3164.24,54,-446.06], "entry": [-2620.003742,43.342082000000005,-175.70618000000002], "segment": 17,
+      "t": 0.4, "connection": {"from":"world:woods","to":"world:ridge","along":141.258,"gap":0.049,"turn":"西"}, "length": 976.302, "profile": {"low":-82.84,"high":54,"up":143.82,"down":133.162},
+      "climbs": [{"track":"C045","reverse":false,"from":11,"to":12,"start":[-3274,-82.84,-390],"end":[-3194,52.82000000000001,-438],"length":173.073}]
+    },
+    {
+      "id": "P56", "name": "P56 小峰", "region": "pasture", "subregion": "pasture-P68", "layer": "surface", "xyz": [446.06,60,3087.58], "yaw": -0.5235987755982988, "kind": "觀察", "clue": "牧村往南鞍驛站約 342 m，朝南入徑。崖下的黃草坪。",
+      "detail": "正面灰壁幾乎填滿視野，回程的踏板從右側貼壁往上延伸。", "road": "L044", "approach": [760.68694,124.20150000000001,2388.24347], "access": "F 選 P56，從圓點循線約 874 m，下索。終點比路口低 64 m。", "photo": "P56", "pitch": 0.135, "facing": "西北",
+      "source": "design/ridges.json#P56", "terrain": "小峰", "cityNode": null, "center": [446.06,60,3087.58], "fTop": [446.06,60,3087.58], "entry": [760.68694,124.20150000000001,2388.24347], "segment": 84, "t": 0,
+      "connection": {"from":"world:saddle","to":"world:farm","along":696.605,"gap":0.051,"turn":"南"}, "length": 874.022, "profile": {"low":59.515,"high":170.66,"up":54.148,"down":118.35},
+      "climbs": [{"track":"C046","reverse":true,"from":9,"to":10,"start":[462,100.66,3038],"end":[446,59.515,3082],"length":117.014}]
+    },
+    {
+      "id": "P57", "name": "P57 小峰", "region": "amber", "subregion": "amber-P25", "layer": "surface", "xyz": [-2850.61,99,1491.52], "yaw": 1.2915436464758039, "kind": "眺望", "clue": "松風坡往西稜約 517 m，朝西南入徑。秋林的兩道缺口。",
+      "detail": "身前左側的回程木樁旁，橘黃樹叢順著岩壁兩道缺口往下散開。", "road": "L010", "approach": [-2207.3781,60.052247999816196,1058.9958199999999], "access": "F 選 P57，從圓點循線約 910 m，上攀。", "photo": "P57", "pitch": 0.135, "facing": "東",
+      "source": "design/ridges.json#P57", "terrain": "小峰", "cityNode": null, "center": [-2850.61,99,1491.52], "fTop": [-2850.61,99,1491.52], "entry": [-2207.3781,60.052247999816196,1058.9958199999999], "segment": 149, "t": 0.8,
+      "connection": {"from":"world:west","to":"world:pine","along":1219.015,"gap":0.038,"turn":"西南"}, "length": 910.377, "profile": {"low":-43.26,"high":99,"up":142.26,"down":103.312},
+      "climbs": [{"track":"C047","reverse":false,"from":5,"to":6,"start":[-2822,-43.26,1462],"end":[-2850,98.275,1486],"length":150.181}]
+    },
+    {
+      "id": "P58", "name": "P58 小峰", "region": "falls", "subregion": "falls-P58", "layer": "surface", "xyz": [1756.36,153,97.58], "yaw": 0.7853981633974483, "kind": "眺望", "clue": "瀑布觀景站往曬索坪約 516 m，朝東南入徑。青草間的白瀑。",
+      "detail": "細橋從左邊斜跨上崖，橋的右端附近有一道白瀑落下，旁邊還立著尖石。", "road": "L047", "approach": [1484.73747,-43.260637135526366,120.605496], "access": "F 選 P58，從圓點循線約 468 m，上攀。", "photo": "P58", "pitch": 0.135, "facing": "東北",
+      "source": "design/ridges.json#P58", "terrain": "小峰", "cityNode": null, "center": [1756.36,153,97.58], "fTop": [1756.36,153,97.58], "entry": [1484.73747,-43.260637135526366,120.605496], "segment": 66, "t": 0.8,
+      "connection": {"from":"world:yard","to":"world:look","along":548.302,"gap":0.052,"turn":"東南"}, "length": 467.6, "profile": {"low":-64.095,"high":153,"up":217.095,"down":20.834},
+      "climbs": [{"track":"C048","reverse":false,"from":4,"to":5,"start":[1694,-63.07000000000001,88],"end":[1750,152.695,98],"length":227.626}]
+    },
+    {
+      "id": "P59", "name": "P59 小峰", "region": "amber", "subregion": "amber-L010-80", "layer": "surface", "xyz": [-2125.76,93,1596.06], "yaw": 0.6283185307179586, "kind": "眺望", "clue": "西稜往松風坡約 643 m，朝西南入徑。低口露出的灰塔。",
+      "detail": "黃草中間留著一條窄窄的裸土。左高右低兩側山丘之間的凹口露出灰塔。", "road": "L010", "approach": [-1868.5434,86.922612,1505.7065460000001], "access": "F 選 P59，從圓點循線約 382 m，上攀。", "photo": "P59", "pitch": 0.135, "facing": "東北",
+      "source": "design/ridges.json#P59", "terrain": "小峰", "cityNode": null, "center": [-2125.76,93,1596.06], "fTop": [-2125.76,93,1596.06], "entry": [-1868.5434,86.922612,1505.7065460000001], "segment": 79, "t": 0.4,
+      "connection": {"from":"world:west","to":"world:pine","along":643.347,"gap":0.038,"turn":"西南"}, "length": 381.617, "profile": {"low":6.935,"high":93,"up":86.065,"down":79.988},
+      "climbs": [{"track":"C049","reverse":false,"from":5,"to":6,"start":[-2038,7.63,1586],"end":[-2082,86.93,1594],"length":94.435}]
+    },
+    {
+      "id": "P60", "name": "P60 小峰", "region": "mine", "subregion": "mine-P60", "layer": "surface", "xyz": [-460,160,-1526.36], "yaw": 0.5934119456780721, "kind": "觀察", "clue": "北脊礦棚往公共礦道約 497 m，朝西南入徑。紅壁前的獨樹。",
+      "detail": "近處一棵深綠樹立在黃草地邊，對面紅色岩壁沿著樹冠兩側平展。", "road": "L014", "approach": [-72.14393,141.36716,-1965.671828], "access": "F 選 P60，從圓點循線約 828 m，上攀。", "photo": "P60", "pitch": 0.135, "facing": "東北",
+      "source": "design/ridges.json#P60", "terrain": "小峰", "cityNode": null, "center": [-460,160,-1526.36], "fTop": [-460,160,-1526.36], "entry": [-72.14393,141.36716,-1965.671828], "segment": 60, "t": 0.4,
+      "connection": {"from":"world:mine","to":"world:shaft","along":497.393,"gap":0.016,"turn":"西南"}, "length": 827.76, "profile": {"low":-41.08,"high":160,"up":211.498,"down":192.865},
+      "climbs": [{"track":"C050","reverse":false,"from":12,"to":13,"start":[-454,-41.08,-1562],"end":[-458,158.585,-1534],"length":205.577}]
+    },
+    {
+      "id": "P61", "name": "P61 小峰", "region": "sky", "subregion": "sky-P61", "layer": "surface", "xyz": [-2279.09,81,-2216.36], "yaw": 1.902408884673819, "kind": "觀察", "clue": "避雨口往磨石稜約 254 m，朝西北入徑。霜色灌木。",
+      "detail": "低矮的灰葉叢挨著深綠樹幹，右前方白坡上的小樹從近到遠只剩幾個黑點。", "road": "L012", "approach": [-1796.993638,155.99544,-1733.381208], "access": "F 選 P61，從圓點循線約 782 m，上攀。終點比路口低 75 m。", "photo": "P61", "pitch": 0.135, "facing": "東",
+      "source": "design/ridges.json#P61", "terrain": "小峰", "cityNode": null, "center": [-2279.09,81,-2216.36], "fTop": [-2279.09,81,-2216.36], "entry": [-1796.993638,155.99544,-1733.381208], "segment": 150, "t": 0.4,
+      "connection": {"from":"world:ridge","to":"world:pass","along":1213.614,"gap":0.039,"turn":"西北"}, "length": 782.002, "profile": {"low":25.475,"high":155.995,"up":55.525,"down":130.52},
+      "climbs": [{"track":"C051","reverse":false,"from":7,"to":8,"start":[-2286,29.005000000000003,-2198],"end":[-2282,80.41,-2210],"length":55.308}]
+    },
+    {
+      "id": "P62", "name": "P62 小峰", "region": "falls", "subregion": "falls-P62", "layer": "surface", "xyz": [1247.58,115,-808.48], "yaw": 1.4486232791552935, "kind": "眺望", "clue": "瀑布觀景站往天瀑口約 638 m，朝西南入徑。索端望瀑。",
+      "detail": "兩支纏帶木樁就在左邊。隔谷的高橋與白色瀑流交會，下方還橫著另一條細橋。", "road": "L051", "approach": [1552.19887,-78.68191666666665,-709.75375], "access": "F 選 P62，從圓點循線約 605 m，上攀。", "photo": "P62", "pitch": 0.135, "facing": "東",
+      "source": "design/ridges.json#P62", "terrain": "小峰", "cityNode": null, "center": [1247.58,115,-808.48], "fTop": [1247.58,115,-808.48], "entry": [1552.19887,-78.68191666666665,-709.75375], "segment": 106,
+      "t": 0.3333333333333333, "connection": {"from":"world:lip","to":"world:look","along":886.598,"gap":0.054,"turn":"西南"}, "length": 604.911, "profile": {"low":-81.525,"high":115,"up":203.18,"down":9.498},
+      "climbs": [{"track":"C052","reverse":false,"from":10,"to":11,"start":[1242,7.49,-826],"end":[1246,115,-810],"length":114.332}]
+    },
+    {
+      "id": "P63", "name": "P63 小峰", "region": "quarry", "subregion": "quarry-P63", "layer": "surface", "xyz": [-2822.73,128,-1254.55], "yaw": 2.286381320112572, "kind": "眺望", "clue": "磨石稜往避雨口約 238 m，朝西北入徑。灰坡上的深綠彎線。",
+      "detail": "紫花夾著狹窄的土面。右前方一排深綠小樹沿灰坡起伏，左側石柱高高突起。", "road": "L012", "approach": [-2408.48336,133.07524,-994.72402], "access": "F 選 P63，從圓點循線約 661 m，上攀。終點比路口低 5 m。", "photo": "P63", "pitch": 0.135, "facing": "東南",
+      "source": "design/ridges.json#P63", "terrain": "小峰", "cityNode": null, "center": [-2822.73,128,-1254.55], "fTop": [-2822.73,128,-1254.55], "entry": [-2408.48336,133.07524,-994.72402], "segment": 29, "t": 0,
+      "connection": {"from":"world:ridge","to":"world:pass","along":238.175,"gap":0.039,"turn":"西北"}, "length": 660.959, "profile": {"low":0.96,"high":133.075,"up":127.04,"down":132.115},
+      "climbs": [{"track":"C053","reverse":false,"from":7,"to":8,"start":[-2814,9.02,-1282],"end":[-2822,127.995,-1258],"length":124.789}]
+    },
+    {
+      "id": "P64", "name": "P64 小峰", "region": "fish", "subregion": "fish-P64", "layer": "surface", "xyz": [1937.58,35,2383.64], "yaw": -0.3665191429188092, "kind": "眺望", "clue": "漁村往牧村約 369 m，朝南入徑。樹隙下的花谷。",
+      "detail": "右邊粉紫花叢旁是回程木樁。越過深青色的樹梢看去，遠崖下有一片粉色。", "road": "L045", "approach": [1397.876314,-14.759917999999994,1949.0241059999998], "access": "F 選 P64，從圓點循線約 815 m，上攀。", "photo": "P64", "pitch": 0.135, "facing": "北",
+      "source": "design/ridges.json#P64", "terrain": "小峰", "cityNode": null, "center": [1937.58,35,2383.64], "fTop": [1937.58,35,2383.64], "entry": [1397.876314,-14.759917999999994,1949.0241059999998], "segment": 76, "t": 0.8,
+      "connection": {"from":"world:farm","to":"world:fish","along":641.264,"gap":0.052,"turn":"南"}, "length": 815.277, "profile": {"low":-19.175,"high":52.75,"up":121.685,"down":71.925},
+      "climbs": [{"track":"C054","reverse":false,"from":14,"to":15,"start":[1942,-19.175,2354],"end":[1938,34.865,2378],"length":63.274}]
+    },
+    {
+      "id": "P65", "name": "P65 小峰", "region": "pasture", "subregion": "pasture-P68", "layer": "surface", "xyz": [1205.76,116,3059.7], "yaw": -0.3141592653589793, "kind": "眺望", "clue": "牧村往南鞍驛站約 49 m，朝南入徑。明黃山脊。",
+      "detail": "滿坡淺黃草一直延伸到前方，向左接上稀疏的矮樹丘。淡淡的塔影落在兩坡之間。", "road": "L044", "approach": [1047.29694,104.19601000000002,2355.87347], "access": "F 選 P65，從圓點循線約 889 m，上攀。", "photo": "P65", "pitch": 0.135, "facing": "北",
+      "source": "design/ridges.json#P65", "terrain": "小峰", "cityNode": null, "center": [1205.76,116,3059.7], "fTop": [1205.76,116,3059.7], "entry": [1047.29694,104.19601000000002,2355.87347], "segment": 120, "t": 0,
+      "connection": {"from":"world:saddle","to":"world:farm","along":989.9,"gap":0.051,"turn":"南"}, "length": 889.146, "profile": {"low":-18.105,"high":116,"up":134.105,"down":122.301},
+      "climbs": [{"track":"C055","reverse":false,"from":9,"to":10,"start":[1154,-10.86,3046],"end":[1186,112.23,3046],"length":130.753}]
+    },
+    {
+      "id": "P66", "name": "P66 小峰", "region": "woods", "subregion": "woods-camp", "layer": "surface", "xyz": [-1923.64,106,-899.09], "yaw": 1.0297442586766543, "kind": "觀察", "clue": "森林獵人營地往磨石稜約 104 m，朝南入徑。低鞍草窩。",
+      "detail": "兩道灰綠坡面在前方接成一個淺鞍，草地一直伸到最低的山口。", "road": "L040", "approach": [-1920.5914300000002,122.98051489636073,-965.53056], "access": "F 選 P66，從圓點循線約 71 m，全程步行。終點比路口低 17 m。", "photo": "P66", "pitch": 0.135, "facing": "東北",
+      "source": "design/ridges.json#P66", "terrain": "小峰", "cityNode": null, "center": [-1923.64,106,-899.09], "fTop": [-1923.64,106,-899.09], "entry": [-1920.5914300000002,122.98051489636073,-965.53056], "segment": 69,
+      "t": 0.8, "connection": {"from":"world:ridge","to":"world:camp","along":570.895,"gap":0.05,"turn":"南"}, "length": 70.936, "profile": {"low":106,"high":122.981,"up":0,"down":16.981}, "climbs": []
+    },
+    {
+      "id": "P67", "name": "P67 小峰", "region": "mine", "subregion": "mine-P67", "layer": "surface", "xyz": [-662.12,123,-759.7], "yaw": 2.4958208303518914, "kind": "眺望", "clue": "塔基東門往舊運材橋約 31 m，朝北入徑。紅岩與塔之間。",
+      "detail": "左側紅色岩坡和右側褐色灌木之間，整座塔正對著黃草坪。", "road": "L004", "approach": [120.833652,0.03556,-8.762068], "access": "F 選 P67，從圓點循線約 1277 m，上攀。", "photo": "P67", "pitch": 0.135, "facing": "東南",
+      "source": "design/ridges.json#P67", "terrain": "小峰", "cityNode": null, "center": [-662.12,123,-759.7], "fTop": [-662.12,123,-759.7], "entry": [120.833652,0.03556,-8.762068], "segment": 109, "t": 0.8,
+      "connection": {"from":"world:bridge","to":"world:east","along":880.8,"gap":0.036,"turn":"北"}, "length": 1277.007, "profile": {"low":-57.15,"high":123,"up":211.744,"down":88.78},
+      "climbs": [{"track":"C056","reverse":false,"from":12,"to":13,"start":[-610,-57.150000000000006,-774],"end":[-654,122.80000000000001,-758],"length":189.916}]
+    },
+    {
+      "id": "P68", "name": "P68 小峰", "region": "pasture", "subregion": "pasture-P68", "layer": "surface", "xyz": [808.48,67,3122.42], "yaw": 0.06981317007977318, "kind": "觀察", "clue": "牧村往南鞍驛站約 215 m，朝南入徑。樹蔭下的索頭。",
+      "detail": "兩株大樹之間露出種滿細尖樹的斜坡，兩支回程木樁在右手亮處。", "road": "L044", "approach": [885.321896,103.37157566432997,2391.885278], "access": "F 選 P68，從圓點循線約 884 m，上攀。終點比路口低 36 m。", "photo": "P68", "pitch": 0.135, "facing": "北",
+      "source": "design/ridges.json#P68", "terrain": "小峰", "cityNode": null, "center": [808.48,67,3122.42], "fTop": [808.48,67,3122.42], "entry": [885.321896,103.37157566432997,2391.885278], "segment": 99, "t": 0.8,
+      "connection": {"from":"world:saddle","to":"world:farm","along":823.628,"gap":0.051,"turn":"南"}, "length": 883.655, "profile": {"low":-14.44,"high":119.46,"up":97.528,"down":133.9},
+      "climbs": [{"track":"C057","reverse":false,"from":9,"to":10,"start":[846,-14.440000000000001,3090],"end":[814,66.215,3118],"length":94.822}]
+    },
+    {
+      "id": "P69", "name": "P69 小峰", "region": "pasture", "subregion": "pasture-saddle", "layer": "surface", "xyz": [132.42,7,2502.12], "yaw": 0.715584993317675, "kind": "觀察", "clue": "南鞍驛站往西稜約 11 m，朝西南入徑。折向岩壁的回程索。",
+      "detail": "折角處踏板從草地向上陡起，沿岩壁一直伸出視野。握索上去才回到驛站一側。", "road": "L009", "approach": [157.032804,140.03751,2455.158276], "access": "F 選 P69，從圓點循線約 168 m，下索。終點比路口低 133 m。", "photo": "P69", "pitch": 0.135, "facing": "東北",
+      "source": "design/ridges.json#P69", "terrain": "小峰", "cityNode": null, "center": [132.42,7,2502.12], "fTop": [132.42,7,2502.12], "entry": [157.032804,140.03751,2455.158276], "segment": 1, "t": 0.4,
+      "connection": {"from":"world:saddle","to":"world:west","along":11.456,"gap":0.038,"turn":"西南"}, "length": 168.313, "profile": {"low":7,"high":140.038,"up":0,"down":133.038},
+      "climbs": [{"track":"C058","reverse":true,"from":2,"to":3,"start":[146,138.195,2478],"end":[138,7.83,2502],"length":136.64}]
+    },
+    {
+      "id": "P70", "name": "P70 小峰", "region": "amber", "subregion": "amber-L010-150", "layer": "surface", "xyz": [-2313.94,41,982.73], "yaw": -0.17453292519943295, "kind": "觀察", "clue": "松風坡往西稜約 434 m，朝西南入徑。紅葉下的木欄。",
+      "detail": "橘色大樹和深綠細樹夾住山口。右側木欄貼著石壁向上延伸。", "road": "L010", "approach": [-2268.10163,46.58564,1004.86531], "access": "F 選 P70，從圓點循線約 65 m，下索。終點比路口低 6 m。", "photo": "P70", "pitch": 0.135, "facing": "北",
+      "source": "design/ridges.json#P70", "terrain": "小峰", "cityNode": null, "center": [-2313.94,41,982.73], "fTop": [-2313.94,41,982.73], "entry": [-2268.10163,46.58564,1004.86531], "segment": 160, "t": 0,
+      "connection": {"from":"world:west","to":"world:pine","along":1301.624,"gap":0.038,"turn":"西南"}, "length": 65.438, "profile": {"low":34.265,"high":46.586,"up":6.735,"down":12.321},
+      "climbs": [{"track":"C059","reverse":true,"from":1,"to":2,"start":[-2274,46.160000000000004,1010],"end":[-2286,34.265,1002],"length":20.372}]
+    },
+    {
+      "id": "P71", "name": "P71 小峰", "region": "headwater", "subregion": "headwater-P71", "layer": "surface", "xyz": [1177.88,126,-1129.09], "yaw": 1.902408884673819, "kind": "觀察", "clue": "高地蓄水湖往天瀑口約 664 m，朝西南入徑。三株冷色尖樹。",
+      "detail": "三株深淺不同的尖樹排在灰綠草坡上，最右邊的空隙透出一點粉色林帶。", "road": "L050", "approach": [1603.448024,173.67489999999998,-1641.616896], "access": "F 選 P71，從圓點循線約 764 m，上攀。終點比路口低 48 m。", "photo": "P71", "pitch": 0.135, "facing": "東",
+      "source": "design/ridges.json#P71", "terrain": "小峰", "cityNode": null, "center": [1177.88,126,-1129.09], "fTop": [1177.88,126,-1129.09], "entry": [1603.448024,173.67489999999998,-1641.616896], "segment": 81, "t": 0.4,
+      "connection": {"from":"world:head","to":"world:lip","along":663.666,"gap":0.053,"turn":"西南"}, "length": 763.793, "profile": {"low":29.925,"high":178.97,"up":101.505,"down":149.18},
+      "climbs": [{"track":"C060","reverse":false,"from":6,"to":7,"start":[1214,29.925,-1198],"end":[1210,115.135,-1158],"length":97.159}]
+    },
+    {
+      "id": "P72", "name": "P72 小峰", "region": "amber", "subregion": "amber-west", "layer": "surface", "xyz": [-1414.85,122,1596.06], "yaw": -0.9424777960769379, "kind": "眺望", "clue": "西稜往松風坡約 185 m，朝東北入徑。齊頭的石峰。",
+      "detail": "裸土兩側是黃草，左前方幾座石峰高低不同，最左邊平頂的輪廓尤其清楚。", "road": "L010", "approach": [-1481.72965,99.10706,1733.979844], "access": "F 選 P72，從圓點循線約 229 m，上攀。", "photo": "P72", "pitch": 0.135, "facing": "西北",
+      "source": "design/ridges.json#P72", "terrain": "小峰", "cityNode": null, "center": [-1414.85,122,1596.06], "fTop": [-1414.85,122,1596.06], "entry": [-1481.72965,99.10706,1733.979844], "segment": 22, "t": 0.4,
+      "connection": {"from":"world:west","to":"world:pine","along":185.263,"gap":0.038,"turn":"東北"}, "length": 229.157, "profile": {"low":72.95,"high":122,"up":49.05,"down":26.157},
+      "climbs": [{"track":"C061","reverse":false,"from":2,"to":3,"start":[-1438,72.95,1650],"end":[-1422,103.91499999999999,1638],"length":37.885}]
+    },
+    {
+      "id": "P73", "name": "P73 小峰", "region": "woods", "subregion": "woods-P43", "layer": "surface", "xyz": [-2007.27,94,404.24], "yaw": -2.007128639793479, "kind": "觀察", "clue": "松風坡往磨石稜約 457 m，朝東入徑。半明半暗的崖角。",
+      "detail": "兩面峭壁接成一道直角，右側落在陰影裡。腳邊的綠草與黃草分成小片。", "road": "L011", "approach": [-2460.14167,110.04929,168.79762], "access": "F 選 P73，從圓點循線約 700 m，上攀。終點比路口低 16 m。", "photo": "P73", "pitch": 0.135, "facing": "西南",
+      "source": "design/ridges.json#P73", "terrain": "小峰", "cityNode": null, "center": [-2007.27,94,404.24], "fTop": [-2007.27,94,404.24], "entry": [-2460.14167,110.04929,168.79762], "segment": 56, "t": 0,
+      "connection": {"from":"world:pine","to":"world:ridge","along":457.074,"gap":0.038,"turn":"東"}, "length": 700.432, "profile": {"low":83.81,"high":176.105,"up":76.246,"down":92.295},
+      "climbs": [{"track":"C062","reverse":false,"from":7,"to":8,"start":[-1970,83.81,338],"end":[-1998,93.44,398],"length":107.779}]
+    },
+    {
+      "id": "P74", "name": "P74 小峰", "region": "woods", "subregion": "woods-P74", "layer": "surface", "xyz": [-2355.76,145,-578.48], "yaw": 1.413716694115407, "kind": "觀察", "clue": "磨石稜往松風坡約 174 m，朝東入徑。近壁草台。",
+      "detail": "眼前石壁的裂紋一層疊著一層，草叢在岩腳圍出一小塊平地。", "road": "L011", "approach": [-2455.826078,113.068890328586,-588.13203], "access": "F 選 P74，從圓點循線約 114 m，上攀。", "photo": "P74", "pitch": 0.135, "facing": "東",
+      "source": "design/ridges.json#P74", "terrain": "小峰", "cityNode": null, "center": [-2355.76,145,-578.48], "fTop": [-2355.76,145,-578.48], "entry": [-2455.826078,113.068890328586,-588.13203], "segment": 150, "t": 0.8,
+      "connection": {"from":"world:pine","to":"world:ridge","along":1224.462,"gap":0.038,"turn":"東"}, "length": 114.308, "profile": {"low":113.069,"high":145,"up":31.931,"down":0},
+      "climbs": [{"track":"C063","reverse":false,"from":1,"to":2,"start":[-2386,117.685,-582],"end":[-2362,144.555,-582],"length":36.883}]
+    },
+    {
+      "id": "P75", "name": "P75 小峰", "region": "woods", "subregion": "woods-camp", "layer": "surface", "xyz": [-1547.27,150,-683.03], "yaw": -0.6806784082777885, "kind": "眺望", "clue": "森林獵人營地往避雨口約 8 m，朝東南入徑。谷口的斜道。",
+      "detail": "近處一條土色窄縫穿過青草，遠方右側深色山坳外，有條明亮直線斜上崖頂。", "road": "L041", "approach": [-1813.40475,112.04999000000001,-988.85419], "access": "F 選 P75，從圓點循線約 467 m，上攀。", "photo": "P75", "pitch": 0.135, "facing": "西北",
+      "source": "design/ridges.json#P75", "terrain": "小峰", "cityNode": null, "center": [-1547.27,150,-683.03], "fTop": [-1547.27,150,-683.03], "entry": [-1813.40475,112.04999000000001,-988.85419], "segment": 1, "t": 0,
+      "connection": {"from":"world:camp","to":"world:pass","along":8.356,"gap":0.05,"turn":"東南"}, "length": 466.519, "profile": {"low":82.065,"high":150,"up":72.21,"down":34.26},
+      "climbs": [{"track":"C064","reverse":false,"from":6,"to":7,"start":[-1578,90.945,-694],"end":[-1554,149.285,-686],"length":69.52}]
+    },
+    {
+      "id": "P76", "name": "P76 小峰", "region": "woods", "subregion": "woods-woods", "layer": "surface", "xyz": [-2272.12,89,-139.39], "yaw": -1.5882496193148399, "kind": "觀察", "clue": "磨石稜往松風坡約 182 m，朝東入徑。背光的岩窩。",
+      "detail": "岩壁離草坪很近，整面牆都在暗處，回程沿原路找索端。", "road": "L011", "approach": [-2456.523318,112.16483249203867,-580.17137], "access": "F 選 P76，從圓點循線約 618 m，下索。終點比路口低 23 m。", "photo": "P76", "pitch": 0.135, "facing": "西",
+      "source": "design/ridges.json#P76", "terrain": "小峰", "cityNode": null, "center": [-2272.12,89,-139.39], "fTop": [-2272.12,89,-139.39], "entry": [-2456.523318,112.16483249203867,-580.17137], "segment": 149, "t": 0.8,
+      "connection": {"from":"world:pine","to":"world:ridge","along":1216.419,"gap":0.038,"turn":"東"}, "length": 618.059, "profile": {"low":87.425,"high":170.725,"up":62.425,"down":85.59},
+      "climbs": [{"track":"C065","reverse":true,"from":9,"to":10,"start":[-2254,167.04500000000002,-182],"end":[-2270,87.42500000000001,-146],"length":133.765}]
+    },
+    {
+      "id": "P77", "name": "P77 小峰", "region": "amber", "subregion": "amber-P77", "layer": "surface", "xyz": [-1463.64,29,2899.39], "yaw": 0.06981317007977318, "kind": "眺望", "clue": "西稜往南鞍驛站約 379 m，朝南入徑。紅樹框出的坡谷。",
+      "detail": "左右橘紅枝葉之間，秋樹沿著谷底分成幾條往上爬的色帶。", "road": "L009", "approach": [-1081.3338820000001,76.49496200000004,2087.85207], "access": "F 選 P77，從圓點循線約 991 m，上攀。終點比路口低 47 m。", "photo": "P77", "pitch": 0.135, "facing": "北",
+      "source": "design/ridges.json#P77", "terrain": "小峰", "cityNode": null, "center": [-1463.64,29,2899.39], "fTop": [-1463.64,29,2899.39], "entry": [-1081.3338820000001,76.49496200000004,2087.85207], "segment": 167, "t": 0.4,
+      "connection": {"from":"world:saddle","to":"world:west","along":1374.946,"gap":0.038,"turn":"南"}, "length": 990.551, "profile": {"low":-32.31,"high":88.06,"up":82.17,"down":129.665},
+      "climbs": [{"track":"C066","reverse":false,"from":10,"to":11,"start":[-1430,-24.58,2862],"end":[-1438,21.814999999999998,2882],"length":53.722}]
+    },
+    {
+      "id": "P78", "name": "P78 小峰", "region": "fish", "subregion": "fish-P35", "layer": "surface", "xyz": [3199.09,140,390.3], "yaw": -2.2165681500327987, "kind": "眺望", "clue": "瀑潭往瀑布觀景站約 117 m，朝南入徑。粉谷盡頭的長橋。",
+      "detail": "左側林地逐漸隱入薄霧，中央一片粉色。右邊長橋從崖邊接向塔腳。", "road": "L048", "approach": [2108.72361,-108.84065999999999,-324.22066], "access": "F 選 P78，從圓點循線約 2268 m，上攀。", "photo": "P78", "pitch": 0.135, "facing": "西南",
+      "source": "design/ridges.json#P78", "terrain": "小峰", "cityNode": null, "center": [3199.09,140,390.3], "fTop": [3199.09,140,390.3], "entry": [2108.72361,-108.84065999999999,-324.22066], "segment": 74, "t": 0,
+      "connection": {"from":"world:look","to":"world:pool","along":628.733,"gap":0.053,"turn":"南"}, "length": 2268.295, "profile": {"low":-118.305,"high":140,"up":344.71,"down":95.869},
+      "climbs": [{"track":"C067","reverse":false,"from":35,"to":36,"start":[3266,-58.84,378],"end":[3210,138.285,390],"length":209.815}]
+    },
+    {
+      "id": "P79", "name": "P79 小峰", "region": "pasture", "subregion": "pasture-P68", "layer": "surface", "xyz": [641.21,109,2843.64], "yaw": 1.413716694115407, "kind": "觀察", "clue": "牧村往南鞍驛站約 307 m，朝南入徑。黃草坡的四棵樹。",
+      "detail": "貼近左手整面石坡，朝右側降低的稜線看，四株深綠小樹正好排開。", "road": "L044", "approach": [795.137042,120.37354200000001,2393.250336], "access": "F 選 P79，從圓點循線約 702 m，上攀。終點比路口低 11 m。", "photo": "P79", "pitch": 0.135, "facing": "東",
+      "source": "design/ridges.json#P79", "terrain": "小峰", "cityNode": null, "center": [641.21,109,2843.64], "fTop": [641.21,109,2843.64], "entry": [795.137042,120.37354200000001,2393.250336], "segment": 88, "t": 0.4,
+      "connection": {"from":"world:saddle","to":"world:farm","along":731.647,"gap":0.051,"turn":"南"}, "length": 702.222, "profile": {"low":89.28,"high":151.835,"up":51.181,"down":62.555},
+      "climbs": [{"track":"C068","reverse":false,"from":8,"to":9,"start":[634,89.28,2886],"end":[638,108.92500000000001,2850],"length":65.491}]
+    },
+    {
+      "id": "P80", "name": "P80 小峰", "region": "mine", "subregion": "mine-P15", "layer": "surface", "xyz": [-160.3,125,-1052.42], "yaw": 3.0019663134302466, "kind": "眺望", "clue": "公共礦道地表入口，朝東入徑。並肩的塔與尖岩。",
+      "detail": "紫花散在黃草之間，前方灰塔和右側紅色尖岩隔著一小段橋影。", "road": "L014", "approach": [264.85,84.03946,-1477.58], "access": "F 選 P80，從圓點循線約 926 m，上攀。", "photo": "P80", "pitch": 0.135, "facing": "南", "source": "design/ridges.json#P80",
+      "terrain": "小峰", "cityNode": null, "center": [-160.3,125,-1052.42], "fTop": [-160.3,125,-1052.42], "entry": [264.85,84.03946,-1477.58], "segment": 139, "t": 1,
+      "connection": {"from":"world:mine","to":"world:shaft","along":1146.051,"gap":0.039,"turn":"東"}, "length": 925.562, "profile": {"low":-17.07,"high":125,"up":172.425,"down":131.464},
+      "climbs": [{"track":"C069","reverse":false,"from":15,"to":16,"start":[-134,-17.07,-1042],"end":[-158,125,-1050],"length":149.343}]
+    },
+    {
+      "id": "P81", "name": "P81 小峰", "region": "mine", "subregion": "mine-P67", "layer": "surface", "xyz": [-257.88,157,-703.94], "yaw": 2.705260340591211, "kind": "眺望", "clue": "塔基東門往舊運材橋約 31 m，朝北入徑。塔前的紅土地。",
+      "detail": "索端木樁在左前方的土坡邊，塔身幾乎佔滿正中，兩側還能辨認出橫跨谷地的橋。", "road": "L004", "approach": [120.833652,0.03556,-8.762068], "access": "F 選 P81，從圓點循線約 993 m，上攀。", "photo": "P81", "pitch": 0.135, "facing": "東南",
+      "source": "design/ridges.json#P81", "terrain": "小峰", "cityNode": null, "center": [-257.88,157,-703.94], "fTop": [-257.88,157,-703.94], "entry": [120.833652,0.03556,-8.762068], "segment": 109, "t": 0.8,
+      "connection": {"from":"world:bridge","to":"world:east","along":880.8,"gap":0.036,"turn":"北"}, "length": 993.499, "profile": {"low":-1.095,"high":157,"up":202.874,"down":45.91},
+      "climbs": [{"track":"C070","reverse":false,"from":14,"to":15,"start":[-210,-1.0350000000000001,-714],"end":[-254,156.825,-706],"length":168.246}]
+    },
+    {
+      "id": "P82", "name": "P82 小峰", "region": "sky", "subregion": "sky-P82", "layer": "surface", "xyz": [-2066,201.995,-2370], "yaw": 2.356194490192345, "kind": "眺望", "clue": "避雨口往磨石稜約 177 m，朝西北入徑。白谷上方的索頭。",
+      "detail": "右手邊一根纏帶木樁高出白色岩面，對面白丘上散著幾點深綠，遠塔幾乎融入天色。", "road": "L012", "approach": [-1733.28657,156.35027,-1777.34542], "access": "F 選 P82，從圓點循線約 874 m，上攀。", "photo": "P82", "pitch": 0.135, "facing": "東南",
+      "source": "design/ridges.json#P82", "terrain": "小峰", "cityNode": null, "center": [-2070,202,-2369.7], "fTop": [-2066,201.995,-2370], "entry": [-1733.28657,156.35027,-1777.34542], "segment": 160, "t": 0,
+      "connection": {"from":"world:ridge","to":"world:pass","along":1291.135,"gap":0.039,"turn":"西北"}, "length": 874.069, "profile": {"low":33.895,"high":202,"up":179.055,"down":133.41},
+      "climbs": [{"track":"C071","reverse":false,"from":5,"to":6,"start":[-2042,33.895,-2346],"end":[-2066,202,-2366],"length":177.321}]
+    },
+    {
+      "id": "P83", "name": "P83 小峰", "region": "orchard", "subregion": "orchard-P83", "layer": "surface", "xyz": [766,81,434], "yaw": -2.6179938779914944, "kind": "眺望", "clue": "曬索坪往瀑布觀景站約 141 m，朝西北入徑。近處的長橋拱。",
+      "detail": "往左下方看，一排細長橋拱貼著崖壁向遠方伸展。橋後的樹冠由粉色漸變成黃綠色。", "road": "L047", "approach": [1210.74624,-12.795939999999998,406.20494], "access": "F 選 P83，從圓點循線約 854 m，上攀。", "photo": "P83", "pitch": 0.135, "facing": "西南",
+      "source": "design/ridges.json#P83", "terrain": "小峰", "cityNode": null, "center": [766.67,81,432.12], "fTop": [766,81,434], "entry": [1210.74624,-12.795939999999998,406.20494], "segment": 17, "t": 0,
+      "connection": {"from":"world:yard","to":"world:look","along":140.608,"gap":0.052,"turn":"西北"}, "length": 854.226, "profile": {"low":-89.235,"high":81,"up":172.475,"down":78.679},
+      "climbs": [{"track":"C072","reverse":false,"from":12,"to":13,"start":[818,-48.08,482],"end":[768,81,434],"length":204.247}]
+    },
+    {
+      "id": "P84", "name": "P84 小峰", "region": "fish", "subregion": "fish-P64", "layer": "surface", "xyz": [1909.7,102,2655.45], "yaw": -0.22689280275926285, "kind": "眺望", "clue": "牧村往漁村約 10 m，朝東南入徑。冷綠與粉紅兩重林。",
+      "detail": "左側黃綠樹冠延伸到灰塔下方，前面粉林越過青灰草梢，沿整條長崖鋪開。", "road": "L045", "approach": [1095.788372,104.05155,2331.677714], "access": "F 選 P84，從圓點循線約 996 m，上攀。終點比路口低 2 m。", "photo": "P84", "pitch": 0.135, "facing": "北",
+      "source": "design/ridges.json#P84", "terrain": "小峰", "cityNode": null, "center": [1909.7,102,2655.45], "fTop": [1909.7,102,2655.45], "entry": [1095.788372,104.05155,2331.677714], "segment": 1, "t": 0.4,
+      "connection": {"from":"world:farm","to":"world:fish","along":10.26,"gap":0.052,"turn":"東南"}, "length": 996.115, "profile": {"low":-14.735,"high":104.052,"up":117.52,"down":119.572},
+      "climbs": [{"track":"C073","reverse":false,"from":16,"to":17,"start":[1854,-14.735,2650],"end":[1898,101.035,2654],"length":126.721}]
+    },
+    {
+      "id": "P85", "name": "P85 小峰", "region": "falls", "subregion": "falls-pool", "layer": "surface", "xyz": [2258.18,155,-480.91], "yaw": -2.3387411976724013, "kind": "眺望", "clue": "瀑潭往瀑布觀景站約 117 m，朝南入徑。兩座高影。",
+      "detail": "青綠草地外，深色石柱從左邊的粉林旁升起，右邊露出的灰塔接著一小段橋。", "road": "L048", "approach": [2108.72361,-108.84065999999999,-324.22066], "access": "F 選 P85，從圓點循線約 1530 m，上攀。", "photo": "P85", "pitch": 0.135, "facing": "西南",
+      "source": "design/ridges.json#P85", "terrain": "小峰", "cityNode": null, "center": [2258.18,155,-480.91], "fTop": [2258.18,155,-480.91], "entry": [2108.72361,-108.84065999999999,-324.22066], "segment": 74, "t": 0,
+      "connection": {"from":"world:look","to":"world:pool","along":628.733,"gap":0.053,"turn":"南"}, "length": 1529.817, "profile": {"low":-118.305,"high":155,"up":295.79,"down":31.949},
+      "climbs": [{"track":"C074","reverse":false,"from":28,"to":29,"start":[2294,24.165,-474],"end":[2266,153.595,-482],"length":137.074}]
+    }
+  ]
+}

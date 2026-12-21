@@ -1,0 +1,143 @@
+floor: 68
+map_version: "0.4"
+name_zh: "鐸瓦倫・鐘聲相應之地"
+name_en: "Dolvarren · Where Bells Answer"
+ai_assisted: true
+ai_role: "協助整理立體動線、交互條件與試玩版座標"
+human_curator: "@5000user5000"
+
+# 地圖節點保留樓層設計高差。試玩場景縮短路程，座標取自 routes.js。
+coordinates:
+  unit: m
+  origin: 彩窗廣場，藍窗中心以北兩公尺
+  axes: [東, 上, 南]
+  prototype: "../../docs/demos/floor-068/"
+  initial_flags: "./environment.yaml#world_flags"
+
+locations:
+  hearth:
+    name: 餘燼聚落
+    height_m: 4
+    prototype_xyz: [0, 1, 18]
+    landmark: 穿過石拱，西邊是烤餅爐，東邊是拓碑桌。
+  square:
+    name: 彩窗廣場
+    height_m: 0
+    prototype_xyz: [0, 0, 2]
+    landmark: 拂去窗灰能俯視長椅。橋頭東西兩組絞盤分別連向上行和下行的階梯。
+  court:
+    name: 育幼庭
+    height_m: 8
+    prototype_xyz: [24, 4, 4]
+    landmark: 過斜橋後在斷拱下轉向北方。
+  tower:
+    name: 白塔
+    height_m: 22
+    prototype_xyz: [15, 8, -14]
+    landmark: 迎風的高鐘懸在石拱前，垂梯絞盤在西側。
+  well:
+    name: 舊井街
+    height_m: -26
+    prototype_xyz: [-24, -4, 4]
+    landmark: 井旁的石碑記著洛恩的生平。北邊通往名冊庫，南邊岔路向東可到井下聖堂，繼續往南則到糧院。
+  yard:
+    name: 井南糧院
+    prototype_xyz: [-24, -4, 16]
+    landmark: 撒落的穀屑與爪印越過門檻上的銅線。北側開口可隨時撤回井邊。
+  nave:
+    name: 井下聖堂
+    prototype_xyz: [0, -10, 3.5]
+    landmark: 長椅間可仰望廣場的藍窗，鉛條旁的裂痕在上下兩面都看得見。
+  archive:
+    name: 名冊庫
+    height_m: -39
+    prototype_xyz: [-17, -8, -14]
+    landmark: 銅軸橫插在舊門上。向東是運石井，向北循成排石碑下行。
+  vault:
+    name: 千名墓廊
+    height_m: -52
+    prototype_xyz: [-23.5, -12, -33]
+    landmark: 長眠之鐘的鐘架缺了一支銷軸。
+  bridge:
+    name: 年祭橋
+    height_m: 0
+    prototype_xyz: [0, 0, -12]
+    landmark: 第一聲鐘只退一側鎖銷，第二聲鐘帶動配重，橋面落座才能走上去。
+  hall:
+    name: 中央聖堂前廳
+    height_m: 0
+    prototype_xyz: [0, 0, -24]
+    landmark: 正對玫瑰窗的白線是試玩終點。
+
+# 相鄰節點均可原路折返。兩條捷徑的啟動條件獨立於鐘聲。
+routes:
+  arrival: [hearth, square]
+  upper: [square, court, tower]
+  lower: [square, well, archive, vault]
+  optional_detour: [well, nave]
+  optional_encounter: [well, yard]
+  crossing:
+    path: [square, bridge, hall]
+    requires_all: [f068_birth_rung, f068_rest_rung]
+    passable_when: 橋面落座
+shortcuts:
+  - path: [tower, square]
+    unlock_at: tower
+    flag: f068_ladder_down
+    action: 放下垂梯
+  - path: [archive, square]
+    unlock_at: archive
+    flag: f068_lift_ready
+    action: 接合配重
+
+interactions:
+  - at: tower
+    action: 扳開結冰的舊扣
+    set: {f068_birth_free: true}
+  - at: tower
+    action: 敲響初誕之鐘，退出東銷
+    requires: {f068_birth_free: true}
+    set: {f068_birth_rung: true}
+  - at: archive
+    action: 抽出舊門上的缺角銷軸
+    requires: {f068_pin: 門栓}
+    set: {f068_pin: 已取出}
+  - at: vault
+    action: 將銷軸裝回鐘架
+    requires: {f068_pin: 已取出}
+    set: {f068_pin: 已裝回}
+  - at: vault
+    action: 敲響長眠之鐘，退出西銷
+    requires: {f068_pin: 已裝回}
+    set: {f068_rest_rung: true}
+repeat_bell: 僅播放鐘聲與鐘體擺動。兩側鎖銷與橋面位置依已敲響的鐘決定。
+
+side_quest:
+  title: 爐邊的倒字
+  paper_sources:
+    - {at: hearth, npc: mira, prototype_xyz: [-2.65, 1, 21.8]}
+    - {at: hearth, npc: oren, prototype_xyz: [2.65, 1, 21.8]}
+  accept: {set: {f068_paper: true}}
+  copy:
+    at: well
+    material: 有拓紙用拓紙，沒有則用包餅紙。
+    set: {f068_rubbing: true}
+  deliver:
+    at: hearth
+    npc: mira
+    requires: {f068_rubbing: true}
+    set: {f068_lorn: true}
+
+encounter:
+  at: yard
+  enemy: 灰燼獵犬
+  sill_xyz: [-24, -4, 11]
+  first_clear: {set: {f068_hound_cleared: true}}
+  replay: 首次擊退後，在石檻旁互動才重新出現。
+  on_defeat: 退回井旁，保留雙鐘、捷徑、拓片與首次擊退紀錄。
+
+# 沿途可選讀，與通行條件獨立。升降井由下往上以相反順序呈現。
+inscriptions:
+  - {at: well, prototype_xyz: [-25.8, -4, 5.65], subject: 石匠洛恩的生平}
+  - {at: vault, prototype_xyz: [-21.15, -9.45, -21], subject: 伊芙}
+  - {at: vault, prototype_xyz: [-25.92, -11.27, -26], subject: "417"}

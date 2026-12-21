@@ -31,7 +31,9 @@ ai_assisted: true
 ```yaml
 persona:
   speech_style: "低聲、簡短，只陳述觀察不下結論；被追問時重複「我只傳話」"
-  knowledge_scope: ["密歇情報流向", "橙名手法傳聞", "隊伍出發與回城記錄"]
+  knowledge_scope:
+    knows: ["密歇情報流向", "橙名手法傳聞", "隊伍出發與回城記錄"]
+    does_not_know: ["守層 Boss 內部機制與迷宮塔情報", "橙名公會的據點與完整成員名單（只聽過手法傳聞）"]
   values: ["消息不添油加醋", "不替死者說話", "活下來的人要傳話"]
   daily_routine:
     morning: "看告示板，記下被撕掉的紙"

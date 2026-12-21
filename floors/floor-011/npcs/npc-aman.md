@@ -40,7 +40,9 @@ persona:
   home_floor: 11
   is_ai_npc: false
   speech_style: "直來直往、以重量與站位作比喻；護短但講理"
-  knowledge_scope: ["挑夫排班與工資行情", "橋面站位與載重體感", "塔夫特貨運實務"]
+  knowledge_scope:
+    knows: ["挑夫排班與工資行情", "橋面站位與載重體感", "塔夫特貨運實務"]
+    does_not_know: ["不知道守層 Boss 內部機制與 LA 獎勵"]
   values: ["人命重於貨物", "重量要有人扛就該有人付", "站穩了再說話"]
   daily_routine:
     morning: "行會點名、分配當日挑夫班次"

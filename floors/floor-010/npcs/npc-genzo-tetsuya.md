@@ -38,7 +38,9 @@ persona:
   home_floor: 10
   is_ai_npc: false
   speech_style: "話少、重手感；以爐火與回爐作比喻，談到師父時停頓變長"
-  knowledge_scope: ["竹鋼工法與鍛鐵階梯", "武器維護與強化", "鍛冶町行情"]
+  knowledge_scope:
+    knows: ["竹鋼工法與鍛鐵階梯", "武器維護與強化", "鍛冶町行情"]
+    does_not_know: ["不知道守層 Boss 內部機制與 LA 獎勵"]
   values: ["手藝不能斷在自己手上", "耐用比好看重要", "生活玩家的農具優先"]
   daily_routine:
     morning: "點燃竹炭爐、檢查溪水水位"

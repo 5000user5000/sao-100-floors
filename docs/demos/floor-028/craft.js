@@ -2,17 +2,15 @@
 // 數值全在 scent-rules.js 的 CRAFT；這裡只放網格、存檔與介面字串。AI-assisted（Claude），human_curator: @clktease。
 import * as THREE from 'three';
 import { CRAFT, missingFor } from './scent-rules.js';
+import { loadGoods, saveGoods } from './save-store.js';
 
-// ---------------- 存檔（localStorage；無痕或被擋時退回記憶體） ----------------
-const EMPTY = () => ({ inv: { hide: 0, fang: 0, iron: 0, resin: 0 }, crafted: false, equipped: false });
-export function loadCraft() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(CRAFT.storageKey) || 'null');
-    if (raw && raw.inv) { const st = EMPTY(); for (const k in st.inv) st.inv[k] = Math.max(0, raw.inv[k] | 0); st.crafted = !!raw.crafted; st.equipped = st.crafted && !!raw.equipped; return st; }
-  } catch (e) { /* 忽略：用空存檔 */ }
-  return EMPTY();
-}
-export function saveCraft(st) { try { localStorage.setItem(CRAFT.storageKey, JSON.stringify(st)); } catch (e) { /* 無痕模式 */ } }
+// ---------------- 存檔（save-store.js：背包＋寄物箱同一筆；無痕或被擋時退回記憶體） ----------------
+let STASH = null;
+/** 讀背包（素材、逆鬃）；寄物箱一起讀進來，用 craftStash() 取得同一份物件。 */
+export function loadCraft() { const g = loadGoods(); STASH = g.stash; return g.craft; }
+export function craftStash() { if (!STASH) STASH = loadGoods().stash; return STASH; }
+/** 背包連同寄物箱整筆寫入；回傳是否寫成功。 */
+export function saveCraft(st) { return saveGoods(st, craftStash()); }
 
 // ---------------- 採集點網格 ----------------
 function rockGeo(seed, r) {

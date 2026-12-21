@@ -31,7 +31,9 @@ ai_assisted: true
 ```yaml
 persona:
   speech_style: "輕快但認真，談使魔時像談家人；不說「只是數據」"
-  knowledge_scope: ["馴獸師職業與使魔照護", "心之道具保管", "迷路森林邊緣生態"]
+  knowledge_scope:
+    knows: ["馴獸師職業與使魔照護", "心之道具保管", "迷路森林邊緣生態"]
+    does_not_know: ["守層 Boss 內部機制與迷宮塔情報", "使魔復活是否一定成功（只知道有三天期限）", "迷路森林深處當下的連結路線（會去請教老傑夫）"]
   values: ["使魔是夥伴不是道具", "三天期限內不讓人落單", "經驗要分享"]
   daily_routine:
     morning: "在互助角整理使魔食物交換表"

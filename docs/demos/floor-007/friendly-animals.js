@@ -1,3 +1,4 @@
+// 原作者：kttcat。程式碼 MIT、造型設計 CC BY-SA 4.0，零外部模型貼圖；歡迎跨層使用，請標示來源（見 CREDITS.md）。
 // 友好動物：愛琴海小貓（近人轉頭搖尾）＋沙灘寄居蟹（近人縮殼）＋躍水海豚。
 // 程序化幾何、零外部模型貼圖；eco 減半。介面比照 scenery.js：傳入 THREE，不自行 import。
 export function buildFriendlyAnimals(THREE, scene, { eco = false, onPet = null } = {}) {

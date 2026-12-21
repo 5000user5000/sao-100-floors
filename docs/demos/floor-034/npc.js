@@ -97,29 +97,59 @@ export function createNpcFigure(THREE, def) {
   skirt.position.y = 0.62; skirt.castShadow = true;
   const belt = box(0.48, 0.09, 0.29, accent, 0, 0.92, 0);
   const scarf = box(0.34, 0.13, 0.3, accent, 0, 1.5, 0);
-  // 頭 + 髮
+  // 頭 + 髮 + 五官（眼睛/眉/鼻/嘴/耳）+ 頸
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.14, 10), skin);
+  neck.position.y = 1.56;
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 16), skin);
-  head.position.y = 1.72; head.castShadow = true;
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.172, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), hairM);
-  hair.position.y = 1.75;
+  head.scale.set(0.92, 1.08, 0.98);
+  head.position.y = 1.74; head.castShadow = true;
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.175, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairM);
+  hair.scale.set(0.95, 1.05, 1.0);
+  hair.position.set(0, 1.78, -0.018);
   const hairBack = box(0.3, 0.42, 0.09, hairM, 0, 1.52, -0.13);
+  const face = new THREE.Group(); face.name = "npc-face";
+  const dark = mat(0x241a14, 0.6);
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), dark);
+    eye.position.set(0.055 * sx, 1.755, 0.148); face.add(eye);
+    const brow = box(0.05, 0.012, 0.012, hairM, 0.055 * sx, 1.80, 0.15);
+    brow.rotation.z = -0.12 * sx; face.add(brow);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), skin);
+    ear.scale.set(0.45, 1, 0.7); ear.position.set(0.148 * sx, 1.73, 0); face.add(ear);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.055, 8), skin);
+  nose.rotation.x = Math.PI / 2.4; nose.position.set(0, 1.71, 0.16); face.add(nose);
+  const mouth = box(0.055, 0.011, 0.012, mat(0x8a4a3a, 0.7), 0, 1.645, 0.145); face.add(mouth);
+  const beard = def.id === "tuck" // 圖克：灰鬍（約五十歲工匠）
+    ? box(0.17, 0.16, 0.05, hairM, 0, 1.60, 0.115) : null;
+  if (beard) face.add(beard);
   // 手臂（肩關節 pivot）
   function arm(side) {
     const pivot = new THREE.Group();
-    pivot.position.set(0.29 * side, 1.42, 0);
-    const upper = box(0.13, 0.52, 0.15, coat, 0, -0.24, 0);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), skin);
-    hand.position.y = -0.55;
-    pivot.add(upper, hand);
-    pivot.rotation.z = 0.09 * side;
+    pivot.position.set(0.29 * side, 1.44, 0);
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), coat);
+    const upper = box(0.115, 0.34, 0.135, coat, 0, -0.18, 0);
+    const elbow = new THREE.Group(); elbow.position.y = -0.36; elbow.rotation.x = -0.28;
+    const fore = box(0.095, 0.30, 0.115, coat, 0, -0.14, 0);
+    const cuff = box(0.11, 0.07, 0.13, accent, 0, -0.27, 0);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), skin);
+    hand.scale.set(0.85, 1.25, 0.9); hand.position.y = -0.36;
+    elbow.add(fore, cuff, hand);
+    pivot.add(shoulder, upper, elbow);
+    pivot.rotation.z = 0.10 * side;
+    pivot.userData.elbow = elbow;
     return pivot;
   }
   function leg(side) {
     const pivot = new THREE.Group();
-    pivot.position.set(0.13 * side, 0.78, 0);
-    const limb = box(0.16, 0.72, 0.18, mat(0x3a3f45), 0, -0.36, 0);
-    const boot = box(0.17, 0.1, 0.3, mat(0x2c2118), 0, -0.73, 0.05);
-    pivot.add(limb, boot);
+    pivot.position.set(0.13 * side, 0.82, 0);
+    const thigh = box(0.155, 0.40, 0.175, mat(0x3a3f45), 0, -0.20, 0);
+    const knee = new THREE.Group(); knee.position.y = -0.42;
+    const shin = box(0.125, 0.34, 0.145, mat(0x33383f), 0, -0.17, 0);
+    const boot = box(0.145, 0.09, 0.29, mat(0x2c2118), 0, -0.375, 0.055);
+    knee.add(shin, boot);
+    pivot.add(thigh, knee);
+    pivot.userData.knee = knee;
     return pivot;
   }
   const armL = arm(-1), armR = arm(1), legL = leg(-1), legR = leg(1);
@@ -150,7 +180,7 @@ export function createNpcFigure(THREE, def) {
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; shadow.name = "npc-shadow";
   const nameSprite = makeNameSprite(THREE, def.name, def.role);
   nameSprite.name = "npc-name";
-  const bodyParts = [torso, skirt, belt, scarf, head, hair, hairBack, armL, armR, legL, legR];
+  const bodyParts = [torso, skirt, belt, scarf, neck, head, hair, hairBack, face, armL, armR, legL, legR];
   group.add(...bodyParts, props, shadow, nameSprite);
   let phase = Math.random() * 6;
   return {
@@ -160,10 +190,14 @@ export function createNpcFigure(THREE, def) {
       const swing = speed > 0.05 ? Math.min(0.65, speed * 0.42) : 0.03;
       armL.rotation.x = Math.sin(phase) * swing;
       armR.rotation.x = -Math.sin(phase) * swing;
+      armL.userData.elbow.rotation.x = -0.28 - Math.max(0, Math.sin(phase)) * swing * 0.7;
+      armR.userData.elbow.rotation.x = -0.28 - Math.max(0, -Math.sin(phase)) * swing * 0.7;
       legL.rotation.x = -Math.sin(phase) * swing * 0.9;
       legR.rotation.x = Math.sin(phase) * swing * 0.9;
+      legL.userData.knee.rotation.x = Math.max(0, Math.sin(phase)) * swing * 1.1;
+      legR.userData.knee.rotation.x = Math.max(0, -Math.sin(phase)) * swing * 1.1;
       torso.position.y = 1.12 + Math.abs(Math.sin(phase)) * (speed > 0.05 ? 0.035 : 0.008);
-      head.position.y = 1.72 + Math.abs(Math.sin(phase)) * (speed > 0.05 ? 0.035 : 0.008);
+      head.position.y = 1.74 + Math.abs(Math.sin(phase)) * (speed > 0.05 ? 0.035 : 0.008);
     }
   };
 }

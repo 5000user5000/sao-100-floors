@@ -1,0 +1,669 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="986" viewBox="0 0 1600 986" role="img" aria-labelledby="title desc" font-family="Inter, 'Noto Sans TC', 'Microsoft JhengHei', sans-serif" stroke-linejoin="round" stroke-linecap="round">
+<title id="title">白貓小鎮步行圖</title><desc id="desc">白貓鎮八區、山城眺台及南岸吊橋。以實機碰撞範圍繪製，兩圖共同比例。</desc>
+<defs>
+<pattern id="water" width="92" height="50" patternUnits="userSpaceOnUse"><path d="M0 15h11m46 23h8" fill="none" stroke="#d6eef4" stroke-width="2"/></pattern>
+<pattern id="deck" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#fff1d7"/><path d="M0 0H6" stroke="#e6d6bb"/></pattern>
+<g id="tree"><circle cx="0" cy="0" r="1.05" fill="#92bc96" stroke="#fff" stroke-width=".13"/><circle cx="-.18" cy="-.21" r=".75" fill="#acd2a5"/></g>
+<g id="boat" stroke="#88baca" stroke-width=".1"><path d="M-.59 1.97Q-1.04 -1.05 0 -2.14Q1.04 -1.05 .59 1.97Z" fill="#f3fcfa"/><path d="M-.39 1.65Q-.72 -.5 0 -1.46Q.72 -.5 .39 1.65Z" fill="#b0d4dd"/></g>
+</defs>
+<rect x="0" y="0" width="1600" height="986" rx="0" fill="#faf9f5" stroke="none" stroke-width="1" />
+<text x="40" y="52" font-size="25" font-weight="700" fill="#ce5b34" text-anchor="start" font-family="Consolas">041</text>
+<text x="114" y="53" font-size="29" font-weight="700" fill="#304552" text-anchor="start" >白貓小鎮步行圖</text>
+<text x="1560" y="51" font-size="17" font-weight="600" fill="#5e747b" text-anchor="end" >永夏海岸    /    EVERSUMMER COAST      ·      北朝上   N ↑</text>
+<path d="M40 79H1560" fill="none" stroke="#d2d9d6" stroke-width="1" />
+<g transform="translate(40,0)">
+<text x="0" y="121" font-size="23" font-weight="700" fill="#304552" text-anchor="start" >改造前</text>
+<text x="93" y="121" font-size="15" font-weight="600" fill="#5e747b" text-anchor="start" >BEFORE</text>
+<text x="734" y="121" font-size="20" font-weight="700" fill="#3569a6" text-anchor="end" >廣場淨空   14 × 12.5 m     /     175 m²</text>
+<clipPath id="view0"><rect y="144" width="752" height="756" rx="13"/></clipPath><g clip-path="url(#view0)">
+<rect x="0" y="144" width="752" height="756" rx="0" fill="#c3e5ee" stroke="none" stroke-width="1" />
+<rect x="0" y="144" width="752" height="756" rx="0" fill="url(#water)" stroke="none" stroke-width="1" />
+<g transform="translate(376 426) scale(4.7)">
+<path d="M-84 -66H86V-3Q70 -9 54 -1L49 6H43L39 10H-37L-40 11L-39 18L-37 22L-37 28L-45 30Q-59 21 -68 35L-86 36Z" fill="#ddebd9" stroke="#9bc7bd" stroke-width="0.28" />
+<path d="M-86 110V76Q-50 61 -30 82Q-20 87 -18 76L-11 73Q6 69 11 86L20 87Q39 64 83 65V110Z" fill="#ddebd9" stroke="#98cabb" stroke-width="0.28" />
+<path d="M-84 31 Q-61 14 -49 21L-50 -2Q-67 -12 -84 -6" fill="none" stroke="#c6dfc4" stroke-width="0.26" />
+<path d="M55 -6Q58 -18 81 -10" fill="none" stroke="#c6dfc4" stroke-width="0.26" />
+<path d="M-84 28 Q-61 11 -49 18L-50 -5Q-67 -15 -84 -9" fill="none" stroke="#c6dfc4" stroke-width="0.26" />
+<path d="M55 -9Q58 -21 81 -13" fill="none" stroke="#c6dfc4" stroke-width="0.26" />
+<path d="M-84 25 Q-61 8 -49 15L-50 -8Q-67 -18 -84 -12" fill="none" stroke="#c6dfc4" stroke-width="0.26" />
+<path d="M55 -12Q58 -24 81 -16" fill="none" stroke="#c6dfc4" stroke-width="0.26" />
+<rect x="-40" y="-21.5" width="80" height="31.5" rx="0" fill="#efede4" stroke="none" stroke-width="1" />
+<rect x="-11.5" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-5.3 -12.1) scale(1.21)"/>
+<rect x="-19.06" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-12.86 -12.1) scale(1.21)"/>
+<rect x="-26.62" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-20.42 -12.1) scale(1.21)"/>
+<rect x="-34.18" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-27.98 -12.1) scale(1.21)"/>
+<rect x="-41.74" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-35.54 -12.1) scale(1.21)"/>
+<rect x="5.3" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(5.3 -12.1) scale(1.21)"/>
+<rect x="12.86" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(12.86 -12.1) scale(1.21)"/>
+<rect x="20.42" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(20.42 -12.1) scale(1.21)"/>
+<rect x="27.98" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(27.98 -12.1) scale(1.21)"/>
+<rect x="35.54" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(35.54 -12.1) scale(1.21)"/>
+<rect x="-11.5" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-5.3 -23.1) scale(1.21)"/>
+<rect x="-19.06" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-12.86 -23.1) scale(1.21)"/>
+<rect x="-26.62" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-20.42 -23.1) scale(1.21)"/>
+<rect x="-34.18" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-27.98 -23.1) scale(1.21)"/>
+<rect x="-41.74" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-35.54 -23.1) scale(1.21)"/>
+<rect x="-49.3" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-43.1 -23.1) scale(1.21)"/>
+<rect x="5.3" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(5.3 -23.1) scale(1.21)"/>
+<rect x="12.86" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(12.86 -23.1) scale(1.21)"/>
+<rect x="20.42" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(20.42 -23.1) scale(1.21)"/>
+<rect x="27.98" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(27.98 -23.1) scale(1.21)"/>
+<rect x="35.54" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(35.54 -23.1) scale(1.21)"/>
+<rect x="43.1" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(43.1 -23.1) scale(1.21)"/>
+<rect x="-11.5" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-5.3 -34.1) scale(1.21)"/>
+<rect x="-19.06" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-12.86 -34.1) scale(1.21)"/>
+<rect x="-26.62" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-20.42 -34.1) scale(1.21)"/>
+<rect x="-34.18" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-27.98 -34.1) scale(1.21)"/>
+<rect x="-41.74" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-35.54 -34.1) scale(1.21)"/>
+<rect x="-49.3" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-43.1 -34.1) scale(1.21)"/>
+<rect x="-56.86" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-50.66 -34.1) scale(1.21)"/>
+<rect x="5.3" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(5.3 -34.1) scale(1.21)"/>
+<rect x="12.86" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(12.86 -34.1) scale(1.21)"/>
+<rect x="20.42" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(20.42 -34.1) scale(1.21)"/>
+<rect x="27.98" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(27.98 -34.1) scale(1.21)"/>
+<rect x="35.54" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(35.54 -34.1) scale(1.21)"/>
+<rect x="43.1" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(43.1 -34.1) scale(1.21)"/>
+<rect x="50.66" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(50.66 -34.1) scale(1.21)"/>
+<rect x="-11.5" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-5.3 -45.1) scale(1.21)"/>
+<rect x="-19.06" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-12.86 -45.1) scale(1.21)"/>
+<rect x="-26.62" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-20.42 -45.1) scale(1.21)"/>
+<rect x="-34.18" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-27.98 -45.1) scale(1.21)"/>
+<rect x="-41.74" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-35.54 -45.1) scale(1.21)"/>
+<rect x="-49.3" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-43.1 -45.1) scale(1.21)"/>
+<rect x="-56.86" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-50.66 -45.1) scale(1.21)"/>
+<rect x="-64.42" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-58.22 -45.1) scale(1.21)"/>
+<rect x="5.3" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(5.3 -45.1) scale(1.21)"/>
+<rect x="12.86" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(12.86 -45.1) scale(1.21)"/>
+<rect x="20.42" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(20.42 -45.1) scale(1.21)"/>
+<rect x="27.98" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(27.98 -45.1) scale(1.21)"/>
+<rect x="35.54" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(35.54 -45.1) scale(1.21)"/>
+<rect x="43.1" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(43.1 -45.1) scale(1.21)"/>
+<rect x="50.66" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(50.66 -45.1) scale(1.21)"/>
+<rect x="58.22" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(58.22 -45.1) scale(1.21)"/>
+<rect x="-54" y="-8.12" width="4.2" height="5.04" rx="0.3" fill="#dfdace" stroke="#c4c5bb" stroke-width="0.16" />
+<rect x="-54" y="-1.42" width="4.2" height="5.04" rx="0.3" fill="#dfdace" stroke="#c4c5bb" stroke-width="0.16" />
+<rect x="-53.5" y="5.58" width="4.2" height="5.04" rx="0.3" fill="#dfdace" stroke="#c4c5bb" stroke-width="0.16" />
+<rect x="-53.7" y="12.18" width="4.2" height="5.04" rx="0.3" fill="#dfdace" stroke="#c4c5bb" stroke-width="0.16" />
+<rect x="-51" y="18.58" width="4.2" height="5.04" rx="0.3" fill="#dfdace" stroke="#c4c5bb" stroke-width="0.16" />
+<rect x="-42.9" y="6.28" width="4.2" height="5.04" rx="0.3" fill="#dfdace" stroke="#c4c5bb" stroke-width="0.16" />
+<rect x="-48.05" y="26.53" width="4.2" height="5.04" rx="0.3" fill="#dfdace" stroke="#c4c5bb" stroke-width="0.16" />
+<use href="#tree" transform="translate(-60 -11) scale(1.22)"/>
+<use href="#tree" transform="translate(-60 -15) scale(1.22)"/>
+<use href="#tree" transform="translate(-60 -19) scale(1.22)"/>
+<use href="#tree" transform="translate(-56 -11) scale(1.22)"/>
+<use href="#tree" transform="translate(-56 -15) scale(1.22)"/>
+<use href="#tree" transform="translate(-56 -19) scale(1.22)"/>
+<use href="#tree" transform="translate(-52 -11) scale(1.22)"/>
+<use href="#tree" transform="translate(-52 -15) scale(1.22)"/>
+<use href="#tree" transform="translate(-52 -19) scale(1.22)"/>
+<use href="#tree" transform="translate(-48 -11) scale(1.22)"/>
+<use href="#tree" transform="translate(-48 -15) scale(1.22)"/>
+<use href="#tree" transform="translate(-48 -19) scale(1.22)"/>
+<use href="#tree" transform="translate(-44 -11) scale(1.22)"/>
+<use href="#tree" transform="translate(-44 -15) scale(1.22)"/>
+<use href="#tree" transform="translate(-44 -19) scale(1.22)"/>
+<use href="#tree" transform="translate(-37 -0.85) scale(1.65)"/>
+<use href="#tree" transform="translate(-33.4 -0.76) scale(1.65)"/>
+<use href="#tree" transform="translate(36 2.36) scale(1.65)"/>
+<use href="#tree" transform="translate(-60 3) scale(1.65)"/>
+<use href="#tree" transform="translate(-58 8) scale(1.65)"/>
+<use href="#tree" transform="translate(-58 15) scale(1.65)"/>
+<use href="#tree" transform="translate(-55 19) scale(1.65)"/>
+<use href="#tree" transform="translate(-65 11) scale(1.65)"/>
+<use href="#tree" transform="translate(-64 5) scale(1.65)"/>
+<use href="#tree" transform="translate(-52 26) scale(1.65)"/>
+<use href="#tree" transform="translate(54 -3) scale(1.65)"/>
+<use href="#tree" transform="translate(56 -6) scale(1.65)"/>
+<use href="#tree" transform="translate(-66 -15) scale(1.65)"/>
+<use href="#tree" transform="translate(66 -4) scale(1.65)"/>
+<path d="M27 6.4L64 30" fill="none" stroke="#b6bfb4" stroke-width="4.2" />
+<path d="M37 12.1L38.5 7.4" fill="none" stroke="#cdbda8" stroke-width="2.15" />
+<circle cx="64" cy="30" r="10" fill="#ebe7d7" stroke="#9cbdba" stroke-width="0.39"/>
+<rect x="35.5" y="1.5" width="12" height="6.1" rx="0" fill="#e7dfcf" stroke="none" stroke-width="1" />
+<path d="M-30.7 92.5H48.2" fill="none" stroke="#aeafa5" stroke-width="3.6" />
+<path d="M-14 69V92.5" fill="none" stroke="#aeafa5" stroke-width="2.7" />
+<rect x="-16.8" y="68" width="5.6" height="5" rx="0" fill="#e7dfcf" stroke="none" stroke-width="1" />
+<path d="M0 24C2 42 -14 48 -14 69" fill="none" stroke="#407fa7" stroke-width="0.65" stroke-dasharray="1.4 1.6"/>
+<path d="M-30.6,91.2 -30.6,93.8 48.2,93.8 48.2,91.2 -12.8,91.2 -13,91 -13,73.2 -11.4,73 -11.4,68 -16.4,68 -16.4,73 -15,73.2 -15,91 -15.2,91.2ZM-39,32 -38.4,31.8 -38.2,32.4 -38.8,32.6ZM-37.4,30.2 -36,30 -35.8,31.2 -37.2,31.4ZM63,24.6 65,24.6 67,25.4 68.6,27 69.4,29 69.4,31 68.6,33 67,34.6 65,35.4 63,35.4 61,34.6 59.4,33 58.6,31 58.6,29 59.4,27 61,25.4ZM22.6,7.8 22.8,7.6 25.2,7.6 25.4,8.8 25.2,9 22.8,9ZM4.6,7.8 4.8,7.6 7.2,7.6 7.4,8.8 7.2,9 4.8,9ZM-8.4,7.8 -8.2,7.6 -5.8,7.6 -5.6,8.8 -5.8,9 -8.2,9ZM45,3 45.8,3 46.6,3.8 46.6,4.8 45.8,5.6 45,5.6 44.2,4.8 44.2,3.8ZM38,2.8 39.4,2.8 40.2,3.6 40.2,5 39.4,5.8 38,5.8 37.2,5 37.2,3.6ZM41.6,2.6 43,2.6 44,3.6 44,5 43,6 41.6,6 40.6,5 40.6,3.6ZM-8.8,1.8 -7.6,2 -7.6,5.2 -7.8,5.4 -9,5.2 -9,2ZM-22.6,1.8 -21.2,2 -21.2,5.2 -21.4,5.4 -22.8,5.2 -22.8,2ZM26,1.8 27,1.6 27.2,2.6 26.2,2.8ZM8.6,1 8.8,0.8 25.2,0.8 25.4,1 25.4,3.4 24.8,3.6 24.6,3 21.4,3 21.4,3.4 20.8,3.6 20.6,3 17.4,3 17.4,3.4 16.8,3.6 16.6,3 13.4,3 13.4,3.4 12.8,3.6 12.6,3 9.4,3 9.4,3.4 8.8,3.6 8.6,3.4ZM-10.8,0.4 -9.2,0.2 -9,1.2 -10.6,1.4ZM-15,-0.8 -14.8,-1 -11.2,-1 -11,-0.8 -11,1.6 -11.2,1.8 -14.8,1.8 -15,1.6ZM-21,-0.8 -20.8,-1 -17.2,-1 -17,-0.8 -17,1.6 -17.2,1.8 -20.8,1.8 -21,1.6ZM-33.6,-1.2 -33.2,-1.2 -32.8,-0.8 -33.2,-0.2 -33.6,-0.2 -34,-0.8ZM-26.6,-0.8 -26.2,-1.4 -25.8,-1.4 -25.4,-0.8 -25.8,-0.4 -26.2,-0.4ZM21.2,-1.8 21.4,-2 24.6,-2 24.8,-0.4 24.6,-0.2 21.4,-0.2ZM17.2,-1.8 17.4,-2 20.6,-2 20.8,-0.4 20.6,-0.2 17.4,-0.2ZM13.2,-1.8 13.4,-2 16.6,-2 16.8,-0.4 16.6,-0.2 13.4,-0.2ZM9.2,-1.8 9.4,-2 12.6,-2 12.8,-0.4 12.6,-0.2 9.4,-0.2ZM-11.8,-2.4 -10.4,-2.6 -10.2,-1.6 -11.6,-1.4ZM-9.6,-3.6 -8.2,-3.8 -8,-2.6 -7.2,-2.4 -7.2,-1.6 -8.6,-1.4 -8.8,-2.2 -9.6,-2.4ZM-13.8,-3.6 -12.4,-3.8 -12.2,-2.4 -13.6,-2.2ZM-17.6,-3.8 -16.2,-3.6 -16.2,-1.6 -16.4,-1.4 -17.8,-1.6 -17.8,-3.6ZM-20.6,-3.8 -20.4,-2.4 -21.2,-2.2 -21.4,-1.4 -22.6,-1.4 -22.8,-2.4 -22,-2.6 -22,-3.6ZM-45,-9.2 -44.8,-9.4 -41,-9.4 -40.8,-9.2 -41,-9 -44.8,-9ZM-62,-9.6 -61.4,-10 -61,-9.4 -48.6,-9.4 -48.4,-9.2 -48.6,-9 -61.8,-9ZM-4.8,-10.2 -4.6,-10.4 4.6,-10.4 4.8,-10.2 4.6,-7.4 5.2,-7.2 5.2,-5.4 5,-5.2 -5,-5.2 -5.2,-5.4 -5.2,-7.2 -4.6,-7.4ZM-46.8,-11.8 -46,-12 -45.8,-11.6 -46.4,-11.2ZM-49.2,-11.8 -48.4,-12 -48.2,-11.6 -48.8,-11.2ZM-51.6,-11.8 -50.8,-12 -50.6,-11.6 -51.2,-11.2ZM-56.4,-11.8 -55.6,-12 -55.4,-11.6 -56,-11.2ZM-53.6,-12.2 -53,-11.8 -53.4,-11.2 -54,-11.6ZM-58.8,-12 -58,-12.2 -57.8,-11.8 -58.4,-11.4ZM-61.2,-11.8 -60.6,-12.2 -60.2,-11.6 -61,-11.4ZM-62,-13.4 -61.8,-13.6 -43,-13.6 -42.8,-13.4 -43,-13.2 -61.8,-13.2ZM-49.2,-16 -48.4,-16.2 -48.2,-15.8 -48.8,-15.4ZM-51.6,-16 -50.8,-16.2 -50.6,-15.8 -51.2,-15.4ZM-46.4,-16.4 -45.8,-16 -46.2,-15.4 -46.8,-15.8ZM-53.6,-16.6 -53,-16.2 -53.4,-15.6 -54,-16ZM-40.8,-18 -41,-17.4 -59.8,-17.4 -60,-17.6 -59.8,-17.8 -41.8,-17.8 -41.4,-18.4ZM-49.6,-20.2 -48.8,-20.4 -48.6,-20 -49.2,-19.6ZM-42.4,-20.4 -41.6,-20.6 -41.4,-20.2 -42,-19.8ZM-46.8,-20.6 -46.2,-20.2 -46.6,-19.6 -47.2,-20ZM-52,-20.4 -51.2,-20.6 -51,-20.2 -51.6,-19.8ZM-54,-20.6 -53.4,-20.2 -53.8,-19.6 -54.4,-20ZM-56.4,-20.6 -55.8,-20.2 -56.2,-19.6 -56.8,-20ZM-44.4,-20.8 -43.8,-20.4 -44.2,-19.8 -44.8,-20.2ZM-1.6,-47.8 -1.4,-48 1.4,-48 1.6,-47.2 1.4,-47 -1.4,-47ZM-61.8,-21.6 -62,-9 -48.8,-9 -48.6,-8.8 -48.4,-6.8 -47,-4.2 -47,-3 -48,0 -48,5.2 -47.4,7.2 -46.8,8.2 -46.8,9.8 -47.6,11.8 -47.8,13.8 -47.2,16 -46,18.2 -41.2,24.6 -41.2,26 -41.6,26.8 -44,26.8 -44,31.2 -43.6,31.2 -43.6,27.4 -44,27.2 -43.6,26.8 -43,27.2 -43,29.6 -40.4,29.6 -40.2,31.2 -39.2,31.2 -38.8,31.6 -39,32 -39,34.6 -38.8,34.8 -39,35.2 -39,37.8 -38.8,38 -39,40.8 -36,40.8 -36,38.4 -36.2,38.2 -36,37.8 -36,35.2 -36.2,35 -36,32 -36.2,31.6 -35.8,31.2 -35.8,30 -35.6,29.8 -35.2,30 -33.2,30 -33,29.8 -32.6,30 -30.6,30 -30.4,29.8 -28,30 -27.6,29.8 -27.4,30 -27.4,27.4 -27.6,27.6 -28,27.4 -30,27.4 -30.2,27.6 -30.6,27.4 -32.6,27.4 -32.8,27.6 -35.2,27.4 -35.6,27.6 -35.8,26.8 -37.8,26.8 -38,26.6 -37.8,26.4 -37.8,23.8 -38.2,22.8 -42.2,17.8 -44.4,13.6 -43.2,9 -43.4,7.8 -44.4,5.4 -44.2,5.2 -40,5.2 -39.8,6 -38.6,6.2 -38.6,7.2 -23.6,7.2 -23.4,7.6 -21.6,7.8 -21.8,9 -23.4,9 -23.4,9.2 -21.4,9.2 -21.2,9 -20.6,9.2 -13.4,9.2 -13.2,9 -12.6,9.2 -6.4,9.2 -6.2,9 -4.8,9.2 -4.6,8.8 -3.8,8.8 -3.6,9.2 -1.6,9.2 -1.4,9.4 -1.4,18 -0.6,18.2 -0.6,19.2 -1.4,19.4 -1.4,22.4 -3,22.6 -3.2,24 -5.4,24 -5.4,24.6 -6.2,24.8 -6.2,26.2 -6,26.2 -5.8,24.8 -4,24.8 -3.8,26.2 4.4,26.2 4.6,24.8 6.2,24.8 6.2,24 4.6,23.8 4.6,22.6 1.6,22.6 1.4,22.4 1.4,16 0.6,15.8 0.6,14.8 1.4,14.6 1.4,9.4 1.6,9.2 2.8,9 3.4,9.2 4.2,9 5,9.2 11.6,9.2 11.8,9 12.4,9.2 19,9.2 19.2,8.8 20,8.8 20.2,9.2 20.8,9 21.4,9.2 27.2,9.2 27.2,8.6 27.6,8.4 55.2,26 55.8,26.6 55.2,28.4 55.2,31.6 55.8,33.6 57,35.6 59.6,37.8 62.4,38.8 66.4,38.6 67.6,38.2 69.6,37 71,35.6 72.2,33.6 72.8,31.6 72.6,27.6 72.2,26.4 71,24.4 68.4,22.2 65.6,21.2 62.4,21.2 59.6,22.2 57.2,24 38,11.6 39,8.2 39.4,7.6 47.4,7.6 39.6,7.6 39.4,7.4 39.6,7.2 47.2,7.2 47.2,1.6 45.8,1.6 45.6,2.2 43.8,2.2 43.6,1.6 42,1.6 41.8,2.4 40.6,2.4 40.4,1.6 35.8,1.6 35.8,7.2 37.6,7.4 37.4,7.6 35.6,7.6 37.4,7.6 37.6,7.8 36.8,10.4 36.2,10.6 27.2,4.8 27.2,-8.6 25.4,-8.6 25.4,-5 24.8,-4.8 24.6,-3.8 21.4,-3.8 21.2,-4.8 20.8,-4.8 20.6,-3.8 17.4,-3.8 17.2,-4.8 16.8,-4.8 16.6,-3.8 13.4,-3.8 13.2,-4.8 12.8,-4.8 12.6,-3.8 9.4,-3.8 9.2,-4.8 8.6,-5 8.6,-5.6 6.4,-5.6 6.2,-5.8 6.4,-7.6 8.6,-7.6 8.6,-8.6 6.4,-8.6 6.2,-8.8 6.2,-12.4 -0.2,-12.4 -0.4,-12.6 -0.4,-23 -0.2,-23.2 3.2,-23.2 3.2,-25 2.2,-25.2 2.2,-34 3.2,-34.2 3.2,-36 -0.2,-36 -0.4,-36.2 -0.4,-45 -0.2,-45.2 3.2,-45.2 3.2,-48 -3.2,-48 -3.2,-45.2 -2.2,-45 -2.2,-36.2 -3.2,-36 -3.2,-34.2 0.2,-34.2 0.4,-34 0.4,-25.2 0.2,-25 -3.2,-25 -3.2,-23.2 -2.2,-23 -2.2,-12.6 -2.4,-12.4 -6.2,-12.4 -6.2,-8.8 -8,-8.6 -8,-7.6 -6.2,-7.4 -6.4,-5.6 -8.6,-5.6 -9.2,-6 -9.2,-7 -20.8,-7 -20.8,-6 -21.6,-5.8 -22,-7.2 -22,-8.6 -23.4,-8.6 -23.4,-1.6 -23.6,-1.4 -39.8,-1.4 -39.8,1.4 -40,1.6 -44.4,1.6 -44.6,0.2 -43.6,-2.6 -43.6,-4.8 -44.2,-6.4 -45.2,-8 -45.2,-8.8 -45,-9 -40.8,-9 -40.8,-13.2 -41,-13.4 -40.8,-21.6 -60.2,-21.6 -61,-22.2Z" fill="#fffefa" stroke="#d1d9d3" stroke-width="0.1" fill-rule="evenodd"/>
+<path d="M-2.27 -13.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -14.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -15.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -16.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -17.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -18.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -19.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -20.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -21.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -25.049999999999997h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -26.049999999999997h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -27.049999999999997h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -28.049999999999997h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -29.049999999999997h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -30.049999999999997h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -31.049999999999997h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -32.05h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -33.05h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -36.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -37.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -38.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -39.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -40.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -41.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -42.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -43.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -44.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-14.96 73.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 74.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 75.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 76.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 77.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 78.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 79.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 80.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 81.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 82.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 83.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 84.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 85.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 86.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 87.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 88.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<rect x="-22" y="-9.72" width="14" height="6.82" rx="0.2" fill="#e1dcd2" stroke="#c9c4b9" stroke-width="0.1" />
+<rect x="9" y="-9.72" width="16" height="6.82" rx="0.2" fill="#e1dcd2" stroke="#c9c4b9" stroke-width="0.1" />
+<circle cx="-19" cy="0.35" r="1.65" fill="#eee3cd" stroke="#d6c5a9" stroke-width="0.1"/>
+<circle cx="-19" cy="0.35" r="0.86" fill="#fbf4e4" stroke="none" stroke-width="1"/>
+<circle cx="-13" cy="0.35" r="1.65" fill="#eee3cd" stroke="#d6c5a9" stroke-width="0.1"/>
+<circle cx="-13" cy="0.35" r="0.86" fill="#fbf4e4" stroke="none" stroke-width="1"/>
+<rect x="9.4" y="-5.41" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="9.4" y="-1.78" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="9.4" y="1.21" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="13.4" y="-5.41" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="13.4" y="-1.78" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="13.4" y="1.21" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="17.4" y="-5.41" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="17.4" y="-1.78" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="17.4" y="1.21" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="21.4" y="-5.41" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="21.4" y="-1.78" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="21.4" y="1.21" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="-4.33" y="-9.92" width="8.66" height="4.46" rx="0.38" fill="#ded8ca" stroke="#bdb3a2" stroke-width="0.12" />
+<rect x="-24.12" y="7.86" width="2.24" height="0.81" rx="0.12" fill="#c6b290" stroke="none" stroke-width="1" />
+<rect x="-8.12" y="7.86" width="2.24" height="0.81" rx="0.12" fill="#c6b290" stroke="none" stroke-width="1" />
+<rect x="4.88" y="7.86" width="2.24" height="0.81" rx="0.12" fill="#c6b290" stroke="none" stroke-width="1" />
+<rect x="22.88" y="7.86" width="2.24" height="0.81" rx="0.12" fill="#c6b290" stroke="none" stroke-width="1" />
+<use href="#tree" transform="translate(-22 4.6) scale(1.18)"/>
+<use href="#tree" transform="translate(-8.3 4.6) scale(1.18)"/>
+<use href="#tree" transform="translate(-7.48 -6.64) scale(1.25)"/>
+<use href="#tree" transform="translate(7.48 -6.64) scale(1.25)"/>
+<use href="#tree" transform="translate(26.65 2.2) scale(1.12)"/>
+<rect x="-29.1" y="9.4" width="2.2" height="0.56" rx="0.2" fill="#96be95" stroke="none" stroke-width="1" />
+<rect x="-17.1" y="9.4" width="2.2" height="0.56" rx="0.2" fill="#96be95" stroke="none" stroke-width="1" />
+<rect x="-9.1" y="9.4" width="2.2" height="0.56" rx="0.2" fill="#96be95" stroke="none" stroke-width="1" />
+<rect x="6.9" y="9.4" width="2.2" height="0.56" rx="0.2" fill="#96be95" stroke="none" stroke-width="1" />
+<rect x="14.9" y="9.4" width="2.2" height="0.56" rx="0.2" fill="#96be95" stroke="none" stroke-width="1" />
+<rect x="-7" y="-5.2" width="14" height="12.5" rx="0.25" fill="#dfedff" stroke="#4a80bd" stroke-width="0.21" />
+<circle cx="0" cy="0.4" r="6.45" fill="#d6e8fb" stroke="#8cb1db" stroke-width="0.1"/>
+<circle cx="0" cy="0.4" r="5.91" fill="none" stroke="#97b8d9" stroke-width="0.08"/>
+<path d="M-1.87 9.98V22H-6.64V26.62H6.64V22H1.87V9.98Z" fill="url(#deck)" stroke="#bfae92" stroke-width="0.15" />
+<use href="#boat" transform="translate(-33 14.1) rotate(-23)"/>
+<use href="#boat" transform="translate(-25.8 13.55) rotate(18)"/>
+<use href="#boat" transform="translate(-19.44 16) rotate(-52)"/>
+<use href="#boat" transform="translate(-13.8 13.8) rotate(-8)"/>
+<use href="#boat" transform="translate(-6.5 14.1) rotate(18)"/>
+<use href="#boat" transform="translate(6.04 14.5) rotate(-9)"/>
+<use href="#boat" transform="translate(10.8 13.86) rotate(6)"/>
+<use href="#boat" transform="translate(15.62 15.43) rotate(-38)"/>
+<use href="#boat" transform="translate(21.22 14.23) rotate(-18)"/>
+<use href="#boat" transform="translate(26.44 14.18) rotate(-39)"/>
+<path d="M0 .4V24" fill="none" stroke="#ce5b34" stroke-width="0.9" />
+<circle cx="0" cy="24" r="1" fill="white" stroke="#ce5b34" stroke-width="0.5"/>
+<circle cx="64" cy="30" r="4.8" fill="#dfd8c9" stroke="#bcb4a3" stroke-width="0.28"/>
+<use href="#boat" transform="translate(-34 34) rotate(-4)"/>
+<use href="#boat" transform="translate(-34 40) rotate(3)"/>
+<use href="#boat" transform="translate(-41 35) rotate(4)"/>
+<use href="#boat" transform="translate(-31 25) rotate(-86)"/>
+</g>
+<path d="M376.0 427.88L333.7 327.3" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M376.0 427.88L333.7 327.3" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="376" cy="427.88" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="333.7" cy="327.3" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="333.7" y="332" font-size="13" font-weight="700" fill="white" text-anchor="middle" >01</text>
+<text x="353.7" y="333.3" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">白貓廣場</text>
+<path d="M305.5 407.2L206.79999999999998 360.2" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M305.5 407.2L206.79999999999998 360.2" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="305.5" cy="407.2" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="206.8" cy="360.2" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="206.8" y="364.9" font-size="13" font-weight="700" fill="white" text-anchor="middle" >02</text>
+<text x="226.8" y="366.2" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">三拱咖啡屋</text>
+<path d="M455.9 411.9L479.4 360.2" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M455.9 411.9L479.4 360.2" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="455.9" cy="411.9" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="479.4" cy="360.2" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="479.4" y="364.9" font-size="13" font-weight="700" fill="white" text-anchor="middle" >03</text>
+<text x="499.4" y="366.2" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">玻璃市集</text>
+<path d="M136.29999999999998 350.8L65.80000000000001 299.1" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M136.29999999999998 350.8L65.80000000000001 299.1" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="136.3" cy="350.8" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="65.8" cy="299.1" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="65.8" y="303.8" font-size="13" font-weight="700" fill="white" text-anchor="middle" >04</text>
+<text x="85.8" y="305.1" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">檸香梯田</text>
+<path d="M573.4 444.8L611.0 430.7" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M573.4 444.8L611.0 430.7" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="573.4" cy="444.8" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="611" cy="430.7" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="611" y="435.4" font-size="13" font-weight="700" fill="white" text-anchor="middle" >05</text>
+<text x="631" y="436.7" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">霧泉里</text>
+<path d="M189.40999999999997 561.83L79.89999999999998 590.5" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M189.40999999999997 561.83L79.89999999999998 590.5" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="189.41" cy="561.83" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="79.9" cy="590.5" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="79.9" y="595.2" font-size="13" font-weight="700" fill="white" text-anchor="middle" >06</text>
+<text x="99.9" y="596.5" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">晾網埠</text>
+<path d="M158.85999999999999 441.98L32.89999999999998 440.1" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M158.85999999999999 441.98L32.89999999999998 440.1" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="158.86" cy="441.98" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="32.9" cy="440.1" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="32.9" y="444.8" font-size="13" font-weight="700" fill="white" text-anchor="middle" >07</text>
+<text x="52.9" y="446.1" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">晚霞巷</text>
+<path d="M676.8 567.0L615.7 637.5" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M676.8 567.0L615.7 637.5" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="676.8" cy="567" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="615.7" cy="637.5" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="615.7" y="642.2" font-size="13" font-weight="700" fill="white" text-anchor="middle" >08</text>
+<text x="635.7" y="643.5" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">三環燈塔</text>
+<text x="376" y="186.3" font-size="17" font-weight="600" fill="#304552" text-anchor="middle"  stroke="#ddebd9" stroke-width="5" paint-order="stroke">山城眺台</text>
+<text x="296.1" y="534.1" font-size="15" font-weight="600" fill="#397689" text-anchor="middle"  stroke="#c3e5ee" stroke-width="5" paint-order="stroke">望海棧橋</text>
+<text x="585.15" y="527.05" font-size="15" font-weight="600" fill="#5e747b" text-anchor="middle" transform="rotate(32.5 585.15 527.05)" stroke="#fffefa" stroke-width="5" paint-order="stroke">燈塔橋</text>
+<text x="380.7" y="670.4" font-size="16" font-weight="600" fill="#397689" text-anchor="middle"  stroke="#c3e5ee" stroke-width="5" paint-order="stroke">渡船</text>
+<text x="526.4" y="708" font-size="22" font-weight="500" fill="#578da0" text-anchor="middle" >永   夏   內   海</text>
+<text x="310.2" y="733.38" font-size="16" font-weight="600" fill="#397689" text-anchor="middle"  stroke="#c3e5ee" stroke-width="5" paint-order="stroke">南岸碼頭</text>
+<text x="423" y="822.21" font-size="18" font-weight="600" fill="#304552" text-anchor="middle"  stroke="#ddebd9" stroke-width="5" paint-order="stroke">南岸吊橋</text>
+<path d="M26 856v6h94.0v-6m-47.0 6v-4" fill="none" stroke="#304552" stroke-width="2" />
+<text x="73" y="850" font-size="15" font-weight="600" fill="#304552" text-anchor="middle" >20 m</text>
+</g></g>
+<g transform="translate(808,0)">
+<text x="0" y="121" font-size="23" font-weight="700" fill="#304552" text-anchor="start" >改造後</text>
+<text x="93" y="121" font-size="15" font-weight="600" fill="#5e747b" text-anchor="start" >AFTER</text>
+<text x="734" y="121" font-size="20" font-weight="700" fill="#3569a6" text-anchor="end" >廣場淨空   28 × 12.5 m     /     350 m²</text>
+<clipPath id="view1"><rect y="144" width="752" height="756" rx="13"/></clipPath><g clip-path="url(#view1)">
+<rect x="0" y="144" width="752" height="756" rx="0" fill="#c3e5ee" stroke="none" stroke-width="1" />
+<rect x="0" y="144" width="752" height="756" rx="0" fill="url(#water)" stroke="none" stroke-width="1" />
+<g transform="translate(376 426) scale(4.7)">
+<path d="M-84 -66H86V-3Q70 -9 54 -1L49 6H43L39 10H-37L-40 11L-39 18L-37 22L-37 28L-45 30Q-59 21 -68 35L-86 36Z" fill="#ddebd9" stroke="#9bc7bd" stroke-width="0.28" />
+<path d="M-86 110V76Q-50 61 -30 82Q-20 87 -18 76L-11 73Q6 69 11 86L20 87Q39 64 83 65V110Z" fill="#ddebd9" stroke="#98cabb" stroke-width="0.28" />
+<path d="M-84 31 Q-61 14 -49 21L-50 -2Q-67 -12 -84 -6" fill="none" stroke="#c6dfc4" stroke-width="0.26" />
+<path d="M55 -6Q58 -18 81 -10" fill="none" stroke="#c6dfc4" stroke-width="0.26" />
+<path d="M-84 28 Q-61 11 -49 18L-50 -5Q-67 -15 -84 -9" fill="none" stroke="#c6dfc4" stroke-width="0.26" />
+<path d="M55 -9Q58 -21 81 -13" fill="none" stroke="#c6dfc4" stroke-width="0.26" />
+<path d="M-84 25 Q-61 8 -49 15L-50 -8Q-67 -18 -84 -12" fill="none" stroke="#c6dfc4" stroke-width="0.26" />
+<path d="M55 -12Q58 -24 81 -16" fill="none" stroke="#c6dfc4" stroke-width="0.26" />
+<rect x="-40" y="-21.5" width="80" height="31.5" rx="0" fill="#efede4" stroke="none" stroke-width="1" />
+<rect x="-11.5" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-5.3 -12.1) scale(1.21)"/>
+<rect x="-19.06" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-12.86 -12.1) scale(1.21)"/>
+<rect x="-26.62" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-20.42 -12.1) scale(1.21)"/>
+<rect x="-34.18" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-27.98 -12.1) scale(1.21)"/>
+<rect x="-41.74" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-35.54 -12.1) scale(1.21)"/>
+<rect x="5.3" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(5.3 -12.1) scale(1.21)"/>
+<rect x="12.86" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(12.86 -12.1) scale(1.21)"/>
+<rect x="20.42" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(20.42 -12.1) scale(1.21)"/>
+<rect x="27.98" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(27.98 -12.1) scale(1.21)"/>
+<rect x="35.54" y="-18.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(35.54 -12.1) scale(1.21)"/>
+<rect x="-11.5" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-5.3 -23.1) scale(1.21)"/>
+<rect x="-19.06" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-12.86 -23.1) scale(1.21)"/>
+<rect x="-26.62" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-20.42 -23.1) scale(1.21)"/>
+<rect x="-34.18" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-27.98 -23.1) scale(1.21)"/>
+<rect x="-41.74" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-35.54 -23.1) scale(1.21)"/>
+<rect x="-49.3" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-43.1 -23.1) scale(1.21)"/>
+<rect x="5.3" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(5.3 -23.1) scale(1.21)"/>
+<rect x="12.86" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(12.86 -23.1) scale(1.21)"/>
+<rect x="20.42" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(20.42 -23.1) scale(1.21)"/>
+<rect x="27.98" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(27.98 -23.1) scale(1.21)"/>
+<rect x="35.54" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(35.54 -23.1) scale(1.21)"/>
+<rect x="43.1" y="-29.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(43.1 -23.1) scale(1.21)"/>
+<rect x="-11.5" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-5.3 -34.1) scale(1.21)"/>
+<rect x="-19.06" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-12.86 -34.1) scale(1.21)"/>
+<rect x="-26.62" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-20.42 -34.1) scale(1.21)"/>
+<rect x="-34.18" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-27.98 -34.1) scale(1.21)"/>
+<rect x="-41.74" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-35.54 -34.1) scale(1.21)"/>
+<rect x="-49.3" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-43.1 -34.1) scale(1.21)"/>
+<rect x="-56.86" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-50.66 -34.1) scale(1.21)"/>
+<rect x="5.3" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(5.3 -34.1) scale(1.21)"/>
+<rect x="12.86" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(12.86 -34.1) scale(1.21)"/>
+<rect x="20.42" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(20.42 -34.1) scale(1.21)"/>
+<rect x="27.98" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(27.98 -34.1) scale(1.21)"/>
+<rect x="35.54" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(35.54 -34.1) scale(1.21)"/>
+<rect x="43.1" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(43.1 -34.1) scale(1.21)"/>
+<rect x="50.66" y="-40.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(50.66 -34.1) scale(1.21)"/>
+<rect x="-11.5" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-5.3 -45.1) scale(1.21)"/>
+<rect x="-19.06" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-12.86 -45.1) scale(1.21)"/>
+<rect x="-26.62" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-20.42 -45.1) scale(1.21)"/>
+<rect x="-34.18" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-27.98 -45.1) scale(1.21)"/>
+<rect x="-41.74" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-35.54 -45.1) scale(1.21)"/>
+<rect x="-49.3" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-43.1 -45.1) scale(1.21)"/>
+<rect x="-56.86" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-50.66 -45.1) scale(1.21)"/>
+<rect x="-64.42" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(-58.22 -45.1) scale(1.21)"/>
+<rect x="5.3" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(5.3 -45.1) scale(1.21)"/>
+<rect x="12.86" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(12.86 -45.1) scale(1.21)"/>
+<rect x="20.42" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(20.42 -45.1) scale(1.21)"/>
+<rect x="27.98" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(27.98 -45.1) scale(1.21)"/>
+<rect x="35.54" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(35.54 -45.1) scale(1.21)"/>
+<rect x="43.1" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(43.1 -45.1) scale(1.21)"/>
+<rect x="50.66" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(50.66 -45.1) scale(1.21)"/>
+<rect x="58.22" y="-51.8" width="6.2" height="5.62" rx="0.4" fill="#dad9ce" stroke="#c5c8b9" stroke-width="0.18" />
+<use href="#tree" transform="translate(58.22 -45.1) scale(1.21)"/>
+<rect x="-54" y="-8.12" width="4.2" height="5.04" rx="0.3" fill="#dfdace" stroke="#c4c5bb" stroke-width="0.16" />
+<rect x="-54" y="-1.42" width="4.2" height="5.04" rx="0.3" fill="#dfdace" stroke="#c4c5bb" stroke-width="0.16" />
+<rect x="-53.5" y="5.58" width="4.2" height="5.04" rx="0.3" fill="#dfdace" stroke="#c4c5bb" stroke-width="0.16" />
+<rect x="-53.7" y="12.18" width="4.2" height="5.04" rx="0.3" fill="#dfdace" stroke="#c4c5bb" stroke-width="0.16" />
+<rect x="-51" y="18.58" width="4.2" height="5.04" rx="0.3" fill="#dfdace" stroke="#c4c5bb" stroke-width="0.16" />
+<rect x="-42.9" y="6.28" width="4.2" height="5.04" rx="0.3" fill="#dfdace" stroke="#c4c5bb" stroke-width="0.16" />
+<rect x="-48.05" y="26.53" width="4.2" height="5.04" rx="0.3" fill="#dfdace" stroke="#c4c5bb" stroke-width="0.16" />
+<use href="#tree" transform="translate(-60 -11) scale(1.22)"/>
+<use href="#tree" transform="translate(-60 -15) scale(1.22)"/>
+<use href="#tree" transform="translate(-60 -19) scale(1.22)"/>
+<use href="#tree" transform="translate(-56 -11) scale(1.22)"/>
+<use href="#tree" transform="translate(-56 -15) scale(1.22)"/>
+<use href="#tree" transform="translate(-56 -19) scale(1.22)"/>
+<use href="#tree" transform="translate(-52 -11) scale(1.22)"/>
+<use href="#tree" transform="translate(-52 -15) scale(1.22)"/>
+<use href="#tree" transform="translate(-52 -19) scale(1.22)"/>
+<use href="#tree" transform="translate(-48 -11) scale(1.22)"/>
+<use href="#tree" transform="translate(-48 -15) scale(1.22)"/>
+<use href="#tree" transform="translate(-48 -19) scale(1.22)"/>
+<use href="#tree" transform="translate(-44 -11) scale(1.22)"/>
+<use href="#tree" transform="translate(-44 -15) scale(1.22)"/>
+<use href="#tree" transform="translate(-44 -19) scale(1.22)"/>
+<use href="#tree" transform="translate(-37 -0.85) scale(1.65)"/>
+<use href="#tree" transform="translate(-33.4 -0.76) scale(1.65)"/>
+<use href="#tree" transform="translate(36 2.36) scale(1.65)"/>
+<use href="#tree" transform="translate(-60 3) scale(1.65)"/>
+<use href="#tree" transform="translate(-58 8) scale(1.65)"/>
+<use href="#tree" transform="translate(-58 15) scale(1.65)"/>
+<use href="#tree" transform="translate(-55 19) scale(1.65)"/>
+<use href="#tree" transform="translate(-65 11) scale(1.65)"/>
+<use href="#tree" transform="translate(-64 5) scale(1.65)"/>
+<use href="#tree" transform="translate(-52 26) scale(1.65)"/>
+<use href="#tree" transform="translate(54 -3) scale(1.65)"/>
+<use href="#tree" transform="translate(56 -6) scale(1.65)"/>
+<use href="#tree" transform="translate(-66 -15) scale(1.65)"/>
+<use href="#tree" transform="translate(66 -4) scale(1.65)"/>
+<path d="M27 6.4L64 30" fill="none" stroke="#b6bfb4" stroke-width="4.2" />
+<path d="M37 12.1L38.5 7.4" fill="none" stroke="#cdbda8" stroke-width="2.15" />
+<circle cx="64" cy="30" r="10" fill="#ebe7d7" stroke="#9cbdba" stroke-width="0.39"/>
+<rect x="35.5" y="1.5" width="12" height="6.1" rx="0" fill="#e7dfcf" stroke="none" stroke-width="1" />
+<path d="M-30.7 92.5H48.2" fill="none" stroke="#aeafa5" stroke-width="3.6" />
+<path d="M-14 69V92.5" fill="none" stroke="#aeafa5" stroke-width="2.7" />
+<rect x="-16.8" y="68" width="5.6" height="5" rx="0" fill="#e7dfcf" stroke="none" stroke-width="1" />
+<path d="M0 24C2 42 -14 48 -14 69" fill="none" stroke="#407fa7" stroke-width="0.65" stroke-dasharray="1.4 1.6"/>
+<path d="M-30.6,91.2 -30.6,93.8 48.2,93.8 48.2,91.2 -12.8,91.2 -13,91 -13,73.2 -11.4,73 -11.4,68 -16.4,68 -16.4,73 -15,73.2 -15,91 -15.2,91.2ZM-39,32 -38.4,31.8 -38.2,32.4 -38.8,32.6ZM-37.4,30.2 -36,30 -35.8,31.2 -37.2,31.4ZM63,24.6 65,24.6 67,25.4 68.6,27 69.4,29 69.4,31 68.6,33 67,34.6 65,35.4 63,35.4 61,34.6 59.4,33 58.6,31 58.6,29 59.4,27 61,25.4ZM22.6,7.8 22.8,7.6 25.2,7.6 25.4,8.8 25.2,9 22.8,9ZM4.6,7.8 4.8,7.6 7.2,7.6 7.4,8.8 7.2,9 4.8,9ZM-8.4,7.8 -8.2,7.6 -5.8,7.6 -5.6,8.8 -5.8,9 -8.2,9ZM-24.4,7.8 -24.2,7.6 -21.8,7.6 -21.6,8.8 -21.8,9 -24.2,9ZM-16,4 -14.8,3.8 -14.6,5.2 -15.8,5.4ZM-29.8,4 -28.4,3.8 -28.2,5.2 -29.6,5.4ZM45,3 45.8,3 46.6,3.8 46.6,4.8 45.8,5.6 45,5.6 44.2,4.8 44.2,3.8ZM38,2.8 39.4,2.8 40.2,3.6 40.2,5 39.4,5.8 38,5.8 37.2,5 37.2,3.6ZM41.6,2.6 43,2.6 44,3.6 44,5 43,6 41.6,6 40.6,5 40.6,3.6ZM33,1.8 34,1.6 34.2,2.6 33.2,2.8ZM-16,1.8 -14.8,1.6 -14.6,2.8 -15.8,3ZM-29.8,1.8 -28.4,1.6 -28.2,2.8 -29.6,3ZM15.6,1 15.8,0.8 32.2,0.8 32.4,1 32.4,3.4 31.8,3.6 31.6,3 28.4,3 28.4,3.4 27.8,3.6 27.6,3 24.4,3 24.4,3.4 23.8,3.6 23.6,3 20.4,3 20.4,3.4 19.8,3.6 19.6,3 16.4,3 16.4,3.4 15.8,3.6 15.6,3.4ZM-17.8,0.4 -16.2,0.2 -16,1.2 -17.6,1.4ZM-22,-0.8 -21.8,-1 -18.2,-1 -18,-0.8 -18,1.6 -18.2,1.8 -21.8,1.8 -22,1.6ZM-28,-0.8 -27.8,-1 -24.2,-1 -24,-0.8 -24,1.6 -24.2,1.8 -27.8,1.8 -28,1.6ZM-33.6,-1.2 -33.2,-1.2 -32.8,-0.8 -33.2,-0.2 -33.6,-0.2 -34,-0.8ZM-37.2,-1.4 -36.8,-1.4 -36.4,-1 -37,-0.2 -37.6,-0.8ZM28.2,-1.8 28.4,-2 31.6,-2 31.8,-0.4 31.6,-0.2 28.4,-0.2ZM24.2,-1.8 24.4,-2 27.6,-2 27.8,-0.4 27.6,-0.2 24.4,-0.2ZM20.2,-1.8 20.4,-2 23.6,-2 23.8,-0.4 23.6,-0.2 20.4,-0.2ZM16.2,-1.8 16.4,-2 19.6,-2 19.8,-0.4 19.6,-0.2 16.4,-0.2ZM-18.8,-2.4 -17.4,-2.6 -17.2,-1.6 -18.6,-1.4ZM-16.6,-3.6 -15.2,-3.8 -15,-2.6 -14.2,-2.4 -14.2,-1.6 -15.6,-1.4 -15.8,-2.2 -16.6,-2.4ZM-20.8,-3.6 -19.4,-3.8 -19.2,-2.4 -20.6,-2.2ZM-24.6,-3.8 -23.2,-3.6 -23.2,-1.6 -23.4,-1.4 -24.8,-1.6 -24.8,-3.6ZM9.8,-7.4 10,-7.6 12,-7.6 12.2,-5.8 12,-5.6 10,-5.6ZM-12.2,-7.4 -12,-7.6 -10,-7.6 -9.8,-5.8 -10,-5.6 -12,-5.6ZM-45,-9.2 -44.8,-9.4 -41,-9.4 -40.8,-9.2 -41,-9 -44.8,-9ZM-62,-9.6 -61.4,-10 -61,-9.4 -48.6,-9.4 -48.4,-9.2 -48.6,-9 -61.8,-9ZM-4.8,-10.2 -4.6,-10.4 4.6,-10.4 4.8,-10.2 4.6,-7.4 5.2,-7.2 5.2,-5.4 5,-5.2 -5,-5.2 -5.2,-5.4 -5.2,-7.2 -4.6,-7.4ZM-46.8,-11.8 -46,-12 -45.8,-11.6 -46.4,-11.2ZM-49.2,-11.8 -48.4,-12 -48.2,-11.6 -48.8,-11.2ZM-51.6,-11.8 -50.8,-12 -50.6,-11.6 -51.2,-11.2ZM-56.4,-11.8 -55.6,-12 -55.4,-11.6 -56,-11.2ZM-53.6,-12.2 -53,-11.8 -53.4,-11.2 -54,-11.6ZM-58.8,-12 -58,-12.2 -57.8,-11.8 -58.4,-11.4ZM-61.2,-11.8 -60.6,-12.2 -60.2,-11.6 -61,-11.4ZM-62,-13.4 -61.8,-13.6 -43,-13.6 -42.8,-13.4 -43,-13.2 -61.8,-13.2ZM-49.2,-16 -48.4,-16.2 -48.2,-15.8 -48.8,-15.4ZM-51.6,-16 -50.8,-16.2 -50.6,-15.8 -51.2,-15.4ZM-46.4,-16.4 -45.8,-16 -46.2,-15.4 -46.8,-15.8ZM-53.6,-16.6 -53,-16.2 -53.4,-15.6 -54,-16ZM-40.8,-18 -41,-17.4 -59.8,-17.4 -60,-17.6 -59.8,-17.8 -41.8,-17.8 -41.4,-18.4ZM-49.6,-20.2 -48.8,-20.4 -48.6,-20 -49.2,-19.6ZM-42.4,-20.4 -41.6,-20.6 -41.4,-20.2 -42,-19.8ZM-46.8,-20.6 -46.2,-20.2 -46.6,-19.6 -47.2,-20ZM-52,-20.4 -51.2,-20.6 -51,-20.2 -51.6,-19.8ZM-54,-20.6 -53.4,-20.2 -53.8,-19.6 -54.4,-20ZM-56.4,-20.6 -55.8,-20.2 -56.2,-19.6 -56.8,-20ZM-44.4,-20.8 -43.8,-20.4 -44.2,-19.8 -44.8,-20.2ZM-1.6,-47.8 -1.4,-48 1.4,-48 1.6,-47.2 1.4,-47 -1.4,-47ZM-61.8,-21.6 -62,-9 -48.8,-9 -48.6,-8.8 -48.4,-6.8 -47,-4.2 -47,-3 -48,0 -48,5.2 -47.4,7.2 -46.8,8.2 -46.8,9.8 -47.6,11.8 -47.8,13.8 -47.2,16 -46,18.2 -41.2,24.6 -41.2,26 -41.6,26.8 -44,26.8 -44,31.2 -43.6,31.2 -43.6,27.4 -44,27.2 -43.6,26.8 -43,27.2 -43,29.6 -40.4,29.6 -40.2,31.2 -39.2,31.2 -38.8,31.6 -39,32 -39,34.6 -38.8,34.8 -39,35.2 -39,37.8 -38.8,38 -39,40.8 -36,40.8 -36,38.4 -36.2,38.2 -36,37.8 -36,35.2 -36.2,35 -36,32 -36.2,31.6 -35.8,31.2 -35.8,30 -35.6,29.8 -35.2,30 -33.2,30 -33,29.8 -32.6,30 -30.6,30 -30.4,29.8 -28,30 -27.6,29.8 -27.4,30 -27.4,27.4 -27.6,27.6 -28,27.4 -30,27.4 -30.2,27.6 -30.6,27.4 -32.6,27.4 -32.8,27.6 -35.2,27.4 -35.6,27.6 -35.8,26.8 -37.8,26.8 -38,26.6 -37.8,26.4 -37.8,23.8 -38.2,22.8 -42.2,17.8 -44.4,13.6 -43.2,9 -43.4,7.8 -44.4,5.4 -44.2,5.2 -40,5.2 -39.8,6 -38.6,6.2 -38.6,7.2 -29,7.4 -28.8,8.6 -30.4,8.8 -30.4,9.2 -21.4,9.2 -21.2,9 -20.6,9.2 -13.4,9.2 -13.2,9 -12.6,9.2 -6.4,9.2 -6.2,9 -4.8,9.2 -4.6,8.8 -3.8,8.8 -3.6,9.2 -1.6,9.2 -1.4,9.4 -1.4,18 -0.6,18.2 -0.6,19.2 -1.4,19.4 -1.4,22.4 -3,22.6 -3.2,24 -5.4,24 -5.4,24.6 -6.2,24.8 -6.2,26.2 -6,26.2 -5.8,24.8 -4,24.8 -3.8,26.2 4.4,26.2 4.6,24.8 6.2,24.8 6.2,24 4.6,23.8 4.6,22.6 1.6,22.6 1.4,22.4 1.4,16 0.6,15.8 0.6,14.8 1.4,14.6 1.4,9.4 1.6,9.2 2.8,9 3.4,9.2 4.2,9 5,9.2 11.6,9.2 11.8,9 12.4,9.2 19,9.2 19.2,8.8 20,8.8 20.2,9.2 20.8,9 21.4,9.2 27.2,9.2 27.2,8.6 27.6,8.4 55.2,26 55.8,26.6 55.2,28.4 55.2,31.6 55.8,33.6 57,35.6 59.6,37.8 62.4,38.8 66.4,38.6 67.6,38.2 69.6,37 71,35.6 72.2,33.6 72.8,31.6 72.6,27.6 72.2,26.4 71,24.4 68.4,22.2 65.6,21.2 62.4,21.2 59.6,22.2 57.2,24 38,11.6 39,8.2 39.4,7.6 47.4,7.6 39.6,7.6 39.4,7.4 39.6,7.2 47.2,7.2 47.2,1.6 45.8,1.6 45.6,2.2 43.8,2.2 43.6,1.6 42,1.6 41.8,2.4 40.6,2.4 40.4,1.6 35.8,1.6 35.8,7.2 37.6,7.4 37.4,7.6 35.6,7.6 37.4,7.6 37.6,7.8 36.6,10.6 35.8,10.4 27.6,5 27.8,4.8 34.2,4.8 34.2,-8.6 32.4,-8.6 32.4,-5 31.8,-4.8 31.6,-3.8 28.4,-3.8 28.2,-4.8 27.8,-4.8 27.6,-3.8 24.4,-3.8 24.2,-4.8 23.8,-4.8 23.6,-3.8 20.4,-3.8 20.2,-4.8 19.8,-4.8 19.6,-3.8 16.4,-3.8 16.2,-4.8 15.6,-5 15.6,-8.6 6.4,-8.6 6.2,-8.8 6.2,-12.4 -0.2,-12.4 -0.4,-12.6 -0.4,-23 -0.2,-23.2 3.2,-23.2 3.2,-25 2.2,-25.2 2.2,-34 3.2,-34.2 3.2,-36 -0.2,-36 -0.4,-36.2 -0.4,-45 -0.2,-45.2 3.2,-45.2 3.2,-48 -3.2,-48 -3.2,-45.2 -2.2,-45 -2.2,-36.2 -3.2,-36 -3.2,-34.2 0.2,-34.2 0.4,-34 0.4,-25.2 0.2,-25 -3.2,-25 -3.2,-23.2 -2.2,-23 -2.2,-12.6 -2.4,-12.4 -6.2,-12.4 -6.2,-8.8 -6.4,-8.6 -15,-8.6 -15,-7.2 -15.4,-5.8 -16.2,-6 -16.2,-7 -27.8,-7 -27.8,-6 -28.6,-5.8 -29,-7.2 -29,-8.6 -29.4,-8.6 -29.4,-2.6 -29,-2.6 -28.8,-3.8 -27.4,-3.6 -27.4,-2.4 -28.2,-2.2 -28.4,-1.4 -39.8,-1.4 -39.8,1.4 -40,1.6 -44.4,1.6 -44.6,0.2 -43.6,-2.6 -43.6,-4.8 -44.2,-6.4 -45.2,-8 -45.2,-8.8 -45,-9 -40.8,-9 -40.8,-13.2 -41,-13.4 -40.8,-21.6 -60.2,-21.6 -61,-22.2Z" fill="#fffefa" stroke="#d1d9d3" stroke-width="0.1" fill-rule="evenodd"/>
+<path d="M-2.27 -13.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -14.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -15.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -16.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -17.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -18.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -19.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -20.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -21.7h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -25.049999999999997h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -26.049999999999997h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -27.049999999999997h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -28.049999999999997h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -29.049999999999997h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -30.049999999999997h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -31.049999999999997h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -32.05h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M0.43000000000000005 -33.05h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -36.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -37.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -38.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -39.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -40.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -41.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -42.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -43.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-2.27 -44.4h1.84" fill="none" stroke="#d5d3c7" stroke-width="0.23" />
+<path d="M-14.96 73.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 74.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 75.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 76.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 77.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 78.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 79.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 80.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 81.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 82.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 83.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 84.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 85.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 86.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 87.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<path d="M-14.96 88.4h1.92" fill="none" stroke="#c9c3b5" stroke-width="0.21" />
+<rect x="-29" y="-9.72" width="14" height="6.82" rx="0.2" fill="#e1dcd2" stroke="#c9c4b9" stroke-width="0.1" />
+<rect x="16" y="-9.72" width="16" height="6.82" rx="0.2" fill="#e1dcd2" stroke="#c9c4b9" stroke-width="0.1" />
+<circle cx="-26" cy="0.35" r="1.65" fill="#eee3cd" stroke="#d6c5a9" stroke-width="0.1"/>
+<circle cx="-26" cy="0.35" r="0.86" fill="#fbf4e4" stroke="none" stroke-width="1"/>
+<circle cx="-20" cy="0.35" r="1.65" fill="#eee3cd" stroke="#d6c5a9" stroke-width="0.1"/>
+<circle cx="-20" cy="0.35" r="0.86" fill="#fbf4e4" stroke="none" stroke-width="1"/>
+<rect x="16.4" y="-5.41" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="16.4" y="-1.78" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="16.4" y="1.21" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="20.4" y="-5.41" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="20.4" y="-1.78" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="20.4" y="1.21" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="24.4" y="-5.41" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="24.4" y="-1.78" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="24.4" y="1.21" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="28.4" y="-5.41" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="28.4" y="-1.78" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="28.4" y="1.21" width="3.2" height="1.28" rx="0.13" fill="#ddd5c7" stroke="#c8bfaf" stroke-width="0.08" />
+<rect x="-4.33" y="-9.92" width="8.66" height="4.46" rx="0.38" fill="#ded8ca" stroke="#bdb3a2" stroke-width="0.12" />
+<rect x="-24.12" y="7.86" width="2.24" height="0.81" rx="0.12" fill="#c6b290" stroke="none" stroke-width="1" />
+<rect x="-8.12" y="7.86" width="2.24" height="0.81" rx="0.12" fill="#c6b290" stroke="none" stroke-width="1" />
+<rect x="4.88" y="7.86" width="2.24" height="0.81" rx="0.12" fill="#c6b290" stroke="none" stroke-width="1" />
+<rect x="22.88" y="7.86" width="2.24" height="0.81" rx="0.12" fill="#c6b290" stroke="none" stroke-width="1" />
+<use href="#tree" transform="translate(-29 4.6) scale(1.18)"/>
+<use href="#tree" transform="translate(-15.3 4.6) scale(1.18)"/>
+<use href="#tree" transform="translate(-11 -6.64) scale(1.25)"/>
+<use href="#tree" transform="translate(11 -6.64) scale(1.25)"/>
+<use href="#tree" transform="translate(33.65 2.2) scale(1.12)"/>
+<rect x="-29.1" y="9.4" width="2.2" height="0.56" rx="0.2" fill="#96be95" stroke="none" stroke-width="1" />
+<rect x="-17.1" y="9.4" width="2.2" height="0.56" rx="0.2" fill="#96be95" stroke="none" stroke-width="1" />
+<rect x="-9.1" y="9.4" width="2.2" height="0.56" rx="0.2" fill="#96be95" stroke="none" stroke-width="1" />
+<rect x="6.9" y="9.4" width="2.2" height="0.56" rx="0.2" fill="#96be95" stroke="none" stroke-width="1" />
+<rect x="14.9" y="9.4" width="2.2" height="0.56" rx="0.2" fill="#96be95" stroke="none" stroke-width="1" />
+<rect x="-14" y="-5.2" width="28" height="12.5" rx="0.25" fill="#dfedff" stroke="#4a80bd" stroke-width="0.21" />
+<circle cx="0" cy="0.4" r="6.45" fill="#d6e8fb" stroke="#8cb1db" stroke-width="0.1"/>
+<circle cx="0" cy="0.4" r="5.91" fill="none" stroke="#97b8d9" stroke-width="0.08"/>
+<rect x="-13" y="-4.7" width="4" height="4" rx="0.38" fill="#eff7ea" stroke="#578260" stroke-width="0.14" stroke-dasharray=".39 .32"/>
+<rect x="9" y="-4.7" width="4" height="4" rx="0.38" fill="#eff7ea" stroke="#578260" stroke-width="0.14" stroke-dasharray=".39 .32"/>
+<path d="M-1.87 9.98V22H-6.64V26.62H6.64V22H1.87V9.98Z" fill="url(#deck)" stroke="#bfae92" stroke-width="0.15" />
+<use href="#boat" transform="translate(-33 14.1) rotate(-23)"/>
+<use href="#boat" transform="translate(-25.8 13.55) rotate(18)"/>
+<use href="#boat" transform="translate(-19.44 16) rotate(-52)"/>
+<use href="#boat" transform="translate(-13.8 13.8) rotate(-8)"/>
+<use href="#boat" transform="translate(-6.5 14.1) rotate(18)"/>
+<use href="#boat" transform="translate(6.04 14.5) rotate(-9)"/>
+<use href="#boat" transform="translate(10.8 13.86) rotate(6)"/>
+<use href="#boat" transform="translate(15.62 15.43) rotate(-38)"/>
+<use href="#boat" transform="translate(21.22 14.23) rotate(-18)"/>
+<use href="#boat" transform="translate(26.44 14.18) rotate(-39)"/>
+<path d="M0 .4V24" fill="none" stroke="#ce5b34" stroke-width="0.9" />
+<circle cx="0" cy="24" r="1" fill="white" stroke="#ce5b34" stroke-width="0.5"/>
+<circle cx="64" cy="30" r="4.8" fill="#dfd8c9" stroke="#bcb4a3" stroke-width="0.28"/>
+<use href="#boat" transform="translate(-34 34) rotate(-4)"/>
+<use href="#boat" transform="translate(-34 40) rotate(3)"/>
+<use href="#boat" transform="translate(-41 35) rotate(4)"/>
+<use href="#boat" transform="translate(-31 25) rotate(-86)"/>
+</g>
+<path d="M376.0 427.88L333.7 327.3" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M376.0 427.88L333.7 327.3" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="376" cy="427.88" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="333.7" cy="327.3" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="333.7" y="332" font-size="13" font-weight="700" fill="white" text-anchor="middle" >01</text>
+<text x="353.7" y="333.3" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">白貓廣場</text>
+<path d="M272.6 407.2L206.79999999999998 360.2" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M272.6 407.2L206.79999999999998 360.2" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="272.6" cy="407.2" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="206.8" cy="360.2" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="206.8" y="364.9" font-size="13" font-weight="700" fill="white" text-anchor="middle" >02</text>
+<text x="226.8" y="366.2" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">三拱咖啡屋</text>
+<path d="M488.8 411.9L479.4 360.2" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M488.8 411.9L479.4 360.2" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="488.8" cy="411.9" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="479.4" cy="360.2" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="479.4" y="364.9" font-size="13" font-weight="700" fill="white" text-anchor="middle" >03</text>
+<text x="499.4" y="366.2" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">玻璃市集</text>
+<path d="M136.29999999999998 350.8L65.80000000000001 299.1" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M136.29999999999998 350.8L65.80000000000001 299.1" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="136.3" cy="350.8" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="65.8" cy="299.1" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="65.8" y="303.8" font-size="13" font-weight="700" fill="white" text-anchor="middle" >04</text>
+<text x="85.8" y="305.1" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">檸香梯田</text>
+<path d="M573.4 444.8L611.0 430.7" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M573.4 444.8L611.0 430.7" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="573.4" cy="444.8" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="611" cy="430.7" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="611" y="435.4" font-size="13" font-weight="700" fill="white" text-anchor="middle" >05</text>
+<text x="631" y="436.7" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">霧泉里</text>
+<path d="M189.40999999999997 561.83L79.89999999999998 590.5" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M189.40999999999997 561.83L79.89999999999998 590.5" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="189.41" cy="561.83" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="79.9" cy="590.5" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="79.9" y="595.2" font-size="13" font-weight="700" fill="white" text-anchor="middle" >06</text>
+<text x="99.9" y="596.5" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">晾網埠</text>
+<path d="M158.85999999999999 441.98L32.89999999999998 440.1" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M158.85999999999999 441.98L32.89999999999998 440.1" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="158.86" cy="441.98" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="32.9" cy="440.1" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="32.9" y="444.8" font-size="13" font-weight="700" fill="white" text-anchor="middle" >07</text>
+<text x="52.9" y="446.1" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">晚霞巷</text>
+<path d="M676.8 567.0L615.7 637.5" fill="none" stroke="#fffefa" stroke-width="4" />
+<path d="M676.8 567.0L615.7 637.5" fill="none" stroke="#72828b" stroke-width="1.4" />
+<circle cx="676.8" cy="567" r="4.2" fill="#3569a6" stroke="white" stroke-width="1.8"/>
+<circle cx="615.7" cy="637.5" r="14" fill="#3569a6" stroke="white" stroke-width="2.4"/>
+<text x="615.7" y="642.2" font-size="13" font-weight="700" fill="white" text-anchor="middle" >08</text>
+<text x="635.7" y="643.5" font-size="17" font-weight="700" fill="#304552" text-anchor="start"  stroke="#fafaf5" stroke-width="5" paint-order="stroke">三環燈塔</text>
+<text x="376" y="186.3" font-size="17" font-weight="600" fill="#304552" text-anchor="middle"  stroke="#ddebd9" stroke-width="5" paint-order="stroke">山城眺台</text>
+<text x="296.1" y="534.1" font-size="15" font-weight="600" fill="#397689" text-anchor="middle"  stroke="#c3e5ee" stroke-width="5" paint-order="stroke">望海棧橋</text>
+<text x="585.15" y="527.05" font-size="15" font-weight="600" fill="#5e747b" text-anchor="middle" transform="rotate(32.5 585.15 527.05)" stroke="#fffefa" stroke-width="5" paint-order="stroke">燈塔橋</text>
+<text x="380.7" y="670.4" font-size="16" font-weight="600" fill="#397689" text-anchor="middle"  stroke="#c3e5ee" stroke-width="5" paint-order="stroke">渡船</text>
+<text x="526.4" y="708" font-size="22" font-weight="500" fill="#578da0" text-anchor="middle" >永   夏   內   海</text>
+<text x="310.2" y="733.38" font-size="16" font-weight="600" fill="#397689" text-anchor="middle"  stroke="#c3e5ee" stroke-width="5" paint-order="stroke">南岸碼頭</text>
+<text x="423" y="822.21" font-size="18" font-weight="600" fill="#304552" text-anchor="middle"  stroke="#ddebd9" stroke-width="5" paint-order="stroke">南岸吊橋</text>
+<path d="M26 856v6h94.0v-6m-47.0 6v-4" fill="none" stroke="#304552" stroke-width="2" />
+<text x="73" y="850" font-size="15" font-weight="600" fill="#304552" text-anchor="middle" >20 m</text>
+</g></g>
+<rect x="40" y="935" width="24" height="16" rx="2" fill="#fffefa" stroke="#c3c9be" stroke-width="1.4" />
+<text x="76" y="950" font-size="17" font-weight="600" fill="#304552" text-anchor="start" >步行區</text>
+<rect x="198" y="935" width="24" height="16" rx="2" fill="#dfedff" stroke="#4a80bd" stroke-width="1.5" />
+<text x="235" y="950" font-size="17" font-weight="600" fill="#304552" text-anchor="start" >廣場淨空</text>
+<path d="M389 943h38" fill="none" stroke="#ce5b34" stroke-width="4" />
+<text x="442" y="950" font-size="17" font-weight="600" fill="#304552" text-anchor="start" >往棧橋</text>
+<path d="M574 943h43" fill="none" stroke="#407fa7" stroke-width="3" stroke-dasharray="6 6"/>
+<text x="630" y="950" font-size="17" font-weight="600" fill="#304552" text-anchor="start" >渡船接駁</text>
+<text x="1560" y="950" font-size="16" font-weight="500" fill="#5e747b" text-anchor="end" >實機原型   ·   步行區取樣間距 0.2 m   ·   岸線與建物為示意</text>
+</svg>

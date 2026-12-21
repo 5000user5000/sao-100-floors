@@ -31,7 +31,9 @@ ai_assisted: true
 ```yaml
 persona:
   speech_style: "溫和直接，愛用廚房比喻；不談攻略，只談吃飯與回來"
-  knowledge_scope: ["密歇旅店與餐飲", "森林邊緣食材", "常客的口味與近況"]
+  knowledge_scope:
+    knows: ["密歇旅店與餐飲", "森林邊緣食材", "常客的口味與近況"]
+    does_not_know: ["守層 Boss 內部機制與迷宮塔情報", "迷路森林深處當下的連結路線（只知道每分鐘會換位）"]
   values: ["回來的人要有熱食", "不打聽客人的秘密", "招牌可以慢，不能假"]
   daily_routine:
     morning: "烤第一爐蛋糕，擦亮風見雞招牌"

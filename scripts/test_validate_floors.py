@@ -10,6 +10,21 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import validate_floors as vf  # noqa: E402
 
+PROGRESSION_SAMPLE = """\
+version: "1.0"
+strata_bands:
+  - act: 1
+    floors: [1, 10]
+    player_level_range: [1, 22]
+    boss_hp_bars: [4, 4]
+    recommended_raid_size: [24, 48]
+  - act: 3
+    floors: [21, 30]
+    player_level_range: [34, 48]
+    boss_hp_bars: [5, 6]
+    recommended_raid_size: [30, 48]
+"""
+
 
 def _make_floor_readme(
     floor: int,
@@ -33,6 +48,24 @@ ai_assisted: true
 ai_role: "結構補全"
 ---
 # Floor {floor}
+"""
+
+
+def _make_boss_md(floor: int, *, hp_bars: int = 6, raid_size: int = 48) -> str:
+    return f"""\
+---
+floor: {floor}
+boss_id: "boss-floor-{floor:03d}"
+name_zh: "鐵壁暴君"
+name_en: "Ironclad Tyrant"
+hp_bars: {hp_bars}
+archetype: "蒸汽機關巨像"
+recommended_raid_size: {raid_size}
+weaknesses: ["打擊"]
+last_attack_bonus: "大徽章盾"
+ai_assisted: true
+---
+# Boss
 """
 
 
@@ -186,7 +219,7 @@ class FloorDirAndEnvTests(unittest.TestCase):
                 "link": "[`floor-025/`](./floor-025/)",
             }
             with mock.patch.object(vf, "ROOT", root), mock.patch.object(vf, "FLOORS_DIR", floors_dir):
-                errs, count = vf.validate_floor_dirs(rows)
+                errs, count = vf.validate_floor_dirs(rows, bands=[])
             self.assertEqual(errs, [])
             self.assertEqual(count, 1)
 
@@ -212,10 +245,59 @@ class FloorDirAndEnvTests(unittest.TestCase):
                 "link": "[`floor-025/`](./floor-025/)",
             }
             with mock.patch.object(vf, "ROOT", root), mock.patch.object(vf, "FLOORS_DIR", floors_dir):
-                errs, _ = vf.validate_floor_dirs(rows)
+                errs, _ = vf.validate_floor_dirs(rows, bands=[])
             self.assertTrue(any("disagrees with floors/INDEX.md" in e for e in errs))
             self.assertTrue(any("zone_id" in e for e in errs))
             self.assertTrue(any("weather_cycle probabilities sum" in e for e in errs))
+
+
+class ProgressionCurveTests(unittest.TestCase):
+    def test_parse_with_and_without_pyyaml(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            curve = Path(tmp) / "progression-curve.yaml"
+            curve.write_text(PROGRESSION_SAMPLE, encoding="utf-8")
+
+            bands_default = vf.parse_progression_curve(curve)
+            self.assertEqual(len(bands_default), 2)
+            self.assertEqual(bands_default[1]["floors"], (21, 30))
+            self.assertEqual(bands_default[1]["boss_hp_bars"], (5, 6))
+
+            with mock.patch.object(vf, "_pyyaml", None):
+                self.assertEqual(vf.parse_progression_curve(curve), bands_default)
+
+    def test_non_blocking_warning_by_default_and_error_in_strict_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            floors_dir = root / "floors"
+            f25 = floors_dir / "floor-025"
+            f25.mkdir(parents=True)
+            (f25 / "README.md").write_text(_make_floor_readme(25, recommended_level="10-15"), encoding="utf-8")
+            (f25 / "boss.md").write_text(_make_boss_md(25, hp_bars=12, raid_size=12), encoding="utf-8")
+
+            curve = root / "progression-curve.yaml"
+            curve.write_text(PROGRESSION_SAMPLE, encoding="utf-8")
+            bands = vf.parse_progression_curve(curve)
+
+            rows = _base_index_rows()
+            rows[25] = {
+                "name": "第 25 層",
+                "type": "⭐ 原著錨點",
+                "diameter": "7.6 km",
+                "status": "🟡 建設中",
+                "keeper": "@Complexcattt-1105",
+                "link": "[`floor-025/`](./floor-025/)",
+            }
+            with mock.patch.object(vf, "ROOT", root), mock.patch.object(vf, "FLOORS_DIR", floors_dir):
+                warnings: list[str] = []
+                errs_default, _ = vf.validate_floor_dirs(rows, bands=bands, warnings=warnings)
+                self.assertEqual(errs_default, [])
+                self.assertEqual(len(warnings), 3)
+
+                errs_strict, _ = vf.validate_floor_dirs(rows, bands=bands, strict_progression=True)
+                self.assertEqual(len(errs_strict), 3)
+                self.assertTrue(any("recommended_level" in e for e in errs_strict))
+                self.assertTrue(any("hp_bars" in e for e in errs_strict))
+                self.assertTrue(any("recommended_raid_size" in e for e in errs_strict))
 
 
 if __name__ == "__main__":

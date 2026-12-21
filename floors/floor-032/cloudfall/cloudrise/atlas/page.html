@@ -1,0 +1,44 @@
+<!doctype html><html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta name="ai_assisted" content="true"><meta name="human_reviewed" content="false">
+<title>虹瀑群峰與藏風谷 · 八圖層行旅圖</title><style>/* CSS */</style></head>
+<body>
+<header>
+<h1><svg width="53" height="40" viewBox="0 0 53 40" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 33 16 14 20 19 28 5 51 33H2 M9 33 21 19 29 27 38 19 M23 14 29 17 32 11 M15 33 21 26 30 33 M33 32 39 26 47 33"/><path d="M5 38H48"/><circle cx="12" cy="7" r="4"/></g></svg>虹瀑群峰與藏風谷 <small>32 層行旅圖</small></h1>
+<form id="find"><input type="search" id="q" placeholder="地名、編號或座標 X,Y,Z" aria-label="搜尋名稱、編號或座標" autocomplete="off"><button>搜尋</button></form>
+<button id="about" aria-label="讀圖說明">讀圖說明</button>
+</header>
+<main>
+<nav><div class="levels" role="group" aria-label="空間層">
+<button data-layer="surface">地表</button><button data-layer="cave">地底</button><button data-layer="tower">塔內</button>
+<select id="floor" hidden aria-label="塔內高度"></select></div>
+<div id="toggles" role="group" aria-label="主題疊圖"></div>
+<div id="options"><button id="all">全選</button><button id="clear">清空</button><button id="reset">預設</button></div>
+</nav>
+<figure>
+<canvas id="map" tabindex="0" aria-label="北朝上的世界地圖，方向鍵平移，加減鍵縮放，Enter 查詢視野中心"></canvas>
+<div id="north"><b>北</b><svg width="25" height="36" viewBox="0 0 24 36"><path fill="#f4e1af" d="M12 1 22 33 12 26 2 33Z"/><path fill="#849996" d="M12 1 22 33 12 26Z"/></svg></div>
+<div id="zoom"><button id="fit">看全層</button><button id="plus" aria-label="放大">+</button><button id="minus" aria-label="縮小">−</button></div>
+<div id="measure"><span></span><i></i></div>
+<div id="msg" role="status">正在展開地形…</div>
+<figcaption><span id="coord"></span><span id="scale"></span></figcaption>
+</figure>
+<aside>
+<div id="tabs"><button data-tab="region">分區</button><button data-tab="peak">85 峰</button><button data-tab="journey">行程</button><button data-tab="list">圖錄</button><button data-tab="info">詳情</button></div>
+<div id="scroll"><div id="panel"></div></div>
+</aside>
+<footer><div id="key"></div><div>第 32 層 · M11　AI 協作，待本人驗收</div></footer>
+</main>
+<dialog id="photo"><button data-close>關閉</button><img alt=""><p></p></dialog>
+<dialog id="help"><button data-close>關閉</button><h2>如何使用行旅圖</h2>
+<p>從八個主題任選疊圖，再用「圖錄」翻閱該主題。地表、地底與塔內分開切換，切換保留視野。「看全層」能找回該層範圍。塔身可細分高度，塔頂封閘未開。</p>
+<p>拖曳平移，雙指或滾輪縮放，點選查附近。鍵盤選取地圖後用方向鍵平移、＋／− 縮放、Enter 查中央。圖釘密集時會合併顯示，放大或搜尋編號可分辨。</p>
+<p>搜尋「粉紅花谷」「H025-3」「P42」「G001」「井下礦站」，或直接輸入 6.97,961.82（東、南）以及 0,310,0（東、高、南）。單位為公尺，北為 −Z。輸入座標保留當前層別，附近清單會同時列出其他高度。</p>
+<p>分區查代表景觀，實際色澤隨季節與天候變化。區域色不代表危險。候選槽位標示生物可能出現的位置，角色請走觀察位。高危色塊按 16 m 地形取樣，局部邊界請查點位。安全、緩衝、普通、高危、菁英、迷宮以位置和層高分別判定。</p>
+<p>採集由乾地操作，線止於交接路口。行程比較保留計時的真正起訖。點選「連線全景」後，換層可沿同一路線觀察。距離近不代表可直接跨層，查圖不移動角色。</p>
+<h3>來源與限制</h3><p>底圖使用遊戲的地形與分區資料，行程時間來自開發版的實走紀錄。戰鬥與採集只展示空間及操作代理。舊跡對照《最後一個過橋的人》與現存設施，未開放的路線依遊戲為準。</p>
+<details><summary>版本與 SHA-256</summary><pre id="sourceList"></pre></details></dialog>
+<script id="data" type="application/json"><!-- DATA --></script>
+<script>/* JS */</script>
+</body></html>

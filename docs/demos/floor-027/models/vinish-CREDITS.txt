@@ -1,0 +1,8 @@
+"Arched Garden Bridge" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Watchtower" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Temple Bell Pavilion" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Stone Lantern" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0 (referenced from ../floor-010/models/, not duplicated)
+Source page: https://vinish.dev/free-3d-models/feudal-japan
+Downloaded 2026-12-15 (floor-010 asset review); integrated into floor-027 2026-12-17.
+Modified: compressed (gltf-transform optimize, Meshopt + 512px WebP textures). In floor-027, the bridge's vermilion railing material is recoloured at runtime to weathered mist-teal painted wood to match the floor palette; geometry and textures unchanged.
+Files: vinish-arched-garden-bridge.glb (150,632 B), vinish-watchtower.glb (162,684 B), vinish-temple-bell-pavilion.glb (143,004 B).

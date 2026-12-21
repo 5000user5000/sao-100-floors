@@ -23,10 +23,14 @@ climate:
     speed: "常態 6-10 m/s，石林通道口可達 14 m/s"
     gust_character: "凜冽高空風，帶細冰砂，陣風時銘文石牆會發出低鳴，斗篷與旗幟獵獵作響"
   weather_cycle:
-    clear: 0.55
-    overcast: 0.25
-    light_snow: 0.12
-    ice_haze: 0.08
+    - state: "clear"
+      probability: 0.55
+    - state: "overcast"
+      probability: 0.25
+    - state: "light_snow"
+      probability: 0.12
+    - state: "ice_haze"
+      probability: 0.08
 
 lighting:
   sky_dome_ceiling_height_m: 120
@@ -38,24 +42,37 @@ lighting:
 
 sensory_details:
   olfactory_scents:
-    - scent: "舊紙與墨水（檔案館與解析工坊周邊）"
+    - source: "舊紙與墨水（檔案館與解析工坊周邊）"
+      note: "檔案館與解析工坊周邊常駐的中等強度氣味，舊紙與墨水為主。"
       intensity: "中，主街區常駐"
-    - scent: "冰冷石板、霜與乾燥塵土（廣場與石林）"
+    - source: "冰冷石板、霜與乾燥塵土（廣場與石林）"
+      note: "廣場與石林暮光時分最明顯，冰冷石板、霜混合乾燥塵土。"
       intensity: "中，暮光時分最明顯"
-    - scent: "金屬機關的機油味（機關橋、工坊與迷宮塔入口）"
+    - source: "金屬機關的機油味（機關橋、工坊與迷宮塔入口）"
+      note: "機關橋、工坊與迷宮塔入口附近的機油味，越靠近機關越明顯。"
       intensity: "弱至中，靠近機關時增強"
-    - scent: "峽谷草木與炊煙（Agarla 村，峽谷擋風的溫暖角落）"
+    - source: "峽谷草木與炊煙（Agarla 村，峽谷擋風的溫暖角落）"
+      note: "僅 Agarla 村內可聞，峽谷草木混合炊煙，強度弱。"
       intensity: "弱，僅村內"
   tactile_surfaces:
-    - surface: "刻滿銘文的粗糙石牆（局部覆薄冰）"
-      friction: "高，砂礫感明顯；結冰處摩擦驟降，攀爬須避開冰面"
-    - surface: "冰冷的黃銅機關與扶手"
-      friction: "低，金屬面光滑，寒帶高空下觸感刺骨，久握須戴手套"
-    - surface: "脆化的羊皮紙（檔案館藏品）"
-      friction: "極低，邊緣易碎，觸碰有細微沙沙聲"
-    - surface: "廣場放射狀石板（晨間結霜）"
-      friction: "中，符號環刻痕處略有凹凸；結霜時段略滑"
+    - material: "刻滿銘文的粗糙石牆（局部覆薄冰）"
+      friction: 0.85
+      note: "高，砂礫感明顯；結冰處摩擦驟降，攀爬須避開冰面"
+    - material: "冰冷的黃銅機關與扶手"
+      friction: 0.25
+      note: "低，金屬面光滑，寒帶高空下觸感刺骨，久握須戴手套"
+    - material: "脆化的羊皮紙（檔案館藏品）"
+      friction: 0.10
+      note: "極低，邊緣易碎，觸碰有細微沙沙聲"
+    - material: "廣場放射狀石板（晨間結霜）"
+      friction: 0.55
+      note: "中，符號環刻痕處略有凹凸；結霜時段略滑"
   soundscape_layers:
     ambient_bed: "凜冽高空風聲、細冰砂掃過石板的沙沙聲、遠處倒置鐘塔不規律的鐘聲"
-    midground_events: "齒輪咬合聲、石門滑動聲、廣場符號環轉動的低鳴、機關橋開合的金屬撞擊、堡壘哨戒的換班鈴"
+    midground_events:
+      - "齒輪咬合聲"
+      - "石門滑動聲"
+      - "廣場符號環轉動的低鳴"
+      - "機關橋開合的金屬撞擊"
+      - "堡壘哨戒的換班鈴"
     spatial_acoustics: "石造街道回音短而硬；石林中聲音被石柱切割成片段；檔案館內近乎無回音，翻頁聲清晰可聞"

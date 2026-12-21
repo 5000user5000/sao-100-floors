@@ -2,14 +2,14 @@
 floor: 25
 name_zh: "第 25 層：最初的慘劇之層"
 name_en: "Floor 25: Fortress of the First Tragedy"
-status: "draft"
-floor_keeper: "@complexcattt-1105"
+status: "review"
+floor_keeper: "@Complexcattt-1105"
 canon_anchor: true
 diameter_km: 7.6
 recommended_level: "39-43"
 biome: "黑石要塞 / 暴風雨斷崖與鐵鏽戰場"
 ai_assisted: true
-ai_role: "世界觀骨架結構設計、全感官環境參數建模與格式校驗（經 @complexcattt-1105 人工審校與設定定稿）"
+ai_role: "世界觀規格統整、全感官環境與機讀數值建模及格式校驗（經 @Complexcattt-1105 人工審校定稿）"
 ---
 # 第 25 層：最初的慘劇之層（Floor 25）
 
@@ -40,30 +40,28 @@ ai_role: "世界觀骨架結構設計、全感官環境參數建模與格式校�
 
 ## 2. 核心劇本與事件（Main Arc & Quests）
 
-- **攻略主線 —「第 25 層的誤算」**：
-  第 25 層迷宮區流傳出「守層 Boss 情報已被先行偵察隊鎖定」的誤報。由急於搶功的前線部隊與部分公會組成的 48 人攻略聯軍（8 支滿編小隊）進入 Boss 房後，遭遇了與情報完全不符的高機動重裝機關巨像，且後方退路因迷宮壓力閘門鎖死而無法立即撤離（部分玩家甚至因混亂與結晶消耗殆盡而陣亡）。這場「最初的慘劇」直接撕裂了第三幕前半段的安逸日常，並成為催生「血盟騎士團（KoB）」崛起與前線公會重組的歷史分水嶺。
-- **代表支線（待後續拆分至 `quests/`）**：
-  1. **《沉默的風向旗》**：替灰楔哨站的偵察兵修復斷風峽谷的三座機械風標，卻意外發現有人蓄意塗改了哨站記錄板上的迷宮巡邏頻率。
-  2. **《銀紋的重量》**：協助黑磐鎮鐵匠收集「黑岩重鐵」與來自下層的「湖底銀沙」，鍛造能承受高衝擊震盪的抗震盾牌（武器強度嚴格遵守單層不跨階護欄）。
-  3. **《雨夜的轉移結晶》**：暴雨夜裡一名重傷的生活玩家被困在斷崖礦營，玩家需在限定時間內護送中階回復結晶與防麻痺結晶穿越狹管強風區。
+完整分幕劇本與 `world_flags` 閉環已拆分至 [`quests/`](./quests/)：
+
+- **主線戰役**：[`quest-f025-the-miscalculation.md`](./quests/quest-f025-the-miscalculation.md) —《第 25 層的誤算》（匯集三項支線旗標解鎖減損分支）。
+- **支線任務**：
+  1. [`quest-f025-silent-windvane.md`](./quests/quest-f025-silent-windvane.md) —《沉默的風向旗》（瑪麗娜／揭露巡邏記錄塗改）。
+  2. [`quest-f025-weight-of-silvervein.md`](./quests/quest-f025-weight-of-silvervein.md) —《銀紋的重量》（加爾文／鍛造銀紋抗震盾胚）。
+  3. [`quest-f025-rainy-night-crystal.md`](./quests/quest-f025-rainy-night-crystal.md) —《雨夜的轉移結晶》（托比亞斯／暴雨夜礦營救援）。
 
 ## 3. 關鍵人物與 NPC（Characters）
 
-- **鐵匠・加爾文（Garvin）**：黑磐鎮鍛造工坊老師傅，擅長處理「黑岩鋼」與「銀紋合金」的淬火工藝，對前線年輕玩家盲目追求高攻低防的配裝頗為憂心。
-- **哨站長・瑪麗娜（Marina）**：駐守灰楔哨站的退役情報整理員，習慣用機械懷錶與風速計記錄迷宮門開啟規律，對「突如其來的完美 Boss 情報」抱持懷疑。
-- **原著錨點關聯角色**：本層戰役直接牽動早期攻略組領袖（如牙王勢力）與後續「血盟騎士團」核心成員（希茲克利夫、亞絲娜等）的立場分化（具體劇情節點將於 `quests/` 與 `characters/` 模組細化）。
+完整四時段作息與 The Seed 結構化 `knowledge_scope` 人格卡收錄於 [`npcs/`](./npcs/)：
 
-## 4. 怪物生態與守層 Boss（Ecosystem & Floor Boss）
+- [`npc-garvin.md`](./npcs/npc-garvin.md) — **鐵匠・加爾文（Garvin）**：黑磐鎮鍛造工坊老師傅，擅長「黑岩鋼／銀紋合金」淬火工藝。
+- [`npc-marina.md`](./npcs/npc-marina.md) — **哨站長・瑪麗娜（Marina）**：駐守灰楔哨站的情報整理員，持有機械懷錶與真實巡邏紀錄簿。
+- [`npc-tobias.md`](./npcs/npc-tobias.md) — **礦營工頭・托比亞斯（Tobias）**：駐守斷崖礦營，熟悉暴雨徵兆與懸索滑輪檢修。
 
-- **野外生態鏈**：
-  - **低階怪**：黑岩甲蟲（群居於碎石縫隙，受震動吸引）、霧鴉（棲息於斷崖鋼架，擅長俯衝騷擾）。
-  - **中階群居怪**：鐵鬃荒原狼（在鐵雨荒原成群狩獵，會利用暴雨聲掩護包抄，掉落物包含「狼王利齒」系列素材）。
-  - **菁英怪**：重鎧哨兵（徘徊於迷宮外圍與鐘塔底層的無魔法機械傀儡系怪物，高物理防禦，需以鈍擊或多人 Switch 破甲）。
-- **守層 Boss（待補完 [boss.md](https://www.google.com/search?q=.%2Fboss.md)）**：
-  - 暫定規格為 **5～6 條 HP** 的巨型重裝騎士／機械巨像型守層 Boss，建議攻略人數 **30～48 人**。
-  - **機制核心（無魔法鐵律）**：依賴巨劍橫掃、蒸汽壓縮衝鋒與敲擊地面產生的物理聲波／震盪波攻擊；所有高傷害致命技均設有 **≥ 0.8 秒** 的清晰視覺（關節泄壓紅光／舉劍蓄力）與聽覺（齒輪嘶鳴）前搖，並在重擊後留下明確的多人 **Switch** 破綻窗口。
+## 4. 怪物生態、數值表與守層 Boss（Ecosystem, Data & Floor Boss）
+
+- **機讀數值與裝備鍛造表**：見 [`items.yaml`](./items.yaml)（涵蓋空間節點座標、怪物階梯、鍛造素材與裝備數值，嚴守第三幕 `max_weapon_tier_leap: 1`）。
+- **守層 Boss**：見 [`boss.md`](./boss.md) — **「鐵壁暴君・阿爾卡斯（Arcas, the Ironclad Tyrant）」**（6 條 HP、建議 48 人聯軍、Phase 2 棄盾加速、全招式 `≥ 0.8 s` 視覺／聽覺前搖與 Switch 窗口）。
 
 ## 5. 全感官環境與音樂（Sensory Environment & Audio）
 
-- **環境物理與五感規格**：見 [environment.yaml](https://www.google.com/search?q=.%2Fenvironment.yaml)（涵蓋重力、氣壓、暴雨循環、黑石濕滑觸感與鋼鐵之城陰影參數）。
-- **城鎮／野外／迷宮／Boss 音樂規格**：待補完 [audio.md](https://www.google.com/search?q=.%2Faudio.md)（規劃方向：主城低沉厚重的銅管與鐵砧節奏、荒原冷冽風聲環境音、Boss 戰壓迫感極強的工業打擊樂與弦樂急板）。
+- **環境物理與五感規格**：見 [`environment.yaml`](./environment.yaml)（涵蓋重力、氣壓、暴雨循環、黑石濕滑觸感與 25% 鋼鐵可見度）。
+- **城鎮／野外／迷宮／Boss 音樂規格**：見 [`audio.md`](./audio.md)（涵蓋 BPM／拍號／調性、氣候變奏、空間聲景與全塔共用 BGM `BgmCrossfader` 映射表）。

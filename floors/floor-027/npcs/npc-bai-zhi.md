@@ -40,7 +40,9 @@ persona:
   home_floor: 27
   is_ai_npc: false
   speech_style: "輕聲、溫暖；先招呼吃喝，再談正事"
-  knowledge_scope: ["溪聲亭信牆與旅人紀錄", "生活玩家互助會委託", "隆貝爾日常與物價"]
+  knowledge_scope:
+    knows: ["溪聲亭信牆與旅人紀錄", "生活玩家互助會委託", "隆貝爾日常與物價"]
+    does_not_know: ["不知道守層 Boss 內部機制與 LA 獎勵"]
   values: ["日常也是攻略的一部分", "信只釘、不拆、不退", "讓留下的人有理由等下去"]
   daily_routine:
     morning: "開店、熬守望定食的湯、整理信牆"

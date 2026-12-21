@@ -19,6 +19,10 @@
 
 ## ✅ 提交前檢查清單（Checklist）
 
+<!-- 僅涉及生物、怪物或 Boss 素材時，參考下方交件單填寫。其他投稿可略過。 -->
+**生物素材（選填）**　[製作與投稿指南](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/systems/creatures/guides/SUBMISSION_GUIDE.md) · [交件單](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/systems/creatures/guides/templates/HANDOFF.md)
+<!-- 舊版或新 ID、作者與授權、變體、登記檢查結果、測試樓層及缺件。 -->
+
 - [ ] 遵守「無魔法、重物理與五感真實感」的世界觀憲章（[`lore/world-charter.md`](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/lore/world-charter.md)）
 - [ ] 本次提交均為非營利原創同人內容，無官方拆包素材或侵權音訊/圖片
 - [ ] 已同意內容按 CC BY-SA 4.0、程式碼按 MIT 協議開源釋出

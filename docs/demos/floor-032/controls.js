@@ -7,8 +7,9 @@ export const marketBindings = Object.freeze({
   KeyE: 'interact', KeyP: 'pin', KeyH: 'hud', KeyV: 'view', KeyR: 'go-gate',
 });
 
+const directions = ['forward', 'backward', 'left', 'right'];
 const motion = new Set([
-  'forward', 'backward', 'left', 'right', 'lookLeft', 'lookRight', 'lookUp', 'lookDown',
+  ...directions, 'lookLeft', 'lookRight', 'lookUp', 'lookDown',
   'sprint', 'walk',
 ]);
 const pages = new Set(['profile', 'storage', 'skills', 'journal', 'map', 'settings']);
@@ -22,7 +23,8 @@ export function createMarketInput(readSlot, bindings = marketBindings) {
   }
   function release(e) {
     const action = bindings[e.code];
-    if (action !== 'sprint' || !e.shiftKey) down.delete(action);
+    if (action === 'sprint' && e.shiftKey) return false;
+    return down.delete(action) && directions.includes(action) && !directions.some((k) => down.has(k));
   }
   function press(e, page = null) {
     const { code, target = {} } = e;

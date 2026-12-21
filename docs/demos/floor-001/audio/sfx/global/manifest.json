@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-4.0",
+  "generator": "SoundForge 4.5.0",
+  "encoding": {
+    "container": "ogg",
+    "codec": "vorbis",
+    "sample_rate_hz": 48000,
+    "channels": 1
+  },
+  "events": {
+    "ui-menu-swipe": "ui-menu-swipe.ogg",
+    "ui-button-click": "ui-button-click.ogg",
+    "ui-confirm": "ui-confirm.ogg",
+    "ui-cancel": "ui-cancel.ogg",
+    "ui-action-denied": "ui-action-denied.ogg",
+    "ui-hp-warning": "ui-hp-warning.ogg",
+    "sys-level-up": "sys-level-up.ogg",
+    "sys-skill-unlock": "sys-skill-unlock.ogg",
+    "quest-update": "quest-update.ogg",
+    "sys-safe-zone-block": "sys-safe-zone-block.ogg",
+    "sys-teleport-gate": "sys-teleport-gate.ogg",
+    "sys-polygon-shatter": "sys-polygon-shatter.ogg",
+    "combat-skill-charge": "combat-skill-charge.ogg",
+    "combat-attack-tell": "combat-attack-tell.ogg",
+    "combat-slash-steel": "combat-slash-steel.ogg",
+    "combat-thrust-rapier": "combat-thrust-rapier.ogg",
+    "combat-impact-blunt": "combat-impact-blunt.ogg",
+    "combat-hit": "combat-hit.ogg",
+    "combat-parry-clang": "combat-parry-clang.ogg",
+    "combat-guard-break": "combat-guard-break.ogg",
+    "combat-weapon-break": "combat-weapon-break.ogg",
+    "combat-dodge": "combat-dodge.ogg",
+    "combat-switch-dash": "combat-switch-dash.ogg",
+    "world-door-open": "world-door-open.ogg",
+    "world-chest-open": "world-chest-open.ogg",
+    "item-pickup": "item-pickup.ogg",
+    "gather-complete": "gather-complete.ogg",
+    "item-crystal-shatter": "item-crystal-shatter.ogg",
+    "craft-anvil-strike": "craft-anvil-strike.ogg",
+    "craft-quench-steam": "craft-quench-steam.ogg",
+    "craft-cooking-sizzle": "craft-cooking-sizzle.ogg",
+    "land-grass": "land-grass.ogg",
+    "land-stone": "land-stone.ogg"
+  },
+  "footstep_variants": {
+    "footstep-stone": [
+      "footstep-stone-01.ogg",
+      "footstep-stone-02.ogg",
+      "footstep-stone-03.ogg"
+    ],
+    "footstep-marble": [
+      "footstep-marble-01.ogg",
+      "footstep-marble-02.ogg",
+      "footstep-marble-03.ogg"
+    ],
+    "footstep-wood": [
+      "footstep-wood-01.ogg",
+      "footstep-wood-02.ogg",
+      "footstep-wood-03.ogg"
+    ],
+    "footstep-grass": [
+      "footstep-grass-01.ogg",
+      "footstep-grass-02.ogg",
+      "footstep-grass-03.ogg"
+    ],
+    "footstep-shallow-water": [
+      "footstep-shallow-water-01.ogg",
+      "footstep-shallow-water-02.ogg",
+      "footstep-shallow-water-03.ogg"
+    ],
+    "footstep-mud-leaf": [
+      "footstep-mud-leaf-01.ogg",
+      "footstep-mud-leaf-02.ogg",
+      "footstep-mud-leaf-03.ogg"
+    ],
+    "footstep-snow-ice": [
+      "footstep-snow-ice-01.ogg",
+      "footstep-snow-ice-02.ogg",
+      "footstep-snow-ice-03.ogg"
+    ],
+    "footstep-metal": [
+      "footstep-metal-01.ogg",
+      "footstep-metal-02.ogg",
+      "footstep-metal-03.ogg"
+    ]
+  }
+}

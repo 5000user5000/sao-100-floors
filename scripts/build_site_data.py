@@ -14,8 +14,10 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent.parent
 FLOORS_DIR = ROOT / "floors"
+DEMOS_DIR = ROOT / "docs" / "demos"
 INDEX_FILE = FLOORS_DIR / "INDEX.md"
 OUT_FILE = ROOT / "docs" / "floors-data.json"
+PROTOTYPE_2D_FLOORS = {11, 49}
 
 ROW_RE = re.compile(
     r"^\|\s*(\d{3})\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*([\d.]+)\s*km\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|$"
@@ -72,14 +74,20 @@ def parse_index() -> dict[int, dict]:
         floors[num] = {
             "floor": num,
             "name": name,
+            "name_zh": name,
+            "name_en": "",
             "canon_anchor": ("⭐" in kind_raw or "原著" in kind_raw),
             "diameter_km": diameter,
             "status": classify_status(status_raw),
             "status_label": status_raw,
+            "open_co_creation": ("🤝" in status_raw or "開放認領" in keeper),
             "keeper": "" if keeper in ("—", "-") else keeper,
             "folder": folder,
             "biome": "",
             "recommended_level": "",
+            "has_demo": False,
+            "demo_kind": None,
+            "demo_subpages": [],
             "modules": {
                 "map": False,
                 "boss": False,
@@ -91,51 +99,84 @@ def parse_index() -> dict[int, dict]:
 
 
 def enrich_from_floor_dirs(floors: dict[int, dict]) -> None:
-    if not FLOORS_DIR.exists():
-        return
-    for entry in sorted(FLOORS_DIR.iterdir()):
-        if not entry.is_dir():
-            continue
-        m = FLOOR_DIR_RE.match(entry.name)
-        if not m:
-            continue
-        num = int(m.group(1))
-        if num not in floors:
-            continue
+    if FLOORS_DIR.exists():
+        for entry in sorted(FLOORS_DIR.iterdir()):
+            if not entry.is_dir():
+                continue
+            m = FLOOR_DIR_RE.match(entry.name)
+            if not m:
+                continue
+            num = int(m.group(1))
+            if num not in floors:
+                continue
 
-        rec = floors[num]
-        rec["folder"] = entry.name
+            rec = floors[num]
+            rec["folder"] = entry.name
 
-        readme = entry / "README.md"
-        has_boss = (entry / "boss.md").exists()
-        has_env = (entry / "environment.yaml").exists()
-        has_audio = (entry / "audio.md").exists()
+            readme = entry / "README.md"
+            has_boss = (entry / "boss.md").exists()
+            has_env = (entry / "environment.yaml").exists()
+            has_audio = (entry / "audio.md").exists()
 
-        rec["modules"] = {
-            "map": readme.exists(),
-            "boss": has_boss,
-            "env": has_env,
-            "audio": has_audio,
-        }
+            rec["modules"] = {
+                "map": readme.exists(),
+                "boss": has_boss,
+                "env": has_env,
+                "audio": has_audio,
+            }
 
-        if readme.exists():
-            fm = extract_frontmatter(readme.read_text(encoding="utf-8"))
-            if fm.get("biome"):
-                rec["biome"] = fm["biome"]
-            if fm.get("recommended_level"):
-                rec["recommended_level"] = fm["recommended_level"]
-            if fm.get("floor_keeper") and not rec["keeper"]:
-                rec["keeper"] = fm["floor_keeper"]
-            fm_status = classify_status(fm.get("status", "draft"))
-            # Any existing floor directory is at least illuminated as draft,
-            # UNLESS explicitly marked 🤝 開放認領共創 so builders can claim it cleanly.
-            if rec["status"] == "open" and "🤝" not in rec["status_label"]:
-                rec["status"] = "draft" if fm_status == "open" else fm_status
-                rec["status_label"] = {
-                    "complete": "🟢 已完工",
-                    "review": "🔵 審核中",
-                    "draft": "🟡 建設中",
-                }.get(rec["status"], "🟡 建設中")
+            if readme.exists():
+                fm = extract_frontmatter(readme.read_text(encoding="utf-8"))
+                if fm.get("name_zh"):
+                    rec["name_zh"] = fm["name_zh"]
+                if fm.get("name_en"):
+                    rec["name_en"] = fm["name_en"]
+                if fm.get("biome"):
+                    rec["biome"] = fm["biome"]
+                if fm.get("recommended_level"):
+                    rec["recommended_level"] = fm["recommended_level"]
+                if fm.get("floor_keeper") and not rec["keeper"]:
+                    rec["keeper"] = fm["floor_keeper"]
+                fm_status = classify_status(fm.get("status", "draft"))
+                # Any existing floor directory is at least illuminated as draft,
+                # UNLESS explicitly marked 🤝 開放認領共創 so builders can claim it cleanly.
+                if rec["status"] == "open" and "🤝" not in rec["status_label"]:
+                    rec["status"] = "draft" if fm_status == "open" else fm_status
+                    rec["status_label"] = {
+                        "complete": "🟢 已完工",
+                        "review": "🔵 審核中",
+                        "draft": "🟡 建設中",
+                    }.get(rec["status"], "🟡 建設中")
+
+    # Scan docs/demos/floor-XXX/ so playable demos always illuminate and expose metadata.
+    if DEMOS_DIR.is_dir():
+        for demo_dir in sorted(DEMOS_DIR.iterdir()):
+            if not demo_dir.is_dir():
+                continue
+            m = FLOOR_DIR_RE.match(demo_dir.name)
+            if not m:
+                continue
+            num = int(m.group(1))
+            if num not in floors or not (demo_dir / "index.html").is_file():
+                continue
+
+            rec = floors[num]
+            kind = "2d" if num in PROTOTYPE_2D_FLOORS else "3d"
+            rec["has_demo"] = True
+            rec["demo_kind"] = kind
+
+            subpages: list[str] = []
+            for extra in ("boss.html", "3d.html", "board.html", "showcase.html", "blockout.html", "gallery/index.html"):
+                if (demo_dir / extra).is_file():
+                    subpages.append(extra.replace("index.html", ""))
+            rec["demo_subpages"] = subpages
+
+            # Even if a floor is open for co-creation (🤝), an active playable demo must stay lit.
+            if rec["status"] == "open":
+                rec["status"] = "beta3d" if kind == "3d" else "review"
+                rec["status_label"] = (
+                    "🟣 3D 實機演進中（開放共創）" if kind == "3d" else "🔵 互動原型（開放共創）"
+                )
 
 
 def package_menu() -> None:

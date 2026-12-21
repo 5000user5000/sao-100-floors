@@ -7,49 +7,11 @@
     "zh": "（範例・建議）第 100 層・紅玉宮・真正的蒼穹",
     "en": "(sample, suggestion) Floor 100 · Ruby Palace under the true sky"
   },
-  "notes": "Sample and suggestion only. Floor 100 has no floor above, so this proposal suggests it faces the real sky: no projection, no seams, the real sky of the tower clock, with a faint ruby-gold glow low on the horizon at dawn and dusk (via haze, not by locking time). What Floor 100's sky actually is (for example the stained-glass vault in lore/STRATA_BIBLE.md Act X) is for Floor 100's co-creation to decide.",
+  "notes": "Sample and suggestion only. Floor 100 has no floor above, so this proposal suggests it faces the real sky: no projection, no seams, the real sky of the tower clock. What Floor 100's sky actually is (for example the stained-glass vault in lore/STRATA_BIBLE.md Act X) is for Floor 100's co-creation to decide. With no projection area, atmosphere, clouds, stars, sun and the other projection fields would have no effect (the open sky is the tower's), so this sample sets only the floor's fog density; a ruby-gold horizon glow would need a projection area or the floor's own effect.",
   "dome": {
     "areas": []
   },
-  "atmosphere": {
-    "turbidity": 0.5,
-    "rayleigh": 0.7,
-    "exposure": 1.05,
-    "tint": "#fff4f0",
-    "gradient": {
-      "mix": 0.18,
-      "day": {
-        "zenith": "#2a5fb0",
-        "horizon": "#d6e4f2"
-      },
-      "dusk": {
-        "zenith": "#1d2a5c",
-        "horizon": "#ff7a4a"
-      },
-      "night": {
-        "zenith": "#03050c",
-        "horizon": "#0b1020"
-      }
-    }
-  },
   "fog": {
-    "color": null,
-    "density": 0.00012,
-    "horizonHaze": 0.25
-  },
-  "clouds": {
-    "coverage": 0.1,
-    "density": 0.5,
-    "speed": 1.2,
-    "altitudeM": 3500,
-    "windDeg": 120
-  },
-  "stars": {
-    "brightness": 2.0,
-    "milkyWay": 2.2
-  },
-  "sun": {
-    "tint": "#ffe6d8",
-    "scale": 1.2
+    "density": 0.00012
   }
 }

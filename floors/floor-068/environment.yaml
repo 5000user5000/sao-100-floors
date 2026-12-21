@@ -3,7 +3,7 @@ zone_id: "floor-068-ember-settlement"
 zone_name: "餘燼聚落與灰原"
 human_curator: "@5000user5000"
 ai_assisted: true
-ai_role: "協助整理五感設計、區域氣候與雙鐘進度"
+ai_role: "協助整理五感設計、區域氣候與雙鐘、拓碑及獵犬戰的進度旗標"
 
 # v0.1 原型參數，待實機調校。
 physics:
@@ -82,4 +82,8 @@ world_flags:
   f068_pin: "門栓"  # 門栓 → 已取出 → 已裝回
   f068_birth_rung: false
   f068_rest_rung: false
+  f068_paper: false  # 向米拉或奧倫收下拓紙。先到井邊也能用包餅紙。
+  f068_rubbing: false  # 已拓過洛恩的碑，交件後保留紀錄。
+  f068_lorn: false  # 孩子已寫正洛恩的姓名。
+  f068_hound_cleared: false  # 糧院首次擊退。自選重戰不清除此紀錄。
   f068_mourner_defeated: false

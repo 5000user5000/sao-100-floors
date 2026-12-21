@@ -467,6 +467,8 @@ export function mountAincradScene({ canvas, basePath = '.', floorsData, onHoverF
     { floor: 1,   u: 0.255, v: 0.355, ruby: false }
   ];
 
+  const lang = document.documentElement.dataset.lang || 'zh';
+  const floorLabel = (info) => (lang === 'en' && info.name_en) ? info.name_en : info.name;
   const hotspotLayer = document.getElementById('castle-hotspots');
   const hotspotEls = [];
   if (hotspotLayer) {
@@ -478,7 +480,7 @@ export function mountAincradScene({ canvas, basePath = '.', floorsData, onHoverF
       btn.type = 'button';
       btn.className = `castle-pin ${lm.ruby ? 'ruby' : ''}`;
       btn.dataset.floor = lm.floor;
-      btn.setAttribute('aria-label', `Floor ${lm.floor} — ${info.name}`);
+      btn.setAttribute('aria-label', `Floor ${lm.floor} — ${floorLabel(info)}`);
       btn.innerHTML = `<span class="pin-dot"></span><span class="pin-label">F${String(lm.floor).padStart(3, '0')}</span>`;
       btn.addEventListener('mouseenter', () => { if (onHoverFloor) onHoverFloor(info); });
       btn.addEventListener('click', () => { if (onSelectFloor) onSelectFloor(info); });

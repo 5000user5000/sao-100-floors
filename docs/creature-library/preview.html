@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <!-- ai_assisted: true · human_reviewed: false -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="description" content="芽角兔本機獨立試載。AI 協作，待人工審閱。" />
+    <title>芽角兔・獨立試載｜Aincrad Creature Library</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="preview/style.css" />
+    <script>
+      if (new URLSearchParams(location.search).get('embed') === '1')
+        document.documentElement.className = 'embed'
+    </script>
+  </head>
+  <body data-preview>
+    <header>
+      <div class="mast">
+        <svg width="46" height="52" viewBox="0 0 46 52" fill="none" aria-hidden="true">
+          <path d="M23 1 45 13v26L23 51 1 39V13Z" fill="#123e39" />
+          <path
+            d="M10 35q6-10 16-7c-1-7 3-12 11-14-.2 10-6 14-6 14 5 1 6 5 5 8-6 1-8 0-10-2-6 3-11 3-16 1Z"
+            fill="#eff4ec"
+          />
+          <path d="M24 25c-7-1-10-5-10-12 7 0 10 6 10 12Z" fill="#efc06a" />
+          <circle cx="31" cy="32" r="1.4" fill="#123e39" />
+        </svg>
+        <div>
+          <h1>芽角兔</h1>
+          <p>Aincrad Creature Library</p>
+        </div>
+      </div>
+      <nav><a href="index.html#v=working">返回素材庫</a><a href="import.html">匯入樓層 →</a></nav>
+    </header>
+    <main>
+      <section class="viewer" aria-label="芽角兔 3D 互動試載">
+        <div class="picture">
+          <canvas
+            tabindex="0"
+            id="view"
+            aria-label="拖曳或用方向鍵旋轉視角，滾輪或加減鍵縮放，Home 鍵回正"
+          ></canvas>
+          <div class="status" aria-live="polite">
+            <span id="state">準備中</span><span id="motion"></span>
+          </div>
+          <button id="camera" type="button" title="回正視角" aria-label="回正視角" disabled>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="7.5" />
+              <path d="M12 1v6m0 10v6M1 12h6m10 0h6" />
+              <circle cx="12" cy="12" r="1" fill="currentColor" />
+            </svg>
+          </button>
+          <div class="legend">拖曳旋轉　雙指或滾輪縮放</div>
+          <p class="cover" id="load" role="status">正在核對模型與動作…</p>
+        </div>
+        <fieldset id="controls" disabled>
+          <legend class="sr">預覽與播放</legend>
+          <div class="bar">
+            <div class="tabs" role="group" aria-label="預覽模式">
+              <button id="nature" type="button" aria-pressed="true">習性</button
+              ><button id="hop" type="button" aria-pressed="false">短跳與動作</button>
+            </div>
+            <div class="transport">
+              <button id="play" type="button">
+                <svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor">
+                  <path id="symbol" d="M5 3L17 10L5 17Z" /></svg
+                ><span id="playLabel">播放</span>
+              </button>
+              <button id="reset" type="button">
+                <svg
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 9a7 7 0 1 1 1 5M3 4v5h5" /></svg
+                >重設
+              </button>
+            </div>
+          </div>
+          <div id="natural">
+            <div class="line">
+              <label for="distance">觀察距離</label
+              ><input id="distance" type="range" min="0.2" max="8" step=".1" value="6" /><output
+                id="meters"
+                for="distance"
+                >6.0 m</output
+              >
+            </div>
+            <div class="steps">
+              <button data-range="1" id="close" type="button">貼近 <span>1 m</span></button>
+              <button data-range="3" id="near" type="button">靠近 <span>3 m</span></button>
+              <button data-range="6" id="far" type="button">退遠 <span>6 m</span></button>
+            </div>
+            <p class="hint" id="tip">先靠近，再貼近，觀察牠的耳朵和步伐。</p>
+          </div>
+          <div id="manual" hidden>
+            <div class="line">
+              <label for="clipPick" class="sr">選擇動作</label
+              ><select id="clipPick">
+                <option value="hop">短跳</option>
+                <option value="idle">休息</option>
+                <option value="sniff">嗅聞</option>
+                <option value="graze">啃蕨</option>
+                <option value="mushroom">吃蕈</option>
+                <option value="listen">警戒</option>
+                <option value="escape">逃離</option></select
+              ><label for="scrub" class="sr">動作幀數</label
+              ><input id="scrub" type="range" min="1" max="25" step="1" value="1" /><output
+                id="counter"
+                for="scrub"
+                >1 / 25</output
+              >
+            </div>
+            <p class="hint">切換動作，拖動滑桿可逐幀查看。</p>
+          </div>
+        </fieldset>
+      </section>
+      <aside>
+        <h2>獨立場景</h2>
+        <p>這片林地單獨載入生物。改變數量與位置，再觀察每隻兔子如何回應。</p>
+        <fieldset id="settings" disabled>
+          <legend class="sr">宿主設定</legend>
+          <label for="count">試放數量</label
+          ><select id="count">
+            <option value="1">1 隻</option>
+            <option value="2">2 隻</option>
+            <option value="3">3 隻</option>
+          </select>
+          <label for="origin">起始位置</label
+          ><select id="origin">
+            <option value="-0.7">林間小徑後段</option>
+            <option selected value="0">林間小徑中央</option>
+            <option value="0.7">林間小徑前段</option>
+          </select>
+          <div class="actions">
+            <button id="remove" type="button">移除</button
+            ><button id="reload" type="button">重新載入</button>
+          </div>
+        </fieldset>
+        <output id="result" aria-live="polite">尚未載入</output>
+        <p class="note">
+          距離以第一隻為準。靠近時會豎耳，貼近時沿開闊路線跳離，退遠後逐漸放鬆。多隻試放時，每隻只開放一段逃離空間，避免互相穿過。
+        </p>
+        <p class="scope">模型由團隊自製，試接不計入樓層採用。</p>
+      </aside>
+    </main>
+    <footer>
+      <div>Three.js r187　·　WebGL 2　·　無聲</div>
+      <details>
+        <summary>來源、授權與試載範圍</summary>
+        <p>
+          使用芽角兔的中景模型、29 根骨架與近景檔動作。AI
+          協作，待人工審閱。限本機檢查，不含樓層經濟、住地或戰鬥設定。
+        </p>
+        <pre>原設定 @CyberNovaPixelPulse · SAO 100 Floors Contributors · CC BY-SA 4.0 · 程式 MIT</pre>
+      </details>
+    </footer>
+    <noscript>預覽需要啟用 JavaScript。</noscript>
+    <script src="trial/start.js"></script>
+  </body>
+</html>

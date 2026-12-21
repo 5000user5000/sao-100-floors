@@ -1,0 +1,11 @@
+[
+  {"task": "全塔接入與角色規格","note": "S03 為共用入口，先讀載入、釋放及降級要求","paths": ["systems/integration/README.md","systems/characters/README.md","ART_DIRECTION_BIBLE.md"],"source": "upstream"},
+  {"task": "角色建模與材質","note": "共用模型清冊、預覽、設定圖、壓縮和舊版資產索引","paths": ["docs/shared/models/manifest.json","docs/shared/models/README.md","assets/models/manifest.yaml"],"source": "upstream"},
+  {"task": "角色載入與綁骨","note": "檢查 46 骨主路徑與 11 骨降級，勿對已綁骨模型盲目再綁骨","paths": ["docs/shared/avatar/kirito-rig.js","docs/shared/models/rig-loader.js","docs/shared/avatar/pose-fallback.js","docs/demos/floor-001/models/player-run.md"],"source": "upstream"},
+  {"task": "動畫搜尋、播放及時序","note": "使用 clips 的 zh、name 查詢，缺 ID 時查原名，需確認角色支援","paths": ["docs/shared/avatar/README.md","docs/shared/avatar/index.html","docs/shared/avatar/acal-compat.js","docs/shared/avatar/kirito-anims.glb"],"source": "upstream"},
+  {"task": "武器與裝備","note": "選 preset，確認握柄方向、左右手、收納及盾牌掛點","paths": ["docs/shared/avatar/weapon-profiles.js","systems/items/README.md","templates/item-template.md"],"source": "upstream"},
+  {"task": "臉、頭髮、服裝與外觀","note": "056 程序化範例，HCS 尚在草案，不能假定可套到所有 GLB","paths": ["docs/demos/floor-056/hcs-share/npc-examples.json","docs/demos/floor-056/hcs-share/face-hair-params.md","docs/demos/floor-056/js/characters/face.js","docs/demos/floor-056/js/characters/head-hair.js","docs/demos/floor-056/js/characters/garments.js","docs/demos/floor-056/js/characters/figure-builder.js"],"source": "upstream"},
+  {"task": "NPC 人設、行為與對話","note": "用 floors 內各層的 npcs 目錄查設定，人物卡與場景程式分開處理","paths": ["templates/character-template.md","docs/demos/floor-056/js/characters/npc-ai.js","docs/demos/floor-056/js/characters/npcs.js"],"source": "upstream"},
+  {"task": "技能、數值與戰鬥","note": "遊戲控制判定，動作標記僅供表現","paths": ["systems/combat/README.md","systems/skills/README.md","systems/stats/README.md","docs/shared/stats/README.md"],"source": "upstream"},
+  {"task": "樓層綁骨與外部來源","note": "僅個案，確認各自適用條件與署名","paths": ["docs/demos/floor-028/models/rig-sakuga.py","docs/demos/floor-010/models/vinish-CREDITS.txt"],"source": "upstream"}
+]

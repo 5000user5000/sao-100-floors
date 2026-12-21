@@ -1,0 +1,218 @@
+{
+  "boss": {
+    "arena": {
+      "anti_crystal_zone": false,
+      "diameter_m": 52,
+      "height_m": 22,
+      "water_cycle_ms": 90000,
+      "water_cycle_phase2_ms": 60000,
+      "water_cycle_phase3_ms": 45000,
+      "water_telegraph_ms": 3000
+    },
+    "boss_id": "boss-floor-036-sluice-colossus",
+    "combat_constants": {
+      "hitstop_ms": {
+        "finisher": 90,
+        "light": 35,
+        "parry": 55
+      },
+      "just_parry_window_ms": 160,
+      "parry_success_damage_bonus": "punish window, thrust bonus",
+      "parry_success_stagger_ms": 2500,
+      "switch_aggro_transfer_ms": 1800
+    },
+    "flag_on_clear": "flag_f036_boss_cleared",
+    "hp_bars": 5,
+    "last_attack_bonus": {
+      "item_zh": "霧河定線儀",
+      "source_tier": "original",
+      "type": "surveying_instrument"
+    },
+    "level": 53,
+    "moves": [
+      {
+        "active_ms": 400,
+        "counter": "shield_block_then_switch_or_leave_fan",
+        "hits": [
+          {
+            "at_ms": 1000,
+            "damage_pct_hp": 28,
+            "damage_type": "blunt",
+            "hitbox": "arc_horizontal_180",
+            "hitstop_ms": 60
+          }
+        ],
+        "move_id": "colossus-gate-fan-sweep",
+        "name_zh": "閘板扇掃",
+        "phase": [
+          1,
+          2,
+          3
+        ],
+        "post_motion_delay_ms": 900,
+        "pre_motion_ms": 1000,
+        "shape": "fan_180",
+        "switch_window_ms": 900
+      },
+      {
+        "active_ms": 300,
+        "counter": "sidestep_or_just_parry_for_stagger",
+        "hits": [
+          {
+            "at_ms": 900,
+            "damage_pct_hp": 32,
+            "damage_type": "blunt",
+            "hitbox": "line",
+            "hitstop_ms": 70
+          }
+        ],
+        "move_id": "colossus-counterweight-chain-drop",
+        "name_zh": "配重鏈直落",
+        "parryable": true,
+        "phase": [
+          1,
+          2,
+          3
+        ],
+        "post_motion_delay_ms": 1100,
+        "pre_motion_ms": 900,
+        "shape": "line",
+        "switch_window_ms": 1100
+      },
+      {
+        "active_ms": 800,
+        "counter": "stand_on_exposed_marker_scale",
+        "hits": [
+          {
+            "at_ms": 1200,
+            "damage_pct_hp": 12,
+            "damage_type": "blunt",
+            "effect": "slow_on_hit_8s",
+            "hitbox": "ring_flooded_channels"
+          }
+        ],
+        "move_id": "colossus-channel-flood",
+        "name_zh": "水槽灌注",
+        "phase": [
+          1,
+          2,
+          3
+        ],
+        "post_motion_delay_ms": 700,
+        "pre_motion_ms": 1200,
+        "shape": "ring",
+        "switch_window_ms": 700
+      },
+      {
+        "active_ms": 500,
+        "counter": "route_commander_calls_safe_lane",
+        "hits": [
+          {
+            "at_ms": 1100,
+            "damage_pct_hp": 30,
+            "damage_type": "blunt",
+            "hitbox": "two_lines_safe_marker_lane"
+          }
+        ],
+        "move_id": "colossus-twin-gate-pincer",
+        "name_zh": "雙閘夾擊",
+        "phase": [
+          2,
+          3
+        ],
+        "post_motion_delay_ms": 1000,
+        "pre_motion_ms": 1100,
+        "shape": "line_x2",
+        "switch_window_ms": 1000
+      },
+      {
+        "active_ms": 300,
+        "counter": "commander_handover_and_move",
+        "hits": [
+          {
+            "at_ms": 1000,
+            "damage_pct_hp": 26,
+            "damage_type": "blunt",
+            "hitbox": "circle_r5m_on_commander_positions"
+          }
+        ],
+        "move_id": "colossus-survey-ring-aim",
+        "name_zh": "測繪環照準",
+        "phase": [
+          2,
+          3
+        ],
+        "post_motion_delay_ms": 900,
+        "pre_motion_ms": 1000,
+        "shape": "circle",
+        "switch_window_ms": 900
+      },
+      {
+        "active_ms": 1200,
+        "counter": "switch_between_hits_900ms_gap",
+        "hits": [
+          {
+            "at_ms": 800,
+            "damage_pct_hp": 24,
+            "damage_type": "blunt",
+            "hitbox": "arc_horizontal_180"
+          },
+          {
+            "at_ms": 1400,
+            "damage_pct_hp": 24,
+            "damage_type": "blunt",
+            "hitbox": "arc_horizontal_180"
+          },
+          {
+            "at_ms": 2000,
+            "damage_pct_hp": 30,
+            "damage_type": "blunt",
+            "hitbox": "arc_horizontal_180"
+          }
+        ],
+        "move_id": "colossus-gate-triple-combo",
+        "name_zh": "潰堤三連閘",
+        "phase": [
+          3
+        ],
+        "post_motion_delay_ms": 900,
+        "pre_motion_ms": 800,
+        "shape": "fan_180",
+        "switch_window_ms": 900
+      }
+    ],
+    "name_zh": "霧河水門巨像",
+    "phases": [
+      {
+        "hp_pct": [
+          100,
+          65
+        ],
+        "phase": 1,
+        "water_cycle_ms": 90000
+      },
+      {
+        "hp_pct": [
+          65,
+          30
+        ],
+        "phase": 2,
+        "water_cycle_ms": 60000
+      },
+      {
+        "hp_pct": [
+          30,
+          0
+        ],
+        "phase": 3,
+        "water_cycle_ms": 45000
+      }
+    ],
+    "recommended_raid_size": 36
+  },
+  "floor": 36,
+  "frame_rate_basis": 60,
+  "note": "全原創：原作未描寫第36層；幀數據為本計畫校準值，telegraph 皆 >=800ms",
+  "source_tier": "original",
+  "original_note_zh": "全原創註明：原作未描寫第36層，本檔皆本計畫原創"
+}

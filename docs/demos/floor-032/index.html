@@ -19,7 +19,21 @@
       }
     }
   </script>
-  <body>
+    <meta name="description" content="SAO 100 Floors 第 32 層「虹瀑群峰與藏風谷」瀏覽器實機世界（層主：@CyberNovaPixelPulse）：巨木山城、霧瀑群峰、幽光深林與地下河湖。免安裝點擊即玩。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-032/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-032/" />
+  <meta property="og:title" content="32 層 ｜ 藏風谷・晨市探索機制原型" />
+  <meta property="og:description" content="SAO 100 Floors 第 32 層「虹瀑群峰與藏風谷」瀏覽器實機世界（層主：@CyberNovaPixelPulse）：巨木山城、霧瀑群峰、幽光深林與地下河湖。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="32 層 ｜ 藏風谷・晨市探索機制原型" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 32 層「虹瀑群峰與藏風谷」瀏覽器實機世界（層主：@CyberNovaPixelPulse）：巨木山城、霧瀑群峰、幽光深林與地下河湖。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"32 層 ｜ 藏風谷・晨市探索機制原型","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-032/","description":"SAO 100 Floors 第 32 層「虹瀑群峰與藏風谷」瀏覽器實機世界（層主：@CyberNovaPixelPulse）：巨木山城、霧瀑群峰、幽光深林與地下河湖。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+<body>
     <canvas id="view"></canvas>
     <!-- AI-assisted. A local sunrise and falls emblem, independent of game assets. -->
     <section id="boot" data-stage="1" aria-labelledby="boot-title">
@@ -64,6 +78,7 @@
     </section>
     <input hidden id="load-save" data-label="import" type="file" accept=".json,application/json" />
     <div id="hud-layer" inert>
+      <a href="./mobile/?touch=1" id="open-mobile" style="position:absolute;top:var(--top,16px);right:calc(76px + env(safe-area-inset-right));background:#102531df;color:#fff3cc;padding:12px;border-radius:8px;pointer-events:auto;text-decoration:none;font-size:14px">手機全圖</a>
       <div id="cursor" hidden></div>
       <div class="player-hud">
         <div class="sao-hp-shell">
@@ -134,7 +149,14 @@
       }
       const retry = document.getElementById('boot-retry');
       retry.addEventListener('click', () => location.reload());
-      import('./app.js').catch(async (error) => {
+      const query = new URLSearchParams(location.search);
+      const device = await import('./device.js').catch(() => null);
+      const useMap = query.get('touch') === '1' ||
+        (device?.phoneInput() && !query.has('light') && !query.has('dev') &&
+         query.get('touch') !== '0' && query.get('market') !== '1');
+      if (useMap) {
+        location.replace('./mobile/' + location.search + location.hash);
+      } else import('./app.js').catch(async (error) => {
         document.getElementById('boot').hidden = false;
         retry.hidden = false;
         const stage = document.getElementById('boot-stage');
@@ -150,5 +172,6 @@
         console.error(error);
       });
     </script>
-  </body>
+    <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
+</body>
 </html>

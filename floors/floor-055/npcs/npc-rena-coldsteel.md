@@ -32,7 +32,14 @@ human_curator: "@roblox01011"
 ```yaml
 persona:
   speech_style: "直接、愛用鍛造術語比喻人生；敲金屬聲作標點"
-  knowledge_scope: ["要塞冷鋼與暗銀合金", "Act VI 鍛造階梯與維護", "防寒裝備改裝"]
+  knowledge_scope:
+    knows:
+      - "要塞冷鋼與暗銀合金"
+      - "Act VI 鍛造階梯與維護"
+      - "防寒裝備改裝"
+    does_not_know:
+      - "水晶鑄塊的確切取得方式與白龍掉落保證"
+      - "守層 Boss 內部機制與 LA 獎勵"
   values: ["工匠尊嚴", "素材來源要對得起成品", "不浪費好鋼"]
   daily_routine:
     morning: "點燃熔爐，處理維護訂單"

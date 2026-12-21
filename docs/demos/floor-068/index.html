@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- Floor 068 · MIT · AI-assisted · @5000user5000 -->
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>第 68 層・鐸瓦倫 | 雙鐘開橋機制原型</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <meta name="description" content="SAO 100 Floors 第 68 層「灰燼聖都・鐸瓦倫（Dolvarren）」瀏覽器實機世界（層主：@5000user5000）：寒帶高原、灰雪覆蓋的聖堂屋頂、埋藏於街谷的舊城與墓廊。免安裝點擊即玩。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-068/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-068/" />
+  <meta property="og:title" content="第 68 層・鐸瓦倫 | 雙鐘開橋機制原型" />
+  <meta property="og:description" content="SAO 100 Floors 第 68 層「灰燼聖都・鐸瓦倫（Dolvarren）」瀏覽器實機世界（層主：@5000user5000）：寒帶高原、灰雪覆蓋的聖堂屋頂、埋藏於街谷的舊城與墓廊。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="第 68 層・鐸瓦倫 | 雙鐘開橋機制原型" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 68 層「灰燼聖都・鐸瓦倫（Dolvarren）」瀏覽器實機世界（層主：@5000user5000）：寒帶高原、灰雪覆蓋的聖堂屋頂、埋藏於街谷的舊城與墓廊。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 68 層・鐸瓦倫 | 雙鐘開橋機制原型","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-068/","description":"SAO 100 Floors 第 68 層「灰燼聖都・鐸瓦倫（Dolvarren）」瀏覽器實機世界（層主：@5000user5000）：寒帶高原、灰雪覆蓋的聖堂屋頂、埋藏於街谷的舊城與墓廊。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="vignette"></div>
+  <div id="wound"></div>
+  <header>
+    <div class="crest">68</div>
+    <div>
+      <small id="floor">鐸瓦倫　/　機制原型</small>
+      <h1 id="zone">彩窗廣場</h1>
+    </div>
+  </header>
+  <nav>
+    <button id="audio"></button>
+    <button id="map"></button>
+    <button id="menu">?</button>
+  </nav>
+  <section id="quest">
+    <div id="bells">
+      <span id="birth"></span>
+      <span id="rest"></span>
+    </div>
+    <div id="objective"></div>
+    <div id="saveWarning" role="status"></div>
+  </section>
+  <div id="notice" role="status"></div>
+  <section id="duel" hidden>
+    <div id="foe">
+      <strong id="opponent"></strong>
+      <div class="meter"><i id="hound-hp"></i></div>
+      <div id="cue"></div>
+    </div>
+    <div id="vitals">
+      <div>HP <span id="hp-value"></span></div>
+      <div class="meter"><i id="hp"></i></div>
+      <div class="meter"><i id="stamina"></i></div>
+    </div>
+    <div id="moves">
+      <button id="evade"></button>
+      <button id="cut"></button>
+    </div>
+  </section>
+  <button id="action" hidden></button>
+  <div id="controls"></div>
+  <div id="stick"><div></div></div>
+  <dialog aria-labelledby="heading">
+    <button id="close" autofocus>×</button>
+    <h2 id="heading"></h2>
+    <canvas id="plan" width="620" height="550"></canvas>
+    <p id="help"></p>
+    <div id="choices" hidden>
+      <button id="accept"></button>
+      <button id="later"></button>
+    </div>
+    <div id="options">
+      <button id="home"></button>
+      <button id="reset"></button>
+    </div>
+  </dialog>
+  <script type="module" src="./main.js"></script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
+</body>
+</html>

@@ -4,6 +4,8 @@ ai_assisted: true
 ai_role: "人類層主定調角色、抉擇與平衡，逐項人工審稿；AI 協助結構化整理"
 human_curator: "@KevinSinceVol1"
 quest_type: "支線"
+world_flags_set:
+  -  forge_reputation
 ---
 
 # 支線《維爾瑪的假素材》

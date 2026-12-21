@@ -31,7 +31,9 @@ ai_assisted: true
 ```yaml
 persona:
   speech_style: "慢條斯理，愛用步數與分鐘比喻風險；拒售時毫不退讓"
-  knowledge_scope: ["迷路森林連結規律", "測繪與地圖驗證", "密歇隊伍出發習慣"]
+  knowledge_scope:
+    knows: ["迷路森林連結規律", "測繪與地圖驗證", "密歇隊伍出發習慣"]
+    does_not_know: ["守層 Boss 內部機制與 LA 獎勵", "哪些隊伍混入了橙名公會的人（只知道各隊的出發習慣）"]
   values: ["地圖至少兩個人會看", "情報要驗證過才賣", "不賺落單者的錢"]
   daily_routine:
     morning: "更新告示板連結表，標註失效時間"

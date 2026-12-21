@@ -1,45 +1,86 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="description" content="第027層龍眠溪谷與隆貝爾真3D demo：呼吸四相位、雙計量、三分支與磐瞳Boss，2D fallback同劇情。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>第 027 層：龍眠溪谷與隆貝爾 — M1 可走通版</title>
+<title>第 027 層：龍眠溪谷與隆貝爾：M4 真 3D 版</title>
+<script type="importmap">{"imports":{"three":"../floor-041/three.module.min.js","three/addons/":"../floor-010/vendor/"}}</script>
 <style>
-html,body{margin:0;height:100%;background:#0d161c;color:#e6eef2;font-family:"Microsoft JhengHei",system-ui,sans-serif;overflow:hidden}
+/* Hallmark stamp: floor027-m4 atmospheric game HUD; tokens/focus/safe-area */
+:root{--c0:#0d161c;--c1:#ffb347;--c2:#b45a1b;--c3:#e6eef2;--c4:#ff7a3c;--c5:#2ee6a6;--c6:#4cc3ff;--c7:#c792ff;--c8:#c0392b;--c9:#22333f;--c10:#4d627a;--c11:#ff4747;--c12:#ff2e2e;--c13:#1c2c38;--c14:#ffae52;--c15:#ffd27a;--panel:rgba(10,18,24,.9);--line:rgba(140,180,190,.35);--accent:#ffd27a;--font:"Microsoft JhengHei",system-ui,sans-serif}
+
+html,body{margin:0;height:100%;background:var(--c0);color:var(--c3);font-family:var(--font);overflow:hidden}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
-.panel{position:absolute;background:rgba(10,18,24,.9);border:1px solid rgba(140,180,190,.35);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.6}
-#ui{top:10px;left:10px;max-width:380px}#hud{top:10px;right:10px;width:280px;font-family:ui-monospace,monospace}
-#dlg{left:50%;transform:translateX(-50%);bottom:14px;width:min(680px,94vw);display:none}
-#info{left:10px;bottom:10px;max-width:min(560px,92vw);max-height:30vh;overflow:auto;font-size:12px}
-b{color:#ffd27a}button{margin:2px;padding:5px 10px;border-radius:4px;border:1px solid #4d627a;background:#1c2c38;color:#e6eef2;cursor:pointer}
-button.active{background:#b45a1b;border-color:#ffae52}
-.bar{height:11px;background:#22333f;border-radius:5px;overflow:hidden;margin:3px 0 7px;position:relative}
-.fill{height:100%;width:0}#vfill{background:linear-gradient(90deg,#4cc3ff,#ffb347,#ff4747)}#hfill{background:linear-gradient(90deg,#ffd27a,#ff7a3c,#ff2e2e)}
-#bossbar{height:14px;background:#22333f;border-radius:5px;overflow:hidden}#bossfill{height:100%;background:#c0392b;width:100%}
-#warn{font-weight:bold;min-height:1.4em;color:#ffb347}
+.panel{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:13px;line-height:1.6}
+#ui{top:10px;left:10px;max-width:340px}#hud{top:10px;right:10px;width:280px;font-family:ui-monospace,monospace}
+#dlg{z-index:5;left:50%;transform:translateX(-50%);bottom:14px;width:min(680px,94vw);display:none}
+#info{z-index:1;left:10px;bottom:10px;max-width:min(460px,92vw);max-height:19vh;overflow:auto;font-size:12px}
+b{color:var(--c15)}button{margin:2px;padding:4px 12px;border-radius:4px;border:1px solid var(--c10);background:var(--c13);color:var(--c3);cursor:pointer}
+button.active{background:var(--c2);border-color:var(--c14)}
+.bar{height:11px;background:var(--c9);border-radius:5px;overflow:hidden;margin:4px 0 8px;position:relative}
+.fill{height:100%;width:0}#vfill{background:linear-gradient(90deg,var(--c6),var(--c1),var(--c11))}#hfill{background:linear-gradient(90deg,var(--c15),var(--c4),var(--c12))}
+#bossbar{height:14px;background:var(--c9);border-radius:5px;overflow:hidden}#bossfill{height:100%;background:var(--c8);width:100%}
+#dmgbar{display:flex;height:10px;background:var(--c9);border-radius:5px;overflow:hidden;margin:4px 0}#dmgbar div{height:100%;width:0}
+#dmgP{background:var(--c15)}#dmgA0{background:var(--c6)}#dmgA1{background:var(--c5)}#dmgA2{background:var(--c7)}
+#warn{font-weight:bold;min-height:1.4em;color:var(--c1)}
 .touch{display:none}
 @media(max-width:760px){.panel{font-size:12px;padding:8px}#ui{left:8px;right:8px;max-width:none}
 #hud{display:block;top:auto;bottom:8px;left:8px;right:8px;width:auto}
 #info{display:none}#dlg{bottom:190px}.touch{display:inline-block}}
-</style></head><body>
-<canvas id="c"></canvas>
-<div class="panel" id="ui"><b>第 027 層・龍眠溪谷與隆貝爾</b> 🔵 M1 可走通版（未完工）<br>
+
+/* Hallmark floor + card18: tokens/focus/safe-area/44px/reduced-motion */
+html,body{overflow-x:clip}
+button{min-height:44px;min-width:44px}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#ui{top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left))}
+#hud{top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right))}
+@media(max-width:760px){#hud{bottom:calc(8px + env(safe-area-inset-bottom))}.touch button{min-width:52px;min-height:52px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#c3d{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+button:active{transform:translateY(1px)}button:disabled{opacity:.5;cursor:not-allowed}
+/* S3 fix (V return): panels shrunk + collapsible so 3D view is not covered */
+.panel{padding:9px 10px;font-size:12px;line-height:1.45;background:rgba(10,18,24,.82)}
+#ui{max-width:236px;font-size:11.5px;line-height:1.38}#hud{width:200px;font-size:11.5px;line-height:1.38}.bar{height:8px;margin:2px 0 5px}#dlg{width:min(560px,94vw)}
+#info{max-width:min(330px,92vw);max-height:26vh}
+#ui button,#hud button,#info button{min-height:26px;min-width:0;padding:2px 8px;font-size:12px}
+.fold{float:right;margin:0 0 2px 6px;opacity:.85}
+.panel.folded{padding:6px 10px}
+.panel.folded .foldbody{display:none}
+@media(max-width:760px){#ui .touch button{min-width:52px;min-height:52px}#ui{max-width:none}#hud{width:auto;top:auto}}
+</style>  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/" />
+  <meta property="og:title" content="第 027 層：龍眠溪谷與隆貝爾：M4 真 3D 版" />
+  <meta property="og:description" content="SAO 100 Floors 第 27 層「隆貝爾（Ronbaru）」瀏覽器實機世界（層主：@james941022）：溪谷主城、針葉林坡、溫霧溪流、黑岩採掘面與龍眠迴廊迷宮。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="第 027 層：龍眠溪谷與隆貝爾：M4 真 3D 版" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 27 層「隆貝爾（Ronbaru）」瀏覽器實機世界（層主：@james941022）：溪谷主城、針葉林坡、溫霧溪流、黑岩採掘面與龍眠迴廊迷宮。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 027 層：龍眠溪谷與隆貝爾：M4 真 3D 版","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/","description":"SAO 100 Floors 第 27 層「隆貝爾（Ronbaru）」瀏覽器實機世界（層主：@james941022）：溪谷主城、針葉林坡、溫霧溪流、黑岩採掘面與龍眠迴廊迷宮。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+</head><body>
+<canvas id="c" aria-label="第027層 2D fallback 地圖"></canvas><canvas id="c3d" aria-label="第027層 3D 溪谷"></canvas>
+<div class="panel" id="ui"><button class="fold" data-fold="ui" aria-label="收合目標面板">收合</button><b>第 027 層・龍眠溪谷與隆貝爾</b> 🔵 M4 真 3D 版（未完工）<div class="foldbody">
 <span id="objective">目標：前往守望台找沈守拙</span><br>
-移動 WASD／方向鍵・<b>F</b> 對話／互動・<b>E</b> 近距離攻擊（命中開集火窗）・<b>Shift</b> 閃避<br>
+移動 WASD／方向鍵・<b>F</b> 對話／互動・<b>E</b> 近距離攻擊（命中開集火窗，150ms 輸入緩衝）・<b>Shift</b> 翻滾閃避（無敵 0.30s）・<b>Tab</b> 鎖敵磐瞳・<b>Q</b> 彈反（0.18s 窗，成功開集火窗）<br>
 呼吸：<button id="sp120" class="active">demo 120s/輪</button><button id="sp240">正式 240s/輪</button>
-<button id="viewBtn">2D fallback</button>
-<div class="touch"><button data-k="left">◀</button><button data-k="right">▶</button><button data-k="f">對話</button><button data-k="e">攻擊</button></div>
-<div id="warn"></div></div>
-<div class="panel" id="hud">相位 <b id="phase">—</b> <span id="clock"></span><br>
+<button id="viewBtn">2D fallback</button><button id="saveBtn">存檔</button><button id="loadBtn">續玩</button><span id="saveMsg"></span>
+<div class="touch"><button data-k="left">左移</button><button data-k="right">右移</button><button data-k="f">對話</button><button data-k="e">攻擊</button><button data-k="dodge">閃避</button><button data-k="lock">鎖敵</button><button data-k="parry">彈反</button></div>
+<div id="price"></div><div id="town"></div><div id="side"></div><div id="warn"></div></div></div>
+<div class="panel" id="hud"><button class="fold" data-fold="hud" aria-label="收合計量面板">收合</button><div class="foldbody">相位 <b id="phase">—</b> <span id="clock"></span><br>
 溪水 <span id="temp"></span>・震動倍率 <span id="mult"></span><span id="forecast"></span><br>
 震動（全隊共享）<span id="vnum"></span>／示警 <span id="vth">40</span>
 <div class="bar"><div class="fill" id="vfill"></div></div>
 熱（個人）<span id="hnum"></span><div class="bar"><div class="fill" id="hfill"></div></div>
 玩家 HP <span id="php"></span>・AI 隊友 3 名<span id="focus"></span><br>
-<div id="bossWrap" style="display:none">磐瞳 <span id="bossHp"></span><div id="bossbar"><div id="bossfill"></div></div></div>
-<span id="state"></span></div>
+<div id="bossWrap" style="display:none">磐瞳 <span id="bossHp"></span><div id="bossbar"><div id="bossfill"></div></div>貢獻分色（同率）<div id="dmgbar"><div id="dmgP"></div><div id="dmgA0"></div><div id="dmgA1"></div><div id="dmgA2"></div></div><span id="dmgLegend"></span></div>
+<span id="state"></span><br><div id="compass027" aria-label="目標羅盤" style="font-family:ui-monospace,monospace;color:#ffd27a"></div><canvas id="minimap" width="180" height="34" aria-label="小地圖" style="width:180px;height:34px;background:rgba(20,34,40,.55);border-radius:6px"></canvas></div></div>
 <div class="panel" id="dlg"><b id="dlgName"></b><div id="dlgText"></div><div id="dlgBtns"></div></div>
-<div class="panel" id="info"><b>照表／紅線</b>：正式呼吸 <b>240 秒／輪</b>（四相位各 60 秒，Boss Phase3 正式 180 秒）；demo 預設壓縮 <b>120 秒／輪</b>（各 30 秒，Phase3 90 秒），比例不變、介面明寫兩者。震動 40 示警／70 索敵／100 驚擾；熱 60 減速／100 燙傷，離熱源 10 秒後 −10/s（現實秒計，倍速不吃懲罰）。<br>
+<div class="panel folded" id="info"><button class="fold" data-fold="info" aria-label="展開照表紅線面板">展開</button><b>照表／紅線</b><div class="foldbody">：正式呼吸 <b>240 秒／輪</b>（四相位各 60 秒，Boss Phase3 正式 180 秒）；demo 預設壓縮 <b>120 秒／輪</b>（各 30 秒，Phase3 90 秒），比例不變、介面明寫兩者。震動 40 示警／70 索敵／100 驚擾；熱 60 減速／100 燙傷，離熱源 10 秒後 −10/s（現實秒計，倍速不吃懲罰）。<br>
 本 demo 為單人＋AI 隊友縮放版：正式設定磐瞳 5 血 420,000 HP、約 36 人攻略；demo HP 縮放為 46,667，機制不變，人數與數值經詮釋。<br>
-<b>紅線</b>：不定義鄰層內容；巨龍不戰鬥、不露全貌（僅呼吸時鐘與結尾巨影非戰鬥演出）；🔵 待六維評審，不宣稱完工／🟢。價格標籤、支線 1.5 條屬 M2，光影素材屬 M3，本版未做。</div>
+<b>紅線</b>：不定義鄰層內容；巨龍不戰鬥、不露全貌（僅呼吸時鐘與結尾巨影非戰鬥演出）；🔵 待六維評審，不宣稱完工／🟢。價格標籤、支線 1.5 條（守望鈴完整＋未寄出的信對話鏈）已於 M2 落實；《溪水為什麼變燙》《銀沙與黑岩》僅廣場佈告欄呈現、標示完整版內容不假裝可玩；M4 美術升級：程序化 PBR 貼圖（草地/土路/灰泥/屋瓦/石牆/樹皮/松針/岩面，CanvasTexture+bump，比照 floor-001）、三層松樹、抖動峭壁、漸層天空＋雲、動畫溪流水面 shader、石岸蘆葦草叢花、房屋石基木樑暖窗、人物成年比例＋臉部、磐瞳雕塑化（眉骨/瞳孔/苔蘚/裂紋）、陰影 2048 緊框、相機 lerp 跟隨；呼吸四相位霧效/色溫連動至 3D Fog/溪光（吸息霧退冷藍、屏息霧靜、呼息霧起暖橙溪光、餘震霧沉），霧層不遮擋巨影與 HUD；人物真綁骨升級（SkinnedMesh＋11 骨 Skeleton＋AnimationMixer idle/walk 程序化動畫，1 draw call/人＋距離 LOD；共用 NPC 多為西式/原著風、Vinish 武士與 027 溪谷居民風格不合，故不硬套 glb，仍為程序化風格化人物、非真實臉部模型；人物 v2：髮式四變體（髮髻髮簪/馬尾/長髮/側髮）＋膚色髮色逐人變化、背心內衫領口背片腰帶扣袖口護膝靴筒服裝層次、腮紅眼神光瀏海臉部細節、步態五相位髖部擺動頭部反向補償，仍 1 draw call/人；成年比例 rig：身高 1.80m／眼高 1.68m／7.5 頭身、髖 0.88m／肩 1.42m，霧青織紋程序 PBR（diffuse＋NoColorSpace bump、roughness .82，無外部貼圖））；全屏 GTAO 後製（深度重建視空間位置/法線、4 方向 horizon search、單一 composite pass 含 AgX 近似＋sRGB，低畫質檔自動關閉直出）；分層程序音景（溪流/風/巨龍呼吸低鳴/城鎮鳥鳴/Boss drone 五層 WebAudio 程序合成、首次手勢啟動、右下鈕靜音，無外部音檔）；Selective Bloom 全屏版（GTAO composite 內 bright-pass 12-tap 泛光＋燈籠/結晶/Boss 眼 additive 光暈 Points）；GPU 草海 80,000 葉單 InstancedMesh 風擺陣風波（畫質檔 80k/48k/16k 控量）；1,600 霧塵微粒單 Points 隨呼吸相位色溫漂移；相位自適應曝光 tau 0.8s；輸入緩衝 150ms＋翻滾無敵 0.30s＋Tab 鎖敵（相機框景/面向/標記）＋Q 彈反（0.18s 窗、冷卻 0.6s，成功免傷並開集火窗、不改照表數值）；shared 95k glb 中距（18–46m）程序化 LOD proxy 接替、近距真模型，減 pop-in；Bloom 雙半徑 bright-pass（近 12-tap＋寬 8-tap）；系統選單畫質/靜音/音量/減少動態/小地圖已接實際邏輯（小地圖：七區/NPC/磐瞳/玩家位置＋目標金標）；目標羅盤（目標名/距離/方向箭頭，抵達顯示◆）；共用觸控 HUD（../../shared/aincrad-hud/，RFC-0004 動作橋接、safe-area、可自訂版面，觸控/窄屏啟用、載入失敗保留原觸控鈕）＋共用 Link Start 登入（../../shared/link-start-login.js 相對引用）；localStorage 存檔續玩；英雄框景比照 floor-001 link-start（FOV48/AgX 1.08/envIntensity 0.85/前景柵欄旗幟中景人物佈告欄背景屋舍溪谷）；命中 Hitstop 60ms 頓幀、Boss 擊破多邊形碎裂消散；效能遙測 __M3__.perf（frame p50/p95、drawOps）。素材逐件重看 shared35：佈告欄/結晶/迷宮寶箱列候選（CC BY-SA 4.0 署名），真 3D：Three.js r170（../floor-041/three.module.min.js 相對引用，MIT）主畫面，WebGL/模組失敗自動 2D fallback 同劇情同判定；共用素材逐件重看後接入 prop_polyhedron_crystal／prop_guild_quest_board（../../shared/models/props/ 相對引用，CC BY-SA 4.0，未複製上傳）；真實模型逐件重看（shared 35＋floor-001 8＋Vinish 24）再接入 "Arched Garden Bridge"／"Watchtower"／"Temple Bell Pavilion"／"Stone Lantern" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0（橋/瞭望塔/鐘樓壓縮後置於 models/＋vinish-CREDITS.txt，石燈籠相對引用 floor-010 已部署版；壓縮接入；橋的朱紅欄杆材質於 runtime 改為霧青木色以符 027 溪石木構霧青配色，幾何未改），飛龍/原著武器/NPC/專屬地標/武士人物不用（紅線/風格），載入失敗保留程序化 fallback 不假裝。支線 EXP／Col 照表結算，<b>demo 內僅作結案顯示，無升級／購物用途</b>；守望交接完成後震動／熱／HP 計量凍結、不再結算燙傷。音效包（audio/*.ogg）以 SoundForge SFX Engine v4.5.0（MIT，commit 43593f1）本地物理合成離線預生成、相對引用，未使用外部 AI 音訊服務。</div></div>
 <script>
 "use strict";
 const PHASES=[{id:"inhale",name:"吸息",temp:18,mult:1.5,fog:.18},{id:"hold",name:"屏息",temp:24,mult:1,fog:.45},
@@ -58,23 +99,44 @@ function warnText(vib,heat,th){if(vib>=100)return"⚠ 驚擾！計量歸零冷�
 if(vib>=th)return"🔔 守望鈴示警（閾值 "+th+"）";if(heat>=100)return"🔥 熱 ≥100：燙傷中";if(heat>=60)return"🔥 熱 ≥60：移速下降";return"";}
 function heatStep(heat,hot,gameDt,realDt,away){if(hot)return[Math.min(100,heat+4*gameDt),0];
 away+=realDt;if(away>=10)heat=Math.max(0,heat-10*realDt);return[heat,away];}
+function priceInfo(b){if(b==="A")return{weapon:"8,400–15,600",inn:"480／560",note:"黑岩鋼武器 +20%，旅店不漲"};
+if(b==="C")return{weapon:"5,950–11,050",inn:"480／560（上限 650）",note:"黑岩鋼武器 −15%，一般物價 +10%，旅店排除不漲"};
+return{weapon:"7,000–13,000",inn:"480／560",note:b==="B"?"全部維持基準":"談判前基準價"};}
+function townInfo(b){if(b==="A")return"守望信任最高・潛行小物折扣；公會聯絡所態度轉冷、委託不加碼";
+if(b==="B")return"兩邊公事公辦；後續委託全開；測繪墊付保證金退還";
+if(b==="C")return"守望服務關閉・生活玩家敵對；攻略補給一次性加碼；野外驚擾頻率上升";
+return"靜默公約談判前：守望與聯絡所維持現狀";}
+function epilogue(b){if(b==="A")return"沈守拙：「鈴還守得住，信任也守住了。」顧長夜只留下公文——聯絡所態度轉冷、委託不加碼。黑岩鋼武器 8,400–15,600 Col，溪聲亭仍 480／560。";
+if(b==="B")return"顧長夜：「定額照測繪走，保證金退還，後續委託全開。」沈守拙點頭收下相位紀錄。武器 7,000–13,000 Col、旅店 480／560，全部維持基準。";
+return"守望台的服務窗口關上了，生活玩家繞道而行；攻略補給一次性加碼送到前線。黑岩鋼武器跌至 5,950–11,050 Col，旅店排除漲價、仍 480／560（上限 650）。";}
 const S={x:120,y:0,t:0,cycle:120,vib:0,heat:0,away:99,idle:99,flags:{},branch:null,th:40,
-php:7630,bossHp:46667,bossOn:false,bossT:0,tele:0,dodge:0,atkCd:0,ended:false,shadow:0,view:"3d",keys:{},steps:0,vent:false,focus:0,corrStep:0,dlgOpen:false};
+php:7630,bossHp:46667,bossOn:false,bossT:0,tele:0,dodge:0,atkCd:0,ended:false,shadow:0,view:"3d",keys:{},steps:0,vent:false,focus:0,corrStep:0,dlgOpen:false,menuOpen:false,bellStep:-1,letterStep:0,exp:0,col:0,dmgP:0,dmgAI:[0,0,0],hitstop:0,shatter:0,hitstopCount:0,shatterCount:0,bufAtk:0,bufDodge:0,roll:0,rollDir:1,rollCount:0,bufCount:0,lockOn:false,parry:0,parryCd:0,parryCount:0,parryOk:0,lockCount:0};
 const $=id=>document.getElementById(id);
 function objective(){const f=S.flags;
-if(S.ended)return"守望交接完成（M1 通關）";
+if(S.ended)return"守望交接完成（M2 通關）";
 if(!f.breath)return"目標：守望台找沈守拙學讀呼吸";
 if(!f.heat)return"目標：測溫所找阿霧學熱計量";
 if(!f.survey)return"目標：溪谷巡查點按 F 巡查";
 if(!S.branch)return"目標：公會聯絡所找顧長夜三分支談判";
 if(!f.corridor)return S.corrStep===0?"目標：龍眠迴廊靜默鈴處按 F（先鈴）":"目標：龍眠迴廊熱氣閥處按 F（後閥）";
 return"目標：擊敗磐瞳（屏息集火、看前搖閃避）";}
-function closeDlg(){$("dlg").style.display="none";S.dlgOpen=false;}
-function say(name,text,btns){S.dlgOpen=true;S.keys={};$("dlg").style.display="block";$("dlgName").textContent=name;$("dlgText").textContent=text;
+function closeDlg(){$("dlg").style.display="none";S.dlgOpen=false;S.choiceOpen=false;}
+function say(name,text,btns){S.dlgOpen=true;S.choiceOpen=!!(btns&&btns.length>1);S.keys={};$("dlg").style.display="block";$("dlgName").textContent=name;$("dlgText").textContent=text;
 const b=$("dlgBtns");b.innerHTML="";(btns||[["關閉",closeDlg]]).forEach(([t,fn])=>{
 const btn=document.createElement("button");btn.textContent=t;btn.onclick=fn;b.appendChild(btn);});}
 function nearestNpc(){let best=null,bd=70;for(const n of NPCS){const d=Math.abs(n.x-S.x);if(d<bd){bd=d;best=n;}}return best;}
-function interact(){const n=nearestNpc();
+function interact(){if(S.menuOpen)return;if(S.ended){say("守望交接完成","已通關，震動／熱／HP 計量已凍結，不再結算。支線 EXP／Col 為 demo 結案顯示，無升級／購物用途。");return;}
+const n=nearestNpc();
+if(Math.abs(S.x-120)<40&&!S.bossOn){say("隆貝爾廣場佈告欄","《溪水為什麼變燙》——完整版內容，本版僅佈告欄呈現、不可玩，不假裝可玩。\n《銀沙與黑岩》——完整版內容，本版僅佈告欄呈現、不可玩，不假裝可玩。\n可玩支線：《夜裡的守望鈴》找沈守拙；《沒有寄出的信》找白芷→陸小舟→白芷。");return;}
+if(S.bellStep>=0&&S.bellStep<3){const pts=[620,700,780],pt=pts[S.bellStep];
+ if(Math.abs(S.x-pt)>70){say("夜裡的守望鈴","守望點 "+(S.bellStep+1)+"/3 在溪岸 x≈"+pt+"。屏息期不移動、呼息期借霧換位、吸息期觀察記錄；靠近後按 F 值守。");return;}
+ const p=phaseAt(S.t,S.cycle);
+ if(p.id==="hold"){S.vib=Math.min(100,S.vib+30);say("夜裡的守望鈴","屏息期動了——鈴聲出賣你，震動 +30（現 "+Math.round(S.vib)+"／70 索敵）。等呼息借霧再值守，不鎖死。");return;}
+ const add=p.id==="exhale"?5:p.id==="inhale"?12:18;S.vib=Math.min(100,S.vib+add);S.bellStep++;
+ if(S.vib>=70){S.bellStep=0;S.vib=35;say("夜裡的守望鈴","震動跨越 70，霧棲生物索敵——值守失敗重來（震動冷卻至 35），不鎖死支線。");return;}
+ if(S.bellStep<3){say("夜裡的守望鈴","守望點 "+S.bellStep+"/3 完成（"+p.name+"，震動 +"+add+"，現 "+Math.round(S.vib)+"）。前往下一守望點 x≈"+pts[S.bellStep]+"。");return;}
+ say("鈴聲的來源","循聲潛行至銀沙溪段——夜行者是陸小舟，他夜裡替未寄出的信的收信人送藥。巡查隊同時逼近：抓人，制度有交代；放人，安靜與秘密保得住，但示警敏感度將被調降。無免費最優解。",
+ [["抓出夜行者",()=>bellEnd("caught")],["守住這一夜",()=>bellEnd("kept")]]);return;}
 if(S.branch&&!S.flags.corridor&&S.x>1040&&S.x<1220){
  if(S.corrStep===0){if(Math.abs(S.x-1080)>70){say("龍眠迴廊","先到靜默鈴（迴廊前段）按 F，順序不可反。");return;}
   S.corrStep=1;S.vib=Math.max(0,S.vib-10);say("靜默鈴","鈴聲壓住震動（−10）。再往前到熱氣閥按 F。");return;}
@@ -90,21 +152,62 @@ if(n.name==="顧長夜"&&!S.branch){
  if(!(S.flags.breath&&S.flags.heat&&S.flags.survey)){say(n.name,"教學與巡查未齊，沈守拙會擋下補課。先完成前置旗標。");return;}
  say(n.name,"三分支互斥，選定不可改：A 守約限採（示警閾值 30）／B 測繪定額（相位提前 5 秒預告）／C 強行開採（開場計量 40＋噴口常開）。",
  [["A 守約限採",()=>choose("A")],["B 測繪定額",()=>choose("B")],["C 強行開採",()=>choose("C")]]);return;}
+if(n.name==="沈守拙"&&S.flags.breath&&S.bellStep<0&&!S.flags.flag_f027_vigil_bell_ringer_caught&&!S.flags.flag_f027_vigil_bell_watch_kept){
+ say(n.name,"守望鈴在屏息期響了三次，巡溪的人什麼都沒找到。今夜你編入守望排班：三個溪岸守望點（x≈620／700／780），屏息不動、呼息借霧、吸息觀察；震動跨 70 索敵、值守重來不鎖死。",
+ [["接取《夜裡的守望鈴》",()=>{S.bellStep=0;closeDlg();say("夜裡的守望鈴","已接取。前往守望點 1/3（x≈620），看相位再按 F。");}],["稍後",closeDlg]]);return;}
+if(n.name==="白芷"){
+ if(S.letterStep===0){S.letterStep=1;say(n.name,"信牆的規矩：只釘、不拆、不退。這封不一樣——收信人還活著，就住溪對岸。他不來領，也沒人敢送。去問陸小舟，他夜裡送藥，卻不敢送信。（信牆）");return;}
+ if(S.letterStep===1){say(n.name,"先去問陸小舟（x≈860）：藥是活下去，信是回頭看。問完再回來決定。");return;}
+ if(S.letterStep===2){say(n.name,"信在你手上。送達：他的安靜被打破，信牆空出一格；封存：信永遠不會被讀，牆還沒滿。兩種都是守望，無正確答案。",
+  [["送達",()=>letterEnd("delivered")],["封存",()=>letterEnd("sealed")]]);return;}
+ say(n.name+"・"+n.role,(S.flags.flag_f027_letter_sealed?"牆還沒滿。":S.flags.flag_f027_letter_delivered?"信牆空出一格，櫃檯多了一枚守望鈴紙鎮。":"")+"旅店 "+priceInfo(S.branch).inn+" Col。"+townInfo(S.branch));return;}
+if(n.name==="陸小舟"){
+ if(S.letterStep===1){S.letterStep=2;say(n.name,"我夜裡替他送藥，只放門口。信和藥不一樣——藥是活下去，信是回頭看。你若決定，就回溪聲亭找白芷，我不替你選。");return;}
+ if(S.letterStep===0){say(n.name,"潛行貼溪岸、聽鈴比看霧準。信牆的事，先去溪聲亭找白芷（反序觸發也可以，兩支線互為加成非門票）。");return;}
+ say(n.name+"・"+n.role,n.lines.join(" ")+(S.flags.flag_f027_vigil_bell_watch_kept?"（他記得你守住的那一夜）":S.flags.flag_f027_vigil_bell_ringer_caught?"（他對你態度轉冷）":""));return;}
+if(n.name==="陶銀紋"){const pr=priceInfo(S.branch);say(n.name+"・"+n.role,"黑岩鋼武器 "+pr.weapon+" Col（"+pr.note+"）。採集時機看相位，別在吸息亂敲。");return;}
+if(n.name==="顧長夜"&&S.branch){say(n.name+"・"+n.role,townInfo(S.branch)+"。");return;}
+if(n.name==="沈守拙"&&S.branch){say(n.name+"・"+n.role,townInfo(S.branch)+"。");return;}
 say(n.name+"・"+n.role,n.lines.join(" "));}
+function bellEnd(k){closeDlg();S.bellStep=3;
+if(k==="caught"){S.flags.flag_f027_vigil_bell_ringer_caught=1;S.exp+=14500;S.col+=2800;
+say("夜裡的守望鈴・結案","攔下陸小舟帶回守望台：鈴陣敏感度維持、守望威信鞏固。代價：退役者的秘密曝光、陸小舟信任破裂、信牆寄放關閉（既有信仍可處置）。flag_f027_vigil_bell_ringer_caught；EXP +14,500、Col +2,800（每位完成者各得）（demo 僅作結案顯示，無升級／購物用途）。");}
+else{S.flags.flag_f027_vigil_bell_watch_kept=1;S.exp+=14500;S.col+=2800;
+say("夜裡的守望鈴・結案","掩護陸小舟借呼息霧面離開，回報「鈴陣誤報、已校準」，夜間送藥改走正式路線計入震動預算。代價：你背負誤報紀錄，夜間示警閾值由 40 升至 50（僅夜間，主線示警閾值不變）。flag_f027_vigil_bell_watch_kept；EXP +14,500、Col +2,800（每位完成者各得）（demo 僅作結案顯示，無升級／購物用途）。");}}
+function letterEnd(k){closeDlg();S.letterStep=3;S.exp+=17500;S.col+=4200;
+if(k==="delivered"){S.flags.flag_f027_letter_delivered=1;
+say("沒有寄出的信・結案","敲門親手交信。他沉默很久收下，沒有邀你進屋；隔天溪聲亭收到一枚守望鈴紙鎮，信牆空出一格。代價：他的安靜被打破。flag_f027_letter_delivered；EXP +17,500、Col +4,200（demo 僅作結案顯示，無升級／購物用途）、守望鈴紙鎮（紀念品，無戰鬥數值）。");}
+else{S.flags.flag_f027_letter_sealed=1;
+say("沒有寄出的信・結案","不敲門，把信帶回重新釘上，多壓一枚紙鎮。白芷只說「牆還沒滿」。代價：信永遠不會被讀。flag_f027_letter_sealed；EXP +17,500、Col +4,200（demo 僅作結案顯示，無升級／購物用途）、守望鈴紙鎮（紀念品，無戰鬥數值）。");}}
 function choose(b){S.branch=b;closeDlg();
 if(b==="A")S.th=30; if(b==="C"){S.vib=40;S.vent=true;}
-say("談判結案","分支 "+b+" 已結案，效果即時生效（價格標籤屬 M2）。前往龍眠迴廊。");}
-function attack(){if(!S.bossOn||S.atkCd>0||S.ended||S.dlgOpen)return;
+const pr=priceInfo(b);say("談判結案","分支 "+b+" 已結案，效果即時生效：黑岩鋼武器 "+pr.weapon+" Col、旅店 "+pr.inn+" Col（"+pr.note+"）。城鎮狀態："+townInfo(b)+"。前往龍眠迴廊。");}
+function queueAttack(){if(S.atkCd>0){S.bufAtk=.15;S.bufCount++;return;}attack();}
+function startRoll(){S.roll=.38;S.dodge=.30;S.rollDir=S.keys.left?-1:1;S.idle=0;S.rollCount++;}
+function toggleLock(){if(S.dlgOpen||S.menuOpen||S.ended)return S.lockOn;S.lockOn=S.bossOn?!S.lockOn:false;if(S.lockOn)S.lockCount++;return S.lockOn;}
+function queueParry(){if(S.dlgOpen||S.menuOpen||S.ended||S.parryCd>0)return false;S.parry=.18;S.parryCd=.6;S.parryCount++;S.idle=0;return true;}
+function queueDodge(){if(S.dlgOpen||S.menuOpen||S.ended)return;if(S.roll>0){S.bufDodge=.15;S.bufCount++;return;}startRoll();}
+const SAVE_KEY='floor027-save-v1';
+function saveGame(){try{const d={v:1,x:S.x,t:S.t,cycle:S.cycle,vib:S.vib,heat:S.heat,flags:S.flags,branch:S.branch,th:S.th,php:S.php,bossHp:S.bossHp,corrStep:S.corrStep,bellStep:S.bellStep,letterStep:S.letterStep,exp:S.exp,col:S.col,vent:S.vent,ended:S.ended};
+localStorage.setItem(SAVE_KEY,JSON.stringify(d));return d;}catch(e){return null;}}
+function loadGame(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(!d||d.v!==1)return null;
+Object.assign(S,{x:d.x,t:d.t,cycle:d.cycle||120,vib:d.vib||0,heat:d.heat||0,flags:d.flags||{},branch:d.branch||null,th:d.th||40,php:d.php||7630,bossHp:d.bossHp??46667,corrStep:d.corrStep||0,bellStep:d.bellStep??-1,letterStep:d.letterStep||0,exp:d.exp||0,col:d.col||0,vent:!!d.vent,ended:!!d.ended,bossOn:false,shadow:0,tele:0,focus:0,hitstop:0,shatter:0,roll:0,bufAtk:0,bufDodge:0,lockOn:false,parry:0,parryCd:0,keys:{}});
+if(S.x>1260&&S.branch&&!S.ended){S.bossOn=true;$("bossWrap").style.display="block";}
+return d;}catch(e){return null;}}
+function attack(){if(!S.bossOn||S.atkCd>0||S.ended||S.dlgOpen||S.menuOpen)return;
 if(Math.abs(S.x-1340)>60){$("warn").textContent="⚔ 距磐瞳太遠（需 ≤60），靠近再攻擊";return;}
-S.atkCd=.5;S.focus=4;S.idle=0;const p=phaseAt(S.t,S.cycle);
-const dmg=p.id==="hold"?1400:800;S.bossHp=Math.max(0,S.bossHp-dmg);S.vib=Math.min(100,S.vib+6*p.mult);checkBoss();}
-function checkBoss(){if(S.bossHp<=0&&!S.ended){S.bossOn=false;S.shadow=5;
+S.atkCd=.5;S.focus=4;S.hitstop=.06;S.hitstopCount++; /* TECH手冊 Hitstop 45-70ms：取60ms，凍結模擬不改傷害/冷卻數值 */S.idle=0;const p=phaseAt(S.t,S.cycle);
+const dmg=p.id==="hold"?1400:800;S.dmgP+=Math.min(dmg,S.bossHp);S.bossHp=Math.max(0,S.bossHp-dmg);S.vib=Math.min(100,S.vib+6*p.mult);checkBoss();}
+function checkBoss(){if(S.bossHp<=0&&!S.ended){S.bossOn=false;S.lockOn=false;S.shadow=5;S.shatter=1.2;S.shatterCount++; /* Boss碎裂消散1.2s，之後巨影演出；巨龍仍不登場 */
 say("石門開啟","磐瞳退回霧中。石門後巨影翻身——非戰鬥演出，巨龍不登場、不露全貌。");}}
-function retry(){S.focus=0;S.php=7630;S.bossHp=46667;S.vib=S.branch==="C"?40:0;S.heat=0;S.bossOn=true;
+function retry(){S.hitstop=0;S.shatter=0;S.dmgP=0;S.dmgAI=[0,0,0];S.focus=0;S.php=7630;S.bossHp=46667;S.vib=S.branch==="C"?40:0;S.heat=0;S.bossOn=true;
 say("重試","分支修正保留（"+S.branch+"），計量依規則重置。");}
-function update(dt){if(S.dlgOpen)return;S.steps++;S.focus=Math.max(0,S.focus-dt);S.t+=dt;S.idle+=dt;S.atkCd=Math.max(0,S.atkCd-dt);S.dodge=Math.max(0,S.dodge-dt);
+function update(dt){if(S.shatter>0)S.shatter=Math.max(0,S.shatter-dt);if(S.dlgOpen||S.menuOpen)return;if(S.hitstop>0){S.hitstop-=dt;if(S.hitstop>1e-9)return;S.hitstop=0;} // 對話/系統選單開啟全凍結：時間/計量/Boss/移動不推進
+if(S.ended){$("warn").textContent="守望交接完成・計量已凍結";$("objective").textContent=objective();return;} // 結案後凍結 t/steps/震動/熱/HP，不再結算燙傷或衰減
+S.steps++;S.focus=Math.max(0,S.focus-dt);S.t+=dt;S.idle+=dt;S.atkCd=Math.max(0,S.atkCd-dt);S.dodge=Math.max(0,S.dodge-dt);S.roll=Math.max(0,S.roll-dt);S.bufAtk=Math.max(0,S.bufAtk-dt);S.bufDodge=Math.max(0,S.bufDodge-dt);S.parry=Math.max(0,S.parry-dt);S.parryCd=Math.max(0,S.parryCd-dt);if(!S.bossOn)S.lockOn=false;
+if(S.bufAtk>0&&S.atkCd<=0&&S.bossOn){S.bufAtk=0;attack();}if(S.bufDodge>0&&S.roll<=0){S.bufDodge=0;startRoll();}
 const sp=(S.heat>=60?70:130)*dt;
-if(S.keys.left)S.x-=sp; if(S.keys.right)S.x+=sp;
+if(S.keys.left)S.x-=sp; if(S.keys.right)S.x+=sp; if(S.roll>0)S.x+=S.rollDir*240*dt; /* 翻滾位移，無敵窗 dodge=.30s */
 S.x=Math.max(40,Math.min(1420,S.x));
 const p=phaseAt(S.t,S.cycle),inCreek=S.x>640&&S.x<820,inCorr=S.x>1040&&S.x<1220;
 const hot=(inCreek&&p.id==="exhale")||(inCorr&&S.vent)||(S.bossOn&&S.vent);
@@ -115,15 +218,17 @@ if(S.heat>=100)S.php-=7630*.01*dt;
 if(S.x>1260&&S.branch&&!S.bossOn&&!S.ended&&S.shadow<=0){S.bossOn=true;$("bossWrap").style.display="block";}
 if(S.bossOn){const phase=S.bossHp>46667*.7?1:S.bossHp>46667*.4?2:3;
 if(phase===3&&S.cycle===120)S.cycleEff=90;else S.cycleEff=S.cycle;
-if(S.focus>0)S.bossHp=Math.max(0,S.bossHp-3*250*dt); // AI 隊友 3 名：僅玩家命中開啟的集火窗內輸出，掛機不打
+if(S.focus>0){const ad=Math.min(3*250*dt,S.bossHp);for(let i=0;i<3;i++)S.dmgAI[i]+=ad/3;S.bossHp=Math.max(0,S.bossHp-ad);} // AI 隊友 3 名：僅玩家命中開啟的集火窗內輸出，掛機不打
 S.bossT+=dt;const interval=phase===1?4:phase===2?3:2.4;
 if(S.bossT>interval-0.9&&S.tele===0)S.tele=0.9;
 if(S.tele>0){S.tele-=dt;if(S.tele<=0){S.bossT=0;
-if(S.dodge<=0){S.php-=phase===3?900:600;say("磐瞳","咆哮前搖命中！看雙提示用 Shift 閃避。",[["繼續",closeDlg]]);}}}
+if(S.parry>0){S.parryOk++;S.parry=0;S.focus=Math.max(S.focus,4);S.hitstop=.06;S.hitstopCount++;}
+else if(S.dodge<=0){S.php-=phase===3?900:600;say("磐瞳","咆哮前搖命中！看雙提示用 Shift 閃避。",[["繼續",closeDlg]]);}}}
 checkBoss();
 if(S.php<=0){S.bossOn=false;say("敗北","可重試，分支修正保留。",[["重試 Boss",retry]]);}}
-if(S.shadow>0){S.shadow-=dt;if(S.shadow<=0){S.ended=true;
-say("守望交接","分支 "+S.branch+" 後日談：守望交接完成。M1 通關，🔵 不宣稱完工。");}}
+if(S.shadow>0){S.shadow-=dt;if(S.shadow<=0){S.ended=true;S.keys={};S.focus=0;
+$("warn").textContent="守望交接完成・計量已凍結"; // 立即清掉熱/震動殘留警告，不等關閉對話
+say("守望交接・分支 "+S.branch+" 後日談",epilogue(S.branch)+" 守望交接完成，計量已凍結。支線 EXP "+S.exp+"、Col +"+S.col+" 為 demo 結案顯示，無升級／購物用途。M2 通關，🔵 待六維評審，不宣稱完工。");}}
 // HUD
 $("phase").textContent=p.name;$("clock").textContent=Math.floor(S.t%(S.cycleEff||S.cycle))+"s / "+(S.cycleEff||S.cycle)+"s（正式 240s）";
 $("temp").textContent=p.temp+"°C";$("mult").textContent="×"+p.mult;
@@ -133,13 +238,20 @@ else $("forecast").textContent="";
 $("vnum").textContent=Math.round(S.vib);$("vth").textContent=S.th;$("hnum").textContent=Math.round(S.heat);
 $("vfill").style.width=S.vib+"%";$("hfill").style.width=S.heat+"%";
 $("php").textContent=Math.max(0,Math.round(S.php));
-$("focus").textContent=S.bossOn?(S.focus>0?"・🔥集火窗 "+S.focus.toFixed(1)+"s":"・集火未觸發（先命中）"):"";
+$("focus").textContent=(S.bossOn?(S.focus>0?"・🔥集火窗 "+S.focus.toFixed(1)+"s":"・集火未觸發（先命中）"):"")+(S.lockOn?"・🎯鎖敵中（Tab 解除）":"")+(S.parry>0?"・🛡彈反窗":"");
 $("bossHp").textContent=Math.round(S.bossHp)+" / 46,667（5 條）";
 $("bossfill").style.width=(S.bossHp/46667*100)+"%";
-$("warn").textContent=warnText(S.vib,S.heat,S.th);
+$("warn").textContent=S.ended?"守望交接完成・計量已凍結":warnText(S.vib,S.heat,S.th);
 $("objective").textContent=objective();
 $("state").textContent=ZONES.reduce((a,z)=>Math.abs(z.x-S.x)<Math.abs(a.x-S.x)?z:a).name+(S.vent?"・噴口常開":"");
-document.body.dataset.state=JSON.stringify({x:Math.round(S.x),branch:S.branch,flags:S.flags,bossHp:Math.round(S.bossHp),ended:S.ended,th:S.th,vib:Math.round(S.vib),focus:+S.focus.toFixed(2),corrStep:S.corrStep,dlgOpen:S.dlgOpen});
+const pr2=priceInfo(S.branch);
+$("price").textContent="🏷 黑岩鋼武器 "+pr2.weapon+" Col・旅店 "+pr2.inn+" Col（"+pr2.note+"）";
+$("town").textContent="🏘 城鎮狀態："+townInfo(S.branch);
+$("side").textContent="支線：守望鈴 "+(S.flags.flag_f027_vigil_bell_ringer_caught?"已結案（抓出）":S.flags.flag_f027_vigil_bell_watch_kept?"已結案（守住）":S.bellStep>=0&&S.bellStep<3?"值守 "+S.bellStep+"/3":"未接取（沈守拙）")+"・未寄出的信 "+(S.letterStep>=3?"已結案":S.letterStep===0?"未接取（白芷）":S.letterStep===1?"問陸小舟":"回白芷決定")+"・EXP "+S.exp+"・Col +"+S.col+"（demo 結案顯示，無升級／購物用途）";
+const tot=S.dmgP+S.dmgAI[0]+S.dmgAI[1]+S.dmgAI[2];
+if(tot>0){$("dmgP").style.width=(S.dmgP/tot*100)+"%";for(let i=0;i<3;i++)$("dmgA"+i).style.width=(S.dmgAI[i]/tot*100)+"%";
+$("dmgLegend").textContent="玩家 "+Math.round(S.dmgP)+"／AI隊友 "+S.dmgAI.map(v=>Math.round(v)).join("・")+"（3名固定、同率分色）";}
+document.body.dataset.state=JSON.stringify({x:Math.round(S.x),branch:S.branch,flags:S.flags,bossHp:Math.round(S.bossHp),ended:S.ended,th:S.th,vib:Math.round(S.vib),focus:+S.focus.toFixed(2),corrStep:S.corrStep,dlgOpen:S.dlgOpen,price:pr2.weapon,inn:pr2.inn,town:townInfo(S.branch),bellStep:S.bellStep,letterStep:S.letterStep,exp:S.exp,col:S.col,dmgP:Math.round(S.dmgP),dmgAI:S.dmgAI.map(v=>Math.round(v)),hitstop:+S.hitstop.toFixed(3),shatter:+S.shatter.toFixed(3),hitstopCount:S.hitstopCount,shatterCount:S.shatterCount,roll:+S.roll.toFixed(3),bufAtk:+S.bufAtk.toFixed(3),rollCount:S.rollCount,lockOn:S.lockOn,parry:+S.parry.toFixed(3),parryOk:S.parryOk,parryCount:S.parryCount});
 }
 const cv=$("c"),ctx=cv.getContext("2d");
 function draw(){const W=cv.width=innerWidth,H=cv.height=innerHeight,p=phaseAt(S.t,S.cycle);
@@ -152,7 +264,7 @@ ctx.fillStyle="#e6eef2";ctx.fillText(z.name,x-24,H*.33);}
 for(const n of NPCS){const x=(n.x-S.x)+W/2;ctx.fillStyle="#7fd4ff";ctx.beginPath();ctx.arc(x,H*.5,9,0,7);ctx.fill();
 ctx.fillText(n.name,x-18,H*.5-16);}
 ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(W/2,H*.5,11,0,7);ctx.fill();ctx.fillText("玩家",W/2-14,H*.5+26);
-if(S.bossOn){ctx.fillStyle="#ff6b5e";ctx.beginPath();ctx.arc(W/2+180,H*.5,26,0,7);ctx.fill();ctx.fillText("磐瞳",W/2+162,H*.5-36);}
+if(S.bossOn){ctx.fillStyle="#ff6b5e";ctx.beginPath();ctx.arc(W/2+180,H*.5,26,0,7);ctx.fill();ctx.fillText(S.lockOn?"🎯磐瞳":"磐瞳",W/2+162,H*.5-36);if(S.lockOn){ctx.strokeStyle="#ffd27a";ctx.lineWidth=3;ctx.beginPath();ctx.arc(W/2+180,H*.5,38,0,7);ctx.stroke();}}if(S.parry>0){ctx.strokeStyle="#7fd4ff";ctx.lineWidth=4;ctx.beginPath();ctx.arc(W/2,H*.5,30,-1.2,1.2);ctx.stroke();}if(S.shatter>0){const pr=1-S.shatter/1.2;ctx.fillStyle=`rgba(255,138,60,${1-pr})`;for(let i=0;i<42;i++){const a=i*2.399,r=pr*(35+(i%9)*13);ctx.beginPath();ctx.arc(W/2+180+Math.cos(a)*r,H*.5+Math.sin(a)*r-pr*45,Math.max(1,5*(1-pr)),0,7);ctx.fill();}}
 }else{ // 粗模 3D：透視地面＋建築盒＋NPC 立牌（M3 精修）
 ctx.fillStyle="#22333d";ctx.beginPath();ctx.moveTo(0,H*.62);
 for(let x=0;x<=W;x+=40)ctx.lineTo(x,H*.62-Math.sin(x/W*5+1)*H*.15);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
@@ -168,34 +280,1058 @@ if(S.bossOn||S.shadow>0){const a=S.shadow>0?.35:.95;ctx.fillStyle="rgba(20,26,30
 ctx.beginPath();ctx.ellipse(W/2+220,H*.55,S.shadow>0?260:90,S.shadow>0?70:120,0,0,7);ctx.fill();
 ctx.fillStyle="#ff6b5e";if(S.bossOn)ctx.fillText(S.tele>0?"磐瞳 前搖！":"磐瞳",W/2+190,H*.4);}
 }
-for(let i=0;i<40;i++){const x=((i*211+performance.now()/90)%(W+300))-150,y=H*.3+((i*67)%(H*.5));
-ctx.fillStyle="rgba(225,238,242,"+(p.fog*.15)+")";ctx.beginPath();ctx.ellipse(x,y,150,28,0,0,7);ctx.fill();}
+// M3 霧效：相位密度/色溫/流速連動，alpha 上限確保巨影與 HUD 可讀
+const FOGC={inhale:[170,205,230],hold:[205,225,232],exhale:[240,205,165],stir:[190,200,205]}[p.id];
+const fogN=Math.round(14+p.fog*30),drift=p.id==="hold"?8:p.id==="exhale"?55:26;
+for(let layer=0;layer<3;layer++){const ly=H*(.34+layer*.2),la=p.fog*(.018+layer*.016);
+for(let i=0;i<fogN;i++){const x=((i*211+performance.now()/1000*drift*(1+layer*.6))%(W+340))-170,y=ly+((i*67)%(H*.16));
+ctx.fillStyle="rgba("+FOGC[0]+","+FOGC[1]+","+FOGC[2]+","+la+")";ctx.beginPath();ctx.ellipse(x,y,300-layer*50,44-layer*8,0,0,7);ctx.fill();}}
+if(p.id==="exhale"){const g=ctx.createRadialGradient(W/2,H*.86,10,W/2,H*.86,W*.45);g.addColorStop(0,"rgba(255,140,60,.20)");g.addColorStop(1,"rgba(255,140,60,0)");ctx.fillStyle=g;ctx.fillRect(0,H*.4,W,H*.6);}
+const vg=ctx.createRadialGradient(W/2,H/2,H*.42,W/2,H/2,H*.95);vg.addColorStop(0,"rgba(0,0,0,0)");vg.addColorStop(1,"rgba(4,10,14,.42)");ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+document.body.dataset.fog=p.id+":"+p.fog;PERF.ops=fogN*3+8;
 }
+const PERF={buf:new Float64Array(240),i:0,n:0,ops:0};
 let last=performance.now(),acc=0;const STEP=1/60;
-function frame(now){let dt=Math.min(.25,(now-last)/1000);last=now;acc+=dt;let n=0;
-while(acc>=STEP&&n<5){update(STEP);acc-=STEP;n++;}if(n===5)acc=0;draw();requestAnimationFrame(frame);}
+function objectiveTargetX(){const f=S.flags;if(S.ended)return[120,"隆貝爾廣場"];if(!f.breath)return[320,"沈守拙"];if(!f.heat)return[520,"阿霧"];if(!f.survey)return[720,"溪谷巡查點"];if(!S.branch)return[920,"顧長夜"];if(!f.corridor)return S.corrStep===0?[1080,"靜默鈴"]:[1160,"熱氣閥"];return[1340,"磐瞳"];}
+let _mmT=0;function drawMinimap(){const now=performance.now();if(now-_mmT<200)return;_mmT=now;
+ const cv=document.getElementById("minimap");if(!cv)return;
+ const[otx,otname]=objectiveTargetX(),odx=otx-S.x,odist=Math.abs(Math.round(odx));
+ const comp=document.getElementById("compass027");if(comp)comp.textContent=odist<=40?"◆ 目標 "+otname+" 已抵達":(odx>0?"目標 "+otname+" "+odist+"m ▶":"◀ 目標 "+otname+" "+odist+"m");
+ document.body.dataset.compass027=otname+":"+odist;
+ const on=window.__PREFS027__?window.__PREFS027__.radar!==false:true;
+ cv.style.display=on?"block":"none";document.body.dataset.minimap=on?"on":"off";if(!on)return;
+ const g=cv.getContext("2d"),W=cv.width,H=cv.height,X=x=>8+(x/1400)*(W-16);
+ g.clearRect(0,0,W,H);g.strokeStyle="rgba(127,212,255,.5)";g.beginPath();g.moveTo(8,H/2);g.lineTo(W-8,H/2);g.stroke();
+ for(const z of ZONES){g.fillStyle="#ffd27a";g.fillRect(X(z.x)-1.5,H/2-5,3,10);}
+ for(const n of NPCS){g.fillStyle="#7fd4ff";g.beginPath();g.arc(X(n.x),H/2-9,2.2,0,7);g.fill();}
+ g.fillStyle="#ff8a6b";g.beginPath();g.arc(X(1340),H/2,3.4,0,7);g.fill(); // 磐瞳
+ g.save();g.translate(X(otx),H/2);g.rotate(Math.PI/4);g.fillStyle="#ffd27a";g.strokeStyle="#744210";g.fillRect(-3.5,-3.5,7,7);g.strokeRect(-3.5,-3.5,7,7);g.restore();
+ g.fillStyle="#fff";g.beginPath();g.arc(X(S.x),H/2,3,0,7);g.fill();
+ g.strokeStyle="#2ee6a6";g.beginPath();g.arc(X(S.x),H/2,5,0,7);g.stroke();
+ document.body.dataset.minimapX=Math.round(S.x);}
+function frame(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));/*手冊:dt上限.25防切頁爆步*/last=now;acc+=dt;let n=0;
+while(acc>=STEP&&n<5){update(STEP);acc-=STEP;n++;}if(n===5)acc=0;const t0=performance.now();draw();drawMinimap();PERF.buf[PERF.i]=performance.now()-t0;PERF.i=(PERF.i+1)%240;if(PERF.n<240)PERF.n++;requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
 addEventListener("keydown",e=>{const k=e.key.toLowerCase();
-if(S.dlgOpen){if((k==="f"||k==="enter")&&!(!S.branch&&S.flags.survey&&nearestNpc()&&nearestNpc().name==="顧長夜"))closeDlg();return;}
+if(S.dlgOpen){if((k==="f"||k==="enter")&&!S.choiceOpen)closeDlg();return;}
 if(k==="a"||k==="arrowleft")S.keys.left=1;if(k==="d"||k==="arrowright")S.keys.right=1;
-if(k==="f")interact();if(k==="e"||k==="j")attack();
-if(k==="shift"||k===" "){S.dodge=.35;S.idle=0;}});
+if(k==="f")interact();if(k==="e"||k==="j")queueAttack();
+if(k==="shift"||k===" ")queueDodge();if(k==="tab"){e.preventDefault();toggleLock();}if(k==="q")queueParry();});
 addEventListener("keyup",e=>{const k=e.key.toLowerCase();
 if(k==="a"||k==="arrowleft")S.keys.left=0;if(k==="d"||k==="arrowright")S.keys.right=0;});
 document.querySelectorAll("[data-k]").forEach(b=>{const k=b.dataset.k;
-b.onpointerdown=()=>{if(k==="f")interact();else if(k==="e")attack();else S.keys[k]=1;};
+b.onpointerdown=()=>{if(k==="f")interact();else if(k==="e")queueAttack();else if(k==="dodge")queueDodge();else if(k==="lock")toggleLock();else if(k==="parry")queueParry();else S.keys[k]=1;};
 b.onpointerup=()=>{if(S.keys[k])S.keys[k]=0;};});
 $("sp120").onclick=()=>{S.cycle=120;$("sp120").classList.add("active");$("sp240").classList.remove("active");};
 $("sp240").onclick=()=>{S.cycle=240;$("sp240").classList.add("active");$("sp120").classList.remove("active");};
+$("saveBtn").onclick=()=>{$("saveMsg").textContent=saveGame()?" 已存檔":" 存檔不可用";};
+$("loadBtn").onclick=()=>{$("saveMsg").textContent=loadGame()?" 已續玩":" 無存檔";};
 $("viewBtn").onclick=()=>{S.view=S.view==="3d"?"2d":"3d";$("viewBtn").textContent=S.view==="3d"?"2D fallback":"3D 主畫面";};
+window.__M3__={perf(){const a=Array.from(PERF.buf.slice(0,PERF.n)).sort((x,y)=>x-y);const q=f=>a.length?+a[Math.min(a.length-1,Math.floor(a.length*f))].toFixed(3):0;return{frames:PERF.n,drawMsP50:q(.5),drawMsP95:q(.95),drawOps:PERF.ops,fog:document.body.dataset.fog};}};
 // 驗證掛鉤：三分支自動通關模擬（同狀態機）
-window.__M1__={S,interact,attack,choose,update,closeDlg,
-simulate(branch){const go=x=>{S.x=x;interact();closeDlg();};
-go(320);go(520);go(720);S.x=920;interact();choose(branch);closeDlg();
-const startVib=S.vib,th=S.th;go(1080);go(1160);S.x=1340;update(STEP);closeDlg();
+window.__M2__={S,interact,attack,queueAttack,queueDodge,toggleLock,queueParry,startRoll,saveGame,loadGame,choose,update,closeDlg,bellEnd,letterEnd,priceInfo,townInfo,epilogue,
+simulate(branch,bell="kept",letter="delivered"){const go=x=>{S.x=x;interact();closeDlg();};
+go(320);go(520);go(720);
+// 支線1.5：守望鈴（呼息期值守）＋未寄出的信（白芷→陸小舟→白芷）
+S.x=320;interact(); // 接取對話以按鈕進行，模擬直接置狀態等同按下接取
+S.bellStep=0;closeDlg();S.t=65; // 120s輪呼息期（60-90s）
+go(620);go(700);go(780);bellEnd(bell);closeDlg();
+go(180);go(860);S.x=180;interact();letterEnd(letter);closeDlg();
+S.x=920;interact();choose(branch);closeDlg();
+const startVib=S.vib,th=S.th,price=priceInfo(branch),town=townInfo(branch);go(1080);go(1160);S.x=1340;update(STEP);closeDlg();
 for(let i=0;i<60*180&&!S.ended;i++){closeDlg();if(i%30===0)attack();S.dodge=.35;update(STEP);}
-return{branch,startVib,th,forecast:branch==="B",vent:S.vent,ended:S.ended,bossHp:Math.round(S.bossHp),php:Math.round(S.php),flags:S.flags};}};
+return{branch,startVib,th,forecast:branch==="B",vent:S.vent,ended:S.ended,bossHp:Math.round(S.bossHp),php:Math.round(S.php),flags:S.flags,price,town,epilogue:epilogue(branch),exp:S.exp,col:S.col,dmgP:Math.round(S.dmgP),dmgAI:S.dmgAI.map(v=>Math.round(v))};}};
+window.__M1__=window.__M2__;
 if(new URLSearchParams(location.search).get("branch")){
 const r=window.__M1__.simulate(new URLSearchParams(location.search).get("branch"));
 document.body.dataset.result=JSON.stringify(r);}
-</script></body></html>
+</script>
+<link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
+<link rel="stylesheet" href="../../shared/aincrad-hud/hud.css">
+<dialog id="sysmenu"></dialog>
+<script type="module">
+/* 共用系統選單（docs/shared/aincrad-ui，相對引用不複製；載入失敗不影響遊戲） */
+try{
+ const {createMenu,settingsPanel,syncSettings,paintVolume}=await import('../../shared/aincrad-ui/menu.js');
+ const dlg=document.getElementById('sysmenu');
+ const prefs={quality:'auto',show:true,skip:false,quiet:false,radar:true,muted:false,effects:70,ambient:50};
+ const menu=createMenu(dlg,{settings:['設定','SYSTEM']},'27');
+ menu.render({id:'settings',html:'<p role="note" style="margin:0 0 10px;padding:8px 10px;border:1px solid #d8a84e;border-radius:8px;color:#ffd27a">設定已接實際邏輯：畫質（自動/精細/流暢）→渲染檔位、靜音與環境/系統音量→音景、減少動態→關閉鏡頭浮動與雲漂移；小地圖（radar）→HUD 小地圖開關；觀測/略過為本頁 prefs。選單開啟時遊戲已暫停。</p>'+settingsPanel(prefs),info:'選單開啟：遊戲暫停中'});
+ dlg.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;
+  if(a==='close')dlg.close();
+  if(a.startsWith('quality-')){prefs.quality=a.slice(8);syncSettings(dlg,prefs);menu.mode('畫質：'+prefs.quality);applyPrefs();}
+  if(a.startsWith('toggle-')){const k=a.slice(7);if(k in prefs){prefs[k]=!prefs[k];syncSettings(dlg,prefs);applyPrefs();}}});
+ dlg.addEventListener('input',e=>{if(e.target.type==='range'){paintVolume(e.target);prefs[e.target.dataset.level]=+e.target.value;applyPrefs();}});
+ function applyPrefs(){window.__PREFS027__={...prefs};document.body.dataset.quiet027=prefs.quiet?'1':'0';
+  window.__M4__?.applySettings?.(prefs);window.__AUDIO027__?.applyPrefs?.(prefs);}
+ const btn=document.createElement('button');btn.textContent='系統選單';btn.id='sysmenu-btn';
+ const setPaused=v=>{if(window.__M2__&&window.__M2__.S){window.__M2__.S.menuOpen=v;if(v)window.__M2__.S.keys={};}document.body.dataset.sysmenuOpen=v?'1':'0';};
+ dlg.addEventListener('close',()=>setPaused(false));
+ btn.onclick=()=>{if(!dlg.open){setPaused(true);dlg.showModal();}};
+ document.body.appendChild(btn);
+ document.body.dataset.sysmenu='loaded';
+}catch(err){document.body.dataset.sysmenu='unavailable';}
+</script>
+
+<script>
+"use strict";
+/* Card16 表驅動 FSM（概念適配 ink/xstate，不引入 runtime）：states/transitions/guard 純函數/effects 集中；存檔只存 state id+旗標 */
+window.__FSM027__=(()=>{
+ const states=["plaza","breath","heat","survey","branch","corridor_bell","corridor_valve","boss","shadow","ended"];
+ const transitions=[
+  {from:"plaza",event:"learn_breath",to:"breath",guard:f=>!f.breath},
+  {from:"breath",event:"learn_heat",to:"heat",guard:f=>!!f.breath&&!f.heat},
+  {from:"heat",event:"survey",to:"survey",guard:f=>!!f.heat&&!f.survey},
+  {from:"survey",event:"choose_branch",to:"branch",guard:(f,S)=>!!f.survey&&!!S.branch},
+  {from:"branch",event:"ring_bell",to:"corridor_bell",guard:(f,S)=>S.corrStep>=1},
+  {from:"corridor_bell",event:"open_valve",to:"corridor_valve",guard:f=>!!f.corridor},
+  {from:"corridor_valve",event:"enter_boss",to:"boss",guard:(f,S)=>!!S.bossOn},
+  {from:"boss",event:"boss_down",to:"shadow",guard:(f,S)=>S.shadow>0},
+  {from:"shadow",event:"handover",to:"ended",guard:(f,S)=>!!S.ended}];
+ function current(S){ if(S.ended)return"ended"; if(S.shadow>0)return"shadow"; if(S.bossOn)return"boss";
+  if(S.flags.corridor)return"corridor_valve"; if(S.corrStep>=1)return"corridor_bell";
+  if(S.branch)return"branch"; if(S.flags.survey)return"survey"; if(S.flags.heat)return"heat";
+  if(S.flags.breath)return"breath"; return"plaza"; }
+ function can(from,event,S){const t=transitions.find(t=>t.from===from&&t.event===event);
+  return !!t&&t.guard(S.flags,S);} // 非法轉移（跳關）一律 false
+ function save(S){return{state:current(S),flags:{...S.flags},branch:S.branch};}
+ return{states,transitions:transitions.map(({from,event,to})=>({from,event,to})),current,can,save};
+})();
+/* Card15 Boss 縮放實測欄（不改照表數值）：正式 420,000HP/約36人；demo 46,667/玩家+AI3 */
+window.__SCALE027__={formalHp:420000,formalRaid:36,demoHp:46667,ai:3,
+ hpRatio:+(46667/420000).toFixed(4),
+ note:"e 待真人組隊實測回填；AI 權重以貢獻分色實測（玩家/AI 傷害比）計，不以整數人頭計；機制地板保留（前搖/集火窗/雙計量不縮）"};
+</script>
+
+<script type="module">
+/* Floor 027 M4 true-3D layer. Game logic/state machine unchanged from M3;
+   this layer only renders S (window.__M2__.S) in Three.js. 2D canvas remains fallback. */
+const S=window.__M2__?.S;
+document.querySelectorAll('[data-fold]').forEach(b=>b.addEventListener('click',()=>{
+ const el=document.getElementById(b.dataset.fold);el.classList.toggle('folded');
+ b.textContent=el.classList.contains('folded')?'展開':'收合';}));
+const c2=document.getElementById('c'),c3=document.getElementById('c3d');
+let T=null,renderer,scene,camera,player,ais=[],npcMeshes=[],boss,bossEye,bossShards,shardData=[],shadowMesh,stream,fogMats=[],lanternMat,crystalMat,focusRing,assetsLoaded=0,assetsWanted=6,glbAssets=[],MATS=null,skyMat=null,waterMat=null,cloudGrp=null;
+let rigPeople=[],rigMeshes=null,rigStats={people:0,near:0,mid:0,culled:0,limbDrawCalls:0,glowDrawCalls:0,skinnedPeople:0,bonesPerPerson:0,mixers:0,stature:1.8,eyeHeight:1.68,headUnits:7.5,pbr:'mist-teal-weave'},glowPts=null,glowAlpha=null,heroFg=null,zoneLabels=[],npcLabels=[],crystalGlowPos=[];
+let lodProxies=[],postRT=null,postScene=null,postCam=null,postMat=null,gtaoOn=true,gtaoForced=false,bloomOn=true,grassMesh=null,grassUniforms=null,mistPts=null,mistUniforms=null,expoCur=1.08,gtaoStats={enabled:false,passes:0,sceneCalls:0,totalCalls:0};
+const ZONES3=[[120,"隆貝爾廣場"],[320,"守望台"],[520,"測溫所"],[720,"溪谷巡查"],[920,"公會聯絡所"],[1120,"龍眠迴廊"],[1340,"守望台 Boss 房"]];
+const NPC3=[[320,"沈守拙",0x3f6b8a,{hat:0x8a6b3a,hair:0xcccccc,tool:"bell",toolColor:0xd8b25e}],[520,"阿霧",0x7a5a8a,{hair:0x2c2438,scarf:0xffb3d9,tool:"thermo",toolColor:0xff8a4a}],
+[180,"白芷",0xe8e0cc,{hair:0x201812,scarf:0xb84a2e,tool:"basket",toolColor:0x7a9a52}],[760,"陶銀紋",0x8a4a2e,{hair:0x14100c,hat:0x5a4230,tool:"book",toolColor:0xe8dcc0}],
+[860,"陸小舟",0x3f7a5a,{hair:0x33241a,cape:0x2e5d43,tool:"oar",toolColor:0xa8845a}],[920,"顧長夜",0x3a3f5a,{hair:0x101014,cape:0x23233a,scarf:0xc7b3ff,tool:"lantern",toolColor:0xffc36b}]];
+const X=gx=>(gx-120)/10; // game x -> world x (0..130)
+function label(text,color="#e6eef2"){const cv=document.createElement('canvas');cv.width=256;cv.height=64;const g=cv.getContext('2d');
+ g.font='bold 30px sans-serif';g.textAlign='center';g.fillStyle='rgba(6,12,16,.55)';g.fillRect(28,8,200,44);
+ g.fillStyle=color;g.fillText(text,128,42);const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;
+ const sp=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,depthTest:false,depthWrite:false}));sp.scale.set(6,1.5,1);return sp;}
+
+/* Art upgrade: procedural PBR canvas textures (floor-001 town-assets pattern:
+   diffuse CanvasTexture + same-canvas bump, RepeatWrapping; no external files). */
+function canvasTex(fn,rx=1,ry=1){const cv=document.createElement('canvas');cv.width=cv.height=256;
+ const g=cv.getContext('2d');let sd=12345;const R=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
+ fn(g,R);const tx=new T.CanvasTexture(cv);tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.repeat.set(rx,ry);
+ tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=4;return tx;}
+function noiseFill(g,R,base,cols,n,rMin,rMax){g.fillStyle=base;g.fillRect(0,0,256,256);
+ for(let i=0;i<n;i++){g.fillStyle=cols[(R()*cols.length)|0];g.globalAlpha=.25+R()*.5;
+  g.beginPath();g.ellipse(R()*256,R()*256,rMin+R()*(rMax-rMin),rMin+R()*(rMax-rMin)*.7,R()*3,0,7);g.fill();}
+ g.globalAlpha=1;}
+function buildMats(){const std=(map,rough,extra={})=>{const bump=map.clone();bump.colorSpace=T.NoColorSpace;bump.needsUpdate=true;return new T.MeshStandardMaterial(Object.assign({map,bumpMap:bump,bumpScale:.6,roughness:rough},extra))};
+ const grass=canvasTex((g,R)=>{noiseFill(g,R,'#3c5a3a',['#2e4a30','#4a6b40','#57784a','#334f36'],900,3,16);
+  g.strokeStyle='#5d8452';for(let i=0;i<1400;i++){const x=R()*256,y=R()*256;g.globalAlpha=.3+R()*.6;
+   g.beginPath();g.moveTo(x,y);g.lineTo(x+(R()-.5)*4,y-3-R()*6);g.stroke();}g.globalAlpha=1;},46,22);
+ const dirt=canvasTex((g,R)=>{noiseFill(g,R,'#87755a',['#77664e','#97866a','#6b5c46','#a3906f'],700,2,10);
+  for(let i=0;i<260;i++){g.fillStyle=['#9a958a','#7d7a72','#b0aa9c'][(R()*3)|0];g.globalAlpha=.5+R()*.5;
+   g.beginPath();g.ellipse(R()*256,R()*256,2+R()*6,1.5+R()*4,R()*3,0,7);g.fill();}g.globalAlpha=1;},38,2);
+ const plaster=canvasTex((g,R)=>{noiseFill(g,R,'#e3d6ba',['#d8c8a8','#efe4cc','#cdbb98'],500,4,22);
+  g.strokeStyle='rgba(120,100,70,.35)';for(let i=0;i<26;i++){g.beginPath();let x=R()*256,y=R()*256;
+   g.moveTo(x,y);for(let k=0;k<4;k++){x+=(R()-.5)*36;y+=R()*22;g.lineTo(x,y);}g.stroke();}},2,1);
+ const roof=canvasTex((g,R)=>{g.fillStyle='#5d4030';g.fillRect(0,0,256,256);
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){g.fillStyle=['#6b4a35','#75523c','#63422f','#7d5a40'][(R()*4)|0];
+   g.fillRect(x*32+(y%2)*16-16,y*32,30,30);g.fillStyle='rgba(0,0,0,.28)';g.fillRect(x*32+(y%2)*16-16,y*32+27,30,4);}
+  noiseFill(g,R,'rgba(0,0,0,0)',['#4a3426','#86644a'],260,1,5);},3,2);
+ const stone=canvasTex((g,R)=>{g.fillStyle='#5d686e';g.fillRect(0,0,256,256);
+  for(let y=0;y<5;y++)for(let x=0;x<4;x++){g.fillStyle=['#7c888e','#6e7a80','#87939a','#75828a'][(R()*4)|0];
+   g.fillRect(x*64+(y%2)*32-32+3,y*52+3,58,46);}
+  noiseFill(g,R,'rgba(0,0,0,0)',['#5a666c','#93a1a8','#6b7a72'],650,1,7);},2,2);
+ const bark=canvasTex((g,R)=>{g.fillStyle='#4e3826';g.fillRect(0,0,256,256);
+  for(let i=0;i<130;i++){g.strokeStyle=['#3c2a1c','#63482e','#75563a'][(R()*3)|0];g.lineWidth=1+R()*3;
+   const x=R()*256;g.beginPath();g.moveTo(x,0);g.bezierCurveTo(x+(R()-.5)*22,85,x+(R()-.5)*22,170,x+(R()-.5)*14,256);g.stroke();}},1,2);
+ const needle=canvasTex((g,R)=>{noiseFill(g,R,'#274a34',['#1e3d2a','#2f5a3e','#38684a','#224231'],800,3,12);
+  for(let i=0;i<1800;i++){g.strokeStyle=['#3d7350','#2a5238','#4a8560'][(R()*3)|0];g.globalAlpha=.35+R()*.6;
+   const x=R()*256,y=R()*256;g.beginPath();g.moveTo(x,y);g.lineTo(x+(R()-.5)*10,y+3+R()*7);g.stroke();}g.globalAlpha=1;},2,2);
+ const rockT=canvasTex((g,R)=>{noiseFill(g,R,'#66757a',['#55646a','#76868c','#5f7268','#7f8f94'],900,2,14);
+  g.strokeStyle='rgba(40,50,54,.5)';for(let i=0;i<40;i++){g.beginPath();let x=R()*256,y=R()*256;g.moveTo(x,y);
+   for(let k=0;k<3;k++){x+=(R()-.5)*60;y+=(R()-.5)*60;g.lineTo(x,y);}g.stroke();}},2,2);
+ MATS={grass:std(grass,1),dirt:std(dirt,1),plaster:std(plaster,.9),roof:std(roof,.92),
+  stone:std(stone,.95),bark:std(bark,1),needle:std(needle,.95,{flatShading:true}),
+  rock:std(rockT,1,{flatShading:true}),
+  timber:new T.MeshStandardMaterial({color:0x4a3520,roughness:.9}),
+  window:new T.MeshBasicMaterial({color:0xffd9a0})};}
+
+let mergeGeo=null; /* BufferGeometryUtils, loaded in init before figures are built */
+function part(geo,hex,x,y,z,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1,bone=1){
+ const c=new T.Color(hex),n=geo.attributes.position.count,col=new Float32Array(n*3);
+ const si=new Uint16Array(n*4),sw=new Float32Array(n*4);
+ for(let i=0;i<n;i++){col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;si[i*4]=bone;sw[i*4]=1;}
+ geo.setAttribute('color',new T.BufferAttribute(col,3));
+ geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(si,4));
+ geo.setAttribute('skinWeight',new T.Float32BufferAttribute(sw,4));
+ geo.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x,y,z),
+  new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(sx,sy,sz)));return geo;}
+/* S3: capsule people -> merged stylised figure (legs/torso/belt/arms/head/hair/scarf),
+   vertex colours, still 1 draw call per person, fewer tris than capsule+sphere. */
+/* True skinned people: ONE SkinnedMesh per person (vertex colours, rigid-per-part
+   skin weights with joint spheres hiding seams), 11-bone Skeleton, AnimationMixer
+   with procedural idle/walk clips. Shared NPC glb are western/canon-styled and
+   Vinish samurai clash with 027 valley residents, so no glb is force-fit. */
+/* Adult proportions (1 unit = 1 m): stature 1.80, eye height 1.68 (0.933x
+   stature), head 0.24 = 7.5 head-units, hips 0.88, shoulder 1.42, chin 1.56.
+   Player h=1.9 scales the same rig (eye 1.77). */
+const BONE_DEFS=[['hips',0,.88,0,-1],['spine',0,.18,0,0],['head',0,.44,0,1],
+ ['upperArmL',-.27,.36,0,1],['forearmL',-.06,-.28,0,3],['upperArmR',.27,.36,0,1],['forearmR',.06,-.28,0,5],
+ ['thighL',-.105,0,0,0],['shinL',0,-.44,0,7],['thighR',.105,0,0,0],['shinR',0,-.44,0,9]];
+let _clips=null;
+function personClips(){if(_clips)return _clips;
+ const q=(rx,ry=0,rz=0)=>{const e=new T.Euler(rx,ry,rz),qq=new T.Quaternion().setFromEuler(e);
+  return[qq.x,qq.y,qq.z,qq.w];};
+ const trk=(bone,frames)=>new T.QuaternionKeyframeTrack(bone+'.quaternion',
+  frames.map((f,i)=>i/(frames.length-1)),frames.flatMap(f=>q(...f)));
+ const walk=new T.AnimationClip('walk',1,[
+  trk('thighL',[[-.55],[-.1],[.55],[.1],[-.55]]),trk('thighR',[[.55],[.1],[-.55],[-.1],[.55]]),
+  trk('shinL',[[.12],[.85],[.18],[.1],[.12]]),trk('shinR',[[.18],[.1],[.12],[.85],[.18]]),
+  trk('upperArmL',[[.48],[.05],[-.48],[-.05],[.48]]),trk('upperArmR',[[-.48],[-.05],[.48],[.05],[-.48]]),
+  trk('forearmL',[[-.42],[-.58],[-.42],[-.58],[-.42]]),trk('forearmR',[[-.8],[-.9],[-.8],[-.9],[-.8]]),
+  trk('spine',[[.07,.09,.045],[.07,0,0],[.07,-.09,-.045],[.07,0,0],[.07,.09,.045]]),
+  trk('head',[[-.05,-.07,0],[-.05,0,0],[-.05,.07,0],[-.05,0,0],[-.05,-.07,0]]),
+  trk('hips',[[0,0,.05],[0,0,0],[0,0,-.05],[0,0,0],[0,0,.05]]),
+  new T.VectorKeyframeTrack('hips.position',[0,.25,.5,.75,1],
+   [-.025,.875,0, 0,.915,0, .025,.875,0, 0,.915,0, -.025,.875,0])]);
+ const idle=new T.AnimationClip('idle',2.4,[
+  trk('spine',[[.02,0,.015],[.04,.02,-.015],[.02,0,.015]]),
+  trk('hips',[[0,0,.012],[0,0,-.012],[0,0,.012]]),
+  trk('head',[[.02,.14,.02],[-.02,-.12,-.02],[.02,.14,.02]]),
+  trk('upperArmL',[[.06,0,.08],[.1,0,.1],[.06,0,.08]]),
+  trk('upperArmR',[[-.06,0,-.08],[-.1,0,-.1],[-.06,0,-.08]]),
+  trk('forearmL',[[-.35],[-.42],[-.35]]),trk('forearmR',[[-.8],[-.86],[-.8]]),
+  trk('thighL',[[.02],[.02],[.02]]),trk('thighR',[[-.02],[-.02],[-.02]]),
+  trk('shinL',[[.04],[.04],[.04]]),trk('shinR',[[.04],[.04],[.04]])]);
+ _clips={walk,idle};return _clips;}
+function figure(color,h=1.8,opt={}){const u=h/1.8,seed=rigPeople.length,hair=opt.hair??[0x3a2c22,0x1c1410,0x5a4030,0x2c2c34][seed%4],skin=[0xeec39c,0xe2b184,0xf2cfa8,0xd9a06e][seed%4],vest=new T.Color(color).multiplyScalar(.62).getHex(),hairStyle=seed%4,
+ pants=[0x2e3540,0x3a3f4a,0x2c3a34,0x40382c][rigPeople.length%4],parts=[
+ part(new T.BoxGeometry(.32,.22,.24),0x2e3540,0,.88,0,0,0,0,1,1,1,0),
+ part(new T.CylinderGeometry(.20,.27,.62,14),color,0,1.16,0,0,0,0,1,1,1,1),
+ part(new T.CylinderGeometry(.27,.34,.32,14),color,0,.80,0,0,0,0,1,1,1,0),
+ part(new T.BoxGeometry(.44,.1,.36),0x4a3520,0,.96,0,0,0,0,1,1,1,0),
+ part(new T.BoxGeometry(.12,.15,.07),0x6b4a2e,.22,.88,.16,0,0,0,1,1,1,0),
+ part(new T.BoxGeometry(.09,.58,.05),opt.scarf??0x4a3520,0,1.20,.235,0,0,.62,1,1,1,1),
+ part(new T.SphereGeometry(.11,10,8),color,-.27,1.42,0,0,0,0,1,1,1,3),
+ part(new T.SphereGeometry(.11,10,8),color,.27,1.42,0,0,0,0,1,1,1,5),
+ part(new T.CylinderGeometry(.05,.06,.13,8),skin,0,1.52,0,0,0,0,1,1,1,2),
+ part(new T.CylinderGeometry(.105,.13,.09,10),opt.scarf??color,0,1.50,0,0,0,0,1,1,1,2),
+ part(new T.SphereGeometry(.12,18,14),skin,0,1.68,0,0,0,0,.80,1,.88,2),
+ part(new T.SphereGeometry(.125,18,14),hair,0,1.705,-.022,0,0,0,.84,.98,.92,2),
+ part(new T.BoxGeometry(.19,.17,.06),hair,0,1.62,-.095,0,0,0,1,1,1,2),
+ part(new T.SphereGeometry(.055,10,8),hair,0,1.82,-.085,0,0,0,1,1,1,2),
+ part(new T.SphereGeometry(.028,8,6),skin,-.098,1.68,0,0,0,0,.6,1,.8,2),
+ part(new T.SphereGeometry(.028,8,6),skin,.098,1.68,0,0,0,0,.6,1,.8,2),
+ part(new T.SphereGeometry(.016,8,6),0x1a1410,-.038,1.685,.098,0,0,0,1,1.25,.6,2),
+ part(new T.SphereGeometry(.016,8,6),0x1a1410,.038,1.685,.098,0,0,0,1,1.25,.6,2),
+ part(new T.BoxGeometry(.045,.011,.014),hair,-.038,1.722,.10,0,0,.08,1,1,1,2),
+ part(new T.BoxGeometry(.045,.011,.014),hair,.038,1.722,.10,0,0,-.08,1,1,1,2),
+ part(new T.BoxGeometry(.022,.045,.03),skin,0,1.652,.105,0,0,0,1,1,1,2),
+ part(new T.BoxGeometry(.042,.01,.014),0x9a5a4a,0,1.605,.10,0,0,0,1,1,1,2),
+ part(new T.BoxGeometry(.30,.12,.08),opt.scarf??color,0,1.455,.115,0,0,0,1,1,1,1)];
+ /* people v2: clothing layers (vest/inner shirt/collar/back panel/buckle),
+    face detail (blush/eye highlights/fringe), hair variants by seed.
+    Still ONE SkinnedMesh = 1 draw call/person; stylised, not a realistic face. */
+ parts.push(
+  part(new T.BoxGeometry(.13,.48,.04),vest,-.105,1.20,.205,-.08,.12,0,1,1,1,1),
+  part(new T.BoxGeometry(.13,.48,.04),vest,.105,1.20,.205,-.08,-.12,0,1,1,1,1),
+  part(new T.BoxGeometry(.11,.34,.03),0xf2ead8,0,1.29,.215,-.06,0,0,1,1,1,1),
+  part(new T.BoxGeometry(.045,.18,.03),opt.scarf??color,-.065,1.455,.21,0,0,.62,1,1,1,1),
+  part(new T.BoxGeometry(.045,.18,.03),opt.scarf??color,.065,1.455,.21,0,0,-.62,1,1,1,1),
+  part(new T.BoxGeometry(.37,.54,.04),vest,0,1.18,-.225,.06,0,0,1,1,1,1),
+  part(new T.BoxGeometry(.1,.065,.03),0xc9a24d,0,.96,.19,0,0,0,1,1,1,0),
+  part(new T.SphereGeometry(.024,8,6),0xe8a58c,-.062,1.635,.088,0,0,0,1,.62,.42,2),
+  part(new T.SphereGeometry(.024,8,6),0xe8a58c,.062,1.635,.088,0,0,0,1,.62,.42,2),
+  part(new T.SphereGeometry(.006,6,5),0xffffff,-.032,1.693,.112,0,0,0,1,1,1,2),
+  part(new T.SphereGeometry(.006,6,5),0xffffff,.044,1.693,.112,0,0,0,1,1,1,2),
+  part(new T.BoxGeometry(.07,.06,.03),hair,-.062,1.765,.082,.32,0,.18,1,1,1,2),
+  part(new T.BoxGeometry(.075,.065,.03),hair,0,1.775,.085,.36,0,0,1,1,1,2),
+  part(new T.BoxGeometry(.07,.06,.03),hair,.062,1.765,.082,.32,0,-.18,1,1,1,2));
+ if(hairStyle===1)parts.push(part(new T.CylinderGeometry(.035,.06,.46,8),hair,0,1.60,-.19,.42,0,0,1,1,1,2),
+  part(new T.SphereGeometry(.04,8,6),opt.scarf??0xc9a24d,0,1.80,-.12,0,0,0,1,1,1,2));
+ else if(hairStyle===2)parts.push(part(new T.BoxGeometry(.24,.5,.06),hair,0,1.46,-.15,.05,0,0,1,1,1,2));
+ else if(hairStyle===3)parts.push(part(new T.BoxGeometry(.05,.3,.08),hair,-.115,1.58,.01,0,0,.06,1,1,1,2),
+  part(new T.BoxGeometry(.05,.3,.08),hair,.115,1.58,.01,0,0,-.06,1,1,1,2));
+ else parts.push(part(new T.CylinderGeometry(.01,.01,.24,5),0xc9a24d,.04,1.835,-.085,0,0,1.25,1,1,1,2));
+ /* limbs as skinned segments (bind pose), joint spheres hide rigid-weight seams */
+ for(const sgn of[-1,1]){const ua=sgn<0?3:5,fa=sgn<0?4:6,th=sgn<0?7:9,sh=sgn<0?8:10;
+  parts.push(part(new T.CylinderGeometry(.055,.068,.30,10),color,sgn*.30,1.28,0,0,0,sgn*.20,1,1,1,ua),
+   part(new T.SphereGeometry(.058,10,8),color,sgn*.33,1.14,0,0,0,0,1,1,1,fa),
+   part(new T.CylinderGeometry(.043,.052,.28,10),color,sgn*.345,1.04,.08,.73,0,sgn*.06,1,1,1,fa),
+   part(new T.CylinderGeometry(.055,.06,.08,10),opt.scarf??vest,sgn*.34,1.09,.05,.73,0,sgn*.06,1,1,1,fa),
+   part(new T.SphereGeometry(.062,10,8),skin,sgn*.35,.94,.16,0,0,0,1,1.15,.55,fa),
+   part(new T.CylinderGeometry(.068,.09,.44,10),pants,sgn*.105,.66,0,0,0,0,1,1,1,th),
+   part(new T.SphereGeometry(.072,10,8),pants,sgn*.105,.44,0,0,0,0,1,1,1,sh),
+   part(new T.SphereGeometry(.062,10,8),vest,sgn*.105,.45,.06,0,0,0,1,1,.5,sh),
+   part(new T.CylinderGeometry(.048,.062,.38,10),pants,sgn*.105,.25,0,0,0,0,1,1,1,sh),
+   part(new T.CylinderGeometry(.068,.076,.1,10),0x2a1e14,sgn*.105,.155,0,0,0,0,1,1,1,sh),
+   part(new T.BoxGeometry(.13,.08,.27),0x2a1e14,sgn*.105,.04,.045,0,0,0,1,1,1,sh));}
+ /* held tool in right forearm bone */
+ const tool=opt.tool||'staff',tc=opt.toolColor??0x9aa8b0;
+ if(tool==='sword')parts.push(part(new T.CylinderGeometry(.026,.026,.24,6),0x5a4028,.4,.98,.24,.7,0,0,1,1,1,6),
+  part(new T.BoxGeometry(.17,.035,.06),0xc9a24d,.4,1.06,.32,.7,0,0,1,1,1,6),
+  part(new T.BoxGeometry(.06,.62,.018),0xdfe8ec,.4,1.28,.52,.7,0,0,1,1,1,6));
+ else if(tool==='lantern')parts.push(part(new T.CylinderGeometry(.02,.02,.3,6),0x4a3520,.4,.8,.24,0,0,0,1,1,1,6),
+  part(new T.BoxGeometry(.2,.26,.2),0xffc36b,.4,.58,.24,0,0,0,1,1,1,6));
+ else if(tool==='book')parts.push(part(new T.BoxGeometry(.3,.4,.07),tc,.4,.95,.3,.5,0,0,1,1,1,6));
+ else if(tool==='basket')parts.push(part(new T.CylinderGeometry(.2,.15,.26,9),0x9a7d54,.42,.72,.2,0,0,0,1,1,1,6));
+ else parts.push(part(new T.CylinderGeometry(.03,.03,1.5,6),0x6b4a2e,.42,.95,.22,.25,0,0,1,1,1,6),
+  part(new T.SphereGeometry(.07,8,6),tc,.42,1.68,.4,0,0,0,1,1,1,6));
+ if(opt.hat)parts.push(part(new T.CylinderGeometry(.21,.24,.05,14),opt.hat,0,1.795,0,0,0,0,1,1,1,2),
+  part(new T.CylinderGeometry(.115,.135,.16,12),opt.hat,0,1.885,0,0,0,0,1,1,1,2));
+ if(opt.cape)parts.push(part(new T.BoxGeometry(.42,1.0,.05),opt.cape,0,1.02,-.24,.08,0,0,1,1,1,1));
+ const mesh=new T.SkinnedMesh(mergeGeo(parts),peopleMat());
+ mesh.scale.setScalar(u);mesh.castShadow=true;mesh.frustumCulled=false;
+ const bones=BONE_DEFS.map(([name,x,y,z])=>{const b=new T.Bone();b.name=name;
+  b.position.set(x,y,z);return b;});
+ BONE_DEFS.forEach((d,i)=>{if(d[4]>=0)bones[d[4]].add(bones[i]);});
+ mesh.add(bones[0]);mesh.updateMatrixWorld(true);
+ mesh.bind(new T.Skeleton(bones));
+ const clips=personClips(),mixer=new T.AnimationMixer(mesh);
+ const idleA=mixer.clipAction(clips.idle),walkA=mixer.clipAction(clips.walk);
+ idleA.play();walkA.play();walkA.setEffectiveWeight(0);
+ mixer.setTime(rigPeople.length*.37);
+ const grp=new T.Group();grp.add(mesh);
+ rigPeople.push({grp,mesh,color,opt,u,phase:rigPeople.length*1.37,seed:rigPeople.length,
+  role:opt.role||'npc',tool,toolColor:tc,mixer,idleA,walkA,walkW:0});
+ rigStats.skinnedPeople=rigPeople.length;rigStats.bonesPerPerson=bones.length;
+ rigStats.mixers=rigPeople.length;rigStats.people=rigPeople.length;
+ return grp;}
+let _peopleMat=null;
+function peopleMat(){if(_peopleMat)return _peopleMat;
+ /* Mist-teal (027 palette, not 010 vermilion) woven-fabric PBR, procedural:
+    near-white mist tint diffuse so vertex colours stay readable, weave bump
+    clone in NoColorSpace, roughness .82. No external texture, no licence. */
+ const weave=canvasTex(g=>{g.fillStyle='#edf2ef';g.fillRect(0,0,256,256);
+  for(let i=0;i<256;i+=4){g.fillStyle=i%8?'rgba(95,125,120,.20)':'rgba(255,255,255,.55)';
+   g.fillRect(i,0,2,256);g.fillStyle=i%8?'rgba(70,95,92,.16)':'rgba(255,255,255,.4)';
+   g.fillRect(0,i,256,2);}},6,6);
+ const bump=weave.clone();bump.colorSpace=T.NoColorSpace;bump.needsUpdate=true;
+ _peopleMat=new T.MeshStandardMaterial({vertexColors:true,map:weave,bumpMap:bump,
+  bumpScale:.18,roughness:.82,envMapIntensity:.8});return _peopleMat;}
+function buildRig(){rigStats.limbDrawCalls=0; /* limbs live inside each SkinnedMesh */}
+function updateRig(now,px,moving){
+ const dt=Math.min(.05,Math.max(0,(now-(updateRig._last||now))/1000));updateRig._last=now;
+ let near=0,mid=0,culled=0;
+ rigPeople.forEach((p,i)=>{const grp=p.grp,dist=Math.abs(grp.position.x-px);
+  const lod=p.role==='npc'?(dist>44?2:dist>26?1:0):0;
+  if(lod===0)near++;else if(lod===1)mid++;else culled++;
+  if(p.role==='npc'){grp.visible=lod<2;
+   const lab=npcLabels[i];if(lab)lab.visible=lod===0;}
+  if(lod===2)return;
+  const target=lod===1?0:(p.role==='player'?(moving?1:0):p.role==='ai'?(moving?.9:.15):0);
+  p.walkW+=(target-p.walkW)*Math.min(1,dt*7);
+  p.walkA.setEffectiveWeight(p.walkW);p.idleA.setEffectiveWeight(1-p.walkW);
+  p.mixer.update(dt*(lod===1?.6:1));});
+ rigStats.near=near;rigStats.mid=mid;rigStats.culled=culled;}
+/* Selective bloom, lightweight: ONE additive halo Points cloud over lanterns/crystals/
+   boss eye (1 draw call). Full-screen UnrealBloom needs addons not in vendor and its
+   multi-pass cost would break the drawCalls<=100 budget measured before this upgrade. */
+function buildGlow(){const pos=[],col=[],size=[],alpha=[];
+ const push=(x,y,z,c,sz,a)=>{pos.push(x,y,z);const cc=new T.Color(c);
+  col.push(cc.r,cc.g,cc.b);size.push(sz);alpha.push(a);};
+ for(let i=0;i<26;i++)push(-4+i*5.6,2.35,i%2?3.4:-3.4,0xffb35e,1.9,.5);
+ for(const q of crystalGlowPos)push(q[0],q[1],q[2],0x63e6c8,1.7,.45);
+ push(X(1400)-2.45,3.9,0,0xff4747,3.2,0);
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ g.setAttribute('aColor',new T.Float32BufferAttribute(col,3));
+ g.setAttribute('aSize',new T.Float32BufferAttribute(size,1));
+ glowAlpha=new T.Float32BufferAttribute(alpha,1);g.setAttribute('aAlpha',glowAlpha);
+ glowPts=new T.Points(g,new T.ShaderMaterial({transparent:true,depthWrite:false,
+  blending:T.AdditiveBlending,
+  uniforms:{uScale:{value:600}},
+  vertexShader:'attribute vec3 aColor;attribute float aSize;attribute float aAlpha;'+
+   'uniform float uScale;varying vec3 vC;varying float vA;'+
+   'void main(){vC=aColor;vA=aAlpha;vec4 mv=modelViewMatrix*vec4(position,1.);'+
+   'gl_PointSize=clamp(aSize*uScale/max(1.,-mv.z),1.,240.);gl_Position=projectionMatrix*mv;}',
+  fragmentShader:'varying vec3 vC;varying float vA;'+
+   'void main(){float d=length(gl_PointCoord-vec2(.5));'+
+   'float f=smoothstep(.5,.02,d);gl_FragColor=vec4(vC,f*f*vA);}'}));
+ glowPts.frustumCulled=false;scene.add(glowPts);rigStats.glowDrawCalls=1;}
+function house(w,d,h,wall,roof){const grp=new T.Group();
+ const wallMat=MATS.plaster.clone();wallMat.color.setHex(wall);
+ const b=new T.Mesh(new T.BoxGeometry(w,h,d),wallMat);
+ b.position.y=h/2+.25;b.castShadow=b.receiveShadow=true;grp.add(b);
+ const roofMat=MATS.roof.clone();roofMat.color.setHex(roof);
+ const r=new T.Mesh(new T.ConeGeometry(Math.max(w,d)*.8,h*.58,4),roofMat);
+ r.position.y=h+.25+h*.28;r.rotation.y=Math.PI/4;r.scale.z=d/w;r.castShadow=true;grp.add(r);
+ const det=[part(new T.BoxGeometry(w+.3,.5,d+.3),0x707c82,0,.25,0),
+  part(new T.BoxGeometry(.9,1.9,.1),0x4a3220,-w*.22,1.2,d/2+.03),
+  part(new T.BoxGeometry(1.1,.12,.3),0x4a3520,-w*.22,2.25,d/2+.1)];
+ for(const sx of[-1,1]){det.push(part(new T.BoxGeometry(.18,h,.18),0x4a3520,sx*(w/2-.09),h/2+.25,d/2-.02));
+  det.push(part(new T.BoxGeometry(w,.16,.14),0x4a3520,0,h+.12,d/2+.01));}
+
+ const wins=[part(new T.BoxGeometry(.85,.95,.06),0xffd9a0,w*.24,h*.58,d/2+.04),
+  part(new T.BoxGeometry(.7,.8,.06),0xffd9a0,-w*.02,h*.62,d/2+.04)];
+ const wm=new T.Mesh(mergeGeo(wins),MATS.window);grp.add(wm);
+ det.push(part(new T.BoxGeometry(.95,.08,.08),0x4a3520,w*.24,h*.58+.5,d/2+.05),
+  part(new T.BoxGeometry(.95,.08,.08),0x4a3520,w*.24,h*.58-.5,d/2+.05),
+  part(new T.BoxGeometry(.07,.95,.08),0x4a3520,w*.24,h*.58,d/2+.05));
+ const dm=new T.Mesh(mergeGeo(det),new T.MeshStandardMaterial({vertexColors:true,roughness:.9}));
+ dm.castShadow=dm.receiveShadow=true;grp.add(dm);
+ return grp;}
+
+/* Full-screen GTAO: scene -> HalfFloat RT + DepthTexture, ONE composite pass
+   reconstructs view-space position/normal from depth and runs a 4-direction
+   horizon search (GTAO core), then AgX-approx tonemap + sRGB. +1 draw call.
+   Low quality tier renders direct (no post) to protect frame rate. */
+function buildPost(){const sz=new T.Vector2();renderer.getDrawingBufferSize(sz);
+ const dt=new T.DepthTexture(sz.x,sz.y);dt.type=T.UnsignedInt248Type;
+ postRT=new T.WebGLRenderTarget(sz.x,sz.y,{type:T.HalfFloatType,depthTexture:dt,
+  depthBuffer:true,samples:0});
+ postCam=new T.OrthographicCamera(-1,1,1,-1,0,1);postScene=new T.Scene();
+ postMat=new T.ShaderMaterial({depthTest:false,depthWrite:false,
+  extensions:{derivatives:true},
+  uniforms:{tCol:{value:postRT.texture},tDep:{value:dt},
+   uInvProj:{value:new T.Matrix4()},uRes:{value:new T.Vector2(sz.x,sz.y)},
+   uExposure:{value:1.08},uRadius:{value:.85},uStrength:{value:.85},uBloom:{value:.55},uBloomThr:{value:.82}},
+  vertexShader:'varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`
+   varying vec2 vUv;uniform sampler2D tCol;uniform sampler2D tDep;
+   uniform mat4 uInvProj;uniform vec2 uRes;uniform float uExposure,uRadius,uStrength,uBloom,uBloomThr;
+   vec3 viewPos(vec2 uv){float d=texture2D(tDep,uv).x;
+    vec4 clip=vec4(uv*2.-1.,d*2.-1.,1.);vec4 v=uInvProj*clip;return v.xyz/v.w;}
+   vec3 agx(vec3 x){x*=uExposure;
+    x=clamp((log2(max(x,1e-5))+12.47393)/16.5,0.,1.);
+    vec3 x2=x*x,x4=x2*x2;
+    return 15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+0.4298*x2+0.1191*x-0.00232;}
+   void main(){vec3 col=texture2D(tCol,vUv).rgb;
+    float depth=texture2D(tDep,vUv).x;
+    float ao=1.;
+    if(depth<0.9999){vec3 P=viewPos(vUv);
+     vec3 N=normalize(cross(dFdx(P),dFdy(P)));if(N.z<0.)N=-N;
+     float occ=0.,wsum=0.;
+     for(int i=0;i<4;i++){float a=float(i)*1.5708+0.7854;
+      vec2 dir=vec2(cos(a),sin(a));
+      float horizon=-1.;
+      for(int j=1;j<=4;j++){float t=float(j)/4.;
+       vec2 suv=vUv+dir*(uRadius*t/max(1.,-P.z))*vec2(1./max(uRes.x/uRes.y,.5),1.)*.55;
+       if(suv.x<0.||suv.x>1.||suv.y<0.||suv.y>1.)continue;
+       vec3 Q=viewPos(suv);vec3 v=Q-P;float dist=length(v);
+       if(dist<0.02||dist>uRadius*1.6)continue;
+       float sinH=dot(N,v/dist);
+       float fall=1.-dist/(uRadius*1.6);
+       horizon=max(horizon,sinH*fall);}
+      if(horizon>-1.){occ+=clamp(horizon,0.,1.);wsum+=1.;}}
+     if(wsum>0.)ao=1.-uStrength*clamp(occ/wsum,0.,1.)*.75;}
+    /* Selective fullscreen bloom: bright-pass (HDR, pre-tonemap) 12-tap poisson
+       in the SAME composite pass (+0 draw calls); halo Points stay as sources. */
+    vec3 bloom=vec3(0.);float bw=0.;
+    for(int i=0;i<12;i++){float a=float(i)*2.39996;float r=(.35+.65*fract(float(i)*.61803))*7.;
+     vec2 off=vec2(cos(a),sin(a))*r/uRes;
+     vec3 s=texture2D(tCol,vUv+off).rgb;float lum=max(s.r,max(s.g,s.b));
+     float w=smoothstep(uBloomThr,uBloomThr+.9,lum)/(1.+r*.35);
+     bloom+=s*w;bw+=w;}
+    if(bw>0.)bloom/=bw;
+    /* wide ring (dual-radius, mip-approx): 8 taps at 20-30px for large soft glow */
+    vec3 bloomW=vec3(0.);float bw2=0.;
+    for(int i=0;i<8;i++){float a=float(i)*2.39996+1.1;float r=20.+10.*fract(float(i)*.61803);
+     vec2 off=vec2(cos(a),sin(a))*r/uRes;
+     vec3 s=texture2D(tCol,vUv+off).rgb;float lum=max(s.r,max(s.g,s.b));
+     float w=smoothstep(uBloomThr,uBloomThr+.9,lum)/(1.+r*.08);
+     bloomW+=s*w;bw2+=w;}
+    if(bw2>0.)bloomW/=bw2;
+    vec3 c=agx(col*ao+(bloom*.75+bloomW*.45)*uBloom);
+    c=pow(clamp(c,0.,1.),vec3(1./2.2));
+    float vig=1.-.22*pow(length(vUv-.5)*1.35,2.2);
+    gl_FragColor=vec4(c*vig,1.);}`});
+ const quad=new T.Mesh(new T.PlaneGeometry(2,2),postMat);
+ quad.frustumCulled=false;postScene.add(quad);gtaoStats.enabled=true;}
+function renderFrame(){const usePost=gtaoOn&&postRT&&(QT.tier!=='low'||gtaoForced);
+ if(!usePost){renderer.setRenderTarget(null);renderer.render(scene,camera);
+  gtaoStats.passes=0;gtaoStats.sceneCalls=renderer.info.render.calls;
+  gtaoStats.totalCalls=gtaoStats.sceneCalls;gtaoStats.triangles=renderer.info.render.triangles;gtaoStats.enabled=false;return;}
+ postMat.uniforms.uBloom.value=bloomOn?.55:0;
+ postMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
+ renderer.setRenderTarget(postRT);renderer.render(scene,camera);
+ gtaoStats.sceneCalls=renderer.info.render.calls;
+ const tris=renderer.info.render.triangles;
+ renderer.setRenderTarget(null);renderer.render(postScene,postCam);
+ gtaoStats.passes=1;gtaoStats.totalCalls=gtaoStats.sceneCalls+1;
+ gtaoStats.triangles=tris;gtaoStats.enabled=true;}
+
+/* Layered procedural soundscape (no audio files): stream / wind / dragon-breath
+   rumble / town birds / boss drone. Starts on first user gesture (autoplay
+   policy); gains follow breathing phase, zone and Boss state each frame. */
+const AUDIO027={ctx:null,master:null,layers:{},muted:false,started:false,phase:'-',zone:'-',ambientVol:.5,effectsVol:.7};
+function audioMasterGain(){return AUDIO027.muted?0:.9*(.15+.85*AUDIO027.ambientVol);}
+function noiseSrc(ctx){const len=ctx.sampleRate*2,buf=ctx.createBuffer(1,len,ctx.sampleRate),
+ d=buf.getChannelData(0);let last=0;
+ for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.2;}
+ const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;return src;}
+function startAudio(){if(AUDIO027.started)return;AUDIO027.started=true;
+ try{const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  AUDIO027.ctx=ctx;const master=ctx.createGain();master.gain.value=audioMasterGain();
+  master.connect(ctx.destination);AUDIO027.master=master;
+  const layer=(name,type,freq,q,g0)=>{const src=noiseSrc(ctx),f=ctx.createBiquadFilter();
+   f.type=type;f.frequency.value=freq;f.Q.value=q;const g=ctx.createGain();g.gain.value=g0;
+   src.connect(f);f.connect(g);g.connect(master);src.start();
+   AUDIO027.layers[name]={gain:g,filter:f};return g;};
+  layer('stream','bandpass',820,.6,.05);
+  layer('wind','lowpass',380,.4,.035);
+  layer('breath','lowpass',90,.8,.0);
+  const drone=ctx.createOscillator();drone.type='sine';drone.frequency.value=55;
+  const drone2=ctx.createOscillator();drone2.type='sine';drone2.frequency.value=82.5;
+  const dg=ctx.createGain();dg.gain.value=0;
+  drone.connect(dg);drone2.connect(dg);dg.connect(master);drone.start();drone2.start();
+  AUDIO027.layers.boss={gain:dg};
+  AUDIO027.layers.birds={gain:{value:0}}; /* chirps scheduled in updateAudio */
+  document.body.dataset.audio027='started';
+ }catch(e){document.body.dataset.audio027='unavailable';}}
+function chirp(){const ctx=AUDIO027.ctx;if(!ctx||AUDIO027.muted)return;
+ const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;
+ o.type='sine';const f0=2400+Math.random()*1400;
+ o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f0*1.35,t+.09);
+ o.frequency.exponentialRampToValueAtTime(f0*.9,t+.18);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.035*AUDIO027.effectsVol,t+.03);
+ g.gain.exponentialRampToValueAtTime(.0001,t+.22);
+ o.connect(g);g.connect(AUDIO027.master);o.start(t);o.stop(t+.25);}
+function updateAudio(pid){if(!AUDIO027.ctx)return;const L=AUDIO027.layers,t=AUDIO027.ctx.currentTime;
+ const ramp=(g,v)=>{if(g&&g.gain&&g.gain.gain)g.gain.gain.setTargetAtTime(v,t,.4);};
+ const zone=S.x<260?'town':S.x<980?'valley':S.bossOn?'boss':'corridor';
+ AUDIO027.phase=pid;AUDIO027.zone=zone;
+ ramp(L.stream,zone==='boss'?.015:.055);
+ ramp(L.wind,pid==='exhale'?.06:pid==='stir'?.045:.028);
+ ramp(L.breath,pid==='exhale'?.14:pid==='stir'?.09:pid==='hold'?.03:.012);
+ ramp(L.boss,S.bossOn?.07:0);
+ if(zone==='town'&&Math.random()<.006)chirp();}
+addEventListener('pointerdown',startAudio,{once:false});
+addEventListener('keydown',startAudio,{once:false});
+window.__AUDIO027__={stats:()=>({started:AUDIO027.started,muted:AUDIO027.muted,
+ state:AUDIO027.ctx?AUDIO027.ctx.state:'none',phase:AUDIO027.phase,zone:AUDIO027.zone,
+ ambientVol:AUDIO027.ambientVol,effectsVol:AUDIO027.effectsVol,masterGain:AUDIO027.master?AUDIO027.master.gain.value:null,
+ layers:Object.fromEntries(Object.entries(AUDIO027.layers).map(([k,v])=>
+  [k,+(v.gain.gain?.value??v.gain.value??0).toFixed(3)]))}),
+ start:startAudio,
+ setMuted:m=>{AUDIO027.muted=!!m;
+  if(AUDIO027.master)AUDIO027.master.gain.value=audioMasterGain();return AUDIO027.muted;},
+ applyPrefs:p=>{AUDIO027.muted=!!p.muted;AUDIO027.ambientVol=Math.max(0,Math.min(1,(p.ambient??50)/100));
+  AUDIO027.effectsVol=Math.max(0,Math.min(1,(p.effects??70)/100));
+  if(AUDIO027.master)AUDIO027.master.gain.value=audioMasterGain();
+  return{muted:AUDIO027.muted,ambientVol:AUDIO027.ambientVol,effectsVol:AUDIO027.effectsVol,masterGain:AUDIO027.master?AUDIO027.master.gain.value:null};}};
+
+async function init(){
+ try{ T=await import('../floor-041/three.module.min.js'); }
+ catch(e){ document.body.dataset.view3d='unavailable'; c3.style.display='none'; return; }
+ try{
+ renderer=new T.WebGLRenderer({canvas:c3,antialias:true});
+ }catch(e){ document.body.dataset.view3d='webgl-failed'; c3.style.display='none'; return; }
+ try{mergeGeo=(await import('../floor-010/vendor/utils/BufferGeometryUtils.js')).mergeGeometries;}
+ catch(e){mergeGeo=gs=>gs[0];} /* fallback: torso only, game still runs */
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,QT.pr));
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ renderer.toneMapping=T.AgXToneMapping||T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08; /* floor-001 grade */
+ renderer.outputColorSpace=T.SRGBColorSpace;
+ scene=new T.Scene();scene.background=new T.Color(0x33485a);
+ scene.fog=new T.FogExp2(0xaacde6,.012);
+ camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.1,400); /* floor-001 FOV48 hero compression */
+ // PMREM IBL from a simple gradient sky scene (010 charter pattern, no addon)
+ const pm=new T.PMREMGenerator(renderer);const skyScene=new T.Scene();
+ const skyMesh=new T.Mesh(new T.SphereGeometry(50,16,12),new T.ShaderMaterial({side:T.BackSide,
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying vec3 vP;void main(){float h=clamp(normalize(vP).y*.5+.5,0.,1.);gl_FragColor=vec4(mix(vec3(.16,.24,.26),vec3(.62,.78,.86),h),1.);}'}));
+ skyScene.add(skyMesh);scene.environment=pm.fromScene(skyScene,.04).texture;scene.environmentIntensity=.85; /* floor-001 envIntensity */buildMats();
+ const hemi=new T.HemisphereLight(0xbcd8e8,0x2c3a30,.55);scene.add(hemi);
+ const sun=new T.DirectionalLight(0xffe3b3,2.2);sun.position.set(-30,42,26);sun.castShadow=true;
+ sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-34;sun.shadow.camera.right=34;
+ sun.shadow.camera.top=34;sun.shadow.camera.bottom=-34;sun.shadow.bias=-.0003;sun.shadow.normalBias=.03;sun.shadow.radius=2;scene.add(sun);scene.add(sun.target);
+ window.__sun027=sun;
+ skyMat=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,
+  uniforms:{top:{value:new T.Color(0x6f9ec2)},bot:{value:new T.Color(0xd8e4e2)}},
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform vec3 top;uniform vec3 bot;varying vec3 vP;void main(){float h=clamp(normalize(vP).y,0.,1.);gl_FragColor=vec4(mix(bot,top,pow(h,.62)),1.);}'});
+ const skyDome=new T.Mesh(new T.SphereGeometry(230,24,14),skyMat);skyDome.position.set(62,0,0);scene.add(skyDome);
+ cloudGrp=new T.Group();{const cp=[];let csd=99;const CR=()=>{csd=(csd*16807)%2147483647;return csd/2147483647;};
+  for(let i=0;i<26;i++){const cx=-20+CR()*180,cy=19+CR()*9,cz=-(38+CR()*26);
+   for(let k=0;k<4;k++)cp.push(part(new T.SphereGeometry(2.2+CR()*2.6,7,5),0xffffff,
+    cx+k*2.6-4,cy+(CR()-.5)*1.2,cz,0,0,0,1.5,.42,1));}
+  const cm=new T.Mesh(mergeGeo(cp),new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.5,fog:false}));
+  cloudGrp.add(cm);}scene.add(cloudGrp);
+ // ground + path + stream
+ const ground=new T.Mesh(new T.PlaneGeometry(190,90),MATS.grass);
+ ground.rotation.x=-Math.PI/2;ground.position.set(62,-.02,0);ground.receiveShadow=true;scene.add(ground);
+ const path=new T.Mesh(new T.PlaneGeometry(150,5),MATS.dirt);
+ path.rotation.x=-Math.PI/2;path.position.set(62,.01,0);path.receiveShadow=true;scene.add(path);
+ waterMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:{value:0},
+   uCol:{value:new T.Color(0x2e7fa8)},uGlow:{value:new T.Color(0x0a2e3d)}},
+  vertexShader:'varying vec2 vUv;varying vec3 vW;void main(){vUv=uv;vec4 wp=modelMatrix*vec4(position,1.);vW=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}',
+  fragmentShader:`uniform float uT;uniform vec3 uCol;uniform vec3 uGlow;varying vec2 vUv;varying vec3 vW;
+   float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+   void main(){vec2 p=vec2(vW.x*.55-uT*.85,vW.z*1.7);
+    float n=noise(p)*.6+noise(p*2.7+uT*.35)*.4;
+    float sparkle=smoothstep(.78,.96,n);
+    float edge=smoothstep(0.,.16,vUv.y)*smoothstep(1.,.84,vUv.y);
+    vec3 col=mix(uCol*.72,uCol*1.25,n)+uGlow+sparkle*vec3(.55,.62,.6);
+    gl_FragColor=vec4(col,.9*edge+.06);}`});
+ stream=new T.Mesh(new T.PlaneGeometry(150,4.4),waterMat);
+ stream.rotation.x=-Math.PI/2;stream.position.set(62,.03,6.5);scene.add(stream);
+ {const bank=new T.Mesh(mergeGeo([part(new T.BoxGeometry(150,.34,1.1),0xffffff,62,.08,4.05),
+   part(new T.BoxGeometry(150,.34,1.1),0xf0f0f0,62,.08,8.95)]),
+   new T.MeshStandardMaterial({map:MATS.rock.map,bumpMap:MATS.rock.map,bumpScale:.6,roughness:1,vertexColors:true}));
+  bank.receiveShadow=true;scene.add(bank);}
+ // instanced cliffs / pines / rocks / lanterns / crystals (draw-call budget)
+ const dummy=new T.Object3D();let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+ const cliffGeo=new T.ConeGeometry(7,26,9,5);{const pa=cliffGeo.attributes.position;let jsd=7;
+  const JR=()=>{jsd=(jsd*16807)%2147483647;return jsd/2147483647;};
+  for(let i=0;i<pa.count;i++){const y=pa.getY(i);if(y<12){pa.setX(i,pa.getX(i)+(JR()-.5)*2.4);
+   pa.setZ(i,pa.getZ(i)+(JR()-.5)*2.4);}}cliffGeo.computeVertexNormals();}
+ const cliff=new T.InstancedMesh(cliffGeo,MATS.rock,44);
+ for(let i=0;i<44;i++){dummy.position.set(-14+i*3.6+rnd()*2,8,-(24+rnd()*10)); /* S3: backdrop only, never camera side */
+  dummy.rotation.set(0,rnd()*3,-.12);const sc=.8+rnd()*.9;dummy.scale.set(sc,sc*(0.9+rnd()*.5),sc);dummy.updateMatrix();cliff.setMatrixAt(i,dummy.matrix);cliff.setColorAt(i,new T.Color().setHSL(.52,.1,.42+rnd()*.22));}
+ cliff.castShadow=true;scene.add(cliff);
+ const trunk=new T.InstancedMesh(new T.CylinderGeometry(.13,.22,2.2,7),MATS.bark,90);
+ const pineGeo=mergeGeo([part(new T.ConeGeometry(1.65,2.6,9),0xffffff,0,1.1,0),
+  part(new T.ConeGeometry(1.25,2.3,9),0xe8f2e8,0,2.5,0),
+  part(new T.ConeGeometry(.82,2,9),0xd8ead8,0,3.8,0)]);
+ const pine=new T.InstancedMesh(pineGeo,MATS.needle,90);
+ for(let i=0;i<90;i++){const px=-10+rnd()*150,pz=-(8.5+rnd()*11.5),sc=.8+rnd()*.8; /* S3: pines backdrop only (was occluding right foreground) */
+  dummy.rotation.set(0,rnd()*3,0);dummy.scale.set(sc,sc,sc);dummy.position.set(px,1.1*sc,pz);dummy.updateMatrix();trunk.setMatrixAt(i,dummy.matrix);
+  dummy.position.y=1.9*sc;dummy.updateMatrix();pine.setMatrixAt(i,dummy.matrix);pine.setColorAt(i,new T.Color().setHSL(.36,.32,.5+rnd()*.3));}
+ pine.castShadow=true;scene.add(trunk,pine);
+ const rock=new T.InstancedMesh(new T.DodecahedronGeometry(.7,0),MATS.rock,70);
+ for(let i=0;i<70;i++){dummy.position.set(-8+rnd()*146,.3,rnd()>.75?4.6+rnd()*.8:-(4.5+rnd()*6)); /* S3: front rocks low+near path edge only */
+  dummy.rotation.set(rnd()*3,rnd()*3,0);const sc=.5+rnd()*1.3;dummy.scale.set(sc,sc*.7,sc);dummy.updateMatrix();rock.setMatrixAt(i,dummy.matrix);rock.setColorAt(i,new T.Color().setHSL(.5,.08,.5+rnd()*.3));}
+ rock.castShadow=rock.receiveShadow=true;scene.add(rock);
+ const tuft=new T.InstancedMesh(new T.ConeGeometry(.32,.75,6),MATS.needle,240);
+ for(let i=0;i<240;i++){const front=rnd()>.72;
+  dummy.position.set(-10+rnd()*150,.3,front?3.6+rnd()*.5:-(3.4+rnd()*9));
+  dummy.rotation.set((rnd()-.5)*.35,rnd()*3,(rnd()-.5)*.35);const sc=.7+rnd()*1.1;
+  dummy.scale.set(sc,sc,sc);dummy.updateMatrix();tuft.setMatrixAt(i,dummy.matrix);}
+ scene.add(tuft);
+ const reed=new T.InstancedMesh(new T.CylinderGeometry(.02,.035,1.5,5),
+  new T.MeshStandardMaterial({color:0x5a7a48,roughness:1}),160);
+ for(let i=0;i<160;i++){dummy.position.set(-8+rnd()*146,.65,rnd()>.5?4.35+rnd()*.5:8.1+rnd()*.5);
+  dummy.rotation.set((rnd()-.5)*.3,0,(rnd()-.5)*.3);const sc=.7+rnd()*.8;dummy.scale.set(1,sc,1);
+  dummy.updateMatrix();reed.setMatrixAt(i,dummy.matrix);}
+ scene.add(reed);
+ const flower=new T.InstancedMesh(new T.SphereGeometry(.09,5,4),
+  new T.MeshStandardMaterial({roughness:.8}),110);
+ {const fc=[0xe8e4f2,0xf2c94c,0xe88ab0,0xb8d8f2];
+  for(let i=0;i<110;i++){dummy.position.set(-8+rnd()*146,.34,-(3.6+rnd()*7));
+   dummy.rotation.set(0,0,0);dummy.scale.set(1,.7,1);dummy.updateMatrix();
+   flower.setMatrixAt(i,dummy.matrix);flower.setColorAt(i,new T.Color(fc[(rnd()*4)|0]));}}
+ scene.add(flower);
+ /* GPU grass sea (floor-001 density lesson): 80,000 tapered blades, ONE
+    InstancedMesh draw call, wind sway in vertex shader via onBeforeCompile
+    (keeps standard lighting/fog), quality tier caps count 80000/48000/16000.
+    Avoids path (|z|<2.7) and stream channel (4.2<z<8.8). */
+ {const blade=new T.PlaneGeometry(.17,.68,1,2);blade.translate(0,.34,0);
+  const bp=blade.attributes.position;
+  for(let i=0;i<bp.count;i++){const y=bp.getY(i);bp.setX(i,bp.getX(i)*(1-y/.68*.82));}
+  blade.computeVertexNormals();
+  const gm=new T.MeshStandardMaterial({color:0xffffff,roughness:1,side:T.DoubleSide});
+  grassUniforms={uT:{value:0}};
+  gm.onBeforeCompile=sh=>{sh.uniforms.uT=grassUniforms.uT;
+   sh.vertexShader='uniform float uT;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+    `#include <begin_vertex>
+     #ifdef USE_INSTANCING
+      float gph=instanceMatrix[3][0]*1.7+instanceMatrix[3][2]*2.3;
+      float gust=.55+.45*sin(uT*.45-instanceMatrix[3][0]*.08);float gsw=(sin(uT*1.9+gph)*.09+sin(uT*3.7+gph*1.3)*.03)*gust;
+      transformed.x+=gsw*position.y*position.y*2.4;
+      transformed.z+=gsw*.35*position.y;
+     #endif`);};
+  grassMesh=new T.InstancedMesh(blade,gm,80000);
+  let placed=0,guard=0;
+  while(placed<80000&&guard++<600000){
+   const gx=-14+rnd()*156,gz=-16+rnd()*30;
+   if(Math.abs(gz)<2.7)continue;
+   if(gz>4.0&&gz<9.0)continue;
+   const cluster=Math.sin(gx*.23)*Math.cos(gz*.41);
+   if(rnd()>.42+.5*(cluster*.5+.5))continue;
+   dummy.position.set(gx,0,gz);
+   dummy.rotation.set((rnd()-.5)*.22,rnd()*3.14,(rnd()-.5)*.22);
+   const sc=.75+rnd()*1.15;dummy.scale.set(sc,sc*(0.5+rnd()*.45),sc);
+   dummy.updateMatrix();grassMesh.setMatrixAt(placed,dummy.matrix);
+   grassMesh.setColorAt(placed,new T.Color().setHSL(.31+rnd()*.07,.45+rnd()*.25,.17+rnd()*.17));
+   placed++;}
+  grassMesh.count=placed;grassMesh.receiveShadow=true;grassMesh.frustumCulled=false;
+  scene.add(grassMesh);}
+ /* Mist motes: 1,600 drifting points (1 draw call), phase-tinted in loop. */
+ {const mp=new Float32Array(1600*3),ms=new Float32Array(1600);
+  for(let i=0;i<1600;i++){mp[i*3]=-14+rnd()*156;mp[i*3+1]=.3+rnd()*4.2;mp[i*3+2]=-14+rnd()*26;ms[i]=.5+rnd()*1.6;}
+  const mg=new T.BufferGeometry();mg.setAttribute('position',new T.Float32BufferAttribute(mp,3));
+  mg.setAttribute('aSize',new T.Float32BufferAttribute(ms,1));
+  mistUniforms={uT:{value:0},uCol:{value:new T.Color(0xcfe0e8)},uAlpha:{value:.16}};
+  mistPts=new T.Points(mg,new T.ShaderMaterial({transparent:true,depthWrite:false,
+   uniforms:mistUniforms,
+   vertexShader:'attribute float aSize;uniform float uT;varying float vF;'+
+    'void main(){vec3 p=position;p.x+=sin(uT*.22+position.y*2.1+position.z)*1.4;'+
+    'p.y+=sin(uT*.35+position.x*.4)*.25;vec4 mv=modelViewMatrix*vec4(p,1.);'+
+    'vF=.55+.45*sin(uT*.8+position.x*1.3);gl_PointSize=clamp(aSize*90./max(1.,-mv.z),1.,7.);'+
+    'gl_Position=projectionMatrix*mv;}',
+   fragmentShader:'uniform vec3 uCol;uniform float uAlpha;varying float vF;'+
+    'void main(){float d=length(gl_PointCoord-vec2(.5));'+
+    'gl_FragColor=vec4(uCol,smoothstep(.5,.05,d)*uAlpha*vF);}'}));
+  mistPts.frustumCulled=false;scene.add(mistPts);}
+ lanternMat=new T.MeshStandardMaterial({color:0xffc36b,emissive:0xff9a2e,emissiveIntensity:1.4});
+ const lantern=new T.InstancedMesh(new T.BoxGeometry(.34,.44,.34),lanternMat,26);
+ const pole=new T.InstancedMesh(new T.CylinderGeometry(.05,.05,2.2,6),new T.MeshStandardMaterial({color:0x3a3a3a}),26);
+ for(let i=0;i<26;i++){const px=-4+i*5.6,pz=i%2?3.4:-3.4;dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);
+  dummy.position.set(px,1.1,pz);dummy.updateMatrix();pole.setMatrixAt(i,dummy.matrix);
+  dummy.position.y=2.35;dummy.updateMatrix();lantern.setMatrixAt(i,dummy.matrix);}
+ scene.add(pole,lantern);
+ crystalMat=new T.MeshStandardMaterial({color:0x63e6c8,roughness:.2,emissive:0x0d5c4a,transparent:true,opacity:.92});
+ const crystal=new T.InstancedMesh(new T.OctahedronGeometry(.55,0),crystalMat,18);
+ for(let i=0;i<18;i++){dummy.position.set(6+rnd()*118,.7,-(5+rnd()*4)); /* S3: crystals backdrop only */
+  dummy.rotation.set(0,rnd()*3,.15);const sc=.7+rnd();dummy.scale.set(sc,sc*1.7,sc);dummy.updateMatrix();crystal.setMatrixAt(i,dummy.matrix);crystalGlowPos.push([dummy.position.x,1.1,dummy.position.z]);}
+ scene.add(crystal);
+ {const fg=[]; /* hero foreground/midground density, ONE merged mesh, mist-teal (not 010 vermilion) */
+  for(let fx=-6;fx<=16;fx+=2.2)fg.push(part(new T.BoxGeometry(.14,.95,.14),0x5a4630,fx,.47,3.9));
+  fg.push(part(new T.BoxGeometry(23,.1,.08),0x6b543a,5,.82,3.9),part(new T.BoxGeometry(23,.09,.07),0x6b543a,5,.45,3.9));
+  for(const bx of[-1,9]){fg.push(part(new T.CylinderGeometry(.07,.09,4.8,7),0x4a3520,bx,2.4,-4.6),
+   part(new T.BoxGeometry(1.5,.09,.09),0x4a3520,bx+.7,4.55,-4.6),
+   part(new T.BoxGeometry(.62,1.9,.05),0x5f7d78,bx+1.05,3.55,-4.6),
+   part(new T.BoxGeometry(.62,.34,.06),0xe8e0cc,bx+1.05,4.28,-4.6));}
+  for(const[cx,cz]of[[-3.6,-4.9],[7.6,-5.1],[13.5,-4.7]]){
+   fg.push(part(new T.BoxGeometry(.95,.95,.95),0x8a6f4a,cx,.48,cz,0,.4,0),
+    part(new T.BoxGeometry(.7,.7,.7),0x9a7d54,cx+.25,1.3,cz,0,-.25,0),
+    part(new T.CylinderGeometry(.36,.42,.9,9),0x6e5638,cx+1.05,.45,cz+.2));}
+  fg.push(part(new T.CylinderGeometry(.08,.1,2.3,7),0x4a3520,3,1.15,3.55),
+   part(new T.BoxGeometry(1.35,.42,.07),0x7a6242,3.35,1.95,3.55,0,.35,0),
+   part(new T.BoxGeometry(1.1,.36,.07),0x5f7d78,2.75,1.5,3.55,0,-.3,0));
+  for(let sx=-4;sx<=14;sx+=2.6)fg.push(part(new T.CylinderGeometry(.34,.42,.12,7),0x5d6d72,sx,.05,5.0));
+  heroFg=new T.Mesh(mergeGeo(fg),new T.MeshStandardMaterial({vertexColors:true,roughness:.92}));
+  heroFg.castShadow=heroFg.receiveShadow=true;scene.add(heroFg);}
+ // seven zones
+ for(const [gx,name] of ZONES3){const wx=X(gx);const lab=label(name,"#ffd27a");lab.position.set(wx,7.6,-4);scene.add(lab);zoneLabels.push({lab,x:wx});
+  if(name.includes("廣場")){for(const [dx,dz,w,h] of [[-6,-8,6,4],[5,-9,7,5],[-2,-13,8,4.4],[9,-6,5,3.6]]){
+    const hs=house(w,5,h,0xd8c9a8,0x6b4a35);hs.position.set(wx+dx,0,dz);scene.add(hs);}}
+  else if(name==="守望台"){const tw=new T.Mesh(new T.CylinderGeometry(1.6,2.2,11,8),MATS.stone);
+    tw.position.set(wx,5.5,-7);tw.castShadow=true;scene.add(tw);(window.__fb027??=[]).push(tw);
+    const bell=new T.Mesh(new T.ConeGeometry(1,1.6,12),new T.MeshStandardMaterial({color:0xc9a24d,metalness:.7,roughness:.35}));
+    bell.position.set(wx,11.6,-7);scene.add(bell);window.__fb027.push(bell);
+    const roof=new T.Mesh(new T.ConeGeometry(2.8,2,8),new T.MeshStandardMaterial({color:0x44565e,flatShading:true}));
+    roof.position.set(wx,13.4,-7);scene.add(roof);window.__fb027.push(roof);
+    const tw2=new T.Mesh(new T.CylinderGeometry(2.5,2.5,.35,10),MATS.timber);
+    tw2.position.set(wx,10.2,-7);scene.add(tw2);window.__fb027.push(tw2);
+    for(let k=0;k<3;k++){const win=new T.Mesh(new T.BoxGeometry(.55,.9,.08),MATS.window);
+     win.position.set(wx,3.4+k*2.6,-5.15);scene.add(win);window.__fb027.push(win);}}
+  else if(name==="測溫所"){const hs=house(7,5.4,4.2,0xcfe0e4,0x3f6b7a);hs.position.set(wx,0,-8);scene.add(hs);
+    const tube=new T.Mesh(new T.CylinderGeometry(.16,.16,5,10),new T.MeshStandardMaterial({color:0xff7a3c,emissive:0x8a2e00}));
+    tube.position.set(wx+4.6,2.5,-4);scene.add(tube);}
+  else if(name==="溪谷巡查"){for(let i=-1;i<=1;i++){const mk=new T.Mesh(new T.CylinderGeometry(.12,.12,3,6),
+      new T.MeshStandardMaterial({color:0xffd27a,emissive:0x6b4a00}));mk.position.set(wx+i*4,1.5,-3.6);scene.add(mk);}}
+  else if(name==="公會聯絡所"){const hs=house(9,6,5.4,0xe2d4b8,0x7a3b2e);hs.position.set(wx,0,-8.5);scene.add(hs);}
+  else if(name==="龍眠迴廊"){for(let i=0;i<4;i++){const arch=new T.Mesh(new T.TorusGeometry(3.4,.42,8,18,Math.PI),
+      MATS.stone);
+      arch.position.set(wx-7+i*4.6,0,0);arch.castShadow=true;scene.add(arch);}
+    const bell=new T.Mesh(new T.ConeGeometry(.8,1.3,12),new T.MeshStandardMaterial({color:0xc9a24d,metalness:.7,roughness:.35}));
+    bell.position.set(X(1080),2.2,-3);scene.add(bell);(window.__fbBell027??=[]).push(bell);
+    const valve=new T.Mesh(new T.TorusGeometry(.55,.13,8,20),new T.MeshStandardMaterial({color:0xb84a2e,metalness:.5,roughness:.4}));
+    valve.position.set(X(1160),1.6,-3);scene.add(valve);}
+  else{ // Boss arena: stone gate + pillars, guardian 磐瞳 (not the dragon)
+    for(let i=0;i<8;i++){const a=i/8*Math.PI*2+.39;const pil=new T.Mesh(new T.BoxGeometry(1,6.5,1),
+      MATS.stone);pil.position.set(wx+Math.cos(a)*11,3.25,Math.sin(a)*11);
+      pil.castShadow=true;scene.add(pil);}
+    const gate=new T.Mesh(new T.BoxGeometry(10,9,1.2),MATS.stone);
+    gate.position.set(wx+15,4.5,0);gate.castShadow=true;scene.add(gate);}}
+ // NPCs / player / AI
+ for(const [gx,name,color,opt] of NPC3){const f=figure(color,1.8,opt);f.position.set(X(gx),0,-1.8);scene.add(f);
+  const lab=label(name);lab.scale.set(3.6,.9,1);lab.position.set(X(gx),3.1,-1.8);scene.add(lab);npcMeshes.push(f);npcLabels.push(lab);}
+ player=figure(0xf0ead8,1.9,{hair:0x1c1410,scarf:0xc0392b,cape:0x6b4a35,role:'player',tool:'sword',toolColor:0xffffff});scene.add(player);npcLabels.push(null);
+ const pl=label("玩家","#ffffff");pl.scale.set(3,.75,1);pl.position.y=3.2;player.add(pl);
+ ais=[[0x2e6b8a,0x4cc3ff,'sword'],[0x2e7a5a,0x2ee6a6,'staff'],[0x5a4a8a,0xc792ff,'sword']].map(([c,sc,tool])=>{
+  const f=figure(c,1.8,{scarf:sc,role:'ai',tool,toolColor:0xe8f2f2});scene.add(f);npcLabels.push(null);return f;});
+ buildRig();
+ // Boss 磐瞳: rock guardian with single eye; dragon never modelled (red line)
+ boss=new T.Group();
+ const bossGeo=new T.DodecahedronGeometry(2.7,1);{const pa=bossGeo.attributes.position;let bsd=31;
+  const BR=()=>{bsd=(bsd*16807)%2147483647;return bsd/2147483647;};
+  for(let i=0;i<pa.count;i++){const k=.88+BR()*.3;pa.setXYZ(i,pa.getX(i)*k,pa.getY(i)*k*1.08,pa.getZ(i)*k);}
+  bossGeo.computeVertexNormals();}
+ const bbody=new T.Mesh(bossGeo,MATS.rock);
+ bbody.position.y=3.1;bbody.castShadow=bbody.receiveShadow=true;boss.add(bbody);
+ const brow=new T.Mesh(new T.BoxGeometry(1.5,.5,2),MATS.rock);
+ brow.position.set(-2.25,4.55,0);brow.rotation.z=.18;brow.castShadow=true;boss.add(brow);
+ bossEye=new T.Mesh(new T.SphereGeometry(.52,20,16),new T.MeshStandardMaterial({color:0xff4747,emissive:0xa31212,emissiveIntensity:1.2}));
+ bossEye.position.set(-2.45,3.9,0);boss.add(bossEye);
+ const pupil=new T.Mesh(new T.SphereGeometry(.2,12,9),new T.MeshBasicMaterial({color:0x1a0505}));
+ pupil.position.set(-2.9,3.9,0);boss.add(pupil);
+ for(const sgn of[-1,1]){const upper=new T.Mesh(new T.CylinderGeometry(.55,.8,3.4,8),MATS.rock);
+   upper.position.set(.2,3.4,sgn*3);upper.rotation.x=sgn*.65;upper.castShadow=true;boss.add(upper);
+   const fist=new T.Mesh(new T.DodecahedronGeometry(1,0),MATS.rock);
+   fist.position.set(-.4,.85,sgn*4.3);fist.castShadow=true;boss.add(fist);
+   const leg=new T.Mesh(new T.CylinderGeometry(.7,1,2.2,8),MATS.rock);
+   leg.position.set(.4,1,sgn*1.5);leg.castShadow=true;boss.add(leg);
+   const moss=new T.Mesh(new T.SphereGeometry(1.1,9,6),
+    new T.MeshStandardMaterial({color:0x4a6b42,roughness:1,flatShading:true}));
+   moss.scale.set(1,.32,1);moss.position.set(.7,5.35,sgn*1.2);boss.add(moss);}
+ for(let k=0;k<4;k++){const crack=new T.Mesh(new T.BoxGeometry(.06,.9,.12),
+   new T.MeshBasicMaterial({color:0xff8a3c}));
+  crack.position.set(-2.35,2.5-k*.12,-1+k*.65);crack.rotation.z=.5-k*.3;boss.add(crack);}
+ boss.position.set(X(1400),0,0);scene.add(boss);
+ focusRing=new T.Mesh(new T.TorusGeometry(3.4,.09,8,40),new T.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:0}));
+ focusRing.rotation.x=Math.PI/2;focusRing.position.copy(boss.position);focusRing.position.y=.15;scene.add(focusRing);
+ // Boss shatter: one InstancedMesh (1 draw call), deterministic shards, no per-frame allocation
+ bossShards=new T.InstancedMesh(new T.TetrahedronGeometry(.3),new T.MeshStandardMaterial({color:0x8a7a68,emissive:0xa63d08,emissiveIntensity:.85,roughness:.9,flatShading:true,transparent:true,opacity:0}),90);
+ bossShards.visible=false;bossShards.frustumCulled=false;scene.add(bossShards);scene.traverse(o=>{if(o.isInstancedMesh)o.computeBoundingSphere()});
+ {let sd=97;const R=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
+  for(let i=0;i<90;i++){const a=R()*Math.PI*2,e=(R()-.25)*Math.PI,sp=2.2+R()*5.5;
+   shardData.push({x:(R()-.5)*3.6,y:1+R()*4.6,z:(R()-.5)*4.6,vx:Math.cos(a)*Math.cos(e)*sp,vy:Math.sin(e)*sp+2.4,vz:Math.sin(a)*Math.cos(e)*sp,r:R()*6.28,rs:(R()-.5)*9,s:.55+R()*1.15});}}
+ // giant shadow only: dark translucent silhouette plane, no dragon body/full reveal
+ shadowMesh=new T.Mesh(new T.PlaneGeometry(46,15),new T.MeshBasicMaterial({color:0x06090c,transparent:true,opacity:0,depthWrite:false}));
+ shadowMesh.position.set(X(1400)+8,13,-16);scene.add(shadowMesh);buildGlow();
+ // shared glb assets (item-reviewed): crystal + quest board, relative refs, graceful fallback
+ try{
+  const [{GLTFLoader},{MeshoptDecoder}]=await Promise.all([
+   import('../floor-010/vendor/loaders/GLTFLoader.js'),
+   import('../floor-010/vendor/libs/meshopt_decoder.module.js')]);
+  const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
+  const load=async(url,pos,scale,rotY=0,onload=null)=>{const g=await loader.loadAsync(url);const o=g.scene;
+   /* S3 triangle cut: glb ~95k tris each; castShadow re-rendered them in shadow pass (207k plaza).
+      Receive-only + distance culling below (010 culling precedent); look unchanged at plaza distance. */
+   o.traverse(m=>{if(m.isMesh){m.castShadow=false;m.receiveShadow=true;}});
+   o.position.copy(pos);o.scale.setScalar(scale);o.rotation.y=rotY;scene.add(o);glbAssets.push(o);assetsLoaded++;
+   /* mid-distance LOD proxy for shared ~95k glb: near<18m real model,
+      18-46m procedural low-poly proxy (crystal ~20 tris / board ~36 tris),
+      beyond culled. Reduces pop-in without copying/re-uploading shared files. */
+   const kind=url.includes('prop_polyhedron_crystal')?'crystal':url.includes('prop_guild_quest_board')?'board':null;
+   if(kind){const px=new T.Group();px.position.copy(pos);px.rotation.y=rotY;
+    if(kind==='crystal'){const m=new T.Mesh(new T.OctahedronGeometry(1.5,0),
+      new T.MeshStandardMaterial({color:0x63e6c8,roughness:.25,emissive:0x0d5c4a,flatShading:true}));
+     m.position.y=1.7;m.scale.set(1,1.9,1);px.add(m);}
+    else{const wood=new T.MeshStandardMaterial({color:0x6b4a2e,roughness:.9});
+     const panel=new T.Mesh(new T.BoxGeometry(3.4,2.2,.18),wood);panel.position.y=2.1;px.add(panel);
+     for(const sx of[-1.4,1.4]){const post=new T.Mesh(new T.BoxGeometry(.22,2.6,.22),wood);
+      post.position.set(sx,1.3,0);px.add(post);}}
+    px.visible=false;scene.add(px);o.userData.lodProxy=px;lodProxies.push(px);}
+   if(onload)onload(o);};
+  await Promise.allSettled([
+   load('../../shared/models/props/prop_polyhedron_crystal.glb',new T.Vector3(X(520)+5,0,-3.8),1.6),
+   load('../../shared/models/props/prop_guild_quest_board.glb',new T.Vector3(X(120)-4,0,-3.6),1.4),
+   /* real models item-reviewed 2026-12-17: Vinish CC BY 4.0 (credits in info panel + models/vinish-CREDITS.txt) */
+   load('models/vinish-arched-garden-bridge.glb',new T.Vector3(X(120)+11,0,6.5),1.7,Math.PI/2,o=>{
+    /* 027 palette guard: source Vermilion rails would import floor-010's vermilion/bamboo identity.
+       Runtime-only adaptation to weathered mist-teal painted wood; geometry/textures unchanged. */
+    o.traverse(m=>{if(!m.isMesh)return;const mats=Array.isArray(m.material)?m.material:[m.material];
+     const recolor=mat=>{if(!mat||mat.name!=='Vermilion')return mat;const c=mat.clone();
+      c.name='MistTealPaintedWood';c.color.setHex(0x5f7d78);c.roughness=.72;
+      if('clearcoat' in c)c.clearcoat=0;if('clearcoatRoughness' in c)c.clearcoatRoughness=.65;
+      c.needsUpdate=true;return c;};
+     m.material=Array.isArray(m.material)?mats.map(recolor):recolor(m.material);});}),
+   load('models/vinish-watchtower.glb',new T.Vector3(X(320),0,-8),1.35,0,
+    ()=>{(window.__fb027||[]).forEach(m=>m.visible=false);}),
+   load('models/vinish-temple-bell-pavilion.glb',new T.Vector3(X(1080),0,-6.4),1.15,0,
+    ()=>{(window.__fbBell027||[]).forEach(m=>m.visible=false);}),
+   load('../floor-010/models/vinish-stone-lantern.glb',new T.Vector3(-2,0,-3.6),1.1,0,o=>{
+    for(let i=1;i<8;i++){const c=o.clone();c.position.set(-2+i*16,0,i%2?3.6:-3.6);
+     scene.add(c);glbAssets.push(c);}})]);
+ }catch(e){/* procedural crystal/board fallback remains */}
+ document.body.dataset.view3d='loaded';document.body.dataset.assets3d=assetsLoaded+'/'+assetsWanted;
+ buildPost();
+ {const btn=document.createElement('button');btn.id='snd027';btn.textContent='🔊 音景';
+  btn.style.cssText='position:fixed;right:10px;bottom:10px;z-index:30;min-height:44px;padding:8px 12px;border-radius:10px;background:rgba(10,22,28,.78);color:#e6eef2;border:1px solid #5f7d78';
+  btn.addEventListener('click',()=>{startAudio();
+   const m=window.__AUDIO027__.setMuted(!AUDIO027.muted);
+   btn.textContent=m?'🔇 音景':'🔊 音景';});
+  document.body.appendChild(btn);}
+ resize();requestAnimationFrame(loop);
+}
+const PHASE3={inhale:{fog:0xaacde6,d:.0055,sky:0x54748c,top:0x5f96c4,bot:0xdcebe8,stream:0x2e7fa8,em:0x0a2e3d},
+ hold:{fog:0xcfe0e8,d:.009,sky:0x6b8898,top:0x7498b4,bot:0xe2e8e0,stream:0x3590b0,em:0x0d3648},
+ exhale:{fog:0xf0cda5,d:.015,sky:0x8a7156,top:0x9a7a5e,bot:0xf2ddba,stream:0xa86a3e,em:0x4a2408},
+ stir:{fog:0xbec8cd,d:.011,sky:0x5f737c,top:0x68808e,bot:0xd4dcd6,stream:0x3d8aa8,em:0x123a48}};
+const QT={tier:(matchMedia('(pointer:coarse)').matches||innerWidth<760)?'medium':'high',pr:(matchMedia('(pointer:coarse)').matches||innerWidth<760)?1.25:1.5,cool:0};
+function applyQT(t){QT.tier=t;QT.pr=t==='high'?1.5:t==='medium'?1.25:1;QT.cool=5;
+ if(renderer){renderer.setPixelRatio(Math.min(devicePixelRatio||1,QT.pr));resize();
+  const sh=t==='high'?2048:t==='medium'?1536:1024,sun=window.__sun027;
+  if(sun&&sun.shadow.mapSize.x!==sh){sun.shadow.mapSize.set(sh,sh);
+   if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}}
+ if(grassMesh)grassMesh.count=t==='high'?80000:t==='medium'?48000:16000;
+ document.body.dataset.quality027=t;}
+let frames=0,ft0=performance.now(),fps=0,last3=performance.now();const camT3=null;
+function loop(now){requestAnimationFrame(loop);if(!S)return;
+ const show3d=S.view==='3d';
+ c3.style.display=show3d?'block':'none';c2.style.visibility=show3d?'hidden':'visible';
+ if(!show3d)return;
+ const cycle=S.cycleEff||S.cycle,q=cycle/4,idx=Math.floor(((S.t%cycle)+cycle)%cycle/q);
+ const pid=['inhale','hold','exhale','stir'][idx],ph=PHASE3[pid];
+ scene.fog.color.setHex(ph.fog);scene.fog.density=ph.d;scene.background.setHex(ph.sky);
+ if(skyMat){skyMat.uniforms.top.value.setHex(ph.top);skyMat.uniforms.bot.value.setHex(ph.bot);}
+ if(waterMat){waterMat.uniforms.uT.value=now/1000;waterMat.uniforms.uCol.value.setHex(ph.stream);
+  waterMat.uniforms.uGlow.value.setHex(ph.em);}
+ const quiet=document.body.dataset.quiet027==='1';
+ if(cloudGrp&&!quiet)cloudGrp.position.x=Math.sin(now/26000)*6;
+ if(grassUniforms)grassUniforms.uT.value=quiet?0:now/1000;
+ if(mistUniforms){mistUniforms.uT.value=quiet?0:now/1000;mistUniforms.uCol.value.setHex(ph.fog);
+  mistUniforms.uAlpha.value=pid==='exhale'?.24:pid==='hold'?.1:.16;}
+ {const expoT=pid==='exhale'?1.02:pid==='inhale'?1.1:pid==='stir'?1.07:1.06;
+  expoCur+=(expoT-expoCur)*.02; /* tau~0.8s at 60fps */
+  if(postMat)postMat.uniforms.uExposure.value=expoCur;
+  document.body.dataset.autoExposure027=expoCur.toFixed(3);}
+ lanternMat.emissiveIntensity=pid==='exhale'?1.9:1.25;
+ const px=X(S.x),bob=quiet?0:(S.keys.left||S.keys.right)?Math.abs(Math.sin(now/130))*.14:0;
+ const rollPr=S.roll>0?1-S.roll/.38:0;
+ player.position.set(px,bob+(S.roll>0?Math.sin(rollPr*Math.PI)*.32:0),0);
+ player.rotation.set(0,(S.lockOn&&S.roll<=0)?Math.PI/2:(S.keys.left?-Math.PI/2:Math.PI/2),S.roll>0?-S.rollDir*Math.sin(rollPr*Math.PI)*.85:(S.parry>0?-.28:0));
+ player.scale.y=S.roll>0?.78:1;
+ ais.forEach((f,i)=>{f.position.set(px-2.2-i*1.5,Math.abs(Math.sin(now/150+i))*.1,1.6-i*1.5);f.rotation.y=Math.PI/2;});
+ npcMeshes.forEach((f,i)=>{f.position.y=Math.sin(now/700+i*1.7)*.05;});
+ updateRig(now,px,!!(S.keys.left||S.keys.right));
+ zoneLabels.forEach(z=>{z.lab.visible=Math.abs(px-z.x)<=48;});
+ if(heroFg)heroFg.visible=px<32;
+ if(glowPts){glowPts.material.uniforms.uScale.value=renderer.domElement.height*1.12;
+  const la=pid==='exhale'?.85:.52;
+  for(let i=0;i<26;i++)glowAlpha.setX(i,la);
+  for(let i=26;i<26+crystalGlowPos.length;i++)glowAlpha.setX(i,.42+.18*Math.sin(now/620+i));
+  glowAlpha.setX(26+crystalGlowPos.length,boss.visible?(S.tele>0?1:.55):0);
+  glowAlpha.needsUpdate=true;}
+ boss.visible=(S.bossOn||S.x>1180)&&S.shatter<=0;
+ boss.position.y=S.bossOn?Math.sin(now/480)*.18:0;
+ bossEye.material.emissiveIntensity=S.parry>0?4.2:(S.tele>0?3.4:1.2);
+ const bs=S.bossHp>46667*.7?1:S.bossHp>46667*.4?1.08:1.16;boss.scale.setScalar(bs);
+ if(bossShards){const active=S.shatter>0;bossShards.visible=active;
+  if(active){const pr=1-S.shatter/1.2,d=loop._shardDummy||(loop._shardDummy=new T.Object3D());
+   bossShards.material.opacity=1-pr;
+   shardData.forEach((q,i)=>{d.position.set(boss.position.x+q.x+q.vx*pr,q.y+q.vy*pr-4.9*pr*pr,q.z+q.vz*pr);
+    d.rotation.set(q.r+q.rs*pr,q.r*1.7+q.rs*pr,q.r*.6);const sc=q.s*(1-pr*.75);d.scale.setScalar(sc);d.updateMatrix();
+    bossShards.setMatrixAt(i,d.matrix);});bossShards.instanceMatrix.needsUpdate=true;}}
+ focusRing.material.opacity=S.focus>0?.9:(S.lockOn?.55+.25*Math.sin(now/180):0);focusRing.scale.setScalar(S.lockOn?1.25:1);focusRing.rotation.z=now/400;
+ shadowMesh.material.opacity=S.shadow>0?.42:0;
+ if(S.shadow>0)shadowMesh.position.x=X(1400)+8+Math.sin(now/900)*4;
+ glbAssets.forEach(o=>{const d=Math.abs(px-o.position.x);o.visible=d<18;if(o.userData.lodProxy)o.userData.lodProxy.visible=d>=18&&d<46;}); /* near real glb / mid LOD proxy / far culled; two ~95k never co-render */
+ const sun=window.__sun027;sun.position.set(px-30,42,26);sun.target.position.set(px,0,0);
+ const camT=loop._camT||(loop._camT=new T.Vector3());camT.set(px-(S.lockOn?9.6:7.4),S.lockOn?4.8:3.5,S.lockOn?13.2:10.4); /* lock-on pulls back/up so boss+pillars stay framed, not into pillar */ /* hero: lower three-quarter, foreground fence/stream, mid people/board, bg houses/valley */
+ if(!loop._camInit||Math.abs(camera.position.x-camT.x)>26){camera.position.copy(camT);loop._camInit=1;}
+ else camera.position.lerp(camT,1-Math.exp(-7*Math.min(.05,Math.max(0,(now-last3)/1000))));last3=now;
+ camera.lookAt(camera.position.x+(S.lockOn?13.2:11.5),S.lockOn?2.6:2.1,-2.6);
+ updateAudio(pid);renderFrame();
+ frames++;QT.cool=Math.max(0,QT.cool-1/60);if(now-ft0>=1000){fps=frames;frames=0;ft0=now;
+  if(!QT.manual&&QT.cool<=0&&fps>0&&fps<24&&QT.tier!=='low')applyQT(QT.tier==='high'?'medium':'low');}
+ document.body.dataset.fog3d=pid;document.body.dataset.fsm=window.__FSM027__.current(S);
+}
+function resize(){if(!renderer||!camera)return;renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ if(postRT){const sz=new T.Vector2();renderer.getDrawingBufferSize(sz);
+  postRT.setSize(sz.x,sz.y);postMat.uniforms.uRes.value.set(sz.x,sz.y);}}
+addEventListener('resize',resize);
+function dispose027(){if(!scene)return;scene.traverse(o=>{o.geometry?.dispose?.();
+  const ms=Array.isArray(o.material)?o.material:o.material?[o.material]:[];
+  ms.forEach(m=>{for(const k in m)if(m[k]?.isTexture)m[k].dispose();m.dispose?.()})});
+ renderer?.dispose?.();document.body.dataset.disposed027='1'}
+addEventListener('pagehide',dispose027);
+window.__RIG027__={stats:()=>({...rigStats,bloom:bloomOn?'fullscreen-dual-radius-brightpass-composite+halo':'halo-only',grass:grassMesh?{count:grassMesh.count,drawCalls:1}:null,mist:mistPts?{count:1600,drawCalls:1}:null,autoExposure:+expoCur.toFixed(3),lod:{proxies:lodProxies.length,visible:lodProxies.filter(p=>p.visible).length,near:18,mid:46},gtao:{...gtaoStats},fov:camera?camera.fov:null})};
+window.__M4__={get renderer(){return renderer;},get scene(){return scene;},dispose:dispose027,quality:()=>QT.tier,setGTAO:v=>{gtaoOn=!!v;gtaoForced=!!v;return gtaoOn;},setBloom:v=>{bloomOn=!!v;return bloomOn;},bloom:()=>bloomOn,
+ applySettings:prefs=>{QT.manual=prefs.quality!=='auto';
+  const t=prefs.quality==='detail'?'high':prefs.quality==='smooth'?'low':((matchMedia('(pointer:coarse)').matches||innerWidth<760)?'medium':'high');
+  applyQT(t);document.body.dataset.settings027=JSON.stringify({quality:prefs.quality,tier:t,quiet:!!prefs.quiet});return t;},gtao:()=>({...gtaoStats}),
+ perf(){return{fps,drawCalls:gtaoStats.totalCalls||(renderer?renderer.info.render.calls:0),sceneCalls:gtaoStats.sceneCalls,triangles:gtaoStats.triangles||(renderer?renderer.info.render.triangles:0),gtao:gtaoStats.enabled,
+  assets:assetsLoaded+'/'+assetsWanted,hitstop:S?S.hitstop:0,hitstopCount:S?S.hitstopCount:0,shatter:S?S.shatter:0,shatterCount:S?S.shatterCount:0,fsm:S?window.__FSM027__.current(S):null,view:S?S.view:null};}};
+init();
+</script>
+
+<script type="module">
+/* 公共素材最新接入：aincrad-hud（觸控）+ link-start-login；失敗保留原觸控鈕/遊戲 */
+const q027=new URLSearchParams(location.search);
+if(!q027.get('shot'))import('../../shared/link-start-login.js').then(m=>{m.linkStartLogin?.({floorNumber:27,floorName:'龍眠溪谷與隆貝爾',allowCustomId:true});document.body.dataset.linkStart027='loaded'}).catch(()=>{document.body.dataset.linkStart027='unavailable'});
+if(matchMedia('(pointer:coarse)').matches||innerWidth<=760||q027.get('hud')==='1'){
+ try{
+  const [{createTouchHud},{createActionBridge}]=await Promise.all([import('../../shared/aincrad-hud/hud.js'),import('../../shared/aincrad-hud/action-bridge.js')]);
+  const M=window.__M2__,S=M.S;
+  const dispatch=e=>{
+   if(e.id==='move.left'||e.id==='move.right'){S.keys[e.id.slice(5)]=e.phase==='start'?1:0;return 'accepted'}
+   if(e.id==='world.interact'&&e.phase==='fire'){M.interact();return 'accepted'}
+   if(e.id==='combat.attack'&&e.phase==='fire'){M.queueAttack();return 'accepted'}
+   if(e.id==='combat.skill'&&e.phase==='fire'){return M.queueParry()?'accepted':'rejected'}
+   if(e.id==='combat.burst'&&e.phase==='fire'){M.toggleLock();return S.lockOn?'accepted':'rejected'}
+   if(e.id==='move.sprint'&&e.phase==='tap'){M.queueDodge();return 'accepted'}
+   if(e.id==='ui.wheel')return 'accepted';
+   if(e.id==='combat.parry'&&e.phase==='fire'){return M.queueParry()?'accepted':'rejected'}
+   if(e.id==='ui.back'&&e.phase==='fire'){if(S.dlgOpen&&!S.choiceOpen){M.closeDlg();return 'accepted'}return 'rejected'}
+   return 'unsupported'};
+  const bridge=createActionBridge({dispatch,reset(){S.keys={}}},{scheme:'b',holdMs:180,deadzone:.18});
+  const hud=createTouchHud({bridge,trapBack:true});
+  hud.registerInteract({id:'talk',label:['對話','Talk'],icon:'up'});
+  hud.setSkills([{id:'parry',label:['彈反','Parry']},{id:'lock',label:['鎖敵','Lock']}]);
+  hud.setWheel([{dir:'up',id:'combat.parry',label:['彈反','Parry']}]);
+  hud.setParty([{slot:1,id:'ai1',label:['隊友1','AI 1'],active:true},{slot:2,id:'ai2',label:['隊友2','AI 2']},{slot:3,id:'ai3',label:['隊友3','AI 3']}]);
+  document.querySelectorAll('.touch').forEach(el=>el.style.display='none');
+  window.__HUD027__={dispatch,hud,bridge};
+  document.body.dataset.sharedHud027='loaded';
+ }catch(err){document.body.dataset.sharedHud027='unavailable'}
+}else document.body.dataset.sharedHud027='desktop-skip';
+</script>
+
+<script>
+/* SoundForge pack prototype (copy only, frozen build untouched).
+   Offline pre-generated ogg/opus via relative audio/ refs; no engine in page,
+   no network/CDN/login. A/B: ?sf=0 or __SF_PACK__.setEnabled(false).
+   Mute/volume follow existing game settings. */
+(function(){'use strict';
+var FLOOR='027',NAMES=["swing", "hit", "parry", "lock", "bell", "boss", "ui", "dodge", "amb_stream"];
+var enabled=new URLSearchParams(location.search).get('sf')!=='0';
+var ctx=null,master=null,buffers={},loading=null,amb=null;
+var stats={floor:FLOOR,enabled:enabled,loaded:0,plays:0,byScene:{},mutedSkips:0,disabledSkips:0,dedupSkips:0,errors:[],last:null};var lastAt={};
+function muted(){try{
+ if(FLOOR==='027'&&window.__AUDIO027__)return !!window.__AUDIO027__.stats().muted;
+ if(FLOOR==='010')return document.documentElement.dataset.sfx==='muted';
+}catch(e){}return false;}
+function scale(){try{
+ if(FLOOR==='027'&&window.__AUDIO027__){var v=window.__AUDIO027__.stats().effectsVol;if(typeof v==='number')return Math.max(0,Math.min(1,v));}
+}catch(e){}return 1;}
+function ensure(){if(ctx){if(ctx.state==='suspended')ctx.resume();return true;}
+ try{ctx=new(window.AudioContext||window.webkitAudioContext)();
+  var comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=8;
+  master=ctx.createGain();master.gain.value=.5;master.connect(comp);comp.connect(ctx.destination);
+  loading=Promise.all(NAMES.map(function(n){return fetch('audio/'+n+'.ogg')
+    .then(function(r){if(!r.ok)throw new Error(n+' '+r.status);return r.arrayBuffer();})
+    .then(function(b){return ctx.decodeAudioData(b);})
+    .then(function(buf){buffers[n]=buf;stats.loaded++;})
+    .catch(function(e){stats.errors.push(n+':'+e.message);});}));
+  return true;}catch(e){stats.errors.push(String(e));return false;}}
+function play(name,loop){var now=performance.now();if(!loop&&lastAt[name]&&now-lastAt[name]<90){stats.dedupSkips++;return false;}lastAt[name]=now;
+ if(!enabled){stats.disabledSkips++;return false;}
+ if(muted()){stats.mutedSkips++;return false;}
+ if(!ensure())return false;
+ var go=function(){var buf=buffers[name];if(!buf)return false;
+   var s=ctx.createBufferSource();s.buffer=buf;s.loop=!!loop;
+   var g=ctx.createGain();g.gain.value=scale()*(loop?.35:1);
+   s.connect(g);g.connect(master);s.start();
+   if(loop)amb=s;
+   stats.plays++;stats.byScene[name]=(stats.byScene[name]||0)+1;stats.last=name;
+   document.documentElement.dataset.sfPack=name;return true;};
+ if(buffers[name])return go();
+ if(loading)loading.then(go);return true;}
+function wrap(obj,fn,scene){try{if(obj&&typeof obj[fn]==='function'&&!obj[fn].__sf){
+  var orig=obj[fn];var w=function(){var r=orig.apply(this,arguments);
+    try{if(typeof scene==='function')scene(r,arguments);else play(scene);}catch(e){}
+    return r;};w.__sf=1;obj[fn]=w;return true;}}catch(e){}return false;}
+var hooked=[];
+if(FLOOR==='010'){
+ if(wrap(window,'swordSkill',function(r,a){play(a[0]?'burst':'swing');}))hooked.push('swordSkill');
+ if(wrap(window,'hurt',function(){play('parry');}))hooked.push('hurt');
+}else{
+ if(wrap(window,'attack','swing'))hooked.push('attack');
+ if(wrap(window,'queueParry',function(r){if(r)play('parry');}))hooked.push('queueParry');
+ if(wrap(window,'toggleLock',function(r){if(r)play('lock');}))hooked.push('toggleLock');
+ if(wrap(window,'startRoll','dodge'))hooked.push('startRoll');
+ if(wrap(window,'interact','ui'))hooked.push('interact');
+}
+var KEY=(FLOOR==='027')?{KeyE:'swing',KeyQ:'parry',Tab:'lock',KeyF:'ui',ShiftLeft:'dodge',Space:'dodge'}
+ :{KeyE:'swing',KeyQ:'burst',KeyG:'parry',Tab:'ui',KeyF:'ui',ShiftLeft:'dodge',Space:'dodge'};
+addEventListener('keydown',function(e){if(!e.repeat&&KEY[e.code])play(KEY[e.code]);},true);
+addEventListener('pointerdown',function(){ensure();},{once:true});
+window.__SF_PACK__={play:play,hooked:hooked,
+ setEnabled:function(v){enabled=!!v;stats.enabled=enabled;if(!enabled&&amb){try{amb.stop();}catch(e){}amb=null;}return enabled;},
+ startAmbient:function(){return play(FLOOR==='010'?'amb_bamboo':'amb_stream',true);},
+ stats:function(){return JSON.parse(JSON.stringify(Object.assign({},stats,
+   {enabled:enabled,muted:muted(),scale:scale(),ctxState:ctx?ctx.state:'none',
+    masterGain:master?master.gain.value:null,hooked:hooked})));}};
+document.documentElement.dataset.sfPack='ready:'+FLOOR;
+})();
+</script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
+</body></html>

@@ -32,7 +32,14 @@ human_curator: "@roblox01011"
 ```yaml
 persona:
   speech_style: "冷靜、愛報風向與誤差範圍；糾正玩家把估計當保證"
-  knowledge_scope: ["峽谷路線與揚塵時段", "迷宮入口前哨情報", "怪物輪替與風向標"]
+  knowledge_scope:
+    knows:
+      - "峽谷路線與揚塵時段"
+      - "迷宮入口前哨情報"
+      - "怪物輪替與風向標"
+    does_not_know:
+      - "守層 Boss 內部機制與 LA 獎勵"
+      - "原作角色行蹤"
   values: ["不賣假裝精確的情報", "誤差要寫在圖上", "錯情報的代價由賣家承擔"]
   daily_routine:
     morning: "廣場情報攤更新風向與路線"

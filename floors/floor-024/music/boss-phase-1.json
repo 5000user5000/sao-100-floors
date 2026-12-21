@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "boss-phase-1",
+  "title": "撞鐘背甲・閘門仍閉",
+  "scene": "撞鐘背甲 Boss 第一階段",
+  "description": "108 BPM 的 7/8 鐘板律動以四加三拍分句，讓玩家能辨讀背甲與水閘預警。",
+  "original": true,
+  "bpm": 108,
+  "timeSignature": [7, 8],
+  "key": { "tonic": "C#", "scale": "Phrygian dominant" },
+  "bars": 16,
+  "loop": { "startBeat": 0, "endBeat": 56 },
+  "mix": { "lowpassHz": 5800, "echo": { "delayMs": 210, "feedback": 0.18, "mix": 0.11, "stereo": 0.16 }, "targetLoudnessDb": -18 },
+  "instruments": {
+    "bell": {
+      "waveform": "sine",
+      "range": [60, 92],
+      "gain": 0.16,
+      "envelope": { "attack": 0.002, "decay": 0.38, "sustain": 0.12, "release": 0.75 },
+      "filterHz": 7200
+    },
+    "shell": {
+      "waveform": "triangle",
+      "range": [30, 60],
+      "gain": 0.17,
+      "envelope": { "attack": 0.008, "decay": 0.16, "sustain": 0.36, "release": 0.34 },
+      "filterHz": 1700
+    },
+    "gate": {
+      "waveform": "noise",
+      "range": [30, 72],
+      "gain": 0.09,
+      "envelope": { "attack": 0.012, "decay": 0.09, "sustain": 0.08, "release": 0.16 },
+      "filterHz": 3100
+    }
+  },
+  "patterns": {
+    "bellA": [[0, 73, 0.75, 0.7], [1, 80, 0.5, 0.6], [2, 74, 0.5, 0.54], [2.75, 81, 0.5, 0.66]],
+    "bellB": [[0.5, 85, 0.5, 0.66], [1.5, 80, 0.75, 0.6], [2.5, 77, 0.5, 0.56], [3, 73, 0.5, 0.5]],
+    "bellC": [[0, 80, 0.5, 0.62], [0.75, 77, 0.5, 0.56], [1.5, 74, 0.75, 0.6], [2.75, 73, 0.5, 0.52]],
+    "bellD": [[0, 73, 0.75, 0.64], [1, 77, 0.5, 0.56], [2, 80, 0.75, 0.7], [3, 85, 0.5, 0.58]],
+    "shellA": [[0, 37, 0.75, 0.72], [1.5, 37, 0.5, 0.56], [2.5, 44, 0.75, 0.64]],
+    "shellB": [[0, 37, 0.5, 0.7], [1, 40, 0.5, 0.56], [2, 44, 0.75, 0.66], [3, 41, 0.5, 0.52]],
+    "shellC": [[0, 43, 0.75, 0.68], [1.5, 41, 0.5, 0.54], [2.5, 38, 0.75, 0.62]],
+    "gateA": [[0, 40, 0.12, 0.58], [2, 52, 0.1, 0.64], [3, 48, 0.1, 0.46]],
+    "gateB": [[0.5, 42, 0.1, 0.5], [2, 54, 0.1, 0.62], [2.5, 48, 0.1, 0.44]]
+  },
+  "voices": [
+    {
+      "instrument": "bell",
+      "sequence": ["bellA", "bellB", "bellC", "bellA", "bellD", "bellB", "bellC", "bellA", "bellB", "bellD", "bellA", "bellC", "bellD", "bellB", "bellC", "bellA"]
+    },
+    {
+      "instrument": "shell",
+      "sequence": ["shellA", "shellA", "shellB", "shellC", "shellA", "shellB", "shellC", "shellA", "shellB", "shellA", "shellC", "shellB", "shellC", "shellA", "shellB", "shellA"]
+    },
+    {
+      "instrument": "gate",
+      "sequence": ["gateA", "gateB", "gateA", "gateB", "gateA", "gateA", "gateB", "gateA", "gateB", "gateA", "gateB", "gateA", "gateA", "gateB", "gateA", "gateB"]
+    }
+  ]
+}

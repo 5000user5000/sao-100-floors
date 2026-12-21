@@ -1,0 +1,9 @@
+{
+  "name": "第 32 層 · 虹瀑群峰與藏風谷",
+  "short_name": "虹瀑群峰",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#112830",
+  "background_color": "#112830"
+}

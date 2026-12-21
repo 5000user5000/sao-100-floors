@@ -75,7 +75,7 @@ export function buildAir({ T, scene, cam, renderer, twilight }) {
   // Flocks: centre, radii, height, angular speed, bird count, size and how often they glide.
   const flocks = [
     { c: [13, 37], r: [33, 9], h: 7.5, w: 0.096, n: 9, size: 1, glide: 0.35 },
-    { c: [-60, 9], r: [9, 6], h: 9.5, w: -0.16, n: 6, size: 0.95, glide: 0.4 },
+    { c: [-35, 31], r: [9, 6], h: 9.5, w: -0.16, n: 6, size: 0.95, glide: 0.4 },
     { c: [-12, 2], r: [34, 24], h: 25, w: 0.045, n: 5, size: 1.15, glide: 0.85 },
     { c: [-20, 70], r: [30, 8], h: 21, w: 0.07, n: 10, size: 0.9, glide: 0.3 },
   ]
@@ -139,10 +139,10 @@ export function buildAir({ T, scene, cam, renderer, twilight }) {
   const swiftHomes = [
     [0, -2, 6],
     [-20, -1, 7.5],
-    [-48, 1, 6],
+    [-45, 3, 12],
     [10, 0, 9],
     [40, 4, 7],
-    [-64, 4, 5.5],
+    [-41, 29, 7],
   ]
   const swifts = Array.from({ length: 14 }, (_, i) => {
     const [x, z, y] = swiftHomes[i % swiftHomes.length]
@@ -233,12 +233,17 @@ void main(){
   swarm(2600, [-76, 0.3, -15], [52, 7.5, 22], { size: 0.07, rise: 0.05, sway: 0.9, tint: 0xfff1c4, day: 0.9, night: 0.4 })
   // Fireflies low over the gardens, terraces and springs, only at dusk.
   swarm(900, [-76, 0.25, -14], [52, 2.6, 20], { size: 0.12, rise: 0.03, sway: 1.4, pulse: 0.75, tint: 0xc4ff6a, day: 0, night: 2.2 })
-  swarm(100, [-75, 4.8, -12], [-62, 10, -3], { size: 0.09, rise: 0.03, sway: 1, pulse: 0.75, tint: 0xe1ff88, day: 0, night: 1.8 })
+  swarm(100, [-62, 5.5, -21], [-41, 12, -9], { size: 0.09, rise: 0.03, sway: 1, pulse: 0.75, tint: 0xe1ff88, day: 0, night: 1.8 })
   // Blue aether rising from the portal and spreading as it climbs.
   swarm(360, [-3.5, 0.4, -9.5], [3.5, 11, -4.5], { size: 0.12, rise: 0.55, sway: 0.5, tint: 0x8fd8ff, day: 1, night: 1.6 })
   // A faint high layer of sparkles that makes the sky feel deep.
   swarm(650, [-95, 11, -45], [75, 34, 45], { size: 0.24, rise: 0.12, sway: 2.5, pulse: 0.5, tint: 0xffe8f4, day: 0.35, night: 1 })
 
+  for (const [x,y,z,dx,dz] of [[88,38,-155,32,38], [135,22,-90,57,28], [-223,30,-151,44,37],
+    [-153,18,-76,49,29], [119,.7,139,42,34], [-31,.6,181,57,32], [-190,.1,16,54,35]]) {
+    swarm(390,[x,y,z],[x+dx,y+6,z+dz],{size:.128,rise:.055,sway:1.4,pulse:.82,
+      tint:z<0?0xcaed69:0x83f9ef,day:.15,night:2.4})
+  }
   const m = new T.Object3D(),
     bird = new T.Matrix4(),
     part = new T.Matrix4(),

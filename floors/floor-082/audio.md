@@ -14,7 +14,7 @@ human_curator: "@KevinSinceVol1"
 
 # 配樂（五首，Kevin 以耳判斷）
 
-已定案 5/5；本次上傳規格加代表試聽《Haruyu》，其餘四首音檔後補：
+已定案 5/5；五首音檔全數上傳（64kbps 壓縮版，層主以耳驗收）：
 
 1. ✅ 春湯町主題《Haruyu》— `audio/haruyu-theme.ogg`（2:29）
 2. ✅ 湯煙雪原《Yukemuri Fields》— `audio/yukemuri-fields.ogg`（2:26）

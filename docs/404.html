@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, follow" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23efa633' d='M12 1 21 12 12 23 3 12Z'/%3E%3Cpath fill='%23213648' d='M12 6 16 12 12 18 8 12Z'/%3E%3C/svg%3E" />
+  <title>404 — Uncharted Sector | SAO 100 Floors</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=JetBrains+Mono:wght@400;600&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08090B;
+      --ivory: #F3EFE6;
+      --stone: #ADA79C;
+      --brass: #C9A96E;
+      --ruby: #D94B5F;
+      --green: #34E0A1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100svh;
+      background: radial-gradient(circle at 50% 25%, rgba(217, 75, 95, 0.14), var(--bg) 62%);
+      color: var(--ivory);
+      font-family: "Noto Serif TC", system-ui, sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      text-align: center;
+    }
+    .panel {
+      max-width: 640px;
+      padding: clamp(28px, 5vw, 48px);
+      background: rgba(15, 17, 21, 0.9);
+      border: 1px solid rgba(201, 169, 110, 0.28);
+      border-top: 2px solid var(--ruby);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+    }
+    .code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      color: var(--ruby);
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: clamp(26px, 4vw, 36px);
+      line-height: 1.25;
+      margin-bottom: 14px;
+    }
+    p {
+      color: var(--stone);
+      font-size: 14.5px;
+      line-height: 1.85;
+      margin-bottom: 26px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      text-decoration: none;
+      font-family: "JetBrains Mono", sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      border: 1px solid rgba(243, 239, 230, 0.25);
+      color: var(--ivory);
+      background: rgba(255, 255, 255, 0.04);
+      transition: all 0.22s ease;
+    }
+    .btn.primary {
+      background: var(--ivory);
+      color: #08090B;
+      border-color: var(--ivory);
+      font-weight: 700;
+    }
+    .btn.dive {
+      border-color: rgba(52, 224, 161, 0.55);
+      color: var(--green);
+    }
+    .btn:hover { border-color: var(--brass); transform: translateY(-2px); }
+    .langs {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      color: var(--stone);
+    }
+    .langs a { color: var(--brass); text-decoration: none; margin: 0 8px; }
+    .langs a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <div class="code">CARDINAL SYSTEM // ERROR 404 · UNCHARTED SECTOR</div>
+    <h1>這個艾恩葛朗特座標尚未開拓。</h1>
+    <p>
+      你尋找的樓層檔案或網址不存在——也許它正屬於原著留白的第 76 至 99 層，正等待全球層主前來點亮！<br />
+      The requested Aincrad coordinate is currently uncharted. Return to the 3D Observatory or claim an open floor on GitHub.
+    </p>
+    <div class="actions">
+      <a class="btn primary" href="/sao-100-floors/">🏰 返回百層觀測塔</a>
+      <a class="btn dive" href="/sao-100-floors/demos/floor-001/">⚔️ Link Start · 第 1 層 3D</a>
+      <a class="btn" href="/sao-100-floors/#showcase">🎮 瀏覽 28 座實機世界</a>
+      <a class="btn" href="https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml" target="_blank" rel="noopener">⭐ 認領空白樓層 ↗</a>
+    </div>
+    <div class="langs">
+      <a href="/sao-100-floors/">繁體中文</a> ·
+      <a href="/sao-100-floors/en/">English</a> ·
+      <a href="/sao-100-floors/ja/">日本語</a> ·
+      <a href="/sao-100-floors/shared/models/">3D Models</a>
+    </div>
+  </main>
+</body>
+</html>

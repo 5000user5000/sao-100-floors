@@ -4,7 +4,8 @@ quest_id: "quest_f007_ecology_caravan"
 name_zh: "巨岩之森邊界與香料商隊"
 type: "side_cross_layer"
 duration_min: 75
-recommended_level: "15-19"
+recommended_level: 15
+recommended_level_range: "15-19"
 giver_npc: "npc_f007_dora"
 world_flags_set: ["flag_f007_elf_patrol_alerted", "flag_f007_ledger_delivered_up"]
 prerequisites: ["完成《收購價調停》任一分支"]

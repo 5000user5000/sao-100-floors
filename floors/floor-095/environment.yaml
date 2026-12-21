@@ -1,0 +1,54 @@
+# 全感官環境規格（Sensory Environment Spec v0.1）
+# 第 95 層：星海皓月之下－鏡面鋼反射試煉神殿
+floor: 95
+zone_id: "floor-095-rest-town"
+zone_name: "休息鎮與鏡面鋼原"
+human_curator: "@ABSDEATH"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 88.0
+  air_density_kg_m3: 1.05
+
+climate:
+  base_temp_c:
+    day: 6.0
+    night: -4.0
+  humidity_percent: 28
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [4.0, 11.0]
+    gust_character: "高空冷風掠過拋光鏡面鋼，帶著稀薄空氣的乾冷"
+  weather_cycle:
+    - state: "clear"
+      probability: 0.70
+    - state: "high_altitude_mist"
+      probability: 0.20
+    - state: "cold_gust"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 205
+  sunlight_kelvin_noon: 6200
+  sunset_kelvin: 3200
+  night_ambient_source: "神殿頂部敞開處仰望到的滿月、銀河與星海，是投影於第 96 層底盤的高空夜空擬真天幕。外緣鋼廊可直望真實星海。鏡面鋼會再反射一次星光。"
+  steel_castle_visibility: "鋼鐵可見度約 90%。至少保留一處看得見上層底盤或外殼鋼架的位置。"
+
+sensory_details:
+  olfactory_scents:
+    - source: "休息鎮"
+      intensity: 0.3
+      note: "冷卻的金屬與爐火餘溫"
+    - source: "鏡面鋼原"
+      intensity: 0.4
+      note: "高空乾冷、帶金屬冷意的稀薄空氣"
+  tactile_surfaces:
+    - material: "拋光鏡面鋼"
+      friction: 0.38
+      temperature_feel: "冰冷，入夜後更甚"
+      footstep_feedback: "清脆堅硬，表面光滑"
+  soundscape_layers:
+    ambient_bed: "持續的高空冷風"
+    midground_events: ["鋼板受冷收縮的細響", "外緣鋼廊的風聲"]
+    spatial_acoustics: "開闊無遮蔽，腳步在鏡面鋼上清楚回響"

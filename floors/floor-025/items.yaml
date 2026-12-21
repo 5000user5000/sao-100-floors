@@ -1,0 +1,137 @@
+# 第 25 層：機讀空間、怪物與裝備鍛造數值表（Floor 25 Machine-Readable Spec v1.0）
+# 嚴格對齊 systems/progression-curve.yaml 第三幕（Act 3: Lv.39-43, max_weapon_tier_leap: 1）
+floor: 25
+strata_act: 3
+recommended_level_range: [39, 43]
+currency_unit: "Col"
+inn_rate_per_night_col: 520
+tier_material_standard: "黑岩鋼 / 銀紋合金"
+max_weapon_tier_leap: 1
+ai_assisted: true
+
+spatial_nodes:
+  - node_id: "f025-blackrock-bastion"
+    name_zh: "黑磐鎮"
+    type: "safe_zone_town"
+    relative_pos_km: [0.0, -2.4, 0.0]
+    npc_ids: ["char-floor-025-garvin"]
+    connected_to: ["f025-ashwedge-outpost", "f025-cragside-quarry", "f025-outer-truss-catwalk"]
+  - node_id: "f025-ashwedge-outpost"
+    name_zh: "灰楔哨站"
+    type: "outpost"
+    relative_pos_km: [0.4, -0.6, 0.1]
+    npc_ids: ["char-floor-025-marina"]
+    connected_to: ["f025-blackrock-bastion", "f025-windbreak-gorge"]
+  - node_id: "f025-cragside-quarry"
+    name_zh: "斷崖礦營"
+    type: "village_quarry"
+    relative_pos_km: [-2.1, -1.3, 0.2]
+    npc_ids: ["char-floor-025-tobias"]
+    connected_to: ["f025-blackrock-bastion", "f025-ironrain-moor"]
+  - node_id: "f025-ironrain-moor"
+    name_zh: "鐵雨荒原"
+    type: "field"
+    relative_pos_km: [-1.4, 0.5, 0.0]
+    connected_to: ["f025-cragside-quarry", "f025-ironclad-spire"]
+  - node_id: "f025-windbreak-gorge"
+    name_zh: "斷風峽谷"
+    type: "field_hazard"
+    relative_pos_km: [0.6, 0.9, 0.0]
+    connected_to: ["f025-ashwedge-outpost", "f025-ironclad-spire"]
+  - node_id: "f025-ironclad-spire"
+    name_zh: "黑鐵鐘塔迷宮"
+    type: "labyrinth"
+    relative_pos_km: [0.0, 2.2, 0.4]
+    connected_to: ["f025-windbreak-gorge", "f025-ironrain-moor", "f025-boss-chamber"]
+  - node_id: "f025-boss-chamber"
+    name_zh: "鐵壁暴君大廳"
+    type: "boss_arena"
+    relative_pos_km: [0.0, 2.2, 1.1]
+    arena_diameter_m: 80
+    connected_to: ["f025-ironclad-spire"]
+  - node_id: "f025-outer-truss-catwalk"
+    name_zh: "外緣鐵橋夾層"
+    type: "hidden_overlook"
+    relative_pos_km: [0.0, -3.5, 0.3]
+    connected_to: ["f025-blackrock-bastion"]
+
+monsters:
+  - id: "mob-f025-blackrock-beetle"
+    name_zh: "黑岩甲蟲"
+    tier: "low"
+    level_range: [39, 40]
+    zones: ["f025-ironrain-moor", "f025-cragside-quarry"]
+    weakness: ["打擊（鈍器）"]
+    drops: ["mat-f025-blackrock-ore", "mat-f025-chitin-plate"]
+  - id: "mob-f025-mist-raven"
+    name_zh: "霧鴉"
+    tier: "low"
+    level_range: [39, 41]
+    zones: ["f025-windbreak-gorge", "f025-outer-truss-catwalk"]
+    weakness: ["突刺", "投擲"]
+    drops: ["mat-f025-damp-feather"]
+  - id: "mob-f025-ironmane-wolf"
+    name_zh: "鐵鬃荒原狼"
+    tier: "mid"
+    level_range: [40, 42]
+    zones: ["f025-ironrain-moor", "f025-windbreak-gorge"]
+    pack_behavior: true
+    weakness: ["斬擊", "火光干擾（無魔法）"]
+    drops: ["mat-f025-wolf-fang", "mat-f025-iron-pelt"]
+  - id: "mob-f025-armored-sentinel"
+    name_zh: "重鎧哨兵"
+    tier: "elite"
+    level_range: [41, 43]
+    zones: ["f025-ironclad-spire"]
+    weakness: ["打擊（鈍器）", "多人 Switch 破甲"]
+    drops: ["mat-f025-blackrock-ingot", "mat-f025-brass-gear"]
+
+items:
+  - item_id: "mat-f025-blackrock-ore"
+    name_zh: "黑岩重鐵原礦"
+    category: "material"
+    rarity: "common"
+    sell_price_col: 140
+    source: "斷崖礦營採集 / 黑岩甲蟲掉落"
+  - item_id: "mat-f025-blackrock-ingot"
+    name_zh: "黑岩鋼錠"
+    category: "material"
+    rarity: "uncommon"
+    sell_price_col: 420
+    source: "黑磐鎮熔煉 / 重鎧哨兵與 Boss 掉落"
+  - item_id: "mat-f025-silvervein-plate"
+    name_zh: "銀紋鋼板"
+    category: "material"
+    rarity: "rare"
+    sell_price_col: 880
+    source: "黑岩重鐵與湖底銀沙合鍛 / Boss 掉落"
+  - item_id: "mat-f025-overload-brass-core"
+    name_zh: "過載黃銅核心"
+    category: "material"
+    rarity: "rare"
+    sell_price_col: 1200
+    source: "守層 Boss「鐵壁暴君・阿爾卡斯」掉落"
+  - item_id: "eq-f025-silvervein-test-shield"
+    name_zh: "銀紋抗震測試盾"
+    category: "shield"
+    rarity: "rare"
+    required_level: 39
+    defense: 68
+    shock_resist_bonus: 0.15
+    source: "支線《銀紋的重量》獎勵"
+  - item_id: "eq-f025-bastion-crest-greatshield"
+    name_zh: "黑磐鐵壁・大徽章盾"
+    category: "shield"
+    rarity: "unique_la"
+    required_level: 42
+    defense: 92
+    shock_resist_bonus: 0.28
+    knockback_resist_bonus: 0.35
+    source: "第 25 層 Boss Last Attack Bonus"
+  - item_id: "acc-f025-brass-wind-gauge"
+    name_zh: "黃銅風速校準儀"
+    category: "utility_accessory"
+    rarity: "uncommon"
+    required_level: 39
+    effect: "於斷風峽谷提前 30 秒提示突發暴雨陣風"
+    source: "支線《沉默的風向旗》獎勵"

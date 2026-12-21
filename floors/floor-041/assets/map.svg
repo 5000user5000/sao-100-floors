@@ -1,22 +1,357 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="620" viewBox="0 0 1160 620" font-family="Inter,'Microsoft JhengHei',sans-serif" fill="#3D3B36" role="img" aria-labelledby="title desc">
-<title id="title">永夏海岸步行圖</title><desc id="desc">從廣場往西到咖啡屋，向東穿過市集，沿橋到三環燈塔。北側為果園和溫泉，南側有渡船。</desc>
-<rect width="1160" height="620" fill="#E8E6DC"/><rect x="20" y="20" width="1120" height="580" rx="24" fill="#FAF9F5"/>
-<path fill="#E3EFF5" d="M535 560Q470 487 537 414T744 338Q828 301 863 198T1140 105V560Z"/>
-<path fill="#EFEEE6" d="M809 323Q837 227 947 226T1070 329Q1048 397 909 374Z"/>
-<text x="60" y="67" font-size="25" font-weight="bold">041　永夏海岸與白貓小鎮</text><text x="1090" y="65" text-anchor="end" font-size="16">N ↑　北　 /　步行示意圖・非等比例</text>
-<g stroke="#6E6B64" stroke-width="2" fill="none">
-<path d="M200 296V135H630V296M200 296V475H415"/>
-<path d="M415 475Q630 475 630 296" stroke-dasharray="7 6"/>
-</g>
-<path d="M415 296H200V230H630V296H940" stroke="#D97757" stroke-width="3" fill="none" stroke-linejoin="round"/>
-<path d="M320 290l-8 6 8 6M440 224l8 6-8 6M792 290l8 6-8 6" stroke="#D97757" fill="none" stroke-width="2.5"/>
-<g font-size="15"><text x="373" y="216">花磚拱廊</text><text x="767" y="280">石橋</text><text x="596" y="449">渡船</text><text x="790" y="485" font-size="19" fill="#567B93">永 夏 內 海　 /　Inland Sea</text></g>
-<g transform="translate(326 261)"><rect width="178" height="70" rx="10" fill="#EEF4FB" stroke="#6A9AD6" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">01</text><text x="45" y="30" font-weight="bold" font-size="18">白貓廣場</text><text x="45" y="53" font-size="14">Gate Square</text></g>
-<g transform="translate(111 261)"><rect width="178" height="70" rx="10" fill="white" stroke="#6E6B64" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">02</text><text x="45" y="30" font-weight="bold" font-size="18">三拱咖啡屋</text><text x="45" y="53" font-size="14">Arcade Café</text></g>
-<g transform="translate(541 261)"><rect width="178" height="70" rx="10" fill="white" stroke="#6E6B64" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">03</text><text x="45" y="30" font-weight="bold" font-size="18">玻璃市集</text><text x="45" y="53" font-size="14">Glass Market</text></g>
-<g transform="translate(111 100)"><rect width="178" height="70" rx="10" fill="white" stroke="#6E6B64" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">04</text><text x="45" y="30" font-weight="bold" font-size="18">檸香梯田</text><text x="45" y="53" font-size="14">Lemon Terraces</text></g>
-<g transform="translate(541 100)"><rect width="178" height="70" rx="10" fill="white" stroke="#6E6B64" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">05</text><text x="45" y="30" font-weight="bold" font-size="18">霧泉里</text><text x="45" y="53" font-size="14">Mist Springs</text></g>
-<g transform="translate(326 440)"><rect width="178" height="70" rx="10" fill="white" stroke="#6E6B64" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">06</text><text x="45" y="30" font-weight="bold" font-size="18">晾網埠</text><text x="45" y="53" font-size="14">Net Wharf</text></g>
-<g transform="translate(111 440)"><rect width="178" height="70" rx="10" fill="white" stroke="#6E6B64" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">07</text><text x="45" y="30" font-weight="bold" font-size="18">晚霞巷</text><text x="45" y="53" font-size="14">Sunset Lane</text></g>
-<g transform="translate(851 261)"><rect width="178" height="70" rx="10" fill="white" stroke="#6E6B64" stroke-width="2"/><text x="14" y="30" fill="#B85434" font-family="Consolas" font-size="17">08</text><text x="45" y="30" font-weight="bold" font-size="18">三環燈塔</text><text x="45" y="53" font-size="14">Three Rings</text></g>
-<text x="62" y="580" font-size="15">橘線　初訪路線 01 → 02 → 03 → 08　　　灰線　散步路線　　　虛線　渡船</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1140" viewBox="0 0 1920 1140"
+     font-family="Inter,'Noto Sans TC','PingFang TC','Microsoft JhengHei','Heiti TC',sans-serif"
+     fill="#3D3B36" role="img" aria-labelledby="title desc">
+  <title id="title">041 永夏海岸與白貓小鎮｜全層步行與渡船示意圖</title>
+  <desc id="desc">北朝上，非等比例。初訪從白貓廣場往西到三拱咖啡屋，向東穿過玻璃市集，沿石橋到三環燈塔。
+    北側有果園、溫泉和山林，西側為田園，東側為斷崖，南側可搭船往群島，西北通往樓層邊境。
+    01 至 08 沿用原圖。09 至 32 為暫編地點，其中 29 南岸吊橋已有漫遊原型。擴展路線為構想。</desc>
+  <defs>
+    <style>
+      .mono,.id { font-family:'JetBrains Mono',Consolas,monospace }
+      .land { fill:#EFEEE6; stroke:#B7CDCB; stroke-width:2 }
+      .contour { fill:none; stroke:#DADBCB; stroke-width:1.6 }
+      .surf { fill:none; stroke:#FAF9F5; stroke-width:12; opacity:.8 }
+      .sea { fill:#537E90; font-weight:600; font-size:20px }
+      .zone { font-size:21px; font-weight:700; fill:#515650 }
+      .zone .mono { fill:#B85434 }
+      .en { font-size:16px; font-weight:500; fill:#626B63 }
+      .route { fill:none; stroke:#77766F; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round }
+      .boat { stroke:#4F829B; stroke-dasharray:8 7; stroke-width:2.6 }
+      .first { stroke:#D46C48; stroke-width:3.6 }
+      .note { font-size:16px; font-weight:600; text-anchor:middle; fill:#57564F }
+      .stop rect { fill:#FFF; stroke:#74756D; stroke-width:1.9 }
+      .plan rect { stroke:#898A80; stroke-dasharray:6 5 }
+      #map01 rect { fill:#EEF4FB; stroke:#6A9AD6; stroke-width:2.4 }
+      .id { fill:#B85434; font-size:19px; font-weight:600 }
+      .name { font-weight:700; font-size:19px }
+      .sub { font-size:15px; fill:#66675F }
+      .key { font-size:17px; font-weight:600; fill:#51544F }
+    </style>
+    <clipPath id="bounds"><rect x="50" y="110" width="1820" height="916" rx="18"/></clipPath>
+    <pattern id="fields" width="15" height="15" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <path d="M0 0V15" stroke="#CBCFB8" stroke-width="4"/>
+    </pattern>
+    <pattern id="waves" width="115" height="66" patternUnits="userSpaceOnUse">
+      <path d="M4 14q7 -5 14 0t14 0 M61 47q7 -5 14 0t14 0" fill="none" stroke="#B4D6DE" stroke-width="1.6"/>
+    </pattern>
+    <!-- Shorelines are shared by the beach and the land fill. -->
+    <path id="mainland" d="M20 90H1900V435Q1857 452 1868 500T1822 580
+      C1766 606 1800 650 1753 692S1705 768 1627 772S1493 722 1513 666
+      C1538 596 1430 596 1425 527S1386 474 1354 460
+      C1292 435 1272 488 1211 471S1207 558 1152 587
+      C1080 619 989 577 926 596S746 588 738 627
+      C728 664 892 626 917 683S866 779 770 769
+      Q692 754 616 780T435 771C354 733 324 789 249 779S84 734 20 774Z"/>
+    <path id="islands" d="M64 928C76 873 167 856 237 869S337 941 273 983
+      Q253 996 212 982C163 962 123 1010 81 975Q54 958 64 928Z
+      M340 891C355 837 461 828 517 848S589 926 526 948S320 961 340 891Z
+      M592 932C573 880 656 865 718 873S843 928 804 971S699 975 669 989S597 980 592 932Z
+      M846 900Q846 864 905 855C940 849 950 822 998 834S1090 893 1064 935S1004 953 933 965S836 942 846 900Z
+      M1103 910C1092 878 1118 842 1209 847S1351 866 1326 925S1129 970 1103 910Z"/>
+  </defs>
+
+  <rect width="1920" height="1140" fill="#E8E6DC"/>
+  <rect x="20" y="20" width="1880" height="1100" rx="26" fill="#FAF9F5"/>
+  <text x="62" y="78" font-size="32" font-weight="700"><tspan class="mono" fill="#B85434">041</tspan>　永夏海岸與白貓小鎮</text>
+  <text x="472" y="77" font-size="21" fill="#65706B">Eversummer Coast &amp; Whitecat Town</text>
+  <text x="1854" y="76" font-size="18" text-anchor="end" font-weight="600">全層規劃草圖　 /　直徑 6 km　　 N ↑　北　 /　步行示意圖・非等比例</text>
+
+  <g clip-path="url(#bounds)">
+    <rect x="50" y="110" width="1820" height="916" fill="#DCEEF3"/>
+    <rect x="50" y="110" width="1820" height="916" fill="url(#waves)" opacity=".68"/>
+    <use href="#mainland" class="surf"/>
+    <use href="#mainland" class="land"/>
+    <use href="#islands" class="surf"/>
+    <use href="#islands" class="land"/>
+    <path d="M1190 557Q1216 492 1288 490T1423 523Q1439 595 1359 600T1212 591Z"
+          fill="#EFEEE6" stroke="#FAF9F5" stroke-width="6"/>
+    <!-- Northern ridgeline, outer wall and the western fields. -->
+    <path fill="#E4E9DC" d="M709 100H1900V258Q1757 293 1640 277T1353 324Q1246 361 1154 308
+      T965 286T735 278Z"/>
+    <path fill="#E0E9EC" d="M39 100H717Q674 224 512 256T39 280Z"/>
+    <path class="contour" d="M493 97Q427 175 299 158T24 209 M593 97Q549 185 399 195T24 223
+      M753 95Q701 236 514 277T21 299 M776 103Q730 252 485 296
+      M1106 106Q1150 174 1280 145T1481 147T1738 144T1900 145
+      M1081 114Q1151 202 1290 167T1508 177T1730 165T1900 172
+      M790 243Q944 289 1070 244T1303 265T1527 236T1920 204
+      M804 261Q923 311 1078 262T1299 284T1533 253T1920 226"/>
+    <path d="M723 90Q687 224 510 267T25 290" stroke="#B5C6C4" stroke-width="9" fill="none"/>
+    <path d="M723 90Q687 224 510 267T25 290" stroke="#FAF9F5" stroke-width="4" fill="none"/>
+    <path d="M45 432Q183 465 283 422T465 449L441 501Q302 481 222 502T40 491Z
+      M56 577Q234 609 318 584L333 653Q174 684 70 635Z M356 600L449 586L475 656L385 672Z
+      M56 652L149 680L129 728L48 706Z" fill="url(#fields)" opacity=".57"/>
+    <!-- Spring water flows from the highlands into the bay. -->
+    <path d="M758 213Q752 165 865 174T939 244Q876 287 819 270T758 213Z" fill="#C6E2E7"/>
+    <path fill="none" stroke="#C0DFE4" stroke-width="10" d="M899 246Q966 270 1050 229
+      C1199 241 1078 315 1143 345S1227 382 1224 479"/>
+    <path class="contour" d="M549 652C664 656 692 548 748 556S875 583 919 563
+      M566 669Q677 660 706 610T804 582 M1207 452Q1306 429 1358 439T1447 520Q1452 579 1520 599
+      M1248 427Q1412 361 1462 504T1608 594 M1280 395Q1395 350 1451 409
+      M1538 644Q1644 586 1714 608T1877 532 M1544 668Q1609 613 1687 628T1856 584"/>
+    <g fill="none" stroke="#9FCAD5" stroke-width="2">
+      <ellipse cx="1480" cy="940" rx="122" ry="52" stroke-dasharray="4 6"/>
+      <path d="M1378 977Q1412 1010 1502 1003T1609 949 M1350 933Q1346 866 1479 873T1609 924
+               M353 955Q398 984 484 969T571 919 M75 898Q143 833 249 865"/>
+    </g>
+    <g class="land">
+      <path d="M1726 901q-38 -25 14 -49t66 9q16 27 -15 30t-65 10Z M1664 937q-22 -7 -8 -23t26 4q7 14 -18 19Z
+        M1128 729q-35 -8 -12 -29t45 -7q14 14 -33 36Z M1182 674q-11 -3 -8 -11t16 -4t-8 15Z"/>
+    </g>
+  </g>
+  <rect x="50" y="110" width="1820" height="916" rx="18" fill="none" stroke="#D4D6CA" stroke-width="1.5"/>
+
+  <!-- Schematic routes, independent of the scaled world coordinates. -->
+  <g class="route">
+    <path d="M165 221H1740 M840 221V265Q840 277 828 277H627Q615 277 615 289V391
+      M1065 221V391 M1740 221V391"/>
+    <path d="M165 391H1065 M165 391V542H615 M390 391V542
+      M165 542V604Q165 616 177 616H258Q270 616 270 628V706H566
+      M390 542V604Q390 616 378 616H270"/>
+    <path d="M615 391V610Q615 622 603 622H578Q566 622 566 634V706H811 M1065 391V542"/>
+    <path d="M1515 391H1740V542H1515V391 M1515 542V604Q1515 616 1527 616H1616
+      Q1628 616 1628 628V706 M1740 542V604Q1740 616 1728 616H1628"/>
+    <path class="first" d="M840 542H615V485Q615 473 627 473H1053Q1065 473 1065 485V542H1310"/>
+    <path class="first" d="M733 535l-9 7 9 7 M892 466l9 7 -9 7 M1185 535l9 7 -9 7"/>
+    <path class="boat" d="M811 706H1005Q1065 706 1065 646V542
+      M1310 542V614Q1310 626 1322 626H1451Q1463 626 1463 614V542
+      M811 706V794Q811 806 799 806H717Q705 806 705 818V933
+      M194 931H311Q323 931 323 919V911Q323 899 335 899H568Q580 899 580 911V921
+      Q580 933 592 933H823Q835 933 835 921V915Q835 903 847 903H1343Q1355 903 1355 915V928
+      Q1355 940 1367 940H1480V826Q1480 814 1492 814H1616Q1628 814 1628 802V706"/>
+    <!-- Break the east-west ferry at the crossing to keep the two sailings distinct. -->
+    <path d="M948 706H972" stroke="#DCEEF3" stroke-width="8"/>
+    <path class="boat" d="M840 542V615Q840 627 852 627H948Q960 627 960 639V903"/>
+  </g>
+  <g class="note">
+    <text x="840" y="459">花磚拱廊</text>
+    <text x="1187" y="525">石橋</text>
+    <text x="1011" y="683" fill="#436F83">渡船</text>
+  </g>
+  <text x="1286" y="772" class="sea" text-anchor="middle">永 夏 內 海　 /　Inland Sea</text>
+
+  <g id="area-A">
+    <text class="zone" x="686" y="326"><tspan class="mono">A</tspan>　白貓小鎮  <tspan class="en" dx="8">Whitecat Town</tspan></text>
+    <g id="map01" class="stop" transform="translate(747 509)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">01</text>
+      <text class="name" x="46" y="29">白貓廣場</text>
+      <text class="sub" x="46" y="51">Gate Square</text>
+    </g>
+    <g id="map02" class="stop" transform="translate(522 509)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">02</text>
+      <text class="name" x="46" y="29">三拱咖啡屋</text>
+      <text class="sub" x="46" y="51">Arcade Café</text>
+    </g>
+    <g id="map03" class="stop" transform="translate(972 509)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">03</text>
+      <text class="name" x="46" y="29">玻璃市集</text>
+      <text class="sub" x="46" y="51">Glass Market</text>
+    </g>
+    <g id="map04" class="stop" transform="translate(522 358)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">04</text>
+      <text class="name" x="46" y="29">檸香梯田</text>
+      <text class="sub" x="46" y="51">Lemon Terraces</text>
+    </g>
+    <g id="map05" class="stop" transform="translate(972 358)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">05</text>
+      <text class="name" x="46" y="29">霧泉里</text>
+      <text class="sub" x="46" y="51">Mist Springs</text>
+    </g>
+    <g id="map06" class="stop" transform="translate(718 673)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">06</text>
+      <text class="name" x="46" y="29">晾網埠</text>
+      <text class="sub" x="46" y="51">Net Wharf</text>
+    </g>
+    <g id="map07" class="stop" transform="translate(473 673)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">07</text>
+      <text class="name" x="46" y="29">晚霞巷</text>
+      <text class="sub" x="46" y="51">Sunset Lane</text>
+    </g>
+    <g id="map08" class="stop" transform="translate(1217 509)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">08</text>
+      <text class="name" x="46" y="29">三環燈塔</text>
+      <text class="sub" x="46" y="51">Three Rings</text>
+    </g>
+  </g>
+  <g id="area-B">
+    <text class="zone" x="774" y="151"><tspan class="mono">B</tspan>　北部山林  <tspan class="en" dx="8">Northern Highlands</tspan></text>
+    <g id="map09" class="stop plan" transform="translate(972 188)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">09</text>
+      <text class="name" x="46" y="29">翡翠瀑布</text>
+      <text class="sub" x="46" y="51">Jade Falls</text>
+    </g>
+    <g id="map10" class="stop plan" transform="translate(747 188)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">10</text>
+      <text class="name" x="46" y="29">鏡湖</text>
+      <text class="sub" x="46" y="51">Mirror Lake</text>
+    </g>
+    <g id="map11" class="stop plan" transform="translate(1647 188)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">11</text>
+      <text class="name" x="46" y="29">螢光森林</text>
+      <text class="sub" x="46" y="51">Firefly Woods</text>
+    </g>
+    <g id="map12" class="stop plan" transform="translate(1197 188)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">12</text>
+      <text class="name" x="46" y="29">森林溫泉旅館</text>
+      <text class="sub" x="46" y="51">Forest Onsen</text>
+    </g>
+    <g id="map13" class="stop plan" transform="translate(1422 188)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">13</text>
+      <text class="name" x="46" y="29">古代水道橋</text>
+      <text class="sub" x="46" y="51">Old Aqueduct</text>
+    </g>
+  </g>
+  <g id="area-C">
+    <text class="zone" x="90" y="326"><tspan class="mono">C</tspan>　西部田園  <tspan class="en" dx="8">Western Fields</tspan></text>
+    <g id="map14" class="stop plan" transform="translate(297 358)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">14</text>
+      <text class="name" x="46" y="29">風車丘陵</text>
+      <text class="sub" x="46" y="51">Windmill Hills</text>
+    </g>
+    <g id="map15" class="stop plan" transform="translate(72 509)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">15</text>
+      <text class="name" x="46" y="29">薰衣草花海</text>
+      <text class="sub" x="46" y="51">Lavender Fields</text>
+    </g>
+    <g id="map16" class="stop plan" transform="translate(72 358)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">16</text>
+      <text class="name" x="46" y="29">白羊牧場</text>
+      <text class="sub" x="46" y="51">Sheep Meadow</text>
+    </g>
+    <g id="map17" class="stop plan" transform="translate(177 673)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">17</text>
+      <text class="name" x="46" y="29">葡萄酒莊</text>
+      <text class="sub" x="46" y="51">Vineyard</text>
+    </g>
+    <g id="map18" class="stop plan" transform="translate(297 509)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">18</text>
+      <text class="name" x="46" y="29">山丘車站</text>
+      <text class="sub" x="46" y="51">Hill Station</text>
+    </g>
+  </g>
+  <g id="area-D">
+    <text class="zone" x="1436" y="326"><tspan class="mono">D</tspan>　東部海岸  <tspan class="en" dx="8">Eastern Cliffs</tspan></text>
+    <g id="map19" class="stop plan" transform="translate(1422 509)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">19</text>
+      <text class="name" x="46" y="29">白岩斷崖</text>
+      <text class="sub" x="46" y="51">White Cliffs</text>
+    </g>
+    <g id="map20" class="stop plan" transform="translate(1535 673)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">20</text>
+      <text class="name" x="46" y="29">藍光洞窟</text>
+      <text class="sub" x="46" y="51">Blue Grotto</text>
+    </g>
+    <g id="map21" class="stop plan" transform="translate(1647 358)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">21</text>
+      <text class="name" x="46" y="29">懸崖修道院</text>
+      <text class="sub" x="46" y="51">Cliff Abbey</text>
+    </g>
+    <g id="map22" class="stop plan" transform="translate(1647 509)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">22</text>
+      <text class="name" x="46" y="29">海上劇場</text>
+      <text class="sub" x="46" y="51">Sea Theatre</text>
+    </g>
+    <g id="map23" class="stop plan" transform="translate(1422 358)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">23</text>
+      <text class="name" x="46" y="29">星空觀測台</text>
+      <text class="sub" x="46" y="51">Observatory</text>
+    </g>
+  </g>
+  <g id="area-E">
+    <text class="zone" x="90" y="825"><tspan class="mono">E</tspan>　南部群島  <tspan class="en" dx="8">Southern Islands</tspan></text>
+    <g id="map24" class="stop plan" transform="translate(101 898)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">24</text>
+      <text class="name" x="46" y="29">月牙白沙灣</text>
+      <text class="sub" x="46" y="51">Crescent Bay</text>
+    </g>
+    <g id="map25" class="stop plan" transform="translate(362 866)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">25</text>
+      <text class="name" x="46" y="29">珊瑚潟湖</text>
+      <text class="sub" x="46" y="51">Coral Lagoon</text>
+    </g>
+    <g id="map26" class="stop plan" transform="translate(612 900)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">26</text>
+      <text class="name" x="46" y="29">白貓島</text>
+      <text class="sub" x="46" y="51">Whitecat Isle</text>
+    </g>
+    <g id="map27" class="stop plan" transform="translate(1122 870)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">27</text>
+      <text class="name" x="46" y="29">水上別墅</text>
+      <text class="sub" x="46" y="51">Water Villas</text>
+    </g>
+    <g id="map28" class="stop plan" transform="translate(1387 907)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">28</text>
+      <text class="name" x="46" y="29">沉沒古城</text>
+      <text class="sub" x="46" y="51">Sunken City</text>
+    </g>
+    <g id="map29" class="stop" transform="translate(867 870)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">29</text>
+      <text class="name" x="46" y="29">南岸吊橋</text>
+      <text class="sub" x="46" y="51">South Crossing</text>
+    </g>
+  </g>
+  <g id="area-F">
+    <text class="zone" x="90" y="151"><tspan class="mono">F</tspan>　樓層邊境  <tspan class="en" dx="8">Outer Rim</tspan></text>
+    <g id="map30" class="stop plan" transform="translate(522 188)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">30</text>
+      <text class="name" x="46" y="29">雲海長堤</text>
+      <text class="sub" x="46" y="51">Cloud Dike</text>
+    </g>
+    <g id="map31" class="stop plan" transform="translate(297 188)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">31</text>
+      <text class="name" x="46" y="29">天穹支柱</text>
+      <text class="sub" x="46" y="51">Sky Pillar</text>
+    </g>
+    <g id="map32" class="stop plan" transform="translate(72 188)">
+      <rect width="186" height="66" rx="11"/>
+      <text class="id" x="13" y="29">32</text>
+      <text class="name" x="46" y="29">天空花園</text>
+      <text class="sub" x="46" y="51">Sky Garden</text>
+    </g>
+  </g>
+
+  <g class="key">
+    <path class="route first" d="M71 1073H123M106 1066l9 7 -9 7"/>
+    <text x="140" y="1079">初訪路線　01 → 02 → 03 → 08</text>
+    <path class="route" d="M453 1073H505"/>
+    <text x="520" y="1079">散步路線</text>
+    <path class="route boat" d="M655 1073H707"/>
+    <text x="722" y="1079">渡船</text>
+    <path d="M846 1057V1089" stroke="#D5D2C8" stroke-width="2"/>
+    <g class="stop"><rect x="910" y="1060" width="40" height="26" rx="6"/></g>
+    <text x="966" y="1079">原有八區與南岸吊橋</text>
+    <g class="stop plan"><rect x="1184" y="1060" width="40" height="26" rx="6"/></g>
+    <text x="1240" y="1079">擬增地點</text>
+    <text x="1854" y="1079" text-anchor="end" font-weight="400" font-size="16">09–32 為暫編號，延伸路線僅供規劃。</text>
+  </g>
+</svg>

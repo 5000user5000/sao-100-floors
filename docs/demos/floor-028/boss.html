@@ -15,6 +15,20 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
+  <meta name="description" content="SAO 100 Floors 第 28 層「狼人森林與黑岩山道」守層 Boss 3D 實機決戰廳（層主：@clktease）：無魔法冷兵器對決、劍技軌跡與階段轉換機制。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-028/boss.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-028/boss.html" />
+  <meta property="og:title" content="第 028 層 Boss：黑岩狼王・朔牙 — 狼王的大廳" />
+  <meta property="og:description" content="SAO 100 Floors 第 28 層「狼人森林與黑岩山道」守層 Boss 3D 實機決戰廳（層主：@clktease）：無魔法冷兵器對決、劍技軌跡與階段轉換機制。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="第 028 層 Boss：黑岩狼王・朔牙 — 狼王的大廳" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 28 層「狼人森林與黑岩山道」守層 Boss 3D 實機決戰廳（層主：@clktease）：無魔法冷兵器對決、劍技軌跡與階段轉換機制。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 028 層 Boss：黑岩狼王・朔牙 — 狼王的大廳","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-028/boss.html","description":"SAO 100 Floors 第 28 層「狼人森林與黑岩山道」守層 Boss 3D 實機決戰廳（層主：@clktease）：無魔法冷兵器對決、劍技軌跡與階段轉換機制。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head>
 <body data-page="boss" class="hall">
 <div id="app"></div>
@@ -37,11 +51,11 @@
 </div>
 
 <div class="box min" id="controls">
-  <div class="more"><b>操作</b>：WASD 移動・Shift 奔跑・<b>左鍵點擊揮劍</b>・<b>技能：1／2／3，或 Q／E／F，或右鍵點擊／滑鼠側鍵（後＝2、前＝3）</b>（K 管理技能，可改鍵；E／F 靠近 NPC、採集點、托爾格時優先交談／採集／訂製）・<b>空白鍵閃避</b>（往移動方向滑步 4.5 m、前 0.28 秒無敵、冷卻 0.8 秒；沒按方向就往後跳）・拖曳環視・滾輪縮放・H 淨景・M 靜音（觸控：左半拖曳移動、右半點擊揮劍）</div>
-  <button id="helpToggle" class="fold">? 操作</button><button id="cleanBtn" title="H 鍵">淨景（H）</button><button id="mute">🔊 聲音：開</button><button id="restart">重打這一場</button><button id="infoToggle" class="more">📋 數值來源（設計檔／自選）</button><button id="menuBtn" class="menu">☰ 選單（K 技能）</button><a class="back" href="./index.html?from=boss">← 回到黑岩關</a>
+  <div class="more"><b>操作</b>：WASD 移動・Shift 奔跑・<b>左鍵點擊揮劍</b>・<b>技能：1／2／3，或 Q／E／F，或右鍵點擊／滑鼠側鍵（後＝2、前＝3）</b>（K 管理技能，可改鍵；E／F 靠近 NPC、採集點、托爾格時優先交談／採集／訂製）・<b>空白鍵閃避</b>（往移動方向滑步 4.5 m、前 0.28 秒無敵、冷卻 0.8 秒；沒按方向就往後跳）・拖曳環視・滾輪縮放・H 淨景・<b>B 背包</b>・N 靜音（觸控：左半拖曳移動、右半點擊揮劍）</div>
+  <button id="helpToggle" class="fold">? 操作</button><button id="cleanBtn" title="H 鍵">淨景（H）</button><button id="mute" title="N 鍵">🔊 聲音：開</button><button id="langBtn" data-i18n-skip title="語言 / Language / 言語">🌐 中文</button><button id="restart">重打這一場</button><button id="infoToggle" class="more">📋 數值來源（設計檔／自選）</button><button id="bagBtn" class="menu" title="B 鍵">🎒 背包（B）</button><button id="menuBtn" class="menu">☰ 選單（K 技能）</button><a class="back" href="./index.html?from=boss">← 回到黑岩關</a>
 </div>
 
-<div class="box" id="info">
+<div class="box" id="info" data-i18n-skip>
   <b>數值來源</b>：<span class="gold">黃字＝設計檔</span>（floors/floor-028/boss.md、README.md §2），<span class="c">橘字＝本原型自選</span>（設計檔沒寫）。
   <table>
     <tr><td colspan="3"><b>守層 Boss：黑岩狼王・朔牙</b>（floors/floor-028/boss.md）</td></tr>
@@ -63,6 +77,8 @@
     <tr><td>垂直斬</td><td class="c">480・3.4 m・55° 直劈・冷卻 2.4 秒（原 4 秒）・擊倒 2 秒</td></tr>
     <tr><td>技能欄</td><td class="c">技能清單、快捷鍵與欄位沿用第 1 層共用 palette.js（與第 1 層共用同一組設定）</td></tr>
     <tr><td>逆鬃（若已在狼之原鍛造並裝備）</td><td class="c">對朔牙與大廳血狼斬擊 +15%；Switch 窗口在你命中時 +0.5 秒（每個窗口一次）；垂直斬擊倒 +0.5 秒；對狼擊退 −20%（floors/floor-028/items/item-f028-counter-mane.md）。討伐後掉落的黑岩重鐵與狼王利齒收進狼之原的素材列</td></tr>
+    <tr><td>背景音樂</td><td class="c">開戰後播第 1 層 Boss 戰曲（<a href="../floor-001/audio/">docs/demos/floor-001/audio/</a>，<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>，第 1 層 Demo 作者群；本層原創配樂完成前暫借），以全塔共用的 <code>BgmCrossfader</code>（MIT）播放；第二階段起音量加強、第三階段再加強，死亡演出與結算時淡出</td></tr>
+    <tr><td>朔牙模型</td><td class="c">Tripo AI 生成的網格，以 Blender 腳本綁上 22 根骨頭的四足骨架（自動權重），每幀由程序化步態與招式姿勢驅動骨頭（GPU 蒙皮）；<code>?bossmodel=legacy</code> 改回程序化狼王。出處與授權狀態見 models/CREDITS.txt（授權待確認）</td></tr>
     <tr><td>未實作</td><td>頸側斬擊的額外效果（設計檔只寫「有額外效果」）；劍技連段、格擋、閃避；隊友喊話</td></tr>
   </table>
 </div>
@@ -97,6 +113,7 @@
 <dialog id="window" aria-labelledby="heading"></dialog>
 <dialog id="confirm" aria-labelledby="question"></dialog>
 
-<script type="module" src="./main.js"></script>
+<script type="module" src="./main.js?v=20261219k"></script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>

@@ -75,41 +75,41 @@ human_curator: "@james941022"
 
 ```yaml
 quest_state_machine:
-quest_id: "quest-f027-main-sleep-and-vigil"
-initial_state: "S0_arrival"
-states:
-- {id: "S0_arrival", note: "抵達隆貝爾轉移門廣場"}
-- {id: "S1_breath", note: "讀呼吸教學：相位判讀與計量規則"}
-- {id: "S1_survey", note: "溪谷巡查：淺灘、銀沙溪段與採掘面"}
-- {id: "S1_taught", note: "讀呼吸與巡查皆完成，可談判結案"}
-- {id: "S2_dispute", note: "靜默公約之爭（可先開啟對話，結案需 S1_taught）"}
-- {id: "S2A_quiet_covenant", note: "分支A 情報/談判：守約限採"}
-- {id: "S2B_surveyed_quota", note: "分支B 生活技/測繪：測繪定額"}
-- {id: "S2C_forced_mining", note: "分支C 武力：強行開採"}
-- {id: "S3_corridor_boss", note: "龍眠迴廊與守望台 Boss 戰"}
-- {id: "S4_handover", note: "守望交接完成（非戰鬥現身演出後），第 27 層攻略完成"}
-transitions:
-- {from: "S0_arrival", to: "S1_breath", when: "與沈守拙或阿霧對話開啟主線（正序）"}
-- {from: "S0_arrival", to: "S1_survey", when: "反序：先直奔溪谷巡查（震動示警攔截後學看霧聽鈴）"}
-- {from: "S0_arrival", to: "S2_dispute", when: "反序：先去公會聯絡所圍觀爭論（僅開啟對話，不可結案）"}
-- {from: "S1_breath", to: "S1_survey", when: "相位判讀完成，前往溪谷巡查", set_flag: "flag_f027_main_breath_learned"}
-- {from: "S1_survey", to: "S1_breath", when: "反序巡查完成後回測溫所補課", set_flag: "flag_f027_main_creek_surveyed"}
-- {from: "S1_survey", to: "S1_taught", when: "已學讀呼吸（flag_f027_main_breath_learned）且巡查完成", set_flag: "flag_f027_main_creek_surveyed"}
-- {from: "S1_breath", to: "S1_taught", when: "反序已巡查（flag_f027_main_creek_surveyed）且補課完成", set_flag: "flag_f027_main_breath_learned"}
-- {from: "S2_dispute", to: "S1_breath", when: "談判結案被擋：未懂呼吸，先補讀呼吸教學"}
-- {from: "S2_dispute", to: "S1_survey", when: "談判結案被擋：未巡查，先補溪谷巡查"}
-- {from: "S1_taught", to: "S2_dispute", when: "讀呼吸與巡查皆完成，正式談判"}
-- {from: "S2_dispute", to: "S2A_quiet_covenant", when: "分支A：紀錄蒐集齊全，談成守約限採", set_flag: "flag_f027_main_quiet_covenant"}
-- {from: "S2_dispute", to: "S2B_surveyed_quota", when: "分支B：測繪定額完成，震動預算上路", set_flag: "flag_f027_main_surveyed_quota"}
-- {from: "S2_dispute", to: "S2C_forced_mining", when: "分支C：武力接管採掘面，強行開採", set_flag: "flag_f027_main_forced_mining"}
-- {from: "S2A_quiet_covenant", to: "S3_corridor_boss", when: "岩壁側門開啟，進入迴廊（鈴陣校準、示警提前）"}
-- {from: "S2B_surveyed_quota", to: "S3_corridor_boss", when: "岩壁側門開啟，進入迴廊（常態＋相位預告）"}
-- {from: "S2C_forced_mining", to: "S3_corridor_boss", when: "強行開採後進入迴廊（開場計量 40、噴口常開）"}
-- {from: "S3_corridor_boss", to: "S4_handover", when: "擊敗龍眠守望者・磐瞳，霧散一瞬目睹谷底巨影翻身（非戰鬥現身）", set_flag: "flag_f027_vigil_handover"}
-failure_rules:
-- "反序觸發只要求補齊教學旗標，不鎖死主線；三分支互斥，結案後不可改選"
-- "巡查驚擾與談判蒐集失敗只消耗補給與時間；Boss 戰滅團依全塔通則處理，分支場地修正保留"
-- "第 25 層慘劇僅作時代背景，不描寫過程；不定義第 026/028 層內容"
+  quest_id: "quest-f027-main-sleep-and-vigil"
+  initial_state: "S0_arrival"
+  states:
+  - {id: "S0_arrival", note: "抵達隆貝爾轉移門廣場"}
+  - {id: "S1_breath", note: "讀呼吸教學：相位判讀與計量規則"}
+  - {id: "S1_survey", note: "溪谷巡查：淺灘、銀沙溪段與採掘面"}
+  - {id: "S1_taught", note: "讀呼吸與巡查皆完成，可談判結案"}
+  - {id: "S2_dispute", note: "靜默公約之爭（可先開啟對話，結案需 S1_taught）"}
+  - {id: "S2A_quiet_covenant", note: "分支A 情報/談判：守約限採"}
+  - {id: "S2B_surveyed_quota", note: "分支B 生活技/測繪：測繪定額"}
+  - {id: "S2C_forced_mining", note: "分支C 武力：強行開採"}
+  - {id: "S3_corridor_boss", note: "龍眠迴廊與守望台 Boss 戰"}
+  - {id: "S4_handover", note: "守望交接完成（非戰鬥現身演出後），第 27 層攻略完成"}
+  transitions:
+  - {from: "S0_arrival", to: "S1_breath", when: "與沈守拙或阿霧對話開啟主線（正序）"}
+  - {from: "S0_arrival", to: "S1_survey", when: "反序：先直奔溪谷巡查（震動示警攔截後學看霧聽鈴）"}
+  - {from: "S0_arrival", to: "S2_dispute", when: "反序：先去公會聯絡所圍觀爭論（僅開啟對話，不可結案）"}
+  - {from: "S1_breath", to: "S1_survey", when: "相位判讀完成，前往溪谷巡查", set_flag: "flag_f027_main_breath_learned"}
+  - {from: "S1_survey", to: "S1_breath", when: "反序巡查完成後回測溫所補課", set_flag: "flag_f027_main_creek_surveyed"}
+  - {from: "S1_survey", to: "S1_taught", when: "已學讀呼吸（flag_f027_main_breath_learned）且巡查完成", set_flag: "flag_f027_main_creek_surveyed"}
+  - {from: "S1_breath", to: "S1_taught", when: "反序已巡查（flag_f027_main_creek_surveyed）且補課完成", set_flag: "flag_f027_main_breath_learned"}
+  - {from: "S2_dispute", to: "S1_breath", when: "談判結案被擋：未懂呼吸，先補讀呼吸教學"}
+  - {from: "S2_dispute", to: "S1_survey", when: "談判結案被擋：未巡查，先補溪谷巡查"}
+  - {from: "S1_taught", to: "S2_dispute", when: "讀呼吸與巡查皆完成，正式談判"}
+  - {from: "S2_dispute", to: "S2A_quiet_covenant", when: "分支A：紀錄蒐集齊全，談成守約限採", set_flag: "flag_f027_main_quiet_covenant"}
+  - {from: "S2_dispute", to: "S2B_surveyed_quota", when: "分支B：測繪定額完成，震動預算上路", set_flag: "flag_f027_main_surveyed_quota"}
+  - {from: "S2_dispute", to: "S2C_forced_mining", when: "分支C：武力接管採掘面，強行開採", set_flag: "flag_f027_main_forced_mining"}
+  - {from: "S2A_quiet_covenant", to: "S3_corridor_boss", when: "岩壁側門開啟，進入迴廊（鈴陣校準、示警提前）"}
+  - {from: "S2B_surveyed_quota", to: "S3_corridor_boss", when: "岩壁側門開啟，進入迴廊（常態＋相位預告）"}
+  - {from: "S2C_forced_mining", to: "S3_corridor_boss", when: "強行開採後進入迴廊（開場計量 40、噴口常開）"}
+  - {from: "S3_corridor_boss", to: "S4_handover", when: "擊敗龍眠守望者・磐瞳，霧散一瞬目睹谷底巨影翻身（非戰鬥現身）", set_flag: "flag_f027_vigil_handover"}
+  failure_rules:
+  - "反序觸發只要求補齊教學旗標，不鎖死主線；三分支互斥，結案後不可改選"
+  - "巡查驚擾與談判蒐集失敗只消耗補給與時間；Boss 戰滅團依全塔通則處理，分支場地修正保留"
+  - "第 25 層慘劇僅作時代背景，不描寫過程；不定義第 026/028 層內容"
 ```
 
 ## 4. 世界狀態、獎勵與伏筆

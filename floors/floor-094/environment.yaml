@@ -1,0 +1,76 @@
+# 第 94 層全感官環境規格（Floor 94 Sensory Environment Spec）— 骨架
+# 對應第 IX 幕：蒼穹古紀與極限試煉（鋼鐵可見度 90%、直徑 1.35 km）
+# 數值接在第 80 層（72.4 kPa）、第 90 層（68.2 kPa）之後；細節之後補。
+floor: 94
+zone_id: "floor-094-cold-forge-terraces"
+zone_name: "熄爐階城與孤煙工坊【暫名】（階梯鍛造城、鏡鋼原、落鐵坡、外緣風廊、懸錘井）"
+strata_act: 9
+steel_visibility_percent: 90
+human_curator: "@jeffery0103"
+ai_assisted: true
+ai_role: "依十幕垂直生態總綱與第 80、90 層數值外推撰寫骨架，待人工核對"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 66.4   # 模擬高空低壓（第 90 層 68.2 再往上四層）；可玩性優先，不按真實海拔
+  air_density_kg_m3: 0.86
+  water_boiling_point_c: 88.4      # 66.4 kPa 下水的沸點約 88 °C；淬火槽、商隊營地的湯都受影響
+
+climate:
+  base_temp_c:
+    day: -8.0
+    night: -19.0
+  humidity_percent: 18
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [8.0, 22.0]
+    gust_character: "熄爐街台地的石牆擋掉大半，街上 2–5 m/s；鏡鋼原和外緣風廊常風 12–18 m/s，風廊外側有上升氣流把人往上托。陣風吹過整排冷煙囪時，會發出一陣低沉的空洞風聲"
+  weather_cycle:
+    - state: "stratosphere_clear"
+      probability: 0.55
+    - state: "glare_high_sun"
+      probability: 0.25
+    - state: "rime_fog"
+      probability: 0.15
+    - state: "iron_fall_squall"   # 強陣風把第 95 層底盤邊緣的隕鐵碎屑吹落到落鐵坡
+      probability: 0.05
+
+lighting:
+  sky_dome_ceiling_height_m: 205   # 暫定，接在第 80 層 260 m、第 90 層 220 m 之後；層距上游待定
+  sunlight_kelvin_noon: 7600
+  sunset_kelvin: 3300
+  night_ambient_source: "平流層深藍星空與淡極光、鏡鋼原把整片星空映在腳下；城裡只有孤煙之家一扇窗和門口小爐的橘光（攻略隊紮營後，第 1 階多出一片營火）"
+  steel_castle_visibility: "90% 外露：頭頂的天幕離得很近（投影在第 95 層的底盤上），台地石牆裡嵌著裸鋼樑；鏡鋼原整片是拋光鋼板"
+
+sensory_details:
+  olfactory_scents:
+    - source: "熄爐街的冷鍛爐"
+      intensity: 0.3
+      note: "很淡的舊煤灰和冷鐵味，被冷空氣壓得幾乎聞不到"
+    - source: "孤煙之家"
+      intensity: 0.7
+      note: "松木柴煙、煮燕麥和羊油的味道；全城唯一有食物味的地方"
+    - source: "落鐵坡"
+      intensity: 0.5
+      note: "隕鐵碎屑互相摩擦後的乾燥金屬腥味"
+  tactile_surfaces:
+    - material: "熄爐街的磨損石階"
+      friction: 0.62
+      temperature_feel: "整天都冰，清晨結薄霜"
+      footstep_feedback: "乾脆，回聲很短（空氣稀薄）"
+    - material: "鏡鋼原的拋光鋼板"
+      friction: 0.30
+      temperature_feel: "白天被曬得微溫，入夜急冷；赤手摸會黏"
+      footstep_feedback: "金屬悶響，鞋底容易打滑"
+    - material: "落鐵坡的隕鐵碎塊"
+      friction: 0.45
+      temperature_feel: "冰冷、邊緣銳利"
+      footstep_feedback: "碎塊滑動的沙沙聲，偶爾整片往下滑"
+    - material: "外緣風廊的鋼格柵"
+      friction: 0.55
+      temperature_feel: "冷，手套會黏在欄杆上"
+      footstep_feedback: "格柵輕微震動，腳下看得到雲海"
+  soundscape_layers:
+    ambient_bed: "高空風穿過一整排冷煙囪的低沉風聲；沒有市集、沒有打鐵、沒有鐘"
+    midground_events: ["孤煙之家劈柴聲", "屋簷霜塊掉落", "巴托的掃帚刮過望台石板", "黃昏蘿娜清唱家族曲（家人的詞，沒有唱完）"]
+    spatial_acoustics: "空氣稀薄，聲音傳不遠、回聲短；懸錘井內鐵錘本身無聲，只有它推過來的風壓聲"

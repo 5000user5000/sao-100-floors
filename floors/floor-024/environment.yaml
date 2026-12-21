@@ -1,0 +1,50 @@
+floor: 24
+zone_id: floor-024-dawn-harbor
+zone_name: 晨曦漁港
+human_curator: "@YiShan8787"
+ai_assisted: true
+ai_role: Codex 草擬港區感官參數與船班判定。
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.3
+  air_density_kg_m3: 1.225
+climate:
+  base_temp_c: { day: 22, night: 15 }
+  humidity_percent: 78
+  wind:
+    dominant_direction: NW
+    speed_m_s_range: [1, 10]
+    gust_character: 桅杆旗繩先響，浮板接著由西北向東南起伏
+  weather_cycle:
+    - { state: clear, probability: 0.55 }
+    - { state: light_rain, probability: 0.25 }
+    - { state: lake_fog, probability: 0.20 }
+lighting:
+  sky_dome_ceiling_height_m: 380
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 3000
+  night_ambient_source: 棧橋燈罩向下投光，留出可讀水紋的暗帶
+  steel_castle_visibility: 晴日可從魚市棚頂間看見上層底部的橫樑
+sensory_details:
+  olfactory_scents:
+    - { source: 工棚, intensity: 0.4, note: 加熱松脂的甜味 }
+    - { source: 魚市, intensity: 0.6, note: 濕網與魚鱗的腥氣 }
+  tactile_surfaces:
+    - material: 濕木板
+      friction: 0.55
+      temperature_feel: 清晨冰涼，午後略暖
+      footstep_feedback: 鞋底擠出水聲，板端輕彈
+  soundscape_layers:
+    ambient_bed: 橋底連續的拍水聲
+    midground_events: [魚販敲桶, 繩結撞桅, 船底擦過護木]
+    spatial_acoustics: 棚下桶聲短促，外港鐘聲拖長
+ferry:
+  from: dawn-harbor
+  to: duel-island
+  interval_game_minutes: 30
+  crossing_game_minutes: 6
+  suspend_at_wind_m_s: 9
+  suspend_weather: [lake_fog]
+  walking_route: [dawn-harbor, panareze, duel-island]
+  # 繞過主城南側與東側的航線，公尺，x 向東、y 向北
+  path: [[-424, -10], [-416, -44], [-330, -150], [-200, -206], [180, -206], [420, -120], [520, 60], [540, 300], [470, 560], [406.2, 640], [406.2, 670]]

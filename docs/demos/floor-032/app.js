@@ -893,7 +893,9 @@ function controls() {
       if (!jump) vy = 4;
     } else act(action);
   });
-  addEventListener('keyup', keys.release);
+  addEventListener('keyup', (e) => {
+    if (keys.release(e) && ready) save();
+  });
   function suspend() {
     remainder = 0;
     keys.clear();
@@ -1336,7 +1338,7 @@ function stopPlayback() {
   clearTimeout(zoneTimer);
 }
 addEventListener('pagehide', (event) => {
-  if (ready) save();
+  if (ready) save({ leaving: !event.persisted });
   if (event.persisted) return;
   stopPlayback();
   const freed = new Set();

@@ -1,0 +1,88 @@
+{
+  "ai_assisted": true,
+  "human_reviewed": false,
+  "publisher": "tevy",
+  "license": "CC0-1.0",
+  "terms": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "models": [
+    {
+      "slug": "cherry-blossom-tree",
+      "name": "Cherry Blossom Tree",
+      "url": "https://tevy.dev/models/cherry-blossom-tree",
+      "source": "https://tevy.dev/models/cherry-blossom-tree.json",
+      "height": 7.825,
+      "files": [
+        {
+          "lod": 0,
+          "url": "https://tevy.dev/models/cherry-blossom-tree/v1/lod0.glb",
+          "bytes": 1778124,
+          "sha256": "47ca17561d08a92bb61777dcd524657ef94b85be1d0a29980c2dceeae1815482"
+        },
+        {
+          "lod": 1,
+          "url": "https://tevy.dev/models/cherry-blossom-tree/v1/lod1.glb",
+          "bytes": 559696,
+          "sha256": "02bffd00e029da46e51c26ba92bff3d97046ea4a02419a9fc68130335e006225"
+        },
+        {
+          "lod": 2,
+          "url": "https://tevy.dev/models/cherry-blossom-tree/v1/lod2.glb",
+          "bytes": 167632,
+          "sha256": "76c6ce16b2cd483df97a9a5b6ca56d4af45e83f2d5bdbca9ffb435f0a6c02e7f"
+        }
+      ]
+    },
+    {
+      "slug": "sugar-maple",
+      "name": "Sugar Maple",
+      "url": "https://tevy.dev/models/sugar-maple",
+      "source": "https://tevy.dev/models/sugar-maple.json",
+      "height": 17.571,
+      "files": [
+        {
+          "lod": 0,
+          "url": "https://tevy.dev/models/sugar-maple/v1/lod0.glb",
+          "bytes": 3342772,
+          "sha256": "d547bb9c13356e0fa67bbc7e1a344b602d43aabe8afe93f7adfbffd74179449d"
+        },
+        {
+          "lod": 1,
+          "url": "https://tevy.dev/models/sugar-maple/v1/lod1.glb",
+          "bytes": 1475640,
+          "sha256": "cb73dd1498a88af6956c4f49b6817ba23d9d722d53146ef61d7580b98b677519"
+        },
+        {
+          "lod": 2,
+          "url": "https://tevy.dev/models/sugar-maple/v1/lod2.glb",
+          "bytes": 712964,
+          "sha256": "9fb13ffb72b026e824dc747a6d49bf6a842450404b06a78fd9df05c4e965128b"
+        }
+      ]
+    },
+    {
+      "slug": "norway-spruce",
+      "name": "Norway Spruce",
+      "url": "https://tevy.dev/models/norway-spruce",
+      "source": "https://tevy.dev/models/norway-spruce.json",
+      "height": 20.595,
+      "files": [
+        {
+          "lod": 1,
+          "url": "https://tevy.dev/models/norway-spruce/v1/lod1.glb",
+          "bytes": 1837856,
+          "sha256": "1a99b9b1d8c5307337c204e4db26cecaf6493e4c2e11f51f6254d822dd1e6d07"
+        },
+        {
+          "lod": 2,
+          "url": "https://tevy.dev/models/norway-spruce/v1/lod2.glb",
+          "bytes": 507592,
+          "sha256": "2dbb026f880470e94924e9eb99acba144a7486ecc27908487235a1558b91285f"
+        }
+      ]
+    }
+  ],
+  "pack": {
+    "bytes": 21944117,
+    "sha256": "0c99602be95019f2677f1d9b5dba817b7e65e93252f0d869373856e7f239eb32"
+  }
+}

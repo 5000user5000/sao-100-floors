@@ -82,3 +82,18 @@ quest_state_machine:
 - **旗標影響**：three_rules_learned 解鎖竹海導航輔助；disciplined_approach 使 Boss 戰開場落葉密度常態且首輪風向預先播報；forced_breakthrough 使 Boss 戰開場落葉密度最高檔、首輪無「無風」喘息（見 boss.md 第 2 節場地修正）；approach_mapped 使參道補給點常駐（caravan_seed_to_f011 則使其提前額外開放）；boss_defeated 開啟上層階梯，竹取町與筍芽村轉為後方補給聚落。
 - **合規獎勵**：Boss 掉落與 LA 見 [`../boss.md`](../boss.md) 第 5 節（EXP／Col 為總池、依參戰貢獻分配，36 人平均每人 EXP 9,000、Col 1,500）；主線完成額外獎勵為**每位完成者各得 EXP 3,000**（個人獎勵、非總池、組隊不瓜分），與 Boss 平均份額合計約 EXP 12,000，約 Lv.19 升級經驗 27,853 的 43%。
 - **伏筆**：商隊種子 `flag_f010_caravan_seed_to_f011` 與竹鋼工法通往上層接力；青葉去留依支線分支，不替上層定稿。
+
+## 5. 劇情回收對照（Payoff）
+
+下表把既有支線旗標在主線中的回收點集中列明，**不新增旗標、獎勵或鄰層定義**。未完成支線時主線仍可完整推進；差異只在對話、準備資訊與戰後態度，不鎖死攻略。
+
+| 前置伏筆／旗標 | 主線回收點 | 無旗標版本 |
+| :--- | :--- | :--- |
+| 師範劍理「急著出劍的人，先把自己的破綻遞給對手」 | 第三幕看破居合首次觸發後，情報員以同一句話提醒全隊改用佯攻；戰後師範只問「聽見安靜了嗎」 | 仍由 Boss 架勢、鞘鳴與落葉密度教學看破 |
+| `flag_f010_bamboo_navigation_learned`／`flag_f010_child_rescued` | 第一幕一項感官檢定自動通過；戰後小滿在筍芽村公告板旁考玩家辨竹節，回收導航教學 | 三處信標照常測繪，小滿維持一般採集對話 |
+| `flag_f010_disciple_reconciled`／`flag_f010_disciple_departed` | 前者青葉可受聘嚮導，戰後回道場門口而不入內，師範默許；後者演武場木劍刻「不急」，師範提及遠行弟子時停頓 | 青葉不介入主線，道場維持日常對練 |
+| `flag_f010_teahouse_trust`／`flag_f010_information_buyout` | 前者阿千代在第二幕前提供進階路線交換；後者風見慎以較低情報價出售路線標註，但茶屋進階交換不開放 | 隊伍自行驗證假捷徑，代價為時間與補給 |
+| `flag_f010_false_bamboo_route_exposed` | 第二幕假捷徑死路預先標記，採集者回流近郊，參道公告板保留澄清告示 | 迷宮中自行驗證並標記死路 |
+| `flag_f010_blade_pattern_restored`／`flag_f010_blade_pattern_sealed` | 前者源三在戰前開放改良竹紋刀與工法對話；後者工坊走無紋實用路線、維護價格下降 10%，戰後不再提拓本 | 鍛冶町維持一般維護與訂製服務 |
+| `flag_f010_caravan_seed_to_f011` | 第二幕參道補給點提前額外開放並出現護衛招募公告；戰後商隊種子只作跨層伏筆，不替第 011 層定主題、物價或任務 | 補給點於 `flag_f010_main_approach_mapped` 後常駐開放 |
+| `flag_f010_main_disciplined_approach`／`flag_f010_main_forced_breakthrough` | 前者戰後情報員承認「慢，才是這次的快」；後者師範只評「活著回來，不等於學會」 | 分支二選一，兩者互斥，皆可通關 |

@@ -32,7 +32,10 @@ export function initSharedProps(scene, { eco = false, getChamber = null, sharedG
   const loaded = {};
   let ally = null, allyTimer = 0;
   if (eco) return { loaded, triggerSwitchAlly: () => false };
-  const defer = window.requestIdleCallback || ((fn) => setTimeout(fn, 600));
+  // timeout 必填：同共用天空，每幀算圖時無 timeout 的 idle 回呼可能永遠不跑。
+  const defer = window.requestIdleCallback
+    ? (fn) => requestIdleCallback(fn, { timeout: 4000 })
+    : (fn) => setTimeout(fn, 600);
   defer(async () => {
     try {
       const { loadEnvGlb } = await import('../floor-001/env-model-loader.js');

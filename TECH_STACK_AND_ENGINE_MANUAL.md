@@ -1,5 +1,7 @@
 # 🛠️ 2026–2027 頂級 Web 3D 遊戲引擎、百層多風格共創與 SAO 特效開發手冊
 
+> AI 開發樓層前先查 [共用系統接入索引](systems/integration/README.md)。新增共用系統時同步登記適用條件、來源與驗法。
+
 > **給全球不同風格的開源創作者與 AI 程式代理（Claude Code / Codex / Gemini / Cursor）的零歧義技術憲章。 驗證基準：2026 年 12 月最新生產環境標準（Three.js `r187` / WebGPU 四大瀏覽器原生普及 / Rapier3D WASM）。** 本手冊所有套件名稱、API 簽名、著色器節點與生命週期均已對照最新官方遷移指南逐項核驗，確保 **第 1–99 層純單機多流派創作（零伺服器負擔、支援 AI 攻略夥伴 `Switch!`）** 與 **唯獨第 100 層（紅玉宮）**全球玩家共同進入 皆可由 AI 代理與人類開發者零報錯直接實作！
 
 ---
@@ -531,7 +533,11 @@ export async function createAincradPhysics(groundFriction = 0.75) {
 
 ## 9. 🎮 跨端操控、手把雙馬達震動與 GPU 三檔自動畫質分級
 
-- 操控支援：鍵鼠（WASD 移動、左鍵斬擊／蓄力劍技、右鍵彈反、Space 閃避、Q 呼叫 `Switch!`、Tab 鎖敵、F 捏結晶）+ **Gamepad API 手把（彈反與 Boss 重踏觸發 `vibrationActuator.playEffect('dual-rumble', ...)` 雙馬達震動）** + 行動端自適應觸控。
+<!-- ai_assisted: true · human_reviewed: false · RFC-0004 desktop migration -->
+- **桌面鍵鼠現行預設不變**。WASD 移動、左鍵斬擊／蓄力劍技、右鍵彈反、Space 閃避、Q 呼叫 `Switch!`、Tab 鎖敵、F 捏結晶。新建與既有樓層均維持現行預設，保留既有操作相容性。
+- **RFC-0004 候選鍵位，僅供選用試行**。有意試行的樓層可依 [S08](systems/integration/README.md) 接入[共用鍵鼠模組](docs/shared/desktop-input/README.md)。試行版探索與戰鬥共用[候選鍵表](rfcs/0004-unified-desktop-input.md#預設鍵位)，例如 F 互動、E 劍技、Q 爆發、Space 跳躍、Tab 輪盤。缺少對應能力時不得借鍵。新舊監聽互斥，保留原版供回退。
+- **正式切換條件**。依 [#297 決議](https://github.com/waterdolphinkiller/sao-100-floors/issues/297)，先以隔離實機與真人盲測比較右鍵彈反和右鍵閃避／衝刺（後者須提供免開輪盤的即時彈反入口），並比較閃避 A 放開判定與 B 按下即閃。每項測試須達 10 次至少成功 9 次、零誤觸且不低於原版。通過測試並完成至少 72 小時的 Tier 4 公開討論、取得社群共識後，才可正式切換預設。
+- **其他裝置**沿用原有支援。**Gamepad API 手把（彈反與 Boss 重踏觸發 `vibrationActuator.playEffect('dual-rumble', ...)` 雙馬達震動）** + 行動端自適應觸控。
 - **GPU** 三檔自動分級：
   - **Ultra（獨顯 / Apple Silicon）**：`1.55x` DPR + 全解析度體積霧 + 14-tap Contact AO + 雙平面即時水體反射。
   - **High（主流筆電）**：`1.35x` DPR + 半解析度霧氣與反射緩衝 + 單層 2048 px 陰影 + 8-tap Contact AO。
@@ -551,6 +557,7 @@ export async function createAincradPhysics(groundFriction = 0.75) {
 | **4. 全站零依賴「LINK START」**帳號登入過場模組 | `docs/shared/link-start-login.js` | 零外部依賴、不搶渲染上下文，3 行代碼即可接入五感校準、NerveGear 玻璃登入窗（跨層記憶本地玩家 ID）、彩虹光環潛行與樓層標題揭示。 |
 | **5. 11 骨骼真實人體步態載入器 ＋ 零重複複用共用 CC0 PBR / HDRI** | `docs/demos/floor-001/glb-rig-loader.js`<br>`assets/README.md` | 內建 `MeshoptDecoder` 與 11 骨真實膝蓋彎曲鎖地步態；石材、木紋與晴空 HDRI 直接以相對路徑 `../floor-001/textures/pbr/` 複用。 |
 | **6. 1.62 m 人眼高度英雄框景構圖進場 ＋ 日暮切換 ＋ 免音檔 WebAudio** 聲景 | `docs/demos/floor-041/index.html`<br>`docs/demos/floor-080/index.html` | 預設進場落在 1.62 m 人眼高度的街道或觀景台框景構圖（前景拱門框景＋中景地標＋微動態），搭配一鍵日暮切換與程序化海浪／強風聲景。 |
+| **7. Web 3D 大型場景效能優化與 AI 轉 3D 避坑指南（1–100 層通用工程版）** | `docs/guides/web3d-optimization-guide.md` | 整理自 250 個 `.glb` 壓力測試的跨主題通用規範：6 層視距預算、移除 `transmission` 重繪、`uniform` 收斂與預傳貼圖根治轉視角凍結、貼圖分級控 VRAM、Chrome 4 大限制、`2K/4K` 雙檔策略、AI 轉 3D 防糊與 13 項速查表。 |
 
 ---
 

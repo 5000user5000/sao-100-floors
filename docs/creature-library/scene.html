@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <!-- ai_assisted: true · human_reviewed: false -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#103738" />
+    <link rel="icon" href="data:," />
+    <title>場景｜芽角兔樓層試接 · ACL</title>
+    <link rel="stylesheet" href="trial/host.css" />
+  </head>
+  <body>
+    <script>
+      if (new URLSearchParams(location.search).get('view') === 'compact')
+        document.documentElement.classList.add('compact')
+    </script>
+    <header>
+      <nav>
+        <a class="brand" href="index.html" aria-label="回生物素材庫首頁"
+          ><svg
+            width="32"
+            height="32"
+            viewBox="0 0 32 32"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linejoin="round"
+          >
+            <path d="M2 25 13 6l5 9 4-6 8 16H2ZM9 14l4 3 3-4m-3 11 5-9" />
+          </svg>
+          ACL</a
+        >
+        <a href="index.html#v=working">開發中</a><i>/</i><a id="back" href="import.html">匯入樓層</a><i>/</i
+        ><span class="where">場景試接</span> <small>本機版</small>
+      </nav>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <div class="kicker" id="where">試驗場</div>
+          <h1><b id="place"></b><span id="descriptor">芽角兔試接</span></h1>
+        </div>
+        <a id="switch" class="link" href="import.html">切換場景</a>
+      </div>
+      <div class="layout">
+        <section class="view">
+          <div class="viewport">
+            <canvas
+              id="view"
+              tabindex="0"
+              aria-label="樓層試接畫面。拖曳轉動，滾輪縮放，方向鍵調整，Home 回到近景"
+            ></canvas>
+            <div class="hud">
+              <span id="lamp"></span><strong id="state">準備中</strong><b id="motion"></b>
+            </div>
+            <div class="hud count" id="countLabel">0 隻</div>
+            <div id="cover" role="status">正在載入試驗場…</div>
+            <div class="camera">
+              <button id="home" aria-pressed="true">近景</button
+              ><button id="wide" aria-pressed="false">環境</button>
+            </div>
+            <button id="toggle" disabled>暫停</button>
+          </div>
+          <div class="observe">
+            <div class="metric">
+              <strong>觀察距離</strong><output id="meters" for="distance">6.0 m</output>
+            </div>
+            <input
+              aria-label="第一隻的觀察距離"
+              type="range"
+              min="0.5"
+              max="8"
+              step=".1"
+              value="6"
+              id="distance"
+              disabled
+            />
+            <div class="steps">
+              <button id="near" data-range="3" disabled>靠近 <span>3 m</span></button
+              ><button id="close" data-range="1" disabled>貼近 <span>1 m</span></button
+              ><button id="far" data-range="6" disabled>退遠 <span>6 m</span></button>
+            </div>
+            <p class="hint" id="hint">按「靠近」觀察警戒，貼近看牠跳離，再退遠讓牠放鬆。</p>
+          </div>
+        </section>
+        <aside>
+          <h2>樓層設定 <span id="floor"></span></h2>
+          <fieldset id="settings" disabled>
+            <label>起始位置<select id="site"></select></label>
+            <div class="split">
+              <label
+                >數量<select id="count">
+                  <option value="1">1 隻</option>
+                  <option value="2">2 隻</option>
+                  <option value="3">3 隻</option>
+                </select></label
+              >
+              <label>重生間隔<select id="respawn"></select></label>
+            </div>
+          </fieldset>
+          <p id="point" class="hint"></p>
+          <div class="pair">
+            <button id="leave" disabled>暫離一隻</button><button id="reset" disabled>重設位置</button>
+          </div>
+          <div class="pair">
+            <button id="remove" disabled>移除全部</button><button id="reload" disabled>重新載入</button>
+          </div>
+          <p id="status" role="status">準備場景中</p>
+          <div class="bar"></div>
+          <button class="primary" id="import" disabled>匯入試接包</button>
+          <input type="file" id="package" accept=".zip,application/zip" hidden />
+          <div class="minor">
+            <button id="save" disabled>匯出設定</button><span></span
+            ><button id="load" disabled>載入設定</button>
+          </div>
+          <input type="file" id="config" accept=".json,application/json" hidden />
+          <p class="hint" id="scope">場景試接僅供本機審閱。</p>
+        </aside>
+      </div>
+      <div id="error" role="alert" hidden></div>
+      <details>
+        <summary>版本、來源與試接範圍</summary>
+        <p id="version"></p>
+        <p>
+          模型為團隊自製，原設定由 @CyberNovaPixelPulse
+          署名。僅驗證無戰鬥活動，沒有連接帳號、獎勵、正式存檔或共用生態。設定及重生秒數只影響此頁。AI
+          協作，尚待人工審閱，供審查者本機試接。
+        </p>
+        <code id="digest"></code>
+        <p id="origin"></p>
+      </details>
+      <footer><span>Aincrad Creature Library</span><span>本機試接不計入正式採用</span></footer>
+    </main>
+    <noscript>請啟用 JavaScript。</noscript>
+    <script src="trial/start.js"></script>
+  </body>
+</html>

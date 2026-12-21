@@ -4,7 +4,8 @@ quest_id: "quest_f007_mediation_cage"
 name_zh: "收購價調停與籠門的聲音"
 type: "side_chain"
 duration_min: 60
-recommended_level: "15-19"
+recommended_level: 15
+recommended_level_range: "15-19"
 giver_npc: "npc_f007_dora"
 world_flags_set: ["flag_f007_arena_strike", "flag_f007_arena_festival", "flag_f007_aru_compromised", "flag_f007_old_arena_open"]
 prerequisites: ["與朵拉或阿爐對話"]

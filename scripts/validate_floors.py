@@ -10,10 +10,13 @@ Checks:
   6. Frontmatter completeness (template keys), status enum, and value types
   7. environment.yaml identity keys, floor match, and basic numeric ranges
   8. Embedded ```yaml persona blocks inside npcs/*.md (syntax & indentation)
+  9. Progression curve check against systems/progression-curve.yaml (RFC-0003:
+     non-blocking [WARN] by default; --strict-progression turns warnings into errors)
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -26,6 +29,7 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 FLOORS_DIR = ROOT / "floors"
 INDEX_FILE = FLOORS_DIR / "INDEX.md"
+PROGRESSION_FILE = ROOT / "systems" / "progression-curve.yaml"
 
 FLOOR_DIR_PATTERN = re.compile(r"^floor-(\d{3})$")
 # Keys from templates/floor-template.md; every merged floor already carries all of them.
@@ -52,6 +56,160 @@ PERSONA_SUBKEYS = {
     "speech_style", "knowledge_scope", "values", "daily_routine",
     "dialogue_hooks", "boundaries",
 }
+
+
+def _parse_int_pair(raw: str) -> tuple[int, int] | None:
+    m = re.fullmatch(r"\[\s*(\d+)\s*,\s*(\d+)\s*\]", raw.strip())
+    if not m:
+        return None
+    return int(m.group(1)), int(m.group(2))
+
+
+def parse_progression_curve(path: Path | None = None) -> list[dict[str, object]]:
+    """Parse strata_bands from systems/progression-curve.yaml (PyYAML or stdlib fallback)."""
+    target = path or PROGRESSION_FILE
+    if not target.exists():
+        return []
+
+    text = target.read_text(encoding="utf-8")
+    if _pyyaml is not None:
+        try:
+            parsed = _pyyaml.safe_load(text)
+            if isinstance(parsed, dict) and isinstance(parsed.get("strata_bands"), list):
+                bands: list[dict[str, object]] = []
+                for item in parsed["strata_bands"]:
+                    if not isinstance(item, dict):
+                        continue
+                    floors = item.get("floors")
+                    lvl = item.get("player_level_range")
+                    hp = item.get("boss_hp_bars")
+                    raid = item.get("recommended_raid_size")
+                    if isinstance(floors, list) and len(floors) == 2:
+                        bands.append({
+                            "act": int(item.get("act", 0)),
+                            "floors": (int(floors[0]), int(floors[1])),
+                            "player_level_range": (int(lvl[0]), int(lvl[1])) if isinstance(lvl, list) and len(lvl) == 2 else None,
+                            "boss_hp_bars": (int(hp[0]), int(hp[1])) if isinstance(hp, list) and len(hp) == 2 else None,
+                            "recommended_raid_size": (int(raid[0]), int(raid[1])) if isinstance(raid, list) and len(raid) == 2 else None,
+                        })
+                return bands
+        except Exception:
+            pass
+
+    # Pure stdlib fallback parser for strata_bands
+    bands = []
+    current: dict[str, object] | None = None
+    in_strata = False
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if stripped.startswith("strata_bands:"):
+            in_strata = True
+            continue
+        if in_strata and not raw_line.startswith((" ", "\t")) and ":" in stripped:
+            break
+        if not in_strata:
+            continue
+
+        act_match = re.match(r"^\s*-\s*act:\s*(\d+)", raw_line)
+        if act_match:
+            if current and "floors" in current:
+                bands.append(current)
+            current = {"act": int(act_match.group(1))}
+            continue
+        if current is None or ":" not in stripped:
+            continue
+        key, val = stripped.split(":", 1)
+        key = key.strip()
+        val = val.split(" #", 1)[0].strip()
+        if key in {"floors", "player_level_range", "boss_hp_bars", "recommended_raid_size"}:
+            pair = _parse_int_pair(val)
+            if pair is not None:
+                current[key] = pair
+    if current and "floors" in current:
+        bands.append(current)
+    return bands
+
+
+def find_stratum_band(floor_num: int, bands: list[dict[str, object]]) -> dict[str, object] | None:
+    for band in bands:
+        floors = band.get("floors")
+        if isinstance(floors, tuple) and floors[0] <= floor_num <= floors[1]:
+            return band
+    return None
+
+
+def validate_progression_curve(
+    entry: Path,
+    floor_num: int,
+    frontmatter: dict[str, str],
+    bands: list[dict[str, object]],
+    root_dir: Path | None = None,
+) -> list[str]:
+    """Return progression-curve warnings for README recommended_level and boss.md stats."""
+    findings: list[str] = []
+    band = find_stratum_band(floor_num, bands)
+    if band is None:
+        return findings
+
+    base = root_dir or ROOT
+    act_num = band.get("act", "?")
+
+    # 1. Check README.md recommended_level against Act player_level_range
+    level = frontmatter.get("recommended_level", "")
+    level_match = re.fullmatch(r"(\d+)\s*-\s*(\d+)", level)
+    lvl_range = band.get("player_level_range")
+    if level_match and isinstance(lvl_range, tuple):
+        low, high = int(level_match.group(1)), int(level_match.group(2))
+        if low <= high and (low < lvl_range[0] or high > lvl_range[1]):
+            rel_readme = (entry / "README.md").relative_to(base)
+            findings.append(
+                f"{rel_readme} recommended_level '{level}' is outside Act {act_num} "
+                f"progression-curve range {lvl_range[0]}-{lvl_range[1]}"
+            )
+
+    # 2. Check boss.md frontmatter when present
+    boss_file = entry / "boss.md"
+    if boss_file.exists():
+        rel_boss = boss_file.relative_to(base)
+        boss_fm = extract_frontmatter(boss_file.read_text(encoding="utf-8"))
+        if boss_fm:
+            if boss_fm.get("floor") not in (None, str(floor_num)):
+                findings.append(
+                    f"{rel_boss} frontmatter floor={boss_fm.get('floor')} "
+                    f"does not match directory {entry.name}"
+                )
+
+            hp_raw = boss_fm.get("hp_bars", "")
+            hp_range = band.get("boss_hp_bars")
+            if hp_raw and isinstance(hp_range, tuple):
+                try:
+                    hp_val = int(hp_raw)
+                    if not (hp_range[0] <= hp_val <= hp_range[1]):
+                        findings.append(
+                            f"{rel_boss} hp_bars={hp_val} is outside Act {act_num} "
+                            f"progression-curve range {hp_range[0]}-{hp_range[1]}"
+                        )
+                except ValueError:
+                    findings.append(f"{rel_boss} hp_bars must be an integer, got '{hp_raw}'")
+
+            raid_raw = boss_fm.get("recommended_raid_size", "")
+            raid_range = band.get("recommended_raid_size")
+            if raid_raw and isinstance(raid_range, tuple):
+                try:
+                    raid_val = int(raid_raw)
+                    if not (raid_range[0] <= raid_val <= raid_range[1]):
+                        findings.append(
+                            f"{rel_boss} recommended_raid_size={raid_val} is outside Act {act_num} "
+                            f"progression-curve range {raid_range[0]}-{raid_range[1]}"
+                        )
+                except ValueError:
+                    findings.append(
+                        f"{rel_boss} recommended_raid_size must be an integer, got '{raid_raw}'"
+                    )
+
+    return findings
 
 
 def validate_npc_yaml_blocks(floor_dir: Path) -> list[str]:
@@ -210,9 +368,15 @@ def validate_index(rows: dict[int, dict[str, str]]) -> list[str]:
     return errors
 
 
-def validate_floor_dirs(index_rows: dict[int, dict[str, str]]) -> tuple[list[str], int]:
+def validate_floor_dirs(
+    index_rows: dict[int, dict[str, str]],
+    bands: list[dict[str, object]] | None = None,
+    warnings: list[str] | None = None,
+    strict_progression: bool = False,
+) -> tuple[list[str], int]:
     errors: list[str] = []
     valid_count = 0
+    progression_bands = bands if bands is not None else parse_progression_curve()
 
     if not FLOORS_DIR.exists():
         return ["Missing floors/ directory"], 0
@@ -269,6 +433,14 @@ def validate_floor_dirs(index_rows: dict[int, dict[str, str]]) -> tuple[list[str
         level_match = re.fullmatch(r"(\d+)\s*-\s*(\d+)", level)
         if level and (not level_match or int(level_match.group(1)) > int(level_match.group(2))):
             errors.append(f"{rel_readme} recommended_level '{level}' is not a '<low>-<high>' range")
+
+        # Progression curve checks (RFC-0003: non-blocking warnings unless strict_progression=True).
+        if progression_bands:
+            prog_findings = validate_progression_curve(entry, floor_num, frontmatter, progression_bands)
+            if strict_progression:
+                errors.extend(prog_findings)
+            elif warnings is not None:
+                warnings.extend(prog_findings)
 
         # Directory <-> INDEX consistency.
         row = index_rows.get(floor_num)
@@ -366,11 +538,29 @@ def validate_floor_dirs(index_rows: dict[int, dict[str, str]]) -> tuple[list[str
     return errors, valid_count
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Validate SAO 100 Floors repository specs.")
+    parser.add_argument(
+        "--strict-progression",
+        action="store_true",
+        help="Treat progression-curve mismatches as errors instead of non-blocking warnings.",
+    )
+    args = parser.parse_args(argv)
+
     index_rows, errors = parse_index()
     errors.extend(validate_index(index_rows))
-    dir_errors, valid_count = validate_floor_dirs(index_rows)
+    warnings: list[str] = []
+    dir_errors, valid_count = validate_floor_dirs(
+        index_rows,
+        warnings=warnings,
+        strict_progression=args.strict_progression,
+    )
     errors.extend(dir_errors)
+
+    if warnings:
+        print("Progression warnings (non-blocking; see systems/progression-curve.yaml):")
+        for warn in warnings:
+            print(f"  [WARN] {warn}")
 
     if errors:
         print("Validation FAILED:")

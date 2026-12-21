@@ -1,0 +1,143 @@
+# 第 36 層全感官環境規格（Floor 36 Sensory Environment Spec）
+# 全原創註明：原作未描寫第 36 層；地貌承 35 層疏林漸退的過渡設計，
+# 溫度/氣壓/霧潮參數皆為本計畫原創校準值，非原作公布數值。
+floor: 36
+zone_id: "floor-036-twin-map-ford"
+zone_name: "雙圖驛霧河測繪"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 依原創地貌整理五感與霧潮參數，待逐字審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 93.5
+  air_density_kg_m3: 1.09
+  note: "Act IV 中層高度；負擔來自河霧低能見度與濕滑石面，不做窒息懲罰"
+
+climate:
+  base_temp_c:
+    day: 18.0
+    night: 10.0
+  humidity_percent: 72
+  wind:
+    dominant_direction: "NE"
+    speed_m_s_range: [1.0, 4.5]
+    gust_character: "河谷風沿霧河而下，霧潮時風先停、霧再起；聲音在霧中距離被低估"
+  weather_cycle:
+    - state: "river_fog"
+      probability: 0.40
+    - state: "clear_mild"
+      probability: 0.35
+    - state: "light_rain"
+      probability: 0.20
+    - state: "fog_tide_surge"
+      probability: 0.05
+
+lighting:
+  sky_dome_ceiling_height_m: 270
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2950
+  night_ambient_source: "雙圖驛窗光、渡口石燈、標石銅標反光；淺灘夜間靠標石與水聲辨路"
+  steel_castle_visibility: "約 30%（Act IV 基準）：測繪塔鋼肋、水門鉚接結構、上一層底盤陰影；主城維持白牆紅瓦與河石地基"
+  fog_note: "霧密度與色票須校準，不得洗白遠景；遠峽剪影在霧散時可見（伏筆）"
+
+sensory_details:
+  olfactory_scents:
+    - source: "霧河淺灘"
+      intensity: 0.7
+      note: "河水、濕石與水草味；霧潮漲水時多一絲泥腥"
+    - source: "渡口市集"
+      intensity: 0.55
+      note: "熱湯、皮革、濕木頭與貨箱麻繩味"
+    - source: "登記所"
+      intensity: 0.4
+      note: "紙、墨與測繪銅的金屬味"
+  tactile_surfaces:
+    - material: "河階石板道"
+      friction: 0.68
+      temperature_feel: "白天微溫，霧潮後濕滑"
+      footstep_feedback: "腳步聲清脆，霧中回音短"
+    - material: "淺灘石列"
+      friction: 0.5
+      temperature_feel: "冰涼，藻層滑膩"
+      footstep_feedback: "水聲掩蓋腳步，須看標石"
+    - material: "渡船木板"
+      friction: 0.6
+      temperature_feel: "潮濕微彈"
+      footstep_feedback: "木板輕響，纜繩繃緊聲為水位提示"
+  soundscape_layers:
+    ambient_bed: "河水、市集人聲、纜繩與船舷敲擊"
+    midground_events:
+      - "轉移門開啟低鳴"
+      - "水位標尺被淹沒的細響（霧潮提示）"
+      - "標石銅標在風中輕碰"
+      - "霧狼低吼（聽覺 telegraph）"
+      - "測繪塔齒輪與水門鏈條遠響"
+    spatial_acoustics: "霧中吸音強、距離低估；喊話不可靠，標石與紙頁聲才是權威提示"
+
+sub_zones:
+  - zone_id: "floor-036-twin-map-ford-town"
+    name_zh: "雙圖驛"
+    canon_status: "全區本計畫原創"
+    tags: ["safe_zone", "teleport_gate", "supply"]
+    temp_c_range: [10.0, 19.0]
+    humidity_percent: 65
+    note: "白牆紅瓦、河石地基、登記所/渡口市集/測繪塔/河運棧"
+  - zone_id: "floor-036-fog-river-ford"
+    name_zh: "霧河淺灘"
+    canon_status: "全區本計畫原創"
+    tags: ["field", "fog_tide", "route_markers"]
+    temp_c_range: [9.0, 17.0]
+    humidity_percent: 80
+    note: "霧潮物理水位改寫石列路線；三十六座標石/水位標尺"
+  - zone_id: "floor-036-river-terraces"
+    name_zh: "河階測繪台"
+    canon_status: "全區本計畫原創；遠峽/刻文石為38層方向伏筆"
+    tags: ["field", "survey", "vista"]
+    temp_c_range: [10.0, 18.0]
+    humidity_percent: 66
+    note: "疏林台地，霧狼棲地，遠眺刻文石不可抵達"
+  - zone_id: "floor-036-survey-labyrinth"
+    name_zh: "測繪迷宮"
+    canon_status: "全區本計畫原創"
+    tags: ["labyrinth", "water_level", "twin_map"]
+    temp_c_range: [10.0, 15.0]
+    humidity_percent: 70
+    note: "霧潮水位開關通道，雙持圖人分頭確認後會合"
+  - zone_id: "floor-036-sluice-hall"
+    name_zh: "水門大廳"
+    canon_status: "守層Boss原作未描寫；全區本計畫原創"
+    tags: ["boss_room", "water_level"]
+    temp_c_range: [10.0, 16.0]
+    humidity_percent: 75
+    note: "圓形石廳直徑52m，三十六道放射水槽"
+
+gameplay_modifiers:
+  teleport_crystal: "normal"
+  twin_map_convention: "兩名登記持圖人；單人模式AI夥伴持第二份"
+  fog_tide: "物理水位改寫淺灘路線，3秒雙提示，非隨機換位、非魔法"
+  recommended_level: "49-53"
+
+# demo 數值鏡像（雙正本 r17）：visibility_m 460、fog_density 0.0026、
+# rain_mm_h 1.2、water_level_m 0.42 為 demo 校準值，world-data.js sensory 同步；
+# 日循環 dawn-fog/midday-clear/dusk-tide（360/480/600 min、溫度 10-14/15-18/14-10）
+# 與下方 fog_tide_cycle 900s 野外水位循環為兩個不同循環，不得混用。
+cycles:
+  - id: "fog_tide_cycle"
+    period_s: 900
+    phases: ["low_water", "rising", "high_water", "falling"]
+    telegraph_s: 3
+    note: "THE SEED kernel cycle 參數接入點（原創校準）"
+  - id: "boss_water_cycle"
+    period_s: 90
+    phase2_period_s: 60
+    phase3_period_s: 45
+    telegraph_s: 3
+
+zones:
+  - {id: twin_map_ford, name_zh: "雙圖驛", pos: [0, 0, 0], zone_tag: safe_zone, radius_m: 450}
+  - {id: river_terraces, name_zh: "河階測繪台", pos: [900, 0, -700], zone_tag: field, radius_m: 900}
+  - {id: fog_river_ford, name_zh: "霧河淺灘", pos: [0, 0, -1500], zone_tag: field, radius_m: 1100}
+  - {id: survey_labyrinth, name_zh: "測繪迷宮", pos: [1400, 0, -1400], zone_tag: labyrinth, radius_m: 240}
+  - {id: sluice_hall, name_zh: "水門大廳", pos: [1400, 30, -1400], zone_tag: labyrinth, diameter_m: 52}
+safe_spawn: {id: "twin_map_ford_teleport_gate", zone_id: "floor-036-twin-map-ford-town", pos: [0, 0, 0]}

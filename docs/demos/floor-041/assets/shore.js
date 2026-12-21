@@ -1,0 +1,190 @@
+import { CylinderGeometry } from '../three.module.min.js'
+import { turned } from './profiles.js'
+
+const panel = new CylinderGeometry(.03,1.68,.51,1,1,true,-Math.PI/12,Math.PI/6)
+const jug = turned([[0,0],[.078,0],[.109,.057],[.132,.17],[.116,.26],[.069,.313],
+  [.048,.327],[.047,.408],[.063,.42],[.063,.44],[.048,.44],[.036,.42],[.036,.315]],18)
+
+// Public-space props are independent of the parcel search and may be
+// placed in a street, in a garden or on the asset viewer's turntable.
+const level=()=>0
+const ignore=()=>{}
+export function shoreProps(kit,batch,elevation=level,exclude=ignore,shade=ignore,random=kit.rand) {
+  const {cyl,ball,box}=batch
+  const {sin,cos,PI}=Math
+  const wood=0x714433, cedar=0xbb7750, teal=0x147381, cream=0xffefcf, ochre=0xe09b46, iron=0x213540
+  function sunshade(x,z,a,col) {
+    const y=elevation(x,z)
+    const {block,p}=kit.frame(x,y,z,a)
+    cyl(x,y+1.31,z,.054,2.62,wood)
+    ball(ochre,x,y+2.68,z,.11,.13,.11)
+    for(let k=0;k<12;k++) {
+      const az=a+k*PI/6
+      const side=kit.frame(x,y,z,az)
+      const tint=k%2?col:cream
+      batch.obj(panel,tint,x,y+2.385,z,1,1,1,0,az)
+      side.block(tint,0,2.055,1.623,.87,.17,.048)
+      side.block(ochre,0,1.976,1.623,.87,.028,.053)
+      batch.rod(p(0,2.584,0),side.p(.428,2.112,1.61),.016,wood)
+    }
+    exclude(x,z,.29)
+    for(const side of [-1,1]) {
+      const u=side*.9
+      block(cedar,u,.22,0,.72,.17,1.73)
+      block(cream,u,.34,.28,.71,.09,1.24)
+      // The raised canvas follows the lounger, including its brass hinges.
+      for(const du of [-.327,.327]) {
+        batch.rod(p(u+du,.29,-.24),p(u+du,.666,-.91),.032,wood)
+        ball(ochre,...p(u+du,.3,-.262),.053,.053,.053)
+      }
+      const slope=kit.frame(x,y,z,a+PI/2)
+      for(let j=-3;j<=3;j++) {
+        const w=u+j*.1
+        // Form the slope in the lounger frame before rotating it onto the beach.
+        const stripe=j%2?cream:col
+        slope.block(stripe,.598,.527,w,.736,.078,.1,.496)
+      }
+      for(const v of [.536,.85])block(col,u,.392,v,.714,.016,.036)
+      block(col,u,.403,.687,.714,.032,.19)
+      for(const v of [-.64,.64])block(wood,u,.08,v,.64,.19,.1)
+      const [X,,Z]=p(u,0,0)
+      exclude(X,Z,.51)
+    }
+    cyl(x,y+.505,z,.374,.068,cedar)
+    cyl(x,y+.546,z,.356,.02,cream)
+    for(const s of [-1,1]) {
+      cyl(...p(s*.206,.65,.073),.068,.198,0x1b818d)
+      cyl(...p(s*.206,.741,.073),.071,.033,ochre)
+      batch.rod(p(s*.206,.732,.073),p(s*.246,.845,.068),.008,cream)
+    }
+    shade(x,z,2.56,1.88,-a)
+  }
+  function stall(x,z,a,kind) {
+    const y=elevation(x,z), {block,p}=kit.frame(x,y,z,a)
+    const col=[0xc34e3e,teal,0x2c6390][kind]
+    block(wood,0,.04,0,3.5,.33,1.84)
+    block(cedar,0,.55,.45,3.12,.86,.69)
+    block(cream,0,1,.45,3.29,.09,.77)
+    for(const side of [-1,1]) for(const v of [-.65,.65]) {
+      block(wood,side*1.52,1.38,v,.1,2.83,.1)
+      block(ochre,side*1.52,2.21,v,.14,.18,.14)
+    }
+    for(let i=-4;i<=4;i++) {
+      const tint=i%2?col:cream
+      block(tint,i*.413,2.73,0,.42,.127,2.4)
+      block(tint,i*.413,2.57,1.18,.416,.29,.083)
+      if(kind===1) {
+        batch.obj(jug,i%2?cream:col,...p(i*.322,1.045,.45),1,1,1)
+        cyl(...p(i*.322,1.215,.45),.133,.036,ochre)
+      } else if(kind===2) {
+        // The pottery road sells jugs, the dock stalls sell fish or scallops.
+        const u=i*.322
+        for(let k=-2;k<=2;k++)
+          box(k%2?0xffac86:0xffd5ab,...p(u+.042*k,1.075,.4),.049,.061,.247,0,.22*k+a)
+        ball(0xffeed5,...p(u,1.089,.31),.106,.046,.073)
+      } else {
+        const tint=i%2?0x43859a:0x9abace, u=i*.31
+        ball(tint,...p(u,1.13,.5),.111,.086,.271,0,a)
+        for(const s of [-1,1])ball(tint,...p(u+s*.045,1.098,.211),.044,.035,.093,0,a-s*.64)
+        ball(iron,...p(u,1.19,.64),.022,.021,.022)
+      }
+    }
+    for(const u of [-1.43,1.43])ball(0xffdb86,...p(u,2.17,1),.14,.24,.14)
+    shade(x,z,3.6,2,-a)
+    for(const u of [-1.25,-.45,.45,1.25]) {
+      const [X,,Z]=p(u,0,.08)
+      exclude(X,Z,1.01)
+    }
+  }
+  function ruin(x,z,a) {
+    const {p,block}=kit.frame(x,-1.11,z,a)
+    for(let j=0;j<4;j++) {
+      const u=j*3.8-5.7,h=j<2?3.88:.6+random()*2.3
+      cyl(...p(u,h/2,-3.7),.49,h+.61,0xc0b398)
+      cyl(...p(u,h,-3.7),.58,.26,cream)
+      block(0xa99e82,u,h+.2,-3.7,1.28,.2,1.26)
+      kit.rock(...p(u,-.27,-3.7),1.32,.69,random()*PI)
+    }
+    block(0xe9d7ac,-3.8,4.41,-3.7,5.34,.5,1.2)
+    block(teal,-3.8,4.61,-3.7,5.44,.11,1.25)
+  }
+  return {sunshade,stall,ruin}
+}
+
+export function boardwalks(kit,{box,cyl,ball,rod},elevation=level,decks=[]) {
+  const wood = 0x89503b, iron = 0x234656, brass = 0xe6a345, ivory = 0xffefd1
+  function deck([x,z,endX,endZ], pier=false) {
+    const len = Math.hypot(endX-x,endZ-z)
+    const dx = (endX-x)/len, dz = (endZ-z)/len
+    const a = Math.atan2(-dz,dx)
+    const {p,block} = kit.frame(x,0,z,a)
+    const cable = !pier && (x === -88 || x === 60)
+    const half = pier ? 1.45 : 2.22
+    const h0 = elevation(x,z), h1 = elevation(endX,endZ)
+    const arch = pier ? 0 : Math.min(1.95,len*.043)
+    function height(s) {
+      const t = Math.min(1,Math.max(0,s/len))
+      return .09+h0+(h1-h0)*t+arch*4*t*(1-t)
+    }
+    decks.push({x,z,dx,dz,len,half,height})
+    const n = Math.ceil(len/.48), step = len/n
+    const planks = [0xc28557,0xd29a6b,0xbd8658,0xe0ad7b,0xd29a6b]
+    for(let i=0;i<n;i++) {
+      const s=(i+.5)*step, h=height(s)
+      const slope = Math.atan2(height(s+step/2)-height(s-step/2),step)
+      block(planks[i%5],s,h-.105,0,step/Math.cos(slope)-.013,.21,2*half,slope)
+    }
+    const count = Math.ceil(len/2.8)
+    for(const side of [-1,1]) {
+      const edge=side*(half-.13)
+      for(let i=0;i<=count;i++) {
+        const s=len*i/count, h=height(s), next=len*(i+1)/count
+        const mount = i===0 || i===count
+        if(i<count) {
+          const h2=height(next)
+          block(wood,(s+next)/2,(h+h2)/2-.27,edge,next-s+.09,.36,.3,Math.atan2(h2-h,next-s))
+          if(!pier) for(const k of [.5,1.04])
+            rod(p(s,h+k,edge),p(next,h2+k,edge),k===.5?.032:.065,k===.5?iron:wood)
+        }
+        if(pier && i%2 && !mount) continue
+        if((!cable && i%3===0) || mount || pier) {
+          const foot=z<0?h-2.3:-1.8
+          cyl(...p(s,(h+foot)/2,edge),.23,h-foot,wood)
+          cyl(...p(s,h-.42,edge),.255,.12,iron)
+        }
+        const post=pier?.42:mount?1.48:1.12
+        block(iron,s,h+post/2,edge,.17,post,.17)
+        block(brass,s,h+post,edge,.21,.08,.21)
+        if(mount && !pier) {
+          ball(ivory,...p(s,h+1.72,edge),.17,.24,.17)
+          cyl(...p(s,h+1.96,edge),.22,.075,iron)
+        }
+      }
+      if(cable) {
+        for(const t of [.16,.84]) {
+          const h=height(len*t)
+          block(iron,len*t,(h+6.5)/2,edge,.48,h+10,.48)
+          for(const v of [-.37,5.8,8.05]) block(brass,len*t,h+v,edge,.62,.18,.62)
+          ball(brass,...p(len*t,h+8.4,edge),.25,.31,.25)
+          if(side===1) block(iron,len*t,h+6,0,.38,.48,half*2+.36)
+        }
+        const point=t=>p(t*len,height(t*len)+(t<.16 || t>.84 ?
+          1.1+Math.min(t,1-t)*43 : 1.96+6.02*((t-.5)/.34)**2),edge)
+        for(let i=0;i<50;i++) {
+          rod(point(i/50),point((i+1)/50),.092,iron)
+          if(i>8 && i<42 && !(i%2))
+            rod(point(i/50),p(len*i/50,height(len*i/50),edge),.038,brass)
+        }
+      }
+    }
+  }
+  function villa(x,z,sign) {
+    box(wood,x-sign*.35,.02,z,5.35,.29,4.6)
+    for(const off of [-1,1]) for(const end of [-1,1]) {
+      cyl(x+off*1.85,-.83,z+end*2,.19,2.1,wood)
+      cyl(x+off*1.85,-.35,z+end*2,.21,.15,iron)
+    }
+    kit.house(x,.18,z,3.55,3.6,1,-sign*Math.PI/2,true)
+  }
+  return {deck,villa}
+}

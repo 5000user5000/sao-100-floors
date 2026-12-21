@@ -45,9 +45,9 @@ human_curator: "@STYATSD"
 - **機關音效語言**：接地踏板踩下是沉悶的銅響、洩電完成是電弧聲逐層熄滅、感光鎖充能滿格是弧光動機的最高音單獨敲響——玩家閉著眼睛也能聽懂機關狀態。
 - **壓迫感來源**：走廊充能金屬的電弧聲在滿弧時段幾乎連成一片，安全區只剩接地溝槽的寂靜；寂靜本身就是情報。
 
-## 4. 守層 Boss 戰配樂《弧翼監察者》（The Arcwing Sentinel）
+## 4. 守層 Boss 戰配樂《失控的遠征旗艦》（The Runaway Expedition Flagship）
 
-- **Phase 1（漲弧巡哨）**：緊湊弦樂切分＋定音鼓，弧光動機以銅管短句形式出現（132 BPM，F# 小調）；每次翼尖卡槽的 Switch 窗口，配樂短暫抽掉低音，只剩動機的沉降音——聽覺上的「現在打」。
-- **Phase 2（滿弧監察）**：加入混聲合唱的長音與鋼片敲擊，電弧採樣織入節奏層；落地形態切換的瞬間，配樂整段抽空一拍，只剩尾索拖地的火花聲，讓情報差的衝擊先被耳朵接收。
-- **Phase 3（退弧放電）**：合唱退場，回到 Phase 1 的弦樂切分但速度漸快，弧光動機四音完整連奏的頻率越來越高；Boss 倒下時，動機只奏前三音，最後沉降音由遠方爐心市的弧鐘接住——勝利的聲音從城鎮方向傳來。
-- **AI / 編曲參考 Prompt**：`Original epic boss battle theme against a mechanical arc-winged sentinel above the clouds, driving string ostinato, timpani, brass four-note motif, choir long tones in the middle phase, steel-plate chimes and subtle electric arc crackle woven into percussion, physical and architectural rather than magical, 132 BPM, F# minor`
+- **Phase 1（巡航砲擊）**：緊湊弦樂切分＋定音鼓，弧光動機以銅管短句形式出現（132 BPM，F# 小調），底層混入汽笛與砲塔轉向的齒輪聲；每次俯衝後低空懸停的核心窗口，配樂短暫抽掉低音，只剩動機的沉降音——聽覺上的「現在打」。
+- **Phase 2（船體破損）**：加入混聲合唱的長音與鋼片敲擊，電弧採樣織入節奏層；半血後弧流落雷加入的瞬間，配樂整段抽空一拍，只剩空氣電離的爆鳴，讓情報差的衝擊先被耳朵接收。
+- **Phase 3（失控墜落）**：合唱退場，回到 Phase 1 的弦樂切分但速度漸快，弧光動機四音完整連奏的頻率越來越高；旗艦墜落時，動機只奏前三音，最後沉降音由遠方爐心市的弧鐘接住——勝利的聲音從城鎮方向傳來。
+- **AI / 編曲參考 Prompt**：`Original epic boss battle theme against a runaway expedition flagship airship above the clouds, driving string ostinato, timpani, brass four-note motif, choir long tones in the middle phase, steam whistle and turret gear sounds, electric arc crackle woven into percussion, physical and architectural rather than magical, 132 BPM, F# minor`

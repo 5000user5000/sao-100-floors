@@ -11,17 +11,37 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // 經幡與飄帶配色：鐵鏽紅、番紅花黃、靛藍、青綠、生麻白（高飽和互補色，參考第 41 層彩旗）
 const PALETTE = [0xc23a2e, 0xe8a33a, 0x2f4f9a, 0x2e8c83, 0xf2e6c8];
 
+/**
+ * 石台與台階的尺寸和可站的高度（只依地面高度；world.js 的 heightAt 與 buildWindShrine 共用，兩邊算出來一致）。
+ * floorAt(x, z)：站在台面或某一級台階上時回傳那一面的高度，否則 null。
+ */
+export function shrineLayout([cx, cz], ground) {
+  const R = 5.6, toRoad = 2.5;                             // 石台半徑；台階朝西南（角度 a → 方向 (cos a, sin a)）
+  let lo = Infinity, hi = -Infinity;
+  for (let a = 0; a < 6.28; a += 0.3) for (const r of [0, R * 0.5, R]) {
+    const h = ground(cx + Math.cos(a) * r, cz + Math.sin(a) * r); lo = Math.min(lo, h); hi = Math.max(hi, h);
+  }
+  const top = hi + 0.55;                                   // 台面高度（坡地上取最高點再墊高）
+  const ux = Math.cos(toRoad), uz = Math.sin(toRoad);
+  const drop = (top - ground(cx + ux * (R + 2.6), cz + uz * (R + 2.6))) / 4.2;   // 每級台階下降的高度
+  const STEP_HALF_W = 1.1;
+  function floorAt(x, z) {
+    const dx = x - cx, dz = z - cz;
+    if (dx * dx + dz * dz <= (R + 0.05) ** 2) return top;
+    const along = dx * ux + dz * uz, lat = -dx * uz + dz * ux;
+    if (Math.abs(lat) > STEP_HALF_W || along < R || along > R + 2.3) return null;
+    const k = Math.max(0, Math.min(3, Math.floor((along - R - 0.05) / 0.55)));
+    return Math.max(ground(x, z), top - k * drop);        // 第 k 級的踏面
+  }
+  return { R, toRoad, lo, hi, top, drop, floorAt };
+}
+
 export function buildWindShrine(scene, { center, heightAt, colliders, anim, rand, uTime }) {
   const [cx, cz] = center;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color();
-  const R = 5.6;                                           // 石台半徑
-  let lo = Infinity, hi = -Infinity;
-  for (let a = 0; a < 6.28; a += 0.3) for (const r of [0, R * 0.5, R]) {
-    const h = heightAt(cx + Math.cos(a) * r, cz + Math.sin(a) * r); lo = Math.min(lo, h); hi = Math.max(hi, h);
-  }
-  const top = hi + 0.55;                                   // 台面高度（坡地上取最高點再墊高）
+  // heightAt 要傳不含石台的地面高度（world.js 傳 groundHeight）
+  const L = shrineLayout(center, heightAt), { R, lo, top, toRoad } = L;
   const group = new THREE.Group(); group.position.set(cx, 0, cz); scene.add(group);
-  const toRoad = 2.5;                                      // 台階朝西南（碎石路與遺跡哨那側）；角度 a → 方向 (cos a, sin a)
 
   // ----- 石材（共用岩面著色：三平面岩紋＋頂面苔＋底部濕暗） -----
   const stoneMat = weatherStone(paintRock(new THREE.MeshStandardMaterial({ color: 0x9c9a96, roughness: 0.92 }), { scale: 0.22, moss: 0.55, mossColor: 0x5d6b2c, wet: 0.35, mossFrom: 0.55 }), { base: lo, warmCool: 0.5, bleach: 0.25 });
@@ -70,7 +90,7 @@ export function buildWindShrine(scene, { center, heightAt, colliders, anim, rand
     // 朝路的三級台階
     const steps = [];
     for (let k = 0; k < 4; k++) {
-      const r = R + 0.35 + k * 0.55, y = top - 0.18 - k * ((top - heightAt(cx + Math.cos(toRoad) * (R + 2.6), cz + Math.sin(toRoad) * (R + 2.6))) / 4.2);
+      const r = R + 0.35 + k * 0.55, y = top - 0.18 - k * L.drop;
       steps.push(new THREE.BoxGeometry(0.6, 0.36, 2.6 - k * 0.12).translate(r, y, 0));
     }
     const st = new THREE.Mesh(mergeGeometries(steps).rotateY(-toRoad), stoneMat);
@@ -221,6 +241,7 @@ export function buildWindShrine(scene, { center, heightAt, colliders, anim, rand
     im.castShadow = true; group.add(im);
     const bronze = new THREE.MeshStandardMaterial({ color: 0x8a5a2a, roughness: 0.45, metalness: 0.75 });
     const bowlPos = V(1.6, top, -1.2).applyAxisAngle(V(0, 1, 0), -toRoad + Math.PI);
+    colliders.push({ x: cx + bowlPos.x, z: cz + bowlPos.z, r: 0.5 });
     const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.18, 0.3, 14, 1, true), bronze); bowl.position.copy(bowlPos).add(V(0, 0.85, 0)); group.add(bowl);
     const legs = [];
     for (let k = 0; k < 3; k++) { const a = k * 2.094; legs.push(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 5).rotateZ(0.2).rotateY(a).translate(bowlPos.x + Math.cos(a) * 0.2, top + 0.4, bowlPos.z + Math.sin(a) * 0.2)); }
@@ -233,7 +254,13 @@ export function buildWindShrine(scene, { center, heightAt, colliders, anim, rand
     const light = new THREE.PointLight(0xffa050, 5, 12, 1.6); light.position.copy(bowlPos).add(V(0, 1.6, 0)); group.add(light);
   }
 
-  colliders.push({ x: cx, z: cz, r: R + 0.4 });
+  // 碰撞：沿台緣一圈小圓（台階那側留缺口，走台階上下），台上的木桅＋堆石、七根立石、火盆各一個圓
+  for (let a = 0; a < Math.PI * 2; a += 0.15) {
+    if (Math.abs(Math.atan2(Math.sin(a - toRoad), Math.cos(a - toRoad))) < 0.34) continue;
+    colliders.push({ x: cx + Math.cos(a) * (R + 0.25), z: cz + Math.sin(a) * (R + 0.25), r: 0.7 });
+  }
+  colliders.push({ x: cx, z: cz, r: 1.4 });
+  for (const st of stones) colliders.push({ x: cx + Math.cos(st.a) * st.r, z: cz + Math.sin(st.a) * st.r, r: 0.55 + st.w * 0.25 });
 
   // 風標與飄帶：轉向風的來向（緩慢跟上，不瞬間跳），飄帶往下風拖、隨風速抬高
   let vaneYaw = 0;

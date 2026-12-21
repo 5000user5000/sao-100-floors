@@ -1,0 +1,294 @@
+import { dressSquares, addCourts } from './courtyards.js'
+import { landscape } from './landscape.js'
+import { layStreets } from './streets.js'
+import { poolHeight, valleyHeight, valleyBlocked, pools, springView } from './valley.js'
+import { railLot, railHeight, railBlocked, railWalkY, stations } from './rail.js'
+
+import { landmarkLot, createLandmarkTerrain, buildLandmarks, landmarkStops } from './landmarks.js'
+import { districtMaterial } from './paving.js'
+import { buildCrossings } from './crossings.js'
+
+// The planned neighbourhoods around the playable coast. Keep the original
+// quay, stairs, ferry, lighthouse, cats and their collision code intact.
+export async function addDistricts(T, scene, kit, plant, options) {
+  const { ground, boxes, trees, bridges, streetStart } = await (await fetch(new URL('./blockout.json', import.meta.url))).json()
+  const size = 1920
+  const sheet = document.createElement('canvas')
+  sheet.width = sheet.height = size
+  const ctx = sheet.getContext('2d')
+  ctx.setTransform(4, 0, 0, 4, 960, 880)
+  ctx.lineJoin = ctx.lineCap = 'round'
+  ctx.fillStyle = '#a9dce7'
+  ctx.fillRect(-240, -220, 480, 480)
+  let base
+  for(const [index, [d,fill,stroke,width]] of ground.entries()){
+    if(index === streetStart) base = ctx.getImageData(0,0,size,size).data
+    // Cartographic foam marks must not punch walkable strips into the lake.
+    if (stroke === '#f2fffc' || stroke === '#d3f1ec') continue
+    if(typeof d==='number'){
+      ctx.beginPath();ctx.arc(d,fill,stroke,0,Math.PI*2);ctx.fillStyle=width;ctx.fill()
+      continue
+    }
+    const path=new Path2D(d)
+    if(fill!=='none'){ctx.fillStyle=fill;ctx.fill(path)}
+    if(stroke!=='none' && width){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke(path)}
+  }
+
+  // Cut out the detailed scene. Three short landings splice the plan onto
+  // the upper stair, middle lemon terrace and east side of the lookout.
+  ctx.clearRect(-65, -54, 125, 109)
+  ctx.clearRect(60, -18, 16, 73)
+  ctx.clearRect(-31, 65, 79.5, 31)
+  ctx.fillStyle = '#f6d595'
+  ctx.fillRect(-3.2, -65, 6.4, 17)
+  ctx.fillRect(-3.1, -48, 1.4, 1.6)
+  ctx.fillRect(-89, -15.8, 27, 1.95)
+  ctx.fillRect(72.5, 28.15, 16.5, 3.55)
+  ctx.fillRect(-34, 91, 3.4, 3)
+  ctx.fillRect(48.1, 91, 4, 3)
+
+  // Retain the simulated sea between the new islands. Keep lake and stream
+  // surfaces inland, but exclude them from the pedestrian mask.
+  const image = ctx.getImageData(0, 0, size, size)
+  const pixels = image.data
+  // Restore channels under the three-dimensional spans. Roads in the
+  // master drawing continue through the bridges for cartographic clarity.
+  for(const [x,z,u,v] of bridges) {
+    const dx=u-x,dz=v-z,len=Math.hypot(dx,dz)
+    for(let a=.6;a<len-.6;a+=.16) for(let b=-3.6;b<3.6;b+=.16) {
+      const i=Math.floor((240+x+(a*dx-b*dz)/len)*4)
+      const j=Math.floor((220+z+(a*dz+b*dx)/len)*4)
+      const k=4*(i+size*j)
+      if(base[k+2]-base[k]>=42) pixels.set(base.subarray(k,k+4),k)
+    }
+  }
+  const mask = new Uint8Array(size * size)
+  const streets = new Uint8Array(size * size)
+  // Keep collision independent of the painted road and field colours.
+  let seed = 41
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const crops = new Uint8Array(size * size)
+  for (let i = 0; i < mask.length; i++) {
+    const k = 4 * i
+    const water = pixels[k + 2] - pixels[k] >= 42
+    if (water && i >= 4 * 209 * size) pixels[k + 3] = 0
+    mask[i] = !water && pixels[k + 3] > 128
+    if (!mask[i]) continue
+    const r = pixels[k], g = pixels[k + 1], b = pixels[k + 2]
+    const u = i % size, v = Math.floor(i / size)
+    streets[i] = r > 248 && g > 220 && !(r === 255 && g === 237 && b === 180)
+    const grass = g > r && g > b
+    const lavender = b > g && b > r && r > 180
+    if (r===255 && g===237 && b===180) crops[i] = 4
+    if (r===203 && b===223) crops[i] = 1
+    if (r===200 && g===217 && b===140) crops[i] = 2
+    if (r===163 && g===202 && b===129) crops[i] = 3
+    const rows = lavender || crops[i]===2
+    let shade = .92 + (random() - .5) * .065
+    if (rows) shade *= .81 + .11 * Math.cos((u*.25 + v*.12)*2.51)
+    if (grass) shade *= .78 + .06 * Math.sin(u * .11) * Math.sin(v * .07)
+    pixels[k] *= shade * (grass ? .82 : 1)
+    pixels[k + 1] *= shade
+    pixels[k + 2] *= shade * (grass ? .69 : .91)
+  }
+  ctx.putImageData(image, 0, 0)
+  // The uphill verge behind the upper row is visible but not walkable.
+  ctx.fillStyle = '#b6c99d'
+  ctx.fillRect(-65, -54, 61.8, 6)
+  ctx.fillRect(3.2, -54, 56.8, 6)
+  const tex = new T.CanvasTexture(sheet)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.anisotropy = 4
+  const clamp = t => Math.min(1, Math.max(0, t))
+  // Sample the actual sand-to-sea transition once per raster row. The
+  // illustrated margin between the two outlines belongs to the wet sand.
+  const shore = new Float32Array(size)
+  for(let j=4*(220+74);j<4*(220+179);j++) {
+    const row=j*size
+    for(let i=4*24;i<4*99;i++){
+      if(crops[row+i]!==4)continue
+      let end=i
+      while(end<4*102 && mask[row+end])end++
+      if(end>=4*102 || end-i>4*25)break
+      shore[j]=end/4-240
+      for(let k=i;k<end;k++)if(!streets[row+k])crops[row+k]=4
+      break
+    }
+  }
+  function naturalHeight(x, z) {
+    // Match original landing heights in metres, easing into the new hills.
+    const north = Math.max(0, -z - 48)
+    const ridge = 15.2 * clamp((-z - 10) / 38) + north * .20
+    const west = 7.68 * clamp((z + 45) / 29) * clamp((4 - z) / 18)
+    const westBlend = clamp((-x - 48) / 14) * clamp((102 + x) / 22)
+    const south = 8.2 * clamp(1 - Math.abs(z - 92.5) / 31) * clamp((84 - Math.abs(x)) / 24)
+    const island = 7 * clamp(1 - ((x - 171) / 46)**2 - ((z - 132) / 28)**2)
+    const east = 1.62 * clamp((x - 67.5) / 5) * clamp((101 - x) / 17) * clamp(1 - Math.max(0, Math.abs(z - 30) - 3) / 12)
+    if (x < -141 && z>77 && z<177) {
+      // Soft landing for the beach. The low-tide edge follows the cove.
+      const j=Math.floor(4*(z+220))
+      const edge=shore[j]
+      if(!edge || x>edge+2) return 0
+      const distance=clamp((x-edge+4.6)/4.6)
+      return -1.11*distance*distance*clamp((z-77)/12)*clamp((177-z)/15)
+    }
+    const cape = 10.8*clamp((x-105)/68)*clamp((z+24)/63)*clamp((90-z)/26)
+    const hills = clamp((-z-60)/60)*clamp((86-x)/52)
+    const folds = hills*(2.7*Math.sin(x*.046+z*.052)+2.1*Math.cos(z*.084-x*.025))
+    const y = Math.max(ridge+folds, west * westBlend, south, island, east, cape)
+    return x > 82 && z < -50 ? valleyHeight(x, z, y) : y
+  }
+  const graded = createLandmarkTerrain(naturalHeight)
+  const elevation = (x,z) => poolHeight(x,z,railHeight(x,z,graded(x,z)))
+  const landmarks = buildLandmarks({T,scene,kit,plant,elevation,...options})
+  const crossing = buildCrossings(bridges,elevation,kit,options.batch)
+  const terrain = new T.PlaneGeometry(480, 480, 480, 480).rotateX(-Math.PI/2).translate(0, 0, 20)
+  const pos = terrain.attributes.position
+  const sand = new Uint8Array(pos.count)
+  for (let i = 0; i < pos.count; i++) {
+    const x=pos.getX(i), z=pos.getZ(i)
+    pos.setY(i,elevation(x,z))
+    if(x<-141 && z>68 && z<184) {
+      const row=(z+220)*4, k=row*size+(x+240)*4
+      if(crops[k]===4 || (shore[row] && x>=shore[row] && x<=shore[row]+1.5)) sand[i]=1
+    }
+  }
+  terrain.setAttribute('beach',new T.BufferAttribute(sand,1))
+  terrain.computeVertexNormals()
+  const surface = new T.Mesh(terrain, districtMaterial(T,tex,options.clock,options.noise))
+  surface.receiveShadow = true
+  scene.add(surface)
+
+  // A narrow, non-playable bluff beyond the map keeps the high plateau
+  // from ending in a straight vertical cut below the outer arcade.
+  const bank = [], tones = []
+  function bluff(x,z,nx,nz) {
+    const profile = (u, v) => {
+      const h = elevation(u,v)
+      const reach = 16 + 4*Math.sin(u*.2+v*.17) + 5*Math.cos(u*.08-v*.07)
+      return [[u,h-.05,v],[u+nx*7,h+1.8+Math.sin(u*.45+v*.47),v+nz*7],
+        [u+nx*reach,h*.67,v+nz*reach],[u+nx*(reach+7),-1.7,v+nz*(reach+7)]]
+    }
+    const a = profile(x,z), b = profile(x+3*Math.abs(nz),z+3*Math.abs(nx))
+    for (let j=0;j<3;j++) {
+      bank.push(...a[j],...b[j],...b[j+1],...a[j],...b[j+1],...a[j+1])
+      const tint = new T.Color([0x77a45a,0x95a66a,0xb7aa92][j]).multiplyScalar(.81+.16*random())
+      for (let i=0;i<6;i++) tones.push(tint.r,tint.g,tint.b)
+    }
+  }
+  for (let x=-240; x<240; x+=3) bluff(x,-220,0,-1)
+  for (let z=-220; z<200; z+=3) {
+    bluff(-240,z,-1,0)
+    if (z<59) bluff(240,z,1,0)
+  }
+  // Close exposed sides of elevated coastlines, including the cut edges of
+  // the planning area. Short segments follow the same heights as the surface.
+  const sides = bank, colors = tones
+  const edge = (x, z, dx, dz) => {
+    const y = elevation(x,z), h = elevation(x+dx,z+dz)
+    const a = [x,y,z], b = [x+dx,h,z+dz]
+    const c = [x+dx,-1.6,z+dz], d = [x,-1.6,z]
+    sides.push(...a,...b,...c,...a,...c,...d)
+    const tone = .85 + .15 * random()
+    for (const brightness of [1,1,.52,1,.52,.52]) {
+      const f = brightness * tone
+      colors.push(.54*f,.41*f,.27*f)
+    }
+  }
+  const land = (u,v) => u>=0 && v>=0 && u<size && v<size && pixels[(v*size+u)*4+3] > 128
+  for (let v=0; v<size; v+=2) for (let u=0; u<size; u+=2) {
+    if (!land(u,v)) continue
+    const x=u/4-240, z=v/4-220
+    if (!land(u-2,v)) edge(x,z,0,.5)
+    if (!land(u+2,v)) edge(x+.5,z,0,.5)
+    if (!land(u,v-2)) edge(x,z,.5,0)
+    if (!land(u,v+2)) edge(x,z+.5,.5,0)
+  }
+  const cliffs = new T.BufferGeometry()
+  cliffs.setAttribute('position',new T.Float32BufferAttribute(sides,3))
+  cliffs.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  cliffs.computeVertexNormals()
+  scene.add(new T.Mesh(cliffs,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})))
+
+  function free(x, z) {
+    if (crossing(x,z) !== null) return true
+    if (railBlocked(x,z) || landmarks.blocked(x,z)) return false
+    if (x > 100 && z < -50 && valleyBlocked(x, z)) return false
+    if (x < -240 || x >= 240 || z < -220 || z >= 260) return false
+    return !!mask[Math.floor((z + 220) * 4) * size + Math.floor((x + 240) * 4)]
+  }
+  function reserved(x,z,r) {
+    return (Math.abs(x)<3.4+r && z>-66-r && z<-47+r) || railLot(x,z,r) || landmarkLot(x,z,r) || crossing(x,z,r) !== null ||
+      (x>150-r && x<168+r && z>186-r) || Math.hypot(x-116,z-218)<14+r ||
+      (Math.abs(x+14)<7+r && z>157-r && z<174+r) ||
+      (Math.abs(x-122)<6+r && Math.abs(z+75)<5+r)
+  }
+  // Back the old retaining walls and close the open sides of the landings.
+  options.batch.box(0xc7b89c, 0, 6.5, -49.55, 122, 17.34, 9.9)
+  options.batch.box(0xa4bb87, -62.95, 3.6, -36, 4.2, 11, 36)
+  options.batch.box(0xd9c39f, -63.5, 3.1, -14.8, 3, 9.08, 1.95)
+  function streetAt(x, z) {
+    if (x < -240 || x >= 240 || z < -220 || z >= 260) return false
+    return streets[Math.floor((z+220)*4)*size+Math.floor((x+240)*4)]
+  }
+  function shade(x,z,w,d,angle) {
+    ctx.save()
+    ctx.globalCompositeOperation = 'source-atop'
+    ctx.translate(x,z)
+    ctx.rotate(angle)
+    ctx.fillStyle = 'rgba(61,43,44,.095)'
+    for (const r of [.25,.5,.9,1.5]) ctx.fillRect(-w/2-r,-d/2-r,w+2*r,d+2*r)
+    ctx.restore()
+  }
+  const stops = [
+      ['山城出口', -2.4, -46], ['千階山城', -4, -98, 2.71, .03], ['檸香田園', -148, -142, .45, .41],
+      ['霧泉山谷', 159, -84, -1.83, -.13], ['漁人港', -188, 5, -2.32, .02], ['白岩東岬', 167, 10, 2.95, .19],
+      ['月牙海灣', -202, 124, -1.28, .025], ['南岸群島', -14, 92.5], ['白貓島', 136, 145, -.99, .26],
+      ...stations,
+      ['水車磨坊', 137, -70, 1.24, 0.14], ['翡翠瀑布', 140, -165, -0.83, 0.24], ['霧泉里', ...springView],
+      ...landmarkStops,
+      ['潮汐眺台',64,37,0,-.12], ['三環燈塔',126.9,213,1.998,.34],
+      ['水上別墅',-14,177,0,.02], ['巨魚釣場',-114,73,-.72,0],
+      ['白貓橋',82,122,-2.25,.02], ['月牙橋',-136,180,1.78,.02],
+    ]
+  seed=4107
+  dressSquares(ctx)
+  const stats=layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevation,
+    mask,streets,size,shade,batch:options.batch,stops})
+  function tree(kind,x,z,scale) {
+    if (crops[Math.floor((z+220)*4)*size+Math.floor((x+240)*4)]===4) return
+    if (x > 100 && z < -50) {
+      if (pools.some(([a,b,r]) => Math.hypot(x-a,z-b) < r+3)) return
+      if (Math.abs(x-120)<9 && Math.abs(z+75)<10) return
+      if (Math.abs(x-154)<11 && Math.abs(z+178)<6) return
+    }
+    if (stops.some(([,a,b])=>Math.hypot(a-x,b-z)<1.3) || !free(x,z) || streetAt(x,z) || reserved(x,z,2.4*scale)) return
+    for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      if (!free(x+dx,z+dz) || streetAt(x+dx,z+dz)) return
+    }
+    plant(kind,x,elevation(x,z)-.12,z,scale)
+    shade(x,z,scale,scale,0)
+    const u = Math.floor((x+240)*4), v = Math.floor((z+220)*4)
+    for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) mask[(v+i)*size+u+j]=0
+  }
+  for (const [x,z,scale] of trees) {
+    const kind = x > 75 && z < -60 ? 'oak' : random() < .4 ? 'cypress' : 'cherry'
+    tree(kind,x,z,.78*scale)
+  }
+  landscape({kit,batch:options.batch,crops,size,pixels,tree,free,mask,
+    random,elevation,streetAt,reserved,stops,shade,stats})
+  addCourts({kit,batch:options.batch,free,streetAt,elevation,reserved,crops,size,ctx,mask,stops,shade,stats,pixels})
+  return {
+    free,
+    animate: landmarks.animate,
+    texture: tex,
+    height(x,z) {
+      const deck=crossing(x,z)
+      if (deck!==null) return deck
+      if (x < -240 || x>=240 || z < -220 || z>=260 ||
+          !pixels[4*(Math.floor((z+220)*4)*size+Math.floor((x+240)*4))+3]) return 0
+      return landmarks.ground(x,z) ?? railWalkY(x,z,elevation(x,z))
+    },
+    stops, stats,
+  }
+}

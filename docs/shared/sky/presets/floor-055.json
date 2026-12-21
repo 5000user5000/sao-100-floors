@@ -7,7 +7,7 @@
     "zh": "第 55 層・鉛灰飄雪",
     "en": "Floor 55 · Lead-grey snowfall"
   },
-  "notes": "Act VI: low lead-grey overcast and steady snow over Granzam. The dome's projector panels and exposed girders are clearly visible (steel visibility 50%). Ceiling 360 m.",
+  "notes": "Act VI: low lead-grey overcast and steady snow over the western snowfield (this sample takes only the floor's west_snow weather). The dome's projector panels and exposed girders are clearly visible (steel visibility 50%). Ceiling 360 m.",
   "dome": {
     "heightM": 360,
     "seams": 0.42

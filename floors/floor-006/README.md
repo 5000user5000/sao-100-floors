@@ -6,7 +6,7 @@ status: draft
 floor_keeper: "@yuna1212-a"
 canon_anchor: true
 diameter_km: 9.5
-recommended_level: "14-19"
+recommended_level: "6-10"
 biome: "益智機關城鎮、荒漠前線、黑暗精靈要塞、洞窟城市、湖泊"
 ai_assisted: true
 ai_role: "依原作（Progressive 第 5-6 卷）還原樓層設計，空白處原創補完，經人類作者審校後提交"

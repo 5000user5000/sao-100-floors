@@ -4,7 +4,8 @@ quest_id: "quest_f007_odds_night"
 name_zh: "賠率之夜・封口費"
 type: "main_side"
 duration_min: 90
-recommended_level: "15-19"
+recommended_level: 15
+recommended_level_range: "15-19"
 giver_npc: "npc_f007_stranded_bettor"
 world_flags_set: ["flag_f007_cheat_exposed", "flag_f007_hush_money_taken", "flag_f007_feed_tampered", "flag_f007_mai_turned_witness", "flag_f007_mai_exiled"]
 prerequisites: ["看過一場夜賽", "與老麥對話"]

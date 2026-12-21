@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "boss-phase-2",
+  "title": "撞鐘背甲・改流",
+  "scene": "撞鐘背甲 Boss 第二階段",
+  "description": "保留第一階段 7/8 鐘核並提升至 144 BPM，以短空拍與加倍水流脈衝傳達閘葉鬆脫。",
+  "original": true,
+  "bpm": 144,
+  "timeSignature": [7, 8],
+  "key": { "tonic": "C#", "scale": "Phrygian dominant" },
+  "bars": 16,
+  "loop": { "startBeat": 0, "endBeat": 56 },
+  "mix": { "lowpassHz": 5400, "echo": { "delayMs": 105, "feedback": 0.13, "mix": 0.08, "stereo": 0.14 }, "targetLoudnessDb": -17 },
+  "instruments": {
+    "bell": {
+      "waveform": "sine",
+      "range": [60, 96],
+      "gain": 0.16,
+      "envelope": { "attack": 0.002, "decay": 0.25, "sustain": 0.1, "release": 0.52 },
+      "filterHz": 7600
+    },
+    "pressure": {
+      "waveform": "triangle",
+      "range": [30, 60],
+      "gain": 0.12,
+      "envelope": { "attack": 0.008, "decay": 0.12, "sustain": 0.26, "release": 0.20 },
+      "filterHz": 1900
+    },
+    "current": {
+      "waveform": "noise",
+      "range": [32, 80],
+      "gain": 0.105,
+      "envelope": { "attack": 0.025, "decay": 0.08, "sustain": 0.06, "release": 0.12 },
+      "filterHz": 4300
+    }
+  },
+  "patterns": {
+    "bellA": [[0, 80, 0.4, 0.74], [0.5, 85, 0.35, 0.64], [1, 81, 0.4, 0.7], [2, 77, 0.5, 0.62], [3, 85, 0.45, 0.68]],
+    "bellB": [[0, 73, 0.35, 0.64], [0.5, 74, 0.35, 0.58], [1.5, 81, 0.5, 0.7], [2.5, 80, 0.35, 0.62], [3, 77, 0.35, 0.56]],
+    "bellC": [[0.25, 85, 0.45, 0.74], [1, 81, 0.35, 0.62], [2, 80, 0.35, 0.66], [2.75, 74, 0.35, 0.56], [3.25, 73, 0.25, 0.52]],
+    "bellD": [[0, 80, 0.35, 0.68], [0.75, 87, 0.35, 0.72], [1.5, 85, 0.5, 0.68], [2.5, 77, 0.5, 0.58]],
+    "pressureA": [[0, 37, 0.45, 0.76], [0.75, 37, 0.35, 0.58], [1.5, 44, 0.45, 0.7], [2.25, 37, 0.35, 0.58], [3, 40, 0.45, 0.64]],
+    "pressureB": [[0, 40, 0.45, 0.72], [0.75, 44, 0.35, 0.58], [1.5, 41, 0.45, 0.7], [2.25, 38, 0.35, 0.56], [3, 37, 0.45, 0.64]],
+    "pressureC": [[0, 36, 0.4, 0.76], [0.75, 40, 0.3, 0.56], [1.5, 43, 0.45, 0.68], [2.5, 41, 0.35, 0.58], [3.25, 37, 0.25, 0.6]],
+    "currentA": [[0, 48, 0.12, 0.64], [0.5, 56, 0.1, 0.48], [1, 52, 0.12, 0.58], [1.5, 60, 0.1, 0.48], [2.5, 54, 0.12, 0.6]],
+    "currentB": [[0, 52, 0.1, 0.58], [0.75, 58, 0.1, 0.5], [1.5, 54, 0.12, 0.6], [2.75, 62, 0.1, 0.54]]
+  },
+  "voices": [
+    {
+      "instrument": "bell",
+      "sequence": ["bellA", "bellB", "bellC", "bellA", "bellD", "bellB", "bellC", "bellD", "bellA", "bellC", "bellD", "bellB", "bellC", "bellA", "bellB", "bellD"]
+    },
+    {
+      "instrument": "pressure",
+      "sequence": ["pressureA", "pressureA", "pressureB", "pressureC", "pressureA", "pressureB", "pressureC", "pressureA", "pressureC", "pressureB", "pressureA", "pressureB", "pressureC", "pressureA", "pressureB", "pressureA"]
+    },
+    {
+      "instrument": "current",
+      "sequence": ["currentA", "currentB", "currentA", "currentB", "currentA", "currentA", "currentB", "currentA", "currentB", "currentA", "currentB", "currentA", "currentA", "currentB", "currentA", "currentB"]
+    }
+  ]
+}

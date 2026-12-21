@@ -1,6 +1,7 @@
 // AI-assisted. Town only: other consumers keep the shared procedural rig.
 import * as THREE from 'three';
 import { loadSmartGlb } from './glb-rig-loader.js?v=17';
+import { ensureAvatarSockets } from '../../shared/avatar/weapon-profiles.js';
 
 export async function loadTownPlayer() {
   const options = { targetHeight: 1.74, role: 'player' };
@@ -19,6 +20,16 @@ export async function loadTownPlayer() {
   player.group.add(socket);
   chest.attach(socket);
   player.backSocket = socket;
+
+  // Calibrate 46-bone right/left palm sockets so shared weapon mounts attach cleanly to HandR / HandL.
+  const sockets = ensureAvatarSockets(player.model, 1.74, { backSocket: null });
+  player.sockets = sockets;
+  player.rightHandSocket = sockets.rightHandSocket;
+  player.leftHandSocket = sockets.leftHandSocket;
+  player.backSocketRight = sockets.backSocketRight;
+  player.backSocketLeft = sockets.backSocketLeft;
+  if (sockets.rightHandSocket) player.rightHandBone = sockets.rightHandSocket;
+  if (sockets.leftHandSocket) player.leftHandBone = sockets.leftHandSocket;
 
   const mixer = new THREE.AnimationMixer(player.model);
   const standing = mixer.clipAction(idle).play();

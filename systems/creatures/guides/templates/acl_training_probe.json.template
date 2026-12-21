@@ -1,0 +1,22 @@
+{
+  "schema_version": "0.1",
+  "creature_id": "acl_training_probe",
+  "creature_version": "0.1.0",
+  "ai_assisted": true,
+  "ai_role": "Codex 建立格式演練資料，所有數值均為測試值",
+  "human_reviewed": false,
+  "name_zh": "格式演練（不供上架）",
+  "body": {"plan": "other", "height_m": 1},
+  "base_hp": 1,
+  "magic_allowed": false,
+  "behavior": {
+    "initial": "resting",
+    "states": {
+      "resting": {"action": "rest", "on": {"hear_noise": "observing"}},
+      "observing": {"action": "watch", "on": {"timeout": "resting"}}
+    }
+  },
+  "drops": [],
+  "habitats": [{"floor": 1, "zone": "field"}],
+  "model_id": null
+}

@@ -1,0 +1,36 @@
+# Local preview: docker compose up
+# Development (browser updates on save): docker compose up dev
+# Both serve http://127.0.0.1:8000/, so run one at a time.
+# To change the port: PORT=9000 docker compose up dev
+services:
+  web:
+    image: python:3.13-alpine
+    command: python -m http.server 8000 --directory /site
+    init: true
+    ports:
+      - "127.0.0.1:${PORT:-8000}:8000"
+    volumes:
+      - ./docs:/site:ro
+
+  # Exceptions: floor 60's CSP blocks live reload, so refresh it manually.
+  # Floor 84 has an offline cache: while developing it, tick "Bypass for network"
+  # in DevTools > Application > Service Workers.
+  dev:
+    profiles: [dev] # not started by a plain docker compose up
+    build:
+      dockerfile_inline: |
+        FROM node:24-alpine
+        RUN npm install -g browser-sync@3.0.4
+    # --no-ghost-mode: stop open tabs from mirroring clicks and scrolling, which disrupts games
+    command: >-
+      browser-sync start --server /site --files /site --port 8000
+      --no-open --no-ui --no-notify --no-ghost-mode
+    environment:
+      # Poll, because native file events on the bind mount miss newly created subdirectories
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "500"
+    init: true
+    ports:
+      - "127.0.0.1:${PORT:-8000}:8000"
+    volumes:
+      - ./docs:/site:ro

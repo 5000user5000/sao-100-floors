@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>永夏海岸｜九區漫遊</title>
+<script>
+const url = new URL('./', location.href)
+for (const [key,value] of new URLSearchParams(location.search)) {
+  if (['lang','p0','cat','view','stop','debug'].includes(key)) url.searchParams.set(key,value)
+}
+url.hash = location.hash
+location.replace(url)
+</script>
+<a href="./">進入永夏海岸</a>
+</html>

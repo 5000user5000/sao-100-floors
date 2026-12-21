@@ -1,0 +1,59 @@
+floor: 45
+zone_id: floor-045-glasswater
+zone_name: 琉璃水都與千瀑花園
+human_curator: "@KuoBoss"
+ai_assisted: true
+ai_role: 依樓層 README 整理感官描述並提出環境參數草案
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.2
+  air_density_kg_m3: 1.19
+
+climate:
+  base_temp_c:
+    day: 21
+    night: 15
+  humidity_percent: 78
+  wind:
+    dominant_direction: N
+    speed_m_s_range: [1.0, 3.0]
+    gust_character: 沿崖徑下行時，迎風側的手臂先凝出水珠。
+  weather_cycle:
+    - state: clear_sky
+      probability: 0.60
+    - state: passing_clouds
+      probability: 0.30
+    - state: gentle_shower
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 900
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2900
+  night_ambient_source: 澄階沿渠的街燈，水面反光映在橋底。
+  steel_castle_visibility: 黃昏時，穹頂的彩光沿外露鋼樑滑到下城。
+
+sensory_details:
+  olfactory_scents:
+    - source: 花槽村
+      intensity: 0.65
+      note: 水霧裡帶著濕花香。
+    - source: 溪谷濕地
+      intensity: 0.75
+      note: 越接近蘆灣渡口，溪泥氣味越蓋過花香。
+  tactile_surfaces:
+    - material: 琉璃穹頂市場的石板
+      friction: 0.72
+      temperature_feel: 午後微暖
+      footstep_feedback: 靴跟敲出短促的硬響。
+    - material: 崖徑濕石
+      friction: 0.48
+      temperature_feel: 瀑霧浸涼的石面
+      footstep_feedback: 落腳時鞋底擠出一層薄水。
+  soundscape_layers:
+    ambient_bed: 上渠的水聲裡混著研磨輪的轉動聲。
+    midground_events:
+      - 午鐘響後，花槽邊緣的細瀑依次落下。
+      - 花槽村的木浮標抬升時，玻璃鈴響起。
+    spatial_acoustics: 進入舊引水廊後，城鎮撥弦樂的高音逐漸淡去，水位鈴變得清楚。

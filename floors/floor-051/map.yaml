@@ -1,0 +1,332 @@
+# 第 51 層空間拓撲與座標規格（Floor 51 Spatial Map Spec，V0.3.0.5）
+# 座標系：原點 = A 區門前廣場轉移門平台中心，x 向東、y 向北、z 向上（單位：公尺）
+# 高度使用 floor_z（可行走地面高度）與 top_z（結構頂部高度）；schema 對齊第 34／80 層 map.yaml
+# 本層是垂直樓層：平面座標只回答「在哪個坑」，z 才回答「在哪一層鷹架」。八大分區定義見 zones.md，
+# 怪物密度見 monsters.md §3，聲音傳播見 audio.md；本檔只定幾何、鄰接與通行規則，不重複玩法文案。
+floor: 51
+map_version: "V0.3.0.9"
+name_zh: "第 51 層：鐵幕鷹架"
+name_en: "Floor 51: The Iron Scaffold"
+strata_act: 6
+ai_assisted: true
+ai_role: "人類層主定八大分區與垂直三層（上坑／環道／下坑）拓撲；AI 協助座標化、鄰接與撤退路線一致性檢查，經人工審校"
+human_curator: "SmileBear (@billcheng749)"
+
+coordinate_system:
+  origin: "A 區門前廣場轉移門平台中心 (0, 0, 0)"
+  axes: "x 向東、y 向北、z 向上（公尺）"
+  z_zero: "轉移門平台鋼板面；上坑為正、下坑為負，負 z 是本層的常態不是地下城"
+  gltf_axes: "X = 東、Y = 上、-Z = 北"
+
+dimensions:
+  diameter_m: 5000.0            # 對齊 README diameter_km 5.0；下層更大，本層靠垂直體積補密度
+  radius_m: 2500.0
+  ceiling_z_m: 320.0            # 對齊 environment.yaml sky_dome_ceiling_height_m
+  steel_visibility_percent: 50
+  vertical_span_m: 540.0        # 深坑封印底 -220 至天穹 320；可用體積而非平面是本層的尺度敘事
+
+# 垂直分層：同一 (x, y) 可以同時屬於兩個分區（C 鋼索簾幕在 B 上空、H 深坑在 E 正下方），
+# 判讀順序先看 z 帶、再看平面。鏽霧密度隨高度上升（environment.yaml），
+# 所以「往上飛」同時是能見度與耐久的最差方向——反飛行是幾何事實，不另設禁飛規則。
+vertical_strata:
+  - id: "upper-pit"
+    name_zh: "上坑（鷹架層）"
+    z_range_m: [-20.0, 320.0]
+    zones: ["A", "B", "C", "F"]
+    note: "下降氣流 6–18 m/s（environment.yaml），越往上越強；鋼索簾幕間距小於翼展"
+  - id: "ring-corridor"
+    name_zh: "中層環道"
+    z_range_m: [-80.0, -20.0]
+    zones: ["D", "G"]
+    note: "維修走廊與封死門；聲音沿鋼構傳播最遠、視線最短，懸疑主場"
+  - id: "lower-pit"
+    name_zh: "下坑"
+    z_range_m: [-160.0, -80.0]
+    zones: ["E"]
+    note: "積水與沉降殘骸，裝甲編制巢穴與 Boss 場；積水吸音，聲音判讀規則與上坑相反"
+  - id: "deep-pit"
+    name_zh: "深坑封印"
+    z_range_m: [-220.0, -160.0]
+    zones: ["H"]
+    note: "隨攻略進度開放（flag_f051_deep_pit_open）；8X 回訪的縮放挑戰場"
+
+# safe_zone 全層為 false 是刻意的：51 層是未登錄的施工區，沒有圈內（與 57 瑪汀對照）。
+# A／F 的安全感來自 spawn: false（不刷怪），不是安全圈規則——玩家在廣場仍可被追擊至邊界，
+# 編制追擊至分區邊界即停（monsters.md §2），邊界就是下方的 radius／annulus。
+zones:
+  - id: "zone-a-gate-plaza"
+    sub_zone_id: "floor-051-zone-a-gate-plaza"
+    name_zh: "A 區・門前廣場"
+    name_en: "Zone A: Gate Plaza"
+    type: "player_hub"
+    safe_zone: false
+    spawn: false
+    compass: "center"
+    center: { x: 0.0, y: 0.0 }
+    floor_z: 0.0
+    top_z: 60.0                 # 轉移門與鷹架塔頂
+    radius_m: 450.0
+    landmarks:
+      - name: "轉移門"
+        pos: { x: 0.0, y: 0.0, floor_z: 0.0 }
+      - name: "情報板（編制表／Boss 全域記憶／招募板）"
+        pos: { x: 40.0, y: -30.0, floor_z: 0.0 }
+      - name: "託管攤位區與自助研磨台"
+        pos: { x: -120.0, y: 60.0, floor_z: 0.0 }
+      - name: "貨運升降台（連 50 層倉庫區，載貨不載人）"
+        pos: { x: 180.0, y: 140.0, floor_z: 0.0 }
+      - name: "熊窩避風凹室（唯一生火休息點）"
+        pos: { x: -260.0, y: -180.0, floor_z: 6.0 }
+    note: "玩家自治樞紐；無 NPC 商店，服務由玩家攤位＋託管＋自助機關承擔（zones.md V0.2.0.1）"
+  - id: "zone-b-mirror-streets"
+    sub_zone_id: "floor-051-zone-b-mirror-streets"
+    name_zh: "B 區・鏡像街區遺址"
+    name_en: "Zone B: Mirror Street Ruins"
+    type: "exploration"
+    safe_zone: false
+    spawn: true                 # 教學版編制巡邏，1 支／街區（monsters.md §3）
+    compass: "NE"
+    recommended_level: "68-70"
+    center: { x: 950.0, y: 650.0 }
+    floor_z: -10.0
+    top_z: 45.0                 # 半成品建築與旅店招牌架
+    radius_m: 850.0
+    landmarks:
+      - name: "刻到一半的旅店招牌（鏡像街區敘事錨點）"
+        pos: { x: 820.0, y: 540.0, floor_z: -10.0 }
+      - name: "未完工中央市場地基"
+        pos: { x: 1050.0, y: 760.0, floor_z: -10.0 }
+    note: "與 50 層共用街道藍圖的半成品對應（中央市場／商會街／倉庫區／旅店街）只作抽象接口，不預設 50 層定版"
+  - id: "zone-c-cable-curtain"
+    sub_zone_id: "floor-051-zone-c-cable-curtain"
+    name_zh: "C 區・鋼索簾幕"
+    name_en: "Zone C: Cable Curtain"
+    type: "vertical_traversal"
+    safe_zone: false
+    spawn: true                 # 鉤索獵手 2–3 隻／100×100 m（monsters.md §3）
+    compass: "annulus"
+    recommended_level: "69-71"
+    shape: "annulus"
+    inner_radius_m: 450.0
+    outer_radius_m: 1900.0
+    floor_z: 40.0               # 可攀爬鋼索的下緣；地面仍是 B／E 的地表
+    top_z: 260.0                # 鋼索簾幕上緣，鏽霧在此最濃、能見度近零
+    note: "不是地面分區，是懸在上坑上空的垂直移動層；蜂蜜色鏽跡標示可攀爬鋼索，三道爪痕 = 安全路線"
+  - id: "zone-d-ring-corridor"
+    sub_zone_id: "floor-051-zone-d-ring-corridor"
+    name_zh: "D 區・中層環道"
+    name_en: "Zone D: Ring Corridor"
+    type: "labyrinth"
+    safe_zone: false
+    spawn: true                 # 聽哨＋長槍，1 支編制／環道段（monsters.md §3）
+    compass: "annulus"
+    recommended_level: "68-70"
+    shape: "annulus"
+    inner_radius_m: 1100.0
+    outer_radius_m: 1550.0
+    floor_z: -60.0
+    top_z: -20.0
+    note: "環形維修走廊，封死門分布於內環壁；同一封死門經過三次 = 迷路判定（SmileBear 遭遇加權）"
+  - id: "zone-e-lower-pit-nest"
+    sub_zone_id: "floor-051-zone-e-lower-pit-nest"
+    name_zh: "E 區・下坑裝甲巢"
+    name_en: "Zone E: Lower Pit Armor Nest"
+    type: "hunting_zone_and_boss"
+    safe_zone: false
+    spawn: true                 # 完整版編制 ×2＋校準監工 ×1（monsters.md §3）
+    compass: "SW"
+    recommended_level: "70-72"
+    center: { x: -650.0, y: -950.0 }
+    floor_z: -140.0
+    top_z: -60.0
+    radius_m: 950.0
+    boss_arena:
+      name: "試作收割者場（積水坑底，見 boss.md）"
+      center: { x: -800.0, y: -1150.0 }
+      floor_z: -145.0
+      radius_m: 180.0
+      combat_ring_radius_m: 60.0   # V0.3.0.9：懸吊鋼板簾幕圈，Boss 脫戰線（boss.md §7/§9）
+      trigger_ring_radius_m: 40.0  # V0.3.0.9：校準鋼板圈，跨入即開戰（boss.md §9）
+      curtain_gaps: 3              # 北（樓梯預定）/東南/西南，各寬 4 m，增援入口＝撤退口
+      gap_width_m: 4.0
+      instance_lockout: false      # 不鎖門，晚到者可中途參戰（boss.md §9）
+      ascent_stair: "Boss 擊破後於場北開啟通往上層的樓梯；上層內容只定接口、不預設 52 層設定"
+    note: "裝甲核心產出點由校準監工把守；產出綁編制擊退、不綁菁英擊殺"
+  - id: "zone-f-counterweight-bear-garden"
+    sub_zone_id: "floor-051-zone-f-counterweight-bear-garden"
+    name_zh: "F 區・配重熊園"
+    name_en: "Zone F: Counterweight Bear Garden"
+    type: "training"
+    safe_zone: false
+    spawn: false                # 機關演練，無怪、無素材掉落（zones.md V0.2.0.2）
+    compass: "SE"
+    center: { x: 720.0, y: -520.0 }
+    floor_z: 0.0
+    top_z: 50.0                 # 配重熊鋼索軌道高
+    radius_m: 350.0
+    note: "結陣訓練與驗收場；與 A 區同高程相鄰，組隊→練陣→下坑是同一條動線"
+  - id: "zone-g-calibration-room"
+    sub_zone_id: "floor-051-zone-g-calibration-room"
+    name_zh: "G 區・校準室"
+    name_en: "Zone G: Calibration Room"
+    type: "lore_and_gate"
+    safe_zone: false
+    spawn: false                # 無常駐；封死門事件觸發聽哨 ×2（monsters.md §3）
+    compass: "NW"
+    center: { x: -1250.0, y: 450.0 }
+    floor_z: -60.0
+    top_z: -20.0
+    radius_m: 200.0
+    note: "嵌在 D 區內環壁後的維修校準室；微弱結晶干擾僅干擾、不封鎖（74 層伏筆）；五句台詞拼出開啟順序"
+  - id: "zone-h-deep-pit-seal"
+    sub_zone_id: "floor-051-zone-h-deep-pit-seal"
+    name_zh: "H 區・深坑封印"
+    name_en: "Zone H: Deep Pit Seal"
+    type: "scaling_challenge"
+    safe_zone: false
+    spawn: true                 # 輪替編制依隊伍平均等級縮放（monsters.md §2）
+    compass: "SW"
+    recommended_level: "80+（縮放）"
+    center: { x: -650.0, y: -950.0 }   # 與 E 同 (x, y)、不同 z：封印就在裝甲巢正下方
+    floor_z: -220.0
+    top_z: -160.0
+    radius_m: 520.0
+    gate_flag: "flag_f051_deep_pit_open"
+    note: "儀式模式（四人／無結晶／限時破陣）與每週輪替的戰場；假編碼在此預演 Boss 校準記憶"
+
+# 鄰接與通行：travel_min 為步行基準（不含戰鬥）；retreat_route 對應 boss.md §4 校準記憶
+# 記錄的撤退路線枚舉（ring_corridor／maintenance_ladder／cargo_lift_direction）。
+# 硬保證：E 區至少兩條互不重疊的撤退路線，Boss 記憶的埋伏最多封一條——
+# 「逼規劃第二撤退點」的前提是第二撤退點真的存在，拓撲不許把玩家逼進死路。
+connections:
+  - { from: "A", to: "B", type: "scaffold_walkway", travel_min: 8 }
+  - { from: "A", to: "F", type: "scaffold_walkway", travel_min: 6 }
+  - { from: "A", to: "C", type: "claw_hook_climb", travel_min: 5, note: "鷹架爪鉤攀爬；下降氣流中須勾索穩住重心" }
+  - { from: "B", to: "C", type: "claw_hook_climb", travel_min: 5 }
+  - { from: "B", to: "D", type: "maintenance_ladder", travel_min: 10, retreat_route: "maintenance_ladder" }
+  - { from: "F", to: "E", type: "maintenance_ladder", travel_min: 12, retreat_route: "maintenance_ladder", note: "熊園驗收後直下裝甲巢的教學動線" }
+  - { from: "D", to: "G", type: "sealed_door", travel_min: 3, gate: "五句台詞開啟順序（npcs/npc-smilebear.md）" }
+  - { from: "D", to: "E", type: "ring_corridor_ramp", travel_min: 14, retreat_route: "ring_corridor" }
+  - { from: "E", to: "A", type: "cargo_lift_direction", travel_min: 18, retreat_route: "cargo_lift_direction", note: "沿貨運升降台鷹架走道撤回廣場；升降台本身載貨不載人" }
+  - { from: "E", to: "H", type: "sealed_shaft", travel_min: 6, gate_flag: "flag_f051_deep_pit_open" }
+  - { from: "A", to: "floor-050", type: "cargo_lift", travel_min: null, note: "載貨不載人的補給線實體接口；50 層端點位置待該層定版（Tier 2 抽象接口）" }
+  - { from: "A", to: "transfer_gate", type: "teleport", travel_min: 0, note: "轉移結晶全層有效，G 區僅微弱干擾；絕望來自打法失效，不是被困死" }
+
+# 地圖知識規則：幾何永久保留、情報每週過期——與五堂課「知識不歸零」同一原則。
+# 每週輪替換的是編制組成與信號編碼（monsters.md §5），不換地形；老玩家回來讀的是排法，不是重背地圖。
+map_knowledge:
+  geometry_permanent: true
+  weekly_rotation_changes: ["formation_composition", "signal_code", "patrol_windows"]
+  weekly_rotation_never_changes: ["zone_geometry", "connections", "retreat_routes"]
+  intel_board_expiry: "編制表與巡邏信號貼文隨每週輪替降為過期（zones.md V0.2.0.1）；地圖本身不過期"
+
+# 跨層接口（只定本層端點，不預設對方設定；文件化細節留待 V0.3 跨層接口版）
+cross_floor_interfaces:
+  - { floor: 50, via: "cargo_lift", kind: "supply_line", status: "abstract_tier2" }
+  - { floor: 50, via: "mirror_streets_blueprint", kind: "narrative_mirror", status: "abstract_tier2" }
+  - { floor: 52, via: "boss_arena_ascent_stair", kind: "ascent", status: "interface_only" }
+  - { floor: 53, via: "signal_code_partial", kind: "knowledge_handoff", status: "interface_only" }
+
+# 通行與邊界運作數值（V0.3.0.5 補）：原 connections 只有單一 travel_min，
+# 基準速度、上下行不對稱、邊界追擊遲滯、結晶落點全未定——撤退路線是 Boss
+# 校準記憶的核心枚舉，時間帳算不出來，埋伏封路的代價就無法規劃。
+travel_model:
+  baseline_speed_m_s: 2.4
+  # 驗算：A->B 中心距 1151 m / 8 分 = 2.40 m/s；A->F 888 m / 6 分 = 2.47 m/s。
+  # travel_min 是鷹架走道小跑基準（不含戰鬥）；步行 1.4、蹲行 0.8 m/s 供潛行規劃。
+  walk_speed_m_s: 1.4
+  crouch_speed_m_s: 0.8
+  direction_rule: "connections.travel_min 為下行（或平路）方向；上行 = 下行 x 1.35（維修梯與環道坡道），貨運鷹架走道例外：E->A 18 分已是負重上行值，A->E 下行 13 分"
+  reverse_travel_min:
+    D_to_B: 14        # B->D 下行 10
+    E_to_F: 16        # F->E 下行 12
+    E_to_D: 19        # D->E 下行 14
+    A_to_E_cargo_walkway: 13
+    H_to_E: 8         # E->H 下行 6；封印豎井上行較慢，儀式撤退 4 分鐘登錄（深坑任務）含此段
+    C_to_A_or_B: 3    # 攀爬上行 5、受控下降 3（environment.yaml traversal 下降 0.9 m/s）
+  encumbered_factor: 1.15   # 負重級（逾 15 至 24 kg）時間 x1.15；分級全規格見 interfaces.md §6.20
+  carry_model:              # 個人負重分級（V0.3.0.6 補，interfaces.md §6.20）
+    counts: "背包與手持未裝備物品（weight_kg 為準）；已裝備武器/盾/防具不計；隊伍不共享負重池"
+    standard_max_kg: 15     # 標準級：travel_model 基準
+    encumbered_max_kg: 24   # 負重級：通行 x1.15、C 區攀爬上行 x1.5；24 kg 與升降台單趟/託管整攤/檢查貨箱同尺
+    heavy_max_kg: 36        # 重負級：通行 x1.35、不可攀爬上行（受控下降照常）、不可蹲行
+    hard_cap_kg: 36         # 超過擋拾取/交易接收/託管領回，物品留原處，不強制丟棄不沒收
+    combat_effect: "none"   # 只改移動與攀爬，不改攻防/破甲/Switch（與耐久 §6.19 同線）
+    crystal_and_gate: "unaffected"  # 退路保證 §6.18 不打折
+    retreat_from_E_min: {cargo_encumbered: 18, cargo_heavy: 21, via_F_encumbered: 25, via_F_heavy: 30, via_D_encumbered: 47, via_D_heavy: 55}
+  weather_factor: {clear_draft: 1.0, rust_fog: 1.0, rust_storm: 1.2}  # 鏽暴走道濕滑＋陣風停步；A/F 棚蓋區不適用
+  retreat_totals_from_E_min:
+    cargo_lift_direction: 18
+    via_F: 22         # E->F 上行 16 + F->A 6；順路可在熊園結算驗收章
+    via_D_ring: 41    # E->D 上行 19 + D->B 上行 14 + B->A 8；最慢但全程室內、聲音可判讀
+    note: "Boss 記憶埋伏最多封一條（connections 硬保證）；封掉貨運方向時次選 22 分、再封的代價是 41 分——第二撤退點的價值有數字，補給預算（錘頭／油）須按 41 分最壞路徑留底"
+  ring_corridor_loop:
+    mid_radius_m: 1325
+    circumference_m: 8325
+    full_loop_min: 58       # 2.4 m/s 小跑；蹲行全環約 173 分鐘，環道不是捷徑是迷宮
+    sealed_doors: 12        # 內環壁每約 30 度一扇（間距約 693 m／小跑 5 分鐘），G 校準室為其一
+    lost_rule: "同一封死門經過三次 = 迷路判定（SmileBear 遭遇加權 x3）；門上爪痕道數是唯一路標，幾何永久所以老玩家不迷路"
+
+# 分區邊界：radius 是分區範圍、不是追擊線。B 區近緣（距原點 301 m）與 A 區
+# （半徑 450 m）平面重疊、E/H 與 A 平面重疊靠 z 帶區分——追擊邊界定義在
+# connections 的門檻（走道口／維修梯口／坡道口），不在半徑交線。
+boundary_rules:
+  pursuit_boundary: "connection 門檻點；編制追擊至門檻外 40 m 遲滯帶即停（A/F 方向停在門檻本身，不進不刷怪區）"
+  boundary_hold_s: 30       # 停在邊界盾牆朝外警戒 30 秒後返回巡邏；期間被遠程攻擊刷新警戒、增援計時照常走
+  anti_cheese: "跨界射擊打的是盾衛正面裝甲（破甲須近戰敲接縫，遠程本就拆不了編制）；30 秒內重入分區接續同一支編制與裂縫進度，脫戰逾 120 秒才輪替遞補（monsters.md §2.2）——邊界跳進跳出買不到重置"
+  z_band_precedence: "同一 (x, y) 先判 z 帶再判平面（vertical_strata）；C 區在 B 上空、H 在 E 正下方，邊界判定不跨 z 帶追擊（鉤索獵手除外，其領地本就是垂直面）"
+
+# 轉移門啟用與抵達動線（V0.3.0.6 補，interfaces.md §6.16）：門開在施工平台、
+# 本層無主街區，「未登錄」是 safe_zone: false 的根源；登錄前後落點與動線定版於此。
+gate_rules:
+  registration_flag: "flag_f051_gate_registered"   # 世界旗標，首次抵達觸碰門柱寫入、不可逆（五堂課旗標表登錄）
+  first_arrival: "50 層上升樓梯落 A 區東緣鷹架走道口（50 層端點 Tier 2 抽象），步行至門平台登錄；登錄不綁名冊、無費用、不給產出"
+  before_registration: "轉移門不可作傳送目的地；本層使用轉移結晶落點為 50 層已登錄門（最近的已登錄門）"
+  after_registration: "結晶落點永久改為 A 區門平台（crystal_rules.destination）；門永不關閉、無維護停機、不進公開帳本支出（interfaces.md §6.11）"
+  arrival_ring_radius_m: 12
+  arrival_sectors: 8            # 整隊同扇區、扇區輪替分散；拆隊抵達不成立、不同隊伍不疊落點
+  throughput_per_min: 60        # 36 人團整團抵達不超過 40 秒；四向走道寬各 4 m，堵門收費幾何上不成立（比照 §6.15 樓梯）
+  no_stall_radius_m: 30         # 平台 30 m 內不設託管攤位格位；落點正對情報板（40, -30），抵達第一眼是情報不是廣告
+  safety: "抵達不給無敵、不新增安全圈（safe_zone: false 不因登錄改變）；分散與資訊是全部保護，衝突邊界見 interfaces.md §6.14"
+
+crystal_rules:
+  destination: "A 區轉移門平台（本層無城鎮，轉移結晶落點 = 最近的已登錄轉移門；回 50 層再走轉移門）"
+  normal: "全層有效、即時發動（boss.md §5）；撤退用結晶是校準記憶的記錄觸發點"
+  zone_g_interference:
+    extra_delay_s: 3        # 共振延遲：發動後嗡鳴爬升 3 秒才完成傳送，期間可被打斷（audio.md G 區嗡鳴音高即進度回饋）
+    failure_rate: 0         # 干擾上限寫死：只延遲、不失敗、不封鎖（interfaces.md IF-74-CRYSTAL）；74 層才收走退路
+  ritual_mode: "H 區儀式模式禁用結晶是規則禁用（登錄條件），非物理封鎖；違規使用即成績作廢、傳送照常生效"
+
+map_reveal:
+  geometry_reveal_radius_m: 150   # 地面能見度 200 m（environment.yaml）內保守值；C 區隨高度能見度衰減同步縮小
+  permanent: true                 # 幾何揭露永久保留、每週輪替不重新起霧（map_knowledge 同原則）
+  never_shown: ["patrol_position", "formation_composition", "signal_code"]  # 動態情報只在情報板，地圖不即時顯示——情報經濟不被地圖 UI 吃掉
+
+# 封死門系統（V0.3.0.5 補）：12 扇門被 README／npc 五句台詞／audio 嗡鳴／
+# monsters 事件聽哨／第四課五處引用，但哪扇是 G、順序怎麼輸入、輸錯代價、
+# 室內產出全未定——不定版，五句台詞只是文案、暴力破解也無從防起。
+sealed_door_system:
+  total_doors: 12
+  calibration_door:
+    count: 1                    # G 區校準室，其餘 11 扇為維修凹室（見 niches）
+    identification: "三道爪痕＋蜂蜜色鏽跡（安全路線標記的同一套記號），且門後結晶干擾嗡鳴在 15 m 內可聞（蹲行安靜時）；其餘 11 扇爪痕 1–2 道、無嗡鳴。位置幾何永久（map_knowledge），座標可由情報板販售——賣的是省下繞環道逐扇聽的 58 分鐘，不是開啟權"
+    plates: ["劍", "錘", "排", "聽", "鈴"]  # 五塊爪痕刻板，圖示對應五堂課台詞句首（npcs/npc-smilebear.md §3）；單人可操作，五板在門前 2 m 弧線上
+    sequence_rule: "依五堂課順序輸入五板；每板按壓引導 2 秒（受擊中斷該板、不重置已輸入），首板起 60 秒內完成全序，逾時歸零不計錯"
+    feedback: "嗡鳴音高只編碼已輸入板數（每板升一階），不編碼對錯——逐步回饋會讓暴力破解從 5!=120 種縮到 5+4+3+2+1=15 次，五句台詞的收集因此不可被試錯取代（audio.md G 區嗡鳴的定版讀法）"
+    wrong_sequence:
+      sound_emission_factor: 1.6   # 全序錯誤時機關回彈鏗聲，與劍砍裝甲面同級：聽哨有效半徑 45x1.6=72 m、28.8 m 內直接警戒（monsters.md §2.1 同一公式）
+      lockout: "10 分鐘內累計 3 次全序錯誤，機關卡死 10 分鐘；卡死觸發封死門事件——聽哨 x2 自最近兩扇門的門檻進場巡向 G 門（monsters.md §3 的事件制），無掉落、無經驗（比照 Boss 增援防刷），起疑歸零後 60 秒未再警戒即撤回，至遲 480 秒（D 區重生週期）消失"
+      brute_force_math: "120 種排列、每 10 分鐘至多試 3 種，期望約 60 種＝約 200 分鐘卡死等待且每錯一次鏗聲招巡邏——暴力破解的成本高於把五堂課上完，知識門檻由此成立，不另設等級或旗標硬鎖"
+    opening:
+      duration_s: 8             # 機械咬合開啟，發聲因子 0.8（鈍器敲接縫同級，正確打法同時安靜）
+      open_window_s: 90         # 開啟後維持 90 秒供全隊進入，之後自動關閉；室內拉桿隨時可再開（不困人，結晶亦可出、僅延遲 3 秒，crystal_rules）
+      gating: "不設 lesson_progress 硬鎖：知道順序（含向情報商買）即可開——本層門檻一貫是知識不是旗標；但校準台判讀須 flag_f051_signal_partial（第四課），未學聲音管理的人進得去、讀不懂"
+    interior:
+      loot: "無可刷產出：無裝甲核心、無 col、無素材重生。產出只有資訊與 lore——施工日誌完整頁（一次性，併入既有日誌收集、不新增旗標）與校準台"
+      calibration_bench: "讀出本隊 Boss 校準記憶三項的精確強度 S（boss.md §4.6；情報板只給全域年齡三級，這裡給自家精確值）與深坑封印階段；免費、無冷卻——賣的是走到這裡的路程，不是讀數本身。8X 回訪價值：逆記憶儀式（年齡 <=7 天，interfaces.md §6.5）的出發時機可精確規劃"
+      crystal: "干擾延遲 3 秒、失敗率 0（crystal_rules.zone_g_interference），校準室不是避難所也不是陷阱"
+  niches:
+    count: 11                   # 維修凹室：配重塊與管線的淺龕（約 3x2 m），無產出、無重生資源
+    opening: "單板按壓 3 秒開啟、30 秒後自動關閉，室內拉桿可再開；開啟發聲因子 0.8"
+    hiding_rule: "門後聲音 x0.25 且只能起疑（monsters.md §2.1 材質因子）——凹室是聲音掩體不是安全圈：safe_zone 維持 false；已被警戒的編制知道你進了哪扇門，守門 30 秒（boundary_hold_s 同值）後返回巡邏，僅起疑者依安靜 10 秒歸零。室內不可攻擊門外（門板阻擋），躲進去買的是起疑衰減、不是先手"
+  anti_spoiler: "順序與座標皆可販售（情報經濟的一部分，49 層接口），但校準台判讀與五句台詞的收集進度不可代打——買得到門、買不到讀數，與未寄出的信『座標可賣、判讀本人』同一條線"

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b121c">
+  <title>觸控 HUD 試驗場 · Touch HUD Lab · SAO 100 Floors</title>
+  <link rel="stylesheet" href="hud.css">
+  <link rel="stylesheet" href="demo.css">
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+  <meta name="description" content="SAO 100 Floors 手機雙指觸控 HUD 與統一按鍵橋接試驗場，供第 1 至 100 層實機 Demo 共用。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-hud/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-hud/" />
+  <meta property="og:title" content="Aincrad 雙指觸控 HUD 試驗場（RFC-0004）" />
+  <meta property="og:description" content="SAO 100 Floors 手機雙指觸控 HUD 與統一按鍵橋接試驗場，供第 1 至 100 層實機 Demo 共用。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Aincrad 雙指觸控 HUD 試驗場（RFC-0004）" />
+  <meta name="twitter:description" content="SAO 100 Floors 手機雙指觸控 HUD 與統一按鍵橋接試驗場，供第 1 至 100 層實機 Demo 共用。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Aincrad 雙指觸控 HUD 試驗場（RFC-0004）","url":"https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-hud/","description":"SAO 100 Floors 手機雙指觸控 HUD 與統一按鍵橋接試驗場，供第 1 至 100 層實機 Demo 共用。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <section id="start" class="sheet">
+    <h1>觸控 HUD 試驗場 <small>Touch HUD Lab · 對照表 v0.1</small></h1>
+    <p>全塔共用觸控操作的第一版原型（Issue #355）。只驗證操作手感，沒有戰鬥。<br><span class="en">First prototype of the shared touch controls. Controls only, no combat.</span></p>
+    <ul>
+      <li><b>左手</b>：左半邊任何位置按住拖曳＝移動 <span class="en">Left half: move</span></li>
+      <li><b>右手</b>：右半邊空白處拖曳＝轉鏡頭 <span class="en">Right half: look</span></li>
+      <li><b>互動</b>：走近梯子、寶箱、告示牌，點角色旁的提示（橫向在右側、直向在下方） <span class="en">Tap the prompt beside (landscape) or below (portrait) the character</span></li>
+      <li><b>閃避／疾跑</b>：短按閃避、按住疾跑（預設 B 方案，可在測試清單切換 A）<span class="en">Tap = dodge, hold = sprint (scheme B; A in checklist)</span></li>
+      <li><b>鍵盤</b>（桌面）：WASD、F、左 Shift、空白鍵、Esc <span class="en">Desktop: WASD, F, Left Shift, Space, Esc</span></li>
+      <li><b>左上 ☰</b>：開啟測試清單與回報 <span class="en">Top-left ☰: test checklist &amp; report</span></li>
+    </ul>
+    <div class="row">
+      <button id="go-full" class="primary">全螢幕開始 <small>Start fullscreen</small></button>
+      <button id="go">直接開始 <small>Start</small></button>
+    </div>
+    <p id="load" class="dim">載入 3D 場景中… <span class="en">Loading scene…</span></p>
+  </section>
+
+  <section id="tests" class="sheet" hidden>
+    <header><h2>測試清單 <small>Test checklist</small></h2><button id="tests-close" aria-label="關閉 Close">✕</button></header>
+    <p class="dim">遊戲不會暫停：面板開著時左手仍可移動。<span class="en">The game keeps running while this panel is open.</span></p>
+    <div class="row">
+      <button id="edit-layout">調整按鍵配置 <small>Edit layout</small></button>
+      <button id="reset-layout">恢復預設配置 <small>Reset layout</small></button>
+    </div>
+    <ol id="checks"></ol>
+    <label class="row">閃避方案 <small>Dodge scheme</small>
+      <select id="dodge-mode">
+        <option value="b">B 按下即閃、按住接跑 Press</option>
+        <option value="a">A 短按放開才閃、長按直接跑 Release</option>
+      </select>
+    </label>
+    <textarea id="notes" rows="3" placeholder="備註：卡鍵、誤觸、手指遮住哪裡…  Notes"></textarea>
+    <pre id="auto"></pre>
+    <div class="row">
+      <button id="send" class="primary">送出結果 <small>Send report</small></button>
+      <button id="fs">全螢幕 <small>Fullscreen</small></button>
+    </div>
+    <p id="send-state" class="dim"></p>
+  </section>
+
+  <div id="toast" aria-live="polite"></div>
+  <script type="module" src="demo.js"></script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
+</body>
+</html>

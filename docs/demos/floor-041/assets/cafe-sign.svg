@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512" fill="#153959">
+  <title>Café des Chats · 午睡時光</title>
+  <circle cx="256" cy="256" r="256" fill="#fff2d2"/>
+  <circle cx="256" cy="256" r="237" stroke="#153959" stroke-width="13" fill="none"/>
+  <circle cx="256" cy="256" r="218" stroke="#c9852e" stroke-width="4" fill="none"/>
+
+  <!-- The curl of steam echoes the cup handle. -->
+  <g fill="#d18a27">
+    <path d="M244 142C193 114 245 87 239 65C274 94 214 110 244 142Z"/>
+    <path d="M272 136C247 116 283 101 276 84C307 105 270 115 272 136Z"/>
+    <path id="spark" d="M92 198Q96 223 114 226Q96 230 92 254Q88 230 70 226Q88 223 92 198Z"/>
+    <use href="#spark" transform="translate(313 -20)"/>
+  </g>
+
+  <!-- A sleeping cat resting its chin on the rim. -->
+  <path d="M131 280Q110 250 129 213L126 133Q126 114 143 123L205 162Q245 152 285 162L346 123Q363 114 363 133L360 213Q380 247 359 280Z"/>
+  <path fill="#e6a73e" d="M148 153L184 176Q163 184 151 200ZM341 153L305 176Q326 184 338 200Z"/>
+  <g stroke="#fff2d2" stroke-width="11" stroke-linecap="round" fill="none">
+    <path d="M170 220Q186 240 205 222M284 222Q303 240 319 220"/>
+  </g>
+  <path fill="#fff2d2" d="M235 235Q230 228 239 228H250Q259 228 254 235L245 243Z"/>
+  <path d="M245 238Q237 255 222 246M245 238Q252 255 267 246" stroke="#fff2d2" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <path d="M357 283H389C452 283 427 365 328 361" fill="none" stroke="#153959" stroke-width="19"/>
+  <path d="M101 282Q101 274 110 274H378Q387 274 386 282Q376 366 295 393H193Q114 367 101 282Z"/>
+  <path d="M105 286H381" stroke="#e8a738" stroke-width="10"/>
+  <path d="M112 271H376" stroke="#fff2d2" stroke-width="9"/>
+  <g id="paw">
+    <path d="M144 278C144 246 200 245 200 278V288C200 320 144 320 144 288Z" stroke="#fff2d2" stroke-width="8"/>
+    <path d="M164 298V288M181 298V288" stroke="#fff2d2" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <use href="#paw" x="145"/>
+  <!-- A single coffee bean in gold leaf. -->
+  <g fill="#f7bd50" transform="translate(245 341) rotate(36)">
+    <path d="M-3-25C-30-20-24 19-4 25C5 6-16-3-3-25Z"/>
+    <path d="M3 25C30 20 24-19 4-25C-5-6 16 3 3 25Z"/>
+  </g>
+  <path d="M121 402H368Q357 421 317 421H172Q132 421 121 402Z"/>
+</svg>

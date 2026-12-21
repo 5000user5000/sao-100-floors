@@ -40,7 +40,9 @@ persona:
   home_floor: 11
   is_ai_npc: false
   speech_style: "客氣精算、以帳目與排程作比喻；先談條件再談交情"
-  knowledge_scope: ["商隊貨運與物價行情", "橋稅與載重排程成本", "下層商隊傳聞"]
+  knowledge_scope:
+    knows: ["商隊貨運與物價行情", "橋稅與載重排程成本", "下層商隊傳聞"]
+    does_not_know: ["不知道守層 Boss 內部機制與 LA 獎勵"]
   values: ["流通即生存", "帳算清交情才長久", "不拿挑夫的命換貨"]
   daily_routine:
     morning: "核對貨單、安排當日過橋批次"

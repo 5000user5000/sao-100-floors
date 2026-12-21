@@ -1,0 +1,173 @@
+// AI-assisted original floor implementation for @Angus20030.
+import * as THREE from 'three/webgpu';
+import {
+  bumpMap, color as tslColor, float, fog, materialColor, mix, mrt, normalView, normalWorldGeometry,
+  output, pass, positionLocal, positionWorld, rangeFogFactor, texture, vec4, velocity,
+} from 'three/tsl';
+import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
+import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { ssr } from 'three/addons/tsl/display/SSRNode.js';
+import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { PALETTE, seedRandom } from './floor.config.js';
+
+export function createMaterials() {
+  const random = seedRandom(8407);
+  const data = new Uint8Array(128 * 128);
+  for (let j = 0; j < 128; j++) {
+    for (let i = 0; i < 128; i++) {
+      data[j * 128 + i] = 110 + 23 * Math.sin(i * Math.PI / 8) +
+        18 * Math.sin((i + j) * Math.PI / 4) + random() * 46;
+    }
+  }
+  const noise = new THREE.DataTexture(data, 128, 128, THREE.RedFormat);
+  noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
+  noise.minFilter = THREE.LinearMipmapLinearFilter;
+  noise.magFilter = THREE.LinearFilter;
+  noise.generateMipmaps = true;
+  noise.colorSpace = THREE.NoColorSpace;
+  noise.needsUpdate = true;
+
+  const p = positionWorld.mul(.39);
+  const weights = normalWorldGeometry.abs().pow(4);
+  const height = texture(noise, p.yz).r.mul(weights.x)
+    .add(texture(noise, p.xz).r.mul(weights.y))
+    .add(texture(noise, p.xy).r.mul(weights.z))
+    .div(weights.x.add(weights.y).add(weights.z).max(.001));
+
+  function surface(color: number, metalness: number, dry: number) {
+    const mat = new THREE.MeshStandardNodeMaterial({ color, metalness, roughness: dry });
+    mat.colorNode = materialColor.mul(mix(.78, 1.16, height));
+    mat.roughnessNode = mix(dry, dry * .54, height.smoothstep(.45, .8));
+    mat.normalNode = bumpMap(height, float(.038));
+    return mat;
+  }
+  const steel = surface(0xffffff, .58, .64);
+  const stone = surface(0xffffff, .2, .86);
+  const armor = surface(0x5d7188, .67, .46);
+  const copper = surface(PALETTE.bronze, .65, .61);
+  const cloth = surface(0x30425c, .05, .83);
+  const glow = new THREE.MeshStandardNodeMaterial({
+    color: PALETTE.cyan, emissive: PALETTE.cyan, emissiveIntensity: 1.8, roughness: .34,
+  });
+  const ember = new THREE.MeshStandardNodeMaterial({
+    color: PALETTE.gold, emissive: 0xf7a049, emissiveIntensity: 2.1, roughness: .44,
+  });
+  return { steel, stone, armor, copper, cloth, glow, ember, noise };
+}
+
+export type Materials = ReturnType<typeof createMaterials>;
+
+export async function createEnvironment(canvas: HTMLCanvasElement, camera: THREE.PerspectiveCamera, economical: boolean) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(PALETTE.sky);
+  scene.fogNode = fog(tslColor(PALETTE.fog), rangeFogFactor(63, 430));
+
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: economical });
+  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.toneMappingExposure = .88;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  await renderer.init();
+
+  const sun = new THREE.DirectionalLight(0xffbc89, 3.15);
+  const elevation = THREE.MathUtils.degToRad(19);
+  const azimuth = THREE.MathUtils.degToRad(125);
+  const direction = new THREE.Vector3(Math.cos(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.sin(azimuth) * Math.cos(elevation));
+  sun.position.copy(direction).multiplyScalar(115);
+  sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(economical ? 512 : 1024);
+  sun.shadow.normalBias = .025;
+  sun.shadow.bias = -.0003;
+  const csm = new CSMShadowNode(sun, { cascades: 3, maxFar: 180, mode: 'practical' });
+  sun.shadow.shadowNode = csm;
+  scene.add(sun, sun.target, new THREE.HemisphereLight(0x97c6f9, 0x584536, .45));
+
+  const sky = new SkyMesh();
+  sky.scale.setScalar(470);
+  sky.sunPosition.value.copy(direction);
+  sky.turbidity.value = 6.8;
+  sky.rayleigh.value = 1.65;
+  sky.mieCoefficient.value = .012;
+  sky.mieDirectionalG.value = .78;
+  const lightProbe = new THREE.Scene();
+  lightProbe.add(sky);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const hdr = pmrem.fromScene(lightProbe, .045, .1, 580, { size: 128 });
+  scene.environment = hdr.texture;
+  scene.environmentIntensity = .54;
+  const twilight = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
+  const directionNode = positionLocal.normalize();
+  const high = directionNode.y.smoothstep(-.03, .72);
+  const haze = directionNode.y.abs().negate().add(1).pow(12).mul(.50);
+  twilight.colorNode = mix(mix(tslColor(0x233954), tslColor(0x111b34), high), tslColor(0xc69271), haze);
+  const skyShell = new THREE.Mesh(new THREE.SphereGeometry(430, 32, 16), twilight);
+  skyShell.position.x = 107;
+  skyShell.frustumCulled = false;
+  skyShell.renderOrder = -5;
+  scene.add(skyShell);
+
+  const post = new THREE.RenderPipeline(renderer);
+  const scenePass = pass(scene, camera);
+  let disposeEffects = () => {};
+  if (economical) {
+    post.outputNode = scenePass;
+  } else {
+    scenePass.setMRT(mrt({ output, normal: normalView, velocity }));
+    const color = scenePass.getTextureNode();
+    const depth = scenePass.getTextureNode('depth');
+    const normals = scenePass.getTextureNode('normal');
+    const ambientOcclusion = ao(depth, normals, camera);
+    ambientOcclusion.resolutionScale = .5;
+    // The RGB attachment is sampled as a texture inside SSRNode.
+    const reflection = ssr(color, depth, normals as unknown as THREE.Node<'vec3'>, {
+      camera, reflectNonMetals: true, metalnessNode: float(.53), roughnessNode: float(.58),
+    });
+    reflection.resolutionScale = .5;
+    const integrated = vec4(color.rgb.mul(mix(.68, 1, ambientOcclusion.getTextureNode().r))
+      .add(reflection.getTextureNode().rgb.mul(.11)), color.a);
+    const antiAlias = traa(integrated, depth, scenePass.getTextureNode('velocity'), camera);
+    post.outputNode = antiAlias;
+    disposeEffects = () => { ambientOcclusion.dispose(); reflection.dispose(); antiAlias.dispose(); };
+  }
+
+  let ratio = Math.min(economical ? .75 : 1, devicePixelRatio);
+  let measure = 0;
+  let frames = 0;
+  function resize() {
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    camera.aspect = Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight);
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  function render(frameMs: number) {
+    if (!economical && frameMs > 0 && frameMs < 2000) {
+      measure += Math.min(frameMs, 110);
+      frames++;
+      if (frames >= 24) {
+        const average = measure / frames;
+        const step = average > 36 ? -.15 : average > 21 ? -.075 : average < 12 ? .035 : 0;
+        const next = THREE.MathUtils.clamp(ratio + step, .52, Math.min(devicePixelRatio, 1.35));
+        if (Math.abs(next - ratio) > .01) { ratio = next; resize(); }
+        measure = 0;
+        frames = 0;
+      }
+    }
+    post.render();
+  }
+  return {
+    scene, renderer, resize, render, sun,
+    dispose() {
+      disposeEffects();
+      scenePass.dispose();
+      post.dispose();
+      csm.dispose();
+      hdr.dispose();
+      pmrem.dispose();
+      sky.geometry.dispose();
+      sky.material.dispose();
+      renderer.dispose();
+    },
+  };
+}

@@ -3,7 +3,7 @@ floor: 61
 name_zh: "第 61 層：湖心城堡賽爾姆堡與昆蟲之湖"
 name_en: "Floor 61: Selmburg, the Castle-City on the Insect Lake"
 status: "review"
-floor_keeper: "community-open"
+floor_keeper: "@yijye"
 pioneer_draft: "@roblox01011"
 canon_anchor: true
 diameter_km: 4.0

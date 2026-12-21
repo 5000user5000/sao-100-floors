@@ -3,7 +3,7 @@ floor: 83
 name_zh: "第 83 層：密鑰之層與千鎖堡"
 name_en: "Floor 83: The Keyed Floor and Thousandlock Keep"
 status: "draft"
-version: "0.1"
+version: "0.2"
 floor_keeper: "@sanxian-4348"
 canon_anchor: false
 diameter_km: 1.90
@@ -12,14 +12,14 @@ biome: "高空鋼殼內壁城塞、黃銅轉子鎖街區、齒輪風道主軸與
 ai_assisted: true
 human_curator: "@sanxian-4348"
 human_review: completed
-ai_role: "依層主選定的主題（轉子密碼鎖、換鎖、重放攻擊、社交工程）協助撰寫地圖、主線、Boss 機制與環境參數初稿，經層主逐字審校"
+ai_role: "v0.1：依層主選定的主題協助撰寫地圖、主線、Boss 機制與環境參數初稿，經層主逐字審校。v0.2：協助撰寫 NPC 人格卡、任務狀態機、map.yaml 與英文版，經層主審校"
 ---
 
 # 第 083 層｜密鑰之層與千鎖堡
 
 > 轉移門外的鐘一響，整座城的門同時「喀」了一聲。你剛在旅店買到的房門密碼，就這樣作廢了。
 
-[認領提案 #123](https://github.com/waterdolphinkiller/sao-100-floors/issues/123) · 第八幕「雲海穿破與鋼鐵覺醒」· v0.1
+[認領提案 #123](https://github.com/waterdolphinkiller/sao-100-floors/issues/123) · 第八幕「雲海穿破與鋼鐵覺醒」· v0.2 · [English](./README.en.md)
 
 ## 這一層的規矩
 
@@ -75,6 +75,8 @@ flowchart LR
 
 **反轉**：如果你帶著梅芙的鑰匙上塔，三把鑰匙一起轉，橫樑抬到一半就落了回去，整座塔的轉子門鎖死，一直到下次換鎖。真正的守鑰鑰匙是黃銅包鉛芯，梅芙那把是用輕合金翻鑄的複製品，少了 140 公克，壓不下槓桿。原件一個月前就被調包了，而庫坊的保管庫裡，放著雲帆商隊寄存的上層補給。
 
+這個反轉不一定要在塔頂當眾發生。幫過奧倫的人，可以先把鑰匙放上他的天平；在支線二選擇反餵假偏移的人，會在庫坊巷口當場抓到調包者。三條路都通往真相，代價不同，詳見[主線劇本](./quests/quest-f083-main-three-keys.md)。
+
 查出調包的人之後，你要做一個選擇：
 
 - **公開揭發**：庫坊重刻全部庫門，商隊在本層的寄存費一週內漲 10%。調包者是一名欠債的中層生活玩家，他會離開千鎖堡。
@@ -107,11 +109,17 @@ world_flags:
 - **雲帆商隊（長線二）**：第 80 層建起暖爐補給站後，商隊在千鎖堡庫坊租下第一座高層寄存庫。梅芙鑰匙被調包的事件，直接威脅商隊往上層送補給的路線。
 - **鋼鐵之城錨點**：千鎖堡的城牆就是外殼鋼板內面，牆上看得到一公尺寬的鉚釘列；換鎖鐘吊在第 84 層底盤的一根橫樑上，敲響時連頭頂的鋼板都在共振。
 
-## v0.2 預計補上
+## 深化檔案（v0.2）
 
-- `npcs/`：五位守鑰人的人格卡（含知識邊界：各坊只知道自己的偏移）
-- `quests/`：主線與兩條支線的完整狀態機
-- `map.yaml`：五坊街區與千鎖塔三段轉子門的機關規格
-- `README.en.md`
+- **人物**（[`npcs/`](./npcs/)）：五位守鑰人[奧倫](./npcs/npc-oren-rotor-caster.md)、[伊薇](./npcs/npc-ivy-tally-carver.md)、[杜爾](./npcs/npc-dur-tube-master.md)、[梅芙](./npcs/npc-maeve-vault-keeper.md)、[赫爾曼](./npcs/npc-hermann-bell-warden.md)，加上符契市集的[葛瑞塔](./npcs/npc-greta-chestnut-seller.md)與調包者[寇特](./npcs/npc-kurt-indebted-locksmith.md)。每張卡都寫明知識邊界：各坊只知道自己的偏移，只有鐘守在抽籤那一刻知道全部。
+- **任務**（[`quests/`](./quests/)）：[主線〈三把就夠〉](./quests/quest-f083-main-three-keys.md)、[支線〈無風的第六時〉](./quests/quest-f083-side-windless-hour.md)、[支線〈傳聲管裡的第三個人〉](./quests/quest-f083-side-third-listener.md)，以及完整的[世界旗標登記表](./quests/world-flags.yaml)。
+- **地圖與機關**（[`map.yaml`](./map.yaml)）：五坊位置、主軸路線、偏移的抽籤來源，以及千鎖塔三道轉子門的規則。
+- **英文版**：[`README.en.md`](./README.en.md)
+
+## v0.3 預計補上
+
+- 千鎖塔三道轉子門的可互動謎題原型（網頁版）
+- `items/`：符契、靜音鍔、空白針筒等道具卡
+- 灰手套商會的公會卡，供上層層主接力
 
 [環境參數](./environment.yaml) · [音樂與無聲提示](./audio.md) · [第八幕數值依據](../../systems/progression-curve.yaml)

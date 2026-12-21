@@ -1,5 +1,8 @@
 # ⚡ Link Start — Cardinal Lite 文字潛行原型
 
+> **已由 The Seed SDK 取代**：這個原型的引擎邏輯已重寫進 [The Seed](https://github.com/waterdolphinkiller/the-seed) 的 Python SDK（[the-seed#5](https://github.com/waterdolphinkiller/the-seed/pull/5)），本專案的副本在 [`systems/cardinal/seed/`](../../systems/cardinal/seed/)。驗證樓層資料請改用 SDK（例如經轉換器跑 `seed audit --strict`，見 [`systems/cardinal/`](../../systems/cardinal/)）。
+> 原型保留作為紀錄，已知限制不再修正，例如下方「名稱只差最後一段的旗標視為互斥」的推測，以及 RFC-0002 `cycles` 寫法讀不到（見 #351）；SDK 依 `flag_rules.excludes_flags` 判斷互斥，也支援 RFC-0002 的 `cycles`。
+
 > ROADMAP Phase 1：「產出第一批基於本倉庫數據的 AI 互動文字/語音探索原型（驗證資料結構是否真的『活起來』）」
 
 [`PLAY_WITH_AI.md`](../../PLAY_WITH_AI.md) 的作法是把整份樓層規格貼給聊天 AI，讓它自己記住現在幾點、下什麼天氣。那些數字 AI 一定會忘，也會亂編。
