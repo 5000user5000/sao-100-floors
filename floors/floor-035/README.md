@@ -324,3 +324,8 @@ floor_35:
 | `flag_f035_labyrinth_entered` | 首次進入迷宮塔 | 報時員教學、迷宮地圖解鎖 |
 | `flag_f035_caravan_node_active` | 雲帆商隊節點啟用（琥珀樹脂出貨） | 商隊班次、跨層價格 |
 | `flag_f035_tamer_corner_joined` | 加入馴獸師互助角 | 凜對話、心之道具保管教學 |
+| `flag_f035_map_branch_wait`／`flag_f035_map_branch_carry`／`flag_f035_map_branch_messenger` | 《地圖只有一張》選定分支 A／B／C（三選一） | 受困隊伍對話 |
+| `flag_f035_cheesecake_branch_escort`／`flag_f035_cheesecake_branch_cheap`／`flag_f035_cheesecake_branch_forage` | 《風見雞亭的起司蛋糕》選定分支 A／B／C（三選一） | 商隊信任、風見雞亭菜單、《綠色游標》觸發 |
+| `flag_f035_green_cursor_public`／`flag_f035_green_cursor_private`／`flag_f035_green_cursor_silent` | 《綠色游標》選定分支 A／B／C（三選一） | 瑪塔與賽門的態度、伏擊機率 |
+
+《地圖只有一張》與《風見雞亭的起司蛋糕》的分支旗標只記錄玩家選了哪條路線；後續效果須同時有該任務的完成旗標才生效。

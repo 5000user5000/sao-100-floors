@@ -30,7 +30,7 @@ test('the game gets its systems through systems.js only', () => {
 });
 
 test('store: keys keep their names, records come back, and a blocked browser only loses the record', async () => {
-  assert.deepEqual(keys,{bells:'floor-024.bells',route:'floor-024.bells.map',hero:'floor-024:hero',map:'floor-024:map',learned:'floor-024:skills',loadout:'floor-024:loadout',flags:'floor-024:flags',story:'floor-024:story',growth:'floor-024:growth',bag:'floor-024:bag',board:'floor-024:board',wallet:'floor-024:wallet',shop:'floor-024:shop',settings:'floor-024:settings',mastery:'floor-024:mastery',winter:'floor-024:winter',gear:'floor-024:gear',herbs:'floor-024:herbs',chests:'floor-024:chests',ruler:'floor-024:ruler',pets:'floor-024:pets',stops:'floor-024:stops',fishing:'floor-024:fishing',mining:'floor-024:mining',life:'floor-024:life',questLog:'floor-024:quest-log'});
+  assert.deepEqual(keys,{bells:'floor-024.bells',route:'floor-024.bells.map',hero:'floor-024:hero',map:'floor-024:map',learned:'floor-024:skills',loadout:'floor-024:loadout',flags:'floor-024:flags',story:'floor-024:story',growth:'floor-024:growth',bag:'floor-024:bag',board:'floor-024:board',wallet:'floor-024:wallet',shop:'floor-024:shop',settings:'floor-024:settings',mastery:'floor-024:mastery',winter:'floor-024:winter',gear:'floor-024:gear',herbs:'floor-024:herbs',chests:'floor-024:chests',ruler:'floor-024:ruler',pets:'floor-024:pets',stops:'floor-024:stops',fishing:'floor-024:fishing',mining:'floor-024:mining',life:'floor-024:life',questLog:'floor-024:quest-log',stall:'floor-024:stall'});
   const localStorage = memory();
   await within({localStorage},async () => {
     const store = await systems.store();

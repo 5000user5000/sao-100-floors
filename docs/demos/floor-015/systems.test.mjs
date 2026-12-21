@@ -7,8 +7,17 @@ import {
   createFloor15Stats,
   createFloor15Exploration,
   createFloor15QuestLog,
-  createFloor15LifeSkills
+  createFloor15LifeSkills,
+  createFloor15Shops,
+  createFloor15Puzzle,
+  FLOOR15_QUEST_DEFS,
+  FLOOR15_ZONE_MAP
 } from './floor-systems.js';
+import {
+  SWORD_SKILLS,
+  SWORD_SKILL_MAP,
+  DEFAULT_EQUIPPED_SKILLS
+} from './world-data.js';
 import { createInteractTargets } from '../../shared/interact/target.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 
@@ -162,4 +171,136 @@ test('S17 life skills cancel gathering cleanly, reject missing inputs, and preve
   assert.equal(ls2.load(snap), true);
   assert.equal(effectCalls, 1, 'load must not replay item effects');
   assert.equal(ls2.use.use('item-f015-salt-bath-oil', 'use-1').ok, false);
+});
+
+test('S19 Floor 015 shops support buy/sell, stock, idempotent txId, and snapshot load', () => {
+  let savedCount = 0;
+  const state = {
+    col: 3000,
+    items: { 'item-f015-smoked-fjord-fillet': 1 },
+    materials: { weathered_steel_ore: 2 },
+    hasBoots: false,
+    hasCoat: false,
+    hasDial: false,
+    shops: {}
+  };
+  const shops = createFloor15Shops({
+    state,
+    now: () => 1_700_000_000_000,
+    persist: () => { savedCount++; return true; }
+  });
+  assert.deepEqual(
+    Object.keys(shops).sort(),
+    ['brinehold_bazaar', 'saltledge_market', 'smithy_exchange', 'wharf_fishmonger']
+  );
+
+  const bazaar = shops.brinehold_bazaar;
+  const qBefore = bazaar.quote('item-f015-smoked-fjord-fillet');
+  assert.equal(qBefore.buy, 180);
+  assert.equal(qBefore.stock, 12);
+
+  const b1 = bazaar.buy('item-f015-smoked-fjord-fillet', 2, { txId: 'tx-b1' });
+  assert.equal(b1.ok, true);
+  assert.equal(state.col, 3000 - 360);
+  assert.equal(state.items['item-f015-smoked-fjord-fillet'], 3);
+  assert.equal(bazaar.quote('item-f015-smoked-fjord-fillet').stock, 10);
+
+  // Duplicate txId must NOT charge or decrement stock again
+  const bDup = bazaar.buy('item-f015-smoked-fjord-fillet', 2, { txId: 'tx-b1' });
+  assert.equal(bDup.ok, true);
+  assert.equal(bDup.duplicate, true);
+  assert.equal(state.col, 3000 - 360);
+  assert.equal(bazaar.quote('item-f015-smoked-fjord-fillet').stock, 10);
+
+  // Sell material to smithy_exchange
+  const s1 = shops.smithy_exchange.sell('weathered_steel_ore', 1, { txId: 'tx-s1' });
+  assert.equal(s1.ok, true);
+  assert.equal(state.materials.weathered_steel_ore, 1);
+  assert.ok(state.col > 3000 - 360);
+  assert.ok(savedCount >= 2);
+
+  // Buying gear sets convenience flag on state
+  const bBoots = shops.saltledge_market.buy('item-f015-hemp-cleat-boots', 1, { txId: 'tx-boots' });
+  assert.equal(bBoots.ok, true);
+  assert.equal(state.hasBoots, true);
+
+  // Reloading from state.shops restores remaining stock
+  const shopsReload = createFloor15Shops({ state, now: () => 1_700_000_000_000 });
+  assert.equal(shopsReload.brinehold_bazaar.quote('item-f015-smoked-fjord-fillet').stock, 10);
+});
+
+test('Shared puzzles wrapper instantiates all 4 Floor 015 puzzle kinds cleanly', () => {
+  const expectedTypes = {
+    windmill_sync: 'timing-bar',
+    ruin_valves: 'lights-out',
+    smuggler_vault: 'bulls-cows',
+    twin_beacon: 'sequence'
+  };
+  for (const [kind, expectedType] of Object.entries(expectedTypes)) {
+    const pz = createFloor15Puzzle(kind, { now: () => 1000, rng: () => 0.42 });
+    assert.equal(pz.type, expectedType, `${kind} should map to ${expectedType}`);
+    assert.equal(pz.result().done, false);
+    assert.equal(typeof pz.hint, 'function');
+    assert.equal(typeof pz.skip, 'function');
+  }
+});
+
+test('Expansion quests (10 total) and 9 outer districts are registered cleanly', async () => {
+  assert.equal(FLOOR15_QUEST_DEFS.size, 10);
+  const newDistricts = [
+    'west_bazaar', 'nw_hamlet', 'nw_ruins', 'reef_cove',
+    'windmill_town', 'ne_camp', 'se_village', 'se_lighthouse', 'south_atolls'
+  ];
+  for (const d of newDistricts) {
+    assert.ok(Object.hasOwn(FLOOR15_ZONE_MAP, d), `missing zone mapping for ${d}`);
+  }
+  const log = createFloor15QuestLog({ memoryOnly: true });
+  for (const [id, midStep] of [
+    ['bazaar_delivery', 'deliver-east'],
+    ['windmill_sync', 'calibrate-windmills'],
+    ['ruin_valves', 'solve-valves'],
+    ['smuggler_vault', 'crack-vault'],
+    ['twin_beacon', 'ring-beacon']
+  ]) {
+    assert.equal((await log.accept(15, id)).ok, true);
+    assert.equal((await log.advance(15, id, 'accept')).ok, true);
+    assert.equal((await log.advance(15, id, midStep)).ok, true);
+    assert.equal((await log.advance(15, id, 'report')).ok, true);
+    assert.ok((await log.claim(15, id)) !== null);
+    assert.equal(await log.claim(15, id), null);
+  }
+});
+
+test('SAO Sword Skills registry defines 10 valid skills across all 4 slots', () => {
+  assert.equal(SWORD_SKILLS.length, 10);
+  const seen = new Set();
+  const slots = new Set(['dash', 'main', 'guard', 'burst']);
+  for (const s of SWORD_SKILLS) {
+    assert.ok(!seen.has(s.id), `duplicate skill id ${s.id}`);
+    seen.add(s.id);
+    assert.ok(slots.has(s.slot), `invalid slot ${s.slot} for ${s.id}`);
+    assert.ok(typeof s.name === 'string' && s.name.length > 0);
+    assert.ok(Number.isFinite(s.cd) && s.cd > 0, `invalid cd for ${s.id}`);
+    assert.equal(SWORD_SKILL_MAP[s.id], s);
+    if (s.slot === 'guard') {
+      assert.ok(s.factor > 0 && s.factor < 1);
+      assert.ok(s.parryWindow > 0);
+    } else {
+      assert.ok(Array.isArray(s.hits) && s.hits.length >= 1, `skill ${s.id} must have hits`);
+      let prevAt = -1;
+      for (const h of s.hits) {
+        assert.ok(h.at > prevAt, `hit timing must increase for ${s.id}`);
+        assert.ok(h.mult > 0, `hit mult must be positive for ${s.id}`);
+        prevAt = h.at;
+      }
+      if (s.slot === 'burst') {
+        assert.equal(s.burstCost, 100);
+      }
+    }
+  }
+  for (const slot of slots) {
+    const defId = DEFAULT_EQUIPPED_SKILLS[slot];
+    assert.ok(SWORD_SKILL_MAP[defId], `missing default skill for slot ${slot}`);
+    assert.equal(SWORD_SKILL_MAP[defId].slot, slot);
+  }
 });

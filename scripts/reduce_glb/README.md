@@ -6,6 +6,8 @@
 
 - `reduce_glb.py`：Blender 背景腳本，一次處理一個檔案。
 - `batch.py`：對整個資料夾逐一處理，輸出彙整摘要。
+- `glbtools.py`：不需 Blender 的輔助：偵測壓縮、呼叫 gltf-transform、更新清冊。
+- `compare_views.py`：產生減面前後三視圖對照圖。
 - `test_reduce_glb.py`：自動測試；找不到 Blender 時略過。
 
 ## 單檔
@@ -25,8 +27,27 @@ blender -b --factory-startup -P scripts/reduce_glb/reduce_glb.py -- 輸入.glb -
 | `--max-texture 1024` | 貼圖最長邊超過時縮小；不給就完全不動貼圖 |
 | `--symmetry X` | 左右對稱減面，適合人物 |
 | `--no-seam-lock` | 不鎖 UV 接縫（面數降得更多，但貼圖接縫可能錯位） |
+| `--recompress meshopt` | 輸出後再壓縮（`meshopt` 或 `draco`）；找不到 gltf-transform 時略過並記在摘要 |
+| `--compare 對照.png` | 輸出減面前後的正面、側面、俯視對照圖，每格標示三角面數 |
+| `--inventory 清冊.json` | 把輸出檔的 `triangles` 與 `size_kb` 寫回清冊中 `path` 對應的那一列 |
 
-最後一行是 `REDUCE_GLB_SUMMARY=` 開頭的 JSON，包含減面前後面數、每個網格的面數、貼圖尺寸、檔案大小、動畫名稱，以及略過的網格。
+最後一行是 `REDUCE_GLB_SUMMARY=` 開頭的 JSON，包含減面前後面數、每個網格的面數、貼圖尺寸、檔案大小、動畫名稱、略過的網格、輸入的壓縮方式、重壓縮結果與清冊更新前後的值。
+
+## 壓縮過的模型
+
+倉庫模型多半用 `EXT_meshopt_compression` 壓縮，Blender 讀不了。腳本偵測到 meshopt 或 Draco 時，會先用 [gltf-transform](https://gltf-transform.dev/)（免費、開源）的 `copy` 指令解開再匯入。找工具的順序：環境變數 `GLTF_TRANSFORM`、PATH 上的 `gltf-transform`、`npx --yes @gltf-transform/cli`。
+
+- meshopt 輸入但找不到工具：腳本停止並說明原因。
+- Draco 輸入但找不到工具：交給 Blender 直接讀。
+- 要維持原本的壓縮，加 `--recompress meshopt`。
+
+## 對照圖
+
+`--compare` 用 Blender Workbench 繪製，上排是減面前、下排是減面後。對照圖在重壓縮之前產生。標籤用英文（Before／After、Front／Side／Top），因為 Blender 內建字型沒有中文。
+
+## 清冊
+
+`--inventory` 只接受 JSON 清冊，例如 `docs/shared/models/manifest.json`。依 `path` 欄位的檔名找列，同名多筆時再比對路徑。只改該列的 `triangles` 與 `size_kb`（KB 四捨五入），面數取自輸出檔本身。總計欄位不動，請用清冊檢查工具另外核對。原檔的縮排、換行符號與鍵順序都保留。找不到對應列時腳本停止，不會新增列。
 
 ## 資料夾
 
@@ -52,8 +73,8 @@ python scripts/reduce_glb/batch.py 模型資料夾 --out-dir 輸出資料夾 -- 
 
 ## 限制
 
-- 用 meshopt 壓縮過的 `.glb`（`EXT_meshopt_compression`）Blender 讀不了，腳本會直接停止。請先用倉庫既有的 gltf 工具解開後再處理；減面後若要再壓縮，也用同一套工具。
-- 不會自動產生對照圖，也不會更新模型清冊，減面後請自行目視檢查並更新。
+- 對照圖只是輔助，減面後仍請自行目視檢查。
+- `batch.py` 傳 `--compare` 時每個檔案會寫到同一張圖，請逐檔執行。
 
 ## 測試
 
@@ -61,4 +82,4 @@ python scripts/reduce_glb/batch.py 模型資料夾 --out-dir 輸出資料夾 -- 
 BLENDER=Blender路徑 python scripts/reduce_glb/test_reduce_glb.py
 ```
 
-測試會在 Blender 裡做一顆有材質、貼圖、骨架與動畫的小球，檢查面數有減少、兩次結果一致、動畫與骨架與材質仍在、貼圖位元組未改，以及 `--tris` 與 `--max-texture` 生效。
+測試會在 Blender 裡做一顆有材質、貼圖、骨架與動畫的小球，檢查面數有減少、兩次結果一致、動畫與骨架與材質仍在、貼圖位元組未改，以及 `--tris`、`--max-texture`、`--compare`、`--inventory` 生效。有 gltf-transform 時再測 meshopt 輸入的解壓與重壓。壓縮偵測與清冊更新不需 Blender，找不到 Blender 時仍會執行。
