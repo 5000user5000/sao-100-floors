@@ -40,7 +40,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;
 .hp-wrap{margin-top:5px;width:280px;height:16px;padding:2px;
   background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.7));
   clip-path:polygon(6px 0,100% 0,calc(100% - 14px) 100%,58% 100%,52% 72%,0 72%)}
-#hp-bar{height:100%;width:100%;
+#hp-bar{height:100%;width:100%;transition:width .35s ease;
   background:linear-gradient(90deg,#a7f3d0,#34d399 55%,#16a34a);
   clip-path:polygon(6px 0,100% 0,calc(100% - 14px) 100%,58% 100%,52% 72%,0 72%)}
 .hp-num{display:flex;justify-content:flex-end;gap:10px;align-items:baseline;margin-top:3px;
