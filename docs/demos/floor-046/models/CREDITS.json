@@ -286,8 +286,12 @@
  ],
  "shared_models_used_by_relative_path": [
   {
-   "file": "../../shared/models/players/hero_kirito.glb",
-   "license": "CC BY-SA 4.0 (see docs/shared/models/README.md)"
+   "file": "../../floor-001/models/player_swordsman.glb",
+   "used_for": "player character (loaded by relative path from player.js as ../floor-001/models/player_swordsman.glb; not copied into this folder)",
+   "license": "CC BY-SA 4.0 (original non-commercial fan creation)",
+   "author": "SAO 100 Floors project shared asset library (floor-001 models; see assets/models/manifest.yaml id player_swordsman and docs/demos/floor-001/models/manifest.json)",
+   "loader": "../../shared/models/rig-loader.js loadModelFromUrl (GPU 11-bone procedural auto-rig; idle/walk/run gait via updatePose), imported by relative path",
+   "replaces": "../../shared/models/players/hero_kirito.glb (art_style anime-stylized variant, no longer used)"
   }
  ],
  "procedural_in_code": [
@@ -296,6 +300,7 @@
   "far mountain ridge layers (world.js ridgeTexture, canvas-generated, original)",
   "wordless-hall court (court.js, original procedural geometry): four enclosing walls re-using kit K09/K10 raised to 7.8 m, corner piers, 11.2 m gatehouse, 9 m double-leaf Boss gate (5 planks per leaf, back battens, 9x5 bronze studs, knocker plate + ring; PBR wood = fine_grained_wood, bronze = metalness 1 / roughness 0.38), iron-grille water gate, open channel + slab bridge, outer garden pool with rock bank",
   "gate creak sound (court.js doorSound, WebAudio-synthesized filtered brown noise, no audio file)",
+  "player round shield (player.js, original procedural geometry): plain unpainted wooden round shield, 0.8 m, five vertical boards, rattan rim, two back battens and grip; no heraldry, no metal face; follows the left-hand socket of the shared rig",
   "lantern posts + counting-rod tally carvings (world.js tallyTextures, original): one 0.16 x 1.25 m plain wooden post beside each stone lantern; Song vertical counting-rod numerals 1-6 (6 = horizontal over vertical) shallow-carved on two faces as canvas-generated alphaMap + normalMap decals, ~12 cm tall; replaces the old floating number drum"
  ],
  "kit_models_added_v2": "K09/K10 (court wall + tile cap; also scaled as gatehouse / water-gate copings in court.js), K24/K24_b/K24_c (bamboo variants), K25 (willow), K30 (black pine), K31 (banana) are from the F046 modular kit (C:\\tools\\f046-kit, plant leaf cards re-edited: clean alpha edge, spherical canopy normals, double-sided). Textures listed above. Peach/pear/crabapple (K27-K29) are NOT used in this demo. wall_moongate.glb was removed in the wordless-hall court rebuild (the court has no moon gates).",

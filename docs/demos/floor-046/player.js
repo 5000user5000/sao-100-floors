@@ -1,9 +1,9 @@
-// 第 46 層｜玩家：共用桐人模型（相對路徑 import 共用載入器，不複製檔案）＋ 第三人稱移動、閃避、攻擊、舉盾
+// 第 46 層｜玩家：共用黑衣劍士模型（floor-001 player_swordsman.glb，相對路徑引用＋共用載入器的 GPU 11 骨步態，不複製檔案）＋ 第三人稱移動、閃避、攻擊、舉盾
 import * as THREE from 'three';
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
-import { PLATFORM, PAL, pushOutOfPond } from './config.js';
+import { PLATFORM, pushOutOfPond } from './config.js';
 
-export const PLAYER_MODEL_URL = '../../shared/models/players/hero_kirito.glb';
+export const PLAYER_MODEL_URL = '../floor-001/models/player_swordsman.glb';
 const SPEED = 6.4, SHIELD_SPEED = 2.6, DODGE_DIST = 5.6, DODGE_T = 0.45, DODGE_CD = 0.85, ATK_T = 0.42, ATK_HIT_T = 0.16, ATK_RANGE = 3.4;
 
 export async function createPlayer({ scene }) {
@@ -14,20 +14,34 @@ export async function createPlayer({ scene }) {
   const body = new THREE.Group(); body.add(rig.group); group.add(body);
   scene.add(group);
 
-  // 手持：劍（掛在右手骨，找不到骨頭就掛在身側）與圓盾（韶華團牌造型：天青色圓盾）
-  const sword = new THREE.Group();
+  // 手持：劍（掛在右手骨，找不到骨頭就掛在身側）
+  const sword = new THREE.Group(); sword.name = 'player-sword';
   { const bm = new THREE.MeshStandardMaterial({ color: 0xc4c7c3, roughness: 0.28, metalness: 0.85 }), hm = new THREE.MeshStandardMaterial({ color: 0x5a4636, roughness: 0.7 });
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.85, 0.012), bm); blade.position.y = 0.52; sword.add(blade);
     const guard = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.035, 0.05), hm); guard.position.y = 0.09; sword.add(guard);
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 8), hm); sword.add(grip); }
-  if (rig.rightHandBone) rig.rightHandBone.add(sword); else { sword.position.set(0.35, 0.95, 0.15); body.add(sword); }
-  const shield = new THREE.Group();
-  { const m = new THREE.MeshStandardMaterial({ color: PAL.celadon, roughness: 0.38, metalness: 0.2 });
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.06, 36), m); disc.rotation.x = Math.PI / 2; shield.add(disc);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.035, 8, 36), new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.5, metalness: 0.6 })); shield.add(rim);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.5, metalness: 0.6 })); knob.position.z = 0.05; shield.add(knob); }
+  if (rig.rightHandBone) { rig.rightHandBone.add(sword); sword.position.set(0.01, -0.02, 0.02); sword.rotation.set(Math.PI * 0.44, 0, 0.10); }
+  else { sword.position.set(0.35, 0.95, 0.15); body.add(sword); }
+  sword.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+
+  // 盾：素木團牌（直徑 0.8 m 拼板圓牌、藤條包邊、背後皮把手；無紋章、無金屬面）。
+  // 掛在 body 底下，每幀跟到左手骨的位置；朝向以身體為準（舉盾時正對前方），不跟手骨亂轉。
+  const shield = new THREE.Group(); shield.name = 'player-shield';
+  { const wood = new THREE.MeshStandardMaterial({ color: 0x8a6f52, roughness: 0.82, metalness: 0 });
+    const wood2 = new THREE.MeshStandardMaterial({ color: 0x7a6047, roughness: 0.85, metalness: 0 });
+    const rattan = new THREE.MeshStandardMaterial({ color: 0x5e4a34, roughness: 0.7, metalness: 0 });
+    const R = 0.4, T = 0.045, boards = 5, bw = (2 * R) / boards;
+    for (let i = 0; i < boards; i++) {           // 五片直拼木板，圓形外輪廓（每片按所在位置的弦長裁高）
+      const cx = -R + bw * (i + 0.5), half = Math.sqrt(Math.max(0, R * R - (Math.abs(cx) + (Math.abs(cx) > bw * 0.6 ? bw * 0.35 : 0)) ** 2));
+      const b = new THREE.Mesh(new THREE.BoxGeometry(bw - 0.006, half * 2, T), i % 2 ? wood2 : wood); b.position.x = cx; shield.add(b);
+    }
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.005, R - 0.005, T * 0.9, 40), wood); disc.rotation.x = Math.PI / 2; shield.add(disc);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.028, 8, 40), rattan); shield.add(rim);
+    for (const y of [-0.17, 0.17]) { const bat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.03), wood2); bat.position.set(0, y, -T / 2 - 0.015); shield.add(bat); }   // 背後兩道橫檔
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.035), rattan); grip.position.set(0, 0, -T / 2 - 0.045); shield.add(grip); }
   body.add(shield);
   shield.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  const handW = new THREE.Vector3(), SH_HOLD = new THREE.Euler(0.12, Math.PI / 2 - 0.18, 0), SH_RAISE = new THREE.Euler(0, 0, 0);
 
   // 劍氣弧（攻擊時一閃）
   const slashMat = new THREE.MeshBasicMaterial({ color: 0xe6e2d6, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
@@ -36,7 +50,7 @@ export async function createPlayer({ scene }) {
   const P = {
     group, pos: new THREE.Vector3(0, 0, -26), yaw: 0, hp: 100, maxHp: 100, shield: false, dead: false,
     attackT: 0, attackHit: false, dodgeT: 0, dodgeCd: 0, dodgeDir: new THREE.Vector3(), down: 0, knock: new THREE.Vector3(),
-    stun: 0, hitFlash: 0, walkT: 0, moving: false, lastResult: '', respawn: 0, hasNativeSkin: rig.hasSkin, nativeHand: !!rig.rightHandBone, tri: 0,
+    stun: 0, hitFlash: 0, walkT: 0, walkPhase: 0, animSpd: 0, animTime: 0, moving: false, lastResult: '', respawn: 0, hasNativeSkin: rig.hasSkin, nativeHand: !!rig.rightHandBone, tri: 0,
     forward() { return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); },
     invuln() { return this.dodgeT > 0.08 && this.dodgeT < DODGE_T - 0.06; },
     get busy() { return this.down > 0 || this.stun > 0 || this.dead; },
@@ -108,17 +122,31 @@ export async function createPlayer({ scene }) {
     if (this.knock.lengthSq() > 1e-4) { const k = Math.min(1, dt * 7); this.pos.addScaledVector(this.knock, k); this.knock.multiplyScalar(1 - k); }
     collide(world, extraColliders);
 
-    // 視覺
+    // 視覺：共用載入器的 11 骨步態（待機／走／跑）＋ 簡單攻擊、舉盾姿勢
     group.position.copy(this.pos); body.rotation.set(0, this.yaw, 0); body.position.set(0, 0, 0);
-    const bob = this.moving ? Math.abs(Math.sin(this.walkT)) * 0.06 : Math.sin(performance.now() / 900) * 0.01;
-    rig.group.position.y = bob; rig.group.rotation.set(this.moving ? 0.09 : 0, 0, 0);
+    rig.group.position.set(0, 0, 0); rig.group.rotation.set(0, 0, 0);
+    const spdTarget = this.moving ? (this.shield ? 0.32 : (input.sprint ? 1 : 0.7)) : 0;
+    this.animSpd += (spdTarget - this.animSpd) * Math.min(1, dt * 10);
+    if (this.moving) this.walkPhase += dt * (this.shield ? 5.2 : (input.sprint ? 11.5 : 9.6));
+    this.animTime += dt;
+    if (rig.updatePose) {
+      const atk = this.attackT > 0 && !this.shield;
+      rig.updatePose({ speed: this.animSpd, walkPhase: this.walkPhase, time: this.animTime, combatReady: true, attackType: atk ? 'attack' : 'none', attackProg: atk ? 1 - this.attackT / ATK_T : 0 });
+      const B = rig.bones;
+      if (this.shield && B) { B.leftArm.rotation.set(-1.32, 0.42, -0.18); B.leftForeArm.rotation.set(-0.95, 0, 0.55); B.spine.rotation.x += 0.08; }
+    } else {
+      const bob = this.moving ? Math.abs(Math.sin(this.walkT)) * 0.06 : Math.sin(performance.now() / 900) * 0.01;
+      rig.group.position.y = bob; rig.group.rotation.x = this.moving ? 0.09 : 0;
+      if (!rig.rightHandBone) { const k = this.attackT > 0 ? 1 - this.attackT / ATK_T : 0; sword.rotation.set(0.4 - k * 2.2, 0, -0.2); sword.position.set(0.35, 0.95, 0.2 + k * 0.4); }
+    }
     if (this.dodgeT > 0) { const k = 1 - this.dodgeT / DODGE_T; rig.group.rotation.x = k * Math.PI * 2; rig.group.position.y = 0.55 * Math.sin(k * Math.PI) + 0.45; rig.group.position.z = 0; }
     if (this.down > 0 || this.dead) { rig.group.rotation.x = -1.35; rig.group.position.y = 0.25; }
-    // 劍
-    if (!rig.rightHandBone) { const k = this.attackT > 0 ? 1 - this.attackT / ATK_T : 0; sword.rotation.set(0.4 - k * 2.2, 0, -0.2); sword.position.set(0.35, 0.95, 0.2 + k * 0.4); }
-    else if (this.attackT > 0) sword.rotation.x = -(1 - this.attackT / ATK_T) * 2.0; else sword.rotation.x = 0;
-    // 盾：舉盾時在身前；平時背在左側
-    if (this.shield) shield.position.set(0, 1.15, 0.62), shield.rotation.set(0, 0, 0); else shield.position.set(-0.32, 1.0, -0.22), shield.rotation.set(0, 1.2, 0.2);
+    // 盾：跟著左手骨；平時側掛在左手外側，舉盾時正對前方擋在胸前
+    body.updateMatrixWorld(true);
+    if (rig.leftHandBone) { rig.leftHandBone.getWorldPosition(handW); body.worldToLocal(handW); } else handW.set(0.3, 0.95, 0.1);
+    if (this.shield) { shield.position.set(handW.x * 0.4, Math.max(handW.y, 1.0), Math.max(handW.z, 0.3) + 0.12); shield.rotation.copy(SH_RAISE); }
+    else { shield.position.set(handW.x + 0.12, handW.y + 0.02, handW.z); shield.rotation.copy(SH_HOLD); }
+    if (this.dodgeT > 0 || this.down > 0 || this.dead) { shield.position.applyEuler(rig.group.rotation); shield.position.y += rig.group.position.y; }
     // 劍氣
     if (this.attackT > 0) { const k = 1 - this.attackT / ATK_T; slash.position.set(Math.sin(this.yaw) * 0.6, 1.1, Math.cos(this.yaw) * 0.6); slash.rotation.set(-Math.PI / 2, 0, -this.yaw + Math.PI / 2 - (k * 1.6 - 0.8)); slashMat.opacity = 0.55 * Math.sin(k * Math.PI); } else slashMat.opacity = 0;
     // 受擊閃白

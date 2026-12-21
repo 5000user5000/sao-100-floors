@@ -513,6 +513,7 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
 
   // 碰撞（圓與矩形，供玩家與贔屓共用）
   const circles = lanterns.map((l) => ({ x: l.pos.x, z: l.pos.z, r: 0.75 }));
+  for (const l of lanterns) circles.push({ x: l.post.position.x, z: l.post.position.z, r: 0.14 });   // 燈籠旁素木樁（0.16 m 方柱，外接圓半徑約 0.11 m）
   circles.push({ x: PAV.east.x, z: PAV.east.z, r: 5.7 }, { x: PAV.west.x, z: PAV.west.z, r: 7.2 });   // 孤峰、土丘
   // 院內（開戰前）才走得到的障礙矩形：兩座石階、水門明渠的兩段明水
   const courtRects = [
