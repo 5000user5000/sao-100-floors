@@ -169,23 +169,23 @@ const circular = twins([[17,'right','DL','UR',5,{lean:6,hips:[.07,-.16],keys:[{a
   {at:-6,right:[.22,.08],left:[-.3,.03]}]}],[24,'left','UR','DL',6,{lean:16,hips:[.1,-.24]}]],20,{right:[.5,0],left:[-.46,0],step:5});
 
 export const kiritoSkills = [
-  {...main,id:'slant',name:'斜斬',light:'pale',damage:[900],stop:6,heavy:true,
-    ...chain([[10,'UR','DL',6,{step:'right',go:.6,wide:.4,hips:[.08,-.18]}]],14)},
-  {...main,id:'horizontal',name:'水平斬',light:'kirito',damage:[900],stop:6,heavy:true,
-    ...chain([[11,'R','L',6,{step:'right',go:.6,wide:.42,hips:[.07,-.22],lean:12}]],14)},
-  {...main,id:'vertical',name:'垂直斬',line:0,light:'pale',damage:[900],stop:6,heavy:true,
-    ...chain([[10,'U','D',6,{step:'right',go:.6,wide:.42,hips:[.08,-.2]}]],14)},
-  {...main,id:'horizontal_arc',name:'水平弧斬',light:'kirito',damage:[450,550],stop:[4,5],heavy:[false,true],
-    ...chain([[10,'L','R',6,{step:'left',go:.45}],[20,'R','L',6,{step:'right',go:.9}]],14)},
-  {...main,id:'snake_bite',name:'蛇咬',light:'purple',damage:[450,550],stop:[3,5],heavy:[false,true],
-    ...chain([[10,'DL','R',5,{step:'left',go:.5,wide:.4,hips:[.04,-.26],lean:20}],[18,'R','DL',5,{hips:[.08,-.28],lean:22}]],14)},
-  {...main,id:'sharp_nail',name:'銳爪',light:'red',damage:[320,320,480],stop:[3,3,5],heavy:[false,false,true],
-    ...chain([[12,'DR','UL',6,{step:'right',go:.35}],[21,'L','R',6,{step:'left',go:.6}],[34,'UR','DL',6,{step:'right',go:.95}]],14)},
-  {...main,id:'savage_fulcrum',name:'兇猛支點',light:'kirito',damage:[340,340,500],stop:[4,4,7],heavy:true,
-    ...chain([[10,'R','L',6,{step:'right',go:.4,hips:[.05,-.2]}],[21,'DL','UR',6,{step:'left',go:.7}],[35,'U','D',6,{step:'right',go:1.05,wide:.42,hips:[.09,-.24]}]],14)},
+  {...main,id:'slant',name:'斜斬',light:'pale',damage:[1350],stop:6,heavy:true,
+    ...chain([[10,'UR','DL',6,{step:'right',go:.6,wide:.4,hips:[.08,-.18]}]],16)},
+  {...main,id:'horizontal',name:'水平斬',light:'kirito',damage:[1350],stop:6,heavy:true,
+    ...chain([[11,'R','L',6,{step:'right',go:.6,wide:.42,hips:[.07,-.22],lean:12}]],16)},
+  {...main,id:'vertical',name:'垂直斬',line:0,light:'pale',damage:[1350],stop:6,heavy:true,
+    ...chain([[10,'U','D',6,{step:'right',go:.6,wide:.42,hips:[.08,-.2]}]],16)},
+  {...main,id:'horizontal_arc',name:'水平弧斬',light:'kirito',damage:[600,950],stop:[4,5],heavy:[false,true],
+    ...chain([[10,'L','R',6,{step:'left',go:.45}],[20,'R','L',6,{step:'right',go:.9}]],16)},
+  {...main,id:'snake_bite',name:'蛇咬',light:'purple',damage:[600,950],stop:[3,5],heavy:[false,true],
+    ...chain([[10,'DL','R',5,{step:'left',go:.5,wide:.4,hips:[.04,-.26],lean:20}],[18,'R','DL',5,{hips:[.08,-.28],lean:22}]],16)},
+  {...main,id:'sharp_nail',name:'銳爪',light:'red',damage:[570,570,740],stop:[3,3,5],heavy:[false,false,true],
+    ...chain([[12,'DR','UL',6,{step:'right',go:.35}],[21,'L','R',6,{step:'left',go:.6}],[34,'UR','DL',6,{step:'right',go:.95}]],16)},
+  {...main,id:'savage_fulcrum',name:'兇猛支點',light:'kirito',damage:[570,570,760],stop:[4,4,7],heavy:true,
+    ...chain([[10,'R','L',6,{step:'right',go:.4,hips:[.05,-.2]}],[21,'DL','UR',6,{step:'left',go:.7}],[35,'U','D',6,{step:'right',go:1.05,wide:.42,hips:[.09,-.24]}]],16)},
   // Low over the ground with the sword at the left hip, which then goes straight in.
-  {slot:'dash',id:'rage_spike',name:'憤怒刺擊',light:'kirito',thrust:true,dash:5,wake:true,damage:[620],stop:5,heavy:true,
-    windup:9,active:16,recover:14,foot:'right',then:3,hits:[[17,25]],path:[
+  {slot:'dash',id:'rage_spike',name:'憤怒刺擊',light:'kirito',thrust:true,dash:5,wake:true,damage:[900],stop:5,heavy:true,
+    windup:9,active:16,recover:16,foot:'right',then:3,hits:[[17,25]],path:[
       {at:3.3,hand:[.36,.08,1.16],blade:[.8,-.1,.5]},
       {at:7,twist:40,lean:20,hips:[-.08,-.3],hand:[.2,-.2,.96],blade:[.97,.2,-.06]},
       {at:9,twist:42,lean:30,hips:[-.02,-.34],hand:[.22,-.2,.92],blade:[.98,.18,-.04],right:[.22,.08],left:[-.34,.03],step:.3},
@@ -196,8 +196,8 @@ export const kiritoSkills = [
       {at:39,twist:34,lean:8,hips:[.05,-.16],hand:[.44,-.06,1.2],blade:[.8,-.3,.5],right:[.52,0],left:[-.48,0]}
     ],settle:rest.UL[1]},
   // The free hand aims, the sword is drawn far back over the right shoulder, and everything goes into one thrust.
-  {slot:'dash',id:'vorpal_strike',name:'奪命擊',light:'crimson',thrust:true,dash:5.5,beam:2.2,damage:[645],stop:9,heavy:true,fist:8,
-    windup:19,active:16,recover:18,foot:'right',then:1,hits:[[27,35]],path:[
+  {slot:'dash',id:'vorpal_strike',name:'奪命擊',light:'crimson',thrust:true,dash:5.5,beam:2.2,damage:[1100],stop:9,heavy:true,fist:8,
+    windup:19,active:16,recover:20,foot:'right',then:1,hits:[[27,35]],path:[
       {at:4,hand:[.28,.32,1.22],blade:[.6,.14,.78],off:.4,offHand:[.34,-.2,1.2],offBlade:[.9,-.1,.4]},
       {at:11,twist:-52,lean:-4,hips:[-.12,-.18],hand:[-.1,.32,1.42],blade:[.99,-.12,-.04],off:1,offHand:[.44,-.1,1.34],offBlade:[.95,0,.3]},
       {at:17,twist:-56,lean:-3,hips:[-.14,-.2],hand:[-.12,.32,1.42],blade:[.99,-.12,-.04],off:1,offHand:[.43,-.1,1.35],offBlade:[.95,0,.3]},
@@ -209,8 +209,8 @@ export const kiritoSkills = [
       {at:53,twist:40,lean:12,hips:[.06,-.14],hand:[.4,-.12,1.02],blade:[.6,-.7,-.2],right:[.52,0],left:[-.46,0]}
     ],settle:rest.DL[1]},
   // Over in a somersault, and down with the point into the ground.
-  {slot:'dash',id:'lightning_fall',name:'雷霆墜',light:'storm',loose:true,dash:3.8,area:2.6,damage:[645],stop:8,heavy:true,
-    windup:10,active:24,recover:18,foot:'right',then:1,hits:[[30,34]],path:[
+  {slot:'dash',id:'lightning_fall',name:'雷霆墜',light:'storm',loose:true,dash:3.8,area:2.6,damage:[1100],stop:8,heavy:true,
+    windup:10,active:24,recover:20,foot:'right',then:1,hits:[[30,34]],path:[
       {at:4,hand:[.28,.32,1.22],blade:[.5,.2,.84]},
       {at:7,twist:-34,lean:12,hips:[-.04,-.3],hand:[.08,.36,1.2],blade:[.2,.4,.89]},
       {at:10,twist:-20,lean:10,hips:[0,-.26],right:[.12,.02],left:[-.2,.02],step:.2,turn:0,flip:0,rise:0},
@@ -223,10 +223,10 @@ export const kiritoSkills = [
       {at:52,twist:22,lean:10,hips:[.04,-.16],hand:[.36,0,1.12],blade:[.7,-.4,.1],right:[.34,0],left:[-.38,0],turn:0,flip:360,rise:0}
     ],settle:rest.DL[1]},
   // Past the guard: the right sword comes up from below on the left, the left one down behind it.
-  {slot:'dash',id:'double_circular',name:'雙重環斬',light:'star',dash:5,damage:[280,365],stop:[3,8],heavy:[false,true],...circular,windup:12,active:circular.windup+circular.active-12,foot:'right'},
+  {slot:'dash',id:'double_circular',name:'雙重環斬',light:'star',dash:5,damage:[570,690],stop:[3,8],heavy:[false,true],...circular,windup:12,active:circular.windup+circular.active-12,foot:'right'},
   // The sword strikes the ground, and a saw-toothed wave runs out from there.
-  {...main,id:'serration_wave',name:'鋸齒波',light:'kirito',area:2.8,slow:240,damage:[780],stop:5,heavy:true,
-    windup:11,active:10,recover:14,foot:'right',then:1,hits:[[17,21]],path:[
+  {...main,id:'serration_wave',name:'鋸齒波',light:'kirito',area:2.8,slow:240,damage:[1400],stop:5,heavy:true,
+    windup:11,active:10,recover:16,foot:'right',then:1,hits:[[17,21]],path:[
       {at:4,hand:[.28,.32,1.22],blade:[.5,.2,.84]},
       {at:8,...places.U.back,hips:[-.07,-.09]},
       {at:9.5,right:[.12,.09]},
@@ -238,8 +238,8 @@ export const kiritoSkills = [
       {at:35,twist:28,lean:12,hips:[.05,-.16],hand:[.34,-.12,1.04],blade:[.7,-.6,-.1],right:[.44,0],step:.6}
     ],settle:rest.DL[1]},
   // The left fist, straight from the hip.
-  {...main,id:'senda',name:'閃打',light:'pale',by:'fist',fist:90,thrust:true,beam:.5,damage:[900],stop:6,heavy:true,
-    windup:10,active:5,recover:13,foot:'left',then:2,hits:[[10,15]],path:[
+  {...main,id:'senda',name:'閃打',light:'pale',by:'fist',fist:90,thrust:true,beam:.5,damage:[1350],stop:6,heavy:true,
+    windup:10,active:5,recover:15,foot:'left',then:2,hits:[[10,15]],path:[
       {at:4,twist:6,hand:[.28,.32,1.06],blade:[.68,.36,.64],off:.6,offHand:[.16,-.26,1.06],offBlade:[.9,.1,.1]},
       {at:7,twist:36,lean:2,hips:[-.06,-.16],hand:[.3,.3,1.02],blade:[.5,.6,.62],off:1,offHand:[-.04,-.26,1.08],offBlade:[.98,.1,.1]},
       {at:8,left:[.14,.08]},
@@ -249,8 +249,8 @@ export const kiritoSkills = [
       {at:28,twist:-40,lean:8,hips:[.05,-.12],hand:[.06,.5,1.08],blade:[-.1,.95,.2],off:0,left:[.42,0],step:.75}
     ],settle:rest.DR[1]},
   // Once round on the left foot, and the right heel sweeps through at the height of the belt.
-  {...main,id:'suigetsu',name:'水月',light:'ice',by:'kick',loose:true,damage:[900],stop:6,heavy:true,
-    windup:12,active:8,recover:14,foot:'right',then:0,hits:[[13,20]],path:[
+  {...main,id:'suigetsu',name:'水月',light:'ice',by:'kick',loose:true,damage:[1350],stop:6,heavy:true,
+    windup:12,active:8,recover:16,foot:'right',then:0,hits:[[13,20]],path:[
       {at:5,twist:-20,hips:[-.03,-.12],hand:[.27,.34,1.12],blade:[.3,.36,.88],turn:0},
       {at:8,twist:-26,lean:-2,turn:60},
       {at:8.6,right:[-.08,.05],left:[.12,0]},
@@ -262,8 +262,8 @@ export const kiritoSkills = [
       {at:34,twist:-40,lean:-3,hips:[-.02,-.07],hand:[.02,.4,1.5],blade:[-.2,.7,.66],turn:360,right:[.34,0],left:[-.05,0],step:.7}
     ],settle:rest.UR[1]},
   // Backwards over in the air, the toes first.
-  {...main,id:'gengetsu',name:'弦月',light:'ice',by:'kick',loose:true,damage:[900],stop:6,heavy:true,
-    windup:11,active:8,recover:20,foot:'right',then:0,hits:[[12,19]],path:[
+  {...main,id:'gengetsu',name:'弦月',light:'ice',by:'kick',loose:true,damage:[1400],stop:6,heavy:true,
+    windup:11,active:8,recover:22,foot:'right',then:0,hits:[[12,19]],path:[
       {at:5,twist:-14,lean:14,hips:[0,-.28],hand:[.28,.34,1.06],blade:[.4,.4,.8],flip:0,rise:0},
       {at:8,right:[-.1,.04],left:[.14,0],step:.1},
       {at:11,twist:-10,lean:-10,hips:[0,-.06],hand:[.24,.35,1.1],blade:[.3,.46,.83],right:[.36,.1],left:[.05,.02],flip:-22,rise:.16,step:.5},
@@ -274,8 +274,8 @@ export const kiritoSkills = [
       {at:39,twist:-38,lean:0,hips:[-.02,-.1],hand:[.02,.4,1.48],blade:[-.2,.7,.66],flip:-360,rise:0,right:[.2,0],left:[-.2,0],step:.4}
     ],settle:rest.UR[1]},
   // So close that the open hand goes through the guard.
-  {...main,id:'embracer',name:'擁抱者',light:'corona',by:'fist',fist:6,thrust:true,beam:.9,damage:[1050],stop:9,heavy:true,
-    windup:15,active:5,recover:18,foot:'left',then:2,hits:[[15,20]],path:[
+  {...main,id:'embracer',name:'擁抱者',light:'corona',by:'fist',fist:6,thrust:true,beam:.9,damage:[1750],stop:9,heavy:true,
+    windup:15,active:5,recover:20,foot:'left',then:2,hits:[[15,20]],path:[
       {at:4.6,twist:10,hand:[.28,.33,1.04],blade:[.56,.44,.7],off:.6,offHand:[.1,-.28,1.1],offBlade:[.8,.1,.5]},
       {at:10,twist:48,lean:6,hips:[-.08,-.26],hand:[.32,.26,.98],blade:[.4,.66,.62],off:1,offHand:[-.1,-.24,1.14],offBlade:[.98,.14,.05]},
       {at:13,twist:46,lean:14,hips:[-.02,-.28],left:[.2,.07],off:1,offHand:[-.04,-.22,1.14],offBlade:[.99,.1,.05]},
@@ -290,15 +290,15 @@ export const kiritoSkills = [
   {slot:'guard',id:'cross_block',name:'十字格擋',guard:true,dual:true,factor:.08,parry:8,pace:.2,light:'star',
     block:{path:[{at:4,off:.8},{at:7,twist:2,lean:7,hips:[-.05,-.17],hand:[.4,.12,1.32],blade:[.12,-.74,.66],off:1,offHand:[.44,-.1,1.32],offBlade:[.12,.74,.66]}]}},
   // Down, down, up and down again. The light stands on its corner.
-  {...burst,id:'vertical_square',name:'垂直四方斬',light:'kirito',mark:'diamond',line:0,damage:spread(3100,4),stop:lastOf(4,3,9),heavy:lastOf(4,false,true),
+  {...burst,id:'vertical_square',name:'垂直四方斬',light:'kirito',mark:'diamond',line:0,damage:spread(4900,4),stop:lastOf(4,3,9),heavy:lastOf(4,false,true),
     ...chain([[16,'U','D',6,{step:'right',go:.35}],[32,'U','D',6,{step:'left',go:.6}],[43,'D','U',6,{step:'right',go:.85}],[57,'U','D',7,{step:'left',go:1.4,wide:.44,hips:[.1,-.26]}]],36)},
   // Sword and shoulders by turns.
-  {...burst,id:'meteor_break',name:'流星碎擊',light:'corona',by:means(meteor),damage:spread(3100,7),stop:lastOf(7,3,9),heavy:lastOf(7,false,true),...chain(meteor,36)},
-  {...burst,id:'deadly_sins',name:'七大罪',light:'crimson',damage:spread(3100,7),stop:lastOf(7,3,9),heavy:lastOf(7,false,true),...chain(sins,36)},
-  {...burst,id:'howling_octave',name:'咆哮八度',light:'kirito',thrust:stabs(octave),damage:spread(3100,8),stop:lastOf(8,2,9),heavy:lastOf(8,false,true),...chain(octave,36)},
-  {...burst,id:'nova_ascension',name:'新星升騰',light:'ice',damage:spread(3100,10),stop:lastOf(10,2,9),heavy:lastOf(10,false,true),
+  {...burst,id:'meteor_break',name:'流星碎擊',light:'corona',by:means(meteor),damage:spread(4900,7),stop:lastOf(7,3,9),heavy:lastOf(7,false,true),...chain(meteor,36)},
+  {...burst,id:'deadly_sins',name:'七大罪',light:'crimson',damage:spread(4900,7),stop:lastOf(7,3,9),heavy:lastOf(7,false,true),...chain(sins,36)},
+  {...burst,id:'howling_octave',name:'咆哮八度',light:'kirito',thrust:stabs(octave),damage:spread(4900,8),stop:lastOf(8,2,9),heavy:lastOf(8,false,true),...chain(octave,36)},
+  {...burst,id:'nova_ascension',name:'新星升騰',light:'ice',damage:spread(4900,10),stop:lastOf(10,2,9),heavy:lastOf(10,false,true),
     ...chain([[11,'U','D',6,{step:'right',go:.4}],[20,'DL','UR',5.5,{step:'left',go:.5}],[27,'UR','DL',5,{step:'right',go:.6}],[35,'DL','R',5],[43,'R','L',5,{step:'left',go:.8}],
       [51,'L','UR',5],[59,'UR','L',5,{step:'right',go:1}],[67,'L','R',5],[75,'R','UL',5,{step:'left',go:1.2}],[88,'UL','DR',7,{step:'right',go:1.7,wide:.42,hips:[.1,-.22]}]],36)},
-  {...burst,id:'starburst_stream',name:'星爆氣流斬',light:'star',beam:2,damage:spread(3250,16,3),stop:lastOf(16,1,10),heavy:lastOf(16,false,true),...twins(stream,36)},
-  {...burst,id:'the_eclipse',name:'日蝕',light:'corona',damage:spread(3700,27,3),stop:lastOf(27,1,10),heavy:lastOf(27,false,true),...twins(eclipse,36)}
+  {...burst,id:'starburst_stream',name:'星爆氣流斬',light:'star',beam:2,damage:spread(5200,16,3),stop:lastOf(16,1,10),heavy:lastOf(16,false,true),...twins(stream,36)},
+  {...burst,id:'the_eclipse',name:'日蝕',light:'corona',damage:spread(6400,27,3),stop:lastOf(27,1,10),heavy:lastOf(27,false,true),...twins(eclipse,36)}
 ];
