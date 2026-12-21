@@ -8,7 +8,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const rgb = (c, a = 1) => `rgba(${c.map(Math.round).join(',')},${a})`;
 
-export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, bar, text, prop }) {
+export function createScenes({ ctx, W, H, img, icon, asset, byUrl = () => null, reduced, o, game, bar, text, prop }) {
   let T = 0;
   const fx = [];
   const add = (p) => { if (!reduced || p.keep) fx.push({ vx: 0, vy: 0, g: 0, r: 3, c: FG, kind: 'dot', ...p, max: p.life }); };
@@ -145,20 +145,29 @@ export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, ba
     }
     ctx.restore();
   }
+  function leafGlyph(X, Y, variant, k0 = 1) { // 田間向量葉形：0 正確（橫鉤）、1 相似（斜勾）、2 雜草
+    ctx.strokeStyle = variant === 2 ? '#7a9' : '#9d6'; ctx.lineWidth = 3 * k0;
+    for (let k = -2; k <= 2; k += 1) { ctx.beginPath(); ctx.moveTo(X, Y + 20 * k0); const tx = X + k * 9 * k0, ty = Y + (-18 + Math.abs(k) * 3) * k0; ctx.lineTo(tx, ty); if (variant === 0) ctx.lineTo(tx + 7 * k0, ty); else if (variant === 1) ctx.lineTo(tx + 3 * k0, ty + 7 * k0); ctx.stroke(); }
+  }
+  // 正確株與相似株的圖：兩張都有才在田間用圖，否則兩者都畫向量葉形（只有一張圖會洩漏答案）
+  const herbPics = (h) => {
+    const a = icon(h.id) || byUrl(h.art), b = icon(`${h.id}_lookalike`) || byUrl(h.lookalikeArt);
+    return a && b ? [a, b] : null;
+  };
   function herbs(st, dt) {
     const ph = game.phase;
+    const pics = st.plants ? herbPics(st.herb) : null;
     if (st.plants) {
       st.plants.forEach((p, i) => {
         const X = p.x * W, Y = p.y * H;
         const near = pointer.x >= 0 ? clamp(1 - Math.hypot(pointer.x - p.x, (pointer.y - p.y) * H / W) / 0.09) : 0;
         Hb.part[i] = lerp(Hb.part[i] || 0, Math.max(near, pointer.tap === i ? 1 : 0), clamp(dt * 8));
         const part = Hb.part[i];
-        const ic = p.variant === 2 ? null : icon(p.variant === 0 ? st.herb.id : `${st.herb.id}_lookalike`);
+        const ic = p.variant === 2 || !pics ? null : pics[p.variant];
         ctx.fillStyle = 'rgba(40,25,10,.35)'; ctx.beginPath(); ctx.ellipse(X, Y + 26, 30, 8, 0, 0, 7); ctx.fill();
         if (ic) ctx.drawImage(ic, X - 32, Y - 40, 64, 64);
         else { // 雜草或無圖：向量葉形
-          ctx.strokeStyle = p.variant === 2 ? '#7a9' : '#9d6'; ctx.lineWidth = 3;
-          for (let k = -2; k <= 2; k += 1) { ctx.beginPath(); ctx.moveTo(X, Y + 20); const tx = X + k * 9, ty = Y - 18 + Math.abs(k) * 3; ctx.lineTo(tx, ty); if (p.variant === 0) ctx.lineTo(tx + 7, ty); else if (p.variant === 1) ctx.lineTo(tx + 3, ty + 7); ctx.stroke(); }
+          leafGlyph(X, Y, p.variant);
         }
         grassTuft(X, Y, part, i * 7 + 3, 9);
         if (Hb.wrong[i]) { ctx.strokeStyle = BAD; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(X - 14, Y - 26); ctx.lineTo(X + 14, Y + 2); ctx.moveTo(X + 14, Y - 26); ctx.lineTo(X - 14, Y + 2); ctx.stroke(); }
@@ -166,7 +175,11 @@ export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, ba
       // 圖鑑卡：對照葉形
       hud(60); text(pointer.touch ? '點一下撥開草叢，同一株再點一下採下' : '撥開草叢，找出和圖鑑相同的葉形', 92, 30, 16);
       const cx = 6, cy = 44; ctx.fillStyle = 'rgba(244,233,200,.92)'; ctx.fillRect(cx, cy, 74, 98); ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 2; ctx.strokeRect(cx, cy, 74, 98);
-      const ref = icon(st.herb.id); if (ref) ctx.drawImage(ref, cx + 7, cy + 18, 60, 60);
+      // 卡片永遠和田間正確株一致：田間用圖就放同一張圖；田間畫向量就畫同一個葉形，有插圖時另放小圖
+      const art = icon(st.herb.id) || byUrl(st.herb.art);
+      if (pics) ctx.drawImage(pics[0], cx + 7, cy + 18, 60, 60);
+      else if (art) { ctx.drawImage(art, cx + 20, cy + 17, 34, 34); leafGlyph(cx + 37, cy + 68, 0, 0.55); }
+      else leafGlyph(cx + 37, cy + 56, 0, 0.9);
       text('圖鑑', cx + 5, cy + 15, 12, '#4a3518'); text(st.herb.name.slice(0, 5), cx + 5, cy + 92, 13, '#2a1d0c');
     } else {
       const B = Hb.base;
@@ -178,7 +191,7 @@ export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, ba
         for (let k = 0; k < Math.round(st.scuff * 10 || 0); k += 1) { ctx.strokeStyle = BAD; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X - 14 + k * 3, Y + 30); ctx.lineTo(X - 10 + k * 3, Y + 42); ctx.stroke(); }
         // 覆土，隨撥土變薄
         ctx.fillStyle = `rgba(104,70,40,${0.15 + 0.85 * st.soil})`; ctx.beginPath(); ctx.ellipse(X, Y + 36, 40 + 70 * st.soil, 16 + 20 * st.soil, 0, 0, 7); ctx.fill();
-        const ic = icon(st.herb.id); if (ic) ctx.drawImage(ic, X - 60, Y - 110, 120, 120); else grassTuft(X, Y - 20, 0, 1, 5);
+        const ic = (icon(st.herb.id) || byUrl(st.herb.art)); if (ic) ctx.drawImage(ic, X - 60, Y - 110, 120, 120); else grassTuft(X, Y - 20, 0, 1, 5);
         if (st.holding && ph === 'clear' && st.soil > 0) { Hb.clods -= dt; if (Hb.clods <= 0) { burst(X + (Math.random() - 0.5) * 60, Y + 36, 3, '#7a5230', 140, 'chip', 500, 0.7); Hb.clods = 0.06; } }
         hud(70);
         if (ph === 'clear') bar(40, 40, 260, 14, 1 - st.soil, [0.9, 1], `撥土 ${Math.round((1 - st.soil) * 100)}%　土清乾淨就放手`, 1);
@@ -189,7 +202,7 @@ export function createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, ba
         ctx.fillStyle = g; ctx.fillRect(0, B.y, W, H - B.y);
         ctx.fillStyle = '#4f7a2e'; ctx.fillRect(0, B.y - 6, W, 8);
         for (let k = 0; k < 18; k += 1) { ctx.fillStyle = 'rgba(160,140,120,.5)'; ctx.beginPath(); ctx.ellipse((k * 97) % W, B.y + 30 + (k * 53) % (H - B.y - 30), 5, 3, 0, 0, 7); ctx.fill(); }
-        const ic = icon(st.herb.id); if (ic) ctx.drawImage(ic, B.x - 50, B.y - 98, 100, 100);
+        const ic = (icon(st.herb.id) || byUrl(st.herb.art)); if (ic) ctx.drawImage(ic, B.x - 50, B.y - 98, 100, 100);
         st.branches.forEach((br, i) => {
           const a = br.angle * Math.PI / 180, L = 120 + i * 18; const dx = -Math.sin(a), dy = Math.cos(a);
           const cur = st.branch && i === st.branch.index;
