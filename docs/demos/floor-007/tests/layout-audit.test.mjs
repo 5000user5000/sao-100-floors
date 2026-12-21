@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { createTerrainField, seededRng, OUTER_HOUSES, RING_STALLS, ALLEYS } from '../terrain.js';
 import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, buildAudience } from '../scenery.js';
 import { createCasino } from '../casino.js';
-import { CITY2_BUILDINGS, CITY2_ROAD, city2RoadInfo, inSecondCityWalkable, secondCityHeightAt, MAIN_PORTAL, CITY2_PORTAL, MAIN_PORT, CITY2_PORT, CITY2_STAIRS, CITY2_SEED, city2StairInfo, city2LayoutData } from '../second-city.js';
+import { CITY2_BUILDINGS, CITY2_ROAD, CITY2_COLLIDERS, CITY2_LOOKOUT, city2RoadInfo, inSecondCityWalkable, secondCityHeightAt, MAIN_PORTAL, CITY2_PORTAL, MAIN_PORT, CITY2_PORT, CITY2_STAIRS, CITY2_SEED, city2StairInfo, city2LayoutData } from '../second-city.js';
+import { EXPLORE_VIEWPOINT, EXPLORE_INTEL, createExplorationLoop } from '../exploration.js';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -317,6 +318,60 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('snow filter manual toggle default off', idx.includes('data-snow-filter') && idx.includes('aria-pressed="false"')
     && idx.includes('__F007_SNOW_FILTER__') && idx.includes("type: 'snow'") && idx.includes('不綁日期'));
   check('no other project name in second-city', !src('second-city.js').includes('Town' + 'place'));
+}
+// 19) 探索最小驗證：觀景/情報點可達（BFS）、淨空、狀態機、零數值、地圖圖標預設隱藏
+{
+  const clearOf = (x, z) => Math.min(
+    Math.hypot(x - CITY2_LOOKOUT.x, z - CITY2_LOOKOUT.z) - CITY2_LOOKOUT.r,
+    ...CITY2_COLLIDERS.map((b) => {
+      const dx = x - b.x, dz = z - b.z, co = Math.cos(-b.ry), si = Math.sin(-b.ry);
+      const lx = Math.abs(dx * co - dz * si) - b.hw, lz = Math.abs(dx * si + dz * co) - b.hd;
+      return Math.hypot(Math.max(lx, 0), Math.max(lz, 0)) + (lx < 0 && lz < 0 ? Math.max(lx, lz) : 0);
+    }));
+  for (const [name, pt] of [['viewpoint', EXPLORE_VIEWPOINT], ['intel', EXPLORE_INTEL]]) {
+    check(`explore ${name} walkable`, inSecondCityWalkable(pt.x, pt.z));
+    check(`explore ${name} clearance >2m`, clearOf(pt.x, pt.z) > 2, `clear=${clearOf(pt.x, pt.z).toFixed(1)}m`);
+  }
+  check('explore viewpoint on highest terrace', secondCityHeightAt(EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z) > 51.5,
+    `h=${secondCityHeightAt(EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z).toFixed(1)}`);
+  check('explore intel off main road', city2RoadInfo(EXPLORE_INTEL.x, EXPLORE_INTEL.z).d > 10,
+    `roadD=${city2RoadInfo(EXPLORE_INTEL.x, EXPLORE_INTEL.z).d.toFixed(1)}m`);
+  // BFS：傳送門落點 → 觀景點 → 情報點（2m 格、建築 OBB+0.35 與瞭望塔為阻擋、每步高差 <=2m，既有移動無攀爬）
+  const blocked = (x, z) => !inSecondCityWalkable(x, z)
+    || Math.hypot(x - CITY2_LOOKOUT.x, z - CITY2_LOOKOUT.z) < CITY2_LOOKOUT.r + .35
+    || CITY2_COLLIDERS.some((b) => { const dx = x - b.x, dz = z - b.z, co = Math.cos(-b.ry), si = Math.sin(-b.ry);
+      return Math.abs(dx * co - dz * si) < b.hw + .35 && Math.abs(dx * si + dz * co) < b.hd + .35; });
+  const bfs = (sx, sz, tx, tz) => {
+    const dist = new Map([[sx + ',' + sz, 0]]), q = [[sx, sz]];
+    while (q.length) { const [x, z] = q.shift(), d = dist.get(x + ',' + z);
+      if (Math.hypot(x - tx, z - tz) <= 2) return d;
+      for (const [dx, dz] of [[2,0],[-2,0],[0,2],[0,-2],[2,2],[2,-2],[-2,2],[-2,-2]]) {
+        const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
+        if (dist.has(k) || blocked(nx, nz)) continue;
+        if (Math.abs(secondCityHeightAt(nx, nz) - secondCityHeightAt(x, z)) > 2) continue;
+        dist.set(k, d + Math.hypot(dx, dz)); q.push([nx, nz]);
+      } }
+    return Infinity;
+  };
+  const leg1 = bfs(...CITY2_PORTAL.landing, EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z);
+  const leg2 = bfs(EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z, EXPLORE_INTEL.x, EXPLORE_INTEL.z);
+  check('explore BFS portal->viewpoint reachable', Number.isFinite(leg1), `path=${leg1.toFixed(0)}m`);
+  check('explore BFS viewpoint->intel reachable', Number.isFinite(leg2), `path=${leg2.toFixed(0)}m`);
+  // 狀態機：hidden 不可收集 → 站上觀景點點亮 → 收集登錄 → 重複不重登
+  const store = new Map();
+  const loop = createExplorationLoop({ storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } });
+  check('explore starts hidden, intel locked', loop.state() === 'hidden'
+    && loop.collect(EXPLORE_INTEL.x, EXPLORE_INTEL.z) === null && loop.record().count === 0);
+  check('explore viewpoint reveals once', loop.visitViewpoint(EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z) === true
+    && loop.visitViewpoint(EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z) === false && loop.state() === 'revealed');
+  const got = loop.collect(EXPLORE_INTEL.x, EXPLORE_INTEL.z);
+  check('explore collect logs discovery', Boolean(got) && got.record.count === 1 && got.record.total === 1
+    && loop.collect(EXPLORE_INTEL.x, EXPLORE_INTEL.z) === null);
+  // 零數值：探索模組不碰錢包/賠率；地圖圖標預設 hidden、點亮才顯示
+  const exploreSrc = src('exploration.js');
+  check('explore zero-value (no wallet/odds writes)', !/onChips|claimLabour|playTide|chips\s*[+\-]=/.test(exploreSrc));
+  check('explore map icon hidden until revealed', indexSrc.includes('id="f007PlanIntel"')
+    && indexSrc.includes("intelIcon.hidden = exploreLoop.state() === 'hidden'"));
 }
 console.log(`failed=${failed}`);
 process.exit(failed ? 1 : 0);

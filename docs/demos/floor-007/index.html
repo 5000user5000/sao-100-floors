@@ -380,6 +380,7 @@
         hint: '場景會在背景載入；選好語言，按開始才進入 LINK START 登入。', back: '← 回到樓層',
         other: '其他', notesTitle: '最近更新',
         notes: [
+          ['進行中', '🔭 探索最小驗證：站上 Lectio 最高階台地觀景點，地圖點亮巷尾隱藏情報點；情報只揭露賠率判讀提示並寫入發現紀錄，不改賠率、不發錢。'],
           ['進行中', 'Lectio 萊克西奧（原作主城）開放：海岸山城嵌坡台地＋盤山之字路＋40 棟建築可走全區；傳送門廣場、旅店、市集、港口勞務 300/日；出生點傳送門與南岸渡船雙向直達；大廳靜態合批、設計規格入層；❄️ 雪花濾鏡手動開關（地圖內，不綁日期）。'],
           ['#604', 'SVG 規劃圖地圖（中英）、外圈遠景融合、生物署名與芽角兔試接。'],
           ['#430', '完整地圖設定與拓撲圖、Demo 效能分級（手機 mobile tier 與 FPS 逐級降檔）。'],
@@ -391,6 +392,7 @@
         hint: 'The scene loads in the background. Pick a language, then press start to enter LINK START login.', back: '← Back to floors',
         other: 'Other', notesTitle: 'Recent updates',
         notes: [
+          ['In progress', '🔭 Exploration trial: stand at the Lectio viewpoint on the highest terrace to reveal a hidden alley intel point on the map; the intel only discloses an odds-reading hint and is logged — no odds change, no payout.'],
           ['In progress', 'Lectio (the original main city) open: coastal mountain town embedded in the slope, switchback road and 40 buildings fully walkable; portal plaza, inn, market and port labour +300/day; spawn portal and south ferry link both ways. Hall static batching; design spec added; ❄️ manual snow filter toggle in the map (not date-bound).'],
           ['#604', 'SVG planning-map (zh/en), distant-scenery fusion, creature credits and bud-hare trial.'],
           ['#430', 'Complete map settings with topology map, plus demo performance tiers (mobile tier and step-down FPS scaling).'],
@@ -552,6 +554,7 @@ import { buildDistant } from './distant.js';
 import { createBootMarks, createBootQueue } from './boot-marks.js';
 import { buildSecondCity, buildPortal, buildFerryBoat, secondCityHeightAt, inSecondCityWalkable, CITY2_COLLIDERS, CITY2_LOOKOUT, CITY2_PORTAL, MAIN_PORTAL, MAIN_PORT, CITY2_PORT, LECTIO_INN, LECTIO_MARKET, LECTIO_LABOUR } from './second-city.js'; // 外圈遠景融合層（與地圖同源 blockout）
 import { buildBudHares } from './bud-hare.js'; // 芽角兔（生物庫試接包，懶載入）
+import { EXPLORE_VIEWPOINT, EXPLORE_INTEL, createExplorationLoop } from './exploration.js'; // 探索最小驗證：觀景點點亮情報點（零數值）
 import { buildTerrain, ALLEYS, OUTER_HOUSES } from './terrain.js';
 import { createLifeSkills } from './life-skills.js';
 import { createCasino } from './casino.js';import { createCasinoHall } from './js/world/casino-hall.js';import { HALL_CONFIG } from './js/config.js';let casinoHall = null; // 建立於 casinoSys 之後; 碰撞/互動函式先宣告避免 TDZ
@@ -785,6 +788,21 @@ window.__f007Terrain = terrainFx; // 驗收用：seed／heightAt／stats
 const secondCity = buildSecondCity(THREE, scene, { eco: ecoMode, mainHeightAt: terrainFx.heightAt,
   scheduler: (fn) => bootQueue.push(function* () { fn(); yield; }) }); // 分批建構：boot generator 佇列，runBoot 預算推進
 bootMarks.mark('secondCity-end');
+// 探索最小驗證：觀景石碑常駐（站位提示），情報金菱點亮前隱藏（地圖無圖標、場景無標記、不可互動）。
+const exploreLoop = createExplorationLoop({ storage: (() => { try { return localStorage; } catch { return null; } })() });
+const exploreMarkers = (() => {
+  const stone = new THREE.Mesh(new THREE.CylinderGeometry(.55, .75, 1.1, 8),
+    new THREE.MeshStandardMaterial({ color: 0xe8dfc8, roughness: .9, flatShading: true }));
+  stone.position.set(EXPLORE_VIEWPOINT.x + 2.2, secondCityHeightAt(EXPLORE_VIEWPOINT.x + 2.2, EXPLORE_VIEWPOINT.z) + .55, EXPLORE_VIEWPOINT.z);
+  stone.castShadow = true; scene.add(stone);
+  const intel = new THREE.Mesh(new THREE.OctahedronGeometry(.55),
+    new THREE.MeshStandardMaterial({ color: 0xd9b45b, roughness: .35, metalness: .35, flatShading: true, emissive: 0x664d00 }));
+  intel.position.set(EXPLORE_INTEL.x, secondCityHeightAt(EXPLORE_INTEL.x, EXPLORE_INTEL.z) + 1.4, EXPLORE_INTEL.z);
+  intel.visible = exploreLoop.state() !== 'hidden'; scene.add(intel);
+  return { stone, intel };
+})();
+window.__F007_EXPLORE__ = { state: () => exploreLoop.state(), record: () => exploreLoop.record(),
+  viewpoint: EXPLORE_VIEWPOINT, intel: EXPLORE_INTEL };
 const mainPortal = buildPortal(THREE, MAIN_PORTAL.x, 0.4, MAIN_PORTAL.z, Math.PI / 2); // 出生點東側，不擋出生朝向/移動
 scene.add(mainPortal);
 { // 主城南岸港口：碼頭西伸入海灣（出生棧道西側，不擋出生）＋渡船停泊
@@ -1450,6 +1468,7 @@ el.innerHTML=`<div style="display:grid;gap:10px;place-items:center;width:min(96v
 </div>
 <div id="f007PlanView" style="position:relative;width:100%;height:min(62vh,640px);overflow:hidden;background:#aad3df;touch-action:none;border-radius:0 0 12px 12px">
 <img alt="第七層全層規劃圖" draggable="false" style="position:absolute;user-select:none;-webkit-user-drag:none">
+<span id="f007PlanIntel" role="img" aria-label="情報點" hidden style="position:absolute;width:22px;height:22px;margin:-11px;border-radius:50%;background:#d9b45b;border:3px solid #fff;box-shadow:0 1px 5px #0006;pointer-events:none;text-align:center;font-size:13px;line-height:22px">📜</span>
 <span id="f007PlanPoint" role="img" aria-label="目前位置" style="position:absolute;width:18px;height:18px;margin:-9px;border-radius:50%;background:#2f7fe0;border:3px solid #fff;box-shadow:0 1px 5px #0006;pointer-events:none"><span id="f007PlanArrow" style="position:absolute;left:50%;top:-17px;margin-left:-6px;border:6px solid transparent;border-bottom:11px solid #2f7fe0;transform-origin:6px 26px"></span></span>
 </div>
 <div id="f007SkyTime" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:96vw" role="group" aria-label="天空時間">${skyBtn('morning','🌅 早上')}${skyBtn('noon','☀️ 中午')}${skyBtn('golden','🌇 黃昏')}${skyBtn('night','🌙 夜晚')}${skyBtn('live','🕐 實時 LIVE')}<button data-snow-filter aria-pressed="false" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">❄️ 雪花</button></div>
@@ -1457,7 +1476,7 @@ el.innerHTML=`<div style="display:grid;gap:10px;place-items:center;width:min(96v
 </div>`;
 document.body.appendChild(el);
 const view=el.querySelector('#f007PlanView'), image=view.querySelector('img'),
- point=el.querySelector('#f007PlanPoint'), arrow=el.querySelector('#f007PlanArrow'),
+ point=el.querySelector('#f007PlanPoint'), arrow=el.querySelector('#f007PlanArrow'), intelIcon=el.querySelector('#f007PlanIntel'),
  scaleBtns=el.querySelectorAll('[data-plan-scale]');
 let open=false, loaded=false, x=450, y=508, scale=1, left=0, oy=0;
 const minimum=()=>Math.min(view.clientWidth/900,view.clientHeight/900);
@@ -1482,6 +1501,10 @@ function draw(){
   point.style.left=left+x*scale+'px'; point.style.top=oy+y*scale+'px';
   point.hidden=x<0||x>900||y<0||y>900;
   arrow.style.transform=`rotate(${heading()}deg)`;
+  // 情報圖標：未發現前完全不顯示（無圖標無提示）；站上觀景點點亮後才出現。
+  intelIcon.hidden = exploreLoop.state() === 'hidden';
+  if (!intelIcon.hidden) { intelIcon.style.left=left+(EXPLORE_INTEL.x+450)*scale+'px'; intelIcon.style.top=oy+(EXPLORE_INTEL.z+450)*scale+'px';
+    intelIcon.style.opacity = exploreLoop.state() === 'collected' ? '.45' : '1'; }
   scaleBtns[0].disabled=scale<=minimum(); scaleBtns[1].disabled=scale>=12;
 }
 function center(full){ [x,y]=playerXY();
@@ -2766,6 +2789,13 @@ function nearestInteract() {
       cands.push({ x: LECTIO_INN.doorX, z: LECTIO_INN.doorZ, r: 4.2, label: '🛏️ Lectio 旅店：休息 / Lectio Inn: Rest', run: () => { setStatus('🛏️ Lectio 旅店：休息好了。主城的燈火還亮著，市集就在下坡。'); beep(660, .18); } });
       cands.push({ x: LECTIO_MARKET.x, z: LECTIO_MARKET.z + 3.4, r: 5, label: '🧺 Lectio 市集 / Lectio Market', run: () => { setStatus('🧺 Lectio 市集：海產、陶器與登山補給。攤主說上城的風今天很穩。'); beep(740, .12); } });
       cands.push({ x: LECTIO_LABOUR.x, z: LECTIO_LABOUR.z, r: 4.2, label: '📦 Lectio 港口搬貨勞務 +300/日 / Lectio Port Labour +300/day', run: () => { const r = casinoSys.claimLabour(); setStatus(r.msg); beep(r.ok ? 880 : 440, .15); } });
+      // 探索情報點：點亮後才出現互動（未發現前無提示）；取得只揭露提示＋發現紀錄，零數值。
+      if (exploreLoop.state() === 'revealed') cands.push({ x: EXPLORE_INTEL.x, z: EXPLORE_INTEL.z, r: EXPLORE_INTEL.r,
+        label: `${EXPLORE_INTEL.label_zh} / ${EXPLORE_INTEL.label_en}`,
+        run: () => { const got = exploreLoop.collect(explore.pos.x, explore.pos.z); if (!got) return;
+          const en = window.__F007_MENU__?.lang === 'en';
+          setStatus((en ? got.text_en : got.text_zh) + (en ? ` 📖 Discovery ${got.record.count}/${got.record.total} logged.` : ` 📖 發現紀錄 ${got.record.count}/${got.record.total}，已登錄。`));
+          beep(880, .2); } });
     }
     if (!hallInside) cands.push({ x: 6.8, z: -59.5, r: 3.4, label: '🏮 與 Elias Vane（伊萊亞斯・韋恩）· 落潮先生對話', run: () => { lifeSkills.openNpcDialogue(); beep(740, .15); } });
   }
@@ -3303,6 +3333,13 @@ function animate() {
   if (slashT < .28) { slashT += dt; slash.material.opacity = Math.max(0, .75 * (1 - slashT / .28)); slash.rotation.z += dt * 9; }
   else slash.visible = false;
   refreshInteract();
+  if (explore.on && !hallInside && exploreLoop.visitViewpoint(explore.pos.x, explore.pos.z)) {
+    exploreMarkers.intel.visible = true;
+    setStatus(window.__F007_MENU__?.lang === 'en'
+      ? '🔭 Viewpoint reached — a hidden intel point is now marked on your map (M).'
+      : '🔭 抵達觀景點——隱藏情報點已在地圖（M）點亮。');
+    beep(990, .22);
+  }
   updateGuideArrow();
   updateArgoBubble(); // 相機定位完成後再投影，氣泡才跟得準
   // 分區切歌（主城／野外海濱／鬥技場鼓點／密室 Boss 底層）＋空間聲景 listener 跟相機。
@@ -3395,6 +3432,8 @@ if (proofView) {
     v9: { pos: [352, 36, -104], target: [298, 10, -158] },   // Lectio 港口
     v10: { pos: [16, 6, 74], target: [3, 2.5, 55] },       // 出生點傳送門
     v11: { pos: [254, 44, -126], target: [254, 26, -206] }, // 天階三段高差
+    v12: { pos: [269, 61, -231], target: [254, 54, -248] }, // Lectio 觀景點望巷尾情報方向
+    v13: { pos: [257, 57, -213], target: [238, 43, -232] }, // 情報巷尾（階梯巷末端）
   }[proofView];
   if (PROOF) {
     document.body.classList.add('clean');
