@@ -49,7 +49,11 @@ export function talkStory(ctx, quest) {
   }
   // A clue of the main quest not yet found comes before a desk in the same place: the logbook lies on 澄's counter, where the
   // fishing-kit desk also is, and would otherwise never be offered while the kit is on sale.
-  const unfound = () => { const clue = quest.target(); return clue && !(quest.clues?.() ?? {})[clue === 'map' ? 'route' : clue] ? clue : null; };
+  // Only the three clues count; the inner target may also be a townsperson or 汐, who give way to a spot as before.
+  const unfound = () => {
+    const clue = quest.target(), clues = quest.clues?.() ?? {}, key = clue === 'map' ? 'route' : clue;
+    return clue && key in clues && !clues[key] ? clue : null;
+  };
   const target = () => director.playing || owner() ? 'story' : unfound() ?? (here() ? 'story-'+here() : quest.target());
   // The next tutorial step that fits where the player is and what is done, once each.
   function wanted() {

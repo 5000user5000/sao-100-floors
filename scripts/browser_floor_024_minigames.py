@@ -11,6 +11,8 @@ SHOTS = Path(os.environ.get("F024_SHOTS") or Path(__file__).resolve().parents[2]
 FLAG = Path(__file__).resolve().parents[1] / "docs/demos/floor-024/minigame-flag.js"
 ON = bool(os.environ.get("F024_MINIGAMES")) or "minigames = true" in FLAG.read_text(encoding="utf8")
 G = "test24.life.current"
+# 澄's kit desk sits at the west end of her stall (life.js kitDesk), clear of the logbook.
+KIT = (-433.6, 3)
 
 
 def shot(page, name):
@@ -219,7 +221,7 @@ def run(opened):
         print("herbs:", "picked" if herb_ok else "failed", page.evaluate("test24.herbs.state('herb-white-seam:0')"))
 
         # Fishing at the dawn harbour with one bait, after 澄 hands out the first kit.
-        go(page, -430, 3, "釣具")
+        go(page, *KIT, "釣具")
         page.wait_for_function("test24.bag.hasKeyItem('f024_gear_01')", timeout=5000)
         page.evaluate("test24.bag.add('bait',1)")
         go(page, -431, -6, "釣魚")
@@ -254,7 +256,7 @@ def run(opened):
         page.wait_for_function("test24.life.on", timeout=15000)
         page.evaluate("test24.bag.add('bait',1)")
         morning(page)
-        go(page, -430, 3, "釣具")
+        go(page, *KIT, "釣具")
         go(page, -431, -6, "釣魚")
         wait_game(page, "fishing")
         check_layout(page)
