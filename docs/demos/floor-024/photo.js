@@ -14,9 +14,8 @@ export function setupPhoto({renderer, scene, sun, clock, camera}) {
   sun.shadow.map?.dispose(); sun.shadow.map = null;
   // Christmas Eve, nine at night in Aincrad's clock (JST).
   clock.setMs(Date.UTC(2026,11,24,12,0));
-  const style = document.createElement('style');
-  style.textContent = 'body > *:not(canvas){display:none!important}';
-  document.head.append(style);
+  // index.html hides everything but the picture under this class.
+  document.documentElement.classList.add('xmas-still');
   // Warm string lights on the fir: a ring of small point lights at three heights, plus one low fill toward the plaza.
   const [fx,fy] = fir.center, base = new T.Vector3(fx,0,-fy), lights = new T.Group();
   const rings = [[1.6,2.1,4],[3.6,1.5,3],[5.6,.9,3]];
