@@ -134,8 +134,9 @@ export const heroes = {
       ],settle:[{at:10,twist:20,hand:[.34,.04,1.36],blade:[.5,-.3,.8]},{at:26,...guard}]},
       {id:'guard',slot:'guard',name:'格擋',guard:true,factor:.3,parry:10},
       // Four level cuts, right, left, right, left, each on a step. The light draws one side of a square for each.
-      {id:'horizontal_square',slot:'burst',name:'水平四方斬',windup:18,active:42,recover:36,foot:[[0,'right'],[25,'left'],[36,'right'],[46,'left']],then:0,fixed:true,mark:'square',
-        damage:[560,560,640,1240],hits:[[18,24],[29,35],[40,46],[53,60]],stop:[3,3,3,9],heavy:[false,false,false,true],path:[
+      // A main skill since the floor owner's play test: the burst wants a finisher with a cut-in, see howling_octave below.
+      {id:'horizontal_square',slot:'main',starter:true,name:'水平四方斬',windup:18,active:42,recover:15,foot:[[0,'right'],[25,'left'],[36,'right'],[46,'left']],then:0,mark:'square',
+        damage:[300,300,320,560],hits:[[18,24],[29,35],[40,46],[53,60]],stop:[3,3,3,6],heavy:[false,false,false,true],path:[
         {at:5,twist:-24,lean:4,hips:[-.05,-.12],hand:[.32,.26,1.12],blade:[.75,.4,.3]},
         {at:11,twist:-54,lean:6,hips:[-.08,-.2],hand:[.02,.5,1.12],blade:[-.42,.9,.05]},
         {at:15,twist:-54,lean:7,hips:[-.08,-.21],hand:[.01,.5,1.12],blade:[-.46,.88,.03],right:[.14,.09]},
@@ -270,6 +271,11 @@ export const heroes = {
 };
 
 heroes.kirito.skills.push(...kiritoSkills);
+// Kirito's burst from the start is Howling Octave: eight blows, read as a finisher. It moves to the fourth place, the starter of its slot.
+{
+  const list = heroes.kirito.skills, octave = list.findIndex(s => s.id === 'howling_octave');
+  list.splice(3,0,...list.splice(octave,1));
+}
 heroes.asuna.skills.push(...asunaSkills);
 
 // How far around the blade still counts as a hit: generous for the player, strict for enemies.

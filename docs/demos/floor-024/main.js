@@ -102,6 +102,7 @@ import { talkToFolk } from './folk-talk.js';
 import { lightPeople, setPeopleLight } from './people-light.js';
 import { heroes as fighters } from './combat-data.js';
 import { createFight } from './fight.js';
+import { createBurstOverlay } from './burst-overlay.js';
 import { fitCamera } from './camera-clip.js';
 import { dummyPieces } from './dummies.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
@@ -396,6 +397,7 @@ const nearLayer = createNearLayer({scene,camera});
   fight = await createFight({learn:{cast:info => skills.mastery?.cast(info),parried:who => skills.mastery?.parried(who)},player,hero,scene,pieces:town.pieces,field:yard,ground:{city,land},foes,vitals,status,struck:() => hero.face.hurt(),fallen:(...args) => { music.play('defeat'); return travel.recall(...args); },line:() => sound.line,kit:potions,edge:edgeOf(growth),wear:text => progress.say(text),thump:heavy => sfx.play('dummy-hit',{gain:heavy ? 1.3 : 1}),skillsOf:skills.rules,debug:params.get('fight') === 'debug'});
   const inYard = () => Math.abs(player.position.x-yard.x) < yard.width/2+4 && Math.abs(-player.position.z-yard.y) < yard.depth/2+4;
   skills.mastery?.bind({flags:name => live.has(name),inYard,tell:text => progress.say(text),lend:(who,id) => skills.rules(who).lend(id ? fighters[who].skills.find(s => s.id === id) : null)});
+  const burstOverlay = createBurstOverlay();
   const book = skills.book(fight.since,() => reserveCount(growth.level));
   const active = () => hero.party().find(h => h.active).id;
   let shownSkill = '';
@@ -611,10 +613,13 @@ const nearLayer = createNearLayer({scene,camera});
     target.set(p.x,p.y+2.15,p.z);
     lookAtHero(p);
     const far = 5.8-1.3*fight.focus;
-    offset.set(far*Math.cos(yaw),.61,-far*Math.sin(yaw));
+    // Dragging up and down swings the camera over or under the hero (actions.tilt); 0.105 rad is the old 6-degree view.
+    const up = .105+actions.tilt;
+    offset.set(far*Math.cos(up)*Math.cos(yaw),.61+far*Math.sin(up)-far*Math.sin(.105),-far*Math.cos(up)*Math.sin(yaw));
     fitCamera(target,offset,castSolids,foes.foes?.all,camera.position);
     camera.lookAt(target);
     camera.position.add(fight.kick);
+    if (fight.cinema?.phase === 'cut' && !book.open) closeUp(fight.cinema.share);
     if (book.open) besideBook();
     const point = [p.x,-p.z];
     zone = zones.at(point,zone?.id);
@@ -622,6 +627,14 @@ const nearLayer = createNearLayer({scene,camera});
     onRoad = Boolean(road);
     placeLabel = (road ? [road.name,road.stop ?? (road.to && '距'+road.to+' '+Math.round(road.left)+' m')]
       : [zone.name || '帕納雷澤',city.islands.find(i => inside(point,i.polygon))?.name]).filter(Boolean).join(' · ');
+  }
+  // The cut-in of a burst: the camera stands before the hero, a little to his right, and creeps closer to the face.
+  function closeUp(share) {
+    const p = player.position, a = player.rotation.y+.6, far = 1.75-.35*Math.min(1,share);
+    target.set(p.x,p.y+1.5,p.z);
+    offset.set(-far*Math.cos(a),.05,far*Math.sin(a));
+    camera.position.copy(target).add(offset.setLength(Math.max(.6,Math.min(far,rayHit(target,direction.copy(offset).normalize(),far+.3)-.15))));
+    camera.lookAt(target);
   }
   // The hero stands in the part of the picture the page leaves free, seen from the side that has the most room.
   function besideBook() {
@@ -853,6 +866,7 @@ const nearLayer = createNearLayer({scene,camera});
     dayBoard.update(dt);
     if (elapsed >= mapDue) { mapDue = elapsed+1/15; drawMap(false); }
     fight.light(paused() && !book.open ? 0 : dt,camera);
+    burstOverlay.render(paused() ? null : fight.cinema);
     present();
     pipeline.render(scene, camera);
   }
