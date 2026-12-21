@@ -190,3 +190,23 @@ test('her energy fills as fast as the others do, and her two main skills are clo
   t.diagnostic(`a minute with Violet Quartet ${Math.round(quartet)}, with Sky Flip ${Math.round(flip)}`);
   assert.ok(Math.abs(flip/quartet-1) <= .1);
 });
+
+test('her light: a plan for every skill, one stroke per cut, one bead per thrust, a tint of 35% at most', async () => {
+  const fx = await import('../docs/demos/floor-024/yuuki-fx-data.js');
+  for (const raw of [...attacks,counter]) {
+    assert.ok(fx.has(raw.id),raw.id);
+    const cues = fx.plan(raw);
+    assert.equal(fx.plan(raw),cues,'kept, nothing made while it plays');
+    assert.equal(cues.filter(c => c.cue === 'impact').length,raw.hits.length,raw.id);
+  }
+  assert.equal(fx.plan(find('violet_quartet')).filter(c => c.cue === 'impact').length,4);
+  assert.equal(fx.plan(find('mothers_rosario')).filter(c => c.cue === 'impact' && !c.last).length,10);
+  assert.ok(fx.plan(find('sky_flip')).some(c => c.cue === 'wheel'));
+  assert.ok(fx.plan(find('swallow_turn')).some(c => c.cue === 'dash'));
+  for (const id of ['sky_flip','mothers_rosario']) {
+    const tint = fx.signatures[id].tint, peak = Math.max(...Array.from({length:30},(_,i) => fx.tintAt(tint,i/150)));
+    assert.ok(peak > 0 && peak <= .35,id);
+    assert.equal(fx.tintFor(id,{cue:'impact',last:true},true),null,'none with reduced motion');
+  }
+  assert.ok(fx.budgetOf('phone').scatter < fx.budgetOf('laptop').scatter);
+});
