@@ -1,0 +1,98 @@
+"""The signature light of the seven sword skills on the real page, cast on the yard dummy in exact steps of 1/60 s.
+Set F024_SKILLFX_SHOTS=<folder> to keep ingame-<id>-<n>.png at the release and impact moments."""
+import os
+from math import pi
+from pathlib import Path
+
+from browser_floor_024_combo import STEPS, spot
+from browser_floor_024_skills import KIT
+
+SHOTS = os.environ.get("F024_SKILLFX_SHOTS")
+# hero, skill, button, the steps to look at: (cue, hit index, steps after it).
+CASTS = [
+    ("kirito","sonic_leap","dash",[("glow",0,-3),("release",0,1),("impact",-1,1),("impact",-1,14)]),
+    ("kirito","vertical_arc","skill",[("release",0,3),("impact",-1,1),("impact",-1,10)]),
+    ("kirito","horizontal_square","skill",[("release",0,4),("release",1,4),("release",2,4),("impact",-1,1),("impact",-1,12)]),
+    ("kirito","howling_octave","burst",[("release",2,2),("impact",-1,0),("impact",-1,8)]),
+    ("asuna","shooting_star","dash",[("glow",0,-2),("release",0,0),("impact",-1,1),("impact",-1,12)]),
+    ("asuna","linear","skill",[("release",0,1),("impact",-1,0),("impact",-1,6)]),
+    ("asuna","star_splash","burst",[("impact",3,1),("impact",6,1),("impact",-1,0),("impact",-1,14)]),
+]
+
+
+def run(session):
+    for hero, key in (("kirito","1"),("asuna","2")):
+        with session() as page:
+            page.keyboard.press(key)
+            page.wait_for_function("id => test24.fight.probe().id === id",arg=hero,timeout=60000)
+            page.evaluate(STEPS)
+            page.evaluate(KIT)
+            page.evaluate("async hero => { window.all = (await import('./combat-data.js')).heroes[hero].skills; }",hero)
+            for _, skill, button, looks in [c for c in CASTS if c[0] == hero]:
+                row = page.evaluate("""([id,button,near,looks,shots]) => {
+                  const {renderer} = review24, {info} = renderer, raw = all.find(s => s.id === id), {fight} = test24;
+                  fight.probe().rules.equip(raw); window.shotCamera = null; put(...near); ready(); put(...near); tick(20);
+                  // Over the hero's shoulder towards the dummy, kept still, for the pictures.
+                  const P = test24.player;
+                  if (shots) window.shotCamera = [[P.x-3,P.y+2.2,P.z+2.4],[P.x+2,P.y+1.1,P.z-.1]];
+                  tick(3,() => {},true);
+                  const auto = info.autoReset; info.autoReset = false;
+                  const calls = () => { info.reset(); tick(1,() => {},true); return info.render.calls; };
+                  const idle = calls(), idleFx = fight.skillFx.quads;
+                  const steps = looks.map(([cue,i,after]) => {
+                    const [start,end] = raw.hits.at(i);
+                    return (cue === 'glow' ? start : cue === 'release' ? start : Math.floor((start+end)/2))+after;
+                  });
+                  send(button);
+                  const seen = [];
+                  let most = 0, quads = 0, tint = 0, began = false;
+                  for (let k = 0; k < 900 && seen.length < steps.length; k++) {
+                    const p = fight.probe();
+                    if (p.skill) began = true; else if (began) break;
+                    if (p.skill && p.t >= steps[seen.length]) {
+                      info.reset(); tick(1,() => {},true);
+                      most = Math.max(most,info.render.calls);
+                      const shown = fight.skillFx;
+                      seen.push({t:p.t,quads:shown.quads,tint:shown.tint});
+                      quads = Math.max(quads,shown.quads); tint = Math.max(tint,shown.tint);
+                      window.__shot = seen.length;
+                      return {pending:true,seen,idle,most,quads,tint,steps,idleFx};
+                    }
+                    tick(1);
+                  }
+                  info.autoReset = auto;
+                  return {pending:false,seen,idle,most,quads,tint,steps,idleFx};
+                }""",[skill,button,spot(1.8,pi),looks,bool(SHOTS)])
+                rows, n, steps = [], 0, row["steps"]
+                while row["pending"]:
+                    n += 1
+                    if SHOTS:
+                        Path(SHOTS).mkdir(parents=True,exist_ok=True)
+                        page.screenshot(path=str(Path(SHOTS)/f"ingame-{skill}-{n}.png"))
+                    rows.append(row["seen"][-1])
+                    row = page.evaluate("""([id,steps,count]) => {
+                      const {renderer} = review24, {info} = renderer, {fight} = test24;
+                      for (let k = 0; k < 900 && count < steps.length; k++) {
+                        const p = fight.probe();
+                        if (!p.skill) break;
+                        if (p.t >= steps[count]) {
+                          info.reset(); tick(1,() => {},true);
+                          const shown = fight.skillFx;
+                          return {pending:true,seen:[{t:p.t,quads:shown.quads,tint:shown.tint,calls:info.render.calls}]};
+                        }
+                        tick(1);
+                      }
+                      info.autoReset = true;
+                      tick(240);
+                      window.shotCamera = null;
+                      return {pending:false,seen:[],left:fight.skillFx};
+                    }""",[skill,steps,n])
+                assert n == len(looks), f"{skill}: saw {n} of {len(looks)} moments {rows}"
+                assert all(r["quads"] > 0 for r in rows), f"{skill}: no signature light {rows}"
+                assert row["left"]["quads"] == 0 and row["left"]["tint"] == 0, f"{skill} left light behind {row}"
+                tinted = [r["tint"] for r in rows]
+                if skill == "linear":
+                    assert 0 < max(tinted) <= .45, f"linear flash {tinted}"
+                if skill in ("sonic_leap","vertical_arc","horizontal_square","shooting_star"):
+                    assert max(tinted) == 0, f"{skill} tints {tinted}"
+                print(f"  {skill}: {n} moments, at most {max(r['quads'] for r in rows)} quads, tint {max(tinted):.2f}",flush=True)
