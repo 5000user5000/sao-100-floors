@@ -1,3 +1,4 @@
+import { crowdLook as sharedLook } from '../../shared/town-life/looks.js';
 // Who walks where. Street ids come from world/city.json; `points` are map metres where no street runs (across the plaza).
 // Full models: one route each. Crowd routes weight how many passers-by use each street.
 export const walkers = [
@@ -44,6 +45,4 @@ export const crowdHair = ['1E1814','3B2A1E','6A3F22','8C4A2A','9A9288'];
 export const crowdKinds = 20;  // a multiple of every body count, so each body gets the same share
 
 // Body, outfit and hair of the i-th member of the pool on the given list of bodies.
-export function crowdLook(i, names) {
-  return {body:names[i % crowdKinds % names.length],outfit:i % crowdOutfits.length,hair:i % crowdHair.length};
-}
+export const crowdLook = (i, names) => sharedLook(i,names,{kinds:crowdKinds,outfits:crowdOutfits.length,hairs:crowdHair.length});

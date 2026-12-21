@@ -5,7 +5,7 @@ import { createCity } from '../docs/demos/floor-024/city-map.js';
 import { createLand } from '../docs/demos/floor-024/land.js';
 import { mapData } from '../docs/demos/floor-024/map-state.js';
 import { folk, shown } from '../docs/demos/floor-024/folk-places.js';
-import { createCrowd, createWalker, crowdShare, fit, routeFrom, sample, stopsFor } from '../docs/demos/floor-024/town-walk.js';
+import { createCrowd, createWalker, crowdShare, fit, routeFrom, sample, stopsFor } from '../docs/shared/town-life/walk.js';
 import { crowdCap, crowdKinds, crowdLook, crowdModels, crowdPool, crowdRoutes, walkers } from '../docs/demos/floor-024/town-life-data.js';
 import { createBrewing } from '../docs/demos/floor-024/brew.js';
 import { dailyLimit, recipes } from '../docs/demos/floor-024/brew-data.js';
