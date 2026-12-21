@@ -1,8 +1,8 @@
 // The screen side of a burst (see burst-cinema.js): black bars and the called name during the cut-in, then speed lines,
-// a vignette and flashes in the skill's light while it plays. Plain DOM over the canvas, so it adds no draw call;
+// a vignette and flashes in the skill's light while it plays. Plain DOM over the canvas, under the HUD, so it adds no draw call;
 // it is hidden (display:none) whenever there is nothing to show.
 const css = `
-#burst-cinema{position:fixed;inset:0;pointer-events:none;z-index:40;display:none;overflow:hidden;--c:#5ab8ff}
+#burst-cinema{position:fixed;inset:0;pointer-events:none;z-index:0;display:none;overflow:hidden;--c:#5ab8ff}
 #burst-cinema .bar{position:absolute;left:0;right:0;height:13vh;background:#000;transition:transform .18s ease-out}
 #burst-cinema .bar.top{top:0;transform:translateY(-100%)}#burst-cinema .bar.bottom{bottom:0;transform:translateY(100%)}
 #burst-cinema.cut .bar{transform:none}
@@ -36,7 +36,9 @@ export function createBurstOverlay(doc = document) {
   root.id = 'burst-cinema';
   root.setAttribute('aria-hidden','true');
   root.innerHTML = '<div class="lines"></div><div class="vignette"></div><div class="slash"></div><div class="name"><b></b><i></i></div><div class="flash"></div><div class="bar top"></div><div class="bar bottom"></div>';
-  doc.body.append(root);
+  // First in the body, like the skill tint: over the canvas, under every positioned piece of the HUD, so the HUD keeps its
+  // brightness and its buttons stay live during a burst.
+  doc.body.prepend(root);
   const [name,reading] = root.querySelectorAll('.name b, .name i'), flash = root.querySelector('.flash'), slash = root.querySelector('.slash');
   let shown = '';
   return {
@@ -58,7 +60,7 @@ export function createBurstOverlay(doc = document) {
         name.parentElement.style.opacity = String(enter*(1-out));
         slash.style.transform = `translateY(-50%) skewY(-4deg) scaleX(${enter})`;
         flash.style.opacity = view.calm ? '0' : String(Math.max(0,1-s/.12)*.7+out*.9);
-      } else flash.style.opacity = String(view.flash*(view.last ? 1 : .45));
+      } else flash.style.opacity = String(view.flash*view.peak);
     }
   };
 }
