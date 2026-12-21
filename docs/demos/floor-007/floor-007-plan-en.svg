@@ -44,7 +44,7 @@
 <rect x="-7.0" y="-7.0" width="14" height="14" rx="10" transform="rotate(0 0 58)" fill="#2aa198" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="轉移門" data-provisional="true"/>
 <rect x="-13.0" y="-13.0" width="26" height="26" rx="10" transform="rotate(0 -150 -30)" fill="#8e6cc8" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="Labyrinth Tower" data-provisional="false"/>
 <rect x="-15.0" y="-12.0" width="30" height="24" rx="10" transform="rotate(0 -107 -98)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="Tribra" data-provisional="false"/>
-<rect x="-18.0" y="-14.0" width="36" height="28" rx="10" transform="rotate(0 128 -118)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="NE backdrop cluster" data-provisional="false"/>
+<rect x="-18.0" y="-14.0" width="36" height="28" rx="10" transform="rotate(0 128 -118)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="Mountain Waystation" data-provisional="false"/>
 <rect x="-12.0" y="-12.0" width="24" height="24" rx="10" transform="rotate(0 -60 -150)" fill="#5e9c52" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="Harin Tree Palace" data-provisional="false"/>
 <rect x="-16.0" y="-13.0" width="32" height="26" rx="10" transform="rotate(0 -255 205)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="沃爾普塔" data-provisional="true"/>
 <ellipse cx="255" cy="-205" rx="62" ry="44" transform="rotate(-38 255 -205)" fill="#e08a3c" fill-opacity=".14" stroke="#e08a3c" stroke-width="2.5" stroke-dasharray="9 7"/>

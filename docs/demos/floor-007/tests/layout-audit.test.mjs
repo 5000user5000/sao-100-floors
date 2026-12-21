@@ -8,7 +8,7 @@ import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, buildAudience } from '../scener
 import { createCasino } from '../casino.js';
 import { CITY2_BUILDINGS, CITY2_ROAD, CITY2_ROAD_CONTROL, CITY2_ROAD_BENDS, city2RoadInfo, inSecondCityWalkable, secondCityHeightAt, MAIN_PORTAL, CITY2_PORTAL, MAIN_PORT, CITY2_PORT, CITY2_STAIRS, CITY2_SEED, city2StairInfo, city2LayoutData } from '../second-city.js';
 import { TRIBULA, TRIBULA_PATH, TRIBULA_PATH_CONTROL, TRIBULA_HOUSES, TRIBULA_CHURCH, TRIBULA_RUIN, TRIBULA_GATE, TRIBULA_RUMOURS, tribulaPathInfo, tribulaLaneInfo, tribulaHeightAt, inTribulaWalkable } from '../tribula.js';
-import { NE_HAMLET_HOUSES } from '../boss-aghyellr.js';
+import { WAYSTATION, WAYSTATION_BRANCH, WAYSTATION_BRANCH_CONTROL, WAYSTATION_MAIN, WAYSTATION_WELL, WAYSTATION_SHED, WAYSTATION_SIGN, WAYSTATION_VIEWPOINT, BONE_PLAIN, DISCOVERY_POINTS, createDiscoveryRecord, waystationBranchInfo, waystationHeightAt, inWaystationWalkable } from '../waystation.js';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -387,7 +387,7 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('tribula height finite + gate low church high',
     Number.isFinite(tribulaHeightAt(-107, -98)) && tribulaHeightAt(-121, -106) > tribulaHeightAt(-91, -98));
 }
-// 20) 兩城通道之字路：曲線彎度、坡度、無平台、路廊淨空、BFS、scatter 避路
+// 20) 兩城通道之字路：曲線彎度、坡度、無台面、路廊淨空、BFS、scatter 避路
 {
   const cm = curveMetrics(CITY2_ROAD);
   check('switchback curved: grade <13% (was 28.8% straight)', cm.maxGrade < 0.13,
@@ -398,9 +398,12 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('switchback no turn platforms (bend markers only)',
     CITY2_ROAD_BENDS.length === 13
     && !src('second-city.js').includes('ROAD_' + 'PLATFORMS')
-    && !src('second-city.js').includes('CylinderGeometry(5.4, 6.1')); // 平台圓台建模已移除
-  const hamletClear = Math.min(...NE_HAMLET_HOUSES.map((h) => city2RoadInfo(h.x, h.z).d - 6.1));
-  check('NE hamlet relocated clear of road', hamletClear > 8, `worst clearance=${hamletClear.toFixed(1)}m`);
+    && !src('second-city.js').includes('CylinderGeometry(5.4, 6.1')); // 台面圓台建模已移除
+  const wayClear = Math.min(
+    city2RoadInfo(WAYSTATION_MAIN.x, WAYSTATION_MAIN.z).d - WAYSTATION_MAIN.r,
+    city2RoadInfo(WAYSTATION_SHED.x, WAYSTATION_SHED.z).d - 4.5,
+    city2RoadInfo(WAYSTATION_WELL.x, WAYSTATION_WELL.z).d - 1.6);
+  check('waystation structures clear of switchback road', wayClear > 8, `worst clearance=${wayClear.toFixed(1)}m`);
   check('backdrop tribula grid removed + east road seg removed',
     !src('boss-aghyellr.js').includes('特里布拉村：白屋群') && !src('boss-aghyellr.js').includes('[40, -34, 110, -100]'));
   check('terrain carves road corridors + scatter avoids road',
@@ -411,7 +414,7 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     CITY2_ROAD.every(([x, z, y]) => Math.abs(fieldC.heightAt(x, z) - y) < 0.4),
     `h(74,-54)=${fieldC.heightAt(74, -54).toFixed(2)} h(94,-82)=${fieldC.heightAt(94, -82).toFixed(2)}`);
   const blockedC = (x, z) => CITY2_BUILDINGS.some((b) => Math.abs(x - b.x) < b.w / 2 + .7 && Math.abs(z - b.z) < b.d / 2 + .7)
-    || NE_HAMLET_HOUSES.some((h) => Math.abs(x - h.x) < 5.2 && Math.abs(z - h.z) < 4.7);
+    || Math.hypot(x - WAYSTATION_MAIN.x, z - WAYSTATION_MAIN.z) < WAYSTATION_MAIN.r + .7;
   const walkC = (x, z) => (Math.hypot(x, z) <= 113 || inSecondCityWalkable(x, z)) && !blockedC(x, z);
   const seenC = new Set(['74,-54']), qC = [[74, -54]];
   while (qC.length) { const [x, z] = qC.pop();
@@ -424,6 +427,62 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     JSON.stringify(blockoutC.secondCity.road) === JSON.stringify(CITY2_ROAD_CONTROL)
     && JSON.stringify(blockoutC.tribula.path) === JSON.stringify(TRIBULA_PATH_CONTROL)
     && blockoutC.tribula.houses === TRIBULA_HOUSES.length && blockoutC.tribula.safeZone === false);
+}
+// 21) 山路驛站：舊遠景聚落轉生活功能區＋探索發現紀錄（零數值）
+{
+  const bossSrc = src('boss-aghyellr.js');
+  check('backdrop hamlet houses removed (14 bg houses gone)',
+    !bossSrc.includes('NE_' + 'HAMLET') && !bossSrc.includes('SphereGeometry(3.6, 12, 8')
+    && bossSrc.includes('山路驛站'));
+  const bm = curveMetrics(WAYSTATION_BRANCH);
+  check('waystation branch curved: grade <13%, radius >=4m, no straight >14m',
+    bm.maxGrade < 0.13 && bm.minRadius >= 4 && bm.longestStraight < 14,
+    `grade=${(bm.maxGrade * 100).toFixed(1)}% radius=${bm.minRadius.toFixed(1)}m straight=${bm.longestStraight.toFixed(1)}m`);
+  const [bx, bz] = WAYSTATION_BRANCH_CONTROL[0];
+  check('waystation branch joins switchback centreline',
+    city2RoadInfo(bx, bz).d < 1.2, `d=${city2RoadInfo(bx, bz).d.toFixed(2)}m`);
+  const structClear = Math.min(
+    waystationBranchInfo(WAYSTATION_MAIN.x, WAYSTATION_MAIN.z).d - WAYSTATION_MAIN.r,
+    waystationBranchInfo(WAYSTATION_SHED.x, WAYSTATION_SHED.z).d - 4.5,
+    waystationBranchInfo(WAYSTATION_WELL.x, WAYSTATION_WELL.z).d - 1.6,
+    waystationBranchInfo(WAYSTATION_VIEWPOINT.x, WAYSTATION_VIEWPOINT.z).d - 1.8);
+  check('waystation structures clear of branch path', structClear > 0.4,
+    `worst=${structClear.toFixed(2)}m`);
+  check('discovery points >=6 bilingual with rest/well/supply/sign/viewpoint/bone',
+    DISCOVERY_POINTS.length >= 6
+    && DISCOVERY_POINTS.every((p) => p.label_zh && p.label_en && p.text_zh && p.text_en)
+    && ['rest', 'well', 'supply', 'sign', 'viewpoint', 'bone'].every((k) => DISCOVERY_POINTS.some((p) => p.kind === k)));
+  check('discovery clues tie to Tribula rumours',
+    DISCOVERY_POINTS.filter((p) => p.text_zh.includes('特里布拉')).length >= 4);
+  const store = new Map();
+  const fake = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const rec1 = createDiscoveryRecord(fake);
+  const r1 = rec1.record('waystation-rest'), r2 = rec1.record('waystation-rest');
+  const rec2 = createDiscoveryRecord(fake);
+  check('discovery record logs once + persists (zero reward)',
+    r1.isNew && !r2.isNew && r2.count === 1 && rec2.found().includes('waystation-rest')
+    && r1.total === DISCOVERY_POINTS.length);
+  const blockedW = (x, z) => Math.hypot(x - WAYSTATION_MAIN.x, z - WAYSTATION_MAIN.z) < WAYSTATION_MAIN.r + .7
+    || Math.hypot(x - WAYSTATION_WELL.x, z - WAYSTATION_WELL.z) < 2
+    || Math.abs(x - WAYSTATION_SHED.x) < 4.4 && Math.abs(z - WAYSTATION_SHED.z) < 3.2
+    || Math.hypot(x - BONE_PLAIN.skullX, z - BONE_PLAIN.skullZ) < BONE_PLAIN.skullR + .7
+    || CITY2_BUILDINGS.some((b) => Math.abs(x - b.x) < b.w / 2 + .7 && Math.abs(z - b.z) < b.d / 2 + .7);
+  const walkW = (x, z) => (Math.hypot(x, z) <= 113 || inSecondCityWalkable(x, z) || inWaystationWalkable(x, z)) && !blockedW(x, z);
+  const seenW = new Set(['74,-54']), qW = [[74, -54]];
+  while (qW.length) { const [x, z] = qW.pop();
+    for (const [dx, dz] of [[2,0],[-2,0],[0,2],[0,-2]]) { const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
+      if (!seenW.has(k) && walkW(nx, nz)) { seenW.add(k); qW.push([nx, nz]); } } }
+  const nearW = (tx, tz) => [...seenW].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x - tx, z - tz) < 6; });
+  check('BFS main->branch->waystation door/well/shed/sign/viewpoint + bone plain',
+    DISCOVERY_POINTS.every((p) => nearW(p.x, p.z)), `cells=${seenW.size}`);
+  check('waystation height finite + plaza above pad',
+    Number.isFinite(waystationHeightAt(128, -108)) && waystationHeightAt(128, -108) > 1
+    && WAYSTATION.plazaY === 1.5);
+  const blockoutW = JSON.parse(src('blockout.json'));
+  check('blockout waystation same source',
+    JSON.stringify(blockoutW.waystation.branch) === JSON.stringify(WAYSTATION_BRANCH_CONTROL)
+    && blockoutW.pois.some((p) => p.name === '山路驛站' && p.x === 128 && p.z === -118)
+    && blockoutW.waystation.discovery.length === DISCOVERY_POINTS.length);
 }
 console.log(`failed=${failed}`);
 process.exit(failed ? 1 : 0);

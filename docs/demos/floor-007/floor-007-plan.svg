@@ -44,7 +44,7 @@
 <rect x="-7.0" y="-7.0" width="14" height="14" rx="10" transform="rotate(0 0 58)" fill="#2aa198" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="轉移門" data-provisional="true"/>
 <rect x="-13.0" y="-13.0" width="26" height="26" rx="10" transform="rotate(0 -150 -30)" fill="#8e6cc8" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="迷宮塔" data-provisional="false"/>
 <rect x="-15.0" y="-12.0" width="30" height="24" rx="10" transform="rotate(0 -107 -98)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="特里布拉" data-provisional="false"/>
-<rect x="-18.0" y="-14.0" width="36" height="28" rx="10" transform="rotate(0 128 -118)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="東北遠景聚落" data-provisional="false"/>
+<rect x="-18.0" y="-14.0" width="36" height="28" rx="10" transform="rotate(0 128 -118)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="山路驛站" data-provisional="false"/>
 <rect x="-12.0" y="-12.0" width="24" height="24" rx="10" transform="rotate(0 -60 -150)" fill="#5e9c52" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="哈林樹宮" data-provisional="false"/>
 <rect x="-16.0" y="-13.0" width="32" height="26" rx="10" transform="rotate(0 -255 205)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="沃爾普塔" data-provisional="true"/>
 <ellipse cx="255" cy="-205" rx="62" ry="44" transform="rotate(-38 255 -205)" fill="#e08a3c" fill-opacity=".14" stroke="#e08a3c" stroke-width="2.5" stroke-dasharray="9 7"/>
@@ -260,7 +260,7 @@
 <text x="15.0" y="65" text-anchor="start">轉移門（暫定）</text>
 <text x="-171.0" y="-23" text-anchor="end">迷宮塔</text>
 <text x="-130.0" y="-91" text-anchor="end">特里布拉</text>
-<text x="154.0" y="-111" text-anchor="start">東北遠景聚落</text>
+<text x="154.0" y="-111" text-anchor="start">山路驛站</text>
 <text x="-80.0" y="-143" text-anchor="end">哈林樹宮</text>
 <text x="-279.0" y="212" text-anchor="end">沃爾普塔（暫定）</text>
 <text x="255" y="-238" text-anchor="middle">Lectio 萊克西奧（主城）</text><text x="255" y="-218" text-anchor="middle" font-size="14" fill="#8a5a20">港區 y≈3.5</text><text x="255" y="-201" text-anchor="middle" font-size="14" fill="#8a5a20">嵌坡住宅 y11.5–51.5</text><text x="255" y="-184" text-anchor="middle" font-size="14" fill="#8a5a20">瞭望塔 y55</text>

@@ -498,13 +498,8 @@ export const TOWER_SPEC = {
 
 // 遠景地標（world-map 輕量整合）：六地標中鬥技場／沃爾普塔已在主場景，
 // 補迷宮塔（西）、哈林樹宮（北）、特里布拉村（西北）、萊克西奧圓形主街區（東北）
-// 與草原丘陵遠景，全部在可玩區外、不加碰撞。地標基座落地靠 terrain.js
+// 與草原丘陵遠景（驛站已轉生活功能區，見 waystation.js）。地標基座落地靠 terrain.js
 // LANDMARK_PADS 台地；遠景道路分段讀 heightAt 貼地，不再是 y≈0 平面被山埋住。
-export const NE_HAMLET_HOUSES = Array.from({ length: 14 }, (_, i) => {
-  const a = Math.PI * (0.08 + i / 13 * 0.84); // 北側新月（避南側之字路）
-  const r = 24 + (i % 3) * 5;
-  return { x: 128 + Math.cos(a) * r, z: -118 - Math.sin(a) * r * 0.82, ry: -a }; // 北側新月：路在聚落南側
-});
 export function buildAegeanBackdrop(THREE, scene, { eco = false, heightAt = null } = {}) {
   const g = new THREE.Group(); scene.add(g);
   const white = new THREE.MeshStandardMaterial({ color: 0xf6f1e2, roughness: .9 });
@@ -585,15 +580,9 @@ export function buildAegeanBackdrop(THREE, scene, { eco = false, heightAt = null
   add(new THREE.ConeGeometry(6, 5, 8), cobalt, -60, 24, -138);
   // 特里布拉村已由 tribula.js 實體村落取代（教堂/主巷/傳聞事件），
   // 舊格狀白屋＋全藍頂遠景群移除，避免與真村重疊。
-  // 東北遠景聚落：原環狀白屋有 1 棟壓在之字山路路心（距路心 0.4m）、
-  // 多棟侵入路廊，移位至中央圓頂北側新月帶（保留景觀、讓出通道）；
-  // 中央藍圓頂保留作路旁地標。座標匯出供 layout-audit 驗路廊淨空。
-  for (const hse of NE_HAMLET_HOUSES) {
-    add(new THREE.BoxGeometry(9, 7, 8), white, hse.x, 3.5, hse.z).rotation.y = hse.ry;
-    add(new THREE.SphereGeometry(3.6, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), cobalt, hse.x, 7, hse.z);
-  }
-  add(new THREE.CylinderGeometry(9, 10, 12, 14), white, 128, 6, -118);
-  add(new THREE.SphereGeometry(9.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), cobalt, 128, 12, -118);
+  // 東北舊遠景聚落（中央藍圓頂＋14 棟藍頂白屋）已轉化為山路驛站
+  // 生活功能區（waystation.js：主屋休息／水井／補給棚／路牌／探索），
+  // 背景圓屋全數移除、改非建築景觀，此處不再建遠景屋群。
   // 草原丘陵遠景（北／西綠帶，補 biome 草原層次）
   for (const [x, z, r, h] of [[-40, -185, 70, 16], [70, -180, 80, 13], [-185, 30, 65, 14], [185, -40, 60, 11]]) {
     const hill = add(new THREE.SphereGeometry(r, 18, 10), green, x, -r + h, z);
