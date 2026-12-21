@@ -51,8 +51,8 @@
 | `town-night.json` | 帕納雷澤夜晚 | D Dorian，64 BPM；主旋律為柔和 sine 泛音，在共同音上保留與白天曲的銜接。 |
 | `field-explore.json` | 野外探索／蘆葦淺灘、霧隱群島、沉沒舊城 | E Dorian，72 BPM；濾波 sine 木管色彩主旋律配空心 pad。 |
 | `field-combat.json` | 一般野外戰鬥「蘆岸破陣」 | D 小調，156 BPM、24 小節；i–VI–III–VII 主歌與 VI–VII–III 大調上揚副歌，鋸齒弦樂十六分頑固音型、雙層銅管號角主題、太鼓＋小鼓，第 16 小節小鼓漸強滾奏進副歌。 |
-| `boss-phase-1.json` | 撞鐘背甲第一階段 | C# Phrygian dominant，108 BPM、7/8；FM 鐘板主奏，節拍可讀出閘門規律。 |
-| `boss-phase-2.json` | 撞鐘背甲第二階段 | C# Phrygian dominant，144 BPM、7/8；加倍脈衝與鍾板主旋律，保留同拍轉場。 |
+| `boss-phase-1.json` | 撞鐘背甲第一階段「閘前對峙」 | C# Phrygian dominant，108 BPM、7/8（2+2+3）；十六分弦樂頑固音型、雙層銅管號角動機、合唱墊、鐘聲標拍、太鼓＋小鼓，第 12 小節滾奏進高潮。 |
+| `boss-phase-2.json` | 撞鐘背甲第二階段「決堤」 | C# Phrygian dominant，144 BPM、7/8；第一階段號角動機加倍節奏、副歌提高八度，合唱墊全程、太鼓與小鼓加密，保留同拍轉場。 |
 | `victory.json` | 戰鬥／任務勝利與主線結尾 | D 大調，96 BPM；三角波木琴主旋律完成港口二拍後的三拍終止。 |
 | `harbor.json` | 晨曦漁港 | A Mixolydian 五聲，72 BPM；三角波撥弦主旋律保留二聲木箱句的第三拍空格。 |
 | `duel.json` | 決鬥小島・岳的決鬥 | B Dorian，112 BPM；乾脆三角波對答是 5/4 的主旋律。 |
