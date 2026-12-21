@@ -224,6 +224,16 @@ export function mountMinigamePanel(parent, game, o = {}) {
     const res = game.result();
     if (res.status === 'success' || res.status === 'skipped') { const ic = icon(res.item); if (ic) { ctx.fillStyle = 'rgba(4,10,20,.6)'; ctx.beginPath(); ctx.arc(W - 64, 64, 54, 0, 7); ctx.fill(); ctx.drawImage(ic, W - 112, 16, 96, 96); } } // 成品圖示放右上，不擋場景
     text(PHASE[game.phase] || game.phase, W - 120, H - 16, 20, game.phase === 'bite' ? BAD : FG);
+    // A large result banner over the picture once the game ends, so success and failure read at a glance.
+    if (res.status === 'success' || res.status === 'skipped' || res.status === 'fail') {
+      const good = res.status !== 'fail', big = Math.round(Math.min(W, H) / 7);
+      ctx.fillStyle = 'rgba(4,10,20,.55)'; ctx.fillRect(0, H / 2 - big, W, big * 2);
+      ctx.font = `bold ${big}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = Math.max(3, big / 10); ctx.strokeStyle = 'rgba(0,0,0,.8)';
+      const label = good ? '成功！' : '失敗';
+      ctx.strokeText(label, W / 2, H / 2); ctx.fillStyle = good ? '#ffd76a' : '#ff7a6a'; ctx.fillText(label, W / 2, H / 2);
+      ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+    }
     ctx.restore();
     const r = game.result();
     const hint = game.hints()[0] || '';
