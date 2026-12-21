@@ -60,10 +60,11 @@ const place = (doc, html, before) => {
   if (anchor) anchor.before(box.content); else doc.body.append(box.content);
 };
 
-/** Builds the frame once; a second call finds the nodes already there. Returns the nodes by name. */
+/** Builds the frame once; a second call finds the nodes already there. Returns the nodes by name.
+ *  `build: false` only finds them, for a page that built the frame itself before its scripts ran. */
 export function buildHudFrame(config = {}) {
   const doc = config.document ?? globalThis.document;
-  if (!doc.documentElement.hasAttribute('data-hud-frame')) {
+  if (config.build !== false && !doc.documentElement.hasAttribute('data-hud-frame')) {
     const {main,minimap} = frameMarkup(config);
     place(doc,main,config.before);
     if (config.minimap !== false) place(doc,minimap,config.minimapBefore);
