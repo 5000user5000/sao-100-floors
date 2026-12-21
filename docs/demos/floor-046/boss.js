@@ -475,7 +475,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     const near = Math.hypot(player.pos.x - l.stand.x, player.pos.z - l.stand.z) < 3.4;
     p2.bites++; U.uRippleCenter.value.set(l.water.x, l.water.z); U.uRipple.value = 1;
     const side = world.pavilionSideFor(idx); p2.blind[side] = flags.rippleBlind; p2.blindDur = flags.rippleBlind;
-    fxp.splash(l.water.x, l.water.z, 90, 10);
+    fxp.splash(l.water.x, l.water.z, 70, 10, undefined, 0.6, 0.55);   // 撲咬水花：顆粒小一點、半透明，舉盾擋咬時看得到龜頭（只改外觀，不改判定）
     let blocked = false;
     if (near) {
       const res = player.takeHit({ dmg: MOVES.bite.dmg, block: MOVES.bite.block, src: V(shore.x + d.x * 8, 0, shore.z + d.z * 8), knock: 1, down: 0 });

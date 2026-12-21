@@ -88,7 +88,7 @@ export function createParticles(renderer, max = 700) {
   const rnd = (a) => (Math.random() - 0.5) * 2 * a;
   return {
     points: pts,
-    splash(x, z, n = 40, power = 6, y = POND.waterY) { for (let k = 0; k < n; k++) emit(x + rnd(1.5), y, z + rnd(1.5), rnd(power * 0.5), power * (0.5 + Math.random()), rnd(power * 0.5), 0xdfe6e2, 0.5 + Math.random() * 0.6, 0.9 + Math.random() * 0.8); },
+    splash(x, z, n = 40, power = 6, y = POND.waterY, szMul = 1, alpha = 0.9) { for (let k = 0; k < n; k++) emit(x + rnd(1.5), y, z + rnd(1.5), rnd(power * 0.5), power * (0.5 + Math.random()), rnd(power * 0.5), 0xdfe6e2, (0.5 + Math.random() * 0.6) * szMul, 0.9 + Math.random() * 0.8, 9.8, alpha); },
     debris(x, y, z, n = 30, hex = 0xb8b6ae) { for (let k = 0; k < n; k++) emit(x + rnd(1.2), y + rnd(1), z + rnd(1.2), rnd(5), 2 + Math.random() * 5, rnd(5), hex, 0.35 + Math.random() * 0.5, 1 + Math.random(), 12); },
     drip(x, y, z) { emit(x + rnd(0.6), y, z + rnd(0.6), 0, -1, 0, 0xcfdad6, 0.22, 1.4, 14, 0.85); },
     dust(x, y, z, n = 14) { for (let k = 0; k < n; k++) emit(x + rnd(1.5), y, z + rnd(1.5), rnd(2.5), 0.6 + Math.random() * 1.5, rnd(2.5), 0xb9b4a6, 0.9 + Math.random(), 0.8 + Math.random() * 0.8, -0.5, 0.35); },
