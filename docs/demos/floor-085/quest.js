@@ -314,6 +314,7 @@ export const SPOTS = {
   spyLever: { ...at(-5, -7), label: '從岸邊辨認對岸的回程拉桿', r: 3 },
   plate: { ...at(-5, 7), label: '轉動入口導板', r: 3 },
   lever: { ...at(5, -7), label: '拉下回程拉桿', r: 3 },
+  inn: { x: 25.5, y: 18, label: '到旅店櫃台住宿', r: 3 }, // R24：旅店櫃台（門口外側，避開牆）
   sylvernPerch: { ...at(-3, -12), label: '抬頭看希爾文', r: 6 },
   exit: { x: h9.x, y: h9.y + 20, label: '走上行出口', r: 4 },
   vendor: { x: -14, y: 20, label: '和商販聊聊・交易', r: 3 },
@@ -538,6 +539,7 @@ export const DIALOGUE = {
 export const SIDE_FLAGS = ['flag_f085_sylvern_seen', 'flag_f085_sylvern_met']; // 希爾文（非主線，不影響步驟）
 export const FLAGS = ['flag_f085_route_taken', 'flag_f085_lights_read', 'flag_f085_flow_traced', 'flag_f085_ridge_open', 'flag_f085_trihead_defeated'];
 export const SAVE_KEY = 'f085.quest';
+export const INN_PRICE = 60; // R24：旅店一晚（起始 1620 Col）
 export const SAVE_VERSION = 1;
 
 export function freshState() {
@@ -590,7 +592,7 @@ export class Quest {
   get ridgeOpen() { return this.flag('flag_f085_ridge_open') || this.s.sluice.plate; }
   // 依目前進度可用的互動點
   available() {
-    const id = this.step.id, out = ['heqing', 'vendor', 'fisher', 'child'];
+    const id = this.step.id, out = ['heqing', 'vendor', 'fisher', 'child', 'inn'];
     if (id === 'map' || id === 'epilogue') out.push('barrel');
     if (this.s.step >= 2) out.push('cenzhou');
     if (id === 'lights') out.push('flowers', 'stone', 'slope');
@@ -607,6 +609,7 @@ export class Quest {
     const st = this.step.id, s = this.s;
     s.seen[id] = true;
     switch (id) {
+      case 'inn': return { lines: [['旅店老闆', `歇一晚 ${INN_PRICE} Col，HP 回滿，醒來就從這裡出發。`]], choice: { id: 'inn', options: [`住一晚（${INN_PRICE} Col）`, '不用了'] } };
       case 'sylvernPerch': // 希爾文：一次對話；開口即寫 met（跳過也算），選項只改當下回應
         this.set('flag_f085_sylvern_met'); this.save();
         return { lines: SYLVERN_LINES.meet, choice: { id: 'sylvern', options: SYLVERN_LINES.options }, sylvern: 'met' };
@@ -702,6 +705,11 @@ export class Quest {
   followChoice() { return { id: 'follow', options: ['逆著左槽走', '逆著右槽走'] }; }
   // 選擇：回傳 { ok, lines }
   choose(id, i) {
+    if (id === 'inn') {
+      if (i !== 0) return { ok: true, lines: [['旅店老闆', '路上小心。累了再回來。']] };
+      const r = this.innRest ? this.innRest() : 'ok';
+      return { ok: r === 'ok', rest: r === 'ok', lines: [['旅店老闆', r === 'full' ? '你精神好得很，今晚不收錢。' : r === 'poor' ? `Col 不夠，住一晚要 ${INN_PRICE} Col。` : '睡了一晚，HP 回滿。之後倒下會從北門醒來。']] };
+    }
     if (id === 'sylvern') return { ok: true, lines: [SYLVERN_LINES.replies[i] || SYLVERN_LINES.replies[0], SYLVERN_LINES.leave], sylvern: 'leave' };
     if (id === 'lights' && this.step.id === 'lights') {
       if (i !== 1) return { ok: false, lines: DIALOGUE.choiceWrong, retry: true };

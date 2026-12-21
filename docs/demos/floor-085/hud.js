@@ -125,6 +125,12 @@ export class Hud {
       g.beginPath(); g.arc(dx, dy, 7, 0, 7); g.fill();
       g.fillStyle = '#fff'; g.font = 'bold 9px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n.n, dx, dy + 1);
     }
+    for (const q of this.pois || []) { // R24：小地圖標出旅店與商販
+      const [x, y] = toPx(q.x, q.y), dx = (x - px) * k + half, dy = (y - py) * k + half;
+      if (Math.hypot(dx - half, dy - half) > half - 8) continue;
+      g.fillStyle = q.color; g.fillRect(dx - 7, dy - 7, 14, 14);
+      g.fillStyle = '#fff'; g.font = 'bold 10px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(q.ch, dx, dy + 1);
+    }
     g.translate(half, half); g.rotate(yaw);
     g.fillStyle = '#1aa0ff'; g.strokeStyle = '#fff'; g.lineWidth = 2;
     g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(0, 3); g.lineTo(-6, 7); g.closePath(); g.fill(); g.stroke();

@@ -18,7 +18,7 @@ import { Hud, joystick } from './hud.js';
 import { Collider } from './collide.js';
 import { Kit, blobShadow } from './kit.js';
 import { loadModels, placeBuildings, Foes, Boss } from './models.js';
-import { Quest, SLUICE } from './quest.js';
+import { Quest, SLUICE, INN_PRICE, SPOTS as QSPOTS } from './quest.js';
 import { Sfx, stepSurface } from './sfx.js';
 import { Journal } from './journal.js';
 import { createBag, rollDrops, ITEMS, itemInfo } from './drops.js';
@@ -127,7 +127,7 @@ cliffKit.materials = [...cliffKit.cache.values()];
 const grottoSet = buildGrottoCliffs(scene, cliffKit, lowSpec, collider, gateKit);
 const hallCliffs = buildHallCliffs(scene, cliffKit, lowSpec, collider);
 // P2 近景道具：依區域整組顯示
-{ const p2 = await buildP2Props(scene, lowSpec, trees, terrain), N = (id) => NODES.find((n) => n.id === id);
+{ const p2 = await buildP2Props(scene, lowSpec, trees, terrain, collider), N = (id) => NODES.find((n) => n.id === id);
   pieces.push({ at: [N('hall').x, N('hall').y], r: lowSpec ? 90 : 200, list: p2.hall }, { at: [N('lake').x, N('lake').y], r: lowSpec ? 120 : 200, list: p2.lake },
     { at: [N('passage').x, N('passage').y], r: 160, list: p2.passage }, { at: [N('shroud').x, N('shroud').y], r: 160, list: p2.shroud },
     { at: [0, 0], r: 200, list: p2.plaza }, { at: [N('bounty').x, N('bounty').y], r: 160, list: p2.bounty }, { at: [N('maze').x, N('maze').y], r: 160, list: p2.maze }, { at: [SLUICE.c.x, SLUICE.c.y], r: 160, list: p2.sluice }, ...p2.fg.map(([at, list]) => ({ at, r: 120, list })), ...p2.p3.map(([at, list]) => ({ at, r: 160, list }))); }
@@ -289,7 +289,15 @@ const life = new Life(scene, { bag, hud, sfx, state, quest, names: (id) => itemI
 // 入門支線的物品往來：接取時領教學材料、交付時交出成品、完成時領工具（已有同款不補耐久）
 const sylvern = new Sylvern({ scene, quest, hud, state, lowSpec, sfx, music });
 story.onSylvern = (k) => { if (k === 'leave') story.afterClose = () => sylvern.leave(); };
+// R24 旅店：收費、HP 回滿、藥水效果結束、存檔，並把倒下後的復活點設在主城
+hud.pois = [{ x: QSPOTS.inn.x, y: QSPOTS.inn.y, ch: '宿', color: '#3b6fb0' }, { x: QSPOTS.vendor?.x ?? 0, y: QSPOTS.vendor?.y ?? 0, ch: '商', color: '#b0703b' }].filter((q) => q.x || q.y);
+quest.innRest = () => {
+  if (fight.pc.hp >= PLAYER.hp) return 'full';
+  if (wallet.col() < INN_PRICE) return 'poor';
+  wallet.add(-INN_PRICE); fight.pc.hp = PLAYER.hp; potions?.stop(); state.lastNode = 'nidrat'; quest.save(); return 'ok';
+};
 story.onEffects = (r) => {
+  if (r.rest) { sfx.play('pickup'); hud.flash('旅店：HP 回滿，已存檔'); }
   for (const id of r.give || []) { bag.add(id, 1); tutorialLock.add(id); }
   if (r.take) bag.remove(r.take, 1);
   if (r.reward && bag.count(r.reward) < 1) { bag.add(r.reward, 1); const k = toolOf(r.reward); if (k) tools.gained(k); }

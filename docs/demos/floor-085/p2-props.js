@@ -33,10 +33,10 @@ function instance(scene, parts, mats, tag) {
 
 const place = (x, y, h, ry, s = 1) => new T.Matrix4().compose(new T.Vector3(x, h, -y), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), ry), new T.Vector3(s, s, s));
 
-export async function buildP2Props(scene, lowSpec, trees, terrain) {
+export async function buildP2Props(scene, lowSpec, trees, terrain, collider = null) {
   const gy = (x, y) => meshH(terrain, x, y); // 貼地形網格（非解析高度），避免沉進粗格地表
   const loader = new GLTFLoader();
-  const [collar, flower, root, curb, basket, branch, ledge, leaves, winch] = await Promise.all(['pillar-collar', 'bell-lampflower', 'buttress-root', 'plaza-curb', 'berry-basket', 'bounty-branch', 'thin-ledge', 'shroud-leaves', 'sluice-winch'].map((n) => kitOf(loader, n, lowSpec)));
+  const [collar, flower, root, curb, basket, branch, ledge, leaves, winch, candle, lantern] = await Promise.all(['pillar-collar', 'bell-lampflower', 'buttress-root', 'plaza-curb', 'berry-basket', 'bounty-branch', 'thin-ledge', 'shroud-leaves', 'sluice-winch', 'hall-candle', 'street-lantern'].map((n) => kitOf(loader, n, lowSpec)));
   // 套環：與 cliff.js 外圈列柱同一公式（半徑 34.2、每 45°），坐在柱礎頂（hh+0.8）
   const h9 = node('hall'), hh = heightAt(h9.x, h9.y), cm = [];
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8 + 0.2; cm.push(place(h9.x + Math.cos(a) * 34.2, h9.y + Math.sin(a) * 34.2, hh + 0.8, a)); }
@@ -106,16 +106,24 @@ export async function buildP2Props(scene, lowSpec, trees, terrain) {
     [[-100, 1340], instance(scene, branch, at([[-101.7, 1335.6, 0.6, 2.8], [-106, 1336.5, 2.2, 2.5], [-95.4, 1340, 1.1, 2.7], [-93.4, 1347.2, 2.8, 2.4]]), 'fg-branch')],
     [[140, 790], instance(scene, flower, at([[137.5, 788.5], [139.3, 787.4], [143.2, 789.1], [136.2, 792], [133, 795.2], [141, 791.6]], 1.1), 'fg-flower')],
   ];
-  // R23 P3 道具（擺放依 preview-p2-props/README.md 的 P3 章節）；燭台與吊燈在固定鏡頭看不到，已撤下
+  // R23 P3 道具（擺放依 preview-p2-props/README.md 的 P3 章節）
   // 路肩落葉堆：霧林節點與 (-152,237) 一帶，離路 2.4–3.4 m，每格約 8 m 一堆
   const lvm = [], lr = rng(2301), cells = new Set();
   for (let k = 0; k < 6000 && lvm.length < (lowSpec ? 6 : 16); k++) { const c = k % 2 ? node('shroud') : { x: -154, y: 233 }, a = lr() * 6.283, d = 3 + lr() * (k % 2 ? 30 : 12), x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d, rd = routeDist(x, y), key = Math.round(x / 5) + ',' + Math.round(y / 5);
     if (rd < 2.2 || (k % 2 && rd > 3.4) || cells.has(key)) continue; /* 鏡頭前那塊不在路邊，只避開路面 */ cells.add(key); lvm.push(place(x, y, gy(x, y) - 0.02, lr() * 6.283, 1.6 + lr() * 0.5)); }
 
   // 鐵鏈絞盤：水閘兩道閘板旁的側牆，鏈條朝水槽
-  const wnm = [[-5, 10.5], [5, -10.5]].map(([a, b]) => { const q = sat(a, b), w = sat(a, 0); return place(q.x, q.y, gy(q.x, q.y), yawTo(w.x - q.x, w.y - q.y), 1.25); });
+  const wnm = [[-5, 10.5], [5, -10.5]].map(([a, b]) => { const q = sat(a, b), w = sat(a, 0), ry = yawTo(w.x - q.x, w.y - q.y);
+    collider?.addBox(q.x, q.y, 0.66 * 1.25, 0.42 * 1.25, ry, 'winch'); // R24：COL_SluiceWinch_0（1.31×0.84，含石基與支架）
+    return place(q.x, q.y, gy(q.x, q.y), ry, 1.25); });
+  // R24 潮石三燭台：外圈兩根柱腳內側（與套環同一組柱，取第 2、6 根），走近時看得到
+  const cdm = [1, 5].map((i) => { const a = (i / 8) * Math.PI * 2 + Math.PI / 8 + 0.2, x = h9.x + Math.cos(a) * 32.6, y = h9.y + Math.sin(a) * 32.6; return place(x, y, hh + 0.44, yawTo(h9.x - x, h9.y - y), 1.6); });
+  // R24 屋簷吊燈：街心水平射線打到的房屋立面，往街心推 0.35 m；原點在頂鉤，燈底離地 3.35 − 0.72×1.3 = 2.41 m
+  const sd = { x: -200 / 297, y: 220 / 297 }, ltm = [];
+  for (const [fx, fy] of [[-40.9, 24.5], [-50.2, 73.9], [-79.3, 65.4]]) { // R24：街心水平射線（R23 版）打到的立面點，已含外推 0.35 m
+    const t = fx * sd.x + fy * sd.y, cx = sd.x * t - fx, cy = sd.y * t - fy; ltm.push(place(fx, fy, gy(fx, fy) + 3.35, yawTo(cx, cy), 1.3)); }
   return {
-    p3: [[[-152, 237], instance(scene, leaves, lvm, 'leaves')], [[SLUICE.c.x, SLUICE.c.y], instance(scene, winch, wnm, 'winch')]],
+    p3: [[[h9.x, h9.y], instance(scene, candle, cdm, 'candle')], [[-20, 30], instance(scene, lantern, ltm, 'lantern')], [[-152, 237], instance(scene, leaves, lvm, 'leaves')], [[SLUICE.c.x, SLUICE.c.y], instance(scene, winch, wnm, 'winch')]],
     fg,
     sluice: (() => { const l = instance(scene, ledge, lm, 'ledge'), c = new T.Color(0.42, 0.46, 0.5); for (const im of l) { for (let i = 0; i < im.count; i++) im.setColorAt(i, c); } return l; })(), // 洞內暗，壓低亮度貼合岩壁
     hall: instance(scene, collar, cm, 'collar'), lake: instance(scene, flower, fm, 'lampflower'),

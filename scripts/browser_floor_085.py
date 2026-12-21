@@ -302,6 +302,23 @@ def main():
         assert near < 20, f"fast travel failed {near}"
         # R22 QA：傳送到流水迴廊不可落在碰撞框裡（橋面曾整片擋住而卡死）
         assert not page.evaluate("__f085.blocked(__f085.state.x, __f085.state.y)"), "passage travel point is inside a collider"
+        # R24：絞盤擋人；旅店櫃台：受傷後住一晚扣 Col、HP 回滿、復活點回主城
+        assert page.evaluate("(() => { const o = []; __f085.scene.traverse((q) => { if (q.name === 'p2-winch' && !o.length) { const e = q.instanceMatrix.array; for (let i = 0; i < q.count; i++) o.push(__f085.blocked(e[i*16+12], -e[i*16+14])); } }); return o.length > 0 && o.every(Boolean); })()"), "sluice winch has no collider"
+        inn = page.evaluate("""(() => { const f = __f085, S = f.story; f.fight.pc.hp = 300; f.state.lastNode = 'lake'; const c0 = f.wallet.col();
+          f.place(25.5 + 1, 18, 0); return c0; })()""")
+        page.wait_for_timeout(400)
+        assert page.locator("#prompt.on").count() == 1, "no inn prompt at the counter"
+        page.keyboard.press("KeyE"); page.wait_for_timeout(150)
+        for _ in range(6):
+            if page.locator('#dchoices button[data-choice="0"]').count(): break
+            page.locator("#dnext").click() if page.locator("#dnext").is_visible() else None; page.wait_for_timeout(100)
+        page.locator('#dchoices button[data-choice="0"]').click(); page.wait_for_timeout(150)
+        after = page.evaluate("[__f085.wallet.col(), __f085.fight.pc.hp, __f085.state.lastNode, !!localStorage.getItem('f085.quest')]")
+        assert after[0] < inn and after[1] >= 1500 and after[2] == "nidrat" and after[3], f"inn rest failed {inn} -> {after}"
+        for _ in range(6):
+            if page.locator("#dialog.on").count() == 0: break
+            page.locator("#dskip").click(); page.wait_for_timeout(100)
+        assert page.locator("#dialog.on").count() == 0, "inn dialog did not close"
 
         # 手機：觸控搖桿
         ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)

@@ -163,7 +163,7 @@ export class Story {
   }
   showChoice(ch) {
     this.pendingChoice = null; this.choice = ch;
-    this.who.textContent = '選擇'; this.text.textContent = ch.id === 'lights' ? '在巡路圖上，第四盞燈該怎麼走？' : ch.id === 'follow' ? '要沿哪一條槽逆流而上？' : ch.id === 'sylvern' ? '要怎麼回應牠？' : '導板要轉向哪條槽？';
+    this.who.textContent = '選擇'; this.text.textContent = ch.id === 'lights' ? '在巡路圖上，第四盞燈該怎麼走？' : ch.id === 'follow' ? '要沿哪一條槽逆流而上？' : ch.id === 'inn' ? '要在旅店住一晚嗎？' : ch.id === 'sylvern' ? '要怎麼回應牠？' : '導板要轉向哪條槽？';
     $('dnext').style.display = 'none'; $('dskip').style.display = 'none';
     this.choices.innerHTML = '';
     ch.options.forEach((o, i) => {
@@ -174,6 +174,7 @@ export class Story {
   pick(i) {
     const ch = this.choice; this.choice = null; this.choices.innerHTML = '';
     const r = this.quest.choose(ch.id, i);
+    this.onEffects?.(r);
     this.sfx?.play(r.pickup ? 'pickup' : 'click'); this.syncShoes();
     this.syncSluice();
     this.paintTracker();

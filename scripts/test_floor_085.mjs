@@ -640,4 +640,13 @@ await test('希爾文：開石脊且目擊後才能互動；開口即寫 met；�
   assert.ok(walkable(SPOTS.sylvernPerch.x, SPOTS.sylvernPerch.y));
   for (const id of ['fisher', 'vendor', 'child']) { const a = q2.interact(id).lines[0][1], b = q2.interact(id).lines[0][1]; assert.ok(/希爾文|尾巴|一長兩短/.test(a), id + ' 傳聞'); assert.notEqual(a, b, id + ' 傳聞只說一次'); }
 });
+await test('旅店：隨時可住；HP 滿不收費、錢不夠不住、住了回滿並存檔；不住只道別', async () => {
+  const { INN_PRICE } = await import('../docs/demos/floor-085/quest.js');
+  const q = new Quest(null); assert.ok(q.available().includes('inn')); assert.ok(SPOTS.inn && walkable(SPOTS.inn.x, SPOTS.inn.y));
+  const r = q.interact('inn'); assert.equal(r.choice.id, 'inn'); assert.match(r.lines[0][1], new RegExp(String(INN_PRICE)));
+  let state = 'full'; q.innRest = () => state;
+  assert.ok(!q.choose('inn', 0).rest); state = 'poor'; const p = q.choose('inn', 0); assert.ok(!p.rest && /不夠/.test(p.lines[0][1]));
+  state = 'ok'; assert.ok(q.choose('inn', 0).rest);
+  let called = false; q.innRest = () => { called = true; return 'ok'; }; assert.ok(!q.choose('inn', 1).rest); assert.ok(!called, '選「不用了」不收費');
+});
 console.log(`# ${n} tests passed`);
