@@ -37,14 +37,14 @@ function controls(canvas, send, reset) {
   for (const kind of ['touchend','click','keydown']) document.addEventListener(kind,() => send({id:'audio.unlock'}),{capture:true,passive:true});
   const turning = new Set(), down = new Set();
   let drag, attacking = false, dodging = false;
-  const look = dx => send({id:'camera.look',dx,dy:0});
+  const look = (dx, dy = 0) => send({id:'camera.look',dx,dy});
   function later(run, ms) {
     const id = setTimeout(run,ms);
     return () => clearTimeout(id);
   }
   const intent = createIntent({look,later,send:phase => send({id:'combat.attack',phase})});
   // The right button dodges with a short click and turns the camera when dragged, unless the left one already does.
-  const aside = createIntent({later,look:dx => { if (!attacking) look(dx); },
+  const aside = createIntent({later,look:(dx,dy) => { if (!attacking) look(dx,dy); },
     send:phase => phase === 'stop' ? send({id:'move.sprint',phase:'fire'}) : 'accepted'});
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || typingIn(e)) return;
@@ -93,19 +93,19 @@ function controls(canvas, send, reset) {
     }
   });
   canvas.addEventListener('contextmenu',e => e.preventDefault());
-  let lastX;
+  let lastX, lastY;
   // A finger on the picture only turns the camera. Cancelling keeps the browser from adding a mouse click.
   canvas.onpointerdown = e => {
     if (e.pointerType === 'mouse') return;
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
     drag = e.pointerId;
-    lastX = e.clientX;
+    lastX = e.clientX; lastY = e.clientY;
   };
   canvas.onpointermove = e => {
     if (drag !== e.pointerId) return;
-    look(e.clientX-lastX);
-    lastX = e.clientX;
+    look(e.clientX-lastX,e.clientY-lastY);
+    lastX = e.clientX; lastY = e.clientY;
   };
   canvas.onlostpointercapture = () => { drag = undefined; };
   function letGo() {
@@ -806,11 +806,12 @@ export function createPages(canvas, drop) {
     text('#combo b',String(count));
     find('#combo i').style.transform = `scaleX(${combat?.left ?? 0})`;
     for (const [id,node] of floats) if (!numbers.some(n => n.id === id)) { node.remove(); floats.delete(id); }
-    for (const {id,value,heavy,x,y,age} of numbers) {
+    for (const {id,value,heavy,miss,x,y,age} of numbers) {
       if (!floats.has(id)) {
         const node = document.createElement('span');
         node.textContent = value;
         if (heavy) node.className = 'heavy';
+        if (miss) node.className = 'miss';
         find('#hits').append(node);
         floats.set(id,node);
       }
