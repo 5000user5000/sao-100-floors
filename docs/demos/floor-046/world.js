@@ -16,26 +16,35 @@ const FOG_COLOR = 0xd3d8d3;
 
 function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
-// 燈籠編號：刻在燈籠頂上一方小石印（實體網格，正常深度測試；巨龜擋在前面時會被擋住）。
-// 四個側面都陰刻同一個數字並填墨，平台與觀測亭兩個角度都讀得到。
+// 燈籠編號：刻在燈籠頂上一顆圓鼓形小石印（實體網格，正常深度測試；巨龜擋在前面時會被擋住）。
+// 鼓身只陰刻「一個」數字並填墨；石鼓每次渲染前繞 Y 軸轉到數字面朝向目前的鏡頭——圓鼓轉動看不出來，
+// 但任何角度（平台、觀測亭）都只讀得到一個號碼，不會像方塊那樣同時看到兩面「2 2」。頂、底面不刻字（避免 6／9 倒看混淆）。
+const _stampCam = new THREE.Vector3();
 function numberBlock(n) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
   const g = cv.getContext('2d');
-  g.fillStyle = '#b9b4a6'; g.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 900; i++) { const v = 150 + Math.random() * 60; g.fillStyle = `rgba(${v},${v - 4},${v - 14},0.35)`; g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
-  g.strokeStyle = 'rgba(60,58,52,0.55)'; g.lineWidth = 5; g.strokeRect(7, 7, 114, 114);
+  g.fillStyle = '#b9b4a6'; g.fillRect(0, 0, 512, 128);
+  for (let i = 0; i < 3600; i++) { const v = 150 + Math.random() * 60; g.fillStyle = `rgba(${v},${v - 4},${v - 14},0.35)`; g.fillRect(Math.random() * 512, Math.random() * 128, 2, 2); }
+  g.strokeStyle = 'rgba(60,58,52,0.55)'; g.lineWidth = 5; g.strokeRect(256 - 58, 9, 116, 110);   // 數字外框只圍住正面那一格
   g.font = 'bold 92px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = 'rgba(236,232,220,0.85)'; g.fillText(String(n), 66, 72);          // 陰刻下緣受光的亮邊
-  g.fillStyle = '#23272a'; g.fillText(String(n), 64, 69);                          // 填墨
+  g.fillStyle = 'rgba(236,232,220,0.85)'; g.fillText(String(n), 258, 72);          // 陰刻下緣受光的亮邊
+  g.fillStyle = '#23272a'; g.fillText(String(n), 256, 69);                          // 填墨（u = 0.5 → 鼓身 -Z 面）
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0 });
-  const plain = new THREE.MeshStandardMaterial({ color: 0xb9b4a6, roughness: 0.92, metalness: 0 });   // 頂、底面不刻字（避免 6／9 倒看混淆）
-  const m = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), [mat, mat, plain, plain, mat, mat]);
+  const plain = new THREE.MeshStandardMaterial({ color: 0xb9b4a6, roughness: 0.92, metalness: 0 });
+  // 圓周 2π·0.4 ≈ 2.5 m；數字格寬 116/512 ≈ 0.57 m，正面看與舊方塊（0.62 m）同大
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.62, 40), [mat, plain, plain]);
   m.castShadow = true; m.receiveShadow = true; m.name = `lantern-number-${n}`;
+  m.onBeforeRender = (renderer, scene, camera) => {
+    if (!camera.isPerspectiveCamera || !m.parent) return;          // 陰影（正交）鏡頭不轉
+    m.parent.worldToLocal(camera.getWorldPosition(_stampCam));
+    m.rotation.y = Math.atan2(-(_stampCam.x - m.position.x), -(_stampCam.z - m.position.z));
+    m.updateMatrix(); m.matrixWorld.multiplyMatrices(m.parent.matrixWorld, m.matrix);
+    m.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, m.matrixWorld); m.normalMatrix.getNormalMatrix(m.modelViewMatrix);
+  };
   return m;
 }
 
-// 天穹：濕潤春日的淡天色（天頂淡青灰、地平線霧白、太陽方向一團暖光），對應馬遠、夏圭畫中的留白天空
 function skyDome(sunDir) {
   const mat = new THREE.ShaderMaterial({
     uniforms: { uZen: { value: new THREE.Color(0xa7bcc2) }, uHor: { value: new THREE.Color(FOG_COLOR) }, uSun: { value: sunDir.clone().normalize() }, uGlow: { value: new THREE.Color(0xfff3e0) } },
