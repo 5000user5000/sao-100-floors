@@ -8,6 +8,8 @@ import { buildTown, LANDMARKS, FENCE_R, CITY_GATES, CITY_SHOPS } from "./town.js
 import { NPC_DEFS, createNpcFigure } from "./npc.js";
 import { createTownAudio } from "./audio.js";
 import { createSfxBank } from "./sfx.js";
+import { buildField, FIELD_ZONES } from "./field.js";
+import { groundHeightAt } from "./ground.js";
 const sfxBank = createSfxBank(); // SoundForge 全塔共用音效（相對路徑引用，零二進位）
 
 const $ = id => document.getElementById(id);
@@ -49,6 +51,7 @@ try {
 }
 
 const town = buildTown(THREE, scene, notice);
+let field = null; // 第二期獵區（field.js，背包/浮字定義後初始化）
 /* 共用模組狀態（Shared Sky v0.3 / 鍛造 S20，皆動態 import、失敗保留本地版） */
 let sharedSky = null, skyClock = null, skyState = "pending", forge = null, forgeState = "pending";
 let reduceFlicker = false;
@@ -123,7 +126,8 @@ function updateNpcLod(npc, dt) {
   if (useGlb) {
     npc.phase += dt * (npc.speed > 0.05 ? npc.speed * 3.6 : 1.1);
     const moving = npc.speed > 0.05;
-    npc.glb.group.position.y = moving ? Math.abs(Math.sin(npc.phase)) * 0.05 : 0;
+    npc.glb.group.position.y = groundHeightAt(npc.pos.x, npc.pos.z)
+      + (moving ? Math.abs(Math.sin(npc.phase)) * 0.05 : 0);
     npc.glb.group.rotation.z = moving ? Math.sin(npc.phase) * 0.035 : Math.sin(npc.phase) * 0.008;
   }
 }
@@ -155,6 +159,7 @@ function updateNpcs(dt) {
         npc.fig.group.rotation.y = Math.atan2(dx, dz);
       }
     }
+    npc.pos.y = groundHeightAt(npc.pos.x, npc.pos.z); // 鎮內恆 0，公式與玩家一致
     npc.fig.group.position.copy(npc.pos);
     npc.fig.update(dt, npc.speed);
     updateNpcLod(npc, dt);
@@ -361,15 +366,24 @@ function resolveCollisions(pos, prev) {
       }
     }
   }
-  // 活動範圍 clamp（鎮＋城門外獸道口）
+  // 活動範圍 clamp（鎮＋五獵區 r185–340，第二期）
   const r = Math.hypot(pos.x, pos.z);
-  const maxR = 196;
+  const maxR = 348;
   if (r > maxR) { pos.x *= maxR / r; pos.z *= maxR / r; }
 }
 
 /* ---------- 遊戲狀態 / 主線第一幕 ---------- */
 const flags = {};
 let objectiveStage = 0;
+const PLAYER_MAX_HP = 18450;
+let playerHp = PLAYER_MAX_HP;
+function setPlayerHp(v) {
+  playerHp = Math.max(0, Math.min(PLAYER_MAX_HP, v));
+  $("hp-bar").style.width = (playerHp / PLAYER_MAX_HP * 100) + "%";
+  const num = $("hp-num-text");
+  if (num) num.textContent = `HP ${Math.ceil(playerHp)} / ${PLAYER_MAX_HP}`;
+  return playerHp;
+}
 function setObjective(text) { $("objective-text").textContent = text; }
 
 /* ---------- 對話 ---------- */
@@ -386,6 +400,34 @@ function openDialog(npc) {
 function renderChoices(npc) {
   const wrap = $("dialog-choices");
   wrap.innerHTML = "";
+  if (npc.def.id === "rin" && (flags.flag_f034_cub_saved || flags.flag_f034_cub_left)) {
+    const b = document.createElement("button");
+    b.type = "button";
+    if (flags.flag_f034_cub_saved && !flags.flag_f034_cub_reported) {
+      b.textContent = "支線《幼獸》：把救下的幼獸交給凜";
+      b.onclick = () => {
+        flags.flag_f034_cub_reported = true;
+        if (field) field.setCubState("shelter");
+        $("dialog-line").textContent =
+          "（凜蹲下檢查傷腿，動作很輕）固定得不錯，止血也對。……你沒有抱著牠跑，也沒有把牠當獵獲登記。\n" +
+          "收容棚裡養好就野放，不建立夥伴關係——這是規矩。但你的名字，我記在紀錄的第一頁了。遷徙情報，以後你問，我答。";
+        toast("支線《幼獸》完成：幼獸交由凜收容（flag_f034_cub_saved）");
+        if (!sfxBank.play("quest", { gain: 0.55 })) sfx(784, 1175, 0.22, 0.04);
+        setObjective("幼獸已交由凜收容。繼續調查 C 區帳目異常，或到獵區狩獵累積獵照聲望。");
+        renderChoices(npc);
+      };
+    } else if (flags.flag_f034_cub_reported) {
+      b.textContent = "支線《幼獸》：幼獸的傷勢";
+      b.onclick = () => { $("dialog-line").textContent =
+        "傷腿在癒合，胃口很好。再過些日子就野放回 C 區溪谷——牠屬於獸道，不屬於任何人。你做得對。"; };
+    } else {
+      b.textContent = "支線《幼獸》：溪谷那隻幼獸";
+      b.onclick = () => { $("dialog-line").textContent =
+        "（凜停下筆）你遇見牠了，然後走開。……獸道自己決定，說得輕巧。\n" +
+        "我不怪你——獵場的規矩本來就殘酷。但情報這種東西，我只給證明過自己的人。這次，你還沒證明。"; };
+    }
+    wrap.appendChild(b);
+  }
   for (const topic of npc.def.topics) {
     if (topic.needFlag && !flags[topic.needFlag]) continue;
     const b = document.createElement("button");
@@ -427,6 +469,53 @@ function questLicense(npc) {
     };
     wrap.appendChild(b);
   }
+}
+function openCubDialog() {
+  $("dialog-name").textContent = "幼獸・荒原巨狼幼崽";
+  $("dialog-role").textContent = "支線《幼獸》・C 區溪谷";
+  const wrap = $("dialog-choices");
+  wrap.innerHTML = "";
+  const mkBtn = (label, fn, ghost = false) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = label;
+    if (ghost) b.className = "ghost";
+    b.onclick = fn; wrap.appendChild(b); return b;
+  };
+  if (flags.flag_f034_cub_saved) {
+    $("dialog-line").textContent = "幼獸的傷腿已固定，正跛著腳跟在你身邊，偶爾抬頭看你。把牠帶回鎮上交給生態紀錄員凜・錄。";
+    mkBtn("離開", closePanels, true);
+  } else if (flags.flag_f034_cub_left) {
+    $("dialog-line").textContent = "幼獸還蜷在溪邊的蘆葦下，傷腿腫著，眼睛半閉。你已經做過選擇了——獸道自己決定。";
+    mkBtn("離開", closePanels, true);
+  } else {
+    $("dialog-line").textContent =
+      "溪邊蘆葦下蜷著一隻荒原巨狼幼崽，後腿被獸夾夾傷，血跡未乾。母獸的足跡往上游去了，沒有回來。\n" +
+      "凜說過：先固定、止血，不要抱著跑。處置抉擇會決定她信不信你。";
+    mkBtn("固定傷腿、餵水，帶牠回鎮（救）", () => {
+      flags.flag_f034_cub_saved = true;
+      delete flags.flag_f034_cub_left;
+      if (field) field.setCubState("follow");
+      $("dialog-line").textContent =
+        "你用布條固定傷腿、餵了溪水。幼獸掙扎了一下，隨即安靜下來，跛著腳跟上你的步伐。\n" +
+        "把牠帶回哨站鎮，交給生態紀錄員凜・錄（紀錄所/告示板附近）。";
+      wrap.innerHTML = ""; mkBtn("出發回鎮", closePanels, true);
+      toast("支線《幼獸》：救下幼獸（flag_f034_cub_saved），帶回給凜");
+      if (!sfxBank.play("quest", { gain: 0.55 })) sfx(659, 988, 0.2, 0.04);
+      setObjective("支線《幼獸》：把救下的幼獸帶回哨站鎮，交給凜・錄。");
+    });
+    mkBtn("留下，讓獸道自己決定（不救）", () => {
+      flags.flag_f034_cub_left = true;
+      if (field) field.setCubState("left");
+      $("dialog-line").textContent =
+        "你退開一步。幼獸望著你，發出一聲很輕的嗚咽，然後把頭埋回蘆葦裡。\n" +
+        "獵場的規矩本來就殘酷——但凜若知道，會怎麼想？";
+      wrap.innerHTML = ""; mkBtn("離開溪谷", closePanels, true);
+      toast("支線《幼獸》：留下幼獸（flag_f034_cub_left）");
+      setObjective("你把幼獸留在了 C 區溪谷。凜・錄或許會想知道這件事。");
+    });
+    mkBtn("先離開", closePanels, true);
+  }
+  $("dialog-panel").classList.add("open");
 }
 function closePanels() {
   $("dialog-panel").classList.remove("open");
@@ -491,6 +580,7 @@ function syncEcologyUI() {
   routeEl.className = route.key;
   town.drawBoard(ecology);
   town.setZoneBands(ecology);
+  if (field) field.syncEcology(); // 魔物數量/區色調隨生態指數
 }
 function settle(days) {
   const lines = [];
@@ -502,6 +592,7 @@ function settle(days) {
     const notes = describeSettle(result, prev, ecology.pop);
     lines.push(`第 ${ecology.day} 天：` + ZONE_DEFS.map(z => `${z.id} ${ecology.pop[z.id].toFixed(1)}`).join("・") +
       (notes.length ? "<br>" + notes.join("<br>") : ""));
+    if (field) field.onSettle(result); // 遷徙粒子沿獸道＋崩落獸群衝牆
     if (result.collapsed.length) toast("⚠ 崩落警示：" + result.collapsed.join("、") + " 區跌破 20", 5200);
   }
   $("board-log").innerHTML = lines.join("<br>");
@@ -511,6 +602,7 @@ $("settle1").onclick = () => settle(1);
 $("settle7").onclick = () => settle(7);
 $("board-reset").onclick = () => {
   Object.assign(ecology, createEcologyState());
+  if (field) field.reset();
   $("board-log").textContent = "告示板已擦掉重寫，回到初始指數（A62・B68・C44・D55・E71）。把 C 區獵壓拉到 300，約第 6 天崩落。";
   syncEcologyUI();
 };
@@ -531,6 +623,10 @@ function nearestInteract() {
   if (gd < 8.5 && gd < bestD + 2) best = { kind: "teleport", label: "開啟傳送選單" };
   const wd = Math.hypot(LANDMARKS.workshop.x - player.pos.x, LANDMARKS.workshop.z - player.pos.z);
   if (wd < 9 && wd < bestD + 2) best = { kind: "forge", label: "圖克工坊・皮革防具訂製" };
+  if (field && field.cub.state !== "shelter") {
+    const cd = Math.hypot(field.cub.pos.x - player.pos.x, field.cub.pos.z - player.pos.z);
+    if (cd < 4.6 && cd < bestD + 1.5) best = { kind: "cub", label: "查看受傷幼獸（支線《幼獸》）" };
+  }
   return best;
 }
 const isTouch = matchMedia("(pointer: coarse)").matches;
@@ -543,6 +639,7 @@ function interact() {
   if (hit.kind === "npc") openDialog(hit.npc);
   else if (hit.kind === "teleport") openTeleport();
   else if (hit.kind === "forge") openForge();
+  else if (hit.kind === "cub") openCubDialog();
   else $("board-panel").classList.add("open");
 }
 
@@ -570,6 +667,7 @@ function applyQuality(level) {
   scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
   town.setVegetationVisible(q.veg);
   town.setCityQuality(level); // 人流/裝飾密度（流暢檔減量）
+  if (field) field.setQuality(level); // 獵區草叢/蘆葦密度＋魔物 GLB LOD
   if (sharedSky) sharedSky.setQuality({ high: "high", medium: "low", low: "minimal" }[level]);
   resize();
   notice("畫質：" + { high: "精細", medium: "均衡", low: "流暢" }[level] +
@@ -614,7 +712,7 @@ function updateZoneState(zone, announce) {
 const minimap = $("minimap").getContext("2d");
 const ZONE_DIR = { A: [-0.72, -0.69], B: [0, -1], C: [0.72, -0.69], D: [-0.72, 0.72], E: [0.28, 0.96] };
 function drawMinimap() {
-  const g = minimap, s = 264, c = s / 2, k = c / 205;
+  const g = minimap, s = 264, c = s / 2, k = c / 355; // 含五獵區（r≤348）
   const X = x => c + x * k, Y = z => c + z * k;
   g.clearRect(0, 0, s, s);
   // 深底圓盤
@@ -668,7 +766,7 @@ function drawMinimap() {
   g.textAlign = "center"; g.textBaseline = "middle";
   for (const z of ZONE_DEFS) {
     const [dx, dz] = ZONE_DIR[z.id];
-    const px = c + dx * 185 * k, py = c + dz * 185 * k;
+    const px = c + dx * 268 * k, py = c + dz * 268 * k;
     const color = bandOf(ecology.pop[z.id]).color;
     g.fillStyle = color; g.shadowColor = color; g.shadowBlur = 9;
     g.beginPath(); g.arc(px, py, 10, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
@@ -790,11 +888,13 @@ function frame(now) {
       player.speed = 0;
     }
     resolveCollisions(player.pos, prevPos);
-    if (!player.grounded) { // 跳躍物理：水平碰撞照常（不穿牆），落地歸零＋落地音
+    if (player.grounded) player.pos.y = groundHeightAt(player.pos.x, player.pos.z);
+    if (!player.grounded) { // 跳躍物理：水平碰撞照常（不穿牆），落地貼合微地形＋落地音
       player.pos.y += player.vy * dt;
       player.vy -= GRAVITY * dt;
-      if (player.pos.y <= 0) {
-        player.pos.y = 0; player.vy = 0; player.grounded = true;
+      const gh = groundHeightAt(player.pos.x, player.pos.z);
+      if (player.pos.y <= gh) {
+        player.pos.y = gh; player.vy = 0; player.grounded = true;
         const surf = surfaceAt(player.pos.x, player.pos.z);
         if (!sfxBank.play(surf === "grass" || surf === "mud-leaf" ? "landGrass" : "landStone",
             { gain: 0.55 })) sfx(180, 70, 0.1, 0.05);
@@ -810,19 +910,35 @@ function frame(now) {
     }
     if (audio.started && zone !== frame._zone) { frame._zone = zone; audio.play(zone); }
 
+    // 獵區判定橫幅＋進獵區延遲載入魔物 GLB＋配樂緊張層＋HP 回復
+    if (field) {
+      const zn = zone === "field" ? field.zoneAt(player.pos.x, player.pos.z) : null;
+      if (zn && zn.id !== frame._fieldZone) {
+        frame._fieldZone = zn.id;
+        const band = bandOf(ecology.pop[zn.id]);
+        showZoneBanner(zn.def.name,
+          `${zn.def.level}・族群指數 ${ecology.pop[zn.id].toFixed(1)}（${band.label}）` +
+          (zn.noHunting ? "・禁獵緩衝帶" : `・${zn.def.holder}`));
+        field.maybeLoadGlbs();
+      } else if (!zn) frame._fieldZone = null;
+      if (audio.started) audio.setTension(field.tension());
+    }
+    if (playerHp < PLAYER_MAX_HP)
+      setPlayerHp(playerHp + dt * (zone === "town" ? 280 : 16));
     const hit = panelOpen ? null : nearestInteract();
     const prompt = $("prompt");
     const ibtn = $("interact-btn");
     if (hit) {
       prompt.innerHTML = isTouch ? hit.label : `<b>E</b>　${hit.label}`;
       prompt.classList.add("show");
-      ibtn.textContent = hit.kind === "npc" ? "對話" : hit.kind === "teleport" ? "傳送" : hit.kind === "forge" ? "訂製" : "查看";
+      ibtn.textContent = hit.kind === "npc" ? "對話" : hit.kind === "teleport" ? "傳送" : hit.kind === "forge" ? "訂製" : hit.kind === "cub" ? "幼獸" : "查看";
       ibtn.hidden = false;
     } else { prompt.classList.remove("show"); ibtn.hidden = true; }
     drawMinimap();
   }
   updateNpcs(dt);
   town.update(dt);
+  if (field) field.update(dt, now);
   updateWeapons(now);
   // 玩家化身
   const avatarGroup = player.glb ? player.glb.group : player.avatar?.group;
@@ -854,7 +970,7 @@ const MAP_BUILDINGS = [ // [key, 寬, 深, 標籤dx, 標籤dy]
 ];
 function drawWorldMap() {
   const cv = $("world-map"), g = cv.getContext("2d");
-  const s = cv.width, c = s / 2, k = c / 228; // 世界 ±228m（護欄 171＋五區環帶，鎮心標籤可讀）
+  const s = cv.width, c = s / 2, k = c / 362; // 世界 ±362m（護欄 171＋五獵區場景 r185–340）
   const X = x => c + x * k, Y = z => c + z * k;
   g.clearRect(0, 0, s, s);
   // 紙面底＋經緯格線
@@ -867,7 +983,7 @@ function drawWorldMap() {
     g.beginPath(); g.moveTo(0, Y(m)); g.lineTo(s, Y(m)); g.stroke();
   }
   g.save();
-  g.beginPath(); g.arc(c, c, 222 * k, 0, Math.PI * 2); g.clip();
+  g.beginPath(); g.arc(c, c, 352 * k, 0, Math.PI * 2); g.clip();
   // 五區扇形環帶（護欄外，band 色）＋區名與指數
   for (const z of ZONE_DEFS) {
     const [dx, dz] = ZONE_DIR[z.id];
@@ -875,11 +991,11 @@ function drawWorldMap() {
     const band = bandOf(ecology.pop[z.id]);
     g.globalAlpha = 0.5; g.fillStyle = band.color;
     g.beginPath();
-    g.arc(c, c, 222 * k, ang - spread, ang + spread);
+    g.arc(c, c, 348 * k, ang - spread, ang + spread);
     g.arc(c, c, FENCE_R * k, ang + spread, ang - spread, true);
     g.closePath(); g.fill(); g.globalAlpha = 1;
     g.strokeStyle = "rgba(90,75,50,.35)"; g.lineWidth = 1.4; g.stroke();
-    const lx = c + dx * 197 * k, ly = c + dz * 197 * k;
+    const lx = c + dx * 270 * k, ly = c + dz * 270 * k;
     g.textAlign = "center"; g.textBaseline = "middle";
     g.fillStyle = "rgba(253,251,244,.88)";
     g.beginPath(); g.arc(lx, ly, 37, 0, Math.PI * 2); g.fill();
@@ -1036,7 +1152,7 @@ function drawWorldMap() {
   g.restore(); // 解除裁切
   // 外框＋指北
   g.strokeStyle = "rgba(90,75,50,.55)"; g.lineWidth = 2.6;
-  g.beginPath(); g.arc(c, c, 222 * k, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc(c, c, 352 * k, 0, Math.PI * 2); g.stroke();
   g.fillStyle = "#b45309"; g.font = "800 26px Georgia,serif";
   g.textAlign = "center"; g.textBaseline = "middle";
   g.fillText("N", 42, 34);
@@ -1074,7 +1190,8 @@ function renderMenu() {
     `<div class="char-sub">第 34 層・競獵之森與獸道哨站（Act IV 適正 Lv.46–50）</div></div></div>` +
     `<div class="side-label">狀態</div>` +
     `<div class="kv"><b>等級</b><span class="val">Lv.48</span></div>` +
-    `<div class="kv"><b>HP</b><span class="val">18450 / 18450</span></div><div class="menu-hp"><i></i></div>` +
+    `<div class="kv"><b>HP</b><span class="val">${Math.ceil(playerHp)} / ${PLAYER_MAX_HP}</span></div>` +
+    `<div class="menu-hp"><i style="width:${playerHp / PLAYER_MAX_HP * 100}%"></i></div>` +
     `<div class="kv"><b>所在區域</b><span class="val">${zoneState === "field" ? "獸道野外・圈外" : "哨站鎮安全區・圈內"}</span></div>` +
     `<div class="kv"><b>獵照</b>${hasLicense ? '<span class="pill on">已核發</span>' : '<span class="pill off">未領取</span>'}</div>` +
     `<div class="kv"><b>驅獸哨</b>${hasLicense ? '<span class="pill on">持有</span>' : '<span class="pill off">未持有</span>'}</div>` +
@@ -1086,9 +1203,19 @@ function renderMenu() {
     `<p>${hasLicense
       ? "已領獵照與驅獸哨。到告示板結算一次生態，或去聽聽米拉、塞西、圖克、凜的說法（C 區帳目異常）。"
       : "前往獵場告示板，找哈洛・芬恩領取獵照與驅獸哨，選定你的狩獵路線。"}</p></div>` +
-    `<div class="side-label">支線（後續開放）</div>` +
+    `<div class="side-label">支線</div>` +
+    (() => {
+      const cubState = flags.flag_f034_cub_reported ? ["已完成", "on",
+          "救下的幼獸已交由凜・錄收容，養好後野放回 C 區溪谷。凜記下了你的名字。"]
+        : flags.flag_f034_cub_saved ? ["進行中", "amber",
+          "已在 C 區溪谷救下幼獸（flag_f034_cub_saved）。把牠帶回哨站鎮，交給凜・錄。"]
+        : flags.flag_f034_cub_left ? ["已抉擇", "off",
+          "你把受傷幼獸留在了 C 區溪谷（flag_f034_cub_left），讓獸道自己決定。"]
+        : ["可探索", "on", "C 區溪谷溪邊有受傷幼獸的嗚咽。救或不救，處置抉擇會決定凜信不信你。"];
+      return `<div class="quest-row side"><div class="q-head"><b>《幼獸》</b>` +
+        `<span class="pill ${cubState[1]}">${cubState[0]}</span></div><p>${cubState[2]}</p></div>`;
+    })() +
     [["《秤上的手》", "秤重所的帳目與走私洗白——證據鏈的起點。"],
-     ["《幼獸》", "遷徙季的抉擇：救下幼獸，或讓獸道自己決定。"],
      ["《夜哨》", "聽聲辨位的夜間守哨，命令與判斷的拉扯。"],
      ["《情報的價格》", "競標情報能買，但競標所的信用買不到。"]]
       .map(([t, d]) => `<div class="quest-row side"><div class="q-head"><b>${t}</b>` +
@@ -1101,7 +1228,7 @@ function renderMenu() {
     `<div class="item-row${hasLicense ? "" : " locked"}"><div class="item-ico">哨</div><div>` +
     `<div class="q-head"><b>驅獸哨</b>${hasLicense ? '<span class="pill on">持有</span>' : '<span class="pill off">未持有</span>'}</div>` +
     `<p>吹哨引怪有冷卻，獸群會適應哨音的音高與節奏——省著用。每人一支、不可交易。</p></div></div>` +
-    `<div class="side-label">武器（點按裝備／Q 切換／F 或滑鼠左鍵攻擊）</div>` +
+    `<div class="side-label">武器（非使用時斜背後背，攻擊自動拔劍，約 3 秒無攻擊收回）</div>` +
     WEAPONS.map((w, i) =>
       `<div class="item-row"><div class="item-ico">劍</div><div>` +
       `<div class="q-head"><b>${w.name}</b>` +
@@ -1180,6 +1307,18 @@ const WEAPONS = [
   { id: "katana", name: "岩脊打刀", skill: "袈裟斬", color: 0xfbbf24, dmg: [980, 1420], cd: 0.58, reach: 3.5 }
 ];
 let weaponIdx = 0, attackCdUntil = 0, swingStart = -9;
+/* 武器背負狀態機（層主要求）：非使用狀態常駐斜背後背（劍柄朝右肩上、刀身貼背斜放），
+   攻擊自動拔到右手，揮完約 3 秒無攻擊平滑收回後背；切換武器先背後、攻擊才拔。
+   weaponBlend 0=後背、1=右手，拔劍 0.22s / 收劍 0.45s smoothstep 過渡，不瞬移。 */
+let weaponMode = "back"; // back|draw|hand|sheath
+let weaponBlend = 0, weaponTransFrom = 0, weaponTransStart = 0, weaponTransDur = 1;
+let lastAttackAt = -99999;
+function setWeaponMode(mode, now, dur) {
+  weaponMode = mode;
+  weaponTransFrom = weaponBlend;
+  weaponTransStart = now;
+  weaponTransDur = Math.max(1, dur);
+}
 const weaponGroup = new THREE.Group(); scene.add(weaponGroup);
 const weaponMeshes = WEAPONS.map(w => {
   const g = new THREE.Group();
@@ -1263,6 +1402,7 @@ function sfx(freqA, freqB, dur = 0.16, gain = 0.05) {
 function equipWeapon(idx, announce = true) {
   weaponIdx = ((idx % WEAPONS.length) + WEAPONS.length) % WEAPONS.length;
   weaponMeshes.forEach((m, i) => m.visible = i === weaponIdx);
+  weaponMode = "back"; weaponBlend = 0; // 切換後先斜背後背，攻擊才拔
   slashArc.material.color.set(WEAPONS[weaponIdx].color);
   if (announce) { toast(`裝備：${WEAPONS[weaponIdx].name}（劍技《${WEAPONS[weaponIdx].skill}》）`);
     if (!sfxBank.play("confirm", { gain: 0.5 })) sfx(660, 990, 0.12, 0.04); }
@@ -1276,15 +1416,28 @@ function attack() {
   if (now < attackCdUntil) return null;
   attackCdUntil = now + w.cd * 1000;
   swingStart = now;
+  lastAttackAt = now;
+  if (weaponBlend < 1) setWeaponMode("draw", now, 220); // 攻擊自動拔劍到右手
   if (!sfxBank.play(w.id === "rapier" ? "thrust" : "slash", { gain: 0.55 })) sfx(1400, 300, 0.14, 0.035);
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
-  let hit = null;
+  let hit = null, hitDist = 1e9;
   for (const d of dummies) {
     const dx = d.x - player.pos.x, dz = d.z - player.pos.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < w.reach && (dx * fx + dz * fz) / Math.max(0.001, dist) > 0.3) { hit = d; break; }
+    if (dist < w.reach && dist < hitDist &&
+        (dx * fx + dz * fz) / Math.max(0.001, dist) > 0.3) { hit = d; hitDist = dist; }
   }
+  const monster = field ? field.nearestMonster(player.pos.x, player.pos.z, w.reach, fx, fz) : null;
+  const monsterDist = monster
+    ? Math.hypot(monster.pos.x - player.pos.x, monster.pos.z - player.pos.z) : 1e9;
   let dmg = 0;
+  if (monster && monsterDist <= hitDist) {
+    dmg = Math.round(w.dmg[0] + Math.random() * (w.dmg[1] - w.dmg[0]));
+    const res = field.hitMonster(monster, dmg, player.pos.x, player.pos.z);
+    if (!sfxBank.play("hit", { gain: 0.6 })) sfx(220, 90, 0.12, 0.06);
+    return { weapon: w.id, hit: monster.spec.name, dmg, dummyHp: null,
+      monster: monster.kind, monsterZone: monster.zone, monsterHp: res.hp, killed: res.killed };
+  }
   if (hit) {
     dmg = Math.round(w.dmg[0] + Math.random() * (w.dmg[1] - w.dmg[0]));
     hit.hp -= dmg; hit.shake = 1;
@@ -1302,27 +1455,54 @@ function updateWeapons(now) {
   const w = WEAPONS[weaponIdx];
   const p = Math.min(1, (now - swingStart) / 320); // 第一層 attackProg 0.32s 揮砍節奏
   const swinging = now - swingStart < 340;
+  // 背負狀態機過渡（smoothstep 平滑，不瞬移跳變）
+  const smooth = t => t * t * (3 - 2 * t);
+  if (weaponMode === "draw") {
+    const t = Math.min(1, (now - weaponTransStart) / weaponTransDur);
+    weaponBlend = weaponTransFrom + (1 - weaponTransFrom) * smooth(t);
+    if (t >= 1) { weaponBlend = 1; weaponMode = "hand"; }
+  } else if (weaponMode === "hand" && now - lastAttackAt > 3000) {
+    setWeaponMode("sheath", now, 450); // 揮完約 3 秒無攻擊自動收回後背
+  } else if (weaponMode === "sheath") {
+    const t = Math.min(1, (now - weaponTransStart) / weaponTransDur);
+    weaponBlend = weaponTransFrom * (1 - smooth(t));
+    if (t >= 1) { weaponBlend = 0; weaponMode = "back"; }
+  }
+  const k = weaponBlend;
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
   const rx = -fz, rz = fx; // 右手側（面向北時為東）
-  // 握柄錨定右手（玩家 GLB 無骨骼，依身高標定手部近似點：側 0.30m、高 0.88m、微前 0.06m；
-  // 三把武器共用握柄原點）。行走隨步態晃動（與 walkPhase 同步）、待機呼吸微晃——不再浮在半空
   const moving = player.speed > 0.05;
   const wp = player.walkPhase;
   const swayLat = moving ? Math.sin(wp) * 0.045 : Math.sin(now / 1100) * 0.008;
   const swayFwd = moving ? Math.cos(wp) * 0.055 : 0;
   const bobY = moving ? Math.abs(Math.sin(wp)) * 0.055 : Math.sin(now / 900) * 0.012;
-  const lat = 0.30 + swayLat, fwd = 0.06 + swayFwd;
-  weaponGroup.position.set(player.pos.x + rx * lat + fx * fwd, 0.88 + player.pos.y + bobY,
+  // 右手姿勢：握柄錨定右手（側 0.30m、高 0.88m、微前 0.06m）＋步態晃動（照舊）
+  const handLat = 0.30 + swayLat, handFwd = 0.06 + swayFwd, handH = 0.88 + bobY;
+  // 後背姿勢：握柄在右肩上（側 +0.20m、高 1.48m、背後 -0.27m），隨身體步態微 bob
+  const backLat = 0.23 + (moving ? Math.sin(wp) * 0.012 : 0);
+  const backFwd = -0.33, backH = 1.48 + bobY * 0.7;
+  const lat = backLat + (handLat - backLat) * k;
+  const fwd = backFwd + (handFwd - backFwd) * k;
+  const hgt = backH + (handH - backH) * k;
+  weaponGroup.position.set(player.pos.x + rx * lat + fx * fwd, hgt + player.pos.y,
     player.pos.z + rz * lat + fz * fwd);
   weaponGroup.rotation.set(0, player.yaw, 0, "YXZ");
   const m = weaponMeshes[weaponIdx];
-  if (swinging) { // 繞握柄（group 原點）旋轉揮砍，行走中亦可（不鎖移動）
+  let handRot;
+  if (swinging) { // 繞握柄旋轉揮砍，行走/跳躍中亦可（不鎖移動）
     const e = 1 - Math.pow(1 - p, 2);
-    m.rotation.set(-2.1 + e * 2.9, 0, 0.9 - e * 1.7);
+    handRot = [-2.1 + e * 2.9, 0, 0.9 - e * 1.7];
   } else {
-    m.rotation.set(0.5 + (moving ? Math.cos(wp) * 0.16 : Math.sin(now / 1100) * 0.03), 0,
-      0.35 + (moving ? Math.sin(wp) * 0.10 : 0)); // 垂手持劍＋步態擺動
+    handRot = [0.5 + (moving ? Math.cos(wp) * 0.16 : Math.sin(now / 1100) * 0.03), 0,
+      0.35 + (moving ? Math.sin(wp) * 0.10 : 0)]; // 垂手持劍＋步態擺動
   }
+  // 後背斜背：刀身貼背由右肩斜向左髖（group yaw 使 local x 與世界右向相反，
+  // rotation.z≈-2.52 使 +y 刀身在世界座標指向左下；截圖實測校正）
+  const backRot = [-0.14 + (moving ? Math.cos(wp) * 0.03 : 0), -0.18, -2.52];
+  m.rotation.set(
+    backRot[0] + (handRot[0] - backRot[0]) * k,
+    backRot[1] + (handRot[1] - backRot[1]) * k,
+    backRot[2] + (handRot[2] - backRot[2]) * k);
   slashArc.position.set(player.pos.x + fx * 0.6, 1.25 + player.pos.y, player.pos.z + fz * 0.6);
   slashArc.rotation.set(-1.05, player.yaw, swinging ? (1 - p) * 1.7 - 0.85 : 0);
   slashArc.material.opacity = swinging ? Math.sin(p * Math.PI) * 0.75 : 0;
@@ -1344,18 +1524,18 @@ for (const [id, fn] of [["attack-btn", () => attack()], ["weapon-btn", () => equ
   $(id).addEventListener("pointerdown", e => { e.preventDefault(); fn(); });
 }
 
-/* 傳送系統：落點表（第一層 teleportTo 做法）；獵區/巢穴場景第二期，
-   先傳送到城外對應方位落點並誠實標示 */
+/* 傳送系統：落點表（第一層 teleportTo 做法）；第二期獵區落點移入各區場景內，
+   獸王巢穴保留第三期標示 */
 const TELEPORT_SPOTS = [
   { id: "plaza", name: "哨站鎮・轉移門廣場", sub: "安全區中心", x: 0, z: 14, yaw: Math.PI },
   { id: "gateN", name: "北門（B 區・獸道草原）", sub: "城牆內側", x: 0, z: -160, yaw: Math.PI },
   { id: "gateNW", name: "西北門（A 區・疏林）", sub: "城牆內側", x: -113, z: -113, yaw: Math.PI * 0.75 },
   { id: "gateSW", name: "西南門（D 區・岩脊）", sub: "城牆內側", x: -113, z: 113, yaw: Math.PI * 0.25 },
-  { id: "zoneA", name: "A 區・疏林入口", sub: "城外落點（獵區場景第二期）", x: -134, z: -134, yaw: Math.PI * 0.75 },
-  { id: "zoneB", name: "B 區・獸道草原入口", sub: "城外落點（獵區場景第二期）", x: 0, z: -190, yaw: Math.PI },
-  { id: "zoneC", name: "C 區・溪谷入口", sub: "城外落點（獵區場景第二期）", x: 134, z: -134, yaw: Math.PI * 1.25 },
-  { id: "zoneD", name: "D 區・岩脊入口", sub: "城外落點（獵區場景第二期）", x: -134, z: 134, yaw: Math.PI * 0.25 },
-  { id: "zoneE", name: "E 區・古森邊緣（禁獵）", sub: "城外落點（獵區場景第二期）", x: 53, z: 182, yaw: Math.PI * 1.85 },
+  { id: "zoneA", name: "A 區・疏林（松林）", sub: "獵區內落點・Lv.46–47・獸道守望會", zone: "A", x: -165, z: -158, yaw: -2.332 },
+  { id: "zoneB", name: "B 區・獸道草原", sub: "獵區內落點・Lv.46–48・獸道攻略團", zone: "B", x: 0, z: -228, yaw: Math.PI },
+  { id: "zoneC", name: "C 區・溪谷", sub: "獵區內落點・Lv.47–49・銀背水鹿棲地", zone: "C", x: 165, z: -158, yaw: 2.332 },
+  { id: "zoneD", name: "D 區・岩脊", sub: "獵區內落點・Lv.48–50・秘銀礦脈", zone: "D", x: -161, z: 161, yaw: -0.785 },
+  { id: "zoneE", name: "E 區・古森邊緣（禁獵）", sub: "獵區內落點・Lv.49–50・禁獵緩衝帶", zone: "E", x: 64, z: 219, yaw: 0.284 },
   { id: "lair", name: "獸王巢穴前", sub: "城外落點（巢穴場景第三期）", x: 0, z: 190, yaw: 0 }
 ];
 function openTeleport() {
@@ -1385,10 +1565,12 @@ function teleportToSpot(id) {
     sfx(523, 1568, 0.5, 0.05);
     setTimeout(() => sfx(784, 2093, 0.45, 0.04), 140);
   }
-  player.pos.set(spot.x, 0, spot.z); player.vy = 0; player.grounded = true;
+  player.pos.set(spot.x, groundHeightAt(spot.x, spot.z), spot.z); player.vy = 0; player.grounded = true;
   player.yaw = spot.yaw;
   camYaw = spot.yaw + Math.PI;
-  showZoneBanner(spot.name, "TELEPORT ／ 第 34 層");
+  if (spot.zone && field) field.maybeLoadGlbs(); // 進獵區延遲載入魔物 GLB
+  if (!spot.zone) showZoneBanner(spot.name, "TELEPORT ／ 第 34 層");
+  // 獵區落點由主迴圈獵區判定顯示區名/指數橫幅
   return { id: spot.id, x: spot.x, z: spot.z };
 }
 
@@ -1529,25 +1711,98 @@ async function openForge() {
   sfxBank.play("swipe", { gain: 0.45 });
 }
 
-/* 地面材質判定（腳步聲）：石板（廣場/街道/城門路）/木板（市場・工坊棧道）/
-   土路落葉（巷弄・獸道）/草地（城外草原）——幾何判定對應地板分區 */
+/* ---------- 第二期獵區初始化（field.js） ----------
+   擊殺→獵壓累積進 ecology.kills（告示板結算反映）＋掉落素材進背包；
+   E 禁獵區擊殺警告、無掉落、聲望懲罰提示；魔物反擊扣玩家 HP（安全區不追入）。 */
+function onMonsterKilled(m) {
+  if (m.zone === "E") {
+    flags.flag_f034_e_nohunt_violations = (flags.flag_f034_e_nohunt_violations || 0) + 1;
+    toast(`⚠ E 區禁獵：擊殺${m.spec.name}無經驗、無掉落——獵照印記已記錄，聲望受損（違規 ${flags.flag_f034_e_nohunt_violations} 次）`, 5600);
+    if (!sfxBank.play("denied", { gain: 0.55 })) sfx(220, 110, 0.25, 0.05);
+    return;
+  }
+  ecology.kills[m.zone] += m.spec.weight;
+  let dropId = "leather", dropN = 1;
+  const roll = Math.random();
+  if (m.zone === "D" && roll < 0.2) dropId = "highland-mithril";
+  else if (m.zone === "D" && roll < 0.62) dropId = "earth-dragon-scale";
+  else if (m.kind === "wolf" && roll < 0.32) dropId = "earth-dragon-scale";
+  else if (m.kind === "flytrap" && roll < 0.38) dropId = "ancient-amber-resin";
+  else if (m.kind === "boar" && roll < 0.3) dropN = 2;
+  inventory[dropId] = invCount(dropId) + dropN;
+  toast(`擊破${m.spec.name}：${MATERIALS[dropId].name} ×${dropN} 入背包・${m.zone} 區獵壓 +${m.spec.weight}（告示板結算反映）`, 4600);
+  if (!sfxBank.play("pickup", { gain: 0.5 })) sfx(880, 1320, 0.14, 0.04);
+  syncEcologyUI();
+}
+function onPlayerHit(dmg, m) {
+  if (!started || document.querySelector(".panel.open, .overlay-panel.open")) return;
+  setPlayerHp(playerHp - dmg);
+  damageFloater(player.pos.x, 2.5, player.pos.z, "-" + dmg, "#ff8a7a");
+  if (!sfxBank.play("hit", { gain: 0.5 })) sfx(160, 70, 0.16, 0.06);
+  if (playerHp <= 0) {
+    toast("HP 歸零——轉移門緊急回收回哨站鎮廣場（demo 不設死亡懲罰）", 5600);
+    player.pos.set(0, 0, 14); player.vy = 0; player.grounded = true;
+    setPlayerHp(PLAYER_MAX_HP / 2);
+    if (field) for (const mon of field.monsters) mon.aggro = false;
+    showZoneBanner("哨站鎮・安全區", "INNER AREA ／ 緊急回收");
+  }
+}
+field = buildField(THREE, scene, {
+  ecology, player, flags,
+  colliders: town.colliders, gates: CITY_GATES, fenceR: FENCE_R,
+  shelterPos: { x: LANDMARKS.record.x + 7, z: LANDMARKS.record.z + 5 },
+  toast, notice,
+  floater: damageFloater,
+  onKill: onMonsterKilled,
+  onPlayerHit,
+  loadSharedModel,
+  getQualityMode: () => qualityMode,
+  getQualityLevel: () => qualityLevel
+});
+field.setQuality(qualityLevel);
+
+/* 地面材質判定（腳步聲）：與地板分區同步——石板（廣場/環街/放射路/城門路至
+   城外銜接段 r200）/木板（市場・工坊・秤重所棧道）/土路落葉（巷弄・獸道・
+   A 松針落葉土・C 溪谷濕泥・E 古森苔蘚落葉）/草地（B 草原）/碎石（D 岩脊）。
+   音檔只引用 sfx.js 既有 SoundForge 四材質（stone/wood/grass/mud-leaf）。 */
 function surfaceAt(x, z) {
   const r = Math.hypot(x, z);
   for (const k of ["market", "workshop", "scale"]) {
     const lm = LANDMARKS[k];
     if (Math.hypot(x - lm.x, z - lm.z) < 13) return "wood";
   }
-  if (r > FENCE_R + 4) { // 城外：獸道軸線附近土路，其餘草地
-    const ang = Math.atan2(z, x); // 與 CITY_GATES.ang 同慣例
-    for (const ga of CITY_GATES.map(g => g.ang)) {
-      let d = Math.abs(ang - ga); if (d > Math.PI) d = Math.PI * 2 - d;
-      if (d * r < 7) return "mud-leaf";
+  const gateLat = Math.min(...CITY_GATES.map(g =>
+    Math.abs(-x * Math.sin(g.ang) + z * Math.cos(g.ang))));
+  const onGateRoad = CITY_GATES.some(g =>
+    Math.abs(-x * Math.sin(g.ang) + z * Math.cos(g.ang)) < 4.8 &&
+    x * Math.cos(g.ang) + z * Math.sin(g.ang) > 19);
+  if (onGateRoad && r < 200) return "stone"; // 城門大道＋門外石板銜接段
+  if (r > FENCE_R + 4) { // 城外獵區：獸道踏實面土路，其餘依區地面材質
+    if (gateLat < 5.6) return "mud-leaf"; // 三門主獸道（泥土車轍）
+    const zn = field ? field.zoneAt(x, z) : null;
+    if (zn && (zn.id === "C" || zn.id === "E")) {
+      const a = Math.atan2(z, x);
+      let d = Math.abs(a - zn.ang); if (d > Math.PI) d = Math.PI * 2 - d;
+      if (d * r < 3.6 && r < 302) return "mud-leaf"; // C/E 支道
     }
-    return "grass";
+    if (zn && zn.id === "D") return "stone";    // 岩脊碎石
+    if (zn && zn.id === "A") return "mud-leaf"; // 疏林松針落葉土
+    if (zn && zn.id === "C") return "mud-leaf"; // 溪谷濕泥礁石灘
+    if (zn && zn.id === "E") return "mud-leaf"; // 古森苔蘚落葉
+    return "grass"; // B 草原花草斑
   }
-  if (r < 34) return "stone"; // 廣場石板
-  const ringDist = [42, 72, 102, 132, 156].some(rr => Math.abs(r - rr) < 4.5);
-  return ringDist ? "stone" : "mud-leaf"; // 環形街道石板／巷弄土路
+  if (r < 23) return "stone"; // 廣場石板圓盤
+  if ([57, 87, 117, 144].some(rr => Math.abs(r - rr) < 3.9)) return "stone"; // 環形街道
+  const segDist = (ax, az, bx, bz) => {
+    const vx = bx - ax, vz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+    return Math.hypot(x - (ax + vx * t), z - (az + vz * t));
+  };
+  for (const k of ["auction", "inn", "office", "market", "record", "board"]) {
+    const lm = LANDMARKS[k];
+    if (segDist(0, 0, lm.x, lm.z) < 3.4) return "stone"; // 放射主路石板
+  }
+  return "mud-leaf"; // 巷弄土路/街區夯土
 }
 
 /* Shared Sky v0.3：JST 同步天空＋上層天幕投影＋夜間補光下限（保證可玩）
@@ -1708,11 +1963,16 @@ window.__f034 = {
   get weapon() { return WEAPONS[weaponIdx].id; },
   get weaponPos() { return { x: weaponGroup.position.x, y: weaponGroup.position.y, z: weaponGroup.position.z }; },
   get cam() { return { yaw: camYaw, pitch: camPitch, dist: camDist, camPointerId }; },
-  teleport(x, z, yaw) { player.pos.set(x, 0, z); player.vy = 0; player.grounded = true; if (yaw !== undefined) { player.yaw = yaw; camYaw = yaw + Math.PI; } },
+  teleport(x, z, yaw) { player.pos.set(x, groundHeightAt(x, z), z); player.vy = 0; player.grounded = true; if (yaw !== undefined) { player.yaw = yaw; camYaw = yaw + Math.PI; } },
   setCamera(yaw, pitch, dist) { camYaw = yaw; camPitch = pitch; camDist = dist; },
   sfxBank, openForge, craftArmor, buyMaterial, enhanceArmor, repairArmor,
   get sky() { return skyState; }, get forgeState() { return forgeState; },
   get skyNight() { return sharedSky?.lighting?.night ?? null; },
   setSkyHour(h) { if (skyClock) { skyClock.setHours(h); skyClock.setSpeed(0); updateSharedSky(0.016, true); } },
-  inventory, forgeGear, surfaceAt
+  inventory, forgeGear, surfaceAt,
+  get field() { return field; },
+  get playerHp() { return playerHp; },
+  setPlayerHp,
+  get weaponState() { return { mode: weaponMode, blend: +weaponBlend.toFixed(3) }; },
+  openCubDialog, groundHeightAt
 };
