@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS, levelConfig, widthAt, approach, pickMeshes } from '../outline-core.js';
+import { DEFAULTS, levelConfig, widthAt, approach, pickMeshes, clipStep } from '../outline-core.js';
 
 test('width is full up close, fades to minScale, hides past cull', () => {
   assert.equal(widthAt(2, 3), 3);
@@ -33,4 +33,12 @@ test('pickMeshes keeps the largest meshes in a stable order', () => {
   assert.deepEqual(pickMeshes(list, 2).map(x => x.n), ['body', 'cloth']);
   assert.deepEqual(pickMeshes(list, 4).map(x => x.n), ['body', 'cloth', 'hair', 'eye']);
   assert.deepEqual(pickMeshes(list, 0), []);
+});
+
+test('clipStep: N css pixels map to 2N/size in clip space, independent of devicePixelRatio', () => {
+  assert.deepEqual(clipStep(4, 800, 400), [0.01, 0.02]);
+  // Clip space spans 2 units across the view, so a step of clipStep covers exactly px pixels.
+  const [sx] = clipStep(3, 1280, 720);
+  assert.equal(sx * 1280 / 2, 3);
+  assert.deepEqual(clipStep(4, 0, 400), [0, 0]);
 });
