@@ -57,7 +57,7 @@ test('P and the camera buttons open it; Esc closes it; the menu keeps Esc', () =
   assert.match(read('hud.js'),/setPhoto\(desk, phone\)/);
   assert.match(main,/className:'gp-phone'/);
   assert.match(page,/\.gp-phone\{position:fixed/);
-  assert.match(page,/html\.gp-busy body>\*:not\(canvas\):not\(\.gp-preview\)\{visibility:hidden/);
+  assert.match(page,/html\.gp-busy body>\*:not\(canvas\):not\(\.gp-preview\):not\(\.gp-flash\)\{visibility:hidden/);
 });
 
 test('no photo in a fight, near a foe, in the guardian chamber, or in the poster mode', () => {

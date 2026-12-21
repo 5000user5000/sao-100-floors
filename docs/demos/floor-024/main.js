@@ -550,6 +550,11 @@ const nearLayer = createNearLayer({scene,camera});
     notify:text => progress.say(text),
     landmarks:() => winter.open ? [{name:'聖誕樹',at:[xmasFir.center[0],-xmasFir.center[1]]}] : [],
     lights:() => [sun],
+    // The still-picture look of ?photo=xmas while the party stands: its bloom and colour, and softer shadow edges.
+    look(on) {
+      pipeline?.setLook?.(on ? 'photo' : null);
+      sun.shadow.radius = on ? 4 : 1;
+    },
     canShoot() {
       if (paused() && !groupPhoto?.busy) return '請先關閉目前的視窗';
       if (fight.engaged || fight.trouble) return '戰鬥中無法合照';
