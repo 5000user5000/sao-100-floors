@@ -26,6 +26,9 @@ export function setupPhoto({renderer, scene, sun, clock, camera}) {
   }
   const fill = new T.PointLight(0xffa04a,14,16,1.4); fill.position.set(-3,2.2,2.5); lights.add(fill);
   scene.add(lights);
+  const key = new T.SpotLight(0xffc58a,9,8,.5,.6,1.5), rim = new T.SpotLight(0xa8c8ff,7,8,.6,.5,1.5);
+  key.visible = rim.visible = false;
+  scene.add(key,key.target,rim,rim.target);
   let shot = null;
   const api = {
     lights,
@@ -33,6 +36,25 @@ export function setupPhoto({renderer, scene, sun, clock, camera}) {
     // Camera: position and look target in world space (null hands it back to the follow camera).
     frame(pos, look, fov) { shot = pos ? {pos:new T.Vector3(...pos),look:new T.Vector3(...look),fov} : null; },
     hours(h) { clock.setHours(h); },
+    // Hides whatever stands between the camera and the hero (townsfolk, the notice board), never the hero or the fir lights.
+    clearView(from, to, keep) {
+      const a = new T.Vector3(...from), b = new T.Vector3(...to), box = new T.Box3(), pt = new T.Vector3(), hidden = [];
+      const skip = o => { for (let p = o; p; p = p.parent) if (p === keep || p === lights) return true; return false; };
+      scene.traverse(o => {
+        if (!o.visible || !(o.isMesh || o.isSkinnedMesh) || skip(o) || o.isInstancedMesh) return;
+        box.setFromObject(o);
+        if (box.isEmpty() || box.getSize(pt).length() > 12) return;
+        box.expandByScalar(.25);
+        for (let i = 1; i < 20; i++) if (box.containsPoint(pt.lerpVectors(a,b,i/20))) { o.visible = false; hidden.push(o.name || o.type); break; }
+      });
+      return hidden;
+    },
+    // A warm key light on the face from the camera side, and a cool rim from behind.
+    faceLight(at, from) {
+      const t = new T.Vector3(...at), c = new T.Vector3(...from);
+      key.position.copy(t).lerp(c,.45).add(new T.Vector3(0,.5,0)); key.target.position.copy(t); key.visible = true;
+      rim.position.copy(t).lerp(c,-.6).add(new T.Vector3(0,1.2,0)); rim.target.position.copy(t); rim.visible = true;
+    },
   };
   window.__photo = api;
   return {
