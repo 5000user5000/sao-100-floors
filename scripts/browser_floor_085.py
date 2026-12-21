@@ -49,6 +49,7 @@ SHOTS = [
     ("10-passage-bridges", "f.place(100, 1035, 0)", 0.0, 0.3, 12, False),
     ("11-passage-crab", FOE.format("crab", 1), 0.3, 0.35, 9, False),
     ("12-grotto-gate", "f.place(13, 1249, -0.59)", -0.25, 0.25, 11, False),
+    ("12b-grotto-inside", "f.travel('grotto')", 0.0, 0.3, 12, False),
     ("13-sluice", "f.travel('sluice')", 0.0, 0.6, 26, False),
     ("14-hall-boss", "f.place(-160 + 22 * 0.486, 1440 - 22 * 0.874, -0.507)", 0.35, 0.18, 12, False),
 ]
