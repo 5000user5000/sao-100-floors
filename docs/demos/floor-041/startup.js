@@ -1,8 +1,7 @@
 // All milestones are relative to navigation. Stage durations include browser
 // waits only where explicitly labelled. Resource transfers can overlap CPU.
-import {debug, englishUI, directLink, startup, buildLayout, bake} from './options.js'
-export const capture = buildLayout ? {} : null
-const classic = startup === 'classic' || !!capture || bake
+import {debug, englishUI, directLink, startup} from './options.js'
+const classic = startup === 'classic'
 export const progressive = !classic && startup !== 'prebuilt' && !directLink
 const report = window.f041Loading = {progressive, prebuilt:false, stages:[]}
 let last = 0

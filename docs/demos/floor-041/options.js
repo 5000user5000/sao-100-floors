@@ -5,9 +5,7 @@ export const requestedView = query.get('view')
 export const requestedCat = query.get('cat')
 export const destination = query.get('stop')
 export const directLink = [requestedView, requestedCat, destination].some(value => value !== null)
-export const startup = query.get('startup')
-export const buildLayout = query.has('buildLayout')
-export const bake = query.get('bake') === '1'
+export const startup = debug ? query.get('startup') : null
 
 export function linkOptions(includeDestination = false) {
   const options = new URLSearchParams()

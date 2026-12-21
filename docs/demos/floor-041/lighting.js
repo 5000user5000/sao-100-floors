@@ -1,6 +1,92 @@
+import * as T from './three.module.min.js'
+
+// Keep the quay bake's azimuth. Share the elevation across the sky and moving shadows.
+export const daylight = { offset: new T.Vector3(-29, 24, 28), sun: 0xffe3c3, direct: 3.85, sky: 0xb6cbe1, ground: 0xe1b995, fill: 0.84, fog: 0x899bad }
+const duskOffset = new T.Vector3(-43, 12, 21)
+export function fogDensity(map, dusk) {
+  if (!dusk) return map ? 0.00082 : 0.0052
+  return map ? 0.00062 : 0.0037
+}
+export const reliefScale = 3.2
+
+export function setupLighting(scene, cam, r, twilight, sky, water) {
+  scene.fog = new T.FogExp2(daylight.fog, fogDensity(false, false))
+  const hemi = new T.HemisphereLight(daylight.sky, daylight.ground, daylight.fill),
+    sun = new T.DirectionalLight(daylight.sun, daylight.direct)
+  scene.add(hemi, sun)
+  r.shadowMap.enabled = true
+  r.shadowMap.type = T.PCFSoftShadowMap
+  r.shadowMap.autoUpdate = false
+  r.shadowMap.needsUpdate = true
+  sun.castShadow = true
+  // The shadow frustum reaches west over Sunset Lane and the Net Wharf and east over the springs.
+  sun.shadow.mapSize.set(3072, 3072)
+  sun.target.position.set(-15, 0, 0)
+  sun.position.copy(sun.target.position).add(daylight.offset)
+  scene.add(sun.target)
+  Object.assign(sun.shadow.camera, { left: -60, right: 66, top: 31, bottom: -31, near: 0.5, far: 140 })
+  sun.shadow.normalBias = 0.029
+  sun.shadow.bias = -0.00023
+  const skyDay = sky.material,
+    seaDay = water.material
+  skyDay.uniforms.daySun = { value: daylight.offset }
+  skyDay.fragmentShader = 'uniform vec3 daySun;\n' + skyDay.fragmentShader
+  for (let mat of [skyDay, seaDay]) {
+    mat.uniforms.dusk = twilight
+    mat.fragmentShader = 'uniform float dusk;\n' + mat.fragmentShader
+  }
+  skyDay.fragmentShader = skyDay.fragmentShader.replace(
+    'gl_FragColor=vec4(color,1.);',
+    `
+  vec3 night=mix(vec3(1.,.53,.34),vec3(.425,.327,.59),smoothstep(-.045,.214,h));
+  night=mix(night,vec3(.043,.082,.26),smoothstep(.12,.49,h));
+  night+=cover*vec3(.25,.128,.12)*(.76+detail.r)+smoothstep(.1,.3,c)*mix(vec3(.4,.24,.21),vec3(.07,.053,.139),smoothstep(.08,.35,h));
+  vec2 cell=floor(d.xz/(.11+h)*215.);float star=fract(sin(dot(cell,vec2(11.15,54.17)))*47315.);
+  night+=step(.9977,star)*smoothstep(.14,.65,h)*.6;
+  gl_FragColor=vec4(pow(max(vec3(0.),mix(color,night,dusk)),vec3(2.2)),1.);`,
+  )
+  seaDay.fragmentShader = seaDay.fragmentShader.replace(
+    'gl_FragColor=vec4(col,1.);',
+    `
+  vec3 night=mix(ocean*vec3(.15,.25,.42),mir*vec3(.76,.67,.86),.52);
+  night+=vec3(1.,.54,.22)*smoothstep(.65,1.23,ripple+q.y)*exp(-abs(a.x-13.-(a.y-10.)*1.72+q.x*6.)*.55)*.85;
+  gl_FragColor=vec4(pow(max(vec3(0.),mix(col,night,dusk)),vec3(2.2)),1.);`,
+  )
+  function setDusk(on, air) {
+    twilight.value = on ? 1 : 0
+    hemi.color.set(on ? 0x9cb6ff : daylight.sky)
+    hemi.groundColor.set(on ? 0xe3a293 : daylight.ground)
+    hemi.intensity = on ? 0.88 : daylight.fill
+    sun.position.copy(sun.target.position).add(on ? duskOffset : daylight.offset)
+    sun.color.set(on ? 0xff8664 : daylight.sun)
+    sun.intensity = on ? 0.99 : daylight.direct
+    scene.fog.color.set(on ? 0x855d89 : daylight.fog)
+    scene.fog.density = fogDensity(air, on)
+    r.shadowMap.needsUpdate = true
+  }
+  // The central quay uses a fixed shadow camera. Carry the same sun vector
+  // into outlying streets and refresh only after moving a block, not per frame.
+  const focus = new T.Vector3()
+  function districtShadows(air, flying, extension) {
+    focus.set(-15,0,0)
+    if (!air && (Math.abs(cam.position.x)>48 || cam.position.z < -33 || cam.position.z>30)) {
+      cam.getWorldDirection(focus)
+      const reach = flying ? Math.min(42,Math.max(12,cam.position.y*.64)) : 12
+      focus.multiplyScalar(reach).add(cam.position)
+      focus.y = Math.max(0,Math.min(53,extension.height(focus.x,focus.z)))+2
+    }
+    if (sun.target.position.distanceToSquared(focus) < 16*16 && !r.shadowMap.needsUpdate) return
+    sun.position.copy(focus).add(twilight.value ? duskOffset : daylight.offset)
+    sun.target.position.copy(focus)
+    sun.target.updateMatrixWorld()
+    r.shadowMap.needsUpdate = true
+  }
+  return {setDusk, districtShadows}
+}
+
 // One geometry pass, a quarter-size light buffer and a depth-aware composite.
 // Work in linear light. Only the final canvas pass applies display encoding.
-export function coastLight(T, renderer, cam, twilight) {
+export function coastLight(renderer, cam, twilight) {
   const hdr = renderer.extensions.has('EXT_color_buffer_float')
   const type = hdr ? T.HalfFloatType : T.UnsignedByteType
   const gl = renderer.getContext()

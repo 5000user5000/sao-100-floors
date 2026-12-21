@@ -1,7 +1,8 @@
 """Build Floor 041 terrain and building plans or benchmark both startup paths.
 
 Requires Python Playwright and its bundled headless Chromium shell.
-Run python scripts/build_floor_041.py, then repeat with --compare.
+Run python scripts/build_floor_041.py to refresh the layout.
+Use --quay to bake the high-resolution quay probes or --compare to benchmark.
 """
 import argparse
 import base64
@@ -23,11 +24,40 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
-def build(page, url):
-    page.goto(url + "&buildLayout")
-    page.wait_for_function("!!window.f041Layout", timeout=90000)
+def offline_scene(page, url):
+    # Only the build process supplies this entry point. No WebGL or animation loop.
+    page.route("**/offline.html", lambda route: route.fulfill(
+        content_type="text/html", body="<!doctype html><body></body>"))
+    page.goto(url.split("?")[0] + "offline.html")
+    page.evaluate("""async () => {
+      const T = await import('./three.module.min.js')
+      const {createTown} = await import('./town-scene.js')
+      const {daylight} = await import('./lighting.js')
+      const scene = new T.Scene()
+      const town = createTown(scene, new T.PerspectiveCamera())
+      const capture = {}
+      const extension = await town.populate({capture})
+      window.build = {T, scene, town, daylight, capture, extension}
+    }""")
+
+
+def bake_quay(page):
+    source = Path(__file__).with_name("bake_floor_041_quay.js")
+    page.route("**/bake-quay.js", lambda route: route.fulfill(
+        content_type="text/javascript", path=source))
+    image = page.evaluate("""async () => {
+      const {T, town, daylight} = window.build
+      const {bakeQuay} = await import('./bake-quay.js')
+      const sun = new T.DirectionalLight(daylight.sun, daylight.direct)
+      sun.position.copy(daylight.offset)
+      return bakeQuay(T,town.cube,town.batches.get(town.cube),sun).toDataURL().split(',')[1]
+    }""")
+    (ROOT / FLOOR / "assets/quay-gi.png").write_bytes(base64.b64decode(image))
+
+
+def build_layout(page):
     encoded, plan = page.evaluate("""() => {
-      const {heights,blocks,...plan} = f041Layout
+      const {heights,blocks,...plan} = window.build.capture
       plan.blocks = blocks.map(b=>b.position.count)
       const floats = new Float32Array(heights.length+plan.blocks.reduce((s,n)=>s+11*n,0))
       floats.set(heights)
@@ -76,7 +106,9 @@ def compare(browser, url):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--compare", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--compare", action="store_true")
+    mode.add_argument("--quay", action="store_true")
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT))) as server, sync_playwright() as driver:
         Thread(target=server.serve_forever, daemon=True).start()
@@ -87,6 +119,10 @@ if __name__ == "__main__":
         else:
             page = browser.new_page()
             page.on("pageerror", lambda error: print(error, flush=True))
-            build(page, link)
+            offline_scene(page, link)
+            if args.quay:
+                bake_quay(page)
+            else:
+                build_layout(page)
         browser.close()
         server.shutdown()
