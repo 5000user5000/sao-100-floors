@@ -129,6 +129,17 @@ diffuseColor.rgb *= mix(1.0, mix(0.52, 1.25, smoothstep(0.1, 0.5, ck)), bkt);
   // R14 maze：疊一層細斑（目標卡樹影較碎），加深暗部
   float ck4 = ck3 + 0.55 * sin(q.x * 1.3 + q.y * 0.9) * sin(q.y * 1.1 - q.x * 0.7);
   diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.62, 0.66, 0.76), vec3(1.12, 1.06, 0.94), smoothstep(-0.05, 0.3, ck4)), mzz); }
+// R29 分區打光：迷樹大塊冷樹影＋路面暖光斑；機關房／石窟牆面冷暗、地面中央亮
+{ float mz = 1.0 - smoothstep(70.0, 120.0, distance(q, vec2(-240.0, -740.0)));
+  float bigS = sin(q.x * 0.09 + sin(q.y * 0.05) * 2.0) * sin(q.y * 0.08 + sin(q.x * 0.06) * 1.7);
+  float sh = smoothstep(-0.1, 0.35, bigS);
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.6, 0.68, 0.82), vec3(1.0), sh), mz);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(1.12, 1.02, 0.84), mz * sp.x * sh);
+  float cave = max(1.0 - smoothstep(45.0, 65.0, distance(q, vec2(-110.0, -1350.0))), 1.0 - smoothstep(30.0, 50.0, distance(q, vec2(0.0, -1270.0))));
+  float wall = 1.0 - smoothstep(0.6, 0.85, normalize(vWN).y);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.5, 0.7), wall * cave);
+  float ctr = 1.0 - smoothstep(6.0, 26.0, distance(q, vec2(-108.0, -1348.0)));
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.72, 0.76, 0.86), vec3(1.15, 1.08, 0.96), ctr), (1.0 - wall) * cave); }
 // target street R7: eaves side darker/cooler, road centre slightly warm
 { vec2 pp = vec2(q.x, -q.y); vec2 dd = vec2(-200.0, 220.0) / 297.0; float t = dot(pp, dd); float o = abs(pp.x * dd.y - pp.y * dd.x);
   float zt = smoothstep(14.0, 24.0, t) * (1.0 - smoothstep(110.0, 125.0, t));

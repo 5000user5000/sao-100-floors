@@ -361,6 +361,17 @@ const start = params.get('node');
 if (params.has('all')) NODES.forEach((n) => hud.discovered.add(n.id));
 if (start) { const n = NODES.find((m) => m.id === start || String(m.n) === start); if (n) { hud.discovered.add(n.id); travel(n); } }
 
+// R29 分區調色表：tint 乘色、sat 彩度、con 對比、vig 暗角、hemi／sun 光強倍率；r 為影響半徑
+const GRADES = [
+  { id: 'lake', night: true, r: 160, tint: [0.86, 0.98, 1.12], sat: 0.86, con: 1.0, vig: 0.6, hemi: 1.0, sun: 1.5 },
+  { id: 'sluice', r: 60, tint: [0.9, 0.96, 1.1], sat: 0.85, con: 1.05, vig: 0.5, hemi: 1.0, sun: 0.9 },
+  { id: 'grotto', r: 60, tint: [0.93, 0.98, 1.05], sat: 0.86, con: 1.05, vig: 0.7, hemi: 0.9, sun: 0.95 },
+  { id: 'maze', r: 120, tint: [0.95, 1.0, 1.0], sat: 0.85, con: 1.08, vig: 0.75, hemi: 0.8, sun: 1.05 },
+  { id: 'bounty', r: 140, tint: [0.98, 1.0, 0.97], sat: 0.87, con: 1.06, vig: 0.7, hemi: 0.88, sun: 1.0 },
+  { id: 'passage', r: 120, tint: [0.97, 1.0, 1.02], sat: 0.9, con: 1.05, vig: 0.65, hemi: 0.92, sun: 1.0 },
+  { id: 'nidrat', night: false, r: 140, tint: [1, 1, 0.98], sat: 0.93, con: 1.04, vig: 0.6, hemi: 0.94, sun: 1.0 },
+];
+
 // 日夜
 function setNight(on) {
   state.night = on;
@@ -610,6 +621,20 @@ function frame() {
     }
     for (const l of hallSet.lights) l.intensity = 40 + 110 * w;
     hallGlow.visible = w > 0;
+  }
+  { // R29 分區打光與調色：依玩家離各節點距離混合（不加模型、不加燈，桌機走後製、手機只調光強）
+    const u = post.comp.uniforms, acc = { tint: [0, 0, 0], sat: 0, vig: 0, con: 0, hemi: 0, sun: 0 }; let tw = 0;
+    for (const g of GRADES) {
+      if (g.night !== undefined && g.night !== state.night) continue;
+      const n = NODES.find((m) => m.id === g.id), w = Math.max(0, Math.min(1, (g.r - Math.hypot(state.x - n.x, state.y - n.y)) / 40));
+      if (!w) continue; tw += w;
+      for (let i = 0; i < 3; i++) acc.tint[i] += g.tint[i] * w;
+      acc.sat += g.sat * w; acc.vig += g.vig * w; acc.con += g.con * w; acc.hemi += g.hemi * w; acc.sun += g.sun * w;
+    }
+    const k = Math.min(1, tw), d = tw > 0 ? 1 / tw : 0, mx = (a, b) => b * (1 - k) + a * d * k;
+    u.tint.value.set(mx(acc.tint[0], 1), mx(acc.tint[1], 1), mx(acc.tint[2], 1));
+    u.sat.value = mx(acc.sat, 1); u.vig.value = mx(acc.vig, 0.45); u.con.value = mx(acc.con, 1);
+    hemi.intensity *= mx(acc.hemi, 1); sun.intensity *= mx(acc.sun, 1);
   }
   if (dist < 40 && hud.discover(node.id) && hud.open) hud.drawBig();
   if (dist < 40) quest.unlock('zones', node.id);

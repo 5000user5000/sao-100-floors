@@ -28,20 +28,22 @@ export class Post {
         gl_FragColor = vec4(c, 1.0); }` });
     this.comp = new T.ShaderMaterial({ vertexShader: VS, uniforms: {
       src: { value: this.scene.texture }, bloom: { value: this.a.texture }, strength: { value: strength }, exposure: { value: 1.15 },
-      warm: { value: new T.Vector3(1.05, 1.0, 0.92) }, grade: { value: 1 } }, fragmentShader: `
-      varying vec2 vUv; uniform sampler2D src, bloom; uniform float strength, exposure, grade; uniform vec3 warm;
+      warm: { value: new T.Vector3(1.05, 1.0, 0.92) }, grade: { value: 1 },
+      tint: { value: new T.Vector3(1, 1, 1) }, sat: { value: 1 }, vig: { value: 0.45 }, con: { value: 1 } }, fragmentShader: `
+      varying vec2 vUv; uniform sampler2D src, bloom; uniform float strength, exposure, grade, sat, vig, con; uniform vec3 warm, tint;
       vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
       vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
       void main(){
         vec3 c = texture2D(src, vUv).rgb + texture2D(bloom, vUv).rgb * strength;
         c = aces(c * exposure);
         if (grade > 0.5) {
-          c *= warm;
+          c *= warm * tint; // 分區調色：tint／sat／con／vig 由 world.js 依玩家所在區域混合
           float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-          c = mix(vec3(l), c, 1.0);                          // 彩度維持
+          c = max(mix(vec3(l), c, sat), 0.0);
+          c = max((c - 0.42) * con + 0.42, 0.0); l = dot(c, vec3(0.2126, 0.7152, 0.0722));
           c = mix(c, c * vec3(1.06, 0.98, 0.9), smoothstep(0.4, 1.0, l)); // 亮部偏金
           c += vec3(0.012, 0.008, 0.02) * (1.0 - l);          // 暗部微提藍紫
-          vec2 d = vUv - 0.5; c *= 1.0 - dot(d, d) * 0.45;    // 暗角
+          vec2 d = vUv - 0.5; c *= max(0.0, 1.0 - dot(d, d) * vig);    // 暗角（中央亮、四周暗）
         }
         gl_FragColor = vec4(srgb(clamp(c, 0.0, 1.0)), 1.0); }` });
     this.px = px;
