@@ -5,14 +5,15 @@ strata_act: 5
 title_zh: "雨後韶華"
 title_en: "Spring Light After Rain"
 quest_type: "隱藏事件"
-recommended_level: "61-65"
+recommended_level: 65
 estimated_duration_min: 10
 cross_floor_thread: ""
 prerequisites:
   - "守層 Boss「無字碑・贔屓」已被擊敗"
   - "flag_f046_builders_sketch_found = true（玩家持有白無衣造園手稿，第八觀景點已解鎖）"
   - "該玩家從未觸發過本事件（一生一次）"
-world_flags_set: []   # 純演出，不寫入任何世界旗標；只記錄個人一次性觸發紀錄
+world_flags_set:
+  - "flag_f046_after_rain_done"   # 個人一次性觸發紀錄；不改變世界狀態，供 NPC 對話判斷玩家是否看過彩蛋
 ai_assisted: true
 ai_workflow: "AI 依 README 破關彩蛋段落逐條改寫為任務檔（觸發、天候、演出步驟、一生一次、無數值獎勵）；影子不出聲、不打字幕、『謝謝』只由海棠枝顫動暗示等演出原則照原文保留；層主已逐字審校（PR #692）"
 human_curator: "@olivervvvv"

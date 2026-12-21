@@ -5,7 +5,7 @@ strata_act: 5
 title_zh: "白無衣的舊刀"
 title_en: "The Old Blade of Bai Wuyi"
 quest_type: "支線任務"
-recommended_level: "61-65"
+recommended_level: 63
 estimated_duration_min: 30
 cross_floor_thread: ""
 prerequisites:
@@ -63,7 +63,7 @@ human_curator: "@olivervvvv"
 
 ## 4. 世界狀態變更、獎勵與跨層伏筆
 
-- **寫入狀態旗標**：`flag_f046_builders_sketch_found`。取得手稿時由路線事件 `route_f046_steel_pillar_channel_sketch_found` 寫入；本任務引導玩家走到那裡，並在 frontmatter `world_flags_set` 與終點 `E_completed` 宣告此旗標（與 [`world-flags.yaml`](./world-flags.yaml) `set_by` 一致）。玩家先前已自行取得手稿時，旗標早已為 true，重複寫入不改變狀態。
+- **寫入狀態旗標**：`flag_f046_builders_sketch_found`。取得手稿時由路線事件 `route_f046_steel_pillar_channel_sketch_found` 寫入；本任務引導玩家走到那裡，並在 frontmatter `world_flags_set` 宣告此旗標（終點 `E_completed` 以文字註記重述）（與 [`world-flags.yaml`](./world-flags.yaml) `set_by` 一致）。玩家先前已自行取得手稿時，旗標早已為 true，重複寫入不改變狀態。
 - **任務內狀態**：完成後記錄 `quest-f046-white-blade = completed`，作為破關彩蛋中白榆是否在場的條件。
 - **合規獎勵**（Act V 經濟帶內，不發裝備、不給舊刀）：
   - 6,000 Col。
@@ -94,7 +94,7 @@ quest_state_machine:
       note: "持手稿回到白榆家"
     - id: "E_completed"
       terminal: true
-      world_flags_set: ["flag_f046_builders_sketch_found"]
+      flag_note: "world_flag.flag_f046_builders_sketch_found = true（宣告見 frontmatter）"
   transitions:
     - from: "S0_available"
       to: "S1_blade_shown"

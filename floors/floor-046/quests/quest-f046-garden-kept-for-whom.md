@@ -5,7 +5,7 @@ strata_act: 5
 title_zh: "園子為誰而留"
 title_en: "For Whom the Garden Was Kept"
 quest_type: "主線戰役"
-recommended_level: "61-65"
+recommended_level: 61
 estimated_duration_min: 75
 cross_floor_thread: "F048 琳達斯溫泉淬火鋼工匠鏈（湯淬谷淬火工坊是否停產）"
 prerequisites:
@@ -129,11 +129,11 @@ quest_state_machine:
     - id: "E_schedule"
       terminal: true
       outcome_event: "quest_f046_garden_kept_for_whom_schedule"
-      world_flags_set: ["flag_f046_sluice_schedule_kept"]
+      flag_note: "world_flag.flag_f046_sluice_schedule_kept = true（宣告見 frontmatter）"
     - id: "E_force"
       terminal: true
       outcome_event: "quest_f046_garden_kept_for_whom_force"
-      world_flags_set: ["flag_f046_gates_forced_open"]
+      flag_note: "world_flag.flag_f046_gates_forced_open = true（宣告見 frontmatter）"
   transitions:
     - from: "S0_available"
       to: "S1_locked_gates"
