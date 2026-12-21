@@ -574,11 +574,7 @@ const nearLayer = createNearLayer({scene,camera});
       }
       return () => hidden.forEach(o => { o.visible = true; });
     }});
-  if (groupPhoto) {
-    const nav = document.getElementById('openMenu')?.parentElement;
-    nav?.insertBefore(groupPhoto.button({className:'round gp-desk',title:'合照（P）'}),document.getElementById('openMenu'));
-    document.body.append(groupPhoto.button({className:'gp-phone',title:'合照'}));
-  }
+  if (groupPhoto) hud.setPhoto?.(groupPhoto.button({className:'round gp-desk',title:'合照（P）'}),groupPhoto.button({className:'gp-phone',title:'合照'}));
   const flag = new T.Group();
   flag.position.set(-432,5.3,-2.6);
   flag.rotation.y = -Math.PI/4;

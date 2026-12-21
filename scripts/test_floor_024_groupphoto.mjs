@@ -54,6 +54,7 @@ test('P and the camera buttons open it; Esc closes it; the menu keeps Esc', () =
   assert.match(main,/'ui\.menu':e => groupPhoto\?\.busy \? groupPhoto\.close\(\)/);
   assert.match(actions,/'photo\.open'/,'P closes the preview while the game is paused');
   assert.match(main,/className:'round gp-desk'/);
+  assert.match(read('hud.js'),/setPhoto\(desk, phone\)/);
   assert.match(main,/className:'gp-phone'/);
   assert.match(page,/\.gp-phone\{position:fixed/);
   assert.match(page,/html\.gp-busy body>\*:not\(canvas\):not\(\.gp-preview\)\{visibility:hidden/);

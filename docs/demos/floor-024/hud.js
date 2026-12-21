@@ -138,7 +138,7 @@ export function createBareHud(canvas) {
   return {
     connect(next) { bridge = next; },
     render(state) { if (state.dialog || state.mapOpen || state.book || state.menu) queueMicrotask(() => bridge.dispatch({id:'ui.back'})); },
-    tick, setMinimap() {}, setMap() {}, stage:() => ({x:0,y:0,share:1})
+    tick, setMinimap() {}, setMap() {}, setPhoto() {}, stage:() => ({x:0,y:0,share:1})
   };
 }
 
@@ -906,6 +906,8 @@ export function createHud(canvas) {
   return {
     ...pages,
     setMinimap(node) { find('#minimap').replaceChildren(node); },
+    // The group photo (S37): the camera beside the menu button, and the small one for touch above the skill keys.
+    setPhoto(desk, phone) { find('#openMenu').before(desk); document.body.append(phone); },
     render(next) {
       state = pages.render(next);
       if (state.party) text('#hero',state.party.find(p => p.active)?.name);
