@@ -292,7 +292,7 @@ export class Floor015WorldEngine {
 
     // Tide & Weather Simulation (starts at 1.2h = Low Tide so players can immediately explore!)
     this.tideHours = 1.2;
-    this.timeScale = 60; // 60x: 1 game hour = 60 real seconds
+    this.timeScale = 30; // 30x: 1 game hour = 2 real minutes (smoother surge pacing)
     this.weatherIdx = 0;
     this.weatherTimer = 0;
     this.lastBellFired = -1;
@@ -335,7 +335,7 @@ export class Floor015WorldEngine {
       onEffect: (ev) => this._applyLifeSkillEffect(ev)
     });
     if (this.state.lifeSkills) {
-      this.lifeSkills.load(this.state.lifeSkills);
+      try { this.lifeSkills.load(this.state.lifeSkills); } catch {}
     }
     this.shops = createFloor15Shops({
       state: this.state,
@@ -375,6 +375,11 @@ export class Floor015WorldEngine {
     this.attackCd = 0;
     this.skillCd = 0;
     this.dodgeTimer = 0;
+    this._dodgeDashTimer = 0;
+    this._dodgeDashDir = new THREE.Vector3(0, 0, 1);
+    this._contextLost = false;
+    this._onContextLost = null;
+    this._onContextRestored = null;
     this.attackAnim = 0;
     this.comboStep = 0;
     // SAO Sword Skill HUD & Multi-Hit Choreography State
@@ -415,9 +420,9 @@ export class Floor015WorldEngine {
     this._envRT = null;
 
     // Performance, Quality & Zero-GC Scratch Pool
-    const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
-    const lowCores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4;
-    this.qualityMode = (isCoarse || lowCores) ? 'balanced' : 'cinema';
+    // Default to 'balanced' (direct native AA + shadows + mirror reflection) for 100% WebGL2 driver reliability;
+    // users can opt into 'cinema' (DepthTexture post-pipeline) anytime in Settings / Observatory.
+    this.qualityMode = 'balanced';
     this._qualityPinned = false;
     this.currentFps = 60;
     this._fpsFrames = 0;
@@ -487,7 +492,11 @@ export class Floor015WorldEngine {
   }
 
   _initRenderer() {
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    try {
+      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    } catch {
+      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'default' });
+    }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
@@ -498,6 +507,17 @@ export class Floor015WorldEngine {
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.info.autoReset = false;
     this.drs = new AdaptiveDrsGovernor(this.renderer, 1.35);
+    this._onContextLost = (e) => {
+      e.preventDefault();
+      this._contextLost = true;
+    };
+    this._onContextRestored = () => {
+      this._contextLost = false;
+      this._shadowDirty = true;
+      this.setQuality('balanced', true);
+    };
+    this.canvas.addEventListener('webglcontextlost', this._onContextLost, false);
+    this.canvas.addEventListener('webglcontextrestored', this._onContextRestored, false);
   }
 
   async warmupShaders() {
@@ -563,11 +583,9 @@ export class Floor015WorldEngine {
       this._qualityPinned = true;
       this.setQuality('fast', silent);
     } else {
-      const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
-      const lowCores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4;
       this._qualityPinned = false;
       this._lowFpsStreak = 0;
-      this.setQuality((isCoarse || lowCores) ? 'balanced' : 'cinema', silent);
+      this.setQuality('balanced', silent);
       this._qualityPinned = false;
     }
   }
@@ -1761,7 +1779,7 @@ export class Floor015WorldEngine {
         this.scene.background = null;
         this.aincradSky.update(this.aincradClock.ms, 0);
         this.aincradSky.refreshLighting?.({ environment: false });
-        this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog });
+        this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi });
         this._hasEnvIBL = this._hasEnvIBL || Boolean(this.scene.environment);
       }
     } catch (err) {
@@ -1818,7 +1836,7 @@ export class Floor015WorldEngine {
     if (this.aincradSky) {
       this.aincradSky.update(this.aincradClock.ms, 0);
       this.aincradSky.refreshLighting?.({ environment: false });
-      this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog, scene: this.scene });
+      this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, scene: this.scene });
     }
     this.cb.onToast?.('🕒 已同步全塔即時 JST 塔鐘！', 'info');
   }
@@ -1915,6 +1933,21 @@ export class Floor015WorldEngine {
       this.playerVel.y = 7.4;
       this.onGround = false;
       this.dodgeTimer = 0.42;
+      let dashX = 0, dashZ = 0;
+      const ix = (this.touchMove.x || 0) + (this.bridgeMoves.right || this.keys['ArrowRight'] ? 1 : 0) - (this.bridgeMoves.left || this.keys['ArrowLeft'] ? 1 : 0);
+      const iz = (this.touchMove.z || 0) + (this.bridgeMoves.forward || this.keys['ArrowUp'] ? 1 : 0) - (this.bridgeMoves.back || this.keys['ArrowDown'] ? 1 : 0);
+      if (Math.hypot(ix, iz) > 0.05) {
+        const fwdX = -Math.sin(this.camYaw), fwdZ = -Math.cos(this.camYaw);
+        const rightX = Math.cos(this.camYaw), rightZ = -Math.sin(this.camYaw);
+        dashX = fwdX * iz + rightX * ix;
+        dashZ = fwdZ * iz + rightZ * ix;
+      } else {
+        dashX = Math.sin(this.playerYaw);
+        dashZ = Math.cos(this.playerYaw);
+      }
+      const dLen = Math.hypot(dashX, dashZ) || 1;
+      this._dodgeDashDir.set(dashX / dLen, 0, dashZ / dLen);
+      this._dodgeDashTimer = 0.22;
       this.playerAvatar?.playAction?.('Jump', { fadeIn: 0.08, duration: 0.55, loop: false });
 
       // Perfect Dodge / Just-Evade check against any nearby monster in crimson attack windup!
@@ -2028,7 +2061,7 @@ export class Floor015WorldEngine {
       if (this.aincradSky) {
         this.aincradSky.update(this.aincradClock.ms, 0);
         this.aincradSky.refreshLighting?.({ environment: false });
-        this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog });
+        this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi });
       }
     }
     this._moodFogColor.setHex(m.fog);
@@ -2482,7 +2515,7 @@ export class Floor015WorldEngine {
     return true;
   }
 
-  _updateSwordSkillTimeline(dt) {
+  _tickCombatTimers(dt) {
     for (const slot of ['dash', 'main', 'guard', 'burst']) {
       if (this.skillCooldowns[slot] > 0) this.skillCooldowns[slot] = Math.max(0, this.skillCooldowns[slot] - dt);
     }
@@ -2495,7 +2528,9 @@ export class Floor015WorldEngine {
         this.comboTotalDmg = 0;
       }
     }
+  }
 
+  _updateSwordSkillTimeline(dt) {
     const tl = this.activeSkillTimeline;
     if (!tl) return;
     tl.elapsed += dt;
@@ -3654,6 +3689,8 @@ export class Floor015WorldEngine {
     this.switchCd = Math.max(0, this.switchCd - dt);
     this.switchBuffTimer = Math.max(0, this.switchBuffTimer - dt);
     this.counterBuffTimer = Math.max(0, this.counterBuffTimer - dt);
+    if (this._dodgeDashTimer > 0) this._dodgeDashTimer = Math.max(0, this._dodgeDashTimer - dt);
+    this._tickCombatTimers(dt);
 
     // Advance Four-Stage Frame State Machine + Multi-Hit Sword Skill Timeline
     let lungeSpeed = 0;
@@ -3865,6 +3902,12 @@ export class Floor015WorldEngine {
       // Collision-safe Sword Skill Root-Motion Lunge (resolved against all colliders below!)
       this.playerVel.x = Math.sin(this.playerYaw) * lungeSpeed;
       this.playerVel.z = Math.cos(this.playerYaw) * lungeSpeed;
+    } else if (this._dodgeDashTimer > 0) {
+      const dashBoost = 11.5 * (this._dodgeDashTimer / 0.22);
+      const targetVx = moveX * baseSpeed + this._dodgeDashDir.x * dashBoost;
+      const targetVz = moveZ * baseSpeed + this._dodgeDashDir.z * dashBoost;
+      this.playerVel.x = THREE.MathUtils.lerp(this.playerVel.x, targetVx, Math.min(1, dt * 18));
+      this.playerVel.z = THREE.MathUtils.lerp(this.playerVel.z, targetVz, Math.min(1, dt * 18));
     } else {
       const delaySlow = this.combatPhase === 'post_motion_delay' ? 0.28 : 1.0;
       this.playerVel.x = THREE.MathUtils.lerp(this.playerVel.x, moveX * baseSpeed * delaySlow, Math.min(1, dt * accel));
@@ -4554,6 +4597,10 @@ export class Floor015WorldEngine {
   _animate() {
     if (this._disposed) return;
     this._rafId = requestAnimationFrame(() => this._animate());
+    if (this._contextLost) {
+      this.clock.getDelta();
+      return;
+    }
     if (document.hidden) {
       this.clock.getDelta(); // drain delta so tab-switch never causes a huge physics jump
       return;
@@ -4633,11 +4680,11 @@ export class Floor015WorldEngine {
     this.expansion?.update?.(simDt, this.elapsed, this.waterY, this.playerPos, this.camera.position);
     this.expansion?.syncChests?.(this.state.openedChests);
 
-    // S04 Update shared AincradSky v0.3 + lighting + near-camera weather
+    // S04 Update shared AincradSky v0.3 + lighting + near-camera weather (preserve Floor 015 exponential fog!)
     if (this.aincradSky) {
       const tMs = this.aincradClock.tick(simDt);
       this.aincradSky.update(tMs, dt);
-      this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog, scene: this.scene });
+      this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, scene: this.scene });
     }
     this._syncNearWeather();
     this.nearWeather?.update?.(dt);
@@ -4687,8 +4734,12 @@ export class Floor015WorldEngine {
 
     this.renderer.info.reset();
     let mainDrawCalls = 0;
-    if (this.useCinemaPipeline && this.postPipeline) {
+    if (this.useCinemaPipeline && this.postPipeline && !this.postPipeline.isBroken?.()) {
       mainDrawCalls = this.postPipeline.render();
+      if (this.postPipeline.isBroken?.()) {
+        this.useCinemaPipeline = false;
+        this.setQuality('balanced', true);
+      }
     } else {
       this.renderer.render(this.scene, this.camera);
       mainDrawCalls = this.renderer.info.render.calls;
@@ -4800,7 +4851,7 @@ export class Floor015WorldEngine {
           this.aincradClock.setHours(targetHr);
           this.aincradSky.update(this.aincradClock.ms, 0);
           this.aincradSky.refreshLighting?.({ environment: false });
-          this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog });
+          this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi });
         }
         // Immediately snap fog density for crisp high-altitude orbit & accurate dusk/afternoon views!
         if (this.scene.fog) {
@@ -5143,8 +5194,11 @@ export class Floor015WorldEngine {
 
   /** Clean GPU, audio & RAF resource teardown (v4.0 §0.4 #14 zero-leak compliance) */
   dispose() {
+    if (this._disposed) return;
     this._disposed = true;
     if (this._rafId) cancelAnimationFrame(this._rafId);
+    if (this._onContextLost) this.canvas?.removeEventListener?.('webglcontextlost', this._onContextLost);
+    if (this._onContextRestored) this.canvas?.removeEventListener?.('webglcontextrestored', this._onContextRestored);
     this.audio?.dispose?.();
     this.audio?.ctx?.close?.().catch?.(() => {});
     this.postPipeline?.dispose?.();
@@ -5163,6 +5217,7 @@ export class Floor015WorldEngine {
         for (let i = 0; i < ms.length; i++) ms[i]?.dispose?.();
       }
     });
-    this.renderer.dispose();
+    this.renderer?.dispose?.();
+    try { this.renderer?.forceContextLoss?.(); } catch {}
   }
 }

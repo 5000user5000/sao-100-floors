@@ -839,10 +839,14 @@ export class Floor015BossGame {
     this.inputBuffer = { type: null, expire: 0 };
 
     // Performance, Quality & Zero-GC Scratch Pool
-    const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
-    const lowCores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4;
-    this.qualityMode = (isCoarse || lowCores) ? 'balanced' : 'cinema';
+    // Default to 'balanced' for universal WebGL2 reliability (no MSAA DepthTexture FBO blank screen).
+    this.qualityMode = 'balanced';
     this._qualityPinned = false;
+    this._disposed = false;
+    this._rafId = 0;
+    this._contextLost = false;
+    this._onContextLost = null;
+    this._onContextRestored = null;
     this.currentFps = 60;
     this._fpsFrames = 0;
     this._fpsAccum = 0;
@@ -892,11 +896,19 @@ export class Floor015BossGame {
   }
 
   _initRenderer() {
-    this.renderer = new THREE.WebGLRenderer({
-      canvas: this.canvas,
-      antialias: true,
-      powerPreference: 'high-performance'
-    });
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas,
+        antialias: true,
+        powerPreference: 'high-performance'
+      });
+    } catch {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas,
+        antialias: false,
+        powerPreference: 'default'
+      });
+    }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
@@ -904,6 +916,16 @@ export class Floor015BossGame {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this._onContextLost = (e) => {
+      e.preventDefault();
+      this._contextLost = true;
+    };
+    this._onContextRestored = () => {
+      this._contextLost = false;
+      this.setQuality('balanced', true);
+    };
+    this.canvas.addEventListener('webglcontextlost', this._onContextLost, false);
+    this.canvas.addEventListener('webglcontextrestored', this._onContextRestored, false);
   }
 
   setQuality(mode = 'cinema', silent = false) {
@@ -3375,8 +3397,9 @@ export class Floor015BossGame {
   }
 
   _loop() {
-    requestAnimationFrame(() => this._loop());
-    if (document.hidden) {
+    if (this._disposed) return;
+    this._rafId = requestAnimationFrame(() => this._loop());
+    if (document.hidden || this._contextLost) {
       this.clock.getDelta();
       return;
     }
@@ -3454,11 +3477,17 @@ export class Floor015BossGame {
   }
 
   dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    if (this._rafId) cancelAnimationFrame(this._rafId);
+    if (this._onContextLost) this.canvas?.removeEventListener?.('webglcontextlost', this._onContextLost);
+    if (this._onContextRestored) this.canvas?.removeEventListener?.('webglcontextrestored', this._onContextRestored);
     this.audio?.dispose?.();
     this.bossMixer?.stopAllAction?.();
     this.playerAvatar?.dispose?.();
     this.cinemaPipeline?.dispose?.();
     this.followCam?.clearBlockers?.();
     this.renderer?.dispose?.();
+    try { this.renderer?.forceContextLoss?.(); } catch {}
   }
 }
