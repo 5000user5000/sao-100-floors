@@ -27,6 +27,8 @@ export function talkStory(ctx, quest) {
   const all = () => ({...spots,...Object.fromEntries([...(ctx.board?.spots() ?? []),...(ctx.shop?.spots() ?? []),...(ctx.winter?.spots() ?? []),...(ctx.smithy?.spots() ?? []),...(ctx.herbs?.spots() ?? []),...extra().flatMap(m => m.spots())].map(s => [s.name,s]))});
   const here = () => Object.entries(all()).map(([name,s]) => [name,Math.hypot(player.x-s.center[0],-player.z-s.center[1])-s.reach])
     .filter(([,gap]) => gap <= 0).sort((a,b) => a[1]-b[1])[0]?.[0] ?? null;
+  // A quest target in reach wins over any spot sharing the place (the fishing-kit desk stands 0.5 m from the logbook).
+  const spot = () => quest.target() ? null : here();
   function pick(name) {
     if (name === 'board') {
       const kept = story.journal();
@@ -47,7 +49,7 @@ export function talkStory(ctx, quest) {
     const {steps:ask,effects:asked} = scenes['ferry-ask'], {steps,effects} = scenes['ferry-out'];
     return {steps:[...ask,...steps],effects:[...asked,...effects]};
   }
-  const target = () => director.playing || owner() ? 'story' : here() ? 'story-'+here() : quest.target();
+  const target = () => director.playing || owner() ? 'story' : spot() ? 'story-'+spot() : quest.target();
   // The next tutorial step that fits where the player is and what is done, once each.
   function wanted() {
     const clues = quest.clues?.() ?? {}, any = clues.logbook || clues.buoy, both = clues.logbook && clues.buoy;
@@ -79,7 +81,7 @@ export function talkStory(ctx, quest) {
   return {
     ...quest,target,update,
     inspect() {
-      const name = here();
+      const name = spot();
       if (director.playing || owner()) return false;
       if (!name) return quest.inspect();
       if (name.startsWith('shop:')) return ctx.shop.open(name.slice(5));
@@ -125,7 +127,7 @@ export function talkStory(ctx, quest) {
     story,
     paused:() => director.playing || Boolean(owner()) || quest.paused(),
     view() {
-      const view = quest.view(), name = here();
+      const view = quest.view(), name = spot();
       return {...view,prompt:view.prompt && !name ? view.prompt : name ? {target:'story',label:all()[name].label} : null,dialog:owner()?.view() ?? director.view() ?? view.dialog};
     }
   };

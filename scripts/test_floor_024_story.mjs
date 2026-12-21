@@ -267,3 +267,19 @@ test('the flight up to the 25th floor is sealed until the guardian is down, then
   const inside = (spots.stairs.center[1]-2990);
   assert.ok(inside > 24 && inside < 36 && Math.abs(spots.stairs.center[0]) < 12,'on the north platform of the chamber');
 });
+
+test('beside the logbook the current target is the logbook, not the fishing-kit desk next to it', async () => {
+  const { nearby } = await import('../docs/demos/floor-024/quest.js');
+  const { kitDesk } = await import('../docs/demos/floor-024/life.js');
+  const player = {x:-430.6,z:-0.6}, idle = {opened:false,spots:() => []};
+  const life = {opened:false,spots:() => [{name:'life:kit',center:kitDesk.center,reach:kitDesk.reach,label:'釣具'}],use:() => 'kit'};
+  const quest = {target:() => nearby(player,{table:{center:[999,999]},recorder:{center:[999,999]}}),inspect:() => 'logbook',close:() => false,paused:() => false,
+    update:() => ({reasons:[]}),view:() => ({prompt:{target:'logbook',label:'翻閱航簿'},dialog:null}),clues:() => ({})};
+  const talk = talkStory({player,store:memory(),ride() {},idle:() => true,stone:() => false,extras:[idle,idle,idle,life]},quest);
+  assert.equal(talk.target(),'logbook');
+  assert.equal(talk.inspect(),'logbook');
+  assert.equal(talk.view().prompt.label,'翻閱航簿');
+  player.x = kitDesk.center[0]; player.z = -kitDesk.center[1] - 2.2;
+  assert.equal(quest.target(),null,'away from the logbook the desk is reachable again');
+  assert.equal(talk.target(),'story-life:kit');
+});
