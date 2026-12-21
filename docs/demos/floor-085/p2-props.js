@@ -36,7 +36,7 @@ const place = (x, y, h, ry, s = 1) => new T.Matrix4().compose(new T.Vector3(x, h
 export async function buildP2Props(scene, lowSpec, trees, terrain, collider = null) {
   const gy = (x, y) => meshH(terrain, x, y); // 貼地形網格（非解析高度），避免沉進粗格地表
   const loader = new GLTFLoader();
-  const [collar, flower, root, curb, basket, branch, ledge, leaves, winch, candle, lantern] = await Promise.all(['pillar-collar', 'bell-lampflower', 'buttress-root', 'plaza-curb', 'berry-basket', 'bounty-branch', 'thin-ledge', 'shroud-leaves', 'sluice-winch', 'hall-candle', 'street-lantern'].map((n) => kitOf(loader, n, lowSpec)));
+  const [collar, flower, root, curb, basket, branch, ledge, leaves, winch, candle, lantern, mlog, jetty, clamp, bsign] = await Promise.all(['pillar-collar', 'bell-lampflower', 'buttress-root', 'plaza-curb', 'berry-basket', 'bounty-branch', 'thin-ledge', 'shroud-leaves', 'sluice-winch', 'hall-candle', 'street-lantern', 'maze-log', 'lake-jetty', 'corridor-lamp', 'bounty-sign'].map((n) => kitOf(loader, n, lowSpec)));
   // 套環：與 cliff.js 外圈列柱同一公式（半徑 34.2、每 45°），坐在柱礎頂（hh+0.8）
   const h9 = node('hall'), hh = heightAt(h9.x, h9.y), cm = [];
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8 + 0.2; cm.push(place(h9.x + Math.cos(a) * 34.2, h9.y + Math.sin(a) * 34.2, hh + 0.8, a)); }
@@ -102,9 +102,12 @@ export async function buildP2Props(scene, lowSpec, trees, terrain, collider = nu
   const at = (pts, s0 = 1) => pts.map(([x, y, ry = sr() * 6.283, s = s0]) => place(x, y, gy(x, y) - 0.02, ry, s));
   const fg = [
     [[-406, 484], instance(scene, branch, at([[-409, 483], [-400, 483.6], [-411.5, 487.2]], 1.3), 'fg-branch')],
-    [[-231, 744], instance(scene, branch, at([[-234.5, 742], [-236.4, 745.6], [-231.6, 747.2]], 1.3), 'fg-branch')],
+    [[-231, 744], instance(scene, mlog, [place(-236, 741.6, gy(-236, 741.6) - 0.04, 0.79, 1.35)], 'maze-log')], // R27 P4：苔石倒木取代迷樹鏡頭前的 3 根碎枝
     [[-100, 1340], instance(scene, branch, at([[-101.7, 1335.6, 0.6, 2.8], [-106, 1336.5, 2.2, 2.5], [-95.4, 1340, 1.1, 2.7], [-93.4, 1347.2, 2.8, 2.4]]), 'fg-branch')],
     [[140, 790], instance(scene, flower, at([[137.5, 788.5], [139.3, 787.4], [143.2, 789.1], [136.2, 792], [133, 795.2], [141, 791.6]], 1.1), 'fg-flower')],
+    [[140, 790], instance(scene, jetty, [place(157.9, 805, WATER_LEVEL, 0, 1.3)], 'lake-jetty')], // R27 P4：東岸水線的系舟短棧（原點在水線）
+    [[100, 1035], instance(scene, clamp, [place(105.2, 1038.8, heightAt(105.2, 1038.8), 0, 1.2)], 'corridor-lamp')], // R27 P4：第一節拱橋右側橋頭石燈
+    [[-406, 484], instance(scene, bsign, [place(-412.3, 489.2, gy(-412.3, 489.2) - 0.03, 0, 1.25)], 'bounty-sign')], // R27 P4：林道左路肩舊路牌
   ];
   // R23 P3 道具（擺放依 preview-p2-props/README.md 的 P3 章節）
   // 路肩落葉堆：霧林節點與 (-152,237) 一帶，離路 2.4–3.4 m，每格約 8 m 一堆
