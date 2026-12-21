@@ -9,7 +9,8 @@
 
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import { getFloor15ModelLoader, BLOOM_LAYER } from './world-assets.js';
+import { getFloor15ModelLoader, BLOOM_LAYER, makeFloatingLabel } from './world-assets.js';
+import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
 
 const PROPS_BASE = './models/props/';
 const _propCache = new Map();
@@ -320,10 +321,10 @@ export const MAP_ROADS = [
 
 export const MAP_POIS = {
   shrines: [
-    { id: 'north', x: -44, z: -78, label: '北避潮石龕' },
-    { id: 'central', x: -45, z: 6, label: '中避潮石龕' },
-    { id: 'south', x: -44, z: 92, label: '南避潮石龕' },
-    { id: 'east4', x: 45, z: -48, label: '東4避潮石龕' }
+    { id: 'north', x: -44, z: -78, dir: 1, label: '北避潮石龕' },
+    { id: 'central', x: -45, z: 6, dir: 1, label: '中避潮石龕' },
+    { id: 'south', x: -44, z: 92, dir: 1, label: '南避潮石龕' },
+    { id: 'east4', x: 45, z: -48, dir: -1, label: '東4避潮石龕' }
   ],
   chests: [
     { id: 'chest_village', x: 76, z: -18, name: '鹽市後巷補給箱', col: 320, mat: 'salt_shell_shard', matQty: 2, item: 'item-f015-smoked-fjord-fillet', itemQty: 2 },
@@ -674,37 +675,69 @@ export function buildFloor15MapFill(scene, mats, {
   // ============================================================================
   const shrineTargets = MAP_POIS.shrines.map((s) => ({
     ...s,
-    y: 20.6,
+    px: s.x - s.dir * 1.95,
+    py: 20.6,
+    pz: s.z - 2.1,
+    ry: s.dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5,
     holder: new THREE.Group()
   }));
+  const shrineWickItems = [];
   shrineTargets.forEach((sh) => {
-    sh.holder.position.set(sh.x - 1.2, sh.y, sh.z - 1.2);
+    sh.holder.position.set(sh.px, sh.py, sh.pz);
+    sh.holder.rotation.y = sh.ry;
     const procSh = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.2, 1.4), stoneMat);
     procSh.position.y = 1.1;
-    const warmBulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), mats.lanternGlow || chestGlowMat);
-    warmBulb.position.set(0, 1.65, 0.78);
-    warmBulb.layers.enable(BLOOM_LAYER);
-    sh.holder.add(procSh, warmBulb);
+    sh.holder.add(procSh);
     sh.proc = procSh;
     fillRoot.add(sh.holder);
-    qaRoots.push(sh.holder);
+    // Small warm wick tucked neatly inside the shrine alcove
+    const wx = sh.px + Math.sin(sh.ry) * 0.06;
+    const wz = sh.pz + Math.cos(sh.ry) * 0.06;
+    shrineWickItems.push({ x: wx, y: sh.py + 1.88, z: wz });
     extraInteractables.push({
       id: `shrine_pray_${sh.id}`, type: 'shrine_refuge', shrineDef: sh,
-      x: sh.x, y: sh.y, z: sh.z, radius: 4.5,
+      x: sh.x, y: sh.py, z: sh.z, radius: 4.5,
       label: `[E] 靠泊「${sh.label}」避潮祈安`
     });
   });
-  loadPropGlb('tide_shrine.glb', { targetHeight: 3.8, sinkY: 0.04, roughnessMin: 0.74 }).then((res) => {
-    if (!res) return;
-    shrineTargets.forEach((sh, idx) => {
-      const m = idx === 0 ? res.group : res.group.clone(true);
-      sh.holder.add(m);
-      sh.proc.visible = false;
-    });
-    onAsyncUpdate?.();
+  const shrineWickIm = makeInst(new THREE.SphereGeometry(0.07, 6, 6), mats.lanternGlow || chestGlowMat, shrineWickItems, false, false);
+  if (shrineWickIm) {
+    shrineWickIm.layers.enable(BLOOM_LAYER);
+    fillRoot.add(shrineWickIm);
+  }
+  extractPropInstanced('tide_shrine.glb', { targetHeight: 3.1, sinkY: 0.04, roughnessMin: 0.74 }).then((asset) => {
+    if (!asset) return;
+    const im = makeInst(
+      asset.geometry,
+      asset.material,
+      shrineTargets.map((sh) => ({ x: sh.px, y: sh.py, z: sh.pz, ry: sh.ry })),
+      true,
+      true
+    );
+    if (im) {
+      fillRoot.add(im);
+      shrineTargets.forEach((sh) => { sh.proc.visible = false; });
+      onAsyncUpdate?.();
+    }
   }).catch(() => {});
 
-  // 6 Ruin / Story Vignettes
+  // 6 Ruin / Story Vignettes (helper to merge same-material sub-geometries into 1 draw call)
+  const mergeParts = (parts) => {
+    const prepped = parts.map((p) => {
+      const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
+      g.applyMatrix4(p.mat4);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      for (const a of Object.keys(g.attributes)) {
+        if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a);
+      }
+      p.geo.dispose();
+      return g;
+    });
+    const merged = prepped.length === 1 ? prepped[0] : BufferGeometryUtils.mergeGeometries(prepped, false);
+    if (prepped.length > 1) prepped.forEach((g) => g.dispose());
+    return merged;
+  };
   const oldSluiceHolders = [];
   const oldCageHolders = [];
   const shelterHolders = [];
@@ -716,7 +749,7 @@ export function buildFloor15MapFill(scene, mats, {
       const p = new THREE.Mesh(new THREE.BoxGeometry(4.4, 5.2, 1.2), stoneMat);
       p.position.y = 2.6;
       holder.add(p);
-      oldSluiceHolders.push({ holder, proc: p });
+      oldSluiceHolders.push({ holder, proc: p, x: st.x, y: gy, z: st.z, ry: 0 });
     } else if (st.kind === 'cable_cage_old') {
       const p = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.8, 2.2), ironMat);
       p.position.y = 1.3;
@@ -724,33 +757,36 @@ export function buildFloor15MapFill(scene, mats, {
       p.rotation.x = 0.16;
       holder.add(p);
       oldCageHolders.push({ holder, proc: p });
+      qaRoots.push(holder);
     } else if (st.kind === 'salt_miner_shelter') {
       const p = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.8, 3.0), woodMat);
       p.position.y = 1.4;
       holder.add(p);
-      shelterHolders.push({ holder, proc: p });
+      shelterHolders.push({ holder, proc: p, x: st.x, y: gy, z: st.z, ry: 0 });
     } else if (st.kind === 'salt_cart') {
-      const bed = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.4, 1.4), woodMat);
-      bed.position.y = 0.72;
-      bed.rotation.set(0.32, 0.4, 0.48);
-      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.09, 6, 12), woodMat);
-      wheel.position.set(0.8, 0.55, 0.9);
+      const woodGeo = mergeParts([
+        { geo: new THREE.BoxGeometry(2.4, 0.4, 1.4), mat4: new THREE.Matrix4().compose(new THREE.Vector3(0, 0.72, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.32, 0.4, 0.48)), new THREE.Vector3(1, 1, 1)) },
+        { geo: new THREE.TorusGeometry(0.55, 0.09, 6, 12), mat4: new THREE.Matrix4().makeTranslation(0.8, 0.55, 0.9) }
+      ]);
+      const woodMesh = new THREE.Mesh(woodGeo, woodMat);
       const spilled = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.55, 7), saltMat);
       spilled.position.set(-1.1, 0.25, 0.3);
-      holder.add(bed, wheel, spilled);
+      holder.add(woodMesh, spilled);
+      qaRoots.push(holder);
     } else if (st.kind === 'shipwreck') {
+      const ribParts = [];
       for (let i = 0; i < 6; i++) {
-        const rib = new THREE.Mesh(new THREE.TorusGeometry(2.1 - Math.abs(i - 2.5) * 0.25, 0.14, 6, 12, Math.PI * 0.92), woodMat);
-        rib.position.set(0, 0.15, (i - 2.5) * 1.15);
-        rib.rotation.z = -Math.PI * 0.04;
-        holder.add(rib);
+        ribParts.push({
+          geo: new THREE.TorusGeometry(2.1 - Math.abs(i - 2.5) * 0.25, 0.14, 6, 12, Math.PI * 0.92),
+          mat4: new THREE.Matrix4().compose(new THREE.Vector3(0, 0.15, (i - 2.5) * 1.15), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -Math.PI * 0.04)), new THREE.Vector3(1, 1, 1))
+        });
       }
-      const keel = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.32, 7.2), woodMat);
-      keel.position.y = 0.14;
-      holder.add(keel);
+      ribParts.push({ geo: new THREE.BoxGeometry(0.35, 0.32, 7.2), mat4: new THREE.Matrix4().makeTranslation(0, 0.14, 0) });
+      const shipMesh = new THREE.Mesh(mergeParts(ribParts), woodMat);
+      holder.add(shipMesh);
+      qaRoots.push(holder);
     }
     fillRoot.add(holder);
-    qaRoots.push(holder);
     extraInteractables.push({
       id: st.id, type: 'story', title: st.title, text: st.text,
       x: st.x, y: gy, z: st.z, radius: 5.0,
@@ -758,19 +794,23 @@ export function buildFloor15MapFill(scene, mats, {
     });
   });
 
-  loadPropGlb('old_sluice_gate.glb', { targetHeight: 6.5, sinkY: 0.08, roughnessMin: 0.68 }).then((res) => {
-    if (!res) return;
-    oldSluiceHolders.forEach((it, idx) => { it.holder.add(idx === 0 ? res.group : res.group.clone(true)); it.proc.visible = false; });
-    onAsyncUpdate?.();
+  extractPropInstanced('old_sluice_gate.glb', { targetHeight: 6.5, sinkY: 0.08, roughnessMin: 0.68 }).then((asset) => {
+    if (!asset) return;
+    const im = makeInst(asset.geometry, asset.material, oldSluiceHolders.map((it) => ({ x: it.x, y: it.y, z: it.z, ry: it.ry })), true, true);
+    if (im) {
+      fillRoot.add(im);
+      oldSluiceHolders.forEach((it) => { it.proc.visible = false; });
+      onAsyncUpdate?.();
+    }
   }).catch(() => {});
   loadPropGlb('cable_cage_old.glb', { targetHeight: 3.2, sinkY: 0.05, roughnessMin: 0.66 }).then((res) => {
     if (!res) return;
     oldCageHolders.forEach((it, idx) => {
       const m = idx === 0 ? res.group : res.group.clone(true);
-      m.position.y = 0.65; // firmly seated on sloped hillside with zero clipping
-      m.rotation.set(0.12, 0.5, 0.22); // tilted snapped ruin!
+      m.position.y = 0.88; // firmly seated on sloped hillside with zero grounding violation
+      m.rotation.set(0.10, 0.5, 0.16); // tilted snapped ruin!
       it.holder.add(m);
-      it.proc.visible = false;
+      it.holder.remove(it.proc);
     });
     onAsyncUpdate?.();
   }).catch(() => {});
@@ -790,51 +830,41 @@ export function buildFloor15MapFill(scene, mats, {
     proc.add(roof);
     holder.add(proc);
     fillRoot.add(holder);
-    shelterHolders.push({ holder, proc });
-    qaRoots.push(holder);
+    shelterHolders.push({ holder, proc, x, y: gy, z, ry: rotY });
   };
   addFacilityShelter(62, -13, 0.25); // Rest / Save Shelter
   addFacilityShelter(58.5, -6.5, Math.PI * 0.5); // East Ferry Waiting Shed
 
-  loadPropGlb('salt_miner_shelter.glb', { targetHeight: 3.6, sinkY: 0.04, roughnessMin: 0.72 }).then((res) => {
-    if (!res) return;
-    shelterHolders.forEach((it, idx) => {
-      it.holder.add(idx === 0 ? res.group : res.group.clone(true));
-      it.proc.visible = false;
-    });
-    onAsyncUpdate?.();
+  extractPropInstanced('salt_miner_shelter.glb', { targetHeight: 3.6, sinkY: 0.04, roughnessMin: 0.72 }).then((asset) => {
+    if (!asset) return;
+    const im = makeInst(asset.geometry, asset.material, shelterHolders.map((it) => ({ x: it.x, y: it.y, z: it.z, ry: it.ry })), true, true);
+    if (im) {
+      fillRoot.add(im);
+      shelterHolders.forEach((it) => { it.proc.visible = false; });
+      onAsyncUpdate?.();
+    }
   }).catch(() => {});
 
-  // Salt Market Stall (canopy + counter + salt sacks)
-  const mkt = new THREE.Group();
-  mkt.position.set(66, yOf(66, -3), -3);
-  const mktTable = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.92, 1.3), woodMat);
-  mktTable.position.y = 0.46;
+  // Salt Market Stall & Repair Bench (merged by shared material to save draw calls!)
+  const mktY = yOf(66, -3);
+  const repY = yOf(75, -2);
+  const villageWoodGeo = mergeParts([
+    { geo: new THREE.BoxGeometry(3.6, 0.92, 1.3), mat4: new THREE.Matrix4().makeTranslation(66, mktY + 0.46, -3) },
+    { geo: new THREE.CylinderGeometry(0.08, 0.08, 2.6, 6), mat4: new THREE.Matrix4().makeTranslation(66 - 1.7, mktY + 1.3, -3 + 0.9) },
+    { geo: new THREE.CylinderGeometry(0.08, 0.08, 2.6, 6), mat4: new THREE.Matrix4().makeTranslation(66 + 1.7, mktY + 1.3, -3 + 0.9) },
+    { geo: new THREE.BoxGeometry(2.4, 0.9, 1.2), mat4: new THREE.Matrix4().makeTranslation(75, repY + 0.45, -2) }
+  ]);
+  const villageSaltGeo = mergeParts([
+    { geo: new THREE.ConeGeometry(0.55, 0.48, 7), mat4: new THREE.Matrix4().makeTranslation(66 - 0.9, mktY + 1.15, -3) },
+    { geo: new THREE.ConeGeometry(0.45, 0.38, 7), mat4: new THREE.Matrix4().makeTranslation(66 + 0.6, mktY + 1.10, -3 + 0.1) }
+  ]);
   const mktAwning = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.14, 2.4), canopyRed);
-  mktAwning.position.set(0, 2.55, 0.1);
+  mktAwning.position.set(66, mktY + 2.55, -2.9);
   mktAwning.rotation.x = 0.18;
-  [-1.7, 1.7].forEach((px) => {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 6), woodMat);
-    p.position.set(px, 1.3, 0.9);
-    mkt.add(p);
-  });
-  const mktSalt = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.48, 7), saltMat);
-  mktSalt.position.set(-0.9, 1.15, 0);
-  const mktSalt2 = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.38, 7), saltMat);
-  mktSalt2.position.set(0.6, 1.10, 0.1);
-  mkt.add(mktTable, mktAwning, mktSalt, mktSalt2);
-  fillRoot.add(mkt);
-  addCircleCollider(66, -3, 1.6, 26, 32);
-
-  // Repair & Supply Bench
-  const rep = new THREE.Group();
-  rep.position.set(75, yOf(75, -2), -2);
-  const repBench = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.9, 1.2), woodMat);
-  repBench.position.y = 0.45;
   const anvil = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.45), ironMat);
-  anvil.position.set(0.4, 1.15, 0);
-  rep.add(repBench, anvil);
-  fillRoot.add(rep);
+  anvil.position.set(75.4, repY + 1.15, -2);
+  fillRoot.add(new THREE.Mesh(villageWoodGeo, woodMat), new THREE.Mesh(villageSaltGeo, saltMat), mktAwning, anvil);
+  addCircleCollider(66, -3, 1.6, 26, 32);
 
   // Facility interactions
   extraInteractables.push(
@@ -849,37 +879,78 @@ export function buildFloor15MapFill(scene, mats, {
 
   // ============================================================================
   // 6. EAST VILLAGERS (2 non-quest NPCs) & PATROLLING SALT WORKER / GUARD
+  //    Upgraded with CC BY-SA 4.0 shared library NPC GLBs (../../shared/models/npcs/)
   // ============================================================================
+  const SHARED_NPC_BASE = '../../shared/models/npcs/';
   const villagerDefs = [
-    { id: 'marin', name: '老鹽婦・瑪琳', x: 67.5, z: -0.6, rotY: 2.3, coat: 0x7c4f3d, trim: 0xe6d5b8, hair: 0xc2c8d1, hat: true,
+    { id: 'marin', name: '老鹽婦・瑪琳', sub: 'SALT MARKET VENDOR', x: 67.5, z: -0.6, rotY: 2.3, coat: 0x7c4f3d, trim: 0xe6d5b8, hair: 0xc2c8d1, hat: true,
+      glb: 'npc_female_blacksmith_classic.glb', height: 1.64, role: 'npc_female',
       line: '「索爾特崖曬出的粗鹽比主城便宜三成。想買煙燻魚排或鹽漬餌筐，直接點市集攤位就行啦！」' },
-    { id: 'torren', name: '候船管理員・托倫', x: 59.5, z: -4.2, rotY: -1.6, coat: 0x2c475a, trim: 0xf5b041, hair: 0x4b3d30, hat: false,
+    { id: 'torren', name: '候船管理員・托倫', sub: 'FERRY STATION MASTER', x: 59.5, z: -4.2, rotY: -1.6, coat: 0x2c475a, trim: 0xf5b041, hair: 0x4b3d30, hat: false,
+      glb: 'npc_potion_crystal_merchant.glb', height: 1.70, role: 'npc_male',
       line: '「吊籠跨過眼前這 116 公尺峽口只要十幾秒，不過陣風超過 14 m/s 瑪爾塔那頭就會拉紅旗停駛。」' }
   ];
   villagerDefs.forEach((v) => {
     const gy = yOf(v.x, v.z);
-    const mesh = buildTinyVillagerMesh(v.coat, v.trim, v.hair, v.hat);
-    mesh.position.set(v.x, gy, v.z);
-    mesh.rotation.y = v.rotY;
-    fillRoot.add(mesh);
-    extraNpcs.push({ def: { id: v.id, name: v.name, x: v.x, z: v.z }, mesh, y: gy });
+    const holder = new THREE.Group();
+    holder.position.set(v.x, gy, v.z);
+    holder.rotation.y = v.rotY;
+    const procBody = buildTinyVillagerMesh(v.coat, v.trim, v.hair, v.hat);
+    holder.add(procBody);
+    const nameplate = makeFloatingLabel(v.name, v.sub, '#34e0a1');
+    nameplate.scale.set(2.3, 0.58, 1);
+    nameplate.position.set(0, 2.15, 0);
+    holder.add(nameplate);
+    fillRoot.add(holder);
+    addCircleCollider(v.x, v.z, 0.75, gy - 1, gy + 3);
+    const entry = { def: { id: v.id, name: v.name, x: v.x, z: v.z }, mesh: holder, y: gy, rig: null };
+    extraNpcs.push(entry);
     extraInteractables.push({
       id: `npc_extra_${v.id}`, type: 'villager_talk', name: v.name, text: v.line,
       x: v.x, y: gy, z: v.z, radius: 4.0,
       label: `[E] 與「${v.name}」交談`
     });
+    loadModelFromUrl(`${SHARED_NPC_BASE}${v.glb}`, {
+      targetHeight: v.height,
+      role: v.role,
+      enableAutoRig: true
+    }).then((rig) => {
+      if (!rig?.group) return;
+      procBody.visible = false;
+      holder.add(rig.group);
+      entry.rig = rig;
+      rig.updatePose?.({ speed: 0, walkPhase: 0, time: 0, combatReady: false });
+      onAsyncUpdate?.();
+    }).catch(() => {});
   });
 
   // Fixed-loop walking patrols (1 East salt worker, 1 West harbor guard)
-  const addPatrol = (pts, coat, trim, hair, speed) => {
-    const mesh = buildTinyVillagerMesh(coat, trim, hair, false);
+  const addPatrol = (pts, coat, trim, hair, speed, glb, height, role) => {
+    const holder = new THREE.Group();
     const gy = yOf(pts[0][0], pts[0][1]);
-    mesh.position.set(pts[0][0], gy, pts[0][1]);
-    fillRoot.add(mesh);
-    patrols.push({ mesh, pts, curIdx: 0, speed, pos: new THREE.Vector3(pts[0][0], gy, pts[0][1]) });
+    holder.position.set(pts[0][0], gy, pts[0][1]);
+    const procBody = buildTinyVillagerMesh(coat, trim, hair, false);
+    holder.add(procBody);
+    fillRoot.add(holder);
+    const entry = { mesh: holder, procBody, rig: null, pts, curIdx: 0, speed, walkPhase: 0, pos: new THREE.Vector3(pts[0][0], gy, pts[0][1]) };
+    patrols.push(entry);
+    if (glb) {
+      loadModelFromUrl(`${SHARED_NPC_BASE}${glb}`, {
+        targetHeight: height,
+        role,
+        enableAutoRig: true
+      }).then((rig) => {
+        if (!rig?.group) return;
+        procBody.visible = false;
+        holder.add(rig.group);
+        entry.rig = rig;
+        rig.updatePose?.({ speed: 0.48, walkPhase: 0, time: 0, combatReady: false });
+        onAsyncUpdate?.();
+      }).catch(() => {});
+    }
   };
-  addPatrol([[64, 10], [80, 10], [80, -8], [64, -8]], 0x6c6852, 0xe8e0cc, 0x3b2f24, 2.2);
-  addPatrol([[-98, 12], [-72, 12], [-72, -16], [-98, -16]], 0x263849, 0xd4a359, 0x2b2b2e, 2.5);
+  addPatrol([[64, 10], [80, 10], [80, -8], [64, -8]], 0x6c6852, 0xe8e0cc, 0x3b2f24, 2.2, 'npc_intel_ranger.glb', 1.70, 'npc_male');
+  addPatrol([[-98, 12], [-72, 12], [-72, -16], [-98, -16]], 0x263849, 0xd4a359, 0x2b2b2e, 2.5, 'npc_town_gate_guard.glb', 1.80, 'npc_male');
 
   // ============================================================================
   // 7. LANDSCAPE LAYERS (Salt-Pan Grid, Specular Puddles, Sea-Stacks, Boss Claw Marks & Salt Pillars, Horizon Silhouettes)
@@ -927,18 +998,15 @@ export function buildFloor15MapFill(scene, mats, {
   const stackIm = makeInst(new THREE.CylinderGeometry(0.8, 1.4, 2.2, 6), stoneMat, stackItems, true, true);
   [moundIm, stackIm].forEach((m) => m && fillRoot.add(m));
 
-  // Boss Approach Narrative: Giant Claw Marks + Salt Pillar Arena Boundary (Z-135..-172)
+  // Boss Approach Narrative: Giant Claw Marks (1 InstancedMesh) + Salt Pillar Arena Boundary (Z-135..-172)
   const clawTex = makeClawMarkTexture();
   const clawMat = new THREE.MeshBasicMaterial({ map: clawTex, transparent: true, opacity: 0.86, depthWrite: false });
-  [
-    { x: -3.2, z: -138, ry: 0.3 }, { x: 2.8, z: -145, ry: -0.25 },
-    { x: -2.0, z: -152, ry: 0.15 }, { x: 3.4, z: -157, ry: -0.4 }
-  ].forEach((c) => {
-    const decal = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.8), clawMat);
-    decal.rotation.set(-Math.PI / 2, 0, c.ry);
-    decal.position.set(c.x, getFloor15Height(c.x, c.z) + 0.12, c.z);
-    fillRoot.add(decal);
-  });
+  const clawItems = [
+    { x: -3.2, z: -138, rz: 0.3 }, { x: 2.8, z: -145, rz: -0.25 },
+    { x: -2.0, z: -152, rz: 0.15 }, { x: 3.4, z: -157, rz: -0.4 }
+  ].map((c) => ({ x: c.x, y: getFloor15Height(c.x, c.z) + 0.12, z: c.z, rx: -Math.PI / 2, rz: c.rz }));
+  const clawIm = makeInst(new THREE.PlaneGeometry(5.6, 2.8), clawMat, clawItems, false, false);
+  if (clawIm) fillRoot.add(clawIm);
   const bossPillarItems = [];
   for (let i = 0; i < 6; i++) {
     const ang = Math.PI * 0.14 + (i / 5) * Math.PI * 0.72;
@@ -998,6 +1066,13 @@ export function buildFloor15MapFill(scene, mats, {
     for (let i = 0; i < mistBands.length; i++) {
       mistBands[i].position.x = (i === 0 ? -12 : 18) + Math.sin(elapsed * 0.14 + i * 2) * 14;
     }
+    // Gentle idle breathing for East Saltledge shared-GLB villagers
+    for (let i = 0; i < extraNpcs.length; i++) {
+      const n = extraNpcs[i];
+      if (n.rig?.updatePose) {
+        n.rig.updatePose({ speed: 0, walkPhase: 0, time: elapsed + i * 1.3, combatReady: false });
+      }
+    }
     // Animate patrolling salt worker & harbor guard
     for (let i = 0; i < patrols.length; i++) {
       const p = patrols[i];
@@ -1013,8 +1088,11 @@ export function buildFloor15MapFill(scene, mats, {
         p.pos.y = yOf(p.pos.x, p.pos.z);
         p.mesh.position.copy(p.pos);
         p.mesh.rotation.y = Math.atan2(dx, dz);
-        const legs = p.mesh.userData.legs;
-        if (legs) {
+        if (p.rig?.updatePose) {
+          p.walkPhase = (p.walkPhase || 0) + dt * p.speed * 1.6;
+          p.rig.updatePose({ speed: 0.48, walkPhase: p.walkPhase, time: elapsed + i * 2.1, combatReady: false });
+        } else if (p.procBody?.userData?.legs) {
+          const legs = p.procBody.userData.legs;
           const swing = Math.sin(elapsed * 7.2 + i) * 0.35;
           legs[0].rotation.x = swing;
           legs[1].rotation.x = -swing;

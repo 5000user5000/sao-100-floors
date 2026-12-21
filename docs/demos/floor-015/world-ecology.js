@@ -81,12 +81,24 @@ const NICHE_COORDS = [
 /** Semantic exclusion mask: keeps roads, ramps, bridges, cableway, safe-zone town decks & landmarks clear */
 function isExcludedPlacement(x, z, allowShore = false) {
   const rad = Math.hypot(x, z);
-  if (rad > 194) return true;
+  if (rad > 322) return true;
 
   // 1. Brinehold Main Town Plaza & Buildings (+32m West Plateau)
   if (x > -140 && x < -50 && z > -46 && z < 50) return true;
   // 2. East Saltledge Village, Caravan Hall, Smokehouse & Salt Pans (+28m East)
   if (x > 50 && x < 96 && z > -24 && z < 26) return true;
+  // 2b. Outer Circular Disc Towns, Markets, Windmills, Ruins & Roads (R<=320m)
+  if (Math.hypot(x + 198, z) < 42) return true;
+  if (Math.hypot(x + 258, z + 36) < 22) return true;
+  if (Math.hypot(x + 285, z - 34) < 16) return true;
+  if (Math.hypot(x + 170, z + 135) < 30) return true;
+  if (Math.hypot(x + 115, z + 212) < 28) return true;
+  if (Math.hypot(x + 195, z - 165) < 34) return true;
+  if (Math.hypot(x - 216, z - 10) < 44) return true;
+  if (Math.hypot(x - 166, z + 144) < 30) return true;
+  if (Math.hypot(x - 166, z - 144) < 30) return true;
+  if (Math.hypot(x - 225, z - 212) < 20) return true;
+  if (Math.hypot(x, z - 212) < 20) return true;
   // 3. North Anchorpost Vanguard Base (+22m)
   if (Math.hypot(x - 44, z + 124) < 23) return true;
   // 4. East Cliffline Timber Catwalk, Spawn Platform (x=78, z=-64) & Suspension Bridge Corridor
