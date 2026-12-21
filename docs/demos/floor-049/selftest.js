@@ -8,6 +8,7 @@ import {NPC_IDS, view} from './features/dialogue.js';
 import {inHollow} from './features/hollow.js';
 import {selftestCanopy} from './selftest-canopy.js';
 import {selftestCamera} from './selftest-camera.js';
+import {selftestDialogue} from './selftest-dialogue.js';
 import {solidTests} from "./selftest-solid.js";
 import atlasTests from './selftest-atlas.js';
 import propsTests from './selftest-props.js';
@@ -451,6 +452,7 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   const T = await import("./render/terrain.js"), GW = await import("./scenes/groundwork.js"), g = GW.groundSites(T, S), g2 = GW.groundSites(T, S);
   selftestCanopy(ok, T, S);
   selftestCamera(ok);
+selftestDialogue(ok);
   ok("[谷底] 碎石確定性、碎石不壓路面（距路中線 > 6 m）", JSON.stringify(g) === JSON.stringify(g2) && g.rocks.length >= 300 && g.rocks.every(q => Math.abs(q.z - T.roadZ(q.x)) > 5.9));
 }
 
