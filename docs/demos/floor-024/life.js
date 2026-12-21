@@ -12,8 +12,8 @@ const loading = {};
 // The feature check: null when the flag is off (nothing is fetched) or the import fails.
 export function loadMinigames(on = enabled, base = MG_URL) {
   if (!on) return Promise.resolve(null);
-  loading[base] ??= Promise.all([import(base+'index.js'),import(base+'panel.js')])
-    .then(([core,panel]) => (core.createMinigame && panel.mountMinigamePanel ? {...core,mountMinigamePanel:panel.mountMinigamePanel} : null)).catch(() => null);
+  loading[base] ??= Promise.all([import(base+'index.js'),import(base+'panel.js'),import(base+'sfx.js').catch(() => ({}))])
+    .then(([core,panel,sounds]) => (core.createMinigame && panel.mountMinigamePanel ? {...core,mountMinigamePanel:panel.mountMinigamePanel,createMinigameSfx:sounds.createMinigameSfx} : null)).catch(() => null);
   return loading[base];
 }
 
@@ -54,6 +54,7 @@ export function createLife(ctx) {
   }
   // Runs one minigame. `done(result)` is called once: success, skipped, fail or aborted. The first time of each game a lesson
   // of four lines comes first; the game starts when it is read (or skipped).
+  let mgSfx = null, unhear = null;
   function play(type, opts, title, done, who = teachers[type]) {
     if (!ctx.mg || game || lesson) return null;
     if (!taught.taught[type] && talk[who]) {
@@ -70,6 +71,13 @@ export function createLife(ctx) {
     onDone = r => { const e = r.status === 'fail' ? 'fail' : r.quality === 'perfect' ? 'perfect' : r.status === 'success' ? 'success' : null; done?.(r); const t = e && line(who,e); if (t) say(t); };
     g.on('success',() => settle(g.result())); g.on('fail',() => settle(g.result())); // abort ends in 'fail' too
     panel = ctx.mount?.(g,{title,names:opts.names}) ?? null;
+    // The game's own sounds (casting, cutting, success, failure), at the page's effect volume and off with the sound switch.
+    if (ctx.mg.createMinigameSfx) {
+      mgSfx ??= ctx.mg.createMinigameSfx({volume:.8});
+      const level = ctx.sfxLevel?.() ?? .8;
+      mgSfx.setVolume(level); mgSfx.setEnabled(level > 0);
+      unhear = mgSfx.attach(g);
+    }
     sfx?.play('quest-page');
     return {game:g,abort:() => close()};
   }
@@ -77,7 +85,10 @@ export function createLife(ctx) {
     if (settled) return;
     settled = true;
     const f = onDone;
-    panel?.destroy?.(); panel = null; game = null; kind = null; onDone = null;
+    // The result banner of the panel stays a moment before the panel goes.
+    const p = panel, stop = unhear; unhear = null;
+    if (p && r.status !== 'aborted') setTimeout(() => { p.destroy?.(); stop?.(); },1400); else { p?.destroy?.(); stop?.(); }
+    panel = null; game = null; kind = null; onDone = null;
     f?.(r);
   }
   // The lesson box: 「開始」 starts the game and marks the lesson read, 「先不了」 leaves it unread and gives back what the owner took.
