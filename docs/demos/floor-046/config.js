@@ -46,10 +46,20 @@ export function lanternReach(i) { // 池心沿 lanternDir 到池岸的距離（�
   const [x, z] = LANTERN_EDGE[i]; return Math.hypot(x - POND.x, z - POND.z);
 }
 
-// 兩座觀測亭：觀魚亭（池東孤石 6 m）、聽雨亭（池西土丘 4 m）
+// 無字殿院（design-spec.yaml floor_layout.boss_room）：四面白牆圍合、上方露天。東西牆 x = ±32（東西 64 m）。
+// 殿、平台、方池、燈籠位置維持舊值不動，所以南北向由殿後北牆 z = -57 到南牆 z = 26（見 README 的偏差說明）。
+export const COURT = { x: 32, zN: -57, zS: 26, wallH: 7.8 };
+// Boss 大門：南牆正中，高 9 m 素木雙扇門（每扇寬 2.6 m），向院內開；openSec = 推開所需秒數
+export const GATE = { x: 0, z: COURT.zS, halfW: 2.6, h: 9, openSec: 2.6, closeSec: 3.2, reach: 4.2 };
+// 南牆下鐵柵水門：明渠 x 12–16，池南岸接到牆外水園大池；渠中段一座石板平橋讓人走過
+export const WATERGATE = { x0: 12, x1: 16, bridgeZ0: 22.4, bridgeZ1: 24.6, outerZ: 46 };
+// 玩家開場位置：院門外南側的石板路上
+export const START = { x: 0, z: 38 };
+
+// 兩座觀測亭：倚院牆而建。觀魚亭（東院牆，孤石 6 m）、聽雨亭（西院牆邊，土丘 4 m）。高度與玩法不變，只是位置貼牆。
 export const PAV = {
-  east: { id: 'east', name: '觀魚亭', x: 37, z: -8, h: 6, yaw: -Math.PI / 2 },
-  west: { id: 'west', name: '聽雨亭', x: -37, z: -8, h: 4, yaw: Math.PI / 2 },
+  east: { id: 'east', name: '觀魚亭', x: 33, z: -8, h: 6, yaw: -Math.PI / 2 },
+  west: { id: 'west', name: '聽雨亭', x: -34, z: -8, h: 4, yaw: Math.PI / 2 },
 };
 
 // 世界旗標（boss.md「世界旗標的影響」表）。網址 ?flags=schedule,forced,sketch（也接受完整旗標名）

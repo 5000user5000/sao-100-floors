@@ -337,7 +337,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
 
   function* intro() { // 登場：從池底沿石坡爬上岸，池水順背甲與碑身流下
     B.phase = 0; B.colliderOn = false; setCur('登場', 'act', 9);
-    P().set(0, Y_LURK, -3); B.yaw = Math.PI; poseReset(); say('殿門推開，池水翻湧——贔屓從殿前大池爬上岸', 3.4);
+    P().set(0, Y_LURK, -3); B.yaw = Math.PI; poseReset(); say('院門在身後闔上，池水翻湧——贔屓從殿前大池爬上岸', 3.4);
     yield* wait(1.6);
     yield* pathMove([{ x: 0, y: Y_LURK, z: -7.5, pitch: -0.05 }, { x: 0, z: -10.5, y: -6.5, pitch: -0.45 }], 6, splashCheck);
     yield* pathMove([{ x: 0, z: -20, y: 0, rampY: true, pitch: -0.5 }], 3.2, (k) => { splashCheck(); const s = steleTop(); if (Math.random() < 0.5) fxp.drip(s.x, s.y - 1, s.z); });

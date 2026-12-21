@@ -67,8 +67,11 @@ export async function createPlayer({ scene }) {
   // 碰撞：池、平台邊界、燈籠、殿、贔屓（由呼叫端提供）
   function collide(world, extra) {
     const p = P.pos; const R = 0.45;
-    p.x = THREE.MathUtils.clamp(p.x, -PLATFORM.halfW + R, PLATFORM.halfW - R);
-    p.z = THREE.MathUtils.clamp(p.z, PLATFORM.zNorth + R, PLATFORM.zSouth - R);
+    if (world.clamp) world.clamp(p, R);                                    // 開戰前（院門外、推門、進院）由 main.js 提供的走動範圍
+    else {
+      p.x = THREE.MathUtils.clamp(p.x, -PLATFORM.halfW + R, PLATFORM.halfW - R);
+      p.z = THREE.MathUtils.clamp(p.z, PLATFORM.zNorth + R, PLATFORM.zSouth - R);
+    }
     pushOutOfPond(p, 0.7 + R);
     for (const c of world.circles) { const ox = p.x - c.x, oz = p.z - c.z, d = Math.hypot(ox, oz), m = c.r + R; if (d < m) { const k = m / Math.max(d, 1e-4); p.x = c.x + ox * k; p.z = c.z + oz * k; } }
     const h = world.hallRect;
