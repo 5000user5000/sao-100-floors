@@ -1,8 +1,11 @@
 // The daily board: three cards a day drawn from hand-written templates, taken, done and handed in at the board. No DOM and no Three.js here.
 // The dialogue it shows has the shape of the story's dialog (title, text, note, skip, next, choices), so the HUD draws it like any other.
 import { keys } from './store.js';
-import { types, perDay, changeHour, exp, spots, givers, templates, names, kinds, routeNames } from './board-data.js';
+import { types, perDay, changeHour, exp, spots, givers, templates, names, kinds, routeNames, starter } from './board-data.js';
 import { items } from './drops-data.js';
+import { consumables } from './shop-data.js';
+
+const itemName = id => items[id]?.[0] ?? consumables[id]?.name ?? id;
 
 const hours = 3600e3, near = 6; // metres from the end of a road that counts as having reached it
 
@@ -28,7 +31,7 @@ export function draw(key, available = () => true) {
   const cards = [];
   for (const type of pool) {
     if (cards.length >= perDay) break;
-    const ids = Object.keys(templates).filter(id => templates[id].type === type && available(templates[id]));
+    const ids = Object.keys(templates).filter(id => templates[id].type === type && !templates[id].starter && available(templates[id]));
     if (!ids.length) continue;
     const template = ids[Math.floor(random()*ids.length)], t = templates[template], params = {};
     if (t.options) {
@@ -82,10 +85,18 @@ export function createBoard(ctx) {
     const today = dayKey(now());
     if (day && today <= day) return;
     day = today;
-    cards = draw(today,available);
+    const first = cards.find(c => c.template === starter && c.state !== 'done');
+    cards = [...(first ? [first] : []),...draw(today,available)];
     save();
   }
+  // The starter card leads the list until it has been claimed; once handed in it leaves at the next look at the board.
+  function welcome() {
+    const at = cards.findIndex(c => c.template === starter);
+    if (claimed.includes(starter)) { if (at >= 0 && cards[at].state === 'done') { cards.splice(at,1); save(); } return; }
+    if (at < 0) { cards.unshift({template:starter,params:{who:['board'],count:1},state:'open',progress:{}}); save(); }
+  }
   sync();
+  welcome();
   const spec = card => templates[card.template];
   const need = card => card.params.count ?? 1;
   const ready = card => {
@@ -103,12 +114,12 @@ export function createBoard(ctx) {
     if (type === 'patrol') return '走到「'+(routeNames[p.route] ?? p.route)+'」的兩端（'+(d.a ? '一端到了' : '還沒到')+'、'+(d.b ? '另一端到了' : '還沒到')+'）';
     if (type === 'talk') return '和'+p.who.map(id => names[id]).join('、')+'說話（已問 '+(d.told?.length ?? 0)+'/'+p.who.length+'）';
     if (type === 'search') return '到'+spots[p.spot].area+'，調查'+spots[p.spot].label.replace('查看','')+(d.found ? '（已調查）' : '');
-    if (type === 'gather') return '親手採集'+items[p.item][0]+' ×'+need(card)+(spec(card).night ? '（夜間）' : '')+(spec(card).low ? '（退水時）' : '')+'（已採 '+Math.min(d.n ?? 0,need(card))+'，背包現有 '+bag.count(p.item)+'）';
-    if (type === 'collect') return '準備'+items[p.item][0]+' ×'+need(card)+'（背包現有 '+bag.count(p.item)+'）';
+    if (type === 'gather') return '親手採集'+itemName(p.item)+' ×'+need(card)+(spec(card).night ? '（夜間）' : '')+(spec(card).low ? '（退水時）' : '')+'（已採 '+Math.min(d.n ?? 0,need(card))+'，背包現有 '+bag.count(p.item)+'）';
+    if (type === 'collect') return '準備'+itemName(p.item)+' ×'+need(card)+'（背包現有 '+bag.count(p.item)+'）';
     return '擊敗'+kinds[p.kind]+' ×'+need(card)+'（已擊敗 '+Math.min(d.n ?? 0,need(card))+'）';
   }
   const where = card => { const g = givers[spec(card).giver]; return g.area+'的'+g.name; };
-  const text = reward => reward.col+' Col、經驗值 '+exp+'、'+items[reward.item][0]+' ×'+(reward.n ?? 1);
+  const text = reward => reward.col+' Col、經驗值 '+exp+'、'+[[reward.item,reward.n ?? 1],...Object.entries(reward.more ?? {})].map(([id,n]) => itemName(id)+' ×'+n).join('、');
   const rewardText = card => {
     const {reward} = spec(card);
     return claimed.includes(card.template) ? '此委託已領過獎勵，仍可交件' : text(reward);
@@ -121,7 +132,13 @@ export function createBoard(ctx) {
   }
   function finish(card) {
     const {reward} = spec(card), first = !claimed.includes(card.template);
-    if (first && !bag.add(reward.item,reward.n ?? 1)) { shown = '背包已滿，騰出位置再來交件。'; return; }
+    if (first) {
+      const all = [[reward.item,reward.n ?? 1],...Object.entries(reward.more ?? {})], put = [];
+      for (const [id,n] of all) {
+        if (!bag.add(id,n)) { for (const [b,m] of put) bag.remove(b,m); shown = '背包已滿，騰出位置再來交件。'; return; }
+        put.push([id,n]);
+      }
+    }
     if (['collect','gather'].includes(kindOf(card))) bag.remove(card.params.item,need(card));
     if (first) { grant({exp,item:reward.item,col:reward.col}); claimed.push(card.template); }
     card.state = 'done';
@@ -142,7 +159,7 @@ export function createBoard(ctx) {
     // Where to look for the search cards in hand, and where a finished card is handed back to whoever gave it.
     spots() {
       const looks = taken('search').filter(c => !c.progress.found).map(c => ({name:'search:'+c.params.spot,center:spots[c.params.spot].center,reach:spots[c.params.spot].reach,label:spots[c.params.spot].label}));
-      const hands = cards.flatMap((c,i) => c.state === 'taken' && ready(c) ? [{name:'deliver:'+i,center:givers[spec(c).giver].center,reach:givers[spec(c).giver].reach,label:'向'+givers[spec(c).giver].name+'交件：'+spec(c).title}] : []);
+      const hands = cards.flatMap((c,i) => c.state === 'taken' && ready(c) && givers[spec(c).giver].center ? [{name:'deliver:'+i,center:givers[spec(c).giver].center,reach:givers[spec(c).giver].reach,label:'向'+givers[spec(c).giver].name+'交件：'+spec(c).title}] : []);
       return [...looks,...hands];
     },
     // A finished card is handed in to its giver; the dialogue closes with the answer.
@@ -172,7 +189,7 @@ export function createBoard(ctx) {
     // A herb was picked (not bought): counts for the cards taken before it, when the hour or the water asked for fits.
     picked(item, {night = false,low = false} = {}) { progress('gather',card => card.params.item === item && (!spec(card).night || night) && (!spec(card).low || low) && (card.progress.n = (card.progress.n ?? 0)+1)); },
     killed(kind) { progress('defeat',card => card.params.kind === kind && (card.progress.n = (card.progress.n ?? 0)+1)); },
-    open() { sync(); screen = 'list'; shown = null; sfx?.play('quest-page'); },
+    open() { sync(); welcome(); this.talked('board'); screen = 'list'; shown = null; sfx?.play('quest-page'); },
     close() { screen = null; },
     view() {
       if (screen === null) return null;
@@ -185,6 +202,7 @@ export function createBoard(ctx) {
       const card = cards[screen.card], s = spec(card);
       const choices = [];
       if (card.state === 'open') choices.push({label:'接取',to:'accept'});
+      if (card.state === 'taken' && ready(card) && !givers[s.giver].center) choices.push({label:'交件',to:'deliver'});
       choices.push({label:'返回',to:'list'});
       return {title:s.title+'（'+types[s.type]+'）',text:givers[s.giver].name+'：「'+s.ask+'」\n目標：'+goal(card)+'\n報酬：'+rewardText(card)+(card.state === 'done' ? '\n已交件' : card.state === 'taken' ? '\n完成後到'+where(card)+'交件' : ''),
         note:'',chart:false,skip:true,next:'',choices};
@@ -216,6 +234,7 @@ export function createBoard(ctx) {
         sfx?.play('quest-accept');
         return true;
       }
+      if (to === 'deliver' && card.state === 'taken' && ready(card) && !givers[spec(card).giver].center) { finish(card); return true; }
       return false;
 
     },

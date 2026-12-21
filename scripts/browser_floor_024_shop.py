@@ -34,6 +34,7 @@ def run(opened):
         box = page.locator("#clueDialog").bounding_box()
         assert box["y"] >= 0 and box["y"] + box["height"] <= 390 + 1, box
         tap(page, "買東西")
+        page.evaluate("test24.wallet.spend(test24.wallet.col)")  # the wallet starts with Col, so empty it
         tap(page, "回復藥水")
         assert "Col 不夠" in page.locator("#clueDialog").inner_text()
         page.evaluate("test24.wallet.add(1000)")
@@ -95,3 +96,5 @@ def run(opened):
         page.keyboard.press("Escape")
         page.wait_for_function(f"!({OPEN})", timeout=5000)
         page.wait_for_function("!test24.shop.opened", timeout=5000)
+
+

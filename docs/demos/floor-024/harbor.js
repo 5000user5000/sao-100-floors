@@ -34,30 +34,58 @@ export async function loadHarbor(scene, land) {
   }
   const thin = {};
   for (const name of ['Rail','Lamp','Beacon']) thin[name] = seeThrough(kit.getObjectByName(name).material.clone());
+  const at = new T.Object3D();
+  function matrixOf([x,y,z,s=1,turn=0,thin=1]) {
+    at.position.set(x,y,z);
+    at.rotation.y = turn;
+    at.scale.set(s,thin,thin);
+    at.updateMatrix();
+    return at.matrix.clone();
+  }
   function batch(name,points) {
     const source = kit.getObjectByName(name);
     const mesh = new T.InstancedMesh(source.geometry,thin[name] ?? source.material,points.length);
-    const at = new T.Object3D();
-    points.forEach(([x,y,z,s=1,turn=0,thin=1],i)=>{
-      at.position.set(x,y,z);
-      at.rotation.y = turn;
-      at.scale.set(s,thin,thin);
-      at.updateMatrix();
-      mesh.setMatrixAt(i,at.matrix);
-    });
+    points.forEach((p,i) => mesh.setMatrixAt(i,matrixOf(p)));
     scene.add(mesh);
   }
-  // One batch per road and its platforms. Smaller batches cost more draws than they save.
+  // Rails, lamps and piles of every road share one mesh each and only the ones near the player are filled in, so a long road costs
+  // three draws and never the whole floor's triangles. Thin posts: no shadow of their own.
+  const windows = {Rail:[],Lamp:[],Beacon:[]};
+  const reach = {laptop:160,phone:90};
+  const stock = (name,points) => windows[name].push(...points.map(p => ({x:p[0],z:p[2],m:matrixOf(p)})));
   for (const road of land.roads.filter(r => r.surface !== 'pier')) {
     const {rails,lamps,piles} = railings(land,road);
-    batch('Rail',rails.map(([x,y,turn,s,thin])=>[x,.8,-y,s,turn,thin]));
-    batch('Lamp',lamps.map(([x,y])=>[x,1.94,-y]));
-    if (piles.length) batch('Beacon',piles.map(([x,y])=>[x,-3.83,-y]));
+    stock('Rail',rails.map(([x,y,turn,s,thin])=>[x,.8,-y,s,turn,thin]));
+    stock('Lamp',lamps.map(([x,y])=>[x,1.94,-y]));
+    stock('Beacon',piles.map(([x,y])=>[x,-3.83,-y]));
+  }
+  stock('Beacon',[[-424,.8,-5.5],[-424,.8,5.5]]);
+  stock('Lamp',[[-424,5.49,-5.5],[-424,5.49,5.5],[-430.9,3.25,-2.75]]);
+  const shown = Object.entries(windows).map(([name,list]) => {
+    const source = kit.getObjectByName(name);
+    const mesh = new T.InstancedMesh(source.geometry,thin[name] ?? source.material,Math.max(1,list.length));
+    mesh.count = 0;
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    mesh.userData.flat = true;
+    mesh.name = 'harbor:'+name;
+    scene.add(mesh);
+    return {list,mesh};
+  });
+  let around = null, wide = null;
+  function fill(x,z,quality) {
+    if (around && wide === quality && Math.hypot(x-around[0],z-around[1]) < 4) return;
+    around = [x,z]; wide = quality;
+    const r2 = reach[quality === 'laptop' ? 'laptop' : 'phone']**2;
+    for (const {list,mesh} of shown) {
+      let n = 0;
+      for (const p of list) if ((p.x-x)**2+(p.z-z)**2 < r2) mesh.setMatrixAt(n++,p.m);
+      mesh.count = n;
+      mesh.visible = n > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   }
   const mine = name => land.props.filter(p => p.kind === name).map(p => [p.center[0],p.level ?? .8,-p.center[1],1,p.rot*Math.PI/180]);
-  const beacons = [[-424,.8,-5.5],[-424,.8,5.5]];
-  batch('Beacon',beacons);
-  batch('Lamp',[...beacons.map(([x,,z])=>[x,5.49,z]),[-430.9,3.25,-2.75]]);
   batch('Casks',[[-435,.8,-6.8],[-433.7,.8,-6.8],...mine('Casks')]);
   batch('FishRack',[[-433.85,.8,-6.65],...mine('FishRack')]);
   batch('Shore',mine('Shore'));
@@ -89,6 +117,7 @@ export async function loadHarbor(scene, land) {
   return {
     frame: board=>put('Frame',0,-2.95,0,board),
     canopy: ferry=>put('Awning',0,0,0,ferry),
+    place:fill,
     update(eve) {
       glass.emissiveIntensity = eve ? 2.8 : .08;
     }

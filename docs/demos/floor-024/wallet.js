@@ -2,16 +2,17 @@
 import { keys } from './store.js';
 
 export const most = 99999999;
+export const startCol = 500;
 
 export function createWallet(store) {
-  let col = 0, warning = '', listeners = [];
+  let col = startCol, warning = '', listeners = [];
   try {
     const data = JSON.parse(store?.getItem(keys.wallet) ?? 'null');
     if (data !== null) {
       if (data?.version !== 1 || !Number.isInteger(data.col) || data.col < 0) throw Error();
       col = Math.min(most,data.col);
     }
-  } catch { warning = 'Col 紀錄無法讀取，錢包暫時是空的'; }
+  } catch { col = 0; warning = 'Col 紀錄無法讀取，錢包暫時是空的'; }
   function changed() {
     try { store?.setItem(keys.wallet,JSON.stringify({version:1,col})); } catch { warning = '本次 Col 紀錄未保存'; }
     listeners.forEach(run => run());

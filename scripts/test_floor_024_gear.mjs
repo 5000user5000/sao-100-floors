@@ -4,13 +4,15 @@ import { createGear } from '../docs/demos/floor-024/gear.js';
 import { createSmithy } from '../docs/demos/floor-024/smithy.js';
 import { specs, codes, orders, capacity, strength, aux } from '../docs/demos/floor-024/gear-data.js';
 import { createLocalBag } from '../docs/demos/floor-024/bag.js';
-import { createWallet } from '../docs/demos/floor-024/wallet.js';
+import { createWallet, startCol } from '../docs/demos/floor-024/wallet.js';
+// New wallets start with startCol (no save); these tests begin from an empty wallet.
+const emptyWallet = store => { const w = createWallet(store); w.spend(startCol); return w; };
 import { keys } from '../docs/demos/floor-024/store.js';
 
 const memory = () => { const data = new Map(); return {getItem:k => data.get(k) ?? null,setItem:(k,v) => data.set(k,v),data}; };
 function make({level = 38,random = () => 0,store = memory(),claimed = false,col = 10000} = {}) {
   const lv = {level}, fight = {on:false}, flag = {claimed};
-  const bag = createLocalBag({store}), wallet = createWallet(store);
+  const bag = createLocalBag({store}), wallet = emptyWallet(store);
   if (col) wallet.add(col);
   const gear = createGear({store,bag,wallet,level:() => lv.level,fighting:() => fight.on,claimed:() => flag.claimed,random:() => random()});
   return {store,bag,wallet,gear,lv,fight,flag};

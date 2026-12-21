@@ -79,6 +79,14 @@
     {"kind": "travel-stone", "center": [1846.2, 945.8], "rot": 90, "radius": 0.5, "range": 120},
     {"kind": "tree-root", "center": [1853.5, 952.8], "radius": 1.0}
    ]
+  },
+  "old-sluice": {
+   "outline": [[-6, 2356], [6, 2356], [6, 2382], [-6, 2382]],
+   "bare": true,
+   "arrive": [0, 2367.2], "level": 3.0, "yaw": 1.57, "stone": [1.6, 2368],
+   "props": [
+    {"kind": "travel-stone", "center": [1.6, 2368], "level": 3.0, "rot": 90, "radius": 0.5, "range": 120}
+   ]
   }
  },
  "planned": {

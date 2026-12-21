@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { expToNext, hpMax, decay, monsterExp, killExp, start } from '../docs/demos/floor-024/growth-data.js';
+import { expToNext, hpMax, decay, monsterExp, killExp, start, killRate } from '../docs/demos/floor-024/growth-data.js';
 import { createGrowth } from '../docs/demos/floor-024/growth.js';
 import { roll, table, items } from '../docs/demos/floor-024/drops-data.js';
 import { createLocalBag } from '../docs/demos/floor-024/bag.js';
@@ -20,8 +20,8 @@ test('the curve: Lv.38 start, EXP to next and HP by the upstream formula', () =>
 });
 
 test('monsters give a hundredth of the next level, with decay by level gap and 15% more for the last hit', () => {
-  assert.equal(monsterExp(38),Math.round(expToNext(38)/100));
-  assert.equal(monsterExp(42,'guard'),3*Math.round(expToNext(42)/100));
+  assert.equal(monsterExp(38),Math.round(Math.round(expToNext(38)/100)*killRate));
+  assert.equal(monsterExp(42,'guard'),3*Math.round(Math.round(expToNext(42)/100)*killRate));
   assert.equal(decay(38,38),1);
   assert.equal(decay(45,38),1);
   assert.equal(decay(46,38),.1);

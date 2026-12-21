@@ -50,7 +50,7 @@ function climb({points, rise:[from,to]}) {
 
 // `fields` are grounds with heights of their own: {id, props, on(x,y), stand(x,y,from), along(x,y)}.
 export function createLand({places,routes}, city, fields = []) {
-  const islands = places.filter(p => p.open && p.id !== 'panareze' && !fields.some(f => f.id === p.id)), under = (x,y) => fields.find(f => f.on(x,y));
+  const islands = places.filter(p => p.open && p.id !== 'panareze' && !p.bare && !fields.some(f => f.id === p.id)), bare = places.filter(p => p.open && p.bare), under = (x,y) => fields.find(f => f.on(x,y));
   // A road behind a flag is built anyway and walked only while its route is open (the flag can be set during play).
   const open = routes.filter(r => r.open || r.requires).map(r => Object.defineProperty({...r,polygon:ribbon(r.points,r.width)},'open',{get:() => r.open,enumerable:true}));
   // A road with "rise":[from,to] climbs evenly along its length. It is walked like the rest, but drawn by causeway.js.
@@ -59,7 +59,7 @@ export function createLand({places,routes}, city, fields = []) {
   const decks = [...roads,...stops];
   const surfaces = [...islands.map(i => i.outline),...decks.map(d => d.polygon)].map(ring => ({ring,
     box:[0,1].map(k => [Math.min(...ring.map(p => p[k])),Math.max(...ring.map(p => p[k]))])}));
-  const props = [...islands,...decks].flatMap(d => d.props ?? []);
+  const props = [...islands,...bare,...decks].flatMap(d => d.props ?? []);
   const solids = [...islands.flatMap(i => Object.values(i.spots ?? {})),...props.filter(p => p.radius)];
   // A ledge is solid along its length, everything else is a circle.
   const distance = (p,{center:[x,y],length = 0,radius,rot = 0}) => {

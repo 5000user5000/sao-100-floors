@@ -31,7 +31,7 @@ const shownFor = 75, resting = 45; // steps the name of a skill stays, and betwe
 // A value of a move, or the one for hit i when it has a list.
 const each = (value, i) => Array.isArray(value) ? value[i] : value;
 
-export async function createFight({player, hero, scene, pieces, field, ground, line, skillsOf, debug, foes, vitals, struck = () => {}, status = null, kit = null, wear = () => {}, fallen, learn = {cast() {}, parried() {}}}) {
+export async function createFight({player, hero, scene, pieces, field, ground, line, skillsOf, debug, foes, vitals, struck = () => {}, status = null, kit = null, edge = {attack:() => 1, guard:() => 1}, wear = () => {}, thump = () => {}, fallen, learn = {cast() {}, parried() {}}}) {
   const arms = await loadWeapons(heroes), dummiesHere = createDummies(pieces,field), targets = [...dummiesHere,...foes.targets];
   const calm = matchMedia('(prefers-reduced-motion:reduce)'), fx = createStrikeFx(scene,{calm:calm.matches});
   const sound = createStrikeSound(line), combo = createCombo(), tracing = debug ? createStrikeDebug(scene,targets) : null;
@@ -182,7 +182,7 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
         if (target.kind !== 'rival') { if (!got.foes.size) worn(kit?.hitWeapon(spec.id)); got.foes.add(i); }
       } else got.dummies.add(i);
     }
-    const value = Math.round(damage*combo.hit()*share*(kit?.attack(spec.id) ?? 1)), {rate,hit} = skillRules.energy;
+    const value = Math.round(damage*combo.hit()*share*(kit?.attack(spec.id) ?? 1)*edge.attack(spec.id)), {rate,hit} = skillRules.energy;
     if (!move.fixed) skills.gain(move.name ? hit : damage*rate);
     const along = new T.Vector3(...blade(1)[1]).sub(new T.Vector3(...blade(0)[1])).normalize();
     const out = new T.Vector3(player.position.x-foot[0],0,player.position.z-foot[2]).normalize();
@@ -192,6 +192,8 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
     fx.sparks(mark,outward,along,heavy);
     fx.slash(mark,along,outward,lit(),heavy);
     sound.hit(spec.id,heavy);
+    // Foes answer a blow with their own cry (steps.js); the dummies have none, so they knock like wood.
+    if (!foes.targets.includes(target)) thump(heavy);
     target.push(along,out.clone().negate(),heavy);
     target.hit?.(point, share/3);
     target.hurt?.(value);
@@ -307,7 +309,7 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
   }
   function suffer(amount, point) {
     if (!amount) return;
-    amount *= kit?.guard(spec.id) ?? 1;
+    amount *= (kit?.guard(spec.id) ?? 1)*edge.guard();
     if (performance.now()-armorAt > 600) { armorAt = performance.now(); worn(kit?.hitArmor(spec.id)); }
     vitals.hurt(Math.round(amount));
     struck();

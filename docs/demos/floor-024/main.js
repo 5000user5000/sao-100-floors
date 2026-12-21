@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { initialQuality, sampleQuality, trimOf } from './quality.js';
+import { createDynres, enabled as dynresOn } from './dynres.js';
 import { createOutline } from './outline.js';
 import { makeGround } from './ground.js';
 import { makeCauseway } from './causeway.js';
@@ -52,8 +53,11 @@ import { systems } from './systems.js';
 import { createActions } from './actions.js';
 import { createMapState, mapData } from './map-state.js';
 import { createMapView } from './map-view.js';
+import { stairsMark, serviceMarks } from './map-marks.js';
 import { createTravel } from './travel.js';
+import { stops as travelStops, allOpen } from './travel-stops.js';
 import { createStatus } from './status.js';
+import { edgeOf } from './combat-edge.js';
 import { createTravelView } from './travel-view.js';
 import { createCity, inside } from './city-map.js';
 import { buildCity, shoreField } from './city.js';
@@ -62,6 +66,8 @@ import { placeGearShops } from './gear-shops.js';
 import { placeWinter } from './winter-scene.js';
 import { createSnowCover } from './winter-snow.js';
 import { createWinter } from './winter.js';
+import { createNearLayer } from './near-layer.js';
+import { createSolidGrid } from './solid-grid.js';
 import { placeXmas } from './xmas.js';
 import { fir as xmasFir } from './xmas-data.js';
 import { createCrab, lead } from './winter-crab.js';
@@ -69,7 +75,7 @@ import { crab as crabSpec, coldZones, mast as winterMast, middleOf, snowfall } f
 import { investigation } from './quest.js';
 import { height, pose, ferryAt, sailPose } from './lake.js';
 import { createSail } from './sail.js';
-import { hint as guideHint } from './guide-data.js';
+import { hint as guideHint, autoOpen } from './guide-data.js';
 import { createWater } from './water.js';
 import { harborSound } from './audio.js';
 import { createMusic, loadScores } from './music.js';
@@ -80,6 +86,7 @@ import { createTownLife } from './town-life.js';
 import { folk } from './folk-places.js';
 import { update as updateLeaves } from './foliage.js';
 import { loadHarbor } from './harbor.js';
+import { mergeFlat } from './flat-merge.js';
 import { landmarks } from './landmarks.js';
 import { shadowProxy } from './shadow-proxies.js';
 import { lookAtHero } from './see-through.js';
@@ -96,6 +103,7 @@ import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 import { AincradClock } from '../../shared/sky/sky-core.js';
 import { AincradSky, loadStarData } from '../../shared/sky/sky-render.js';
 import { limitTextures } from './texture-budget.js';
+import { watchOrientation } from './orient.js';
 
 limitTextures();
 
@@ -142,14 +150,19 @@ export async function start() {
   let override = chosenQuality();
   let level = initialQuality(matchMedia('(pointer:coarse)').matches,override);
   let slow = 0, trim = 0, resumed = performance.now();
+  const dynres = createDynres({ on: dynresOn(params.get('dynres')), apply: () => resize() });
+  window.__f024dynres = { get scale(){ return dynres.scale; }, get ratio(){ return renderer.getPixelRatio(); }, on: dynres.on };
+  // Test hook: ?dynres_test=slow, or window.__f024slow = ms, burns that long each frame.
+  if (params.get('dynres_test') === 'slow') window.__f024slow = 25;
   function resize() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(level === 'laptop' ? Math.min(devicePixelRatio, 1.5) : 1);
+    renderer.setPixelRatio((level === 'laptop' ? Math.min(devicePixelRatio, 1.5) : 1)*dynres.scale);
     renderer.setSize(innerWidth, innerHeight);
   }
   resize();
   addEventListener('resize', resize);
+  const unwatchOrientation = watchOrientation();
   const pipeline = createAincradCinemaPipeline(renderer, camera);
   const sun = new T.DirectionalLight();
   const hemi = new T.HemisphereLight(), shade = new T.Color(), aim = new T.Vector3();
@@ -201,6 +214,15 @@ export async function start() {
   const town = buildCity(scene,city,townKit,[...land.props,...dummyPieces(yard.objects)]);
   const shopHouses = await placeShopHouses(scene,city);
   const solids = [...town.solids,sunken.barrier,chamber.barrier];
+  // The town's shell is far too big to test triangle by triangle for every camera ray, so it sits in a grid; the small proxies go through a Raycaster.
+  const grid = createSolidGrid(town.solids), loose = new T.Raycaster();
+  function rayHit(from, dir, far) {
+    let best = grid.cast(from.x,from.y,from.z,dir.x,dir.y,dir.z,far);
+    loose.set(from,dir);
+    loose.far = far;
+    for (const s of solids) if (!grid.covers(s)) best = Math.min(best,loose.intersectObject(s,true)[0]?.distance ?? Infinity);
+    return best;
+  }
   // Simple proxies keep camera and sight rays cheap. The visible stall is a single model.
   function proxy(size, position) {
     const mesh = block(scene,size,position,0);
@@ -223,6 +245,7 @@ export async function start() {
   prop('Inkwell',scene,[deskX+.16,1.568,-deskY+.46]);
   prop('Bell',scene,[bell.center[0],.8,-bell.center[1]],-Math.PI/2+.3);
   const boat = (await getSmartGltfLoader().loadAsync('./skiff.glb')).scene;
+  mergeFlat(T,boat);
   const buoy = new T.Group();
   scene.add(buoy);
   prop('Buoy',buoy,[0,0,0]);
@@ -233,8 +256,40 @@ export async function start() {
   // The year-end tree is drawn from the plaza and the lanterns of the harbour boat hang on its gunwale.
   const winterScene = await placeWinter(scene,{height:(x,z) => footing({city,land})(x,z),open:() => Boolean(winter?.open)});
   winterScene.hang(boat);
+const nearLayer = createNearLayer({scene,camera});
   xmas = placeXmas(scene,{data:city,ground:{surface:city.surface,stand:stoodOn},height:(x,z) => footing({city,land})(x,z),open:() => Boolean(winter?.open),hung:() => winter?.hung ?? '',lantern:winterScene.lantern});
   const snowCover = createSnowCover(scene);
+  // Builds the shaders of what the scene holds, for the cinema pipeline's target (colour space and tone mapping differ from the screen's).
+  // Things that stream in later (people, far houses, the fir) are picked up by `watchPrograms` as soon as they appear, so that the first
+  // picture which shows them does not stall on a shader build.
+  const compiled = new WeakSet(), shaderTarget = new T.WebGLRenderTarget(2,2);
+  let shaderTick = 0;
+  function buildPrograms(root) {
+    const tone = renderer.toneMapping;
+    try {
+      renderer.toneMapping = T.NoToneMapping;
+      renderer.setRenderTarget(shaderTarget);
+      return renderer.compileAsync(root,camera,scene).catch(error => console.warn('著色器預熱失敗',error));
+    } catch (error) {
+      console.warn('著色器預熱失敗',error);
+      return null;
+    } finally {
+      renderer.setRenderTarget(null);
+      renderer.toneMapping = tone;
+    }
+  }
+  function watchPrograms() {
+    const fresh = [];
+    scene.traverse(o => {
+      if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
+      const list = [o.material].flat();
+      if (list.every(m => compiled.has(m))) return;
+      list.forEach(m => compiled.add(m));
+      fresh.push(o);
+    });
+    return fresh.length ? buildPrograms({traverse:run => fresh.forEach(run),traverseVisible:() => {}}) : null;
+  }
+  async function warmPrograms() { await watchPrograms(); }
   // The camera sees the tree as solid only while the event is on.
   // The modeled workshops with their keepers; an unseen box of the same body keeps the player and the camera out.
   const gearHouses = await placeGearShops(scene,gearShops,{height:(x,z) => footing({city,land})(x,z)});
@@ -254,7 +309,6 @@ export async function start() {
   const questBoard = results[2].value;
   const failures = results.filter(r => r.status === 'rejected');
   for (const failure of failures) console.error(failure.reason);
-  const sight = new T.Raycaster();
   const eye = new T.Vector3(), direction = new T.Vector3();
   const folks = talkToFolk({player:player.position,clock,talked:id => { hero.face.smile(); dayBoard?.talked(id); },flagsOn:() => readFlags(store,{review,listed:params.get('flag')})},meetXi({scene,player:player.position,land,clock},investigation(player.position,world,isle,clock,id => {
     if (id === 'map') return true;
@@ -263,9 +317,8 @@ export async function start() {
     if (id === 'logbook') direction.set(-430,1.85,-2.5);
     else direction.set(-434,1.5,7.5);
     direction.sub(eye);
-    sight.far = direction.length();
-    sight.set(eye,direction.normalize());
-    return !sight.intersectObjects(solids,true).length;
+    const away = direction.length();
+    return rayHit(eye,direction.normalize(),away) === Infinity;
   },chime,store)));
   let dayBoard = null, winter = null, warmLeft = 0;
   const sail = createSail();
@@ -280,9 +333,11 @@ export async function start() {
   const map = createMapState(charted,() => store,review);
   const miniCanvas = document.createElement('canvas'), fullCanvas = document.createElement('canvas');
   let fight;
-  const travel = createTravel({map,prepare:id => Promise.all([sunken.prepare(id) ?? reed.prepare(id) ?? chamber.prepare(id) ?? updateIsle.prepare(id) ?? updateMist.prepare(id),wilds?.prepare(id)]),move:arrive,at:() => [player.position.x,-player.position.z],busy:() => fight?.trouble ?? ''});
+  const travel = createTravel({stops:travelStops,store,key:'floor-024:stops',all:allOpen(location.search),map,prepare:id => Promise.all([sunken.prepare(id) ?? reed.prepare(id) ?? chamber.prepare(id) ?? updateIsle.prepare(id) ?? updateMist.prepare(id),wilds?.prepare(id)]),move:arrive,at:() => [player.position.x,-player.position.z],busy:() => fight?.trouble ?? ''});
   const updateTravel = createTravelView(scene,travel.points);
-  const charts = createMapView(map,miniCanvas,fullCanvas,city,travel.points,() => herbalist.visible ? [{center:herbalistData.cart.at,label:'葛',color:'#6fc77a'}] : []);
+  // Which quest givers have something to offer now; filled in once the board and the pets exist.
+  let questOffers = () => false;
+  const charts = createMapView(map,miniCanvas,fullCanvas,city,travel.points,() => [...serviceMarks(id => questOffers(id)),...stairsMark(name => readFlags(store,{review,listed:params.get('flag')}).has(name))]);
   hud.setMinimap(miniCanvas);
   hud.setMap(fullCanvas);
   const sfxSpecs = await loadSfx(), sfx = createSfx(() => sound.line,sfxSpecs), loot = createLoot(scene,bag), wallet = createWallet(store), progress = createProgress({growth,vitals,bag,loot,sfx,wallet,cheer:() => hero.face.smile()});
@@ -312,6 +367,7 @@ export async function start() {
   const ambient = createAmbient({line:() => sound.line,specs:sfxSpecs,voice,noise:() => sfx.noise()}), steps = createFootsteps({play:(id,options) => sfx.play(id,options)}), foeSound = createFoeSound({play:id => sfx.play(id)});
   const festival = () => Boolean(winter?.open);
   dayBoard = createBoard({store,bag,sfx,festival,grant:reward => progress.reward(reward),ends:id => { const p = charted.routes.find(r => r.id === id)?.points; return p && [p[0],p[p.length-1]]; },places:id => charted.routes.some(r => r.id.split('--').includes(id))});
+  questOffers = id => id === 'board' ? dayBoard.cards.some(c => c.state === 'open') : id.startsWith('pet:') ? pets.state(id.slice(4)) === 'idle' : false;
   const crabLead = createCrab();
   winter = createWinter({store,bag,wallet,sfx,mode:params.get('winter') ?? '',crab:crabLead,point:() => [player.position.x,-player.position.z],mid:id => middleOf(charted.routes.find(r => r.id === id)?.points)});
   const wilds = arena ? null : createWilds({scene,ground:{land},chamber,store,ecology:createEcology({store}),hours:() => clock.time.hours,line:() => sound.line,seasonal:pack => {
@@ -323,7 +379,7 @@ export async function start() {
     return list.slice(0,6);
   },won:reward => { music.play('victory',1); progress.bossDown(reward); return quest.won(); },down:foe => { if (foe.kind === 'frostcrab') { if (winter.defeated()) progress.say('拾起一片霜紋帆角'); return; } dayBoard.killed(foe.kind); return progress.killed(foe); },duelled:result => { if (result === 'win' || result === 'lose') sfx.play('duel-'+result); vitals.restore(); status.clear(); quest.duelled(result); }});
   const foes = wilds ?? await arena.createArena({scene,names:params.get('foes'),yard,ground:{city,land}});
-  fight = await createFight({learn:{cast:info => skills.mastery?.cast(info),parried:who => skills.mastery?.parried(who)},player,hero,scene,pieces:town.pieces,field:yard,ground:{city,land},foes,vitals,status,struck:() => hero.face.hurt(),fallen:(...args) => { music.play('defeat'); return travel.recall(...args); },line:() => sound.line,kit:potions,wear:text => progress.say(text),skillsOf:skills.rules,debug:params.get('fight') === 'debug'});
+  fight = await createFight({learn:{cast:info => skills.mastery?.cast(info),parried:who => skills.mastery?.parried(who)},player,hero,scene,pieces:town.pieces,field:yard,ground:{city,land},foes,vitals,status,struck:() => hero.face.hurt(),fallen:(...args) => { music.play('defeat'); return travel.recall(...args); },line:() => sound.line,kit:potions,edge:edgeOf(growth),wear:text => progress.say(text),thump:heavy => sfx.play('dummy-hit',{gain:heavy ? 1.3 : 1}),skillsOf:skills.rules,debug:params.get('fight') === 'debug'});
   const inYard = () => Math.abs(player.position.x-yard.x) < yard.width/2+4 && Math.abs(-player.position.z-yard.y) < yard.depth/2+4;
   skills.mastery?.bind({flags:name => live.has(name),inYard,tell:text => progress.say(text),lend:(who,id) => skills.rules(who).lend(id ? fighters[who].skills.find(s => s.id === id) : null)});
   const book = skills.book(fight.since,() => reserveCount(growth.level));
@@ -441,7 +497,7 @@ export async function start() {
       drawMap(true);
     }
   },paused,(event,result) => {
-    if (result === 'unsupported') return;
+    if (result === 'unsupported' && event.id !== 'audio.unlock') return;
     if (event.id !== 'sound.toggle') sound.enable();
     music.start();
     if (result === 'accepted' && !event.id.startsWith('move.') && event.id !== 'camera.look') present();
@@ -531,13 +587,8 @@ export async function start() {
   }
   const target = new T.Vector3();
   const offset = new T.Vector3();
-  const ray = new T.Raycaster();
   let zone, onRoad = false;
-  const castSolids = (from, dir, far) => {
-    ray.set(from,dir);
-    ray.far = far;
-    return ray.intersectObjects(solids,true)[0]?.distance ?? Infinity;
-  };
+  const castSolids = rayHit;
   function follow(dt) {
     const p = player.position, {yaw} = actions;
     if (dt) fight.step(actions);
@@ -564,9 +615,7 @@ export async function start() {
     const room = [2.2,-2.2,1.5,-1.5,.9,-.9,.2].map(turn => {
       const a = player.rotation.y+turn;
       offset.set(far*Math.cos(a),.35,-far*Math.sin(a));
-      ray.set(target,direction.copy(offset).normalize());
-      ray.far = far+.3;
-      return {at:offset.clone(),far:Math.min(far,(ray.intersectObjects(solids,true)[0]?.distance ?? Infinity)-.3)};
+      return {at:offset.clone(),far:Math.min(far,rayHit(target,direction.copy(offset).normalize(),far+.3)-.3)};
     }).reduce((a,b) => b.far > a.far+.2 ? b : a);
     camera.position.copy(target).add(room.at.setLength(room.far));
     camera.lookAt(target);
@@ -646,9 +695,11 @@ export async function start() {
     animation = requestAnimationFrame(frame);
     timer.update(now);
     if (document.hidden) return;
+    if (window.__f024slow) { const until = performance.now()+window.__f024slow; while (performance.now() < until); }
     const dt = Math.min(.05,Math.max(0,timer.getDelta()));
     const sample = sampleQuality(level,slow,timer.getDelta()*1000,now-resumed>3000 && !override,trim);
     slow = sample.slow;
+    dynres.sample(now,timer.getDelta()*1000);
     if (level !== sample.level || trim !== sample.trim) { level = sample.level; trim = sample.trim; applyQuality(); }
     elapsed += dt;
     sky.update(clock.tick(dt), dt);
@@ -671,7 +722,7 @@ export async function start() {
     hemi.intensity *= 1-.45*fight.focus;
     const x = -430 + .65 * Math.sin(elapsed * .23);
     hud.tick(dt);
-    if (!toldGuide && elapsed > 5 && !paused()) { toldGuide = true; if (!settings.get('guided') && !review) progress.say(guideHint); }
+    if (!toldGuide && elapsed > 5 && !paused()) { toldGuide = true; if (autoOpen({guided:settings.get('guided'),review,automated:navigator.webdriver === true,forced:params.has('tutorial')})) { if (menuReady()) menu.open('guide'); } else if (!settings.get('guided') && !review) progress.say(guideHint); }
     travel.step(dt);
     sail.step(dt);
     ride(dt);
@@ -706,6 +757,8 @@ export async function start() {
     if (fineSnow) sky.rain.visible = false;
     snowCover.update(freezing ? 1 : 0,dt);
     winterScene.update({fine:fineSnow,keep:winter.keeping,player:player.position,camera,hours:here.hours,zone:here.zone,level:trimOf(trim).near ? 'phone' : level,scale:trimOf(trim).snow,quality:settings.get('quality') === 'low' ? 'low' : level,dt,time:elapsed});
+    const snowing = winterScene.snow > 0, raining = trip.weather === 'light_rain' && !snowing;
+    nearLayer.update({type:snowing ? 'snow' : raining ? 'rain' : 'clear',intensity:snowing ? winterScene.snow : raining ? .5 : 0,hours:here.hours,level:settings.get('quality') === 'low' ? 'low' : trimOf(trim).near ? 'phone' : level,dt});
     xmas.update({player:player.position,camera,hours:here.hours,level:trimOf(trim).near ? 'phone' : level,dt,time:elapsed});
     xmas.chime(player.position,elapsed,(gain,pitch) => sfx.play('winter-chime',{pitch,gain:.5*gain}));
     if (winter.open !== maststand) {
@@ -745,6 +798,8 @@ export async function start() {
     updateShore(sky.lighting,scene.fog.density);
     causeway.userData.refresh();
     causeway.userData.update(player.position,level);
+    harbor.place(player.position.x,player.position.z,level);
+    if (ready && shaderTick++ % 20 === 0) watchPrograms();
     loot.update(dt);
     progress.update(dt);
     items.update(dt);
@@ -789,6 +844,7 @@ export async function start() {
     carried = 0;
     slow = 0;
     resumed = performance.now();
+    dynres.reset(resumed);
     timer.reset();
   }
   document.addEventListener('visibilitychange',resetTime);
@@ -798,6 +854,7 @@ export async function start() {
     if (event.persisted) return;
     cancelAnimationFrame(animation);
     removeEventListener('resize',resize);
+    unwatchOrientation();
     outline.dispose();
     scene.remove(quayLight);
     sun.shadow.dispose();
@@ -820,6 +877,8 @@ export async function start() {
     resources.forEach(resource => resource.dispose());
     renderer.dispose();
   });
+  snowCover.prepare();
+  await warmPrograms();
   ready = true;
   notes = failures.map(f => '模型載入失敗｜' + f.reason.message).join('\n');
   fight.warm(camera);

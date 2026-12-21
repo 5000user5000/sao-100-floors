@@ -12,7 +12,9 @@ export function decay(player, monster) {
 }
 
 export const rareFactor = 3; // the gold perch, ecology.md
-export const monsterExp = (level, kind) => Math.round(expToNext(level)/100)*(kind === 'guard' ? guardFactor : kind === 'goldperch' ? rareFactor : 1);
+// killRate: this floor pays 1.6 times the spec base a kill, so Lv.38→45 takes about 2.5 hours of play (scripts/sim_floor_024_economy.mjs). Provisional.
+export const killRate = 1.6;
+export const monsterExp = (level, kind) => Math.round(Math.round(expToNext(level)/100)*killRate)*(kind === 'guard' ? guardFactor : kind === 'goldperch' ? rareFactor : 1);
 
 // The floor guardian: twenty times what a monster of its level gives, and less each time it is beaten again (system-design.md).
 export const bossFactor = 20, bossLevel = 45, repeats = [1,.5,.25,.1];

@@ -27,6 +27,6 @@ export const stores = {
 export const inn = {name:'門前客棧',center:[-29.2,13.2],reach:2.2,label:'到客棧櫃台住宿',price:350};
 
 // Each shop has its own budget a day (Col), and pays half of the base price, rounded down.
-export const budget = 450;
+export const budget = 600;
 export const base = {wood:36,iron:56,silver:40,fang:180,saw:20,shell:8,claw:70,scale:24,spine:96,fin:80,fur:18,nail:24,mane:72,gel:16,pearl:84,film:56,pin:18,wrench:90,link:32,ratchet:140,plate:120};
 export const sells = Object.fromEntries(Object.entries(base).map(([id,price]) => [id,Math.floor(price/2)]));

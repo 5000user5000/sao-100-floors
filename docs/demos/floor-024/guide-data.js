@@ -15,3 +15,6 @@ export function stepAt(index) {
   const at = Math.max(0,Math.min(steps.length-1,Math.trunc(Number(index)) || 0));
   return {at,count:steps.length,...steps[at]};
 }
+
+// Whether the tutorial opens by itself: once on a first play (settings `guided` is false), never in the review or under browser automation, unless `?tutorial` asks for it.
+export const autoOpen = ({guided, review = false, automated = false, forced = false}) => forced || (!guided && !review && !automated);
