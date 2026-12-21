@@ -5,7 +5,7 @@ ai_role: "Claude Code 依樓層文件與布局提案建置試玩"
 
 # 第 085 層 · 尼德拉特與清流石窟 Demo
 
-全層 3D 試玩：主城尼德拉特、五段野外、清流石窟與守層 Boss 三頭漩渦，加上商販與生活技能。地形與植被由程式產生；建築、魔物、Boss 與 NPC 是 `models/` 內的 glb，由 `scripts/build_floor_085_*.py`（Blender）產生，各附手機用 `_low`。主角固定桐人，沿用第 24 層的 `hero_kirito.glb`（CC BY-SA 4.0）；手機版 `models/hero_kirito_phone.glb` 由 `_low` 經 `scripts/reduce_glb/reduce_glb.py` 減到約 6.4k 面，表情形態鍵留在獨立的臉部網格。故事、台詞、支線、物品與生活技能內容為原創補完，依[樓層文件](../../../floors/floor-085/README.md)與[主線](../../../floors/floor-085/story.md)。
+全層 3D 試玩：主城尼德拉特、五段野外、清流石窟與守層 Boss 三頭漩渦，加上商販與生活技能。地形與植被由程式產生；建築、魔物、Boss 與 NPC 是 `models/` 內的 glb，由 `scripts/build_floor_085_*.py`（Blender）產生，各附手機用 `_low`。主角固定桐人，沿用第 24 層的 `hero_kirito.glb`（CC BY-SA 4.0）；手機版 `models/hero_kirito_phone.glb` 由 `_low` 經 `scripts/reduce_glb/reduce_glb.py` 減到約 6.1k 面，表情形態鍵留在獨立的臉部網格。故事、台詞、支線、物品與生活技能內容為原創補完，依[樓層文件](../../../floors/floor-085/README.md)與[主線](../../../floors/floor-085/story.md)。
 
 ```sh
 python -m http.server 3000 --bind localhost --directory docs
