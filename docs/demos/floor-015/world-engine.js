@@ -12,7 +12,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createFloor15PostPipeline, BLOOM_LAYER } from './world-post.js';
 import { buildFloor15Ecology } from './world-ecology.js';
 import { loadSharedGlb } from './shared-rig-loader.js';
-import { loadKiritoAvatar } from '../../shared/avatar/kirito-rig.js';
+import { loadFloor15Kirito } from './hero-kirito-loader.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { createInteractTargets } from '../../shared/interact/target.js';
 import { AincradClock, validatePreset } from '../../shared/sky/sky-core.js';
@@ -24,7 +24,9 @@ import {
   createFloor15Stats,
   createFloor15Exploration,
   createFloor15QuestLog,
-  createFloor15LifeSkills
+  createFloor15LifeSkills,
+  createFloor15Shops,
+  createFloor15Puzzle
 } from './floor-systems.js';
 import { Floor015WorldAudio } from './world-audio.js';
 import {
@@ -33,9 +35,15 @@ import {
 } from './world-data.js';
 import {
   createFloor15Materials, createFloor15HeightTexture, getFloor15Height, getFloor15WalkableHeight, getFloor15Surface,
-  buildFloor15Terrain, buildWorldArchitecture, buildNpcRig, buildMonsterRig, makeFloatingLabel, loadFloor15Model
+  buildFloor15Terrain, buildWorldArchitecture, buildNpcRig, buildMonsterRig, makeFloatingLabel, loadFloor15Model, loadExternalModel,
+  isOnWalkableRamp
 } from './world-assets.js';
 import { buildFloor15MapFill } from './world-fill.js';
+import { buildCircularDiscVista, buildExpandedWorldDistricts } from './world-expansion.js';
+import {
+  SWORD_SKILLS, SWORD_SKILL_MAP, DEFAULT_EQUIPPED_SKILLS,
+  createSwordSkillFx, createTrainingDummies
+} from './world-combat-fx.js';
 
 const PBR_BASE = new URL('../floor-001/textures/pbr/', import.meta.url).href;
 
@@ -44,7 +52,7 @@ const PBR_BASE = new URL('../floor-001/textures/pbr/', import.meta.url).href;
  * Smoothly modulates pixel ratio (0.68..1.0) via EMA frame time to hold 60 FPS with zero jarring mode drops.
  */
 class AdaptiveDrsGovernor {
-  constructor(renderer, maxCap = 1.35) {
+  constructor(renderer, maxCap = 1.0) {
     this.renderer = renderer;
     this.maxCap = maxCap;
     this.scale = 1.0;
@@ -62,8 +70,8 @@ class AdaptiveDrsGovernor {
   tick(dtSec) {
     if (!this.enabled || dtSec <= 0 || dtSec > 0.25) return;
     this.avgMs = this.avgMs * 0.92 + dtSec * 1000 * 0.08;
-    if (this.avgMs > 18.2 && this.scale > 0.68) {
-      this.scale = Math.max(0.68, this.scale - 0.035);
+    if (this.avgMs > 20.0 && this.scale > 0.65) {
+      this.scale = Math.max(0.65, this.scale - 0.035);
       this.apply();
     } else if (this.avgMs < 13.5 && this.scale < 1.0) {
       this.scale = Math.min(1.0, this.scale + 0.02);
@@ -284,7 +292,7 @@ export class Floor015WorldEngine {
 
     // Tide & Weather Simulation (starts at 1.2h = Low Tide so players can immediately explore!)
     this.tideHours = 1.2;
-    this.timeScale = 60; // 60x: 1 game hour = 60 real seconds
+    this.timeScale = 30; // 30x: 1 game hour = 2 real minutes (smoother surge pacing)
     this.weatherIdx = 0;
     this.weatherTimer = 0;
     this.lastBellFired = -1;
@@ -327,8 +335,12 @@ export class Floor015WorldEngine {
       onEffect: (ev) => this._applyLifeSkillEffect(ev)
     });
     if (this.state.lifeSkills) {
-      this.lifeSkills.load(this.state.lifeSkills);
+      try { this.lifeSkills.load(this.state.lifeSkills); } catch {}
     }
+    this.shops = createFloor15Shops({
+      state: this.state,
+      persist: (s) => { persistState(s); return true; }
+    });
     this.interactTargets = createInteractTargets({
       margin: 0.5,
       range: 4.5,
@@ -348,22 +360,52 @@ export class Floor015WorldEngine {
       fadeEnd: 0.8,
       cast: (origin, dir, far) => this._castCameraRay(origin, dir, far)
     });
-    this.playerPos = new THREE.Vector3(-104, 32.10, 2);
+    this.playerPos = new THREE.Vector3(-98.5, 32.10, 0.0);
     this.playerVel = new THREE.Vector3();
     this.playerYaw = Math.PI * 0.5;
     this.playerRadius = 0.48;
     this._colScratch = { x: 0, z: 0, hit: false };
     this.colliders = [];
+    this._colGrid = new Map();
+    this._colGridCount = 0;
+    this._colStamp = 0;
+    this.landmarkLabels = [];
+    this._mirrorSaveVis = [];
+    this._oreDummy = new THREE.Object3D();
+    this._oreSpecs = [];
+    this._oreRockIm = null;
+    this._oreGlintIm = null;
     this.weaponMeshes = {};
     this.onGround = true;
     this.onNiche = null; // { id, x, y, z } when standing atop a +20m Shelter Niche!
-    this.ridingCage = null; // { fromX, toX, fromY, toY, t, speed }
+    this.ridingCage = null; // { cage, side, destSide, departed }
+    this.waitingForCage = null; // { side, stationX, stationZ }
     this.stepTimer = 0;
     this.attackCd = 0;
     this.skillCd = 0;
     this.dodgeTimer = 0;
+    this._dodgeDashTimer = 0;
+    this._dodgeDashDir = new THREE.Vector3(0, 0, 1);
+    this._contextLost = false;
+    this._onContextLost = null;
+    this._onContextRestored = null;
     this.attackAnim = 0;
     this.comboStep = 0;
+    // SAO Sword Skill HUD & Multi-Hit Choreography State
+    this.skillCooldowns = { dash: 0, main: 0, guard: 0, burst: 0 };
+    this.burstEnergy = 40;
+    this.guardTimer = 0;
+    this.guardParryWindow = 0;
+    this.comboHits = 0;
+    this.comboTotalDmg = 0;
+    this.comboResetTimer = 0;
+    this.activeSkillTimeline = null;
+    this._trailColorHex = 0x5ab8ff;
+    this._tmpHilt = new THREE.Vector3();
+    this._tmpTip = new THREE.Vector3();
+    this._tmpGlyphPos = new THREE.Vector3();
+    this._tmpGlyphDir = new THREE.Vector3();
+    this._tmpQuat = new THREE.Quaternion();
     // v4.0 Four-Stage Combat State Machine + 120ms Input Buffer + Hitstop + Directional Shake + Switch!
     this.combatPhase = 'idle'; // 'idle' | 'startup' | 'active' | 'post_motion_delay' | 'recovery'
     this.combatPhaseTimer = 0;
@@ -387,9 +429,9 @@ export class Floor015WorldEngine {
     this._envRT = null;
 
     // Performance, Quality & Zero-GC Scratch Pool
-    const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
-    const lowCores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4;
-    this.qualityMode = (isCoarse || lowCores) ? 'balanced' : 'cinema';
+    // Default to 'balanced' (direct native AA + shadows + mirror reflection) for 100% WebGL2 driver reliability;
+    // users can opt into 'cinema' (DepthTexture post-pipeline) anytime in Settings / Observatory.
+    this.qualityMode = 'balanced';
     this._qualityPinned = false;
     this.currentFps = 60;
     this._fpsFrames = 0;
@@ -459,8 +501,12 @@ export class Floor015WorldEngine {
   }
 
   _initRenderer() {
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+    try {
+      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    } catch {
+      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'default' });
+    }
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
@@ -469,7 +515,18 @@ export class Floor015WorldEngine {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.info.autoReset = false;
-    this.drs = new AdaptiveDrsGovernor(this.renderer, 1.35);
+    this.drs = new AdaptiveDrsGovernor(this.renderer, 1.0);
+    this._onContextLost = (e) => {
+      e.preventDefault();
+      this._contextLost = true;
+    };
+    this._onContextRestored = () => {
+      this._contextLost = false;
+      this._shadowDirty = true;
+      this.setQuality('balanced', true);
+    };
+    this.canvas.addEventListener('webglcontextlost', this._onContextLost, false);
+    this.canvas.addEventListener('webglcontextrestored', this._onContextRestored, false);
   }
 
   async warmupShaders() {
@@ -488,20 +545,38 @@ export class Floor015WorldEngine {
     if (!['cinema', 'balanced', 'fast'].includes(mode)) mode = 'cinema';
     this.qualityMode = mode;
     if (!silent) this._qualityPinned = true;
+    const applyShadowConfig = (size, halfExtent) => {
+      if (!this.sun) return;
+      if (this.sun.shadow.mapSize.x !== size) {
+        this.sun.shadow.mapSize.set(size, size);
+        if (this.sun.shadow.map) {
+          this.sun.shadow.map.dispose();
+          this.sun.shadow.map = null;
+        }
+      }
+      this.sun.shadow.camera.left = -halfExtent;
+      this.sun.shadow.camera.right = halfExtent;
+      this.sun.shadow.camera.top = halfExtent;
+      this.sun.shadow.camera.bottom = -halfExtent;
+      this.sun.shadow.camera.updateProjectionMatrix();
+      this._shadowHalfExtent = halfExtent;
+    };
     if (mode === 'cinema') {
-      this.drs?.setMaxCap(1.35);
+      this.drs?.setMaxCap(1.25);
       this.renderer.shadowMap.enabled = true;
       if (this.sun) this.sun.castShadow = true;
+      applyShadowConfig(2048, 124);
       this.useCinemaPipeline = !!this.postPipeline;
       this.useMirrorReflection = true;
     } else if (mode === 'balanced') {
-      this.drs?.setMaxCap(1.20);
+      this.drs?.setMaxCap(1.0);
       this.renderer.shadowMap.enabled = true;
       if (this.sun) this.sun.castShadow = true;
+      applyShadowConfig(1024, 88);
       this.useCinemaPipeline = false;
       this.useMirrorReflection = true;
     } else {
-      this.drs?.setMaxCap(1.0);
+      this.drs?.setMaxCap(0.85);
       this.renderer.shadowMap.enabled = false;
       if (this.sun) this.sun.castShadow = false;
       this.useCinemaPipeline = false;
@@ -535,11 +610,9 @@ export class Floor015WorldEngine {
       this._qualityPinned = true;
       this.setQuality('fast', silent);
     } else {
-      const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
-      const lowCores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4;
       this._qualityPinned = false;
       this._lowFpsStreak = 0;
-      this.setQuality((isCoarse || lowCores) ? 'balanced' : 'cinema', silent);
+      this.setQuality('balanced', silent);
       this._qualityPinned = false;
     }
   }
@@ -647,13 +720,13 @@ export class Floor015WorldEngine {
     this.scene.fog = new THREE.FogExp2(0xb4c2cc, 0.0068);
     this._moodFogColor.setHex(0xb4c2cc);
 
-    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.35, 1200);
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.35, 12000);
     this.camera.position.set(-116, 40, 12);
 
     this.orbit = new OrbitControls(this.camera, this.canvas);
     this.orbit.enableDamping = true;
     this.orbit.enabled = false;
-    this.orbit.maxDistance = 420;
+    this.orbit.maxDistance = 950;
     this.orbit.minDistance = 16;
     this.orbit.target.set(0, 14, 0);
 
@@ -829,8 +902,8 @@ export class Floor015WorldEngine {
     this.postPipeline = createFloor15PostPipeline(this.renderer, this.scene, this.camera);
     this.postPipeline?.setMood('afternoon');
 
-    // Floor-041-Style Real-Time Planar Sea Reflection (640x360 mirrorRT, dynamic clippingPlane at waterY!)
-    this.mirrorRT = new THREE.WebGLRenderTarget(640, 360, {
+    // Floor-041-Style Real-Time Planar Sea Reflection (320x180 mirrorRT, dynamic clippingPlane at waterY!)
+    this.mirrorRT = new THREE.WebGLRenderTarget(320, 180, {
       depthBuffer: true,
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter
@@ -846,8 +919,8 @@ export class Floor015WorldEngine {
     this._refLookTarget = new THREE.Vector3();
     this.useMirrorReflection = true;
 
-    // Floor-041 Five-in-One Fjord Ocean Surface (Seabed Parallax + 3D Caustics + Planar mirrorRT + Shore Foam + Sun Glitter!)
-    this._heightMapTex = createFloor15HeightTexture(256);
+    // Floor-041 Five-in-One Circular Fjord Ocean Surface (R=336m disc + 512x512 heightmap!)
+    this._heightMapTex = createFloor15HeightTexture(512);
     this.waterUniforms = {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       uTime: { value: 0 },
@@ -870,8 +943,18 @@ export class Floor015WorldEngine {
       uSunDir: this.skyUniforms.uSunDir,
       uSunCol: this.skyUniforms.uSunCol
     };
-    const waterGeo = new THREE.PlaneGeometry(460, 460, 96, 96);
+    const waterGeo = new THREE.PlaneGeometry(2, 2, 96, 96);
     waterGeo.rotateX(-Math.PI / 2);
+    const wpAttr = waterGeo.attributes.position;
+    for (let i = 0; i < wpAttr.count; i++) {
+      const sx = wpAttr.getX(i);
+      const sz = wpAttr.getZ(i);
+      const dx = sx * Math.sqrt(Math.max(0, 1 - 0.5 * sz * sz));
+      const dz = sz * Math.sqrt(Math.max(0, 1 - 0.5 * sx * sx));
+      wpAttr.setXYZ(i, dx * 336, 0, dz * 336);
+    }
+    waterGeo.computeVertexNormals();
+    waterGeo.computeBoundingSphere();
     const waterMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -921,8 +1004,8 @@ export class Floor015WorldEngine {
           vec3 V = (cameraPosition - vWorldPos) / max(d, 0.001);
           float t = uTime;
 
-          // Exact per-pixel fjord depth from baked heightfield
-          vec2 hUv = clamp((a + 220.0) / 440.0, 0.002, 0.998);
+          // Exact per-pixel fjord depth from baked 512x512 Ø 680m heightfield
+          vec2 hUv = clamp((a + 340.0) / 680.0, 0.002, 0.998);
           float terrainY = texture2D(uHeightMap, hUv).r * 25.5 - 1.0;
           float waterDepth = max(0.0, uWaterLevel - terrainY);
 
@@ -1086,7 +1169,7 @@ export class Floor015WorldEngine {
       hammerG.add(shaft, head, capL, capR);
       return hammerG;
     };
-    loadKiritoAvatar({
+    loadFloor15Kirito({
       form: 'combat',
       targetHeight: 1.78,
       weaponPreset: 'elucidator'
@@ -1243,20 +1326,47 @@ export class Floor015WorldEngine {
       this.menuDirty = true;
     });
     this.colliders = this.animRefs.colliders || [];
-    this.ecology = buildFloor15Ecology(this.scene, this.mats);
+    this.ecology = buildFloor15Ecology(this.scene, this.mats, {
+      addCircleCollider: (x, z, r, minY, maxY) => this.colliders.push({ type: 'circle', x, z, r, minY, maxY })
+    });
+    // True Circular Disc Aincrad Skirt + Ø 8.6 km Outer Vista Ring
+    this.vista = buildCircularDiscVista(this.scene, this.mats, this.skyUniforms);
+    // Multi-kit Shared Library + 8 Bespoke Blender PBR Models + Creature Library Bud-Hares
+    this.expansion = buildExpandedWorldDistricts(this.scene, this.mats, {
+      addCircleCollider: (x, z, r, minY, maxY) => this.colliders.push({ type: 'circle', x, z, r, minY, maxY }),
+      addBoxCollider: (x, z, hx, hz, ry, minY, maxY) => this.colliders.push({ type: 'box', x, z, hx, hz, rotY: ry, minY, maxY }),
+      onAsyncUpdate: () => { this._shadowDirty = true; this.menuDirty = true; }
+    });
+    this.expansion?.syncChests?.(this.state.openedChests);
+    // SAO Sword Skill Blade Trail, SDF Impact Glyphs & 3 Golden Training Dummies
+    this.combatFx = createSwordSkillFx(this.scene);
+    this.trainingDummies = createTrainingDummies(this.scene, this.mats, getFloor15WalkableHeight);
+    if (this.trainingDummies?.dummies) {
+      this.trainingDummies.dummies.forEach((d) => {
+        this.colliders.push({ type: 'circle', x: d.x, z: d.z, r: 0.62, minY: d.y - 1, maxY: d.y + 4 });
+      });
+    }
     this.reflectedDetails = [
       ...(this.animRefs.reflectedDetails || []),
-      ...(this.ecology.reflectedDetails || [])
+      ...(this.ecology.reflectedDetails || []),
+      ...(this.expansion?.detailLayer ? [this.expansion.detailLayer] : [])
     ];
     this._perfStats.ecology = this.ecology.stats;
 
-    // 1. SPAWN ALL 5 CANONICAL FLOOR 015 NPCs (with shared 360° PBR .glb upgrades + distinct coastal tints!)
+    // 1. SPAWN ALL 11 FLOOR 015 NPCs (covering ALL 7 shared NPC GLBs with 3-tier Zero-GC Distance LOD!)
+    const SHARED_NPC_BASE = '../../shared/models/npcs/';
     const NPC_GLB_MAP = {
-      heinz:  { file: 'npc_argo.glb',           role: 'npc_argo',       height: 1.74, tint: 0x2a4d78, strength: 0.34 },
-      marta:  { file: 'ally_rapier_fencer.glb', role: 'ally',           height: 1.66, tint: 0x5c6876, strength: 0.32 },
-      tobias: { file: 'npc_blacksmith.glb',     role: 'npc_blacksmith', height: 1.74, tint: 0x7b6346, strength: 0.30 },
-      klaus:  { file: 'npc_blacksmith.glb',     role: 'npc_blacksmith', height: 1.80, tint: 0x3b332f, strength: 0.22 },
-      lotti:  { file: 'npc_argo.glb',           role: 'npc_argo',       height: 1.60, tint: 0x36645e, strength: 0.32 }
+      heinz:  { url: `${SHARED_NPC_BASE}npc_intel_ranger.glb`,            height: 1.74 },
+      marta:  { url: `${SHARED_NPC_BASE}npc_female_blacksmith_classic.glb`, height: 1.66 },
+      tobias: { url: `${SHARED_NPC_BASE}npc_potion_crystal_merchant.glb`, height: 1.74 },
+      klaus:  { url: '../floor-001/models/npc_blacksmith.glb',            height: 1.80 },
+      lotti:  { url: '../floor-001/models/npc_argo.glb',                  height: 1.60 },
+      felix:  { url: `${SHARED_NPC_BASE}npc_potion_crystal_merchant.glb`, height: 1.72 },
+      mina:   { url: `${SHARED_NPC_BASE}npc_female_blacksmith_lisbeth.glb`, height: 1.64 },
+      ingrid: { url: `${SHARED_NPC_BASE}npc_female_blacksmith_classic.glb`, height: 1.68 },
+      baron:  { url: `${SHARED_NPC_BASE}npc_kob_shield_guard.glb`,        height: 1.82 },
+      otto:   { url: `${SHARED_NPC_BASE}npc_intel_ranger.glb`,            height: 1.72 },
+      ren:    { url: `${SHARED_NPC_BASE}npc_assault_light_knight.glb`,    height: 1.78 }
     };
     NPC_DEFS.forEach(def => {
       const mesh = buildNpcRig(def);
@@ -1264,7 +1374,7 @@ export class Floor015WorldEngine {
       mesh.position.set(def.x, y, def.z);
       mesh.rotation.y = def.rotY;
       this.scene.add(mesh);
-      const npcEntry = { def, mesh, y, rig: null, radius: 0.68 };
+      const npcEntry = { def, mesh, y, rig: null, glbVisual: null, radius: 0.68 };
       this.npcs.push(npcEntry);
       this.interactables.push({
         id: `npc_${def.id}`,
@@ -1277,20 +1387,48 @@ export class Floor015WorldEngine {
 
       const glbSpec = NPC_GLB_MAP[def.id];
       if (glbSpec) {
-        loadSharedGlb(glbSpec.file, {
+        loadExternalModel(glbSpec.url, {
           targetHeight: glbSpec.height,
-          role: glbSpec.role,
-          tintHex: glbSpec.tint,
-          tintStrength: glbSpec.strength
-        }).then((rig) => {
-          if (!rig?.group) return;
-          if (mesh.userData.procBody) mesh.userData.procBody.visible = false;
-          mesh.add(rig.group);
-          npcEntry.rig = rig;
-          rig.updatePose?.({ speed: 0, walkPhase: 0, time: 0, combatReady: false });
+          sinkY: 0.02,
+          envMapIntensity: 0.96,
+          roughnessScale: 1.05,
+          castShadow: false,
+          receiveShadow: true
+        }).then((res) => {
+          if (!res?.group) return;
+          npcEntry.glbVisual = res.group;
+          // Start hidden unless within 52m LOD radius (LOD updated every frame)
+          const dSq = (def.x - this.playerPos.x) ** 2 + (def.z - this.playerPos.z) ** 2;
+          const near = dSq < 52 * 52;
+          res.group.visible = near;
+          if (mesh.userData.procBody) mesh.userData.procBody.visible = !near;
+          mesh.add(res.group);
           this.menuDirty = true;
         }).catch(() => {});
       }
+    });
+
+    // Ambient Gate Sentries using shared npc_town_gate_guard.glb (with 3-tier LOD!)
+    [
+      { id: 'guard_w', name: '布萊恩港守衛', x: -138, z: -4.2, rotY: -Math.PI * 0.5 },
+      { id: 'guard_e', name: '索爾特崖守衛', x: 116, z: 2.2, rotY: Math.PI * 0.5 }
+    ].forEach((gd) => {
+      const proxy = buildNpcRig({ id: gd.id, name: gd.name, role: '城門衛兵', coatHex: 0x3b4858, trimHex: 0xd97706, hairHex: 0x222222, questIds: [] });
+      const gy = getFloor15WalkableHeight(gd.x, gd.z);
+      proxy.position.set(gd.x, gy, gd.z);
+      proxy.rotation.y = gd.rotY;
+      if (proxy.userData.questMarker) proxy.userData.questMarker.visible = false;
+      this.scene.add(proxy);
+      const entry = { def: { ...gd, questIds: [] }, mesh: proxy, y: gy, rig: null, glbVisual: null, radius: 0.65 };
+      this.npcs.push(entry);
+      loadExternalModel(`${SHARED_NPC_BASE}npc_town_gate_guard.glb`, {
+        targetHeight: 1.82, sinkY: 0.02, envMapIntensity: 0.95, castShadow: false
+      }).then((res) => {
+        if (!res?.group) return;
+        entry.glbVisual = res.group;
+        res.group.visible = false;
+        proxy.add(res.group);
+      }).catch(() => {});
     });
 
     // 2. SPAWN INTERACTABLE WORLD OBJECTS (Cableway, Inn Rumors, Pipes, Ore, Niches, Quench-Vault, Sluice Winches, Boss Portal!)
@@ -1323,18 +1461,34 @@ export class Floor015WorldEngine {
       });
     });
 
-    // 3 Harvestable Weathered Steel Ore Veins inside Rivet-Pillar Hollow
-    [[-10, 52], [8, 56], [-4, 62]].forEach(([ox, oz], idx) => {
+    // 3 Harvestable Weathered Steel Ore Veins (batched into 2 InstancedMeshes -> saves 7 DC!)
+    const oreClusterGeo = new THREE.DodecahedronGeometry(0.62, 0);
+    const oreRockMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4856,
+      roughness: 0.48,
+      metalness: 0.72,
+      emissive: 0x1e4d66,
+      emissiveIntensity: 0.35
+    });
+    const oreCoords = [[-10, 52], [8, 56], [-4, 62]];
+    this._oreRockIm = new THREE.InstancedMesh(oreClusterGeo, oreRockMat, oreCoords.length * 2);
+    this._oreGlintIm = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.24, 0), this.mats.oreGlow, oreCoords.length);
+    this._oreGlintIm.layers.enable(BLOOM_LAYER);
+    this._oreSpecs = [];
+    oreCoords.forEach(([ox, oz], idx) => {
       const oy = getFloor15Height(ox, oz);
-      const vein = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), this.mats.oreGlow);
-      vein.position.set(ox, oy + 0.55, oz);
-      vein.layers.enable(BLOOM_LAYER);
-      this.scene.add(vein);
+      const ry = idx * 1.3;
+      this._oreSpecs.push({ x: ox, y: oy, z: oz, ry, scale: 1.0 });
+      this._syncOreVeinScale(idx, 1.0);
+      this.colliders.push({ type: 'circle', x: ox, z: oz, r: 0.78, minY: oy - 1, maxY: oy + 2.5 });
       this.interactables.push({
-        id: `ore_${idx}`, type: 'ore', mesh: vein, cooldown: 0, x: ox, y: oy, z: oz, radius: 3.6,
+        id: `ore_${idx}`, type: 'ore', oreIdx: idx, cooldown: 0, x: ox, y: oy, z: oz, radius: 3.6,
         label: '[E] 採集「風蝕精鋼原礦」'
       });
     });
+    this._oreRockIm.computeBoundingSphere();
+    this._oreGlintIm.computeBoundingSphere();
+    this.scene.add(this._oreRockIm, this._oreGlintIm);
 
     // 4 Elevated +20m Shelter Niche Ladders (Base climb UP & Top climb DOWN + Lotti Quest interactables!)
     [
@@ -1379,7 +1533,41 @@ export class Floor015WorldEngine {
       this.interactables.push(...this.mapFill.extraInteractables);
     }
 
-    // 3. SPAWN ALL 5 CANONICAL FLOOR 015 MONSTER SPECIES (18 total incl. low-tide patrols!)
+    // Guild Quest Boards (4 interactive boards opening the Quest Journal!)
+    if (this.expansion?.questBoardAnchors?.length) {
+      this.expansion.questBoardAnchors.forEach((b) => {
+        const y = getFloor15WalkableHeight(b.x, b.z);
+        this.interactables.push({
+          id: b.id, type: 'quest_board', x: b.x, y, z: b.z, radius: 4.6,
+          label: `[E] 瀏覽「${b.label}」`
+        });
+      });
+    }
+
+    // 4 Interactive Puzzle Side-Quest Devices + 3 Bonus Shared Iron Chests
+    [
+      { id: 'puzzle_windmill', type: 'puzzle_device', questId: 'windmill_sync', puzzleKind: 'windmill_sync', title: '風車抽鹵轉速校準（時機條）', x: 218, z: 4, label: '[E] 校準「東台風車轉速閥」（時機條機關）' },
+      { id: 'puzzle_ruins',    type: 'puzzle_device', questId: 'ruin_valves',   puzzleKind: 'ruin_valves',   title: '北西古閘洩壓閥（燈陣機關）', x: -115, z: -204, label: '[E] 操作「古閘洩壓燈陣機關」' },
+      { id: 'puzzle_vault',    type: 'puzzle_device', questId: 'smuggler_vault', puzzleKind: 'smuggler_vault', title: '走私鹽庫密碼箱（1A2B 暗號）', x: -208, z: 162, chestId: 'chest_smuggler_vault', label: '[E] 破解「走私鹽庫密碼鐵箱」（1A2B 暗號）' },
+      { id: 'puzzle_beacon',   type: 'puzzle_device', questId: 'twin_beacon',   puzzleKind: 'twin_beacon',   title: '南東岬角大燈塔潮鐘（順序記憶）', x: 221, z: 208, label: '[E] 敲響「雙岬燈塔潮鐘和聲」（順序記憶）' }
+    ].forEach((pd) => {
+      const y = getFloor15WalkableHeight(pd.x, pd.z);
+      this.interactables.push({ ...pd, y, radius: 4.8 });
+    });
+
+    [
+      { id: 'chest_nw_ruins', x: -115, z: -206, name: '北西古閘殘骸鐵箱', col: 580, mat: 'sluice_gear_core', matQty: 1, item: 'item-f015-salt-bath-oil', itemQty: 2 },
+      { id: 'chest_windmill_cache', x: 244, z: 30, name: '風車鹽田儲藏箱', col: 520, mat: 'weathered_steel_ore', matQty: 3, item: 'item-f015-smoked-fjord-fillet', itemQty: 3 },
+      { id: 'chest_se_cape', x: 218, z: 204, name: '南東岬角守燈箱', col: 720, mat: 'osprey_tendon', matQty: 2, item: 'item-f015-salt-bath-oil', itemQty: 2 }
+    ].forEach((ch) => {
+      const y = getFloor15WalkableHeight(ch.x, ch.z);
+      this.interactables.push({
+        id: ch.id, type: 'fill_chest', chest: ch, x: ch.x, y, z: ch.z, radius: 4.2,
+        label: `[E] 開啟寶箱「${ch.name}」`
+      });
+    });
+
+    // 3. SPAWN ALL 9 FLOOR 015 MONSTER SPECIES (28 total across inner + expanded circular disc!)
     const spawns = [
       // White Crustflat: Brine-Crust Hermits (Lv.26)
       { type: 'brine_hermit', x: -16, z: -14, patrol: [[-22, -10], [-10, -24], [-18, -36]] },
@@ -1403,7 +1591,18 @@ export class Floor015WorldEngine {
       { type: 'hollow_lobster', x: -47, z: 56, vaultGuard: true },
       // Sunken Sluice Labyrinth: Sluice Armored Guards (Lv.30 Elite)
       { type: 'sluice_guard', x: -5, z: -165, labyrinthGuard: true },
-      { type: 'sluice_guard', x: 6,  z: -165, labyrinthGuard: true }
+      { type: 'sluice_guard', x: 6,  z: -165, labyrinthGuard: true },
+      // Expanded Outer Circular Disc Ecology (distance-culled >125m for 60 FPS!)
+      { type: 'fjord_perch', x: -12, z: 206, patrol: [[-18, 202], [-6, 210], [-14, 218]] },
+      { type: 'fjord_perch', x: 18,  z: 222, patrol: [[12, 218], [24, 224], [18, 232]] },
+      { type: 'fjord_perch', x: -86, z: 120, patrol: [[-92, 114], [-80, 124], [-88, 128]] },
+      { type: 'sluice_scavenger', x: -108, z: -196, patrol: [[-116, -192], [-102, -198], [-112, -206]] },
+      { type: 'sluice_scavenger', x: -126, z: -214, patrol: [[-132, -208], [-120, -218], [-128, -224]] },
+      { type: 'highland_wolf', x: 142, z: 86, patrol: [[134, 80], [150, 88], [142, 98]] },
+      { type: 'highland_wolf', x: 208, z: 178, patrol: [[200, 170], [216, 178], [208, 188]] },
+      { type: 'highland_wolf', x: -166, z: -78, patrol: [[-174, -72], [-158, -80], [-168, -90]] },
+      { type: 'highland_wolf', x: 176, z: -96, patrol: [[168, -90], [184, -98], [176, -108]] },
+      { type: 'ruin_sentinel', x: -115, z: -200, patrol: [[-118, -198], [-112, -204]] }
     ];
     spawns.forEach((sp, idx) => this._spawnMonster(sp, idx));
 
@@ -1418,19 +1617,26 @@ export class Floor015WorldEngine {
       { txt: '隱藏：沉鐵淬火室', sub: 'LOW TIDE < 1.2m', x: -46, y: 11, z: 56, col: '#f59e0b' },
       { txt: '海霧鹽沼', sub: 'BRINE-MIST FEN', x: -96, y: 16, z: 108, col: '#34e0a1' },
       { txt: '北岬前哨・錨石站', sub: 'ANCHORPOST +22m', x: 44, y: 35, z: -124, col: '#fde68a' },
-      { txt: '沉潮海閘塔 / BOSS 廳', sub: 'SUNKEN SLUICE', x: 0, y: 36, z: -166, col: '#fb7185' }
+      { txt: '沉潮海閘塔 / BOSS 廳', sub: 'SUNKEN SLUICE', x: 0, y: 36, z: -166, col: '#fb7185' },
+      { txt: '海風市集・西崖貿易廣場', sub: 'WEST BAZAAR +32m', x: -198, y: 54, z: 0, col: '#fde68a' },
+      { txt: '東台風車鹽田鎮', sub: 'WINDMILL TOWN +30m', x: 216, y: 56, z: 10, col: '#34e0a1' },
+      { txt: '北西古閘遺跡群', sub: 'NW RUINS +19m', x: -115, y: 42, z: -212, col: '#c4b5fd' },
+      { txt: '礁灣漁村碼頭', sub: 'REEF COVE +18m', x: -195, y: 40, z: 165, col: '#7dd3fc' },
+      { txt: '南東岬角大燈塔', sub: 'SE LIGHTHOUSE +38m', x: 225, y: 68, z: 212, col: '#fbbf24' },
+      { txt: '南峽潮鐘環礁', sub: 'SOUTH ATOLLS +5m', x: 0, y: 22, z: 212, col: '#38bdf8' }
     ].forEach(l => {
       const sp = makeFloatingLabel(l.txt, l.sub, l.col);
       sp.scale.set(16, 4.0, 1);
       sp.position.set(l.x, l.y, l.z);
       this.scene.add(sp);
+      this.landmarkLabels.push({ sprite: sp, x: l.x, z: l.z });
     });
   }
 
   _spawnMonster(sp, idx) {
     const def = MONSTER_DEFS[sp.type];
     const mesh = buildMonsterRig(sp.type, this.mats);
-    const y = getFloor15Height(sp.x, sp.z);
+    const y = getFloor15WalkableHeight(sp.x, sp.z) - 0.08;
     mesh.position.set(sp.x, y, sp.z);
     this.scene.add(mesh);
     this.monsters.push({
@@ -1497,7 +1703,10 @@ export class Floor015WorldEngine {
         else this.triggerInteract();
       }
       if (code === 'KeyJ') this.performAttack(false);
-      if (code === 'KeyR') this.performAttack(true);
+      if (code === 'KeyZ') this.triggerSwordSkill('dash');
+      if (code === 'KeyR') this.triggerSwordSkill('main');
+      if (code === 'KeyX') this.triggerSwordSkill('guard');
+      if (code === 'KeyT') this.triggerSwordSkill('burst');
       if (code === 'KeyQ') this.triggerSwitch();
       if (code === 'KeyG') this.useOil();
       if (code === 'KeyC') this.toggleFirstPerson();
@@ -1608,7 +1817,7 @@ export class Floor015WorldEngine {
           camera: this.camera,
           preset,
           reduceFlicker: 'auto',
-          quality: this.qualityMode === 'fast' ? 'low' : 'medium',
+          quality: this.qualityMode === 'cinema' ? 'low' : 'mobile',
           progressive: true
         });
         this.skySource = createSkySource(this.aincradSky);
@@ -1616,7 +1825,7 @@ export class Floor015WorldEngine {
         this.scene.background = null;
         this.aincradSky.update(this.aincradClock.ms, 0);
         this.aincradSky.refreshLighting?.({ environment: false });
-        this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog });
+        this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi });
         this._hasEnvIBL = this._hasEnvIBL || Boolean(this.scene.environment);
       }
     } catch (err) {
@@ -1673,7 +1882,7 @@ export class Floor015WorldEngine {
     if (this.aincradSky) {
       this.aincradSky.update(this.aincradClock.ms, 0);
       this.aincradSky.refreshLighting?.({ environment: false });
-      this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog, scene: this.scene });
+      this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, scene: this.scene });
     }
     this.cb.onToast?.('🕒 已同步全塔即時 JST 塔鐘！', 'info');
   }
@@ -1770,7 +1979,22 @@ export class Floor015WorldEngine {
       this.playerVel.y = 7.4;
       this.onGround = false;
       this.dodgeTimer = 0.42;
-      this.playerAvatar?.playAction?.('Jump', { fadeIn: 0.08, duration: 0.55 });
+      let dashX = 0, dashZ = 0;
+      const ix = (this.touchMove.x || 0) + (this.bridgeMoves.right || this.keys['ArrowRight'] ? 1 : 0) - (this.bridgeMoves.left || this.keys['ArrowLeft'] ? 1 : 0);
+      const iz = (this.touchMove.z || 0) + (this.bridgeMoves.forward || this.keys['ArrowUp'] ? 1 : 0) - (this.bridgeMoves.back || this.keys['ArrowDown'] ? 1 : 0);
+      if (Math.hypot(ix, iz) > 0.05) {
+        const fwdX = -Math.sin(this.camYaw), fwdZ = -Math.cos(this.camYaw);
+        const rightX = Math.cos(this.camYaw), rightZ = -Math.sin(this.camYaw);
+        dashX = fwdX * iz + rightX * ix;
+        dashZ = fwdZ * iz + rightZ * ix;
+      } else {
+        dashX = Math.sin(this.playerYaw);
+        dashZ = Math.cos(this.playerYaw);
+      }
+      const dLen = Math.hypot(dashX, dashZ) || 1;
+      this._dodgeDashDir.set(dashX / dLen, 0, dashZ / dLen);
+      this._dodgeDashTimer = 0.22;
+      this.playerAvatar?.playAction?.('Jump', { fadeIn: 0.08, duration: 0.55, loop: false });
 
       // Perfect Dodge / Just-Evade check against any nearby monster in crimson attack windup!
       for (let i = 0; i < this.monsters.length; i++) {
@@ -1811,10 +2035,10 @@ export class Floor015WorldEngine {
     this._priorCamMat.makeScale(0, 0, 0);
 
     if (this.camMode === 'orbit') {
-      this.camera.position.set(-140, 145, 165);
-      this.orbit.target.set(0, 14, -10);
+      this.camera.position.set(-310, 275, 340);
+      this.orbit.target.set(0, 14, 0);
       this.orbit.update();
-      this.cb.onToast?.('🗺️ 已切換至「全層俯瞰軌道視角」：左鍵旋轉、右鍵平移、滾輪縮放（再按 V 返回冒險視角）', 'info');
+      this.cb.onToast?.('🗺️ 已切換至「全層圓盤俯瞰視角」：左鍵旋轉、右鍵平移、滾輪縮放（可見 Ø 8.6 km 外環峽灣）', 'info');
     } else if (this.camMode === 'first') {
       this.camPitch = THREE.MathUtils.clamp(this.camPitch, -0.35, 0.22);
       this.playerYaw = Math.atan2(-Math.sin(this.camYaw), -Math.cos(this.camYaw));
@@ -1883,7 +2107,7 @@ export class Floor015WorldEngine {
       if (this.aincradSky) {
         this.aincradSky.update(this.aincradClock.ms, 0);
         this.aincradSky.refreshLighting?.({ environment: false });
-        this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog });
+        this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi });
       }
     }
     this._moodFogColor.setHex(m.fog);
@@ -1903,6 +2127,7 @@ export class Floor015WorldEngine {
     const lm = LANDMARKS[landmarkId];
     if (!lm) return;
     this.ridingCage = null;
+    this.waitingForCage = null;
     this.onNiche = null;
     let tx = lm.x, tz = lm.z;
     let y = getFloor15WalkableHeight(tx, tz);
@@ -1945,65 +2170,149 @@ export class Floor015WorldEngine {
     this._emitHud();
   }
 
+  _syncOreVeinScale(idx, scale) {
+    const sp = this._oreSpecs?.[idx];
+    if (!sp || !this._oreRockIm || !this._oreGlintIm) return;
+    sp.scale = scale;
+    const d = this._oreDummy;
+    const cos = Math.cos(sp.ry);
+    const sin = Math.sin(sp.ry);
+    // Main rock
+    d.position.set(sp.x, sp.y + 0.32 * scale, sp.z);
+    d.rotation.set(0, sp.ry, 0);
+    d.scale.set(1.15 * scale, 0.72 * scale, 0.95 * scale);
+    d.updateMatrix();
+    this._oreRockIm.setMatrixAt(idx * 2, d.matrix);
+    // Side rock
+    const sx = 0.55 * scale;
+    const sz = 0.28 * scale;
+    d.position.set(sp.x + sx * cos + sz * sin, sp.y + 0.22 * scale, sp.z - sx * sin + sz * cos);
+    d.scale.set(0.68 * scale, 0.55 * scale, 0.65 * scale);
+    d.updateMatrix();
+    this._oreRockIm.setMatrixAt(idx * 2 + 1, d.matrix);
+    // Glint crystal
+    const gx = -0.18 * scale;
+    const gz = 0.12 * scale;
+    d.position.set(sp.x + gx * cos + gz * sin, sp.y + 0.62 * scale, sp.z - gx * sin + gz * cos);
+    d.scale.setScalar(scale);
+    d.updateMatrix();
+    this._oreGlintIm.setMatrixAt(idx, d.matrix);
+    this._oreRockIm.instanceMatrix.needsUpdate = true;
+    this._oreGlintIm.instanceMatrix.needsUpdate = true;
+  }
+
+  _rebuildColGrid() {
+    const cols = this.colliders;
+    const grid = this._colGrid;
+    grid.clear();
+    const invCell = 1 / 16;
+    for (let i = 0; i < cols.length; i++) {
+      const c = cols[i];
+      if (c.type === 'circle') {
+        c._maxR = c.r;
+      } else {
+        const rot = c.rotY ?? c.ry ?? 0;
+        c._cos = Math.cos(rot);
+        c._sin = Math.sin(rot);
+        c._maxR = Math.hypot(c.hx, c.hz);
+      }
+      c._stamp = 0;
+      const x0 = Math.floor((c.x - c._maxR) * invCell);
+      const x1 = Math.floor((c.x + c._maxR) * invCell);
+      const z0 = Math.floor((c.z - c._maxR) * invCell);
+      const z1 = Math.floor((c.z + c._maxR) * invCell);
+      for (let cx = x0; cx <= x1; cx++) {
+        for (let cz = z0; cz <= z1; cz++) {
+          const key = ((cx + 512) << 10) | (cz + 512);
+          let bucket = grid.get(key);
+          if (!bucket) {
+            bucket = [];
+            grid.set(key, bucket);
+          }
+          bucket.push(c);
+        }
+      }
+    }
+    this._colGridCount = cols.length;
+  }
+
   /**
-   * Zero-GC iterative Circle + Oriented-Box (OBB) collision push-out with vertical bounds.
+   * Zero-GC iterative Circle + Oriented-Box (OBB) collision push-out with 16m spatial hash grid.
    * Eliminates character clipping through buildings, pillars, stalls, dam walls, NPCs, and monsters.
    */
   _resolveHorizontalColliders(x, z, y, entityRadius, includeActors = false, ignoreMonster = null) {
     let px = x, pz = z;
     let hit = false;
-    const cols = this.colliders;
+    if (this.colliders.length !== this._colGridCount) {
+      this._rebuildColGrid();
+    }
+    const grid = this._colGrid;
+    const invCell = 1 / 16;
+    const pad = entityRadius + 1.0;
 
     for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < cols.length; i++) {
-        const c = cols[i];
-        if (y + 1.8 < c.minY || y > c.maxY) continue;
-        if (c.type === 'circle') {
-          const dx = px - c.x;
-          const dz = pz - c.z;
-          const minD = c.r + entityRadius;
-          const dSq = dx * dx + dz * dz;
-          if (dSq < minD * minD) {
-            const d = Math.sqrt(dSq);
-            if (d > 1e-4) {
-              const push = minD - d;
-              px += (dx / d) * push;
-              pz += (dz / d) * push;
+      const stamp = ++this._colStamp;
+      const x0 = Math.floor((px - pad) * invCell);
+      const x1 = Math.floor((px + pad) * invCell);
+      const z0 = Math.floor((pz - pad) * invCell);
+      const z1 = Math.floor((pz + pad) * invCell);
+      for (let gx = x0; gx <= x1; gx++) {
+        for (let gz = z0; gz <= z1; gz++) {
+          const bucket = grid.get(((gx + 512) << 10) | (gz + 512));
+          if (!bucket) continue;
+          for (let bi = 0; bi < bucket.length; bi++) {
+            const c = bucket[bi];
+            if (c._stamp === stamp) continue;
+            c._stamp = stamp;
+            if (y + 1.8 < c.minY || y > c.maxY) continue;
+            if (c.type === 'circle') {
+              const dx = px - c.x;
+              const dz = pz - c.z;
+              const minD = c.r + entityRadius;
+              const dSq = dx * dx + dz * dz;
+              if (dSq < minD * minD) {
+                const d = Math.sqrt(dSq);
+                if (d > 1e-4) {
+                  const push = minD - d;
+                  px += (dx / d) * push;
+                  pz += (dz / d) * push;
+                } else {
+                  px += minD;
+                }
+                hit = true;
+              }
             } else {
-              px += minD;
+              // Oriented Box (OBB) in XZ plane (Three.js +Y rotation convention)
+              const cos = c._cos;
+              const sin = c._sin;
+              const rx = px - c.x;
+              const rz = pz - c.z;
+              const lx = rx * cos - rz * sin;
+              const lz = rx * sin + rz * cos;
+              const cx = Math.max(-c.hx, Math.min(c.hx, lx));
+              const cz = Math.max(-c.hz, Math.min(c.hz, lz));
+              const dx = lx - cx;
+              const dz = lz - cz;
+              const dSq = dx * dx + dz * dz;
+              if (dSq < entityRadius * entityRadius) {
+                let nlx = lx, nlz = lz;
+                if (dSq > 1e-6) {
+                  const d = Math.sqrt(dSq);
+                  const push = entityRadius - d;
+                  nlx += (dx / d) * push;
+                  nlz += (dz / d) * push;
+                } else {
+                  // Inside OBB core -> push out along nearest face
+                  const penX = c.hx - Math.abs(lx) + entityRadius;
+                  const penZ = c.hz - Math.abs(lz) + entityRadius;
+                  if (penX < penZ) nlx = (lx >= 0 ? c.hx + entityRadius : -(c.hx + entityRadius));
+                  else nlz = (lz >= 0 ? c.hz + entityRadius : -(c.hz + entityRadius));
+                }
+                px = c.x + (nlx * cos + nlz * sin);
+                pz = c.z + (-nlx * sin + nlz * cos);
+                hit = true;
+              }
             }
-            hit = true;
-          }
-        } else {
-          // Oriented Box (OBB) in XZ plane (Three.js +Y rotation convention)
-          const cos = Math.cos(c.rotY || 0);
-          const sin = Math.sin(c.rotY || 0);
-          const rx = px - c.x;
-          const rz = pz - c.z;
-          const lx = rx * cos - rz * sin;
-          const lz = rx * sin + rz * cos;
-          const cx = Math.max(-c.hx, Math.min(c.hx, lx));
-          const cz = Math.max(-c.hz, Math.min(c.hz, lz));
-          let dx = lx - cx;
-          let dz = lz - cz;
-          const dSq = dx * dx + dz * dz;
-          if (dSq < entityRadius * entityRadius) {
-            let nlx = lx, nlz = lz;
-            if (dSq > 1e-6) {
-              const d = Math.sqrt(dSq);
-              const push = entityRadius - d;
-              nlx += (dx / d) * push;
-              nlz += (dz / d) * push;
-            } else {
-              // Inside OBB core -> push out along nearest face
-              const penX = c.hx - Math.abs(lx) + entityRadius;
-              const penZ = c.hz - Math.abs(lz) + entityRadius;
-              if (penX < penZ) nlx = (lx >= 0 ? c.hx + entityRadius : -(c.hx + entityRadius));
-              else nlz = (lz >= 0 ? c.hz + entityRadius : -(c.hz + entityRadius));
-            }
-            px = c.x + (nlx * cos + nlz * sin);
-            pz = c.z + (-nlx * sin + nlz * cos);
-            hit = true;
           }
         }
       }
@@ -2113,19 +2422,345 @@ export class Floor015WorldEngine {
     this.shakeTimer = Math.max(this.shakeTimer, 0.16);
   }
 
+  equipSwordSkill(skillId) {
+    const sk = SWORD_SKILL_MAP[skillId];
+    if (!sk) return false;
+    this.state.equippedSkills = this.state.equippedSkills || { ...DEFAULT_EQUIPPED_SKILLS };
+    this.state.equippedSkills[sk.slot] = sk.id;
+    this.skillCooldowns[sk.slot] = 0;
+    persistState(this.state);
+    this.cb.onToast?.(`⚔️ 已裝備劍技：${sk.name}（${sk.en}）`, 'good');
+    this._emitHud();
+    return true;
+  }
+
+  demoSwordSkill(skillId) {
+    const sk = SWORD_SKILL_MAP[skillId];
+    if (!sk) return false;
+    if (sk.slot === 'burst') this.burstEnergy = 100;
+    this.skillCooldowns[sk.slot] = 0;
+    return this.triggerSwordSkill(skillId, { ignoreCooldown: true, ignoreBurst: true });
+  }
+
+  _hasNearbyTrainingDummy(radius = 6.8) {
+    if (!this.trainingDummies?.dummies) return false;
+    for (let i = 0; i < this.trainingDummies.dummies.length; i++) {
+      const d = this.trainingDummies.dummies[i];
+      if (Math.hypot(d.x - this.playerPos.x, d.z - this.playerPos.z) < radius && Math.abs(d.y - this.playerPos.y) < 3.0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _registerComboHit(dmg) {
+    this.comboHits += 1;
+    this.comboTotalDmg += dmg;
+    this.comboResetTimer = 3.2;
+  }
+
+  _samplePlayerBladeTrail(colorHex) {
+    if (!this.combatFx) return;
+    const sock = this.playerAvatar?.rightHandSocket || this.playerRig?.rightHandSocket || this.playerAvatar?.rightHandBone;
+    if (sock) {
+      sock.updateWorldMatrix(true, false);
+      sock.getWorldPosition(this._tmpHilt);
+      sock.getWorldQuaternion(this._tmpQuat);
+      this._tmpTip.set(0, 0.08, 1.24).applyQuaternion(this._tmpQuat).add(this._tmpHilt);
+      if (Math.hypot(this._tmpTip.x - this._tmpHilt.x, this._tmpTip.z - this._tmpHilt.z) < 0.25) {
+        const fwdX = Math.sin(this.playerYaw), fwdZ = Math.cos(this.playerYaw);
+        this._tmpTip.set(this._tmpHilt.x + fwdX * 1.18, this._tmpHilt.y + 0.15, this._tmpHilt.z + fwdZ * 1.18);
+      }
+    } else {
+      const ang = (0.35 - Math.max(0, this.attackAnim)) * 7.5 + this.playerYaw - Math.PI * 0.6;
+      const sx = Math.sin(ang), cz = Math.cos(ang);
+      this._tmpHilt.set(this.playerPos.x + sx * 0.45, this.playerPos.y + 1.15, this.playerPos.z + cz * 0.45);
+      this._tmpTip.set(this.playerPos.x + sx * 2.15, this.playerPos.y + 1.28, this.playerPos.z + cz * 2.15);
+    }
+    this.combatFx.sampleBlade(this._tmpHilt, this._tmpTip, colorHex);
+  }
+
+  _faceNearestCombatTarget(reach = 8.5) {
+    let bestD = reach;
+    let bestX = null;
+    let bestZ = null;
+    for (let i = 0; i < this.monsters.length; i++) {
+      const m = this.monsters[i];
+      if (!m.alive || !m.mesh.visible) continue;
+      if (Math.abs(m.pos.y - this.playerPos.y) > 4.2) continue;
+      const d = Math.hypot(m.pos.x - this.playerPos.x, m.pos.z - this.playerPos.z);
+      if (d < bestD) { bestD = d; bestX = m.pos.x; bestZ = m.pos.z; }
+    }
+    if (this.trainingDummies?.dummies) {
+      for (let i = 0; i < this.trainingDummies.dummies.length; i++) {
+        const dm = this.trainingDummies.dummies[i];
+        if (Math.abs(dm.y - this.playerPos.y) > 3.2) continue;
+        const d = Math.hypot(dm.x - this.playerPos.x, dm.z - this.playerPos.z);
+        if (d < bestD) { bestD = d; bestX = dm.x; bestZ = dm.z; }
+      }
+    }
+    if (bestX !== null) {
+      this.playerYaw = Math.atan2(bestX - this.playerPos.x, bestZ - this.playerPos.z);
+      return true;
+    }
+    return false;
+  }
+
+  _evaluateDummyHits(reach, mult, { isSkill = false, heavy = false, skillColor = '#fde047', glyph = 'lens', glyphParam = 0, glyphScale = 2.6, bonusShell = 1.0 } = {}) {
+    if (!this.trainingDummies?.dummies) return 0;
+    const wep = WEAPONS[this.state.weaponId] || WEAPONS.hammer;
+    const fwdX = Math.sin(this.playerYaw), fwdZ = Math.cos(this.playerYaw);
+    let hits = 0;
+    for (let i = 0; i < this.trainingDummies.dummies.length; i++) {
+      const dm = this.trainingDummies.dummies[i];
+      if (Math.abs(dm.y - this.playerPos.y) > 3.2) continue;
+      const toX = dm.x - this.playerPos.x;
+      const toZ = dm.z - this.playerPos.z;
+      const dist = Math.hypot(toX, toZ);
+      if (dist > reach) continue;
+      const dot = dist > 0.1 ? (toX * fwdX + toZ * fwdZ) / dist : 1;
+      if (dot < -0.25) continue;
+
+      let dmg = Math.round(wep.baseDmg * mult);
+      if (this.switchBuffTimer > 0 || this.counterBuffTimer > 0) dmg = Math.round(dmg * 1.35);
+      if (dm.armored) dmg = Math.round(dmg * wep.shellBonus * bonusShell);
+      if (this.statsSys) dmg = Math.round(dmg * this.statsSys.durabilityDamageMult(this.state.durability));
+      const isCrit = Math.random() < (isSkill ? 0.28 : 0.12);
+      if (isCrit) dmg = Math.round(dmg * 1.35);
+
+      hits++;
+      this.trainingDummies.hitDummy(dm, fwdX, fwdZ, heavy);
+      this._registerComboHit(dmg);
+      this._tmpGlyphPos.set(dm.x, dm.y + 1.15, dm.z);
+      this._tmpGlyphDir.set(fwdX, 0, fwdZ);
+      const colInt = parseInt(String(skillColor).replace('#', ''), 16) || wep.trailHex;
+      this.combatFx?.spawnGlyph(glyph, this._tmpGlyphPos, this._tmpGlyphDir, colInt, glyphScale, glyphParam);
+      this.vfxPool?.spawnSparks(dm.x, dm.y + 1.15, dm.z, heavy ? 32 : 16, colInt, heavy ? 1.2 : 0.9);
+      this._spawnFloatingText(
+        dm.x, dm.y + 2.25 + (hits - 1) * 0.25, dm.z,
+        `${dmg}${isCrit ? '!' : ''}${dm.armored && wep.dmgType === 'blunt' ? ' 破殼!' : ''}`,
+        isCrit ? '#7deaff' : skillColor
+      );
+      this.audio.playHit(dm.armored && wep.dmgType !== 'blunt');
+    }
+    return hits;
+  }
+
+  triggerSwordSkill(slotOrId, { ignoreCooldown = false, ignoreBurst = false } = {}) {
+    if (!this.started || this.paused || this.ridingCage) return false;
+    const equipped = this.state.equippedSkills || DEFAULT_EQUIPPED_SKILLS;
+    const skill = SWORD_SKILL_MAP[slotOrId] || SWORD_SKILL_MAP[equipped[slotOrId]];
+    if (!skill) return false;
+
+    const slot = skill.slot;
+    if (!ignoreCooldown && (this.skillCooldowns[slot] || 0) > 0.01) {
+      this.cb.onToast?.(`⏱ ${skill.name} 冷卻中（尚餘 ${this.skillCooldowns[slot].toFixed(1)} 秒）`, 'info');
+      return false;
+    }
+    if (!ignoreBurst && skill.burstCost && this.burstEnergy < skill.burstCost) {
+      this.cb.onToast?.(`⚡ 爆氣值不足（${Math.round(this.burstEnergy)}% / ${skill.burstCost}%）`, 'warn');
+      return false;
+    }
+
+    if (this.currentSurface.safe && slot !== 'guard' && !this._hasNearbyTrainingDummy(6.8)) {
+      for (let i = 0; i < this.npcs.length; i++) {
+        const n = this.npcs[i];
+        const d = Math.hypot(n.def.x - this.playerPos.x, n.def.z - this.playerPos.z);
+        if (d < 4.8 && Math.abs(n.y - this.playerPos.y) < 3.0) {
+          if (this.hexBarrierMesh) {
+            this.hexBarrierMesh.position.set(n.def.x, n.y + 1.05, n.def.z);
+            this.hexBarrierMesh.visible = true;
+            this._hexBarrierTimer = 0.65;
+          }
+          this.vfxPool?.spawnSparks(n.def.x, n.y + 1.15, n.def.z, 26, 0xc084fc, 0.9);
+          this.audio.playSafeZoneBarrier?.();
+          this._spawnFloatingText(n.def.x, n.y + 2.35, n.def.z, 'SAFE ZONE · 防犯罪護盾', '#d8b4fe');
+          return false;
+        }
+      }
+    }
+
+    if (slot === 'guard') {
+      this.skillCooldowns.guard = skill.cd;
+      this.guardTimer = skill.holdSec || 0.75;
+      this.guardParryWindow = skill.parryWindow || 0.26;
+      this.playerAvatar?.playAction?.('Parry', { fadeIn: 0.05, duration: this.guardTimer, loop: false });
+      this._tmpGlyphPos.set(this.playerPos.x + Math.sin(this.playerYaw) * 0.9, this.playerPos.y + 1.15, this.playerPos.z + Math.cos(this.playerYaw) * 0.9);
+      this._tmpGlyphDir.set(Math.sin(this.playerYaw), 0, Math.cos(this.playerYaw));
+      this.combatFx?.spawnGlyph('hex', this._tmpGlyphPos, this._tmpGlyphDir, 0xffd27a, 2.2, 0);
+      this.audio.playUiPing?.(720);
+      this.cb.onSkillCallout?.(skill.name, skill.color);
+      this._emitHud();
+      return true;
+    }
+
+    if (this.statsSys && this.staminaState && this.derivedStats) {
+      const spRes = this.statsSys.trySpend(this.staminaState, 'skill', this.derivedStats, { hits: Math.max(1, skill.hits.length) });
+      if (!spRes.ok && !ignoreCooldown) {
+        this.cb.onToast?.(`⚡ 體力不足，無法發動 ${skill.name}`, 'warn');
+        return false;
+      }
+      if (spRes.ok) this.staminaState = spRes.state;
+    }
+
+    if (skill.burstCost) this.burstEnergy = Math.max(0, this.burstEnergy - skill.burstCost);
+    else if (skill.burstGain) this.burstEnergy = Math.min(100, this.burstEnergy + skill.burstGain);
+
+    this.skillCooldowns[slot] = skill.cd;
+    this.skillCd = skill.cd;
+    this.attackCd = 0.28;
+    this._faceNearestCombatTarget(Math.max(8.5, (WEAPONS[this.state.weaponId]?.range || 4.0) + (skill.reachBonus || 2.0) + 2.5));
+
+    const firstHit = skill.hits[0];
+    if (firstHit?.chargeClip) {
+      this.playerAvatar?.playAction?.(firstHit.chargeClip, { fadeIn: 0.05, duration: Math.max(0.16, firstHit.at), loop: false });
+    } else if (firstHit?.clip) {
+      this.playerAvatar?.playAction?.(firstHit.clip, { fadeIn: 0.05, duration: 0.42, loop: false });
+    }
+
+    const totalEnd = (skill.hits.at(-1)?.at || 0.35) + 0.34;
+    this._trailColorHex = skill.colorHex || 0x5ab8ff;
+    this.attackAnim = totalEnd;
+    this.activeSkillTimeline = {
+      skill,
+      elapsed: 0,
+      endAt: totalEnd,
+      fired: skill.hits.map(() => false)
+    };
+    this.combatPhase = 'active';
+    this.combatPhaseTimer = 0;
+
+    this.slashArc.material.color.setHex(this._trailColorHex);
+    this.slashArc.material.opacity = 0.85;
+    if (this.slashCore) this.slashCore.material.opacity = 0.72;
+    this.slashArc.scale.setScalar(1.38);
+    if (skill.wake) {
+      this._tmpGlyphPos.set(this.playerPos.x, this.playerPos.y + 0.25, this.playerPos.z);
+      this.combatFx?.spawnGlyph('wave', this._tmpGlyphPos, null, this._trailColorHex, 3.6, 0);
+    }
+
+    this.audio.playSlash(true);
+    this.cb.onSkillCallout?.(skill.name, skill.color);
+    this._emitHud();
+    return true;
+  }
+
+  _tickCombatTimers(dt) {
+    for (const slot of ['dash', 'main', 'guard', 'burst']) {
+      if (this.skillCooldowns[slot] > 0) this.skillCooldowns[slot] = Math.max(0, this.skillCooldowns[slot] - dt);
+    }
+    if (this.guardTimer > 0) this.guardTimer = Math.max(0, this.guardTimer - dt);
+    if (this.guardParryWindow > 0) this.guardParryWindow = Math.max(0, this.guardParryWindow - dt);
+    if (this.comboResetTimer > 0) {
+      this.comboResetTimer -= dt;
+      if (this.comboResetTimer <= 0) {
+        this.comboHits = 0;
+        this.comboTotalDmg = 0;
+      }
+    }
+  }
+
+  _updateSwordSkillTimeline(dt) {
+    const tl = this.activeSkillTimeline;
+    if (!tl) return;
+    tl.elapsed += dt;
+    const sk = tl.skill;
+    const wep = WEAPONS[this.state.weaponId] || WEAPONS.hammer;
+    const fwdX = Math.sin(this.playerYaw), fwdZ = Math.cos(this.playerYaw);
+
+    this._samplePlayerBladeTrail(this._trailColorHex);
+
+    for (let i = 0; i < sk.hits.length; i++) {
+      if (tl.fired[i]) continue;
+      const h = sk.hits[i];
+      if (tl.elapsed >= h.at) {
+        tl.fired[i] = true;
+        if (h.clip) {
+          this.playerAvatar?.playAction?.(h.clip, { fadeIn: 0.04, duration: 0.36, loop: false });
+        }
+        this._tmpGlyphPos.set(this.playerPos.x + fwdX * 1.9, this.playerPos.y + 1.15, this.playerPos.z + fwdZ * 1.9);
+        this._tmpGlyphDir.set(fwdX, 0, fwdZ);
+        this.combatFx?.spawnGlyph(h.glyph || 'lens', this._tmpGlyphPos, this._tmpGlyphDir, this._trailColorHex, h.scale || 2.8, h.param ?? h.rot ?? 0);
+
+        const reach = wep.range + (sk.reachBonus || 2.0) + 0.9;
+        const dummyHits = this._evaluateDummyHits(reach, h.mult, {
+          isSkill: true,
+          heavy: !!sk.heavy,
+          skillColor: sk.color,
+          glyph: h.glyph || 'lens',
+          glyphParam: h.param ?? h.rot ?? 0,
+          glyphScale: h.scale || 2.8,
+          bonusShell: sk.bonusShell || 1.0
+        });
+
+        let mobHits = 0;
+        for (let mi = 0; mi < this.monsters.length; mi++) {
+          const m = this.monsters[mi];
+          if (!m.alive || !m.mesh.visible) continue;
+          const toX = m.pos.x - this.playerPos.x, toZ = m.pos.z - this.playerPos.z;
+          const dist = Math.hypot(toX, toZ);
+          if (dist > reach) continue;
+          const dot = dist > 0.1 ? (toX * fwdX + toZ * fwdZ) / dist : 1;
+          if (dot < -0.25) continue;
+
+          let dmg = Math.round(wep.baseDmg * h.mult);
+          let note = '';
+          let isClash = false;
+          if (m.isWindingUp) {
+            isClash = true; m.isWindingUp = false; m.windupTimer = 0; m.atkTimer = 2.8;
+            this.attackTokenPool.releaseToken(m.idx);
+            dmg = Math.round(dmg * 1.40);
+            note = '彈反破招!';
+          }
+          if (this.switchBuffTimer > 0 || this.counterBuffTimer > 0) dmg = Math.round(dmg * 1.35);
+          if (m.def.armored) dmg = Math.round(dmg * wep.shellBonus * (sk.bonusShell || 1.0));
+          if (this.statsSys) dmg = Math.round(dmg * this.statsSys.durabilityDamageMult(this.state.durability));
+          m.hp -= dmg;
+          m.hitFlash = 0.24;
+          mobHits++;
+          this._registerComboHit(dmg);
+          this._tmpGlyphPos.set(m.pos.x, m.pos.y + 1.15, m.pos.z);
+          this.combatFx?.spawnGlyph(h.glyph || 'lens', this._tmpGlyphPos, this._tmpGlyphDir, this._trailColorHex, h.scale || 2.8, h.param ?? h.rot ?? 0);
+          this.vfxPool?.spawnSparks(m.pos.x, m.pos.y + 1.15, m.pos.z, isClash ? 48 : 28, isClash ? 0xfde047 : this._trailColorHex, isClash ? 1.35 : 1.05);
+          this._spawnFloatingText(m.pos.x, m.pos.y + 2.25 + i * 0.18, m.pos.z, `${dmg} ${note}`.trim(), isClash ? '#7deaff' : sk.color);
+          this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
+          if (m.hp <= 0) this._killMonster(m);
+        }
+
+        if (dummyHits > 0 || mobHits > 0) {
+          this.hitstopTimer = Math.max(this.hitstopTimer, i === sk.hits.length - 1 ? 0.056 : 0.030);
+          this._triggerCameraShake(i === sk.hits.length - 1 ? 0.24 : 0.12, fwdX, fwdZ);
+        } else {
+          this._triggerCameraShake(0.08, fwdX, fwdZ);
+        }
+        this.audio.playSlash(i === sk.hits.length - 1);
+        this._emitHud();
+      }
+    }
+
+    if (tl.elapsed >= tl.endAt) {
+      this.activeSkillTimeline = null;
+      this.combatPhase = 'idle';
+      this.combatFx?.endTrail();
+      this._emitHud();
+    }
+  }
+
   performAttack(isSkill = false) {
     if (!this.started || this.paused || this.ridingCage) return;
+    if (isSkill) {
+      this.triggerSwordSkill('main');
+      return;
+    }
 
-    // 120ms Input Buffer: queue attack if currently mid-swing or near end of cooldown!
-    if (this.combatPhase !== 'idle' || (isSkill && this.skillCd > 0) || (!isSkill && this.attackCd > 0)) {
-      if ((isSkill && this.skillCd <= 0.14) || (!isSkill && this.attackCd <= 0.14) || this.combatPhase === 'recovery' || this.combatPhase === 'post_motion_delay') {
-        this.bufferedInput = { isSkill, expiresAt: this.elapsed + 0.12 };
+    if (this.combatPhase !== 'idle' || this.attackCd > 0) {
+      if (this.attackCd <= 0.14 || this.combatPhase === 'recovery' || this.combatPhase === 'post_motion_delay') {
+        this.bufferedInput = { isSkill: false, expiresAt: this.elapsed + 0.12 };
       }
       return;
     }
 
-    // SAO Safe Zone Anti-Crime Code: swinging near green-name NPC triggers purple hexagonal barrier!
-    if (this.currentSurface.safe) {
+    if (this.currentSurface.safe && !this._hasNearbyTrainingDummy(6.8)) {
       for (let i = 0; i < this.npcs.length; i++) {
         const n = this.npcs[i];
         const d = Math.hypot(n.def.x - this.playerPos.x, n.def.z - this.playerPos.z);
@@ -2146,67 +2781,36 @@ export class Floor015WorldEngine {
       }
     }
 
-    if (isSkill && this.statsSys && this.staminaState && this.derivedStats) {
-      const spRes = this.statsSys.trySpend(this.staminaState, 'skill', this.derivedStats, { hits: 2 });
-      if (!spRes.ok) {
-        this.cb.onToast?.(`⚡ 體力不足，無法發動劍技（${spRes.reason}）`, 'warn');
-        return;
-      }
-      this.staminaState = spRes.state;
-    }
     const wep = WEAPONS[this.state.weaponId] || WEAPONS.hammer;
     this.attackCd = wep.cooldown;
-    if (isSkill) this.skillCd = 4.2;
-    this.attackAnim = isSkill ? 0.48 : 0.30;
+    this.attackAnim = 0.30;
+    this._trailColorHex = wep.trailHex;
     this.comboStep = (this.comboStep + 1) % 3;
     if (this.playerAvatar?.playAction) {
-      const actClip = isSkill
-        ? (wep.id === 'hammer' ? 'AxeHeavyCleave' : (wep.id === 'rapier' ? 'RapierFlurry' : 'SkillHorizontal'))
-        : (['Slash1', 'Slash2', 'Slash3'][this.comboStep]);
-      this.playerAvatar.playAction(actClip, { fadeIn: 0.06, duration: isSkill ? 0.56 : 0.34 });
+      const actClip = ['Slash1', 'Slash2', 'Slash3'][this.comboStep];
+      this.playerAvatar.playAction(actClip, { fadeIn: 0.05, duration: 0.34, loop: false });
     }
 
-    // Enter Four-Stage Frame State Machine (startup -> active -> post_motion_delay/recovery)
     this.combatPhase = 'startup';
     this.combatPhaseTimer = 0;
     this._hitMonstersThisSwing.clear();
     this.activeSkillSpec = {
-      isSkill,
+      isSkill: false,
       wep,
-      startupSec: isSkill ? 0.08 : 0.045,
-      activeSec: isSkill ? 0.16 : 0.11,
-      recoverySec: isSkill ? 0.0 : 0.14,
-      postMotionDelaySec: isSkill ? 0.45 : 0.0,
-      lungeSpeed: isSkill ? 11.5 : 3.4
+      startupSec: 0.045,
+      activeSec: 0.11,
+      recoverySec: 0.14,
+      postMotionDelaySec: 0.0,
+      lungeSpeed: 3.4
     };
 
-    // Show dual-layer sword slash ribbon VFX
     this.slashArc.material.color.setHex(wep.trailHex);
-    this.slashArc.material.opacity = isSkill ? 0.96 : 0.68;
-    if (this.slashCore) this.slashCore.material.opacity = isSkill ? 0.88 : 0.48;
-    this.slashArc.scale.setScalar(isSkill ? 1.42 : 1.04);
-    this.audio.playSlash(isSkill);
+    this.slashArc.material.opacity = 0.68;
+    if (this.slashCore) this.slashCore.material.opacity = 0.48;
+    this.slashArc.scale.setScalar(1.04);
+    this.audio.playSlash(false);
 
-    if (isSkill) {
-      this.cb.onToast?.(`⚡ 劍技發動：${wep.skillName}！（硬直期按 Q 呼叫 Switch! 連攜）`, 'skill');
-    }
-
-    // 7m Soft Melee Target Assist: smoothly face nearest living monster within strike reach
-    let assistTarget = null;
-    let assistDist = Math.max(7.0, wep.range + (isSkill ? 2.8 : 1.8));
-    for (let i = 0; i < this.monsters.length; i++) {
-      const m = this.monsters[i];
-      if (!m.alive || !m.mesh.visible) continue;
-      if (Math.abs(m.pos.y - this.playerPos.y) > 4.2) continue;
-      const d = Math.hypot(m.pos.x - this.playerPos.x, m.pos.z - this.playerPos.z);
-      if (d < assistDist) {
-        assistDist = d;
-        assistTarget = m;
-      }
-    }
-    if (assistTarget) {
-      this.playerYaw = Math.atan2(assistTarget.pos.x - this.playerPos.x, assistTarget.pos.z - this.playerPos.z);
-    }
+    this._faceNearestCombatTarget(Math.max(7.0, wep.range + 2.0));
   }
 
   /** Evaluates active-frame hit detection once per monster per swing (Zero-GC, Hitstop + Sparks + Clash Parry) */
@@ -2227,6 +2831,11 @@ export class Floor015WorldEngine {
       this._hitMonstersThisSwing.add(m.idx);
       hitAny = true;
       let dmg = isSkill ? wep.skillDmg : wep.baseDmg;
+      this._registerComboHit(dmg);
+      this.burstEnergy = Math.min(100, this.burstEnergy + 9);
+      this._tmpGlyphPos.set(m.pos.x, m.pos.y + 1.15, m.pos.z);
+      this._tmpGlyphDir.copy(fwd);
+      this.combatFx?.spawnGlyph('lens', this._tmpGlyphPos, this._tmpGlyphDir, wep.trailHex, 2.2, (this.comboStep - 1) * 0.65);
       let note = '';
       let isClashParry = false;
 
@@ -2301,6 +2910,23 @@ export class Floor015WorldEngine {
 
       if (m.hp <= 0) {
         this._killMonster(m);
+      }
+    }
+    if (!this._hitMonstersThisSwing.has('__dummies__')) {
+      const dHits = this._evaluateDummyHits(wep.range + 0.85, 1.0, {
+        isSkill: false,
+        heavy: wep.dmgType === 'blunt',
+        skillColor: '#' + wep.trailHex.toString(16).padStart(6, '0'),
+        glyph: 'lens',
+        glyphParam: (this.comboStep - 1) * 0.65,
+        glyphScale: 2.2
+      });
+      if (dHits > 0) {
+        this._hitMonstersThisSwing.add('__dummies__');
+        hitAny = true;
+        this.burstEnergy = Math.min(100, this.burstEnergy + 9);
+        this.hitstopTimer = Math.max(this.hitstopTimer, 0.028);
+        this._triggerCameraShake(0.09, fwd.x, fwd.z);
       }
     }
     if (hitAny) this._emitHud();
@@ -2453,6 +3079,110 @@ export class Floor015WorldEngine {
     });
   }
 
+  _findDockedCage(side) {
+    const wantState = side === 'west' ? 'docked_west' : 'docked_east';
+    const cages = this.animRefs?.cages || [];
+    for (let i = 0; i < cages.length; i++) {
+      const c = cages[i];
+      if (c.userData.dockState === wantState) return c;
+      if (side === 'west' && c.userData.t <= 0.025) return c;
+      if (side === 'east' && c.userData.t >= 0.975) return c;
+    }
+    return null;
+  }
+
+  _getMinCageEtaSec(side) {
+    const cages = this.animRefs?.cages || [];
+    let best = Infinity;
+    for (let i = 0; i < cages.length; i++) {
+      const eta = side === 'west' ? cages[i].userData.etaWestSec : cages[i].userData.etaEastSec;
+      if (Number.isFinite(eta) && eta < best) best = eta;
+    }
+    return best;
+  }
+
+  _boardCableCage(cage, side) {
+    const weather = WEATHERS[this.weatherIdx];
+    const maxWind = this.state.world_flags.flag_f015_cableway_reinforced ? 16.0 : 14.0;
+    if (weather.wind > maxWind) {
+      this.waitingForCage = null;
+      this.cb.onToast?.(`🚩 瑪爾塔拉下停駛紅旗！目前陣風 ${weather.wind.toFixed(1)} m/s 超過 ${maxWind} m/s 安全紅線！`, 'warn');
+      return false;
+    }
+    const fare = this.state.freeCablePass ? 0 : 15;
+    if (this.state.col < fare) {
+      this.waitingForCage = null;
+      this.cb.onToast?.('柯爾不足（單程票價 15 Col）！', 'warn');
+      return false;
+    }
+    this.state.col -= fare;
+    this.waitingForCage = null;
+    this.ridingCage = {
+      cage,
+      side,
+      destSide: side === 'west' ? 'east' : 'west',
+      departed: false
+    };
+    this.playerPos.set(cage.position.x, cage.position.y - 3.80, cage.position.z);
+    this.playerVel.set(0, 0, 0);
+    this.playerGroup.position.copy(this.playerPos);
+    this.playerAvatar?.setForm?.('relaxed', { animate: false });
+    this.audio.playCableWinch(this.state.world_flags.flag_f015_cableway_reinforced);
+    this.cb.onToast?.(`🚠 已登上高空懸索吊籠橫渡潮汐鹽峽（實走 116m / 全層設定 650m）${fare === 0 ? '（瑪爾塔終身免票！）' : '（支付 15 Col）'}`, 'info');
+    persistState(this.state);
+    this._emitHud();
+    return true;
+  }
+
+  requestCablewayFromDialog(side = 'west') {
+    const stId = side === 'east' ? 'cable_e' : 'cable_w';
+    const it = this.interactables.find((i) => i.id === stId);
+    if (!it) return;
+    if (Math.hypot(this.playerPos.x - it.x, this.playerPos.z - it.z) > 6.0) {
+      const sy = getFloor15WalkableHeight(it.x, it.z);
+      this.playerPos.set(it.x, sy, it.z);
+      this.playerVel.set(0, 0, 0);
+    }
+    this._executeInteractable(it);
+  }
+
+  _isCliffBlocked(fromX, fromZ, toX, toZ, isAirborne = false) {
+    if (isOnWalkableRamp(toX, toZ, 0.8)) return false;
+    const dx = toX - fromX;
+    const dz = toZ - fromZ;
+    const stepLen = Math.hypot(dx, dz);
+    if (stepLen < 1e-4) return false;
+    const curY = getFloor15WalkableHeight(fromX, fromZ);
+    const nextY = getFloor15WalkableHeight(toX, toZ);
+    const ux = dx / stepLen;
+    const uz = dz / stepLen;
+    const probeY = getFloor15WalkableHeight(fromX + ux * 0.90, fromZ + uz * 0.90);
+    // Allow normal walkable architectural steps / dais curbs (<= 0.52m) without false cliff-wall snagging!
+    const rawCurY = getFloor15Height(fromX, fromZ);
+    const rawNextY = getFloor15Height(toX, toZ);
+    const rawProbeY = getFloor15Height(fromX + ux * 0.90, fromZ + uz * 0.90);
+    // True 2D central-difference terrain gradient catches sideways/diagonal walks onto sheer cliffs!
+    const destRawGrad = Math.hypot(
+      (getFloor15Height(toX + 0.75, toZ) - getFloor15Height(toX - 0.75, toZ)) / 1.5,
+      (getFloor15Height(toX, toZ + 0.75) - getFloor15Height(toX, toZ - 0.75)) / 1.5
+    );
+    const curRawGrad = Math.hypot(
+      (getFloor15Height(fromX + 0.75, fromZ) - getFloor15Height(fromX - 0.75, fromZ)) / 1.5,
+      (getFloor15Height(fromX, fromZ + 0.75) - getFloor15Height(fromX, fromZ - 0.75)) / 1.5
+    );
+    if (destRawGrad > 0.78 && destRawGrad >= curRawGrad - 0.05) return true;
+    const dWalk = Math.abs(nextY - curY);
+    const dRawStep = Math.abs(rawNextY - rawCurY);
+    const rawStepSlope = dRawStep / Math.max(stepLen, 0.05);
+    const rawProbeSlope = Math.abs(rawProbeY - rawCurY) / 0.90;
+    if (dWalk <= 0.52 && dRawStep <= 0.52 && rawProbeSlope <= 0.72 && destRawGrad <= 0.58) return false;
+    const stepSlope = dWalk / Math.max(stepLen, 0.05);
+    const probeSlope = Math.abs(probeY - curY) / 0.90;
+    if ((dWalk > 0.52 && stepSlope > 0.68) || rawStepSlope > 0.72 || probeSlope > 0.72 || rawProbeSlope > 0.72 || dWalk > 1.25) return true;
+    if (isAirborne && curY > 10.0 && nextY < curY - 4.0) return true;
+    return false;
+  }
+
   _executeInteractable(it) {
     if (!it || this.paused) return;
     this.audio.playUiPing(840);
@@ -2472,29 +3202,25 @@ export class Floor015WorldEngine {
       const weather = WEATHERS[this.weatherIdx];
       const maxWind = this.state.world_flags.flag_f015_cableway_reinforced ? 16.0 : 14.0;
       if (weather.wind > maxWind) {
+        this.waitingForCage = null;
         this.cb.onToast?.(`🚩 瑪爾塔拉下停駛紅旗！目前陣風 ${weather.wind.toFixed(1)} m/s 超過 ${maxWind} m/s 安全紅線（完成瑪爾塔主索重絞可放寬至 16 m/s）！`, 'warn');
         return;
       }
       const fare = this.state.freeCablePass ? 0 : 15;
       if (this.state.col < fare) {
+        this.waitingForCage = null;
         this.cb.onToast?.('柯爾不足（單程票價 15 Col）！', 'warn');
         return;
       }
-      this.state.col -= fare;
-      const goingEast = it.side === 'west';
-      const speed = this.state.world_flags.flag_f015_cableway_reinforced ? 0.165 : 0.125;
-      this.ridingCage = {
-        fromX: goingEast ? -54 : 54,
-        toX: goingEast ? 54 : -54,
-        fromY: goingEast ? 32.5 : 28.5,
-        toY: goingEast ? 28.5 : 32.5,
-        t: 0,
-        speed
-      };
-      this.audio.playCableWinch(this.state.world_flags.flag_f015_cableway_reinforced);
-      this.cb.onToast?.(`🚠 搭乘高空懸索吊籠橫渡潮汐鹽峽（實走 116m / 全層設定 650m）${fare === 0 ? '（瑪爾塔終身免票！）' : '（支付 15 Col）'}`, 'info');
-      persistState(this.state);
-      this._emitHud();
+      const docked = this._findDockedCage(it.side);
+      if (docked) {
+        this._boardCableCage(docked, it.side);
+      } else {
+        const eta = this._getMinCageEtaSec(it.side);
+        this.waitingForCage = { side: it.side, stationX: it.x, stationZ: it.z };
+        const etaTxt = Number.isFinite(eta) ? `約 ${Math.max(1, Math.ceil(eta))} 秒後進站自動登籠` : '目前強風停駛中';
+        this.cb.onToast?.(`🚠 吊籠尚未進站！已在月台候車（${etaTxt}，移動即可取消）。`, 'info');
+      }
       return;
     }
     if (it.type === 'pipe') {
@@ -2536,7 +3262,7 @@ export class Floor015WorldEngine {
           startPos: this.playerPos.clone(),
           startedAt: Date.now()
         };
-        this.playerAvatar?.playAction?.('KneelInspect', { fadeIn: 0.12 });
+        this.playerAvatar?.playAction?.('KneelInspect', { fadeIn: 0.12, duration: 1.4, loop: false });
         this.cb.onToast?.('⛏️ 開始採集「風蝕精鋼原礦」…請站穩 1.6 秒（移動超過 2.5m 將中斷）', 'info');
       } else {
         this.cb.onToast?.('這處風蝕精鋼礦脈目前無法採集。', 'info');
@@ -2549,7 +3275,7 @@ export class Floor015WorldEngine {
       this.playerPos.set(n.topX, 20.6, n.z);
       this.playerVel.set(0, 0, 0);
       this.audio.playFootstep('wood');
-      this.playerAvatar?.playAction?.('ClimbUp', { fadeIn: 0.1, duration: 0.65 });
+      this.playerAvatar?.playAction?.('ClimbUp', { fadeIn: 0.1, duration: 0.65, loop: false });
       this.cb.onToast?.(`🪜 已登上 ${n.name}！此處高於滿潮 +18m，完全安全。`, 'good');
 
       // Lotti's Quest (@bruceko) Niche Inspection Hooks!
@@ -2686,7 +3412,7 @@ export class Floor015WorldEngine {
       it.cooldown = 32;
       const nv = this.mapFill?.nodeVisuals?.get(nd.id);
       if (nv) nv.holder.scale.setScalar(0.55);
-      this.playerAvatar?.playAction?.('KneelInspect', { fadeIn: 0.1 });
+      this.playerAvatar?.playAction?.('KneelInspect', { fadeIn: 0.1, duration: 1.4, loop: false });
       this.audio.playHit(nd.kind === 'sunken_iron' || nd.kind === 'iron_ore');
       if (nd.kind === 'sunken_iron') {
         this.state.materials.weathered_steel_ore = (this.state.materials.weathered_steel_ore || 0) + 1;
@@ -2815,6 +3541,65 @@ export class Floor015WorldEngine {
       this.cb.onToast?.(`💬 ${it.name}：${it.text}`, 'info');
       return;
     }
+    if (it.type === 'quest_board') {
+      this.cb.onOpenJournal?.();
+      return;
+    }
+    if (it.type === 'puzzle_device') {
+      const q = this.state.quests[it.questId];
+      if (q?.status === 'completed') {
+        this.cb.onToast?.('✅ 此機關已經校準／解鎖完畢！', 'info');
+        return;
+      }
+      this.cb.onOpenPuzzle?.({
+        questId: it.questId,
+        kind: it.puzzleKind,
+        title: it.title,
+        chestId: it.chestId || null,
+        onSolved: () => this._completePuzzleQuest(it.questId, it.chestId)
+      });
+      return;
+    }
+  }
+
+  _completePuzzleQuest(questId, chestId = null) {
+    const q = this.state.quests[questId];
+    if (!q || q.status === 'completed') return;
+    q.status = 'completed';
+    if (chestId) {
+      this.state.openedChests = this.state.openedChests || {};
+      this.state.openedChests[chestId] = true;
+      this.expansion?.syncChests?.(this.state.openedChests);
+    }
+    if (questId === 'windmill_sync') {
+      q.synced = true;
+      this.state.col += 800;
+      this.state.exp += 220;
+      this.state.items['item-f015-smoked-fjord-fillet'] = (this.state.items['item-f015-smoked-fjord-fillet'] || 0) + 3;
+      this.state.materials.weathered_steel_ore = (this.state.materials.weathered_steel_ore || 0) + 3;
+      this.cb.onToast?.('🌬️【風車鹽田轉速校準完成！】獲得 +800 Col、魚排 ×3、風蝕精鋼碎塊 ×3！', 'skill');
+    } else if (questId === 'ruin_valves') {
+      q.solved = true;
+      this.state.col += 1100;
+      this.state.exp += 280;
+      this.state.materials.sluice_gear_core = (this.state.materials.sluice_gear_core || 0) + 2;
+      this.cb.onToast?.('⚙️【北西古閘洩壓成功！】獲得 +1,100 Col、青銅齒輪軸芯 ×2！', 'skill');
+    } else if (questId === 'smuggler_vault') {
+      q.opened = true;
+      this.state.col += 950;
+      this.state.exp += 250;
+      this.state.items['item-f015-salt-bath-oil'] = (this.state.items['item-f015-salt-bath-oil'] || 0) + 2;
+      this.cb.onToast?.('🔓【走私鹽庫已開啟！】獲得 +950 Col、鹽浴防鏽油 ×2！', 'skill');
+    } else if (questId === 'twin_beacon') {
+      q.chimed = true;
+      this.state.col += 1200;
+      this.state.exp += 320;
+      this.state.title = '雙岬聽濤者';
+      this.cb.onToast?.('🔔【雙岬潮鐘和聲共鳴！】獲得 +1,200 Col 並授予稱號「雙岬聽濤者」！', 'skill');
+    }
+    this.audio.playQuestComplete();
+    persistState(this.state);
+    this._emitHud();
   }
 
   _syncWorldFlagsVisuals() {
@@ -2958,13 +3743,13 @@ export class Floor015WorldEngine {
     this._fenFactor = fenFactor;
     this._surgeFactor = surgeFactor;
 
-    const townFog = 0.008;
-    const fenFog = 0.042;
+    const townFog = 0.0042;
+    const fenFog = 0.036;
     const coatFogRelief = this.state.hasCoat ? THREE.MathUtils.lerp(1.0, 0.65, fenFactor) : 1.0;
     const weatherFogScale = w.id === 'crisp_fjord_sun'
       ? 1.0
       : (w.id === 'brine_valley_fog' ? 1.42 : (w.id === 'squall_showers' ? 1.14 : 1.20));
-    const orbitClarity = this.camMode === 'orbit' ? 0.20 : 1.0;
+    const orbitClarity = (this.camMode === 'orbit' || this.camera.position.y > 120) ? 0.14 : 1.0;
     const targetFogDensity = THREE.MathUtils.lerp(townFog, fenFog, fenFactor) * coatFogRelief * weatherFogScale * orbitClarity;
     const fogAlpha = dt > 0 ? (1 - Math.exp(-2.2 * dt)) : 1.0;
     this.scene.fog.density = THREE.MathUtils.lerp(this.scene.fog.density, targetFogDensity, fogAlpha);
@@ -3001,16 +3786,43 @@ export class Floor015WorldEngine {
       f.mat.color.setHex(halted ? 0xef4444 : (this.state.world_flags.flag_f015_cableway_reinforced ? 0xf59e0b : 0x22c55e));
       f.mesh.rotation.y = Math.sin(this.elapsed * (4 + w.wind * 0.4)) * 0.28;
     });
-    const cageSpd = halted ? 0 : (this.state.world_flags.flag_f015_cableway_reinforced ? 0.085 : 0.062);
+    const cageSpd = halted ? 0 : (this.state.world_flags.flag_f015_cableway_reinforced ? 0.068 : 0.048);
+    const DWELL = 0.14;
+    const TRAVEL = 0.36;
     this.animRefs.waterwheels.forEach(wh => { wh.rotation.z += dt * (halted ? 0 : 1.1); });
     this.animRefs.cages.forEach(c => {
       c.userData.phase = (c.userData.phase + dt * cageSpd) % 1;
-      const ping = c.userData.phase < 0.5 ? c.userData.phase * 2 : (1 - c.userData.phase) * 2;
-      const t = c.userData.dir > 0 ? ping : 1 - ping;
+      const p = c.userData.phase;
+      let t, dockState;
+      if (p < DWELL) {
+        t = 0;
+        dockState = 'docked_west';
+      } else if (p < DWELL + TRAVEL) {
+        t = (p - DWELL) / TRAVEL;
+        dockState = 'to_east';
+      } else if (p < DWELL + TRAVEL + DWELL) {
+        t = 1;
+        dockState = 'docked_east';
+      } else {
+        t = 1 - (p - DWELL - TRAVEL - DWELL) / TRAVEL;
+        dockState = 'to_west';
+      }
       const cx = -55 + t * 110;
       const cy = (32 + 8.6) * (1 - t) + (28 + 8.6) * t - Math.sin(t * Math.PI) * 3.4;
       c.position.set(cx, cy, c.userData.zOffset);
       c.rotation.z = Math.sin(this.elapsed * 2.1 + c.userData.zOffset) * (0.04 + w.wind * 0.004);
+      c.userData.t = t;
+      c.userData.dockState = dockState;
+      c.userData.halted = halted;
+      c.userData.cageSpd = cageSpd;
+      if (cageSpd > 0) {
+        c.userData.etaWestSec = dockState === 'docked_west' ? 0 : ((1.0 - p) / cageSpd);
+        const eastStart = DWELL + TRAVEL;
+        c.userData.etaEastSec = dockState === 'docked_east' ? 0 : (((eastStart - p + 1.0) % 1.0) / cageSpd);
+      } else {
+        c.userData.etaWestSec = Infinity;
+        c.userData.etaEastSec = Infinity;
+      }
     });
     if (this.animRefs.sealMesh) this.animRefs.sealMesh.rotation.z += dt * 0.22;
     if (this.animRefs.bossPortalRing) this.animRefs.bossPortalRing.rotation.z -= dt * 0.85;
@@ -3026,10 +3838,18 @@ export class Floor015WorldEngine {
     this.switchCd = Math.max(0, this.switchCd - dt);
     this.switchBuffTimer = Math.max(0, this.switchBuffTimer - dt);
     this.counterBuffTimer = Math.max(0, this.counterBuffTimer - dt);
+    if (this._dodgeDashTimer > 0) this._dodgeDashTimer = Math.max(0, this._dodgeDashTimer - dt);
+    this._tickCombatTimers(dt);
 
-    // Advance Four-Stage Frame State Machine (startup -> active -> post_motion_delay/recovery -> idle)
+    // Advance Four-Stage Frame State Machine + Multi-Hit Sword Skill Timeline
     let lungeSpeed = 0;
-    if (this.activeSkillSpec && this.combatPhase !== 'idle') {
+    if (this.activeSkillTimeline) {
+      this._updateSwordSkillTimeline(dt);
+      const tl = this.activeSkillTimeline;
+      if (tl && tl.elapsed < (tl.skill.hits[0]?.at || 0.25) + 0.08) {
+        lungeSpeed = tl.skill.lunge || 12;
+      }
+    } else if (this.activeSkillSpec && this.combatPhase !== 'idle') {
       this.combatPhaseTimer += dt;
       const spec = this.activeSkillSpec;
       if (this.combatPhase === 'startup' && this.combatPhaseTimer >= spec.startupSec) {
@@ -3067,9 +3887,11 @@ export class Floor015WorldEngine {
       this.slashArc.material.opacity = op;
       if (this.slashCore) this.slashCore.material.opacity = op * 0.85;
       this.slashArc.rotation.z = (0.35 - this.attackAnim) * 9.5;
+      if (!this.activeSkillTimeline) this._samplePlayerBladeTrail(this._trailColorHex);
     } else if (this.slashArc.material.opacity > 0) {
       this.slashArc.material.opacity = 0;
       if (this.slashCore) this.slashCore.material.opacity = 0;
+      if (!this.activeSkillTimeline) this.combatFx?.endTrail();
     }
 
     // Animate Safe-Zone Purple Hex Barrier ripple
@@ -3100,23 +3922,54 @@ export class Floor015WorldEngine {
       }
     }
 
-    // Riding Animated Cableway Cage Across Fjord!
+    // Riding Physical Cableway Cage Across Fjord!
     if (this.ridingCage) {
-      this.ridingCage.t += dt * this.ridingCage.speed;
-      const t = Math.min(1, this.ridingCage.t);
-      const cx = THREE.MathUtils.lerp(this.ridingCage.fromX, this.ridingCage.toX, t);
-      const cy = THREE.MathUtils.lerp(this.ridingCage.fromY, this.ridingCage.toY, t) - Math.sin(t * Math.PI) * 3.4 + 4.4;
-      this.playerPos.set(cx, cy, 0);
+      const { cage, side, destSide } = this.ridingCage;
+      const originState = side === 'west' ? 'docked_west' : 'docked_east';
+      const destState = destSide === 'east' ? 'docked_east' : 'docked_west';
+      if (cage.userData.dockState !== originState) {
+        this.ridingCage.departed = true;
+      }
+      // Stand squarely on the actual cable_cage.glb wooden deck (y = -4.25 relative to hanger)
+      this.playerPos.set(cage.position.x, cage.position.y - 3.80, cage.position.z);
       this.playerGroup.position.copy(this.playerPos);
-      this.playerYaw = this.ridingCage.toX > this.ridingCage.fromX ? Math.PI * 0.5 : -Math.PI * 0.5;
+      this.playerYaw = destSide === 'east' ? Math.PI * 0.5 : -Math.PI * 0.5;
       this.playerGroup.rotation.y = this.playerYaw;
-      if (t >= 1) {
-        const destX = this.ridingCage.toX > 0 ? 58 : -58;
+      this.playerAvatar?.update?.(dt, {
+        speed: 0,
+        walkPhase: this.walkPhase || 0,
+        time: this.elapsed,
+        wade: 0,
+        grounded: true,
+        turnBank: 0
+      });
+      if (this.ridingCage.departed && cage.userData.dockState === destState) {
+        const destX = destSide === 'east' ? 59.5 : -59.5;
+        const destZ = cage.userData.zOffset * 0.4;
         this.ridingCage = null;
-        this.playerPos.set(destX, getFloor15WalkableHeight(destX, 0), 0);
+        this.playerPos.set(destX, getFloor15WalkableHeight(destX, destZ), destZ);
+        this.playerVel.set(0, 0, 0);
+        this.playerAvatar?.setForm?.('combat', { animate: false });
         this.cb.onToast?.(`🚠 已抵達${destX > 0 ? '東岸採鹽村・索爾特崖' : '西岸主城・布萊恩港'}渡口！`, 'good');
       }
       return;
+    }
+
+    // Platform waiting queue: auto-board when a cage docks, cancel if player walks away or wind halts service
+    if (this.waitingForCage) {
+      const wf = this.waitingForCage;
+      const wDist = Math.hypot(this.playerPos.x - wf.stationX, this.playerPos.z - wf.stationZ);
+      const weather = WEATHERS[this.weatherIdx];
+      const maxWind = this.state.world_flags.flag_f015_cableway_reinforced ? 16.0 : 14.0;
+      if (wDist > 6.5 || weather.wind > maxWind) {
+        this.waitingForCage = null;
+      } else {
+        const docked = this._findDockedCage(wf.side);
+        if (docked) {
+          this._boardCableCage(docked, wf.side);
+          return;
+        }
+      }
     }
 
     if (!this.isPlayCam() || this.paused) return;
@@ -3198,6 +4051,12 @@ export class Floor015WorldEngine {
       // Collision-safe Sword Skill Root-Motion Lunge (resolved against all colliders below!)
       this.playerVel.x = Math.sin(this.playerYaw) * lungeSpeed;
       this.playerVel.z = Math.cos(this.playerYaw) * lungeSpeed;
+    } else if (this._dodgeDashTimer > 0) {
+      const dashBoost = 11.5 * (this._dodgeDashTimer / 0.22);
+      const targetVx = moveX * baseSpeed + this._dodgeDashDir.x * dashBoost;
+      const targetVz = moveZ * baseSpeed + this._dodgeDashDir.z * dashBoost;
+      this.playerVel.x = THREE.MathUtils.lerp(this.playerVel.x, targetVx, Math.min(1, dt * 18));
+      this.playerVel.z = THREE.MathUtils.lerp(this.playerVel.z, targetVz, Math.min(1, dt * 18));
     } else {
       const delaySlow = this.combatPhase === 'post_motion_delay' ? 0.28 : 1.0;
       this.playerVel.x = THREE.MathUtils.lerp(this.playerVel.x, moveX * baseSpeed * delaySlow, Math.min(1, dt * accel));
@@ -3208,9 +4067,9 @@ export class Floor015WorldEngine {
     let nx = this.playerPos.x + this.playerVel.x * dt;
     let nz = this.playerPos.z + this.playerVel.z * dt;
     const rad = Math.hypot(nx, nz);
-    if (rad > 192) {
-      nx *= 192 / rad;
-      nz *= 192 / rad;
+    if (rad > 316) {
+      nx *= 316 / rad;
+      nz *= 316 / rad;
     }
 
     if (this.onNiche) {
@@ -3220,25 +4079,21 @@ export class Floor015WorldEngine {
       this.playerPos.set(nx, this.onNiche.y, nz);
       this.onGround = true;
     } else {
-      const curY = getFloor15WalkableHeight(this.playerPos.x, this.playerPos.z);
-      const nextY = getFloor15WalkableHeight(nx, nz);
-      // Smooth axis-separated cliff wall sliding (prevents sticky stop/rebound along steep canyon rims!)
-      if (nextY - curY > 2.35 && this.onGround) {
-        const yOnlyX = getFloor15WalkableHeight(nx, this.playerPos.z);
-        const yOnlyZ = getFloor15WalkableHeight(this.playerPos.x, nz);
-        const canX = (yOnlyX - curY) <= 2.35;
-        const canZ = (yOnlyZ - curY) <= 2.35;
-        if (canX && !canZ) {
+      // Bidirectional cliff rim & steep-wall sliding guard (blocks walking down off cliffs AND climbing up!)
+      if (this._isCliffBlocked(this.playerPos.x, this.playerPos.z, nx, nz, !this.onGround)) {
+        const blkX = this._isCliffBlocked(this.playerPos.x, this.playerPos.z, nx, this.playerPos.z, !this.onGround);
+        const blkZ = this._isCliffBlocked(this.playerPos.x, this.playerPos.z, this.playerPos.x, nz, !this.onGround);
+        if (!blkX && blkZ) {
           nz = this.playerPos.z;
           this.playerVel.z = 0;
-        } else if (canZ && !canX) {
+        } else if (!blkZ && blkX) {
           nx = this.playerPos.x;
           this.playerVel.x = 0;
         } else {
           nx = this.playerPos.x;
           nz = this.playerPos.z;
-          this.playerVel.x *= 0.25;
-          this.playerVel.z *= 0.25;
+          this.playerVel.x *= 0.2;
+          this.playerVel.z *= 0.2;
         }
       }
       // Resolve solid architecture, prop, steel-pillar, NPC & monster colliders (anti-clipping!)
@@ -3334,7 +4189,7 @@ export class Floor015WorldEngine {
         this._gatherActive = null;
         if (res?.ok) {
           g.ore.cooldown = 30;
-          g.ore.mesh.scale.setScalar(0.45);
+          this._syncOreVeinScale(g.ore.oreIdx, 0.45);
           this.state.materials.weathered_steel_ore = (this.state.materials.weathered_steel_ore || 0) + 1;
           this.state.lifeSkills = this.lifeSkills.toJSON();
           this.audio.playHit(true);
@@ -3349,7 +4204,7 @@ export class Floor015WorldEngine {
     for (const it of this.interactables) {
       if (it.type === 'ore' && it.cooldown > 0) {
         it.cooldown = Math.max(0, it.cooldown - dt);
-        if (it.cooldown === 0) it.mesh.scale.setScalar(1.0);
+        if (it.cooldown === 0) this._syncOreVeinScale(it.oreIdx, 1.0);
       } else if (it.type === 'fill_node' && it.cooldown > 0) {
         it.cooldown = Math.max(0, it.cooldown - dt);
         if (it.cooldown === 0) {
@@ -3383,12 +4238,20 @@ export class Floor015WorldEngine {
         continue;
       }
 
-      // Submerge low-elevation monsters gracefully during High Tide!
+      // Submerge low-elevation monsters gracefully during High Tide + >125m distance culling for 60 FPS!
       const underHighTide = !m.def.flying && this.waterY > m.home.y + 3.5;
-      m.mesh.visible = !underHighTide;
-      if (underHighTide) continue;
+      const distSqToP = (this.playerPos.x - m.pos.x) ** 2 + (this.playerPos.z - m.pos.z) ** 2;
+      const isHeavyMob = m.def.id === 'highland_wolf' || m.def.id === 'ruin_sentinel';
+      const maxMobDist = isHeavyMob ? 65 : 72;
+      const camDistSq = (this.camera.position.x - m.pos.x) ** 2 + (this.camera.position.z - m.pos.z) ** 2;
+      const cullDistSq = this.camMode === 'orbit' ? (isHeavyMob ? 95 * 95 : 165 * 165) : maxMobDist * maxMobDist;
+      const nearCheckSq = this.camMode === 'qa' ? Math.min(distSqToP, camDistSq) : (this.camMode === 'orbit' ? camDistSq : distSqToP);
+      const onCliffHideFloor = this.camMode !== 'orbit' && this.playerPos.y > 24 && this.camera.position.y > 26 && m.pos.y < 6 && camDistSq > 55 * 55;
+      const culled = underHighTide || onCliffHideFloor || nearCheckSq > cullDistSq;
+      m.mesh.visible = !culled;
+      if (underHighTide || (culled && distSqToP > 155 * 155)) continue;
 
-      const distToP = Math.hypot(this.playerPos.x - m.pos.x, this.playerPos.z - m.pos.z);
+      const distToP = Math.sqrt(distSqToP);
       const yDiff = Math.abs(this.playerPos.y - m.pos.y);
       const prevX = m.pos.x;
       const prevZ = m.pos.z;
@@ -3417,12 +4280,29 @@ export class Floor015WorldEngine {
             m.atkTimer = 2.1;
             this.attackTokenPool.releaseToken(m.idx);
             if (distToP <= m.def.attackRange + 1.4 && this.dodgeTimer <= 0) {
-              const dmg = Math.max(18, Math.round(m.def.atk * (this.state.hasCoat ? 0.84 : 1.0)));
+              if (this.guardParryWindow > 0) {
+                this.guardParryWindow = 0;
+                this.burstEnergy = Math.min(100, this.burstEnergy + 30);
+                m.atkTimer = 3.2;
+                this.playerAvatar?.playAction?.('ParryDeflect', { fadeIn: 0.04, duration: 0.42, loop: false });
+                this.hitstopTimer = Math.max(this.hitstopTimer, 0.07);
+                this._triggerCameraShake(0.28, -dx, -dz);
+                this._tmpGlyphPos.set(this.playerPos.x + Math.sin(this.playerYaw) * 0.8, this.playerPos.y + 1.2, this.playerPos.z + Math.cos(this.playerYaw) * 0.8);
+                this.combatFx?.spawnGlyph('hex', this._tmpGlyphPos, null, 0xfde047, 3.0, 0);
+                this.vfxPool?.spawnSparks(this.playerPos.x, this.playerPos.y + 1.2, this.playerPos.z, 40, 0xfde047, 1.3);
+                this.audio.playParryClash?.();
+                this._spawnFloatingText(this.playerPos.x, this.playerPos.y + 2.35, this.playerPos.z, 'JUST PARRY! +30%', '#7deaff');
+                this._emitHud();
+                continue;
+              }
+              const guarded = this.guardTimer > 0;
+              const rawDmg = Math.max(18, Math.round(m.def.atk * (this.state.hasCoat ? 0.84 : 1.0)));
+              const dmg = guarded ? Math.max(5, Math.round(rawDmg * 0.30)) : rawDmg;
               this.state.hp = Math.max(0, this.state.hp - dmg);
-              this.audio.playHit(false);
-              this._triggerCameraShake(0.24, -dx, -dz);
-              this.vfxPool?.spawnSparks(this.playerPos.x, this.playerPos.y + 1.0, this.playerPos.z, 20, 0xff4d6d, 0.9);
-              this._spawnFloatingText(this.playerPos.x, this.playerPos.y + 2.2, this.playerPos.z, `-${dmg}`, '#ff5268');
+              this.audio.playHit(guarded);
+              this._triggerCameraShake(guarded ? 0.12 : 0.24, -dx, -dz);
+              this.vfxPool?.spawnSparks(this.playerPos.x, this.playerPos.y + 1.0, this.playerPos.z, guarded ? 16 : 20, guarded ? 0xffd27a : 0xff4d6d, 0.9);
+              this._spawnFloatingText(this.playerPos.x, this.playerPos.y + 2.2, this.playerPos.z, guarded ? `GUARD -${dmg}` : `-${dmg}`, guarded ? '#ffd27a' : '#ff5268');
               if (m.def.waterJet && (!this._lastJetToast || this.elapsed - this._lastJetToast > 5.0)) {
                 this._lastJetToast = this.elapsed;
                 this.cb.onToast?.('💦 潮穴巨螯蝦噴出高壓物理水柱！側閃避開直線彈道！', 'warn');
@@ -3567,24 +4447,101 @@ export class Floor015WorldEngine {
         }
       }
       if (m.mesh.userData.hpWrap) {
-        m.mesh.userData.hpWrap.lookAt(this.camera.position);
-        const ratio = Math.max(0.001, m.hp / m.def.hpMax);
-        m.mesh.userData.hpFill.scale.x = ratio;
-        m.mesh.userData.hpFill.position.x = -(1 - ratio) * 1.01;
+        const showHp = distSqToP <= 32 * 32 || m.hp < m.def.hpMax;
+        m.mesh.userData.hpWrap.visible = showHp;
+        if (showHp) {
+          m.mesh.userData.hpWrap.lookAt(this.camera.position);
+          const ratio = Math.max(0.001, m.hp / m.def.hpMax);
+          m.mesh.userData.hpFill.scale.x = ratio;
+          m.mesh.userData.hpFill.position.x = -(1 - ratio) * 1.01;
+        }
       }
     }
 
-    // Update NPC Quest Markers (! if quest available or ready) + gentle idle breathing pose
-    this.npcs.forEach((n, idx) => {
+    // Update NPC Quest Markers + 3-tier Zero-GC Distance LOD (<28m shared GLB / 28-85m proxy / >85m hidden!)
+    const isOrbit = this.camMode === 'orbit' || this.camera.position.y > 160;
+    const npcAlwaysNear = this.camMode === 'qa' || this.camMode === 'orbit';
+    for (let idx = 0; idx < this.npcs.length; idx++) {
+      const n = this.npcs[idx];
+      const dSq = (this.playerPos.x - n.def.x) ** 2 + (this.playerPos.z - n.def.z) ** 2;
+      const camDSq = (this.camera.position.x - n.def.x) ** 2 + (this.camera.position.z - n.def.z) ** 2;
+      const bestDSq = npcAlwaysNear ? camDSq : Math.min(dSq, camDSq);
+      if (bestDSq >= 85 * 85 && !npcAlwaysNear) {
+        n.mesh.visible = false;
+        continue;
+      }
+      n.mesh.visible = true;
+      const showGlb = !!n.glbVisual && !isOrbit && bestDSq < 28 * 28;
+      if (n.glbVisual) n.glbVisual.visible = showGlb;
+      if (n.mesh.userData.procBody) n.mesh.userData.procBody.visible = !showGlb;
+
       const hasAction = n.def.questIds.some(qid => this.state.quests[qid]?.status !== 'completed');
+      if (n.mesh.userData.nameplate) n.mesh.userData.nameplate.visible = !isOrbit && bestDSq < 36 * 36;
+      if (n.mesh.userData.ring) n.mesh.userData.ring.visible = !isOrbit && bestDSq < 36 * 36;
       if (n.mesh.userData.questMarker) {
-        n.mesh.userData.questMarker.visible = hasAction;
+        n.mesh.userData.questMarker.visible = hasAction && !isOrbit && bestDSq < 48 * 48;
         n.mesh.userData.questMarker.position.y = 3.65 + Math.sin(this.elapsed * 3.2) * 0.16;
       }
-      if (n.rig?.updatePose) {
-        n.rig.updatePose({ speed: 0, walkPhase: 0, time: this.elapsed + idx * 1.1, combatReady: false });
+    }
+
+    // Distance-cull 6 basalt cliff spatial chunks (>175m in play cam!) & distant hero/building groups
+    const cliffChunks = this.animRefs?.cliffChunks;
+    if (cliffChunks?.length) {
+      for (let i = 0; i < cliffChunks.length; i++) {
+        const ch = cliffChunks[i];
+        if (isOrbit) {
+          ch.mesh.visible = true;
+        } else {
+          const cx = this.camera.position.x - ch.cx;
+          const cz = this.camera.position.z - ch.cz;
+          ch.mesh.visible = (cx * cx + cz * cz) <= 175 * 175;
+        }
       }
-    });
+    }
+    const camX = this.camera.position.x;
+    const camZ = this.camera.position.z;
+    const nearBossSluice = isOrbit || ((camX * camX + (camZ + 160) * (camZ + 160)) <= 155 * 155);
+    if (this.animRefs?.bossLabyrinth) this.animRefs.bossLabyrinth.visible = nearBossSluice;
+    if (this.animRefs?.sluiceGate) this.animRefs.sluiceGate.visible = nearBossSluice;
+    if (this.animRefs?.saltledgePanIm) {
+      this.animRefs.saltledgePanIm.visible = isOrbit || (((camX - 86) * (camX - 86) + (camZ + 2) * (camZ + 2)) <= 155 * 155);
+    }
+    const swVis = this.animRefs?.swappableVisuals;
+    if (swVis?.length) {
+      for (let i = 0; i < swVis.length; i++) {
+        const sv = swVis[i];
+        sv.group.visible = isOrbit || (((camX - sv.x) * (camX - sv.x) + (camZ - sv.z) * (camZ - sv.z)) <= 160 * 160);
+      }
+    }
+
+    // Distance-cull floating 3D landmark sprites in play cam (all visible in Orbit Overview!)
+    for (let i = 0; i < this.landmarkLabels.length; i++) {
+      const lb = this.landmarkLabels[i];
+      if (isOrbit) {
+        lb.sprite.visible = true;
+      } else {
+        const lx = camX - lb.x;
+        const lz = camZ - lb.z;
+        lb.sprite.visible = (lx * lx + lz * lz) <= 85 * 85;
+      }
+    }
+
+    // Refresh cableway station prompts with live dock / ETA status
+    for (let i = 0; i < this.interactables.length; i++) {
+      const it = this.interactables[i];
+      if (it.type !== 'cableway') continue;
+      const destLabel = it.side === 'west' ? '東岸索爾特崖' : '西岸布萊恩港';
+      const docked = this._findDockedCage(it.side);
+      if (docked) {
+        it.label = `[E] 登上主懸索吊籠前往${destLabel}（進站停靠中）`;
+      } else {
+        const eta = this._getMinCageEtaSec(it.side);
+        const etaTxt = Number.isFinite(eta) ? `約 ${Math.max(1, Math.ceil(eta))} 秒進站` : '強風停駛';
+        it.label = this.waitingForCage?.side === it.side
+          ? `⏳ 月台候車中（${etaTxt}，自動登籠）`
+          : `[E] 在月台候車前往${destLabel}（${etaTxt}）`;
+      }
+    }
 
     // S14 Hysteresis-stabilized Interact Target Selection
     const candidates = this.interactables.map((it) => {
@@ -3754,7 +4711,15 @@ export class Floor015WorldEngine {
       qualityMode: this.qualityMode,
       stamina: this.staminaState ? { sp: Math.round(this.staminaState.sp), max: this.derivedStats?.sp_max || 100, exhausted: !!this.staminaState.exhausted } : null,
       loadTier: this.derivedStats?.load_tier || null,
-      avatarMode: this.playerAvatar?.rigMode || (this.playerRig ? 'legacy-11' : 'fallback')
+      avatarMode: this.playerAvatar?.rigMode || (this.playerRig ? 'legacy-11' : 'fallback'),
+      skills: {
+        equipped: this.state.equippedSkills || DEFAULT_EQUIPPED_SKILLS,
+        cooldowns: { ...this.skillCooldowns },
+        burstPct: Math.round(this.burstEnergy),
+        guardActive: this.guardTimer > 0,
+        comboHits: this.comboHits,
+        comboTotalDmg: this.comboTotalDmg
+      }
     });
   }
 
@@ -3765,13 +4730,19 @@ export class Floor015WorldEngine {
   _updateMirrorReflection() {
     if (!this.useMirrorReflection || !this.mirrorRT) return;
     if (this.camera.position.y <= this.waterY + 0.15) return;
+    // Skip mirror render when inland away from fjord in balanced mode (sky fallback keeps water crisp!)
+    if (this.qualityMode !== 'cinema' && Math.abs(this.camera.position.x) > 95 && this.camera.position.y > 22) {
+      if (this.waterUniforms?.uUseMirror) this.waterUniforms.uUseMirror.value = 0.0;
+      return;
+    }
+    if (this.waterUniforms?.uUseMirror) this.waterUniforms.uUseMirror.value = 1.0;
     this.camera.updateMatrixWorld();
     const now = performance.now();
     const waterChanged = Math.abs(this.waterY - this._refWaterY) > 0.04;
     const moodChanged = this.lightingMood !== this._refMood;
     const camSame = this._priorCamMat.equals(this.camera.matrixWorld) && this.mirrorCam.aspect === this.camera.aspect;
     if (camSame && !waterChanged && !moodChanged && now - this._refStamp < 900) return;
-    if (!moodChanged && now - this._refStamp < 48) return;
+    if (!moodChanged && now - this._refStamp < 160) return;
 
     this._refStamp = now;
     this._refWaterY = this.waterY;
@@ -3798,11 +4769,25 @@ export class Floor015WorldEngine {
     const prevSkyLin = this.skyUniforms.uLinearOut.value;
     const prevShadowAuto = this.renderer.shadowMap.autoUpdate;
 
+    // Save exact pre-mirror visibility of non-essential layers so culled meshes never flicker!
+    const saved = this._mirrorSaveVis;
+    saved.length = 0;
+    const hideTmp = (obj) => {
+      if (!obj || !obj.visible) return;
+      saved.push(obj);
+      obj.visible = false;
+    };
     this.waterMesh.visible = false;
     this.boreMesh.visible = false;
-    for (let i = 0; i < this.reflectedDetails.length; i++) {
-      this.reflectedDetails[i].visible = false;
-    }
+    for (let i = 0; i < this.reflectedDetails.length; i++) hideTmp(this.reflectedDetails[i]);
+    hideTmp(this.mapFill?.root);
+    hideTmp(this.expansion?.root);
+    hideTmp(this.trainingDummies?.root);
+    hideTmp(this.playerGroup);
+    for (let i = 0; i < this.npcs.length; i++) hideTmp(this.npcs[i].mesh);
+    for (let i = 0; i < this.monsters.length; i++) hideTmp(this.monsters[i].mesh);
+    for (let i = 0; i < this.landmarkLabels.length; i++) hideTmp(this.landmarkLabels[i].sprite);
+
     if (this.skyMesh) this.skyMesh.position.copy(this.mirrorCam.position);
     this.skyUniforms.uLinearOut.value = 1.0;
     this.renderer.toneMapping = THREE.NoToneMapping;
@@ -3821,15 +4806,18 @@ export class Floor015WorldEngine {
       if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
       this.waterMesh.visible = prevWaterVis;
       this.boreMesh.visible = prevBoreVis;
-      for (let i = 0; i < this.reflectedDetails.length; i++) {
-        this.reflectedDetails[i].visible = true;
-      }
+      for (let i = 0; i < saved.length; i++) saved[i].visible = true;
+      saved.length = 0;
     }
   }
 
   _animate() {
     if (this._disposed) return;
     this._rafId = requestAnimationFrame(() => this._animate());
+    if (this._contextLost) {
+      this.clock.getDelta();
+      return;
+    }
     if (document.hidden) {
       this.clock.getDelta(); // drain delta so tab-switch never causes a huge physics jump
       return;
@@ -3886,6 +4874,8 @@ export class Floor015WorldEngine {
     this._updatePlayer(simDt);
     this._updateMonstersAndWorld(simDt);
     this.vfxPool?.update(dt, getFloor15WalkableHeight);
+    this.combatFx?.update(dt, this.camera);
+    this.trainingDummies?.update(dt);
     this._updateCamera(dt);
 
     // SAO Critical HP (<20%) pulsing crimson vignette + 420Hz lowpass acoustic tension!
@@ -3900,28 +4890,32 @@ export class Floor015WorldEngine {
     // Update GPU-instanced biome wind shader, intertidal crabs, soaring seabirds & salt-spray mist (zero GC!)
     if (this.ecology) {
       const w = WEATHERS[this.weatherIdx];
-      this.ecology.update(simDt, this.elapsed, this.waterY, w.wind, this.playerPos, this._fenFactor, this._surgeFactor);
+      this.ecology.update(simDt, this.elapsed, this.waterY, w.wind, this.playerPos, this._fenFactor, this._surgeFactor, this.camera.position.y);
     }
-    this.mapFill?.update?.(simDt, this.elapsed, this.waterY, this.state);
+    this.mapFill?.update?.(simDt, this.elapsed, this.waterY, this.state, this.playerPos, this.camera.position);
+    this.vista?.update?.(this.elapsed, this.waterY, this.scene.fog);
+    this.expansion?.update?.(simDt, this.elapsed, this.waterY, this.playerPos, this.camera.position);
+    this.expansion?.syncChests?.(this.state.openedChests);
 
-    // S04 Update shared AincradSky v0.3 + lighting + near-camera weather
+    // S04 Update shared AincradSky v0.3 + lighting + near-camera weather (preserve preloaded 2K HDRI PMREM!)
     if (this.aincradSky) {
       const tMs = this.aincradClock.tick(simDt);
       this.aincradSky.update(tMs, dt);
-      this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog, scene: this.scene });
+      this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi });
     }
     this._syncNearWeather();
     this.nearWeather?.update?.(dt);
 
-    // Keep sky dome centered on camera & update Floor-041-style planar mirrorRT sea reflection (throttled ~20Hz)
+    // Keep sky dome centered on camera & update Floor-041-style planar mirrorRT sea reflection (throttled ~6Hz)
     if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
     this._updateMirrorReflection();
 
-    // 2048x2048 Static-Cached PCFSoftShadowMap (only re-bakes when player moves >3.5m or mood/assets change -> crisp & fast!)
+    // Static-Cached PCFSoftShadowMap (only re-bakes when player moves >5.5m or mood/assets change -> crisp & fast!)
     if (this.sun && this.sun.castShadow) {
       const moved = Math.hypot(this.playerPos.x - this._lastShadowX, this.playerPos.z - this._lastShadowZ);
-      if (this._shadowDirty || moved > 3.5) {
-        const snap = (2 * 124) / 2048;
+      if (this._shadowDirty || moved > 5.5) {
+        const halfE = this._shadowHalfExtent || 88;
+        const snap = (2 * halfE) / Math.max(512, this.sun.shadow.mapSize.x);
         const sx = Math.round(this.playerPos.x / snap) * snap;
         const sz = Math.round(this.playerPos.z / snap) * snap;
         this.sun.target.position.set(sx, 12, sz);
@@ -3958,8 +4952,12 @@ export class Floor015WorldEngine {
 
     this.renderer.info.reset();
     let mainDrawCalls = 0;
-    if (this.useCinemaPipeline && this.postPipeline) {
+    if (this.useCinemaPipeline && this.postPipeline && !this.postPipeline.isBroken?.()) {
       mainDrawCalls = this.postPipeline.render();
+      if (this.postPipeline.isBroken?.()) {
+        this.useCinemaPipeline = false;
+        this.setQuality('balanced', true);
+      }
     } else {
       this.renderer.render(this.scene, this.camera);
       mainDrawCalls = this.renderer.info.render.calls;
@@ -3987,6 +4985,17 @@ export class Floor015WorldEngine {
   _attachQaRig() {
     if (typeof window === 'undefined') return;
     const presets = {
+      orbit_disc:     { pos: [-310, 275, 340],  lookAt: [0, 14, 0] },
+      training_grounds: { pos: [-114.2, 35.1, 4.9], lookAt: [-120.6, 33.4, -0.3] },
+      brinehold_plaza:{ pos: [-106, 38.8, 16],  lookAt: [-88, 34.8, -2] },
+      west_bazaar:    { pos: [-178, 39.5, 16],  lookAt: [-202, 34.5, -2] },
+      east_saltledge: { pos: [62, 35.0, 20],    lookAt: [82, 30.0, -4] },
+      windmill_town:  { pos: [176, 44.5, 32],   lookAt: [222, 34.0, 10] },
+      nw_ruins:       { pos: [-106, 26.5, -192],lookAt: [-115, 22.0, -212] },
+      sw_reef_cove:   { pos: [-168, 30.0, 142], lookAt: [-198, 20.0, 166] },
+      se_lighthouse:  { pos: [184, 52.0, 182],  lookAt: [225, 44.0, 212] },
+      boss_gate:      { pos: [4.5, 11.5, -124], lookAt: [0, 10.0, -162] },
+      dusk_vista:     { pos: [-152, 54.0, 48],  lookAt: [40, 22.0, -20] },
       hero_spawn:     { pos: [-112, 40.5, 34],  lookAt: [-70, 37.0, 12] },
       ground_contact: { pos: [-96, 33.4, 3.5],  lookAt: [-104, 32.6, 2.0] },
       boss_vista:     { pos: [6.2, 9.2, -121],  lookAt: [0, 9.2, -154] },
@@ -3996,7 +5005,13 @@ export class Floor015WorldEngine {
       east_boardwalk: { pos: [72.5, 31.8, -28], lookAt: [74.0, 26.2, -68] },
       low_tide_gathering: { pos: [-28, 7.2, -14], lookAt: [-16, 1.0, -28] },
       ruins_and_boss_approach: { pos: [14, 11.2, -124], lookAt: [0, 2.5, -154] },
-      north_ruins:    { pos: [-56, 36.5, -62],  lookAt: [-74, 29.0, -82] }
+      north_ruins:    { pos: [-56, 36.5, -62],  lookAt: [-74, 29.0, -82] },
+      qa_niche_central: { pos: [-41.8, 22.4, 9.2], lookAt: [-47.2, 22.0, 4.0] },
+      qa_niche_east4:   { pos: [41.8, 22.4, -44.8], lookAt: [47.2, 22.0, -50.0] },
+      qa_ramp_b:        { pos: [59.5, 30.8, 30.5], lookAt: [38.0, 12.0, 40.0] },
+      qa_east_npcs:     { pos: [61.5, 30.2, 5.2], lookAt: [65.5, 29.2, -2.5] },
+      qa_kirito_closeup: { pos: [-101.6, 33.4, 3.8], lookAt: [-104.0, 33.0, 2.0] },
+      qa_cableway_ride:  { pos: [6.0, 38.0, 14.0], lookAt: [0.0, 34.5, -2.0] }
     };
     const raycaster = new THREE.Raycaster();
     const downDir = new THREE.Vector3(0, -1, 0);
@@ -4020,6 +5035,54 @@ export class Floor015WorldEngine {
       this._perfStats.triangles = this.renderer.info.render.triangles;
     };
 
+    window.__demo = {
+      renderer: this.renderer,
+      scene: this.scene,
+      camera: this.camera,
+      setView: (view) => {
+        if (view?.camera?.position) {
+          this.started = true;
+          this.camMode = 'qa';
+          this.orbit.enabled = false;
+          const p = view.camera.position;
+          const t = view.camera.target || [0, 14, 0];
+          this.camera.position.set(p[0], p[1], p[2]);
+          this.camera.lookAt(t[0], t[1], t[2]);
+          this.camera.updateMatrixWorld(true);
+          const isHighV = this.camera.position.y > 160;
+          const cxV = this.camera.position.x;
+          const czV = this.camera.position.z;
+          const ccV = this.animRefs?.cliffChunks;
+          if (ccV?.length) {
+            for (let i = 0; i < ccV.length; i++) {
+              const ch = ccV[i];
+              ch.mesh.visible = isHighV || ((cxV - ch.cx) ** 2 + (czV - ch.cz) ** 2) <= 175 * 175;
+            }
+          }
+          const nearBossV = isHighV || (cxV * cxV + (czV + 160) * (czV + 160)) <= 155 * 155;
+          if (this.animRefs?.bossLabyrinth) this.animRefs.bossLabyrinth.visible = nearBossV;
+          if (this.animRefs?.sluiceGate) this.animRefs.sluiceGate.visible = nearBossV;
+          if (this.animRefs?.saltledgePanIm) {
+            this.animRefs.saltledgePanIm.visible = isHighV || ((cxV - 86) ** 2 + (czV + 2) ** 2) <= 155 * 155;
+          }
+          const swV = this.animRefs?.swappableVisuals;
+          if (swV?.length) {
+            for (let i = 0; i < swV.length; i++) {
+              const sv = swV[i];
+              sv.group.visible = isHighV || ((cxV - sv.x) ** 2 + (czV - sv.z) ** 2) <= 160 * 160;
+            }
+          }
+          for (let i = 0; i < this.landmarkLabels.length; i++) {
+            const lb = this.landmarkLabels[i];
+            lb.sprite.visible = isHighV || ((cxV - lb.x) ** 2 + (czV - lb.z) ** 2) <= 85 * 85;
+          }
+          this.expansion?.update?.(0, this.elapsed, this.waterY, this.playerPos, this.camera.position);
+          this.mapFill?.update?.(0, this.elapsed, this.waterY, this.state, this.playerPos, this.camera.position);
+          this.vista?.update?.(this.elapsed, this.waterY, this.scene.fog);
+          this.ecology?.update?.(0, this.elapsed, this.waterY, this.weather?.wind ?? 8.1, this.playerPos, 0, 0, this.camera.position.y);
+        }
+      }
+    };
     window.__QA_RIG__ = {
       ready: true,
       presets: Object.keys(presets),
@@ -4033,18 +5096,120 @@ export class Floor015WorldEngine {
         this.camera.lookAt(p.lookAt[0], p.lookAt[1], p.lookAt[2]);
         this.camera.updateMatrixWorld(true);
         if (this.aincradSky) {
-          this.aincradClock.setHours(13.5);
+          const targetHr = id === 'dusk_vista' ? 18.1 : (this.lightingMood === 'dusk' ? 18.1 : (this.lightingMood === 'dawn' ? 6.4 : 13.5));
+          this.aincradClock.setHours(targetHr);
           this.aincradSky.update(this.aincradClock.ms, 0);
           this.aincradSky.refreshLighting?.({ environment: false });
-          this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi, fog: this.scene.fog });
+          this.aincradSky.applyLighting({ sun: this.sun, hemi: this.hemi });
+        }
+        // Immediately snap fog density for crisp high-altitude orbit & accurate dusk/afternoon views!
+        if (this.scene.fog) {
+          const isHigh = this.camera.position.y > 120;
+          this.scene.fog.density = isHigh ? 0.00065 : (this.lightingMood === 'dusk' ? 0.0032 : 0.0038);
+          this.scene.fog.color.copy(this._moodFogColor);
         }
         this._syncNearWeather();
         this.nearWeather?.update?.(0);
         if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
+        this.expansion?.update?.(0.016, this.elapsed, this.waterY, this.playerPos, this.camera.position);
+        // Sync NPC & monster LOD immediately for the QA camera viewpoint
+        const isHighQa = this.camera.position.y > 160;
+        for (let i = 0; i < this.npcs.length; i++) {
+          const n = this.npcs[i];
+          const camDSq = (this.camera.position.x - n.def.x) ** 2 + (this.camera.position.z - n.def.z) ** 2;
+          const showGlb = !!n.glbVisual && !isHighQa && camDSq < 28 * 28;
+          n.mesh.visible = camDSq < 85 * 85 || isHighQa;
+          if (n.glbVisual) n.glbVisual.visible = showGlb;
+          if (n.mesh.userData.procBody) n.mesh.userData.procBody.visible = !showGlb;
+          if (n.mesh.userData.nameplate) n.mesh.userData.nameplate.visible = !isHighQa && camDSq < 36 * 36;
+          if (n.mesh.userData.ring) n.mesh.userData.ring.visible = !isHighQa && camDSq < 36 * 36;
+          if (n.mesh.userData.questMarker) {
+            const hasAct = n.def.questIds.some(qid => this.state.quests[qid]?.status !== 'completed');
+            n.mesh.userData.questMarker.visible = hasAct && !isHighQa && camDSq < 48 * 48;
+          }
+        }
+        const cliffChunksQa = this.animRefs?.cliffChunks;
+        const cxQa = this.camera.position.x;
+        const czQa = this.camera.position.z;
+        if (cliffChunksQa?.length) {
+          for (let i = 0; i < cliffChunksQa.length; i++) {
+            const ch = cliffChunksQa[i];
+            if (isHighQa) ch.mesh.visible = true;
+            else {
+              const cx = cxQa - ch.cx;
+              const cz = czQa - ch.cz;
+              ch.mesh.visible = (cx * cx + cz * cz) <= 175 * 175;
+            }
+          }
+        }
+        const nearBossQa = isHighQa || (cxQa * cxQa + (czQa + 160) * (czQa + 160)) <= 155 * 155;
+        if (this.animRefs?.bossLabyrinth) this.animRefs.bossLabyrinth.visible = nearBossQa;
+        if (this.animRefs?.sluiceGate) this.animRefs.sluiceGate.visible = nearBossQa;
+        if (this.animRefs?.saltledgePanIm) {
+          this.animRefs.saltledgePanIm.visible = isHighQa || ((cxQa - 86) ** 2 + (czQa + 2) ** 2) <= 155 * 155;
+        }
+        const swQa = this.animRefs?.swappableVisuals;
+        if (swQa?.length) {
+          for (let i = 0; i < swQa.length; i++) {
+            const sv = swQa[i];
+            sv.group.visible = isHighQa || ((cxQa - sv.x) ** 2 + (czQa - sv.z) ** 2) <= 160 * 160;
+          }
+        }
+        for (let i = 0; i < this.monsters.length; i++) {
+          const m = this.monsters[i];
+          const isHeavyMob = m.def.id === 'highland_wolf' || m.def.id === 'ruin_sentinel';
+          const camDSq = (cxQa - m.pos.x) ** 2 + (czQa - m.pos.z) ** 2;
+          const onCliffHideFloor = !isHighQa && this.playerPos.y > 24 && this.camera.position.y > 26 && m.pos.y < 6 && camDSq > 55 * 55;
+          m.mesh.visible = m.alive && !onCliffHideFloor && camDSq <= (isHeavyMob ? 65 * 65 : 72 * 72);
+        }
+        for (let i = 0; i < this.landmarkLabels.length; i++) {
+          const lb = this.landmarkLabels[i];
+          if (isHighQa) {
+            lb.sprite.visible = true;
+          } else {
+            const lx = cxQa - lb.x;
+            const lz = czQa - lb.z;
+            lb.sprite.visible = (lx * lx + lz * lz) <= 85 * 85;
+          }
+        }
+        this.vista?.update?.(this.elapsed, this.waterY, this.scene.fog);
+        this.mapFill?.update?.(0, this.elapsed, this.waterY, this.state, this.playerPos, this.camera.position);
         this._shadowDirty = true;
         this._priorCamMat.makeScale(0, 0, 0);
-        renderFrames(8);
+        renderFrames(4);
         return { preset: id, pos: p.pos, lookAt: p.lookAt };
+      },
+      openNpc: (id) => this.cb.onOpenNpc?.(id),
+      openPuzzle: (cfg) => this.cb.onOpenPuzzle?.(cfg),
+      getShops: () => Object.keys(this.shops || {}),
+      triggerSwordSkill: (slotOrId, opts) => this.triggerSwordSkill(slotOrId, opts),
+      setBurstEnergy: (pct) => { this.burstEnergy = Math.max(0, Math.min(100, Number(pct) || 0)); this._emitHud(); },
+      movePlayer: (x, z, yaw = Math.PI * 0.5) => {
+        const y = getFloor15WalkableHeight(x, z);
+        this.playerPos.set(x, y, z);
+        this.playerYaw = yaw;
+        this.playerGroup.position.set(x, y, z);
+        this.playerGroup.rotation.y = yaw;
+        this._emitHud();
+      },
+      stepCombat: (seconds = 0.25, stepDt = 0.016) => {
+        const steps = Math.max(1, Math.round(seconds / stepDt));
+        for (let i = 0; i < steps; i++) {
+          this.elapsed += stepDt;
+          this._updatePlayer(stepDt);
+          this.playerAvatar?.update?.(stepDt, { speed: 0, walkPhase: 0, wade: 0, grounded: true });
+          this.vfxPool?.update(stepDt, getFloor15WalkableHeight);
+          this.combatFx?.update(stepDt, this.camera);
+          this.trainingDummies?.update(stepDt);
+        }
+        if (this.useCinemaPipeline && this.postPipeline) this.postPipeline.render();
+        else this.renderer.render(this.scene, this.camera);
+        return {
+          comboHits: this.comboHits,
+          comboTotalDmg: this.comboTotalDmg,
+          burstPct: Math.round(this.burstEnergy),
+          cooldowns: { ...this.skillCooldowns }
+        };
       },
       auditGroundingRayCasts: () => {
         const violations = [];
@@ -4056,7 +5221,7 @@ export class Floor015WorldEngine {
           const cx = (box.min.x + box.max.x) * 0.5;
           const cz = (box.min.z + box.max.z) * 0.5;
           // Elevated +20m Shelter Niche shrines rest on the stone ledge at y=20.6m
-          const isNicheShrine = box.min.y > 18.0 && (Math.hypot(cx + 45.2, cz + 79.2) < 4 || Math.hypot(cx + 46.2, cz - 4.8) < 4 || Math.hypot(cx + 45.2, cz - 89.2) < 4 || Math.hypot(cx - 43.8, cz + 49.2) < 4);
+          const isNicheShrine = box.min.y > 18.0 && (Math.hypot(cx + 45.95, cz + 80.1) < 4 || Math.hypot(cx + 46.95, cz - 3.9) < 4 || Math.hypot(cx + 45.95, cz - 89.9) < 4 || Math.hypot(cx - 46.95, cz + 50.1) < 4);
           if (isNicheShrine) return;
           const expectedY = getFloor15WalkableHeight(cx, cz);
           origin.set(cx, box.min.y + 1.5, cz);
@@ -4089,6 +5254,169 @@ export class Floor015WorldEngine {
       setDiagnosticAlbedoMode: (enabled) => {
         this.scene.overrideMaterial = enabled ? diagClayMat : null;
         renderFrames(2);
+      },
+      getPlayerSnapshot: () => ({
+        y: Number(this.playerPos.y.toFixed(3)),
+        onGround: this.onGround,
+        bridgeSprint: this.bridgeSprint,
+        activeAction: this.playerAvatar?.getState?.()?.activeAction || null
+      }),
+      getAvatarInfo: () => ({
+        rigMode: this.playerAvatar?.rigMode || (this.playerRig ? 'legacy-11' : 'fallback'),
+        clipsCount: this.playerAvatar?.animations?.length || 0,
+        state: this.playerAvatar?.getState?.() || null,
+        eastNpcRigs: (this.mapFill?.extraNpcs || []).map((n) => ({ id: n.def.id, hasRig: Boolean(n.rig) }))
+      }),
+      setPlayerForQa: (x, z, yaw = 0, camPos = null, lookAt = null) => {
+        const y = getFloor15WalkableHeight(x, z);
+        this.onNiche = null;
+        this.ridingCage = null;
+        this.waitingForCage = null;
+        this.playerPos.set(x, y, z);
+        this.playerVel.set(0, 0, 0);
+        this.playerYaw = yaw;
+        this.playerGroup.position.copy(this.playerPos);
+        this.playerGroup.rotation.y = yaw;
+        this.playerGroup.visible = true;
+        if (this.playerAvatar?.group) this.playerAvatar.group.visible = true;
+        this.playerAvatar?.setForm?.('combat', { animate: false });
+        for (let k = 0; k < 4; k++) {
+          this.playerAvatar?.update?.(0.08, { speed: 0, walkPhase: 0, time: this.elapsed + k * 0.08, wade: 0, grounded: true, turnBank: 0 });
+        }
+        if (camPos && lookAt) {
+          this.camMode = 'qa';
+          this.camera.position.set(camPos[0], camPos[1], camPos[2]);
+          this.camera.lookAt(lookAt[0], lookAt[1], lookAt[2]);
+          this.camera.updateMatrixWorld(true);
+        }
+        renderFrames(4);
+      },
+      placeCableRideQa: () => {
+        const cage = this.animRefs?.cages?.[0];
+        if (!cage) return null;
+        cage.userData.phase = 0.32;
+        this._updateTideAndWeather(0.016);
+        this.ridingCage = { cage, side: 'west', destSide: 'east', departed: true };
+        this.playerAvatar?.setForm?.('relaxed', { animate: false });
+        this._updatePlayer(0.016);
+        for (let k = 0; k < 4; k++) {
+          this.playerAvatar?.update?.(0.08, { speed: 0, walkPhase: 0, time: this.elapsed + k * 0.08, wade: 0, grounded: true, turnBank: 0 });
+        }
+        this.camMode = 'qa';
+        this.camera.position.set(cage.position.x + 4.8, cage.position.y - 1.6, cage.position.z + 8.5);
+        this.camera.lookAt(cage.position.x, cage.position.y - 2.6, cage.position.z);
+        this.camera.updateMatrixWorld(true);
+        renderFrames(4);
+        return {
+          cagePos: [cage.position.x, cage.position.y, cage.position.z].map((v) => Number(v.toFixed(2))),
+          playerPos: [this.playerPos.x, this.playerPos.y, this.playerPos.z].map((v) => Number(v.toFixed(2)))
+        };
+      },
+      runNewBugFixesChecks: () => {
+        const savedPos = this.playerPos.clone();
+        const savedVel = this.playerVel.clone();
+        const savedYaw = this.camYaw;
+        const savedPYaw = this.playerYaw;
+        const savedMode = this.camMode;
+        const savedStarted = this.started;
+        const savedPaused = this.paused;
+        const savedOnGround = this.onGround;
+        const savedNiche = this.onNiche;
+        const savedRide = this.ridingCage;
+        const savedWait = this.waitingForCage;
+        const savedCages = (this.animRefs?.cages || []).map((c) => c.userData.phase);
+
+        this.started = true; this.paused = false; this.camMode = 'third'; this.onNiche = null; this.ridingCage = null; this.waitingForCage = null;
+
+        // 1. Shift tap/hold via engine check (world-ui.js bridge checked in Playwright DOM too)
+        this.playerPos.set(-96, 32.1, 2); this.playerVel.set(0, 0, 0); this.onGround = true;
+        const yBeforeShift = this.playerPos.y;
+        this.bridgeSprint = true;
+        this._updatePlayer(0.1);
+        const yDuringShift = this.playerPos.y;
+        this.bridgeSprint = false;
+
+        // 2. Jump animation completes and clears activeAction (not stuck!)
+        this.playerAvatar?.setForm?.('combat', { animate: false });
+        this.onGround = true;
+        this.triggerJump();
+        const actionRightAfterJump = this.playerAvatar?.getState?.()?.activeAction || null;
+        for (let i = 0; i < 60; i++) {
+          this.onGround = i > 30;
+          this.playerAvatar?.update?.(0.02, { speed: 0, walkPhase: 0, time: this.elapsed + i * 0.02, wade: 0, grounded: this.onGround, turnBank: 0 });
+        }
+        const actionAfter1_2s = this.playerAvatar?.getState?.()?.activeAction || null;
+
+        // 3. Cableway: mid-span -> MUST wait (no levitation!), then when cage docks -> boards THAT cage!
+        const cages = this.animRefs?.cages || [];
+        cages.forEach((c) => { c.userData.phase = 0.32; });
+        this._updateTideAndWeather(0.016);
+        const cableW = this.interactables.find((i) => i.id === 'cable_w');
+        this.playerPos.set(cableW.x, cableW.y, cableW.z);
+        this.state.col = Math.max(this.state.col, 100);
+        this._executeInteractable(cableW);
+        const midRide = this.ridingCage;
+        const midWait = this.waitingForCage;
+        const midEta = this._getMinCageEtaSec('west');
+        // Now dock cage 0 at west station and tick player -> auto-boards cage 0!
+        cages[0].userData.phase = 0.02;
+        this._updateTideAndWeather(0.016);
+        this._updatePlayer(0.016);
+        const dockedRideOk = Boolean(this.ridingCage && this.ridingCage.cage === cages[0]);
+        const rideDeltaY = this.ridingCage ? (this.playerPos.y - (cages[0].position.y - 3.80)) : null;
+        this.ridingCage = null;
+        this.waitingForCage = null;
+
+        // 4. Cliff rim blocking (walk East off Brinehold rim, walk West up cliff from Crustflat, walk down Ramp B)
+        this.playerPos.set(-55.5, 32.1, 16); this.playerVel.set(0, 0, 0); this.onGround = true;
+        this.camYaw = -Math.PI * 0.5; // East (+X)
+        this.bridgeMoves.forward = true;
+        for (let i = 0; i < 40; i++) this._updatePlayer(0.025);
+        const rimDropY = this.playerPos.y;
+        const rimDropX = this.playerPos.x;
+
+        this.playerPos.set(-41.5, getFloor15WalkableHeight(-41.5, 16), 16); this.playerVel.set(0, 0, 0); this.onGround = true;
+        this.camYaw = Math.PI * 0.5; // West (-X)
+        for (let i = 0; i < 40; i++) this._updatePlayer(0.025);
+        const climbUpY = this.playerPos.y;
+        const climbUpX = this.playerPos.x;
+
+        // Ramp B walkability test (58, 28, 32 -> toward 32, 0.35, 42)
+        const rampStartY = getFloor15WalkableHeight(58, 32);
+        this.playerPos.set(58, rampStartY, 32); this.playerVel.set(0, 0, 0); this.onGround = true;
+        const rampDirX = 32 - 58, rampDirZ = 42 - 32;
+        this.camYaw = Math.atan2(-rampDirX, -rampDirZ);
+        for (let i = 0; i < 60; i++) this._updatePlayer(0.03);
+        const rampEndY = this.playerPos.y;
+        const rampEndX = this.playerPos.x;
+        this.bridgeMoves.forward = false;
+
+        // Restore
+        cages.forEach((c, i) => { c.userData.phase = savedCages[i]; });
+        this._updateTideAndWeather(0.016);
+        this.playerPos.copy(savedPos); this.playerVel.copy(savedVel);
+        this.camYaw = savedYaw; this.playerYaw = savedPYaw; this.camMode = savedMode;
+        this.started = savedStarted; this.paused = savedPaused;
+        this.onGround = savedOnGround; this.onNiche = savedNiche;
+        this.ridingCage = savedRide; this.waitingForCage = savedWait;
+
+        return {
+          shiftDeltaY: Number((yDuringShift - yBeforeShift).toFixed(3)),
+          actionRightAfterJump,
+          actionAfter1_2s,
+          cableMidSpanRiding: Boolean(midRide),
+          cableMidSpanWaiting: Boolean(midWait),
+          cableMidEtaSec: Number((midEta || 0).toFixed(2)),
+          cableDockedAutoBoarded: dockedRideOk,
+          cableRideDeltaY: rideDeltaY !== null ? Number(rideDeltaY.toFixed(3)) : null,
+          cliffRimDropBlocked: rimDropY > 28.0,
+          cliffRimDropEnd: { x: Number(rimDropX.toFixed(2)), y: Number(rimDropY.toFixed(2)) },
+          cliffClimbUpBlocked: climbUpY < 5.0,
+          cliffClimbUpEnd: { x: Number(climbUpX.toFixed(2)), y: Number(climbUpY.toFixed(2)) },
+          rampBStartY: Number(rampStartY.toFixed(2)),
+          rampBEnd: { x: Number(rampEndX.toFixed(2)), y: Number(rampEndY.toFixed(2)) },
+          rampBWalkable: rampEndY < rampStartY - 3.0
+        };
       },
       getTelemetry: () => ({
         drawCalls: this._perfStats.drawCalls,
@@ -4137,6 +5465,7 @@ export class Floor015WorldEngine {
         this.state.quests.quench_seal.sunkenIron = prevIron;
         if (ironNode) ironNode.cooldown = 0;
         this.waterY = prevWater;
+        this.playerAvatar?.setForm?.('combat', { animate: false });
 
         // 3. East village interactables count (X >= 55 && X <= 105)
         const eastTypes = [...new Set(this.interactables.filter((i) => i.x >= 55 && i.x <= 105).map((i) => i.type))];
@@ -4160,8 +5489,11 @@ export class Floor015WorldEngine {
 
   /** Clean GPU, audio & RAF resource teardown (v4.0 §0.4 #14 zero-leak compliance) */
   dispose() {
+    if (this._disposed) return;
     this._disposed = true;
     if (this._rafId) cancelAnimationFrame(this._rafId);
+    if (this._onContextLost) this.canvas?.removeEventListener?.('webglcontextlost', this._onContextLost);
+    if (this._onContextRestored) this.canvas?.removeEventListener?.('webglcontextrestored', this._onContextRestored);
     this.audio?.dispose?.();
     this.audio?.ctx?.close?.().catch?.(() => {});
     this.postPipeline?.dispose?.();
@@ -4180,6 +5512,7 @@ export class Floor015WorldEngine {
         for (let i = 0; i < ms.length; i++) ms[i]?.dispose?.();
       }
     });
-    this.renderer.dispose();
+    this.renderer?.dispose?.();
+    try { this.renderer?.forceContextLoss?.(); } catch {}
   }
 }

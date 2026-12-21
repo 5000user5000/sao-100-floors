@@ -14,6 +14,16 @@ import { fromLegacy, LEGACY_PROFILES } from '../../shared/stats/legacy.js';
 import { createExploration } from '../../shared/exploration/exploration.js';
 import { defineQuests, createQuestLog } from '../../shared/quest-log/quest-log.js';
 import { createLifeSkills } from '../../shared/life-skills/life-skills.js';
+import { createShop } from '../../shared/shop/shop.js';
+import {
+  createPuzzle,
+  createBullsCows,
+  createLightsOut,
+  createSequence,
+  createTimingBar,
+  createLockpick,
+  loadPuzzle
+} from '../../shared/puzzles/puzzles.js';
 
 export const F15_WEAPON_WEIGHT_KG = Object.freeze({
   hammer: 4.8,
@@ -111,7 +121,16 @@ export const FLOOR15_ZONE_MAP = Object.freeze({
   rivet_hollow: 'floor-015-crustflat',
   quench_vault: 'floor-015-crustflat',
   fen: 'floor-015-brine-mist-fen',
-  labyrinth: 'floor-015-sunken-sluice'
+  labyrinth: 'floor-015-sunken-sluice',
+  west_bazaar: 'floor-015-brinehold',
+  nw_hamlet: 'floor-015-brinehold',
+  nw_ruins: 'floor-015-sunken-sluice',
+  reef_cove: 'floor-015-brine-mist-fen',
+  windmill_town: 'floor-015-cliffline-walk',
+  ne_camp: 'floor-015-cliffline-walk',
+  se_village: 'floor-015-cliffline-walk',
+  se_lighthouse: 'floor-015-cliffline-walk',
+  south_atolls: 'floor-015-crustflat'
 });
 
 export function toFloor15SubZone(localZoneId) {
@@ -187,6 +206,41 @@ export const FLOOR15_QUEST_DEFS = defineQuests([
     title: '避潮石龕巡查員（洛緹）',
     steps: [{ id: 'accept' }, { id: 'inspect-niches' }, { id: 'report' }],
     reward: { id: 'item-f015-hemp-cleat-boots', col: 1400 }
+  },
+  {
+    floor: 15,
+    id: 'bazaar_delivery',
+    title: '西崖市集的急件鹽箱',
+    steps: [{ id: 'accept' }, { id: 'deliver-east' }, { id: 'report' }],
+    reward: { id: 'reward_f015_bazaar_delivery', col: 650 }
+  },
+  {
+    floor: 15,
+    id: 'windmill_sync',
+    title: '風車鹽田的轉速校準',
+    steps: [{ id: 'accept' }, { id: 'calibrate-windmills' }, { id: 'report' }],
+    reward: { id: 'reward_f015_windmill_sync', col: 800 }
+  },
+  {
+    floor: 15,
+    id: 'ruin_valves',
+    title: '北西古閘的洩壓機關',
+    steps: [{ id: 'accept' }, { id: 'solve-valves' }, { id: 'report' }],
+    reward: { id: 'reward_f015_ruin_valves', col: 1100 }
+  },
+  {
+    floor: 15,
+    id: 'smuggler_vault',
+    title: '南西暗礁的走私鹽庫',
+    steps: [{ id: 'accept' }, { id: 'crack-vault' }, { id: 'report' }],
+    reward: { id: 'reward_f015_smuggler_vault', col: 950 }
+  },
+  {
+    floor: 15,
+    id: 'twin_beacon',
+    title: '雙岬燈塔的潮鐘和聲',
+    steps: [{ id: 'accept' }, { id: 'ring-beacon' }, { id: 'report' }],
+    reward: { id: 'reward_f015_twin_beacon', col: 1200 }
   }
 ]);
 
@@ -238,4 +292,162 @@ export function createFloor15LifeSkills({
     },
     onEffect
   });
+}
+
+/* ============================================================================
+ * S19 — SHARED SHOP CORE (4 Themed Merchants across the Circular Disc)
+ * ============================================================================ */
+export const F15_BASE_PRICES = Object.freeze({
+  'item-f015-smoked-fjord-fillet': 180,
+  'item-f015-salt-bath-oil': 320,
+  'item-f015-hemp-cleat-boots': 1450,
+  'item-f015-brine-mist-coat': 4800,
+  'item-f015-tide-gauge-dial': 2400,
+  salted_crab_bait: 90,
+  weathered_steel_ore: 160,
+  salt_shell_shard: 110,
+  fen_leather: 130,
+  osprey_tendon: 150,
+  sluice_gear_core: 360
+});
+
+export function createFloor15Shops({
+  state,
+  persist = () => true,
+  now = () => Date.now()
+} = {}) {
+  const isMaterial = (id) => ['salted_crab_bait', 'weathered_steel_ore', 'salt_shell_shard', 'fen_leather', 'osprey_tendon', 'sluice_gear_core'].includes(id);
+
+  const wallet = {
+    col: () => Math.max(0, Math.floor(Number(state.col) || 0)),
+    add: (n) => {
+      state.col = Math.max(0, Math.floor(Number(state.col) || 0) + Math.floor(n));
+    }
+  };
+  const inventory = {
+    count: (id) => isMaterial(id)
+      ? Math.max(0, Math.floor(Number(state.materials?.[id]) || 0))
+      : Math.max(0, Math.floor(Number(state.items?.[id]) || 0)),
+    add: (id, n = 1) => {
+      const bucket = isMaterial(id) ? state.materials : state.items;
+      bucket[id] = Math.max(0, Math.floor(Number(bucket[id]) || 0) + Math.floor(n));
+      if (id === 'item-f015-hemp-cleat-boots') state.hasBoots = true;
+      if (id === 'item-f015-brine-mist-coat') state.hasCoat = true;
+      if (id === 'item-f015-tide-gauge-dial') state.hasDial = true;
+      return true;
+    },
+    remove: (id, n = 1) => {
+      const bucket = isMaterial(id) ? state.materials : state.items;
+      const cur = Math.max(0, Math.floor(Number(bucket[id]) || 0));
+      if (cur < n) return false;
+      bucket[id] = cur - Math.floor(n);
+      return true;
+    }
+  };
+
+  const basePrice = (id) => F15_BASE_PRICES[id];
+  const makePersister = (shopId) => (snap) => {
+    try {
+      state.shops = state.shops || {};
+      state.shops[shopId] = snap;
+      const r = persist(state);
+      return r !== false;
+    } catch {
+      return false;
+    }
+  };
+
+  const defs = {
+    brinehold_bazaar: {
+      id: 'brinehold_bazaar',
+      name: '海風市集・費利克斯雜貨攤',
+      shelf: {
+        'item-f015-smoked-fjord-fillet': { price: 180, stock: 12 },
+        'item-f015-salt-bath-oil': { price: 320, stock: 8 },
+        salted_crab_bait: { price: 90, stock: 10 },
+        'item-f015-tide-gauge-dial': { price: 2400, stock: 1 }
+      },
+      sellRatio: 0.5,
+      buyBackBudget: 4000,
+      restock: { mode: 'daily' }
+    },
+    saltledge_market: {
+      id: 'saltledge_market',
+      name: '東岸鹽市・托比亞斯商盟倉',
+      shelf: {
+        'item-f015-smoked-fjord-fillet': { price: 165, stock: 16 },
+        'item-f015-salt-bath-oil': { price: 300, stock: 10 },
+        'item-f015-hemp-cleat-boots': { price: 1450, stock: 2 },
+        'item-f015-brine-mist-coat': { price: 4800, stock: 1 }
+      },
+      sellRatio: 0.5,
+      buyBackBudget: 5000,
+      restock: { mode: 'daily' }
+    },
+    smithy_exchange: {
+      id: 'smithy_exchange',
+      name: '鹽崖鍛造街・防鏽補給鋪',
+      shelf: {
+        'item-f015-salt-bath-oil': { price: 290, stock: 14 },
+        'item-f015-hemp-cleat-boots': { price: 1400, stock: 2 },
+        weathered_steel_ore: { price: 240, stock: 6 }
+      },
+      sellRatio: 0.55,
+      buyBackBudget: 6000,
+      restock: { mode: 'daily' }
+    },
+    wharf_fishmonger: {
+      id: 'wharf_fishmonger',
+      name: '礁灣漁村碼頭・鮮鹽魚排攤',
+      shelf: {
+        'item-f015-smoked-fjord-fillet': { price: 150, stock: 20 },
+        salted_crab_bait: { price: 75, stock: 14 }
+      },
+      sellRatio: 0.5,
+      buyBackBudget: 2500,
+      restock: { mode: 'daily' }
+    }
+  };
+
+  const shops = {};
+  for (const [id, d] of Object.entries(defs)) {
+    const s = createShop({
+      id: d.id,
+      shelf: d.shelf,
+      restock: d.restock,
+      sellRatio: d.sellRatio,
+      basePrice,
+      buyBackBudget: d.buyBackBudget,
+      now,
+      wallet,
+      inventory,
+      persist: makePersister(id)
+    });
+    if (state.shops?.[id]) {
+      try { s.load(state.shops[id]); } catch {}
+    }
+    s.meta = { id: d.id, name: d.name, shelfIds: Object.keys(d.shelf) };
+    shops[id] = s;
+  }
+  return shops;
+}
+
+/* ============================================================================
+ * SHARED PUZZLES WRAPPER (Timing-Bar, Lights-Out, Lockpick, Sequence)
+ * ============================================================================ */
+export { createPuzzle, createBullsCows, createLightsOut, createSequence, createTimingBar, createLockpick, loadPuzzle };
+
+export function createFloor15Puzzle(kind, { now = () => Date.now(), rng = Math.random } = {}) {
+  switch (kind) {
+    case 'windmill_sync':
+      return createTimingBar({ speed: 0.85, zone: 0.22, target: 0.5, attempts: 3, hintAfter: 1, skipAfter: 2, skipCost: 120, now });
+    case 'ruin_valves':
+      return createLightsOut({ size: 3, presses: 3, maxMoves: 14, hintAfter: 2, skipAfter: 4, skipCost: 150, rng });
+    case 'smuggler_vault':
+      return createBullsCows({ length: 3, unique: true, maxTries: 9, hintAfter: 3, skipAfter: 5, skipCost: 150, rng });
+    case 'twin_beacon':
+      return createSequence({ length: 4, symbols: ['鐘', '潮', '風', '礁'], maxFails: 4, hintAfter: 1, skipAfter: 2, skipCost: 150, rng });
+    default:
+      return createLightsOut({ size: 3, presses: 2, maxMoves: 12, rng });
+  }
 }

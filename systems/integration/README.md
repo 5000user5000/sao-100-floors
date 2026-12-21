@@ -28,7 +28,7 @@ status: integration_guide
 |S06|啟動、存讀、切換樓層|現行|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md|
 |S07|任何可見 UI 文字|現行|TECH_STACK_AND_ENGINE_MANUAL.md|
 |S08|3D 桌面鍵鼠（現行預設不變，RFC-0004 僅供選用試行）、可操作入口與焦點切換、觸控 HUD|現行+可用|docs/shared/desktop-input/desktop.mjs#mountDesktop docs/shared/desktop-input/settings.mjs#createSettings docs/shared/desktop-input/bindings.mjs#defaults docs/shared/desktop-input/README.md TECH_STACK_AND_ENGINE_MANUAL.md docs/shared/aincrad-hud/action-bridge.js#createActionBridge,bindKeyboard|
-|S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js#BgmCrossfader docs/shared/audio/README.md docs/shared/audio/synth/synth.mjs#check docs/shared/audio/synth/cli.mjs docs/shared/audio/synth/README.md docs/shared/audio/synth/tests/synth.test.mjs docs/demos/floor-001/audio-engine.js#SaoAudioEngine docs/demos/floor-001/town-audio.js#TownAudioEngine|
+|S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js#BgmCrossfader docs/shared/audio/README.md docs/shared/audio/synth/synth.mjs#check docs/shared/audio/synth/cli.mjs docs/shared/audio/synth/README.md docs/shared/audio/synth/tests/synth.test.mjs docs/shared/audio/synth/loudness.mjs#measureLoudness docs/shared/audio/synth/tests/loudness.test.mjs docs/demos/floor-001/audio-engine.js#SaoAudioEngine docs/demos/floor-001/town-audio.js#TownAudioEngine|
 |S10|生物、NPC 或任務|現行+可用|systems/creatures/README.md systems/characters/README.md systems/CORE_MECHANICS_SPEC.md|
 |S11|戰鬥、技能或 Boss|現行|systems/CORE_MECHANICS_SPEC.md systems/combat/README.md systems/skills/README.md systems/bosses/README.md docs/demos/floor-001/palette.js#mountBar,readSlot,highlight docs/demos/floor-001/practice.js#createPractice|
 |S12|美術與模型載入|現行+可用|ART_DIRECTION_BIBLE.md lore/STRATA_BIBLE.md docs/demos/floor-001/env-model-loader.js#loadEnvGlb docs/demos/floor-001/town-assets.js#createTownPBRMaterials|
@@ -43,6 +43,9 @@ status: integration_guide
 |S21|第三人稱鏡頭不穿牆、不穿進 Boss|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor|
 |S22|Demo 驗收：固定機位截圖、每視角三角面與繪製次數上限、手機觸控視窗|可用|docs/shared/acceptance/README.md docs/shared/acceptance/example.json docs/shared/acceptance/probe.js scripts/demo_acceptance.py|
 |S23|模型面數過高、要做遠距或手機版模型|可用|scripts/reduce_glb/README.md scripts/reduce_glb/reduce_glb.py scripts/reduce_glb/batch.py scripts/reduce_glb/test_reduce_glb.py|
+|S24|採集與製作的小遊戲（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲、伐木）|可用|docs/shared/minigames/README.md docs/shared/minigames/index.js#createMinigame docs/shared/minigames/core.js#grantToInventory,craftWithOutcome docs/shared/minigames/fishing.js#createFishing docs/shared/minigames/herbs.js#createHerbGathering docs/shared/minigames/alchemy.js#createBrew docs/shared/minigames/mining.js#createMining docs/shared/minigames/smithing.js#createSmithing,smithingBonus docs/shared/minigames/cooking.js#createCooking docs/shared/minigames/bugs.js#createBugCatching docs/shared/minigames/woodcutting.js#createWoodcutting docs/shared/minigames/panel.js#mountMinigamePanel docs/shared/minigames/scenes.js#createScenes docs/shared/minigames/sfx.js#createMinigameSfx docs/shared/minigames/sample-data.js#FISH,ORES,SMITH_RECIPES,DISHES,HERBS,BREWS,BUGS,TREES docs/shared/minigames/tests/helpers.mjs#run|
+|S25|手機或低階裝置畫面卡頓、要自動降低解析度|可用|docs/shared/dynres/README.md docs/shared/dynres/dynres.js#createDynres,step,createState,enabled,DEFAULTS|
+|S30|角色眨眼、受擊與微笑表情|可用|docs/shared/avatar/README.md docs/shared/avatar/expression.js#createExpression,paintExpression,findFaces,EXPRESSION_NAMES,EXPRESSION_TIMING|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -179,6 +182,9 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 驗證：`python scripts/build_stats_rules.py --check`、`python scripts/test_build_stats_rules.py`、`node --test "docs/shared/stats/tests/*.test.mjs"`；改了型別宣告時另跑 `tsc --noEmit --strict` 編譯 `stats-core.d.ts` 與 `legacy.d.ts`（指令見 `docs/shared/stats/README.md`）；物品 frontmatter 用 `python scripts/validate_item_stats.py`（只發警告）。樓層實測：Lv.1 HP 342、Lv.78 HP 14,500；超載時不能閃避或疾跑；SP 歸零進入力竭，攀爬與疾跑在同一幀停止；破防 1.1 秒內只能說話；探索模式耐久歸零是損壞可修、鐵人模式碎裂。失敗時：`--check` 不同步、`deriveStats()` 丟錯、或數字跟 YAML 不符，先確認 JSON 已重建、沒有傳入舊的配點欄位。
 
+### S24　生活技能小遊戲
+採集或製作要讓玩家親手操作時查 `shared/minigames/README.md`。可選用，規則與畫面分開。`createMinigame(type,opts)` 建立釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲或伐木，每種依實際動作分步驟，資料（魚種、草藥與相似種、配方溫度與攪拌、礦石硬度等）由樓層提供，範例在 `sample-data.js`。時間只靠 `step(dt)` 推進，亂數以 `seed` 或 `rng` 注入。輸入為 `press`、`release`、`choose`，單鍵可玩。結果的 `quality` 與 S17、S18 同一組字串；`grantToInventory` 依品質分堆，`craftWithOutcome` 成功才呼叫 S17 `craft`，鍛打以 `smithingBonus` 補充 S20。`difficulty`、`assist`、`autoComplete` 供無障礙與測試。觸控面板 `mountMinigamePanel` 與音效 `createMinigameSfx` 可省略。執行 `node --test docs/shared/minigames/tests/`。已有自製小遊戲的樓層可沿用，不強制遷移。編號可能與其他進行中的分支衝突，合併時依序改號。
+
 ### S18　解謎小遊戲
 任務或生活技能需要解開機關時查 `shared/puzzles/README.md`。可選用，規則與畫面分開。`createPuzzle(type,opts)` 建立 1A2B、燈陣、順序記憶、時機條或撬鎖，`input` 錯誤回傳 `{ok:false,reason}`；時機條的 `quality` 可接 S17 配方品質。上鎖寶箱用 `createLockpick({tier,cycle})`，難度分級見 `LOCK_TIERS`，以 `attempt(angle,timing)` 作答。失敗 N 次後可開放 `hint()` 與 `skip()`，跳過費用只回報，由樓層扣除。存檔用 `toJSON()`、`loadPuzzle()`，#386 定案前不寫入共用存檔。觸控面板 `mountPuzzlePanel` 用 CSS 變數換外觀。執行 `node --test docs/shared/puzzles/tests/`。已有自製解謎的樓層可沿用，不強制遷移。
 
@@ -229,6 +235,14 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S21　第三人稱鏡頭碰撞
 
 適用：樓層有第三人稱跟隨鏡頭，且有牆、窄門或大型 Boss。來源：[#486](https://github.com/waterdolphinkiller/sao-100-floors/issues/486)。先讀 `docs/shared/camera/README.md`。用 `createFollowCamera` 傳入軸對齊盒、膠囊體或樓層自己的 `cast(origin,dir,far)`，Boss 用 `addBody` 註冊膠囊體，離場 `removeBody`。每幀 `update(target,yaw,pitch,dt)` 後 `apply(camera,player)`。轉向輸入仍由樓層與 S08 處理。驗貼牆、貼身 Boss、穿過窄門三種情況。編號可能依其他進行中的共用項目調整。
+
+### S25　動態解析度
+
+適用：3D 樓層在手機或低階裝置會持續掉幀。先讀 `docs/shared/dynres/README.md`。用 `createDynres({on,apply})` 建立，`apply(scale)` 由樓層乘上自己的基礎像素比後設定算圖器。每幀 `sample(now,ms)`，暫停或載入後 `reset(now)`。`?dynres=0` 可關閉。門檻與上下限可覆寫，預設見 `DEFAULTS`。不含畫質選單，沿用 S02 或樓層自訂。驗持續慢幀會逐級降到下限、恢復順暢後才調回、`?dynres=0` 不變，執行 `node --test docs/shared/dynres/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S30　臉部表情
+
+適用：玩家或 NPC 模型有眨眼、微笑等變形目標。來源：第 24 層英雄表情。先讀 `docs/shared/avatar/README.md` 的臉部表情段。`createExpression({timing,rng})` 不含 three.js，`hurt()` 顯示 0.4 秒痛苦並蓋過微笑，`smile(秒)` 顯示微笑，每幀 `paintExpression(findFaces(model),face.weights(time))` 寫入；痛苦或微笑時眨眼讓位。預設名稱 `Blink`、`Hurt`、`Smile`，對應共用英雄模型，缺少的表情略過，名稱不同時傳第三個參數。驗受擊時表情出現後消失、升級時微笑、平時每數秒眨眼，執行 `node --test docs/shared/avatar/tests/expression.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 

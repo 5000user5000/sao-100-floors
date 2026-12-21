@@ -21,7 +21,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 import { Floor015AudioEngine } from './audio-engine.js';
 import { loadSharedGlb, getSharedGltfLoader } from './shared-rig-loader.js';
-import { loadKiritoAvatar } from '../../shared/avatar/kirito-rig.js';
+import { loadFloor15Kirito } from './hero-kirito-loader.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { createFloor15Stats } from './floor-systems.js';
 import { loadFloor15Model } from './world-assets.js';
@@ -839,10 +839,14 @@ export class Floor015BossGame {
     this.inputBuffer = { type: null, expire: 0 };
 
     // Performance, Quality & Zero-GC Scratch Pool
-    const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
-    const lowCores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4;
-    this.qualityMode = (isCoarse || lowCores) ? 'balanced' : 'cinema';
+    // Default to 'balanced' for universal WebGL2 reliability (no MSAA DepthTexture FBO blank screen).
+    this.qualityMode = 'balanced';
     this._qualityPinned = false;
+    this._disposed = false;
+    this._rafId = 0;
+    this._contextLost = false;
+    this._onContextLost = null;
+    this._onContextRestored = null;
     this.currentFps = 60;
     this._fpsFrames = 0;
     this._fpsAccum = 0;
@@ -892,11 +896,19 @@ export class Floor015BossGame {
   }
 
   _initRenderer() {
-    this.renderer = new THREE.WebGLRenderer({
-      canvas: this.canvas,
-      antialias: true,
-      powerPreference: 'high-performance'
-    });
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas,
+        antialias: true,
+        powerPreference: 'high-performance'
+      });
+    } catch {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas,
+        antialias: false,
+        powerPreference: 'default'
+      });
+    }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
@@ -904,6 +916,16 @@ export class Floor015BossGame {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this._onContextLost = (e) => {
+      e.preventDefault();
+      this._contextLost = true;
+    };
+    this._onContextRestored = () => {
+      this._contextLost = false;
+      this.setQuality('balanced', true);
+    };
+    this.canvas.addEventListener('webglcontextlost', this._onContextLost, false);
+    this.canvas.addEventListener('webglcontextrestored', this._onContextRestored, false);
   }
 
   setQuality(mode = 'cinema', silent = false) {
@@ -1724,7 +1746,7 @@ export class Floor015BossGame {
 
   async _loadSharedCharacterGlbs() {
     const [avatar, allyGlb, swordGlb, rapierGlb, falchionGlb] = await Promise.all([
-      loadKiritoAvatar({ form: 'combat', targetHeight: 1.74, weaponPreset: 'elucidator' }).catch(() => null),
+      loadFloor15Kirito({ form: 'combat', targetHeight: 1.74, weaponPreset: 'elucidator' }).catch(() => null),
       loadSharedGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' }),
       loadSharedGlb('weapon_straight_sword.glb', { targetHeight: 1.20, role: 'weapon_sword' }),
       loadSharedGlb('weapon_rapier.glb', { targetHeight: 1.25, role: 'weapon_rapier' }),
@@ -2718,7 +2740,7 @@ export class Floor015BossGame {
         this._lastAvatarAction = p.action;
         if (p.action === 'attack') this.playerAvatar.playAction(['Slash1', 'Slash2', 'Slash3'][p.comboStep % 3], { fadeIn: 0.06, duration: 0.34 });
         else if (p.action === 'skill') this.playerAvatar.playAction(this.weaponKey === 'hammer' ? 'AxeHeavyCleave' : (this.weaponKey === 'rapier' ? 'RapierFlurry' : 'SkillHorizontal'), { fadeIn: 0.06, duration: 0.52 });
-        else if (p.action === 'parry') this.playerAvatar.playAction('Parry', { fadeIn: 0.05, duration: 0.36 });
+        else if (p.action === 'parry') this.playerAvatar.playAction('Parry', { fadeIn: 0.05, duration: 0.36, loop: false });
         else if (p.action === 'dodge') this.playerAvatar.playAction('DodgeRoll', { fadeIn: 0.06, duration: 0.4 });
       }
       this.playerAvatar.update(dt, {
@@ -3375,8 +3397,9 @@ export class Floor015BossGame {
   }
 
   _loop() {
-    requestAnimationFrame(() => this._loop());
-    if (document.hidden) {
+    if (this._disposed) return;
+    this._rafId = requestAnimationFrame(() => this._loop());
+    if (document.hidden || this._contextLost) {
       this.clock.getDelta();
       return;
     }
@@ -3454,11 +3477,17 @@ export class Floor015BossGame {
   }
 
   dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    if (this._rafId) cancelAnimationFrame(this._rafId);
+    if (this._onContextLost) this.canvas?.removeEventListener?.('webglcontextlost', this._onContextLost);
+    if (this._onContextRestored) this.canvas?.removeEventListener?.('webglcontextrestored', this._onContextRestored);
     this.audio?.dispose?.();
     this.bossMixer?.stopAllAction?.();
     this.playerAvatar?.dispose?.();
     this.cinemaPipeline?.dispose?.();
     this.followCam?.clearBlockers?.();
     this.renderer?.dispose?.();
+    try { this.renderer?.forceContextLoss?.(); } catch {}
   }
 }
