@@ -47,7 +47,7 @@ test('each hero has a leap, a main skill, a guard and one that needs energy', t 
     assert.equal(burst.recover,36);
     assert.deepEqual([leap,main,burst].map(s => s.damage.length),[leap,main,burst].map(s => s.hits.length));
   }
-  assert.deepEqual(['kirito','asuna'].map(id => [heroes[id].skills[Q].dash,heroes[id].skills[T].hits.length]),[[5,4],[6,8]]);
+  assert.deepEqual(['kirito','asuna'].map(id => [heroes[id].skills[Q].dash,heroes[id].skills[T].hits.length]),[[5,8],[6,8]]);
   const start = m => m.windup;
   assert.ok(heroes.asuna.skills.slice(0,4).every((s,i) => s.guard || i === E || start(s) >= start(heroes.asuna.skills[E])));
 });

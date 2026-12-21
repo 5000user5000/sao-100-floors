@@ -8,6 +8,7 @@ import { createStrikeFx, looks } from './strike-fx.js';
 import { createStrikeSound } from './strike-sound.js';
 import { createStrikeDebug } from './strike-debug.js';
 import { createCombo } from './combo.js';
+import { createCinema } from './burst-cinema.js';
 import { createDummies } from './dummies.js';
 import { createGait, gaits } from './gait.js';
 import { createMover, dodge, dodgeStep, near, wish } from './mover.js';
@@ -34,11 +35,12 @@ const each = (value, i) => Array.isArray(value) ? value[i] : value;
 export async function createFight({player, hero, scene, pieces, field, ground, line, skillsOf, debug, foes, vitals, struck = () => {}, status = null, kit = null, edge = {attack:() => 1, guard:() => 1}, wear = () => {}, thump = () => {}, fallen, learn = {cast() {}, parried() {}}}) {
   const arms = await loadWeapons(heroes), dummiesHere = createDummies(pieces,field), targets = [...dummiesHere,...foes.targets];
   const calm = matchMedia('(prefers-reduced-motion:reduce)'), fx = createStrikeFx(scene,{calm:calm.matches});
-  const sound = createStrikeSound(line), combo = createCombo(), tracing = debug ? createStrikeDebug(scene,targets) : null;
+  const sound = createStrikeSound(line), cinema = createCinema({calm:calm.matches}), combo = createCombo(), tracing = debug ? createStrikeDebug(scene,targets) : null;
   const posers = new Map(), strikes = new Map(), rules = new Map(), kick = new T.Vector3(), mover = createMover(), screen = new T.Vector3();
   let spec, poser, gear, gait, drawing, clock = 0, drawn = 0, shares = {torso:0,arms:0,body:0};
   let strike, stop = 0, hits = 0, swings = 0, carried = null, seen = 0, numbers = [];
   let combat = false, mode = 'walk', held = false, asked = -buffer, dash = null, rested = 0, told = -reading, message = '';
+  let pending = null; // a burst whose cut-in is over, cast at the next chance
   let down = 0, spared = 0; // steps on the knee, and steps in which nothing hurts
   let aim = targets[0] ?? nobody, skills, flinch = 0, shove = null, title = null, focus = 0, blow = null, tags = 0, since = Infinity, show = null, owed = 0, twin = 0, trails = [false,false], tumbling = false;
 
@@ -68,6 +70,8 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
     // Changing hero ends the attack. The sword stays out when it was out.
     stop = 0;
     carried = null;
+    cinema.clear();
+    pending = null;
     carry();
     if (down) strike.follow([{at:26,...kneel}],spec.ready,true);
   }
@@ -174,7 +178,9 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
     const target = targets.find(t => t.id === id), {foot} = target, damage = move.damage[i], heavy = each(move.heavy,i), share = target.share?.(point) ?? (target.drill?.weak ? dummies.drill.weak : 1);
     hits++;
     since = 0;
-    stop = each(move.stop,i);
+    const lastBlow = i === move.hits.length-1, bursting = move.slot === 'burst' && !show;
+    stop = bursting ? cinema.stop(each(move.stop,i)) : each(move.stop,i);
+    if (bursting) { cinema.hit(lastBlow); if (lastBlow) sound.boom(lit()); }
     // Proficiency and trials count the hits of a skill by kind of target: foes (not Yue's duel) and the wooden dummies.
     if (strike.play && !show) {
       const got = strike.play.hit ??= {foes:new Set(),dummies:new Set()};
@@ -198,7 +204,7 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
     target.hit?.(point, share/3);
     target.hurt?.(value);
     numbers.push({id:++tags,point:mark.clone().setY(mark.y+.35),value,heavy:Boolean(heavy) || share > 1,age:0});
-    if (!calm.matches) kick.copy(along).setY(along.y*.5).multiplyScalar(heavy ? .07 : .022);
+    if (!calm.matches) kick.copy(along).setY(along.y*.5).multiplyScalar((heavy ? .07 : .022)*(bursting ? lastBlow ? 3 : 1.8 : 1));
   }
   // The gait goes on with the feet as they stand.
   function endAttack(dropped) {
@@ -500,6 +506,7 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
           if (phase === 'fire') return true;
         }
         if (phase === 'start' && !combat) return true;
+        if (cinema.cutting) return true; // the burst comes first; the loop waits
         const taken = strike.press(phase);
         if (phase === 'cancel' && strike.play && !strike.play.confirmed) endAttack(true);
         return taken;
@@ -531,9 +538,18 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
       if (title && ++title.age >= shownFor) title = null;
       let lowered = false;
       for (const r of rules.values()) if (r.step() && r === skills) lowered = true;
-      const burst = strike.play?.raw.fixed && strike.play.t < strike.play.move.windup+strike.play.move.active;
+      const burst = cinema.cutting || strike.play?.raw.fixed && strike.play.t < strike.play.move.windup+strike.play.move.active;
       if (!calm.matches) focus = clamp(focus+(burst ? .08 : -.05),0,1);
       if (stop > 0) { stop--; return; }
+      // The cut-in of a burst: the fight waits, foes too, until the name has been called.
+      if (cinema.cutting) {
+        const done = cinema.step();
+        if (!done) return;
+        pending = done;
+      } else {
+        cinema.step();
+        if (!pending && strike.play?.raw.slot !== 'burst') cinema.end();
+      }
       combo.step();
       for (const target of dummiesHere) target.step(dt);
       if (!strike.play?.confirmed) look();
@@ -547,8 +563,17 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
       if (lowered) strike.follow([{at:14,...spec.ready}],own(idle()));
       if (combat && !dash && !flinch && !down && clock-asked < buffer && clock >= rested && loose) startDodge(stick);
       if (able && !dash && over) {
-        const raw = skills.take();
-        if (raw) { skills.lower(); cast(raw,stick); }
+        const queued = pending, raw = queued ?? skills.take();
+        pending = null;
+        if (raw) {
+          skills.lower();
+          if (!queued && raw.slot === 'burst' && !show) {
+            if (strike.play) endAttack(true);
+            strike.forget();
+            cinema.start(raw,looks[raw.light ?? spec.id]?.color ?? looks[spec.id].color);
+            sound.shout(spec.id);
+          } else cast(raw,stick);
+        }
       }
       if (able && !dash && loose && !strike.play?.raw.name && skills.raise()) {
         if (strike.play) endAttack(true);
@@ -599,7 +624,8 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
         hips:[...[0,1].map(i => lerp(stance.hips[i],sword.hips[i],whole)),calmer(stance.hips[2])],
         yaw:calmer(stance.yaw),tilt:calmer(stance.tilt),bank:calmer(stance.bank)},shares.arms,stop ? 0 : dt,!play);
       for (const target of dummiesHere) target.draw();
-      foes.draw(stop ? 0 : dt,stop ? 1 : rest,camera,aim);
+      const frozen = stop || cinema.cutting;
+      foes.draw(frozen ? 0 : dt,frozen ? 1 : rest,camera,aim);
       const light = (play?.raw ?? strike.rest?.raw)?.light;
       gear.glow(shine(),light && looks[light].color);
       gear.reveal(twin,shine(),light && looks[light].color);
@@ -620,6 +646,8 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
     // Forget the way so far, after a jump to another place. He who fell gets up there.
     halt() {
       mover.stop();
+      cinema.clear();
+      pending = null;
       if (down) rise();
     },
     // Why the stones do not answer now, see travel.js.
@@ -627,6 +655,8 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
     kick,
     // How far the camera is in and the light down, 0 to 1.
     get focus() { return focus; },
+    // The cut-in and the full-screen light of a burst, see burst-cinema.js; null when there is none.
+    get cinema() { return cinema.view(); },
     get notice() { return clock-told < reading ? message : ''; },
     // Numbers float at a share of the picture's width and height.
     view:camera => combat || combo.count || numbers.length ? {ready:combat,skills:skills.view(),title:title && named(camera),count:combo.count,left:combo.left,numbers:numbers.map(({id,point,value,heavy,age}) => {

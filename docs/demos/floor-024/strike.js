@@ -45,6 +45,8 @@ export function createStrike({moves}) {
     },
     // Back to nothing, for another hero.
     reset() { press = play = rest = null; next = 0; },
+    // Drops a click that waits, e.g. when a burst's cut-in takes over.
+    forget() { press = null; },
     // Begins and confirms what has been clicked. shown() is the pose on the screen, feet and stance come from the gait.
     // Returns true in the step an attack is confirmed.
     begin(able, shown, feet, stance) {
