@@ -1,3 +1,4 @@
+import { mergeFlat } from './flat-merge.js';
 // Dressing for 澄's stall at the harbour, from shapes already in the scene: fish trays along the counter, a warm pool of light
 // on the counter under the awning, soft shadows at the stall's feet and a drawn fishing net on the outer right post.
 // The talking space in front of the stall and the travel stone to its right stay free.
@@ -16,7 +17,7 @@ export function dressStall(T, scene) {
   // Each tray is a shallow wooden box on a low block, raised on a block above the counter's lip and tipped 30 degrees towards the front so the catch faces the quay,
   // with a pale bed of ice that sets the fish off from the counter.
   const tray = new T.BoxGeometry(.56,.05,.38), rim = new T.BoxGeometry(.56,.07,.03), side = new T.BoxGeometry(.03,.07,.38);
-  const bed = new T.MeshStandardMaterial({color:0xdfeaf0,roughness:.4,emissive:0x1c2226});
+  const bed = new T.MeshStandardMaterial({color:0xdfeaf0,roughness:.3,metalness:.2,emissive:0x2a2a28}); // same surface as the fish, so they fold into one draw
   const body = new T.SphereGeometry(1,8,5), stand = new T.BoxGeometry(.5,.2,.14);
   trays.forEach(([x,colour]) => {
     const holder = new T.Group();
@@ -44,13 +45,7 @@ export function dressStall(T, scene) {
     group.add(block);
   });
   // The counter catches the morning light under the awning (an additive strip; no light of its own).
-  const pool = new T.Mesh(new T.PlaneGeometry(counter.width,.5).rotateX(-Math.PI/2),new T.ShaderMaterial({transparent:true,depthWrite:false,
-    blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,
-    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'varying vec2 vUv;void main(){vec2 d=abs(vUv-.5)*2.;float a=(1.-smoothstep(.55,1.,d.x))*(1.-smoothstep(.3,1.,d.y));gl_FragColor=vec4(vec3(.5,.36,.17)*a,1.);}'}));
-  pool.position.set(counter.x,counter.y+.004,counter.z);
-  pool.name = 'stall-light';
-  group.add(pool);
+  // (The counter's warm strip is drawn with the morning pool below, in one draw.)
   // Dark feet: the legs and the plank seams under the stall sink into shadow.
   const feet = new T.InstancedMesh(new T.PlaneGeometry(.9,.9).rotateX(-Math.PI/2),new T.ShaderMaterial({transparent:true,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4,
@@ -86,24 +81,38 @@ export function dressStall(T, scene) {
   net.name = 'stall-net';
   group.add(net);
   // Floats along the bottom of the net.
-  const floats = new T.InstancedMesh(new T.SphereGeometry(.045,6,4),new T.MeshStandardMaterial({color:0xd98a3a,roughness:.6}),3);
-  [-.18,0,.18].forEach((dz,i) => { at.position.set(netPost[0]+.2,1.68,netPost[1]+.02+dz); at.rotation.set(0,0,0); at.scale.set(1,1,1); at.updateMatrix(); floats.setMatrixAt(i,at.matrix); });
-  group.add(floats);
-  // Morning light of the harbour, local only: a warm soft pool on the boards in front of the stall and a faint shaft
-  // slanting in from the east. Additive quads; the global light and the water stay as they are.
-  const warm = (inner, strength) => new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+  const float = new T.SphereGeometry(.045,6,4), cork = new T.MeshStandardMaterial({color:0xd98a3a,roughness:.85});
+  for (const dz of [-.18,0,.18]) { const f = new T.Mesh(float,cork); f.position.set(netPost[0]+.2,1.68,netPost[1]+.02+dz); group.add(f); }
+  // Morning light of the harbour, local only: a warm soft pool on the boards in front of the stall. Additive; the global
+  // light and the water stay as they are.
+  // The pool on the boards and the strip on the counter share one additive mesh; `color` carries each one's strength.
+  const flat = [[new T.PlaneGeometry(9,6),[-427.5,.813,-.8],.55],[new T.PlaneGeometry(counter.width,.5),[counter.x,counter.y+.004,counter.z],.9]].map(([g,[x,y,z],k]) => {
+    g.rotateX(-Math.PI/2).translate(x,y,z);
+    g.setAttribute('color',new T.Float32BufferAttribute(new Array(g.attributes.position.count*3).fill(k),3));
+    return g;
+  });
+  const both = new T.BufferGeometry(), joined = name => new T.Float32BufferAttribute([...flat[0].attributes[name].array,...flat[1].attributes[name].array],flat[0].attributes[name].itemSize);
+  for (const name of ['position','uv','color']) both.setAttribute(name,joined(name));
+  const first = flat[0].attributes.position.count;
+  both.setIndex([...flat[0].index.array,...[...flat[1].index.array].map(i => i+first)]);
+  const glow = new T.Mesh(both,new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexColors:true,
     polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,
-    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec2 vUv;void main(){${inner}gl_FragColor=vec4(vec3(.42,.27,.11)*a*${strength},1.);}`});
-  const glow = new T.Mesh(new T.PlaneGeometry(9,6).rotateX(-Math.PI/2),warm('float a=1.-smoothstep(.15,1.,length((vUv-.5)*2.));',.55));
-  glow.position.set(-427.5,.813,-.8);
+    vertexShader:'varying vec2 vUv;varying float vK;void main(){vUv=uv;vK=color.r;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying vec2 vUv;varying float vK;void main(){float a=1.-smoothstep(.15,1.,length((vUv-.5)*2.));gl_FragColor=vec4(vec3(.42,.27,.11)*a*vK,1.);}'}));
   glow.name = 'morning-pool';
+  glow.frustumCulled = false;
   group.add(glow);
-  const shaft = new T.Mesh(new T.PlaneGeometry(2.2,5.5),warm('float a=(1.-smoothstep(.2,1.,abs(vUv.x-.5)*2.))*smoothstep(0.,.5,vUv.y)*(1.-smoothstep(.75,1.,vUv.y));',.22));
-  shaft.position.set(-426.2,3.2,-1.4);
-  shaft.rotation.set(0,-.9,.5);
-  shaft.name = 'morning-shaft';
-  group.add(shaft);
+  // (A light shaft was tried here; it cost a draw and barely read, so the pool carries the morning alone.)
+  // One draw per kind of surface: the trays, blocks and fish are baked out of their holders and folded together.
+  for (const holder of group.children.filter(o => o.isGroup)) {
+    holder.updateMatrix();
+    for (const child of [...holder.children]) { child.applyMatrix4(holder.matrix); group.add(child); }
+    group.remove(holder);
+  }
+  group.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.material.type === 'MeshStandardMaterial' && !o.material.map) { o.geometry = o.geometry.clone(); o.geometry.deleteAttribute('uv'); } });
+  mergeFlat(T,group);
+  // Small pieces under the awning cast no shadow of their own (it would cost a second draw each).
+  group.traverse(o => { if (o.isMesh) { o.userData.flat = true; o.castShadow = false; } });
   scene.add(group);
   return group;
 }
