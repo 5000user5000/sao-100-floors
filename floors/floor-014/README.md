@@ -9,7 +9,7 @@ diameter_km: 8.7
 recommended_level: "25-29"
 biome: "晶脈峽谷 / 礦城"
 ai_assisted: true
-ai_role: "AI 協助整理層主構想並套用樓層模板；設定與創意由層主提供，待人工審校"
+ai_role: "AI 協助整理層主構想並套用樓層模板；設定與創意由層主提供，已由層主人工審校"
 ---
 
 # 第 14 層：十四石・寶石獅城（Floor 14）
