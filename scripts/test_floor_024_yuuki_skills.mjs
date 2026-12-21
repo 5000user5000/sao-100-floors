@@ -203,7 +203,7 @@ test('her light: a plan for every skill, one stroke per cut, one bead per thrust
   assert.equal(fx.plan(find('mothers_rosario')).filter(c => c.cue === 'impact' && !c.last).length,10);
   assert.ok(fx.plan(find('sky_flip')).some(c => c.cue === 'wheel'));
   assert.ok(fx.plan(find('swallow_turn')).some(c => c.cue === 'dash'));
-  for (const id of ['sky_flip','mothers_rosario']) {
+  for (const id of ['sky_flip']) {
     const tint = fx.signatures[id].tint, peak = Math.max(...Array.from({length:30},(_,i) => fx.tintAt(tint,i/150)));
     assert.ok(peak > 0 && peak <= .35,id);
     assert.equal(fx.tintFor(id,{cue:'impact',last:true},true),null,'none with reduced motion');

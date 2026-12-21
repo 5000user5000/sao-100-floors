@@ -2,7 +2,7 @@ import * as T from 'three';
 import { budgetOf, cuesAt, has, palette, signatures, tintAt, tintFor } from './yuuki-fx-data.js';
 
 // Yuuki's signature light (timing in yuuki-fx-data.js), made like skill-fx.js so the two can be merged: one instanced mesh of
-// quads drawn by shape in one shader, and a full-screen tint. Two draws at most, both hidden while nothing shows. Every slot
+// quads drawn by shape in one shader, and a full-screen tint in the DOM. One draw at most, both hidden while nothing shows. Every slot
 // is made once; nothing is allocated while a skill plays.
 const K = {glow:0,fork:1,fan:2,sparkle:3,seg:4,shard:5,wheel:6,wings:7,bead:8,bloom:9,swipe:10,aside:11,rays:12};
 const FACE = 0, ALONG = 1, FLAT = 2, UPRIGHT = 3;
@@ -42,8 +42,8 @@ export function createYuukiFx(scene, {calm = false, quality = () => 'laptop'} = 
         deep=smoothstep(w*.3,w,d);
       }else if(kind<2.5){
         // A flat half circle swept in front: thin, faint, its rim brighter.
-        float half=step(0.,q.x), rim=line(abs(r-.92),.07), body=(1.-smoothstep(.85,.95,r))*.22*smoothstep(.2,.9,r);
-        light=(rim*1.2+body)*half*smoothstep(-.2,1.,ang/3.1416*2.-mix(1.,-1.,smoothstep(0.,.2,t)))*fade*.6;
+        float front=step(0.,q.x), rim=line(abs(r-.92),.07), body=(1.-smoothstep(.85,.95,r))*.22*smoothstep(.2,.9,r);
+        light=(rim*1.2+body)*front*smoothstep(-.2,1.,ang/3.1416*2.-mix(1.,-1.,smoothstep(0.,.2,t)))*fade*.4;
       }else if(kind<3.5){
         // A small feather: a pointed oval with its quill.
         vec2 a=vec2(q.x,q.y*2.6);
@@ -77,7 +77,7 @@ export function createYuukiFx(scene, {calm = false, quality = () => 'laptop'} = 
         // The last thrust: five petals open around a hot middle.
         float petal=abs(cos(ang*2.5));
         float reach=smoothstep(0.,.2,t)*(.45+.55*petal);
-        light=(1.5*(1.-smoothstep(reach-.12,reach,r))*smoothstep(.1,.3,r)*petal+2.*(1.-smoothstep(0.,.22,r)))*fade;
+        light=(.9*(1.-smoothstep(reach-.12,reach,r))*smoothstep(.1,.3,r)*petal+1.1*(1.-smoothstep(0.,.16,r)))*fade;
         deep=smoothstep(.2,.8,r);
       }else if(kind<10.5){
         // The backhand of the counter: a half moon running round.
@@ -105,14 +105,24 @@ export function createYuukiFx(scene, {calm = false, quality = () => 'laptop'} = 
   quads.renderOrder = 5;
   quads.setColorAt(0,slots[0].color);
   scene.add(quads);
-  const veil = {color:{value:new T.Color()},alpha:{value:0}};
-  const screen = new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:veil,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,
-    vertexShader:'void main(){ gl_Position=vec4(position.xy,0.,1.); }',
-    fragmentShader:'uniform vec3 color; uniform float alpha; void main(){ gl_FragColor=vec4(color,alpha); }'}));
-  screen.frustumCulled = false;
-  screen.renderOrder = 999;
-  screen.visible = false;
-  scene.add(screen);
+  // The tint: plain DOM over the canvas (as skill-fx.js does), since a quad in the scene is blended before tone mapping and
+  // bloom and comes out far brighter than its alpha. Over the finished picture the alpha is what one sees.
+  const veil = {color:{value:new T.Color()},alpha:{value:0}}, doc = globalThis.document, screen = {visible:false,root:null};
+  if (doc?.body) {
+    const root = screen.root = doc.createElement('div');
+    root.id = 'yuuki-tint';
+    root.setAttribute('aria-hidden','true');
+    root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:0;display:none';
+    doc.body.prepend(root);
+  }
+  const showVeil = on => {
+    screen.visible = on;
+    if (!screen.root) return;
+    screen.root.style.display = on ? 'block' : 'none';
+    if (!on) return;
+    screen.root.style.background = '#'+veil.color.value.getHexString(T.SRGBColorSpace);
+    screen.root.style.opacity = String(veil.alpha.value);
+  };
 
   let time = 0, ring = 0, tint = null, tintAge = 0, glow = null, wheel = null, count = 0;
   const points = Array.from({length:12}, () => vec()), strokes = [];
@@ -185,7 +195,7 @@ export function createYuukiFx(scene, {calm = false, quality = () => 'laptop'} = 
             spawn(K.sparkle,FACE,tip,.4,.25,.3,pal.second);
             if (c.last) {
               // Smaller and fainter than the sheet, as the review asked.
-              const s = spawn(K.fan,FLAT,a.copy(at).setY(at.y+.04).addScaledVector(fwd,.3),2.2,2.2,.35+sig.linger,pal.light);
+              const s = spawn(K.fan,FLAT,a.copy(at).setY(at.y+.04).addScaledVector(fwd,.3),1.6,1.6,.3+sig.linger,pal.light);
               s.axis.copy(fwd);
               scatter(K.sparkle,a.copy(at).addScaledVector(fwd,1).setY(at.y+.3),Math.ceil(many/2),2,.3,pal.second);
             }
@@ -219,7 +229,7 @@ export function createYuukiFx(scene, {calm = false, quality = () => 'laptop'} = 
               break;
             }
             for (const k of strokes) if (alive(k)) { k.a = 1.2; k.age = 0; k.life = .35; }
-            spawn(K.bloom,FACE,tip,2.2,2.2,.6,pal.light);
+            spawn(K.bloom,FACE,tip,1.3,1.3,.45,pal.second);
             scatter(K.sparkle,tip,many,2.4,.4,pal.second);
             break;
           }
@@ -283,7 +293,7 @@ export function createYuukiFx(scene, {calm = false, quality = () => 'laptop'} = 
         veil.alpha.value = tintAt(tint,tintAge);
         if (tintAge >= tint.seconds) tint = null;
       }
-      screen.visible = Boolean(tint) && veil.alpha.value > 0;
+      showVeil(Boolean(tint) && veil.alpha.value > 0);
     },
     get shown() { return {quads:quads.count,tint:screen.visible ? veil.alpha.value : 0}; },
     clear() {
@@ -293,7 +303,8 @@ export function createYuukiFx(scene, {calm = false, quality = () => 'laptop'} = 
       count = 0;
       tint = null;
       quads.count = 0;
-      quads.visible = screen.visible = false;
+      quads.visible = false;
+      showVeil(false);
     },
     warm(camera, point) {
       for (const kind of Object.values(K)) spawn(kind,FACE,point,.01,.01,30,pal.light);

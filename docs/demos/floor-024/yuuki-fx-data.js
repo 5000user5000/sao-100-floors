@@ -11,7 +11,8 @@ export const signatures = {
   swallow_turn:{dash:'fork',impact:'fan',linger:.4},
   violet_quartet:{release:'zigzag',impact:'zigzag',linger:.5},
   sky_flip:{windup:'wheel',impact:'wings',linger:.5,tint:{color:'#7a4cff',alpha:.3,seconds:.18}},
-  mothers_rosario:{impact:'rosary',linger:.8,tint:{color:'#b48cff',alpha:.3,seconds:.2}},
+  // No tint of its own: the burst's cut-in already flashes at its last blow.
+  mothers_rosario:{impact:'rosary',linger:.8},
   // The counter after a parry: a flash where the blow was turned aside, then a half-moon of the backhand.
   whirl_counter:{glow:false,release:'turnaside',impact:'swipe',linger:.3}
 };
