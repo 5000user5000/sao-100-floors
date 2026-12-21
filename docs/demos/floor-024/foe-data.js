@@ -39,7 +39,8 @@ export const foes = {
         strike:[44,50],carry:1.7,thick:.2,side:-.1,pause:[40,80]}
     ]
   },
-  // The year-end crab (winter.js). It goes for nobody (its place in main.js hunts nowhere): winter-crab.js leads it until a blow wakes it, then it has the one sweep of the sea crab.
+  // The year-end crab (winter.js). It goes for nobody until struck (its place in main.js is passive): winter-crab.js leads it until a blow wakes it,
+  // then it fights as the sea crab does, charge from a little way off and pinch up close, and stays after the player while he is in reach.
   frostcrab:{
     name:'霜帆澤蟹',level:39,health:2600,height:.95,file:'winter_crab.glb',far:'winter_crab_low.glb',
     body:[[-.4,.45,.05,.4,.45,.05,.5]],discs:[[0,.75]],
@@ -47,8 +48,10 @@ export const foes = {
     rest:['idle','feed'],notice:{clip:'threat',steps:60},stand:'idle',hit:['hit',36],death:['death',132],
     poise:{most:1300,steps:30,calm:240},
     attacks:[
-      {id:'charge',again:true,range:[1.1,4.5],warn:120,lock:100,end:234,damage:600,heavy:true,parry:true,clips:[[0,'threat'],[120,'charge']],
-        rush:[132,162,3.5],carry:1.7,strike:[154,162],thick:.22,side:-.1,weak:[162,234],pause:[60,100],bubbles:[18,120]}
+      {id:'charge',again:true,range:[1.8,4.5],warn:120,lock:100,end:234,damage:600,heavy:true,parry:true,clips:[[0,'threat'],[120,'charge']],
+        rush:[132,162,3.5],carry:1.7,strike:[154,162],thick:.22,side:-.1,weak:[162,234],pause:[60,100],bubbles:[18,120]},
+      {id:'pinch',range:[0,1.95],warn:42,lock:34,end:96,damage:450,parry:true,clips:[[0,'pinch']],
+        strike:[44,50],carry:1.7,thick:.2,side:-.1,pause:[40,80]}
     ]
   },
   perch:{
