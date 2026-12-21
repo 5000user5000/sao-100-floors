@@ -40,7 +40,7 @@ status: integration_guide
 |S18|任務或生活技能的解謎小遊戲（1A2B、燈陣、順序記憶、時機條、撬鎖）|可用|docs/shared/puzzles/README.md docs/shared/puzzles/puzzles.js#createPuzzle,loadPuzzle,createBullsCows,createLightsOut,createSequence,createTimingBar,createLockpick,LOCK_TIERS,qualityOf docs/shared/puzzles/puzzle-panel.js#mountPuzzlePanel|
 |S19|NPC 商店買賣、庫存補貨、報價與收購|可用|docs/shared/shop/README.md docs/shared/shop/shop.js#createShop,DEFAULT_SELL_RATIO|
 |S20|鍛造配方、裝備實例、強化、耐久與修理|可用|docs/shared/forge/README.md docs/shared/forge/forge.js#createForge,FORGE_VERSION|
-|S21|第三人稱鏡頭不穿牆、不穿進 Boss|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor|
+|S21|第三人稱鏡頭不穿牆、不穿進 Boss，擋住英雄的物件變透|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor docs/shared/camera/see-through.js#createSeeThrough,markThin,keptAt,easeStrength|
 |S22|Demo 驗收：固定機位截圖、每視角三角面與繪製次數上限、手機觸控視窗|可用|docs/shared/acceptance/README.md docs/shared/acceptance/example.json docs/shared/acceptance/probe.js scripts/demo_acceptance.py|
 |S23|模型面數過高、要做遠距或手機版模型|可用|scripts/reduce_glb/README.md scripts/reduce_glb/reduce_glb.py scripts/reduce_glb/batch.py scripts/reduce_glb/glbtools.py scripts/reduce_glb/compare_views.py scripts/reduce_glb/test_reduce_glb.py|
 |S24|採集與製作的小遊戲（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲、伐木）|可用|docs/shared/minigames/README.md docs/shared/minigames/index.js#createMinigame docs/shared/minigames/core.js#grantToInventory,craftWithOutcome docs/shared/minigames/fishing.js#createFishing docs/shared/minigames/herbs.js#createHerbGathering docs/shared/minigames/alchemy.js#createBrew docs/shared/minigames/mining.js#createMining docs/shared/minigames/smithing.js#createSmithing,smithingBonus docs/shared/minigames/cooking.js#createCooking docs/shared/minigames/bugs.js#createBugCatching docs/shared/minigames/woodcutting.js#createWoodcutting docs/shared/minigames/panel.js#mountMinigamePanel docs/shared/minigames/scenes.js#createScenes docs/shared/minigames/sfx.js#createMinigameSfx docs/shared/minigames/sample-data.js#FISH,ORES,SMITH_RECIPES,DISHES,HERBS,BREWS,BUGS,TREES docs/shared/minigames/tests/helpers.mjs#run|
@@ -238,9 +238,9 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S20　鍛造
 有工坊製作、裝備強化或修理時查 `shared/forge/README.md`。依 [#412](https://github.com/waterdolphinkiller/sao-100-floors/issues/412) 製作的第一版，可選用，不含畫面與樓層數值。`createForge({recipes,inventory,rng,now,enhance,repair})` 提供 `craft`、`enhance`、`damage`、`canEquip`、`repair`。材料不足或用到劇情保護物品時整筆拒絕；裝備有流水號與製作者；強化成功率與失敗處理由樓層設定，預設失敗不降級；耐久歸零不能裝備，修理費依倍率計算。同一 `opId` 重送不重複結算。背包介面與生活技能相同，耐久損耗公式以 S16 為準。存檔由樓層保存 `toJSON()`，#386 定案前不寫入共用存檔。驗證執行 `node --test docs/shared/forge/tests/*.test.mjs`。代號 S17–S19 可能已被其他進行中的分支使用，合併時視情況調整。
 
-### S21　第三人稱鏡頭碰撞
+### S21　第三人稱鏡頭碰撞與遮擋透視
 
-適用：樓層有第三人稱跟隨鏡頭，且有牆、窄門或大型 Boss。來源：[#486](https://github.com/waterdolphinkiller/sao-100-floors/issues/486)。先讀 `docs/shared/camera/README.md`。用 `createFollowCamera` 傳入軸對齊盒、膠囊體或樓層自己的 `cast(origin,dir,far)`，Boss 用 `addBody` 註冊膠囊體，離場 `removeBody`。每幀 `update(target,yaw,pitch,dt)` 後 `apply(camera,player)`。轉向輸入仍由樓層與 S08 處理。驗貼牆、貼身 Boss、穿過窄門三種情況。編號可能依其他進行中的共用項目調整。
+適用：樓層有第三人稱跟隨鏡頭，且有牆、窄門或大型 Boss。來源：[#486](https://github.com/waterdolphinkiller/sao-100-floors/issues/486)。先讀 `docs/shared/camera/README.md`。用 `createFollowCamera` 傳入軸對齊盒、膠囊體或樓層自己的 `cast(origin,dir,far)`，Boss 用 `addBody` 註冊膠囊體，離場 `removeBody`。每幀 `update(target,yaw,pitch,dt)` 後 `apply(camera,player)`。轉向輸入仍由樓層與 S08 處理。驗貼牆、貼身 Boss、穿過窄門三種情況。物件擋住英雄時，用 `createSeeThrough()` 的 `patch(material)` 逐材質選用，每幀 `update(player.position,dt,on)`，被擋處以網點挖空，不多一次繪製；驗柱子擋在鏡頭前時英雄可見、過場時淡出，執行 `node --test "docs/shared/camera/tests/*.test.mjs"`。編號可能依其他進行中的共用項目調整。
 
 ### S25　動態解析度
 
