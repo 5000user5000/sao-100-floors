@@ -391,7 +391,7 @@ function setNight(on) {
   }
   skyset.setNight(on);
   moon.visible = on;
-  water.userData.uni.uNight.value = on ? 1 : 0; water.userData.uni.uSky.value.set(on ? '#1d3b66' : '#bfe0f2');
+  water.userData.uni.uNight.value = on ? 1 : 0; water.userData.uni.uSky.value.set(on ? '#1d3b66' : '#bfe0f2').multiplyScalar(on ? 0.1 / 0.15 : 0.6); // 共用材質天色係數 mix(1, .15)，換算回原本 mix(.6, .1)
   lamps.night = on;
   playerRim.value = on ? 1.3 : 0;
 }
@@ -575,7 +575,7 @@ function frame() {
   }
   for (const sp of mist.group.children) { const d = sp.position.distanceTo(camera.position); sp.visible = d < Math.min(scene.fog.far * 0.9, 180) && (state.night ? d > 12 : d > 30); } // 目標卡 shroud P0：近處霧片避開樹人與玩家
   grass.update(camera.position, t);
-  water.userData.uni.uTime.value = t;
+  water.userData.water.update(dt);
   for (const p of pieces) { const on = Math.hypot(state.x - p.at[0], state.y - p.at[1]) < p.r; for (const m of p.list) m.visible = on; }
   for (const m of fallMats) m.map.offset.y = (t * 0.6) % 1;
   { // P0: dim the cyan floor rings while any red warning is up so it reads clearly
