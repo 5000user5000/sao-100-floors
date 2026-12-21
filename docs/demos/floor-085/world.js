@@ -39,6 +39,8 @@ import { loadCliffKit, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLak
 
 const params = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer: coarse)').matches;
+// ?debug 才顯示 fps、輸入延遲等除錯資訊
+if (new URLSearchParams(location.search).has('debug')) document.documentElement.dataset.debug = '';
 const lowSpec = touch || params.has('low');
 globalThis.__f085LowSpec = lowSpec;
 

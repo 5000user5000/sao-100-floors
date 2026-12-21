@@ -126,6 +126,8 @@ html[data-hud=shared] .sh-root .sh-place{left:calc(76px + var(--sl));top:calc(46
 html[data-hud=shared] .sh-root .sh-lv{top:calc(74px + var(--st))}
 html[data-hud=shared] .sh-root .sh-objective{top:calc(102px + var(--st))}
 html[data-hud=shared] .sh-root .sh-message{top:calc(146px + var(--st))}
+/* 除錯資訊（fps、輸入延遲）只在 ?debug 時顯示 */
+html:not([data-debug]) :is(#fps,.th-stats){display:none!important}
 </style>
 </head>
 <body>
