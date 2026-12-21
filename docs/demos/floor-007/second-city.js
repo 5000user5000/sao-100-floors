@@ -44,10 +44,10 @@ export function curveRoad(control, { radius = 12, bow = 2.4, step = 3.2 } = {}) 
     if (i === 0 || i === control.length - 1) return null;
     const a = control[i - 1], c = control[i + 1];
     const d1 = [b[0] - a[0], b[1] - a[1]], d2 = [c[0] - b[0], c[1] - b[1]];
-    const l1 = Math.hypot(...d1), l2 = Math.hypot(...d2);
+    const l1 = Math.hypot(...d1), l2 = Math.hypot(...d2); if (!l1 || !l2) return { r: 0, trim: 0, from: [...b], to: [...b], center: [b[0], b[1]] }; // 重複控制點防呆：零長邊不除零
     const u1 = [d1[0] / l1, d1[1] / l1], u2 = [d2[0] / l2, d2[1] / l2];
     const cos = Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1]));
-    const delta = Math.acos(cos); // 轉向角
+    const delta = Math.acos(cos); if (delta < 1e-6) return { r: 0, trim: 0, from: [...b], to: [...b], center: [b[0], b[1]] }; // delta≈0 共線防呆：tan(delta/2)≈0 使 r=trim/tan 變 0/0 NaN，退化為直通點
     const trim = Math.min(radius * Math.tan(delta / 2), .46 * Math.min(l1, l2));
     const r = trim / Math.tan(delta / 2);
     const bis = [-u1[0] + u2[0], -u1[1] + u2[1]], bl = Math.hypot(...bis) || 1;
@@ -391,7 +391,7 @@ function baseHeight(x, z) {
   return lerp(-2.4, mountain, edge);
 }
 
-export function secondCityHeightAt(x, z) {
+const _secondCityHeightCache = new Map(); export function secondCityHeightAt(x, z) { const _hk = x + ',' + z; const _cached = _secondCityHeightCache.get(_hk); if (_cached !== undefined) return _cached; if (_secondCityHeightCache.size > 8192) _secondCityHeightCache.clear(); // 快取包裝：每幀同座標多次呼叫只算一次（精確座標鍵、值不變、上限清空防無界成長）
   let h = baseHeight(x, z);
   // 盤山路走廊：路基隆起連主城，路面壓平（邊坡陡收，不埋鄰屋）
   const road = city2RoadInfo(x, z);
@@ -406,7 +406,7 @@ export function secondCityHeightAt(x, z) {
   const pd = Math.hypot(x - CITY2_PORTAL.x, z - CITY2_PORTAL.z);
   if (pd < 9) h = lerp(h, CITY2_PORTAL_Y, 1 - smoothstep(4.5, 9, pd)); // 傳送門石台廣場（高台，擋土牆圍邊）
   const stair = city2StairInfo(x, z);
-  if (stair) h = stair.y; // 可走高度按階梯函式：不懸空不穿階
+  if (stair) h = stair.y; _secondCityHeightCache.set(_hk, h); // 可走高度按階梯函式：不懸空不穿階；結果寫入快取
   return h;
 }
 
@@ -949,19 +949,19 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
 
   steps.push(() => {
     // ── 之字路彎道標示＋護石：彎頂外側燈籠/路牌（不做平台），護石作擋土/護欄不擋路 ──
-    const lampPosts = [], lampHeads = [], guardStones = [], signs = [];
+    const lampPosts = [], lampHeads = [], guardStones = [], signs = [], signPosts = [];
     CITY2_ROAD_BENDS.forEach(({ x, z, y }, i) => {
       const a = i * 2.4;
       const lx = x + Math.cos(a) * 4.4, lz = z + Math.sin(a) * 4.4;
-      if (city2RoadInfo(lx, lz).d < 3.1) return; // 標示不落路面
+      if (city2RoadInfo(lx, lz).d >= 3.1) { // 燈側路廊淨空；路牌在對側另驗（下），兩側互不連帶
       lampPosts.push({ p: [lx, secondCityHeightAt(lx, lz) + 1.25, lz] });
-      lampHeads.push({ p: [lx, secondCityHeightAt(lx, lz) + 2.65, lz] });
-      if (i % 3 === 1) signs.push({ p: [x - Math.cos(a) * 4.2, y + 1.7, z - Math.sin(a) * 4.2], ry: a, s: [1.7, .5, .09], c: 0xf2e8d2 });
+      lampHeads.push({ p: [lx, secondCityHeightAt(lx, lz) + 2.65, lz] }); }
+      if (i % 3 === 1) { const sx = x - Math.cos(a) * 4.2, sz = z - Math.sin(a) * 4.2; if (city2RoadInfo(sx, sz).d >= 3.1) { const gy = secondCityHeightAt(sx, sz); signs.push({ p: [sx, gy + 1.7, sz], ry: a, s: [1.7, .5, .09], c: 0xf2e8d2 }); signPosts.push({ p: [sx, gy + .85, sz] }); } } // 對側路廊淨空（原只驗燈側）＋落點地面高（原用彎道 y）＋立柱（原懸空）
     });
     im(new THREE.CylinderGeometry(.08, .1, 2.5, 6), paper(THREE, 0x4a3b2c), lampPosts);
     im(new THREE.SphereGeometry(.32, 9, 7),
       new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc46b, emissiveIntensity: 1.4 }), lampHeads, { shadow: false });
-    im(new THREE.BoxGeometry(1, 1, 1), paper(THREE, 0xffffff), signs);
+    im(new THREE.CylinderGeometry(.06, .08, 1.7, 6), paper(THREE, 0x4a3b2c), signPosts); im(new THREE.BoxGeometry(1, 1, 1), paper(THREE, 0xffffff), signs);
     for (let i = 0; i < CITY2_ROAD.length - 1; i++) {
       const [ax, az, ay] = CITY2_ROAD[i], [bx, bz, by] = CITY2_ROAD[i + 1];
       const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
