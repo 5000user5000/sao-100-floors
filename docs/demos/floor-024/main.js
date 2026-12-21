@@ -219,7 +219,7 @@ export async function start() {
   scene.add(recorder.model);
   const updateFolk = createFolk(scene,() => level);
   const lookDir = new T.Vector3();
-  const townLife = arena ? null : createTownLife({scene,data:cityData,ground:footing({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir)});
+  const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:footing({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir)});
   const harbor = await loadHarbor(scene,land);
   const lightPath = landmarks(scene,world,land,harbor);
   const townKit = (await getSmartGltfLoader().loadAsync('./town.glb')).scene;
