@@ -1,6 +1,6 @@
 // Yuuki, a third hero for trying out: heroes.js takes her in as slot 3. This file holds her numbers and may be read without a browser.
 // She fights with Kirito's movements and her own sword (arms_yuuki.glb).
-import { paint } from './expression.js';
+import { paintExpression } from '../../shared/avatar/expression.js';
 const pair = (key,name) => [[key+'R',name+'R'],[key+'L',name+'L']];
 
 export const rig = {
@@ -83,7 +83,7 @@ export async function loadYuuki() {
       last = time;
       for (; owed >= 1; owed--) sway.step();
       if (time > blink+.16) blink = time+2.2+2.6*Math.random();
-      paint(face,Math.sin(Math.PI*T.MathUtils.clamp((time-blink)/.16,0,1)),expression);
+      paintExpression(face,{...expression,blink:Math.sin(Math.PI*T.MathUtils.clamp((time-blink)/.16,0,1))});
     }
   };
 }
