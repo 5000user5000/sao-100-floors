@@ -2,10 +2,11 @@
 <html lang="zh-Hant">
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>24F · 帕納雷澤｜西岸石道</title>
 <style>
-body {margin:0;background:#102934;color:#fff;font:16px/1.6 system-ui}
+html,body,button {touch-action:manipulation}
+body {margin:0;-webkit-user-select:none;user-select:none;background:#102934;color:#fff;font:16px/1.6 system-ui}
 canvas {display:block;touch-action:none}
 aside {position:fixed;top:4%;left:4%;max-width:80vw;padding:1rem 1.4rem;
   background:#092532df;border-left:3px solid #f2c585;pointer-events:none}
@@ -207,6 +208,13 @@ body:has(#menu[open])>:not(canvas):not(#menu){visibility:hidden}
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
   }
 }
+</script>
+<script>
+// iOS Safari ignores user-scalable=no: block pinch and double-tap zoom so rapid attack taps never zoom the page.
+for (const type of ["gesturestart","gesturechange"]) document.addEventListener(type, e => e.preventDefault(), {passive:false});
+let lastTouch = 0;
+// Only the combat pad (pointerdown buttons): elsewhere a quick second tap must still click.
+document.addEventListener("touchend", e => { if (!e.target.closest?.("[data-act]")) return; const now = e.timeStamp; if (now - lastTouch < 350) e.preventDefault(); lastTouch = now; }, {passive:false});
 </script>
 <script type="module">
   import { shouldPlayLogin, markLoginPlayed } from './login-gate.js';
