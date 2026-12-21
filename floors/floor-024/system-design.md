@@ -686,7 +686,6 @@ actor = { id, team, pos, facing, state, age, hp, capsules, attackId, frozen }
 | T 四重痛 | `quadruple_pain` | 14＋30＋36 | 4 | 2,500 | 原著中本人用過 |
 | T 中子 | `neutron` | 8＋32＋36 | 5 | 2,460 | 原著中本人用過 |
 | T 星淚 | `starry_tear` | 20＋47＋36 | 5 | 2,890 | 原著中本人用過 |
-| T 聖母聖詠 | `mothers_rosario` | 22＋86＋36 | 11 | 3,600 | 原著中本人用過 |
 
 ### 介面資料
 

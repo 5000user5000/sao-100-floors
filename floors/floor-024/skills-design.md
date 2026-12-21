@@ -51,7 +51,13 @@
 | asuna | burst | 四重痛 | `quadruple_pain` | used | 首領 |
 | asuna | burst | 中子 | `neutron` | used | 首領 |
 | asuna | burst | 星淚 | `starry_tear` | used | 首領 |
-| asuna | burst | 聖母聖詠 | `mothers_rosario` | used | 首領 |
+| yuuki | dash | 燕返迴旋 | `swallow_turn` | own | 初裝 |
+| yuuki | main | 菫花四連 | `violet_quartet` | own | 初裝 |
+| yuuki | guard | 迴身撥 | `whirl_parry` | own | 初裝 |
+| yuuki | burst | 聖母聖詠 | `mothers_rosario` | used | 初裝（自亞絲娜移入） |
+| yuuki | main | 天翻斬 | `sky_flip` | own | 初裝（客串角色沒有熟練度，兩招主力都直接可用） |
+
+有紀（yuuki）是客串角色，組隊時才加入戰鬥資料。聖母聖詠從亞絲娜移給有紀；亞絲娜存檔裡裝著或預備著它時，讀檔回退星屑飛濺並從預備欄移除。
 
 ## 裝備與施放現況
 
@@ -129,7 +135,15 @@
 | `quadruple_pain` | burst | 900、900、900、1950 | 4650 | 2.94、2.94、2.94、6.37 | 15.20 | 36 |
 | `neutron` | burst | 740×4、1660 | 4620 | 2.42×4、5.42 | 15.10 | 36 |
 | `starry_tear` | burst | 860×4、1570 | 5010 | 2.81×4、5.13 | 16.37 | 36 |
-| `mothers_rosario` | burst | 370×10、2100 | 5800 | 1.21×10、6.86 | 18.95 | 36 |
+
+有紀：普攻四段 260／260／180＋180／480，平均每下 272，76 格一輪（每格 17.9，桐人約 16.0）。
+
+| 技能 ID | 欄 | 逐段傷害 | 合計 | 逐段倍率 | 合計倍率 | recover |
+| --- | --- | --- | --- | --- | --- | --- |
+| `swallow_turn` | dash | 480、640 | 1120 | 1.76、2.35 | 4.12 | 10 |
+| `violet_quartet` | main | 410、410、410、540 | 1770 | 1.51×3、1.99 | 6.51 | 13 |
+| `sky_flip` | main | 1000 | 1000 | 3.68 | 3.68 | 11 |
+| `mothers_rosario` | burst | 410×10、1700 | 5800 | 1.51×10、6.25 | 21.32 | 36 |
 
 ## [RFC #494](https://github.com/waterdolphinkiller/sao-100-floors/issues/494) 欄位對照
 

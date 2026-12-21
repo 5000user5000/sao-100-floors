@@ -302,3 +302,6 @@ export const kiritoSkills = [
   {...burst,id:'starburst_stream',name:'星爆氣流斬',light:'star',beam:2,damage:spread(5200,16,3),stop:lastOf(16,1,10),heavy:lastOf(16,false,true),...twins(stream,36)},
   {...burst,id:'the_eclipse',name:'日蝕',light:'corona',damage:spread(6400,27,3),stop:lastOf(27,1,10),heavy:lastOf(27,false,true),...twins(eclipse,36)}
 ];
+
+// Yuuki builds her own cuts from the same places (moves-yuuki.js).
+export { places, rest, chain };
