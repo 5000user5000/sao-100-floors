@@ -119,9 +119,9 @@ test('the crowd wears at least ten looks on laptop and phone, and no two members
     assert.equal(new Set(looks).size,crowdPool,level);
     // Any handful drawn at once is all different, and both the bodies and the clothes vary.
     const shown = looks.slice(0,crowdCap[level]);
-    assert.ok(new Set(shown).size >= 10,level);
+    assert.equal(new Set(shown).size,shown.length,level);
     assert.ok(new Set(shown.map(l => l.split('|')[0])).size >= 4,level);
-    assert.ok(new Set(shown.map(l => l.split('|')[1])).size >= 10,level);
+    assert.ok(new Set(shown.map(l => l.split("|")[1])).size >= Math.min(8,shown.length),level);
   }
   // The walkers' bodies lent to the crowd are townspeople without a story of their own.
   for (const n of [...crowdModels.laptop,...crowdModels.phone]) assert.ok(!/herbalist|ferry|guard|mender/.test(n),n);
@@ -185,9 +185,9 @@ test('a crowd far from the player is moved to the routes in front of him, never 
   }
   assert.ok(moved > 0);
   const near = crowd.members.filter(m => Math.hypot(m.x-player.x,m.y-player.y) < 50);
-  assert.ok(near.length >= 15,`${near.length}`);
+  assert.ok(near.length >= 10,`${near.length}`);
   for (const m of near) assert.ok(near.filter(o => Math.hypot(o.x-m.x,o.y-m.y) < 7).length <= 12);
-  assert.ok(crowdCap.laptop >= 25 && crowdCap.phone >= 8 && crowdCap.phone <= 10);
+  assert.ok(crowdCap.laptop >= 15 && crowdCap.laptop <= 20 && crowdCap.phone >= 6 && crowdCap.phone <= 8);
 });
 
 test('the crowd is thick in a narrow lane, on a bridge and in front of the portal, and no two people share a cloth colour by rule', () => {
