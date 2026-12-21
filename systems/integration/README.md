@@ -45,6 +45,7 @@ status: integration_guide
 |S23|模型面數過高、要做遠距或手機版模型|可用|scripts/reduce_glb/README.md scripts/reduce_glb/reduce_glb.py scripts/reduce_glb/batch.py scripts/reduce_glb/test_reduce_glb.py|
 |S24|採集與製作的小遊戲（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲、伐木）|可用|docs/shared/minigames/README.md docs/shared/minigames/index.js#createMinigame docs/shared/minigames/core.js#grantToInventory,craftWithOutcome docs/shared/minigames/fishing.js#createFishing docs/shared/minigames/herbs.js#createHerbGathering docs/shared/minigames/alchemy.js#createBrew docs/shared/minigames/mining.js#createMining docs/shared/minigames/smithing.js#createSmithing,smithingBonus docs/shared/minigames/cooking.js#createCooking docs/shared/minigames/bugs.js#createBugCatching docs/shared/minigames/woodcutting.js#createWoodcutting docs/shared/minigames/panel.js#mountMinigamePanel docs/shared/minigames/scenes.js#createScenes docs/shared/minigames/sfx.js#createMinigameSfx docs/shared/minigames/sample-data.js#FISH,ORES,SMITH_RECIPES,DISHES,HERBS,BREWS,BUGS,TREES docs/shared/minigames/tests/helpers.mjs#run|
 |S25|手機或低階裝置畫面卡頓、要自動降低解析度|可用|docs/shared/dynres/README.md docs/shared/dynres/dynres.js#createDynres,step,createState,enabled,DEFAULTS|
+|S26|玩家中毒、出血、緩速、暈眩等異常與藥水增益的計時|可用|docs/shared/status/README.md docs/shared/status/status.js#createStatus,DEFAULT_GRACE docs/shared/status/example-floor-024.js#floor024Kinds,floor024Casts,floor024Buffs|
 |S30|角色眨眼、受擊與微笑表情|可用|docs/shared/avatar/README.md docs/shared/avatar/expression.js#createExpression,paintExpression,findFaces,EXPRESSION_NAMES,EXPRESSION_TIMING|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
@@ -239,6 +240,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S25　動態解析度
 
 適用：3D 樓層在手機或低階裝置會持續掉幀。先讀 `docs/shared/dynres/README.md`。用 `createDynres({on,apply})` 建立，`apply(scale)` 由樓層乘上自己的基礎像素比後設定算圖器。每幀 `sample(now,ms)`，暫停或載入後 `reset(now)`。`?dynres=0` 可關閉。門檻與上下限可覆寫，預設見 `DEFAULTS`。不含畫質選單，沿用 S02 或樓層自訂。驗持續慢幀會逐級降到下限、恢復順暢後才調回、`?dynres=0` 不變，執行 `node --test docs/shared/dynres/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S26　玩家異常與增益狀態
+
+適用：樓層有怪物命中附帶異常、行動鎖定或藥水增益。先讀 `docs/shared/status/README.md`。用 `createStatus({vitals,kinds,buffs,casts,grace,roll,immune})` 建立，狀態種類、數值與名稱全部由樓層傳入，範例表在 `example-floor-024.js`。命中時 `afflict(來源)`，喝藥 `boost(id,大小,秒數)`，每幀 `step(dt)`，移動乘 `pace`，`stunned` 時擋輸入，HUD 用 `view()`。數值規範以 S16 為準，本模組只管計時與觸發，不含畫面與存檔。驗持續傷害不扣最後 1 點、鎖定後保護時間、增益取大，執行 `node --test docs/shared/status/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### S30　臉部表情
 
