@@ -36,8 +36,9 @@ export function createFloorPhoto({renderer, scene, camera, render, player, hero,
     const body = () => ({x:holder.position.x,y:holder.position.y,z:holder.position.z,yaw:holder.rotation.y});
     gait.reset({...body(),mode:'walk'});
     const lit = [], shadows = [];
-    // On a phone a companion casts no shadow: the shadow pass would draw it a second time.
-    if (!lead && level() === 'phone') model.group.traverse(n => { if (n.isMesh && n.castShadow) { n.castShadow = false; shadows.push(n); } });
+    // A companion casts no shadow: the shadow pass would draw it a second time, and the floor's limit (phone 50,000,
+    // laptop 120,000 faces a view) holds for what the photo adds. The leader keeps the shadow under the group.
+    if (!lead) model.group.traverse(n => { if (n.isMesh && n.castShadow) { n.castShadow = false; shadows.push(n); } });
     let held = null, last = null;
     function hold(inHand) {
       if (held === inHand) return;

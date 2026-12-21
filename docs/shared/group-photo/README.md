@@ -36,6 +36,8 @@ const photo = createGroupPhoto({
   notify: text => {},                              // 顯示提示文字
   watermark: {floor:'第 24 層 帕納雷澤', date:true}, // false 關閉浮水印
   quality: {pixelRatio:2, phoneRatio:1.5, shadow:2048, lights:() => [sun]},
+  look: on => pipeline.setLook(on ? 'photo' : null), // 拍照期間換成樓層的靜態畫面調色（可省略）
+  faceLight: {keyPower:2, rimPower:3.5},           // 臉部暖光與背後冷光，false 關閉
   key: 'KeyP',                                     // null：按鍵由樓層自己的輸入系統處理
 });
 hudSlot.append(photo.button({className:'round'})); // 相機圖示按鈕
@@ -67,6 +69,8 @@ photo.update(dt);
 - 姿勢：左、中、右輪流，每人間隔 0.3 秒。
 - 鏡頭：先用全景，再用 0.8 秒推近。半身 FOV 35，對準胸口；姿勢的 `raise`（公尺）會讓鏡頭看高一點，例如舉劍交叉。全身 FOV 45，地標放在另一側三分線。按下按鈕時先試全身構圖：前景若被拿不掉的東西（房屋轉角、攤位）擋住，三人的朝向改轉 15 或 30 度，選擋得最少的方向，半身和全身都用這個方向，臉一直對著鏡頭。
 - 清開視線：鏡頭和三人頭部之間、以及畫面近半部的小物件（12 m 以下）暫時隱藏，關閉時還原。
+- 直式畫面（手機）：同伴站近一點（左右 0.5 m、往後 0.5 m），鏡頭放在眼睛高度、FOV 50。半身照只留畫面中間的正方形，三人的臉佔滿寬度，下緣到胸口。全身照維持直式。
+- 打光：三人站好後，鏡頭那側加一盞暖色主光照臉，背後加一盞冷色輪廓光；同時呼叫 `look(true)`，結束時 `look(false)`。按下快門時畫面白閃 0.35 秒，用遊戲時間計算，錄影逐格時也會跟著走。只有同伴眨眼，主控不眨。
 - 截圖：介面用 `html.gp-busy` 隱藏（樓層用這個 class 寫自己的 CSS）。截圖那一格把 pixelRatio 調到 2（手機 1.5）、陰影調到 2048，繪製、複製到 2D 畫布、畫浮水印、存成 PNG，然後立刻恢復。
 - 浮水印：左下角，原創的菱形階梯小徽章，加上「SAO 100 Floors · 樓層名 · 日期」，細字、半透明。只畫在截圖裡，遊戲畫面上看不到。
 - 儲存：桌機用 `<a download>` 下載。手機在 `navigator.canShare({files})` 可用時開分享選單，否則下載。
