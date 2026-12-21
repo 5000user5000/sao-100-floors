@@ -1,6 +1,6 @@
 import { keys } from './store.js';
 import { lightPeople } from './people-light.js';
-import { createExpression } from './expression.js';
+import { createExpression } from '../../shared/avatar/expression.js';
 import { heroes as fighters } from './combat-data.js';
 import { gaits } from './gait.js';
 import { enlist, loadYuuki } from './yuuki.js';
