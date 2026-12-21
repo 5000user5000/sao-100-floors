@@ -93,7 +93,7 @@ export function createHerbs(ctx) {
     if (!gathering.start(id).ok) return true;
     const kind = defs.find(d => d.id === id).herb, g = herbGame[kind];
     walking = {id,mg:true};
-    const handle = ctx.play('herbs',{herb:{...g,art:new URL('./icons/'+kind+'.webp',import.meta.url).href},decoys:g.decoys,hour:hours()},'採藥｜'+herb.name,r => {
+    const handle = ctx.play('herbs',{herb:{...g,art:new URL('./herb-art/'+kind+'.webp',import.meta.url).href,lookalikeArt:new URL('./herb-art/'+kind+'-like.webp',import.meta.url).href},decoys:g.decoys,hour:hours()},'採藥｜'+herb.name,r => {
       if (r.status === 'success' || r.status === 'skipped') finish(r.quality);
       else cancel(r.status === 'aborted' ? '放下了，沒有採' : '沒採好，'+herb.name+'還留在原地');
     });
