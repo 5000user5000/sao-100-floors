@@ -390,7 +390,7 @@ const nearLayer = createNearLayer({scene,camera});
     // The frost crab takes the place of the last sea crab, so the shallows keep their six.
     const list = [...pack.places], last = list.map(p => p.kind).lastIndexOf('crab');
     // Where the hour has sent the crabs away it comes on top, and the shallows still keep their six at most.
-    list.splice(last < 0 ? list.length : last,last < 0 ? 0 : 1,{kind:'frostcrab',yaw:Math.PI/4,level:.2,at:[crabSpec.home[0],-crabSpec.home[1]],inside:() => true,hunts:() => false,stroll:0});
+    list.splice(last < 0 ? list.length : last,last < 0 ? 0 : 1,{kind:'frostcrab',yaw:Math.PI/4,level:.2,at:[crabSpec.home[0],-crabSpec.home[1]],inside:() => true,passive:true,stroll:0});
     return list.slice(0,6);
   },won:reward => { music.play('victory',1); progress.bossDown(reward); return quest.won(); },down:foe => { if (foe.kind === 'frostcrab') { if (winter.defeated()) progress.say('拾起一片霜紋帆角'); return; } dayBoard.killed(foe.kind); return progress.killed(foe); },duelled:result => { if (result === 'win' || result === 'lose') sfx.play('duel-'+result); vitals.restore(); status.clear(); quest.duelled(result); }});
   const foes = wilds ?? await arena.createArena({scene,names:params.get('foes'),yard,ground:{city,land}});
