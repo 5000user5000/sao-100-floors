@@ -57,6 +57,9 @@ test('half shot uses FOV 35 at chest height in front, full shot FOV 45 further b
   assert.ok(half.pos[2] > 0 && full.pos[2] > half.pos[2]);
   assert.ok(half.look[1] > 2+1 && half.look[1] < 2+1.6);
   assert.ok(full.look[1] > 2.5);
+  // A phone held upright looks higher, so the party is not lost above an empty floor.
+  const tall = frameShot({spots,ground:2,heading:0,framing:'full',aspect:390/844,landmark:{at:[0,-10]}});
+  assert.ok(tall.look[1] > full.look[1]+1);
 });
 
 test('watermark text', () => {
