@@ -386,14 +386,14 @@ export function buildWaystation(THREE, scene, { eco = false, mainHeightAt = null
     }
     im(new THREE.BoxGeometry(1, 1, 1), paper(THREE, 0xffffff), wallSegs);
     // 支路燈籠＋路緣護石
-    const lamps = [], edgeStones = [];
+    const lamps = [], lampPosts = [], edgeStones = []; // 燈籠柱先收集、迴圈後一次合批
     for (let i = 2; i < WAYSTATION_BRANCH.length - 1; i += 3) {
       const [x, z, y] = WAYSTATION_BRANCH[i];
       lamps.push({ p: [x + 2.6, y + 2.2, z + 1.2] });
-      im(new THREE.CylinderGeometry(.07, .09, 2.2, 6), paper(THREE, 0x4a3b2c),
-        [{ p: [x + 2.6, y + 1.1, z + 1.2] }]);
+      lampPosts.push({ p: [x + 2.6, y + 1.1, z + 1.2] });
+        // 柱身不在迴圈內建 mesh，迴圈後與燈球各一次 im 合批（視覺同原逐根）
     }
-    im(new THREE.SphereGeometry(.27, 9, 7),
+    im(new THREE.CylinderGeometry(.07, .09, 2.2, 6), paper(THREE, 0x4a3b2c), lampPosts); im(new THREE.SphereGeometry(.27, 9, 7),
       new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc46b, emissiveIntensity: 1.5 }),
       lamps, { shadow: false });
     for (let i = 0; i < WAYSTATION_BRANCH.length - 1; i++) {
