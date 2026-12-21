@@ -1,5 +1,6 @@
 """Life-skill minigames on a phone: one herb pick, one cast and one brew, played with taps and holds on the shared panel.
-Needs F024_MINIGAMES=<docs/shared/minigames folder> while the module is not upstream; without it only the flag-off page is checked."""
+Plays them when minigame-flag.js turns them on (the module is upstream now) or F024_MINIGAMES points at a copy of docs/shared/minigames;
+otherwise only the flag-off page is checked."""
 import os
 import time
 from pathlib import Path
@@ -7,7 +8,8 @@ from pathlib import Path
 PHONE = dict(viewport={"width": 844, "height": 390}, has_touch=True, is_mobile=True)
 PORTRAIT = dict(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
 SHOTS = Path(os.environ.get("F024_SHOTS") or Path(__file__).resolve().parents[2] / "sao-100-floors/.omc/floor-024-work/minigames-shots")
-ON = bool(os.environ.get("F024_MINIGAMES"))
+FLAG = Path(__file__).resolve().parents[1] / "docs/demos/floor-024/minigame-flag.js"
+ON = bool(os.environ.get("F024_MINIGAMES")) or "minigames = true" in FLAG.read_text(encoding="utf8")
 G = "test24.life.current"
 
 
@@ -244,7 +246,8 @@ def run(opened):
         made = bag("potion") > 0 or bag("f024_fail_potion") == 1
         assert made, "a bottle or the failure piece"
         print("alchemy:", "potion" if bag("f024_fail_potion") == 0 else "failed brew")
-        assert page.evaluate("document.body.classList.contains('mg-on')") is False
+        # The result banner stays 1.4 s before the panel goes (life.js), then the touch controls come back.
+        page.wait_for_function("!document.body.classList.contains('mg-on')", timeout=3000)
 
     # Portrait: the panel sits at the bottom, full width.
     with opened(**PORTRAIT) as page:
