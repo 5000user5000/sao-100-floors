@@ -1194,7 +1194,7 @@ N 為 Node，B 為瀏覽器，R 為效能與截圖，V 為影片。
 - **與 #414 的對應**：
   - 每個範本是一筆作者手寫任務，ID 為 `board-<範本>`；樓層 24 由 `defineQuests` 定義。
   - 步驟固定為「接取」「完成判定」「交付」。
-  - 任務日誌只記首次完成與已領獎。
+  - 任務日誌只記首次完成與已領獎。交件時由 `claim()` 決定是否發獎；回傳 null（已在別處領過，或紀錄無法保存）時不發獎、退回已放進背包的物品，並告訴玩家原因。
   - 當天抽到哪些範本、用什麼參數，以及當天的進度，存在本層的 `floor-024:board`。
   - 主線委託同樣用任務日誌記錄，模組範例 `example-floor-024.js` 就是「鞋帶綁好再走」。
 
@@ -1206,8 +1206,8 @@ N 為 Node，B 為瀏覽器，R 為效能與截圖，V 為影片。
 | --- | --- | --- |
 | `floor-024:growth` | `{"version":1,"level":38,"exp":0,"str":0,"agi":0}` | `player.level`、`player.exp`、`player.hp_max` |
 | `floor-024:bag` | `{"version":1,"items":[{"id":"…","section":"material","count":1}]}` | `inventory` |
-| `floor-024:board` | `{"version":1,"day":"2026-12-19","cards":[{"template":"…","params":{}}],"progress":{}}` | 本層自有，不併入 |
-| `aincrad-quest-log.v1` | #414 模組的預設鍵；模組合併前不寫入 | 依 #414、#386 決定 |
+| `floor-024:board` | `{"version":1,"day":"2026-12-19","cards":[{"template":"…","params":{},"state":"taken","progress":{}}]}`：當天的單子與進度 | 本層自有，不併入 |
+| `floor-024:quest-log` | #414 任務日誌（模組預設鍵是 `aincrad-quest-log.v1`，本層存檔只收 `floor-024` 開頭的鍵，所以先用這個鍵）：每個範本 `f024:board-<範本>` 的接取與「已領獎」。舊存檔的 `claimed` 清單第一次載入時搬進來，搬完才從 `floor-024:board` 刪掉 | 依 #414、#386 決定 |
 
 ### 平衡模擬（暫定）
 
