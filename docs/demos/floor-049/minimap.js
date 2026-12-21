@@ -1,4 +1,4 @@
-// Always-on radar, top-right of the view: a 240 m square centred on you (north up), the walkable ground baked once at start-up from the same blocked() the walker
+// Always-on radar, top-right of the view: a 240 m square centred on you (north up, east on the right; the game's x grows west, so the picture is flipped only at draw time), the walkable ground baked once at start-up from the same blocked() the walker
 // uses, then the real things drawn over it from the same pure sites the 3D scene is built from. What is further than the square shows as a marker on its rim.
 // Graphics only, no words. The only per-frame work is one drawImage of the baked ground plus a few hundred small shapes; no 3D, no terrain maths.
 import * as T from './render/terrain.js';
@@ -8,6 +8,10 @@ import {shadowBand} from './world-engine.js';
 
 export const SIZE = 176, INSET = 9, SPAN = 240, CELL = 6;   // CSS px of the whole panel, px of frame around the picture, metres across the picture, metres per baked cell
 const IN = SIZE - 2 * INSET, K = IN / SPAN;                   // picture side in px, px per metre
+/** Pure. Game metres in x (grows west) to picture px: east is on the right, so the sign flips here and nowhere else. */
+export const mapDx = dx => -dx * K;
+/** Pure. The angle the facing arrow is drawn at: heading runs from +x (west) toward +z (south), the picture has west on the left. */
+export const facingOnMap = h => Math.PI - h;
 const BAKE = {x0: -240, x1: 3300, z0: -170, z1: 410};          // walkable x / z range worth baking: the road with half a window of margin each end, the floor and the foot of both walls
 
 /** Pure. The baked grid for a spec: cell size, origin and size in cells. */
@@ -44,9 +48,9 @@ export function mapObjects(spec){
   };
 }
 
-/** Pure. Where a ray from the picture's centre towards (dx, dz) metres meets a square of half-side `half` px: {x, y, a} in px from the centre, a = angle. */
+/** Pure. Where a ray from the picture's centre towards (dx, dz) game metres (dx grows west) meets a square of half-side `half` px: {x, y, a} in px from the centre, a = angle. */
 export function rimPoint(dx, dz, half){
-  const a = Math.atan2(dz, dx), s = half / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+  const a = Math.atan2(dz, -dx), s = half / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
   return {x: Math.cos(a) * s, y: Math.sin(a) * s, a};
 }
 
@@ -90,7 +94,7 @@ export function mountMinimap(G, cam){
   frame.moveTo(cut, 0); frame.lineTo(SIZE - cut, 0); frame.lineTo(SIZE, cut); frame.lineTo(SIZE, SIZE - cut); frame.lineTo(SIZE - cut, SIZE); frame.lineTo(cut, SIZE); frame.lineTo(0, SIZE - cut); frame.lineTo(0, cut); frame.closePath();
   g.font = 'bold 8px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
 
-  const rectAt = (r, px, py, min = 0) => { const x = px(r.x0), y = py(r.z0); g.rect(x, y, Math.max(min, (r.x1 - r.x0) * K), Math.max(min, (r.z1 - r.z0) * K)); };
+  const rectAt = (r, px, py, min = 0) => { const x = px(r.x1), y = py(r.z0); g.rect(x, y, Math.max(min, (r.x1 - r.x0) * K), Math.max(min, (r.z1 - r.z0) * K)); };
   const placed = [];
   function rim(px, py, gx, gz, draw){   // a marker on the picture's edge for a thing beyond it; one that would land on another is pushed inward
     const p = rimPoint(gx - px, gz - py, HALF - 7);
@@ -106,19 +110,19 @@ export function mountMinimap(G, cam){
     if (!on) return;
     const pl = G.state.player, cx = pl.metres, cz = pl.z ?? T.roadZ(cx), a = cam.heading;
     if (Math.abs(cx - near.x) + Math.abs(cz - near.z) > 20) warm(cx, cz);
-    const px = x => CX + (x - cx) * K, py = z => CY + (z - cz) * K, inWin = (x, z, m = 0) => Math.abs(x - cx) < SPAN / 2 + m && Math.abs(z - cz) < SPAN / 2 + m;
+    const px = x => CX + mapDx(x - cx), py = z => CY + (z - cz) * K, inWin = (x, z, m = 0) => Math.abs(x - cx) < SPAN / 2 + m && Math.abs(z - cz) < SPAN / 2 + m;
     g.clearRect(0, 0, SIZE, SIZE);
     g.fillStyle = 'rgba(8,12,20,.8)'; g.fill(frame);
     g.save(); g.beginPath(); g.rect(INSET, INSET, IN, IN); g.clip();
     // the baked ground: the part of the window that overlaps the bake
     const wx = (cx - SPAN / 2 - grid.x0) / CELL, wz = (cz - SPAN / 2 - grid.z0) / CELL, ws = SPAN / CELL, sx = Math.max(0, wx), sy = Math.max(0, wz), ex = Math.min(grid.w, wx + ws), ey = Math.min(grid.h, wz + ws);
-    if (ex > sx && ey > sy){ g.imageSmoothingEnabled = true; g.drawImage(cc, sx, sy, ex - sx, ey - sy, INSET + (sx - wx) * CELL * K, INSET + (sy - wz) * CELL * K, (ex - sx) * CELL * K, (ey - sy) * CELL * K); }
+    if (ex > sx && ey > sy){ g.imageSmoothingEnabled = true; g.save(); g.translate(2 * CX, 0); g.scale(-1, 1); g.drawImage(cc, sx, sy, ex - sx, ey - sy, INSET + (sx - wx) * CELL * K, INSET + (sy - wz) * CELL * K, (ex - sx) * CELL * K, (ey - sy) * CELL * K); g.restore(); }   // the bake is in game x (west grows right): mirrored about the picture's middle
     g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 1;
     for (const r of [60, 120]){ g.beginPath(); g.arc(CX, CY, r * K, 0, 7); g.stroke(); }
     // the night beams' shadow band: where the road is spider ground when the lantern is dark
     const [b0, b1] = O.band;
     if (b1 > cx - SPAN / 2 && b0 < cx + SPAN / 2){
-      g.save(); g.beginPath(); g.rect(px(b0), INSET, (b1 - b0) * K, IN); g.clip(); 
+      g.save(); g.beginPath(); g.rect(px(b1), INSET, (b1 - b0) * K, IN); g.clip(); 
       g.strokeStyle = 'rgba(255,110,90,.2)'; g.lineWidth = 1; g.beginPath(); for (let i = -IN; i < IN * 3; i += 9){ g.moveTo(INSET + i, INSET); g.lineTo(INSET + i - IN, INSET + IN); } g.stroke(); g.restore();
     }
     // the road: 11 m wide, its three passing bays
@@ -157,7 +161,7 @@ export function mountMinimap(G, cam){
     const ahead = O.stones.find(s => !inWin(s.x, s.z, -8) && s.x > cx), behind = O.stones.findLast(s => !inWin(s.x, s.z, -8) && s.x < cx);
     for (const s of [ahead, behind]) if (s) rim(cx, cz, s.x, s.z, ang => { g.save(); g.translate(-Math.cos(ang) * 11, -Math.sin(ang) * 11); ring(s.n); g.restore(); chevron(ang); });
     // you: the arrow in the middle points the way you face
-    g.save(); g.translate(CX, CY); g.rotate(a);
+    g.save(); g.translate(CX, CY); g.rotate(facingOnMap(a));
     g.beginPath(); g.moveTo(8, 0); g.lineTo(-5, 5.5); g.lineTo(-2.5, 0); g.lineTo(-5, -5.5); g.closePath();
     g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = ink; g.stroke(); g.restore();
     // the frame: a double line with cut corners, corner studs, a ruler that scrolls with the ground (a tick every 40 m), and a notch for north

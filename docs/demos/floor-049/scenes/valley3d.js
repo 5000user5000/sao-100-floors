@@ -10,6 +10,7 @@ import {swingPhase, swingHits, SWING_TOTAL, SPIDER_R, DEATH_S} from './sword.js'
 import {buildPillars, makePillarMaterial, rng} from './pillars.js';
 import {buildRoadside} from './roadside.js';
 import {buildGroundwork} from './groundwork.js';
+import {buildProps} from './props.js';
 import {buildCanopy} from './canopy.js';
 
 const BEAM_DEPTH = 18, BRACE_DEPTH = 12, BRACE_WIDTH = 9;   // truss heights/widths the setting does not give
@@ -124,6 +125,7 @@ export function makeValleyScene3D(){
     S.stones = S.road.stones;
     S.canopy = buildCanopy(ctx, rand);   // the star curtain on the dome's underside, lit at full night (scenes/canopy.js)
     S.ground = buildGroundwork(ctx);   // scree, cairns and wind-blown cloth (scenes/groundwork.js)
+    S.props = buildProps(ctx);   // lanterns on the stones, set-down porters' loads, wax-sealed crates, moth lure jars (scenes/props.js)
     S.beadMat = new THREE.MeshBasicMaterial({color: 0xffffff});
     const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), S.beadMat, glow.length), m4 = new THREE.Matrix4(), col = new THREE.Color();
     const hp = new Float32Array(glow.length * 3), hc = new Float32Array(glow.length * 3);
@@ -228,10 +230,10 @@ export function makeValleyScene3D(){
   /* ------------------------------------------------------------------ enter / exit */
   function enter(ctx){
     ctx.cam.heading = 0;
-    S.road.enter(); S.active = true; S.sw = null; S.prev = null; S.lastLost = ctx.G.state.player.lost || 0; S.haul = null; S.crate.visible = false;
+    S.road.enter(); S.props.enter(); S.active = true; S.sw = null; S.prev = null; S.lastLost = ctx.G.state.player.lost || 0; S.haul = null; S.crate.visible = false;
     for (const el of [S.veil, S.gloom]) el.style.display = 'block';
   }
-  function exit(){ S.road.exit(); S.active = false; for (const el of [S.veil, S.gloom, S.badge, S.hint]) el.style.display = 'none'; }
+  function exit(){ S.road.exit(); S.props.exit(); S.active = false; for (const el of [S.veil, S.gloom, S.badge, S.hint]) el.style.display = 'none'; }
 
   /* ------------------------------------------------------------------ per frame */
   function update(ctx, dt){
@@ -285,7 +287,7 @@ export function makeValleyScene3D(){
     S.stoneLight.distance = vis * 0.6; S.stoneLight.intensity = (nd < vis * 2 ? 0.7 * reach : 0) * (1 - noon);
 
     S.canopy.update(L);
-    S.road.update(t, noon, x, z); S.ground.update(t, x, z);
+    S.road.update(t, noon, x, z); S.ground.update(t, x, z); S.props.update(noon, x, z);
 
     /* pillar shadow stretch, glare veil, under-beam gloom */
     S.bandMat.opacity = 0.58 * noon;

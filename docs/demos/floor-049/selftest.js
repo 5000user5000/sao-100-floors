@@ -10,6 +10,7 @@ import {selftestCanopy} from './selftest-canopy.js';
 import {selftestCamera} from './selftest-camera.js';
 import {solidTests} from "./selftest-solid.js";
 import atlasTests from './selftest-atlas.js';
+import propsTests from './selftest-props.js';
 
 const out = [], ok = (n,c)=>out.push((c?"PASS":"FAIL") + "  " + n);
 const S = FALLBACK;
@@ -467,8 +468,10 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   ok("[小地圖] 比例：路面 ≥ 6 px 寬、巨柱直徑 ≥ 25 px、畫面邊長 ≤ 190 px（不擠到左上的名牌）、一屏比谷底（332 m）窄", 11 * K >= 6 && 46 * K >= 25 && MM.SIZE <= 190 && MM.SPAN < 332);
   const tile = new Uint8ClampedArray(g.w * g.h * 4); MM.bakeRows(S, g, tile, 40, 60, 100, 120);
   ok("[小地圖] 按瓦片烘（列範圍）和整列烘結果逐格相同，瓦片外一格不動", (() => { const full = new Uint8ClampedArray(g.w * g.h * 4); MM.bakeRows(S, g, full, 40, 60); for (let j = 38; j < 62; j++) for (let i = 98; i < 122; i++) for (let k = 0; k < 4; k++){ const o = (j * g.w + i) * 4 + k, inside = j >= 40 && j < 60 && i >= 100 && i < 120; if (tile[o] !== (inside ? full[o] : 0)) return false; } return true; })());
-  const half = 70, e = MM.rimPoint(1000, 0, half), n = MM.rimPoint(0, -400, half), d = MM.rimPoint(300, 300, half);
-  ok("[小地圖] 範圍外的目標標在邊框上、方向不變：正東在右緣中點、正北在上緣中點、東南落在右下角", Math.abs(e.x - half) < 1e-9 && Math.abs(e.y) < 1e-9 && Math.abs(n.y + half) < 1e-9 && Math.abs(n.x) < 1e-9 && Math.abs(d.x - half) < 1e-9 && Math.abs(d.y - half) < 1e-9);
+  // 遊戲的 x 往西長（terrain.js 第 4 行）：正東＝dx 負、正北＝dz 負、東南＝dx 負 dz 正
+  const half = 70, e = MM.rimPoint(-1000, 0, half), w = MM.rimPoint(1000, 0, half), n = MM.rimPoint(0, -400, half), d = MM.rimPoint(-300, 300, half);
+  ok("[小地圖] 範圍外的目標標在邊框上、真方位不翻：正東在右緣中點、正西在左緣中點、正北在上緣中點、東南落在右下角", Math.abs(e.x - half) < 1e-9 && Math.abs(e.y) < 1e-9 && Math.abs(w.x + half) < 1e-9 && Math.abs(n.y + half) < 1e-9 && Math.abs(n.x) < 1e-9 && Math.abs(d.x - half) < 1e-9 && Math.abs(d.y - half) < 1e-9);
+  ok("[小地圖] 東在右、西在左、北在上：往西（+x）一米＝畫面往左；朝西（heading 0）的箭頭指左、朝南（π/2）指下、朝北（−π/2）指上", MM.mapDx(1) < 0 && MM.mapDx(-1) > 0 && Math.abs(Math.cos(MM.facingOnMap(0)) + 1) < 1e-9 && Math.abs(Math.sin(MM.facingOnMap(0))) < 1e-9 && Math.abs(Math.cos(MM.facingOnMap(Math.PI / 2))) < 1e-9 && Math.sin(MM.facingOnMap(Math.PI / 2)) > 0.99 && Math.sin(MM.facingOnMap(-Math.PI / 2)) < -0.99);
   const msrc = await (await fetch("./minimap.js")).text();
   ok("[小地圖] 可及性保留：role=img、aria-label 走 G.t('core.map.aria') 且隨語言更新、中英各一條且不同", /setAttribute\('role', 'img'\)/.test(msrc) && /G\.t\('core\.map\.aria'\)/.test(msrc) && /G\.on\('lang:change', label\)/.test(msrc) && !!I18N.STRINGS.core.zh["core.map.aria"] && !!I18N.STRINGS.core.en["core.map.aria"] && I18N.STRINGS.core.zh["core.map.aria"] !== I18N.STRINGS.core.en["core.map.aria"]);
   ok("[小地圖] 沒有第二個 3D 通道：不碰 renderTarget、post.js、THREE", !/renderTarget|post\.js|THREE|WebGL/.test(msrc));
@@ -491,6 +494,7 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
 }
 
 atlasTests(ok);
+propsTests(ok);
 
 document.body.innerHTML = "<pre style='padding:20px;font-size:14px;line-height:1.7'>" +
   out.join("\n") + "\n\n" + out.filter(l=>l.startsWith("PASS")).length + " / " + out.length + " 通過</pre>";

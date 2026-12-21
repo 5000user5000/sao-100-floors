@@ -1,6 +1,6 @@
 // The whole-floor map: the 5.2 km disc with the named places of README section 1 on it, the road with its 8 stones, and you. Pure SVG built from the
 // same pure sites the 3D scene is built from (terrain.js, hollow-layout.js): no image, no asset. Opened by the round button under the minimap, or the N key.
-// Axes are the game's own (the minimap's too): x grows to the WEST (right on the page), z to the SOUTH (down). Metres, measured from the disc centre.
+// Game x grows to the WEST and z to the SOUTH; the page is drawn north up, east on the right (the minimap's too), so toMap flips x and nothing else does. Metres, measured from the disc centre.
 import * as T from './render/terrain.js';
 import {hollowLots, ridgeLots} from './scenes/hollow-layout.js';
 import {stoneAt} from './world-engine.js';
@@ -40,18 +40,20 @@ export function atlasPlaces(spec){
   ];
 }
 
-/** Pure. A game point as seen on the map: metres from the disc centre. */
-export const toMap = (spec, p) => { const c = centre(spec); return {x: p.x - c.x, y: p.z - c.z}; };
+/** Pure. A game point as seen on the map: metres from the disc centre, east on the right (x flipped), south down. */
+export const toMap = (spec, p) => { const c = centre(spec); return {x: c.x - p.x, y: p.z - c.z}; };
+/** Pure. The angle the 'you' arrow is drawn at (radians): heading runs from +x (west) toward +z (south); west is on the left of the page. */
+export const youAngle = h => Math.PI - h;
 
 /** Pure. The words of the map's accessible name, in walking order east to west. */
 export const ORDER = ['gate', 'town', 'register', 'dome', 'tea', 'oil', 'terraces', 'ramp', 'station', 'cellar', 'hollow', 'beam', 'tower', 'scree', 'base'];
 
-// Where each label sits (metres from the disc centre) and which way it is anchored; a leader line joins it to its marker when it is not right beside it.
+// Where each label sits (metres from the disc centre, map x: east on the right) and which way it is anchored; a leader line joins it to its marker when it is not right beside it.
 const LABEL = {
-  gate: [-1000, 790, 'middle'], register: [-500, 960, 'middle'], dome: [0, 790, 'middle'], tea: [850, 790, 'middle'], oil: [600, 960, 'middle'],
-  town: [0, 470, 'middle'], terraces: [0, 1480, 'middle'], ramp: [-2050, -330, 'middle'],
-  station: [-250, -520, 'end'], cellar: [150, -520, 'start'], beam: [300, -330, 'start'], hollow: [0, 300, 'middle'],
-  tower: [1450, -470, 'middle'], scree: [1900, 330, 'middle'], base: [2200, -300, 'middle']
+  gate: [1000, 790, 'middle'], register: [500, 960, 'middle'], dome: [0, 790, 'middle'], tea: [-850, 790, 'middle'], oil: [-600, 960, 'middle'],
+  town: [0, 470, 'middle'], terraces: [0, 1480, 'middle'], ramp: [2050, -330, 'middle'],
+  station: [250, -520, 'start'], cellar: [-150, -520, 'end'], beam: [-300, -330, 'end'], hollow: [0, 300, 'middle'],
+  tower: [-1450, -470, 'middle'], scree: [-1900, 330, 'middle'], base: [-2200, -300, 'middle']
 };
 
 const NS = 'http://www.w3.org/2000/svg', AMBER = '#ffd27a', INK = '#0b0e14', PAPER = '#f3ecdc';
@@ -97,14 +99,14 @@ body.touch #atlasbtn .key{display:none}
     spec = G.spec; places = atlasPlaces(spec);
     const c = centre(spec), P = Object.fromEntries(places.map(p => [p.id, {...p, ...toMap(spec, p)}])), M = (x, z) => toMap(spec, {x, z});
     const road = (x0, x1) => { const pts = []; for (let x = x0; x <= x1; x += 40){ const m = M(x, T.roadZ(x)); pts.push(m.x.toFixed(0) + ',' + m.y.toFixed(0)); } return pts.join(' '); };
-    const tw = T.towerSite(spec), end = T.valleyLength(spec), b = T.terrainBounds(spec), x0 = b.x0 + 100 - c.x, x1 = tw.face - c.x;
+    const tw = T.towerSite(spec), end = T.valleyLength(spec), b = T.terrainBounds(spec), x0 = c.x - (b.x0 + 100), x1 = c.x - tw.face;   // map x of the ramp's east end and of the tower's face
     const nrim = -472 - CENTRE_Z, srim = 620 - CENTRE_Z, fn = -42 - CENTRE_Z, fs = 290 - CENTRE_Z, g0 = -42 - CENTRE_Z, g1 = 98 - CENTRE_Z;
     const s = el('svg', {viewBox: '-2950 -2980 5900 5900', role: 'img', 'preserveAspectRatio': 'xMidYMid meet'});
     const defs = el('defs', {}, [el('clipPath', {id: 'atlas-disc'}, [el('circle', {r: RADIUS})])]);
     s.append(defs, el('circle', {r: RADIUS, fill: '#121722', stroke: AMBER, 'stroke-width': 18}), el('circle', {r: RADIUS - 70, fill: 'none', stroke: 'rgba(255,210,122,.3)', 'stroke-width': 6}));
     // the valley: its walls, then its floor narrowing to the 140 m gate at the pass tower
     s.append(el('polygon', {points: `${x0},${nrim} ${x1},${nrim} ${x1},${srim} ${x0},${srim}`, fill: '#262d3d'}));
-    s.append(el('polygon', {points: `${x0},${fn} ${x1 - 170},${fn} ${x1},${g0} ${x1},${g1} ${x1 - 170},${fs} ${x0},${fs}`, fill: '#0d1119', stroke: 'rgba(255,210,122,.35)', 'stroke-width': 8}));
+    s.append(el('polygon', {points: `${x0},${fn} ${x1 + 170},${fn} ${x1},${g0} ${x1},${g1} ${x1 + 170},${fs} ${x0},${fs}`, fill: '#0d1119', stroke: 'rgba(255,210,122,.35)', 'stroke-width': 8}));
     // the ridge town's strip and the 19 terrace steps from the ridge out to the rim
     const town = P.town, g = el('g', {'clip-path': 'url(#atlas-disc)'});
     for (let k = 0; k < 19; k++){ const y = town.y + town.h / 2 + 40 + k * 100; g.append(el('line', {x1: -RADIUS, x2: RADIUS, y1: y, y2: y, stroke: 'rgba(255,210,122,.16)', 'stroke-width': 9})); }
@@ -148,7 +150,7 @@ body.touch #atlasbtn .key{display:none}
   const place = () => {
     const p = pos(), m = toMap(spec, p), a = G.app3d.cam.heading;
     you.setAttribute('transform', `translate(${m.x.toFixed(0)} ${m.y.toFixed(0)})`);
-    you.querySelector('.turn').setAttribute('transform', `rotate(${(a * 180 / Math.PI).toFixed(0)})`);
+    you.querySelector('.turn').setAttribute('transform', `rotate(${(youAngle(a) * 180 / Math.PI).toFixed(0)})`);
     const key = stoneAt(spec, p.x) + ':' + Math.round(p.x / 10);
     if (key !== last){ last = key; dlg.setAttribute('aria-label', t('core.atlas.here', {stone: stoneAt(spec, p.x), m: Math.round(p.x)})); }
   };
