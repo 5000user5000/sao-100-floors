@@ -160,6 +160,9 @@ diffuseColor.rgb /= max(vColor.rgb, vec3(0.01));
   float c3 = sin(m.x * 0.27 + sin(m.y * 0.15) * 2.2) * sin(m.y * 0.25 + sin(m.x * 0.17) * 2.0) + 0.4 * sin(m.x * 0.71 + m.y * 0.53);
   float c4 = c3 + 0.55 * sin(m.x * 1.3 + m.y * 0.9) * sin(m.y * 1.1 - m.x * 0.7);
   diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.5, 0.54, 0.64), vec3(1.15, 1.06, 0.9), smoothstep(0.0, 0.4, c3)) * mix(0.8, 1.05, smoothstep(-0.05, 0.3, c4)), mzz);
+  { float dp = sin(m.x * 4.1 + sin(m.y * 2.7) * 1.5) * sin(m.y * 3.7 + sin(m.x * 2.2) * 1.4) + 0.4 * sin(m.x * 7.3 - m.y * 5.9);
+    float mz = 1.0 - smoothstep(70.0, 120.0, distance(m, vec2(-240.0, -740.0)));
+    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.82, 0.86, 0.95), vec3(1.4, 1.24, 0.98), smoothstep(0.45, 0.75, dp)), mz); } // R30 迷樹：路面細碎暖光斑
   // R14 城鎮街道：土路也疊街道樹影（廣場外 27–140 m）
   float stz = (1.0 - smoothstep(110.0, 140.0, length(m))) * smoothstep(26.0, 29.0, length(m));
   diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.6, 0.64, 0.74), vec3(1.1, 1.04, 0.92), smoothstep(0.0, 0.4, c3)), stz);

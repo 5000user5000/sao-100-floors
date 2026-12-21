@@ -3,6 +3,7 @@ import * as T from '../floor-041/three.module.min.js';
 import { NODES, ROUTE, heightAt, rng, routeDist } from './data.js';
 import { Kit, G, roofGeo, arch } from './kit.js';
 import { worldMaterial, addCameraCut, GRASS_HOLES } from './dress.js';
+import { SPOTS } from './quest.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const H = (x, y) => heightAt(x, y);
@@ -131,6 +132,7 @@ export function buildZones(scene, col) {
     c *= mix(0.55, 1.35, smoothstep(-0.6, 0.7, groove)) * mix(0.85, 1.1, fiber) * (1.0 + 0.18 * patchy);
     c = mix(c, c * vec3(1.15, 1.0, 0.8), smoothstep(0.2, 0.9, patchy));
     c = mix(c, vec3(0.16, 0.2, 0.08), smoothstep(0.3, 0.8, vZN.y + 0.2 * groove) * 0.35);
+    c *= vec3(0.66, 0.68, 0.72); // R30 maze：前景樹幹壓暗、略冷，退成前景框
     diffuseColor.rgb = c; } }`);
   };
   mat.customProgramCacheKey = () => 'zones-bark-r15';
@@ -194,11 +196,20 @@ vec3 sluiceK = vec3(1.0), sluiceAdd = vec3(0.0);
     // R17：閘板前（主槽遠端）細碎水光，靜態閃點
     float sp = sin(vW2.x * 7.3 + sin(vW2.z * 5.1) * 2.0) * sin(vW2.z * 6.7 + sin(vW2.x * 4.3) * 2.0);
     sluiceAdd += wet * smoothstep(4.0, 12.0, al) * smoothstep(0.82, 0.95, sp) * vec3(0.55, 0.7, 0.85);
+    // R30 sluice：水痕改成亮的濕反光帶（中央到閘門），水窪沿帶排列；導板、拉桿暖光池與水痕上的暖倒影
+    float band = (1.0 - smoothstep(0.5, 2.0, ac)) * smoothstep(-6.0, 0.0, al) * floorF;
+    sluiceAdd += band * (vec3(0.22, 0.3, 0.38) * (0.7 + 0.3 * sin(al * 2.3 + ac * 4.0)) + vec3(0.6, 0.75, 0.9) * smoothstep(0.7, 0.95, sp));
+    float pudL = smoothstep(0.55, 0.8, pn) * (1.0 - smoothstep(2.0, 4.5, ac)) * floorF;
+    sluiceK *= mix(vec3(1.0), vec3(0.45, 0.5, 0.56), pudL); sluiceAdd += pudL * gl * vec3(0.25, 0.3, 0.36);
+    float lp = 1.0 - smoothstep(0.0, 5.5, distance(vW2.xz, vec2(${SPOTS.plate.x.toFixed(1)}, ${(-SPOTS.plate.y).toFixed(1)})));
+    float ll = 1.0 - smoothstep(0.0, 5.0, distance(vW2.xz, vec2(${SPOTS.lever.x.toFixed(1)}, ${(-SPOTS.lever.y).toFixed(1)})));
+    float pool = (lp * lp + ll * ll) * floorF;
+    sluiceAdd += pool * vec3(0.55, 0.34, 0.12) * (1.0 + 1.2 * (band + pudL));
     float cap = step(0.6, ny) * step(${top} - 0.5, vW2.y);
     diffuseColor.rgb *= mix(mix(0.5, 1.0, step(0.6, ny)) * vec3(0.9, 0.95, 1.05), vec3(1.0), cap) * (1.0 - floorF) + floorF;
     sluiceK *= mix(1.0, 0.72, cap * (1.0 - floorF)); // 前景石欄頂壓暗（光照後才看得出）
   } }`); };
-    const pk = mat.customProgramCacheKey?.bind(mat); mat.customProgramCacheKey = () => (pk ? pk() : '') + 'sluice-r16'; }
+    const pk = mat.customProgramCacheKey?.bind(mat); mat.customProgramCacheKey = () => (pk ? pk() : '') + 'sluice-r30'; }
   const cave = k.mesh(mat); cave.name = 'cave'; cave.receiveShadow = true;
   const lamps = glow.mesh(new T.MeshBasicMaterial({ vertexColors: true }));
   const swirl = new T.Group();

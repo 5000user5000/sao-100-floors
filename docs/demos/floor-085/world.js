@@ -366,7 +366,7 @@ const GRADES = [
   { id: 'lake', night: true, r: 160, tint: [0.86, 0.98, 1.12], sat: 0.86, con: 1.0, vig: 0.6, hemi: 1.0, sun: 1.5 },
   { id: 'sluice', r: 60, tint: [0.9, 0.96, 1.1], sat: 0.85, con: 1.05, vig: 0.5, hemi: 1.0, sun: 0.9 },
   { id: 'grotto', r: 60, tint: [0.93, 0.98, 1.05], sat: 0.86, con: 1.05, vig: 0.7, hemi: 0.9, sun: 0.95 },
-  { id: 'maze', r: 120, tint: [0.95, 1.0, 1.0], sat: 0.85, con: 1.08, vig: 0.75, hemi: 0.8, sun: 1.05 },
+  { id: 'maze', r: 120, tint: [0.98, 1.0, 1.04], sat: 1.05, con: 1.1, vig: 0.7, hemi: 0.8, sun: 1.15 },
   { id: 'bounty', r: 140, tint: [0.98, 1.0, 0.97], sat: 0.87, con: 1.06, vig: 0.7, hemi: 0.88, sun: 1.0 },
   { id: 'passage', r: 120, tint: [0.97, 1.0, 1.02], sat: 0.9, con: 1.05, vig: 0.65, hemi: 0.92, sun: 1.0 },
   { id: 'nidrat', night: false, r: 140, tint: [1, 1, 0.98], sat: 0.93, con: 1.04, vig: 0.6, hemi: 0.94, sun: 1.0 },

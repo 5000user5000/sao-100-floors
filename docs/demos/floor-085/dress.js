@@ -93,6 +93,9 @@ export function terrainMaterial(ground) {
       .replace('#include <common>', '#include <common>\nattribute vec4 splat;\nvarying vec4 vSplat;\nvarying vec3 vW;\nvarying vec3 vWN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSplat = splat;\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * normal);');
     sh.fragmentShader = sh.fragmentShader
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{ vec2 q2 = vW.xz; float cv = 1.0 - smoothstep(45.0, 65.0, distance(q2, vec2(-110.0, -1350.0)));
+  totalEmissiveRadiance += vec3(0.012, 0.016, 0.032) * cv * (1.0 - smoothstep(0.6, 0.85, normalize(vWN).y)); } // R30：陰面岩壁冷色補光，不再死黑`)
       .replace('#include <common>', `#include <common>
 uniform sampler2D t_grass, t_dirt, t_flagstone, t_sand, t_rockface;
 varying vec4 vSplat; varying vec3 vW; varying vec3 vWN; float vWet = 0.0;`)
@@ -135,9 +138,14 @@ diffuseColor.rgb *= mix(1.0, mix(0.52, 1.25, smoothstep(0.1, 0.5, ck)), bkt);
   float sh = smoothstep(-0.1, 0.35, bigS);
   diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.6, 0.68, 0.82), vec3(1.0), sh), mz);
   diffuseColor.rgb *= mix(vec3(1.0), vec3(1.12, 1.02, 0.84), mz * sp.x * sh);
-  float cave = max(1.0 - smoothstep(45.0, 65.0, distance(q, vec2(-110.0, -1350.0))), 1.0 - smoothstep(30.0, 50.0, distance(q, vec2(0.0, -1270.0))));
+  float dp = sin(q.x * 4.1 + sin(q.y * 2.7) * 1.5) * sin(q.y * 3.7 + sin(q.x * 2.2) * 1.4) + 0.4 * sin(q.x * 7.3 - q.y * 5.9);
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.88, 0.92, 0.98), vec3(1.32, 1.2, 0.95), smoothstep(0.45, 0.75, dp)), mz * (0.35 + 0.65 * sp.x)); // R30：細碎暖光斑，路面最強
+  float cave = 1.0 - smoothstep(45.0, 65.0, distance(q, vec2(-110.0, -1350.0))); // R30：石窟內段岩壁保留原色岩帶，只壓機關房
   float wall = 1.0 - smoothstep(0.6, 0.85, normalize(vWN).y);
-  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.5, 0.7), wall * cave);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.7, 0.92), wall * cave); // R30：牆面冷而不黑
+  { vec2 A = vec2(0.0, -1270.0), B = vec2(-110.0, -1350.0); vec2 ab = B - A; float t = clamp(dot(q - A, ab) / dot(ab, ab), 0.0, 1.0); float o = length(q - A - ab * t);
+    float cor = step(0.02, t) * step(t, 0.75) * (1.0 - wall); // R30 grotto 內段：石路中央暖亮、往崖腳壓暗
+    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(1.12, 1.06, 0.94), vec3(0.62, 0.64, 0.7), smoothstep(3.0, 9.0, o)), cor); }
   float ctr = 1.0 - smoothstep(6.0, 26.0, distance(q, vec2(-108.0, -1348.0)));
   diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.72, 0.76, 0.86), vec3(1.15, 1.08, 0.96), ctr), (1.0 - wall) * cave); }
 // target street R7: eaves side darker/cooler, road centre slightly warm
