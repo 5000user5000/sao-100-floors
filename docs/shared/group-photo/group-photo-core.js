@@ -12,6 +12,9 @@ export const PHOTO_DEFAULTS = {
   push: .8,          // seconds of the camera pushing in
   hold: .35,         // seconds the finished pose is held before the picture
   halfFov: 35, fullFov: 45,
+  tallFov: 50,       // a tall (phone) half shot: wider, so the camera stands nearer and the faces come out larger
+  tallSide: .5,      // in a tall picture the companions stand closer in
+  tallBack: .5,      // and a little further behind, so their shoulders tuck behind the leader's
   chest: 1.25,       // height of the chests above the feet, for the half-length shot
   landmarkReach: 30, // a landmark this near is turned behind the party and put in the full shot
 };
@@ -46,6 +49,9 @@ export function placeParty({at, heading, count = 3, free = () => true, side = PH
   return {layout:'line',spots:[line[1],line[0],line[2]].filter(Boolean)};
 }
 
+// Layout numbers for a picture of this shape: tall pictures stand the party closer.
+export const layoutFor = (aspect, d = PHOTO_DEFAULTS) => aspect < 1 ? {side:d.tallSide,back:d.tallBack,inward:d.inward} : {side:d.side,back:d.back,inward:d.inward};
+
 // Where a companion starts its walk: outside the picture on its own side.
 export function entryPoint(spot, heading, offstage = PHOTO_DEFAULTS.offstage) {
   const s = spot.slot === 'left' ? 1 : -1, [rx,rz] = right(heading);
@@ -73,12 +79,16 @@ export function frameShot({spots, ground = 0, heading, framing = 'half', aspect 
   const span = Math.max(.8,...spots.map(p => Math.hypot(p.x-cx,p.z-cz)))+.55;
   const [fx,fz] = fwd(heading), [rx,rz] = right(heading);
   const fov = framing === 'full' ? d.fullFov : d.halfFov, half = Math.tan(fov*rad/2);
+  if (framing === 'half' && aspect < 1) {
+    // A tall (phone) picture keeps a square from its middle (crop, width over height): the three faces fill its width, the chests
+    // its lower edge. The camera stands at eye height, so the faces look straight into it.
+    const fit = span-.37, h = Math.tan(d.tallFov*rad/2), dist = fit/(h*aspect)+.2;
+    return {fov:d.tallFov,crop:1,pos:[cx+fx*dist,ground+1.55,cz+fz*dist],look:[cx,ground+1.8+raise*.3,cz]};
+  }
   if (framing === 'half') {
     // Width of the trio and a head-and-chest height of about 1.2 m both fit.
-    // A tall (phone) picture is as wide as the trio and stands back for it: look higher so the floor does not fill it.
-    const tall = aspect < 1 ? .35 : 0;
     const dist = Math.max(span/(half*aspect),(.62+raise/2)/half)+.4, y = ground+d.chest+.18+raise/2;
-    return {fov,pos:[cx+fx*dist,y+.15+tall,cz+fz*dist],look:[cx,y-.02+tall*2,cz]};
+    return {fov,pos:[cx+fx*dist,y+.15,cz+fz*dist],look:[cx,y-.02,cz]};
   }
   // Whole bodies (about 2 m with headroom) fill two thirds of the height; with a landmark the camera stands back for it.
   const dist = Math.max(1.6/half,span*1.5/(half*aspect))+(landmark ? 2.6 : .8), y = ground+1.05;

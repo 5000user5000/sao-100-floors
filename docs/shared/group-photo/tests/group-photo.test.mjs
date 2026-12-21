@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PHOTO_DEFAULTS, placeParty, entryPoint, nearestLandmark, partyHeading, frameShot, watermarkText, readiness,
+import { PHOTO_DEFAULTS, layoutFor, placeParty, entryPoint, nearestLandmark, partyHeading, frameShot, watermarkText, readiness,
   createTimeline, headingTo } from '../group-photo-core.js';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a-b) < e, `${a} vs ${b}`);
@@ -60,6 +60,20 @@ test('half shot uses FOV 35 at chest height in front, full shot FOV 45 further b
   // A phone held upright looks higher, so the party is not lost above an empty floor.
   const tall = frameShot({spots,ground:2,heading:0,framing:'full',aspect:390/844,landmark:{at:[0,-10]}});
   assert.ok(tall.look[1] > full.look[1]+1);
+});
+
+test('a tall picture stands the party closer and keeps a square of the faces from eye height', () => {
+  assert.deepEqual(layoutFor(16/9),{side:.9,back:.4,inward:20});
+  assert.deepEqual(layoutFor(390/844),{side:.5,back:.5,inward:20});
+  const {spots} = placeParty({at:[0,0],heading:0,...layoutFor(390/844)});
+  const tall = frameShot({spots,heading:0,framing:'half',aspect:390/844}), wide = frameShot({spots,heading:0,framing:'half',aspect:16/9});
+  assert.equal(tall.crop,1);
+  assert.equal(wide.crop,undefined);
+  near(tall.pos[1],1.55);
+  assert.ok(tall.look[1] > 1.6 && tall.look[1] < 2,'the square is centred above the chests');
+  // The visible width at the party is about 1.6 m: the faces fill it.
+  const dist = Math.hypot(tall.pos[0],tall.pos[2]-spots[1].z), width = 2*dist*Math.tan(tall.fov*Math.PI/360)*390/844;
+  assert.ok(width > 1.3 && width < 2,`${width}`);
 });
 
 test('watermark text', () => {

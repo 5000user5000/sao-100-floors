@@ -1,7 +1,7 @@
 // Group photo (S37): the party steps in, takes a pose, the camera pushes in and a picture is taken by itself, then a
 // preview offers to save or share, to take another with the next pose, or to close. The floor brings the heroes, the
 // pose data and the checks; this module owns the order, the camera, the picture and the preview.
-import { PHOTO_DEFAULTS, placeParty, entryPoint, nearestLandmark, partyHeading, frameShot, watermarkText, readiness,
+import { PHOTO_DEFAULTS, layoutFor, placeParty, entryPoint, nearestLandmark, partyHeading, frameShot, watermarkText, readiness,
   createTimeline, headingTo } from './group-photo-core.js';
 
 const smooth = t => t*t*(3-2*t);
@@ -22,6 +22,7 @@ html.gp-busy .gp-hide-while-photo,html.gp-busy [data-gp-hide]{visibility:hidden!
 .gp-row button.gp-main{background:#e8eef6;color:#122;border-color:#e8eef6}
 .gp-close{position:absolute;top:-8px;right:-8px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.6);background:rgba(20,30,44,.9);color:#fff;font-size:18px;cursor:pointer}
 .gp-note{opacity:.85;font-size:13px}
+.gp-flash{position:fixed;inset:0;z-index:2147483001;background:#fff;pointer-events:none}
 @media (max-width:700px){.gp-card img{max-height:58vh}.gp-row button{padding:0 14px}}
 `;
 const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l1.6-2.2h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.2" r="3.6"/></svg>';
@@ -57,7 +58,7 @@ export function createGroupPhoto(options) {
   const {THREE, renderer, scene, camera, leader, companions = () => [], loadCompanion, poses, ground = () => 0, free = () => true,
     hideForShot = () => () => {}, canShoot = () => true, budget = () => true, landmarks = [], level = () => 'laptop',
     notify = () => {}, occluders = () => [], onBusy = () => {}, key = 'KeyP', root = document.body, labels = {},
-    quality = {}, defaults = {}} = options;
+    quality = {}, defaults = {}, look = () => {}} = options;
   const render = options.render ?? (() => renderer.render(scene,camera));
   const d = {...PHOTO_DEFAULTS,...defaults};
   const mark = options.watermark === false ? null : {on:true,date:true,...options.watermark};
@@ -68,9 +69,35 @@ export function createGroupPhoto(options) {
   let timeline = null, cast = [], restore = null, framing = 'half', view = null, from = null, landmark = null, heading = 0;
   let preview = null, blob = null, url = null, unclear = [], fovWas = camera.fov, solo = false, time = 0, winker = 0, wasHeading = 0;
   const buttons = new Set();
+  let flash = null, flashAt = 0;
 
+  // Portrait lighting while the party stands (as the floor's still-picture mode): a warm key on the faces from the
+  // camera side and a cool rim from behind. options.faceLight false leaves the scene's own light alone.
+  const lightOpt = options.faceLight === false ? null : {key:0xfff0e0,keyPower:2,rim:0xa8c8ff,rimPower:3.5,...options.faceLight};
+  let rig = null;
+  function faceLights(on) {
+    if (!lightOpt) return;
+    if (on && !rig) {
+      const key = new THREE.SpotLight(lightOpt.key,0,8,.5,.6,1.5), rim = new THREE.SpotLight(lightOpt.rim,0,8,.6,.5,1.5);
+      key.name = 'GroupPhoto key light'; rim.name = 'GroupPhoto rim light';
+      rig = {key,rim}; scene.add(key,key.target,rim,rim.target);
+    } else if (!on && rig) {
+      for (const l of [rig.key,rig.rim]) { scene.remove(l,l.target); l.dispose(); }
+      rig = null;
+    }
+  }
+  function aimLights(k) {
+    if (!rig || !cast.length) return;
+    const n = cast.length, at = new THREE.Vector3(cast.reduce((s,c) => s+c.spot.x,0)/n,Math.min(...cast.map(c => c.y))+1.5,cast.reduce((s,c) => s+c.spot.z,0)/n);
+    const lens = camera.position;
+    rig.key.position.copy(at).lerp(lens,.45); rig.key.position.y += .5; rig.key.target.position.copy(at);
+    rig.rim.position.copy(at).lerp(lens,-.6); rig.rim.position.y += 1.2; rig.rim.target.position.copy(at);
+    rig.key.intensity = lightOpt.keyPower*k; rig.rim.intensity = lightOpt.rimPower*k;
+  }
   function setBusy(on) {
     document.documentElement.classList.toggle('gp-busy',on);
+    faceLights(on);
+    look(on);
     onBusy(on);
     refresh();
   }
@@ -151,7 +178,7 @@ export function createGroupPhoto(options) {
     const keep = new Set([leader.object].filter(Boolean)), aspect = innerWidth/Math.max(1,innerHeight);
     let best = want, worst = Infinity;
     for (const turn of [0,15,-15,30,-30]) {
-      const h = want+turn*Math.PI/180, {spots} = placeParty({at,heading:h,free,side:d.side,back:d.back,inward:d.inward});
+      const h = want+turn*Math.PI/180, {spots} = placeParty({at,heading:h,free,...layoutFor(aspect,d)});
       const n = clutter(frameShot({spots,ground:y,heading:h,framing:'full',aspect,landmark,d}),keep);
       if (n < worst) { best = h; worst = n; }
       if (!n) break;
@@ -168,7 +195,7 @@ export function createGroupPhoto(options) {
     wasHeading = at.heading;
     heading = facing([at.x,at.z],partyHeading([at.x,at.z],at.heading,landmark),at.y);
     const ids = solo ? [] : companions().slice(0,2);
-    const layout = placeParty({at:[at.x,at.z],heading,count:1+ids.length,free,side:d.side,back:d.back,inward:d.inward});
+    const layout = placeParty({at:[at.x,at.z],heading,count:1+ids.length,free,...layoutFor(innerWidth/Math.max(1,innerHeight),d)});
     framing = 'half';
     timeline = createTimeline({poses,d});
     timeline.start();
@@ -195,7 +222,8 @@ export function createGroupPhoto(options) {
     });
     if (actors.some(a => !a) || cast.length < 1+ids.length && !solo) notify('同伴載入失敗，改為單人合照');
     if (cast.some(c => c.mode === 'fade')) { timeline = createTimeline({poses,d,fade:true}); timeline.start(); }
-    winker = Math.floor(Math.random()*cast.length);
+    // One companion winks (never the leader, whose face is the picture's centre); the next picture passes it on.
+    winker = cast.length > 1 ? 1+Math.floor(Math.random()*(cast.length-1)) : -1;
     cast.forEach(c => c.actor.opacity?.(c.mode === 'fade' ? 0 : 1));
     view = shotFor('full');
     return true;
@@ -207,10 +235,12 @@ export function createGroupPhoto(options) {
     renderer.setPixelRatio(phone ? quality.phoneRatio ?? 1.5 : quality.pixelRatio ?? 2);
     for (const [l] of was) { l.shadow.mapSize.setScalar(quality.shadow ?? 2048); l.shadow.map?.dispose(); l.shadow.map = null; }
     render();
-    const src = renderer.domElement, out = document.createElement('canvas');
-    out.width = src.width; out.height = src.height;
+    // A tall half shot keeps a square from the middle of the screen, where the faces are (see frameShot).
+    const src = renderer.domElement, out = document.createElement('canvas'), crop = cast.target?.crop;
+    const h = crop ? Math.min(src.height,Math.round(src.width/crop)) : src.height, top = Math.round((src.height-h)/2);
+    out.width = src.width; out.height = h;
     const ctx = out.getContext('2d');
-    ctx.drawImage(src,0,0);
+    ctx.drawImage(src,0,top,src.width,h,0,0,src.width,h);
     if (mark?.on) drawWatermark(ctx,watermarkText(mark));
     renderer.setPixelRatio(ratio);
     for (const [l,size] of was) { l.shadow.mapSize.setScalar(size); l.shadow.map?.dispose(); l.shadow.map = null; }
@@ -220,6 +250,8 @@ export function createGroupPhoto(options) {
     window.__groupPhoto = {blob,url,width:out.width,height:out.height,pose:timeline?.pose?.id,framing,solo};
     timeline?.shot();
     showPreview();
+    flash?.remove();
+    flash = document.createElement('div'); flash.className = 'gp-flash'; root.append(flash); flashAt = time;
   }
 
   function fileName() { return `sao-group-photo-${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.png`; }
@@ -255,7 +287,7 @@ export function createGroupPhoto(options) {
     root.append(preview);
   }
   function hidePreview() { preview?.remove(); preview = null; }
-  function next() { if (!timeline?.next()) return false; hidePreview(); view = shotFor('full'); return true; }
+  function next() { if (!timeline?.next()) return false; hidePreview(); if (cast.length > 2) winker = winker === 1 ? 2 : 1; view = shotFor('full'); return true; }
   function reframe() {
     framing = framing === 'half' ? 'full' : 'half';
     if (!timeline?.next(true)) return false;
@@ -283,6 +315,8 @@ export function createGroupPhoto(options) {
   // Each frame, after the floor's own camera and poses, before the picture is drawn.
   function update(dt) {
     time += dt;
+    // The shutter: a white flash that fades over 0.35 s (timed by the game clock, so a recording steps it too).
+    if (flash) { const k = 1-(time-flashAt)/.35; if (k <= 0) { flash.remove(); flash = null; } else flash.style.opacity = String(.85*k*k); }
     if (!timeline) return;
     const phase = timeline.update(dt);
     if (phase === 'done') return finish();
@@ -322,6 +356,7 @@ export function createGroupPhoto(options) {
       if (!cast.target || cast.target.kind !== framing) cast.target = {kind:framing,...(framing === 'full' ? view : shotFor('half'))};
       aimAt(blend(view,cast.target,smooth(k)));
     } else if (cast.target) aimAt(cast.target);
+    aimLights(phase === 'enter' ? 0 : phase === 'leave' ? 1-k : phase === 'pose' ? Math.min(1,k*2) : 1);
     if (phase === 'shoot' && !cast.shooting) { cast.shooting = true; shoot().finally(() => { cast.shooting = false; }); }
     if (phase === 'pose') cast.target = null;
   }
