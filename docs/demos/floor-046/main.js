@@ -1,6 +1,6 @@
 // 第 46 層｜無字殿前・倒影戰（Boss 戰切片）入口
 // 渲染：WebGLRenderer（TECH_STACK 手冊流派一），Three.js r187；純單機、無網路同步、不寫任何存檔。
-// 網址參數：?flags=schedule,forced,sketch（世界旗標模擬）、?phase=2|3（偵錯：從該階段開始）、?boss=<glb>（換 Boss 模型）、?debug=1（開偵錯掛鉤）
+// 網址參數：?flags=schedule,forced,sketch（世界旗標模擬）、?phase=2|3（偵錯：從該階段開始）、?boss=<glb>（換 Boss 模型）、?debug=1（開偵錯掛鉤＋HUD 偵錯數字）、?shot=1（只開掛鉤、不顯示偵錯數字，供驗收截圖）
 import * as THREE from 'three';
 import { resolveFlags, PAV, POND, P2, HP_P1_END, HP_P2_END } from './config.js';
 import { buildWorld } from './world.js';
@@ -10,6 +10,7 @@ import { createBoss } from './boss.js';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.get('debug') === '1';
+const HOOKS = DEBUG || params.get('shot') === '1';   // 截圖用：有掛鉤、沒有偵錯數字
 const startPhase = Math.min(3, Math.max(1, +(params.get('phase') || 1)));
 const flags = resolveFlags(location.search);
 const $ = (id) => document.getElementById(id);
@@ -268,7 +269,7 @@ function jump(name) {
   } else throw new Error('unknown jump ' + name);
   S.paused = true; msgT = 0; hud.msg.hidden = true; updateCamera(1); updateHud(0, 0); return { name, simSec: t, phase: boss.phase, window: boss.window && boss.window.kind, target: boss.p2.target + 1, bossPos: boss.root.position.toArray().map((v) => +v.toFixed(1)), playerHp: player.hp, events: boss.events.slice(-6) };
 }
-if (DEBUG) {
+if (HOOKS) {
   window.__demo = {
     THREE, scene, camera, renderer, world, boss, player, S, flags, bossRig,
     start, free(p, t, fov) { S.free = p ? { p, t, fov } : null; },
