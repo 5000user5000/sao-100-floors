@@ -53,6 +53,7 @@ status: integration_guide
 |S31|租攤位、寄售物品、NPC 店員代售與櫃台保管箱|可用|docs/shared/stall/README.md docs/shared/stall/stall.js#createStall,STALL_VERSION|
 |S32|命中頓幀、相機震動、FOV 收縮與手機震動|可用|docs/shared/feel/README.md docs/shared/feel/feel.js#createFeel,hitStop,createShake,createBuzz,createPunch,browserVibrate,EVENTS,STOPS,PULSES|
 |S34|角色動漫描邊（骨架角色可用、遠距變細、手機降級）|可用|docs/shared/outline/README.md docs/shared/outline/outline.js#createOutline docs/shared/outline/outline-core.js#DEFAULTS,LEVELS,levelConfig,widthAt,approach,pickMeshes|
+|S35|湖、港灣、淺灘水面材質（水深漸變、岸邊泡沫、手機版）|可用|docs/shared/water/README.md docs/shared/water/water-material.js#createWaterMaterial docs/shared/water/water-core.js#resolveWater,createWaterClock,fillDepth,shoreMix,PRESETS,DEFAULTS|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -278,6 +279,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S34　角色描邊
 
 適用：樓層要讓角色、NPC 或怪物有動漫風的外框線，或要標示任務目標物。先讀 `docs/shared/outline/README.md`。three.js 由樓層傳入，`createOutline(THREE,{level})` 建立，`add(id,root,{color,width})` 註冊角色，每幀 `update(dt,camera,寬,高)`。線寬以螢幕像素計，遠了變細、超過距離不畫。每個描邊網格多一次繪製，手機用 `phone`，關閉用 `off`。驗骨架動作時線跟著動、遠近線寬變化、`off` 不增加繪製次數，執行 `node --test docs/shared/outline/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S35　水面
+
+適用：樓層有湖、港灣、淺灘或水池。來源：第 24 層港灣湖面、第 85 層石窟湖。先讀 `docs/shared/water/README.md`。用 `createWaterMaterial(T,{preset,phone,...})` 建立，`T` 為樓層的 three.js；網格要有 `depth` 頂點屬性，用 `fillDepth(位置,水面高度,groundAt)` 算，陸地為負數自動隱藏。每幀 `update(dt,{sun,night,sky,paused})`。預設有 `harbor`、`reed`、`grotto`，顏色、波紋、泡沫寬度都可覆寫；手機傳 `phone` 省略細波紋。不含倒影、折射與水下效果。驗岸邊泡沫、陸地不顯示、暫停時靜止，執行 `node --test docs/shared/water/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 
