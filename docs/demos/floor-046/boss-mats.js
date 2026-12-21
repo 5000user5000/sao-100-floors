@@ -30,12 +30,13 @@ vec3 bxBump(vec3 surfPos, vec3 N, float h, float scale) {
   return normalize(abs(det) * N - grad);
 }`;
 
-function patch(mat, key, { vert = '', vertMain = '', frag = '', afterMap = '', afterRough = '', afterNormal = '', afterLights = '' }) {
+function patch(mat, key, { vert = '', vertMain = '', frag = '', afterMap = '', afterRough = '', afterNormal = '', afterLights = '', afterColor = '' }) {
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${vert}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${vertMain}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${VORONOI}\n${frag}`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${afterMap}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${afterColor}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${afterRough}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${afterNormal}`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${afterLights}`);
@@ -44,21 +45,29 @@ function patch(mat, key, { vert = '', vertMain = '', frag = '', afterMap = '', a
   mat.needsUpdate = true;
 }
 
+// 靜止姿勢下的頂點位置（公尺，模型根座標）。glb 用了 KHR_mesh_quantization，position 是正規化整數，
+// 必須乘上節點矩陣才是真實尺寸；裂紋、紋理的頻率都以公尺為準。
+function restPos(mesh, rootInv) {
+  const p = mesh.geometry.attributes.position, M = new THREE.Matrix4().multiplyMatrices(rootInv, mesh.matrixWorld), v = new THREE.Vector3(), a = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M); a[i * 3] = v.x; a[i * 3 + 1] = v.y; a[i * 3 + 2] = v.z; }
+  mesh.geometry.setAttribute('aBxP', new THREE.BufferAttribute(a, 3));
+  return a;
+}
+
 // 每個背甲頂點離最近盾溝頂點的距離 → 0（溝緣）…1（盾片中央）
-function scuteWeight(shellMesh, grooveMesh) {
-  const gp = grooveMesh.geometry.attributes.position, sp = shellMesh.geometry.attributes.position;
-  const CELL = 0.35, grid = new Map(), key = (x, y, z) => `${x},${y},${z}`;
-  for (let i = 0; i < gp.count; i++) {
-    const k = key(Math.floor(gp.getX(i) / CELL), Math.floor(gp.getY(i) / CELL), Math.floor(gp.getZ(i) / CELL));
+function scuteWeight(shellMesh, sp, gp) {
+  const CELL = 0.4, grid = new Map(), key = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512);
+  for (let i = 0; i < gp.length / 3; i++) {
+    const k = key(Math.floor(gp[i * 3] / CELL), Math.floor(gp[i * 3 + 1] / CELL), Math.floor(gp[i * 3 + 2] / CELL));
     let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(i);
   }
-  const out = new Float32Array(sp.count), MAXD = 0.75, R = Math.ceil(MAXD / CELL);
-  for (let i = 0; i < sp.count; i++) {
-    const x = sp.getX(i), y = sp.getY(i), z = sp.getZ(i), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), cz = Math.floor(z / CELL);
+  const n = sp.length / 3, out = new Float32Array(n), MAXD = 0.8, R = Math.ceil(MAXD / CELL);
+  for (let i = 0; i < n; i++) {
+    const x = sp[i * 3], y = sp[i * 3 + 1], z = sp[i * 3 + 2], cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), cz = Math.floor(z / CELL);
     let best = MAXD * MAXD;
     for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let c = -R; c <= R; c++) {
       const arr = grid.get(key(cx + a, cy + b, cz + c)); if (!arr) continue;
-      for (const j of arr) { const dx = gp.getX(j) - x, dy = gp.getY(j) - y, dz = gp.getZ(j) - z, d = dx * dx + dy * dy + dz * dz; if (d < best) best = d; }
+      for (const j of arr) { const dx = gp[j * 3] - x, dy = gp[j * 3 + 1] - y, dz = gp[j * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz; if (d < best) best = d; }
     }
     out[i] = Math.sqrt(best) / MAXD;
   }
@@ -67,6 +76,8 @@ function scuteWeight(shellMesh, grooveMesh) {
 
 export function applyBossMaterials(rig) {
   const byName = new Map(); const meshes = [];
+  rig.scene.updateMatrixWorld(true);
+  const rootInv = new THREE.Matrix4().copy(rig.scene.matrixWorld).invert();
   rig.scene.traverse((o) => { if (!o.isMesh) return; meshes.push(o); const m = o.material; if (m && m.name) { if (!byName.has(m.name)) byName.set(m.name, []); byName.get(m.name).push(o); } });
 
   // ---- 1. 頭、頸、前肢的亮皮 ----
@@ -75,15 +86,15 @@ export function applyBossMaterials(rig) {
     const bright = skin[0].material.clone(); bright.name = 'M_bixi_skin_fore';
     bright.color.setRGB(1, 1, 1);
     patch(bright, 'bx-skin-fore', {
-      vert: 'varying vec3 vBxP;', vertMain: 'vBxP = position;', frag: 'varying vec3 vBxP;',
+      vert: 'attribute vec3 aBxP; varying vec3 vBxP;', vertMain: 'vBxP = aBxP;', frag: 'varying vec3 vBxP;',
       afterMap: `{ float st = smoothstep(0.35, 0.75, bxNoise(vec3(vBxP.x * 9.0, vBxP.y * 2.0, vBxP.z * 1.2)));
-        // 皮膚貼圖平均反照率約 0.18／0.15／0.09（深褐皮革）；頭頸、前肢改成約 0.55／0.5／0.38 的淡赭黃，保留貼圖的皺紋明暗
+        // 皮膚貼圖平均反照率約 0.18／0.15／0.09（深褐皮革）；頭頸、前肢改成約 0.5／0.44／0.31 的淡赭黃，保留貼圖的皺紋明暗
         float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) / 0.15;
-        diffuseColor.rgb = vec3(0.58, 0.53, 0.4) * clamp(0.65 + 0.35 * lum, 0.5, 1.3) * mix(0.85, 1.1, st); }`,   // 縱向淡紋（龜頭常見的縱斑）
+        diffuseColor.rgb = vec3(0.5, 0.44, 0.31) * clamp(0.65 + 0.35 * lum, 0.5, 1.3) * mix(0.85, 1.1, st); }`,   // 縱向淡紋（龜頭常見的縱斑）
     });
     const fore = new Set();
     for (const k of ['neck', 'head', 'jaw', 'foreL', 'foreR']) if (rig[k]) rig[k].traverse((o) => { if (o.isMesh) fore.add(o); });
-    for (const o of fore) if (o.material && o.material.name === 'M_bixi_skin') o.material = bright;
+    for (const o of fore) if (o.material && o.material.name === 'M_bixi_skin') { o.material = bright; restPos(o, rootInv); }
     rig.mats.add(bright);
     for (const m of new Set(skin.map((o) => o.material))) if (m !== bright) m.color.multiplyScalar(0.7);   // 後肢、尾巴略暗：前亮後暗
   }
@@ -91,23 +102,26 @@ export function applyBossMaterials(rig) {
   // ---- 2. 背甲老釉 ----
   const shell = byName.get('M_bixi_shell'), groove = byName.get('M_bixi_shell_groove');
   if (shell && groove) {
-    for (const s of shell) { const g = groove.find((o) => o.parent === s.parent) || groove[0]; scuteWeight(s, g); }
+    for (const s of shell) { const g = groove.find((o) => o.parent === s.parent) || groove[0]; scuteWeight(s, restPos(s, rootInv), restPos(g, rootInv)); }
     for (const m of new Set(shell.map((o) => o.material))) {
     m.color.setRGB(0.5, 0.64, 0.64);                     // 原 0.60/0.80/0.78：整體壓暗
     if (m.normalScale) m.normalScale.multiplyScalar(0.8);
     if (m.clearcoat !== undefined) { m.clearcoat = Math.min(m.clearcoat, 0.22); m.clearcoatRoughness = Math.max(m.clearcoatRoughness, 0.4); }   // 原 0.45：老釉不該像拋光石
     patch(m, 'bx-shell-glaze', {
-      vert: 'attribute float aScute; varying float vScute; varying vec3 vBxP;', vertMain: 'vScute = aScute; vBxP = position;',
+      vert: 'attribute float aScute; attribute vec3 aBxP; varying float vScute; varying vec3 vBxP;', vertMain: 'vScute = aScute; vBxP = aBxP;',
       frag: 'varying float vScute; varying vec3 vBxP; float bxGlaze; float bxCr;',
       afterMap: `
         diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.55);   // 釉下紋理減彩，不像大理石紋
         bxGlaze = smoothstep(0.08, 0.85, vScute) * (0.8 + 0.4 * bxNoise(vBxP * 2.3));      // 釉層厚度：盾片中央厚、溝緣薄
-        { float big = bxCrack(vBxP * 3.2), fine = bxCrack(vBxP * 11.0 + 7.3);
-          bxCr = max(1.0 - smoothstep(0.0, 0.045, big), 0.55 * (1.0 - smoothstep(0.0, 0.035, fine))) * (0.35 + 0.65 * bxGlaze); }
+        { vec3 q = vBxP + 0.35 * vec3(bxNoise(vBxP * 1.3), bxNoise(vBxP * 1.3 + 4.1), bxNoise(vBxP * 1.3 + 8.7));   // 扭曲座標，裂片不成規則多邊形
+          float big = bxCrack(q * 2.6), fine = bxCrack(q * 9.0 + 7.3);
+          bxCr = max(1.0 - smoothstep(0.0, 0.03 + 0.03 * bxNoise(q * 6.0), big), 0.45 * (1.0 - smoothstep(0.0, 0.03, fine))) * (0.3 + 0.7 * bxGlaze) * smoothstep(0.2, 0.6, bxNoise(q * 0.9) + 0.3); }
         { vec3 body = diffuseColor.rgb * vec3(0.62, 0.58, 0.5);                            // 釉薄處透出灰褐胎色
-          diffuseColor.rgb = mix(body * 0.85, diffuseColor.rgb * vec3(0.95, 1.02, 1.06), bxGlaze);
-          diffuseColor.rgb *= 1.0 - 0.5 * bxCr; }                                          // 開片吃進污垢
+          diffuseColor.rgb = mix(body * 0.62, diffuseColor.rgb, bxGlaze); }
       `,
+      // 頂點色（青苔）乘完之後再上釉：釉厚的盾片中央蓋住青苔、呈天青；溝緣釉薄，青苔與胎色露出
+      afterColor: `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.29, 0.28) * (0.8 + 0.4 * bxNoise(vBxP * 1.7)), 0.5 * smoothstep(0.15, 1.0, bxGlaze));
+        diffuseColor.rgb *= 1.0 - 0.38 * bxCr;`,                                             // 開片吃進污垢
       afterRough: 'roughnessFactor = clamp(mix(0.92, 0.6, bxGlaze) + 0.3 * bxCr, 0.45, 1.0) * mix(1.0, roughnessFactor, 0.3);',
       afterNormal: 'normal = bxBump(-vViewPosition, normal, -bxCr * 0.006, 1.0);',
       afterLights: '#ifdef USE_CLEARCOAT\n material.clearcoat *= bxGlaze * (1.0 - bxCr);\n material.clearcoatRoughness = max(material.clearcoatRoughness, 0.4 + 0.4 * bxCr);\n#endif',
@@ -139,12 +153,12 @@ export function applyBossMaterials(rig) {
         float h = clamp((vSP.y - BX_Y0) / (BX_Y1 - BX_Y0), 0.0, 1.0);                       // 0 碑腳 … 1 碑頂
         float u = vSP.x + vSP.z * 1.7;                                                     // 橫向座標（正面、側面都用）
         float col = bxNoise(vec3(u * 3.2, 0.0, 1.7));                                      // 每一道流痕的起點強度
-        float len = 0.25 + 0.75 * bxNoise(vec3(u * 3.2, 5.0, 0.3));                         // 流痕往下流多長
-        float streak = smoothstep(0.35, 0.75, bxNoise(vec3(u * 7.5, vSP.y * 0.55, 3.1))) * smoothstep(1.0 - len, 1.0, h + 0.08 * bxNoise(vSP * 4.0));
+        float len = 0.4 + 0.6 * bxNoise(vec3(u * 3.2, 5.0, 0.3));                         // 流痕往下流多長
+        float streak = smoothstep(0.3, 0.62, bxNoise(vec3(u * 6.0, vSP.y * 0.45, 3.1))) * smoothstep(1.0 - len, 1.0, h + 0.08 * bxNoise(vSP * 4.0));
         bxWet = clamp(streak * (0.6 + 0.6 * col) + smoothstep(0.86, 1.0, h) * 0.5, 0.0, 1.0);
         float cal = smoothstep(0.5, 0.78, bxNoise(vec3(u * 11.0, vSP.y * 0.35, 8.0))) * smoothstep(0.2, 0.9, h) * smoothstep(0.25, 0.7, col) * (1.0 - bxWet * 0.6);
         bxCal = cal * (0.6 + 0.4 * bxNoise(vSP * 9.0));
-        diffuseColor.rgb *= 0.86 * mix(vec3(1.0), vec3(0.36, 0.37, 0.32), bxWet);          // 碑石整體略舊；深色水痕（含水、藻）
+        diffuseColor.rgb *= 0.86 * mix(vec3(1.0), vec3(0.3, 0.31, 0.26), bxWet);          // 碑石整體略舊；深色水痕（含水、藻）
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.79, 0.74), bxCal * 0.85);     // 白色碳酸鈣流痕
       }`,
       afterRough: 'roughnessFactor = clamp(roughnessFactor - 0.25 * bxWet + 0.15 * bxCal, 0.35, 1.0);',
