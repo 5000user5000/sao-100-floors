@@ -46,6 +46,7 @@ status: integration_guide
 |S24|採集與製作的小遊戲（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲、伐木）|可用|docs/shared/minigames/README.md docs/shared/minigames/index.js#createMinigame docs/shared/minigames/core.js#grantToInventory,craftWithOutcome docs/shared/minigames/fishing.js#createFishing docs/shared/minigames/herbs.js#createHerbGathering docs/shared/minigames/alchemy.js#createBrew docs/shared/minigames/mining.js#createMining docs/shared/minigames/smithing.js#createSmithing,smithingBonus docs/shared/minigames/cooking.js#createCooking docs/shared/minigames/bugs.js#createBugCatching docs/shared/minigames/woodcutting.js#createWoodcutting docs/shared/minigames/panel.js#mountMinigamePanel docs/shared/minigames/scenes.js#createScenes docs/shared/minigames/sfx.js#createMinigameSfx docs/shared/minigames/sample-data.js#FISH,ORES,SMITH_RECIPES,DISHES,HERBS,BREWS,BUGS,TREES docs/shared/minigames/tests/helpers.mjs#run|
 |S25|手機或低階裝置畫面卡頓、要自動降低解析度|可用|docs/shared/dynres/README.md docs/shared/dynres/dynres.js#createDynres,step,createState,enabled,DEFAULTS|
 |S26|玩家中毒、出血、緩速、暈眩等異常與藥水增益的計時|可用|docs/shared/status/README.md docs/shared/status/status.js#createStatus,DEFAULT_GRACE docs/shared/status/example-floor-024.js#floor024Kinds,floor024Casts,floor024Buffs|
+|S27|大招出手前的特寫、喊招與命中閃光|可用|docs/shared/burst/README.md docs/shared/burst/burst-cinema.js#createCinema,prefersReducedMotion,DEFAULTS docs/shared/burst/burst-overlay.js#createBurstOverlay,OVERLAY_DEFAULTS|
 |S29|快捷傳送、路石解鎖、傳送淡出淡入|可用|docs/shared/travel/README.md docs/shared/travel/travel.js#createTravel,allOpen,TEXTS,REASONS,TIMING|
 |S30|角色眨眼、受擊與微笑表情|可用|docs/shared/avatar/README.md docs/shared/avatar/expression.js#createExpression,paintExpression,findFaces,EXPRESSION_NAMES,EXPRESSION_TIMING|
 |S31|租攤位、寄售物品、NPC 店員代售與櫃台保管箱|可用|docs/shared/stall/README.md docs/shared/stall/stall.js#createStall,STALL_VERSION|
@@ -246,6 +247,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S26　玩家異常與增益狀態
 
 適用：樓層有怪物命中附帶異常、行動鎖定或藥水增益。先讀 `docs/shared/status/README.md`。用 `createStatus({vitals,kinds,buffs,casts,grace,roll,immune})` 建立，狀態種類、數值與名稱全部由樓層傳入，範例表在 `example-floor-024.js`。命中時 `afflict(來源)`，喝藥 `boost(id,大小,秒數)`，每幀 `step(dt)`，移動乘 `pace`，`stunned` 時擋輸入，HUD 用 `view()`。數值規範以 S16 為準，本模組只管計時與觸發，不含畫面與存檔。驗持續傷害不扣最後 1 點、鎖定後保護時間、增益取大，執行 `node --test docs/shared/status/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S27　大招特寫
+
+適用：樓層有大招或必殺技，想在出手前停住戰鬥並喊出招式名。先讀 `docs/shared/burst/README.md`。`burst-cinema.js` 的 `createCinema` 只算時間，不碰 DOM；`burst-overlay.js` 的 `createBurstOverlay` 會在指定容器加一層 DOM 疊在畫布上，`destroy()` 清除。放招 `start(skill,color)`，每個固定步 `step()` 回傳技能時才真正出招，命中 `hit(last)`，畫面 `overlay.render(view)`，暫停時傳 `null`。減少動態用 `prefersReducedMotion()` 傳入 `calm`。運鏡、停敵與音效由樓層處理。驗特寫長度、最後一擊閃光較大、減少動態時不閃光，執行 `node --test docs/shared/burst/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### S29　路石快捷傳送
 
