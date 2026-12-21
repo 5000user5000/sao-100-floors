@@ -84,7 +84,7 @@ import { createWater } from './water.js';
 import { harborSound } from './audio.js';
 import { createMusic, loadScores } from './music.js';
 import { makeClerk } from './clerk.js';
-import { loadNpc, loadProps } from './npcs.js';
+import { loadNpc, loadProps, lodFile } from './npcs.js';
 import { createFolk } from './folk.js';
 import { createTownLife } from './town-life.js';
 import { folk } from './folk-places.js';
@@ -204,14 +204,14 @@ export async function start() {
   scene.add(player);
   player.position.y = .8;
   const [prop, hero, recorder] = await Promise.all([
-    loadProps(), createHeroes(player,store), loadNpc('./npc_hoen.glb',[seat.center[0],.8,-seat.center[1]],-1.35)
+    loadProps(), createHeroes(player,store), loadNpc(lodFile('./npc_hoen.glb',level),[seat.center[0],.8,-seat.center[1]],-1.35)
   ]);
   // Night fill so the walker stays readable between the path lamps.
   const glow = new T.PointLight(0xbcd2ff,0,9,1.4);
   glow.position.set(2.2,2.6,.8);
   player.add(glow);
   scene.add(recorder.model);
-  const updateFolk = createFolk(scene);
+  const updateFolk = createFolk(scene,() => level);
   const lookDir = new T.Vector3();
   const townLife = arena ? null : createTownLife({scene,data:cityData,ground:footing({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir)});
   const harbor = await loadHarbor(scene,land);
@@ -359,7 +359,7 @@ const nearLayer = createNearLayer({scene,camera});
     mount:(game,o) => mountLife(game,o,mg)});
   let mg = null;
   loadMinigames().then(m => { mg = m; if (m) { life.attach(m); folkLines.fisher.lines.push(...life.chatLines('fishing_fisher')); } dayBoard?.rearm(); });
-  const herbalist = createHerbalist(scene,{height:(x,z) => footing({city,land})(x,z)}), herbView = createHerbView(scene,{herbs,height:(x,z) => footing({city,land})(x,z)});
+  const herbalist = createHerbalist(scene,{height:(x,z) => footing({city,land})(x,z),quality:() => level}), herbView = createHerbView(scene,{herbs,height:(x,z) => footing({city,land})(x,z)});
   // The awning of the stall keeps the third-person camera out of it, like the shop boxes do.
   { const {at:[cx,cy],size:[w,d]} = herbalistData.cart, box = block(scene,[w+.1,2.3,d+.1],[cx,(footing({city,land})(cx,-cy) ?? .8)+1.15,-cy],0); box.visible = false; solids.push(box); }
   const chests = createChests({store,bag,wallet,sfx,busy:() => paused(),say:text => progress.say(text)}), chestView = createChestView(scene,{chests,height:(x,z) => footing({city,land})(x,z)});
@@ -531,7 +531,7 @@ const nearLayer = createNearLayer({scene,camera});
   scene.add(flag);
   const notice = block(scene,[1.88,.71,.03],[-429.12,2.45,-3.32],0x254133);
   const clerkPosition = new T.Vector3(-430,.8,-3);
-  const turnBoard = await makeClerk(scene,notice,prop);
+  const turnBoard = await makeClerk(scene,notice,prop,level);
   const board = new T.Group();
   board.position.set(-10,3.75,-8);
   board.rotation.y = -.67;

@@ -286,6 +286,56 @@ def greet(p, person, seated):
     return pose
 
 
+def dress_kid_boy(f, look):
+    loose_hair(f, look, side=(-20, -36), wild=1.0, count=11, part=10, fringe=((42, 12), (28, 14), (12, 16), (-4, 14), (-20, 15), (-36, 10)))
+    tunic = waistcoat(f, "3E6E6C", deep=.03, hem=.085, count=0, sign=lambda s: [], bound="E6DCC4", room=.75)
+    shirt(f, "3E6E6C", look["bare"]["neck"], collar=False, room=.004)
+    rolled_sleeves(f, "3E6E6C", solid(tunic), end=1.75, full=.45)
+    legs = trousers(f, "6A4A32", .30)
+    long, sway = skirts(f, tunic, "3E6E6C", .56, .175, folds=.012, count=7)
+    boots(f, "6A4630", .07, wide=.88, toe=.80, short=True)
+    rope_belt(f, (tunic, long), waist(tunic))
+
+
+def dress_kid_girl(f, look):
+    loose_hair(f, look, side=(-30, -40), ends=.010, count=10, part=-4, fringe=((40, 8), (29, 12), (14, 14), (-1, 14), (-17, 13), (-38, 8)))
+    blouse = shirt(f, "EEE6D4", look["bare"]["neck"], collar=False, room=.004)
+    long_sleeves(f, "EEE6D4", "E2D6BC", None, start=.40, room=(.010, .013, .016, .018, .012))
+    top = bodice(f, "D2A23C", lace="D2A23C", deep=.05, wide=.09, straps=True)
+    body = naked(f)
+    long, sway = skirt(f, (body,), "D2A23C", .70, .33, width=.24, trim="9A6A2A", folds=.014, count=9)
+    boots(f, "7A5036", .17, wide=.88, toe=.82, short=True)
+    scarf(f, (top, blouse), "A8342C", "A8342C", thick=.016, tail=.08)
+    basket(f, side="right", fill="market")
+
+
+def dress_elder_man(f, look):
+    short_hair(f, look)
+    moustache(f, look, 1.3)
+    long_beard(f, look, long=.06)
+    knit_cap(f, "7A3632", "6A2E2A")
+    shirt(f, "2E3650", look["bare"]["neck"], room=.012)
+    legs = trousers(f, "5E626A", .34)
+    vest = waistcoat(f, "2E3650", deep=.02, hem=.085, count=0, sign=lambda s: [], bound="262C44", room=1.2)
+    long_sleeves(f, "2E3650", "262C44", solid(vest), start=.40, room=(.012, .016, .018, .020, .016))
+    long, sway = skirts(f, vest, "2E3650", .86, .21, "262C44", folds=.010, count=6)
+    boots(f, "5A4232", .36, wide=1.02)
+    cane(f)
+
+
+def dress_elder_woman(f, look):
+    bun_hair(f, look)
+    blouse = shirt(f, "E8E0CE", look["bare"]["neck"], collar=False)
+    arms = puffed_sleeves(f, "E8E0CE")
+    top = bodice(f, "E8E0CE", lace="E8E0CE", deep=.03, wide=.08)
+    body = naked(f)
+    long, sway = skirt(f, (body,), "5E3450", .985, .05, width=.32)
+    apron(f, (long,), "7A5240", .985, .32, 64, folds=.007, waves=4, corner=.08, rect=(220, 230), skirt=(long[0], sway))
+    boots(f, "3A2E28", .10, wide=.92, toe=.88, short=True)
+    shawl(f, [top, body, blouse, *worn(f, arms)], "5E6A3A", "4A5430")
+    basket(f, fill="market")
+
+
 def stowed(f, node):
     """A shape that folds every point of `node` into the middle of the hips, where the body hides it."""
     hips = np.array([0, 0, levels(f.body)["hips"]])

@@ -27,19 +27,21 @@ export const crowdRoutes = [
 // How many show at once: the laptop draws more than the phone, the budget stays the same.
 export const crowdCap = {laptop:30,phone:10};
 export const crowdPool = 110;
-// Bodies of the crowd. The laptop adds three of the walking townspeople's bodies (porter, elder, matron: no named story NPC),
-// always in crowd clothes so they never read as the walker himself. The phone keeps the light stand-ins only.
-export const crowdModels = {laptop:['crowd_f1','crowd_f2','crowd_m1','crowd_m2','folk_porter','folk_elder','folk_matron'],
-  phone:['crowd_f1','crowd_f2','crowd_m1','crowd_m2']};
+// Bodies of the crowd. The laptop adds four of the walking townspeople's bodies (porter, elder, matron, child: no named story NPC),
+// always in crowd clothes so they never read as the walker himself, and the four passers-by made for the crowd (two children, two
+// old people) as their _low files. The phone keeps four kits (one draw each): two light stand-ins, a girl and an old man.
+export const crowdModels = {laptop:['crowd_f1','crowd_f2','crowd_m1','crowd_m2','folk_porter','folk_elder','folk_matron','folk_child',
+  'folk_kid_boy_low','folk_kid_girl_low','folk_elder_man_low','folk_elder_woman_low'],
+  phone:['crowd_f1','crowd_m1','folk_kid_girl_low','folk_elder_man_low']};
 // Clothes of a lakeside town, as [light cloth (shirt, blouse, apron), dark cloth (trousers, vest, skirt)], and hair. Only cloth and
 // hair are recoloured in the shader; skin and very dark leather stay as painted. The counts (11 and 5) share no factor with the
-// body counts (4 and 7), so every member of the pool wears a look of his own and neighbours never match.
+// body counts (4 and 12), so every member of the pool wears a look of his own and neighbours never match.
 export const crowdOutfits = [
   ['E8DEC6','4A5568'],['D9CBB0','6B3F2E'],['CFD8DC','37474F'],['EAD9B5','5B6B3A'],['F0E6D2','7A2E2E'],
   ['C9B79C','2F3E56'],['DCE3D0','6D5A3E'],['E6C9A8','3E5C5A'],['D4D4CC','5A4A6B'],['F2E2C4','8A5A2B'],['BFCAD6','4B4B45']
 ];
 export const crowdHair = ['1E1814','3B2A1E','6A3F22','8C4A2A','9A9288'];
-export const crowdKinds = 28;  // a multiple of every body count, so each body gets the same share
+export const crowdKinds = 24;  // a multiple of every body count, so each body gets the same share
 
 // Body, outfit and hair of the i-th member of the pool on the given list of bodies.
 export function crowdLook(i, names) {
