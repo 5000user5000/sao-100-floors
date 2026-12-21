@@ -93,7 +93,9 @@ def cancels(page, hero):
           tick(60);
           return {steps:steps.length,mode};
         }""",skill)
-        want = dict(dash=(24,36),skill=(12,42),burst=(95,240))[skill]  # a burst counts its cut-in too
+        # A burst counts its cut-in too. Since the hit-stop floors (feel.js) a critical blow holds 6 steps, 10 in the cut-in,
+        # instead of 3 (5): up to six crits in a seven-blow burst add 30 steps, so the end depends on the dice.
+        want = dict(dash=(24,36),skill=(12,42),burst=(95,270))[skill]
         assert row["mode"] == "dodge" and want[0] <= row["steps"] <= want[1], f"{hero} {skill} and a dodge: {row}"
 
 

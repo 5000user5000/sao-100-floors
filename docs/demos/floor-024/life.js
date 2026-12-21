@@ -25,7 +25,8 @@ export const fishHere = (zone, {hour, weather, winter = false}) => fish.filter(f
 // Who teaches which game; the two brewing counters share one lesson.
 export const teachers = {fishing:'fishing_fisher',herbs:'herbs_herbalist',mining:'mining_smithy',alchemy:'alchemy_herbalist'};
 // Where the gear comes from: 澄 at the harbour desk hands out the first fishing kit once, 岱衡 sells the pickaxe.
-export const kitDesk = {center:[-430,3],reach:2.8}, pickDesk = {center:[-114,30.6],reach:2.2};
+// The pick is sold at the right end of 岱衡's counter: the middle, where the keeper stands, opens the smithy itself.
+export const kitDesk = {center:[-430,3],reach:2.8}, pickDesk = {center:[-111.8,30.6],reach:1.2};
 export const zoneNames = Object.fromEntries(fishingSpots.map(s => [s.zone,s.name]));
 
 // `ctx`: mg (the loaded module or null), store, bag, sfx, hours(), weather(), winter(), bossDown(), fighting(), busy(), hurt(), say(text),
