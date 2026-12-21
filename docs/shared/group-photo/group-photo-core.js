@@ -75,8 +75,10 @@ export function frameShot({spots, ground = 0, heading, framing = 'half', aspect 
   const fov = framing === 'full' ? d.fullFov : d.halfFov, half = Math.tan(fov*rad/2);
   if (framing === 'half') {
     // Width of the trio and a head-and-chest height of about 1.2 m both fit.
+    // A tall (phone) picture is as wide as the trio and stands back for it: look higher so the floor does not fill it.
+    const tall = aspect < 1 ? .35 : 0;
     const dist = Math.max(span/(half*aspect),(.62+raise/2)/half)+.4, y = ground+d.chest+.18+raise/2;
-    return {fov,pos:[cx+fx*dist,y+.15,cz+fz*dist],look:[cx,y-.02,cz]};
+    return {fov,pos:[cx+fx*dist,y+.15+tall,cz+fz*dist],look:[cx,y-.02+tall*2,cz]};
   }
   // Whole bodies (about 2 m with headroom) fill two thirds of the height; with a landmark the camera stands back for it.
   const dist = Math.max(1.6/half,span*1.5/(half*aspect))+(landmark ? 2.6 : .8), y = ground+1.05;
@@ -86,8 +88,10 @@ export function frameShot({spots, ground = 0, heading, framing = 'half', aspect 
     const lx = landmark.at[0]-cx, lz = landmark.at[1]-cz, across = lx*rx+lz*rz;
     shift = (across >= 0 ? -1 : 1)*span*.55;
   }
-  const pos = [cx+fx*dist+rx*shift*.6,y+.55,cz+fz*dist+rz*shift*.6];
-  const look = [cx-rx*shift,y+(landmark ? .75 : 0),cz-rz*shift];
+  // In a tall picture the party stands on the lower third, under the landmark.
+  const tall = aspect < 1 ? 1.4 : 0;
+  const pos = [cx+fx*dist+rx*shift*.6,y+.55+tall*.3,cz+fz*dist+rz*shift*.6];
+  const look = [cx-rx*shift,y+(landmark ? .75 : 0)+tall,cz-rz*shift];
   return {fov,pos,look};
 }
 
