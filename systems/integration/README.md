@@ -49,6 +49,7 @@ status: integration_guide
 |S29|快捷傳送、路石解鎖、傳送淡出淡入|可用|docs/shared/travel/README.md docs/shared/travel/travel.js#createTravel,allOpen,TEXTS,REASONS,TIMING|
 |S30|角色眨眼、受擊與微笑表情|可用|docs/shared/avatar/README.md docs/shared/avatar/expression.js#createExpression,paintExpression,findFaces,EXPRESSION_NAMES,EXPRESSION_TIMING|
 |S31|租攤位、寄售物品、NPC 店員代售與櫃台保管箱|可用|docs/shared/stall/README.md docs/shared/stall/stall.js#createStall,STALL_VERSION|
+|S32|命中頓幀、相機震動、FOV 收縮與手機震動|可用|docs/shared/feel/README.md docs/shared/feel/feel.js#createFeel,hitStop,createShake,createBuzz,createPunch,browserVibrate,EVENTS,STOPS,PULSES|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -258,6 +259,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S31　租攤與寄售
 
 適用：樓層有可租的攤位、寄售或由 NPC 店員代售。依 [#417](https://github.com/waterdolphinkiller/sao-100-floors/issues/417)。先讀 `docs/shared/stall/README.md`。用 `createStall({id,now,clerk,wallet,inventory,persist,usageRight})` 建立，錢包與背包轉接同 S19。`rent`、`consign`、`collect`、`withdraw`、`claim` 都接受 `txId`。只依遊戲內時間 `now()` 結算，不做離線與玩家間交易；租約到期剩貨進保管箱，不塞回背包。不寫共用存檔，樓層保存 `toJSON()`。驗客人買走唯一一件後只入帳一次、重讀不重複、未售出可取回、背包滿不遺失，執行 `node --test docs/shared/stall/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S32　打擊手感
+
+適用：樓層有近戰或受擊，要頓幀、相機震動或手機震動。來源：第 24 層戰鬥。先讀 `docs/shared/feel/README.md`。`createFeel({vibrate,now,reducedMotion,events})` 不含 DOM 與 three.js，`vibrate` 用 `browserVibrate()`。命中呼叫 `landed({heavy,crit,last,burst})`，受擊等用 `emit(事件名)`，頓幀幀數用 `hitStop`。每幀 `step(dt,hold)` 回傳位移、滾轉與 FOV 減量，由樓層套到相機。設定用 `setOptions({motion,buzz})`，系統減少動態用 `setReducedMotion`。強度表可整組由樓層傳入。驗落空不頓幀、連續輕擊不連震、特寫時相機靜止、減少動態時不晃，執行 `node --test docs/shared/feel/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 
