@@ -124,8 +124,8 @@ export function createGroupPhoto(options) {
   }
   // How much of the picture something that cannot be hidden covers in front of the party (up to 80% of the way to
   // it): rays on a 5 x 3 grid.
-  function clutter(shot) {
-    const eye = camera.clone(), ray = new THREE.Raycaster(), keep = new Set(cast.map(c => c.actor.object).filter(Boolean));
+  function clutter(shot, keep = new Set(cast.map(c => c.actor.object).filter(Boolean))) {
+    const eye = camera.clone(), ray = new THREE.Raycaster();
     eye.position.set(...shot.pos); eye.fov = shot.fov; eye.lookAt(...shot.look); eye.updateProjectionMatrix(); eye.updateMatrixWorld();
     const reach = eye.position.distanceTo(new THREE.Vector3(...shot.look));
     const shown = o => { for (let n = o; n; n = n.parent) { if (!n.visible) return false; if (keep.has(n)) return false; } return true; };
@@ -141,22 +141,23 @@ export function createGroupPhoto(options) {
     const shot = frameShot({spots,ground:y,heading,framing:kind,aspect:innerWidth/Math.max(1,innerHeight),landmark:kind === 'full' ? landmark : null,
       raise:timeline?.pose?.raise ?? 0,d});
     shot.pos = clearView(shot.pos,shot.look,shot.fov);
-    if (kind !== 'full') return shot;
-    // A whole-body picture looks past a building corner or a stall roof: if one stands in front, the camera walks
-    // round the party (up to 30 degrees each way) to where the least of the picture is covered.
-    let best = shot, worst = clutter(shot);
-    const [lx,,lz] = shot.look;
-    for (const turn of [15,-15,30,-30]) {
-      if (!worst) break;
-      const a = turn*Math.PI/180, dx = shot.pos[0]-lx, dz = shot.pos[2]-lz;
-      const other = {...shot,pos:[lx+dx*Math.cos(a)+dz*Math.sin(a),shot.pos[1],lz-dx*Math.sin(a)+dz*Math.cos(a)]};
-      other.pos = clearView(other.pos,other.look,other.fov);
-      const n = clutter(other);
-      if (n < worst) { best = {...other,turn:a}; worst = n; }
+    return shot;
+  }
+
+  // The way the party faces. A whole-body picture would look past a building corner or a stall roof that cannot be
+  // hidden: if one stands in front, the party turns (up to 30 degrees each way) to where the least of it is covered,
+  // and the camera with it, so that the faces still look into the lens.
+  function facing(at, want, y) {
+    const keep = new Set([leader.object].filter(Boolean)), aspect = innerWidth/Math.max(1,innerHeight);
+    let best = want, worst = Infinity;
+    for (const turn of [0,15,-15,30,-30]) {
+      const h = want+turn*Math.PI/180, {spots} = placeParty({at,heading:h,free,side:d.side,back:d.back,inward:d.inward});
+      const n = clutter(frameShot({spots,ground:y,heading:h,framing:'full',aspect,landmark,d}),keep);
+      if (n < worst) { best = h; worst = n; }
+      if (!n) break;
     }
     return best;
   }
-
   async function open() {
     const r = readiness({busy:!!timeline,canShoot,budget});
     if (!r.ok) { notify(r.reason); refresh(); return false; }
@@ -165,9 +166,9 @@ export function createGroupPhoto(options) {
     const at = leader.where(), phone = level() === 'phone';
     landmark = nearestLandmark([at.x,at.z],typeof landmarks === 'function' ? landmarks() : landmarks,d.landmarkReach);
     wasHeading = at.heading;
-    heading = partyHeading([at.x,at.z],at.heading,landmark);
+    heading = facing([at.x,at.z],partyHeading([at.x,at.z],at.heading,landmark),at.y);
     const ids = solo ? [] : companions().slice(0,2);
-    const layout = placeParty({at:[at.x,at.z],heading,count:1+ids.length,free});
+    const layout = placeParty({at:[at.x,at.z],heading,count:1+ids.length,free,side:d.side,back:d.back,inward:d.inward});
     framing = 'half';
     timeline = createTimeline({poses,d});
     timeline.start();
@@ -305,9 +306,7 @@ export function createGroupPhoto(options) {
         if (actor === leader) { c.h = angleLerp(c.h,heading,Math.min(1,dt*8)); actor.place({x:c.x,y:c.y,z:c.z,heading:c.h}); }
         continue;
       }
-      // Faces follow a camera that walked round the party for the whole-body picture.
-      const turn = framing === 'full' && phase !== 'pose' ? view?.turn ?? 0 : 0;
-      actor.place({x:c.spot.x,y:c.y,z:c.spot.z,heading:c.spot.heading+turn});
+      actor.place({x:c.spot.x,y:c.y,z:c.spot.z,heading:c.spot.heading});
       actor.opacity?.(1);
       const since = timeline.since(c.slot);
       if (since < 0) actor.walk?.({speed:0,dt,time});
