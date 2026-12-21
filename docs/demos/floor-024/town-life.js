@@ -3,7 +3,7 @@ import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { compile as peopleShader, lightPeople } from './people-light.js';
 import { joined } from './folk.js';
 import { createCrowd, createWalker, crowdShare, fit, routeFrom, stopsFor } from './town-walk.js';
-import { crowdCap, crowdModels, crowdPool, crowdRoutes, walkers as walkerData } from './town-life-data.js';
+import { crowdCap, crowdHair, crowdKinds, crowdLook, crowdModels, crowdOutfits, crowdPool, crowdRoutes, walkers as walkerData } from './town-life-data.js';
 
 const FRAMES = 12;
 
@@ -26,26 +26,47 @@ async function bakeCrowd(name) {
       data.set([v.x,v.y,v.z,1],(f*count+i)*4);
     }
   }
+  // The head is the top of the body (a child's a little more); there what is not skin is hair, below it what is not skin is cloth.
+  let low = Infinity, high = -Infinity;
+  for (let i=0;i<count;i++) { low = Math.min(low,data[i*4+1]); high = Math.max(high,data[i*4+1]); }
+  const neck = low+(high-low)*(name.includes('child') ? .78 : .845), head = new Float32Array(count);
+  for (let i=0;i<count;i++) head[i] = data[i*4+1] > neck ? 1 : 0;
   const vat = new T.DataTexture(data,count,FRAMES,T.RGBAFormat,T.FloatType);
   vat.minFilter = vat.magFilter = T.NearestFilter;
   vat.needsUpdate = true;
   const geometry = body.geometry.clone();
   geometry.deleteAttribute('skinIndex'); geometry.deleteAttribute('skinWeight');
+  geometry.morphAttributes = {};  // the blink of a walker's face is not baked
+  geometry.setAttribute('head',new T.BufferAttribute(head,1));
   const material = body.material.clone();
   material.onBeforeCompile = shader => {
     peopleShader(shader);
     shader.uniforms.vat = {value:vat};
-    shader.vertexShader = 'uniform sampler2D vat;\nattribute float cycle;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.vertexShader = 'uniform sampler2D vat;\nattribute float cycle, head;\nattribute vec3 clothLight, clothDark, hairTint;\nvarying vec3 vLight, vDark, vHair;\nvarying float vHead;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      vLight = clothLight; vDark = clothDark; vHair = hairTint; vHead = head;
       float at = fract(cycle)*${FRAMES}.;
       int f0 = int(floor(at)) % ${FRAMES}, f1 = (f0+1) % ${FRAMES};
       vec3 transformed = mix(texelFetch(vat,ivec2(gl_VertexID,f0),0).xyz,texelFetch(vat,ivec2(gl_VertexID,f1),0).xyz,fract(at));`);
+    shader.fragmentShader = 'varying vec3 vLight, vDark, vHair;\nvarying float vHead;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      {
+        vec3 c = diffuseColor.rgb;
+        float l = dot(c,vec3(.299,.587,.114));
+        // Skin is light and warm: much more red than blue. Linen is light too, but nearly grey.
+        float skin = smoothstep(.36,.46,(c.r-c.b)/max(c.r,.001))*smoothstep(.12,.2,l)*step(c.b,c.g);
+        float keep = max(skin,1.-smoothstep(.02,.05,l));
+        vec3 cloth = mix(vDark*clamp(l/.09,.5,1.6),vLight*clamp(l/.5,.6,1.2),smoothstep(.16,.32,l));
+        vec3 hair = vHair*clamp(l/.1,.5,2.)*(1.-smoothstep(.4,.55,l))+c*smoothstep(.4,.55,l);
+        diffuseColor.rgb = mix(mix(cloth,hair,vHead),c,keep);
+      }`);
   };
   material.customProgramCacheKey = () => 'crowd-walk-bake';
   return {geometry,material};
 }
 
-// Cloth colours of the crowd: one multiplier per person on the shared texture, so no texture is added. Every third stays as painted.
-const tints = Array.from({length:12},(_,i) => i % 3 === 0 ? new T.Color(1,1,1) : new T.Color().setHSL(i/12,.5,.74));
+// Clothes and hair of the crowd as colours per person on the shared texture, so no texture is added.
+const linear = hex => new T.Color('#'+hex).toArray();
+const outfits = crowdOutfits.map(([light,dark]) => [linear(light),linear(dark)]), hairs = crowdHair.map(linear);
 
 // Walking townspeople and the crowd between them. `ground(x,z,from)` is the walker's footing (null where nothing may be stood on),
 // `free(x,y)` the same test in map metres, `shown` lets a rule from outside (a cutscene, a shop) hide them all.
@@ -59,7 +80,8 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
   });
   const routes = crowdRoutes.map(spec => routeFrom(data,spec));
   for (const r of routes) fit(r,free);
-  const crowd = createCrowd(routes,crowdPool);
+  const crowd = createCrowd(routes,crowdPool,{kinds:crowdKinds});
+  crowd.members.forEach((m,i) => { m.index = i; });
   const kits = new Map(), meshes = new Map();
   let time = 0, loading = false, level = null;
   const crowdTotal = () => crowdCap[level === 'laptop' ? 'laptop' : 'phone'];
@@ -96,9 +118,9 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     try {
       const kit = await bakeCrowd(name);
       const cap = crowdCap.laptop, mesh = new T.InstancedMesh(kit.geometry,kit.material,cap);
-      mesh.setColorAt(0,tints[0]);
       mesh.frustumCulled = false; mesh.castShadow = false; mesh.count = 0; mesh.visible = false;
       mesh.geometry.setAttribute('cycle',new T.InstancedBufferAttribute(new Float32Array(cap),1));
+      for (const key of ['clothLight','clothDark','hairTint']) mesh.geometry.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(cap*3),3));
       scene.add(mesh);
       meshes.set(name,mesh);
       kits.set(name,kit);
@@ -109,10 +131,12 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
   }
 
   const spot = new T.Object3D();
+  let drawn = [];
   function drawCrowd(player, hours, dt, phone) {
-    const names = crowdModels[phone ? 'phone' : 'laptop'], reach = phone ? 32 : 50, per = Math.floor(crowdTotal()/names.length);
+    const names = crowdModels[phone ? 'phone' : 'laptop'], reach = phone ? 32 : 50;
     for (const n of crowdModels.laptop) if (!names.includes(n)) { const m = meshes.get(n); if (m) { m.count = 0; m.visible = false; } }
-    const pool = names.map(() => []);
+    const pool = names.map(() => []), near = [];
+    drawn = [];
     let moved = 0;
     const dir = look(), flat = dir ? Math.hypot(dir.x,dir.z) : 0, heading = flat > .01 ? {x:dir.x/flat,y:-dir.z/flat} : null;
     for (const m of crowd.members) {
@@ -121,12 +145,14 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
       let d = Math.hypot(m.x-player.x,m.y+player.z);
       const dx = m.x-player.x, dy = m.y+player.z, behind = heading && d > 12 && (dx*heading.x+dy*heading.y)/d < -.3;
       if ((d > reach+6 || behind) && moved < 2 && crowd.recycle(m,player.x,-player.z,reach*.2,reach-8,heading)) { moved++; d = Math.hypot(m.x-player.x,m.y+player.z); }
-      if (d < reach) pool[m.kind % names.length].push([d,m]);
+      if (d < reach) near.push([d,m]);
     }
+    // The nearest are drawn, whatever their body, so a thin street on the phone still shows all it may.
+    for (const [d,m] of near.sort((x,y) => x[0]-y[0]).slice(0,crowdTotal())) pool[m.kind % names.length].push([d,m]);
     names.forEach((name,k) => {
       const mesh = meshes.get(name);
       if (!mesh) { makeKit(name); return; }
-      const list = pool[k].sort((a,b) => a[0]-b[0]).slice(0,per), cycle = mesh.geometry.attributes.cycle;
+      const list = pool[k], {cycle,clothLight,clothDark,hairTint} = mesh.geometry.attributes;
       list.forEach(([d,m],i) => {
         const y = ground(m.x,-m.y,m.h) ?? m.h ?? .8;
         m.h = y;
@@ -137,15 +163,18 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
         spot.updateMatrix();
         mesh.setMatrixAt(i,spot.matrix);
         cycle.setX(i,m.cycle);
-        mesh.setColorAt(i,tints[Math.floor(m.tint*tints.length)]);
+        const look = crowdLook(m.index,names);
+        clothLight.setXYZ(i,...outfits[look.outfit][0]); clothDark.setXYZ(i,...outfits[look.outfit][1]); hairTint.setXYZ(i,...hairs[look.hair]);
+        drawn.push(`${name}|${look.outfit}|${look.hair}`);
       });
       mesh.count = list.length; mesh.visible = list.length > 0 && shown();
-      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = cycle.needsUpdate = true;
+      mesh.instanceMatrix.needsUpdate = cycle.needsUpdate = clothLight.needsUpdate = clothDark.needsUpdate = hairTint.needsUpdate = true;
     });
   }
 
   return {
     people,crowd,meshes,
+    looks: () => new Set(drawn).size,
     update(player, hours, dt, current = quality()) {
       time += dt;
       level = current;

@@ -6,7 +6,7 @@ import { createLand } from '../docs/demos/floor-024/land.js';
 import { mapData } from '../docs/demos/floor-024/map-state.js';
 import { folk, shown } from '../docs/demos/floor-024/folk-places.js';
 import { createCrowd, createWalker, crowdShare, fit, routeFrom, sample, stopsFor } from '../docs/demos/floor-024/town-walk.js';
-import { crowdCap, crowdModels, crowdPool, crowdRoutes, walkers } from '../docs/demos/floor-024/town-life-data.js';
+import { crowdCap, crowdKinds, crowdLook, crowdModels, crowdPool, crowdRoutes, walkers } from '../docs/demos/floor-024/town-life-data.js';
 import { createBrewing } from '../docs/demos/floor-024/brew.js';
 import { dailyLimit, recipes } from '../docs/demos/floor-024/brew-data.js';
 import { createSluiceLock } from '../docs/demos/floor-024/sluice-lock.js';
@@ -110,6 +110,21 @@ test('the crowd is spread over the streets, fades with the hour and never blocks
     const bytes = readFileSync(at(name+'.glb')), g = JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
     assert.ok(g.animations.some(a => a.name === 'Walk'),name);
   }
+});
+
+test('the crowd wears at least ten looks on laptop and phone, and no two members of the pool look the same', () => {
+  for (const [level,names] of Object.entries(crowdModels)) {
+    assert.equal(crowdKinds % names.length,0,level);
+    const looks = Array.from({length:crowdPool},(_,i) => crowdLook(i,names)).map(l => `${l.body}|${l.outfit}|${l.hair}`);
+    assert.equal(new Set(looks).size,crowdPool,level);
+    // Any handful drawn at once is all different, and both the bodies and the clothes vary.
+    const shown = looks.slice(0,crowdCap[level]);
+    assert.ok(new Set(shown).size >= 10,level);
+    assert.ok(new Set(shown.map(l => l.split('|')[0])).size >= 4,level);
+    assert.ok(new Set(shown.map(l => l.split('|')[1])).size >= 10,level);
+  }
+  // The walkers' bodies lent to the crowd are townspeople without a story of their own.
+  for (const n of crowdModels.laptop) assert.ok(!/herbalist|ferry|guard|mender/.test(n),n);
 });
 
 test('the old sluice lock is a 1A2B game that keeps its progress and opens when solved', () => {
