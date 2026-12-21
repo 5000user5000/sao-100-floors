@@ -5,6 +5,7 @@ strata_act: 5
 title_zh: "雨後韶華"
 title_en: "Spring Light After Rain"
 quest_type: "隱藏事件"
+recommended_level: "61-65"
 estimated_duration_min: 10
 cross_floor_thread: ""
 prerequisites:

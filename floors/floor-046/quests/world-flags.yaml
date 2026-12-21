@@ -28,7 +28,7 @@ flags:
     mutually_exclusive_with: ["flag_f046_sluice_schedule_kept"]
   - id: "flag_f046_builders_sketch_found"
     default: false
-    set_by: ["route_f046_steel_pillar_channel_sketch_found"]
+    set_by: ["route_f046_steel_pillar_channel_sketch_found", "quest_f046_white_blade"]
     effects:
       - "在孤石鋼柱隱藏水道深處找到白無衣的造園手稿；解鎖第八觀景點"
       - "手稿標出無字殿前最佳的倒影觀測角度：Boss 戰中，觀測組被漣漪遮蔽視線的時間 3 秒 → 1.5 秒"

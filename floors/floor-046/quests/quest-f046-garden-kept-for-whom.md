@@ -5,6 +5,7 @@ strata_act: 5
 title_zh: "園子為誰而留"
 title_en: "For Whom the Garden Was Kept"
 quest_type: "主線戰役"
+recommended_level: "61-65"
 estimated_duration_min: 75
 cross_floor_thread: "F048 琳達斯溫泉淬火鋼工匠鏈（湯淬谷淬火工坊是否停產）"
 prerequisites:

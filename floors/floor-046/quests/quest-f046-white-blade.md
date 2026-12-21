@@ -5,12 +5,14 @@ strata_act: 5
 title_zh: "白無衣的舊刀"
 title_en: "The Old Blade of Bai Wuyi"
 quest_type: "支線任務"
+recommended_level: "61-65"
 estimated_duration_min: 30
 cross_floor_thread: ""
 prerequisites:
   - "已在北門月洞完成白榆的讀框景教學"
   - "建議等級 Lv.61–65"
-world_flags_set: []   # 本任務不直接寫入旗標；手稿旗標由路線事件 route_f046_steel_pillar_channel_sketch_found 寫入（見 world-flags.yaml）
+world_flags_set:
+  - "flag_f046_builders_sketch_found"   # 取得手稿時由路線事件 route_f046_steel_pillar_channel_sketch_found 寫入；本任務亦宣告此旗標（見 world-flags.yaml set_by）
 ai_assisted: true
 ai_workflow: "AI 依 README（白家一脈、孤石鋼柱隱藏水道、第八觀景點）與 design-spec.yaml（水道每 40 m 爬梯、low 時段限制）草擬小篇幅支線；獎勵對齊 Act V 經濟帶、不發裝備；待層主審校"
 human_curator: "@olivervvvv"
@@ -61,7 +63,7 @@ human_curator: "@olivervvvv"
 
 ## 4. 世界狀態變更、獎勵與跨層伏筆
 
-- **寫入狀態旗標**：本任務不直接寫入。手稿旗標 `flag_f046_builders_sketch_found` 只由路線事件 `route_f046_steel_pillar_channel_sketch_found` 寫入（與 [`world-flags.yaml`](./world-flags.yaml) `set_by` 一致）；本任務只是引導玩家走到那裡。
+- **寫入狀態旗標**：`flag_f046_builders_sketch_found`。取得手稿時由路線事件 `route_f046_steel_pillar_channel_sketch_found` 寫入；本任務引導玩家走到那裡，並在 frontmatter `world_flags_set` 與終點 `E_completed` 宣告此旗標（與 [`world-flags.yaml`](./world-flags.yaml) `set_by` 一致）。玩家先前已自行取得手稿時，旗標早已為 true，重複寫入不改變狀態。
 - **任務內狀態**：完成後記錄 `quest-f046-white-blade = completed`，作為破關彩蛋中白榆是否在場的條件。
 - **合規獎勵**（Act V 經濟帶內，不發裝備、不給舊刀）：
   - 6,000 Col。
@@ -92,7 +94,7 @@ quest_state_machine:
       note: "持手稿回到白榆家"
     - id: "E_completed"
       terminal: true
-      world_flags_set: []
+      world_flags_set: ["flag_f046_builders_sketch_found"]
   transitions:
     - from: "S0_available"
       to: "S1_blade_shown"
