@@ -6,7 +6,9 @@ import { readFileSync } from 'node:fs';
 import { createTerrainField, seededRng, OUTER_HOUSES, RING_STALLS, ALLEYS } from '../terrain.js';
 import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, buildAudience } from '../scenery.js';
 import { createCasino } from '../casino.js';
-import { CITY2_BUILDINGS, CITY2_ROAD, city2RoadInfo, inSecondCityWalkable, secondCityHeightAt, MAIN_PORTAL, CITY2_PORTAL, MAIN_PORT, CITY2_PORT, CITY2_STAIRS, CITY2_SEED, city2StairInfo, city2LayoutData } from '../second-city.js';
+import { CITY2_BUILDINGS, CITY2_ROAD, CITY2_ROAD_PLATFORMS, city2RoadInfo, inSecondCityWalkable, secondCityHeightAt, MAIN_PORTAL, CITY2_PORTAL, MAIN_PORT, CITY2_PORT, CITY2_STAIRS, CITY2_SEED, city2StairInfo, city2LayoutData } from '../second-city.js';
+import { TRIBULA, TRIBULA_PATH, TRIBULA_HOUSES, TRIBULA_CHURCH, TRIBULA_RUIN, TRIBULA_GATE, TRIBULA_RUMOURS, tribulaPathInfo, tribulaLaneInfo, tribulaHeightAt, inTribulaWalkable } from '../tribula.js';
+import { NE_HAMLET_HOUSES } from '../boss-aghyellr.js';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -138,7 +140,7 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('map plan svg single source', src('floor-007-plan.svg').includes('viewBox="-450 -450 900 900"')
     && src('floor-007-plan-en.svg').includes('viewBox="-450 -450 900 900"')
     && indexSrc.includes("'./floor-007-plan.svg'") && indexSrc.includes("'./floor-007-plan-en.svg'")
-    && blockout.pois.length === 13
+    && blockout.pois.length === 15 // +Tribula 教堂/村口
     && blockout.pois.some((q) => q.name === 'Lectio 萊克西奧主城' && !q.provisional && q.x === 255 && q.z === -205));
   check('bud hare lazy eco-gated', src('bud-hare.js').includes("count: 2")
     && src('bud-hare.js').includes('../../creature-library/kit/install.mjs')
@@ -317,6 +319,82 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('snow filter manual toggle default off', idx.includes('data-snow-filter') && idx.includes('aria-pressed="false"')
     && idx.includes('__F007_SNOW_FILTER__') && idx.includes("type: 'snow'") && idx.includes('不綁日期'));
   check('no other project name in second-city', !src('second-city.js').includes('Town' + 'place'));
+}
+
+// 19) Tribula：16 棟（民宅14+教堂+廢屋）、入口/主巷淨空、BFS 主城→村口→教堂、傳聞點、無傳送門
+{
+  check('tribula buildings 14+church+ruin=16', TRIBULA_HOUSES.length === 14
+    && TRIBULA_HOUSES.length + 2 >= 12 && TRIBULA_HOUSES.length + 2 <= 18,
+    `houses=${TRIBULA_HOUSES.length}`);
+  check('tribula church tallest', TRIBULA_CHURCH.towerH > Math.max(...TRIBULA_HOUSES.map((b) => b.h)) + 6,
+    `tower=${TRIBULA_CHURCH.towerH}`);
+  check('tribula roofs not all blue dome', TRIBULA_HOUSES.every((b) => b.roof !== 'dome')
+    && new Set(TRIBULA_HOUSES.map((b) => b.roof)).size >= 3);
+  const laneClear = Math.min(...TRIBULA_HOUSES.map((b) => tribulaLaneInfo(b.x, b.z) - Math.hypot(b.w, b.d) / 2));
+  check('tribula houses clear of lane/ring', laneClear > 0.4, `worst=${laneClear.toFixed(2)}m`);
+  check('tribula gate clear', TRIBULA_HOUSES.every((b) => Math.hypot(b.x - TRIBULA_GATE.x, b.z - TRIBULA_GATE.z) > 7));
+  check('tribula rumours 5 narrative bilingual', TRIBULA_RUMOURS.length === 5
+    && TRIBULA_RUMOURS.every((r) => r.text_zh && r.text_en && r.label_zh && r.label_en));
+  check('tribula no portal in index', !indexSrc.includes('Portal to Tribula') && !src('tribula.js').includes('buildPortal'));
+  const blockedT = (x, z) => [...TRIBULA_HOUSES, TRIBULA_CHURCH, TRIBULA_RUIN]
+    .some((b) => Math.abs(x - b.x) < (b.w ?? 8) / 2 + .7 && Math.abs(z - b.z) < (b.d ?? 7) / 2 + .7);
+  const walkT = (x, z) => (Math.hypot(x, z) <= 113 || inTribulaWalkable(x, z)) && !blockedT(x, z);
+  const seenT = new Set(['-58,-70']), qT = [[-58, -70]];
+  while (qT.length) { const [x, z] = qT.pop();
+    for (const [dx, dz] of [[2,0],[-2,0],[0,2],[0,-2]]) { const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
+      if (!seenT.has(k) && walkT(nx, nz)) { seenT.add(k); qT.push([nx, nz]); } } }
+  const nearT = (tx, tz) => [...seenT].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x - tx, z - tz) < 7; });
+  check('BFS main->tribula gate->church->graveyard', nearT(-91, -98) && nearT(-117, -104) && nearT(-126, -106),
+    `cells=${seenT.size}`);
+  const fieldT = createTerrainField();
+  const pathGrade = Math.max(...TRIBULA_PATH.slice(1).map((p, i) => {
+    const a = TRIBULA_PATH[i]; return Math.abs(p[2] - a[2]) / Math.hypot(p[0] - a[0], p[1] - a[1]); }));
+  check('tribula path grade <12% + terrain carved to path', pathGrade < 0.12
+    && TRIBULA_PATH.every(([x, z, y]) => Math.abs(fieldT.heightAt(x, z) - y) < 0.35),
+    `grade=${(pathGrade * 100).toFixed(1)}%`);
+  check('tribula height finite + gate low church high',
+    Number.isFinite(tribulaHeightAt(-107, -98)) && tribulaHeightAt(-121, -106) > tribulaHeightAt(-91, -98));
+}
+// 20) 兩城通道之字路：坡度、折返交替、平台、路廊淨空、BFS、scatter 避路
+{
+  const grades = CITY2_ROAD.slice(1).map((p, i) => {
+    const a = CITY2_ROAD[i]; return (p[2] - a[2]) / Math.hypot(p[0] - a[0], p[1] - a[1]); });
+  check('switchback grades all <16% (was 28.8%)', Math.max(...grades) < 0.16,
+    `max=${(Math.max(...grades) * 100).toFixed(1)}% legs=${grades.length}`);
+  // 折返：相鄰段方向叉積符號交替（之字），允許入口/登頂銜接段同號
+  const crosses = [];
+  for (let i = 1; i < CITY2_ROAD.length - 1; i++) {
+    const a = CITY2_ROAD[i - 1], b = CITY2_ROAD[i], c = CITY2_ROAD[i + 1];
+    crosses.push(Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])));
+  }
+  const alternations = crosses.filter((v, i) => i > 0 && v !== 0 && crosses[i - 1] !== 0 && v !== crosses[i - 1]).length;
+  check('switchback turns alternate (zigzag)', alternations >= 10, `alternations=${alternations}/${crosses.length - 1}`);
+  check('switchback platforms at every turn', CITY2_ROAD_PLATFORMS.length === CITY2_ROAD.length - 2
+    && CITY2_ROAD_PLATFORMS.every((p) => city2RoadInfo(p.x, p.z).d < 0.01),
+    `platforms=${CITY2_ROAD_PLATFORMS.length}`);
+  const hamletClear = Math.min(...NE_HAMLET_HOUSES.map((h) => city2RoadInfo(h.x, h.z).d - 6.1));
+  check('NE hamlet relocated clear of road', hamletClear > 8, `worst clearance=${hamletClear.toFixed(1)}m`);
+  check('backdrop tribula grid removed + east road seg removed',
+    !src('boss-aghyellr.js').includes('特里布拉村：白屋群') && !src('boss-aghyellr.js').includes('[40, -34, 110, -100]'));
+  check('terrain carves road corridors + scatter avoids road',
+    terrainSrc.includes('步行路廊切山') && terrainSrc.includes('city2RoadInfo(x, z).d > 5.2')
+    && terrainSrc.includes('tribulaPathInfo(x, z).d > 4.6'));
+  const fieldC = createTerrainField();
+  check('channel entrance not buried by mountain',
+    CITY2_ROAD.slice(0, 10).every(([x, z, y]) => Math.abs(fieldC.heightAt(x, z) - y) < 0.4),
+    `h(74,-54)=${fieldC.heightAt(74, -54).toFixed(2)} h(94,-82)=${fieldC.heightAt(94, -82).toFixed(2)}`);
+  const blockedC = (x, z) => CITY2_BUILDINGS.some((b) => Math.abs(x - b.x) < b.w / 2 + .7 && Math.abs(z - b.z) < b.d / 2 + .7)
+    || NE_HAMLET_HOUSES.some((h) => Math.abs(x - h.x) < 5.2 && Math.abs(z - h.z) < 4.7);
+  const walkC = (x, z) => (Math.hypot(x, z) <= 113 || inSecondCityWalkable(x, z)) && !blockedC(x, z);
+  const seenC = new Set(['74,-54']), qC = [[74, -54]];
+  while (qC.length) { const [x, z] = qC.pop();
+    for (const [dx, dz] of [[3,0],[-3,0],[0,3],[0,-3]]) { const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
+      if (!seenC.has(k) && walkC(nx, nz)) { seenC.add(k); qC.push([nx, nz]); } } }
+  const nearC = (tx, tz) => [...seenC].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x - tx, z - tz) < 9; });
+  check('BFS volupta->switchback->portal->lookout', nearC(248, -142) && nearC(255, -250), `cells=${seenC.size}`);
+  const blockoutC = JSON.parse(src('blockout.json'));
+  check('blockout road/tribula same source', blockoutC.secondCity.road.length === CITY2_ROAD.length
+    && blockoutC.tribula.houses === TRIBULA_HOUSES.length && blockoutC.tribula.safeZone === false);
 }
 console.log(`failed=${failed}`);
 process.exit(failed ? 1 : 0);
