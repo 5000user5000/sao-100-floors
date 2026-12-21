@@ -121,9 +121,10 @@ export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = 
         }
         light=light*fade+1.6*(1.-smoothstep(0.,.12,r))*(1.-smoothstep(0.,.3,t));
       }else if(kind<13.5){
-        // A line between two stars, drawn from the first; p1 above 0 makes it flash.
+        // A line between two stars, drawn from the first; p1 above 0 makes it flash. A white core with a wide glow,
+        // so the constellation reads against a bright yard.
         float y=abs(q.y), drawn=mix(-1.,1.,smoothstep(0.,.25,t));
-        light=(1.6*(1.-smoothstep(0.,.18,y))+.4*(1.-smoothstep(.15,1.,y)))*step(q.x,drawn)*(1.+p1)*(1.-smoothstep(.85,1.,t));
+        light=(2.3*(1.-smoothstep(0.,.26,y))+.7*(1.-smoothstep(.2,1.,y)))*step(q.x,drawn)*(1.+p1)*(1.-smoothstep(.85,1.,t));
       }else if(kind<14.5){
         // A five-pointed star drawn in lines; above 1.5 in p1 on the ground, softer.
         float d=9.;
@@ -337,7 +338,7 @@ export function createSkillFx(scene, {calm = false, quality = () => 'laptop'} = 
             if (!last) {
               stars.push(spawn(K.sparkle,FACE,p,.55,.55,until(ctx.lastImpact)+.25,pal.second,{b:i}));
               if (pointCount > 1) {
-                const s = spawn(K.line,ALONG,p,1,.07,until(ctx.lastImpact)+.25,pal.light);
+                const s = spawn(K.line,ALONG,p,1,.13,until(ctx.lastImpact)+.25,pal.light);
                 between(s,points[(pointCount-2) % points.length],p);
               }
               break;
