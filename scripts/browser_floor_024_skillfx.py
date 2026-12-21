@@ -1,5 +1,6 @@
 """The signature light of the seven sword skills on the real page, cast on the yard dummy in exact steps of 1/60 s.
-Set F024_SKILLFX_SHOTS=<folder> to keep ingame-<id>-<n>.png at the release and impact moments."""
+Set F024_SKILLFX_SHOTS=<folder> to keep ingame-<id>-<n>.png at the release and impact moments;
+F024_SKILLFX_PHONE=1 plays them on a 390x844 touch phone (phone quality) instead of a 1280x720 laptop."""
 import os
 from math import pi
 from pathlib import Path
@@ -8,6 +9,7 @@ from browser_floor_024_combo import STEPS, spot
 from browser_floor_024_skills import KIT
 
 SHOTS = os.environ.get("F024_SKILLFX_SHOTS")
+PHONE = dict(has_touch=True,is_mobile=True,viewport=dict(width=390,height=844)) if os.environ.get("F024_SKILLFX_PHONE") else {}
 # hero, skill, button, the steps to look at: (cue, hit index, steps after it).
 CASTS = [
     ("kirito","sonic_leap","dash",[("glow",0,-3),("release",0,1),("impact",-1,1),("impact",-1,14)]),
@@ -22,7 +24,7 @@ CASTS = [
 
 def run(session):
     for hero, key in (("kirito","1"),("asuna","2")):
-        with session() as page:
+        with session(**PHONE) as page:
             page.keyboard.press(key)
             page.wait_for_function("id => test24.fight.probe().id === id",arg=hero,timeout=60000)
             page.evaluate(STEPS)
