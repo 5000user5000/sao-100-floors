@@ -47,11 +47,12 @@ export function createCombat(scene, material, events) {
     const outerRing = new THREE.Group();
     outerRing.rotation.x = -Math.PI / 2;
     outerRing.visible = false;
+    const safeRimOuter = OUTER_RING_SAFE_RADIUS + .17;
     outerRing.add(
-        new THREE.Mesh(new THREE.RingGeometry(OUTER_RING_SAFE_RADIUS, PHASES[1].reach, 64),
-            new THREE.MeshBasicMaterial({ color: PALETTE.red, transparent: true, opacity: .26, depthWrite: false })),
-        new THREE.Mesh(new THREE.RingGeometry(OUTER_RING_SAFE_RADIUS, OUTER_RING_SAFE_RADIUS + .17, 64),
-            new THREE.MeshBasicMaterial({ color: PALETTE.gold, transparent: true, opacity: .94, depthWrite: false })),
+        new THREE.Mesh(new THREE.RingGeometry(safeRimOuter, PHASES[1].reach, 64),
+            new THREE.MeshBasicMaterial({ color: PALETTE.red, side: THREE.DoubleSide, transparent: true, opacity: .26, depthWrite: false })),
+        new THREE.Mesh(new THREE.RingGeometry(OUTER_RING_SAFE_RADIUS, safeRimOuter, 64),
+            new THREE.MeshBasicMaterial({ color: PALETTE.gold, side: THREE.DoubleSide, transparent: true, opacity: .94, depthWrite: false })),
     );
     scene.add(outerRing);
     const lane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
