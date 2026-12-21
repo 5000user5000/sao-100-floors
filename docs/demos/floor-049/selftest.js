@@ -12,6 +12,7 @@ import {selftestDialogue} from './selftest-dialogue.js';
 import {solidTests} from "./selftest-solid.js";
 import atlasTests from './selftest-atlas.js';
 import propsTests from './selftest-props.js';
+import buildingsTests from './selftest-buildings.js';
 
 const out = [], ok = (n,c)=>out.push((c?"PASS":"FAIL") + "  " + n);
 const S = FALLBACK;
@@ -497,6 +498,7 @@ selftestDialogue(ok);
 
 atlasTests(ok);
 propsTests(ok);
+buildingsTests(ok);
 
 document.body.innerHTML = "<pre style='padding:20px;font-size:14px;line-height:1.7'>" +
   out.join("\n") + "\n\n" + out.filter(l=>l.startsWith("PASS")).length + " / " + out.length + " 通過</pre>";

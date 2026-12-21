@@ -8,6 +8,7 @@
 import {lookAt} from '../daycycle.js';
 import {LAYOUT, rng, rect, hollowLots, ridgeLots} from './hollow-layout.js';
 import {makeNpcs, makeCanvasTex} from './hollow-npc.js';
+import {buildHouse, houseDesign, crateStack, makeSink} from './buildings.js';
 import {buildPillars, makePillarMaterial} from './pillars.js';
 import {place as placePlayer} from '../walk3d.js';
 
@@ -39,8 +40,8 @@ export function makeHollowScene3D(){
     S.glowMat = glowMat;
 
     // ---- queues: emissive pieces and solid pieces are flushed with different materials ----
-    const SOL = [], GLO = [], s = {}, g = {};
-    for (const k of ['box', 'cyl', 'ball', 'rock', 'cone', 'rod']){ s[k] = (...a) => SOL.push([k, a]); g[k] = (...a) => GLO.push([k, a]); }
+    const SOL = [], SOLH = [], GLO = [], s = {}, sH = {}, g = {};   // SOLH: the Hollow's own solids, flushed with a bigger chunk (fewer draw calls)
+    for (const k of ['box', 'cyl', 'ball', 'rock', 'cone', 'rod']){ s[k] = (...a) => SOL.push([k, a]); sH[k] = (...a) => SOLH.push([k, a]); g[k] = (...a) => GLO.push([k, a]); }
     const lampAt = (x, y, z, col = 0xeef3ff, pow = 1) => lamps.push({x, y, z, col, pow});
     const block = (x0, x1, z0, z1) => blockers.push(rect(x0, x1, z0, z1));
 
@@ -77,73 +78,43 @@ export function makeHollowScene3D(){
 
     // ==== Whitelamp Hollow ====
     {
-      const r = rng(4907), {xc} = HL;
-      const patched = (b, yb, ov = 0.5, rise = 1.0 + r() * 0.6) => {   // a lean-to roof laid from mismatched scraps
-        const w = b.x1 - b.x0, d = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, ax = b.slope || 'x', sg = b.flip ? -1 : 1;
-        const len = (ax === 'x' ? w : d) + 2 * ov, wid = (ax === 'x' ? d : w) + 2 * ov;
-        const nu = Math.max(2, Math.round(len / 2.4)), nv = Math.max(2, Math.round(wid / 2.2)), su = len / nu, sv = wid / nv, a = Math.atan2(rise, len);
-        for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++){
-          const u = (i + 0.5) * su - len / 2 + (r() - 0.5) * 0.25, v = (j + 0.5) * sv - wid / 2 + (r() - 0.5) * 0.25;
-          const y = yb + rise * (0.5 + sg * u / len) + r() * 0.07, q = r();
-          const col = q < 0.3 ? pick(r, CLOTH) : q < 0.55 ? pick(r, WOOD) : q < 0.8 ? pick(r, PALE) : pick(r, RUST);
-          const ps = (su + 0.3) * (0.95 + r() * 0.15), pw = (sv + 0.25) * (0.95 + r() * 0.12);
-          if (ax === 'x'){ s.box(col, cx + u, y, cz + v, ps, 0.09, pw, 0, 0, sg * a); if (q > 0.3 && q < 0.55) s.box('#3a3026', cx + u, y + 0.06, cz + v, ps, 0.03, 0.07, 0, 0, sg * a); }
-          else { s.box(col, cx + v, y, cz + u, pw, 0.09, ps, -sg * a, 0, 0); if (q > 0.3 && q < 0.55) s.box('#3a3026', cx + v, y + 0.06, cz + u, 0.07, 0.03, ps, -sg * a, 0, 0); }
-        }
-        for (let i = 0; i < 6; i++){   // wall carried up to the roof on the high side and both gables, in steps
-          const u = ((i + 0.5) / 6 - 0.5) * (ax === 'x' ? w : d), gap = rise * (0.5 + sg * u / len) - 0.02, c = pick(r, WOOD);
-          for (const e of [0, 1]){
-            if (ax === 'x') s.box(c, cx + u, yb + gap / 2, e ? b.z1 - 0.06 : b.z0 + 0.06, w / 6 + 0.02, gap, 0.12);
-            else s.box(c, e ? b.x1 - 0.06 : b.x0 + 0.06, yb + gap / 2, cz + u, 0.12, gap, d / 6 + 0.02);
-          }
-        }
-        const hg = rise * (0.5 + (ax === 'x' ? w : d) / (2 * len)) - 0.02;   // the high edge
-        if (ax === 'x') s.box(pick(r, WOOD), sg > 0 ? b.x1 - 0.06 : b.x0 + 0.06, yb + hg / 2, cz, 0.12, hg, d);
-        else s.box(pick(r, WOOD), cx, yb + hg / 2, sg > 0 ? b.z1 - 0.06 : b.z0 + 0.06, w, hg, 0.12);
-        for (let k = 0; k < 3; k++){   // stones holding the cloth down
-          const u = (r() - 0.5) * len * 0.8, v = (r() - 0.5) * wid * 0.8, y = yb + rise * (0.5 + sg * u / len) + 0.2;
-          s.rock('#6a6a6e', ax === 'x' ? cx + u : cx + v, y, ax === 'x' ? cz + v : cz + u, 0.18 + r() * 0.12, r() * 3);
-        }
-        if (r() < 0.35) s.cyl(cx + (r() - 0.5) * w * 0.5, yb + rise + 0.6, cz + (r() - 0.5) * d * 0.5, 0.08, 1.2, '#3a3a3e');
+      const r = rng(4907), {xc} = HL, s = sH;   // everything in this block goes to the Hollow's batch
+      // houses, the inn and the depot's roof are built in buildings.js (the setting's "遮光布與舊貨箱板拼成" roofs); the sink puts flat polygons into vertex-coloured meshes
+      const sink = makeSink(T, {s, g, mat, group, fogMats});
+      const footY = (b) => {   // ground under a footprint: the walls stand on the lowest corner, the footing hides the rest
+        const ys = [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1], [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2]].map(([x, z]) => groundY(x, z));
+        return Math.min(...ys) + 0.02;
       };
-      const wall = (b, y0) => {
-        const w = b.x1 - b.x0, d = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
-        s.box(pick(r, WOOD), cx, y0 + b.h / 2, cz, w, b.h, d);
-        for (let k = 0; k < 4; k++){   // patches of other boards nailed over the walls
-          const north = r() < 0.5, along = r() * (w - 2) + 1, pw = 1.2 + r() * 1.6, ph = 0.8 + r() * 0.9;
-          s.box(pick(r, [...CLOTH, ...PALE, ...RUST, ...WOOD]), b.x0 + along, y0 + 0.4 + r() * (b.h - ph - 0.5) + ph / 2, north ? b.z0 - 0.03 : b.z1 + 0.03, pw, ph, 0.06);
-        }
+      const mk = (b, kind, h, over = {}) => {
+        const y0 = footY(b), design = houseDesign(b);
+        sink.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
+        buildHouse(sink, b, {kind, y0, h, design, doorW: kind === 'inn' ? 1.4 : 1.0, lamp: (x, y, z) => lampAt(x, y, z), block, ...over});
       };
-      for (const h of HL.houses){
-        const y0 = groundY((h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2) - 0.05, door = h.door, cx = (h.x0 + h.x1) / 2, cz = (h.z0 + h.z1) / 2;
-        wall(h, y0); patched(h, y0 + h.h);
-        const dx = door === 'e' ? h.x1 + 0.05 : door === 'w' ? h.x0 - 0.05 : cx, dz = door === 's' ? h.z1 + 0.05 : door === 'n' ? h.z0 - 0.05 : cz;
-        const ew = door === 'e' || door === 'w';
-        s.box('#17181c', dx, y0 + 1, dz, ew ? 0.1 : 1, 2, ew ? 1 : 0.1);
-        const lx = dx + (door === 'e' ? 0.1 : door === 'w' ? -0.1 : 1.1), lz = dz + (door === 's' ? 0.1 : door === 'n' ? -0.1 : 1.1);
-        g.box(WHITE, lx, y0 + 2.1, lz, 0.26, 0.34, 0.26); lampAt(lx, y0 + 2.1, lz);
-        block(h.x0 - 0.3, h.x1 + 0.3, h.z0 - 0.3, h.z1 + 0.3);
-      }
+      for (const hh of HL.houses) mk(hh, 'house', hh.h, {block: (x0, x1, z0, z1) => blockers.push(rect(x0, x1, z0, z1))});
       // the inn (and porters' dorm) and Oren's depot
-      for (const [b, hh] of [[HL.inn, 3.8], [HL.depot, 3.2]]){
-        const bb = {...b, h: hh, slope: 'x', flip: false}, y0 = groundY((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) - 0.05;
-        if (b === HL.inn){ wall(bb, y0); patched(bb, y0 + hh, 0.7, 1.3); s.box('#17181c', (b.x0 + b.x1) / 2, y0 + 1.1, b.z0 - 0.05, 1.4, 2.2, 0.1); block(b.x0 - 0.3, b.x1 + 0.3, b.z0 - 0.3, b.z1 + 0.3); }
-        else {   // open on the gate side: posts, a patched roof, scales, crates, poles
-          for (const x of [b.x0, (b.x0 + b.x1) / 2, b.x1]) s.cyl(x, y0 + hh / 2, b.z0, 0.12, hh, '#5a4a38');
-          s.box(pick(r, WOOD), (b.x0 + b.x1) / 2, y0 + hh / 2, b.z1, b.x1 - b.x0, hh, 0.2);
-          patched({...bb, flip: true}, y0 + hh, 0.8, 1.0);
-          for (let i = 0; i < 9; i++) s.box(pick(r, WOOD), b.x0 + 2 + (i % 4) * 2.2, y0 + 0.4 + Math.floor(i / 4) * 0.8, b.z1 - 1.4, 1.5, 0.8, 1.2);
-          s.cyl(b.x1 - 3, y0 + 1.4, b.z0 + 4, 0.06, 2.8, STEEL); s.box(STEEL, b.x1 - 3, y0 + 2.7, b.z0 + 4, 2.2, 0.08, 0.08); s.box('#5a4a38', b.x1 - 4, y0 + 1.6, b.z0 + 4, 0.5, 0.05, 0.5);
-          for (let i = 0; i < 5; i++) s.rod([b.x1 - 6 - i * 0.35, y0, b.z1 - 0.5], [b.x1 - 6 - i * 0.35 - 0.2, y0 + 2.3, b.z1 - 0.3], 0.05, '#6a5238');
-          block(b.x0 - 0.3, b.x1 + 0.3, b.z1 - 2.2, b.z1 + 0.3);
-        }
+      const innB = {...HL.inn, slope: 'x', flip: false, door: 'n', seed: 7771}, depB = {...HL.depot, slope: 'x', flip: true, door: 'n', seed: 8881};
+      mk(innB, 'inn', 3.8, {block: (x0, x1, z0, z1) => blockers.push(rect(x0, x1, z0, z1))});
+      {
+        const b = HL.depot, hh = 3.2, y0 = groundY((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) - 0.05;   // open on the gate side: posts, a patched roof, scales, crates, poles
+        mk(depB, 'house', hh, {open: ['n', 'e', 'w'], doorFace: 's', noDoor: true, design: {...houseDesign(depB), awning: false, pipe: true, line: false, pole: false, crates: false, curtain: false, gable: false, doorAt: (b.x1 - b.x0) / 2, windows: 0}, doorW: 0.01, lamp: () => {}, block: () => {}});
+        for (const x of [b.x0, (b.x0 + b.x1) / 2, b.x1]) s.cyl(x, y0 + hh / 2, b.z0, 0.12, hh, '#5a4a38');
+        crateStack(sink, b.x0 + 2, y0, b.z1 - 1.4, 9, r);
+        s.cyl(b.x1 - 3, y0 + 1.4, b.z0 + 4, 0.06, 2.8, STEEL); s.box(STEEL, b.x1 - 3, y0 + 2.7, b.z0 + 4, 2.2, 0.08, 0.08); s.box('#5a4a38', b.x1 - 4, y0 + 1.6, b.z0 + 4, 0.5, 0.05, 0.5);
+        for (let i = 0; i < 5; i++) s.rod([b.x1 - 6 - i * 0.35, y0, b.z1 - 0.5], [b.x1 - 6 - i * 0.35 - 0.2, y0 + 2.3, b.z1 - 0.3], 0.05, '#6a5238');
+        block(b.x0 - 0.3, b.x1 + 0.3, b.z1 - 2.2, b.z1 + 0.3);
       }
+      block(HL.inn.x0 - 0.3, HL.inn.x1 + 0.3, HL.inn.z0 - 0.3, HL.inn.z1 + 0.3);
+      S.hollowSink = sink;
       sign(HL.inn.x0 + 14, groundY(HL.inn.x0, HL.inn.z0) + 3.3, HL.inn.z0 - 0.12, 4.6, 0.9, 'hollow.sign.inn', Math.PI);
       sign(HL.depot.x0 + 13, groundY(HL.depot.x0, HL.depot.z0) + 3.9, HL.depot.z0 - 0.2, 4.2, 0.8, 'hollow.sign.depot', Math.PI);
       // the way in: a plank arch with strung empty lantern frames (every lamp here kept its frame; the colour was taken)
       const gz = HL.gate.z, gy = groundY(xc, gz);
       for (const sx of [-1, 1]){ s.cyl(xc + sx * 7, gy + 1.8, gz, 0.2, 3.6, '#5a4a38'); lampAt(xc + sx * 7, gy + 3.7, gz); g.box(WHITE, xc + sx * 7, gy + 3.9, gz, 0.3, 0.4, 0.3); }
       s.box('#4a3e30', xc, gy + 3.7, gz, 14.6, 0.3, 0.3);
+      for (const sx of [-1, 1]){   // footings and diagonal braces: the arch is built from the same crate timber as the roofs
+        s.box('#58544c', xc + sx * 7, gy + 0.1, gz, 0.9, 0.5, 0.9); s.rod([xc + sx * 7, gy + 2.6, gz + 0.12], [xc + sx * 5.2, gy + 3.7, gz + 0.12], 0.07, '#4a3c2e'); s.rod([xc + sx * 7, gy + 2.6, gz - 0.12], [xc + sx * 5.2, gy + 3.7, gz - 0.12], 0.07, '#4a3c2e');
+        for (const yy of [0.9, 1.9]) s.box('#2a2c30', xc + sx * 7, gy + yy, gz, 0.46, 0.08, 0.46);   // iron straps round the posts
+      }
       sign(xc, gy + 4.6, gz - 0.1, 5, 1.0, 'hollow.title', Math.PI);
       for (let i = 0; i < 14; i++){
         const fx = xc - 6.2 + i * 0.95, fy = gy + 3.2 - Math.abs(Math.sin(i * 0.9)) * 0.1;
@@ -332,8 +303,11 @@ export function makeHollowScene3D(){
     // ---- flush: emissive pieces with the basic material, everything else with the valley look ----
     for (const [k, a] of GLO) B[k](...a);
     B.flush(group, glowMat, {castShadow: false, receiveShadow: false, chunk: 64});
+    for (const [k, a] of SOLH) B[k](...a);
+    B.flush(group, mat, {chunk: 64});
     for (const [k, a] of SOL) B[k](...a);
     B.flush(group, mat, {chunk: 32});
+    S.buildStats = S.hollowSink.flush();
 
     // ---- glow over the Hollow, seen from the ridge: "the only patch of pure white on the valley floor" ----
     {
