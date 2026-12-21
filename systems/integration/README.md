@@ -280,7 +280,8 @@ PR 與 main 驗證會在 Actions 摘要列矩陣，`integration-adoption` 產物
 1. 查 `CONTRIBUTING.md` 的四條 Demo 紅線。每人同時最多一份 3D Demo PR、真實可玩且標準確、共用模組實機無錯誤且不得靜默失效、禁複製引擎與二進位資產。遵守 `LICENSE`、`LICENSE-CODE`、`LICENSE-CONTENT` 及第三方例外。保留 AI 揭露，未經本人確認不得代勾審校、授權或簽核。
 2. 查 `.github/workflows/validate.yml`。執行 `python3 scripts/validate_floors.py`，涉及 Demo 再跑 `python3 scripts/validate_demos.py`，涉及 ACL 查 `scripts/validate_creatures.py` 與 `scripts/test_validate_creatures.py`，涉及 Seed 查 `systems/cardinal/sync_seed.py --check` 及 `systems/cardinal/test_convert_floors.py`。遵守各套依賴與本層自測。記錄實際執行、退出碼與略過原因，生成器只在可寫副本執行。CI 不驗全部跨頁、操作、聽感與真人資格。
 3. **E 組**　AI 代理交付樓層程式，提交前對照手冊 §12 全部原文。E01 編譯、Inspector、棄用警告。E02 城鎮 Draw Calls <120、大戰 <150、三角形 <120 萬。E03 色彩、日暮曝光與暗部。E04 移動跳躍切頁 5 秒返回。E05 360° 剔除。E06 掛卸三輪 GPU／WASM。E07 F001–099 離線完整流程。E08 授權、去重及壓縮。不適用有疑義列待確認，未全通不可宣稱完成工程驗收。
-4. **G 組**　申請 Gold 才逐條套用 `AINCRAD_GOLD_STANDARD.md`。G01 物理與碰撞，G02 PBR 光影，G03 五感氣象，G04 空間音訊，G05 角色登入及 HUD，G06 戰鬥與 Boss，G07 主城與主線閉環，G08 60 FPS、資源、完整連續通關錄影與至少兩位真人各自通關簽核。AI 不得授予 Gold。
+4. **驗收與環境**　座標慣例為北方、Y 軸向上、單位公尺。缺檔前先用 `git ls-files` 區分稀疏簽出未取出與倉庫確實缺檔。畫面驗收用固定機位，附桌機與手機對照截圖。中斷後的續接紀錄寫明固定位置（入口、座標、朝向）與當時狀態。
+5. **G 組**　申請 Gold 才逐條套用 `AINCRAD_GOLD_STANDARD.md`。G01 物理與碰撞，G02 PBR 光影，G03 五感氣象，G04 空間音訊，G05 角色登入及 HUD，G06 戰鬥與 Boss，G07 主城與主線閉環，G08 60 FPS、資源、完整連續通關錄影與至少兩位真人各自通關簽核。AI 不得授予 Gold。
 
 ## 6　回傳可由下一個 AI 接續的結果
 
