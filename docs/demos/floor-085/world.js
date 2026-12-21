@@ -130,7 +130,7 @@ const hallCliffs = buildHallCliffs(scene, cliffKit, lowSpec, collider);
 { const p2 = await buildP2Props(scene, lowSpec, trees, terrain), N = (id) => NODES.find((n) => n.id === id);
   pieces.push({ at: [N('hall').x, N('hall').y], r: lowSpec ? 90 : 200, list: p2.hall }, { at: [N('lake').x, N('lake').y], r: lowSpec ? 120 : 200, list: p2.lake },
     { at: [N('passage').x, N('passage').y], r: 160, list: p2.passage }, { at: [N('shroud').x, N('shroud').y], r: 160, list: p2.shroud },
-    { at: [0, 0], r: 200, list: p2.plaza }, { at: [N('bounty').x, N('bounty').y], r: 160, list: p2.bounty }, { at: [N('maze').x, N('maze').y], r: 160, list: p2.maze }, { at: [SLUICE.c.x, SLUICE.c.y], r: 160, list: p2.sluice }); }
+    { at: [0, 0], r: 200, list: p2.plaza }, { at: [N('bounty').x, N('bounty').y], r: 160, list: p2.bounty }, { at: [N('maze').x, N('maze').y], r: 160, list: p2.maze }, { at: [SLUICE.c.x, SLUICE.c.y], r: 160, list: p2.sluice }, ...p2.fg.map(([at, list]) => ({ at, r: 120, list }))); }
 const fallMats = cliffKit.materials.filter((m) => m.userData.scroll);
 // 湖對岸低矮岩崖（只在桌機；遠景靠霧壓成剪影）
 if (!lowSpec) pieces.push({ at: [NODES[4].x, NODES[4].y], r: 260, list: buildLakeCliffs(scene, cliffKit) });

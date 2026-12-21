@@ -98,7 +98,16 @@ export async function buildP2Props(scene, lowSpec, trees, terrain) {
   // R19 霧林：(-156,236) 一帶地面平淡，散放斷枝當落葉堆，避開路面
   const sr = rng(1907), sfm = [];
   for (let k = 0; k < 400 && sfm.length < (lowSpec ? 5 : 16); k++) { const a = sr() * 6.283, d = 2.5 + sr() * 11, x = -154 + Math.cos(a) * d, y = 233 + Math.sin(a) * d; if (routeDist(x, y) < 2.2) continue; sfm.push(place(x, y, gy(x, y) - 0.02, sr() * 6.283, 1.3 + sr() * 0.7)); }
+  // R20 各固定鏡頭近景（點位用 pick.py 打前景地面取得）
+  const at = (pts, s0 = 1) => pts.map(([x, y, ry = sr() * 6.283, s = s0]) => place(x, y, gy(x, y) - 0.02, ry, s));
+  const fg = [
+    [[-406, 484], instance(scene, branch, at([[-409, 483], [-400, 483.6], [-411.5, 487.2]], 1.3), 'fg-branch')],
+    [[-231, 744], instance(scene, branch, at([[-234.5, 742], [-236.4, 745.6], [-231.6, 747.2]], 1.3), 'fg-branch')],
+    [[-100, 1340], instance(scene, branch, at([[-101.7, 1335.6, 0.6, 2.8], [-106, 1336.5, 2.2, 2.5], [-95.4, 1340, 1.1, 2.7], [-93.4, 1347.2, 2.8, 2.4]]), 'fg-branch')],
+    [[140, 790], instance(scene, flower, at([[137.5, 788.5], [139.3, 787.4], [143.2, 789.1], [136.2, 792], [133, 795.2], [141, 791.6]], 1.1), 'fg-flower')],
+  ];
   return {
+    fg,
     sluice: (() => { const l = instance(scene, ledge, lm, 'ledge'), c = new T.Color(0.42, 0.46, 0.5); for (const im of l) { for (let i = 0; i < im.count; i++) im.setColorAt(i, c); } return l; })(), // 洞內暗，壓低亮度貼合岩壁
     hall: instance(scene, collar, cm, 'collar'), lake: instance(scene, flower, fm, 'lampflower'),
     passage: instance(scene, root, rootAt([...new Set([...pick(node('passage'), lowSpec ? 3 : 6), ...pick({ x: 100, y: 1040 }, lowSpec ? 3 : 6)])]), 'root'), shroud: instance(scene, root, rootAt([...new Set([...pick(node('shroud'), lowSpec ? 3 : 6), ...pick({ x: -152, y: 237 }, lowSpec ? 2 : 5)])]), 'root').concat(instance(scene, branch, sfm, 'branch')),
