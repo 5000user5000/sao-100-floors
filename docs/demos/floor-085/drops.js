@@ -43,7 +43,8 @@ export const itemInfo = (id) => ITEMS[id] || GOODS[id] || LIFE_ITEMS[id] || TUTO
 export const DROPS = {
   treefolk: [['wet_leaf', 0.7, 1, 2], ['moss_core', 0.25, 1, 1], ['bluebell_knot', 0.06, 1, 1]],
   mushroom: [['frenzy_spore', 0.75, 1, 3], ['cap_shard', 0.25, 1, 1], ['glade_gold', 0.05, 1, 1]],
-  crab: [['crab_pincer', 0.7, 1, 2], ['trough_shell', 0.3, 1, 1], ['reflection_pearl', 0.04, 1, 1]],
+  crab: [['trough_shell', 0.6, 1, 1], ['crab_pincer', 0.2, 1, 1], ['reflection_pearl', 0.02, 1, 1]], // R28：毒蟹在石槽，掉濕槽甲殼為主
+  freshcrab: [['crab_pincer', 0.7, 1, 2], ['trough_shell', 0.1, 1, 1], ['reflection_pearl', 0.05, 1, 1]], // 鮮蟹在湖岸：細鉗為主，倒影珍珠較常見
   boss: [['trihead_scale', 1, 3, 3], ['clearflow_crystal', 1, 1, 1], ['seal_horn', 0.3, 1, 1]],
 };
 

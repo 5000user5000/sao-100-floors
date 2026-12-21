@@ -207,6 +207,12 @@ export const SHOP_DATA = {
    "price": 780
   },
   {
+   "id": "f085_fish_09",
+   "name": "鮮蟹",
+   "category": "魚獲",
+   "price": 180
+  },
+  {
    "id": "f085_herbs_01",
    "name": "三筆霧莎",
    "category": "草藥",

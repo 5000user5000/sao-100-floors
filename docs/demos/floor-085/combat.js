@@ -92,18 +92,21 @@ export class PlayerCombat {
 export const FOE_STATS = {
   treefolk: { name: '樹人', hp: 480, atk: 170, tele: 1.15, reach: 3.4, aggro: 11, chase: 2.4, cd: 2.8, stagger: false, exp: 60 },
   mushroom: { name: '狂熱蕈菇', hp: 220, atk: 55, tele: 0.8, reach: 3.6, aggro: 9, chase: 3.4, cd: 3.2, stagger: true, aoe: true, status: ['poison', 'spore'], exp: 35 },
-  crab: { name: '毒蟹', hp: 300, atk: 95, tele: 0.7, reach: 3.1, aggro: 8, chase: 3.0, cd: 2.2, stagger: true, block: true, exp: 45 },
+  crab: { name: '毒蟹', hp: 300, atk: 95, tele: 0.7, reach: 3.1, aggro: 8, chase: 3.0, cd: 2.2, stagger: true, block: true, status: ['poison'], exp: 45 },
+  // R28 鮮蟹（湖畔，README／ecology.md）：沿用毒蟹模型，鉗擊無毒，略弱、較快
+  freshcrab: { name: '鮮蟹', hp: 260, atk: 80, tele: 0.75, reach: 3.0, aggro: 7, chase: 3.1, cd: 2.4, stagger: true, block: true, exp: 40 },
 };
 // 受擊範圍（身體半徑）與頭頂高度；蟹的新模型高 2.23 公尺、雙鉗外張
 export const FOE_BODY = {
   treefolk: { r: 1.1, top: 4.8 },
   mushroom: { r: 0.9, top: 2.4 },
   crab: { r: 1.25, top: 2.8 },
+  freshcrab: { r: 1.25, top: 2.8 },
 };
 
 // 魔物受到的傷害倍率。rel：魔物朝向與「魔物→攻擊者」方向的夾角（0 = 正面）
 export function foeDamageMul(kind, rel, attacking = false) {
-  if (kind !== 'crab') return 1;
+  if (kind !== 'crab' && kind !== 'freshcrab') return 1;
   if (rel < Math.PI / 3) return attacking ? 1 : 0.15; // 正面螯擋
   return 1.5; // 側面、背後
 }

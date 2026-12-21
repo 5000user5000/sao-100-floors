@@ -11,6 +11,7 @@ const yawTo = (fx, fy) => Math.atan2(fx, -fy);
 
 export const BUILDINGS = ['gate', 'stele', 'shop', 'inn', 'house-a', 'house-b', 'grotto', 'bridge'];
 export const FOES = ['treefolk', 'mushroom', 'crab'];
+export const FOE_MODEL = { freshcrab: 'crab' }; // R28：鮮蟹借毒蟹模型，另上色
 
 export async function loadModels(lowSpec, onProgress) {
   const loader = new GLTFLoader(), suf = lowSpec ? '_low' : '';
@@ -146,7 +147,7 @@ const ZONE_FOES = [
   // kind, 中心節點, 數量, 半徑, 過濾
   ['treefolk', 'shroud', 5, 60], ['treefolk', 'maze', 3, 45],
   ['mushroom', 'bounty', 7, 55],
-  ['crab', 'lake', 6, 'shore'], ['crab', 'passage', 3, 'trough'],
+  ['freshcrab', 'lake', 6, 'shore'], ['crab', 'passage', 3, 'trough'],
 ];
 
 export class Foes {
@@ -154,7 +155,7 @@ export class Foes {
     this.list = [];
     const r = rng(8585);
     for (const [kind, nid, count, rad] of ZONE_FOES) {
-      const src = gl[`foe_${kind}`], nd = node(nid), speed = src.parser.json.extras?.walkSpeed ?? 0.6;
+      const src = gl[`foe_${FOE_MODEL[kind] || kind}`], nd = node(nid), speed = src.parser.json.extras?.walkSpeed ?? 0.6;
       for (let i = 0, guard = 0; i < count && guard < 400; guard++) {
         let x, y;
         if (rad === 'shore') {
@@ -178,7 +179,8 @@ export class Foes {
         for (const k of ['Attack', 'Hit', 'Death']) if (acts[k]) { acts[k].setLoop(T.LoopOnce); acts[k].clampWhenFinished = false; }
         const f = { kind, g, mixer, acts, cur: null, x, y, hx: x, hy: y, tx: x, ty: y, yaw: r() * 6.28, speed, wait: r() * 3, range: rad === 'trough' ? 0 : 10, trough: rad === 'trough', busy: 0 };
         g.name = `foe_${kind}`;
-        g.add(blobShadow(kind === 'treefolk' ? 5.5 : kind === 'crab' ? 3 : 5.2)); if (kind === 'mushroom') { const b2 = blobShadow(8.5); b2.material = b2.material.clone(); b2.material.opacity = 0.35; b2.position.set(-0.8, 0.2, -1.2); g.add(b2); } // R14 bounty：蘑菇傘下大片軟影（偏向背光側） // 核心深、外圈淡：腳下接觸影＋身後草色壓暗
+        if (kind === 'freshcrab') { const tint = new T.Color(1.3, 0.95, 0.78); g.traverse((o) => { if (o.isMesh && o.material?.color && o.material.type !== 'MeshBasicMaterial') { o.material = o.material.clone(); o.material.color.multiply(tint); } }); } // R28：鮮蟹偏暖沙橘，和石槽的青黑毒蟹分開
+        g.add(blobShadow(kind === 'treefolk' ? 5.5 : (kind === 'crab' || kind === 'freshcrab') ? 3 : 5.2)); if (kind === 'mushroom') { const b2 = blobShadow(8.5); b2.material = b2.material.clone(); b2.material.opacity = 0.35; b2.position.set(-0.8, 0.2, -1.2); g.add(b2); } // R14 bounty：蘑菇傘下大片軟影（偏向背光側） // 核心深、外圈淡：腳下接觸影＋身後草色壓暗
         scene.add(g);
         this.play(f, 'Idle');
         mixer.update(r() * 2);

@@ -291,6 +291,44 @@ export const LIFE_DATA = {
     "dart"
    ],
    "habit": "順著槽壁刻紋藏身，出洞先向左拉，再猛地往石脊底下鑽。"
+  },
+  {
+   "id": "f085_fish_09",
+   "name": "鮮蟹",
+   "item": "f085_fish_09",
+   "rarity": "uncommon",
+   "zones": [
+    "lake"
+   ],
+   "hours": [
+    17,
+    9
+   ],
+   "size": [
+    10,
+    18
+   ],
+   "strength": 0.8,
+   "wait": [
+    3,
+    7
+   ],
+   "nibbles": [
+    1,
+    3
+   ],
+   "biteWindow": 0.7,
+   "pattern": [
+    "rest",
+    "swim",
+    "rest",
+    "dart"
+   ],
+   "habit": "夜裡沿水線翻找碎葉，咬住餌便舉鉗不放；拉得太急會鬆鉗退回淺灘。",
+   "weather": [
+    "clear",
+    "rain"
+   ]
   }
  ],
  "herbs": [

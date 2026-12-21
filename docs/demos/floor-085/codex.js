@@ -18,11 +18,18 @@ export const CODEX = {
    "weakness": "菌傘收緊時可搶先打斷，來不及就退到噴粉範圍外。"
   },
   {
+   "id": "freshcrab",
+   "name": "鮮蟹",
+   "description": "湖岸泥地上兩行細點一路歪向水線，盡頭常有一面帶青綠光澤的甲殼。牠用細鉗把泡軟的葉片一張張翻過來，遇到靴影便將雙鉗並在眼前，只留一道能看清來路的窄縫。",
+   "habit": "沿水線覓食，舉鉗防禦後會迅速反擊；鉗擊無毒。",
+   "weakness": "鉗擊距離短，引牠出鉗落空，趁雙鉗分開時還擊。走乾草坡可以避開。"
+  },
+  {
    "id": "crab",
-   "name": "澤蟹",
-   "description": "湖岸泥地上兩行細點一路歪向石槽，盡頭常有一面青黑的甲殼。牠用細鉗把泡軟的葉片一張張翻過來，遇到靴影便將雙鉗並在眼前，只留一道能看清來路的窄縫。",
-   "habit": "沿水線覓食，舉鉗防禦後會迅速反擊。",
-   "weakness": "鉗擊距離短，引牠出鉗落空，趁雙鉗分開時還擊。"
+   "name": "毒蟹",
+   "description": "石槽兩側的泡沫底下藏著青黑的甲殼，殼縫滲著暗紫的黏液。牠循著濕槽橫行，鉗尖總比身子先探過槽緣。",
+   "habit": "只在濕槽裡移動，舉鉗防禦後反擊，鉗擊帶毒。",
+   "weakness": "先看鉗尖再跨槽；從側面或背後出手，避開正面的雙鉗。"
   },
   {
    "id": "boss",
@@ -135,7 +142,7 @@ export const CODEX = {
    "id": "crab_pincer",
    "name": "鮮蟹細鉗",
    "rarity": "common",
-   "source": "crab",
+   "source": "freshcrab",
    "description": "兩枚鉗尖合起來幾乎看不見縫，內側還夾著半片葉脈。"
   },
   {
@@ -149,7 +156,7 @@ export const CODEX = {
    "id": "reflection_pearl",
    "name": "倒影珍珠",
    "rarity": "rare",
-   "source": "crab",
+   "source": "freshcrab",
    "description": "珠面映著一小截顛倒的樹梢，轉動手腕，整片湖岸便繞了半圈。"
   },
   {

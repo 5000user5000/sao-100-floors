@@ -158,7 +158,7 @@ export class Fight {
       mt.onBeforeCompile = (sh) => { sh.uniforms.uFlash = mt.userData.flash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);\n#include <opaque_fragment>'); };
       mt.customProgramCacheKey = () => 'foe-flash-r26'; f.flashMats.push(mt); } }); }
     f.flash = 0.14;
-    const kb = m < 1 ? 0 : f.kind === 'treefolk' ? 0.12 : f.kind === 'crab' ? 0 : m > 1 ? 0.6 : 0.38, d = Math.hypot(f.x - px, f.y - py) || 1;
+    const kb = m < 1 ? 0 : f.kind === 'treefolk' ? 0.12 : (f.kind === 'crab' || f.kind === 'freshcrab') ? 0 : m > 1 ? 0.6 : 0.38, d = Math.hypot(f.x - px, f.y - py) || 1;
     const nx = f.x + (f.x - px) / d * kb, ny = f.y + (f.y - py) / d * kb;
     if (kb && !f.trough && !this.foes.collider.blocked(nx, ny, 0.8) && walkable(nx, ny)) { f.x = nx; f.y = ny; } // 槽裡的蟹不擊出槽
   }
@@ -221,7 +221,7 @@ export class Fight {
         } else {
           face();
           let vx = px - f.x, vy = py - f.y; const L = Math.hypot(vx, vy) || 1; vx /= L; vy /= L;
-          if (f.kind === 'crab') { const side = (f.hx > 0 ? 1 : -1) * 0.9; const tx = -vy * side, ty = vx * side; vx = vx * 0.6 + tx; vy = vy * 0.6 + ty; const L2 = Math.hypot(vx, vy); vx /= L2; vy /= L2; }
+          if (f.kind === 'crab' || f.kind === 'freshcrab') { const side = (f.hx > 0 ? 1 : -1) * 0.9; const tx = -vy * side, ty = vx * side; vx = vx * 0.6 + tx; vy = vy * 0.6 + ty; const L2 = Math.hypot(vx, vy); vx /= L2; vy /= L2; }
           if (dp > S.reach * 0.7) this.step(f, vx, vy, S.chase, dt); else this.foes.play(f, 'Idle');
         }
       } else if (f.st === 'windup') {

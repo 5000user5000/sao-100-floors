@@ -404,9 +404,9 @@ await test('街坊閒聊：依旗標取階段、時段分晨午夜；先劇情�
 });
 await test('掉落：四種掉落表皆有稀有度與說明；擲骰依機率與數量範圍；背包用共用 createInventory 並存檔', async () => {
   const { ITEMS, RARITY, DROPS, rollDrops, createBag, BAG_KEY } = await import('../docs/demos/floor-085/drops.js');
-  for (const k of ['treefolk', 'mushroom', 'crab', 'boss']) { assert.ok(DROPS[k].length >= 3, k); for (const [it, p, lo, hi] of DROPS[k]) { assert.ok(ITEMS[it], it); assert.ok(p > 0 && p <= 1 && lo >= 1 && hi >= lo); } }
+  for (const k of ['treefolk', 'mushroom', 'crab', 'freshcrab', 'boss']) { assert.ok(DROPS[k].length >= 3, k); for (const [it, p, lo, hi] of DROPS[k]) { assert.ok(ITEMS[it], it); assert.ok(p > 0 && p <= 1 && lo >= 1 && hi >= lo); } }
   for (const [id, it] of Object.entries(ITEMS)) { assert.ok(RARITY[it.rarity], id); assert.ok(it.name && it.desc, id); const st = statSync(join(DIR, 'icons', `${id}.webp`)); assert.ok(st.size > 1000 && st.size < 500 * 1024, id + ' 圖示'); }
-  for (const k of ['treefolk', 'mushroom', 'crab']) assert.ok(DROPS[k].some(([it]) => ITEMS[it].rarity === 'rare'), k + ' 有稀有掉落');
+  for (const k of ['treefolk', 'mushroom', 'crab', 'freshcrab']) assert.ok(DROPS[k].some(([it]) => ITEMS[it].rarity === 'rare'), k + ' 有稀有掉落');
   assert.deepEqual(rollDrops('crab', () => 0.99), [], '擲高全不掉');
   assert.deepEqual(rollDrops('treefolk', () => 0), [{ item: 'wet_leaf', n: 1 }, { item: 'moss_core', n: 1 }, { item: 'bluebell_knot', n: 1 }]);
   const boss = rollDrops('boss', () => 0.5); assert.deepEqual(boss.map((d) => d.item), ['trihead_scale', 'clearflow_crystal']); assert.equal(boss[0].n, 3);
@@ -453,7 +453,7 @@ await test('對話立繪：六人三種表情的檔案都在且 ≤ 500KB；依�
 await test('圖鑑：4 魔物、9 區域、12 物品對應遊戲資料；首次解鎖存進主線存檔；未解鎖顯示 ???；損壞欄位忽略', async () => {
   const { CODEX, codexHTML } = await import('../docs/demos/floor-085/codex.js');
   const { ITEMS } = await import('../docs/demos/floor-085/drops.js');
-  assert.deepEqual(CODEX.monsters.map((m) => m.id), ['treefolk', 'mushroom', 'crab', 'boss', 'sylvern']);
+  assert.deepEqual(CODEX.monsters.map((m) => m.id), ['treefolk', 'mushroom', 'freshcrab', 'crab', 'boss', 'sylvern']);
   assert.deepEqual(CODEX.zones.map((z) => z.id), NODES.map((n) => n.id));
   assert.deepEqual(CODEX.drops.map((d) => d.id).sort(), Object.keys(ITEMS).sort());
   const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
@@ -461,9 +461,9 @@ await test('圖鑑：4 魔物、9 區域、12 物品對應遊戲資料；首次�
   assert.ok(q.unlock('monsters', 'crab')); assert.ok(!q.unlock('monsters', 'crab'), '只解鎖一次'); q.unlock('zones', 'lake'); q.unlock('drops', 'wet_leaf');
   const q2 = new Quest(store); assert.ok(q2.unlocked('monsters', 'crab') && q2.unlocked('zones', 'lake') && q2.unlocked('drops', 'wet_leaf'), '讀檔保留');
   const html = codexHTML((k, id) => q2.unlocked(k, id));
-  assert.ok(html.includes('澤蟹') && !html.includes('霧樹人</b>')); assert.equal((html.match(/class="locked"/g) || []).length, 8, '每類一列尚未發現'); assert.ok(html.includes('尚未發現 4 項') && html.includes('尚未發現 8 項') && !html.includes('???'));
+  assert.ok(html.includes('毒蟹') && !html.includes('霧樹人</b>')); assert.equal((html.match(/class="locked"/g) || []).length, 8, '每類一列尚未發現'); assert.ok(html.includes('尚未發現 5 項') && html.includes('尚未發現 8 項') && !html.includes('???'));
   assert.equal((html.match(/data-jump=/g) || []).length, 8);
-  assert.ok(html.includes('1 / 5'));
+  assert.ok(html.includes('1 / 6'));
   const bad = parseSave(JSON.stringify({ v: SAVE_VERSION, codex: { monsters: { crab: true, 'x<y': true, mushroom: 1 }, zones: [1] } }));
   assert.deepEqual(bad.codex, { monsters: { crab: true }, zones: {}, drops: {}, fish: {}, herbs: {}, ores: {}, alchemy: {}, goods: {} });
 });
@@ -476,7 +476,7 @@ await test('魔物模型（第三版）：六個 glb 都在且 ≤ 3MB；蟹的�
 await test('商販：調價、買賣、預算、存檔與每日補貨', () => {
   const price = Object.fromEntries(SHOP_DATA.sell.map((e) => [e.id, e.price]));
   assert.equal(price.f085_vendor_dew, 400); assert.equal(price.f085_vendor_amber, 850); assert.equal(price.f085_vendor_bran, 110);
-  assert.equal(SHOP_DATA.sell.length, 10); assert.equal(SHOP_DATA.buy.length, 33);
+  assert.equal(SHOP_DATA.sell.length, 10); assert.equal(SHOP_DATA.buy.length, 34);
   for (const e of SHOP_DATA.sell) { const st = statSync(join('docs/demos/floor-085/icons', `${e.id}.webp`)); assert.ok(st.size > 1000 && st.size <= 500 * 1024, e.id); }
   for (const ev of ['buy', 'sell', 'insufficient', 'full', 'limit', 'bye']) assert.ok(tradeLine(ev), ev);
   const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
@@ -498,7 +498,7 @@ await test('商販：調價、買賣、預算、存檔與每日補貨', () => {
   t += 86400000; assert.equal(shop2.stock('f085_vendor_dew'), 6); assert.equal(shop2.budgetLeft(), 9600);
 });
 await test('生活技能：資料對應共用小遊戲、每區有魚有藥、收購清單的魚藥礦都拿得到、缺共用模組時關閉', async () => {
-  assert.equal(LIFE_DATA.fish.length, 8); assert.equal(LIFE_DATA.herbs.length, 8); assert.equal(LIFE_DATA.ores.length, 5); assert.equal(LIFE_DATA.alchemy.length, 5);
+  assert.equal(LIFE_DATA.fish.length, 9); assert.equal(LIFE_DATA.herbs.length, 8); assert.equal(LIFE_DATA.ores.length, 5); assert.equal(LIFE_DATA.alchemy.length, 5);
   for (const z of ['lake', 'passage', 'grotto']) for (const h of [7, 12, 17, 22]) for (const w of ['clear', 'fog', 'rain']) assert.ok(fishFor(z, h, w).species.length > 0, `${z} ${h} ${w}`);
   assert.deepEqual(fishFor('lake', 7, 'fog').species.map((f) => f.id), ['f085_fish_01']); assert.equal(fishFor('lake', 7, 'fog').relaxed, false);
   assert.equal(herbsFor('shroud').length, 4); assert.equal(herbsFor('bounty').length, 4);
@@ -513,7 +513,7 @@ await test('生活技能：資料對應共用小遊戲、每區有魚有藥、�
   assert.equal(await Life.prototype.init.call(Object.assign(L, { scene: { add: () => { loaded = true; } } }), [{ kind: 'herbs', x: 0, y: 0 }], './x/', false), false);
   assert.equal(L.spots.length, 0); assert.equal(loaded, false);
   const ids = [...LIFE_DATA.fish, ...LIFE_DATA.herbs, ...LIFE_DATA.ores].map((x) => x.id).concat(LIFE_DATA.alchemy.flatMap((a) => [a.id, a.failure.item]));
-  assert.equal(ids.length, 31);
+  assert.equal(ids.length, 32);
   for (const id of ids) { const st = statSync(join(DIR, 'icons', `${id}.webp`)); assert.ok(st.size > 500 && st.size <= 500 * 1024, id); }
 });
 await test('Boss 第二輪模型：封印角與水脈材質都在（右頭斷時藏角、水脈脈動）', () => {
@@ -526,7 +526,7 @@ await test('生活與商品圖鑑：41 項涵蓋全部生活物品與商品；�
     alchemy: LIFE_DATA.alchemy.flatMap((a) => [a.id, a.failure.item]), goods: SHOP_DATA.sell.map((e) => e.id) };
   let total = 0;
   for (const [k, ids] of Object.entries(want)) { assert.deepEqual(CX[k].map((e) => e.id).sort(), [...ids].sort(), k); for (const id of ids) assert.equal(codexKindOf(id), k); total += ids.length; }
-  assert.equal(total, 41);
+  assert.equal(total, 42);
   for (const e of SHOP_DATA.sell) assert.ok(CX.goods.find((g) => g.id === e.id).source.endsWith(`（${e.price} Col）`), e.id);
   assert.ok(CX.goods.find((g) => g.id === 'f085_vendor_dew').source.includes('400 Col')); assert.equal(codexKindOf('wet_leaf'), 'drops'); assert.equal(codexKindOf('nope'), null);
   const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
@@ -537,7 +537,7 @@ await test('生活與商品圖鑑：41 項涵蓋全部生活物品與商品；�
   q.unlock('goods', 'f085_vendor_dew');
   const q2 = new Quest(store); assert.ok(q2.unlocked('fish', 'f085_fish_01') && q2.unlocked('goods', 'f085_vendor_dew'));
   const html = cxHTML((k, id) => q2.unlocked(k, id), (id) => `src="./icons/${id}.webp"`);
-  assert.match(html, /<h3 id="cx-fish">魚<small>1 \/ 8<\/small>/); assert.match(html, /<h3 id="cx-goods">商品<small>1 \/ 10<\/small>/); assert.match(html, /src="\.\/icons\/f085_fish_01\.webp"/);
+  assert.match(html, /<h3 id="cx-fish">魚<small>1 \/ 9<\/small>/); assert.match(html, /<h3 id="cx-goods">商品<small>1 \/ 10<\/small>/); assert.match(html, /src="\.\/icons\/f085_fish_01\.webp"/);
 });
 const memStore = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 await test('藥水：1,000→1,300（12 秒）、共用 30 秒冷卻、用不了時不扣不進冷卻、倒下停止回復、手機鍵先晨露', () => {
@@ -657,5 +657,24 @@ await test('小地圖標記：開場只有禾青、商販、旅店；解鎖後�
   q.s.step = 3; assert.ok(ids(q).includes('cenzhou') && ids(q).includes('shaoheng'));
   q.set('flag_f085_ridge_open'); q.set('flag_f085_sylvern_seen'); assert.ok(ids(q).includes('sylvernPerch'));
   q.set('flag_f085_sylvern_met'); assert.ok(!ids(q).includes('sylvernPerch'));
+});
+await test('鮮蟹：湖畔出沒、鉗擊無毒；毒蟹在石槽且帶毒；兩者都有圖鑑與掉落，主要掉落不同', async () => {
+  const { FOE_STATS, FOE_BODY } = await import('../docs/demos/floor-085/combat.js');
+  const { DROPS } = await import('../docs/demos/floor-085/drops.js');
+  const { CODEX } = await import('../docs/demos/floor-085/codex.js');
+  assert.equal(FOE_STATS.freshcrab.name, '鮮蟹'); assert.ok(!FOE_STATS.freshcrab.status, '鮮蟹無毒'); assert.deepEqual(FOE_STATS.crab.status, ['poison']);
+  assert.ok(FOE_BODY.freshcrab);
+  const mons = Object.fromEntries(CODEX.monsters.map((m) => [m.id, m.name])); assert.equal(mons.freshcrab, '鮮蟹'); assert.equal(mons.crab, '毒蟹');
+  assert.equal(DROPS.freshcrab[0][0], 'crab_pincer'); assert.equal(DROPS.crab[0][0], 'trough_shell');
+  const src = readFileSync(join(DIR, 'models.js'), 'utf8'); assert.match(src, /\['freshcrab', 'lake'/); assert.match(src, /\['crab', 'passage'/);
+});
+await test("鮮蟹漁獲：湖畔傍晚到清晨可釣、有價、有圖示與圖鑑", async () => {
+  const { LIFE_DATA } = await import("../docs/demos/floor-085/life-data.js");
+  const { SHOP_DATA } = await import("../docs/demos/floor-085/shop-data.js");
+  const { CODEX_LIFE } = await import("../docs/demos/floor-085/codex-life.js");
+  const c = LIFE_DATA.fish.find((f) => f.id === "f085_fish_09"); assert.equal(c.name, "鮮蟹"); assert.deepEqual(c.zones, ["lake"]);
+  assert.ok(fishFor("lake", 22, "clear").species.some((f) => f.id === "f085_fish_09")); assert.ok(!fishFor("lake", 12, "clear").species.some((f) => f.id === "f085_fish_09"));
+  assert.equal(SHOP_DATA.buy.find((e) => e.id === "f085_fish_09").price, 180); assert.ok(CODEX_LIFE.fish.some((f) => f.id === "f085_fish_09"));
+  assert.ok(statSync(join(DIR, "icons", "f085_fish_09.webp")).size > 1000);
 });
 console.log(`# ${n} tests passed`);
