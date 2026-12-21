@@ -134,14 +134,14 @@ const UI_COPY = {
   zh: {
     docTitle: '第 15 層：潮汐鹽峽與懸索渡口（圓盤 3D 完整世界 · Ø8.6 km 視界）| SAO 100 Floors',
     heroTitle: '第 15 層：潮汐鹽峽與懸索渡口',
-    heroDesc: '真實圓盤浮空層結構（實走圓盤直徑 640m / 遠景全層直徑 Ø8.6 km 與上方第 16 層天穹桁架）：串連布萊恩港主城、海風西崖市集、北西古閘遺跡、西南礁灣漁村、東岸索爾特崖、東台風車鹽田鎮、南東岬角大燈塔、南峽潮鐘環礁與沉潮海閘塔。<br>內建 11 位駐守 NPC、10 條任務劇本（含 <code>@bruceko</code> 洛緹支線與 4 座共用解謎機關）、4 間 S19 共用買賣商店、8 款 Blender PBR 專屬模型與 18m 動態潮汐，直通守層 Boss「斷潮重螯・克萊斯」！',
+    heroDesc: '真實圓盤浮空層結構（實走圓盤直徑 640m / 遠景全層直徑 Ø8.6 km 與上方第 16 層天穹桁架）：串連布萊恩港主城、海風西崖市集、北西古閘遺跡、西南礁灣漁村、東岸索爾特崖、東台風車鹽田鎮、南東岬角大燈塔、南峽潮鐘環礁與沉潮海閘塔。<br>內建 11 位駐守 NPC、10 條任務劇本（含 <code>@bruceko</code> 洛緹支線與 4 座共用解謎機關）、4 間 S19 共用買賣商店、11 款 Blender PBR 專屬模型與 18m 動態潮汐，直通守層 Boss「斷潮重螯・克萊斯」！',
     enterWorld: 'LINK START · 進入第 15 層圓盤世界',
     enterOrbit: '全層圓盤俯瞰視角（Ø8.6 km）',
     enterBoss: '直赴克萊斯 Boss 決戰廳',
     heroSettings: '體驗設定',
     heroHome: '觀測塔',
     langPill: 'EN',
-    controlsHtml: '<div><kbd>WASD</kbd>移動 <kbd>SHIFT</kbd>奔跑 <kbd>SPACE</kbd>跳/完美閃 <kbd>M</kbd>選單</div><div><kbd>左鍵/J</kbd>揮劍 <kbd>右鍵/R</kbd>劍技 <kbd>Q</kbd>Switch! <kbd>E</kbd>互動 <kbd>C</kbd>1P/3P <kbd>V</kbd>俯瞰</div>',
+    controlsHtml: '<kbd>WASD</kbd>移動 <kbd>SPACE</kbd>閃/跳 <kbd>J</kbd>普攻 <kbd>Z</kbd>突進 <kbd>R</kbd>主力 <kbd>X</kbd>格擋 <kbd>T</kbd>爆氣 <kbd>Q</kbd>Switch <kbd>E</kbd>互動 <kbd>K</kbd>技能',
     hotbar: {
       hammer: ['[1] 打擊', '精鋼戰錘'],
       sword: ['[2] 斬擊', '防鏽直劍'],
@@ -157,14 +157,14 @@ const UI_COPY = {
   en: {
     docTitle: 'Floor 015: Tidal Salt-Fjord & Cable Crossings (Circular Ø8.6 km Vista) | SAO 100 Floors',
     heroTitle: 'Floor 015: Tidal Salt-Fjord & Cable Crossings',
-    heroDesc: 'True circular Aincrad disc (Ø640m playable disc framed by a full Ø8.6 km outer vista & Floor 16 ceiling megastructure): Brinehold (+32m), West Sea-Breeze Bazaar, NW Ancient Sluice Ruins, SW Reef-Cove Wharf, East Saltledge, Windmill Salt-Pan Town, SE Lighthouse Cape, South Tidal Atolls, and Sunken Sluice Labyrinth.<br>Includes 11 named NPCs, 10 quests (incl. <code>@bruceko</code>’s Lotti & 4 shared puzzles), 4 S19 buy/sell shops, 8 bespoke Blender PBR models, 18m dynamic tides, and Boss <strong>Crassus the Tide-Breaker</strong>!',
+    heroDesc: 'True circular Aincrad disc (Ø640m playable disc framed by a full Ø8.6 km outer vista & Floor 16 ceiling megastructure): Brinehold (+32m), West Sea-Breeze Bazaar, NW Ancient Sluice Ruins, SW Reef-Cove Wharf, East Saltledge, Windmill Salt-Pan Town, SE Lighthouse Cape, South Tidal Atolls, and Sunken Sluice Labyrinth.<br>Includes 11 named NPCs, 10 quests (incl. <code>@bruceko</code>’s Lotti & 4 shared puzzles), 4 S19 buy/sell shops, 11 bespoke Blender PBR models, 18m dynamic tides, and Boss <strong>Crassus the Tide-Breaker</strong>!',
     enterWorld: 'LINK START · Enter Floor 015 Disc World',
     enterOrbit: 'Full Circular Disc Orbit (Ø8.6 km)',
     enterBoss: 'Jump to Crassus Boss Chamber',
     heroSettings: 'Settings',
     heroHome: 'Tower',
     langPill: '繁中',
-    controlsHtml: '<div><kbd>WASD</kbd>Move <kbd>SHIFT</kbd>Sprint <kbd>SPACE</kbd>Jump/Evade <kbd>M</kbd>Menu</div><div><kbd>LMB/J</kbd>Attack <kbd>RMB/R</kbd>Skill <kbd>Q</kbd>Switch! <kbd>E</kbd>Interact <kbd>C</kbd>1P/3P <kbd>V</kbd>Orbit</div>',
+    controlsHtml: '<kbd>WASD</kbd>Move <kbd>SPACE</kbd>Jump <kbd>J</kbd>Atk <kbd>Z</kbd>Dash <kbd>R</kbd>Skill <kbd>X</kbd>Guard <kbd>T</kbd>Burst <kbd>Q</kbd>Switch <kbd>E</kbd>Act <kbd>K</kbd>Skills',
     hotbar: {
       hammer: ['[1] Blunt', 'Warhammer'],
       sword: ['[2] Slash', 'Straight Sword'],
@@ -479,9 +479,12 @@ function updateSkillClusterHud(sk) {
   }
 }
 
-const engine = new Floor015WorldEngine({
-  canvas: $('world-canvas'),
-  callbacks: {
+let engine = null;
+let engineInitError = null;
+try {
+  engine = new Floor015WorldEngine({
+    canvas: $('world-canvas'),
+    callbacks: {
     onToast: addToast,
     onFloatingDamage(x, y, text, color) {
       const el = dmgPoolNodes[dmgPoolCursor];
@@ -555,7 +558,9 @@ const engine = new Floor015WorldEngine({
       const povBtn = $('btn-pov-mode');
       if (povBtn) {
         const isFirst = mode === 'first' || (mode === 'orbit' && engine?.playCamMode === 'first');
-        povBtn.textContent = isFirst ? '1P' : '3P';
+        povBtn.textContent = lang === 'en' ? (isFirst ? '→3P' : '→1P') : (isFirst ? '切3P' : '切1P');
+        povBtn.title = isFirst ? '目前 1P，點擊切換第三人稱 (C)' : '目前 3P，點擊切換第一人稱 (C)';
+        povBtn.setAttribute('aria-label', isFirst ? '目前第一人稱，點擊切換第三人稱' : '目前第三人稱，點擊切換第一人稱');
         povBtn.classList.toggle('active', mode === 'first');
       }
     },
@@ -617,7 +622,35 @@ const engine = new Floor015WorldEngine({
       drawRadar(d);
     }
   }
-});
+  });
+} catch (err) {
+  engineInitError = err;
+  console.error('[Floor015World] Engine init failed:', err);
+  const heroBox = titleOverlay?.querySelector('.hero-box');
+  if (heroBox) {
+    const warn = document.createElement('div');
+    warn.style.cssText = 'margin:0 auto 14px;max-width:640px;padding:10px 14px;border:1px solid #fb7185;background:rgba(153,27,45,0.42);color:#ffe4e6;font-size:12.5px;line-height:1.55;';
+    warn.innerHTML = '⚠ 3D WebGL 畫面暫時無法建立（常見於剛從 Boss 廳返回時 GPU 資源尚未釋放）。請點擊下方 <strong>重新載入</strong> 恢復完整 3D 世界。';
+    heroBox.prepend(warn);
+  }
+  const enterLbl = $('enter-world-label');
+  if (enterLbl) enterLbl.textContent = '↻ 重新載入第 15 層 3D 世界';
+}
+
+// Robust touch device detection so virtual joystick never vanishes on hybrid/landscape mobile browsers
+try {
+  const hasTouch = window.matchMedia?.('(pointer: coarse), (hover: none)')?.matches || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+  document.body.classList.toggle('has-touch', !!hasTouch);
+  window.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') document.body.classList.add('has-touch');
+  }, { passive: true });
+} catch {}
+
+function canWarpToLandmark(landmarkId) {
+  const lm = LANDMARKS[landmarkId];
+  if (!lm) return false;
+  return lm.zone === 'brinehold' || (engine?.exploration?.canTravelToLocal?.(lm.zone) ?? false);
+}
 
 /* ============================================================================
  * PREFERENCE SYNC (SHARED AINCRAD-UI SETTINGS -> FLOOR 015 ENGINE & AUDIO)
@@ -625,6 +658,7 @@ const engine = new Floor015WorldEngine({
 function syncPrefs({ applyQuality = true } = {}) {
   const still = !motion();
   document.body.classList.toggle('still', still);
+  if (!engine) return;
   engine.setSkyComfort?.({ reduceFlicker: still ? true : 'auto' });
   engine._syncNearWeather?.();
   if (radarWrap) radarWrap.hidden = !prefs.radar;
@@ -771,7 +805,7 @@ function renderItemDetail() {
     </div>
     ${it.id === 'item-f015-smoked-fjord-fillet' && (st.items[it.id] || 0) > 0 ? row('use-fillet', '立刻食用煙燻峽鹽魚排', '回復 380 HP 並附加驅寒穩息', 'check') : ''}
     ${it.id === 'item-f015-salt-bath-oil' && (st.items[it.id] || 0) > 0 ? row('use-oil', '立刻塗抹鹽浴回火防鏽油', '抵消第 15 層 1.20× 鹽霧腐蝕', 'check') : ''}
-    ${row('warp-saltledge', '傳送至東岸索爾特崖（托比亞斯商隊）', '補給物產、訂製防潮大衣與防滑縛鞋', 'map')}
+    ${row('warp-saltledge', '傳送至東岸索爾特崖（托比亞斯商隊）', canWarpToLandmark('saltledge') ? '補給物產、訂製防潮大衣與防滑縛鞋' : '🔒 須先親自抵達探索後解鎖傳送（S13 規則）', canWarpToLandmark('saltledge') ? 'map' : 'seal', false, !canWarpToLandmark('saltledge'))}
     ${row('warp-smithy', '傳送至鹽崖鍛造街（克勞斯工坊）', '修繕磨刃、購買防鏽油與 24h 鹽浴回火', 'map')}`;
 }
 
@@ -950,8 +984,8 @@ function fjordMapSvg() {
     </defs>
     <rect x="0" y="0" width="360" height="296" fill="url(#f15-abyss-bg)"/>
     <!-- Ø 8.6 km Outer Vista Reference Ring -->
-    <circle cx="${cx}" cy="${cy}" r="${discR + 13}" fill="none" stroke="rgba(125,211,252,0.28)" stroke-width="1" stroke-dasharray="4 4"/>
-    <text x="${cx}" y="12" text-anchor="middle" style="font-size:7.5px;fill:#7dd3fc;letter-spacing:.08em">Ø 8.6 km 外環視界圈 · 實走圓盤 Ø 640m</text>
+    <circle cx="${cx}" cy="${cy}" r="${discR + 13}" fill="none" stroke="rgba(125,211,252,0.34)" stroke-width="1" stroke-dasharray="4 4"/>
+    <text x="${cx}" y="12" text-anchor="middle" style="font-size:7.3px;fill:#7dd3fc;letter-spacing:.06em">虛線外圈：背景遠景視界 Ø8.6 km ｜ 金框內圈：實走圓盤 Ø640m (±320m)</text>
     <!-- Clipped Circular Playable Disc -->
     <g clip-path="url(#f15-disc-clip)">
       <circle cx="${cx}" cy="${cy}" r="${discR}" fill="#263f54"/>
@@ -1002,7 +1036,7 @@ function fjordMapSvg() {
     </g>
     <!-- Legend bar -->
     <rect x="0" y="296" width="360" height="26" fill="#0d1722"/>
-    <text x="180" y="313" text-anchor="middle" style="font-size:7.6px;fill:#cbd5e1">◆ 石龕　■ 寶箱　● 採集(橘=沉鐵)　● 故事　● 外環聚落　─ 道路/懸索　實走 Ø640m / 視界 Ø8.6km</text>
+    <text x="180" y="313" text-anchor="middle" style="font-size:7.3px;fill:#cbd5e1">◆ 石龕　■ 寶箱　● 採集(橘=沉鐵)　● 故事　● 外環聚落　金框＝實走 Ø640m (±320m)</text>
   </svg>`;
 }
 
@@ -1034,7 +1068,7 @@ function renderTools() {
     ['high', '滿潮 (18m)', '吊籠限定']
   ];
   const speeds = [
-    [0, '暫停'], [1, '1× 即時'], [60, '60× 探索'], [300, '300× 觀潮']
+    [0, '暫停'], [1, '1× 即時'], [30, '30× 預設'], [60, '60× 探索'], [300, '300× 觀潮']
   ];
   const moods = [
     ['afternoon', '午後晴空'], ['dawn', '晨曦薄霧'], ['dusk', '黃昏金雲'], ['warning', '紅蓮警戒']
@@ -1534,7 +1568,7 @@ function renderNpc() {
         addToast('⚔️ 已接取《北西古閘的洩壓機關》！前往北西古閘遺跡（X -115, Z -204）操作洩壓燈陣。', 'good');
       }, true);
     }
-    actions.push(row('warp-nw_ruins', '前往北西古閘遺跡群', '若已探索可直接快速傳送', 'map'));
+    actions.push(row('warp-nw_ruins', '前往北西古閘遺跡群', canWarpToLandmark('nw_ruins') ? '已到訪，可直接快速傳送' : '🔒 須先親自抵達探索後解鎖傳送（S13 規則）', canWarpToLandmark('nw_ruins') ? 'map' : 'seal', false, !canWarpToLandmark('nw_ruins')));
   } else if (activeNpcId === 'otto') {
     const q = st.quests.smuggler_vault;
     if (q?.status === 'available') {
@@ -1544,7 +1578,7 @@ function renderNpc() {
         addToast('🗝️ 已接取《南西暗礁的走私鹽庫》！前往礁灣漁村碼頭（X -208, Z 162）破解密碼箱。', 'good');
       }, true);
     }
-    actions.push(row('warp-reef_cove', '前往礁灣漁村碼頭', '若已探索可直接快速傳送', 'map'));
+    actions.push(row('warp-reef_cove', '前往礁灣漁村碼頭', canWarpToLandmark('reef_cove') ? '已到訪，可直接快速傳送' : '🔒 須先親自抵達探索後解鎖傳送（S13 規則）', canWarpToLandmark('reef_cove') ? 'map' : 'seal', false, !canWarpToLandmark('reef_cove')));
   } else if (activeNpcId === 'ren') {
     actions.push(row('boss', '檢視北端沉潮海閘總攻路線', '直接挑戰守層 Boss 斷潮重螯・克萊斯', 'sword'));
     actions.push(row('map', '開啟 Ø8.6 km 圓盤地形圖', '查看北東前進營與周邊地標位置', 'map'));
@@ -1583,7 +1617,7 @@ function content(id) {
 function lockEngine() {
   const paused = sheet.open || ask.open || !!puzzleDialog?.open || !!touchHud?.editing;
   if (paused) unbindKeyboard?.release?.();
-  engine.setPaused(paused);
+  engine?.setPaused?.(paused);
 }
 
 function show(id, update = false) {
@@ -1637,7 +1671,15 @@ function show(id, update = false) {
   if (focusTarget && focusTarget !== document.activeElement) {
     focusTarget.focus({ preventScroll: true });
   }
-  if (!update) engine.audio.playUiPing(first ? 780 : 920);
+  if (!update) {
+    const bp = sheet.querySelector('#body-panel');
+    if (bp) bp.scrollTop = 0;
+    requestAnimationFrame(() => {
+      const bpRaf = sheet.querySelector('#body-panel');
+      if (bpRaf) bpRaf.scrollTop = 0;
+    });
+    engine?.audio?.playUiPing?.(first ? 780 : 920);
+  }
 }
 
 function buildNpcQuoteText(npcId) {
@@ -1739,7 +1781,7 @@ function answer(ok) {
   afterYes = null;
   ask.close();
   lockEngine();
-  engine.audio.playUiPing(ok ? 980 : 600);
+  engine?.audio?.playUiPing?.(ok ? 980 : 600);
   if (ok) done?.();
 }
 
@@ -1748,14 +1790,17 @@ function confirmBossGate() {
     '前往守層 Boss 決戰廳？',
     '推開沉潮海閘塔頂層青銅巨門，迎戰第 15 層守層 Boss「斷潮重螯・克萊斯」（目前進度與裝備將自動存檔）。',
     () => {
-      persistState(engine.state);
+      if (engine) persistState(engine.state);
       closeWindow();
       addToast(lang === 'en'
         ? '⛩ Opening Sunken Sluice Boss Gate — entering Crassus the Tide-Breaker Arena!'
         : '⛩ 推開沉潮海閘塔頂層青銅巨門，傳送至「斷潮重螯・克萊斯」Boss 決戰廳！', 'skill');
       const suffix = floorQuery(lang);
       document.body.classList.add('depart');
-      setTimeout(() => location.assign(`./boss.html${suffix}`), motion() ? 220 : 0);
+      setTimeout(() => {
+        try { engine?.dispose?.(); } catch {}
+        location.assign(`./boss.html${suffix}`);
+      }, motion() ? 220 : 0);
     }
   );
 }
@@ -1781,7 +1826,8 @@ function useAction(action) {
   if (action === 'boss') return confirmBossGate();
   if (action === 'home') {
     return question('返回百層觀測塔？', '第 15 層本機探索進度與設定會自動保留。', () => {
-      persistState(engine.state);
+      if (engine) persistState(engine.state);
+      try { engine?.dispose?.(); } catch {}
       location.assign(lang === 'en' ? '../../en/' : '../../');
     });
   }
@@ -1874,7 +1920,13 @@ function useAction(action) {
     engine.setLightingMood(k);
     show('tools', true);
   } else if (type === 'warp') {
+    if (!canWarpToLandmark(k)) {
+      const lmName = LANDMARKS[k]?.name || k;
+      addToast(`🔒 尚未親自到訪「${lmName}」，須先探索抵達一次後方可解鎖快速傳送（S13 規則）。`, 'warn');
+      return;
+    }
     closeWindow();
+    if (!engine) { location.reload(); return; }
     if (!engine.started) enterWorldDirect();
     engine.teleportTo(k);
   } else if (type === 'equipskill') {
@@ -1940,13 +1992,13 @@ sheet.addEventListener('input', (e) => {
   if (!key) return;
   prefs[key] = e.target.valueAsNumber;
   paintVolume(e.target);
-  engine.audio.setLevels(prefs.effects / 100, prefs.ambient / 100);
+  engine?.audio?.setLevels?.(prefs.effects / 100, prefs.ambient / 100);
 });
 
 sheet.addEventListener('change', (e) => {
   if (e.target.dataset.level) {
     savePrefs();
-    engine.audio.playUiPing(860);
+    engine?.audio?.playUiPing?.(860);
   }
 });
 
@@ -1981,6 +2033,7 @@ window.addEventListener('keydown', (e) => {
  * ENTRY FLOW, HUD BUTTONS & MOBILE TOUCH CONTROLS
  * ============================================================================ */
 function enterWorldDirect(orbit = false) {
+  if (!engine) { location.reload(); return; }
   titleOverlay.classList.add('hidden');
   titleOverlay.inert = true;
   hudLayer.inert = false;
@@ -1992,6 +2045,7 @@ function enterWorldDirect(orbit = false) {
 }
 
 $('btn-enter-world').addEventListener('click', () => {
+  if (!engine) { location.reload(); return; }
   // Pre-compile all world/combat shaders during LINK START overlay to eliminate first-slash stutter!
   engine.warmupShaders?.();
   if (prefs.skip || !motion()) {
@@ -2020,13 +2074,16 @@ $('btn-enter-world').addEventListener('click', () => {
 });
 
 $('btn-enter-orbit').addEventListener('click', () => enterWorldDirect(true));
-$('btn-pov-mode')?.addEventListener('click', () => engine.toggleFirstPerson());
-$('btn-cam-mode')?.addEventListener('click', () => engine.toggleCameraMode());
+$('btn-pov-mode')?.addEventListener('click', () => engine?.toggleFirstPerson?.());
+$('btn-cam-mode')?.addEventListener('click', () => engine?.toggleCameraMode?.());
 $('btn-lang-top').addEventListener('click', () => applyWorldLang(lang === 'en' ? 'zh' : 'en'));
 $('btn-hero-lang').addEventListener('click', () => applyWorldLang(lang === 'en' ? 'zh' : 'en'));
 $('link-hero-boss').addEventListener('click', () => {
-  if (!engine.started) engine.state = loadPersistedState();
-  persistState(engine.state);
+  if (engine) {
+    if (!engine.started) engine.state = loadPersistedState();
+    persistState(engine.state);
+    try { engine.dispose?.(); } catch {}
+  }
 });
 $('radar-canvas').addEventListener('click', () => show('map'));
 interactBtn.addEventListener('click', () => engine.triggerInteract());
@@ -2109,6 +2166,7 @@ bridge = createActionBridge({
 touchHud = createTouchHud({
   bridge,
   trapBack: false,
+  idleMs: 600000,
   storage: devMode ? null : undefined,
   onEditEnd: () => lockEngine()
 });
@@ -2124,22 +2182,27 @@ touchHud.setWheel([
 ]);
 
 unbindKeyboard = bindKeyboard(bridge, {
-  getInteractTarget: () => engine.interactTargets?.getInteractTarget?.(),
-  isEnabled: () => exploring() && !sheet.open && !ask.open && !touchHud?.editing && !document.querySelector('[data-link-start], .ls-overlay, #link-start-overlay')
+  getInteractTarget: () => engine?.interactTargets?.getInteractTarget?.(),
+  isEnabled: () => exploring() && !sheet.open && !ask.open && !touchHud?.editing && !document.querySelector('[data-link-start], .sao-ls-overlay, #link-start-overlay')
 });
 
 window.addEventListener('pagehide', () => {
   unbindKeyboard?.();
   touchHud?.destroy?.();
+  try { engine?.dispose?.(); } catch {}
 });
 
 window.addEventListener('pageshow', (e) => {
   document.body.classList.remove('depart');
-  if (e.persisted) closeWindow();
+  if (e.persisted || engine?._disposed) {
+    location.reload();
+    return;
+  }
+  closeWindow();
 });
 for (const ev of ['pointerdown', 'keydown']) {
   window.addEventListener(ev, () => {
-    if (engine.audio.ctx?.state === 'suspended') engine.audio.ctx.resume().catch(() => {});
+    if (engine?.audio?.ctx?.state === 'suspended') engine.audio.ctx.resume().catch(() => {});
   }, { passive: true });
 }
 reduced.addEventListener('change', () => syncPrefs({ applyQuality: false }));

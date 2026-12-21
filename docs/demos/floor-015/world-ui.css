@@ -15,8 +15,8 @@
   --crimson: #f43f5e;
   --paper: linear-gradient(124deg, #fffffffa 4%, #f0f5f9f5 47%, #e2ebf1f5 100%);
   --spring: cubic-bezier(.18, .87, .24, 1.1);
-  --font-display: 'Cormorant Garamond', 'Noto Serif TC', Georgia, serif;
-  --font-serif: 'Noto Serif TC', 'Microsoft JhengHei', Georgia, serif;
+  --font-display: 'Cormorant Garamond', 'Noto Serif TC', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', Georgia, serif;
+  --font-serif: 'Noto Serif TC', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', Georgia, serif;
   --font-mono: 'JetBrains Mono', Consolas, ui-monospace, monospace;
 }
 
@@ -192,6 +192,12 @@ body.depart { opacity: 0; pointer-events: none; }
   cursor: pointer;
   text-shadow: 0 2px 6px #081320;
   transition: background-color 0.16s;
+}
+.arrival-corners [data-icon] svg {
+  width: 18px; height: 18px;
+  flex-shrink: 0;
+  stroke: currentColor; fill: none;
+  stroke-width: 1.7;
 }
 .arrival-corners :is(a, button):hover { background: rgba(255, 255, 255, 0.16); }
 
@@ -436,11 +442,12 @@ body:has(dialog[open]) :is(#interact-prompt, .top-orbs, #zone-banner, #toast-fee
 /* Canon SAO Pearl-Blade Interact Prompt & Zone Banner */
 #interact-prompt {
   position: absolute;
-  bottom: 84px;
+  bottom: 108px;
   left: 50%;
+  z-index: 25;
   transform: translateX(-50%) translateY(8px);
   padding: 10px 24px;
-  background: rgba(246, 249, 253, 0.93);
+  background: rgba(246, 249, 253, 0.96);
   border: none;
   border-top: 2px solid var(--amber);
   border-bottom: 2px solid var(--amber);
@@ -455,7 +462,11 @@ body:has(dialog[open]) :is(#interact-prompt, .top-orbs, #zone-banner, #toast-fee
   visibility: hidden;
   transition: opacity 0.2s, transform 0.2s, background-color 0.16s;
   clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.48);
+  white-space: nowrap;
+  max-width: min(92vw, 480px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #interact-prompt.show { opacity: 1; visibility: visible; pointer-events: auto; transform: translateX(-50%) translateY(0); }
 #interact-prompt:hover { background: #ffd080; }
@@ -515,7 +526,8 @@ body:has(dialog[open]) :is(#interact-prompt, .top-orbs, #zone-banner, #toast-fee
 
 #toast-feed {
   position: absolute;
-  bottom: 132px; right: 16px;
+  bottom: 274px; right: 16px;
+  z-index: 24;
   width: min(350px, calc(100vw - 32px));
   display: flex;
   flex-direction: column;
@@ -556,13 +568,69 @@ body:has(dialog[open]) :is(#interact-prompt, .top-orbs, #zone-banner, #toast-fee
   line-height: 1.45;
   z-index: 9;
 }
-@media (max-width: 1200px) {
+@media (max-width: 1200px), (max-height: 560px) {
   .controls-hint {
     display: none;
   }
+}
+@media (max-height: 580px), (pointer: coarse), (hover: none) {
   #toast-feed {
-    bottom: 148px;
+    top: 56px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: auto;
+    width: min(320px, calc(100vw - 24px));
   }
+  #interact-prompt {
+    bottom: 118px;
+  }
+}
+body.has-touch #toast-feed {
+  top: 56px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  bottom: auto;
+  width: min(320px, calc(100vw - 24px));
+}
+body.has-touch #interact-prompt {
+  bottom: 118px;
+}
+body.has-touch .controls-hint { display: none; }
+body.has-touch .radar-wrap {
+  top: 66px;
+  right: max(12px, env(safe-area-inset-right));
+  left: auto;
+  bottom: auto;
+}
+body.has-touch #radar-canvas { width: 76px; height: 76px; }
+body.has-touch .radar-coords { font-size: 9px; padding: 1px 5px; }
+@media (pointer: coarse), (hover: none) {
+  .radar-wrap {
+    top: 66px;
+    right: max(12px, env(safe-area-inset-right));
+    left: auto;
+    bottom: auto;
+  }
+  #radar-canvas { width: 76px; height: 76px; }
+  .radar-coords { font-size: 9px; padding: 1px 5px; }
+}
+@media (max-height: 480px) {
+  .surface-pill { display: none; }
+}
+@media (max-height: 540px) {
+  #title-overlay {
+    padding: 12px 20px 52px;
+    justify-content: center;
+    overflow-y: auto;
+  }
+  .hero-title { font-size: clamp(22px, 3.8vw, 32px); margin-bottom: 6px; }
+  .hero-desc { font-size: 12px; line-height: 1.5; margin-bottom: 12px; }
+  .btn-primary, .btn-secondary { padding: 8px 16px; font-size: 12.5px; }
+  .player-hud { width: 224px; }
+  .tide-bar { top: 10px; padding: 4px 10px; font-size: 10.5px; gap: 8px; }
+  #skill-cluster { transform: scale(0.82); transform-origin: bottom right; bottom: 52px; }
 }
 .controls-hint kbd {
   font-family: var(--font-mono);
@@ -752,11 +820,17 @@ body:has(dialog[open]) :is(#interact-prompt, .top-orbs, #zone-banner, #toast-fee
 
 /* Cards, Tags, Badges, Chips */
 .f15-card {
-  padding: 11px 13px;
+  padding: 11px 14px;
   background: rgba(255, 255, 255, 0.72);
   border: 1px solid #c5d2dc;
   border-left: 3px solid #d99b2e;
   margin-bottom: 8px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.f15-card p {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .f15-card-head {
   display: flex;
@@ -1425,14 +1499,18 @@ body:has(dialog[open]) :is(#skill-cluster, #skill-callout, #combo-hud) {
 .th-root.th-editing { display: block !important; z-index: 60 !important; }
 body:has(#title-overlay:not(.hidden)) .th-root:not(.th-editing),
 body:has(dialog[open]) .th-root:not(.th-editing),
-body:has(.ls-overlay) .th-root:not(.th-editing),
+body:has(.sao-ls-overlay) .th-root:not(.th-editing),
 body:has(#link-start-overlay) .th-root:not(.th-editing) {
   display: none !important;
 }
 .th-root .th-hp,
 .th-root .th-stats,
 .th-root .th-menu { display: none !important; }
+.th-root .th-stick { opacity: 0.9 !important; }
 @media (pointer: coarse), (hover: none) {
   body:has(#hud-layer.visible) .th-root { display: block; }
   body:has(#hud-layer.visible) .hotbar { display: none; }
 }
+body.has-touch:has(#hud-layer.visible) .th-root { display: block; }
+body.has-touch:has(#hud-layer.visible) .hotbar { display: none; }
+body.has-touch:has(#hud-layer.visible) #skill-cluster { display: none; }

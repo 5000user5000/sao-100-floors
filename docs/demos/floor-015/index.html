@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23efa633' d='M12 1 21 12 12 23 3 12Z'/%3E%3Cpath fill='%23213648' d='M12 6 16 12 12 18 8 12Z'/%3E%3C/svg%3E" />
   <title>第 15 層：潮汐鹽峽與懸索渡口（圓盤 3D 完整世界 · Ø8.6 km 視界）| SAO 100 Floors</title>
-  <meta name="description" content="SAO 100 Floors 第 15 層真實圓盤浮空層 3D 世界（實走圓盤 Ø640m / 遠景全層 Ø8.6 km）：串連布萊恩港主城、西崖海風市集、北西古閘遺跡、西南礁灣漁村、東岸索爾特崖、風車鹽田鎮、南東岬角大燈塔與南峽潮鐘環礁，內建 11 位 NPC、10 條任務、4 間 S19 共用商店、4 座解謎機關與 8 款 Blender PBR 專屬模型。" />
+  <meta name="description" content="SAO 100 Floors 第 15 層真實圓盤浮空層 3D 世界（實走圓盤 Ø640m / 遠景全層 Ø8.6 km）：串連布萊恩港主城、西崖海風市集、北西古閘遺跡、西南礁灣漁村、東岸索爾特崖、風車鹽田鎮、南東岬角大燈塔與南峽潮鐘環礁，內建 11 位 NPC、10 條任務、4 間 S19 共用商店、4 座解謎機關與 11 款 Blender PBR 專屬模型。" />
   <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="第 15 層：潮汐鹽峽與懸索渡口 — 完整 3D 可探索世界 | SAO 100 Floors" />
@@ -30,7 +30,7 @@
   <link rel="preload" href="../../shared/sky/data/dome-heights.json" as="fetch" crossorigin />
 
   <!-- Floor styles first, then official shared Aincrad UI & Touch HUD stylesheets -->
-  <link rel="stylesheet" href="./world-ui.css?v=5" />
+  <link rel="stylesheet" href="./world-ui.css?v=6" />
   <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css?v=1" />
   <link rel="stylesheet" href="../../shared/aincrad-hud/hud.css?v=1" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -52,7 +52,7 @@
       <h1 class="hero-title">第 15 層：潮汐鹽峽與懸索渡口</h1>
       <p class="hero-desc">
         真實圓盤浮空層結構（實走圓盤直徑 640m / 遠景全層直徑 Ø8.6 km 與上方第 16 層天穹桁架）：串連布萊恩港主城、海風西崖市集、北西古閘遺跡、西南礁灣漁村、東岸索爾特崖、東台風車鹽田鎮、南東岬角大燈塔、南峽潮鐘環礁與沉潮海閘塔。<br>
-        內建 11 位駐守 NPC、10 條任務劇本（含 <code>@bruceko</code> 洛緹支線與 4 座共用解謎機關）、4 間 S19 共用買賣商店、8 款 Blender PBR 專屬模型與 18m 動態潮汐，直通守層 Boss「斷潮重螯・克萊斯」！
+        內建 11 位駐守 NPC、10 條任務劇本（含 <code>@bruceko</code> 洛緹支線與 4 座共用解謎機關）、4 間 S19 共用買賣商店、11 款 Blender PBR 專屬模型與 18m 動態潮汐，直通守層 Boss「斷潮重螯・克萊斯」！
       </p>
       <div class="cta-row">
         <button type="button" class="btn-primary" id="btn-enter-world">
@@ -123,7 +123,7 @@
 
     <!-- Top-Right Clean Aincrad SVG Orbs (Main Menu + Quick Tools) -->
     <div class="top-orbs">
-      <button type="button" class="sao-orb" id="btn-pov-mode" title="切換第一人稱 / 第三人稱視角 (C)" aria-label="切換第一人稱或第三人稱視角">3P</button>
+      <button type="button" class="sao-orb" id="btn-pov-mode" title="目前 3P，點擊切換第一人稱 (C)" aria-label="目前第三人稱，點擊切換第一人稱">切1P</button>
       <button type="button" class="sao-orb" id="btn-cam-mode" title="切換冒險視角 / 全圖俯瞰軌道視角 (V)" aria-label="切換俯瞰軌道視角">
         <span data-icon="eye"></span>
       </button>
@@ -218,6 +218,6 @@
   <dialog id="window" aria-labelledby="heading"></dialog>
   <dialog id="confirm" aria-labelledby="question"></dialog>
 
-  <script type="module" src="./world-ui.js?v=4"></script>
+  <script type="module" src="./world-ui.js?v=5"></script>
 </body>
 </html>
