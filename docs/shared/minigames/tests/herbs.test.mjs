@@ -76,3 +76,9 @@ test('非法輸入不丟錯；同種子田地相同；自動完成', () => {
   assert.equal(a.choose({ tool: 'dig' }).reason, 'not-now');
   assert.equal(a.autoComplete('perfect').outcome.item, dig.item);
 });
+
+test('snapshot carries optional herb art for the reference card', () => {
+  const g = createHerbGathering({ herb: { ...dig, art: 'x.webp' }, seed: 1 });
+  assert.equal(g.state.herb.art, 'x.webp');
+  assert.equal(createHerbGathering({ herb: dig, seed: 1 }).state.herb.art, null);
+});

@@ -72,6 +72,10 @@ export function mountMinigamePanel(parent, game, o = {}) {
     img[path] = null; const src = art.url(path); if (!src) return null;
     const im = new win.Image(); im.onload = () => { img[path] = im; }; im.src = src; return null;
   };
+  const byUrl = (url) => { // 資料自帶的圖檔 URL（例如 herb.art）
+    if (!url) return null; if (url in img) return img[url] || null;
+    img[url] = null; const im = new win.Image(); im.onload = () => { img[url] = im; }; im.src = url; return null;
+  };
   for (const n of [BG[game.type], ...PROPS].filter(Boolean)) asset(n);
 
   let note = '', shake = 0, raf = 0, last = win.performance.now(), actKey = '';
@@ -187,7 +191,7 @@ export function mountMinigamePanel(parent, game, o = {}) {
   };
   const text = (t, x, y, size = 16, c = FG) => { ctx.fillStyle = c; ctx.font = `${Math.round(size * ui)}px system-ui`; ctx.fillText(t, x, y, Math.max(40, W - x - 8)); };
   const prop = (n, x, y, s) => { if (img[n]) ctx.drawImage(img[n], x - s / 2, y - s / 2, s, s); return !!img[n]; };
-  scene = createScenes({ ctx, W, H, img, icon, asset, reduced, o, game, bar, text, prop });
+  scene = createScenes({ ctx, W, H, img, icon, asset, byUrl, reduced, o, game, bar, text, prop });
 
   const draw = {
     woodcutting(st) {
@@ -220,6 +224,16 @@ export function mountMinigamePanel(parent, game, o = {}) {
     const res = game.result();
     if (res.status === 'success' || res.status === 'skipped') { const ic = icon(res.item); if (ic) { ctx.fillStyle = 'rgba(4,10,20,.6)'; ctx.beginPath(); ctx.arc(W - 64, 64, 54, 0, 7); ctx.fill(); ctx.drawImage(ic, W - 112, 16, 96, 96); } } // 成品圖示放右上，不擋場景
     text(PHASE[game.phase] || game.phase, W - 120, H - 16, 20, game.phase === 'bite' ? BAD : FG);
+    // A large result banner over the picture once the game ends, so success and failure read at a glance.
+    if (res.status === 'success' || res.status === 'skipped' || res.status === 'fail') {
+      const good = res.status !== 'fail', big = Math.round(Math.min(W, H) / 7);
+      ctx.fillStyle = 'rgba(4,10,20,.55)'; ctx.fillRect(0, H / 2 - big, W, big * 2);
+      ctx.font = `bold ${big}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = Math.max(3, big / 10); ctx.strokeStyle = 'rgba(0,0,0,.8)';
+      const label = good ? '成功！' : '失敗';
+      ctx.strokeText(label, W / 2, H / 2); ctx.fillStyle = good ? '#ffd76a' : '#ff7a6a'; ctx.fillText(label, W / 2, H / 2);
+      ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+    }
     ctx.restore();
     const r = game.result();
     const hint = game.hints()[0] || '';

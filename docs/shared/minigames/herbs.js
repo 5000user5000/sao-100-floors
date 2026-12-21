@@ -11,7 +11,8 @@ export const HERB_METHODS = {
 const inHours = (h, hrs) => !hrs || (hrs[0] <= hrs[1] ? h >= hrs[0] && h < hrs[1] : h >= hrs[0] || h < hrs[1]);
 
 /**
- * herb: {id, name, item, method:'dig'|'cut'|'pinch', branches?, bestHours?, feature?, lookalike?, difference?}
+ * herb: {id, name, item, method:'dig'|'cut'|'pinch', branches?, bestHours?, feature?, lookalike?, difference?, art?, lookalikeArt?}
+ * art / lookalikeArt：圖鑑卡與田間用的圖檔 URL（可選）；沒給就畫與田間相同的向量葉形
  * opts: {field: 植株數, decoys: 混入幾株相似種, hour}
  */
 export function createHerbGathering(opts = {}) {
@@ -46,7 +47,7 @@ export function createHerbGathering(opts = {}) {
 
   const impl = {
     snapshot: () => ({
-      herb: { id: herb.id, name: herb.name, feature: herb.feature, method: herb.method },
+      herb: { id: herb.id, name: herb.name, feature: herb.feature, method: herb.method, art: herb.art || null, lookalikeArt: herb.lookalikeArt || null },
       plants: b.phase === 'find' ? plants.map((p) => ({ ...p })) : null,
       soil: +s.soil.toFixed(3), scuff: +s.scuff.toFixed(3), tool: s.tool, holding: s.holding, pressure: +s.pressure.toFixed(3), band: [m.lo, +(m.hi + (w - 1) * 0.12).toFixed(3)],
       pullAngle: s.pull, branch: b.phase === 'extract' ? { index: s.cur, of: branches.length, ...branches[s.cur] } : null,
