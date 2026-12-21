@@ -279,7 +279,18 @@ test('beside the logbook the current target is the logbook, not the fishing-kit 
   assert.equal(talk.target(),'logbook');
   assert.equal(talk.inspect(),'logbook');
   assert.equal(talk.view().prompt.label,'翻閱航簿');
-  player.x = kitDesk.center[0]; player.z = -kitDesk.center[1] - 2.2;
-  assert.equal(quest.target(),null,'away from the logbook the desk is reachable again');
+  player.x = kitDesk.center[0]; player.z = -kitDesk.center[1];
+  assert.equal(quest.target(),null,'at the kit desk the logbook is out of reach');
   assert.equal(talk.target(),'story-life:kit');
+});
+
+test('the logbook and the fishing-kit desk have reaches that do not overlap', async () => {
+  const { nearby } = await import('../docs/demos/floor-024/quest.js');
+  const { kitDesk } = await import('../docs/demos/floor-024/life.js');
+  const far = {table:{center:[999,999]},recorder:{center:[999,999]}};
+  for (let x = -437; x <= -423; x += .1) for (let z = -7; z <= 7; z += .1) {
+    const desk = Math.hypot(x-kitDesk.center[0],-z-kitDesk.center[1]) <= kitDesk.reach;
+    assert.ok(!(desk && nearby({x,z},far) === 'logbook'),`both reachable at ${x.toFixed(1)},${z.toFixed(1)}`);
+  }
+  assert.ok(kitDesk.center[0] < -432.6,'west of the stall body (x -432.6 to -427.4), not inside it');
 });

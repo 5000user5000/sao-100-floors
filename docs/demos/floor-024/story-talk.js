@@ -27,7 +27,7 @@ export function talkStory(ctx, quest) {
   const all = () => ({...spots,...Object.fromEntries([...(ctx.board?.spots() ?? []),...(ctx.shop?.spots() ?? []),...(ctx.winter?.spots() ?? []),...(ctx.smithy?.spots() ?? []),...(ctx.herbs?.spots() ?? []),...extra().flatMap(m => m.spots())].map(s => [s.name,s]))});
   const here = () => Object.entries(all()).map(([name,s]) => [name,Math.hypot(player.x-s.center[0],-player.z-s.center[1])-s.reach])
     .filter(([,gap]) => gap <= 0).sort((a,b) => a[1]-b[1])[0]?.[0] ?? null;
-  // A quest target in reach wins over any spot sharing the place (the fishing-kit desk stands 0.5 m from the logbook).
+  // A quest target in reach wins over any spot sharing the place (the fishing-kit desk sits at the stall's west end, so the two no longer overlap).
   const spot = () => quest.target() ? null : here();
   function pick(name) {
     if (name === 'board') {
