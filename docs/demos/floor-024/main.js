@@ -74,6 +74,7 @@ import { createWinter } from './winter.js';
 import { createNearLayer } from './near-layer.js';
 import { createSolidGrid } from './solid-grid.js';
 import { placeXmas } from './xmas.js';
+import { photoMode, setupPhoto } from './photo.js';
 import { fir as xmasFir } from './xmas-data.js';
 import { createCrab, lead } from './winter-crab.js';
 import { crab as crabSpec, coldZones, mast as winterMast, middleOf, snowfall } from './winter-data.js';
@@ -151,11 +152,11 @@ export async function start() {
   const camera = new T.PerspectiveCamera(48, 1, .1, 9000);
   const baseFov = camera.fov;
   const params = new URLSearchParams(location.search);
-  const review = params.get('map') === 'review';
+  const review = params.get('map') === 'review', photo = photoMode(params);
   const hud = await systems.hud(params.get('hud'))(renderer.domElement);
   const store = await systems.store(), skills = systems.skills({heroes:fighters,store}), bag = systems.bag({store}), growth = createGrowth(store), vitals = systems.vitals({max:growth.hp});
   const settings = createSettings(store), urlQuality = params.get('quality');
-  const chosenQuality = () => urlQuality ?? qualityLevels[settings.get('quality')] ?? null;
+  const chosenQuality = () => (photo ? 'laptop' : null) ?? urlQuality ?? qualityLevels[settings.get('quality')] ?? null;
   let override = chosenQuality();
   let level = initialQuality(matchMedia('(pointer:coarse)').matches,override);
   let slow = 0, trim = 0, resumed = performance.now();
@@ -166,7 +167,7 @@ export async function start() {
   function resize() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio((level === 'laptop' ? Math.min(devicePixelRatio, 1.5) : 1)*dynres.scale);
+    renderer.setPixelRatio(photo ? 2 : (level === 'laptop' ? Math.min(devicePixelRatio, 1.5) : 1)*dynres.scale);
     renderer.setSize(innerWidth, innerHeight);
   }
   resize();
@@ -183,6 +184,8 @@ export async function start() {
   await loadStarData();
   const sky = new AincradSky({ renderer, scene, camera, preset: { floor: 24 } });
   const clock = new AincradClock();
+  const shoot = photo ? setupPhoto({renderer,scene,sun,clock,camera}) : null;
+  if (shoot) pipeline?.setLook?.('photo');
   const live = readFlags(store,{review,listed:params.get('flag')}), charted = mapData(world,shapes,live), [yard] = charted.yards, arena = params.has('foes') ? await import('./foe-arena.js') : null;
   if (arena) yard.objects = arena.cleared(yard.objects);
   const city = createCity({...cityData,yard:[...yard.objects,...folk,...cartBlockers(),{center:rulerData.center,radius:.5}]});
@@ -388,7 +391,7 @@ const nearLayer = createNearLayer({scene,camera});
   dayBoard = createBoard({store,bag,sfx,festival,bossDown,games:() => life.on,grant:reward => progress.reward(reward),ends:id => { const p = charted.routes.find(r => r.id === id)?.points; return p && [p[0],p[p.length-1]]; },places:id => charted.routes.some(r => r.id.split('--').includes(id))});
   questOffers = id => id === 'board' ? dayBoard.cards.some(c => c.state === 'open') : id.startsWith('pet:') ? pets.state(id.slice(4)) === 'idle' : false;
   const crabLead = createCrab();
-  winter = createWinter({store,bag,wallet,sfx,mode:params.get('winter') ?? '',crab:crabLead,point:() => [player.position.x,-player.position.z],mid:id => middleOf(charted.routes.find(r => r.id === id)?.points)});
+  winter = createWinter({store,bag,wallet,sfx,mode:photo ? 'preview' : params.get('winter') ?? '',crab:crabLead,point:() => [player.position.x,-player.position.z],mid:id => middleOf(charted.routes.find(r => r.id === id)?.points)});
   const wilds = arena ? null : createWilds({scene,ground:{land},chamber,store,ecology:createEcology({store}),hours:() => clock.time.hours,line:() => sound.line,seasonal:pack => {
     if (pack.id !== 'reed-shore' || !winter.open || crabLead.gone) return null;
     // The frost crab takes the place of the last sea crab, so the shallows keep their six.
@@ -450,6 +453,7 @@ const nearLayer = createNearLayer({scene,camera});
     fight.halt();
     follow(0);
   }
+  if (shoot) { Object.assign(shoot.api,{stand:(x,y,yaw) => arrive({arrive:[x,y],level:footing({city,land})(x,-y) ?? .8,yaw}),select:slot => hero.select(slot),party:() => hero.party(),player}); Object.defineProperty(shoot.api,'ready',{get:() => ready}); }
   const actions = createActions({
     'world.interact':() => sail.active ? sail.hurry() : quest.target() ? quest.inspect() : progress.prompt(player.position) ? progress.take(player.position) : travel.near() ? toggleMap() : false,
     ...fight.handlers,
@@ -795,7 +799,7 @@ const nearLayer = createNearLayer({scene,camera});
     const frost = group.find(foe => foe.kind === 'frostcrab');
     if (frost && !paused()) lead(crabLead,frost,[player.position.x,-player.position.z],dt);
     // On the cold night the light rain of the harbour falls as fine snow, and the upward surfaces take a thin cover.
-    const {freezing, fine:fineSnow} = snowfall(cold,here.hours,trip.weather);
+    const {freezing, fine:fineSnow} = photo ? {freezing:true,fine:true} : snowfall(cold,here.hours,trip.weather);
     if (fineSnow) sky.rain.visible = false;
     snowCover.update(freezing ? 1 : 0,dt);
     winterScene.update({fine:fineSnow,keep:winter.keeping,player:player.position,camera,hours:here.hours,zone:here.zone,level:trimOf(trim).near ? 'phone' : level,scale:trimOf(trim).snow,quality:settings.get('quality') === 'low' ? 'low' : level,dt,time:elapsed});
@@ -883,6 +887,7 @@ const nearLayer = createNearLayer({scene,camera});
     fight.light(paused() && !book.open ? 0 : dt,camera);
     burstOverlay.render(paused() ? null : fight.cinema);
     present();
+    shoot?.aim();
     pipeline.render(scene, camera);
   }
   function resetTime() {
