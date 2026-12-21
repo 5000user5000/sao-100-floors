@@ -948,7 +948,7 @@ for (let i = 0; i < 8; i++) {
 }
 
 // 大賭場改造（scenery.js）＋聖托里尼白屋＋棕櫚。
-const { group: casino, crystalLights } = buildCasino(THREE, mat, mesh);
+const { group: casino, crystalLights, crystalFx } = buildCasino(THREE, mat, mesh);
 scene.add(casino);
 // 飛行點擊 proxy：只 raycast 一個不可見八角柱，不掃賭場群組全部 mesh（點擊卡頓修復）
 const casinoProxy = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 18, 8), new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })); // DoubleSide：鏡頭在 proxy 內時背面不被剔除
@@ -1620,6 +1620,7 @@ function applySkyTime(mode, opts = {}) {
   applySunIntensity();
   spot.intensity = p.spot;
   mat.crystal.emissiveIntensity = p.crystal;
+  crystalFx.setSkyTime(key); // 水晶燈環：日夜只切 core 參數表，body/frame 不動
   mat.windowGlow.emissiveIntensity = p.window;
   braziers.forEach(b => b.light.intensity = p.brazier);
   lighting.setNight(p.night);
@@ -1638,6 +1639,7 @@ function applySkyTime(mode, opts = {}) {
   if (!opts.quiet) setStatus(mode === 'live' ? `🕐 實時 LIVE：跟隨塔鐘（${p.label}）` : `${p.label}：天空時間已切換`);
 }
 window.__F007_SKY_TIME__ = applySkyTime;
+window.__F007_CRYSTAL_FX__ = crystalFx;
 const ITEM_NAMES = { pass_vip_beach: '🎟️ VIP 海灘通行證', spice_heat_resistant: '🌶️ 耐熱料理香料', quest_sealed_ledger: '📜 封蠟帳本（未拆封）', la_wyrm_reverse_scale: '🔥 火龍的逆鱗（LA）' };
 const playerBag = new Set((() => { try { return JSON.parse(localStorage.getItem('f007_bag_v1') || '[]'); } catch { return []; } })());
 function grantItem(id) { if (!ITEM_NAMES[id] || playerBag.has(id)) return false; playerBag.add(id); try { localStorage.setItem('f007_bag_v1', JSON.stringify([...playerBag])); } catch {} setStatus(`🎒 獲得道具：${ITEM_NAMES[id]}`); return true; }
@@ -3209,7 +3211,7 @@ function animate() {
   banners.forEach((b, i) => { b.rotation.z = Math.sin(t * 2 + i) * .08 * (.6 + windNow.strength); b.rotation.x = windNow.z * .18; });
   palms.update(t, windNow); if (hallInside) casinoHall?.update(t); // 室外不更新大廳
   terrainFx.update(t, windNow); // 植被層風場搖曳與棕櫚同源
-  crystalLights.forEach((c, i) => { c.rotation.y = t * .8 + i; });
+  crystalFx.update(t); // 三層 InstancedMesh 同步自轉（矩陣更新，非逐件 draw）
   if (state.night) braziers.forEach((b, i) => {
     b.light.intensity = 50 + Math.sin(t * 11 + i * 2) * 8;
     b.flame.scale.y = 1 + Math.sin(t * 13 + i) * .15;
@@ -3395,6 +3397,7 @@ if (proofView) {
     v9: { pos: [352, 36, -104], target: [298, 10, -158] },   // Lectio 港口
     v10: { pos: [16, 6, 74], target: [3, 2.5, 55] },       // 出生點傳送門
     v11: { pos: [254, 44, -126], target: [254, 26, -206] }, // 天階三段高差
+    v20: { pos: [17, 15.5, -57], target: [4, 13.4, -72], night: true }, // 賭場水晶燈環近景（發光芯分層驗收）
   }[proofView];
   if (PROOF) {
     document.body.classList.add('clean');
