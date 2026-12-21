@@ -69,7 +69,7 @@ export function buildCrystalRing(THREE, parent, flags = parseCoreFlags()) {
       for (const layer of CORE_LAYERS) {
         dummy.position.set(x, y + yOffset[layer], z);
         dummy.rotation.order = 'YXZ'; // frame 環保持水平，繞 Y 自轉不翻滾
-        dummy.rotation.set(layer === 'frame' ? Math.PI / 2 : 0, t * 0.8 + i, 0);
+        dummy.rotation.set(layer === 'frame' ? Math.PI / 2 : 0, layer === 'body' ? 0 : t * 0.8 + i, 0); // body 燈座固定不轉，core/frame 自轉
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
         layers[layer].setMatrixAt(i, dummy.matrix);
