@@ -1,0 +1,223 @@
+{
+ "license": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
+ "note": "Poly Haven CC0 textures baked into the GLBs in this folder. hall_wuzi / lantern_song / pavilion_tingfeng / steel_pillar_rock / K12 / K13 come from the F046 modular kit (C:\\tools\\f046-kit, built with Blender 4.5); bixi.glb is the stand-in boss built by scripts/build_bixi.py (C:\\tools\\f046-boss). Geometry itself is original procedural work (AI-assisted, curated by @olivervvvv).",
+ "assets": [
+  {
+   "id": "rough_wood",
+   "name": "Rough Wood",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/rough_wood",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_wood (primary)",
+   "color_adjusted": true,
+   "adjustment": "warm tint x(1.14, 1.05, 0.93) toward warm grey-brown; v2: 40% of area blended with fine_grained_wood (colour-matched) through a tileable large-patch mask; mean #6A6257 -> #786650"
+  },
+  {
+   "id": "fine_grained_wood",
+   "name": "Fine Grained Wood",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/fine_grained_wood",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_wood (2nd variant, 40% patch blend)",
+   "color_adjusted": true,
+   "adjustment": "colour-matched to rough_wood, blended through large-patch mask"
+  },
+  {
+   "id": "rock_08",
+   "name": "Rock 08",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/rock_08",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_stone (primary), M_stone_moss",
+   "color_adjusted": true,
+   "adjustment": "desaturated 65%, x1.08 brightness, tiny cool shift; v2: 45% blended with rock_surface (colour-matched) via large-patch mask; mean #8E7C65 -> #908A83"
+  },
+  {
+   "id": "rock_surface",
+   "name": "Rock Surface",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/rock_surface",
+   "license": "CC0",
+   "author": "Amal Kumar (All)",
+   "authors_raw": {
+    "Amal Kumar": "All"
+   },
+   "used_for": "M_stone (2nd variant, 45% patch blend); also bixi.glb (stele / shell blend)",
+   "color_adjusted": true,
+   "adjustment": "colour-matched to rock_08"
+  },
+  {
+   "id": "mossy_rock",
+   "name": "Mossy Rock",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/mossy_rock",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_stone_moss (stone foot); also bixi.glb (stele / shell blend)",
+   "color_adjusted": true,
+   "adjustment": "M_stone blended with mossy_rock (crop 50%, sat +15%) below ~0.12-0.32 m plus a 35% grime darkening fading out at ~0.5 m; mask driven by UV v = height/1.5 m"
+  },
+  {
+   "id": "grey_roof_tiles",
+   "name": "Grey Roof Tiles",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/grey_roof_tiles",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_tile (primary)",
+   "color_adjusted": true,
+   "adjustment": "desaturated 85% (removes yellow lichen) and rescaled to mean #5A5C5E; v2: albedo modulated by low-pass luminance of grey_roof_tiles_02 (stain pattern) and a +/-8% patch mask; mean #615C4B -> #5A5C5E"
+  },
+  {
+   "id": "grey_roof_tiles_02",
+   "name": "Grey Roof Tiles 02",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/grey_roof_tiles_02",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_tile (stain pattern: low-pass luminance modulates albedo)",
+   "color_adjusted": true,
+   "adjustment": "luminance only, no hue taken"
+  },
+  {
+   "id": "white_plaster_02",
+   "name": "White Plaster 02",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/white_plaster_02",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_plaster, M_plaster_dirty (primary)",
+   "color_adjusted": true,
+   "adjustment": "desaturated 55%, brightened to mean #D4D0C7, per-channel clamp at #EBE7DF; v2: 40% blended with white_rough_plaster (colour-matched) via large-patch mask; mean #8E877A -> #D4D0C7"
+  },
+  {
+   "id": "white_rough_plaster",
+   "name": "White Rough Plaster",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/white_rough_plaster",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_plaster (2nd variant, 40% patch blend)",
+   "color_adjusted": true,
+   "adjustment": "colour-matched to white_plaster_02"
+  },
+  {
+   "id": "metal_plate_02",
+   "name": "Metal Plate 02",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/metal_plate_02",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_metal (K23 steel plates, K22 fittings, primary)",
+   "color_adjusted": true,
+   "adjustment": "metal_plate_02 desaturated 50%, x0.85; rust colour/roughness from rusty_metal_02 (desat 25%, x0.75) where its red-blue difference and a large-patch mask overlap; metallic = 0.9*(1-rust); mean #54493E -> #4E463B"
+  },
+  {
+   "id": "rusty_metal_02",
+   "name": "Rusty Metal 02",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/rusty_metal_02",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "authors_raw": {
+    "Rob Tuytel": "All"
+   },
+   "used_for": "M_metal (rust colour/roughness blended by mask)",
+   "color_adjusted": true,
+   "adjustment": "desat 25%, x0.75"
+  },
+  {
+   "id": "rock_pitted_mossy",
+   "name": "Rock Pitted Mossy",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/rock_pitted_mossy",
+   "license": "CC0",
+   "author": "Dimitrios Savva (Photography) / Rico Cilliers (Processing)",
+   "used_for": "bixi.glb: stele, shell (mineralised/mossy plates)",
+   "color_adjusted": true,
+   "adjustment": "tinted / blended in C:\\tools\\f046-boss\\scripts\\prep_tex.py"
+  },
+  {
+   "id": "marble_rock_01",
+   "name": "Marble Rock 01",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/marble_rock_01",
+   "license": "CC0",
+   "author": "Amal Kumar (All)",
+   "used_for": "bixi.glb: shell plates / plastron",
+   "color_adjusted": true,
+   "adjustment": "tinted / blended in C:\\tools\\f046-boss\\scripts\\prep_tex.py"
+  },
+  {
+   "id": "brown_leather",
+   "name": "Brown Leather",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/brown_leather",
+   "license": "CC0",
+   "author": "Rob Tuytel (All)",
+   "used_for": "bixi.glb: skin (head, neck, limbs; wrinkles via normal map)",
+   "color_adjusted": true,
+   "adjustment": "tinted / blended in C:\\tools\\f046-boss\\scripts\\prep_tex.py"
+  },
+  {
+   "id": "sparse_grass",
+   "name": "Sparse Grass",
+   "type": "texture",
+   "url": "https://polyhaven.com/a/sparse_grass",
+   "license": "CC0",
+   "author": "Amal Kumar (All)",
+   "authors_raw": {
+    "Amal Kumar": "All"
+   },
+   "used_for": "textures/grass_diff.webp, grass_nor.webp, grass_rough.webp — garden ground outside the platform, west mound (聽雨亭土丘)",
+   "color_adjusted": true,
+   "adjustment": "tinted in material (color 0xb2b29c; outside-wall land 0x8f977f)"
+  }
+ ],
+ "not_polyhaven": [
+  {
+   "file": "../textures/waternormals.png",
+   "note": "procedurally generated tileable normal map (script-made), not a downloaded asset"
+  }
+ ],
+ "shared_models_used_by_relative_path": [
+  {
+   "file": "../../shared/models/players/hero_kirito.glb",
+   "license": "CC BY-SA 4.0 (see docs/shared/models/README.md)"
+  }
+ ],
+ "procedural_in_code": [
+  "paving (world.js pavingTextures: canvas-generated flagstones, original)",
+  "garden walls / distant hills / pond coping (world.js, procedural geometry, original)"
+ ]
+}
