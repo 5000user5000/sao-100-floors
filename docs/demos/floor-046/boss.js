@@ -24,9 +24,10 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     force: null, forceTarget: -1, colliderOn: false, stats: { windows: 0, hits: 0 },
   };
   // 姿勢：目標值與目前值（每幀阻尼逼近）
-  const T = { pitch: 0, neckPull: 0, neckYaw: 0, neckPitch: 0, foreL: 0, foreR: 0, hind: 0, steleX: 0, steleZ: 0, jaw: 0, walk: 0, shake: 0 };
+  // B+ 起手姿勢另加：lift（身體升降，負＝伏低）、roll（側傾）、tail（尾巴左右甩）、twist（整身反向扭轉，甩尾旋身的蓄力）
+  const T = { pitch: 0, neckPull: 0, neckYaw: 0, neckPitch: 0, foreL: 0, foreR: 0, hind: 0, steleX: 0, steleZ: 0, jaw: 0, walk: 0, shake: 0, lift: 0, roll: 0, tail: 0, twist: 0 };
   const C = { ...T };
-  const rate = { pitch: 9, neckPull: 7, neckYaw: 8, neckPitch: 8, foreL: 14, foreR: 14, hind: 10, steleX: 7, steleZ: 7, jaw: 12, walk: 6, shake: 20 };
+  const rate = { pitch: 9, neckPull: 7, neckYaw: 8, neckPitch: 8, foreL: 14, foreR: 14, hind: 10, steleX: 7, steleZ: 7, jaw: 12, walk: 6, shake: 20, lift: 9, roll: 9, tail: 10, twist: 8 };
   const R0 = rig.rest;
   root.position.set(0, Y_LURK, -3); root.rotation.set(0, B.yaw, 0);
 
@@ -39,7 +40,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
   const inBounds = (x, z) => Math.abs(x) <= 25 && z >= -37 && z <= 3.5 && pondSdf(x, z) >= 5;
   const maxLen = (p, d, len) => { for (let s = 0; s <= len; s += 0.5) if (!inBounds(p.x + d.x * s, p.z + d.z * s)) return Math.max(s - 0.5, 4); return len; };
   const rel = (pl) => { const d = dir(), n = V(-d.z, 0, d.x), r = V(pl.x - P().x, 0, pl.z - P().z); return { al: r.dot(d), la: r.dot(n), d: r.length() }; };
-  const poseReset = () => { Object.assign(T, { pitch: 0, neckPull: 0, neckYaw: 0, neckPitch: 0, foreL: 0, foreR: 0, hind: 0, steleX: 0, steleZ: 0, jaw: 0, shake: 0 }); };
+  const poseReset = () => { Object.assign(T, { pitch: 0, neckPull: 0, neckYaw: 0, neckPitch: 0, foreL: 0, foreR: 0, hind: 0, steleX: 0, steleZ: 0, jaw: 0, shake: 0, lift: 0, roll: 0, tail: 0, twist: 0 }); };
   const note = (t) => { B.events.push(t); if (B.events.length > 40) B.events.shift(); };
 
   function openWindow(kind, sec, dmg, label) { B.window = { kind, t: sec, dur: sec, dmg, label }; B.stats.windows++; note(`window:${kind}:${sec}`); }
@@ -104,7 +105,11 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     yield* span(tl, (k, dt) => {
       if (!locked) { turnTo(player.pos.x, player.pos.z, 2.2 * speedMul(), dt); if (k > 0.55) locked = true; }
       d0 = dir(); len = maxLen(P(), d0, spec.laneL);
-      T.pitch = 0.11 * k; T.neckPull = 2.4 * k; T.hind = Math.sin(B.time * 22) * 0.35 * k; T.steleX = 0.1 * k;
+      // 伏低頂碑：身體壓低、頭縮進殼口往下、後肢刨地；負碑版碑身往前傾（頂碑），殘碑版沒有碑、改成頭往前探低
+      const e = ease(k);
+      T.lift = -0.5 * e; T.pitch = 0.05 * e; T.hind = Math.sin(B.time * 22) * 0.45 * k; T.tail = Math.sin(B.time * 9) * 0.25 * k;
+      if (rubble) { T.neckPull = -0.6 * e; T.neckPitch = 0.12 * e; T.jaw = 0.12 * e; T.foreL = T.foreR = 0.35 * e; }
+      else { T.neckPull = 2.4 * e; T.neckPitch = 0.3 * e; T.steleX = 0.3 * e; T.foreL = T.foreR = 0.25 * e; }
       tele.lane(P().x, P().z, d0.x, d0.z, halfW, len, k);
     });
     if (B.int) { tele.clear(); return; }
@@ -113,7 +118,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     const start = P().clone();
     yield* span(dur, (k) => {
       if (stuck) return;
-      P().x = start.x + d0.x * len * k; P().z = start.z + d0.z * len * k; T.walk = 0; T.pitch = 0.16; T.neckPull = 0.8; T.hind = Math.sin(B.time * 30) * 0.25;
+      P().x = start.x + d0.x * len * k; P().z = start.z + d0.z * len * k; T.walk = 0; T.pitch = 0.16; T.neckPull = 0.8; T.hind = Math.sin(B.time * 30) * 0.25; T.lift = -0.2; T.steleX = rubble ? 0 : 0.18;
       if (!hitDone) { const r = rel(player.pos); if (r.al > -5.5 && r.al < 7.5 && Math.abs(r.la) < halfW + 0.8) { hitDone = true; hurt({ dmg: spec.dmg, block: spec.block, knock: 3 }, P(), { down: 1.5 }); } }
       if (rubble) for (const f of B.frags) {
         if (f.gone) continue; const fx_ = f.mesh.position, fr = V(fx_.x - P().x, 0, fx_.z - P().z), al = fr.dot(d0), la = fr.dot(V(-d0.z, 0, d0.x));
@@ -146,16 +151,17 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     yield* span(tl, (k, dt) => {
       if (k < 0.6) turnTo(player.pos.x, player.pos.z, 1.2, dt);
       const d = dir(); target = V(P().x + d.x * 8.5, 0, P().z + d.z * 8.5);
-      T[side] = -0.95 * ease(k); T.steleX = 0.14 * k; T.neckPull = 1.2 * k;
+      // 抬爪：一隻前肢高舉、身體往另一側傾、抬起前半身，頭轉向抬腳那側
+      { const e = ease(k), sg = side === 'foreL' ? 1 : -1; T[side] = -1.3 * e; T.roll = 0.13 * sg * e; T.lift = 0.3 * e; T.pitch = -0.1 * e; T.neckYaw = 0.25 * sg * e; T.neckPitch = -0.2 * e; T.steleX = 0.14 * k; T.neckPull = 0.6 * k; }
       dd += dt; if (dd > 0.07) { dd = 0; const s = steleTop(); fxp.drip(s.x, s.y, s.z); }
       tele.circle(target.x, target.z, S.radius, k);
     });
     if (B.int) { tele.clear(); return; }
-    tele.clear(); setCur(S.name, 'act', 0.2); T[side] = 0.15; note('act:踏地');
+    tele.clear(); setCur(S.name, 'act', 0.2); T[side] = 0.15; T.roll = 0; T.lift = -0.15; T.pitch = 0.06; note('act:踏地');
     yield* wait(0.18); if (B.int) return;
     fxp.dust(target.x, 0.2, target.z, 26); fxp.debris(target.x, 0.4, target.z, 14);
     if (dist2(player.pos, target) <= S.radius) hurt({ dmg: S.dmg }, target, { down: 1.5, knock: 2 });
-    T[side] = 0; T.steleX = 0.02; setCur(S.name, 'rec', 1.5);
+    T[side] = 0; T.steleX = 0.02; T.lift = 0; T.pitch = 0; T.neckYaw = 0; T.neckPitch = 0; setCur(S.name, 'rec', 1.5);
     openWindow('foot', 1.5, HP_PCT.windowFoot, '前肢陷進地坪縫'); yield* wait(1.5); closeWindow();
   }
 
@@ -164,7 +170,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     let d0 = dir();
     yield* span(tl, (k, dt) => {
       if (k < 0.5) turnTo(player.pos.x, player.pos.z, 1.3, dt); d0 = dir();
-      T.pitch = -1.05 * ease(k); T.steleX = -0.22 * k; T.neckPull = -0.6 * k; T.neckPitch = -0.5 * k; T.foreL = T.foreR = -0.5 * k;
+      T.pitch = -1.05 * ease(k); T.steleX = -0.22 * k; T.neckPull = -0.6 * k; T.neckPitch = -0.5 * k; T.foreL = T.foreR = -0.75 * k; T.jaw = 0.3 * k; T.tail = 0; T.lift = 0.1 * k;   // 立身：前半身抬起、雙前肢高舉張開、張口
       T.shake = k > 0.6 ? 1 : 0; tele.fan(P().x, P().z, d0.x, d0.z, S.radius, THREE.MathUtils.degToRad(S.fanDeg / 2), k);
       if (k > 0.35 && Math.random() < 0.15) { const s = steleTop(); fxp.debris(s.x, s.y - 3, s.z, 1, 0x9c9a92); }
     });
@@ -203,18 +209,19 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     let d0 = dir();
     yield* span(tl, (k, dt) => {
       if (k < 0.4) turnTo(player.pos.x, player.pos.z, 1.2, dt); d0 = dir();
-      T.neckYaw = 0.95 * side * k; T.steleZ = 0.28 * side * k; T.neckPull = 0.8 * k;
+      // 轉身橫甩：頭回望肩後、碑往同側傾、尾巴先甩到反側蓄力、身體壓低側傾
+      { const e = ease(k); T.neckYaw = 1.2 * side * e; T.steleZ = 0.32 * side * e; T.neckPull = 0.5 * k; T.tail = -0.9 * side * e; T.roll = 0.12 * side * e; T.lift = -0.25 * e; T.foreL = side > 0 ? -0.35 * e : 0.2 * e; T.foreR = side > 0 ? 0.2 * e : -0.35 * e; }
       tele.fan(P().x, P().z, -d0.x, -d0.z, S.radius, Math.PI / 2, k);
     });
     if (B.int) { tele.clear(); return; }
     setCur(S.name, 'act', 0.55); note('act:碑尾橫掃'); let ev = false; const y0 = B.yaw;
     yield* span(0.55, (k) => {
-      B.yaw = y0 + side * 1.7 * ease(k); T.steleZ = lerp(0.28 * side, -0.35 * side, ease(k)); T.neckYaw = lerp(0.95 * side, 0.1, k);
+      B.yaw = y0 + side * 1.7 * ease(k); T.steleZ = lerp(0.32 * side, -0.35 * side, ease(k)); T.neckYaw = lerp(1.2 * side, 0.1, k); T.tail = lerp(-0.9 * side, 0.7 * side, ease(k)); T.roll = lerp(0.12 * side, -0.08 * side, k);
       if (k > 0.45 && !ev) { ev = true; const r = rel(player.pos); if (r.al < 0.5 && r.d <= S.radius) { hurt({ dmg: S.dmg, block: S.block, knock: S.knock }, P(), { down: 0.8 }); } fxp.dust(P().x - d0.x * 7, 0.3, P().z - d0.z * 7, 22); }
     });
     tele.clear(); if (B.int) return;
     setCur(S.name, 'rec', 2); openWindow('neck', 2, HP_PCT.windowNeck, '碑身慣性拉住牠，頸側朝向掃擊起點'); yield* wait(2); closeWindow();
-    T.steleZ = 0; T.neckYaw = 0;
+    T.steleZ = 0; T.neckYaw = 0; T.tail = 0; T.roll = 0; T.lift = 0; T.foreL = T.foreR = 0;
   }
 
   // ---------------- Phase 3 招式 ----------------
@@ -222,6 +229,8 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     const S = MOVES.crack; setCur(S.name, 'tele', S.tele); say('石碑出現裂紋——瓷器開片般的脆響！退出 10 m 或舉盾', 2.2);
     yield* span(S.tele, (k) => {
       T.shake = 1; T.steleZ = Math.sin(B.time * 40) * 0.03 * k; T.pitch = 0.05 * k;
+      // 縮頭伏甲：頭頸整段縮回殼口、四肢往外撐地、身體壓到最低——碑在背上發抖
+      { const e = ease(k); T.neckPull = 2.8 * e; T.neckPitch = 0.3 * e; T.lift = -0.55 * e; T.foreL = T.foreR = 0.5 * e; T.hind = 0.3 * e; T.tail = 0; }
       tele.circle(P().x, P().z, S.radius, k);
       rig.mats.forEach((m) => { if (m.emissive) m.userData.crack = k; });
       if (Math.random() < 0.3) { const s = steleTop(); fxp.debris(s.x, s.y - 2, s.z, 2, 0xcfcac0); }
@@ -230,7 +239,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     tele.clear(); T.shake = 0; setCur(S.name, 'act', 0.3); note('act:碑裂');
     splitStele(); fxp.debris(P().x, 7, P().z, 80, 0xd4d0c6);
     if (dist2(player.pos, P()) <= S.radius) hurt({ dmg: S.dmg, block: S.block, knock: 2 }, P(), { down: 0.6 });
-    T.pitch = 0.18; T.neckPull = 0; T.neckPitch = 0.3; T.foreL = T.foreR = 0.3;
+    T.pitch = 0.18; T.neckPull = 0; T.neckPitch = 0.3; T.foreL = T.foreR = 0.3; T.lift = -0.2;
     setCur(S.name, 'rec', S.window); openWindow('all', S.window, HP_PCT.windowAll, '重心突變失衡，全身暴露'); say('碑裂！贔屓全身暴露 3 秒——集火！', 2.2);
     yield* wait(S.window); closeWindow(); poseReset(); rig.mats.forEach((m) => { m.userData.crack = 0; });
   }
@@ -269,14 +278,15 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
       let d0 = dir();
       yield* span(Math.max(S.tele, MIN_TELEGRAPH), (k, dt) => {
         if (k < 0.7) turnTo(player.pos.x, player.pos.z, 3.2, dt); d0 = dir();
-        T.neckPull = 2.2 * k; T.pitch = 0.1 * k; T.foreL = -0.6 * Math.sin(B.time * 30) * k; T.hind = 0.3 * k;
+        // 卸甲三連撲：伏低、頭頸往前探、張口、雙前肢往後收（蓄力彈出）、尾巴上翹
+        { const e = ease(k); T.lift = -0.5 * e; T.pitch = 0.04 * e; T.neckPull = -0.8 * e; T.neckPitch = 0.1 * e; T.jaw = 0.35 * e; T.foreL = T.foreR = 0.5 * e; T.hind = 0.3 * k; T.tail = Math.sin(B.time * 14) * 0.2 * k; }
         tele.lane(P().x, P().z, d0.x, d0.z, 2.6, maxLen(P(), d0, S.len), k);
       });
       if (B.int) { tele.clear(); return; }
       tele.clear(); setCur(`${S.name}（第 ${i + 1} 撲）`, 'act', 0.34);
       const len = maxLen(P(), d0, S.len), start = P().clone(); let done = false;
       yield* span(0.34, (k) => {
-        P().x = start.x + d0.x * len * ease(k); P().z = start.z + d0.z * len * ease(k); T.neckPull = lerp(2.2, -1.2, k); T.pitch = 0.18; T.jaw = 0.5 * (1 - k);
+        P().x = start.x + d0.x * len * ease(k); P().z = start.z + d0.z * len * ease(k); T.neckPull = lerp(-0.7, -1.4, k); T.pitch = 0.18; T.jaw = 0.5 * (1 - k); T.lift = lerp(-0.55, 0, k); T.foreL = T.foreR = lerp(0.5, -0.4, k);
         if (!done) {
           const r = rel(player.pos); if (r.al > -4.5 && r.al < 8 && Math.abs(r.la) < 3.6) { done = true; hurt({ dmg: S.dmg, block: S.block, knock: 1.5 }, P(), { down: i === 2 ? 1.5 : 0 }); }
         }
@@ -284,7 +294,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
           const fr = V(f.mesh.position.x - P().x, 0, f.mesh.position.z - P().z); if (fr.dot(d0) > 3 && fr.dot(d0) < 9.5 && Math.abs(fr.dot(V(-d0.z, 0, d0.x))) < 3) { blockedByRubble = true; }
         }
       });
-      T.jaw = 0; T.neckPull = 0; if (B.int) return;
+      T.jaw = 0; T.neckPull = 0; T.lift = 0; T.foreL = T.foreR = 0; T.neckPitch = 0; if (B.int) return;
       yield* wait(0.1);
       if (blockedByRubble) { say('撲擊被殘碑擋下——直接喘息', 1.6); fxp.debris(P().x + d0.x * 8, 1, P().z + d0.z * 8, 20); }
     }
@@ -294,11 +304,12 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
 
   function* spinMove() {
     const S = MOVES.spin, tl = Math.max(S.tele, MIN_TELEGRAPH); setCur(S.name, 'tele', tl);
-    yield* span(tl, (k) => { T.pitch = 0.2 * k; T.neckPull = 1.5 * k; T.steleZ = 0.2 * k; T.hind = 0.2; tele.circle(P().x, P().z, S.radius, k); if (k > 0.5 && Math.random() < 0.2) fxp.dust(P().x + (Math.random() - 0.5) * 9, 0.2, P().z + (Math.random() - 0.5) * 9, 1); });
+    yield* span(tl, (k) => { const e = ease(k);   // 甩尾旋身：整身先往反方向扭（蓄力）、四肢撐高、尾巴甩到一側、頭縮回
+      T.pitch = -0.08 * e; T.lift = 0.3 * e; T.twist = -0.45 * e; T.tail = 1.0 * e; T.roll = -0.1 * e; T.neckPull = 1.5 * k; T.neckYaw = -0.4 * e; T.foreL = T.foreR = -0.3 * e; T.steleZ = 0.2 * k; T.hind = 0.2; tele.circle(P().x, P().z, S.radius, k); if (k > 0.5 && Math.random() < 0.2) fxp.dust(P().x + (Math.random() - 0.5) * 9, 0.2, P().z + (Math.random() - 0.5) * 9, 1); });
     if (B.int) { tele.clear(); return; }
     tele.clear(); setCur(S.name, 'act', 0.8); note('act:甩尾旋身'); const y0 = B.yaw; let ev = false;
     yield* span(0.8, (k) => {
-      B.yaw = y0 + Math.PI * 2 * ease(k); T.steleZ = 0.25; T.neckYaw = 0.5;
+      B.yaw = y0 + Math.PI * 2 * ease(k); T.steleZ = 0.25; T.neckYaw = 0.5; T.twist = 0; T.tail = -0.6; T.lift = 0; T.roll = 0.08;
       if (k > 0.25 && !ev) { ev = true; if (dist2(player.pos, P()) <= S.radius) hurt({ dmg: S.dmg, block: S.block, knock: S.knock }, P(), { down: 0.8 }); fxp.dust(P().x, 0.3, P().z, 36); }
     });
     if (B.int) return;
@@ -426,8 +437,9 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
         const goal = V(POND.x + d.x * (rch - 11.5), Y_APPROACH, POND.z + d.z * (rch - 11.5)); const e = ease(k);
         P().set(lerp(approachFrom.x, goal.x, e), lerp(approachFrom.y, goal.y, e), lerp(approachFrom.z, goal.z, e));
         swimHeading(prev, dt, 3.2); T.pitch = -0.05 * k; T.walk = 0.5; T.hind = Math.sin(B.time * 3) * 0.4; T.foreL = T.foreR = Math.sin(B.time * 3 + 1) * 0.35;
+        T.neckPull = -0.9 * e; T.neckPitch = -0.25 * e; T.jaw = k > 0.7 ? 0.3 * (k - 0.7) / 0.3 : 0;   // 撲咬前：頭頸往前伸長、仰向水面，最後張口
       } else if (tgt < 0) { // 潛行繞圈
-        P().lerp(lurkPos(a), 1 - Math.exp(-3 * dt)); swimHeading(prev, dt, 2.2); T.pitch = 0; T.walk = 0.5; T.hind = Math.sin(B.time * 2) * 0.35; T.foreL = T.foreR = Math.sin(B.time * 2 + 1) * 0.3;
+        P().lerp(lurkPos(a), 1 - Math.exp(-3 * dt)); swimHeading(prev, dt, 2.2); T.pitch = 0; T.neckPull = 0; T.neckPitch = 0; T.jaw = 0; T.walk = 0.5; T.hind = Math.sin(B.time * 2) * 0.35; T.foreL = T.foreR = Math.sin(B.time * 2 + 1) * 0.3;
       }
       // 潛流拍岸：兩次撲咬的中段（約第 9 秒）
       if (!tide && tgt < 0 && c >= 9 && c < 9.2) { tide = true; yield* tideMove(); tide = false; if (B.int) break; yield; continue; }
@@ -443,14 +455,16 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
 
   function* tideMove() {
     const S = MOVES.tide; setCur(S.name, 'tele', S.tele); say('水面退下了——退開池邊 2 m！', 1.6);
-    yield* span(Math.max(S.tele, MIN_TELEGRAPH), (k, dt) => { p2.c += dt; U.uDraw.value = 0.95 * ease(k); const a = B.time * 0.9, prev = P().clone(); P().lerp(V(POND.x + Math.cos(a) * 11, Y_APPROACH, POND.z + Math.sin(a) * 11), 0.04); swimHeading(prev, dt, 2.5); });
+    yield* span(Math.max(S.tele, MIN_TELEGRAPH), (k, dt) => { p2.c += dt; U.uDraw.value = 0.95 * ease(k);
+      { const e = ease(k); T.walk = 0; T.lift = -0.4 * e; T.foreL = T.foreR = -0.9 * e; T.hind = -0.5 * e; T.neckPull = 1.2 * e; T.tail = 0; }   // 潛流：四肢張開往前划、身體貼底蓄力（從觀測亭看得出四肢大張）
+      const a = B.time * 0.9, prev = P().clone(); P().lerp(V(POND.x + Math.cos(a) * 11, Y_APPROACH, POND.z + Math.sin(a) * 11), 0.04); swimHeading(prev, dt, 2.5); });
     if (B.int) { U.uDraw.value = 0; return; }
-    setCur(S.name, 'act', 0.5); note('act:潛流拍岸');
+    setCur(S.name, 'act', 0.5); note('act:潛流拍岸'); T.foreL = T.foreR = 0.7; T.hind = 0.5; T.lift = 0;
     if (pondSdf(player.pos.x, player.pos.z) <= S.edge + 0.6) player.takeHit({ dmg: S.dmg, block: null, src: V(POND.x, 0, POND.z), knock: S.push, down: 0 });
     fxp.splash(POND.x + Math.sin(B.time) * 12, POND.z - 16, 30, 5);
     yield* span(0.5, (k, dt) => { p2.c += dt; U.uDraw.value = lerp(0.95, -0.35, ease(Math.min(1, k * 1.6))); });
     yield* span(0.6, (k, dt) => { p2.c += dt; U.uDraw.value = lerp(-0.35, 0, k); });
-    U.uDraw.value = 0;
+    U.uDraw.value = 0; poseReset();
   }
 
   function* surfaceBite(idx) {
@@ -524,10 +538,14 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     const sw = Math.sin(B.time * 4.2) * 0.38 * C.walk;
     B.stroke = Math.sin(B.time * 4.2) * C.walk;                               // 前肢划水相位（給池水的漩渦用）
     rig.body.rotation.x = R0.body.r.x + C.pitch + (C.shake ? Math.sin(B.time * 70) * 0.012 : 0);
-    rig.body.position.y = R0.body.p.y + Math.abs(Math.sin(B.time * 4.2)) * 0.12 * C.walk;
+    rig.body.rotation.z = R0.body.r.z + C.roll; rig.body.rotation.y = R0.body.r.y + C.twist;
+    rig.body.position.y = R0.body.p.y + Math.abs(Math.sin(B.time * 4.2)) * 0.12 * C.walk + C.lift;
+    if (rig.tail) rig.tail.rotation.y = R0.tail.r.y + C.tail;
     rig.neck.position.z = R0.neck.p.z - C.neckPull; rig.neck.rotation.set(R0.neck.r.x + C.neckPitch, R0.neck.r.y + C.neckYaw, 0);
     if (rig.jaw) rig.jaw.rotation.x = R0.jaw.r.x + C.jaw;
     if (rig.foreL) rig.foreL.rotation.x = R0.foreL.r.x + C.foreL + sw; if (rig.foreR) rig.foreR.rotation.x = R0.foreR.r.x + C.foreR - sw;
+    // 伏低時前肢肩關節往上收（手肘外翻），掌面留在地上，不會插進地坪
+    if (rig.foreL) rig.foreL.position.y = R0.foreL.p.y - C.lift * 0.9; if (rig.foreR) rig.foreR.position.y = R0.foreR.p.y - C.lift * 0.9;
     if (rig.hindL) rig.hindL.rotation.x = R0.hindL.r.x + C.hind - sw; if (rig.hindR) rig.hindR.rotation.x = R0.hindR.r.x + C.hind + sw;
     if (rig.stele) { rig.stele.rotation.x = R0.stele.r.x + C.steleX; rig.stele.rotation.z = R0.stele.r.z + C.steleZ + (C.shake ? Math.sin(B.time * 55) * 0.02 : 0); }
     root.rotation.y = B.yaw; void tmpE;
