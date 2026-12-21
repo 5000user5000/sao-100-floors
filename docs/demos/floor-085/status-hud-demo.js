@@ -1,6 +1,6 @@
 // 預設改用共用狀態顯示層（docs/shared/status-hud，S36）顯示地名、目標、血條與怪物名牌。
 // ?statushud=0 切回本層原本的標題框與任務追蹤。只讀本層現有狀態，不改戰鬥與任務。
-import * as T from 'three';
+import * as T from '../floor-041/three.module.min.js';
 import { createStatusHud } from '../../shared/status-hud/status-hud.js';
 import { PLAYER, FOE_STATS } from './combat.js';
 
