@@ -2,7 +2,7 @@
 
 Requires Python Playwright and its bundled headless Chromium shell.
 Run python scripts/build_floor_041.py to refresh the layout.
-Use --quay to bake the high-resolution quay probes or --compare to benchmark.
+Use --quay to bake the high-resolution quay probes or --city to bake the district probes. Use --compare to benchmark.
 """
 import argparse
 import base64
@@ -53,6 +53,19 @@ def bake_quay(page):
       return bakeQuay(T,town.cube,town.batches.get(town.cube),sun).toDataURL().split(',')[1]
     }""")
     (ROOT / FLOOR / "assets/quay-gi.png").write_bytes(base64.b64decode(image))
+
+
+def bake_city(page):
+    source = Path(__file__).with_name("bake_floor_041_city.js")
+    page.route("**/bake-city.js", lambda route: route.fulfill(
+        content_type="text/javascript", path=source))
+    image = page.evaluate("""async () => {
+      const {bakeCity} = await import('./bake-city.js')
+      return bakeCity(window.build).toDataURL().split(',')[1]
+    }""")
+    data = base64.b64decode(image)
+    (ROOT / FLOOR / "assets/city-gi.png").write_bytes(data)
+    print(len(data), "bytes, 240 x 240 x 3 city probes")
 
 
 def build_layout(page):
@@ -108,6 +121,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--compare", action="store_true")
+    mode.add_argument("--city", action="store_true")
     mode.add_argument("--quay", action="store_true")
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT))) as server, sync_playwright() as driver:
@@ -122,6 +136,8 @@ if __name__ == "__main__":
             offline_scene(page, link)
             if args.quay:
                 bake_quay(page)
+            elif args.city:
+                bake_city(page)
             else:
                 build_layout(page)
         browser.close()

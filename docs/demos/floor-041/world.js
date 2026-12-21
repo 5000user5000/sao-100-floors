@@ -5,7 +5,7 @@ import { railPins, railPath, stations } from './rail.js'
 import { coastalCats, catActions } from './cats.js'
 import * as T from './three.module.min.js'
 import { fleet } from './fleet.js'
-import { coastLight, setupLighting, fogDensity, reliefScale } from './lighting.js'
+import { coastLight, createCityLight, setupLighting, fogDensity, reliefScale } from './lighting.js'
 import { buildAir } from './air.js'
 import { keeper } from './mio.js'
 import { lighthouseGround, causeway, northGround, southGround } from './scenery.js'
@@ -42,7 +42,7 @@ const resize = () => {
 }
 resize()
 window.onresize = resize
-const town = createTown(scene, cam, stage)
+const town = createTown(scene, cam, stage, createCityLight())
 const {populate, foliage, coast, trees, garden, batches, twilight, texture, rnd,
   hallBays, hallPosts, hallRows, stallRows, quayBeds, quayLamps,
   sky, water, ground, dust, prior, mirrorCam, reflect,

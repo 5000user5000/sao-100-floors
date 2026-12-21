@@ -1,6 +1,6 @@
 // Small-scale detail remains in world metres, independent of the SVG raster.
 // Keep the paving edge, the land mask and the building shadows in one texture.
-export function districtMaterial(T, map, clock, noise) {
+export function districtMaterial(T, map, clock, noise, cityLight, twilight) {
   const mat = new T.MeshLambertMaterial({map,alphaTest:.5})
   mat.onBeforeCompile = shader => {
     shader.uniforms.tileTime = clock
@@ -55,6 +55,7 @@ export function districtMaterial(T, map, clock, noise) {
           +nearGround*(variation*.19+grain.b*.18-grout*.29));
       }
     `)
+    cityLight?.apply(shader, 'groundPoint', twilight)
   }
   return mat
 }

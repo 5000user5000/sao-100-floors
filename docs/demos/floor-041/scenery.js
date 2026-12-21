@@ -93,6 +93,7 @@ export function buildCoast({
   gradeHill,
   texture,
   clearRock,
+  cityLight,
   modelsOnly = false,
 }) {
   const pi = Math.PI,
@@ -380,6 +381,7 @@ export function buildCoast({
    }
    #include <opaque_fragment>`,
       )
+    cityLight?.apply(sh, 'site', twilight)
   }
   let pos = [],
     uv = [],

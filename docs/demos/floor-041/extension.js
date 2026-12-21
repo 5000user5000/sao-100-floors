@@ -163,7 +163,7 @@ export async function addDistricts(T, scene, kit, plant, options) {
   terrain.setAttribute('beach',new T.BufferAttribute(sand,1))
   if (capture) capture.heights = Float32Array.from(sand, (_,i)=>pos.getY(i))
   terrain.computeVertexNormals()
-  const surface = new T.Mesh(terrain, districtMaterial(T,tex,options.clock,options.noise))
+  const surface = new T.Mesh(terrain, districtMaterial(T,tex,options.clock,options.noise,options.cityLight,options.twilight))
   surface.receiveShadow = true
   scene.add(surface)
 

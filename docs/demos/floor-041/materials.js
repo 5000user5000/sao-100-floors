@@ -6,7 +6,7 @@ import {cafeX, marketX} from './plaza.js'
 export function prepareMaterials(scene, town, stage) {
   const {noiseField, twilight, texture, batches, cube, sphere, cylinder, ico, cut,
     reflectedDetails, hallBays, ground, disk, wetVP, wetRT} = town
-  const bounce = {value:1}, roughStone = {value:1}
+  const bounce = town.cityLight.bounce, roughStone = {value:1}
   // Grain and salt pitting, mapped in world space to preserve scale on instances
   const surfaces = surfaceAtlas()
   const material = new T.MeshLambertMaterial({ side: T.DoubleSide })
@@ -71,6 +71,7 @@ export function prepareMaterials(scene, town, stage) {
         )
     if (this !== smoothMaterial) surfaces.apply(sh, this.color)
     addDaylight(sh, true)
+    town.cityLight.apply(sh, 'site', twilight, true)
   }
   // Shared static geometry. Bucket only the dense surfaces by district.
   // Small ornamentation uses cheaper profiles; each region can be culled independently.

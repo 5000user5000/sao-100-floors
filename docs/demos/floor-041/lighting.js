@@ -4,10 +4,56 @@ import * as T from './three.module.min.js'
 export const daylight = { offset: new T.Vector3(-29, 24, 28), sun: 0xffe3c3, direct: 3.85, sky: 0xb6cbe1, ground: 0xe1b995, fill: 0.84, fog: 0x899bad }
 const duskOffset = new T.Vector3(-43, 12, 21)
 export function fogDensity(map, dusk) {
-  if (!dusk) return map ? 0.00082 : 0.0052
+  if (!dusk) return map ? 0.00052 : 0.0034
   return map ? 0.00062 : 0.0037
 }
 export const reliefScale = 3.2
+
+// Coarse district probes complement the directional quay probes. All tiles
+// are linear data. Keep the effect neutral while loading or if the file fails.
+export function createCityLight() {
+  const ready = {value:0}, bounce = {value:1}
+  const atlas = new T.TextureLoader().load('./assets/city-gi.png', () => { ready.value = 1 })
+  atlas.flipY = false
+  atlas.generateMipmaps = false
+  atlas.minFilter = T.LinearFilter
+  const texture = {value:atlas}
+  const outsideQuay = `
+    vec3 edge=vec3(40.-abs(p.x),10.-p.y,16.-abs(p.z+6.));
+    gain*=1.-smoothstep(0.,2.,min(edge.x,min(edge.y,edge.z)))*smoothstep(-.6,0.,p.y);
+  `
+  function apply(shader, position, twilight, excludeQuay = false) {
+    Object.assign(shader.uniforms, {cityAtlas:texture, cityReady:ready, cityBounce:bounce, cityDusk:twilight})
+    shader.fragmentShader = `
+      uniform sampler2D cityAtlas;
+      uniform float cityReady, cityBounce, cityDusk;
+    ` + shader.fragmentShader.replace('#include <lights_fragment_end>', `
+      #include <lights_fragment_end>
+      {
+        vec3 p = ${position};
+        float gain = cityReady*(1.-cityDusk);
+        ${excludeQuay ? outsideQuay : ''}
+        vec3 n = inverseTransformDirection(normal,viewMatrix);
+        vec2 cell = p.xz+vec2(240.,220.)+n.xz*1.25;
+        if(gain>0. && all(greaterThanEqual(cell,vec2(0.))) && all(lessThan(cell,vec2(480.)))) {
+          vec2 uv = clamp(cell,vec2(1.),vec2(479.))/960.;
+          vec3 base = texture2D(cityAtlas,uv).rgb;
+          float h = p.y-(base.r*72.-4.);
+          float layer = smoothstep(1.25,4.5,h)+smoothstep(4.5,10.,h);
+          vec2 side = vec2(.5,0.);
+          vec2 middle = vec2(0.,.5);
+          vec3 a = texture2D(cityAtlas,uv+(layer<1.?side:middle)).rgb;
+          vec3 b = texture2D(cityAtlas,uv+(layer<1.?middle:vec2(.5))).rgb;
+          vec3 indirect = .5*mix(a,b,layer<1.?layer:layer-1.);
+          float sky = mix(base.g,base.b,smoothstep(1.25,10.,h));
+          gain *= 1.-smoothstep(10.,22.,h);
+          reflectedLight.indirectDiffuse *= 1.-.37*gain*(1.-sky);
+          reflectedLight.indirectDiffuse += diffuseColor.rgb*indirect*cityBounce*gain*(.64-.26*n.y);
+        }
+      }`)
+  }
+  return {apply,bounce}
+}
 
 export function setupLighting(scene, cam, r, twilight, sky, water) {
   scene.fog = new T.FogExp2(daylight.fog, fogDensity(false, false))
@@ -136,12 +182,16 @@ export function coastLight(renderer, cam, twilight) {
  `,
     { picture: { value: surface.texture }, texel, dusk: twilight },
   )
+  const haze = {value:0}
   const composite = pass(
     `
   varying vec2 coord;
   uniform sampler2D picture,depth,light;
   uniform vec2 texel,stretch,frustum;
   uniform float dusk;
+  uniform mat4 eyeToWorld;
+  uniform vec3 sunDirection;
+  uniform float haze;
   float zAt(vec2 uv){
    float d=textureLod(depth,uv,0.).r;
    return frustum.x*frustum.y/(frustum.y+d*(frustum.x-frustum.y));
@@ -150,6 +200,20 @@ export function coastLight(renderer, cam, twilight) {
   vec3 slope(vec3 p,vec2 delta){
    vec3 a=eye(coord+delta)-p,b=p-eye(coord-delta);
    return abs(a.z)<abs(b.z)?a:b;
+  }
+  // Integrate an exponential air layer between the eye and the receiver.
+  // Distant geometry loses contrast, especially along the sun direction.
+  vec3 atmosphere(vec3 light,vec3 viewPoint){
+    if(haze==0. || -viewPoint.z>=frustum.y*.995) return light;
+    vec3 path=mat3(eyeToWorld)*viewPoint;
+    float distanceM=max(length(path),.01);
+    float altitude=eyeToWorld[3].y;
+    float delta=path.y/62.;
+    float density=exp(-altitude/62.)*(abs(delta)<.001 ? 1. : (1.-exp(-delta))/delta);
+    float optical=haze*max(0.,distanceM-7.)*clamp(density,.0,1.35);
+    float forward=pow(max(0.,dot(path/distanceM,sunDirection)),6.);
+    vec3 air=mix(vec3(.29,.39,.50),vec3(1.14,.93,.69),forward);
+    return mix(light,air,1.-exp(-optical*(1.+.65*forward)));
   }
   float contact(){
    vec3 p=eye(coord);
@@ -180,6 +244,7 @@ export function coastLight(renderer, cam, twilight) {
    glow/=12.;
    float ao=contact();
    c*=mix(vec3(.94,.96,1.),vec3(1.),ao)*ao;
+   c=atmosphere(c,eye(coord));
    #ifdef QUAY_HDR
    // Narkowicz ACES fit on linear scene light, before display encoding.
    c=max(vec3(0.),c+glow*(.065+.12*dusk))*(.89-.09*day);
@@ -187,7 +252,12 @@ export function coastLight(renderer, cam, twilight) {
    #else
    c+=glow*(.145+.24*dusk)*(1.-c*.81);
    #endif
-   // A restrained contrast curve and warm highlights help the white walls retain colour.
+   // Split-tone the daylight image after the highlight roll-off. Protect
+   // whites and deep blacks, and leave the lantern palette intact.
+   float luma=dot(c,vec3(.2126,.7152,.0722));
+   vec3 tint=mix(vec3(-.013,.002,.019),vec3(.024,.006,-.021),smoothstep(.08,.68,luma));
+   float mid=4.*luma*(1.-luma);
+   c=clamp(c+day*(tint*mid+.066*(vec3(luma)-c)),0.,1.);
    c=pow(max(vec3(.0),c),vec3(.45455));
    c=mix(c, c*c*(3.-2.*c),.23);
    c+=mix(vec3(.021,.025,.06),vec3(.012,.016,.023),day)*(1.-c)*(1.-.56*dusk);
@@ -200,6 +270,9 @@ export function coastLight(renderer, cam, twilight) {
       picture: { value: surface.texture },
       depth: { value: surface.depthTexture },
       light: { value: light.texture },
+      eyeToWorld: {value:cam.matrixWorld},
+      sunDirection: {value:daylight.offset.clone().normalize()},
+      haze,
       frustum: { value: new T.Vector2(cam.near, cam.far) },
       dusk: twilight,
       texel,
@@ -208,14 +281,15 @@ export function coastLight(renderer, cam, twilight) {
   )
   const size = new T.Vector2()
   return (scene) => {
+    haze.value = !twilight.value && scene.fog?.isFogExp2 ? .0036 : 0
     renderer.getDrawingBufferSize(size)
     const { x: w, y: h } = size
     if (surface.width !== w || surface.height !== h) {
       surface.setSize(w, h)
       light.setSize(Math.ceil(w / 4), Math.ceil(h / 4))
       texel.value.set(1 / w, 1 / h)
-      stretch.value.set(2 / cam.projectionMatrix.elements[0], 2 / cam.projectionMatrix.elements[5])
     }
+    stretch.value.set(2 / cam.projectionMatrix.elements[0], 2 / cam.projectionMatrix.elements[5])
     renderer.setRenderTarget(surface)
     renderer.render(scene, cam)
     renderer.setRenderTarget(light)

@@ -13,7 +13,7 @@ import {reliefScale} from './lighting.js'
 
 // Shared geometry factory for the interactive scene and the offline baker.
 // It never starts a renderer, attaches controls or downloads a saved layout.
-export function createTown(scene, cam, stage = () => {}) {
+export function createTown(scene, cam, stage = () => {}, cityLight) {
   const pi = Math.PI, sin = Math.sin, cos = Math.cos, V = T.Vector3
   let seed = 41
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
@@ -1221,6 +1221,7 @@ export function createTown(scene, cam, stage = () => {}) {
   stage('plaza')
   const coast = buildCoast({
     plant: trees.plant,
+    cityLight,
     gradeHill,
     waves,
     quayBeds,
@@ -1260,7 +1261,7 @@ export function createTown(scene, cam, stage = () => {}) {
 
   async function populate(options) {
     const extension = await addDistricts(T, scene, coast.kit, trees.plant, {
-      stage, pause: () => {}, ...options,
+      cityLight, stage, pause: () => {}, ...options,
       batch: { box, cyl, ball, rod, cluster, obj, cone, rim, leaf },
       clock: seaTime, twilight, noise: noiseField,
     })
@@ -1269,7 +1270,7 @@ export function createTown(scene, cam, stage = () => {}) {
   }
 
   return {
-    populate, foliage, coast, trees, garden, batches, twilight, texture, noiseField, rnd,
+    cityLight, populate, foliage, coast, trees, garden, batches, twilight, texture, noiseField, rnd,
     cube, sphere, cylinder, ico, cut, hallBays, hallPosts, hallRows, stallRows, quayBeds, quayLamps,
     sky, water, disk, ground, dust, prior, mirrorCam, wetVP, wetRT, reflectedDetails, reflect,
     animateDistricts, animateHarbour, seaBreeze,
