@@ -225,7 +225,7 @@ export class Foes {
       let dyaw = f.yaw - f.g.rotation.y; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
       f.g.rotation.y += dyaw * Math.min(1, dt * 5);
       f.g.position.set(f.x, f.trough ? heightAt(f.x, f.y) - 0.1 : Math.max(heightAt(f.x, f.y), WATER_LEVEL - 0.6), -f.y); // 淺灘涉水：不沉到湖底
-      f.mixer.update(dt);
+      if (!(f.hs > 0)) f.mixer.update(dt); // R26：hit-stop 期間動畫也停
     }
     return active;
   }

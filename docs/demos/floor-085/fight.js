@@ -131,6 +131,7 @@ export class Fight {
       f.hp -= dmg; any = true; this.lastFoe = f; this.lastFoeT = 3;
       wp.set(f.x, this.ph + 2.2, -f.y);
       this.pop(m < 1 ? `${dmg} 格擋` : m > 1 ? `${dmg}!` : `${dmg}`, wp, m < 1 ? 'block' : m > 1 ? 'crit' : '');
+      this.feedback(f, x, y, m);
       if (f.hp <= 0) this.killFoe(f);
       else { this.aggro(f); if (FOE_STATS[f.kind].stagger && m >= 1) { f.st = 'hit'; f.tt = 0.45; this.ringFor(f, false); this.foes.play(f, 'Hit', 0.08); } }
     }
@@ -146,9 +147,20 @@ export class Fight {
       any = true;
       if (part !== 'body') this.boss.headWorld(part, wp); else wp.set(hall.x, this.ph + 4, -hall.y);
       this.pop(part === 'body' ? `${r.dealt}` : `${TRIHEAD.name[part]} ${r.dealt}`, wp, part === 'body' ? '' : 'crit');
-      this.bossResult(r);
+      this.bossResult(r); this.bossFlash = 0.12; // R26：Boss 命中白閃
     }
     if (any) { this.pc.gainSp(); this.sfx?.play('hit'); }
+  }
+  // R26 打擊感：命中時魔物停頓（hit-stop）、白閃、擊退；樹人身重只退一點，被格擋時不退
+  feedback(f, px, py, m) {
+    f.hs = m > 1 ? 0.1 : 0.07;
+    if (!f.flashMats) { f.flashMats = []; f.g.traverse((o) => { if (o.isMesh && o.material && 'emissive' in o.material) { const mt = o.material = o.material.clone(); mt.userData.flash = { value: 0 }; // 材質有 emissiveMap，改 emissive 色看不出來；在光照後直接加白
+      mt.onBeforeCompile = (sh) => { sh.uniforms.uFlash = mt.userData.flash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);\n#include <opaque_fragment>'); };
+      mt.customProgramCacheKey = () => 'foe-flash-r26'; f.flashMats.push(mt); } }); }
+    f.flash = 0.14;
+    const kb = m < 1 ? 0 : f.kind === 'treefolk' ? 0.12 : f.kind === 'crab' ? 0 : m > 1 ? 0.6 : 0.38, d = Math.hypot(f.x - px, f.y - py) || 1;
+    const nx = f.x + (f.x - px) / d * kb, ny = f.y + (f.y - py) / d * kb;
+    if (kb && !f.trough && !this.foes.collider.blocked(nx, ny, 0.8) && walkable(nx, ny)) { f.x = nx; f.y = ny; } // 槽裡的蟹不擊出槽
   }
   aggro(f) { if (f.st === 'idle' || f.st === 'return') { f.st = 'chase'; } }
   killFoe(f) {
@@ -181,6 +193,8 @@ export class Fight {
     const wp = new T.Vector3();
     for (const f of this.foes.list) {
       const S = FOE_STATS[f.kind];
+      if (f.flash > 0 || f.flashOn) { f.flashOn = f.flash > 0; f.flash = Math.max(0, f.flash - dt); const e = (f.flash / 0.14) * 0.6; for (const mt of f.flashMats) mt.userData.flash.value = e; }
+      if (f.hs > 0 && f.st !== 'dead') { f.hs -= dt; continue; } // hit-stop：這幾十毫秒不動也不計時
       const dp = Math.hypot(px - f.x, py - f.y), dh = Math.hypot(f.x - f.hx, f.y - f.hy);
       if (f.st === 'dead') {
         f.tt += dt;
@@ -403,6 +417,11 @@ export class Fight {
     if (this.tri.engaged && !this.tri.dead && dh > 62) this.disengage();
     if (this.tri.engaged && !this.tri.dead) for (const e of this.tri.update(dt, () => this.biteTarget())) this.bossEvent(e);
     if (this.bite && this.bite.act.paused && this.tri.exposed[this.bite.head] <= 0) { this.bite.act.paused = false; this.bite = null; }
+    if (this.bossFlash > 0 || this.bossFlashOn) { this.bossFlashOn = this.bossFlash > 0; this.bossFlash = Math.max(0, this.bossFlash - dt);
+      if (!this.bossMats) { this.bossMats = []; this.boss.g.traverse((o) => { const mt = o.isMesh && o.material; if (mt && 'emissive' in mt && !this.bossMats.includes(mt)) { mt.userData.flash = { value: 0 }; const prev = mt.onBeforeCompile;
+        mt.onBeforeCompile = (sh, r) => { prev?.call(mt, sh, r); sh.uniforms.uFlash = mt.userData.flash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(1.0), uFlash);\n#include <opaque_fragment>'); };
+        const k0 = mt.customProgramCacheKey?.bind(mt); mt.customProgramCacheKey = () => (k0 ? k0() : '') + 'boss-flash-r26'; mt.needsUpdate = true; this.bossMats.push(mt); } }); }
+      for (const mt of this.bossMats) mt.userData.flash.value = (this.bossFlash / 0.12) * 0.35; }
     for (const k in this.biteRings) { const r = this.biteRings[k]; if (r.g.visible) { r.t += dt; r.b.scale.setScalar(Math.min(1, r.t / r.tele)); } }
     if (this.waveG.visible) {
       this.waveT += dt; const k = Math.min(1, this.waveT / TRIHEAD.waveCharge);

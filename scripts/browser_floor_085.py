@@ -98,6 +98,12 @@ def phase3(page, out):
     # 擊倒一隻蕈菇
     ev("(() => { const f = __f085, o = f.foes.list.find((q) => q.kind === 'mushroom'); f.place(o.x, o.y - 2.5, 0); f.state.camYaw = 0; f.state.pitch = .3; f.state.dist = 8; })()")
     k0 = ev("__f085.fight.kills")
+    # R26 打擊感：第一下命中後魔物白閃、hit-stop 並被擊退
+    ev("window.__hm = __f085.foes.list.find((q) => q.kind === 'mushroom' && Math.hypot(q.x - __f085.state.x, q.y - __f085.state.y) < 6); window.__hp0 = [__hm.x, __hm.y]")
+    ev("window.__fl = 0; (function w() { if (window.__hm.flash > 0) window.__fl = 1; if (!window.__fl) requestAnimationFrame(w); })()")
+    page.keyboard.press("KeyJ"); page.wait_for_timeout(450)
+    fb = ev("[!!(__hm.flashMats && __hm.flashMats.length), window.__fl === 1, __hm.hp < __hm.max]")
+    assert all(fb), f"no hit feedback {fb}"
     for _ in range(16):
         page.keyboard.press("KeyJ"); page.wait_for_timeout(250)
         if ev("__f085.fight.kills") > k0:
