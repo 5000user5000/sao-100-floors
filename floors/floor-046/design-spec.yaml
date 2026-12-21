@@ -26,7 +26,7 @@ floor_layout:
     contains:
       - { id: "transfer_gate", name_zh: "轉移門", location: "中央廣場" }
       - { id: "stairs_from_f045", name_zh: "第 45 層上行樓梯出口", location: "中央廣場" }
-      - { id: "lord_manor", name_zh: "城主府", note: "攻略公告、懸賞、攻略會議；城主人選待層主定案" }
+      - { id: "lord_manor", name_zh: "城主府", note: "攻略公告、懸賞、攻略會議", lord: "親王一脈的後人（姓名待定）", hook: "三閘鎖死於高水位的鎖閘令出自城主府；主線兩種抉擇都會動到這道命令，城主態度隨之改變（任務檔後續補）" }
       - { id: "flower_street", name_zh: "商店街（花街）", note: "湯屋、點茶茶寮（溫晴）、商行、藥鋪" }
       - { id: "smithy", name_zh: "鐵匠鋪", note: "淬火溫泉水由湯淬谷水車渠引入" }
       - { id: "mansion_quarter", name_zh: "名宅區", note: "陳府舊宅（陳韶華娘家）與富商、文人宅院" }
