@@ -15,7 +15,7 @@ world_flags_set:
   - "flag_f046_sluice_schedule_kept"
   - "flag_f046_gates_forced_open"
 ai_assisted: true
-ai_workflow: "人類層主定前提（親王砸閘、三閘鎖死、舊規只剩霍廣記得）與兩個互斥結局的代價；AI 依 world-flags.yaml、environment.yaml、design-spec.yaml 寫狀態機、轉移條件與回退，並逐條對齊旗標 ID 與水位時段數字；待層主審校"
+ai_workflow: "人類層主定前提（親王砸閘、三閘鎖死、舊規只剩霍廣記得）與兩個互斥結局的代價；AI 依 world-flags.yaml、environment.yaml、design-spec.yaml 寫狀態機、轉移條件與回退，並逐條對齊旗標 ID 與水位時段數字；層主已逐字審校（PR #692）"
 human_curator: "@olivervvvv"
 ---
 

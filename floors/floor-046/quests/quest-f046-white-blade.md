@@ -14,7 +14,7 @@ prerequisites:
 world_flags_set:
   - "flag_f046_builders_sketch_found"   # 取得手稿時由路線事件 route_f046_steel_pillar_channel_sketch_found 寫入；本任務亦宣告此旗標（見 world-flags.yaml set_by）
 ai_assisted: true
-ai_workflow: "AI 依 README（白家一脈、孤石鋼柱隱藏水道、第八觀景點）與 design-spec.yaml（水道每 40 m 爬梯、low 時段限制）草擬小篇幅支線；獎勵對齊 Act V 經濟帶、不發裝備；待層主審校"
+ai_workflow: "AI 依 README（白家一脈、孤石鋼柱隱藏水道、第八觀景點）與 design-spec.yaml（水道每 40 m 爬梯、low 時段限制）草擬小篇幅支線；獎勵對齊 Act V 經濟帶、不發裝備；層主已逐字審校（PR #692）"
 human_curator: "@olivervvvv"
 ---
 

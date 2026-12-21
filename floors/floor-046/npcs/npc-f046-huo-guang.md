@@ -7,7 +7,7 @@ home_floor: 46
 faction_or_guild: "無所屬（藏春城工匠行會掛名，不出席會館議事）"
 is_ai_npc: true
 ai_assisted: true
-ai_role: "AI 依層主既有設定（README、boss.md 第 0 節、world-flags.yaml、design-spec.yaml）擴寫人格卡、作息與對話邊界，待層主逐字審校"
+ai_role: "AI 依層主既有設定（README、boss.md 第 0 節、world-flags.yaml、design-spec.yaml）擴寫人格卡、作息與對話邊界，層主已逐字審校（PR #692）"
 human_curator: "@olivervvvv"
 ---
 

@@ -7,7 +7,7 @@ home_floor: 46
 faction_or_guild: "無所屬（藏春城花街商家）"
 is_ai_npc: true
 ai_assisted: true
-ai_role: "AI 依層主既有設定（README 破關彩蛋段落、design-spec.yaml 作息規則）擴寫人格卡、情報機制與身分保密邊界，待層主逐字審校"
+ai_role: "AI 依層主既有設定（README 破關彩蛋段落、design-spec.yaml 作息規則）擴寫人格卡、情報機制與身分保密邊界，層主已逐字審校（PR #692）"
 human_curator: "@olivervvvv"
 ---
 
