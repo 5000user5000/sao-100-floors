@@ -6,6 +6,15 @@ import { minigames as gamesOn } from './minigame-flag.js';
 import { inHours, zoneNames } from './life.js';
 import { items } from './drops-data.js';
 import { consumables } from './shop-data.js';
+import { defineQuests, createQuestLog } from '../../shared/quest-log/quest-log.js';
+
+// Every template is one hand-written quest of the shared quest log (#414): accept, done, hand in. The log keeps only
+// "accepted" and "reward claimed once"; the day's draw and its progress stay in floor-024:board.
+export const questId = template => 'board-'+template;
+const steps = ['accept','complete','deliver'];
+export const boardQuests = defineQuests(Object.entries(templates).map(([id,t]) => ({floor:24,id:questId(id),title:t.title,steps:steps.map(id => ({id})),reward:{id}})));
+// Kept inside this floor's save (which takes only floor-024 keys) until the shared save of #386 holds the log's own key.
+export const createBoardLog = store => createQuestLog({quests:boardQuests,storage:store ?? null,memoryOnly:!store,key:keys.questLog});
 
 const itemName = id => items[id]?.[0] ?? consumables[id]?.name ?? id;
 
@@ -66,7 +75,16 @@ const kindOf = card => { const t = templates[card.template]; return t.options ? 
 // `ctx`: store, bag, grant({exp,item,col}) -> true, ends(routeId) -> [[x,y],[x,y]] in map metres, sfx.play(id), now() -> Date.
 export function createBoard(ctx) {
   const {store,bag,grant,sfx} = ctx, now = ctx.now ?? (() => new Date());
-  let day = '', cards = [], claimed = [], locked = false, warning = '', screen = null, shown = null, clock = 0;
+  let day = '', cards = [], legacy = [], locked = false, warning = '', screen = null, shown = null, clock = 0, settled = Promise.resolve(), pending = false;
+  const log = ctx.log ?? createBoardLog(store);
+  // Rewards claimed in the log; until the one-time migration below has run, the old save's list counts too.
+  const isClaimed = id => legacy.includes(id) || log.state(24,questId(id)) === 'done';
+  // Walks a quest up to (but not past) `upto` steps; the log only moves forward, so a repeat is harmless.
+  async function reach(id, upto) {
+    const q = questId(id);
+    await log.accept(24,q);
+    for (const step of steps.slice(0,upto)) if (log.next(24,q)?.id === step) await log.advance(24,q,step);
+  }
   // `ctx.games()`: the shared minigames have loaded (main.js passes life.on). Until then, and for good when the import fails, the day is
   // drawn as with the flag off; once they load, an untouched draw of today is drawn again with the new kinds (rearm).
   const games = () => (typeof ctx.games === 'function' ? Boolean(ctx.games()) : ctx.games ?? gamesOn);
@@ -77,16 +95,16 @@ export function createBoard(ctx) {
     const raw = store?.getItem(keys.board) ?? null;
     if (raw !== null) {
       const data = JSON.parse(raw);
-      if (data?.version !== 1 || typeof data.day !== 'string' || !Array.isArray(data.cards) || !Array.isArray(data.claimed)) throw Error();
+      if (data?.version !== 1 || typeof data.day !== 'string' || !Array.isArray(data.cards) || (data.claimed !== undefined && !Array.isArray(data.claimed))) throw Error();
       ({day} = data);
       cards = data.cards.filter(valid);
-      claimed = data.claimed.filter(id => templates[id]);
+      legacy = (data.claimed ?? []).filter(id => templates[id]);
       if (cards.length !== data.cards.length) { cards = []; day = ''; }
     }
   } catch { locked = true; warning = '任務板紀錄無法讀取，已保留原資料'; }
   function save() {
     if (locked) return;
-    try { store?.setItem(keys.board,JSON.stringify({version:1,day,cards,claimed})); } catch { warning = '本次任務板進度未保存'; }
+    try { store?.setItem(keys.board,JSON.stringify({version:1,day,cards,...(legacy.length ? {claimed:legacy} : {})})); } catch { warning = '本次任務板進度未保存'; }
   }
   // A new day replaces the cards. A clock set back keeps the last draw.
   function sync() {
@@ -101,11 +119,20 @@ export function createBoard(ctx) {
   // The starter card leads the list until it has been claimed; once handed in it leaves at the next look at the board.
   function welcome() {
     const at = cards.findIndex(c => c.template === starter);
-    if (claimed.includes(starter)) { if (at >= 0 && cards[at].state === 'done') { cards.splice(at,1); save(); } return; }
+    if (isClaimed(starter)) { if (at >= 0 && cards[at].state === 'done') { cards.splice(at,1); save(); } return; }
     if (at < 0) { cards.unshift({template:starter,params:{who:['board'],count:1},state:'open',progress:{}}); save(); }
   }
   sync();
   welcome();
+  // One-time migration of a save from before the quest log: its claimed rewards are marked claimed in the log (the reward
+  // itself is thrown away, it was paid back then) and its taken cards are marked accepted. The old list is dropped only
+  // once every claim is in the log; if the log cannot be written it stays and keeps counting.
+  if (!locked) settled = (async () => {
+    for (const card of cards) if (card.state !== 'open') await reach(card.template,1);
+    for (const id of legacy) { await reach(id,steps.length); if (log.state(24,questId(id)) !== 'done') await log.claim(24,questId(id)); }
+    const left = legacy.filter(id => log.state(24,questId(id)) !== 'done');
+    if (left.length !== legacy.length) { legacy = left; save(); }
+  })();
   // Called once the import has settled (main.js): an untouched draw of today follows whether the minigames are there. A failed import
   // takes the fishing and brewing cards off again; a loaded one adds them. Taken or handed-in cards are never redrawn.
   function rearm() {
@@ -148,7 +175,7 @@ export function createBoard(ctx) {
   const text = reward => reward.col+' Col、經驗值 '+exp+'、'+[[reward.item,reward.n ?? 1],...Object.entries(reward.more ?? {})].map(([id,n]) => itemName(id)+' ×'+n).join('、');
   const rewardText = card => {
     const {reward} = spec(card);
-    return claimed.includes(card.template) ? '此委託已領過獎勵，仍可交件' : text(reward);
+    return isClaimed(card.template) ? '此委託已領過獎勵，仍可交件' : text(reward);
   };
   const mark = card => card.state === 'done' ? '已交件' : card.state === 'taken' ? (ready(card) ? '可交件' : '進行中') : '未接';
   function progress(type, change) {
@@ -156,28 +183,39 @@ export function createBoard(ctx) {
     for (const card of taken(type)) if (!ready(card) && change(card)) any = true;
     if (any) save();
   }
+  // Handing in: the card is done at once; the reward waits for the log's claim(), which pays a template once across
+  // reloads and tabs. A null claim (already paid, or the log cannot be saved) gives the items back and says why.
   function finish(card) {
-    const {reward} = spec(card), first = !claimed.includes(card.template);
-    if (first) {
-      const all = [[reward.item,reward.n ?? 1],...Object.entries(reward.more ?? {})], put = [];
-      for (const [id,n] of all) {
-        if (!bag.add(id,n)) { for (const [b,m] of put) bag.remove(b,m); shown = '背包已滿，騰出位置再來交件。'; return; }
-        put.push([id,n]);
-      }
+    const {reward} = spec(card), first = !isClaimed(card.template), all = [[reward.item,reward.n ?? 1],...Object.entries(reward.more ?? {})], put = [];
+    if (first) for (const [id,n] of all) {
+      if (!bag.add(id,n)) { for (const [b,m] of put) bag.remove(b,m); shown = '背包已滿，騰出位置再來交件。'; return; }
+      put.push([id,n]);
     }
     if (['collect','gather','fish','alchemy'].includes(kindOf(card))) bag.remove(card.params.item,need(card));
-    if (first) { grant({exp,item:reward.item,col:reward.col}); claimed.push(card.template); }
     card.state = 'done';
     save();
     sfx?.play('quest-complete');
-    shown = givers[spec(card).giver].name+'：「'+spec(card).done+'」'+(first ? '\n獲得 '+text(reward) : '\n（已領過獎勵）');
+    const said = givers[spec(card).giver].name+'：「'+spec(card).done+'」';
+    if (!first) { shown = said+'\n（已領過獎勵）'; return; }
+    shown = said+'\n報酬確認中…'; pending = true;
+    settled = settled.then(async () => {
+      await reach(card.template,steps.length);
+      const got = await log.claim(24,questId(card.template));
+      if (got) { grant({exp,item:reward.item,col:reward.col}); shown = said+'\n獲得 '+text(reward); return; }
+      for (const [b,m] of put) bag.remove(b,m);
+      shown = said+'\n'+(log.state(24,questId(card.template)) === 'done' ? '這份委託的報酬已經領過了，不會重複發放。' : '委託紀錄暫時無法保存，這次先不發報酬，稍後再試。');
+      if (log.state(24,questId(card.template)) !== 'done') card.state = 'taken', save();
+    }).finally(() => { pending = false; });
   }
   function setScreen(next) { screen = next; sfx?.play('quest-page'); }
   return {
     get day() { return day; },
     get warning() { return warning; },
     get cards() { return cards; },
-    get claimed() { return claimed; },
+    get claimed() { return Object.keys(templates).filter(isClaimed); },
+    // Resolves once the reward of the last hand-in (and the save migration) has been settled with the quest log.
+    get settled() { return settled; },
+    log,
     get opened() { return screen !== null; },
     rearm,
     describe:card => ({title:spec(card).title,type:spec(card).type,state:card.state,goal:goal(card),ready:ready(card),reward:rewardText(card)}),
@@ -240,6 +278,7 @@ export function createBoard(ctx) {
     },
     advance() {
       if (!shown) return false;
+      if (pending) return true;
       shown = null; screen = screen.remote ? null : 'list';
       return true;
     },
@@ -262,6 +301,7 @@ export function createBoard(ctx) {
         card.state = 'taken';
         card.progress = {};
         save();
+        settled = settled.then(() => reach(card.template,1));
         sfx?.play('quest-accept');
         return true;
       }

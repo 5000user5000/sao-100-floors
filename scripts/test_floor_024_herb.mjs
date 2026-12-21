@@ -256,7 +256,7 @@ test('drinking: a cure needs the ailment, a buff does not stack and its draught 
   for (const id of Object.keys(buffs)) assert.ok(buffs[id].name && buffs[id].glyph);
 });
 
-test('a herb commission counts only plants picked after it was taken, at the hour it asks, and the bought ones do not', () => {
+test('a herb commission counts only plants picked after it was taken, at the hour it asks, and the bought ones do not', async () => {
   const store = memory(), bag = createLocalBag({store}), got = [];
   let date = at(12);
   const board = createBoard({store,bag,grant:r => got.push(r),now:() => date,sfx:{play() {}}});
@@ -280,6 +280,7 @@ test('a herb commission counts only plants picked after it was taken, at the hou
   assert.equal(board.describe(night).ready,true);
   assert.equal(board.deliver('deliver:0'),false,'handed in at the board');
   board.open(); board.choose('card:'+board.cards.indexOf(night)); board.choose('deliver');
+  await board.settled;
   assert.equal(bag.count('herb-moon-eye'),0);
   assert.equal(got.at(-1).col,280);
 });
