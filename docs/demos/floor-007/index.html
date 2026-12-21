@@ -784,16 +784,16 @@ const terrainFx = buildTerrain(THREE, scene, {
   debugField: new URLSearchParams(location.search).get('terrain'),
 });
 bootMarks.mark('buildTerrain-end');
-window.__f007Terrain = terrainFx; // 驗收用：seed／heightAt／stats
+const cachedTerrainHeightAt = (() => { const cache = new Map(); const raw = terrainFx.heightAt; return (x, z) => { const k = x + ',' + z; let h = cache.get(k); if (h === undefined) { if (cache.size > 8192) cache.clear(); h = raw(x, z); cache.set(k, h); } return h; }; })(); window.__f007Terrain = terrainFx; // heightAt 快取包裝：每幀同座標多次呼叫只算一次（精確座標鍵、值不變、上限清空防無界成長）；驗收用：seed／heightAt／stats
 // Lectio 萊克西奧主城（維護者拍板擴可走世界）：海岸山城＋盤山路＋傳送門/渡船雙向；instanced 合批，calls 增量小。
-const secondCity = buildSecondCity(THREE, scene, { eco: ecoMode, mainHeightAt: terrainFx.heightAt,
+const secondCity = buildSecondCity(THREE, scene, { eco: ecoMode, mainHeightAt: cachedTerrainHeightAt,
   scheduler: (fn) => bootQueue.push(function* () { fn(); yield; }) }); // 分批建構：boot generator 佇列，runBoot 預算推進
 bootMarks.mark('secondCity-end');
 // Tribula 特里布拉（西北非安全區村落）：步行之字山路抵達、無傳送門；傳聞事件純敘事。
-const tribula = buildTribula(THREE, scene, { eco: ecoMode, mainHeightAt: terrainFx.heightAt });
+const tribula = buildTribula(THREE, scene, { eco: ecoMode, mainHeightAt: cachedTerrainHeightAt });
 bootMarks.mark('tribula-end');
 // 山路驛站：之字山路旁舊遠景藍白圓屋群轉生活功能區（主屋休息/水井/補給棚/路牌/探索）
-const waystation = buildWaystation(THREE, scene, { eco: ecoMode, mainHeightAt: terrainFx.heightAt });
+const waystation = buildWaystation(THREE, scene, { eco: ecoMode, mainHeightAt: cachedTerrainHeightAt });
 bootMarks.mark('waystation-end');
 const discovery = createDiscoveryRecord((() => { try { return localStorage; } catch { return null; } })());
 const mainPortal = buildPortal(THREE, MAIN_PORTAL.x, 0.4, MAIN_PORTAL.z, Math.PI / 2); // 出生點東側，不擋出生朝向/移動
@@ -811,14 +811,14 @@ function teleportTo(x, z, yaw, msg) {
 }
 const grounding = buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBaker,
   terrainFx.densityPlacements.map((b) => [b.x, b.z, b.w * .62, b.d * .62])); // 貼花跟外圈房屋搬（舊版房屋無貼花）
-const backdrop = buildAegeanBackdrop(THREE, scene, { eco: ecoMode, heightAt: terrainFx.heightAt }); // world-map 遠景：迷宮塔／樹宮／特里布拉／萊克西奧／草原丘陵（可玩區外、零碰撞；道路分段貼地）
+const backdrop = buildAegeanBackdrop(THREE, scene, { eco: ecoMode, heightAt: cachedTerrainHeightAt }); // world-map 遠景：迷宮塔／樹宮／特里布拉／萊克西奧／草原丘陵（可玩區外、零碰撞；道路分段貼地）
 backdrop.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); // 遠景 LOD：靜態矩陣不逐幀更新
 let distant = { setHaze() {}, stats: { calls: 0, tris: 0 } };
 fetch('./blockout.json').then((r) => r.json()).catch(() => null).then((blockout) => {
   distant = buildDistant(THREE, scene, { eco: ecoMode, blockout });
   distant.setHaze(scene.fog.color);
 });
-const budHares = buildBudHares(scene, { eco: ecoMode, heightAt: terrainFx.heightAt }); // 芽角兔 2 隻懶載入，eco 不載
+const budHares = buildBudHares(scene, { eco: ecoMode, heightAt: cachedTerrainHeightAt }); // 芽角兔 2 隻懶載入，eco 不載
 const MAP_R = 113; // 地圖加大：可玩半徑 84->113（面積約 +81%），核心賭場/鬥技場座標不動，周邊拉開
 const ground = mesh(new THREE.CircleGeometry(99, 96), mat.beach, 0, -0.08, 0); // 沙面擴至新外圈
 ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
@@ -1382,10 +1382,10 @@ function updateExplore(dt) {
   const platformTop = Math.abs(explore.pos.x) < FRONT_STAIR.halfW && explore.pos.z <= -64 && explore.pos.z > -66.15 ? 4 : 0; // 高台頂全寬地面，唔跌入台體
   const stair = Math.max(stairY ?? 0, threshold, platformTop);
   // 落地貼地：核心台地 heightAt=-0.18 為基準，地形起伏以 +0.18 歸零後與大道/棧道/石階取高。
-  const terrainLift = chamberOpen ? 0 : Math.max(0, (terrainFx?.heightAt?.(explore.pos.x, explore.pos.z) ?? -0.18) + 0.18,
+  const terrainLift = chamberOpen ? 0 : Math.max(0, (cachedTerrainHeightAt(explore.pos.x, explore.pos.z) ?? -0.18) + 0.18,
     inSecondCityWalkable(explore.pos.x, explore.pos.z) ? secondCityHeightAt(explore.pos.x, explore.pos.z) : 0,
-    inTribulaWalkable(explore.pos.x, explore.pos.z) ? tribulaHeightAt(explore.pos.x, explore.pos.z, terrainFx?.heightAt?.(explore.pos.x, explore.pos.z) ?? null) : 0,
-    inWaystationWalkable(explore.pos.x, explore.pos.z) ? waystationHeightAt(explore.pos.x, explore.pos.z, terrainFx?.heightAt?.(explore.pos.x, explore.pos.z) ?? null) : 0);
+    inTribulaWalkable(explore.pos.x, explore.pos.z) ? tribulaHeightAt(explore.pos.x, explore.pos.z, cachedTerrainHeightAt(explore.pos.x, explore.pos.z) ?? null) : 0,
+    inWaystationWalkable(explore.pos.x, explore.pos.z) ? waystationHeightAt(explore.pos.x, explore.pos.z, cachedTerrainHeightAt(explore.pos.x, explore.pos.z) ?? null) : 0);
   const inCasinoHall = hallInside; const groundEyeY = inTower ? TOWER_TOP.floorY + 1.7 : inCasinoHall ? HALL.cy + 1.7 : chamberOpen ? -16.8 : 1.7 + Math.max(onAvenue ? .55 : 0, onBoardwalk ? .4 : 0, stair, terrainLift);
   if (!explore.grounded) {
     explore.vy -= JUMP.gravity * dt;
