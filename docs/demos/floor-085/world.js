@@ -406,7 +406,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') hud.toggleMap();
   if (e.code === 'KeyN') setNight(!state.night);
   if (e.code === 'Escape') { hud.toggleMap(false); if (journal.open) journal.toggle(false); if (shopUI.open) shopUI.toggle(false); if (life.open) life.close(); }
-  if (e.code === 'KeyH') {
+  if (params.has('debug') && e.code === 'KeyH') {
     // 除錯：交戰中直接破壞右頭；未交戰時只切換顯示
     if (fight.tri.engaged && !fight.tri.dead && !fight.tri.heads.R.broken) fight.bossResult(fight.tri.damage(fight.tri.heads.R.hp / 1.2 + 1, 'R'));
     else hud.flash(boss.toggleRightHead() ? '右頭重生（RegrowRight）' : '右頭已斷（除錯：H）');

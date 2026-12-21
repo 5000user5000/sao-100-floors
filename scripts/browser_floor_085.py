@@ -59,7 +59,7 @@ def phase3(page, out):
     """第三階段：對話與跳過、擊倒魔物、破壞右頭封印捲浪、Boss 擊破結算、石脊阻擋。"""
     ev = page.evaluate
     ev("localStorage.removeItem('f085.quest')")
-    page.goto(page.url.split("?")[0] + "?nologin&all=1" + ("&minigames=1" if MG_DIR else ""))
+    page.goto(page.url.split("?")[0] + "?nologin&all=1&debug" + ("&minigames=1" if MG_DIR else ""))
     page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
     # 對話：禾青 → 下一句 → 跳過；木桶取圖寫旗標
     ev("__f085.place(5, 16.5, 0)")
@@ -159,7 +159,7 @@ def main():
         page.keyboard.down("KeyW"); page.wait_for_timeout(800); page.keyboard.up("KeyW")
         moved = page.evaluate("Math.hypot(__f085.state.x, __f085.state.y - 14)")
         assert moved > 2, f"W did not move player ({moved})"
-        page.goto(base + "?nologin&all=1" + ("&minigames=1" if MG_DIR else ""))
+        page.goto(base + "?nologin&all=1&debug" + ("&minigames=1" if MG_DIR else ""))
         page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
         for name, node, yaw, pitch, dist, night in SHOTS:
             page.evaluate(f"""(() => {{ const f = __f085; {node}; f.setNight({str(night).lower()});

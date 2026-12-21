@@ -677,4 +677,11 @@ await test("鮮蟹漁獲：湖畔傍晚到清晨可釣、有價、有圖示與�
   assert.equal(SHOP_DATA.buy.find((e) => e.id === "f085_fish_09").price, 180); assert.ok(CODEX_LIFE.fish.some((f) => f.id === "f085_fish_09"));
   assert.ok(statSync(join(DIR, "icons", "f085_fish_09.webp")).size > 1000);
 });
+await test("審查修正：H 熱鍵限 ?debug、希爾文卸載釋放、播放重試節流、Bloom 尺寸夾限", async () => {
+  const rd = (f) => readFileSync(join(DIR, f), "utf8");
+  assert.match(rd("world.js"), /params\.has\('debug'\) && e\.code === 'KeyH'/);
+  const sy = rd("sylvern.js"); assert.match(sy, /this\.shadow\.material\.dispose\(\)/); assert.match(sy, /uncacheRoot\(this\.g\)/); assert.match(sy, /clearTimeout\(this\.perchT\)/); assert.match(sy, /catch \(err\) \{ this\.loading = false/);
+  const au = rd("audio.js"); assert.match(au, /if \(this\.blocked\) return/); assert.doesNotMatch(au, /a\.paused\) a\.play\(\)/);
+  assert.match(rd("post.js"), /qW = Math\.max\(1, W >> 2\)/);
+});
 console.log(`# ${n} tests passed`);

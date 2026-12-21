@@ -49,9 +49,9 @@ export class Post {
     this.px = px;
   }
   setSize(w, h) {
-    const pr = this.r.getPixelRatio(), W = Math.floor(w * pr), H = Math.floor(h * pr);
+    const pr = this.r.getPixelRatio(), W = Math.max(1, Math.floor(w * pr)), H = Math.max(1, Math.floor(h * pr)), qW = Math.max(1, W >> 2), qH = Math.max(1, H >> 2);
     this.scene.setSize(W, H);
-    this.a.setSize(W >> 2, H >> 2); this.b.setSize(W >> 2, H >> 2);
+    this.a.setSize(qW, qH); this.b.setSize(qW, qH);
     this.px.value.set(1 / W, 1 / H);
   }
   pass(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.qs, this.cam); }

@@ -23,7 +23,8 @@ export class Sylvern {
   get met() { return this.quest.flag('flag_f085_sylvern_met'); }
   async load() {
     if (this.loading) return; this.loading = true;
-    const gl = await new GLTFLoader().loadAsync(`./models/sylvern${this.lowSpec ? '_low' : ''}.glb`);
+    let gl;
+    try { gl = await new GLTFLoader().loadAsync(`./models/sylvern${this.lowSpec ? '_low' : ''}.glb`); } catch (err) { this.loading = false; console.warn('sylvern load failed', err); return; }
     const g = gl.scene; g.name = 'sylvern';
     g.traverse((o) => { if (o.isMesh) { o.castShadow = !this.lowSpec; o.frustumCulled = false; } });
     this.g = g; this.scene.add(g);
@@ -41,7 +42,9 @@ export class Sylvern {
   unload() {
     if (!this.g) return;
     this.scene.remove(this.g, this.shadow); this.g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); [].concat(o.material).forEach((m) => { m.map?.dispose(); m.dispose(); }); } });
-    this.shadow.geometry.dispose(); this.g = null; this.loading = false; this.mode = 'off';
+    clearTimeout(this.callT); clearTimeout(this.perchT); this.callT = this.perchT = 0;
+    this.mixer?.stopAllAction(); this.mixer?.uncacheRoot(this.g); this.mixer = null;
+    this.shadow.geometry.dispose(); this.shadow.material.dispose(); this.g = null; this.loading = false; this.mode = 'off';
   }
   play(name, fade = 0.3) {
     const a = this.clips?.[name]; if (!a || this.cur === a) return;
@@ -59,7 +62,7 @@ export class Sylvern {
       this.land(); this.hud.flash(SYLVERN_LINES.perch);
     }); };
   }
-  land() { this.mode = 'perch'; this.quest.sylvernAway = false; this.play('Land', 0.2); setTimeout(() => this.sfx?.play('syl-call'), 700); setTimeout(() => { if (this.mode === 'perch') this.play('Perch', 0.4); }, 900); }
+  land() { this.mode = 'perch'; this.quest.sylvernAway = false; this.play('Land', 0.2); clearTimeout(this.callT); clearTimeout(this.perchT); this.callT = setTimeout(() => this.sfx?.play('syl-call'), 700); this.perchT = setTimeout(() => { if (this.mode === 'perch') this.play('Perch', 0.4); }, 900); }
   leave() {
     if (!this.g) return;
     const { perch, mouth, c } = this.P; this.quest.sylvernAway = true;
