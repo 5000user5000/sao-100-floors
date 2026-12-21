@@ -92,12 +92,13 @@ export function createApp3D(G, THREE, deps = {}){
     if (next.enter) next.enter(next.ctx, params);
     shadowDirty = true;
   }
-  // The arm's wall test for the valley and the Hollow: stepped along the ray, it meets the ground or anything the walker cannot enter (terrain.blocked).
+  // The arm's wall test for the valley and the Hollow: stepped along the ray, it meets the ground or anything the walker cannot enter (terrain.walkBlocked, so the
+  // arm stops at the pillars' foot plates and the tower's body exactly where the player does; with plain blocked() the camera sat inside the steel and the frame went black).
   const terrainCast = (o, d, far) => {
     const T = deps.terrain;
     for (let t = 0.3; t <= far; t += 0.3){
       const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
-      if (y < T.surfaceY(x, z, G.spec) + 0.15 || T.blocked(x, z, G.spec) && !T.blocked(o.x, o.z, G.spec)) return t;
+      if (y < T.surfaceY(x, z, G.spec) + 0.15 || T.walkBlocked(x, z, G.spec) && !T.walkBlocked(o.x, o.z, G.spec)) return t;
     }
     return Infinity;
   };

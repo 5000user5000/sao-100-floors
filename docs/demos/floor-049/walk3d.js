@@ -12,8 +12,8 @@ export function moveBy(T, spec, p, dx, dz, xMax){
   for (let i = 0; i < steps; i++){
     const nx = Math.min(p.x + vx, xMax), nz = p.z + vz;   // the last sub-step lands on xMax itself, so a walk to the end really reaches it
     const x0 = p.x, z0 = p.z;   // "moved" means a coordinate really changed: a zero component must not count as a move
-    if (nx >= 0 && nx <= xMax && !T.blocked(nx, p.z, spec)) p.x = nx;
-    if (!T.blocked(p.x, nz, spec)) p.z = nz;
+    if (nx >= 0 && nx <= xMax && !T.walkBlocked(nx, p.z, spec)) p.x = nx;
+    if (!T.walkBlocked(p.x, nz, spec)) p.z = nz;
     if (p.x === x0 && p.z === z0) slide(T, spec, p, vx, vz, xMax);
   }
 }
@@ -25,7 +25,7 @@ const TURNS = [15, 30, 45, 60, 75, 90].flatMap(d => [d, -d]).map(d => d * Math.P
 function slide(T, spec, p, vx, vz, xMax){
   for (const a of TURNS){
     const c = Math.cos(a), s = Math.sin(a), tx = p.x + (vx * c - vz * s) * c, tz = p.z + (vx * s + vz * c) * c;
-    if (tx >= 0 && tx <= xMax && !T.blocked(tx, tz, spec)){ p.x = tx; p.z = tz; return; }
+    if (tx >= 0 && tx <= xMax && !T.walkBlocked(tx, tz, spec)){ p.x = tx; p.z = tz; return; }
   }
 }
 
@@ -34,7 +34,7 @@ export const rigSpeed = v => v < 0.1 ? 0 : v < 3 ? 0.3 : v < 7 ? 0.6 : 1;
 
 /** Pure. The nearest unblocked z at this x (a save from before a collision box grew, a wall nudged): stay in the same place, not on the valley road. */
 export function freeNear(T, spec, x, z){
-  for (let d = 0.25; d <= 8; d += 0.25) for (const q of [z + d, z - d]) if (!T.blocked(x, q, spec)) return q;
+  for (let d = 0.25; d <= 8; d += 0.25) for (const q of [z + d, z - d]) if (!T.walkBlocked(x, q, spec)) return q;
   return T.roadZ(x);   // shortcut: only looks 8 m either side; a bigger blocker falls back to the valley road
 }
 
@@ -72,7 +72,7 @@ export function createWalker(G, cam, T){
     const onPurpose = placed && placed.x === pl.metres && placed.z === pl.z;
     if (!onPurpose){
       if (pl.z == null || (lastX !== null && pl.metres !== lastX)) pl.z = T.roadZ(pl.metres);
-      else if (T.blocked(pl.metres, pl.z, spec)) pl.z = freeNear(T, spec, pl.metres, pl.z);
+      else if (T.walkBlocked(pl.metres, pl.z, spec)) pl.z = freeNear(T, spec, pl.metres, pl.z);
     }
     const kf = (held.has('f') ? 1 : 0) - (held.has('b') ? 1 : 0), ks = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0);
     const f = kf + pad.f, s = ks + pad.s, len = Math.hypot(f, s), mag = Math.min(1, len);   // keys are full strength, the stick is analog

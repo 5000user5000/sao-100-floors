@@ -202,7 +202,8 @@ body[data-scene] #side{left:12px;top:60px}
 
 <script type="module">
 // ?selftest=1 runs the assertions on this very page; otherwise the game boots.
-import(new URLSearchParams(location.search).get("selftest") ? "./selftest.js" : "./game.js");
+const test = new URLSearchParams(location.search).get("selftest");
+import(test ? "./selftest.js" : "./game.js").then(m => { if (!test) import("./atlas.js").then(a => a.mountAtlas(m.G)); });   // the floor map mounts beside the minimap
 </script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body></html>

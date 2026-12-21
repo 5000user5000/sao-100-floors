@@ -6,6 +6,10 @@ import FEATURES from './features/manifest.js';
 import quest, {canVerify, verifyBlock, minsToNoon, FLAG_LOCKED} from './features/quest.js';
 import {NPC_IDS, view} from './features/dialogue.js';
 import {inHollow} from './features/hollow.js';
+import {selftestCanopy} from './selftest-canopy.js';
+import {selftestCamera} from './selftest-camera.js';
+import {solidTests} from "./selftest-solid.js";
+import atlasTests from './selftest-atlas.js';
 
 const out = [], ok = (n,c)=>out.push((c?"PASS":"FAIL") + "  " + n);
 const S = FALLBACK;
@@ -195,6 +199,7 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
 /* ---- 3D 階段新增的純函式：地形、碰撞、移動、光照、共用巨柱。每條 [fix] 都對應一個真的修過的 bug ---- */
 {
   const T = await import("./render/terrain.js"), W = await import("./walk3d.js"), D = await import("./daycycle.js"), P = await import("./scenes/pillars.js");
+  solidTests(ok, S);
   const ST = T.STRUCTURE, L = T.valleyLength(S), stones = T.stoneSites(S), pillars = T.pillarSites(S), total = totalMetres(S);
   // 數值先讀 spec；STRUCTURE 與 480 m、140 m 不在 spec 裡，只能對照 README / environment.yaml 原文核對
   ok("[地形] 谷長 = stoneGapM × (stones − 1) = 總長", L === S.stoneGapM * (S.stones - 1) && L === total);
@@ -443,6 +448,8 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
 /* ---- 谷底碎石（scenes/groundwork.js 的純函式） ---- */
 {
   const T = await import("./render/terrain.js"), GW = await import("./scenes/groundwork.js"), g = GW.groundSites(T, S), g2 = GW.groundSites(T, S);
+  selftestCanopy(ok, T, S);
+  selftestCamera(ok);
   ok("[谷底] 碎石確定性、碎石不壓路面（距路中線 > 6 m）", JSON.stringify(g) === JSON.stringify(g2) && g.rocks.length >= 300 && g.rocks.every(q => Math.abs(q.z - T.roadZ(q.x)) > 5.9));
 }
 
@@ -482,6 +489,8 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   const short = [...document.styleSheets].flatMap(sh => [...sh.cssRules]).find(r => r.media && r.media.mediaText.includes("max-height: 330px"));
   ok("[HUD] 短視窗（高 ≤ 330 px）提燈面板改成一排圓形數字鈕（不再往上長到小地圖）", !!short && [...short.cssRules].some(r => r.selectorText === "#lamppanel" && r.style.flexDirection === "row"));
 }
+
+atlasTests(ok);
 
 document.body.innerHTML = "<pre style='padding:20px;font-size:14px;line-height:1.7'>" +
   out.join("\n") + "\n\n" + out.filter(l=>l.startsWith("PASS")).length + " / " + out.length + " 通過</pre>";

@@ -235,6 +235,16 @@ export function blocked(x, z, spec) {
   return Math.hypot(gx, gz) > (spec.walkSlope ?? 1)
 }
 
+// The pillar's steel foot plate (scenes/pillars.js: a 3 m tall box ring out to apothem + 2.2, corners ~ +2.3) sticks out past the shaft radius; blocked() keeps the bare radius (the shaft, the minimap and the Hollow layout use it).
+export const PILLAR_FOOT = 2.6
+
+/** What the free walker must obey: blocked(), plus the pillars' foot plates and everything past walkEnd (the pass tower's body). The camera arm obeys this too (app3d.js terrainCast); the minimap, the Hollow layout and every other reader keep blocked(). */
+export function walkBlocked(x, z, spec) {
+  if (x > walkEnd(spec) + 1e-6 || blocked(x, z, spec)) return true
+  for (const p of pillarSites(spec)) if (Math.hypot(x - p.x, z - p.z) < p.radius + PILLAR_FOOT) return true
+  return false
+}
+
 // Grid lines along z: tight over the road, medium on the open floor, coarser up the walls.
 function zLines(z0, z1) {
   const out = [z0]
