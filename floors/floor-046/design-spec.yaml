@@ -13,9 +13,53 @@ differentiation:
   f045: "F045 以水位開路、浮標讀數為核心；F046 的水位只是主線決定的背景狀態，核心是視線"
   f048: "F048 Boss 以分組控水、低水位暴露弱點為核心；F046 Boss 以觀測組從高處讀倒影、喊位置為核心，不操作水位"
 
+# 0. 整層佈局（v0.5，層主定案：江南城居中，迷宮與 Boss 房在城外）
+floor_layout:
+  diameter_km: 5.5
+  central_city:
+    id: "hidden_spring_city"
+    name_zh: "藏春城"
+    position: "地圖正中央"
+    size_m: [1200, 1000]
+    safe_zone: true                 # 城牆內不生成任何怪物
+    gates: ["北陸門", "南陸門", "東水門", "西陸門"]
+    contains:
+      - { id: "transfer_gate", name_zh: "轉移門", location: "中央廣場" }
+      - { id: "stairs_from_f045", name_zh: "第 45 層上行樓梯出口", location: "中央廣場" }
+      - { id: "lord_manor", name_zh: "城主府", note: "攻略公告、懸賞、攻略會議；城主人選待層主定案" }
+      - { id: "flower_street", name_zh: "商店街（花街）", note: "湯屋、點茶茶寮（溫晴）、商行、藥鋪" }
+      - { id: "smithy", name_zh: "鐵匠鋪", note: "淬火溫泉水由湯淬谷水車渠引入" }
+      - { id: "mansion_quarter", name_zh: "名宅區", note: "陳府舊宅（陳韶華娘家）與富商、文人宅院" }
+  field:                            # 所有怪物只在城牆外
+    - { id: "north_bamboo_willow", name_zh: "竹林與柳岸", direction: "北", leads_to: "bai_ancestral_house" }
+    - { id: "east_water_villages", name_zh: "江南水鄉", direction: "東", note: "運河、拱橋、烏篷船、桑田、荷塘、零星村落" }
+    - { id: "west_osmanthus_slope", name_zh: "桂坡", direction: "西", note: "花海梯坡，採集" }
+    - { id: "south_quench_valley", name_zh: "湯淬谷", direction: "南", note: "溫泉溪谷與淬火工坊" }
+  labyrinth_entrance:
+    id: "bai_ancestral_house"
+    name_zh: "白家祖宅"
+    direction: "城北野外"
+    ownership: "白家祖產；白無衣終身未娶，由弟弟過繼來的嗣子承香火與園子，此後由這一脈維護"
+    entry: "祖宅後院月洞門 = vp1_north_gate"
+  labyrinth:
+    id: "celadon_water_garden"
+    name_zh: "天青水園"
+    solution_ref: "#labyrinth_solution"
+  boss_room:
+    id: "wordless_hall_court"
+    name_zh: "無字殿院"
+    location: "天青水園最北端"
+    size_m: [64, 56]
+    open_sky: true                  # 露天天井，淨高滿足 ART_DIRECTION_BIBLE 挑高 ≥ 18 m
+    door: { name_zh: "Boss 大門", wall: "南", height_m: 9, material: "素木雙扇，銅門釘，無匾無字" }
+    pond_diameter_m: 40             # 與 boss.md phase2_reflection.pond_diameter_m 一致
+    water_link: "南牆下鐵柵水門連通水園大池；院內水位隨 environment.yaml#gameplay_modifiers.water_state"
+    observation_pavilions: ["vp6_rock_pavilion", "vp7_rain_pavilion"]   # 倚院牆而建，內側俯瞰殿前池
+    exit_after_clear: "殿後樓梯通往第 47 層"
+
 # 1. 迷宮解法：框景尋路
 labyrinth_solution:
-  goal: "從北門入園，找到通往無字殿的路，並規劃回程"
+  goal: "從白家祖宅後院的北門月洞入園，找到通往無字殿院 Boss 大門的路，並規劃回程"
   rule: "真路只在觀景點的框內對齊成線；不在框內看，就分不出真路與死路"
   viewpoints:
     - id: "vp1_north_gate"
@@ -47,7 +91,7 @@ labyrinth_solution:
     - id: "vp7_rain_pavilion"
       name_zh: "聽雨亭"
       frame: "亭柱間"
-      reveals: "三條路線在無字殿前的匯合點"
+      reveals: "三條路線在無字殿院 Boss 大門前的匯合點"
   hidden_viewpoint:
     id: "vp8_builders_frame"
     name_zh: "第八觀景點（白無衣的位置）"
@@ -163,9 +207,9 @@ planting:
     - zone: "聽雨亭（vp7，4 m 土丘）"
       species: [{ id: "banana", name_zh: "芭蕉", count: 3, note: "亭畔一叢；「聽雨」即聽雨打芭蕉" }]
       gameplay: "light_rain 天候時，芭蕉葉讓雨聲在此處明顯放大，作為音訊地標"
-    - zone: "無字殿前（Boss 平台）"
+    - zone: "無字殿院（Boss 房）"
       species: []
-      note: "刻意不種任何植物，只留石燈籠與靜水；Boss 戰的視線不得被枝葉遮擋"
+      note: "院內刻意不種任何植物，只留石燈籠與靜水；Boss 戰的視線不得被枝葉遮擋"
     - zone: "第八觀景點（vp8）框景"
       species:
         - { id: "crabapple", name_zh: "西府海棠", count: 1, note: "位於淡影唇邊的位置；彩蛋中「顫了兩下」的就是這一枝" }
@@ -175,7 +219,7 @@ planting:
   town:
     - zone: "桂坡"
       species: [{ id: "osmanthus", name_zh: "桂花", note: "花海梯坡的主調，採集花材與香料" }]
-    - zone: "藏春鎮花街"
+    - zone: "藏春城花街"
       species: [{ id: "wisteria", name_zh: "紫藤", note: "茶寮與湯屋門前的藤架" }]
   forbidden: ["牡丹叢植（過於富麗）", "修剪成球形的灌木", "熱帶棕櫚", "任何現代園藝品種"]
 
