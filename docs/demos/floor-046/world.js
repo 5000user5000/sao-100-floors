@@ -334,7 +334,7 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
     line(-COURT.x, COURT.zN, COURT.x, COURT.zN);
     line(-COURT.x, COURT.zN, -COURT.x, COURT.zS, 66); line(COURT.x, COURT.zN, COURT.x, COURT.zS, 66);
     const walls = instanced(G.K09.scene, segs); walls.name = 'court-walls'; root.add(walls);
-    const caps = instanced(G.K10.scene, segs.map((M) => M.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.8, 0)).multiply(new THREE.Matrix4().makeScale(1, 1 / 1.45, 1)))); root.add(caps);
+    const caps = instanced(G.K10.scene, segs.map((M) => M.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.8, 0)).multiply(new THREE.Matrix4().makeScale(1, 1 / 1.45, 1)))); caps.name = 'court-caps'; root.add(caps);
     for (const gt of gates.slice(0, 2)) { const m = shadowed(G.wall_moongate.scene.clone(true)); m.position.set(gt.x, -0.02, gt.z); m.rotation.y = gt.ry; m.scale.set(1, 1.2, 1); root.add(m); }
   }
 
@@ -343,13 +343,14 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
     const r = rng(2424), lists = { K24: [], K24_b: [], K24_c: [] };
     const pick = () => { const v = r(); return v < 0.4 ? 'K24' : v < 0.72 ? 'K24_b' : 'K24_c'; };
     const plant = (x, z) => { lists[pick()].push(TRS(x, -0.3, z, r() * 6.28, 0.85 + r() * 0.35, 0.85 + r() * 0.45)); };
-    for (let x = -COURT.x - 14; x <= COURT.x + 14; x += 4.2) for (let row = 0; row < 3; row++) plant(x + (r() - 0.5) * 3.2, COURT.zN - 4 - row * 5.5 - r() * 3);
-    for (const sx of [-1, 1]) for (let z = COURT.zN; z <= -20; z += 5.5) plant(sx * (COURT.x + 4.5 + r() * 4), z + (r() - 0.5) * 3);
-    for (const k of Object.keys(lists)) { const g = instanced(G[k].scene, lists[k]); g.name = `bamboo-${k}`; root.add(g); }
+    for (let x = -COURT.x - 14; x <= COURT.x + 14; x += 5.2) for (let row = 0; row < 2; row++) plant(x + (row ? 2.6 : 0) + (r() - 0.5) * 3, COURT.zN - 4.5 - row * 6.5 - r() * 3);
+    for (const sx of [-1, 1]) for (let z = COURT.zN; z <= -24; z += 7) plant(sx * (COURT.x + 4.5 + r() * 4), z + (r() - 0.5) * 3);
+    // 牆外植物不投影（陽光在東南，影子落向園外；省下一整趟陰影繪製）
+    for (const k of Object.keys(lists)) { const g = instanced(G[k].scene, lists[k], { cast: false }); g.name = `bamboo-${k}`; root.add(g); }
     const willows = [];
-    for (const sx of [-1, 1]) for (let z = -8; z <= 40; z += 13) willows.push(TRS(sx * (COURT.x + 6 + r() * 3), -0.3, z + (r() - 0.5) * 4, r() * 6.28, 0.95 + r() * 0.3));
+    for (const sx of [-1, 1]) for (let z = -6; z <= 40; z += 16) willows.push(TRS(sx * (COURT.x + 6 + r() * 3), -0.3, z + (r() - 0.5) * 4, r() * 6.28, 0.95 + r() * 0.3));
     for (const x of [-38, -52, 44, 58]) willows.push(TRS(x + (r() - 0.5) * 4, -0.3, COURT.zS + 22 + r() * 10, r() * 6.28, 1 + r() * 0.25));
-    const wg = instanced(G.K25.scene, willows); wg.name = 'willows'; root.add(wg);
+    const wg = instanced(G.K25.scene, willows, { cast: false }); wg.name = 'willows'; root.add(wg);
   }
 
   // ---------- 遠景：霧中層疊遠山（多層半透明山形剪影，越遠越淡） ----------
@@ -432,7 +433,7 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
         }
         const core = new THREE.Mesh(new THREE.CylinderGeometry(R - 1.4, R - 1.2, lh, 9), rockMat); core.position.set(c.x, L * lh + lh / 2, c.z); peak.add(core);
       }
-      const top = new THREE.Mesh(slabGeometry(8.4, 0.5, 8.0, 699), rockMat); top.position.set(c.x, c.h - 0.25, c.z); peak.add(top);
+      const top = new THREE.Mesh(slabGeometry(7.0, 0.5, 6.8, 699), rockMat); top.position.set(c.x, c.h - 0.25, c.z); peak.add(top);
       root.add(shadowed(peak));
       stairs(c.x, c.z + 4.0, c.h, 1, 1.5, false);
       // 黑松 K30：孤峰北側兩株、南側一株小的
@@ -456,6 +457,10 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
     const eye = new THREE.Vector3(0, 0.4 + 1.62, 1.7).applyAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw).add(new THREE.Vector3(c.x, c.h, c.z));
     pavilions[id] = { ...c, eye, yawLook: Math.atan2(-eye.x + POND.x, -eye.z + POND.z), blind: 0 };
   }
+
+  // 只在水面以上的遠景（圍牆、牆外竹柳、遠山）放到圖層 1：主相機與倒影相機看得到，折射（水下）那一趟跳過
+  camera.layers.enable(1);
+  for (const n of ['court-walls', 'court-caps', 'bamboo-K24', 'bamboo-K24_b', 'bamboo-K24_c', 'willows', 'far-ridge-0', 'far-ridge-1', 'far-ridge-2', 'far-ridge-3']) root.getObjectByName(n).traverse((o) => o.layers.set(1));
 
   // 葉片卡片：雙面打光、前向散射（逆光不發黑）
   root.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.name && m.name.startsWith('F_')) foliage(m, SUN_DIR); });
