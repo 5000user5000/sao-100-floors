@@ -1660,7 +1660,7 @@
           return 'accepted';
         }
         if (e.id === 'move.sprint') {
-          if (e.phase === 'tap') { game.triggerJumpOrDodge(); return 'accepted'; }
+          if (e.phase === 'tap') return 'accepted';
           if (e.phase === 'hold') { game.bridgeSprint = true; return 'accepted'; }
           if (e.phase === 'stop') { game.bridgeSprint = false; return 'accepted'; }
           return 'rejected';
@@ -1676,7 +1676,7 @@
         return 'unsupported';
       },
       reset() { game.resetInput(); }
-    }, { scheme: 'b', holdMs: 180, deadzone: 0.18 });
+    }, { scheme: 'a', holdMs: 0, deadzone: 0.18 });
 
     const touchHud = createTouchHud({
       bridge,

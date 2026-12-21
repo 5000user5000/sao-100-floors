@@ -221,6 +221,159 @@ export async function extractFloor15InstancedModel(filename, {
   return promise;
 }
 
+const _extInstancedCache = new Map();
+const _extModelCache = new Map();
+
+/**
+ * Unified cached GLB InstancedMesh extractor for ANY relative path:
+ * supports ../../shared/models/*, ../floor-001/models/env/*, ../../shared/winter-christmas-pack/props/*, ./models/*
+ */
+export function extractExternalInstancedModel(url, {
+  targetHeight = null,
+  targetMaxHoriz = null,
+  sinkY = 0.04,
+  envMapIntensity = 0.96,
+  roughnessScale = 1.05,
+  decorateMaterial = null
+} = {}) {
+  const key = `${url}::${targetHeight ?? 'raw'}::${targetMaxHoriz ?? 'raw'}::${sinkY}`;
+  if (_extInstancedCache.has(key)) return _extInstancedCache.get(key);
+
+  const promise = (async () => {
+    const loader = getFloor15ModelLoader();
+    const gltf = await new Promise((resolve) => {
+      loader.load(url, resolve, undefined, (err) => {
+        console.warn(`[Floor015] External instanced load skipped for ${url}:`, err?.message || err);
+        resolve(null);
+      });
+    });
+    if (!gltf?.scene) return null;
+
+    const root = gltf.scene;
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+
+    let s = 1.0;
+    if (targetHeight && size.y > 0.001) s = targetHeight / size.y;
+    else if (targetMaxHoriz) s = targetMaxHoriz / Math.max(size.x, size.z, 0.001);
+
+    const normMat = new THREE.Matrix4().compose(
+      new THREE.Vector3(-center.x * s, -box.min.y * s - sinkY, -center.z * s),
+      new THREE.Quaternion(),
+      new THREE.Vector3(s, s, s)
+    );
+
+    const toFloat32 = (attr, itemSize) => {
+      const out = new Float32Array(attr.count * itemSize);
+      for (let i = 0; i < attr.count; i++) {
+        out[i * itemSize] = attr.getX(i);
+        if (itemSize >= 2) out[i * itemSize + 1] = attr.getY(i);
+        if (itemSize >= 3) out[i * itemSize + 2] = attr.getZ(i);
+      }
+      return new THREE.BufferAttribute(out, itemSize);
+    };
+
+    const geos = [];
+    let sharedMat = null;
+    root.traverse((n) => {
+      if (!n.isMesh || !n.geometry) return;
+      if (!sharedMat) {
+        const m = Array.isArray(n.material) ? n.material[0] : n.material;
+        if (m) {
+          sharedMat = m.clone();
+          _calibrateLocalPbrMaterial(sharedMat, { envMapIntensity, roughnessScale });
+        }
+      }
+      const g = n.geometry.index ? n.geometry.toNonIndexed() : n.geometry.clone();
+      if (g.attributes.position) g.setAttribute('position', toFloat32(g.attributes.position, 3));
+      if (g.attributes.normal) g.setAttribute('normal', toFloat32(g.attributes.normal, 3));
+      if (g.attributes.uv) g.setAttribute('uv', toFloat32(g.attributes.uv, 2));
+      const mWorld = new THREE.Matrix4().multiplyMatrices(normMat, n.matrixWorld);
+      g.applyMatrix4(mWorld);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      if (!g.attributes.uv) {
+        g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      }
+      for (const attr of Object.keys(g.attributes)) {
+        if (attr !== 'position' && attr !== 'normal' && attr !== 'uv') {
+          g.deleteAttribute(attr);
+        }
+      }
+      geos.push(g);
+    });
+
+    if (!geos.length || !sharedMat) return null;
+    const geometry = geos.length === 1 ? geos[0] : BufferGeometryUtils.mergeGeometries(geos, false);
+    if (geos.length > 1) {
+      for (let i = 0; i < geos.length; i++) geos[i].dispose();
+    }
+    geometry.computeBoundingSphere();
+    if (decorateMaterial) decorateMaterial(sharedMat);
+    sharedMat.needsUpdate = true;
+    return { geometry, material: sharedMat, size: size.multiplyScalar(s) };
+  })();
+
+  _extInstancedCache.set(key, promise);
+  return promise;
+}
+
+/**
+ * Loads and caches a single hero/landmark GLB from ANY relative URL (zero duplication).
+ */
+export function loadExternalModel(url, {
+  targetHeight = null,
+  sinkY = 0.04,
+  envMapIntensity = 1.0,
+  roughnessScale = 1.06,
+  castShadow = true,
+  receiveShadow = true,
+  decorateMaterial = null
+} = {}) {
+  const key = `${url}::${targetHeight ?? 'raw'}::${sinkY}`;
+  if (!_extModelCache.has(key)) {
+    const loader = getFloor15ModelLoader();
+    _extModelCache.set(key, new Promise((resolve) => {
+      loader.load(url, (gltf) => {
+        const root = gltf.scene;
+        root.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+        root.traverse((n) => {
+          if (!n.isMesh) return;
+          const ms = Array.isArray(n.material) ? n.material : [n.material];
+          ms.forEach((m) => {
+            _calibrateLocalPbrMaterial(m, { envMapIntensity, roughnessScale });
+            if (decorateMaterial) decorateMaterial(m);
+          });
+        });
+        resolve({ root, box, size, center });
+      }, undefined, () => resolve(null));
+    }));
+  }
+  return _extModelCache.get(key).then((cached) => {
+    if (!cached) return null;
+    const clone = cached.root.clone(true);
+    const s = (targetHeight && cached.size.y > 0.001) ? (targetHeight / cached.size.y) : 1.0;
+    clone.scale.setScalar(s);
+    clone.position.set(-cached.center.x * s, -cached.box.min.y * s - sinkY, -cached.center.z * s);
+    clone.traverse((n) => {
+      if (!n.isMesh) return;
+      n.castShadow = castShadow;
+      n.receiveShadow = receiveShadow;
+    });
+    const g = new THREE.Group();
+    g.add(clone);
+    return { group: g, size: cached.size.clone().multiplyScalar(s), scale: s };
+  });
+}
+
 function loadPbr(file, rx, ry, isColor = false) {
   const t = _texLoader.load(`${PBR_BASE}${file}`);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -741,7 +894,7 @@ function makeTideCompassMosaic() {
  * v4.0 Ultimate World-Space Triplanar Micro-Surface Normal + Dry/Wet Roughness Separation
  * + Master Coastal Palette Harmonizer + Zero-Point-Light Dusk Glow Pools via onBeforeCompile.
  */
-function injectWorldWeathering(material, noiseField, duskUniform, waterLevelUniform, {
+export function injectWorldWeathering(material, noiseField, duskUniform, waterLevelUniform, {
   grainStrength = 0.28,
   saltStrength = 0.36,
   duskPools = true,
@@ -1055,41 +1208,140 @@ function segDist(x, z, ax, az, bx, bz) {
   return { dist: Math.hypot(x - px, z - pz), t };
 }
 
+/** Canonical walkable cliff stairways (shared by terrain, rock clearance, stair geometry & cliff guard) */
+export const WALKABLE_RAMPS = [
+  { id: 'ramp_west',  ax: -66, az: -34, bx: -32, bz: -24, startY: 32.0, endY: 0.35, halfW: 3.8 },
+  { id: 'ramp_east',  ax: 58,  az: 32,  bx: 32,  bz: 42,  startY: 28.0, endY: 0.35, halfW: 3.8 },
+  { id: 'ramp_north', ax: 36,  az: -124, bx: 8,  bz: -148, startY: 22.0, endY: 0.6,  halfW: 4.0 }
+];
+
+/** Outer district connecting walkable ramps & highland roads (shared by terrain & cliff guard) */
+export const OUTER_WALKABLE_RAMPS = [
+  [-190, 48, -195, 138, 32.0, 18.0, 8.5],     // West Bazaar -> SW Reef-Cove Hamlet
+  [-156, 132, -112, 108, 18.0, 4.2, 8.5],     // SW Reef-Cove -> Brine-Mist Fen
+  [-170, -45, -170, -115, 32.0, 28.0, 8.5],   // West Bazaar -> NW Timber-Ridge Hamlet
+  [-145, -155, -115, -200, 28.0, 19.0, 8.5],  // NW Timber-Ridge -> NW Ancient Sluice Ruins
+  [82, 40, 166, 144, 28.0, 31.0, 8.5],        // Saltledge -> SE Highland Pine Village
+  [166, 144, 225, 212, 31.0, 38.0, 8.0],      // SE Pine Village -> SE Cape Grand Lighthouse
+  [92, 6, 216, 10, 28.0, 29.5, 9.5],          // Saltledge -> East Windmill Town
+  [206, -15, 166, -144, 29.5, 25.0, 8.0],     // East Windmill Town -> NE Vanguard Camp
+  [0, 128, 0, 200, 0.35, 5.2, 6.2]            // Crustflat -> South Bell-Buoy Atoll causeway
+];
+
+export function isOnWalkableRamp(x, z, extraMargin = 0) {
+  for (let i = 0; i < WALKABLE_RAMPS.length; i++) {
+    const r = WALKABLE_RAMPS[i];
+    if (segDist(x, z, r.ax, r.az, r.bx, r.bz).dist < r.halfW + extraMargin) return true;
+  }
+  if (segDist(x, z, -34, 56, -54, 56).dist < 5.5 + extraMargin) return true; // Quench-Vault mouth
+  for (let i = 0; i < OUTER_WALKABLE_RAMPS.length; i++) {
+    const [ax, az, bx, bz, , , halfW] = OUTER_WALKABLE_RAMPS[i];
+    if (segDist(x, z, ax, az, bx, bz).dist < halfW + 1.0 + extraMargin) return true;
+  }
+  return false;
+}
+
 export function getFloor15Height(x, z) {
   // Base fjord channel floor: ~0.28m (dips to 0.0m inside Rivet-Pillar Hollow)
   let h = 0.28 + Math.sin(x * 0.06) * Math.cos(z * 0.05) * 0.14;
   const hollowD = Math.hypot(x - 0, z - 54);
   h -= (1 - ss(12, 34, hollowD)) * 0.24;
 
-  // Fjord channel half-width curves gently like floor-015-map.svg
+  // Fjord channel half-width curves gently like floor-015-map.svg (continues cleanly across R=340m disc!)
   const fjordCenterX = Math.sin(z * 0.017) * 5.0;
   const relX = x - fjordCenterX;
 
-  // 1. WEST CLIFF PLATEAU: Brinehold Town (+32m) & Southwest Brine-Mist Fen (+4m)
+  // 1. WEST CLIFF PLATEAU: Brinehold (+32m), Sea-Breeze Bazaar (+32m), Timber-Ridge NW (+28m), Reef-Cove SW (+18m)
   const westWall = ss(-42, -55, relX);
   if (westWall > 0) {
-    // Transition south of z = 54 down into Southwest Brine-Mist Fen (+4m)
-    const fenBlend = ss(52, 76, z) * (1 - ss(152, 178, z));
+    // Inner Brinehold (+32m) stepping south to Southwest Brine-Mist Fen (+4m)
+    const fenBand = ss(52, 76, z) * (1 - ss(148, 174, z)) * (1 - ss(-128, -162, x));
     const townH = 32.0;
     const fenH = 4.0 + Math.sin(x * 0.09) * Math.cos(z * 0.08) * 0.55;
-    const westTarget = townH * (1 - fenBlend) + fenH * fenBlend;
-    // Taper down gently north of z = -54 toward north cliff
+    let westTarget = townH * (1 - fenBand) + fenH * fenBand;
+
+    // Gentle rolling NW coastal timber ridge (z < -50)
     const northSlope = ss(-50, -90, z);
-    const northWestH = 26.0 + Math.sin(x * 0.05 + z * 0.04) * 3.0;
-    const finalWest = westTarget * (1 - northSlope) + northWestH * northSlope;
-    h = Math.max(h, h + (finalWest - h) * westWall);
+    const northWestH = 27.5 + Math.sin(x * 0.045 + z * 0.04) * 2.6;
+    westTarget = westTarget * (1 - northSlope) + northWestH * northSlope;
+
+    // Far-West Outer Terraced Bazaar & Rim Chapel plateau (x < -140, |z| < 96)
+    const farWest = ss(-135, -165, x) * (1 - ss(78, 118, Math.abs(z)));
+    if (farWest > 0) {
+      const bzH = 32.4 + Math.sin(x * 0.028) * Math.cos(z * 0.032) * 1.4;
+      westTarget = westTarget * (1 - farWest) + bzH * farWest;
+    }
+
+    // SW Reef-Cove Fishing Hamlet Terrace (x: -245..-155, z: 120..225)
+    const swCoveMask = (1 - ss(34, 62, Math.hypot(x + 195, z - 165)));
+    if (swCoveMask > 0) {
+      westTarget = westTarget * (1 - swCoveMask) + 18.0 * swCoveMask;
+    }
+    // SW Outer Cape Beacon bluff (-232, 220, +28m)
+    const swBeaconMask = 1 - ss(18, 42, Math.hypot(x + 232, z - 220));
+    if (swBeaconMask > 0) {
+      westTarget = westTarget * (1 - swBeaconMask) + 28.0 * swBeaconMask;
+    }
+
+    // NW Ancient Sluice Outer Ruins flat shelf (-115, -212, +19m)
+    const nwRuinMask = 1 - ss(22, 42, Math.hypot(x + 115, z + 212));
+    if (nwRuinMask > 0) {
+      westTarget = westTarget * (1 - nwRuinMask) + 19.0 * nwRuinMask;
+    }
+    // NW Timber-Ridge Hamlet terrace (-170, -135, +28m)
+    const nwHamletMask = 1 - ss(26, 48, Math.hypot(x + 170, z + 135));
+    if (nwHamletMask > 0) {
+      westTarget = westTarget * (1 - nwHamletMask) + 28.0 * nwHamletMask;
+    }
+    // West-Rim Lighthouse bluff (-285, 34, +34m) & Tide-Memorial Chapel (-258, -36, +34m)
+    const wBazaarFlat = 1 - ss(28, 52, Math.hypot(x + 198, z));
+    if (wBazaarFlat > 0) westTarget = westTarget * (1 - wBazaarFlat) + 32.0 * wBazaarFlat;
+    const wChapelFlat = 1 - ss(18, 36, Math.hypot(x + 258, z + 36));
+    if (wChapelFlat > 0) westTarget = westTarget * (1 - wChapelFlat) + 34.0 * wChapelFlat;
+    const wLightFlat = 1 - ss(14, 30, Math.hypot(x + 285, z - 34));
+    if (wLightFlat > 0) westTarget = westTarget * (1 - wLightFlat) + 34.5 * wLightFlat;
+
+    // Gentle SW outer rim rise behind the Fen (z > 160)
+    const swHigh = ss(158, 210, z) * (1 - ss(12, 40, Math.hypot(x + 195, z - 165)));
+    if (swHigh > 0) {
+      const targetSW = 24.0 + Math.sin(x * 0.03 + z * 0.025) * 3.0;
+      westTarget = westTarget * (1 - swHigh * 0.65) + targetSW * (swHigh * 0.65);
+    }
+
+    h = Math.max(h, h + (westTarget - h) * westWall);
   }
 
-  // 2. EAST CLIFF PLATEAU: Saltledge (+28m), Cliffline Walk (+25m), Anchorpost (+22m)
+  // 2. EAST CLIFF PLATEAU: Saltledge (+28m), Windmill Town (+30m), NE Camp (+25m), SE Pine Village (+31m)
   const eastWall = ss(42, 55, relX);
   if (eastWall > 0) {
     let eastTarget = 28.0;
     if (z < -34) {
       const cliffT = ss(-34, -118, z);
-      eastTarget = 28.0 - cliffT * 6.0; // slopes smoothly +28m -> +22m toward Anchorpost
+      eastTarget = 28.0 - cliffT * 6.0;
     } else if (z > 48) {
-      eastTarget = 28.0 + ss(48, 95, z) * 14.0;
+      eastTarget = 28.0 + ss(48, 125, z) * 6.5;
     }
+    // Gentle rolling outer east highlands (x > 135)
+    const farEast = ss(125, 165, x);
+    if (farEast > 0) {
+      eastTarget += farEast * (2.8 + Math.sin(x * 0.032) * Math.cos(z * 0.032) * 1.8);
+    }
+    // Windmill Saltworks Town flat terraces (216, 10, +29.5m)
+    const wmFlat = 1 - ss(34, 62, Math.hypot(x - 216, z - 10));
+    if (wmFlat > 0) eastTarget = eastTarget * (1 - wmFlat) + 29.5 * wmFlat;
+    // NE Vanguard Staging Camp flat terrace (166, -144, +25m)
+    const neCampFlat = 1 - ss(24, 46, Math.hypot(x - 166, z + 144));
+    if (neCampFlat > 0) eastTarget = eastTarget * (1 - neCampFlat) + 25.0 * neCampFlat;
+    // NE Rim Fortress Watchtower bluff (228, -204, +30m)
+    const neTowerFlat = 1 - ss(16, 36, Math.hypot(x - 228, z + 204));
+    if (neTowerFlat > 0) eastTarget = eastTarget * (1 - neTowerFlat) + 30.0 * neTowerFlat;
+    // SE Highland Pine Village flat terrace (166, 144, +31m)
+    const seVillFlat = 1 - ss(26, 48, Math.hypot(x - 166, z - 144));
+    if (seVillFlat > 0) eastTarget = eastTarget * (1 - seVillFlat) + 31.0 * seVillFlat;
+    // SE Cape Grand Lighthouse bluff (225, 212, +38m)
+    const seLightFlat = 1 - ss(16, 38, Math.hypot(x - 225, z - 212));
+    if (seLightFlat > 0) eastTarget = eastTarget * (1 - seLightFlat) + 38.0 * seLightFlat;
+
     h = Math.max(h, h + (eastTarget - h) * eastWall);
   }
 
@@ -1100,48 +1352,72 @@ export function getFloor15Height(x, z) {
     h = h * (1 - anchorMask) + 22.0 * anchorMask;
   }
 
-  // 4. SUNKEN SLUICE LABYRINTH TERRACE (North extreme z < -144)
-  if (z < -142 && Math.abs(x) < 34) {
+  // 4. SUNKEN SLUICE LABYRINTH TERRACE (North z = -142..-192)
+  if (z < -142 && z > -205 && Math.abs(x) < 34) {
     const labMid = ss(-150, -162, z) * (1 - ss(18, 32, Math.abs(x)));
-    const labBoss = ss(-170, -180, z) * (1 - ss(14, 24, Math.abs(x)));
+    const labBoss = ss(-170, -180, z) * (1 - ss(14, 24, Math.abs(x))) * (1 - ss(-188, -200, z));
     h = Math.max(h, 0.55 + labMid * 3.5 + labBoss * 4.2);
   }
 
+  // 4b. SOUTH FJORD BASALT TIDAL ATOLL ISLANDS (walkable low-tide archipelagos inside the fjord!)
+  const atolls = [
+    [0, 212, 16, 28, 5.2],
+    [-24, 250, 10, 20, 4.2],
+    [26, 268, 11, 22, 6.0],
+    [0, -285, 18, 28, 4.8] // North Rim Sea-Gate Breakwater island
+  ];
+  for (let i = 0; i < atolls.length; i++) {
+    const [ax, az, rIn, rOut, topH] = atolls[i];
+    const ad = Math.hypot(x - ax, z - az);
+    if (ad < rOut) {
+      const m = 1 - ss(rIn * 0.45, rOut, ad);
+      h = Math.max(h, h * (1 - m) + topH * m);
+    }
+  }
+
   // 5. WALKABLE SWITCHBACK RAMPS (Override cliff walls cleanly so player can walk EVERYWHERE!)
-  // Ramp A: West Brinehold (-66, -34, +32m) -> White Crustflat (-32, -24, +0.35m)
+  // Inner canonical Ramps A–D:
   const rWest = segDist(x, z, -66, -34, -32, -24);
-  if (rWest.dist < 9.5) {
-    const blend = 1 - ss(5.0, 9.5, rWest.dist);
+  if (rWest.dist < 7.8) {
+    const blend = 1 - ss(3.8, 7.8, rWest.dist);
     const rampY = 32.0 * (1 - rWest.t) + 0.35 * rWest.t;
     h = h * (1 - blend) + rampY * blend;
   }
-  // Ramp B: East Saltledge (+58, +32, +28m) -> White Crustflat (+32, +42, +0.35m)
   const rEast = segDist(x, z, 58, 32, 32, 42);
-  if (rEast.dist < 9.5) {
-    const blend = 1 - ss(5.0, 9.5, rEast.dist);
+  if (rEast.dist < 7.8) {
+    const blend = 1 - ss(3.8, 7.8, rEast.dist);
     const rampY = 28.0 * (1 - rEast.t) + 0.35 * rEast.t;
     h = h * (1 - blend) + rampY * blend;
   }
-  // Ramp C: Anchorpost (+36, -124, +22m) -> Labyrinth Approach (+8, -148, +0.6m)
   const rNorth = segDist(x, z, 36, -124, 8, -148);
-  if (rNorth.dist < 9.5) {
-    const blend = 1 - ss(4.8, 9.5, rNorth.dist);
+  if (rNorth.dist < 7.8) {
+    const blend = 1 - ss(3.8, 7.8, rNorth.dist);
     const rampY = 22.0 * (1 - rNorth.t) + 0.6 * rNorth.t;
     h = h * (1 - blend) + rampY * blend;
   }
-  // Ramp D: Hidden Quench-Vault mouth (-36, +56, +0.2m) -> Interior (-52, +56, +0.2m)
   const rVault = segDist(x, z, -34, 56, -54, 56);
   if (rVault.dist < 9.5) {
     const blend = 1 - ss(5.5, 9.5, rVault.dist);
     h = h * (1 - blend) + 0.22 * blend;
   }
 
-  // 6. OUTER FLOOR 015 SCENIC RIM MOUNTAINS (r > 172m)
+  // Outer District Connecting Walkable Ramps & Highland Roads:
+  for (let i = 0; i < OUTER_WALKABLE_RAMPS.length; i++) {
+    const [ax, az, bx, bz, y0, y1, halfW] = OUTER_WALKABLE_RAMPS[i];
+    const d = segDist(x, z, ax, az, bx, bz);
+    if (d.dist < halfW + 4.5) {
+      const blend = 1 - ss(halfW * 0.55, halfW + 4.5, d.dist);
+      const ry = y0 * (1 - d.t) + y1 * d.t;
+      h = h * (1 - blend) + ry * blend;
+    }
+  }
+
+  // 6. OUTER CIRCULAR DISC PARAPET BLUFF LIP (r = 324..340m, preserves fjord open north/south channel!)
   const rad = Math.hypot(x, z);
-  const rim = ss(168, 218, rad);
-  if (rim > 0) {
-    const ridge = 38 + Math.sin(Math.atan2(z, x) * 9) * 14 + Math.cos(Math.atan2(z, x) * 5) * 10;
-    h = Math.max(h, h + (ridge - h) * rim);
+  const inFjordMouth = Math.abs(relX) < 42;
+  if (rad > 322 && !inFjordMouth) {
+    const lip = ss(322, 338, rad);
+    h = h + lip * 2.2;
   }
 
   return h;
@@ -1161,6 +1437,18 @@ export function getFloor15WalkableHeight(x, z) {
   if (Math.hypot(x + 108, z) < 6.6 && h > 30.0) {
     h = Math.max(h, 32.38);
   }
+  // West Sea-Breeze Bazaar paved square (-198, 0; radius 32m -> top = 32.15m)
+  if (Math.hypot(x + 198, z) < 32.0 && h > 29.0) {
+    h = Math.max(h, 32.15);
+  }
+  // East Windmill Town paved terrace (216, 10; radius 32m -> top = 29.65m)
+  if (Math.hypot(x - 216, z - 10) < 32.0 && h > 26.0) {
+    h = Math.max(h, 29.65);
+  }
+  // SW Reef-Cove Wharf timber quay (-195, 165; radius 26m -> top = 18.12m)
+  if (Math.hypot(x + 195, z - 165) < 26.0 && h > 15.0) {
+    h = Math.max(h, 18.12);
+  }
   // North Anchorpost cobble deck (44, 21.7, -124; radius 18m -> top = 22.20m)
   if (Math.hypot(x - 44, z + 124) < 18.0 && h > 19.0) {
     h = Math.max(h, 22.20);
@@ -1173,16 +1461,16 @@ export function getFloor15WalkableHeight(x, z) {
 }
 
 /**
- * Bakes canonical getFloor15Height(x, z) across the 440x440m fjord into a compact 256x256 DataTexture
- * so the custom GLSL fjord water shader can compute exact per-pixel water depth & shore contact foam
- * with zero extra depth pre-pass. Range [-1.0m, +24.5m] -> [0, 255].
+ * Bakes canonical getFloor15Height(x, z) across the Ø 680m (R=340m) circular disc into a 512x512 DataTexture
+ * so the custom GLSL fjord water shader can compute exact per-pixel water depth & shore contact foam.
+ * Range [-1.0m, +24.5m] -> [0, 255].
  */
-export function createFloor15HeightTexture(res = 256) {
+export function createFloor15HeightTexture(res = 512) {
   const data = new Uint8Array(res * res * 4);
   for (let j = 0; j < res; j++) {
-    const z = ((j + 0.5) / res) * 440 - 220;
+    const z = ((j + 0.5) / res) * 680 - 340;
     for (let i = 0; i < res; i++) {
-      const x = ((i + 0.5) / res) * 440 - 220;
+      const x = ((i + 0.5) / res) * 680 - 340;
       const h = getFloor15Height(x, z);
       const norm = Math.max(0, Math.min(1, (h + 1.0) / 25.5));
       const v = Math.round(norm * 255);
@@ -1216,31 +1504,65 @@ function _fillSurface(out, zone, zoneZh, safe, surface, surfaceZh, friction) {
 }
 
 export function getFloor15Surface(x, z, y, waterY, out = null) {
-  if (x < -50 && z > -50 && z < 54 && y > 26) {
+  // Inner canonical zones (preserved verbatim!)
+  if (x < -50 && x >= -142 && z > -50 && z < 54 && y > 26) {
     return _fillSurface(out, 'brinehold', '主城：索橋鎮・布萊恩港（+32m 安全圈）', true, 'basalt', '防滑玄武岩板', 0.76);
   }
-  if (x > 50 && z > -38 && z < 46 && y > 24) {
+  if (x > 50 && x <= 118 && z > -38 && z < 46 && y > 24) {
     return _fillSurface(out, 'saltledge', '東岸採鹽村・索爾特崖（+28m 安全圈）', true, 'wood', '松脂防潮木石路', 0.70);
   }
   if (Math.hypot(x - 44, z + 124) < 24 && y > 18) {
     return _fillSurface(out, 'anchorpost', '北岬避潮前哨・錨石站（+22m 安全圈）', true, 'basalt', '岩窟石台', 0.74);
   }
+  // Outer Circular Disc Districts (R <= 320m)
+  if (Math.hypot(x + 198, z) < 52 && y > 24) {
+    return _fillSurface(out, 'west_bazaar', '海風市集・西崖貿易廣場（+32m 安全圈）', true, 'basalt', '玄武岩市集石板', 0.75);
+  }
+  if (Math.hypot(x + 258, z + 36) < 34 && y > 26) {
+    return _fillSurface(out, 'west_bazaar', '西崖潮鐘禮拜堂（+34m 安全圈）', true, 'basalt', '防滑石磚', 0.76);
+  }
+  if (Math.hypot(x + 285, z - 34) < 28 && y > 26) {
+    return _fillSurface(out, 'west_bazaar', '西岬燈塔崖臺（+34m 安全圈）', true, 'basalt', '海崖石板', 0.72);
+  }
+  if (Math.hypot(x + 170, z + 135) < 42 && y > 22) {
+    return _fillSurface(out, 'nw_hamlet', '松嶺木工聚落（+28m 安全圈）', true, 'wood', '松脂木棧板', 0.71);
+  }
+  if (Math.hypot(x + 115, z + 212) < 42 && y > 14) {
+    return _fillSurface(out, 'nw_ruins', '北西古閘遺跡群（+19m 危險區）', false, 'basalt', '苔濕古石磚', 0.46);
+  }
+  if (Math.hypot(x + 195, z - 165) < 42 && y > 12) {
+    return _fillSurface(out, 'reef_cove', '礁灣漁村碼頭（+18m 安全圈）', true, 'wood', '潮濕碼頭木板', 0.66);
+  }
+  if (Math.hypot(x - 216, z - 10) < 58 && y > 24) {
+    return _fillSurface(out, 'windmill_town', '東台風車鹽田鎮（+30m 安全圈）', true, 'basalt', '鹽霜石板街', 0.74);
+  }
+  if (Math.hypot(x - 166, z + 144) < 42 && y > 18) {
+    return _fillSurface(out, 'ne_camp', '北東攻略組前進營（+25m 安全圈）', true, 'basalt', '營地碎石地', 0.72);
+  }
+  if (Math.hypot(x - 166, z - 144) < 44 && y > 24) {
+    return _fillSurface(out, 'se_village', '高地松林村（+31m 安全圈）', true, 'wood', '松針木石路', 0.72);
+  }
+  if (Math.hypot(x - 225, z - 212) < 38 && y > 28) {
+    return _fillSurface(out, 'se_lighthouse', '南東岬角大燈塔（+38m 危險區）', false, 'basalt', '強風海崖石板', 0.62);
+  }
+  if (Math.hypot(x, z - 212) < 28 && y > 2.2) {
+    return _fillSurface(out, 'south_atolls', '南峽潮鐘環礁（+5m 潮間區）', false, 'basalt', '濕滑玄武礁石', 0.42);
+  }
   if (x > 50 && z <= -34 && z >= -126 && y > 18) {
     return _fillSurface(out, 'cliffline', '東岸斷崖棧道與鐵索吊橋群', false, 'wood', '松脂木棧道／吊橋', 0.62);
   }
-  if (x < -52 && z >= 60 && y < 14) {
+  if (x < -52 && z >= 60 && z < 168 && y < 14) {
     return _fillSurface(out, 'fen', '海霧鹽沼（西南濕地）', false, 'salt_mud', '鹹濕沼澤泥地', 0.36);
   }
   if (x < -38 && z > 46 && z < 66 && y < 6) {
     return _fillSurface(out, 'quench_vault', '隱藏區域：沉鐵淬火室', false, 'basalt', '古鍛爐濕鹽石', 0.54);
   }
-  if (z < -138 && Math.abs(x) < 38) {
+  if (z < -138 && z > -205 && Math.abs(x) < 38) {
     return _fillSurface(out, 'labyrinth', '迷宮區：沉潮海閘塔', false, 'basalt', '海閘濕石與銅標尺', 0.44);
   }
   if (Math.hypot(x, z - 54) < 28 && y < 10) {
     return _fillSurface(out, 'rivet_hollow', '鋼柱潮穴（6×8m 防鏽鋼桁架柱）', false, 'salt_mud', '潮穴濕鹽泥', 0.34);
   }
-  // White Crustflat: Ancient moss-slick stone causeway near center x ≈ sin(z*0.02)*4
   if (Math.abs(x) < 46 && y < 12) {
     const causewayDist = Math.abs(x - Math.sin(z * 0.025) * 4.5);
     if (causewayDist < 4.0) {
@@ -1306,18 +1628,25 @@ function makeOrganicRockNormal() {
 }
 
 export function buildFloor15Terrain(mats) {
-  const size = 440;
+  // True Circular Aincrad Disc Terrain (R = 340m) using Shirley-Chiu elliptical grid mapping
+  // Guarantees uniform triangles, zero polar pinch, and a razor-sharp circular outer rim!
+  const DISC_R = 340;
   const segs = 176;
-  const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+  const geo = new THREE.PlaneGeometry(2, 2, segs, segs);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
 
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const z = pos.getZ(i);
-    pos.setY(i, getFloor15Height(x, z));
+    const sx = pos.getX(i); // [-1..1]
+    const sz = pos.getZ(i); // [-1..1]
+    const dx = sx * Math.sqrt(Math.max(0, 1 - 0.5 * sz * sz));
+    const dz = sz * Math.sqrt(Math.max(0, 1 - 0.5 * sx * sx));
+    const x = dx * DISC_R;
+    const z = dz * DISC_R;
+    pos.setXYZ(i, x, getFloor15Height(x, z), z);
   }
   geo.computeVertexNormals();
+  geo.computeBoundingSphere();
 
   // Shared uniforms updated every frame by Floor015WorldEngine (zero per-frame allocations)
   // Canonical colors & wetness params sourced from floors/floor-015/environment.yaml
@@ -1468,29 +1797,39 @@ export function buildFloor15Terrain(mats) {
         float f15ColCracks = smoothstep( 0.82, 0.98, abs( f15ColWave ) );
         float f15SteepMask = smoothstep( 0.16, 0.46, f15Slope );
 
-        // Zone spatial masks aligned with getFloor15Surface()
+        // Zone spatial masks aligned with expanded R=340m circular disc districts
         float f15InBrinehold = ( 1.0 - smoothstep( -55.0, -47.0, f15Wp.x ) )
                              * smoothstep( -54.0, -44.0, f15Wp.z )
                              * ( 1.0 - smoothstep( 46.0, 56.0, f15Wp.z ) )
+                             * smoothstep( -144.0, -134.0, f15Wp.x )
                              * smoothstep( 25.0, 29.5, f15Y );
         float f15InSaltledge = smoothstep( 47.0, 55.0, f15Wp.x )
+                             * ( 1.0 - smoothstep( 104.0, 122.0, f15Wp.x ) )
                              * smoothstep( -40.0, -32.0, f15Wp.z )
                              * ( 1.0 - smoothstep( 40.0, 48.0, f15Wp.z ) )
                              * smoothstep( 23.0, 27.0, f15Y );
         float f15InAnchor = ( 1.0 - smoothstep( 16.0, 25.0, length( f15Wp.xz - vec2( 44.0, -124.0 ) ) ) )
                           * smoothstep( 17.0, 21.0, f15Y );
-        float f15TownMask = clamp( max( max( f15InBrinehold, f15InSaltledge ), f15InAnchor ), 0.0, 1.0 ) * ( 1.0 - f15SteepMask );
+        float f15InWestBazaar = ( 1.0 - smoothstep( 26.0, 40.0, length( f15Wp.xz - vec2( -198.0, 0.0 ) ) ) ) * smoothstep( 27.0, 31.0, f15Y );
+        float f15InWindmill = ( 1.0 - smoothstep( 26.0, 42.0, length( f15Wp.xz - vec2( 216.0, 10.0 ) ) ) ) * smoothstep( 25.0, 29.0, f15Y );
+        float f15InReefCove = ( 1.0 - smoothstep( 22.0, 34.0, length( f15Wp.xz - vec2( -195.0, 165.0 ) ) ) ) * smoothstep( 14.0, 17.5, f15Y );
+        float f15InNwHamlet = ( 1.0 - smoothstep( 20.0, 32.0, length( f15Wp.xz - vec2( -170.0, -135.0 ) ) ) ) * smoothstep( 23.0, 27.0, f15Y );
+        float f15InNeCamp = ( 1.0 - smoothstep( 18.0, 30.0, length( f15Wp.xz - vec2( 166.0, -144.0 ) ) ) ) * smoothstep( 20.0, 24.0, f15Y );
+        float f15InSeVill = ( 1.0 - smoothstep( 20.0, 32.0, length( f15Wp.xz - vec2( 166.0, 144.0 ) ) ) ) * smoothstep( 26.0, 30.0, f15Y );
+        float f15TownMask = clamp( max( max( max( f15InBrinehold, f15InSaltledge ), max( f15InAnchor, f15InWestBazaar ) ), max( max( f15InWindmill, f15InReefCove ), max( f15InNwHamlet, max( f15InNeCamp, f15InSeVill ) ) ) ), 0.0, 1.0 ) * ( 1.0 - f15SteepMask );
 
         float f15FenMask = ( 1.0 - smoothstep( -58.0, -44.0, f15Wp.x ) )
+                         * smoothstep( -162.0, -128.0, f15Wp.x )
                          * smoothstep( 52.0, 74.0, f15Wp.z )
+                         * ( 1.0 - smoothstep( 148.0, 172.0, f15Wp.z ) )
                          * ( 1.0 - smoothstep( 10.0, 18.0, f15Y ) );
 
-        // Low-tide Crustflat masks (Salt Crust, Wet Salt Mud & Ancient Mossy Causeway)
+        // Low-tide Crustflat masks (Salt Crust, Wet Salt Mud & Ancient Mossy Causeway across full fjord!)
         float f15LowZone = ( 1.0 - smoothstep( 1.2, 3.2, f15Y ) ) * ( 1.0 - f15FenMask ) * ( 1.0 - f15SteepMask );
         float f15CausewayD = abs( f15Wp.x - sin( f15Wp.z * 0.025 ) * 4.5 );
         float f15CausewayMask = ( 1.0 - smoothstep( 3.0, 4.4, f15CausewayD ) )
-                              * smoothstep( -148.0, -138.0, f15Wp.z )
-                              * ( 1.0 - smoothstep( 128.0, 140.0, f15Wp.z ) )
+                              * smoothstep( -198.0, -180.0, f15Wp.z )
+                              * ( 1.0 - smoothstep( 205.0, 222.0, f15Wp.z ) )
                               * f15LowZone;
         float f15HollowMask = 1.0 - smoothstep( 16.0, 30.0, length( f15Wp.xz - vec2( 0.0, 54.0 ) ) );
         float f15MudField = smoothstep( 0.24, 0.56, sin( f15Wp.x * 0.16 ) * cos( f15Wp.z * 0.14 ) + ( f15Med - 0.5 ) * 0.45 );
@@ -1906,20 +2245,18 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
     }
   }
 
-  // --- A. OVERHEAD FLOOR 16 STEEL UNDERSIDE MEGASTRUCTURE AT y=385m (20% Steel Visibility!) ---
+  // --- A. OVERHEAD FLOOR 16 STEEL UNDERSIDE MEGASTRUCTURE AT y=385m (TRUE Ø 8.6km / R=4,250m!) ---
   const f16Group = new THREE.Group();
-  f16Group.position.set(0, 385, -50);
+  f16Group.position.set(0, 385, 0);
 
-  // fog: false ensures the 385m high-altitude Aincrad steel truss remains faintly visible (~20%)
-  // through the fjord sky/clouds instead of being 100% erased by ground-level Exp2 fog.
   const f16PlateMat = new THREE.MeshStandardMaterial({
     color: 0x1b2736,
     emissive: 0x0b1522,
-    emissiveIntensity: 0.18,
+    emissiveIntensity: 0.16,
     roughness: 0.82,
     metalness: 0.58,
     transparent: true,
-    opacity: 0.11,
+    opacity: 0.09,
     depthWrite: false,
     fog: false,
     side: THREE.DoubleSide
@@ -1927,24 +2264,24 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
   const f16TrussMat = new THREE.MeshStandardMaterial({
     color: 0x263547,
     emissive: 0x101d2c,
-    emissiveIntensity: 0.24,
+    emissiveIntensity: 0.22,
     roughness: 0.72,
     metalness: 0.68,
     transparent: true,
-    opacity: 0.20,
+    opacity: 0.18,
     depthWrite: false,
     fog: false,
     side: THREE.DoubleSide
   });
 
-  // Translucent underside deck shadow halo (Floor 16 bottom hull)
-  const f16Disk = new THREE.Mesh(new THREE.RingGeometry(95, 520, 48), f16PlateMat);
+  // Translucent underside deck shadow halo (Floor 16 bottom hull spanning 8.6 km!)
+  const f16Disk = new THREE.Mesh(new THREE.RingGeometry(240, 4280, 64), f16PlateMat);
   f16Disk.rotation.x = Math.PI / 2;
   f16Group.add(f16Disk);
 
-  // 4 Concentric Steel Load-Bearing Rings (1 InstancedMesh draw call)
-  const ringRadii = [110, 235, 385, 520];
-  const f16Rings = new THREE.InstancedMesh(new THREE.TorusGeometry(1.0, 0.024, 6, 48), f16TrussMat, ringRadii.length);
+  // 5 Concentric Steel Load-Bearing Rings spanning 260m -> 4,250m (1 InstancedMesh draw call)
+  const ringRadii = [260, 750, 1550, 2750, 4250];
+  const f16Rings = new THREE.InstancedMesh(new THREE.TorusGeometry(1.0, 0.011, 6, 64), f16TrussMat, ringRadii.length);
   for (let i = 0; i < ringRadii.length; i++) {
     const r = ringRadii[i];
     _instDummy.position.set(0, -3.5, 0);
@@ -1957,11 +2294,11 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
   f16Rings.frustumCulled = false;
   f16Group.add(f16Rings);
 
-  // 16 Radial Cantilever Steel Box Girders (1 InstancedMesh draw call)
-  const f16Ribs = new THREE.InstancedMesh(new THREE.BoxGeometry(8.5, 6.2, 520), f16TrussMat, 16);
+  // 16 Radial Cantilever Steel Box Girders spanning 4,250m (1 InstancedMesh draw call)
+  const f16Ribs = new THREE.InstancedMesh(new THREE.BoxGeometry(22.0, 14.0, 4250), f16TrussMat, 16);
   for (let i = 0; i < 16; i++) {
     const ang = (i / 16) * Math.PI * 2;
-    _instDummy.position.set(Math.sin(ang) * 265, -4.5, Math.cos(ang) * 265);
+    _instDummy.position.set(Math.sin(ang) * 2125, -5.5, Math.cos(ang) * 2125);
     _instDummy.rotation.set(0, ang, 0);
     _instDummy.scale.set(1, 1, 1);
     _instDummy.updateMatrix();
@@ -1972,12 +2309,12 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
   f16Group.add(f16Ribs);
 
   // 32 Cross-Bracing Diagonal Truss Struts between mid & outer rings (1 InstancedMesh draw call)
-  const f16Braces = new THREE.InstancedMesh(new THREE.BoxGeometry(4.2, 3.6, 175), f16TrussMat, 32);
+  const f16Braces = new THREE.InstancedMesh(new THREE.BoxGeometry(12.0, 8.5, 1180), f16TrussMat, 32);
   for (let i = 0; i < 32; i++) {
     const ang = (i / 32) * Math.PI * 2;
-    const midR = 310;
+    const midR = 1150;
     const tilt = (i % 2 === 0 ? 1 : -1) * 0.56;
-    _instDummy.position.set(Math.sin(ang) * midR, -6.5, Math.cos(ang) * midR);
+    _instDummy.position.set(Math.sin(ang) * midR, -8.5, Math.cos(ang) * midR);
     _instDummy.rotation.set(0, ang + tilt, 0);
     _instDummy.scale.set(1, 1, 1);
     _instDummy.updateMatrix();
@@ -2518,6 +2855,85 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
   addInstanced(new THREE.BoxGeometry(4.8, 0.35, 10.2), mats.wood, cliffDecks, false, true);
   addInstanced(new THREE.CylinderGeometry(0.11, 0.12, 1.3, 6), mats.wood, cliffPosts, false, false);
 
+  // --- E2. CRAFTED STONE-AND-TIMBER CLIFF STAIRWAYS ON RAMPS A/B/C & RIM BOLLARDS (3 Draw Calls!) ---
+  {
+    const stairTreads = [];
+    const stairPosts = [];
+    const stairRails = [];
+    for (const r of WALKABLE_RAMPS) {
+      const dx = r.bx - r.ax;
+      const dz = r.bz - r.az;
+      const len = Math.hypot(dx, dz) || 1;
+      const tx = dx / len;
+      const tz = dz / len;
+      const px = -tz;
+      const pz = tx;
+      const yaw = Math.atan2(dx, dz);
+      const stepCount = Math.max(8, Math.round(len / 1.3));
+      for (let i = 0; i <= stepCount; i++) {
+        const t = i / stepCount;
+        const sx = r.ax + dx * t;
+        const sz = r.az + dz * t;
+        const sy = getFloor15Height(sx, sz) - 0.10;
+        stairTreads.push({ x: sx, y: sy, z: sz, ry: yaw, sx: 1, sy: 1, sz: 1 });
+      }
+      const postCount = Math.max(4, Math.round(len / 3.2));
+      const sideOffset = 2.65;
+      for (const side of [-1, 1]) {
+        const postTops = [];
+        for (let i = 0; i <= postCount; i++) {
+          const t = i / postCount;
+          const cx = r.ax + dx * t;
+          const cz = r.az + dz * t;
+          const cy = getFloor15Height(cx, cz);
+          const postX = cx + side * px * sideOffset;
+          const postZ = cz + side * pz * sideOffset;
+          const postBaseY = Math.min(cy, getFloor15Height(postX, postZ));
+          stairPosts.push({ x: postX, y: postBaseY + 0.58, z: postZ });
+          postTops.push(new THREE.Vector3(postX, postBaseY + 1.15, postZ));
+        }
+        for (let i = 0; i < postTops.length - 1; i++) {
+          stairRails.push({ p1: postTops[i], p2: postTops[i + 1] });
+        }
+      }
+    }
+    // Cliff-rim bollards along open West & East plateau edges (leaving cableway & stairway mouths clear)
+    for (let z = -28; z <= 36; z += 4) {
+      if (Math.abs(z) < 9.5) continue;
+      const wy = getFloor15WalkableHeight(-55.5, z);
+      if (wy > 28.0 && !isOnWalkableRamp(-55.5, z, 2.0)) {
+        stairPosts.push({ x: -55.5, y: wy + 0.55, z });
+      }
+    }
+    for (let z = -28; z <= 26; z += 4) {
+      if (Math.abs(z) < 9.5) continue;
+      const ey = getFloor15WalkableHeight(55.5, z);
+      if (ey > 24.0 && !isOnWalkableRamp(55.5, z, 2.0)) {
+        stairPosts.push({ x: 55.5, y: ey + 0.55, z });
+      }
+    }
+    addInstanced(new THREE.BoxGeometry(5.6, 0.45, 1.45), mats.basalt, stairTreads, false, true);
+    addInstanced(new THREE.CylinderGeometry(0.11, 0.13, 1.50, 6), mats.wood, stairPosts, true, true);
+    if (stairRails.length > 0) {
+      const railIm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.14, 1.0), mats.wood, stairRails.length);
+      const railDummy = new THREE.Object3D();
+      const railMid = new THREE.Vector3();
+      for (let i = 0; i < stairRails.length; i++) {
+        const { p1, p2 } = stairRails[i];
+        railMid.addVectors(p1, p2).multiplyScalar(0.5);
+        railDummy.position.copy(railMid);
+        railDummy.lookAt(p2);
+        railDummy.scale.set(1, 1, Math.max(0.05, p1.distanceTo(p2)));
+        railDummy.updateMatrix();
+        railIm.setMatrixAt(i, railDummy.matrix);
+      }
+      railIm.instanceMatrix.needsUpdate = true;
+      railIm.castShadow = false;
+      railIm.receiveShadow = false;
+      scene.add(railIm);
+    }
+  }
+
   // --- F. RIVET-PILLAR HOLLOW (6 Colossal 8m-Scale Acoustic Steel Pillars — Batched InstancedMesh!) ---
   // Central pair ([0,42] & [2,66]) are the primary twin acoustic gauge pillars (68Hz -> 132Hz)
   const pillarCoords = [
@@ -2650,8 +3066,8 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
   const nicheLamps = [];
   niches.forEach(n => {
     nicheLedges.push({ x: n.x, y: 20.0, z: n.z });
-    nicheRoofs.push({ x: n.x, y: 23.8, z: n.z });
-    nicheLamps.push({ x: n.x + n.dir * 3.1, y: 22.8, z: n.z });
+    nicheRoofs.push({ x: n.x, y: 24.6, z: n.z });
+    nicheLamps.push({ x: n.x + n.dir * 2.8, y: 24.15, z: n.z });
     // Iron Rescue Ladder running 20m straight down to canyon floor!
     ladderRails.push(
       { x: n.x + n.dir * 3.7, y: 10.2, z: n.z - 0.55 },
@@ -2669,7 +3085,7 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
   });
   addInstanced(new THREE.BoxGeometry(7.2, 1.2, 8.6), mats.basalt, nicheLedges, true, true);
   addInstanced(new THREE.BoxGeometry(6.8, 0.6, 8.2), mats.wood, nicheRoofs, false, false);
-  const nicheLampIm = addInstanced(new THREE.SphereGeometry(0.42, 10, 10), mats.lanternGlow, nicheLamps, false, false);
+  const nicheLampIm = addInstanced(new THREE.SphereGeometry(0.15, 8, 8), mats.lanternGlow, nicheLamps, false, false);
   if (nicheLampIm) nicheLampIm.layers.enable(BLOOM_LAYER);
   addInstanced(new THREE.CylinderGeometry(0.08, 0.08, 20.4, 6), mats.steel, ladderRails, false, false);
   addInstanced(new THREE.CylinderGeometry(0.05, 0.05, 1.15, 6), mats.bronze, ladderRungs, false, false);
@@ -2817,49 +3233,55 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
   // --- K. FLOOR 015 DEDICATED MESHOPT PBR .GLB MODELS (./models/*, InstancedMesh batched for <120 Draw Calls!) ---
   if (!anim.qaAuditRoots) anim.qaAuditRoots = [];
 
-  // 1. Replace ALL Brinehold & Saltledge town/village buildings with 1 InstancedMesh of ./models/brinehold_house_a.glb!
-  extractFloor15InstancedModel('brinehold_house_a.glb', {
-    targetHeight: 9.5,
-    sinkY: 0.10,
-    envMapIntensity: 0.86,
-    roughnessScale: 1.25,
-    decorateMaterial: (m) => {
-      if (typeof m.metalness === 'number') m.metalness = Math.min(m.metalness, 0.10);
-      if (typeof m.roughness === 'number') m.roughness = Math.max(m.roughness, 0.84);
-      injectWorldWeathering(
-        m, mats.noiseField, mats.duskUniform, mats.waterLevelUniform,
-        { grainStrength: 0.14, saltStrength: 0.0, duskPools: true, harmonyStrength: 0.08, microNormalStrength: 0.08, key: 'f15-brinehold-house' }
-      );
-    }
-  }).then((asset) => {
-    if (!asset || !swappableBuildings.length) return;
-    const houseIm = new THREE.InstancedMesh(asset.geometry, asset.material, swappableBuildings.length);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const sc = new THREE.Vector3();
-    const pos = new THREE.Vector3();
-    const upAxis = new THREE.Vector3(0, 1, 0);
-    const tint = new THREE.Color();
-    const palette = [0xdcdad4, 0xd2d0ca, 0xe0d9ce, 0xcbd2d8, 0xd8d2c8];
-    swappableBuildings.forEach((b, idx) => {
-      const hScale = Math.max(0.85, Math.min(1.28, (b.targetHeight || 9.5) / 9.5));
-      const wScale = hScale * (idx % 2 === 0 ? 1.04 : 0.96);
-      pos.set(b.x, b.y - 0.08, b.z);
-      q.setFromAxisAngle(upAxis, b.rotY);
-      sc.set(wScale, hScale, wScale);
-      m.compose(pos, q, sc);
-      houseIm.setMatrixAt(idx, m);
-      tint.setHex(palette[idx % palette.length]);
-      houseIm.setColorAt(idx, tint);
+  // 1. DIVERSE MULTI-KIT TOWN BUILDINGS (NO blanket single-model override! Each building loads its own archetype!)
+  const BUILDING_KIT_MAP = {
+    'env_tudor_tavern_blue.glb': '../floor-001/models/env/env_tudor_tavern_blue.glb',
+    'env_tudor_shop_red.glb': '../floor-001/models/env/env_tudor_shop_red.glb',
+    'brinehold_house_a.glb': './models/brinehold_house_a.glb',
+    'fjord_longhouse.glb': './models/fjord_longhouse.glb',
+    'nordic_townhouse.glb': './models/nordic_townhouse.glb',
+    'nordic_guild_hall.glb': './models/nordic_guild_hall.glb',
+    'lisbeth_smithshop': '../../shared/models/landmarks/landmark_f048_lisbeth_smithshop.glb',
+    'agil_antique_shop': '../../shared/models/landmarks/landmark_f050_agil_antique_shop.glb',
+    'lakeside_cabin': '../../shared/models/landmarks/landmark_f022_lakeside_cabin.glb'
+  };
+  const swappableOverrides = [
+    // Keep 2 unique shared hero landmarks in Brinehold (castShadow: false); all other 6 use lean bespoke local models (<10k tris)!
+    { matchX: -96,  matchZ: 18,    kit: 'env_tudor_tavern_blue.glb', th: 13.4, shadow: false },
+    { matchX: -98,  matchZ: -27.2, kit: 'lisbeth_smithshop',         th: 11.4, shadow: false },
+    { matchX: -72,  matchZ: 41,    kit: 'nordic_townhouse.glb',      th: 10.2, shadow: true  },
+    { matchX: -116, matchZ: -20,   kit: 'nordic_guild_hall.glb',     th: 11.6, shadow: true  },
+    { matchX: -118, matchZ: 22,    kit: 'fjord_longhouse.glb',       th: 10.6, shadow: true  },
+    { matchX: -80,  matchZ: -24,   kit: 'nordic_townhouse.glb',      th: 10.6, shadow: true  },
+    { matchX: 70,   matchZ: 12,    kit: 'nordic_guild_hall.glb',     th: 11.0, shadow: true  },
+    { matchX: 72,   matchZ: -14,   kit: 'brinehold_house_a.glb',     th: 9.8,  shadow: true  }
+  ];
+  swappableBuildings.forEach((b) => {
+    const ov = swappableOverrides.find((o) => Math.hypot(o.matchX - b.x, o.matchZ - b.z) < 2.0);
+    const kitKey = ov ? ov.kit : b.file;
+    const url = BUILDING_KIT_MAP[kitKey] || `./models/${b.file}`;
+    const th = ov ? ov.th : (b.targetHeight || 10.2);
+    const isHeavyShared = kitKey === 'env_tudor_tavern_blue.glb' || kitKey === 'lisbeth_smithshop' || kitKey === 'env_tudor_shop_red.glb';
+    loadExternalModel(url, {
+      targetHeight: th,
+      sinkY: 0.14,
+      envMapIntensity: 0.90,
+      roughnessScale: 1.18,
+      castShadow: ov ? ov.shadow : !isHeavyShared,
+      receiveShadow: true,
+      decorateMaterial: (m) => {
+        if (typeof m.metalness === 'number') m.metalness = Math.min(m.metalness, 0.12);
+        if (typeof m.roughness === 'number') m.roughness = Math.max(m.roughness, 0.78);
+      }
+    }).then((res) => {
+      if (!res?.group) return;
+      res.group.position.set(b.x, b.y, b.z);
+      res.group.rotation.y = b.rotY;
+      scene.add(res.group);
       b.fallbackMesh.visible = false;
-    });
-    houseIm.instanceMatrix.needsUpdate = true;
-    if (houseIm.instanceColor) houseIm.instanceColor.needsUpdate = true;
-    houseIm.castShadow = true;
-    houseIm.receiveShadow = true;
-    scene.add(houseIm);
-    onAsyncUpdate?.();
-  }).catch(() => {});
+      onAsyncUpdate?.();
+    }).catch(() => {});
+  });
 
   // 2. Columnar Basalt Fjord Cliffs (./models/basalt_cliff_a.glb — 4 spatial-quadrant frustum-culled InstancedMeshes!)
   extractFloor15InstancedModel('basalt_cliff_a.glb', {
@@ -2889,15 +3311,16 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
 
     // Tight surgical clearance ONLY for walkable switchback road cores & Quench-Vault mouth
     const isOnRampCore = (x, z) => (
-      segDist(x, z, -66, -34, -32, -24).dist < 5.6 || // Ramp A: West Brinehold -> Crustflat
-      segDist(x, z, 58, 32, 32, 42).dist < 5.6 ||     // Ramp B: East Saltledge -> Crustflat
-      segDist(x, z, 36, -124, 8, -148).dist < 6.8 ||  // Ramp C: Anchorpost -> Labyrinth
+      segDist(x, z, -66, -34, -32, -24).dist < 5.2 || // Ramp A: West Brinehold -> Crustflat
+      segDist(x, z, 58, 32, 32, 42).dist < 5.2 ||     // Ramp B: East Saltledge -> Crustflat
+      segDist(x, z, 36, -124, 8, -148).dist < 6.0 ||  // Ramp C: Anchorpost -> Labyrinth
       segDist(x, z, -34, 56, -54, 56).dist < 7.2      // Ramp D: Quench-Vault mouth
     );
+    const halfThick = (asset.size?.z || 9.89) * 0.5;
     const nearNiche = (side, z) => (
       side < 0
-        ? (Math.abs(z + 78) < 6.2 || Math.abs(z - 6) < 6.2 || Math.abs(z - 92) < 6.2)
-        : Math.abs(z + 48) < 6.2
+        ? (Math.abs(z + 78) < 11.5 || Math.abs(z - 6) < 11.5 || Math.abs(z - 92) < 11.5)
+        : Math.abs(z + 48) < 11.5
     );
 
     // Align basalt_cliff_a.glb's wide local X-axis (~14.70m) tangent to the cliff wall and
@@ -2910,9 +3333,10 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
       cliffSpecs.push({ x, y: baseY, z, ry, sx, sy, sz });
     };
 
-    // Contour 1: West Fjord Canyon Wall (z = -172 .. +52, step 7.5m)
-    for (let z = -172; z <= 52; z += 7.5) {
+    // Contour 1: West Fjord Canyon Wall (z = -172 .. +52, step 10.5m)
+    for (let z = -172; z <= 52; z += 10.5) {
       const jz = z + (rnd() - 0.5) * 1.1;
+      if (nearNiche(-1, jz)) continue;
       const cx = fjordCenterX(jz);
       const sl = fjordSlope(jz);
       const floorY = Math.min(2.0, getFloor15Height(cx - 34, jz));
@@ -2924,12 +3348,6 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
         sx = 1.15 + rnd() * 0.14;
         sz = 1.38;
         topY = 30.8;
-      } else if (nearNiche(-1, jz)) {
-        // Recessed directly behind West +20m shelter niches & rescue ladders
-        relX = -52.8;
-        sx = 1.05 + rnd() * 0.13;
-        sz = 1.08;
-        topY = (jz >= -42 && jz <= 46) ? 31.70 : (plateauY + 2.2 + rnd() * 1.6);
       } else if (jz >= -42 && jz <= 46) {
         // Along Brinehold Town Quay (strictly below 32.10m plaza deck)
         relX = -47.4 + (rnd() - 0.5) * 1.8;
@@ -2948,7 +3366,8 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
       addWallPanel(x, jz, 1, -sl, floorY - 2.2, topY, sx, sz);
     }
     // Staggered West-North upper-lip crags to eliminate any smooth upper rim peek-through
-    for (let z = -164; z <= -52; z += 15.0) {
+    for (let z = -164; z <= -52; z += 22.0) {
+      if (nearNiche(-1, z)) continue;
       const cx = fjordCenterX(z);
       const sl = fjordSlope(z);
       const x = cx - 52.0;
@@ -2957,9 +3376,10 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
       addWallPanel(x, z, 1, -sl, plateauY * 0.42, plateauY + 1.8 + rnd() * 1.4, 1.12 + rnd() * 0.18, 1.25);
     }
 
-    // Contour 2: East Fjord Canyon Wall (z = -172 .. +172, step 7.5m; Anchorpost bulge handled by 2b)
-    for (let z = -172; z <= 172; z += 7.5) {
+    // Contour 2: East Fjord Canyon Wall (z = -172 .. +172, step 10.5m; Anchorpost bulge handled by 2b)
+    for (let z = -172; z <= 172; z += 10.5) {
       const jz = z + (rnd() - 0.5) * 1.1;
+      if (nearNiche(1, jz)) continue;
       if (jz >= -145 && jz <= -103) continue;
       const cx = fjordCenterX(jz);
       const sl = fjordSlope(jz);
@@ -2972,12 +3392,6 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
         sx = 1.15 + rnd() * 0.14;
         sz = 1.38;
         topY = 26.8;
-      } else if (nearNiche(1, jz)) {
-        // Recessed directly behind East4 +20m shelter niche & rescue ladder
-        relX = 52.8;
-        sx = 1.05 + rnd() * 0.13;
-        sz = 1.08;
-        topY = plateauY + 1.8 + rnd() * 1.2;
       } else if (jz >= -34 && jz <= 44) {
         // Along Saltledge rim (clear of buildings at x >= 70)
         relX = 48.2 + (rnd() - 0.5) * 1.8;
@@ -2995,8 +3409,17 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
       if (isOnRampCore(x, jz)) continue;
       addWallPanel(x, jz, -1, sl, floorY - 2.2, topY, sx, sz);
     }
+    // Single cleanly recessed backing cliff panel behind each of the 4 +20m shelter niches
+    // Guarantees zero basalt rock protrudes past the niche back edge (n.x - n.dir * 3.6)
+    for (const n of niches) {
+      const sz = 0.95;
+      const sx = 1.05;
+      const backX = n.x - n.dir * (3.6 + halfThick * sz + 0.6);
+      const topY = n.id === 'central' ? 31.6 : (n.id === 'east4' ? 27.5 : 26.0);
+      addWallPanel(backX, n.z, n.dir, 0, -1.5, topY, sx, sz, 0.04);
+    }
     // Second staggered upper-shoulder row along tallest East-South cliffs (z = 52 .. 168)
-    for (let z = 52; z <= 168; z += 14.0) {
+    for (let z = 52; z <= 168; z += 22.0) {
       const cx = fjordCenterX(z);
       const sl = fjordSlope(z);
       const x = cx + 53.5;
@@ -3028,7 +3451,7 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
       const baseY = getFloor15Height(jx, 82) - 2.0;
       addWallPanel(jx, 70.0, 0, 1, baseY, 25.0 + rnd() * 3.5, 1.18 + rnd() * 0.20, 1.75 + rnd() * 0.22);
     }
-    // Contour 5: Carved basalt flanking wing-walls along Ramp A & Ramp B so ramps look cut through rock
+    // Contour 5: Carved basalt flanking wing-walls along Ramp A, B & C so stairways look cut through rock
     const addRampFlanks = (ax, az, bx, bz, startY, endY, capCheck) => {
       const dx = bx - ax;
       const dz = bz - az;
@@ -3037,9 +3460,9 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
       const tz = dz / len;
       const px = -tz;
       const pz = tx;
-      const offset = 9.0; // Clear walkable road width ~9.3m between inner rock faces
+      const offset = 7.2; // Tight frame around 5.6m stone stairway
       for (const side of [-1, 1]) {
-        for (const t of [0.22, 0.50, 0.78]) {
+        for (const t of [0.08, 0.28, 0.50, 0.72, 0.92]) {
           const rx = ax + dx * t + side * px * offset;
           const rz = az + dz * t + side * pz * offset;
           const rampY = startY * (1 - t) + endY * t;
@@ -3050,15 +3473,16 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
     };
     addRampFlanks(-66, -34, -32, -24, 32.0, 0.35, (rx) => (rx < -54 ? 31.70 : 34.0));
     addRampFlanks(58, 32, 32, 42, 28.0, 0.35, (rx) => (rx > 50 ? 28.5 : 31.0));
-    // Fen South Wall facing North into Brine-Mist Fen
-    for (let x = -56; x >= -156; x -= 10.0) {
+    addRampFlanks(36, -124, 8, -148, 22.0, 0.6, () => 24.5);
+    // Fen South Wall facing North into Brine-Mist Fen (leaves SW ramp to Reef-Cove open!)
+    for (let x = -56; x >= -104; x -= 12.0) {
       const baseY = getFloor15Height(x, 148) - 2.0;
-      const topY = getFloor15Height(x, 180) + 2.0;
-      addWallPanel(x, 165, 0, -1, baseY, topY, 1.25 + rnd() * 0.20, 1.65 + rnd() * 0.25);
+      const topY = getFloor15Height(x, 178) + 1.8;
+      addWallPanel(x, 168, 0, -1, baseY, topY, 1.25 + rnd() * 0.20, 1.55 + rnd() * 0.20);
     }
-    // South Shelter Niche (-44, 20, 92) backing basalt buttress anchoring it above the +4m Fen
-    addWallPanel(-49.5, 92, 1, 0, 1.5, 24.5, 0.95, 0.95, 0.12);
-    addWallPanel(-50.5, 86, 1, 0, 1.5, 24.5, 0.95, 0.95, 0.12);
+    // South Shelter Niche (-44, 20, 92) backing basalt buttress anchored behind the back edge (x = -47.6)
+    addWallPanel(-53.6, 92, 1, 0, 1.5, 24.5, 0.95, 0.95, 0.08);
+    addWallPanel(-54.2, 86, 1, 0, 1.5, 24.5, 0.95, 0.95, 0.08);
 
     // Contour 4: Sunken Sluice Gorge flanking walls (keeping |x| < 16.5 clear)
     [
@@ -3088,11 +3512,23 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
     ].forEach(([hx, hz, nx, nz, sx, topY, sz]) => {
       addWallPanel(hx, hz, nx, nz, -1.4, topY, sx, sz, 0.24);
     });
-    for (let x = -46; x <= 46; x += 10.0) {
-      const z = Math.sqrt(182 * 182 - x * x);
-      const baseY = Math.min(1.5, getFloor15Height(x, z - 20)) - 2.0;
-      const topY = getFloor15Height(x, 198) + 2.0;
-      addWallPanel(x, z, -x, -z, baseY, topY, 1.25 + rnd() * 0.22, 1.65 + rnd() * 0.25);
+    // Contour 6: Extended North & South Fjord Canyon Walls out to the R=340m circular disc rim!
+    // Widened spacing (27m) + 1.55x scale halves outer cliff triangles while keeping a seamless canyon wall.
+    for (let z = 180; z <= 318; z += 27.0) {
+      const cx = fjordCenterX(z);
+      const sl = fjordSlope(z);
+      const wTop = getFloor15Height(cx - 60, z) + 1.8;
+      const eTop = getFloor15Height(cx + 60, z) + 1.8;
+      addWallPanel(cx - 49.5, z,  1, -sl, -2.2, wTop, 1.55 + rnd() * 0.16, 1.55);
+      addWallPanel(cx + 49.5, z, -1,  sl, -2.2, eTop, 1.55 + rnd() * 0.16, 1.55);
+    }
+    for (let z = -318; z <= -184; z += 27.0) {
+      const cx = fjordCenterX(z);
+      const sl = fjordSlope(z);
+      const wTop = getFloor15Height(cx - 60, z) + 1.8;
+      const eTop = getFloor15Height(cx + 60, z) + 1.8;
+      addWallPanel(cx - 49.5, z,  1, -sl, -2.2, wTop, 1.55 + rnd() * 0.16, 1.55);
+      addWallPanel(cx + 49.5, z, -1,  sl, -2.2, eTop, 1.55 + rnd() * 0.16, 1.55);
     }
 
     // Partition into 4 frustum-culled spatial quadrant InstancedMeshes (NW, NE, SW, SE = 4 draw calls max)
@@ -3541,7 +3977,7 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
     [-114, 34.18, -7.2, 2.4], [-114, 34.18, 7.2, 2.4],
     [-63, 34.18, -8.2, 2.4], [-63, 34.18, 8.2, 2.4],
     [-89.5, 33.4, -21.6, 3.2], // Klaus molten salt tank glow
-    [-40.9, 22.8, -78, 2.6], [-41.9, 22.8, 6, 2.6], [-40.9, 22.8, 92, 2.6], [41.9, 22.8, -48, 2.6], // Shelter niches
+    [-41.2, 24.15, -78, 1.3], [-42.2, 24.15, 6, 1.3], [-41.2, 24.15, 92, 1.3], [42.2, 24.15, -48, 1.3], // Shelter niches
     [44, 23.6, -122.5, 3.6], // Anchorpost vanguard brazier
     [-78, 58.6, 26, 4.4] // Bell tower alert beacon
   ].forEach((h) => haloCoords.push(h));
@@ -4128,7 +4564,7 @@ const _sharedMonsterCache = new Map();
 // Canonical mapping from Floor 015 wild monster species -> SAO 100 Floors Shared Monster Library (CC BY-SA 4.0)
 const SHARED_MONSTER_MAP = {
   brine_hermit: {
-    file: 'monster_crab.glb',
+    file: 'monster_crab_low.glb',
     targetHeight: 1.28,
     yOffset: 0.0,
     yawOffset: 0,
@@ -4137,7 +4573,7 @@ const SHARED_MONSTER_MAP = {
     clips: { idle: 'idle', walk: 'side', run: 'walk', windup: 'threat', attack: 'pinch', hit: 'hit', death: 'death' }
   },
   sluice_guard: {
-    file: 'monster_lockguard.glb',
+    file: 'monster_lockguard_low.glb',
     targetHeight: 2.85,
     yOffset: 0.0,
     yawOffset: 0,
@@ -4146,7 +4582,7 @@ const SHARED_MONSTER_MAP = {
     clips: { idle: 'idle', walk: 'walk', run: 'walk', windup: 'alert', attack: 'slam', hit: 'hit', death: 'death' }
   },
   reef_monitor: {
-    file: 'monster_reedshade_wolf.glb',
+    file: 'monster_reedshade_wolf_low.glb',
     targetHeight: 1.48,
     yOffset: 0.0,
     yawOffset: 0,
@@ -4170,6 +4606,42 @@ const SHARED_MONSTER_MAP = {
     yawOffset: 0,
     tintHex: 0x627c94,
     tintStrength: 0.18,
+    clips: null
+  },
+  fjord_perch: {
+    file: 'monster_perch_low.glb',
+    targetHeight: 1.22,
+    yOffset: 0.15,
+    yawOffset: 0,
+    tintHex: 0x5ca4b8,
+    tintStrength: 0.18,
+    clips: { idle: 'lurk', walk: 'swim', run: 'swim', windup: 'cue', attack: 'leap', hit: 'hit', death: 'death' }
+  },
+  sluice_scavenger: {
+    file: 'monster_goblin_low.glb',
+    targetHeight: 1.50,
+    yOffset: 0.0,
+    yawOffset: 0,
+    tintHex: 0x6c7c66,
+    tintStrength: 0.18,
+    clips: { idle: 'idle', walk: 'sneak', run: 'run', windup: 'taunt', attack: 'strike', hit: 'hit', death: 'death' }
+  },
+  highland_wolf: {
+    file: 'monster_wasteland_dire_wolf.glb',
+    targetHeight: 1.55,
+    yOffset: 0.0,
+    yawOffset: 0,
+    tintHex: 0x8b98a8,
+    tintStrength: 0.16,
+    clips: null
+  },
+  ruin_sentinel: {
+    file: 'monster_living_heavy_knight.glb',
+    targetHeight: 2.75,
+    yOffset: 0.0,
+    yawOffset: 0,
+    tintHex: 0x3b4e63,
+    tintStrength: 0.20,
     clips: null
   }
 };
@@ -4218,9 +4690,10 @@ function attachSharedMonsterGlb(typeId, rootGroup, fallbackGroup) {
     if (cfg.yawOffset) clone.rotation.y = cfg.yawOffset;
 
     const tintCol = cfg.tintHex != null ? new THREE.Color(cfg.tintHex) : null;
+    const isHeavyMobGlb = !cfg.file.includes('_low.glb');
     clone.traverse((n) => {
       if (!n.isMesh) return;
-      n.castShadow = true;
+      n.castShadow = !isHeavyMobGlb;
       n.receiveShadow = true;
       if (n.isSkinnedMesh) n.frustumCulled = false;
       const mats = Array.isArray(n.material) ? n.material : [n.material];

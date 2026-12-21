@@ -21,7 +21,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 import { Floor015AudioEngine } from './audio-engine.js';
 import { loadSharedGlb, getSharedGltfLoader } from './shared-rig-loader.js';
-import { loadKiritoAvatar } from '../../shared/avatar/kirito-rig.js';
+import { loadFloor15Kirito } from './hero-kirito-loader.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { createFloor15Stats } from './floor-systems.js';
 import { loadFloor15Model } from './world-assets.js';
@@ -1724,7 +1724,7 @@ export class Floor015BossGame {
 
   async _loadSharedCharacterGlbs() {
     const [avatar, allyGlb, swordGlb, rapierGlb, falchionGlb] = await Promise.all([
-      loadKiritoAvatar({ form: 'combat', targetHeight: 1.74, weaponPreset: 'elucidator' }).catch(() => null),
+      loadFloor15Kirito({ form: 'combat', targetHeight: 1.74, weaponPreset: 'elucidator' }).catch(() => null),
       loadSharedGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' }),
       loadSharedGlb('weapon_straight_sword.glb', { targetHeight: 1.20, role: 'weapon_sword' }),
       loadSharedGlb('weapon_rapier.glb', { targetHeight: 1.25, role: 'weapon_rapier' }),
@@ -2718,7 +2718,7 @@ export class Floor015BossGame {
         this._lastAvatarAction = p.action;
         if (p.action === 'attack') this.playerAvatar.playAction(['Slash1', 'Slash2', 'Slash3'][p.comboStep % 3], { fadeIn: 0.06, duration: 0.34 });
         else if (p.action === 'skill') this.playerAvatar.playAction(this.weaponKey === 'hammer' ? 'AxeHeavyCleave' : (this.weaponKey === 'rapier' ? 'RapierFlurry' : 'SkillHorizontal'), { fadeIn: 0.06, duration: 0.52 });
-        else if (p.action === 'parry') this.playerAvatar.playAction('Parry', { fadeIn: 0.05, duration: 0.36 });
+        else if (p.action === 'parry') this.playerAvatar.playAction('Parry', { fadeIn: 0.05, duration: 0.36, loop: false });
         else if (p.action === 'dodge') this.playerAvatar.playAction('DodgeRoll', { fadeIn: 0.06, duration: 0.4 });
       }
       this.playerAvatar.update(dt, {
