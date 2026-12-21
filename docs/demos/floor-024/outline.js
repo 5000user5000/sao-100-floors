@@ -5,13 +5,35 @@
 import * as T from 'three';
 import { createOutline as sharedOutline } from '../../shared/outline/outline.js';
 import { approach } from '../../shared/outline/outline-core.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const LOOK = {color:0xffc47d, width:4}, PER_TARGET = 4, RATE = 7;
+// The shared hull moves each vertex px/viewW in clip space, which spans 2, so a `width` of 8 draws the intended 4 CSS px.
+const LOOK = {color:0xffc47d, width:8}, PER_TARGET = 4, RATE = 7;
 // Width stays the same at every distance, so the camera position is never needed.
 const anywhere = {position:new T.Vector3()};
 
+// Props are flat-shaded: split normals at hard edges push the hull apart there, so most of the ring is hidden
+// behind the prop and only rope and rim edges show. Each hull gets its own welded copy with smooth normals, so it
+// grows evenly all round. Same mesh count, same draw calls; skinned or morphed meshes keep the shared geometry.
+function weld(root, made) {
+  root.traverse(hull => {
+    // The lake is a transparent surface sorted with the hulls; drawn after it, the ring is no longer washed out
+    // wherever water lies behind the target.
+    if (hull.userData.sharedOutline) hull.renderOrder = 1;
+    if (!hull.userData.sharedOutline || hull.userData.welded || hull.isSkinnedMesh || hull.geometry.morphAttributes.position) return;
+    const flat = new T.BufferGeometry();
+    flat.setAttribute('position', hull.geometry.attributes.position);
+    if (hull.geometry.index) flat.setIndex(hull.geometry.index);
+    const smooth = mergeVertices(flat, 1e-3);
+    smooth.computeVertexNormals();
+    hull.geometry = smooth;
+    made.push(smooth);
+    hull.userData.welded = true;
+  });
+}
+
 export function createOutline(targets) {
-  const groups = {};
+  const groups = {}, welded = [];
   for (const [id, roots] of Object.entries(targets)) {
     let left = PER_TARGET;
     groups[id] = [];
@@ -23,6 +45,7 @@ export function createOutline(targets) {
       left -= take;
       const one = sharedOutline(T, {maxMeshes:take, near:Infinity, far:Infinity, cull:Infinity, rate:RATE});
       one.add(id, root, {...LOOK, on:false});
+      weld(root, welded);
       groups[id].push(one);
     }
   }
@@ -43,6 +66,7 @@ export function createOutline(targets) {
     },
     dispose() {
       for (const key in groups) for (const one of groups[key]) one.dispose();
+      for (const geometry of welded) geometry.dispose();
     }
   };
 }
