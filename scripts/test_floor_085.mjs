@@ -507,8 +507,8 @@ await test('生活技能：資料對應共用小遊戲、每區有魚有藥、�
   assert.deepEqual(missingFor(LIFE_DATA.alchemy[0], { count: () => 0 }), LIFE_DATA.alchemy[0].order);
   assert.equal(gameHour(true), 22); assert.ok(['clear', 'fog', 'rain'].includes(weatherAt(0)));
   assert.equal(await loadMinigames('./no-such-dir/'), null);
-  // 開關：預設關閉（共用小遊戲尚未合併），網址 ?minigames=1 打開；關閉時 init 不載入模組
-  assert.equal(FLOOR.minigames, false); assert.equal(minigamesEnabled(''), false); assert.equal(minigamesEnabled('?nologin&minigames=1'), true);
+  // 開關：生活技能已開啟（共用小遊戲在 main）；網址 ?minigames=1 也能打開；init 傳 false 時不載入模組
+  assert.equal(FLOOR.minigames, true); assert.equal(minigamesEnabled(''), true); assert.equal(minigamesEnabled('?nologin&minigames=1'), true);
   const L = Object.create(Life.prototype); L.spots = []; let loaded = false;
   assert.equal(await Life.prototype.init.call(Object.assign(L, { scene: { add: () => { loaded = true; } } }), [{ kind: 'herbs', x: 0, y: 0 }], './x/', false), false);
   assert.equal(L.spots.length, 0); assert.equal(loaded, false);

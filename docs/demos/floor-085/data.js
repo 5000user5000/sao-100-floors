@@ -1,8 +1,8 @@
 // 第 85 層場景資料（原創布局提案，依 .omc layout/map.yaml）。純資料與幾何函式，不依賴 three.js，供 scripts/test_floor_085.mjs 檢查。
 // 座標：轉移門廣場為原點，x 向東、y 向北（公尺）。three.js 世界座標為 (x, 高度, -y)。
 
-// minigames：docs/shared/minigames 合併進 main 後改為 true；之前只在網址加 ?minigames=1 時載入（本機測試用）
-export const FLOOR = { number: 85, title: '尼德拉特與清流石窟', center: { x: 0, y: 700 }, radius: 900, minigames: false };
+// minigames：生活技能（釣魚、採藥、採礦、煉金），載入 docs/shared/minigames
+export const FLOOR = { number: 85, title: '尼德拉特與清流石窟', center: { x: 0, y: 700 }, radius: 900, minigames: true };
 
 export const NODES = [
   { id: 'nidrat', n: 1, name: '尼德拉特·轉移門廣場', short: '尼德拉特', x: 0, y: 0, safe: true },
