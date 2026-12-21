@@ -66,19 +66,20 @@ export function nearestLandmark(at, landmarks = [], reach = PHOTO_DEFAULTS.landm
 export const partyHeading = (at, heading, landmark) => landmark ? headingTo(landmark.at,at) : heading;
 
 // Camera for one picture. framing 'half': chests of all three, FOV 35. 'full': whole bodies with the landmark on a third.
-// ground: feet height. aspect: width/height of the picture.
-export function frameShot({spots, ground = 0, heading, framing = 'half', aspect = 16/9, landmark = null, d = PHOTO_DEFAULTS}) {
+// ground: feet height. aspect: width/height of the picture. raise: metres a pose reaches above the heads (raised swords),
+// which the half shot takes in by looking higher and standing back.
+export function frameShot({spots, ground = 0, heading, framing = 'half', aspect = 16/9, landmark = null, raise = 0, d = PHOTO_DEFAULTS}) {
   const cx = spots.reduce((s,p) => s+p.x,0)/spots.length, cz = spots.reduce((s,p) => s+p.z,0)/spots.length;
   const span = Math.max(.8,...spots.map(p => Math.hypot(p.x-cx,p.z-cz)))+.55;
   const [fx,fz] = fwd(heading), [rx,rz] = right(heading);
   const fov = framing === 'full' ? d.fullFov : d.halfFov, half = Math.tan(fov*rad/2);
   if (framing === 'half') {
     // Width of the trio and a head-and-chest height of about 1.2 m both fit.
-    const dist = Math.max(span/(half*aspect),.62/half)+.4, y = ground+d.chest+.18;
+    const dist = Math.max(span/(half*aspect),(.62+raise/2)/half)+.4, y = ground+d.chest+.18+raise/2;
     return {fov,pos:[cx+fx*dist,y+.15,cz+fz*dist],look:[cx,y-.02,cz]};
   }
-  // Whole bodies (about 2 m with headroom) fill two thirds of the height.
-  const dist = Math.max(1.6/half,span*1.5/(half*aspect))+.8, y = ground+1.05;
+  // Whole bodies (about 2 m with headroom) fill two thirds of the height; with a landmark the camera stands back for it.
+  const dist = Math.max(1.6/half,span*1.5/(half*aspect))+(landmark ? 2.6 : .8), y = ground+1.05;
   let shift = 0;
   if (landmark) {
     // Turn the camera so that the party sits on one third and the landmark on the other.
@@ -86,7 +87,7 @@ export function frameShot({spots, ground = 0, heading, framing = 'half', aspect 
     shift = (across >= 0 ? -1 : 1)*span*.55;
   }
   const pos = [cx+fx*dist+rx*shift*.6,y+.55,cz+fz*dist+rz*shift*.6];
-  const look = [cx-rx*shift,y+(landmark ? .35 : 0),cz-rz*shift];
+  const look = [cx-rx*shift,y+(landmark ? .75 : 0),cz-rz*shift];
   return {fov,pos,look};
 }
 

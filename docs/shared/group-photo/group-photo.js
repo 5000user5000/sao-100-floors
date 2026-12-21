@@ -79,8 +79,9 @@ export function createGroupPhoto(options) {
     for (const b of buttons) b.setAttribute('aria-disabled',String(!r.ok));
   }
 
-  // Hides what stands between the camera and the party, and moves the camera in or up past what cannot be hidden.
-  function clearView(pos, look) {
+  // Hides what stands between the camera and the party, and props in the near half of the picture (a notice board in
+  // the foreground), and moves the camera in or up past what cannot be hidden. Things over 12 m (houses, ground) stay.
+  function clearView(pos, look, fov = camera.fov) {
     const keep = new Set(cast.map(c => c.actor.object).filter(Boolean)), box = new THREE.Box3(), size = new THREE.Vector3(), p = new THREE.Vector3();
     const a = new THREE.Vector3(...pos), heads = cast.map(c => new THREE.Vector3(c.x,c.y+1.5,c.z)), hidden = [];
     const kept = o => { for (let n = o; n; n = n.parent) if (keep.has(n)) return true; return false; };
@@ -95,10 +96,17 @@ export function createGroupPhoto(options) {
         if (k < 4) a.lerp(target,.18); else a.y += .6;
       }
     }
+    const ahead = new THREE.Vector3(...look).sub(a), reach = ahead.length(), c = new THREE.Vector3();
+    ahead.normalize();
+    const wide = Math.tan(fov*Math.PI/360)*Math.max(1,innerWidth/Math.max(1,innerHeight));
     scene.traverse(o => {
       if (!o.visible || !o.isMesh || o.isInstancedMesh || kept(o)) return;
       box.setFromObject(o);
       if (box.isEmpty() || box.getSize(size).length() > 12) return;
+      // In the near half of the picture: in front of the camera, inside the frame, well short of the party.
+      box.getCenter(c).sub(a);
+      const along = c.dot(ahead);
+      if (along > .3 && along < reach*.6 && c.addScaledVector(ahead,-along).length() < along*wide+size.length()/2) { o.visible = false; hidden.push(o); return; }
       box.expandByScalar(.15);
       for (const head of heads) for (let i = 1; i < 16; i++) {
         if (!box.containsPoint(p.lerpVectors(a,head,i/16))) continue;
@@ -114,11 +122,38 @@ export function createGroupPhoto(options) {
     camera.lookAt(...shot.look);
     if (camera.fov !== shot.fov) { camera.fov = shot.fov; camera.updateProjectionMatrix(); }
   }
+  // How much of the picture something that cannot be hidden covers in front of the party: rays on a 5 x 3 grid.
+  function clutter(shot) {
+    const eye = camera.clone(), ray = new THREE.Raycaster(), keep = new Set(cast.map(c => c.actor.object).filter(Boolean));
+    eye.position.set(...shot.pos); eye.fov = shot.fov; eye.lookAt(...shot.look); eye.updateProjectionMatrix(); eye.updateMatrixWorld();
+    const reach = eye.position.distanceTo(new THREE.Vector3(...shot.look));
+    const shown = o => { for (let n = o; n; n = n.parent) { if (!n.visible) return false; if (keep.has(n)) return false; } return true; };
+    let n = 0;
+    for (const x of [-.8,-.4,0,.4,.8]) for (const y of [-.5,0,.5]) {
+      ray.setFromCamera({x,y},eye); ray.far = reach*.6;
+      if (ray.intersectObjects(scene.children,true).some(h => h.object.isMesh && shown(h.object))) n++;
+    }
+    return n;
+  }
   function shotFor(kind) {
     const spots = cast.map(c => c.spot), y = Math.min(...cast.map(c => c.y));
-    const shot = frameShot({spots,ground:y,heading,framing:kind,aspect:innerWidth/Math.max(1,innerHeight),landmark:kind === 'full' ? landmark : null,d});
-    shot.pos = clearView(shot.pos,shot.look);
-    return shot;
+    const shot = frameShot({spots,ground:y,heading,framing:kind,aspect:innerWidth/Math.max(1,innerHeight),landmark:kind === 'full' ? landmark : null,
+      raise:timeline?.pose?.raise ?? 0,d});
+    shot.pos = clearView(shot.pos,shot.look,shot.fov);
+    if (kind !== 'full') return shot;
+    // A whole-body picture looks past a building corner or a stall roof: if one stands in front, the camera walks
+    // round the party (up to 30 degrees each way) to where the least of the picture is covered.
+    let best = shot, worst = clutter(shot);
+    const [lx,,lz] = shot.look;
+    for (const turn of [15,-15,30,-30]) {
+      if (!worst) break;
+      const a = turn*Math.PI/180, dx = shot.pos[0]-lx, dz = shot.pos[2]-lz;
+      const other = {...shot,pos:[lx+dx*Math.cos(a)+dz*Math.sin(a),shot.pos[1],lz-dx*Math.sin(a)+dz*Math.cos(a)]};
+      other.pos = clearView(other.pos,other.look,other.fov);
+      const n = clutter(other);
+      if (n < worst) { best = {...other,turn:a}; worst = n; }
+    }
+    return best;
   }
 
   async function open() {
@@ -144,7 +179,7 @@ export function createGroupPhoto(options) {
     // The companions load while the leader turns; one that is not there in 0.6 s, or whose way in is blocked, fades in.
     let late = false;
     const timer = new Promise(r => setTimeout(() => { late = true; r(); },600));
-    const loads = layout.layout === 'solo' ? [] : ids.map(id => loadCompanion(id,{low:phone}).catch(() => null));
+    const loads = layout.layout === 'solo' ? [] : ids.map(id => loadCompanion(id,{low:phone}).catch(error => { console.warn('合照同伴載入失敗',id,error); return null; }));
     await Promise.race([Promise.all(loads),timer]);
     const actors = await Promise.all(loads);
     if (!timeline) { actors.forEach(a => a?.leave()); return false; }
@@ -269,7 +304,9 @@ export function createGroupPhoto(options) {
         if (actor === leader) { c.h = angleLerp(c.h,heading,Math.min(1,dt*8)); actor.place({x:c.x,y:c.y,z:c.z,heading:c.h}); }
         continue;
       }
-      actor.place({x:c.spot.x,y:c.y,z:c.spot.z,heading:c.spot.heading});
+      // Faces follow a camera that walked round the party for the whole-body picture.
+      const turn = framing === 'full' && phase !== 'pose' ? view?.turn ?? 0 : 0;
+      actor.place({x:c.spot.x,y:c.y,z:c.spot.z,heading:c.spot.heading+turn});
       actor.opacity?.(1);
       const since = timeline.since(c.slot);
       if (since < 0) actor.walk?.({speed:0,dt,time});
@@ -279,6 +316,7 @@ export function createGroupPhoto(options) {
       actor.face?.({smile:since < 0 ? .3 : 1,blink:wink ? 1 : 0,time});
     }
     // The camera: wide while the party gathers, then pushes in over d.push seconds.
+    if (!view) return;
     if (phase === 'enter' || phase === 'pose' || phase === 'leave') aimAt(blend(from,view,phase === 'leave' ? 1-k : Math.min(1,timeline.phase === 'enter' ? k : 1)));
     else if (phase === 'push') {
       if (!cast.target || cast.target.kind !== framing) cast.target = {kind:framing,...(framing === 'full' ? view : shotFor('half'))};
