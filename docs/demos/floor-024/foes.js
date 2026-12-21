@@ -400,7 +400,8 @@ export function createFoes(places, {stand, random = Math.random, emit = () => {}
   return {
     all:crowd, shots:shots.all, player,
     // Any of them after the player, and no more than 20 m away.
-    get engaged() { return crowd.some(foe => foe.fighting && Math.hypot(foe.x-player.x,foe.z-player.z) < limits.near); },
+    // Also a live one that has not noticed the player yet, once within 8 m, so the sword is out before the first blow.
+    get engaged() { return crowd.some(foe => foe.alive && Math.hypot(foe.x-player.x,foe.z-player.z) < (foe.fighting ? limits.near : 8)); },
     get left() { return crowd.some(foe => foe.alive); },
     // One step of 1/60 s. The player's place is written into `player` before.
     step() {
