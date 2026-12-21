@@ -25,7 +25,7 @@ export const crowdRoutes = [
 ];
 
 // How many show at once: the laptop draws more than the phone, the budget stays the same.
-export const crowdCap = {laptop:30,phone:10};
+export const crowdCap = {laptop:18,phone:8};
 export const crowdPool = 110;
 // Bodies of the crowd. The laptop adds two of the walking townspeople's bodies (porter, matron: no named story NPC), always in
 // crowd clothes so they never read as the walker himself, and the four passers-by made for the crowd (two children, two old
