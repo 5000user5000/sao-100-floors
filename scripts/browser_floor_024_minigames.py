@@ -182,10 +182,22 @@ def play_brew(page):
     button(page, "出鍋")
 
 
-def go(page, x, y, label):
+def go(page, x, y, label, tap=True):
     page.evaluate(f"test24.player.set({x},.8,{-y})")
     page.wait_for_function(f"document.querySelector('#inspect')?.textContent.includes('{label}')", timeout=20000)
-    page.locator("#inspect").tap()
+    if tap:
+        page.locator("#inspect").tap()
+
+
+KIT_LABEL = "向澄領取第一套釣具"
+
+
+def check_kit_prompt(page):
+    # The kit desk must win over the net mender (folk-places.js) and the logbook beside it, and stay put.
+    go(page, *KIT, KIT_LABEL, tap=False)
+    page.wait_for_timeout(600)
+    text = page.locator("#inspect").text_content()
+    assert KIT_LABEL in text and "補網" not in text, text
 
 
 def morning(page):
@@ -204,6 +216,13 @@ def run(opened):
             assert page.evaluate("test24.life.spots().length") == 0
         print("minigames: flag off only (set F024_MINIGAMES to play them)")
         return
+    # Desktop: the same prompt at the kit desk.
+    with opened() as page:
+        page.wait_for_function("test24.life.on", timeout=15000)
+        morning(page)
+        check_kit_prompt(page)
+        print("kit prompt (desktop):", page.locator("#inspect").text_content())
+
     with opened(**PHONE) as page:
         page.wait_for_function("test24.life.on", timeout=15000)
         morning(page)
@@ -221,6 +240,7 @@ def run(opened):
         print("herbs:", "picked" if herb_ok else "failed", page.evaluate("test24.herbs.state('herb-white-seam:0')"))
 
         # Fishing at the dawn harbour with one bait, after 澄 hands out the first kit.
+        check_kit_prompt(page)
         go(page, *KIT, "釣具")
         page.wait_for_function("test24.bag.hasKeyItem('f024_gear_01')", timeout=5000)
         page.evaluate("test24.bag.add('bait',1)")
@@ -256,6 +276,7 @@ def run(opened):
         page.wait_for_function("test24.life.on", timeout=15000)
         page.evaluate("test24.bag.add('bait',1)")
         morning(page)
+        check_kit_prompt(page)
         go(page, *KIT, "釣具")
         go(page, -431, -6, "釣魚")
         wait_game(page, "fishing")
