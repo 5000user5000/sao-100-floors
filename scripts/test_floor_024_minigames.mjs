@@ -45,9 +45,9 @@ function make({games = true, hours = 8, weather = 'clear', boss = false, ready =
   return {store,bag,wallet,life,herb,clock,said,picked,brewed,caught};
 }
 
-test('the flag is a plain constant and stays off until docs/shared/minigames is in the repo', () => {
+test('the flag is a plain constant and is on once docs/shared/minigames is in the repo', () => {
   assert.equal(typeof minigames,'boolean');
-  if (!existsSync(join(root,'docs/shared/minigames/index.js'))) assert.equal(minigames,false);
+  assert.equal(minigames,existsSync(join(root,'docs/shared/minigames/index.js')));
 });
 
 test('data: every fish has a spot and a bite window, the herbs and recipes carry the game fields', () => {
