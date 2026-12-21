@@ -682,11 +682,14 @@ function frame() {
   music.update(dt);
   if (!(fight.tri.engaged && !fight.tri.dead)) music.play(zoneTrack(node.id));
   hud.update(state, state.yaw, node, inZone);
+  statusHud?.(dt);
   post.render(scene, camera);
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 1) { fpsEl.textContent = `${Math.round(fpsN / fpsAcc)} fps · ${stats().calls} calls · ${(stats().triangles / 1000).toFixed(1)}k tris`; fpsAcc = fpsN = 0; }
   requestAnimationFrame(frame);
 }
+const statusHud = new URLSearchParams(location.search).has('statushud')
+  ? (await import('./status-hud-demo.js')).attachStatusHud({ fight, story, hud, state }) : null;
 requestAnimationFrame(frame);
 loadEl.remove();
 
