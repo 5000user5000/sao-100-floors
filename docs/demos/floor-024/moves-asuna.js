@@ -156,21 +156,8 @@ export const asunaSkills = [
     {at:24,right:[.4,0],step:.28},{at:27,left:[-.3,.06]},{at:30,left:[-.14,0],step:.38},
     {at:52,left:[-.14,0],step:.38},{at:58,right:[.34,.12]},{at:62.5,right:[.5,0],step:.68},
     ...last(62,.42,.2)
-  ]),settle},
-  // Five from the upper right to the lower left, five from the upper left to the lower right, and the eleventh where they cross.
-  {id:'mothers_rosario',slot:'burst',name:'聖母聖詠',windup:22,active:86,recover:36,foot:[[0,'right'],[49,'left'],[90,'right']],thrust:true,then:0,fixed:true,light:'purple',linger:.8,
-    damage:[370,370,370,370,370,370,370,370,370,370,2100],hits:[[22,25],[28,31],[34,37],[40,43],[46,49],[60,63],[66,69],[72,75],[78,81],[84,87],[103,108]],
-    stop:[2,2,2,2,2,2,2,2,2,2,12],heavy:[false,false,false,false,false,false,false,false,false,false,true],path:inOrder([
-    {at:5,twist:-14,lean:0,hips:[-.04,-.08],hand:[.24,.26,1.3],blade:[.8,.1,.6]},
-    {at:13,twist:-50,lean:-4,hips:[-.1,-.16],hand:[.02,.33,1.35],blade:[.97,.06,.22]},
-    {at:17.5,twist:-48,lean:-4,hips:[-.1,-.17],hand:[.02,.33,1.35],blade:[.97,.06,.22]},
-    {at:20,right:[.28,.08]},{at:23,right:[.42,0],step:.28},
-    ...stabs([[22,.44,.46],[28,.22,.23],[34,0,0],[40,-.22,-.23],[46,-.44,-.46]]),
-    {at:49,right:[.42,0],step:.28},{at:53,left:[-.3,.07]},{at:57,left:[-.16,0],step:.4},
-    {at:54,twist:-30,lean:2,hips:[-.02,-.12],hand:[.08,.3,1.34],blade:[.96,-.2,.2]},
-    ...stabs([[60,-.44,.46],[66,-.22,.23],[72,0,0],[78,.22,-.23],[84,.44,-.46]]),
-    {at:90,left:[-.16,0],step:.4},{at:98,right:[.34,.15]},{at:103.5,right:[.56,0],step:.76},
-    {at:93,twist:-50,lean:-4,hips:[-.1,-.16],hand:[-.12,.33,1.24],blade:[.99,-.08,.06]},
-    ...last(103)
   ]),settle}
 ];
+
+// Mother's Rosario is Yuuki's now (moves-yuuki.js), made of the same thrusts (moves-yuuki.js).
+export { stabs, last, inOrder };

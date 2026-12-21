@@ -1,6 +1,7 @@
 // Yuuki, a third hero for trying out: heroes.js takes her in as slot 3. This file holds her numbers and may be read without a browser.
-// She fights with Kirito's movements and her own sword (arms_yuuki.glb).
+// She fights with her own cuts and skills (moves-yuuki.js), Kirito's guard and her own sword (arms_yuuki.glb).
 import { paintExpression } from '../../shared/avatar/expression.js';
+import { ready, yuukiMoves, yuukiSkills } from './moves-yuuki.js';
 const pair = (key,name) => [[key+'R',name+'R'],[key+'L',name+'L']];
 
 export const rig = {
@@ -33,7 +34,7 @@ const gait = base => ({...base,
 // Enters her in the lists that the fight, the weapons and the skill book read.
 export function enlist(fighters, gaits) {
   fighters.yuuki = {...fighters.kirito,id:'yuuki',height:1.58,shoulder:[-.004,.106,1.226],waist:.865,upper:.222,lower:.194,draw:fighters.asuna.draw,
-    drawnLength:1.035,letter:'Y',arms:{file:'./arms_yuuki.glb',guard:.115,sheathed:.115}};
+    drawnLength:1.035,letter:'Y',ready,moves:yuukiMoves,skills:yuukiSkills,glow:'#b48cff',second:'#e6d6ff',arms:{file:'./arms_yuuki.glb',guard:.115,sheathed:.115}};
   gaits.yuuki = gait(gaits.kirito);
 }
 
