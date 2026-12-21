@@ -27,6 +27,8 @@ export async function createSharedHud(act, parts = load) {
       if (id === 'combat.burst') return phase === 'stop' ? 'accepted' : yes(act.skill('leap'));
       if (id === 'world.interact') return yes(act.use());
       if (id === 'ui.wheel') return 'accepted';
+      // 左上選單鈕：展開／收起本層按鈕列（地圖、夜晚、音樂、日誌、百層塔圖）
+      if (id === 'ui.back') { const d = document.documentElement.dataset; d.f85menu = d.f85menu === 'open' ? '' : 'open'; return 'accepted'; }
       // 點一下閃避，按住奔跑；接戰中不跑
       if (id === 'move.sprint') {
         if (phase === 'tap') return yes(act.dodge());
@@ -38,6 +40,8 @@ export async function createSharedHud(act, parts = load) {
     },
     reset() { held.clear(); act.run(false); }
   });
+  // 點了選單裡的按鈕就收起選單
+  document.querySelector('.btns')?.addEventListener('click', () => { document.documentElement.dataset.f85menu = ''; });
   let storage = null; try { storage = localStorage; } catch {}
   const touch = shared.createTouchHud({ bridge, storage });
   touch.setSkills([{ id: 'arc', label: ['水平迴旋', ''] }, { id: 'leap', label: ['音速衝擊', ''] }]);
