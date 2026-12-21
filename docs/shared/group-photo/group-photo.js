@@ -122,7 +122,8 @@ export function createGroupPhoto(options) {
     camera.lookAt(...shot.look);
     if (camera.fov !== shot.fov) { camera.fov = shot.fov; camera.updateProjectionMatrix(); }
   }
-  // How much of the picture something that cannot be hidden covers in front of the party: rays on a 5 x 3 grid.
+  // How much of the picture something that cannot be hidden covers in front of the party (up to 80% of the way to
+  // it): rays on a 5 x 3 grid.
   function clutter(shot) {
     const eye = camera.clone(), ray = new THREE.Raycaster(), keep = new Set(cast.map(c => c.actor.object).filter(Boolean));
     eye.position.set(...shot.pos); eye.fov = shot.fov; eye.lookAt(...shot.look); eye.updateProjectionMatrix(); eye.updateMatrixWorld();
@@ -130,7 +131,7 @@ export function createGroupPhoto(options) {
     const shown = o => { for (let n = o; n; n = n.parent) { if (!n.visible) return false; if (keep.has(n)) return false; } return true; };
     let n = 0;
     for (const x of [-.8,-.4,0,.4,.8]) for (const y of [-.5,0,.5]) {
-      ray.setFromCamera({x,y},eye); ray.far = reach*.6;
+      ray.setFromCamera({x,y},eye); ray.far = reach*.8;
       if (ray.intersectObjects(scene.children,true).some(h => h.object.isMesh && shown(h.object))) n++;
     }
     return n;
