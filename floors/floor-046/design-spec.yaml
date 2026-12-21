@@ -49,7 +49,7 @@ floor_layout:
     id: "wordless_hall_court"
     name_zh: "無字殿院"
     location: "天青水園最北端"
-    size_m: [64, 56]
+    size_m: [64, 83]
     open_sky: true                  # 露天天井，淨高滿足 ART_DIRECTION_BIBLE 挑高 ≥ 18 m
     door: { name_zh: "Boss 大門", wall: "南", height_m: 9, material: "素木雙扇，銅門釘，無匾無字" }
     pond_diameter_m: 40             # 與 boss.md phase2_reflection.pond_diameter_m 一致
