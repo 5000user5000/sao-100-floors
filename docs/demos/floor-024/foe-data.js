@@ -32,10 +32,10 @@ export const foes = {
     rest:['feed','idle'],notice:{clip:'idle',steps:20},stand:'idle',hit:['hit',36],death:['death',132],
     poise:{most:1300,steps:30,calm:240},
     attacks:[
-      // The first is always this one, and a pinch comes at most once between two of them.
-      {id:'charge',again:true,range:[1.1,4.5],warn:120,lock:100,end:234,damage:900,heavy:true,parry:true,clips:[[0,'threat'],[120,'charge']],
+      // From a little way off it charges; right in front of it, it pinches. Never two pinches running.
+      {id:'charge',again:true,range:[1.8,4.5],warn:120,lock:100,end:234,damage:900,heavy:true,parry:true,clips:[[0,'threat'],[120,'charge']],
         rush:[132,162,3.5],carry:1.7,strike:[154,162],thick:.22,side:-.1,weak:[162,234],pause:[40,80],bubbles:[18,120]},
-      {id:'pinch',range:[0,1.95],warn:42,lock:34,end:96,damage:600,parry:true,clips:[[0,'pinch']],after:'charge',
+      {id:'pinch',range:[0,1.95],warn:42,lock:34,end:96,damage:600,parry:true,clips:[[0,'pinch']],
         strike:[44,50],carry:1.7,thick:.2,side:-.1,pause:[40,80]}
     ]
   },
