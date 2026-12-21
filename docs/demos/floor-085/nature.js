@@ -139,6 +139,8 @@ export function buildRoute(ground, lowSpec) {
   c *= 1.0 - 0.5 * smoothstep(0.48, 0.64, wn) * gz;
   { float gd = sin(q.x * 0.19 + sin(q.y * 0.13) * 1.8) * sin(q.y * 0.17 + sin(q.x * 0.11) * 2.0) + 0.3 * sin(q.x * 0.47 - q.y * 0.39);
     c *= mix(vec3(0.62, 0.66, 0.76), vec3(1.25, 1.12, 0.92), smoothstep(0.0, 0.35, gd)); } // R11 grotto-inner 日斑，與地表同步
+  { float wd = distance(q, vec2(14.5, -1250.0)) + 0.9 * sin(q.x * 1.7 + q.y * 0.9) + 0.5 * sin(q.y * 2.3 - q.x * 1.1);
+    c *= mix(vec3(1.0), vec3(0.5, 0.56, 0.62), 1.0 - smoothstep(4.0, 8.5, wd)); } // R21 石階前濕帶（偏冷壓暗）
   diffuseColor.rgb = c; }`);
     };
     if (!cave) m.material.onBeforeCompile = (sh) => {

@@ -107,8 +107,8 @@ export function buildPlazaDress(scene, env, lowSpec) {
   }
   const jm = new T.Mesh(mergeGeos(jg), new T.MeshBasicMaterial({ map: joints, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
   jm.name = 'plaza-joints'; jm.renderOrder = 1;
-  const sh = new T.Mesh(new T.RingGeometry(23.5, 27.5, 72).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: canvasTex(256, 8, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(20,30,10,0.55)'); g.addColorStop(1, 'rgba(20,30,10,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false }));
-  { const p = sh.geometry.attributes.position, uv = sh.geometry.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (Math.hypot(p.getX(i), p.getZ(i)) - 23.5) / 4, 0.5); }
+  const sh = new T.Mesh(new T.RingGeometry(23.5, 26, 72).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: canvasTex(256, 8, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(20,30,10,0.28)'); g.addColorStop(1, 'rgba(20,30,10,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false }));
+  { const p = sh.geometry.attributes.position, uv = sh.geometry.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (Math.hypot(p.getX(i), p.getZ(i)) - 23.5) / 2.5, 0.5); }
   sh.position.y = 0.66; sh.name = 'plaza-contact-shadow';
   scene.add(jm, sh); out.push(jm, sh);
   // 花圃：門後兩段弧，紅黃花卡＋深色土帶
@@ -394,6 +394,9 @@ export function buildPassageDress(scene, bridges) {
   const s0 = Math.min(...dp.map((p) => p[3])), ap = [];
   for (let s = s0 - 45; s <= s0 + 0.3; s += 1.5) { const x = lk.x + ux * s, y = lk.y + uy * s; ap.push([x, heightAt(x, y) + 0.14, -0, s]); ap[ap.length - 1] = [x, y, heightAt(x, y) + 0.14, s]; }
   const appr = strip(ap, 1.7, cob, 3.4); appr.name = 'bridge-approach'; appr.material.map.repeat.set(1, 1);
+  appr.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float ex = 1.0 - smoothstep(0.02, 0.24, min(vMapUv.x, 1.0 - vMapUv.x) + 0.04 * sin(vMapUv.y * 23.0));
+  outgoingLight *= mix(vec3(1.0), vec3(0.3, 0.4, 0.24), ex); } // R21 卵石引道兩緣壓暗帶苔（光照後），貼著路幾何走
+#include <opaque_fragment>`); }; appr.material.customProgramCacheKey = () => 'appr-r21';
   // 雕花欄板：橋面兩側低欄（壓頂＋雕紋欄板），合併兩次繪製
   const band = carvedBand(); band.wrapS = T.RepeatWrapping;
   const pg = [], ck = new Kit();
