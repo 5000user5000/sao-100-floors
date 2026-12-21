@@ -354,7 +354,7 @@ const nearLayer = createNearLayer({scene,camera});
     games:() => life.on,play:(...a) => life.play(...a),teach:who => life.teach(who),chat:(who,h) => life.chat(who,h),brewed:(item,info) => dayBoard?.brewed(item,info)});
   // The shared minigames load only when minigame-flag.js is on; until then life.on is false and nothing of it shows.
   const bossDown = () => readFlags(store,{review,listed:params.get('flag')}).has(flags.bellbackDefeated);
-  const life = createLife({mg:null,store,bag,wallet,sfx,hours:() => clock.time.hours,weather:() => lastTrip?.weather ?? 'clear',winter:() => Boolean(winter?.open),bossDown,
+  const life = createLife({mg:null,store,bag,wallet,sfx,sfxLevel:() => sound.on ? settings.get('sfx') ?? .8 : 0,hours:() => clock.time.hours,weather:() => lastTrip?.weather ?? 'clear',winter:() => Boolean(winter?.open),bossDown,
     busy:() => paused(),hurt:() => vitals.now,say:text => progress.say(text),names:id => itemTable[id]?.[0] ?? id,caught:(item,info) => dayBoard?.caught(item,info),
     mount:(game,o) => mountLife(game,o,mg)});
   let mg = null;
