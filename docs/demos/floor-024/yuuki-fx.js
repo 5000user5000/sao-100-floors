@@ -175,7 +175,7 @@ export function createYuukiFx(scene, {calm = false, quality = () => 'laptop'} = 
       case 'dash':
         if (c.start) between(spawn(K.fork,ALONG,at,1,.9,.55+sig.linger,pal.light),a.copy(at).setY(at.y+.4),b.copy(at).addScaledVector(fwd,ctx.dash+.8).setY(at.y+.4));
         return;
-      case 'wheel': {
+      case 'round': {
         if (c.start || !alive(wheel)) {
           wheel = spawn(K.wheel,UPRIGHT,a.copy(at).addScaledVector(fwd,.7).setY(at.y+1.2),1.7,1.7,1,pal.light);
           wheel.axis.copy(fwd);

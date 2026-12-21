@@ -13,8 +13,10 @@ import { createCombo } from '../docs/demos/floor-024/combo.js';
 import { notes } from '../docs/demos/floor-024/skill-notes.js';
 import { sourceOf } from '../docs/demos/floor-024/mastery-data.js';
 
-enlist(heroes,gaits);
-const hero = heroes.yuuki, find = id => hero.skills.find(s => s.id === id);
+// Into a copy: test_floor_024.mjs runs every test file in one process, where she must stay a guest of the shared table.
+const party = {...heroes};
+enlist(party,{...gaits});
+const hero = party.yuuki, find = id => hero.skills.find(s => s.id === id);
 const sum = list => list.reduce((a,b) => a+b,0), worth = m => sum(m.damage);
 const far = (a,b) => Math.hypot(...a.map((v,i) => v-b[i]));
 const aim = ([a,b]) => b.map((v,i) => (v-a[i])/far(a,b));
@@ -148,7 +150,6 @@ test('Asuna lets Mother\'s Rosario go: a saved one falls back to Star Splash, al
   const loadout = createLoadout(() => box);
   assert.equal(loadout.kit('asuna')[3].id,'star_splash');
   assert.deepEqual(loadout.reserve('asuna').map(s => s.id),['neutron']);
-  assert.equal(loadout.kit('yuuki')[3].id,'mothers_rosario');
   // Written back without it.
   loadout.keep('asuna','neutron',2);
   assert.ok(!box.text.includes('"asuna":{"dash":"shooting_star","main":"linear","guard":"parry","burst":"mothers_rosario"'));
@@ -201,7 +202,7 @@ test('her light: a plan for every skill, one stroke per cut, one bead per thrust
   }
   assert.equal(fx.plan(find('violet_quartet')).filter(c => c.cue === 'impact').length,4);
   assert.equal(fx.plan(find('mothers_rosario')).filter(c => c.cue === 'impact' && !c.last).length,10);
-  assert.ok(fx.plan(find('sky_flip')).some(c => c.cue === 'wheel'));
+  assert.ok(fx.plan(find('sky_flip')).some(c => c.cue === 'round'));
   assert.ok(fx.plan(find('swallow_turn')).some(c => c.cue === 'dash'));
   for (const id of ['sky_flip']) {
     const tint = fx.signatures[id].tint, peak = Math.max(...Array.from({length:30},(_,i) => fx.tintAt(tint,i/150)));

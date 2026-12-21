@@ -10,7 +10,7 @@ export const palette = {light:'#b48cff',second:'#e6d6ff',core:'#ffffff',deep:'#3
 export const signatures = {
   swallow_turn:{dash:'fork',impact:'fan',linger:.4},
   violet_quartet:{release:'zigzag',impact:'zigzag',linger:.5},
-  sky_flip:{windup:'wheel',impact:'wings',linger:.5,tint:{color:'#7a4cff',alpha:.3,seconds:.18}},
+  sky_flip:{windup:'round',impact:'wings',linger:.5,tint:{color:'#7a4cff',alpha:.3,seconds:.18}},
   // No tint of its own: the burst's cut-in already flashes at its last blow.
   mothers_rosario:{impact:'rosary',linger:.8},
   // The counter after a parry: a flash where the blow was turned aside, then a half-moon of the backhand.
@@ -34,7 +34,7 @@ export function plan(raw) {
   if (sig.glow !== false) for (let at = 0; at < first; at++) cues.push({at,cue:'glow',i:0,n,charge:(at+1)/first});
   if (sig.dash) for (let at = raw.windup; at < first+3; at++) cues.push({at,cue:'dash',i:0,n,start:at === raw.windup});
   // The wheel: the point is followed from leaving the ground to the blow.
-  if (sig.windup) for (let at = raw.windup-6; at <= first; at++) cues.push({at,cue:'wheel',i:0,n,start:at === raw.windup-6});
+  if (sig.windup) for (let at = raw.windup-6; at <= first; at++) cues.push({at,cue:'round',i:0,n,start:at === raw.windup-6});
   windows.forEach(([start,end],i) => {
     cues.push({at:start,cue:'release',i,n});
     cues.push({at:Math.floor((start+end)/2),cue:'impact',i,n,last:i === n-1});
