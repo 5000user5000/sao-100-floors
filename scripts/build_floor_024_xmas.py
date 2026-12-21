@@ -683,6 +683,22 @@ def star_ring(P, low):
         four_star(P, (sgn * RING_R, 0, 0), .15, .1, .05, low)
 
 
+def outward_needles(me):
+    """The needles' normals lean out from the trunk rather than up: softer light on the tiers, and the town's snow-cover
+    shader (which whitens surfaces facing up) leaves the green alone; the modelled snow carries the white."""
+    needles = [i for i, m in enumerate(me.materials) if m.name == "XmasNeedles"]
+    normals = [tuple(n.vector) for n in me.corner_normals]
+    for poly in me.polygons:
+        if poly.material_index not in needles:
+            continue
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            r = math.hypot(co.x, co.y) or 1.0
+            n = np.array([co.x / r, co.y / r, .55])
+            normals[li] = tuple(n / np.linalg.norm(n))
+    me.normals_split_custom_set(normals)
+
+
 def fir(low):
     materials(needles=True)
     rng = np.random.default_rng(1224)
@@ -725,6 +741,7 @@ def fir(low):
     root = bpy.data.objects.new("XmasFir" + tag, None)
     bpy.context.scene.collection.objects.link(root)
     a, b = mesh(g, "Fir_Needles" + tag, 75), mesh(d, "Fir_Decor" + tag)
+    outward_needles(a.data)
     a.parent = b.parent = root
     hook = HOOK[low]
     hk = bpy.data.objects.new("Hook_West" + tag, None)
