@@ -37,7 +37,7 @@ export function parseCoreFlags(search = '') {
 
 // 賭場水晶燈環：第一個套用對象。16 顆 × 三層，合批為 3 個 InstancedMesh。
 // body＝石質燈座（受光、emissive 0）；core＝八面體發光芯（不投陰影）；
-// frame＝金屬環框（給芯邊界）。回傳 layers 供合批排除／LOD，update(t) 驅動自轉。
+// frame＝金屬環框（給芯邊界）。回傳 layers 供合批排除／LOD，update(t) 驅動 core/frame 自轉，body 燈座固定不轉。
 export function buildCrystalRing(THREE, parent, flags = parseCoreFlags()) {
   const { count, radius, y, prefix } = CRYSTAL_RING;
   const materials = {};
