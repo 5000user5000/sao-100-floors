@@ -101,7 +101,7 @@ export const heroes = {
     parried:[{at:3,twist:-16,lean:-2,hand:[.36,.32,1.24],blade:[.45,.5,.74]},{at:8,twist:-18,hand:[.3,.36,1.22],blade:[.3,.62,.72]}],
     skills:[
       // Drives forward low with the sword over the shoulder and cuts down to the left.
-      {id:'sonic_leap',slot:'dash',name:'音速衝擊',windup:10,active:15,recover:14,foot:'right',dash:5,then:1,damage:[620],hits:[[19,25]],stop:5,heavy:true,path:[
+      {id:'sonic_leap',slot:'dash',name:'音速衝擊',windup:10,active:15,recover:15,foot:'right',dash:5,then:1,damage:[850],hits:[[19,25]],stop:5,heavy:true,path:[
         {at:3,twist:-28,lean:4},
         {at:4,hand:[.28,.32,1.22],blade:[.5,.2,.84]},
         {at:7,twist:-50,lean:-2,hips:[-.1,-.2],hand:[-.08,.38,1.5],blade:[-.4,.72,.56]},
@@ -115,7 +115,7 @@ export const heroes = {
         {at:39,twist:40,lean:12,hips:[.06,-.14],hand:[.22,-.24,1],blade:[0,-.94,-.34],right:[.44,0],left:[-.42,0]}
       ],settle:[{at:10,twist:24,hand:[.34,.02,1.02],blade:[.8,-.45,.25]},{at:26,...guard}]},
       // Straight down, then back up the same line.
-      {id:'vertical_arc',slot:'main',line:[-14,14],name:'垂直弧斬',windup:11,active:17,recover:14,foot:[[0,'right'],[17,'left']],then:3,damage:[430,700],hits:[[11,17],[21,28]],stop:[4,6],heavy:true,path:[
+      {id:'vertical_arc',slot:'main',line:[-14,14],name:'垂直弧斬',windup:11,active:17,recover:15,foot:[[0,'right'],[17,'left']],then:3,damage:[600,950],hits:[[11,17],[21,28]],stop:[4,6],heavy:true,path:[
         {at:3,twist:-28},
         {at:4,hand:[.28,.32,1.22],blade:[.5,.2,.84]},
         {at:7,twist:-50,lean:-8,hips:[-.07,-.09],hand:[-.16,.34,1.58],blade:[-.64,.35,.68]},
@@ -136,7 +136,7 @@ export const heroes = {
       // Four level cuts, right, left, right, left, each on a step. The light draws one side of a square for each.
       // A main skill since the floor owner's play test: the burst wants a finisher with a cut-in, see howling_octave below.
       {id:'horizontal_square',slot:'main',starter:true,name:'水平四方斬',windup:18,active:42,recover:15,foot:[[0,'right'],[25,'left'],[36,'right'],[46,'left']],then:0,mark:'square',
-        damage:[300,300,320,560],hits:[[18,24],[29,35],[40,46],[53,60]],stop:[3,3,3,6],heavy:[false,false,false,true],path:[
+        damage:[480,480,520,900],hits:[[18,24],[29,35],[40,46],[53,60]],stop:[3,3,3,6],heavy:[false,false,false,true],path:[
         {at:5,twist:-24,lean:4,hips:[-.05,-.12],hand:[.32,.26,1.12],blade:[.75,.4,.3]},
         {at:11,twist:-54,lean:6,hips:[-.08,-.2],hand:[.02,.5,1.12],blade:[-.42,.9,.05]},
         {at:15,twist:-54,lean:7,hips:[-.08,-.21],hand:[.01,.5,1.12],blade:[-.46,.88,.03],right:[.14,.09]},
@@ -223,7 +223,7 @@ export const heroes = {
     parried:[{at:3,twist:-10,lean:0,hand:[.33,.26,1.14],blade:[.66,.48,.58]},{at:8,twist:-12,hand:[.29,.28,1.12],blade:[.62,.6,.5]}],
     skills:[
       // One long glide behind the point.
-      {id:'shooting_star',slot:'dash',wake:true,name:'流星',windup:9,active:15,recover:14,foot:'right',thrust:true,dash:6,then:1,damage:[600],hits:[[15,24]],stop:5,heavy:true,path:[
+      {id:'shooting_star',slot:'dash',wake:true,name:'流星',windup:9,active:15,recover:15,foot:'right',thrust:true,dash:6,then:1,damage:[850],hits:[[15,24]],stop:5,heavy:true,path:[
         {at:3,hand:[.34,.2,1.18]},
         {at:3.5,twist:-20,lean:4},
         {at:7,twist:-52,lean:4,hips:[-.12,-.2],hand:[-.12,.28,1.2],blade:[.99,-.08,.08]},
@@ -235,7 +235,7 @@ export const heroes = {
         {at:38,twist:22,lean:10,hips:[.04,-.14],hand:[.46,.16,1.12],blade:[.98,-.04,.14],right:[.5,0],left:[-.46,0]}
       ],settle:[{at:26,...garde}]},
       // The quickest of all: one straight thrust on a lunge.
-      {id:'linear',slot:'main',line:90,name:'線性突刺',windup:7,active:5,recover:14,foot:'right',thrust:true,then:2,damage:[780],hits:[[7,12]],stop:6,heavy:true,path:[
+      {id:'linear',slot:'main',line:90,name:'線性突刺',windup:7,active:5,recover:15,foot:'right',thrust:true,then:2,damage:[1050],hits:[[7,12]],stop:6,heavy:true,path:[
         {at:2.7,twist:-24,hand:[.22,.25,1.16]},
         {at:4.5,twist:-44,lean:-3,hips:[-.08,-.12],hand:[-.1,.29,1.28],blade:[.99,-.08,0]},
         {at:5.5,right:[.26,.11]},
@@ -248,7 +248,7 @@ export const heroes = {
       {id:'parry',slot:'guard',name:'架開',guard:true,factor:.5,parry:15},
       // Eight thrusts at the points of a star, the last one deep.
       {id:'star_splash',slot:'burst',name:'星屑飛濺',windup:16,active:57,recover:36,foot:[[0,'right'],[31,'left'],[61,'right']],thrust:true,then:0,fixed:true,mark:'star',
-        damage:[300,300,300,300,300,300,300,900],hits:[[16,20],[23,27],[30,34],[37,41],[44,48],[51,55],[58,62],[68,73]],stop:[2,2,2,2,2,2,2,9],
+        damage:[540,540,540,540,540,540,540,1620],hits:[[16,20],[23,27],[30,34],[37,41],[44,48],[51,55],[58,62],[68,73]],stop:[2,2,2,2,2,2,2,9],
         heavy:[false,false,false,false,false,false,false,true],path:[
         {at:3,hand:[.36,.18,1.18]},
         {at:5,twist:-20,lean:0,hips:[-.06,-.1]},
