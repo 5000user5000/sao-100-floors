@@ -8,6 +8,7 @@
  */
 
 import * as THREE from 'three';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   getFloor15Height,
   getFloor15WalkableHeight,
@@ -21,7 +22,6 @@ const SHARED_LANDMARKS = '../../shared/models/landmarks/';
 const SHARED_PROPS = '../../shared/models/props/';
 const SHARED_WEAPONS = '../../shared/models/weapons/';
 const F001_ENV = '../floor-001/models/env/';
-const WINTER_PROPS = '../../shared/winter-christmas-pack/props/';
 const LOCAL_MODELS = './models/';
 
 function seededRng(seed = 15086) {
@@ -113,7 +113,7 @@ export function buildCircularDiscVista(scene, mats, skyUniforms) {
   const skirtMesh = new THREE.Mesh(skirtGeo, skirtMat);
   vistaRoot.add(skirtMesh);
 
-  // 1b. Sleek Low Circular Basalt Coastal Rim Curb at r = 331m (open at North/South fjord!)
+  // 1b. Sleek Low Circular Basalt Coastal Rim Curb at r = 331m (open at North/South fjord & low banks!)
   const rimSegs = 96;
   const rimPosts = [];
   for (let i = 0; i < rimSegs; i++) {
@@ -121,14 +121,18 @@ export function buildCircularDiscVista(scene, mats, skyUniforms) {
     const x = Math.cos(ang) * 331;
     const z = Math.sin(ang) * 331;
     const fjordX = Math.sin(z * 0.017) * 5.0;
-    if (Math.abs(x - fjordX) < 46) continue;
+    if (Math.abs(x - fjordX) < 64) continue;
+    const cy = getFloor15Height(x, z);
+    const tx = -Math.sin(ang) * 7.0;
+    const tz = Math.cos(ang) * 7.0;
+    if (cy < 14.0 || getFloor15Height(x + tx, z + tz) < 14.0 || getFloor15Height(x - tx, z - tz) < 14.0) continue;
     rimPosts.push({
       x, z,
-      y: getFloor15Height(x, z) + 0.38,
+      y: cy + 0.38,
       ry: -ang
     });
   }
-  const rimGeo = new THREE.BoxGeometry(1.4, 1.05, 19.5);
+  const rimGeo = new THREE.BoxGeometry(1.4, 1.05, 14.0);
   const rimMat = mats.basalt || new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.88, metalness: 0.14 });
   const rimIm = new THREE.InstancedMesh(rimGeo, rimMat, rimPosts.length);
   const m = new THREE.Matrix4();
@@ -142,11 +146,13 @@ export function buildCircularDiscVista(scene, mats, skyUniforms) {
   rimIm.instanceMatrix.needsUpdate = true;
   vistaRoot.add(rimIm);
 
-  // 1c. Macro Outer Ø 8.6 km (R = 336m .. 4,300m) Circular Terrain Ring (seamless daylight Nordic highlands!)
+  // 1c. Macro Outer Ø 8.6 km (R = 329m .. 4,300m) Circular Terrain Ring (seamless daylight Nordic highlands!)
   const outerHeightAt = (x, z, tr = 0.5) => {
-    const fjordCenterX = Math.sin(z * 0.0028) * 180.0;
+    const zBeyond = Math.sign(z) * Math.max(0, Math.abs(z) - 335.0);
+    const fjordCenterX = Math.sin(z * 0.017) * 5.0 * Math.max(0, 1.0 - tr * 4.0)
+                       + Math.sin(zBeyond * 0.0022) * 140.0 * Math.min(1.0, tr * 2.5);
     const distFromFjord = Math.abs(x - fjordCenterX);
-    // Smooth widening from inner fjord half-width (48m at r=336m) -> canonical 650m gorge (325m half-width)
+    // Smooth widening from inner fjord half-width (48m at r=329m) -> canonical 650m gorge (325m half-width)
     const fjordHalfW = 48.0 + Math.min(1.0, tr * 2.2) * 265.0;
     const gorgeWall = Math.max(0, Math.min(1, (distFromFjord - fjordHalfW) / (28.0 + tr * 130.0)));
     const gorgeS = gorgeWall * gorgeWall * (3 - 2 * gorgeWall);
@@ -161,24 +167,24 @@ export function buildCircularDiscVista(scene, mats, skyUniforms) {
   };
 
   const rRings = 34;
-  const aSegs = 112;
+  const aSegs = 180;
   const positions = [];
   const uvs = [];
   const indices = [];
   for (let ri = 0; ri <= rRings; ri++) {
     const tr = ri / rRings;
-    const r = 335 + Math.pow(tr, 1.55) * (4300 - 335);
+    const r = 329 + Math.pow(tr, 1.55) * (4300 - 329);
     for (let ai = 0; ai <= aSegs; ai++) {
       const ta = ai / aSegs;
       const ang = ta * Math.PI * 2;
       const x = Math.cos(ang) * r;
       const z = Math.sin(ang) * r;
       const macroY = outerHeightAt(x, z, tr);
-      // Seamless blend at the inner edge r=335m with actual inner disc rim height!
+      // Seamless blend at the inner edge r=329m with actual inner disc rim height!
       let y = macroY;
-      if (tr < 0.09) {
-        const innerY = Math.max(-2.5, getFloor15Height(x * 0.96, z * 0.96) - 0.15);
-        const bt = tr / 0.09;
+      if (tr < 0.08) {
+        const innerY = Math.max(-2.5, getFloor15Height(x, z) - 0.14);
+        const bt = tr / 0.08;
         const bs = bt * bt * (3 - 2 * bt);
         y = innerY * (1 - bs) + macroY * bs;
       }
@@ -207,7 +213,9 @@ export function buildCircularDiscVista(scene, mats, skyUniforms) {
     uZenith: skyUniforms.uZenith,
     uDusk: mats.duskUniform,
     uTime: { value: 0 },
-    uWaterY: mats.waterLevelUniform
+    uWaterY: mats.waterLevelUniform,
+    uFogColor: { value: new THREE.Color(0xb4c2cc) },
+    uFogDensity: { value: 0.0042 }
   };
   const outerMat = new THREE.ShaderMaterial({
     uniforms: outerUniforms,
@@ -224,8 +232,8 @@ export function buildCircularDiscVista(scene, mats, skyUniforms) {
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform vec3 uHorizon, uZenith;
-      uniform float uDusk, uWaterY;
+      uniform vec3 uHorizon, uZenith, uFogColor;
+      uniform float uDusk, uWaterY, uFogDensity;
       varying vec3 vWp, vWn;
       void main() {
         float dist = length(vWp.xz);
@@ -252,6 +260,10 @@ export function buildCircularDiscVista(scene, mats, skyUniforms) {
         vec3 haze = mix(hazeDay, hazeDusk, uDusk * 0.82);
         float fogF = smoothstep(320.0, 4450.0, dist) * 0.78;
         col = mix(col, haze, fogF);
+        // Sync camera exponential fog so distant inner-disc silhouettes NEVER pop white against dark hills!
+        float camD = length(cameraPosition - vWp);
+        float expFog = clamp(1.0 - exp(-pow(camD * uFogDensity * 0.88, 2.0)), 0.0, 0.92);
+        col = mix(col, uFogColor, expFog);
         // Crisp distant outpost pinpoint light clusters along dusk highlands
         float town = step(0.982, sin(vWp.x * 0.065) * cos(vWp.z * 0.072)) * smoothstep(22.0, 42.0, y);
         col += vec3(1.0, 0.68, 0.30) * town * uDusk * 0.55;
@@ -264,7 +276,7 @@ export function buildCircularDiscVista(scene, mats, skyUniforms) {
   vistaRoot.add(outerRingMesh);
 
   // 1d. Macro Outer Fjord Water Ribbon (STRICTLY clipped inside bisecting fjord gorge!)
-  const outerWaterGeo = new THREE.RingGeometry(332, 4280, 96, 2);
+  const outerWaterGeo = new THREE.RingGeometry(325, 4280, 96, 2);
   outerWaterGeo.rotateX(-Math.PI / 2);
   const outerWaterMat = new THREE.ShaderMaterial({
     uniforms: outerUniforms,
@@ -279,14 +291,18 @@ export function buildCircularDiscVista(scene, mats, skyUniforms) {
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform vec3 uHorizon, uZenith;
-      uniform float uDusk, uTime;
+      uniform vec3 uHorizon, uZenith, uFogColor;
+      uniform float uDusk, uTime, uFogDensity;
       varying vec3 vWp;
       void main() {
-        // Hard clip water strictly to the central North-South fjord channel so hills never show fake lakes!
-        float fjordX = sin(vWp.z * 0.0028) * 180.0;
-        if (abs(vWp.x - fjordX) > 360.0) discard;
+        // Match outerHeightAt fjord centerline so water aligns seamlessly across r=325..4280m!
         float dist = length(vWp.xz);
+        float tr = clamp((dist - 329.0) / (4300.0 - 329.0), 0.0, 1.0);
+        float zBeyond = sign(vWp.z) * max(0.0, abs(vWp.z) - 335.0);
+        float fjordX = sin(vWp.z * 0.017) * 5.0 * max(0.0, 1.0 - tr * 4.0)
+                     + sin(zBeyond * 0.0022) * 140.0 * min(1.0, tr * 2.5);
+        float maxHalfW = 54.0 + min(1.0, tr * 2.2) * 290.0;
+        if (abs(vWp.x - fjordX) > maxHalfW) discard;
         float shim = sin(vWp.x * 0.04 + uTime * 0.9) * cos(vWp.z * 0.03 - uTime * 0.7) * 0.05;
         vec3 deep = mix(vec3(0.14, 0.42, 0.56), vec3(0.08, 0.14, 0.28), uDusk);
         vec3 skyRef = mix(vec3(0.64, 0.76, 0.84), vec3(0.45, 0.30, 0.44), uDusk);
@@ -294,6 +310,9 @@ export function buildCircularDiscVista(scene, mats, skyUniforms) {
         float fogF = smoothstep(380.0, 4450.0, dist) * 0.72;
         vec3 haze = mix(vec3(0.68, 0.76, 0.82), vec3(0.34, 0.26, 0.40), uDusk * 0.82);
         col = mix(col, haze, fogF);
+        float camD = length(cameraPosition - vWp);
+        float expFog = clamp(1.0 - exp(-pow(camD * uFogDensity * 0.88, 2.0)), 0.0, 0.92);
+        col = mix(col, uFogColor, expFog);
         gl_FragColor = vec4(col, 0.94);
       }
     `
@@ -375,23 +394,17 @@ export function buildCircularDiscVista(scene, mats, skyUniforms) {
   silIm.frustumCulled = false;
   vistaRoot.add(silIm);
 
-  // 1g. North & South Rim Fjord Waterfall Mist Curtains (z = ±334m)
-  const fallMat = new THREE.MeshBasicMaterial({
-    color: 0xdff2fa, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false
-  });
-  [-334, 334].forEach((fz) => {
-    const fall = new THREE.Mesh(new THREE.PlaneGeometry(76, 130), fallMat);
-    fall.position.set(Math.sin(fz * 0.017) * 5.0, -64, fz);
-    vistaRoot.add(fall);
-  });
-
   return {
     root: vistaRoot,
     outerWaterMesh,
     outerUniforms,
-    update(elapsed, waterY) {
+    update(elapsed, waterY, fog = null) {
       outerUniforms.uTime.value = elapsed;
       outerWaterMesh.position.y = Math.max(0.18, waterY);
+      if (fog) {
+        if (fog.color) outerUniforms.uFogColor.value.copy(fog.color);
+        if (typeof fog.density === 'number') outerUniforms.uFogDensity.value = fog.density;
+      }
     }
   };
 }
@@ -413,16 +426,40 @@ export function buildExpandedWorldDistricts(scene, mats, {
     if (!obj) return;
     detailGroups.push({ obj, cx, cz, maxDistSq: maxDist * maxDist, smallProp });
   };
+  const detailBakedParts = [];
+  const bakeColoredPart = (baseGeo, mat4, colorHex, disposeBase = true) => {
+    const g = baseGeo.index ? baseGeo.toNonIndexed() : baseGeo.clone();
+    g.applyMatrix4(mat4);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    const col = new THREE.Color(colorHex);
+    const colArr = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      colArr[i * 3] = col.r;
+      colArr[i * 3 + 1] = col.g;
+      colArr[i * 3 + 2] = col.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+    for (const a of Object.keys(g.attributes)) {
+      if (a !== 'position' && a !== 'normal' && a !== 'uv' && a !== 'color') g.deleteAttribute(a);
+    }
+    if (disposeBase) baseGeo.dispose();
+    detailBakedParts.push(g);
+  };
   const LOCAL_PROPS = './models/props/';
 
   const windmillRotors = [];
+  let rotorIm = null;
   const mooredBoats = [];
+  let mooredBoatsIm = null;
+  const _animDummy = new THREE.Object3D();
   const floatingCrystals = [];
+  let crystalIm = null;
   const questBoardAnchors = [
     { id: 'board_brinehold', x: -102.5, z: 6.5, label: '布萊恩港・公會懸賞佈告欄' },
     { id: 'board_bazaar',    x: -186.0, z: -6.5, label: '海風市集・公會任務佈告欄' },
-    { id: 'board_saltledge', x: 64.5,   z: 9.0, label: '索爾特崖・委託佈告欄' },
-    { id: 'board_anchor',    x: 49.0,   z: -120.5, label: '錨石站・攻略組前線看板' }
+    { id: 'board_saltledge', x: 62.5,   z: 7.5, label: '索爾特崖・委託佈告欄' },
+    { id: 'board_anchor',    x: 51.5,   z: -117.5, label: '錨石站・攻略組前線看板' }
   ];
   const closedChests = new Map();
   const openChests = new Map();
@@ -435,25 +472,28 @@ export function buildExpandedWorldDistricts(scene, mats, {
     if (typeof m.metalness === 'number') m.metalness = Math.min(m.metalness, 0.18);
     if (typeof m.roughness === 'number') m.roughness = Math.max(m.roughness, 0.72);
   };
-  const winterCoastalTint = (m) => {
-    coastalTint(m);
-    // Warm & mute icy winter albedo so residual frost reads as weathered pale Nordic sea-salt stone!
-    if (m?.color) m.color.setHex(0xb8afa0);
-  };
 
-  // --- A. UNIQUE HERO SHARED LANDMARKS (1 instance each MAX, castShadow: false, distance-culled!) ---
+  // --- A. UNIQUE HERO SHARED LANDMARKS (1 instance each MAX, castShadow: false, tightly distance-culled!) ---
   const heroSpecs = [
-    { url: `${SHARED_LANDMARKS}landmark_teleport_gate_arch.glb`,     x: -108, z: 0,    ry: Math.PI * 0.5, th: 13.5, y: 32.38, col: null,      dist: 175 },
-    { url: `${SHARED_LANDMARKS}landmark_boss_room_bronze_doors.glb`, x: 0,    z: -181, ry: 0,             th: 11.5, y: 4.1,   col: null,      dist: 165 },
-    { url: `${SHARED_LANDMARKS}landmark_monument_of_life_chapel.glb`,x: -258, z: -36,  ry: Math.PI * 0.35,th: 14.5, y: null,    col: { r: 6.2 },dist: 175 },
-    { url: `${SHARED_LANDMARKS}landmark_labyrinth_ruins_entrance.glb`,x:-115, z: -212, ry: 0.42,          th: 15.5, y: null,    col: { r: 6.5 },dist: 175 },
-    { url: `${SHARED_LANDMARKS}landmark_f050_agil_antique_shop.glb`, x: -182, z: 26,   ry: 2.95,          th: 11.2, y: null,    col: { r: 5.0 },dist: 165 },
-    { url: `${SHARED_LANDMARKS}landmark_f022_lakeside_cabin.glb`,    x: -108, z: 118,  ry: 0.4,           th: 8.2,  y: null,    col: { r: 4.0 },dist: 140 },
-    { url: `${F001_ENV}env_fountain.glb`,                            x: -198, z: 0,    ry: 0,             th: 4.4,  y: null,    col: { r: 2.6 },dist: 140 },
-    { url: `${F001_ENV}env_south_gatehouse.glb`,                     x: -144, z: 0,    ry: Math.PI * 0.5, th: 15.0, y: null,    col: null,      dist: 175 },
-    { url: `${F001_ENV}env_south_gatehouse.glb`,                     x: 122,  z: 6,    ry: Math.PI * 0.5, th: 15.0, y: null,    col: null,      dist: 175 },
-    { url: `${F001_ENV}env_clocktower.glb`,                          x: -232, z: -192, ry: 0.7,           th: 24.0, y: null,    col: { r: 4.2 },dist: 190 }
+    { url: `${SHARED_LANDMARKS}landmark_teleport_gate_arch.glb`,     x: -108, z: 0,    ry: Math.PI * 0.5, th: 13.5, y: 31.72, col: null,      dist: 88 },
+    { url: `${SHARED_LANDMARKS}landmark_boss_room_bronze_doors.glb`, x: 0,    z: -181, ry: 0,             th: 11.5, y: 4.1,   col: null,      dist: 95 },
+    { url: `${SHARED_LANDMARKS}landmark_monument_of_life_chapel.glb`,x: -258, z: -36,  ry: Math.PI * 0.35,th: 14.5, y: null,    col: { r: 6.2 },dist: 105 },
+    { url: `${SHARED_LANDMARKS}landmark_labyrinth_ruins_entrance.glb`,x:-115, z: -212, ry: 0.42,          th: 15.5, y: null,    col: { r: 6.5 },dist: 105 },
+    { url: `${SHARED_LANDMARKS}landmark_f050_agil_antique_shop.glb`, x: -182, z: 26,   ry: 2.95,          th: 11.2, y: null,    col: { r: 5.0 },dist: 70 },
+    { url: `${SHARED_LANDMARKS}landmark_f022_lakeside_cabin.glb`,    x: -108, z: 118,  ry: 0.4,           th: 8.2,  y: null,    col: { r: 4.0 },dist: 75 },
+    { url: `${F001_ENV}env_fountain.glb`,                            x: -198, z: 0,    ry: 0,             th: 4.4,  y: null,    col: { r: 2.6 },dist: 70 },
+    { url: `${F001_ENV}env_south_gatehouse.glb`,                     x: -144, z: 0,    ry: Math.PI * 0.5, th: 15.0, y: null,    col: null,      dist: 78 },
+    { url: `${F001_ENV}env_south_gatehouse.glb`,                     x: 122,  z: 6,    ry: Math.PI * 0.5, th: 15.0, y: null,    col: null,      dist: 78 },
+    { url: `${F001_ENV}env_clocktower.glb`,                          x: -232, z: -192, ry: 0.7,           th: 24.0, y: null,    col: { r: 4.2 },dist: 115 }
   ];
+  // Solid flanking pillar colliders for Teleport Gate Arch (center archway stays open!)
+  addCircleCollider(-108, -3.55, 2.05, 31, 48);
+  addCircleCollider(-108,  3.55, 2.05, 31, 48);
+  // Solid twin-tower colliders for West & East Gatehouses (center road arch stays open!)
+  addCircleCollider(-144, -5.8, 3.45, -2, 60);
+  addCircleCollider(-144,  5.8, 3.45, -2, 60);
+  addCircleCollider( 122,  0.2, 3.45, -2, 60);
+  addCircleCollider( 122, 11.8, 3.45, -2, 60);
   heroSpecs.forEach((h) => {
     if (h.col) addCircleCollider(h.x, h.z, h.col.r, -2, 60);
     loadExternalModel(h.url, {
@@ -493,15 +533,15 @@ export function buildExpandedWorldDistricts(scene, mats, {
   extractExternalInstancedModel(`${LOCAL_MODELS}fjord_longhouse.glb`, {
     targetHeight: 10.2, sinkY: 0.16, envMapIntensity: 0.95, roughnessScale: 1.05
   }).then((asset) => {
-    makeInstancedGroup(asset, longhouseSpots, { castShadow: true, receiveShadow: true, palette: saltHousePalette, parent: root, name: 'inst_fjord_longhouse' });
+    makeInstancedGroup(asset, longhouseSpots, { castShadow: false, receiveShadow: true, palette: saltHousePalette, parent: root, name: 'inst_fjord_longhouse' });
     onAsyncUpdate?.();
   }).catch(() => {});
 
-  // 2) Floor 015 brinehold_house_a.glb (8 outer instances)
+  // 2) Floor 015 brinehold_house_a.glb (8 outer instances — spaced cleanly from neighboring houses!)
   const brineHouseSpots = [
-    { x: -174, z: 24,  ry: 2.8 },
+    { x: -168, z: 27,  ry: 2.8 },
     { x: -216, z: -22, ry: -0.6 },
-    { x: -190, z: -146, ry: 1.7 },
+    { x: -197, z: -150, ry: 1.7 },
     { x: -176, z: 174, ry: -0.4 },
     { x: 96,   z: 24,  ry: -1.6 },
     { x: 196,  z: -32, ry: 0.25 },
@@ -512,7 +552,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
   extractExternalInstancedModel(`${LOCAL_MODELS}brinehold_house_a.glb`, {
     targetHeight: 9.8, sinkY: 0.14, envMapIntensity: 0.90, roughnessScale: 1.15, decorateMaterial: coastalTint
   }).then((asset) => {
-    makeInstancedGroup(asset, brineHouseSpots, { castShadow: true, receiveShadow: true, palette: saltHousePalette, parent: root, name: 'inst_brinehold_houses' });
+    makeInstancedGroup(asset, brineHouseSpots, { castShadow: false, receiveShadow: true, palette: saltHousePalette, parent: root, name: 'inst_brinehold_houses' });
     onAsyncUpdate?.();
   }).catch(() => {});
 
@@ -525,14 +565,14 @@ export function buildExpandedWorldDistricts(scene, mats, {
     { x: -206, z: 178,  ry: 0.8 },
     { x: 172,  z: 162,  ry: -1.1 },
     { x: 205,  z: -16,  ry: 0.25 },
-    { x: 90,   z: -14,  ry: -1.55 },
+    { x: 98,   z: -28,  ry: -1.55 },
     { x: -184, z: -142, ry: -0.5 }
   ];
   townhouseSpots.forEach((s) => addCircleCollider(s.x, s.z, 4.2, -2, 60));
   extractExternalInstancedModel(`${LOCAL_MODELS}nordic_townhouse.glb`, {
     targetHeight: 11.2, sinkY: 0.14, envMapIntensity: 0.95, roughnessScale: 1.05
   }).then((asset) => {
-    makeInstancedGroup(asset, townhouseSpots, { castShadow: true, receiveShadow: true, palette: saltHousePalette, parent: root, name: 'inst_nordic_townhouses' });
+    makeInstancedGroup(asset, townhouseSpots, { castShadow: false, receiveShadow: true, palette: saltHousePalette, parent: root, name: 'inst_nordic_townhouses' });
     onAsyncUpdate?.();
   }).catch(() => {});
 
@@ -548,11 +588,11 @@ export function buildExpandedWorldDistricts(scene, mats, {
   extractExternalInstancedModel(`${LOCAL_MODELS}nordic_guild_hall.glb`, {
     targetHeight: 12.2, sinkY: 0.16, envMapIntensity: 0.96, roughnessScale: 1.05
   }).then((asset) => {
-    makeInstancedGroup(asset, guildHallSpots, { castShadow: true, receiveShadow: true, palette: saltHousePalette, parent: root, name: 'inst_nordic_guild_halls' });
+    makeInstancedGroup(asset, guildHallSpots, { castShadow: false, receiveShadow: true, palette: saltHousePalette, parent: root, name: 'inst_nordic_guild_halls' });
     onAsyncUpdate?.();
   }).catch(() => {});
 
-  // 5) Lean Local Salt-Miner Timber Shelters (./models/props/salt_miner_shelter.glb, ~8.9k tris, 1 DC)
+  // 5) Lean Local Salt-Miner Timber Shelters (merged with bench shelters -> 1 DC!)
   const shelterSpots = [
     { x: -158, z: -124, ry: 1.1 },
     { x: 186,  z: 158,  ry: -1.4 },
@@ -561,10 +601,17 @@ export function buildExpandedWorldDistricts(scene, mats, {
     { x: -128, z: -32,  ry: 0.2 }
   ];
   shelterSpots.forEach((s) => addCircleCollider(s.x, s.z, 3.8, -2, 60));
+  const shelterBenchSpots = [
+    { x: -64,  z: -16, ry: 1.55, s: 0.548 },
+    { x: 59.5, z: -22.5, ry: -1.55, s: 0.548 },
+    { x: -182, z: 14,  ry: 0.0, s: 0.548 },
+    { x: 202,  z: 30,  ry: 2.8, s: 0.548 }
+  ];
+  shelterBenchSpots.forEach((s) => addCircleCollider(s.x, s.z, 1.85, -2, 60));
   extractExternalInstancedModel(`${LOCAL_PROPS}salt_miner_shelter.glb`, {
     targetHeight: 6.2, sinkY: 0.12, envMapIntensity: 0.92, roughnessScale: 1.1, decorateMaterial: coastalTint
   }).then((asset) => {
-    makeInstancedGroup(asset, shelterSpots, { castShadow: false, receiveShadow: true, palette: saltHousePalette, parent: root, name: 'inst_miner_shelters' });
+    makeInstancedGroup(asset, [...shelterSpots, ...shelterBenchSpots], { castShadow: false, receiveShadow: true, palette: saltHousePalette, parent: root, name: 'inst_miner_shelters' });
     onAsyncUpdate?.();
   }).catch(() => {});
 
@@ -580,22 +627,26 @@ export function buildExpandedWorldDistricts(scene, mats, {
     targetHeight: 22.8, sinkY: 0.25, envMapIntensity: 1.02, roughnessScale: 1.05
   }).then((asset) => {
     makeInstancedGroup(asset, lighthouseSpots, { castShadow: true, receiveShadow: true, parent: root, name: 'inst_lighthouses' });
-    // Rotating warm beacon glow cores at top of each lighthouse!
+    // Rotating warm beacon glow cores at top of each lighthouse (1 InstancedMesh DC!)
     const bGeo = new THREE.SphereGeometry(1.15, 10, 8);
     const bMat = new THREE.MeshBasicMaterial({ color: 0xffe49e });
-    lighthouseSpots.forEach((s) => {
-      const bm = new THREE.Mesh(bGeo, bMat);
+    const bIm = new THREE.InstancedMesh(bGeo, bMat, lighthouseSpots.length);
+    const bm4 = new THREE.Matrix4();
+    lighthouseSpots.forEach((s, idx) => {
       const y = getFloor15WalkableHeight(s.x, s.z) + 18.0 * s.s;
-      bm.position.set(s.x, y, s.z);
-      bm.layers.enable(BLOOM_LAYER);
-      root.add(bm);
+      bm4.makeTranslation(s.x, y, s.z);
+      bIm.setMatrixAt(idx, bm4);
     });
+    bIm.instanceMatrix.needsUpdate = true;
+    bIm.layers.enable(BLOOM_LAYER);
+    bIm.computeBoundingSphere();
+    root.add(bIm);
     onAsyncUpdate?.();
   }).catch(() => {});
 
-  // 11) Blender salt_evaporation_windmill.glb + ANIMATED SPINNING salt_windmill_rotor.glb! (4 windmills)
+  // 11) Blender salt_evaporation_windmill.glb + ANIMATED SPINNING salt_windmill_rotor.glb! (4 windmills, clear of town square fountain at (216,10)!)
   const windmillSpots = [
-    { x: 216, z: 10,  ry: -Math.PI * 0.5 },
+    { x: 226, z: -8,  ry: -Math.PI * 0.5 },
     { x: 246, z: 36,  ry: -Math.PI * 0.45 },
     { x: 196, z: 48,  ry: -Math.PI * 0.55 },
     { x: 248, z: -26, ry: -Math.PI * 0.48 }
@@ -604,50 +655,41 @@ export function buildExpandedWorldDistricts(scene, mats, {
   extractExternalInstancedModel(`${LOCAL_MODELS}salt_evaporation_windmill.glb`, {
     targetHeight: 14.2, sinkY: 0.20, envMapIntensity: 0.96, roughnessScale: 1.05
   }).then((asset) => {
-    makeInstancedGroup(asset, windmillSpots, { castShadow: true, receiveShadow: true, parent: root, name: 'inst_windmills' });
+    const im = makeInstancedGroup(asset, windmillSpots, { castShadow: true, receiveShadow: true, parent: root, name: 'inst_windmills' });
+    registerDetail(im, 226, 12, 195, false);
     onAsyncUpdate?.();
   }).catch(() => {});
   extractExternalInstancedModel(`${LOCAL_MODELS}salt_windmill_rotor.glb`, {
     targetHeight: null, sinkY: 0.0, envMapIntensity: 0.98, roughnessScale: 1.05
   }).then((asset) => {
     if (!asset) return;
-    // Center rotor geometry cleanly around (0,0,0) for smooth axle spin
+    // Center rotor geometry cleanly around (0,0,0) for smooth axle spin (1 InstancedMesh DC!)
     asset.geometry.center();
+    rotorIm = new THREE.InstancedMesh(asset.geometry, asset.material, windmillSpots.length);
+    rotorIm.castShadow = false;
+    rotorIm.receiveShadow = true;
+    rotorIm.frustumCulled = false;
     windmillSpots.forEach((s, i) => {
-      const holder = new THREE.Group();
       const baseY = getFloor15WalkableHeight(s.x, s.z);
-      // Forward offset along local -Z (+Z in glTF rotated to match tower's extended axle at y=-3.45!)
       const fwdDist = 3.55;
       const fx = Math.sin(s.ry) * fwdDist;
       const fz = Math.cos(s.ry) * fwdDist;
-      holder.position.set(s.x + fx, baseY + 11.4, s.z + fz);
-      holder.rotation.y = s.ry;
-      const spinMesh = new THREE.Mesh(asset.geometry, asset.material);
-      spinMesh.castShadow = false;
-      spinMesh.receiveShadow = true;
-      holder.add(spinMesh);
-      root.add(holder);
-      windmillRotors.push({ mesh: spinMesh, speed: 0.42 + i * 0.07, phase: i * 1.1 });
+      const spec = { x: s.x + fx, y: baseY + 11.4, z: s.z + fz, ry: s.ry, speed: 0.42 + i * 0.07, phase: i * 1.1 };
+      windmillRotors.push(spec);
+      _animDummy.position.set(spec.x, spec.y, spec.z);
+      _animDummy.rotation.set(0, spec.ry, -spec.phase, 'YXZ');
+      _animDummy.scale.set(1, 1, 1);
+      _animDummy.updateMatrix();
+      rotorIm.setMatrixAt(i, _animDummy.matrix);
     });
-    onAsyncUpdate?.();
-  }).catch(() => {});
-
-  // 12) Blender nordic_stone_arch_bridge.glb (4 viaduct bridges!)
-  const bridgeSpots = [
-    { x: -158, z: 108, ry: 0.85, dy: -2.6, s: 1.0 },   // Fen -> Reef-Cove ravine viaduct
-    { x: -18,  z: 164, ry: 0.25, dy: -2.2, s: 1.15 },  // South Fjord approach bridge
-    { x: 26,   z: 196, ry: 1.45, dy: -2.6, s: 1.0 },   // South Bell-Buoy Atoll side span
-    { x: -146, z: -178, ry: 0.65, dy: -2.4, s: 1.0 }   // NW Timber-Ridge -> Ruins bridge
-  ];
-  extractExternalInstancedModel(`${LOCAL_MODELS}nordic_stone_arch_bridge.glb`, {
-    targetHeight: 6.8, sinkY: 0.0, envMapIntensity: 0.92, roughnessScale: 1.08
-  }).then((asset) => {
-    makeInstancedGroup(asset, bridgeSpots, { castShadow: false, receiveShadow: true, parent: root, name: 'inst_bridges' });
+    rotorIm.instanceMatrix.needsUpdate = true;
+    root.add(rotorIm);
+    registerDetail(rotorIm, 226, 12, 195, false);
     onAsyncUpdate?.();
   }).catch(() => {});
 
   // --- C. MARKETS, BAZAARS, HARBOR CRANES, BOATS & SHARED PROPS ---
-  // 1) Blender nordic_market_pavilion.glb (14 lively stalls across 6 market hubs!)
+  // 1) Blender nordic_market_pavilion.glb (unified stalls + extra stalls + gazebos -> 1 InstancedMesh DC!)
   const marketSpots = [
     // Brinehold Harbor Market
     { x: -86,  z: -8,   ry: 0.0 },
@@ -657,8 +699,8 @@ export function buildExpandedWorldDistricts(scene, mats, {
     { x: -206, z: -11,  ry: 0.1 },
     { x: -190, z: 11,   ry: Math.PI },
     { x: -206, z: 11,   ry: Math.PI - 0.08 },
-    // East Saltledge Village Market
-    { x: 66,   z: -6,   ry: 0.4 },
+    // East Saltledge Village Market (unified single pavilion at (66, -3.5)!)
+    { x: 66,   z: -3.5, ry: 0.0 },
     { x: 80,   z: 2,    ry: -1.55 },
     // SW Reef-Cove Fishing Wharf Market
     { x: -186, z: 158,  ry: 0.55 },
@@ -668,40 +710,42 @@ export function buildExpandedWorldDistricts(scene, mats, {
     { x: 226,  z: 20,   ry: -2.9 },
     // NE Vanguard Supply Camp
     { x: 162,  z: -138, ry: 0.6 },
-    { x: 174,  z: -148, ry: -0.9 }
+    { x: 174,  z: -148, ry: -0.9 },
+    // Klaus Blacksmith Stall (replaces 95,810-tri env_blacksmith_stall.glb -> 0 extra DC!)
+    { x: -89.5, z: -25.2, ry: 0.2, s: 0.88, tint: 0xd8c8bc }
   ];
   marketSpots.forEach((s) => addBoxCollider(s.x, s.z, 2.3, 1.4, s.ry, -2, 60));
+  const extraStallSpots = [
+    { x: -194, z: -18, ry: 0.1,  s: 0.945 }, { x: -182, z: 164, ry: -0.5, s: 0.945 }, { x: 214, z: -2,   ry: 1.4, s: 0.945 },
+    { x: -202, z: -18, ry: 0.05, s: 0.945 }, { x: 66,   z: 21.5, ry: 2.1, s: 0.945 }, { x: 168, z: 142,  ry: 0.2, s: 0.945 },
+    { x: -194, z: 18,  ry: 3.1,  s: 0.945 }, { x: -168, z: -136, ry: 2.4, s: 0.945 }, { x: 78,  z: -10,  ry: 0.9, s: 0.945 },
+    { x: -202, z: 18,  ry: 3.0,  s: 0.945 }, { x: 158,  z: -148, ry: 1.8, s: 0.945 }, { x: 43.0, z: -110.5, ry: 0.7, s: 0.945 }
+  ];
+  extraStallSpots.forEach((s) => addBoxCollider(s.x, s.z, 2.1, 1.3, s.ry, -2, 60));
+  const gazeboSpots = [
+    { x: -248, z: -20, ry: 0.4,  s: 1.205 },
+    { x: 174,  z: 146, ry: -0.8, s: 1.205 },
+    { x: 266,  z: -24, ry: 1.2,  s: 1.205 },
+    { x: -196, z: 184, ry: 2.1,  s: 1.205 }
+  ];
+  gazeboSpots.forEach((s) => addCircleCollider(s.x, s.z, 2.2, -2, 60));
   extractExternalInstancedModel(`${LOCAL_MODELS}nordic_market_pavilion.glb`, {
     targetHeight: 3.65, sinkY: 0.05, envMapIntensity: 0.96, roughnessScale: 1.05
   }).then((asset) => {
-    makeInstancedGroup(asset, marketSpots, { castShadow: true, receiveShadow: true, parent: root, name: 'inst_market_pavilions' });
-    onAsyncUpdate?.();
-  }).catch(() => {});
-
-  // 2) Lean Zero-Snow Extra Nordic Market Pavilions (replaces snowy Winter-Pack stalls for 100% cohesive coastal look!)
-  const extraStallSpots = [
-    { x: -194, z: -18, ry: 0.1 },   { x: -182, z: 164, ry: -0.5 }, { x: 214, z: -2,   ry: 1.4 },
-    { x: -202, z: -18, ry: 0.05 },  { x: 64,   z: 14,  ry: 2.1 },  { x: 168, z: 142,  ry: 0.2 },
-    { x: -194, z: 18,  ry: 3.1 },   { x: -168, z: -136,ry: 2.4 },  { x: 84,  z: -6,   ry: 0.9 },
-    { x: -202, z: 18,  ry: 3.0 },   { x: 158,  z: -148,ry: 1.8 },  { x: 40,  z: -119, ry: 0.7 }
-  ];
-  extraStallSpots.forEach((s) => addBoxCollider(s.x, s.z, 2.1, 1.3, s.ry, -2, 60));
-  extractExternalInstancedModel(`${LOCAL_MODELS}nordic_market_pavilion.glb`, {
-    targetHeight: 3.45, sinkY: 0.05, envMapIntensity: 0.96, roughnessScale: 1.05
-  }).then((asset) => {
-    makeInstancedGroup(asset, extraStallSpots, {
+    makeInstancedGroup(asset, [...marketSpots, ...extraStallSpots, ...gazeboSpots], {
       castShadow: false, receiveShadow: true,
       palette: [0xe6e0d4, 0xcbd9e6, 0xe8d0c4, 0xd4e2d8],
-      parent: root
+      parent: root, name: 'inst_market_pavilions'
     });
     onAsyncUpdate?.();
   }).catch(() => {});
 
   // 2b) Local Salt Handcart Cluster (6.4k tris, 1 DC) + 1 unique Hero Blacksmith Stall at Klaus (<65m culled!)
   const cartSpots = [
-    { x: -94, z: 8, ry: 0.5 }, { x: -110, z: -15, ry: 1.2 }, { x: -178, z: 4, ry: -1.2 },
-    { x: 74, z: 12, ry: 1.8 }, { x: 204, z: -6, ry: 1.5 }, { x: 166, z: -152, ry: 0.4 }
+    { x: -91.5, z: 9.5, ry: 0.5 }, { x: -110, z: -15, ry: 1.2 }, { x: -178, z: 4, ry: -1.2 },
+    { x: 78.5, z: 13.0, ry: 1.8 }, { x: 206, z: 4, ry: 1.5 }, { x: 166, z: -152, ry: 0.4 }
   ];
+  cartSpots.forEach((s) => addCircleCollider(s.x, s.z, 1.15, -2, 60));
   extractExternalInstancedModel(`${LOCAL_PROPS}salt_handcart_cluster.glb`, {
     targetHeight: 2.4, sinkY: 0.06, envMapIntensity: 0.92, roughnessScale: 1.1, decorateMaterial: coastalTint
   }).then((asset) => {
@@ -709,16 +753,8 @@ export function buildExpandedWorldDistricts(scene, mats, {
     onAsyncUpdate?.();
   }).catch(() => {});
 
-  loadExternalModel(`${F001_ENV}env_blacksmith_stall.glb`, {
-    targetHeight: 3.1, sinkY: 0.06, envMapIntensity: 0.94, roughnessScale: 1.1, castShadow: false, decorateMaterial: coastalTint
-  }).then((res) => {
-    if (!res?.group) return;
-    res.group.position.set(-89.5, getFloor15WalkableHeight(-89.5, -25.2), -25.2);
-    res.group.rotation.y = 0.2;
-    root.add(res.group);
-    registerDetail(res.group, -89.5, -25.2, 65, true);
-    onAsyncUpdate?.();
-  }).catch(() => {});
+  // Blacksmith stall collider preserved (rendered inside marketSpots InstancedMesh — saves 95,810 tris!)
+  addBoxCollider(-89.5, -25.2, 2.1, 1.5, 0.2, 31, 36);
 
   // 3) Windmill Town Square modest procedural stone fountain basin (keeps unique env_fountain in West Bazaar!)
   addCircleCollider(216, 10, 2.5, -2, 60);
@@ -734,14 +770,15 @@ export function buildExpandedWorldDistricts(scene, mats, {
     spire.position.y = 1.6;
     fGrp.add(basin, pool, spire);
     root.add(fGrp);
+    registerDetail(fGrp, 216, 10, 95, true);
   }
 
   // 4) Blender salt_harbor_dock_crane.glb (6 gantry cranes on cliff quays & wharves!)
   const craneSpots = [
     { x: -58,  z: -20, ry: Math.PI * 0.5 },
     { x: -58,  z: 22,  ry: Math.PI * 0.5 },
-    { x: 56,   z: -18, ry: -Math.PI * 0.5 },
-    { x: 56,   z: 20,  ry: -Math.PI * 0.5 },
+    { x: 58.5, z: -18, ry: -Math.PI * 0.5 },
+    { x: 58.5, z: 20.5, ry: -Math.PI * 0.5 },
     { x: -184, z: 146, ry: 0.6 },
     { x: 10,   z: 206, ry: 1.8 }
   ];
@@ -766,96 +803,102 @@ export function buildExpandedWorldDistricts(scene, mats, {
   const boatBeachedSpots = [
     { x: -172, z: 144, ry: 0.85, rx: 0.08, rz: -0.12 },
     { x: -102, z: 96,  ry: -1.1, rx: 0.06, rz: 0.15 },
-    { x: 6,    z: 202, ry: 0.4,  rx: -0.05, rz: 0.10 }
+    { x: 4,    z: 194, ry: 0.4,  rx: -0.05, rz: 0.10 }
   ];
   extractExternalInstancedModel(`${LOCAL_MODELS}fjord_fishing_boat.glb`, {
     targetHeight: 1.85, sinkY: 0.18, envMapIntensity: 0.96, roughnessScale: 1.05
   }).then((asset) => {
     if (!asset) return;
     makeInstancedGroup(asset, boatBeachedSpots, { castShadow: false, receiveShadow: true, parent: root });
+    mooredBoatsIm = new THREE.InstancedMesh(asset.geometry, asset.material, boatWaterSpots.length);
+    mooredBoatsIm.receiveShadow = true;
+    mooredBoatsIm.frustumCulled = false;
     boatWaterSpots.forEach((b, i) => {
-      const bm = new THREE.Mesh(asset.geometry, asset.material);
-      bm.position.set(b.x, 0.25, b.z);
-      bm.rotation.y = b.ry;
-      bm.receiveShadow = true;
-      root.add(bm);
-      mooredBoats.push({ mesh: bm, baseRy: b.ry, phase: i * 1.37 });
+      const spec = { x: b.x, z: b.z, baseRy: b.ry, phase: i * 1.37 };
+      mooredBoats.push(spec);
+      _animDummy.position.set(b.x, 0.25, b.z);
+      _animDummy.rotation.set(0, b.ry, 0);
+      _animDummy.scale.set(1, 1, 1);
+      _animDummy.updateMatrix();
+      mooredBoatsIm.setMatrixAt(i, _animDummy.matrix);
     });
+    mooredBoatsIm.instanceMatrix.needsUpdate = true;
+    root.add(mooredBoatsIm);
     onAsyncUpdate?.();
   }).catch(() => {});
 
-  // 6) Guild Quest Boards: 1 unique hero prop_guild_quest_board at Brinehold (<75m culled) + 3 lean f090_aframe_sign!
-  loadExternalModel(`${SHARED_PROPS}prop_guild_quest_board.glb`, {
-    targetHeight: 2.9, sinkY: 0.06, envMapIntensity: 0.95, roughnessScale: 1.08, castShadow: false, decorateMaterial: coastalTint
-  }).then((res) => {
-    if (!res?.group) return;
-    const b = questBoardAnchors[0];
-    res.group.position.set(b.x, getFloor15WalkableHeight(b.x, b.z), b.z);
-    res.group.rotation.y = 0.3;
-    root.add(res.group);
-    registerDetail(res.group, b.x, b.z, 75, true);
-    onAsyncUpdate?.();
-  }).catch(() => {});
-  extractExternalInstancedModel(`${WINTER_PROPS}f090_aframe_sign.glb`, {
-    targetHeight: 1.9, sinkY: 0.04, envMapIntensity: 0.94, roughnessScale: 1.08, decorateMaterial: winterCoastalTint
-  }).then((asset) => {
-    makeInstancedGroup(asset, questBoardAnchors.slice(1).map((b, i) => ({ x: b.x, z: b.z, ry: [0.1, -1.2, 2.5][i] })), {
-      castShadow: false, receiveShadow: true, parent: root
+  // 6) Guild Quest Boards: ALL 4 unified as clean snow-free timber notice boards (merged into detailStaticMesh!)
+  questBoardAnchors.forEach((b) => addCircleCollider(b.x, b.z, 0.95, -2, 60));
+  {
+    const allBoards = questBoardAnchors.map((b, i) => ({ x: b.x, z: b.z, ry: [0.3, 0.1, -1.2, 2.5][i] }));
+    const postGeo = new THREE.BoxGeometry(0.20, 2.25, 0.20);
+    const faceGeo = new THREE.BoxGeometry(1.85, 1.15, 0.16);
+    const roofGeo = new THREE.BoxGeometry(2.15, 0.14, 0.62);
+    const m4 = new THREE.Matrix4();
+    const q4 = new THREE.Quaternion();
+    const up4 = new THREE.Vector3(0, 1, 0);
+    const v4 = new THREE.Vector3();
+    const s4 = new THREE.Vector3(1, 1, 1);
+    allBoards.forEach((b) => {
+      const y = getFloor15WalkableHeight(b.x, b.z);
+      q4.setFromAxisAngle(up4, b.ry);
+      const px = Math.cos(b.ry) * 0.86;
+      const pz = -Math.sin(b.ry) * 0.86;
+      v4.set(b.x - px, y + 1.10, b.z - pz); m4.compose(v4, q4, s4); bakeColoredPart(postGeo, m4, 0x3f4652, false);
+      v4.set(b.x + px, y + 1.10, b.z + pz); m4.compose(v4, q4, s4); bakeColoredPart(postGeo, m4, 0x3f4652, false);
+      v4.set(b.x, y + 1.48, b.z); m4.compose(v4, q4, s4); bakeColoredPart(faceGeo, m4, 0x6b4f38, false);
+      v4.set(b.x, y + 2.22, b.z); m4.compose(v4, q4, s4); bakeColoredPart(roofGeo, m4, 0x3f4652, false);
     });
-    onAsyncUpdate?.();
-  }).catch(() => {});
+    postGeo.dispose(); faceGeo.dispose(); roofGeo.dispose();
+  }
 
-  // 7) Teleport/Bazaar Crystals: 1 unique prop_polyhedron_crystal at Brinehold (<75m culled) + lean glowing octahedra at outer towns!
-  loadExternalModel(`${SHARED_PROPS}prop_polyhedron_crystal.glb`, {
-    targetHeight: 1.15, sinkY: 0, envMapIntensity: 1.35, roughnessScale: 0.45, castShadow: false
-  }).then((res) => {
-    if (!res?.group) return;
-    const y = getFloor15WalkableHeight(-108, 0) + 4.5;
-    res.group.position.set(-108, y, 0);
-    res.group.traverse((n) => {
-      if (n.isMesh && n.material) {
-        n.material = n.material.clone();
-        n.material.emissive = new THREE.Color(0x38bdf8);
-        n.material.emissiveIntensity = 0.72;
-        n.layers.enable(BLOOM_LAYER);
-      }
-    });
-    root.add(res.group);
-    registerDetail(res.group, -108, 0, 75, true);
-    floatingCrystals.push({ mesh: res.group, baseY: y, phase: 0 });
-    onAsyncUpdate?.();
-  }).catch(() => {});
-  [
-    { x: -198, z: 0,  dy: 5.4, col: 0x34e0a1, phase: 2.1 },
-    { x: 216,  z: 10, dy: 5.0, col: 0xfbbf24, phase: 4.2 }
-  ].forEach((c) => {
-    const g = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.68, 0),
-      new THREE.MeshStandardMaterial({ color: c.col, emissive: c.col, emissiveIntensity: 0.85, roughness: 0.18, metalness: 0.2 })
+  // 7) Teleport/Bazaar Crystals: 1 InstancedMesh batch (replaces 95,000-tri crystal GLB -> saves 95k tris & 3 DC!)
+  {
+    const crystalSpecs = [
+      { x: -108, z: 0,  dy: 2.65, col: 0x38bdf8, phase: 0,   scale: 1.15 },
+      { x: -198, z: 0,  dy: 3.8,  col: 0x34e0a1, phase: 2.1, scale: 1.0  },
+      { x: 216,  z: 10, dy: 3.6,  col: 0xfbbf24, phase: 4.2, scale: 1.0  }
+    ];
+    crystalIm = new THREE.InstancedMesh(
+      new THREE.OctahedronGeometry(0.55, 0),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x38bdf8, emissiveIntensity: 0.72, roughness: 0.18, metalness: 0.2 }),
+      crystalSpecs.length
     );
-    const y = getFloor15WalkableHeight(c.x, c.z) + c.dy;
-    g.position.set(c.x, y, c.z);
-    g.layers.enable(BLOOM_LAYER);
-    root.add(g);
-    floatingCrystals.push({ mesh: g, baseY: y, phase: c.phase });
-  });
+    const _cCol = new THREE.Color();
+    crystalSpecs.forEach((c, i) => {
+      const baseY = getFloor15WalkableHeight(c.x, c.z) + c.dy;
+      floatingCrystals.push({ x: c.x, baseY, z: c.z, phase: c.phase, scale: c.scale });
+      _animDummy.position.set(c.x, baseY, c.z);
+      _animDummy.rotation.set(0, c.phase, 0);
+      _animDummy.scale.setScalar(c.scale);
+      _animDummy.updateMatrix();
+      crystalIm.setMatrixAt(i, _animDummy.matrix);
+      _cCol.setHex(c.col);
+      crystalIm.setColorAt(i, _cCol);
+    });
+    crystalIm.instanceMatrix.needsUpdate = true;
+    if (crystalIm.instanceColor) crystalIm.instanceColor.needsUpdate = true;
+    crystalIm.layers.enable(BLOOM_LAYER);
+    crystalIm.frustumCulled = false;
+    root.add(crystalIm);
+  }
 
-  // 8) Shared Weapon Display Racks (5 iconic SAO shared weapons at Smithy & West Bazaar, culled <42m!)
+  // 8) Shared Weapon Display Racks (cleanly outside blacksmith tent canopy — ZERO roof clipping!)
   const weaponRack = [
-    { file: 'weapon_elucidator_obsidian_sword.glb', x: -89.8, z: -24.6, th: 1.25, ry: 0.5 },
-    { file: 'weapon_lambent_light_rapier.glb',      x: -88.9, z: -24.6, th: 1.25, ry: 0.5 },
-    { file: 'weapon_agil_heavy_battleaxe.glb',      x: -90.6, z: -24.6, th: 1.65, ry: 0.5 },
-    { file: 'weapon_liberator_paladin_shield.glb',  x: -206.6, z: -18.2, th: 1.35, ry: 0.2 },
-    { file: 'weapon_klein_crimson_katana.glb',      x: -205.6, z: -18.2, th: 1.28, ry: 0.2 }
+    { file: 'weapon_elucidator_obsidian_sword.glb', x: -89.8, z: -22.2, th: 1.15, ry: 0.5 },
+    { file: 'weapon_lambent_light_rapier.glb',      x: -88.9, z: -22.2, th: 1.15, ry: 0.5 },
+    { file: 'weapon_agil_heavy_battleaxe.glb',      x: -90.6, z: -22.2, th: 1.25, ry: 0.5 },
+    { file: 'weapon_liberator_paladin_shield.glb',  x: -206.6, z: -18.2, th: 1.25, ry: 0.2 },
+    { file: 'weapon_klein_crimson_katana.glb',      x: -205.6, z: -18.2, th: 1.20, ry: 0.2 }
   ];
   weaponRack.forEach((w) => {
     loadExternalModel(`${SHARED_WEAPONS}${w.file}`, { targetHeight: w.th, sinkY: 0, castShadow: false }).then((res) => {
       if (!res?.group) return;
-      const y = getFloor15WalkableHeight(w.x, w.z) + 0.95;
+      const y = getFloor15WalkableHeight(w.x, w.z) + 0.08;
       res.group.position.set(w.x, y, w.z);
-      res.group.rotation.set(0.18, w.ry, 0);
+      res.group.rotation.set(0.14, w.ry, 0);
       root.add(res.group);
-      registerDetail(res.group, w.x, w.z, 42, true);
+      registerDetail(res.group, w.x, w.z, 28, true);
     }).catch(() => {});
   });
 
@@ -863,9 +906,10 @@ export function buildExpandedWorldDistricts(scene, mats, {
   const sharedChestSpots = [
     { id: 'chest_smuggler_vault', x: -208, z: 162, ry: 0.6 },
     { id: 'chest_nw_ruins',       x: -115, z: -206, ry: 0.2 },
-    { id: 'chest_windmill_cache', x: 244,  z: 28,   ry: -1.4 },
+    { id: 'chest_windmill_cache', x: 244,  z: 30,   ry: -1.4 },
     { id: 'chest_se_cape',        x: 218,  z: 204,  ry: -0.9 }
   ];
+  sharedChestSpots.forEach((ch) => addCircleCollider(ch.x, ch.z, 0.72, -2, 60));
   Promise.all([
     loadExternalModel(`${SHARED_PROPS}prop_labyrinth_iron_chest_closed.glb`, { targetHeight: 1.0, sinkY: 0.03, castShadow: false }),
     loadExternalModel(`${SHARED_PROPS}prop_labyrinth_iron_chest_open.glb`,   { targetHeight: 1.15, sinkY: 0.03, castShadow: false })
@@ -894,121 +938,142 @@ export function buildExpandedWorldDistricts(scene, mats, {
     onAsyncUpdate?.();
   }).catch(() => {});
 
-  // 10) Selected Coastal-Fitting Winter-Pack Props (salt-weathered tint, ZERO snowmen/garlands!)
+  // 10) 100% Snow-Free Coastal Props & Solid Colliders (ALL winter-christmas-pack f090_* assets eliminated!)
   const detailLayer = new THREE.Group();
   detailLayer.name = 'f15_coastal_props_detail';
   root.add(detailLayer);
-
-  const gazeboSpots = [
-    { x: -248, z: -20,  ry: 0.4 },
-    { x: 174,  z: 146,  ry: -0.8 },
-    { x: 266,  z: -24,  ry: 1.2 },
-    { x: -196, z: 184,  ry: 2.1 }
-  ];
-  extractExternalInstancedModel(`${WINTER_PROPS}f090_gazebo_small.glb`, {
-    targetHeight: 5.2, sinkY: 0.12, decorateMaterial: winterCoastalTint
-  }).then((a) => { makeInstancedGroup(a, gazeboSpots, { castShadow: false, receiveShadow: true, parent: detailLayer }); onAsyncUpdate?.(); }).catch(() => {});
-
-  const shelterBenchSpots = [
-    { x: -64,  z: -16, ry: 1.55 },
-    { x: 64,   z: -18, ry: -1.55 },
-    { x: -182, z: 14,  ry: 0.0 },
-    { x: 202,  z: 30,  ry: 2.8 }
-  ];
-  extractExternalInstancedModel(`${WINTER_PROPS}f090_bench_shelter.glb`, {
-    targetHeight: 2.6, sinkY: 0.06, decorateMaterial: winterCoastalTint
-  }).then((a) => { makeInstancedGroup(a, shelterBenchSpots, { castShadow: false, receiveShadow: true, parent: detailLayer }); }).catch(() => {});
 
   const benchSpots = [
     { x: -194, z: 4, ry: 0.0 }, { x: -202, z: 4, ry: 0.0 }, { x: -198, z: -5, ry: 3.14 },
     { x: 212, z: 15, ry: 0.4 }, { x: 220, z: 5, ry: -2.4 },
     { x: 162, z: 146, ry: 1.2 }, { x: -166, z: -132, ry: -0.4 }, { x: -192, z: 168, ry: 0.9 }
   ];
-  extractExternalInstancedModel(`${WINTER_PROPS}f090_bench_armrest.glb`, {
-    targetHeight: 1.05, sinkY: 0.04, decorateMaterial: winterCoastalTint
-  }).then((a) => { makeInstancedGroup(a, benchSpots, { castShadow: false, receiveShadow: true, parent: detailLayer }); }).catch(() => {});
+  benchSpots.forEach((s) => addBoxCollider(s.x, s.z, 1.45, 0.55, s.ry, -2, 60));
+  {
+    const seatGeo = new THREE.BoxGeometry(2.8, 0.14, 0.68);
+    const baseGeo = new THREE.BoxGeometry(2.6, 0.42, 0.50);
+    const bm = new THREE.Matrix4();
+    const bq = new THREE.Quaternion();
+    const bup = new THREE.Vector3(0, 1, 0);
+    const bv = new THREE.Vector3();
+    const bs = new THREE.Vector3(1, 1, 1);
+    benchSpots.forEach((sp) => {
+      const y = getFloor15WalkableHeight(sp.x, sp.z);
+      bq.setFromAxisAngle(bup, sp.ry);
+      bv.set(sp.x, y + 0.46, sp.z); bm.compose(bv, bq, bs); bakeColoredPart(seatGeo, bm, 0x6b4f38, false);
+      bv.set(sp.x, y + 0.21, sp.z); bm.compose(bv, bq, bs); bakeColoredPart(baseGeo, bm, 0x3b424d, false);
+    });
+    seatGeo.dispose(); baseGeo.dispose();
+  }
 
-  // Zero-snow clean iron-and-stone square braziers with selective bloom embers!
+  // Zero-snow clean iron-and-stone braziers (merged all 16 spots + solid colliders!)
   const brazierSpots = [
     { x: -140, z: -5 }, { x: -140, z: 5 }, { x: 118, z: 1 }, { x: 118, z: 11 },
     { x: -115, z: -202 }, { x: -108, z: -214 }, { x: 160, z: -142 }, { x: 172, z: -142 },
-    { x: 220, z: 208 }, { x: -278, z: 32 }
+    { x: 220, z: 208 }, { x: -278, z: 32 },
+    { x: -100.5, z: -5.5 }, { x: -100.5, z: 5.5 },
+    { x: -250, z: -27 }, { x: -264, z: -27 },
+    { x: -10, z: -175 }, { x: 10, z: -175 }
   ];
+  brazierSpots.forEach((b) => addCircleCollider(b.x, b.z, 0.78, -2, 60));
   {
     const bPedGeo = new THREE.CylinderGeometry(0.46, 0.56, 1.05, 8);
     const bBowlGeo = new THREE.CylinderGeometry(0.68, 0.36, 0.42, 8);
     const fGeo = new THREE.OctahedronGeometry(0.30, 0);
-    const bPedIm = new THREE.InstancedMesh(bPedGeo, mats.basalt, brazierSpots.length);
-    const bBowlIm = new THREE.InstancedMesh(bBowlGeo, mats.steel || mats.bronze, brazierSpots.length);
     const fIm = new THREE.InstancedMesh(fGeo, mats.moltenSalt, brazierSpots.length);
     const fm = new THREE.Matrix4();
     brazierSpots.forEach((b, i) => {
       const y = getFloor15WalkableHeight(b.x, b.z);
       fm.makeTranslation(b.x, y + 0.52, b.z);
-      bPedIm.setMatrixAt(i, fm);
+      bakeColoredPart(bPedGeo, fm, 0x3b424d, false);
       fm.makeTranslation(b.x, y + 1.18, b.z);
-      bBowlIm.setMatrixAt(i, fm);
+      bakeColoredPart(bBowlGeo, fm, 0x525b66, false);
       fm.makeTranslation(b.x, y + 1.48, b.z);
       fIm.setMatrixAt(i, fm);
     });
-    bPedIm.instanceMatrix.needsUpdate = true;
-    bBowlIm.instanceMatrix.needsUpdate = true;
+    bPedGeo.dispose(); bBowlGeo.dispose();
     fIm.instanceMatrix.needsUpdate = true;
     fIm.layers.enable(BLOOM_LAYER);
-    detailLayer.add(bPedIm, bBowlIm, fIm);
+    detailLayer.add(fIm);
   }
 
+  // Snow-free harbor lantern posts along all outer roads (clear of East Windmill salt pans!)
   const lampRoadSpots = [
     // Ring road west bazaar -> brinehold
     { x: -152, z: -6, ry: 0 }, { x: -168, z: -6, ry: 0 }, { x: -182, z: 0, ry: 0 },
     { x: -152, z: 6, ry: 0 },  { x: -168, z: 6, ry: 0 },
-    // Saltledge -> Windmill town
-    { x: 138, z: 2, ry: 0 }, { x: 162, z: 4, ry: 0 }, { x: 186, z: 6, ry: 0 },
+    // Saltledge -> Windmill town (aligned cleanly along z=12 south of salt pans!)
+    { x: 138, z: 12, ry: 0 }, { x: 162, z: 12, ry: 0 }, { x: 186, z: 12, ry: 0 }, { x: 200, z: 12, ry: 0 },
     // SE Highland pine road
     { x: 108, z: 68, ry: 0 }, { x: 136, z: 108, ry: 0 }, { x: 194, z: 178, ry: 0 },
     // NW & SW trails
     { x: -170, z: -68, ry: 0 }, { x: -170, z: -96, ry: 0 },
     { x: -192, z: 74, ry: 0 },  { x: -194, z: 114, ry: 0 }
   ];
-  extractExternalInstancedModel(`${WINTER_PROPS}f090_lamp_double.glb`, {
-    targetHeight: 4.1, sinkY: 0.08, decorateMaterial: winterCoastalTint
-  }).then((a) => { makeInstancedGroup(a, lampRoadSpots, { castShadow: false, receiveShadow: true, parent: detailLayer }); }).catch(() => {});
+  lampRoadSpots.forEach((s) => addCircleCollider(s.x, s.z, 0.45, -2, 60));
+  extractExternalInstancedModel(`${LOCAL_MODELS}harbor_lantern_post.glb`, {
+    targetHeight: 4.0, sinkY: 0.06, envMapIntensity: 1.04, roughnessScale: 1.0
+  }).then((a) => {
+    if (a?.material && a.material.emissiveIntensity !== undefined) a.material.emissiveIntensity = 1.9;
+    makeInstancedGroup(a, lampRoadSpots, { castShadow: false, receiveShadow: true, parent: detailLayer });
+  }).catch(() => {});
 
   const signpostSpots = [
     { x: -136, z: 5, ry: 1.55 }, { x: -184, z: 18, ry: 0.2 }, { x: 102, z: 10, ry: -1.55 },
     { x: -162, z: 126, ry: -0.6 }, { x: 148, z: -134, ry: 2.2 }, { x: 148, z: 136, ry: 0.9 }
   ];
-  extractExternalInstancedModel(`${WINTER_PROPS}f090_signpost_b.glb`, {
-    targetHeight: 3.3, sinkY: 0.06, decorateMaterial: winterCoastalTint
-  }).then((a) => { makeInstancedGroup(a, signpostSpots, { castShadow: false, receiveShadow: true, parent: detailLayer }); }).catch(() => {});
+  signpostSpots.forEach((s) => addCircleCollider(s.x, s.z, 0.42, -2, 60));
+  {
+    const spPostGeo = new THREE.BoxGeometry(0.18, 2.75, 0.18);
+    const spArmGeo = new THREE.BoxGeometry(1.15, 0.28, 0.10);
+    const sm = new THREE.Matrix4();
+    const sq = new THREE.Quaternion();
+    const sup = new THREE.Vector3(0, 1, 0);
+    const sv = new THREE.Vector3();
+    const ss = new THREE.Vector3(1, 1, 1);
+    signpostSpots.forEach((sp) => {
+      const y = getFloor15WalkableHeight(sp.x, sp.z);
+      sq.setFromAxisAngle(sup, sp.ry);
+      sv.set(sp.x, y + 1.35, sp.z); sm.compose(sv, sq, ss); bakeColoredPart(spPostGeo, sm, 0x6b4f38, false);
+      sv.set(sp.x + Math.cos(sp.ry) * 0.42, y + 2.38, sp.z - Math.sin(sp.ry) * 0.42); sm.compose(sv, sq, ss); bakeColoredPart(spArmGeo, sm, 0x7a5b40, false);
+    });
+    spPostGeo.dispose(); spArmGeo.dispose();
+  }
+  if (detailBakedParts.length) {
+    const mergedDetailGeo = BufferGeometryUtils.mergeGeometries(detailBakedParts, false);
+    detailBakedParts.forEach((g) => g.dispose());
+    const detailStaticMesh = new THREE.Mesh(
+      mergedDetailGeo,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.14 })
+    );
+    detailStaticMesh.name = 'detailStaticMesh';
+    detailStaticMesh.receiveShadow = true;
+    detailStaticMesh.castShadow = false;
+    detailLayer.add(detailStaticMesh);
+  }
 
   const clutterSpots = [
     { x: -193, z: -8, ry: 0.5 }, { x: -203, z: 8, ry: 2.1 }, { x: -187, z: 162, ry: 0.2 },
-    { x: 210, z: 18, ry: 1.4 },  { x: 222, z: 22, ry: 2.8 }, { x: 74, z: 6, ry: -0.4 },
-    { x: 164, z: 152, ry: 0.9 }, { x: -168, z: -138, ry: 1.7 }
+    { x: 210, z: 18, ry: 1.4 },  { x: 222, z: 22, ry: 2.8 }, { x: 73.5, z: 3.5, ry: -0.4 },
+    { x: 164, z: 152, ry: 0.9 }, { x: -163.5, z: -138, ry: 1.7 }
   ];
-  extractExternalInstancedModel(`${WINTER_PROPS}f090_milk_crates.glb`, {
-    targetHeight: 0.92, sinkY: 0.03, decorateMaterial: winterCoastalTint
+  clutterSpots.forEach((s) => addCircleCollider(s.x, s.z, 0.85, -2, 60));
+  extractExternalInstancedModel(`${LOCAL_MODELS}harbor_salt_crates.glb`, {
+    targetHeight: 1.05, sinkY: 0.03, envMapIntensity: 0.94, roughnessScale: 1.05
   }).then((a) => { makeInstancedGroup(a, clutterSpots, { castShadow: false, receiveShadow: true, parent: detailLayer }); }).catch(() => {});
 
-  extractExternalInstancedModel(`${WINTER_PROPS}f090_barrel_planter_b.glb`, {
-    targetHeight: 1.35, sinkY: 0.04, decorateMaterial: winterCoastalTint
+  // Brand-new Blender snow-free oak barrel herb planters (replaced snowy Christmas holly barrels!)
+  const planterSpots = [
+    { x: -97.8, z: -9.2, ry: 0 }, { x: -97.8, z: 9.2, ry: 3.14 },
+    { x: -198, z: -18, ry: 0 }, { x: -212, z: 0, ry: 1.57 },
+    { x: 216, z: 26, ry: 0 }, { x: 78.5, z: 16.5, ry: -1.57 }
+  ];
+  planterSpots.forEach((s) => addCircleCollider(s.x, s.z, 0.78, -2, 60));
+  extractExternalInstancedModel(`${LOCAL_MODELS}coastal_herb_planter.glb`, {
+    targetHeight: 1.28, sinkY: 0.04, envMapIntensity: 0.95, roughnessScale: 1.0
   }).then((a) => {
-    makeInstancedGroup(a, [
-      { x: -101, z: -9, ry: 0 }, { x: -101, z: 9, ry: 3.14 },
-      { x: -198, z: -18, ry: 0 }, { x: -212, z: 0, ry: 1.57 },
-      { x: 216, z: 26, ry: 0 }, { x: 76, z: 14, ry: -1.57 }
-    ], { castShadow: false, receiveShadow: true, parent: detailLayer });
-  }).catch(() => {});
-
-  extractExternalInstancedModel(`${WINTER_PROPS}f090_brazier_stone.glb`, {
-    targetHeight: 1.55, sinkY: 0.05, decorateMaterial: winterCoastalTint
-  }).then((a) => {
-    makeInstancedGroup(a, [
-      { x: -104, z: -4, ry: 0 }, { x: -104, z: 4, ry: 0 },
-      { x: -252, z: -32, ry: 0.4 }, { x: -262, z: -32, ry: 0.4 },
-      { x: -10, z: -175, ry: 0 }, { x: 10, z: -175, ry: 0 }
-    ], { castShadow: false, receiveShadow: true, parent: detailLayer });
+    makeInstancedGroup(a, planterSpots, { castShadow: false, receiveShadow: true, parent: detailLayer });
+    onAsyncUpdate?.();
   }).catch(() => {});
 
   // --- D. DENSE 2ND-SPECIES WINDSWEPT PINE FOREST ACROSS ALL OUTER SECTORS (4-quadrant culled!) ---
@@ -1027,9 +1092,16 @@ export function buildExpandedWorldDistricts(scene, mats, {
     const x = Math.cos(ang) * r;
     const z = Math.sin(ang) * r;
     const fjordX = Math.sin(z * 0.017) * 5.0;
-    if (Math.abs(x - fjordX) < 58) continue;
+    if (Math.abs(x - fjordX) < 64) continue;
     const y = getFloor15Height(x, z);
     if (y < 14) continue;
+    const h1 = getFloor15Height(x + 4.5, z);
+    const h2 = getFloor15Height(x - 4.5, z);
+    const h3 = getFloor15Height(x, z + 4.5);
+    const h4 = getFloor15Height(x, z - 4.5);
+    const minH = Math.min(y, h1, h2, h3, h4);
+    const maxH = Math.max(y, h1, h2, h3, h4);
+    if (minH < 14.0 || (maxH - minH) > 2.2) continue;
     let blocked = false;
     for (let k = 0; k < pineKeepOut.length; k++) {
       const [kx, kz, kr] = pineKeepOut[k];
@@ -1037,10 +1109,13 @@ export function buildExpandedWorldDistricts(scene, mats, {
     }
     if (blocked) continue;
     const qIdx = (x < 0 ? 0 : 1) + (z < 0 ? 0 : 2);
+    const sc = 0.72 + rng() * 0.58;
+    const ry = (rng() - 0.5) * 0.65; // mostly leaning eastward matching 8 m/s W wind!
+    addCircleCollider(x, z, 0.56 * sc, y - 1, y + 12);
     pineBuckets[qIdx].push({
       x, z, y: y - 0.15,
-      ry: (rng() - 0.5) * 0.65, // mostly leaning eastward matching 8 m/s W wind!
-      s: 0.72 + rng() * 0.58
+      ry,
+      s: sc
     });
     if (pineBuckets[0].length + pineBuckets[1].length + pineBuckets[2].length + pineBuckets[3].length >= 196) break;
   }
@@ -1049,13 +1124,17 @@ export function buildExpandedWorldDistricts(scene, mats, {
   }).then((asset) => {
     if (!asset) return;
     pineBuckets.forEach((list, idx) => {
-      makeInstancedGroup(asset, list, {
+      if (!list.length) return;
+      const im = makeInstancedGroup(asset, list, {
         castShadow: false,
         receiveShadow: true,
         palette: [0xdce6dc, 0xc8d8c8, 0xe2eadc, 0xc2d4c8],
         parent: root,
         name: `inst_driftwood_pines_q${idx}`
       });
+      let cx = 0, cz = 0;
+      for (let i = 0; i < list.length; i++) { cx += list[i].x; cz += list[i].z; }
+      registerDetail(im, cx / list.length, cz / list.length, 195, false);
     });
     onAsyncUpdate?.();
   }).catch(() => {});
@@ -1095,28 +1174,37 @@ export function buildExpandedWorldDistricts(scene, mats, {
     }
   }).catch(() => {});
 
-  // --- F. TERRACED SALT EVAPORATION PANS IN EAST WINDMILL DISTRICT (brine-teal crystal pools!) ---
-  const panGeo = new THREE.BoxGeometry(11.0, 0.30, 9.0);
-  const panMat = new THREE.MeshStandardMaterial({ color: 0xbcd4da, roughness: 0.22, metalness: 0.14 });
-  const panFrameGeo = new THREE.BoxGeometry(12.2, 0.56, 10.2);
-  const panFrameMat = mats.wood || new THREE.MeshStandardMaterial({ color: 0x5c4a3a, roughness: 0.86, metalness: 0.04 });
+  // --- F. TERRACED SALT EVAPORATION PANS IN EAST WINDMILL DISTRICT (Blender salt_evaporation_pan.glb + solid colliders!) ---
   const panCoords = [
-    [186, -4], [202, -4], [186, 10], [234, 6], [234, 20], [186, 24], [250, 12], [250, 26]
+    [182, -12], [182, -25], [182, 22], [166, -12],
+    [236, 6], [236, 20], [252, 6], [252, 20]
   ];
-  const panIm = new THREE.InstancedMesh(panGeo, panMat, panCoords.length);
-  const panFIm = new THREE.InstancedMesh(panFrameGeo, panFrameMat, panCoords.length);
-  const pm = new THREE.Matrix4();
-  panCoords.forEach(([px, pz], i) => {
-    const py = getFloor15Height(px, pz);
-    pm.makeTranslation(px, py + 0.16, pz);
-    panIm.setMatrixAt(i, pm);
-    pm.makeTranslation(px, py + 0.02, pz);
-    panFIm.setMatrixAt(i, pm);
+  panCoords.forEach(([px, pz]) => {
+    const py = getFloor15WalkableHeight(px, pz);
+    addBoxCollider(px, pz, 5.75, 4.75, 0, py - 1, py + 2.5);
   });
-  panIm.instanceMatrix.needsUpdate = true;
-  panFIm.instanceMatrix.needsUpdate = true;
-  panIm.receiveShadow = true;
-  root.add(panFIm, panIm);
+  extractExternalInstancedModel(`${LOCAL_MODELS}salt_evaporation_pan.glb`, {
+    targetHeight: null,
+    sinkY: 0.04,
+    envMapIntensity: 1.02,
+    roughnessScale: 1.0
+  }).then((asset) => {
+    if (!asset) return;
+    const panItems = panCoords.map(([px, pz], i) => ({
+      x: px,
+      y: getFloor15WalkableHeight(px, pz) - 0.04,
+      z: pz,
+      ry: i % 2 === 0 ? 0 : Math.PI
+    }));
+    const im = makeInstancedGroup(asset, panItems, {
+      castShadow: false,
+      receiveShadow: true,
+      parent: root,
+      name: 'inst_salt_evaporation_pans'
+    });
+    registerDetail(im, 212, 6, 195, false);
+    onAsyncUpdate?.();
+  }).catch(() => {});
 
   return {
     root,
@@ -1157,23 +1245,41 @@ export function buildExpandedWorldDistricts(scene, mats, {
         }
         g.obj.visible = dSq <= g.maxDistSq;
       }
-      // Spin all 4 Blender windmill rotors smoothly
-      for (let i = 0; i < windmillRotors.length; i++) {
-        const w = windmillRotors[i];
-        w.mesh.rotation.z = -(elapsed * w.speed + w.phase);
+      // Spin all 4 Blender windmill rotors smoothly (1 InstancedMesh DC!)
+      if (rotorIm && windmillRotors.length) {
+        for (let i = 0; i < windmillRotors.length; i++) {
+          const w = windmillRotors[i];
+          _animDummy.position.set(w.x, w.y, w.z);
+          _animDummy.rotation.set(0, w.ry, -(elapsed * w.speed + w.phase), 'YXZ');
+          _animDummy.scale.set(1, 1, 1);
+          _animDummy.updateMatrix();
+          rotorIm.setMatrixAt(i, _animDummy.matrix);
+        }
+        rotorIm.instanceMatrix.needsUpdate = true;
       }
-      // Gently bob moored fjord boats on active tide level
-      for (let i = 0; i < mooredBoats.length; i++) {
-        const b = mooredBoats[i];
-        b.mesh.position.y = waterY - 0.14 + Math.sin(elapsed * 1.45 + b.phase) * 0.10;
-        b.mesh.rotation.z = Math.sin(elapsed * 1.1 + b.phase) * 0.04;
-        b.mesh.rotation.x = Math.cos(elapsed * 0.85 + b.phase) * 0.025;
+      // Gently bob moored fjord boats on active tide level (1 InstancedMesh DC!)
+      if (mooredBoatsIm && mooredBoats.length) {
+        for (let i = 0; i < mooredBoats.length; i++) {
+          const b = mooredBoats[i];
+          _animDummy.position.set(b.x, waterY - 0.14 + Math.sin(elapsed * 1.45 + b.phase) * 0.10, b.z);
+          _animDummy.rotation.set(Math.cos(elapsed * 0.85 + b.phase) * 0.025, b.baseRy, Math.sin(elapsed * 1.1 + b.phase) * 0.04);
+          _animDummy.scale.set(1, 1, 1);
+          _animDummy.updateMatrix();
+          mooredBoatsIm.setMatrixAt(i, _animDummy.matrix);
+        }
+        mooredBoatsIm.instanceMatrix.needsUpdate = true;
       }
-      // Gently float & spin shared polyhedron crystals
-      for (let i = 0; i < floatingCrystals.length; i++) {
-        const fc = floatingCrystals[i];
-        fc.mesh.position.y = fc.baseY + Math.sin(elapsed * 1.9 + fc.phase) * 0.28;
-        fc.mesh.rotation.y = elapsed * 0.85 + fc.phase;
+      // Gently float & spin faceted crystals (1 InstancedMesh DC!)
+      if (crystalIm && floatingCrystals.length) {
+        for (let i = 0; i < floatingCrystals.length; i++) {
+          const fc = floatingCrystals[i];
+          _animDummy.position.set(fc.x, fc.baseY + Math.sin(elapsed * 1.9 + fc.phase) * 0.28, fc.z);
+          _animDummy.rotation.set(0, elapsed * 0.85 + fc.phase, 0);
+          _animDummy.scale.setScalar(fc.scale || 1.0);
+          _animDummy.updateMatrix();
+          crystalIm.setMatrixAt(i, _animDummy.matrix);
+        }
+        crystalIm.instanceMatrix.needsUpdate = true;
       }
       // Creature Library Bud-Hares (only tick when player is within 48m!)
       if (playerPos) {
