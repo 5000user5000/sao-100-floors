@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { applyBossMaterials } from './boss-mats.js';
 
 export const BOSS_MODEL = {
   url: './models/bixi.glb',
@@ -37,5 +38,6 @@ export async function loadBossModel(url = BOSS_MODEL.url, spec = BOSS_MODEL) {
     for (const m of (Array.isArray(o.material) ? o.material : [o.material])) rig.mats.add(m);
   });
   rig.triangles = Math.round(tri);
+  applyBossMaterials(rig);   // 亮頭、老釉背甲、碑面水漬（boss-mats.js）
   return rig;
 }

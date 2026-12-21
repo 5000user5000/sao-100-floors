@@ -10,7 +10,12 @@
 //     折射把光束壓窄的輻亮度定律）。這兩項讓水下 2 m 的碑頂在平台低角度下仍被天空倒影壓過。
 //   * 泥沙軌跡：贔屓在池底爬行時揚起的懸浮泥沙（散射體），只存在於水下，所以只透過透射項 (1-F) 被看見：
 //     高處陡看時看得到一條由淡變濃、指向頭部的泥沙帶；平台低角度 F≈1 時被反射蓋掉，平台上依然只看得到倒影。
-//   * 碑頂離水面約 2 m，牠前進時在正上方推出極淡的一圈表面漣漪（振幅隨深度衰減）。
+//   * 開爾文尾波：碑頂離水面約 2 m，牠前進時把水面推出 V 字形的船跡波（半角 19.47°，頂點在碑頂正上方、開口朝後）
+//     和頂點前方一團隆起的弓形波。波長由游速決定（k0 = g/U²），振幅隨碑頂深度按 exp(-k0·d) 衰減、隨游速增減；
+//     它只是擾動水面法線，所以只透過倒影的扭曲被看見：觀測亭陡看時天光倒影是亮面，V 字清楚；
+//     平台低角度時倒影本來就被拉長壓扁，細小的斜率幾乎看不出方向。
+//   * 划水漩渦：前肢每划一下，掌面在池底附近甩出一對反向旋轉的小泥沙渦，左右各一，順著身後漂走、散開。
+//     頭在前、兩側是成對的漩渦、身後是泥沙尾跡，三者合起來指出游向。
 // 沒有任何「靠近就顯示」的判斷：可見性只來自上面的光學公式。
 import * as THREE from 'three';
 import { POND, PAL } from './config.js';
@@ -54,7 +59,26 @@ uniform float uSunCosT;
 uniform vec4 uBulge;
 #define WAKE_N 20
 uniform vec4 uWake[WAKE_N];   // 泥沙軌跡：xy = 位置, z = 濃度, w = 擴散半徑
-uniform vec4 uHead;           // xy = 贔屓當前位置, z = 表面擾動強度（隨深度衰減）, w = 前進方向角
+uniform vec4 uHead;           // xy = 尾波源（碑頂正上方）, z = 尾波振幅（已含深度衰減）, w = 游向角（x = sin, z = cos）
+uniform float uK0;            // 尾波波數 g/U²
+#define VORT_N 8
+uniform vec4 uVort[VORT_N];   // 划水漩渦：xy = 位置, z = 濃度, w = 旋向（±）× 年齡
+float kelvin(vec2 p) {
+  vec2 F = vec2(sin(uHead.w), cos(uHead.w)), Pp = vec2(F.y, -F.x);
+  vec2 d = p - uHead.xy;
+  float s = -dot(d, F), l = dot(d, Pp), al = abs(l);
+  float k0 = uK0;
+  // 弓形波：頂點前方的隆起（壓力場往前推出的水丘）
+  float bow = exp(-((s + 1.6) * (s + 1.6) + l * l * 0.7) / 2.2);
+  if (s < 0.0) return uHead.z * bow * 0.35;
+  float edge = s * 0.3536 + 0.5;                                     // tan 19.47°
+  float env = exp(-s / 9.0) / (1.0 + s * 0.15);
+  float inW = 1.0 - smoothstep(edge * 0.8, edge * 1.08, al);
+  // 橫波（彎向前的弧形波峰）＋ 沿兩條尖點線的斜波
+  float trans = cos(k0 * (s + 0.5 * l * l / max(s, 0.8))) * inW * 0.7;
+  float cusp = exp(-pow((al - edge) / (0.8 + s * 0.08), 2.0)) * cos(k0 * 1.6 * (s * 0.35 + al)) * 0.9;
+  return uHead.z * (env * (trans + cusp) + bow * 0.35);
+}
 varying vec3 vWorld; varying vec3 vView; varying float vBump;
 #include <fog_pars_fragment>
 void main() {
@@ -67,12 +91,22 @@ void main() {
   float ringEnv = uRipple * exp(-rd * 0.07);
   slope += ringEnv * sin(rd * 2.4 - uTime * 7.0) * 0.16 * (rv / rd);
   vec2 bv = p - uBulge.xy; slope -= 2.0 * bv / (uBulge.w * uBulge.w) * vBump * 0.5;
-  // 贔屓正上方的淡漣漪（碑頂淺時才有，振幅極小）
-  vec2 hv = p - uHead.xy; float hd = length(hv) + 1e-3;
-  slope += uHead.z * exp(-hd * 0.22) * sin(hd * 3.1 - uTime * 4.0) * 0.035 * (hv / hd);
+  // 開爾文尾波（有限差分求坡度）
+  if (uHead.z > 1e-4) {
+    float h0 = kelvin(p);
+    slope -= vec2(kelvin(p + vec2(0.12, 0.0)) - h0, kelvin(p + vec2(0.0, 0.12)) - h0) / 0.12;
+  }
   // 懸浮泥沙濃度
   float silt = 0.0;
   for (int i = 0; i < WAKE_N; i++) { vec2 w = p - uWake[i].xy; silt += uWake[i].z * exp(-dot(w, w) / (uWake[i].w * uWake[i].w)); }
+  // 划水漩渦：成對反向旋轉的泥沙渦，旋臂隨時間捲緊
+  for (int i = 0; i < VORT_N; i++) {
+    vec2 w = p - uVort[i].xy; float r2 = dot(w, w);
+    float age = abs(uVort[i].w), R = 0.7 + age * 0.45, sgn = sign(uVort[i].w + 1e-5);
+    float th = atan(w.y, w.x), r = sqrt(r2);
+    float arm = 0.5 + 0.5 * sin(2.0 * th + sgn * (r * 4.2 - age * 5.0));
+    silt += uVort[i].z * exp(-r2 / (R * R)) * (0.35 + 0.65 * arm);
+  }
   silt = 1.0 - exp(-silt);
   vec3 N = normalize(vec3(slope.x, 1.0, slope.y));
   vec3 V = normalize(cameraPosition - vWorld);
@@ -145,7 +179,8 @@ export function createPond(renderer, camera, sunDir) {
     uAbsorb: { value: new THREE.Vector3(0.21, 0.066, 0.058) },      // 每公尺吸收（R, G, B）：紅光衰減最快；清水池，8 m 深的綠光約剩 6 成
     uBulge: { value: new THREE.Vector4(0, 0, 0, 2.4) }, uDraw: { value: 0 },
     uHalf: { value: new THREE.Vector2(POND.hx, (POND.zS - POND.zN) / 2) }, uCenter: { value: new THREE.Vector2(POND.x, (POND.zN + POND.zS) / 2) },
-    uWake: { value: Array.from({ length: 20 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uHead: { value: new THREE.Vector4() },
+    uWake: { value: Array.from({ length: 20 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uHead: { value: new THREE.Vector4() }, uK0: { value: 1.5 },
+    uVort: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 1)) },
   }]);
   uniforms.tRefl.value = reflRT.texture; uniforms.tRefr.value = refrRT.texture; uniforms.tDepth.value = refrRT.depthTexture; // RT 貼圖不能經 mergeUniforms 複製，所以合併後再指定
   const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, fog: true });
@@ -196,18 +231,38 @@ export function createPond(renderer, camera, sunDir) {
   }
 
   // 泥沙軌跡：贔屓在池底移動時每 0.4 s 揚起一團泥沙，約 9 s 內擴散、沉降。高於水面時不揚沙。
-  const wake = uniforms.uWake.value; let wakeT = 0, wakeI = 0; const last = new THREE.Vector3(1e9, 0, 0);
-  function trackWake(pos, yaw, dt) {
-    for (const w of wake) { w.z *= Math.exp(-dt / 4.5); w.w += dt * 0.55; }
+  // st = boss.swimState()：根部位置、游向、碑頂、前肢掌位、划水相位
+  const wake = uniforms.uWake.value, vort = uniforms.uVort.value; let wakeT = 0, wakeI = 0, vortI = 0, lastStroke = 0;
+  const last = new THREE.Vector3(1e9, 0, 0), prevPos = new THREE.Vector3(1e9, 0, 0); let speed = 0;
+  function trackWake(st, dt) {
+    const pos = st.pos, yaw = st.yaw;
+    for (const w of wake) { w.z *= Math.exp(-dt / 3.6); w.w += dt * 0.5; }
+    const back = [-Math.sin(yaw), -Math.cos(yaw)];
+    for (const w of vort) { w.z *= Math.exp(-dt / 2.2); w.w += Math.sign(w.w || 1) * dt; w.x += back[0] * dt * 0.35; w.y += back[1] * dt * 0.35; }
+    if (prevPos.x < 1e8 && dt > 0) speed = THREE.MathUtils.damp(speed, Math.hypot(pos.x - prevPos.x, pos.z - prevPos.z) / dt, 4, dt);
+    prevPos.copy(pos);
     const depth = POND.waterY - pos.y;                         // 根部在水面下幾公尺
     const under = depth > 4 && pondSdfInside(pos.x, pos.z);
-    uniforms.uHead.value.set(pos.x, pos.z, under ? THREE.MathUtils.clamp((11.5 - depth) / 4, 0, 1) * Math.min(1, last.distanceTo(pos) / Math.max(dt, 1e-3) / 2) : 0, yaw);
+    // 開爾文尾波：源點是最淺的碑頂；波數 k0 = g/U²，振幅 ∝ 游速 × exp(-k0·碑頂深度)
+    const sd = Math.max(0.3, POND.waterY - st.stele.y), U = Math.max(speed, 0.4), k0 = THREE.MathUtils.clamp(9.81 / (U * U), 0.9, 5);
+    const amp = under ? Math.min(1, speed / 2.5) * Math.exp(-k0 * sd) * 0.4 : 0;
+    uniforms.uHead.value.set(st.stele.x, st.stele.z, amp, yaw); uniforms.uK0.value = k0;
+    // 划水漩渦：每次前肢划到底（相位過零）甩出一個渦，左右反向
+    if (under && st.footL && Math.abs(st.stroke) > 0.05) {
+      const s = Math.sign(st.stroke);
+      if (s !== lastStroke && lastStroke !== 0) {
+        const f = s > 0 ? st.footL : st.footR, spin = s > 0 ? 1 : -1;
+        const v = vort[vortI]; vortI = (vortI + 1) % vort.length;
+        v.set(f.x, f.z, Math.min(1.4, 0.5 + speed * 0.35), spin * 0.001);
+      }
+      lastStroke = s;
+    }
     wakeT += dt;
-    if (wakeT < 0.4) return; wakeT = 0;
+    if (wakeT < 0.3) return; wakeT = 0;
     const moved = Math.hypot(pos.x - last.x, pos.z - last.z); last.copy(pos);
     if (!under || moved < 0.08) return;
     const w = wake[wakeI]; wakeI = (wakeI + 1) % wake.length;
-    w.set(pos.x - Math.sin(yaw) * 3.0, pos.z - Math.cos(yaw) * 3.0, Math.min(2.2, 0.9 + moved * 0.6), 2.6);   // 沙從後肢揚起
+    w.set(pos.x - Math.sin(yaw) * 3.0, pos.z - Math.cos(yaw) * 3.0, Math.min(2.6, 1.2 + moved * 0.8), 2.2);   // 沙從後肢揚起
   }
   function pondSdfInside(x, z) { return Math.abs(x - POND.x) < POND.hx && z > POND.zN && z < POND.zS; }
 

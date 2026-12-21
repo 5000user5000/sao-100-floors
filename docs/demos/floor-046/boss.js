@@ -395,6 +395,12 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
   // ---------------- Phase 2：入池・倒影 ----------------
   const p2 = B.p2;
   function lurkPos(a) { return V(POND.x + Math.cos(a) * 6, Y_LURK + (flags.shallow ? 1.5 + Math.sin(B.time * 0.5) * 0.9 : 0), POND.z + Math.sin(a) * 6); }
+  // 游向：身體轉向實際的位移方向（頭在前），轉身速率有上限；看得出牠往哪裡游，靠的就是頭朝向與身後的尾跡一致
+  function swimHeading(prev, dt, rate) {
+    const vx = P().x - prev.x, vz = P().z - prev.z, sp = Math.hypot(vx, vz) / Math.max(dt, 1e-4);
+    B.swimSpeed = sp;
+    if (sp > 0.15) B.yaw += clamp(angDiff(B.yaw, Math.atan2(vx, vz)), -rate * dt, rate * dt);
+  }
   function* phase2() {
     B.phase = 2; B.colliderOn = false; B.int = false; U.uBulge.value.set(0, 0, 0, 2.4); closeWindow(); poseReset();
     say('Phase 2：入池・倒影——平台上只看得到倒影。切到觀測亭（V）看水下的影子', 3.4);
@@ -403,6 +409,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     p2.c = 10; // 第一輪少等 8 秒；之後每輪嚴格 18 秒
     while (!B.int) {
       const dt = B.dt; p2.c += dt; a += dt * 0.32; const c = p2.c;
+      const prev = P().clone();
       for (const k of ['east', 'west']) p2.blind[k] = Math.max(0, p2.blind[k] - dt);
       U.uRipple.value = Math.max(0, U.uRipple.value - dt / (flags.rippleBlind + 2));
       // 池面訊號：前排唯一看得到的水包（frontline_telegraph_sec）
@@ -418,9 +425,9 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
         p2.leadT += dt; const k = clamp((c - (I - L)) / L, 0, 1), d = world.lanterns[tgt].dir, rch = world.lanterns[tgt].reach;
         const goal = V(POND.x + d.x * (rch - 11.5), Y_APPROACH, POND.z + d.z * (rch - 11.5)); const e = ease(k);
         P().set(lerp(approachFrom.x, goal.x, e), lerp(approachFrom.y, goal.y, e), lerp(approachFrom.z, goal.z, e));
-        B.yaw = Math.atan2(d.x, d.z); T.pitch = -0.05 * k; T.walk = 0.5; T.hind = Math.sin(B.time * 3) * 0.4; T.foreL = T.foreR = Math.sin(B.time * 3 + 1) * 0.35;
+        swimHeading(prev, dt, 3.2); T.pitch = -0.05 * k; T.walk = 0.5; T.hind = Math.sin(B.time * 3) * 0.4; T.foreL = T.foreR = Math.sin(B.time * 3 + 1) * 0.35;
       } else if (tgt < 0) { // 潛行繞圈
-        P().lerp(lurkPos(a), 1 - Math.exp(-3 * dt)); B.yaw = -a + Math.PI; T.pitch = 0; T.walk = 0.5; T.hind = Math.sin(B.time * 2) * 0.35; T.foreL = T.foreR = Math.sin(B.time * 2 + 1) * 0.3;
+        P().lerp(lurkPos(a), 1 - Math.exp(-3 * dt)); swimHeading(prev, dt, 2.2); T.pitch = 0; T.walk = 0.5; T.hind = Math.sin(B.time * 2) * 0.35; T.foreL = T.foreR = Math.sin(B.time * 2 + 1) * 0.3;
       }
       // 潛流拍岸：兩次撲咬的中段（約第 9 秒）
       if (!tide && tgt < 0 && c >= 9 && c < 9.2) { tide = true; yield* tideMove(); tide = false; if (B.int) break; yield; continue; }
@@ -436,7 +443,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
 
   function* tideMove() {
     const S = MOVES.tide; setCur(S.name, 'tele', S.tele); say('水面退下了——退開池邊 2 m！', 1.6);
-    yield* span(Math.max(S.tele, MIN_TELEGRAPH), (k, dt) => { p2.c += dt; U.uDraw.value = 0.95 * ease(k); const a = B.time * 0.9; P().lerp(V(POND.x + Math.cos(a) * 11, Y_APPROACH, POND.z + Math.sin(a) * 11), 0.04); B.yaw = a + Math.PI / 2; });
+    yield* span(Math.max(S.tele, MIN_TELEGRAPH), (k, dt) => { p2.c += dt; U.uDraw.value = 0.95 * ease(k); const a = B.time * 0.9, prev = P().clone(); P().lerp(V(POND.x + Math.cos(a) * 11, Y_APPROACH, POND.z + Math.sin(a) * 11), 0.04); swimHeading(prev, dt, 2.5); });
     if (B.int) { U.uDraw.value = 0; return; }
     setCur(S.name, 'act', 0.5); note('act:潛流拍岸');
     if (pondSdf(player.pos.x, player.pos.z) <= S.edge + 0.6) player.takeHit({ dmg: S.dmg, block: null, src: V(POND.x, 0, POND.z), knock: S.push, down: 0 });
@@ -515,6 +522,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     // 姿勢阻尼與套用
     for (const k of Object.keys(T)) C[k] = damp(C[k], T[k], rate[k] ?? 8, dt);
     const sw = Math.sin(B.time * 4.2) * 0.38 * C.walk;
+    B.stroke = Math.sin(B.time * 4.2) * C.walk;                               // 前肢划水相位（給池水的漩渦用）
     rig.body.rotation.x = R0.body.r.x + C.pitch + (C.shake ? Math.sin(B.time * 70) * 0.012 : 0);
     rig.body.position.y = R0.body.p.y + Math.abs(Math.sin(B.time * 4.2)) * 0.12 * C.walk;
     rig.neck.position.z = R0.neck.p.z - C.neckPull; rig.neck.rotation.set(R0.neck.r.x + C.neckPitch, R0.neck.r.y + C.neckYaw, 0);
@@ -540,5 +548,9 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     for (const f of B.frags) f.mesh.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
   };
   B.headPos = headPos; B.steleTop = steleTop; B.dir = dir;
+  // 前肢掌位（世界座標）：肩關節往外、往前、往下各推一段，約是掌面划水的位置
+  const footPos = (leg, side) => { if (!leg) return null; leg.updateWorldMatrix(true, false); return leg.localToWorld(V(side * 0.9, -1.2, 0.6)); };
+  B.swimState = () => ({ pos: P(), yaw: B.yaw, speed: B.swimSpeed || 0, head: headPos(), stele: steleTop(), stroke: B.stroke || 0,
+    footL: footPos(rig.foreL, 1), footR: footPos(rig.foreR, -1) });
   return B;
 }

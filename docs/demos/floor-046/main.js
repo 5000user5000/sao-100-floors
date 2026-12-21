@@ -174,7 +174,7 @@ function simStep(dt) {
     if (r && r.window) { hitFlashT = 0.25; world.fx.debris(boss.root.position.x, 3, boss.root.position.z, 4, 0xd8d4c8); }
   }
   boss.update(dt);
-  world.pond.trackWake(boss.root.position, boss.yaw, dt);
+  world.pond.trackWake(boss.swimState(), dt);
   world.fx.update(dt, renderer.domElement.height);
   // 水面訊號
   const p2 = boss.p2;
