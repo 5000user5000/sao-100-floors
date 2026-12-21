@@ -47,6 +47,7 @@ status: integration_guide
 |S25|手機或低階裝置畫面卡頓、要自動降低解析度|可用|docs/shared/dynres/README.md docs/shared/dynres/dynres.js#createDynres,step,createState,enabled,DEFAULTS|
 |S26|玩家中毒、出血、緩速、暈眩等異常與藥水增益的計時|可用|docs/shared/status/README.md docs/shared/status/status.js#createStatus,DEFAULT_GRACE docs/shared/status/example-floor-024.js#floor024Kinds,floor024Casts,floor024Buffs|
 |S30|角色眨眼、受擊與微笑表情|可用|docs/shared/avatar/README.md docs/shared/avatar/expression.js#createExpression,paintExpression,findFaces,EXPRESSION_NAMES,EXPRESSION_TIMING|
+|S31|租攤位、寄售物品、NPC 店員代售與櫃台保管箱|可用|docs/shared/stall/README.md docs/shared/stall/stall.js#createStall,STALL_VERSION|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -248,6 +249,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S30　臉部表情
 
 適用：玩家或 NPC 模型有眨眼、微笑等變形目標。來源：第 24 層英雄表情。先讀 `docs/shared/avatar/README.md` 的臉部表情段。`createExpression({timing,rng})` 不含 three.js，`hurt()` 顯示 0.4 秒痛苦並蓋過微笑，`smile(秒)` 顯示微笑，每幀 `paintExpression(findFaces(model),face.weights(time))` 寫入；痛苦或微笑時眨眼讓位。預設名稱 `Blink`、`Hurt`、`Smile`，對應共用英雄模型，缺少的表情略過，名稱不同時傳第三個參數。驗受擊時表情出現後消失、升級時微笑、平時每數秒眨眼，執行 `node --test docs/shared/avatar/tests/expression.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S31　租攤與寄售
+
+適用：樓層有可租的攤位、寄售或由 NPC 店員代售。依 [#417](https://github.com/waterdolphinkiller/sao-100-floors/issues/417)。先讀 `docs/shared/stall/README.md`。用 `createStall({id,now,clerk,wallet,inventory,persist,usageRight})` 建立，錢包與背包轉接同 S19。`rent`、`consign`、`collect`、`withdraw`、`claim` 都接受 `txId`。只依遊戲內時間 `now()` 結算，不做離線與玩家間交易；租約到期剩貨進保管箱，不塞回背包。不寫共用存檔，樓層保存 `toJSON()`。驗客人買走唯一一件後只入帳一次、重讀不重複、未售出可取回、背包滿不遺失，執行 `node --test docs/shared/stall/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 
