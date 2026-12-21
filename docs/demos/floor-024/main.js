@@ -24,6 +24,7 @@ import { createBoard } from './board.js';
 import { createWallet } from './wallet.js';
 import { createItems } from './items.js';
 import { createShop } from './shop.js';
+import { createStallDesk } from './stall-desk.js';
 import { createGear } from './gear.js';
 import { createSmithy } from './smithy.js';
 import { createHerbs } from './herb.js';
@@ -377,7 +378,8 @@ const nearLayer = createNearLayer({scene,camera});
     const value = target[key];
     return typeof value === 'function' ? value.bind(target) : value;
   }});
-  const shop = createShop({free:gear.free,store,bag,wallet,vitals,sfx,hours:() => clock.time.hours,rest() { vitals.restore(); items.clear(); status.clear(); }});
+  const stallDesk = createStallDesk({store,bag,wallet,sfx,free:gear.free});
+  const shop = createShop({desk:stallDesk,free:gear.free,store,bag,wallet,vitals,sfx,hours:() => clock.time.hours,rest() { vitals.restore(); items.clear(); status.clear(); }});
   const menu = createMenu({gear,save:store.exportText ? store : null,reload:() => setTimeout(() => location.reload(),400),bag,items,settings,sfx,story:quest.story,get board() { return dayBoard; },objective:() => quest.view().objective ?? '',go:to => to === 'map' ? toggleMap() : book.toggle(active())});
   const ambient = createAmbient({line:() => sound.line,specs:sfxSpecs,voice,noise:() => sfx.noise()}), steps = createFootsteps({play:(id,options) => sfx.play(id,options)}), foeSound = createFoeSound({play:id => sfx.play(id)});
   const festival = () => Boolean(winter?.open);
@@ -426,7 +428,7 @@ const nearLayer = createNearLayer({scene,camera});
     const view = quest.view(), {notice,points,blocked} = travel.view();
     if (Boolean(view.dialog) && !talking) sfx.play('dialogue-start');
     talking = Boolean(view.dialog);
-    hud.render({...view,prompt:(sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : null) ?? view.prompt ?? progress.prompt(player.position) ?? travel.near(),party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,notice,wilds?.notice,fight.notice,roomy() && quest.hint(),...progress.lines].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
+    hud.render({...view,prompt:(sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : null) ?? view.prompt ?? progress.prompt(player.position) ?? travel.near(),party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && quest.hint(),...progress.lines].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
       place:placeLabel,crossing,cold:coldLevel,combat:book.open ? null : fight.view(camera),hp:arena || foes.engaged || vitals.now < vitals.max ? {now:vitals.now,max:vitals.max} : null,book:book.view(active()),sound:sound.on,mapOpen,mapNote,ready,status:notes,
       travel:{points,chosen,blocked}});
   }
@@ -840,6 +842,7 @@ const nearLayer = createNearLayer({scene,camera});
     pets.update(dt,player.position,paused());
     petView.update(player.position,dt);
     shop.update();
+    stallDesk.update(dt);
   gearTick(dt);
     updateIsle(player.position,level);
     updateMist(player.position,level);
