@@ -104,6 +104,7 @@ import { heroes as fighters } from './combat-data.js';
 import { createFight } from './fight.js';
 import { createBurstOverlay } from './burst-overlay.js';
 import { fitCamera } from './camera-clip.js';
+import { feel } from './feel.js';
 import { dummyPieces } from './dummies.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 import { AincradClock } from '../../shared/sky/sky-core.js';
@@ -147,6 +148,7 @@ export async function start() {
   const scene = new T.Scene();
   scene.fog = new T.FogExp2(0xabcddd, .008);
   const camera = new T.PerspectiveCamera(48, 1, .1, 9000);
+  const baseFov = camera.fov;
   const params = new URLSearchParams(location.search);
   const review = params.get('map') === 'review';
   const hud = await systems.hud(params.get('hud'))(renderer.domElement);
@@ -619,6 +621,10 @@ const nearLayer = createNearLayer({scene,camera});
     fitCamera(target,offset,castSolids,foes.foes?.all,camera.position);
     camera.lookAt(target);
     camera.position.add(fight.kick);
+    // The shake of a blow, still during the close-up of a burst and with the book open; the FOV punch of a strong blow.
+    const held = fight.cinema?.phase === 'cut' || book.open, shook = feel.shake.step(dt,held), fov = baseFov-(held ? 0 : feel.punch.step(dt));
+    if (!held && feel.shake.trauma > 0) { camera.position.x += shook.x; camera.position.y += shook.y; camera.position.z += shook.z; camera.rotateZ(shook.roll); }
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (fight.cinema?.phase === 'cut' && !book.open) closeUp(fight.cinema.share);
     if (book.open) besideBook();
     const point = [p.x,-p.z];
@@ -687,7 +693,13 @@ const nearLayer = createNearLayer({scene,camera});
   const mix = () => { sound.level('music',settings.get('music')); sound.level('sfx',settings.get('sfx')); };
   mix();
   // Lowering applies at once; shadows that were switched off stay off until the page loads again.
+  // 畫面震動 and 手機震動; reduced motion keeps the picture still.
+  const stillMotion = matchMedia('(prefers-reduced-motion:reduce)');
+  const feelSet = () => { feel.shake.enabled = settings.get('shake') && !stillMotion.matches; feel.punch.enabled = feel.shake.enabled; feel.buzz.enabled = settings.get('buzz'); };
+  feelSet();
+  stillMotion.addEventListener?.('change',feelSet);
   settings.subscribe(key => {
+    if (key === 'shake' || key === 'buzz') feelSet();
     if (key === 'music' || key === 'sfx') mix();
     if (key !== 'quality') return;
     override = chosenQuality();
