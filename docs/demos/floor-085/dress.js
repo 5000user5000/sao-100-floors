@@ -138,8 +138,8 @@ diffuseColor.rgb *= mix(1.0, mix(0.52, 1.25, smoothstep(0.1, 0.5, ck)), bkt);
   float sh = smoothstep(-0.1, 0.35, bigS);
   diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.6, 0.68, 0.82), vec3(1.0), sh), mz);
   diffuseColor.rgb *= mix(vec3(1.0), vec3(1.12, 1.02, 0.84), mz * sp.x * sh);
-  float dp = sin(q.x * 4.1 + sin(q.y * 2.7) * 1.5) * sin(q.y * 3.7 + sin(q.x * 2.2) * 1.4) + 0.4 * sin(q.x * 7.3 - q.y * 5.9);
-  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.88, 0.92, 0.98), vec3(1.32, 1.2, 0.95), smoothstep(0.45, 0.75, dp)), mz * (0.35 + 0.65 * sp.x)); // R30：細碎暖光斑，路面最強
+  vec2 dc = q * 0.55; vec2 di = floor(dc); vec2 dh = fract(sin(vec2(dot(di, vec2(127.1, 311.7)), dot(di, vec2(269.5, 183.3)))) * 43758.5); float dp = (1.0 - smoothstep(0.12, 0.3, length(fract(dc) - 0.5 - (dh - 0.5) * 0.4) / (0.6 + 0.5 * dh.x))) * step(0.15, dh.y); // R31：圓形光斑（格點抖動）
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.88, 0.92, 0.98), vec3(1.45, 1.3, 1.0), dp), mz * (0.35 + 0.65 * sp.x)); // R30：細碎暖光斑，路面最強
   float cave = 1.0 - smoothstep(45.0, 65.0, distance(q, vec2(-110.0, -1350.0))); // R30：石窟內段岩壁保留原色岩帶，只壓機關房
   float wall = 1.0 - smoothstep(0.6, 0.85, normalize(vWN).y);
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.7, 0.92), wall * cave); // R30：牆面冷而不黑

@@ -203,7 +203,11 @@ vec3 sluiceK = vec3(1.0), sluiceAdd = vec3(0.0);
     sluiceK *= mix(vec3(1.0), vec3(0.45, 0.5, 0.56), pudL); sluiceAdd += pudL * gl * vec3(0.25, 0.3, 0.36);
     float lp = 1.0 - smoothstep(0.0, 5.5, distance(vW2.xz, vec2(${SPOTS.plate.x.toFixed(1)}, ${(-SPOTS.plate.y).toFixed(1)})));
     float ll = 1.0 - smoothstep(0.0, 5.0, distance(vW2.xz, vec2(${SPOTS.lever.x.toFixed(1)}, ${(-SPOTS.lever.y).toFixed(1)})));
+    float core = (1.0 - smoothstep(0.0, 0.9, ac)) * smoothstep(-6.0, 0.0, al) * floorF; // R31：冷白水芯
+    float gs = pow(max(0.0, 1.0 - V.y), 1.5);
+    sluiceAdd += core * vec3(0.55, 0.7, 0.85) * (0.8 + 0.4 * gs) + band * vec3(0.18, 0.24, 0.3) * (0.6 + 0.4 * sin(al * 5.0 + ac * 7.0));
     float pool = (lp * lp + ll * ll) * floorF;
+    sluiceAdd += band * lp * vec3(0.9, 0.55, 0.2); // 閘板暖光落在水痕上
     sluiceAdd += pool * vec3(0.55, 0.34, 0.12) * (1.0 + 1.2 * (band + pudL));
     float cap = step(0.6, ny) * step(${top} - 0.5, vW2.y);
     diffuseColor.rgb *= mix(mix(0.5, 1.0, step(0.6, ny)) * vec3(0.9, 0.95, 1.05), vec3(1.0), cap) * (1.0 - floorF) + floorF;
