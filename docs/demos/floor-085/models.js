@@ -47,6 +47,7 @@ function template(root) {
       if (!o.isMesh) return;
       box.setFromObject(o);
       if (box.max.y < 0.7) return;
+      if (box.max.y < 0.95 && box.min.y < 0.05 && box.max.x - box.min.x > 3 && box.max.z - box.min.z > 3) return; // R22 QA：寬而低的地板（橋面 0.9 m）可走上去，不當牆（否則流水迴廊傳送點卡死）
       cols.push({ x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, hx: (box.max.x - box.min.x) / 2, hz: (box.max.z - box.min.z) / 2 });
     }
     if (o.isMesh) { o.frustumCulled = true; o.matrixAutoUpdate = true; }

@@ -328,6 +328,13 @@ const RETURN_KEY = 'f085.bossReturnSeen';
 let returnSeen = false; try { returnSeen = localStorage.getItem(RETURN_KEY) === '1'; } catch {}
 let stepPhase = 0;
 
+// R22 QA：拱橋橋面（每節 5.2×8 m、面高 0.9）：站上去時腳踩橋面，不陷進去
+let decks = null;
+function deckAt(x, y) {
+  decks ||= blds.placed.filter((b) => b.kind === 'bridge').map((b) => ({ x: b.x, y: b.y, h: b.g.position.y + 0.9, c: Math.cos(b.g.rotation.y), s: Math.sin(b.g.rotation.y) }));
+  for (const d of decks) { const dx = x - d.x, dz = -(y - d.y), lx = dx * d.c - dz * d.s, lz = dx * d.s + dz * d.c; if (Math.abs(lx) < 2.6 && Math.abs(lz) < 4.05) return d.h; }
+  return -1e9;
+}
 function travel(n) {
   const off = n.id === 'nidrat' ? 14 : n.id === 'hall' ? 18 : 6;
   // 落點：節點往路線來向退一些
@@ -485,7 +492,7 @@ function frame() {
     returnSeen = true; try { localStorage.setItem(RETURN_KEY, '1'); } catch {} bossLines.group('return');
   }
   const gh = heightAt(state.x, state.y);
-  const ph = Math.max(gh, WATER_LEVEL - 0.6);
+  const ph = Math.max(gh, WATER_LEVEL - 0.6, deckAt(state.x, state.y));
   player.position.set(state.x, ph + (mag > 0.08 ? Math.abs(Math.sin(t * 10)) * 0.06 : 0), -state.y);
   player.rotation.y = -state.yaw;
   // 鏡頭

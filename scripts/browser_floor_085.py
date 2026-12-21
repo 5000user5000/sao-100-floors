@@ -300,6 +300,9 @@ def main():
         page.wait_for_timeout(300)
         near = page.evaluate("Math.hypot(__f085.state.x-100, __f085.state.y-1120)")
         assert near < 20, f"fast travel failed {near}"
+        # R22 QA：傳送到流水迴廊不可落在碰撞框裡（橋面曾整片擋住而卡死）
+        assert not page.evaluate("__f085.blocked(__f085.state.x, __f085.state.y)"), "passage travel point is inside a collider"
+
         # 手機：觸控搖桿
         ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
         m = ctx.new_page()
