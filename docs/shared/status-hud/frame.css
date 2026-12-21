@@ -87,6 +87,8 @@ output:where(.hf).folded{font-size:0}output:where(.hf).folded:after{content:'H è
   #combat [data-act=guard]{right:38px;bottom:152px}#combat [data-act=burst]{right:222px;bottom:62px}
   body:has(#combat:not([hidden])) #inspect{right:262px;bottom:4%}}
 
+/* A narrow screen holds five round buttons beside the name box; a sixth goes to a second row, and the minimap below it. */
+@media(max-width:640px){nav:where(.hf){flex-wrap:wrap;justify-content:flex-end;max-width:260px}body:has(nav.hf>:nth-child(6)) #minimap{top:120px}}
 /* Notches and rounded corners: the safe-area insets push every corner control inward. They are 0 on a screen without them. */
 header:where(.hf){margin:var(--st) 0 0 var(--sl)}nav:where(.hf){margin:var(--st) var(--sr) 0 0}#minimap{margin:var(--st) var(--sr) 0 0}
 :is(aside,output):where(.hf){margin:var(--st) var(--sr) var(--sb) var(--sl)}
