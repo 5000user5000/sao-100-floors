@@ -262,7 +262,7 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
   const pave = (n, srgb) => tex(`./textures/paving_${n}.webp`, srgb, 1 / 3);
   const pavingMat = new THREE.MeshStandardMaterial({ map: pave('diff', true), normalMap: pave('nor', false), roughnessMap: pave('rough', false), roughness: 1, color: 0xd9d6cc });
   const wallLine = `float dw = min(min(${COURT.x.toFixed(1)} - abs(p.x), p.y - (${COURT.zN.toFixed(1)})), ${COURT.zS.toFixed(1)} - p.y);
-    vec2 hq = abs(p - vec2(${HALL.x.toFixed(1)}, ${(HALL.z + 0.9).toFixed(1)})) - vec2(7.9, 6.7); float dh = max(hq.x, hq.y);
+    vec2 hq = abs(p - vec2(${HALL.x.toFixed(1)}, ${((HALL.back + HALL.steps) / 2).toFixed(2)})) - vec2(${(HALL.halfW + 0.2).toFixed(2)}, ${((HALL.steps - HALL.back) / 2 + 0.2).toFixed(2)}); float dh = max(hq.x, hq.y);
     vec2 pq = abs(p - vec2(${POND.x.toFixed(1)}, ${((POND.zN + POND.zS) / 2).toFixed(1)})) - vec2(${(POND.hx + 0.95).toFixed(2)}, ${((POND.zS - POND.zN) / 2 + 0.95).toFixed(2)}); float dp = max(pq.x, pq.y);
     return min(dw, min(dh * 1.8, dp * 2.4));`;
   addGroundWeathering(pavingMat, noise, wallLine);
@@ -348,7 +348,18 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
   root.add(pond.mesh);
 
   // ---------- 殿：北岸正中，殿前不植 ----------
-  const hallObj = shadowed(G.hall_wuzi.scene); hallObj.position.set(HALL.x, 0, HALL.z); root.add(hallObj);
+  // 殿放大 1.55 倍、坐上 1.2 m 素石台基（三級踏步），在院內全景裡要有份量；殿後貼北牆，前緣（含踏步）往南多出約 6 m（平台邊界 PLATFORM、池、燈籠不變）
+  const hallObj = shadowed(G.hall_wuzi.scene); hallObj.scale.setScalar(HALL.scale); hallObj.position.set(HALL.x, HALL.podiumH, HALL.z); root.add(hallObj);
+  {
+    const podMat = stoneMat(0xa6a296); for (const k of ['map', 'normalMap', 'roughnessMap']) if (podMat[k]) podMat[k].repeat.set(2, 1);
+    const PD = HALL.front - HALL.back, ph = HALL.podiumH;
+    const pod = new THREE.Mesh(new THREE.BoxGeometry(HALL.halfW * 2, ph, PD), podMat); pod.position.set(HALL.x, ph / 2, (HALL.front + HALL.back) / 2); root.add(shadowed(pod));
+    const capMat = stoneMat(0xb9b5a9);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(HALL.halfW * 2 + 0.24, 0.16, PD + 0.12), capMat); cap.position.set(HALL.x, ph - 0.08, (HALL.front + HALL.back) / 2 + 0.06); root.add(shadowed(cap));   // 階條石壓沿
+    const n = 3, sd = (HALL.steps - HALL.front) / n, sw = 7.2;
+    for (let i = 0; i < n; i++) { const h = ph * (n - i) / (n + 1); const st = new THREE.Mesh(new THREE.BoxGeometry(sw, h, sd * (i + 1)), capMat); st.position.set(HALL.x, h / 2, HALL.front + sd * (i + 1) / 2); root.add(shadowed(st)); }
+    for (const sx of [-1, 1]) { const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.4, ph, HALL.steps - HALL.front), podMat); cheek.position.set(HALL.x + sx * (sw / 2 + 0.2), ph / 2, (HALL.front + HALL.steps) / 2); root.add(shadowed(cheek)); }   // 垂帶
+  }
 
   // ---------- 無字殿院：四面粉牆、Boss 大門、鐵柵水門、牆外柳岸（court.js） ----------
   const waterNormals = tl.load('./textures/waternormals.png'); waterNormals.wrapS = waterNormals.wrapT = THREE.RepeatWrapping; waterNormals.repeat.set(6, 6);
@@ -522,7 +533,7 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
     { x0: WATERGATE.x0 - 0.5, x1: WATERGATE.x1 + 0.5, z0: POND.zS - 0.5, z1: WATERGATE.bridgeZ0 },
     { x0: WATERGATE.x0 - 0.5, x1: WATERGATE.x1 + 0.5, z0: WATERGATE.bridgeZ1, z1: COURT.zS + 1 },
   ];
-  const hallRect = { x0: HALL.x - 7.7, x1: HALL.x + 7.7, z0: HALL.z - 6, z1: HALL.z + 7.5 };
+  const hallRect = { x0: HALL.x - HALL.halfW - 0.1, x1: HALL.x + HALL.halfW + 0.1, z0: HALL.back, z1: HALL.steps };
 
   function dispose() {
     root.traverse((o) => {

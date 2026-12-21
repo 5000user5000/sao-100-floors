@@ -20,7 +20,9 @@ export function pushOutOfPond(p, m) {
   return true;
 }
 export const PLATFORM = { halfW: 30, zNorth: -52, zSouth: 6 };           // 無字殿前石砌平台（頂面 y = 0）
-export const HALL = { x: 0, z: -48 };
+// 無字殿：hall_wuzi.glb 放大 1.55 倍、坐在 1.2 m 高石台基上（殿後緊貼北牆內側）。
+// 模型原尺寸 15.3 × 13.05 × 9.6 m（模型原點前 7.4 m、後 5.65 m）。back = 台基後緣，steps = 台基前三級踏步的前緣。
+export const HALL = { x: 0, z: -47.6, scale: 1.55, podiumH: 1.2, back: -56.6, front: -35.8, steps: -34.2, halfW: 12.6 };
 export const MIN_TELEGRAPH = 0.8;                                         // boss.md min_telegraph_sec
 
 // boss.md frontmatter phase2_reflection（原值）
