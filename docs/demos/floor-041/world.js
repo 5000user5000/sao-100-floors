@@ -11,7 +11,8 @@ import { keeper } from './mio.js'
 import { lighthouseGround, causeway, northGround, southGround } from './scenery.js'
 import { districtGround, districtBlocked } from './districts.js'
 import {stage, milestone, pause, progressive, prebuilt, districtData} from './startup.js'
-import {debug, englishUI, requestedView, requestedCat, destination, linkOptions} from './options.js'
+import {debug, englishUI, requestedView, requestedCat, destination, linkOptions, settingsRequested} from './options.js'
+import {lightingPanel} from './lighting-panel.js'
 import {createTown} from './town-scene.js'
 import {prepareMaterials} from './materials.js'
 
@@ -47,7 +48,8 @@ const {populate, foliage, coast, trees, garden, batches, twilight, texture, rnd,
   hallBays, hallPosts, hallRows, stallRows, quayBeds, quayLamps,
   sky, water, ground, dust, prior, mirrorCam, reflect,
   animateDistricts, animateHarbour, seaBreeze} = town
-const {setDusk, districtShadows} = setupLighting(scene, cam, r, twilight, sky, water)
+const lighting = setupLighting(scene, cam, r, twilight, sky, water)
+const {setDusk, districtShadows} = lighting
 let extension = {free:()=>false, height:()=>0, animate:()=>{}}
 const loading = {pause, prebuilt, districtData}
 if (!progressive) extension = await populate(loading)
@@ -58,11 +60,16 @@ const {emitOuter, bounce, roughStone} = prepareMaterials(scene, town, stage)
 function changeLight() {
   const on = twilight.value === 0
   setDusk(on, air)
+  panel.setDusk(on)
   prior.makeScale(0, 0, 0)
   $('#light').classList.toggle('on', on)
   $('#light').textContent = document.documentElement.lang === 'en' ? (on ? 'Day' : 'Dusk') : on ? '白晝' : '黃昏'
 }
 $('#light').onclick = changeLight
+const panel = lightingPanel(englishUI, resetControls, values => {
+  lighting.updateSettings(values)
+  prior.makeScale(0,0,0)
+})
 // Ground routes obey pedestrian clearance. Only authored jumps cross furniture.
 const { cats, animateCats, syncHerd, cueJump } = coastalCats({
   T, scene, cam, rnd,
@@ -436,7 +443,12 @@ function toggle() {
 }
 $('#hide').onclick = toggle
 onkeydown = (e) => {
-  if (plan.open || train.open || e.target.tagName === 'SELECT') return
+  if (plan.open || train.open) return
+  if (e.code === 'KeyO' && !e.ctrlKey && !e.metaKey && !e.altKey && mio.panel.hidden) {
+    if (!e.repeat) panel.toggle()
+    return
+  }
+  if (e.target.closest?.('#lighting-panel,select')) return
   if (!mio.panel.hidden) {
     if (e.code === 'Escape') mio.leave.click()
     return
@@ -743,7 +755,7 @@ function tick(now) {
   requestAnimationFrame(tick)
 }
 const animateAir = buildAir({ T, scene, cam, renderer: r, twilight })
-const illustrate = coastLight(r, cam, twilight)
+const illustrate = coastLight(r, cam, twilight, lighting.settings)
 warp(0)
 if (progressive) {
   for (const index of [4,7]) tabs[index].disabled = true
@@ -757,6 +769,11 @@ $('#err').remove()
 // Let the first frame reach the compositor before starting outer districts.
 await new Promise(resolve=>requestAnimationFrame(resolve))
 milestone('playable')
+function openLinkedSettings() {
+  if (settingsRequested()) panel.show()
+}
+window.addEventListener('hashchange', openLinkedSettings)
+openLinkedSettings()
 if (progressive) {
   batches.clear()
   garden.clear()
@@ -782,6 +799,7 @@ setupTravel()
 // ?debug exposes the camera for layout checks and screenshots.
 if (debug)
   window.f041 = {
+    lighting,
     walkSpeed: WALK_SPEED,
     treeCounts: trees.counts,
     stops: extension.stops,
@@ -814,7 +832,7 @@ if (englishUI) {
   if (back) back.setAttribute('aria-label', 'Return to the atlas')
   if (back) back.firstElementChild.textContent = '‹ 041  /  Atlas'
   ;['Walk', 'Fly', 'Aerial', 'Cats', 'Dusk', 'Hide UI'].forEach(
-    (label, i) => (document.querySelectorAll('header nav button')[i].textContent = label),
+    (label, i) => (document.querySelectorAll('header nav:first-of-type button:not(#lighting-open)')[i].textContent = label),
   )
   ;['Square', 'Café', 'Market', 'Terraces', 'Springs', 'Wharf', 'Lane', 'Lighthouse'].forEach(
     (label, i) => (tabs[i].lastChild.textContent = label),

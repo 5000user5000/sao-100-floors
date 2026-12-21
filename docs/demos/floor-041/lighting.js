@@ -1,10 +1,19 @@
 import * as T from './three.module.min.js'
 
 // Keep the quay bake's azimuth. Share the elevation across the sky and moving shadows.
-export const daylight = { offset: new T.Vector3(-29, 24, 28), sun: 0xffe3c3, direct: 3.85, sky: 0xb6cbe1, ground: 0xe1b995, fill: 0.84, fog: 0x899bad }
+// Keep the direct irradiance used by both GI bakes. Reduce the uniform fill
+// so reflected light can model the shaded sides of buildings.
+export const daylight = {
+  offset: new T.Vector3(-29, 24, 28), sun: 0xffe3c3, direct: 3.85,
+  sky: 0xb6cbe1, ground: 0xe1b995, fill: 0.48, fog: 0x899bad, haze: 0.0027,
+}
+export const defaults = Object.freeze({
+  span: 0, direct: daylight.direct, fill: daylight.fill, haze: 1, saturation: 1, contrast: 1,
+})
 const duskOffset = new T.Vector3(-43, 12, 21)
 export function fogDensity(map, dusk) {
-  if (!dusk) return map ? 0.00052 : 0.0034
+  // Daytime extinction is integrated once in the depth composite.
+  if (!dusk) return 0
   return map ? 0.00062 : 0.0037
 }
 export const reliefScale = 3.2
@@ -65,14 +74,29 @@ export function setupLighting(scene, cam, r, twilight, sky, water) {
   r.shadowMap.autoUpdate = false
   r.shadowMap.needsUpdate = true
   sun.castShadow = true
-  // The shadow frustum reaches west over Sunset Lane and the Net Wharf and east over the springs.
+  const settings = {...defaults}
   sun.shadow.mapSize.set(3072, 3072)
   sun.target.position.set(-15, 0, 0)
   sun.position.copy(sun.target.position).add(daylight.offset)
   scene.add(sun.target)
-  Object.assign(sun.shadow.camera, { left: -60, right: 66, top: 31, bottom: -31, near: 0.5, far: 140 })
+  let span = 0
+  function fitShadow(width) {
+    const camera = sun.shadow.camera
+    const local = width === 126
+    const half = width / 2
+    // Preserve the tight quay projection for walking. Wider views need a
+    // matching depth interval so buildings toward the sun are not clipped.
+    Object.assign(camera, {
+      left: local ? -60 : -half, right: local ? 66 : half,
+      top: local ? 31 : half, bottom: local ? -31 : -half,
+      near: 0.5, far: local ? 140 : width * 2,
+    })
+    camera.updateProjectionMatrix()
+    sun.shadow.bias = -0.00023 * 140 / camera.far
+    span = width
+    r.shadowMap.needsUpdate = true
+  }
   sun.shadow.normalBias = 0.029
-  sun.shadow.bias = -0.00023
   const skyDay = sky.material,
     seaDay = water.material
   skyDay.uniforms.daySun = { value: daylight.offset }
@@ -102,37 +126,52 @@ export function setupLighting(scene, cam, r, twilight, sky, water) {
     twilight.value = on ? 1 : 0
     hemi.color.set(on ? 0x9cb6ff : daylight.sky)
     hemi.groundColor.set(on ? 0xe3a293 : daylight.ground)
-    hemi.intensity = on ? 0.88 : daylight.fill
+    hemi.intensity = on ? 0.88 : settings.fill
     sun.position.copy(sun.target.position).add(on ? duskOffset : daylight.offset)
     sun.color.set(on ? 0xff8664 : daylight.sun)
-    sun.intensity = on ? 0.99 : daylight.direct
+    sun.intensity = on ? 0.99 : settings.direct
     scene.fog.color.set(on ? 0x855d89 : daylight.fog)
     scene.fog.density = fogDensity(air, on)
     r.shadowMap.needsUpdate = true
   }
-  // The central quay uses a fixed shadow camera. Carry the same sun vector
-  // into outlying streets and refresh only after moving a block, not per frame.
+  function updateSettings(values) {
+    Object.assign(settings, values)
+    if (!twilight.value) {
+      sun.intensity = settings.direct
+      hemi.intensity = settings.fill
+    }
+  }
   const focus = new T.Vector3()
   function districtShadows(air, flying, extension) {
-    focus.set(-15,0,0)
-    if (!air && (Math.abs(cam.position.x)>48 || cam.position.z < -33 || cam.position.z>30)) {
+    const pos = cam.position
+    const height = flying ? pos.y - extension.height(pos.x,pos.z) : 0
+    const automatic = air || height > 145 ? 720 : height > 65 ? 480 : height > 18 ? 240 : 126
+    const width = settings.span || automatic
+    if (width !== span) fitShadow(width)
+    if (width === 720 || air) {
+      focus.set(0,24,20)
+    } else if (width === 126 && Math.abs(pos.x)<=48 && pos.z>=-33 && pos.z<=30) {
+      focus.set(-15,0,0)
+    } else {
       cam.getWorldDirection(focus)
-      const reach = flying ? Math.min(42,Math.max(12,cam.position.y*.64)) : 12
-      focus.multiplyScalar(reach).add(cam.position)
+      const reach = width === 126 ? (flying ? Math.min(42,Math.max(12,pos.y*.64)) : 12)
+        : Math.min(width*.32,Math.max(12,height/Math.max(.25,-focus.y)))
+      focus.multiplyScalar(reach).add(pos)
       focus.y = Math.max(0,Math.min(53,extension.height(focus.x,focus.z)))+2
     }
     if (sun.target.position.distanceToSquared(focus) < 16*16 && !r.shadowMap.needsUpdate) return
-    sun.position.copy(focus).add(twilight.value ? duskOffset : daylight.offset)
+    const offset = twilight.value ? duskOffset : daylight.offset
+    sun.position.copy(offset).setLength(width === 126 ? offset.length() : width).add(focus)
     sun.target.position.copy(focus)
     sun.target.updateMatrixWorld()
     r.shadowMap.needsUpdate = true
   }
-  return {setDusk, districtShadows}
+  return {setDusk, districtShadows, settings, updateSettings, shadow: sun.shadow}
 }
 
 // One geometry pass, a quarter-size light buffer and a depth-aware composite.
 // Work in linear light. Only the final canvas pass applies display encoding.
-export function coastLight(renderer, cam, twilight) {
+export function coastLight(renderer, cam, twilight, settings) {
   const hdr = renderer.extensions.has('EXT_color_buffer_float')
   const type = hdr ? T.HalfFloatType : T.UnsignedByteType
   const gl = renderer.getContext()
@@ -182,7 +221,7 @@ export function coastLight(renderer, cam, twilight) {
  `,
     { picture: { value: surface.texture }, texel, dusk: twilight },
   )
-  const haze = {value:0}
+  const haze = {value:0}, grade = {value:new T.Vector2(1,1)}
   const composite = pass(
     `
   varying vec2 coord;
@@ -192,6 +231,7 @@ export function coastLight(renderer, cam, twilight) {
   uniform mat4 eyeToWorld;
   uniform vec3 sunDirection;
   uniform float haze;
+  uniform vec2 grade;
   float zAt(vec2 uv){
    float d=textureLod(depth,uv,0.).r;
    return frustum.x*frustum.y/(frustum.y+d*(frustum.x-frustum.y));
@@ -210,7 +250,11 @@ export function coastLight(renderer, cam, twilight) {
     float altitude=eyeToWorld[3].y;
     float delta=path.y/62.;
     float density=exp(-altitude/62.)*(abs(delta)<.001 ? 1. : (1.-exp(-delta))/delta);
-    float optical=haze*max(0.,distanceM-7.)*clamp(density,.0,1.35);
+    // Preserve local contrast from above. Long, grazing rays still collect
+    // haze across the harbour, with a gradual onset beyond the first street.
+    float downward=smoothstep(.12,.85,-path.y/distanceM);
+    float range=max(0.,distanceM-26.)*smoothstep(26.,105.,distanceM);
+    float optical=haze*range*clamp(density,.0,1.35)*mix(1.,.24,downward);
     float forward=pow(max(0.,dot(path/distanceM,sunDirection)),6.);
     vec3 air=mix(vec3(.29,.39,.50),vec3(1.14,.93,.69),forward);
     return mix(light,air,1.-exp(-optical*(1.+.65*forward)));
@@ -257,10 +301,10 @@ export function coastLight(renderer, cam, twilight) {
    float luma=dot(c,vec3(.2126,.7152,.0722));
    vec3 tint=mix(vec3(-.013,.002,.019),vec3(.024,.006,-.021),smoothstep(.08,.68,luma));
    float mid=4.*luma*(1.-luma);
-   c=clamp(c+day*(tint*mid+.066*(vec3(luma)-c)),0.,1.);
+   c=clamp(c+day*mid*(.50*tint+(.025+grade.x-1.)*(c-vec3(luma))),0.,1.);
    c=pow(max(vec3(.0),c),vec3(.45455));
-   c=mix(c, c*c*(3.-2.*c),.23);
-   c+=mix(vec3(.021,.025,.06),vec3(.012,.016,.023),day)*(1.-c)*(1.-.56*dusk);
+   c=mix(c, c*c*(3.-2.*c),.23+day*(.275*grade.y-.23));
+   c+=mix(vec3(.021,.025,.06),vec3(.007,.010,.016),day)*(1.-c)*(1.-.56*dusk);
    c*=mix(vec3(1.016,1.,.974),vec3(1.),day);
    vec2 r=coord-.5;c*=1.033-.362*dot(r,r);
    gl_FragColor=vec4(c,1.);
@@ -272,7 +316,7 @@ export function coastLight(renderer, cam, twilight) {
       light: { value: light.texture },
       eyeToWorld: {value:cam.matrixWorld},
       sunDirection: {value:daylight.offset.clone().normalize()},
-      haze,
+      haze, grade,
       frustum: { value: new T.Vector2(cam.near, cam.far) },
       dusk: twilight,
       texel,
@@ -281,7 +325,8 @@ export function coastLight(renderer, cam, twilight) {
   )
   const size = new T.Vector2()
   return (scene) => {
-    haze.value = !twilight.value && scene.fog?.isFogExp2 ? .0036 : 0
+    haze.value = !twilight.value && scene.fog?.isFogExp2 ? daylight.haze * settings.haze : 0
+    grade.value.set(settings.saturation,settings.contrast)
     renderer.getDrawingBufferSize(size)
     const { x: w, y: h } = size
     if (surface.width !== w || surface.height !== h) {

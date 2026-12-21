@@ -367,6 +367,73 @@
         }
       }
 
+      #lighting-open {
+        background: #ffda90;
+        color: #102f48;
+      }
+      #lighting-open:hover, #lighting-open.on { background: #fff2cf }
+      #lighting-panel {
+        position: fixed;
+        inset: 90px 3vw auto auto;
+        width: min(292px, 94vw);
+        max-height: calc(100dvh - 106px);
+        margin: 0;
+        padding: 12px 18px 16px;
+        overflow: auto;
+        touch-action: pan-y;
+        border: 1px solid #ffffff50;
+        border-radius: 18px;
+        color: #fff;
+        background: #0b2539ee;
+        box-shadow: 0 12px 32px #02142642;
+        font-size: 14px;
+      }
+      #lighting-panel div, #lighting-panel label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      #lighting-panel strong { font-size: 16px }
+      #lighting-panel div:first-child button { font-size: 22px; padding: 3px 8px }
+      #lighting-panel select, #lighting-reset {
+        font: inherit;
+        color: #ffdfa0;
+        background: #233f55;
+        border: 1px solid #ffffff44;
+        padding: 6px 10px;
+        border-radius: 10px;
+      }
+      #lighting-panel p, #lighting-panel small {
+        font: inherit;
+        font-size: 12px;
+        letter-spacing: normal;
+        color: #c6d7e4;
+      }
+      #lighting-panel label { margin-top: 8px }
+      #lighting-panel fieldset {
+        margin: 12px 0;
+        padding: 4px 0 10px;
+        border: solid #ffffff30;
+        border-width: 1px 0;
+      }
+      #lighting-panel fieldset:disabled { opacity: .5 }
+      #lighting-panel output { font-variant-numeric: tabular-nums; color: #ffdfa0 }
+      #lighting-panel input { width: 100%; margin: 0; height: 26px; accent-color: #ffcf7c }
+      @media (max-width: 600px) {
+        #lighting-panel { top: 110px; max-height: calc(100dvh - 122px) }
+        header nav:has(#lighting-open) { flex-wrap: wrap }
+      }
+      @media (max-height: 610px) {
+        #lighting-panel { padding: 6px 14px }
+        #lighting-panel label { margin-top: 2px }
+        #lighting-panel p, #lighting-panel fieldset { margin: 4px 0 }
+        #lighting-panel fieldset { padding: 2px 0 }
+        #lighting-panel input { height: 22px }
+      }
+      @media (max-height: 610px) and (min-width: 601px) {
+        #lighting-panel { top: 64px; max-height: calc(100dvh - 72px) }
+      }
       #material-preview {
         position: absolute;
         top: calc(100% - 48px);
@@ -432,8 +499,10 @@
         <button id="walk" class="on">步行</button><button id="fly" title="F">飛行</button
         ><button id="air">鳥瞰</button><button id="light" title="L">黃昏</button
         ><button id="hide" title="H 隱藏介面">淨景</button>
+        <button id="lighting-open" popovertarget="lighting-panel" aria-keyshortcuts="O" disabled>光影設定</button>
       </nav>
     </header>
+    <aside id="lighting-panel" popover aria-labelledby="lighting-title"></aside>
     <dialog id="plan" aria-labelledby="planTitle">
       <div id="planBar">
         <strong id="planTitle">九區地圖</strong>
