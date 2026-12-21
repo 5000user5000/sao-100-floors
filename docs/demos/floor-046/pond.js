@@ -6,6 +6,9 @@
 //   * 菲涅耳 F = F0 + (1-F0)(1-cosθ)^5：低角度斜看 F 很大，幾乎全是反射；高處陡看 F 小，透射占主導。
 //   * 透射光走過水體 L 公尺，被吸收 exp(-σL)（紅光吸收最快）；L 由折射 RT 的深度圖與水面深度相減、
 //     再用司乃耳定律換算成折射路徑。贔屓在 8–10 m 深，斜看時路徑長、被吸光，只剩反射；高處陡看路徑短，影子透得出來。
+//   * 泥沙軌跡：贔屓在池底爬行時揚起的懸浮泥沙（散射體），只存在於水下，所以只透過透射項 (1-F) 被看見：
+//     高處陡看時看得到一條由淡變濃、指向頭部的泥沙帶；平台低角度 F≈1 時被反射蓋掉，平台上依然只看得到倒影。
+//   * 碑頂離水面約 2 m，牠前進時在正上方推出極淡的一圈表面漣漪（振幅隨深度衰減）。
 // 沒有任何「靠近就顯示」的判斷：可見性只來自上面的光學公式。
 import * as THREE from 'three';
 import { POND, PAL } from './config.js';
@@ -13,7 +16,8 @@ import { POND, PAL } from './config.js';
 const VERT = /* glsl */`
 uniform vec4 uBulge;      // xy = 水包中心, z = 高度, w = 半徑
 uniform float uDraw;      // 池緣退水量（潛流拍岸）
-uniform float uRadius;
+uniform vec2 uHalf;        // 池半寬（x）、半長（z）
+uniform vec2 uCenter;      // 池心
 varying vec3 vWorld;
 varying vec3 vView;
 varying float vBump;
@@ -22,8 +26,9 @@ void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   float d = distance(wp.xz, uBulge.xy);
   float b = uBulge.z * exp(-d * d / (uBulge.w * uBulge.w));
-  float r = length(wp.xz - vec2(${POND.x.toFixed(1)}, ${POND.z.toFixed(1)}));
-  float rim = smoothstep(uRadius - 7.0, uRadius, r);
+  vec2 q = abs(wp.xz - uCenter) - uHalf;
+  float sd = max(q.x, q.y);                                  // 池內為負：離最近池岸的距離
+  float rim = smoothstep(-7.0, 0.0, sd);
   wp.y += b - uDraw * rim;
   vBump = b;
   vWorld = wp.xyz;
@@ -44,6 +49,9 @@ uniform float uTime, uNear, uFar, uRipple, uCover;
 uniform vec2 uRippleCenter;
 uniform vec3 uWaterColor, uSunColor, uSunDir, uAbsorb;
 uniform vec4 uBulge;
+#define WAKE_N 20
+uniform vec4 uWake[WAKE_N];   // 泥沙軌跡：xy = 位置, z = 濃度, w = 擴散半徑
+uniform vec4 uHead;           // xy = 贔屓當前位置, z = 表面擾動強度（隨深度衰減）, w = 前進方向角
 varying vec3 vWorld; varying vec3 vView; varying float vBump;
 #include <fog_pars_fragment>
 void main() {
@@ -51,11 +59,18 @@ void main() {
   vec2 p = vWorld.xz;
   vec3 n1 = texture2D(tNormals, p / 7.0 + vec2(uTime * 0.012, uTime * 0.007)).xyz * 2.0 - 1.0;
   vec3 n2 = texture2D(tNormals, p / 3.1 - vec2(uTime * 0.009, -uTime * 0.014)).xyz * 2.0 - 1.0;
-  vec2 slope = (n1.xy + n2.xy) * 0.12;
+  vec2 slope = (n1.xy + n2.xy) * 0.045;                     // 水園幾乎無風（environment.yaml）：近乎鏡面的靜水
   vec2 rv = p - uRippleCenter; float rd = length(rv) + 1e-3;
   float ringEnv = uRipple * exp(-rd * 0.07);
   slope += ringEnv * sin(rd * 2.4 - uTime * 7.0) * 0.16 * (rv / rd);
   vec2 bv = p - uBulge.xy; slope -= 2.0 * bv / (uBulge.w * uBulge.w) * vBump * 0.5;
+  // 贔屓正上方的淡漣漪（碑頂淺時才有，振幅極小）
+  vec2 hv = p - uHead.xy; float hd = length(hv) + 1e-3;
+  slope += uHead.z * exp(-hd * 0.22) * sin(hd * 3.1 - uTime * 4.0) * 0.035 * (hv / hd);
+  // 懸浮泥沙濃度
+  float silt = 0.0;
+  for (int i = 0; i < WAKE_N; i++) { vec2 w = p - uWake[i].xy; silt += uWake[i].z * exp(-dot(w, w) / (uWake[i].w * uWake[i].w)); }
+  silt = 1.0 - exp(-silt);
   vec3 N = normalize(vec3(slope.x, 1.0, slope.y));
   vec3 V = normalize(cameraPosition - vWorld);
   float cosI = clamp(dot(N, V), 0.02, 1.0);
@@ -64,7 +79,7 @@ void main() {
   F = clamp(F + uCover * (1.0 - F) , 0.0, 1.0);   // 漣漪遮蔽：水面被擾亂，等同鏡面化
   // 反射
   vec4 ruv = reflMatrix * vec4(vWorld, 1.0);
-  ruv.xy += slope * 0.9 * ruv.w;
+  ruv.xy += slope * 0.35 * ruv.w;
   vec3 refl = texture2DProj(tRefl, ruv).rgb;
   // 折射 + 吸收
   vec2 suv = gl_FragCoord.xy / uRes;
@@ -80,6 +95,10 @@ void main() {
   float sunLit = 0.55 + 0.45 * clamp(dot(N, normalize(uSunDir)), 0.0, 1.0);
   vec3 deep = uWaterColor * sunLit;                         // 水體本色（天青 0x2a4a48）
   vec3 trans = under * T + deep * (1.0 - T);
+  // 泥沙：在池底附近散射日光，向上走過水柱再被吸收（約 0.7 倍路徑）
+  vec3 Ts = exp(-uAbsorb * path * 0.7);
+  vec3 siltCol = vec3(0.62, 0.60, 0.50) * sunLit;
+  trans = mix(trans, siltCol * Ts + deep * (1.0 - Ts), silt * 0.55);
   vec3 col = mix(trans, refl, F);
   // 太陽高光
   vec3 H = normalize(normalize(uSunDir) + V);
@@ -115,14 +134,17 @@ export function createPond(renderer, camera, sunDir) {
     uRippleCenter: { value: new THREE.Vector2() },
     uWaterColor: { value: new THREE.Color(PAL.waterColor) }, uSunColor: { value: new THREE.Color(PAL.sunColor) },
     uSunDir: { value: sunDir.clone().normalize() },
-    uAbsorb: { value: new THREE.Vector3(0.24, 0.078, 0.064) },      // 每公尺吸收（R, G, B）：紅光衰減最快
-    uBulge: { value: new THREE.Vector4(0, 0, 0, 2.4) }, uDraw: { value: 0 }, uRadius: { value: POND.r },
+    uAbsorb: { value: new THREE.Vector3(0.21, 0.066, 0.058) },      // 每公尺吸收（R, G, B）：紅光衰減最快；清水池，8 m 深的綠光約剩 6 成
+    uBulge: { value: new THREE.Vector4(0, 0, 0, 2.4) }, uDraw: { value: 0 },
+    uHalf: { value: new THREE.Vector2(POND.hx, (POND.zS - POND.zN) / 2) }, uCenter: { value: new THREE.Vector2(POND.x, (POND.zN + POND.zS) / 2) },
+    uWake: { value: Array.from({ length: 20 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uHead: { value: new THREE.Vector4() },
   }]);
   uniforms.tRefl.value = reflRT.texture; uniforms.tRefr.value = refrRT.texture; uniforms.tDepth.value = refrRT.depthTexture; // RT 貼圖不能經 mergeUniforms 複製，所以合併後再指定
   const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, fog: true });
-  const ring = new THREE.RingGeometry(0.001, POND.r + 0.6, 128, 48); ring.rotateX(-Math.PI / 2);
+  const W = POND.hx * 2 + 0.6, D = POND.zS - POND.zN + 0.6;   // 水面伸進石岸壓頂下 0.3 m
+  const ring = new THREE.PlaneGeometry(W, D, 110, 100); ring.rotateX(-Math.PI / 2);
   const mesh = new THREE.Mesh(ring, mat);
-  mesh.position.set(POND.x, POND.waterY, POND.z); mesh.name = 'pond-water'; mesh.frustumCulled = false;
+  mesh.position.set(POND.x, POND.waterY, (POND.zN + POND.zS) / 2); mesh.name = 'pond-water'; mesh.frustumCulled = false;
 
   const mirror = new THREE.PerspectiveCamera();
   const planeRefl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -POND.waterY - 0.02);
@@ -163,8 +185,24 @@ export function createPond(renderer, camera, sunDir) {
     renderer.shadowMap.autoUpdate = prevShadowAuto;
   }
 
+  // 泥沙軌跡：贔屓在池底移動時每 0.4 s 揚起一團泥沙，約 9 s 內擴散、沉降。高於水面時不揚沙。
+  const wake = uniforms.uWake.value; let wakeT = 0, wakeI = 0; const last = new THREE.Vector3(1e9, 0, 0);
+  function trackWake(pos, yaw, dt) {
+    for (const w of wake) { w.z *= Math.exp(-dt / 3.2); w.w += dt * 0.45; }
+    const depth = POND.waterY - pos.y;                         // 根部在水面下幾公尺
+    const under = depth > 4 && pondSdfInside(pos.x, pos.z);
+    uniforms.uHead.value.set(pos.x, pos.z, under ? THREE.MathUtils.clamp((11.5 - depth) / 4, 0, 1) * Math.min(1, last.distanceTo(pos) / Math.max(dt, 1e-3) / 2) : 0, yaw);
+    wakeT += dt;
+    if (wakeT < 0.4) return; wakeT = 0;
+    const moved = Math.hypot(pos.x - last.x, pos.z - last.z); last.copy(pos);
+    if (!under || moved < 0.08) return;
+    const w = wake[wakeI]; wakeI = (wakeI + 1) % wake.length;
+    w.set(pos.x - Math.sin(yaw) * 3.0, pos.z - Math.cos(yaw) * 3.0, Math.min(0.9, 0.25 + moved * 0.35), 2.2);   // 沙從後肢揚起
+  }
+  function pondSdfInside(x, z) { return Math.abs(x - POND.x) < POND.hx && z > POND.zN && z < POND.zS; }
+
   function dispose() {
     reflRT.dispose(); refrRT.dispose(); refrRT.depthTexture.dispose(); normals.dispose(); ring.dispose(); mat.dispose();
   }
-  return { mesh, uniforms, renderPasses, resize, dispose };
+  return { mesh, uniforms, renderPasses, resize, trackWake, dispose };
 }

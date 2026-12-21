@@ -2,7 +2,23 @@
 // 規格來源：floors/floor-046/boss.md（v0.4 分支版）前言與 §3 招式表。改數字時 boss.md 與此檔要一起改。
 import * as THREE from 'three';
 
-export const POND = { x: 0, z: 0, r: 20, waterY: -0.5, bedY: -12 };     // 直徑 40 m 靜水池
+// 宋式方整石岸長方池：東西 44 m × 南北 40 m（x ±hx，z zN..zS）。r = 池內切圓半徑，贔屓在池中的游動路徑都在此圓內。
+export const POND = { x: 0, z: 0, r: 20, hx: 22, zN: -20, zS: 20, waterY: -0.5, bedY: -12 };
+// 點到池岸的有號距離（m）：池外為正、池內為負（長方形 SDF）
+export function pondSdf(x, z) {
+  const cz = (POND.zN + POND.zS) / 2, hz = (POND.zS - POND.zN) / 2;
+  const qx = Math.abs(x - POND.x) - POND.hx, qz = Math.abs(z - cz) - hz;
+  return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0);
+}
+// 把點推出池外，至少離池岸 m 公尺（回傳是否有推）
+export function pushOutOfPond(p, m) {
+  const d = pondSdf(p.x, p.z); if (d >= m) return false;
+  const cz = (POND.zN + POND.zS) / 2, hz = (POND.zS - POND.zN) / 2;
+  const qx = Math.abs(p.x - POND.x) - POND.hx, qz = Math.abs(p.z - cz) - hz;
+  if (d > 0 && qx > 0 && qz > 0) { const k = m / d; const ex = Math.sign(p.x - POND.x) * POND.hx + POND.x, ez = Math.sign(p.z - cz) * hz + cz; p.x = ex + (p.x - ex) * k; p.z = ez + (p.z - ez) * k; return true; }
+  if (qx > qz) p.x = POND.x + Math.sign(p.x - POND.x || 1) * (POND.hx + m); else p.z = cz + Math.sign(p.z - cz || 1) * (hz + m);
+  return true;
+}
 export const PLATFORM = { halfW: 30, zNorth: -52, zSouth: 6 };           // 無字殿前石砌平台（頂面 y = 0）
 export const HALL = { x: 0, z: -48 };
 export const MIN_TELEGRAPH = 0.8;                                         // boss.md min_telegraph_sec
@@ -14,16 +30,20 @@ export const P2 = {
 };
 export const HP_P1_END = 60, HP_P2_END = 25;
 
-// 六座石燈籠，編號 1–6，由西到東，沿池緣（以池心為圓心的方位角，0° = 正北 -z）
-export const LANTERN_AZ = [-70, -42, -14, 14, 42, 70];
-export const LANTERN_R = POND.r + 2.2;
+// 六座石燈籠，編號 1–6，由西到東，沿池岸：西岸 1、北岸 2–5、東岸 6。
+// LANTERN_EDGE = 燈籠正前方的池岸點（x, z）與岸線外法線（nx, nz）。方位角約 -70°, -37°, -14°, 14°, 37°, 70°（0° = 正北 -z）。
+export const LANTERN_EDGE = [[-22, -8, -1, 0], [-15, -20, 0, -1], [-5, -20, 0, -1], [5, -20, 0, -1], [15, -20, 0, -1], [22, -8, 1, 0]];
+export const LANTERN_SET = 2.2;                                           // 燈籠離池岸 2.2 m
 export function lanternPos(i) {
-  const a = THREE.MathUtils.degToRad(LANTERN_AZ[i]);
-  return new THREE.Vector3(POND.x + LANTERN_R * Math.sin(a), 0, POND.z - LANTERN_R * Math.cos(a));
+  const [x, z, nx, nz] = LANTERN_EDGE[i];
+  return new THREE.Vector3(x + nx * LANTERN_SET, 0, z + nz * LANTERN_SET);
 }
-export function lanternDir(i) { // 池心指向燈籠的單位向量（水平）
-  const a = THREE.MathUtils.degToRad(LANTERN_AZ[i]);
-  return new THREE.Vector3(Math.sin(a), 0, -Math.cos(a));
+export function lanternDir(i) { // 池心指向燈籠前池岸點的單位向量（水平）
+  const [x, z] = LANTERN_EDGE[i];
+  return new THREE.Vector3(x - POND.x, 0, z - POND.z).normalize();
+}
+export function lanternReach(i) { // 池心沿 lanternDir 到池岸的距離（圓池時代即 POND.r）
+  const [x, z] = LANTERN_EDGE[i]; return Math.hypot(x - POND.x, z - POND.z);
 }
 
 // 兩座觀測亭：觀魚亭（池東孤石 6 m）、聽雨亭（池西土丘 4 m）

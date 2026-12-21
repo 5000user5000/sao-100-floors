@@ -1,7 +1,7 @@
 // 第 46 層｜玩家：共用桐人模型（相對路徑 import 共用載入器，不複製檔案）＋ 第三人稱移動、閃避、攻擊、舉盾
 import * as THREE from 'three';
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
-import { POND, PLATFORM, PAL } from './config.js';
+import { PLATFORM, PAL, pushOutOfPond } from './config.js';
 
 export const PLAYER_MODEL_URL = '../../shared/models/players/hero_kirito.glb';
 const SPEED = 6.4, SHIELD_SPEED = 2.6, DODGE_DIST = 5.6, DODGE_T = 0.45, DODGE_CD = 0.85, ATK_T = 0.42, ATK_HIT_T = 0.16, ATK_RANGE = 3.4;
@@ -69,8 +69,7 @@ export async function createPlayer({ scene }) {
     const p = P.pos; const R = 0.45;
     p.x = THREE.MathUtils.clamp(p.x, -PLATFORM.halfW + R, PLATFORM.halfW - R);
     p.z = THREE.MathUtils.clamp(p.z, PLATFORM.zNorth + R, PLATFORM.zSouth - R);
-    const dx = p.x - POND.x, dz = p.z - POND.z, r = Math.hypot(dx, dz), rr = POND.r + 0.7 + R;
-    if (r < rr) { const k = rr / Math.max(r, 1e-4); p.x = POND.x + dx * k; p.z = POND.z + dz * k; }
+    pushOutOfPond(p, 0.7 + R);
     for (const c of world.circles) { const ox = p.x - c.x, oz = p.z - c.z, d = Math.hypot(ox, oz), m = c.r + R; if (d < m) { const k = m / Math.max(d, 1e-4); p.x = c.x + ox * k; p.z = c.z + oz * k; } }
     const h = world.hallRect;
     if (p.x > h.x0 - R && p.x < h.x1 + R && p.z > h.z0 - R && p.z < h.z1 + R) {

@@ -1,7 +1,7 @@
 // 第 46 層｜無字碑・贔屓：三階段狀態機（數字照 floors/floor-046/boss.md v0.4）
 // 用 generator 寫時間軸：每個 yield 等下一幀；b.dt 是這一幀的 dt（上限 0.05）。
 import * as THREE from 'three';
-import { POND, PLATFORM, MOVES, P2, MIN_TELEGRAPH, HP_P1_END, HP_P2_END, lanternDir } from './config.js';
+import { POND, PLATFORM, MOVES, P2, MIN_TELEGRAPH, HP_P1_END, HP_P2_END, lanternDir, pondSdf } from './config.js';
 
 export const RAMP = { z0: -20, z1: -10, depth: 6.5, halfW: 7 };          // 殿前池北岸入水石坡（贔屓出入池的路）
 export function rampY(z) { return z <= RAMP.z0 ? 0 : z >= RAMP.z1 ? -RAMP.depth : -RAMP.depth * (z - RAMP.z0) / (RAMP.z1 - RAMP.z0); }
@@ -36,7 +36,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
   const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const headPos = () => { rig.head.updateWorldMatrix(true, false); return rig.head.getWorldPosition(V()); };
   const steleTop = () => { const o = rig.steleBase || rig.body; o.updateWorldMatrix(true, false); return o.getWorldPosition(V()).add(V(0, 5.5, 0)); };
-  const inBounds = (x, z) => Math.abs(x) <= 25 && z >= -37 && z <= 3.5 && Math.hypot(x - POND.x, z - POND.z) >= POND.r + 5;
+  const inBounds = (x, z) => Math.abs(x) <= 25 && z >= -37 && z <= 3.5 && pondSdf(x, z) >= 5;
   const maxLen = (p, d, len) => { for (let s = 0; s <= len; s += 0.5) if (!inBounds(p.x + d.x * s, p.z + d.z * s)) return Math.max(s - 0.5, 4); return len; };
   const rel = (pl) => { const d = dir(), n = V(-d.z, 0, d.x), r = V(pl.x - P().x, 0, pl.z - P().z); return { al: r.dot(d), la: r.dot(n), d: r.length() }; };
   const poseReset = () => { Object.assign(T, { pitch: 0, neckPull: 0, neckYaw: 0, neckPitch: 0, foreL: 0, foreR: 0, hind: 0, steleX: 0, steleZ: 0, jaw: 0, shake: 0 }); };
@@ -184,7 +184,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     });
     tele.clear(); if (B.int) return;
     if (blocked) {
-      const nearPond = Math.hypot(P().x - POND.x, P().z - POND.z) < POND.r + 10.5, win = nearPond ? 2 : S.windowBelly;
+      const nearPond = pondSdf(P().x, P().z) < 10.5, win = nearPond ? 2 : S.windowBelly;
       setCur(S.name, 'rec', win + 0.8); say(nearPond ? '擋下了！但離池太近，腹甲只露 2 秒' : '擋下撲擊！腹甲朝天 4 秒——Switch！', 2.4);
       yield* span(0.5, (k) => { T.pitch = lerp(0.1, -2.0, ease(k)); T.steleX = -0.1; T.neckPull = -0.3; T.neckPitch = -0.7 * k; T.foreL = T.foreR = -0.9 * k; });
       if (B.int) return;
@@ -415,8 +415,8 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
         lastTarget = tgt; p2.target = tgt; p2.lead = true; approachFrom = P().clone(); p2.leadT = 0; note(`approach:${tgt + 1}`);
       }
       if (tgt >= 0 && c < I) {
-        p2.leadT += dt; const k = clamp((c - (I - L)) / L, 0, 1), d = world.lanterns[tgt].dir;
-        const goal = V(POND.x + d.x * (POND.r - 11.5), Y_APPROACH, POND.z + d.z * (POND.r - 11.5)); const e = ease(k);
+        p2.leadT += dt; const k = clamp((c - (I - L)) / L, 0, 1), d = world.lanterns[tgt].dir, rch = world.lanterns[tgt].reach;
+        const goal = V(POND.x + d.x * (rch - 11.5), Y_APPROACH, POND.z + d.z * (rch - 11.5)); const e = ease(k);
         P().set(lerp(approachFrom.x, goal.x, e), lerp(approachFrom.y, goal.y, e), lerp(approachFrom.z, goal.z, e));
         B.yaw = Math.atan2(d.x, d.z); T.pitch = -0.05 * k; T.walk = 0.5; T.hind = Math.sin(B.time * 3) * 0.4; T.foreL = T.foreR = Math.sin(B.time * 3 + 1) * 0.35;
       } else if (tgt < 0) { // 潛行繞圈
@@ -439,8 +439,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     yield* span(Math.max(S.tele, MIN_TELEGRAPH), (k, dt) => { p2.c += dt; U.uDraw.value = 0.95 * ease(k); const a = B.time * 0.9; P().lerp(V(POND.x + Math.cos(a) * 11, Y_APPROACH, POND.z + Math.sin(a) * 11), 0.04); B.yaw = a + Math.PI / 2; });
     if (B.int) { U.uDraw.value = 0; return; }
     setCur(S.name, 'act', 0.5); note('act:潛流拍岸');
-    const pr = Math.hypot(player.pos.x - POND.x, player.pos.z - POND.z);
-    if (pr <= POND.r + S.edge + 0.6) player.takeHit({ dmg: S.dmg, block: null, src: V(POND.x, 0, POND.z), knock: S.push, down: 0 });
+    if (pondSdf(player.pos.x, player.pos.z) <= S.edge + 0.6) player.takeHit({ dmg: S.dmg, block: null, src: V(POND.x, 0, POND.z), knock: S.push, down: 0 });
     fxp.splash(POND.x + Math.sin(B.time) * 12, POND.z - 16, 30, 5);
     yield* span(0.5, (k, dt) => { p2.c += dt; U.uDraw.value = lerp(0.95, -0.35, ease(Math.min(1, k * 1.6))); });
     yield* span(0.6, (k, dt) => { p2.c += dt; U.uDraw.value = lerp(-0.35, 0, k); });
@@ -448,9 +447,9 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
   }
 
   function* surfaceBite(idx) {
-    const l = world.lanterns[idx], d = l.dir, tang = V(-d.z, 0, d.x);
+    const l = world.lanterns[idx], d = l.dir, rch = l.reach, tang = V(-d.z, 0, d.x);
     setCur(MOVES.bite.name, 'act', 0.6); B.yaw = Math.atan2(d.x, d.z);
-    const from = P().clone(), shore = V(POND.x + d.x * (POND.r - 8.8) + tang.x * 2.4, -2.1, POND.z + d.z * (POND.r - 8.8) + tang.z * 2.4);
+    const from = P().clone(), shore = V(POND.x + d.x * (rch - 8.8) + tang.x * 2.4, -2.1, POND.z + d.z * (rch - 8.8) + tang.z * 2.4);
     // 判定：燈籠前站位 3.4 m 內，面向池、舉盾
     const near = Math.hypot(player.pos.x - l.stand.x, player.pos.z - l.stand.z) < 3.4;
     p2.bites++; U.uRippleCenter.value.set(l.water.x, l.water.z); U.uRipple.value = 1;
@@ -469,7 +468,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     if (blocked) {
       p2.blocked++; B.colliderOn = true; setCur('被拖上岸', 'rec', P2.switch_window_sec); say('擋下了！贔屓被拖上岸，腹甲與頸側露出 6 秒——Switch！', 2.6);
       { // 拖上岸：前半身被拉上池緣石岸，後半身還在水裡
-        const s0 = P().clone(), dr = V(POND.x + d.x * (POND.r - 4.2), -1.0, POND.z + d.z * (POND.r - 4.2));
+        const s0 = P().clone(), dr = V(POND.x + d.x * (rch - 4.2), -1.0, POND.z + d.z * (rch - 4.2));
         yield* span(0.6, (k) => { const e = ease(k); P().set(lerp(s0.x, dr.x, e), lerp(s0.y, dr.y, e), lerp(s0.z, dr.z, e)); T.pitch = lerp(-0.5, -0.32, e); T.foreL = T.foreR = -0.6 * e; });
         fxp.splash(P().x + d.x * 3, P().z + d.z * 3, 50, 6); if (B.int) return;
       }
@@ -481,7 +480,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     }
     // 潛回
     const back = P().clone(); poseReset();
-    yield* span(2.2, (k) => { P().set(lerp(back.x, POND.x + d.x * (POND.r - 12), ease(k)), lerp(back.y, Y_APPROACH, ease(k)), lerp(back.z, POND.z + d.z * (POND.r - 12), ease(k))); T.pitch = 0.25 * (1 - k); T.walk = 1; });
+    yield* span(2.2, (k) => { P().set(lerp(back.x, POND.x + d.x * (rch - 12), ease(k)), lerp(back.y, Y_APPROACH, ease(k)), lerp(back.z, POND.z + d.z * (rch - 12), ease(k))); T.pitch = 0.25 * (1 - k); T.walk = 1; });
     U.uBulge.value.z = 0;
   }
 

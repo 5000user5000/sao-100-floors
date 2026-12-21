@@ -12,8 +12,8 @@ uniform float uType; uniform vec4 uA; uniform vec4 uB; uniform float uTime; unif
 varying vec3 vWorld;
 void main() {
   vec2 p = vWorld.xz;
-  float r = length(p - vec2(${POND.x.toFixed(1)}, ${POND.z.toFixed(1)}));
-  if (r < ${(POND.r + 0.05).toFixed(2)}) discard;
+  vec2 q = abs(p - vec2(${POND.x.toFixed(1)}, ${((POND.zN + POND.zS) / 2).toFixed(1)})) - vec2(${POND.hx.toFixed(1)}, ${((POND.zS - POND.zN) / 2).toFixed(1)});
+  if (max(q.x, q.y) < 0.05) discard;                       // 長方池範圍內不畫地面預告
   float stripe = (1.0 - smoothstep(0.18, 0.24, abs(fract((p.x + p.y * 0.32) / 1.9) - 0.5))) * uStripe;
   vec3 danger = vec3(0.70, 0.27, 0.20);
   float a = 0.0; vec3 col = vec3(1.0, 0.93, 0.78);

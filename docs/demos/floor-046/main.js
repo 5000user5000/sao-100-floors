@@ -57,7 +57,10 @@ function setText(el, t) { if (lastText.get(el) !== t) { el.textContent = t; last
 // ---------- 輸入 ----------
 const typing = (e) => { const t = e.target; return !!t && t !== document.body && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)); };
 const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyK', 'Space']);
-function start() { if (S.started) return; S.started = true; $('overlay').hidden = true; canvas.focus(); lock(); }
+// 開場鏡頭：站在南岸草坡，越過方池望向北岸正中的無字殿（殿與倒影居中，三面粉牆入鏡）
+const INTRO = { p: [5, 3.4, 28], t: [0, 4.4, -46], fov: 38 };
+S.free = INTRO;
+function start() { if (S.started) return; S.started = true; S.free = null; $('overlay').hidden = true; canvas.focus(); lock(); }
 function lock() {
   if (!canvas.requestPointerLock || document.pointerLockElement === canvas) return;
   const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { drag = true; });
@@ -171,6 +174,7 @@ function simStep(dt) {
     if (r && r.window) { hitFlashT = 0.25; world.fx.debris(boss.root.position.x, 3, boss.root.position.z, 4, 0xd8d4c8); }
   }
   boss.update(dt);
+  world.pond.trackWake(boss.root.position, boss.yaw, dt);
   world.fx.update(dt, renderer.domElement.height);
   // 水面訊號
   const p2 = boss.p2;
@@ -234,7 +238,7 @@ function toPhase(n) { // 用正常的轉場流程推進到第 n 階段（扣血�
 function jump(name) {
   S.paused = false; S.free = null; S.view = 'walk'; S.dbgFace = null; keys.delete('KeyK'); let t = 0;
   if (name === 'opening') {
-    toPhase(1); player.reset(-6, -4); S.free = { p: [34, 17, 38], t: [-2, 1, -22], fov: 55 };
+    start(); player.reset(-27, -24); sim(0.04); S.free = INTRO;   // 玩家按開始前看到的畫面（Boss 尚潛在池底）
   } else if (name === 'rear') {
     toPhase(1); player.reset(0, -26); boss.root.position.set(0, 0, -36); boss.yaw = 0;
     S.dbgFace = 'boss'; keys.add('KeyK'); boss.force = 'rear';
