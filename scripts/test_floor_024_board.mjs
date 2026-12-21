@@ -10,7 +10,8 @@ const ends = {'panareze--dawn-harbor':[[0,0],[-425,2]],'panareze--reed-shore':[[
 function make(extra = {}) {
   const store = extra.store ?? memory(), bag = extra.bag ?? createLocalBag({store}), granted = [], played = [];
   let clock = extra.now ?? at(2026,12,19);
-  const board = createBoard({store,bag,now:() => clock,ends:id => ends[id],places:id => id !== 'pontoon-market',grant:r => granted.push(r),sfx:{play:n => played.push(n)}});
+  // The minigame kinds are covered by test_floor_024_minigames.mjs; here the board runs without them.
+  const board = createBoard({games:extra.games ?? false,store,bag,now:() => clock,ends:id => ends[id],places:id => id !== 'pontoon-market',grant:r => granted.push(r),sfx:{play:n => played.push(n)}});
   return {board,store,bag,granted,played,set:d => { clock = d; }};
 }
 const open = (b, i) => { b.open(); b.choose('card:'+i); };
