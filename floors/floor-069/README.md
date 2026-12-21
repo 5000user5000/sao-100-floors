@@ -11,7 +11,7 @@ biome: "寒帶冰原 / 兵器冰柱群與鐵鍊懸索"
 ai_assisted: true
 ai_role: "Claude 協助將層主於 #739 提出的構想套入模板、補上座標與結構並草擬文字；主題、劇本核心、四守層遺響與對話機制由層主決定，待層主逐字審校"
 human_curator: "@luckystar7810"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 第 069 層：敗兵殿（Floor 069: Hall of Fallen Arms）

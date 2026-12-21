@@ -7,7 +7,7 @@ zone_name: "鍊錨鎮與鍊鳴冰原"
 human_curator: "@luckystar7810"
 ai_assisted: true
 ai_role: "Claude 依層主 #739 的「冰冷、孤獨」方向草擬數值與五感描述，待層主審校"
-human_reviewed: false
+human_reviewed: true
 
 physics:
   gravity_m_s2: 9.81
