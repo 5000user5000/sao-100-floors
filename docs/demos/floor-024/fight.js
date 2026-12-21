@@ -1,5 +1,6 @@
 // The fight in the training yard: walking, dodging, the loop of four attacks, the skills and what a hit sets off.
 // main.js knows only this module. skillsOf(hero) gives the rules of that hero's skills, see system-modules.md.
+import { feel, hitStop } from './feel.js';
 import * as T from 'three';
 import { chase, dummies, heroes, reach, shielded, skillRules, yard } from './combat-data.js';
 import { begin, bladeAt, lengthOf, limbAt, place, poseAt, refoot } from './moves.js';
@@ -188,7 +189,9 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
     since = 0;
     if (strike.play) strike.play.landed = true;
     const lastBlow = i === move.hits.length-1, bursting = move.slot === 'burst' && !show;
-    stop = bursting ? cinema.stop(each(move.stop,i)) : each(move.stop,i);
+    const crit = share > 1, strong = Boolean(heavy), base = hitStop({base:each(move.stop,i),heavy:strong,crit,last:lastBlow,skill:Boolean(move.name)});
+    stop = bursting ? cinema.stop(base) : base;
+    feel.landed({heavy:strong,crit,last:lastBlow && Boolean(move.name),burst:bursting && lastBlow});
     if (bursting) { cinema.hit(lastBlow); if (lastBlow) sound.boom(lit()); }
     // Proficiency and trials count the hits of a skill by kind of target: foes (not Yue's duel) and the wooden dummies.
     if (strike.play && !show) {
@@ -352,7 +355,7 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
   // The arm of the drill dummy, the weapon of a monster or something it threw has reached the hero.
   function meet(target, point) {
     if (dash && dash.age >= dodge.safe[0] && dash.age <= dodge.safe[1]) { blow = 'dodge'; return; }
-    if (strike.play?.raw.fixed) { blow = 'through'; spared = target.drill ? 0 : shielded; suffer(target.damage,point); return; }
+    if (strike.play?.raw.fixed) { blow = 'through'; spared = target.drill ? 0 : shielded; suffer(target.damage,point); feel.hurt(); return; }
     let {kind,factor} = skills.meet(near(bearing(target),player.rotation.y)*180/Math.PI), {pushed} = skillRules;
     // Logs, waves and the guardian's body cannot be turned aside, only held off.
     if (kind === 'parry' && target.parry === false) [kind,factor] = ['guard',target.guard];
@@ -372,10 +375,12 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
       skills.lower();
       strike.follow(spec.parried,own(idle()));
       fx.slash(new T.Vector3(...point),up,out,spec.id,true);
+      feel.guarded();
       stop = 6;
       note('彈刀',point);
     } else if (kind === 'guard') {
       shoved(target,pushed.guard,6);
+      feel.guarded();
       note('擋下 '+Math.round((1-factor)*100)+'%',point);
       suffer(target.damage*factor,point.map((v,i) => v-(i === 1 ? .35 : 0)));
     } else {
@@ -389,6 +394,7 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
       dash = null;
       combo.reset();
       sound.hit(spec.id,true);
+      feel.hurt();
       suffer(target.damage,point);
       if (vitals.now) status?.afflict(target.kind);
     }
