@@ -47,6 +47,7 @@ status: integration_guide
 |S25|手機或低階裝置畫面卡頓、要自動降低解析度|可用|docs/shared/dynres/README.md docs/shared/dynres/dynres.js#createDynres,step,createState,enabled,DEFAULTS|
 |S26|玩家中毒、出血、緩速、暈眩等異常與藥水增益的計時|可用|docs/shared/status/README.md docs/shared/status/status.js#createStatus,DEFAULT_GRACE docs/shared/status/example-floor-024.js#floor024Kinds,floor024Casts,floor024Buffs|
 |S27|大招出手前的特寫、喊招與命中閃光|可用|docs/shared/burst/README.md docs/shared/burst/burst-cinema.js#createCinema,prefersReducedMotion,DEFAULTS docs/shared/burst/burst-overlay.js#createBurstOverlay,OVERLAY_DEFAULTS|
+|S28|城鎮路人、背景人群、依時段增減的走動 NPC|可用|docs/shared/town-life/README.md docs/shared/town-life/index.js docs/shared/town-life/walk.js#routeFrom,fit,sample,stopsFor,crowdShare,createWalker,createCrowd docs/shared/town-life/looks.js#crowdLook,hexToLinear,kindsFor,DEFAULT_OUTFITS,DEFAULT_HAIR docs/shared/town-life/crowd.js#createTownCrowd,bakeCrowdModel,bakeWalk,walkShader,joinBody|
 |S29|快捷傳送、路石解鎖、傳送淡出淡入|可用|docs/shared/travel/README.md docs/shared/travel/travel.js#createTravel,allOpen,TEXTS,REASONS,TIMING|
 |S30|角色眨眼、受擊與微笑表情|可用|docs/shared/avatar/README.md docs/shared/avatar/expression.js#createExpression,paintExpression,findFaces,EXPRESSION_NAMES,EXPRESSION_TIMING|
 |S31|租攤位、寄售物品、NPC 店員代售與櫃台保管箱|可用|docs/shared/stall/README.md docs/shared/stall/stall.js#createStall,STALL_VERSION|
@@ -252,6 +253,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S27　大招特寫
 
 適用：樓層有大招或必殺技，想在出手前停住戰鬥並喊出招式名。先讀 `docs/shared/burst/README.md`。`burst-cinema.js` 的 `createCinema` 只算時間，不碰 DOM；`burst-overlay.js` 的 `createBurstOverlay` 會在指定容器加一層 DOM 疊在畫布上，`destroy()` 清除。放招 `start(skill,color)`，每個固定步 `step()` 回傳技能時才真正出招，命中 `hit(last)`，畫面 `overlay.render(view)`，暫停時傳 `null`。減少動態用 `prefersReducedMotion()` 傳入 `calm`。運鏡、停敵與音效由樓層處理。驗特寫長度、最後一擊閃光較大、減少動態時不閃光，執行 `node --test docs/shared/burst/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S28　城鎮人群
+
+適用：城鎮或聚落需要走動的路人。來源：第 24 層城鎮人群。先讀 `docs/shared/town-life/README.md`。`routeFrom(streets,spec)` 以街道 ID 或座標點建路線，`fit(route,free)` 量可走寬度。`createTownCrowd({scene,routes,models,load,ground,quality,caps,pool,outfits,hair})` 載入樓層提供的模型（需有 Walk 動作），把走路動作烘成貼圖後以 InstancedMesh 繪製，每人換衣服與髮色、保留膚色。每幀 `update(player,hours,dt)`，離場 `dispose()`。手機與筆電分開設模型清單與同時顯示上限。需 WebGL2。驗白天人多、深夜只剩少數，手機同時人數不超過上限，相鄰路人造型不同，執行 `node --test docs/shared/town-life/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### S29　路石快捷傳送
 
