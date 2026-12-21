@@ -7,8 +7,8 @@ import { createOutline as sharedOutline } from '../../shared/outline/outline.js'
 import { approach } from '../../shared/outline/outline-core.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// The shared hull moves each vertex px/viewW in clip space, which spans 2, so a `width` of 8 draws the intended 4 CSS px.
-const LOOK = {color:0xffc47d, width:8}, PER_TARGET = 4, RATE = 7; // 共用模組修正合併後改回 4（PR #744）
+// The shared hull draws `width` in CSS px (fixed in PR #744).
+const LOOK = {color:0xffc47d, width:4}, PER_TARGET = 4, RATE = 7;
 // Width stays the same at every distance, so the camera position is never needed.
 const anywhere = {position:new T.Vector3()};
 

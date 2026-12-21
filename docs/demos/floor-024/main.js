@@ -297,7 +297,41 @@ const nearLayer = createNearLayer({scene,camera});
       list.forEach(m => compiled.add(m));
       fresh.push(o);
     });
-    return fresh.length ? buildPrograms({traverse:run => fresh.forEach(run),traverseVisible:() => {}}) : null;
+    if (!fresh.length) return null;
+    return Promise.resolve(buildPrograms({traverse:run => fresh.forEach(run),traverseVisible:() => {}})).then(() => firstUse(fresh));
+  }
+  // A built program still costs its first draw (on Windows the browser finishes it then, tens of ms each), so the fresh things are
+  // drawn once, unculled and alone, into the small target: on a layer of their own, with the lights that light the scene now.
+  const ownLayer = 31;
+  function firstUse(list) {
+    const attached = list.filter(o => { let p = o; while (p.parent) p = p.parent; return p === scene; });
+    if (!attached.length) return;
+    const lights = [], undo = [], set = (o, key, value) => { if (o[key] !== value) { undo.push([o,key,o[key]]); o[key] = value; } };
+    scene.traverseVisible(o => { if (o.isLight) lights.push(o); });
+    const tagged = [...lights];
+    for (const o of attached) {
+      for (let p = o; p; p = p.parent) set(p,'visible',true);
+      set(o,'frustumCulled',false);
+      tagged.push(o);
+    }
+    for (const o of tagged) o.layers.enable(ownLayer);
+    const mask = camera.layers.mask, tone = renderer.toneMapping, shadows = renderer.shadowMap.autoUpdate;
+    try {
+      camera.layers.set(ownLayer);
+      renderer.toneMapping = T.NoToneMapping;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.setRenderTarget(shaderTarget);
+      renderer.render(scene,camera);
+    } catch (error) {
+      console.warn('著色器預熱失敗',error);
+    } finally {
+      renderer.setRenderTarget(null);
+      renderer.shadowMap.autoUpdate = shadows;
+      renderer.toneMapping = tone;
+      camera.layers.mask = mask;
+      for (const o of tagged) o.layers.disable(ownLayer);
+      for (const [o,key,value] of undo.reverse()) o[key] = value;
+    }
   }
   async function warmPrograms() { await watchPrograms(); }
   // The camera sees the tree as solid only while the event is on.
