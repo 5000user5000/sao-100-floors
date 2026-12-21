@@ -7,9 +7,12 @@
 | `synth.mjs` | `check`、`checkTrack`、`checkEffect`、`render`、`renderTrack`、`renderEffect`、`encodeWav`、`kindOf` |
 | `loudness.mjs` | `measureLoudness`、`integratedLoudness`、`truePeak`、`judgeLoudness`：BS.1770 積分響度與真峰值 |
 | `cli.mjs` | 命令列：校驗、渲染成 WAV |
+| `score-player.mjs` | `createScorePlayer`、`notesIn`、`secondsOf`：瀏覽器端 WebAudio 即時播放樂譜，換曲交叉淡化 |
+| `scene-music.mjs` | `createSceneChooser`、`createSceneMusic`：依場景選曲（含防抖）與插播勝利／失敗短曲 |
+| `examples/cue-example.json` | 不循環短曲範例（兩小節） |
 | `examples/track-example.json` | 樂譜範例（四小節循環） |
 | `examples/sfx-example.json` | 音效範例（選單確認音） |
-| `tests/synth.test.mjs`、`tests/loudness.test.mjs` | Node 測試 |
+| `tests/synth.test.mjs`、`tests/loudness.test.mjs`、`tests/scene-music.test.mjs` | Node 測試 |
 
 ## 用法
 
@@ -75,6 +78,39 @@ node --test docs/shared/audio/synth/tests/
 - 每層 `start + duration + release` 不可超過整體 `duration`；`attack + decay` 不可超過該層 `duration`。
 - `duration` 0.02–60 秒；`loop`、`stackable` 若有須為布林值。`category`、`zone`、`purpose` 等欄位自由使用。
 - 樓層若有更嚴格的規則（例如短音效長度上限、環境音須循環），在自己的測試裡另外檢查。
+
+## 瀏覽器播放與場景配樂
+
+`score-player.mjs` 與 `scene-music.mjs` 是一般 ES 模組，不依賴 three.js 或 DOM。AudioContext 由樓層建立並以函式注入：`line()` 回傳 context，靜音時回傳 `null`（此時不排程任何音符）。
+
+```js
+import { createSceneMusic } from '../../shared/audio/synth/scene-music.mjs';
+
+const scores = { town: townJson, field: fieldJson, fight: fightJson, win: winJson }; // 樓層自己的樂譜
+const music = createSceneMusic(() => soundOn ? audioContext : null, scores, {
+  trackOf: (kind, state) => ({ town: 'town', fight: 'fight' })[kind] ?? 'field', // 種類 → 曲目，樓層自訂
+  fades: { fight: 0.5, town: 2 },          // 新曲淡入秒數，未列者用 defaultFade（2）
+  chooser: { engage: 0.5, calm: 4, linger: 3, zoneKinds: { plaza: 'town' } },
+  out: ctx => ctx.destination,             // 可改接樓層的音量匯流排
+});
+button.onclick = () => music.start();     // 使用者操作後才出聲
+// 每幀
+music.update({ fighting, inTown, zone, boss, duel }, dt);
+// Boss 倒下 1.2 秒後插播勝利短曲，播完回到場景曲
+music.cue('win', 1.2);
+```
+
+- 場景種類：`boss1`、`boss2`…（`boss` 為階段數字時）、`duel`、`fight`、`town`、`zoneKinds` 的值，其餘為 `field`。優先序依此。
+- 防抖：戰鬥要連續 `engage` 秒才切戰鬥曲；戰鬥結束後維持 `calm` 秒；離開城鎮後維持城鎮曲 `linger` 秒。
+- 同一首曲子重複 `play` 不會重頭播；換曲時舊曲淡出、新曲淡入。
+- 只要單軌播放時直接用 `createScorePlayer(line, scores).play(id, { fade, out, volume })`，每幀呼叫 `update()`。疊加第二層（例如雨聲）可再建一個播放器。
+
+## 寫一首樂譜的步驟
+
+1. 從 `examples/track-example.json`（循環曲）或 `examples/cue-example.json`（短曲）複製，改 `id`、`title`，`original` 保持 `true`（只放原創旋律）。
+2. 先定 `bpm`、拍號與 `bars`，再寫每小節的 `patterns`，用 `voices[].sequence` 排列。
+3. `node docs/shared/audio/synth/cli.mjs check 檔案` 校驗。
+4. `node docs/shared/audio/synth/cli.mjs render --out .omc/preview --target-lufs -20 檔案` 輸出 WAV 試聽並量響度。背景音樂建議以 -20 LUFS 左右為目標、真峰值低於 -1 dBTP，同一層的曲子彼此差距不超過 ±3 LU；短曲可略高。
 
 ## 授權
 
