@@ -470,6 +470,12 @@ const shud = hudMode === 'shared' ? await createSharedHud({
   attack: () => fight.attack(), skill: (id) => fight.skill(id), dodge: () => fight.dodge(moveAngle()), use: () => (use(), true),
   run: (on) => { runToggle = on; }, fighting: () => !!fight.tri.engaged,
   look: (dx, dy) => { state.camYaw -= dx * 0.005; state.pitch = Math.max(0.05, Math.min(1.2, state.pitch + dy * 0.004)); } }) : null;
+// 共用介面的 HP 在左上：本層標題框（樓層名、座標）與任務追蹤移到它下方
+if (shud) {
+  const below = () => { const hp = ['.th-hp', '.th-stats'].map((q) => document.querySelector(q)?.getBoundingClientRect()).filter((r) => r && r.height).reduce((a, r) => (!a || r.bottom > a.bottom ? r : a), null), head = document.querySelector('header'), tr = document.getElementById('tracker');
+    if (!hp || !head) return; head.style.top = Math.round(hp.bottom + 6) + 'px'; if (tr) tr.style.top = Math.round(head.getBoundingClientRect().bottom + 6) + 'px'; };
+  below(); requestAnimationFrame(below); addEventListener('resize', () => requestAnimationFrame(below));
+}
 if (shud) for (const id of ['joy', 'actpad', 'runbtn', 'pbar', 'help']) document.getElementById(id)?.style.setProperty('display', 'none');
 const stick = joystick(document.getElementById('joy'), document.querySelector('#joy i'));
 let runToggle = false;
