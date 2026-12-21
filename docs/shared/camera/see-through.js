@@ -64,7 +64,8 @@ export function createSeeThrough(options = {}) {
     float kept = smoothstep(${glsl(o.nearGone)},${glsl(o.nearWhole)},length(off));
     if (along > 0. && along < ${glsl(o.alongEnd)}) kept = min(kept,smoothstep(tube*${glsl(1 - o.tubeSoft)},tube*${glsl(1 + o.tubeSoft)},length(beside)));
     kept = 1.-(1.-kept)*sightStrength;
-    if (kept < fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))+.004) discard;
+    // Threshold spans [.004,1): fully kept pixels never drop, fully gone ones always do.
+    if (kept < fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*.996+.004) discard;
   }`;
   const tag = `see-through ${JSON.stringify(o)}`;
 

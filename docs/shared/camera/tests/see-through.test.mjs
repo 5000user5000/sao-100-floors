@@ -61,3 +61,19 @@ test('markThin fills the attribute', () => {
   assert.equal(got[0], 'thin');
   assert.deepEqual([...got[1].array], [1, 1, 1]);
 });
+
+test('dither threshold never drops fully kept pixels and always drops fully gone ones', () => {
+  const st = createSeeThrough();
+  const mat = { needsUpdate: false };
+  st.patch(mat);
+  const shader = { uniforms: {}, vertexShader: '#include <fog_vertex>', fragmentShader: '#include <clipping_planes_fragment>' };
+  mat.onBeforeCompile(shader);
+  const m = shader.fragmentShader.match(/if \(kept < (.+)\) discard;/);
+  assert.ok(m, 'discard line present');
+  const expr = m[1].replace(/fract\(52\.9829\*fract\(dot\(gl_FragCoord\.xy,vec2\(\.06711,\.00584\)\)\)\)/, 'h');
+  const threshold = new Function('h', `return ${expr};`);
+  for (const h of [0, 0.5, 0.9999]) {
+    assert.ok(!(1 < threshold(h)), `kept=1 must survive at hash ${h}`);
+    assert.ok(0 < threshold(h), `kept=0 must drop at hash ${h}`);
+  }
+});
