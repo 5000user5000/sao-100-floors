@@ -500,6 +500,21 @@ function heroLabels() {
   shud?.setHero(hero.party(), { arc, leap });
 }
 if (hero) { heroLabels(); hero.onChange(() => { heroLabels(); hud.flash(`切換主角：${hero.name}`); }); }
+// 共用介面的隊伍頭像在右上：本層小地圖縮小後放到頭像下方；下方空間不夠（手機橫式）就放到頭像左側
+if (shud) {
+  const mm = document.getElementById('minimap');
+  const fit = () => {
+    const pm = [...document.querySelectorAll('.th-pm')].map((e) => e.getBoundingClientRect()).filter((r) => r.height);
+    if (!mm || !pm.length) return;
+    const box = { left: Math.min(...pm.map((r) => r.left)), bottom: Math.max(...pm.map((r) => r.bottom)), top: Math.min(...pm.map((r) => r.top)) };
+    const size = 96, room = innerHeight * 0.45;
+    Object.assign(mm.style, { width: size + 'px', height: size + 'px' });
+    if (box.bottom + 8 + size < room) Object.assign(mm.style, { top: Math.round(box.bottom + 8) + 'px', right: '12px', left: 'auto' });
+    else Object.assign(mm.style, { top: Math.round(box.top) + 'px', left: Math.round(box.left - 8 - size) + 'px', right: 'auto' });
+  };
+  fit(); requestAnimationFrame(fit); setTimeout(fit, 500); addEventListener('resize', () => requestAnimationFrame(fit));
+  if (hero) hero.onChange(() => requestAnimationFrame(fit));
+}
 if (shud) for (const id of ['joy', 'actpad', 'runbtn', 'pbar', 'help']) document.getElementById(id)?.style.setProperty('display', 'none');
 const stick = joystick(document.getElementById('joy'), document.querySelector('#joy i'));
 let runToggle = false;

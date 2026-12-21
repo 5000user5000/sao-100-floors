@@ -21,6 +21,7 @@ const ROSTER = [
 ];
 // 第 85 層的兩個劍技鍵（combat.js 的 arc／leap，數值不變）各角色對應第 24 層招式資料裡的劍技：動作與顯示名稱跟著換。
 // 第 24 層沒有有紀專屬的招式組（她沿用桐人的單手劍動作），這裡從單手劍招式另選兩招，與桐人區隔。
+// 第 24 層有紀專屬技能（燕返迴旋、菫花四連等）合併到 main 後改接
 const SKILLS = {
   kirito: { arc: { move: 'horizontal_arc', name: '水平迴旋' }, leap: { move: 'sonic_leap', name: '音速衝擊' } },
   asuna: { arc: { move: 'parallel_sting', name: '平行刺' }, leap: { move: 'shooting_star', name: '流星' } },
