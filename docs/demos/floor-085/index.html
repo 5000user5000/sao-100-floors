@@ -10,16 +10,15 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#0c1a26;font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif;color:#f4f1e6;touch-action:none;-webkit-user-select:none;user-select:none}
 #stage canvas{display:block}
-.panel{position:fixed;background:rgba(14,30,40,.62);border:1px solid rgba(220,240,255,.35);border-radius:10px;backdrop-filter:blur(6px)}
-header{left:12px;top:12px;padding:8px 14px}
-header small{letter-spacing:.15em;color:#9fd8e8;font-size:11px}
-header h1{margin:2px 0 4px;font-size:16px}
+.panel:not(:where(#menu *)){position:fixed;background:rgba(14,30,40,.62);border:1px solid rgba(220,240,255,.35);border-radius:10px;backdrop-filter:blur(6px)}
+header.panel{left:12px;top:12px;padding:8px 14px}
+header.panel small{letter-spacing:.15em;color:#9fd8e8;font-size:11px}
+header.panel h1{margin:2px 0 4px;font-size:16px}
 #zone{font-size:14px;color:#ffe6a8}
 #coords,#fps{font-size:11px;color:#b8cdd6}
-#minimap{position:fixed;right:12px;top:12px;width:170px;height:170px;border-radius:50%;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.4)}
 .btns{position:fixed;right:12px;top:192px;display:flex;flex-direction:column;gap:8px}
 button{font:inherit;font-size:13px;color:#f4f1e6;background:rgba(14,30,40,.7);border:1px solid rgba(220,240,255,.4);border-radius:8px;padding:7px 12px;cursor:pointer;min-height:36px}
-button[aria-pressed=true]{background:#2a6f8a}
+button[aria-pressed=true]:not(.round){background:#2a6f8a}
 button:disabled{opacity:.45;cursor:default}
 button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
 #help{left:12px;bottom:12px;padding:6px 12px;font-size:12px;color:#cfe0e6}
@@ -33,10 +32,11 @@ body.touch #help{display:none}
 #mapview{position:fixed;inset:0;display:none;background:rgba(6,14,20,.82);z-index:20;align-items:center;justify-content:center;gap:18px;padding:16px;box-sizing:border-box}
 #mapview.on{display:flex}
 #bigmap{width:min(78vh,62vw);height:min(78vh,62vw);background:#f8f4e6;border-radius:12px}
+#minimapCanvas{display:block;border-radius:50%;cursor:pointer}
 #side{display:flex;flex-direction:column;gap:6px;max-height:90vh;overflow:auto}
 #side h2{margin:0 0 6px;font-size:16px}
 #travel button{display:block;width:100%;text-align:left;margin-bottom:6px}
-@media (max-aspect-ratio:1/1){#mapview{flex-direction:column}#bigmap{width:92vw;height:92vw}#minimap{width:120px;height:120px}.btns{top:140px}header{padding:6px 10px}header h1{font-size:13px}#zone{font-size:12px}}
+@media (max-aspect-ratio:1/1){#mapview{flex-direction:column}#bigmap{width:92vw;height:92vw}.btns{top:140px}header.panel{padding:6px 10px}header.panel h1{font-size:13px}#zone{font-size:12px}}
 body.night header,body.night .btns button{border-color:rgba(160,200,255,.45)}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#0c1a26;z-index:30;font-size:15px}
 #pbar{position:fixed;left:12px;bottom:46px;width:min(300px,60vw);padding:8px 10px;font-size:12px}
@@ -91,7 +91,6 @@ body.touch .btns button,body.touch #dialog .acts button,body.touch #prompt{min-h
 body.touch:has(#dialog.on) :is(#joy,#runbtn,#actpad,#prompt){visibility:hidden}
 @media (max-aspect-ratio:1/1){body.touch #prompt{bottom:330px}}
 @media (min-aspect-ratio:1/1) and (max-height:500px){
-  body.touch #minimap{width:110px;height:110px}
   body.touch .btns{top:8px;right:auto;left:50%;transform:translateX(-50%);flex-direction:row;gap:6px}
   body.touch .btns button{padding:4px 8px}
   body.touch #pbar{top:60px;left:50%;transform:translateX(-50%);width:200px}
@@ -113,27 +112,30 @@ body.touch:has(#dialog.on) :is(#joy,#runbtn,#actpad,#prompt){visibility:hidden}
 #dportrait{display:none;position:absolute;left:8px;bottom:100%;width:128px;height:128px;margin-bottom:-12px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5));pointer-events:none}#dportrait.on{display:block}
 #journal .jtabs{display:flex;gap:6px;margin-bottom:8px}#journal ul.codex{list-style:none;margin:0;padding:0}#journal ul.codex li{margin:6px 0;font-size:13px}#journal ul.codex li p{margin:2px 0}#journal ul.codex li.locked{opacity:.5}#journal ul.codex img{width:28px;height:28px;float:left;margin-right:6px}#journal ul.codex img.cxart{float:none;display:block;width:100%;max-width:256px;height:auto;margin:6px 0 0}#journal h3 small{opacity:.7;margin-left:6px}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:20;transition:opacity .4s ease-out}#fade.cut{opacity:1;transition:none}
-/* 觸控：拿掉按鈕上的鍵盤提示；共用觸控介面時本層按鈕收進左上選單鈕（點一下展開、再點收起） */
+/* 觸控時拿掉本層面板按鈕上的鍵盤提示字 */
 .btns kbd,#mapview kbd,#life kbd,#shop kbd,#journal kbd{font:inherit}
-body.touch kbd{display:none}
-[data-hud=shared] body.touch .btns{display:none;top:calc(72px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));right:auto;transform:none;grid-template-columns:repeat(2,minmax(96px,auto));gap:6px;z-index:45}
-[data-hud=shared] body.touch .btns a button{width:100%}
-[data-hud=shared][data-f85menu=open] body.touch .btns{display:grid}
-/* 選單展開時暫收左側等級、目標與訊息，避免和選單疊在一起 */
-[data-hud=shared][data-f85menu=open] :is(.sh-lv,.sh-objective,.sh-message){visibility:hidden}
-/* 共用觸控介面的 HP 在選單鈕右邊：地名放 HP 下方，等級、目標、訊息依序往下排 */
-html[data-hud=shared] .sh-root .sh-place{left:calc(76px + var(--sl));top:calc(46px + var(--st));max-width:calc(100vw - 236px);box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html[data-hud=shared] .sh-root .sh-lv{top:calc(74px + var(--st))}
-html[data-hud=shared] .sh-root .sh-objective{top:calc(102px + var(--st))}
-html[data-hud=shared] .sh-root .sh-message{top:calc(146px + var(--st))}
+body.touch :is(.btns,#mapview,#life,#shop,#journal) kbd{display:none}
+/* 介面用第 24 層同一套共用外框（hud-frame.js）。本層原本的按鈕列、搖桿、動作鍵、標題框、HP 條與任務追蹤只留著給程式讀寫，不顯示 */
+:is(.btns,#help,#joy,#runbtn,#actpad,#prompt,header.panel,#pbar,#tracker,#foebar){display:none!important}
+/* 對話時收起搖桿、動作鍵與互動鍵 */
+body:has(#dialog.on) :is(#stick,#combat,#inspect){visibility:hidden}
+body:has(#menu[open])>:not(#stage):not(#menu){visibility:hidden}
+/* 任務日誌放在共用 SAO 選單視窗裡：白底深字 */
+#menu #journal{position:static;transform:none;display:block;width:auto;box-sizing:border-box;max-height:min(460px,calc(100dvh - 150px));overflow:auto;padding:2px 4px;z-index:auto;color:#0f172a;font-size:14px}
+#menu #journal>h2,#menu #closejournal{display:none}
+#menu #journal li.now{color:#b45309;font-weight:600}#menu #journal .cxchips{background:#fff;top:0}
+#menu #journal button{color:#0f172a;background:#e0f2fe;border-color:#7dd3fc}#menu #journal ul.bag img{background:#e2e8f0;border-color:#94a3b8}
 /* 除錯資訊（fps、輸入延遲）只在 ?debug 時顯示 */
 html:not([data-debug]) :is(#fps,.th-stats){display:none!important}
 </style>
+<!-- 共用介面外框（第 24 層同款）與 SAO 選單視窗，放在本層樣式之後 -->
+<link rel="stylesheet" href="../../shared/status-hud/frame.css">
+<link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
 </head>
 <body>
 <div id="stage"></div>
 <header class="panel"><small>FLOOR 085 / v0.3</small><h1>尼德拉特與清流石窟</h1><div id="zone">載入中…</div><div id="coords"></div><div id="fps"></div></header>
-<canvas id="minimap" width="200" height="200" aria-label="小地圖，點擊開啟全層地圖"></canvas>
+<canvas id="minimapCanvas" width="200" height="200" aria-label="小地圖，點擊開啟全層地圖"></canvas>
 <div class="btns">
 <button id="mapbtn">地圖<kbd> M</kbd></button>
 <button id="nightbtn" aria-pressed="false">夜晚<kbd> N</kbd></button>
@@ -165,6 +167,7 @@ html:not([data-debug]) :is(#fps,.th-stats){display:none!important}
 <div id="actpad"><button id="b-arc">水平迴旋<small id="cd-arc"></small></button><button id="b-leap">音速衝擊<small id="cd-leap"></small></button><button id="b-dodge">閃避</button><button id="b-guard">格擋</button><button id="b-attack">攻擊</button><button id="b-use">互動</button><button id="b-potion">藥<small id="potion-n"></small></button></div>
 <div id="deadview"><div class="panel" style="position:static;padding:16px 24px">HP 歸零……回到最近的節點</div></div>
 <div id="result" role="dialog" aria-label="戰鬥結算"><div class="panel"><h2>CONGRATULATIONS</h2><div id="result-body"></div><button id="result-close">繼續</button></div></div>
+<dialog id="menu" aria-label="選單"></dialog>
 <div id="loading">連線至第 85 層…</div>
 <script type="module">
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';

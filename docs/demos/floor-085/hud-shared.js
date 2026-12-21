@@ -1,5 +1,5 @@
 // 共用觸控介面（docs/shared/aincrad-hud）接到第 85 層，套法照 floor-024/hud-shared.js。共用檔只引用不修改。
-// 本層的 hud.js（面板、地圖、任務、日夜）照常運作；這裡只取代手機的搖桿與動作鍵。?hud=own 整組切回本層的觸控鍵。
+// ?hud=shared 才開（同第 24 層）；預設是 hud-frame.js 的共用外框。
 const folder = '../../shared/aincrad-hud/';
 
 async function load() {
@@ -9,7 +9,7 @@ async function load() {
   return { createTouchHud, createActionBridge };
 }
 
-// act：{ attack, skill(id), dodge, run(on), use, look(dx,dy), fighting(), select(slot) }
+// act：{ attack, skill(id), dodge, run(on), use, look(dx,dy), fighting(), select(slot), menu() }
 export async function createSharedHud(act, parts = load) {
   let shared;
   try { shared = await parts(); } catch (e) { console.warn('aincrad-hud', e); return null; }
@@ -29,8 +29,8 @@ export async function createSharedHud(act, parts = load) {
       // 切換主角：點隊伍頭像（照第 24 層 hud-shared.js 的 setParty 接法）
       if (id === 'party.select') { if (phase !== 'stop' && act.select) act.select(e.slot ?? e.detail?.slot); return act.select ? 'accepted' : 'unsupported'; }
       if (id === 'ui.wheel') return 'accepted';
-      // 左上選單鈕：展開／收起本層按鈕列（地圖、夜晚、音樂、日誌、百層塔圖）
-      if (id === 'ui.back') { const d = document.documentElement.dataset; d.f85menu = d.f85menu === 'open' ? '' : 'open'; return 'accepted'; }
+      // 左上選單鈕：開關任務日誌（共用外框的圖示鈕列仍在畫面上，同第 24 層）
+      if (id === 'ui.back') { act.menu?.(); return 'accepted'; }
       // 點一下閃避，按住奔跑；接戰中不跑
       if (id === 'move.sprint') {
         if (phase === 'tap') return yes(act.dodge());
@@ -42,15 +42,14 @@ export async function createSharedHud(act, parts = load) {
     },
     reset() { held.clear(); act.run(false); }
   });
-  // 點了選單裡的按鈕就收起選單
-  document.querySelector('.btns')?.addEventListener('click', () => { document.documentElement.dataset.f85menu = ''; });
   let storage = null; try { storage = localStorage; } catch {}
   const touch = shared.createTouchHud({ bridge, storage });
   touch.setSkills([{ id: 'arc', label: ['水平迴旋', ''] }, { id: 'leap', label: ['音速衝擊', ''] }]);
-  touch.showMinimap(false); // 本層 hud.js 已有右上小地圖
   let shown = '';
   return {
     touch,
+    // 本層小地圖畫布交給共用觸控介面的小地圖框（同第 24 層）
+    minimap(canvas) { if (canvas) { touch.setMinimap(canvas); touch.showMinimap(true); } },
     vec() { let x = 0, y = 0; for (const id of held) { x += dirs[id][0]; y += dirs[id][1]; } return [x, y]; },
     // 隊伍頭像與兩個劍技鍵的名稱跟著目前主角
     setHero(party, names) {

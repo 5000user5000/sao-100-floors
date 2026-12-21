@@ -334,37 +334,43 @@ def main():
         m = ctx.new_page()
         m.on("pageerror", lambda e: errors.append("mobile " + str(e)))
         m.on("console", lambda x: x.type == "error" and errors.append("mobile " + x.text))
-        # 手機預設是共用觸控介面；先確認它載入，再用 ?hud=own 測本層原本的搖桿
+        # 手機預設是和第 24 層同一套共用外框（圓形鈕列、角色名框、搖桿、圓形技能鍵）；?hud=shared 才是 aincrad-hud
         m.goto(base + "?" + pick + "nologin")
         m.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
-        assert m.evaluate("document.documentElement.dataset.hud") == "shared", "shared touch HUD not loaded"
-        # 切換主角：共用介面的隊伍頭像三位；點下一位後位置、朝向、血量不變
-        assert m.locator(".th-pm").count() == 3, "party buttons missing"
+        assert m.evaluate("document.documentElement.dataset.hud") is None, "aincrad-hud should be off by default"
+        assert m.evaluate("document.documentElement.dataset.hudFrame") == "85F", "shared frame not built"
+        for sel in ("#hero", "#stick", "nav.hf #night", "nav.hf #openJournal", "nav.hf #atlas", "nav.hf #switch", "#minimap canvas", "aside.hf #summary"):
+            assert m.locator(sel).count() == 1, f"frame part missing: {sel}"
+        # R25：觸控按鈕至少 44px
+        small = m.evaluate("[...document.querySelectorAll('nav.hf .round, #combat button, #hero')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect()).filter((r) => r.height < 44 || r.width < 44).length")
+        assert small == 0, f"{small} touch buttons under 44px"
+        # 切換主角：第 24 層同款的切換鈕；點下一位後位置、朝向、血量不變
         m.evaluate("(() => { const f = __f085; f.place(3, 20, 1.2); f.fight.pc.hp = 900; })()")
         m.wait_for_timeout(300)
         before = m.evaluate("[__f085.hero.id, __f085.state.x, __f085.state.y, __f085.state.yaw, __f085.fight.pc.hp]")
-        nxt = m.locator(".th-pm:not(.active)").first
-        slot = nxt.get_attribute("data-slot")
-        want = {"1": "kirito", "2": "asuna", "3": "yuuki"}[slot]
-        box = nxt.bounding_box(); m.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-        m.wait_for_function(f"__f085.hero.id === '{want}'", timeout=20000)
+        box = m.locator("#switch").bounding_box(); m.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        m.wait_for_function(f"__f085.hero.id !== '{before[0]}'", timeout=20000)
         after = m.evaluate("[__f085.hero.id, __f085.state.x, __f085.state.y, __f085.state.yaw, __f085.fight.pc.hp]")
         assert after[1:] == before[1:], f"hero switch moved player {before} -> {after}"
-        assert m.locator(".th-pm.active").get_attribute("data-slot") == slot, "party active not updated"
-        m.goto(base + "?" + pick + "nologin&hud=own")
-        m.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
-        # R25：手機觸控按鈕至少 44px；對話時收起搖桿與動作鍵
-        small = m.evaluate("[...document.querySelectorAll('.btns button, #actpad button')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect()).filter((r) => r.height < 44 || r.width < 44).length")
-        assert small == 0, f"{small} touch buttons under 44px"
+        m.wait_for_function("document.getElementById('hero').textContent === __f085.hero.name", timeout=5000)
+        # 對話時收起搖桿與動作鍵
         m.evaluate("document.getElementById('dialog').classList.add('on')")
-        assert m.evaluate("getComputedStyle(document.getElementById('joy')).visibility") == "hidden", "joystick visible under dialog"
+        assert m.evaluate("getComputedStyle(document.getElementById('stick')).visibility") == "hidden", "joystick visible under dialog"
         m.evaluate("document.getElementById('dialog').classList.remove('on')")
-        box = m.locator("#joy").bounding_box()
+        box = m.locator("#stick").bounding_box()
         cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
         m.mouse.move(cx, cy); m.mouse.down(); m.mouse.move(cx, cy - 50); m.wait_for_timeout(900); m.mouse.up()
-        mv = m.evaluate("Math.hypot(__f085.state.x, __f085.state.y - 14)")
+        mv = m.evaluate("Math.hypot(__f085.state.x - 3, __f085.state.y - 20)")
         assert mv > 2, f"joystick did not move ({mv})"
         perf["mobile-plaza"] = m.evaluate("__f085.perf()")
+        # ?hud=shared：aincrad-hud 的隊伍頭像三位，外框的搖桿與技能鍵讓出來
+        m.goto(base + "?" + pick + "nologin&hud=shared")
+        m.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
+        assert m.evaluate("document.documentElement.dataset.hud") == "shared", "shared touch HUD not loaded"
+        assert m.locator(".th-pm").count() == 3, "party buttons missing"
+        assert not m.locator("#stick").is_visible(), "frame stick shown under aincrad-hud"
+        m.goto(base + "?" + pick + "nologin")
+        m.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
         if out:
             m.screenshot(path=str(out / "18-mobile-plaza.png"))
         for nd in ("shroud", "bounty", "maze", "lake", "passage", "grotto", "sluice", "hall"):

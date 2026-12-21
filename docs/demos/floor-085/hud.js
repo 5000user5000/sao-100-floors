@@ -44,7 +44,7 @@ export function saveDiscovered(set) { try { localStorage.setItem(KEY, JSON.strin
 export class Hud {
   constructor({ onTravel }) {
     this.base = paintFloorMap();
-    this.mini = document.getElementById('minimap');
+    this.mini = document.getElementById('minimapCanvas');
     this.mg = this.mini.getContext('2d');
     this.big = document.getElementById('bigmap');
     this.overlay = document.getElementById('mapview');

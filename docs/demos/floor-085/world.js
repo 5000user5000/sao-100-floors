@@ -14,7 +14,7 @@ import { glowTexture } from './kit.js';
 import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
 import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, buildBountyDress, buildGrottoFerns, buildPassageDress, buildGodRays, buildPass12Dress } from './set-pieces.js';
 import { buildTown, buildZones, buildCave } from './places.js';
-import { Hud, joystick } from './hud.js';
+import { Hud } from './hud.js';
 import { Collider } from './collide.js';
 import { Kit, blobShadow } from './kit.js';
 import { loadModels, placeBuildings, Foes, Boss } from './models.js';
@@ -33,6 +33,7 @@ import { clearDistance } from '../../shared/camera/follow-camera.js';
 import { Post } from './post.js';
 import { createHero } from './hero.js';
 import { createSharedHud } from './hud-shared.js';
+import { attachFrame } from './hud-frame.js';
 import { createFeel, hitStop, browserVibrate } from '../../shared/feel/feel.js';
 import { buildP2Props } from './p2-props.js';
 import { loadCliffKit, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
@@ -473,18 +474,11 @@ tap('b-potion', () => usePotion(potions.pick()));
 document.getElementById('prompt').onclick = use;
 tap('b-guard', () => fight.guard(true));
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) document.getElementById('b-guard').addEventListener(ev, () => fight.guard(false));
-// 共用觸控介面：手機預設開啟，?hud=own 切回本層觸控鍵，?hud=shared 桌機也開
-const hudMode = params.get('hud') || (touch ? 'shared' : 'own');
-const shud = hudMode === 'shared' ? await createSharedHud({
+// 介面：預設是和第 24 層同一套共用外框（hud-frame.js）；?hud=shared 改用共用觸控介面 aincrad-hud，和第 24 層一樣
+const shud = params.get('hud') === 'shared' ? await createSharedHud({
   attack: () => fight.attack(), skill: (id) => fight.skill(id), select: (slot) => switchHero(slot), dodge: () => fight.dodge(moveAngle()), use: () => (use(), true),
-  run: (on) => { runToggle = on; }, fighting: () => !!fight.tri.engaged,
+  run: (on) => { runToggle = on; }, fighting: () => !!fight.tri.engaged, menu: () => journal.toggle(),
   look: (dx, dy) => { state.camYaw -= dx * 0.005; state.pitch = Math.max(0.05, Math.min(1.2, state.pitch + dy * 0.004)); } }) : null;
-// 共用介面的 HP 在左上：本層標題框（樓層名、座標）與任務追蹤移到它下方
-if (shud) {
-  const below = () => { const hp = ['.th-hp', '.th-stats'].map((q) => document.querySelector(q)?.getBoundingClientRect()).filter((r) => r && r.height).reduce((a, r) => (!a || r.bottom > a.bottom ? r : a), null), head = document.querySelector('header'), tr = document.getElementById('tracker');
-    if (!hp || !head) return; head.style.top = Math.round(hp.bottom + 6) + 'px'; if (tr) tr.style.top = Math.round(head.getBoundingClientRect().bottom + 6) + 'px'; };
-  below(); requestAnimationFrame(below); addEventListener('resize', () => requestAnimationFrame(below));
-}
 // 切換主角：slot 0 = 下一位。位置、朝向、血量都留在 player／fight，不重設。
 function switchHero(slot) {
   if (!hero || fight.pc.dead) return;
@@ -500,25 +494,13 @@ function heroLabels() {
   shud?.setHero(hero.party(), { arc, leap });
 }
 if (hero) { heroLabels(); hero.onChange(() => { heroLabels(); hud.flash(`切換主角：${hero.name}`); }); }
-// 共用介面的隊伍頭像在右上：本層小地圖縮小後放到頭像下方；下方空間不夠（手機橫式）就放到頭像左側
-if (shud) {
-  const mm = document.getElementById('minimap');
-  const fit = () => {
-    const pm = [...document.querySelectorAll('.th-pm')].map((e) => e.getBoundingClientRect()).filter((r) => r.height);
-    if (!mm || !pm.length) return;
-    const box = { left: Math.min(...pm.map((r) => r.left)), bottom: Math.max(...pm.map((r) => r.bottom)), top: Math.min(...pm.map((r) => r.top)) };
-    const size = 96, room = innerHeight * 0.45;
-    Object.assign(mm.style, { width: size + 'px', height: size + 'px' });
-    if (box.bottom + 8 + size < room) Object.assign(mm.style, { top: Math.round(box.bottom + 8) + 'px', right: '12px', left: 'auto' });
-    else Object.assign(mm.style, { top: Math.round(box.top) + 'px', left: Math.round(box.left - 8 - size) + 'px', right: 'auto' });
-  };
-  fit(); requestAnimationFrame(fit); setTimeout(fit, 500); addEventListener('resize', () => requestAnimationFrame(fit));
-  if (hero) hero.onChange(() => requestAnimationFrame(fit));
-}
-if (shud) for (const id of ['joy', 'actpad', 'runbtn', 'pbar', 'help']) document.getElementById(id)?.style.setProperty('display', 'none');
-const stick = joystick(document.getElementById('joy'), document.querySelector('#joy i'));
 let runToggle = false;
-document.getElementById('runbtn').onclick = (e) => { runToggle = !runToggle; e.currentTarget.setAttribute('aria-pressed', String(runToggle)); };
+const face = attachFrame({
+  attack: () => fight.attack(), skill: (id) => fight.skill(id), dodge: () => fight.dodge(moveAngle()), guard: (on) => fight.guard(on), use: () => (use(), true),
+  select: (slot) => switchHero(slot), map: (open) => hud.toggleMap(open), night: () => setNight(!state.night), sound: () => document.getElementById('mutebtn').click(),
+  journal: (on) => journal.toggle(on), potion: (k) => usePotion(k),
+}, { fight, story, hud, state, hero, journal, bag, potions, wallet, music, debug: params.has('debug') });
+if (shud) shud.minimap(document.getElementById('minimapCanvas'));
 
 // 拖曳轉視角、滾輪／雙指縮放
 const drags = new Map();
@@ -551,8 +533,8 @@ function inputVec() {
   if (keys.has('KeyS') || keys.has('ArrowDown')) fy -= 1;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) fx -= 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) fx += 1;
-  const [sx, sy] = shud ? shud.vec() : [0, 0];
-  return [fx + stick.x + sx, fy - stick.y + sy];
+  const [sx, sy] = shud ? shud.vec() : face.vec();
+  return [fx + sx, fy + sy];
 }
 function moveAngle() { const [fx, fy] = inputVec(); return Math.hypot(fx, fy) > 0.08 ? state.camYaw + Math.atan2(fx, fy) : undefined; }
 let fpsAcc = 0, fpsN = 0;
@@ -564,7 +546,7 @@ function frame() {
   const mm = fight.moveMul();
   const mag = Math.min(1, Math.hypot(fx, fy)) * (mm > 0 ? 1 : 0);
   if (mag > 0.08) {
-    const run = (keys.has('ShiftLeft') || keys.has('ShiftRight') || runToggle) && !fight.tri.engaged;
+    const run = (keys.has('ShiftLeft') || keys.has('ShiftRight') || runToggle || (!shud && face.running())) && !fight.tri.engaged;
     const speed = (run ? 18 : 7) * mag * mm;
     const dir = state.camYaw + Math.atan2(fx, fy);
     tryMove(state.x + Math.sin(dir) * speed * dt, state.y + Math.cos(dir) * speed * dt);
@@ -591,7 +573,7 @@ function frame() {
   const ph = Math.max(gh, WATER_LEVEL - 0.6, deckAt(state.x, state.y), plazaTop(state.x, state.y));
   player.position.set(state.x, ph + (mag > 0.08 ? Math.abs(Math.sin(t * 10)) * 0.06 : 0), -state.y);
   player.rotation.y = -state.yaw;
-  hero?.update(dt, { time: t, run: mag > 0.08 && (keys.has('ShiftLeft') || keys.has('ShiftRight') || runToggle), fighting: fight.pc.guarding || !!fight.swing });
+  hero?.update(dt, { time: t, run: mag > 0.08 && (keys.has('ShiftLeft') || keys.has('ShiftRight') || runToggle || (!shud && face.running())), fighting: fight.pc.guarding || !!fight.swing });
   // 鏡頭
   // 鏡頭被地形擋住時往角色拉近（谷道、岩壁）
   let cx, cy, ch;
@@ -721,15 +703,12 @@ function frame() {
   music.update(dt);
   if (!(fight.tri.engaged && !fight.tri.dead)) music.play(zoneTrack(node.id));
   hud.update(state, state.yaw, node, inZone);
-  statusHud?.(dt);
+  face.update(dt);
   post.render(scene, camera);
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 1) { fpsEl.textContent = `${Math.round(fpsN / fpsAcc)} fps · ${stats().calls} calls · ${(stats().triangles / 1000).toFixed(1)}k tris`; fpsAcc = fpsN = 0; }
   requestAnimationFrame(frame);
 }
-// 共用狀態顯示層（S36）預設開啟，?statushud=0 切回本層標題框與任務追蹤
-const statusHud = new URLSearchParams(location.search).get('statushud') !== '0'
-  ? (await import('./status-hud-demo.js')).attachStatusHud({ fight, story, hud, state }) : null;
 requestAnimationFrame(frame);
 loadEl.remove();
 
