@@ -279,6 +279,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 適用：樓層要讓角色、NPC 或怪物有動漫風的外框線，或要標示任務目標物。先讀 `docs/shared/outline/README.md`。three.js 由樓層傳入，`createOutline(THREE,{level})` 建立，`add(id,root,{color,width})` 註冊角色，每幀 `update(dt,camera,寬,高)`。線寬以螢幕像素計，遠了變細、超過距離不畫。每個描邊網格多一次繪製，手機用 `phone`，關閉用 `off`。驗骨架動作時線跟著動、遠近線寬變化、`off` 不增加繪製次數，執行 `node --test docs/shared/outline/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
+### S35　水面
+
+適用：樓層有湖、港灣、淺灘或水池。來源：第 24 層港灣湖面、第 85 層石窟湖。先讀 `docs/shared/water/README.md`。用 `createWaterMaterial(T,{preset,phone,...})` 建立，`T` 為樓層的 three.js；網格要有 `depth` 頂點屬性，用 `fillDepth(位置,水面高度,groundAt)` 算，陸地為負數自動隱藏。每幀 `update(dt,{sun,night,sky,paused})`。預設有 `harbor`、`reed`、`grotto`，顏色、波紋、泡沫寬度都可覆寫；手機傳 `phone` 省略細波紋。不含倒影、折射與水下效果。驗岸邊泡沫、陸地不顯示、暫停時靜止，執行 `node --test docs/shared/water/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
 ### 新增或更新共用系統
 
 1. 全塔規格和資料留在 `systems/`，瀏覽器可直接使用的資源放 `docs/shared/`。樓層專屬轉接留在本層。只有範例可用時指向範例，不移動既有模組。單純提議列 §4。
