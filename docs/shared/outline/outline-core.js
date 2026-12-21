@@ -27,6 +27,13 @@ export function widthAt(distance, width, cfg = DEFAULTS) {
   return width * (1 - t * (1 - cfg.minScale));
 }
 
+// Clip-space step for a screen-pixel width. Normalized device coordinates span 2 units across the view,
+// so one CSS pixel is 2 / viewW (not 1 / viewW). Using CSS size keeps the width the same on any devicePixelRatio.
+export function clipStep(px, viewW, viewH) {
+  if (!(viewW > 0) || !(viewH > 0)) return [0, 0];
+  return [2 * px / viewW, 2 * px / viewH];
+}
+
 // Moves alpha toward 1 when on, toward 0 when off.
 export function approach(alpha, on, dt, rate = DEFAULTS.rate) {
   const next = alpha + (on ? 1 : -1) * dt * rate;

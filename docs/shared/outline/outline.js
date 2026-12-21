@@ -1,7 +1,7 @@
 // Shared anime character outline (inverted hull, constant screen-pixel width).
 // three.js is injected: createOutline(THREE, opts). Works with skinned and morphed meshes: each hull is a
 // non-recursive clone of its source mesh, so it shares geometry, skeleton and morph influences.
-import { levelConfig, widthAt, approach, pickMeshes } from './outline-core.js';
+import { levelConfig, widthAt, approach, pickMeshes, clipStep } from './outline-core.js';
 
 const VERTEX = `
   #include <project_vertex>
@@ -85,7 +85,7 @@ export function createOutline(T, { level = 'desktop', ...overrides } = {}) {
         entry.root.getWorldPosition(where);
         const px = entry.alpha > 0 ? widthAt(where.distanceTo(camera.position), entry.width, cfg) : 0;
         entry.material.opacity = entry.alpha;
-        entry.uniforms.outlineStep.value.set(px / viewW, px / viewH);
+        entry.uniforms.outlineStep.value.set(...clipStep(px, viewW, viewH));
         for (const hull of entry.hulls) hull.visible = px > 0;
       }
     },
