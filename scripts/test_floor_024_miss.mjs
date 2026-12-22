@@ -35,5 +35,5 @@ test('MISS: once per swing, only in a fight, never in a skill-book demo, still w
   assert.match(fight, /hits\+\+;\s*since = 0;\s*if \(strike\.play\) strike\.play\.landed = true;/);
   assert.match(fight, /miss \? calm\.matches \? 0/);
   const css = readFileSync(new URL('../docs/demos/floor-024/index.html', import.meta.url), 'utf8');
-  assert.match(css, /#hits \.miss\{font-size:16px;color:#b8c0c6/);
+  assert.match(css, /#hits \.miss\{font-size:clamp\(14px,3\.8vw,17px\);color:#c9d2d8/);
 });

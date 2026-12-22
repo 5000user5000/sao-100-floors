@@ -812,10 +812,13 @@ export function createPages(canvas, drop) {
         node.textContent = value;
         if (heavy) node.className = 'heavy';
         if (miss) node.className = 'miss';
-        find('#hits').append(node);
+        const box = find('#hits');
+        // ?dmgfont=1|2|3 picks the face of the numbers, for review.
+        if (!box.dataset.font) box.dataset.font = /^[123]$/.test(new URLSearchParams(location.search).get('dmgfont') ?? '') ? new URLSearchParams(location.search).get('dmgfont') : '1';
+        box.append(node);
         floats.set(id,node);
       }
-      Object.assign(floats.get(id).style,{left:x*100+'%',top:y*100+'%',opacity:Math.min(1,3*(1-age))});
+      Object.assign(floats.get(id).style,{left:x*100+'%',top:y*100+'%',opacity:(heavy || miss ? 1 : .88)*Math.min(1,3*(1-age))});
     }
   }
   return {
