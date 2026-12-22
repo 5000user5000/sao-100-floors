@@ -146,6 +146,9 @@ export function validate(d) {
     for (const k of ['created_by', 'written_by']) opt(m, k, (v) => isStr(v) && FLOOR_TAG_RE.test(v), `save_meta.${k}`);
     opt(m, 'placeholder_player', (v) => typeof v === 'boolean', 'save_meta.placeholder_player');
     opt(m, 'migrated_from', isStr, 'save_meta.migrated_from');
+    opt(m, 'restarted_at', isStr, 'save_meta.restarted_at');
+    if ('moved_old' in m && need(isObj(m.moved_old), 'save_meta.moved_old'))
+      for (const [k, v] of Object.entries(m.moved_old)) need(FLOOR_TAG_RE.test(k) && isArr(v) && v.every((x) => isStr(x) && x), `save_meta.moved_old.${k}`);
     if ('key_item_log' in m && need(isArr(m.key_item_log) && m.key_item_log.length <= 50, 'save_meta.key_item_log'))
       m.key_item_log.forEach((x, i) => need(isObj(x) && isStr(x.item_id) && isStr(x.by) && FLOOR_TAG_RE.test(x.by) && isStr(x.reason) && isStr(x.at), `save_meta.key_item_log[${i}]`));
   }
@@ -209,7 +212,8 @@ export function itemsByTab(doc) {
 }
 
 // ---------- 寫入用的 Writer：只開放本層可以做的事 ----------
-function makeWriter(doc, me, floor, log) {
+// fail：記下 once 裡的錯誤。呼叫端就算把它吃掉，這次 patch 也不寫入
+function makeWriter(doc, me, floor, log, fail) {
   const ownFlag = `flag_${me}_`;
   const ownWorld = `floor${me.slice(1)}_world`;
   const keyIds = () => new Set(doc.key_items.map((k) => k.item_id));
@@ -413,6 +417,21 @@ function makeWriter(doc, me, floor, log) {
       if (same(merged, doc.player.skill_slots)) return false;
       doc.player.skill_slots = merged;
       return true;
+    },
+    // 本層的舊進度只搬一次。沒搬過才執行 fn，並在同一次寫入記進 save_meta.moved_old[本層]。
+    // 'ran' 這次執行了；'already' 以前搬過；'restarted' 玩家全部重新開始過而本層還沒搬：不執行，由樓層問玩家，
+    // 要帶入舊進度（或用空函式表示不要）再帶 afterRestart: true 呼叫一次。
+    once(name, fn, opts = {}) {
+      if (!isStr(name) || !name || typeof fn !== 'function' || !isObj(opts)) throw new TypeError('once needs a name, a function and an options object');
+      const m = doc.save_meta;
+      const done = m.moved_old?.[me] ?? [];
+      if (done.includes(name)) return 'already';
+      if (m.restarted_at && opts.afterRestart !== true) return 'restarted';
+      try {
+        if (typeof fn(w)?.then === 'function') throw new TypeError('once callback must be synchronous (IndexedDB transaction)');
+      } catch (e) { fail(e); throw e; }
+      m.moved_old = { ...m.moved_old, [me]: [...done, name] };
+      return 'ran';
     },
     // 只記錄目前所在樓層，不解鎖；要擋的層請先查 isUnlocked()
     // 帶 scene 或 safePoint 時整個換掉 resume；都沒帶時保留本層的、清掉別層的
@@ -708,7 +727,9 @@ export function openSave(options = {}) {
       doc.key_items = Array.isArray(doc.key_items) ? doc.key_items : [];
       doc.save_meta = isObj(doc.save_meta) ? doc.save_meta : {};
       const removed = [];
-      const value = fn(makeWriter(doc, me, floor, removed));
+      let failed = null;
+      const value = fn(makeWriter(doc, me, floor, removed, (e) => { failed ??= { e }; }));
+      if (failed) throw failed.e;
       if (typeof value?.then === 'function') {
         Promise.resolve(value).catch(() => {}); // 非同步回呼稍後的錯誤也吃掉，不變成未處理的拒絕
         throw new TypeError('patch callback must be synchronous (IndexedDB transaction)');
@@ -831,7 +852,9 @@ export function openSave(options = {}) {
         doc = next.doc;
       }
       doc.saved_at_iso = new Date().toISOString();
-      const text = JSON.stringify(doc);
+      // 全部重新開始：留下時間，還沒搬過舊進度的樓層就不會自動搬回來（見 w.once）
+      if (rawOrNull == null) doc.save_meta.restarted_at = doc.saved_at_iso;
+      let text = JSON.stringify(doc);
       const wrote = target();
       let r;
       try {
@@ -839,13 +862,17 @@ export function openSave(options = {}) {
           note(raw);
           // 隔離副本放在主檔前面（localStorage 後端依這個順序寫，旁鍵失敗時主檔不變）
           const puts = [];
+          let old = raw;
           if (raw != null) puts.push([quarantineKey('quarantine'), raw]);
           else if (wrote.formal && legacy) {
             // 主檔是空的：先保全舊鍵原文（鏡像開著時它即將被蓋掉）。讀不到舊鍵就不替換，關掉鏡像時也一樣
             const lr = readLegacy();
             if (lr.kind === 'error') { const { doc: _d, ...res } = LEGACY_UNREADABLE(); return { result: res }; }
-            if (lr.kind === 'found') puts.push([quarantineKey('quarantine-legacy'), lr.raw]);
+            if (lr.kind === 'found') { old = lr.raw; puts.push([quarantineKey('quarantine-legacy'), lr.raw]); }
           }
+          // 重新開始時，已經搬過的紀錄留著（舊存檔讀得懂才有）
+          const moved = rawOrNull == null ? inspect(old).doc?.save_meta?.moved_old : null;
+          if (moved) { doc.save_meta.moved_old = moved; text = JSON.stringify(doc); }
           puts.push([SLOT, text]);
           return { puts, result: { ok: true, status: 'ok', quarantined: puts.length > 1 } };
         });

@@ -3132,3 +3132,123 @@ test('有主檔、暫存中或已降級時，匯出不碰舊鍵', async () => {
   assert.equal(await s.exportJSON(), null);
   assert.equal(reads, 0);
 });
+
+// ---------- w.once：本層的舊進度只搬一次 ----------
+const at = (floor, adapter, rest = {}) => openSave({ floor, adapter, legacy: null, channel: null, dev: false, ...rest });
+const moveCol = (s, opts, name = 'old-save') => s.patch((w) => w.once(name, () => { w.addCol(100); }, opts));
+
+test('once：第一次執行並在同一次寫入留下紀錄，之後不再執行', async () => {
+  const a = memoryAdapter(), s = at(30, a);
+  const r = await moveCol(s);
+  assert.deepEqual([r.ok, r.value], [true, 'ran']);
+  assert.deepEqual(stored(a).save_meta.moved_old, { f030: ['old-save'] });
+  assert.equal((await moveCol(s)).value, 'already');
+  assert.equal((await moveCol(at(30, a))).value, 'already', '換一個 session 也一樣');
+  await s.patch((w) => w.setWorld({}));
+  assert.equal((await moveCol(s)).value, 'already', '清掉本層狀態洗不掉紀錄');
+  assert.equal(stored(a).player.col, 100);
+  assert.equal('restarted_at' in stored(a).save_meta, false);
+});
+
+test('once：不同名稱、不同樓層各算一次', async () => {
+  const a = memoryAdapter(), s = at(30, a);
+  assert.equal((await moveCol(s, undefined, 'old-save')).value, 'ran');
+  assert.equal((await s.patch((w) => w.once('casino', (same) => { assert.equal(same, w); same.addCol(100); }))).value, 'ran', '函式會收到同一個 w');
+  assert.equal((await moveCol(at(85, a))).value, 'ran');
+  assert.deepEqual(stored(a).save_meta.moved_old, { f030: ['old-save', 'casino'], f085: ['old-save'] });
+  assert.equal(stored(a).player.col, 300);
+});
+
+test('once：兩個 session 同時呼叫，只有一個執行', async () => {
+  const a = memoryAdapter(), p = at(30, a), q = at(30, a);
+  await p.load(); await q.load();
+  const values = (await Promise.all([moveCol(p), moveCol(q), moveCol(p)])).map((r) => r.value);
+  assert.deepEqual(values.sort(), ['already', 'already', 'ran']);
+  assert.equal(stored(a).player.col, 100);
+});
+
+test('once：函式丟錯、是非同步，或錯誤被呼叫端吃掉，都整筆不寫也不留紀錄', async () => {
+  const a = memoryAdapter(), s = at(30, a);
+  await s.patch((w) => w.enterFloor());
+  const raw = a.map.get(SLOT);
+  await rejected(s.patch((w) => w.once('old-save', () => { w.addCol(100); throw new Error('bad old save'); })), /bad old save/);
+  await rejected(s.patch((w) => w.once('old-save', async () => { w.addCol(100); })), /synchronous/);
+  await rejected(s.patch((w) => { try { w.once('old-save', () => { w.addCol(100); throw new Error('swallowed'); }); } catch { /* 樓層吃掉 */ } }), /swallowed/);
+  await rejected(s.patch((w) => { w.once('old-save', () => w.addCol(100)); w.setFlag('flag_f094_x', true); }), /f094/);
+  assert.equal(a.map.get(SLOT), raw);
+  assert.equal((await moveCol(s)).value, 'ran', '下次可以再試');
+});
+
+test('once：參數不對丟 TypeError', async () => {
+  const s = at(30, memoryAdapter());
+  for (const args of [[], [''], [1, () => {}], ['x'], ['x', 5], ['x', () => {}, null], ['x', () => {}, 'yes']]) await rejected(s.patch((w) => w.once(...args)), /once needs/);
+});
+
+test('全部重新開始後，還沒搬過的樓層回 restarted，不自動搬；玩家同意才搬', async () => {
+  const a = memoryAdapter();
+  await at(80, a).patch((w) => w.enterFloor());
+  assert.equal((await at(80, a).replace(null, { confirmed: true })).ok, true);
+  assert.ok(!Number.isNaN(Date.parse(stored(a).save_meta.restarted_at)));
+  const s = at(30, a);
+  assert.deepEqual([(await moveCol(s)).value, stored(a).player.col], ['restarted', 0]);
+  assert.equal((await moveCol(s)).value, 'restarted', '沒回答之前每次都一樣');
+  assert.equal((await moveCol(s, { afterRestart: true })).value, 'ran');
+  assert.equal((await moveCol(s)).value, 'already');
+  assert.equal(stored(a).player.col, 100);
+  // 玩家不要：用空函式記下來，之後不再問
+  const other = at(85, a);
+  assert.equal((await other.patch((w) => w.once('old-save', () => {}, { afterRestart: true }))).value, 'ran');
+  assert.equal((await moveCol(other)).value, 'already');
+  assert.equal(stored(a).player.col, 100);
+});
+
+test('全部重新開始時，搬過的樓層保留紀錄，不再問', async () => {
+  const a = memoryAdapter(), s = at(30, a);
+  await moveCol(s);
+  await s.replace(null, { confirmed: true });
+  assert.deepEqual([(await moveCol(s)).value, stored(a).player.col], ['already', 0]);
+  assert.equal((await moveCol(at(85, a))).value, 'restarted');
+  await s.replace(null, { confirmed: true });
+  assert.deepEqual(stored(a).save_meta.moved_old, { f030: ['old-save'] }, '連續重新開始也留著');
+});
+
+test('主檔壞掉後重新開始：紀錄讀不出來，回 restarted，不會自動重搬', async () => {
+  for (const raw of ['{broken', JSON.stringify({ ...createDefault(30, 'T'), schema_version: '2.0' })]) {
+    const a = memoryAdapter(new Map([[SLOT, raw]])), s = at(30, a);
+    assert.equal((await s.replace(null, { confirmed: true })).ok, true);
+    assert.equal((await moveCol(s)).value, 'restarted');
+  }
+});
+
+test('主檔是空的、舊鍵有內容時重新開始：沿用舊鍵裡的搬移紀錄', async () => {
+  const old = createDefault(30, 'T'); old.save_meta.moved_old = { f030: ['old-save'] };
+  const a = memoryAdapter(), legacy = fakeLocalStorage({ [LEGACY_KEY]: JSON.stringify(old) });
+  const s = at(30, a, { legacy });
+  assert.equal((await s.replace(null, { confirmed: true })).ok, true);
+  assert.equal((await moveCol(s)).value, 'already');
+  assert.equal((await moveCol(at(85, a, { legacy }))).value, 'restarted');
+  assert.equal(legacy.m.get(LEGACY_KEY), a.map.get(SLOT), '鏡像的內容就是主檔');
+});
+
+test('匯入檔案以檔案的紀錄為準，不加 restarted_at', async () => {
+  const a = memoryAdapter(), s = at(30, a);
+  await s.patch((w) => w.enterFloor());
+  const before = a.map.get(SLOT);
+  await moveCol(s);
+  const after = a.map.get(SLOT);
+  assert.equal((await s.replace(before, { confirmed: true })).ok, true);
+  assert.equal('restarted_at' in stored(a).save_meta, false);
+  assert.equal((await moveCol(s)).value, 'ran', '搬移前的備份：再搬一次');
+  assert.equal((await s.replace(after, { confirmed: true })).ok, true);
+  assert.equal((await moveCol(s)).value, 'already', '搬移後的備份：不再搬');
+  assert.equal(stored(a).player.col, 100);
+});
+
+test('搬移紀錄格式不對的存檔算壞掉，不寫入', async () => {
+  for (const bad of [{ moved_old: [] }, { moved_old: { f30: ['x'] } }, { moved_old: { f030: 'x' } }, { moved_old: { f030: [1] } }, { moved_old: { f030: [''] } }, { restarted_at: 5 }]) {
+    const d = createDefault(30, 'T'); Object.assign(d.save_meta, bad);
+    assert.equal(inspect(JSON.stringify(d)).status, 'unusable', JSON.stringify(bad));
+  }
+  const d = createDefault(30, 'T'); Object.assign(d.save_meta, { moved_old: { f030: ['x'] }, restarted_at: new Date().toISOString() });
+  assert.equal(inspect(JSON.stringify(d)).status, 'ok');
+});
