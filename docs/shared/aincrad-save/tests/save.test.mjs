@@ -1530,3 +1530,56 @@ test('已分類未標記的舊資料：照常堆疊，補上 key_item: false 和
   await okPatch(s, (w) => { w.addItem('x', 1, { name_zh: '礦石' }); });
   assert.deepEqual((await reopen(s, adapter)).inventory.items, [{ item_id: 'x', qty: 3, category: 'material', name_zh: '礦石', key_item: false }]);
 });
+
+// ---------- 匯出：延後撤銷、BOM、大小臨界 ----------
+const exportEnv = () => {
+  const ev = { events: [], file: null };
+  const link = { click() { ev.events.push('click'); }, remove() {} };
+  ev.env = {
+    document: { body: { appendChild() {} }, createElement: () => link },
+    URL: { createObjectURL(b) { ev.file = b; return 'blob:x'; }, revokeObjectURL(u) { ev.events.push(`revoke:${u}`); } },
+    Blob,
+  };
+  return ev;
+};
+
+test('exportFile 點擊當下不撤銷網址，延後一段時間才撤銷', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const ev = exportEnv();
+  const { s } = session(80, { raw: FIXTURE });
+  assert.equal((await s.exportFile(ev.env)).ok, true);
+  t.mock.timers.tick(59999);
+  assert.deepEqual(ev.events, ['click'], '還沒撤銷');
+  t.mock.timers.tick(1);
+  assert.deepEqual(ev.events, ['click', 'revoke:blob:x']);
+});
+
+test('主檔原文以 BOM 開頭：匯出回報可匯回，同一個 Blob 真的匯得進去', async () => {
+  const ev = exportEnv();
+  const { s } = session(80, { raw: `\uFEFF${FIXTURE}` });
+  const r = await s.exportFile(ev.env);
+  assert.equal(r.ok, true);
+  assert.equal(r.restorable, true);
+  assert.equal(r.bytes, Buffer.byteLength(`\uFEFF${FIXTURE}`), '大小仍是原始位元組');
+  const back = await session(21, {}).s.importFile(ev.file, { confirmed: true });
+  assert.equal(back.ok, true);
+});
+
+test('匯出大小臨界：剛好上限可匯回，多 1 位元組不能；中文大小等於實際 UTF-8 位元組', async () => {
+  const a = memoryAdapter();
+  const s = quiet(a);
+  await s.patch((w) => w.setWorld({ text: '雲' }));
+  const base = Buffer.byteLength(a.map.get(SLOT));
+  for (const [extra, ok] of [[0, true], [1, false]]) {
+    await s.patch((w) => w.setWorld({ text: '雲' + 'a'.repeat(MAX_IMPORT_BYTES - base + extra) }));
+    const ev = exportEnv();
+    const r = await s.exportFile(ev.env);
+    assert.equal(r.bytes, MAX_IMPORT_BYTES + extra);
+    assert.equal(r.bytes, Buffer.byteLength(a.map.get(SLOT)), 'bytes 等於實際 UTF-8 位元組數');
+    assert.equal(r.restorable, ok);
+    if (!ok) { assert.equal(r.reason, 'too large'); assert.equal(r.limit, MAX_IMPORT_BYTES); }
+    const back = await quiet(memoryAdapter()).importFile(ev.file, { confirmed: true });
+    assert.equal(back.ok, ok);
+    if (!ok) assert.equal(back.reason, 'too large');
+  }
+});
