@@ -992,6 +992,41 @@ describe('Christmas sleigh', () => {
   });
 });
 
+describe('New Year fireworks', () => {
+  const fw = () => import(pathToFileURL(path.join(SKY, 'sky-fireworks.js')).href);
+  test('are loaded from 12-31 23:55 to 01-01 00:11 JST, every year', () => {
+    for (const y of [2027, 2028, 2041]) {
+      const a = core.jstToMs(y, 1, 1) - 300e3, b = core.jstToMs(y, 1, 1, 0, 11);
+      assert.deepEqual([a - 1, a, b - 1, b].map(core.isFireworksTime), [false, true, true, false], String(y));
+    }
+    assert.equal(core.isFireworksTime(core.jstToMs(2027, 1, 2)), false);
+    assert.equal(core.isFireworksTime(core.jstToMs(2027, 6, 1)), false);
+    assert.equal(core.isFireworksTime(NaN), false);
+  });
+
+  test('the show starts at midnight, ends inside its window, and never flashes more than three times a second', async () => {
+    const { STYLES, SHOW_S, newYearMs, showOf } = await fw();
+    const at = core.jstToMs(2027, 1, 1);
+    for (const d of [-300e3, 0, 660e3]) assert.equal(newYearMs(at + d), at);
+    for (const S of Object.values(STYLES)) for (const y of [2027, 2028, 2029, 2030]) {
+      const show = showOf(y, S), ends = new Array(S.max).fill(-Infinity);
+      assert.deepEqual(showOf(y, S), show, 'the same on every floor');
+      assert.equal(show.filter((s) => s.burst === 0).length, S.sites, 'every site at midnight');
+      assert.ok(show.every((s) => s.burst >= 0 && s.burst <= SHOW_S && s.burst + s.life < 660));
+      assert.ok(show.every((s) => s.el - s.radius > 5 && s.el < 40), 'clear of the horizon');
+      for (const s of show) {                    // one shell at a time in each slot of the geometry
+        assert.ok(s.slot >= 0 && s.slot < S.max && s.burst - s.lift >= ends[s.slot]);
+        ends[s.slot] = s.burst + s.life;
+      }
+      const b = [...show].sort((p, q) => p.burst - q.burst);
+      for (let i = 0; i < b.length; i++) {       // bursts within the second after this one, up to 90 degrees to one side
+        const near = b.slice(i).filter((s) => s.burst < b[i].burst + 1);
+        for (const s of near) assert.ok(near.filter((o) => (((o.az - s.az) % 360) + 360) % 360 <= 90).length <= 3, `${y} at ${b[i].burst.toFixed(1)} s`);
+      }
+    }
+  });
+});
+
 describe('documentation', () => {
   test('API.md lists every public name of sky-core.js and sky-render.js', () => {
     const api = fs.readFileSync(path.join(SKY, 'API.md'), 'utf8');

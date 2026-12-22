@@ -34,7 +34,7 @@ import {
   loadEclipseTable, loadFloorHeights, eclipseCircumstances, floorStack, obliquityDeg, fogFade,
   windAt, windDisplacementM, floorWindLayer, WIND_LAYERS, POLE_STAR, CLOUD_LAYER, cloudVisibilityM,
   GALACTIC_POLE, GALACTIC_CENTER, refractionScale, fogDensityAt, fogVisibilityM, FOG_DENSITY_MAX,
-  planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody, hasStarCatalog, hasFloorHeights, isSleighDay, jstMidnight
+  planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody, hasStarCatalog, hasFloorHeights, isSleighDay, isFireworksTime, jstMidnight
 } from './sky-core.js';
 
 const D2R = Math.PI / 180;
@@ -1363,6 +1363,12 @@ function slerpDir(a, b, t) {
   return [a[0] * k0 + b[0] * k1, a[1] * k0 + b[1] * k1, a[2] * k0 + b[2] * k1];
 }
 
+// The seasonal extras: each has a file of its own, imported only while it is due by the real time
+const SEASONAL = {
+  sleigh: { what: 'the Christmas sleigh is', due: isSleighDay, load: async () => (await import('./sky-sleigh.js')).createSleigh },
+  fireworks: { what: 'the New Year fireworks are', due: isFireworksTime, load: async () => (await import('./sky-fireworks.js')).createFireworks }
+};
+
 /**
  * Plain placeholder meshes for a preset's 'blocked' areas (e.g. Floor 81's underside over
  * Floor 80). Floors replace this with their real structure; the sky never needs it.
@@ -1442,8 +1448,9 @@ export class AincradSky {
    * @param {boolean|object} [o.autoQuality=false]  true or setAutoQuality() options: step the tier
    *                                   down on slow devices (see setAutoQuality)
    * @param {boolean} [o.sleigh=true]  the Christmas sleigh, 12-24 to 12-26 only (see setSleigh)
+   * @param {boolean} [o.fireworks=true]  the New Year fireworks, the first ten minutes of 1 January only (see setFireworks)
    */
-  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = 'auto', nightVision = true, northDeg = 0, autoQuality = false, refraction = true, planets = true, progressive = true, sleigh = true }) {
+  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = 'auto', nightVision = true, northDeg = 0, autoQuality = false, refraction = true, planets = true, progressive = true, sleigh = true, fireworks = true }) {
     this._t0 = now();
     this._timing = {};
     this.renderer = renderer;
@@ -1461,8 +1468,9 @@ export class AincradSky {
     this._refraction = !!refraction;
     this._planetsOn = !!planets;
     this._planetMs = null;      // the moment the planet points were last placed for
-    this._sleigh = null;        // the Christmas sleigh, only ever made on its days
+    this._seasonal = { sleigh: {}, fireworks: {} };   // see SEASONAL; each only ever made while it is due
     this.setSleigh(sleigh);
+    this.setFireworks(fireworks);
     this._softClouds = preset?.clouds?.style === 'soft';   // before the materials are built, so setPreset() below has nothing to rebuild
     this._fogOverride = null;   // setFogOverride(): { from, to (null = back to the preset), fadeS, t }
     this._fogScale = null;      // setFogScale(): { from, to (1 = back to the preset), fadeS, t, now }; null = 1
@@ -2479,7 +2487,7 @@ export class AincradSky {
 
     this._updatePlanets(ms);
     this._updateMeteors(ms, previewSpeed);
-    if (this._sleighOn) this._updateSleigh();
+    for (const kind in this._seasonal) if (this._seasonal[kind].on) this._updateSeasonal(kind);
 
     this._lightTimer -= dt;
     const jumped = this._lightMs == null || Math.abs(ms - this._lightMs) > LIGHT_JUMP_MS;
@@ -2845,39 +2853,49 @@ export class AincradSky {
    * moment to use instead (ms), e.g. setSleigh(true, () => jstToMs(2026, 12, 24, 20)); with it the sleigh
    * shows on a frozen animation too, for screenshots.
    */
-  setSleigh(on, now = Date.now) {
-    this._sleighOn = !!on;
-    this._sleighNow = now;
-    this._sleighAskedMs = null;
-    if (!on) this._dropSleigh();
+  setSleigh(on, now = Date.now) { this._setSeasonal('sleigh', on, now); }
+
+  /**
+   * The New Year fireworks: ten minutes all round the far sky from midnight tower time (UTC+9) on 1 January,
+   * behind the floor's terrain and buildings, the same show on every floor. On by default; false leaves them
+   * out. The real time, reduceFlicker, a frozen animation and `now` work as in setSleigh(), e.g.
+   * setFireworks(true, () => jstToMs(2027, 1, 1) + 5000).
+   */
+  setFireworks(on, now = Date.now) { this._setSeasonal('fireworks', on, now); }
+
+  _setSeasonal(kind, on, now) {
+    const x = this._seasonal[kind];
+    x.on = !!on; x.now = now; x.askedMs = null;
+    if (!on) this._dropSeasonal(x);
   }
-  _dropSleigh() { this._sleigh?.dispose(); this._sleigh = null; }
-  // on any other day this is one look at the time and, once a minute and at the tower's midnight, at the date
-  _updateSleigh() {
+  _dropSeasonal(x) { x.shown?.dispose(); x.shown = null; }
+  // out of season this is one look at the time and, once a minute and at the tower's midnight, at the date
+  _updateSeasonal(kind) {
+    const x = this._seasonal[kind], { due, load } = SEASONAL[kind];
     try {
-      const now = this._sleighNow();
-      const asked = this._sleighAskedMs;
-      if (asked == null || Math.abs(now - asked) > 60000 || jstMidnight(now) !== jstMidnight(asked)) {
-        this._sleighAskedMs = now;
-        this._sleighDay = isSleighDay(now);
-        if (!this._sleighDay) this._dropSleigh();
+      const now = x.now();
+      if (x.askedMs == null || Math.abs(now - x.askedMs) > 60000 || jstMidnight(now) !== jstMidnight(x.askedMs)) {
+        x.askedMs = now;
+        x.due = due(now);
+        if (!x.due) this._dropSeasonal(x);
       }
-      if (this._comfort.reduceFlicker || (this._frozenElapsed != null && this._sleighNow === Date.now)) { this._sleigh?.hide(); return; }
-      if (this._sleighDay && !this._sleigh && !this._sleighLoading) {
-        this._sleighLoading = import('./sky-sleigh.js').then(({ createSleigh }) => {
-          if (this._disposed || !this._sleighOn || !isSleighDay(this._sleighNow())) return;   // turned off, or over, meanwhile
-          this._sleigh = createSleigh(THREE, this);
-          this.lateGroup.add(this._sleigh.mesh);
-        }).catch((err) => this._sleighFailed(err)).finally(() => { this._sleighLoading = null; });
+      if (this._comfort.reduceFlicker || (this._frozenElapsed != null && x.now === Date.now)) { x.shown?.hide(); return; }
+      if (x.due && !x.shown && !x.loading) {
+        x.loading = load().then((create) => {
+          if (this._disposed || !x.on || !due(x.now())) return;   // turned off, or over, meanwhile
+          x.shown = create(THREE, this);
+          this.lateGroup.add(x.shown.mesh);
+        }).catch((err) => this._seasonalFailed(kind, err)).finally(() => { x.loading = null; });
       }
-      this._sleigh?.update(now);
-    } catch (err) { this._sleighFailed(err); }
+      x.shown?.update(now);
+    } catch (err) { this._seasonalFailed(kind, err); }
   }
   // an extra: whatever goes wrong with it, the sky goes on without it
-  _sleighFailed(err) {
-    this._sleighOn = false;
-    try { this._sleigh?.hide(); } catch { /* nothing to hide */ }
-    console.warn('[sky] the Christmas sleigh is left out:', err);
+  _seasonalFailed(kind, err) {
+    const x = this._seasonal[kind];
+    x.on = false;
+    try { x.shown?.hide(); } catch { /* nothing to hide */ }
+    console.warn(`[sky] ${SEASONAL[kind].what} left out:`, err);
   }
 
   /** Id of the earliest meteor starting in slot `slot` of `slotMs` (shown alone when reducing flicker). */
@@ -3090,7 +3108,7 @@ export class AincradSky {
     LIVE_SKIES.delete(this._liveRef);          // and data that arrives later is not handed to it
     for (const s of new Set([this.scene, ...(this._envPrev?.keys() || [])])) if (this._isOwnEnv(s.environment)) this._restoreEnv(s);
     this._motionWatch?.(); this._motionWatch = null;
-    this._sleighOn = false; this._dropSleigh();
+    this.setSleigh(false); this.setFireworks(false);
     this._compileKick = null;
     this.lutDome.dispose(); this.lutReal.dispose(); this.lutMaterial.dispose();
     this.envCube?.dispose(); this.envRT?.dispose(); this.pmrem?.dispose();

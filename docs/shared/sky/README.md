@@ -25,6 +25,7 @@
 | `sky-core.js` | 純邏輯（不依賴 three.js）：塔鐘（現實時間、JST）、真實太陽和月亮（真實月相、月球視差）、日月蝕（NASA 表）、真實星表載入與「旋轉＋鏡像」、用 HR 編號定義星座、流星雨、層高與外緣模型、預設合併與驗證、大氣散射的 CPU 版 |
 | `sky-render.js` | three.js（WebGLRenderer、WebGL2 GLSL）：天空 shader、sky-view LUT、星點、月亮、太陽、日月蝕、雲、極光、流星、雨雪、星座線、畫質分級、給樓層的燈光與霧、天空的環境光照（PMREM）、遮擋區的占位網格 |
 | `sky-sleigh.js` | 聖誕雪橇的剪影，只有 12/24～12/26 才會載入，見「節日小彩蛋：聖誕雪橇」 |
+| `sky-fireworks.js` | 跨年煙火，只有跨年前後十幾分鐘才會載入，見「節日小彩蛋：跨年煙火」 |
 | `sky-preset.schema.json` | 樓層預設的 JSON Schema（draft 2020-12） |
 | `presets/*.json` | 範例：F22 晴空、F55 飄雪、F80 雲海之上、F68 永夜血月（範例，示範長夜與紅月，非第 68 層定案）、F88 極光（範例）、F100 真正的天空（本提案的建議，範例） |
 | `data/bsc5.bin` | Yale Bright Star Catalogue 5（9,096 顆，91 KB，真實、未旋轉的 J2000 資料），見 `CREDITS.md` |
@@ -184,6 +185,25 @@ new AincradSky({ renderer, scene, camera, preset, sleigh: false });   // 或之�
 ```js
 const t0 = __skyLab.jst(2026, 12, 24, 20), s = Date.now();
 __skyLab.sky.setSleigh(true, () => t0 + Date.now() - s);
+```
+
+### 節日小彩蛋：跨年煙火（1/1 00:00～00:10）
+
+每年 1/1 00:00（UTC+9，台灣是 12/31 23:00）整，遠處的天空四面同時放起煙火，放十分鐘，最後一波最大。用這套天空的樓層預設就有，不用改程式；不想要的樓層這樣關掉：
+
+```js
+new AincradSky({ renderer, scene, camera, preset, fireworks: false });   // 或之後呼叫 sky.setFireworks(false)
+```
+
+- **看現實時間**，和聖誕雪橇一樣不看塔鐘。整場只由年份決定，同一刻每一層看到的是同一發、同一個方向。
+- 畫在最遠處，地形、建築和樓層自己的不透明天幕都會擋住它。只有畫面，沒有聲音，也不會照亮樓層。
+- 12/31 23:55 才開始下載，並先把 shader 編好，免得午夜那一刻卡住。其他時候不下載、不建立、不繪製，每幀只看一次時間。載入或執行出錯時在 console 留一則警告，天空照常。
+- 任何 90° 的範圍內，一秒最多炸開三發。「減少閃爍」（`reduceFlicker`）開著時不出現；`freezeAnimation()` 固定動畫時也不出現。
+- 測試時可以指定時刻。例如在 sky-lab 的 console 從午夜前 5 秒開始跑：
+
+```js
+const t0 = __skyLab.jst(2027, 1, 1), s = Date.now();
+__skyLab.sky.setFireworks(true, () => t0 - 5000 + Date.now() - s);
 ```
 
 ### 示範頁的網址
