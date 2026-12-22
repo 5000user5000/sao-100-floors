@@ -90,10 +90,12 @@ export async function bakeCrowdModel(gltf, {clip = 'Walk',frames = 12,neck = .84
 export function createTownCrowd({
   scene, routes, models, load, ground = () => 0, shown = () => true, look = () => null, quality = () => 'laptop',
   caps = {laptop:30,phone:10}, pool = 110, reach = {laptop:50,phone:32}, outfits = DEFAULT_OUTFITS, hair = DEFAULT_HAIR,
-  share = crowdShare, rng = Math.random, frames = 12, clip = 'Walk', shader = null, onError = e => console.warn(e)
+  share = crowdShare, rng = Math.random, frames = 12, clip = 'Walk', shader = null, onError = e => console.warn(e), walk = {}
 }) {
   const all = models.laptop, kinds = kindsFor([models.laptop.length,models.phone.length]);
-  const crowd = createCrowd(routes,pool,{kinds,share,rng});
+  // `walk` passes options on to createCrowd (pairs, meander, vary, room). A body marked `kid` (or named child/kid) runs loops.
+  const crowd = createCrowd(routes,pool,{kinds,share,rng,...walk});
+  const young = e => e.kid ?? /child|kid/.test(e.name), me = {x:0,y:0};
   crowd.members.forEach((m,i) => { m.index = i; });
   const cloth = outfits.map(([a,b]) => [hexToLinear(a),hexToLinear(b)]), hairs = hair.map(hexToLinear);
   const meshes = new Map(), asked = new Set(), spot = new THREE.Object3D();
@@ -115,17 +117,20 @@ export function createTownCrowd({
     }
   }
 
-  function update(player, hours, dt, level = quality()) {
+  // `others` (optional) are more people in map metres ({x, y}) for the crowd to keep clear of, e.g. the floor's named walkers.
+  function update(player, hours, dt, level = quality(), others = null) {
     const phone = level !== 'laptop', list = phone ? models.phone : models.laptop, names = list.map(e => e.name);
     const far = phone ? reach.phone : reach.laptop, cap = phone ? caps.phone : caps.laptop;
-    crowd.update(dt,hours);
+    for (const m of crowd.members) m.kid = young(list[m.kind % list.length]);
+    me.x = player.x; me.y = -player.z;
+    crowd.update(dt,hours,me,others);
     for (const e of all) if (!names.includes(e.name)) { const m = meshes.get(e.name); if (m) { m.count = 0; m.visible = false; } }
     const bins = names.map(() => []), near = [];
     drawn = [];
     let moved = 0;
     const dir = look(), flat = dir ? Math.hypot(dir.x,dir.z) : 0, heading = flat > .01 ? {x:dir.x/flat,y:-dir.z/flat} : null;
     for (const m of crowd.members) {
-      m.cycle = (m.cycle ?? m.phase)+dt*m.speed/1.2;
+      m.cycle = (m.cycle ?? m.phase)+dt*Math.max(m.pace ?? m.speed,m.speed*.3)/1.2;
       if (m.fade < .03) continue;
       let d = Math.hypot(m.x-player.x,m.y+player.z);
       const dx = m.x-player.x, dy = m.y+player.z, behind = heading && d > 12 && (dx*heading.x+dy*heading.y)/d < -.3;
