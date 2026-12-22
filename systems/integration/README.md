@@ -40,17 +40,20 @@ status: integration_guide
 |S18|任務或生活技能的解謎小遊戲（1A2B、燈陣、順序記憶、時機條、撬鎖）|可用|docs/shared/puzzles/README.md docs/shared/puzzles/puzzles.js#createPuzzle,loadPuzzle,createBullsCows,createLightsOut,createSequence,createTimingBar,createLockpick,LOCK_TIERS,qualityOf docs/shared/puzzles/puzzle-panel.js#mountPuzzlePanel|
 |S19|NPC 商店買賣、庫存補貨、報價與收購|可用|docs/shared/shop/README.md docs/shared/shop/shop.js#createShop,DEFAULT_SELL_RATIO|
 |S20|鍛造配方、裝備實例、強化、耐久與修理|可用|docs/shared/forge/README.md docs/shared/forge/forge.js#createForge,FORGE_VERSION|
-|S21|第三人稱鏡頭不穿牆、不穿進 Boss|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor|
+|S21|第三人稱鏡頭不穿牆、不穿進 Boss，擋住英雄的物件變透|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor docs/shared/camera/see-through.js#createSeeThrough,markThin,keptAt,easeStrength|
 |S22|Demo 驗收：固定機位截圖、每視角三角面與繪製次數上限、手機觸控視窗|可用|docs/shared/acceptance/README.md docs/shared/acceptance/example.json docs/shared/acceptance/probe.js scripts/demo_acceptance.py|
 |S23|模型面數過高、要做遠距或手機版模型|可用|scripts/reduce_glb/README.md scripts/reduce_glb/reduce_glb.py scripts/reduce_glb/batch.py scripts/reduce_glb/glbtools.py scripts/reduce_glb/compare_views.py scripts/reduce_glb/test_reduce_glb.py|
 |S24|採集與製作的小遊戲（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲、伐木）|可用|docs/shared/minigames/README.md docs/shared/minigames/index.js#createMinigame docs/shared/minigames/core.js#grantToInventory,craftWithOutcome docs/shared/minigames/fishing.js#createFishing docs/shared/minigames/herbs.js#createHerbGathering docs/shared/minigames/alchemy.js#createBrew docs/shared/minigames/mining.js#createMining docs/shared/minigames/smithing.js#createSmithing,smithingBonus docs/shared/minigames/cooking.js#createCooking docs/shared/minigames/bugs.js#createBugCatching docs/shared/minigames/woodcutting.js#createWoodcutting docs/shared/minigames/panel.js#mountMinigamePanel docs/shared/minigames/scenes.js#createScenes docs/shared/minigames/sfx.js#createMinigameSfx docs/shared/minigames/sample-data.js#FISH,ORES,SMITH_RECIPES,DISHES,HERBS,BREWS,BUGS,TREES docs/shared/minigames/tests/helpers.mjs#run|
 |S25|手機或低階裝置畫面卡頓、要自動降低解析度|可用|docs/shared/dynres/README.md docs/shared/dynres/dynres.js#createDynres,step,createState,enabled,DEFAULTS|
 |S26|玩家中毒、出血、緩速、暈眩等異常與藥水增益的計時|可用|docs/shared/status/README.md docs/shared/status/status.js#createStatus,DEFAULT_GRACE docs/shared/status/example-floor-024.js#floor024Kinds,floor024Casts,floor024Buffs|
 |S27|大招出手前的特寫、喊招與命中閃光|可用|docs/shared/burst/README.md docs/shared/burst/burst-cinema.js#createCinema,prefersReducedMotion,DEFAULTS docs/shared/burst/burst-overlay.js#createBurstOverlay,OVERLAY_DEFAULTS|
+|S28|城鎮路人、背景人群、依時段增減的走動 NPC|可用|docs/shared/town-life/README.md docs/shared/town-life/index.js docs/shared/town-life/walk.js#routeFrom,fit,sample,stopsFor,crowdShare,createWalker,createCrowd docs/shared/town-life/looks.js#crowdLook,hexToLinear,kindsFor,DEFAULT_OUTFITS,DEFAULT_HAIR docs/shared/town-life/crowd.js#createTownCrowd,bakeCrowdModel,bakeWalk,walkShader,joinBody|
 |S29|快捷傳送、路石解鎖、傳送淡出淡入|可用|docs/shared/travel/README.md docs/shared/travel/travel.js#createTravel,allOpen,TEXTS,REASONS,TIMING|
 |S30|角色眨眼、受擊與微笑表情|可用|docs/shared/avatar/README.md docs/shared/avatar/expression.js#createExpression,paintExpression,findFaces,EXPRESSION_NAMES,EXPRESSION_TIMING|
 |S31|租攤位、寄售物品、NPC 店員代售與櫃台保管箱|可用|docs/shared/stall/README.md docs/shared/stall/stall.js#createStall,STALL_VERSION|
 |S32|命中頓幀、相機震動、FOV 收縮與手機震動|可用|docs/shared/feel/README.md docs/shared/feel/feel.js#createFeel,hitStop,createShake,createBuzz,createPunch,browserVibrate,EVENTS,STOPS,PULSES|
+|S33|普通攻擊刀光、命中斬痕、突刺光束|可用|docs/shared/sword-trail/README.md docs/shared/sword-trail/sword-trail.js#createSwordTrail,DEFAULT_COLORS docs/shared/sword-trail/trail-core.js#createRibbon,buildRibbon,ribbonFade,createPool,levelConfig|
+|S34|角色動漫描邊（骨架角色可用、遠距變細、手機降級）|可用|docs/shared/outline/README.md docs/shared/outline/outline.js#createOutline docs/shared/outline/outline-core.js#DEFAULTS,LEVELS,levelConfig,widthAt,approach,pickMeshes|
 |S35|湖、港灣、淺灘水面材質（水深漸變、岸邊泡沫、手機版）|可用|docs/shared/water/README.md docs/shared/water/water-material.js#createWaterMaterial docs/shared/water/water-core.js#resolveWater,createWaterClock,fillDepth,shoreMix,PRESETS,DEFAULTS|
 |S36|血條、等級、狀態效果、快捷欄、怪物名牌、連擊與傷害數字、地名與目標、背包與任務頁，以及第 24 層樣式的介面外框與觸控鍵|可用|docs/shared/status-hud/README.md docs/shared/status-hud/status-hud.js#createStatusHud,hpView,levelView,DEFAULT_LABELS,DEFAULT_COLORS docs/shared/status-hud/pages.js#createMenuPages docs/shared/status-hud/status-hud.css docs/shared/status-hud/frame.js#createHudFrame,buildHudFrame,joystick,thumbButtons,guardZoom docs/shared/status-hud/frame.css docs/shared/status-hud/menu-frame.js#createMenuFrame|
 
@@ -239,9 +242,9 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S20　鍛造
 有工坊製作、裝備強化或修理時查 `shared/forge/README.md`。依 [#412](https://github.com/waterdolphinkiller/sao-100-floors/issues/412) 製作的第一版，可選用，不含畫面與樓層數值。`createForge({recipes,inventory,rng,now,enhance,repair})` 提供 `craft`、`enhance`、`damage`、`canEquip`、`repair`。材料不足或用到劇情保護物品時整筆拒絕；裝備有流水號與製作者；強化成功率與失敗處理由樓層設定，預設失敗不降級；耐久歸零不能裝備，修理費依倍率計算。同一 `opId` 重送不重複結算。背包介面與生活技能相同，耐久損耗公式以 S16 為準。存檔由樓層保存 `toJSON()`，#386 定案前不寫入共用存檔。驗證執行 `node --test docs/shared/forge/tests/*.test.mjs`。代號 S17–S19 可能已被其他進行中的分支使用，合併時視情況調整。
 
-### S21　第三人稱鏡頭碰撞
+### S21　第三人稱鏡頭碰撞與遮擋透視
 
-適用：樓層有第三人稱跟隨鏡頭，且有牆、窄門或大型 Boss。來源：[#486](https://github.com/waterdolphinkiller/sao-100-floors/issues/486)。先讀 `docs/shared/camera/README.md`。用 `createFollowCamera` 傳入軸對齊盒、膠囊體或樓層自己的 `cast(origin,dir,far)`，Boss 用 `addBody` 註冊膠囊體，離場 `removeBody`。每幀 `update(target,yaw,pitch,dt)` 後 `apply(camera,player)`。轉向輸入仍由樓層與 S08 處理。驗貼牆、貼身 Boss、穿過窄門三種情況。編號可能依其他進行中的共用項目調整。
+適用：樓層有第三人稱跟隨鏡頭，且有牆、窄門或大型 Boss。來源：[#486](https://github.com/waterdolphinkiller/sao-100-floors/issues/486)。先讀 `docs/shared/camera/README.md`。用 `createFollowCamera` 傳入軸對齊盒、膠囊體或樓層自己的 `cast(origin,dir,far)`，Boss 用 `addBody` 註冊膠囊體，離場 `removeBody`。每幀 `update(target,yaw,pitch,dt)` 後 `apply(camera,player)`。轉向輸入仍由樓層與 S08 處理。驗貼牆、貼身 Boss、穿過窄門三種情況。物件擋住英雄時，用 `createSeeThrough()` 的 `patch(material)` 逐材質選用，每幀 `update(player.position,dt,on)`，被擋處以網點挖空，不多一次繪製；驗柱子擋在鏡頭前時英雄可見、過場時淡出，執行 `node --test "docs/shared/camera/tests/*.test.mjs"`。編號可能依其他進行中的共用項目調整。
 
 ### S25　動態解析度
 
@@ -254,6 +257,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S27　大招特寫
 
 適用：樓層有大招或必殺技，想在出手前停住戰鬥並喊出招式名。先讀 `docs/shared/burst/README.md`。`burst-cinema.js` 的 `createCinema` 只算時間，不碰 DOM；`burst-overlay.js` 的 `createBurstOverlay` 會在指定容器加一層 DOM 疊在畫布上，`destroy()` 清除。放招 `start(skill,color)`，每個固定步 `step()` 回傳技能時才真正出招，命中 `hit(last)`，畫面 `overlay.render(view)`，暫停時傳 `null`。減少動態用 `prefersReducedMotion()` 傳入 `calm`。運鏡、停敵與音效由樓層處理。驗特寫長度、最後一擊閃光較大、減少動態時不閃光，執行 `node --test docs/shared/burst/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S28　城鎮人群
+
+適用：城鎮或聚落需要走動的路人。來源：第 24 層城鎮人群。先讀 `docs/shared/town-life/README.md`。`routeFrom(streets,spec)` 以街道 ID 或座標點建路線，`fit(route,free)` 量可走寬度。`createTownCrowd({scene,routes,models,load,ground,quality,caps,pool,outfits,hair})` 載入樓層提供的模型（需有 Walk 動作），把走路動作烘成貼圖後以 InstancedMesh 繪製，每人換衣服與髮色、保留膚色。每幀 `update(player,hours,dt)`，離場 `dispose()`。手機與筆電分開設模型清單與同時顯示上限。需 WebGL2。驗白天人多、深夜只剩少數，手機同時人數不超過上限，相鄰路人造型不同，執行 `node --test docs/shared/town-life/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### S29　路石快捷傳送
 
@@ -270,6 +277,14 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S32　打擊手感
 
 適用：樓層有近戰或受擊，要頓幀、相機震動或手機震動。來源：第 24 層戰鬥。先讀 `docs/shared/feel/README.md`。`createFeel({vibrate,now,reducedMotion,events})` 不含 DOM 與 three.js，`vibrate` 用 `browserVibrate()`。命中呼叫 `landed({heavy,crit,last,burst})`，受擊等用 `emit(事件名)`，頓幀幀數用 `hitStop`。每幀 `step(dt,hold)` 回傳位移、滾轉與 FOV 減量，由樓層套到相機。設定用 `setOptions({motion,buzz})`，系統減少動態用 `setReducedMotion`。強度表可整組由樓層傳入。驗落空不頓幀、連續輕擊不連震、特寫時相機靜止、減少動態時不晃，執行 `node --test docs/shared/feel/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S33　劍光
+
+適用：樓層有近戰揮劍，需要斬擊帶、命中斬痕或突刺光束。來源：第 24 層普通攻擊特效。先讀 `docs/shared/sword-trail/README.md`。`createSwordTrail({THREE,scene,camera,colors,level})` 由樓層傳入 three.js 與顏色表；揮劍時每幀 `sample(hilt,tip,look,{hand})`，揮完 `end(hand)`，命中 `mark(point,along,heavy,look,normal)`，突刺 `thrust(hilt,tip,look,heavy)`，每幀 `update(dt)`，離開 `dispose()`。`level:'phone'` 減少取樣並關閉火花。繪製 2 至 3 次，每幀不配置物件。招式專屬特效由樓層自理。驗揮劍有白芯彩尾且約 0.16 秒淡出、雙手各自成帶、重擊有光環與火花、換場後場景不留物件，執行 `node --test docs/shared/sword-trail/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S34　角色描邊
+
+適用：樓層要讓角色、NPC 或怪物有動漫風的外框線，或要標示任務目標物。先讀 `docs/shared/outline/README.md`。three.js 由樓層傳入，`createOutline(THREE,{level})` 建立，`add(id,root,{color,width})` 註冊角色，每幀 `update(dt,camera,寬,高)`。線寬以螢幕像素計，遠了變細、超過距離不畫。每個描邊網格多一次繪製，手機用 `phone`，關閉用 `off`。驗骨架動作時線跟著動、遠近線寬變化、`off` 不增加繪製次數，執行 `node --test docs/shared/outline/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### S35　水面
 
