@@ -4,20 +4,100 @@ import {debug, englishUI, directLink, startup} from './options.js'
 const classic = startup === 'classic'
 export const progressive = !classic && startup !== 'prebuilt' && !directLink
 const report = window.f041Loading = {progressive, prebuilt:false, stages:[]}
+
+// Each entry is a stage, its usual share of the wait in ms, and the label to
+// show while it runs. stage() is called when a step ends, so it shows the next.
+const arrival = [
+  ['navigation and modules', 300, '下載場景檔案', 'Downloading the scene'],
+  ['renderer and textures', 180, '準備材質', 'Preparing materials'],
+  ['plaza', 150, '鋪設中央廣場', 'Paving the plaza'],
+  ['coast', 670, '建造海岸與小鎮', 'Building the coast and town'],
+  ['near districts', 650, '建造港灣兩岸', 'Building the harbour'],
+  ['foliage', 40, '種植花草樹木', 'Planting trees'],
+  ['instances', 120, '整理模型', 'Arranging models'],
+  ['lighting and controls', 240, '設定燈光', 'Setting the lights'],
+  ['shader programs', 1500, '編譯材質', 'Compiling materials'],
+  ['animation and trees', 95, '計算光影與倒影', 'Rendering light and reflections'],
+  ['reflections and shadows', 560, '計算光影與倒影', 'Rendering light and reflections'],
+  ['main render submission', 440, '計算光影與倒影', 'Rendering light and reflections'],
+]
+const outskirts = [
+  ['district data', 60, '讀取地圖', 'Reading the map'],
+  ['ground raster', 470, '繪製道路與地面', 'Drawing roads and ground'],
+  ['landmarks', 580, '建造地標與橋樑', 'Building landmarks and bridges'],
+  ['terrain mesh', 130, '塑造山坡', 'Shaping the hills'],
+  ['cliffs', 60, '雕琢懸崖', 'Carving the cliffs'],
+  ['street buildings', 440, '建造山城與漁村', 'Building the hill town and villages'],
+  ['landscape', 260, '布置庭院與岸石', 'Dressing yards and shores'],
+  ['outer foliage', 25, '種植外圍樹林', 'Planting the outer woods'],
+  ['outer programs', 400, '編譯材質', 'Compiling materials'],
+  ['outer instances', 95, '整理模型', 'Arranging models'],
+  ['complete', 640, '更新全城光影', 'Updating the city light'],
+]
+let steps = progressive ? arrival : [...arrival.slice(0,5), ...outskirts.slice(0,7), ...arrival.slice(5)]
+let next = 0, box = document.querySelector('#err')
+function show() {
+  if (!box || !steps[next]) return
+  const total = steps.reduce((sum,[,ms])=>sum+ms,0)
+  const done = steps.slice(0,next).reduce((sum,[,ms])=>sum+ms,0)/total
+  const label = steps[next][englishUI ? 3 : 2]
+  box.querySelector('.stage').textContent = label + '… ' + Math.round(done*100) + '%'
+  const bar = box.querySelector('[role=progressbar]')
+  bar.setAttribute('aria-valuenow',Math.round(done*100))
+  // Let the fill creep through the current stage. Transforms keep moving on
+  // the compositor while geometry work occupies the main thread.
+  const fill = bar.firstElementChild
+  fill.style.transitionDuration = steps[next][1]*1.6 + 'ms'
+  fill.style.transform = `scaleX(${done+.9*steps[next][1]/total})`
+}
+function advance(name) {
+  const index = steps.findIndex(([step],i)=>i>=next && step===name)
+  if (index < 0) return
+  next = index+1
+  show()
+}
+// The town is playable now. Move the remaining work to a slim bar.
+function showOutskirts() {
+  box = document.createElement('div')
+  box.id = 'assembly'
+  box.innerHTML = '<div class="stage"></div><div role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>'
+  document.body.append(box)
+  steps = outskirts
+  next = 0
+  show()
+}
+function failed() {
+  if (report.complete || !box?.isConnected) return
+  box.textContent = englishUI ? 'Loading failed. Please reload the page.' : '載入失敗，請重新整理頁面。'
+}
+// A module that fails to download only reports to its script tag, so capture it.
+window.addEventListener('error',event=>{if(event.error || event.target.tagName==='SCRIPT')failed()},true)
+window.addEventListener('unhandledrejection',failed)
+if (englishUI && box) box.querySelector('strong').textContent = 'Loading the coast'
+show()
+// Give the label a frame on screen. Hidden tabs have no frames, so use a timer too.
+export const paint = () => new Promise(resolve=>{
+  requestAnimationFrame(()=>setTimeout(resolve,0))
+  setTimeout(resolve,80)
+})
+
 let last = 0
 export function stage(name) {
+  advance(name)
   const end = performance.mark('041:' + name).startTime
   report.stages.push({name, ms:Math.round(end-last), elapsed:Math.round(end)})
   last = end
 }
 export async function pause() {
-  if (!progressive) return
+  if (!progressive) return paint()
   await new Promise(resolve=>setTimeout(resolve,0))
   stage('browser wait')
 }
 export function milestone(name) {
   stage(name)
   report[name] = Math.round(last)
+  if (name === 'playable' && progressive) showOutskirts()
+  if (name === 'complete') document.querySelector('#assembly')?.remove()
   if (debug) {
     const panel = document.querySelector('#startupTiming') || document.createElement('button')
     panel.id = 'startupTiming'

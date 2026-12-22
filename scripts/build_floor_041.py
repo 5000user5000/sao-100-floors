@@ -73,7 +73,7 @@ def offline_scene(page, url, pbr=False, rows=False):
       const {createTown} = await import('./town-scene.js')
       const {daylight,createCityLight} = await import('./lighting.js')
       const scene = new T.Scene()
-      const town = createTown(scene, new T.PerspectiveCamera(), undefined, pbr ? createCityLight() : undefined)
+      const town = await createTown(scene, new T.PerspectiveCamera(), undefined, pbr ? createCityLight() : undefined)
       const capture = {}
       const compose = rows && (await import('./compose-rows.js')).composeRows
       const extension = await town.populate({capture,

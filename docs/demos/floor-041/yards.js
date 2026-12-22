@@ -19,7 +19,9 @@ export function paveYards({ctx, parcels, streets, crops, mask, pixels, size}) {
   const image = ctx.getImageData(0, 0, width, height), data = image.data
   for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
     const k = j * size + i, n = 4 * k, distance = near[k]
-    if (distance > 7 || streets[k] || crops[k] || data[n + 3] < 200 || data[n + 1] <= data[n]) continue
+    if (distance > 7 || streets[k] || crops[k] || data[n + 3] < 200 || data[n + 1] <= data[n] ||
+        data[n + 2] > data[n]) // Streams are blue-green, lawns are not.
+      continue
     const x = i / 4, z = j / 4
     const drift = sin(x * .71 + 1.9 * sin(z * .33)) + sin(z * .83 + 1.7 * sin(x * .41))
     const ragged = .32 * sin(x * 3.1 + z * 1.3) + .23 * sin(z * 4.7 - x * 2.1)

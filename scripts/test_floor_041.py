@@ -22,12 +22,17 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    # The default backlog of five refuses connections while the modules load.
+    request_queue_size = 128
+
+
 @unittest.skipUnless(sync_playwright, "Requires Python Playwright")
 class WhitecatCoast(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         docs = Path(__file__).resolve().parents[1] / "docs"
-        server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(docs)))
+        server = Server(("127.0.0.1", 0), partial(Handler, directory=str(docs)))
         Thread(target=server.serve_forever, daemon=True).start()
         cls.addClassCleanup(server.server_close)
         cls.addClassCleanup(server.shutdown)

@@ -301,6 +301,48 @@
         width: 100%;
         color: #163d60;
       }
+      #err [role='progressbar'],
+      #assembly [role='progressbar'] {
+        width: min(320px, 72vw);
+        height: 6px;
+        margin: 14px auto 10px;
+        overflow: hidden;
+        border-radius: 3px;
+        background: #163d6030;
+      }
+      #err i,
+      #assembly i {
+        display: block;
+        height: 100%;
+        background: #163d60;
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 0.3s ease-out;
+      }
+      .stage {
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      #assembly {
+        position: fixed;
+        top: 76px;
+        left: 0;
+        width: 100%;
+        text-align: center;
+        color: #fff;
+        text-shadow: 0 1px 4px #0a1c2c;
+        pointer-events: none;
+        z-index: 5;
+      }
+      #assembly [role='progressbar'] {
+        width: 200px;
+        height: 3px;
+        margin: 6px auto;
+        background: #ffffff40;
+      }
+      #assembly i {
+        background: #fff;
+      }
       @media (max-width: 820px), (pointer: coarse) {
         #hint {
           display: none;
@@ -559,7 +601,11 @@
       </nav>
       <div id="hint">WASD 移動　拖曳環視　Shift 快走<br />1–9 切換地點　M 鳥瞰　H 淨景</div>
     </footer>
-    <div id="err">正在載入海岸…</div>
+    <div id="err">
+      <strong>正在載入海岸</strong>
+      <div role="progressbar" aria-label="載入進度" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      <div class="stage"></div>
+    </div>
     <script type="module" src="./startup.js"></script>
     <script type="module" src="./world.js"></script>
   </body>

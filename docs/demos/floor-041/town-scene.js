@@ -15,7 +15,7 @@ import { buildDistricts, districtClearing, gradeHill, clearRock } from './distri
 
 // Shared geometry factory for the interactive scene and the offline baker.
 // It never starts a renderer, attaches controls or downloads a saved layout.
-export function createTown(scene, cam, stage = () => {}, cityLight) {
+export async function createTown(scene, cam, stage = () => {}, cityLight) {
   const pi = Math.PI, sin = Math.sin, cos = Math.cos, V = T.Vector3
   let seed = 41
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
@@ -582,7 +582,7 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
     rim: (x, ...args) => rim(cafeX(x), ...args),
     rod: (a, b, ...args) => rod(pointWest(a), pointWest(b), ...args),
   })
-  stage('renderer and textures')
+  await stage('renderer and textures')
   const trees = forest(scene)
   function tree(x,y,z,s) {
     trees.plant('lemon',x,y,z,s)
@@ -1198,7 +1198,7 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
       z = x > 0 ? 3.6 + rnd() * 1.34 : -2.16 + rnd() * 3
     obj(twig, pick([0xfe7ca2, 0xc51552, 0xde4788]), x, 0.024, z, 0.047, 0.007, 0.028, 0, rnd() * pi)
   }
-  stage('plaza')
+  await stage('plaza')
   const coast = buildCoast({
     plant: trees.plant,
     cityLight,
@@ -1231,13 +1231,13 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
   }))
   for (const [g, list] of batches) batches.set(g, list.filter(([m]) => !districtClearing(m.elements[12], m.elements[13], m.elements[14])))
   trees.clear(districtClearing)
-  stage('coast')
+  await stage('coast')
   const animateDistricts = buildDistricts({
     plant: trees.plant,
     T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit: coast.kit,
     clock: seaTime, noiseField, twilight, cityLight,
   })
-  stage('near districts')
+  await stage('near districts')
 
   async function populate(options) {
     const extension = await addDistricts(T, scene, coast.kit, trees.plant, {

@@ -12,11 +12,12 @@ import { buildAir } from './air.js'
 import { keeper } from './mio.js'
 import { lighthouseGround, causeway, northGround, southGround } from './scenery.js'
 import { districtGround, districtBlocked } from './districts.js'
-import {stage, milestone, pause, progressive, prebuilt, districtData} from './startup.js'
+import {stage, milestone, paint, pause, progressive, prebuilt, districtData} from './startup.js'
 import {debug, englishUI, requestedView, requestedCat, destination, linkOptions, statsRequested, settingsRequested} from './options.js'
 import {lightingPanel} from './lighting-panel.js'
 import {createTown} from './town-scene.js'
 import {prepareMaterials} from './materials.js'
+import {linkPrograms} from './programs.js'
 
 stage('navigation and modules')
 const $ = (s) => document.querySelector(s),
@@ -46,7 +47,8 @@ const resize = () => {
 resize()
 window.onresize = resize
 loadEnvironment(scene)
-const town = createTown(scene, cam, stage, createCityLight())
+await paint()
+const town = await createTown(scene, cam, name => (stage(name), paint()), createCityLight())
 const {populate, foliage, coast, trees, garden, batches, twilight, texture, rnd,
   hallBays, hallPosts, hallRows, stallRows, quayBeds, quayLamps,
   sky, water, ground, dust, prior, mirrorCam, reflect,
@@ -796,6 +798,12 @@ if (progressive) {
   for (const tab of tabs.slice(1)) tab.disabled = true
 }
 stage('lighting and controls')
+await paint()
+trees.update(cam)
+town.detail.update(cam)
+await linkPrograms(r,scene,cam)
+stage('shader programs')
+last = performance.now()
 tick(last)
 assembling = progressive
 loadingCamera.copy(cam.matrix)
@@ -822,6 +830,8 @@ if (progressive) {
   stage('outer foliage')
   await pause()
   emitOuter()
+  await linkPrograms(r,scene,cam)
+  stage('outer programs')
   for (const tab of tabs) tab.disabled = false
   assembling = false
   stage('outer instances')
