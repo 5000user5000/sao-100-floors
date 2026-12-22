@@ -18,7 +18,10 @@
   - 由樓層在玩家確認後明確呼叫，不會自動開。建議在 `legacy-unreadable` 的畫面放兩個按鈕：「重試」（再呼叫 `load()`）和「暫存遊玩」（確認後呼叫 `startTemp()`）。
   - 前置條件：這個 session 先遇過 `legacy-unreadable`，而且正式主檔仍是空的，也不是唯讀 session、尚未降級。不符時回 `{ ok: false, status: 'rejected', reason }`，`reason` 是 `not-needed`、`main-exists`、`degraded` 或 `session`。重複呼叫不會重置暫存內容。
   - 暫存內容只在記憶體，關閉或重新整理分頁就消失。不寫正式主檔（日後舊鍵讀得到時照常匯入）、**完全不讀寫舊鍵**、不廣播、不呼叫 `onStorageIssue`。
-  - 之後的 `load()`／`patch()`／`replace()`／`importFile()` 都只作用在暫存內容，結果帶 `temp: true`、`backend: 'temp'`、`persistent: false`，`notice` 一律是 `TEMP_NOTICE`（不是 `STORAGE_NOTICE`）；`storageStatus()` 回 `{ backend: 'temp', temp: true, persistent: false, reason: 'legacy-unreadable', notice }`。`load()` 不再回 `unavailable`。
+  - 切換期間，同一個 session 的其他存取操作會先等切換結束（`startTemp()` 也會先等進行中的操作做完）。介面仍建議在切換時停用按鈕。
+  - 結果的 `backend`、`persistent`、`temp`、`notice` 反映那次操作實際寫到哪裡。
+  - 暫存分頁不收正式分頁的 `onChange` 通知。
+  - 之後的 `load()`／`patch()`／`replace()`／`importFile()` 都只作用在暫存內容，不論成功或失敗，結果都帶 `temp: true`、`backend: 'temp'`、`persistent: false`，`notice` 一律是 `TEMP_NOTICE`（不是 `STORAGE_NOTICE`）；`storageStatus()` 回 `{ backend: 'temp', temp: true, persistent: false, reason: 'legacy-unreadable', notice }`。`load()` 不再回 `unavailable`。
   - 保存和帶回：暫存期間用 `exportFile()` 匯出（預設檔名多一個 `-temp`；樓層自己給 `filename` 時不改）。日後舊鍵讀得到時，新的 session 照常匯入舊進度，暫存內容不參與、不合併；玩家確認後才用 `importFile(file, { confirmed: true })` 蓋上去，原本的內容會進隔離區。暫存模式不偵測舊鍵是否恢復（偵測就要讀舊鍵）。
   - IndexedDB 本身也打不開時走的是上面的既有降級流程（`memory`／`readonly`），不是暫存模式；已降級時 `startTemp()` 回 `degraded`。
 - `schema_version` 在站長宣布改版前一律寫 `"1.0"`。讀到較新的次版本（例如 `"1.3"`）時保留原字串，讀到較新的主版本時只讀不寫。
