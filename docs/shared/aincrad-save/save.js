@@ -772,7 +772,7 @@ export function openSave(options = {}) {
       if (file.size > MAX_IMPORT_BYTES) return { ok: false, status: 'rejected', reason: 'too large' };
       let text;
       try { text = await file.text(); } catch (e) { return { ok: false, status: 'rejected', reason: errText(e) }; }
-      return api.replace(text, { confirmed: true });
+      return replaceNow(text, { confirmed: true }); // 已經輪到自己，不再排隊
     },
     // 自己傳 channel 進來時，卸載前請先呼叫這裡回傳的取消函式
     onChange(cb) {
@@ -786,10 +786,10 @@ export function openSave(options = {}) {
   };
   // 同一個 session 的讀寫排隊，前一件真正結束才做下一件。否則其中一件出錯（例如空間不足）而降級時，
   // 另一件可能還在正式交易裡：主檔和畫面會各記各的，也會跳過舊鍵的檢查。
-  // isUnlocked、importFile 會呼叫這裡面的方法，不能再排一次
-  const loadNow = api.load;
+  // 這些方法不能互相呼叫排隊後的版本，會等自己；isUnlocked 只呼叫 load，跟著它排隊
+  const { load: loadNow, replace: replaceNow } = api;
   let tail = Promise.resolve();
-  for (const k of ['load', 'patch', 'replace', 'exportJSON', 'backupStatus', 'exportFile']) {
+  for (const k of ['load', 'patch', 'replace', 'exportJSON', 'backupStatus', 'exportFile', 'importFile']) {
     const run = api[k];
     api[k] = (...args) => { const p = tail.then(() => run(...args)); tail = p.catch(() => {}); return p; };
   }

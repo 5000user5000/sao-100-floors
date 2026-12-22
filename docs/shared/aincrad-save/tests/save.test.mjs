@@ -1690,6 +1690,30 @@ test('前一個操作失敗或被拒絕，不會擋住後面的操作', async ()
   await assert.rejects(broken, /no dom/);
   assert.equal((await next).ok, true);
 });
+test('importFile 呼叫時就排好順序：讀檔較慢，後面的讀寫仍作用在匯入的內容上', { timeout: 5000 }, async () => {
+  const start = sample();
+  start.player.col = 1;
+  const next = sample('IMPORTED');
+  next.player.col = 100;
+  const add = (w) => w.setPlayer({ col: w.get().player.col + 1 });
+  const slow = { text: () => new Promise((ok) => setTimeout(ok, 30, JSON.stringify(next))) };
+  for (const file of [new Blob([JSON.stringify(next)]), slow]) {
+    const a = mapOf(start);
+    const s = quiet(a);
+    const [, imported, patched, seen] = await Promise.all([s.patch(add), s.importFile(file, { confirmed: true }), s.patch(add), s.load()]);
+    assert.equal(imported.ok, true);
+    assert.equal(patched.doc.player.col, 101);
+    assert.equal(seen.doc.player.col, 101);
+    assert.equal(stored(a).player.col, 101);
+    const kept = [...a.map].filter(([k]) => k.startsWith('quarantine')).map(([, v]) => JSON.parse(v).player.col);
+    assert.deepEqual(kept, [2], '隔離區是匯入前的完整進度');
+  }
+  // 讀檔失敗只影響匯入，後面照常
+  const s = quiet(mapOf(start));
+  const [bad, ok] = await Promise.all([s.importFile({ text: async () => { throw new Error('gone'); } }, { confirmed: true }), s.patch(add)]);
+  assert.equal(bad.status, 'rejected');
+  assert.equal(ok.doc.player.col, 2);
+});
 test('主檔剛好被別的分頁先建立時，load() 重讀那一份，不會卡住', { timeout: 5000 }, async () => {
   const a = memoryAdapter();
   const update = a.update.bind(a);
