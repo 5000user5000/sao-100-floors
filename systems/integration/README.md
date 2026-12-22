@@ -51,6 +51,7 @@ status: integration_guide
 |S30|角色眨眼、受擊與微笑表情|可用|docs/shared/avatar/README.md docs/shared/avatar/expression.js#createExpression,paintExpression,findFaces,EXPRESSION_NAMES,EXPRESSION_TIMING|
 |S31|租攤位、寄售物品、NPC 店員代售與櫃台保管箱|可用|docs/shared/stall/README.md docs/shared/stall/stall.js#createStall,STALL_VERSION|
 |S32|命中頓幀、相機震動、FOV 收縮與手機震動|可用|docs/shared/feel/README.md docs/shared/feel/feel.js#createFeel,hitStop,createShake,createBuzz,createPunch,browserVibrate,EVENTS,STOPS,PULSES|
+|S35|湖、港灣、淺灘水面材質（水深漸變、岸邊泡沫、手機版）|可用|docs/shared/water/README.md docs/shared/water/water-material.js#createWaterMaterial docs/shared/water/water-core.js#resolveWater,createWaterClock,fillDepth,shoreMix,PRESETS,DEFAULTS|
 |S36|血條、等級、狀態效果、快捷欄、怪物名牌、連擊與傷害數字、地名與目標、背包與任務頁，以及第 24 層樣式的介面外框與觸控鍵|可用|docs/shared/status-hud/README.md docs/shared/status-hud/status-hud.js#createStatusHud,hpView,levelView,DEFAULT_LABELS,DEFAULT_COLORS docs/shared/status-hud/pages.js#createMenuPages docs/shared/status-hud/status-hud.css docs/shared/status-hud/frame.js#createHudFrame,buildHudFrame,joystick,thumbButtons,guardZoom docs/shared/status-hud/frame.css docs/shared/status-hud/menu-frame.js#createMenuFrame|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
@@ -269,6 +270,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S32　打擊手感
 
 適用：樓層有近戰或受擊，要頓幀、相機震動或手機震動。來源：第 24 層戰鬥。先讀 `docs/shared/feel/README.md`。`createFeel({vibrate,now,reducedMotion,events})` 不含 DOM 與 three.js，`vibrate` 用 `browserVibrate()`。命中呼叫 `landed({heavy,crit,last,burst})`，受擊等用 `emit(事件名)`，頓幀幀數用 `hitStop`。每幀 `step(dt,hold)` 回傳位移、滾轉與 FOV 減量，由樓層套到相機。設定用 `setOptions({motion,buzz})`，系統減少動態用 `setReducedMotion`。強度表可整組由樓層傳入。驗落空不頓幀、連續輕擊不連震、特寫時相機靜止、減少動態時不晃，執行 `node --test docs/shared/feel/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S35　水面
+
+適用：樓層有湖、港灣、淺灘或水池。來源：第 24 層港灣湖面、第 85 層石窟湖。先讀 `docs/shared/water/README.md`。用 `createWaterMaterial(T,{preset,phone,...})` 建立，`T` 為樓層的 three.js；網格要有 `depth` 頂點屬性，用 `fillDepth(位置,水面高度,groundAt)` 算，陸地為負數自動隱藏。每幀 `update(dt,{sun,night,sky,paused})`。預設有 `harbor`、`reed`、`grotto`，顏色、波紋、泡沫寬度都可覆寫；手機傳 `phone` 省略細波紋。不含倒影、折射與水下效果。驗岸邊泡沫、陸地不顯示、暫停時靜止，執行 `node --test docs/shared/water/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### S36　狀態顯示層
 
