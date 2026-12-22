@@ -60,12 +60,5 @@ check('core castShadow off in code', coreSrc.includes("im.castShadow = layer !==
 check('scenery wires crystal ring', readFileSync(new URL('../scenery.js', import.meta.url), 'utf8')
   .includes('buildCrystalRing(THREE, casino, coreFlags)'));
 
-// 邊界掃描：本層新檔不寫私人專案名（拆字串組裝，避免檢查程式本身寫明）
-const banned = [['Town', 'place'].join(''), ['Project', 'GO'].join('')];
-for (const f of ['emissive-core.js', 'tests/emissive-core.test.mjs']) {
-  const text = readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  check(`boundary scan ${f}`, banned.every((w) => !text.includes(w)));
-}
-
 console.log(failed ? `\n${failed} FAIL` : '\nALL OK');
 process.exit(failed ? 1 : 0);

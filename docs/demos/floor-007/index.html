@@ -1344,7 +1344,7 @@ function updateExplore(dt) {
   }
   // 分步移動 (每步 <=0.18m)：快走/幀率抖動唔穿薄碰撞體，分軸沿牆滑移。
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .18));
-  if(DEV&&devState.fly){explore.pos.x+=dx;explore.pos.z+=dz;devState.flyY+=flyVertical(explore.keys)*12*dt;}
+  if(DEV&&devState.fly){explore.pos.x+=dx;explore.pos.z+=dz;devState.flyY=Math.max(0,devState.flyY+flyVertical(explore.keys)*12*dt);}
   for (let s = 0; !(DEV&&devState.fly) && s < steps; s++) {
     const nx = explore.pos.x + dx / steps, nz = explore.pos.z + dz / steps;
     if (!inTower && !hallInside && !chamberOpen && exploreBlocked(nx, nz) && Math.hypot(nx, nz) > MAP_R && !inSecondCityWalkable(nx, nz)) hintMapBoundary();
@@ -3213,7 +3213,7 @@ function animate() {
   banners.forEach((b, i) => { b.rotation.z = Math.sin(t * 2 + i) * .08 * (.6 + windNow.strength); b.rotation.x = windNow.z * .18; });
   palms.update(t, windNow); if (hallInside) casinoHall?.update(t); // 室外不更新大廳
   terrainFx.update(t, windNow); // 植被層風場搖曳與棕櫚同源
-  crystalLights.forEach((c, i) => { c.rotation.y = t * .8 + i; });
+  crystalFx.update(t); // 發光芯自轉：core/frame 轉、body 燈座固定
   if (state.night) braziers.forEach((b, i) => {
     b.light.intensity = 50 + Math.sin(t * 11 + i * 2) * 8;
     b.flame.scale.y = 1 + Math.sin(t * 13 + i) * .15;
