@@ -6,6 +6,8 @@ import { POND, PLATFORM, MOVES, P2, MIN_TELEGRAPH, HP_P1_END, HP_P2_END, lantern
 export const RAMP = { z0: -20, z1: -10, depth: 6.5, halfW: 7 };          // 殿前池北岸入水石坡（贔屓出入池的路）
 export function rampY(z) { return z <= RAMP.z0 ? 0 : z >= RAMP.z1 ? -RAMP.depth : -RAMP.depth * (z - RAMP.z0) / (RAMP.z1 - RAMP.z0); }
 
+// 縮頭：脖子往殼裡收 4.25 m、略往下壓，只剩鼻尖露在殼口外約 0.3 m；頭另縮 5%，頭頂不會頂穿殼面
+export const TUCK = { pull: 4.25, pitch: 0.08, shrink: 0.05 };
 const Y_LURK = -11.4, Y_APPROACH = -10.2;            // 贔屓在池底的根部 y（碑頂約低於水面 2 m 以上）
 const HP_PCT = { windowBelly: 1.25, windowNeck: 1.0, windowFoot: 0.95, windowHead: 1.05, windowAll: 1.2, chip: 0.12 };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -109,7 +111,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
       const e = ease(k);
       T.lift = -0.5 * e; T.pitch = 0.05 * e; T.hind = Math.sin(B.time * 22) * 0.45 * k; T.tail = Math.sin(B.time * 9) * 0.25 * k;
       if (rubble) { T.neckPull = -0.6 * e; T.neckPitch = 0.12 * e; T.jaw = 0.12 * e; T.foreL = T.foreR = 0.35 * e; }
-      else { T.neckPull = 2.4 * e; T.neckPitch = 0.3 * e; T.steleX = 0.3 * e; T.foreL = T.foreR = 0.25 * e; }
+      else { T.neckPull = TUCK.pull * e; T.neckPitch = TUCK.pitch * e; T.steleX = 0.3 * e; T.foreL = T.foreR = 0.25 * e; }
       tele.lane(P().x, P().z, d0.x, d0.z, halfW, len, k);
     });
     if (B.int) { tele.clear(); return; }
@@ -118,7 +120,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     const start = P().clone();
     yield* span(dur, (k) => {
       if (stuck) return;
-      P().x = start.x + d0.x * len * k; P().z = start.z + d0.z * len * k; T.walk = 0; T.pitch = 0.16; T.neckPull = 0.8; T.hind = Math.sin(B.time * 30) * 0.25; T.lift = -0.2; T.steleX = rubble ? 0 : 0.18;
+      P().x = start.x + d0.x * len * k; P().z = start.z + d0.z * len * k; T.walk = 0; T.pitch = 0.16; T.neckPull = rubble ? 0.8 : TUCK.pull; T.neckPitch = rubble ? T.neckPitch : TUCK.pitch; T.hind = Math.sin(B.time * 30) * 0.25; T.lift = -0.2; T.steleX = rubble ? 0 : 0.18;
       if (!hitDone) { const r = rel(player.pos); if (r.al > -5.5 && r.al < 7.5 && Math.abs(r.la) < halfW + 0.8) { hitDone = true; hurt({ dmg: spec.dmg, block: spec.block, knock: 3 }, P(), { down: 1.5 }); } }
       if (rubble) for (const f of B.frags) {
         if (f.gone) continue; const fx_ = f.mesh.position, fr = V(fx_.x - P().x, 0, fx_.z - P().z), al = fr.dot(d0), la = fr.dot(V(-d0.z, 0, d0.x));
@@ -133,7 +135,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
       openWindow('head', spec.stuck, HP_PCT.windowHead, '頭卡進碎石');
       yield* wait(spec.stuck); closeWindow();
     } else {
-      T.pitch = 0.12; setCur(spec.name, 'rec', rubble ? 1.5 : 2.5);
+      T.pitch = 0.12; T.neckPull = 0; T.neckPitch = 0; setCur(spec.name, 'rec', rubble ? 1.5 : 2.5);
       if (!rubble) { openWindow('neck', 2.5, HP_PCT.windowNeck, '側腹與頸側露出'); yield* wait(2.5); closeWindow(); }
       else yield* wait(1.4);
     }
@@ -230,7 +232,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     yield* span(S.tele, (k) => {
       T.shake = 1; T.steleZ = Math.sin(B.time * 40) * 0.03 * k; T.pitch = 0.05 * k;
       // 縮頭伏甲：頭頸整段縮回殼口、四肢往外撐地、身體壓到最低——碑在背上發抖
-      { const e = ease(k); T.neckPull = 2.8 * e; T.neckPitch = 0.3 * e; T.lift = -0.55 * e; T.foreL = T.foreR = 0.5 * e; T.hind = 0.3 * e; T.tail = 0; }
+      { const e = ease(k); T.neckPull = TUCK.pull * e; T.neckPitch = TUCK.pitch * e; T.lift = -0.55 * e; T.foreL = T.foreR = 0.5 * e; T.hind = 0.3 * e; T.tail = 0; }
       tele.circle(P().x, P().z, S.radius, k);
       rig.mats.forEach((m) => { if (m.emissive) m.userData.crack = k; });
       if (Math.random() < 0.3) { const s = steleTop(); fxp.debris(s.x, s.y - 2, s.z, 2, 0xcfcac0); }
@@ -542,6 +544,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     rig.body.position.y = R0.body.p.y + Math.abs(Math.sin(B.time * 4.2)) * 0.12 * C.walk + C.lift;
     if (rig.tail) rig.tail.rotation.y = R0.tail.r.y + C.tail;
     rig.neck.position.z = R0.neck.p.z - C.neckPull; rig.neck.rotation.set(R0.neck.r.x + C.neckPitch, R0.neck.r.y + C.neckYaw, 0);
+    rig.head.scale.setScalar(1 - TUCK.shrink * clamp((C.neckPull - 2.5) / 1.5, 0, 1));
     if (rig.jaw) rig.jaw.rotation.x = R0.jaw.r.x + C.jaw;
     if (rig.foreL) rig.foreL.rotation.x = R0.foreL.r.x + C.foreL + sw; if (rig.foreR) rig.foreR.rotation.x = R0.foreR.r.x + C.foreR - sw;
     // 伏低時前肢肩關節往上收（手肘外翻），掌面留在地上，不會插進地坪
