@@ -308,7 +308,11 @@ $('search').oninput = () => {
 $('lod-only').onchange = ()=>{
   $('search').oninput()
   const first=$('catalogue').querySelector('button:not([hidden])')
-  if(first && $('lod-only').checked && !supportsLOD(asset)) location.hash=first.dataset.id
+  if(first && $('lod-only').checked && !supportsLOD(asset)) {
+    // Switch at once. A late hashchange would clear a search typed meanwhile.
+    history.replaceState(null,'','#'+first.dataset.id)
+    choose()
+  }
 }
 $('surface').onclick = () => {
   surfaces.enabled.value = 1-surfaces.enabled.value

@@ -41,7 +41,7 @@ class GalleryMaterials(unittest.TestCase):
               const {loadWorkshop}=await import('./assets/materials/workshop.js')
               const atlas=surfaceAtlas()
               const scans=await loadWorkshop()
-              if(!(await atlas.ready) || scans?.length!==2) throw Error('Missing texture')
+              if(!(await atlas.ready) || scans.length!==2 || !scans.every(Boolean)) throw Error('Missing texture')
               const get=previewLibrary(atlas,await new T.TextureLoader().loadAsync('./assets/limestone.webp'))
               const renderer=new T.WebGLRenderer()
               renderer.setSize(192,192)
@@ -81,6 +81,9 @@ class GalleryMaterials(unittest.TestCase):
             page.goto(url + "showcase.html#wall-lamp")
             page.wait_for_selector("#stage canvas")
             page.wait_for_function("document.querySelector('#tris').textContent.match(/[1-9]/)")
+            loaded = page.evaluate("""async () => (await (await import('./assets/materials/workshop.js'))
+              .loadWorkshop()).map(Boolean)""")
+            self.assertEqual(loaded, [True, False])
             self.assertEqual(errors, [])
             print(f"{result[0]} exhibits, {result[1]} variants, {sum(sizes)} bytes")
 

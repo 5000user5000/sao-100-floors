@@ -5,6 +5,7 @@ import {BufferGeometry, Float32BufferAttribute, IcosahedronGeometry} from '../..
 const {sin, cos, PI, sqrt} = Math
 
 // Soft shading comes from the clump as a whole. Each leaf only tilts it a little.
+// Leaves are single sheets. workshop.js lights both sides of kind 10 alike.
 function finish(position, normal) {
   const g = new BufferGeometry()
   g.setAttribute('position', new Float32BufferAttribute(position, 3))
@@ -35,8 +36,6 @@ function bush(leaves, turn) {
     const [root, left, right, tip] = [at(0, 0, 0), at(.48, 1, .07), at(.48, -1, .07), at(1, 0, -.02)]
     const facing = unit(out.map((n, k) => n + .28 * side[k] * sin(i * 7.3) + (k === 1 ? .7 : 0)))
     for (const p of [root, right, left, left, right, tip]) { position.push(...p); normal.push(...facing) }
-    // The back of a leaf is visible against the sky, so close it.
-    for (const p of [root, left, right, right, left, tip]) { position.push(...p); normal.push(...facing) }
   }
   return finish(position, normal)
 }
@@ -56,12 +55,11 @@ function vine(leaves, turn) {
     const rim = outline.map(p => point(p, -.12 * Math.abs(p[0])))
     const light = unit([out[0], out[1] + .45, out[2]])
     for (let k = 1; k < rim.length - 1; k++) {
-      for (const p of [rim[0], rim[k], rim[k + 1], rim[0], rim[k + 1], rim[k]]) { position.push(...p); normal.push(...light) }
+      for (const p of [rim[0], rim[k], rim[k + 1]]) { position.push(...p); normal.push(...light) }
     }
     // The shoot that carries the leaf, back to the arm of the vine.
     const heel = [0, -.1, root[2] * .8], thick = [0, .02, .035]
-    for (const [a, b, c] of [[heel, root, root.map((n, k) => n + thick[k])], [heel, root.map((n, k) => n + thick[k]), root]])
-      for (const p of [a, b, c]) { position.push(...p); normal.push(...light) }
+    for (const p of [heel, root, root.map((n, k) => n + thick[k])]) { position.push(...p); normal.push(...light) }
   }
   return finish(position, normal)
 }
@@ -79,7 +77,7 @@ export const lavenderLeaves = (() => {
     const side = unit(cross(tip.map((n, k) => n - foot[k]), [face[2], .2, -face[0]])).map(n => n * width)
     const middle = foot.map((n, k) => n * .5 + tip[k] * .5 + (k === 1 ? .04 : 0))
     const l = middle.map((n, k) => n + side[k]), r = middle.map((n, k) => n - side[k])
-    for (const p of [foot, r, l, l, r, tip, foot, l, r, l, tip, r]) { position.push(...p); normal.push(...unit([tip[0] * 1.4, .7, tip[2] * 1.4])) }
+    for (const p of [foot, r, l, l, r, tip]) { position.push(...p); normal.push(...unit([tip[0] * 1.4, .7, tip[2] * 1.4])) }
   }
   for (const {foot, head} of stems) blade(foot, head, .011, [head[2], 0, -head[0]])
   for (let i = 0; i < 30; i++) {
@@ -113,8 +111,7 @@ function tuft(blades, spread, wide) {
     const dx = cos(a), dz = sin(a), w = wide * (.8 + .4 * sin(i * 5.3) ** 2)
     const at = (t, s) => [dx * lean * (.22 + t * t) - dz * w * s, h * t * (1 - .12 * t * lean), dz * lean * (.22 + t * t) + dx * w * s]
     const [a0, b0, a1, b1, tip] = [at(0, .8), at(0, -.8), at(.55, 1), at(.55, -1), at(1, 0)]
-    for (const face of [[a0, b0, a1, a1, b0, b1, a1, b1, tip], [a0, a1, b0, a1, b1, b0, a1, tip, b1]])
-      for (const p of face) { position.push(...p); normal.push(...unit([dx * .45, .8, dz * .45])) }
+    for (const p of [a0, b0, a1, a1, b0, b1, a1, b1, tip]) { position.push(...p); normal.push(...unit([dx * .45, .8, dz * .45])) }
   }
   return finish(position, normal)
 }
