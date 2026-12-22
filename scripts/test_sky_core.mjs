@@ -839,6 +839,26 @@ describe('stars and presets', () => {
     }
   });
 
+  test('clouds.style: sculpted unless a preset asks for the soft clouds, and no look of its own', () => {
+    const style = (pr) => core.resolvePreset({ floor: 21, ...pr }).clouds.style;
+    assert.equal(style({}), 'sculpted');
+    assert.equal(style({ clouds: { coverage: 0.5 } }), 'sculpted');
+    assert.equal(style({ clouds: { style: 'soft' } }), 'soft');
+    for (const bad of ['Soft', '', null, 1, true, ['soft']]) {
+      assert.ok(core.validatePreset({ floor: 21, clouds: { style: bad } }).some((e) => e.startsWith('clouds.style:')), JSON.stringify(bad));
+      assert.equal(style({ clouds: { style: bad } }), 'sculpted', JSON.stringify(bad));
+    }
+    // going back to the soft clouds changes nothing else: the dome stays the real sky, and a look stays a look
+    const soft = core.resolvePreset({ floor: 21, clouds: { style: 'soft' } });
+    assert.equal(soft.domeShowsReal, true);
+    assert.equal(soft.dome.lightingFrom, 'real');
+    assert.equal(core.resolvePreset(soft).domeShowsReal, true);
+    const own = core.resolvePreset({ floor: 21, clouds: { style: 'soft', coverage: 0.5 } });
+    assert.equal(own.domeShowsReal, false);
+    assert.equal(own.dome.lightingFrom, 'dome');
+    for (const { clouds } of [soft, own]) assert.deepEqual({ ...clouds, style: 0, coverage: 0 }, { ...core.PRESET_DEFAULTS.clouds, style: 0, coverage: 0 });
+  });
+
   test('unknown appearance fields leave the dome showing the real sky', () => {
     for (const key of ['atmosphere', 'clouds', 'stars', 'sun', 'moon']) {
       const pr = { floor: 60, [key]: { coverge: 0.8 } };
@@ -935,6 +955,40 @@ describe('stars and presets', () => {
       const errors = Array.isArray(res) ? res : res.errors || [];
       assert.deepEqual(errors, [], f);
     }
+  });
+});
+
+describe('Christmas sleigh', () => {
+  const H = 3600e3, from = core.jstToMs(2026, 12, 24), to = core.jstToMs(2026, 12, 27);
+  test('flies from 12-24 00:00 to 12-26 24:00 JST, every year', () => {
+    for (const y of [2026, 2027, 2028, 2040]) {
+      const a = core.jstToMs(y, 12, 24), b = core.jstToMs(y, 12, 27);
+      assert.deepEqual([a - 1, a, b - 1, b].map(core.isSleighDay), [false, true, true, false], String(y));
+    }
+    assert.equal(core.isSleighDay(core.jstToMs(2026, 6, 25)), false);
+    assert.equal(core.isSleighDay(NaN), false);
+  });
+
+  test('every flight is whole, 20 to 40 s long, a minute or more from the next, and low in the sky', async () => {
+    const { SLEIGH_SLOT_MS, sleighSlot, sleighAt } = await import(pathToFileURL(path.join(SKY, 'sky-sleigh.js')).href);
+    assert.equal(from % SLEIGH_SLOT_MS, 0);
+    assert.equal(to % SLEIGH_SLOT_MS, 0);
+    let end = -Infinity, n = 0;
+    for (let s = from; s < to; s += SLEIGH_SLOT_MS, n++) {
+      const f = sleighSlot(s), last = f.startMs + f.durMs;
+      assert.ok(f.startMs >= s && last <= s + SLEIGH_SLOT_MS, 'inside its slot');
+      assert.ok(f.durMs >= 20e3 && f.durMs <= 40e3);
+      assert.ok(f.startMs - end >= 60e3, 'a minute apart');
+      for (const t of [0.001, 0.25, 0.5, 0.75, 0.999]) {
+        const p = sleighAt(f.startMs + t * f.durMs);
+        assert.ok(p.el > 8 && p.el < 21 && p.fade >= 0 && p.fade <= 1, JSON.stringify(p));
+      }
+      assert.equal(sleighAt(f.startMs - 1), null);
+      assert.equal(sleighAt(last + 1), null);
+      end = last;
+    }
+    assert.equal(n, 72 * H / SLEIGH_SLOT_MS);
+    for (let t = to; t < to + H; t += 1000) assert.equal(sleighAt(t), null);
   });
 });
 

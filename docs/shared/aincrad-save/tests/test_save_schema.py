@@ -86,6 +86,15 @@ class SaveSchemaTests(unittest.TestCase):
         doc["inventory"]["items"][0]["category"] = "weapon"
         self.assertTrue(self.errors(doc))
 
+    def test_item_from_floor_and_obtained_at_not_validated(self):
+        # older saves may already use these names with other types
+        doc = copy.deepcopy(V10_SAVE)
+        doc["inventory"]["items"][0].update(from_floor="town", obtained_at_iso=0)
+        self.assertEqual(self.errors(doc), [])
+        fields = SCHEMA["properties"]["inventory"]["properties"]["items"]["items"]["properties"]
+        for name in ("from_floor", "obtained_at_iso"):
+            self.assertEqual(list(fields[name]), ["description"])
+
     def test_floor_world_must_be_object(self):
         doc = copy.deepcopy(V10_SAVE)
         doc["floor015_world"] = {"gate": "open"}

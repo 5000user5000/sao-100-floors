@@ -8,10 +8,31 @@
 - 舊鍵可以先保留。共用存檔還沒有資料時，從舊鍵讀一次並寫進共用存檔；確認可以正常遊玩後，再由層主決定何時停用舊鍵。
 - 偏好設定（語言、音量、畫質、按鍵）、單層的最佳紀錄和 sessionStorage 的暫存狀態，都留在本地，不搬進共用存檔。
 - 打倒 Boss 時呼叫 `clearBoss()`，只有它會寫入 `cleared_bosses` 並解鎖下一層。
-- 劇情道具（交給 NPC 之前都不能賣、丟、拿去合成的東西）要明確標成關鍵物品：用 `addKeyItem()` 放進 `key_items[]`；還留在 `inventory.items` 的舊資料標 `key_item: true`。模組只看這兩個標記，`indestructible: true` 只表示沒有耐久（和 `systems/stats/stats.schema.json` 一致），不會擋販售或用掉。所以遷移時，舊劇情道具如果只標了 `indestructible`，要另外補 `key_item`。一般的販售、丟棄保護只看 `key_items[]` 和 `key_item: true`；劇情用的 `hasKeyItem`、`addKeyItem`、`removeKeyItem` 在過渡期另外把沒有 `key_item` 欄位、也沒有 `category` 的同 ID 舊資料當成劇情物品，這是相容例外；已經分類或標了 `key_item: false` 的是一般物品。所以舊劇情道具如果要補 `category`，要同時補 `key_item: true`。如果劇情道具的 ID 可能和一般物品撞名，遷移時要先補上 `key_item: true`。
+- 劇情道具（交給 NPC 之前都不能賣、丟、拿去合成的東西）要明確標成關鍵物品：不用裝備的用 `addKeyItem()` 放進 `key_items[]`；要能裝備的用 `addKeyItem({ category: 'equipment' })`，放在 `inventory.items` 並帶 `key_item: true`（`key_items[]` 裡的不能裝）；還留在 `inventory.items` 的舊資料標 `key_item: true`。`indestructible: true` 只表示沒有耐久（和 `systems/stats/stats.schema.json` 一致），不會擋販售或用掉，所以舊劇情道具如果只標了 `indestructible`，要另外補標記。一般的販售、丟棄保護只看 `key_items[]` 和 `key_item: true`；`hasKeyItem`、`addKeyItem`、`removeKeyItem` 在過渡期另外把**沒有 `key_item` 欄位、也沒有 `category`** 的同 ID 舊資料當成劇情物品候選（相容例外）。已經分類或標了 `key_item: false` 的是一般物品。所以舊劇情道具如果要補 `category`，要同時補 `key_item: true`；ID 可能和一般物品撞名的，遷移時也要先補上。
+- 舊裝備沒有 `category` 就裝不上（`equip` 回 `false`）。要先依樓層自己的物品表認出是裝備，才補 `category: 'equipment'`；不能靠名稱或耐久猜，認不出來就原樣保留並提示玩家。做法見下方「舊裝備補分類」。
 - 遷移前建議先讓玩家匯出一份備份。
 
 `floorNNN_world` 裡的欄位名稱只是建議，由層主自己決定。
+
+## 舊裝備補分類
+
+`id` 要是樓層物品表裡確定是裝備的物品。移除時指著它的裝備欄會一起卸下，補完要裝回去：
+
+```js
+await save.patch((w) => {
+  const inv = w.get().inventory;
+  const i = inv.items.findIndex((it) => it.item_id === id && !('category' in it) && !('key_item' in it));
+  if (i < 0) return;
+  const { item_id, qty, ...rest } = inv.items[i];
+  const slots = Object.keys(inv.equipped).filter((slot) => inv.equipped[slot] === id);
+  w.removeItemAt(i, { item_id, qty });
+  w.addItem(item_id, qty, { ...rest, category: 'equipment' }); // 耐久、強化等原欄位照帶
+  for (const slot of slots) w.equip(slot, item_id);
+});
+```
+
+- 劇情裝備不要用這段，直接呼叫 `addKeyItem({ item_id, category: 'equipment' })`：它會把沒標記也沒分類的舊資料升級並保留原欄位。
+- 已經標 `key_item: true` 但沒分類的舊資料，或同 ID 另有受保護的劇情物品時，模組不提供補分類的方法（上面的 `removeItemAt` 會丟例外）。`equip` 回 `false` 就保留物品並提示玩家。
 
 ## 全站共用
 
@@ -32,7 +53,7 @@
 | 鍵 | 內容 | 對應 |
 |---|---|---|
 | `f001.journey.v1` | 偏好設定，加上 `visited[]` 和 `quest` | 偏好留在本地；`visited` → `floor001_world.visited`；`quest` → `floor001_world.quest` 或本層旗標 |
-| `sao_f001_weapon` | 鐵匠選的武器（城鎮帶到 Boss 戰） | `inventory.equipped.main_hand`，物品放 `inventory.items`（`category: equipment`） |
+| `sao_f001_weapon` | 鐵匠選的武器（城鎮帶到 Boss 戰） | `inventory.equipped.main_hand`，物品放 `inventory.items`（`category: equipment`；劇情上不能賣、丟的用 `addKeyItem()`）。共用存檔裡已有沒分類的舊資料時先照「舊裝備補分類」處理；`equip` 回 `false` 時保留物品並提示玩家 |
 | `f001.palette.v1` | 劍技按鍵配置，第 32 層也會讀 | 留在本地 |
 | `f001.practice.v1` | 劍技練習最佳分數 | 留在本地 |
 | `f001.return`（session） | 從 Boss 戰返回的位置 | 留在 session |
@@ -72,7 +93,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 
 過渡期：第 15 層仍讀寫舊鍵。共用主檔建立後，第 15 層後續寫入舊鍵的進度不會自動合併。其他樓層透過共用模組成功寫入正式主檔，且舊鍵鏡像成功時，舊鍵會更新為共用主檔的內容；此時第 15 層下次可能讀不到上次只存在舊鍵的進度。單純 `load()` 不會鏡像；儲存裝置出問題而降級時、樓層關掉鏡像時，或瀏覽器拒絕寫入 localStorage 時，舊鍵也不會更新。遷移前建議先備份，再由層主與站長協調接入順序。目前還沒有樓層改用模組，所以現在不會發生；站長在第 15 層遷移、實機驗證後把 `LEGACY_MIRROR` 改成 `false`。
 
-第 15 層改用模組時，`floor015_world` 可以保留，其中的 `col`、`lv`、`exp`、`hp` 可以改用 `player.*`；`items` → `inventory.items`（`consumable`）；`materials` → `inventory.items`（`material`）；裝備 → `inventory.equipped`；Boss 勝利呼叫 `clearBoss()`。版本字串交給模組處理（只升不降）。
+第 15 層改用模組時，`floor015_world` 可以保留，其中的 `col`、`lv`、`exp`、`hp` 可以改用 `player.*`；`items` → `inventory.items`（`consumable`）；`materials` → `inventory.items`（`material`）；裝備 → 物品放 `inventory.items`（`category: equipment`，劇情裝備用 `addKeyItem()`），穿在身上的再用 `equip()` 寫入 `inventory.equipped`；匯入進來沒有分類的舊裝備照「舊裝備補分類」處理，`equip` 回 `false` 時保留物品並提示玩家。Boss 勝利呼叫 `clearBoss()`。版本字串交給模組處理（只升不降）。
 
 ## 第 16 層
 
