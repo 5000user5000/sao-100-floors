@@ -57,6 +57,8 @@ export function buildGallery({ root, G, instanced, stoneMat, rockMat, slabGeomet
     run(V(x, y0, Q.zLeg - Q.colHalf), V(x, y0, Q.zRise), 2, { railSides: [side] });
     box(x - Q.half - 0.06, x + Q.half + 0.06, y0 - 0.12, y0, Q.zLeg + Q.half, Q.zRise);
     plinth(Q.zLeg - Q.half, y0, Q.zRise, y1, Q.zTop, x);
+    // 平台 → 轉角平段的上廊石階（轉角內側沒有欄杆，正好開在這裡）
+    { const m = 7, x0 = Q.x - Q.half - Q.stairRun; for (let i = 0; i < m; i++) { const u0 = x0 + i * Q.stairRun / m, a = side * u0, b = side * (Q.x - Q.half); box(Math.min(a, b), Math.max(a, b), i * y0 / m - (i ? 0 : 0.05), (i + 1) * y0 / m - (i === m - 1 ? 0.004 : 0), Q.stairZ - Q.stairHalf, Q.stairZ + Q.stairHalf); } }
     // 爬坡石級
     const n = Math.round((y1 - y0) / 0.16), dz = (Q.zTop - Q.zRise) / n, r = rng(side > 0 ? 71 : 72), steps = [];
     for (let i = 0; i < n; i++) {
@@ -80,5 +82,6 @@ export function buildGallery({ root, G, instanced, stoneMat, rockMat, slabGeomet
 // 走動障礙（平台高度走不進廊內）：殿側平廊以北整塊、靠牆爬坡段
 export const galleryRects = [1, -1].flatMap((s) => {
   const r = (x0, x1, z0, z1) => ({ x0: Math.min(s * x0, s * x1), x1: Math.max(s * x0, s * x1), z0, z1 });
-  return [r(HALL.halfW, COURT.x, COURT.zN, Q.zLeg + Q.half + 0.1), r(Q.x - Q.half - 0.1, COURT.x, COURT.zN, PAV.east.z - 2)];
+  return [r(HALL.halfW, COURT.x, COURT.zN, Q.zLeg + Q.half + 0.1), r(Q.x - Q.half - 0.1, COURT.x, COURT.zN, PAV.east.z - 2),
+    r(Q.x - Q.half - Q.stairRun - 0.05, Q.x - Q.half, Q.stairZ - Q.stairHalf, Q.stairZ + Q.stairHalf)];   // 上廊石階：玩家從階前走上去（upper.js），盾衛與側面繞開
 });

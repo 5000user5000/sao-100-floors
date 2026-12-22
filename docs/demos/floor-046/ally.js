@@ -109,7 +109,7 @@ export async function createAlly({ scene, world, player, boss }) {
     for (let it = 0; it < 2; it++) {
       for (const c of boss.colliders()) circle(c, c.r);
       for (const c of world.extraColliders) circle(c, c.r);
-      if (!A.guard) circle(player.pos, 0.35);                              // 跟玩家互讓；舉盾時站穩不讓位（改由玩家繞開）
+      if (!A.guard && !player.up) circle(player.pos, 0.35);                              // 跟玩家互讓；舉盾時站穩不讓位（改由玩家繞開）
       if (A.onPlat) {
         p.x = THREE.MathUtils.clamp(p.x, -PLATFORM.halfW + R, PLATFORM.halfW - R); p.z = THREE.MathUtils.clamp(p.z, PLATFORM.zNorth + R, PLATFORM.zSouth - R);
         const h = world.hallRect;

@@ -65,7 +65,8 @@ export const PAV = {
 };
 
 // 爬山廊（gallery.js）：廊心離院牆 1.6 m；zLeg = 殿側平廊的中線，zRise 起爬、zTop 到亭台高度
-export const GALLERY = { x: 30.4, half: 1.3, colHalf: 1.05, colH: 2.55, zLeg: -39, zRise: -33, zTop: -11.4 };
+export const GALLERY = { x: 30.4, half: 1.3, colHalf: 1.05, colH: 2.55, zLeg: -39, zRise: -33, zTop: -11.4,
+  stairZ: -34.8, stairHalf: 1.4, stairRun: 2.2 };                         // 平台上廊的石階：中線 z、半寬、水平長
 // 把點推出一組矩形（留 R 公尺）
 export function pushOutOfRects(p, rects, R) {
   for (const r of rects) {

@@ -109,7 +109,9 @@ function switchPav() {
 }
 // ---------- 喊位：亭上視角裡瞄準一座燈籠（準星或游標最接近的那座），左鍵喊；1–6 為備用鍵 ----------
 const ORD = ['一', '二', '三', '四', '五', '六'];
-const canCall = () => S.started && !S.over && S.view === 'obs' && boss.phase === 2 && boss.pending !== 3;
+const standPav = () => (player.up ? world.upper.pavAt(player.pos.x, player.pos.z) : null);   // 人真的站在哪座亭裡
+const watchPav = () => (S.view === 'obs' ? S.pav : standPav());              // 目前從哪座亭往下看（V 視角或親自站上去）
+const canCall = () => S.started && !S.over && watchPav() && boss.phase === 2 && boss.pending !== 3;
 const _ray = new THREE.Vector3(), _to = new THREE.Vector3();
 function aimedLantern() {
   camera.updateMatrixWorld();
@@ -153,7 +155,7 @@ const onPointerDown = (e) => {
   if (e.button === 0 && canCall()) callLantern(aimedLantern());             // 先用按下當時的準星／游標判斷，再去鎖定滑鼠
   if (document.pointerLockElement !== canvas) { lock(); if (e.button === 0) drag = true; }
   if (e.button === 0 && tryInteract()) return;
-  if (e.button === 0) tryAttack(); if (e.button === 2) S.guardMouse = true;
+  if (e.button === 0 && !canCall()) tryAttack(); if (e.button === 2) S.guardMouse = true;
 };
 const onPointerUp = (e) => { if (e.button === 2) S.guardMouse = false; };
 const releaseAll = () => { keys.clear(); S.guardMouse = false; drag = false; };
@@ -178,10 +180,7 @@ function moveDir() {
 function tryAttack() {
   if (!S.started || S.view === 'obs' || S.over) return;
   if (!player.tryAttack()) return;
-  // 輔助瞄準：十二公尺內朝贔屓（有窗口就朝窗口部位）揮
-  const w = boss.window, t = (w && (w.kind === 'neck' || w.kind === 'head' || w.kind === 'belly+neck')) ? boss.headPos() : boss.root.position;
-  if (boss.phase !== 2 || w) { const d = Math.hypot(t.x - player.pos.x, t.z - player.pos.z); if (d < 14) player.yaw = Math.atan2(t.x - player.pos.x, t.z - player.pos.z); else player.yaw = Math.atan2(-Math.sin(S.camYaw), -Math.cos(S.camYaw)) + Math.PI; }
-  else player.yaw = Math.atan2(-Math.sin(S.camYaw), -Math.cos(S.camYaw)) + Math.PI;
+  player.yaw = Math.atan2(-Math.sin(S.camYaw), -Math.cos(S.camYaw));         // 一律朝鏡頭正前方揮，由玩家自己瞄準，不自動轉向贔屓
 }
 
 // ---------- 鏡頭 ----------
@@ -194,8 +193,11 @@ function updateCamera(dt) {
     if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); } return;
   }
   const cp = Math.cos(S.camPitch), look = new THREE.Vector3(-Math.sin(S.camYaw) * cp, Math.sin(S.camPitch), -Math.cos(S.camYaw) * cp);
-  camTarget.set(player.pos.x, 1.55, player.pos.z);
-  const dist = 7.5; camPos.copy(camTarget).addScaledVector(look, -dist); camPos.y = Math.max(camPos.y, 0.5);
+  const pav = standPav(), high = player.up && player.pos.y > 0.9;            // 廊內與亭內空間窄：鏡頭拉近；在亭裡再往右肩偏，準星不被人擋住
+  camTarget.set(player.pos.x, player.pos.y + 1.55, player.pos.z); if (pav) camTarget.add(new THREE.Vector3(Math.cos(S.camYaw) * 0.75, 0.25, -Math.sin(S.camYaw) * 0.75));
+  let dist = pav ? 2.4 : high ? 3 : 7.5; const wallX = COURT.x - 0.45, ex = camTarget.x - look.x * dist;
+  if (high && !pav && Math.abs(ex) > wallX) dist *= Math.max(0.2, (wallX - Math.abs(camTarget.x)) / Math.max(Math.abs(ex) - Math.abs(camTarget.x), 1e-3));   // 不穿出院牆
+  camPos.copy(camTarget).addScaledVector(look, -dist); camPos.y = Math.max(camPos.y, player.pos.y + 0.5);
   camera.position.lerp(camPos, 1 - Math.exp(-14 * dt)); camera.lookAt(camTarget);
   if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); }
 }
@@ -239,7 +241,7 @@ function simStep(dt) {
   world.fx.update(dt, renderer.domElement.height);
   // 水面訊號
   const p2 = boss.p2;
-  const blindObs = obsMode ? p2.blind[S.pav] : 0, blindK = obsMode && p2.blindDur ? Math.min(1, blindObs / Math.max(0.01, p2.blindDur)) : 0;
+  const wp = watchPav(), blindObs = wp ? p2.blind[wp] || 0 : 0, blindK = wp && p2.blindDur ? Math.min(1, blindObs / Math.max(0.01, p2.blindDur)) : 0;
   world.pond.uniforms.uCover.value = THREE.MathUtils.damp(world.pond.uniforms.uCover.value, blindObs > 0 ? 0.92 : 0, 6, dt);
   // 觀測者要自己看黑影往哪座燈籠游，再喊給盾衛；畫面只標出「準星瞄到的」與「已喊的」燈籠，不透露答案
   void p2; S.callT = Math.max(0, S.callT - dt); S.aim = canCall() ? aimedLantern() : -1;
@@ -268,6 +270,8 @@ function updateHud(dt, blindK) {
   if (S.stage === 'outside') hint = nearDoor() ? '按 E（或點擊）推開大門' : world.court.door.target ? '大門向院內開了——走進院子' : '院牆南面正中是 Boss 大門：走到門前';
   else if (S.stage === 'inside' && ph === 0) hint = '大門在身後闔上。繞過方池，走上殿前平台，盾衛會跟著你。';
   else if (S.view === 'obs') hint = ph === 2 ? (boss.window ? '盾衛把牠拖上岸了！按 V 回平台，上前攻擊。' : ally.order >= 0 ? '盾衛趕過去了。看錯可以改喊；按 V 回平台，先往那座燈籠跑，等牠上岸就 Switch。' : '往下看水裡的黑影：頭轉向哪座燈籠，就瞄準那座按左鍵（或按 1–6，由西到東）喊給盾衛。') : '亭上視角主要在 Phase 2 使用。';
+  else if (standPav()) hint = ph === 2 ? (boss.window ? '盾衛把牠拖上岸了！從爬山廊下去攻擊。' : '你站在亭上：看水裡黑影的頭轉向哪座燈籠，準星對準那座按左鍵（或按 1–6）喊給盾衛。') : '你站在亭上，贔屓搆不到你，你也打不到牠。Phase 2 可以在這裡看水下黑影喊位。';
+  else if (player.up && world.upper.westEnd(player.pos.x, player.pos.z)) hint = '往待晴亭的爬山廊塌了，走不過去。東側的照影亭可以上去。';
   else if (ph === 1) hint = '盾衛在正面吸引並舉盾；你從側面打。他擋下立身前撲後腹甲朝天，那是主要輸出窗口。';
   else if (ph === 2) hint = (boss.window ? 'Switch！衝上去打腹甲與頸側。' : ally.order >= 0 ? '往喊的那座燈籠跑，等盾衛擋下、牠被拖上岸再打。' : '平台上只看得到倒影。按 V 上觀測亭看水下黑影，喊燈籠給盾衛。你的橫劍只能減傷，拖不動牠。');
   else if (ph === 3) hint = '前搖只有 0.8 秒。盾衛接第一撲後會側移；把牠引向殘碑，撞上會卡住 3 秒。';
@@ -336,7 +340,7 @@ if (HOOKS) {
   window.__demo = {
     THREE, scene, camera, renderer, world, boss, player, ally, S, flags, callLantern, aimedLantern, bossRig,
     start, free(p, t, fov) { S.free = p ? { p, t, fov } : null; },
-    setPlayer(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) player.yaw = yaw; },
+    setPlayer(x, z, yaw) { player.pos.set(x, 0, z); player.up = false; if (yaw !== undefined) player.yaw = yaw; },
     setHp(h) { boss.hp = h; }, say, toggleObs, input(k, down) { down ? keys.add(k) : keys.delete(k); },
     sim, jump, interact: tryInteract, enterArena, nearDoor, resume() { S.paused = false; S.free = null; }, face(x, z) { S.dbgFace = x === null ? null : { x, z }; },
     info() { return { phase: boss.phase, hp: boss.hp, cur: boss.cur, window: boss.window, p2: { ...boss.p2 }, playerHp: player.hp, tri: bossRig.triangles, missing: bossRig.missing, events: boss.events.slice(-12), pos: boss.root.position.toArray(), frags: boss.frags.length }; },

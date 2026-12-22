@@ -37,7 +37,7 @@ export async function createPlayer({ scene }) {
   const P = {
     group, pos: new THREE.Vector3(0, 0, -26), yaw: 0, hp: 100, maxHp: 100, guard: false, dead: false,
     attackT: 0, attackHit: false, dodgeT: 0, dodgeCd: 0, dodgeDir: new THREE.Vector3(), down: 0, knock: new THREE.Vector3(),
-    stun: 0, hitFlash: 0, walkT: 0, walkPhase: 0, animSpd: 0, animTime: 0, moving: false, lastResult: '', respawn: 0, hasNativeSkin: rig.hasSkin, nativeHand: !!rig.rightHandBone, tri: 0,
+    stun: 0, hitFlash: 0, walkT: 0, walkPhase: 0, animSpd: 0, animTime: 0, moving: false, lastResult: '', respawn: 0, up: false, hasNativeSkin: rig.hasSkin, nativeHand: !!rig.rightHandBone, tri: 0,
     forward() { return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); },
     invuln() { return this.dodgeT > 0.08 && this.dodgeT < DODGE_T - 0.06; },
     get busy() { return this.down > 0 || this.stun > 0 || this.dead; },
@@ -62,7 +62,7 @@ export async function createPlayer({ scene }) {
       void dist; if (this.hp <= 0) { this.hp = 0; this.dead = true; this.respawn = 3.2; }
       return this.lastResult;
     },
-    reset(x = 0, z = -26) { this.pos.set(x, 0, z); this.hp = this.maxHp; this.dead = false; this.down = 0; this.stun = 0; this.respawn = 0; this.knock.set(0, 0, 0); this.attackT = 0; this.dodgeT = 0; },
+    reset(x = 0, z = -26) { this.pos.set(x, 0, z); this.up = false; this.hp = this.maxHp; this.dead = false; this.down = 0; this.stun = 0; this.respawn = 0; this.knock.set(0, 0, 0); this.attackT = 0; this.dodgeT = 0; },
   };
 
   // 碰撞：池、平台邊界、燈籠、殿、贔屓（由呼叫端提供）
@@ -84,7 +84,7 @@ export async function createPlayer({ scene }) {
     for (const c of extra) { const ox = p.x - c.x, oz = p.z - c.z, d = Math.hypot(ox, oz), m = c.r + R; if (d < m) { const k = m / Math.max(d, 1e-4); p.x = c.x + ox * k; p.z = c.z + oz * k; } }
   }
 
-  const tmp = new THREE.Vector3();
+  const tmp = new THREE.Vector3(), from = new THREE.Vector3();
   // input: { mx, mz }（右/前 為正）, camYaw, guard
   P.update = function (dt, input, world, extraColliders) {
     this.dodgeCd = Math.max(0, this.dodgeCd - dt); this.hitFlash = Math.max(0, this.hitFlash - dt);
@@ -94,7 +94,7 @@ export async function createPlayer({ scene }) {
     this.guard = input.guard && !this.dead && this.down <= 0 && this.dodgeT <= 0 && this.stun <= 0;
     const fwd = tmp.set(-Math.sin(input.camYaw), 0, -Math.cos(input.camYaw)); const right = new THREE.Vector3(Math.cos(input.camYaw), 0, -Math.sin(input.camYaw));
     const wish = new THREE.Vector3().addScaledVector(fwd, input.mz).addScaledVector(right, input.mx);
-    this.moving = false;
+    this.moving = false; from.copy(this.pos);
     if (this.dodgeT > 0) {
       this.dodgeT -= dt; const sp = DODGE_DIST / DODGE_T; this.pos.addScaledVector(this.dodgeDir, sp * dt);
       if (this.dodgeT <= 0) this.dodgeT = 0;
@@ -105,10 +105,13 @@ export async function createPlayer({ scene }) {
         this.pos.addScaledVector(wish, sp * dt); this.moving = true; this.walkT += dt * (this.guard ? 5 : 9);
         if (!this.guard && this.attackT <= 0) { const target = Math.atan2(wish.x, wish.z); this.yaw = lerpAngle(this.yaw, target, 1 - Math.exp(-16 * dt)); }
       }
-      if (this.attackT > 0 && !this.guard) { /* 攻擊中面向鏡頭前方 */ }
     }
     if (this.knock.lengthSq() > 1e-4) { const k = Math.min(1, dt * 7); this.pos.addScaledVector(this.knock, k); this.knock.multiplyScalar(1 - k); }
-    collide(world, extraColliders);
+    // 高處走道（石階、爬山廊、亭子）自己管邊界；平地走原本的碰撞
+    if (!this.up && world.upper.enters(from, this.pos)) this.up = true;
+    if (this.up) this.up = world.upper.move(from, this.pos);
+    if (this.up) { const y = world.upper.heightAt(this.pos.x, this.pos.z); this.pos.y += (y - this.pos.y) * (1 - Math.exp(-18 * dt)); }
+    else { this.pos.y = 0; collide(world, extraColliders); }
 
     // 視覺：共用載入器的 11 骨步態（待機／走／跑）＋ 簡單攻擊、招架姿勢
     group.position.copy(this.pos); body.rotation.set(0, this.yaw, 0); body.position.set(0, 0, 0);

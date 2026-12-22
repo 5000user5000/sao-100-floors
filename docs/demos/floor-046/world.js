@@ -8,6 +8,7 @@ import { buildOuterGround, distToGravel } from './ground.js';
 import { POND, HALL, PAV, PAL, LANTERN_EDGE, COURT, WATERGATE, lanternPos, lanternDir, lanternReach } from './config.js';
 import { buildCourt } from './court.js';
 import { buildGallery, galleryRects } from './gallery.js';
+import { createUpper } from './upper.js';
 import { createPond } from './pond.js';
 import { createTelegraph, createParticles } from './fx.js';
 import { RAMP } from './boss.js';
@@ -540,5 +541,5 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
   }
 
   const pavilionSideFor = (idx) => (pavilions.west && idx < 3 ? 'west' : 'east'); // 漣漪遮住離浮出點較近的那座亭
-  return { root, sun, pond, lanterns, pavilions, telegraph, fx, circles, hallRect, courtRects, galleryRects, court, clamp: null, extraColliders: [], pavilionSideFor, dispose };
+  return { root, sun, pond, lanterns, pavilions, telegraph, fx, circles, hallRect, courtRects, galleryRects, court, upper: createUpper({ westRepaired: flags.pavilions.includes('west') }), clamp: null, extraColliders: [], pavilionSideFor, dispose };
 }

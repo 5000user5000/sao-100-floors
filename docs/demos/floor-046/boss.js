@@ -54,7 +54,8 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
   const poseReset = () => { Object.assign(T, { pitch: 0, neckPull: 0, neckYaw: 0, neckPitch: 0, foreL: 0, foreR: 0, hind: 0, steleX: 0, steleZ: 0, jaw: 0, shake: 0, lift: 0, roll: 0, tail: 0, twist: 0 }); };
   // ---------------- 目標與命中（玩家＋盾衛） ----------------
   const foes = () => (B.ally ? [player, B.ally] : [player]);
-  const up = (f) => !f.dead && !(f.stun > 0) && !(f.fallen > 0);
+  const HIGH = 2.2, high = (f) => f.pos.y > HIGH;                           // 站在爬山廊高處或亭上：贔屓搆不到，玩家的劍也搆不到牠
+  const up = (f) => !f.dead && !high(f) && !(f.stun > 0) && !(f.fallen > 0);
   function aim(kind) { // 每一招開始前決定盯誰：Phase 1 多半盯著正面的盾衛，立身前撲一定朝他；Phase 3 兩人差不多
     const a = B.ally; if (!a || !up(a)) return (B.tgt = player); if (!up(player)) return (B.tgt = a);
     return (B.tgt = kind === 'rear' || Math.random() < (B.phase === 3 ? 0.55 : 0.75) ? a : player);
@@ -64,7 +65,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
   function strike(inside, spec, src, extra = {}, skip = null) {
     let out = null;
     for (const f of foes()) {
-      if ((skip && skip.has(f)) || !inside(f)) continue; if (skip) skip.add(f);
+      if (high(f) || (skip && skip.has(f)) || !inside(f)) continue; if (skip) skip.add(f);
       const res = f.takeHit({ dmg: spec.dmg, block: spec.block ?? null, src, knock: spec.knock ?? 0, down: 0, ...extra });
       if (res === 'blocked') out = 'blocked'; else out = out || res;
     }
@@ -95,7 +96,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
 
   // ---------------- 傷害與弱點 ----------------
   B.hit = function (kind) { // 玩家揮劍；回傳 {dmg, zone}
-    if (B.dead || B.phase === 0) return null;
+    if (B.dead || B.phase === 0 || high(player)) return null;
     const a = player.pos, fw = player.forward();
     const reach = player.ATK_RANGE;
     const zones = {
@@ -504,7 +505,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     fxp.splash(l.water.x, l.water.z, 70, 10, undefined, 0.6, 0.55);   // 撲咬水花：顆粒小一點、半透明，招架擋咬時看得到龜頭（只改外觀，不改判定）
     const spec = { dmg: MOVES.bite.dmg, block: MOVES.bite.block, src, knock: 1, down: 0 }; let near = blocked;
     if (blocked) ally.takeHit({ ...spec, knock: 0 });
-    else for (const f of foes()) {
+    else for (const f of foes().filter((q) => !high(q))) {
       if (Math.hypot(f.pos.x - l.stand.x, f.pos.z - l.stand.z) >= 3.4) continue; near = true;
       const res = f.takeHit(spec);
       if (res === 'blocked') { if (f === player) say('橫劍卸掉了力道，但拖不動牠——要靠盾衛的盾', 2.6); }
