@@ -6,7 +6,7 @@ import { shoreProps } from './assets/shore.js'
 // another set of polygons over the map.
 export function landscape({kit, batch, crops, size, pixels, tree, free, mask,
   random, elevation, streetAt, reserved, stops, shade, stats}) {
-  const {cyl,ball,rod,leaf,cluster}=batch
+  const {cyl,rod,leaf,cluster}=batch
   const {sin,cos,PI,abs,hypot}=Math
   const wood=0x714433, cedar=0xbb7750, teal=0x147381, ochre=0xe09b46
   const index=(x,z)=>Math.floor(4*(z+220))*size+Math.floor(4*(x+240))
@@ -85,13 +85,18 @@ export function landscape({kit, batch, crops, size, pixels, tree, free, mask,
       if (sea(u,v) || !safe(u,v,1.8))continue
       const top=elevation(u,v), promontory=top>1.4
       if (!promontory && random()<.46) break
-      const radius=(promontory?2.42:1.28)*(.77+random()*.54)
+      const radius=(promontory?1.5:.86)*(.7+random()*.62)
       const h=promontory?(top+1.51)*(.77+random()*.36):.61+random()*1.22
       kit.rock(x,-1.31,z,radius,h/radius,random()*PI)
       if(++rocks%45===0)kit.flush()
       if(promontory || random()<.22) {
         const X=x-dx*1.33,Z=z-dz*1.33
-        kit.rock(X,-1.26,Z,1.42+random(),.42+random()*.53,random()*PI)
+        kit.rock(X,-1.26,Z,1.1+random()*.6,.62+random()*.53,random()*PI)
+      }
+      // Finish the bank with small stones instead of another large boulder.
+      for(let n=0;n<2;n++) {
+        const small=.2+random()*.36
+        kit.rock(x-dx*(.25+random()*.55)+(random()-.5)*1.3,-.2,z-dz*(.25+random()*.55)+(random()-.5)*1.3,small,.75+random()*.45,random()*PI)
       }
       if(random()<.35) {
         leaf(0x557941,u,top+.14,v,.87,.52,.71)
