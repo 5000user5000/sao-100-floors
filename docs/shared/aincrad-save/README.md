@@ -131,6 +131,8 @@ const r = await save.patch((w) => {
 if (r.ok) showBought(); // 只有 r.ok 才顯示購買完成
 ```
 
+用共用商店 `createShop` 的樓層：它的 `persist` 只支援同步保存，`save.patch` 是非同步的，不能直接接上去（會回 `async_persist_unsupported`，買不了）。這裡的買賣請照本節寫在同一個 `patch` 裡，庫存放 `floorNNN_world`。
+
 賣出、使用也一樣，要先確認真的扣掉了，再給錢或效果：
 
 ```js
