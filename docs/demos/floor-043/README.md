@@ -9,11 +9,17 @@ human_reviewed: false
 
 # 第 43 層 · 星芒花海與孤塔
 
-本頁只供瀏覽地圖。自由鏡頭沒有碰撞限制。入口不提供試戰、怪物、傷害、升級、地圖編輯或存讀檔，不寫入全塔進度。塔頂只切換場景佈置。
+本頁只供瀏覽地圖。自由鏡頭沒有碰撞限制。入口不提供試戰、怪物、傷害、升級、地圖編輯或存讀檔，不寫入全塔進度。塔頂提供場景切換與孵化動畫預覽。
 
 ## 開啟
 
 從倉庫根目錄執行 `python -m http.server 8043 --bind 127.0.0.1 --directory docs`，開啟 [地圖瀏覽頁](http://127.0.0.1:8043/demos/floor-043/)。使用支援 WebGL 2 的瀏覽器。靜態 ES 模組共用 F041 的 Three.js r170，不需安裝前端套件或連線至 CDN。保留方案 A 的天空及日暮構圖，未接入全塔即時天象。
+
+## 塔頂圓廳 · 孵化預覽
+
+[黑蛋](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-043/?phase=4#T02) · [黑白蛋](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-043/?phase=5#T02) · [第三形態雙翼圓廳](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-043/?phase=3#T02)
+
+開啟時蛋殼靜止，點「預覽孵化」或按 P 播放，再按一次暫停。黑蛋在 10 秒後切換到第二階段霜銀圓廳，黑白蛋在 15 秒後切換到第三階段雙翼圓廳。最後三秒以脈動和裂紋提示破殼。預覽為無聲動畫，可重新選取蛋殼重看。
 
 ## 導覽
 
@@ -57,6 +63,7 @@ Chromium 軟體 WebGL，800 × 450，DPR 1，高畫質，減少動態開啟。�
 在本目錄下以 Node.js 24 執行。
 
 ```sh
+node hatch-check.mjs
 node viewer-check.mjs
 node field-check.mjs
 node realm-check.mjs
