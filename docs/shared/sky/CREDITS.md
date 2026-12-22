@@ -60,7 +60,7 @@
 ## 雲的畫法：第 43 層的天空
 
 - **來源**：`docs/demos/floor-043/sky.js`，第 43 層，作者 @waterdolphinkiller。
-- **授權**：MIT（本 repo 的 `LICENSE-CODE`）。作者同意把這個畫法放進共用天空。
+- **授權**：MIT（本 repo 的 `LICENSE-CODE`）。由作者在 Discord 提議，並同意放進共用天空。
 - **參考了什麼**：用細的雜訊沿著粗的雜訊撕開雲的邊緣（包括把粗雜訊的值加進細雜訊取樣位置的做法），以及比較粗雜訊在光源方向的高低，分出受光面和背光面。
 - **我們做了什麼**：改寫成 `sky-render.js` 的 `fbm3Rise`、`cloudEdge`、`domeCloudField`、`layerTauBase`。雜訊改用共用天空有週期的 value noise，跟著塔鐘和風移動；高低差跟第一次取樣一起算出，不用再取樣一次；遠處比像素還細的部分會淡掉；沿用 preset 的雲量、密度和顏色。
 
