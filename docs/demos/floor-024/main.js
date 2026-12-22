@@ -955,7 +955,7 @@ const nearLayer = createNearLayer({scene,camera});
     updateMist.bell(player.position,elapsed,gain => sfx.play('amb-distant-bell',{pitch:1.6,gain:.6*gain}));
     wilds?.update(player.position,level !== 'laptop');
     sunken.update(player.position,level,{time:elapsed,wind,wet:groundWetness,day:1-sky.lighting.night});
-    chamber.update(player.position,level,{time:elapsed,camera});
+    chamber.update(player.position,level,{time:elapsed,camera,night:sky.lighting.night});
     glow.intensity = Math.max(clock.time.hours < 6 || clock.time.hours >= 18 ? 7 : 0,9*fight.focus);
     lightPath(clock.time.hours, trip.weather === 'lake_fog');
     const {hours} = clock.time;
