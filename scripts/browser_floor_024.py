@@ -63,6 +63,7 @@ def instrument(route):
         player: player.position, camera, actions, hud, solids, Raycaster: T.Raycaster, foes, vitals,
         wilds, townLife, herbs, herbalist, life, chests, rulers, pets, stand:(x,z,y)=>footing({city,land})(x,z,y), quest, progress, growth, bag, loot, scene, music, ambient, sound, wallet, shop, gear, smithy, gearHouses, city, items, menu, settings, travel, winter, status, sail, crabLead, winterScene, nearLayer, xmas, snowCover, mastBlock,
         get board(){ return dayBoard; },
+        get groupPhoto(){ return groupPhoto; },
         hours(){ return clock.time.hours; },
         get fight(){ return typeof fight === 'undefined' ? null : fight; },
         teleport(x,z){ player.position.set(x,.8,z); },

@@ -3,7 +3,7 @@ const released = ['stop','cancel'];
 const phases = {'combat.attack':['start','stop','cancel','fire'],'combat.parry':['start','stop','cancel'],'move.sprint':['start','stop','cancel','fire']};
 // How a held action ends when a panel opens or the window loses focus.
 const ending = {'combat.attack':'cancel','combat.parry':'stop','move.sprint':'stop'};
-const whilePaused = ['ui.back','ui.map','ui.character','book.hero','book.slot','book.pick','book.equip','book.keep','book.study','book.play','sound.toggle','map.pan','map.zoom','map.pick','travel.to','story.next','story.skip','story.choose','story.dial','ui.menu','ui.inventory','menu.page','menu.tab','menu.sort','menu.filter','menu.select','menu.use','menu.drop','menu.slot','menu.guide','menu.gear','menu.setting','menu.export','menu.import','menu.reset'];
+const whilePaused = ['photo.open','ui.back','ui.map','ui.character','book.hero','book.slot','book.pick','book.equip','book.keep','book.study','book.play','sound.toggle','map.pan','map.zoom','map.pick','travel.to','story.next','story.skip','story.choose','story.dial','ui.menu','ui.inventory','menu.page','menu.tab','menu.sort','menu.filter','menu.select','menu.use','menu.drop','menu.slot','menu.guide','menu.gear','menu.setting','menu.export','menu.import','menu.reset'];
 
 export function createActions(handlers, paused = () => false, after = () => {}, facing = 0, turn = () => 1) {
   const axes = {'move.forward':0,'move.left':0,'move.back':0,'move.right':0};

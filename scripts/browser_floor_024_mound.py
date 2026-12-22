@@ -14,10 +14,14 @@ def run(opened):
         page.wait_for_timeout(200)
         page.keyboard.down("w")
         heights, shot = [], False
-        for i in range(30):
+        # Sample until the hero is back on the flat after the top (or 4 s): a busy machine walks the same path in more wall-clock time,
+        # so a fixed number of samples could stop while the hero is still coming down.
+        for i in range(66):
             page.wait_for_timeout(60)
             y = page.evaluate("test24.player.y")
             heights.append(y)
+            if max(heights) > 1.0 and abs(y - .8) < .01:
+                break
             if not shot and y > 1.05:
                 SHOTS.mkdir(parents=True, exist_ok=True)
                 page.evaluate("window.shotCamera=[[1809,2.3,-943.8],[1812.56,1.3,-945.9]]")
