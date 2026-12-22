@@ -9,9 +9,9 @@ recommended_raid_size: 36
 weaknesses: ["下顎關節", "眼後軟皮", "撞牆後的腹側"]
 last_attack_bonus: "琦利克王牙"
 ai_assisted: true
-ai_role: "層主指定 Boss、撕咬與甩尾；AI 協助擴寫階段、招式與數值，待層主審閱"
+ai_role: "層主指定 Boss、撕咬與甩尾；AI 協助擴寫階段、招式與數值，已由層主審閱"
 human_curator: "@isc777"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # Boss 檔案：鱷魚王琦利克

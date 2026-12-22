@@ -6,7 +6,7 @@ zone_id: "floor-016-veinwell-town"
 zone_name: "汲脈鎮與濕木雨林"
 human_curator: "@isc777"
 pioneer_draft: "@roblox01011"
-human_reviewed: false
+human_reviewed: true
 ai_assisted: true
 ai_role: "AI 依遊戲版主題錨點與 Act II 規範建立環境參數；原作未描寫第 16 層"
 
@@ -78,7 +78,7 @@ zones:
     name_zh: "沉木王沼"
     zone_tag: boss_arena
     spawn: false
-    canon_status: "AI 依層主構想擴寫，待審閱"
+    canon_status: "AI 依層主構想擴寫，已由層主審閱"
     temp_c_range: [23.0, 29.0]
     humidity_percent_range: [90, 99]
     note: "巨根圍成的圓形淺沼，三座水閘全開後鐵閘升起"

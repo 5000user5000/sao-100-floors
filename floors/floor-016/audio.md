@@ -7,7 +7,7 @@ ai_assisted: true
 ai_role: "AI 協助編寫原創編曲規格與生成 Prompt；不使用官方 OST，原作未描寫第 16 層音樂"
 human_curator: "@isc777"
 pioneer_draft: "@roblox01011"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 🎵 第 16 層音樂與聲景規格（Floor 16 Audio Spec）
@@ -53,7 +53,7 @@ human_reviewed: false
 
 ## 4. 守層 Boss 戰《沒有鳥叫的地方》（鱷魚王琦利克）
 
-> AI 依層主「越危險越安靜」的構想擴寫，待層主審閱。試玩版目前只有合成音效，沒有這首曲子。
+> AI 依層主「越危險越安靜」的構想擴寫，已由層主審閱。試玩版目前只有合成音效，沒有這首曲子。
 
 - **進場前**：鳥叫已經全停，只剩自己的腳步、水聲和心跳。琦利克浮出水面時才響起第一聲低吼。
 - **Phase 1**：92 BPM · D 小調。低音鼓模仿尾巴拍水，大提琴拉長音。咬撕前有水花倒吸聲，尾掃前有一下拍水，音樂在這兩個瞬間讓開。

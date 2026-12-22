@@ -1,12 +1,12 @@
 # 第 16 層「濕木雨林與鱷魚王」引擎可載入規格（Tier 2）
 # 原作未描寫 16 層；IF Chapter 2 區名/Boss 名為非正典錨點；數值/座標/幀數據全為。
-# 濕木雨林與鱷魚王琦利克為層主 @isc777 構想（Issue #112）；初稿 @roblox01011。座標與數值待層主審閱。
+# 濕木雨林與鱷魚王琦利克為層主 @isc777 構想（Issue #112）；初稿 @roblox01011。座標與數值已由層主審閱。
 floor: 16
 spec_id: "design-spec-floor-016"
 version: "1.1-engine"
 human_curator: "@isc777"
 pioneer_draft: "@roblox01011"
-human_reviewed: false
+human_reviewed: true
 ai_assisted: true
 canon_status: "original_design_reference"
 frame_rate_basis: 60

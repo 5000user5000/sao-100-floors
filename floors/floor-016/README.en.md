@@ -8,7 +8,7 @@ diameter_km: 8.5
 recommended_level: [28, 32]
 ai_assisted: true
 human_curator: "@isc777"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # Floor 16: The Drowned Wetwood and the Crocodile King

@@ -10,9 +10,9 @@ diameter_km: 8.5
 recommended_level: "28-32"
 biome: "濕地雨林、深水沼澤與鹽脈露頭"
 ai_assisted: true
-ai_role: "層主提供雨林、鱷魚王、天氣與聲音構想；AI 協助擴寫、製作 3D 試玩版並整合初稿，待層主審閱"
+ai_role: "層主提供雨林、鱷魚王、天氣與聲音構想；AI 協助擴寫、製作 3D 試玩版並整合初稿，已由層主審閱"
 human_curator: "@isc777"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 第 16 層：濕木雨林與鱷魚王
@@ -31,7 +31,7 @@ human_reviewed: false
 | 鱷魚王琦利克的撕咬與甩尾、鱷魚侍衛、溼地生物士兵 | 層主，同上 |
 | 時晴時陰、聲音隨難度從鳥叫變成寂靜、以樹木和水為材質 | 層主，同上 |
 | 汲脈鎮、四名 NPC、四個支線、鹽脈、換殼隱者、World Flags | 初稿作者 @roblox01011，[原文存檔](./archive/salt-vein-draft.md) |
-| 主線《沉默的雨林》、沉木王沼、三座水閘、蛙兵外型、階段數值 | AI 擴寫，待層主審閱 |
+| 主線《沉默的雨林》、沉木王沼、三座水閘、蛙兵外型、階段數值 | AI 擴寫，已由層主審閱 |
 | 區名 Venasaltus Wetwood 與 The Strike Hermit | 《Integral Factor》遊戲版名稱，非原作正典 |
 
 原作沒有描寫第 16 層。考據細節見[考據與異聞錄](./rumors/canon-and-rumors.md)。

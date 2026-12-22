@@ -13,8 +13,8 @@ world_flags_set:
   - "flag_f016_labyrinth_sluice_open"
   - "flag_f016_water_ledger_to_f017"
 ai_assisted: true
-ai_workflow: "層主指定雨林、鱷魚王與聲音變化，AI 擴寫流程並製作試玩版，待層主審閱"
-human_reviewed: false
+ai_workflow: "層主指定雨林、鱷魚王與聲音變化，AI 擴寫流程並製作試玩版，已由層主審閱"
+human_reviewed: true
 ---
 
 # 劇本與任務：沉默的雨林
