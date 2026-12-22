@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { local, deckHeight } from './city-map.js';
 import { groundMaterial } from './ground.js';
 import { markThin, seeThrough } from './see-through.js';
+import { liftShade } from './shade-lift.js';
 
 const tone = {wall:0xb9b4a8,roof:0x5f7079,stone:0x8f8f88,wood:0x7c6a58,copper:0x5d8378,lamp:0xe6c68a,awning:0xa65a48};
 
@@ -134,6 +135,7 @@ export function townMaterial(source) {
         #ifdef USE_BATCHING_COLOR
           vWash = getBatchingColor(getIndirectIndex(gl_DrawID)).rgb;
         #endif`);
+    liftShade(shader,'evening');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>',`#include <common>
         varying vec4 vKit; varying vec3 vWash; varying vec3 vSpot;
@@ -230,7 +232,8 @@ function lampLight(scene, city, outside) {
     const [x,y] = local(f,0,-.55);
     return new T.Vector3(x,f.level ?? .8,-y);
   });
-  const paved = place(city.furniture ?? []), lamps = [...paved,...place(outside)];
+  const paved = place(city.furniture ?? []);
+  const lamps = [...paved,...place(outside)];
   const strength = {value:0};
   const pools = new T.InstancedMesh(new T.PlaneGeometry(9,9).rotateX(-Math.PI/2),new T.ShaderMaterial({
     uniforms:{strength},transparent:true,depthWrite:false,blending:T.AdditiveBlending,

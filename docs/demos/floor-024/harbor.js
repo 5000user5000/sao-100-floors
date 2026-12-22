@@ -81,7 +81,10 @@ export async function loadHarbor(scene, land) {
   const T = await import('three');
   const { getSmartGltfLoader } = await import('../floor-001/glb-rig-loader.js');
   const { seeThrough } = await import('./see-through.js');
+  const { brightenShade } = await import('./shade-lift.js');
   const kit = (await getSmartGltfLoader().loadAsync('./harbor.glb')).scene;
+  // The file names no material, and the glTF default is bare metal: without a reflection picture it is black wherever the sun does not hit it.
+  kit.traverse(o => { if (o.isMesh) o.material.metalness = 0; });
   function put(name,x,y,z,parent=scene,turn=0) {
     const mesh = kit.getObjectByName(name).clone();
     mesh.position.set(x,y,z);
@@ -90,7 +93,7 @@ export async function loadHarbor(scene, land) {
     return mesh;
   }
   const thin = {};
-  for (const name of ['Rail','Lamp','Beacon']) thin[name] = seeThrough(kit.getObjectByName(name).material.clone());
+  for (const name of ['Rail','Lamp','Beacon']) thin[name] = brightenShade(seeThrough(kit.getObjectByName(name).material.clone()));
   const at = new T.Object3D();
   function matrixOf([x,y,z,s=1,turn=0,thin=1]) {
     at.position.set(x,y,z);

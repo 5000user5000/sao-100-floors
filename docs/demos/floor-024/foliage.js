@@ -32,6 +32,7 @@ export async function loadTree(scene,x,z,file='tree.glb') {
   addEventListener('pagehide',hide);
   try {
     const T = await import('three');
+    const {brightenShade,lift} = await import('./shade-lift.js');
     const {GLTFLoader} = await import('three/addons/loaders/GLTFLoader.js');
     const {scene:tree} = await new GLTFLoader().loadAsync(new URL(`./${file}`,import.meta.url).href);
     await (await import('./texture-budget.js')).shrink(tree);
@@ -45,7 +46,7 @@ export async function loadTree(scene,x,z,file='tree.glb') {
         return;
       }
       mesh.castShadow = mesh.receiveShadow = true;
-      if (mat.name !== 'Leaf sprays') return;
+      if (mat.name !== 'Leaf sprays') { brightenShade(mat,lift.bark); return; }
       mat.transparent = false;
       // The loader turns this off for blended materials, and the lake would then be drawn over the leaves.
       mat.depthWrite = true;
