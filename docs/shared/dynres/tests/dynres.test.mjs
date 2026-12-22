@@ -54,3 +54,54 @@ test('url switch', () => {
   assert.equal(enabled('1'), true);
   assert.equal(enabled(null), true);
 });
+
+// Frames arrive every `ms` like a real display, with small jitter around the refresh.
+const runAt = (s, from, to, ms, jitter = 0) => {
+  let t = from, i = 0;
+  while (t <= to) { const d = ms + (i++ % 2 ? jitter : -jitter); t += d; step(s, t, d); }
+  return s;
+};
+
+test('60 Hz vsync-capped device recovers to full scale', () => {
+  const s = runAt(createState(), 0, 6000, 30);
+  assert.equal(s.scale, DEFAULTS.floor);
+  runAt(s, 6000, 40000, 1000 / 60, .3);
+  assert.equal(s.scale, 1);
+});
+
+test('120 Hz device recovers and stays at full scale', () => {
+  const s = runAt(createState(), 0, 2100, 30);
+  assert.ok(s.scale < 1);
+  runAt(s, 2100, 30000, 1000 / 120, .2);
+  assert.equal(s.scale, 1);
+});
+
+test('real slowdown still drops on a 60 Hz device', () => {
+  const s = runAt(createState(), 0, 5000, 1000 / 60);
+  assert.equal(s.scale, 1);
+  runAt(s, 5000, 7100, 1000 / 30);
+  assert.ok(s.scale <= .9);
+});
+
+test('load spike then steady 60 Hz returns to full scale', () => {
+  const s = createState();
+  step(s, 2000, 2000); // stall frame is ignored
+  assert.equal(s.scale, 1);
+  runAt(s, 2000, 4100, 40); // shader compile
+  assert.ok(s.scale < 1);
+  runAt(s, 4100, 30000, 1000 / 60, .3);
+  assert.equal(s.scale, 1);
+});
+
+test('device that cannot hold full scale does not see-saw every few seconds', () => {
+  // At scale 1 it misses vsync (25 ms); at 0.9 it holds 60 Hz.
+  const s = createState();
+  let t = 0, ups = 0, last = s.scale;
+  while (t < 60000) {
+    const d = s.scale >= 1 ? 25 : 1000 / 60;
+    t += d; step(s, t, d);
+    if (s.scale > last) ups++;
+    last = s.scale;
+  }
+  assert.ok(ups <= 4, `stepped up ${ups} times`);
+});
