@@ -24,7 +24,8 @@
   background:var(--sh-box);border:1px solid var(--sh-line)}
 .sh-hints.folded{font-size:0}.sh-hints.folded:after{content:attr(data-fold);font-size:13px}
 .sh-quick{position:absolute;left:calc(6% + var(--sl));bottom:calc(6% + 132px);display:flex;flex-wrap:wrap;gap:4px;max-width:46vw;font-size:11px}
-.sh-quick b{flex-basis:100%;color:var(--sh-accent);text-shadow:0 1px 2px #000}
+/* The money has the box of the buttons below it, to read over a pale ground; the margin keeps it on a line of its own. */
+.sh-quick b{flex:none;margin-right:100%;padding:2px 8px;white-space:nowrap;color:var(--sh-accent);background:var(--sh-panel);border:1px solid var(--sh-line);border-radius:6px;text-shadow:0 1px 2px #000}.sh-quick b:empty{display:none}
 .sh-quick button{pointer-events:auto;min-height:36px;padding:2px 8px;color:var(--sh-text);background:var(--sh-panel);border:1px solid var(--sh-line);border-radius:6px;font:inherit}
 .sh-quick button.wait{opacity:.55}
 .sh-foes,.sh-hits{position:absolute;inset:0;overflow:hidden}

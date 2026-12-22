@@ -288,3 +288,8 @@ test('dispose of the status layer removes its listener and nodes, and keeps thos
 test('frame.css adds no specificity to the element rules', () => {
   assert.doesNotMatch(css('frame.css'),/(^|})\s*(header|nav|aside|output|h1|strong)[\s{,]/,'element rules are scoped with :where(.hf)');
 });
+
+test('the money line has a box behind it, so it reads over a pale ground', () => {
+  assert.match(css('frame.css'),/#quick b\{[^}]*background:var\(--hf-panel/);
+  assert.match(css('status-hud.css'),/\.sh-quick b\{[^}]*background:var\(--sh-panel\)/);
+});
