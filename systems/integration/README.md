@@ -55,7 +55,7 @@ status: integration_guide
 |S33|普通攻擊刀光、命中斬痕、突刺光束|可用|docs/shared/sword-trail/README.md docs/shared/sword-trail/sword-trail.js#createSwordTrail,DEFAULT_COLORS docs/shared/sword-trail/trail-core.js#createRibbon,buildRibbon,ribbonFade,createPool,levelConfig|
 |S34|角色動漫描邊（骨架角色可用、遠距變細、手機降級）|可用|docs/shared/outline/README.md docs/shared/outline/outline.js#createOutline docs/shared/outline/outline-core.js#DEFAULTS,LEVELS,levelConfig,widthAt,approach,pickMeshes|
 |S35|湖、港灣、淺灘水面材質（水深漸變、岸邊泡沫、手機版）|可用|docs/shared/water/README.md docs/shared/water/water-material.js#createWaterMaterial docs/shared/water/water-core.js#resolveWater,createWaterClock,fillDepth,shoreMix,PRESETS,DEFAULTS|
-|S36|血條、等級、狀態效果、快捷欄、怪物名牌、連擊與傷害數字、地名與目標、背包與任務頁，以及第 24 層樣式的介面外框與觸控鍵|可用|docs/shared/status-hud/README.md docs/shared/status-hud/status-hud.js#createStatusHud,hpView,levelView,DEFAULT_LABELS,DEFAULT_COLORS docs/shared/status-hud/pages.js#createMenuPages docs/shared/status-hud/status-hud.css docs/shared/status-hud/frame.js#createHudFrame,buildHudFrame,joystick,thumbButtons,guardZoom docs/shared/status-hud/frame.css docs/shared/status-hud/menu-frame.js#createMenuFrame|
+|S36|血條、等級、狀態效果、快捷欄、怪物名牌、連擊與傷害數字、地名與目標、背包與任務頁，以及第 24 層樣式的介面外框與觸控鍵|可用|docs/shared/status-hud/README.md docs/shared/status-hud/status-hud.js#createStatusHud,hpView,levelView,touchHudOn,DEFAULT_LABELS,DEFAULT_COLORS docs/shared/status-hud/pages.js#createMenuPages docs/shared/status-hud/status-hud.css docs/shared/status-hud/frame.js#createHudFrame,buildHudFrame,removeHudFrame,joystick,thumbButtons,guardZoom docs/shared/status-hud/frame.css docs/shared/status-hud/menu-frame.js#createMenuFrame|
 |S37|合照按鈕：同伴進場、輪流擺姿勢、鏡頭推近、自動截圖加浮水印、預覽儲存或分享（姿勢與角色由樓層提供）|可用|docs/shared/group-photo/README.md docs/shared/group-photo/example.html docs/shared/group-photo/group-photo.js#createGroupPhoto,drawWatermark docs/shared/group-photo/group-photo-core.js#PHOTO_DEFAULTS,placeParty,entryPoint,nearestLandmark,partyHeading,frameShot,watermarkText,readiness,createTimeline,headingTo|
 |S38|手機實機測試用 FPS 顯示（網址加 ?fps=1，含 1% 低幀、最長幀與動態解析度比例）|可用|docs/shared/fps-meter/README.md docs/shared/fps-meter/example.html docs/shared/fps-meter/fps-meter.css docs/shared/fps-meter/fps-meter.js#createFpsMeter,fpsOn,frameStats,formatStats,PAUSE_MS|
 
@@ -296,7 +296,7 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 ### S36　狀態顯示層
 
-適用：樓層要顯示血條、等級、狀態效果、快捷欄、怪物血條與名牌、連擊、傷害數字、地名、目標與訊息，或要背包與任務記錄頁。來源：第 24 層。先讀 `docs/shared/status-hud/README.md`。`createStatusHud(config)` 不讀樓層資料，名稱、文字與顏色由 `config` 傳入，每幀 `render(state)`、`tick(dt)`。已有自己版面的樓層可用 `config.nodes` 交出節點，外觀不變。要和第 24 層同一套介面（圖示鈕列、角色名框、圓形攻擊與技能鍵、搖桿、隊伍切換、任務框、操作說明、選單外框）時用 `frame.js` 的 `createHudFrame` 與 `menu-frame.js`，按鈕、技能名稱與按鍵由設定傳入；S08 的 aincrad-hud 改為 `?hud=shared` 才開，兩者並存不互相覆蓋。執行 `node --test docs/shared/status-hud/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+適用：樓層要顯示血條、等級、狀態效果、快捷欄、怪物血條與名牌、連擊、傷害數字、地名、目標與訊息，或要背包與任務記錄頁。來源：第 24 層。先讀 `docs/shared/status-hud/README.md`。`createStatusHud(config)` 不讀樓層資料，名稱、文字與顏色由 `config` 傳入，每幀 `render(state)`、`tick(dt)`。已有自己版面的樓層可用 `config.nodes` 交出節點，外觀不變。要和第 24 層同一套介面（圖示鈕列、角色名框、圓形攻擊與技能鍵、搖桿、隊伍切換、任務框、操作說明、選單外框）時用 `frame.js` 的 `createHudFrame` 與 `menu-frame.js`，按鈕、技能名稱與按鍵由設定傳入；觸控二選一：預設用外框自己的觸控鍵；`?hud=shared` 時由 S08 的 aincrad-hud 負責，樓層在它載入後寫上 `<html data-hud="shared">`，外框的觸控鍵與血條就讓出。本模組不修改 aincrad-hud。離開時呼叫各自的 `dispose()`。執行 `node --test docs/shared/status-hud/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### S37　合照按鈕
 

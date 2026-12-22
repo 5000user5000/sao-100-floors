@@ -1,17 +1,22 @@
 // Shared status layer (S36): hit points, level, effects, quick bar, foe bars, combo, damage numbers, skill title,
 // place, objective, message and the folding key hints. It only draws; it never reads keys except the fold key, and it
 // knows no floor. A floor passes names, colours and its own nodes in `config`.
-// It stands beside docs/shared/aincrad-hud (the touch controls): every node it builds carries the class sh-*, its root
-// sits at z-index 30 below the touch HUD's 40, and it never touches .th-* nodes.
+// With <html data-hud="shared"> docs/shared/aincrad-hud has the touch controls and the HP bar, so the HP bar here stays
+// hidden. Every node this builds carries the class sh-*, and it never touches the nodes of the touch HUD.
 
 export const STATUS_HUD_VERSION = '0.1.0';
 
-export const DEFAULT_LABELS = {hp:'HP',level:'Lv.',max:'MAX',combo:'連擊',currency:'Col',quickSlot:'',effects:'狀態效果',fold:'H 說明'};
-export const DEFAULT_COLORS = {panel:'#132933d9',line:'#8babae',text:'#dff3ee',accent:'#ffda92',hp:'#7fdc8f',hpLow:'#f0645a',
+export const DEFAULT_LABELS = {hp:'HP',level:'Lv.',max:'MAX',combo:'連擊',currency:'Col',quickSlot:'',effects:'狀態效果',seconds:'秒',fold:'H 說明'};
+export const DEFAULT_COLORS = {box:'#132933f2',panel:'#132933d9',line:'#8babae',text:'#dff3ee',bright:'#fff',ink:'#142937',accent:'#ffda92',hp:'#7fdc8f',hpLow:'#f0645a',
   exp:'#7fc8ff',foe:'#f08a5a',foeWeak:'#ffda92',title:'#bbf0e6'};
 const PARTS = ['place','objective','message','hints','hp','level','effects','quick','foes','hits','combo','skillName'];
 
 const clamp01 = v => Math.min(1,Math.max(0,v));
+
+// True while docs/shared/aincrad-hud is the touch interface. The floor sets the mark once that HUD has loaded.
+export const touchHudOn = doc => doc?.documentElement?.dataset?.hud === 'shared';
+// [['--sh-hp-low','#f00']] from {hpLow:'#f00'}
+export const colorVars = (prefix, colors = {}) => Object.entries(colors).map(([k,v]) => [prefix+k.replace(/[A-Z]/g,c => '-'+c.toLowerCase()),v]);
 
 // Pure views, tested in node.
 export function hpView(hp, lowShare = .3) {
@@ -68,7 +73,8 @@ export function createStatusHud(config = {}) {
   const labels = {...DEFAULT_LABELS,...config.labels}, colors = {...DEFAULT_COLORS,...config.colors};
   const send = config.send ?? (() => {}), icon = config.icon ?? (() => null);
   const given = config.nodes ?? {};
-  let root = config.root;
+  let root = config.root, disposed = false;
+  const ownRoot = !root, vars = colorVars('--sh-',colors), hadClass = root?.classList.contains('sh-root');
   const missing = PARTS.filter(p => !given[p]);
   if (!root && missing.length) {
     root = doc.createElement('div');
@@ -78,7 +84,7 @@ export function createStatusHud(config = {}) {
   if (root) {
     root.classList.add('sh-root');
     if (config.name) root.dataset.floor = config.name;
-    for (const [k,v] of Object.entries(colors)) root.style.setProperty('--sh-'+k.replace(/[A-Z]/g,c => '-'+c.toLowerCase()),v);
+    for (const [k,v] of vars) root.style.setProperty(k,v);
   }
   const nodes = {...given};
   for (const part of missing) { nodes[part] = build(part,doc,labels); root.append(nodes[part]); }
@@ -87,7 +93,7 @@ export function createStatusHud(config = {}) {
 
   function health(hp) {
     const box = nodes.hp, view = hpView(hp);
-    box.hidden = !view;
+    box.hidden = !view || touchHudOn(doc);
     if (!view) return;
     text(box.querySelector('b'),view.text);
     box.classList.toggle('low',view.low);
@@ -109,12 +115,13 @@ export function createStatusHud(config = {}) {
     box.hidden = !list.length;
     if (box.dataset.key === key) return;
     box.dataset.key = key;
-    box.replaceChildren(...list.map(({id,name,glyph,left,share,text:about}) => {
+    box.replaceChildren(...list.map(({id,name,glyph,left,share,color,text:about}) => {
       const node = doc.createElement('span');
       node.className = id;
       node.textContent = glyph;
       node.title = name+'：'+about;
-      node.setAttribute('aria-label',name+' '+left+' 秒');
+      node.setAttribute('aria-label',name+' '+left+' '+labels.seconds);
+      if (color) node.style.color = color;
       node.dataset.left = left;
       node.style.setProperty('--left',share);
       return node;
@@ -186,16 +193,19 @@ export function createStatusHud(config = {}) {
   const after = config.foldAfter ?? 10, foldKey = config.foldKey ?? 'KeyH';
   let fought = 0, fighting = false, chosen = null, state = {};
   const fold = () => nodes.hints.classList.toggle('folded',shouldFold({ready:state.ready,status:state.status,chosen,fighting,fought,after}));
-  if (foldKey) globalThis.addEventListener?.('keydown',e => {
+  const view = doc.defaultView ?? globalThis;
+  const onKey = e => {
     if (e.code !== foldKey || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     chosen = !(chosen ?? (fighting && fought >= after));
     fold();
-  });
+  };
+  if (foldKey) view.addEventListener?.('keydown',onKey);
   nodes.hints.dataset.fold = labels.fold;
 
   return {
     nodes, labels, colors,
     tick(dt) {
+      if (disposed) return;
       const now = Boolean(state.combat?.foes?.length);
       if (now) fought += dt;
       if (now !== fighting) [fighting,chosen] = [now,null];
@@ -203,6 +213,7 @@ export function createStatusHud(config = {}) {
     },
     // state: {place, objective, warning, message, hints:[...], ready, status, hp, growth, effects, quick, wallet, combat}
     render(next) {
+      if (disposed) return state;
       state = {...state,...next};
       text(nodes.place,state.place);
       text(nodes.objective,[state.objective,state.warning].filter(Boolean).join('\n'));
@@ -216,6 +227,22 @@ export function createStatusHud(config = {}) {
       levels(state.growth);
       quickBar(state.quick,state.wallet);
       return state;
+    },
+    /** Removes the key listener and every node made here. Nodes the floor handed over stay, without what was drawn in them. */
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      view.removeEventListener?.('keydown',onKey);
+      for (const made of [quickButtons,bars,floats]) { for (const node of made.values()) node.remove(); made.clear(); }
+      nodes.effects.replaceChildren();
+      for (const k of ['key','order','fold','ready','up']) for (const node of [nodes.effects,nodes.quick,nodes.hints,nodes.level]) delete node.dataset[k];
+      nodes.hints.classList.remove('folded');
+      for (const part of missing) nodes[part].remove();
+      if (!root) return;
+      if (ownRoot) { root.remove(); return; }
+      for (const [k] of vars) root.style.removeProperty(k);
+      if (!hadClass) root.classList.remove('sh-root');
+      if (config.name) delete root.dataset.floor;
     }
   };
 }
