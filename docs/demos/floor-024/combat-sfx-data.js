@@ -1,5 +1,5 @@
 // Made by floors/floor-024/sfx/soundforge/build.py: how many takes each combat sound has, its loudness and how
-// far each play may stray in pitch. The files are sfx/combat/<id>-<n>.wav.
+// far each play may stray in pitch. The files are sfx/combat/<id>-<n>.mp3.
 export const takes = {
   'hit-fur':{n:3,gain:0.8,spread:0.05},
   'hit-fur-heavy':{n:2,gain:0.9,spread:0.05},

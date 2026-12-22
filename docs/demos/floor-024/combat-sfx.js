@@ -17,7 +17,7 @@ export function bankOf(ctx, fetcher = globalThis.fetch) {
   bank = {buffers:{},last:{}};
   banks.set(ctx,bank);
   if (fetcher && ctx.decodeAudioData) for (const [id,{n}] of Object.entries(takes)) for (let i = 1; i <= n; i++) {
-    fetcher(new URL(id+'-'+i+'.wav',base)).then(r => r.arrayBuffer()).then(data => ctx.decodeAudioData(data))
+    fetcher(new URL(id+'-'+i+'.mp3',base)).then(r => r.arrayBuffer()).then(data => ctx.decodeAudioData(data))
       .then(buffer => (bank.buffers[id] ??= []).push(buffer)).catch(() => { /* that take stays silent */ });
   }
   return bank;
