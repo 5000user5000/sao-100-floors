@@ -255,6 +255,7 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
   - 星星、太陽、月亮被雲遮住的地方，跟著新的形狀。
   - 只寫 `style` 不算改了天幕的外觀：天幕仍然是真實天空（見下方「天幕預設就是真實天空」）。
   - 執行中用 `setPreset()` 換 `style` 會重編 shader，跟換畫質等級一樣會頓一下。
+  - 截圖：`screenshots/clouds-soft-vs-sculpted.webp`（左邊 `soft`，右邊 `sculpted`；上面兩組是天幕的雲，下面兩組是主雲層的雲底）。這份說明的其他截圖拍的是原本柔和的雲。
 - **外緣的兩層雲（v0.3）**：塔外的雲有兩層，來源不同，分開說明。
   - **雲海（第 1 層下方）：依原作第 1 集結局的描寫（二手資料，未核對原文）和世界觀憲章 §1。** 艾恩葛朗特浮在一片雲海之上，第 1 集結局，城崩落時沉進下方的雲海。憲章的說法是「走到每層外緣時，能看到雲海」（`lore/world-charter.md` §1）；另參考首頁全塔圖。
     - 雲海是一整片被陽光照亮的白色雲海，在第 1 層地面下方約 1.6 km。
@@ -429,7 +430,9 @@ const visible = pole.el > edgeEl;                              // false：從懸
 - 只畫在天幕裡的東西：樓層自己的雲（`clouds`）、極光、接縫、星星的亮度，還有地平霾的形狀（天幕是 `horizonHaze × e^(−9×仰角)`，外緣是 `0.30 × e^(−14×仰角)`）。外緣不會補上這些：第 76 層以上的外緣是平流層，物理上就沒有雲。它們在天幕邊緣跟著 `edgeFadeDeg` 一起淡出。
 - 天幕的大氣（`atmosphere.turbidity`）沒寫時跟外緣一樣（主雲層以上的空氣比較乾淨）；寫了就照寫的值。`fog.density`、`fog.densityCurve`、`fog.heightM` 和 `weather` 是樓層自己的霧和雨雪，不算天幕的外觀。
 
-**沒有投影區的樓層**（`dome.areas` 只有 `blocked`，或是 `[]`）：外緣的天空是全塔共用的，樓層不能改，所以 `time`、`atmosphere`、`fog.color`、`fog.horizonHaze`、`clouds`、`weather` 的雨雪粒子、`stars`、`sun`、`moon`、`specials`、`dome.edgeFeatherM`／`seams`／`lightingFrom` 都**不起作用**。這時還有作用的只有 `clouds.style`（外緣主雲層雲底的畫法）、`dome.areas`、`dome.heightM`（樓層自己的結構在哪裡）、`fog.density`、`fog.densityCurve`、`weather`（只會加濃樓層的霧）和 `edge`，樓層一律由真正的太陽照亮。`presets/floor-080.json`、`floor-100.json` 都只寫這些欄位。第 80 層（草案）是例外：第 81 層底盤的天穹光盤沒有點亮，頭頂看到的是底盤的實體結構，所以整片寫 `blocked`；其他樓層照開頭「世界觀」的說明，頭頂是擬真天幕。
+**沒有投影區的樓層**（`dome.areas` 只有 `blocked`，或是 `[]`）：外緣的天空是全塔共用的，樓層不能改，所以 `time`、`atmosphere`、`fog.color`、`fog.horizonHaze`、`clouds`、`weather` 的雨雪粒子、`stars`、`sun`、`moon`、`specials`、`dome.edgeFeatherM`／`seams`／`lightingFrom` 都**不起作用**。這時還有作用的只有 `dome.areas`、`dome.heightM`（樓層自己的結構在哪裡）、`fog.density`、`fog.densityCurve`、`weather`（只會加濃樓層的霧）和 `edge`，樓層一律由真正的太陽照亮。`presets/floor-080.json`、`floor-100.json` 都只寫這些欄位。第 80 層（草案）是例外：第 81 層底盤的天穹光盤沒有點亮，頭頂看到的是底盤的實體結構，所以整片寫 `blocked`；其他樓層照開頭「世界觀」的說明，頭頂是擬真天幕。
+
+`clouds.style` 是例外：沒有投影區也有作用，因為它也決定外緣主雲層雲底的畫法。
 
 ### 霧隨時刻變化（`fog.densityCurve`）
 
@@ -474,7 +477,7 @@ const visible = pole.el > edgeEl;                              // false：從懸
 
 **極光（`aurora`）**：極光是一層一層往上疊的切片（`auroraSteps`），每片算 2～3 次雜訊，是天空裡最貴的部分。tier 的 `aurora`：2 = 完整（預設），1 = 便宜版（每片少算光芒閃動那一次雜訊），0 = 不畫。minimal 是 1，而且只疊 5 片。切片少於 16 片的等級（low、mobile、minimal），每個像素的切片位置會隨機錯開一點，原本一條一條的帶狀紋路變成細小的顆粒。極光不是重點的樓層，可以在建立天空前設 `SKY_QUALITY.minimal.aurora = 0`。
 
-**雲的畫法（`clouds`）**：tier 的 `clouds`：2 = 撕碎的細邊緣，天幕的雲和主雲層雲底都有（high、medium）；1 = 只有較粗的邊緣，而且只用在天幕的雲（low、mobile、minimal）；0 = 原本柔和的雲。樓層的 preset 寫 `clouds.style: "soft"` 時，每一級都是 0。
+**雲的畫法（`clouds`）**：tier 的 `clouds`：2 = 撕碎的細邊緣（粗的雜訊 3 層、細的 5 層），天幕的雲和主雲層雲底都有（high、medium）；1 = 只有較粗的邊緣（細的 2 層），而且只用在天幕的雲（low、mobile、minimal）；0 = 原本柔和的雲。樓層的 preset 寫 `clouds.style: "soft"` 時，每一級都是 0。
 
 每個效果都可以在 tier 裡設成 0 關掉（`twinkle`、`optics`、`nightGlow`），在建立天空之前修改 `SKY_QUALITY`，或之後呼叫 `setQuality()` 重建。
 
