@@ -8,6 +8,7 @@ import {
   LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL, localStorageAdapter, LEGACY_NOTICE, STORAGE_NOTICE,
 } from '../save.js';
 import { hpMax as statsHpMax } from '../../stats/stats-core.js';
+import * as SAVE from '../save.js';
 
 const FIXTURE = readFileSync(new URL('./fixtures/aincrad-save-mixed-floors.json', import.meta.url), 'utf8');
 const FLUTE = 'item-f021-soran-heirloom-flute';
@@ -1259,4 +1260,155 @@ test('明確標 key_item: false 的同 ID 一般物品不會被當成關鍵物�
     assert.equal(d.inventory.items[0].qty, 2);
     assert.equal(d.key_items.length, 1);
   }
+});
+
+// ---------- 暫存模式（startTemp）----------
+// 舊鍵讀不到：getItem 丟例外；所有呼叫都記錄下來
+const blockedLegacy = () => {
+  const calls = [];
+  return {
+    calls,
+    getItem: (k) => { calls.push(['get', k]); throw new Error('denied'); },
+    setItem: (k) => { calls.push(['set', k]); throw new Error('denied'); },
+    removeItem: (k) => { calls.push(['remove', k]); },
+  };
+};
+// 記錄所有寫入的主檔後端
+const spyAdapter = () => {
+  const a = memoryAdapter();
+  const writes = [];
+  const update = a.update.bind(a);
+  a.update = (fn, key) => update((raw) => { const o = fn(raw); for (const [k] of o?.puts || []) writes.push(k); return o; }, key);
+  a.writes = writes;
+  return a;
+};
+const tempSession = async (extra = {}) => {
+  const legacy = blockedLegacy();
+  const adapter = spyAdapter();
+  const posts = [];
+  let issues = 0;
+  const s = openSave({ floor: 24, adapter, legacy, channel: { postMessage: (m) => posts.push(m), addEventListener() {}, removeEventListener() {} }, dev: false, storage: null, onStorageIssue: () => issues++, ...extra });
+  return { legacy, adapter, posts, s, issues: () => issues };
+};
+const fakeDl = () => {
+  let name = null;
+  return {
+    get name() { return name; },
+    opts: {
+      document: { createElement: () => { const a = { click() { name = a.download; }, remove() {} }; return a; }, body: { appendChild() {} } },
+      URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
+      Blob: class { constructor(p) { this.size = p.join('').length; this.parts = p; } },
+    },
+  };
+};
+
+test('暫存：startTemp 回傳暫存狀態，主檔不寫、舊鍵不碰、不廣播、不呼叫 onStorageIssue', async () => {
+  const { legacy, adapter, posts, s, issues } = await tempSession();
+  assert.equal((await s.load()).reason, 'legacy-unreadable');
+  const before = legacy.calls.length;
+  const t = await s.startTemp();
+  assert.equal(typeof SAVE.TEMP_NOTICE?.zh, 'string');
+  assert.equal(t.ok, true);
+  assert.equal(t.status, 'empty');
+  assert.equal(t.temp, true);
+  assert.equal(t.backend, 'temp');
+  assert.equal(t.persistent, false);
+  assert.equal(t.notice, SAVE.TEMP_NOTICE);
+  const l0 = await s.load();
+  assert.equal(l0.status, 'empty');
+  assert.equal(l0.temp, true);
+  assert.equal(l0.notice, SAVE.TEMP_NOTICE);
+  const r = await s.patch((w) => w.setFlag('flag_f024_x', true));
+  assert.equal(r.ok, true);
+  assert.equal(r.temp, true);
+  assert.equal(r.persistent, false);
+  assert.equal(r.notice, SAVE.TEMP_NOTICE);
+  const r2 = await s.patch((w) => w.setFlag('flag_f024_y', true));
+  assert.equal(r2.ok, true);
+  const l = await s.load();
+  assert.equal(l.status, 'ok');
+  assert.equal(l.doc.world_flags.flag_f024_y, true);
+  assert.equal(l.notice, SAVE.TEMP_NOTICE);
+  const st = await s.storageStatus();
+  assert.deepEqual([st.backend, st.persistent, st.temp, st.reason, st.notice], ['temp', false, true, 'legacy-unreadable', SAVE.TEMP_NOTICE]);
+  const rep = await s.replace(null, { confirmed: true });
+  assert.equal(rep.ok, true);
+  assert.equal(rep.notice, SAVE.TEMP_NOTICE);
+  await s.backupStatus();
+  assert.equal((await s.exportFile(fakeDl().opts)).ok, true);
+  assert.equal(legacy.calls.length, before, '暫存期間一次舊鍵呼叫都沒有');
+  assert.equal(adapter.writes.length, 0, '正式主檔後端沒有任何寫入');
+  assert.equal(adapter.map.size, 0);
+  assert.equal(posts.length, 0);
+  assert.equal(issues(), 0);
+});
+
+test('暫存：importFile 只換暫存內容，exportFile 預設檔名加 -temp，自訂檔名不改', async () => {
+  const { legacy, adapter, s } = await tempSession();
+  await s.load();
+  await s.startTemp();
+  await s.patch((w) => w.setFlag('flag_f024_x', true));
+  const dl = fakeDl();
+  const e = await s.exportFile(dl.opts);
+  assert.match(e.filename, /-temp\.sao\.json$/);
+  assert.equal(e.restorable, true);
+  const dl2 = fakeDl();
+  assert.equal((await s.exportFile({ ...dl2.opts, filename: 'mine.sao.json' })).filename, 'mine.sao.json');
+  const n = legacy.calls.length;
+  const imp = await s.importFile({ size: FIXTURE.length, text: async () => FIXTURE }, { confirmed: true });
+  assert.equal(imp.ok, true);
+  assert.equal(imp.temp, true);
+  assert.equal(legacy.calls.length, n);
+  assert.equal(adapter.map.size, 0);
+});
+
+test('暫存：前置條件', async () => {
+  // 沒遇過 legacy-unreadable
+  const a = openSave({ floor: 24, adapter: memoryAdapter(), legacy: fakeLocalStorage(), channel: null, dev: false });
+  const ra = await a.startTemp();
+  assert.deepEqual([ra.ok, ra.status, ra.reason], [false, 'rejected', 'not-needed']);
+  // 主檔有內容
+  const raw = JSON.stringify(createDefault(24));
+  const b = openSave({ floor: 24, adapter: memoryAdapter(new Map([[SLOT, raw]])), legacy: blockedLegacy(), channel: null, dev: false });
+  await b.load();
+  assert.equal((await b.startTemp()).reason, 'not-needed');
+  // 先遇過再有主檔：另一個分頁在這之間寫了主檔
+  const m = new Map();
+  const c = openSave({ floor: 24, adapter: memoryAdapter(m), legacy: blockedLegacy(), channel: null, dev: false });
+  assert.equal((await c.load()).reason, 'legacy-unreadable');
+  m.set(SLOT, raw);
+  assert.equal((await c.startTemp()).reason, 'main-exists');
+  // 已降級
+  const d = openSave({ floor: 24, legacy: blockedLegacy(), channel: null, dev: false, storage: null, indexedDB: { open() { throw new Error('nope'); } } });
+  await d.load();
+  assert.equal((await d.startTemp()).reason, 'degraded');
+  // 唯讀 session
+  const e = openSave({ floor: 24, adapter: memoryAdapter(), legacy: blockedLegacy(), channel: null, dev: false, readOnly: true });
+  await e.load();
+  assert.equal((await e.startTemp()).reason, 'session');
+});
+
+test('暫存：重複呼叫不重置內容；舊鍵恢復後新 session 照常匯入，暫存內容不出現', async () => {
+  const m = new Map();
+  const ls = fakeLocalStorage();
+  let blocked = true;
+  const legacy = { getItem: (k) => { if (blocked) throw new Error('denied'); return ls.getItem(k); }, setItem: (k, v) => ls.setItem(k, v) };
+  const s1 = openSave({ floor: 24, adapter: memoryAdapter(m), legacy, channel: null, dev: false });
+  await s1.load();
+  await s1.startTemp();
+  await s1.patch((w) => w.setFlag('flag_f024_temp_only', true));
+  assert.equal((await s1.startTemp()).ok, true);
+  assert.equal((await s1.load()).doc.world_flags.flag_f024_temp_only, true);
+  blocked = false;
+  assert.equal((await s1.load()).temp, true, '同一個 session 仍是暫存');
+  assert.equal(ls.m.size, 0, '舊鍵沒被寫');
+  const old = createDefault(24); old.world_flags.flag_f024_old = true;
+  ls.m.set(LEGACY_KEY, JSON.stringify(old));
+  assert.equal(m.size, 0);
+  const s2 = openSave({ floor: 24, adapter: memoryAdapter(m), legacy, channel: null, dev: false });
+  const l = await s2.load();
+  assert.equal(l.source, 'legacy');
+  assert.equal(l.doc.world_flags.flag_f024_old, true);
+  assert.equal(l.doc.world_flags.flag_f024_temp_only, undefined);
+  assert.equal(l.temp, undefined);
 });
