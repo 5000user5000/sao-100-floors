@@ -137,7 +137,13 @@ html.xmas-still body>*:not(canvas){display:none!important}
 .round.gp-desk{width:44px;height:44px;background:#132933f2;border-color:#8babae}
 .gp-phone{position:fixed;z-index:2;right:26px;bottom:318px;width:40px;height:40px;display:none}
 @media not all and (pointer:fine) and (hover:hover){.gp-phone{display:grid}.gp-desk{display:none}}
-@media(max-height:520px) and (pointer:coarse){.gp-phone{right:20px;bottom:206px}}
+/* A phone on its side: the photo button goes under the minimap, clear of the quest box. The box takes the room down to the guard
+   key (186px from the foot) in whole lines, small type, so the last line is never cut; more text than that scrolls. */
+@media(max-height:520px) and (pointer:coarse){
+  :root:not([data-hud=shared]) .gp-phone{right:calc(var(--mini-right) + 20px);top:102px;bottom:auto;margin:var(--st) var(--sr) 0 0}
+  :root:not([data-hud=shared]) aside{--row:16px;padding:3px 9px 0;font-size:12px;line-height:var(--row);max-height:calc(100dvh - 259px - var(--st) - var(--sb));
+    max-height:calc(round(down,100dvh - 259px - var(--st) - var(--sb),var(--row)) + 5px);overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto}
+  :root:not([data-hud=shared]) aside :is(strong,div,#board){font-size:inherit;line-height:inherit;margin:0;padding:0}}
 @media(max-height:520px) and (pointer:coarse){#combat [data-act=dash]{right:152px;bottom:98px}#combat [data-act=main]{right:104px;bottom:143px}
   #combat [data-act=guard]{right:38px;bottom:152px}#combat [data-act=burst]{right:222px;bottom:62px}
   body:has(#combat:not([hidden])) #inspect{right:262px;bottom:4%}}
