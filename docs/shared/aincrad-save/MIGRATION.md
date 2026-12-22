@@ -1,18 +1,61 @@
 # 各層本地鍵對照表
 
-各樓層目前存在瀏覽器裡的鍵，對應到共用存檔的哪裡；或者應該繼續留在本地。盤點基準是 upstream `b832f8e6`（2026-12-22）。
+各樓層目前存在瀏覽器裡的鍵，對應到共用存檔的哪裡；或者應該繼續留在本地。盤點基準是 upstream `1bc50432`（2026-12-23）。表裡沒有的樓層或鍵，照下面的通則做。
 
 **這份只是對照，本 PR 沒有改任何樓層的程式。** 要不要改、什麼時候改，由各層層主決定。改的時候：
 
 - 每層只寫自己的 `flag_fNNN_*` 和 `floorNNN_world`；共用欄位透過 writer 修改（見 [README.md](README.md)）。
-- 舊鍵可以先保留。共用存檔還沒有資料時，從舊鍵讀一次並寫進共用存檔；確認可以正常遊玩後，再由層主決定何時停用舊鍵。
+- 舊鍵可以先保留，每層從自己的舊鍵搬一次。**不要用「共用存檔是空的」判斷要不要搬**：全站共用一份存檔，玩家去過別層之後就不是空的。寫法見下方「把本層的舊存檔搬進來」。
+- 確認可以正常遊玩後，再由層主決定何時停用舊鍵。
 - 偏好設定（語言、音量、畫質、按鍵）、單層的最佳紀錄和 sessionStorage 的暫存狀態，都留在本地，不搬進共用存檔。
 - 打倒 Boss 時呼叫 `clearBoss()`，只有它會寫入 `cleared_bosses` 並解鎖下一層。
 - 劇情道具（交給 NPC 之前都不能賣、丟、拿去合成的東西）要明確標成關鍵物品：不用裝備的用 `addKeyItem()` 放進 `key_items[]`；要能裝備的用 `addKeyItem({ category: 'equipment' })`，放在 `inventory.items` 並帶 `key_item: true`（`key_items[]` 裡的不能裝）；還留在 `inventory.items` 的舊資料標 `key_item: true`。`indestructible: true` 只表示沒有耐久（和 `systems/stats/stats.schema.json` 一致），不會擋販售或用掉，所以舊劇情道具如果只標了 `indestructible`，要另外補標記。一般的販售、丟棄保護只看 `key_items[]` 和 `key_item: true`；`hasKeyItem`、`addKeyItem`、`removeKeyItem` 在過渡期另外把**沒有 `key_item` 欄位、也沒有 `category`** 的同 ID 舊資料當成劇情物品候選（相容例外）。已經分類或標了 `key_item: false` 的是一般物品。所以舊劇情道具如果要補 `category`，要同時補 `key_item: true`；ID 可能和一般物品撞名的，遷移時也要先補上。
 - 舊裝備沒有 `category` 就裝不上（`equip` 回 `false`）。要先依樓層自己的物品表認出是裝備，才補 `category: 'equipment'`；不能靠名稱或耐久猜，認不出來就原樣保留並提示玩家。做法見下方「舊裝備補分類」。
-- 遷移前建議先讓玩家匯出一份備份。
+- 遷移前建議先讓玩家匯出一份備份。`exportFile()` 匯出的是共用存檔，不包含本層自己的舊鍵；共用存檔是空的時回 `empty`，照常往下搬就好。舊鍵保留不刪，就是本層舊進度的備份。
 
 `floorNNN_world` 裡的欄位名稱只是建議，由層主自己決定。
+
+## 把本層的舊存檔搬進來
+
+以第 30 層的 `sao_floor030_save` 為例，換成自己的樓層、鍵名和欄位。`save.load()` 回 `ok` 或 `empty` 之後呼叫，要在本層其他寫入之前：
+
+```js
+const OLD_KEY = 'sao_floor030_save';
+const MOVED_KEY = 'sao_floor030_save.moved';                 // 搬完的記號，留在本地
+const int = (v) => (Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0); // 共用存檔的數值要是整數
+
+function readOld() {
+  try {
+    if (localStorage.getItem(MOVED_KEY)) return null;        // 搬過了
+    const old = JSON.parse(localStorage.getItem(OLD_KEY));   // 沒有這個鍵時是 null
+    return old && typeof old === 'object' ? old : null;
+  } catch { return null; }                                   // 讀不到或壞掉：這次不搬、不做記號，舊鍵原文留著
+}
+
+export async function moveOldSave(save) {
+  const old = readOld();
+  if (!old) return { ok: true, moved: false };
+  const r = await save.patch((w) => {
+    if (w.world()?.moved_old_save) return false;             // 一定要在 patch 裡檢查：兩個分頁同時開也只搬一次
+    for (const [k, v] of Object.entries(old.flags ?? {}))
+      if (k.startsWith('flag_f030_')) w.setFlag(k, v);       // 只搬本層的旗標；混進一個別層的，整筆都不會寫入
+    w.addCol(int(old.col - 5000));                           // 5000 是本層試玩的起始金額，這裡只搬多賺的；由層主決定
+    w.addExp(int(old.exp));
+    w.addCrystals('healing', int(old.potions));
+    if (old.bossCleared) w.clearBoss();
+    w.setWorld({ ...w.world(), quest_step: int(old.questStep), hp: int(old.hp), moved_old_save: true });
+    return true;
+  });
+  if (r.ok && r.persistent) try { localStorage.setItem(MOVED_KEY, '1'); } catch { /* 存檔裡還有一個記號 */ }
+  return { ...r, moved: r.ok && r.value };                   // ok 是 false 時沒有搬，原因在 reason；下次載入會再試
+}
+```
+
+- **兩個記號都要。** 存檔裡的 `moved_old_save` 和進度在同一次寫入，兩個分頁不會各搬一次。本地的 `MOVED_KEY` 擋的是「重新開始」：玩家在任何一層重新開始，存檔裡的記號都會一起清掉，沒有它，舊進度又會搬回來。
+- 之後用 `setWorld` 改本層狀態時，記得帶上原有欄位（`{ ...w.world(), … }`），不要洗掉記號。
+- 只存在記憶體時（`persistent: false`）不做本地記號，下次正常載入時再搬。
+- HP 先留在本層的狀態裡。要寫進 `player` 時，順序是先 `raiseLevel(本層等級)`，回 `true` 才用 `setPlayer({ hp_max, hp })` 一起寫；只寫 `hp` 可能會超過上限。
+- 同一種東西搬移、購買、使用都要放同一個地方。例如藥水搬進 `crystals.healing`，商店賣的和「使用藥水」扣的也要是它。
 
 ## 舊裝備補分類
 
@@ -38,7 +81,7 @@ await save.patch((w) => {
 
 | 鍵 | 用途 | 對應 |
 |---|---|---|
-| `sao_player_id` | 登入畫面的玩家名稱（`docs/shared/link-start-login.js`） | 建立新存檔時帶入 `player.handle`。登入畫面繼續用這個鍵當預設值 |
+| `sao_player_id` | 登入畫面的玩家名稱（`docs/shared/link-start-login.js`） | 模組建立新存檔時自動帶入 `player.handle`，樓層不用自己寫。登入畫面繼續用這個鍵當預設值 |
 | `sao_ui_sfx` | 網站介面音效開關（`docs/app.js`） | 留在本地 |
 | `sao_save_state` | 舊的共用存檔，目前只有第 15 層讀寫 | 模組只在確認共用存檔是空的時匯入一次；之後每次成功寫入單向鏡像回這個鍵，不回讀。舊鍵不能匯入時保留原文。見下方「第 15 層」 |
 | IndexedDB `aincrad-save` / `saves` / `main` | 本模組的共用存檔 | 不要手動清除 |
@@ -66,7 +109,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 |---|---|---|
 | `f007_bag_v1` | 背包（字串陣列） | `pass_vip_beach`、`quest_sealed_ledger` → `key_items[]`；`spice_heat_resistant` → `inventory.items`（`consumable`）；`la_wyrm_reverse_scale` → `inventory.items`（`material`）並用 `addLastAttackBonus()` 記入 `progression.last_attack_bonuses` |
 | `f007_life_v1` | 料理、釣魚熟練度和圖鑑 | `floor007_world.life` |
-
+| `f007_discovery_v1` | 首次發現的紀錄 | `floor007_world.discovery` |
 | `floor007-casino-v1` | 賭場：持有的獎品、已領獎、已解鎖、籌碼餘額、每日次數、搬貨勞務的領取日期（`labourDate`） | 獎品裡的裝備 → `inventory.items`（`equipment`），回復水晶 → `inventory.crystals.healing`；籌碼是賭場籌碼不是 Col，和已領、已解鎖一起放 `floor007_world.casino`（要不要換算成 Col 由層主決定）；每日次數、搬貨勞務的領取日期和牌局暫存留在本地 |
 | `f007_lang`、`f007_ui_collapsed` | 語言、介面收合 | 留在本地 |
 
@@ -93,7 +136,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 - `boss.html` 只讀 `sao_save_state` 來判斷有沒有存檔，也讀 `sao_player_id`，不寫入。
 - 網址帶 `?dev=1` 時，兩個寫入點都只寫 session 鍵 `floor-015:dev:progress`，不寫舊鍵（第一次讀取可以讀舊鍵的內容）。這個 session 鍵留在 session。
 
-過渡期：第 15 層仍讀寫舊鍵。共用主檔建立後，第 15 層後續寫入舊鍵的進度不會自動合併。其他樓層透過共用模組成功寫入正式主檔，且舊鍵鏡像成功時，舊鍵會更新為共用主檔的內容；此時第 15 層下次可能讀不到上次只存在舊鍵的進度。單純 `load()` 不會鏡像；儲存裝置出問題而降級時、樓層關掉鏡像時，或瀏覽器拒絕寫入 localStorage 時，舊鍵也不會更新。遷移前建議先備份，再由層主與站長協調接入順序。目前還沒有樓層改用模組，所以現在不會發生；站長在第 15 層遷移、實機驗證後把 `LEGACY_MIRROR` 改成 `false`。
+過渡期：第 15 層仍讀寫舊鍵。共用主檔建立後，第 15 層後續寫入舊鍵的進度不會自動合併。其他樓層透過共用模組成功寫入正式主檔，且舊鍵鏡像成功時，舊鍵會更新為共用主檔的內容；此時第 15 層下次可能讀不到上次只存在舊鍵的進度。單純 `load()` 不會鏡像；儲存裝置出問題而降級時、樓層關掉鏡像時，或瀏覽器拒絕寫入 localStorage 時，舊鍵也不會更新。遷移前建議先備份，再由層主與站長協調接入順序。目前只有第 16 層改用模組（打倒 Boss 時寫入），第 15 層還沒有；站長在第 15 層遷移、實機驗證後把 `LEGACY_MIRROR` 改成 `false`。
 
 第 15 層改用模組時，`floor015_world` 可以保留，其中的 `col`、`lv`、`exp`、`hp` 可以改用 `player.*`；`items` → `inventory.items`（`consumable`）；`materials` → `inventory.items`（`material`）；裝備 → 物品放 `inventory.items`（`category: equipment`，劇情裝備用 `addKeyItem()`），穿在身上的再用 `equip()` 寫入 `inventory.equipped`；匯入進來沒有分類的舊裝備照「舊裝備補分類」處理，`equip` 回 `false` 時保留物品並提示玩家。Boss 勝利呼叫 `clearBoss()`。版本字串交給模組處理（只升不降）。
 
@@ -101,9 +144,13 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 
 | 鍵 | 內容 | 對應 |
 |---|---|---|
-| `sao_floor016_save` | `{flags, quest, col}` | `flag_f016_*` → `world_flags`；`quest` → `floor016_world.quest_step`；`col` → `player.col` |
+| `sao_floor016_v2` | 現在的主程式 `main.js`：任務步驟、擊殺數、水閘、藥、是否打倒 Boss | `floor016_world` |
+| `sao_floor016_prefs` | 畫質、音量等偏好 | 留在本地 |
+| `sao_floor016_save` | 舊版世界 `classic.html`（`game.js`、`boss.html`）的 `{flags, quest, col}` | `flag_f016_*` → `world_flags`；`quest` → `floor016_world.quest_step`；`col` → `player.col` |
 
-本層會在本地把 `flag_f015_cableway_reinforced`、`flag_f015_salt_convoy_canyon_route` 預設為 true（`game.js`）。模組不接受寫入別層的旗標，所以遷移時這兩個值可以改成從共用存檔讀取，沒有時再用本地預設值。Boss 勝利目前只設 `flag_f016_water_ledger_to_f017`，可以另外呼叫 `clearBoss()`。
+主程式打倒 Boss 時已經透過本模組寫入共用存檔：兩個 `flag_f016_*`、`clearBoss()`、最後一擊獎勵和獎勵物品。其餘進度還在 `sao_floor016_v2`。
+
+舊版世界會在本地把 `flag_f015_cableway_reinforced`、`flag_f015_salt_convoy_canyon_route` 預設為 true（`game.js`）。模組不接受寫入別層的旗標，所以遷移時這兩個值可以改成從共用存檔讀取，沒有時再用本地預設值。
 
 ## 第 20 層
 
@@ -123,7 +170,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 | `floor-024:combat` | 戰鬥紀錄（`boss.js`、`ecology.js` 共用），含 `bellback`（是否打倒）和 `kills` | `bellback === true` 可補 `clearBoss()`；是否算本層 Boss 由層主確認；其餘留在本地或放 `floor024_world` |
 | `floor-024:map`、`floor-024.bells`、`floor-024.bells.map` | 地點、路線、任務步驟、看過的地圖 | `floor024_world.map` 或 `floor024_world.quest` |
 | `floor-024:stops` | 路石（共用旅行模組存的已造訪路石） | `floor024_world.stops` |
-| `floor-024:story`、`floor-024:board`、`floor-024:ruler`、`floor-024:ruler-lock`、`floor-024:winter`、`floor-024:pets`、`floor-024:chests`、`floor-024:herbs`、`floor-024:mastery`、`floor-024:skills`、`floor-024:loadout` | 劇情、任務板、支線、冬季事件、寵物、寶箱、採集、熟練度、技能與配置 | `floor024_world`；技能和配置要不要放共用存檔，由層主決定 |
+| `floor-024:story`、`floor-024:board`、`floor-024:ruler`、`floor-024:ruler-lock`、`floor-024:winter`、`floor-024:pets`、`floor-024:chests`、`floor-024:herbs`、`floor-024:mastery`、`floor-024:skills`、`floor-024:loadout`、`floor-024:fishing`、`floor-024:mining`、`floor-024:life`、`floor-024:quest-log`、`floor-024:stall` | 劇情、任務板、支線、冬季事件、寵物、寶箱、採集、熟練度、技能與配置、釣魚、採礦、生活技能、任務紀錄、攤位 | `floor024_world`；技能和配置要不要放共用存檔，由層主決定 |
 | `floor-024:growth`、`floor-024:wallet` | 等級經驗、Col | `player.*`（要不要加總由層主決定） |
 | `floor-024:bag`、`floor-024:gear`、`floor-024:shop` | 背包、裝備和耐久、商店 | 物品 → `inventory.items`（逐項標分類）；裝備 → `inventory.equipped`；商店留在 `floor024_world` |
 | `floor-024:hero`、`floor-024:settings` | 選的角色、偏好 | 留在本地 |
@@ -154,9 +201,13 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 
 | 鍵 | 內容 | 對應 |
 |---|---|---|
-| `sao_floor030_save` | `{col, exp, potions, questStep, flags, hp, bossCleared}` | 旗標 → `world_flags`；`questStep` → `floor030_world.quest_step`；`bossCleared` → `clearBoss()`；`col`、`exp`、`hp` → `player.*`；`potions` → `inventory.crystals.healing` 或 `inventory.items`（`consumable`） |
+| `sao_floor030_save` | `{col, exp, potions, questStep, flags, hp, bossCleared}` | `flag_f030_*` → `world_flags`；`questStep` → `floor030_world.quest_step`；`bossCleared` → `clearBoss()`；`col`、`exp` → `addCol()`、`addExp()`；`hp` → `floor030_world.hp`；`potions` → `inventory.crystals.healing`（或 `inventory.items` 的 `consumable`，二選一，購買和使用要一致） |
 
-本地的預設 Col 是 5000。如果遷移時把它加到共用存檔的 `player.col`，玩家每次都會多拿 5000 Col，可以視設計決定。
+完整寫法見上方「把本層的舊存檔搬進來」。
+
+- `flags` 裡也會有第 29 層的 `flag_f029_unfinished_route_to_f030`。別層的旗標不能寫，搬的時候略過，要用時從共用存檔讀。
+- `hp` 可能是小數（藥水回復上限的 35%），先取整數。
+- 本地的預設 Col 是 5000。連它一起加到共用存檔，玩家會多拿 5000 Col，要不要扣掉由層主決定。
 
 ## 第 32 層
 
@@ -229,6 +280,12 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 |---|---|---|
 | `dolvarren-068-v02` | 梯子、升降機、門栓等機關狀態、抄本、到過的地點 | 目前的鍵名是 `f068_*`（共用存檔的旗標命名是 `flag_fNNN_*`）；要讓其他樓層讀到的，可以取 `flag_f068_*` 名稱寫入 `world_flags`；`f068_pin` 是字串狀態，和其餘機關狀態放 `floor068_world`；`f068_hound_cleared` 是否算本層 Boss，由層主確認 |
 
+## 第 73 層
+
+| 鍵 | 內容 | 對應 |
+|---|---|---|
+| `sao_f073_llm_config_v1` | NPC 對話用的語言模型設定，含玩家自己輸入的 API 金鑰 | 留在本地，**不要搬**。共用存檔可以匯出成檔案，金鑰會跟著流出去 |
+
 ## 第 76 層
 
 | 鍵 | 內容 | 對應 |
@@ -284,7 +341,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 | 85 | 有，`flag_f085_trihead_defeated` |
 | 90 | 目前沒有 Boss 紀錄，由層主確認 |
 | 15 | 有（`sao_save_state`） |
-| 16 | 只有任務旗標 |
+| 16 | 有，`sao_floor016_v2` 的 `cleared`；打倒時也已呼叫 `clearBoss()` |
 | 20 | 從稱號推得出來 |
 | 24 | 戰鬥紀錄的 `bellback` 和旗標 `flag_f024_bellback_defeated`，是否算本層 Boss 由層主確認 |
 | 68 | 有對應的旗標，是否算本層 Boss 由層主確認 |
