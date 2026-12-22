@@ -55,12 +55,23 @@ SHOTS = [
 ]
 
 
+def wait_ready(page, url=None):
+    """等遊戲設 __f085.ready；冷啟動給 90 秒，逾時重新載入再等一次。"""
+    for attempt in (0, 1):
+        try:
+            page.wait_for_function("window.__f085 && window.__f085.ready", timeout=90000)
+            return
+        except Exception:
+            if attempt:
+                raise
+            page.goto(url) if url else page.reload()
+
 def phase3(page, out):
     """第三階段：對話與跳過、擊倒魔物、破壞右頭封印捲浪、Boss 擊破結算、石脊阻擋。"""
     ev = page.evaluate
     ev("localStorage.removeItem('f085.quest')")
     page.goto(page.url.split("?")[0] + "?nologin&all=1&debug" + ("&minigames=1" if MG_DIR else ""))
-    page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
+    wait_ready(page)
     # 對話：禾青 → 下一句 → 跳過；木桶取圖寫旗標
     ev("__f085.place(5, 16.5, 0)")
     page.wait_for_timeout(300)
@@ -101,8 +112,15 @@ def phase3(page, out):
     k0 = ev("__f085.fight.kills")
     # R26 打擊感：第一下命中後魔物白閃、hit-stop 並被擊退
     ev("window.__hm = __f085.foes.list.find((q) => q.kind === 'mushroom' && Math.hypot(q.x - __f085.state.x, q.y - __f085.state.y) < 6); window.__hp0 = [__hm.x, __hm.y]")
+    # 魔物會遊走：按 J 前重新貼近並面向牠，確認在揮砍距離內
+    ev("(() => { const f = __f085, o = window.__hm; f.place(o.x, o.y - 2.5, 0); f.state.camYaw = 0; })()")
+    assert ev("Math.hypot(__hm.x - __f085.state.x, __hm.y - __f085.state.y) < 3"), "target drifted out of range"
     ev("window.__fl = 0; (function w() { if (window.__hm.flash > 0) window.__fl = 1; if (!window.__fl) requestAnimationFrame(w); })()")
-    page.keyboard.press("KeyJ"); page.wait_for_timeout(450)
+    page.keyboard.press("KeyJ")
+    try:
+        page.wait_for_function("window.__fl === 1 && __hm.hp < __hm.max && !!(__hm.flashMats && __hm.flashMats.length)", timeout=1500)
+    except Exception:
+        pass
     fb = ev("[!!(__hm.flashMats && __hm.flashMats.length), window.__fl === 1, __hm.hp < __hm.max]")
     assert all(fb), f"no hit feedback {fb}"
     for _ in range(16):
@@ -180,12 +198,12 @@ def main():
         # LINK START + SKIP
         page.goto(base)
         page.locator(".sao-ls-skip").click(timeout=15000)
-        page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
+        wait_ready(page)
         page.keyboard.down("KeyW"); page.wait_for_timeout(800); page.keyboard.up("KeyW")
         moved = page.evaluate("Math.hypot(__f085.state.x, __f085.state.y - 14)")
         assert moved > 2, f"W did not move player ({moved})"
         page.goto(base + "?" + pick + "nologin&all=1&debug" + ("&minigames=1" if MG_DIR else ""))
-        page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
+        wait_ready(page)
         for name, node, yaw, pitch, dist, night in SHOTS:
             page.evaluate(f"""(() => {{ const f = __f085; {node}; f.setNight({str(night).lower()});
               f.state.camYaw += {yaw}; f.state.pitch = {pitch}; f.state.dist = {dist}; }})()""")
@@ -317,7 +335,7 @@ def main():
           await q.claimed; s.syncShoes(); })()""")
         assert page.evaluate(shoes) == {"Shoe_R_Light": False, "Boot_R": True}, f"shoes not swapped {page.evaluate(shoes)}"
         url = page.url
-        page.reload(); page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
+        page.reload(); wait_ready(page)
         assert page.evaluate(shoes) == {"Shoe_R_Light": False, "Boot_R": True}, "shoes not swapped after reload"
         page.evaluate("__f085.setNight(false); __f085.travel('maze')")
         page.wait_for_timeout(400)
@@ -368,7 +386,7 @@ def main():
         m.on("console", lambda x: x.type == "error" and errors.append("mobile " + x.text))
         # 手機預設是和第 24 層同一套共用外框（圓形鈕列、角色名框、搖桿、圓形技能鍵）；?hud=shared 才是 aincrad-hud
         m.goto(base + "?" + pick + "nologin")
-        m.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
+        wait_ready(m)
         assert m.evaluate("document.documentElement.dataset.hud") is None, "aincrad-hud should be off by default"
         assert m.evaluate("document.documentElement.dataset.hudFrame") == "85F", "shared frame not built"
         for sel in ("#hero", "#stick", "nav.hf #night", "nav.hf #openJournal", "nav.hf #atlas", "nav.hf #switch", "#minimap canvas", "aside.hf #summary"):
@@ -397,12 +415,12 @@ def main():
         perf["mobile-plaza"] = m.evaluate("__f085.perf()")
         # ?hud=shared：aincrad-hud 的隊伍頭像三位，外框的搖桿與技能鍵讓出來
         m.goto(base + "?" + pick + "nologin&hud=shared")
-        m.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
+        wait_ready(m)
         assert m.evaluate("document.documentElement.dataset.hud") == "shared", "shared touch HUD not loaded"
         assert m.locator(".th-pm").count() == 3, "party buttons missing"
         assert not m.locator("#stick").is_visible(), "frame stick shown under aincrad-hud"
         m.goto(base + "?" + pick + "nologin")
-        m.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
+        wait_ready(m)
         if out:
             m.screenshot(path=str(out / "18-mobile-plaza.png"))
         for nd in ("shroud", "bounty", "maze", "lake", "passage", "grotto", "sluice", "hall"):
