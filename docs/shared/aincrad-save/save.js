@@ -17,6 +17,8 @@ export const LEGACY_KEY = 'sao_save_state';
 export const EXPORT_KEY = 'last-export';
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 export const CATEGORIES = ['equipment', 'consumable', 'material'];
+// addKeyItem 帶 category 時，extra 只接受這些物品欄位
+const KEY_ITEM_EXTRA = ['indestructible', 'durability', 'enhance_level', 'crafted_by'];
 // 停止鏡像的開關：第 15 層改用本模組、實機驗證後，由站長在這裡改成 false（全站一起停）。
 // false 時不再寫回舊鍵；共用存檔是空的時仍會從舊鍵匯入一次。
 export const LEGACY_MIRROR = true;
@@ -180,7 +182,11 @@ export function hasKeyItem(doc, id) {
 }
 export function itemsByTab(doc) {
   const tabs = { equipment: [], consumable: [], material: [], uncategorized: [], key: clone(doc?.key_items || []) };
-  for (const it of doc?.inventory?.items || []) (tabs[it.category] || tabs.uncategorized).push(clone(it));
+  for (const it of doc?.inventory?.items || []) {
+    // 舊資料標了 key_item: true 又沒有分類 → 關鍵物品分頁；有分類的留在原分頁（畫面看 key_item 藏販售、丟棄）
+    const home = tabs[it.category] ? it.category : it.key_item === true ? 'key' : 'uncategorized';
+    tabs[home].push(clone(it));
+  }
   tabs.crystals = clone(doc?.inventory?.crystals || {}); // 介面放在「消耗品」分頁
   return tabs;
 }
@@ -246,9 +252,37 @@ function makeWriter(doc, me, floor, log) {
       }
       return true;
     },
-    addKeyItem({ item_id, name_zh, name_en }) {
+    // 只刪 inventory.items 的指定那一格（index 用同一個 patch 裡的 w.get() 取得）；不跨格扣
+    removeItemAt(index, { item_id, qty = 1 } = {}) {
+      if (!isInt(index, 0)) throw new TypeError('index must be a non-negative integer');
       if (typeof item_id !== 'string' || !item_id) throw new TypeError('item_id');
+      if (!isInt(qty, 1)) throw new TypeError('qty must be a positive integer');
+      const it = doc.inventory.items[index];
+      if (!it || it.item_id !== item_id) return false;
+      if (it.key_item === true || isKey(item_id))
+        throw new Error(`${item_id} is a key item and cannot be sold, dropped or destroyed`);
+      if (qty > it.qty) return false;
+      it.qty -= qty;
+      if (it.qty === 0) doc.inventory.items.splice(index, 1);
+      return true;
+    },
+    addKeyItem({ item_id, name_zh, name_en, category, ...extra }) {
+      if (typeof item_id !== 'string' || !item_id) throw new TypeError('item_id');
+      if (category !== undefined) {
+        // 可裝備的劇情物品：放在 inventory.items，帶 category 與 key_item: true
+        if (!CATEGORIES.includes(category)) throw new TypeError(`category: ${category}`);
+        for (const k of Object.keys(extra))
+          if (!KEY_ITEM_EXTRA.includes(k)) throw new Error(`extra.${k} is not allowed`);
+        if (hasKeyItem(doc, item_id)) return false;
+        const entry = { item_id, qty: 1, category, key_item: true, from_floor: floor, obtained_at_iso: new Date().toISOString() };
+        if (name_zh) entry.name_zh = name_zh;
+        if (name_en) entry.name_en = name_en;
+        doc.inventory.items.push({ ...entry, ...clone(extra) });
+        return true;
+      }
       if (keyIds().has(item_id)) return false;
+      // 已有帶分類的關鍵物品時不搬動
+      if (doc.inventory.items.some((it) => it.item_id === item_id && it.key_item === true && CATEGORIES.includes(it.category))) return false;
       // 過渡期：若舊存檔把它放在 items，搬一個過來（不碰標了 key_item: false 的一般物品）
       const i = legacyKeyIndex(doc.inventory.items, item_id);
       if (i >= 0 && --doc.inventory.items[i].qty === 0) doc.inventory.items.splice(i, 1);
@@ -278,7 +312,10 @@ function makeWriter(doc, me, floor, log) {
     equip(slot, item_id) {
       if (!EQUIP_SLOTS.includes(slot)) throw new TypeError(`slot: ${slot}`);
       if (item_id != null && typeof item_id !== 'string') throw new TypeError('equipped item_id must be a string or null');
+      // 只能裝背包裡分類為 equipment 的物品；key_items[] 的項目不能裝
+      if (item_id != null && !doc.inventory.items.some((it) => it.item_id === item_id && it.category === 'equipment')) return false;
       doc.inventory.equipped[slot] = item_id ?? null;
+      return true;
     },
     addCrystals(kind, delta) {
       if (!CRYSTALS.includes(kind)) throw new TypeError(`crystal: ${kind}`);

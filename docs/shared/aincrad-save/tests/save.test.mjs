@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  openSave, memoryAdapter, inspect, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
+  openSave, memoryAdapter, inspect, validate, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
   LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL, localStorageAdapter, LEGACY_NOTICE, STORAGE_NOTICE,
 } from '../save.js';
 import { hpMax as statsHpMax } from '../../stats/stats-core.js';
@@ -1259,4 +1259,139 @@ test('明確標 key_item: false 的同 ID 一般物品不會被當成關鍵物�
     assert.equal(d.inventory.items[0].qty, 2);
     assert.equal(d.key_items.length, 1);
   }
+});
+
+// ---------- removeItemAt、可裝備的關鍵物品、equip 檢查 ----------
+const KW = 'item-f099-story-blade';
+const fresh = () => session(80, { raw: JSON.stringify(createDefault(80, 'T')) });
+const gear = (w, id, durability) => w.addItem(id, 1, { category: 'equipment', durability });
+
+test('removeItemAt：同名兩把不同耐久，只刪指定那一把', async () => {
+  const { adapter, s } = fresh();
+  await s.patch((w) => { gear(w, 'blade-x', 100); gear(w, 'blade-x', 200); });
+  const r = await s.patch((w) => {
+    const i = w.get().inventory.items.findIndex((it) => it.item_id === 'blade-x' && it.durability === 100);
+    assert.equal(w.removeItemAt(i, { item_id: 'blade-x' }), true);
+  });
+  assert.equal(r.ok, true);
+  assert.deepEqual(stored(adapter).inventory.items.map((it) => it.durability), [200]);
+});
+
+test('removeItemAt：index 越界、item_id 不符回 false；qty 超過該格不跨格扣', async () => {
+  const { adapter, s } = fresh();
+  await s.patch((w) => { w.addItem('ore', 2, { category: 'material' }); w.addItem('ore', 1, { category: 'material', durability: 5 }); });
+  await s.patch((w) => {
+    assert.equal(w.removeItemAt(9, { item_id: 'ore' }), false);
+    assert.equal(w.removeItemAt(0, { item_id: 'other' }), false);
+    assert.equal(w.removeItemAt(0, { item_id: 'ore', qty: 3 }), false, '不跨格');
+    assert.equal(w.removeItemAt(0, { item_id: 'ore', qty: 1 }), true);
+  });
+  assert.deepEqual(stored(adapter).inventory.items.map((it) => it.qty), [1, 1]);
+  await s.patch((w) => assert.equal(w.removeItemAt(0, { item_id: 'ore', qty: 1 }), true));
+  assert.equal(stored(adapter).inventory.items.length, 1, '歸 0 刪格');
+});
+
+test('removeItemAt：關鍵物品丟例外；參數型別錯丟 TypeError', async () => {
+  const { s } = fresh();
+  await s.patch((w) => w.addKeyItem({ item_id: KW, category: 'equipment' }));
+  await rejected(s.patch((w) => w.removeItemAt(0, { item_id: KW })), /key item/);
+  await s.patch((w) => {
+    assert.throws(() => w.removeItemAt(-1, { item_id: 'a' }), TypeError);
+    assert.throws(() => w.removeItemAt(1.5, { item_id: 'a' }), TypeError);
+    assert.throws(() => w.removeItemAt('0', { item_id: 'a' }), TypeError);
+    assert.throws(() => w.removeItemAt(0), TypeError);
+    assert.throws(() => w.removeItemAt(0, { item_id: '' }), TypeError);
+    assert.throws(() => w.removeItemAt(0, { item_id: 'a', qty: 0 }), TypeError);
+    assert.throws(() => w.removeItemAt(0, { item_id: 'a', qty: 1.5 }), TypeError);
+  });
+});
+
+test('addKeyItem 帶 category：放進 inventory.items 並標 key_item，再加回 false，通過驗證', async () => {
+  const { adapter, s } = fresh();
+  await s.patch((w) => {
+    assert.equal(w.addKeyItem({ item_id: KW, name_zh: '劇情劍', category: 'equipment', indestructible: true }), true);
+    assert.equal(w.addKeyItem({ item_id: KW, category: 'equipment' }), false);
+    assert.equal(w.addKeyItem({ item_id: KW }), false, '不帶 category 也不搬動');
+    assert.equal(w.hasKeyItem(KW), true);
+  });
+  const d = stored(adapter);
+  assert.equal(d.key_items.length, 0);
+  const it = d.inventory.items[0];
+  assert.equal(it.qty, 1);
+  assert.equal(it.key_item, true);
+  assert.equal(it.category, 'equipment');
+  assert.equal(it.indestructible, true);
+  assert.equal(it.from_floor, 80);
+  assert.equal(typeof it.obtained_at_iso, 'string');
+  assert.deepEqual(validate(d), []);
+  upstreamValid(d);
+});
+
+test('addKeyItem 帶 category：非法 category、extra 的保留欄位丟錯', async () => {
+  const { s } = fresh();
+  await s.patch((w) => {
+    assert.throws(() => w.addKeyItem({ item_id: 'k', category: 'key' }), TypeError);
+    assert.throws(() => w.addKeyItem({ item_id: 'k', category: 'equipment', qty: 5 }), /not allowed/);
+    assert.throws(() => w.addKeyItem({ item_id: 'k', category: 'equipment', key_item: false }), /not allowed/);
+    assert.throws(() => w.addKeyItem({ item_id: 'k', category: 'equipment', bogus: 1 }), /not allowed/);
+  });
+});
+
+test('addKeyItem 不帶 category：舊行為不變；過渡期無分類舊資料照搬，有分類的不搬', async () => {
+  const doc = JSON.parse(FIXTURE);
+  doc.inventory.items.push({ item_id: 'old-k', qty: 1, key_item: true });
+  doc.inventory.items.push({ item_id: 'new-k', qty: 1, key_item: true, category: 'equipment' });
+  const { adapter, s } = session(80, { raw: JSON.stringify(doc) });
+  await s.patch((w) => {
+    assert.equal(w.addKeyItem({ item_id: 'old-k' }), true);
+    assert.equal(w.addKeyItem({ item_id: 'new-k' }), false, '有分類的不搬');
+  });
+  const d = stored(adapter);
+  assert.deepEqual(d.key_items.map((k) => k.item_id).filter((x) => x.endsWith('-k')), ['old-k']);
+  assert.equal(d.inventory.items.some((it) => it.item_id === 'old-k'), false);
+  assert.equal(d.inventory.items.some((it) => it.item_id === 'new-k'), true);
+});
+
+test('itemsByTab：無分類 key_item → key；有分類 key_item 留原分頁；無欄位無分類 → 未分類', () => {
+  const tabs = itemsByTab({ key_items: [{ item_id: 'top', qty: 1 }], inventory: { items: [
+    { item_id: 'a', qty: 1, key_item: true },
+    { item_id: 'b', qty: 1, key_item: true, category: 'equipment' },
+    { item_id: 'c', qty: 1 },
+    { item_id: 'd', qty: 1, key_item: false },
+  ] } });
+  assert.deepEqual(tabs.key.map((k) => k.item_id), ['top', 'a']);
+  assert.deepEqual(tabs.equipment.map((k) => k.item_id), ['b']);
+  assert.deepEqual(tabs.uncategorized.map((k) => k.item_id), ['c', 'd']);
+});
+
+test('equip：只接受背包裡分類為 equipment 的物品；null 卸下', async () => {
+  const { adapter, s } = fresh();
+  await s.patch((w) => {
+    w.addKeyItem({ item_id: 'top-k' });
+    w.addKeyItem({ item_id: KW, category: 'equipment' });
+    w.addItem('potion', 1, { category: 'consumable' });
+    w.addItem('old', 1);
+    gear(w, 'blade-x', 10);
+    assert.equal(w.equip('main_hand', 'nope'), false);
+    assert.equal(w.equip('main_hand', 'top-k'), false, 'key_items[] 不能裝');
+    assert.equal(w.equip('main_hand', 'potion'), false);
+    assert.equal(w.equip('main_hand', 'old'), false, '無分類不能裝');
+    assert.equal(w.get().inventory.equipped.main_hand, null);
+    assert.equal(w.equip('main_hand', KW), true);
+    assert.equal(w.equip('off_hand', 'blade-x'), true);
+    assert.throws(() => w.equip('nope', 'blade-x'), TypeError);
+    assert.throws(() => w.equip('boots', 42), TypeError);
+  });
+  assert.equal(stored(adapter).inventory.equipped.main_hand, KW);
+  await s.patch((w) => { assert.equal(w.equip('main_hand', null), true); assert.equal(w.equip('off_hand', undefined), true); });
+  assert.equal(stored(adapter).inventory.equipped.main_hand, null);
+});
+
+test('裝上的劇情武器仍不能被 removeItem、removeItemAt 刪除', async () => {
+  const { adapter, s } = fresh();
+  await s.patch((w) => { w.addKeyItem({ item_id: KW, category: 'equipment' }); w.equip('main_hand', KW); });
+  await rejected(s.patch((w) => w.removeItem(KW)), /key item/);
+  await rejected(s.patch((w) => w.removeItemAt(0, { item_id: KW })), /key item/);
+  assert.equal(stored(adapter).inventory.equipped.main_hand, KW);
+  assert.equal(stored(adapter).inventory.items.length, 1);
 });

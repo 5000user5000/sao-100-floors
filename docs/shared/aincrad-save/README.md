@@ -67,9 +67,11 @@ await startFloor();
 | `setFlag(name, v)`、`clearFlag(name)` | 只接受本層的 `flag_fNNN_*`；值只能是 boolean、string 或有限數字。每個旗標只由所屬樓層寫入，其他樓層只能讀，和 the-seed [RFC-0002](https://github.com/waterdolphinkiller/the-seed/issues/8) 的共用旗標規則相同（`fNNN` 對應那邊的 owner 區域） |
 | `world()`、`setWorld(obj)` | 本層的私有狀態 `floorNNN_world` |
 | `addItem(id, qty, {category, name_zh, name_en, durability, indestructible, …})`、`removeItem(id, qty)`、`count(id)` | 一般物品（裝備、消耗品、素材）。`id`、`qty` 只能用參數給，`qty` 要是正整數。關鍵物品一律拒絕（在 `key_items[]` 裡、或標了 `key_item: true` 的物品，不能賣、丟、拿去合成）；`indestructible: true` 只表示沒有耐久、不會毀損，照樣可以用掉、賣掉（和 `systems/stats/stats.schema.json` 的定義一致） |
-| `addKeyItem({item_id, name_zh, name_en})`、`hasKeyItem(id)` | 關鍵物品，放在最上層的 `key_items[]`；已經有就不重複加 |
+| `removeItemAt(index, {item_id, qty = 1})` | 刪 `inventory.items` 指定位置的那一格（同名但耐久、強化不同的裝備要指定哪一把時用）。`index` 要在同一個 `patch` 回呼裡用 `w.get()` 取得；`index` 越界或 `item_id` 不符回 `false`（防止拿舊畫面的索引刪錯）；`qty` 大於那一格的數量回 `false`，不跨格扣；歸 0 時刪掉那一格。關鍵物品照 `removeItem` 丟例外；參數型別錯丟 `TypeError` |
+| `addKeyItem({item_id, name_zh, name_en, category, …})`、`hasKeyItem(id)` | 關鍵物品。沒給 `category`：放在最上層的 `key_items[]`，並把過渡期留在 `inventory.items` 的無分類舊資料搬過去。有給 `category`（`equipment`／`consumable`／`material`）：放進 `inventory.items`，帶 `key_item: true`、`qty: 1`、`from_floor`、`obtained_at_iso`，不進 `key_items[]`；額外欄位只接受 `indestructible`、`durability`、`enhance_level`、`crafted_by`，其他（含 `item_id`、`qty`、`key_item`）丟錯。已經持有就回 `false`，也不搬動已經有分類的 `key_item: true` 物品 |
 | `removeKeyItem(id, {reason})` | 只給劇情腳本用，必須寫原因，會記在 `save_meta.key_item_log`；也會移除過渡期留在 `inventory.items` 的關鍵物品（標了 `key_item: true`，或沒有 `key_item` 欄位的舊資料；標 `false` 的不算） |
-| `equip(slot, id)`、`addCrystals(kind, n)`、`setPlayer(partial)` | 共用的角色欄位 |
+| `equip(slot, id)` | **行為改變**：以前只寫入 id、不檢查物品；現在只接受 `inventory.items` 裡存在、`category` 為 `equipment` 的物品，符合回 `true`，否則回 `false` 且不寫入（`key_items[]` 的項目、無分類或其他分類的物品都不能裝）。`id` 為 `null`／`undefined` 表示卸下，回 `true`；`slot` 不合法、`id` 型別錯仍丟 `TypeError` |
+| `addCrystals(kind, n)`、`setPlayer(partial)` | 共用的角色欄位 |
 | `enterFloor()`、`clearBoss()` | 只作用在本層。`enterFloor()` 只記錄目前所在樓層，不會解鎖；只有 `clearBoss()` 會解鎖下一層 |
 | `addLastAttackBonus(id)` | 記錄拿到的最後一擊獎勵（LA）ID，只增不減、自動去重；獎勵物品本身仍用 `addItem` 放進背包 |
 
@@ -77,7 +79,29 @@ await startFloor();
 
 ## 背包分頁
 
-`itemsByTab(doc)` 回傳 `equipment`、`consumable`、`material`、`uncategorized`、`key` 和 `crystals`。沒有 `category` 的舊物品放在「未分類」，模組不猜分類。結晶顯示在「消耗品」分頁。
+`itemsByTab(doc)` 回傳 `equipment`、`consumable`、`material`、`uncategorized`、`key` 和 `crystals`。`key` 分頁是 `key_items[]`，加上 `inventory.items` 裡標了 `key_item: true`、但沒有 `category` 的舊物品。有 `category` 的物品留在原分頁（帶著 `key_item: true`，畫面可據此藏起販售、丟棄按鈕）。沒有 `key_item` 欄位也沒有 `category` 的舊物品放在「未分類」，模組不猜分類。結晶顯示在「消耗品」分頁。
+
+### 可裝備的劇情物品
+
+要能裝備的劇情物品，用 `addKeyItem` 並給 `category`。例如「劇情取得、可以裝備、不能賣也不能丟的武器」：
+
+```js
+await save.patch((w) => {
+  w.addKeyItem({ item_id: 'item-fNNN-story-blade', name_zh: '…', category: 'equipment', indestructible: true });
+  w.equip('main_hand', 'item-fNNN-story-blade'); // 在背包裡且分類為 equipment，回 true
+});
+```
+
+這種物品擋販售、丟棄、合成（`removeItem`、`removeItemAt` 都會丟例外），只有 `removeKeyItem` 能在劇情裡移除。
+
+要刪同名裝備中的某一把，在 `patch` 回呼裡用 `removeItemAt`：
+
+```js
+await save.patch((w) => {
+  const i = w.get().inventory.items.findIndex((it) => it.item_id === 'blade-fNNN-iron' && it.durability === 100);
+  if (i >= 0) w.removeItemAt(i, { item_id: 'blade-fNNN-iron' });
+});
+```
 
 ## 其他
 
