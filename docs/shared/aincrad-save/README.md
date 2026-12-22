@@ -77,7 +77,7 @@ export async function startFloor() {
 await startFloor();
 ```
 
-玩家按了「重試」、「重新開始」、「暫存遊玩」或匯入檔案，成功後都再呼叫一次 `startFloor()`，畫面就會照新的內容重來。
+玩家按了「重試」、「重新開始」、「暫存遊玩」、匯入檔案，或同意臨時遊玩後的第一次 `patch()`，成功後都再呼叫一次 `startFloor()`，畫面就會照新的內容重來。
 
 降級提示用 `onStorageIssue`（只發一次）或結果裡的 `notice` 二擇一；用了 `onStorageIssue` 就不要再顯示結果裡的 `STORAGE_NOTICE`。
 
@@ -131,6 +131,8 @@ const r = await save.patch((w) => {
 });
 if (r.ok) showBought(); // 只有 r.ok 才顯示購買完成
 ```
+
+用共用商店 `createShop` 的樓層：它的 `persist` 只支援同步保存，`save.patch` 是非同步的，不能直接接上去（會回 `async_persist_unsupported`，買不了）。這裡的買賣請照本節寫在同一個 `patch` 裡，庫存放 `floorNNN_world`。
 
 賣出、使用也一樣，要先確認真的扣掉了，再給錢或效果：
 

@@ -44,7 +44,7 @@ export async function moveOldSave(save, askPlayer) {
   const move = (w) => {
     const flags = w.get().world_flags ?? {}, now = w.world() ?? {}; // 搬之前玩家可能已經玩了一段：已經有的新值不要蓋掉
     for (const [k, v] of Object.entries(old.flags ?? {}))
-      if (k.startsWith('flag_f030_') && isFlag(v) && !(k in flags)) w.setFlag(k, v); // 只搬本層的旗標；混進一個別層的，整筆都不會寫入
+      if (k.startsWith('flag_f030_') && isFlag(v) && (v === true || !(k in flags))) w.setFlag(k, v); // 只搬本層的旗標；混進一個別層的，整筆都不會寫入
     w.addCol(int(old.col - 5000));                           // 5000 是本層試玩的起始金額，這裡只搬多賺的
     w.addExp(int(old.exp));
     w.addCrystals('healing', int(old.potions));
@@ -62,10 +62,12 @@ export async function moveOldSave(save, askPlayer) {
 - **有好幾個舊鍵時**，每個鍵各讀一次，全部是 `null` 才算沒有舊存檔：`const col = readKey('f085.col'), rel = readKey('f085.relation'); if (col === null && rel === null) return …`。值可能是 `0` 或 `false`，不要用 `!col` 判斷。
 - 搬完後舊鍵不要刪，也不要再寫，留著當備份。位置、設定這類要留在本地的東西，另外用一個新的鍵存。
 - 旗標用數字 `1` 表示完成的樓層，搬的時候寫成 `true`；別層是用 `getFlag(…) === true` 讀的。
-- 只重來本層時，在同一個 `patch` 裡寫 `w.setWorld({})`、清掉本層的旗標，再寫 `w.enterFloor({ scene: null, safePoint: null })`；少了最後這個，下次載入會從舊的安全點開始。舊進度不會再搬回來。
+- 只重來本層時，在同一個 `patch` 裡寫 `w.setWorld({})`、清掉本層的旗標，再寫 `w.enterFloor({ scene: null, safePoint: null })`；少了最後這個，下次載入會從舊的安全點開始。物品、Col、等級和通關紀錄是全站共用的，不會跟著清掉。舊進度不會再搬回來。
 - **玩家重新開始過，就要先問。** 玩家在任何一層用 `replace(null)` 全部重新開始後，還沒搬過的樓層會得到 `'restarted'`，不會自動把舊進度搬回來。模組分不出舊鍵裡的進度是重新開始之前還是之後玩的，所以由樓層問玩家。搬過的樓層仍是 `'already'`。
 - 匯入檔案時以檔案裡的紀錄為準：匯入「搬移前」的備份會再搬一次，匯入「搬移後」的不會。
 - `once` 只給搬舊進度用。「第一次進來送禮物」這類事情請用本層旗標，否則玩家重新開始後拿不到。
+- **預設值不算新進度。** 樓層常把還沒發生的事存成 `false`、`0`；舊存檔是 `true` 或比較大時要用舊的，所以範例的旗標「有一邊是 `true` 就是 `true`」、步驟取較大值。其他欄位照同樣的想法合併，不要只寫 `??`。
+- **樓層原本的檢查要一起帶過來**：版本號、格式、物品數量。例如 `addItem` 的數量要是正整數，`0` 或小數的先略過；有一個不合格，整筆都不會搬，而且每次載入都一樣。
 - 起始就有的東西（這裡是 5000 Col 和 3 瓶藥水）要不要搬，由層主決定。這個範例扣掉起始的 Col，所以花掉一部分的玩家會是 0；藥水則整批搬。
 - HP 先留在本層的狀態裡。要寫進 `player` 時，順序是先 `raiseLevel(本層等級)`，回 `true` 才用 `setPlayer({ hp_max, hp })` 一起寫；只寫 `hp` 可能會超過上限。
 - 同一種東西搬移、購買、使用都要放同一個地方。例如藥水搬進 `crystals.healing`，商店賣的和「使用藥水」扣的也要是它。
@@ -171,7 +173,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 |---|---|---|
 | `sao-floor020-save-v1` | 進度、稱號、最佳紀錄、偏好（2D 和 3D 共用） | `stage`、`markIdx`、`bossHits`、`title`、`titles` → `floor020_world`；`best` 和偏好留在本地 |
 
-`titles` 不是空的就表示 Boss 已打倒。「重新開始」目前會刪除整個鍵；改用模組後，「重新開始」只要清除 `floor020_world` 就好。
+`titles` 不是空的就表示 Boss 已打倒。「重新開始」目前會刪除整個鍵；改用模組後，「重新開始」照上方「只重來本層時」的寫法做就好。
 
 ## 第 24 層
 
@@ -260,7 +262,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 | `f049_save` | 場景、燈、進度、`flag_f049_*`、任務 | 旗標已符合命名規則，直接寫入 `world_flags`；其餘 → `floor049_world` |
 | `f049_lang` | 語言 | 留在本地 |
 
-「重新開始」目前會刪除整個鍵；改用模組後，「重新開始」只要清除 `floor049_world`，旗標可以用 `clearFlag()` 清除。Boss 勝利目前沒有存下來。
+「重新開始」目前會刪除整個鍵；改用模組後，「重新開始」照上方「只重來本層時」的寫法做就好。Boss 勝利目前沒有存下來。
 
 ## 第 55 層
 
