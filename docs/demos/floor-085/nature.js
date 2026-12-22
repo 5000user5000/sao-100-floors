@@ -32,12 +32,34 @@ export function buildTerrain(lowSpec, mat) {
   const main = gridMesh(cx - R, cy - R, step, Math.ceil((2 * R) / step), Math.ceil((2 * R) / step), (x, y) => Math.hypot(x - cx, y - cy) <= R + step, CAVE_BOX);
   const fs = lowSpec ? 8 : 4, B = CAVE_BOX;
   const patch = gridMesh(B.x0, B.y0, fs, Math.round((B.x1 - B.x0) / fs), Math.round((B.y1 - B.y0) / fs), () => true, null);
-  const m = new T.Mesh(main, mat), pm = new T.Mesh(patch, mat);
+  // 手機：分塊讓鏡頭外的地形不畫；各塊共用頂點與法線，接縫與整片相同
+  const m = lowSpec ? tiled(main, mat, 336) : new T.Mesh(main, mat), pm = lowSpec ? tiled(patch, mat, 340) : new T.Mesh(patch, mat);
   m.name = 'terrain'; pm.name = 'terrain-cave';
-  m.add(pm);
+  patch.computeBoundingSphere(); pm.userData.sphere = patch.boundingSphere;
+  m.children.unshift(pm); pm.parent = m; // children[0] 固定是石窟細網格
   m.receiveShadow = pm.receiveShadow = true;
   m.userData = { step, origin: [cx - R, cy - R], fine: fs };
   return m;
+}
+
+// 依三角形所在的方格拆成多個網格：頂點屬性共用同一份，只有索引不同
+function tiled(geo, mat, size) {
+  const by = new Map(), p = geo.attributes.position, src = geo.index, v = new T.Vector3(), g = new T.Group();
+  for (let i = 0; i < src.count; i += 3) {
+    const a = src.getX(i), b = src.getX(i + 1), c = src.getX(i + 2);
+    const key = `${Math.floor((p.getX(a) + p.getX(b) + p.getX(c)) / 3 / size)}:${Math.floor((p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3 / size)}`;
+    (by.get(key) || by.set(key, []).get(key)).push(a, b, c);
+  }
+  for (const [key, idx] of by) {
+    const t = new T.BufferGeometry(), box = new T.Box3();
+    for (const [name, a] of Object.entries(geo.attributes)) t.setAttribute(name, a);
+    t.setIndex(idx);
+    // 外框只算這一塊用到的頂點（內建算法會把共用的整份頂點都算進去）
+    for (const i of idx) box.expandByPoint(v.fromBufferAttribute(p, i));
+    t.boundingBox = box; t.boundingSphere = box.getBoundingSphere(new T.Sphere());
+    const mesh = new T.Mesh(t, mat); mesh.name = `terrain-tile:${key}`; g.add(mesh);
+  }
+  return g;
 }
 
 function gridMesh(ox, oy, step, nx, ny, keep, hole) {

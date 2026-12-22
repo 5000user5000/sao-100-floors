@@ -432,8 +432,11 @@ def main():
         # 希爾文：開石脊後走近石脊 → 首次俯衝 → 停棲；兩個旗標之一與圖鑑解鎖、可互動
         m.evaluate("(() => { const f = __f085; f.quest.set('flag_f085_ridge_open'); f.quest.save(); f.story.syncSluice(true); f.travel('sluice'); })()")
         m.wait_for_function("!!__f085.sylvern.g", timeout=20000)
-        m.evaluate("(() => { const f = __f085, S = f.sylvern; f.place(S.P.c.x + 2, -S.P.c.z - 5, 0); })()")
-        m.wait_for_function("__f085.sylvern.mode === 'perch'", timeout=15000)
+        t0 = m.evaluate("(() => { const f = __f085, S = f.sylvern; f.place(S.P.c.x + 2, -S.P.c.z - 5, 0); return f.gameTime; })()")
+        # 以遊戲時間計：回聲 1 秒加飛行 6.4 秒，10 秒內要停好；牆鐘上限只防卡死，不受機器快慢影響
+        m.wait_for_function("(t0) => __f085.sylvern.mode === 'perch' || __f085.gameTime - t0 > 10", arg=t0, timeout=180000)
+        mode, took = m.evaluate("(t0) => [__f085.sylvern.mode, __f085.gameTime - t0]", t0)
+        assert mode == "perch", f"sylvern not perched after {took:.1f}s of game time (mode {mode})"
         sy = m.evaluate("[__f085.quest.flag('flag_f085_sylvern_seen'), __f085.quest.unlocked('monsters', 'sylvern'), __f085.quest.available().includes('sylvernPerch')]")
         assert sy == [True, True, True], f"sylvern swoop: {sy}"
         perf["mobile-sluice-sylvern"] = m.evaluate("__f085.perf()")

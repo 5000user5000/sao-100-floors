@@ -270,13 +270,13 @@ export class Instancer {
     if (!this.env.assets[name]) return;
     (this.items.get(name) || this.items.set(name, []).get(name)).push({ x, y, ry, s, h: h ?? surfaceAt(x, y) - 0.05 });
   }
-  build(scene, collider, { solid = [], shadow = false, tag = 'prop', mat = null, cell = 80 } = {}) {
+  build(scene, collider, { solid = [], shadow = false, tag = 'prop', mat = null, cell = 80, whole = [] } = {}) {
     const out = [], lights = [], m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), s = new T.Vector3();
     for (const [name, all] of this.items) {
       const a = this.env.assets[name];
       // 依 80 公尺分格，讓視錐與距離剔除生效
       const cells = new Map();
-      for (const p of all) { const key = cell >= 1000 ? "all" : `${Math.floor(p.x / cell)}:${Math.floor(p.y / cell)}`; (cells.get(key) || cells.set(key, []).get(key)).push(p); }
+      for (const p of all) { const key = cell >= 1000 || whole.includes(name) ? "all" : `${Math.floor(p.x / cell)}:${Math.floor(p.y / cell)}`; (cells.get(key) || cells.set(key, []).get(key)).push(p); }
       for (const list of cells.values()) for (const [k, geo] of Object.entries(a.parts)) {
         const material = mat?.[k] || this.env.mats[k];
         const im = new T.InstancedMesh(geo, material, list.length);
@@ -624,7 +624,7 @@ export function buildProps(scene, env, collider, lowSpec) {
     if (routeDist(x, y) < 5 || !ok(x, y, 1)) continue;
     I.add(i % 3 ? 'rock_cluster' : 'rock_spire', x, y, r2() * 6.28, 1.2 + r2() * 1.4);
   }
-  const res = I.build(scene, collider, { solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_boulder', 'rock_spire', 'shrub_lake'], shadow: lowSpec ? false : ['street_lamp', 'stall', 'barrel', 'crate', 'rock_boulder', 'rock_spire', 'rock_cluster'], tag: 'prop', cell: lowSpec ? 60 : 160 });
+  const res = I.build(scene, collider, { solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_boulder', 'rock_spire', 'shrub_lake'], shadow: lowSpec ? false : ['street_lamp', 'stall', 'barrel', 'crate', 'rock_boulder', 'rock_spire', 'rock_cluster'], tag: 'prop', cell: lowSpec ? 60 : 160, whole: lowSpec ? [] : ['street_lamp'] }); // 桌機：全鎮街燈一次畫完
   return res;
 }
 

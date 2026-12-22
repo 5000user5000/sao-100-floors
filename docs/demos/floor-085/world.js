@@ -9,6 +9,7 @@ import { Life } from './life.js';
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL, LAKE, signedDist } from './data.js';
 import { CAVE_BOX, buildTerrain, buildRoute, buildMist, buildLanternFlowers } from './nature.js';
+import { StaticShadows } from './static-batch.js';
 import { loadEnv, terrainMaterial, worldMaterial, addCameraCut, cutUniforms, Trees, Grass, buildProps, buildTunnel, buildWater, LampLights, mergeGeos, GRASS_HOLES } from './dress.js';
 import { glowTexture } from './kit.js';
 import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
@@ -165,6 +166,16 @@ for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh) { o.castShadow 
     const m = new T.Mesh(mergeGeos(e.gs), e.mat); m.castShadow = e.cast; m.receiveShadow = true; m.name = e.grp === 'bridge' ? 'bridge-merged' : 'town-merged'; m.matrixAutoUpdate = false; scene.add(m);
   }
   for (const b of town) b.merged = true;
+}
+// 不會動的投影物件合批（桌機）：影子不變，只減少陰影貼圖的繪製次數
+if (!lowSpec) {
+  const batch = new StaticShadows(scene, sun, NODES);
+  for (const [m, ref] of grottoSet.casters) batch.add(m, ref);
+  const still = new Set([...props.meshes, ...pieces.flatMap((p) => p.list)]);
+  for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh && o.visible) still.add(o); });
+  for (const o of scene.children) if (/^(town|bridge)-merged$/.test(o.name)) still.add(o);
+  for (const m of still) if (m.isMesh && !m.isSkinnedMesh && m.castShadow) batch.add(m);
+  batch.build();
 }
 const bridgeMerged = []; scene.traverse((o) => { if (o.name === 'bridge-merged') bridgeMerged.push(o); });
 const bridgeC = (() => { const bs = blds.placed.filter((b) => b.kind === 'bridge'); return bs.length ? { x: bs.reduce((a, b) => a + b.x, 0) / bs.length, y: bs.reduce((a, b) => a + b.y, 0) / bs.length } : { x: 0, y: 0 }; })();
@@ -658,10 +669,11 @@ function inputVec() {
   return [fx + sx, fy + sy];
 }
 function moveAngle() { const [fx, fy] = inputVec(); return Math.hypot(fx, fy) > 0.08 ? state.camYaw + Math.atan2(fx, fy) : undefined; }
-let fpsAcc = 0, fpsN = 0;
+let fpsAcc = 0, fpsN = 0, gameTime = 0; // gameTime：遊戲內累計秒數（每幀最多 0.05 秒，慢機器走得比時鐘慢）
 const fpsEl = document.getElementById('fps');
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  gameTime += dt;
   // 移動（相對鏡頭方向）
   const [fx, fy] = inputVec();
   const mm = fight.moveMul();
@@ -746,7 +758,7 @@ function frame() {
   if (moonStreak.visible) { moonStreak.position.set(camera.position.x, WATER_LEVEL + 0.05, camera.position.z); moonStreak.rotation.y = Math.atan2(-240, 420); moonStreak.material.map.offset.y = (t * 0.05) % 1; }
   flies.visible = state.night && Math.hypot(state.x - NODES[4].x, state.y - NODES[4].y) < 220; flies.material.userData.t.value = t; flowers.reflect.material.userData.t.value = t;
   // 森林分塊與石窟細網格距離剔除
-  { const pc = terrain.children[0]; pc.geometry.boundingSphere || pc.geometry.computeBoundingSphere(); const bs = pc.geometry.boundingSphere; pc.visible = bs.center.distanceTo(camera.position) - bs.radius < scene.fog.far; }
+  { const pc = terrain.children[0]; const bs = pc.userData.sphere; pc.visible = bs.center.distanceTo(camera.position) - bs.radius < scene.fog.far; }
   if (bridgeMerged.length) { const on = Math.hypot(bridgeC.x - camera.position.x, -bridgeC.y - camera.position.z) < scene.fog.far + 60; for (const m of bridgeMerged) m.visible = on; } // R28：合併後的拱橋照舊依距離隱藏
   for (const b of blds.placed) if (!b.merged) b.g.visible = Math.hypot(b.x - camera.position.x, -b.y - camera.position.z) < (lowSpec && b.kind === 'bridge' ? 44 : scene.fog.far + 15); // budget-by-scene：手機流水迴廊只畫近處幾節拱橋
   trees.update(camera, scene.fog.far);
@@ -843,6 +855,7 @@ window.__f085 = {
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
   hero, switchHero, photo, photoEstimate: () => photoEstimate, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, life, LIFE_DATA, tools, potions, usePotion,
   blocked: (x, y) => collider.blocked(x, y, 0.4),
+  get gameTime() { return gameTime; },
   post, perf: () => ({ ...stats(), geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, foes: foes.list.length, buildings: blds.placed.length, colliders: collider.count, buildMs: Math.round(buildMs) }),
   ready: true,
 };
