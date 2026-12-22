@@ -8,6 +8,7 @@ export function rampY(z) { return z <= RAMP.z0 ? 0 : z >= RAMP.z1 ? -RAMP.depth 
 
 // 縮頭：脖子往殼裡收 4.25 m、略往下壓，只剩鼻尖露在殼口外約 0.3 m；頭另縮 5%，頭頂不會頂穿殼面
 export const TUCK = { pull: 4.25, pitch: 0.08, shrink: 0.05 };
+const BITE_STOP = 11.2;                              // 盾衛擋咬時，贔屓中心離盾衛的水平距離（頭剛好頂在盾面）
 const Y_LURK = -11.4, Y_APPROACH = -10.2;            // 贔屓在池底的根部 y（碑頂約低於水面 2 m 以上）
 const HP_PCT = { windowBelly: 1.25, windowNeck: 1.0, windowFoot: 0.95, windowHead: 1.05, windowAll: 1.2, chip: 0.12 };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -23,6 +24,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     rig, root, hp: 100, phase: 0, yaw: Math.PI, dt: 0, time: 0, window: null, cur: null, int: false, dead: false, killed: false,
     pending: 0, ripples: 0, frags: [], flash: 0, lastMove: '', missing: rig.missing, events: [],
     p2: { c: 0, target: -1, lead: false, bulge: 0, blind: { east: 0, west: 0 }, bites: 0, blocked: 0, shown: false },
+    ally: null, tgt: player,                                              // 盾衛隊友（main.js 掛上）；tgt = 這一招盯上的人
     force: null, forceTarget: -1, colliderOn: false, stats: { windows: 0, hits: 0 },
   };
   // 姿勢：目標值與目前值（每幀阻尼逼近）
@@ -43,6 +45,24 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
   const maxLen = (p, d, len) => { for (let s = 0; s <= len; s += 0.5) if (!inBounds(p.x + d.x * s, p.z + d.z * s)) return Math.max(s - 0.5, 4); return len; };
   const rel = (pl) => { const d = dir(), n = V(-d.z, 0, d.x), r = V(pl.x - P().x, 0, pl.z - P().z); return { al: r.dot(d), la: r.dot(n), d: r.length() }; };
   const poseReset = () => { Object.assign(T, { pitch: 0, neckPull: 0, neckYaw: 0, neckPitch: 0, foreL: 0, foreR: 0, hind: 0, steleX: 0, steleZ: 0, jaw: 0, shake: 0, lift: 0, roll: 0, tail: 0, twist: 0 }); };
+  // ---------------- 目標與命中（玩家＋盾衛） ----------------
+  const foes = () => (B.ally ? [player, B.ally] : [player]);
+  const up = (f) => !f.dead && !(f.stun > 0) && !(f.fallen > 0);
+  function aim(kind) { // 每一招開始前決定盯誰：Phase 1 多半盯著正面的盾衛，立身前撲一定朝他；Phase 3 兩人差不多
+    const a = B.ally; if (!a || !up(a)) return (B.tgt = player); if (!up(player)) return (B.tgt = a);
+    return (B.tgt = kind === 'rear' || Math.random() < (B.phase === 3 ? 0.55 : 0.75) ? a : player);
+  }
+  const aimNearest = () => { const c = foes().filter(up); if (c.length) B.tgt = c.reduce((m, f) => (dist2(f.pos, P()) < dist2(m.pos, P()) ? f : m)); };
+  // 對範圍內每個人各判定一次；skip（Set）用來避免同一招重複打到同一人。有人正面擋下就回傳 'blocked'
+  function strike(inside, spec, src, extra = {}, skip = null) {
+    let out = null;
+    for (const f of foes()) {
+      if ((skip && skip.has(f)) || !inside(f)) continue; if (skip) skip.add(f);
+      const res = f.takeHit({ dmg: spec.dmg, block: spec.block ?? null, src, knock: spec.knock ?? 0, down: 0, ...extra });
+      if (res === 'blocked') out = 'blocked'; else out = out || res;
+    }
+    return out;
+  }
   const note = (t) => { B.events.push(t); if (B.events.length > 40) B.events.shift(); };
 
   function openWindow(kind, sec, dmg, label) { B.window = { kind, t: sec, dur: sec, dmg, label }; B.stats.windows++; note(`window:${kind}:${sec}`); }
@@ -58,7 +78,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
   function* walkTo(pred, maxT = 6, speed = 3.6) { // 邊轉邊走，直到 pred() 為真
     let t = 0;
     while (!pred() && t < maxT && !B.int) {
-      t += B.dt; turnTo(player.pos.x, player.pos.z, 0.85 * speedMul(), B.dt);
+      t += B.dt; turnTo(B.tgt.pos.x, B.tgt.pos.z, 0.85 * speedMul(), B.dt);
       const d = dir(), s = speed * speedMul(), nx = P().x + d.x * s * B.dt, nz = P().z + d.z * s * B.dt;
       if (inBounds(nx, nz)) { P().x = nx; P().z = nz; }
       T.walk = 1; yield;
@@ -97,7 +117,6 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     else if (B.phase === 2 && B.hp <= HP_P2_END) { B.pending = 3; B.int = true; closeWindow(); }
     else if (B.phase === 3 && B.hp <= 0) { B.killed = true; B.int = true; closeWindow(); }
   };
-  const hurt = (spec, srcPos, extra = {}) => player.takeHit({ dmg: spec.dmg, block: spec.block ?? null, src: srcPos, knock: spec.knock ?? 0, down: 0, ...extra });
 
   // ---------------- 通用：衝撞（負碑衝撞 / 殘碑衝撞） ----------------
   function* chargeMove(spec, rubble) {
@@ -105,7 +124,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     setCur(spec.name, 'tele', tl);
     let locked = false, d0 = dir(), len = spec.laneL, halfW = spec.laneW / 2;
     yield* span(tl, (k, dt) => {
-      if (!locked) { turnTo(player.pos.x, player.pos.z, 2.2 * speedMul(), dt); if (k > 0.55) locked = true; }
+      if (!locked) { turnTo(B.tgt.pos.x, B.tgt.pos.z, 2.2 * speedMul(), dt); if (k > 0.55) locked = true; }
       d0 = dir(); len = maxLen(P(), d0, spec.laneL);
       // 伏低頂碑：身體壓低、頭縮進殼口往下、後肢刨地；負碑版碑身往前傾（頂碑），殘碑版沒有碑、改成頭往前探低
       const e = ease(k);
@@ -116,12 +135,12 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     });
     if (B.int) { tele.clear(); return; }
     tele.clear(); setCur(spec.name, 'act', len / (rubble ? 40 : 21)); note(`act:${spec.name}`);
-    let hitDone = false, stuck = null; const dur = len / (rubble ? 40 : 21);
+    const struck = new Set(); let stuck = null; const dur = len / (rubble ? 40 : 21);
     const start = P().clone();
     yield* span(dur, (k) => {
       if (stuck) return;
       P().x = start.x + d0.x * len * k; P().z = start.z + d0.z * len * k; T.walk = 0; T.pitch = 0.16; T.neckPull = rubble ? 0.8 : TUCK.pull; T.neckPitch = rubble ? T.neckPitch : TUCK.pitch; T.hind = Math.sin(B.time * 30) * 0.25; T.lift = -0.2; T.steleX = rubble ? 0 : 0.18;
-      if (!hitDone) { const r = rel(player.pos); if (r.al > -5.5 && r.al < 7.5 && Math.abs(r.la) < halfW + 0.8) { hitDone = true; hurt({ dmg: spec.dmg, block: spec.block, knock: 3 }, P(), { down: 1.5 }); } }
+      strike((f) => { const r = rel(f.pos); return r.al > -5.5 && r.al < 7.5 && Math.abs(r.la) < halfW + 0.8; }, { dmg: spec.dmg, block: spec.block, knock: 3 }, P(), { down: 1.5 }, struck);
       if (rubble) for (const f of B.frags) {
         if (f.gone) continue; const fx_ = f.mesh.position, fr = V(fx_.x - P().x, 0, fx_.z - P().z), al = fr.dot(d0), la = fr.dot(V(-d0.z, 0, d0.x));
         if (al > 3 && al < 10.5 && Math.abs(la) < halfW + 1.4) { stuck = f; break; }
@@ -151,7 +170,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     const S = MOVES.stomp, tl = Math.max(S.tele, MIN_TELEGRAPH), side = Math.random() < 0.5 ? 'foreL' : 'foreR';
     setCur(S.name, 'tele', tl); let target = null, dd = 0;
     yield* span(tl, (k, dt) => {
-      if (k < 0.6) turnTo(player.pos.x, player.pos.z, 1.2, dt);
+      if (k < 0.6) turnTo(B.tgt.pos.x, B.tgt.pos.z, 1.2, dt);
       const d = dir(); target = V(P().x + d.x * 8.5, 0, P().z + d.z * 8.5);
       // 抬爪：一隻前肢高舉、身體往另一側傾、抬起前半身，頭轉向抬腳那側
       { const e = ease(k), sg = side === 'foreL' ? 1 : -1; T[side] = -1.3 * e; T.roll = 0.13 * sg * e; T.lift = 0.3 * e; T.pitch = -0.1 * e; T.neckYaw = 0.25 * sg * e; T.neckPitch = -0.2 * e; T.steleX = 0.14 * k; T.neckPull = 0.6 * k; }
@@ -162,7 +181,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     tele.clear(); setCur(S.name, 'act', 0.2); T[side] = 0.15; T.roll = 0; T.lift = -0.15; T.pitch = 0.06; note('act:踏地');
     yield* wait(0.18); if (B.int) return;
     fxp.dust(target.x, 0.2, target.z, 26); fxp.debris(target.x, 0.4, target.z, 14);
-    if (dist2(player.pos, target) <= S.radius) hurt({ dmg: S.dmg }, target, { down: 1.5, knock: 2 });
+    strike((f) => dist2(f.pos, target) <= S.radius, { dmg: S.dmg }, target, { down: 1.5, knock: 2 });
     T[side] = 0; T.steleX = 0.02; T.lift = 0; T.pitch = 0; T.neckYaw = 0; T.neckPitch = 0; setCur(S.name, 'rec', 1.5);
     openWindow('foot', 1.5, HP_PCT.windowFoot, '前肢陷進地坪縫'); yield* wait(1.5); closeWindow();
   }
@@ -171,7 +190,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     const S = MOVES.rear, tl = Math.max(S.tele, MIN_TELEGRAPH); setCur(S.name, 'tele', tl);
     let d0 = dir();
     yield* span(tl, (k, dt) => {
-      if (k < 0.5) turnTo(player.pos.x, player.pos.z, 1.3, dt); d0 = dir();
+      if (k < 0.5) turnTo(B.tgt.pos.x, B.tgt.pos.z, 1.3, dt); d0 = dir();
       T.pitch = -1.05 * ease(k); T.steleX = -0.22 * k; T.neckPull = -0.6 * k; T.neckPitch = -0.5 * k; T.foreL = T.foreR = -0.75 * k; T.jaw = 0.3 * k; T.tail = 0; T.lift = 0.1 * k;   // 立身：前半身抬起、雙前肢高舉張開、張口
       T.shake = k > 0.6 ? 1 : 0; tele.fan(P().x, P().z, d0.x, d0.z, S.radius, THREE.MathUtils.degToRad(S.fanDeg / 2), k);
       if (k > 0.35 && Math.random() < 0.15) { const s = steleTop(); fxp.debris(s.x, s.y - 3, s.z, 1, 0x9c9a92); }
@@ -183,11 +202,10 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
       T.pitch = lerp(-1.05, 0.1, ease(k)); T.steleX = lerp(-0.22, 0.08, k); T.neckPull = 0; T.neckPitch = 0.2 * k; T.foreL = T.foreR = 0.4 * k;
       const nx = start.x + d0.x * 4 * ease(k), nz = start.z + d0.z * 4 * ease(k); if (inBounds(nx, nz)) { P().x = nx; P().z = nz; }
       if (k > 0.62 && !evald) {
-        evald = true; const r = rel(player.pos), ang = Math.abs(Math.atan2(r.la, r.al));
+        evald = true;
         fxp.dust(P().x + d0.x * 6, 0.3, P().z + d0.z * 6, 30);
-        if (r.al > -1 && r.d <= S.radius && ang <= THREE.MathUtils.degToRad(S.fanDeg / 2)) {
-          const res = hurt({ dmg: S.dmg, block: S.block, knock: 3 }, P(), { down: 2 }); blocked = res === 'blocked';
-        }
+        blocked = strike((f) => { const r = rel(f.pos); return r.al > -1 && r.d <= S.radius && Math.abs(Math.atan2(r.la, r.al)) <= THREE.MathUtils.degToRad(S.fanDeg / 2); },
+          { dmg: S.dmg, block: S.block, knock: 3 }, P(), { down: 2 }) === 'blocked';
       }
     });
     tele.clear(); if (B.int) return;
@@ -210,7 +228,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     const S = MOVES.sweep, tl = Math.max(S.tele, MIN_TELEGRAPH), side = Math.random() < 0.5 ? 1 : -1; setCur(S.name, 'tele', tl);
     let d0 = dir();
     yield* span(tl, (k, dt) => {
-      if (k < 0.4) turnTo(player.pos.x, player.pos.z, 1.2, dt); d0 = dir();
+      if (k < 0.4) turnTo(B.tgt.pos.x, B.tgt.pos.z, 1.2, dt); d0 = dir();
       // 轉身橫甩：頭回望肩後、碑往同側傾、尾巴先甩到反側蓄力、身體壓低側傾
       { const e = ease(k); T.neckYaw = 1.2 * side * e; T.steleZ = 0.32 * side * e; T.neckPull = 0.5 * k; T.tail = -0.9 * side * e; T.roll = 0.12 * side * e; T.lift = -0.25 * e; T.foreL = side > 0 ? -0.35 * e : 0.2 * e; T.foreR = side > 0 ? 0.2 * e : -0.35 * e; }
       tele.fan(P().x, P().z, -d0.x, -d0.z, S.radius, Math.PI / 2, k);
@@ -219,7 +237,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     setCur(S.name, 'act', 0.55); note('act:碑尾橫掃'); let ev = false; const y0 = B.yaw;
     yield* span(0.55, (k) => {
       B.yaw = y0 + side * 1.7 * ease(k); T.steleZ = lerp(0.32 * side, -0.35 * side, ease(k)); T.neckYaw = lerp(1.2 * side, 0.1, k); T.tail = lerp(-0.9 * side, 0.7 * side, ease(k)); T.roll = lerp(0.12 * side, -0.08 * side, k);
-      if (k > 0.45 && !ev) { ev = true; const r = rel(player.pos); if (r.al < 0.5 && r.d <= S.radius) { hurt({ dmg: S.dmg, block: S.block, knock: S.knock }, P(), { down: 0.8 }); } fxp.dust(P().x - d0.x * 7, 0.3, P().z - d0.z * 7, 22); }
+      if (k > 0.45 && !ev) { ev = true; strike((f) => { const r = rel(f.pos); return r.al < 0.5 && r.d <= S.radius; }, { dmg: S.dmg, block: S.block, knock: S.knock }, P(), { down: 0.8 }); fxp.dust(P().x - d0.x * 7, 0.3, P().z - d0.z * 7, 22); }
     });
     tele.clear(); if (B.int) return;
     setCur(S.name, 'rec', 2); openWindow('neck', 2, HP_PCT.windowNeck, '碑身慣性拉住牠，頸側朝向掃擊起點'); yield* wait(2); closeWindow();
@@ -240,7 +258,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     if (B.int) { tele.clear(); return; }
     tele.clear(); T.shake = 0; setCur(S.name, 'act', 0.3); note('act:碑裂');
     splitStele(); fxp.debris(P().x, 7, P().z, 80, 0xd4d0c6);
-    if (dist2(player.pos, P()) <= S.radius) hurt({ dmg: S.dmg, block: S.block, knock: 2 }, P(), { down: 0.6 });
+    strike((f) => dist2(f.pos, P()) <= S.radius, { dmg: S.dmg, block: S.block, knock: 2 }, P(), { down: 0.6 });
     T.pitch = 0.18; T.neckPull = 0; T.neckPitch = 0.3; T.foreL = T.foreR = 0.3; T.lift = -0.2;
     setCur(S.name, 'rec', S.window); openWindow('all', S.window, HP_PCT.windowAll, '重心突變失衡，全身暴露'); say('碑裂！贔屓全身暴露 3 秒——集火！', 2.2);
     yield* wait(S.window); closeWindow(); poseReset(); rig.mats.forEach((m) => { m.userData.crack = 0; });
@@ -268,7 +286,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
         f.mesh.rotation.set((Math.random() - 0.5) * 0.25, Math.random() * 6.28, (Math.random() - 0.5) * 0.25); f.mesh.scale.setScalar(1.35);
         f.mesh.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(f.mesh); f.mesh.position.y -= bb.min.y;
         world.extraColliders.push(f.col); fxp.dust(f.target[0], 0.3, f.target[1], 22); fxp.debris(f.target[0], 0.6, f.target[1], 18);
-        if (Math.hypot(player.pos.x - f.target[0], player.pos.z - f.target[1]) < 2.2) player.knock.add(V(player.pos.x - f.target[0], 0, player.pos.z - f.target[1]).normalize().multiplyScalar(2.5));
+        for (const w of foes()) if (Math.hypot(w.pos.x - f.target[0], w.pos.z - f.target[1]) < 2.2) w.knock.add(V(w.pos.x - f.target[0], 0, w.pos.z - f.target[1]).normalize().multiplyScalar(2.5));
       }
     }
   }
@@ -277,21 +295,19 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     const S = MOVES.triple; let blockedByRubble = false;
     for (let i = 0; i < 3 && !blockedByRubble; i++) {
       setCur(`${S.name}（第 ${i + 1} 撲）`, 'tele', MIN_TELEGRAPH);
-      let d0 = dir();
+      let d0 = dir(); if (i > 0) aimNearest();                            // 二、三撲改朝最近的人
       yield* span(Math.max(S.tele, MIN_TELEGRAPH), (k, dt) => {
-        if (k < 0.7) turnTo(player.pos.x, player.pos.z, 3.2, dt); d0 = dir();
+        if (k < 0.7) turnTo(B.tgt.pos.x, B.tgt.pos.z, 3.2, dt); d0 = dir();
         // 卸甲三連撲：伏低、頭頸往前探、張口、雙前肢往後收（蓄力彈出）、尾巴上翹
         { const e = ease(k); T.lift = -0.5 * e; T.pitch = 0.04 * e; T.neckPull = -0.8 * e; T.neckPitch = 0.1 * e; T.jaw = 0.35 * e; T.foreL = T.foreR = 0.5 * e; T.hind = 0.3 * k; T.tail = Math.sin(B.time * 14) * 0.2 * k; }
         tele.lane(P().x, P().z, d0.x, d0.z, 2.6, maxLen(P(), d0, S.len), k);
       });
       if (B.int) { tele.clear(); return; }
       tele.clear(); setCur(`${S.name}（第 ${i + 1} 撲）`, 'act', 0.34);
-      const len = maxLen(P(), d0, S.len), start = P().clone(); let done = false;
+      const len = maxLen(P(), d0, S.len), start = P().clone(), struck = new Set();
       yield* span(0.34, (k) => {
         P().x = start.x + d0.x * len * ease(k); P().z = start.z + d0.z * len * ease(k); T.neckPull = lerp(-0.7, -1.4, k); T.pitch = 0.18; T.jaw = 0.5 * (1 - k); T.lift = lerp(-0.55, 0, k); T.foreL = T.foreR = lerp(0.5, -0.4, k);
-        if (!done) {
-          const r = rel(player.pos); if (r.al > -4.5 && r.al < 8 && Math.abs(r.la) < 3.6) { done = true; hurt({ dmg: S.dmg, block: S.block, knock: 1.5 }, P(), { down: i === 2 ? 1.5 : 0 }); }
-        }
+        strike((f) => { const r = rel(f.pos); return r.al > -4.5 && r.al < 8 && Math.abs(r.la) < 3.6; }, { dmg: S.dmg, block: S.block, knock: 1.5 }, P(), { down: i === 2 ? 1.5 : 0 }, struck);
         for (const f of B.frags) if (!f.gone && !f.flying) {
           const fr = V(f.mesh.position.x - P().x, 0, f.mesh.position.z - P().z); if (fr.dot(d0) > 3 && fr.dot(d0) < 9.5 && Math.abs(fr.dot(V(-d0.z, 0, d0.x))) < 3) { blockedByRubble = true; }
         }
@@ -312,7 +328,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     tele.clear(); setCur(S.name, 'act', 0.8); note('act:甩尾旋身'); const y0 = B.yaw; let ev = false;
     yield* span(0.8, (k) => {
       B.yaw = y0 + Math.PI * 2 * ease(k); T.steleZ = 0.25; T.neckYaw = 0.5; T.twist = 0; T.tail = -0.6; T.lift = 0; T.roll = 0.08;
-      if (k > 0.25 && !ev) { ev = true; if (dist2(player.pos, P()) <= S.radius) hurt({ dmg: S.dmg, block: S.block, knock: S.knock }, P(), { down: 0.8 }); fxp.dust(P().x, 0.3, P().z, 36); }
+      if (k > 0.25 && !ev) { ev = true; strike((f) => dist2(f.pos, P()) <= S.radius, { dmg: S.dmg, block: S.block, knock: S.knock }, P(), { down: 0.8 }); fxp.dust(P().x, 0.3, P().z, 36); }
     });
     if (B.int) return;
     setCur(S.name, 'rec', S.dizzy); openWindow('head', S.dizzy, HP_PCT.windowHead, '旋後頭暈，頭部側面露出');
@@ -344,7 +360,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     yield* pathMove([{ x: 0, y: Y_LURK, z: -7.5, pitch: -0.05 }, { x: 0, z: -10.5, y: -6.5, pitch: -0.45 }], 6, splashCheck);
     yield* pathMove([{ x: 0, z: -20, y: 0, rampY: true, pitch: -0.5 }], 3.2, (k) => { splashCheck(); const s = steleTop(); if (Math.random() < 0.5) fxp.drip(s.x, s.y - 1, s.z); });
     yield* pathMove([{ x: 0, z: -29, y: 0, pitch: 0 }], 3.2);
-    B.yaw = Math.PI; for (let k = 0; k < 1; k += B.dt / 1.2) { turnTo(player.pos.x, player.pos.z, 1.0, B.dt); yield; }
+    B.yaw = Math.PI; for (let k = 0; k < 1; k += B.dt / 1.2) { turnTo(B.tgt.pos.x, B.tgt.pos.z, 1.0, B.dt); yield; }
   }
 
   function* dive(toPhase) { // 回池：走到坡頂 → 下坡 → 下潛
@@ -370,7 +386,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
   // ---------------- Phase 1 / 3 主迴圈 ----------------
   function pickMove1() {
     if (B.force) { const f = B.force; B.force = null; return f; } // 偵錯：指定下一招
-    const r = rel(player.pos), ang = Math.abs(Math.atan2(r.la, r.al)), d = r.d, opts = [];
+    const r = rel(B.tgt.pos), ang = Math.abs(Math.atan2(r.la, r.al)), d = r.d, opts = [];
     if (d > 11) opts.push(['charge', 4]);
     if (d < 15 && ang < 1.3) opts.push(['stomp', 2.5]);
     if (d < 17 && ang < 0.9) opts.push(['rear', 3.5]);
@@ -384,9 +400,9 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
   function* phase1() {
     B.phase = 1; B.colliderOn = true; B.int = false; say('Phase 1：負碑重壓——看地上條紋影被切斷的方向', 2.8);
     while (B.hp > HP_P1_END && !B.int) {
-      yield* walkTo(() => rel(player.pos).d < 11, 4);
+      aim(); yield* walkTo(() => rel(B.tgt.pos).d < 11, 4);
       if (B.int) break;
-      const pick = pickMove1(); B.lastMove = pick; poseReset();
+      const pick = pickMove1(); B.lastMove = pick; poseReset(); if (pick === 'rear') aim('rear');
       if (pick === 'charge') yield* chargeMove(MOVES.charge, false); else if (pick === 'stomp') yield* stomp(); else if (pick === 'rear') yield* rearUp(); else yield* sweepMove();
       poseReset(); setCur('', 'idle', 0); yield* wait(0.5);
     }
@@ -396,7 +412,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     B.phase = 3; B.colliderOn = true; B.int = false; B.pending = 0;
     yield* crack(); B.lastMove = 'crack';
     while (!B.killed) {
-      yield* walkTo(() => rel(player.pos).d < 12, 3, 5);
+      aim(); yield* walkTo(() => rel(B.tgt.pos).d < 12, 3, 5);
       if (B.killed) break;
       const opts = ['triple', 'spin', 'rubble'].filter((n) => n !== B.lastMove); const pick = B.force && opts.concat(B.lastMove).includes(B.force) ? B.force : opts[Math.floor(Math.random() * opts.length)]; B.force = null; B.lastMove = pick; poseReset();
       if (pick === 'triple') yield* tripleLunge(); else if (pick === 'spin') yield* spinMove(); else yield* chargeMove(MOVES.rubble, true);
@@ -462,48 +478,53 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
       const a = B.time * 0.9, prev = P().clone(); P().lerp(V(POND.x + Math.cos(a) * 11, Y_APPROACH, POND.z + Math.sin(a) * 11), 0.04); swimHeading(prev, dt, 2.5); });
     if (B.int) { U.uDraw.value = 0; return; }
     setCur(S.name, 'act', 0.5); note('act:潛流拍岸'); T.foreL = T.foreR = 0.7; T.hind = 0.5; T.lift = 0;
-    if (pondSdf(player.pos.x, player.pos.z) <= S.edge + 0.6) player.takeHit({ dmg: S.dmg, block: null, src: V(POND.x, 0, POND.z), knock: S.push, down: 0 });
+    strike((f) => pondSdf(f.pos.x, f.pos.z) <= S.edge + 0.6, { dmg: S.dmg, block: null, knock: S.push }, V(POND.x, 0, POND.z));
     fxp.splash(POND.x + Math.sin(B.time) * 12, POND.z - 16, 30, 5);
     yield* span(0.5, (k, dt) => { p2.c += dt; U.uDraw.value = lerp(0.95, -0.35, ease(Math.min(1, k * 1.6))); });
     yield* span(0.6, (k, dt) => { p2.c += dt; U.uDraw.value = lerp(-0.35, 0, k); });
-    U.uDraw.value = 0; poseReset();
+    U.uDraw.value = 0; poseReset(); setCur('', 'idle', 0);
   }
 
   function* surfaceBite(idx) {
     const l = world.lanterns[idx], d = l.dir, rch = l.reach, tang = V(-d.z, 0, d.x);
     setCur(MOVES.bite.name, 'act', 0.6); B.yaw = Math.atan2(d.x, d.z);
+    // 判定：只有盾衛站定在這座燈籠前、面向池舉盾，才擋得下並把牠拖上岸。站在燈籠 3.4 m 內的其他人照未擋下處理；玩家橫劍只減傷。
+    const src = V(l.water.x, 0, l.water.z), ally = B.ally, blocked = !!ally && ally.holdsLantern(idx);
     const from = P().clone(), shore = V(POND.x + d.x * (rch - 8.8) + tang.x * 2.4, -2.1, POND.z + d.z * (rch - 8.8) + tang.z * 2.4);
-    // 判定：燈籠前站位 3.4 m 內，面向池、招架
-    const near = Math.hypot(player.pos.x - l.stand.x, player.pos.z - l.stand.z) < 3.4;
+    if (blocked) shore.set(ally.pos.x - d.x * BITE_STOP, -3.4, ally.pos.z - d.z * BITE_STOP);     // 咬在盾面上：頭停在盾前
     p2.bites++; U.uRippleCenter.value.set(l.water.x, l.water.z); U.uRipple.value = 1;
     const side = world.pavilionSideFor(idx); p2.blind[side] = flags.rippleBlind; p2.blindDur = flags.rippleBlind;
     fxp.splash(l.water.x, l.water.z, 70, 10, undefined, 0.6, 0.55);   // 撲咬水花：顆粒小一點、半透明，招架擋咬時看得到龜頭（只改外觀，不改判定）
-    let blocked = false;
-    if (near) {
-      const res = player.takeHit({ dmg: MOVES.bite.dmg, block: MOVES.bite.block, src: V(shore.x + d.x * 8, 0, shore.z + d.z * 8), knock: 1, down: 0 });
-      blocked = res === 'blocked';
-      if (!blocked && res === 'hit') {
-        say('被咬住拖進水裡——推回平台中央，爬回需 4 秒', 2.6); player.pos.set(0, 0, -27); player.stun = 4; player.knock.set(0, 0, 0);
+    const spec = { dmg: MOVES.bite.dmg, block: MOVES.bite.block, src, knock: 1, down: 0 }; let near = blocked;
+    if (blocked) ally.takeHit({ ...spec, knock: 0 });
+    else for (const f of foes()) {
+      if (Math.hypot(f.pos.x - l.stand.x, f.pos.z - l.stand.z) >= 3.4) continue; near = true;
+      const res = f.takeHit(spec);
+      if (res === 'blocked') { if (f === player) say('橫劍卸掉了力道，但拖不動牠——要靠盾衛的盾', 2.6); }
+      else if (res === 'hit') {
+        say(f === player ? '被咬住拖進水裡——推回平台中央，爬回需 4 秒' : '盾衛來不及舉盾，被拖進水裡——4 秒後爬回', 2.6);
+        f.pos.set(f === player ? 0 : 2, 0, -27); f.stun = 4; f.knock.set(0, 0, 0);
       }
     }
-    yield* span(0.55, (k) => { const e = ease(k); P().set(lerp(from.x, shore.x, e), lerp(from.y, blocked ? shore.y : -3.6, e), lerp(from.z, shore.z, e)); T.pitch = lerp(0, blocked ? -0.5 : -0.25, e); T.jaw = near && !blocked ? 0.7 : 0.2; T.neckPull = -1.3 * e; });
+    p2.last = { lantern: idx + 1, dragged: blocked, near }; note(`bite:${idx + 1}:${blocked ? 'dragged' : 'not-dragged'}`);
+    yield* span(0.55, (k) => { const e = ease(k); P().set(lerp(from.x, shore.x, e), lerp(from.y, blocked ? shore.y : -3.6, e), lerp(from.z, shore.z, e)); T.pitch = lerp(0, blocked ? -0.3 : -0.25, e); T.neckPitch = blocked ? 0.35 * e : T.neckPitch; T.jaw = near && !blocked ? 0.7 : blocked ? 0.35 : 0.2; T.neckPull = -1.3 * e; });
     if (B.int) return;
     if (blocked) {
-      p2.blocked++; B.colliderOn = true; setCur('被拖上岸', 'rec', P2.switch_window_sec); say('擋下了！贔屓被拖上岸，腹甲與頸側露出 6 秒——Switch！', 2.6);
+      p2.blocked++; B.colliderOn = true; setCur('被拖上岸', 'rec', P2.switch_window_sec); say('盾衛擋下了！贔屓被拖上岸，腹甲與頸側露出 6 秒——Switch！上前攻擊', 2.6);
       { // 拖上岸：前半身被拉上池緣石岸，後半身還在水裡
-        const s0 = P().clone(), dr = V(POND.x + d.x * (rch - 4.2), -1.0, POND.z + d.z * (rch - 4.2));
-        yield* span(0.6, (k) => { const e = ease(k); P().set(lerp(s0.x, dr.x, e), lerp(s0.y, dr.y, e), lerp(s0.z, dr.z, e)); T.pitch = lerp(-0.5, -0.32, e); T.foreL = T.foreR = -0.6 * e; });
+        const s0 = P().clone(), dr = V(POND.x + d.x * (rch - 4.2) - tang.x * 2.7, -1.0, POND.z + d.z * (rch - 4.2) - tang.z * 2.7);   // 往側邊讓開盾衛與燈籠
+        yield* span(0.6, (k) => { const e = ease(k); P().set(lerp(s0.x, dr.x, e), lerp(s0.y, dr.y, e), lerp(s0.z, dr.z, e)); T.pitch = -0.32; T.neckPull = lerp(-1.3, 0, e); T.neckPitch = lerp(0.35, 0.75, e); T.jaw = 0.1; T.foreL = T.foreR = -0.6 * e; });
         fxp.splash(P().x + d.x * 3, P().z + d.z * 3, 50, 6); if (B.int) return;
       }
       openWindow('belly+neck', P2.switch_window_sec, 1.1, '腹甲與頸側同時可打');
-      let t = 0; while (t < P2.switch_window_sec && !B.int) { t += B.dt; if (B.cur) B.cur.t = t; T.hind = Math.sin(B.time * 5) * 0.4; T.neckPitch = -0.15; yield; }
+      let t = 0; while (t < P2.switch_window_sec && !B.int) { t += B.dt; if (B.cur) B.cur.t = t; T.hind = Math.sin(B.time * 5) * 0.4; T.neckPitch = 0.75 + Math.sin(B.time * 3) * 0.04; yield; }
       closeWindow(); B.colliderOn = false; if (B.int) return;
     } else {
       yield* wait(near ? 0.8 : 0.5); if (B.int) return;
     }
     // 潛回
     const back = P().clone(); poseReset();
-    yield* span(2.2, (k) => { P().set(lerp(back.x, POND.x + d.x * (rch - 12), ease(k)), lerp(back.y, Y_APPROACH, ease(k)), lerp(back.z, POND.z + d.z * (rch - 12), ease(k))); T.pitch = 0.25 * (1 - k); T.walk = 1; });
+    yield* span(2.2, (k) => { P().set(lerp(back.x, POND.x + d.x * (rch - 12), ease(k)), lerp(back.y, Y_APPROACH, ease(k)), lerp(back.z, POND.z + d.z * (rch - 12), ease(k))); T.pitch = 0.25 * (1 - k); T.walk = 1; }); setCur('', 'idle', 0);
     U.uBulge.value.z = 0;
   }
 

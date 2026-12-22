@@ -7,6 +7,7 @@ import { buildWorld } from './world.js';
 import { createPlayer } from './player.js';
 import { loadBossModel, BOSS_MODEL } from './boss-model.js';
 import { createBoss } from './boss.js';
+import { createAlly } from './ally.js';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.get('debug') === '1';
@@ -37,11 +38,12 @@ const player = await createPlayer({ scene });
 let msgT = 0;
 function say(text, sec = 3) { const m = $('msg'); m.textContent = text; m.hidden = false; msgT = sec; }
 const boss = createBoss({ scene, world, rig: bossRig, flags, player, say, startPhase });
-if (startPhase === 1) player.reset(START.x, START.z); else player.reset(0, -30);
+const ally = await createAlly({ scene, world, player, boss }); boss.ally = ally;   // 盾衛隊友
+if (startPhase === 1) player.reset(START.x, START.z); else { player.reset(0, -30); ally.place(3, -28); }
 
 // ---------- 狀態 ----------
 const S = {
-  started: false, paused: false, view: 'walk', pav: flags.pavilions[0], camYaw: 0, camPitch: -0.22, obsYaw: 0, obsPitch: -0.5, called: -1,
+  started: false, paused: false, view: 'walk', pav: flags.pavilions[0], camYaw: 0, camPitch: -0.22, obsYaw: 0, obsPitch: -0.5, aim: -1, callT: 0, callText: '', cursor: null,
   keys: new Set(), guardMouse: false, free: null, over: false,
   // 開場流程：outside（院門外）→ 推門 → inside（進院，大門在身後闔上，贔屓爬上岸）→ arena（走上殿前平台，之後照舊用平台邊界）
   stage: startPhase === 1 ? 'outside' : 'arena', side: startPhase === 1 ? 'out' : 'in',
@@ -49,16 +51,16 @@ const S = {
 // ---------- 院門外與院內的走動範圍（開戰前）；進到平台後 world.clamp = null，回到 player.js 原本的平台邊界 ----------
 const WS = COURT.zS, GD = 0.9;                                           // 門樓深 1.6 m，前後各 0.8 m（再留 0.1）
 const clampNum = THREE.MathUtils.clamp;
-function courtClamp(p, R) {
+function courtClamp(p, R, who = S) {                                       // who.side：玩家（S）與盾衛各自記在門內或門外
   const door = world.court.door, open = door.isOpen;
   const doorCol = open && Math.abs(p.x - GATE.x) <= GATE.halfW - 0.3 - R, band = Math.abs(p.z - WS) < GD + R;
   if (band && doorCol) p.x = clampNum(p.x, GATE.x - GATE.halfW + 0.3 + R, GATE.x + GATE.halfW - 0.3 - R);
-  if (S.side === 'out') {
+  if (who.side === 'out') {
     p.x = clampNum(p.x, -11.5, 11.5); p.z = Math.min(p.z, 44 - R);
-    if (p.z < WS + GD + R) { if (!doorCol) p.z = WS + GD + R; else if (p.z < WS - GD) S.side = 'in'; }
+    if (p.z < WS + GD + R) { if (!doorCol) p.z = WS + GD + R; else if (p.z < WS - GD) who.side = 'in'; }
   } else {
     p.x = clampNum(p.x, -COURT.x + 0.45 + R, COURT.x - 0.45 - R); p.z = Math.max(p.z, COURT.zN + 0.45 + R);
-    if (p.z > WS - GD - R) { if (!doorCol) p.z = WS - GD - R; else if (p.z > WS + GD) S.side = 'out'; }
+    if (p.z > WS - GD - R) { if (!doorCol) p.z = WS - GD - R; else if (p.z > WS + GD) who.side = 'out'; }
     for (const r of world.courtRects) {
       if (p.x > r.x0 - R && p.x < r.x1 + R && p.z > r.z0 - R && p.z < r.z1 + R) {
         const dl = p.x - (r.x0 - R), dr = (r.x1 + R) - p.x, db = (r.z1 + R) - p.z, dt = p.z - (r.z0 - R), m = Math.min(dl, dr, db, dt);
@@ -67,7 +69,7 @@ function courtClamp(p, R) {
     }
   }
 }
-function enterArena() { S.stage = 'arena'; S.side = 'in'; world.clamp = null; world.court.door.set(0); }
+function enterArena() { S.stage = 'arena'; S.side = 'in'; world.clamp = null; world.court.door.set(0); if (!ally.onPlat) ally.place(3, -28); }
 if (S.stage === 'outside') world.clamp = courtClamp; else world.court.door.set(0);
 const nearDoor = () => S.stage === 'outside' && world.court.door.target === 0 && Math.hypot(player.pos.x - GATE.x, player.pos.z - (WS + GD)) < GATE.reach;
 function tryInteract() {
@@ -81,7 +83,7 @@ S.obsYaw = obsLookYaw(world.pavilions[S.pav]);
 // ---------- HUD ----------
 $('flagline').textContent = `世界旗標：${flags.label || '未抉擇（預設）'}｜觀測亭 ${flags.pavilions.map((i) => PAV[i].name).join('、')}｜前排前搖 ${flags.frontTelegraph.toFixed(1)} s｜漣漪遮蔽 ${flags.rippleBlind.toFixed(1)} s${flags.shallow ? '｜池水淺（碑頂偶爾露出）' : ''}`;
 $('status').textContent = bossRig.missing.length ? `模型缺選配節點：${bossRig.missing.join('、')}` : '';
-const hud = { fill: $('bossfill'), phase: $('phase'), cur: $('curmove'), curbar: $('curbar'), hp: $('phpfill'), hptxt: $('phptxt'), hint: $('hint'), msg: $('msg'), win: $('window'), call: $('callout'), obs: $('obsbar'), veil: $('veil'), frame: $('frame'), end: $('end'), dbg: $('dbg') };
+const hud = { fill: $('bossfill'), phase: $('phase'), cur: $('curmove'), curbar: $('curbar'), hp: $('phpfill'), hptxt: $('phptxt'), hint: $('hint'), msg: $('msg'), win: $('window'), call: $('callout'), obs: $('obsbar'), ret: $('reticle'), ally: $('ahpfill'), allytxt: $('ahptxt'), veil: $('veil'), frame: $('frame'), end: $('end'), dbg: $('dbg') };
 const lastText = new Map();
 function setText(el, t) { if (lastText.get(el) !== t) { el.textContent = t; lastText.set(el, t); } }
 
@@ -105,6 +107,23 @@ function switchPav() {
   const ids = Object.keys(world.pavilions); if (ids.length < 2) { say('這個世界狀態下只有觀魚亭可用（聽雨亭石階已塌）', 2.2); return; }
   S.pav = ids[(ids.indexOf(S.pav) + 1) % ids.length]; S.obsYaw = obsLookYaw(world.pavilions[S.pav]); S.obsPitch = -0.5;
 }
+// ---------- 喊位：觀測亭視角裡瞄準一座燈籠（準星或游標最接近的那座），左鍵喊；1–6 為備用鍵 ----------
+const ORD = ['一', '二', '三', '四', '五', '六'];
+const canCall = () => S.started && !S.over && S.view === 'obs' && boss.phase === 2 && boss.pending !== 3;
+const _ray = new THREE.Vector3(), _to = new THREE.Vector3();
+function aimedLantern() {
+  camera.updateMatrixWorld();
+  if (document.pointerLockElement === canvas || !S.cursor) _ray.set(0, 0, -1).transformDirection(camera.matrixWorld);
+  else _ray.set((S.cursor.x / innerWidth) * 2 - 1, 1 - (S.cursor.y / innerHeight) * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+  let best = -1, bd = Math.cos(THREE.MathUtils.degToRad(7));                // 7° 內最近的一座
+  world.lanterns.forEach((l, i) => { const c = _to.set(l.pos.x, 1.0, l.pos.z).sub(camera.position).normalize().dot(_ray); if (c > bd) { bd = c; best = i; } });
+  return best;
+}
+function callLantern(i) {
+  if (!canCall() || i < 0) return false;
+  if (!ally.call(i)) { say('盾衛還沒站起來，這一口接不了', 1.8); return false; }
+  S.callText = `「第${ORD[i]}座燈籠！」`; S.callT = 2.2; return true;
+}
 function onKeyDown(e) {
   if (typing(e) || e.isComposing) return;
   if (!S.started && (e.code === 'Enter' || e.code === 'Space')) { start(); e.preventDefault(); return; }
@@ -116,6 +135,7 @@ function onKeyDown(e) {
     case 'Space': player.tryDodge(moveDir()); break;
     case 'KeyV': toggleObs(); break;
     case 'KeyQ': if (S.view === 'obs') switchPav(); break;
+    case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': callLantern(+e.code.slice(5) - 1); break;
     case 'KeyH': $('help').hidden = !$('help').hidden; break;
     case 'KeyR': location.reload(); break;
   }
@@ -126,9 +146,11 @@ function look(dx, dy) {
   if (S.view === 'obs') { S.obsYaw -= dx * 0.0022; S.obsPitch = THREE.MathUtils.clamp(S.obsPitch - dy * 0.0022, -1.25, 0.45); }
   else { S.camYaw -= dx * 0.0024; S.camPitch = THREE.MathUtils.clamp(S.camPitch - dy * 0.0024, -1.1, 0.7); }
 }
-const onMouseMove = (e) => { if (document.pointerLockElement === canvas) look(e.movementX, e.movementY); else if (drag && e.buttons & 1) look(e.movementX, e.movementY); };
+const onMouseMove = (e) => { S.cursor = { x: e.clientX, y: e.clientY }; if (document.pointerLockElement === canvas) look(e.movementX, e.movementY); else if (drag && e.buttons & 1) look(e.movementX, e.movementY); };
 const onPointerDown = (e) => {
   if (!S.started) return;
+  S.cursor = { x: e.clientX, y: e.clientY };
+  if (e.button === 0 && canCall()) callLantern(aimedLantern());             // 先用按下當時的準星／游標判斷，再去鎖定滑鼠
   if (document.pointerLockElement !== canvas) { lock(); if (e.button === 0) drag = true; }
   if (e.button === 0 && tryInteract()) return;
   if (e.button === 0) tryAttack(); if (e.button === 2) S.guardMouse = true;
@@ -200,10 +222,11 @@ function simStep(dt) {
   const mv = obsMode ? new THREE.Vector3() : moveDir();
   const input = { mx: 0, mz: 0, camYaw: S.camYaw, guard: !obsMode && (keys.has('KeyK') || S.guardMouse), sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') };
   { const fwd = new THREE.Vector3(-Math.sin(S.camYaw), 0, -Math.cos(S.camYaw)), right = new THREE.Vector3(Math.cos(S.camYaw), 0, -Math.sin(S.camYaw)); input.mz = mv.dot(fwd); input.mx = mv.dot(right); }
-  const ev = player.update(dt, input, world, [...boss.colliders(), ...world.extraColliders]);
+  const ev = player.update(dt, input, world, [...boss.colliders(), ...world.extraColliders, ...(ally.guard ? [ally.collider()] : [])]);
   if (ev === 'respawn') say('重整旗鼓——回到平台', 2);
   world.court.update(dt);
-  if (S.stage === 'outside' && S.side === 'in' && player.pos.z < WS - GD - 1.2) {     // 最後一人進門：大門在身後闔上，Boss 才開始登場
+  ally.update(dt, { stage: S.stage, playerSide: S.side, courtClamp });
+  if (S.stage === 'outside' && S.side === 'in' && player.pos.z < WS - GD - 1.2 && ally.side === 'in' && ally.pos.z < WS - GD - 1.2) {     // 兩人都進門（最後一人進門）：大門在身後闔上，Boss 才開始登場
     S.stage = 'inside'; world.court.door.close();
   }
   if (S.stage === 'inside' && player.pos.z < PLATFORM.zSouth - 0.5 && Math.abs(player.pos.x) < PLATFORM.halfW - 0.5) { S.stage = 'arena'; world.clamp = null; }
@@ -218,11 +241,9 @@ function simStep(dt) {
   const p2 = boss.p2;
   const blindObs = obsMode ? p2.blind[S.pav] : 0, blindK = obsMode && p2.blindDur ? Math.min(1, blindObs / Math.max(0.01, p2.blindDur)) : 0;
   world.pond.uniforms.uCover.value = THREE.MathUtils.damp(world.pond.uniforms.uCover.value, blindObs > 0 ? 0.92 : 0, 6, dt);
-  // 觀測者報位：在觀測亭、視線沒被漣漪遮住，才看得出黑影轉向哪座燈籠
-  if (boss.phase === 2 && p2.lead && p2.target >= 0) {
-    if (obsMode && blindObs <= 0 && p2.leadT > 0.5 && S.called !== p2.target) { S.called = p2.target; say(`黑影轉向 ${p2.target + 1} 號燈籠！（喊位）`, 2.2); }
-  } else S.called = -1;
-  for (const l of world.lanterns) l.ringMat.opacity = S.called === l.n - 1 ? 0.45 + 0.3 * Math.sin(clock * 8) : 0;
+  // 觀測者要自己看黑影往哪座燈籠游，再喊給盾衛；畫面只標出「準星瞄到的」與「已喊的」燈籠，不透露答案
+  void p2; S.callT = Math.max(0, S.callT - dt); S.aim = canCall() ? aimedLantern() : -1;
+  for (const l of world.lanterns) { const i = l.n - 1, o = ally.order === i ? 0.5 : S.aim === i ? 0.28 : 0; l.ringMat.opacity = THREE.MathUtils.damp(l.ringMat.opacity, o, 14, dt); }
   return blindK;
 }
 
@@ -236,18 +257,20 @@ function updateHud(dt, blindK) {
   } else { setText(hud.cur, ''); hud.curbar.style.width = '0'; }
   hud.hp.style.width = `${player.hp}%`; setText(hud.hptxt, `${Math.ceil(player.hp)}${player.stun > 0 ? '（爬回平台中）' : ''}`);
   if (boss.window) { hud.win.hidden = false; setText(hud.win, `Switch 窗口：${boss.window.label}　${boss.window.t.toFixed(1)} s`); } else hud.win.hidden = true;
-  if (S.called >= 0) { hud.call.hidden = false; setText(hud.call, `觀測回報：${S.called + 1} 號燈籠`); } else hud.call.hidden = true;
+  if (S.callT > 0) { hud.call.hidden = false; setText(hud.call, S.callText); } else hud.call.hidden = true;
+  hud.ret.hidden = !(canCall() && document.pointerLockElement === canvas);
+  hud.ally.style.width = `${ally.hp}%`; setText(hud.allytxt, `${Math.ceil(ally.hp)}${ally.fallen > 0 ? `（倒地，${Math.ceil(ally.fallen)} 秒後站起）` : ally.stun > 0 ? '（爬回平台中）' : ''}`);
   if (S.view === 'obs') {
     hud.obs.hidden = false; setText(hud.obs, `${PAV[S.pav].name}（高 ${PAV[S.pav].h} m）觀測視角${Object.keys(world.pavilions).length > 1 ? '　Q 換亭' : ''}　V 回平台${boss.p2.blind[S.pav] > 0 ? '　【漣漪遮蔽，看不清】' : ''}`);
   } else hud.obs.hidden = true;
   hud.veil.style.opacity = String(Math.min(1, blindK) * 0.7); hud.frame.style.opacity = S.view === 'obs' ? '1' : '0';
   let hint = '';
   if (S.stage === 'outside') hint = nearDoor() ? '按 E（或點擊）推開大門' : world.court.door.target ? '大門向院內開了——走進院子' : '院牆南面正中是 Boss 大門：走到門前';
-  else if (S.stage === 'inside' && ph === 0) hint = '大門在身後闔上。繞過方池，走上殿前平台。';
-  else if (S.view === 'obs') hint = ph === 2 ? '從高處往下看：水下的黑影轉向哪座燈籠，就是下一口的目標。V 回平台，站到那座燈籠前面向池招架。' : '觀測亭視角主要在 Phase 2 使用。';
-  else if (ph === 1) hint = '看地上條紋光影被切斷的方向躲；立身前撲時正面招架擋下→腹甲朝天。';
-  else if (ph === 2) hint = '平台上只看得到倒影。V 切到觀測亭看水下黑影；在該燈籠前面向池招架（右鍵／K）。';
-  else if (ph === 3) hint = '前搖只有 0.8 秒。把牠引向殘碑，撞上會卡住 3 秒。';
+  else if (S.stage === 'inside' && ph === 0) hint = '大門在身後闔上。繞過方池，走上殿前平台，盾衛會跟著你。';
+  else if (S.view === 'obs') hint = ph === 2 ? (boss.window ? '盾衛把牠拖上岸了！按 V 回平台，上前攻擊。' : ally.order >= 0 ? '盾衛趕過去了。看錯可以改喊；按 V 回平台，先往那座燈籠跑，等牠上岸就 Switch。' : '往下看水裡的黑影：頭轉向哪座燈籠，就瞄準那座按左鍵（或按 1–6，由西到東）喊給盾衛。') : '觀測亭視角主要在 Phase 2 使用。';
+  else if (ph === 1) hint = '盾衛在正面吸引並舉盾；你從側面打。他擋下立身前撲後腹甲朝天，那是主要輸出窗口。';
+  else if (ph === 2) hint = (boss.window ? 'Switch！衝上去打腹甲與頸側。' : ally.order >= 0 ? '往喊的那座燈籠跑，等盾衛擋下、牠被拖上岸再打。' : '平台上只看得到倒影。按 V 上觀測亭看水下黑影，喊燈籠給盾衛。你的橫劍只能減傷，拖不動牠。');
+  else if (ph === 3) hint = '前搖只有 0.8 秒。盾衛接第一撲後會側移；把牠引向殘碑，撞上會卡住 3 秒。';
   setText(hud.hint, hint);
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) hud.msg.hidden = true; }
   if (boss.dead && !S.over) { S.over = true; hud.end.hidden = false; hud.end.innerHTML = '討伐成功：無字碑・贔屓<br><small>Boss 戰切片到此結束。按 R 重來。</small>'; }
@@ -271,7 +294,7 @@ function sim(sec, until) {
 const look2 = (p, x, y, z) => { S.obsYaw = Math.atan2(-(x - p.eye.x), -(z - p.eye.z)); S.obsPitch = Math.atan2(y - p.eye.y, Math.hypot(x - p.eye.x, z - p.eye.z)); };
 function toPhase(n) { // 用正常的轉場流程推進到第 n 階段（扣血觸發，不是硬切）
   if (S.stage !== 'arena') { enterArena(); player.reset(0, -26); }
-  if (boss.phase === 0) sim(20, (b) => b.phase === 1);
+  S.view = 'walk'; if (boss.phase === 0) sim(20, (b) => b.phase === 1);
   if (n >= 2 && boss.phase === 1) { boss.hp = HP_P1_END + 0.5; boss.damage(1); sim(40, (b) => b.phase === 2); }
   if (n >= 3 && boss.phase === 2) { boss.hp = HP_P2_END + 0.5; boss.damage(1); sim(40, (b) => b.phase === 3); }
 }
@@ -282,10 +305,10 @@ function jump(name) {
     start(); sim(0.04); S.free = INTRO;   // 玩家按開始前看到的畫面（院門外，大門緊閉）
   } else if (name === 'rear') {
     toPhase(1); player.reset(0, -26); boss.root.position.set(0, 0, -36); boss.yaw = 0;
-    S.dbgFace = 'boss'; keys.add('KeyK'); boss.force = 'rear';
+    ally.place(0, -29); boss.force = 'rear';
     const bf = () => { S.dbgFace = { x: boss.root.position.x, z: boss.root.position.z }; };
     bf(); t = sim(25, (b) => { bf(); return b.cur && b.cur.name === '立身前撲'; });
-    { const d = boss.dir(), p = boss.root.position; player.reset(p.x + d.x * 7, p.z + d.z * 7); }
+    { const d = boss.dir(), p = boss.root.position; player.reset(p.x + d.x * 5 + d.z * 8, p.z + d.z * 5 - d.x * 8); }
     t += sim(5, (b) => { bf(); return b.window && b.window.kind === 'belly'; });
     sim(0.4); keys.delete('KeyK'); S.dbgFace = null;
     const p = boss.root.position; S.free = { p: [p.x + 19, 4.5, p.z + 9], t: [p.x, 2.6, p.z + 1.5], fov: 50 };
@@ -298,7 +321,7 @@ function jump(name) {
   } else if (name === 'dragged') {
     toPhase(2); const i = 2, l = world.lanterns[i]; if (!boss.p2.lead) boss.forceTarget = i;
     const tgt = boss.p2.lead ? world.lanterns[boss.p2.target] : l;
-    player.reset(tgt.stand.x, tgt.stand.z); S.dbgFace = { x: tgt.water.x, z: tgt.water.z }; keys.add('KeyK');
+    player.reset(tgt.stand.x + 5, tgt.stand.z - 4); ally.call(tgt.n - 1);
     t = sim(45, (b) => b.window && b.window.kind === 'belly+neck');
     sim(0.8); keys.delete('KeyK'); S.dbgFace = null;
     const p = boss.root.position, d = tgt.dir; S.free = { p: [p.x + d.x * 15 - d.z * 15, 7.5, p.z + d.z * 15 + d.x * 15], t: [p.x + d.x * 2, 0.5, p.z + d.z * 2], fov: 50 };
@@ -311,7 +334,7 @@ function jump(name) {
 }
 if (HOOKS) {
   window.__demo = {
-    THREE, scene, camera, renderer, world, boss, player, S, flags, bossRig,
+    THREE, scene, camera, renderer, world, boss, player, ally, S, flags, callLantern, aimedLantern, bossRig,
     start, free(p, t, fov) { S.free = p ? { p, t, fov } : null; },
     setPlayer(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) player.yaw = yaw; },
     setHp(h) { boss.hp = h; }, say, toggleObs, input(k, down) { down ? keys.add(k) : keys.delete(k); },
@@ -325,6 +348,6 @@ function dispose() {
   removeEventListener('keydown', onKeyDown); removeEventListener('keyup', onKeyUp); removeEventListener('blur', releaseAll);
   removeEventListener('mousemove', onMouseMove); removeEventListener('pointerup', onPointerUp); removeEventListener('resize', onResize);
   canvas.removeEventListener('pointerdown', onPointerDown); canvas.removeEventListener('contextmenu', onCtx);
-  boss.dispose(); player.dispose(); world.dispose(); timer.dispose(); scene.environment = null; renderer.dispose();
+  boss.dispose(); player.dispose(); ally.dispose(); world.dispose(); timer.dispose(); scene.environment = null; renderer.dispose();
 }
 addEventListener('pagehide', dispose, { once: true });
