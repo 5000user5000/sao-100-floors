@@ -1,11 +1,12 @@
 import { sceneProfiles } from './assets/profiles.js'
+import { rounder } from './assets/rounds.js'
 import {attachFinish} from './assets/materials/pbr.js'
 import { surfaceAtlas } from './assets/materials/surfaces.js'
 import * as T from './three.module.min.js'
 import {cafeX, marketX} from './plaza.js'
 
 export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/materials/'+name) {
-  const {noiseField, twilight, texture, batches, cube, sphere, cylinder, ico, cut,
+  const {noiseField, twilight, texture, batches, cube, sphere, cylinder, cone, ico, cut,
     reflectedDetails, hallBays, ground, disk, wetVP, wetRT} = town
   const bounce = town.cityLight.bounce, roughStone = {value:1}
   // Grain and salt pitting, mapped in world space to preserve scale on instances
@@ -29,7 +30,7 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
         bool metal=finish.x>.5 && finish.y<.5;
         bool timber=finish.x<.5 && finish.y<.5;
         bool pane=distance(vColor.rgb,vec3(.008,.055,.1384))<.007;
-        metalnessFactor=metal && !pane ? .69 : 0.;
+        metalnessFactor=metal && !pane ? .82 : 0.;
         roughnessFactor=pane ? .14 : clamp((metal ? .34 : timber ? .67 : .89)+.32*relief,.23,.98);
       #endif
     `)
@@ -95,6 +96,7 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
   // leave the near rails, bells and wheels fully rounded.
   const slimDowel = new T.CylinderGeometry(1, 1, 1, 6, 1, true)
   const lowRings = new Map()
+  const round = rounder([sphere, cylinder, cone])
   // A single instanced bevel profile for short pieces of joinery and stonework.
   // Keep flat bearing surfaces and avoid rounding adjacent structural seams.
   const eased = new T.BoxGeometry(1, 1, 1, 3, 3, 3)
@@ -151,6 +153,8 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
           else if (far && sz < 1.1) geom = smallCap
         }
         if (g === ico && (sz < 0.186 || (far && sz < 0.86))) geom = pebble
+        const radius = Math.max(sz, Math.hypot(e[8], e[9], e[10]))
+        if (g !== cube && g.type !== 'TorusGeometry' && radius >= (far ? 1.5 : 0.6)) geom = round(geom, radius)
         const width =
           geom === cube || geom === dowel || geom === smallCap || geom === pebble || geom === cylinder ? 32 : 56
         const section = arr.length < 320 ? 0 : districtKey(x, width) + districtKey(z, width) * 32

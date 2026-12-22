@@ -1,6 +1,7 @@
 import {frameMeter} from './frame-meter.js'
 import { cafeX, marketX, plazaHalfWidth, groveX, onQuay } from './plaza.js'
 import { springView } from './valley.js'
+import { landmarkStops } from './landmarks.js'
 import { setupPlan } from './plan.js'
 import { railPins, railPath, stations } from './rail.js'
 import { coastalCats, catActions } from './cats.js'
@@ -79,16 +80,26 @@ const { cats, animateCats, syncHerd, cueJump } = coastalCats({
 })
 
 // First person walkthrough and map view
-// One view per README location, 01 to 08.
+// The nine landmarks, 01 to 09.
+const [sanctuary, temple, windmill, observatory, monastery, theatre] = landmarkStops.map(([, ...point]) => point)
 const views = [
   [-0.3, 9, 0.004, 0.17],
-  [cafeX(-17.9), 8.45, -0.25, 0.148],
-  [marketX(7.91), 8.85, -1.006, 0.106],
-  [-58.4, -10, -1.53, 0.02],
+  sanctuary,
+  temple,
+  windmill,
   springView,
-  [-42.4, 28.12, -2.14, 0.015],
-  [-46.2, 2.65, -0.064, 0.21],
+  observatory,
+  monastery,
   [126.9, 213, 1.998, .34],
+  theatre,
+]
+// The harbour town keeps its own places in the travel menu.
+const townStops = [
+  ['三拱咖啡屋', 'Café', cafeX(-17.9), 8.45, -0.25, 0.148],
+  ['玻璃市集', 'Market', marketX(7.91), 8.85, -1.006, 0.106],
+  ['檸檬梯田', 'Terraces', -58.4, -10, -1.53, 0.02],
+  ['晾網埠', 'Net Wharf', -42.4, 28.12, -2.14, 0.015],
+  ['晚霞巷', 'Sunset lane', -46.2, 2.65, -0.064, 0.21],
 ]
 let yaw = 0,
   pitch = 0,
@@ -122,8 +133,8 @@ document.body.append(catTools)
 const hint = $('#hint')
 const standardHint = () =>
   englishUI
-    ? 'WASD Move · Drag to look · Shift Run<br>1–8 Places · F Fly · V Views · M Aerial · L Dusk · H Hide UI'
-    : 'WASD 移動　拖曳環視　Shift 快走<br>1–8 切換地點　F 飛行　V 取景　M 鳥瞰　L 黃昏　H 淨景'
+    ? 'WASD Move · Drag to look · Shift Run<br>1–9 Places · F Fly · V Views · M Aerial · L Dusk · H Hide UI'
+    : 'WASD 移動　拖曳環視　Shift 快走<br>1–9 切換地點　F 飛行　V 取景　M 鳥瞰　L 黃昏　H 淨景'
 const galleryLink = $('header a + a')
 const gallery = new URL('./showcase.html', location.href)
 gallery.search = linkOptions().toString()
@@ -392,7 +403,7 @@ function mode(a) {
   if (air) frameBay()
 }
 function warp(i) {
-  if (!extension.stops && (i === 4 || i === 7)) return
+  if (!extension.stops && i) return
   mode(false)
   prior.makeScale(0, 0, 0)
   let [x, z, y, p] = views[i]
@@ -406,13 +417,17 @@ function visit(x, z, angle = 0, tilt = -0.09) {
   pos.set(x, 1.62, z)
   yaw = angle
   pitch = tilt
-  select(zoneAt(x, z))
+  select(landmarkAt(x, z))
 }
 const plan = setupPlan(() => flying ? cam.position : pos, resetControls, englishUI)
 function setupTravel() {
   const menu = $('#fastTravel')
   menu.add(new Option(englishUI ? 'Fast travel' : '快速移動', ''))
   menu.ariaLabel = menu.options[0].textContent
+  const town = document.createElement('optgroup')
+  town.label = englishUI ? 'Harbour town' : '港灣小鎮'
+  townStops.forEach(([name, label], i) => town.append(new Option(englishUI ? label : name, 'town' + i)))
+  menu.append(town)
   const groups = new Map([[0, englishUI ? 'Districts' : '各區入口'], [9, englishUI ? 'Railway' : '山谷鐵路'],
     [13, englishUI ? 'Landmarks' : '自然與建築'], [22, englishUI ? 'Coast and bridges' : '海岸與橋梁']])
   let group
@@ -425,7 +440,8 @@ function setupTravel() {
     group.append(new Option(name, i))
   })
   menu.onchange = () => {
-    if (menu.value !== '') visit(...extension.stops[Number(menu.value)].slice(1))
+    if (menu.value.startsWith('town')) visit(...townStops[Number(menu.value.slice(4))].slice(2))
+    else if (menu.value !== '') visit(...extension.stops[Number(menu.value)].slice(1))
     menu.value = ''
     menu.blur()
   }
@@ -461,7 +477,7 @@ onkeydown = (e) => {
   }
   keys[e.code] = true
   if (e.repeat) return
-  if (/^Digit[1-8]$/.test(e.code)) warp(Number(e.code.slice(-1)) - 1)
+  if (/^Digit[1-9]$/.test(e.code)) warp(Number(e.code.slice(-1)) - 1)
   if (
     !['ArrowLeft', 'ArrowRight'].includes(e.code) &&
     ['KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(e.code) &&
@@ -558,7 +574,7 @@ const blocks = [
   [19.12, 20.08, 8.95, 10],
   [-39, -28.9, 7.42, 8.65],
   [cafeX(-22), cafeX(-8), -11, -7.01],
-  [-4.5, 4.5, -10, -5.3],
+  [-4.8, 4.8, -10, -5.3],
   [marketX(8.65), marketX(25.35), stallRows[0] - 0.97, stallRows[0] + 1.07],
   [marketX(8.65), marketX(25.35), -9.7, stallRows[1] + 1.07],
   [marketX(26.19), marketX(27.11), 1.74, 2.66],
@@ -624,6 +640,12 @@ function zoneAt(x, z) {
   if (causeway(x, z).inside && x > 27.2) return -1
   if (z > 9.32) return 0
   return x < -plazaHalfWidth ? 1 : x > plazaHalfWidth ? 2 : 0
+}
+// Which numbered landmark the visitor has reached, or -1 between them.
+function landmarkAt(x, z) {
+  const zone = zoneAt(x, z)
+  if (zone === 0 || zone === 4 || zone === 7) return zone
+  return views.findIndex(([u, v], i) => i !== 0 && i !== 4 && i !== 7 && Math.hypot(x - u, z - v) < 14)
 }
 const mio = keeper(T, englishUI, twilight)
 // Short ferry transfer between the square's pier and the outer promenade.
@@ -714,8 +736,8 @@ function tick(now) {
       }
       cam.position.copy(pos)
       cam.position.y += surfaceY(pos.x, pos.z)
-      const zone = zoneAt(pos.x, pos.z)
-      if (active !== zone) select(zone)
+      const place = landmarkAt(pos.x, pos.z)
+      if (active !== place) select(place)
     }
   }
   if (assembling && closeCat < 0 && !r.shadowMap.needsUpdate) {
@@ -771,7 +793,7 @@ const animateAir = buildAir({ T, scene, cam, renderer: r, twilight })
 const illustrate = coastLight(r, cam, twilight, lighting.settings, town.noiseField, sky.material.uniforms.t)
 warp(0)
 if (progressive) {
-  for (const index of [4,7]) tabs[index].disabled = true
+  for (const tab of tabs.slice(1)) tab.disabled = true
 }
 stage('lighting and controls')
 tick(last)
@@ -800,7 +822,7 @@ if (progressive) {
   stage('outer foliage')
   await pause()
   emitOuter()
-  for (const index of [4,7]) tabs[index].disabled = false
+  for (const tab of tabs) tab.disabled = false
   assembling = false
   stage('outer instances')
   r.shadowMap.needsUpdate = true
@@ -827,6 +849,7 @@ if (debug)
     passable,
     surfaceY,
     zoneAt,
+    landmarkAt,
     cats,
     animateCats,
     animateAir,
@@ -849,7 +872,7 @@ if (englishUI) {
   ;['Walk', 'Fly', 'Aerial', 'Cats', 'Dusk', 'Hide UI'].forEach(
     (label, i) => (document.querySelectorAll('header nav:first-of-type button:not(#lighting-open)')[i].textContent = label),
   )
-  ;['Square', 'Café', 'Market', 'Terraces', 'Springs', 'Wharf', 'Lane', 'Lighthouse'].forEach(
+  ;['Gate', 'Sanctuary', 'Temple', 'Windmill', 'Springs', 'Observatory', 'Monastery', 'Lighthouse', 'Theatre'].forEach(
     (label, i) => (tabs[i].lastChild.textContent = label),
   )
   $('#hint').innerHTML = standardHint()

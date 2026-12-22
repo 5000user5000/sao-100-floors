@@ -245,18 +245,20 @@ class WhitecatCoast(unittest.TestCase):
         # Flood-fill from the square, using the same collision check as the player.
         # Testing exact grid lines also catches gaps at the shared edges of platforms.
         missing = self.page.evaluate("""() => {
-          const {warp, pos, passable, surfaceY, zoneAt} = f041
+          const {warp, pos, passable, surfaceY, landmarkAt} = f041
           const targets = [
+            // Café, market, terraces, net wharf and sunset lane.
+            [-58.4,-10],[-42.4,28.2],[-46.2,2.6],
             [0,-46],[70,30],[0,24],[64,37],
             // Both ends of the orchard switchback, the café junction and both piers.
             [-58,-10],[-44,-14],[-59,-18.2],[-42,-18.2],
             [-46.2,3.4],[-46,13.8],[-39.7,26.8],[-37.5,40.6],[-27.8,28.8],
           ]
-          for (let i=0; i<8; i++) {
+          for (let i=0; i<9; i++) {
             warp(i)
-            if (zoneAt(pos.x,pos.z) !== i) throw Error('Wrong zone ' + i)
-            // The full-map traversal verifies the two distant destinations.
-            if (i===4 || i===7) {
+            if (landmarkAt(pos.x,pos.z) !== i) throw Error('Wrong landmark ' + i)
+            // The full-map traversal verifies the distant destinations.
+            if (i) {
               if (!f041.free(pos.x,pos.z)) throw Error('Blocked arrival ' + i)
             } else targets.push([pos.x,pos.z])
           }
@@ -307,7 +309,7 @@ class WhitecatCoast(unittest.TestCase):
         p.wait_for_function("f041.detailStats().house?.counts.reduce((a,b)=>a+b,0)>300")
         stats = p.evaluate("f041.detailStats()")
         for kind, budget in [('house', [15000,4000,800,150]), ('rock', [600,180,48,12]),
-                             ('lamp', [1200,300,60,12])]:
+                             ('lamp', [3600,300,60,12])]:
             for actual, limit in zip(stats[kind]['peak'], budget):
                 self.assertGreater(actual, 0)
                 self.assertLessEqual(actual, limit)
@@ -516,7 +518,7 @@ class WhitecatCoast(unittest.TestCase):
         self.assertEqual(pins.count(), 4)
         pins.nth(3).click()
         self.assertTrue(p.evaluate("f041.pos.x===f041.stops[12][1] && f041.pos.z===f041.stops[12][2]"))
-        p.keyboard.press("4")
+        p.select_option("#fastTravel", label="檸檬梯田")
         self.assertTrue(p.evaluate("f041.zoneAt(f041.pos.x, f041.pos.z) === 3 && f041.pos.z <= -9"))
         p.keyboard.press("c")
         p.keyboard.press("ArrowRight")

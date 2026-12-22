@@ -2,6 +2,11 @@
 // spans and collision surface all turn and crest at exactly the same points.
 const { sin, cos, hypot, PI: pi } = Math
 export const beacon = { x: 116, z: 218, angle: Math.atan2(39, -18) }
+// Shell lamps beside the door, as [x, z]. Visitors walk around their plinths.
+const lampPlinths = [-1, 1].map(side => {
+  const a = 10.5 * pi / 16 + side * 0.66
+  return [beacon.x + 6.02 * sin(a), beacon.z + 6.02 * cos(a)]
+})
 const approach = 8, spans = 5, divisions = 6
 const run = hypot(39, 18) - 8.9
 const path = []
@@ -22,7 +27,7 @@ const stretches = path.slice(1).map(([x, y, z], i) => {
 export function lighthouseGround(x, z) {
   if (x < 106 || x > 167 || z < 187 || z > 228) return null
   const r = hypot(x - beacon.x, z - beacon.z)
-  if (r > 5.33 && r < 8.98) return 1.6
+  if (r > 5.33 && r < 8.98) return lampPlinths.some(([u, v]) => hypot(x - u, z - v) < 0.9) ? null : 1.6
   let limit = 1.29 ** 2, y = null
   for (const seg of stretches) {
     const u = x - seg.x0, v = z - seg.z0

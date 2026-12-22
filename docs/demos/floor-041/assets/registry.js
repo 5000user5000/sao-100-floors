@@ -16,6 +16,7 @@ import { plantSprays } from './vegetation/sprays.js'
 import { townKit } from './town.js'
 import { quayKit } from './maritime/quay.js'
 import { boatKit } from '../fleet.js'
+import { rounder } from './rounds.js'
 
 function exhibit(category) {
   return (id,name,en,draw,forms=['標準']) => ({category,id,name,en,draw,forms})
@@ -111,6 +112,7 @@ export function previewLibrary(surfaces, limestone) {
   const getTree = treeLibrary(), cache = new Map()
   const cube = new T.BoxGeometry(), sphere = new T.SphereGeometry(1,12,9)
   const cylinder = new T.CylinderGeometry(1,1,1,16), cone = new T.ConeGeometry(1,1,16)
+  const round = rounder([sphere,cylinder,cone])
   const materials = new Map()
   const texture = (n,paint) => {
     const c = document.createElement('canvas')
@@ -125,10 +127,10 @@ export function previewLibrary(surfaces, limestone) {
   function finish(color, food=false) {
     const key=food ? 'food-'+color : color
     if (!materials.has(key)) {
-      const metal = [0x183e54,0xf4b958,0xd49744,0x243d53,0xd09039].includes(color)
+      const metal = [0x183e54,0xf4b958,0xd49744,0x243d53,0xd09039,0xf0b858,0xac6a34].includes(color)
       const glass = [0xffde91,0xffdf8a,0xffe6a2].includes(color)
       const mat = new T.MeshStandardMaterial({
-        color, side:T.DoubleSide, roughness:metal ? .39 : .73, metalness:metal ? .37 : 0,
+        color, side:T.DoubleSide, roughness:metal ? .3 : .73, metalness:metal ? .8 : 0,
         emissive:glass?0xffab42:0, emissiveIntensity:.55,
       })
       if (!food) mat.onBeforeCompile = sh => surfaces.apply(sh,mat.color)
@@ -185,6 +187,17 @@ export function previewLibrary(surfaces, limestone) {
       group.add(o)
       return o
     }
+    // Judge each piece against the exhibit: a bead on a cup fills the view, the
+    // same bead on the café does not. Houses keep their budgeted scene cuts.
+    function smooth() {
+      const size = new T.Box3().setFromObject(group).getSize(new T.Vector3())
+      const span = Math.max(size.x,size.y,size.z)
+      group.traverse(o => {
+        if (!o.isMesh || o.isInstancedMesh) return
+        const r = Math.max(o.scale.x,o.scale.z)
+        o.geometry = round(o.geometry,Math.max(r,4*r/span))
+      })
+    }
     // Ring and barrel builders normally append their faces to the coast mesh.
     const faces = new Map()
     function face(id,color,a,b,c,d) {
@@ -200,6 +213,7 @@ export function previewLibrary(surfaces, limestone) {
     const boats = ['skiff','sail'].includes(id) ? boatKit({T,scene:group,twilight:{value:0}}) : null
     const paving = () => mesh(new T.BoxGeometry(3.2,.1,3.2),stone,0,0,0)
     catalogue.find(entry=>entry.id===id).draw({kit,gear,town,quay,boats,group,paving,tools,trees:getTree},form)
+    smooth()
     if(detail){
       for(const [house,mesh,box] of parts){
         mesh.updateMatrix()

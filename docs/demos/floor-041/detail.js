@@ -1,7 +1,8 @@
 import {residenceRelief,reliefMaterial} from './assets/architecture/residence.js'
+import {lampParts} from './assets/street/lamp.js'
 import * as T from './three.module.min.js'
 
-const limits={house:[15000,4000,800,150],rock:[600,180,48,12],lamp:[1200,300,60,12]}
+const limits={house:[15000,4000,800,150],rock:[600,180,48,12],lamp:[3600,300,60,12]}
 export const edges={house:[48,120,260],rock:[36,104,220],lamp:[36,92,196]}
 export const detailLevel=(kind,distance)=>edges[kind].filter(c=>distance>c).length
 const cost=g=>(g.index?.count ?? g.attributes.position.count)/3
@@ -30,7 +31,23 @@ function boulder(level,seed) {
   return g
 }
 
+// Separate parts keep the glass, brass and iron edges crisp at eye level.
+function nearLamp() {
+  const position=[], normal=[], color=[]
+  for(const [g,hex] of lampParts){
+    const part=g.toNonIndexed(), tint=new T.Color(hex).toArray()
+    position.push(...part.attributes.position.array)
+    normal.push(...part.attributes.normal.array)
+    for(let i=0;i<part.attributes.position.count;i++) color.push(...tint)
+  }
+  const g=new T.BufferGeometry()
+  for(const [name,data] of Object.entries({position,normal,color}))
+    g.setAttribute(name,new T.Float32BufferAttribute(data,3))
+  return g
+}
+
 function lamp(level) {
+  if(level===0) return nearLamp()
   const outline=[
     [.21,0],[.21,.08],[.16,.12],[.14,.44],[.11,.49],[.075,.66],
     [.073,2.8],[.13,2.91],[.22,3],[.27,3.03],[.19,3.08],[.22,3.59],
@@ -39,12 +56,12 @@ function lamp(level) {
   const rings=[outline,[0,3,5,6,9,10,11,12,13,15,17].map(i=>outline[i]),
     [5,6,10,11,12,17].map(i=>outline[i]),[[.088,0],[.088,3.03],[.23,3.75]]][level]
   if(level===2) rings[0]=[.1,0]
-  const sides=[32,14,6,3][level]
+  const sides=[0,14,6,3][level]
   const g=new T.LatheGeometry(rings.map(([x,y])=>new T.Vector2(x,y)),sides)
   const colors=[]
   for(let i=0;i<=sides;i++) for(const [,y] of rings){
     const glass=y>=3.06 && y<=3.6 || level===3 && y>3
-    const color=glass ? (level===0 && i%8===0 ? 0x19354b : 0xffde91) : y>3.95 || y===3.03 ? 0xd09039 : 0x19354b
+    const color=glass ? 0xffde91 : y>3.95 || y===3.03 ? 0xd09039 : 0x19354b
     colors.push(...new T.Color(color).toArray())
   }
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))

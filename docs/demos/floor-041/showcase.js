@@ -26,7 +26,15 @@ sun.castShadow = true
 sun.shadow.mapSize.set(1024,1024)
 Object.assign(sun.shadow.camera,{left:-5,right:5,top:5,bottom:-5})
 sun.shadow.normalBias = 0.015
-scene.add(sun,new T.HemisphereLight(0xfffefa,0xc6deed,1.95))
+scene.add(sun,new T.HemisphereLight(0xfffefa,0xc6deed,1.35))
+// Metal, glaze and glass need surroundings to reflect.
+const probe = await new T.TextureLoader().loadAsync('./assets/materials/harbour-probe.webp').catch(()=>null)
+if (probe) {
+  probe.mapping = T.EquirectangularReflectionMapping
+  probe.colorSpace = T.SRGBColorSpace
+  scene.environment = probe
+  scene.environmentIntensity = .7
+}
 const stand = new T.Group()
 function disc(r,y,h,color) {
   const o = new T.Mesh(new T.CylinderGeometry(r,r,h,96),new T.MeshLambertMaterial({color}))

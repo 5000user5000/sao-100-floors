@@ -44,6 +44,7 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
     batches.get(g).push([m.matrix.clone(), new T.Color(c),obj.house])
   }
   // Offline layout and voxel builds keep the original geometry sinks.
+  const twilight = { value: 0 }
   const detail=cityLight ? createDetail(scene) : null
   obj.detail=detail
   const box = (...a) => obj(cube, ...a),
@@ -680,21 +681,15 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
     obj(ringCache.get(ratio), col, x, y, z, r, r, r, rx, ry)
   }
   // The arch, metalwork and lights share a small set of near-field geometries.
-  gateDetails({T, obj, box, cream, blue, iron, gold, brass})
+  gateDetails({T, scene, ball, cyl, cityLight, twilight, clock: seaTime})
   for (let s of [-1, 1]) {
     let x = s * 2.46
-    for (let j = 0; j < 7; j++) box(j % 2 ? cream : 0xffe2b2, x, 1.44 + 0.397 * j, -7.125, 0.54, 0.382, 0.085)
-    for (let y of [1.06, 4.29, 4.46]) box(cream, x, y, -7.72, 1.13, 0.066, 1.38)
     for (let j = 0; j < 4; j++) flowers(s * (groveX - 0.73 + 0.42 * j), 0.48, -6.63, 0.53)
     for (let j = 4; j < 9; j++) {
       let xx = s * (groveX + (j - 6) * 0.4)
       box(stone, xx, 0.25, -6.48, 0.38, 0.49, 0.69)
       box(cream, xx, 0.54, -6.48, 0.4, 0.1, 0.72)
     }
-  }
-  for (let i = 0; i < 16; i++) {
-    let a = (i * pi) / 8
-    box(brass, 0.89 * cos(a), 7 + 0.89 * sin(a), -7.04, 0.29, 0.09, 0.08, 0, 0, a)
   }
   for (let i = 0; i < 4; i++) box(0xc7893c, 0, 0.135 + i * 0.17, -5.49 - i * 0.33, 7.92 - i * 0.55, 0.025, 0.04)
   const petals = new T.InstancedMesh(
@@ -757,7 +752,7 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
   cafe.catSign()
   cafe.menu()
   cafe.swags([-21, 6.6, -2.18], [-8.7, 6.45, -2.18], 1.77, 32, true)
-  swags([cafeX(-8.7), 6.45, -2.18], [-4.45, 4.18, -6.75], 0.56, 12, true)
+  swags([cafeX(-8.7), 6.45, -2.18], [-4.62, 4.3, -6.6], 0.56, 12, true)
   // Produce awnings, joinery and ironwork
   for (let j = 0; j <= 8; j++) {
     let x = marketX(9) + 2 * j
@@ -880,7 +875,9 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
         )
     }
   }
-  fiesta([cafeX(-8.8), 7.78, -2.51], [marketX(9), 8.19, -2.96], 1.17, 54)
+  // Part the bunting at the piers, so nothing crosses the crown of the gate.
+  fiesta([cafeX(-8.8), 7.78, -2.51], [-4.62, 4.62, -6.6], 0.9, 26)
+  fiesta([4.62, 4.62, -6.6], [marketX(9), 8.19, -2.96], 0.9, 26)
   fiesta([marketX(9), 6.78, 0.08], [marketX(24.7), 6.36, 5.4], 1.22, 26)
   fiesta([cafeX(-22.56), 6.31, 4.6], [cafeX(-7.74), 6.11, 4.6], 1.37, 24)
   for (let x of [cafeX(-22.56), cafeX(-7.74), marketX(24.7)]) {
@@ -1201,7 +1198,6 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
       z = x > 0 ? 3.6 + rnd() * 1.34 : -2.16 + rnd() * 3
     obj(twig, pick([0xfe7ca2, 0xc51552, 0xde4788]), x, 0.024, z, 0.047, 0.007, 0.028, 0, rnd() * pi)
   }
-  const twilight = { value: 0 }
   stage('plaza')
   const coast = buildCoast({
     plant: trees.plant,
@@ -1239,7 +1235,7 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
   const animateDistricts = buildDistricts({
     plant: trees.plant,
     T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit: coast.kit,
-    clock: seaTime, noiseField, twilight,
+    clock: seaTime, noiseField, twilight, cityLight,
   })
   stage('near districts')
 
@@ -1255,7 +1251,7 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
 
   return {
     detail, cityLight, populate, foliage, coast, trees, garden, batches, twilight, texture, noiseField, rnd,
-    cube, sphere, cylinder, ico, cut, hallBays, hallPosts, hallRows, stallRows, quayBeds, quayLamps,
+    cube, sphere, cylinder, cone, ico, cut, hallBays, hallPosts, hallRows, stallRows, quayBeds, quayLamps,
     sky, water, disk, ground, dust, prior, mirrorCam, wetVP, wetRT, reflectedDetails, reflect,
     animateDistricts, animateHarbour, seaBreeze,
   }

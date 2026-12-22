@@ -9,6 +9,7 @@ import { fishingGear } from './assets/maritime/gear.js'
 import { stoneSteps } from './assets/architecture/stairs.js'
 import { cascades } from './cascades.js'
 import { guildPennant } from './pennant.js'
+import { moonTower, boulders } from './assets/architecture/lantern.js'
 
 // One centreline drives the deck, piers and walking surface.
 const bridgeAngle = -Math.atan2(23.6, 37)
@@ -1339,6 +1340,9 @@ export function buildCoast({
   const waveFlag = lighthouse()
   function lighthouse() {
     const doorIndex = 10
+    // Offline builds keep the plain massing that the bakes sample.
+    const live = cityLight || modelsOnly
+    const reef = live && boulders({T,scene,cityLight,twilight})
     function drum(y, h, r, R, id, tint, n = 48) {
       for (let k = 0; k < n; k++) {
         let a = (k * 2 * pi) / n,
@@ -1355,7 +1359,7 @@ export function buildCoast({
     pavingRing.position.set(lx, 1.609, lz)
     pavingRing.receiveShadow = true
     scene.add(pavingRing)
-    for (const r of [5.4, 8.59]) rim(lx, 1.607, lz, r, 0.049, honey, pi / 2)
+    if (!live) for (const r of [5.4, 8.59]) rim(lx, 1.607, lz, r, 0.049, honey, pi / 2)
     for (const side of signs) {
       const angle = (doorIndex + 0.5) * pi / 16 + side * 0.343
       rod(light(angle, 4.3, 4.58), light(angle, 4.3, 5.36), 0.056, navy)
@@ -1370,22 +1374,16 @@ export function buildCoast({
       const v = rand(),
         r = 9.87 + v
       let [u, , w] = light(a, 0, r)
-      leaf(
-        pick([0x95755c, 0xe1cdb2, 0xb6a39a, 0x9a8a82]),
-        u,
-        -0.8,
-        w,
-        1.1 + v,
-        1.26 + 2 * rand(),
-        1.91,
-        0.1,
-        a,
-        v * 0.4,
-      )
+      const shade = pick([0x95755c, 0xe1cdb2, 0xb6a39a, 0x9a8a82]), height = 1.26 + 2 * rand()
+      if (live) reef.rock(shade, u, -0.8, w, 1.25 + v, height, 1.9, a, k)
+      else leaf(shade, u, -0.8, w, 1.1 + v, height, 1.91, 0.1, a, v * 0.4)
       leaf(0x608544, ...light(a, 1.32, 9.47), 1.16, 0.72, 1.27, 0, a)
       cluster(k % 3 ? 'lemon' : 'pink', ...light(a, 1.98, 9.51), 3.17, 2.65, a, rand() - 0.5)
       if (k % 3 === 0) cluster('pink', ...light(a, 2.18, 9.51), 2.46, 2.43, a + 1.5, 0)
-      if (k % 4 === 0) leaf(0xc6aa8d, ...light(a, -1.08, r + 2), 1.72, 0.86, 1.45, 0, a)
+      if (k % 4 === 0) {
+        if (live) reef.rock(0xc6aa8d, ...light(a, -1.08, r + 2), 1.72, 1, 1.45, a, k + 3)
+        else leaf(0xc6aa8d, ...light(a, -1.08, r + 2), 1.72, 0.86, 1.45, 0, a)
+      }
     }
     // Limewashed cylindrical tower. Windows follow the taper and the bronze bands.
     const stoneWhite = 0xfff4e2
@@ -1398,6 +1396,7 @@ export function buildCoast({
           b = a + pi / 16
         const pc = (angle, h) => light(angle, y + h, towerRadius(y + h))
         const tint = pick([0xfff6e7, 0xfff4e4, 0xfff5e1])
+        if (live) continue
         face(0, tint, pc(a, 0), pc(b, 0), pc(b, 7.24), pc(a, 7.24), [0.87, 0.87, 1, 1])
         if ((k - doorIndex) % 4 === 0) {
           let f = a + pi / 32
@@ -1422,6 +1421,7 @@ export function buildCoast({
             )
         }
       }
+      if (live) continue
       const crown = y + 7.24
       const shelf = r1 + 0.94
       for (let [dy, rad, h, c] of [
@@ -1441,9 +1441,16 @@ export function buildCoast({
       for (let dy of [0.34, 0.76, 1.14])
         rim(lx, crown + dy, lz, shelf - 0.082, 0.054, dy === 1.14 ? honey : navy, pi / 2)
     }
+    // The lamp stays in the shared batch, which supplies its halo.
+    cyl(lx, 25.82, lz, 1.86, 3.24, 0xffcd6b)
+    if (live) {
+      reef.finish()
+      moonTower({ T, scene, x: lx, z: lz, yaw: (doorIndex + 0.5) * pi / 16, cityLight, twilight, clock: foamClock })
+      flush()
+      return guildPennant(T, scene, texture, lx, lz)
+    }
     for (let i = 0; i < 3; i++) cyl(lx, 1.73 + i * 0.25, lz, 5.26 - i * 0.092, 0.249, i === 1 ? navy : 0xe8c391)
     cyl(lx, 23.84, lz, 2.39, 0.76, navy)
-    cyl(lx, 25.82, lz, 1.86, 3.24, 0xffcd6b)
     for (let i = 0; i < 16; i++) {
       let a = (i * pi) / 8
       cyl(...light(a, 25.82, 2.14), 0.078, 3.29, navy)

@@ -3,7 +3,7 @@ import { tableware } from './tableware.js'
 import { fruits, fruitKit } from './fruit.js'
 import { confectionery } from './confections.js'
 import { TextureLoader, SRGBColorSpace, CatmullRomCurve3, Vector3, TubeGeometry } from '../three.module.min.js'
-import { boards, turned } from './profiles.js'
+import { boards, turned, smoothProfile, sceneProfiles } from './profiles.js'
 import { archStone } from './architecture/stone.js'
 
 const stones = new Map()
@@ -14,6 +14,21 @@ const bowl = turned([[.273,.044],[.3,.094],[.38,.172],[.444,.29],[.469,.43],
   [.46,.545],[.427,.656],[.359,.767],[.352,.821],[.369,.857]],32)
 const lip = turned([[.351,.792],[.39,.809],[.408,.845],[.4,.879],[.377,.9],
   [.34,.902],[.321,.877],[.323,.816]],32)
+
+// Wall lantern: rolled drip edge, shouldered glass and a scrolled bracket.
+const hood = smoothProfile([[.15,.012],[.2,.008],[.212,.02],[.205,.037],[.15,.095],
+  [.095,.158],[.058,.208],[.045,.24]],48)
+const lantern = smoothProfile([[.84,-.5],[.95,-.47],[1,-.38],[1,.38],[.95,.47],[.84,.5]],40)
+const tray = smoothProfile([[0,-.388],[.1,-.386],[.165,-.372],[.178,-.352],[.174,-.316],
+  [.155,-.3],[0,-.3]],48)
+const shade = smoothProfile([[.2,2.752],[.25,2.748],[.262,2.765],[.255,2.79],[.215,2.86],
+  [.13,2.94],[.06,3],[.036,3.07]],48)
+const scrollCurve = new CatmullRomCurve3([
+  [0,.13,-.32],[0,.16,-.2],[0,.25,-.09],[0,.345,.03],[0,.372,.15],
+].map(v=>new Vector3(...v)))
+const scroll = new TubeGeometry(scrollCurve,24,.018,10)
+sceneProfiles.set(scroll,new TubeGeometry(scrollCurve,10,.018,6))
+for (const g of [scroll,sceneProfiles.get(scroll)]) g.userData.smoothFinish = true
 
 // Share one face between the street, the gallery model and its thumbnails.
 const sign = await new TextureLoader().loadAsync(new URL('./cafe-sign.svg', import.meta.url).href)
@@ -126,12 +141,16 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
     mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map,roughness:.79}),x,y,z)
   }
   function wallLamp(x, y, z) {
-    box(iron, x, y + 0.38, z, 0.11, 0.095, 0.69)
-    cyl(x, y + 0.23, z + 0.32, 0.04, 0.32, iron)
+    box(iron, x, y + 0.27, z - 0.33, 0.13, 0.42, 0.04)
+    for (const h of [0.11, 0.43]) ball(brass, x, y + h, z - 0.305, 0.024, 0.024, 0.016)
+    rod([x, y + 0.38, z - 0.33], [x, y + 0.38, z + 0.34], 0.034, iron)
+    ball(brass, x, y + 0.38, z + 0.355, 0.048, 0.048, 0.048)
+    obj(scroll, iron, x, y, z, 1, 1, 1)
+    cyl(x, y + 0.3, z + 0.32, 0.026, 0.18, iron)
     let u = z + 0.32
-    obj(cone, iron, x, y + 0.12, u, 0.205, 0.22, 0.205)
-    cyl(x, y - 0.14, u, 0.14, 0.35, 0xffdf8a)
-    cyl(x, y - 0.336, u, 0.17, 0.072, iron)
+    obj(hood, iron, x, y, u, 1, 1, 1)
+    obj(lantern, 0xffdf8a, x, y - 0.14, u, 0.14, 0.35, 0.14)
+    obj(tray, iron, x, y, u, 1, 1, 1)
     for (let j = 0; j < 4; j++)
       cyl(x + 0.14 * sin((j * pi) / 2), y - 0.15, u + 0.14 * cos((j * pi) / 2), 0.014, 0.38, iron)
     ball(brass, x, y - 0.413, u, 0.053, 0.07, 0.053)
@@ -223,8 +242,7 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
 
   function pendant(u) {
     cyl(u, 3.31, -4.69, 0.024, 1.22, iron)
-    cyl(u, 2.78, -4.69, 0.244, 0.085, iron)
-    obj(cone, iron, u, 2.92, -4.69, 0.25, 0.29, 0.25)
+    obj(shade, iron, u, 0, -4.69, 1, 1, 1)
     ball(0xffdf8a, u, 2.675, -4.69, 0.116, 0.134, 0.116)
   }
 
@@ -398,7 +416,7 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
     // Bentwood hoops connect directly to the seat and replace the solid chair panel.
     for (const r of [0.33, 0.217]) {
       const point = a => [u + s * (0.37 + 0.06 * sin(a)), 1 + r * sin(a), 0.35 + r * cos(a)]
-      for (let i = 0; i < 12; i++) rod(point(i * pi / 12), point((i + 1) * pi / 12), 0.031, wood)
+      for (let i = 0; i < 24; i++) rod(point(i * pi / 24), point((i + 1) * pi / 24), 0.031, wood)
       for (const a of [0, pi]) rod([u + s * 0.26, 0.48, 0.35 + r * cos(a)], point(a), 0.033, wood)
     }
     for (let a of [-0.3, 0.3]) box(0xcb8855, u, 0.38, 0.35 + a, 0.51, 0.042, 0.066)

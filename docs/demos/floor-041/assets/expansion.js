@@ -62,15 +62,16 @@ export const expansionExhibits=[
     },
   })),
   {category:'九區地標',id:'gate',name:'廣場傳送門',en:'Transfer gate',forms:['標準'],
-    draw({kit,town}) {
+    draw({kit,town,group,tools}) {
       const colors={cream:0xffefcf,stone:0xd9af82,gold:0xd09039,blue:0x225497,iron:0x243d53,brass:0xf4b958}
-      gateBase({...kit,...colors,pot:town.pot,clock:{value:0}})
-      gateDetails({...kit,...colors})
+      const clock={value:0}
+      gateBase({...kit,...colors,pot:town.pot,clock})
+      gateDetails({...kit,scene:group,clock,twilight:tools.twilight})
     }},
   {category:'九區地標',id:'spring',name:'霧泉湯池',en:'Thermal bath',forms:['標準'],
     draw(context) {
       springBasins({...context.tools.options(context),clock:{value:0},lamp:streetLamp(context.kit),
-        level:()=>0,pools:[[0,0,4]]})
+        level:()=>0,pools:[[0,0,4]],live:true})
     }},
   coast('trade-sign','商店吊牌','Trade signs',(m,k,f)=>streetFurniture(m,k).sign(0,0,0,-1.13,f),
     ['鮮魚','陶壺','葡萄']),
