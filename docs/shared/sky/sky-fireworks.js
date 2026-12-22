@@ -15,8 +15,8 @@
  * A shape is a table of stars: where each one flies, where it splits and which of the colours it has. The
  * tables go into one small texture, so a new shape needs no new shader.
  *
- * Twice in the show the sky writes a greeting (FIREWORK_SHOWS in sky-core.js says what): at midnight and just before
- * the last wave, the same on four sides, so that one is in front of whoever looks up.
+ * Twice in the show the sky writes the greetings of the night (FIREWORK_SHOWS in sky-core.js): at midnight and just
+ * before the last wave, a shell for each character, the same on four sides, so that one is in front of whoever looks up.
  */
 
 import { FIREWORK_SHOWS, fireworksNear, mulberry32 } from './sky-core.js';
@@ -148,33 +148,86 @@ export const KINDS = SHAPES.length * PALETTES.length;
 
 // ----------------------------------------------------------------------------------------------- words
 export const SIDES = SITES / 2;    // every second site shows the words
-const STAY = 5.5, NEXT = 5.7;      // seconds a picture of words stays, and from one to the next
-const LETTERS = { drag: 3.6, fall: 0.006, trail: 0.2, wander: [0, 0, 0, 0], blink: 0, trunk: 0, light: 1 };
+const BEAT = 1.1, HELD = 2.4, IN = 0.4, OUT = 0.8;     // seconds from one character to the next; all of them together; coming up; going out
+const DOT_STEP = 0.0148, UNIT = 20;                  // from dot to dot as a tangent (0.85 degrees); dots to one radius of such a shell
+const LETTERS = { drag: 3.6, fall: 0, trail: 0.2, wander: [0, 0, 0, 0], blink: 0, trunk: 0, light: 1 };
 /** Where the words stand: azimuth of the first side and elevation of their middle, degrees. The whole show turns with them. */
 const PLACE = { az: 0, el: 27 };
 /** Floors that see them better elsewhere, by floor number; null: no room for them in that floor's sky. */
 const PLACES = {};
 export const placeOf = (floor) => (floor in PLACES ? PLACES[floor] : PLACE);
 
-/** When which picture of words opens (seconds after midnight): at midnight and just before the last wave. */
-export function wordsOf(year, show = FIREWORK_SHOWS[0]) {
-  const n = show.words?.(year).length ?? 0;
-  return n ? [0, SHOW_S - 15 - n * NEXT].flatMap((from) => Array.from({ length: n }, (_, k) => ({ burst: from + k * NEXT, life: STAY, lift: 2, picture: k }))) : [];
+/** What a character or a word looks like: its dots, half its size in dots, and whether it is one of the low Latin ones. */
+const pictures = new Map();
+function pictureOf(text) {
+  if (!pictures.has(text)) { const p = dotsOf([text]); pictures.set(text, { ...p, low: p.h < 5 }); }
+  return pictures.get(text);
 }
 
 /**
- * The pictures of words as rows of a star table: { data, n (stars in a row), looks }. A look: half the width as a
- * tangent (0.8 degrees from dot to dot, less where 40 degrees would not hold the line) and the colours: gold with
- * the last line in pink, or a single line that turns from red to gold.
+ * Where the parts of a greeting stand in a view that reaches `wide` (a tangent) to either side of its middle:
+ * { at: [x, y] of each in dots, k: scale, turns }. Words go one under the other. Characters go side by side, where
+ * that is too wide two and two, and where even that would be too small one after another in the same place (turns).
  */
-export function wordTable(pictures) {
-  const set = pictures.map(dotsOf), n = Math.max(...set.map((p) => p.dots.length)), data = new Float32Array(n * 3 * set.length * 4);
-  const looks = set.map((p, row) => {
-    const end = p.dots[p.dots.length - 1][2];
-    p.dots.forEach(([x, y, line], i) => data.set([x / p.w, y / p.w, 0, end && line === end ? 1 : 0, 0, 0, 0, 0, 24 / p.w, 1, 1, 0.12 / p.w], (row * n + i) * 12));
-    return { half: Math.min(0.014 * p.w, 0.364), one: !end, colA: end ? GOLD : RED, colB: end ? PINK : GOLD, colC: SILVER };
-  });
-  return { data, n, looks };
+export function layoutOf(parts, wide = 1) {
+  const set = parts.map(pictureOf), gap = 3, room = 0.94 * wide / DOT_STEP;
+  const lines = (rows, k) => {                                // rows of parts, each in the middle
+    const at = [], size = rows.map((row) => ({ w: row.reduce((s, p) => s + 2 * p.w + gap, -gap), h: Math.max(...row.map((p) => 2 * p.h)) }));
+    let top = (size.reduce((s, l) => s + l.h + gap, -gap)) / 2;
+    rows.forEach((row, j) => { let x = -size[j].w / 2; for (const p of row) { at.push([x + p.w, top - size[j].h / 2]); x += 2 * p.w + gap; } top -= size[j].h + gap; });
+    return { at, half: Math.max(...size.map((l) => l.w)) / 2, k };
+  };
+  const low = set.every((p) => p.low), two = Math.ceil(set.length / 2);
+  let l = low ? lines(set.map((p) => [p]), 0.85) : lines([set], 1);
+  if (!low && l.half > room && set.length > 1) l = lines([set.slice(0, two), set.slice(two)], 1);
+  l.k = Math.min(l.k, room / l.half);
+  if (l.k >= 0.7) return { ...l, turns: false };
+  const half = Math.max(...set.map((p) => p.w));
+  return { at: set.map(() => [0, 0]), half, k: Math.min(low ? 0.85 : 1, room / half), turns: true };
+}
+
+/**
+ * The shells that write, in the order they open, each to be fired on every side: { burst, life, lift, text, slot,
+ * of: its greeting, i: which part of it, reach: how far it goes to either side, degrees }. All of a greeting go out together.
+ */
+export function wordsOf(year, show = FIREWORK_SHOWS[0]) {
+  const greetings = (show.words?.(year) ?? []).filter((g) => g.length), out = [], freeAt = [];
+  const lasts = (g) => (g.length - 1) * BEAT + IN + HELD + OUT, all = greetings.reduce((s, g) => s + lasts(g) + 0.3, 0);
+  for (const from of greetings.length ? [0, SHOW_S - 15 - all] : []) {
+    let start = from;
+    for (const of of greetings) {
+      const l = layoutOf(of), reach = Math.atan(l.half * l.k * DOT_STEP) / D2R / Math.cos(PLACE.el * D2R);
+      of.forEach((text, i) => {
+        const burst = start + i * BEAT, life = start + lasts(of) - burst, lift = 2;
+        let g = freeAt.findIndex((t) => t <= burst - lift); if (g < 0) g = freeAt.length;
+        freeAt[g] = burst + life + 0.1;
+        out.push({ burst, life, lift, text, slot: g * SIDES, of, i, reach });
+      });
+      start += lasts(of) + 0.3;
+    }
+  }
+  return out;
+}
+
+/** The pictures of the given texts as rows of a star table: { data, n (stars in a row), rows: text → row }. */
+export function wordTable(texts) {
+  const set = [...new Set(texts)], n = Math.max(1, ...set.map((t) => pictureOf(t).dots.length)), data = new Float32Array(n * 3 * Math.max(set.length, 1) * 4);
+  set.forEach((t, row) => pictureOf(t).dots.forEach(([x, y], i) => data.set([x / UNIT, y / UNIT, 0, 0, 0, 0, 0, 0, 24 / UNIT, 1, 1, 0.12 / UNIT], (row * n + i) * 12)));
+  return { data, n, rows: new Map(set.map((t, row) => [t, row])) };
+}
+/** Words in gold, a number in pink; characters open red and turn gold one after the other. */
+const inkOf = (text) => (!pictureOf(text).low ? { one: true, colA: RED, colB: GOLD } : { one: false, colA: /^\d+$/.test(text) ? PINK : GOLD, colB: GOLD });
+
+/** Shell w of the words on side k, laid out for a view `wide` to either side: as a shell for put(), and how large. */
+function placed(w, k, layout, el) {
+  const [x, y] = layout.at[w.i].map((v) => v * layout.k * DOT_STEP), c = Math.cos(el * D2R), s = Math.sin(el * D2R);
+  // on a flat board that faces the viewer, `el` high; every character turned so the line stays straight on it
+  const d = [x, s + y * c, -c + y * s], n = Math.hypot(...d), flat = Math.hypot(d[0], d[2]);
+  return {
+    az: k * 360 / SIDES + Math.atan2(d[0], -d[2]) / D2R, el: Math.asin(d[1] / n) / D2R, roll: Math.atan2(-d[0] * d[1] / (flat * n), -d[2] / flat),
+    slot: w.slot + k, lift: w.lift, life: layout.turns && w.i < w.of.length - 1 ? BEAT + 0.25 : w.life,
+    axis: 0, tilt: 0, lean: 0, rainbow: 0, tail: DOT, end: END.HOLD, colC: SILVER
+  };
 }
 
 // ------------------------------------------------------------------------------------------------ show
@@ -232,10 +285,10 @@ export function showOf(year, night = FIREWORK_SHOWS[0]) {
   const decks = [PLAIN, LARGE, DRAWN, LAST].map((l) => ({ kinds: deck(l, r), at: 0 })), seen = new Map();
   const freeAt = new Array(SLOTS).fill(-1e9), flashes = [], show = [];
   let others = 4 + Math.floor(5 * r()), small = 0;           // shells until the next drawing (one in ten is one), and since the last large one
-  const lit = words.flatMap((w) => Array.from({ length: SIDES }, (_, k) => ({ t: w.burst, az: k * 360 / SIDES })));       // the words open all at once: a flash on each side
-  // nothing in front of the words: they reach 23 degrees to either side
-  const clear = (s) => words.every((w) => s.burst > w.burst + w.life || s.burst + s.life < w.burst + 0.4 ||
-    Math.abs(turnTo(s.az, Math.round(s.az * SIDES / 360) * 360 / SIDES)) - s.radius / Math.cos(s.el * D2R) > 21.5);
+  const lit = words.flatMap((w) => Array.from({ length: SIDES }, (_, k) => ({ t: w.burst, az: k * 360 / SIDES })));       // each character is a flash on every side
+  // the radius that leaves the words clear, however they are laid out (side by side they reach furthest)
+  const room = (burst, until, az) => Math.min(Infinity, ...words.filter((w) => burst <= w.burst + w.life && until >= w.burst + IN)
+    .map((w) => (Math.abs(turnTo(az, Math.round(az * SIDES / 360) * 360 / SIDES)) - w.reach + 1) * 0.86));
   // at most three flashes within any second and any 90 degrees; `near` holds all that could share such a window
   const calm = (more) => {
     while (flashes.length && flashes[0].t < more[0].t - 4) flashes.shift();
@@ -246,12 +299,15 @@ export function showOf(year, night = FIREWORK_SHOWS[0]) {
     });
   };
   wanted.forEach((w) => {
-    const d = decks[w.burst >= wave ? 3 : w.big ? 1 : others <= 0 ? 2 : small >= 4 ? 1 : 0], id = (k) => k.shape * PALETTES.length + k.palette;
+    const most = room(w.burst, w.burst + 6, w.az), big = most < 16 ? 0 : w.big;      // beside words: small enough to fit
+    const d = decks[w.burst >= wave ? 3 : big ? 1 : others <= 0 ? 2 : small >= 4 ? 1 : 0], id = (k) => k.shape * PALETTES.length + k.palette;
     let n = d.at, kind;
-    do kind = d.kinds[n++ % d.kinds.length]; while (w.burst - seen.get(id(kind)) < 66 && n < d.at + d.kinds.length);   // not one just seen
-    const s = shellOf({ ...w, ...kind }, r);
+    do kind = d.kinds[n++ % d.kinds.length]; while ((w.burst - seen.get(id(kind)) < 66 || SHAPES[kind.shape].r[0] > most) && n < d.at + d.kinds.length);   // not one just seen, none too large
+    if (SHAPES[kind.shape].r[0] > most) return;                                 // words here
+    const s = shellOf({ ...w, ...kind, big }, r);
+    s.radius = Math.min(s.radius, most);
     const from = s.burst - s.lift, slot = freeAt.findIndex((t) => t <= from), more = SHAPES[s.shape].opens.map((t) => ({ t: s.burst + t, az: s.az }));
-    if (slot < 0 || !clear(s) || !calm(more)) return;                     // no room: this one is left out and its kind comes next
+    if (slot < 0 || s.radius > room(s.burst, s.burst + s.life, s.az) || !calm(more)) return;                     // no room: this one is left out and its kind comes next
     s.slot = slot; freeAt[slot] = s.burst + s.life + 0.1;
     flashes.push(...more); show.push(s); d.at = n; seen.set(id(kind), s.burst);
     others = SHAPES[s.shape].face ? 7 + Math.floor(5 * r()) : others - 1;
@@ -356,8 +412,8 @@ void main() {
     float born = t - T1.w;                                                       // since it opened, or opened again
     col = mix(col, vec3(1.9), 0.45 * exp(-max(born, 0.0) * 7.0) * (1.0 - along));                                    // white-hot at first
 
-    float gone = sweep ? 0.42 + 0.4 * turn : hold ? 0.86 : 0.55;                 // sweep: out one after another round the burst
-    bright = smoothstep(0.0, hold ? 0.6 : 0.12, t) * (1.0 - smoothstep(gone, sweep ? gone + 0.14 : 1.0, x)) * (1.15 + 0.9 * exp(-max(born, 0.0) * 3.0));
+    float gone = sweep ? 0.42 + 0.4 * turn : hold ? 1.0 - min(0.8 / life, 0.25) : 0.55;                 // sweep: out one after another round the burst
+    bright = smoothstep(0.0, hold ? 0.4 : 0.12, t) * (1.0 - smoothstep(gone, sweep ? gone + 0.14 : 1.0, x)) * (1.15 + 0.9 * exp(-max(born, 0.0) * 3.0));
     bright *= tail < 0.5 ? 1.1 : pow(1.0 - along, tail > 1.5 ? 1.25 : 1.7);
     if (T1.w > 0.0 && left < T1.w) bright *= T2.z;
     bright *= 1.0 + loose * (0.15 - 0.6 * rnd.y);
@@ -472,7 +528,7 @@ export function createFireworks(THREE, sky, { plan = showOf, nights = FIREWORK_S
   const sparks = layer('AincradFireworks', -78), letters = layer('AincradFireworksWords', -77), mesh = sparks.mesh;
   mesh.add(letters.mesh);
   mesh.visible = false;
-  let tier, floor, midnight = null, show = [], words = [], looks = [], place = PLACE, drawn = false;
+  let tier, floor, midnight = null, show = [], words = [], rows = null, place = PLACE, drawn = false;
   mesh.onBeforeRender = () => { drawn = true; };   // drawn once with nothing in it, minutes ahead: what a first draw still has to prepare is not left for midnight
 
   function update(ms) {
@@ -486,9 +542,9 @@ export function createFireworks(THREE, sky, { plan = showOf, nights = FIREWORK_S
       midnight = at; floor = sky.preset.floor;
       const here = placeOf(floor), tonight = here ? night : { ...night, words: undefined };
       place = here || PLACE; show = plan(year, tonight); words = wordsOf(year, tonight);
-      const table = words.length ? wordTable(tonight.words(year)) : { data: new Float32Array(12), n: 1, looks: [] };
-      looks = table.looks;
-      letters.build(table.data, table.n, looks.length || 1, 2 * SIDES, 1);
+      const table = wordTable(words.map((w) => w.text));
+      rows = table.rows;
+      letters.build(table.data, table.n, rows.size || 1, Math.max(SIDES, ...words.map((w) => w.slot + SIDES)), 1);
     }
     const dim = sky.preset.hasProjection ? 1 : Math.exp(-3000 * sky.uniforms.uCloudSigma.value);   // inside the cloud layer
     sparks.clear(); letters.clear();
@@ -500,16 +556,18 @@ export function createFireworks(THREE, sky, { plan = showOf, nights = FIREWORK_S
       sparks.put(f, SHAPES[f.shape], age, Math.tan(f.radius * D2R), dim, place);
       used = Math.max(used, f.slot + 1);
     }
-    words.forEach((w, i) => {
+    const wide = 1 / (sky.camera?.projectionMatrix?.elements[0] || 1), layouts = new Map();      // how far the view reaches to either side
+    for (const w of words) {
       const age = t - w.burst;
-      if (age < -w.lift || age > w.life) return;
-      const look = looks[w.picture], half = Math.min(look.half, 0.53 * (sky.camera?.aspect || 1));      // a phone held upright: smaller, so the line fits
+      if (age < -w.lift || age > w.life) continue;
+      if (!layouts.has(w.of)) layouts.set(w.of, layoutOf(w.of, wide));
+      const layout = layouts.get(w.of), ink = inkOf(w.text);
       for (let k = 0; k < SIDES; k++) {
-        const slot = (i % 2) * SIDES + k;
-        letters.put({ ...look, ...w, slot, az: k * 360 / SIDES, el: place.el, shape: w.picture, roll: 0, axis: 0, tilt: 0, lean: 0, rainbow: 0, tail: DOT, end: END.HOLD }, { ...LETTERS, one: look.one }, age, half, dim, place);
-        written = Math.max(written, slot + 1);
+        const f = { ...placed(w, k, layout, place.el), ...ink, shape: rows.get(w.text) };
+        if (age <= f.life) letters.put(f, { ...LETTERS, one: ink.one }, age, UNIT * DOT_STEP * layout.k, dim, place);
       }
-    });
+      written = Math.max(written, w.slot + SIDES);
+    }
     letters.mesh.visible = written > 0 || !drawn;
     mesh.visible = used > 0 || letters.mesh.visible;
     sparks.use(used); letters.use(written);

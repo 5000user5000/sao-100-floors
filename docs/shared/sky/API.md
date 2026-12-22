@@ -158,7 +158,7 @@ new AincradSky({ renderer, scene, camera, preset,
 | `julianDay(ms)` | 儒略日。 |
 | `isSleighDay(ms)` | 是不是聖誕雪橇的日子（JST 12/24 00:00～12/26 24:00，每年）。 |
 | `isFireworksTime(ms)` | 要不要載入跨年煙火（JST 12/31 23:55～1/1 00:11，每年）；煙火本身是 00:00 起的十分鐘。 |
-| `FIREWORK_SHOWS` | 有煙火的夜晚：每列是 `{ id, day(year), words(year) }`，`day` 回傳 `[月, 日]`（JST 那天的 00:00 開始，沒有就回傳 `null`），`words` 回傳要寫的字，每個畫面一組，每組是由上到下的幾行。 |
+| `FIREWORK_SHOWS` | 有煙火的夜晚：每列是 `{ id, day(year), words(year) }`，`day` 回傳 `[月, 日]`（JST 那天的 00:00 開始，沒有就回傳 `null`），`words` 回傳要寫的祝福，一句一組，組裡的每一項是一發：中文放一個字，英文放一個單字。可以是空的。 |
 | `fireworksNear(ms)` | 離 `ms` 最近的一場：`{ show, year, at }`，`at` 是那天 00:00 的 ms。 |
 
 ### 太陽、月亮
