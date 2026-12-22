@@ -839,6 +839,26 @@ describe('stars and presets', () => {
     }
   });
 
+  test('clouds.style: sculpted unless a preset asks for the soft clouds, and no look of its own', () => {
+    const style = (pr) => core.resolvePreset({ floor: 21, ...pr }).clouds.style;
+    assert.equal(style({}), 'sculpted');
+    assert.equal(style({ clouds: { coverage: 0.5 } }), 'sculpted');
+    assert.equal(style({ clouds: { style: 'soft' } }), 'soft');
+    for (const bad of ['Soft', '', null, 1, true, ['soft']]) {
+      assert.ok(core.validatePreset({ floor: 21, clouds: { style: bad } }).some((e) => e.startsWith('clouds.style:')), JSON.stringify(bad));
+      assert.equal(style({ clouds: { style: bad } }), 'sculpted', JSON.stringify(bad));
+    }
+    // going back to the soft clouds changes nothing else: the dome stays the real sky, and a look stays a look
+    const soft = core.resolvePreset({ floor: 21, clouds: { style: 'soft' } });
+    assert.equal(soft.domeShowsReal, true);
+    assert.equal(soft.dome.lightingFrom, 'real');
+    assert.equal(core.resolvePreset(soft).domeShowsReal, true);
+    const own = core.resolvePreset({ floor: 21, clouds: { style: 'soft', coverage: 0.5 } });
+    assert.equal(own.domeShowsReal, false);
+    assert.equal(own.dome.lightingFrom, 'dome');
+    for (const { clouds } of [soft, own]) assert.deepEqual({ ...clouds, style: 0, coverage: 0 }, { ...core.PRESET_DEFAULTS.clouds, style: 0, coverage: 0 });
+  });
+
   test('unknown appearance fields leave the dome showing the real sky', () => {
     for (const key of ['atmosphere', 'clouds', 'stars', 'sun', 'moon']) {
       const pr = { floor: 60, [key]: { coverge: 0.8 } };
