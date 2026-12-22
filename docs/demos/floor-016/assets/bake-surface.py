@@ -23,7 +23,7 @@ def thatch(seed=3):
     r = np.random.default_rng(seed); H = np.zeros((n, n)); c = np.full((n, n), .2); rows = 5
     for row in range(rows):
         for _ in range(900):
-            cx = r.integers(0, n); top = int(row * n / rows) + r.integers(-14, 14); L = int(n / rows * r.uniform(1.05, 1.5)); t = np.arange(L); X = (cx + r.normal(0, .07) * t + r.normal(0, .0006) * t * t).astype(int); Y = top + t; s = r.uniform(.5, 1.02) * (.62 + .38 * np.clip(t / (n / rows), 0, 1)); 
+            cx = r.integers(0, n); top = int(row * n / rows) + r.integers(-14, 14); L = int(n / rows * r.uniform(1.05, 1.5)); t = np.arange(L); X = (cx + r.normal(0, .07) * t + r.normal(0, .0006) * t * t).astype(int); Y = top + t; s = r.uniform(.5, 1.02) * (.62 + .38 * np.clip(t / (n / rows), 0, 1));
             for o, k in ((0, 1.), (1, .82), (2, .55)): c[Y % n, (X + o) % n] = s * k
     return c.T
 def rust(seed=4):

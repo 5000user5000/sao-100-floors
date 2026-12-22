@@ -1,6 +1,7 @@
 ---
 quest_id: "quest-f016-silent-rainforest"
 floor: 16
+recommended_level: 30
 strata_act: 2
 title_zh: "沉默的雨林"
 title_en: "The Silent Rainforest"

@@ -29,7 +29,7 @@ class Clay:
         return s.add(f, c - e, c + e, col, k, **o)
     def cap(s, a, b, ra, rb, col, k=.02, flat=None, **o):
         """圓錐膠囊；flat=(軸, 倍率) 可壓扁成刃狀"""
-        a, b = np.array(a, float), np.array(b, float); q = np.ones(3); 
+        a, b = np.array(a, float), np.array(b, float); q = np.ones(3);
         if flat: q[flat[0]] = flat[1]
         A, B = a * q, b * q; ba = B - A; l = ba @ ba + 1e-9; m = max(ra, rb); f_ = 1 / q.max()
         def f(x, y, z): px, py, pz = x * q[0] - A[0], y * q[1] - A[1], z * q[2] - A[2]; t = np.clip((px * ba[0] + py * ba[1] + pz * ba[2]) / l, 0, 1); return (np.sqrt((px - ba[0] * t) ** 2 + (py - ba[1] * t) ** 2 + (pz - ba[2] * t) ** 2) - (ra + (rb - ra) * t)) * f_
@@ -67,7 +67,7 @@ class Clay:
     def warp(s, amp, beta=1.6, seed=1): s.D += noise(tuple(s.n), beta, seed) * amp; return s
     def paint(s, f): s._paint = getattr(s, '_paint', []) + [f]; return s
     def mesh(s, tris, ao=1.):
-        D = s.D.copy(); D[[0, -1]] = 1; D[:, [0, -1]] = 1; D[:, :, [0, -1]] = 1; v, t, _, _ = marching_cubes(D, 0.); 
+        D = s.D.copy(); D[[0, -1]] = 1; D[:, [0, -1]] = 1; D[:, :, [0, -1]] = 1; v, t, _, _ = marching_cubes(D, 0.);
         for g in (5, 7, 8, 9):
             if len(t) > tris * 1.05: v, t = fast_simplification.simplify(v.astype(f32), t.astype(np.int32), 1 - tris / len(t), agg=g)
         G = gaussian_filter(D, .7); at = lambda A, q: map_coordinates(A, q.T, order=1, mode='nearest'); e = .8
@@ -76,7 +76,7 @@ class Clay:
         for i, st in enumerate((2, 4, 8, 15)): k = .5 ** i; A += k * np.clip(1 - at(D, v + N * st) / (st * s.h), 0, 1); w += k
         occ = 1 - np.clip(A / w * 1.5 * ao, 0, .85); C = np.stack([at(s.C[..., i], v) for i in range(4)], 1); P = v * s.h + s.lo
         for f in getattr(s, '_paint', []): C = f(P, N, C, occ)
-        C[:, :3] *= (occ ** .75)[:, None]; fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); 
+        C[:, :3] *= (occ ** .75)[:, None]; fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]);
         if (fn * N[t[:, 0]]).sum() < 0: t = t[:, ::-1]
         return P.astype(f32), N.astype(f32), np.clip(C, 0, 1).astype(f32), t.astype(np.uint32)
 def write_glb(path, parts):
