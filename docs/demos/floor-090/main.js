@@ -16,7 +16,7 @@ import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js?v=
 import { FLOOR_META } from './config/world-data.js';
 import { createAssetSlotRegistry } from './engine/asset-slots.js';
 import { createFloor090PbrMaterials, setupSharedHdriEnvironment } from './engine/pbr-materials.js';
-import { getEstimatedGlbVramMB, initFloor090Ktx2Support, setNativeGlbEmissiveMultiplier, spawnGlbClones, updateGlbDistanceCulling, updateGlbShaderTime, waitForAllGlbColliders, waitForAllGlbVisuals } from './engine/glb-batch-spawner.js';
+import { getEstimatedGlbVramMB, initFloor090Ktx2Support, setFloor090HardwareBudgetProfile, setNativeGlbEmissiveMultiplier, spawnGlbClones, updateGlbDistanceCulling, updateGlbShaderTime, waitForAllGlbColliders, waitForAllGlbVisuals } from './engine/glb-batch-spawner.js';
 import { buildTerrainAndSlabGroup, createBVHCollisionWorld, getTerrainHeight, sampleSurfaceType, setTerrainSculpts } from './engine/terrain-collision.js';
 import { bakeFloor090WarmLightField, createF090DprGovernor, createSunShadowThrottleController, setWarmFieldGlowScale } from './engine/world-warm-field.js';
 import { createAtmosphereSystem } from './engine/atmosphere.js';
@@ -52,12 +52,47 @@ async function initFloor090World() {
     powerPreference: 'high-performance'
   });
 
-  // 嚴格遵守引擎手冊高分屏頻寬護欄（上限 1.55）
+  // [v3.3.1 獨顯零損優先 × 內顯/軟渲染精準識別] 正常獨立顯卡 100% 滿血零折損；自動識別內顯及未開硬體加速之 Basic Render / SwiftShader
+  let _detectedGpuRenderer = '';
+  let _isSoftwareRenderer = false;
+  const isIntegratedGpu = (() => {
+    try {
+      const gl = renderer.getContext();
+      const dbg = gl && gl.getExtension('WEBGL_debug_renderer_info');
+      const gpuStr = String((dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || (gl && gl.getParameter(gl.RENDERER)) || '');
+      _detectedGpuRenderer = gpuStr;
+      if (/Basic\s+Render|SwiftShader|llvmpipe|WARP|Software/i.test(gpuStr)) {
+        _isSoftwareRenderer = true;
+        return true;
+      }
+      if (/NVIDIA|GeForce|RTX|GTX|Quadro|Radeon\s+(RX|Pro)|Arc\s+[AB][57]\d\d|Apple\s+M\d+\s+(Pro|Max|Ultra)/i.test(gpuStr)) {
+        return false;
+      }
+      return /Intel|UHD|Iris|HD\s+Graphics|Radeon\(TM\)\s+Graphics|Radeon\s+Graphics|Vega|7[468]0M|6[68]0M|Mali|Adreno/i.test(gpuStr);
+    } catch {
+      return false;
+    }
+  })();
+
+  function shouldUseCinema(tier, pipeline) {
+    if (!pipeline || tier === 'smooth') return false;
+    if (tier === 'detail') return true;
+    return !isIntegratedGpu;
+  }
+
+  function syncHardwareLodBudget(tier) {
+    // 獨顯 auto / detail 一律走 'ultra'（100% 原始視距、無限地平線零消失！）；僅內顯/軟渲染 auto 或手動切 smooth 時走 'igpu_balanced'
+    const budgetMode = tier === 'detail' ? 'ultra' : (tier === 'smooth' || isIntegratedGpu ? 'igpu_balanced' : 'ultra');
+    setFloor090HardwareBudgetProfile(budgetMode);
+  }
+
   function applyQualityTier(tier) {
-    const cap = tier === 'smooth' ? 1.0 : tier === 'detail' ? 1.55 : 1.35;
+    const autoCap = _isSoftwareRenderer ? 0.75 : (isIntegratedGpu ? 1.0 : 1.35);
+    const cap = tier === 'smooth' ? 0.9 : tier === 'detail' ? 1.55 : autoCap;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.shadowMap.enabled = tier !== 'smooth';
+    renderer.shadowMap.enabled = tier !== 'smooth' && !(_isSoftwareRenderer && tier === 'auto');
+    syncHardwareLodBudget(tier);
   }
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -92,8 +127,8 @@ async function initFloor090World() {
   setupSharedHdriEnvironment(scene, renderer);
   const slotRegistry = createAssetSlotRegistry(pbrMats);
 
-  // 2. 建立平流層天穹、翻湧雲海與向外凸 4 層次萬家燈海
-  const atmosphere = createAtmosphereSystem(scene, renderer);
+  // 2. 建立平流層天穹、翻湧雲海與向外凸 4 層次萬家燈海（獨顯維持 2048 高清陰影，內顯自動採用 1024 陰影保幀率）
+  const atmosphere = createAtmosphereSystem(scene, renderer, { shadowMapSize: isIntegratedGpu ? 1024 : 2048 });
 
   // 3. 建立全區 PBR 巨構／地標與三級「門口 -> 小路 -> 支巷 -> 主幹道」拓撲，再一次性烘焙進 Ø1,550m 高懸崖地形遮罩！
   const megaclock = buildCeilingAndMegaclock(worldRoot, slotRegistry);
@@ -359,14 +394,14 @@ async function initFloor090World() {
     audioState,
     onQualityChange: (q) => {
       applyQualityTier(q);
-      useCinemaPipeline = Boolean(cinemaPipeline) && q !== 'smooth';
+      useCinemaPipeline = shouldUseCinema(q, cinemaPipeline);
     }
   });
 
-  const dprGovernor = createF090DprGovernor(renderer, () => hud.prefs.quality);
+  const dprGovernor = createF090DprGovernor(renderer, () => (isIntegratedGpu && hud.prefs.quality === 'auto' ? 'smooth' : hud.prefs.quality));
   applyQualityTier(hud.prefs.quality);
-  dprGovernor.syncTier(hud.prefs.quality);
-  useCinemaPipeline = Boolean(cinemaPipeline) && hud.prefs.quality !== 'smooth';
+  dprGovernor.syncTier(isIntegratedGpu && hud.prefs.quality === 'auto' ? 'smooth' : hud.prefs.quality);
+  useCinemaPipeline = shouldUseCinema(hud.prefs.quality, cinemaPipeline);
   atmosphere.setTimePhase(atmosphere.getCurrentPhase().id, cinemaPipeline);
 
   // Phase 2.1：零二進位增量活城巡邏住民（按 P 開關）與 20 處五模式去公式化現場檢視（行近按 E）
@@ -663,7 +698,8 @@ async function initFloor090World() {
       renderer.render(scene, camera);
     }
 
-    hud.update(dt, playerState, clockState, bvhStats);
+    window.__f090GpuProfile = { renderer: _detectedGpuRenderer, isIntegratedGpu, isSoftwareRenderer: _isSoftwareRenderer, quality: hud.prefs.quality };
+    hud.update(Math.min(Math.max(rawDt, 0.0001), 1.0), playerState, clockState, bvhStats);
   }
 
   requestAnimationFrame(animate);

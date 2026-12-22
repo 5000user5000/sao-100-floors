@@ -142,6 +142,12 @@
 - **守層 Boss《凜冬時獄王・克羅諾斯巨像》`/blender-hard-surface-glb` v2.0 Gate 1 三件式雙路線藍圖定案**：
   - 跳出舊文字草稿限制，鎖定第 90 層核心視覺支柱（**齒輪 × 冬日 × 威猛 × 時間**），產出標準無鏡像空手 A-pose 正／右／背三視圖與獨立硬表面雙層背齒輪＋刻度鐘擺巨斧白底正交藍圖，並輸出 `specs/f090_boss_kronos_character_spec.json`、`specs/f090_boss_back_gear_halo_parts.json` 與 `specs/f090_boss_pendulum_greataxe_parts.json`。
 
+### 2026-12-22｜全鏈無損效能大止血、KTX2/Meshopt 顯存瘦身與雙軌硬體預算（v5.8）
+- **2.5D 防穿牆立體暖光場與 4 燈平滑吸附（`engine/world-warm-field.js`、`world/town-and-corridors.js`）**：於啟動時烘焙 `256×256`（`2×2` 張 `128×128` 高度切片，涵蓋離地 `0–48m` 並於 Slice-0 Alpha 內嵌真實地形海拔）四層防穿牆立體暖光場（`256 KiB` VRAM），搭配 `4` 盞永久 `visible=true` 黏著式「先淡出歸零 → 搬位 → 再淡入」近身真物理火光池、140–495m 單一 Draw Call 帶鍛鐵立柱遠景街燈 LOD、太陽陰影節流快取及四向 `64×64` `compileAsync` 實戰預熱，徹底根治首轉視角凍結與近距跳亮。
+- **178 件 `.glb` KTX2 + Meshopt 顯存瘦身（`-94%`）與 `KHR_texture_transform` 量化 UV 還原（`engine/glb-batch-spawner.js`、`world/ceiling-megaclock.js`）**：全城 `138` 件視覺 `.glb`（連同 `40` 件碰撞殼共 `178` 件）離線編譯為 `UASTC / ETC1S` 真 KTX2（`442/442` 張內嵌貼圖）＋ `EXT_meshopt_compression`（`0 Draco`、單檔 `≤ 2.83 MiB`、語義材質名 100% 保留），全城估算顯存由 `3,735.4 MiB` 壓減約 `94%` 至 `~223 MiB`；同步將貼近 500 KiB 紅線之獨立 `.webp` 壓入 `≤ 450 KiB` 安全區，並於載入期將 `gltfpack` 寫入之 `KHR_texture_transform` 整數量化縮放烘回 `Float32` UV，完整還原巨鐘齒輪與共用 2K 貼圖紋理比例。
+- **跨模組同幀無損合批、巨鐘 22 齒輪 `InstancedMesh` 與荒原 3D `_lod1` 補齊（`engine/glb-batch-spawner.js`、`world/ceiling-megaclock.js`、`world/outskirts-and-boss.js`）**：廢除舊 `3×2` 六扇區碎片改採單一緊湊緩衝區並實作同幀跨檔自動合批與逐實例真實視距剔除；將天頂巨鐘 22 顆旋轉巨齒輪、8 座聖堂巨柱與 4 座張力錨墩無損合批為 `InstancedMesh`；補齊荒原寒松既有 3D `_lod1` 雙級切換，並為建築補上極短距（`0.28–0.88m`）Bayer 近鏡消融消除貼屋簷斜切破面。
+- **獨顯 `'ultra'` 零損滿血優先 × 內顯運行時動態包容（`main.js`、`engine/atmosphere.js`）**：預設獨立顯卡走 `'ultra'` 滿血無限地平線、`2048` 太陽陰影、`1.35 / 1.55` DPR 與完整 `4× MSAA` 電影級後處理；僅當偵測到內顯或軟渲染且位於「自動」檔時於運行時動態切換 `'igpu_balanced'`、`1024` 陰影與低頻寬設定（切「精細」隨時一鍵解鎖滿血），同步還原無上限真實 FPS 顯示。
+
 ---
 
 ## 三、核心架構決策（ADR）

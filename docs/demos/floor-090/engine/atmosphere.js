@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { METRICS, PALETTE, TIME_PHASES } from '../config/world-data.js';
 
-export function createAtmosphereSystem(scene, renderer) {
+export function createAtmosphereSystem(scene, renderer, { shadowMapSize = 2048 } = {}) {
   const root = new THREE.Group();
   root.name = 'f090_atmosphere_root';
   scene.add(root);
@@ -33,7 +33,7 @@ export function createAtmosphereSystem(scene, renderer) {
     TIME_PHASES.evening.sunIntensity
   );
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
   const shadowExtent = 135;
   sunLight.shadow.camera.left = -shadowExtent;
   sunLight.shadow.camera.right = shadowExtent;
@@ -721,7 +721,7 @@ export function createAtmosphereSystem(scene, renderer) {
     cloudUniforms.uTime.value = elapsed;
     lowerGlowUniforms.uTime.value = elapsed;
 
-    const texelWorld = (shadowExtent * 2) / 2048;
+    const texelWorld = (shadowExtent * 2) / shadowMapSize;
     _snapTarget.set(
       Math.round(focusPos.x / texelWorld) * texelWorld,
       Math.round(focusPos.y / texelWorld) * texelWorld,
