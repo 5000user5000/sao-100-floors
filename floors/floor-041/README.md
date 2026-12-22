@@ -36,6 +36,7 @@ human_curator: "@michaelthwan"
 - `C` 跟隨貓咪，左右方向鍵切換。按 `J` 或點選貓名旁的按鈕，讓貓跳上長椅、咖啡椅、門階或木桶，或在地面撲蝶。每隻貓都有自己的活動範圍。
 - 看貓時點選「素材圖鑑」，即可預覽同一隻貓的動作。[海岸貓咪](../../docs/demos/floor-041/showcase.html#cat)提供 16 隻貓和 11 種動作。可調速、暫停或拖曳影格，再按左右方向鍵逐格檢視。
 - [單顆草莓](../../docs/demos/floor-041/showcase.html#fruit/7)、[果醬蛋糕](../../docs/demos/floor-041/showcase.html#pastry)和[高挑檸檬樹](../../docs/demos/floor-041/showcase.html#lemon/1)可直接開啟指定造型。
+- 圖鑑清單可用「全部」、「本層」、「公共素材」篩選，並以縮圖格分類顯示。「全頁瀏覽」可用整個畫面挑選模型。公共素材直接讀取[全樓層共用模型庫](../../docs/shared/models/README.md)，選取後才下載。部分魔物可播放內建動作，部分模型可切換低面數版本。
 - `V` 輪流取景，`M` 鳥瞰，`L` 切換日暮，`H` 隱藏介面。鳥瞰時可點選地面或四座車站移動。觸控裝置可使用畫面按鈕和搖桿。
 - 本機預覽需要 WebGL 2。在專案根目錄執行 `python -m http.server 8000 --bind 127.0.0.1 --directory docs`，再開啟 [本機漫遊](http://127.0.0.1:8000/demos/floor-041/)。
 
@@ -155,4 +156,4 @@ human_curator: "@michaelthwan"
 
 [美術與建模規格](art.md) · [環境參數](environment.yaml) · [聲景設計](audio.md)
 
-插畫與港灣鳥瞰概念圖為 AI 輔助概念稿，供構圖與配色參考。「實機漫遊」中的截圖取自瀏覽器原型。樓層內容採 CC BY-SA 4.0，程式碼採 MIT。隨附的 Three.js r170 保留[原作者的 MIT 授權](../../docs/demos/floor-041/LICENSE-three.txt)。
+插畫與港灣鳥瞰概念圖為 AI 輔助概念稿，供構圖與配色參考。「實機漫遊」中的截圖取自瀏覽器原型。樓層內容採 CC BY-SA 4.0，程式碼採 MIT。隨附的 Three.js r170 與 GLB 載入器保留[原作者的 MIT 授權](../../docs/demos/floor-041/LICENSE-three.txt)。
