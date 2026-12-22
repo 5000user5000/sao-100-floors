@@ -43,13 +43,14 @@ export async function moveOldSave(save) {
   if (!old) return { ok: true, moved: false };
   const r = await save.patch((w) => {
     if (w.world()?.moved_old_save) return false;             // 一定要在 patch 裡檢查：兩個分頁同時開也只搬一次
+    const flags = w.get().world_flags ?? {}, now = w.world() ?? {}; // 搬之前玩家可能已經玩了一段：已經有的新值不要蓋掉
     for (const [k, v] of Object.entries(old.flags ?? {}))
-      if (k.startsWith('flag_f030_') && isFlag(v)) w.setFlag(k, v); // 只搬本層的旗標；混進一個別層的，整筆都不會寫入
+      if (k.startsWith('flag_f030_') && isFlag(v) && !(k in flags)) w.setFlag(k, v); // 只搬本層的旗標；混進一個別層的，整筆都不會寫入
     w.addCol(int(old.col - 5000));                           // 5000 是本層試玩的起始金額，這裡只搬多賺的
     w.addExp(int(old.exp));
     w.addCrystals('healing', int(old.potions));
     if (old.bossCleared) w.clearBoss();
-    w.setWorld({ ...w.world(), quest_step: int(old.questStep), hp: int(old.hp), moved_old_save: true });
+    w.setWorld({ ...now, quest_step: Math.max(now.quest_step ?? 0, int(old.questStep)), hp: now.hp ?? int(old.hp), moved_old_save: true });
     return true;
   });
   if (r.ok && r.persistent) markMoved();
@@ -64,10 +65,14 @@ export async function restartAll(save) {
 }
 ```
 
-- **`ok` 是 `false` 就是沒有搬**，下次載入會再試。請告訴玩家舊進度還在，不要當成沒有舊存檔。
+- **`ok` 是 `false` 就是沒有搬**，下次載入會再試。請告訴玩家舊進度還在，不要當成沒有舊存檔。只有 `reason` 是 `'session'`（`?dev=1` 或唯讀）時不用提示，這種模式本來就不會搬。
+- **有好幾個舊鍵時**，每個鍵各讀一次，全部是 `null` 才算沒有舊存檔：`const col = readKey('f085.col'), rel = readKey('f085.relation'); if (col === null && rel === null) return …`。值可能是 `0` 或 `false`，不要用 `!col` 判斷。
+- 搬完後舊鍵不要刪，也不要再寫，留著當備份。位置、設定這類要留在本地的東西，另外用一個新的鍵存。
+- 旗標用數字 `1` 表示完成的樓層，搬的時候寫成 `true`；別層是用 `getFlag(…) === true` 讀的。
 - **兩個記號都要。** 存檔裡的 `moved_old_save` 和進度在同一次寫入，兩個分頁不會各搬一次。本地的 `MOVED_KEY` 擋的是「重新開始」：玩家在任何一層重新開始，存檔裡的記號都會清掉，沒有它，舊進度又會搬回來。
-- 只重來本層時，寫 `w.setWorld({ moved_old_save: true })`，不要寫 `w.setWorld({})`。平常改本層狀態也要帶上原有欄位（`{ ...w.world(), … }`）。
+- 只重來本層時，在同一個 `patch` 裡寫 `w.setWorld({ moved_old_save: true })`（不要寫 `w.setWorld({})`）、清掉本層的旗標，再寫 `w.enterFloor({ scene: null, safePoint: null })`；少了最後這個，下次載入會從舊的安全點開始。平常改本層狀態也要帶上原有欄位（`{ ...w.world(), … }`）。
 - 擋不到的情況：玩家還沒來過本層，就先在別層重新開始。之後第一次進本層，舊進度仍會搬進來。
+- `restartAll` 之後，本層還沒搬過的舊進度也不會再搬。共用存檔壞掉而重新開始時，想讓玩家留下本層的舊進度，就先問玩家，再改用 `save.replace(null, { confirmed: true })`，不做記號。
 - 玩家匯入「搬移前」匯出的備份時，本層舊進度不會再搬。要重搬就刪掉 `MOVED_KEY` 再載入。
 - 起始就有的東西（這裡是 5000 Col 和 3 瓶藥水）要不要搬，由層主決定。這個範例扣掉起始的 Col，所以花掉一部分的玩家會是 0；藥水則整批搬。
 - 只存在記憶體時（`persistent: false`）不做本地記號，下次正常載入時再搬。
@@ -201,7 +206,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 
 | 鍵 | 內容 | 對應 |
 |---|---|---|
-| `floor027-save-v1` | 手動存檔：位置、計量、旗標、分支、劇情步驟、經驗、Col、Boss HP | `flag_f027_*` 四個旗標直接寫入 `world_flags`；`flags` 裡的 `breath`、`corridor`、`heat`、`survey` 和分支、劇情步驟 → `floor027_world`；`col`、`exp` → `player.*`（要不要加總由層主決定）；Boss HP 歸零 → `clearBoss()`；位置和計量留在本地 |
+| `floor027-save-v1` | 手動存檔：位置、計量、旗標、分支、劇情步驟、經驗、Col、Boss HP | `flag_f027_*` 四個旗標寫入 `world_flags`（舊存檔裡是數字 `1`，要寫成 `true`）；`flags` 裡的 `breath`、`corridor`、`heat`、`survey` 和分支、劇情步驟 → `floor027_world`；`col`、`exp` → `player.*`（要不要加總由層主決定）；Boss HP 歸零 → `clearBoss()`；位置和計量留在本地 |
 
 ## 第 28 層
 
