@@ -155,19 +155,17 @@ test('footsteps come with the stride, never repeat a variant, and stay quiet whe
   for (let x = 500.1; x < 500.7; x += .1) at(x);
   assert.equal(played.length,n);
 });
-test('monsters announce their warning and attack once, every blow, and the guardian its moves', () => {
-  const played = [], sound = createFoeSound({play:id => played.push(id)});
+test('monsters announce their warning and attack once and their fall; blows and the guardian sound elsewhere', () => {
+  const played = [], sound = createFoeSound({play:id => played.push(id),fell:() => played.push('fell')});
   const wolf = {id:'wolf-0',kind:'wolf',state:'rest',health:100}, boss = {id:'boss',kind:'guardian',phase:1,state:'sleep',health:1000};
   sound.update([wolf,boss]);
   wolf.state = 'warning'; sound.update([wolf,boss]); sound.update([wolf,boss]);
   wolf.state = 'attack'; sound.update([wolf,boss]);
   wolf.health = 80; sound.update([wolf,boss]);
-  assert.deepEqual(played,['wolf-growl','wolf-leap','wolf-hit']);
-  played.length = 0;
+  wolf.state = 'dead'; sound.update([wolf,boss]); sound.update([wolf,boss]);
   boss.state = 'strike'; sound.update([boss]);
-  boss.state = 'shift'; boss.phase = 2; sound.update([boss]);
   boss.state = 'dead'; sound.update([boss]);
-  assert.deepEqual(played,['boss-warning','boss-phase-shift','boss-defeat']);
+  assert.deepEqual(played,['wolf-growl','wolf-leap','fell']);
 });
 
 test('ambient beds belong to their zones and hours, and fade in and out', () => {

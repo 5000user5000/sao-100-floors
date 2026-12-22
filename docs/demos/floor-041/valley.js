@@ -1,8 +1,9 @@
 // The three mineral basins in the north-east of the planning map.
+// [x, z, radius, turn of the terraces about the centre]
 export const pools = [
   [172, -88, 5],
   [184, -80, 4],
-  [174, -70, 3.6],
+  [174, -70, 3.6, -Math.PI / 4],
 ]
 export const ridgeHeight = z => 15.2 + 0.2 * (-z - 48)
 export const millSite = [122, ridgeHeight(-75), -75, Math.PI / 2]
@@ -51,12 +52,17 @@ export function poolHeight(x,z,y) {
   return weight ? y+(sum/weight-y)*blend : y
 }
 
+function terraces(u, w, r, turn = 0) {
+  const c = Math.cos(turn), s = Math.sin(turn)
+  return Math.abs(c * u - s * w) < 1.55 && Math.abs(s * u + c * w + r + 0.72) < 0.55
+}
 export function valleyBlocked(x, z) {
   if (x > 114.5 && x < 125.5 && z > -78.8 && z < -67.2) return true
   if (x > 122 && x < 125 && z > -84.8 && z <= -78.8) return true
   if (z < -170 && z > -180.4 && Math.abs(x - fallsSite[0]) < 16) return true
   return x > 165 && x < 190 && z > -95 && z < -64 &&
-    pools.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < (r + 0.28) ** 2 ||
+    pools.some(([a, b, r, turn]) => (x - a) ** 2 + (z - b) ** 2 < (r + 0.28) ** 2 ||
       (Math.abs(x - a) < 1.05 && Math.abs(z - b - r - 0.79) < 0.36) ||
+      terraces(x - a, z - b, r, turn) ||
       (Math.abs(Math.abs(x - a) - r - 0.75) < 0.25 && Math.abs(z - b + 0.7) < 0.25))
 }
