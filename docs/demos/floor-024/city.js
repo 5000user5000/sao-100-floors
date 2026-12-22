@@ -233,6 +233,10 @@ function lampLight(scene, city, outside) {
     return new T.Vector3(x,f.level ?? .8,-y);
   });
   const paved = place(city.furniture ?? []);
+  // The open market hall has a deep roof that no street lamp reaches. When its edge is nearer than any lamp, the same light stands under the ridge.
+  const hall = city.buildings.find(b => b.type === 'market-hall'), {width,depth} = city.types['market-hall'];
+  const under = new T.Vector3(hall.center[0],hall.level+1,-hall.center[1]);
+  const toHall = p => Math.hypot(Math.max(0,Math.abs(p.x-under.x)-width/2),Math.max(0,Math.abs(p.z-under.z)-depth/2));
   const lamps = [...paved,...place(outside)];
   const strength = {value:0};
   const pools = new T.InstancedMesh(new T.PlaneGeometry(9,9).rotateX(-Math.PI/2),new T.ShaderMaterial({
@@ -249,7 +253,8 @@ function lampLight(scene, city, outside) {
     pools.visible = evening > .01;
     let best = lamps[0];
     for (const lamp of lamps) if (lamp.distanceToSquared(p) < best.distanceToSquared(p)) best = lamp;
-    if (best.distanceTo(p) > 40) return false;
+    if (toHall(p) < best.distanceTo(p)) best = under;
+    else if (best.distanceTo(p) > 40) return false;
     light.position.set(best.x,best.y+2.5,best.z);
     return true;
   };
