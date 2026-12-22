@@ -59,6 +59,8 @@ export async function createSharedHud(canvas, parts = load) {
     connect(next) { target = next; pages.connect(next); },
     tick(dt) { pages.tick(dt); words.tick(dt); },
     setMinimap:touch.setMinimap,
+    // The group photo buttons place themselves (fixed, see index.html); P reaches it through the actions.
+    setPhoto(desk, phone) { document.body.append(desk,phone); },
     render(next) {
       const state = pages.render(next), list = state.combat?.ready && state.combat.skills || [];
       fighting = Boolean(state.combat?.ready);
