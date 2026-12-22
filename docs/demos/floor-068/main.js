@@ -35,6 +35,10 @@ let calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 try { calm = localStorage.getItem(calmKey) ? localStorage.getItem(calmKey) === '1' : calm; } catch { /* Preference only. */ }
 
 hud.loading(t('灰還在落', 'The ash is still falling'));
+// The tower's shared sign-in opens the floor, and the city is built behind it. Test pages skip it.
+const signIn = ['nologin', 'dev', 'cut'].some(name => params.has(name)) ? null
+  : launchLinkStartLogin({ floorNumber: 68, allowCustomId: true, floorTitle: t('灰燼聖都・鐸瓦倫', 'Dolvarren, the Ashen Sanctuary'),
+    floorSubtitle: t('不得留一人未應', 'Leave no one unanswered') });
 const scene = new T.Scene();
 const FOV = 50;
 const camera = new T.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 950);
@@ -915,10 +919,6 @@ export function dispose() {
 on(window, 'pagehide', e => { if (!e.persisted) dispose(); });
 
 // ── Begin ────────────────────────────────────────────────────────────────────
-if (params.get('intro') === '1') {
-  await launchLinkStartLogin({ floorNumber: 68, playerId: 'TRAVELER', floorTitle: t('灰燼聖都・鐸瓦倫', 'Dolvarren, the Ashen Sanctuary'),
-    floorSubtitle: t('不得留一人未應', 'Leave no one unanswered'), muted: true });
-}
 {
   const { stand: [x, y, z], turn } = fires[lastFire];
   pos.set(x, y, z);
@@ -956,6 +956,14 @@ for (let calm = 0, last = performance.now(), end = last + 12000; calm < 12 && la
   const now = performance.now();
   calm = now - last < 70 ? calm + 1 : 0;
   last = now;
+}
+if (signIn) {
+  renderer.setAnimationLoop(null); // Warm and waiting. Nothing is drawn behind the white room.
+  await signIn;
+  audio.start(); // Pressing LINK START or SKIP is the gesture sound needs, so the opening is heard.
+  renderer.setAnimationLoop(frame);
+  while (document.querySelector('.sao-ls-overlay')) await wait(0.05);
+  canvas.focus({ preventScroll: true });
 }
 busy = false;
 hud.veil(false, false);
