@@ -5,6 +5,9 @@ import {createAincradCinemaPipeline} from '../floor-001/aincrad-lighting.js';
 import {mountDesktop} from '../../shared/desktop-input/desktop.mjs';
 import {createExploration} from '../../shared/exploration/exploration.js';
 import {spawn,look,step} from './movement.mjs';
+import {area} from './layout.mjs';
+import {residents} from './residents.js';
+import {createDynres,enabled} from '../../shared/dynres/dynres.js';
 import {build} from './world.js';
 
 export async function boot(){
@@ -25,35 +28,48 @@ export async function boot(){
   const sun=new T.DirectionalLight(), hemi=new T.HemisphereLight();
   sun.castShadow=true;
   sun.shadow.mapSize.setScalar(mobile?1024:2048);
-  Object.assign(sun.shadow.camera,{left:-33,right:33,bottom:-33,top:33,near:1,far:170});
+  Object.assign(sun.shadow.camera,{left:-42,right:42,bottom:-42,top:42,near:1,far:170});
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias=-.00025;
   sun.shadow.normalBias=.027;
-  sun.target.position.z=-8;
+  sun.target.position.z=-18;
   scene.add(sun,sun.target,hemi);
-  const [preset]=await Promise.all([loadPreset('./sky.json'),loadSkyData(),build(scene,studio)]);
+  const [preset,,disposeSigns]=await Promise.all([loadPreset('./sky.json'),loadSkyData(),build(scene,studio)]);
   const errors=validatePreset(preset);
   if(errors.length) throw Error(errors.join(', '));
   const sky=new AincradSky({scene,camera,renderer,preset,quality:mobile?'minimal':'low',reduceFlicker:true,progressive:false});
   const pipeline=createAincradCinemaPipeline(renderer,camera);
   if(!pipeline)throw Error('Cinema requires WebGL 2');
+  const locals=residents(scene,mobile);
   const p={...spawn}, keys=new Set(), pad=$('#pad');
   let map=createExploration({storage:null}), drag=null, stick=null, sx=0,sy=0;
   const tr=(zh,english)=>en?english:zh;
+  const names={
+    gate:['南城門','South Gate'],street:['補給街','Supply Street'],square:['補給廣場','Supply Square'],
+    board:['退路告示板','Notice Board'],inn:['琥珀鑰匙旅舍','The Amber Key'],room:['旅舍客房','Guest Room']
+  };
+  let zone='gate',visited=false;
   function ui(){
     document.documentElement.lang=en?'en':'zh-Hant';
     $('#lang').textContent=tr('EN','中文');
-    $('#place').textContent=p.z<-.9?tr('城內大道','Inner avenue'):tr('南城門','South Gate');
-    $('#title').textContent=finished?tr('已抵達引路碑','Waystone reached'):tr('卡姆戴特南城門','Kamdet · South Gate');
-    $('#hint').textContent=finished?tr('沿原路返回城門，或重新出發。','Retrace your path or start again.'):
-      mobile?tr('左側圓盤移動，拖曳畫面轉向。穿過城門，走到引路碑。','Move with the pad and drag to look. Walk through the arch to the waystone.'):
-      tr('WASD 移動，按住 Shift 奔跑，拖曳轉向。穿過城門，走到引路碑。Esc 暫停。','WASD to move, hold Shift to run, drag to look. Reach the waystone through the arch. Esc pauses.');
+    $('#place').textContent=tr(...names[zone]);
+    $('#title').textContent=zone==='gate'?tr('卡姆戴特南城門','Kamdet · South Gate'):tr(...names[zone]);
+    $('#hint').textContent=(mobile?tr('左側圓盤移動，拖曳轉向。','Move with the pad. Drag to look. '):
+      tr('WASD 移動，Shift 奔跑，拖曳轉向，Esc 暫停。','WASD to move, Shift to run, drag to look, Esc to pause. '))+
+      tr('穿過補給街，從引路碑右邊前往藍色招牌的旅舍。','Follow the avenue past the right side of the waystone to the inn with the blue sign.');
     $('#start').textContent=atGate||p.z!==spawn.z?tr('繼續探索','Resume'):tr('開始探索','Explore');
     $('#reset').textContent=tr('重新出發','Restart');
     $('#pause').ariaLabel=tr('暫停','Pause');
-    $('#status').textContent=tr('探索原型','Exploration prototype')+' · α 0.2.0-1 · '+(studio?'Studio GLB':tr('程序建模','Procedural'));
-    $('#goal').textContent=!playing?'':finished?tr('已抵達引路碑 · 可原路返回','Waystone reached · Return through the gate'):
-      atGate?tr('走近大道盡頭的引路碑','Approach the waystone'):tr('穿過中央拱門','Pass through the arch');
+    $('#status').textContent='v0.2.0-alpha.2  ·  '+(studio?'Studio GLB':tr('程序建模','Procedural'));
+    const tips={
+      gate:tr('穿過中央拱門','Pass through the arch'),
+      street:tr('沿商店街前往補給廣場','Follow the shops to Supply Square'),
+      square:visited?'':tr('廣場北側 · 尋找藍色 INN 招牌','North side · Look for the blue INN sign'),
+      board:tr('測繪進度　／　隊伍招募　／　退路確認：誰守門？誰斷後？','Survey  /  Parties  /  Retreat · Who holds the door? Who covers the rear?'),
+      inn:visited?'':tr('瑪蓮 · 客房在櫃檯東側，爐邊有熱麵包。','Maren · Room east of the desk. Fresh loaves near the fire.'),
+      room:tr('已找到客房 · 原路返回廣場','Guest room found · Retrace your steps to the square')
+    };
+    $('#goal').textContent=playing?tips[zone]:'';
     panel.hidden=playing;
     $('#pause').hidden=$('#aim').hidden=!playing;
     pad.hidden=!playing||!mobile;
@@ -64,7 +80,7 @@ export async function boot(){
   }
   function pause(){
     if(!playing)return;
-    playing=false;input.reset('pause');ui();
+    playing=false;dyn.reset(performance.now());input.reset('pause');ui();
   }
   const input=mountDesktop({
     canvas,floor:74,active:()=>playing,present:()=>{},
@@ -78,11 +94,11 @@ export async function boot(){
     }}
   });
   function start(){
-    playing=true;last=performance.now();ui();canvas.focus({preventScroll:true});
+    playing=true;last=performance.now();dyn.reset(last);ui();canvas.focus({preventScroll:true});
   }
   $('#start').onclick=start;
   $('#reset').onclick=()=>{
-    Object.assign(p,spawn);finished=atGate=false;
+    Object.assign(p,spawn);finished=atGate=visited=false;zone='gate';locals.reset();
     map=createExploration({storage:null});clearInput();start();
   };
   $('#lang').onclick=()=>{en=!en;ui();if(playing)canvas.focus()};
@@ -115,8 +131,11 @@ export async function boot(){
   });
   on(pad,'pointermove',joystick);
   on(pad,'lostpointercapture',()=>{stick=null;sx=sy=0;$('i').style.transform=''});
+  const ratio=()=>Math.min(devicePixelRatio,mobile?1:1.25);
+  const dyn=createDynres({on:enabled(query.get('dynres')),apply:k=>renderer.setPixelRatio(ratio()*k)});
   function resize(){
-    renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1:1.25));
+    dyn.reset(performance.now());
+    renderer.setPixelRatio(ratio()*dyn.scale);
     renderer.setSize(innerWidth,innerHeight,false);
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   }
@@ -124,19 +143,24 @@ export async function boot(){
   const epoch=jstToMs(2026,9,22,15,15);
   let samples=0,stamp=0,fps=0;
   function draw(now){
+    const elapsed=now-(last??now);
     const dt=Math.max(0,Math.min(.05,(now-(last??now))/1000));last=now;
     input.tick();
     if(playing&&document.activeElement===canvas&&!document.hidden){
-      const prev=p.z;
+      dyn.sample(now,elapsed);
       step(p,sx+keys.has('move.right')-keys.has('move.left'),
         sy+keys.has('move.forward')-keys.has('move.back'),dt,keys.has('move.sprint'));
-      if((prev<-.9)!==(p.z<-.9)){
-        if(p.z<-.9){atGate=true;map.enterFloor(74,'floor-074-kamdet')}
+      const next=area(p.x,p.z);
+      if(!atGate&&p.z<-.9){atGate=true;map.enterFloor(74,'floor-074-kamdet')}
+      if(atGate&&!finished&&Math.hypot(p.x,p.z+28)<4.2){
+        finished=true;map.walk(74,'south-avenue');
+      }
+      if(zone!==next){
+        zone=next;
+        if(zone==='room'&&!visited){visited=true;map.walk(74,'amber-key')}
         ui();
       }
-      if(atGate&&!finished&&Math.hypot(p.x,p.z+28)<4.2){
-        finished=true;map.walk(74,'south-avenue');pause();
-      }
+      locals.update(dt,p);
     }
     camera.position.set(p.x,1.64,p.z);
     camera.rotation.set(p.pitch,p.yaw,0,'YXZ');
@@ -148,7 +172,7 @@ export async function boot(){
     samples++;
     if(now-stamp>=1000){
       fps=Math.round(samples*1000/(now-stamp));stamp=now;samples=0;
-      if(dev)$('pre').textContent=fps+' fps · '+renderer.info.render.calls+' calls · '+renderer.info.render.triangles+' tris';
+      if(dev)$('pre').textContent=fps+' fps · '+renderer.info.render.calls+' calls · '+renderer.info.render.triangles+' tris · '+Math.round(dyn.scale*100)+'% · '+locals.count+(locals.enhanced?' S28+':' S28');
     }
     raf=requestAnimationFrame(draw);
   }
@@ -156,18 +180,18 @@ export async function boot(){
   ui();draw(performance.now());
   if(dev){
     $('pre').hidden=false;
-    window.__demo={renderer,scene,camera,state:()=>({...p,finished,atGate,playing,fps}),
+    window.__demo={renderer,scene,camera,state:()=>({...p,finished,atGate,playing,fps,zone,visited,scale:dyn.scale,enhanced:locals.enhanced}),people:locals.snapshot,
       setView({camera:v}){
         pause();camera.position.fromArray(v.position);
         camera.lookAt(...v.target);
         Object.assign(p,{x:v.position[0],z:v.position[2],pitch:camera.rotation.x,yaw:camera.rotation.y});
-        panel.hidden=true;
+        zone=area(p.x,p.z);ui();panel.hidden=true;
       }};
   }
   on(window,'pagehide',e=>{
     pause();if(e.persisted)return;
     cancelAnimationFrame(raf);input.dispose();controller.abort();
-    sky.dispose();pipeline.dispose();sun.shadow.dispose();
+    locals.dispose();disposeSigns();sky.dispose();pipeline.dispose();sun.shadow.dispose();
     scene.traverse(o=>{if(o.isInstancedMesh){o.dispose();o.geometry.dispose();o.material.dispose()}});
     renderer.dispose();if(dev)delete window.__demo;
   });

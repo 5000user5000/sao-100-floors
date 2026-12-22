@@ -1,9 +1,10 @@
 // Metres, +X east, -Z north. Local origin = the gate (Demo z=48).
+import {shell,market,furnishing} from './layout.mjs';
 export const spawn = { x: 0, z: 10, yaw: 0, pitch: .105 };
 export const radius = .32;
 export const wings = [-1,1].flatMap(s=>[8,12,16,20].map(x=>x*s));
-export const houses = [-1,1].flatMap(s=>[-8,-17,-26].map(z=>[s*12,z]));
-export const lamps = [-1,1].flatMap(s=>[6,-5,-15,-25].map(z=>[s*4.7,z]));
+export const houses = [-1,1].flatMap(s=>[-8,-17].map(z=>[s*12,z])).concat([[-10,-42],[16.6,-26],[-16.6,-26]]);
+export const lamps = [-1,1].flatMap(s=>[6,-5,-15,-21,-32].map(z=>[s*(z===-32?8.15:4.7),z]));
 // Studio v0.1 gate (pier + base trim), parapet and wall proxies.
 // Fixed 1.75m player always clears the arch. Rectangles: centre X,Z, width,depth.
 export const solids = [
@@ -11,10 +12,10 @@ export const solids = [
   ...wings.map(x=>[x,0,4,.54]),
   ...houses.map(([x,z])=>[x,z,7.4,8.1]),
   ...lamps.map(([x,z])=>[x,z,.5,.5]),
-  [0,-28,4,4]
+  [0,-28,4,4],[6,-47.15,.66,.61],...shell,...market,...furnishing.map(([, ...rect])=>rect)
 ];
 export function clear(x,z) {
-  if (Math.abs(x)>19-radius || z>16-radius || z< -34+radius) return false;
+  if (Math.abs(x)>19-radius || z>16-radius || z< -52+radius) return false;
   return !solids.some(([cx,cz,w,d]) =>
     Math.max(0,Math.abs(x-cx)-w/2)**2 + Math.max(0,Math.abs(z-cz)-d/2)**2 < radius**2);
 }

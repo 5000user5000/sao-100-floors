@@ -4,6 +4,9 @@ import * as T from 'three';
 import {GLTFLoader} from '../floor-010/vendor/loaders/GLTFLoader.js';
 import {wings,houses,lamps} from './movement.mjs';
 
+import {market,signPainter} from './market.js';
+import {inn} from './inn.js';
+
 export async function build(scene,studio){
   let seed=7401;
   const rand=()=> (seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296;
@@ -86,6 +89,17 @@ export async function build(scene,studio){
     for(let i=-1;i<=1;i++)block('#b69b81',i*1.26,5.65,0,.75,.69,1.18);
   }
 
+  // Continuous recessed mortar closes the gaps in both sets of arch stones.
+  const back=new T.Shape();
+  back.moveTo(-2.25,2.7);back.lineTo(-1.915,2.7);
+  back.absarc(0,2.7,1.915,Math.PI,0,true);
+  back.lineTo(2.25,2.7);back.lineTo(2.25,5.15);back.lineTo(-2.25,5.15);
+  add(new T.ExtrudeGeometry(back,{depth:1.16,bevelEnabled:false,curveSegments:24}),
+    '#816650',0,0,-.58,1,1,1);
+  const signs=signPainter(scene);
+  const kit={block,flat,rod:(...a)=>add(pole,...a),ball:(...a)=>add(bush,...a),paint:signs.paint,scene,pick};
+  market(kit);inn(kit);const disposeSigns=signs.finish();
+
   // Enamel and brass town pennants, mirrored on both approaches.
   for(const s of [-1,1])for(const f of [-1,1]){
     const x=s*2.65;
@@ -106,19 +120,25 @@ export async function build(scene,studio){
     block(gold,x,y+.1,0,.27,.27,.17,.785);
   }
   // Pavement and grass share the y=0 walking plane.
-  flat('#8e965a',0,-.16,-8,150,.28,145);
-  flat('#796b60',0,-.055,-9,7,.09,54);
-  for(let j=0;j<108;j++){
-    const z=j*.5-35.75;
-    for(let i=0;i<9;i++){
-      const w=6.5/9;
-      flat(pick(['#b8aa96','#c1ac92','#ac9d8a','#b5a38c','#c5b49d']), (i-4)*w,-.05,z,w-.013,.1,.485);
+  flat('#8e965a',0,-.16,-18,180,.28,176);
+  flat('#816e5e',0,-.06,-18,39,.1,70);
+  for(let j=0;j<92;j++){
+    const z=16.5-j*.75,n=z>0?3:z> -21?9:18;
+    for(let i=-n;i<=n;i++){
+      const band=Math.abs(i)===4||Math.abs(i)===8||j===50||j===68;
+      const c=band?pick(['#94745b','#997a65']):pick(['#c6b297','#beaa94','#ae9a87','#b6a087']);
+      flat(c,i,-.05,z,.986,.1,.737);
     }
-    for(const s of [-1,1])flat(trim,s*3.4,-.045,z,.27,.105,.49);
+    for(const side of [-1,1])flat(trim,side*3.58,-.043,z,.155,.1,.74);
+  }
+  // Inlaid brass compass paving surrounding the waystone.
+  for(let i=0;i<64;i++){
+    const a=i*Math.PI/32;
+    for(const r of [3.6,3.94])block(i%4?slate:gold,Math.sin(a)*r,.007,-28+Math.cos(a)*r,.095,.009,.33,0,a);
   }
   for(const [x,z] of houses){
-    const s=Math.sign(x),h=4.4+rand()*1.2, tile=pick(['#a7462f','#bf5838','#8d4034']);
-    block('#edcf9d',x,h/2,z,7,h,7.8);
+    const s=Math.sign(x),h=z===-8?5.2:z===-17?4.66:3.9, tile=pick(['#a7462f','#bf5838','#8d4034']);
+    block(pick(['#edcf9d','#dca06d','#dbb68f','#da926b']),x,h/2,z,7,h,7.8);
     for(const y of [.4,2.65,h])block(wood,x,y,z,7.22,.17,7.95);
     for(let k=-1;k<=1;k++){
       block(wood,x-s*3.56,h/2,z+k*3.76,.22,h,.18);
@@ -161,10 +181,10 @@ export async function build(scene,studio){
   }
   // Boundary rails identify the extent of the prototype.
   for(const x of [-19.12,19.12]){
-    for(let i=-34;i<=16;i+=2)block(wood,x,.59,i,.19,1.25,.19);
-    for(const h of [.46,.92])block('#805539',x,h,-9,.14,.16,50);
+    for(let i=-52;i<=16;i+=2)block(wood,x,.59,i,.19,1.25,.19);
+    for(const h of [.46,.92])block('#805539',x,h,-18,.14,.16,68);
   }
-  for(const z of [-34.12,16.12]){
+  for(const z of [-52.12,16.12]){
     for(let i=-19;i<=19;i+=2)block(wood,i,.59,z,.19,1.25,.19);
     for(const h of [.46,.92])block('#805539',0,h,z,38,.16,.14);
   }
@@ -176,27 +196,33 @@ export async function build(scene,studio){
     add(cone,slate,x,2.96,z,.78,.4,.78);
     add(bush,gold,x,3.17,z,.13,.22,.13);
   }
-  // End marker and distant roofline, beyond the playable perimeter.
+  // Plaza marker and distant roofline, beyond the playable perimeter.
   for(const [y,w,h] of [[.2,4,.4],[.6,3,.4],[1,2,.4],[2.75,1.2,3.1],[4.4,1.7,.28]])
     block(trim,0,y,-28,w,h,w);
   add(cone,slate,0,5.4,-28,2.3,1.9,2.3);
-  for(let i=0;i<38;i++){
-    const a=i*2.4,x=57*Math.cos(a),z=-9+57*Math.sin(a);
-    add(bush,pick(['#938a68','#879672','#a29976']),x,-4,z,38,17+rand()*23,36,0,a,0,false);
+  for(const s of [-1,1]){
+    block(slate,0,2.83,-28+s*.614,.96,2.41,.032);
+    block(gold,0,2.98,-28+s*.644,.58,.58,.04,.785);
+    block(slate,0,2.98,-28+s*.67,.41,.41,.028,.785);
+    block(gold,0,2.82,-28+s*.698,.068,1.99,.025);
+  }
+  for(let i=0;i<58;i++){
+    const a=i*2.4,x=68*Math.cos(a),z=-19+74*Math.sin(a);
+    add(bush,pick(['#938a68','#879672','#a29976']),x,-4,z,45,17+rand()*23,46,0,a,0,false);
   }
   for(let i=0;i<100;i++){
-    const x=(i%2?1:-1)*(21+rand()*16),z=rand()*65-44,h=4+rand()*8;
+    const x=(i%2?1:-1)*(21+rand()*16),z=rand()*83-62,h=4+rand()*8;
     add(pole,wood,x,h*.3,z,.43,h*.6,.43);
     for(let j=0;j<3;j++)add(cone,pick(['#345c48','#466943','#5c784d']),x,h*(.5+j*.16),z,4-j*.7,h*.48,4-j*.7);
   }
   for(let i=0;i<160;i++){
     const side=i%2?1:-1, x=side*(5.5+rand()*13);
-    const z=i<90?1.65+rand()*1.8:-32+rand()*29;
+    const z=i<90?1.65+rand()*1.8:-56-rand()*3;
     const r=.3+rand()*.84;
     add(bush,pick(['#768439','#a4ab4e','#74924c','#527341']),x,.13,z,r*1.25,r,r,0,i);
   }
-  for(let i=0;i<2900;i++){
-    const x=(i%2?1:-1)*(3.6+rand()*15),z=rand()*51-34;
+  for(let i=0;i<1100;i++){
+    const x=(i%2?1:-1)*(3.6+rand()*15),z=rand()*16;
     if(Math.abs(z)<.9)continue;
     const h=.06+rand()*.25;
     add(cone,pick(['#98a149','#7b893c','#bac064']),x,h*.43,z,.09,h,.09,rand()-.5,0,0,false);
@@ -211,4 +237,5 @@ export async function build(scene,studio){
     mesh.computeBoundingSphere();
     scene.add(mesh);
   });
+  return disposeSigns;
 }

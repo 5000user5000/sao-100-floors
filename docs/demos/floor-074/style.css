@@ -20,3 +20,5 @@ output{display:block;color:#c7d3db;font-size:12px;margin-top:12px;overflow-wrap:
 i{position:absolute;inset:34px;background:#fff9;border-radius:50%}
 pre{top:82px;right:20px;background:#122434cf;padding:6px;pointer-events:none;font-size:11px}
 @media(max-height:550px),(max-width:600px){section{padding:12px 16px;bottom:4%;font-size:13px}header,nav{top:8px}header{left:8px}nav{right:8px}#goal:not(:empty){bottom:auto;top:80px;font-size:12px}}
+#goal:not(:empty){white-space:normal;width:max-content;max-width:80vw;line-height:1.45}
+@media(max-width:760px){pre{top:auto;bottom:0;right:0;font-size:9px}header{max-width:64vw}strong{font-size:13px}nav{gap:4px}nav button{padding:8px}}
