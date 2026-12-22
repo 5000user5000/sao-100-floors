@@ -368,12 +368,7 @@ export function idbAdapter({ indexedDB = globalThis.indexedDB, name = DB_NAME } 
     if (!indexedDB) throw new Error('IndexedDB is not available');
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-    r.onsuccess = () => {
-      const d = r.result;
-      // 別的分頁要升級資料庫：關掉這條連線，免得擋住新版。進行中的交易照常完成，之後的讀寫會出錯，走降級流程
-      d.onversionchange = () => d.close();
-      res(d);
-    };
+    r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
   }));
   return {
@@ -789,8 +784,8 @@ export function openSave(options = {}) {
     // 樓層卸載時呼叫：關掉本模組自己開的 BroadcastChannel（樓層自己傳進來的 channel 不動）
     close() { if (ownChannel) try { bc?.close(); } catch { /* 已關閉 */ } bc = null; },
   };
-  // 同一個 session 的讀寫排隊，前一件真正結束才做下一件。否則後一件先出錯而降級時，
-  // 前一件可能還在正式交易裡：它的結果進不了降級後的內容，也會跳過舊鍵的檢查。
+  // 同一個 session 的讀寫排隊，前一件真正結束才做下一件。否則其中一件出錯（例如空間不足）而降級時，
+  // 另一件可能還在正式交易裡：主檔和畫面會各記各的，也會跳過舊鍵的檢查。
   // isUnlocked、importFile 會呼叫這裡面的方法，不能再排一次
   const loadNow = api.load;
   let tail = Promise.resolve();
