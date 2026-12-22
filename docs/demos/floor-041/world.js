@@ -142,7 +142,7 @@ function tick(now) {
   water.material.uniforms.t.value = t
   sail(t)
   animateHarbour(t)
-  extension.animate(t)
+  extension.animate(t, cam)
   seaBreeze(t)
   animateAir(t)
   coast(t, cam)

@@ -1311,6 +1311,7 @@ export function buildCoast({
   animateCoast.kit = {
     house, facades, belvedere, cypress, crown, frame, flush, solids, hills, plank, pile, crate, lobsterPot, lifeRing, waveTile,
     rock: (x, y, z, r, ratio, ang) => rock(x, y, z, r, ratio, ang, true),
+    resume: value => { seed = value },
   }
   return animateCoast
   function animateCoast(t, cam) {
