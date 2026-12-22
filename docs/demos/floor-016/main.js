@@ -12,6 +12,7 @@ import { openSave } from '../../shared/aincrad-save/save.js';
 import { hpMax } from '../../shared/stats/stats-core.js';
 import { buildWorld, height, floorAt, DEEP } from './world.js';
 import { createCroc, createGuard, createFrog, createQilike, createTownsfolk } from './creatures.js';
+import { setDetail } from './sculpted.js';
 import { createSound } from './sound.js';
 import { LANG, tr, ZONES, SPAWN, TOWN, ARENA, NPCS, LINES, QUEST, NEED, MOBS, MOB_DEF, BOSS, isSafe } from './data.js';
 
@@ -140,7 +141,7 @@ function kill(m) { m.dead = true; m.t = 0; if (lock === m) lock = null; if (save
 function removeMob(m) { m.c.dispose(); scene.remove(m.c.group); m.e.remove(); mobs.splice(mobs.indexOf(m), 1); }
 function updateMob(m, dt) {
   m.clock += dt; m.t -= dt; const { def } = m, dx = P.pos.x - m.pos.x, dz = P.pos.z - m.pos.z, d = Math.hypot(dx, dz), far = d > 70, croc = m.kind === 'croc';
-  m.c.group.visible = !far; if (far && !m.dead) { m.e.style.display = 'none'; return; }
+  setDetail(m.c, d > (tier() === 'low' ? 8 : 18) + (m.c.far ? -1.5 : 0));   m.c.group.visible = !far; if (far && !m.dead) { m.e.style.display = 'none'; return; }
   if (m.dead) { m.fall = Math.min(1, m.fall + dt * 2.2); m.c.pose(m.clock, { dead: m.fall, dt }); m.e.style.display = 'none'; if (m.t < -1.6) m.c.group.scale.multiplyScalar(Math.max(0, 1 - dt * 4)); if (m.t < -2.8) { if (m.summoned) { removeMob(m); return; } m.c.group.visible = false; if (m.t < -40 && d > 28) { m.dead = false; m.fall = 0; m.hp = def.hp; m.aggro = false; m.state = 'idle'; m.c.group.scale.setScalar(m.scale); m.pos.set(m.home.x, 0, m.home.z); } } return; }
   const safe = P.dead || isSafe(P.pos.x, P.pos.z) || (!m.summoned && (Math.hypot(m.pos.x - m.home.x, m.pos.z - m.home.z) > 36 || boss.active)); if (safe) m.aggro = false; else if (d < (croc ? (P.swim ? 21 : 12) : 14) || m.summoned) m.aggro = true;
   const h = height(m.pos.x, m.pos.z), swim = h < -.7, sp = swim ? def.swim : def.speed, turn = (a, k) => { m.yaw += (((a - m.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * k); }; let go = 0;

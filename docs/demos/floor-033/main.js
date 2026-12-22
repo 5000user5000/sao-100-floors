@@ -12,6 +12,7 @@ import { openSave } from '../../shared/aincrad-save/save.js';
 import { hpMax } from '../../shared/stats/stats-core.js';
 import { buildWorld, height } from './world.js';
 import { createWasp, createCrawler, createScorpion, createTownsfolk } from './creatures.js';
+import { setDetail } from './sculpted.js';
 import { createSound } from './sound.js';
 import { LANG, tr, ZONES, SPAWN, TOWN, ARENA, NPCS, LINES, QUEST, MOBS, MOB_DEF, BOSS, inTown } from './data.js';
 
@@ -137,7 +138,7 @@ function spawnMob(s) {
 function kill(m) { m.dead = true; m.t = 0; if (lock === m) lock = null; if (save.step === 1) { save[m.kind] = Math.min(3, save[m.kind] + 1); persist(); drawQuest(); if (save.wasp >= 3 && save.crawler >= 3) advance(2); } }
 function updateMob(m, dt) {
   m.clock += dt; m.t -= dt; const { def } = m, dx = P.pos.x - m.pos.x, dz = P.pos.z - m.pos.z, d = Math.hypot(dx, dz), far = d > 95;
-  m.c.group.visible = !far; if (far && !m.dead) { m.e.style.display = 'none'; return; }
+  setDetail(m.c, d > (tier() === 'low' ? 8 : 18) + (m.c.far ? -1.5 : 0));   m.c.group.visible = !far; if (far && !m.dead) { m.e.style.display = 'none'; return; }
   if (m.dead) { m.fall = Math.min(1, m.fall + dt * 2.6); m.c.pose(m.clock, { dead: m.fall }); m.e.style.display = 'none'; if (m.t < -1.4) m.c.group.scale.multiplyScalar(Math.max(0, 1 - dt * 4)); if (m.t < -2.4) { m.c.group.visible = false; if (m.t < -38 && d > 30) { m.dead = false; m.fall = 0; m.hp = def.hp; m.aggro = false; m.state = 'idle'; m.c.group.scale.setScalar(m.kind === 'wasp' ? 1.25 : 1.2); m.pos.set(m.home.x, 0, m.home.z); } } return; }
   const safe = P.dead || inTown(P.pos.x, P.pos.z) || Math.hypot(m.pos.x - m.home.x, m.pos.z - m.home.z) > 42 || boss.active; if (safe) m.aggro = false; else if (d < 15) m.aggro = true;
   const turn = (a, k) => { m.yaw += (((a - m.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * k); }; let go = 0;

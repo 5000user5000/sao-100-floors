@@ -15,11 +15,18 @@
 | `assets/flow.webp` | 8×8 動畫圖集：塵團 32 格、水花 32 格 |
 | `assets/marks.webp` | 2×2 圖集：刀光筆絲、爆閃、飛濺環、雲霧 |
 | `assets/``ground*`、`planks`、`rust` | 可拼接材質 |
-| `assets/bake-*.py` | 產生上列貼圖的程式 |
+| `assets/creatures.glb` | 巨蜂、巨蜈、鏽尾毒蠍的雕塑部位，含遠處用的低面數版 |
+| `assets/sculpt.py`、`assets/bake-*.py` | 產生上列貼圖與模型的程式 |
 
-貼圖全部由 `bake-*.py` 運算產生，沒有外部素材，也不是生圖模型的輸出。手感參考 [miguels-revenge](https://github.com/Zzz12121/miguels-revenge) 的分層命中與頓幀做法，未使用該專案的檔案或程式碼。
+貼圖與怪物模型全部由 `bake-*.py` 運算產生，沒有外部素材，也不是生圖模型的輸出。手感參考 [miguels-revenge](https://github.com/Zzz12121/miguels-revenge) 的分層命中與頓幀做法，未使用該專案的檔案或程式碼。
 
 畫質「自動」在桌機用中、手機用低；桌機連續約 5 秒低於 30 幀會降為低。低畫質關閉後製並減少草與粒子。「減少動態」會關閉鏡頭震動與折射震波，並減弱閃光。
+
+### 怪物模型
+
+部位以距離場雕塑後取等值面、減面，顏色、粗糙度與環境遮蔽存在頂點色。動作由 `creatures.js` 的姿勢函式計算，毒囊半透明，包在骨籠裡；沙子積在關節與甲縫。18 公尺外，或低畫質時 8 公尺外，換成低面數版本。
+
+重新產生：`python3 assets/bake-creatures.py assets`（需要 numpy、scipy、scikit-image、fast-simplification）。
 
 ### 換成 GPT 生成的遮罩
 
