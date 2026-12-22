@@ -5,7 +5,7 @@ import * as T from '../floor-041/three.module.min.js';
 import { createHudFrame } from '../../shared/status-hud/frame.js';
 import { createStatusHud } from '../../shared/status-hud/status-hud.js';
 import { createMenuFrame } from '../../shared/status-hud/menu-frame.js';
-import { PLAYER, FOE_STATS, SKILLS } from './combat.js';
+import { PLAYER, FOE_STATS, SKILLS, PLAYER_LEVEL, growthAt } from './combat.js';
 import { POTIONS } from './potions.js';
 
 // 技能鍵：K、L 兩個劍技，按住 Q 格擋；本層沒有突進鍵。
@@ -101,7 +101,7 @@ export function attachFrame(act, { fight, story, hud, state, hero, journal, bag,
         if (f.st === 'idle') continue;
         fight.screen(v.copy(f.g.position).setY(f.g.position.y + 2.6), out);
         if (!out.ok) continue;
-        foes.push({ id: f.id ?? f.g.id, name: FOE_STATS[f.kind]?.name ?? f.kind, level: 85, share: f.hp / f.max, named: true, x: out.x / innerWidth, y: out.y / innerHeight });
+        foes.push({ id: f.id ?? f.g.id, name: FOE_STATS[f.kind]?.name ?? f.kind, level: PLAYER_LEVEL, share: f.hp / f.max, named: true, x: out.x / innerWidth, y: out.y / innerHeight });
       }
       const ready = near || (fight.tri.engaged && !fight.tri.dead);
       const names = { arc: hero?.skillName('arc') ?? SKILLS.arc.name, leap: hero?.skillName('leap') ?? SKILLS.leap.name };
@@ -119,7 +119,7 @@ export function attachFrame(act, { fight, story, hud, state, hero, journal, bag,
       status.render({
         place: hud.lastZone ?? '尼德拉特', objective: step?.goal, message: step?.where, ready: true, hints: hints(names),
         hp: { now: Math.max(0, Math.round(pc.hp)), max: PLAYER.hp },
-        growth: { level: 85, exp: Math.round(pc.sp), need: PLAYER.sp },
+        growth: growthAt(fight.exp),
         quick, wallet: wallet.col(),
         combat: { foes, ready },
       });

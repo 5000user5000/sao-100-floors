@@ -377,7 +377,7 @@ def main():
             m.evaluate(f"__f085.travel('{nd}')")
             m.wait_for_timeout(700)
             perf[f"mobile-{nd}"] = m.evaluate("__f085.perf()")
-            if out and nd in ("shroud", "hall"):
+            if out and nd in ("shroud", "lake", "hall"):
                 m.screenshot(path=str(out / f"19-mobile-{nd}.png"))
         # 希爾文：開石脊後走近石脊 → 首次俯衝 → 停棲；兩個旗標之一與圖鑑解鎖、可互動
         m.evaluate("(() => { const f = __f085; f.quest.set('flag_f085_ridge_open'); f.quest.save(); f.story.syncSluice(true); f.travel('sluice'); })()")

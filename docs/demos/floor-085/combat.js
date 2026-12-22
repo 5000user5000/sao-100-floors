@@ -2,6 +2,21 @@
 // 數值為試玩用原創補完；Boss 規則依 floors/floor-085/boss.md。
 
 export const PLAYER = { hp: 1500, sp: 100, spRegen: 9, spOnHit: 3, atk: 40, reach: 3.2, frontArc: 1.25 };
+// 等級與經驗值：公式同第 24 層 docs/demos/floor-024/growth-data.js（expToNext、monsterExp 的 1.6 倍、Boss 20 倍）。
+// 等級取第八幕（76–85 層）Lv.94–108 的前段上緣，略低於 boss.md 建議的 Lv.105–108。
+// HP 仍用本層試玩調好的 1500，敵方攻擊力以此為準；改用第 24 層 hpMax 需整組放大敵方傷害，另案處理。
+export const PLAYER_LEVEL = 104;
+export const expToNext = (level) => Math.round(120 * level ** 1.85);
+const killUnit = (level) => Math.round(expToNext(level) / 100) * 1.6;
+/** 擊倒一隻怪的經驗；FOE_STATS.exp 只當相對權重（45 為一般怪）。 */
+export const foeExp = (kind, level = PLAYER_LEVEL) => Math.round(killUnit(level) * (FOE_STATS[kind]?.exp ?? 45) / 45);
+export const bossExp = (level = PLAYER_LEVEL) => Math.round(killUnit(level) * 20);
+/** 從起始等級累積 total 點經驗後的等級與條內進度。 */
+export function growthAt(total, start = PLAYER_LEVEL) {
+  let level = start, exp = Math.max(0, Math.floor(total));
+  while (exp >= expToNext(level)) { exp -= expToNext(level); level++; }
+  return { level, exp, need: expToNext(level) };
+}
 export const COMBO = [{ mult: 1, dur: 0.4 }, { mult: 1.1, dur: 0.4 }, { mult: 1.7, dur: 0.6 }];
 export const COMBO_WINDOW = 0.55;
 export const SKILLS = {
