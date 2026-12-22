@@ -249,8 +249,9 @@ function makeWriter(doc, me, floor, log) {
       const was = wearable(item_id);
       let left = qty;
       const items = doc.inventory.items;
-      for (let i = items.length - 1; i >= 0 && left > 0; i--) {
-        if (items[i].item_id !== item_id) continue;
+      // 先扣一般物品；沒標記也沒分類的舊資料可能是劇情物品，最後才扣
+      for (const legacy of [false, true]) for (let i = items.length - 1; i >= 0 && left > 0; i--) {
+        if (items[i].item_id !== item_id || isUntagged(items[i]) !== legacy) continue;
         const take = Math.min(left, items[i].qty);
         items[i].qty -= take; left -= take;
         if (items[i].qty === 0) items.splice(i, 1);

@@ -443,17 +443,26 @@ test('寫入時空間不足：降級成記憶體，以讀到過的內容為基�
   assert.match(issues[0].reason, /Quota/);
 });
 
-// 沒關的 BroadcastChannel 會讓測試程序停住。這個測試期間開的每個頻道（含模組自己開的），結束時都關掉，斷言失敗也一樣
+// 沒關的 BroadcastChannel 會讓測試程序停住。這個測試期間開的每個頻道（含模組自己開的），結束時都關掉，斷言失敗也一樣。
+// 回傳依序開啟的頻道，closed 記錄有沒有被關過
 const closeChannelsAfter = (t) => {
   const Real = globalThis.BroadcastChannel;
-  globalThis.BroadcastChannel = class extends Real { constructor(name) { super(name); t.after(() => this.close()); } };
+  const opened = [];
+  globalThis.BroadcastChannel = class extends Real {
+    closed = false;
+    constructor(name) { super(name); opened.push(this); t.after(() => this.close()); }
+    close() { this.closed = true; super.close(); }
+  };
   t.after(() => { globalThis.BroadcastChannel = Real; });
+  return opened;
 };
 test('close()：關掉模組自己開的 BroadcastChannel，之後的寫入不再廣播', async (t) => {
-  closeChannelsAfter(t);
+  const opened = closeChannelsAfter(t);
   const other = new BroadcastChannel('aincrad-save');
   const probe = new BroadcastChannel('aincrad-save');
   const s = openSave({ floor: 24, adapter: memoryAdapter(), legacy: null, dev: false });
+  assert.equal(opened.length, 3, '模組開了自己的頻道');
+  const own = opened[2];
   const seen = [];
   let check = () => {};
   other.onmessage = (e) => { seen.push(e.data); check(); };
@@ -466,7 +475,9 @@ test('close()：關掉模組自己開的 BroadcastChannel，之後的寫入不�
 
   assert.equal((await s.patch((w) => w.setFlag('flag_f024_x', true))).ok, true);
   await arrived(1);
+  assert.equal(own.closed, false);
   s.close();
+  assert.equal(own.closed, true, '模組關掉自己開的頻道，不只是放掉引用');
   assert.equal((await s.patch((w) => w.setFlag('flag_f024_y', true))).ok, true);
   // 訊息照送出的順序到達：收到收尾訊息時，前面若還有廣播一定已經收到
   probe.postMessage('end');
@@ -1418,6 +1429,23 @@ test('劇情物品裝備後交出去：卸下，重新開檔仍是 null；同 ID
   assert.equal((await reopen(both.s, both.adapter)).inventory.equipped.main_hand, 'relic');
 });
 
+test('removeItem 先扣一般物品，最後才扣沒標記也沒分類的舊物品（可能是劇情物品）', async () => {
+  const old = { item_id: 'x', qty: 1 };
+  const mat = { item_id: 'x', qty: 2, category: 'material', key_item: false };
+  const gear = { item_id: 'x', qty: 1, category: 'equipment', durability: 80, key_item: false };
+  const left = async (items, qty) => {
+    const { adapter, s } = seeded(structuredClone(items));
+    await okPatch(s, (w) => { assert.equal(w.removeItem('x', qty), true); });
+    return (await reopen(s, adapter)).inventory.items.filter((it) => it.item_id === 'x');
+  };
+  for (const items of [[mat, old], [old, mat]]) {
+    assert.deepEqual(await left(items, 2), [old], '一般物品扣完，舊物品還在');
+    assert.deepEqual(await left(items, 3), [], '全部要扣時才扣到舊物品');
+  }
+  assert.deepEqual(await left([gear, old, mat], 3), [old], '分成多筆的一般物品都先扣');
+  assert.deepEqual(await left([gear, { ...gear, durability: 5 }], 1), [gear], '同是一般物品時照舊從後面扣');
+});
+
 test('裝著沒標記也沒分類的舊物品：移除後只剩同 ID 素材就卸下，還有舊物品、劇情物品或裝備時不卸下', async () => {
   const old = { item_id: 'x', qty: 1 };
   const mat = { item_id: 'x', qty: 1, category: 'material', key_item: false };
@@ -1427,9 +1455,10 @@ test('裝著沒標記也沒分類的舊物品：移除後只剩同 ID 素材就�
     return (await reopen(s, adapter)).inventory.equipped.main_hand;
   };
   const give = (w) => w.removeKeyItem('x', story);
-  const sell = (w) => w.removeItem('x'); // 從最後一筆開始扣
+  const sell = (w) => w.removeItem('x'); // 先扣一般物品
   assert.equal(await hand([old, mat], give), null, '交出後只剩素材');
-  assert.equal(await hand([mat, old], sell), null, '扣掉後只剩素材');
+  assert.equal(await hand([mat, old], sell), 'x', '扣的是素材，舊物品還在');
+  assert.equal(await hand([mat, old], (w) => w.removeItem('x', 2)), null, '全部扣完');
   assert.equal(await hand([{ ...old, qty: 2 }, mat], give), 'x', '還有一件舊物品');
   assert.equal(await hand([old, mat], sell), 'x', '扣的是素材');
   assert.equal(await hand([old, mat], give, [{ item_id: 'x', qty: 1 }]), 'x', '移除 key_items[] 那件，舊物品還在');
