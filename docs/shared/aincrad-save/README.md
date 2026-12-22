@@ -77,7 +77,7 @@ export async function startFloor() {
 await startFloor();
 ```
 
-玩家按了「重試」、「重新開始」、「暫存遊玩」或匯入檔案，成功後都再呼叫一次 `startFloor()`，畫面就會照新的內容重來。
+玩家按了「重試」、「重新開始」、「暫存遊玩」、匯入檔案，或同意臨時遊玩後的第一次 `patch()`，成功後都再呼叫一次 `startFloor()`，畫面就會照新的內容重來。
 
 降級提示用 `onStorageIssue`（只發一次）或結果裡的 `notice` 二擇一；用了 `onStorageIssue` 就不要再顯示結果裡的 `STORAGE_NOTICE`。
 
