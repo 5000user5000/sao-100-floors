@@ -63,3 +63,32 @@ export function districtMaterial(T, map, clock, noise, cityLight, twilight) {
   }
   return mat
 }
+
+// Share the original grid's vertex buffers, UVs and smoothed normals.
+// Each tile has a tight bound for both the main camera and reflected views.
+export function addTerrainTiles(T,scene,grid,material){
+  const {widthSegments:width,heightSegments:height}=grid.parameters
+  const indices=grid.index.array, pos=grid.attributes.position, point=new T.Vector3()
+  const step=80
+  for(let z=0;z<height;z+=step) for(let x=0;x<width;x+=step){
+    const w=Math.min(width-x,step), h=Math.min(height-z,step)
+    const tile=new T.BufferGeometry()
+    for(const [name,attr] of Object.entries(grid.attributes)) tile.setAttribute(name,attr)
+    const local=new indices.constructor(6*w*h)
+    const box=new T.Box3()
+    for(let row=0;row<=h;row++){
+      if(row<h){
+        const start=((z+row)*width+x)*6
+        local.set(indices.subarray(start,start+6*w),row*6*w)
+      }
+      const first=(z+row)*(width+1)+x
+      for(let i=first;i<=first+w;i++) box.expandByPoint(point.fromBufferAttribute(pos,i))
+    }
+    tile.setIndex(new T.BufferAttribute(local,1))
+    tile.boundingBox=box
+    tile.boundingSphere=box.getBoundingSphere(new T.Sphere())
+    const mesh=new T.Mesh(tile,material)
+    mesh.receiveShadow=true
+    scene.add(mesh)
+  }
+}

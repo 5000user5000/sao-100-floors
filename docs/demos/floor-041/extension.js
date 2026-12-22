@@ -5,7 +5,7 @@ import { poolHeight, valleyHeight, valleyBlocked, pools, springView } from './va
 import { railLot, railHeight, railBlocked, railWalkY, stations } from './rail.js'
 
 import { landmarkLot, createLandmarkTerrain, buildLandmarks, landmarkStops } from './landmarks.js'
-import { districtMaterial } from './paving.js'
+import { districtMaterial, addTerrainTiles } from './paving.js'
 import { buildCrossings } from './crossings.js'
 
 // The planned neighbourhoods around the playable coast. Keep the original
@@ -163,9 +163,7 @@ export async function addDistricts(T, scene, kit, plant, options) {
   terrain.setAttribute('beach',new T.BufferAttribute(sand,1))
   if (capture) capture.heights = Float32Array.from(sand, (_,i)=>pos.getY(i))
   terrain.computeVertexNormals()
-  const surface = new T.Mesh(terrain, districtMaterial(T,tex,options.clock,options.noise,options.cityLight,options.twilight))
-  surface.receiveShadow = true
-  scene.add(surface)
+  addTerrainTiles(T,scene,terrain,districtMaterial(T,tex,options.clock,options.noise,options.cityLight,options.twilight))
 
   stage('terrain mesh')
   await pause()

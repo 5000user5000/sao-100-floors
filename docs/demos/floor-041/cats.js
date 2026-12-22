@@ -396,7 +396,7 @@ export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () =
   })
   // Shape the bridge, whisker pads, cheekbones and chin directly in the facial
   // surface. All markings use the same coordinates, including the little mouth.
-  const skull = loft(108, 73, (t, a) => {
+  function headSurface(t, a) {
     const b = (t - 0.5) * pi * 0.99997,
       v = sin(b),
       r = cos(b)
@@ -412,7 +412,11 @@ export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () =
     const forehead = 0.006 * bump(0.012, 0.042, 0.082, 0.06)
     const z = -0.118 * r * sin(a) + front * (bridge + muzzle + chin + sockets + forehead)
     return [x, y, z]
-  })
+  }
+  // The gallery and close-ups retain the full facial relief. Sample the same
+  // surface more sparsely beyond the existing whisker/eye detail cutoff.
+  const skull = loft(108, 73, headSurface)
+  const distantSkull = loft(28, 19, headSurface)
   const details = `
  vec2 cheekUV=vec2(abs(furPoint.x),furPoint.y);
  float mask=smoothstep(.032,.085,furPoint.z);
@@ -1019,6 +1023,14 @@ export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () =
     mesh.setColorAt(0, parts[0].c)
     scene.add(mesh)
     batch.mesh = mesh
+    if(g===skull){
+      const distant=new T.InstancedMesh(distantSkull,mat,parts.length)
+      distant.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      distant.frustumCulled=false
+      distant.setColorAt(0,parts[0].c)
+      scene.add(distant)
+      batch.distant=distant
+    }
   }
   let time = 0, then = 0
   function animateCats(t) {
@@ -1152,6 +1164,10 @@ export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () =
     vp = new T.Matrix4(),
     bounds = new T.Sphere(new V(), 0.73)
   const pad = new T.Object3D()
+  function finishBatch(mesh){
+    mesh.visible=mesh.count>0
+    if(mesh.visible) mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true
+  }
   function syncHerd(only) {
     butterflies.count = 0
     if (only === undefined) {
@@ -1187,16 +1203,17 @@ export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () =
     butterflies.instanceMatrix.needsUpdate = butterflies.count > 0
     contact.count = pads
     contact.instanceMatrix.needsUpdate = true
-    for (const { mesh, parts } of batches.values()) {
-      let n = 0
+    for (const { mesh, parts, distant } of batches.values()) {
+      mesh.count=0
+      if(distant) distant.count=0
       for (const { o, c, id, near } of parts) {
         if (!cats[id].visible || (near && cats[id].distant)) continue
-        mesh.setMatrixAt(n, o.matrixWorld)
-        mesh.setColorAt(n++, c)
+        const target=distant && cats[id].distant ? distant : mesh
+        target.setMatrixAt(target.count, o.matrixWorld)
+        target.setColorAt(target.count++, c)
       }
-      mesh.visible = n > 0
-      mesh.count = n
-      if (n) mesh.instanceColor.needsUpdate = mesh.instanceMatrix.needsUpdate = true
+      finishBatch(mesh)
+      if(distant) finishBatch(distant)
     }
   }
   return { cats, animateCats, syncHerd, previewCat, cueJump }
