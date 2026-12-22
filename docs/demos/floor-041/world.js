@@ -13,8 +13,9 @@ import { keeper } from './mio.js'
 import { lighthouseGround, causeway, northGround, southGround } from './scenery.js'
 import { districtGround, districtBlocked } from './districts.js'
 import {stage, milestone, paint, pause, progressive, prebuilt, districtData} from './startup.js'
-import {debug, englishUI, requestedView, requestedCat, destination, linkOptions, statsRequested, settingsRequested} from './options.js'
+import {debug, englishUI, requestedHour, requestedView, requestedCat, destination, linkOptions, statsRequested, settingsRequested} from './options.js'
 import {lightingPanel} from './lighting-panel.js'
+import {paintLamplight} from './lamplight.js'
 import {createTown} from './town-scene.js'
 import {prepareMaterials} from './materials.js'
 import {linkPrograms} from './programs.js'
@@ -54,7 +55,7 @@ const {populate, foliage, coast, trees, garden, batches, twilight, texture, rnd,
   sky, water, ground, dust, prior, mirrorCam, reflect,
   animateDistricts, animateHarbour, seaBreeze} = town
 const lighting = setupLighting(scene, cam, r, twilight, sky, water)
-const {setDusk, districtShadows} = lighting
+const {setHour, districtShadows} = lighting
 let extension = {free:()=>false, height:()=>0, animate:()=>{}}
 const loading = {pause, prebuilt, districtData}
 if (!progressive) extension = await populate(loading)
@@ -62,15 +63,19 @@ foliage()
 stage('foliage')
 const sail = fleet({ T, scene, texture, twilight })
 const {emitOuter, bounce, roughStone} = prepareMaterials(scene, town, stage)
-function changeLight() {
-  const on = twilight.value === 0
-  setDusk(on, air)
-  panel.setDusk(on)
+paintLamplight(scene, town.detail.groups)
+let hour = 0
+// The button names the light it switches to.
+const lightLabel = () => (englishUI ? ['Dusk', 'Night', 'Day'] : ['黃昏', '夜晚', '白晝'])[hour]
+function changeLight(next = (hour + 1) % 3) {
+  hour = next
+  setHour(hour, air)
+  panel.setDusk(hour > 0)
   prior.makeScale(0, 0, 0)
-  $('#light').classList.toggle('on', on)
-  $('#light').textContent = document.documentElement.lang === 'en' ? (on ? 'Day' : 'Dusk') : on ? '白晝' : '黃昏'
+  $('#light').classList.toggle('on', hour > 0)
+  $('#light').textContent = lightLabel()
 }
-$('#light').onclick = changeLight
+$('#light').onclick = () => changeLight()
 const panel = lightingPanel(englishUI, resetControls, values => {
   lighting.updateSettings(values)
   prior.makeScale(0,0,0)
@@ -135,8 +140,8 @@ document.body.append(catTools)
 const hint = $('#hint')
 const standardHint = () =>
   englishUI
-    ? 'WASD Move · Drag to look · Shift Run<br>1–9 Places · F Fly · V Views · M Aerial · L Dusk · H Hide UI'
-    : 'WASD 移動　拖曳環視　Shift 快走<br>1–9 切換地點　F 飛行　V 取景　M 鳥瞰　L 黃昏　H 淨景'
+    ? 'WASD Move · Drag to look · Shift Run<br>1–9 Places · F Fly · V Views · M Aerial · L Light · H Hide UI'
+    : 'WASD 移動　拖曳環視　Shift 快走<br>1–9 切換地點　F 飛行　V 取景　M 鳥瞰　L 時段　H 淨景'
 const galleryLink = $('header a + a')
 const gallery = new URL('./showcase.html', location.href)
 gallery.search = linkOptions().toString()
@@ -163,8 +168,8 @@ function inspectCat(index = 0) {
   catTools.hidden = hidden
   catCamera(0)
   hint.innerHTML = englishUI
-    ? 'Drag to orbit · ← → Switch cats · J Jump<br>C Walk · L Dusk · H Hide UI'
-    : '拖曳環視　← → 切換貓咪　J 跳躍<br>C 步行　L 黃昏　H 淨景'
+    ? 'Drag to orbit · ← → Switch cats · J Jump<br>C Walk · L Light · H Hide UI'
+    : '拖曳環視　← → 切換貓咪　J 跳躍<br>C 步行　L 時段　H 淨景'
 }
 const followTarget = new V()
 function catCamera(dt) {
@@ -792,6 +797,7 @@ function tick(now) {
   requestAnimationFrame(tick)
 }
 const animateAir = buildAir({ T, scene, cam, renderer: r, twilight })
+if (requestedHour > 0) changeLight(requestedHour)
 const illustrate = coastLight(r, cam, twilight, lighting.settings, town.noiseField, sky.material.uniforms.t)
 warp(0)
 if (progressive) {
@@ -830,6 +836,7 @@ if (progressive) {
   stage('outer foliage')
   await pause()
   emitOuter()
+  paintLamplight(scene, town.detail.groups)
   await linkPrograms(r,scene,cam)
   stage('outer programs')
   for (const tab of tabs) tab.disabled = false
@@ -879,7 +886,7 @@ if (englishUI) {
   document.documentElement.lang = 'en'
   if (back) back.setAttribute('aria-label', 'Return to the atlas')
   if (back) back.firstElementChild.textContent = '‹ 041  /  Atlas'
-  ;['Walk', 'Fly', 'Aerial', 'Cats', 'Dusk', 'Hide UI'].forEach(
+  ;['Walk', 'Fly', 'Aerial', 'Cats', lightLabel(), 'Hide UI'].forEach(
     (label, i) => (document.querySelectorAll('header nav:first-of-type button:not(#lighting-open)')[i].textContent = label),
   )
   ;['Gate', 'Sanctuary', 'Temple', 'Windmill', 'Springs', 'Observatory', 'Monastery', 'Lighthouse', 'Theatre'].forEach(

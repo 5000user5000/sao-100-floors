@@ -40,7 +40,7 @@ export function harbourLine({ T, scene, cyl, ball, rod, cluster, twilight, noise
         .replace(
           '#include <opaque_fragment>',
           `
- if(vColor.r>.95 && vColor.g>.59 && vColor.b<.5)
+ if(vColor.r>.85 && vColor.g>.62*vColor.r && vColor.b<.42*vColor.r)
  outgoingLight+=vec3(1.,.57,.18)*(.48+1.58*evening);
  #include <opaque_fragment>`,
         )

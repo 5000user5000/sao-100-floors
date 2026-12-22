@@ -1,3 +1,4 @@
+import { windowGlow } from './lamplight.js'
 import {harbour,tide} from './assets/signage.js'
 import { fallsSite, millSite, ridgeHeight } from './valley.js'
 import {facadeFinish} from './assets/materials/pbr.js'
@@ -354,15 +355,17 @@ export function buildCoast({
   paint.onBeforeCompile = (sh) => {
     sh.uniforms.evening = twilight
     sh.uniforms.weatherMap = { value: noiseField }
+    // Every face is one quad of four consecutive vertices, whatever its LOD.
     sh.vertexShader =
-      'varying vec3 site;\n' +
-      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n site=position;')
+      'varying vec3 site;flat varying float roomSeed;\n' +
+      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n site=position;roomSeed=fract(float(gl_VertexID/4)*.618034);')
     facadeFinish(sh)
+    sh.fragmentShader = 'flat varying float roomSeed;\n' + windowGlow + sh.fragmentShader
     sh.fragmentShader = sh.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
    if(pane)
-    outgoingLight+=evening*vec3(1.,.52,.19)*(.22+vColor.r*.86);
+    outgoingLight=mix(outgoingLight,outgoingLight*.35+windowGlow(roomSeed,local)*(.22+vColor.r*.86),evening);
    if(evening>.1&&site.y<3.8&&site.z>9.82&&site.z<27.&&abs(site.x)<7.){
     vec2 v=vec2(abs(site.x),site.z);
     float light=exp(-.57*length(v-vec2(1.86,13.)))+

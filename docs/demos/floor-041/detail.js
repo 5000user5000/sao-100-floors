@@ -142,7 +142,7 @@ export function createDetail(scene) {
       if(g && i===0 && item.used[0]+cost(g)>limits[item.kind][0]) g=variants[1]
       if(!g || item.used[i]+cost(g)>limits[item.kind][i]) return null
       item.used[i]+=cost(g)
-      if(!pools.has(g)) pools.set(g,{g,mat,list:new Set()})
+      if(!pools.has(g)) pools.set(g,{g,mat,list:[],dirty:new Set()})
       return pools.get(g)
     })
     item.parts.push({levels,matrix,color})
@@ -165,6 +165,17 @@ export function createDetail(scene) {
     const matrix=new T.Matrix4().makeScale(1,height/4.16,1).setPosition(x,y,z)
     part(group('lamp',x,y+height*.5,z),lamps,iron,matrix,new T.Color(0xffffff))
   }
+  // Pools stay dense. The last piece fills the slot of one that leaves, so a
+  // level change writes only the instances that moved.
+  function place(pool,slot,piece){
+    pool.list[slot]=piece
+    piece.slot=slot
+    pool.dirty.add(slot)
+  }
+  function drop(pool,piece){
+    const end=pool.list.pop()
+    if(end!==piece) place(pool,piece.slot,end)
+  }
   function update(camera,forced){
     if(last.distanceToSquared(camera.position)<.25) return
     last.copy(camera.position)
@@ -184,29 +195,37 @@ export function createDetail(scene) {
       for(const piece of item.parts){
         const prev=piece.levels[i], next=piece.levels[item.level]
         if(!item.pending && prev===next) continue
-        if(prev){prev.list.delete(piece);changed.add(prev)}
-        if(next){next.list.add(piece);changed.add(next)}
+        if(prev){drop(prev,piece);changed.add(prev)}
+        if(next){place(next,next.list.length,piece);changed.add(next)}
       }
       item.pending=false
     }
     for(const refresh of blocks) refresh()
     blocks.clear()
     for(const pool of changed){
-      const {g,list,mat}=pool
+      const {g,list,mat,dirty}=pool
       let mesh=pool.mesh
-      if(!list.size){if(mesh) mesh.visible=false; continue}
-      if(!mesh || mesh.instanceMatrix.count<list.size){
+      if(!list.length){dirty.clear(); if(mesh) mesh.visible=false; continue}
+      if(!mesh || mesh.instanceMatrix.count<list.length){
         if(mesh){scene.remove(mesh);mesh.dispose()}
-        mesh=pool.mesh=new T.InstancedMesh(g,mat,Math.ceil(list.size*1.25))
+        const size=Math.ceil(list.length*1.25)
+        mesh=pool.mesh=new T.InstancedMesh(g,mat,size)
+        mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(size*3),3)
+        // Each pool spans the town, so culling it by its bounds never pays.
+        mesh.boundingSphere=new T.Sphere(new T.Vector3(),1000)
         mesh.castShadow=mesh.receiveShadow=true
         scene.add(mesh)
+        list.forEach((_,slot)=>dirty.add(slot))
       }
       mesh.visible=true
-      mesh.count=list.size
-      let index=0
-      for(const {matrix,color} of list){mesh.setMatrixAt(index,matrix); mesh.setColorAt(index++,color)}
+      mesh.count=list.length
+      for(const slot of dirty){
+        if(slot>=list.length) continue
+        list[slot].matrix.toArray(mesh.instanceMatrix.array,slot*16)
+        list[slot].color.toArray(mesh.instanceColor.array,slot*3)
+      }
+      dirty.clear()
       mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
-      mesh.computeBoundingSphere()
     }
     changed.clear()
   }
@@ -219,5 +238,5 @@ export function createDetail(scene) {
     }
     return result
   }
-  return {facades,group,trim,part,post,rock,update,stats}
+  return {groups,facades,group,trim,part,post,rock,update,stats}
 }

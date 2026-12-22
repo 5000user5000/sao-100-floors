@@ -1,4 +1,7 @@
+import {lampMap} from './lamplight.js'
 import {shadowCascades} from './shadows.js'
+import {moon, nightfall, nightSky} from './night.js'
+import {daySky} from './sun.js'
 import * as T from './three.module.min.js'
 
 // Keep the quay bake's azimuth. Share the elevation across the sky and moving shadows.
@@ -42,9 +45,9 @@ export function createCityLight() {
     gain*=1.-smoothstep(0.,2.,min(edge.x,min(edge.y,edge.z)))*smoothstep(-.6,0.,p.y);
   `
   function apply(shader, position, twilight, excludeQuay = false) {
-    Object.assign(shader.uniforms, {cityAtlas:texture, cityReady:ready, cityBounce:bounce, cityDusk:twilight})
+    Object.assign(shader.uniforms, {cityAtlas:texture, cityReady:ready, cityBounce:bounce, cityDusk:twilight, lampMap})
     shader.fragmentShader = `
-      uniform sampler2D cityAtlas;
+      uniform sampler2D cityAtlas, lampMap;
       uniform float cityReady, cityBounce, cityDusk;
     ` + shader.fragmentShader.replace('#include <lights_fragment_end>', `
       #include <lights_fragment_end>
@@ -70,6 +73,14 @@ export function createCityLight() {
           reflectedLight.indirectDiffuse *= 1.-.76*gain*(1.-openness);
           reflectedLight.indirectDiffuse += diffuseColor.rgb*indirect*cityBounce*gain*(.64-.26*n.y)*(.64+.36*openness);
         }
+        // Evening lamps light the paving below them and fade up the walls.
+        vec2 plan = p.xz+vec2(240.,220.);
+        if(cityDusk*cityReady>0. && all(greaterThanEqual(plan,vec2(1.))) && all(lessThan(plan,vec2(479.)))) {
+          float ground = texture2D(cityAtlas,plan/960.).r*72.-4.;
+          float rise = max(0.,p.y-ground-.6);
+          reflectedLight.indirectDiffuse += diffuseColor.rgb*texture2D(lampMap,plan/480.).rgb*
+            exp(-.23*rise)*(.72+.28*n.y)*1.05*cityDusk;
+        }
       }`)
   }
   return {apply,bounce}
@@ -85,40 +96,57 @@ export function setupLighting(scene, cam, r, twilight, sky, water) {
   const skyDay = sky.material,
     seaDay = water.material
   skyDay.uniforms.daySun = { value: daylight.offset }
-  skyDay.fragmentShader = 'uniform vec3 daySun;\n' + skyDay.fragmentShader
+  skyDay.uniforms.moonDirection = {value:moon.offset.clone().normalize()}
+  skyDay.uniforms.night = seaDay.uniforms.night = nightfall
+  skyDay.fragmentShader = 'uniform vec3 daySun;\n' + skyDay.fragmentShader.replace('void main(){', daySky + nightSky + 'void main(){')
   for (let mat of [skyDay, seaDay]) {
     mat.uniforms.dusk = twilight
     mat.fragmentShader = 'uniform float dusk;\n' + mat.fragmentShader
   }
+  seaDay.fragmentShader = 'uniform float night;\n' + seaDay.fragmentShader
   skyDay.fragmentShader = skyDay.fragmentShader.replace(
     'gl_FragColor=vec4(color,1.);',
     `
-  vec3 night=mix(vec3(1.,.53,.34),vec3(.425,.327,.59),smoothstep(-.045,.214,h));
-  night=mix(night,vec3(.043,.082,.26),smoothstep(.12,.49,h));
-  night+=cover*vec3(.25,.128,.12)*(.76+detail.r)+smoothstep(.1,.3,c)*mix(vec3(.4,.24,.21),vec3(.07,.053,.139),smoothstep(.08,.35,h));
+  color=sunHalo(d,color,cover);
+  vec3 evening=mix(vec3(1.,.53,.34),vec3(.425,.327,.59),smoothstep(-.045,.214,h));
+  evening=mix(evening,vec3(.043,.082,.26),smoothstep(.12,.49,h));
+  evening+=cover*vec3(.25,.128,.12)*(.76+detail.r)+smoothstep(.1,.3,c)*mix(vec3(.4,.24,.21),vec3(.07,.053,.139),smoothstep(.08,.35,h));
   vec2 cell=floor(d.xz/(.11+h)*215.);float star=fract(sin(dot(cell,vec2(11.15,54.17)))*47315.);
-  night+=step(.9977,star)*smoothstep(.14,.65,h)*.6;
-  gl_FragColor=vec4(pow(max(vec3(0.),mix(color,night,dusk)),vec3(2.2)),1.);`,
+  evening+=step(.9977,star)*smoothstep(.14,.65,h)*.6;
+  gl_FragColor=vec4(pow(max(vec3(0.),mix(color,evening,dusk)),vec3(2.2)),1.);
+  if(night>0.) gl_FragColor=vec4(pow(max(vec3(0.),nightView(d)),vec3(2.2)),1.);`,
   )
   seaDay.fragmentShader = seaDay.fragmentShader.replace(
     'gl_FragColor=vec4(col,1.);',
     `
-  vec3 night=mix(ocean*vec3(.15,.25,.42),mir*vec3(.76,.67,.86),.52);
+  vec3 evening=mix(ocean*vec3(.15,.25,.42),mir*mix(vec3(.76,.67,.86),vec3(.82,.95,1.),night),.52+.16*night);
   float waterLight=dot(col,vec3(.2126,.7152,.0722));
   col=mix(col,vec3(waterLight),.22)*mix(vec3(.66,.76,.81),vec3(1.),smoothstep(.8,1.18,waterLight));
-  night+=vec3(1.,.54,.22)*smoothstep(.65,1.23,ripple+q.y)*exp(-abs(a.x-13.-(a.y-10.)*1.72+q.x*6.)*.55)*.85;
-  gl_FragColor=vec4(pow(max(vec3(0.),mix(col,night,dusk)),vec3(2.2)),1.);`,
+  gl_FragColor=vec4(pow(max(vec3(0.),mix(col,evening,dusk)),vec3(2.2)),1.);`,
   )
-  function setDusk(on, air) {
-    scene.environmentIntensity = on ? .055 : .25
+  // 0 day, 1 dusk, 2 night. Lamps and windows stay lit through both evenings.
+  let sunOffset = daylight.offset
+  function setHour(hour, air) {
+    const on = hour > 0, late = hour === 2
+    scene.environmentIntensity = late ? .03 : on ? .055 : .25
+    nightfall.value = late ? 1 : 0
     twilight.value = on ? 1 : 0
     hemi.color.set(on ? 0x9cb6ff : daylight.sky)
     hemi.groundColor.set(on ? 0xe3a293 : daylight.ground)
     hemi.intensity = on ? 0.88 : settings.fill
-    sun.position.copy(sun.target.position).add(on ? duskOffset : daylight.offset)
+    sunOffset = late ? moon.offset : on ? duskOffset : daylight.offset
+    sun.position.copy(sun.target.position).add(sunOffset)
     sun.color.set(on ? 0xff8664 : daylight.sun)
     sun.intensity = on ? 0.99 : settings.direct
     scene.fog.color.set(on ? 0x855d89 : daylight.fog)
+    if (late) {
+      hemi.color.set(moon.sky)
+      hemi.groundColor.set(moon.ground)
+      hemi.intensity = moon.fill
+      sun.color.set(moon.color)
+      sun.intensity = moon.direct
+      scene.fog.color.set(moon.fog)
+    }
     scene.fog.density = fogDensity(air, on)
     r.shadowMap.needsUpdate = true
   }
@@ -130,9 +158,9 @@ export function setupLighting(scene, cam, r, twilight, sky, water) {
     }
   }
   function districtShadows() {
-    cascades.update(cam,settings.span,twilight.value ? duskOffset : daylight.offset)
+    cascades.update(cam,settings.span,sunOffset)
   }
-  return {setDusk, districtShadows, settings, updateSettings, shadow:sun.shadow, cascades}
+  return {setHour, districtShadows, settings, updateSettings, shadow:sun.shadow, cascades}
 }
 
 // One geometry pass, a quarter-size light buffer and a depth-aware composite.
@@ -195,7 +223,7 @@ export function coastLight(renderer, cam, twilight, settings, noiseField, clock)
   varying vec2 coord;
   uniform sampler2D picture,depth,light;
   uniform vec2 texel,stretch,frustum;
-  uniform float dusk;
+  uniform float dusk,night;
   uniform mat4 eyeToWorld;
   uniform vec3 sunDirection;
   uniform float haze;
@@ -294,6 +322,12 @@ export function coastLight(renderer, cam, twilight, settings, noiseField, clock)
    c=mix(c, c*c*(3.-2.*c),.23+day*(.275*grade.y-.23));
    c+=mix(vec3(.021,.025,.06),vec3(.007,.010,.016),day)*(1.-c)*(1.-.56*dusk);
    c*=mix(vec3(1.016,1.,.974),vec3(1.),day);
+   if(night>0.){
+     // Colour vision fades in moonlight. Keep it only where a lamp reaches.
+     float seen=dot(c,vec3(.2126,.7152,.0722));
+     float lamplight=max(smoothstep(.16,.58,max(c.r,max(c.g,c.b))),smoothstep(.015,.11,c.r-c.b));
+     c=mix(c,seen*vec3(.66,1.02,1.42),.62*(1.-lamplight));
+   }
    vec2 r=coord-.5;c*=1.033-.362*dot(r,r);
    gl_FragColor=vec4(c,1.);
   }
@@ -307,7 +341,7 @@ export function coastLight(renderer, cam, twilight, settings, noiseField, clock)
       haze, grade,
       daylightSettings, clock, cloudNoise:{value:noiseField},
       frustum: { value: new T.Vector2(cam.near, cam.far) },
-      dusk: twilight,
+      dusk: twilight, night: nightfall,
       texel,
       stretch,
     },

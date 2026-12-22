@@ -3,7 +3,9 @@ import { rounder } from './assets/rounds.js'
 import {attachFinish} from './assets/materials/pbr.js'
 import { surfaceAtlas } from './assets/materials/surfaces.js'
 import * as T from './three.module.min.js'
+import {windowGlow} from './lamplight.js'
 import {cafeX, marketX} from './plaza.js'
+import { joinSmall } from './cells.js'
 
 export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/materials/'+name) {
   const {noiseField, twilight, texture, batches, cube, sphere, cylinder, cone, ico, cut,
@@ -19,10 +21,10 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
     sh.uniforms.coastNoise = { value: noiseField }
     sh.uniforms.dusk = twilight
     sh.vertexShader =
-      'varying vec3 site;\n' +
+      'varying vec3 site;flat varying vec3 room;\n' +
       sh.vertexShader.replace(
         '#include <project_vertex>',
-        '#include <project_vertex>\n site=(instanceMatrix*vec4(position,1.)).xyz;',
+        '#include <project_vertex>\n site=(instanceMatrix*vec4(position,1.)).xyz;room=floor(instanceMatrix[3].xyz*vec3(.55,.42,.55));',
       )
     sh.fragmentShader = sh.fragmentShader.replace('#include <metalnessmap_fragment>', `
       float metalnessFactor=0.;
@@ -35,7 +37,7 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
       #endif
     `)
     sh.fragmentShader =
-      'uniform float dusk;uniform sampler2D coastNoise;varying vec3 site;\n' +
+      'uniform float dusk;uniform sampler2D coastNoise;varying vec3 site;flat varying vec3 room;\n' + windowGlow +
       sh.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -65,10 +67,11 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
           '#include <opaque_fragment>',
           `
    vec3 base=vColor.rgb;
-   if(base.r>.97 && base.g>.60 && base.b>.13 && base.b<.46 && site.y>1.93)
+   // Lamp glass lies on one line of amber. Cream walls and steps sit above it.
+   if(base.r>.97 && base.g>.60 && abs(base.b-.147-1.18*(base.g-.61))<.066 && site.y>1.93)
      outgoingLight+=vec3(.24,.18,.076)+dusk*vec3(1.,.66,.19);
    if(distance(base,vec3(.008,.055,.1384))<.007 && (site.z< -2.6 || site.z>60.))
-     outgoingLight+=dusk*vec3(1.,.475,.17)*(.45+.36*sin(floor(site.x*.5)*4.8)+.26*smoothstep(.0,1.,fract(site.y*.47)));
+     outgoingLight+=dusk*windowGlow(fract(dot(room,vec3(.618,.377,.271))),vec2(.5,.36))*.85;
    float arcade=exp(-.84*abs(p.z+3.)-.15*pow(abs(p.y-2.),2.))*step(p.x,${cafeX(-8)}.)*step(${cafeX(-22)}.,p.x);
    float bazaar=exp(-.87*abs(p.z-2.)-.58*abs(p.y-2.))*step(${marketX(8)}.,p.x)*step(p.x,${marketX(26)}.);
    float portal=exp(-.37*length(p-vec3(0.,2.,-7.)));
@@ -90,6 +93,7 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
     smallCap = new T.CylinderGeometry(1, 1, 1, 9)
   const dowel = new T.CylinderGeometry(1, 1, 1, 5, 1, true)
   const twigCap = new T.CylinderGeometry(1, 1, 1, 6)
+  const triangles = geo => (geo.index ?? geo.attributes.position).count / 3
   const districtKey = (value, width) => Math.floor(value / width + 0.5)
 
   // Remove hidden caps on fine joinery. Coarse profiles for small distant rings
@@ -158,12 +162,13 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
         const width =
           geom === cube || geom === dowel || geom === smallCap || geom === pebble || geom === cylinder ? 32 : 56
         const section = arr.length < 320 ? 0 : districtKey(x, width) + districtKey(z, width) * 32
-        const id = geom.id + ':' + section
-        if (!cells.has(id)) cells.set(id, [geom, []])
-        cells.get(id)[1].push(item)
+        if (!cells.has(geom)) cells.set(geom, new Map())
+        const sections = cells.get(geom)
+        if (!sections.has(section)) sections.set(section, [])
+        sections.get(section).push(item)
       }
     }
-    for (let [geo, arr] of cells.values()) {
+    for (const [geo, sections] of cells) for (const arr of joinSmall(sections.values(), triangles(geo))) {
       let o = new T.InstancedMesh(geo, geo.userData.smoothFinish ? smoothMaterial : material, arr.length)
       arr.forEach(([mt, c], i) => {
         o.setMatrixAt(i, mt)

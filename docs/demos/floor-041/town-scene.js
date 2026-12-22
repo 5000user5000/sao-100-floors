@@ -12,6 +12,7 @@ import { harbourLine } from './harbour.js'
 import * as T from './three.module.min.js'
 import { buildCoast } from './scenery.js'
 import { buildDistricts, districtClearing, gradeHill, clearRock } from './districts.js'
+import { joinSmall } from './cells.js'
 
 // Shared geometry factory for the interactive scene and the offline baker.
 // It never starts a renderer, attaches controls or downloads a saved layout.
@@ -553,12 +554,13 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
         if (!cells.has(key)) cells.set(key, [])
         cells.get(key).push(mt)
       }
-      for (let arr of cells.values()) {
+      for (const arr of joinSmall(cells.values(), plume.index.count / 3)) {
         let cl = new T.InstancedMesh(plume, mat, arr.length)
         arr.forEach((tr, i) => cl.setMatrixAt(i, tr))
         cl.castShadow = true
         cl.receiveShadow = true
         cl.computeBoundingSphere()
+        cl.matrixAutoUpdate = false
         scene.add(cl)
       }
     }

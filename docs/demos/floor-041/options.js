@@ -1,4 +1,6 @@
 const query = new URLSearchParams(location.search)
+// The coast opens at night. Use ?light=day or ?light=dusk for the other hours.
+export const requestedHour = {day:0, dusk:1}[query.get('light')] ?? 2
 export const debug = query.has('debug') && query.get('debug') !== '0'
 export const englishUI = query.get('lang') === 'en'
 export const requestedView = query.get('view')
