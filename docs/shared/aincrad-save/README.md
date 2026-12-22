@@ -58,8 +58,15 @@ export async function startFloor() {
     return state;        // 儲存裝置出問題（已由 onStorageIssue 提示）：由 UI 取得玩家同意，才用 patch() 開始臨時遊玩（不是 startTemp()），或走匯入流程
   }
   if (status === 'unusable' || status === 'readonly') return state; // 不要直接 patch；由 UI 提供匯出原文、重新開始或匯入
-  // 本層有自己的舊存檔時，在這裡搬進來（MIGRATION.md「把本層的舊存檔搬進來」），並改用搬完的內容：
-  // const old = await moveOldSave(save, askPlayer); if (old.doc) doc = old.doc;
+  // 本層有自己的舊存檔時，在這裡搬進來（MIGRATION.md「把本層的舊存檔搬進來」），並改用搬完的內容。
+  // skipOld 是樓層自己的變數，一開始是 false：
+  // if (!skipOld) {
+  //   const old = await moveOldSave(save, askPlayer);
+  //   // 沒搬成就先停下來，不要直接往下玩。告訴玩家舊進度還在，給兩個按鈕：
+  //   // 「重試」再呼叫 startFloor()；「先不帶入」把 skipOld 設成 true 再呼叫 startFloor()，下次載入會再試
+  //   if (!old.ok && old.reason !== 'session') { showOldSaveRetry(); return old; }
+  //   if (old.doc) doc = old.doc;
+  // }
   if (getFlag(doc, 'flag_f021_soran_tune_heard') === true) { /* 給提示 */ }
 
   const r = await save.patch((w) => {          // 同步函式；在同一個交易裡讀最新、修改、寫回
@@ -141,7 +148,7 @@ if (r.ok) showBought(); // 只有 r.ok 才顯示購買完成
 ```js
 const sold = await save.patch((w) => {
   if (!w.removeItem(itemId, 1)) throw new Error('item missing');
-  w.addCol(price);
+  if (!w.addCol(price)) throw new Error('Col limit');  // 錢沒加進去，東西也不要扣
 });
 const used = await save.patch((w) => {
   if (!w.addCrystals('healing', -1)) throw new Error('no healing crystal');
