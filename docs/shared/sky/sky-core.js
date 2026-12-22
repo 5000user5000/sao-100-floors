@@ -140,6 +140,11 @@ export function jstMidnight(ms) {
   const off = OBSERVER.tzHours * 3600000;
   return Math.floor((ms + off) / DAY_MS) * DAY_MS - off;
 }
+/** 12-24 00:00 to 12-26 24:00 JST, every year: the days the Christmas sleigh flies (sky-sleigh.js). */
+export function isSleighDay(ms) {
+  const j = new Date(ms + OBSERVER.tzHours * 3600000);
+  return j.getUTCMonth() === 11 && j.getUTCDate() >= 24 && j.getUTCDate() <= 26;
+}
 
 /**
  * The one clock of the tower. By default it IS real time (every floor agrees without
