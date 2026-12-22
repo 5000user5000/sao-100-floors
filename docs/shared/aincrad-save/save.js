@@ -418,7 +418,11 @@ export function localStorageAdapter(ls = globalThis.localStorage, mainKey = `${D
 // - 沒有讀到過主檔時，不知道正式存檔裡有什麼：load() 回報 'unavailable'。
 //   fallback 'memory' 時樓層仍可用 patch() 開一份臨時存檔（不會保存）。臨時進度由玩家用 exportFile / importFile 明確匯出、匯入。
 // 樓層用 notice（STORAGE_NOTICE）提示玩家；storageStatus() 隨時可查。
-const errText = (e) => { const t = String(e?.message ?? e ?? ''); return t || String(e?.name || 'unavailable'); };
+// 錯誤轉成文字；轉不成（沒有原型、getter 丟錯）時用 'unavailable'，本身絕不丟例外
+const errText = (e) => {
+  try { const t = String(e?.message ?? e ?? ''); if (t) return t; } catch { /* 轉不成文字 */ }
+  try { return String(e?.name || 'unavailable'); } catch { return 'unavailable'; }
+};
 const safeGet = (get) => { try { return get() ?? null; } catch { return null; } };
 // 簡單的內容指紋（FNV-1a），備份提醒用來分辨「匯出的那份」和「現在這份」
 const utf8Bytes = (text) => {
@@ -463,8 +467,8 @@ export function openSave(options = {}) {
   };
   const degrade = (reason) => {
     if (degraded) return;
+    issue = errText(reason); // 先算好原因再標記，標記之後的步驟不會被打斷
     degraded = true;
-    issue = errText(reason);
     store = memoryAdapter(new Map(typeof snap === 'string' ? [[SLOT, snap]] : []));
     backend = fallback === 'readonly' ? 'readonly' : 'memory';
     try { onStorageIssue?.({ backend, reason: issue, notice: STORAGE_NOTICE }); } catch { /* 樓層的提示出錯不擋遊戲 */ }

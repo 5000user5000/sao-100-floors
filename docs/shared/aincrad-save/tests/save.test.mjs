@@ -1260,3 +1260,62 @@ test('明確標 key_item: false 的同 ID 一般物品不會被當成關鍵物�
     assert.equal(d.key_items.length, 1);
   }
 });
+
+// ---------- 轉不成文字的錯誤物件 ----------
+// 後端、舊鍵、樓層回呼或檔案讀取丟出的東西，連轉成文字都會丟例外時，公開方法仍不丟例外，降級要做完
+const oddErrors = {
+  沒有原型: () => Object.create(null),
+  getter丟錯: () => Object.defineProperties({}, { message: { get() { throw new Error('boom'); } }, name: { get() { throw new Error('boom'); } } }),
+};
+for (const [label, odd] of Object.entries(oddErrors)) {
+  test(`後端丟出轉不成文字的錯誤（${label}）：降級做完，之後的寫入不寫進壞掉的後端`, async () => {
+    const map = new Map();
+    let fail = true;
+    const adapter = {
+      async read(k = SLOT) { return map.get(k) ?? null; },
+      async update(fn, k = SLOT) {
+        if (fail) { fail = false; throw odd(); }
+        const out = fn(map.get(k) ?? null);
+        for (const [kk, v] of out?.puts || []) map.set(kk, v);
+        return out?.result;
+      },
+    };
+    const issues = [];
+    const s = quiet(adapter, { onStorageIssue: (i) => issues.push(i) });
+    const p1 = await s.patch((w) => w.setFlag('flag_f024_a', true));
+    assert.equal(p1.ok, true);
+    assert.equal(p1.persistent, false);
+    assert.equal(p1.backend, 'memory');
+    assert.equal(issues.length, 1);
+    assert.equal(typeof issues[0].reason, 'string');
+    const p2 = await s.patch((w) => w.setFlag('flag_f024_b', true));
+    assert.equal(p2.ok, true);
+    assert.equal(p2.persistent, false);
+    assert.equal(map.has(SLOT), false, '降級後不再寫進原本的後端');
+    const st = await s.storageStatus();
+    assert.equal(st.backend, 'memory');
+    assert.equal(typeof st.reason, 'string');
+    const r = await s.load();
+    assert.deepEqual(Object.keys(r.doc.world_flags).sort(), ['flag_f024_a', 'flag_f024_b']);
+  });
+
+  test(`樓層回呼、舊鍵、匯入檔丟出轉不成文字的錯誤（${label}）：回結果物件，不降級`, async () => {
+    const issues = [];
+    const s = quiet(memoryAdapter(), { onStorageIssue: (i) => issues.push(i) });
+    const p = await s.patch(() => { throw odd(); });
+    assert.equal(p.ok, false);
+    assert.equal(p.status, 'rejected');
+    assert.equal(typeof p.reason, 'string');
+    assert.equal(issues.length, 0, '樓層的錯不算儲存裝置出問題');
+    assert.equal((await s.storageStatus()).persistent, true);
+
+    const leg = { getItem() { throw odd(); }, setItem() {} };
+    const r = await quiet(memoryAdapter(), { legacy: leg }).load();
+    assert.equal(r.status, 'unavailable');
+    assert.equal(r.reason, 'legacy-unreadable');
+
+    const im = await s.importFile({ size: 1, text: async () => { throw odd(); } }, { confirmed: true });
+    assert.equal(im.ok, false);
+    assert.equal(typeof im.reason, 'string');
+  });
+}
