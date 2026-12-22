@@ -938,6 +938,40 @@ describe('stars and presets', () => {
   });
 });
 
+describe('Christmas sleigh', () => {
+  const H = 3600e3, from = core.jstToMs(2026, 12, 24), to = core.jstToMs(2026, 12, 27);
+  test('flies from 12-24 00:00 to 12-26 24:00 JST, every year', () => {
+    for (const y of [2026, 2027, 2028, 2040]) {
+      const a = core.jstToMs(y, 12, 24), b = core.jstToMs(y, 12, 27);
+      assert.deepEqual([a - 1, a, b - 1, b].map(core.isSleighDay), [false, true, true, false], String(y));
+    }
+    assert.equal(core.isSleighDay(core.jstToMs(2026, 6, 25)), false);
+    assert.equal(core.isSleighDay(NaN), false);
+  });
+
+  test('every flight is whole, 20 to 40 s long, a minute or more from the next, and low in the sky', async () => {
+    const { SLEIGH_SLOT_MS, sleighSlot, sleighAt } = await import(pathToFileURL(path.join(SKY, 'sky-sleigh.js')).href);
+    assert.equal(from % SLEIGH_SLOT_MS, 0);
+    assert.equal(to % SLEIGH_SLOT_MS, 0);
+    let end = -Infinity, n = 0;
+    for (let s = from; s < to; s += SLEIGH_SLOT_MS, n++) {
+      const f = sleighSlot(s), last = f.startMs + f.durMs;
+      assert.ok(f.startMs >= s && last <= s + SLEIGH_SLOT_MS, 'inside its slot');
+      assert.ok(f.durMs >= 20e3 && f.durMs <= 40e3);
+      assert.ok(f.startMs - end >= 60e3, 'a minute apart');
+      for (const t of [0.001, 0.25, 0.5, 0.75, 0.999]) {
+        const p = sleighAt(f.startMs + t * f.durMs);
+        assert.ok(p.el > 8 && p.el < 20 && p.fade >= 0 && p.fade <= 1, JSON.stringify(p));
+      }
+      assert.equal(sleighAt(f.startMs - 1), null);
+      assert.equal(sleighAt(last + 1), null);
+      end = last;
+    }
+    assert.equal(n, 72 * H / SLEIGH_SLOT_MS);
+    for (let t = to; t < to + H; t += 1000) assert.equal(sleighAt(t), null);
+  });
+});
+
 describe('documentation', () => {
   test('API.md lists every public name of sky-core.js and sky-render.js', () => {
     const api = fs.readFileSync(path.join(SKY, 'API.md'), 'utf8');
