@@ -1,8 +1,12 @@
 // ?fps=1 on-screen frame meter for phone testing. Off by default: main.js only creates it when the param is set.
 export const fpsOn = search => new URLSearchParams(search).get('fps') === '1';
 
-// Frame stats over a rolling window. times: [{t, ms}], newest last.
+// A gap longer than this (tab in background, loading) is a pause, not a frame.
+export const PAUSE_MS = 1000;
+
+// Frame stats over a rolling window. times: [{t, ms}], newest last. Pauses are skipped.
 export function frameStats(times, now) {
+  times = times.filter(f => f.ms <= PAUSE_MS);
   const last1 = times.filter(f => now-f.t <= 1000), last10 = times.filter(f => now-f.t <= 10000);
   const fps = last1.length ? 1000/(last1.reduce((s,f) => s+f.ms,0)/last1.length) : 0;
   const sorted = last10.map(f => f.ms).sort((a,b) => b-a);
@@ -16,11 +20,15 @@ export function createFpsMeter({ scale = () => null, parent = document.body } = 
   box.className = 'fps-meter'; box.type = 'button'; box.title = '點一下重設';
   parent.append(box);
   let times = [], prev = 0, shown = 0;
-  box.addEventListener('click', () => { times = []; prev = 0; box.textContent = '— fps'; });
+  const reset = () => { times = []; prev = 0; box.textContent = '— fps'; };
+  box.addEventListener('click', reset);
+  globalThis.document?.addEventListener('visibilitychange', reset);
+  globalThis.addEventListener?.('pageshow', reset);
   return {
     el: box,
+    reset,
     tick(now) {
-      if (prev) times.push({ t: now, ms: now-prev });
+      if (prev && now-prev <= PAUSE_MS) times.push({ t: now, ms: now-prev });
       prev = now;
       if (times.length && now-times[0].t > 10000) times = times.filter(f => now-f.t <= 10000);
       if (now-shown < 500) return;
