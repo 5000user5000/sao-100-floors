@@ -3,8 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.3｜SAO 100 Floors</title>
-<meta name="description" content="SAO 100 Floors 第 5 層瀏覽器漫遊原型 v0.3：無菌圈乾燥白石廣場、北熏蒸門蒸氣切換、螢光菌毯外環與孢子霧感官對比。">
+<title>第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.6｜SAO 100 Floors</title>
+<meta name="description" content="SAO 100 Floors 第 5 層瀏覽器漫遊原型：無菌圈乾燥白石廣場、北熏蒸門蒸氣切換、三帶螢光菌毯外環、遺跡挖掘場與隱藏傳送陣。">
+<link rel="stylesheet" href="./teleport-fx.css?v=1">
+<script>
+  (function () {
+    try {
+      var raw = localStorage.getItem('sao_f005_spawn_flag');
+      if (raw) {
+        var data = JSON.parse(raw);
+        if (data && data.transition && (Date.now() - (data.ts || 0)) < 60000) {
+          document.documentElement.classList.add('sao-tp-arriving');
+        }
+      }
+    } catch (e) {}
+  })();
+</script>
 <style>
   :root {
     --ink: #eef2ee;
@@ -67,8 +81,6 @@
   #hud .zone.wet { color: var(--teal); }
   #hud .zone.gate { color: var(--amber); }
   #hud .zone.excavation { color: #dfc28c; }
-  #hud .zone.maze { color: #7ce8db; }
-  #hud .zone.bossroom { color: #e8c488; }
   #hud .row { display: flex; justify-content: space-between; gap: 14px; }
   #hud .k { color: var(--dim); flex: 0 0 auto; }
   #hud .bar { height: 3px; background: var(--line); margin-top: 6px; border-radius: 2px; overflow: hidden; }
@@ -90,9 +102,8 @@
   .lbl-short { display: none; }
 
   #interact-btn,
-  #boss-interact-btn,
-  #fissure-interact-btn,
-  #maze-interact-btn {
+  #teleport-interact-btn,
+  #gather-interact-btn {
     left: 50%; transform: translateX(-50%);
     bottom: max(76px, calc(env(safe-area-inset-bottom, 0px) + 76px));
     padding: 9px 18px; min-height: 40px;
@@ -103,38 +114,35 @@
     transition: border-color 0.2s, background 0.2s, transform 0.15s;
   }
   #interact-btn[hidden],
-  #boss-interact-btn[hidden],
-  #fissure-interact-btn[hidden],
-  #maze-interact-btn[hidden] { display: none; }
+  #teleport-interact-btn[hidden],
+  #gather-interact-btn[hidden] { display: none; }
   #interact-btn:hover,
   #interact-btn:focus-visible,
-  #boss-interact-btn:not(:disabled):hover,
-  #boss-interact-btn:not(:disabled):focus-visible,
-  #fissure-interact-btn:not(:disabled):hover,
-  #fissure-interact-btn:not(:disabled):focus-visible,
-  #maze-interact-btn:not(:disabled):hover,
-  #maze-interact-btn:not(:disabled):focus-visible {
+  #teleport-interact-btn:not(:disabled):hover,
+  #teleport-interact-btn:not(:disabled):focus-visible,
+  #gather-interact-btn:not(:disabled):hover,
+  #gather-interact-btn:not(:disabled):focus-visible {
     border-color: var(--teal); background: rgba(24, 42, 44, 0.88); outline: none;
   }
   #interact-btn.ready,
-  #boss-interact-btn.ready,
-  #fissure-interact-btn.ready,
-  #maze-interact-btn.ready {
+  #gather-interact-btn.ready {
     border-color: var(--amber); color: #fff4dd;
     box-shadow: 0 0 14px rgba(226, 184, 120, 0.28);
   }
-  #boss-interact-btn:disabled,
-  #fissure-interact-btn:disabled,
-  #maze-interact-btn:disabled {
+  #teleport-interact-btn.ready {
+    border-color: #62dcff; color: #e8fcff;
+    box-shadow: 0 0 16px rgba(72, 206, 255, 0.36);
+  }
+  #teleport-interact-btn:disabled,
+  #gather-interact-btn:disabled {
     border-color: rgba(226, 152, 120, 0.45);
     color: rgba(242, 212, 198, 0.86);
     background: rgba(28, 22, 24, 0.78);
     cursor: not-allowed;
   }
   #interact-btn .key-cap,
-  #boss-interact-btn .key-cap,
-  #fissure-interact-btn .key-cap,
-  #maze-interact-btn .key-cap {
+  #teleport-interact-btn .key-cap,
+  #gather-interact-btn .key-cap {
     display: inline-flex; align-items: center; justify-content: center;
     min-width: 22px; height: 22px; padding: 0 5px;
     border-radius: 3px; border: 1px solid rgba(92, 232, 207, 0.65);
@@ -142,70 +150,16 @@
     font-size: 12px; font-weight: 600; line-height: 1;
   }
   #interact-btn.ready .key-cap,
-  #boss-interact-btn.ready .key-cap,
-  #fissure-interact-btn.ready .key-cap,
-  #maze-interact-btn.ready .key-cap {
+  #gather-interact-btn.ready .key-cap {
     border-color: rgba(226, 184, 120, 0.78);
     background: rgba(226, 184, 120, 0.18); color: var(--amber);
   }
-  #boss-interact-btn:disabled .key-cap,
-  #fissure-interact-btn:disabled .key-cap,
-  #maze-interact-btn:disabled .key-cap { display: none; }
-
-  #fade-overlay {
-    position: fixed; inset: 0;
-    background: #060b0d;
-    opacity: 0;
-    pointer-events: none;
-    z-index: 60;
+  #teleport-interact-btn.ready .key-cap {
+    border-color: rgba(114, 228, 255, 0.82);
+    background: rgba(72, 204, 255, 0.20); color: #8ceeff;
   }
-
-  #boss-hud {
-    left: 50%; transform: translateX(-50%);
-    top: max(14px, env(safe-area-inset-top));
-    width: min(340px, calc(100vw - 500px));
-    min-width: 240px;
-    padding: 9px 13px;
-    border-color: rgba(255, 160, 60, 0.48);
-    pointer-events: none; z-index: 19;
-  }
-  #boss-hud[hidden] { display: none; }
-  #boss-hud .boss-head {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
-    margin-bottom: 5px;
-  }
-  #boss-hud .boss-name {
-    font-size: 14px; font-weight: 600; color: #ffd6a0; letter-spacing: 0.05em;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  #boss-hud .boss-hp-text {
-    flex: 0 0 auto; font-size: 12px; font-weight: 600; color: #ffa64c;
-    font-variant-numeric: tabular-nums;
-  }
-  #boss-hud .boss-bar {
-    position: relative; height: 8px; border-radius: 4px; overflow: hidden;
-    background: rgba(210, 226, 222, 0.16);
-    border: 1px solid rgba(255, 160, 60, 0.34);
-  }
-  #boss-hud .boss-bar i {
-    display: block; height: 100%; width: 100%;
-    background: linear-gradient(90deg, #ff6a2a, #ffa03c);
-    transition: width 0.35s ease, background 0.35s ease;
-  }
-  #boss-hud .boss-bar .boss-seg {
-    position: absolute; top: 0; bottom: 0; width: 1px;
-    background: rgba(12, 20, 22, 0.72); pointer-events: none;
-  }
-  #boss-hud .boss-bar .boss-seg:nth-of-type(1) { left: 33.333%; }
-  #boss-hud .boss-bar .boss-seg:nth-of-type(2) { left: 66.666%; }
-  #boss-hud .boss-phase {
-    margin-top: 4px; font-size: 11.5px; color: var(--dim);
-    display: flex; justify-content: space-between; gap: 8px;
-  }
-  #boss-hud.inhaling {
-    border-color: rgba(226, 184, 120, 0.58);
-  }
-  #boss-hud.inhaling .boss-phase { color: #f4d6a0; }
+  #teleport-interact-btn:disabled .key-cap,
+  #gather-interact-btn:disabled .key-cap { display: none; }
 
   #culture-modal {
     position: fixed; inset: 0; z-index: 40;
@@ -322,9 +276,6 @@
     text-align: center; opacity: 0; transition: opacity 0.45s, top 0.25s ease;
     pointer-events: none; line-height: 1.45; white-space: pre-line;
   }
-  body.boss-hud-visible #hint {
-    top: max(88px, calc(env(safe-area-inset-top, 0px) + 88px));
-  }
   #hint.on { opacity: 1; }
 
   #audio-banner {
@@ -396,24 +347,6 @@
     #hud.expanded {
       max-width: min(244px, calc(100vw - var(--safe-left) - var(--safe-right)));
     }
-    body.boss-hud-visible #hud,
-    body.boss-hud-visible #hud.expanded {
-      max-width: min(198px, 50vw);
-    }
-    #boss-hud {
-      left: auto;
-      right: var(--safe-right);
-      top: var(--safe-top);
-      transform: none;
-      min-width: 0;
-      width: min(162px, 43vw);
-      padding: 6px 8px;
-    }
-    #boss-hud .boss-head { gap: 4px; margin-bottom: 4px; }
-    #boss-hud .boss-name { font-size: 11px; letter-spacing: 0.02em; }
-    #boss-hud .boss-hp-text { font-size: 10.5px; }
-    #boss-hud .boss-bar { height: 6px; }
-    #boss-hud .boss-phase { font-size: 10px; margin-top: 3px; }
     #hud .hud-head { gap: 5px; margin-bottom: 2px; }
     #hud .zone {
       font-size: 11.5px;
@@ -432,9 +365,8 @@
     #hud .bar.bar-culture { margin-top: 3px; }
 
     #interact-btn,
-    #boss-interact-btn,
-    #fissure-interact-btn,
-    #maze-interact-btn {
+    #teleport-interact-btn,
+    #gather-interact-btn {
       left: auto;
       right: var(--safe-right);
       transform: none;
@@ -446,15 +378,13 @@
       transition: border-color 0.2s, background 0.2s, bottom 0.3s ease;
     }
     body.audio-activated #interact-btn,
-    body.audio-activated #boss-interact-btn,
-    body.audio-activated #fissure-interact-btn,
-    body.audio-activated #maze-interact-btn {
+    body.audio-activated #teleport-interact-btn,
+    body.audio-activated #gather-interact-btn {
       bottom: calc(var(--safe-bottom) + 110px);
     }
     #interact-btn .key-cap,
-    #boss-interact-btn .key-cap,
-    #fissure-interact-btn .key-cap,
-    #maze-interact-btn .key-cap { display: none; }
+    #teleport-interact-btn .key-cap,
+    #gather-interact-btn .key-cap { display: none; }
     .culture-foot { display: none; }
 
     #controls {
@@ -485,8 +415,7 @@
       white-space: nowrap;
     }
 
-    #hint,
-    body.boss-hud-visible #hint {
+    #hint {
       top: auto;
       bottom: calc(var(--safe-bottom) + 98px);
       padding: 6px 12px;
@@ -497,8 +426,7 @@
       z-index: 12;
       transition: opacity 0.45s, bottom 0.3s ease;
     }
-    body.audio-activated #hint,
-    body.audio-activated.boss-hud-visible #hint {
+    body.audio-activated #hint {
       bottom: calc(var(--safe-bottom) + 56px);
     }
   }
@@ -511,14 +439,14 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="SAO 100 Floors" />
   <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-005/" />
-  <meta property="og:title" content="第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.3｜SAO 100 Floors" />
+  <meta property="og:title" content="第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.6｜SAO 100 Floors" />
   <meta property="og:description" content="SAO 100 Floors 第 5 層「地下遺跡與遺物之都（Karluin）」瀏覽器實機世界（層主：@Dawnowo1101）：地下遺跡覆滿菌絲網路的潮濕大坑盆地：螢光菌毯外環、孢子霧迷宮、遺物挖掘場與一座乾燥的無菌圈主城。免安裝點擊即玩。" />
   <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.3｜SAO 100 Floors" />
+  <meta name="twitter:title" content="第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.6｜SAO 100 Floors" />
   <meta name="twitter:description" content="SAO 100 Floors 第 5 層「地下遺跡與遺物之都（Karluin）」瀏覽器實機世界（層主：@Dawnowo1101）：地下遺跡覆滿菌絲網路的潮濕大坑盆地：螢光菌毯外環、孢子霧迷宮、遺物挖掘場與一座乾燥的無菌圈主城。免安裝點擊即玩。" />
   <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.3｜SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-005/","description":"SAO 100 Floors 第 5 層「地下遺跡與遺物之都（Karluin）」瀏覽器實機世界（層主：@Dawnowo1101）：地下遺跡覆滿菌絲網路的潮濕大坑盆地：螢光菌毯外環、孢子霧迷宮、遺物挖掘場與一座乾燥的無菌圈主城。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 5 層 卡爾路因無菌圈與菌毯外環｜瀏覽器漫遊原型 v0.6｜SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-005/","description":"SAO 100 Floors 第 5 層「地下遺跡與遺物之都（Karluin）」瀏覽器實機世界（層主：@Dawnowo1101）：地下遺跡覆滿菌絲網路的潮濕大坑盆地：螢光菌毯外環、孢子霧迷宮、遺物挖掘場與一座乾燥的無菌圈主城。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head>
 <body>
 <canvas id="world" aria-label="第 5 層卡爾路因無菌圈與螢光菌毯外環 3D 漫遊原型"></canvas>
@@ -547,19 +475,6 @@
   </div>
 </div>
 
-<div id="boss-hud" class="panel" hidden role="region" aria-label="Boss 遭遇狀態" aria-live="polite">
-  <div class="boss-head">
-    <span class="boss-name">菌母・米塞莉亞</span>
-    <span id="boss-hp-text" class="boss-hp-text">HP 3/3</span>
-  </div>
-  <div class="boss-bar" id="boss-hp-track" role="progressbar" aria-label="菌母・米塞莉亞 生命值" aria-valuemin="0" aria-valuemax="3" aria-valuenow="3">
-    <i id="boss-hp-bar"></i>
-    <span class="boss-seg" aria-hidden="true"></span>
-    <span class="boss-seg" aria-hidden="true"></span>
-  </div>
-  <div id="boss-phase" class="boss-phase">呼吸週期・觀察站位</div>
-</div>
-
 <div id="hint" class="panel"></div>
 
 <button type="button" id="interact-btn" class="panel" hidden aria-label="與培養槽互動">
@@ -568,22 +483,16 @@
   <span id="interact-short" class="lbl-short">互動・培養槽</span>
 </button>
 
-<button type="button" id="boss-interact-btn" class="panel" hidden aria-label="對菌母・米塞莉亞使用培養抑制劑">
+<button type="button" id="teleport-interact-btn" class="panel" hidden aria-label="啟動傳送陣進入迷宮">
   <span class="key-cap" aria-hidden="true">E</span>
-  <span id="boss-interact-full" class="lbl-full">按 E 使用・培養抑制劑</span>
-  <span id="boss-interact-short" class="lbl-short">使用抑制劑</span>
+  <span id="teleport-interact-full" class="lbl-full">按 E 啟動・傳送陣（進入迷宮）</span>
+  <span id="teleport-interact-short" class="lbl-short">傳送陣</span>
 </button>
 
-<button type="button" id="fissure-interact-btn" class="panel" hidden aria-label="攀下塌陷裂縫">
+<button type="button" id="gather-interact-btn" class="panel" hidden aria-label="採集野生菌株">
   <span class="key-cap" aria-hidden="true">E</span>
-  <span id="fissure-interact-full" class="lbl-full">裂縫下方傳來空洞的回音（E：攀下裂縫）</span>
-  <span id="fissure-interact-short" class="lbl-short">攀下裂縫</span>
-</button>
-
-<button type="button" id="maze-interact-btn" class="panel" hidden aria-label="迷宮互動">
-  <span class="key-cap" aria-hidden="true">E</span>
-  <span id="maze-interact-full" class="lbl-full">按 E 互動</span>
-  <span id="maze-interact-short" class="lbl-short">互動</span>
+  <span id="gather-interact-full" class="lbl-full">按 E 採集・野生菌株</span>
+  <span id="gather-interact-short" class="lbl-short">採集菌株</span>
 </button>
 
 <div id="culture-modal" hidden>
@@ -599,7 +508,7 @@
 </div>
 
 <div id="credit" class="panel">
-  SAO 100 Floors・v0.3 漫遊原型・<a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-005" target="_blank" rel="noopener">第 5 層規格</a>
+  SAO 100 Floors・v0.6 漫遊原型・<a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-005" target="_blank" rel="noopener">第 5 層規格</a>
 </div>
 
 <button type="button" id="audio-banner" class="panel">
@@ -617,14 +526,17 @@
 <div id="help" class="panel">
   WASD／方向鍵移動・Shift 加快・E 互動・拖曳滑鼠環顧<br>
   手機：左半邊拖曳移動、右半邊拖曳轉視角<br>
-  東側培養槽大廳前可培養菌株；往北穿過「北熏蒸門」可體驗感官對比。
+  東側培養槽大廳前可培養菌株；往北穿過「北熏蒸門」可探索菌毯外環與遠北遺跡挖掘場。
 </div>
 
 <div id="stick"><i></i></div>
-<div id="fade-overlay" aria-hidden="true"></div>
+<div id="sao-tp-overlay" aria-hidden="true">
+  <canvas id="sao-tp-canvas"></canvas>
+  <div id="sao-tp-label"></div>
+</div>
 
 <script type="module">
-  import { startWorld } from './world.js?v=17';
+  import { startWorld } from './world.js?v=20';
   startWorld();
 </script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
