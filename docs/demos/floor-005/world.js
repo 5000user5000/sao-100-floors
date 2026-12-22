@@ -620,6 +620,212 @@ function myceliaWallTexture() {
   }, [3, 2]);
 }
 
+function bossSacTextures() {
+  let s = 5903;
+  const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  const W = 512;
+  const H = 512;
+
+  // Pre-generate non-radial meandering branching mycelium veins so map and emissiveMap register 1:1
+  const primaryVeins = [];
+  const capillaryVeins = [];
+  for (let i = 0; i < 42; i++) {
+    let vx = r() * W;
+    let vy = r() * H;
+    let ang = r() * Math.PI * 2;
+    const pts = [[vx, vy]];
+    const steps = 6 + Math.floor(r() * 5);
+    for (let st = 0; st < steps; st++) {
+      ang += (r() - 0.5) * 0.72;
+      const stepLen = 14 + r() * 14;
+      vx += Math.cos(ang) * stepLen;
+      vy += Math.sin(ang) * stepLen;
+      pts.push([vx, vy]);
+    }
+    primaryVeins.push(pts);
+
+    for (let b = 1; b < pts.length - 1; b++) {
+      if (r() > 0.48) continue;
+      let bx = pts[b][0];
+      let by = pts[b][1];
+      let bang = Math.atan2(pts[b][1] - pts[b - 1][1], pts[b][0] - pts[b - 1][0])
+        + (r() < 0.5 ? -1 : 1) * (0.45 + r() * 0.5);
+      const bpts = [[bx, by]];
+      const fSteps = 3 + Math.floor(r() * 2);
+      for (let f = 0; f < fSteps; f++) {
+        bang += (r() - 0.5) * 0.55;
+        const flen = 9 + r() * 9;
+        bx += Math.cos(bang) * flen;
+        by += Math.sin(bang) * flen;
+        bpts.push([bx, by]);
+      }
+      capillaryVeins.push(bpts);
+    }
+  }
+
+  const strokeWrapped = (g, pts, pad = 6) => {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let k = 0; k < pts.length; k++) {
+      const px = pts[k][0], py = pts[k][1];
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (py < minY) minY = py;
+      if (py > maxY) maxY = py;
+    }
+    const oxs = [0];
+    if (minX < pad) oxs.push(W);
+    if (maxX > W - pad) oxs.push(-W);
+    const oys = [0];
+    if (minY < pad) oys.push(H);
+    if (maxY > H - pad) oys.push(-H);
+    for (const ox of oxs) {
+      for (const oy of oys) {
+        g.beginPath();
+        g.moveTo(pts[0][0] + ox, pts[0][1] + oy);
+        for (let k = 1; k < pts.length; k++) g.lineTo(pts[k][0] + ox, pts[k][1] + oy);
+        g.stroke();
+      }
+    }
+  };
+
+  // 1) Albedo map: myceliaWallTexture-style deep green-teal tissue (one step brighter than wall), no radial sunburst
+  const map = makeTexture(W, H, (g, w, h) => {
+    g.fillStyle = '#304e4f';
+    g.fillRect(0, 0, w, h);
+
+    // Irregular organic elliptical membrane lobes & damp tissue folds (toroidally wrapped for seamless UVs)
+    for (let i = 0; i < 210; i++) {
+      const m = r();
+      g.fillStyle = m < 0.45
+        ? `rgba(${58 + r() * 38},${98 + r() * 48},${94 + r() * 42},0.36)`
+        : m < 0.80
+          ? `rgba(${22 + r() * 20},${42 + r() * 26},${46 + r() * 26},0.42)`
+          : `rgba(${136 + r() * 46},${182 + r() * 38},${170 + r() * 36},0.24)`;
+      const cx = r() * w;
+      const cy = r() * h;
+      const rx = 11 + r() * 34;
+      const ry = 15 + r() * 48;
+      const rot = (r() - 0.5) * 1.1;
+      const maxR = Math.max(rx, ry);
+      const oxs = [0];
+      if (cx < maxR) oxs.push(w);
+      if (cx > w - maxR) oxs.push(-w);
+      const oys = [0];
+      if (cy < maxR) oys.push(h);
+      if (cy > h - maxR) oys.push(-h);
+      for (const ox of oxs) {
+        for (const oy of oys) {
+          g.beginPath();
+          g.ellipse(cx + ox, cy + oy, rx, ry, rot, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    }
+
+    // Sunken dark breathing pores & alveoli scattered uniformly (no single center)
+    for (let i = 0; i < 68; i++) {
+      const px = r() * w;
+      const py = r() * h;
+      const rad = 4 + r() * 9.5;
+      const oxs = [0];
+      if (px < rad) oxs.push(w);
+      if (px > w - rad) oxs.push(-w);
+      const oys = [0];
+      if (py < rad) oys.push(h);
+      if (py > h - rad) oys.push(-h);
+      for (const ox of oxs) {
+        for (const oy of oys) {
+          const pore = g.createRadialGradient(px + ox, py + oy, 0.8, px + ox, py + oy, rad);
+          pore.addColorStop(0.0, 'rgba(11, 21, 24, 0.74)');
+          pore.addColorStop(0.65, 'rgba(32, 56, 58, 0.28)');
+          pore.addColorStop(1.0, 'rgba(32, 56, 58, 0.0)');
+          g.fillStyle = pore;
+          g.beginPath();
+          g.arc(px + ox, py + oy, rad, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    }
+
+    // Subtle non-glowing fibrous mycelium filaments across the membrane
+    g.strokeStyle = 'rgba(196, 228, 218, 0.20)';
+    g.lineWidth = 1.0;
+    g.lineCap = 'round';
+    for (let i = 0; i < 48; i++) {
+      let fx = r() * w, fy = r() * h;
+      const fpts = [[fx, fy]];
+      for (let st = 0; st < 6; st++) {
+        fx += (r() - 0.5) * 32;
+        fy += (r() - 0.5) * 38;
+        fpts.push([fx, fy]);
+      }
+      strokeWrapped(g, fpts, 4);
+    }
+
+    // Matching meandering bioluminescent veins painted subtly on albedo
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(96, 222, 198, 0.36)';
+    g.lineWidth = 1.7;
+    for (const pts of primaryVeins) strokeWrapped(g, pts, 4);
+    g.strokeStyle = 'rgba(116, 232, 210, 0.22)';
+    g.lineWidth = 1.0;
+    for (const pts of capillaryVeins) strokeWrapped(g, pts, 4);
+  }, [2, 1]);
+
+  // 2) Dedicated emissiveMap: pure black background, ONLY glowing meandering veins so point lights sculpt 3D volume
+  const emissiveMap = makeTexture(W, H, (g, w, h) => {
+    g.fillStyle = '#000000';
+    g.fillRect(0, 0, w, h);
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+
+    // Narrow subcutaneous glow along primary veins
+    g.strokeStyle = 'rgba(38, 176, 154, 0.24)';
+    g.lineWidth = 4.2;
+    for (const pts of primaryVeins) strokeWrapped(g, pts, 6);
+
+    // Bright vein core
+    g.strokeStyle = 'rgba(176, 255, 240, 0.90)';
+    g.lineWidth = 1.6;
+    for (const pts of primaryVeins) strokeWrapped(g, pts, 4);
+
+    // Fine capillary branches
+    g.strokeStyle = 'rgba(112, 232, 210, 0.58)';
+    g.lineWidth = 1.0;
+    for (const pts of capillaryVeins) strokeWrapped(g, pts, 4);
+  }, [2, 1]);
+
+  return { map, emissiveMap };
+}
+
+function makeBossSacGeometry(seedInit) {
+  let s = seedInit;
+  const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  const p1 = r() * Math.PI * 2;
+  const p2 = r() * Math.PI * 2;
+  const p3 = r() * Math.PI * 2;
+  const p4 = r() * Math.PI * 2;
+  const p5 = r() * Math.PI * 2;
+  const p6 = r() * Math.PI * 2;
+  const geo = new THREE.SphereGeometry(1, 28, 20);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    // Low-frequency organic harmonic displacement (~±10% radial amplitude) using unit direction (seam-safe)
+    const h1 = Math.sin(x * 2.4 + y * 1.9 + p1) * Math.cos(z * 2.2 + p2);
+    const h2 = Math.sin(y * 3.6 - z * 2.8 + p3) * Math.cos(x * 3.1 + p4);
+    const h3 = Math.sin(z * 4.7 + x * 4.1 - y * 3.3 + p5) * Math.cos(y * 2.5 + p6);
+    const disp = 1.0 + h1 * 0.048 + h2 * 0.032 + h3 * 0.020;
+    pos.setXYZ(i, x * disp, y * disp, z * disp);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function bossWarningArcTexture() {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -627,20 +833,20 @@ function bossWarningArcTexture() {
   const g = c.getContext('2d');
   g.clearRect(0, 0, 256, 256);
 
-  // Soft radial danger band with feathered outer and inner edges (zero hard quad edges)
+  // Soft ground-blended cyan-teal danger band with feathered outer and inner edges
   const band = g.createRadialGradient(128, 36, 48, 128, 36, 206);
-  band.addColorStop(0.0, 'rgba(92, 238, 212, 0.0)');
-  band.addColorStop(0.36, 'rgba(92, 238, 212, 0.12)');
-  band.addColorStop(0.76, 'rgba(232, 186, 118, 0.30)');
-  band.addColorStop(0.89, 'rgba(255, 208, 134, 0.62)');
-  band.addColorStop(0.95, 'rgba(255, 222, 160, 0.16)');
-  band.addColorStop(1.0, 'rgba(255, 222, 160, 0)');
+  band.addColorStop(0.0, 'rgba(42, 148, 140, 0.0)');
+  band.addColorStop(0.36, 'rgba(48, 162, 150, 0.09)');
+  band.addColorStop(0.74, 'rgba(68, 184, 166, 0.20)');
+  band.addColorStop(0.88, 'rgba(116, 208, 188, 0.42)');
+  band.addColorStop(0.95, 'rgba(92, 186, 168, 0.12)');
+  band.addColorStop(1.0, 'rgba(72, 162, 150, 0.0)');
   g.fillStyle = band;
   g.fillRect(0, 0, 256, 256);
 
   // Subtle dashed arc rings inside the breath zone
-  g.strokeStyle = 'rgba(255, 232, 184, 0.48)';
-  g.lineWidth = 3;
+  g.strokeStyle = 'rgba(156, 224, 208, 0.34)';
+  g.lineWidth = 2.4;
   g.setLineDash([12, 10]);
   g.beginPath();
   g.arc(128, 36, 182, 0.16 * Math.PI, 0.84 * Math.PI);
@@ -649,11 +855,75 @@ function bossWarningArcTexture() {
   g.globalCompositeOperation = 'destination-in';
   const hMask = g.createLinearGradient(0, 0, 256, 0);
   hMask.addColorStop(0.0, 'rgba(255,255,255,0)');
-  hMask.addColorStop(0.14, 'rgba(255,255,255,1)');
-  hMask.addColorStop(0.86, 'rgba(255,255,255,1)');
+  hMask.addColorStop(0.16, 'rgba(255,255,255,1)');
+  hMask.addColorStop(0.84, 'rgba(255,255,255,1)');
   hMask.addColorStop(1.0, 'rgba(255,255,255,0)');
   g.fillStyle = hMask;
   g.fillRect(0, 0, 256, 256);
+
+  const vMask = g.createLinearGradient(0, 0, 0, 256);
+  vMask.addColorStop(0.0, 'rgba(255,255,255,0)');
+  vMask.addColorStop(0.14, 'rgba(255,255,255,1)');
+  vMask.addColorStop(0.90, 'rgba(255,255,255,1)');
+  vMask.addColorStop(1.0, 'rgba(255,255,255,0)');
+  g.fillStyle = vMask;
+  g.fillRect(0, 0, 256, 256);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function bossFrontierRibbonTexture() {
+  let s = 5953;
+  const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 256, 64);
+
+  // Soft cyan-teal ground-blended bioluminescent seepage band
+  const band = g.createLinearGradient(0, 0, 0, 64);
+  band.addColorStop(0.0, 'rgba(32, 108, 102, 0.0)');
+  band.addColorStop(0.24, 'rgba(48, 152, 142, 0.34)');
+  band.addColorStop(0.50, 'rgba(74, 194, 176, 0.62)');
+  band.addColorStop(0.76, 'rgba(48, 152, 142, 0.28)');
+  band.addColorStop(1.0, 'rgba(32, 108, 102, 0.0)');
+  g.fillStyle = band;
+  g.fillRect(0, 0, 256, 64);
+
+  // Organic damp mycelium mottling so frontier reads as living spore mist on soil
+  for (let i = 0; i < 42; i++) {
+    const px = 14 + r() * 228;
+    const py = 16 + r() * 32;
+    const rad = 6 + r() * 14;
+    const puff = g.createRadialGradient(px, py, 0, px, py, rad);
+    puff.addColorStop(0.0, `rgba(98, 218, 198, ${(0.14 + r() * 0.16).toFixed(3)})`);
+    puff.addColorStop(1.0, 'rgba(42, 142, 134, 0)');
+    g.fillStyle = puff;
+    g.beginPath();
+    g.arc(px, py, rad, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // Feather all four edges cleanly into the damp ground
+  g.globalCompositeOperation = 'destination-in';
+  const hMask = g.createLinearGradient(0, 0, 256, 0);
+  hMask.addColorStop(0.0, 'rgba(255,255,255,0)');
+  hMask.addColorStop(0.12, 'rgba(255,255,255,1)');
+  hMask.addColorStop(0.88, 'rgba(255,255,255,1)');
+  hMask.addColorStop(1.0, 'rgba(255,255,255,0)');
+  g.fillStyle = hMask;
+  g.fillRect(0, 0, 256, 64);
+
+  const vMask = g.createLinearGradient(0, 0, 0, 64);
+  vMask.addColorStop(0.0, 'rgba(255,255,255,0)');
+  vMask.addColorStop(0.22, 'rgba(255,255,255,1)');
+  vMask.addColorStop(0.76, 'rgba(255,255,255,1)');
+  vMask.addColorStop(1.0, 'rgba(255,255,255,0)');
+  g.fillStyle = vMask;
+  g.fillRect(0, 0, 256, 64);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1887,25 +2157,42 @@ export async function startWorld() {
     metalness: 0.04,
   });
 
-  const bossSacBaseCol = new THREE.Color(0x9ac4bc);
-  const bossSacWitherCol = new THREE.Color(0x72706b);
+  const { map: bossSacTex, emissiveMap: bossSacEmissiveTex } = bossSacTextures();
+  const bossSacBaseCol = new THREE.Color(0x6fae9f);
+  const bossSacWitherCol = new THREE.Color(0x686762);
   const bossSacMat = new THREE.MeshStandardMaterial({
-    map: myceliaWallTex,
+    map: bossSacTex,
     color: bossSacBaseCol.clone(),
-    emissive: new THREE.Color(0x2fa89a),
+    emissive: new THREE.Color(0x289a8c),
+    emissiveMap: bossSacEmissiveTex,
     emissiveIntensity: 0.45,
-    roughness: 0.62,
-    metalness: 0.04,
+    roughness: 0.3,
+    metalness: 0.06,
   });
 
-  const bossNodeBaseCol = new THREE.Color(0x5efae0);
+  const bossNodeBaseCol = new THREE.Color(0x14a88f);
   const bossNodeWitherCol = new THREE.Color(0x4a5250);
   const bossNodeMat = new THREE.MeshStandardMaterial({
     color: bossNodeBaseCol.clone(),
-    emissive: new THREE.Color(0x36f0d0),
-    emissiveIntensity: 1.75,
-    roughness: 0.34,
+    emissive: new THREE.Color(0x0f9a80),
+    emissiveIntensity: 1.0,
+    roughness: 0.36,
     metalness: 0.05,
+  });
+
+  const bossNodeHaloTex = softRadialTexture(
+    'rgba(62, 238, 208, 0.85)',
+    'rgba(20, 130, 120, 0)',
+    0.42,
+    'rgba(38, 198, 174, 0.35)'
+  );
+  const bossNodeHaloMat = new THREE.SpriteMaterial({
+    map: bossNodeHaloTex,
+    color: 0x38e2c4,
+    transparent: true,
+    opacity: 0.18,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
   });
 
   const bossLeftWing = new THREE.Group();
@@ -1939,7 +2226,7 @@ export async function startWorld() {
       wing.add(root);
     }
 
-    // Breathing bellows sacs (肺囊) embedded along the front face (recessed so peak inhale never clips camera near plane)
+    // Breathing bellows sacs (肺囊) embedded along the front face (deeper organic domes + additive rim glow)
     const sacSpecs = [
       { cx: 1.4, y: 2.8, rx: 1.45, ry: 1.85, rz: 0.96, ph: 0.0 },
       { cx: 2.1, y: 6.4, rx: 1.55, ry: 1.95, rz: 0.92, ph: 0.6 },
@@ -1948,17 +2235,44 @@ export async function startWorld() {
       { cx: 8.1, y: 2.7, rx: 1.40, ry: 1.80, rz: 0.94, ph: 2.2 },
       { cx: 9.2, y: 6.0, rx: 1.30, ry: 1.70, rz: 0.88, ph: 2.8 },
     ];
-    for (const sc of sacSpecs) {
+    for (let si = 0; si < sacSpecs.length; si++) {
+      const sc = sacSpecs[si];
       const sx = side * sc.cx;
       const arcZ = -0.015 * sx * sx;
-      const sac = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 12), bossSacMat);
-      sac.position.set(sx, sc.y, arcZ - 0.98);
-      sac.scale.set(sc.rx, sc.ry, sc.rz);
+      // Push center to arcZ - baseRz * 0.35 (~65% front hemisphere exposed as bulging dome)
+      // while capping baseRz = sc.rz * 0.55 so peak inhale + 10% vertex displacement stays <= 0.60m from wall front
+      const baseRz = sc.rz * 0.55;
+      const sacGeo = makeBossSacGeometry(6101 + si * 137 + (side > 0 ? 71 : 0));
+      const sac = new THREE.Mesh(sacGeo, bossSacMat);
+      sac.position.set(sx, sc.y, arcZ - baseRz * 0.35);
+      sac.scale.set(sc.rx, sc.ry, baseRz);
       wing.add(sac);
-      bossSacs.push({ mesh: sac, rx: sc.rx, ry: sc.ry, rz: sc.rz, phase: sc.ph + (side > 0 ? 0.35 : 0) });
+
+      // BackSide additive rim-glow shell sharing the displaced sac geometry
+      const glowMat = new THREE.MeshBasicMaterial({
+        color: 0x3ef2d4,
+        transparent: true,
+        opacity: 0.08,
+        side: THREE.BackSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const glow = new THREE.Mesh(sacGeo, glowMat);
+      glow.scale.setScalar(1.14);
+      sac.add(glow);
+
+      bossSacs.push({
+        mesh: sac,
+        glow,
+        glowMat,
+        rx: sc.rx,
+        ry: sc.ry,
+        rz: baseRz,
+        phase: sc.ph + (side > 0 ? 0.35 : 0),
+      });
     }
 
-    // Glowing bioluminescent mycelium nodes (發光節點)
+    // Glowing bioluminescent mycelium nodes (發光節點) + soft Sprite halo
     const nodeSpecs = [
       [0.9, 1.9, 0.30], [1.9, 4.6, 0.36], [1.2, 8.2, 0.28],
       [3.8, 2.2, 0.32], [4.9, 5.4, 0.40], [4.3, 8.5, 0.26],
@@ -1968,10 +2282,24 @@ export async function startWorld() {
       const [nx, ny, nr] = nodeSpecs[i];
       const wx = side * nx;
       const arcZ = -0.015 * wx * wx;
-      const node = new THREE.Mesh(new THREE.SphereGeometry(nr, 10, 8), bossNodeMat);
+      const nodeRadius = nr * 0.75;
+      const node = new THREE.Mesh(new THREE.SphereGeometry(nodeRadius, 10, 8), bossNodeMat);
       node.position.set(wx, ny, arcZ - 0.06);
       wing.add(node);
-      bossNodes.push({ mesh: node, baseScale: 1.0, phase: i * 0.9 + (side > 0 ? 1.4 : 0) });
+
+      const halo = new THREE.Sprite(bossNodeHaloMat);
+      halo.position.set(wx, ny, arcZ + 0.14);
+      const haloBaseScale = nodeRadius * 4.5;
+      halo.scale.setScalar(haloBaseScale);
+      wing.add(halo);
+
+      bossNodes.push({
+        mesh: node,
+        halo,
+        haloBaseScale,
+        baseScale: 1.0,
+        phase: i * 0.9 + (side > 0 ? 1.4 : 0),
+      });
     }
   }
 
@@ -1988,7 +2316,7 @@ export async function startWorld() {
   const warningArcTex = bossWarningArcTexture();
   const warningZoneMat = new THREE.MeshBasicMaterial({
     map: warningArcTex,
-    color: 0x5ce8cf,
+    color: 0x3aa89c,
     transparent: true,
     opacity: 0.0,
     depthWrite: false,
@@ -2002,9 +2330,10 @@ export async function startWorld() {
   warningZoneMesh.visible = false;
   scene.add(warningZoneMesh);
 
-  // Curved luminous frontier band hugging bossWallFrontZ(x) on the floor
+  // Curved luminous frontier band hugging bossWallFrontZ(x) on the floor (feathered ground-blended texture)
   const frontierSegs = 28;
   const frontierPositions = new Float32Array((frontierSegs + 1) * 2 * 3);
+  const frontierUvs = new Float32Array((frontierSegs + 1) * 2 * 2);
   const frontierIndices = [];
   for (let i = 0; i <= frontierSegs; i++) {
     const t = i / frontierSegs;
@@ -2017,6 +2346,11 @@ export async function startWorld() {
     frontierPositions[base + 3] = x;
     frontierPositions[base + 4] = 0.088;
     frontierPositions[base + 5] = zCurve + 0.52;
+    const uvBase = i * 4;
+    frontierUvs[uvBase] = t;
+    frontierUvs[uvBase + 1] = 0;
+    frontierUvs[uvBase + 2] = t;
+    frontierUvs[uvBase + 3] = 1;
     if (i < frontierSegs) {
       const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
       frontierIndices.push(a, b, c, b, d, c);
@@ -2024,9 +2358,12 @@ export async function startWorld() {
   }
   const frontierGeo = new THREE.BufferGeometry();
   frontierGeo.setAttribute('position', new THREE.BufferAttribute(frontierPositions, 3));
+  frontierGeo.setAttribute('uv', new THREE.BufferAttribute(frontierUvs, 2));
   frontierGeo.setIndex(frontierIndices);
+  const frontierTex = bossFrontierRibbonTexture();
   const frontierMat = new THREE.MeshBasicMaterial({
-    color: 0x62f2d8,
+    map: frontierTex,
+    color: 0x3eb8a6,
     transparent: true,
     opacity: 0.0,
     depthWrite: false,
@@ -2101,7 +2438,10 @@ export async function startWorld() {
     if (mat.fog === false || mat.isShaderMaterial) return;
     patchedFogMaterials.add(mat);
     const isAdditive = mat.blending === THREE.AdditiveBlending;
-    const cacheKey = isAdditive ? 'floor005-spatial-fog-add-v1' : 'floor005-spatial-fog-v1';
+    const isSprite = Boolean(mat.isSpriteMaterial);
+    const cacheKey = isSprite
+      ? (isAdditive ? 'floor005-spatial-fog-sprite-add-v1' : 'floor005-spatial-fog-sprite-v1')
+      : (isAdditive ? 'floor005-spatial-fog-add-v1' : 'floor005-spatial-fog-v1');
     mat.customProgramCacheKey = () => cacheKey;
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, spatialFogUniforms);
@@ -2114,14 +2454,19 @@ export async function startWorld() {
         )
         .replace(
           '#include <fog_vertex>',
-          `#ifdef USE_FOG
-            vec4 sfWorldPos = vec4( transformed, 1.0 );
-            #ifdef USE_INSTANCING
-              sfWorldPos = instanceMatrix * sfWorldPos;
-            #endif
-            sfWorldPos = modelMatrix * sfWorldPos;
-            vSpatialFogWorldPos = sfWorldPos.xyz;
-          #endif`
+          isSprite
+            ? `#ifdef USE_FOG
+                vec4 sfWorldPos = modelMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
+                vSpatialFogWorldPos = sfWorldPos.xyz;
+              #endif`
+            : `#ifdef USE_FOG
+                vec4 sfWorldPos = vec4( transformed, 1.0 );
+                #ifdef USE_INSTANCING
+                  sfWorldPos = instanceMatrix * sfWorldPos;
+                #endif
+                sfWorldPos = modelMatrix * sfWorldPos;
+                vSpatialFogWorldPos = sfWorldPos.xyz;
+              #endif`
         );
       shader.fragmentShader = shader.fragmentShader
         .replace(
@@ -3220,8 +3565,8 @@ export async function startWorld() {
   let lastBossHudSig = '';
   let lastBossInteractSig = '';
   const tmpBossCol = new THREE.Color();
-  const warnCoolCol = new THREE.Color(0x5ce8cf);
-  const warnHotCol = new THREE.Color(0xf0b268);
+  const warnCoolCol = new THREE.Color(0x3aa89c);
+  const warnHotCol = new THREE.Color(0x96ad82);
 
   function transitionBoss(nextState) {
     const allowed = BOSS_TRANSITIONS[boss.state];
@@ -3439,6 +3784,7 @@ export async function startWorld() {
     bossLeftWing.scale.set(lerp(1, 0.86, w), wallScaleY, wallScaleZ);
     bossRightWing.scale.set(lerp(1, 0.86, w), wallScaleY, wallScaleZ);
 
+    const sacGlowHpScale = 0.35 + 0.65 * hpRatio;
     for (const s of bossSacs) {
       const localBreath = boss.state === 'done'
         ? 0
@@ -3449,6 +3795,10 @@ export async function startWorld() {
         s.ry * (1 + localBreath * 0.35) * shrink,
         s.rz * (1 + localBreath * 0.85) * shrink
       );
+      const pulseFactor = clamp(breathWave * 0.65 + (localBreath + 0.04) * 1.1, 0, 1);
+      const glowOp = lerp((0.04 + pulseFactor * 0.12) * sacGlowHpScale, 0, w) + boss.hitFlash * 0.18 * (1 - w);
+      s.glowMat.opacity = clamp(glowOp, 0, 0.36);
+      s.glow.visible = s.glowMat.opacity > 0.002;
     }
 
     bossFleshMat.color.copy(bossFleshBaseCol).lerp(bossFleshWitherCol, w);
@@ -3459,11 +3809,16 @@ export async function startWorld() {
     bossSacMat.emissiveIntensity = lerp(0.14 + hpRatio * 0.38 + breathWave * 0.22, 0.04, w) + boss.hitFlash * 0.75;
 
     bossNodeMat.color.copy(bossNodeBaseCol).lerp(bossNodeWitherCol, clamp((1 - hpRatio) * 0.65 + w * 0.55, 0, 1));
-    const nodeBaseGlow = boss.hp === 3 ? 1.75 : boss.hp === 2 ? 1.05 : boss.hp === 1 ? 0.48 : 0.06;
+    const nodeBaseGlow = boss.hp === 3 ? 1.0 : boss.hp === 2 ? 0.65 : boss.hp === 1 ? 0.32 : 0.04;
     bossNodeMat.emissiveIntensity = nodeBaseGlow * (0.86 + 0.22 * breathWave) + boss.hitFlash * 0.9;
+    const nodeHaloOp = lerp(0.18 * (0.28 + 0.72 * hpRatio) * (0.88 + 0.18 * breathWave), 0, w) + boss.hitFlash * 0.22 * (1 - w);
+    bossNodeHaloMat.opacity = clamp(nodeHaloOp, 0, 0.52);
+    const showNodeHalo = bossNodeHaloMat.opacity > 0.002;
     for (const n of bossNodes) {
       const pulse = boss.state === 'done' ? 0.52 : (0.88 + 0.16 * hpRatio + Math.sin(elapsed * 2.4 + n.phase) * 0.08);
       n.mesh.scale.setScalar(pulse);
+      n.halo.visible = showNodeHalo;
+      n.halo.scale.setScalar(n.haloBaseScale * pulse);
     }
 
     const lightInt = lerp(0.5 + hpRatio * 3.3 + breathWave * 0.9, 0.0, w) + boss.hitFlash * 2.6;
@@ -3481,11 +3836,11 @@ export async function startWorld() {
       warningZoneMesh.position.z = boss.frontZ + maxAmp - 2.85;
       tmpBossCol.copy(warnCoolCol).lerp(warnHotCol, smooth(0.25, 0.92, breathWave));
       warningZoneMat.color.copy(tmpBossCol);
-      warningZoneMat.opacity = 0.24 + breathWave * 0.42;
+      warningZoneMat.opacity = 0.14 + breathWave * 0.24;
 
       frontierMesh.position.z = boss.frontZ + boss.breathPush;
       frontierMat.color.copy(tmpBossCol);
-      frontierMat.opacity = 0.38 + breathWave * 0.48;
+      frontierMat.opacity = 0.16 + breathWave * 0.24;
     }
 
     // Inhibitor impact burst particle simulation
