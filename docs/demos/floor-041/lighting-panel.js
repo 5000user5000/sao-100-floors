@@ -10,16 +10,16 @@ export function lightingPanel(en, resetControls, update) {
     <div><strong id="lighting-title">${title}</strong>
       <button popovertarget="lighting-panel" popovertargetaction="hide" aria-label="${en?'Close':'關閉'}">×</button>
     </div>
-    <label>${en?'Shadow coverage':'陰影範圍'}
+    <label>${en?'Near shadow coverage':'近景陰影範圍'}
       <select id="shadow-span">
-        <option value="0">${en?'Auto':'自動'}</option>
-        <option value="126">126 × 62 m</option>
+        <option value="0">${en?'Auto (112 m)':'自動（112 m）'}</option>
+        <option value="126">126 × 126 m</option>
         <option value="240">240 × 240 m</option>
         <option value="480">480 × 480 m</option>
         <option value="720">720 × 720 m</option>
       </select>
     </label>
-    <p>${en?'Wider coverage reduces fine shadow detail.':'範圍越大，近處陰影越粗。'}</p>
+    <p>${en?'Wider coverage reduces fine shadow detail.':'全城陰影固定涵蓋 720 公尺。近景範圍越大，陰影越粗。'}</p>
     <fieldset></fieldset>
     <div><small></small><button id="lighting-reset">${en?'Reset all':'還原預設'}</button></div>`
   const select = panel.querySelector('select')
@@ -27,6 +27,9 @@ export function lightingPanel(en, resetControls, update) {
   const fields = panel.querySelector('fieldset')
   const sliders = []
   for (const [key,zh,label,min,max,step] of [
+    ['exposure','曝光','Exposure',.25,1.5,.01],
+    ['contact','接觸陰影','Contact shadows',0,2,.05],
+    ['clouds','雲影強度','Cloud shadows',0,.9,.01],
     ['direct','直射光','Sunlight',0,7,.05],
     ['fill','環境補光','Ambient fill',0,1.5,.01],
     ['haze','霧氣濃度','Haze',0,3,.05],

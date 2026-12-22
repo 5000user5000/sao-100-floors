@@ -241,6 +241,36 @@ class WhitecatCoast(unittest.TestCase):
             throw Error('Unexpected west shore district')
         }""")
 
+    def test_detail_budgets_and_shadow_cache(self):
+        p = self.page
+        p.wait_for_function("f041.detailStats().house?.counts.reduce((a,b)=>a+b,0)>300")
+        stats = p.evaluate("f041.detailStats()")
+        for kind, budget in [('house', [15000,4000,800,150]), ('rock', [600,180,48,12]),
+                             ('lamp', [1200,300,60,12])]:
+            for actual, limit in zip(stats[kind]['peak'], budget):
+                self.assertGreater(actual, 0)
+                self.assertLessEqual(actual, limit)
+        trees = p.evaluate("""async () => {
+          const {treeGeometry,species,forms}=await import('./assets/vegetation/trees.js')
+          return [0,1,2,3].map(i=>Math.max(...Object.keys(species).flatMap(k=>
+            forms.map((_,f)=>treeGeometry(k,f,i).index.count/3))))
+        }""")
+        for actual, limit in zip(trees, [8000,2000,400,40]):
+            self.assertLessEqual(actual, limit)
+        p.evaluate("f041.look(0, 10, 15, 0, -.3)")
+        p.wait_for_function("f041.detailStats().lamp.counts[0]>0")
+        updates = p.evaluate("f041.lighting.cascades.updates")
+        p.evaluate("f041.look(0, 155, 15, 0, -1.3)")
+        p.wait_for_function("f041.detailStats().lamp.counts[0]===0")
+        far = p.evaluate("f041.detailStats()")
+        for kind in stats:
+            self.assertEqual(sum(stats[kind]['counts']), sum(far[kind]['counts']))
+            self.assertGreater(far[kind]['counts'][3], 0)
+        after = p.evaluate("f041.lighting.cascades.updates")
+        self.assertGreater(after[0], updates[0])
+        self.assertEqual(after[2], updates[2])
+        p.evaluate("f041.warp(0)")
+
     def test_forest_levels(self):
         p = self.page
         p.evaluate("f041.warp(3)")
@@ -301,6 +331,31 @@ class WhitecatCoast(unittest.TestCase):
         }""")
         self.assertEqual(errors, [])
 
+    def test_daylight_defaults(self):
+        expected = dict(span=0, exposure=1.18, contact=1.05, clouds=.38, direct=4.4,
+                        fill=.26, haze=1.05, saturation=1.05, contrast=1)
+        self.assertEqual(self.page.evaluate("f041.lighting.settings"), expected)
+        values = self.page.evaluate("""() => {
+            const fields = document.querySelectorAll('#lighting-panel input')
+            for(const field of fields){
+                field.value=field.min
+                field.dispatchEvent(new Event('input'))
+            }
+            document.querySelector('#lighting-reset').click()
+            return Object.fromEntries([...fields].map(f=>[f.id.slice(9),f.valueAsNumber]))
+        }""")
+        self.assertEqual(self.page.evaluate("f041.lighting.settings"), expected)
+        self.assertEqual(values, {k:v for k,v in expected.items() if k!='span'})
+
+    def test_frame_meter(self):
+        p = self.page
+        p.evaluate("document.querySelector('#perf-open').click()")
+        p.wait_for_selector('#perf-stats b')
+        self.assertRegex(p.locator('#perf-open').inner_text(), r'\d+\.\d FPS')
+        self.assertIn('MiB', p.locator('#perf-stats').inner_text())
+        p.keyboard.press('p')
+        self.assertTrue(p.locator('#perf-stats').is_hidden())
+
     def test_gallery(self):
         gallery = self.page.context.browser.new_page()
         self.addCleanup(gallery.close)
@@ -309,6 +364,26 @@ class WhitecatCoast(unittest.TestCase):
         gallery.goto(self.url.replace("?debug", "showcase.html#fruit/7"))
         gallery.wait_for_selector("#stage canvas")
         self.assertEqual(gallery.locator('#forms [aria-pressed="true"]').inner_text(), "草莓")
+        gallery.locator("#lod-only").check()
+        supported = gallery.locator("#catalogue button:visible")
+        self.assertEqual(set(supported.evaluate_all("bs=>bs.map(b=>b.dataset.id)")),
+                         {'house','lamp','rock','oak','lemon','cherry','cypress'})
+        gallery.locator("#search").fill("住宅")
+        self.assertEqual(supported.count(), 1)
+        supported.first.click()
+        gallery.wait_for_function("location.hash==='#house'")
+        gallery.locator("#search").fill("")
+        for key in ['house', 'lamp', 'rock', 'cherry']:
+            gallery.locator(f'nav [data-id="{key}"]').click()
+            gallery.wait_for_function("key=>document.querySelector('nav [aria-pressed=true]').dataset.id===key", arg=key)
+            triangles = []
+            for level in range(4):
+                gallery.locator("#lod button").nth(level+1).click()
+                self.assertIn(f"LOD {level}", gallery.locator("#metres").inner_text())
+                triangles.append(int(gallery.locator("#tris").inner_text().replace(",", "")))
+            self.assertTrue(all(a>b>0 for a,b in zip(triangles,triangles[1:])), triangles)
+        gallery.locator("#lod button").first.click()
+        gallery.locator("#lod-only").uncheck()
         choices = gallery.locator("nav button")
         self.assertGreaterEqual(choices.count(), 8)
         for button in choices.all():

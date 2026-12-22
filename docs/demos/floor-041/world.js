@@ -1,3 +1,4 @@
+import {frameMeter} from './frame-meter.js'
 import { cafeX, marketX, plazaHalfWidth, groveX, onQuay } from './plaza.js'
 import { springView } from './valley.js'
 import { setupPlan } from './plan.js'
@@ -5,13 +6,13 @@ import { railPins, railPath, stations } from './rail.js'
 import { coastalCats, catActions } from './cats.js'
 import * as T from './three.module.min.js'
 import { fleet } from './fleet.js'
-import { coastLight, createCityLight, setupLighting, fogDensity, reliefScale } from './lighting.js'
+import { coastLight, createCityLight, setupLighting, fogDensity, loadEnvironment } from './lighting.js'
 import { buildAir } from './air.js'
 import { keeper } from './mio.js'
 import { lighthouseGround, causeway, northGround, southGround } from './scenery.js'
 import { districtGround, districtBlocked } from './districts.js'
 import {stage, milestone, pause, progressive, prebuilt, districtData} from './startup.js'
-import {debug, englishUI, requestedView, requestedCat, destination, linkOptions, settingsRequested} from './options.js'
+import {debug, englishUI, requestedView, requestedCat, destination, linkOptions, statsRequested, settingsRequested} from './options.js'
 import {lightingPanel} from './lighting-panel.js'
 import {createTown} from './town-scene.js'
 import {prepareMaterials} from './materials.js'
@@ -43,6 +44,7 @@ const resize = () => {
 }
 resize()
 window.onresize = resize
+loadEnvironment(scene)
 const town = createTown(scene, cam, stage, createCityLight())
 const {populate, foliage, coast, trees, garden, batches, twilight, texture, rnd,
   hallBays, hallPosts, hallRows, stallRows, quayBeds, quayLamps,
@@ -291,7 +293,7 @@ if (debug) {
     comparisons.set('Key' + key, button)
     bar.append(button)
   }
-  compare('B', englishUI ? 'Bump' : '凹凸', on => { ground.material.bumpScale = on ? reliefScale : 0 })
+  compare('B', englishUI ? 'Normals' : '凹凸', on => { ground.material.normalScale.setScalar(+on) })
   compare('T', englishUI ? 'Roughness' : '粗糙度', on => { roughStone.value = +on })
   compare('G', englishUI ? 'Bounce' : '反彈光', on => { bounce.value = +on })
 }
@@ -444,6 +446,10 @@ function toggle() {
 $('#hide').onclick = toggle
 onkeydown = (e) => {
   if (plan.open || train.open) return
+  if (e.code==='KeyP' && !e.ctrlKey && !e.metaKey && !e.altKey){
+    if(!e.repeat) meter.toggle()
+    return
+  }
   if (e.code === 'KeyO' && !e.ctrlKey && !e.metaKey && !e.altKey && mio.panel.hidden) {
     if (!e.repeat) panel.toggle()
     return
@@ -671,13 +677,16 @@ scene.add(beacon)
 let assembling = false, firstFrame = true
 const loadingCamera = new T.Matrix4()
 let last = performance.now()
+const meter=frameMeter(r,englishUI,statsRequested,debug,lighting.cascades)
 function tick(now) {
   let t = now * 0.001,
     dt = Math.min(0.09, (now - last) * 0.001)
   last = now
   if (!mio.panel.hidden) {
+    meter.begin()
     mio.animate(t, dt, cam)
     illustrate(mio.room)
+    meter.end(mio.room)
     requestAnimationFrame(tick)
     return
   }
@@ -717,6 +726,7 @@ function tick(now) {
     }
     loadingCamera.copy(cam.matrix)
   }
+  meter.begin()
   const walking = !hidden && !flying && !air && closeCat < 0
   mio.enter.hidden = !walking || active !== 7 || Math.hypot(pos.x-116,pos.z-218) >= 13
   const atPier = Math.abs(pos.x) < 6.3 && pos.z > 21 && pos.z < 27
@@ -746,16 +756,19 @@ function tick(now) {
   sky.material.uniforms.t.value = t
   dust.position.y = 0.53 + 0.23 * sin(t * 1.4)
   trees.update(cam)
+  town.detail.update(cam)
   if (firstFrame) stage('animation and trees')
   districtShadows(air, flying, extension)
   reflect(r, air, flying)
+  const reflectionTriangles=r.info.render.triangles
   if (firstFrame) stage('reflections and shadows')
   illustrate(scene)
+  meter.end(scene,reflectionTriangles)
   firstFrame = false
   requestAnimationFrame(tick)
 }
 const animateAir = buildAir({ T, scene, cam, renderer: r, twilight })
-const illustrate = coastLight(r, cam, twilight, lighting.settings)
+const illustrate = coastLight(r, cam, twilight, lighting.settings, town.noiseField, sky.material.uniforms.t)
 warp(0)
 if (progressive) {
   for (const index of [4,7]) tabs[index].disabled = true
@@ -800,6 +813,8 @@ setupTravel()
 if (debug)
   window.f041 = {
     lighting,
+    renderStats:r.info.render,
+    detailStats:town.detail.stats,
     walkSpeed: WALK_SPEED,
     treeCounts: trees.counts,
     stops: extension.stops,

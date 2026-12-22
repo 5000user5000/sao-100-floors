@@ -1,15 +1,17 @@
+import {market,priceTag} from './assets/signage.js'
 import { addDistricts } from './extension.js'
+import { createDetail } from './detail.js'
 import { waveMosaic } from './assets/mosaic.js'
 import { cafeX, marketX, groveX } from './plaza.js'
 import { gateBase, gateDetails } from './assets/architecture/gate.js'
 import { plantSprays } from './assets/vegetation/sprays.js'
+import { foliageLight } from './assets/materials/leaves.js'
 import { townKit } from './assets/town.js'
 import { forest } from './assets/vegetation/forest.js'
 import { harbourLine } from './harbour.js'
 import * as T from './three.module.min.js'
 import { buildCoast } from './scenery.js'
 import { buildDistricts, districtClearing, gradeHill, clearRock } from './districts.js'
-import {reliefScale} from './lighting.js'
 
 // Shared geometry factory for the interactive scene and the offline baker.
 // It never starts a renderer, attaches controls or downloads a saved layout.
@@ -40,8 +42,11 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
     m.rotation.set(rx, ry, rz)
     m.updateMatrix()
     if (!batches.has(g)) batches.set(g, [])
-    batches.get(g).push([m.matrix.clone(), new T.Color(c)])
+    batches.get(g).push([m.matrix.clone(), new T.Color(c),obj.house])
   }
+  // Offline layout and voxel builds keep the original geometry sinks.
+  const detail=cityLight ? createDetail(scene) : null
+  obj.detail=detail
   const box = (...a) => obj(cube, ...a),
     ball = (...a) => obj(sphere, ...a),
     leaf = (...a) => obj(ico, ...a),
@@ -327,7 +332,7 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
    col+=star*vec3(1.,.98,.8)*exp(-d*.017)*mix(.17,1.,shade)*(.35+.65*distFade);
    float glitter=smoothstep(.156,.28,detailWave.g+detailWave.b*.49+.025*ripple);
    col+=vec3(.91,.952,.971)*glitter*(.16+.55*distFade);
-   col=mix(col,vec3(.72,.875,1.),smoothstep(48.,210.,d));
+   col=mix(col,vec3(.47,.65,.74),smoothstep(48.,240.,d)*.72);
    gl_FragColor=vec4(col,1.);}`,
     }),
     0,
@@ -456,22 +461,15 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
   })
   paving.repeat.set(10, 4)
   const ground = flat(paving, 0, 0, -6, 80, 32)
-  const stoneMap = new T.TextureLoader().load('./assets/limestone.webp', () => {
-    relief.needsUpdate = true
-  })
+  const stoneMap = new T.TextureLoader().load('./assets/limestone.webp')
   stoneMap.colorSpace = T.SRGBColorSpace
   stoneMap.wrapS = stoneMap.wrapT = T.MirroredRepeatWrapping
   stoneMap.repeat.set(25, 10)
   stoneMap.anisotropy = 4
-  const relief = stoneMap.clone()
-  relief.colorSpace = T.NoColorSpace
-  // Both textures share the asynchronously loaded source.
-  ground.material = new T.MeshStandardMaterial({
-    map: stoneMap, bumpMap: relief, bumpScale: reliefScale, roughness: .88, roughnessMap: relief,
-  })
+  ground.material = new T.MeshStandardMaterial({map:stoneMap, roughness:.88})
   box(stone, 0, -1.51, -6, 80, 3, 32)
   const waves = waveMosaic(texture,pick)
-  let disk = mesh(new T.CircleGeometry(6.55, 96), new T.MeshLambertMaterial({ map: waves }), 0, 0.016, 0.4)
+  let disk = mesh(new T.CircleGeometry(6.55, 96), new T.MeshStandardMaterial({ map: waves, roughness:.52 }), 0, 0.016, 0.4)
   disk.rotation.x = -pi / 2
   disk.receiveShadow = true
   for (let i = -40; i < 40; i++) {
@@ -523,6 +521,7 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
       })
       // A curved canopy scatters light evenly when viewed from the reverse side.
       mat.onBeforeCompile = (sh) => {
+        foliageLight(sh,false)
         sh.uniforms.season = twilight
         sh.uniforms.clock = seaTime
         sh.vertexShader =
@@ -538,7 +537,10 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
           sh.fragmentShader.replace(
             '#include <opaque_fragment>',
             `
-      outgoingLight=mix(outgoingLight,diffuseColor.rgb*mix(vec3(1.15,1.04,1.04),vec3(.54,.32,.52),season),.51);
+      outgoingLight=mix(outgoingLight,diffuseColor.rgb*mix(vec3(.8,.86,.8),vec3(.54,.32,.52),season),mix(.14,.51,season));
+      float greenLeaf=step(diffuseColor.r,diffuseColor.g);
+      outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.213,.715,.072))),
+        (.08+.14*greenLeaf)*(1.-season));
       #include <opaque_fragment>`,
           )
       }
@@ -664,6 +666,7 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
   }
   for (let x of [cafeX(-24.5), 36]) tree(x, 0, 7.9, 1.3)
   for (let x of quayLamps) {
+    if(detail){detail.post(x,0,9.64);continue}
     cyl(x, 1.68, 9.64, 0.07, 3.36, iron)
     cyl(x, 0.3, 9.64, 0.2, 0.6, iron)
     cyl(x, 3.36, 9.64, 0.19, 0.5, 0xffdc8e)
@@ -792,9 +795,7 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
   }
   for (let j = 0; j < 4; j++) {
     let x = hallBays[j]
-    const names = ['Citron', 'Pomodoro', 'Fiorista', 'Panetteria']
-    const prices = ['Orchard   /   04', 'Riviera   /   06', 'Bouquets   /   09', 'Pane   /   05']
-    plaque(x, 2.119, 3.31, 1.38, 0.48, names[j], prices[j])
+    plaque(x,2.119,3.31,1.38,.48,c=>market(c,j))
     for (let s of [-1, 1]) cyl(x + 0.58 * s, 2.409, 3.29, 0.012, 0.34, gold)
     for (let z of stallRows) {
       for (let k = 0; k < 5; k++) {
@@ -947,18 +948,7 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
     cards.forEach(([item, price], i) => {
       c.save()
       c.translate(256 * (i % 4), 256 * Math.floor(i / 4))
-      c.fillStyle = '#fff1cf'
-      c.fillRect(0, 0, 256, 256)
-      c.strokeStyle = '#b78041'
-      c.lineWidth = 5
-      c.strokeRect(9, 12, 238, 232)
-      c.scale(1, 1.91)
-      c.fillStyle = '#143757'
-      c.font = 'italic bold 41px Georgia'
-      c.fillText(item, 128, 57, 210)
-      c.fillStyle = '#913b23'
-      c.font = 'bold 34px Georgia'
-      c.fillText('–  ' + price + '  –', 128, 109)
+      priceTag(c,item,price,i)
       c.restore()
     })
   })
@@ -984,7 +974,7 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
   const labels = new T.BufferGeometry()
   labels.setAttribute('position', new T.Float32BufferAttribute(cards, 3))
   labels.setAttribute('uv', new T.Float32BufferAttribute(cardUV, 2))
-  mesh(labels, new T.MeshBasicMaterial({ map: cardAtlas }), 0, 0, 0)
+  mesh(labels, new T.MeshLambertMaterial({ map: cardAtlas }), 0, 0, 0)
   // The rear shutters are recessed into a continuous wall, under the glass ribs.
   box(0xffedd0, hallCenter, 1.957, -9.24, 16.43, 3.92, 0.54)
   box(cream, hallCenter, 3.98, -9.24, 16.71, 0.219, 0.817)
@@ -1270,7 +1260,7 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
   }
 
   return {
-    cityLight, populate, foliage, coast, trees, garden, batches, twilight, texture, noiseField, rnd,
+    detail, cityLight, populate, foliage, coast, trees, garden, batches, twilight, texture, noiseField, rnd,
     cube, sphere, cylinder, ico, cut, hallBays, hallPosts, hallRows, stallRows, quayBeds, quayLamps,
     sky, water, disk, ground, dust, prior, mirrorCam, wetVP, wetRT, reflectedDetails, reflect,
     animateDistricts, animateHarbour, seaBreeze,

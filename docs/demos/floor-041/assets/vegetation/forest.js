@@ -47,6 +47,7 @@ export function forest(scene) {
           mesh.name = kind + '-' + form + '-LOD' + lod
           mesh.count = 0
           mesh.castShadow = true
+          mesh.receiveShadow = true
           scene.add(mesh)
           levels[lod] = mesh
         }

@@ -96,6 +96,18 @@
       .coastLinks select { color: #143b5c; background: #fffdf6 }
       #openPlan { background: #0b2947d9 }
       #openPlan:hover { background: #23537a }
+      .perf-wrap {position:relative}
+      #perf-open {pointer-events:auto;background:#102f49e6;color:white;border:1px solid #ffffff85;
+        height:32px;border-radius:7px;font:600 12px system-ui;font-variant-numeric:tabular-nums;width:78px}
+      #perf-open[aria-expanded=true] {background:#ffdb91;color:#153a51}
+      #perf-stats {position:fixed;left:14px;top:80px;background:#081e2de8;padding:12px 15px;
+        color:#cae0e6;width:246px;max-width:90vw;border-radius:7px;pointer-events:none;
+        font:12px/1.7 system-ui;text-shadow:none;letter-spacing:0}
+      #perf-stats div {display:flex;justify-content:space-between;gap:8px}
+      #perf-stats b {font:600 12px/1.7 system-ui;color:white;font-variant-numeric:tabular-nums}
+      #perf-stats div:nth-child(5),#perf-stats div:nth-child(9) {border-top:1px solid #ffffff38;margin-top:5px;padding-top:5px}
+      #perf-stats small {display:block;margin-top:8px;font:11px/1.4 system-ui;letter-spacing:0;color:#acc7d2}
+      @media(max-width:900px){#perf-stats{top:135px;line-height:1.45}}
       #plan {
         width: min(1060px, 96vw);
         height: min(940px, 94dvh);
@@ -494,6 +506,10 @@
         <a href="./showcase.html" style="pointer-events:auto;color:white;font-size:13px;margin-left:12px">素材圖鑑</a>
         <select id="fastTravel" hidden></select>
         <button id="openPlan" hidden aria-haspopup="dialog" aria-controls="plan">地圖</button>
+        <div class="perf-wrap">
+          <button id="perf-open" aria-controls="perf-stats" aria-keyshortcuts="P">FPS</button>
+          <div id="perf-stats" hidden></div>
+        </div>
       </div>
       <nav>
         <button id="walk" class="on">步行</button><button id="fly" title="F">飛行</button

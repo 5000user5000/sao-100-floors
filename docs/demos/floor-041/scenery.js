@@ -1,4 +1,6 @@
+import {harbour,tide} from './assets/signage.js'
 import { fallsSite, millSite, ridgeHeight } from './valley.js'
+import {facadeFinish} from './assets/materials/pbr.js'
 import { beacon, keeperCrossing } from './lighthouse.js'
 export { lighthouseGround } from './lighthouse.js'
 import { cafeX, marketX } from './plaza.js'
@@ -347,30 +349,18 @@ export function buildCoast({
     }
     c.putImageData(data, 0, 0)
   })
-  const paint = new T.MeshLambertMaterial({ vertexColors: true, map: atlas, side: T.DoubleSide })
+  const paint = new T.MeshStandardMaterial({ vertexColors: true, map: atlas, side: T.DoubleSide })
   paint.onBeforeCompile = (sh) => {
     sh.uniforms.evening = twilight
     sh.uniforms.weatherMap = { value: noiseField }
     sh.vertexShader =
       'varying vec3 site;\n' +
       sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n site=position;')
-    sh.fragmentShader =
-      'varying vec3 site;uniform sampler2D weatherMap;uniform float evening;\n' +
-      sh.fragmentShader.replace(
+    facadeFinish(sh)
+    sh.fragmentShader = sh.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
-   // Anchor weathering in metres to break up repeated panels of the atlas.
-   vec2 wall=vec2(site.x+.68*site.z,site.y+.34*site.z-.17*site.x);
-   vec3 patchNoise=texture2D(weatherMap,wall*.061).rgb-.5;
-   vec3 grit=texture2D(weatherMap,wall*.64).rgb-.5;
-   float streak=texture2D(weatherMap,wall*vec2(.28,.031)).r-.5;
-   float worn=smoothstep(-.12,.19,patchNoise.r+grit.g*.55+streak*.52);
-   float baseStain=(1.-smoothstep(-.24,1.6,site.y))*(1.-smoothstep(9.,10.,site.z));
-   outgoingLight*=clamp(1.+.36*grit.b+.46*patchNoise.g+.23*streak,.76,1.23);
-   outgoingLight*=mix(vec3(1.),vec3(.91,.84,.75),worn*.61);
-   outgoingLight*=mix(vec3(1.),vec3(.61,.67,.64),baseStain*worn);
-   vec3 tint=diffuseColor.rgb;
-   if(vMapUv.y<.75 && vMapUv.y>.493 && tint.b>tint.r*1.8 && tint.g>.012)
+   if(pane)
     outgoingLight+=evening*vec3(1.,.52,.19)*(.22+vColor.r*.86);
    if(evening>.1&&site.y<3.8&&site.z>9.82&&site.z<27.&&abs(site.x)<7.){
     vec2 v=vec2(abs(site.x),site.z);
@@ -389,13 +379,14 @@ export function buildCoast({
     ix = []
   // Street blocks share a quad index pattern. Store vertex attributes once
   // per block and leave movable decorations and instanced trim to the kit.
-  let restored, recording, blockIndex
+  let restored, recording, blockIndex, quads=0, houses=[]
   function facades(saved,capture) {
     restored = saved?.blocks
     recording = capture ? (capture.blocks = []) : null
     blockIndex = 0
   }
   function face(id, tint, a, b, c, d, shade = [1, 1, 1, 1]) {
+    quads++
     if (restored) return
     const k = pos.length / 3,
       col = new T.Color(tint),
@@ -431,6 +422,9 @@ export function buildCoast({
       g.computeVertexNormals()
       if (recording) recording.push(g.attributes)
     }
+    if(houses.length) obj.detail.facades(g,houses)
+    houses=[]
+    quads=0
     g.computeBoundingSphere()
     const group = new T.Mesh(g, paint)
     group.receiveShadow = group.castShadow = true
@@ -447,7 +441,7 @@ export function buildCoast({
     const p = (u, v, w = 0) => [x + C * u + S * w, y + v, z - S * u + C * w]
     const block = (c, u, v, w, b, h, d, roll = 0) => box(c, ...p(u, v, w), b, h, d, 0, a, roll)
     const panel = (id, c, u, v, w, b, h, s) =>
-      !restored && face(id, c, p(u - b / 2, v, w), p(u + b / 2, v, w), p(u + b / 2, v + h, w), p(u - b / 2, v + h, w), s)
+      restored ? quads++ : face(id, c, p(u - b / 2, v, w), p(u + b / 2, v, w), p(u + b / 2, v + h, w), p(u - b / 2, v + h, w), s)
     return { p, block, panel }
   }
 
@@ -461,6 +455,12 @@ export function buildCoast({
     const step = 2.94 + rand() * 0.43,
       h = step * floors,
       peak = 1.22 + rand() * 0.85
+    if(obj.detail){
+      obj.house=obj.detail.group('house',x,y+h*.5,z)
+      obj.house.windows=[]
+      obj.house.start=quads
+      houses.push(obj.house)
+    }
     const { block, p } = frame(x, y, z, a),
       style = pick([4, 5, 6, 7])
     const r = w / 2 + 0.32,
@@ -475,6 +475,7 @@ export function buildCoast({
     } else {
       // Hipped terracotta roof with field tiles and rounded cap courses.
       const ridge = r - Math.min(r * 0.82, l * (rand() > 0.5 ? 0.78 : 0.34))
+      if(obj.house) obj.house.roofShape={r,l,ridge,h,peak,p,roof}
       for (let s of signs) {
         const A = p(-s * r, h + 0.1, s * l),
           B = p(s * r, h + 0.1, s * l),
@@ -522,6 +523,7 @@ export function buildCoast({
             width,
             height,
           )
+          if(obj.house) obj.house.windows.push({pt,u,v,height,width,tint,door,arched:style%2})
           if (near || side === 0) {
             bar(chalk, u, v - 0.036, 0.1, width + 0.21, 0.142, 0.35)
             if (!door) {
@@ -561,6 +563,8 @@ export function buildCoast({
         for (let k = 0; k < b; k += 0.55) bar(oak, k - b * 0.5 + 0.28, h - 0.19, 0.18, 0.13, 0.21, 0.42)
       }
     }
+    if(obj.house) obj.house.end=quads
+    obj.house=null
   }
   function cypress(x, y, z, h) {
     solids.push([x, z, 0.3, y + h])
@@ -638,6 +642,7 @@ export function buildCoast({
     // The colour is drawn first so a cleared boulder leaves the random stream unchanged.
     if (!placed && clearRock?.(x, z, r)) return
     solids.push([x, z, r * 0.8, y + r * ratio])
+    if(obj.detail) return obj.detail.rock(x,y,z,r,ratio,ang,col)
     const point = (j, k) => {
       const a = (j * pi) / 4
       const w = r * (1 + 0.19 * cos(a * 3 + ang)) * [0.93, 1, 0.68, 0.43][k]
@@ -669,7 +674,7 @@ export function buildCoast({
   const { x: lx, z: lz } = beacon
   const entrance = a => abs(a - beacon.angle) < 0.35
   const light = (a, y, r) => [lx + r * sin(a), y, lz + r * cos(a)]
-  if (modelsOnly) return {house, frame, flush, lighthouse, watermill, emeraldFalls, buildCrossing, belvedere, rock}
+  if (modelsOnly) return {paint,house, frame, flush, lighthouse, watermill, emeraldFalls, buildCrossing, belvedere, rock}
 
   // Rows are staggered around lanes to keep the gate sightline open.
   for (let [i, z, y] of [
@@ -1455,39 +1460,10 @@ export function buildCoast({
     return waveFlag
   }
 
-  // Porcelain plaques and glass chimes on the quay. The signs are readable from both sides.
-  function enamel(x, y, z, w, h, label, sub, yaw, light = false) {
-    const map = texture(512, (c) => {
-      c.fillStyle = light ? '#ffecc6' : '#103958'
-      c.fillRect(0, 0, 512, 512)
-      c.strokeStyle = light ? '#1b5281' : '#f5c479'
-      for (let k of [6, 14]) {
-        c.lineWidth = k === 6 ? 5 : 1.5
-        c.strokeRect(k, k * 1.65, 512 - 2 * k, 512 - k * 3.3)
-      }
-      c.save()
-      c.scale(1, w / h)
-      c.translate(256, (256 * h) / w)
-      c.fillStyle = light ? '#174f79' : '#ffedc4'
-      c.textAlign = 'center'
-      c.font = 'bold 54px Georgia'
-      c.fillText(label, 0, 5, 439)
-      c.fillStyle = light ? '#ad6234' : '#eab969'
-      c.font = 'italic 29px Georgia'
-      c.fillText(sub, 0, 45, 341)
-      for (let s of signs) {
-        c.beginPath()
-        c.moveTo(s * 129, 34)
-        c.lineTo(s * 171, 33)
-        c.lineTo(s * 185, 26)
-        c.lineTo(s * 198, 33)
-        c.lineTo(s * 185, 40)
-        c.lineTo(s * 171, 35)
-        c.fill()
-      }
-      c.restore()
-    })
-    const plane = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshLambertMaterial({ map, emissive: 0x251711 }))
+  function enamel(x,y,z,w,h,paint,yaw) {
+    const map=texture(1024,paint)
+    map.anisotropy=8
+    const plane=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map,roughness:.67}))
     plane.position.set(x, y, z)
     plane.rotation.y = yaw
     scene.add(plane)
@@ -1495,7 +1471,7 @@ export function buildCoast({
   const animateCrossing = buildCrossing()
   function buildCrossing(part) {
     return keeperCrossing({
-      part, T, scene, waves, twilight, face, flush, frame, stoneArch, enamel,
+      part, T, scene, waves, twilight, face, flush, frame, stoneArch, enamel, tide,
       cyl, rod, obj, cone, ball, rim, leaf, cluster, chalk, honey, teal, navy,
     })
   }
@@ -1536,8 +1512,8 @@ export function buildCoast({
   box(0x79442c, 0, 4.487, 10.08, 5.43, 0.201, 0.218)
   box(honey, 0, 4.56, 10.08, 5.57, 0.043, 0.234)
   box(navy, 0, 3.921, 10.08, 2.42, 0.665, 0.155)
-  enamel(0, 3.92, 10.171, 2.38, 0.632, 'WHITECAT', 'Port  041', 0)
-  enamel(0, 3.92, 9.989, 2.38, 0.632, 'EVERSUMMER', 'Quay  01', pi)
+  enamel(0, 3.92, 10.171, 2.38, 0.632, c=>harbour(c,false), 0)
+  enamel(0, 3.92, 9.989, 2.38, 0.632, c=>harbour(c,true), pi)
 
   for (let x of [-1.91, 1.91]) {
     const s = Math.sign(x)
@@ -1988,6 +1964,7 @@ export function buildCoast({
   scene.add(mistCloud)
   const drop = new T.Object3D()
   // Builders shared with the outer districts; their random stream continues after the coast.
+  animateCoast.paint = paint
   animateCoast.kit = {
     house, facades, belvedere, cypress, crown, frame, flush, solids, hills, plank, pile, crate, lobsterPot, lifeRing, waveTile,
     rock: (x, y, z, r, ratio, ang) => rock(x, y, z, r, ratio, ang, true),

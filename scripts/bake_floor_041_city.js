@@ -56,8 +56,9 @@ export function bakeCity({T, town, scene, daylight, capture, extension}) {
   }
 
   const sun = daylight.offset.clone().normalize()
-  const rays = Array.from({length:48},(_,i)=>{
-    const y=(i+.5)/24-1, r=Math.sqrt(1-y*y), angle=i*2.39996323
+  const samples = 96
+  const rays = Array.from({length:samples},(_,i)=>{
+    const y=2*(i+.5)/samples-1, r=Math.sqrt(1-y*y), angle=i*2.39996323
     return [r*Math.cos(angle), y, r*Math.sin(angle)]
   })
   function direct(x,y,z) {
@@ -83,17 +84,17 @@ export function bakeCity({T, town, scene, daylight, capture, extension}) {
     const visibility=[]
     for (const [layer,lift] of [1.25,4.5,10].entries()) {
       const Y=h+2+lift
-      let r=0,g=0,b=0,sky=0
+      let r=0,g=0,b=0,sky=1
       for (const [dx,dy,dz] of rays) {
         let i=X,j=Y,k=Z
         for (let step=0;step<22;step++) {
           const u=i+dx,v=j+dy,w=k+dz
-          if (!inside(u,v,w)) {
-            if (dy>0) sky+=2/rays.length
-            break
-          }
+          if (!inside(u,v,w)) break
           const id=grid[index(u,v,w)]
           if (id) {
+            // Blend hemispherical visibility with cosine-weighted sky light.
+            // Nearby walls close off alleys more than distant silhouettes.
+            if (dy>0) sky-=2/rays.length*(.55+.9*dy)/(1+.047*step)
             const cosine=Math.floor(v)!==Math.floor(j) ? -Math.sign(dy)*sun.y :
               Math.floor(u)!==Math.floor(i) ? -Math.sign(dx)*sun.x : -Math.sign(dz)*sun.z
             const sunlight=cosine>0 ? cosine*direct(i,j,k) : 0
@@ -103,7 +104,6 @@ export function bakeCity({T, town, scene, daylight, capture, extension}) {
             b+=(id&255)*weight*(.16+tint.b*sunlight)
             break
           }
-          if (step===21 && dy>0) sky+=2/rays.length
           i=u;j=v;k=w
         }
       }

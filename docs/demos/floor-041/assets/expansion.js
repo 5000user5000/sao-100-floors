@@ -1,3 +1,4 @@
+import {attachFinish} from './materials/pbr.js'
 import {streetFurniture} from './street/courts.js'
 import {gateBase, gateDetails} from './architecture/gate.js'
 import {streetLamp} from './street/lamp.js'
@@ -34,6 +35,7 @@ export function modelTools(T,texture) {
     waves ??= waveMosaic(texture,colors=>colors[Math.floor(kit.rand()*colors.length)])
     const coast=buildCoast({...options(context),modelsOnly:true,plant,waves,
       texture:(n,paint)=> n===2048 ? (atlas ??= texture(n,paint)) : texture(n,paint)})
+    attachFinish(coast.paint,'./assets/materials/facade-nr.png')
     return {...coast,rand:kit.rand}
   }
   return {options,model,twilight}
@@ -75,7 +77,7 @@ export const expansionExhibits=[
   coast('courtyard','街角庭院','Courtyard seating and fountain',(m,k,f)=>streetFurniture(m,k).court(0,0,0,0,f),
     ['花蔭涼棚','雙泉水缽','陶甕長椅']),
   coast('falls','翡翠瀑布','Emerald falls',m=>m.emeraldFalls()),
-  coast('house','山城街屋','Hilltown houses',(m,k,f)=>{
+  coast('house','住宅・山城街屋','Hilltown houses',(m,k,f)=>{
     const [width,depth,floors,x]=[[4.4,4,1,0],[6,4.8,2,3],[7.7,5.6,3,1]][f]
     m.house(x,0,0,width,depth,floors,0,true)
   },['單層小屋','雙層街屋','屋頂露台']),

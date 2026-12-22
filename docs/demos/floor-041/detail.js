@@ -1,0 +1,206 @@
+import {residenceRelief,reliefMaterial} from './assets/architecture/residence.js'
+import * as T from './three.module.min.js'
+
+const limits={house:[15000,4000,800,150],rock:[600,180,48,12],lamp:[1200,300,60,12]}
+export const edges={house:[24,60,130],rock:[18,52,110],lamp:[18,46,98]}
+export const detailLevel=(kind,distance)=>edges[kind].filter(c=>distance>c).length
+const cost=g=>(g.index?.count ?? g.attributes.position.count)/3
+
+// All levels share a silhouette. Fractures follow the same deterministic field
+// so that a coarser shoreline does not move as the camera crosses a threshold.
+function boulder(level,seed) {
+  const g=level===3 ? new T.BoxGeometry() :
+    level===2 ? new T.SphereGeometry(1,8,4).toNonIndexed() :
+    new T.IcosahedronGeometry(1,[4,2][level])
+  const p=g.attributes.position, colors=[]
+  const v=new T.Vector3()
+  for(let i=0;i<p.count;i++){
+    v.fromBufferAttribute(p,i).normalize()
+    const {x,y,z}=v
+    const bed=Math.sin(12*y+2*x+seed)
+    const split=Math.sin(5*x+3*z+seed)*Math.cos(4*z-y*3)
+    const scale=(level===3 ? 1.19 : 1)+.13*split+.045*bed
+    const bevel=a=>Math.sign(a)*Math.pow(Math.abs(a),.74)
+    p.setXYZ(i,bevel(x)*scale+.11*y,.15+.85*bevel(y)*scale+.1*x,.81*bevel(z)*scale)
+    const dry=.69+.2*y+.08*bed+.09*split
+    colors.push(dry,dry*.97,dry*.94)
+  }
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  g.computeVertexNormals()
+  return g
+}
+
+function lamp(level) {
+  const outline=[
+    [.21,0],[.21,.08],[.16,.12],[.14,.44],[.11,.49],[.075,.66],
+    [.073,2.8],[.13,2.91],[.22,3],[.27,3.03],[.19,3.08],[.22,3.59],
+    [.37,3.61],[.37,3.66],[.23,3.72],[.1,3.9],[.07,4.03],[0,4.16],
+  ]
+  const rings=[outline,[0,3,5,6,9,10,11,12,13,15,17].map(i=>outline[i]),
+    [5,6,10,11,12,17].map(i=>outline[i]),[[.088,0],[.088,3.03],[.23,3.75]]][level]
+  if(level===2) rings[0]=[.1,0]
+  const sides=[32,14,6,3][level]
+  const g=new T.LatheGeometry(rings.map(([x,y])=>new T.Vector2(x,y)),sides)
+  const colors=[]
+  for(let i=0;i<=sides;i++) for(const [,y] of rings){
+    const glass=y>=3.06 && y<=3.6 || level===3 && y>3
+    const color=glass ? (level===0 && i%8===0 ? 0x19354b : 0xffde91) : y>3.95 || y===3.03 ? 0xd09039 : 0x19354b
+    colors.push(...new T.Color(color).toArray())
+  }
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  return g
+}
+
+export function createDetail(scene) {
+  const relief=reliefMaterial()
+  const groups=[], pools=new Map(), last=new T.Vector3(Infinity,0,0)
+  const rocks=Array.from({length:4},(_,seed)=>[0,1,2,3].map(i=>boulder(i,seed)))
+  const lamps=[0,1,2,3].map(lamp)
+  const stone=new T.MeshStandardMaterial({vertexColors:true,roughness:.84})
+  stone.onBeforeCompile=sh=>{
+    sh.vertexShader='varying vec3 coastPoint;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n coastPoint=(instanceMatrix*vec4(position,1.)).xyz;')
+    sh.fragmentShader='varying vec3 coastPoint;\n'+sh.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      float wet=1.-smoothstep(-1.18,-.63,coastPoint.y+.05*sin(coastPoint.x*6.));
+      float roughnessFactor=mix(.85,.23,wet);
+      diffuseColor.rgb*=1.-.44*wet;
+    `)
+  }
+  const iron=new T.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.35})
+  iron.onBeforeCompile=sh=>{
+    sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      'totalEmissiveRadiance+=smoothstep(.73,.97,vColor.r)*vColor.rgb*.8;')
+  }
+  function group(kind,x,y,z){
+    last.x=Infinity
+    const item={kind,center:new T.Vector3(x,y,z),level:-1,parts:[],used:[0,0,0,0]}
+    groups.push(item)
+    return item
+  }
+  // Compact only the index buffer when a house enters or leaves LOD3.
+  // Unrelated quads in the same block keep their original indices.
+  const blocks=new Set(), changed=new Set()
+  function facades(g,houses){
+    const original=g.index.array.slice(), uv=g.attributes.uv
+    function refresh(){
+      let cursor=0, offset=0
+      function copy(indices){
+        g.index.array.set(indices,offset)
+        offset+=indices.length
+      }
+      for(const house of houses){
+        if(house.level!==3) continue
+        copy(original.subarray(cursor,house.start*6))
+        copy(house.skyline)
+        cursor=house.end*6
+      }
+      copy(original.subarray(cursor))
+      g.setDrawRange(0,offset)
+      g.index.needsUpdate=true
+    }
+    for(const house of houses){
+      const shell=[], shutters=[]
+      for(let i=house.start;i<house.end;i++){
+        const tile=Math.floor(uv.getX(i*4)*4)+4*Math.floor((1-uv.getY(i*4))*4)
+        const target=tile===10 ? shutters : shell
+        target.push(...original.subarray(i*6,i*6+6))
+      }
+      // Keep doors and windows on every side. Add shutter pairs evenly.
+      const pairs=Math.min(shutters.length/12,Math.max(0,Math.floor((414-shell.length)/12)))
+      house.skyline=shell
+      for(let i=0;i<pairs;i++){
+        const k=Math.floor(i*shutters.length/(12*pairs))*12
+        house.skyline.push(...shutters.slice(k,k+12))
+      }
+      house.used.fill(2*(house.end-house.start))
+      house.used[3]=house.skyline.length/3
+      house.refresh=refresh
+    }
+  }
+  function part(item,variants,mat,matrix,color){
+    last.x=Infinity
+    item.pending=true
+    const levels=variants.map((g,i)=>{
+      // Prefer a cheaper profile over losing a whole window sill or rail.
+      if(g && i===0 && item.used[0]+cost(g)>limits[item.kind][0]) g=variants[1]
+      if(!g || item.used[i]+cost(g)>limits[item.kind][i]) return null
+      item.used[i]+=cost(g)
+      if(!pools.has(g)) pools.set(g,{g,mat,list:new Set()})
+      return pools.get(g)
+    })
+    item.parts.push({levels,matrix,color})
+  }
+  const dowel=new T.CylinderGeometry(1,1,1,6,1,true)
+  function trim(house,g,box,material,matrix,color){
+    const e=matrix.elements
+    const size=[0,4,8].map(i=>Math.hypot(e[i],e[i+1],e[i+2]))
+    const span=Math.max(...size), thickness=Math.min(...size)
+    const middle=box ? g : dowel
+    const distant=span>1.05 && thickness>.08 ? middle : null
+    const skyline=box && span>3 && thickness>.14 ? g : null
+    part(house,[g,middle,distant,skyline],material,matrix,color)
+  }
+  function rock(x,y,z,r,h,a,color){
+    const matrix=new T.Matrix4().makeRotationY(a).scale(new T.Vector3(r,r*h,r)).setPosition(x,y,z)
+    part(group('rock',x,y,z),rocks[Math.abs(Math.floor(x+z))%4],stone,matrix,new T.Color(color))
+  }
+  function post(x,y,z,height=4.16){
+    const matrix=new T.Matrix4().makeScale(1,height/4.16,1).setPosition(x,y,z)
+    part(group('lamp',x,y+height*.5,z),lamps,iron,matrix,new T.Color(0xffffff))
+  }
+  function update(camera,forced){
+    if(last.distanceToSquared(camera.position)<.25) return
+    last.copy(camera.position)
+    for(const item of groups){
+      const distance=item.center.distanceTo(last), cuts=edges[item.kind], i=item.level
+      if(!item.pending && i>=0 && distance>(cuts[i-1]??0)-2 && distance<(cuts[i]??Infinity)+2) continue
+      item.level=forced ?? detailLevel(item.kind,distance)
+      if(item.windows && item.level===0 && !item.relief){
+        const geometry=residenceRelief(item,limits.house[0]-item.used[0])
+        item.relief=new T.Mesh(geometry,relief)
+        item.relief.castShadow=item.relief.receiveShadow=true
+        item.used[0]+=cost(geometry)
+        scene.add(item.relief)
+      }
+      if(item.relief) item.relief.visible=item.level===0
+      if(item.refresh && (i===3 || item.level===3)) blocks.add(item.refresh)
+      for(const piece of item.parts){
+        const prev=piece.levels[i], next=piece.levels[item.level]
+        if(!item.pending && prev===next) continue
+        if(prev){prev.list.delete(piece);changed.add(prev)}
+        if(next){next.list.add(piece);changed.add(next)}
+      }
+      item.pending=false
+    }
+    for(const refresh of blocks) refresh()
+    blocks.clear()
+    for(const pool of changed){
+      const {g,list,mat}=pool
+      let mesh=pool.mesh
+      if(!list.size){if(mesh) mesh.visible=false; continue}
+      if(!mesh || mesh.instanceMatrix.count<list.size){
+        if(mesh){scene.remove(mesh);mesh.dispose()}
+        mesh=pool.mesh=new T.InstancedMesh(g,mat,Math.ceil(list.size*1.25))
+        mesh.castShadow=mesh.receiveShadow=true
+        scene.add(mesh)
+      }
+      mesh.visible=true
+      mesh.count=list.size
+      let index=0
+      for(const {matrix,color} of list){mesh.setMatrixAt(index,matrix); mesh.setColorAt(index++,color)}
+      mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
+      mesh.computeBoundingSphere()
+    }
+    changed.clear()
+  }
+  function stats(){
+    const result={}
+    for(const {kind,level,used} of groups){
+      const row=result[kind]??={counts:[0,0,0,0],peak:[0,0,0,0]}
+      if(level>=0) row.counts[level]++
+      used.forEach((n,i)=>row.peak[i]=Math.max(row.peak[i],n))
+    }
+    return result
+  }
+  return {facades,group,trim,part,post,rock,update,stats}
+}

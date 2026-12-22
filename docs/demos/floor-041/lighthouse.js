@@ -40,7 +40,7 @@ export function lighthouseGround(x, z) {
 // island has two exits and a low tide dial, leaving the view across the bay open.
 export function keeperCrossing({
   part,
-  T, scene, waves, twilight, face, flush, frame, stoneArch, enamel,
+  T, scene, waves, twilight, face, flush, frame, stoneArch, enamel, tide,
   cyl, rod, obj, cone, ball, rim, leaf, cluster, chalk, honey, teal, navy,
 }) {
   const lamp = ([x, y, z]) => {
@@ -80,7 +80,7 @@ export function keeperCrossing({
       [2.56, 1.86, 0.09, honey], [2.69, 1.92, 0.17, chalk], [2.81, 1.73, 0.07, navy],
     ]) cyl(64, y, 30, r, h, tint)
     for (const [a, label] of [[4.146, 'WEST QUAY'], [pi / 2, 'EAST CAPE']]) {
-      enamel(...P(a, 2.24, 1.77), 1.59, 0.54, 'TIDE DIAL', label, a)
+      enamel(...P(a, 2.24, 1.77), 1.59, 0.54, c=>tide(c,label), a)
     }
     // A brass armillary with a luminous sun, a circling moon and twelve hour studs.
     rim(64, 4.31, 30, 1.56, 0.075, honey, 0, 1.29)

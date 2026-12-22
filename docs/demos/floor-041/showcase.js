@@ -1,6 +1,7 @@
 import * as T from './three.module.min.js'
 import { residents, catActions } from './cats.js'
 import { catalogue, components, previewLibrary } from './assets/registry.js'
+import { detailLevel, edges } from './detail.js'
 import { levelAt } from './assets/vegetation/trees.js'
 import { surfaceAtlas } from './assets/materials/surfaces.js'
 
@@ -39,6 +40,7 @@ disc(1,-0.013,0.038,0xf3f1dd)
 disc(0.94,0.007,0.005,0xc19550)
 disc(0.932,0.01,0.004,0xf8f7eb)
 scene.add(stand)
+const supportsLOD = item=>item.tree || Object.hasOwn(edges,item.id)
 const selected = () => catalogue.find(a=>a.id===location.hash.slice(1).split('/')[0]) || catalogue[0]
 let asset = selected(), form = 0, manual = -1, wire = false
 let yaw, pitch, zoom, active, scale, target, drag
@@ -77,7 +79,7 @@ function lightStage() {
 function show() {
   if (asset.id==='cat') return showCat()
   const distance = Number($('distance').value)
-  const lod = !asset.tree ? 0 : manual===-1 ? levelAt(distance) : manual
+  const lod = !supportsLOD(asset) ? 0 : manual!==-1 ? manual : asset.tree ? levelAt(distance) : detailLevel(asset.id,distance)
   $('distance').disabled = manual!==-1
   $('metres').textContent = (manual===-1 ? distance+' m  ·  ' : '')+'LOD '+lod
   pressed('lod',manual+1)
@@ -228,8 +230,8 @@ function choose() {
   renderer.setSize(150,150,false)
   $('name').textContent = asset.name
   $('en').textContent = asset.en
-  $('levels').hidden = !asset.tree
-  $('surface').hidden = !atlas || asset.tree || ['skiff','sail','paving','flowers','fruit','produce','pastry','bread','tart','bottle','mug','trade-sign','vine','grapes','lavender'].includes(asset.id)
+  $('levels').hidden = !supportsLOD(asset)
+  $('surface').hidden = !atlas || asset.tree || ['rock','lamp'].includes(asset.id) || ['skiff','sail','paving','flowers','fruit','produce','pastry','bread','tart','bottle','mug','trade-sign','vine','grapes','lavender'].includes(asset.id)
   const isCat = asset.id==='cat'
   if (!isCat) {
     options.delete('cat')
@@ -260,6 +262,7 @@ function choose() {
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===asset.id))
   const selectedButton = $('catalogue').querySelector('[aria-pressed=true]')
   if (selectedButton.hidden) {
+    if(!supportsLOD(asset)) $('lod-only').checked=false
     $('search').value = ''
     $('search').oninput()
   }
@@ -288,11 +291,16 @@ $('search').oninput = () => {
   const buttons = $('catalogue').querySelectorAll('button')
   catalogue.forEach(({name,en,category,id},i)=>{
     const names = id==='cat' ? residents.map(c=>c.name+' '+c.en+' '+c.area).join(' ') : ''
-    buttons[i].hidden = ![name,en,category,id,names].join(' ').toLowerCase().includes(query)
+    buttons[i].hidden = ($('lod-only').checked && !supportsLOD(catalogue[i])) || ![name,en,category,id,names].join(' ').toLowerCase().includes(query)
     if (!buttons[i].hidden) matches.add(category)
   })
   $('catalogue').querySelectorAll('h2').forEach(h=>h.hidden=!matches.has(h.textContent))
   $('empty').hidden = !!matches.size
+}
+$('lod-only').onchange = ()=>{
+  $('search').oninput()
+  const first=$('catalogue').querySelector('button:not([hidden])')
+  if(first && $('lod-only').checked && !supportsLOD(asset)) location.hash=first.dataset.id
 }
 $('surface').onclick = () => {
   surfaces.enabled.value = 1-surfaces.enabled.value

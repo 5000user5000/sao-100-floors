@@ -2,6 +2,7 @@
 
 Requires Python Playwright and its bundled headless Chromium shell.
 Run python scripts/build_floor_041.py to refresh the layout.
+Use --pbr to build surface maps and a daylight reflection probe.
 Use --quay to bake the high-resolution quay probes or --city to bake the district probes. Use --compare to benchmark.
 """
 import argparse
@@ -24,21 +25,36 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
-def offline_scene(page, url):
+def offline_scene(page, url, pbr=False):
     # Only the build process supplies this entry point. No WebGL or animation loop.
     page.route("**/offline.html", lambda route: route.fulfill(
         content_type="text/html", body="<!doctype html><body></body>"))
     page.goto(url.split("?")[0] + "offline.html")
-    page.evaluate("""async () => {
+    page.evaluate("""async pbr => {
       const T = await import('./three.module.min.js')
       const {createTown} = await import('./town-scene.js')
-      const {daylight} = await import('./lighting.js')
+      const {daylight,createCityLight} = await import('./lighting.js')
       const scene = new T.Scene()
-      const town = createTown(scene, new T.PerspectiveCamera())
+      const town = createTown(scene, new T.PerspectiveCamera(), undefined, pbr ? createCityLight() : undefined)
       const capture = {}
       const extension = await town.populate({capture})
       window.build = {T, scene, town, daylight, capture, extension}
+    }""", pbr)
+
+
+def bake_pbr(page):
+    source = Path(__file__).with_name("bake_floor_041_pbr.js")
+    page.route("**/bake-pbr.js", lambda route: route.fulfill(
+        content_type="text/javascript", path=source))
+    page.wait_for_load_state("networkidle")
+    maps = page.evaluate("""async () => {
+      const {bakePBR} = await import('./bake-pbr.js')
+      return bakePBR(window.build)
     }""")
+    for name, image in maps.items():
+        data = base64.b64decode(image)
+        (ROOT / FLOOR / "assets/materials" / name).write_bytes(data)
+        print(name, len(data), "bytes")
 
 
 def bake_quay(page):
@@ -123,6 +139,7 @@ if __name__ == "__main__":
     mode.add_argument("--compare", action="store_true")
     mode.add_argument("--city", action="store_true")
     mode.add_argument("--quay", action="store_true")
+    mode.add_argument("--pbr", action="store_true")
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT))) as server, sync_playwright() as driver:
         Thread(target=server.serve_forever, daemon=True).start()
@@ -133,8 +150,10 @@ if __name__ == "__main__":
         else:
             page = browser.new_page()
             page.on("pageerror", lambda error: print(error, flush=True))
-            offline_scene(page, link)
-            if args.quay:
+            offline_scene(page, link, args.pbr)
+            if args.pbr:
+                bake_pbr(page)
+            elif args.quay:
                 bake_quay(page)
             elif args.city:
                 bake_city(page)

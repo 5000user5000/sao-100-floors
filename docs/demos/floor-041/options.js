@@ -2,6 +2,7 @@ const query = new URLSearchParams(location.search)
 export const debug = query.has('debug') && query.get('debug') !== '0'
 export const englishUI = query.get('lang') === 'en'
 export const requestedView = query.get('view')
+export const statsRequested = location.hash === '#stats'
 export const settingsRequested = () => location.hash === '#settings'
 export const requestedCat = query.get('cat')
 export const destination = query.get('stop')

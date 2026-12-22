@@ -246,6 +246,7 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
       blockLot(u,v,width,.45,a)
       if(random()<.39) {
         lamps++
+        if(batch.obj.detail){batch.obj.detail.post(X,y,Z,3.24);continue}
         cyl(X,y+1.56,Z,.063,3.08,iron)
         cyl(X,y+.65,Z,.12,1.05,teal)
         for(const h of [1.21,2.64,3.14])cyl(X,y+h,Z,.14,.07,gold)

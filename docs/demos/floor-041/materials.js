@@ -1,17 +1,19 @@
 import { sceneProfiles } from './assets/profiles.js'
+import {attachFinish} from './assets/materials/pbr.js'
 import { surfaceAtlas } from './assets/materials/surfaces.js'
 import * as T from './three.module.min.js'
 import {cafeX, marketX} from './plaza.js'
 
-export function prepareMaterials(scene, town, stage) {
+export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/materials/'+name) {
   const {noiseField, twilight, texture, batches, cube, sphere, cylinder, ico, cut,
     reflectedDetails, hallBays, ground, disk, wetVP, wetRT} = town
   const bounce = town.cityLight.bounce, roughStone = {value:1}
   // Grain and salt pitting, mapped in world space to preserve scale on instances
   const surfaces = surfaceAtlas()
-  const material = new T.MeshLambertMaterial({ side: T.DoubleSide })
+  attachFinish(town.coast.paint,mapURL('facade-nr.png'))
+  const material = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness:.75 })
   const smoothMaterial = material.clone()
-  smoothMaterial.defines = {SMOOTH_FINISH: 1}
+  smoothMaterial.defines.SMOOTH_FINISH = 1
   smoothMaterial.onBeforeCompile = material.onBeforeCompile = function (sh) {
     sh.uniforms.coastNoise = { value: noiseField }
     sh.uniforms.dusk = twilight
@@ -21,6 +23,16 @@ export function prepareMaterials(scene, town, stage) {
         '#include <project_vertex>',
         '#include <project_vertex>\n site=(instanceMatrix*vec4(position,1.)).xyz;',
       )
+    sh.fragmentShader = sh.fragmentShader.replace('#include <metalnessmap_fragment>', `
+      float metalnessFactor=0.;
+      #ifndef SMOOTH_FINISH
+        bool metal=finish.x>.5 && finish.y<.5;
+        bool timber=finish.x<.5 && finish.y<.5;
+        bool pane=distance(vColor.rgb,vec3(.008,.055,.1384))<.007;
+        metalnessFactor=metal && !pane ? .69 : 0.;
+        roughnessFactor=pane ? .14 : clamp((metal ? .34 : timber ? .67 : .89)+.32*relief,.23,.98);
+      #endif
+    `)
     sh.fragmentShader =
       'uniform float dusk;uniform sampler2D coastNoise;varying vec3 site;\n' +
       sh.fragmentShader
@@ -52,9 +64,6 @@ export function prepareMaterials(scene, town, stage) {
           '#include <opaque_fragment>',
           `
    vec3 base=vColor.rgb;
-   // Sun-facing edges pick up warm skylight. Cool fill keeps shaded joinery legible.
-   float edgeLight=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-   outgoingLight+=mix(vec3(.009,.017,.032),vec3(.075,.061,.037),edgeLight)*(1.-dusk);
    if(base.r>.97 && base.g>.60 && base.b>.13 && base.b<.46 && site.y>1.93)
      outgoingLight+=vec3(.24,.18,.076)+dusk*vec3(1.,.66,.19);
    if(distance(base,vec3(.008,.055,.1384))<.007 && (site.z< -2.6 || site.z>60.))
@@ -113,6 +122,10 @@ export function prepareMaterials(scene, town, stage) {
           sz = Math.hypot(e[0], e[1], e[2]),
           h = Math.hypot(e[4], e[5], e[6])
         let geom = profile ?? g
+        if(item[2]){
+          town.detail.trim(item[2],g,g===cube,material,item[0],item[1])
+          continue
+        }
         const x = e[12],
           z = e[14],
           far = (Math.abs(x) > 38 && !(x < -34 && x > -76 && z > -14 && z < 16) && !(x > 33 && x < 50 && z > -4 && z < 14)) || z > 35 || z < -26
@@ -287,11 +300,7 @@ export function prepareMaterials(scene, town, stage) {
       addDaylight(sh, false)
       if (surface === ground) {
         sh.uniforms.roughStone = roughStone
-        sh.fragmentShader = 'uniform float roughStone;\n' + sh.fragmentShader.replace(
-          '#include <roughnessmap_fragment>',
-          `float finish = texture2D(roughnessMap,vRoughnessMapUv).g;
-           float roughnessFactor = mix(roughness, mix(.86,.24,smoothstep(.57,.92,finish)),roughStone);`,
-        )
+        sh.fragmentShader = 'uniform float roughStone;\n' + sh.fragmentShader
       }
       sh.fragmentShader =
         'uniform sampler2D lit,poolTex,noiseW;uniform mat4 wetVP;uniform float dusk;\n' +
@@ -321,7 +330,7 @@ export function prepareMaterials(scene, town, stage) {
   }
   float damp=smoothstep(-.12,.076,grain+disturb.y*.54);
   float edges=smoothstep(.0,.077,min(min(q.x,1.-q.x),min(q.y,1.-q.y)));
-  float wet=(1.-smoothstep(10.,11.,cameraPosition.z))*edges*(.032+.19*dusk)*(.28+.72*damp)*smoothstep(.08,.82,facing);
+  float wet=(1.-smoothstep(10.,11.,cameraPosition.z))*edges*(.10+.12*dusk)*(.18+.82*damp)*smoothstep(.08,.82,facing);
   outgoingLight=mix(outgoingLight,image,wet);
   outgoingLight+=image*image*wet*1.19;
    #include <opaque_fragment>`,
@@ -329,6 +338,13 @@ export function prepareMaterials(scene, town, stage) {
     }
   }
 
+  attachFinish(ground.material,mapURL('stone-nr.png'),`
+    float pools=texture2D(noiseW,site.xz*.169).r;
+    float moisture=smoothstep(.46,.65,pools+.055*smoothstep(1.,9.,site.z));
+    roughnessFactor=mix(roughness,mix(packedFinish.b,.23,moisture),roughStone);
+    surfaceDepth=.82-.44*moisture;
+    diffuseColor.rgb*=1.-.16*moisture;
+  `)
   function emitOuter() {
     lights.length = 0
     emitInstances()

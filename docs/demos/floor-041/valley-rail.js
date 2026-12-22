@@ -1,3 +1,4 @@
+import {station as paintStation} from './assets/signage.js'
 import { bridge, crossings, platforms, railAt, railLength, stations, tunnels } from './rail.js'
 
 // An out-and-back service. Integrate the velocity profile in metres so
@@ -279,20 +280,7 @@ export function valleyRail({ T, scene, panel, bake, cars, exhibit, form }) {
     canvas.width = 512
     canvas.height = 112
     const ctx = canvas.getContext('2d')
-    ctx.fillStyle = '#1b3544'
-    ctx.fillRect(0,0,512,112)
-    ctx.fillStyle = '#e4b461'
-    ctx.beginPath()
-    ctx.arc(59,56,38,0,Math.PI*2)
-    ctx.fill()
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#162e3e'
-    ctx.font = 'bold 49px sans-serif'
-    ctx.fillText('0'+(index+1),59,59)
-    ctx.fillStyle = '#ffe5ac'
-    ctx.font = 'bold 64px sans-serif'
-    ctx.fillText(stations[index][0],295,60)
+    paintStation(ctx,index,stations[index][0])
     const map = new T.CanvasTexture(canvas)
     map.colorSpace = T.SRGBColorSpace
     const sign = new T.Mesh(new T.PlaneGeometry(3.17,.68),new T.MeshBasicMaterial({map}))

@@ -1,3 +1,4 @@
+import * as signs from './signage.js'
 import { tableware } from './tableware.js'
 import { fruits, fruitKit } from './fruit.js'
 import { confectionery } from './confections.js'
@@ -120,29 +121,11 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
       }
     }
   }
-  function plaque(x, y, z, w, h, title, sub, col = '#123f59') {
-    let t = texture(512, (c) => {
-      c.fillStyle = col
-      c.fillRect(0, 0, 512, 512)
-      c.strokeStyle = '#e8bd72'
-      c.lineWidth = 5
-      c.strokeRect(8, 12, 496, 488)
-      c.lineWidth = 2
-      c.strokeRect(15, 25, 482, 462)
-      c.fillStyle = '#fff1cb'
-      c.textAlign = 'center'
-      c.save()
-      c.scale(1, w / h)
-      c.font = 'bold ' + Math.min((405 / title.length) * 1.56, (125 * h) / w) + 'px Georgia'
-      c.fillText(title, 256, (235 * h) / w, 440)
-      c.font = 'italic ' + Math.min((74 * h) / w, (360 / sub.length) * 1.75) + 'px Georgia'
-      c.fillText(sub, 256, (395 * h) / w, 403)
-      c.restore()
-      c.fillStyle = '#edbc70'
-      c.fillRect(138, 285, 236, 4)
-    })
-    box(0x593421, x, y, z - 0.045, w + 0.08, h + 0.09, 0.08)
-    mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t }), x, y, z)
+  function plaque(x,y,z,w,h,paint=signs.cafe) {
+    const map=texture(768,paint)
+    map.anisotropy=8
+    box(0x593421,x,y,z-.045,w+.08,h+.09,.08)
+    mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map,roughness:.79}),x,y,z)
   }
   function wallLamp(x, y, z) {
     box(iron, x, y + 0.38, z, 0.11, 0.095, 0.69)
@@ -197,38 +180,6 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
   }
 
   const {bottle,mug}=tableware({obj,cyl,box,ball,rim})
-  function chalk(x, y, z, title, rows) {
-    let t = texture(768, (c, n) => {
-      c.fillStyle = '#1b393b'
-      c.fillRect(0, 0, n, n)
-      c.strokeStyle = '#dfbd78'
-      c.lineWidth = 3
-      c.strokeRect(14, 14, 740, 740)
-      c.strokeRect(24, 24, 720, 720)
-      c.fillStyle = '#f6c36b'
-      c.textAlign = 'center'
-      c.font = 'italic bold 84px Georgia'
-      c.fillText(title, 384, 141, 660)
-      c.font = '28px Georgia'
-      c.fillText('~   C A F É    D E S    C H A T S   ~', 384, 206)
-      c.fillRect(94, 236, 580, 3)
-      rows.forEach(([a, b], j) => {
-        c.font = 'italic 52px Georgia'
-        c.textAlign = 'left'
-        c.fillStyle = '#fff2ce'
-        c.fillText(a, 76, 334 + j * 99, 496)
-        c.fillStyle = '#efc777'
-        c.textAlign = 'right'
-        c.fillText(b, 687, 334 + j * 99)
-      })
-      c.font = '31px Georgia'
-      c.textAlign = 'center'
-      c.fillText('✧     P O R T    0 4 1     ✧', 384, 710)
-    })
-    box(mahogany, x, y, z - 0.036, 2.04, 1.8, 0.071)
-    mesh(new T.PlaneGeometry(1.94, 1.7), new T.MeshBasicMaterial({ map: t }), x, y, z)
-  }
-
   function bench(x) {
     for (let j=0; j<4; j++)
       obj(boards[j%3],[0xaf703e,0xb57949,0xaa6739,0xb07141][j],x,.43,8.09+j*.135,1.94+.012*sin(x+j),.075,.122)
@@ -259,17 +210,17 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
   }
 
   function menu() {
-    plaque(-9.89, 0.82, 0.84, 0.94, 1.19, 'MENU', 'Lemon tart    12', '#194239')
+    plaque(-9.89, 0.82, 0.84, 0.94, 1.19, c=>signs.menu(c))
     for (let dx of [-0.45, 0.45]) box(wood, -9.89 + dx, 0.72, 0.78, 0.066, 1.41, 0.071)
   }
 
   function coffeeMenu() {
-    chalk(-15, 2.63, -8.81, 'Maison 041', [
+    plaque(-15, 2.63, -8.81, 1.94, 1.7, c=>signs.menu(c, [
       ['Espresso', '6'],
       ['Café au lait', '9'],
       ['Tarte au citron', '12'],
       ['Brioche', '8'],
-    ])
+    ]))
   }
 
   function pendant(u) {
@@ -389,7 +340,7 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
       rod([x, 8.09, -2.65], [x, 8.41, -5.41], 0.111, pick([0xa84321, 0xcb5432, 0xde6e40]))
     }
     box(cream, -15, 7.39, -2.73, 13.44, 0.155, 0.62)
-    plaque(-15, 4.37, -2.126, 2.75, 0.62, 'Café des Chats', 'Pâtisserie  ·  041')
+    plaque(-15, 4.37, -2.126, 2.75, 0.62)
   }
 
   function cafeInterior() {

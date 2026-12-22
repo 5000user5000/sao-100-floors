@@ -14,6 +14,7 @@ const glass = turned([[.167,3.05],[.2,3.15],[.221,3.48],[.212,3.622]],24)
 
 export function streetLamp({cyl,obj}) {
   function lamp(x, y, z, onPile = false) {
+    if(obj.detail) return obj.detail.post(x,y,z)
     const cast = (g,c) => obj(g,c,x,y,z,1,1,1)
     if (!onPile) cast(foot,navy)
     const start = onPile ? 1.03 : .63

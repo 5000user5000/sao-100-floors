@@ -4,6 +4,7 @@ export function districtMaterial(T, map, clock, noise, cityLight, twilight) {
   const mat = new T.MeshLambertMaterial({map,alphaTest:.5})
   mat.onBeforeCompile = shader => {
     shader.uniforms.tileTime = clock
+    shader.uniforms.pavingDusk = twilight
     shader.uniforms.grit = {value:noise}
     shader.vertexShader = 'attribute float beach;varying float sand;varying vec3 groundPoint;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n groundPoint = position; sand=beach;')
@@ -12,6 +13,7 @@ export function districtMaterial(T, map, clock, noise, cityLight, twilight) {
       varying vec3 groundPoint;
       uniform sampler2D grit;
       uniform float tileTime;
+      uniform float pavingDusk;
       float fleck(vec2 p) {
         vec3 q = fract(p.xyx * vec3(.1031,.103,.0973));
         q += dot(q,q.yzx + 33.33);
@@ -42,6 +44,8 @@ export function districtMaterial(T, map, clock, noise, cityLight, twilight) {
         float meadow = grain.g*.54 + broad*.61;
         diffuseColor.rgb *= vec3(.81,.88,.88)*(1.+meadow+nearGround*.5*grain.r);
         diffuseColor.rgb += vec3(.06,.031,.002)*smoothstep(.08,.32,meadow);
+        float grassLight=dot(diffuseColor.rgb,vec3(.213,.715,.072));
+        diffuseColor.rgb=mix(diffuseColor.rgb,.72*mix(diffuseColor.rgb,vec3(grassLight),.28),1.-pavingDusk);
       } else if (dye.r > dye.b) {
         vec2 tile = ground*vec2(1.29,2.1) + grain.rg*.034;
         tile.x += .5*mod(floor(tile.y),2.);
