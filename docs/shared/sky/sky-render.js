@@ -34,7 +34,7 @@ import {
   loadEclipseTable, loadFloorHeights, eclipseCircumstances, floorStack, obliquityDeg, fogFade,
   windAt, windDisplacementM, floorWindLayer, WIND_LAYERS, POLE_STAR, CLOUD_LAYER, cloudVisibilityM,
   GALACTIC_POLE, GALACTIC_CENTER, refractionScale, fogDensityAt, fogVisibilityM, FOG_DENSITY_MAX,
-  planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody, hasStarCatalog, hasFloorHeights, isSleighDay
+  planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody, hasStarCatalog, hasFloorHeights, isSleighDay, jstMidnight
 } from './sky-core.js';
 
 const D2R = Math.PI / 180;
@@ -396,14 +396,14 @@ float cloudEdge(vec2 p, int L, float px) {
   }
   return s;
 }
-const float PIXEL_RAD = 0.0014;           // about one pixel (60° over 720 lines)
+uniform float uPixelRad;                   // one pixel of the sky as drawn, in radians
 // the projection's clouds in direction rd: x = the field (spread like fbmL's), y = the edge, z = the coarse
 // noise's rise over the step h (toward the light)
 vec3 domeCloudField(vec3 rd, vec2 h) {
   float t = uCloudAlt / (rd.y + 0.08), rise;   // a little nearer than a flat layer's at the horizon: puffs, not streaks
   vec2 p = (uCam.xz + rd.xz * t) / 1900.0;
   float b = fbm3Rise(p, h, 0, rise);
-  float e = cloudEdge(p * 4.3 + b * 2.13, 5, 4.3 / 1900.0 * PIXEL_RAD * t / (rd.y + 0.08));
+  float e = cloudEdge(p * 4.3 + b * 2.13, 5, 4.3 / 1900.0 * uPixelRad * t / (rd.y + 0.08));
   return vec3(0.482 + 1.37 * (0.64 * (b - 0.436) + 0.36 * e), e, rise);
 }
 // how deep into a cloud the field is, 0 at its edge … 1 and more inside (about the cover of the soft clouds)
@@ -445,7 +445,7 @@ float layerTransmit(vec3 rd) {
   if (uCam.y < uLayerBaseY) {
 #if SKY_CLOUDS >= 2
     float t = (uLayerBaseY - uCam.y) / max(rd.y, 1e-4), e, rise;
-    if (rd.y > 0.0) T = exp(-layerTauBase(uCam.xz + rd.xz * t, vec2(0.0), PIXEL_RAD * t / max(rd.y, 0.02), n, e, rise) / max(rd.y, 0.02));
+    if (rd.y > 0.0) T = exp(-layerTauBase(uCam.xz + rd.xz * t, vec2(0.0), uPixelRad * t / max(rd.y, 0.02), n, e, rise) / max(rd.y, 0.02));
 #else
     if (rd.y > 0.0) T = exp(-layerTau(uCam.xz + rd.xz * ((uLayerBaseY - uCam.y) / rd.y), n) / max(rd.y, 0.02));
 #endif
@@ -836,7 +836,7 @@ vec3 realSky(vec3 ro, vec3 rd) {
     t = ((below ? uLayerBaseY : uDeckY) - ro.y) / rd.y;
     xz = ro.xz + rd.xz * t;
 #if SKY_CLOUDS >= 2
-    if (below) tau = layerTauBase(xz, cloudLightStep(sd, md) * 0.7, PIXEL_RAD * t / max(rd.y, 0.02), n, ne, rise);
+    if (below) tau = layerTauBase(xz, cloudLightStep(sd, md) * 0.7, uPixelRad * t / max(rd.y, 0.02), n, ne, rise);
     else
 #endif
     tau = layerTau(xz, n);
@@ -1463,6 +1463,7 @@ export class AincradSky {
     this._planetMs = null;      // the moment the planet points were last placed for
     this._sleigh = null;        // the Christmas sleigh, only ever made on its days
     this.setSleigh(sleigh);
+    this._softClouds = preset?.clouds?.style === 'soft';   // before the materials are built, so setPreset() below has nothing to rebuild
     this._fogOverride = null;   // setFogOverride(): { from, to (null = back to the preset), fadeS, t }
     this._fogScale = null;      // setFogScale(): { from, to (1 = back to the preset), fadeS, t, now }; null = 1
     this._fogScaleNow = 1;      // the scale applied last (part way through a fade, or 1)
@@ -1793,7 +1794,7 @@ export class AincradSky {
       uSunTint: V(), uMoonTint: V(), uSunScale: F(1), uSunInt: F(1), uMoonScale: F(1), uMoonGlow: F(1),
       uAurora: F(0), uAuroraSpeed: F(1), uAuroraA: V(), uAuroraB: V(),
       uGalPole: V(), uGalE1: V(), uGalE2: V(),
-      uPxScale: F(1),
+      uPxScale: F(1), uPixelRad: F(0.0014),
       uLutDome: { value: null }, uLutReal: { value: null },
       uSunRadDome: F(0.00465), uSunRadReal: F(0.00465), uMoonRadDome: F(0.0045), uMoonRadReal: F(0.0045),
       uSunVisDome: F(1), uSunVisReal: F(1), uOccDome: F(0), uOccReal: F(0),
@@ -2436,6 +2437,8 @@ export class AincradSky {
     u.uFFogAbove.value = this.preset.fog.heightM != null ? Math.max(this.preset.fog.heightM - this.camera.position.y, 0) : 0;
     const db = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     u.uPxScale.value = db.y / 720;
+    const lens = this.camera.isPerspectiveCamera ? this.camera.projectionMatrix.elements[5] : 1.73;      // 1 / tan(fov / 2); 1.73 = 60°
+    u.uPixelRad.value = Math.min(Math.max(2 / (lens * db.y * this.skyScale), 1e-4), 0.02) || 0.0014;
     this.meteorUniforms.uViewport.value.set(db.x / 2, db.y / 2);
 
     // sky-frame directions (−Z north) → this floor's world (setNorth)
@@ -2839,7 +2842,8 @@ export class AincradSky {
    * the far sky every few minutes, behind the floor's terrain and buildings. On by default; false leaves
    * it out. It goes by the real time, not the clock given to update(), and does not appear while
    * reduceFlicker is on or the animation is frozen. `now` is for tests: a function that returns the
-   * moment to use instead (ms), e.g. setSleigh(true, () => jstToMs(2026, 12, 24, 20)).
+   * moment to use instead (ms), e.g. setSleigh(true, () => jstToMs(2026, 12, 24, 20)); with it the sleigh
+   * shows on a frozen animation too, for screenshots.
    */
   setSleigh(on, now = Date.now) {
     this._sleighOn = !!on;
@@ -2848,21 +2852,23 @@ export class AincradSky {
     if (!on) this._dropSleigh();
   }
   _dropSleigh() { this._sleigh?.dispose(); this._sleigh = null; }
-  // on any other day this is one look at the time and, once a minute, at the date
+  // on any other day this is one look at the time and, once a minute and at the tower's midnight, at the date
   _updateSleigh() {
     try {
       const now = this._sleighNow();
-      if (this._comfort.reduceFlicker || (this._frozenElapsed != null && this._sleighNow === Date.now)) { this._sleigh?.hide(); return; }
-      if (this._sleighAskedMs == null || Math.abs(now - this._sleighAskedMs) > 60000) {
+      const asked = this._sleighAskedMs;
+      if (asked == null || Math.abs(now - asked) > 60000 || jstMidnight(now) !== jstMidnight(asked)) {
         this._sleighAskedMs = now;
-        if (!isSleighDay(now)) this._dropSleigh();
-        else if (!this._sleigh && !this._sleighLoading) {
-          this._sleighLoading = import('./sky-sleigh.js').then(({ createSleigh }) => {
-            if (this._disposed || !this._sleighOn) return;
-            this._sleigh = createSleigh(THREE, this);
-            this.lateGroup.add(this._sleigh.mesh);
-          }).catch((err) => this._sleighFailed(err)).finally(() => { this._sleighLoading = null; });
-        }
+        this._sleighDay = isSleighDay(now);
+        if (!this._sleighDay) this._dropSleigh();
+      }
+      if (this._comfort.reduceFlicker || (this._frozenElapsed != null && this._sleighNow === Date.now)) { this._sleigh?.hide(); return; }
+      if (this._sleighDay && !this._sleigh && !this._sleighLoading) {
+        this._sleighLoading = import('./sky-sleigh.js').then(({ createSleigh }) => {
+          if (this._disposed || !this._sleighOn || !isSleighDay(this._sleighNow())) return;   // turned off, or over, meanwhile
+          this._sleigh = createSleigh(THREE, this);
+          this.lateGroup.add(this._sleigh.mesh);
+        }).catch((err) => this._sleighFailed(err)).finally(() => { this._sleighLoading = null; });
       }
       this._sleigh?.update(now);
     } catch (err) { this._sleighFailed(err); }
