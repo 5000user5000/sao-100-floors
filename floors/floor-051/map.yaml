@@ -9,7 +9,8 @@ name_zh: "第 51 層：鐵幕鷹架"
 name_en: "Floor 51: The Iron Scaffold"
 strata_act: 6
 ai_assisted: true
-ai_role: "人類層主定八大分區與垂直三層（上坑／環道／下坑）拓撲；AI 協助座標化、鄰接與撤退路線一致性檢查，經人工審校"
+human_reviewed: false
+ai_role: "人類層主定八大分區與垂直三層（上坑／環道／下坑）拓撲；AI 協助座標化、鄰接與撤退路線一致性檢查；尚未經層主逐字審校"
 human_curator: "SmileBear (@billcheng749)"
 
 coordinate_system:

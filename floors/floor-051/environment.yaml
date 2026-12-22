@@ -6,7 +6,8 @@ zone_id: "floor-051-iron-scaffold"
 zone_name: "鐵幕鷹架（未完工維修夾層）"
 human_curator: "SmileBear (@billcheng749)"
 ai_assisted: true
-ai_role: "人類層主定環境物理（氣壓平衡、反飛行、鏽霧分層、聲音傳播）；AI 協助建立參數與五感規格，經人工審校"
+human_reviewed: false
+ai_role: "人類層主定環境物理（氣壓平衡、反飛行、鏽霧分層、聲音傳播）；AI 協助建立參數與五感規格；尚未經層主逐字審校"
 
 physics:
   gravity_m_s2: 9.81

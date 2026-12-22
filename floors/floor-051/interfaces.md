@@ -4,7 +4,8 @@ doc: "interfaces"
 version: "V0.3.0.27"
 human_curator: "SmileBear (@billcheng749)"
 ai_assisted: true
-ai_role: "人類層主定跨層接口原則（Tier 2 相容、不預設他層、在地替代）；AI 協助把散見各檔的接口整理成登錄表與資料契約，經人工審校"
+human_reviewed: false
+ai_role: "人類層主定跨層接口原則（Tier 2 相容、不預設他層、在地替代）；AI 協助把散見各檔的接口整理成登錄表與資料契約；尚未經層主逐字審校"
 interface_policy: "只定本層端點與資料格式；他層端點、主題與數值一律待該層層主定版，未同意前不寫成既定事實"
 ---
 

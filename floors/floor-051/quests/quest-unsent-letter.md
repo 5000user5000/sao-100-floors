@@ -15,7 +15,8 @@ world_flags_set:
   - "flag_f051_ninth_day"
 version: "V0.3.0.26"
 ai_assisted: true
-ai_workflow: "人類層主定環境敘事線索鏈（營火、四人份餐具、計數線、未寄出的信）與唯一 NPC；AI 協助落成調查目標、線索順序與結算規格，經人工審校"
+human_reviewed: false
+ai_workflow: "人類層主定環境敘事線索鏈（營火、四人份餐具、計數線、未寄出的信）與唯一 NPC；AI 協助落成調查目標、線索順序與結算規格；尚未經層主逐字審校"
 human_curator: "SmileBear (@billcheng749)"
 ---
 

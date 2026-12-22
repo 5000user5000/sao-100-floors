@@ -6,7 +6,8 @@ level_range: "68-72"
 magic_allowed: false
 version: "V0.3.0.15"
 ai_assisted: true
-ai_role: "人類層主定怪物結陣、聲音仇恨與撤退教育；AI 協助落成編制單位、數值表與縮放規則，經人工審校"
+human_reviewed: false
+ai_role: "人類層主定怪物結陣、聲音仇恨與撤退教育；AI 協助落成編制單位、數值表與縮放規則；尚未經層主逐字審校"
 human_curator: "SmileBear (@billcheng749)"
 ---
 

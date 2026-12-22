@@ -13,7 +13,8 @@ enhance_slots: 0
 base_price_col: 800
 version: "V0.3.0.19"
 ai_assisted: true
-ai_role: "人類層主定鏽霧耐久消耗與 SmileBear 應急防鏽油；AI 協助落成道具規格與使用邊界，經人工審校"
+human_reviewed: false
+ai_role: "人類層主定鏽霧耐久消耗與 SmileBear 應急防鏽油；AI 協助落成道具規格與使用邊界；尚未經層主逐字審校"
 human_curator: "SmileBear (@billcheng749)"
 ---
 
