@@ -17,42 +17,59 @@
 
 ## 把本層的舊存檔搬進來
 
-以第 30 層的 `sao_floor030_save` 為例，換成自己的樓層、鍵名和欄位。`save.load()` 回 `ok` 或 `empty` 之後呼叫，要在本層其他寫入之前：
+以第 30 層的 `sao_floor030_save` 為例，換成自己的樓層、鍵名和欄位。**自己放一個檔案**，再由主程式匯入；不要貼在 `await startFloor()` 後面，那時常數還沒準備好，會搬不到。
 
 ```js
+// old-save.js
 const OLD_KEY = 'sao_floor030_save';
 const MOVED_KEY = 'sao_floor030_save.moved';                 // 搬完的記號，留在本地
 const int = (v) => (Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0); // 共用存檔的數值要是整數
+const isFlag = (v) => ['boolean', 'string', 'number'].includes(typeof v);
 
-function readOld() {
-  try {
-    if (localStorage.getItem(MOVED_KEY)) return null;        // 搬過了
-    const old = JSON.parse(localStorage.getItem(OLD_KEY));   // 沒有這個鍵時是 null
-    return old && typeof old === 'object' ? old : null;
-  } catch { return null; }                                   // 讀不到或壞掉：這次不搬、不做記號，舊鍵原文留著
+// 沒有這個鍵或內容壞掉：回 null，原文留著。瀏覽器不給讀：丟錯，由 moveOldSave 接住
+function readKey(key) {
+  const raw = localStorage.getItem(key);
+  try { return JSON.parse(raw); } catch { console.warn('舊存檔壞掉，略過', key); return null; }
 }
+const markMoved = () => { try { localStorage.setItem(MOVED_KEY, '1'); } catch { /* 存檔裡還有一個記號 */ } };
 
+// save.load() 回 ok 或 empty 之後呼叫，要在本層其他寫入之前
 export async function moveOldSave(save) {
-  const old = readOld();
+  let old;
+  try {
+    if (localStorage.getItem(MOVED_KEY)) return { ok: true, moved: false }; // 搬過了
+    old = readKey(OLD_KEY);                                  // 有好幾個鍵的樓層，每個鍵各讀一次，壞一個不影響其他的
+  } catch (e) { console.warn('讀不到舊存檔，下次再試', e); return { ok: false, moved: false, reason: 'old-unreadable' }; }
   if (!old) return { ok: true, moved: false };
   const r = await save.patch((w) => {
     if (w.world()?.moved_old_save) return false;             // 一定要在 patch 裡檢查：兩個分頁同時開也只搬一次
     for (const [k, v] of Object.entries(old.flags ?? {}))
-      if (k.startsWith('flag_f030_')) w.setFlag(k, v);       // 只搬本層的旗標；混進一個別層的，整筆都不會寫入
-    w.addCol(int(old.col - 5000));                           // 5000 是本層試玩的起始金額，這裡只搬多賺的；由層主決定
+      if (k.startsWith('flag_f030_') && isFlag(v)) w.setFlag(k, v); // 只搬本層的旗標；混進一個別層的，整筆都不會寫入
+    w.addCol(int(old.col - 5000));                           // 5000 是本層試玩的起始金額，這裡只搬多賺的
     w.addExp(int(old.exp));
     w.addCrystals('healing', int(old.potions));
     if (old.bossCleared) w.clearBoss();
     w.setWorld({ ...w.world(), quest_step: int(old.questStep), hp: int(old.hp), moved_old_save: true });
     return true;
   });
-  if (r.ok && r.persistent) try { localStorage.setItem(MOVED_KEY, '1'); } catch { /* 存檔裡還有一個記號 */ }
-  return { ...r, moved: r.ok && r.value };                   // ok 是 false 時沒有搬，原因在 reason；下次載入會再試
+  if (r.ok && r.persistent) markMoved();
+  return { ...r, moved: r.ok && r.value };                   // moved 是 true 時，r.doc 是搬完的存檔
+}
+
+// 玩家確認「全部重新開始」時用這個，不要直接呼叫 save.replace(null)
+export async function restartAll(save) {
+  const r = await save.replace(null, { confirmed: true });
+  if (r.ok && r.persistent) markMoved();                     // 舊進度不要再搬回來
+  return r;
 }
 ```
 
-- **兩個記號都要。** 存檔裡的 `moved_old_save` 和進度在同一次寫入，兩個分頁不會各搬一次。本地的 `MOVED_KEY` 擋的是「重新開始」：玩家在任何一層重新開始，存檔裡的記號都會一起清掉，沒有它，舊進度又會搬回來。
-- 之後用 `setWorld` 改本層狀態時，記得帶上原有欄位（`{ ...w.world(), … }`），不要洗掉記號。
+- **`ok` 是 `false` 就是沒有搬**，下次載入會再試。請告訴玩家舊進度還在，不要當成沒有舊存檔。
+- **兩個記號都要。** 存檔裡的 `moved_old_save` 和進度在同一次寫入，兩個分頁不會各搬一次。本地的 `MOVED_KEY` 擋的是「重新開始」：玩家在任何一層重新開始，存檔裡的記號都會清掉，沒有它，舊進度又會搬回來。
+- 只重來本層時，寫 `w.setWorld({ moved_old_save: true })`，不要寫 `w.setWorld({})`。平常改本層狀態也要帶上原有欄位（`{ ...w.world(), … }`）。
+- 擋不到的情況：玩家還沒來過本層，就先在別層重新開始。之後第一次進本層，舊進度仍會搬進來。
+- 玩家匯入「搬移前」匯出的備份時，本層舊進度不會再搬。要重搬就刪掉 `MOVED_KEY` 再載入。
+- 起始就有的東西（這裡是 5000 Col 和 3 瓶藥水）要不要搬，由層主決定。這個範例扣掉起始的 Col，所以花掉一部分的玩家會是 0；藥水則整批搬。
 - 只存在記憶體時（`persistent: false`）不做本地記號，下次正常載入時再搬。
 - HP 先留在本層的狀態裡。要寫進 `player` 時，順序是先 `raiseLevel(本層等級)`，回 `true` 才用 `setPlayer({ hp_max, hp })` 一起寫；只寫 `hp` 可能會超過上限。
 - 同一種東西搬移、購買、使用都要放同一個地方。例如藥水搬進 `crystals.healing`，商店賣的和「使用藥水」扣的也要是它。
@@ -158,7 +175,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 |---|---|---|
 | `sao-floor020-save-v1` | 進度、稱號、最佳紀錄、偏好（2D 和 3D 共用） | `stage`、`markIdx`、`bossHits`、`title`、`titles` → `floor020_world`；`best` 和偏好留在本地 |
 
-`titles` 不是空的就表示 Boss 已打倒。「重新開始」目前會刪除整個鍵；改用模組後，「重新開始」只要清除 `floor020_world` 就好。
+`titles` 不是空的就表示 Boss 已打倒。「重新開始」目前會刪除整個鍵；改用模組後，「重新開始」只要清除 `floor020_world` 就好（保留搬過舊存檔的記號，見上方「把本層的舊存檔搬進來」）。
 
 ## 第 24 層
 
@@ -247,7 +264,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 | `f049_save` | 場景、燈、進度、`flag_f049_*`、任務 | 旗標已符合命名規則，直接寫入 `world_flags`；其餘 → `floor049_world` |
 | `f049_lang` | 語言 | 留在本地 |
 
-「重新開始」目前會刪除整個鍵；改用模組後，「重新開始」只要清除 `floor049_world`，旗標可以用 `clearFlag()` 清除。Boss 勝利目前沒有存下來。
+「重新開始」目前會刪除整個鍵；改用模組後，「重新開始」只要清除 `floor049_world`（保留搬過舊存檔的記號），旗標可以用 `clearFlag()` 清除。Boss 勝利目前沒有存下來。
 
 ## 第 55 層
 

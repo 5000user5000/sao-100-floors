@@ -45,17 +45,19 @@ addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }); //
 export async function startFloor() {
   // 先看這次操作的 status、reason、notice；不能只用 (await save.storageStatus()).persistent 判斷進度有沒有載入
   const state = await save.load();
-  const { status, reason, doc, notice } = state;
+  const { status, reason, notice } = state;
+  let { doc } = state;
   // status：ok | empty（確認沒有存檔）| readonly（版本太新，只讀）| unusable（壞掉，要玩家決定）| unavailable（不知道正式存檔的狀態）
   if (status === 'unavailable' && reason === 'legacy-unreadable') {
     showNotice(notice);  // 「暫時讀不到舊存檔…請稍後重試」：保留舊存檔，等玩家按「重試」
     return state;
   }
   if (status === 'unavailable') {
-    return state;        // 儲存裝置出問題（已由 onStorageIssue 提示）：由 UI 取得玩家同意，才進入臨時遊玩或匯入流程
+    return state;        // 儲存裝置出問題（已由 onStorageIssue 提示）：由 UI 取得玩家同意，才用 patch() 開始臨時遊玩（不是 startTemp()），或走匯入流程
   }
   if (status === 'unusable' || status === 'readonly') return state; // 不要直接 patch；由 UI 提供匯出原文、重新開始或匯入
-  // 本層有自己的舊存檔時，在這裡搬進來（MIGRATION.md「把本層的舊存檔搬進來」）
+  // 本層有自己的舊存檔時，在這裡搬進來（MIGRATION.md「把本層的舊存檔搬進來」），並改用搬完的內容：
+  // const old = await moveOldSave(save); if (old.moved) doc = old.doc;
   if (getFlag(doc, 'flag_f021_soran_tune_heard') === true) { /* 給提示 */ }
 
   const r = await save.patch((w) => {          // 同步函式；在同一個交易裡讀最新、修改、寫回
@@ -65,6 +67,7 @@ export async function startFloor() {
       w.addKeyItem({ item_id: 'item-f021-soran-heirloom-flute', name_zh: '…', name_en: '…' });
   });
   // r.ok === false 時沒有寫入：r.status 是 readonly、unusable、rejected（寫了不該寫的、驗證不過）或 unavailable，原因在 r.reason
+  // r.ok === true 時，r.doc 是寫入後的完整存檔，畫面用它更新；前面 load() 拿到的 doc 是舊的
   // r.persistent === false 表示這次只存在記憶體裡（見上方降級說明）
   if (r.reason === 'legacy-unreadable' && r.notice) showNotice(r.notice);
   return r;
@@ -81,7 +84,7 @@ await startFloor();
 - **有進度就存，不要等玩家離開頁面。** 寫入是非同步的，在 `pagehide`、`visibilitychange` 裡才 `patch`，多半來不及寫完。換頁前先 `await save.patch(…)`，看過 `ok` 再換頁。
 - **每次 `patch` 都要看 `ok`。** 有一個欄位不合格（例如 HP 是小數、寫了別層的旗標），整筆都不會寫入，也不會丟錯；原因在 `reason`。
 - 網址帶 `?dev=1` 或用 `readOnly: true` 時，`patch` 一律回 `{ ok: false, status: 'readonly', reason: 'session' }`，畫面不會有進度。要在這種模式試玩，樓層要自己留一份畫面用的狀態。
-- 在 Node 裡用完要 `close()`，否則頻道開著，程式不會結束。
+- 在 Node 裡用完要 `close()`，否則頻道開著，程式不會結束。Node 沒有 IndexedDB，測試時用 `openSave({ floor, adapter: memoryAdapter(), legacy: null })`（`memoryAdapter` 也從 `save.js` 匯入）；`exportFile()` 要下載檔案，只能在瀏覽器裡用。
 
 ## Writer 可以做的事
 
@@ -177,7 +180,7 @@ await save.patch((w) => w.enterFloor({ scene: 'camp', safePoint: 'campfire' }));
 
 ## 背包分頁
 
-`itemsByTab(doc)` 回傳 `equipment`、`consumable`、`material`、`uncategorized`、`key` 和 `crystals`。`key` 分頁是 `key_items[]`，加上 `inventory.items` 裡標了 `key_item: true`、但沒有 `category` 的舊物品。有 `category` 的物品留在原分頁（帶著 `key_item: true`，畫面可據此藏起販售、丟棄按鈕）。沒有 `key_item` 欄位也沒有 `category` 的舊物品放在「未分類」，模組不猜分類。同一 ID 可能分成兩筆（例如舊資料和後來 `addItem` 的一筆，或一般裝備和劇情裝備），畫面要總數請用 `count()`。結晶顯示在「消耗品」分頁。
+`itemsByTab(doc)`（從 `save.js` 匯入）回傳 `equipment`、`consumable`、`material`、`uncategorized`、`key` 和 `crystals`。`key` 分頁是 `key_items[]`，加上 `inventory.items` 裡標了 `key_item: true`、但沒有 `category` 的舊物品。有 `category` 的物品留在原分頁（帶著 `key_item: true`，畫面可據此藏起販售、丟棄按鈕）。沒有 `key_item` 欄位也沒有 `category` 的舊物品放在「未分類」，模組不猜分類。同一 ID 可能分成兩筆（例如舊資料和後來 `addItem` 的一筆，或一般裝備和劇情裝備），畫面要總數請用 `count()`。結晶顯示在「消耗品」分頁。
 
 ### 可裝備的劇情物品
 
@@ -219,9 +222,10 @@ await save.patch((w) => {
 ## 防止存檔遺失
 
 - 第一次成功寫入後，模組會呼叫一次 `navigator.storage.persist()`。瀏覽器拒絕也照常遊玩，不會提示。
-- `save.exportFile()`：下載 `.sao.json` 備份，不會改動存檔。回傳 `{ ok, filename, bytes, restorable, reason }`，`bytes` 是實際檔案的位元組數（中文一個字 3 位元組）。`restorable` 表示這一版的 `importFile` 是否接受這份檔案的大小、格式和版本（不保證別的裝置有足夠空間）。不接受時照樣下載原文讓玩家救援，但 `restorable: false`，`reason` 是 `too large`（超過 5 MB）、`newer-major`（主版本較新）或 `unusable:<原因>`（壞掉、欄位不合），備份提醒也不會因此取消。正式主檔是空的、舊鍵有內容時，匯出的是舊鍵原文，結果多帶 `source: 'legacy'`；舊鍵讀不到時回 `unavailable`（`reason: 'legacy-unreadable'`）。備份提醒只針對能正常載入的進度；救援檔能否匯回看 `restorable`，壞檔或新版存檔先照 `load()` 的狀態處理。
+- `await save.exportJSON()`：回傳同一份內容的字串，不下載；沒有存檔或讀不到時是 `null`。
+- `await save.exportFile()`：下載 `.sao.json` 備份，不會改動存檔。回傳 `{ ok, filename, bytes, restorable, reason }`，`bytes` 是實際檔案的位元組數（中文一個字 3 位元組）。`restorable` 表示這一版的 `importFile` 是否接受這份檔案的大小、格式和版本（不保證別的裝置有足夠空間）。不接受時照樣下載原文讓玩家救援，但 `restorable: false`，`reason` 是 `too large`（超過 5 MB）、`newer-major`（主版本較新）或 `unusable:<原因>`（壞掉、欄位不合），備份提醒也不會因此取消。正式主檔是空的、舊鍵有內容時，匯出的是舊鍵原文，結果多帶 `source: 'legacy'`；舊鍵讀不到時回 `unavailable`（`reason: 'legacy-unreadable'`）。備份提醒只針對能正常載入的進度；救援檔能否匯回看 `restorable`，壞檔或新版存檔先照 `load()` 的狀態處理。
 - `save.importFile(file, { confirmed: true })`：匯入 `.sao.json`（`<input type=file>` 選到的檔案）。必須先讓玩家確認。原本的存檔會移到隔離區（`quarantine-<時間>-<流水號>-<亂數>`，同一毫秒替換兩次也不會互相蓋掉），不會刪除。壞掉的檔案、超過 5 MB 的檔案，或主版本較新的存檔都會被拒絕，原存檔不變。
-- `save.replace(null, { confirmed: true })`：玩家明確選擇「重新開始」時使用，舊內容同樣移到隔離區。**會清掉所有樓層的進度**；只重來本層請用 `setWorld` 和 `clearFlag`。匯入和重新開始都會把 `saved_at_iso` 換成現在的時間。
+- `save.replace(null, { confirmed: true })`：玩家明確選擇「重新開始」時使用，舊內容同樣移到隔離區。**會清掉所有樓層的進度**；只重來本層請用 `setWorld` 和 `clearFlag`。樓層有搬過舊存檔的，兩種重來都要照 MIGRATION.md 保留記號。匯入和重新開始都會把 `saved_at_iso` 換成現在的時間。
 - `await save.backupStatus()`：回傳 `{ rev, exported_rev, exported_at, exported_restorable, exported_reason, changed_since_export, persistent }`。`exported_restorable` 是 `true`、`false`，或 `null`（沒有匯出紀錄，或舊版紀錄沒有記錄，視為未知）。`changed_since_export` 比對的是內容本身，不只是 `rev`（匯入另一份同 `rev` 的存檔、重新開始後都會變回 `true`）；上次匯出的檔案不能匯回或未知時也算沒有備份，讓樓層在打倒 Boss、拿到關鍵物品之後決定要不要問玩家「要不要匯出一份備份？」。不要自動跳出，也不要常常問。備份提醒只針對能正常載入的進度；救援檔能否匯回看 `restorable`，壞檔或新版存檔先照 `load()` 的狀態處理。
 
 ## 測試
