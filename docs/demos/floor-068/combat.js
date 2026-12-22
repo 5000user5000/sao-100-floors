@@ -1,18 +1,20 @@
 // Player vitals, actions and blade contact, shared by every fight · MIT · AI-assisted · @5000user5000
 import * as T from '../floor-041/three.module.min.js';
+import { spend } from '../../shared/stats/stats-core.js';
+import { fromLegacy } from '../../shared/stats/legacy.js';
 
 const { smoothstep, clamp } = T.MathUtils;
 
 // Seconds. `from`–`to` is the part of the swing that cuts; `chain` is when the next input is accepted.
 export const moves = {
   cut: [
-    { clip: 'Slash1', duration: 0.58, cost: 18, from: 0.14, to: 0.36, chain: 0.4, damage: 18, poise: 8, step: 0.8 },
-    { clip: 'Slash2', duration: 0.58, cost: 18, from: 0.14, to: 0.36, chain: 0.4, damage: 20, poise: 8, step: 0.62 },
-    { clip: 'Slash3', duration: 0.78, cost: 22, from: 0.2, to: 0.48, chain: 0.64, damage: 30, poise: 14, step: 0.85, heavy: true },
+    { pay: 'attack', clip: 'Slash1', duration: 0.58, cost: 18, from: 0.14, to: 0.36, chain: 0.4, damage: 18, poise: 8, step: 0.8 },
+    { pay: 'attack', clip: 'Slash2', duration: 0.58, cost: 18, from: 0.14, to: 0.36, chain: 0.4, damage: 20, poise: 8, step: 0.62 },
+    { pay: 'skill', clip: 'Slash3', duration: 0.78, cost: 22, from: 0.2, to: 0.48, chain: 0.64, damage: 30, poise: 14, step: 0.85, heavy: true },
   ],
-  heavy: { clip: 'SkillVertical', duration: 1.16, cost: 38, from: 0.42, to: 0.76, chain: 0.98, damage: 48, poise: 34, step: 1.1, heavy: true, skill: true },
-  evade: { clip: 'DodgeRoll', duration: 0.6, cost: 24, chain: 0.5, immune: [0.02, 0.4], slide: 3.5 },
-  parry: { clip: 'Parry', duration: 0.62, cost: 14, chain: 0.5, window: [0.04, 0.26] },
+  heavy: { pay: 'heavy_attack', clip: 'SkillVertical', duration: 1.16, cost: 38, from: 0.42, to: 0.76, chain: 0.98, damage: 48, poise: 34, step: 1.1, heavy: true, skill: true },
+  evade: { pay: 'dodge', clip: 'DodgeRoll', duration: 0.6, cost: 24, chain: 0.5, immune: [0.02, 0.4], slide: 3.5 },
+  parry: { pay: 'guard', clip: 'Parry', duration: 0.62, cost: 14, chain: 0.5, window: [0.04, 0.26] },
   riposte: { clip: 'SkillThrust', duration: 0.96, cost: 0, from: 0.24, to: 0.58, chain: 0.85, damage: 90, poise: 0, step: 1.2, heavy: true, sure: true },
   eat: { clip: 'EatSnack', duration: 1.45, cost: 0, chain: 1.3, at: 0.92, heal: 50 },
   hurt: { clip: 'HitStagger', duration: 0.44, cost: 0, chain: 0.4 },
@@ -20,13 +22,31 @@ export const moves = {
 };
 export const cost = name => (name === 'cut' ? moves.cut[0] : moves[name]).cost;
 
-export function combat({ hero, audio, fx, feel, walk, onFall, onHit, onMove }) {
+// Stamina is the tower's shared model, kept at the numbers this floor's duels were built on.
+// One long breath: no exhaustion lock, and it comes back faster once nobody is fighting you.
+export const breathing = {
+  hp_max: 100,
+  stamina: {
+    sp_max: 100, regen_per_s: 75, regen_delay_s: 0.5, fixed_costs: true, exhaustion: false,
+    costs: {
+      attack_base: moves.cut[0].cost, attack_per_kg: 0, skill_base: moves.cut[2].cost, skill_per_hit: 0, heavy_attack_base: moves.heavy.cost, heavy_attack_per_kg: 0,
+      dodge: moves.evade.cost, guard_base: moves.parry.cost, guard_dmg_scale: 0, just_parry_refund: 22, sprint_per_s: 13, sprint_out_of_combat_per_s: 0,
+    },
+  },
+};
+const REGEN_IN_COMBAT = 40;
+
+export function combat({ rules, hero, audio, fx, feel, walk, onFall, onHit, onMove }) {
   const pos = hero.body.position;
-  const player = { hp: 100, max: 100, stamina: 100, loaves: 3, maxLoaves: 3, flash: 0, action: null, move: null, elapsed: 0, immune: false };
+  const lungs = fromLegacy(rules, breathing), calm = lungs.derive({ level: 86 }), pressed = { ...calm, sp_regen_per_s: REGEN_IN_COMBAT };
+  const full = () => ({ sp: calm.sp_max, delay: 0, exhausted: false, exhausted_t: 0 });
+  let breath = full();
+  const pay = action => { breath = spend(breath, action, calm, lungs.rules).state; };
+  const player = { get stamina() { return breath.sp; }, set stamina(sp) { breath = { ...breath, sp }; }, hp: calm.hp_max, max: calm.hp_max, loaves: 3, maxLoaves: 3, flash: 0, action: null, move: null, elapsed: 0, immune: false };
   const foes = [];
   const old = new T.Line3(), now = new T.Line3(), sample = new T.Line3(), closest = new T.Vector3(), centre = new T.Vector3(), escape = new T.Vector3();
   const hitFoes = new Set();
-  let queued = null, rest = 0, chain = 0, chainTimer = 0, stop = 0, target = null, shove = null, ate = false, fallen = false;
+  let queued = null, chain = 0, chainTimer = 0, stop = 0, target = null, shove = null, ate = false, fallen = false;
 
   const here = foe => foe.there?.() ?? true;
   const live = foe => foe.awake && foe.hp > 0;
@@ -45,13 +65,13 @@ export function combat({ hero, audio, fx, feel, walk, onFall, onHit, onMove }) {
     }
     if (name === 'eat' && (player.loaves < 1 || player.hp >= player.max)) return false;
     if (player.stamina < Math.min(move.cost, 8)) return false; // The last swing may overdraw, as breath does.
-    player.stamina = Math.max(0, player.stamina - move.cost);
+    if (move.pay) pay(move.pay);
+    else breath = { ...breath, delay: 0.1 };
     onMove?.(name);
     player.action = name;
     player.move = move;
     player.elapsed = 0;
     ate = false;
-    rest = move.cost ? 0.5 : 0.1;
     hitFoes.clear();
     if (move.damage) {
       chainTimer = move.duration + 0.42;
@@ -95,7 +115,7 @@ export function combat({ hero, audio, fx, feel, walk, onFall, onHit, onMove }) {
     if (action === 'parry' && parry && elapsed >= move.window[0] && elapsed <= move.window[1]) {
       const face = Math.atan2(pos.x - from.x, pos.z - from.z) - hero.body.rotation.y;
       if (Math.abs(Math.atan2(Math.sin(face), Math.cos(face))) < 1.3) {
-        player.stamina = Math.min(100, player.stamina + 22);
+        pay('just_parry');
         stop = 0.1;
         player.elapsed = Math.max(elapsed, move.chain - 0.14); // The answer may follow at once.
         feel?.emit('guard');
@@ -123,17 +143,13 @@ export function combat({ hero, audio, fx, feel, walk, onFall, onHit, onMove }) {
   function advance(dt, x, z, run) {
     player.elapsed += dt;
     chainTimer -= dt;
-    rest -= dt;
     const { action, move, elapsed } = player;
-    if (rest <= 0 && action !== 'eat') player.stamina = Math.min(100, player.stamina + (engaged() ? 40 : 75) * dt);
     if (action && queued && elapsed >= move.chain && player.hp) { const next = queued; queued = null; begin(next, x, z); }
     else if (action && elapsed >= move.duration && action !== 'down') player.action = player.move = null;
     if (!player.action && queued) { const next = queued; queued = null; begin(next, x, z); }
-    let speed = run ? 5.9 : 3.7;
-    if (engaged() && run && (x || z)) {
-      if (player.stamina > 1) { player.stamina = Math.max(0, player.stamina - 13 * dt); rest = Math.max(rest, 0.25); }
-      else speed = 3.7;
-    }
+    const inCombat = engaged(), sprinting = run && !!(x || z) && !(inCombat && player.stamina <= 1);
+    if (player.action !== 'eat') breath = lungs.tick(breath, dt, { sprinting, in_combat: inCombat }, inCombat ? pressed : calm);
+    const speed = run && (sprinting || !(x || z)) ? 5.9 : 3.7;
     let dx = x * speed * dt, dz = z * speed * dt;
     const at = player.elapsed, m = player.move;
     if (player.action === 'evade') {
@@ -230,13 +246,13 @@ export function combat({ hero, audio, fx, feel, walk, onFall, onHit, onMove }) {
   }
   function heal() {
     player.hp = player.max;
-    player.stamina = 100;
+    breath = full();
     player.loaves = player.maxLoaves;
   }
   function reset() {
     heal();
     player.action = player.move = queued = target = shove = null;
-    player.flash = rest = chainTimer = stop = 0;
+    player.flash = chainTimer = stop = 0;
     fallen = false;
   }
   return { player, foes, request, strike, advance, contact, delta, heal, reset, engaged, gap,

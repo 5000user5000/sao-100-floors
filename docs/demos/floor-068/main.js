@@ -129,7 +129,8 @@ function drift(foe, dx, dz) {
 const skills = { heavy: t('垂直斬', 'Vertical'), riposte: t('突刺', 'Thrust') };
 
 // ── The fight ────────────────────────────────────────────────────────────────
-const fight = combat({ hero, audio, fx, feel, walk: move, onFall: fell, onHit: hud.struck,
+const rules = await (await fetch(new URL('../../shared/stats/stats-rules.json', import.meta.url))).json();
+const fight = combat({ rules, hero, audio, fx, feel, walk: move, onFall: fell, onHit: hud.struck,
   onMove: name => { if (skills[name]) hud.skill(skills[name]); } });
 const { player } = fight;
 const you = { pos };
@@ -238,7 +239,7 @@ function play(shots, { passing = false, keep = false } = {}) {
     stopMoving();
     if (!passing || shots.length > 1) hud.scene(true);
     film = { shots: shots.map(s => ({ ...s, at: s.at && V(s.at), to: V(s.to ?? s.at ?? [0, 0, 0]), look: s.look && V(s.look), lookTo: V(s.lookTo ?? s.look ?? [0, 0, 0]) })), i: 0, age: 0, passing,
-      done(skipped) { film = null; if (!keep) hud.scene(false); follow.reset(); stage.touchShadows(); resolve(skipped); } };
+      done(skipped) { film = null; if (skipped) hud.say(''); if (!keep) hud.scene(false); follow.reset(); stage.touchShadows(); resolve(skipped); } };
     film.shots[0].run?.();
   });
 }

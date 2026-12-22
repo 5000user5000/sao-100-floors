@@ -8,7 +8,8 @@ import { Group, Line3, Box3, Vector3 } from '../floor-041/three.module.min.js';
 globalThis.location = new URL('http://localhost/demos/floor-068/');
 const { initial, ground, both, readProgress, prompts, objective, knowsIve, pack, fires, sites } = await import('./routes.js');
 const { conversation } = await import('./story.js');
-const { combat, moves } = await import('./combat.js');
+const { combat, moves, breathing } = await import('./combat.js');
+const rules = JSON.parse(readFileSync(new URL('../../shared/stats/stats-rules.json', import.meta.url)));
 const { hound } = await import('./encounter.js');
 const { kneeler, mourner, arena } = await import('./foes.js');
 
@@ -98,7 +99,7 @@ function bench(dt = 1 / 60, start = [0, 0, 0], open = () => true) {
     blade.start.set(pos.x - Math.sin(a) * 0.5, pos.y + 1.1, pos.z - Math.cos(a) * 0.5);
     blade.end.set(pos.x - Math.sin(a) * 1.75, pos.y + 1.1, pos.z - Math.cos(a) * 1.75);
   }
-  fight = combat({ hero: { body, blade }, audio: quiet, fx: quiet, feel: quiet, walk: (x, z) => { if (open(pos.x + x, pos.z + z, pos.y)) { pos.x += x; pos.z += z; } } });
+  fight = combat({ rules, hero: { body, blade }, audio: quiet, fx: quiet, feel: quiet, walk: (x, z) => { if (open(pos.x + x, pos.z + z, pos.y)) { pos.x += x; pos.z += z; } } });
   let clock = 0;
   function tick(x = 0, z = 0, run = false) {
     const d = fight.delta(dt);
@@ -351,4 +352,20 @@ test('Damaged preferences fall back one field at a time', async () => {
   const { readPrefs, defaults } = await import('./panel.js');
   assert.deepEqual(readPrefs('{oops'), defaults);
   assert.deepEqual(readPrefs(JSON.stringify({ quality: 'ultra', muted: true, effects: 400, ambient: 'loud', extra: 1 })), { ...defaults, muted: true, effects: 100 });
+});
+
+test('The shared stamina model charges what the skills page says, and rests before it recovers', async () => {
+  const { actionCost } = await import('../../shared/stats/stats-core.js');
+  const { fromLegacy } = await import('../../shared/stats/legacy.js');
+  const lungs = fromLegacy(rules, breathing), d = lungs.derive({ level: 86 });
+  for (const move of [...moves.cut, moves.heavy, moves.evade, moves.parry]) assert.equal(actionCost(move.pay, d, lungs.rules), move.cost, move.clip);
+  const body = new Group(), quiet = new Proxy({}, { get: () => () => {} });
+  const { player, advance, request } = combat({ rules, hero: { body, blade: new Line3() }, audio: quiet, fx: quiet, feel: quiet, walk: () => {} });
+  request('evade');
+  advance(0.01, 0, 0, false);
+  assert.equal(player.stamina, 76);
+  for (let i = 0; i < 45; i++) advance(0.01, 0, 0, false);
+  assert.equal(player.stamina, 76);
+  for (let i = 0; i < 60; i++) advance(0.01, 0, 0, true); // Holding Shift while standing still is not a sprint.
+  assert.equal(player.stamina, 100);
 });
