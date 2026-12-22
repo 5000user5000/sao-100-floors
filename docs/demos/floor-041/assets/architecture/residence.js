@@ -47,7 +47,7 @@ export function residenceRelief({roofShape,windows},budget){
     // the previous row with a dark, exposed front lip.
     // Fit complete courses on larger houses before adding the window trim.
     const area=2*((r+ridge)*Math.hypot(l,peak-.1)+l*Math.hypot(r-ridge,peak-.1))
-    const spacing=Math.max(1,Math.sqrt(area*145/Math.max(1,budget*.71)))
+    const spacing=Math.max(1,Math.sqrt(area*145/Math.max(1,budget*.55)))
     for(const side of [1,-1]) for(const end of [false,true]){
       if(end && r-ridge<.01) continue // Connected houses have plain gables.
       const width=end?l:r, run=end?r-ridge:l, top=end?0:ridge

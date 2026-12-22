@@ -29,7 +29,7 @@ export function paveYards({ctx, lines, crops, pixels, size}) {
 }
 
 // Break up broad lawns with loose thickets, wild flowers and half-buried stone.
-export function dressLawns({tree, batch, pixels, crops, free, streetAt, reserved, elevation, size, stops}) {
+export function dressLawns({tree, plant, mask, batch, pixels, crops, free, streetAt, reserved, elevation, size, stops}) {
   const {leaf, cluster} = batch
   const {floor, hypot, sin, cos, PI} = Math
   let seed = 5167, clumps = 0
@@ -56,17 +56,71 @@ export function dressLawns({tree, batch, pixels, crops, free, streetAt, reserved
     if (sin(x * .09 + 2 * sin(z * .05)) + cos(z * .11) < -.25) continue
     if (!lawn(x, z) || reserved(x, z, 1.4) || stops.some(([, u, v]) => hypot(u - x, v - z) < 4)) continue
     if (![0, 1, 2, 3].every(i => lawn(x + 1.5 * cos(i * PI / 2), z + 1.5 * sin(i * PI / 2)))) continue
-    const count = 3 + floor(random() * 4), flower = ['pink', 'lemon', 'rose'][floor(random() * 3)]
+    // One flowering bush leads each group, with plain and low ones around it.
+    const count = 3 + floor(random() * 4), flower = ['oleander', 'broom', 'hydrangea'][floor(random() * 3)]
     for (let i = 0; i < count; i++) {
-      const a = random() * PI * 2, r = random() * 1.3, X = x + r * cos(a), Z = z + r * sin(a)
-      const s = .34 + random() * .55, y = elevation(X, Z)
-      leaf([0x55803c, 0x6f9143, 0x8a9a4e][i % 3], X, y + s * .28, Z, s * 1.25, s * .72, s, 0, a)
-      if (i % 3 === 1) cluster(flower, X, y + s * .7, Z, s * 2.3, s * 1.6, a)
+      const a = random() * PI * 2, r = i ? .7 + random() * 1.1 : 0, X = x + r * cos(a), Z = z + r * sin(a), y = elevation(X, Z)
+      const s = (i ? .3 : .42) + random() * .26
+      if (i % 3 < 2) {
+        plant(i && random() < .75 ? 'shrub' : flower, X, y - .06, Z, s)
+        const k = floor((Z + 220) * 4) * size + floor((X + 240) * 4)
+        for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) mask[k + u + v * size] = 0
+      } else leaf(i % 2 ? 0x6f9143 : 0x8a9a4e, X, y + s * .28, Z, s * 1.25, s * .8, s, 0, a)
     }
     if (random() < .3) leaf(0xbda88b, x + .9, elevation(x + .9, z) + .05, z, .42, .24, .34, 0, random() * PI)
     clumps++
   }
   return clumps
+}
+
+// Shrubs and half-buried stone hold the steep banks of a cutting.
+export function dressSlopes({kit, batch, plant, elevation, open}) {
+  const {cluster} = batch
+  let seed = 3319, count = 0
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  for (let i = -236; i < 236; i += 1.9) for (let j = -214; j < 252; j += 1.9) {
+    const x = i + random() * 1.7, z = j + random() * 1.7, roll = random(), a = random() * Math.PI * 2, s = .5 + random() * .5
+    if (roll > .72 || !open(x, z)) continue
+    const steep = Math.hypot(elevation(x + .7, z) - elevation(x - .7, z), elevation(x, z + .7) - elevation(x, z - .7)) / 1.4
+    if (steep < .55) continue
+    const y = elevation(x, z)
+    if (roll < .15) kit.rock(x, y - .1, z, .3 + s * .5, .6 + s * .3, a)
+    else if (roll < .6) for (let k = 0; k < 2; k++) {
+      const u = x + k * .7 * Math.cos(a), v = z + k * .7 * Math.sin(a), r = s * (k ? .75 : 1)
+      if (open(u, v)) plant(k || count % 7 ? 'shrub' : ['broom', 'oleander', 'hydrangea'][count % 3], u, elevation(u, v) - .1, v, r * .7)
+    } else if (roll < .66) cluster('pink', x, y + .3, z, 1.2 * s + .5, 1.1 * s + .4, 0, a, -1.4)
+    else plant('shrub', x, y - .12, z, s * .42)
+    count++
+  }
+  return count
+}
+
+// The street side of a station is one long wall. Climbers break it into bays,
+// and low shrubs grow at its foot wherever the paving leaves some soil.
+export function dressStations({batch, plant, platforms, railAt, elevation, open}) {
+  const {cluster, rod} = batch
+  let count = 0
+  platforms.forEach((s, n) => {
+    const {x, z, dx, dz} = railAt(s), a = Math.atan2(dz, -dx)
+    const at = (u, d) => [x + dx * u - dz * d, z + dz * u + dx * d]
+    for (const [i, u] of [-5.6, -2.8, 0, 2.8, 5.6].entries()) {
+      const [X, Z] = at(u, -3.02), base = Math.max(elevation(...at(u, -3.6)), elevation(x, z) + .3), kind = (i + n) % 2 ? 'pink' : 'rose'
+      for (const k of [-.55, .55]) rod([X + dx * k, base, Z + dz * k], [X + dx * k, base + 2.9, Z + dz * k], .03, 0x6d4a33)
+      for (let j = 0; j < 4; j++) rod([X - dx * .62, base + .6 + j * .7, Z - dz * .62], [X + dx * .62, base + .6 + j * .7, Z + dz * .62], .022, 0x6d4a33)
+      // A column of leaves with blossom scattered over it, fuller towards the top.
+      for (let j = 0; j < 7; j++) {
+        const k = .3 * Math.sin(j * 2.4 + i * 1.7 + n), h = .45 + j * .42, w = 1.15 + .07 * j
+        cluster('grove', X + dx * k + dz * .04, base + h, Z + dz * k - dx * .04, w, .95, a)
+        if ((j + i) % 3 !== 1 && j > i % 2) cluster(kind, X - dx * k + dz * .16, base + h + .12, Z - dz * k - dx * .16, w * .62, .6, a, j)
+      }
+      count++
+    }
+    for (let u = -6.4; u <= 6.4; u += .8) {
+      const [X, Z] = at(u, -3.95)
+      if (open(X, Z)) plant(Math.round(u * 5) % 3 ? 'shrub' : ['hydrangea', 'oleander'][n % 2], X, elevation(X, Z) - .1, Z, .34 + .06 * Math.sin(u * 7))
+    }
+  })
+  return count
 }
 
 export function plantYards({kit, batch, plant, parcels, free, streetAt, reserved, elevation, mask, size, stops, shade}) {

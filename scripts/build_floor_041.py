@@ -147,8 +147,9 @@ def pack_layout(floats, plan):
             values.append(delta * 2 if delta >= 0 else -delta * 2 - 1)
             last = value
 
-    column(0, 1, 481 * 481, 1024)
-    offset = 481 * 481
+    for grid in range(2):
+        column(grid * 481 * 481, 1, 481 * 481, 1024)
+    offset = 2 * 481 * 481
     for count in json.loads(plan)["blocks"]:
         for width, scale in ((3, 1024), (3, 65536), (2, 65536), (3, 127)):
             for axis in range(width):
@@ -189,11 +190,12 @@ def bake_city(page):
 
 def build_layout(page):
     encoded, plan = page.evaluate("""() => {
-      const {heights,blocks,lots,courts,...plan} = window.build.capture
+      const {heights,roadbed,blocks,lots,courts,...plan} = window.build.capture
       plan.blocks = blocks.map(b=>b.position.count)
-      const floats = new Float32Array(heights.length+plan.blocks.reduce((s,n)=>s+11*n,0))
+      const floats = new Float32Array(2*heights.length+plan.blocks.reduce((s,n)=>s+11*n,0))
       floats.set(heights)
-      let offset = heights.length
+      floats.set(roadbed,heights.length)
+      let offset = 2*heights.length
       for (const block of blocks) {
         for (const name of ['position','color','uv','normal']) {
           floats.set(block[name].array,offset)

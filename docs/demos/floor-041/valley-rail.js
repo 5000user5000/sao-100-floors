@@ -266,7 +266,7 @@ export function valleyRail({ T, scene, panel, bake, cars, exhibit, form }) {
       }
       for (let j=0;j<4;j++) {
         const u = (j+.5)*1.52*side
-        block(p,u,-2.85,1.53,1.46,.18,2.23,cream)
+        block(p,u,-2.85,1.53,1.53,.18,2.23,cream)
         block(p,u,-2.74,1.79,1.18,.09,1.43,shade)
         block(p,u,-2.68,1.8,.05,.06,1.51,brass)
         block(p,u,-2.68,2.13,1.24,.06,.047,brass)

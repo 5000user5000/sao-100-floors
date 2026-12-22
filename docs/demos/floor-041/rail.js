@@ -44,7 +44,7 @@ export const bridge = [leftBank, rightBank]
 export const railLength = length
 export const platforms = [7.5, lemon, town, length - 7.6]
 export const crossings = [[28.6, 2], [74.25, 2], [117, 2.75], [162.9, 2.55],
-  [257.5, 2], [282.5, 2.55], [315, 2.3], [406.25, 2.9]]
+  [257.5, 2], [267.4, 2.6], [282.5, 2.55], [316.2, 3.5], [406.25, 2.9]]
 
 const clamp = t => Math.max(0, Math.min(1, t))
 function smooth(t) {
@@ -157,6 +157,12 @@ export function railHeight(x, z, y) {
     return y + (h-y)*(approach + (smooth((6.4-d)/3.4)-approach)*smooth(bank/5))
   }
   return y + (base-y)*approach
+}
+
+// Metres to open track, up to a given range. The bores do not count.
+export function railDistance(x, z, range) {
+  const p = project(x, z, range)
+  return !p || tunnels.some(([a,b]) => p.s > a+4 && p.s < b-4) ? range : p.d
 }
 
 export function railLot(x, z, radius = 0) {

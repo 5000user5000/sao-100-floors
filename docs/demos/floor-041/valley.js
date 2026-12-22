@@ -37,7 +37,8 @@ function hillside(x, z, y) {
     const [cx, cz, height] = fallsSite
     const side = Math.max(0, Math.abs(x - cx) - 7)
     const width = Math.min(16, 1.5 + side * 0.67)
-    const rise = clamp((cz + width - z) / width) * clamp((z - cz + 40) / 30)
+    // The brook comes down from the hills beyond the map, so the shelf runs on north.
+    const rise = clamp((cz + width - z) / width)
     y += height * rise * clamp(1 - side / 25)
   }
   if (Math.abs(x - 122) < 13 && Math.abs(z + 75) < 13) {

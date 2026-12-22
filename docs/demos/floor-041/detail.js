@@ -1,4 +1,5 @@
 import {workshop} from './assets/materials/workshop.js'
+import {catchLamps} from './assets/materials/evening.js'
 import { isLamp } from './assets/materials/palette.js'
 import {residenceRelief,reliefMaterial} from './assets/architecture/residence.js'
 import {lampParts} from './assets/street/lamp.js'
@@ -73,7 +74,7 @@ function lamp(level) {
   return g
 }
 
-export function createDetail(scene) {
+export function createDetail(scene,dusk) {
   const relief=reliefMaterial()
   const groups=[], pools=new Map(), last=new T.Vector3(Infinity,0,0)
   const rocks=Array.from({length:4},(_,seed)=>[0,1,2,3].map(i=>boulder(i,seed)))
@@ -109,6 +110,7 @@ export function createDetail(scene) {
       bump=grain*.0006*(1.-glass);
     `)
   }
+  if(dusk) for(const mat of [stone,iron]) catchLamps(mat,dusk,.9)
   function group(kind,x,y,z){
     last.x=Infinity
     const item={kind,center:new T.Vector3(x,y,z),level:-1,parts:[],used:[0,0,0,0]}

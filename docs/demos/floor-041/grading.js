@@ -30,6 +30,6 @@ export function createGrading(parcels, road, water) {
       most = Math.max(most, t)
     }
     if (!total) return y
-    return y + (sum / total - y) * most * smooth((road(x, z) + .1) / 2.4) * smooth((water(x, z) - 1) / 3)
+    return y + (sum / total - y) * most * smooth((road(x, z) - .7) / 2.4) * smooth((water(x, z) - 1) / 3)
   }
 }
