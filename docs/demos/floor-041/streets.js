@@ -143,7 +143,7 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
     if(previous!==undefined && bucket(lot)!==previous)kit.flush()
     previous=bucket(lot)
     const {x,z,w,d,a,y,door,low,main,annex,row}=lot
-    const floors=main?3:row?2+Number(random()<.45)+Number(random()<.16):annex?(random()<.48?1:2):w<4.5?1:2+Number(random()<.34)
+    const floors=main?3:row?(z>-50?1:2)+Number(random()<(z>-50?.78:.45))+Number(random()<.16):annex?(random()<.48?1:2):w<4.5?1:2+Number(random()<.34)
     const {p,block}=kit.frame(x,y,z,a)
     block(stone,0,(low-y)/2-.22,0,w+.02,y-low+.6,d+.02)
     kit.house(x,y,z,w,d,floors,a,true,row)

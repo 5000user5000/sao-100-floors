@@ -3,7 +3,7 @@
 Requires Python Playwright and its bundled headless Chromium shell.
 The PBR and lighting texture builds also use Pillow for lossless WebP encoding.
 Run python scripts/build_floor_041.py to refresh the layout.
-Use --rows to lay the hill town's connected houses again. This rewrites the houses in the
+Use --rows to lay the connected houses in the hill town and both villages again. This rewrites the houses in the
 planning SVG, exports it, then refreshes the layout.
 Use --pbr to build surface maps and a daylight reflection probe.
 Use --quay to bake the high-resolution quay probes or --city to bake the district probes. Use --compare to benchmark.
