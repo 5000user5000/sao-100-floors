@@ -1,10 +1,11 @@
+import {workshop} from './materials/workshop.js'
 import { lampGlass } from './materials/palette.js'
 import * as signs from './signage.js'
 import { tableware } from './tableware.js'
 import { fruits, fruitKit } from './fruit.js'
 import { confectionery } from './confections.js'
 import { TextureLoader, SRGBColorSpace, CatmullRomCurve3, Vector3, TubeGeometry } from '../three.module.min.js'
-import { boards, turned, smoothProfile, sceneProfiles } from './profiles.js'
+import { boards, finishAs, turned, smoothProfile, sceneProfiles } from './profiles.js'
 import { archStone } from './architecture/stone.js'
 
 const stones = new Map()
@@ -30,6 +31,11 @@ const scrollCurve = new CatmullRomCurve3([
 const scroll = new TubeGeometry(scrollCurve,24,.018,10)
 sceneProfiles.set(scroll,new TubeGeometry(scrollCurve,10,.018,6))
 for (const g of [scroll,sceneProfiles.get(scroll)]) g.userData.smoothFinish = true
+
+for(const g of [hood,tray,shade]) finishAs(g,3)
+finishAs(scroll,1)
+finishAs(lantern,4)
+for(const g of [bowl,lip]) finishAs(g,5)
 
 // Share one face between the street, the gallery model and its thumbnails.
 const sign = await new TextureLoader().loadAsync(new URL('./cafe-sign.svg', import.meta.url).href)
@@ -139,7 +145,14 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
     const map=texture(768,paint)
     map.anisotropy=8
     box(0x593421,x,y,z-.045,w+.08,h+.09,.08)
-    mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map,roughness:.79}),x,y,z)
+    const face=new T.MeshStandardMaterial({map,roughness:.79})
+    face.onBeforeCompile=sh=>workshop(sh,'craft=position;',`
+      float stain=sampleCraft(craft.xy,4.);
+      diffuseColor.rgb*=1.+strength*.14*stain;
+      roughnessFactor-=strength*.21*stain;
+      bump=stain*.00025;
+    `)
+    mesh(new T.PlaneGeometry(w,h),face,x,y,z)
   }
   function wallLamp(x, y, z) {
     box(iron, x, y + 0.27, z - 0.33, 0.13, 0.42, 0.04)
@@ -392,6 +405,7 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
   const panel = new T.BufferGeometry()
   panel.setAttribute('position', new T.Float32BufferAttribute([0, 0.36, 0, 0, -0.36, 2.03, 1.015, -0.36, 1.758], 3))
   panel.computeVertexNormals()
+  finishAs(panel,8)
 
   function parasol(x) {
     cyl(x, 1.55, 0.35, 0.053, 3.1, wood)

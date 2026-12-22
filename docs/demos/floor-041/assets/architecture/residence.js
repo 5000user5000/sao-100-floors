@@ -22,7 +22,8 @@ export function reliefMaterial(){
       vec2 p=surfacePoint.xz+surfacePoint.y*vec2(.63,-.91);
       float speck=grain(p*98.)*(1.-smoothstep(.003,.025,length(fwidth(p))));
       float wear=grain(p*5.)+.6*grain(p*23.);
-      diffuseColor.rgb*=1.+.32*speck+.24*wear;
+      float rain=grain(p*vec2(16.,1.7));
+      diffuseColor.rgb*=1.+.32*speck+.24*wear+.10*rain;
       float roughnessFactor=clamp(.74+.23*wear+.18*speck,.4,.98);
     `)
   }

@@ -19,6 +19,7 @@ function cutout(points) {
   const g=new ExtrudeGeometry(path,{depth:.132,bevelThickness:.006,bevelSize:.007,bevelSegments:1})
   g.translate(0,0,-.066)
   g.userData.smoothFinish=true
+  g.userData.workshop=11
   return g
 }
 const fish=cutout([[-.32,.135],[-.145,.039],[-.06,.096],[-.028,.174],[.06,.131],

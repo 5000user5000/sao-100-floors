@@ -46,6 +46,8 @@ const heads=[0,1].map(k=>clump(bud=>{
     bud(.34*cos(a),.365+.083*sin(a*5),.51*sin(a),.043,.137,.053,.045*cos(a))
   }
 },spike))
+for(const g of grapes) g.userData.workshop=6
+for(const g of [canopy,blades,...heads]) g.userData.workshop=10
 export function vineyard({obj,rod,leaf}) {
   function bunch(x,y,z,a) {
     rod([x,y+.15,z],[x,y,z],.012,0x6e782d)

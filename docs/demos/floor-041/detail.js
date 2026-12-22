@@ -1,3 +1,4 @@
+import {workshop} from './assets/materials/workshop.js'
 import { isLamp } from './assets/materials/palette.js'
 import {residenceRelief,reliefMaterial} from './assets/architecture/residence.js'
 import {lampParts} from './assets/street/lamp.js'
@@ -86,6 +87,11 @@ export function createDetail(scene) {
       float roughnessFactor=mix(.85,.23,wet);
       diffuseColor.rgb*=1.-.44*wet;
     `)
+    workshop(sh,'craft=position;',`
+      float grain=sampleCraft((craft.xz+craft.y*vec2(.63,.84))*1.6,7.);
+      diffuseColor.rgb*=1.+strength*.68*grain;
+      bump=grain*.002;
+    `)
   }
   const iron=new T.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.35})
   iron.onBeforeCompile=sh=>{
@@ -93,6 +99,15 @@ export function createDetail(scene) {
       '#include <begin_vertex>\n lampLit=lit;')
     sh.fragmentShader='varying float lampLit;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
       'totalEmissiveRadiance+=smoothstep(.73,.97,lampLit)*vColor.rgb*.8;')
+    workshop(sh,'craft=position;',`
+      float gold=step(vColor.b,vColor.r);
+      float grain=sampleCraft((craft.xy+craft.z*vec2(.63,.84))*3.,gold);
+      float glass=smoothstep(.73,.97,lampLit);
+      diffuseColor.rgb*=1.+strength*.73*grain*(1.-glass);
+      metalnessFactor=mix(metalnessFactor,gold*.92*(1.-glass),strength);
+      roughnessFactor=mix(roughnessFactor,.43-.11*gold-.22*grain,strength);
+      bump=grain*.0006*(1.-glass);
+    `)
   }
   function group(kind,x,y,z){
     last.x=Infinity

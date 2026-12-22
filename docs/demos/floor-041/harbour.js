@@ -1,3 +1,4 @@
+import {workshop} from './assets/materials/workshop.js'
 import { lampGlass, isLamp } from './assets/materials/palette.js'
 import { valleyRail } from './valley-rail.js'
 import { marketX } from './plaza.js'
@@ -21,6 +22,11 @@ export function harbourLine({ T, scene, cyl, ball, rod, cluster, twilight, noise
     side: T.DoubleSide,
   })
   metal.onBeforeCompile = (sh) => {
+    workshop(sh,'craft=position;',`
+      float grain=sampleCraft((craft.zy+craft.x*vec2(.57,.86))*1.5,vColor.r>vColor.b*1.5?1.:0.);
+      diffuseColor.rgb*=1.+strength*.54*grain*(1.-lampLit);
+      bump=grain*.0009;
+    `,true)
     sh.uniforms.patinaMap = { value: noiseField }
     sh.uniforms.evening = twilight
     sh.vertexShader =

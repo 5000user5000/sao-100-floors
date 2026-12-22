@@ -1,3 +1,4 @@
+import { propFinish } from './materials/workshop.js'
 import { isLamp } from './materials/palette.js'
 import {harbour,market as paintMarket,tide,stalls} from './signage.js'
 import {createDetail,edges} from '../detail.js'
@@ -125,8 +126,9 @@ export function previewLibrary(surfaces, limestone) {
   }
   const tools = modelTools(T, texture)
   const stone = new T.MeshStandardMaterial({map:limestone,roughness:.68,bumpMap:limestone,bumpScale:1.6})
-  function finish(color, food=false) {
-    const key=food ? 'food-'+color : color
+  stone.onBeforeCompile=sh=>propFinish(sh,12,stone.color)
+  function finish(color, food=false, kind=0) {
+    const key=[color,food,kind].join('/')
     if (!materials.has(key)) {
       const metal = [0x183e54,0xf4b958,0xd49744,0x243d53,0xd09039,0xf0b858,0xac6a34].includes(color)
       const glass = isLamp(color)
@@ -134,7 +136,11 @@ export function previewLibrary(surfaces, limestone) {
         color, side:T.DoubleSide, roughness:metal ? .3 : .73, metalness:metal ? .8 : 0,
         emissive:glass?0xffab42:0, emissiveIntensity:.55,
       })
-      if (!food) mat.onBeforeCompile = sh => surfaces.apply(sh,mat.color)
+      mat.customProgramCacheKey=()=>food?'profile':'town'
+      mat.onBeforeCompile = sh => {
+        if (!food) surfaces.apply(sh,mat.color)
+        propFinish(sh,glass?4:kind,mat.color)
+      }
       materials.set(key,mat)
     }
     return materials.get(key)
@@ -154,7 +160,7 @@ export function previewLibrary(surfaces, limestone) {
     obj.detail=detail
     const food=['fruit','produce','tart','pastry','bread','bottle','mug','trade-sign','vine','grapes','lavender'].includes(id)
     function obj(g,color,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
-      const mesh = new T.Mesh(g,finish(color,food || g.userData.smoothFinish))
+      const mesh = new T.Mesh(g,finish(color,food || g.userData.smoothFinish, g.userData.workshop))
       mesh.position.set(x,y,z)
       mesh.scale.set(w,h,d)
       mesh.rotation.set(rx,ry,rz)

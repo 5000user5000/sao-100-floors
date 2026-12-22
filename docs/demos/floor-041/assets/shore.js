@@ -1,10 +1,13 @@
 import { lampGlass } from './materials/palette.js'
 import { CylinderGeometry } from '../three.module.min.js'
-import { turned } from './profiles.js'
+import { turned, finishAs } from './profiles.js'
 
 const panel = new CylinderGeometry(.03,1.68,.51,1,1,true,-Math.PI/12,Math.PI/6)
 const jug = turned([[0,0],[.078,0],[.109,.057],[.132,.17],[.116,.26],[.069,.313],
   [.048,.327],[.047,.408],[.063,.42],[.063,.44],[.048,.44],[.036,.42],[.036,.315]],18)
+
+finishAs(panel,8)
+finishAs(jug,5)
 
 // Public-space props are independent of the parcel search and may be
 // placed in a street, in a garden or on the asset viewer's turntable.
