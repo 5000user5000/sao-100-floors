@@ -643,7 +643,7 @@ cv.addEventListener('wheel', (e) => { state.dist = T.MathUtils.clamp(state.dist 
 
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); post.setSize(innerWidth, innerHeight); });
 
-const stats = () => (post.enabled && post.stats) || renderer.info.render;
+const stats = () => post.stats; // 整幀：陰影、場景與後製都算
 // 主迴圈
 const clock = new T.Clock();
 const m4 = new T.Matrix4(), v3 = new T.Vector3();

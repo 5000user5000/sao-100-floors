@@ -444,10 +444,12 @@ def main():
         assert not g["solo"], "phone plaza photo should be a group"
         g = group_photo(m, perf, "mobile-photo-passage", "f.place(100, 1035, 0)", out, "23-mobile-photo-passage.png", press=False)
         assert not g["solo"], "phone passage photo should be a group"
+        # perf() 是整幀的數字：陰影、場景與後製都算（post.js 每幀歸零一次）
+        assert page.evaluate("__f085.renderer.info.autoReset") is False, "perf() would miss the shadow pass"
         over = {k: v["triangles"] for k, v in perf.items() if k.startswith("mobile") and v["triangles"] > 50000}
         busy = {k: v["calls"] for k, v in perf.items() if not k.startswith("mobile") and v["calls"] > 110}
-        assert not busy, f"desktop views over 110 draw calls: {busy}"
-        assert not over, f"phone views over 50k triangles: {over}"
+        assert not busy, f"desktop views over 110 draw calls (whole frame): {busy}"
+        assert not over, f"phone views over 50k triangles (whole frame): {over}"
         b.close()
     srv.shutdown()
     print(json.dumps(perf, ensure_ascii=False, indent=1))
