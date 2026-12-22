@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createBoss } from '../docs/demos/floor-024/boss.js';
 import { createBossSound, signs } from '../docs/demos/floor-024/boss-sound.js';
+import { bankOf } from '../docs/demos/floor-024/combat-sfx.js';
+import { takes } from '../docs/demos/floor-024/combat-sfx-data.js';
 import { guardian as spec } from '../docs/demos/floor-024/combat-data.js';
 import { floor, toMap, waters } from '../docs/demos/floor-024/chamber-plan.js';
 
 const [cx,cy] = toMap([0,0]), cz = -cy;
 
-// Stands in for the browser's: notes what is started, stopped and still connected to the loudspeaker.
+// Stands in for the browser's: notes what is started, stopped and still connected to the loudspeaker. Every recorded take
+// (combat-sfx.js) is already in its bank and lasts two seconds.
 function fakeAudio() {
   const ctx = {state:'running',currentTime:1,sampleRate:100,sources:[],buffers:0,destination:{}};
   const param = () => {
@@ -19,7 +22,7 @@ function fakeAudio() {
   const node = extra => ({next:null,connect(n) { return this.next = n; },disconnect() { this.next = null; },...extra});
   const source = kind => () => {
     const s = node({kind,frequency:param(),playbackRate:param(),begin:null,end:Infinity,
-      start(t) { this.begin = t; },stop(t) { this.end = t; }});
+      start(t) { this.begin = t; if (this.buffer?.duration) this.end = t+this.buffer.duration/this.playbackRate.value; },stop(t) { this.end = t; }});
     ctx.sources.push(s);
     return s;
   };
@@ -41,6 +44,8 @@ function fakeAudio() {
 }
 function setup(on = true) {
   const ctx = fakeAudio(), set = {on};
+  const bank = bankOf(ctx,null);
+  for (const [id,{n}] of Object.entries(takes)) bank.buffers[id] = Array.from({length:n},() => ({id,duration:2}));
   return {ctx,set,sound:createBossSound(() => set.on ? ctx : null)};
 }
 const still = (state, t, more) => ({state,t,health:100,open:false,events:[],...more});
@@ -59,7 +64,7 @@ test('boss sound: the former functions still answer, with a line and without', (
     set.on = true;
   }
   for (const s of ctx.sources) assert.ok(s.begin >= ctx.currentTime && s.end > s.begin && s.end < ctx.currentTime+9);
-  assert.equal(ctx.buffers,1);
+  assert.equal(ctx.buffers,0,'no sound is made on the spot but the water');
 });
 
 test('boss sound: every attack has a sign, inside its warning and early enough to act on', () => {
@@ -142,7 +147,7 @@ test('boss sound: idle bells hum only while nobody fights', () => {
     const {ctx,sound} = setup();
     sound.follow(still(state,1));
     for (let i = 0; i < 120*60; i++) { ctx.currentTime += 1/60; sound.room(cx,cz,waters[0]); }
-    return ctx.sources.filter(s => s.kind === 'tone').length;
+    return ctx.sources.filter(s => s.buffer?.id === 'bell-toll').length;
   };
   assert.ok(hums('sleep') > 0);
   assert.equal(hums('ready'),0);
@@ -171,7 +176,7 @@ test('boss sound: the fight runs the same with sound, without it and switched of
   for (const name of [...Object.keys(spec.moves),'shift','dead']) assert.ok(loud.states.has(name),name+' came up');
   assert.deepEqual(loud.log,silent.log);
   assert.deepEqual(fight(off.sound).log,silent.log);
-  assert.ok(ctx.sources.length > 500);
+  assert.ok(ctx.sources.length > 150);
   assert.equal(off.ctx.sources.length,0);
 });
 

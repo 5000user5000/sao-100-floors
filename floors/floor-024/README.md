@@ -91,3 +91,7 @@ ai_role: "Codex 協助規劃地圖、任務、環境與守層生物，起草文�
 ## 本機世界的邊界
 
 第 24 層為純單機。渡船、AI 隊友與商販共用本機事件紀錄。離線回來只補算一般航班和補貨，最多推進 24 小時。倒調時鐘不補算，主線、角色存續和玩家資產不因離線改變。船班牌永遠顯示可步行的替代路線。
+
+## 音效來源
+
+戰鬥音效（打擊、劍技、Boss 招式）以 [SoundForge SFX Engine](https://github.com/waterdolphinkiller/soundforge-sfx-engine)（MIT License，Copyright (c) 2026 SoundForge Contributors）的程序化物理合成產生，不含第三方取樣；重算方式見 [sfx/README.md](sfx/README.md)。
