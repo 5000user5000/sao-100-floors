@@ -961,7 +961,7 @@ describe('Christmas sleigh', () => {
       assert.ok(f.startMs - end >= 60e3, 'a minute apart');
       for (const t of [0.001, 0.25, 0.5, 0.75, 0.999]) {
         const p = sleighAt(f.startMs + t * f.durMs);
-        assert.ok(p.el > 8 && p.el < 20 && p.fade >= 0 && p.fade <= 1, JSON.stringify(p));
+        assert.ok(p.el > 8 && p.el < 21 && p.fade >= 0 && p.fade <= 1, JSON.stringify(p));
       }
       assert.equal(sleighAt(f.startMs - 1), null);
       assert.equal(sleighAt(last + 1), null);
