@@ -1716,8 +1716,13 @@ test('前一個操作失敗或被拒絕，不會擋住後面的操作', async ()
   const s = quiet(mapOf(sample()));
   const r = await Promise.all([s.patch(() => { throw new Error('no'); }), s.importFile({ text: async () => '{' }, { confirmed: true }), markFlag(s), s.load()]);
   assert.deepEqual(r.map((x) => x.status), ['rejected', 'unusable', 'ok', 'ok']);
+  // 頁面給的下載環境壞掉時 exportFile 會丟例外，後面照常
+  const broken = s.exportFile({ document: { createElement() { throw new Error('no dom'); } }, URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} }, Blob });
+  const next = markFlag(s);
+  await assert.rejects(broken, /no dom/);
+  assert.equal((await next).ok, true);
 });
-test('主檔剛好被別的分頁先建立時，load() 重讀那一份，不會卡住', async () => {
+test('主檔剛好被別的分頁先建立時，load() 重讀那一份，不會卡住', { timeout: 5000 }, async () => {
   const a = memoryAdapter();
   const update = a.update.bind(a);
   a.update = async (fn, key) => { if (!a.map.has(SLOT)) a.map.set(SLOT, JSON.stringify(sample('OTHER'))); return update(fn, key); };
