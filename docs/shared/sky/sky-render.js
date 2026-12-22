@@ -1620,6 +1620,7 @@ export class AincradSky {
   // a render target (no tone mapping, linear output), so the ones compiled must be those.
   _startCompile(targets = this._drawTargets()) {
     if (this._compiling) return this._compiling;
+    this._compiledFor = targets;
     const r = this.renderer, t0 = now();
     const under = (target, fn) => () => {
       if (this._disposed) return [];
@@ -2881,14 +2882,32 @@ export class AincradSky {
       }
       if (this._comfort.reduceFlicker || (this._frozenElapsed != null && x.now === Date.now)) { x.shown?.hide(); return; }
       if (x.due && !x.shown && !x.loading) {
-        x.loading = load().then((create) => {
-          if (this._disposed || !x.on || !due(x.now())) return;   // turned off, or over, meanwhile
-          x.shown = create(THREE, this);
-          this.lateGroup.add(x.shown.mesh);
+        const over = () => this._disposed || !x.on || !due(x.now());   // turned off, or past, meanwhile
+        x.loading = load().then(async (create) => {
+          if (over()) return;
+          const made = create(THREE, this);
+          try { await this._compileExtra(made.mesh); } catch (err) { made.dispose(); throw err; }
+          if (over()) { made.dispose(); return; }
+          x.shown = made;
+          this.lateGroup.add(made.mesh);
         }).catch((err) => this._seasonalFailed(kind, err)).finally(() => { x.loading = null; });
       }
       x.shown?.update(now);
     } catch (err) { this._seasonalFailed(kind, err); }
+  }
+  // An extra comes while the floor is being played: its shader is built in the browser's compile
+  // threads before it is first drawn, so no frame waits for it (without them: on its first draw).
+  async _compileExtra(mesh) {
+    const r = this.renderer, mats = new Set();
+    if (!r.compile || !this._parallelCompile()) return;
+    const prev = r.getRenderTarget();
+    try {
+      for (const target of this._compiledFor ?? this._drawTargets()) {   // any render target stands for the floor's own
+        r.setRenderTarget(target && this.lutReal);
+        for (const m of r.compile(mesh, this.camera, this.scene)) mats.add(m);
+      }
+    } finally { r.setRenderTarget(prev); }
+    await this._whenCompiled(mats);
   }
   // an extra: whatever goes wrong with it, the sky goes on without it
   _seasonalFailed(kind, err) {

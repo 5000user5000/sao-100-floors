@@ -1004,26 +1004,72 @@ describe('New Year fireworks', () => {
     assert.equal(core.isFireworksTime(NaN), false);
   });
 
-  test('the show starts at midnight, ends inside its window, and never flashes more than three times a second', async () => {
-    const { STYLES, SHOW_S, newYearMs, showOf } = await fw();
-    const at = core.jstToMs(2027, 1, 1);
+  test('there are at least 500 kinds, each its own shape or clearly its own colours', async () => {
+    const { SHAPES, PALETTES, KINDS, starTable } = await fw();
+    assert.equal(KINDS, SHAPES.length * PALETTES.length);
+    assert.ok(KINDS >= 500, `${KINDS}`);
+    assert.equal(new Set(SHAPES.map((s) => s.id)).size, SHAPES.length);
+    // colours: any two sets differ clearly (CIELAB) in the first colour or in the second, also when one of them is turned round
+    const lab = (c) => {
+      const m = Math.max(...c), [r, g, b] = c.map((x) => x / m), f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+      const [x, y, z] = [(0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089].map(f);
+      return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+    };
+    const far = (p, q) => Math.hypot(...lab(p).map((v, k) => v - lab(q)[k]));
+    const plain = PALETTES.filter((p) => p[0] !== 'rainbow');       // the rainbow gives every star its own colour
+    assert.equal(plain.length, PALETTES.length - 1);
+    for (const [k, p] of plain.entries()) for (const q of plain.slice(k + 1)) {
+      assert.ok(Math.max(far(p[1], q[1]), far(p[2], q[2])) >= 25, `${p[0]} / ${q[0]}`);
+      assert.ok(Math.max(far(p[1], q[2]), far(p[2], q[1])) >= 25, `${p[0]} / ${q[0]}, turned round`);
+    }
+    // shapes: the tables are sound, and no two shapes have the same stars and the same flight
+    const n = 60, t = starTable(n), row = n * 12, seen = new Set();
+    assert.ok(t.every(Number.isFinite));
+    SHAPES.forEach((s, k) => {
+      const stars = t.subarray(k * row, (k + 1) * row), used = [];
+      for (let i = 0; i < n; i++) if (stars[i * 12 + 8] > 0) used.push([...stars.subarray(i * 12, i * 12 + 8)]);
+      assert.ok(used.length >= 16, `${s.id}: ${used.length} stars`);
+      assert.ok(used.every((v) => Math.hypot(v[0], v[1], v[2]) + Math.hypot(v[4], v[5], v[6]) < 1.3), `${s.id} stays in its circle`);
+      assert.ok(s.tails.length && s.ends.length && s.opens[0] === 0 && s.life[1] < 6, s.id);
+      seen.add(JSON.stringify([used.map((v) => v.map((x) => +x.toFixed(2))), s.drag, s.fall, s.trail, s.wander, s.blink]));
+    });
+    assert.equal(seen.size, SHAPES.length);
+  });
+
+  test('the show starts at midnight, brings every kind, ends inside its window, and never flashes more than three times a second', async () => {
+    const { SHAPES, PALETTES, KINDS, SITES, SLOTS, SHOW_S, newYearMs, showOf } = await fw();
+    const at = core.jstToMs(2027, 1, 1), kind = (s) => s.shape * PALETTES.length + s.palette, orders = new Set();
     for (const d of [-300e3, 0, 660e3]) assert.equal(newYearMs(at + d), at);
-    for (const S of Object.values(STYLES)) for (const y of [2027, 2028, 2029, 2030]) {
-      const show = showOf(y, S), ends = new Array(S.max).fill(-Infinity);
-      assert.deepEqual(showOf(y, S), show, 'the same on every floor');
-      assert.equal(show.filter((s) => s.burst === 0).length, S.sites, 'every site at midnight');
+    for (const y of [2027, 2028, 2029, 2030, 2041]) {
+      const show = showOf(y), ends = new Array(SLOTS).fill(-Infinity), b = [...show].sort((p, q) => p.burst - q.burst);
+      assert.deepEqual(showOf(y), show, 'the same on every floor');
+      orders.add(b.map(kind).join());
+      assert.equal(new Set(show.map(kind)).size, KINDS, 'every kind in one night');
+      assert.equal(show.filter((s) => s.burst === 0).length, SITES, 'every side at midnight');
+      const last = show.filter((s) => s.burst === SHOW_S - 3);
+      assert.equal(last.length, SITES, 'and at the end');
+      assert.ok(show.every((s) => last.includes(s) || s.radius < last[0].radius), 'where they are the largest');
       assert.ok(show.every((s) => s.burst >= 0 && s.burst <= SHOW_S && s.burst + s.life < 660));
-      assert.ok(show.every((s) => s.el - s.radius > 5 && s.el < 40), 'clear of the horizon');
+      assert.ok(show.every((s) => s.el - s.radius > 5 && s.el < 48), 'clear of the horizon');
       for (const s of show) {                    // one shell at a time in each slot of the geometry
-        assert.ok(s.slot >= 0 && s.slot < S.max && s.burst - s.lift >= ends[s.slot]);
+        assert.ok(s.slot >= 0 && s.slot < SLOTS && s.burst - s.lift >= ends[s.slot]);
         ends[s.slot] = s.burst + s.life;
       }
-      const b = [...show].sort((p, q) => p.burst - q.burst);
-      for (let i = 0; i < b.length; i++) {       // bursts within the second after this one, up to 90 degrees to one side
-        const near = b.slice(i).filter((s) => s.burst < b[i].burst + 1);
-        for (const s of near) assert.ok(near.filter((o) => (((o.az - s.az) % 360) + 360) % 360 <= 90).length <= 3, `${y} at ${b[i].burst.toFixed(1)} s`);
+      const seen = new Map();
+      let large = 0;
+      for (const s of b) {
+        assert.ok(s.burst - (seen.get(kind(s)) ?? -Infinity) > 60, 'the same kind not twice within a minute');
+        seen.set(kind(s), s.burst);
+        if (SHAPES[s.shape].big) { assert.ok(s.burst - large < 8, 'a large one every few seconds'); large = s.burst; }
+      }
+      // flashes (a shell that opens twice counts twice) within the second after this one, up to 90 degrees to one side
+      const f = show.flatMap((s) => SHAPES[s.shape].opens.map((o) => ({ t: s.burst + o, az: s.az }))).sort((p, q) => p.t - q.t);
+      for (let i = 0; i < f.length; i++) {
+        const near = f.slice(i, i + 40).filter((s) => s.t < f[i].t + 1);
+        for (const s of near) assert.ok(near.filter((o) => (((o.az - s.az) % 360) + 360) % 360 <= 90).length <= 3, `${y} at ${f[i].t.toFixed(1)} s`);
       }
     }
+    assert.equal(orders.size, 5, 'another order every year');
   });
 });
 
