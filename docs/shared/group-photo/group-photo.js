@@ -15,15 +15,18 @@ html.gp-busy .gp-hide-while-photo,html.gp-busy [data-gp-hide]{visibility:hidden!
 .gp-button svg{width:22px;height:22px}
 .gp-button[aria-disabled=true]{opacity:.45}
 .gp-preview{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgba(6,10,16,.72);font:15px system-ui,sans-serif;color:#fff}
-.gp-card{position:relative;max-width:min(92vw,1100px);display:grid;gap:12px;justify-items:center}
-.gp-card img{max-width:100%;max-height:68vh;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.gp-preview{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));box-sizing:border-box}
+.gp-card{position:relative;max-width:96vw;display:grid;gap:10px;justify-items:center}
+.gp-card img{display:block;height:auto;--gp-room:calc(100dvh - 100px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  width:min(85vw,calc(var(--gp-room)*var(--gp-ar,1.7778)));border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 .gp-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 .gp-row button{min-height:44px;padding:0 18px;border-radius:22px;border:1px solid rgba(255,255,255,.6);background:rgba(20,30,44,.85);color:#fff;font:inherit;cursor:pointer}
 .gp-row button.gp-main{background:#e8eef6;color:#122;border-color:#e8eef6}
 .gp-close{position:absolute;top:-8px;right:-8px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.6);background:rgba(20,30,44,.9);color:#fff;font-size:18px;cursor:pointer}
 .gp-note{opacity:.85;font-size:13px}
 .gp-flash{position:fixed;inset:0;z-index:2147483001;background:#fff;pointer-events:none}
-@media (max-width:700px){.gp-card img{max-height:58vh}.gp-row button{padding:0 14px}}
+@media (max-width:700px){.gp-card img{width:min(94vw,calc(62dvh*var(--gp-ar,1.7778)))}.gp-row button{padding:0 14px}}
+@media (max-height:520px){.gp-card{gap:6px}.gp-row button{min-height:38px}.gp-close{top:4px;right:4px}}
 `;
 const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l1.6-2.2h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.2" r="3.6"/></svg>';
 
@@ -272,7 +275,7 @@ export function createGroupPhoto(options) {
     preview.setAttribute('aria-label','合照預覽');
     const canShare = level() === 'phone' && !!navigator.canShare;
     preview.innerHTML = `<div class="gp-card"><button class="gp-close" data-gp="close" aria-label="${text.close}">✕</button>
-      <img alt="合照預覽" src="${url}"><div class="gp-row">
+      <img alt="合照預覽" src="${url}" style="--gp-ar:${(window.__groupPhoto?.width||16)/(window.__groupPhoto?.height||9)}"><div class="gp-row">
       <button class="gp-main" data-gp="save">${canShare ? text.save+'／'+text.share : text.save}</button>
       <button data-gp="again">${text.again}</button>
       <button data-gp="framing">${framing === 'half' ? text.full : text.half}</button></div>
