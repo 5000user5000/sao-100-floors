@@ -39,8 +39,8 @@ export async function bakePBR({T,scene,town}) {
   const {prepareMaterials} = await import('./materials.js')
   const facade = town.coast.paint.map.image
   const maps = {
-    'facade-nr.png':surfaceData(facade,512,true),
-    'stone-nr.png':surfaceData(town.ground.material.map.image,512,false),
+    'facade-nr.webp':surfaceData(facade,512,true),
+    'stone-nr.webp':surfaceData(town.ground.material.map.image,512,false),
   }
   const renderer = new T.WebGLRenderer()
   renderer.debug.onShaderError = (gl,program,vs,fs) => {

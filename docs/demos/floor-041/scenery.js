@@ -99,7 +99,7 @@ export function buildCoast({
   modelsOnly = false,
 }) {
   const pi = Math.PI,
-    { sin, cos, abs, hypot } = Math
+    { sin, cos, abs } = Math
   let seed = 1571
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const pick = (a) => a[Math.floor(rand() * a.length)],
@@ -630,7 +630,7 @@ export function buildCoast({
         if (!atCrossing(p, t)) crown(p, q - 1.63, t, 1.13 + rand() * 0.53, j % 5 === 1, false)
       }
       if (abs(x) > 37 || z > 65) {
-        let [x0, y0, z0] = ring(j, Math.min(11, Math.max(0, Math.floor(((-y - 1) * steps) / h))))
+        let [x0, , z0] = ring(j, Math.min(11, Math.max(0, Math.floor(((-y - 1) * steps) / h))))
         const size = 1.26 + rand() * 2.16
         rock(x0, -1.27, z0, size, 0.43 + rand() * 1.16, a)
         if (j % 3 === 0) rock(x0 + 2.7 * cos(a), -1.42, z0 + 2.7 * sin(a), size * 0.76, 0.45, a + 0.21)
@@ -1266,8 +1266,7 @@ export function buildCoast({
     const start = i * span,
       end = start + span,
       x = start + span / 2
-    const y = road.deck(x),
-      h = Math.min(road.deck(start), road.deck(end))
+    const h = Math.min(road.deck(start), road.deck(end))
     const P = (u, v, k) => along(u, road.deck(u) + v, k)
     // Build the spandrels up to the sloped coping without filling the arch void.
     for (let s of signs) {
@@ -1366,7 +1365,7 @@ export function buildCoast({
       if (entrance(a)) continue
       const v = rand(),
         r = 9.87 + v
-      let [u, y, w] = light(a, 0, r)
+      let [u, , w] = light(a, 0, r)
       leaf(
         pick([0x95755c, 0xe1cdb2, 0xb6a39a, 0x9a8a82]),
         u,
@@ -1389,8 +1388,7 @@ export function buildCoast({
     const towerRadius = (t) => 4.96 - (t - 1.58) * 0.106
     for (let j = 0; j < 3; j++) {
       const y = 1.57 + j * 7.24
-      const r = towerRadius(y),
-        r1 = towerRadius(y + 7.24)
+      const r1 = towerRadius(y + 7.24)
       for (let k = 0; k < 32; k++) {
         let a = (k * pi) / 16,
           b = a + pi / 16
@@ -1878,7 +1876,7 @@ export function buildCoast({
   // Fan lights in the market arcade and chimes beneath its iron canopy.
   for (let x of [marketX(9), marketX(25)])
     for (let s of signs) {
-      const { p, block } = frame(x, 3.54, -3, pi / 2)
+      const { p } = frame(x, 3.54, -3, pi / 2)
       const q = 0.13 * s
       for (let j = 0; j <= 16; j++) {
         const a = (j * pi) / 16

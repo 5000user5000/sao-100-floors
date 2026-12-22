@@ -1,7 +1,7 @@
 import { valleyRail } from './valley-rail.js'
 import { marketX } from './plaza.js'
 // Metal sections and masonry are baked by span, leaving only the tram in motion.
-export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, noiseField, exhibit, form }) {
+export function harbourLine({ T, scene, cyl, ball, rod, cluster, twilight, noiseField, exhibit, form }) {
   const { sin, cos, PI: pi } = Math,
     V = T.Vector3
   const blue = 0x243949,

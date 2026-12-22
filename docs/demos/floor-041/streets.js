@@ -5,7 +5,7 @@ import { streetFurniture } from './assets/street/courts.js'
 export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevation,
   mask,streets,size,shade,batch,stops,layout}) {
   const {sin, cos, abs, hypot, PI} = Math
-  const {box,cyl,ball,leaf,cluster,rod} = batch
+  const {cyl,ball,leaf,cluster} = batch
   const chalk=0xffefd7, stone=0xd3b391, teal=0x1b5662, iron=0x243f51, gold=0xe2a448
   const {sign}=streetFurniture(kit,batch)
   const parcels = [], gardens = []

@@ -1,15 +1,18 @@
 """Build Floor 041 terrain and building plans or benchmark both startup paths.
 
 Requires Python Playwright and its bundled headless Chromium shell.
+The PBR and lighting texture builds also use Pillow for lossless WebP encoding.
 Run python scripts/build_floor_041.py to refresh the layout.
 Use --pbr to build surface maps and a daylight reflection probe.
 Use --quay to bake the high-resolution quay probes or --city to bake the district probes. Use --compare to benchmark.
 """
 import argparse
+from array import array
 import base64
 from functools import partial
 import gzip
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 import json
 from pathlib import Path
 from threading import Thread
@@ -53,8 +56,52 @@ def bake_pbr(page):
     }""")
     for name, image in maps.items():
         data = base64.b64decode(image)
+        if "-nr." in name:
+            data = compact_webp(data)
         (ROOT / FLOOR / "assets/materials" / name).write_bytes(data)
         print(name, len(data), "bytes")
+
+
+def compact_webp(data):
+    """Lossless WebP. Keep the colour of transparent texels: the quay probes store data there."""
+    from PIL import Image
+
+    with Image.open(BytesIO(data)) as source:
+        pixels = source.convert("RGBA")
+    output = BytesIO()
+    pixels.save(output, format="WEBP", lossless=True, quality=100, method=6, exact=True)
+    with Image.open(output) as check:
+        if check.convert("RGBA").tobytes() != pixels.tobytes():
+            raise ValueError("Changed probe or material data during compression")
+    return output.getvalue()
+
+
+def pack_layout(floats, plan):
+    """Quantize to about 1 mm and store zigzag deltas as three byte planes.
+
+    startup.js decodes this. Columns compress far better than raw float32 vertices.
+    """
+    values = []
+
+    def column(first, step, count, scale):
+        last = 0
+        for i in range(first, first + step * count, step):
+            value = round(floats[i] * scale)
+            delta = value - last
+            values.append(delta * 2 if delta >= 0 else -delta * 2 - 1)
+            last = value
+
+    column(0, 1, 481 * 481, 1024)
+    offset = 481 * 481
+    for count in json.loads(plan)["blocks"]:
+        for width, scale in ((3, 1024), (3, 65536), (2, 65536), (3, 127)):
+            for axis in range(width):
+                column(offset + axis, width, count, scale)
+            offset += width * count
+    assert offset == len(floats) and max(values) < 1 << 24
+    planes = b"".join(bytes(v >> shift & 255 for v in values) for shift in (0, 8, 16))
+    plan = plan.encode()
+    return gzip.compress(planes + plan + len(plan).to_bytes(4, "little"), mtime=0)
 
 
 def bake_quay(page):
@@ -68,7 +115,7 @@ def bake_quay(page):
       sun.position.copy(daylight.offset)
       return bakeQuay(T,town.cube,town.batches.get(town.cube),sun).toDataURL().split(',')[1]
     }""")
-    (ROOT / FLOOR / "assets/quay-gi.png").write_bytes(base64.b64decode(image))
+    (ROOT / FLOOR / "assets/quay-gi.webp").write_bytes(compact_webp(base64.b64decode(image)))
 
 
 def bake_city(page):
@@ -79,8 +126,8 @@ def bake_city(page):
       const {bakeCity} = await import('./bake-city.js')
       return bakeCity(window.build).toDataURL().split(',')[1]
     }""")
-    data = base64.b64decode(image)
-    (ROOT / FLOOR / "assets/city-gi.png").write_bytes(data)
+    data = compact_webp(base64.b64decode(image))
+    (ROOT / FLOOR / "assets/city-gi.webp").write_bytes(data)
     print(len(data), "bytes, 240 x 240 x 3 city probes")
 
 
@@ -103,8 +150,8 @@ def build_layout(page):
         binary += String.fromCharCode(...bytes.subarray(i,i+8192))
       return [btoa(binary),JSON.stringify(plan)]
     }""")
-    data = gzip.compress(base64.b64decode(encoded) + plan.encode() + len(plan.encode()).to_bytes(4, "little"), mtime=0)
-    (ROOT / FLOOR / "layout-v1.bin.gz").write_bytes(data)
+    data = pack_layout(array("f", base64.b64decode(encoded)), plan)
+    (ROOT / FLOOR / "layout-v2.bin.gz").write_bytes(data)
     print(len(data), "bytes,", len(json.loads(plan)["parcels"]), "buildings")
 
 
@@ -123,7 +170,7 @@ def compare(browser, url):
         ]]""")
         print(mode, timing["playable"], timing["complete"], flush=True)
         print([(s["name"],s["ms"]) for s in timing["stages"]], flush=True)
-        print([r for r in timing["resources"] if r["file"] in ("layout-v1.bin.gz","blockout.json")], flush=True)
+        print([r for r in timing["resources"] if r["file"] in ("layout-v2.bin.gz","blockout.json")], flush=True)
         assert not errors, errors
         assert timing["prebuilt"] == (mode != "classic")
         assert timing["progressive"] == (mode == "progressive")

@@ -24,7 +24,7 @@ if (sign) {
 }
 
 // The scene and gallery supply their own geometry sink and random stream.
-export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, cluster, texture, mesh, rnd}) {
+export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, texture, mesh, rnd}) {
   const {sin, cos, PI:pi} = Math
   const pick = a => a[Math.floor(rnd()*a.length)]
 
@@ -37,9 +37,7 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
     wood = 0x945230,
     roof = 0xc05a32
   const brass = 0xf4b958
-  const mahogany = 0x60331e,
-    biscuit = 0xcf8641,
-    berry = 0xa52745
+  const mahogany = 0x60331e
 
   function arch(x, y, z, R, w, c, depth = w*1.3) {
     const trim = w < .1, count = trim ? 1 : 19, step = pi/count

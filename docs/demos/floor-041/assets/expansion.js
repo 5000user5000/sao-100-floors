@@ -35,7 +35,7 @@ export function modelTools(T,texture) {
     waves ??= waveMosaic(texture,colors=>colors[Math.floor(kit.rand()*colors.length)])
     const coast=buildCoast({...options(context),modelsOnly:true,plant,waves,
       texture:(n,paint)=> n===2048 ? (atlas ??= texture(n,paint)) : texture(n,paint)})
-    attachFinish(coast.paint,'./assets/materials/facade-nr.png')
+    attachFinish(coast.paint,'./assets/materials/facade-nr.webp')
     return {...coast,rand:kit.rand}
   }
   return {options,model,twilight}

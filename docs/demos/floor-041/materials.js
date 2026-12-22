@@ -10,7 +10,7 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
   const bounce = town.cityLight.bounce, roughStone = {value:1}
   // Grain and salt pitting, mapped in world space to preserve scale on instances
   const surfaces = surfaceAtlas()
-  attachFinish(town.coast.paint,mapURL('facade-nr.png'))
+  attachFinish(town.coast.paint,mapURL('facade-nr.webp'))
   const material = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness:.75 })
   const smoothMaterial = material.clone()
   smoothMaterial.defines.SMOOTH_FINISH = 1
@@ -199,7 +199,7 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
   }
   // GPU-facing quads draw the lanterns in a single pass.
   function emitLights() {
-    for (let [geo, arr] of batches)
+    for (let arr of batches.values())
       for (let [mt, col] of arr) {
         const e = mt.elements
         if ([0xffdf8a, 0xffde91, 0xffe6a2, 0xffd57b, 0xffca67, 0xffcd6b, 0xffdc8e].includes(col.getHex())) {
@@ -245,14 +245,14 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
       c.fillRect(-1, -1, 2, 2)
       c.restore()
     }
-    for (let [x, y, z, w] of lights) {
+    for (let [x, , z, w] of lights) {
       if (w > 1) pool(x, z, 2.7, 3.15, 0.68)
     }
     for (let x of [-19, -15, -11].map(cafeX)) pool(x, -4.7, 4, 4.7, 0.69)
     for (let x of hallBays) pool(x, 2.8, 3.2, 4, 0.61)
   })
   lightPools.colorSpace = T.NoColorSpace
-  const quayGI = new T.TextureLoader().load('./assets/quay-gi.png')
+  const quayGI = new T.TextureLoader().load('./assets/quay-gi.webp')
   quayGI.flipY = false
   quayGI.generateMipmaps = false
   quayGI.minFilter = T.LinearFilter
@@ -338,7 +338,7 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
     }
   }
 
-  attachFinish(ground.material,mapURL('stone-nr.png'),`
+  attachFinish(ground.material,mapURL('stone-nr.webp'),`
     float pools=texture2D(noiseW,site.xz*.169).r;
     float moisture=smoothstep(.46,.65,pools+.055*smoothstep(1.,9.,site.z));
     roughnessFactor=mix(roughness,mix(packedFinish.b,.23,moisture),roughStone);

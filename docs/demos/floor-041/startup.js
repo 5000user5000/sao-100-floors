@@ -43,28 +43,46 @@ export function milestone(name) {
   }
 }
 
-// Gzip of a 481 x 481 float32 height grid, quad buffers and JSON plan.
+// Gzip of quantized columns and a JSON plan; pack_layout() is the encoder.
+// Each value is a zigzag delta, split into three byte planes.
+function columns(bytes) {
+  const n = bytes.length/3
+  let i = 0
+  return (out,offset,step,count,scale)=>{
+    let value = 0
+    for (const end=i+count; i<end; i++, offset+=step) {
+      const delta = bytes[i] | bytes[i+n]<<8 | bytes[i+2*n]<<16
+      value += delta>>>1 ^ -(delta&1)
+      out[offset] = value/scale
+    }
+  }
+}
 // A missing artifact or unsupported decoder keeps the procedural path usable.
 async function loadLayout() {
   if (classic || !globalThis.DecompressionStream) return null
   try {
-    const response = await fetch(new URL('./layout-v1.bin.gz',import.meta.url))
+    const response = await fetch(new URL('./layout-v2.bin.gz',import.meta.url))
     if (!response.ok) throw Error(response.status)
     const startDecode = performance.now()
     const stream = response.body.pipeThrough(new DecompressionStream('gzip'))
     const data = await new Response(stream).arrayBuffer()
-    const heights = new Float32Array(data,0,481*481)
     const end = data.byteLength-4
     const start = end-new DataView(data).getUint32(end,true)
     const plan = JSON.parse(new TextDecoder().decode(new Uint8Array(data,start,end-start)))
-    let offset = heights.byteLength
+    if (!plan.blocks.length || plan.blocks.some(count=>!Number.isInteger(count) || count<=0 || count%4)) throw Error('Invalid facade')
+    if (start !== 3*(481*481+11*plan.blocks.reduce((a,b)=>a+b))) throw Error('Invalid buffer size')
+    const read = columns(new Uint8Array(data,0,start)), heights = new Float32Array(481*481)
+    read(heights,0,1,heights.length,1024)
+    // Position, colour, UV and normal follow each other inside a block.
     plan.blocks = plan.blocks.map(count=>{
-      if (!Number.isInteger(count) || count<=0 || count%4) throw Error('Invalid facade')
-      const dataView = new Float32Array(data,offset,count*11)
-      offset += dataView.byteLength
-      return dataView
+      const block = new Float32Array(count*11)
+      let first = 0
+      for (const [width,scale] of [[3,1024],[3,65536],[2,65536],[3,127]]) {
+        for (let axis=0; axis<width; axis++) read(block,first+axis,width,count,scale)
+        first += width*count
+      }
+      return block
     })
-    if (offset!==start || !plan.blocks.length) throw Error('Invalid buffer size')
     if (!plan.parcels?.length || !Number.isInteger(plan.seed)) throw Error('Invalid layout')
     report.decodeElapsed = Math.round(performance.now()-startDecode)
     report.prebuilt = true

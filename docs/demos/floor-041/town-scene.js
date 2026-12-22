@@ -27,8 +27,7 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
     gold = 0xd09039,
     stone = 0xd9af82,
     wood = 0x945230,
-    roof = 0xc05a32,
-    green = 0x52833b
+    roof = 0xc05a32
   const cube = new T.BoxGeometry(),
     sphere = new T.SphereGeometry(1, 12, 9),
     ico = new T.DodecahedronGeometry(1),
@@ -565,8 +564,8 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
   }
 
   const ringCache = new Map()
-  const town = townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, cluster, texture, mesh, rnd})
-  const {windowAt, flowers, pot, swags, plaque, wallLamp, railing, gardenWall, produce, bottle, pastry, mug} = town
+  const town = townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, texture, mesh, rnd})
+  const {windowAt, flowers, pot, swags, plaque, wallLamp, gardenWall, produce, bottle, pastry, mug} = town
   // Offset the café at the geometry sinks so instancing, signs, lights and
   // baked shadows share a transform without changing the gallery model.
   const pointWest = ([x, y, z]) => [cafeX(x), y, z]
@@ -674,8 +673,7 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
   }
   // Local architectural details
   const cut = new T.PlaneGeometry(1, 1),
-    brass = 0xf4b958,
-    ink = 0x12344d
+    brass = 0xf4b958
   function rim(x, y, z, r, w, col, rx = 0, ry = 0) {
     const ratio = Math.max(0.01, Math.round((w / r) * 100) / 100)
     if (!ringCache.has(ratio)) ringCache.set(ratio, new T.TorusGeometry(1, ratio, 5, 24))
@@ -1021,10 +1019,6 @@ export function createTown(scene, cam, stage = () => {}, cityLight) {
     for (let j = 0; j < 6; j++) cluster('pink', x + 1.6 * j - 4, 1.3, 8, 1.92, 1.46, 0.3, 0.12)
   }
   // Shop fittings, enamel ware, hand-painted bottles and the café's working counter.
-  const mahogany = 0x60331e,
-    biscuit = 0xcf8641,
-    mint = 0x218f85,
-    berry = 0xa52745
   cafe.coffeeMenu()
   cafe.cafeInterior()
   // Covered hall: spice jars, citrus, a florist, and a baker. The centre line stays open.

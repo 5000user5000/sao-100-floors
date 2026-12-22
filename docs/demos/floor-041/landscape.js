@@ -6,7 +6,7 @@ import { shoreProps } from './assets/shore.js'
 // another set of polygons over the map.
 export function landscape({kit, batch, crops, size, pixels, tree, free, mask,
   random, elevation, streetAt, reserved, stops, shade, stats}) {
-  const {cyl,ball,rod,leaf,cluster}=batch
+  const {cyl,rod,leaf,cluster}=batch
   const {sin,cos,PI,abs,hypot}=Math
   const wood=0x714433, cedar=0xbb7750, teal=0x147381, ochre=0xe09b46
   const index=(x,z)=>Math.floor(4*(z+220))*size+Math.floor(4*(x+240))

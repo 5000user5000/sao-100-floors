@@ -11,7 +11,7 @@ const level=()=>0
 const ignore=()=>{}
 export function shoreProps(kit,batch,elevation=level,exclude=ignore,shade=ignore,random=kit.rand) {
   const {cyl,ball,box}=batch
-  const {sin,cos,PI}=Math
+  const {PI}=Math
   const wood=0x714433, cedar=0xbb7750, teal=0x147381, cream=0xffefcf, ochre=0xe09b46, iron=0x213540
   function sunshade(x,z,a,col) {
     const y=elevation(x,z)

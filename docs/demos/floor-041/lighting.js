@@ -32,7 +32,7 @@ export function loadEnvironment(scene) {
 // are linear data. Keep the effect neutral while loading or if the file fails.
 export function createCityLight() {
   const ready = {value:0}, bounce = {value:1}
-  const atlas = new T.TextureLoader().load('./assets/city-gi.png', () => { ready.value = 1 })
+  const atlas = new T.TextureLoader().load('./assets/city-gi.webp', () => { ready.value = 1 })
   atlas.flipY = false
   atlas.generateMipmaps = false
   atlas.minFilter = T.LinearFilter
