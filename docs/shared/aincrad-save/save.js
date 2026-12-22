@@ -627,7 +627,7 @@ export function openSave(options = {}) {
             return cur == null ? { puts: [[SLOT, text]], result: true } : { result: false };
           });
           if (done) { note(text); return view(r); }
-          return api.load(); // 別的分頁剛好先寫了：重讀
+          return loadNow(); // 別的分頁剛好先寫了：重讀（已經輪到自己，不再排隊）
         } catch (e) {
           degrade(e);
           return { ...view({ status: 'unavailable', reason: 'storage' }), notice: STORAGE_NOTICE };
@@ -788,5 +788,14 @@ export function openSave(options = {}) {
     // 樓層卸載時呼叫：關掉本模組自己開的 BroadcastChannel（樓層自己傳進來的 channel 不動）
     close() { if (ownChannel) try { bc?.close(); } catch { /* 已關閉 */ } bc = null; },
   };
+  // 同一個 session 的讀寫排隊，前一件真正結束才做下一件。否則後一件先出錯而降級時，
+  // 前一件可能還在正式交易裡：它的結果進不了降級後的內容，也會跳過舊鍵的檢查。
+  // isUnlocked、importFile 會呼叫這裡面的方法，不能再排一次
+  const loadNow = api.load;
+  let tail = Promise.resolve();
+  for (const k of ['load', 'patch', 'replace', 'exportJSON', 'backupStatus', 'exportFile']) {
+    const run = api[k];
+    api[k] = (...args) => { const p = tail.then(() => run(...args)); tail = p.catch(() => {}); return p; };
+  }
   return api;
 }
