@@ -34,6 +34,8 @@ export function createAincradCinemaPipeline(renderer, camera) {
   const uDusk = { value: 0.0 };
   const uDawn = { value: 0.0 };
   const uWarning = { value: 0.0 };
+  // Still-picture look (floor 24 `?photo=xmas`): 0 in play.
+  const uPhoto = { value: 0.0 };
 
   const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quadGeo = new THREE.PlaneGeometry(2, 2);
@@ -68,6 +70,7 @@ export function createAincradCinemaPipeline(renderer, camera) {
     uniform vec2 uTexel;
     uniform float uDusk;
     uniform float uWarning;
+    uniform float uPhoto;
 
     void main() {
       vec3 acc = vec3(0.0);
@@ -115,6 +118,7 @@ export function createAincradCinemaPipeline(renderer, camera) {
     uniform float uDusk;
     uniform float uDawn;
     uniform float uWarning;
+    uniform float uPhoto;
 
     float linearZ(vec2 uv) {
       float d = texture2D(uDepth, uv).r;
@@ -183,7 +187,7 @@ export function createAincradCinemaPipeline(renderer, camera) {
       col *= mix(aoShadowTint, vec3(1.0), ao) * mix(1.0, ao, 0.92);
 
       // Soft energy-conserving linear bloom (warm lanterns/braziers/rose-window glow)
-      float bloomStrength = 0.16 + uDusk * 0.24 + uDawn * 0.10 + uWarning * 0.22;
+      float bloomStrength = 0.16 + uDusk * 0.24 + uDawn * 0.10 + uWarning * 0.22 + uPhoto * 0.55;
       col += glow * bloomStrength * (1.0 - clamp(col * 0.72, 0.0, 0.88));
 
       // Filmic highlight rolloff + single clean linear->sRGB gamma encode
@@ -202,9 +206,13 @@ export function createAincradCinemaPipeline(renderer, camera) {
       grade = mix(grade, vec3(1.06, 0.92, 0.90), uWarning);
       col *= grade;
 
+      // Photo look: cold blue shadows, warm highlights, a firmer vignette.
+      float photoLum = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(col, col * mix(vec3(0.86, 0.95, 1.12), vec3(1.08, 0.98, 0.86), smoothstep(0.18, 0.7, photoLum)), uPhoto * 0.6);
+
       // Delicate cinematic vignette
       vec2 centered = vUv - 0.5;
-      float vigStrength = mix(0.28, 0.44, uWarning);
+      float vigStrength = mix(mix(0.28, 0.44, uWarning), 0.75, uPhoto);
       col *= 1.025 - vigStrength * dot(centered, centered);
 
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
@@ -219,13 +227,15 @@ export function createAincradCinemaPipeline(renderer, camera) {
       uFrustum: frustum,
       uDusk,
       uDawn,
-      uWarning
+      uWarning,
+      uPhoto
     }
   );
 
   const drawSize = new THREE.Vector2();
 
   return {
+    setLook(look) { uPhoto.value = look === 'photo' ? 1.0 : 0.0; },
     setMood(timeKey) {
       uDusk.value = timeKey === 'dusk' ? 1.0 : 0.0;
       uDawn.value = timeKey === 'dawn' ? 1.0 : 0.0;

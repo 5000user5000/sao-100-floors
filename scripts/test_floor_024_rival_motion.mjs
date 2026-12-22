@@ -176,6 +176,7 @@ test('a dodge goes 2.6 m its own way', () => {
 test('the fields for two hands on one shaft stay out of everybody else', () => {
   assert.doesNotMatch(JSON.stringify([heroes,xi]),/"(both|wing|freeCurl)":/);
   const demo = new URL('../docs/demos/floor-024/',import.meta.url);
-  for (const file of readdirSync(demo).filter(f => f.endsWith('.js') && !/^(poses|rival.*)\.js$/.test(f)))
+  // The group photo poses (group-poses.js) are poses.js data too, and may close the free hand.
+  for (const file of readdirSync(demo).filter(f => f.endsWith('.js') && !/^(poses|group-poses|rival.*)\.js$/.test(f)))
     assert.doesNotMatch(readFileSync(new URL(file,demo),'utf8'),/offCollar|\bwing:|freeCurl/,file);
 });

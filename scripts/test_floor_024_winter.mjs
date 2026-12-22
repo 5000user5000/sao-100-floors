@@ -91,6 +91,10 @@ test('the middle of a polyline is by length, and winter changes the music and th
   assert.equal(trackOf('harbor', 21, true), 'winter-night');
   assert.notEqual(trackOf('harbor', 21, false), 'winter-night');
   assert.notEqual(trackOf('harbor', 12, true), 'winter-night');
+  assert.equal(trackOf('town', 12, true), 'xmas-festive');
+  assert.equal(trackOf('town', 21, true), 'xmas-festive');
+  assert.equal(trackOf('town', 12, false), 'town-day');
+  assert.equal(trackOf('field', 12, false, true), 'xmas-festive');
   assert.equal(materialOf('panareze', false, 0, true), 'snow');
   assert.notEqual(materialOf('panareze', false, 0, false), 'snow');
 });

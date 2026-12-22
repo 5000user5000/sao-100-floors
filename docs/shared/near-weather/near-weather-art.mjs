@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 const SNOW_SIZE = 96;
 const FOG_SIZE = 80;
-let snowPixels;
+const snowPixels = {};
 let fogPixels;
 
 function paintIceSegment(mask, x1, y1, x2, y2, width, opacity) {
@@ -26,16 +26,17 @@ function paintIceSegment(mask, x1, y1, x2, y2, width, opacity) {
   }
 }
 
-function iceCrystal(plated) {
+function iceCrystal(plated, fine = false) {
   const mask = new Float32Array(SNOW_SIZE * SNOW_SIZE);
   const center = (SNOW_SIZE - 1) / 2;
-  const radius = plated ? 39 : 42;
-  const branches = plated ? [[0.45, 12], [0.72, 9]] : [[0.35, 15], [0.57, 12], [0.77, 8]];
+  const radius = fine ? 34 : plated ? 39 : 42;
+  const branches = fine ? (plated ? [[0.62, 7]] : [[0.5, 8]]) : plated ? [[0.45, 12], [0.72, 9]] : [[0.35, 15], [0.57, 12], [0.77, 8]];
+  const arm = fine ? 2.2 : 3.05;
   for (let arm = 0; arm < 6; arm++) {
     const angle = arm * Math.PI / 3;
     const ux = Math.cos(angle);
     const uy = Math.sin(angle);
-    paintIceSegment(mask, center, center, center + radius * ux, center + radius * uy, 3.05, 1);
+    paintIceSegment(mask, center, center, center + radius * ux, center + radius * uy, arm, 1);
     for (const [along, length] of branches) {
       const x = center + radius * along * ux;
       const y = center + radius * along * uy;
@@ -43,13 +44,13 @@ function iceCrystal(plated) {
         const branch = angle + side * Math.PI / 3;
         const bx = x + length * Math.cos(branch);
         const by = y + length * Math.sin(branch);
-        paintIceSegment(mask, x, y, bx, by, plated ? 3.2 : 2.3, 0.96);
-        if (!plated && along === 0.35) {
+        paintIceSegment(mask, x, y, bx, by, fine ? 1.8 : plated ? 3.2 : 2.3, 0.96);
+        if (!fine && !plated && along === 0.35) {
           paintIceSegment(mask, (x + bx) / 2, (y + by) / 2, (x + bx) / 2 + ux * 5, (y + by) / 2 + uy * 5, 1.6, 0.8);
         }
       }
     }
-    const hexagon = plated ? 14 : 9;
+    const hexagon = fine ? (plated ? 8 : 5) : plated ? 14 : 9;
     const nextArm = angle + Math.PI / 3;
     paintIceSegment(mask, center + ux * hexagon, center + uy * hexagon, center + Math.cos(nextArm) * hexagon, center + Math.sin(nextArm) * hexagon, 2.1, 0.86);
   }
@@ -77,21 +78,24 @@ function blurIce(mask) {
   return blurred;
 }
 
-export function makeSnowTexture() {
-  if (!snowPixels) {
-    const fern = iceCrystal(false);
-    const plate = iceCrystal(true);
+// `style` 'crystal' (the default) draws fern and plate dendrites; 'fine' draws small, thin six-armed crystals at a lower contrast.
+export function makeSnowTexture(style = 'crystal') {
+  if (!snowPixels[style]) {
+    const fine = style === 'fine';
+    const strength = fine ? 0.72 : 1;
+    const fern = iceCrystal(false, fine);
+    const plate = iceCrystal(true, fine);
     const fernSoft = blurIce(fern);
     const plateSoft = blurIce(plate);
-    snowPixels = new Uint8Array(SNOW_SIZE * SNOW_SIZE * 4);
+    const pixels = snowPixels[style] = new Uint8Array(SNOW_SIZE * SNOW_SIZE * 4);
     for (let pixel = 0; pixel < fern.length; pixel++) {
-      snowPixels[4 * pixel] = Math.round(255 * fern[pixel]);
-      snowPixels[4 * pixel + 1] = Math.round(255 * fernSoft[pixel]);
-      snowPixels[4 * pixel + 2] = Math.round(255 * plate[pixel]);
-      snowPixels[4 * pixel + 3] = Math.round(255 * plateSoft[pixel]);
+      pixels[4 * pixel] = Math.round(255 * strength * fern[pixel]);
+      pixels[4 * pixel + 1] = Math.round(255 * strength * fernSoft[pixel]);
+      pixels[4 * pixel + 2] = Math.round(255 * strength * plate[pixel]);
+      pixels[4 * pixel + 3] = Math.round(255 * strength * plateSoft[pixel]);
     }
   }
-  const texture = new THREE.DataTexture(snowPixels, SNOW_SIZE, SNOW_SIZE);
+  const texture = new THREE.DataTexture(snowPixels[style], SNOW_SIZE, SNOW_SIZE);
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.generateMipmaps = true;

@@ -8,7 +8,7 @@ import { createMenu as createSheet, symbol } from '../../shared/aincrad-ui/menu.
 const moves = {KeyW:'move.forward',KeyA:'move.left',KeyS:'move.back',KeyD:'move.right',ArrowUp:'move.forward',ArrowDown:'move.back'};
 const fires = {KeyF:{id:'world.interact'},KeyM:{id:'ui.map'},KeyC:{id:'ui.character'},KeyB:{id:'ui.inventory'},
   Digit1:{id:'party.select',slot:1},Digit2:{id:'party.select',slot:2},Digit3:{id:'party.select',slot:3},
-  KeyZ:{id:'item.use',slot:1},KeyX:{id:'item.use',slot:2},KeyV:{id:'item.use',slot:3},KeyP:{id:'ui.menu'},KeyQ:{id:'combat.dash'},KeyE:{id:'combat.skill'},KeyT:{id:'combat.burst'}};
+  KeyZ:{id:'item.use',slot:1},KeyX:{id:'item.use',slot:2},KeyV:{id:'item.use',slot:3},KeyP:{id:'photo.open'},KeyQ:{id:'combat.dash'},KeyE:{id:'combat.skill'},KeyT:{id:'combat.burst'}};
 // Keys that count while they are down. N doubles for Shift, because five quick presses of Shift open Sticky Keys in
 // Windows. RFC-0004 leaves N free.
 const holds = {...moves,ShiftLeft:'move.sprint',KeyN:'move.sprint',KeyR:'combat.parry'};
@@ -138,7 +138,7 @@ export function createBareHud(canvas) {
   return {
     connect(next) { bridge = next; },
     render(state) { if (state.dialog || state.mapOpen || state.book || state.menu) queueMicrotask(() => bridge.dispatch({id:'ui.back'})); },
-    tick, setMinimap() {}, setMap() {}, stage:() => ({x:0,y:0,share:1})
+    tick, setMinimap() {}, setMap() {}, setPhoto() {}, stage:() => ({x:0,y:0,share:1})
   };
 }
 
@@ -906,6 +906,8 @@ export function createHud(canvas) {
   return {
     ...pages,
     setMinimap(node) { find('#minimap').replaceChildren(node); },
+    // The group photo (S37): the camera beside the menu button, and the small one for touch above the skill keys.
+    setPhoto(desk, phone) { find('#openMenu').before(desk); document.body.append(phone); },
     render(next) {
       state = pages.render(next);
       if (state.party) text('#hero',state.party.find(p => p.active)?.name);

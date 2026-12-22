@@ -60,6 +60,7 @@
 | `defeat.json` | 失敗／倒下短句 | D Dorian，68 BPM；sine 下行旋律，6 小節不循環。 |
 | `mist-isles.json` | 霧隱群島 | E Dorian，72 BPM；浮標鈴音、低通霧氣 pad 與三拍湖水噪音。 |
 | `winter-night.json` | 活動限定・主城冬夜燈會 | D Dorian，72 BPM、6/8；暖色 pad、木質鈴與串聯燈籠音，6拍慢三拍。 |
+| `xmas-festive.json` | 活動限定・聖誕廣場與合照 | G 大調，124 BPM、搖擺 4/4；原創 8 小節鐘琴主題（A-B-A，24 小節），雪橇鈴、撥奏貝斯、反拍和弦與暖色 pad。 |
 
 全部旋律與節奏均為本文件及樂譜資料的原創內容，未引用或改編 SAO 原作或其他既有作品配樂。
 
