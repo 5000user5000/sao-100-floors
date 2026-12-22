@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fpsOn, frameStats } from '../docs/demos/floor-024/fps-meter.js';
+import { fpsOn, frameStats } from '../docs/shared/fps-meter/fps-meter.js';
 
 test('fps meter turns on only with fps=1', () => {
   assert.equal(fpsOn(''), false);
@@ -34,16 +34,22 @@ test('only pauses in the window reads as empty, not as 0 fps frames', () => {
   assert.deepEqual(frameStats([{ t: 100, ms: 5000 }], 200), { fps: 0, low: 0, worst: 0 });
 });
 
+test('floor 24 uses the shared meter: off without fps=1', async () => {
+  const { createFpsMeter } = await import('../docs/shared/fps-meter/fps-meter.js');
+  assert.equal(createFpsMeter({ search: '' }), null);
+});
+
 test('meter skips gaps over 1 s and resets on visibilitychange and pageshow', async () => {
-  const { createFpsMeter, PAUSE_MS } = await import('../docs/demos/floor-024/fps-meter.js');
+  const { createFpsMeter, PAUSE_MS } = await import('../docs/shared/fps-meter/fps-meter.js');
   const handlers = {};
   const el = { addEventListener() {}, append() {} };
-  const fakeDoc = { createElement: () => ({ ...el, textContent: '' }), addEventListener: (n, f) => { handlers[n] = f; } };
+  const fakeDoc = { createElement: () => ({ ...el, textContent: '', dataset: {} }), addEventListener: (n, f) => { handlers[n] = f; },
+    querySelector: () => null, head: { append() {} } };
   const prevDoc = globalThis.document, prevAdd = globalThis.addEventListener;
   globalThis.document = fakeDoc;
   globalThis.addEventListener = (n, f) => { handlers[n] = f; };
   try {
-    const m = createFpsMeter({ parent: el });
+    const m = createFpsMeter({ parent: el, search: '?fps=1' });
     let t = 0;
     for (; t < 3000; t += 16) m.tick(t);
     m.tick(t += PAUSE_MS + 70000);
