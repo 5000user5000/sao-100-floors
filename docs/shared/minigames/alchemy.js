@@ -2,6 +2,8 @@
 // 偏差會降品質，或做出失敗品、變種成品。
 import { createBase, expose, clamp, lerp } from './core.js';
 
+const GRIND_RATE = 0.45; // 按住研磨每秒細度增量（未衰減前）
+
 /**
  * recipe: {id, name, item, order:[材料ID], grind?:{材料ID: 0–1 目標細度}, temp:[lo,hi] °C,
  *          stir:{dir:'cw'|'ccw', turns}, color:[r,g,b], base?:[r,g,b], failure?:{item,name},
@@ -58,12 +60,8 @@ export function createBrew(opts = {}) {
       stirs: { ...s.stirs }, mix: +s.mix.toFixed(3), color: color(), bubbles: +s.bubbles.toFixed(2), holding: s.holding,
     }),
     press() {
+      // 只記錄按下；研磨與加火都在 step() 依按住時間推進，點一下不會前進
       s.holding = true;
-      if (b.phase === 'grind') {
-        // 每研一下細度增加，越細越難再磨
-        const g = s.ground[s.gi]; s.ground[s.gi] = clamp(g + 0.14 * (1 - g * 0.5));
-        b.emit('grind', { id: r.order[s.gi], fineness: +s.ground[s.gi].toFixed(2) });
-      }
       return { ok: true };
     },
     release() { s.holding = false; return { ok: true }; },
@@ -95,6 +93,14 @@ export function createBrew(opts = {}) {
       return { ok: false, reason: 'not-now' };
     },
     step(dt) {
+      if (b.phase === 'grind') {
+        if (!s.holding) return;
+        // 按住才研磨：細度隨時間增加，越細越難再磨
+        const g = s.ground[s.gi]; s.ground[s.gi] = clamp(g + GRIND_RATE * dt * (1 - g * 0.5));
+        s.grindTick = (s.grindTick || 0) + dt;
+        if (s.grindTick >= 0.25) { s.grindTick = 0; b.emit('grind', { id: r.order[s.gi], fineness: +s.ground[s.gi].toFixed(2) }); }
+        return;
+      }
       if (b.phase !== 'brew') return;
       s.brewTime += dt;
       s.temp += s.holding ? 9 * dt : -(s.temp - ambient) * 0.06 * dt;
@@ -103,7 +109,7 @@ export function createBrew(opts = {}) {
       if (s.temp > band[1] + 25) { b.emit('boil-over', {}); b.finish('fail', { reason: 'boil-over', item: r.failure?.item || null, name: r.failure?.name || null }); }
     },
     auto: () => ({ item: r.item, name: r.name, color: r.color }),
-    hints: () => ({ grind: [`研磨${nameOf(r.order[s.gi])}，細度到目標刻度就換下一樣`], brew: [`依序投入：${r.order.map(nameOf).join(' → ')}`, `${r.temp[0]}–${r.temp[1]}°C，${r.stir.dir === 'cw' ? '順時針' : '逆時針'} ${r.stir.turns} 圈`, '顏色到目標就出鍋'] }[b.phase] || []),
+    hints: () => ({ grind: [`按住研磨${nameOf(r.order[s.gi])}，細度到目標刻度就換下一樣`], brew: [`依序投入：${r.order.map(nameOf).join(' → ')}`, `${r.temp[0]}–${r.temp[1]}°C，${r.stir.dir === 'cw' ? '順時針' : '逆時針'} ${r.stir.turns} 圈`, '顏色到目標就出鍋'] }[b.phase] || []),
   };
   return expose(b, impl);
 }
