@@ -206,6 +206,13 @@ function makeWriter(doc, me, floor, log) {
     if (!FLAG_RE.test(name)) throw new TypeError(`flag name must be flag_fNNN_snake_case: ${name}`);
     if (!name.startsWith(ownFlag)) throw new Error(`floor ${me} may only write ${ownFlag}*: ${name}`);
   };
+  const addDelta = (key, delta) => {
+    if (!Number.isInteger(delta)) throw new TypeError('delta must be an integer');
+    const n = (doc.player[key] ?? 0) + delta;
+    if (!isInt(n)) return false;
+    doc.player[key] = n;
+    return true;
+  };
   const w = {
     get: () => clone(doc),
     flag: (name) => doc.world_flags[name],
@@ -312,6 +319,38 @@ function makeWriter(doc, me, floor, log) {
         doc.player[k] = clone(v);
       }
       if ('level' in partial || 'hp_max' in partial) doc.save_meta.placeholder_player = false;
+    },
+    // 差額寫法：兩層各自加減，不會互相蓋掉；結果超出 0～MAX_SAFE_INTEGER 不寫、回 false
+    addCol(delta) { return addDelta('col', delta); },
+    addExp(delta) { return addDelta('exp', delta); },
+    // 只升不降；佔位存檔直接採用傳入的等級。只寫等級，不碰 hp、hp_max
+    raiseLevel(lv) {
+      if (!isInt(lv, 1, 150)) throw new TypeError('level must be an integer 1-150');
+      const m = doc.save_meta;
+      if (m.placeholder_player !== true && lv <= doc.player.level) return false;
+      doc.player.level = lv;
+      m.placeholder_player = false;
+      return true;
+    },
+    // 依 skill_id 合併，熟練度取較大值（同 ID 的既有項目全部寫成同一值），新的接在後面；
+    // 不合併或刪除既有項目，不檢查槽數上限。有改變才回 true
+    mergeSkillSlots(slots) {
+      if (!isArr(slots)) throw new TypeError('skill slots must be an array');
+      for (const s of slots)
+        if (!isObj(s) || typeof s.skill_id !== 'string' || !s.skill_id || !Number.isInteger(s.proficiency))
+          throw new TypeError('each skill slot needs a non-empty skill_id and an integer proficiency');
+      if (slots.some((s) => !isInt(s.proficiency, 0, 1000))) return false;
+      const merged = clone(isArr(doc.player.skill_slots) ? doc.player.skill_slots : []);
+      for (const s of slots) {
+        const hits = merged.filter((x) => x.skill_id === s.skill_id);
+        if (!hits.length) { merged.push({ ...clone(s) }); continue; }
+        // 不是數字的熟練度（同一交易裡 setPlayer 寫出的缺值等）不列入比較
+        const top = hits.reduce((m, x) => (Number.isFinite(x.proficiency) ? Math.max(m, x.proficiency) : m), s.proficiency);
+        for (const x of hits) x.proficiency = top;
+      }
+      if (same(merged, doc.player.skill_slots)) return false;
+      doc.player.skill_slots = merged;
+      return true;
     },
     // 只記錄目前所在樓層，不解鎖；要擋的層請先查 isUnlocked()
     enterFloor() { doc.progression.current_floor = floor; },
