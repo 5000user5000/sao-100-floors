@@ -77,18 +77,29 @@ await startFloor();
 
 ## 續玩位置
 
-`resumePoint(doc)` 回傳 `{ floor, scene, safe_point }` 的副本；沒有 `progression.resume`、它不是目前樓層的，或 `doc` 是 null 時回傳 null。
+`resumePoint(doc)` 回傳 `{ floor, scene, safe_point }` 的副本；沒有 `progression.resume`、它不是存檔目前樓層的、缺欄位或型別不對，或 `doc` 是 null 時回傳 null。
 
-`resume` 只是**建議的續玩位置**。樓層找不到那個場景或安全點時（例如改版後改了名稱），走自己的預設入口，不要報錯。
+`resume` 只是**建議的續玩位置**。採用前要先核對三件事，不符合就走自己的預設入口，不要報錯：
+
+- `floor` 是本層。剛從別層過來、還沒呼叫 `enterFloor()` 時，存檔的目前樓層還是別層，讀到的是別層的位置。
+- 場景名稱是本層場景表自己的鍵。用 `Object.hasOwn` 查，不要直接 `scenes[name]`，否則 `toString` 這類名稱會取到繼承來的函式。
+- 安全點屬於那個場景，而且現在還允許進入。
 
 ```js
 import { openSave, resumePoint } from '../../shared/aincrad-save/save.js';
 
-const save = openSave({ floor: 80 });
+// scenes 是樓層自己的場景表：{ entrance: { safePoints: {} }, camp: { safePoints: { campfire: … } } }
+function pickResume(at, floor, scenes) {
+  if (at?.floor !== floor || typeof at.scene !== 'string' || !Object.hasOwn(scenes, at.scene)) return { scene: 'entrance', safePoint: null };
+  const known = typeof at.safe_point === 'string' && Object.hasOwn(scenes[at.scene].safePoints, at.safe_point);
+  return { scene: at.scene, safePoint: known ? at.safe_point : null };
+}
+
+const FLOOR = 80;
+const save = openSave({ floor: FLOOR });
 const { doc } = await save.load();
-const at = resumePoint(doc);                          // 可能是 null
-const scene = scenes[at?.scene] ?? scenes.entrance;   // scenes 是樓層自己的場景表
-await save.patch((w) => w.enterFloor());              // 載入時呼叫，不會洗掉本層的安全點
+const start = pickResume(resumePoint(doc), FLOOR, scenes);   // resumePoint 可能回 null
+await save.patch((w) => w.enterFloor());                     // 載入時呼叫，不會洗掉本層的安全點
 
 // 玩家抵達安全點時
 await save.patch((w) => w.enterFloor({ scene: 'camp', safePoint: 'campfire' }));

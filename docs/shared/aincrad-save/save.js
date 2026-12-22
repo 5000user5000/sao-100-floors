@@ -180,12 +180,12 @@ export function hasKeyItem(doc, id) {
   // 過渡期：舊樓層可能把關鍵物品放在 inventory.items（標了 key_item: false 的一般物品不算）
   return legacyKeyIndex(doc?.inventory?.items, id) >= 0;
 }
-// 建議的續玩位置：只有記在目前樓層的 resume 才算數；沒有就回 null
+// 建議的續玩位置：格式完整、而且記在存檔目前樓層的 resume 才算數；其他情況回 null
 export function resumePoint(doc) {
   const p = doc?.progression;
   const r = p?.resume;
-  if (!r || !isInt(r.floor, 1, 100) || r.floor !== p.current_floor) return null;
-  return { floor: r.floor, scene: r.scene ?? null, safe_point: r.safe_point ?? null };
+  if (!isResume(r) || r.floor !== p.current_floor) return null;
+  return { floor: r.floor, scene: r.scene, safe_point: r.safe_point };
 }
 export function itemsByTab(doc) {
   const tabs = { equipment: [], consumable: [], material: [], uncategorized: [], key: clone(doc?.key_items || []) };
