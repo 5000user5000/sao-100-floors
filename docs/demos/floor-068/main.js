@@ -1,6 +1,6 @@
 // Floor 068 · MIT · AI-assisted · @5000user5000
 import * as T from '../floor-041/three.module.min.js';
-import { areas, sites, fires, ground, elevation, initial, readProgress, both, knowsIve, prompts, objective, inscriptions, pack, en, t } from './routes.js';
+import { areas, sites, fires, ground, elevation, initial, readProgress, both, knowsIve, prompts, objective, inscriptions, en, t } from './routes.js';
 import { buildWorld } from './world.js';
 import { createStage } from './stage.js';
 import { skyline } from './skyline.js';
@@ -13,7 +13,10 @@ import { hound } from './encounter.js';
 import { kneeler, mourner } from './foes.js';
 import { effects } from './fx.js';
 import { soundscape } from './sound.js';
-import { hud as createHud, drawMap } from './hud.js';
+import { hud as createHud } from './hud.js';
+import { systemMenu, loadPrefs } from './panel.js';
+import { questLog } from './quests.js';
+import { touchControls } from './touch.js';
 import { conversation } from './story.js';
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
@@ -26,23 +29,23 @@ import { openSave } from '../../shared/aincrad-save/save.js';
 const { smoothstep, smootherstep, damp, lerp, clamp } = T.MathUtils;
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('view');
-const dialog = document.querySelector('dialog');
-const storageKey = 'dolvarren-068-v02', calmKey = 'dolvarren-068-calm';
+const talk = document.getElementById('talk');
+const storageKey = 'dolvarren-068-v02';
 const touch = matchMedia('(any-pointer: coarse)').matches;
-const hud = createHud({ touch }), $ = hud.$;
+const dev = params.get('dev') === '1';
+const hud = createHud({ send: e => { if (e.id === 'item.use') act('eat'); } }), $ = hud.$;
 const state = readProgress(storageKey);
-let calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-try { calm = localStorage.getItem(calmKey) ? localStorage.getItem(calmKey) === '1' : calm; } catch { /* Preference only. */ }
+const prefs = loadPrefs();
 
 hud.loading(t('灰還在落', 'The ash is still falling'));
 // The tower's shared sign-in opens the floor, and the city is built behind it. Test pages skip it.
-const signIn = ['nologin', 'dev', 'cut'].some(name => params.has(name)) ? null
+const signIn = prefs.skip || ['nologin', 'dev', 'cut'].some(name => params.has(name)) ? null
   : launchLinkStartLogin({ floorNumber: 68, allowCustomId: true, floorTitle: t('灰燼聖都・鐸瓦倫', 'Dolvarren, the Ashen Sanctuary'),
     floorSubtitle: t('不得留一人未應', 'Leave no one unanswered') });
 const scene = new T.Scene();
 const FOV = 50;
 const camera = new T.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 950);
-const stage = await createStage({ canvas, scene, camera, touch, still: calm, relieved: state.f068_mourner_defeated });
+const stage = await createStage({ canvas, scene, camera, touch, still: prefs.quiet, relieved: state.f068_mourner_defeated });
 const { renderer } = stage;
 const world = buildWorld(scene);
 const horizon = skyline(scene);
@@ -52,12 +55,13 @@ const solid = (x, y, z, w, h, d) => world.obstacles.push(new T.Box3().setFromCen
 const people = residents(scene, solid);
 for (const rack of world.church.racks) world.obstacles.push(rack.box);
 const audio = soundscape();
+audio.levels(prefs);
 const fx = effects(scene, camera, touch);
-const feel = createFeel({ vibrate: browserVibrate(), reducedMotion: calm });
+const feel = createFeel({ vibrate: browserVibrate(), reducedMotion: prefs.quiet });
 
 const events = new AbortController();
 const on = (target, name, handler, options) => target.addEventListener(name, handler, { signal: events.signal, ...options });
-const keys = new Set(), stick = new T.Vector2();
+const keys = new Set();
 let yaw = 0, pitch = 0.08, reach = 4.7;
 let current = 'hearth', time = 0, footstep = 0, story = null;
 let travel = null, reveal = null, swing = null, film = null, busy = true;
@@ -68,7 +72,7 @@ let openGate = state.f068_mourner_defeated ? 1 : 0, dawnShow = openGate, clockTu
 // ── Shared record of the tower ───────────────────────────────────────────────
 let shared = null, sharedReady = false;
 try {
-  shared = openSave({ floor: 68, onStorageIssue: ({ notice }) => { $('saveWarning').textContent = notice[en ? 'en' : 'zh'] ?? notice.zh ?? ''; } });
+  shared = openSave({ floor: 68, onStorageIssue: ({ notice }) => hud.warn(notice[en ? 'en' : 'zh'] ?? notice.zh) });
   const { status } = await shared.load();
   sharedReady = status === 'ok' || status === 'empty';
 } catch (error) { console.warn('Floor 068: shared save unavailable', error); }
@@ -80,12 +84,14 @@ function record(extra) {
     extra?.(w);
   }).then(r => { if (!r.ok) console.warn('Floor 068: shared save refused', r.status, r.reason); });
 }
+const log = questLog({ readOnly: dev });
 function save() {
+  log.follow(state);
   try {
     localStorage.setItem(storageKey, JSON.stringify(state));
-    $('saveWarning').textContent = '';
+    hud.warn('');
   } catch {
-    $('saveWarning').textContent = t('進度未儲存，僅限本次遊玩。', 'Not saved. Progress is limited to this session.');
+    hud.warn(t('進度未儲存，僅限本次遊玩。', 'Not saved. Progress is limited to this session.'));
   }
 }
 
@@ -120,8 +126,11 @@ function drift(foe, dx, dz) {
   }
 }
 
+const skills = { heavy: t('垂直斬', 'Vertical'), riposte: t('突刺', 'Thrust') };
+
 // ── The fight ────────────────────────────────────────────────────────────────
-const fight = combat({ hero, audio, fx, feel, walk: move, onFall: fell });
+const fight = combat({ hero, audio, fx, feel, walk: move, onFall: fell, onHit: hud.struck,
+  onMove: name => { if (skills[name]) hud.skill(skills[name]); } });
 const { player } = fight;
 const you = { pos };
 const common = { strike: fight.strike, player: you, audio, fx, feel, step: drift };
@@ -147,6 +156,9 @@ const kneeling = [
   foe.there = there;
   return foe;
 });
+Object.assign(dog, { id: 'hound', level: 85, tall: 1.5 });
+kneeling.forEach((foe, i) => Object.assign(foe, { id: 'kneeler-' + i, level: 86, tall: 2.05 }));
+Object.assign(boss, { id: 'mourner', level: 89 });
 fight.foes.push(dog, boss, ...kneeling);
 if (state.f068_mourner_defeated) boss.body.visible = false;
 const follow = createFollowCamera({ distance: reach, height: 1.55, minDistance: 0.7, probeRadius: 0.17, easeOut: 3.2, follow: 14,
@@ -423,7 +435,7 @@ function use(id) {
   save();
 }
 const pick = createInteractTargets({ margin: 0.35, range: 2.6,
-  blocked: () => busy || dialog.open || !!film || !!travel || !!reveal || time < glassUntil || player.hp <= 0 || !!player.action });
+  blocked: () => busy || talk.open || menu.open || !!film || !!travel || !!reveal || time < glassUntil || player.hp <= 0 || !!player.action });
 function nearby() {
   if (boss.roll) {
     const d = fight.gap(boss);
@@ -466,17 +478,13 @@ function showStory(id) {
   stopMoving();
   story = { ...conversation(id, state), id };
   hud.notice('');
-  dialog.classList.add('conversation');
-  $('plan').hidden = $('pack').hidden = true;
-  $('options').style.display = 'none';
-  $('choices').hidden = $('help').hidden = false;
   $('accept').hidden = !story.flag;
   $('accept').textContent = story.choice ?? '';
   $('later').textContent = story.flag ? t('稍後再來', 'Maybe later') : t('告別', 'Leave');
-  $('heading').textContent = story.title;
-  $('help').textContent = story.text;
+  $('talk-title').textContent = story.title;
+  $('talk-text').textContent = story.text;
   releaseMouse();
-  dialog.showModal();
+  talk.showModal();
 }
 on($('accept'), 'click', () => {
   if (!story?.flag) return;
@@ -490,78 +498,75 @@ on($('accept'), 'click', () => {
     $('accept').hidden = true;
     $('later').textContent = t('離開爐邊', 'Leave the oven');
     $('later').focus();
-    $('heading').textContent = t('爐邊的倒字　·　完成', 'Upside Down · Complete');
-    $('help').textContent = story.result + '\n\n' + t('得到「特別小的餅」。能多帶一個熱餅。', 'Received a very small loaf. You can carry one more.');
+    $('talk-title').textContent = t('爐邊的倒字　·　完成', 'Upside Down · Complete');
+    $('talk-text').textContent = story.result + '\n\n' + t('得到「特別小的餅」。能多帶一個熱餅。', 'Received a very small loaf. You can carry one more.');
     record();
     return;
   }
   hud.notice(story.result, 6);
-  dialog.close();
+  talk.close();
 });
-on($('later'), 'click', () => dialog.close());
-on(dialog, 'close', () => {
+on($('later'), 'click', () => talk.close());
+on(talk, 'close', () => {
   story = null;
   hero.body.visible = true;
-  dialog.classList.remove('conversation');
   follow.reset();
 });
-function showPanel(kind) {
-  if (dialog.open) { if (!story) dialog.close(); return; }
-  if (busy || film) return;
+// ── The system menu ──────────────────────────────────────────────────────────
+const menu = systemMenu({ sheet: $('window'), prefs, changed: settle,
+  look: () => ({ player, state, area: current, pos, log, name: playerName() }),
+  act(action) {
+    if (action === 'fire') { menu.close(); rest(lastFire, { fallen: true }); }
+    if (action === 'layout') { menu.close(); fingers?.pad.editLayout(true); }
+    if (action === 'reset') startOver();
+  } });
+// The tower's shared sign-in keeps one name for every floor.
+function playerName() { try { return localStorage.getItem('sao_player_id') || 'KIRITO'; } catch { return 'KIRITO'; } }
+function settle(name) {
+  if (name === 'quality') resize();
+  else if (name === 'quiet') feel.setReducedMotion(prefs.quiet);
+  else if (name !== 'skip') audio.levels(prefs);
+}
+function showPanel(id) {
+  if (menu.open) { menu.close(); return; }
+  if (busy || film || talk.open) return;
   stopMoving();
-  $('choices').hidden = true;
-  $('plan').hidden = kind !== 'map';
-  $('pack').hidden = kind !== 'bag';
-  $('help').hidden = kind === 'bag';
-  $('options').style.display = kind === 'menu' ? 'flex' : 'none';
-  $('heading').textContent = { map: t('鐸瓦倫　路線', 'Dolvarren · Routes'), bag: t('行囊', 'Pack'), menu: t('操作', 'Controls') }[kind];
-  if (kind === 'bag') {
-    const items = pack(state, player.loaves);
-    const show = i => {
-      $('pack-text').textContent = items[i][1];
-      [...$('pack-list').children].forEach((b, j) => b.setAttribute('aria-pressed', i === j));
-    };
-    $('pack-list').replaceChildren(...items.map(([name], i) => {
-      const b = document.createElement('button');
-      b.textContent = name;
-      b.onclick = () => show(i);
-      return b;
-    }));
-    show(0);
-  } else if (kind === 'map') {
-    drawMap($('plan'), state, pos);
-    const errand = state.f068_lorn ? t('孩子寫對了洛恩的名字', 'The child wrote Lorn’s name') : state.f068_rubbing ? t('帶拓片回聚落找米拉', 'Bring the rubbing to Mira')
-      : state.f068_paper ? t('去舊井街拓碑', 'Copy the well tablet') : t('聚落裡有人在找你', 'Someone in the settlement wants a word');
-    $('help').textContent = objective(current, state) + '\n' + t('爐邊的倒字　·　', 'Upside Down · ') + errand;
-  } else {
-    $('help').textContent = touch
-      ? t('左下搖桿移動，拖曳畫面轉向。\n揮劍可連三下。重擊能打斷伏灰者的起手，也最快讓大傢伙站不穩。\n閃避的前半段碰不到你。灰底下亮起火光時格開，對方會露出破綻，再揮劍就是重創。\n餅要停下來才能吃。火旁可以歇腳，倒下會回到上一堆火。',
-        'Stick to move, drag to look.\nCuts chain three times. Heavy blows break a windup and stagger large foes fastest.\nYou cannot be touched early in a dodge. Parry as the ember flares, then cut for a deep wound.\nStand still to eat. Rest at fires; falling returns you to the last one.')
-      : t('WASD 移動，Shift 奔跑，滑鼠轉向（點畫面鎖定，Esc 放開）。E 或 F 互動，M 地圖，I 行囊。\n\n左鍵或 J　揮劍，可連三下。\nK　重擊。能打斷伏灰者的起手，也最快讓大傢伙站不穩。\nSpace　閃避。前半段碰不到你。\n右鍵或 L　格開。灰底下亮起火光時按，對方會露出破綻，再揮劍就是重創。\nR　吃餅，得停下來。\nQ 或中鍵　鎖定／放開對手。\n\n火旁可以歇腳，敵人也會回來。倒下會回到上一堆火，鐘、門與捷徑都留著。',
-        'WASD to move, Shift to run, mouse to look (click to capture, Esc to release). E or F to use, M map, I pack.\n\nLMB or J: cut, up to three in a row.\nK: heavy blow. Breaks a windup and staggers large foes fastest.\nSpace: dodge. You cannot be touched early in it.\nRMB or L: parry as the ember flares, then cut for a deep wound.\nR: eat. You have to stand still.\nQ or MMB: lock on.\n\nRest at fires; foes return too. Falling takes you back to the last fire. Bells, doors and shortcuts stay as you left them.');
-    $('calm').textContent = calm ? t('減少晃動　開', 'Reduced motion on') : t('減少晃動　關', 'Reduced motion off');
-  }
   releaseMouse();
-  dialog.showModal();
+  menu.show(id);
+}
+on($('window'), 'close', () => canvas.focus({ preventScroll: true }));
+function startOver() {
+  if (!confirm(t('清除本層的全部進度，從頭開始？', 'Clear all progress on this floor and start over?'))) return;
+  Object.assign(state, initial());
+  save();
+  record();
+  releaseMouse();
+  location.reload();
 }
 
 // ── Input ────────────────────────────────────────────────────────────────────
+let fingers = null, clearing = false, charge = 0;
 function stopMoving() {
   keys.clear();
-  stick.set(0, 0);
-  $('stick').firstElementChild.style.transform = '';
+  clearTimeout(charge);
+  charge = 0;
+  if (clearing) return;
+  clearing = true; // Letting go of the touch HUD calls back here.
+  fingers?.reset();
+  clearing = false;
 }
 function releaseMouse() { if (document.pointerLockElement === canvas) document.exitPointerLock(); }
 const isEditing = target => target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'));
-const free = () => !busy && !dialog.open && !film && !travel && !reveal && time >= glassUntil && player.hp > 0;
+const free = () => !busy && !talk.open && !menu.open && !film && !travel && !reveal && time >= glassUntil && player.hp > 0;
 function act(name) {
   audio.start();
-  if (!free()) return;
-  if (name === 'lock') { lockOn(); return; }
-  if (name === 'eat' && player.loaves < 1) { hud.notice(t('餅吃完了。回火旁再拿。', 'No loaves left. Rest at a fire.'), 2); return; }
+  if (!free()) return false;
+  if (name === 'lock') { lockOn(); return true; }
+  if (name === 'eat' && player.loaves < 1) { hud.notice(t('餅吃完了。回火旁再拿。', 'No loaves left. Rest at a fire.'), 2); return false; }
   drawn = 8;
   hero.form('combat');
   fight.request(name);
+  return true;
 }
 function lockOn() {
   if (fight.target) { fight.target = null; freed = true; return; }
@@ -574,15 +579,17 @@ on(window, 'blur', stopMoving);
 on(document, 'pointerlockchange', () => { if (document.pointerLockElement !== canvas) stopMoving(); });
 on(document, 'visibilitychange', stopMoving);
 on(document, 'focusin', e => { if (e.composedPath().some(isEditing)) stopMoving(); });
-const bindings = { KeyJ: 'cut', KeyK: 'heavy', Space: 'evade', KeyL: 'parry', KeyR: 'eat', KeyQ: 'lock' };
+const bindings = { KeyJ: 'cut', KeyK: 'heavy', Space: 'evade', KeyL: 'parry', KeyF: 'eat', KeyR: 'eat', Tab: 'lock' };
 on(window, 'keydown', e => {
   if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey ||
       isEditing(document.activeElement) || e.composedPath().some(isEditing) || document.querySelector('.sao-ls-overlay')) return;
   if (skip()) return;
-  const panel = { KeyM: 'map', KeyI: 'bag' }[e.code];
-  if (panel && !e.repeat) { showPanel(panel); return; }
-  if (dialog.open) return;
-  if (e.code === 'Space') {
+  if (talk.open) return;
+  const page = { KeyM: 'map', KeyI: 'storage' }[e.code];
+  if (page && !e.repeat) { showPanel(page); return; }
+  if (menu.open) return; // Escape closes it by itself.
+  if (e.code === 'Escape') { e.preventDefault(); showPanel(); return; } // Or the same press closes it again.
+  if (e.code === 'Space' || e.code === 'Tab') {
     if (document.activeElement?.matches('button:focus-visible, a:focus-visible')) return;
     e.preventDefault();
   }
@@ -590,36 +597,14 @@ on(window, 'keydown', e => {
   if (e.repeat) return;
   audio.start();
   keys.add(e.code);
-  if (e.code === 'KeyE' || e.code === 'KeyF') interact();
+  if (e.code === 'KeyE') interact();
   if (bindings[e.code]) act(bindings[e.code]);
 });
 on(window, 'keyup', e => keys.delete(e.code));
 on($('action'), 'click', interact);
-for (const button of document.querySelectorAll('[data-act]')) {
-  // A second finger on a combat button may never produce a click.
-  on(button, 'pointerdown', e => { if (e.button === 0) act(button.dataset.act); });
-  on(button, 'click', e => { if (e.detail === 0) act(button.dataset.act); });
-}
 on($('map'), 'click', () => showPanel('map'));
-on($('bag'), 'click', () => showPanel('bag'));
-on($('menu'), 'click', () => showPanel('menu'));
-on($('close'), 'click', () => dialog.close());
-on($('audio'), 'click', () => { $('audio').textContent = audio.toggle() ? t('音效 關', 'Muted') : t('音效 開', 'Sound on'); });
-on($('calm'), 'click', () => {
-  calm = !calm;
-  feel.setReducedMotion(calm);
-  try { localStorage.setItem(calmKey, calm ? '1' : '0'); } catch { /* Preference only. */ }
-  $('calm').textContent = calm ? t('減少晃動　開', 'Reduced motion on') : t('減少晃動　關', 'Reduced motion off');
-});
-on($('home'), 'click', () => { dialog.close(); rest(lastFire, { fallen: true }); });
-on($('reset'), 'click', () => {
-  if (!confirm(t('清除本層的全部進度，從頭開始？', 'Clear all progress on this floor and start over?'))) return;
-  Object.assign(state, initial());
-  save();
-  record();
-  releaseMouse();
-  location.reload();
-});
+on($('bag'), 'click', () => showPanel('storage'));
+on($('menu'), 'click', () => showPanel());
 const drag = new T.Vector2(), press = new T.Vector2();
 on(canvas, 'contextmenu', e => e.preventDefault());
 on(canvas, 'pointerdown', e => {
@@ -628,20 +613,30 @@ on(canvas, 'pointerdown', e => {
   if (e.button === 1) { e.preventDefault(); act('lock'); return; }
   if (e.button === 2) { act('parry'); return; }
   if (e.button !== 0) return;
-  if (document.pointerLockElement === canvas) { act('cut'); return; }
+  if (document.pointerLockElement === canvas) { strikeOrCharge(); return; }
   drag.set(e.clientX, e.clientY);
   press.copy(drag);
   canvas.setPointerCapture(e.pointerId);
 });
+// Let go early for a cut. Keep holding and it becomes the heavy blow.
+function strikeOrCharge() {
+  clearTimeout(charge);
+  charge = setTimeout(() => { charge = 0; act('heavy'); }, 200);
+}
+on(window, 'pointerup', e => {
+  if (e.button !== 0 || !charge) return;
+  clearTimeout(charge);
+  charge = 0;
+  act('cut');
+});
 on(canvas, 'pointerup', e => {
   if (e.button !== 0 || !canvas.hasPointerCapture(e.pointerId)) return;
-  if (press.distanceToSquared(drag) > 36 || dialog.open) return;
-  if (touch) { if (fight.engaged()) act('cut'); return; }
+  if (press.distanceToSquared(drag) > 36 || talk.open || menu.open || e.pointerType === 'touch') return;
   if (fight.engaged()) act('cut');
   canvas.requestPointerLock?.()?.catch?.(() => {}); // Dragging still works if this is refused.
 });
 function look(dx, dy) {
-  if (dialog.open || film) return;
+  if (talk.open || menu.open || film) return;
   yaw -= dx * 0.0042;
   pitch = clamp(pitch + dy * 0.0034, -0.36, 1.15);
 }
@@ -652,14 +647,19 @@ on(canvas, 'pointermove', e => {
   drag.set(e.clientX, e.clientY);
 });
 on(canvas, 'wheel', e => { reach = clamp(reach + e.deltaY * 0.004, 3, 8.5); }, { passive: true });
-function steer(e) {
-  const r = $('stick').getBoundingClientRect();
-  stick.set(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2).divideScalar(38).clampLength(0, 1);
-  $('stick').firstElementChild.style.transform = 'translate(' + stick.x * 33 + 'px,' + stick.y * 33 + 'px)';
+// The shared touch HUD covers the whole view, so it is only there while fingers are what you play with.
+function useTouch(wanted) {
+  if (wanted && !fingers) fingers = touchControls({ keys, pick, act, look, show: showPanel, stop: stopMoving, storage: dev ? null : undefined });
+  if (wanted) document.documentElement.dataset.hud = 'shared';
+  else delete document.documentElement.dataset.hud;
+  if (fingers) fingers.pad.el.hidden = !wanted;
+  (wanted ? fingers.pad.el : document.body).append($('breath')); // Under whichever health bar is showing.
 }
-on($('stick'), 'pointerdown', e => { audio.start(); $('stick').setPointerCapture(e.pointerId); steer(e); });
-on($('stick'), 'pointermove', e => { if ($('stick').hasPointerCapture(e.pointerId)) steer(e); });
-on($('stick'), 'lostpointercapture', stopMoving);
+useTouch(matchMedia('(pointer: coarse)').matches);
+on(window, 'pointerdown', e => {
+  if (e.pointerType === 'touch' ? !fingers || fingers.pad.el.hidden : e.pointerType === 'mouse' && fingers && !fingers.pad.el.hidden && !fingers.pad.editing) useTouch(e.pointerType === 'touch');
+  if (e.pointerType === 'touch') audio.start();
+}, { capture: true });
 
 // ── One step of the world ────────────────────────────────────────────────────
 function riding() {
@@ -698,11 +698,11 @@ function advance(dt) {
   if (reveal) { revealing(); return 0; }
   if (film) return hero.gait ?? 0;
   if (busy || time < glassUntil) return 0;
-  const x = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')) + stick.x;
-  const z = Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp')) + stick.y;
+  const x = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
+  const z = Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp'));
   const size = Math.max(1, Math.hypot(x, z)), sin = Math.sin(yaw), cos = Math.cos(yaw);
   const ux = player.hp ? (x * cos + z * sin) / size : 0, uz = player.hp ? (z * cos - x * sin) / size : 0;
-  const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || stick.length() > 0.96;
+  const run = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const speed = fight.advance(dt, ux, uz, run);
   if (!player.action) {
     const target = fight.target && !run ? Math.atan2(pos.x - fight.target.pos.x, pos.z - fight.target.pos.z) : ux || uz ? Math.atan2(-ux, -uz) : null;
@@ -808,25 +808,31 @@ function view(dt) {
   const fov = FOV - v.fov;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
+// Where something stands in the picture, from 0 to 1. Nothing for what is behind you.
+function project(at, up = 0) {
+  spot.set(at.x, at.y + up, at.z).project(camera);
+  return spot.z < 1 ? { x: (spot.x + 1) / 2, y: (1 - spot.y) / 2 } : null;
+}
 function interfaceStep(dt) {
   const engaged = fight.engaged(), shown = pick.update(nearby());
   hud.prompt(shown?.prompt);
-  const foe = boss.awake && boss.hp > 0 && boss.phase !== 'rest' ? boss : fight.target ?? fight.foes.find(f => f.engaged && f.hp > 0);
-  hud.foe(boss.phase === 'final' ? null : foe, dt);
-  hud.cue(foe && !film && (!foe.boss || foe.roll) ? foe.cue?.() ?? '' : '');
-  hud.vitals(player, dt, { wounded: player.flash, critical: player.hp > 0 && player.hp <= 28, quest: engaged ? null : objective(current, state), bells: [state.f068_birth_rung, state.f068_rest_rung] });
   const target = fight.target;
-  if (target && !film) {
-    spot.set(target.pos.x, target.pos.y + (target.boss ? 2.35 : 1.05), target.pos.z).project(camera);
-    hud.lock(spot.z < 1 ? { x: (spot.x + 1) / 2 * innerWidth, y: (1 - spot.y) / 2 * innerHeight } : null);
-  } else hud.lock(null);
+  const great = boss.awake && boss.hp > 0 && boss.phase !== 'rest';
+  hud.boss(great && boss.phase !== 'final' ? boss : null, dt);
+  const foe = great ? boss : target ?? fight.foes.find(f => f.engaged && f.hp > 0);
+  hud.cue(foe && !film && (!foe.boss || foe.roll) ? foe.cue?.() ?? '' : '');
+  hud.render(dt, { player, area: current, state, project, hero: pos, quest: engaged ? null : objective(current, state),
+    foes: fight.foes.filter(f => !f.boss && f.awake && f.hp > 0 && f.body.visible && fight.gap(f) < 18).map(f => ({ id: f.id, name: f.name, level: f.level, hp: f.hp, max: f.max, pos: f.pos, tall: f.tall, broken: f.broken, named: f === target || f.engaged })) });
+  hud.lock(target && !film ? project(target.pos, target.boss ? 2.35 : 1.05) : null);
+  fingers?.render(player, project(pos, 1));
   if (!film && !busy && !travel) hud.enter(current, !state.f068_mourner_defeated);
 }
 
-const dynres = createDynres({ on: enabled(params.get('dynres')), apply: resize });
+const dynres = createDynres({ on: enabled(params.get('dynres')), apply: () => prefs.quality === 'auto' && resize() });
 const meter = createFpsMeter({ getScale: () => dynres.scale });
 function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.2 : 1.5) * dynres.scale);
+  const most = prefs.quality === 'smooth' ? 1 : touch ? 1.2 : 1.5;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, most) * (prefs.quality === 'auto' ? dynres.scale : 1));
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -844,7 +850,7 @@ function frame(now) {
   tick(Math.min(elapsed, 0.05));
 }
 function tick(elapsed) {
-  const paused = dialog.open && !story;
+  const paused = menu.open || !!fingers?.pad.editing;
   const dt = paused ? 0 : fight.delta(elapsed);
   time += dt;
   if (film) rolling(dt);
@@ -903,6 +909,8 @@ export function dispose() {
   fx.dispose();
   hero.dispose();
   meter?.dispose?.();
+  fingers?.destroy();
+  hud.dispose();
   shared?.close();
   const resources = new Set();
   scene.traverse(obj => {
@@ -926,9 +934,9 @@ on(window, 'pagehide', e => { if (!e.persisted) dispose(); });
   current = ground(x, z, y, true)?.area ?? 'hearth';
   if (state.f068_lorn) player.maxLoaves = player.loaves = 4;
 }
-if (params.get('dev') === '1') {
+if (dev) {
   // Test bench only: teleports and forced states are never balance evidence.
-  globalThis.__f068 = { T, state, pos, player, fight, boss, dog, kneeling, stage, world, scene, camera, renderer, hero, hud, use, act, tick, rest, handover,
+  globalThis.__f068 = { T, state, pos, player, fight, boss, dog, kneeling, menu, log, prefs, get fingers() { return fingers; }, stage, world, scene, camera, renderer, hero, hud, use, act, tick, rest, handover,
     get film() { return film; }, get current() { return current; }, get target() { return fight.target; },
     look(y, p = 0.08) { yaw = y; pitch = p; follow.reset(); },
     warp(px, py, pz, y = 0, p = 0.08) { pos.set(px, py, pz); hero.body.rotation.y = yaw = y; pitch = p; current = ground(px, pz, py, true)?.area ?? current; follow.reset(); stage.touchShadows(); },
@@ -965,9 +973,10 @@ if (signIn) {
   while (document.querySelector('.sao-ls-overlay')) await wait(0.05);
   canvas.focus({ preventScroll: true });
 }
+log.follow(state);
 busy = false;
 hud.veil(false, false);
 const fresh = JSON.stringify(state) === JSON.stringify(initial());
-if (fresh && params.get('cut') !== '1' && !calm) await arrival();
+if (fresh && params.get('cut') !== '1' && !prefs.quiet) await arrival();
 hud.enter(current, !state.f068_mourner_defeated);
 void areas; void lerp;

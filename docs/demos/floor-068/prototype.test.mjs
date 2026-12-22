@@ -302,3 +302,53 @@ test('Music is original, labelled, and written in the shared score format', asyn
     assert.ok(score.original && score.ai_assisted && score.human_reviewed === false);
   }
 });
+
+test('The shared quest log follows the bells in either order, never runs ahead, and pays out once', async () => {
+  const { questLog, steps } = await import('./quests.js');
+  const box = new Map(), storage = { getItem: k => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) };
+  const log = questLog({ storage }), s = initial();
+  await log.follow(s);
+  assert.equal(log.state('the-relief'), 'active');
+  assert.equal(log.state('upside-down'), 'unknown');
+  s.f068_rest_rung = true;
+  await log.follow(s);
+  assert.deepEqual(steps('the-relief', s), [true, false, false, false]);
+  assert.equal(log.entries()[0].done, 1);
+  Object.assign(s, { f068_birth_rung: true, reached: true, f068_mourner_defeated: true, f068_rubbing: true, f068_lorn: true });
+  await log.follow(s);
+  assert.equal(log.state('the-relief'), 'done');
+  assert.equal(log.state('upside-down'), 'done');
+  await log.follow(initial()); // Starting the floor over leaves the tower's record alone.
+  assert.equal(log.state('the-relief'), 'done');
+  const bad = questLog({ storage: { getItem: () => '{broken', setItem: () => assert.fail('A damaged log must be kept as it is') } });
+  await bad.follow(s);
+  assert.ok(bad.warning);
+});
+
+test('Touch actions reach this floor through the shared bridge, and a pause lets go of everything', async () => {
+  const { adapter } = await import('./touch.js');
+  const { createActionBridge } = await import('../../shared/aincrad-hud/action-bridge.js');
+  const keys = new Set(), done = [];
+  let free = true;
+  const bridge = createActionBridge(adapter({ keys, pick: { dispatch: e => { done.push('use ' + e.target); return 'accepted'; } }, act: name => { if (free) done.push(name); return free; },
+    look: () => {}, show: page => done.push('page ' + page), stop: () => keys.clear() }), { scheme: 'b' });
+  bridge.send({ type: 'touchstart', pointerId: 1, role: 'stick', x: 0, y: -1, time: 0 });
+  assert.deepEqual([...keys], ['KeyW']);
+  bridge.send({ type: 'touchstart', pointerId: 2, role: 'sprint', time: 10 });
+  assert.deepEqual(done, ['evade']);
+  bridge.send({ type: 'tick', time: 400 });
+  assert.ok(keys.has('ShiftLeft'));
+  bridge.send({ type: 'reset', reason: 'scene' });
+  assert.equal(keys.size, 0);
+  for (const id of ['combat.attack', 'combat.skill', 'combat.burst', 'item.loaf', 'ui.map']) bridge.send({ type: 'fire', id });
+  assert.deepEqual(done.slice(1), ['cut', 'heavy', 'parry', 'eat', 'page map']);
+  assert.equal(bridge.send({ type: 'touchstart', pointerId: 3, role: 'jump', time: 900 }), 'unsupported');
+  free = false;
+  assert.equal(bridge.send({ type: 'fire', id: 'combat.attack' }), 'rejected');
+});
+
+test('Damaged preferences fall back one field at a time', async () => {
+  const { readPrefs, defaults } = await import('./panel.js');
+  assert.deepEqual(readPrefs('{oops'), defaults);
+  assert.deepEqual(readPrefs(JSON.stringify({ quality: 'ultra', muted: true, effects: 400, ambient: 'loud', extra: 1 })), { ...defaults, muted: true, effects: 100 });
+});

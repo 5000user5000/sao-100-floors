@@ -20,7 +20,7 @@ export const moves = {
 };
 export const cost = name => (name === 'cut' ? moves.cut[0] : moves[name]).cost;
 
-export function combat({ hero, audio, fx, feel, walk, onFall }) {
+export function combat({ hero, audio, fx, feel, walk, onFall, onHit, onMove }) {
   const pos = hero.body.position;
   const player = { hp: 100, max: 100, stamina: 100, loaves: 3, maxLoaves: 3, flash: 0, action: null, move: null, elapsed: 0, immune: false };
   const foes = [];
@@ -46,6 +46,7 @@ export function combat({ hero, audio, fx, feel, walk, onFall }) {
     if (name === 'eat' && (player.loaves < 1 || player.hp >= player.max)) return false;
     if (player.stamina < Math.min(move.cost, 8)) return false; // The last swing may overdraw, as breath does.
     player.stamina = Math.max(0, player.stamina - move.cost);
+    onMove?.(name);
     player.action = name;
     player.move = move;
     player.elapsed = 0;
@@ -205,8 +206,10 @@ export function combat({ hero, audio, fx, feel, walk, onFall }) {
         if (!near) continue;
         if (move.sure) { const s = f.spheres()[0]; closest.set(s.x, s.y, s.z); }
         hitFoes.add(f);
+        const before = f.hp;
         const result = f.wound({ damage: move.damage, poise: move.poise, heavy: move.heavy, sure: move.sure, at: closest }) ?? {};
         if (result.ignored) continue;
+        onHit?.(closest, before - f.hp, move.heavy);
         stop = result.dead ? 0.09 : move.heavy ? 0.075 : 0.05;
         feel?.landed({ heavy: move.heavy, last: result.dead });
         hero.freeze?.(stop);

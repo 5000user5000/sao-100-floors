@@ -4,7 +4,8 @@ import { createScorePlayer } from '../../shared/audio/synth/score-player.mjs';
 const titles = ['hearth', 'mourner-1', 'mourner-2', 'mourner-3', 'dawn'];
 
 export function soundscape() {
-  let context, wind, filter, buffer, master, room, songs;
+  let context, wind, air, score, filter, buffer, master, room, songs;
+  let level = { effects: 1, ambient: 1 };
   let muted = false, wanted = null, playing = null;
   let nextDrop = 0, nextCrackle = 0, nextCall = 20;
   const scores = {};
@@ -24,7 +25,8 @@ export function soundscape() {
       limit.ratio.value = 5;
       limit.connect(context.destination);
       master = context.createGain();
-      master.gain.value = 0.95;
+      score = context.createGain();
+      air = context.createGain();
       master.connect(limit);
       // Stone all round: a long dark tail, made from the same noise.
       const tail = context.createBuffer(2, sampleRate * 3.4, sampleRate);
@@ -41,6 +43,10 @@ export function soundscape() {
       room = context.createGain();
       room.gain.value = 0.2;
       master.connect(room).connect(hall).connect(limit);
+      score.connect(room);
+      score.connect(limit);
+      air.connect(limit);
+      balance();
       const noise = context.createBufferSource();
       noise.buffer = buffer;
       noise.loop = true;
@@ -49,13 +55,17 @@ export function soundscape() {
       filter = context.createBiquadFilter();
       filter.type = 'lowpass';
       filter.frequency.value = 490;
-      noise.connect(filter).connect(wind).connect(limit);
+      noise.connect(filter).connect(wind).connect(air);
       noise.start();
-      loaded.then(() => { songs = createScorePlayer(() => muted ? null : context, scores, { out: () => master }); });
+      loaded.then(() => { songs = createScorePlayer(() => muted ? null : context, scores, { out: () => score }); });
     }
     if (context.state === 'suspended') context.resume();
   }
   const ready = () => context && !muted;
+  function balance() {
+    if (!context) return;
+    for (const [node, k] of [[master, level.effects], [score, level.ambient], [air, level.ambient]]) node.gain.setTargetAtTime(0.95 * k, context.currentTime, 0.05);
+  }
   function tone(hz, volume, tail, delay = 0, type = 'sine', to = 0) {
     if (!ready()) return;
     const at = context.currentTime + delay, osc = context.createOscillator(), gain = context.createGain();
@@ -194,11 +204,14 @@ export function soundscape() {
         else { strike(area === 'hall' ? 110 : 73.4, area === 'hall' ? 0.05 : 0.022, 7); nextCall = time + 24 + Math.random() * 14; }
       }
     },
-    toggle() {
-      muted = !muted;
+    // The shared settings give 0 to 100. Eighty is how the floor was mixed.
+    levels({ muted: off, effects, ambient }) {
+      level = { effects: effects / 80, ambient: ambient / 80 };
+      balance();
+      if (off === muted) return;
+      muted = off;
       if (muted) context?.suspend();
-      else start();
-      return muted;
+      else if (context) start();
     },
     dispose() { context?.close(); },
   });

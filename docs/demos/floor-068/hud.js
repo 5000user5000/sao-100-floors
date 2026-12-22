@@ -1,4 +1,7 @@
-// Everything drawn over the picture · MIT · AI-assisted · @5000user5000
+// What is drawn over the picture: the shared status layer in this floor's colours, and the few things only this floor has.
+// MIT · AI-assisted · @5000user5000
+import { createStatusHud } from '../../shared/status-hud/status-hud.js';
+import { symbol } from '../../shared/aincrad-ui/menu.js';
 import { t, en, areas, paths, sites, both, fires } from './routes.js';
 
 const $ = id => document.getElementById(id);
@@ -16,9 +19,13 @@ const legend = {
   sanctum: t('不得留一人未應', 'Leave no one unanswered'),
 };
 
-export function hud({ touch }) {
+const colors = { box: '#0c0b0ed9', panel: '#0f0d10c4', line: '#a98f6370', text: '#e9dfcd', bright: '#fff6e4', ink: '#2a211a', accent: '#d9bd8b', title: '#fff2d8',
+  hp: '#b4453b', hpLow: '#e8583c', exp: '#8c9f6c', foe: '#c2483d', foeWeak: '#f0c77a' };
+
+export function hud({ send }) {
   const timers = {};
-  let ghost = 1, foeGhost = [], foeKey = '', bossFirst = 0, place = '';
+  let place = '', bossGhost = 1, bossFirst = 0, bossUp = false, serial = 0, told = '', warning = '', title = null;
+  let numbers = [];
   const text = (id, value) => { const node = $(id); if (node.textContent !== value) node.textContent = value; };
   function flash(node, seconds) {
     node.classList.add('visible');
@@ -27,37 +34,31 @@ export function hud({ touch }) {
   }
   document.documentElement.lang = en ? 'en' : 'zh-Hant';
   document.title = t('第 68 層・鐸瓦倫 | 灰燼聖都', 'Floor 68 · Dolvarren | The Ashen Sanctuary');
-  text('birth', t('初誕之鐘', 'Birth'));
-  text('rest', t('長眠之鐘', 'Rest'));
-  text('audio', t('音效 開', 'Sound on'));
-  text('bag', t('行囊', 'Pack'));
-  text('map', t('地圖', 'Map'));
-  $('menu').ariaLabel = t('操作與設定', 'Help and options');
-  $('close').ariaLabel = t('關閉', 'Close');
-  text('home', t('回到火旁', 'Return to the fire'));
-  text('reset', t('重置進度', 'Reset progress'));
-  text('controls', t('WASD 移動　Shift 奔跑　Space 閃避\n左鍵 揮劍　K 重擊　右鍵 格開\nR 吃餅　Q 鎖定　E 互動',
-    'WASD Move · Shift Run · Space Dodge\nLMB Strike · K Heavy · RMB Parry\nR Eat · Q Lock on · E Use'));
-  const names = { cut: t('揮劍', 'Cut'), heavy: t('重擊', 'Heavy'), evade: t('閃避', 'Dodge'), parry: t('格開', 'Parry'), eat: t('吃餅', 'Eat'), lock: t('鎖定', 'Lock') };
-  for (const b of document.querySelectorAll('[data-act]')) b.textContent = names[b.dataset.act];
-  setTimeout(() => { $('controls').style.opacity = 0; }, 26000);
+  for (const [id, icon, label] of [['bag', 'storage', t('行囊', 'Pack')], ['map', 'map', t('地圖', 'Map')], ['menu', 'settings', t('選單', 'Menu')]]) {
+    $(id).innerHTML = symbol(icon);
+    $(id).ariaLabel = $(id).title = label;
+  }
+  const status = createStatusHud({ name: '68F', colors, send, labels: en ? { fold: 'H Help', effects: 'Effects', seconds: 's' } : {} });
+  const hints = en ? ['WASD Move · Shift Run · Space Dodge', 'LMB Cut, hold for Heavy · RMB Parry', 'Tab Lock on · F Eat · E Use · Esc Menu']
+    : ['WASD 移動　Shift 奔跑　Space 閃避', '左鍵 揮劍，按住重擊　右鍵 格開', 'Tab 鎖定　F 吃餅　E 互動　Esc 選單'];
 
   return {
-    $, text,
+    $, text, status,
     notice(message, seconds = 4) {
-      if (!message) { $('notice').classList.remove('visible'); return; }
-      text('notice', message);
-      flash($('notice'), seconds);
+      told = message ?? '';
+      clearTimeout(timers.notice);
+      if (told) timers.notice = setTimeout(() => { told = ''; }, seconds * 1000);
     },
+    warn(message) { warning = message ?? ''; },
     say(line, seconds = 4) {
       if (!line) { $('subtitle').classList.remove('visible'); return; }
       text('subtitle', line);
       flash($('subtitle'), seconds);
     },
-    banner(kind, title, sub = '', seconds = 4) {
+    banner(kind, heading, sub = '', seconds = 4) {
       const node = $('banner');
       node.className = kind;
-      node.firstElementChild.textContent = title;
+      node.firstElementChild.textContent = heading;
       node.lastElementChild.textContent = sub;
       void node.offsetWidth;
       flash(node, seconds);
@@ -80,58 +81,68 @@ export function hud({ touch }) {
       if (!on) node.classList.add('blank');
     },
     loading(message) { text('loading', message); },
-    vitals(player, dt, { wounded, quest, bells, critical }) {
-      const hp = player.hp / player.max;
-      ghost = player.flash > 0.2 ? Math.max(ghost, hp) : Math.max(hp, ghost - dt * 0.5);
-      $('hp').style.transform = 'scaleX(' + hp + ')';
-      $('hp-ghost').style.transform = 'scaleX(' + ghost + ')';
+    // Struck numbers rise from the wound. A sword skill calls its own name.
+    struck({ x, y, z }, value, heavy) { if (value > 0) numbers.push({ id: ++serial, value: Math.round(value), heavy, at: { x, y, z }, age: 0 }); },
+    skill(name) { title = { name, age: 0 }; },
+    render(dt, { player, area, quest, state, foes, hero, project }) {
+      for (const n of numbers) n.age += dt / 0.9;
+      numbers = numbers.filter(n => n.age < 1);
+      if (title && (title.age += dt / 1.15) >= 1) title = null;
+      const put = (at, up) => { const p = project(at, up); return p && { x: p.x, y: p.y }; };
+      const over = title && put(hero, 1.9);
+      const bell = (rung, name) => (rung ? '◆ ' : '◇ ') + name;
+      status.tick(dt);
+      status.render({
+        place: areas[area], ready: true, hints, message: told, warning,
+        objective: quest === null ? '' : bell(state.f068_birth_rung, t('初誕之鐘', 'Birth')) + '　' + bell(state.f068_rest_rung, t('長眠之鐘', 'Rest')) + '\n' + quest,
+        hp: { now: Math.ceil(player.hp), max: player.max },
+        quick: [{ id: 'loaf', name: t('熱餅', 'Loaf'), count: player.loaves, slot: document.documentElement.dataset.hud ? '' : 'F' }],
+        combat: {
+          title: over && { name: title.name, x: over.x + 0.05, y: over.y, age: title.age },
+          numbers: numbers.flatMap(n => { const p = put(n.at, 0.2 + n.age * 0.7); return p ? [{ ...n, ...p }] : []; }),
+          foes: foes.flatMap(f => { const p = put(f.pos, f.tall ?? 2); return p ? [{ id: f.id, name: f.name, level: f.level, share: f.hp / f.max, weak: f.broken > 0, named: f.named, ...p }] : []; }),
+        },
+      });
       $('stamina').style.transform = 'scaleX(' + player.stamina / 100 + ')';
-      $('loaves').lastElementChild.textContent = player.loaves;
-      $('loaves').classList.toggle('empty', !player.loaves);
-      $('wound').style.opacity = Math.min(1, wounded * 2.2);
-      $('wound').classList.toggle('critical', critical);
-      $('quest').style.opacity = quest === null ? 0 : '';
-      if (quest !== null) text('objective', quest);
-      $('birth').classList.toggle('rung', bells[0]);
-      $('rest').classList.toggle('rung', bells[1]);
+      $('wound').style.opacity = Math.min(1, player.flash * 2.2);
+      $('wound').classList.toggle('critical', player.hp > 0 && player.hp <= 28);
     },
-    // Seven short bars for the Mourner, one for anything smaller.
-    foe(foe, dt) {
-      const node = $('foe');
-      node.hidden = !foe;
-      if (!foe) { foeKey = ''; return; }
-      const bars = foe.bars ?? 1, share = foe.hp / foe.max, key = foe.name + (foe.id ?? '');
-      if (key !== foeKey) {
-        foeKey = key;
-        text('opponent', foe.name);
-        node.classList.toggle('small', !foe.boss);
-        $('foe-bars').replaceChildren(...Array.from({ length: bars }, () => {
+    // Seven short bars, which the shared layer has no shape for.
+    boss(foe, dt) {
+      $('foe').hidden = !foe;
+      if (!foe) { bossUp = false; return; }
+      const share = foe.hp / foe.max;
+      if (!bossUp) {
+        bossUp = true;
+        bossGhost = share;
+        bossFirst = performance.now();
+        text('opponent', `Lv.${foe.level}　${foe.name}`);
+        $('foe-bars').replaceChildren(...Array.from({ length: foe.bars }, () => {
           const m = document.createElement('div');
           m.className = 'meter';
           m.append(document.createElement('b'), document.createElement('i'));
           return m;
         }));
-        foeGhost = share;
-        bossFirst = performance.now();
       }
-      foeGhost = foe.hurt > 0 ? foeGhost : Math.max(share, foeGhost - dt * 0.28);
-      const rise = foe.boss ? Math.min(1, (performance.now() - bossFirst) / 1400) : 1;
+      bossGhost = foe.hurt > 0 ? bossGhost : Math.max(share, bossGhost - dt * 0.28);
+      const rise = Math.min(1, (performance.now() - bossFirst) / 1400);
       [...$('foe-bars').children].forEach((m, i) => {
-        const part = v => Math.min(1, Math.max(0, v * bars - i)) * rise;
+        const part = v => Math.min(1, Math.max(0, v * foe.bars - i)) * rise;
         m.lastChild.style.transform = 'scaleX(' + part(share) + ')';
-        m.firstChild.style.transform = 'scaleX(' + part(foeGhost) + ')';
+        m.firstChild.style.transform = 'scaleX(' + part(bossGhost) + ')';
       });
     },
     prompt(label) {
       $('action').hidden = !label;
-      if (label) text('action', (touch ? '' : 'E　') + label);
+      if (label) text('action', 'E　' + label);
     },
     cue(message) { text('cue', message); },
     lock(point) {
       const node = $('lockon');
       node.hidden = !point;
-      if (point) { node.style.left = point.x + 'px'; node.style.top = point.y + 'px'; }
+      if (point) { node.style.left = point.x * 100 + '%'; node.style.top = point.y * 100 + '%'; }
     },
+    dispose() { status.dispose(); },
   };
 }
 
