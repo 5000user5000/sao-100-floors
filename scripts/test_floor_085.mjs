@@ -684,4 +684,20 @@ await test("審查修正：H 熱鍵限 ?debug、希爾文卸載釋放、播放�
   const au = rd("audio.js"); assert.match(au, /if \(this\.blocked\) return/); assert.doesNotMatch(au, /a\.paused\) a\.play\(\)/);
   assert.match(rd("post.js"), /qW = Math\.max\(1, W >> 2\)/);
 });
+await test('合照（S37）：共用模組與第 24 層相同、姿勢 A/C/D、樓層名浮水印、P 鍵與頂列相機鈕、戰鬥與手機面數檢查', async () => {
+  const { groupPoses, poseFor } = await import('../docs/demos/floor-085/group-poses.js');
+  assert.deepEqual(groupPoses.map((p) => p.id), ['cross', 'peace', 'signature']);
+  for (const set of groupPoses) for (const [id, slot] of [['kirito', 'center'], ['asuna', 'left'], ['yuuki', 'right']]) assert.ok(poseFor(set, id, slot), `${set.id} ${id}`);
+  const { watermarkText, readiness } = await import('../docs/shared/group-photo/group-photo-core.js');
+  const name = /name_zh: "第 85 層：([^"]+)"/.exec(readFileSync(join(DIR, '../../../floors/floor-085/README.md'), 'utf8'))[1];
+  const w = readFileSync(join(DIR, 'world.js'), 'utf8');
+  assert.ok(w.includes(`floorName: '第 85 層 ${name}'`), '浮水印用樓層名');
+  assert.match(watermarkText({ floor: `第 85 層 ${name}`, date: false }), /^SAO 100 Floors · 第 85 層 尼德拉特與清流石窟/);
+  assert.equal(readiness({ busy: false, canShoot: () => true, budget: () => 'solo' }).solo, true);
+  assert.match(w, /photo\.button\(\{ className: 'round gp-desk', title: '合照（P）' \}\)/);
+  assert.match(w, /頭目戰中無法合照/); assert.match(w, /戰鬥中無法合照/); assert.match(w, /d < 15\) near = true/);
+  assert.match(w, /PHONE_TRIS = 50000/); assert.match(w, /'solo'/);
+  assert.match(readFileSync(join(DIR, 'group-photo-floor.js'), 'utf8'), /key: 'KeyP'/);
+  assert.match(readFileSync(join(DIR, 'index.html'), 'utf8'), /html\.gp-busy body>\*:not\(#stage\)/);
+});
 console.log(`# ${n} tests passed`);

@@ -55,7 +55,7 @@ async function loadOne(entry, low) {
   const sword = part('Sword_'), scabbard = part('Scabbard_');
   if (scabbard) poser.sheath.add(scabbard);
   if (sword) poser.grip.add(sword);
-  return { entry, holder, group, body, spec, poser, gait: createGait(gaits[entry.id]), ready: begin(spec.draw, { ...spec.ready, twist: 0, lean: 0, hand: [0.1, 0.27, 0.92], blade: [0.2, 0.1, -1] }) };
+  return { entry, holder, group, body, spec, poser, sword, scabbard, gait: createGait(gaits[entry.id]), ready: begin(spec.draw, { ...spec.ready, twist: 0, lean: 0, hand: [0.1, 0.27, 0.92], blade: [0.2, 0.1, -1] }) };
 }
 
 // player：第 85 層的玩家 Group（world.js 設定位置與 rotation.y = -yaw）
@@ -85,6 +85,9 @@ export async function createHero(player, { low = false, prefer = 'kirito' } = {}
   return {
     get id() { return cur.entry.id; },
     get name() { return cur.entry.name; },
+    // 合照（group-photo-floor.js）：目前主角與其他角色的模型、姿勢程式與劍
+    get current() { return cur; },
+    loaded: (id) => fetch(ROSTER.find((r) => r.id === id) || ROSTER[0]),
     onChange: (f) => listeners.add(f),
     skillName: (kind) => skillName(cur.entry.id, kind),
     party: () => ROSTER.map((r, i) => ({ slot: i + 1, id: r.id, name: r.name, active: r.id === cur.entry.id })),

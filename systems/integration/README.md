@@ -56,6 +56,7 @@ status: integration_guide
 |S34|角色動漫描邊（骨架角色可用、遠距變細、手機降級）|可用|docs/shared/outline/README.md docs/shared/outline/outline.js#createOutline docs/shared/outline/outline-core.js#DEFAULTS,LEVELS,levelConfig,widthAt,approach,pickMeshes|
 |S35|湖、港灣、淺灘水面材質（水深漸變、岸邊泡沫、手機版）|可用|docs/shared/water/README.md docs/shared/water/water-material.js#createWaterMaterial docs/shared/water/water-core.js#resolveWater,createWaterClock,fillDepth,shoreMix,PRESETS,DEFAULTS|
 |S36|血條、等級、狀態效果、快捷欄、怪物名牌、連擊與傷害數字、地名與目標、背包與任務頁，以及第 24 層樣式的介面外框與觸控鍵|可用|docs/shared/status-hud/README.md docs/shared/status-hud/status-hud.js#createStatusHud,hpView,levelView,DEFAULT_LABELS,DEFAULT_COLORS docs/shared/status-hud/pages.js#createMenuPages docs/shared/status-hud/status-hud.css docs/shared/status-hud/frame.js#createHudFrame,buildHudFrame,joystick,thumbButtons,guardZoom docs/shared/status-hud/frame.css docs/shared/status-hud/menu-frame.js#createMenuFrame|
+|S37|合照按鈕：同伴進場、輪流擺姿勢、鏡頭推近、自動截圖加浮水印、預覽儲存或分享（姿勢與角色由樓層提供）|可用|docs/shared/group-photo/README.md docs/shared/group-photo/example.html docs/shared/group-photo/group-photo.js#createGroupPhoto,drawWatermark docs/shared/group-photo/group-photo-core.js#PHOTO_DEFAULTS,placeParty,entryPoint,nearestLandmark,partyHeading,frameShot,watermarkText,readiness,createTimeline,headingTo|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -293,6 +294,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S36　狀態顯示層
 
 適用：樓層要顯示血條、等級、狀態效果、快捷欄、怪物血條與名牌、連擊、傷害數字、地名、目標與訊息，或要背包與任務記錄頁。來源：第 24 層。先讀 `docs/shared/status-hud/README.md`。`createStatusHud(config)` 不讀樓層資料，名稱、文字與顏色由 `config` 傳入，每幀 `render(state)`、`tick(dt)`。已有自己版面的樓層可用 `config.nodes` 交出節點，外觀不變。要和第 24 層同一套介面（圖示鈕列、角色名框、圓形攻擊與技能鍵、搖桿、隊伍切換、任務框、操作說明、選單外框）時用 `frame.js` 的 `createHudFrame` 與 `menu-frame.js`，按鈕、技能名稱與按鍵由設定傳入；S08 的 aincrad-hud 改為 `?hud=shared` 才開，兩者並存不互相覆蓋。執行 `node --test docs/shared/status-hud/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S37　合照按鈕
+
+適用：樓層想讓玩家叫出三位主角一起拍照打卡。來源：第 24 層合照設計（桌機 P、HUD 相機圖示、手機技能鍵上方的小相機鈕）。先讀 `docs/shared/group-photo/README.md`。`createGroupPhoto({THREE,renderer,scene,camera,leader,companions,loadCompanion,poses,ground,free,canShoot,budget,hideForShot,landmarks,watermark})` 建立，每幀在樓層鏡頭與角色姿勢之後呼叫 `update(dt)`，`button()` 產生相機按鈕，`busy` 期間樓層停止玩家操作。角色物件要有 `place`、`walk`、`pose`、`face`、`opacity`、`leave`；姿勢資料格式由樓層自訂，原樣傳回 `pose()`。`canShoot()` 傳回原因時按鈕變灰並提示；`budget()` 傳回 `'solo'` 時只拍主角並提示「此處只能單人合照」。浮水印預設開啟，只畫進截圖。驗戰鬥中不能拍、三人不穿模且腳貼地、截圖與預覽正常、關閉後同伴退場且介面恢復，並用 S22 量合照狀態的面數與繪製次數；執行 `node --test docs/shared/group-photo/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 

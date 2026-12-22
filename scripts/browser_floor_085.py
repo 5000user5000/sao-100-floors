@@ -133,6 +133,29 @@ def phase3(page, out):
     assert "exit" in ev("__f085.quest.available()")
 
 
+def group_photo(page, perf, key, where, out=None, shot=None, press=True):
+    """合照（S37）：按 P（或呼叫 open）拍一張，量擺姿勢時的繪製次數與面數，關閉後回到原狀。"""
+    page.evaluate(f"(() => {{ const f = __f085; {where}; }})()")
+    page.wait_for_timeout(1500)
+    page.evaluate("delete window.__groupPhoto")
+    if press:
+        page.keyboard.press("KeyP")
+    else:
+        page.evaluate("__f085.photo.open()")
+    page.wait_for_function("__f085.photo.phase === 'pose' || __f085.photo.phase === 'hold'", timeout=20000)
+    page.wait_for_timeout(500)
+    perf[key] = page.evaluate("__f085.perf()")
+    page.wait_for_function("!!window.__groupPhoto && __f085.photo.phase === 'preview'", timeout=20000)
+    g = page.evaluate("({solo: __groupPhoto.solo, w: __groupPhoto.width, pose: __groupPhoto.pose, cast: __f085.scene.children.filter((o) => !o.isLight && o.name.startsWith('GroupPhoto ')).length})")
+    assert g["w"] > 0 and g["pose"] == "cross", f"group photo failed {g}"
+    if out and shot:
+        page.screenshot(path=str(out / shot))
+    page.evaluate("__f085.photo.close()")
+    page.wait_for_function("__f085.photo.phase === 'idle'", timeout=15000)
+    assert page.evaluate("__f085.scene.children.filter((o) => !o.isLight && o.name.startsWith('GroupPhoto ')).length") == 0, "companions left behind"
+    return g
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--shots")
@@ -329,6 +352,15 @@ def main():
             page.locator("#dskip").click(); page.wait_for_timeout(100)
         assert page.locator("#dialog.on").count() == 0, "inn dialog did not close"
 
+        # 合照：廣場三人合照（P 鍵、頂列相機鈕）；15 公尺內有魔物時不能拍
+        assert page.locator("nav.hf .gp-desk").count() == 1, "camera button missing"
+        g = group_photo(page, perf, "photo-plaza", "f.travel('nidrat')", out, "20-photo-plaza.png")
+        assert not g["solo"] and g["cast"] == 2, f"plaza photo not a group {g}"
+        page.evaluate("(() => { const f = __f085, o = f.foes.list.find((q) => q.st !== 'dead'); f.place(o.x, o.y - 8, 0); })()")
+        page.wait_for_timeout(600)
+        assert page.evaluate("__f085.photo.open()") is False or page.evaluate("__f085.photo.phase") == "idle", "photo allowed near a foe"
+        page.evaluate("__f085.travel('nidrat')")
+
         # 手機：觸控搖桿
         ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
         m = ctx.new_page()
@@ -387,6 +419,12 @@ def main():
         sy = m.evaluate("[__f085.quest.flag('flag_f085_sylvern_seen'), __f085.quest.unlocked('monsters', 'sylvern'), __f085.quest.available().includes('sylvernPerch')]")
         assert sy == [True, True, True], f"sylvern swoop: {sy}"
         perf["mobile-sluice-sylvern"] = m.evaluate("__f085.perf()")
+        # 合照（手機）：湖畔三人；廣場與流水迴廊加上兩位同伴會超過 5 萬面，只拍主角（面數由下方 50k 檢查把關）
+        g = group_photo(m, perf, "mobile-photo-lake", "f.travel('lake')", out, "21-mobile-photo-lake.png", press=False)
+        assert not g["solo"], "phone lake photo should be a group"
+        g = group_photo(m, perf, "mobile-photo-plaza", "f.travel('nidrat')", out, "22-mobile-photo-plaza.png", press=False)
+        assert g["solo"], "phone plaza photo should fall back to solo"
+        group_photo(m, perf, "mobile-photo-passage", "f.place(100, 1035, 0)", out, "23-mobile-photo-passage.png", press=False)
         over = {k: v["triangles"] for k, v in perf.items() if k.startswith("mobile") and v["triangles"] > 50000}
         busy = {k: v["calls"] for k, v in perf.items() if not k.startswith("mobile") and v["calls"] > 110}
         assert not busy, f"desktop views over 110 draw calls: {busy}"

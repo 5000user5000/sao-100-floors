@@ -34,6 +34,7 @@ import { Post } from './post.js';
 import { createHero } from './hero.js';
 import { createSharedHud } from './hud-shared.js';
 import { attachFrame } from './hud-frame.js';
+import { createFloorPhoto } from './group-photo-floor.js';
 import { createFeel, hitStop, browserVibrate } from '../../shared/feel/feel.js';
 import { buildP2Props } from './p2-props.js';
 import { loadCliffKit, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
@@ -430,6 +431,7 @@ document.getElementById('nightbtn').onclick = () => setNight(!state.night);
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   keys.add(e.code);
+  if (photo?.busy) return; // 合照期間：P 與預覽按鈕由合照模組處理
   if (e.code === 'KeyO' && !e.repeat) journal.toggle();
   if (e.code === 'KeyM') hud.toggleMap();
   if (e.code === 'KeyN') setNight(!state.night);
@@ -503,6 +505,52 @@ const face = attachFrame({
 }, { fight, story, hud, state, hero, journal, bag, potions, wallet, music, debug: params.has('debug') });
 if (shud) shud.minimap(document.getElementById('minimapCanvas'));
 
+// 合照（S37 共用模組）：P 或頂列相機鈕；戰鬥中、頭目戰、15 公尺內有敵人時不能拍。
+// 面數：手機一個畫面 50,000 面內。同伴用 _phone 模型；加上兩位同伴會超過時（例如流水迴廊）只拍主角一人。
+const PHONE_TRIS = 50000;
+const triOf = (o) => { let n = 0; o?.traverse((m) => { if (m.isMesh && m.geometry) n += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; }); return n; };
+const photo = hero ? createFloorPhoto({
+  renderer, scene, camera, render: () => post.render(scene, camera), player, hero,
+  ground: (x, z) => Math.max(heightAt(x, -z), WATER_LEVEL - 0.6, deckAt(x, -z), plazaTop(x, -z)),
+  free: (x, z) => ok(x, -z) && Math.abs(Math.max(heightAt(x, -z), deckAt(x, -z), plazaTop(x, -z)) - player.position.y) < 0.8,
+  level: () => (lowSpec ? 'phone' : 'laptop'),
+  notify: (text) => hud.flash(text),
+  canShoot() {
+    if (story.open || hud.open || journal.open || life.open || shopUI.open) return '請先關閉目前的視窗';
+    if (fight.tri.engaged && !fight.tri.dead) return '頭目戰中無法合照';
+    let fighting = false, near = false;
+    for (const f of fight.foes.list) {
+      if (f.st === 'dead' || !f.g.visible) continue;
+      const d = Math.hypot(f.x - state.x, f.y - state.y);
+      if (f.st !== 'idle' && d < 40) fighting = true;
+      if (d < 15) near = true;
+    }
+    if (fighting || fight.swing) return '戰鬥中無法合照';
+    return near ? '附近有敵人，無法合照' : true;
+  },
+  budget() {
+    if (!lowSpec) return true;
+    // 估計：目前畫面的面數 + 兩位同伴 − 拍照時離場的鎮民（合照鏡頭和遊戲鏡頭拍到的場景量相近，實測誤差約 3k）
+    const extra = hero.party().filter((p) => !p.active).reduce((n, p) => n + (photoTris[p.id] ?? 8000), 0);
+    const npcs = Object.values(story.npcs).reduce((n, c) => n + (c.g?.visible && c.g.position.distanceTo(camera.position) < 60 ? triOf(c.g) : 0), 0);
+    return ((post.enabled && post.stats) || renderer.info.render).triangles + extra - npcs <= PHONE_TRIS ? true : 'solo';
+  },
+  hideForShot() {
+    const hidden = [], moved = [];
+    if (boss.g.visible) { boss.g.visible = false; hidden.push(boss.g); }
+    // 手機：鎮民拍照期間先離場（第 24 層手機版同樣讓店主退出畫面），騰出兩位同伴的面數。
+    // 用 layers 而不是 visible：本層每幀會重設 visible，layers 不受影響。
+    if (lowSpec) for (const n of Object.values(story.npcs)) if (n.g) { n.g.traverse((o) => { moved.push([o, o.layers.mask]); o.layers.set(31); }); }
+    return () => { hidden.forEach((o) => { o.visible = true; }); moved.forEach(([o, m]) => { o.layers.mask = m; }); };
+  },
+  lights: () => [sun],
+  floorName: '第 85 層 尼德拉特與清流石窟',
+}) : null;
+// 同伴模型的面數（含武器），載入後記下，給 budget 用
+const photoTris = {};
+if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => { photoTris[p.id] = triOf(h.holder); }).catch(() => {});
+if (photo) document.querySelector('nav.hf')?.insertBefore(photo.button({ className: 'round gp-desk', title: '合照（P）' }), document.getElementById('switch'));
+
 // 拖曳轉視角、滾輪／雙指縮放
 const drags = new Map();
 const cv = renderer.domElement;
@@ -529,7 +577,7 @@ const clock = new T.Clock();
 const m4 = new T.Matrix4(), v3 = new T.Vector3();
 function inputVec() {
   let fx = 0, fy = 0;
-  if (hud.open || story.open) return [0, 0];
+  if (hud.open || story.open || photo?.busy) return [0, 0];
   if (keys.has('KeyW') || keys.has('ArrowUp')) fy += 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) fy -= 1;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) fx -= 1;
@@ -572,9 +620,11 @@ function frame() {
   }
   const gh = heightAt(state.x, state.y);
   const ph = Math.max(gh, WATER_LEVEL - 0.6, deckAt(state.x, state.y), plazaTop(state.x, state.y));
+  if (!photo?.busy) {
   player.position.set(state.x, ph + (mag > 0.08 ? Math.abs(Math.sin(t * 10)) * 0.06 : 0), -state.y);
   player.rotation.y = -state.yaw;
   hero?.update(dt, { time: t, run: mag > 0.08 && (keys.has('ShiftLeft') || keys.has('ShiftRight') || runToggle || (!shud && face.running())), fighting: fight.pc.guarding || !!fight.swing });
+  }
   // 鏡頭
   // 鏡頭被地形擋住時往角色拉近（谷道、岩壁）
   let cx, cy, ch;
@@ -611,6 +661,7 @@ function frame() {
   camera.position.set(cx, ch, -cy);
   camera.lookAt(state.x, ph + 1.5, -state.y);
   { const v = feel.step(dt, hud.open || story.open); camera.position.x += v.x; camera.position.y += v.y; camera.position.z += v.z; camera.rotateZ(v.roll); }
+  photo?.update(dt); // 合照：鏡頭與三人姿勢，在本層鏡頭之後；下面的距離剔除用合照鏡頭
   shud?.hp(fight.pc.hp, PLAYER.hp);
   skyset.follow(camera);
   sun.position.set(state.x + SUN_DIR.x * 150, ph + SUN_DIR.y * 150, -state.y + SUN_DIR.z * 150); sun.target.position.set(state.x, ph, -state.y);
@@ -717,7 +768,7 @@ loadEl.remove();
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  hero, switchHero, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, life, LIFE_DATA, tools, potions, usePotion,
+  hero, switchHero, photo, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, life, LIFE_DATA, tools, potions, usePotion,
   blocked: (x, y) => collider.blocked(x, y, 0.4),
   post, perf: () => ({ ...stats(), geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, foes: foes.list.length, buildings: blds.placed.length, colliders: collider.count, buildMs: Math.round(buildMs) }),
   ready: true,
