@@ -79,11 +79,13 @@ await startFloor();
 
 `resumePoint(doc)` 回傳 `{ floor, scene, safe_point }` 的副本；沒有 `progression.resume`、它不是存檔目前樓層的、缺欄位或型別不對，或 `doc` 是 null 時回傳 null。
 
-`resume` 只是**建議的續玩位置**。採用前要先核對三件事，不符合就走自己的預設入口，不要報錯：
+`resume` 只是**建議的續玩位置**。採用前要先核對三件事，不要報錯；前兩項不符合就走自己的預設入口：
 
 - `floor` 是本層。剛從別層過來、還沒呼叫 `enterFloor()` 時，存檔的目前樓層還是別層，讀到的是別層的位置。
 - 場景名稱是本層場景表自己的鍵。用 `Object.hasOwn` 查，不要直接 `scenes[name]`，否則 `toString` 這類名稱會取到繼承來的函式。
-- 安全點屬於那個場景，而且現在還允許進入。
+- 安全點屬於那個場景。場景還在、安全點卻不在時，下面的範例保留場景，`safePoint` 是 null，由樓層決定放在場景的哪裡。
+
+範例不檢查那個場景或安全點現在能不能進入，樓層要自己檢查；不能進入就走預設入口。
 
 ```js
 import { openSave, resumePoint } from '../../shared/aincrad-save/save.js';
