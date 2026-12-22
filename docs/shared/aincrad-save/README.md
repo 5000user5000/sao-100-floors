@@ -70,10 +70,29 @@ await startFloor();
 | `addKeyItem({item_id, name_zh, name_en})`、`hasKeyItem(id)` | 關鍵物品，放在最上層的 `key_items[]`；已經有就不重複加 |
 | `removeKeyItem(id, {reason})` | 只給劇情腳本用，必須寫原因，會記在 `save_meta.key_item_log`；也會移除過渡期留在 `inventory.items` 的關鍵物品（標了 `key_item: true`，或沒有 `key_item` 欄位的舊資料；標 `false` 的不算） |
 | `equip(slot, id)`、`addCrystals(kind, n)`、`setPlayer(partial)` | 共用的角色欄位 |
-| `enterFloor()`、`clearBoss()` | 只作用在本層。`enterFloor()` 只記錄目前所在樓層，不會解鎖；只有 `clearBoss()` 會解鎖下一層 |
+| `enterFloor({ scene, safePoint })`、`clearBoss()` | 只作用在本層。`enterFloor()` 記錄目前所在樓層，不會解鎖；只有 `clearBoss()` 會解鎖下一層。帶 `scene`、`safePoint`（字串或 null）任一個時，把 `progression.resume` 整個換成本層的位置，沒給的那個是 null；都不帶時，本層的 `resume` 保留，別層的刪掉。型別不對會丟 `TypeError`，這次 `patch` 不寫入 |
 | `addLastAttackBonus(id)` | 記錄拿到的最後一擊獎勵（LA）ID，只增不減、自動去重；獎勵物品本身仍用 `addItem` 放進背包 |
 
 寫回前會再檢查一次：別層的旗標、別層的 `floorNNN_world`、最上層的鍵和關鍵物品都沒有被動到，而且最後要寫的內容（含版本、修訂號）符合 `save-schema.json` 每個已定義的欄位；看不懂的擴充欄位照樣保留。不合格就整筆放棄，原本的存檔不變，`patch` 回傳 `{ ok: false, status: 'rejected', reason }`。`patch` 的回呼必須是同步函式。參數有效時，模組的方法不丟例外：存檔資料的問題回傳結果物件，儲存裝置的問題走上面的降級流程（`openSave` 收到不合法的樓層編號或 `fallback` 仍會丟出）。
+
+## 續玩位置
+
+`resumePoint(doc)` 回傳 `{ floor, scene, safe_point }` 的副本；沒有 `progression.resume`、它不是目前樓層的，或 `doc` 是 null 時回傳 null。
+
+`resume` 只是**建議的續玩位置**。樓層找不到那個場景或安全點時（例如改版後改了名稱），走自己的預設入口，不要報錯。
+
+```js
+import { openSave, resumePoint } from '../../shared/aincrad-save/save.js';
+
+const save = openSave({ floor: 80 });
+const { doc } = await save.load();
+const at = resumePoint(doc);                          // 可能是 null
+const scene = scenes[at?.scene] ?? scenes.entrance;   // scenes 是樓層自己的場景表
+await save.patch((w) => w.enterFloor());              // 載入時呼叫，不會洗掉本層的安全點
+
+// 玩家抵達安全點時
+await save.patch((w) => w.enterFloor({ scene: 'camp', safePoint: 'campfire' }));
+```
 
 ## 背包分頁
 

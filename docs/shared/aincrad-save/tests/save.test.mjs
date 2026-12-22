@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import {
   openSave, memoryAdapter, inspect, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
   LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL, localStorageAdapter, LEGACY_NOTICE, STORAGE_NOTICE,
+  resumePoint,
 } from '../save.js';
 import { hpMax as statsHpMax } from '../../stats/stats-core.js';
 
@@ -1259,4 +1260,121 @@ test('明確標 key_item: false 的同 ID 一般物品不會被當成關鍵物�
     assert.equal(d.inventory.items[0].qty, 2);
     assert.equal(d.key_items.length, 1);
   }
+});
+
+// ---------- 建議的續玩位置 progression.resume ----------
+// 同一個 adapter 開不同樓層的 session
+const floorsOn = (adapter, ...floors) => floors.map((floor) => openSave({ floor, adapter, legacy: null, channel: null, dev: false }));
+const resumeSetup = async () => {
+  const adapter = memoryAdapter(new Map([[SLOT, FIXTURE]]));
+  const [a, b] = floorsOn(adapter, 80, 81);
+  assert.equal((await a.patch((w) => w.enterFloor({ scene: 'camp', safePoint: 'fire' }))).ok, true);
+  assert.deepEqual(stored(adapter).progression.resume, { floor: 80, scene: 'camp', safe_point: 'fire' }, '前置：已記下安全點');
+  return { adapter, a, b };
+};
+
+test('續玩位置：enterFloor 帶參數時和 current_floor 同一次寫入三個欄位', async () => {
+  const { adapter } = await resumeSetup();
+  const d = stored(adapter);
+  assert.equal(d.progression.current_floor, 80);
+  assert.deepEqual(d.progression.resume, { floor: 80, scene: 'camp', safe_point: 'fire' });
+  assert.equal(d.save_meta.rev, 1, '只寫了一次');
+  assert.deepEqual(diffPaths(JSON.parse(FIXTURE), d).sort(),
+    ['key_items', 'progression.current_floor', 'progression.resume', 'save_meta', 'saved_at_iso']);
+  upstreamValid(d);
+});
+
+test('續玩位置：同一層不帶參數再呼叫 enterFloor() 保留 resume', async () => {
+  const { adapter, a } = await resumeSetup();
+  for (const call of [(w) => w.enterFloor(), (w) => w.enterFloor({})]) {
+    assert.equal((await a.patch(call)).ok, true);
+    assert.deepEqual(stored(adapter).progression.resume, { floor: 80, scene: 'camp', safe_point: 'fire' });
+  }
+  upstreamValid(stored(adapter));
+});
+
+test('續玩位置：別的樓層不帶參數呼叫 enterFloor() 清掉 resume', async () => {
+  for (const call of [(w) => w.enterFloor(), (w) => w.enterFloor({})]) {
+    const { adapter, b } = await resumeSetup();
+    assert.equal((await b.patch(call)).ok, true);
+    const d = stored(adapter);
+    assert.equal(d.progression.current_floor, 81);
+    assert.equal('resume' in d.progression, false);
+    upstreamValid(d);
+  }
+});
+
+test('續玩位置：別的樓層帶參數呼叫時整個換掉', async () => {
+  const { adapter, b } = await resumeSetup();
+  assert.equal((await b.patch((w) => w.enterFloor({ scene: 'harbor' }))).ok, true);
+  const d = stored(adapter);
+  assert.equal(d.progression.current_floor, 81);
+  assert.deepEqual(d.progression.resume, { floor: 81, scene: 'harbor', safe_point: null });
+  upstreamValid(d);
+});
+
+test('續玩位置：只給 scene 或只給 safePoint，另一個是 null', async () => {
+  const { adapter, a } = await resumeSetup();
+  await a.patch((w) => w.enterFloor({ scene: 'tower' }));
+  assert.deepEqual(stored(adapter).progression.resume, { floor: 80, scene: 'tower', safe_point: null });
+  await a.patch((w) => w.enterFloor({ safePoint: 'gate' }));
+  assert.deepEqual(stored(adapter).progression.resume, { floor: 80, scene: null, safe_point: 'gate' });
+  upstreamValid(stored(adapter));
+});
+
+test('續玩位置：型別錯時 patch 回 rejected，整筆不寫', async () => {
+  const { adapter, b } = await resumeSetup();
+  const before = adapter.map.get(SLOT);
+  for (const bad of [{ scene: 3 }, { safePoint: true }, { scene: 'ok', safePoint: {} }, null, 'camp', 5, []]) {
+    await rejected(b.patch((w) => w.enterFloor(bad)), /enterFloor/);
+    assert.equal(adapter.map.get(SLOT), before, JSON.stringify(bad));
+  }
+  // 樓層自己接住錯誤時，enterFloor 也不能只寫一半
+  let caught;
+  await b.patch((w) => { try { w.enterFloor({ scene: 3 }); } catch (e) { caught = e; } });
+  assert.ok(caught instanceof TypeError);
+  assert.equal(stored(adapter).progression.current_floor, 80);
+  assert.deepEqual(stored(adapter).progression.resume, { floor: 80, scene: 'camp', safe_point: 'fire' });
+});
+
+test('resumePoint：對得上回副本，對不上、沒有 resume、doc 是 null 或缺欄位回 null', async () => {
+  const { adapter } = await resumeSetup();
+  const d = stored(adapter);
+  const got = resumePoint(d);
+  assert.deepEqual(got, { floor: 80, scene: 'camp', safe_point: 'fire' });
+  got.scene = 'changed';
+  assert.equal(d.progression.resume.scene, 'camp', '回傳的是副本');
+  d.progression.current_floor = 81;
+  assert.equal(resumePoint(d), null);
+  for (const doc of [JSON.parse(FIXTURE), null, undefined, {}, { progression: {} }, { progression: { resume: {} } }, { progression: { resume: null, current_floor: 1 } }])
+    assert.equal(resumePoint(doc), null, JSON.stringify(doc));
+});
+
+test('續玩位置：沒有 resume 的既有存檔照常讀寫，不會自動長出 resume', async () => {
+  const { adapter, s } = session(80, { raw: FIXTURE });
+  assert.equal((await s.load()).status, 'ok');
+  await s.patch((w) => w.enterFloor());
+  await s.patch((w) => w.setFlag('flag_f080_x', true));
+  assert.equal('resume' in stored(adapter).progression, false);
+  const fresh = session(80, {});
+  await fresh.s.patch((w) => w.enterFloor());
+  assert.equal('resume' in stored(fresh.adapter).progression, false);
+  upstreamValid(stored(adapter));
+});
+
+test('續玩位置：validate() 接受與拒絕的結果和 save-schema 一致（案例同 test_save_schema.py）', () => {
+  const ok = { floor: 80, scene: 'camp', safe_point: 'fire' };
+  const good = [ok, { floor: 1, scene: null, safe_point: null }, { floor: 100, scene: '', safe_point: null }, { ...ok, x_note: 1 }];
+  const bad = [
+    { ...ok, floor: 0 }, { ...ok, floor: 101 }, { ...ok, floor: 1.5 }, { ...ok, floor: '80' },
+    { scene: 'camp', safe_point: 'fire' }, { floor: 80, safe_point: 'fire' }, { floor: 80, scene: 'camp' },
+    { ...ok, scene: 3 }, { ...ok, safe_point: false }, null, 'camp', [],
+  ];
+  const withResume = (resume) => {
+    const d = createDefault(80);
+    d.progression.resume = resume;
+    return inspect(JSON.stringify(d)).status;
+  };
+  for (const r of good) assert.equal(withResume(r), 'ok', JSON.stringify(r));
+  for (const r of bad) assert.equal(withResume(r), 'unusable', JSON.stringify(r));
 });
