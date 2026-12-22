@@ -310,7 +310,9 @@ export function showOf(year, night = FIREWORK_SHOWS[0]) {
     const from = s.burst - s.lift, slot = freeAt.findIndex((t) => t <= from), more = SHAPES[s.shape].opens.map((t) => ({ t: s.burst + t, az: s.az }));
     if (slot < 0 || s.radius > room(s.burst, s.burst + s.life, s.az) || !calm(more)) return;                     // no room: this one is left out and its kind comes next
     s.slot = slot; freeAt[slot] = s.burst + s.life + 0.1;
-    flashes.push(...more); show.push(s); d.at = n; seen.set(id(kind), s.burst);
+    const L = d.kinds.length, next = d.at++ % L;                          // one that was passed over takes this one's place further on
+    d.kinds[(n - 1) % L] = d.kinds[next]; d.kinds[next] = kind;
+    flashes.push(...more); show.push(s); seen.set(id(kind), s.burst);
     others = SHAPES[s.shape].face ? 7 + Math.floor(5 * r()) : others - 1;
     small = SHAPES[s.shape].big ? 0 : small + 1;
   });
