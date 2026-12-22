@@ -300,10 +300,11 @@ export function showOf(year, night = FIREWORK_SHOWS[0]) {
   };
   wanted.forEach((w) => {
     const most = room(w.burst, w.burst + 6, w.az), big = most < 16 ? 0 : w.big;      // beside words: small enough to fit
+    const fits = (S) => S.r[0] <= most && (most === Infinity || S.opens.length < 2);      // and only one flash each: the words are flashes too
     const d = decks[w.burst >= wave ? 3 : big ? 1 : others <= 0 ? 2 : small >= 4 ? 1 : 0], id = (k) => k.shape * PALETTES.length + k.palette;
     let n = d.at, kind;
-    do kind = d.kinds[n++ % d.kinds.length]; while ((w.burst - seen.get(id(kind)) < 66 || SHAPES[kind.shape].r[0] > most) && n < d.at + d.kinds.length);   // not one just seen, none too large
-    if (SHAPES[kind.shape].r[0] > most) return;                                 // words here
+    do kind = d.kinds[n++ % d.kinds.length]; while ((w.burst - seen.get(id(kind)) < 66 || !fits(SHAPES[kind.shape])) && n < d.at + d.kinds.length);   // not one just seen
+    if (!fits(SHAPES[kind.shape])) return;                                      // words here
     const s = shellOf({ ...w, ...kind, big }, r);
     s.radius = Math.min(s.radius, most);
     const from = s.burst - s.lift, slot = freeAt.findIndex((t) => t <= from), more = SHAPES[s.shape].opens.map((t) => ({ t: s.burst + t, az: s.az }));

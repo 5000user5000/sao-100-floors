@@ -1043,7 +1043,7 @@ describe('New Year fireworks', () => {
   test('the show starts at midnight, brings every kind, ends inside its window, and never flashes more than three times a second', async () => {
     const { SHAPES, PALETTES, KINDS, SITES, SIDES, SLOTS, SHOW_S, wordsOf, showOf } = await fw();
     const kind = (s) => s.shape * PALETTES.length + s.palette, orders = new Set();
-    for (const [y, tonight] of [...[2027, 2028, 2029, 2030, 2041].map((y) => [y, night]), ...nights.slice(1).map((n) => [2027, n])]) {
+    for (const [y, tonight] of [...[2027, 2028, 2029, 2030, 2041].map((y) => [y, night]), ...nights.slice(1).flatMap((n) => [2027, 2029, 2035].map((y) => [y, n]))]) {
       const show = showOf(y, tonight), words = wordsOf(y, tonight), ends = new Array(SLOTS).fill(-Infinity), b = [...show].sort((p, q) => p.burst - q.burst);
       assert.deepEqual(showOf(y, tonight), show, 'the same on every floor');
       if (tonight === night) orders.add(b.map(kind).join());
