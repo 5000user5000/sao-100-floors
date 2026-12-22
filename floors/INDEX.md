@@ -32,7 +32,7 @@
 | 011 | 塔夫特主城與鋼鐵橋谷（Taft） | ⭐ 原著錨點 | 9.0 km | 🤝 開放認領共創 | 開放認領（初稿：@james941022） | [`floor-011/`](./floor-011/) |
 | 012 | 風琴峽谷與風棲鎮（Windrest） | ✨ 自由原創 | 8.9 km | 🟡 建設中 | @p2586033 | [`floor-012/`](./floor-012/) |
 | 013 | 熔火荒原與灰窯鎮（Cinder Wastes & Ashkiln） | ✨ 自由原創 | 8.8 km | 🔵 審核中 | @roblox01011 | [`floor-013/`](./floor-013/) |
-| 014 | 自由創作區 | ✨ 自由原創 | 8.7 km | ⬜ 待認領 | — | — |
+| 014 | 十四石・寶石獅城（Fourteen Stones, the Gem-Lion City） | ✨ 自由原創 | 8.7 km | 🟡 建設中 | @yuan0202 | [`floor-014/`](./floor-014/) |
 | 015 | 潮汐鹽峽與懸索渡口（Brinehold） | ✨ 自由原創 | 8.6 km | 🟣 3D 實機演進中 | @Lun8211 | [`floor-015/`](./floor-015/) |
 | 016 | 鹽脈濕木與換殼隱者（Venasaltus Wetwood） | ✨ 自由原創 | 8.5 km | 🟣 3D 實機演進中 | 開放認領（初稿：@roblox01011 × @isc777） | [`floor-016/`](./floor-016/) |
 | 017 | 熔潮林與回音驛站（Eruptide Volcanic Forest） | ✨ 自由原創 | 8.4 km | 🔵 審核中 | @roblox01011 | [`floor-017/`](./floor-017/) |
