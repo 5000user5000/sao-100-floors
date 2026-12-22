@@ -112,6 +112,7 @@ import { AincradClock } from '../../shared/sky/sky-core.js';
 import { AincradSky, loadStarData } from '../../shared/sky/sky-render.js';
 import { limitTextures } from './texture-budget.js';
 import { watchOrientation } from './orient.js';
+import { fpsOn, createFpsMeter } from './fps-meter.js';
 
 limitTextures();
 
@@ -163,6 +164,7 @@ export async function start() {
   window.__f024dynres = { get scale(){ return dynres.scale; }, get ratio(){ return renderer.getPixelRatio(); }, on: dynres.on };
   // Test hook: ?dynres_test=slow, or window.__f024slow = ms, burns that long each frame.
   if (params.get('dynres_test') === 'slow') window.__f024slow = 25;
+  const fpsMeter = fpsOn(location.search) ? createFpsMeter({ scale: () => dynres.on ? dynres.scale : null }) : null;
   function resize() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -770,6 +772,7 @@ const nearLayer = createNearLayer({scene,camera});
   function frame(now) {
     animation = requestAnimationFrame(frame);
     timer.update(now);
+    fpsMeter?.tick(now);
     if (document.hidden) return;
     if (window.__f024slow) { const until = performance.now()+window.__f024slow; while (performance.now() < until); }
     const dt = Math.min(.05,Math.max(0,timer.getDelta()));
