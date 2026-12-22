@@ -1,4 +1,5 @@
 import { streetFurniture } from './assets/street/courts.js'
+import { paveYards } from './yards.js'
 
 // Keep front doors, stoops, shortcuts and the collision raster in the same
 // local frame as the house kit. A positive local Z points out to the street.
@@ -66,18 +67,12 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
     plan()
     if (layout.capture) Object.assign(layout.capture,{parcels:parcels.slice(),seed:layout.seed()})
   }
+  layout.parcels=parcels.slice()
+  paveYards({ctx,parcels,streets,size,...layout})
   // Courtyards and paths are painted into the ground itself to follow grades.
   // Only the last few centimetres of each threshold need a physical step.
   ctx.save()
   ctx.globalCompositeOperation='source-atop'
-  // Shared yards behind the rows. Paint them first, below every threshold.
-  for(const {x,z,w,d,a,row} of parcels) if(row) {
-    ctx.save()
-    ctx.translate(x,z);ctx.rotate(-a)
-    ctx.fillStyle='#c9b896'
-    ctx.fillRect(-w/2-1.3,-d/2-2.7,w+2.6,d+3.4)
-    ctx.restore()
-  }
   for(const {x,z,w,d,a,door} of parcels) {
     const {p}=kit.frame(x,0,z,a)
     ctx.save()

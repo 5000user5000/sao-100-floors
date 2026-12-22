@@ -1,4 +1,5 @@
 import { dressSquares, addCourts } from './courtyards.js'
+import { plantYards, dressLawns } from './yards.js'
 import { landscape } from './landscape.js'
 import { layStreets } from './streets.js'
 import { poolHeight, valleyHeight, valleyBlocked, pools, springView } from './valley.js'
@@ -84,6 +85,7 @@ export async function addDistricts(T, scene, kit, plant, options) {
   let seed = 41
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const crops = new Uint8Array(size * size)
+  const clamp = t => Math.min(1, Math.max(0, t))
   for (let i = 0; i < mask.length; i++) {
     const k = 4 * i
     const water = pixels[k + 2] - pixels[k] >= 42
@@ -94,6 +96,13 @@ export async function addDistricts(T, scene, kit, plant, options) {
     const u = i % size, v = Math.floor(i / size)
     streets[i] = r > 248 && g > 220 && !(r === 255 && g === 237 && b === 180)
     const grass = g > r && g > b
+    // Lay the planned golden roads in warm grey stone. Keep the beach sand.
+    if (r > g && g > b && r-b > 50 && !(u < 4*99 && v > 4*288) && !(r===255 && g===237 && b===180)) {
+      const light = .3*r + .6*g + .1*b
+      pixels[k] = light*.95
+      pixels[k + 1] = light*.89
+      pixels[k + 2] = light*.86
+    }
     const lavender = b > g && b > r && r > 180
     if (r===255 && g===237 && b===180) crops[i] = 4
     if (r===203 && b===223) crops[i] = 1
@@ -103,9 +112,11 @@ export async function addDistricts(T, scene, kit, plant, options) {
     let shade = .92 + (random() - .5) * .065
     if (rows) shade *= .81 + .11 * Math.cos((u*.25 + v*.12)*2.51)
     if (grass) shade *= .78 + .06 * Math.sin(u * .11) * Math.sin(v * .07)
-    pixels[k] *= shade * (grass ? .82 : 1)
+    // Sun-bleached drifts vary the wide lawns without changing their road mask.
+    const dry = grass ? clamp(.5*(Math.sin(u*.017+1.8*Math.sin(v*.013))+Math.sin(v*.023+u*.007))) : 0
+    pixels[k] *= shade * (grass ? .82 + .06*dry : 1)
     pixels[k + 1] *= shade
-    pixels[k + 2] *= shade * (grass ? .69 : .91)
+    pixels[k + 2] *= shade * (grass ? .69 - .14*dry : .91)
   }
   ctx.putImageData(image, 0, 0)
   // The uphill verge behind the upper row is visible but not walkable.
@@ -115,7 +126,6 @@ export async function addDistricts(T, scene, kit, plant, options) {
   const tex = new T.CanvasTexture(sheet)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 4
-  const clamp = t => Math.min(1, Math.max(0, t))
   // Sample the actual sand-to-sea transition once per raster row. The
   // illustrated margin between the two outlines belongs to the wet sand.
   const shore = new Float32Array(size)
@@ -257,12 +267,26 @@ export async function addDistricts(T, scene, kit, plant, options) {
     plant('cypress',s*58.6,10.4,-41.5,.95)
     plant('cherry',s*57.4,10.4,-37.2,.8)
     // A stepped parapet makes the grade change read as the town wall.
-    const wallX=s*61.05
+    const wallX=s*61.05, gates=[]
     for(let z=-53;z<-18;z+=2) {
       if(s<0 && z>-30.5 && z<-20.5) continue
       const top=elevation(wallX,z-1)+.72
       options.batch.box(0xcab496,wallX,top/2-1.5,z,.62,top+3,2)
       options.batch.box(0xf3dfbe,wallX,top+.05,z,.82,.16,2.04)
+      // A lane that meets the wall ends at a garden gate, not a blank face.
+      const lane=q=>streetAt(s*62.2,q)
+      if(lane(z) && !(lane(z-2) && lane(z+2)) && !gates.some(q=>Math.abs(q-z)<7)) {
+        gates.push(z)
+        const x=wallX+s*.36, foot=elevation(s*61.8,z)
+        for(const side of [-1,1]) {
+          options.batch.box(0xcab496,x,foot+.95,z+side*.86,.5,3.1,.42)
+          options.batch.box(0xf3dfbe,x,foot+2.56,z+side*.86,.64,.16,.56)
+        }
+        options.batch.box(0xf3dfbe,x,foot+2.36,z,.46,.3,1.5)
+        options.batch.box(0x1b6470,x,foot+1.02,z,.16,2.4,1.34)
+        for(const h of [.42,1.82]) options.batch.box(0x243f51,x+s*.1,foot+h,z,.04,.09,1.26)
+        options.batch.box(0xe2a448,x+s*.12,foot+1.1,z+.46,.07,.18,.07)
+      }
       for(let j=(z+219)*4;j<(z+221)*4;j++) for(let i=-3;i<3;i++)
         mask[j*size+Math.round((wallX+240)*4)+i]=0
     }
@@ -299,12 +323,16 @@ export async function addDistricts(T, scene, kit, plant, options) {
   await pause()
   seed=4107
   dressSquares(ctx)
+  const layout={saved,capture,crops,pixels,
+    compose:options.compose && (tools=>options.compose({...tools,ground,streetStart,crops})),
+    seed:()=>seed,resume:value=>{seed=value}}
   const stats=layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevation,
     mask,streets,size,shade,batch:options.batch,stops,
-    layout:{saved,capture,
-      compose:options.compose && (tools=>options.compose({...tools,ground,streetStart,crops})),seed:()=>seed,resume:value=>{seed=value}}})
+    layout})
   stage('street buildings')
   await pause()
+  stats.yards=plantYards({kit,batch:options.batch,plant,parcels:layout.parcels,
+    free,streetAt,reserved,elevation,mask,size,stops,shade})
   function tree(kind,x,z,scale) {
     if (crops[Math.floor((z+220)*4)*size+Math.floor((x+240)*4)]===4) return
     if (x > 100 && z < -50) {
@@ -328,19 +356,25 @@ export async function addDistricts(T, scene, kit, plant, options) {
   landscape({kit,batch:options.batch,crops,size,pixels,tree,free,mask,
     random,elevation,streetAt,reserved,stops,shade,stats})
   addCourts({kit,batch:options.batch,free,streetAt,elevation,reserved,crops,size,ctx,mask,stops,shade,stats,pixels})
+  stats.thickets=dressLawns({tree,batch:options.batch,pixels,crops,free,streetAt,reserved,elevation,size,stops})
   // The outer shore scatter skips the harbour to protect its piers.
   // Trace the actual exposed raster here, including the tips of the coves.
   function inletBank(x0,x1,z0,z1,dir) {
-    for(let z=z0;z<z1;z+=1.25+random()*1.35) {
+    for(let z=z0;z<z1;z+=.85+random()*.75) {
       const v=Math.floor((z+220)*4)
       for(let x=x0;dir*(x1-x)>0;x+=dir*.25) {
         const u=(x+240)*4
         if(!land(u,v) || land(u+dir,v)) continue
-        const r=1.05+random()*1.22
+        const r=.72+random()*random()*1.05
         const h=elevation(x,z)
         const X=x+dir*r*.69
         if(streetAt(x,z) || reserved(X,z,r)) break
         kit.rock(X,-1.35,z,r,(h+1.45+random()*.45)/r,random()*Math.PI)
+        // Loose scree at the waterline gives the bank a human scale.
+        for(let n=0;n<2;n++) {
+          const small=.2+random()*.34
+          kit.rock(X-dir*(r*.8+random()*.9),-.22,z+(random()-.5)*1.5,small,.8+random()*.4,random()*Math.PI)
+        }
         for(let i=-Math.ceil(r*4);i<=r*4;i++) for(let j=-Math.ceil(r*4);j<=r*4;j++)
           if(i*i+j*j<16*r*r) mask[(v+j)*size+Math.floor((X+240)*4)+i]=0
         break
