@@ -75,7 +75,8 @@ const smile = (u) => polar(Math.PI * (1.18 + 0.64 * u), 0.62);
  * Shell: drag (1/s), fall (radii/s²), trail (s), life (s), r (radius, degrees), tails and ends it may have,
  * opens (s, when it flashes), wander [size, speed, second speed, turn], tilt (degrees), big (may open the show and
  * end it), blink (when it may start to twinkle, as a part of its life), light (dimmer where its stars lie close
- * together), trunk (a thick tail under it), face (a drawing, so it stays upright).
+ * together), trunk (a thick tail under it), face (a drawing: upright, more or less), loose (0…1, how untidy it
+ * comes out: bent, its stars a little off, not equally bright and not all out at once).
  */
 export const SHAPES = [
   // round ones
@@ -93,11 +94,11 @@ export const SHAPES = [
   { id: 'three hearts', make: (i, n) => { const a = Math.round(n * 0.52), b = Math.round(n * 0.82); return i < a ? { at: ball(i, a) } : i < b ? { at: mul(ball(i - a, b - a), 0.64), code: 1 } : { at: mul(ball(i - b, n - b), 0.3), code: 2 }; },
     drag: 2.5, fall: 0.09, trail: 0.6, life: [2.7, 3.2], tails: [EMBER, DOT], ends: [FADE, SWEEP] },
   { id: 'saturn', make: (i, n) => { const o = Math.round(n * 0.58); return i < o ? { at: mul(ball(i, o), 0.56) } : { at: [Math.cos((i - o) * TAU / (n - o)) * 1.15, 0, Math.sin((i - o) * TAU / (n - o)) * 1.15], code: 1 }; },
-    drag: 2.7, fall: 0.07, trail: 0.2, life: [2.6, 3.0], tails: [DOT], ends: [FADE, TWINKLE], tilt: [16, 30] },
+    drag: 2.7, fall: 0.07, trail: 0.2, life: [2.6, 3.0], tails: [DOT], ends: [FADE, TWINKLE], tilt: [16, 30], loose: 0.6 },
   // rings
-  { id: 'ring', make: (i, n) => ({ at: [Math.cos(i * TAU / n), 0, Math.sin(i * TAU / n)] }), drag: 2.8, fall: 0.07, trail: 0.3, life: [2.3, 2.7], tails: [DOT, THIN], ends: [FADE, CRACKLE, SWEEP], tilt: [38, 75] },
+  { id: 'ring', make: (i, n) => ({ at: [Math.cos(i * TAU / n), 0, Math.sin(i * TAU / n)] }), drag: 2.8, fall: 0.07, trail: 0.3, life: [2.3, 2.7], tails: [DOT, THIN], ends: [FADE, CRACKLE, SWEEP], tilt: [38, 75], loose: 0.6 },
   { id: 'two rings', make: (i, n) => { const m = n >> 1, h = i * TAU / m, a = i < m ? 0.72 : -0.72; return { at: [Math.cos(h) * Math.cos(a), Math.cos(h) * Math.sin(a), Math.sin(h)], code: i < m ? 0 : 1 }; },
-    drag: 2.8, fall: 0.07, trail: 0.3, life: [2.4, 2.8], tails: [DOT, THIN], ends: [FADE, SWEEP], tilt: [22, 34] },
+    drag: 2.8, fall: 0.07, trail: 0.3, life: [2.4, 2.8], tails: [DOT, THIN], ends: [FADE, SWEEP], tilt: [22, 34], loose: 0.6 },
   { id: 'spiral', make: (i, n) => { const k = i % 3, q = (Math.floor(i / 3) + 0.5) / Math.ceil(n / 3); return { at: polar(k * TAU / 3 + q * 4.2, 0.12 + 0.93 * q), code: 1 - q, tail: 0.6 }; },
     drag: 2.5, fall: 0.05, trail: 0.3, life: [2.8, 3.2], tails: [DOT, THIN], ends: [FADE, TWINKLE], tilt: [0, 32], wander: [0, 0, 0, 0.55] },
   // opening twice
@@ -121,21 +122,23 @@ export const SHAPES = [
   { id: 'heart', face: true, make: (i, n) => { const o = Math.round(n * 0.68); return i < o ? { at: along(heart, i, o) } : { at: mul(along(heart, i - o, n - o), 0.5), code: 1 }; } },
   { id: 'smile', face: true, make: (i, n) => { const o = Math.round(n * 0.56), m = Math.round(n * 0.8); return i < o ? { at: polar(i * TAU / o) } : i < m ? { at: along(smile, i - o, m - o), code: 1 } : { at: [((i - m) % 2 ? 0.36 : -0.36) + 0.07 * Math.cos(i * 1.9), 0.3 + 0.1 * Math.sin(i * 1.9), 0], code: 1 }; } },
   { id: 'star', face: true, make: (i, n) => { const o = Math.round(n * 0.74); return i < o ? { at: along(star5, i, o) } : { at: mul(along(star5, i - o, n - o), 0.42), code: 1 }; } },
-  { id: 'butterfly', face: true, make: (i, n) => { const o = Math.round(n * 0.58) & ~1, p = Math.round(n * 0.84) & ~1, m = i % 2 ? 1 : -1, wing = (k, of, z) => { const v = along(wings, k >> 1, of / 2); return [v[0] * m * z, v[1] * z, 0]; };
+  { id: 'butterfly', face: true, loose: 0.7, make: (i, n) => { const o = Math.round(n * 0.58) & ~1, p = Math.round(n * 0.84) & ~1, m = i % 2 ? 1 : -1, wing = (k, of, z) => { const v = along(wings, k >> 1, of / 2); return [v[0] * m * z, v[1] * z, 0]; };
     if (i < p) return i < o ? { at: wing(i, o, 1) } : { at: wing(i - o, p - o, 0.56), code: 1 };                // a wing in the wing
     const u = (i - p) / (n - p); return { at: u < 0.55 ? [0, -0.42 + 1.2 * u, 0] : [m * (u - 0.55) * 0.6, 0.26 + (u - 0.55) * 1.0, 0], code: 1 }; } },
   { id: 'blossom', face: true, make: (i, n) => { const o = Math.round(n * 0.78); return i < o ? { at: along(blossom, i, o) } : { at: polar(Math.PI / 2 + (i % 5) * TAU / 5, 0.1 + 0.24 * ((i - o) / (n - o))), code: 1 }; } },
-  { id: 'snowflake', face: true, make: (i, n) => { const m = Math.floor(n / 6), k = i % 6, q = Math.floor(i / 6) / m, h = Math.PI / 2 + k * TAU / 6, c = polar(h); if (i >= m * 6) return { at: c, size: 0 };
+  { id: 'snowflake', face: true, loose: 0.5, make: (i, n) => { const m = Math.floor(n / 6), k = i % 6, q = Math.floor(i / 6) / m, h = Math.PI / 2 + k * TAU / 6, c = polar(h); if (i >= m * 6) return { at: c, size: 0 };
     if (q < 0.5) return { at: mul(c, 0.08 + q * 1.9) };
     const u = (q - 0.5) * 4, far = u >= 1 ? 1 : 0, w = (u % 1) * 2 - 1, d = polar(h + Math.sign(w) * 1.05, Math.abs(w) * (far ? 0.3 : 0.24)); return { at: [0, 1, 2].map((j) => c[j] * (far ? 0.7 : 0.4) + d[j]), code: 1 }; } }
 ].map((s) => ({
-  r: s.big ? [13, 17.5] : s.face ? [9, 13] : [7, 13.5], opens: [0], tilt: [0, 0], wander: [0, 0, 0, 0], blink: 0.45, trunk: 0, light: 1,
-  ...(s.face ? { drag: 2.9, fall: 0.05, trail: 0.2, life: [2.9, 3.3], tails: [DOT], ends: [FADE, TWINKLE, CRACKLE], tilt: [-14, 14] } : {}),
+  r: s.big ? [13, 17.5] : s.face ? [9, 13] : [7, 13.5], opens: [0], tilt: [0, 0], wander: [0, 0, 0, 0], blink: 0.45, trunk: 0, light: 1, loose: 0,
+  ...(s.face ? { drag: 2.9, fall: 0.05, trail: 0.2, life: [2.9, 3.3], tails: [DOT], ends: [FADE, TWINKLE, CRACKLE], tilt: [10, 32], loose: 1 } : {}),
   one: Array.from({ length: 60 }, (_, i) => s.make(i, 60, () => 0.5).code || 0).every((c) => c === 0),     // has no second colour of its own
   ...s
 }));
 
-const PLAIN = SHAPES.map((s, k) => k).filter((k) => !SHAPES[k].big), LARGE = SHAPES.map((s, k) => k).filter((k) => SHAPES[k].big);
+const which = (f) => SHAPES.map((s, k) => k).filter((k) => f(SHAPES[k]));
+const PLAIN = which((s) => !s.big && !s.face), LARGE = which((s) => s.big), DRAWN = which((s) => s.face),
+  LAST = which((s) => ['peony', 'chrysanthemum', 'willow', 'crown'].includes(s.id));       // full round ones for the last wave
 /** How many kinds there are: every shape in every set of colours. */
 export const KINDS = SHAPES.length * PALETTES.length;
 
@@ -150,10 +153,11 @@ export function newYearMs(ms) {
 /** One shell of a show; `r` settles all that is not given. */
 export function shellOf({ shape, palette, burst, az, big = 0 }, r) {
   const S = SHAPES[shape], P = PALETTES[palette], mix = ([a, b], x = r()) => a + (b - a) * x, pick = (l) => l[Math.floor(r() * l.length) % l.length];
-  const size = Math.max(big, r()), radius = big > 1 ? 20 : mix(S.r, size);
+  const size = Math.max(big, r()), radius = big > 1 ? 20 : big ? Math.max(S.r[1], 16) : mix(S.r, size);
   return {
     shape, palette, burst, az, radius, el: Math.max(radius + 7, mix([20, 32], 0.65 * size + 0.35 * r())), lift: mix([1.6, 2.3]), life: mix(S.life),
-    tail: pick(S.tails), end: pick(S.ends), roll: S.face ? 0.3 * (r() - 0.5) : TAU * (S.fall > 0.2 ? 0 : S.tilt[1] ? 0.5 * (r() - 0.5) / Math.PI : r()), tilt: mix(S.tilt) * D2R,
+    tail: pick(S.tails), end: pick(S.ends), roll: S.face ? 0.6 * (r() - 0.5) : TAU * (S.fall > 0.2 ? 0 : S.tilt[1] ? 0.5 * (r() - 0.5) / Math.PI : r()), tilt: mix(S.tilt) * D2R,
+    axis: S.face ? TAU * r() : 0,                            // a drawing tips over any way, a ring towards the viewer
     lean: 0.12 * (r() - 0.5), colA: P[1], colB: P[2], colC: P[3], rainbow: P[0] === 'rainbow' ? 1 : 0
   };
 }
@@ -175,7 +179,7 @@ function deck(shapes, r) {
 
 /** The show of one year: every shell in the order it is launched, times in seconds after midnight. */
 export function showOf(year) {
-  const r = mulberry32(year * 7919 + SITES), turn = 360 * r(), wanted = [];
+  const r = mulberry32(year * 7919 + SITES), turn = 360 * r(), wave = SHOW_S - 15, wanted = [];
   for (let site = 0; site < SITES; site++) {
     const add = (burst, big) => wanted.push({ burst, big, az: turn + (site + 0.5 * (r() - 0.5)) * 360 / SITES });
     add(0, 1);                                                // midnight itself: every direction at once
@@ -185,12 +189,14 @@ export function showOf(year) {
       t += (2.1 + 1.5 * r()) * (t < 60 || t > SHOW_S - 70 ? 0.8 : 1 + 0.5 * Math.abs((t / 74) % 2 - 1));
     }
     // the last wave: big ones by turns, a breath, then the largest of the night on every side
-    for (let t = SHOW_S - 15 + (site % 2) * 1.3; t < SHOW_S - 7; t += 2.6) add(t, 1);
+    for (let t = wave + (site % 2) * 1.3; t < SHOW_S - 7; t += 2.6) add(t, 1);
     add(SHOW_S - 3, 2);
   }
   wanted.sort((p, q) => p.burst - q.burst);
 
-  const decks = [deck(PLAIN, r), deck(LARGE, r)], at = [0, 0], freeAt = new Array(SLOTS).fill(-1e9), flashes = [], show = [];
+  const decks = [PLAIN, LARGE, DRAWN, LAST].map((l) => ({ kinds: deck(l, r), at: 0 })), seen = new Map();
+  const freeAt = new Array(SLOTS).fill(-1e9), flashes = [], show = [];
+  let others = 4 + Math.floor(5 * r()), small = 0;           // shells until the next drawing (one in ten is one), and since the last large one
   // at most three flashes within any second and any 90 degrees; `near` holds all that could share such a window
   const calm = (more) => {
     while (flashes.length && flashes[0].t < more[0].t - 4) flashes.shift();
@@ -200,12 +206,17 @@ export function showOf(year) {
       return second.length <= 3 || second.every((g) => second.filter((x) => { const a = turnTo(x.az, g.az); return a >= 0 && a <= 90; }).length <= 3);
     });
   };
-  wanted.forEach((w, i) => {
-    const which = w.big || i % 5 === 0 ? 1 : 0, kind = decks[which][at[which] % decks[which].length], s = shellOf({ ...w, ...kind }, r);
+  wanted.forEach((w) => {
+    const d = decks[w.burst >= wave ? 3 : w.big ? 1 : others <= 0 ? 2 : small >= 4 ? 1 : 0], id = (k) => k.shape * PALETTES.length + k.palette;
+    let n = d.at, kind;
+    do kind = d.kinds[n++ % d.kinds.length]; while (w.burst - seen.get(id(kind)) < 66 && n < d.at + d.kinds.length);   // not one just seen
+    const s = shellOf({ ...w, ...kind }, r);
     const from = s.burst - s.lift, slot = freeAt.findIndex((t) => t <= from), more = SHAPES[s.shape].opens.map((t) => ({ t: s.burst + t, az: s.az }));
     if (slot < 0 || !calm(more)) return;                     // no room: this one is left out and its kind comes next
     s.slot = slot; freeAt[slot] = s.burst + s.life + 0.1;
-    flashes.push(...more); show.push(s); at[which]++;
+    flashes.push(...more); show.push(s); d.at = n; seen.set(id(kind), s.burst);
+    others = SHAPES[s.shape].face ? 7 + Math.floor(5 * r()) : others - 1;
+    small = SHAPES[s.shape].big ? 0 : small + 1;
   });
   return show.sort((p, q) => p.burst - p.lift - q.burst + q.lift);
 }
@@ -225,18 +236,21 @@ varying vec4 vQ;         // across, along; what is drawn: 0 a streak, 1 a round 
 varying vec3 vCol;
 
 vec4 S, L, W, T0, T1, T2;
-vec2 d1, d2; float phase;
+vec2 d1, d2; vec4 rnd; float phase;
 
 vec2 spin(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
-vec2 flat2(vec3 v, float tilt) { return spin(vec2(v.x, v.y * cos(tilt) + v.z * sin(tilt)), L.y); }   // tipped towards the viewer, then rolled
+vec2 flat2(vec3 v, float tilt, float axis) {              // tipped over about a line across it, then rolled
+  vec2 q = spin(v.xy, -axis);
+  return spin(vec2(q.x, q.y * cos(tilt) + v.z * sin(tilt)), axis + L.y);
+}
 
 // where the star is s seconds after the burst, in shell radii
 vec2 path(float s) {
   float k = S.z, e = 1.0 - exp(-k * s), u = max(s - T1.w, 0.0);
   vec2 q = d1 * (T1.w > 0.0 ? 1.0 - exp(-k * min(s, T1.w)) : e) + d2 * (1.0 - exp(-k * 1.25 * u));
   q = spin(q, W.w * s);
-  float f = W.y * (0.75 + 0.5 * aRnd.x);
-  q += W.x * smoothstep(0.0, 0.5, u) * vec2(sin(f * s + phase), sin(f * W.z * s + phase + 1.5708 + (W.z - 1.0) * aRnd.w * 20.0));
+  float f = W.y * (0.75 + 0.5 * rnd.x);
+  q += W.x * smoothstep(0.0, 0.5, u) * vec2(sin(f * s + phase), sin(f * W.z * s + phase + 1.5708 + (W.z - 1.0) * rnd.w * 20.0));
   return q - vec2(0.0, S.w * (s - e / k));
 }
 vec3 hue(float h) { return pow(clamp(abs(fract(h + vec3(0.0, 0.6667, 0.3333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0), vec3(1.6)) * 2.4 + vec3(0.12); }
@@ -245,10 +259,10 @@ void main() {
   int o = int(aStar.y + 0.5) * ${PER};
   vec4 D = uShell[o], E = uShell[o + 4], cA = uShell[o + 5], cB = uShell[o + 6], cC = uShell[o + 7];
   S = uShell[o + 1]; L = uShell[o + 2]; W = uShell[o + 3];
-  float trunk = E.w, blink = fract(L.x) * 2.0, rainbow = step(1.5, E.z), change = E.z - 2.0 * rainbow;
+  float trunk = step(3.5, E.z), rainbow = step(1.5, E.z - 4.0 * trunk), change = E.z - 4.0 * trunk - 2.0 * rainbow, blink = fract(L.x) * 2.0;
   // D towards it, w seconds since the burst (negative: still rising)     S radius (tangent), life, drag, fall
   // L row + half of when it starts to blink, roll, trail, brightness (0: nothing here)     W wander
-  // E tail, end, colour change (+2: rainbow), trunk     w of the colours: seconds of the rise, sideways lean, tilt
+  // E tail, end, colour change (+2: rainbow, +4: trunk), which way it tips over     w of the colours: seconds of the rise, sideways lean, tilt
   float t = D.w, R = S.x, life = S.y * (0.84 + 0.16 * aRnd.x), along = uv.y;      // along: 0 head … 1 the trail's end
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   vQ = vec4(uv.x, along, 0.0, 0.0); vCol = vec3(0.0);
@@ -280,12 +294,17 @@ void main() {
   } else {
     int c = int(aStar.x + 0.5) * 3, row = int(L.x);
     T0 = texelFetch(uStars, ivec2(c, row), 0); T1 = texelFetch(uStars, ivec2(c + 1, row), 0); T2 = texelFetch(uStars, ivec2(c + 2, row), 0);
+    float loose = max(-T2.w, 0.0);                       // a drawing: every shell of it untidy in its own way (its rise is its seed)
+    vec4 own = fract(cA.w * vec4(37.13, 91.71, 53.37, 71.93));
+    rnd = loose > 0.0 ? fract(aRnd + own) : aRnd;
+    life = S.y * (0.84 + 0.16 * rnd.x - 0.16 * loose * rnd.w);
     if (t < 0.0 || t > life || T2.x <= 0.0) return;
-    phase = aRnd.z * 40.0;
-    vec3 off = (aRnd.xyz - 0.5) * T2.w;                 // no two of the same kind star for star alike
-    d1 = flat2(T0.xyz + (T1.w > 0.0 ? vec3(0.0) : off), cC.w); d2 = flat2(T1.xyz + (T1.w > 0.0 ? off : vec3(0.0)), cC.w);
+    phase = rnd.z * 40.0;
+    vec3 off = (rnd.xyz - 0.5) * (loose > 0.0 ? 0.075 * loose : T2.w);           // no two of the same kind star for star alike
+    off += loose * 0.085 * sin(T0.yxy * vec3(2.6, 2.2, 2.4) + own.xyz * 6.2832);   // bent
+    d1 = flat2(T0.xyz + (T1.w > 0.0 ? vec3(0.0) : off), cC.w, E.w); d2 = flat2(T1.xyz + (T1.w > 0.0 ? off : vec3(0.0)), cC.w, E.w);
     float x = t / life, turn = atan(d1.y + d2.y * 0.001, d1.x + d2.x * 0.001) / 6.2832 + 0.5, tail = E.x, trail = L.z * T2.y;
-    float burst = E.y > 1.5 && E.y < 2.5 ? 0.5 + 0.42 * aRnd.y : 1.0;            // crackling: when this one goes out with a pop
+    float burst = E.y > 1.5 && E.y < 2.5 ? 0.5 + 0.42 * rnd.y : 1.0;            // crackling: when this one goes out with a pop
     bool pops = x > burst, round_ = tail < 0.5 || pops;
     if (round_) along = 0.0;
     float lag = along * trail, left = max(t - lag, 0.0);
@@ -301,10 +320,11 @@ void main() {
     bright = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(gone, E.y > 2.5 ? gone + 0.14 : 1.0, x)) * (1.15 + 0.9 * exp(-max(born, 0.0) * 3.0));
     bright *= tail < 0.5 ? 1.1 : pow(1.0 - along, tail > 1.5 ? 1.25 : 1.7);
     if (T1.w > 0.0 && left < T1.w) bright *= T2.z;
-    if (E.y > 0.5 && E.y < 1.5) bright *= mix(1.0, 0.55 + 0.45 * sin(t * (13.0 + 8.0 * aRnd.x) + phase), smoothstep(blink, blink + 0.2, x));
+    bright *= 1.0 + loose * (0.15 - 0.6 * rnd.y);
+    if (E.y > 0.5 && E.y < 1.5) bright *= mix(1.0, 0.55 + 0.45 * sin(t * (13.0 + 8.0 * rnd.x) + phase), smoothstep(blink, blink + 0.2, x));
     w = max(R * 0.0095, 0.0014) * T2.x * (1.0 - 0.5 * along);
     if (tail < 0.5) { vQ.z = 1.0; w *= 2.2; }
-    else if (tail > 2.5) { vQ.z = 3.0; vQ.w = left + aRnd.z * 50.0; w *= 1.0 + 1.2 * along; }
+    else if (tail > 2.5) { vQ.z = 3.0; vQ.w = left + rnd.z * 50.0; w *= 1.0 + 1.2 * along; }
     if (pops) {
       float pop = (x - burst) * life;
       if (pop > 0.13) return;
@@ -348,7 +368,7 @@ export function starTable(n) {
     const r = mulberry32(row * 131 + 7);
     for (let i = 0; i < n; i++) {
       const { at, code = 0, to = [0, 0, 0], t2 = 0, size = 1, tail = 1, pre = 1 } = S.make(i, n, r);
-      data.set([...at, code, ...to, t2, size, tail, pre, S.face || S.tilt[1] ? 0.025 : 0.07], (row * n + i) * 12);
+      data.set([...at, code, ...to, t2, size, tail, pre, S.loose ? -S.loose : S.tilt[1] ? 0.025 : 0.07], (row * n + i) * 12);
     }
   });
   return data;
@@ -414,7 +434,7 @@ export function createFireworks(THREE, sky, plan = showOf) {
       if (s.uFFogK.value > 0) b *= Math.exp(-((s.uFFogK.value * s.uFFogAbove.value / Math.max(d[1], 1e-3)) ** 2));      // the floor's fog layer
       shells.set([
         d[0], d[1], d[2], age, Math.tan(f.radius * D2R), f.life, S.drag, S.fall,
-        f.shape + S.blink / 2, f.roll, S.trail, b * S.light, ...S.wander, f.tail, f.end, (S.one ? 1 : 0) + 2 * f.rainbow, S.trunk,
+        f.shape + S.blink / 2, f.roll, S.trail, b * S.light, ...S.wander, f.tail, f.end, (S.one ? 1 : 0) + 2 * f.rainbow + 4 * S.trunk, f.axis,
         ...f.colA, f.lift, ...f.colB, f.lean, ...f.colC, f.tilt
       ], f.slot * PER * 4);
       used = Math.max(used, f.slot + 1);

@@ -1071,6 +1071,69 @@ describe('New Year fireworks', () => {
     }
     assert.equal(orders.size, 5, 'another order every year');
   });
+
+  test('one shell in ten is a drawing, never two in a row, and the last wave is full round ones', async () => {
+    const { SHAPES, SHOW_S, showOf } = await fw(), drawn = (s) => !!SHAPES[s.shape].face, id = (s) => SHAPES[s.shape].id;
+    assert.deepEqual(SHAPES.filter((s) => s.face).map((s) => s.id), ['heart', 'smile', 'star', 'butterfly', 'blossom', 'snowflake']);
+    for (let y = 2027; y < 2047; y++) {
+      const show = showOf(y), share = show.filter(drawn).length / show.length;
+      assert.ok(share > 0.08 && share < 0.12, `${y}: ${(share * 100).toFixed(1)} %`);
+      for (const [by, least] of [['launch', 3], ['burst', 7]]) {      // others between two drawings, as they rise and as they open
+        const l = by === 'burst' ? [...show].sort((p, q) => p.burst - q.burst) : show, at = l.flatMap((s, i) => (drawn(s) ? [i] : []));
+        assert.ok(at.slice(1).every((i, k) => i - at[k] - 1 >= least), `${y}, by ${by}`);
+      }
+      const last = show.filter((s) => s.burst >= SHOW_S - 15);
+      assert.ok(last.length >= 24 && last.every((s) => ['peony', 'chrysanthemum', 'willow', 'crown'].includes(id(s)) && s.radius >= 16), `${y}: the last wave`);
+      assert.ok(new Set(last.map(id)).size === 4);
+    }
+  });
+
+  test('drawings and rings come out a little untidy, each in its own way, and never edge-on', async () => {
+    const { SHAPES, KINDS, PALETTES, showOf, starTable } = await fw(), show = showOf(2027), D = 180 / Math.PI;
+    const loose = SHAPES.filter((s) => s.loose).map((s) => s.id);
+    assert.deepEqual(loose, ['saturn', 'ring', 'two rings', 'heart', 'smile', 'star', 'butterfly', 'blossom', 'snowflake']);
+    assert.ok(SHAPES.every((s) => s.loose >= 0 && s.loose <= 1));
+    const t = starTable(60);                     // the shader reads it as a negative scatter
+    SHAPES.forEach((s, k) => { const v = t[k * 60 * 12 + 11]; assert.ok(s.loose ? Math.abs(v + s.loose) < 1e-6 : v > 0, s.id); });
+    const poses = new Set(), drawings = show.filter((s) => SHAPES[s.shape].face);
+    for (const s of drawings) {
+      assert.ok(s.tilt * D >= 10 && s.tilt * D <= 32, 'tipped over, but nowhere near edge-on');
+      assert.ok(Math.abs(s.roll) * D < 18, 'upright enough to be read');
+      poses.add([s.tilt, s.axis, s.roll, s.lift].map((v) => v.toFixed(4)).join());
+    }
+    assert.equal(poses.size, drawings.length, 'no two alike');
+    assert.equal(KINDS, SHAPES.length * PALETTES.length, 'and none of it counts as a kind');
+  });
+
+  test('everybody sees the same at the same moment, however long the page has been open', async () => {
+    const { createFireworks } = await fw(), midnight = core.jstToMs(2027, 1, 1), v = (value) => ({ value });
+    class Attribute { constructor(array, size) { this.array = array; this.size = size; } }
+    class Geometry { attributes = {}; setAttribute(n, a) { this.attributes[n] = a; } setIndex(i) { this.index = i; } dispose() {} }
+    class Texture { constructor(data) { this.image = { data }; } dispose() {} }
+    class Material { constructor(o) { Object.assign(this, o); } dispose() {} }
+    class Mesh { constructor(geometry, material) { Object.assign(this, { geometry, material }); } removeFromParent() {} }
+    const THREE = { InstancedBufferGeometry: Geometry, BufferAttribute: Attribute, InstancedBufferAttribute: Attribute, DataTexture: Texture, ShaderMaterial: Material, Mesh };
+    const page = (qualityName) => createFireworks(THREE, {
+      qualityName, preset: { hasProjection: true }, meteorUniforms: { uViewport: v(null) }, _w: (d) => d,
+      uniforms: { uPxScale: v(1), uCloudSigma: v(0), uFFogK: v(0), uFFogAbove: v(0) }
+    });
+    const drawn = (f) => {                       // all the shader is given; in a slot with no brightness it draws nothing, whatever is left there
+      const { attributes: a, instanceCount } = f.mesh.geometry, u = f.mesh.material.uniforms, w = u.uShell.value;
+      return { visible: f.mesh.visible, instanceCount, shells: [...w].map((x, i) => (w[i - i % 32 + 11] > 0 ? x : 0)), stars: [...u.uStars.value.image.data], star: [...a.aStar.array], rnd: [...a.aRnd.array] };
+    };
+    const early = page('high'), sky = page('high'), phone = page('mobile');
+    for (let t = -5; t <= 120; t += 0.25) early.update(midnight + t * 1000);
+    let crowded = 0;
+    for (const t of [120.37, 300.2, 598.4]) {
+      for (const f of [early, sky, phone]) f.update(midnight + t * 1000);
+      const a = drawn(early), b = drawn(phone);
+      assert.deepEqual(drawn(sky), a, `${t} s`);
+      assert.deepEqual(b.shells, a.shells, 'a phone has fewer stars, the same shells in the same places');
+      assert.ok(a.shells.every(Number.isFinite) && a.instanceCount > 0 && b.instanceCount < a.instanceCount);
+      crowded = Math.max(crowded, a.shells.filter((x, i) => i % 32 === 11 && x > 0).length);
+    }
+    assert.ok(crowded >= 5);
+  });
 });
 
 describe('documentation', () => {
