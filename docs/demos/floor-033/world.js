@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TOWN, ARENA, MINE, BUILDINGS, BELLS, WORLD_R, inTown } from './data.js';
+import { heightMap, groundMaterial, createGrass, portalMesh, surface } from './detail.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
@@ -52,15 +53,6 @@ function batcher() {
 }
 const box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(1, 1, 1, 12), cone = new THREE.ConeGeometry(1, 1, 12), ball = new THREE.IcosahedronGeometry(1, 2);
 
-function sandTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), d = g.createImageData(256, 256), r = mulberry(5);
-  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-    const T = Math.PI * 2 / 256, w = Math.sin(y * T * 11 + Math.sin(x * T * 2) * 1.5 + Math.sin(x * T * 5) * .4) * .5 + .5;
-    const v = 120 + w * 95 + (r() - .5) * 40, i = (y * 256 + x) * 4;
-    d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255;
-  }
-  g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(130, 130); t.anisotropy = 8; return t;
-}
 function signTexture([zh, en]) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
   g.fillStyle = '#d9c39a'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#4a2a18'; g.lineWidth = 8; g.strokeRect(9, 9, 494, 110);
@@ -74,8 +66,8 @@ export function buildWorld(scene) {
   const pbr = (n, o = {}) => new THREE.MeshStandardMaterial({ map: tex(n + '_diff', true), normalMap: tex(n + '_nor'), roughnessMap: tex(n + '_rough'), vertexColors: true, ...o });
   // color 把第 1 層的深色貼圖換算成中性灰階，實際顏色交給頂點色
   const mats = {
-    wood: pbr('oak_wood', { roughness: 1, color: new THREE.Color(7.11, 14, 14) }), stone: pbr('castle_stone', { roughness: 1, color: new THREE.Color(3.14, 4.08, 6.87) }), plaster: pbr('plaster', { roughness: 1, color: new THREE.Color(2.27, 3.02, 4.12) }),
-    iron: pbr('dark_iron', { metalness: .35, roughness: 1, color: new THREE.Color(13.21, 14, 14) }),
+    wood: surface('planks', { bump: 2.6 }), stone: pbr('castle_stone', { roughness: 1, color: new THREE.Color(3.14, 4.08, 6.87) }), plaster: pbr('plaster', { roughness: 1, color: new THREE.Color(2.27, 3.02, 4.12) }),
+    iron: surface('rust', { metalness: .3, roughness: .74, bump: 1.6, gain: 1.4 }),
     plain: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), rock: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }),
     glass: new THREE.MeshStandardMaterial({ color: 0x3c4a4e, roughness: .25, metalness: .4, emissive: 0xffa84a, emissiveIntensity: 0, vertexColors: true }),
   };
@@ -91,8 +83,9 @@ export function buildWorld(scene) {
     cc.toArray(gc, i * 3);
   }
   ground.setAttribute('color', new THREE.BufferAttribute(gc, 3)); ground.computeVertexNormals();
-  const st = sandTexture(), sand = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96, bumpMap: st, bumpScale: 2.2, roughnessMap: null }));
-  sand.receiveShadow = true; scene.add(sand);
+  const sand = new THREE.Mesh(ground, groundMaterial({ scale: .19, bump: .62, rough: .97, tint: .95 })); sand.receiveShadow = true; scene.add(sand);
+  const map = heightMap(ground, 290, 580, (x, z) => (inTown(x, z) && Math.abs(x) < 30 || Math.hypot(x - ARENA.x, z - ARENA.z) < ARENA.r + 12 || Math.hypot(x - MINE.x, z - MINE.z) < 17 || Math.abs(x) < 5 ? 0 : 1));
+  const tufts = createGrass(scene, map, { size: 64, count: { high: 5200, medium: 3400, low: 900 }, color: [0x6b4f26, 0xc6a359], dry: 0xd8bd7c, height: [.3, .85], range: [-20, 40], clump: [.56, .7], width: .026 });
 
   // ── 西部小鎮 ──
   const loader = [];
@@ -138,8 +131,7 @@ export function buildWorld(scene) {
   for (let i = 0; i < 3; i++) B.add('stone', cyl, [0, .12 + i * .16, 126], { scale: [5 - i * .7, .2, 5 - i * .7], color: 0xe0b682, uv: .3 });
   for (const k of [-1, 1]) { B.add('stone', box, [k * 2.9, 3.1, 126], { scale: [1.1, 6.2, 1.1], color: 0xe0b682, uv: .3 }); B.add('stone', box, [k * 2.9, 6.4, 126], { scale: [1.5, .5, 1.5], color: 0xc99a68 }); solidCircle(k * 2.9, 126, .9); }
   B.add('stone', box, [0, 7, 126], { scale: [8, .8, 1.3], color: 0xd8ac78, uv: .3 }); B.add('iron', new THREE.TorusGeometry(2.1, .14, 10, 48), [0, 3.4, 126], { color: 0xc07a50 });
-  const portal = new THREE.Mesh(new THREE.CircleGeometry(2, 48), new THREE.MeshBasicMaterial({ color: 0x2f8fd0, transparent: true, opacity: .3, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); portal.position.y = 3.4; gate.add(portal);
-  movers.push((dt, t) => { portal.material.opacity = .28 + Math.sin(t * 1.7) * .08; });
+  const portal = portalMesh(2.05); portal.position.y = 3.4; gate.add(portal); movers.push((dt, t) => portal.userData.tick(t));
   // 教堂在轉移門後方
   B.add('plaster', box, [0, 3.6, 150], { scale: [9, 7.2, 14], color: 0xe6d8bc, uv: .3 }); for (const k of [-1, 1]) B.add('wood', box, [k * 2.55, 8.35, 150], { scale: [6.2, .22, 15], rot: [0, 0, -k * .52], color: 0x5c4436 });
   B.add('plaster', box, [0, 7, 142.2], { scale: [3.8, 14, 3.4], color: 0xe6d8bc, uv: .3 }); B.add('wood', new THREE.ConeGeometry(1, 1, 4), [0, 16, 142.2], { scale: [3, 4.2, 3], rot: [0, Math.PI / 4, 0], color: 0x5c4436 });
@@ -255,8 +247,9 @@ export function buildWorld(scene) {
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffc27a }), lamps.length); lamps.forEach((l, i) => bulbs.setMatrixAt(i, new THREE.Matrix4().makeTranslation(...l))); scene.add(bulbs);
 
   // 風沙與風滾草
+  const gc2 = document.createElement('canvas'); gc2.width = gc2.height = 32; { const g = gc2.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, '#fff'); r.addColorStop(1, '#fff0'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); } const grain = new THREE.CanvasTexture(gc2);
   const N = 900, dp = new Float32Array(N * 3); for (let i = 0; i < N; i++) { dp[i * 3] = (R() - .5) * 60; dp[i * 3 + 1] = R() * 9; dp[i * 3 + 2] = (R() - .5) * 60; }
-  const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(dp, 3)), new THREE.PointsMaterial({ color: 0xe8c793, size: .07, transparent: true, opacity: .5, depthWrite: false })); dust.frustumCulled = false; scene.add(dust);
+  const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(dp, 3)), new THREE.PointsMaterial({ map: grain, color: 0xe8c793, size: .07, transparent: true, opacity: .5, depthWrite: false })); dust.frustumCulled = false; scene.add(dust);
   const weedG = mergeGeometries(Array.from({ length: 9 }, () => new THREE.TorusGeometry(.42 + R() * .16, .018, 4, 16).rotateX(R() * 6).rotateY(R() * 6))), weeds = Array.from({ length: 7 }, (_, i) => { const m = new THREE.Mesh(weedG, new THREE.MeshStandardMaterial({ color: 0x9a7a45, roughness: 1 })); m.position.set((R() - .5) * 60, 0, 20 + i * 14); m.castShadow = true; m.userData.v = 2.4 + R() * 2.4; scene.add(m); return m; });
 
   const storm = { v: 0, target: 0 };
@@ -270,9 +263,10 @@ export function buildWorld(scene) {
       const ax = p.x - ARENA.x, az = p.z - ARENA.z, ad = Math.hypot(ax, az), wall = ARENA.r - .2, gateway = Math.abs(ax) < 5.6 && az > 0; // 看台牆
       if (!gateway && ad > wall - r && ad < wall + 11) { const k = (ad < wall + 4 ? wall - r : wall + 11) / ad; p.x = ARENA.x + ax * k; p.z = ARENA.z + az * k; }
     },
-    update(dt, t, cam, night) {
+    setQuality(q) { tufts.setQuality(q); },
+    update(dt, t, cam, night, player) {
       storm.v += (storm.target - storm.v) * Math.min(1, dt * .8);
-      for (const f of movers) f(dt, t);
+      for (const f of movers) f(dt, t); tufts.update(t * (1 + storm.v * .3), cam, player, .4 + storm.v * 1.1);
       const a = dust.geometry.attributes.position, w = 5 + storm.v * 22;
       for (let i = 0; i < N; i++) { let x = a.getX(i) + dt * w * (.6 + i % 5 * .16), y = a.getY(i) + Math.sin(t * 1.3 + i) * dt * .5, z = a.getZ(i) + dt * w * .22; if (x - cam.x > 30) x -= 60; if (x - cam.x < -30) x += 60; if (z - cam.z > 30) z -= 60; if (z - cam.z < -30) z += 60; a.setXYZ(i, x, y, z); } a.needsUpdate = true;
       dust.position.y = height(cam.x, cam.z); dust.material.opacity = .38 + storm.v * .5; dust.material.size = .06 + storm.v * .09;

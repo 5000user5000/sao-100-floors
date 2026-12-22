@@ -1,5 +1,6 @@
 // 第 16 層《濕木雨林與鱷魚王》主程式。層主：@isc777。ai_assisted: true，human_reviewed: false。
 // 共用模組：Link Start（S01）、主角 Avatar（S03）、天空（S04）、共用存檔（S06）、觸控 HUD（S08）、HP 公式（S16），一律引用不複製。
+import { createVfx, createPost } from './vfx.js';
 import * as THREE from 'three';
 import { AincradClock } from '../../shared/sky/sky-core.js';
 import { AincradSky, loadSkyData, loadPreset } from '../../shared/sky/sky-render.js';
@@ -33,8 +34,10 @@ const moon = new THREE.AmbientLight(0x8fb4bc, 0); scene.add(moon); // 夜裡仍�
 sun.castShadow = true; sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 1, far: 260 });
 scene.add(sun, sun.target, hemi); scene.fog = new THREE.FogExp2(0xa9c4ac, .006);
 const TIERS = { high: [1.55, 2048, 'high'], medium: [1.25, 2048, 'medium'], low: [.85, 1024, 'mobile'] };
-let sky = null; const tier = () => (TIERS[prefs.quality] ? prefs.quality : touch ? 'low' : 'medium');
-function applyQuality() { const [dpr, sh, sq] = TIERS[tier()]; renderer.setPixelRatio(Math.min(devicePixelRatio, dpr)); if (sun.shadow.mapSize.x !== sh) { sun.shadow.mapSize.set(sh, sh); sun.shadow.map?.dispose(); sun.shadow.map = null; } sky?.setQuality(sq); resize(); }
+let sky = null; let autoTier = touch ? 'low' : 'medium', slowT = 0; const tier = () => (TIERS[prefs.quality] ? prefs.quality : autoTier);
+/** 自動畫質：連續約 5 秒低於 30 幀就降為低畫質（關後製、減草與粒子） */
+function watchSpeed(raw) { if (DEV || autoTier === 'low' || TIERS[prefs.quality] || document.hidden || raw > .5) return; slowT = raw > .034 ? slowT + raw : Math.max(0, slowT - raw * 2); if (slowT > 5) { autoTier = 'low'; applyQuality(); } }
+function applyQuality() { vfx.setQuality(tier()); world.setQuality(tier()); const [dpr, sh, sq] = TIERS[tier()]; renderer.setPixelRatio(Math.min(devicePixelRatio, dpr)); if (sun.shadow.mapSize.x !== sh) { sun.shadow.mapSize.set(sh, sh); sun.shadow.map?.dispose(); sun.shadow.map = null; } sky?.setQuality(sq); resize(); }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
 
@@ -51,12 +54,16 @@ function label(cls = '') { const e = document.createElement('div'); e.className 
 const proj = new THREE.Vector3();
 function place(e, x, y, z, max = 60) { proj.set(x, y, z); const d = proj.distanceTo(camera.position); proj.project(camera); const on = proj.z < 1 && d < max && Math.abs(proj.x) < 1.1 && Math.abs(proj.y) < 1.1; e.style.display = on ? '' : 'none'; if (on) e.style.transform = `translate(${((proj.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - proj.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`; return on; }
 function damageText(x, y, z, text, cls = '') { const e = label('dmg ' + cls); e.textContent = text; fx.push({ t: 0, life: .9, step(k) { place(e, x, y + k * 1.3, z); e.style.opacity = 1 - k * k; }, end: () => e.remove() }); }
-const puffG = new THREE.IcosahedronGeometry(1, 1);
-function puff(x, y, z, n = 8, size = .5, color = 0x9fb8a4) { const m = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: .7, roughness: 1, depthWrite: false }), g = new THREE.InstancedMesh(puffG, m, n), v = Array.from({ length: n }, () => [Math.random() * 6.28, .5 + Math.random() * 2.4, .4 + Math.random() * 1.8]), M = new THREE.Matrix4(); scene.add(g); fx.push({ t: 0, life: .85, step(k) { v.forEach(([a, r, h], i) => { const s = size * (.4 + k); M.makeScale(s, s, s).setPosition(x + Math.cos(a) * r * k * size * 3, y + h * k * size * 1.8, z + Math.sin(a) * r * k * size * 3); g.setMatrixAt(i, M); }); g.instanceMatrix.needsUpdate = true; m.opacity = .7 * (1 - k); }, end() { scene.remove(g); g.dispose(); m.dispose(); } }); }
+const vfx = createVfx(scene, { reduce: () => prefs.reduce }), post = createPost(renderer, { warm: [1.03, 1.02, .97], shade: [.93, 1.02, 1], bloom: .42 });
+/** 依落點自動選水花或塵土；n 與 size 沿用舊呼叫的大小感 */
+function puff(x, y, z, n = 8, size = .5, color) { const k = clamp(size * (.8 + n * .045), .2, 2.6), f = floorAt(x, z); if (!color && f < -.06 && y < .6) vfx.splash(x, z, k); else vfx.dust(x, Math.max(y, f), z, k, color ?? 0x8f8468); }
 /** 劍技弧光 */
-function slashArc(heavy) { const m = new THREE.MeshBasicMaterial({ color: heavy ? 0x59c8ff : 0xffe9c4, transparent: true, opacity: .85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }), g = new THREE.RingGeometry(heavy ? 1.7 : 1.35, heavy ? 2.9 : 1.95, 30, 1, .5, heavy ? 2.9 : 2.1), a = new THREE.Mesh(g, m); a.rotation.order = 'YXZ'; const tilt = heavy ? 0 : [.3, -.45, .1][P.combo % 3]; scene.add(a); const yaw = P.yaw; fx.push({ t: 0, life: heavy ? .34 : .2, step(k) { a.position.copy(P.pos).y += 1.15; a.rotation.set(-Math.PI / 2 + tilt, yaw + Math.PI + (k - .5) * 1.5 * (P.combo % 2 ? -1 : 1), tilt * .6); m.opacity = .85 * (1 - k); }, end() { scene.remove(a); g.dispose(); m.dispose(); } }); }
+function slashArc(heavy) { vfx.arc(P.pos, P.yaw, { heavy, combo: P.combo }); const x = P.pos.x + Math.sin(P.yaw) * 2, z = P.pos.z + Math.cos(P.yaw) * 2; if (P.wade > .08) { if (heavy) for (const a of [-.9, 0, .9]) vfx.splash(P.pos.x + Math.sin(P.yaw + a) * 2.3, P.pos.z + Math.cos(P.yaw + a) * 2.3, .5); else vfx.wake(x, z, .6); } }
+/** 命中頓幀：整個戰場一起慢下來，不影響判定順序 */
+let stopT = 0; const freeze = s => { stopT = Math.max(stopT, s); };
+const from3 = (x, z) => { const d = Math.hypot(x - P.pos.x, z - P.pos.z) || 1; return { x: (x - P.pos.x) / d, y: .15, z: (z - P.pos.z) / d }; };
 /** 地面預警圈：從外緣向內填滿，填滿時判定 */
-function marker(x, z, r, sec, arc = Math.PI * 2, yaw = 0) { const m = new THREE.MeshBasicMaterial({ color: 0xe2461c, transparent: true, opacity: .32, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }), rot = yaw - arc / 2 + Math.PI / 2, gs = [new THREE.CircleGeometry(r, 40, 0, arc), new THREE.RingGeometry(r * .955, r, 48, 1, 0, arc)], o = new THREE.Group(); const fill = new THREE.Mesh(gs[0], m), edge = new THREE.Mesh(gs[1], m.clone()); edge.material.opacity = .85; o.add(fill, edge); o.position.set(x, Math.max(floorAt(x, z), 0) + .12, z); o.rotation.set(-Math.PI / 2, 0, 0); for (const c of o.children) c.rotation.z = arc > 6 ? 0 : -Math.PI + yaw + Math.PI / 2 - arc / 2; scene.add(o); void rot; const f = { t: 0, life: sec, step(k) { fill.scale.setScalar(.05 + k * .95); }, end() { scene.remove(o); gs.forEach(g => g.dispose()); m.dispose(); edge.material.dispose(); }, aim(y) { for (const c of o.children) c.rotation.z = -Math.PI + y + Math.PI / 2 - arc / 2; }, move(nx, nz) { o.position.set(nx, Math.max(floorAt(nx, nz), 0) + .12, nz); } }; fx.push(f); return f; }
+function marker(x, z, r, sec, arc = Math.PI * 2, yaw = 0) { const o = vfx.marker(r, arc), u = o.material.uniforms, put = (x, z) => o.position.set(x, Math.max(floorAt(x, z), 0) + .13, z); put(x, z); o.rotation.y = yaw; const f = { t: 0, life: sec, step(k) { u.uK.value = k; u.uTime.value = T; }, end() { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }, aim(y) { o.rotation.y = y; }, move: put }; fx.push(f); return f; }
 
 // ── 對話、任務 ──
 const goals = [() => npcs[0].pos, () => nearestMob()?.pos, () => npcs[3].pos, () => world.gates.filter(g => !g.open).sort((a, b) => Math.hypot(a.x - P.pos.x, a.z - P.pos.z) - Math.hypot(b.x - P.pos.x, b.z - P.pos.z))[0], () => (Math.hypot(P.pos.x - ARENA.x, P.pos.z - ARENA.z) < ARENA.r ? boss.pos : { x: 0, z: ARENA.z + ARENA.r }), () => npcs[0].pos, () => null];
@@ -97,9 +104,12 @@ function attack(heavy) {
   autoAim(); if (!heavy) P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0; const dur = heavy ? .95 : [.42, .42, .55][P.combo]; P.act = dur; P.busy = heavy ? 'skill' : 'slash'; P.comboT = dur + .4; P.combat = 5;
   avatar?.setForm('combat', { animate: false }); avatar?.playAction(heavy ? 'SkillHorizontal' : ['Slash1', 'Slash2', 'Slash3'][P.combo], { duration: dur, fadeIn: .05 });
   sound.play('swing'); const combo = P.combo;
-  after(heavy ? .3 : .16, () => { if (P.dead) return; slashArc(heavy); const reach = heavy ? 4 : 3; let any = false; for (const f of foes()) { const dx = f.x - P.pos.x, dz = f.z - P.pos.z, d = Math.hypot(dx, dz), a = Math.abs(((Math.atan2(dx, dz) - P.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d - f.r > reach || (a > (heavy ? 1.7 : 1.15) && d > f.r)) continue; any = true; const crit = Math.random() < .12, dmg = Math.round((heavy ? 1080 : [380, 400, 520][combo]) * ATK * (.92 + Math.random() * .16) * (crit ? 1.5 : 1)); f.hit(dmg, heavy || crit); } if (any) { sound.play(heavy ? 'heavy' : 'hit'); cam.shake = heavy ? .22 : .08; avatar?.triggerHitstop(heavy ? .11 : .05); } });
+  after(heavy ? .3 : .16, () => { if (P.dead) return; slashArc(heavy); const reach = heavy ? 4 : 3; let any = false; for (const f of foes()) { const dx = f.x - P.pos.x, dz = f.z - P.pos.z, d = Math.hypot(dx, dz), a = Math.abs(((Math.atan2(dx, dz) - P.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d - f.r > reach || (a > (heavy ? 1.7 : 1.15) && d > f.r)) continue; any = true; const crit = Math.random() < .12, dmg = Math.round((heavy ? 1080 : [380, 400, 520][combo]) * ATK * (.92 + Math.random() * .16) * (crit ? 1.5 : 1)); f.hit(dmg, heavy || crit); } if (any) { sound.play(heavy ? 'heavy' : 'hit'); cam.shake = heavy ? .22 : .08; avatar?.triggerHitstop(heavy ? .11 : .05); freeze(heavy ? .085 : .045); } });
   return true;
 }
+/** 收招前 0.18 秒內的輸入先記著，一能動就出手 */
+let buffered = null;
+function press(f, a) { if (f(a)) return true; if (running && !paused && !talking && !P.dead && P.act > 0) buffered = { f, a, t: .18 }; return false; }
 function parry() { if (!canAct() || P.swim) return false; P.act = .55; P.busy = 'parry'; P.parry = .34; P.combat = 5; autoAim(); avatar?.setForm('combat', { animate: false }); avatar?.playAction('Parry', { duration: .5, loop: false }); return true; }
 function jump() { if (!running || paused || talking || P.dead || P.air > 0 || P.act > 0 || P.dodge > 0 || P.swim) return false; P.vy = 6.4; P.air = .01; return true; }
 function dodge() { if (!running || paused || talking || P.dead || P.busy === 'dodge' || (P.act > .2 && P.busy === 'skill')) return false; const m = moveDir(); P.dir.copy(m.lengthSq() ? m : new THREE.Vector3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw))); const back = !m.lengthSq(); if (!back) P.yaw = Math.atan2(P.dir.x, P.dir.z); P.act = .46; P.busy = 'dodge'; P.dodge = .36; P.inv = .32; avatar?.playAction(back ? 'DodgeBackstep' : 'DodgeRoll', { duration: .46, fadeIn: .04 }); puff(P.pos.x, P.pos.y + .1, P.pos.z, 5, .22); return true; }
@@ -110,8 +120,8 @@ function after(sec, fn) { fx.push({ t: 0, life: sec, step() {}, end: fn }); }
 /** 回傳 'parry' | 'dodge' | 'hit' */
 function hurt(dmg, { from, canParry = true, bleed = 0, jumpable = false } = {}) {
   if (P.dead || ended) return 'dodge'; if (P.inv > 0 || (jumpable && P.air > .35)) return 'dodge';
-  if (canParry && P.parry > 0) { sound.play('parry'); avatar?.playAction('ParryDeflect', { duration: .35 }); P.act = .1; P.inv = .5; cam.shake = .3; puff(P.pos.x + Math.sin(P.yaw), P.pos.y + 1.2, P.pos.z + Math.cos(P.yaw), 6, .12, 0xffe08a); damageText(P.pos.x, P.pos.y + 2.2, P.pos.z, L('彈反', 'PARRY'), 'big'); return 'parry'; }
-  P.hp -= dmg; P.inv = .55; P.combat = 5; if (bleed) P.bleed = Math.max(P.bleed, bleed); sound.play('hurt'); cam.shake = .35; $('hurt').style.opacity = .9; damageText(P.pos.x, P.pos.y + 2, P.pos.z, dmg, 'me'); if (from && P.busy !== 'skill') { P.act = .3; P.busy = 'stagger'; avatar?.playAction('HitStagger', { duration: .4 }); }
+  if (canParry && P.parry > 0) { sound.play('parry'); avatar?.playAction('ParryDeflect', { duration: .35 }); P.act = .1; P.inv = .5; cam.shake = .3; vfx.parry(P.pos.x + Math.sin(P.yaw), P.pos.y + 1.3, P.pos.z + Math.cos(P.yaw)); freeze(.12); damageText(P.pos.x, P.pos.y + 2.2, P.pos.z, L('彈反', 'PARRY'), 'big'); return 'parry'; }
+  P.hp -= dmg; P.inv = .55; P.combat = 5; if (bleed) P.bleed = Math.max(P.bleed, bleed); sound.play('hurt'); cam.shake = .35; freeze(.05); vfx.hit(P.pos.x, P.pos.y + 1.2, P.pos.z, { dir: from ? from3(2 * P.pos.x - from.pos.x, 2 * P.pos.z - from.pos.z) : null }); $('hurt').style.opacity = .9; damageText(P.pos.x, P.pos.y + 2, P.pos.z, dmg, 'me'); if (from && P.busy !== 'skill') { P.act = .3; P.busy = 'stagger'; avatar?.playAction('HitStagger', { duration: .4 }); }
   if (P.hp <= 0) die(); return 'hit';
 }
 function die() { P.hp = 0; P.dead = true; lock = null; stopInput(); avatar?.playAction('LowHpKneel', { loop: true }); showOver(L('你倒下了', 'You have fallen'), L('試玩版會送你回轉移門，任務進度保留，Boss 會重新開始。', 'This demo returns you to the gate. Quest progress is kept; the boss resets.'), L('回到汲脈鎮', 'Return to Veinwell'), respawn); }
@@ -123,7 +133,7 @@ const MAKE = { croc: createCroc, frog: createFrog, guard: createGuard };
 function spawnMob(s) {
   const def = MOB_DEF[s.kind], c = MAKE[s.kind](), e = label(); e.innerHTML = '<span></span><div class="hpb"><i></i></div>'; e.firstChild.textContent = `${tr(def.name)} Lv.${def.lv}`; scene.add(c.group);
   const m = { kind: s.kind, def, c, e, home: s, pos: new THREE.Vector3(s.x, 0, s.z), yaw: Math.random() * 6, hp: def.hp, state: 'idle', t: Math.random() * 3, clock: Math.random() * 9, tell: 0, strike: 0, dead: false, fall: 0, speed: 0, aggro: false, scale: c.group.scale.x, summoned: !!s.summoned, y: 0,
-    hit(d, big) { if (m.dead) return; m.hp -= d; m.aggro = true; damageText(m.pos.x, m.pos.y + 1.8, m.pos.z, d, big ? 'big' : ''); puff(m.pos.x, m.pos.y + .9, m.pos.z, 4, .13, 0x8a3a2a); if (big && m.state === 'tell') { m.state = 'rest'; m.t = .9; } if (m.hp <= 0) kill(m); } };
+    hit(d, big) { if (m.dead) return; m.hp -= d; m.aggro = true; damageText(m.pos.x, m.pos.y + 1.8, m.pos.z, d, big ? 'big' : ''); { const q = from3(m.pos.x, m.pos.z); vfx.hit(m.pos.x - q.x * m.def.r * .6, m.pos.y + .9, m.pos.z - q.z * m.def.r * .6, { heavy: big, dir: q }); } if (big && m.state === 'tell') { m.state = 'rest'; m.t = .9; } if (m.hp <= 0) kill(m); } };
   mobs.push(m); return m;
 }
 function kill(m) { m.dead = true; m.t = 0; if (lock === m) lock = null; if (save.step === 1 && NEED[m.kind]) { save[m.kind] = Math.min(NEED[m.kind], save[m.kind] + 1); persist(); drawQuest(); if (save.croc >= NEED.croc && save.frog >= NEED.frog) advance(2); } }
@@ -135,7 +145,7 @@ function updateMob(m, dt) {
   const safe = P.dead || isSafe(P.pos.x, P.pos.z) || (!m.summoned && (Math.hypot(m.pos.x - m.home.x, m.pos.z - m.home.z) > 36 || boss.active)); if (safe) m.aggro = false; else if (d < (croc ? (P.swim ? 21 : 12) : 14) || m.summoned) m.aggro = true;
   const h = height(m.pos.x, m.pos.z), swim = h < -.7, sp = swim ? def.swim : def.speed, turn = (a, k) => { m.yaw += (((a - m.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * k); }; let go = 0;
   if (m.state === 'idle') { if (m.aggro) { turn(Math.atan2(dx, dz), 5); if (d > def.range * .85) go = sp; else if (m.t <= 0) { m.state = 'tell'; m.t = def.tell; } } else { const hx = m.home.x + Math.sin(m.clock * .19) * 6 - m.pos.x, hz = m.home.z + Math.cos(m.clock * .15) * 6 - m.pos.z; if (Math.hypot(hx, hz) > 1) { turn(Math.atan2(hx, hz), 1.6); go = sp * .3; } } }
-  else if (m.state === 'tell') { m.tell = 1 - Math.max(0, m.t) / def.tell; if (m.tell < .75) turn(Math.atan2(dx, dz), 4.5); if (m.t <= 0) { m.state = 'strike'; m.t = .34; m.did = false; sound.play(croc ? 'snap' : 'swing'); if (swim) puff(m.pos.x, .1, m.pos.z, 10, .4); } }
+  else if (m.state === 'tell') { m.tell = 1 - Math.max(0, m.t) / def.tell; if (m.tell < .75) turn(Math.atan2(dx, dz), 4.5); if (m.t <= 0) { m.state = 'strike'; m.t = .34; m.did = false; sound.play(croc ? 'snap' : 'swing'); if (swim) vfx.splash(m.pos.x + Math.sin(m.yaw) * 1.2, m.pos.z + Math.cos(m.yaw) * 1.2, .95); } }
   else if (m.state === 'strike') { m.tell = 0; m.strike = Math.sin((1 - Math.max(0, m.t) / .34) * Math.PI); go = def.dash; if (!m.did && d < def.hitR && m.t < .26) { m.did = true; const r = hurt(def.dmg, { from: m, bleed: def.bleed || 0 }); if (r === 'parry') { m.state = 'rest'; m.t = 2; m.hit(300, true); } } if (m.t <= 0 && m.state === 'strike') { m.state = 'rest'; m.t = 1.1 + Math.random() * .8; } }
   else { m.tell *= .85; m.strike *= .8; if (m.t <= 0) { m.state = 'idle'; m.t = .3; } }
   const ox = m.pos.x, oz = m.pos.z; m.pos.x += Math.sin(m.yaw) * go * dt; m.pos.z += Math.cos(m.yaw) * go * dt; world.collide(m.pos, def.r * .7); if (isSafe(m.pos.x, m.pos.z)) { m.pos.x = ox; m.pos.z = oz; } if (d < def.r + .45 && !P.dead) { m.pos.x -= dx / (d || 1) * dt * 3; m.pos.z -= dz / (d || 1) * dt * 3; }
@@ -149,12 +159,12 @@ const boss = (() => {
   const c = createQilike(); scene.add(c.group); const s = c.state, home = new THREE.Vector3(ARENA.x, 0, ARENA.z - 10);
   const b = { c, pos: home.clone(), yaw: 0, hp: BOSS.hp, active: false, dead: false, under: false, sink: 0, mode: 'sleep', t: 0, dur: 1, phase: 1, fall: 0, last: '', aim: new THREE.Vector3(), mark: null, combo: 0, spd: 0, queue: null };
   const setMode = (m, t = 0) => { b.mode = m; b.t = b.dur = t; };
-  b.hit = (d, big) => { if (b.dead || !b.active) return; d = Math.round(d * (b.mode === 'stun' ? 1.8 : 1)); b.hp = Math.max(0, b.hp - d); const a = Math.atan2(P.pos.x - b.pos.x, P.pos.z - b.pos.z); damageText(b.pos.x + Math.sin(a) * 2.2, 2.6, b.pos.z + Math.cos(a) * 2.2, d, big || b.mode === 'stun' ? 'big' : ''); puff(b.pos.x + Math.sin(a) * 2, 1.4, b.pos.z + Math.cos(a) * 2, 5, .16, 0x8a3a2a); bars(); const f = b.hp / BOSS.hp, p = f <= .25 ? 3 : f <= .6 ? 2 : 1; if (p > b.phase) { b.phase = p; bars(); b.queue = 'roar'; toast(p === 2 ? L('琦利克沉入水中，侍衛從兩側圍了上來', 'Qilike slips under. His guards close in') : L('雨聲蓋過一切，連水面都安靜了', 'Rain swallows everything. Even the water is still')); } if (b.hp <= 0) win(); };
+  b.hit = (d, big) => { if (b.dead || !b.active) return; d = Math.round(d * (b.mode === 'stun' ? 1.8 : 1)); b.hp = Math.max(0, b.hp - d); const a = Math.atan2(P.pos.x - b.pos.x, P.pos.z - b.pos.z); damageText(b.pos.x + Math.sin(a) * 2.2, 2.6, b.pos.z + Math.cos(a) * 2.2, d, big || b.mode === 'stun' ? 'big' : ''); vfx.hit(b.pos.x + Math.sin(a) * 2, 1.4, b.pos.z + Math.cos(a) * 2, { heavy: big, dir: { x: -Math.sin(a), y: .15, z: -Math.cos(a) } }); bars(); const f = b.hp / BOSS.hp, p = f <= .25 ? 3 : f <= .6 ? 2 : 1; if (p > b.phase) { b.phase = p; bars(); b.queue = 'roar'; toast(p === 2 ? L('琦利克沉入水中，侍衛從兩側圍了上來', 'Qilike slips under. His guards close in') : L('雨聲蓋過一切，連水面都安靜了', 'Rain swallows everything. Even the water is still')); } if (b.hp <= 0) win(); };
   function bars() { const per = BOSS.hp / BOSS.bars; [...$('boss-bars').children].forEach((e, i) => { e.firstChild.style.width = clamp((b.hp - per * i) / per, 0, 1) * 100 + '%'; }); $('boss-phase').textContent = L(`第 ${b.phase} 階段`, `Phase ${b.phase}`); }
   $('boss-name').textContent = tr(BOSS.name); $('boss-bars').innerHTML = '<div><i></i></div>'.repeat(BOSS.bars);
   const clearMark = () => { if (b.mark) b.mark.t = b.mark.life; b.mark = null; }, clearGuards = () => mobs.filter(m => m.summoned).forEach(removeMob);
   b.reset = () => { clearMark(); clearGuards(); Object.assign(b, { hp: BOSS.hp, active: false, dead: false, under: false, sink: 0, phase: 1, fall: 0, queue: null, yaw: 0, combo: 0, last: '' }); setMode('sleep'); b.pos.copy(home); Object.assign(s, { mode: '', coil: 0, bite: 0, tail: 0, stun: 0, roll: 0 }); $('boss').hidden = true; bars(); };
-  function win() { b.dead = true; ended = true; lock = null; clearMark(); mobs.filter(m => m.summoned && !m.dead).forEach(kill); Object.assign(s, { mode: '', coil: 0, bite: 0, tail: 0, stun: 0 }); sound.play('roar'); after(1, () => sound.play('win')); cam.shake = .6; save.cleared = true; if (save.step === 4) save.step = 5; persist(); drawQuest(); recordClear();
+  function win() { freeze(.16); b.dead = true; ended = true; lock = null; clearMark(); mobs.filter(m => m.summoned && !m.dead).forEach(kill); Object.assign(s, { mode: '', coil: 0, bite: 0, tail: 0, stun: 0 }); sound.play('roar'); after(1, () => sound.play('win')); cam.shake = .6; save.cleared = true; if (save.step === 4) save.step = 5; persist(); drawQuest(); recordClear();
     after(3.6, () => { $('boss').hidden = true; showOver('Congratulations!!', L(`鱷魚王琦利克倒下，雨停了，鳥叫從林子深處傳回來。Last Attack 獎勵：${BOSS.la.zh}。回汲脈鎮向塔莉亞回報吧。`, `The Crocodile King has fallen. The rain stops and birds call again. Last Attack bonus: ${BOSS.la.en}. Report back to Talia.`), L('繼續', 'Continue'), () => { ended = false; b.active = false; }); }); }
   const local = (r, a = 0) => [b.pos.x + Math.sin(b.yaw + a) * r, b.pos.z + Math.cos(b.yaw + a) * r], angle = () => Math.abs(((Math.atan2(P.pos.x - b.pos.x, P.pos.z - b.pos.z) - b.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI), dist = () => Math.hypot(P.pos.x - b.pos.x, P.pos.z - b.pos.z);
   function summon() { for (const k of [-1, 1]) { const m = spawnMob({ kind: 'guard', x: ARENA.x + k * 22, z: ARENA.z + 4, summoned: true }); m.aggro = true; puff(m.pos.x, .1, m.pos.z, 14, .8); } }
@@ -165,12 +175,12 @@ const boss = (() => {
     if (a === 'bite') { const sec = (b.combo > 0 ? 1 : 1.2) * k; b.mark = marker(b.pos.x, b.pos.z, 8.4, sec, 1.25, b.yaw); setMode('tell', sec); }
     if (a === 'tail') { b.mark = marker(b.pos.x, b.pos.z, 10.5, 1 * k, 4.4, b.yaw + Math.PI); setMode('tell', 1 * k); }
     if (a === 'charge') { b.mark = marker(...local(8), 2.6, 1.05 * k); setMode('tell', 1.05 * k); sound.play('roar'); }
-    if (a === 'dive') { setMode('dive', 1); sound.play('splash'); for (let i = 0; i < 3; i++) puff(b.pos.x, .1, b.pos.z, 12, .9); }
+    if (a === 'dive') { setMode('dive', 1); sound.play('splash'); vfx.splash(b.pos.x, b.pos.z, 2.2); for (let i = 0; i < 5; i++) after(i * .12, () => vfx.splash(...local(4 - i * 2.2), 1.2)); }
   }
   function strike() {
     const a = s.mode; b.mark = null;
-    if (a === 'bite') { setMode('strike', .36); sound.play('snap'); cam.shake = .3; after(.1, () => { if (b.dead || !b.active) return; { const [x, z] = local(6); puff(x, .1, z, 10, .5); } if (dist() < 8.6 && angle() < .72) { const r = hurt(1580, { from: b, bleed: 10 }); if (r === 'parry') { setMode('stun', 4); s.bite = 0; b.combo = 0; toast(L('下顎被架住了，全力輸出', 'His jaw is locked open. Go all in')); } } }); }
-    if (a === 'tail') { setMode('strike', .5); sound.play('heavy'); after(.16, () => { if (b.dead || !b.active) return; for (const q of [-.9, 0, .9]) { const [x, z] = local(8, Math.PI + q); puff(x, .1, z, 8, .7); } cam.shake = .35; if (dist() < 10.7 && angle() > .92) hurt(980, { from: b, canParry: false, jumpable: true }); }); }
+    if (a === 'bite') { setMode('strike', .36); sound.play('snap'); cam.shake = .3; after(.1, () => { if (b.dead || !b.active) return; { const [x, z] = local(6); vfx.splash(x, z, 1.5); vfx.shock(x, 1.2, z, 4, 1); for (const q of [-.35, .35]) vfx.splash(...local(5.2, q), .8); } if (dist() < 8.6 && angle() < .72) { const r = hurt(1580, { from: b, bleed: 10 }); if (r === 'parry') { setMode('stun', 4); s.bite = 0; b.combo = 0; toast(L('下顎被架住了，全力輸出', 'His jaw is locked open. Go all in')); } } }); }
+    if (a === 'tail') { setMode('strike', .5); sound.play('heavy'); after(.16, () => { if (b.dead || !b.active) return; for (let i = 0; i < 9; i++) after(i * .022, () => vfx.splash(...local(7 + Math.random() * 2.4, Math.PI + s.side * (i / 8 - .5) * 3.4), .75 + Math.random() * .6, .03, 1.25)); vfx.slam(...(([x, z]) => [x, 0, z])(local(5, Math.PI)), 7); cam.shake = .35; if (dist() < 10.7 && angle() > .92) hurt(980, { from: b, canParry: false, jumpable: true }); }); }
     if (a === 'charge') { setMode('charge', 1.5); b.did = false; }
   }
   b.update = (dt, t) => {
@@ -184,12 +194,12 @@ const boss = (() => {
       case 'walk': { s.coil *= .85; const off = turn(b.phase === 3 ? 2 : 1.5); if (b.queue === 'roar') { b.queue = null; if (b.phase === 2) summon(); sound.play('roar'); cam.shake = .5; begin('dive'); break; } if (d > 6.4 && off < 1.1) go = b.phase === 3 ? 6 : 4.4; if (b.t <= 0 && (d < 8 || b.t < -1.8)) begin(choose(d)); break; }
       case 'tell': s.coil = Math.min(1, k * 1.4); if (s.mode === 'bite' && k < .55) { turn(1.9); b.mark?.aim(b.yaw); } if (s.mode === 'charge' && k < .75) { turn(2.6); b.mark?.move(...local(8)); } if (b.t <= 0) strike(); break;
       case 'strike': s.coil *= .7; if (s.mode === 'bite') { s.bite = Math.max(.01, k); go = k < .5 ? 9 : 0; } if (s.mode === 'tail') s.tail = Math.max(.01, Math.min(1, k * 1.5)); if (b.t <= 0) { const chain = s.mode === 'bite' && b.phase === 3 && b.combo < 2; s.bite = 0; if (chain) { b.combo++; begin('bite'); } else { b.combo = 0; setMode('rest', b.phase === 3 ? .95 : 1.3); } } break;
-      case 'charge': { s.coil = .5; go = 17; if (Math.random() < dt * 30) puff(b.pos.x, .1, b.pos.z, 6, .6); if (!b.did && d < 3.8) { b.did = true; hurt(1300, { from: b, canParry: false }); } const e = Math.hypot(b.pos.x - ARENA.x, b.pos.z - ARENA.z); if (e > ARENA.r - 7.4 && Math.sin(b.yaw) * (b.pos.x - ARENA.x) + Math.cos(b.yaw) * (b.pos.z - ARENA.z) > 0) { setMode('stun', 3); s.coil = 0; sound.play('heavy'); cam.shake = .7; const [x, z] = local(5); puff(x, 1, z, 16, .7, 0x6d5a42); toast(L('他撞上巨根，暈過去了', 'He hits the roots and reels')); } else if (b.t <= 0) { s.coil = 0; setMode('rest', 1.2); } break; }
+      case 'charge': { s.coil = .5; go = 17; if (Math.random() < dt * 16) for (const q of [-.42, .42]) { const [x, z] = local(4.6, q); vfx.splash(x, z, 1.1, .03, 1.1); } if (Math.random() < dt * 10) vfx.wake(...local(5, Math.PI), 1.8); if (!b.did && d < 3.8) { b.did = true; hurt(1300, { from: b, canParry: false }); } const e = Math.hypot(b.pos.x - ARENA.x, b.pos.z - ARENA.z); if (e > ARENA.r - 7.4 && Math.sin(b.yaw) * (b.pos.x - ARENA.x) + Math.cos(b.yaw) * (b.pos.z - ARENA.z) > 0) { setMode('stun', 3); s.coil = 0; sound.play('heavy'); cam.shake = .7; const [x, z] = local(5); vfx.dust(x, 1, z, 1.6, 0x7d6a50); vfx.chips(x, 2, z, 40, 0x5a4530, 1.6); vfx.slam(x, 0, z, 6); freeze(.1); toast(L('他撞上巨根，暈過去了', 'He hits the roots and reels')); } else if (b.t <= 0) { s.coil = 0; setMode('rest', 1.2); } break; }
       case 'stun': s.coil = s.tail = 0; s.stun = Math.min(1, s.stun + dt * 5); if (b.t <= 0) setMode('rest', .4); break;
       case 'rest': s.stun *= .85; s.tail = s.tail > 0 ? Math.max(0, s.tail - dt * 1.4) : 0; s.coil *= .8; if (b.t <= 0) { Object.assign(s, { mode: '', stun: 0, tail: 0, coil: 0 }); setMode('walk', b.phase === 3 ? .15 : .5); } break;
       case 'dive': b.sink = k; b.under = k > .45; if (b.t <= 0) setMode('hunt', 2.6); break; // 潛入水下，只留一道尾波
-      case 'hunt': b.sink = 1; turn(6); if (d > .6) { b.pos.x += dx / d * 7.2 * dt; b.pos.z += dz / d * 7.2 * dt; } if (Math.random() < dt * 28) puff(b.pos.x, .04, b.pos.z, 5, .36); if (b.t <= 0) { b.mark = marker(b.pos.x, b.pos.z, 5, .95); setMode('burst', .95); } break;
-      case 'burst': if (Math.random() < dt * 40) puff(b.pos.x + (Math.random() - .5) * 5, .05, b.pos.z + (Math.random() - .5) * 5, 3, .3); if (b.t <= 0) { b.mark = null; b.under = false; if (inCircle(b.pos.x, b.pos.z, 5)) hurt(1450, { from: b, canParry: false, bleed: 6 }); for (let i = 0; i < 3; i++) puff(b.pos.x, .3, b.pos.z, 16, 1.3); sound.play('splash'); sound.play('snap'); cam.shake = .8; setMode('emerge', .5); } break;
+      case 'hunt': b.sink = 1; turn(6); if (d > .6) { b.pos.x += dx / d * 7.2 * dt; b.pos.z += dz / d * 7.2 * dt; } if (Math.random() < dt * 14) vfx.wake(b.pos.x, b.pos.z, 1.5); if (Math.random() < dt * 5) vfx.splash(b.pos.x, b.pos.z, .7); if (b.t <= 0) { b.mark = marker(b.pos.x, b.pos.z, 5, .95); setMode('burst', .95); } break;
+      case 'burst': if (Math.random() < dt * 24) vfx.wake(b.pos.x + (Math.random() - .5) * 6, b.pos.z + (Math.random() - .5) * 6, .5 + k * .7); if (b.t <= 0) { b.mark = null; b.under = false; if (inCircle(b.pos.x, b.pos.z, 5)) hurt(1450, { from: b, canParry: false, bleed: 6 }); vfx.splash(b.pos.x, b.pos.z, 3.4, .03, 1.35); for (let i = 0; i < 7; i++) vfx.splash(b.pos.x + Math.sin(i * .9) * 3.4, b.pos.z + Math.cos(i * .9) * 3.4, 1.2 + Math.random() * .7, .03, 1.2); vfx.slam(b.pos.x, 0, b.pos.z, 8); freeze(.05); sound.play('splash'); sound.play('snap'); cam.shake = .8; setMode('emerge', .5); } break;
       case 'emerge': b.sink = Math.max(0, 1 - k * 1.4); s.mode = 'bite'; s.coil = 1 - k; if (b.t <= 0) { b.sink = 0; s.mode = ''; setMode('rest', 1.4); } break;
     }
     b.pos.x += Math.sin(b.yaw) * go * dt; b.pos.z += Math.cos(b.yaw) * go * dt; const ax = b.pos.x - ARENA.x, az = b.pos.z - ARENA.z, ad = Math.hypot(ax, az), lim = ARENA.r - 7; if (ad > lim) { b.pos.x = ARENA.x + ax / ad * lim; b.pos.z = ARENA.z + az / ad * lim; }
@@ -218,16 +228,16 @@ addEventListener('keydown', e => {
   if (paused || talking) return; if (e.target.closest?.('button') && ['Space', 'Enter', 'Tab'].includes(e.code)) return;
   if (DIR[e.code]) { input[DIR[e.code]] = 1; e.preventDefault(); return; }
   if (e.code === 'ShiftLeft') { P.sprint = true; return; } if (e.repeat) return;
-  const f = { Space: dodge, KeyE: interact, KeyF: crystal, KeyG: antidote, KeyC: jump, Tab: toggleLock }[e.code]; if (f) { e.preventDefault(); f(); }
+  const f = { Space: dodge, KeyE: interact, KeyF: crystal, KeyG: antidote, KeyC: jump, Tab: toggleLock }[e.code]; if (f) { e.preventDefault(); press(f); }
 });
 addEventListener('keyup', e => { if (DIR[e.code]) input[DIR[e.code]] = 0; if (e.code === 'ShiftLeft') P.sprint = false; });
 addEventListener('blur', stopInput); document.addEventListener('visibilitychange', () => document.hidden && stopInput());
 let drag = null; const look = (dx, dy) => { cam.yaw -= dx * .0052; cam.pitch = clamp(cam.pitch + dy * .0036, -.25, 1.1); };
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 if (!touch) {
-  canvas.addEventListener('pointerdown', e => { canvas.focus({ preventScroll: true }); if (e.button === 2) { parry(); return; } if (e.button) return; drag = { x: e.clientX, y: e.clientY, moved: 0, t: performance.now() }; input.charge = 1; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => { canvas.focus({ preventScroll: true }); if (e.button === 2) { press(parry); return; } if (e.button) return; drag = { x: e.clientX, y: e.clientY, moved: 0, t: performance.now() }; input.charge = 1; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if (!drag || paused) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.hypot(dx, dy); drag.x = e.clientX; drag.y = e.clientY; if (drag.moved > 7) { input.charge = 0; look(dx, dy); } });
-  canvas.addEventListener('pointerup', e => { if (!drag || e.button) return; const d = drag; drag = null; input.charge = 0; if (d.moved <= 7) attack(performance.now() - d.t > 380); }); canvas.addEventListener('pointercancel', () => { drag = null; input.charge = 0; });
+  canvas.addEventListener('pointerup', e => { if (!drag || e.button) return; const d = drag; drag = null; input.charge = 0; if (d.moved <= 7) press(attack, performance.now() - d.t > 380); }); canvas.addEventListener('pointercancel', () => { drag = null; input.charge = 0; });
   canvas.addEventListener('wheel', e => { cam.dist = clamp(cam.dist + e.deltaY * .006, 3.2, 13); e.preventDefault(); }, { passive: false });
 }
 let hud = null;
@@ -268,12 +278,12 @@ function drawMap(dt) { if ((mapT -= dt) > 0) return; mapT = .1; const c = $('map
 // ── 主迴圈 ──
 const v = new THREE.Vector3(), look3 = new THREE.Vector3(); let bannerT = 0, night = 0;
 function updatePlayer(dt) {
-  for (const k of ['act', 'inv', 'parry', 'comboT', 'combat', 'dodge']) P[k] = Math.max(0, P[k] - dt); if (P.act <= 0) P.busy = '';
+  for (const k of ['act', 'inv', 'parry', 'comboT', 'combat', 'dodge']) P[k] = Math.max(0, P[k] - dt); if (P.act <= 0) P.busy = ''; if (buffered && (buffered.t -= dt) < 0) buffered = null; if (buffered && P.act <= 0) { const q = buffered; buffered = null; q.f(q.a); }
   const f0 = floorAt(P.pos.x, P.pos.z); P.swim = f0 < DEEP && P.air <= 0; P.wade = clamp(-f0 / 1.2, 0, 1);
   const m = P.dead || talking ? v.set(0, 0, 0) : moveDir(), moving = m.lengthSq() > 0, slow = P.swim ? .52 : 1 - P.wade * .42, sp = (P.dodge > 0 ? 11 : P.act > 0 ? (P.busy === 'slash' ? 1.6 : 0) : moving ? (P.sprint ? 9.4 : 5.2) : 0) * slow;
   if (P.dodge > 0) P.pos.addScaledVector(P.dir, sp * dt); else if (moving && sp) { const a = Math.atan2(m.x, m.z); if (P.act <= 0) P.yaw += (((a - P.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 13); P.pos.addScaledVector(m, sp * dt); }
   world.collide(P.pos, .42); const f1 = Math.max(floorAt(P.pos.x, P.pos.z), -1.28 + Math.sin(T * 2) * .05); if (f1 < P.base - 1.1 && f1 < 0 && P.air <= 0) { sound.play('splash'); puff(P.pos.x, 0, P.pos.z, 12, .4); } P.base += (f1 - P.base) * Math.min(1, dt * (f1 > P.base ? 13 : 16)); P.pos.y = P.base;
-  if (P.wade > .1 && moving && (P.wet -= dt) < 0) { P.wet = .34; puff(P.pos.x, .02, P.pos.z, 4, .16); }
+  if (P.wade > .1 && moving && (P.wet -= dt) < 0) { P.wet = P.swim ? .4 : P.sprint ? .2 : .3; vfx.wake(P.pos.x, P.pos.z, .35 + P.wade * .35 + (P.sprint ? .15 : 0)); }
   if (P.air > 0) { P.vy -= 17 * dt; P.air = Math.max(0, P.air + P.vy * dt); P.pos.y += P.air; }
   P.speed += ((P.dodge > 0 || P.act > 0 ? 0 : sp) - P.speed) * Math.min(1, dt * 11); P.phase += P.speed * dt * 1.55;
   if (P.bleed > 0) { P.bleed -= dt; P.hp -= dt * HP * .012; if (P.hp <= 0 && !P.dead) die(); } else if (P.combat <= 0 && !P.dead) P.hp = Math.min(HP, P.hp + HP * dt * (isSafe(P.pos.x, P.pos.z) ? .12 : .025));
@@ -301,6 +311,15 @@ function step(dt) {
   for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; const k = Math.min(1, f.t / f.life); f.step(k); if (k >= 1) { fx.splice(fx.indexOf(f), 1); f.end?.(); } }
   updateCamera(dt); findTarget();
 }
+/** 常駐氣氛：水面低霧、雨點漣漪、潛伏鱷魚的水紋、Boss 身上滴落的水 */
+let mistT = 0, rainT = 0;
+function ambience(dt) {
+  const low = tier() === 'low', g = world.gloom.v, C = camera.position, at = r => { const a = cam.yaw + Math.PI + (Math.random() - .5) * 1.9, d = 5 + Math.random() * r; return [C.x + Math.sin(a) * d, C.z + Math.cos(a) * d]; };
+  if ((mistT -= dt) < 0) { mistT = low ? 1.1 : .42; const [x, z] = at(34), f = floorAt(x, z); if (f < 0) vfx.drift(x, .5 + Math.random() * .7, z, 6 + Math.random() * 6, 0xd3e0d6, { alpha: .1 + g * .13, life: 6, wind: [.5, .2], ground: 0 }); }
+  if (g > .5 && (rainT -= dt) < 0) { rainT = (low ? .12 : .035) / clamp((g - .45) * 2, .2, 1); const [x, z] = at(13), f = floorAt(x, z); if (f < 0) { vfx.ripple(x, z, .22, .5); vfx.add(vfx.K.crown, x, .02, z, { life: .22, size: .26, aux: 1, color: 0xe4efe8, alpha: .8, in: .01, hold: .8 }); } else vfx.add(vfx.K.crown, x, f + .02, z, { life: .18, size: .2, aux: .8, color: 0xe4efe8, alpha: .7, in: .01, hold: .8 }); }
+  for (const m of mobs) if (!m.dead && m.pos.y < .1 && m.pos.distanceToSquared(P.pos) < 900 && Math.random() < dt * 1.6 && floorAt(m.pos.x, m.pos.z) < -.1) vfx.ripple(m.pos.x, m.pos.z, 1.4, .4);
+  if (boss.active && !boss.dead && !boss.under && Math.random() < dt * 26) { const a = Math.random() * 6.28, r = Math.random() * 1.6, o = (Math.random() - .5) * 8; vfx.add(vfx.K.drop, boss.pos.x + Math.sin(boss.yaw) * o + Math.cos(a) * r, 1.4 + Math.random() * 1.6, boss.pos.z + Math.cos(boss.yaw) * o + Math.sin(a) * r, { g: 11, life: 1.4, size: .05, aux: .2, color: 0xd9e8df, ground: 0, hold: .95, land: q => vfx.ripple(q.x, q.z, .35, .4) }); }
+}
 function hudFrame(dt) {
   for (const n of npcs) place(n.e, n.pos.x, n.pos.y + (n.short ? 1.95 : 2.25), n.pos.z, 26);
   $('hp').style.width = P.hp / HP * 100 + '%'; $('hp').style.background = P.hp / HP < .25 ? '#c8321e' : P.hp / HP < .5 ? '#d9a21e' : ''; $('hpn').textContent = `${Math.ceil(P.hp)} / ${HP}`; $('poison').hidden = P.bleed <= 0; $('poison').textContent = L(`流血 ${Math.ceil(P.bleed)}`, `Bleeding ${Math.ceil(P.bleed)}`);
@@ -312,13 +331,13 @@ function hudFrame(dt) {
 }
 const FOG = new THREE.Color(0x9fb79c); let last = 0;
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
-  if (running && !paused) step(dt); else if (!running) { T += dt; updateCamera(dt); avatar?.update(dt, { speed: 0 }); npcs.forEach(n => n.pose(T, 0)); }
+  requestAnimationFrame(frame); const raw = (now - last) / 1000 || 0, dt = Math.min(.05, raw); last = now; if (running && !paused) watchSpeed(raw);
+  if (running && !paused) { if (stopT > 0) { stopT -= dt; step(dt * .06); } else step(dt); vfx.update(stopT > 0 ? dt * .35 : dt, camera.position); ambience(dt); } else if (!running) { T += dt; updateCamera(dt); avatar?.update(dt, { speed: 0 }); npcs.forEach(n => n.pose(T, 0)); }
   if (sky) { sky.update(clock.tick(dt), dt); sky.applyLighting({ sun, hemi, fog: scene.fog, scene, distance: 120, target: P.pos }); night = clamp((1.1 - sun.intensity) / 1.1, 0, 1); scene.environmentIntensity = 1.5 + night * .8; hemi.intensity *= 1.75; const low = 1 - THREE.MathUtils.smoothstep((sun.position.y - P.pos.y) / 120, .12, .55), dim = Math.max(night, low * .8); moon.intensity = dim * 4.2; hemi.intensity += dim * .8; hemi.intensity += night * 1.25; scene.environmentIntensity += night * .7; const g = world.gloom.v; sun.intensity *= 1.15 - g * .85; hemi.intensity *= 1 - g * .3; scene.environmentIntensity *= 1 - g * .35; }
   sun.target.position.copy(P.pos); sun.target.updateMatrixWorld();
   if (scene.fog?.density !== undefined) scene.fog.density = Math.max(scene.fog.density, .0052) + world.gloom.v * .007; scene.fog.color?.lerp(FOG, .45 * (1 - night));
-  world.update(paused ? 0 : dt, T, camera.position, night); sound.update(T, dt, { danger, gloom: world.gloom.v, night }); if (running) hudFrame(dt);
-  renderer.render(scene, camera);
+  world.update(paused ? 0 : dt, T, camera.position, night, P.pos); sound.update(T, dt, { danger, gloom: world.gloom.v, night }); if (running) hudFrame(dt);
+  vfx.light(sun, hemi, moon.intensity, scene.fog); if (tier() === 'low') renderer.render(scene, camera); else post.render(scene, camera, vfx.waves);
 }
 
 // ── 啟動 ──
@@ -334,6 +353,6 @@ async function boot() {
   P.base = P.pos.y = floorAt(P.pos.x, P.pos.z); avatar.group.position.copy(P.pos); avatar.group.rotation.y = P.yaw; camera.position.set(P.pos.x, P.pos.y + 3, P.pos.z + 7); look3.copy(P.pos).y += 1.5; last = performance.now(); requestAnimationFrame(frame);
   if (!(DEV && Q.get('skip') === '1')) { const login = launchLinkStartLogin({ floorNumber: 16, floorTitle: L('濕木雨林與鱷魚王', 'The Drowned Wetwood'), allowCustomId: true, muted: true }); $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 800); playerId = (await login).playerId || playerId; } else $('loading').remove();
   $('pid').textContent = playerId; $('plv').textContent = 'Lv.32'; $('hud').hidden = false; mountTouch(); running = true; paused = false; canvas.focus({ preventScroll: true }); sound.start(); addEventListener('pointerdown', () => sound.start(), { once: true });
-  if (DEV) window.__f016 = { HP,  P, cam, save, mobs, boss, world, prefs, clock, renderer, scene, sun, npcs, step, attack, parry, dodge, jump, interact, advance, drawQuest, get lock() { return lock; }, set lock(x) { lock = x; }, get target() { return target; }, set paused(x) { paused = x; }, get danger() { return danger; }, spawnMob, kill };
+  if (DEV) window.__f016 = { HP,  vfx, post, freeze, ambience, camera, P, cam, save, mobs, boss, world, prefs, clock, renderer, scene, sun, npcs, step, attack, parry, dodge, jump, interact, advance, drawQuest, get lock() { return lock; }, set lock(x) { lock = x; }, get target() { return target; }, set paused(x) { paused = x; }, get danger() { return danger; }, spawnMob, kill };
 }
 boot().catch(e => { console.error(e); $('load-text').textContent = L('載入失敗，請重新整理再試一次：', 'Loading failed. Please reload: ') + e.message; });

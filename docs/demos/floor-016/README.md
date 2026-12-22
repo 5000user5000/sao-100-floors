@@ -8,9 +8,30 @@
 
 | 檔案 | 內容 |
 | :--- | :--- |
-| `index.html`、`main.js`、`world.js`、`creatures.js`、`sound.js`、`data.js`、`style.css`、`sky.json` | 現行版本：濕木雨林與鱷魚王琦利克 |
+| `index.html`、`main.js`、`world.js`、`creatures.js`、`sound.js`、`data.js`、`vfx.js`、`detail.js`、`style.css`、`sky.json`、`assets/` | 現行版本：濕木雨林與鱷魚王琦利克 |
 | `classic.html`、`game.js`、`world-data.js` | 舊版世界（@roblox01011），原 `index.html` 改名 |
 | `boss.html` | 換殼隱者決戰（@roblox01011），現為野外菁英 |
+
+## 特效與材質
+
+| 檔案 | 內容 |
+| :--- | :--- |
+| `vfx.js` | 圖集粒子（全部粒子一次繪製）、筆絲刀光、地面預警、後製（光暈、折射震波、調色） |
+| `detail.js` | 地面細節、隨風的草、深淺與泡沫水面、轉移門漩渦 |
+| `assets/flow.webp` | 8×8 動畫圖集：塵團 32 格、水花 32 格 |
+| `assets/marks.webp` | 2×2 圖集：刀光筆絲、爆閃、飛濺環、雲霧 |
+| `assets/``ground*`、`planks`、`bark`、`thatch` | 可拼接材質 |
+| `assets/bake-*.py` | 產生上列貼圖的程式 |
+
+貼圖全部由 `bake-*.py` 運算產生，沒有外部素材，也不是生圖模型的輸出。手感參考 [miguels-revenge](https://github.com/Zzz12121/miguels-revenge) 的分層命中與頓幀做法，未使用該專案的檔案或程式碼。
+
+畫質「自動」在桌機用中、手機用低；桌機連續約 5 秒低於 30 幀會降為低。低畫質關閉後製並減少草與粒子。「減少動態」會關閉鏡頭震動與折射震波，並減弱閃光。
+
+### 換成 GPT 生成的遮罩
+
+用下列提示詞生成一張正方形圖，再執行 `python3 assets/bake-vfx.py assets 你的圖.png`，會取代 `marks.webp` 的四個形狀。
+
+> One square 2x2 grayscale VFX density-mask atlas, four equal precisely aligned quadrants, no borders, no text. Pure black background, white = full density, smooth density gradients, fine capillary detail. Top-left: horizontal brushed sword-slash filaments running left to right, brighter toward the lower part, touching both side edges. Top-right: sharp radial impact burst with uneven thin rays, centered. Bottom-left: top-down ring of splashing water with ragged droplets, hollow center. Bottom-right: soft wispy mist cloud fading out before the quadrant edge. Black, grey and white only.
 
 尚未實作：四個支線、店家買賣、室內。難度尚未經真人試玩調整。
 

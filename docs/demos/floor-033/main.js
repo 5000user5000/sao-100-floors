@@ -1,5 +1,6 @@
 // 第 33 層《鏽風荒漠與沉沙廢都》主程式。層主：@isc777。ai_assisted: true，human_reviewed: false。
 // 共用模組：Link Start（S01）、主角 Avatar（S03）、天空（S04）、共用存檔（S06）、觸控 HUD（S08）、HP 公式（S16），一律引用不複製。
+import { createVfx, createPost } from './vfx.js';
 import * as THREE from 'three';
 import { AincradClock } from '../../shared/sky/sky-core.js';
 import { AincradSky, loadSkyData, loadPreset } from '../../shared/sky/sky-render.js';
@@ -32,8 +33,10 @@ const sun = new THREE.DirectionalLight(0xfff0d8, 3), hemi = new THREE.Hemisphere
 sun.castShadow = true; sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 1, far: 260 });
 scene.add(sun, sun.target, hemi); scene.fog = new THREE.FogExp2(0xe0bd8c, .0032);
 const TIERS = { high: [1.55, 2048, 'high'], medium: [1.25, 2048, 'medium'], low: [.85, 1024, 'mobile'] };
-let sky = null; const tier = () => (TIERS[prefs.quality] ? prefs.quality : touch ? 'low' : 'medium');
-function applyQuality() { const [dpr, sh, sq] = TIERS[tier()]; renderer.setPixelRatio(Math.min(devicePixelRatio, dpr)); if (sun.shadow.mapSize.x !== sh) { sun.shadow.mapSize.set(sh, sh); sun.shadow.map?.dispose(); sun.shadow.map = null; } sky?.setQuality(sq); resize(); }
+let sky = null; let autoTier = touch ? 'low' : 'medium', slowT = 0; const tier = () => (TIERS[prefs.quality] ? prefs.quality : autoTier);
+/** 自動畫質：連續約 5 秒低於 30 幀就降為低畫質（關後製、減草與粒子） */
+function watchSpeed(raw) { if (DEV || autoTier === 'low' || TIERS[prefs.quality] || document.hidden || raw > .5) return; slowT = raw > .034 ? slowT + raw : Math.max(0, slowT - raw * 2); if (slowT > 5) { autoTier = 'low'; applyQuality(); } }
+function applyQuality() { vfx.setQuality(tier()); world.setQuality(tier()); const [dpr, sh, sq] = TIERS[tier()]; renderer.setPixelRatio(Math.min(devicePixelRatio, dpr)); if (sun.shadow.mapSize.x !== sh) { sun.shadow.mapSize.set(sh, sh); sun.shadow.map?.dispose(); sun.shadow.map = null; } sky?.setQuality(sq); resize(); }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
 
@@ -50,12 +53,16 @@ function label(cls = '') { const e = document.createElement('div'); e.className 
 const proj = new THREE.Vector3();
 function place(e, x, y, z, max = 60) { proj.set(x, y, z); const d = proj.distanceTo(camera.position); proj.project(camera); const on = proj.z < 1 && d < max && Math.abs(proj.x) < 1.1 && Math.abs(proj.y) < 1.1; e.style.display = on ? '' : 'none'; if (on) e.style.transform = `translate(${((proj.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - proj.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`; return on; }
 function damageText(x, y, z, text, cls = '') { const e = label('dmg ' + cls); e.textContent = text; fx.push({ t: 0, life: .9, step(k) { place(e, x, y + k * 1.3, z); e.style.opacity = 1 - k * k; }, end: () => e.remove() }); }
-const puffG = new THREE.IcosahedronGeometry(1, 1);
-function puff(x, y, z, n = 8, size = .5, color = 0xd8ad74) { const m = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: .7, roughness: 1, depthWrite: false }), g = new THREE.InstancedMesh(puffG, m, n), v = Array.from({ length: n }, () => [Math.random() * 6.28, .5 + Math.random() * 2.4, .4 + Math.random() * 1.8]), M = new THREE.Matrix4(); scene.add(g); fx.push({ t: 0, life: .85, step(k) { v.forEach(([a, r, h], i) => { const s = size * (.4 + k); M.makeScale(s, s, s).setPosition(x + Math.cos(a) * r * k * size * 3, y + h * k * size * 1.8, z + Math.sin(a) * r * k * size * 3); g.setMatrixAt(i, M); }); g.instanceMatrix.needsUpdate = true; m.opacity = .7 * (1 - k); }, end() { scene.remove(g); g.dispose(); m.dispose(); } }); }
+const vfx = createVfx(scene, { reduce: () => prefs.reduce }), post = createPost(renderer, { warm: [1.05, 1.01, .95], shade: [.97, .98, 1.05], bloom: .42 });
+/** 沙塵；n 與 size 沿用舊呼叫的大小感 */
+function puff(x, y, z, n = 8, size = .5, color) { vfx.dust(x, Math.max(y, height(x, z)), z, clamp(size * (.8 + n * .045), .2, 2.6), color ?? 0xe2b77c); }
 /** 劍技弧光 */
-function slashArc(heavy) { const m = new THREE.MeshBasicMaterial({ color: heavy ? 0x59c8ff : 0xffe9c4, transparent: true, opacity: .85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }), g = new THREE.RingGeometry(heavy ? 1.7 : 1.35, heavy ? 2.9 : 1.95, 30, 1, .5, heavy ? 2.9 : 2.1), a = new THREE.Mesh(g, m); a.rotation.order = 'YXZ'; const tilt = heavy ? 0 : [.3, -.45, .1][P.combo % 3]; scene.add(a); const yaw = P.yaw; fx.push({ t: 0, life: heavy ? .34 : .2, step(k) { a.position.copy(P.pos).y += 1.15; a.rotation.set(-Math.PI / 2 + tilt, yaw + Math.PI + (k - .5) * 1.5 * (P.combo % 2 ? -1 : 1), tilt * .6); m.opacity = .85 * (1 - k); }, end() { scene.remove(a); g.dispose(); m.dispose(); } }); }
+function slashArc(heavy) { vfx.arc(P.pos, P.yaw, { heavy, combo: P.combo }); if (heavy) for (const a of [-.9, 0, .9]) { const x = P.pos.x + Math.sin(P.yaw + a) * 2.3, z = P.pos.z + Math.cos(P.yaw + a) * 2.3; vfx.dust(x, height(x, z), z, .4, 0xe2b77c); } }
+/** 命中頓幀：整個戰場一起慢下來，不影響判定順序 */
+let stopT = 0; const freeze = s => { stopT = Math.max(stopT, s); };
+const from3 = (x, z) => { const d = Math.hypot(x - P.pos.x, z - P.pos.z) || 1; return { x: (x - P.pos.x) / d, y: .15, z: (z - P.pos.z) / d }; };
 /** 地面預警圈：從外緣向內填滿，填滿時判定 */
-function marker(x, z, r, sec, arc = Math.PI * 2, yaw = 0) { const m = new THREE.MeshBasicMaterial({ color: 0xe2461c, transparent: true, opacity: .32, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }), rot = yaw - arc / 2 + Math.PI / 2, gs = [new THREE.CircleGeometry(r, 40, 0, arc), new THREE.RingGeometry(r * .955, r, 48, 1, 0, arc)], o = new THREE.Group(); const fill = new THREE.Mesh(gs[0], m), edge = new THREE.Mesh(gs[1], m.clone()); edge.material.opacity = .85; o.add(fill, edge); o.position.set(x, height(x, z) + .1, z); o.rotation.set(-Math.PI / 2, 0, 0); for (const c of o.children) c.rotation.z = arc > 6 ? 0 : -Math.PI + yaw + Math.PI / 2 - arc / 2; scene.add(o); void rot; const f = { t: 0, life: sec, step(k) { fill.scale.setScalar(.05 + k * .95); }, end() { scene.remove(o); gs.forEach(g => g.dispose()); m.dispose(); edge.material.dispose(); }, move(nx, nz) { o.position.set(nx, height(nx, nz) + .1, nz); } }; fx.push(f); return f; }
+function marker(x, z, r, sec, arc = Math.PI * 2, yaw = 0) { const o = vfx.marker(r, arc), u = o.material.uniforms, put = (x, z) => o.position.set(x, height(x, z) + .13, z); put(x, z); o.rotation.y = yaw; const f = { t: 0, life: sec, step(k) { u.uK.value = k; u.uTime.value = T; }, end() { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }, aim(y) { o.rotation.y = y; }, move: put }; fx.push(f); return f; }
 
 // ── 對話、任務 ──
 const goals = [() => npcs[0].pos, () => nearestMob()?.pos, () => npcs[1].pos, () => world.bells.find(b => !b.rung), () => ARENA, () => npcs[0].pos, () => null];
@@ -96,9 +103,12 @@ function attack(heavy) {
   autoAim(); if (!heavy) P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0; const dur = heavy ? .95 : [.42, .42, .55][P.combo]; P.act = dur; P.busy = heavy ? 'skill' : 'slash'; P.comboT = dur + .4; P.combat = 5;
   avatar?.setForm('combat', { animate: false }); avatar?.playAction(heavy ? 'SkillHorizontal' : ['Slash1', 'Slash2', 'Slash3'][P.combo], { duration: dur, fadeIn: .05 });
   sound.play('swing'); const combo = P.combo;
-  after(heavy ? .3 : .16, () => { if (P.dead) return; slashArc(heavy); const reach = heavy ? 4 : 3; let any = false; for (const f of foes()) { const dx = f.x - P.pos.x, dz = f.z - P.pos.z, d = Math.hypot(dx, dz), a = Math.abs(((Math.atan2(dx, dz) - P.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d - f.r > reach || (a > (heavy ? 1.7 : 1.15) && d > f.r)) continue; any = true; const crit = Math.random() < .12, dmg = Math.round((heavy ? 1080 : [380, 400, 520][combo]) * (.92 + Math.random() * .16) * (crit ? 1.5 : 1)); f.hit(dmg, heavy || crit); } if (any) { sound.play(heavy ? 'heavy' : 'hit'); cam.shake = heavy ? .22 : .08; avatar?.triggerHitstop(heavy ? .11 : .05); } });
+  after(heavy ? .3 : .16, () => { if (P.dead) return; slashArc(heavy); const reach = heavy ? 4 : 3; let any = false; for (const f of foes()) { const dx = f.x - P.pos.x, dz = f.z - P.pos.z, d = Math.hypot(dx, dz), a = Math.abs(((Math.atan2(dx, dz) - P.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d - f.r > reach || (a > (heavy ? 1.7 : 1.15) && d > f.r)) continue; any = true; const crit = Math.random() < .12, dmg = Math.round((heavy ? 1080 : [380, 400, 520][combo]) * (.92 + Math.random() * .16) * (crit ? 1.5 : 1)); f.hit(dmg, heavy || crit); } if (any) { sound.play(heavy ? 'heavy' : 'hit'); cam.shake = heavy ? .22 : .08; avatar?.triggerHitstop(heavy ? .11 : .05); freeze(heavy ? .085 : .045); } });
   return true;
 }
+/** 收招前 0.18 秒內的輸入先記著，一能動就出手 */
+let buffered = null;
+function press(f, a) { if (f(a)) return true; if (running && !paused && !talking && !P.dead && P.act > 0) buffered = { f, a, t: .18 }; return false; }
 function parry() { if (!canAct()) return false; P.act = .55; P.busy = 'parry'; P.parry = .34; P.combat = 5; autoAim(); avatar?.setForm('combat', { animate: false }); avatar?.playAction('Parry', { duration: .5, loop: false }); return true; }
 function jump() { if (!running || paused || talking || P.dead || P.air > 0 || P.act > 0 || P.dodge > 0) return false; P.vy = 6.4; P.air = .01; return true; }
 function dodge() { if (!running || paused || talking || P.dead || P.busy === 'dodge' || (P.act > .2 && P.busy === 'skill')) return false; const m = moveDir(); P.dir.copy(m.lengthSq() ? m : new THREE.Vector3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw))); const back = !m.lengthSq(); if (!back) P.yaw = Math.atan2(P.dir.x, P.dir.z); P.act = .46; P.busy = 'dodge'; P.dodge = .36; P.inv = .32; avatar?.playAction(back ? 'DodgeBackstep' : 'DodgeRoll', { duration: .46, fadeIn: .04 }); puff(P.pos.x, P.pos.y + .1, P.pos.z, 5, .22); return true; }
@@ -109,8 +119,8 @@ function after(sec, fn) { fx.push({ t: 0, life: sec, step() {}, end: fn }); }
 /** 回傳 'parry' | 'dodge' | 'hit' */
 function hurt(dmg, { from, canParry = true, poison = 0 } = {}) {
   if (P.dead || ended) return 'dodge'; if (P.inv > 0) return 'dodge';
-  if (canParry && P.parry > 0) { sound.play('parry'); avatar?.playAction('ParryDeflect', { duration: .35 }); P.act = .1; P.inv = .5; cam.shake = .3; puff(P.pos.x + Math.sin(P.yaw), P.pos.y + 1.2, P.pos.z + Math.cos(P.yaw), 6, .12, 0xffe08a); damageText(P.pos.x, P.pos.y + 2.2, P.pos.z, L('彈反', 'PARRY'), 'big'); return 'parry'; }
-  P.hp -= dmg; P.inv = .55; P.combat = 5; if (poison) P.poison = Math.max(P.poison, poison); sound.play('hurt'); cam.shake = .35; $('hurt').style.opacity = .9; damageText(P.pos.x, P.pos.y + 2, P.pos.z, dmg, 'me'); if (from && P.busy !== 'skill') { P.act = .3; P.busy = 'stagger'; avatar?.playAction('HitStagger', { duration: .4 }); }
+  if (canParry && P.parry > 0) { sound.play('parry'); avatar?.playAction('ParryDeflect', { duration: .35 }); P.act = .1; P.inv = .5; cam.shake = .3; vfx.parry(P.pos.x + Math.sin(P.yaw), P.pos.y + 1.3, P.pos.z + Math.cos(P.yaw)); freeze(.12); damageText(P.pos.x, P.pos.y + 2.2, P.pos.z, L('彈反', 'PARRY'), 'big'); return 'parry'; }
+  P.hp -= dmg; P.inv = .55; P.combat = 5; if (poison) P.poison = Math.max(P.poison, poison); sound.play('hurt'); cam.shake = .35; freeze(.05); vfx.hit(P.pos.x, P.pos.y + 1.2, P.pos.z, { dir: from ? from3(2 * P.pos.x - from.pos.x, 2 * P.pos.z - from.pos.z) : null }); $('hurt').style.opacity = .9; damageText(P.pos.x, P.pos.y + 2, P.pos.z, dmg, 'me'); if (from && P.busy !== 'skill') { P.act = .3; P.busy = 'stagger'; avatar?.playAction('HitStagger', { duration: .4 }); }
   if (P.hp <= 0) die(); return 'hit';
 }
 function die() { P.hp = 0; P.dead = true; lock = null; stopInput(); avatar?.playAction('LowHpKneel', { loop: true }); showOver(L('你倒下了', 'You have fallen'), L('試玩版會送你回轉移門，任務進度保留，Boss 會重新開始。', 'This demo returns you to the gate. Quest progress is kept; the boss resets.'), L('回到鏽風鎮', 'Return to Rustwind'), respawn); }
@@ -121,7 +131,7 @@ function showOver(h, p, b, fn) { $('over-title').textContent = h; $('over-text')
 function spawnMob(s) {
   const def = MOB_DEF[s.kind], c = s.kind === 'wasp' ? createWasp() : createCrawler(), e = label(); e.innerHTML = '<span></span><div class="hpb"><i></i></div>'; e.firstChild.textContent = `${tr(def.name)} Lv.${def.lv}`; scene.add(c.group);
   const m = { kind: s.kind, def, c, e, home: s, pos: new THREE.Vector3(s.x, 0, s.z), yaw: Math.random() * 6, hp: def.hp, state: 'idle', t: Math.random() * 3, clock: Math.random() * 9, tell: 0, strike: 0, dead: false, fall: 0, speed: 0, aggro: false,
-    hit(d, big) { if (m.dead) return; m.hp -= d; m.aggro = true; damageText(m.pos.x, m.pos.y + 2.2, m.pos.z, d, big ? 'big' : ''); puff(m.pos.x, m.pos.y + 1.2, m.pos.z, 4, .13, 0xd9b04a); if (big && m.state === 'tell') { m.state = 'rest'; m.t = .9; } if (m.hp <= 0) kill(m); } };
+    hit(d, big) { if (m.dead) return; m.hp -= d; m.aggro = true; damageText(m.pos.x, m.pos.y + 2.2, m.pos.z, d, big ? 'big' : ''); { const q = from3(m.pos.x, m.pos.z); vfx.hit(m.pos.x - q.x * m.def.r * .6, m.pos.y + 1.2, m.pos.z - q.z * m.def.r * .6, { heavy: big, dir: q, blood: 0x8a6a1e }); } if (big && m.state === 'tell') { m.state = 'rest'; m.t = .9; } if (m.hp <= 0) kill(m); } };
   mobs.push(m); return m;
 }
 function kill(m) { m.dead = true; m.t = 0; if (lock === m) lock = null; if (save.step === 1) { save[m.kind] = Math.min(3, save[m.kind] + 1); persist(); drawQuest(); if (save.wasp >= 3 && save.crawler >= 3) advance(2); } }
@@ -144,21 +154,21 @@ const boss = (() => {
   const c = createScorpion(); scene.add(c.group); const s = c.state, home = new THREE.Vector3(ARENA.x, 0, ARENA.z - 8);
   const b = { c, pos: home.clone(), yaw: 0, hp: BOSS.hp, active: false, dead: false, under: false, sink: 0, mode: 'sleep', t: 0, phase: 1, fall: 0, last: '', moving: 0, aim: new THREE.Vector3(), mark: null };
   const setMode = (m, t = 0) => { b.mode = m; b.t = t; };
-  b.hit = (d, big) => { if (b.dead || !b.active) return; const stuck = b.mode === 'stuck'; d = Math.round(d * (stuck ? 1.8 : 1)); b.hp = Math.max(0, b.hp - d); const a = Math.atan2(P.pos.x - b.pos.x, P.pos.z - b.pos.z); damageText(b.pos.x + Math.sin(a) * 2.6, 2.8, b.pos.z + Math.cos(a) * 2.6, d, big || stuck ? 'big' : ''); puff(b.pos.x + Math.sin(a) * 2.6, 1.7, b.pos.z + Math.cos(a) * 2.6, 4, .15, 0xd98a4a); bars(); const ph = b.hp / BOSS.hp <= .25 ? 3 : b.hp / BOSS.hp <= .6 ? 2 : 1; if (ph > b.phase) { b.phase = ph; b.queue = ph === 2 ? 'burrow' : 'rage'; world.storm.target = ph === 3 ? 1 : .35; toast(ph === 2 ? L('牠鑽進沙裡了。看隆起的沙線，別站在原地', 'It dives under. Watch the moving mound') : L('沙暴起來了，看尾尖的黃光', 'Sandstorm. Follow the glow of its tail')); bars(); } if (b.hp <= 0) win(); };
+  b.hit = (d, big) => { if (b.dead || !b.active) return; const stuck = b.mode === 'stuck'; d = Math.round(d * (stuck ? 1.8 : 1)); b.hp = Math.max(0, b.hp - d); const a = Math.atan2(P.pos.x - b.pos.x, P.pos.z - b.pos.z); damageText(b.pos.x + Math.sin(a) * 2.6, 2.8, b.pos.z + Math.cos(a) * 2.6, d, big || stuck ? 'big' : ''); vfx.hit(b.pos.x + Math.sin(a) * 2.6, 1.7, b.pos.z + Math.cos(a) * 2.6, { heavy: big, dir: { x: -Math.sin(a), y: .15, z: -Math.cos(a) }, blood: 0x4a3a1a, spark: 0xffd9a0 }); bars(); const ph = b.hp / BOSS.hp <= .25 ? 3 : b.hp / BOSS.hp <= .6 ? 2 : 1; if (ph > b.phase) { b.phase = ph; b.queue = ph === 2 ? 'burrow' : 'rage'; world.storm.target = ph === 3 ? 1 : .35; toast(ph === 2 ? L('牠鑽進沙裡了。看隆起的沙線，別站在原地', 'It dives under. Watch the moving mound') : L('沙暴起來了，看尾尖的黃光', 'Sandstorm. Follow the glow of its tail')); bars(); } if (b.hp <= 0) win(); };
   function bars() { const per = BOSS.hp / BOSS.bars; [...$('boss-bars').children].forEach((e, i) => { e.firstChild.style.width = clamp((b.hp - per * i) / per, 0, 1) * 100 + '%'; }); $('boss-phase').textContent = L(`第 ${b.phase} 階段`, `Phase ${b.phase}`); }
   $('boss-bars').innerHTML = '<div><i></i></div>'.repeat(BOSS.bars); $('boss-name').textContent = tr(BOSS.name);
   b.reset = () => { b.mark && (b.mark.t = b.mark.life); b.mark = null; Object.assign(b, { hp: BOSS.hp, active: false, dead: false, under: false, sink: 0, phase: 1, fall: 0, queue: null, yaw: 0 }); setMode('sleep'); b.pos.copy(home); Object.assign(s, { sweep: 0, slam: 0, strike: 0, coil: 0, tailTo: null, mode: '' }); c.resetFeet(); $('boss').hidden = true; world.storm.target = 0; bars(); };
-  function win() { b.dead = true; ended = true; lock = null; b.mark && (b.mark.t = b.mark.life); s.tailTo = null; s.strike = s.coil = 0; world.storm.target = 0; sound.play('win'); cam.shake = .6; save.cleared = true; if (save.step === 4) save.step = 5; persist(); drawQuest(); recordClear();
+  function win() { freeze(.16); b.dead = true; ended = true; lock = null; b.mark && (b.mark.t = b.mark.life); s.tailTo = null; s.strike = s.coil = 0; world.storm.target = 0; sound.play('win'); cam.shake = .6; save.cleared = true; if (save.step === 4) save.step = 5; persist(); drawQuest(); recordClear();
     after(3.4, () => { $('boss').hidden = true; showOver('Congratulations!!', L(`鏽尾毒蠍倒下，沙暴停了。Last Attack 獎勵：${BOSS.la.zh}。回鏽風鎮向瑪倫回報吧。`, `The Rusttail has fallen. Last Attack bonus: ${BOSS.la.en}. Report back to Maren.`), L('繼續', 'Continue'), () => { ended = false; b.active = false; }); }); }
   const local = (r, a = 0) => [b.pos.x + Math.sin(b.yaw + a) * r, b.pos.z + Math.cos(b.yaw + a) * r];
   const inCircle = (x, z, r) => Math.hypot(P.pos.x - x, P.pos.z - z) < r + .35;
   function choose(d) { const pool = b.phase >= 2 ? ['sweep', 'slam', 'sting', 'sting', 'burrow'] : ['sweep', 'slam', 'sting']; if (b.phase === 3) pool.push('rain', 'rain'); if (d > 9) pool.push('sting', 'sting'); if (b.queue) { const q = b.queue; b.queue = null; return q === 'burrow' ? 'burrow' : 'rain'; } let a; do a = pool[Math.floor(Math.random() * pool.length)]; while (a === b.last && Math.random() < .75); return a; }
   function begin(a) { const k = b.phase === 3 ? .82 : 1; b.last = a; s.mode = a; s.coil = 0; s.clawSide = Math.random() < .5 ? -1 : 1; if (a === 'sweep') { b.mark = marker(b.pos.x, b.pos.z, 8.6, .95 * k, 2.3, b.yaw); setMode('tell', .95 * k); } if (a === 'slam') { b.aim.set(...((q) => [q[0], 0, q[1]])(local(6.3, s.clawSide * .12))); b.mark = marker(b.aim.x, b.aim.z, 3.3, 1 * k); setMode('tell', 1 * k); } if (a === 'sting') { b.aim.copy(P.pos); b.mark = marker(b.aim.x, b.aim.z, 2.1, 1.2 * k); setMode('tell', 1.2 * k); } if (a === 'rain') { setMode('tell', .7); } if (a === 'burrow') { setMode('dive', 1.1); sound.play('rumble'); cam.shake = .3; } b.dur = b.t; }
   function strike() { const a = s.mode; setMode('strike', a === 'sweep' ? .38 : .26); b.dur = b.t; sound.play('swing');
-    if (a === 'sweep') { const dx = P.pos.x - b.pos.x, dz = P.pos.z - b.pos.z, off = Math.abs(((Math.atan2(dx, dz) - b.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (Math.hypot(dx, dz) < 8.8 && off < 1.2 && hurt(1050, { from: b }) === 'parry') { setMode('stuck', 1.4); } }
-    if (a === 'slam') after(.12, () => { if (b.dead || !b.active) return; puff(b.aim.x, .2, b.aim.z, 12, .7); sound.play('heavy'); cam.shake = .4; if (inCircle(b.aim.x, b.aim.z, 3.3)) hurt(1400, { from: b, canParry: false }); });
-    if (a === 'sting') { s.tailTo = b.aim.clone(); s.tailTo.y = height(b.aim.x, b.aim.z); after(.13, () => { if (b.dead || !b.active) return; puff(b.aim.x, .2, b.aim.z, 10, .45); sound.play('heavy'); cam.shake = .3; let r = 'dodge'; if (inCircle(b.aim.x, b.aim.z, 2)) r = hurt(1500, { from: b, poison: 12 }); setMode('stuck', r === 'parry' ? 4.2 : r === 'hit' ? .7 : 2.2); if (r !== 'hit') toast(r === 'parry' ? L('尾巴卡死了，全力輸出', 'The tail is jammed. Go all in') : L('尾巴扎進地裡了，趁現在', 'Its tail is stuck. Now')); }); }
-    if (a === 'rain') { for (let i = 0; i < 5; i++) after(i * .22, () => { if (b.dead || !b.active) return; const l = i ? 2 + Math.random() * 4 : 0, q = Math.random() * 6.28, x = P.pos.x + Math.cos(q) * l, z = P.pos.z + Math.sin(q) * l; marker(x, z, 2, .95); after(.95, () => { if (b.dead || !b.active) return; puff(x, .2, z, 8, .35, 0xc4d636); if (inCircle(x, z, 2)) hurt(620, { canParry: false, poison: 8 }); }); }); } }
+    if (a === 'sweep') { for (let i = 0; i < 9; i++) after(i * .028, () => { if (b.dead) return; const [x, z] = local(6.4 + Math.random() * 1.6, s.clawSide * (i / 8 - .5) * 2.2); vfx.dust(x, .1, z, .75); }); const dx = P.pos.x - b.pos.x, dz = P.pos.z - b.pos.z, off = Math.abs(((Math.atan2(dx, dz) - b.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (Math.hypot(dx, dz) < 8.8 && off < 1.2 && hurt(1050, { from: b }) === 'parry') { setMode('stuck', 1.4); } }
+    if (a === 'slam') after(.12, () => { if (b.dead || !b.active) return; vfx.dust(b.aim.x, .1, b.aim.z, 1.7); vfx.slam(b.aim.x, height(b.aim.x, b.aim.z), b.aim.z, 5); vfx.chips(b.aim.x, .3, b.aim.z, 24, 0x9a7048, 1.4); freeze(.05); sound.play('heavy'); cam.shake = .4; if (inCircle(b.aim.x, b.aim.z, 3.3)) hurt(1400, { from: b, canParry: false }); });
+    if (a === 'sting') { s.tailTo = b.aim.clone(); s.tailTo.y = height(b.aim.x, b.aim.z); after(.13, () => { if (b.dead || !b.active) return; vfx.dust(b.aim.x, .1, b.aim.z, 1.1, 0xe2b77c, 1.6); vfx.chips(b.aim.x, .3, b.aim.z, 22, 0x9a7048, 1.2); vfx.slam(b.aim.x, height(b.aim.x, b.aim.z), b.aim.z, 3); sound.play('heavy'); cam.shake = .3; let r = 'dodge'; if (inCircle(b.aim.x, b.aim.z, 2)) r = hurt(1500, { from: b, poison: 12 }); setMode('stuck', r === 'parry' ? 4.2 : r === 'hit' ? .7 : 2.2); if (r !== 'hit') toast(r === 'parry' ? L('尾巴卡死了，全力輸出', 'The tail is jammed. Go all in') : L('尾巴扎進地裡了，趁現在', 'Its tail is stuck. Now')); }); }
+    if (a === 'rain') { for (let i = 0; i < 5; i++) after(i * .22, () => { if (b.dead || !b.active) return; const l = i ? 2 + Math.random() * 4 : 0, q = Math.random() * 6.28, x = P.pos.x + Math.cos(q) * l, z = P.pos.z + Math.sin(q) * l; marker(x, z, 2, .95); after(.95, () => { if (b.dead || !b.active) return; venom(x, z); if (inCircle(x, z, 2)) hurt(620, { canParry: false, poison: 8 }); }); }); } }
   b.update = (dt, t) => {
     const dx = P.pos.x - b.pos.x, dz = P.pos.z - b.pos.z, d = Math.hypot(dx, dz), near = Math.hypot(P.pos.x - ARENA.x, P.pos.z - ARENA.z); c.group.visible = near < 150 && (!save.cleared || b.active || b.dead);
     if (!c.group.visible) return; const want = Math.atan2(dx, dz), turn = k => { const o = ((want - b.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; b.yaw += clamp(o, -k * dt, k * dt); return Math.abs(o); }; let go = 0;
@@ -172,9 +182,9 @@ const boss = (() => {
       case 'strike': s.coil *= .8; if (s.mode === 'sweep') s.sweep = Math.min(1, k * 1.2); if (s.mode === 'slam') s.slam = Math.min(1, k * 1.6); if (s.mode === 'sting') s.strike = Math.min(1, k * 2.4); if (b.t <= 0 && s.mode !== 'sting') setMode('rest', s.mode === 'rain' ? 1.6 : 1.15); break;
       case 'stuck': s.coil = 0; if (s.mode === 'sting') s.strike = 1; else s.sweep *= .9; if (b.t <= 0) setMode('rest', .5); break;
       case 'rest': s.sweep *= .86; s.slam *= .86; s.strike *= .84; s.coil *= .8; if (s.strike < .05) s.tailTo = null; if (b.t <= 0) { s.sweep = s.slam = s.strike = 0; s.tailTo = null; s.mode = ''; setMode('walk', b.phase === 3 ? .25 : .6); } break;
-      case 'dive': b.sink = k; b.under = k > .5; if (Math.random() < dt * 14) puff(b.pos.x + (Math.random() - .5) * 5, .2, b.pos.z + (Math.random() - .5) * 5, 5, .7); if (b.t <= 0) { setMode('tunnel', 2.8); b.dur = 2.8; } break;
-      case 'tunnel': b.sink = 1; turn(6); if (d > .6) { b.pos.x += dx / d * 7.4 * dt; b.pos.z += dz / d * 7.4 * dt; } if (Math.random() < dt * 26) puff(b.pos.x, .15, b.pos.z, 5, .55); cam.shake = Math.max(cam.shake, .07); if (b.t <= 0) { b.mark = marker(b.pos.x, b.pos.z, 5, .95); setMode('burst', .95); b.dur = .95; sound.play('rumble'); } break;
-      case 'burst': if (b.t <= 0) { b.under = false; if (inCircle(b.pos.x, b.pos.z, 5)) hurt(1700, { from: b, canParry: false }); for (let i = 0; i < 3; i++) puff(b.pos.x, .4, b.pos.z, 14, 1.2); sound.play('heavy'); cam.shake = .8; c.resetFeet(); setMode('emerge', .5); b.dur = .5; } break;
+      case 'dive': b.sink = k; b.under = k > .5; if (Math.random() < dt * 9) puff(b.pos.x + (Math.random() - .5) * 5, .2, b.pos.z + (Math.random() - .5) * 5, 8, 1); if (b.t <= 0) { setMode('tunnel', 2.8); b.dur = 2.8; } break;
+      case 'tunnel': b.sink = 1; turn(6); if (d > .6) { b.pos.x += dx / d * 7.4 * dt; b.pos.z += dz / d * 7.4 * dt; } if (Math.random() < dt * 9) { puff(b.pos.x, .1, b.pos.z, 7, .85); vfx.chips(b.pos.x, .3, b.pos.z, 8, 0xa87c50, 1); } cam.shake = Math.max(cam.shake, .07); if (b.t <= 0) { b.mark = marker(b.pos.x, b.pos.z, 5, .95); setMode('burst', .95); b.dur = .95; sound.play('rumble'); } break;
+      case 'burst': if (b.t <= 0) { b.under = false; if (inCircle(b.pos.x, b.pos.z, 5)) hurt(1700, { from: b, canParry: false }); vfx.dust(b.pos.x, .2, b.pos.z, 3.2, 0xe2b77c, 2.2); for (let i = 0; i < 6; i++) vfx.dust(b.pos.x + Math.sin(i * 1.05) * 3.6, .1, b.pos.z + Math.cos(i * 1.05) * 3.6, 1.3, 0xc99a5e, 1.3); vfx.chips(b.pos.x, .5, b.pos.z, 60, 0x8a6442, 2.2); vfx.slam(b.pos.x, height(b.pos.x, b.pos.z), b.pos.z, 8); freeze(.05); sound.play('heavy'); cam.shake = .8; c.resetFeet(); setMode('emerge', .5); b.dur = .5; } break;
       case 'emerge': b.sink = Math.max(0, 1 - k * 1.3); if (b.t <= 0) { b.sink = 0; s.mode = ''; setMode('rest', 1.5); } break;
     }
     b.pos.x += Math.sin(b.yaw) * go * dt; b.pos.z += Math.cos(b.yaw) * go * dt; const ax = b.pos.x - ARENA.x, az = b.pos.z - ARENA.z, ad = Math.hypot(ax, az), lim = ARENA.r - 7; if (ad > lim) { b.pos.x = ARENA.x + ax / ad * lim; b.pos.z = ARENA.z + az / ad * lim; }
@@ -202,16 +212,16 @@ addEventListener('keydown', e => {
   if (paused || talking) return; if (e.target.closest?.('button') && ['Space', 'Enter', 'Tab'].includes(e.code)) return;
   if (DIR[e.code]) { input[DIR[e.code]] = 1; e.preventDefault(); return; }
   if (e.code === 'ShiftLeft') { P.sprint = true; return; } if (e.repeat) return;
-  const f = { Space: dodge, KeyE: interact, KeyF: crystal, KeyG: antidote, KeyC: jump, Tab: toggleLock }[e.code]; if (f) { e.preventDefault(); f(); }
+  const f = { Space: dodge, KeyE: interact, KeyF: crystal, KeyG: antidote, KeyC: jump, Tab: toggleLock }[e.code]; if (f) { e.preventDefault(); press(f); }
 });
 addEventListener('keyup', e => { if (DIR[e.code]) input[DIR[e.code]] = 0; if (e.code === 'ShiftLeft') P.sprint = false; });
 addEventListener('blur', stopInput); document.addEventListener('visibilitychange', () => document.hidden && stopInput());
 let drag = null; const look = (dx, dy) => { cam.yaw -= dx * .0052; cam.pitch = clamp(cam.pitch + dy * .0036, -.25, 1.1); };
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 if (!touch) {
-  canvas.addEventListener('pointerdown', e => { canvas.focus({ preventScroll: true }); if (e.button === 2) { parry(); return; } if (e.button) return; drag = { x: e.clientX, y: e.clientY, moved: 0, t: performance.now() }; input.charge = 1; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => { canvas.focus({ preventScroll: true }); if (e.button === 2) { press(parry); return; } if (e.button) return; drag = { x: e.clientX, y: e.clientY, moved: 0, t: performance.now() }; input.charge = 1; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if (!drag || paused) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.hypot(dx, dy); drag.x = e.clientX; drag.y = e.clientY; if (drag.moved > 7) { input.charge = 0; look(dx, dy); } });
-  canvas.addEventListener('pointerup', e => { if (!drag || e.button) return; const d = drag; drag = null; input.charge = 0; if (d.moved <= 7) attack(performance.now() - d.t > 380); }); canvas.addEventListener('pointercancel', () => { drag = null; input.charge = 0; });
+  canvas.addEventListener('pointerup', e => { if (!drag || e.button) return; const d = drag; drag = null; input.charge = 0; if (d.moved <= 7) press(attack, performance.now() - d.t > 380); }); canvas.addEventListener('pointercancel', () => { drag = null; input.charge = 0; });
   canvas.addEventListener('wheel', e => { cam.dist = clamp(cam.dist + e.deltaY * .006, 3.2, 13); e.preventDefault(); }, { passive: false });
 }
 let hud = null;
@@ -252,7 +262,7 @@ function drawMap(dt) { if ((mapT -= dt) > 0) return; mapT = .1; const c = $('map
 // ── 主迴圈 ──
 const v = new THREE.Vector3(), look3 = new THREE.Vector3(); let bannerT = 0, night = 0;
 function updatePlayer(dt) {
-  for (const k of ['act', 'inv', 'parry', 'comboT', 'combat', 'dodge']) P[k] = Math.max(0, P[k] - dt); if (P.act <= 0) P.busy = '';
+  for (const k of ['act', 'inv', 'parry', 'comboT', 'combat', 'dodge']) P[k] = Math.max(0, P[k] - dt); if (P.act <= 0) P.busy = ''; if (buffered && (buffered.t -= dt) < 0) buffered = null; if (buffered && P.act <= 0) { const q = buffered; buffered = null; q.f(q.a); }
   const m = P.dead || talking ? v.set(0, 0, 0) : moveDir(), moving = m.lengthSq() > 0, sp = P.dodge > 0 ? 11 : P.act > 0 ? (P.busy === 'slash' ? 1.6 : 0) : moving ? (P.sprint ? 9.4 : 5.2) : 0;
   if (P.dodge > 0) P.pos.addScaledVector(P.dir, sp * dt); else if (moving && sp) { const a = Math.atan2(m.x, m.z); if (P.act <= 0) P.yaw += (((a - P.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 13); P.pos.addScaledVector(m, sp * dt); }
   world.collide(P.pos, .42); P.pos.y = height(P.pos.x, P.pos.z) + (Math.abs(P.pos.x) > 10.5 && Math.abs(P.pos.x) < 13.6 && P.pos.z > 47 && P.pos.z < 111 ? .32 : 0);
@@ -275,6 +285,14 @@ function step(dt) {
   for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; const k = Math.min(1, f.t / f.life); f.step(k); if (k >= 1) { fx.splice(fx.indexOf(f), 1); f.end?.(); } }
   updateCamera(dt); findTarget();
 }
+/** 毒液落地：黏液飛濺與毒霧（生物毒腺，不是法術） */
+function venom(x, z) { const y = height(x, z); vfx.add(vfx.K.crown, x, y, z, { life: .5, size: 2.2, color: 0xb6cf3a, aux: .8, alpha: .95, in: .01, hold: .8 }); vfx.add(vfx.K.ring, x, y + .06, z, { life: 1.6, size: 2.1, grow: 1.7, color: 0x9db62e, alpha: .85, hold: .4 }); for (let i = 3; i--;) vfx.add(vfx.K.smoke, x, y + .4, z, { vx: (Math.random() - .5) * 2, vz: (Math.random() - .5) * 2, vy: .7, drag: 2, life: 1.1, size: 1, grow: 1.8, color: 0xa9bd4a, alpha: .4, ground: y - .1, rot: Math.random() * 6, hold: .2 }); }
+/** 常駐氣氛：貼地流沙，沙暴時整片捲過來 */
+let mistT = 0;
+function ambience(dt) {
+  if ((mistT -= dt) > 0) return; const g = world.storm.v, low = tier() === 'low', C = camera.position; mistT = (low ? .5 : .2) / (1 + g * 3); const a = cam.yaw + Math.PI + (Math.random() - .5) * 2.1, d = 6 + Math.random() * 34, x = C.x + Math.sin(a) * d - 3 - g * 6, z = C.z + Math.cos(a) * d, y = height(x, z), s = 4 + Math.random() * 5 + g * 5;
+  vfx.drift(x, y + .5 + Math.random() * (.6 + g * 2.6), z, s, 0xdcb27a, { alpha: .13 + g * .22, life: 3.4 - g, wind: [2.6 + g * 12, .6 + g * 2.6], ground: y - .2, rise: .1 });
+}
 function hudFrame(dt) {
   for (const n of npcs) place(n.e, n.pos.x, n.pos.y + (n.short ? 1.95 : 2.25), n.pos.z, 26);
   $('hp').style.width = P.hp / HP * 100 + '%'; $('hp').style.background = P.hp / HP < .25 ? '#c8321e' : P.hp / HP < .5 ? '#d9a21e' : ''; $('hpn').textContent = `${Math.ceil(P.hp)} / ${HP}`; $('poison').hidden = P.poison <= 0; $('poison').textContent = L(`中毒 ${Math.ceil(P.poison)}`, `Poison ${Math.ceil(P.poison)}`);
@@ -286,13 +304,13 @@ function hudFrame(dt) {
 }
 let last = 0;
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
-  if (running && !paused) step(dt); else if (!running) { T += dt; updateCamera(dt); avatar?.update(dt, { speed: 0 }); npcs.forEach(n => n.pose(T, 0)); }
+  requestAnimationFrame(frame); const raw = (now - last) / 1000 || 0, dt = Math.min(.05, raw); last = now; if (running && !paused) watchSpeed(raw);
+  if (running && !paused) { if (stopT > 0) { stopT -= dt; step(dt * .06); } else step(dt); vfx.update(stopT > 0 ? dt * .35 : dt, camera.position); ambience(dt); } else if (!running) { T += dt; updateCamera(dt); avatar?.update(dt, { speed: 0 }); npcs.forEach(n => n.pose(T, 0)); }
   if (sky) { sky.update(clock.tick(dt), dt); sky.applyLighting({ sun, hemi, fog: scene.fog, scene, distance: 120, target: P.pos }); night = clamp((1.1 - sun.intensity) / 1.1, 0, 1); scene.environmentIntensity = 1.5 + night * .8; hemi.intensity *= 1.6; }
   sun.target.position.copy(P.pos); sun.target.updateMatrixWorld();
   if (scene.fog?.density !== undefined) scene.fog.density = Math.max(scene.fog.density, .0024) + world.storm.v * .02;
-  world.update(paused ? 0 : dt, T, camera.position, night); sound.update(T, world.storm.v); if (running) hudFrame(dt);
-  renderer.render(scene, camera);
+  world.update(paused ? 0 : dt, T, camera.position, night, P.pos); sound.update(T, world.storm.v); if (running) hudFrame(dt);
+  vfx.light(sun, hemi, 0, scene.fog); if (tier() === 'low') renderer.render(scene, camera); else post.render(scene, camera, vfx.waves);
 }
 
 // ── 啟動 ──
@@ -308,6 +326,6 @@ async function boot() {
   P.pos.y = height(P.pos.x, P.pos.z); avatar.group.position.copy(P.pos); avatar.group.rotation.y = P.yaw; camera.position.set(P.pos.x, P.pos.y + 3, P.pos.z + 7); look3.copy(P.pos).y += 1.5; last = performance.now(); requestAnimationFrame(frame);
   if (!(DEV && Q.get('skip') === '1')) { const login = launchLinkStartLogin({ floorNumber: 33, floorTitle: L('鏽風荒漠與沉沙廢都', 'Rustwind Wastes'), allowCustomId: true, muted: true }); $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 800); playerId = (await login).playerId || playerId; } else $('loading').remove();
   $('pid').textContent = playerId; $('hud').hidden = false; mountTouch(); running = true; paused = false; canvas.focus({ preventScroll: true }); sound.start(); addEventListener('pointerdown', () => sound.start(), { once: true });
-  if (DEV) window.__f033 = { P, cam, save, mobs, boss, world, prefs, clock, renderer, scene, sun, npcs, step, attack, parry, dodge, jump, interact, advance, drawQuest, get lock() { return lock; }, set lock(x) { lock = x; }, get target() { return target; }, set paused(x) { paused = x; } };
+  if (DEV) window.__f033 = { vfx, post, freeze, ambience, camera, P, cam, save, mobs, boss, world, prefs, clock, renderer, scene, sun, npcs, step, attack, parry, dodge, jump, interact, advance, drawQuest, get lock() { return lock; }, set lock(x) { lock = x; }, get target() { return target; }, set paused(x) { paused = x; } };
 }
 boot().catch(e => { console.error(e); $('load-text').textContent = L('載入失敗，請重新整理再試一次：', 'Loading failed. Please reload: ') + e.message; });
