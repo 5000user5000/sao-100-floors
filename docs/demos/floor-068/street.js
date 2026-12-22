@@ -1,7 +1,7 @@
 // Old Well Street and Ember Settlement · MIT · AI-assisted · @5000user5000
 import * as T from '../floor-041/three.module.min.js';
 import { canvasMap, randomSource } from './materials.js';
-import { sites, t } from './routes.js';
+import { t } from './routes.js';
 
 const brass = 0xa77842, timber = 0x6c4733, limestone = 0xb8aba0, slate = 0x414350;
 const pi = Math.PI;
@@ -96,51 +96,6 @@ export function granary(kit) {
 export function settlement(scene, kit, solid) {
   const { put, block, stone, metal, round, plaster, light, rock, ring } = kit;
   const dome = new T.SphereGeometry(0.5, 16, 10);
-  const cloth = new T.CylinderGeometry(0.28, 0.5, 1, 12);
-  function resident(id, robe, scarf) {
-    const [x, y, z] = sites[id];
-    solid(x, y, z, 0.58, 1.84, 0.52);
-    const ellipsoid = (color, dx, dy, dz, w, h, d, rz = 0) =>
-      put(dome, plaster, color, x + dx, y + dy, z + dz, w, h, d, 0, 0, rz);
-    for (const s of [-1, 1]) {
-      ellipsoid(0x3c2d25, s * 0.14, 0.24, -0.035, 0.23, 0.48, 0.32);
-      ellipsoid(robe, s * 0.275, 1.13, -0.04, 0.26, 0.53, 0.25, s * 0.27);
-      ellipsoid(scarf, s * 0.315, 0.98, -0.181, 0.184, 0.21, 0.36);
-      ellipsoid(0xb47854, s * 0.302, 1, -0.355, 0.156, 0.17, 0.16);
-    }
-    put(cloth, plaster, robe, x, y + 0.82, z, 0.86, 1.14, 0.68);
-    ellipsoid(robe, 0, 1.17, 0, 0.68, 0.49, 0.42);
-    put(round, plaster, 0x493428, x, y + 0.986, z, 0.66, 0.096, 0.5);
-    ellipsoid(scarf, 0, 1.39, 0, 0.64, 0.23, 0.53);
-    ellipsoid(0xbc8563, 0, 1.603, -0.019, 0.414, 0.48, 0.417);
-    ellipsoid(0xa3684f, 0, 1.566, -0.226, 0.045, 0.066, 0.053);
-    ellipsoid(scarf, 0, 1.745, 0.036, 0.471, 0.33, 0.509);
-    for (const s of [-1, 1]) {
-      ellipsoid(0x352a27, s * 0.079, 1.614, -0.211, 0.031, 0.036, 0.029);
-      ellipsoid(0x59362b, s * 0.078, 1.665, -0.207, 0.069, 0.012, 0.023, s * 0.16);
-      ellipsoid(id === 'oven' ? 0x4a3027 : 0x9a9086, s * 0.187, 1.609, -0.034, 0.075, 0.275, 0.215);
-    }
-    if (id === 'oven') {
-      put(block, plaster, 0xc09b72, x, y + 0.844, z - 0.263, 0.438, 0.7, 0.041, 0.115);
-      for (const s of [-1, 1]) {
-        put(block, plaster, 0xb78c64, x + s * 0.145, y + 1.236, z - 0.195, 0.054, 0.21, 0.032, 0.23);
-        ellipsoid(0x8f5634, s * 0.145, 1.15, -0.25, 0.034, 0.034, 0.024);
-      }
-      ellipsoid(0x794336, 0, 1.512, -0.214, 0.058, 0.01, 0.018);
-      ellipsoid(scarf, 0, 1.812, 0.156, 0.31, 0.223, 0.32);
-    } else {
-      ellipsoid(0xb4aa9a, 0, 1.475, -0.135, 0.354, 0.297, 0.238);
-      for (const s of [-1, 1]) {
-        put(ring, metal, brass, x + s * 0.083, y + 1.604, z - 0.236, 0.071, 0.062, 0.11);
-        ellipsoid(0xd5c4b2, s * 0.069, 1.506, -0.239, 0.178, 0.061, 0.082, -s * 0.27);
-      }
-      put(block, metal, brass, x, y + 1.603, z - 0.236, 0.03, 0.008, 0.009);
-      put(round, plaster, 0x312d2b, x - 0.315, y + 1.054, z - 0.39, 0.035, 0.39, 0.035, 0.56, 0, 0.23);
-      put(round, metal, brass, x, y + 1.76, z + 0.02, 0.476, 0.04, 0.519);
-    }
-  }
-  resident('oven', 0x7e392a, 0xc39154);
-  resident('desk', 0x334457, 0x4f726d);
   // Reused stone oven. Its mouth faces north towards the plaza.
   solid(-2.18, 1, 23.47, 3.48, 3.08, 1.27);
   for (let i = 0; i < 6; i++) {
@@ -160,9 +115,6 @@ export function settlement(scene, kit, solid) {
     put(rock, light, j % 3 === 1 ? 0xffc84e : 0xdc4516, -2.85 + j * 0.112, 2.02, 22.59,
       0.187, 0.19 + (j % 4) * 0.12, 0.191, 0, 0, 0.28);
   }
-  const fire = new T.PointLight(0xff8c39, 11, 6, 1.53);
-  fire.position.set(-1.77, 2.27, 22.06);
-  scene.add(fire);
   for (const sign of [-1, 1]) {
     const x = sign * 2.68;
     solid(x, 1, 21, 2.53, 0.94, 0.87);
@@ -220,8 +172,7 @@ export function settlement(scene, kit, solid) {
   chalk.rotation.y = pi;
   chalk.position.set(-2.36, 1.498, 20.5);
   scene.add(chalk);
-  return (time, completed) => {
+  return completed => {
     chalk.visible = completed;
-    fire.intensity = 10.6 + 0.87 * Math.sin(time * 9) + 0.35 * Math.sin(time * 17);
   };
 }

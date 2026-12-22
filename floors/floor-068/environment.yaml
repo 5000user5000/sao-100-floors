@@ -3,7 +3,8 @@ zone_id: "floor-068-ember-settlement"
 zone_name: "餘燼聚落與灰原"
 human_curator: "@5000user5000"
 ai_assisted: true
-ai_role: "協助整理五感設計、區域氣候與雙鐘、拓碑及獵犬戰的進度旗標"
+ai_role: "協助整理五感設計、區域氣候與進度旗標"
+human_reviewed: false
 
 # v0.1 原型參數，待實機調校。
 physics:
@@ -33,7 +34,10 @@ lighting:
   sky_dome_ceiling_height_m: 340
   sunlight_kelvin_noon: 5600
   sunset_kelvin: 2800
-  night_ambient_source: "星幕冷光映雪，餘燼聚落的爐火照亮幾扇矮窗。"
+  # 天幕由中央聖堂的大鐘控制。交班之前鎖在滿月高掛的半夜，之後才跟隨全塔的時鐘。
+  locked_until: f068_mourner_defeated
+  night_ambient_source: "暗紅的滿月懸在白塔旁，彩窗透出冷藍色，餘燼聚落的爐火照亮幾扇矮窗。"
+  rim_shutters: "外緣的天閘在長夜裡關著，東邊裂了一道縫，透出外面的天光。交班後落到底盤以下。"
   steel_castle_visibility: "第七幕鋼鐵可見度約 65%。血色暮光掠過斷壁上的鉚接桁架，白塔上可望見上層底盤。"
 
 sensory_details:
@@ -86,4 +90,10 @@ world_flags:
   f068_rubbing: false  # 已拓過洛恩的碑，交件後保留紀錄。
   f068_lorn: false  # 孩子已寫正洛恩的姓名。
   f068_hound_cleared: false  # 糧院首次擊退。自選重戰不清除此紀錄。
-  f068_mourner_defeated: false
+  f068_met_dagan: false  # 聽過達根說明兩座鐘。
+  f068_heights: false  # 看過育幼庭門框上的「伊芙，四歲」。
+  f068_registry: false  # 讀過名冊末行的四一七。
+  f068_fire_registry: false  # 名冊庫的火盆已點燃。
+  f068_fire_hall: false  # 前廳的火盆已點燃。
+  f068_mourner_defeated: false  # 兩種結局都會成立。
+  f068_relieved: false  # 替四一七應了聲。需先看過門框與名冊末行。

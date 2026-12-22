@@ -1,10 +1,13 @@
 // Dolvarren · MIT · AI-assisted · @5000user5000
 import * as T from '../floor-041/three.module.min.js';
-import { paths, elevation, sites } from './routes.js';
-import { canvasMap, randomSource, stoneSurface, roseWindow, skyMap } from './materials.js';
+import { paths, elevation, sites, fires, prompts } from './routes.js';
+import { canvasMap, randomSource, stoneSurface, roseWindow } from './materials.js';
 import { buriedWitness } from './monument.js';
 import { oldCity } from './old-city.js';
 import { granary, settlement } from './street.js';
+import { cathedral, HALL, ROSE } from './cathedral.js';
+import { relics } from './relics.js';
+import { flames, shafts, lightPool, ashVeil } from './fire.js';
 
 const pi = Math.PI;
 const iron = 0x36383d, brass = 0x9b7043, bone = 0xc7bdaa, slate = 0x414854;
@@ -31,7 +34,35 @@ function kit() {
     transform.updateMatrix();
     batches.get(key).models.push([transform.matrix.clone(), color]);
   }
+  // Fixed pieces wait here, so that each quarter ends up as one mesh per shape and surface.
+  const fixed = new Map(), at = new T.Vector3(), scale = new T.Vector3();
+  function quarter(geometry, matrix) {
+    geometry.boundingSphere ?? geometry.computeBoundingSphere();
+    const { x, y, z } = at.setFromMatrixPosition(matrix);
+    scale.setFromMatrixScale(matrix);
+    if (geometry.boundingSphere.radius * Math.max(scale.x, scale.y, scale.z) > 9) return 'shell';
+    if (y < -3.2) return 'under';
+    if (z < -45.5 && y < 13 && Math.abs(x) < 23) return 'hall';
+    return z > -14 && y < 9 ? 'town' : 'shell';
+  }
   function flush(parent) {
+    if (!parent.isScene) { build(parent, batches); return; }
+    for (const [key, { geometry, material, models }] of batches) {
+      for (const model of models) {
+        const name = quarter(geometry, model[0]), id = name + '/' + key;
+        if (!fixed.has(id)) fixed.set(id, { geometry, material, models: [], name });
+        fixed.get(id).models.push(model);
+      }
+    }
+    batches.clear();
+  }
+  function settle(scene) {
+    const quarters = Object.fromEntries(['shell', 'under', 'hall', 'town'].map(name => [name, new T.Group()]));
+    for (const [id, batch] of fixed) build(quarters[batch.name], new Map([[id, batch]]));
+    scene.add(...Object.values(quarters));
+    return quarters;
+  }
+  function build(parent, batches) {
     for (const { geometry, material, models } of batches.values()) {
       const mesh = new T.InstancedMesh(geometry, material, models.length);
       models.forEach(([matrix, color], i) => {
@@ -45,7 +76,7 @@ function kit() {
     }
     batches.clear();
   }
-  return { put, flush, block, round, point, ring, rock, metal, stone, plaster, light };
+  return { put, flush, settle, block, round, point, ring, rock, metal, stone, plaster, light };
 }
 
 export function buildWorld(scene) {
@@ -66,31 +97,6 @@ export function buildWorld(scene) {
   oldCity(scene, models, solid);
   granary(models);
   const hearth = settlement(scene, models, solid);
-  const sky = new T.Mesh(new T.SphereGeometry(200, 40, 32),
-    new T.MeshBasicMaterial({ map: skyMap(), side: T.BackSide, fog: false, depthWrite: false }));
-  scene.add(sky);
-  const dusk = new T.Color(0x544448);
-  const deep = new T.Color(0x1a2330);
-  scene.background = dusk;
-  scene.fog = new T.FogExp2(dusk, 0.019);
-  const sun = new T.DirectionalLight(0xffaa79, 2.15);
-  sun.position.set(-38, 24, -42);
-  sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 0.1, far: 125 });
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.normalBias = 0.03;
-  sun.shadow.bias = -0.00025;
-  const ambient = new T.HemisphereLight(0xbdcee9, 0x826e67, 1.02);
-  const torch = new T.PointLight(0xffad5c, 5, 6);
-  scene.add(sun, ambient, torch);
-  const rim = new T.DirectionalLight(0xa5c7e1, 0.75);
-  rim.position.set(12, 5, 9);
-  scene.add(rim);
-  const disc = new T.Mesh(new T.CircleGeometry(8, 64),
-    new T.MeshBasicMaterial({ color: 0xff8b56, fog: false, toneMapped: false }));
-  disc.position.set(-34, 17, -145);
-  scene.add(disc);
-
   function pillar(x, y, z, h, w) {
     solid(x, y, z, w * 1.2, h, w * 1.2);
     put(round, stone, bone, x, y + h / 2, z, w, h, w);
@@ -140,39 +146,48 @@ export function buildWorld(scene) {
   for (let i = 0; i < 75; i++) {
     const a = i * 2.4;
     const radius = 47 + random() * 57;
-    spire(Math.sin(a) * radius, random() * 23 - 8, Math.cos(a) * radius, 1.4 + random() * 4, 4 + random() * 14);
+    const x = Math.sin(a) * radius, z = Math.cos(a) * radius;
+    const y = random() * 23 - 8, r = 1.4 + random() * 4, h = 4 + random() * 14;
+    // Nothing is built close to the Sanctuary. Its shadow was thought to be holy.
+    if (Math.abs(x) < 41 && z < -30 && z > -100) continue;
+    spire(x, y, z, r, h);
   }
-  for (let i = -5; i <= 5; i++) {
+  for (let i = -8; i <= 8; i++) {
+    if (Math.abs(i) < 4) continue;
     arch(i * 10, -26, -42, 5, 26, i % 3 === 1);
     box(slate, i * 10, -28, -42, 10, 5, 5);
   }
   for (const side of [-1, 1]) {
     for (let i = 0; i < 5; i++) {
-      spire(side * (34 + random() * 5), random() * 14 - 10, -32 + 11 * i, 2, 6);
+      const x = side * (36 + random() * 5), y = random() * 14 - 10;
+      if (i > 0) spire(x, y, -32 + 11 * i, 2, 6);
     }
     arch(side * 14.5, -30, 12, 3.5, 37, true);
-    arch(side * 5, -30, -30, 4.6, 42);
-    spire(side * 7.8, 9, -26, 1.6, 9);
     // Rows of empty pews and the wall behind the white line.
     for (let i = 0; i < 5; i++) {
-      box(0x613f36, side * 4, 0.46, -27.8 - i * 1.8, 3.4, 0.85, 0.45);
+      if ((i + side) % 4 === 0) continue;
+      box(0x4b352f, side * 4.1, 0.46, -26.4 - i * 1.8, 3, 0.85, 0.45);
+      box(0x4b352f, side * 4.1, 0.93, -26.2 - i * 1.8, 3, 0.5, 0.1);
+      solid(side * 4.1, 0, -26.4 - i * 1.8, 3, 0.9, 0.5);
     }
   }
-  slab(bone, 0, -0.5, -33, 13, 0.94, 12);
-  arch(0, 0, -26.7, 3.8, 6);
-  arch(0, 0, -17.9, 5.7, 4.2);
-  put(block, light, 0xffebc6, 0, 0.045, -25, 11.6, 0.035, 0.11);
+  // The line every relief on the walls stops at. Chalk, renewed by hand, long ago.
+  box(0xe9e2d2, 0, 0.012, -43.9, 6.2, 0.03, 0.17);
   arch(15, 8, -16.9, 3.4, 5.8);
   arch(-23.5, -12, -35.9, 4.3, 6.7);
   arch(-15, -30, -18, 3.6, 27, true);
   arch(24, 4, 1.65, 3.5, 4, true);
   arch(-24, -4, 1.65, 3.5, 4, true);
 
-  function lamp(x, y, z) {
+  // Few lamps still have oil. The lit ones are the way someone keeps walking.
+  const wicks = [];
+  function lamp(x, y, z, lit = false) {
     solid(x, y, z, 0.33, 2, 0.33);
     rod(iron, x, y + 0.57, z, 0.16, 1.16, 0.16);
     for (const dy of [0.13, 1.1, 1.73]) rod(brass, x, y + dy, z, 0.49, 0.13, 0.49);
-    put(round, light, warm, x, y + 1.41, z, 0.24, 0.47, 0.24);
+    if (lit) wicks.push([x, y + 1.41, z]);
+    if (lit) put(round, light, warm, x, y + 1.41, z, 0.2, 0.4, 0.2);
+    else put(round, metal, 0x3a3f49, x, y + 1.41, z, 0.24, 0.47, 0.24);
     for (const angle of [0, pi / 2]) {
       bar(iron, x, y + 1.4, z, 0.03, 0.56, 0.35, 0, angle);
     }
@@ -275,11 +290,11 @@ export function buildWorld(scene) {
     }
   }
   for (const sign of [-1, 1]) {
-    for (const z of [-6, -2, 1, 7, 11]) lamp(sign * 9.95, 0, z);
-    for (const z of [-6.8, 11.7]) lamp(sign * 3.75, 0, z);
-    for (const z of [-18, -24]) lamp(sign * 5.85, 0, z);
-    for (const x of [7.1, 19, 26.9]) lamp(sign * x, sign * 8, -16.7);
-    for (const z of [-28.4, -32, -35.6]) lamp(-23.5 + sign * 5.25, -12, z);
+    for (const z of [-6, -2, 1, 7, 11]) lamp(sign * 9.95, 0, z, z === 1 || z === 7);
+    for (const z of [-6.8, 11.7]) lamp(sign * 3.75, 0, z, z > 0);
+    for (const z of [-18.6]) lamp(sign * 5.5, 0, z);
+    for (const x of [7.1, 19, 26.9]) lamp(sign * x, sign * 8, -16.7, x === 19 || (sign < 0 && x > 20));
+    for (const z of [-28.4, -32, -35.6]) lamp(-23.5 + sign * 5.25, -12, z, z === -32);
     for (const z of [-4.5, 9]) {
       box(slate, sign * 10, 0.24, z, 0.27, 0.54, 5.7);
       bar(brass, sign * 10, 0.54, z, 0.32, 0.05, 5.7);
@@ -370,30 +385,25 @@ export function buildWorld(scene) {
     put(ring, metal, brass, x, y, z, r, r, r * 0.5, mesh.rotation.x);
     return mesh;
   }
+  // Paving cut to the round of the window.
+  const kerb = new T.Shape([[-4, -4.2], [4, -4.2], [4, 4.2], [-4, 4.2]].map(([x, y]) => new T.Vector2(x, y)));
+  kerb.holes.push(new T.Path().absarc(0, 0, 3.62, 0, pi * 2, true));
+  const paving = new T.Mesh(new T.ShapeGeometry(kerb, 40).rotateX(-pi / 2), new T.MeshStandardMaterial({ color: 0x4b4648, roughness: 0.95 }));
+  paving.position.set(0, 0.004, 2);
+  paving.receiveShadow = true;
+  scene.add(paving);
   const skylight = windowAt(0, 0.028, 2, 3.65, true);
   skylight.material = stained.clone();
   skylight.material.transparent = true;
-  windowAt(0, 6, -27, 3.2, false);
+  const rose = windowAt(...ROSE, 7.2, false);
+  rose.material = stained.clone();
+  // The same glass, seen from the plaza over the great door.
+  const west = windowAt(0, 21.15, -40.6, 6.1, false);
+  west.material = rose.material;
   for (let i = 0; i < 48; i++) {
     const a = i * pi / 24;
     bar(i % 3 ? iron : brass, Math.sin(a) * 4, 0.022, 2 + Math.cos(a) * 4, 0.45, 0.04, 0.28, 0, a);
   }
-  // Frozen door and its removable bronze cross-pin.
-  solid(-17, -8, -14.2, 1.8, 2.9, 0.64);
-  for (const sign of [-1, 1]) {
-    slab(bone, -17 + sign * 1.17, -6.4, -14.3, 0.5, 3.2, 0.64);
-    solid(-17 + sign * 1.17, -8, -14.3, 0.5, 3.2, 0.64);
-    for (let i = 0; i < 5; i++) {
-      slab(bone, -17 + sign * (2 + i * 0.59), -6.45, -17.12, 0.55, 3.1, 0.75);
-      for (let j = 0; j < 8; j++) {
-        bar(iron, -17 + sign * (2 + i * 0.59), -5.3 - j * 0.23, -16.72, 0.32 * random() + 0.11, 0.05, 0.06);
-      }
-    }
-  }
-  slab(bone, -17, -4.83, -14.3, 3.2, 0.4, 0.84);
-  slab(bone, -17, -6.55, -14.35, 1.8, 2.9, 0.45);
-  for (let i = -3; i <= 3; i++) box(0x573c37, -17 + i * 0.2, -6.67, -14.08, 0.19, 2.6, 0.16);
-  for (const dy of [0.34, 2.2]) bar(iron, -17, -8 + dy, -13.96, 1.55, 0.14, 0.13);
   for (const x of [-26.95, -20.95]) {
     for (let i = 0; i < 10; i++) {
       const y = -8 - i * 0.36;
@@ -401,6 +411,8 @@ export function buildWorld(scene) {
       bar(brass, x, y + 1, -17 - i * 1.1, 0.29, 0.22, 0.1);
     }
   }
+  const church = cathedral(scene, models, solid);
+  const found = relics(scene, models, solid, obstacles);
   flush(scene);
   function group(x, y, z) {
     const obj = new T.Group();
@@ -429,7 +441,7 @@ export function buildWorld(scene) {
   bar(0xe3af62, 0, -0.078, 0, 1.9, 0.14, 0.17);
   bar(0xe3af62, -0.25, 0.064, 0, 1.4, 0.14, 0.17);
   bar(0xe3af62, 0.81, 0.064, 0, 0.28, 0.14, 0.17);
-  const pin = group(-17, -6.72, -13.8);
+  const pin = group(-17, -6.72, -14.02);
   const [restX, restY, restZ] = sites.rest;
   bar(brass, restX, restY + 0.67, restZ + 0.49, 2.65, 0.61, 0.3);
   bar(iron, restX, restY + 0.67, restZ + 0.65, 2, 0.33, 0.05);
@@ -514,98 +526,95 @@ export function buildWorld(scene) {
   cable.position.set(-10.82, 0, -9.36);
   scene.add(cable);
 
+  // A pinprick of light over anything worth stopping for. No arrows, no labels.
   const markerMaterial = new T.SpriteMaterial({
-    map: canvasMap(96, g => {
-      g.translate(48, 48);
-      g.rotate(pi / 4);
-      g.fillStyle = '#1c2230da';
-      g.fillRect(-28, -28, 56, 56);
-      g.strokeStyle = '#ffe2a2';
-      g.lineWidth = 4;
-      g.strokeRect(-25, -25, 50, 50);
-      g.fillStyle = '#ffdf96';
-      g.fillRect(-10, -10, 20, 20);
-    }),
-    depthWrite: false, toneMapped: false,
+    map: canvasMap(64, g => {
+      const glow = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      for (const [stop, tone] of [[0, '#fffbe8ff'], [0.1, '#ffe9b8dd'], [0.3, '#f5c06a4a'], [1, '#e0902000']]) glow.addColorStop(stop, tone);
+      g.fillStyle = glow;
+      g.fillRect(0, 0, 64, 64);
+    }), depthWrite: false, transparent: true, blending: T.AdditiveBlending,
   });
   const markers = [];
-  for (const id of ['ladder', 'lift', 'pin', 'birth', 'rest', 'line', 'lookUp', 'mason', 'name', 'number', 'oven', 'desk', 'tracks']) {
+  for (const id of ['ladder', 'lift', 'pin', 'birth', 'rest', 'lookUp', 'mason', 'name', 'number', 'tracks', 'edict', 'barefoot', 'heights', 'slit', 'watch', 'page', 'door']) {
     const [x, y, z] = sites[id];
     const sprite = new T.Sprite(markerMaterial);
     sprite.position.set(x, y, z);
-    sprite.scale.setScalar(0.72);
-    markers.push({ id, sprite, top: y + ({ pin: 3.95, birth: 5.65, rest: 5.65, lookUp: 2.7 }[id] ?? 2.35) });
+    sprite.scale.setScalar(0.5);
+    markers.push({ id, sprite, top: y + ({ pin: 1.35, door: 1.5, birth: 2.3, rest: 1.9, lookUp: 1.2, tracks: 0.4, barefoot: 0.75, heights: 0.9, slit: 1.6, page: 1.5 }[id] ?? 1.95) });
     scene.add(sprite);
   }
+  const oven = { x: -2.1, y: 2.02, z: 22.5, size: 0.8 };
+  const hearths = Object.entries(fires).map(([id, { at: [x, y, z], flag }]) => ({ id, flag, x, y: y + 0.72, z, size: 0.95 }));
+  const flame = flames(scene, [oven, ...hearths, ...wicks.map(([x, y, z]) => ({ x, y: y - 0.12, z, size: 0.2 })),
+    ...Array.from({ length: church.candles.length / 3 }, (_, i) => ({ x: church.candles[i * 3], y: church.candles[i * 3 + 1] - 0.05, z: church.candles[i * 3 + 2], size: 0.13 }))]);
+  const beams = shafts(scene, [
+    { from: [ROSE[0], ROSE[1], ROSE[2] + 1], to: [0, -3, -47], r: 6.6, color: 0x4f86d6, power: 0.24 },
+    { from: [3, 25, -58], to: [-1.5, 0, -52], r: 3.2, color: 0xc4463c, power: 0.2 },
+    { from: [-4, 25, -70], to: [-7.5, 0, -64], r: 2.4, color: 0xc4463c, power: 0.16 },
+    { from: [0, -0.9, 2], to: [0, -10, 2.6], r: 3.4, color: 0x5d92d8, power: 0.2 },
+    { from: [1.5, 12.5, -30.4], to: [-1, 0, -27.6], r: 1.7, color: 0xb8443a, power: 0.2 },
+  ]);
+  const veil = ashVeil(scene, [0, 0, -43.35], 6.6, 7.2);
+  const lights = [
+    { ...oven, z: 21.9, power: 16, range: 9, color: 0xff8c39, fire: true },
+    { x: 0, y: -5.3, z: 2, power: 64, range: 11, color: 0x629edf, decay: 1.45 },
+    { x: -20, y: 9.5, z: -24, power: 26, range: 24, color: 0xb9a08c, decay: 1.5 },
+    { x: 0, y: 9.5, z: -76, power: 520, range: 46, color: 0x5c93e6, decay: 1.6 },
+    { x: 5, y: 1.4, z: -77.6, power: 15, range: 15, color: 0xff9c4a, fire: true },
+    { x: -5, y: 1.4, z: -77.6, power: 15, range: 15, color: 0xff9c4a, fire: true },
+    { x: 0, y: 13, z: -36.5, power: 60, range: 26, color: 0x5c86c4, decay: 1.5 },
+    ...wicks.map(([x, y, z]) => ({ x, y: y + 0.1, z, power: 7, range: 8, color: 0xffa652, fire: true })),
+    ...hearths.map(h => ({ x: h.x, y: h.y + 0.5, z: h.z, power: 26, range: 15, color: 0xff8638, fire: true, on: () => !h.flag || h.lit })),
+  ];
+  const pool = lightPool(scene, lights, matchMedia('(any-pointer: coarse)').matches ? 3 : 5);
+  const torch = new T.PointLight(0xffb070, 3, 7, 1.6);
+  scene.add(torch);
 
-  const flakes = new T.BufferGeometry();
-  const coords = new Float32Array(1300 * 3);
-  for (let i = 0; i < coords.length; i++) coords[i] = random() * 40 - 20;
-  flakes.setAttribute('position', new T.BufferAttribute(coords, 3));
-  const snow = new T.Points(flakes, new T.PointsMaterial({ color: 0xc6bdad, size: 0.047, transparent: true, opacity: 0.73, depthWrite: false }));
-  scene.add(snow);
-  const glow = canvasMap(64, (g) => {
-    const gradient = g.createRadialGradient(32,32,0,32,32,32);
-    gradient.addColorStop(0, '#ffcd79dd');
-    gradient.addColorStop(0.32, '#ff952c55');
-    gradient.addColorStop(1, '#ff802000');
-    g.fillStyle = gradient;
-    g.fillRect(0,0,64,64);
-  });
-  const halos = new T.BufferGeometry();
-  const lamps = [];
-  scene.traverse(obj => {
-    if (!obj.isInstancedMesh || obj.material !== light || obj.geometry !== round) return;
-    const matrix = new T.Matrix4();
-    for (let i = 0; i < obj.count; i++) {
-      obj.getMatrixAt(i, matrix);
-      lamps.push(...matrix.elements.slice(12,15));
-    }
-  });
-  halos.setAttribute('position', new T.Float32BufferAttribute(lamps, 3));
-  const flames = new T.Points(halos, new T.PointsMaterial({ size: 5, map: glow, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
-  scene.add(flames);
-
-  function animate(time, dt, player, state, area, hideMarkers) {
-    hearth(time, state.f068_lorn);
+  flush(scene);
+  const quarters = models.settle(scene);
+  function animate(time, dt, player, state, area, hideMarkers, dawn = 0) {
+    // Ash hangs in the doorway all night: neither side can see the other.
+    const past = player.z < -45.5, open = state.f068_mourner_defeated;
+    quarters.hall.visible = open || player.z < -12;
+    quarters.town.visible = quarters.under.visible = open || !past;
+    hearth(state.f068_lorn);
+    const available = prompts(state);
+    markerMaterial.opacity = (0.8 + 0.2 * Math.sin(time * 2.1)) * (1 - dawn * 0.4);
     for (const { id, sprite, top } of markers) {
-      sprite.position.y = top + 0.11 * Math.sin(time * 2.3);
-      sprite.visible = !hideMarkers && sprite.position.distanceTo(player) < 19 &&
+      sprite.position.y = top;
+      const d = sprite.position.distanceTo(player);
+      sprite.visible = !hideMarkers && d < 11 && !!available[id] && Math.abs(top - player.y) < 5 &&
         (id !== 'tracks' || (state.f068_hound_cleared && area !== 'nave')) &&
-        (!['oven', 'desk'].includes(id) || player.z > 11) &&
-        (id !== 'lookUp' || area === 'nave') &&
-        !(id === 'pin' && state.f068_pin !== '門栓') &&
-        !(id === 'birth' && state.f068_birth_rung) &&
-        !(id === 'rest' && state.f068_rest_rung) &&
-        !(id === 'line' && state.reached);
+        !(id === 'birth' && state.f068_birth_rung) && !(id === 'rest' && state.f068_rest_rung);
     }
     counterweight.position.y = -9.35 - lift.position.y;
     cable.scale.y = -counterweight.position.y;
     cable.position.y = 0.74 + counterweight.position.y / 2;
-    sky.position.copy(player);
-    snow.position.copy(player);
-    const wind = 1.3 + 0.7 * Math.sin(time * 0.8);
-    for (let i = 0; i < coords.length; i += 3) {
-      coords[i] += dt * wind;
-      coords[i+1] -= dt * (0.55 + (i % 7) * 0.13);
-      coords[i+2] += dt * wind * 0.35;
-      if (coords[i] > 20) coords[i] -= 40;
-      if (coords[i+1] < -20) coords[i+1] += 40;
-      if (coords[i+2] > 20) coords[i+2] -= 40;
-    }
-    flakes.attributes.position.needsUpdate = true;
+    hearths.forEach((h, i) => {
+      h.lit = !h.flag || state[h.flag];
+      flame.size(i + 1, h.lit ? h.size : 0);
+    });
+    flame.update(time);
+    beams.update(time);
+    beams.meshes.forEach(({ mesh, strength, tint }, i) => {
+      // Moon red and glass blue by night. Morning comes through the same holes.
+      const base = [0.24, 0.2, 0.16, 0.2, 0.2][i];
+      strength.value = base * (1 + dawn * (i ? 0.7 : 2.1));
+      tint.value.set([0x4f86d6, 0xc4463c, 0xc4463c, 0x5d92d8, 0xb8443a][i]).lerp(morning, dawn * 0.92);
+      mesh.visible = i === 3 ? area === 'nave' : i === 4 ? area === 'hall' : area === 'sanctum' || area === 'hall';
+    });
+    glassTint.set(0x8ea6c8).multiplyScalar(0.95).lerp(noon, dawn * 0.8);
+    rose.material.color.copy(glassTint);
+    lights[3].color = dawn > 0.5 ? 0xffc890 : 0x5c93e6;
+    pool.update(time, dt, player);
     const depth = T.MathUtils.smoothstep(-player.y, 0, 10);
-    scene.fog.color.copy(dusk).lerp(deep, depth);
-    scene.fog.density = 0.019 + depth * 0.034;
-    sun.intensity = 1.92 - depth * 1.49;
-    ambient.intensity = 1.02 - depth * 0.31;
     const flicker = 0.94 + 0.04 * Math.sin(time * 7) + 0.03 * Math.sin(time * 13);
-    flames.material.opacity = flicker;
     torch.position.copy(player);
-    torch.position.y += 1.65;
-    torch.intensity = (2.8 + depth * 4) * flicker;
-    snow.visible = area !== 'nave' && !hideMarkers;
-    snow.material.opacity = 0.72 * (1 - depth * 0.97);
+    torch.position.y += 1.9;
+    torch.intensity = (1.7 + depth * 4.4) * flicker * (1 - dawn * (1 - depth) * 0.8);
+    found.update(time, dt, state, player);
   }
-  return { animate, bridge, bolts, ladder, lift, pin, frost, bells, gears, sun, obstacles, skylight };
+  const morning = new T.Color(0xffd9a0), noon = new T.Color(1.9, 1.62, 1.25), glassTint = new T.Color();
+  return { animate, veil, bridge, bolts, ladder, lift, pin, frost, bells, gears, obstacles, skylight, church, found, hall: HALL };
 }

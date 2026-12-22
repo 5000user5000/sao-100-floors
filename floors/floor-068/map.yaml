@@ -1,10 +1,11 @@
 floor: 68
-map_version: "0.4"
+map_version: "0.5"
 name_zh: "鐸瓦倫・鐘聲相應之地"
 name_en: "Dolvarren · Where Bells Answer"
 ai_assisted: true
 ai_role: "協助整理立體動線、交互條件與試玩版座標"
 human_curator: "@5000user5000"
+human_reviewed: false
 
 # 地圖節點保留樓層設計高差。試玩場景縮短路程，座標取自 routes.js。
 coordinates:
@@ -67,7 +68,12 @@ locations:
     name: 中央聖堂前廳
     height_m: 0
     prototype_xyz: [0, 0, -24]
-    landmark: 正對玫瑰窗的白線是試玩終點。
+    landmark: 灰幕懸在白線後的門口，火盆在東側長椅旁。
+  sanctum:
+    name: 安息廳
+    height_m: 0
+    prototype_xyz: [0, 0, -62]
+    landmark: 玫瑰窗也是鐘面。兩側墓架沿銅軌滑動，上行樓梯在北端。
 
 # 相鄰節點均可原路折返。兩條捷徑的啟動條件獨立於鐘聲。
 routes:
@@ -80,6 +86,9 @@ routes:
     path: [square, bridge, hall]
     requires_all: [f068_birth_rung, f068_rest_rung]
     passable_when: 橋面落座
+  final:
+    path: [hall, sanctum]
+    note: 灰幕只能由南往北穿過，守層戰結束後消失。
 shortcuts:
   - path: [tower, square]
     unlock_at: tower
@@ -110,6 +119,19 @@ interactions:
     action: 敲響長眠之鐘，退出西銷
     requires: {f068_pin: 已裝回}
     set: {f068_rest_rung: true}
+  - at: hall
+    action: 穿過灰幕
+    set: {}
+  - at: sanctum
+    action: 替四一七應聲
+    requires: {f068_heights: true, f068_registry: true}
+    set: {f068_mourner_defeated: true, f068_relieved: true}
+
+fires:  # 休息與重生點
+  - {at: hearth, prototype_xyz: [-3.9, 1, 18.9], lit: 一開始就燃著}
+  - {at: archive, prototype_xyz: [-26.1, -8, -13.4], flag: f068_fire_registry}
+  - {at: hall, prototype_xyz: [4.5, 0, -21.9], flag: f068_fire_hall}
+
 repeat_bell: 僅播放鐘聲與鐘體擺動。兩側鎖銷與橋面位置依已敲響的鐘決定。
 
 side_quest:
@@ -134,10 +156,16 @@ encounter:
   sill_xyz: [-24, -4, 11]
   first_clear: {set: {f068_hound_cleared: true}}
   replay: 首次擊退後，在石檻旁互動才重新出現。
-  on_defeat: 退回井旁，保留雙鐘、捷徑、拓片與首次擊退紀錄。
+  on_defeat: 退回上一堆火，保留雙鐘、捷徑、拓片與首次擊退紀錄。
 
 # 沿途可選讀，與通行條件獨立。升降井由下往上以相反順序呈現。
 inscriptions:
   - {at: well, prototype_xyz: [-25.8, -4, 5.65], subject: 石匠洛恩的生平}
   - {at: vault, prototype_xyz: [-21.15, -9.45, -21], subject: 伊芙}
   - {at: vault, prototype_xyz: [-25.92, -11.27, -26], subject: "417"}
+  - {at: square, prototype_xyz: [-4.75, 0, -5.1], subject: 封橋贖罪敕}
+  - {at: square, prototype_xyz: [3.75, 0, -4.75], subject: 赤腳的石匠與小木鞋}
+  - {at: court, prototype_xyz: [22.62, 4, 2.45], subject: 門框上的身高刻痕}
+  - {at: tower, prototype_xyz: [25.7, 8, -11.6], subject: 對著天閘裂縫的望遠筒}
+  - {at: archive, prototype_xyz: [-17, -8, -14.1], subject: 名冊末行}
+  - {at: hall, prototype_xyz: [-5.35, 0, -35.2], subject: 值更規}

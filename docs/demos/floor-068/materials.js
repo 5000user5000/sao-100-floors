@@ -56,6 +56,7 @@ export function stoneSurface() {
     ctx.lineWidth = 6;
     ctx.strokeRect(0, 0, size, size);
   }, false);
+  bumpMap.wrapS = bumpMap.wrapT = T.RepeatWrapping;
   const map = bumpMap.clone();
   map.colorSpace = T.SRGBColorSpace;
   map.needsUpdate = true;
@@ -151,24 +152,6 @@ export function roseWindow() {
       g.strokeStyle = '#e6cca46b';
       g.lineWidth = 1.4;
       g.stroke();
-    }
-  });
-}
-
-export function skyMap() {
-  return canvasMap(1024, (g, size) => {
-    const gradient = g.createLinearGradient(0, 0, 0, size);
-    for (const [stop, color] of [[0,'#10141f'],[0.39,'#232a36'],[0.45,'#4f393d'],[0.48,'#ac4b39'],[0.5,'#d77c55'],[0.54,'#523639'],[0.65,'#232733'],[1,'#171922']]) {
-      gradient.addColorStop(stop, color);
-    }
-    g.fillStyle = gradient;
-    g.fillRect(0, 0, size, size);
-    const random = randomSource(51);
-    for (let i = 0; i < 680; i++) {
-      g.fillStyle = i % 5 ? '#1e1c2966' : '#ffc38e1a';
-      g.beginPath();
-      g.ellipse(random() * size, 340 + random() * 174, random() * 78, random() * 5, -0.05, 0, 2 * Math.PI);
-      g.fill();
     }
   });
 }

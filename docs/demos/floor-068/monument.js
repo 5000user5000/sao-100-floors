@@ -5,7 +5,7 @@ import { randomSource } from './materials.js';
 // Carve the ridge of the nose, recessed sockets and closed lids from one block.
 // The lower face disappears below the crest of the landslide.
 function carving() {
-  const head = new T.SphereGeometry(1, 160, 144);
+  const head = new T.SphereGeometry(1, 128, 112);
   const { position } = head.attributes;
   const colors = [];
   const falloff = (x, y) => Math.exp(-x * x - y * y);
@@ -76,9 +76,6 @@ export function buriedWitness(scene, kit) {
   }
   // The ash shelf is the collapsed roof above the gallery stair.
   put(block, stone, 0x807977, 0, -4.73, 1.8, 23, 4.6, 17);
-  const reflected = new T.PointLight(0xffce98, 210, 20, 1.55);
-  reflected.position.set(8, 3.8, 9.5);
-  head.add(reflected);
   for (let i = 0; i < 122; i++) {
     const x = (random() - 0.5) * 23;
     const z = 4.4 + random() * 6;

@@ -1,379 +1,471 @@
 // Floor 068 · MIT · AI-assisted · @5000user5000
 import * as T from '../floor-041/three.module.min.js';
-import { areas, paths, sites, ground, elevation, initial, readProgress, both, prompts, objective, inscriptions, en, t } from './routes.js';
+import { areas, sites, fires, ground, elevation, initial, readProgress, both, knowsIve, prompts, objective, inscriptions, pack, en, t } from './routes.js';
 import { buildWorld } from './world.js';
+import { createStage } from './stage.js';
+import { skyline } from './skyline.js';
 import { traveler } from './traveler.js';
-import { soundscape } from './sound.js';
-import { encounter, actions } from './encounter.js';
+import { residents } from './residents.js';
+import { kneelerMaker, kneelerPose, mournerPose, mourner as mournerFigure, actor } from './figures.js';
 import { ashHound } from './hound.js';
-import { bladeEffects } from './blade-effects.js';
+import { combat } from './combat.js';
+import { hound } from './encounter.js';
+import { kneeler, mourner } from './foes.js';
+import { effects } from './fx.js';
+import { soundscape } from './sound.js';
+import { hud as createHud, drawMap } from './hud.js';
 import { conversation } from './story.js';
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
+import { createFollowCamera } from '../../shared/camera/follow-camera.js';
+import { createFeel, browserVibrate } from '../../shared/feel/feel.js';
+import { createInteractTargets } from '../../shared/interact/target.js';
+import { createDynres, enabled } from '../../shared/dynres/dynres.js';
+import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js';
+import { openSave } from '../../shared/aincrad-save/save.js';
 
-const $ = id => document.getElementById(id);
-const canvas = $('view');
+const { smoothstep, smootherstep, damp, lerp, clamp } = T.MathUtils;
+const params = new URLSearchParams(location.search);
+const canvas = document.getElementById('view');
 const dialog = document.querySelector('dialog');
-const storageKey = 'dolvarren-068-v02';
-const state = readProgress(storageKey);
-const scene = new T.Scene();
-const camera = new T.PerspectiveCamera(53, 1, 0.07, 255);
-const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFSoftShadowMap;
-renderer.shadowMap.autoUpdate = false;
-renderer.shadowMap.needsUpdate = true;
-renderer.toneMapping = T.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.94;
-const world = buildWorld(scene);
-const hero = traveler(scene);
-const pos = hero.body.position;
-const audio = soundscape();
-const fight = encounter({
-  hero, hound: ashHound(scene), fx: bladeEffects(scene), state, audio, save, notice, stopMoving,
-});
-const events = new AbortController();
-const on = (target, name, handler) => target.addEventListener(name, handler, { signal: events.signal });
-const keys = new Set();
-const stick = new T.Vector2();
+const storageKey = 'dolvarren-068-v02', calmKey = 'dolvarren-068-calm';
 const touch = matchMedia('(any-pointer: coarse)').matches;
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let yaw, pitch, distance;
-let current = 'square', near = '', time = 0, messageUntil = 0;
-let travel, reveal, swing;
-let glassUntil = 0;
-let ladderStart = -1;
-let bridgeProgress = both(state) ? 1 : 0;
-let footstep = 0;
-let story;
-let combatFocus = 0;
-let locked = false;
-let inCombat = false;
-let cameraYaw = 0;
-let explorationYaw = 0;
+const hud = createHud({ touch }), $ = hud.$;
+const state = readProgress(storageKey);
+let calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+try { calm = localStorage.getItem(calmKey) ? localStorage.getItem(calmKey) === '1' : calm; } catch { /* Preference only. */ }
 
-function targetYaw() {
-  return Math.atan2(pos.x - fight.enemy.x, pos.z - fight.enemy.z);
-}
+hud.loading(t('灰還在落', 'The ash is still falling'));
+const scene = new T.Scene();
+const FOV = 50;
+const camera = new T.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 950);
+const stage = await createStage({ canvas, scene, camera, touch, still: calm, relieved: state.f068_mourner_defeated });
+const { renderer } = stage;
+const world = buildWorld(scene);
+const horizon = skyline(scene);
+const hero = await traveler(scene);
+const pos = hero.body.position;
+const solid = (x, y, z, w, h, d) => world.obstacles.push(new T.Box3().setFromCenterAndSize(new T.Vector3(x, y + h / 2, z), new T.Vector3(w, h, d)));
+const people = residents(scene, solid);
+for (const rack of world.church.racks) world.obstacles.push(rack.box);
+const audio = soundscape();
+const fx = effects(scene, camera, touch);
+const feel = createFeel({ vibrate: browserVibrate(), reducedMotion: calm });
 
-function followTarget(dt) {
-  if (fight.status.active !== inCombat) {
-    inCombat = fight.status.active;
-    locked = inCombat && !touch;
-    // South enters the yard, but S backs out once locked. Require a fresh press.
-    if (!touch) {
-      if (inCombat) explorationYaw = yaw;
-      else yaw = explorationYaw;
-      stopMoving();
-    }
-  }
-  const delta = (locked ? targetYaw() : yaw) - cameraYaw;
-  const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
-  cameraYaw += T.MathUtils.damp(0, turn, 8, dt);
-}
+const events = new AbortController();
+const on = (target, name, handler, options) => target.addEventListener(name, handler, { signal: events.signal, ...options });
+const keys = new Set(), stick = new T.Vector2();
+let yaw = 0, pitch = 0.08, reach = 4.7;
+let current = 'hearth', time = 0, footstep = 0, story = null;
+let travel = null, reveal = null, swing = null, film = null, busy = true;
+let glassUntil = 0, ladderStart = -1, bridgeProgress = both(state) ? 1 : 0;
+let lastFire = state.f068_fire_hall ? 'hall' : state.f068_fire_registry ? 'registry' : 'hearth';
+let openGate = state.f068_mourner_defeated ? 1 : 0, dawnShow = openGate, clockTurn = openGate, fallenFor = 0, drawn = 0, finalFor = 0, metBoss = false;
 
-function releaseMouse() {
-  if (document.pointerLockElement === canvas) document.exitPointerLock();
-}
-
-document.documentElement.lang = en ? 'en' : 'zh-Hant';
-document.title = t('第 68 層・鐸瓦倫 | 雙鐘開橋機制原型', 'Dolvarren 068 | Twin Bells Mechanism Prototype');
-$('floor').textContent = t('鐸瓦倫　/　機制原型', 'DOLVARREN / PROTOTYPE');
-$('birth').textContent = t('初誕之鐘', 'Birth');
-$('rest').textContent = t('長眠之鐘', 'Rest');
-$('audio').textContent = t('音效 開', 'Sound on');
-$('map').textContent = t('地圖', 'Map');
-$('menu').ariaLabel = t('操作與設定', 'Help and options');
-$('close').ariaLabel = t('關閉', 'Close');
-$('controls').textContent = t('WASD 移動　點擊跟隨滑鼠　Esc 釋放　E 互動　M 地圖', 'WASD Move　Click to look　Esc Release　E Use　M Map');
-$('home').textContent = t('返回廣場', 'Return to plaza');
-$('reset').textContent = t('重置進度', 'Reset progress');
-$('opponent').textContent = t('灰燼獵犬', 'Ash Hound');
-$('cut').textContent = (touch ? '' : 'J　') + t('揮劍', 'Strike');
-$('evade').textContent = (touch ? '' : 'Space　') + t('閃避', 'Dodge');
-
-function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.25 : 1.55));
-  renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  if (dialog.open && story) frameStory();
-}
-resize();
-on(window, 'resize', resize);
-
-function notice(text, duration = 4) {
-  $('notice').textContent = text;
-  $('notice').classList.add('visible');
-  messageUntil = time + duration;
+// ── Shared record of the tower ───────────────────────────────────────────────
+let shared = null, sharedReady = false;
+try {
+  shared = openSave({ floor: 68, onStorageIssue: ({ notice }) => { $('saveWarning').textContent = notice[en ? 'en' : 'zh'] ?? notice.zh ?? ''; } });
+  const { status } = await shared.load();
+  sharedReady = status === 'ok' || status === 'empty';
+} catch (error) { console.warn('Floor 068: shared save unavailable', error); }
+function record(extra) {
+  if (!sharedReady) return;
+  shared.patch(w => {
+    w.enterFloor();
+    for (const [name, value] of Object.entries(state)) if (name.startsWith('f068_') && typeof value === 'boolean') w.setFlag('flag_' + name, value);
+    extra?.(w);
+  }).then(r => { if (!r.ok) console.warn('Floor 068: shared save refused', r.status, r.reason); });
 }
 function save() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(state));
+    $('saveWarning').textContent = '';
   } catch {
-    // 任務與戰鬥提示會輪替，存檔警告保留到下次寫入成功。
     $('saveWarning').textContent = t('進度未儲存，僅限本次遊玩。', 'Not saved. Progress is limited to this session.');
+  }
+}
+
+// ── Walking ──────────────────────────────────────────────────────────────────
+const inBossRoom = () => current === 'sanctum' && !state.f068_mourner_defeated;
+function footing(x, z, y, own) {
+  const surface = ground(x, z, y, bridgeProgress === 1);
+  if (!surface) return null;
+  const height = elevation(surface, x, z);
+  for (const box of world.obstacles) {
+    const { min, max } = box;
+    if (max.y <= height + 0.2 || min.y > height + 1.75 || box === own) continue;
+    if (x > min.x - 0.26 && x < max.x + 0.26 && z > min.z - 0.26 && z < max.z + 0.26) return null;
+  }
+  return { height, area: surface.area };
+}
+function move(dx, dz) {
+  const z = pos.z + dz;
+  // Ash hangs in the doorway until the watch is relieved. It lets you through once, one way.
+  if (!state.f068_mourner_defeated && !film?.passing && ((pos.z > -43.6 && z < -43.1 && pos.z > z) || (current === 'sanctum' && z > -46.2 && dz > 0))) return;
+  const step = footing(pos.x + dx, z, pos.y);
+  if (!step) return;
+  pos.x += dx;
+  pos.z = z;
+  pos.y = step.height;
+  current = step.area;
+}
+function drift(foe, dx, dz) {
+  for (const [x, z] of [[dx, 0], [0, dz]]) {
+    const step = footing(foe.pos.x + x, foe.pos.z + z, foe.pos.y);
+    if (step) { foe.pos.x += x; foe.pos.z += z; foe.pos.y = step.height; }
+  }
+}
+
+// ── The fight ────────────────────────────────────────────────────────────────
+const fight = combat({ hero, audio, fx, feel, walk: move, onFall: fell });
+const { player } = fight;
+const you = { pos };
+const common = { strike: fight.strike, player: you, audio, fx, feel, step: drift };
+const dog = hound({ ...common, figure: ashHound(scene), state, save, notice: hud.notice });
+const boss = mourner({ ...common, figure: actor(mournerFigure(scene), mournerPose, { stride: 0.5, knee: 0.8, mournful: true }), racks: world.church.racks, onPhase: turned, onLast: ending });
+const lantern = new T.PointLight(0xffa35c, 0, 11, 1.5);
+scene.add(lantern);
+const maker = kneelerMaker();
+const kneeling = [
+  { id: 1, home: [-18.4, -8, -12.35], yaw: 0, wake: far => far < 2.9 },
+  { id: 2, home: [-21.4, -12, -30.3], yaw: 0.9, pose: 'clasped', wake: far => far < 3.6 },
+  { id: 3, home: [-26.6, -12, -32.4], yaw: -0.9, wake: far => (far < 9 && state.f068_rest_rung && !reveal) || far < 2.4 },
+  { id: 4, home: [25.7, 4, 4.9], yaw: 0.2, wake: far => far < 2.5 },
+  { id: 5, home: [21.6, 8, -13.2], yaw: 1.4, pose: 'clasped', wake: far => far < 2.3 || (far < 9 && state.f068_birth_rung && !reveal) },
+  // The two who left the plaza when the bells rang. They got as far as this door.
+  { id: 6, home: [2.2, 0, -36.6], yaw: 0.05, wake: far => far < 4.4, there: () => state.f068_birth_rung },
+  { id: 7, home: [-2.6, 0, -33.4], yaw: -0.1, pose: 'clasped', wake: far => far < 3.2, there: () => state.f068_rest_rung },
+].map(spec => {
+  const figure = actor(maker.foe(), kneelerPose);
+  scene.add(figure.root);
+  const there = () => !state.f068_mourner_defeated && (spec.there?.() ?? true); // Nobody is still waiting once it is morning.
+  const foe = kneeler({ ...common, ...spec, wake: far => !film && !busy && there() && spec.wake(far), figure });
+  foe.there = there;
+  return foe;
+});
+fight.foes.push(dog, boss, ...kneeling);
+if (state.f068_mourner_defeated) boss.body.visible = false;
+const follow = createFollowCamera({ distance: reach, height: 1.55, minDistance: 0.7, probeRadius: 0.17, easeOut: 3.2, follow: 14,
+  boxes: world.obstacles.filter(b => {
+    const w = b.max.x - b.min.x, d = b.max.z - b.min.z, h = b.max.y - b.min.y;
+    return h > 1.6 && !(Math.max(w, d) < 0.75);
+  }) });
+const bossShape = { a: new T.Vector3(), b: new T.Vector3(), radius: 0.7 };
+follow.addBody({ capsules: [bossShape] });
+
+function fell() {
+  fallenFor = 0.001;
+  stopMoving();
+  audio.music(null, 1.2);
+  setTimeout(() => hud.banner('fell', t('火還沒熄', 'The fire still burns'), '', 3.2), 900);
+}
+async function rest(id, { fallen = false, first = false } = {}) {
+  busy = true;
+  stopMoving();
+  if (!fallen) {
+    hero.play('SitGround', { duration: 2.2, fadeIn: 0.3 });
+    if (first) { audio.ignite(); hud.banner('lit', t('火　點起來了', 'Fire kindled'), '', 3); await wait(2.4); }
+  }
+  await hud.veil(true);
+  lastFire = id;
+  player.maxLoaves = state.f068_lorn ? 4 : 3;
+  fight.reset();
+  for (const foe of fight.foes) foe.reset();
+  fx.clear();
+  fallenFor = finalFor = 0;
+  metBoss = metBoss || fallen;
+  const { stand: [x, y, z], turn } = fires[id];
+  pos.set(x, y, z);
+  hero.body.rotation.y = yaw = turn;
+  pitch = 0.08;
+  hero.avatar.setEmote(null);
+  current = ground(x, z, y, bridgeProgress === 1)?.area ?? 'hearth';
+  travel = reveal = swing = null;
+  if (both(state)) bridgeProgress = 1;
+  follow.reset();
+  stage.touchShadows();
+  await wait(0.25);
+  busy = false;
+  hud.enter(current, !state.f068_mourner_defeated);
+  await hud.veil(false);
+}
+const wait = seconds => new Promise(r => setTimeout(r, seconds * 1000));
+
+function turned(phase) {
+  audio.music('mourner-' + phase, phase === 1 ? 0.4 : 1.6);
+  hud.say([t('「……各位，慢走。」', '“…Go gently, all of you.”'), t('「歸位。」', '“Back to your places.”'), t('「點名。」', '“I will call the roll.”')][phase - 1], 3.6);
+}
+function ending(kind) {
+  if (kind === 'final') {
+    finalFor = 0.001;
+    audio.music(null, 2.5);
+    hud.say(t('「四一七。」', '“Four hundred and seventeen.”'), 4);
+    setTimeout(() => boss.phase === 'final' && hud.say(t('「……四一七？」', '“…Four hundred and seventeen?”'), 6), 5200);
     return;
   }
-  $('saveWarning').textContent = '';
+  state.reached = state.f068_mourner_defeated = true;
+  state.f068_relieved = kind === 'relieved';
+  save();
+  record(w => {
+    w.clearBoss();
+    w.addLastAttackBonus('item-f068-blank-nameplate');
+    if (!w.count('item-f068-blank-nameplate')) w.addItem('item-f068-blank-nameplate', 1, { category: 'material', name_zh: '空白銘牌', name_en: 'Blank Nameplate' });
+  });
+  handover(kind === 'relieved');
 }
-function resetView() {
-  yaw = 0;
-  explorationYaw = 0;
-  pitch = 0.26;
-  distance = 10.4;
-}
-function arrive() {
-  fight.reset();
-  combatFocus = 0;
-  inCombat = locked = false;
-  cameraYaw = 0;
-  stopMoving();
-  $('notice').classList.remove('visible');
-  pos.set(0, 0, 9);
-  hero.body.rotation.y = 0;
-  current = 'square';
-  near = '';
-  travel = reveal = swing = null;
-  glassUntil = 0;
-  ladderStart = -1;
-  bridgeProgress = both(state) ? 1 : 0;
-  resetView();
-  renderer.shadowMap.needsUpdate = true;
-}
-arrive();
 
+// ── Set pieces ───────────────────────────────────────────────────────────────
+// A shot is { at, to, look, lookTo, seconds, run }. Positions ease from one to the other.
+const V = a => a.isVector3 ? a : new T.Vector3(...a);
+function play(shots, { passing = false, keep = false } = {}) {
+  return new Promise(resolve => {
+    stopMoving();
+    if (!passing || shots.length > 1) hud.scene(true);
+    film = { shots: shots.map(s => ({ ...s, at: s.at && V(s.at), to: V(s.to ?? s.at ?? [0, 0, 0]), look: s.look && V(s.look), lookTo: V(s.lookTo ?? s.look ?? [0, 0, 0]) })), i: 0, age: 0, passing,
+      done(skipped) { film = null; if (!keep) hud.scene(false); follow.reset(); stage.touchShadows(); resolve(skipped); } };
+    film.shots[0].run?.();
+  });
+}
+function rolling(dt) {
+  film.age += dt;
+  const shot = film.shots[film.i];
+  shot.each?.(dt, film.age);
+  if (film.age < shot.seconds) return;
+  film.i++;
+  film.age = 0;
+  if (film.i >= film.shots.length) film.done(false);
+  else film.shots[film.i].run?.();
+}
+function arrival() {
+  return play([
+    { at: [-31, 25, 31], to: [-17, 16.5, 13], look: [30, 44, -45], lookTo: [0, 21, -60], seconds: 8, run: () => hud.say(t('第六十八層的天，一直沒有亮。', 'On the sixty-eighth floor it has not been morning for a long time.'), 5) },
+    { at: [-5.6, 1.25, 1.4], to: [-3.4, 1.05, -1.2], look: [2.4, 1.1, -8], lookTo: [2.8, 1.5, -10], seconds: 6, run: () => hud.say(t('他們說，罪贖完了，橋就會落下來。', 'They were told the bridge would fall when their guilt was spent.'), 5) },
+    { at: [3.1, 2.3, 17.6], to: [1.4, 2.5, 18.6], look: [-0.8, 2.1, 22.4], lookTo: [-0.6, 2, 22.4], seconds: 4.6, run: () => hud.say(t('只有這裡的爐子，還天天有人生火。', 'Only here does someone still light the oven every day.'), 4) },
+  ]);
+}
+function through() {
+  if (!state.reached) { state.reached = true; save(); }
+  hero.form('combat');
+  const from = pos.clone();
+  const steps = [{ at: [1.9, 1.5, -41.4], to: [1.2, 1.7, -42.6], look: [0, 1.3, -46], lookTo: [0, 1.6, -52], seconds: 1.7,
+    run: () => { audio.breeze(); hero.body.rotation.y = 0; },
+    each: (dt, age) => { pos.lerpVectors(from, new T.Vector3(0, 0, -49.6), smoothstep(age, 0, 1.7)); current = pos.z < -45 ? 'sanctum' : 'hall'; hero.gait = 2.6; } }];
+  if (!metBoss) steps.push(
+    { at: [0, 1.1, -61.5], to: [0.9, 1.5, -62.6], look: [0, 1.6, -68], lookTo: [0, 1.9, -68], seconds: 4, run: () => { hero.gait = 0; audio.plates(3); hud.say(t('「四一四。在。四一五。在。四一六。在。」', '“Four-fourteen. Present. Four-fifteen. Present. Four-sixteen. Present.”'), 3.8); } },
+    { at: [-3.4, 0.7, -60.6], to: [-3.9, 1.1, -59.8], look: [0, 2.2, -68], lookTo: [0, 3.9, -68], seconds: 3.6, run: () => boss.wake() });
+  yaw = 0;
+  pitch = 0.02;
+  return play(steps, { passing: true }).then(() => {
+    pos.set(0, 0, -49.6);
+    current = 'sanctum';
+    hero.gait = null;
+    if (!metBoss) hud.banner('', t('最後的送葬者', 'The Last Mourner'), '', 2.6);
+    metBoss = true;
+    boss.wake();
+    fight.target = boss;
+  });
+}
+async function handover(peaceful) {
+  const heart = new T.Vector3(boss.pos.x, 1.9, boss.pos.z);
+  const side = Math.sign(pos.x - boss.pos.x) || 1;
+  fight.target = null;
+  const face = V([boss.pos.x + side * 3.4, 1.7, boss.pos.z + 4.6]);
+  await play([
+    { at: face, to: face.clone().add(new T.Vector3(-side * 0.5, 0.35, -0.5)), look: heart, lookTo: heart.clone().setY(peaceful ? 3.1 : 1.5), seconds: peaceful ? 5.4 : 2.2,
+      run: () => { if (peaceful) { audio.plates(1); hud.say(t('「伊芙。」\n「在。」', '“Ive.”\n“Present.”'), 4.6); } } },
+    { at: V([boss.pos.x + side * 4.2, 1.6, boss.pos.z + 6]), look: heart, seconds: 3, run: () => {
+      if (peaceful) hud.say(t('「名冊點畢。」', '“The roll is answered.”'), 3);
+      for (let i = 0; i < 4; i++) fx.shatter({ x: heart.x, y: 0.7 + i * 0.9, z: heart.z }, peaceful ? 'dawn' : 'ash', 70, 1.4);
+      audio.shatter();
+      boss.body.visible = false;
+    }, each: (dt, age) => { if (age > 0.05) boss.body.visible = false; } },
+    { at: [0.8, 2.3, -62], to: [0.3, 3.4, -66], look: [0, 12.6, -83], lookTo: [0, 14.2, -83], seconds: 7.5, run: () => {
+      clockTurn = 0.001;
+      audio.clock();
+      setTimeout(() => { stage.relieve(); audio.music('dawn', 3); }, 2600);
+    } },
+    { at: [-26, 30, -16], to: [-21, 26.5, -9], look: [44, 31, 100], lookTo: [48, 34, 100], seconds: 9.5, run: () => { current = 'square'; dawnShow = 0.001; audio.shutters(); } },
+    { at: [2.4, 1.25, 0.6], to: [0.6, 1.15, -0.4], look: [-8, 1.5, -5], lookTo: [-9, 2.9, -6.5], seconds: 6, run: () => hud.say(t('天亮了。', 'It was morning.'), 4.5) },
+  ], {});
+  current = 'sanctum';
+  dawnShow = 1;
+  stage.settle();
+  hud.banner('done', 'CONGRATULATIONS', t('LA　空白銘牌', 'LA · Blank Nameplate') + '\n' + (peaceful ? t('交班　完成', 'The watch is relieved') : t('四一七，沒有人應。', 'Four hundred and seventeen: no answer.')), 7);
+  audio.victory();
+  heal();
+}
+const heal = () => { fight.reset(); };
+
+// ── Things to touch ──────────────────────────────────────────────────────────
 function ring(id) {
   const flag = id === 'birth' ? 'f068_birth_rung' : 'f068_rest_rung';
   audio.bell(id === 'birth');
   swing = { id, start: time };
-  if (state[flag]) {
-    notice(t('餘音穿過斷拱，鎖銷已退出。', 'The bell echoes. Its bolt is already free.'));
-    return;
-  }
+  if (state[flag]) { hud.notice(t('餘音穿過斷拱，鎖銷已退出。', 'The bell echoes. Its bolt is already free.')); return; }
   state[flag] = true;
   reveal = { start: time, opening: both(state) };
-  if (both(state)) {
-    notice(t('雙鐘相應。年祭橋正緩緩落下。', 'The bells answer. The bridge is lowering.'), 4.5);
-  } else {
-    notice(id === 'birth'
-      ? t('東銷已退。西側的鏈條仍繃得筆直。', 'East bolt released. The west chain is taut.')
-      : t('西銷已退。東側的鏈條仍繃得筆直。', 'West bolt released. The east chain is taut.'));
-  }
+  setTimeout(() => hud.say(both(state) ? t('雙鐘相應。年祭橋落下來了。', 'The bells answer. The bridge comes down.')
+    : id === 'birth' ? t('東邊的鎖銷退了。人群裡，有個人不見了。', 'The east bolt slides back. One of the kneeling is gone.')
+      : t('西邊的鎖銷退了。人群裡，有個人不見了。', 'The west bolt slides back. One of the kneeling is gone.'), 4), 900);
+  record();
 }
 function ride(id) {
   const lift = id === 'lift' || id === 'descend';
   const end = { lift: 'descend', descend: 'lift', climb: 'ladder', ladder: 'climb' }[id];
   travel = { start: time, from: pos.clone(), to: new T.Vector3(...sites[end]), lift, step: -1 };
   if (!lift) ladderStart = -1;
-  resetView();
   hero.body.rotation.y = id === 'lift' || id === 'ladder' ? Math.PI : 0;
-  notice(lift ? t('井壁上也有字。', 'There is writing on the shaft wall.')
-    : t('銅梯輕輕晃動。', 'The brass ladder sways.'), 1.05);
+  if (lift) hud.say(t('井壁上也有字。', 'There is writing on the shaft wall.'), 3);
 }
-
-function interact() {
-  if (!near || travel || reveal || dialog.open || fight.status.active || time < glassUntil) return;
+const speakers = { oven: 1, desk: 1, dagan: 1 };
+function use(id) {
   audio.start();
-  if (near === 'tracks') {
-    if (fight.canReplay) fight.rematch();
+  if (id.startsWith('fire:')) {
+    const name = id.slice(5), { flag } = fires[name], first = flag && !state[flag];
+    if (first) { state[flag] = true; save(); record(); }
+    rest(name, { first });
     return;
   }
-  if (near === 'oven' || near === 'desk' || (near === 'mason' && !state.f068_rubbing)) {
-    showStory(near);
+  if (id === 'answer') { boss.answer(); return; }
+  if (id === 'tracks') { if (dog.canReplay) dog.rematch(); return; }
+  if (speakers[id] || (id === 'mason' && !state.f068_rubbing)) { showStory(id); return; }
+  if (inscriptions[id]) {
+    const { title, lines, note: before, answered, morning } = inscriptions[id];
+    const note = (state.f068_relieved && answered) || (state.f068_mourner_defeated && morning) || before;
+    hud.notice(title + '\n' + (note ?? lines.join(en ? ' ' : '')), 8);
+    if (id === 'heights' && !state.f068_heights) { state.f068_heights = true; audio.rustle(1600, 0.06, 0.4); save(); }
     return;
   }
-  if (inscriptions[near]) {
-    const { title, lines, note } = inscriptions[near];
-    notice(title + '　·　' + (note ?? lines.join(en ? ' ' : '')), 7);
-    return;
-  }
-  if (near !== 'birth' && near !== 'rest') audio.tone(370, 0.055, 0.35);
-  switch (near) {
+  if (id !== 'birth' && id !== 'rest') audio.tone(370, 0.04, 0.35);
+  switch (id) {
     case 'glass':
-      glassUntil = time + 4;
-      notice(t('藍玻璃下方，長椅一排排朝著講壇。你站在聖堂屋頂。', 'Pews face the pulpit below the glass. You are standing on the roof.'));
+      glassUntil = time + 4.5;
+      hud.say(t('玻璃底下，長椅一排排朝著講壇。\n你站在聖堂的屋頂上。', 'Pews face the pulpit below the glass.\nYou are standing on the roof.'), 4);
       break;
     case 'lookUp':
       glassUntil = time + 6;
-      notice(t('鉛條旁的那道裂痕。你剛才踩過它。', 'That crack by the lead seam. You walked across it.'), 4);
+      hud.say(t('鉛條旁有一道裂痕。你剛才踩過它。', 'There is a crack by the lead seam. You walked across it.'), 5);
       break;
     case 'bridge':
-      notice(both(state) ? t('橋已落座，沿橋北行。', 'The bridge is down. Cross north.')
-        : t('東鏈通往白塔，西鏈沿著舊井街沉入灰裡。', 'The east chain leads up the tower, the west down Old Well Street.'));
+      hud.notice(both(state) ? t('橋已落座，沿橋北行。', 'The bridge is down. Cross north.')
+        : t('鎖銷的把手朝著對岸。這座橋，是從那一邊收起來的。', 'The bolt handles face the far side. It was raised from over there.'), 6);
       break;
     case 'birth':
       if (state.f068_birth_free) ring('birth');
       else {
         state.f068_birth_free = true;
-        audio.tone(870, 0.07, 0.35);
-        notice(t('冰殼碎裂。再拉一次繩，讓鐘舌撞上鐘壁。', 'Ice cracks. Pull again to ring the bell.'));
+        audio.crack();
+        fx.spark({ x: 16.05, y: 9.2, z: -13.4 }, 'shard', 40);
+        hud.notice(t('冰殼碎了。再拉一次繩。', 'The ice breaks. Pull the rope again.'));
       }
+      break;
+    case 'door':
+      audio.thud(0.4);
+      hud.notice(t('推不動。門從裡面閂著。\n門縫的那一邊，沒有腳印出來。', 'It will not move. It is barred from the inside.\nNo footprints lead out.'), 6);
       break;
     case 'pin':
       if (state.f068_pin === '門栓') {
         state.f068_pin = '已取出';
-        notice(t('門栓缺了一角。北邊墓廊的鐘架上有同樣的凹口。', 'The notched pin fits the bell in the gallery to the north.'));
-      } else notice(t('第一頁記著石匠偷泡井水的事。末頁只寫了「四一七」。', 'The first page tells of a mason cooling his feet in the well. The last reads “417”.'));
+        audio.ratchet(2);
+        hud.notice(t('門栓缺了一角，像是從別的東西上拆下來的。\n門開了。裡面沒有別人。', 'The bolt has a notch, as if it once belonged to something else.\nThe door swings open. There was no one else in here.'), 7);
+      } else {
+        state.f068_registry = true;
+        audio.rustle(1600, 0.09, 0.46);
+        hud.notice(t('名冊翻到最後一頁，最後一行：\n「四一七。女，約四歲。在糧院找到。沒有人來認。」\n另一個人的字：「不能寫『約』。問到為止。」',
+          'The last line on the last page:\n“417. Girl, about four. Found in the granary. Unclaimed.”\nIn another hand: “Do not write *about*. Keep asking.”'), 10);
+      }
       break;
     case 'rest':
-      if (state.f068_pin === '門栓') notice(t('鐘架空著。回名冊庫找帶有缺角的門栓。', 'An empty socket. Look for a notched door pin in the registry.'));
+      if (state.f068_pin === '門栓') hud.notice(t('鐘架上少了一根銷。缺口的形狀很特別。', 'The bell frame is missing a pin with an odd notch.'));
       else if (state.f068_pin === '已取出') {
         state.f068_pin = '已裝回';
-        audio.tone(175, 0.09, 0.6);
-        notice(t('銷軸扣緊。再拉一次繩，敲響長眠之鐘。', 'The pin locks. Pull again to ring the bell.'));
+        audio.ratchet(2);
+        hud.notice(t('銷軸扣緊了。再拉一次繩。', 'The pin locks. Pull the rope again.'));
       } else ring('rest');
       break;
     case 'ladder':
-      if (state.f068_ladder_down) ride(near);
+      if (state.f068_ladder_down) ride(id);
       else {
         state.f068_ladder_down = true;
         ladderStart = time;
         audio.ratchet(5);
-        notice(t('梯尾抵住廣場石沿，現在可以攀下。', 'The ladder is down. Use it to descend.'));
+        hud.notice(t('垂梯落到廣場。', 'The ladder drops to the plaza.'));
       }
       break;
     case 'lift':
-      if (state.f068_lift_ready) ride(near);
+      if (state.f068_lift_ready) ride(id);
       else {
         state.f068_lift_ready = true;
         audio.ratchet(3);
-        notice(t('配重咬合，升降梯已能往返廣場。', 'Counterweight engaged. The lift is ready.'));
+        hud.notice(t('配重咬合。升降梯能往返廣場了。', 'Counterweight engaged. The lift is ready.'));
       }
       break;
-    case 'climb':
-    case 'descend':
-      ride(near);
+    case 'climb': case 'descend': ride(id); break;
+    case 'slit':
+      play([{ at: [27.2, 9.55, -12], look: [366, 35, -204], lookTo: [366, 46, -200], fov: 13, seconds: 6.5, run: () => hud.say(state.f068_mourner_defeated
+        ? t('天閘收下去了。\n外面的雲亮著，一直亮到看不見的地方。', 'The shutters are down.\nThe clouds are bright all the way to where they cannot be seen.')
+        : t('天閘裂了一道縫。外面有風，有雲在動。\n是傍晚。', 'The shutters have split. Out there the wind blows and clouds are moving.\nIt is evening.'), 6) }]);
       break;
-    case 'line':
-      state.reached = true;
-      notice(t('「願世間無人孤獨地離去。」白線的另一端，傳來名牌輕碰的聲音。雙鐘試玩完成。',
-        '“May no one depart alone.” Nameplates clink beyond the line. Twin Bells complete.'), 8);
+    case 'line': through(); return;
+    case 'page':
+      hud.notice(state.f068_relieved ? t('「四一七。伊芙。四歲。」\n最後一欄簽了字：「點畢。」', '“417. Ive. Aged four.”\nThe last column is signed: “Complete.”')
+        : t('「四一七。」後面還是空的。', '“417.” The rest is still blank.'), 7);
+      break;
+    case 'stair':
+      hud.notice(t('往上的樓梯是乾的，有光。\n第 69 層。', 'The stair is dry, and there is light at the top.\nFloor 69.'), 6);
       break;
   }
-  renderer.shadowMap.needsUpdate = true;
+  stage.touchShadows();
   save();
 }
-
-function move(dx, dz) {
-  const surface = ground(pos.x + dx, pos.z + dz, pos.y, bridgeProgress === 1);
-  if (!surface) return;
-  if (surface.area === 'hall' && pos.z + dz < -24.7) return;
-  const height = elevation(surface, pos.x + dx, pos.z + dz);
-  for (const { min, max } of world.obstacles) {
-    if (max.y <= height + 0.2 || min.y > height + 1.75) continue;
-    if (pos.x + dx > min.x - 0.26 && pos.x + dx < max.x + 0.26 &&
-        pos.z + dz > min.z - 0.26 && pos.z + dz < max.z + 0.26) return;
+const pick = createInteractTargets({ margin: 0.35, range: 2.6,
+  blocked: () => busy || dialog.open || !!film || !!travel || !!reveal || time < glassUntil || player.hp <= 0 || !!player.action });
+function nearby() {
+  if (boss.roll) {
+    const d = fight.gap(boss);
+    return knowsIve(state) && finalFor > 1.4 ? [{ id: 'answer', distance: Math.max(0, d - 2), range: 6, prompt: t('替她應聲：「伊芙」', 'Answer for her: “Ive”'), use: () => use('answer') }] : [];
   }
-  if (surface.area === 'well' && pos.x > -20 && pos.x + dx <= -20 && pos.z > 0) {
-    notice(t('北往名冊庫。井南有石階通往聖堂，再往南是獵犬出沒的糧院。', 'North to the registry. South to the nave steps, then the hound’s yard.'));
+  if (fight.engaged()) return [];
+  const labels = prompts(state), list = [];
+  for (const [id, [x, y, z]] of Object.entries(sites)) {
+    if (!labels[id] || (id === 'tracks' && !dog.canReplay)) continue;
+    const distance = Math.hypot(x - pos.x, (y - pos.y) * 1.4, z - pos.z);
+    if (distance < 3) list.push({ id, distance, range: id === 'line' ? 1.6 : id === 'page' || id === 'stair' ? 2.9 : 2.3, prompt: labels[id], use: () => use(id) });
   }
-  pos.x += dx;
-  pos.z += dz;
-  pos.y = height;
-  current = surface.area;
+  for (const [name, { at: [x, y, z], flag }] of Object.entries(fires)) {
+    const distance = Math.hypot(x - pos.x, (y - pos.y) * 1.4, z - pos.z);
+    if (distance < 3) list.push({ id: 'fire:' + name, distance, range: 2.2, prompt: !flag || state[flag] ? t('在火旁歇一會', 'Rest by the fire') : t('把火點起來', 'Kindle the fire'), use: () => use('fire:' + name) });
+  }
+  return list;
 }
-function advance(dt) {
-  if (travel) {
-    const { start, from, to, lift } = travel;
-    const elapsed = time - start;
-    const progress = Math.min(1, elapsed / (lift ? 6.6 : 2.8));
-    // Ease past the three inscribed landings, with a brief stop at the middle one.
-    const f = lift
-      ? (T.MathUtils.smootherstep(elapsed, 1.82, 3.06) + T.MathUtils.smootherstep(elapsed, 3.57, 4.8)) / 2
-      : T.MathUtils.smootherstep(progress, 0.14, 0.86);
-    const center = lift ? -8.5 : 8.5;
-    const z = lift ? -8.5 : (from.y > 0 ? -10 + f * 3 : -7 - f * 3);
-    const fromEdge = T.MathUtils.smoothstep(progress, 0, 0.14);
-    const toEdge = T.MathUtils.smoothstep(progress, 0.86, 1);
-    pos.set(center, from.y + (to.y - from.y) * f, z);
-    pos.lerpVectors(from, pos, fromEdge).lerp(to, toEdge);
-    if (lift) {
-      world.lift.position.y = pos.y;
-      if (progress >= 0.86) current = to.y === 0 ? 'square' : 'archive';
-      const step = Math.floor(f * 15);
-      if (step !== travel.step) {
-        audio.ratchet(1);
-        travel.step = step;
-      }
-    }
-    if (progress === 1) {
-      travel = null;
-      move(0, 0);
-      renderer.shadowMap.needsUpdate = true;
-    }
-    return;
-  }
-  if (reveal) {
-    const elapsed = time - reveal.start;
-    if (elapsed >= 0.95 && !reveal.released) {
-      reveal.released = true;
-      audio.ratchet(reveal.opening ? 16 : 4);
-    }
-    if (reveal.opening) {
-      if (elapsed > 1 && !reveal.chimed) {
-        reveal.chimed = true;
-        audio.tone(293.66, 0.09, 1.3);
-        audio.tone(440, 0.09, 1.4, 0.46);
-      }
-      const previous = bridgeProgress;
-      bridgeProgress = T.MathUtils.smootherstep(elapsed, 1.55, 4.25);
-      if (previous < 1 && bridgeProgress === 1) {
-        audio.tone(329.63, 0.13, 2.6);
-        renderer.shadowMap.needsUpdate = true;
-      }
-    }
-    if (elapsed > (reveal.opening ? 4.85 : 2.6)) reveal = null;
-    return;
-  }
-  const x = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')) + stick.x;
-  const z = Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp')) + stick.y;
-  const size = Math.max(1, Math.hypot(x, z));
-  const heading = locked ? targetYaw() : yaw;
-  const ux = (x * Math.cos(heading) + z * Math.sin(heading)) / size;
-  const uz = (z * Math.cos(heading) - x * Math.sin(heading)) / size;
-  if (fight.status.active) {
-    fight.advance(dt, ux, uz, move);
-    return;
-  }
-  const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 8 : 5.3) * dt;
-  const dx = ux * speed;
-  const dz = uz * speed;
-  if (dx || dz) {
-    glassUntil = 0;
-    hero.body.rotation.y = Math.atan2(-dx, -dz);
-    move(dx, 0);
-    move(0, dz);
-  }
-}
+const interact = () => pick.dispatch({ id: 'world.interact', target: pick.getInteractTarget() });
 
+// ── Talking, and paper things ────────────────────────────────────────────────
 function frameStory() {
-  const [x, y, z] = sites[story.id];
-  const narrow = camera.aspect < 1.12;
-  const tablet = story.id === 'mason';
-  const side = Math.sign(x);
+  const [x, y, z] = sites[story.id], narrow = camera.aspect < 1.12, side = Math.sign(x);
   hero.body.visible = false;
-  world.animate(time, 0, pos, state, current, true);
   if (story.flag === 'f068_lorn' && state.f068_lorn) {
     camera.position.set(x + 0.3, y + 0.72, z - (narrow ? 5.5 : 3.9));
     camera.lookAt(x + 0.3 - (narrow ? 0 : 1.15), y + (narrow ? -0.19 : 0.57), z - 1.3);
-  } else if (tablet) {
+  } else if (story.id === 'mason') {
     camera.position.set(x + 0.24, y + 1.13, z + (narrow ? 2.72 : 2.16));
     camera.lookAt(x + (narrow ? 0 : 0.85), y + (narrow ? 0.47 : 1), z);
+  } else if (story.id === 'dagan') {
+    camera.position.set(x + 1.5, y + 1.55, z - 1.7);
+    camera.lookAt(x - (narrow ? 0 : 1.35), y + (narrow ? 0.95 : 1.38), z + (narrow ? 0 : 0.35));
   } else {
-    camera.position.set(x - side * 1.24, y + 1.62, z - 2.41);
-    camera.lookAt(x - (narrow ? 0 : 1.16), y + (narrow ? 0.91 : 1.24), z);
+    camera.position.set(x - side * 0.95, y + 1.52, z - 2.05);
+    camera.lookAt(x - (narrow ? 0 : 0.85), y + (narrow ? 0.91 : 1.28), z);
   }
-  renderer.render(scene, camera);
 }
 function showStory(id) {
   stopMoving();
   story = { ...conversation(id, state), id };
+  hud.notice('');
   dialog.classList.add('conversation');
-  frameStory();
-  $('notice').classList.remove('visible');
-  $('plan').hidden = true;
+  $('plan').hidden = $('pack').hidden = true;
   $('options').style.display = 'none';
-  $('choices').hidden = false;
+  $('choices').hidden = $('help').hidden = false;
   $('accept').hidden = !story.flag;
   $('accept').textContent = story.choice ?? '';
   $('later').textContent = story.flag ? t('稍後再來', 'Maybe later') : t('告別', 'Leave');
@@ -388,445 +480,486 @@ on($('accept'), 'click', () => {
   audio.rustle(1600, 0.09, 0.46);
   save();
   if (story.flag === 'f068_lorn') {
-    audio.tone(293.66, 0.07, 1.4);
-    audio.tone(440, 0.06, 1.6, 0.34);
+    player.maxLoaves = 4;
+    player.loaves++;
+    audio.chime();
     $('accept').hidden = true;
     $('later').textContent = t('離開爐邊', 'Leave the oven');
     $('later').focus();
     $('heading').textContent = t('爐邊的倒字　·　完成', 'Upside Down · Complete');
-    $('help').textContent = story.result;
-    frameStory();
+    $('help').textContent = story.result + '\n\n' + t('得到「特別小的餅」。能多帶一個熱餅。', 'Received a very small loaf. You can carry one more.');
+    record();
     return;
   }
-  notice(story.result, 6);
+  hud.notice(story.result, 6);
   dialog.close();
 });
 on($('later'), 'click', () => dialog.close());
 on(dialog, 'close', () => {
   story = null;
+  hero.body.visible = true;
   dialog.classList.remove('conversation');
+  follow.reset();
 });
-
-function showPanel(map) {
-  if (dialog.open) { dialog.close(); return; }
+function showPanel(kind) {
+  if (dialog.open) { if (!story) dialog.close(); return; }
+  if (busy || film) return;
   stopMoving();
   $('choices').hidden = true;
-  $('heading').textContent = map ? t('鐸瓦倫・路線圖', 'Dolvarren · Routes') : t('鐘聲相應之地', 'Where Bells Answer');
-  $('plan').hidden = !map;
-  $('options').style.display = map ? 'none' : 'flex';
-  $('help').textContent = map ? t('金色圓點是你的位置。藍色虛線通往井下聖堂。舊井街向南走到底可挑戰獵犬。', 'Gold marks your position. The blue trail leads to the nave. South of the well lies the hound’s yard.')
-    : t('WASD 或方向鍵移動，Shift 奔跑。點擊場景後移動滑鼠轉向，Esc 釋放，也可拖曳轉向。滾輪縮放，R 回正。E 互動，M 地圖。手機用左下搖桿移動，點選畫面按鍵。\n\n桌機進院自動鎖敵（◎），中鍵切換。鎖定時 W 接近、S 後退、A/D 環繞。J 或輕點畫面揮劍，搭配方向按空白鍵閃避。綠條是體力，停手就會恢復。向北越過石檻可撤退。\n\n沿廣場東西石階找鐘，向南回聚落。進度自動儲存在此瀏覽器。', 'Move with WASD, arrows or the touch stick. Shift runs. Click to enable mouse look, Esc to release, or drag to look. Scroll to zoom, R to face north. E to interact, M for map.\n\nDesktop auto-locks (◎). Middle-click to toggle. W approaches, S backs away, A/D circle. J or tap to strike. Space plus a direction to dodge. Rest to refill the green stamina bar. Retreat over the north sill.\n\nEast and west to the bells, south to the settlement. Progress saves in this browser.');
-  if (map) {
-    drawMap();
-    const rubbing = state.f068_lorn ? t('孩子已寫下洛恩的名字', 'The child wrote Lorn’s name')
-      : state.f068_rubbing ? t('帶拓片回聚落找米拉', 'Bring the rubbing to Mira')
-      : state.f068_paper ? t('去舊井街拓碑', 'Copy the well tablet') : t('向南找米拉或奧倫', 'Find Mira or Oren in the south');
-    $('help').textContent += '\n' + t('爐邊的倒字　·　', 'Upside Down · ') + rubbing;
-    if (state.f068_hound_cleared) $('help').textContent += '\n' + t('獵犬已擊退　·　院口石檻可再戰', 'Hound defeated · Rematch at the yard entrance');
+  $('plan').hidden = kind !== 'map';
+  $('pack').hidden = kind !== 'bag';
+  $('help').hidden = kind === 'bag';
+  $('options').style.display = kind === 'menu' ? 'flex' : 'none';
+  $('heading').textContent = { map: t('鐸瓦倫　路線', 'Dolvarren · Routes'), bag: t('行囊', 'Pack'), menu: t('操作', 'Controls') }[kind];
+  if (kind === 'bag') {
+    const items = pack(state, player.loaves);
+    const show = i => {
+      $('pack-text').textContent = items[i][1];
+      [...$('pack-list').children].forEach((b, j) => b.setAttribute('aria-pressed', i === j));
+    };
+    $('pack-list').replaceChildren(...items.map(([name], i) => {
+      const b = document.createElement('button');
+      b.textContent = name;
+      b.onclick = () => show(i);
+      return b;
+    }));
+    show(0);
+  } else if (kind === 'map') {
+    drawMap($('plan'), state, pos);
+    const errand = state.f068_lorn ? t('孩子寫對了洛恩的名字', 'The child wrote Lorn’s name') : state.f068_rubbing ? t('帶拓片回聚落找米拉', 'Bring the rubbing to Mira')
+      : state.f068_paper ? t('去舊井街拓碑', 'Copy the well tablet') : t('聚落裡有人在找你', 'Someone in the settlement wants a word');
+    $('help').textContent = objective(current, state) + '\n' + t('爐邊的倒字　·　', 'Upside Down · ') + errand;
+  } else {
+    $('help').textContent = touch
+      ? t('左下搖桿移動，拖曳畫面轉向。\n揮劍可連三下。重擊能打斷伏灰者的起手，也最快讓大傢伙站不穩。\n閃避的前半段碰不到你。灰底下亮起火光時格開，對方會露出破綻，再揮劍就是重創。\n餅要停下來才能吃。火旁可以歇腳，倒下會回到上一堆火。',
+        'Stick to move, drag to look.\nCuts chain three times. Heavy blows break a windup and stagger large foes fastest.\nYou cannot be touched early in a dodge. Parry as the ember flares, then cut for a deep wound.\nStand still to eat. Rest at fires; falling returns you to the last one.')
+      : t('WASD 移動，Shift 奔跑，滑鼠轉向（點畫面鎖定，Esc 放開）。E 或 F 互動，M 地圖，I 行囊。\n\n左鍵或 J　揮劍，可連三下。\nK　重擊。能打斷伏灰者的起手，也最快讓大傢伙站不穩。\nSpace　閃避。前半段碰不到你。\n右鍵或 L　格開。灰底下亮起火光時按，對方會露出破綻，再揮劍就是重創。\nR　吃餅，得停下來。\nQ 或中鍵　鎖定／放開對手。\n\n火旁可以歇腳，敵人也會回來。倒下會回到上一堆火，鐘、門與捷徑都留著。',
+        'WASD to move, Shift to run, mouse to look (click to capture, Esc to release). E or F to use, M map, I pack.\n\nLMB or J: cut, up to three in a row.\nK: heavy blow. Breaks a windup and staggers large foes fastest.\nSpace: dodge. You cannot be touched early in it.\nRMB or L: parry as the ember flares, then cut for a deep wound.\nR: eat. You have to stand still.\nQ or MMB: lock on.\n\nRest at fires; foes return too. Falling takes you back to the last fire. Bells, doors and shortcuts stay as you left them.');
+    $('calm').textContent = calm ? t('減少晃動　開', 'Reduced motion on') : t('減少晃動　關', 'Reduced motion off');
   }
   releaseMouse();
   dialog.showModal();
 }
-function drawMap() {
-  const g = $('plan').getContext('2d');
-  g.clearRect(0, 0, 620, 550);
-  g.save();
-  g.translate(310, 322);
-  g.scale(8, 8);
-  for (const p of paths) {
-    if (p.area === 'nave') continue;
-    g.fillStyle = p.height > 0 ? '#977e5a' : p.height < 0 ? '#3d5871' : '#585a64';
-    if (p.area === 'bridge' && !both(state)) g.fillStyle = '#54363a';
-    g.fillRect(p.left, p.north, p.right - p.left, p.south - p.north);
-  }
-  g.strokeStyle = '#93c5d2';
-  g.setLineDash([0.65, 0.4]);
-  g.lineWidth = 0.4;
-  g.beginPath();
-  g.moveTo(-24, 9);
-  g.lineTo(0, 9);
-  g.lineTo(0, 3.5);
-  g.stroke();
-  g.setLineDash([]);
-  g.fillStyle = '#eecc81';
-  if (state.f068_ladder_down) g.fillRect(8, -10, 1, 3);
-  if (state.f068_lift_ready) g.fillRect(-9, -10, 1, 3);
-  g.restore();
-  g.fillStyle = '#f9edda';
-  g.font = '19px system-ui';
-  g.textAlign = 'center';
-  for (const [id, x, z] of [['square',0,1],['hearth',0,21],['tower',17,-13],['archive',-17,-13],['vault',-23,-31],['court',23,5],['well',-23,5],['nave',-9,13],['hall',0,-21],['yard',-24,18]]) {
-    g.fillStyle = id === 'yard' && !state.f068_hound_cleared ? '#ff997b' : '#f9edda';
-    g.fillText(areas[id], 310 + x * 8, 322 + z * 8, 151);
-  }
-  g.fillStyle = '#ffcf68';
-  for (const id of ['birth', 'rest', 'pin', 'ladder', 'lift']) {
-    const [x, , z] = sites[id];
-    if (id === 'pin' && state.f068_pin !== '門栓') continue;
-    g.fillText('◆', 310 + x * 8, 322 + (z - 1.7) * 8);
-  }
-  g.beginPath();
-  g.arc(310 + pos.x * 8, 322 + pos.z * 8, 8, 0, Math.PI * 2);
-  g.fill();
-  g.strokeStyle = '#201d19';
-  g.lineWidth = 2;
-  g.stroke();
-}
 
+// ── Input ────────────────────────────────────────────────────────────────────
 function stopMoving() {
   keys.clear();
   stick.set(0, 0);
   $('stick').firstElementChild.style.transform = '';
 }
-function isEditing(target) {
-  return target instanceof HTMLElement &&
-    (target.isContentEditable || target.matches('input, textarea, select'));
+function releaseMouse() { if (document.pointerLockElement === canvas) document.exitPointerLock(); }
+const isEditing = target => target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'));
+const free = () => !busy && !dialog.open && !film && !travel && !reveal && time >= glassUntil && player.hp > 0;
+function act(name) {
+  audio.start();
+  if (!free()) return;
+  if (name === 'lock') { lockOn(); return; }
+  if (name === 'eat' && player.loaves < 1) { hud.notice(t('餅吃完了。回火旁再拿。', 'No loaves left. Rest at a fire.'), 2); return; }
+  drawn = 8;
+  hero.form('combat');
+  fight.request(name);
 }
-if (new URLSearchParams(location.search).get('intro') === '1') {
-  await launchLinkStartLogin({
-    floorNumber: 68,
-    playerId: 'TRAVELER',
-    floorTitle: t('灰燼聖都・鐸瓦倫', 'Dolvarren, the Ashen Sanctuary'),
-    floorSubtitle: t('鐘聲相應之地　·　機制原型', 'Twin Bells · Mechanism Prototype'),
-    muted: true,
-  });
+function lockOn() {
+  if (fight.target) { fight.target = null; freed = true; return; }
+  const found = fight.nearest(boss.awake ? 40 : 14);
+  if (found) fight.target = found;
+  else { yaw = hero.body.rotation.y; pitch = 0.08; }
 }
+const skip = () => { if (film && !film.passing && !state.f068_mourner_defeated) { film.done(true); return true; } return false; };
 on(window, 'blur', stopMoving);
-on(document, 'pointerlockchange', () => {
-  if (document.pointerLockElement !== canvas) stopMoving();
-});
+on(document, 'pointerlockchange', () => { if (document.pointerLockElement !== canvas) stopMoving(); });
 on(document, 'visibilitychange', stopMoving);
-on(document, 'focusin', e => {
-  if (e.composedPath().some(isEditing)) stopMoving();
-});
+on(document, 'focusin', e => { if (e.composedPath().some(isEditing)) stopMoving(); });
+const bindings = { KeyJ: 'cut', KeyK: 'heavy', Space: 'evade', KeyL: 'parry', KeyR: 'eat', KeyQ: 'lock' };
 on(window, 'keydown', e => {
   if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey ||
-      isEditing(document.activeElement) || e.composedPath().some(isEditing) ||
-      document.querySelector('.sao-ls-overlay')) return;
-  if (e.code === 'KeyM' && !e.repeat) {
-    showPanel(true);
-    return;
-  }
+      isEditing(document.activeElement) || e.composedPath().some(isEditing) || document.querySelector('.sao-ls-overlay')) return;
+  if (skip()) return;
+  const panel = { KeyM: 'map', KeyI: 'bag' }[e.code];
+  if (panel && !e.repeat) { showPanel(panel); return; }
   if (dialog.open) return;
-  if (fight.status.active && e.code === 'Space') {
+  if (e.code === 'Space') {
     if (document.activeElement?.matches('button:focus-visible, a:focus-visible')) return;
     e.preventDefault();
   }
+  if (e.code.startsWith('Arrow')) e.preventDefault();
   if (e.repeat) return;
   audio.start();
   keys.add(e.code);
-  if (e.code === 'KeyE') interact();
-  if (e.code === 'KeyJ') fight.request('cut');
-  if (e.code === 'Space') fight.request('evade');
-  if (e.code === 'KeyR') resetView();
+  if (e.code === 'KeyE' || e.code === 'KeyF') interact();
+  if (bindings[e.code]) act(bindings[e.code]);
 });
 on(window, 'keyup', e => keys.delete(e.code));
 on($('action'), 'click', interact);
-for (const id of ['cut', 'evade']) {
-  const button = $(id);
-  const act = () => {
-    audio.start();
-    fight.request(id);
-  };
+for (const button of document.querySelectorAll('[data-act]')) {
   // A second finger on a combat button may never produce a click.
-  on(button, 'pointerdown', e => {
-    if (e.button === 0 && !button.disabled) act();
-  });
-  on(button, 'click', e => {
-    if (e.detail === 0) act(); // Keyboard and assistive activation.
-  });
+  on(button, 'pointerdown', e => { if (e.button === 0) act(button.dataset.act); });
+  on(button, 'click', e => { if (e.detail === 0) act(button.dataset.act); });
 }
-on($('map'), 'click', () => showPanel(true));
-on($('menu'), 'click', () => showPanel(false));
+on($('map'), 'click', () => showPanel('map'));
+on($('bag'), 'click', () => showPanel('bag'));
+on($('menu'), 'click', () => showPanel('menu'));
 on($('close'), 'click', () => dialog.close());
-on($('audio'), 'click', () => {
-  $('audio').textContent = audio.toggle() ? t('音效 關', 'Muted') : t('音效 開', 'Sound on');
+on($('audio'), 'click', () => { $('audio').textContent = audio.toggle() ? t('音效 關', 'Muted') : t('音效 開', 'Sound on'); });
+on($('calm'), 'click', () => {
+  calm = !calm;
+  feel.setReducedMotion(calm);
+  try { localStorage.setItem(calmKey, calm ? '1' : '0'); } catch { /* Preference only. */ }
+  $('calm').textContent = calm ? t('減少晃動　開', 'Reduced motion on') : t('減少晃動　關', 'Reduced motion off');
 });
-on($('home'), 'click', () => { arrive(); dialog.close(); });
+on($('home'), 'click', () => { dialog.close(); rest(lastFire, { fallen: true }); });
 on($('reset'), 'click', () => {
-  if (!confirm(t('清除雙鐘、捷徑、拓片與獵犬進度？', 'Reset bells, shortcuts, rubbing and hound progress?'))) return;
+  if (!confirm(t('清除本層的全部進度，從頭開始？', 'Clear all progress on this floor and start over?'))) return;
   Object.assign(state, initial());
   save();
-  arrive();
-  dialog.close();
-  $('notice').classList.remove('visible');
+  record();
+  releaseMouse();
+  location.reload();
 });
-const drag = new T.Vector2();
-const press = new T.Vector2();
-let tapped = false;
-on(canvas, 'pointerdown', event => {
-  if (event.button === 1 && fight.status.active && !touch) {
-    event.preventDefault();
-    if (locked) yaw = cameraYaw;
-    locked = !locked;
-    stopMoving();
-    return;
-  }
-  if (event.button !== 0) return;
+const drag = new T.Vector2(), press = new T.Vector2();
+on(canvas, 'contextmenu', e => e.preventDefault());
+on(canvas, 'pointerdown', e => {
   audio.start();
-  if (locked) {
-    fight.request('cut');
-    return;
-  }
-  if (document.pointerLockElement === canvas) {
-    if (fight.status.active) fight.request('cut');
-    return;
-  }
-  drag.set(event.clientX, event.clientY);
+  if (skip()) return;
+  if (e.button === 1) { e.preventDefault(); act('lock'); return; }
+  if (e.button === 2) { act('parry'); return; }
+  if (e.button !== 0) return;
+  if (document.pointerLockElement === canvas) { act('cut'); return; }
+  drag.set(e.clientX, e.clientY);
   press.copy(drag);
-  tapped = fight.status.active && event.button === 0;
-  canvas.setPointerCapture(event.pointerId);
+  canvas.setPointerCapture(e.pointerId);
 });
-on(canvas, 'pointerup', event => {
-  if (event.button !== 0 || !canvas.hasPointerCapture(event.pointerId)) return;
-  if (!touch && !dialog.open && !fight.status.active && press.distanceToSquared(drag) <= 36) {
-    canvas.requestPointerLock?.()?.catch(() => {}); // Drag remains available if denied.
-  }
-  if (tapped) fight.request('cut');
-  tapped = false;
+on(canvas, 'pointerup', e => {
+  if (e.button !== 0 || !canvas.hasPointerCapture(e.pointerId)) return;
+  if (press.distanceToSquared(drag) > 36 || dialog.open) return;
+  if (touch) { if (fight.engaged()) act('cut'); return; }
+  if (fight.engaged()) act('cut');
+  canvas.requestPointerLock?.()?.catch?.(() => {}); // Dragging still works if this is refused.
 });
 function look(dx, dy) {
-  if (locked || dialog.open) return;
-  yaw -= dx * 0.006;
-  cameraYaw -= dx * 0.006;
-  pitch = T.MathUtils.clamp(pitch + dy * 0.005, 0.17, 1.32);
+  if (dialog.open || film) return;
+  yaw -= dx * 0.0042;
+  pitch = clamp(pitch + dy * 0.0034, -0.36, 1.15);
 }
-on(document, 'mousemove', event => {
-  if (document.pointerLockElement === canvas) look(event.movementX, event.movementY);
+on(document, 'mousemove', e => { if (document.pointerLockElement === canvas) look(e.movementX, e.movementY); });
+on(canvas, 'pointermove', e => {
+  if (!canvas.hasPointerCapture(e.pointerId) || document.pointerLockElement === canvas) return;
+  look((e.clientX - drag.x) * 1.4, (e.clientY - drag.y) * 1.4);
+  drag.set(e.clientX, e.clientY);
 });
-on(canvas, 'pointermove', event => {
-  if (!canvas.hasPointerCapture(event.pointerId) || document.pointerLockElement === canvas) return;
-  look(event.clientX - drag.x, event.clientY - drag.y);
-  drag.set(event.clientX, event.clientY);
-  if (press.distanceToSquared(drag) > 36) tapped = false;
-});
-on(canvas, 'wheel', event => { distance = T.MathUtils.clamp(distance + event.deltaY * 0.009, 5.5, 17); });
-function steer(event) {
-  const rect = $('stick').getBoundingClientRect();
-  stick.set(event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2);
-  stick.divideScalar(33).clampLength(0, 1);
+on(canvas, 'wheel', e => { reach = clamp(reach + e.deltaY * 0.004, 3, 8.5); }, { passive: true });
+function steer(e) {
+  const r = $('stick').getBoundingClientRect();
+  stick.set(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2).divideScalar(38).clampLength(0, 1);
   $('stick').firstElementChild.style.transform = 'translate(' + stick.x * 33 + 'px,' + stick.y * 33 + 'px)';
 }
-on($('stick'), 'pointerdown', event => {
-  audio.start();
-  $('stick').setPointerCapture(event.pointerId);
-  steer(event);
-});
-on($('stick'), 'pointermove', event => {
-  if ($('stick').hasPointerCapture(event.pointerId)) steer(event);
-});
+on($('stick'), 'pointerdown', e => { audio.start(); $('stick').setPointerCapture(e.pointerId); steer(e); });
+on($('stick'), 'pointermove', e => { if ($('stick').hasPointerCapture(e.pointerId)) steer(e); });
 on($('stick'), 'lostpointercapture', stopMoving);
 
-const focus = new T.Vector3();
-const sight = new T.Ray();
-const hit = new T.Vector3();
-const gateBounds = new T.Box3(new T.Vector3(-2.5, 0, -7.1), new T.Vector3(2.5, 10, -6.6));
-function view() {
-  const inspecting = time < glassUntil;
-  const below = current === 'nave';
-  const inShaft = travel?.lift && time - travel.start > 0.93 && time - travel.start < 5.66;
-  hero.body.visible = !inShaft;
-  const cameraZoom = inShaft || inspecting ? Math.min(1, camera.aspect) : 1;
-  if (camera.zoom !== cameraZoom) {
-    camera.zoom = cameraZoom;
-    camera.updateProjectionMatrix();
+// ── One step of the world ────────────────────────────────────────────────────
+function riding() {
+  const { start, from, to, lift } = travel, elapsed = time - start;
+  const progress = Math.min(1, elapsed / (lift ? 6.6 : 2.8));
+  // Ease past the three inscribed landings, with a brief stop at the middle one.
+  const f = lift ? (smootherstep(elapsed, 1.82, 3.06) + smootherstep(elapsed, 3.57, 4.8)) / 2 : smootherstep(progress, 0.14, 0.86);
+  pos.set(lift ? -8.5 : 8.5, from.y + (to.y - from.y) * f, lift ? -8.5 : (from.y > 0 ? -10 + f * 3 : -7 - f * 3));
+  pos.lerpVectors(from, pos, smoothstep(progress, 0, 0.14)).lerp(to, smoothstep(progress, 0.86, 1));
+  if (lift) {
+    world.lift.position.y = pos.y;
+    if (progress >= 0.86) current = to.y === 0 ? 'square' : 'archive';
+    const step = Math.floor(f * 15);
+    if (step !== travel.step) { audio.ratchet(1); travel.step = step; }
   }
-  world.skylight.material.opacity = inspecting && !below ? 0.13 : 1;
-  if (inShaft) {
-    const eye = pos.y + 1.1;
-    camera.position.set(-9.44, eye, -8.5);
-    camera.lookAt(-7.38, eye, -8.5);
-    return;
+  if (progress === 1) {
+    travel = null;
+    yaw = hero.body.rotation.y = to.y === 0 ? Math.PI : to.y > 0 ? 0 : Math.PI;
+    follow.reset();
+    move(0, 0);
+    stage.touchShadows();
   }
-  if (travel?.lift && travel.to.y === 0 && time - travel.start >= 5.66) {
-    camera.position.set(-8.22, 3.4, -7.3);
-    camera.lookAt(0, 0, 2);
-    return;
-  }
-  if (inspecting && below) {
-    camera.position.set(0, -8.38, 5.3);
-    camera.lookAt(0, 0, 2);
-    return;
-  }
-  if (inspecting) {
-    camera.position.set(0, 6.5, 2.4);
-    camera.lookAt(0, -8, 2);
-    return;
-  }
-  if (reveal && time - reveal.start > 0.8) {
-    camera.position.set(4.8, 5.7, camera.aspect < 0.9 ? 6 : 2);
-    camera.lookAt(0, 2, -9.3);
-    return;
-  }
-  const angle = travel ? 0 : cameraYaw;
-  const depthTilt = below ? 0 : 0.21 * T.MathUtils.smoothstep(-pos.y, 0, 4);
-  const hearthTilt = T.MathUtils.smoothstep(pos.z, 12, 19) * T.MathUtils.smoothstep(pos.y, -1, 0);
-  const tilt = travel ? 1.43 : Math.min(1.36, pitch + depthTilt + combatFocus * 0.21 + hearthTilt * 0.23);
-  const zoom = travel ? 8 : distance * (below ? 0.62 : camera.aspect < 0.8 ? 1.17 : 1) * (1 - combatFocus * 0.23);
-  focus.copy(pos);
-  focus.lerp(fight.enemy, combatFocus * 0.42);
-  focus.y += 1.13 - combatFocus * 0.28;
-  sight.origin.copy(focus);
-  sight.direction.set(Math.sin(angle) * Math.cos(tilt), Math.sin(tilt), Math.cos(angle) * Math.cos(tilt));
-  const separation = fight.status.active ? pos.distanceTo(fight.enemy) : 0;
-  let reach = Math.max(zoom, combatFocus * (separation + 3) / Math.min(1, camera.aspect * 1.31));
-  for (const bounds of world.obstacles) {
-    if (sight.intersectBox(bounds, hit)) reach = Math.min(reach, focus.distanceTo(hit) - 0.28);
-  }
-  if (!bridgeProgress && sight.intersectBox(gateBounds, hit)) reach = Math.min(reach, focus.distanceTo(hit) - 0.28);
-  if (reach < 2.5) {
-    // At a wall the line of sight pivots up above the avatar.
-    sight.direction.y += (2.5 - reach) * 2;
-    sight.direction.normalize();
-    reach = 3.4;
-  }
-  sight.at(reach, camera.position);
-  if (fight.status.flash && !reducedMotion.matches) {
-    camera.position.x += Math.sin(time * 87) * fight.status.flash ** 2 * 0.57;
-  }
-  camera.lookAt(focus);
 }
-function label(id, text) {
-  if ($(id).textContent !== text) $(id).textContent = text;
-}
-function updateHud() {
-  label('zone', areas[current]);
-  const duel = fight.status;
-  $('duel').hidden = !duel.active;
-  $('quest').hidden = $('controls').hidden = duel.active;
-  $('wound').style.opacity = Math.min(1, duel.flash * 2.7);
-  $('wound').classList.toggle('critical', duel.active && duel.hp < 20);
-  if (duel.active) {
-    label('hp-value', String(duel.hp));
-    label('cue', fight.cue());
-    if (!touch) label('opponent', t('灰燼獵犬', 'Ash Hound') + (locked ? ' ◎' : ''));
-    $('cue').classList.toggle('danger', duel.phase === 'windup');
-    for (const [id, value] of [['hp', duel.hp], ['stamina', duel.stamina], ['hound-hp', duel.enemy]]) {
-      $(id).style.transform = 'scaleX(' + value / 100 + ')';
-    }
-    $('cut').disabled = duel.stamina < actions.cut.cost || !duel.hp;
-    $('evade').disabled = duel.stamina < actions.evade.cost || !duel.hp;
-    $('action').hidden = true;
-    near = '';
-    if (time > messageUntil) $('notice').classList.remove('visible');
-    return;
+function revealing() {
+  const elapsed = time - reveal.start;
+  if (elapsed >= 0.95 && !reveal.released) { reveal.released = true; audio.ratchet(reveal.opening ? 16 : 4); }
+  if (reveal.opening) {
+    const previous = bridgeProgress;
+    bridgeProgress = smootherstep(elapsed, 1.55, 4.6);
+    if (previous < 1 && bridgeProgress === 1) { audio.thud(1); feel.emit('slam'); stage.touchShadows(); }
   }
-  label('objective', objective(current, state));
-  $('birth').classList.toggle('rung', state.f068_birth_rung);
-  $('rest').classList.toggle('rung', state.f068_rest_rung);
-  near = '';
-  let best = 2.7;
-  const labels = prompts(state);
-  for (const [id, [x, y, z]] of Object.entries(sites)) {
-    if (id === 'tracks' && !fight.canReplay) continue;
-    const d = Math.hypot(x - pos.x, y - pos.y, z - pos.z);
-    if (d < best && labels[id]) {
-      best = d;
-      near = id;
+  if (elapsed > (reveal.opening ? 6.2 : 3.6)) { reveal = null; follow.reset(); }
+}
+function advance(dt) {
+  if (travel) { riding(); return 0; }
+  if (reveal) { revealing(); return 0; }
+  if (film) return hero.gait ?? 0;
+  if (busy || time < glassUntil) return 0;
+  const x = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')) + stick.x;
+  const z = Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp')) + stick.y;
+  const size = Math.max(1, Math.hypot(x, z)), sin = Math.sin(yaw), cos = Math.cos(yaw);
+  const ux = player.hp ? (x * cos + z * sin) / size : 0, uz = player.hp ? (z * cos - x * sin) / size : 0;
+  const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || stick.length() > 0.96;
+  const speed = fight.advance(dt, ux, uz, run);
+  if (!player.action) {
+    const target = fight.target && !run ? Math.atan2(pos.x - fight.target.pos.x, pos.z - fight.target.pos.z) : ux || uz ? Math.atan2(-ux, -uz) : null;
+    if (target !== null) {
+      const turn = Math.atan2(Math.sin(target - hero.body.rotation.y), Math.cos(target - hero.body.rotation.y));
+      hero.body.rotation.y += turn * (1 - Math.exp(-dt * 13));
     }
   }
-  $('action').hidden = !near || !!travel || !!reveal || time < glassUntil;
-  if (near) label('action', (touch ? '' : 'E　') + labels[near]);
-  if (time > messageUntil) $('notice').classList.remove('visible');
+  return player.action ? 0 : speed;
 }
-
-function mechanisms() {
+function mechanisms(dt) {
   world.bridge.rotation.x = (1 - bridgeProgress) * Math.PI / 2;
   world.ladder.visible = state.f068_ladder_down;
-  const fall = state.f068_ladder_down ? T.MathUtils.smoothstep(time - ladderStart, 0, 0.9) : 0;
+  const fall = state.f068_ladder_down ? smoothstep(time - ladderStart, 0, 0.9) : 0;
   world.ladder.scale.set(1, Math.max(0.01, fall), Math.max(0.01, fall));
   world.gears.ladder.rotation.z = fall * 4.6;
   world.frost.visible = !state.f068_birth_free;
   world.pin.visible = state.f068_pin !== '已取出';
-  if (state.f068_pin === '已裝回') {
-    const [x, y, z] = sites.rest;
-    world.pin.position.set(x, y + 0.67, z + 0.74);
-  } else {
-    world.pin.position.set(-17, -6.72, -13.8);
-  }
-  if (!travel && state.f068_lift_ready) world.lift.position.y = pos.y < -4 ? -8 : 0;
-  if (!state.f068_lift_ready) world.lift.position.y = -8;
+  if (state.f068_pin === '已裝回') world.pin.position.set(sites.rest[0], sites.rest[1] + 0.67, sites.rest[2] + 0.74);
+  else world.pin.position.set(-17, -6.72, -14.02);
+  if (!travel) world.lift.position.y = state.f068_lift_ready && pos.y > -4 ? 0 : -8;
   world.gears.lift.rotation.z = (world.lift.position.y + 8) / 0.72;
-  const amount = reveal ? T.MathUtils.smoothstep(time - reveal.start, 0.95, 1.55) : 1;
-  for (const [index, id] of ['rest','birth'].entries()) {
+  const amount = reveal ? smoothstep(time - reveal.start, 0.95, 1.55) : 1;
+  for (const [index, id] of ['rest', 'birth'].entries()) {
     const active = index ? state.f068_birth_rung : state.f068_rest_rung;
     const movement = active ? (swing?.id === id ? amount : 1) : 0;
     world.bolts[index].position.x = (index ? 1 : -1) * (2.2 + 1.6 * movement);
-    const gear = index ? world.gears.east : world.gears.west;
-    gear.rotation.z = (index ? -1 : 1) * (movement * 1.43 + bridgeProgress * 4.9);
-    const age = swing ? time - swing.start : 0;
-    const energy = swing?.id === id ? Math.exp(-age * 0.65) : 0;
+    (index ? world.gears.east : world.gears.west).rotation.z = (index ? -1 : 1) * (movement * 1.43 + bridgeProgress * 4.9);
+    const age = swing ? time - swing.start : 0, energy = swing?.id === id ? Math.exp(-age * 0.65) : 0;
     const angle = Math.sin(age * 5) * energy;
     world.bells[id].rotation.x = angle * 0.48;
     world.gears[id].rotation.z = -angle * 0.77;
     const repaired = index ? state.f068_birth_free : state.f068_pin === '已裝回';
     world.bells[id].clapper.rotation.x = repaired ? Math.sin(age * 5 + 1.5) * energy * 0.34 : 0.59;
   }
+  // The great clock has stood at twelve. Relieved, it catches up: an hour and a half in one breath, then in step.
+  const { hands, gate } = world.church;
+  if (clockTurn > 0 && clockTurn < 1) clockTurn = Math.min(1, clockTurn + dt / 9);
+  const hour = clockTurn >= 1 ? 6.2 + (time / 3600) % 5 : smootherstep(clockTurn, 0, 1) * 6.2;
+  hands[0].rotation.z = -hour * Math.PI * 2;
+  hands[1].rotation.z = -hour * Math.PI / 6;
+  if (dawnShow > 0) openGate = Math.min(1, openGate + dt / 6);
+  gate.forEach((leaf, i) => { leaf.position.x = (i ? 1 : -1) * (1.04 + 1.9 * smoothstep(state.f068_mourner_defeated && !film ? 1 : 0, 0, 1)); });
 }
 
-// The repository's offline r170 build predates core Timer. Keep identical
-// timestamps and the same delta cap when using its WebGL renderer.
-class FrameTimer {
-  update(timestamp) {
-    this.delta = (timestamp - (this.previous ?? timestamp)) / 1000;
-    this.previous = timestamp;
-  }
-  getDelta() { return this.delta; }
-}
-const timer = T.Timer ? new T.Timer() : new FrameTimer();
-function frame(timestamp) {
-  timer.update(timestamp);
-  const elapsed = Math.min(timer.getDelta(), 0.05);
-  if (document.hidden) return;
-  if (dialog.open) {
-    if (story) {
-      time += elapsed;
-      audio.update(time, pos.y, current, false);
-      frameStory();
-    }
+// ── Eyes ─────────────────────────────────────────────────────────────────────
+const eye = new T.Vector3(), aim = new T.Vector3(), spot = new T.Vector3(), foeAt = new T.Vector3();
+let lean = 0, photo = null;
+function view(dt) {
+  if (photo) { camera.position.set(...photo.at); camera.lookAt(...photo.look); hero.body.visible = !photo.alone; return; }
+  const inspecting = time < glassUntil, below = current === 'nave';
+  const inShaft = travel?.lift && time - travel.start > 0.93 && time - travel.start < 5.66;
+  hero.body.visible = !inShaft && !(film && !film.passing) && !(reveal && time - reveal.start > 0.8) && !(inspecting && below);
+  world.skylight.material.opacity = inspecting && !below ? 0.13 : 1;
+  if (film) {
+    const s = film.shots[film.i], f = smoothstep(film.age / s.seconds, -0.15, 1.15);
+    camera.position.lerpVectors(s.at, s.to, f);
+    camera.lookAt(aim.lerpVectors(s.look, s.lookTo, f));
+    if (camera.fov !== (s.fov ?? FOV)) { camera.fov = s.fov ?? FOV; camera.updateProjectionMatrix(); }
     return;
   }
-  const dt = fight.delta(elapsed);
-  time += dt;
-  const oldX = pos.x, oldZ = pos.z;
-  advance(dt);
-  const moved = Math.hypot(pos.x - oldX, pos.z - oldZ);
-  footstep += moved;
-  if (footstep > 0.93) {
-    audio.tone(pos.y < 0 ? 90 : 130, 0.035, 0.12);
-    footstep = 0;
+  if (inShaft) { camera.position.set(-9.44, pos.y + 1.1, -8.5); camera.lookAt(-7.38, pos.y + 1.1, -8.5); return; }
+  if (travel?.lift && travel.to.y === 0 && time - travel.start >= 5.66) { camera.position.set(-8.22, 3.4, -7.3); camera.lookAt(0, 0, 2); return; }
+  if (inspecting) {
+    camera.position.set(0, below ? -8.38 : 5.2, below ? 5.3 : 3.6);
+    camera.lookAt(0, below ? 0 : -8, 2);
+    return;
   }
-  hero.walk(time, moved, moved > 0.001);
-  fight.animate(time, dt);
-  followTarget(dt);
-  combatFocus = T.MathUtils.damp(combatFocus, fight.status.active ? 1 : 0, 6, dt);
-  const hideMarkers = time < glassUntil || !!travel || !!reveal || fight.status.active;
-  world.animate(time, dt, pos, state, current, hideMarkers);
-  audio.update(time, pos.y, current, fight.status.active && fight.status.hp < 20);
-  mechanisms();
-  view();
-  updateHud();
-  renderer.render(scene, camera);
+  if (reveal && time - reveal.start > 0.8) {
+    const f = (time - reveal.start) / 6;
+    camera.position.set(4.6 - f, 1.5 + f * 1.2, 1.6);
+    camera.lookAt(0, 2.4 + (1 - bridgeProgress) * 1.6, -11);
+    return;
+  }
+  const target = fight.target;
+  if (target) {
+    const want = Math.atan2(pos.x - target.pos.x, pos.z - target.pos.z);
+    yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * (1 - Math.exp(-dt * 6.5));
+    pitch = damp(pitch, target.boss ? 0.06 : 0.17, 4, dt);
+  }
+  const inside = current === 'nave' || current === 'archive' || current === 'vault';
+  const arm = target?.boss ? Math.max(reach, 5.9) : inside ? Math.min(reach, 4.1) : reach;
+  follow.setOptions({ minDistance: current === 'sanctum' ? 2.1 : 0.7, distance: damp(follow.options.distance, arm * (camera.aspect < 0.8 ? 1.25 : 1), 3, dt), height: target?.boss ? 1.75 : 1.55 });
+  bossShape.a.set(boss.pos.x, boss.body.visible ? 0.4 : -99, boss.pos.z);
+  bossShape.b.set(boss.pos.x, boss.body.visible ? 3.4 : -98, boss.pos.z);
+  const angle = travel ? 0 : yaw;
+  follow.update(pos, angle, travel ? 0.5 : pitch, dt);
+  follow.apply(camera, hero.body);
+  lean = damp(lean, target ? 1 : 0, 5, dt);
+  if (lean > 0.01) {
+    const { lookAt } = follow.state;
+    if (target) foeAt.set(target.pos.x, target.pos.y + (target.boss ? 2.4 : 1), target.pos.z); // Kept while the gaze eases back.
+    aim.set(lookAt.x, lookAt.y, lookAt.z).lerp(foeAt, lean * (target?.boss ? 0.36 : 0.28));
+    camera.lookAt(aim);
+  }
+  const v = feel.step(dt, false);
+  // Over the right shoulder in a duel, so the blow you are reading is never behind your own head.
+  const shoulder = lean * (target?.boss ? 0.85 : 0.5) * Math.min(1, follow.state.arm / 4);
+  camera.position.x += v.x + Math.cos(yaw) * shoulder;
+  camera.position.y += v.y;
+  camera.position.z += v.z - Math.sin(yaw) * shoulder;
+  camera.rotateZ(v.roll);
+  const fov = FOV - v.fov;
+  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
-renderer.setAnimationLoop(frame);
+function interfaceStep(dt) {
+  const engaged = fight.engaged(), shown = pick.update(nearby());
+  hud.prompt(shown?.prompt);
+  const foe = boss.awake && boss.hp > 0 && boss.phase !== 'rest' ? boss : fight.target ?? fight.foes.find(f => f.engaged && f.hp > 0);
+  hud.foe(boss.phase === 'final' ? null : foe, dt);
+  hud.cue(foe && !film && (!foe.boss || foe.roll) ? foe.cue?.() ?? '' : '');
+  hud.vitals(player, dt, { wounded: player.flash, critical: player.hp > 0 && player.hp <= 28, quest: engaged ? null : objective(current, state), bells: [state.f068_birth_rung, state.f068_rest_rung] });
+  const target = fight.target;
+  if (target && !film) {
+    spot.set(target.pos.x, target.pos.y + (target.boss ? 2.35 : 1.05), target.pos.z).project(camera);
+    hud.lock(spot.z < 1 ? { x: (spot.x + 1) / 2 * innerWidth, y: (1 - spot.y) / 2 * innerHeight } : null);
+  } else hud.lock(null);
+  if (!film && !busy && !travel) hud.enter(current, !state.f068_mourner_defeated);
+}
+
+const dynres = createDynres({ on: enabled(params.get('dynres')), apply: resize });
+const meter = createFpsMeter({ getScale: () => dynres.scale });
+function resize() {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.2 : 1.5) * dynres.scale);
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+resize();
+on(window, 'resize', resize);
+
+let previous, wasEngaged = false, locked = false, freed = false, tint = new T.Color();
+function frame(now) {
+  const elapsed = previous === undefined ? 0 : (now - previous) / 1000;
+  previous = now;
+  if (document.hidden) return;
+  dynres.sample(now, elapsed * 1000);
+  meter?.tick(now);
+  tick(Math.min(elapsed, 0.05));
+}
+function tick(elapsed) {
+  const paused = dialog.open && !story;
+  const dt = paused ? 0 : fight.delta(elapsed);
+  time += dt;
+  if (film) rolling(dt);
+  const speed = paused || story ? 0 : advance(dt);
+  footstep += speed * dt;
+  if (footstep > (speed > 5 ? 1.5 : 1.05)) { audio.step(current, pos.y); footstep = 0; }
+  if (!paused && !story) {
+    for (const foe of fight.foes) {
+      if (!film && !busy || foe === boss) foe.update(dt);
+      foe.animate(time, dt);
+      if (foe.there && !foe.there()) foe.body.visible = false;
+    }
+  }
+  if (boss.phase === 'final') finalFor += dt;
+  if (!film && !busy) boss.body.visible = !state.f068_mourner_defeated && pos.z < -20;
+  const engaged = fight.engaged();
+  drawn = engaged ? 8 : drawn - dt;
+  hero.form(engaged || drawn > 0 || !['hearth'].includes(current) ? 'combat' : 'relaxed');
+  hero.walk(dt, speed);
+  if (!paused) fight.contact();
+  if (engaged && !wasEngaged && !touch && !fight.target) fight.target = fight.nearest(boss.awake ? 40 : 12);
+  if (!engaged || (fight.target && !fight.target.boss && fight.gap(fight.target) > 15)) fight.target = null;
+  else if (locked && !freed && !fight.target) fight.target = fight.nearest(boss.awake ? 40 : 9); // On to the next one.
+  locked = engaged && (!!fight.target || (locked && !freed));
+  freed = false;
+  wasEngaged = engaged;
+  if (fallenFor > 0) {
+    fallenFor += dt;
+    if (fallenFor > 3.9) { fallenFor = 0; rest(lastFire, { fallen: true }); }
+  }
+  fx.update(dt, Math.max(-12, pos.y));
+  people.update(time, dt, pos);
+  // The bell on its staff is a lantern. It burns up before a blow, and goes out for good when the watch ends.
+  // Drawn towards the eye a little, so the side of it you are reading is the lit side.
+  boss.bell.getWorldPosition(lantern.position).lerp(eye.set(camera.position.x, lantern.position.y, camera.position.z), 0.17);
+  lantern.intensity = damp(lantern.intensity, boss.body.visible && pos.z < -36 && boss.phase !== 'rest' ? 19 * boss.lit : 0, 7, dt);
+  if (dawnShow > 0 && dawnShow < 1) dawnShow = Math.min(1, dawnShow + dt / 8);
+  mechanisms(dt);
+  if (story) { frameStory(); hero.body.visible = false; } else view(dt || elapsed);
+  const eyes = film && !film.passing ? eye.copy(camera.position).setY(film.shots[film.i].at.y > 8 ? 0 : camera.position.y - 1.5) : pos;
+  const where = film && !film.passing ? (camera.position.z < -44 ? 'sanctum' : 'square') : current;
+  world.animate(time, dt, eyes, state, where, !!film || !!travel || !!reveal || engaged || time < glassUntil, stage.dawn);
+  world.veil(!state.f068_mourner_defeated && !(current === 'sanctum' && camera.position.z > -43.4 && !film), time);
+  stage.update(dt, eyes, where, engaged || speed > 0 || !!film);
+  horizon.update(smoothstep(dawnShow, 0, 1), tint.copy(scene.fog.color));
+  audio.update(time, { height: pos.y, area: current, danger: player.hp > 0 && player.hp <= 28, engaged: engaged && !boss.awake, boss: boss.awake, dawn: state.f068_mourner_defeated, talking: !!story });
+  interfaceStep(dt || elapsed);
+  stage.render();
+}
 
 export function dispose() {
   releaseMouse();
   renderer.setAnimationLoop(null);
   events.abort();
   audio.dispose();
+  fx.dispose();
+  hero.dispose();
+  meter?.dispose?.();
+  shared?.close();
   const resources = new Set();
   scene.traverse(obj => {
     if (obj.isInstancedMesh) obj.dispose();
     if (obj.geometry) resources.add(obj.geometry);
-    if (obj.material) {
-      resources.add(obj.material);
-      for (const value of Object.values(obj.material)) if (value?.isTexture) resources.add(value);
+    for (const material of [obj.material].flat()) if (material) {
+      resources.add(material);
+      for (const value of Object.values(material)) if (value?.isTexture) resources.add(value);
     }
   });
-  for (const item of resources) item.dispose();
-  world.sun.shadow.dispose();
-  timer.dispose?.();
-  renderer.dispose();
+  for (const item of resources) item.dispose?.();
+  stage.dispose();
 }
-on(window, 'pagehide', event => { if (!event.persisted) dispose(); });
+on(window, 'pagehide', e => { if (!e.persisted) dispose(); });
+
+// ── Begin ────────────────────────────────────────────────────────────────────
+if (params.get('intro') === '1') {
+  await launchLinkStartLogin({ floorNumber: 68, playerId: 'TRAVELER', floorTitle: t('灰燼聖都・鐸瓦倫', 'Dolvarren, the Ashen Sanctuary'),
+    floorSubtitle: t('不得留一人未應', 'Leave no one unanswered'), muted: true });
+}
+{
+  const { stand: [x, y, z], turn } = fires[lastFire];
+  pos.set(x, y, z);
+  hero.body.rotation.y = yaw = turn;
+  current = ground(x, z, y, true)?.area ?? 'hearth';
+  if (state.f068_lorn) player.maxLoaves = player.loaves = 4;
+}
+if (params.get('dev') === '1') {
+  // Test bench only: teleports and forced states are never balance evidence.
+  globalThis.__f068 = { T, state, pos, player, fight, boss, dog, kneeling, stage, world, scene, camera, renderer, hero, hud, use, act, tick, rest, handover,
+    get film() { return film; }, get current() { return current; }, get target() { return fight.target; },
+    look(y, p = 0.08) { yaw = y; pitch = p; follow.reset(); },
+    warp(px, py, pz, y = 0, p = 0.08) { pos.set(px, py, pz); hero.body.rotation.y = yaw = y; pitch = p; current = ground(px, pz, py, true)?.area ?? current; follow.reset(); stage.touchShadows(); },
+    photo(at, look, alone = true) { photo = at && { at, look, alone }; document.body.classList.toggle('scene', !!at); },
+    open() { bridgeProgress = 1; }, skip: () => film?.done(true) };
+}
+// Shaders compile behind the title. The veil lifts once frames come steadily, so no first key press is lost.
+await Promise.race([people.ready, wait(8)]);
+for (let i = 0; i < 90 && !scene.environment; i++) { // The sky's own light changes every surface shader, so let it arrive first.
+  stage.update(0.016, pos, current, false);
+  await wait(0.02);
+}
+{
+  // Surfaces are drawn into the camera pipeline's buffer, not straight to the page.
+  const buffer = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType });
+  renderer.setRenderTarget(buffer);
+  const compiled = renderer.compileAsync(scene, camera).catch(() => {});
+  renderer.setRenderTarget(null);
+  await Promise.race([compiled, wait(10)]);
+  buffer.dispose();
+}
+renderer.setAnimationLoop(frame);
+for (let calm = 0, last = performance.now(), end = last + 12000; calm < 12 && last < end;) {
+  await new Promise(r => document.hidden ? setTimeout(r, 100) : requestAnimationFrame(r));
+  const now = performance.now();
+  calm = now - last < 70 ? calm + 1 : 0;
+  last = now;
+}
+busy = false;
+hud.veil(false, false);
+const fresh = JSON.stringify(state) === JSON.stringify(initial());
+if (fresh && params.get('cut') !== '1' && !calm) await arrival();
+hud.enter(current, !state.f068_mourner_defeated);
+void areas; void lerp;

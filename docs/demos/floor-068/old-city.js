@@ -12,6 +12,7 @@ function tablets(models) {
   const plane = new T.PlaneGeometry();
   const carvings = {};
   for (const [id, entry] of Object.entries(inscriptions)) {
+    if (entry.bare) continue;
     const map = canvasMap(512, (ctx, size) => {
       ctx.fillStyle = '#ad9d86';
       ctx.fillRect(0, 0, size, size);
@@ -28,15 +29,22 @@ function tablets(models) {
       ctx.shadowOffsetY = 3;
       ctx.fillStyle = '#272624';
       ctx.font = 'bold 66px Georgia, "PMingLiU", serif';
-      ctx.fillText(entry.title, 256, id === 'mason' ? 100 : 267, 435);
+      ctx.fillText(entry.title, 256, entry.lines ? 100 : 267, 435);
       if (entry.lines) {
         ctx.font = '37px Georgia, "PMingLiU", serif';
         entry.lines.forEach((line, i) => ctx.fillText(line, 256, 193 + i * 57, 434));
-        // A pair of boots below the last line, also visible from the lift.
-        for (const side of [-1, 1]) {
+      }
+      if (id === 'name') {
+        // Where the number should go, somebody had the stone ground flat again.
+        ctx.fillStyle = '#c2b299';
+        ctx.fillRect(150, 318, 212, 74);
+      }
+      if (id === 'mason') {
+        // One boot and one much smaller, below the last line. Also visible from the lift.
+        for (const [side, size] of [[-1, 1], [1, 0.56]]) {
           ctx.save();
           ctx.translate(256 + side * 8, 459);
-          ctx.scale(side, 1);
+          ctx.scale(side * size, size);
           ctx.lineWidth = 4;
           ctx.beginPath();
           ctx.moveTo(0, 0);
@@ -52,7 +60,7 @@ function tablets(models) {
     });
     carvings[id] = new T.MeshStandardMaterial({ map, roughness: 0.97, emissiveMap: map, emissive: 0x989490 });
   }
-  for (const id of Object.keys(inscriptions)) {
+  for (const id of Object.keys(carvings)) {
     const [x, y, z] = sites[id];
     put(block, stone, limestone, x, y + 0.83, z, 1.03, 1.88, 0.38);
     put(block, stone, limestone, x, y + 1.82, z, 1.16, 0.19, 0.53);
@@ -85,6 +93,7 @@ export function oldCity(scene, models, solid) {
     solid(-8.5 + sign * 1.27, -8, -8.5, 0.28, 10, 3);
   }
   for (const key of Object.keys(inscriptions)) {
+    if (inscriptions[key].bare) continue;
     const [x, y, z] = sites[key];
     solid(x, y, z, 1.05, 1.92, 0.4);
   }
@@ -202,9 +211,6 @@ export function oldCity(scene, models, solid) {
       put(rock, stone, limestone, sign * (3.45 + random() * 0.5), -10, z, 0.5, random() * 0.71, 0.67);
     }
   }
-  const glow = new T.PointLight(0x629edf, 64, 10, 1.45);
-  glow.position.set(0, -5.3, 2);
-  scene.add(glow);
   // The flight back to the well passes beneath the original western stair.
   for (let i = 0; i < 10; i++) {
     const x = -20.45 + 1.1 * i;
