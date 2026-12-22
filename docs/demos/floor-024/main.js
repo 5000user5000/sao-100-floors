@@ -254,7 +254,7 @@ export async function start() {
   for (const x of [-1.8,1.8]) proxy([1.4,5.6,1.8],[x,3.6,-4.5]);
   proxy([.5,1.8,.5],[3.7,1.7,-3.1]);
   prop('Stall',scene,[-430,.8,-3.5]);
-  dressStall(T,scene);
+  const stallDress = dressStall(T,scene);
   const ledger = prop('Ledger',scene,[-430.05,1.81,-2.86],.08);
   prop('Inkwell',scene,[-429.62,1.81,-2.92]);
   const [deskX,deskY] = desk.center;
@@ -963,6 +963,7 @@ const nearLayer = createNearLayer({scene,camera});
     townLife?.update(player.position,hours,dt);
     const evening = T.MathUtils.smoothstep(hours,17.2,18.6)+1-T.MathUtils.smoothstep(hours,5.2,6.4);
     setPeopleLight(evening);
+    stallDress.userData.light(evening);
     updateTravel(elapsed,evening,travel.view().dark);
     const lampNear = town.update(player.position,level,evening,groundWetness,quayLight);
     shopHouses.update(player.position,level);
