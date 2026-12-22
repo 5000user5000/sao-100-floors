@@ -949,7 +949,7 @@ for (let i = 0; i < 8; i++) {
 }
 
 // 大賭場改造（scenery.js）＋聖托里尼白屋＋棕櫚。
-const { group: casino, crystalLights } = buildCasino(THREE, mat, mesh);
+const { group: casino, crystalLights, crystalFx } = buildCasino(THREE, mat, mesh);
 scene.add(casino);
 // 飛行點擊 proxy：只 raycast 一個不可見八角柱，不掃賭場群組全部 mesh（點擊卡頓修復）
 const casinoProxy = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 18, 8), new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })); // DoubleSide：鏡頭在 proxy 內時背面不被剔除
@@ -1623,6 +1623,7 @@ function applySkyTime(mode, opts = {}) {
   applySunIntensity();
   spot.intensity = p.spot;
   mat.crystal.emissiveIntensity = p.crystal;
+  crystalFx.setSkyTime(key); // 發光芯分層：日夜只切 core
   mat.windowGlow.emissiveIntensity = p.window;
   braziers.forEach(b => b.light.intensity = p.brazier);
   lighting.setNight(p.night);
