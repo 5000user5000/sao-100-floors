@@ -1,3 +1,4 @@
+import { lampGlass } from './assets/materials/palette.js'
 import { sculptor } from './assets/architecture/sculpt.js'
 
 // Survey coordinates in coast-plan.svg, in metres. A local +Z faces the visitor.
@@ -164,8 +165,8 @@ function sanctuary(site) {
     const x=side*2.55
     cyl(stone,x,1.36,6.35,.17,1.4)
     cyl(gold,x,2,6.35,.32,.15)
-    site.flame.ball(0xffdf8a,x,2.35,6.35,.18,.36,.18)
-    site.flame.cone(0xffdf8a,x,2.67,6.35,.15,.5)
+    site.flame.ball(lampGlass(0xffdf8a),x,2.35,6.35,.18,.36,.18)
+    site.flame.cone(lampGlass(0xffdf8a),x,2.67,6.35,.15,.5)
     pillars.push([x,6.35])
   }
   for (const [x,z] of pillars) {
@@ -219,7 +220,7 @@ function sanctuary(site) {
   rim(gold,0,3.78,-3.14,1.78,.084,true)
   for(let i=0;i<13;i++) {
     const a=i*Math.PI/12
-    site.flame.ball(0xffdf8a,1.77*Math.cos(a),3.78+1.77*Math.sin(a),-3.14,.1,.1,.1)
+    site.flame.ball(lampGlass(0xffdf8a),1.77*Math.cos(a),3.78+1.77*Math.sin(a),-3.14,.1,.1,.1)
   }
   for (const s of [-1,1]) {
     ball(pearl,s*.48,1.57,-1.59,.36,.34,.57)
@@ -255,7 +256,7 @@ function temple(site) {
     pillars.push([x,z])
     site.column(x,.7,z,5.05,.31,a)
     cone(teal,x,6.48,z,.36,.73)
-    site.flame.ball(0xffdf8a,x,6.94,z,.12,.16,.12)
+    site.flame.ball(lampGlass(0xffdf8a),x,6.94,z,.12,.16,.12)
     const b=a+tau/20
     // Gilt garlands hang from column to column.
     if (site.live) {
@@ -429,7 +430,7 @@ function observatory(site) {
   for (const [col,d,e,r] of [[iron,3,5.93,1.05],[gold,4.5,5.15,1.26],[bronze,5.9,8.33,.85],
     [gold,6,6.31,.96],[gold,8,8.47,1.03],[lapis,8.42,8.6,.94],[azure,8.59,8.63,.78]]) rod(col,r,axis(d),axis(e))
   cyl(iron,0,12.67,0,.18,1.57)
-  site.flame.ball(0xffdf8a,0,14,0,.51,.51,.51)
+  site.flame.ball(lampGlass(0xffdf8a),0,14,0,.51,.51,.51)
   rim(gold,0,14,0,1.18,.083,true)
   rim(gold,0,14,0,1.54,.095)
   rod(gold,.074,[-1.12,12.86,0],[1.12,15.14,0])
@@ -551,7 +552,7 @@ function theatre(site) {
       const [x,,z]=vertex(i,10.53,0)
       site.column(x,3.51,z,2.41,.23,Math.atan2(x,z))
       cone(teal,x,6.28,z,.48,.79)
-      site.flame.ball(0xffdf8a,x,6.79,z,.13,.18,.13)
+      site.flame.ball(lampGlass(0xffdf8a),x,6.79,z,.13,.18,.13)
     }
   }
   // A moulded parapet joins the rear columns, with a dentilled outer cornice.

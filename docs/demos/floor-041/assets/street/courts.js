@@ -1,3 +1,4 @@
+import { lampGlass } from '../materials/palette.js'
 import { Shape, ExtrudeGeometry } from '../../three.module.min.js'
 import { turned } from '../profiles.js'
 
@@ -122,7 +123,7 @@ export function streetFurniture({frame},{obj,ball,cyl,rod,cluster,leaf}) {
       }
       for(const u of [-.91,.91]) {
         post(u,2.62,.38,.017,.344,iron)
-        ball(0xffdf8a,...p(u,2.366,.38),.112,.16,.112)
+        ball(lampGlass(0xffdf8a),...p(u,2.366,.38),.112,.16,.112)
         for(const h of [2.21,2.515])post(u,h,.38,.119,.044,gold)
       }
     }

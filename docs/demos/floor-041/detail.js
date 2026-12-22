@@ -1,3 +1,4 @@
+import { isLamp } from './assets/materials/palette.js'
 import {residenceRelief,reliefMaterial} from './assets/architecture/residence.js'
 import {lampParts} from './assets/street/lamp.js'
 import * as T from './three.module.min.js'
@@ -33,16 +34,17 @@ function boulder(level,seed) {
 
 // Separate parts keep the glass, brass and iron edges crisp at eye level.
 function nearLamp() {
-  const position=[], normal=[], color=[]
+  const position=[], normal=[], color=[], lit=[]
   for(const [g,hex] of lampParts){
     const part=g.toNonIndexed(), tint=new T.Color(hex).toArray()
     position.push(...part.attributes.position.array)
     normal.push(...part.attributes.normal.array)
-    for(let i=0;i<part.attributes.position.count;i++) color.push(...tint)
+    for(let i=0;i<part.attributes.position.count;i++){color.push(...tint);lit.push(isLamp(hex) ? 1 : 0)}
   }
   const g=new T.BufferGeometry()
   for(const [name,data] of Object.entries({position,normal,color}))
     g.setAttribute(name,new T.Float32BufferAttribute(data,3))
+  g.setAttribute('lit',new T.Float32BufferAttribute(lit,1))
   return g
 }
 
@@ -58,13 +60,15 @@ function lamp(level) {
   if(level===2) rings[0]=[.1,0]
   const sides=[0,14,6,3][level]
   const g=new T.LatheGeometry(rings.map(([x,y])=>new T.Vector2(x,y)),sides)
-  const colors=[]
+  const colors=[], lit=[]
   for(let i=0;i<=sides;i++) for(const [,y] of rings){
     const glass=y>=3.06 && y<=3.6 || level===3 && y>3
     const color=glass ? 0xffde91 : y>3.95 || y===3.03 ? 0xd09039 : 0x19354b
     colors.push(...new T.Color(color).toArray())
+    lit.push(glass ? 1 : 0)
   }
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  g.setAttribute('lit',new T.Float32BufferAttribute(lit,1))
   return g
 }
 
@@ -85,8 +89,10 @@ export function createDetail(scene) {
   }
   const iron=new T.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.35})
   iron.onBeforeCompile=sh=>{
-    sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>',
-      'totalEmissiveRadiance+=smoothstep(.73,.97,vColor.r)*vColor.rgb*.8;')
+    sh.vertexShader='attribute float lit;varying float lampLit;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n lampLit=lit;')
+    sh.fragmentShader='varying float lampLit;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      'totalEmissiveRadiance+=smoothstep(.73,.97,lampLit)*vColor.rgb*.8;')
   }
   function group(kind,x,y,z){
     last.x=Infinity

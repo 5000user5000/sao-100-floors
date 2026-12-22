@@ -1,3 +1,4 @@
+import { lampGlass } from './materials/palette.js'
 import * as signs from './signage.js'
 import { tableware } from './tableware.js'
 import { fruits, fruitKit } from './fruit.js'
@@ -126,7 +127,7 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
         let dy = 0.13 + 0.13 * rnd()
         cyl(x, y - dy / 2, z, 0.013, dy, wood)
         cyl(x, y - dy, z, 0.055, 0.079, gold)
-        ball(0xffe6a2, x, y - dy - 0.1, z, 0.084, 0.11, 0.084)
+        ball(lampGlass(0xffe6a2), x, y - dy - 0.1, z, 0.084, 0.11, 0.084)
         if (k % 4 === 1) {
           cyl(x, y - dy - 0.3, z, 0.009, 0.2, gold)
           box(pick([0x277ea3, 0xe67354, 0xffdda2]), x, y - dy - 0.51, z, 0.1, 0.31, 0.014, 0.22, rnd(), 0.09)
@@ -149,7 +150,7 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
     cyl(x, y + 0.3, z + 0.32, 0.026, 0.18, iron)
     let u = z + 0.32
     obj(hood, iron, x, y, u, 1, 1, 1)
-    obj(lantern, 0xffdf8a, x, y - 0.14, u, 0.14, 0.35, 0.14)
+    obj(lantern, lampGlass(0xffdf8a), x, y - 0.14, u, 0.14, 0.35, 0.14)
     obj(tray, iron, x, y, u, 1, 1, 1)
     for (let j = 0; j < 4; j++)
       cyl(x + 0.14 * sin((j * pi) / 2), y - 0.15, u + 0.14 * cos((j * pi) / 2), 0.014, 0.38, iron)
@@ -243,7 +244,7 @@ export function townKit({T, box, cyl, ball, rod, obj, cone, leaf, rim, cluster, 
   function pendant(u) {
     cyl(u, 3.31, -4.69, 0.024, 1.22, iron)
     obj(shade, iron, u, 0, -4.69, 1, 1, 1)
-    ball(0xffdf8a, u, 2.675, -4.69, 0.116, 0.134, 0.116)
+    ball(lampGlass(0xffdf8a), u, 2.675, -4.69, 0.116, 0.134, 0.116)
   }
 
   function balcony(x) {

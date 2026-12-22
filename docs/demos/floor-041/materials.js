@@ -17,7 +17,9 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
   const material = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness:.75 })
   const smoothMaterial = material.clone()
   smoothMaterial.defines.SMOOTH_FINISH = 1
-  smoothMaterial.onBeforeCompile = material.onBeforeCompile = function (sh) {
+  const lampMaterial = material.clone()
+  lampMaterial.defines.LAMP_GLASS = 1
+  smoothMaterial.onBeforeCompile = lampMaterial.onBeforeCompile = material.onBeforeCompile = function (sh) {
     sh.uniforms.coastNoise = { value: noiseField }
     sh.uniforms.dusk = twilight
     sh.vertexShader =
@@ -67,9 +69,9 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
           '#include <opaque_fragment>',
           `
    vec3 base=vColor.rgb;
-   // Lamp glass lies on one line of amber. Cream walls and steps sit above it.
-   if(base.r>.97 && base.g>.60 && abs(base.b-.147-1.18*(base.g-.61))<.066 && site.y>1.93)
+   #ifdef LAMP_GLASS
      outgoingLight+=vec3(.24,.18,.076)+dusk*vec3(1.,.66,.19);
+   #endif
    if(distance(base,vec3(.008,.055,.1384))<.007 && (site.z< -2.6 || site.z>60.))
      outgoingLight+=dusk*windowGlow(fract(dot(room,vec3(.618,.377,.271))),vec2(.5,.36))*.85;
    float arcade=exp(-.84*abs(p.z+3.)-.15*pow(abs(p.y-2.),2.))*step(p.x,${cafeX(-8)}.)*step(${cafeX(-22)}.,p.x);
@@ -120,7 +122,8 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
     }
   }
   function emitInstances() {
-    const cells = new Map()
+    // Lamp glass has its own material, so each profile keeps two sets of cells.
+    const plain = new Map(), lit = new Map()
     for (let [g, arr] of batches) {
       const profile = sceneProfiles.get(g)
       for (let item of arr) {
@@ -128,7 +131,7 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
           sz = Math.hypot(e[0], e[1], e[2]),
           h = Math.hypot(e[4], e[5], e[6])
         let geom = profile ?? g
-        if(item[2]){
+        if(item[2] && !item[3]){
           town.detail.trim(item[2],g,g===cube,material,item[0],item[1])
           continue
         }
@@ -162,14 +165,15 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
         const width =
           geom === cube || geom === dowel || geom === smallCap || geom === pebble || geom === cylinder ? 32 : 56
         const section = arr.length < 320 ? 0 : districtKey(x, width) + districtKey(z, width) * 32
+        const cells = item[3] ? lit : plain
         if (!cells.has(geom)) cells.set(geom, new Map())
         const sections = cells.get(geom)
         if (!sections.has(section)) sections.set(section, [])
         sections.get(section).push(item)
       }
     }
-    for (const [geo, sections] of cells) for (const arr of joinSmall(sections.values(), triangles(geo))) {
-      let o = new T.InstancedMesh(geo, geo.userData.smoothFinish ? smoothMaterial : material, arr.length)
+    for (const cells of [plain, lit]) for (const [geo, sections] of cells) for (const arr of joinSmall(sections.values(), triangles(geo))) {
+      let o = new T.InstancedMesh(geo, cells === lit ? lampMaterial : geo.userData.smoothFinish ? smoothMaterial : material, arr.length)
       arr.forEach(([mt, c], i) => {
         o.setMatrixAt(i, mt)
         o.setColorAt(i, c)
@@ -209,9 +213,9 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
   // GPU-facing quads draw the lanterns in a single pass.
   function emitLights() {
     for (let arr of batches.values())
-      for (let [mt, col] of arr) {
+      for (let [mt, , , lamp] of arr) {
         const e = mt.elements
-        if ([0xffdf8a, 0xffde91, 0xffe6a2, 0xffd57b, 0xffca67, 0xffcd6b, 0xffdc8e].includes(col.getHex())) {
+        if (lamp) {
           glow(e[12], e[13], e[14], Math.max(0.91, Math.abs(e[0]) * 9))
         }
       }

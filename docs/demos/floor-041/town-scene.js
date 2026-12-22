@@ -1,3 +1,4 @@
+import { lampGlass, isLamp } from './assets/materials/palette.js'
 import {market,priceTag} from './assets/signage.js'
 import { addDistricts } from './extension.js'
 import { createDetail } from './detail.js'
@@ -42,7 +43,7 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
     m.rotation.set(rx, ry, rz)
     m.updateMatrix()
     if (!batches.has(g)) batches.set(g, [])
-    batches.get(g).push([m.matrix.clone(), new T.Color(c),obj.house])
+    batches.get(g).push([m.matrix.clone(), new T.Color(c),obj.house,isLamp(c)])
   }
   // Offline layout and voxel builds keep the original geometry sinks.
   const twilight = { value: 0 }
@@ -644,7 +645,7 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
         produce(j, i, x - 1.33 + i * 0.9, z)
       }
     }
-    ball(0xffca67, x, 4.29, -3, 0.36, 0.46, 0.36)
+    ball(lampGlass(0xffca67), x, 4.29, -3, 0.36, 0.46, 0.36)
     cyl(x, 6.12, -3, 0.04, 3.58, iron)
   }
   for (let j = 0; j < 4; j++) {
@@ -671,7 +672,7 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
     if(detail){detail.post(x,0,9.64);continue}
     cyl(x, 1.68, 9.64, 0.07, 3.36, iron)
     cyl(x, 0.3, 9.64, 0.2, 0.6, iron)
-    cyl(x, 3.36, 9.64, 0.19, 0.5, 0xffdc8e)
+    cyl(x, 3.36, 9.64, 0.19, 0.5, lampGlass(0xffdc8e))
     obj(cone, iron, x, 3.77, 9.64, 0.31, 0.39, 0.31)
   }
   // Local architectural details
@@ -859,7 +860,7 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
       if (i % 3 === 1) {
         cyl(x, y - 0.14, z, 0.019, 0.28, iron)
         cyl(x, y - 0.28, z, 0.092, 0.09, brass)
-        ball(0xffde91, x, y - 0.48, z, 0.152, 0.195, 0.152)
+        ball(lampGlass(0xffde91), x, y - 0.48, z, 0.152, 0.195, 0.152)
         cyl(x, y - 0.66, z, 0.051, 0.07, gold)
       } else
         obj(

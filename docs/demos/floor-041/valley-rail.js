@@ -1,3 +1,4 @@
+import { lampGlass } from './assets/materials/palette.js'
 import {station as paintStation} from './assets/signage.js'
 import { bridge, crossings, platforms, railAt, railLength, stations, tunnels } from './rail.js'
 
@@ -26,7 +27,7 @@ function trainAt(time) {
 }
 
 export function valleyRail({ T, scene, panel, bake, cars, exhibit, form }) {
-  const navy = 0x243949, steel = 0x395363, brass = 0xd5a45a, lamp = 0xffd685
+  const navy = 0x243949, steel = 0x395363, brass = 0xd5a45a, lamp = lampGlass(0xffd685)
   const stone = 0xd7b48a, cream = 0xffe3b3, shade = 0x132b3b, copper = 0x408188
   const V = T.Vector3
   // Local coordinates for the straight structures: along the track,

@@ -1,3 +1,4 @@
+import { lampGlass } from './assets/materials/palette.js'
 // rd-light on the plan. Sample once so that the embankment, arched stone
 // spans and collision surface all turn and crest at exactly the same points.
 const { sin, cos, hypot, PI: pi } = Math
@@ -52,7 +53,7 @@ export function keeperCrossing({
     cyl(x, y + 0.46, z, 0.19, 0.92, chalk)
     cyl(x, y + 0.91, z, 0.24, 0.13, honey)
     cyl(x, y + 1.52, z, 0.072, 1.16, navy)
-    cyl(x, y + 2.26, z, 0.185, 0.52, 0xffde91)
+    cyl(x, y + 2.26, z, 0.185, 0.52, lampGlass(0xffde91))
     for (const h of [1.98, 2.54]) cyl(x, y + h, z, 0.239, 0.08, navy)
     obj(cone, teal, x, y + 2.72, z, 0.31, 0.31, 0.31)
     ball(honey, x, y + 2.93, z, 0.065, 0.105, 0.065)
@@ -98,7 +99,7 @@ export function keeperCrossing({
       ball(honey, ...P(a, 4.31, 1.74), 0.073, 0.073, 0.073)
     }
     cyl(64, 4.22, 30, 0.047, 3.6, navy)
-    ball(0xffcd6b, 64, 4.31, 30, 0.49, 0.49, 0.49)
+    ball(lampGlass(0xffcd6b), 64, 4.31, 30, 0.49, 0.49, 0.49)
     ball(honey, 64, 6.05, 30, 0.093, 0.14, 0.093)
     moon = new T.Mesh(new T.SphereGeometry(0.17, 12, 8), new T.MeshBasicMaterial({ color: 0xd6ffff }))
     scene.add(moon)

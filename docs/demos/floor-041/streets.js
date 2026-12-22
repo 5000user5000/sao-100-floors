@@ -1,3 +1,4 @@
+import { lampGlass } from './assets/materials/palette.js'
 import { streetFurniture } from './assets/street/courts.js'
 import { paveYards } from './yards.js'
 
@@ -194,7 +195,7 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
         cyl(X,y+1.56,Z,.063,3.08,iron)
         cyl(X,y+.65,Z,.12,1.05,teal)
         for(const h of [1.21,2.64,3.14])cyl(X,y+h,Z,.14,.07,gold)
-        ball(0xffedac,X,y+2.91,Z,.176,.27,.176)
+        ball(lampGlass(0xffedac),X,y+2.91,Z,.176,.27,.176)
         cyl(X,y+3.17,Z,.21,.09,iron)
       }
     }

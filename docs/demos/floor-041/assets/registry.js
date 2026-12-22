@@ -1,3 +1,4 @@
+import { isLamp } from './materials/palette.js'
 import {harbour,market as paintMarket,tide,stalls} from './signage.js'
 import {createDetail,edges} from '../detail.js'
 import { vineyard } from './vegetation/vines.js'
@@ -128,7 +129,7 @@ export function previewLibrary(surfaces, limestone) {
     const key=food ? 'food-'+color : color
     if (!materials.has(key)) {
       const metal = [0x183e54,0xf4b958,0xd49744,0x243d53,0xd09039,0xf0b858,0xac6a34].includes(color)
-      const glass = [0xffde91,0xffdf8a,0xffe6a2].includes(color)
+      const glass = isLamp(color)
       const mat = new T.MeshStandardMaterial({
         color, side:T.DoubleSide, roughness:metal ? .3 : .73, metalness:metal ? .8 : 0,
         emissive:glass?0xffab42:0, emissiveIntensity:.55,

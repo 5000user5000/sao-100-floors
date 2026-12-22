@@ -1,3 +1,4 @@
+import { lampGlass } from './assets/materials/palette.js'
 import { windowGlow } from './lamplight.js'
 import {harbour,tide} from './assets/signage.js'
 import { fallsSite, millSite, ridgeHeight } from './valley.js'
@@ -869,7 +870,7 @@ export function buildCoast({
         block(chalk, b / 2, h + 2.5, R, 0.38, 5, 0.4)
         if (i % 2 === 0) {
           const r = b * 0.388
-          ball(0xffdc8e, ...p(0, h + 2.86, R), r, r, r * 0.102, 0, a)
+          ball(lampGlass(0xffdc8e), ...p(0, h + 2.86, R), r, r, r * 0.102, 0, a)
           rim(...p(0, h + 2.86, R + 0.11), r, 0.124, navy, 0, a)
           rim(...p(0, h + 2.86, R + 0.163), r * 0.89, 0.04, honey, 0, a)
           for (let k = 0; k < 12; k++)
@@ -1330,7 +1331,7 @@ export function buildCoast({
       cyl(...along(x, y + 0.58, z), 0.244, 1.07, chalk)
       cyl(...along(x, y + 1.05, z), 0.329, 0.165, honey)
       cyl(...along(x, y + 1.77, z), 0.071, 1.4, navy)
-      cyl(...along(x, y + 2.61, z), 0.203, 0.53, 0xffdc8e)
+      cyl(...along(x, y + 2.61, z), 0.203, 0.53, lampGlass(0xffdc8e))
       for (let dy of [2.32, 2.91]) cyl(...along(x, y + dy, z), 0.277, 0.104, navy)
       for (let k = 0; k < 4; k++)
         cyl(...along(x + cos((k * pi) / 2) * 0.2, y + 2.61, z + sin((k * pi) / 2) * 0.2), 0.021, 0.55, navy)
@@ -1368,7 +1369,7 @@ export function buildCoast({
       rod(light(angle, 4.3, 4.58), light(angle, 4.3, 5.36), 0.056, navy)
       rod(light(angle, 4.03, 4.62), light(angle, 4.3, 5.16), 0.036, honey)
       cyl(...light(angle, 4.16, 5.31), 0.033, 0.3, navy)
-      cyl(...light(angle, 3.8, 5.31), 0.15, 0.41, 0xffde91)
+      cyl(...light(angle, 3.8, 5.31), 0.15, 0.41, lampGlass(0xffde91))
       for (const h of [3.58, 4.02]) cyl(...light(angle, h, 5.31), 0.197, 0.065, navy)
     }
     for (let k = 0; k < 62; k++) {
@@ -1445,7 +1446,7 @@ export function buildCoast({
         rim(lx, crown + dy, lz, shelf - 0.082, 0.054, dy === 1.14 ? honey : navy, pi / 2)
     }
     // The lamp stays in the shared batch, which supplies its halo.
-    cyl(lx, 25.82, lz, 1.86, 3.24, 0xffcd6b)
+    cyl(lx, 25.82, lz, 1.86, 3.24, lampGlass(0xffcd6b))
     if (live) {
       reef.finish()
       moonTower({ T, scene, x: lx, z: lz, yaw: (doorIndex + 0.5) * pi / 16, cityLight, twilight, clock: foamClock })
@@ -1647,7 +1648,7 @@ export function buildCoast({
         const u = (i - 6) * width * 0.059
         if (x < 0 && i === 6) continue
         cyl(...p(u, 1.4, k), 0.04, 0.24, navy)
-        cyl(...p(u, 1.64, k), 0.102, 0.299, 0xffdc8e)
+        cyl(...p(u, 1.64, k), 0.102, 0.299, lampGlass(0xffdc8e))
         obj(cone, navy, ...p(u, 1.875, k), 0.235, 0.238, 0.235)
       }
     }
@@ -1688,7 +1689,7 @@ export function buildCoast({
       }
       const post = side * 3.8
       cyl(post, h + 1.63, z - 0.34, 0.071, 3.26, navy)
-      cyl(post, h + 3.23, z - 0.34, 0.183, 0.48, 0xffdf9a)
+      cyl(post, h + 3.23, z - 0.34, 0.183, 0.48, lampGlass(0xffdf9a))
       obj(cone, navy, post, h + 3.59, z - 0.34, 0.3, 0.26, 0.3)
       for (const dy of [2.98, 3.47]) cyl(post, h + dy, z - 0.34, 0.211, 0.06, honey)
     }

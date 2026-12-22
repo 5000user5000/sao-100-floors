@@ -1,3 +1,4 @@
+import { lampGlass } from '../materials/palette.js'
 import { archStone, casting } from './stone.js'
 import { sculptor } from './sculpt.js'
 import { whiteCat } from './cat.js'
@@ -6,7 +7,7 @@ import { whiteCat } from './cat.js'
 // climb both shoulders towards the crown, and two white cats keep the piers.
 const marble = 0xfff7e4, pearl = 0xfffcf2, sand = 0xedd4ac, stone = 0xd5b790,
   gold = 0xf0b858, bronze = 0xac6a34, teal = 0x167788, lapis = 0x204968,
-  azure = 0x69dce3, blush = 0xe8a38a, glow = 0xffe6a2, moonlight = 0xfff1d2
+  azure = 0x69dce3, blush = 0xe8a38a, glow = lampGlass(0xffe6a2), moonlight = 0xfff1d2
 const hub = [0,3.66,-7.75], opening = 2.86, rim = 3.52
 const {sin, cos, abs, PI: pi} = Math
 
@@ -183,7 +184,7 @@ export function gateDetails({T,scene,ball,cyl,cityLight,twilight,clock}) {
     rod(bronze,.012,[lx,4.02,lz],[lx,ly+.4,lz])
     turn(teal,lx,ly,lz,[[.25,.2],[.27,.22],[.2,.3],[.08,.37],[.03,.44],[0,.44]],32)
     turn(gold,lx,ly,lz,[[0,-.4],[.03,-.36],[.07,-.31],[.2,-.27],[.225,-.23],[.2,-.2],[0,-.2]],32)
-    cyl(lx,ly,lz,.17,.42,0xffd57b)
+    cyl(lx,ly,lz,.17,.42,lampGlass(0xffd57b))
     for (let j=0; j<8; j++) {
       const a = j*pi/4
       rod(gold,.012,[lx+.19*sin(a),ly-.22,lz+.19*cos(a)],[lx+.19*sin(a),ly+.22,lz+.19*cos(a)])

@@ -1,4 +1,4 @@
-import { navy, honey } from '../materials/palette.js'
+import { navy, honey, lampGlass } from '../materials/palette.js'
 import { turned } from '../profiles.js'
 import { CylinderGeometry } from '../../three.module.min.js'
 
@@ -15,7 +15,7 @@ const glass = turned([[.167,3.05],[.2,3.15],[.221,3.48],[.212,3.622]],32)
 
 // The near level of the instanced lamp, as coloured parts for detail.js to merge.
 export const lampParts = [
-  [foot,navy],[basin,navy],[glass,0xffde91],[roof,navy],[finial,honey],
+  [foot,navy],[basin,navy],[glass,lampGlass(0xffde91)],[roof,navy],[finial,honey],
   ...[[.073,.63,2.92,navy],[.13,.459,.502,honey],[.13,.619,.662,honey],[.108,2.826,2.878,honey],
     [.242,3.057,3.081,honey],[.342,3.595,3.616,honey]].map(([r,a,b,c]) => [new CylinderGeometry(r,r,b-a,32).translate(0,(a+b)/2,0),c]),
   ...[0,1,2,3,4,5].map(i => {
@@ -34,7 +34,7 @@ export function streetLamp({cyl,obj}) {
     for (const h of onPile ? [1.12,1.26] : [.48,.64]) cyl(x,y+h,z,.13,.043,honey)
     cyl(x,y+2.852,z,.108,.052,honey)
     cast(basin,navy)
-    cast(glass,0xffde91)
+    cast(glass,lampGlass(0xffde91))
     for (const s of [-1,1]) for (const t of [-1,1])
       cyl(x+s*.157,y+3.34,z+t*.157,.018,.58,navy)
     cyl(x,y+3.069,z,.242,.024,honey)
