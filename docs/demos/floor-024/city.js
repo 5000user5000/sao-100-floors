@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { local, deckHeight } from './city-map.js';
 import { groundMaterial } from './ground.js';
 import { markThin, seeThrough } from './see-through.js';
-import { liftShade } from './shade-lift.js';
+import { liftShade, marks, stoneLight } from './shade-lift.js';
 
 const tone = {wall:0xb9b4a8,roof:0x5f7079,stone:0x8f8f88,wood:0x7c6a58,copper:0x5d8378,lamp:0xe6c68a,awning:0xa65a48};
 
@@ -136,6 +136,7 @@ export function townMaterial(source) {
           vWash = getBatchingColor(getIndirectIndex(gl_DrawID)).rgb;
         #endif`);
     liftShade(shader,'evening');
+    stoneLight(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>',`#include <common>
         varying vec4 vKit; varying vec3 vWash; varying vec3 vSpot;
@@ -194,6 +195,7 @@ function models(scene, city, kit, outside) {
   const ids = {}, pieces = [];
   for (const [name,o] of Object.entries(parts)) {
     markThin(o.geometry,/^(lamp|signpost|notice|nets)/.test(name));
+    marks[name]?.(o.geometry.attributes.color);
     ids[name] = batch.addGeometry(o.geometry);
   }
   const place = new T.Object3D(), swaps = [];

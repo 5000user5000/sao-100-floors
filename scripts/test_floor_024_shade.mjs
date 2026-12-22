@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { brightenShade, lift, liftShade } from '../docs/demos/floor-024/shade-lift.js';
+import { brightenShade, leafPaint, lift, liftShade, marks, stoneLight } from '../docs/demos/floor-024/shade-lift.js';
 
 const folder = new URL('../docs/demos/floor-024/',import.meta.url);
 const models = readdirSync(folder).filter(n => n.endsWith('.glb')).map(name => {
@@ -36,4 +36,24 @@ test('the shade lift goes in once, only touches sky light and keeps an earlier s
   brightenShade(material,lift.bark).onBeforeCompile(other);
   assert.deepEqual([order,material.customProgramCacheKey()],[['first'],'own|shade-lift 5.5']);
   assert.ok(other.fragmentShader.includes('5.50'));
+});
+
+test('leaf paint loses the black between the leaves, and only dark paint is brightened', () => {
+  const plain = leafPaint([.006,.0065,.004]), bright = leafPaint([.006,.0065,.004],1.9);
+  assert.match(plain,/vec3\(0\.0060,0\.0065,0\.0040\)/);
+  assert.match(plain,/1\.\+0\.00\*/,'no gain unless asked for');
+  assert.match(bright,/1\.\+1\.90\*\(1\.-smoothstep/);
+});
+
+test('straw does not glow like lamp paper, and a travel stone is marked for its moonlight', () => {
+  const calls = [], color = {count:2,setY:(i,v) => calls.push(['green',i,v]),setZ:(i,v) => calls.push(['blue',i,v])};
+  marks['straw-dummy'](color);
+  marks['travel-stone'](color);
+  assert.deepEqual(calls,[['green',0,1],['green',1,1],['blue',0,1],['blue',1,1]]);
+  const shader = {fragmentShader:'#include <lights_fragment_end>'};
+  stoneLight(shader);
+  assert.match(shader.fragmentShader,/^#include <lights_fragment_end>\s+reflectedLight\.indirectDiffuse \+= .*vKit\.b\*evening/);
+  const city = readFileSync(new URL('city.js',folder),'utf8');
+  assert.match(city,/evening\*step\(vKit\.g,\.55\)/,'green over .55 is unlit');
+  assert.match(city,/marks\[name\]\?\.\(/);
 });

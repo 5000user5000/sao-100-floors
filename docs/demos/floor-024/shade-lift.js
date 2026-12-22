@@ -16,6 +16,17 @@ export const liftShade = (shader, night) => {
   shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>',code(`mix(${lift.day.toFixed(2)},${lift.night.toFixed(2)},${night})`));
 };
 
+// Pieces of the town model that need a mark of their own in the vertex colours of the kit.
+// Straw is painted with the paper of the lamps, whose glow map is white: green 1 keeps it from shining like a window at night.
+const every = (set, color) => { for (let i=0;i<color.count;i++) color[set](i,1); };
+export const marks = {'straw-dummy':color => every('setY',color),'travel-stone':color => every('setZ',color)};
+
+// Blue marks a travel stone: a little moonlight at night, so its shape stays clear against the paving away from the lamps.
+export const stoneLight = shader => {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+  reflectedLight.indirectDiffuse += diffuseColor.rgb*vKit.b*evening*vec3(.10,.125,.17);`);
+};
+
 // Leaf pictures are nearly black between the leaves. Seen from a few metres off, a thin leaf and that black share one texel and the
 // plant turns black. This takes the black out again by the share the leaf has in the texel; full texels stay as they are.
 // `gap` is the mean linear colour of the empty parts of the picture. `gain` then brightens dark green paint, which the contrast of
