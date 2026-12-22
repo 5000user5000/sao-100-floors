@@ -66,6 +66,9 @@
   }
   #hud .zone.wet { color: var(--teal); }
   #hud .zone.gate { color: var(--amber); }
+  #hud .zone.excavation { color: #dfc28c; }
+  #hud .zone.maze { color: #7ce8db; }
+  #hud .zone.bossroom { color: #e8c488; }
   #hud .row { display: flex; justify-content: space-between; gap: 14px; }
   #hud .k { color: var(--dim); flex: 0 0 auto; }
   #hud .bar { height: 3px; background: var(--line); margin-top: 6px; border-radius: 2px; overflow: hidden; }
@@ -87,7 +90,9 @@
   .lbl-short { display: none; }
 
   #interact-btn,
-  #boss-interact-btn {
+  #boss-interact-btn,
+  #fissure-interact-btn,
+  #maze-interact-btn {
     left: 50%; transform: translateX(-50%);
     bottom: max(76px, calc(env(safe-area-inset-bottom, 0px) + 76px));
     padding: 9px 18px; min-height: 40px;
@@ -98,26 +103,38 @@
     transition: border-color 0.2s, background 0.2s, transform 0.15s;
   }
   #interact-btn[hidden],
-  #boss-interact-btn[hidden] { display: none; }
+  #boss-interact-btn[hidden],
+  #fissure-interact-btn[hidden],
+  #maze-interact-btn[hidden] { display: none; }
   #interact-btn:hover,
   #interact-btn:focus-visible,
   #boss-interact-btn:not(:disabled):hover,
-  #boss-interact-btn:not(:disabled):focus-visible {
+  #boss-interact-btn:not(:disabled):focus-visible,
+  #fissure-interact-btn:not(:disabled):hover,
+  #fissure-interact-btn:not(:disabled):focus-visible,
+  #maze-interact-btn:not(:disabled):hover,
+  #maze-interact-btn:not(:disabled):focus-visible {
     border-color: var(--teal); background: rgba(24, 42, 44, 0.88); outline: none;
   }
   #interact-btn.ready,
-  #boss-interact-btn.ready {
+  #boss-interact-btn.ready,
+  #fissure-interact-btn.ready,
+  #maze-interact-btn.ready {
     border-color: var(--amber); color: #fff4dd;
     box-shadow: 0 0 14px rgba(226, 184, 120, 0.28);
   }
-  #boss-interact-btn:disabled {
+  #boss-interact-btn:disabled,
+  #fissure-interact-btn:disabled,
+  #maze-interact-btn:disabled {
     border-color: rgba(226, 152, 120, 0.45);
     color: rgba(242, 212, 198, 0.86);
     background: rgba(28, 22, 24, 0.78);
     cursor: not-allowed;
   }
   #interact-btn .key-cap,
-  #boss-interact-btn .key-cap {
+  #boss-interact-btn .key-cap,
+  #fissure-interact-btn .key-cap,
+  #maze-interact-btn .key-cap {
     display: inline-flex; align-items: center; justify-content: center;
     min-width: 22px; height: 22px; padding: 0 5px;
     border-radius: 3px; border: 1px solid rgba(92, 232, 207, 0.65);
@@ -125,11 +142,23 @@
     font-size: 12px; font-weight: 600; line-height: 1;
   }
   #interact-btn.ready .key-cap,
-  #boss-interact-btn.ready .key-cap {
+  #boss-interact-btn.ready .key-cap,
+  #fissure-interact-btn.ready .key-cap,
+  #maze-interact-btn.ready .key-cap {
     border-color: rgba(226, 184, 120, 0.78);
     background: rgba(226, 184, 120, 0.18); color: var(--amber);
   }
-  #boss-interact-btn:disabled .key-cap { display: none; }
+  #boss-interact-btn:disabled .key-cap,
+  #fissure-interact-btn:disabled .key-cap,
+  #maze-interact-btn:disabled .key-cap { display: none; }
+
+  #fade-overlay {
+    position: fixed; inset: 0;
+    background: #060b0d;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 60;
+  }
 
   #boss-hud {
     left: 50%; transform: translateX(-50%);
@@ -137,7 +166,7 @@
     width: min(340px, calc(100vw - 500px));
     min-width: 240px;
     padding: 9px 13px;
-    border-color: rgba(92, 232, 207, 0.42);
+    border-color: rgba(255, 160, 60, 0.48);
     pointer-events: none; z-index: 19;
   }
   #boss-hud[hidden] { display: none; }
@@ -146,21 +175,21 @@
     margin-bottom: 5px;
   }
   #boss-hud .boss-name {
-    font-size: 14px; font-weight: 600; color: #b8fff0; letter-spacing: 0.05em;
+    font-size: 14px; font-weight: 600; color: #ffd6a0; letter-spacing: 0.05em;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   #boss-hud .boss-hp-text {
-    flex: 0 0 auto; font-size: 12px; font-weight: 600; color: var(--amber);
+    flex: 0 0 auto; font-size: 12px; font-weight: 600; color: #ffa64c;
     font-variant-numeric: tabular-nums;
   }
   #boss-hud .boss-bar {
     position: relative; height: 8px; border-radius: 4px; overflow: hidden;
     background: rgba(210, 226, 222, 0.16);
-    border: 1px solid rgba(92, 232, 207, 0.28);
+    border: 1px solid rgba(255, 160, 60, 0.34);
   }
   #boss-hud .boss-bar i {
     display: block; height: 100%; width: 100%;
-    background: linear-gradient(90deg, #35cfa8, #5ce8cf);
+    background: linear-gradient(90deg, #ff6a2a, #ffa03c);
     transition: width 0.35s ease, background 0.35s ease;
   }
   #boss-hud .boss-bar .boss-seg {
@@ -403,7 +432,9 @@
     #hud .bar.bar-culture { margin-top: 3px; }
 
     #interact-btn,
-    #boss-interact-btn {
+    #boss-interact-btn,
+    #fissure-interact-btn,
+    #maze-interact-btn {
       left: auto;
       right: var(--safe-right);
       transform: none;
@@ -415,11 +446,15 @@
       transition: border-color 0.2s, background 0.2s, bottom 0.3s ease;
     }
     body.audio-activated #interact-btn,
-    body.audio-activated #boss-interact-btn {
+    body.audio-activated #boss-interact-btn,
+    body.audio-activated #fissure-interact-btn,
+    body.audio-activated #maze-interact-btn {
       bottom: calc(var(--safe-bottom) + 110px);
     }
     #interact-btn .key-cap,
-    #boss-interact-btn .key-cap { display: none; }
+    #boss-interact-btn .key-cap,
+    #fissure-interact-btn .key-cap,
+    #maze-interact-btn .key-cap { display: none; }
     .culture-foot { display: none; }
 
     #controls {
@@ -539,6 +574,18 @@
   <span id="boss-interact-short" class="lbl-short">使用抑制劑</span>
 </button>
 
+<button type="button" id="fissure-interact-btn" class="panel" hidden aria-label="攀下塌陷裂縫">
+  <span class="key-cap" aria-hidden="true">E</span>
+  <span id="fissure-interact-full" class="lbl-full">裂縫下方傳來空洞的回音（E：攀下裂縫）</span>
+  <span id="fissure-interact-short" class="lbl-short">攀下裂縫</span>
+</button>
+
+<button type="button" id="maze-interact-btn" class="panel" hidden aria-label="迷宮互動">
+  <span class="key-cap" aria-hidden="true">E</span>
+  <span id="maze-interact-full" class="lbl-full">按 E 互動</span>
+  <span id="maze-interact-short" class="lbl-short">互動</span>
+</button>
+
 <div id="culture-modal" hidden>
   <div id="culture-panel" class="panel" role="dialog" aria-modal="true" aria-labelledby="culture-panel-title" aria-describedby="culture-panel-desc">
     <div class="culture-head">
@@ -574,9 +621,10 @@
 </div>
 
 <div id="stick"><i></i></div>
+<div id="fade-overlay" aria-hidden="true"></div>
 
 <script type="module">
-  import { startWorld } from './world.js?v=14';
+  import { startWorld } from './world.js?v=17';
   startWorld();
 </script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
