@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120"
+     font-family="Inter,'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">084 星穹鋼鐵之城｜全層俯視圖與主路高度剖面</title>
+  <desc id="desc">北朝上，等比例俯視，由 floors/floor-084/map.yaml 程序化繪製。主路從西南的星穹王城出發，經鉚火工棚、三衡風橋、子午觀星台、配重井迷宮到東側的鋼冠殿。
+    外殼檢修層是工棚下方的可選支路，修好回程梯後形成通往迷宮的捷徑。右側剖面圖顯示主路高度變化。標 * 的座標為暫定。</desc>
+  <defs>
+    <style>
+      .bg { fill:#0F1520 }
+      .disc { fill:#1A2433; stroke:#3E5068; stroke-width:2 }
+      .shell { fill:none; stroke:#56677F; stroke-width:33.0; opacity:.35 }
+      .grid { stroke:#2A374A; stroke-width:1 }
+      .gridt { font-size:12px; fill:#5D6E86 }
+      .safe { fill:#E8A255; fill-opacity:.16; stroke:#E8A255; stroke-width:2 }
+      .field { fill:#7FA7C9; fill-opacity:.10; stroke:#7FA7C9; stroke-width:1.6 }
+      .lab { fill:#9C8BD0; fill-opacity:.16; stroke:#9C8BD0; stroke-width:2 }
+      .boss { fill:#6FD0E0; fill-opacity:.18; stroke:#6FD0E0; stroke-width:2.4 }
+      .main { fill:none; stroke:#F2C46B; stroke-width:4; stroke-linecap:round; stroke-linejoin:round }
+      .bridge { fill:none; stroke:#F2C46B; stroke-width:7; stroke-linecap:round; opacity:.45 }
+      .opt { fill:none; stroke:#B9C6D6; stroke-width:2.4; stroke-dasharray:9 7 }
+      .cut { fill:none; stroke:#8FE3A8; stroke-width:2.6; stroke-dasharray:2 6; stroke-linecap:round }
+      .badge { fill:#0F1520; stroke:#F2C46B; stroke-width:2 }
+      .bn { font-size:13px; font-weight:700; fill:#F2C46B; font-family:'JetBrains Mono',Consolas,monospace }
+      .name { font-size:18px; font-weight:700; fill:#EEF2F7 }
+      .en { font-size:12.5px; fill:#93A3B8 }
+      .sub { font-size:12.5px; fill:#B5C1D0 }
+      .lm { fill:#EEF2F7 }
+      .star { fill:#FFE38A; stroke:#0F1520; stroke-width:1 }
+      .h1 { font-size:28px; font-weight:800; fill:#F4F7FB }
+      .h2 { font-size:15px; fill:#93A3B8 }
+      .h3 { font-size:17px; font-weight:700; fill:#EEF2F7 }
+      .key { font-size:14px; fill:#C9D3DF }
+      .axis { stroke:#4A5B73; stroke-width:1.2 }
+      .pf { fill:#F2C46B; fill-opacity:.12; stroke:none }
+      .pl { fill:none; stroke:#F2C46B; stroke-width:3; stroke-linejoin:round }
+      .pdash { fill:none; stroke:#B9C6D6; stroke-width:2; stroke-dasharray:6 6 }
+      .note { font-size:12.5px; fill:#8798AE }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L10 5L0 10z" fill="#9FC3E6"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1600" height="1120"/>
+<text x="40.0" y="52.0" class="h1" text-anchor="start">第 084 層｜星穹鋼鐵之城</text>
+<text x="40.0" y="78.0" class="h2" text-anchor="start">Floor 84: Astral Steel Citadel · 直徑 1.85 km · 北朝上 · 等比例 · map.yaml v0.1</text>
+<circle class="disc" cx="520" cy="560" r="470"/>
+<circle class="shell" cx="520" cy="560" r="453.5"/>
+<clipPath id="disc"><circle cx="520" cy="560" r="470"/></clipPath><g clip-path="url(#disc)">
+<line class="grid" x1="138.9" y1="90" x2="138.9" y2="1030"/>
+<line class="grid" x1="50" y1="941.1" x2="990" y2="941.1"/>
+<line class="grid" x1="265.9" y1="90" x2="265.9" y2="1030"/>
+<line class="grid" x1="50" y1="814.1" x2="990" y2="814.1"/>
+<line class="grid" x1="393.0" y1="90" x2="393.0" y2="1030"/>
+<line class="grid" x1="50" y1="687.0" x2="990" y2="687.0"/>
+<line class="grid" x1="520.0" y1="90" x2="520.0" y2="1030"/>
+<line class="grid" x1="50" y1="560.0" x2="990" y2="560.0"/>
+<line class="grid" x1="647.0" y1="90" x2="647.0" y2="1030"/>
+<line class="grid" x1="50" y1="433.0" x2="990" y2="433.0"/>
+<line class="grid" x1="774.1" y1="90" x2="774.1" y2="1030"/>
+<line class="grid" x1="50" y1="305.9" x2="990" y2="305.9"/>
+<line class="grid" x1="901.1" y1="90" x2="901.1" y2="1030"/>
+<line class="grid" x1="50" y1="178.9" x2="990" y2="178.9"/>
+</g>
+<text x="265.9" y="1048.0" class="gridt" text-anchor="middle">-500</text>
+<text x="774.1" y="1048.0" class="gridt" text-anchor="middle">+500</text>
+<text x="520.0" y="1048.0" class="gridt" text-anchor="middle">0</text>
+<text x="621.6" y="122.9" class="gridt" text-anchor="middle">外殼承重環（不開放）</text>
+<circle class="safe" cx="225.3" cy="641.3" r="71.1"/>
+<circle class="safe" cx="367.6" cy="595.6" r="30.5"/>
+<circle class="field" cx="647.0" cy="478.7" r="35.6"/>
+<rect class="field" x="499.7" y="666.7" width="91.5" height="20.3" rx="6" stroke-dasharray="6 4"/>
+<circle class="lab" cx="748.6" cy="529.5" r="45.7"/>
+<circle class="boss" cx="860.4" cy="509.2" r="19.8"/>
+<rect class="lm" x="869.6" y="496.1" width="4" height="4"/>
+<rect class="lm" x="847.3" y="496.1" width="4" height="4"/>
+<rect class="lm" x="847.3" y="518.3" width="4" height="4"/>
+<rect class="lm" x="869.6" y="518.3" width="4" height="4"/>
+<polyline class="bridge" points="398.1,580.3 611.5,493.9"/>
+<polyline class="main" points="225.3,641.3 367.6,595.6 398.1,580.3 611.5,493.9 647.0,478.7 748.6,529.5 860.4,509.2 911.2,499.0"/>
+<polyline class="opt" points="367.6,595.6 382.8,613.4 545.4,676.9"/>
+<polyline class="cut" points="545.4,676.9 713.1,570.2 748.6,529.5"/>
+<circle class="lm" cx="225.3" cy="641.3" r="3.2"/>
+<circle class="lm" cx="205.0" cy="621.0" r="3.2"/>
+<circle class="lm" cx="372.6" cy="592.5" r="3.2"/>
+<circle class="lm" cx="382.8" cy="613.4" r="3.2"/>
+<circle class="lm" cx="398.1" cy="580.3" r="3.2"/>
+<path d="M443.8 568.0V553.0l11 3.5-11 3.5" fill="#9FC3E6" stroke="#9FC3E6" stroke-width="1.6"/>
+<path d="M499.7 545.7V530.7l11 3.5-11 3.5" fill="#9FC3E6" stroke="#9FC3E6" stroke-width="1.6"/>
+<path d="M555.6 522.8V507.8l11 3.5-11 3.5" fill="#9FC3E6" stroke="#9FC3E6" stroke-width="1.6"/>
+<circle class="lm" cx="653.1" cy="472.6" r="3.2"/>
+<circle class="lm" cx="667.4" cy="488.9" r="3.2"/>
+<circle class="lm" cx="581.0" cy="666.7" r="3.2"/>
+<circle class="lm" cx="713.1" cy="570.2" r="3.2"/>
+<circle class="lm" cx="860.4" cy="509.2" r="3.2"/>
+<polygon class="star" points="352.3,562.2 354.3,567.4 359.9,567.7 355.6,571.2 357.0,576.6 352.3,573.6 347.6,576.6 349.1,571.2 344.7,567.7 350.3,567.4"/>
+<polygon class="star" points="499.7,525.6 501.7,530.8 507.3,531.1 502.9,534.6 504.4,540.1 499.7,537.0 495.0,540.1 496.4,534.6 492.1,531.1 497.7,530.8"/>
+<polygon class="star" points="677.5,465.6 679.5,470.9 685.1,471.1 680.7,474.7 682.2,480.1 677.5,477.0 672.8,480.1 674.3,474.7 669.9,471.1 675.5,470.9"/>
+<circle class="badge" cx="225.3" cy="641.3" r="13"/>
+<text x="225.3" y="645.8" class="bn" text-anchor="middle">01</text>
+<text x="225.3" y="737.3" class="name" text-anchor="middle">星穹王城・轉移門</text>
+<text x="225.3" y="754.3" class="en" text-anchor="middle">Astral Royal City · z +0 m · Lv 105-106</text>
+<circle class="badge" cx="367.6" cy="595.6" r="13"/>
+<text x="367.6" y="600.1" class="bn" text-anchor="middle">02</text>
+<text x="341.6" y="541.6" class="name" text-anchor="end">鉚火工棚</text>
+<text x="341.6" y="558.6" class="en" text-anchor="end">Rivetfire Workshop · z +10 m · Lv 105-106</text>
+<circle class="badge" cx="499.7" cy="539.7" r="13"/>
+<text x="499.7" y="544.2" class="bn" text-anchor="middle">03</text>
+<text x="481.7" y="487.7" class="name" text-anchor="end">三衡風橋</text>
+<text x="481.7" y="504.7" class="en" text-anchor="end">Three-Balance Wind Bridge · z +35 m · Lv 106</text>
+<circle class="badge" cx="647.0" cy="478.7" r="13"/>
+<text x="647.0" y="483.2" class="bn" text-anchor="middle">04</text>
+<text x="647.0" y="420.7" class="name" text-anchor="middle">子午觀星台</text>
+<text x="647.0" y="437.7" class="en" text-anchor="middle">Meridian Observatory · z +75 m · Lv 106-107</text>
+<circle class="badge" cx="545.4" cy="676.9" r="13"/>
+<text x="545.4" y="681.4" class="bn" text-anchor="middle">05</text>
+<text x="545.4" y="718.9" class="name" text-anchor="middle">外殼檢修層</text>
+<text x="545.4" y="735.9" class="en" text-anchor="middle">Hull Maintenance Deck · z -30 m · Lv 106-107</text>
+<circle class="badge" cx="748.6" cy="529.5" r="13"/>
+<text x="748.6" y="534.0" class="bn" text-anchor="middle">06</text>
+<text x="772.6" y="605.5" class="name" text-anchor="middle">配重井迷宮</text>
+<text x="772.6" y="622.5" class="en" text-anchor="middle">Counterweight Shaft Labyrinth · z +15 m · Lv 107</text>
+<circle class="badge" cx="860.4" cy="509.2" r="13"/>
+<text x="860.4" y="513.7" class="bn" text-anchor="middle">07</text>
+<text x="854.4" y="467.2" class="name" text-anchor="middle">鋼冠殿</text>
+<text x="854.4" y="484.2" class="en" text-anchor="middle">Steel Crown Hall · z +110 m · Lv 108</text>
+<circle class="badge" cx="911.2" cy="499.0" r="13"/>
+<text x="911.2" y="503.5" class="bn" text-anchor="middle">08</text>
+<text x="911.2" y="543.0" class="name" text-anchor="middle">東側天梯 *</text>
+<text x="911.2" y="560.0" class="en" text-anchor="middle">East Sky Stairs · z +120 m · Lv 108</text>
+<path d="M960 84l9 24h-18z" fill="#EEF2F7"/><text x="960.0" y="124.0" class="h3" text-anchor="middle">N</text>
+<line x1="90" y1="160" x2="138" y2="208" stroke="#9FC3E6" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="84.0" y="148.0" class="key" text-anchor="start">主風向 西北 → 東南</text>
+<path d="M70 1036h127.0" stroke="#EEF2F7" stroke-width="3"/><path d="M70 1030v12M197.0 1030v12" stroke="#EEF2F7" stroke-width="2"/>
+<text x="133.5" y="1026.0" class="key" text-anchor="middle">250 m</text>
+<text x="1040.0" y="140.0" class="h3" text-anchor="start">圖例</text>
+<g transform="translate(1040,172)"><line x1="0" y1="0" x2="40" y2="0" class="main"/></g><text x="1096.0" y="177.0" class="key" text-anchor="start">主路（約 1.47 km）</text>
+<g transform="translate(1040,202)"><line x1="0" y1="0" x2="40" y2="0" class="bridge"/><line x1="0" y1="0" x2="40" y2="0" class="main"/></g><text x="1096.0" y="207.0" class="key" text-anchor="start">三衡風橋（3.6 m 鋼格柵橋面）</text>
+<g transform="translate(1040,232)"><line x1="0" y1="0" x2="40" y2="0" class="opt"/></g><text x="1096.0" y="237.0" class="key" text-anchor="start">可選支路：工棚下行到外殼檢修層</text>
+<g transform="translate(1040,262)"><line x1="0" y1="0" x2="40" y2="0" class="cut"/></g><text x="1096.0" y="267.0" class="key" text-anchor="start">捷徑：修好回程梯後通往配重井</text>
+<g transform="translate(1040,292)"><circle cx="20" cy="0" r="11" class="safe"/></g><text x="1096.0" y="297.0" class="key" text-anchor="start">安全區（王城、工棚、天梯）</text>
+<g transform="translate(1040,322)"><circle cx="20" cy="0" r="11" class="field"/></g><text x="1096.0" y="327.0" class="key" text-anchor="start">野外區</text>
+<g transform="translate(1040,352)"><circle cx="20" cy="0" r="11" class="lab"/></g><text x="1096.0" y="357.0" class="key" text-anchor="start">迷宮區</text>
+<g transform="translate(1040,382)"><circle cx="20" cy="0" r="11" class="boss"/></g><text x="1096.0" y="387.0" class="key" text-anchor="start">守層 Boss 房（Ø78 m，四根承重柱）</text>
+<g transform="translate(1040,412)"><path d="M14 6V-9l11 3.5-11 3.5" fill="#9FC3E6" stroke="#9FC3E6" stroke-width="1.6"/></g><text x="1096.0" y="417.0" class="key" text-anchor="start">風旗</text>
+<g transform="translate(1040,442)"><polygon class="star" points="20,-8 22.5,-2.5 28,-2.5 23.5,1 25,7 20,3.5 15,7 16.5,1 12,-2.5 17.5,-2.5"/></g><text x="1096.0" y="447.0" class="key" text-anchor="start">支線〈星圖借據〉觀測點</text>
+<g transform="translate(1040,472)"><circle cx="20" cy="0" r="3.2" class="lm"/></g><text x="1096.0" y="477.0" class="key" text-anchor="start">地標、NPC 位置、互動裝置</text>
+<text x="1040.0" y="600.0" class="h3" text-anchor="start">主路高度剖面</text>
+<text x="1040.0" y="622.0" class="note" text-anchor="start">橫軸為沿路距離，縱軸為 floor_z（王城廣場 = 0 m）</text>
+<line class="grid" x1="1080" y1="913.5" x2="1560" y2="913.5"/><text x="1072.0" y="917.5" class="gridt" text-anchor="end">-30</text>
+<line class="grid" x1="1080" y1="864.1" x2="1560" y2="864.1"/><text x="1072.0" y="868.1" class="gridt" text-anchor="end">+0</text>
+<line class="grid" x1="1080" y1="781.8" x2="1560" y2="781.8"/><text x="1072.0" y="785.8" class="gridt" text-anchor="end">+50</text>
+<line class="grid" x1="1080" y1="699.4" x2="1560" y2="699.4"/><text x="1072.0" y="703.4" class="gridt" text-anchor="end">+100</text>
+<line class="axis" x1="1080" y1="930" x2="1560" y2="930"/>
+<polygon class="pf" points="1096.0,930.0 1096.0,864.1 1185.4,847.6 1271.2,806.5 1367.3,740.6 1439.4,839.4 1512.4,682.9 1544.0,666.5 1544.0,930.0"/>
+<polyline class="pl" points="1096.0,864.1 1185.4,847.6 1271.2,806.5 1367.3,740.6 1439.4,839.4 1512.4,682.9 1544.0,666.5"/>
+<polyline class="pdash" points="1439.4,839.4 1457.6,872.4 1472.2,905.3 1497.8,699.4 1512.4,682.9"/>
+<text x="1480.2" y="923.3" class="note" text-anchor="start">迷宮 L2–L3 下探</text>
+<line class="pdash" x1="1185.4" y1="847.6" x2="1221.9" y2="913.5"/>
+<text x="1227.9" y="917.5" class="note" text-anchor="start">05 檢修層 −30 m</text>
+<circle class="badge" cx="1096.0" cy="864.1" r="11"/><text x="1096.0" y="868.1" class="bn" text-anchor="middle">01</text>
+<circle class="badge" cx="1185.4" cy="847.6" r="11"/><text x="1185.4" y="851.6" class="bn" text-anchor="middle">02</text>
+<circle class="badge" cx="1271.2" cy="806.5" r="11"/><text x="1271.2" y="810.5" class="bn" text-anchor="middle">03</text>
+<circle class="badge" cx="1367.3" cy="740.6" r="11"/><text x="1367.3" y="744.6" class="bn" text-anchor="middle">04</text>
+<circle class="badge" cx="1439.4" cy="839.4" r="11"/><text x="1439.4" y="843.4" class="bn" text-anchor="middle">06</text>
+<circle class="badge" cx="1512.4" cy="682.9" r="11"/><text x="1512.4" y="686.9" class="bn" text-anchor="middle">07</text>
+<circle class="badge" cx="1544.0" cy="666.5" r="11"/><text x="1544.0" y="670.5" class="bn" text-anchor="middle">08</text>
+<text x="1096.0" y="952.0" class="gridt" text-anchor="middle">0 m</text><text x="1544.0" y="952.0" class="gridt" text-anchor="middle">1,473 m</text>
+<text x="1040.0" y="1010.0" class="note" text-anchor="start">主要區域座標沿用 README.md；標 * 為暫定。實機 v1 將主路壓縮為約 248 m 直線主環，</text>
+<text x="1040.0" y="1030.0" class="note" text-anchor="start">對照表見 map.yaml 的 demo_mapping。AI 協作草稿，待層主 @Angus20030 審校。</text>
+</svg>

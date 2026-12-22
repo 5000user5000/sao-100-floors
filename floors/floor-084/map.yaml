@@ -1,0 +1,250 @@
+# 第 84 層空間拓撲與座標規格（Floor 84 Spatial Map Spec）
+# 座標系：原點 = 樓層圓盤中心，x 向東、y 向北、z 向上（單位：公尺）
+# z = 0 為星穹王城轉移門廣場石板面；floor_z 是可行走地面高度，top_z 是結構頂部高度
+# Three.js 轉換：X = map.x、Y = map.floor_z、Z = -map.y（北為 -Z）
+# 七個主要區域的座標沿用 README.md 第 1 節；其餘標 provisional 的數值待層主實測後定案
+floor: 84
+map_version: "0.1"
+name_zh: "第 84 層：星穹鋼鐵之城"
+name_en: "Floor 84: Astral Steel Citadel"
+strata_act: 8
+human_curator: "@Angus20030"
+ai_assisted: true
+human_review: pending
+human_reviewed: false
+
+coordinate_system:
+  origin: "樓層圓盤中心 (0, 0, 0)"
+  axes: "x 向東、y 向北、z 向上（單位：公尺）"
+  z_zero: "星穹王城轉移門廣場石板面"
+  gltf_axes: "X = 東、Y = 上、-Z = 北"
+
+dimensions:
+  diameter_m: 1850.0                  # 對齊 floors/INDEX.md 1.85 km
+  radius_m: 925.0
+  slab_bottom_z_m: -60.0              # provisional：外殼檢修層 (-30) 之下再留 30 m 鋼構與承重環
+  ceiling_z_m: 380.0                  # 對齊 environment.yaml sky_dome_ceiling_height_m
+  outer_shell_ring_m: [860.0, 925.0]  # 外露承重環與格柵外殼帶，不開放行走（檢修層除外）
+
+art_scale_compliance:
+  unit: "1.0 unit = 1.0 meter"
+  corridor_min_width_m: 3.6           # ART_DIRECTION_BIBLE.md 下限；風橋與檢修棧道即按此寬度
+  main_road_width_m: 6.0
+  door_size_m: [1.5, 2.4]             # 寬 × 高
+  boss_arena_diameter_m: 78.0         # 對齊 boss.md
+  male_height_m: 1.72
+  female_height_m: 1.62
+  eye_height_m: 1.58
+
+wind_field_reference:
+  dominant_direction: "NW"            # 對齊 environment.yaml；西北來風，吹向東南
+  dominant_direction_deg: 315.0
+  town_speed_m_s: [4.0, 7.0]
+  bridge_speed_m_s: [8.0, 14.0]       # environment.yaml 上限 14 m/s 出現在三衡風橋
+  shelter_note: "迎風欄杆後、工棚與配重井內風勢減弱；橋頭機械鐘在轉向前兩聲預告"
+
+blueprint_preview:
+  file: "floors/floor-084/assets/map.svg"
+  generated_by: "依本檔座標程序化繪製（北朝上，等比例俯視，另附高度剖面）"
+  fog_of_war_default: "初抵僅解鎖星穹王城與鉚火工棚；三衡風橋以東須實地探索，或完成支線〈星圖借據〉取得觀星台風勢記錄後顯示全圖"
+
+zones:
+  - id: "astral-royal-city"
+    recommended_level: "105-106"
+    name_zh: "星穹王城・轉移門"
+    name_en: "Astral Royal City (Teleport Gate)"
+    type: "main_town"
+    zone_tag: "safe_zone"
+    safe_zone: true
+    center: { x: -580.0, y: -160.0 }
+    floor_z: 0.0
+    top_z: 42.0                       # provisional：旅店與鉚爐塔頂
+    radius_m: 140.0
+    landmarks:
+      - id: "f84-teleport-gate"
+        name: "轉移門廣場"
+        pos: { x: -580.0, y: -160.0, floor_z: 0.0 }
+      - id: "f84-warm-rivet-furnace"
+        name: "王城暖色鉚爐（起點視覺地標）"
+        pos: { x: -620.0, y: -120.0, floor_z: 0.0 }
+        provisional: true
+    sightlines: ["子午觀星台斜鏡", "鋼冠殿冷色齒環"]
+
+  - id: "rivetfire-workshop"
+    recommended_level: "105-106"
+    name_zh: "鉚火工棚"
+    name_en: "Rivetfire Workshop"
+    type: "outpost"
+    zone_tag: "safe_zone"
+    safe_zone: true
+    center: { x: -300.0, y: -70.0 }
+    floor_z: 10.0
+    top_z: 28.0
+    radius_m: 60.0
+    npcs: ["陸鉚（工棚領班）"]
+    landmarks:
+      - id: "f84-scale-bridge-lock"
+        name: "縮尺橋鎖（制動與配重教學裝置）"
+        pos: { x: -290.0, y: -64.0, floor_z: 10.0 }
+        provisional: true
+      - id: "f84-maintenance-hatch"
+        name: "外殼檢修層下行口"
+        pos: { x: -270.0, y: -105.0, floor_z: 10.0 }
+        provisional: true
+
+  - id: "three-balance-wind-bridge"
+    recommended_level: "106"
+    name_zh: "三衡風橋"
+    name_en: "Three-Balance Wind Bridge"
+    type: "field"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: -40.0, y: 40.0 }
+    floor_z: 35.0
+    top_z: 52.0
+    span: { from: { x: -240.0, y: -40.0, floor_z: 12.0 }, to: { x: 180.0, y: 130.0, floor_z: 60.0 } }
+    deck_width_m: 3.6
+    monsters: ["廢鋼甲蟲", "巡梁獵犬"]
+    landmarks:
+      - id: "f84-bridgehead-clock"
+        name: "橋頭機械鐘（兩聲預告風向轉變）"
+        pos: { x: -240.0, y: -40.0, floor_z: 12.0 }
+      - id: "f84-wind-flags"
+        name: "三面風旗"
+        points:
+          - { x: -150.0, y: -4.0, floor_z: 22.0 }
+          - { x: -40.0, y: 40.0, floor_z: 35.0 }
+          - { x: 70.0, y: 85.0, floor_z: 47.0 }
+      - id: "f84-windward-shelters"
+        name: "迎風欄杆後遮蔽位"
+        note: "每面風旗東南側各一處 6 × 2 m 遮蔽凹位"
+
+  - id: "meridian-observatory"
+    recommended_level: "106-107"
+    name_zh: "子午觀星台"
+    name_en: "Meridian Observatory"
+    type: "landmark"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: 250.0, y: 160.0 }
+    floor_z: 75.0
+    top_z: 128.0                      # provisional：斜鏡頂緣
+    radius_m: 70.0
+    npcs: ["岑曜（觀星台值夜員）"]
+    landmarks:
+      - id: "f84-giant-mirror"
+        name: "巨鏡與刻度盤（中段視覺地標）"
+        pos: { x: 262.0, y: 172.0, floor_z: 75.0 }
+      - id: "f84-parking-pin"
+        name: "停車銷（釋放後配重回中位、打開迷宮外門）"
+        pos: { x: 290.0, y: 140.0, floor_z: 75.0 }
+        provisional: true
+
+  - id: "hull-maintenance-deck"
+    recommended_level: "106-107"
+    name_zh: "外殼檢修層"
+    name_en: "Hull Maintenance Deck"
+    type: "hidden_area"
+    zone_tag: "field"
+    optional: true
+    safe_zone: false
+    center: { x: 50.0, y: -230.0 }
+    floor_z: -30.0
+    top_z: -12.0
+    size_m: { x: 180.0, y: 40.0 }
+    corridor_width_m: 3.6
+    monsters: ["失控吊籠監工（精英）"]
+    landmarks:
+      - id: "f84-trapped-cage"
+        name: "受困吊籠與工人"
+        pos: { x: 120.0, y: -210.0, floor_z: -30.0 }
+        provisional: true
+      - id: "f84-return-ladder"
+        name: "回程梯（修復後形成捷徑）"
+        pos: { x: 380.0, y: -20.0, floor_z: -30.0 }
+        provisional: true
+
+  - id: "counterweight-shaft-labyrinth"
+    recommended_level: "107"
+    name_zh: "配重井迷宮"
+    name_en: "Counterweight Shaft Labyrinth"
+    type: "labyrinth"
+    zone_tag: "labyrinth"
+    safe_zone: false
+    center: { x: 450.0, y: 60.0 }
+    floor_z: 15.0
+    top_z: 110.0
+    radius_m: 90.0
+    levels:
+      - { level: "L1", name: "外門與上平台", floor_z: 15.0, corridor_width_m: 5.0 }
+      - { level: "L2", name: "升降槽下探平台（煞車燈號）", floor_z: -5.0, corridor_width_m: 4.0 }
+      - { level: "L3", name: "井底制動層", floor_z: -25.0, corridor_width_m: 4.0 }
+      - { level: "L4", name: "登塔螺旋梯與殿前廳", floor_z: 100.0, corridor_width_m: 4.5 }
+
+  - id: "steel-crown-hall"
+    recommended_level: "108"
+    name_zh: "鋼冠殿（守層 Boss 房）"
+    name_en: "Steel Crown Hall (Floor Boss Room)"
+    type: "boss_arena"
+    zone_tag: "boss_room"
+    safe_zone: false
+    center: { x: 670.0, y: 100.0 }
+    floor_z: 110.0
+    top_z: 146.0
+    diameter_m: 78.0
+    radius_m: 39.0
+    boss: "星穹鋼鐵帝王"
+    mechanics_geometry:
+      load_pillars: 4
+      load_pillar_angles_deg: [45, 135, 225, 315]
+      outer_ring_platforms: 2
+      inner_ring_radius_m: 14.0       # 固定內環，保留撤退路線
+      rally_points: ["北側齒紋地面", "南側齒紋地面"]
+      brake_handle: { x: 670.0, y: 132.0, floor_z: 110.0 }
+    landmarks:
+      - id: "f84-cold-gear-ring"
+        name: "冷色齒環（終點視覺地標）"
+        pos: { x: 670.0, y: 100.0, floor_z: 110.0 }
+
+  - id: "east-sky-stairs"
+    recommended_level: "108"
+    name_zh: "東側天梯（往第 085 層）"
+    name_en: "East Sky Stairs (to Floor 85)"
+    type: "exit"
+    zone_tag: "safe_zone"
+    safe_zone: true
+    center: { x: 770.0, y: 120.0 }
+    floor_z: 120.0
+    top_z: 380.0
+    provisional: true
+    unlock: "擊敗星穹鋼鐵帝王後解除封鎖"
+
+routes:
+  - { from: "astral-royal-city", to: "rivetfire-workshop", distance_m: 294, walk_s: 210, run_s: 75, note: "出王城東門沿 6 m 主路緩升 10 m" }
+  - { from: "rivetfire-workshop", to: "three-balance-wind-bridge", distance_m: 282, walk_s: 220, run_s: 85, note: "橋頭機械鐘起算；3.6 m 鋼格柵橋面，逆西北陣風須在遮蔽位等停風" }
+  - { from: "three-balance-wind-bridge", to: "meridian-observatory", distance_m: 316, walk_s: 250, run_s: 95, note: "橋尾接觀星台外梯，爬升 40 m" }
+  - { from: "meridian-observatory", to: "counterweight-shaft-labyrinth", distance_m: 237, walk_s: 180, run_s: 70, note: "釋放停車銷後迷宮外門才開啟" }
+  - { from: "counterweight-shaft-labyrinth", to: "steel-crown-hall", distance_m: 240, walk_s: 300, run_s: 140, note: "含 L1–L4 下探與登塔；煞車燈號限制通行時機" }
+  - { from: "steel-crown-hall", to: "east-sky-stairs", distance_m: 104, walk_s: 80, run_s: 30, note: "通關後開放" }
+  - { from: "rivetfire-workshop", to: "hull-maintenance-deck", distance_m: 384, walk_s: 300, run_s: 115, optional: true, note: "工棚下行口垂降 40 m，沿承重棧道東行" }
+  - { from: "hull-maintenance-deck", to: "counterweight-shaft-labyrinth", distance_m: 494, walk_s: 380, run_s: 145, optional: true, shortcut: true, note: "修好回程梯後，迷宮入口與工棚之間形成捷徑" }
+
+side_quest_points:
+  # 支線〈星圖借據〉的三個觀測點；座標 provisional
+  - { id: "f84-record-forge-outlook", name: "工棚瞭望台", pos: { x: -330.0, y: -20.0, floor_z: 18.0 } }
+  - { id: "f84-record-bridge-tower", name: "風橋中段塔", pos: { x: -40.0, y: 52.0, floor_z: 40.0 } }
+  - { id: "f84-record-observatory-deck", name: "觀星台東甲板", pos: { x: 310.0, y: 170.0, floor_z: 75.0 } }
+
+demo_mapping:
+  # docs/demos/floor-084 v1 把主路壓縮成約 248 m 的直線主環（8 m 格），高度也同步壓縮
+  source: "docs/demos/floor-084/src/floor.config.ts（ZONES、SPOTS）"
+  demo_axis: "demo x = 沿主路前進距離；demo z = 主路左右偏移"
+  scale_note: "主路全長約 1,470 m 壓縮為 248 m；外殼檢修層在 demo 中併入配重井前的側路（SPOTS.shortcut）"
+  zones:
+    - { map_zone: "astral-royal-city", demo_x_m: [8, 40] }
+    - { map_zone: "rivetfire-workshop", demo_x_m: [40, 72] }
+    - { map_zone: "three-balance-wind-bridge", demo_x_m: [72, 104] }
+    - { map_zone: "meridian-observatory", demo_x_m: [104, 136] }
+    - { map_zone: "counterweight-shaft-labyrinth", demo_x_m: [136, 184] }
+    - { map_zone: "steel-crown-hall", demo_x_m: [184, 232] }
+    - { map_zone: "east-sky-stairs", demo_x_m: [232, 248] }
