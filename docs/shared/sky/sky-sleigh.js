@@ -1,7 +1,7 @@
 /**
  * SAO 100 Floors — Aincrad Shared Sky · Christmas sleigh（共用天空：聖誕雪橇剪影）
  *
- * A small seasonal extra: from 12-24 00:00 to 12-26 24:00 tower time (UTC+9), every year, a tiny
+ * A small seasonal extra: from 12-24 00:00 to 12-26 24:00 tower time (UTC+9), every year, a small
  * silhouette of a sleigh and reindeer crosses the far sky every few minutes. sky-render.js imports this
  * file only on those days, so on any other day nothing here is downloaded, allocated or drawn.
  *
@@ -16,7 +16,7 @@ import { isSleighDay, mulberry32 } from './sky-core.js';
 const D2R = Math.PI / 180;
 /** One flight per slot. 12-24 00:00 and 12-27 00:00 (UTC+9) both fall on a slot's edge: no flight is cut. */
 export const SLEIGH_SLOT_MS = 180000;
-const LENGTH_DEG = 4.2;      // the picture's width on the sky (the moon is about 0.5° across)
+const LENGTH_DEG = 10;       // the picture's width on the sky (the moon is about 0.5° across)
 const TEX_W = 512, TEX_H = 128;
 
 /** This slot's flight: { startMs, durMs, az0, sweep (signed, degrees), el0 }. */
@@ -24,7 +24,7 @@ export function sleighSlot(ms) {
   const slot = Math.floor(ms / SLEIGH_SLOT_MS), r = mulberry32(slot);
   const durMs = (26 + 12 * r()) * 1000;
   const startMs = slot * SLEIGH_SLOT_MS + r() * 0.6 * (SLEIGH_SLOT_MS - durMs);   // at least a minute between two
-  return { startMs, durMs, az0: 360 * r(), sweep: (50 + 15 * r()) * (r() < 0.5 ? -1 : 1), el0: 9 + 9 * r() };
+  return { startMs, durMs, az0: 360 * r(), sweep: (50 + 15 * r()) * (r() < 0.5 ? -1 : 1), el0: 9.72 + 9 * r() };
 }
 
 /** Where the sleigh is at real time `ms`: { az, el (degrees), t, fade }, or null when it is not flying. */
@@ -151,11 +151,11 @@ export function createSleigh(THREE, sky) {
     u.uRight.value.copy(a).multiplyScalar(size);
     u.uUp.value.copy(b).multiplyScalar(size * TEX_H / TEX_W);
 
-    // one flat colour: by day a darker grey of the sky low over the horizon, at night a dim moonlit grey
+    // one flat colour: by day a much darker grey of the sky low over the horizon, at night a pale moonlit grey
     // (a constant: a preset may give its fog a bright colour of its own)
     const c = sky.lighting.fogColor, x = Math.min(1, Math.max(0, (sky.lighting.night - 0.85) / 0.15)), n = x * x * (3 - 2 * x);
-    const grey = 0.7 * (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b), d = 0.18 * (1 - n);
-    u.uColor.value.set((grey + 0.3 * c.r) * d + 0.15 * n, (grey + 0.3 * c.g) * d + 0.17 * n, (grey + 0.3 * c.b) * d + 0.22 * n);
+    const grey = 0.7 * (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b), d = 0.1 * (1 - n);
+    u.uColor.value.set((grey + 0.3 * c.r) * d + 0.3 * n, (grey + 0.3 * c.g) * d + 0.34 * n, (grey + 0.3 * c.b) * d + 0.44 * n);
     let alpha = 0.85 * p.fade;
     const s = sky.uniforms, y = u.uDir.value.y;
     if (s.uFFogK.value > 0) alpha *= Math.exp(-((s.uFFogK.value * s.uFFogAbove.value / Math.max(y, 1e-3)) ** 2));   // the floor's fog layer
