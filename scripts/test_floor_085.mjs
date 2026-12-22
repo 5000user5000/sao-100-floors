@@ -704,4 +704,18 @@ await test('合照（S37）：共用模組與第 24 層相同、姿勢 A/C/D、�
   assert.match(readFileSync(join(DIR, 'group-photo-floor.js'), 'utf8'), /key: 'KeyP'/);
   assert.match(readFileSync(join(DIR, 'index.html'), 'utf8'), /html\.gp-busy body>\*:not\(#stage\)/);
 });
+test('匯入的本層、別層與共用模組檔案都存在', () => {
+  const seen = new Set(), queue = ['world.js', 'index.html'].map((f) => join(DIR, f)), missing = [];
+  while (queue.length) {
+    const file = queue.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const [, path] of readFileSync(file, 'utf8').replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, '').matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"?]+)/g)) {
+      const next = join(file, '..', path);
+      if (statSync(next, { throwIfNoEntry: false })) queue.push(next); else missing.push(`${file} -> ${path}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+  assert.ok(seen.size > 30);
+});
 console.log(`# ${n} tests passed`);

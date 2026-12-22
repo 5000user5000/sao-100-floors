@@ -2,7 +2,7 @@
 // 角色沿用 hero.js 載入的模型、姿勢程式與步態；同伴是隊伍裡沒在操作的兩位（手機用 _phone 模型）。
 import * as T from '../floor-041/three.module.min.js';
 import { createGroupPhoto } from '../../shared/group-photo/group-photo.js';
-import { paint } from '../floor-024/expression.js';
+import { paintExpression } from '../../shared/avatar/expression.js';
 import { groupPoses, poseFor } from './group-poses.js';
 
 const lerp = T.MathUtils.lerp;
@@ -110,7 +110,7 @@ export function createFloorPhoto({ renderer, scene, camera, render, player, hero
         apply(mix(gait.pose(), rest, k * k * (3 - 2 * k)), s ? 1 : 0, dt || 1 / 60);
         if (want.hipHand) hipHand(want.hipHand, k * k * (3 - 2 * k));
       },
-      face({ smile, blink }) { if (face) paint(face, blink || 0, { smile }); if (face && blink && face.morphTargetDictionary.Blink !== undefined) face.morphTargetInfluences[face.morphTargetDictionary.Blink] = blink; },
+      face({ smile, blink }) { if (face) paintExpression(face, { blink: blink || 0, smile }); if (face && blink && face.morphTargetDictionary.Blink !== undefined) face.morphTargetInfluences[face.morphTargetDictionary.Blink] = blink; },
       opacity(v) {
         if (v >= 1 && !lit.length) return;
         if (!lit.length) h.holder.traverse((n) => { for (const m of [n.material].flat().filter(Boolean)) lit.push([m, m.transparent, m.opacity, m.depthWrite]); });

@@ -9,7 +9,7 @@ import { begin, lengthOf, poseAt } from '../floor-024/moves.js';
 import * as kirito from '../floor-024/kirito.js';
 import * as asuna from '../floor-024/asuna.js';
 import * as yuuki from '../floor-024/yuuki.js';
-import { paint } from '../floor-024/expression.js';
+import { paintExpression } from '../../shared/avatar/expression.js';
 
 const DIR = '../floor-024/';
 // 第 24 層的隊伍：桐人、亞絲娜、有紀，預設桐人。手機用本層的 _phone（各約 6k 面，表情留在獨立臉部網格；武器也用減半的 _phone）
@@ -45,7 +45,7 @@ async function loadOne(entry, low) {
   group.add(model);
   const spec = fighters[entry.id];
   const body = { group, model, rig: { ...entry.mod.rig, knee: new T.Vector3(1, 0, 0) }, face, hasSkin: true,
-    updatePose({ time = 0 }) { if (face && time > blink + 0.16) blink = time + 2.4 + 2.8 * Math.random(); if (face) paint(face, Math.sin(Math.PI * T.MathUtils.clamp((time - blink) / 0.16, 0, 1)), {}); } };
+    updatePose({ time = 0 }) { if (face && time > blink + 0.16) blink = time + 2.4 + 2.8 * Math.random(); if (face) paintExpression(face, { blink: Math.sin(Math.PI * T.MathUtils.clamp((time - blink) / 0.16, 0, 1)) }); } };
   let blink = 2;
   // 座標換算：第 24 層的模型面向 +X、隊伍容器再轉 -90°；第 85 層玩家正面是 -Z
   group.rotation.y = -Math.PI;
