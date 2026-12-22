@@ -3,7 +3,7 @@
 `floor_024_anime_head.glb` 是從 VRoid 基本女性模型取出的臉、耳朵、眼白三塊網格，加上閉眼形變。沒有貼圖、頭髮、身體和衣服。
 
 - 來源：<https://opengameart.org/content/vroid-studio-cc0-models>，作者 VRoid Project，檔案 `Base_Female.vrm`（SHA-256 `1995f174f6c8f2211f3c56c9e5fe4f9daf27ee5e648f129479582a259238149b`）。
-- 授權：頁面標示 CC0。[VRoid 官方說明頁](https://vroid.pixiv.help/hc/en-us/articles/4402614652569)需要瀏覽器驗證，還沒有人讀過，公開前請人工確認。
+- 授權：頁面標示 CC0。[VRoid 官方說明頁](https://vroid.pixiv.help/hc/en-us/articles/4402614652569)層主已確認授權。
 - 重做：`python scripts/build_floor_024_anime_head.py Base_Female.vrm scripts/data/floor_024_anime_head.glb`，換成 `Base_Male.vrm` 也用同一支程式。
 - 使用：`floor_024_sculpt.py` 的 `ready_head` 讀檔，`Warp` 依對照點移動臉型，`Sculpt.skin` 畫上五官。範例是 `floor_024_yue_head.py`。
 

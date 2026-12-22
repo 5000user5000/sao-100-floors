@@ -8,7 +8,7 @@
 - 舊鍵可以先保留。共用存檔還沒有資料時，從舊鍵讀一次並寫進共用存檔；確認可以正常遊玩後，再由層主決定何時停用舊鍵。
 - 偏好設定（語言、音量、畫質、按鍵）、單層的最佳紀錄和 sessionStorage 的暫存狀態，都留在本地，不搬進共用存檔。
 - 打倒 Boss 時呼叫 `clearBoss()`，只有它會寫入 `cleared_bosses` 並解鎖下一層。
-- 劇情道具（交給 NPC 之前都不能賣、丟、拿去合成的東西）要明確標成關鍵物品：不用裝備的用 `addKeyItem()` 放進 `key_items[]`；要能裝備的用 `addKeyItem({ category: 'equipment' })`，放在 `inventory.items` 並帶 `key_item: true`（`key_items[]` 裡的不能裝）；還留在 `inventory.items` 的舊資料標 `key_item: true`。`indestructible: true` 只表示沒有耐久（和 `systems/stats/stats.schema.json` 一致），不會擋販售或用掉，所以舊劇情道具如果只標了 `indestructible`，要另外補標記。一般的販售、丟棄保護只看 `key_items[]` 和 `key_item: true`；`hasKeyItem`、`addKeyItem`、`removeKeyItem` 在過渡期另外把**沒有 `key_item` 欄位、也沒有 `category`** 的同 ID 舊資料當成劇情物品候選（相容例外）。已經分類或標了 `key_item: false` 的是一般物品。
+- 劇情道具（交給 NPC 之前都不能賣、丟、拿去合成的東西）要明確標成關鍵物品：不用裝備的用 `addKeyItem()` 放進 `key_items[]`；要能裝備的用 `addKeyItem({ category: 'equipment' })`，放在 `inventory.items` 並帶 `key_item: true`（`key_items[]` 裡的不能裝）；還留在 `inventory.items` 的舊資料標 `key_item: true`。`indestructible: true` 只表示沒有耐久（和 `systems/stats/stats.schema.json` 一致），不會擋販售或用掉，所以舊劇情道具如果只標了 `indestructible`，要另外補標記。一般的販售、丟棄保護只看 `key_items[]` 和 `key_item: true`；`hasKeyItem`、`addKeyItem`、`removeKeyItem` 在過渡期另外把**沒有 `key_item` 欄位、也沒有 `category`** 的同 ID 舊資料當成劇情物品候選（相容例外）。已經分類或標了 `key_item: false` 的是一般物品。所以舊劇情道具如果要補 `category`，要同時補 `key_item: true`；ID 可能和一般物品撞名的，遷移時也要先補上。
 - 舊裝備沒有 `category` 就裝不上（`equip` 回 `false`）。要先依樓層自己的物品表認出是裝備，才補 `category: 'equipment'`；不能靠名稱或耐久猜，認不出來就原樣保留並提示玩家。做法見下方「舊裝備補分類」。
 - 遷移前建議先讓玩家匯出一份備份。
 

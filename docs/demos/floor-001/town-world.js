@@ -17,7 +17,8 @@ import { readSlot } from './palette.js?v=2';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { TownAudioEngine } from './town-audio.js?v=6';
+import { TownAudioEngine } from './town-audio.js?v=7';
+import { isChristmasActive } from './season-config.js?v=1';
 import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 import { loadTownPlayer } from './town-player.js?v=1';
 import { buildMarketStreet } from './market-street.js';
@@ -36,7 +37,7 @@ import {
   buildMossyBoulder,
   buildPlazaBuntingGarlands,
   makePetalFlowerTexture
-} from './town-assets.js?v=16';
+} from './town-assets.js?v=17';
 
 function skipCast(node) { if (node.isMesh) node.castShadow = false; }
 
@@ -202,6 +203,33 @@ function makeGroundMeadowTexture() {
   return tex;
 }
 
+function makeWinterSnowGroundTexture() {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#cdd8e6';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 6200; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const r = 2.0 + Math.random() * 8.5;
+    const p = Math.random();
+    if (p < 0.48) ctx.fillStyle = 'rgba(232, 240, 248, 0.34)';
+    else if (p < 0.86) ctx.fillStyle = 'rgba(170, 186, 206, 0.24)';
+    else ctx.fillStyle = 'rgba(116, 134, 146, 0.16)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(32, 32);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
 function createSunlitEnvMap(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
@@ -321,6 +349,15 @@ export class Floor001TownWorld {
     this.timeKey = 'realtime';
     this.qualityPref = 'auto';
     this.zone = 'town';
+    this.christmasMode = isChristmasActive();
+    this._reduceMotion = false;
+    this.nearWeather = null;
+    this._christmasCtrl = null;
+    this._northCourtyardOaks = [];
+    this._northOakColliders = [];
+    this._plazaStreetLamps = [];
+    this._lastWeatherSync = '';
+    if (this.christmasMode) this.audio.setChristmasMode(true);
     this.skyClock = new AincradClock();
     this.sharedSky = null;
     this._hdrLoaded = false;
@@ -350,7 +387,7 @@ export class Floor001TownWorld {
 
     this._initRenderer();
     this.lightTrace=skillLight(this.scene);
-    this.mats = createTownPBRMaterials(this.windTimeUniform);
+    this.mats = createTownPBRMaterials(this.windTimeUniform, { snowMix: this.christmasMode ? 0.62 : 0 });
     this._buildAtmosphericSky();
     this._buildFloor002CloudVeiledContinent();
     this._buildFoothills();
@@ -370,6 +407,7 @@ export class Floor001TownWorld {
     setTimeout(() => {
       this._tryLoadPlayerGlb();
       this._upgradeEnvironmentModels();
+      if (this.christmasMode) this._initChristmasMode();
     }, 180);
 
     this.setTimeOfDay('realtime');
@@ -409,7 +447,7 @@ export class Floor001TownWorld {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // 2026 Three.js Cinema Standard: AgX Filmic Tone Mapping!
     this.renderer.toneMapping = THREE.AgXToneMapping || THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = this.christmasMode ? 1.02 : 1.08;
 
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0x88b9de, 0.0024);
@@ -794,8 +832,9 @@ export class Floor001TownWorld {
     terrainGeo.computeVertexNormals();
 
     const terrainMat = new THREE.MeshStandardMaterial({
-      map: makeGroundMeadowTexture(),
-      roughness: 0.92,
+      map: this.christmasMode ? makeWinterSnowGroundTexture() : makeGroundMeadowTexture(),
+      color: this.christmasMode ? 0xe4ecf5 : 0xffffff,
+      roughness: this.christmasMode ? 0.88 : 0.92,
       metalness: 0.02
     });
     const terrain = new THREE.Mesh(terrainGeo, terrainMat);
@@ -836,7 +875,7 @@ export class Floor001TownWorld {
     const roadMat = this.mats.plazaCobbleMat.clone();
     // 以 UV 控制比例，讓顏色、法線和粗糙度貼圖共用同一組石紋。
     roadMat.normalScale.set(.92,.92);
-    roadMat.color = new THREE.Color(0xd2c4aa);
+    roadMat.color = new THREE.Color(this.christmasMode ? 0xcad2de : 0xd2c4aa);
     const roadMesh = new THREE.Mesh(roadGeo, roadMat);
     roadMesh.receiveShadow = true;
     this.scene.add(roadMesh);
@@ -844,7 +883,9 @@ export class Floor001TownWorld {
     // Rustic Wooden Road-Side Fence Posts & Stone Milestones lining the Emerald Plains road!
     const postGeo = new THREE.CylinderGeometry(0.09, 0.11, 1.15, 7);
     const railGeo = new THREE.BoxGeometry(0.08, 0.1, 4.2);
-    for (let z = 32; z <= 96; z += 4.2) {
+    // In Christmas mode, start the rustic fence after the South Gate festive arch (z = 31.5) so rails never clip pillars.
+    const fenceStartZ = this.christmasMode ? 36.2 : 32;
+    for (let z = fenceStartZ; z <= 96; z += 4.2) {
       const cx = getRoadCenterX(z);
       [-3.3, 3.3].forEach(side => {
         if ((Math.floor(z) % 12 === 0) && side > 0) return; // Natural rustic gaps
@@ -936,6 +977,7 @@ export class Floor001TownWorld {
       const lamp = buildStreetLamp(this.mats);
       lamp.position.set(lx, 0.04, lz);
       lamp.rotation.y = rot;
+      this._plazaStreetLamps.push(lamp);
       this.scene.add(lamp);
     });
 
@@ -1249,6 +1291,7 @@ export class Floor001TownWorld {
       const x = (Math.random() - 0.5) * 144.0;
       if (Math.abs(x - getRoadCenterX(z)) < 3.1 && z < 110) continue;
       if (Math.hypot(x, z - 122) < 16.5) continue;
+      if (this.christmasMode && (Math.hypot(x - 7.0, z - 35.0) < 1.9 || Math.hypot(x - 19.0, z - 49.5) < 3.2)) continue;
 
       const y = getTerrainHeight(x, z);
       offsets[placed * 3] = x;
@@ -1267,7 +1310,8 @@ export class Floor001TownWorld {
       uFogColor: { value: TIME_PRESETS.afternoon.fogColor.clone() },
       uFogDensity: { value: TIME_PRESETS.afternoon.fogDensity },
       uSssColor: { value: TIME_PRESETS.afternoon.sssColor.clone() },
-      uLightTint: { value: new THREE.Vector3(1, 1, 1) }
+      uLightTint: { value: new THREE.Vector3(1, 1, 1) },
+      uSnowMix: { value: this.christmasMode ? 0.86 : 0.0 }
     };
 
     const grassMat = new THREE.ShaderMaterial({
@@ -1280,6 +1324,7 @@ export class Floor001TownWorld {
         attribute float aTint;
         uniform float uTime;
         uniform vec3 uPlayerPos;
+        uniform float uSnowMix;
         varying float vHeight;
         varying float vWave;
         varying float vTint;
@@ -1297,7 +1342,7 @@ export class Floor001TownWorld {
           float gust = (wave1 + wave2) * 0.5;
           vWave = gust;
 
-          float bend = vHeight * vHeight;
+          float bend = vHeight * vHeight * mix(1.0, 0.45, uSnowMix);
           local.x += (0.20 + gust * 0.28) * bend * aScale;
           local.z += (0.10 + gust * 0.18) * bend * aScale;
 
@@ -1325,6 +1370,7 @@ export class Floor001TownWorld {
         uniform float uFogDensity;
         uniform vec3 uSssColor;
         uniform vec3 uLightTint;
+        uniform float uSnowMix;
         varying float vHeight;
         varying float vWave;
         varying float vTint;
@@ -1343,10 +1389,22 @@ export class Floor001TownWorld {
           col *= (.80 + .13 * meadowTone) + .44 * (vWave * .5 + .5) * vHeight;
           col += vec3(.035,.024,.002) * max(0.,meadowTone) * vHeight;
 
+          // Frost/snow blend for winter Christmas mode (patchy slate-sage roots to crisp frost tips)
+          if (uSnowMix > 0.001) {
+            vec3 snowRoot = vec3(0.09, 0.13, 0.17);
+            vec3 snowMid  = mix(vec3(0.28, 0.35, 0.42), vec3(0.48, 0.56, 0.64), vTint);
+            vec3 snowTip  = mix(vec3(0.72, 0.79, 0.87), vec3(0.88, 0.92, 0.97), vTint);
+            vec3 wCol = mix(snowRoot, snowMid, smoothstep(0.0, 0.48, vHeight));
+            wCol = mix(wCol, snowTip, smoothstep(0.38, 0.95, vHeight));
+            wCol *= 0.90 + 0.10 * meadowTone + 0.14 * (vWave * 0.5 + 0.5) * vHeight;
+            float patchMix = clamp(uSnowMix * (0.78 + 0.22 * (meadowTone * 0.5 + 0.5)), 0.0, 1.0);
+            col = mix(col, wCol, patchMix);
+          }
+
           // Sun-backlit Subsurface Scattering + diurnal sky-light tinting (prevents neon grass at night)
           vec3 V = normalize(cameraPosition - vWorldPos);
           float backLight = pow(max(dot(-V, normalize(uSunDir)), 0.0), 3.0);
-          col += uSssColor * backLight * vHeight * 0.42;
+          col += uSssColor * backLight * vHeight * mix(0.42, 0.14, uSnowMix);
           col *= uLightTint;
 
           float fogFactor = 1.0 - exp(-pow(vDist * uFogDensity, 2.0));
@@ -1413,7 +1471,9 @@ export class Floor001TownWorld {
       opacity: 0.96
     });
     this.wildflowerMat = fMat;
-    this.scene.add(new THREE.Points(fGeo, fMat));
+    this._wildflowers = new THREE.Points(fGeo, fMat);
+    if (this.christmasMode) this._wildflowers.visible = false;
+    this.scene.add(this._wildflowers);
   }
 
   /* =========================================================
@@ -1435,7 +1495,12 @@ export class Floor001TownWorld {
       tree.scale.setScalar(0.88 + (idx % 4) * 0.16);
       tree.rotation.y = idx * 1.37;
       this.scene.add(tree);
-      this.colliders.push({ x: tx, z: tz, r: 0.85 });
+      const col = { x: tx, z: tz, r: 0.85 };
+      this.colliders.push(col);
+      if (tz < 26) {
+        this._northCourtyardOaks.push(tree);
+        this._northOakColliders.push(col);
+      }
     });
 
     // Sculpted Mossy Granite Field Boulders & Outcrops scattered naturally across the Emerald Plains
@@ -1545,7 +1610,8 @@ export class Floor001TownWorld {
         }
       `
     });
-    this.scene.add(new THREE.Points(pGeo, pMat));
+    this._dandelionMotes = new THREE.Points(pGeo, pMat);
+    this.scene.add(this._dandelionMotes);
   }
 
   _buildTeleportBeam() {
@@ -2098,10 +2164,97 @@ export class Floor001TownWorld {
     return detectQuality(this.renderer);
   }
 
+  _nearWeatherQualityFor(pref = this.qualityPref) {
+    if (pref === 'detail') return 'high';
+    if (pref === 'smooth') return 'low';
+    return matchMedia('(pointer:coarse)').matches ? 'mobile' : 'medium';
+  }
+
+  _weatherLightParams() {
+    const night = Math.max(0, Math.min(1, this._currentNight || 0));
+    const hour = night > 0.5 ? 22 : (this._currentMood === 'dusk' ? 17.5 : (this._currentMood === 'dawn' ? 6.0 : 14.5));
+    const brightness = THREE.MathUtils.clamp(1.0 - night * 0.68, 0.30, 1.0);
+    return { hour, brightness: Math.round(brightness * 20) / 20 };
+  }
+
+  async _initChristmasMode() {
+    if (this._christmasInitStarted) return;
+    this._christmasInitStarted = true;
+    this.audio.setChristmasMode(true);
+
+    if (this._dandelionMotes) this._dandelionMotes.visible = false;
+    for (const lamp of this._plazaStreetLamps) lamp.visible = false;
+    for (const oak of this._northCourtyardOaks) oak.visible = false;
+    for (const col of this._northOakColliders) {
+      const i = this.colliders.indexOf(col);
+      if (i >= 0) this.colliders.splice(i, 1);
+    }
+
+    try {
+      const { createNearWeather } = await import('../../shared/near-weather/near-weather.mjs');
+      const { hour, brightness } = this._weatherLightParams();
+      const quality = this._nearWeatherQualityFor(this.qualityPref);
+      this.nearWeather = createNearWeather({
+        scene: this.scene,
+        camera: this.camera,
+        renderer: this.renderer,
+        type: 'snow',
+        intensity: 0.58,
+        windDeg: 300,
+        windSpeed: 1.6,
+        hour,
+        brightness,
+        quality,
+        reduceMotion: this._reduceMotion,
+      });
+      this._lastWeatherSync = `${quality}|${this._reduceMotion}|${hour}|${brightness}`;
+      this.menuDirty = true;
+    } catch (err) {
+      console.warn('[floor-001][christmas] near-weather failed to load:', err);
+    }
+
+    try {
+      const { loadChristmasMvpProps } = await import('./christmas-mvp.js?v=3');
+      this._christmasCtrl = await loadChristmasMvpProps({
+        scene: this.scene,
+        colliders: this.colliders,
+        gltfLoader: this.gltfLoader,
+        getTerrainHeight,
+        mats: this.mats,
+        onShadowDirty: () => {
+          this.renderer.shadowMap.needsUpdate = true;
+          this.menuDirty = true;
+        },
+      });
+      this.menuDirty = true;
+    } catch (err) {
+      console.warn('[floor-001][christmas] props failed to load:', err);
+    }
+  }
+
+  setReduceMotion(flag) {
+    this._reduceMotion = !!flag;
+    if (this.nearWeather) {
+      this._lastWeatherSync = '';
+      this._syncNearWeatherState();
+    }
+  }
+
+  _syncNearWeatherState() {
+    if (!this.nearWeather) return;
+    const { hour, brightness } = this._weatherLightParams();
+    const quality = this._nearWeatherQualityFor(this.qualityPref);
+    const key = `${quality}|${this._reduceMotion}|${hour}|${brightness}`;
+    if (key === this._lastWeatherSync) return;
+    this._lastWeatherSync = key;
+    this.nearWeather.setOptions({ quality, reduceMotion: this._reduceMotion, hour, brightness });
+  }
+
   setQuality(mode) {
     this.qualityPref = mode || 'auto';
     this.budget?.choose(this.qualityPref);
     this.sharedSky?.setQuality(this._skyQualityFor(this.qualityPref));
+    this._syncNearWeatherState();
   }
 
   getSkySummary() {
@@ -2368,7 +2521,9 @@ export class Floor001TownWorld {
     if (Math.hypot(x, z - 12.2) < 5.6) return 'water';
     if (Math.hypot(x, z) < 6.0 || z <= -33.2) return 'marble';
     if ((z < -23.0 && z > -33.2) || onFootway) return 'bridge';
-    if (z >= 26.5 && !onRoad) return 'grass';
+    if (this.christmasMode && this._christmasCtrl?.isOnStonePlatform?.(x, z)) return 'cobble';
+    if (z >= 26.5 && !onRoad) return this.christmasMode ? 'snow' : 'grass';
+    if (this.christmasMode && this._christmasCtrl?.isOnSnow(x, z)) return 'snow';
     return 'cobble';
   }
 
@@ -2496,7 +2651,10 @@ export class Floor001TownWorld {
     const onRoad = p.z >= 25.5 && p.z <= 108.5 && Math.abs(p.x-getRoadCenterX(p.z)) <= 2.7;
     const onFootway = Math.abs(p.x) >= 15.85 && Math.abs(p.x) < 29.35 && p.z > -21.5 && p.z < 23.5;
     const plazaY = Math.hypot(p.x,p.z) < 6 ? .20 : (onFootway ? .105 : .04);
-    const groundY = onRoad ? .08 : p.z < -23 ? .40 : p.z < 26.5 ? plazaY : getTerrainHeight(p.x,p.z);
+    const baseGroundY = onRoad ? .08 : p.z < -23 ? .40 : p.z < 26.5 ? plazaY : getTerrainHeight(p.x,p.z);
+    const groundY = (this.christmasMode && this._christmasCtrl?.floorHeightAt)
+      ? this._christmasCtrl.floorHeightAt(p.x, p.z, baseGroundY)
+      : baseGroundY;
     if (!p.grounded) {
       p.vy -= 18.5 * dt;
       p.y += p.vy * dt;
@@ -2709,6 +2867,15 @@ export class Floor001TownWorld {
       this.camera.lookAt(0, 14.8, -28);
     } else if (this.mode === 'explore') {
       this._updateExplore(dt);
+    }
+
+    if (this._christmasCtrl) {
+      const eveningBoost = this.timeKey === 'warning' ? 0.4 : Math.max(this._currentNight || 0, this._currentMood === 'dusk' ? 0.72 : 0);
+      this._christmasCtrl.update(t, eveningBoost, this._reduceMotion);
+    }
+    if (this.nearWeather) {
+      this._syncNearWeatherState();
+      this.nearWeather.update(dt);
     }
 
     if (this.cinemaPipeline) {
