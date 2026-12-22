@@ -193,24 +193,44 @@ export async function addDistricts(T, scene, kit, plant, options) {
   // A narrow, non-playable bluff beyond the map keeps the high plateau
   // from ending in a straight vertical cut below the outer arcade.
   const bank = [], tones = []
+  // Draw both southern ends back into the coast instead of cutting them square.
+  const taper = z => clamp((bankEnd-z)/18)
+  let bankEnd = 200
   function bluff(x,z,nx,nz) {
     const profile = (u, v) => {
       const h = elevation(u,v)
       const reach = 16 + 4*Math.sin(u*.2+v*.17) + 5*Math.cos(u*.08-v*.07)
-      return [[u,h-.05,v],[u+nx*7,h+1.8+Math.sin(u*.45+v*.47),v+nz*7],
-        [u+nx*reach,h*.67,v+nz*reach],[u+nx*(reach+7),-1.7,v+nz*(reach+7)]]
+      // Meadow rolls over the brow, then breaks into ledges down to the sea.
+      const crag = k => Math.sin(u*.61+v*.53+k*2.1)+.6*Math.sin(u*1.37-v*1.19+k*3.7)
+      return [[0,h-.05],[3,h+.7],[7,h+1.6+.5*crag(0)],[reach*.72,h*.93+.5*crag(1)],
+        [reach+.8*crag(2),h*.72+.7*crag(2)],[reach+1.6+.7*crag(3),h*.4+.6*crag(3)],
+        [reach+4.6+.9*crag(4),h*.17+.5*crag(4)],[reach+7,-1.7]].map(([out,y])=>[u+nx*out*taper(v),y,v+nz*out*taper(v)])
     }
     const a = profile(x,z), b = profile(x+3*Math.abs(nz),z+3*Math.abs(nx))
-    for (let j=0;j<3;j++) {
+    for (let j=0;j<7;j++) {
       bank.push(...a[j],...b[j],...b[j+1],...a[j],...b[j+1],...a[j+1])
-      const tint = new T.Color([0x77a45a,0x95a66a,0xb7aa92][j]).multiplyScalar(.81+.16*random())
+      const tint = new T.Color([0x4c6b34,0x4c6b34,0x5a7038,0x77794a,0x9c8d74,0x8b7c68,0x7a6d5e][j]).multiplyScalar(.84+.2*random())
       for (let i=0;i<6;i++) tones.push(tint.r,tint.g,tint.b)
     }
   }
   for (let x=-240; x<240; x+=3) bluff(x,-220,0,-1)
   for (let z=-220; z<200; z+=3) {
+    bankEnd = 200
     bluff(-240,z,-1,0)
+    bankEnd = 59
     if (z<59) bluff(240,z,1,0)
+  }
+  // Loose woodland crosses the map edge and hides the change of mesh.
+  function brow(x,z,nx,nz) {
+    if (random()<.45 || Math.sin(x*.05+z*.071)<-.45) return
+    const out=.8+random()*6
+    const y=elevation(x,z)+(out<3 ? .23*out : .7+.2*(out-3))
+    plant(random()<.72?'oak':random()<.6?'cypress':'cherry',x+nx*out,y-.25,z+nz*out,.5+random()*.5)
+  }
+  for (let x=-236;x<236;x+=3.1) brow(x,-220,0,-1)
+  for (let z=-216;z<172;z+=3.1) {
+    brow(-240,z,-1,0)
+    if (z<34) brow(240,z,1,0)
   }
   // Close exposed sides of elevated coastlines, including the cut edges of
   // the planning area. Short segments follow the same heights as the surface.

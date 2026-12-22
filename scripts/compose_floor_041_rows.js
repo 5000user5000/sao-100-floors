@@ -2,13 +2,15 @@
 // build_floor_041.py --rows runs this offline and writes the lots to the SVG.
 // Boxes are [x, z, width, depth, SVG degrees, landmark, kind]. Local +Z faces the street.
 export const ROW = 4, PARTY_RIGHT = 8, PARTY_LEFT = 16
-// Villages have connected streets at the centre only. Outside these ovals the
-// plan keeps its detached houses, fields, woods and cliff-top gardens.
+// Both shore towns share the hill town's density. The lots still skip fields,
+// woods, beaches and landmarks, so those stay open inside the ovals.
 const oval = (x, z, u, v) => (a, b) => ((a - x) / u) ** 2 + ((b - z) / v) ** 2 < 1
+// Keep the round squares painted by courtyards.js open: x, z, radius.
+const squares = [[162, 33, 14.6], [204, 49, 9.7]]
 const zones = [
   {inside: (x, z) => x > -62 && x < 74 && z < -55 && z > -168, row: 4, alley: 2.5},
-  {inside: oval(-130, 4, 65, 39), row: 3, alley: 3.4, landmarks: true},
-  {inside: oval(152, -2, 66, 42), row: 3, alley: 3.4, landmarks: true},
+  {inside: oval(-142, 8, 92, 57), row: 4, alley: 2.6, landmarks: true},
+  {inside: (x, z) => z > -50 && oval(158, 6, 80, 64)(x, z), row: 4, alley: 2.6, landmarks: true},
 ]
 
 // Curve lookups dominate the search, so sample every centre line once at 5 cm.
@@ -71,6 +73,7 @@ function arrange({zone, boxes, ground, streetStart, free, streetAt, reserved, oc
     const {w, d} = lot
     for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) {
       const [x, z] = at(lot, (i / 6 - .5) * (w - .3), (j / 6 - .5) * d)
+      if (squares.some(([u, v, r]) => Math.hypot(x - u, z - v) < r + .4)) return false
       if (!zone.inside(x, z) || !free(x, z) || streetAt(x, z) || reserved(x, z, .7) ||
           occupied(x, z, .7) || crops[cell(x, z)] || taken[cell(x, z)]) return false
     }
