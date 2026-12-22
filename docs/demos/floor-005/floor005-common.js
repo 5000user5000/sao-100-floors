@@ -628,6 +628,204 @@ export function buildTeleportCircle({
   return { group, update, pointLight, getActivation: () => activation };
 }
 
+export function mushroomGillTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d');
+  const cx = 128;
+  const cy = 128;
+
+  // Creamy off-white radial base shading
+  const baseGrad = g.createRadialGradient(cx, cy, 8, cx, cy, 128);
+  baseGrad.addColorStop(0.0, '#ddd4be');
+  baseGrad.addColorStop(0.22, '#efe9d8');
+  baseGrad.addColorStop(0.78, '#f4efe2');
+  baseGrad.addColorStop(1.0, '#d8ceb8');
+  g.fillStyle = baseGrad;
+  g.fillRect(0, 0, 256, 256);
+
+  // Primary radial gill lamellae
+  const primaryCount = 48;
+  g.strokeStyle = 'rgba(122, 108, 88, 0.56)';
+  g.lineWidth = 1.4;
+  for (let i = 0; i < primaryCount; i++) {
+    const a = (i / primaryCount) * Math.PI * 2;
+    g.beginPath();
+    g.moveTo(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14);
+    g.lineTo(cx + Math.cos(a) * 128, cy + Math.sin(a) * 128);
+    g.stroke();
+  }
+
+  // Secondary shorter inter-gills (lamellulae)
+  g.strokeStyle = 'rgba(142, 126, 104, 0.38)';
+  g.lineWidth = 1.0;
+  for (let i = 0; i < primaryCount; i++) {
+    const a = ((i + 0.5) / primaryCount) * Math.PI * 2;
+    g.beginPath();
+    g.moveTo(cx + Math.cos(a) * 52, cy + Math.sin(a) * 52);
+    g.lineTo(cx + Math.cos(a) * 128, cy + Math.sin(a) * 128);
+    g.stroke();
+  }
+
+  // Soft center stem-socket shadow
+  const socketGrad = g.createRadialGradient(cx, cy, 0, cx, cy, 26);
+  socketGrad.addColorStop(0.0, 'rgba(98, 88, 74, 0.45)');
+  socketGrad.addColorStop(1.0, 'rgba(98, 88, 74, 0)');
+  g.fillStyle = socketGrad;
+  g.beginPath();
+  g.arc(cx, cy, 26, 0, Math.PI * 2);
+  g.fill();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+export function buildMushroomKit() {
+  // 1. Stem: LatheGeometry (height 1.0, 12 segments) + quadratic bend x += 0.18 * y * y
+  const stemProfile = [
+    [0.001, 0.0],
+    [0.20, 0.0],
+    [0.215, 0.05],
+    [0.16, 0.16],
+    [0.115, 0.38],
+    [0.095, 0.62],
+    [0.10, 0.80],
+    [0.125, 0.94],
+    [0.135, 1.0],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const stemGeo = new THREE.LatheGeometry(stemProfile, 12);
+  const stemPos = stemGeo.attributes.position;
+  for (let i = 0; i < stemPos.count; i++) {
+    const x = stemPos.getX(i);
+    const y = stemPos.getY(i);
+    stemPos.setX(i, x + 0.18 * y * y);
+  }
+  stemPos.needsUpdate = true;
+  stemGeo.computeVertexNormals();
+
+  // 2. Cap: LatheGeometry (24 segments) + wavy rim margin perturbation (y < 0.3)
+  const capProfile = [
+    [0.02, 0.14],
+    [0.42, 0.135],
+    [0.72, 0.12],
+    [0.90, 0.13],
+    [1.0, 0.19],
+    [1.0, 0.26],
+    [0.92, 0.40],
+    [0.74, 0.55],
+    [0.48, 0.68],
+    [0.22, 0.77],
+    [0.02, 0.80],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const capGeo = new THREE.LatheGeometry(capProfile, 24);
+  const capPos = capGeo.attributes.position;
+  for (let i = 0; i < capPos.count; i++) {
+    const x = capPos.getX(i);
+    const y = capPos.getY(i);
+    const z = capPos.getZ(i);
+    if (y < 0.3) {
+      const r = Math.hypot(x, z);
+      if (r > 0.0001) {
+        const ang = Math.atan2(z, x);
+        const nr = r + Math.sin(ang * 7) * 0.015;
+        const factor = nr / r;
+        capPos.setX(i, x * factor);
+        capPos.setZ(i, z * factor);
+      }
+    }
+  }
+  capPos.needsUpdate = true;
+  capGeo.computeVertexNormals();
+
+  // 3. Gill disc + radial lamellae texture
+  const gillTex = mushroomGillTexture();
+  const gillGeo = new THREE.CircleGeometry(0.80, 24);
+  const gillMat = new THREE.MeshStandardMaterial({
+    map: gillTex,
+    emissive: 0x9aa294,
+    emissiveMap: gillTex,
+    emissiveIntensity: 0.38,
+    roughness: 0.9,
+    side: THREE.DoubleSide,
+  });
+
+  // 4. Annulus (ring) open-ended skirt cone + default lighter ring material
+  const ringGeo = new THREE.ConeGeometry(0.16, 0.09, 12, 1, true);
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: 0xcce8e2,
+    emissive: 0x164a46,
+    emissiveIntensity: 0.35,
+    roughness: 0.72,
+    side: THREE.DoubleSide,
+  });
+
+  const derivedRingMats = new WeakMap();
+  const lightenTarget = new THREE.Color(0xffffff);
+  function resolveRingMat(stemMat, customRingMat) {
+    if (customRingMat) return customRingMat;
+    if (!stemMat || !stemMat.color) return ringMat;
+    let cached = derivedRingMats.get(stemMat);
+    if (!cached) {
+      cached = new THREE.MeshStandardMaterial({
+        color: stemMat.color.clone().lerp(lightenTarget, 0.28),
+        emissive: stemMat.emissive ? stemMat.emissive.clone() : new THREE.Color(0x000000),
+        emissiveIntensity: stemMat.emissiveIntensity !== undefined ? stemMat.emissiveIntensity * 0.85 : 0,
+        roughness: 0.72,
+        side: THREE.DoubleSide,
+      });
+      derivedRingMats.set(stemMat, cached);
+    }
+    return cached;
+  }
+
+  function addMushroom(group, {
+    stemMat,
+    capMat,
+    h,
+    scale,
+    withRing = false,
+    jitter = null,
+    jitterX = 1,
+    jitterZ = 1,
+    ringMat: customRingMat = null,
+  }) {
+    const jx = Array.isArray(jitter) ? jitter[0] : (typeof jitter === 'number' ? jitter : jitterX);
+    const jz = Array.isArray(jitter) ? jitter[1] : (typeof jitter === 'number' ? jitter : jitterZ);
+
+    const stem = new THREE.Mesh(stemGeo, stemMat);
+    stem.scale.set(scale, h, scale);
+    group.add(stem);
+
+    const capW = scale * 0.95;
+    const capH = scale * 0.72;
+    const cap = new THREE.Mesh(capGeo, capMat);
+    cap.position.y = h;
+    cap.scale.set(capW * jx, capH, capW * jz);
+    group.add(cap);
+
+    const gill = new THREE.Mesh(gillGeo, gillMat);
+    gill.rotation.x = -Math.PI / 2;
+    gill.position.y = h + 0.115 * capH;
+    gill.scale.set(capW * jx, capW * jz, 1);
+    group.add(gill);
+
+    let ring = null;
+    if (withRing) {
+      ring = new THREE.Mesh(ringGeo, resolveRingMat(stemMat, customRingMat));
+      ring.position.set(0.18 * 0.78 * 0.78 * scale, h * 0.78, 0);
+      ring.scale.set(scale, scale, scale);
+      group.add(ring);
+    }
+
+    return { stem, cap, gill, ring };
+  }
+
+  return { stemGeo, capGeo, gillGeo, gillMat, ringGeo, ringMat, addMushroom };
+}
+
 export function createWildStrainSpot({
   id,
   x,
@@ -636,6 +834,8 @@ export function createWildStrainSpot({
   parentGroup,
   stemGeo,
   capGeo,
+  gillGeo = null,
+  gillMat = null,
   stemMat,
   rockGeo,
   rockMat,
@@ -670,6 +870,13 @@ export function createWildStrainSpot({
     cp.position.set(Math.cos(a) * 0.16, sc * 1.4, Math.sin(a) * 0.16);
     cp.scale.set(sc * 1.05, sc * 0.85, sc * 1.05);
     specimenGroup.add(cp);
+    if (gillGeo && gillMat) {
+      const gl = new THREE.Mesh(gillGeo, gillMat);
+      gl.rotation.x = -Math.PI / 2;
+      gl.position.set(Math.cos(a) * 0.16, sc * 1.4 + 0.115 * sc * 0.85, Math.sin(a) * 0.16);
+      gl.scale.set(sc * 1.05, sc * 1.05, 1);
+      specimenGroup.add(gl);
+    }
   }
   if (collected) {
     specimenGroup.scale.set(0.45, 0.28, 0.45);

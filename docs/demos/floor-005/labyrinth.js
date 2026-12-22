@@ -45,6 +45,7 @@ import {
   teleportCircleTexture,
   teleportPillarTexture,
   buildTeleportCircle,
+  buildMushroomKit,
   createWildStrainSpot,
 } from './floor005-common.js';
 
@@ -62,20 +63,20 @@ const SPEC = {
       cls: 'maze',
       temp: 14.5,
       hum: 95,
-      vis: 10,
+      vis: 15,
       scent: '濃烈孢子霧與潮濕古石寒氣',
       fogColor: 0x0f2529,
-      fogDensity: 0.088,
+      fogDensity: 0.066,
     },
     mazeDeep: {
       name: '迷宮區・菌母巢道',
       cls: 'maze',
       temp: 14.2,
       hum: 96,
-      vis: 10,
+      vis: 15,
       scent: '濃烈孢子霧與微溫菌絲氣息',
       fogColor: 0x0f2529,
-      fogDensity: 0.088,
+      fogDensity: 0.066,
     },
     bossRoom: {
       name: '菌母之室・深巢競技場',
@@ -660,7 +661,7 @@ export async function startLabyrinth() {
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 1.28;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SPEC.zones.maze.fogColor);
@@ -694,10 +695,10 @@ export async function startLabyrinth() {
   syncViewport(true);
 
   // Underground cavern baseline lighting (matches overworld cavern baseline so maze & Boss look identical)
-  const hemiLight = new THREE.HemisphereLight(0x1f525a, 0x0b1c1f, 0.60);
+  const hemiLight = new THREE.HemisphereLight(0x2a6a72, 0x16333a, 1.0);
   scene.add(hemiLight);
 
-  const dirLight = new THREE.DirectionalLight(0x458b94, 0.22);
+  const dirLight = new THREE.DirectionalLight(0x458b94, 0.40);
   dirLight.position.set(545, 95, -95);
   scene.add(dirLight);
   scene.add(dirLight.target);
@@ -754,12 +755,7 @@ export async function startLabyrinth() {
   const glowMats = [];
   const bioLights = [];
 
-  const capProfile = [
-    [0.01, 0.52], [0.22, 0.5], [0.58, 0.4], [0.88, 0.24], [1.0, 0.06], [0.92, 0.0], [0.45, 0.1],
-  ].map(([r, y]) => new THREE.Vector2(r, y));
-  const capGeo = new THREE.LatheGeometry(capProfile, 16);
-  const stemGeo = new THREE.CylinderGeometry(0.08, 0.14, 1.0, 8);
-  stemGeo.translate(0, 0.5, 0);
+  const { stemGeo, capGeo, gillGeo, gillMat, addMushroom } = buildMushroomKit();
   const stemMat = new THREE.MeshStandardMaterial({ color: 0xaad4cc, roughness: 0.75, emissive: 0x0f3b38, emissiveIntensity: 0.45 });
   const glowingCapMats = [
     new THREE.MeshStandardMaterial({ color: 0x3ef5d8, emissive: 0x20d4be, emissiveIntensity: 1.55, roughness: 0.45 }),
@@ -916,21 +912,22 @@ export async function startLabyrinth() {
   ]) {
     const mg = new THREE.Group();
     mg.position.set(mx, 0, mz);
-    const stem = new THREE.Mesh(stemGeo, stemMat);
-    stem.scale.set(sc, sc * 0.9, sc);
-    mg.add(stem);
-    const cap = new THREE.Mesh(capGeo, glowingCapMats[Math.abs(Math.round(mx + mz)) % glowingCapMats.length]);
-    cap.scale.set(sc * 0.95, sc * 0.68, sc * 0.95);
-    cap.position.y = sc * 0.9;
-    mg.add(cap);
+    mg.rotation.y = rand() * Math.PI * 2;
+    addMushroom(mg, {
+      stemMat,
+      capMat: glowingCapMats[Math.abs(Math.round(mx + mz)) % glowingCapMats.length],
+      h: sc * 0.9,
+      scale: sc,
+      withRing: sc >= 0.5,
+    });
     mazeGroup.add(mg);
   }
 
   // Moody local bioluminescent PointLights inside the Maze chamber
   for (const [lx, ly, lz, col, baseInt, dist] of [
-    [0, 3.6, 4.5, 0x4ad6e0, 2.8, 14.5],
-    [-4.5, 3.0, -1.5, 0x2cead0, 2.4, 13.5],
-    [4.2, 3.0, -4.8, 0x36e6c4, 2.6, 14.0],
+    [0, 3.6, 4.5, 0x4ad6e0, 3.78, 18.125],
+    [-4.5, 3.0, -1.5, 0x2cead0, 3.24, 16.875],
+    [4.2, 3.0, -4.8, 0x36e6c4, 3.51, 17.5],
   ]) {
     const pt = new THREE.PointLight(col, baseInt, dist, 1.35);
     pt.position.set(lx, ly, lz);
@@ -1334,13 +1331,13 @@ export async function startLabyrinth() {
       m.position.set(Math.cos(a) * d, 0, Math.sin(a) * d);
       m.rotation.z = Math.cos(a) * 0.14;
       m.rotation.x = Math.sin(a) * 0.14;
-      const st = new THREE.Mesh(stemGeo, stemMat);
-      st.scale.set(sc * 0.85, h, sc * 0.85);
-      m.add(st);
-      const cp = new THREE.Mesh(capGeo, capMat);
-      cp.scale.set(sc * 0.96, sc * 0.72, sc * 0.96);
-      cp.position.y = h;
-      m.add(cp);
+      addMushroom(m, {
+        stemMat,
+        capMat,
+        h,
+        scale: sc,
+        withRing: sc >= 0.5,
+      });
       g.add(m);
     }
 
@@ -1359,10 +1356,10 @@ export async function startLabyrinth() {
     g.add(halo);
 
     if (withLight) {
-      const pt = new THREE.PointLight(colHex, 3.6, 18.0, 1.35);
+      const pt = new THREE.PointLight(colHex, 4.8, 25.0, 1.35);
       pt.position.set(0, 2.4, 0);
       g.add(pt);
-      bioLights.push({ light: pt, base: 3.6, phase: (x + z) * 0.07 });
+      bioLights.push({ light: pt, base: 4.8, phase: (x + z) * 0.07 });
     }
 
     mazeBodyGroup.add(g);
@@ -1420,6 +1417,8 @@ export async function startLabyrinth() {
       parentGroup: mazeBodyGroup,
       stemGeo,
       capGeo,
+      gillGeo,
+      gillMat,
       stemMat,
       rockGeo: wildStrainRockGeo,
       rockMat: mazeStoneWallMat,
@@ -1748,10 +1747,10 @@ export async function startLabyrinth() {
   }
 
   // Central vaulted cool cyan-teal bioluminescent light (keeps room walls cool so warm Boss stands out)
-  const bossRoomCenterLight = new THREE.PointLight(0x36cbb8, 3.6, 36, 1.25);
+  const bossRoomCenterLight = new THREE.PointLight(0x36cbb8, 4.4, 40, 1.25);
   bossRoomCenterLight.position.set(brCx, 9.2, brCz);
   bossRoomGroup.add(bossRoomCenterLight);
-  bioLights.push({ light: bossRoomCenterLight, base: 3.6, phase: 0.8 });
+  bioLights.push({ light: bossRoomCenterLight, base: 4.4, phase: 0.8 });
 
   // ── Rear Alcove (後方龕室：z -227..-235, x 494..506，HP 0 枯萎後開放) ────────
   const alcW = BR.alcoveMaxX - BR.alcoveMinX; // 12

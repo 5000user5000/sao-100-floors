@@ -39,6 +39,7 @@ import {
   teleportCircleTexture,
   teleportPillarTexture,
   buildTeleportCircle,
+  buildMushroomKit,
   createWildStrainSpot,
 } from './floor005-common.js';
 
@@ -92,30 +93,30 @@ const SPEC = {
       cls: 'wet',
       temp: 17.0,
       hum: 90,
-      vis: 18,
+      vis: 23,
       scent: '濕熱土腥與發酵麥糊甜味',
       fogColor: 0x1b3d42, // matches docs/shared/sky/presets/floor-005.json
-      fogDensity: 0.039,
+      fogDensity: 0.033,
     },
     excavation: {
       name: '遺跡挖掘場',
       cls: 'excavation',
       temp: 18.2,
       hum: 82,
-      vis: 22,
+      vis: 26,
       scent: '碎石粉塵、潮濕木料與微弱孢子',
       fogColor: 0x1e3c40,
-      fogDensity: 0.036,
+      fogDensity: 0.031,
     },
     excavationWest: {
       name: '西側遺跡挖掘區',
       cls: 'excavation',
       temp: 17.8,
       hum: 84,
-      vis: 20,
+      vis: 24,
       scent: '碎石粉塵、潮濕木樁與冷孢子氣息',
       fogColor: 0x1a3840,
-      fogDensity: 0.038,
+      fogDensity: 0.033,
     },
   },
 };
@@ -435,7 +436,7 @@ export async function startWorld() {
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 1.28;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SPEC.zones.plaza.fogColor);
@@ -486,10 +487,10 @@ export async function startWorld() {
   // Spatial lighting architecture:
   // Global hemiLight + dirLight stay at the dim humid cavern baseline (zero outerMix switching)
   // so the Glow Mat Belt is always dark cyan-teal even when viewed from the Sterile Ring / Gate.
-  const hemiLight = new THREE.HemisphereLight(0x1f525a, 0x0b1c1f, 0.60);
+  const hemiLight = new THREE.HemisphereLight(0x2a6a72, 0x16333a, 1.0);
   scene.add(hemiLight);
 
-  const dirLight = new THREE.DirectionalLight(0x458b94, 0.22);
+  const dirLight = new THREE.DirectionalLight(0x458b94, 0.40);
   dirLight.position.set(45, 95, 35);
   scene.add(dirLight);
   scene.add(dirLight.target);
@@ -1549,12 +1550,7 @@ export async function startWorld() {
   }
 
   // Bioluminescent Mushroom Clusters (螢光菌傘 — 3 生態深度分帶：色溫與形態漸變)
-  const capProfile = [
-    [0.01, 0.52], [0.22, 0.5], [0.58, 0.4], [0.88, 0.24], [1.0, 0.06], [0.92, 0.0], [0.45, 0.1],
-  ].map(([r, y]) => new THREE.Vector2(r, y));
-  const capGeo = new THREE.LatheGeometry(capProfile, 16);
-  const stemGeo = new THREE.CylinderGeometry(0.08, 0.14, 1.0, 8);
-  stemGeo.translate(0, 0.5, 0);
+  const { stemGeo, capGeo, gillGeo, gillMat, addMushroom } = buildMushroomKit();
   const stemMat = new THREE.MeshStandardMaterial({ color: 0xaad4cc, roughness: 0.75, emissive: 0x0f3b38, emissiveIntensity: 0.45 });
 
   // Band 1 (Near Belt): warm-emerald / cyan-mint caps
@@ -1600,15 +1596,17 @@ export async function startWorld() {
       g.position.set(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d);
       g.rotation.z = (rand() - 0.5) * 0.24;
       g.rotation.x = (rand() - 0.5) * 0.24;
+      g.rotation.y = rand() * Math.PI * 2;
 
-      const stem = new THREE.Mesh(stemGeo, stemMat);
-      stem.scale.set(scale, h, scale);
-      g.add(stem);
-
-      const cap = new THREE.Mesh(capGeo, glowingCapMats[(c + k) % glowingCapMats.length]);
-      cap.scale.set(scale * 0.95, scale * 0.72, scale * 0.95);
-      cap.position.y = h;
-      g.add(cap);
+      addMushroom(g, {
+        stemMat,
+        capMat: glowingCapMats[(c + k) % glowingCapMats.length],
+        h,
+        scale,
+        withRing: scale >= 0.5,
+        jitterX: 0.92 + rand() * 0.16,
+        jitterZ: 0.92 + rand() * 0.16,
+      });
       scene.add(g);
     }
     addCircleCollider(cx, cz, 1.35);
@@ -1634,11 +1632,14 @@ export async function startWorld() {
 
   const extStemMatrices = [];
   const extCapBuckets = [[], [], [], [], [], []]; // 0..2 = midBeltCapMats, 3..5 = deepBeltCapMats
+  const extGillMatrices = [];
   const tmpStemMat4 = new THREE.Matrix4();
   const tmpCapMat4 = new THREE.Matrix4();
+  const tmpGillMat4 = new THREE.Matrix4();
   const tmpParentMat4 = new THREE.Matrix4();
   const tmpLocalMat4 = new THREE.Matrix4();
   const tmpQuat = new THREE.Quaternion();
+  const gillRotQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
   const tmpEuler = new THREE.Euler();
   const tmpPos = new THREE.Vector3();
   const tmpScale = new THREE.Vector3();
@@ -1660,7 +1661,7 @@ export async function startWorld() {
         const capH = isDeep ? scale * 0.86 : scale * 0.58;
 
         tmpPos.set(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d);
-        tmpEuler.set((rand() - 0.5) * 0.22, 0, (rand() - 0.5) * 0.22);
+        tmpEuler.set((rand() - 0.5) * 0.22, rand() * Math.PI * 2, (rand() - 0.5) * 0.22);
         tmpQuat.setFromEuler(tmpEuler);
         tmpScale.set(1, 1, 1);
         tmpParentMat4.compose(tmpPos, tmpQuat, tmpScale);
@@ -1677,6 +1678,14 @@ export async function startWorld() {
         tmpCapMat4.multiplyMatrices(tmpParentMat4, tmpLocalMat4);
         const bucketIdx = (isDeep ? 3 : 0) + ((c + k) % 3);
         extCapBuckets[bucketIdx].push(tmpCapMat4.clone());
+
+        tmpLocalMat4.compose(
+          tmpPos.set(0, h + 0.115 * capH, 0),
+          gillRotQuat,
+          tmpScale.set(capW * 0.84, capW * 0.84, 1)
+        );
+        tmpGillMat4.multiplyMatrices(tmpParentMat4, tmpLocalMat4);
+        extGillMatrices.push(tmpGillMat4.clone());
       }
       addCircleCollider(cx, cz, 1.35);
     }
@@ -1703,25 +1712,32 @@ export async function startWorld() {
     scene.add(inst);
   }
 
+  const extGillInst = new THREE.InstancedMesh(gillGeo, gillMat, extGillMatrices.length);
+  for (let i = 0; i < extGillMatrices.length; i++) extGillInst.setMatrixAt(i, extGillMatrices[i]);
+  extGillInst.instanceMatrix.needsUpdate = true;
+  extGillInst.computeBoundingSphere();
+  extGillInst.frustumCulled = false;
+  scene.add(extGillInst);
+
   // Strategic cool cyan-teal bioluminescent PointLights lighting wet ruin stones (confined to outer belt)
   // Baseline 11 near-belt lights + 3 deep-belt strategic lights (+1 warm west excavation lantern below => total +4 PointLights)
   const bioLights = [];
   for (const [lx, lz, col, baseInt, dist] of [
-    [-7, -53, 0x2cead0, 3.2, 21],
-    [7.2, -52, 0x36e6d4, 3.0, 19],
-    [8, -68, 0x3ecbf5, 3.2, 28],
-    [-8, -86, 0x3ef0b4, 3.2, 28],
-    [6, -102, 0x2cead0, 3.2, 28],
-    [-40, -82, 0x2cead0, 3.0, 34],
-    [40, -80, 0x36e6d4, 3.0, 34],
-    [-34, -138, 0x3ecbf5, 3.2, 36],
-    [0, -138, 0x2cead0, 3.4, 38],
-    [-14, -166, 0x3ef0b4, 3.0, 34],
-    [18, -164, 0x2cead0, 3.0, 34],
+    [-7, -53, 0x2cead0, 4.16, 26.25],
+    [7.2, -52, 0x36e6d4, 3.9, 23.75],
+    [8, -68, 0x3ecbf5, 4.16, 35],
+    [-8, -86, 0x3ef0b4, 4.16, 35],
+    [6, -102, 0x2cead0, 4.16, 35],
+    [-40, -82, 0x2cead0, 3.9, 42.5],
+    [40, -80, 0x36e6d4, 3.9, 42.5],
+    [-34, -138, 0x3ecbf5, 4.16, 45],
+    [0, -138, 0x2cead0, 4.42, 47.5],
+    [-14, -166, 0x3ef0b4, 3.9, 42.5],
+    [18, -164, 0x2cead0, 3.9, 42.5],
     // Extended mid/deep belt strategic PointLights (+3)
-    [12, -216, 0x32d6df, 3.2, 42],
-    [-8, -344, 0x4ca8f5, 3.3, 44],
-    [6, -408, 0x5ec2f0, 3.2, 42],
+    [12, -216, 0x32d6df, 4.16, 52.5],
+    [-8, -344, 0x4ca8f5, 4.29, 55],
+    [6, -408, 0x5ec2f0, 4.16, 52.5],
   ]) {
     const pt = new THREE.PointLight(col, baseInt, dist, 1.25);
     pt.position.set(lx, 2.6, lz);
@@ -1907,12 +1923,23 @@ export async function startWorld() {
   scene.add(northWall);
   // Dense glowing mycelium curtain draping the northern barricade (Band 3 deep-belt caps)
   for (let x = -52; x <= 52; x += 4.2) {
-    const cap = new THREE.Mesh(capGeo, deepBeltCapMats[Math.abs(Math.round(x)) % deepBeltCapMats.length]);
+    const shelfGroup = new THREE.Group();
     const s = 1.1 + rand() * 1.3;
-    cap.scale.set(s, s * 0.8, s);
-    cap.position.set(x + (rand() - 0.5), 1.4 + rand() * 4.8, -436.8);
-    cap.rotation.x = Math.PI * 0.38;
-    scene.add(cap);
+    const capH = s * 0.8;
+    shelfGroup.position.set(x + (rand() - 0.5), 1.4 + rand() * 4.8, -436.8);
+    shelfGroup.rotation.x = Math.PI * 0.38;
+
+    const cap = new THREE.Mesh(capGeo, deepBeltCapMats[Math.abs(Math.round(x)) % deepBeltCapMats.length]);
+    cap.scale.set(s, capH, s);
+    shelfGroup.add(cap);
+
+    const gill = new THREE.Mesh(gillGeo, gillMat);
+    gill.rotation.x = -Math.PI / 2;
+    gill.position.y = 0.115 * capH;
+    gill.scale.set(s, s, 1);
+    shelfGroup.add(gill);
+
+    scene.add(shelfGroup);
   }
 
   // Enclosed underground cavern vault above the Glow Mat Belt (leaves Sterile Ring skylight completely open!)
@@ -2359,7 +2386,7 @@ export async function startWorld() {
     lamp.position.set(lx + armDir * 0.44, 2.22, lz);
     scene.add(lamp);
     if (withPointLight) {
-      const pt = new THREE.PointLight(0xf0be78, 3.2, 16, 1.35);
+      const pt = new THREE.PointLight(0xf0be78, 4.2, 21, 1.35);
       pt.position.set(lx + armDir * 0.44, 2.25, lz);
       scene.add(pt);
     } else {
@@ -2482,13 +2509,16 @@ export async function startWorld() {
     const mGroup = new THREE.Group();
     mGroup.position.set(mx, 0, mz);
     mGroup.rotation.z = tiltZ;
-    const stem = new THREE.Mesh(stemGeo, stemMat);
-    stem.scale.set(sc * 0.85, sc * 1.15, sc * 0.85);
-    mGroup.add(stem);
-    const cap = new THREE.Mesh(capGeo, glowingCapMats[0]);
-    cap.scale.set(sc * 0.95, sc * 0.68, sc * 0.95);
-    cap.position.y = sc * 1.15;
-    mGroup.add(cap);
+    mGroup.rotation.y = rand() * Math.PI * 2;
+    addMushroom(mGroup, {
+      stemMat,
+      capMat: glowingCapMats[0],
+      h: sc * 1.15,
+      scale: sc,
+      withRing: sc >= 0.5,
+      jitterX: 0.92 + rand() * 0.16,
+      jitterZ: 0.92 + rand() * 0.16,
+    });
     cornerFrameGroup.add(mGroup);
   }
   scene.add(cornerFrameGroup);
@@ -2522,6 +2552,8 @@ export async function startWorld() {
     parentGroup: scene,
     stemGeo,
     capGeo,
+    gillGeo,
+    gillMat,
     stemMat,
     rockGeo: wildStrainRockGeo,
     rockMat: wildStrainRockMat,
@@ -2542,7 +2574,7 @@ export async function startWorld() {
     uPlazaFogDensity: { value: SPEC.zones.plaza.fogDensity },
     uGateFogDensity: { value: 0.011 },
     uBeltFogDensity: { value: SPEC.zones.belt.fogDensity },
-    uDeepBeltFogAdd: { value: 0.011 },
+    uDeepBeltFogAdd: { value: 0.007 },
   };
 
   const patchedFogMaterials = new Set();
@@ -3829,7 +3861,7 @@ export async function startWorld() {
     } else {
       liveTemp = lerp(SPEC.zones.plaza.temp, SPEC.zones.belt.temp - deeperBelt * 1.2, outerMix) + inGateFactor * 4.5;
       liveHum = Math.round(lerp(SPEC.zones.plaza.hum, SPEC.zones.belt.hum + deeperBelt * 4, outerMix) + inGateFactor * 12);
-      const hudBaseDensity = lerp(SPEC.zones.plaza.fogDensity, SPEC.zones.belt.fogDensity + deeperBelt * 0.009, outerMix);
+      const hudBaseDensity = lerp(SPEC.zones.plaza.fogDensity, SPEC.zones.belt.fogDensity + deeperBelt * 0.006, outerMix);
       const hudDensity = Math.max(hudBaseDensity, hudBaseDensity + gateSteamDepth * 0.020 + inGateFactor * steamBoost * 0.014);
       liveVis = Math.max(8, Math.round(1.68 / Math.max(hudDensity, 0.002)));
     }
