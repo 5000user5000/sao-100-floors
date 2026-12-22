@@ -303,7 +303,7 @@ function makeWriter(doc, me, floor, log) {
       }
       if ('level' in partial || 'hp_max' in partial) doc.save_meta.placeholder_player = false;
     },
-    // 差額寫法：兩層各自加減，不會互相蓋掉；結果小於 0 不寫、回 false
+    // 差額寫法：兩層各自加減，不會互相蓋掉；結果超出 0～MAX_SAFE_INTEGER 不寫、回 false
     addCol(delta) { return addDelta('col', delta); },
     addExp(delta) { return addDelta('exp', delta); },
     // 只升不降；佔位存檔直接採用傳入的等級。只寫等級，不碰 hp、hp_max
@@ -315,7 +315,8 @@ function makeWriter(doc, me, floor, log) {
       m.placeholder_player = false;
       return true;
     },
-    // 依 skill_id 合併，熟練度取較大值，新的接在後面；不檢查槽數上限。有改變才回 true
+    // 依 skill_id 合併，熟練度取較大值（同 ID 的既有項目全部寫成同一值），新的接在後面；
+    // 不合併或刪除既有項目，不檢查槽數上限。有改變才回 true
     mergeSkillSlots(slots) {
       if (!isArr(slots)) throw new TypeError('skill slots must be an array');
       for (const s of slots)
@@ -324,9 +325,11 @@ function makeWriter(doc, me, floor, log) {
       if (slots.some((s) => !isInt(s.proficiency, 0, 1000))) return false;
       const merged = clone(isArr(doc.player.skill_slots) ? doc.player.skill_slots : []);
       for (const s of slots) {
-        const cur = merged.find((x) => x.skill_id === s.skill_id);
-        if (cur) cur.proficiency = Math.max(cur.proficiency, s.proficiency);
-        else merged.push({ ...clone(s) });
+        const hits = merged.filter((x) => x.skill_id === s.skill_id);
+        if (!hits.length) { merged.push({ ...clone(s) }); continue; }
+        // 不是數字的熟練度（同一交易裡 setPlayer 寫出的缺值等）不列入比較
+        const top = hits.reduce((m, x) => (Number.isFinite(x.proficiency) ? Math.max(m, x.proficiency) : m), s.proficiency);
+        for (const x of hits) x.proficiency = top;
       }
       if (same(merged, doc.player.skill_slots)) return false;
       doc.player.skill_slots = merged;

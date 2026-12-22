@@ -70,9 +70,9 @@ await startFloor();
 | `addKeyItem({item_id, name_zh, name_en})`、`hasKeyItem(id)` | 關鍵物品，放在最上層的 `key_items[]`；已經有就不重複加 |
 | `removeKeyItem(id, {reason})` | 只給劇情腳本用，必須寫原因，會記在 `save_meta.key_item_log`；也會移除過渡期留在 `inventory.items` 的關鍵物品（標了 `key_item: true`，或沒有 `key_item` 欄位的舊資料；標 `false` 的不算） |
 | `equip(slot, id)`、`addCrystals(kind, n)`、`setPlayer(partial)` | 共用的角色欄位 |
-| `addCol(delta)`、`addExp(delta)` | 在 `patch` 交易裡加減差額。`delta` 要是整數（否則丟 `TypeError`）；新值小於 0 時回傳 `false`、不寫入，否則寫入並回傳 `true` |
+| `addCol(delta)`、`addExp(delta)` | 在 `patch` 交易裡加減差額。`delta` 要是整數（否則丟 `TypeError`）；新值要落在 0～`Number.MAX_SAFE_INTEGER`，超出（太小或太大）回傳 `false`、欄位不變，否則寫入並回傳 `true` |
 | `raiseLevel(lv)` | `lv` 要是 1～150 的整數（否則丟 `TypeError`）。只升不降：大於目前等級才寫入並回傳 `true`，小於或等於回傳 `false`。只寫等級，不動 `hp`、`hp_max`。存檔還是佔位（`save_meta.placeholder_player` 為 `true`）時，直接採用傳入的等級（可以比佔位值低），並把旗標設成 `false` |
-| `mergeSkillSlots(slots)` | `slots` 要是陣列，每項是 `{skill_id, proficiency}`，`skill_id` 為非空字串、`proficiency` 為整數（否則丟 `TypeError`）。任一項熟練度不在 0～1000 就回傳 `false`、整批不寫。依 `skill_id` 和既有技能槽合併，已存在的取較大的熟練度，新的依輸入順序接在後面；同一批裡重複的 `skill_id` 也取較大值。**有任何改變才回傳 `true`，完全沒變回傳 `false`** |
+| `mergeSkillSlots(slots)` | `slots` 要是陣列，每項是 `{skill_id, proficiency}`，`skill_id` 為非空字串、`proficiency` 為整數（否則丟 `TypeError`）。任一項熟練度不在 0～1000 就回傳 `false`、整批不寫。依 `skill_id` 和既有技能槽合併，已存在的取較大的熟練度，新的依輸入順序接在後面；同一批裡重複的 `skill_id` 也取較大值。存檔裡原本就有重複的 `skill_id` 時，這批有碰到的 ID 會把所有同 ID 項目都寫成同一個最大值，順序和擴充欄位照舊，不合併、不刪除；沒碰到的不動。**有任何改變才回傳 `true`，完全沒變回傳 `false`** |
 | `enterFloor()`、`clearBoss()` | 只作用在本層。`enterFloor()` 只記錄目前所在樓層，不會解鎖；只有 `clearBoss()` 會解鎖下一層 |
 | `addLastAttackBonus(id)` | 記錄拿到的最後一擊獎勵（LA）ID，只增不減、自動去重；獎勵物品本身仍用 `addItem` 放進背包 |
 
@@ -81,9 +81,22 @@ await startFloor();
 - Col、經驗值請用 `addCol`、`addExp` 在 `patch` 交易裡加減差額，**不要讀出來再用 `setPlayer` 覆寫**，不然兩層各自讀到舊值再覆寫，會互相蓋掉。
 - 等級用 `raiseLevel`（只升不降，避免被別層寫低）；技能槽用 `mergeSkillSlots`（合併，不整份替換）。
 - 槽數上限由技能規則判斷（`systems/skills`），存檔只負責合併，不檢查。
-- `raiseLevel` 只寫等級。經驗值換算等級、等級換算 HP 上限屬於角色數值模組（`docs/shared/stats/stats-core.js`），呼叫端先算好再寫；HP 上限用 `setPlayer` 寫。
+- `raiseLevel` 只寫等級。`docs/shared/stats/stats-core.js` 有等級換算 HP 上限的 `hpMax(level)`，沒有經驗值換算等級的函式；經驗值換算等級由樓層或主程式自己算。HP 上限算好後用 `setPlayer` 寫。
 - 新存檔的角色欄位是佔位值（該幕等級下限）。佔位期間 `raiseLevel` 會採用傳入的等級，即使比佔位值低，並清掉 `placeholder_player`。
+- 佔位角色的更新順序：先 `raiseLevel`，再依 `w.get().player.level` 的實際等級算 HP 上限、用 `setPlayer` 寫。反過來先寫 `hp_max` 會清掉佔位旗標，比佔位值低的真實等級就會被拒。`setPlayer` 不會自動調整 `hp`，要不要跟著改由呼叫端決定。
 - `setPlayer` 行為不變，仍是整欄覆寫（寫 `level` 或 `hp_max` 時一樣會清掉佔位旗標）。
+
+### 失敗和交易結果
+
+Writer 方法回傳 `false` 只代表那一項沒套用；`patch` 仍會提交回呼裡的其他動作並更新修訂號，外層是 `{ ok: true, value }`。要整筆取消，就在回呼裡丟錯，`patch` 回傳 `{ ok: false, status: 'rejected', reason }`，存檔不變。
+
+```js
+const r = await save.patch((w) => {
+  if (!w.addCol(-price)) throw new Error('insufficient Col'); // price 是已驗證的正整數
+  w.addItem(itemId, 1, { category: 'consumable' });
+});
+if (r.ok) showBought(); // 只有 r.ok 才顯示購買完成
+```
 
 寫回前會再檢查一次：別層的旗標、別層的 `floorNNN_world`、最上層的鍵和關鍵物品都沒有被動到，而且最後要寫的內容（含版本、修訂號）符合 `save-schema.json` 每個已定義的欄位；看不懂的擴充欄位照樣保留。不合格就整筆放棄，原本的存檔不變，`patch` 回傳 `{ ok: false, status: 'rejected', reason }`。`patch` 的回呼必須是同步函式。參數有效時，模組的方法不丟例外：存檔資料的問題回傳結果物件，儲存裝置的問題走上面的降級流程（`openSave` 收到不合法的樓層編號或 `fallback` 仍會丟出）。
 

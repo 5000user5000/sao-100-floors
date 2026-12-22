@@ -90,11 +90,12 @@ test('沒有存檔時才建新檔，玩家欄位用該幕下限的佔位值', as
 
 test('關鍵物品：獨立儲存、不重複、不能賣不能丟，只有劇情能移除', async () => {
   const { adapter, s } = session(80, { raw: FIXTURE });
-  await s.patch((w) => {
+  const moved = await s.patch((w) => {
     assert.equal(w.hasKeyItem(FLUTE), true, '過渡期：放在 items 也算有');
     assert.equal(w.addKeyItem({ item_id: FLUTE, name_zh: '家傳笛子', name_en: 'Heirloom Flute' }), true);
     assert.equal(w.addKeyItem({ item_id: FLUTE }), false, '已有就不加');
   });
+  assert.equal(moved.ok, true, moved.reason);
   let d = stored(adapter);
   assert.equal(d.key_items.length, 1);
   assert.equal(d.inventory.items.some((it) => it.item_id === FLUTE), false, '從 items 搬到 key_items');
@@ -115,13 +116,14 @@ test('關鍵物品：獨立儲存、不重複、不能賣不能丟，只有劇�
 
 test('一般物品：疊加、扣除、分類', async () => {
   const { adapter, s } = session(80, { raw: FIXTURE });
-  await s.patch((w) => {
+  const r = await s.patch((w) => {
     w.addItem('potion-basic', 2, { category: 'consumable' });
     w.addItem('ore-f080-cloudsteel', 4, { category: 'material' });
     w.addItem('blade-f080-test', 1, { category: 'equipment', durability: 300 });
     assert.equal(w.removeItem('potion-basic', 4), true);
     assert.equal(w.removeItem('potion-basic', 9), false, '不夠就不扣');
   });
+  assert.equal(r.ok, true, r.reason);
   const tabs = itemsByTab(stored(adapter));
   assert.equal(tabs.consumable[0].qty, 1);
   assert.equal(tabs.consumable[0].category, 'consumable', '補上缺的分類');
@@ -293,8 +295,10 @@ test('?dev=1：略過解鎖檢查，而且不寫存檔', async () => {
 test('indestructible 只表示沒有耐久：消耗品照樣可以用掉、賣掉', async () => {
   const { adapter, s } = session(80, { raw: FIXTURE });
   await s.patch((w) => w.addItem('item-f080-ration', 3, { category: 'consumable', indestructible: true }));
-  assert.equal((await s.patch((w) => { assert.equal(w.removeItem('item-f080-ration', 1), true); })).ok, true, '用掉一個');
-  assert.equal((await s.patch((w) => { assert.equal(w.removeItem('item-f080-ration', 2), true); })).ok, true, '賣掉剩下兩個');
+  const used = await s.patch((w) => { assert.equal(w.removeItem('item-f080-ration', 1), true, '用掉一個'); });
+  assert.equal(used.ok, true, used.reason);
+  const sold = await s.patch((w) => { assert.equal(w.removeItem('item-f080-ration', 2), true, '賣掉剩下兩個'); });
+  assert.equal(sold.ok, true, sold.reason);
   assert.equal(stored(adapter).inventory.items.some((it) => it.item_id === 'item-f080-ration'), false);
   await rejected(s.patch((w) => w.addItem('x', 1, { indestructible: 'yes' })), /indestructible/);
   upstreamValid(stored(adapter));
@@ -1396,4 +1400,124 @@ test('setPlayer 舊行為不變：整欄覆寫；寫 level 或 hp_max 清佔位�
   d = stored(adapter);
   assert.equal(d.player.level, 3);
   assert.equal(d.save_meta.placeholder_player, false);
+});
+
+// 既有技能槽有重複 skill_id 時的合併
+const dupSlots = async (existing, input) => {
+  const base = createDefault(24);
+  base.player.skill_slots = existing;
+  const { adapter, s } = session(24, { raw: JSON.stringify(base) });
+  const r = await s.patch((w) => w.mergeSkillSlots(input));
+  assert.equal(r.ok, true, r.reason);
+  return { s, adapter, value: r.value, slots: stored(adapter).player.skill_slots };
+};
+const slot = (skill_id, proficiency, extra = {}) => ({ skill_id, proficiency, ...extra });
+
+test('mergeSkillSlots：既有重複 ID 全部寫成最大值，順序和擴充欄位保留，重跑不變', async () => {
+  for (const [a, b, input, top] of [[100, 900, 500, 900], [900, 100, 500, 900], [100, 900, 950, 950]]) {
+    const { s, adapter, value, slots } = await dupSlots(
+      [slot('a', a, { x_first: 1 }), slot('mid', 10), slot('a', b, { x_second: 'keep' })], [slot('a', input)]);
+    const label = `[${a},${b}]+${input}`;
+    assert.equal(value, true, label);
+    assert.deepEqual(slots, [slot('a', top, { x_first: 1 }), slot('mid', 10), slot('a', top, { x_second: 'keep' })], label);
+    assert.deepEqual(validate(stored(adapter)), [], label);
+    const again = await s.patch((w) => w.mergeSkillSlots([slot('a', input)]));
+    assert.equal(again.ok, true, again.reason);
+    assert.equal(again.value, false, `${label} 重跑`);
+    assert.deepEqual(stored(adapter).player.skill_slots, slots, `${label} 重跑`);
+  }
+});
+
+test('mergeSkillSlots：重複項目都已是最大值就回 false', async () => {
+  const existing = [slot('a', 900, { x: 1 }), slot('a', 900, { x: 2 })];
+  const { value, slots } = await dupSlots(existing, [slot('a', 500)]);
+  assert.equal(value, false);
+  assert.deepEqual(slots, existing);
+});
+
+test('mergeSkillSlots：這批沒碰到的重複 ID 不動', async () => {
+  const { value, slots } = await dupSlots(
+    [slot('b', 1), slot('a', 100), slot('b', 700), slot('a', 900)], [slot('a', 500), slot('c', 3)]);
+  assert.equal(value, true);
+  assert.deepEqual(slots, [slot('b', 1), slot('a', 900), slot('b', 700), slot('a', 900), slot('c', 3)]);
+});
+
+test('mergeSkillSlots：同一批內重複加上既有重複，取全部的最大值', async () => {
+  const { value, slots } = await dupSlots(
+    [slot('a', 100), slot('a', 300)], [slot('a', 800), slot('a', 200), slot('n', 5), slot('n', 50)]);
+  assert.equal(value, true);
+  assert.deepEqual(slots, [slot('a', 800), slot('a', 800), slot('n', 50)]);
+});
+
+test('mergeSkillSlots：既有項目缺熟練度時，存檔本身不能寫；同一交易裡寫出的缺值不會變成 NaN', async () => {
+  const bad = createDefault(24);
+  bad.player.skill_slots = [{ skill_id: 'a' }];
+  const raw = JSON.stringify(bad);
+  const broken = session(24, { raw });
+  const r = await broken.s.patch((w) => w.mergeSkillSlots([slot('a', 5)]));
+  assert.equal(r.status, 'unusable');
+  assert.equal(broken.adapter.map.get(SLOT), raw);
+
+  const { adapter, s } = session(24, { raw: JSON.stringify(createDefault(24)) });
+  const r2 = await s.patch((w) => {
+    w.setPlayer({ skill_slots: [{ skill_id: 'a' }, slot('a', 900), { skill_id: 'a', proficiency: '950' }] });
+    return w.mergeSkillSlots([slot('a', 500)]);
+  });
+  assert.equal(r2.ok, true, r2.reason);
+  assert.deepEqual(stored(adapter).player.skill_slots, [slot('a', 900), slot('a', 900), slot('a', 900)]);
+});
+
+test('addCol／addExp：超過 Number.MAX_SAFE_INTEGER 回 false，欄位不變', async () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  const base = createDefault(24);
+  base.player.col = max - 1; base.player.exp = max - 1;
+  const { adapter, s } = session(24, { raw: JSON.stringify(base) });
+  const r = await s.patch((w) => [w.addCol(2), w.addExp(2), w.addCol(1e300), w.addCol(1), w.addExp(1), w.addCol(1), w.addExp(1)]);
+  assert.equal(r.ok, true, r.reason);
+  assert.deepEqual(r.value, [false, false, false, true, true, false, false]);
+  assert.equal(stored(adapter).player.col, max);
+  assert.equal(stored(adapter).player.exp, max);
+});
+
+test('Writer 回 false 不會取消整筆；要取消就在回呼裡丟錯', async () => {
+  const { adapter, s } = session(24, { raw: JSON.stringify(createDefault(24)) });
+  const r = await s.patch((w) => {
+    w.addItem('potion', 1, { category: 'consumable' });
+    return w.addCol(-1);
+  });
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(r.value, false);
+  assert.equal(stored(adapter).inventory.items[0].item_id, 'potion');
+  assert.equal(stored(adapter).player.col, 0);
+
+  const before = adapter.map.get(SLOT);
+  await rejected(s.patch((w) => {
+    w.addItem('potion', 1, { category: 'consumable' });
+    if (!w.addCol(-1)) throw new Error('insufficient Col');
+  }), /insufficient Col/);
+  assert.equal(adapter.map.get(SLOT), before);
+});
+
+test('佔位角色：先 raiseLevel 再寫 HP 上限；順序反過來，較低的真實等級會被拒', async () => {
+  const base = createDefault(80);
+  const real = base.player.level - 10;
+  const good = session(80, { raw: JSON.stringify(base) });
+  const r = await good.s.patch((w) => {
+    const raised = w.raiseLevel(real);
+    w.setPlayer({ hp_max: statsHpMax(w.get().player.level) });
+    return raised;
+  });
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(r.value, true);
+  assert.equal(stored(good.adapter).player.level, real);
+  assert.equal(stored(good.adapter).player.hp_max, statsHpMax(real));
+
+  const bad = session(80, { raw: JSON.stringify(base) });
+  const r2 = await bad.s.patch((w) => {
+    w.setPlayer({ hp_max: statsHpMax(real) });
+    return w.raiseLevel(real);
+  });
+  assert.equal(r2.ok, true, r2.reason);
+  assert.equal(r2.value, false);
+  assert.equal(stored(bad.adapter).player.level, base.player.level);
 });
