@@ -269,9 +269,9 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
   - 雲的雜訊改成有週期的 value noise。風造成的位移在 CPU 端用雙精度算，每個 octave 分別對週期取模，所以多年後也沒有浮點誤差。
   - `sky.wind` 提供各層此刻的風向和風速；API：`windAt()`、`windDisplacementM()`、`WIND_LAYERS`。
 - **雲的畫法（`clouds.style`）**：雲有撕碎的邊緣，也分得出受光面和背光面。畫法參考第 43 層的天空（`docs/demos/floor-043/sky.js`，@waterdolphinkiller，MIT，見 `CREDITS.md`）：粗的雜訊決定雲在哪裡，細的雜訊沿著它撕開邊緣，再看粗雜訊往光源方向是升還是降，決定亮面和暗面。
-  - **想換回原本柔和的雲**：樓層的 preset 寫 `"clouds": { "style": "soft" }`，每一種畫質都會用原本的畫法。沒寫就是 `"sculpted"`（新的畫法）。
+  - **想換回原本柔和的雲**：樓層的 preset 寫 `"clouds": { "style": "soft" }`，每一種畫質都會用原本的畫法。沒寫就是 `"sculpted"`（新的畫法）。執行中會用 `setPreset()` 換 preset 的樓層，每一份都要寫，漏寫的那一份會切回新的畫法。
   - 影響兩個地方：天幕上樓層自己的雲（每一種畫質）、從第 1～50 層外緣往上看的主雲層雲底（只有 high、medium）。從上面看的雲頂、雲海、雲層中的霧都沒有改。
-  - `coverage`、`density`、`color`、`speed`、`windDeg`、`altitudeM` 的意思不變，雲量也大致相同。雲一樣跟著塔鐘和風走。
+  - `coverage`、`density`、`color`、`speed`、`windDeg`、`altitudeM` 的意思不變。`high`、`medium` 的雲量大致相同；手機畫質以前偏少，現在和電腦一致（`mobile`、`coverage` 0.45 時，平均從約 14% 變成約 22%）。雲一樣跟著塔鐘和風走。
   - 星星、太陽、月亮被雲遮住的地方，跟著新的形狀。
   - 只寫 `style` 不算改了天幕的外觀：天幕仍然是真實天空（見下方「天幕預設就是真實天空」）。
   - 執行中用 `setPreset()` 換 `style` 會重編 shader，跟換畫質等級一樣會頓一下。樓層自己呼叫 `renderer.compileAsync()` 預熱時，等它結束再換：換 `style` 會丟掉舊的星空材質，three.js 還在等它編譯的話會丟出錯誤。`setQuality()` 也會換掉同一批材質，一樣等預熱結束再呼叫。
