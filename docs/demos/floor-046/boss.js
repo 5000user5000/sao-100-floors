@@ -226,7 +226,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
 
   // ---------------- Phase 3 招式 ----------------
   function* crack() {
-    const S = MOVES.crack; setCur(S.name, 'tele', S.tele); say('石碑出現裂紋——瓷器開片般的脆響！退出 10 m 或舉盾', 2.2);
+    const S = MOVES.crack; setCur(S.name, 'tele', S.tele); say('石碑出現裂紋——瓷器開片般的脆響！退出 10 m 或招架', 2.2);
     yield* span(S.tele, (k) => {
       T.shake = 1; T.steleZ = Math.sin(B.time * 40) * 0.03 * k; T.pitch = 0.05 * k;
       // 縮頭伏甲：頭頸整段縮回殼口、四肢往外撐地、身體壓到最低——碑在背上發抖
@@ -471,11 +471,11 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     const l = world.lanterns[idx], d = l.dir, rch = l.reach, tang = V(-d.z, 0, d.x);
     setCur(MOVES.bite.name, 'act', 0.6); B.yaw = Math.atan2(d.x, d.z);
     const from = P().clone(), shore = V(POND.x + d.x * (rch - 8.8) + tang.x * 2.4, -2.1, POND.z + d.z * (rch - 8.8) + tang.z * 2.4);
-    // 判定：燈籠前站位 3.4 m 內，面向池、舉盾
+    // 判定：燈籠前站位 3.4 m 內，面向池、招架
     const near = Math.hypot(player.pos.x - l.stand.x, player.pos.z - l.stand.z) < 3.4;
     p2.bites++; U.uRippleCenter.value.set(l.water.x, l.water.z); U.uRipple.value = 1;
     const side = world.pavilionSideFor(idx); p2.blind[side] = flags.rippleBlind; p2.blindDur = flags.rippleBlind;
-    fxp.splash(l.water.x, l.water.z, 70, 10, undefined, 0.6, 0.55);   // 撲咬水花：顆粒小一點、半透明，舉盾擋咬時看得到龜頭（只改外觀，不改判定）
+    fxp.splash(l.water.x, l.water.z, 70, 10, undefined, 0.6, 0.55);   // 撲咬水花：顆粒小一點、半透明，招架擋咬時看得到龜頭（只改外觀，不改判定）
     let blocked = false;
     if (near) {
       const res = player.takeHit({ dmg: MOVES.bite.dmg, block: MOVES.bite.block, src: V(shore.x + d.x * 8, 0, shore.z + d.z * 8), knock: 1, down: 0 });

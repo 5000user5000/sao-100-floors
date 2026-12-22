@@ -42,7 +42,7 @@ if (startPhase === 1) player.reset(START.x, START.z); else player.reset(0, -30);
 // ---------- 狀態 ----------
 const S = {
   started: false, paused: false, view: 'walk', pav: flags.pavilions[0], camYaw: 0, camPitch: -0.22, obsYaw: 0, obsPitch: -0.5, called: -1,
-  keys: new Set(), shieldMouse: false, free: null, over: false,
+  keys: new Set(), guardMouse: false, free: null, over: false,
   // 開場流程：outside（院門外）→ 推門 → inside（進院，大門在身後闔上，贔屓爬上岸）→ arena（走上殿前平台，之後照舊用平台邊界）
   stage: startPhase === 1 ? 'outside' : 'arena', side: startPhase === 1 ? 'out' : 'in',
 };
@@ -131,10 +131,10 @@ const onPointerDown = (e) => {
   if (!S.started) return;
   if (document.pointerLockElement !== canvas) { lock(); if (e.button === 0) drag = true; }
   if (e.button === 0 && tryInteract()) return;
-  if (e.button === 0) tryAttack(); if (e.button === 2) S.shieldMouse = true;
+  if (e.button === 0) tryAttack(); if (e.button === 2) S.guardMouse = true;
 };
-const onPointerUp = (e) => { if (e.button === 2) S.shieldMouse = false; };
-const releaseAll = () => { keys.clear(); S.shieldMouse = false; drag = false; };
+const onPointerUp = (e) => { if (e.button === 2) S.guardMouse = false; };
+const releaseAll = () => { keys.clear(); S.guardMouse = false; drag = false; };
 const onCtx = (e) => e.preventDefault();
 const onResize = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); world.pond.resize(); };
 addEventListener('keydown', onKeyDown); addEventListener('keyup', onKeyUp); addEventListener('blur', releaseAll);
@@ -198,7 +198,7 @@ function simStep(dt) {
   // 玩家
   const obsMode = S.view === 'obs';
   const mv = obsMode ? new THREE.Vector3() : moveDir();
-  const input = { mx: 0, mz: 0, camYaw: S.camYaw, shield: !obsMode && (keys.has('KeyK') || S.shieldMouse), sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') };
+  const input = { mx: 0, mz: 0, camYaw: S.camYaw, guard: !obsMode && (keys.has('KeyK') || S.guardMouse), sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') };
   { const fwd = new THREE.Vector3(-Math.sin(S.camYaw), 0, -Math.cos(S.camYaw)), right = new THREE.Vector3(Math.cos(S.camYaw), 0, -Math.sin(S.camYaw)); input.mz = mv.dot(fwd); input.mx = mv.dot(right); }
   const ev = player.update(dt, input, world, [...boss.colliders(), ...world.extraColliders]);
   if (ev === 'respawn') say('重整旗鼓——回到平台', 2);
@@ -244,9 +244,9 @@ function updateHud(dt, blindK) {
   let hint = '';
   if (S.stage === 'outside') hint = nearDoor() ? '按 E（或點擊）推開大門' : world.court.door.target ? '大門向院內開了——走進院子' : '院牆南面正中是 Boss 大門：走到門前';
   else if (S.stage === 'inside' && ph === 0) hint = '大門在身後闔上。繞過方池，走上殿前平台。';
-  else if (S.view === 'obs') hint = ph === 2 ? '從高處往下看：水下的黑影轉向哪座燈籠，就是下一口的目標。V 回平台，站到那座燈籠前面向池舉盾。' : '觀測亭視角主要在 Phase 2 使用。';
-  else if (ph === 1) hint = '看地上條紋光影被切斷的方向躲；立身前撲時正面舉盾擋下→腹甲朝天。';
-  else if (ph === 2) hint = '平台上只看得到倒影。V 切到觀測亭看水下黑影；在該燈籠前面向池舉盾（右鍵／K）。';
+  else if (S.view === 'obs') hint = ph === 2 ? '從高處往下看：水下的黑影轉向哪座燈籠，就是下一口的目標。V 回平台，站到那座燈籠前面向池招架。' : '觀測亭視角主要在 Phase 2 使用。';
+  else if (ph === 1) hint = '看地上條紋光影被切斷的方向躲；立身前撲時正面招架擋下→腹甲朝天。';
+  else if (ph === 2) hint = '平台上只看得到倒影。V 切到觀測亭看水下黑影；在該燈籠前面向池招架（右鍵／K）。';
   else if (ph === 3) hint = '前搖只有 0.8 秒。把牠引向殘碑，撞上會卡住 3 秒。';
   setText(hud.hint, hint);
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) hud.msg.hidden = true; }
