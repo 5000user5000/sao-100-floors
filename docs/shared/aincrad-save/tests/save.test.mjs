@@ -1495,13 +1495,16 @@ test('從 key_items[] 移除時，舊資料裝著的欄位也卸下', async () =
   assert.equal((await reopen(s, adapter)).inventory.equipped.main_hand, null);
 });
 
-test('addKeyItem 把舊項目搬進 key_items[] 時卸下', async () => {
+test('addKeyItem 把裝著的舊資料搬進 key_items[]：玩家仍持有，不卸下', async () => {
   const { adapter, s } = seeded([{ item_id: 'k', qty: 1 }], {}, { main_hand: 'k' });
   await okPatch(s, (w) => { assert.equal(w.addKeyItem({ item_id: 'k' }), true); });
-  assert.equal((await reopen(s, adapter)).inventory.equipped.main_hand, null);
+  const d = await reopen(s, adapter);
+  assert.equal(d.inventory.items.length, 0);
+  assert.equal(d.key_items.length, 1);
+  assert.equal(d.inventory.equipped.main_hand, 'k');
 });
 
-test('舊資料裝著沒分類的物品：移除或搬走後只剩同 ID 素材就卸下，還有舊物品、劇情物品或裝備時不卸下', async () => {
+test('舊資料裝著沒分類的物品：移除後只剩同 ID 素材就卸下，還有舊物品、劇情物品或裝備時不卸下', async () => {
   const old = { item_id: 'x', qty: 1 };
   const mat = { item_id: 'x', qty: 1, category: 'material', key_item: false };
   const key = [{ item_id: 'x', qty: 1 }];
@@ -1518,10 +1521,10 @@ test('舊資料裝著沒分類的物品：移除或搬走後只剩同 ID 素材�
   assert.equal(await hand([mat, old], sell), null, 'removeItem 扣掉後只剩素材');
   assert.equal(await hand([old, mat], first), null, 'removeItemAt 移除後只剩素材');
   assert.equal(await hand([mat], give, key), null, '交出 key_items[] 那件，只剩素材');
-  assert.equal(await hand([old, mat], (w) => w.addKeyItem({ item_id: 'x' })), null, '搬進 key_items[] 後不能裝');
   assert.equal(await hand([{ ...old, qty: 2 }, mat], give), 'x', '還有一件舊物品');
   assert.equal(await hand([old, mat], sell), 'x', '扣的是素材');
   assert.equal(await hand([old, mat], give, key), 'x', '移除 key_items[] 那件，舊物品還在');
+  assert.equal(await hand([old, mat], (w) => w.addKeyItem({ item_id: 'x' })), 'x', '搬進 key_items[]，玩家仍持有');
   assert.equal(await hand([old, { ...mat, category: 'equipment' }], give), 'x', '還有裝備');
   assert.equal(await hand([{ ...mat, category: 'equipment' }, { ...mat, category: 'equipment', key_item: true }], first), 'x', '還有可裝備的劇情物品');
 });

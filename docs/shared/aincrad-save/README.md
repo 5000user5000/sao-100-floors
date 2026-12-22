@@ -75,7 +75,7 @@ await startFloor();
 | `enterFloor()`、`clearBoss()` | 只作用在本層。`enterFloor()` 只記錄目前所在樓層，不會解鎖；只有 `clearBoss()` 會解鎖下一層 |
 | `addLastAttackBonus(id)` | 記錄拿到的最後一擊獎勵（LA）ID，只增不減、自動去重；獎勵物品本身仍用 `addItem` 放進背包 |
 
-**自動卸下**：`removeItem`、`removeItemAt`、`removeKeyItem`，以及 `addKeyItem` 把舊資料從 `inventory.items` 搬到 `key_items[]` 時，如果移掉了最後一件同 ID 的裝備（`category: 'equipment'`）或劇情物品（含沒標記也沒分類的舊資料），或背包裡已經沒有任何同 ID 的物品，指著這個 ID 的裝備欄會在同一次寫入裡設成 `null`。`inventory.items` 裡還有同 ID 的裝備或劇情物品時不動；搬進 `key_items[]` 的不能裝，不算還在。回 `false` 或整筆被拒絕時也不動。
+**自動卸下**：`removeItem`、`removeItemAt`、`removeKeyItem` 移掉最後一件同 ID 的裝備或劇情物品，或背包裡已經沒有同 ID 的物品時，指著它的裝備欄會在同一次寫入裡設成 `null`。還有同 ID 的裝備或劇情物品時不動；`addKeyItem` 把舊資料搬進 `key_items[]` 也不動，因為玩家仍持有它（但卸下後就不能再用 `equip` 裝回）。回 `false` 或整筆被拒絕時也不動。
 
 寫回前會再檢查一次：別層的旗標、別層的 `floorNNN_world`、最上層的鍵和關鍵物品都沒有被動到，而且最後要寫的內容（含版本、修訂號）符合 `save-schema.json` 每個已定義的欄位；看不懂的擴充欄位照樣保留。不合格就整筆放棄，原本的存檔不變，`patch` 回傳 `{ ok: false, status: 'rejected', reason }`。`patch` 的回呼必須是同步函式。參數有效時，模組的方法不丟例外：存檔資料的問題回傳結果物件，儲存裝置的問題走上面的降級流程（`openSave` 收到不合法的樓層編號或 `fallback` 仍會丟出）。
 

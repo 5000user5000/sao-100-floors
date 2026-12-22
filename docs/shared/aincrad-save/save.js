@@ -200,9 +200,9 @@ function makeWriter(doc, me, floor, log) {
   const keyIds = () => new Set(doc.key_items.map((k) => k.item_id));
   // 關鍵物品有兩個位置：最上層 key_items[]，或舊資料在 inventory.items 標了 key_item: true
   const isKey = (id) => keyIds().has(id) || doc.inventory.items.some((it) => it.item_id === id && it.key_item === true);
-  // 背包裡還有沒有可能穿在身上的同 ID 物品：裝備，或舊資料裡的劇情物品（舊版 equip 不檢查，可能裝著它）
-  const wearable = (id) => doc.inventory.items.some((it) => it.item_id === id && (it.category === 'equipment' || it.key_item === true || isUntagged(it)));
-  // 移除物品後呼叫（was：移除前有沒有這種物品）。最後一件沒了，或同 ID 完全沒了，就卸下
+  // 穿在身上的東西是否還在：劇情物品（含還沒標記、沒分類的舊資料），或背包裡分類為裝備的同 ID 物品
+  const wearable = (id) => hasKeyItem(doc, id) || doc.inventory.items.some((it) => it.item_id === id && it.category === 'equipment');
+  // 移除物品後呼叫（was：移除前的 wearable）。最後一件沒了，或同 ID 完全沒了，就在同一次寫入裡卸下
   const unequipGone = (id, was) => {
     if (wearable(id) || (!was && doc.inventory.items.some((it) => it.item_id === id))) return;
     for (const slot of EQUIP_SLOTS) if (doc.inventory.equipped[slot] === id) doc.inventory.equipped[slot] = null;
@@ -308,11 +308,7 @@ function makeWriter(doc, me, floor, log) {
       if (doc.inventory.items.some((it) => it.item_id === item_id && it.key_item === true && CATEGORIES.includes(it.category))) return false;
       // 過渡期：若舊存檔把它放在 items，搬一個過來（不碰一般物品）
       const i = legacyKeyIndex(doc.inventory.items, item_id);
-      if (i >= 0) {
-        const was = wearable(item_id);
-        if (--doc.inventory.items[i].qty === 0) doc.inventory.items.splice(i, 1);
-        unequipGone(item_id, was);
-      }
+      if (i >= 0 && --doc.inventory.items[i].qty === 0) doc.inventory.items.splice(i, 1);
       const entry = { item_id, qty: 1, from_floor: floor, obtained_at_iso: new Date().toISOString() };
       if (name_zh) entry.name_zh = name_zh;
       if (name_en) entry.name_en = name_en;
@@ -323,7 +319,7 @@ function makeWriter(doc, me, floor, log) {
     removeKeyItem(item_id, { reason } = {}) {
       if (typeof reason !== 'string' || !reason.trim()) throw new Error('removeKeyItem needs a story reason');
       const i = doc.key_items.findIndex((k) => k.item_id === item_id);
-      const was = i >= 0 || wearable(item_id);
+      const was = wearable(item_id);
       if (i >= 0) {
         doc.key_items.splice(i, 1);
       } else {
