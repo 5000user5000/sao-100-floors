@@ -65,12 +65,17 @@ async function initFloor090World() {
         _isSoftwareRenderer = true;
         return true;
       }
-      if (/NVIDIA|GeForce|RTX|GTX|Quadro|Radeon\s+(RX|Pro)|Arc\s+[AB][57]\d\d|Apple\s+M\d+\s+(Pro|Max|Ultra)/i.test(gpuStr)) {
-        return false;
-      }
-      return /Intel|UHD|Iris|HD\s+Graphics|Radeon\(TM\)\s+Graphics|Radeon\s+Graphics|Vega|7[468]0M|6[68]0M|Mali|Adreno/i.test(gpuStr);
+      const isMobileUa = typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+      if (isMobileUa) return true;
+      // 明確獨立顯卡白名單（未識別型號、Apple GPU、無尾綴 Apple M1-M4、Radeon 880M/890M、Arc 140V 等一律預設走 igpu_balanced，玩家仍可於右上手動切「精細」）
+      const isExplicitDiscrete =
+        (!/Tegra/i.test(gpuStr) && /\b(?:NVIDIA|GeForce|RTX|GTX|Quadro)\b/i.test(gpuStr)) ||
+        /\bRadeon\s+(?:RX\s+\d|Pro\s+[WXVE]?\d)/i.test(gpuStr) ||
+        /\bArc(?:\(TM\))?\s+[AB][57]\d\d\b/i.test(gpuStr) ||
+        /\bApple\s+M\d+\s+(?:Pro|Max|Ultra)\b/i.test(gpuStr);
+      return !isExplicitDiscrete;
     } catch {
-      return false;
+      return true;
     }
   })();
 
