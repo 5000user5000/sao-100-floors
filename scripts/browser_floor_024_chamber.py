@@ -18,7 +18,7 @@ COST = """async () => {
   return [whole[1]-bare[1],whole[2]-bare[2]];
 }"""
 # Map x, y, height and yaw: from the hall door, the south walkway, each platform, and the travel stone.
-VIEWS = [(0, 2961, 6.8, -1.57), (0, 2978, 5.2, -1.57), (24, 2990, 6.8, 0), (-24, 2990, 6.8, 3.14), (0, 3020, 6.8, 1.57), (-12.6, 2941, 5.2, -2.16)]
+VIEWS = [(0, 2961, 6.8, -1.57), (0, 2978, 5.2, -1.57), (24, 2990, 6.8, 0), (-24, 2990, 6.8, 3.14), (0, 3020, 6.8, 1.57), (-12.6, 2941, 5.2, -2.16), (-12.1, 2943.2, 5.2, -1.57)]
 
 
 def place(page, x, y, level):
@@ -30,7 +30,7 @@ def count(page):
 
 
 def visit(page):
-    place(page, -12.6, 2941, 5.2)
+    place(page, -12.1, 2943.2, 5.2)
     page.wait_for_function(HERE, timeout=90000)
     page.wait_for_timeout(700)
 

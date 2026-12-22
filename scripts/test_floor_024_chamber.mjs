@@ -117,6 +117,6 @@ test('the outline, the fighting ground and the place stay as specified and close
   assert.ok(arena.ground.length >= 1 && arena.refuge.length >= 4);
   assert.ok(inside(toMap([0,-20.8]),arena.ground.flat().length > 0 ? arena.ground[0] : []) || arena.ground.some(r => inside(arena.wake,r)));
   assert.equal(shapesJson.places['bellback-arena'],undefined,'the place opens with the side canal flag, not before');
-  assert.deepEqual(spot.arrive,[-12.6,2941]);
+  assert.deepEqual(spot.arrive,[-12.1,2943.2]);
   for (const b of barriers) assert.ok(b.top > b.foot);
 });
