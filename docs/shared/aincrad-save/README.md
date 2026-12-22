@@ -14,6 +14,7 @@
   - 還沒讀到過主檔（例如私密瀏覽、資料庫版本衝突）：不知道正式存檔裡有什麼，`load()` 回報 `unavailable`。`fallback: 'memory'` 時，樓層可以在提示之後用 `patch()` 開一份臨時存檔讓玩家繼續玩。
   - 交易沒有成功提交時，`patch()` 的回呼不會再跑一次：同一份結果直接放進記憶體，回傳 `persistent: false`。重新開始、匯入的交易失敗時回報 `unavailable`，原主檔不變。
   - 臨時進度只能由玩家用 `exportFile()`／`importFile()` 明確匯出、匯入。
+  - **降級後，這個分頁看到的可能比正式主檔舊**：降級前已送出的寫入可能較晚才成功（那次結果會回報 `persistent: true`），別的分頁也可能寫了新進度，`load()` 都讀不到。要回到正式進度，請重新整理，或開新的 session 再 `load()`。把降級時匯出的檔案匯回去會整份換掉正式主檔（原本的進隔離區），所以要先用新的 session 讀出正式進度，讓玩家比較後再確認。
 - **暫存模式**（`save.startTemp()`）：舊鍵長期讀不到（`legacy-unreadable`）時，讓玩家先用一份暫存存檔玩。
   - 由樓層在玩家確認後明確呼叫，不會自動開。建議在 `legacy-unreadable` 的畫面放兩個按鈕：「重試」（再呼叫 `load()`）和「暫存遊玩」（確認後呼叫 `startTemp()`）。
   - 前置條件：這個 session 先遇過 `legacy-unreadable`，而且正式主檔仍是空的，也不是唯讀 session、尚未降級。不符時回 `{ ok: false, status: 'rejected', reason }`，`reason` 是 `not-needed`、`main-exists`、`degraded` 或 `session`。重複呼叫不會重置暫存內容。
