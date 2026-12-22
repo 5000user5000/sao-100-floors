@@ -119,6 +119,12 @@ export function applyBossMaterials(rig) {
     patch(base, `bx-${nm}-hind-v6`, SKIN_SCALES(plate ? 6.0 : 4.2, '0.86', plate ? 0.25 : 0.75));
     for (const o of list) { restPos(o, rootInv); if (fore.has(o)) o.material = front; }
     rig.mats.add(front);
+    if (!plate) {   // v7：頭與頸的皮膚改細紋、淺縫，讓大片頭甲與頸部皺褶（幾何）當主角
+      const hn = base.clone(); hn.name = nm + '_head'; patch(hn, `bx-${nm}-head-v7`, SKIN_SCALES(7.5, '1.0', 0.35));
+      const legs = new Set(); for (const k of ['foreL', 'foreR']) if (rig[k]) rig[k].traverse((o) => legs.add(o));
+      for (const o of list) if (fore.has(o) && !legs.has(o)) o.material = hn;
+      rig.mats.add(hn);
+    }
   }
 
   // ---- 1. 殼：天青釉（v5 連續穹頂；盾片只用淺刻線＋生長紋＋色調畫在殼面上，不挖縫） ----
@@ -150,6 +156,15 @@ export function applyBossMaterials(rig) {
   for (const nm of ['M_bixi_plastron', 'M_bixi_claw', 'M_bixi_eye', 'M_bixi_iris']) {
     const list = byName.get(nm); if (!list) continue;
     for (const m of new Set(list.map((o) => o.material))) patch(m, 'bx-flat-' + nm, {});
+  }
+
+  // ---- 角質喙（v7）：低對比的橫向生長層紋 ----
+  for (const o of byName.get('M_bixi_beak') || []) {
+    restPos(o, rootInv);
+    patch(o.material, 'bx-beak-v7', {
+      vert: 'attribute vec3 aBxP; varying vec3 vBxP;', vertMain: 'vBxP = aBxP;', frag: 'varying vec3 vBxP;',
+      afterColor: 'diffuseColor.rgb *= 0.86 + 0.22 * bxNoise(vBxP * vec3(2.5, 9.0, 5.0)) + 0.06 * bxNoise(vBxP * 17.0);',
+    });
   }
 
   // ---- 3. 碑：石灰白粗石 ----
