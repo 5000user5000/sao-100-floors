@@ -10,6 +10,7 @@ import {LAYOUT, rng, rect, hollowLots, ridgeLots} from './hollow-layout.js';
 import {makeNpcs, makeCanvasTex} from './hollow-npc.js';
 import {buildHouse, houseDesign, crateStack, makeSink} from './buildings.js';
 import {buildPillars, makePillarMaterial} from './pillars.js';
+import {buildHollowGround} from './hollow-ground.js';
 import {place as placePlayer} from '../walk3d.js';
 
 export const SCENE_ID = 'white-lamp-hollow';
@@ -308,6 +309,7 @@ export function makeHollowScene3D(){
     for (const [k, a] of SOL) B[k](...a);
     B.flush(group, mat, {chunk: 32});
     S.buildStats = S.hollowSink.flush();
+    S.ground = buildHollowGround({THREE: T, group, batcher: B, mat, fogMats, groundY, HL, pillars, spec: G.spec});   // the trodden paths, scree, moss, the sixty white discs (hollow-ground.js)
 
     // ---- glow over the Hollow, seen from the ridge: "the only patch of pure white on the valley floor" ----
     {
@@ -388,6 +390,7 @@ export function makeHollowScene3D(){
     S.yS = S.yS === null ? y : S.yS + (y - S.yS) * Math.min(1, dt * 14);
     cam.pos.set(pl.metres, S.yS, pl.z);
 
+    S.ground.update(L, G.state.clock.tMin, pl.metres, pl.z);
     S.glowMat.color.setScalar(1 - 0.65 * L.noon);   // emissive things dim by day
     const col = {coloured: 0xffb44a, white: 0xeef3ff}[pl.lamp]; S.lantern.intensity = col ? 40 : 0; if (col) S.lantern.color.setHex(col);   // the player's own lantern
     S.lantern.position.set(pl.metres, S.yS + 1.4, pl.z);
