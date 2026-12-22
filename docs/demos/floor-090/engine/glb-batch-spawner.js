@@ -8,8 +8,10 @@
  */
 
 import * as THREE from 'three';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { getSmartGltfLoader } from '../../floor-001/glb-rig-loader.js';
 import { loadSharedPbrTexture } from './pbr-materials.js';
+import { injectWarmFieldIntoStandardMaterial } from './world-warm-field.js';
 
 const DEMO_ROOT_BASE = new URL('../', import.meta.url);
 // 主倉共用冬日素材包（docs/shared/winter-christmas-pack/）完整 46 件白名單自動路由表：
@@ -72,19 +74,96 @@ function resolveSharedWinterPackUrl(relativeUrl) {
   return relativeUrl;
 }
 const _glbCache = new Map();
+const _rawGltfUrlCache = new Map();
 const _nativeEmissiveMaterials = new Set();
 const _cullTrackedObjects = [];
 const _pendingColliderPromises = [];
+const _pendingVisualPromises = [];
 const _glbColliderMeshes = [];
+const _trackedVramTextures = new Set();
+let _estimatedGlbVramBytes = 0;
+let _ktx2Initialized = false;
 const _hiddenColliderMat = new THREE.MeshBasicMaterial({ visible: false });
 let _sharedPineAlphaTex = null;
 
-/** 等待所有標記 collide / colliderUrl 的 .glb 真實貼身碰撞體載入完畢並回傳供 MeshBVH 重建 */
+const _allowNative2k = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('texTier') === 'native';
+
+export function initFloor090Ktx2Support(renderer) {
+  if (_ktx2Initialized || !renderer) return;
+  _ktx2Initialized = true;
+  try {
+    const ktx2 = new KTX2Loader()
+      .setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/')
+      .detectSupport(renderer);
+    const smartLoader = getSmartGltfLoader();
+    if (smartLoader && typeof smartLoader.setKTX2Loader === 'function') {
+      smartLoader.setKTX2Loader(ktx2);
+    }
+  } catch (err) {
+    console.warn('[F090] KTX2Loader init fallback to WebP:', err);
+  }
+}
+
+function enforceTextureVramBudget(tex, maxDim) {
+  if (!tex || !tex.image || tex.isCompressedTexture || tex.isDataTexture) {
+    if (tex && tex.image && !_trackedVramTextures.has(tex)) {
+      _trackedVramTextures.add(tex);
+      const w = tex.image.width || 512;
+      const h = tex.image.height || 512;
+      const bpp = tex.isCompressedTexture ? 1.0 : 4.0;
+      _estimatedGlbVramBytes += Math.round(w * h * bpp * 1.3333);
+    }
+    return;
+  }
+  const img = tex.image;
+  const w = img.width || img.naturalWidth || 0;
+  const h = img.height || img.naturalHeight || 0;
+  if (!_allowNative2k && w > 0 && h > 0 && (w > maxDim || h > maxDim) && !tex.userData?._f090Downsampled) {
+    const scale = maxDim / Math.max(w, h);
+    const nw = Math.max(16, Math.round(w * scale));
+    const nh = Math.max(16, Math.round(h * scale));
+    try {
+      const cvs = typeof OffscreenCanvas !== 'undefined'
+        ? new OffscreenCanvas(nw, nh)
+        : Object.assign(document.createElement('canvas'), { width: nw, height: nh });
+      const ctx = cvs.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(img, 0, 0, nw, nh);
+        if (typeof img.close === 'function') {
+          try { img.close(); } catch {}
+        }
+        tex.image = cvs;
+        tex.userData = tex.userData || {};
+        tex.userData._f090Downsampled = true;
+        tex.needsUpdate = true;
+      }
+    } catch {}
+  }
+  if (!_trackedVramTextures.has(tex)) {
+    _trackedVramTextures.add(tex);
+    const fw = tex.image?.width || w || 512;
+    const fh = tex.image?.height || h || 512;
+    _estimatedGlbVramBytes += Math.round(fw * fh * 4.0 * 1.3333);
+  }
+}
+
+export function getEstimatedGlbVramMB() {
+  return Number((_estimatedGlbVramBytes / (1024 * 1024)).toFixed(1));
+}
+
 export async function waitForAllGlbColliders() {
   if (_pendingColliderPromises.length > 0) {
     await Promise.allSettled(_pendingColliderPromises);
   }
   return _glbColliderMeshes.slice();
+}
+
+export async function waitForAllGlbVisuals() {
+  let prevLen = -1;
+  while (_pendingVisualPromises.length !== prevLen) {
+    prevLen = _pendingVisualPromises.length;
+    await Promise.allSettled(_pendingVisualPromises.slice());
+  }
 }
 let _lastCullCamX = 1e9;
 let _lastCullCamY = 1e9;
@@ -222,9 +301,9 @@ export function injectGlbStratosphereFrost(
   const autoGlowFlag = autoWinFlag || lampFlag > 0 ? 1 : 0;
   const windFlag = windSway > 0.001 ? 1 : 0;
   const ditherFlag = cameraDither ? 1 : 0;
-  // 效能關鍵（根治轉視角凍結）：浮點參數全走 uniform，嚴格收斂 Shader Program 變體數！
+  // [v3.1 Uber-Shader 收斂] 將粗糙度鎖定轉為 uniform 並收斂 Program Key，配合全資產 compileAsync 預熱
   mat.customProgramCacheKey = () =>
-    `f090-glb-pbr-v21-d${detailSuite ? 1 : 0}-r${roughFlag}-e${autoWinFlag}-m${mullionFlag}-l${lampFlag}-w${windFlag}-c${ditherFlag}`;
+    `f090-glb-uber-v24-d${detailSuite ? 1 : 0}-e${autoWinFlag}-m${mullionFlag}-l${lampFlag}-w${windFlag}-c${ditherFlag}`;
 
   mat.onBeforeCompile = (shader) => {
     if (detailSuite) {
@@ -244,6 +323,7 @@ export function injectGlbStratosphereFrost(
     shader.uniforms.uGlbAoHeight = { value: aoHeight };
     shader.uniforms.uGlbAoStrength = { value: aoStrength };
     shader.uniforms.uGlbSnowShadowTint = _sharedGlbSnowShadowTintUniform;
+    shader.uniforms.uGlbRoughLockWeight = { value: roughFlag ? 0.72 : 0.0 };
     if (autoGlowFlag) {
       shader.uniforms.uGlbAutoEmissiveStrength = _sharedGlbAutoEmissiveUniform;
     }
@@ -309,6 +389,7 @@ export function injectGlbStratosphereFrost(
          uniform float uGlbAoHeight;
          uniform float uGlbAoStrength;
          uniform vec3 uGlbSnowShadowTint;
+         uniform float uGlbRoughLockWeight;
          ${autoGlowFlag ? `uniform float uGlbAutoEmissiveStrength;` : ''}
          ${lampFlag > 0 ? `uniform float uGlbLampMinY;` : ''}
          ${detailSuite ? `
@@ -520,8 +601,8 @@ export function injectGlbStratosphereFrost(
          #ifndef USE_EMISSIVEMAP
            if (glbWinMask > 0.10) {
              float wCore = smoothstep(0.10, 0.58, glbWinMask);
-             vec3 warmHearthGlow = mix(vec3(0.78, 0.048, 0.001), vec3(0.96, 0.145, 0.003), smoothstep(0.22, 0.88, glbWinMask));
-             totalEmissiveRadiance = mix(totalEmissiveRadiance, warmHearthGlow * clamp(uGlbAutoEmissiveStrength, 0.48, 0.66), wCore * glbWinMullionAtten);
+             vec3 warmHearthGlow = mix(vec3(0.86, 0.14, 0.008), vec3(1.10, 0.27, 0.022), smoothstep(0.22, 0.88, glbWinMask));
+             totalEmissiveRadiance = mix(totalEmissiveRadiance, warmHearthGlow * clamp(uGlbAutoEmissiveStrength * 0.92, 0.28, 1.18), wCore * glbWinMullionAtten);
            }
          #else
            totalEmissiveRadiance *= glbWinMullionAtten;
@@ -549,9 +630,10 @@ export function injectGlbStratosphereFrost(
       .replace(
         '#include <metalnessmap_fragment>',
         `#include <metalnessmap_fragment>
-         ${lockStoneRoughness ? `
-         float glbStoneRoughTarget = clamp(roughnessFactor, 0.74, 0.92);
-         roughnessFactor = mix(roughnessFactor, glbStoneRoughTarget, (1.0 - metalnessFactor) * 0.72);` : ''}`
+         if (uGlbRoughLockWeight > 0.001) {
+           float glbStoneRoughTarget = clamp(roughnessFactor, 0.74, 0.92);
+           roughnessFactor = mix(roughnessFactor, glbStoneRoughTarget, (1.0 - metalnessFactor) * uGlbRoughLockWeight);
+         }`
       );
 
     if (detailSuite) {
@@ -599,6 +681,7 @@ export function injectGlbStratosphereFrost(
       );
     }
   };
+  injectWarmFieldIntoStandardMaterial(mat, 'vGlbWorldP', 'vGlbWorldN');
   mat.needsUpdate = true;
   return mat;
 }
@@ -954,12 +1037,56 @@ export function loadCachedGlb(
 
   const url = new URL(relativeUrlFromDemoRoot, DEMO_ROOT_BASE).href;
   const loader = getSmartGltfLoader();
+  const isLodOrSmallProp = !isArch || /_lod\d*\.glb$/i.test(relativeUrlFromDemoRoot) || relativeUrlFromDemoRoot.includes('/props/');
+  const vramMaxDim = isColliderOnly ? 256 : (isLodOrSmallProp ? 512 : 1024);
 
-  const promise = new Promise((resolve) => {
-    loader.load(
-      url,
-      (gltf) => {
-        const sceneRoot = gltf.scene;
+  let rawPromise = _rawGltfUrlCache.get(relativeUrlFromDemoRoot);
+  if (!rawPromise) {
+    rawPromise = new Promise((resRaw) => {
+      loader.load(
+        url,
+        (gltf) => {
+          if (gltf?.scene) {
+            gltf.scene.traverse((n) => {
+              if (!n.isMesh || !n.material) return;
+              const mats = Array.isArray(n.material) ? n.material : [n.material];
+              for (const m of mats) {
+                if (!m) continue;
+                for (const tk of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) {
+                  if (m[tk]) enforceTextureVramBudget(m[tk], vramMaxDim);
+                }
+              }
+            });
+          }
+          resRaw(gltf);
+        },
+        undefined,
+        (err) => {
+          console.warn(`[Floor090 GLB] Failed to load ${relativeUrlFromDemoRoot}:`, err);
+          resRaw(null);
+        }
+      );
+    });
+    _rawGltfUrlCache.set(relativeUrlFromDemoRoot, rawPromise);
+  }
+
+  const promise = rawPromise.then((rawGltf) => {
+    if (!rawGltf || !rawGltf.scene) return null;
+    const sceneRoot = rawGltf.scene.clone(true);
+    const clonedMatMap = new Map();
+    sceneRoot.traverse((n) => {
+      if (!n.isMesh || !n.material) return;
+      const cloneMat = (m) => {
+        if (!m) return m;
+        if (clonedMatMap.has(m)) return clonedMatMap.get(m);
+        const cm = m.clone();
+        clonedMatMap.set(m, cm);
+        return cm;
+      };
+      n.material = Array.isArray(n.material) ? n.material.map(cloneMat) : cloneMat(n.material);
+    });
+    return new Promise((resolve) => {
+      {
         sceneRoot.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(sceneRoot);
         const lampProf = isColliderOnly ? { kind: 0, minY: 0.0 } : detectGlbLampProfile(relativeUrlFromDemoRoot, box);
@@ -1018,13 +1145,8 @@ export function loadCachedGlb(
         });
 
         resolve({ sceneRoot, box, size, center, primitives });
-      },
-      undefined,
-      (err) => {
-        console.warn(`[Floor090 GLB] Failed to load ${relativeUrlFromDemoRoot}:`, err);
-        resolve(null);
       }
-    );
+    });
   });
 
   _glbCache.set(cacheKey, promise);
@@ -1261,6 +1383,7 @@ export async function spawnGlbClones(
     }
     return spawned;
   })();
+  _pendingVisualPromises.push(task);
   if (collide || colliderUrl) _pendingColliderPromises.push(task);
   return task;
 }
@@ -1529,6 +1652,7 @@ export async function spawnGlbInstanced(
   }
   return created;
   })();
+  _pendingVisualPromises.push(task);
   if (collide || colliderUrl) _pendingColliderPromises.push(task);
   return task;
 }
@@ -1625,7 +1749,10 @@ export function spawnGlbLodInstanced(
     state.lastCamY = camY;
     state.lastCamZ = camZ;
 
-    const lodDistSq = lodDistance * lodDistance;
+    const enterHiDist = Math.max(24.0, lodDistance - 6.0);
+    const enterLoDist = lodDistance + 6.0;
+    const enterHiSq = enterHiDist * enterHiDist;
+    const enterLoSq = enterLoDist * enterLoDist;
 
     for (const sec of state.sectors) {
       const sdx = camX - sec.cx;
@@ -1682,7 +1809,11 @@ export function spawnGlbLodInstanced(
         const dx = camX - it.x;
         const dy = camY - it.y;
         const dz = camZ - it.z;
-        if (dx * dx + dy * dy + dz * dz < lodDistSq) {
+        const dSq = dx * dx + dy * dy + dz * dz;
+        const wasHi = Boolean(it._isHi);
+        const nowHi = force ? (dSq < enterHiSq) : (wasHi ? (dSq < enterLoSq) : (dSq < enterHiSq));
+        it._isHi = nowHi;
+        if (nowHi) {
           for (const inst of sec.hiMeshes) inst.setMatrixAt(hiCount, it.matrix);
           hiCount++;
         } else {
@@ -1787,6 +1918,7 @@ export function spawnGlbLodInstanced(
     state.ready = true;
     applySectorLod(state.lastCamX < 1e8 ? state.lastCamX : 0, state.lastCamY < 1e8 ? state.lastCamY : 6, state.lastCamZ < 1e8 ? state.lastCamZ : 686, true);
   });
+  _pendingVisualPromises.push(lodLoadTask);
   if (colliderUrl) _pendingColliderPromises.push(lodLoadTask);
 
   return {

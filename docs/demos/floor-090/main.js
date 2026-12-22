@@ -16,8 +16,9 @@ import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js?v=
 import { FLOOR_META } from './config/world-data.js';
 import { createAssetSlotRegistry } from './engine/asset-slots.js';
 import { createFloor090PbrMaterials, setupSharedHdriEnvironment } from './engine/pbr-materials.js';
-import { setNativeGlbEmissiveMultiplier, spawnGlbClones, updateGlbDistanceCulling, updateGlbShaderTime, waitForAllGlbColliders } from './engine/glb-batch-spawner.js';
-import { buildTerrainAndSlabGroup, createBVHCollisionWorld, sampleSurfaceType, setTerrainSculpts } from './engine/terrain-collision.js';
+import { getEstimatedGlbVramMB, initFloor090Ktx2Support, setNativeGlbEmissiveMultiplier, spawnGlbClones, updateGlbDistanceCulling, updateGlbShaderTime, waitForAllGlbColliders, waitForAllGlbVisuals } from './engine/glb-batch-spawner.js';
+import { buildTerrainAndSlabGroup, createBVHCollisionWorld, getTerrainHeight, sampleSurfaceType, setTerrainSculpts } from './engine/terrain-collision.js';
+import { bakeFloor090WarmLightField, createF090DprGovernor, createSunShadowThrottleController, setWarmFieldGlowScale } from './engine/world-warm-field.js';
 import { createAtmosphereSystem } from './engine/atmosphere.js';
 import { createFloor090WinterAudio } from './engine/winter-audio.js';
 import { createFloor090BgmPlayer } from './engine/bgm-player.js';
@@ -66,6 +67,8 @@ async function initFloor090World() {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // 關閉 autoReset 以便跨多通後處理統計整幀真實 3D Draw Calls 與三角面數
   renderer.info.autoReset = false;
+  initFloor090Ktx2Support(renderer);
+  const shadowThrottle = createSunShadowThrottleController(renderer);
   applyQualityTier('auto');
 
   const scene = new THREE.Scene();
@@ -99,11 +102,13 @@ async function initFloor090World() {
   const lower89Abyss = buildLower89StarlightAbyss(worldRoot, { scene });
   const outskirts = buildOutskirtsAndBoss(worldRoot, slotRegistry);
 
-  const { group: terrainGroup, topMesh: terrainTopMesh } = buildTerrainAndSlabGroup([
+  const allRoadPaintData = [
     ...town.roadPaintData,
     ...outskirts.roadPaintData
-  ]);
+  ];
+  const { group: terrainGroup, topMesh: terrainTopMesh } = buildTerrainAndSlabGroup(allRoadPaintData);
   worldRoot.add(terrainGroup);
+  bakeFloor090WarmLightField(allRoadPaintData, town.dynamicLightAnchors || [], getTerrainHeight);
 
   // 套用 config/scene-overrides.json 中的地標位置／朝向／縮放微調與手動放置資產（於烘焙 BVH 之前執行，確保碰撞同步！）
   if (sceneOverrides?.landmarkOverrides) {
@@ -183,21 +188,51 @@ async function initFloor090World() {
       if (typeof controller !== 'undefined' && controller?.snapPlayerAboveFloor) {
         controller.snapPlayerAboveFloor();
       }
-      // 360° 全城 Shader 預編譯＋分幀 2K 貼圖靜默預上傳（徹底根治第一次轉視角凍結 5 秒！）
-      setTimeout(() => {
+      // [v3.1 硬性框架] 等齊所有視覺 GLB (含 collide:false 及 hiMeshes) 後執行 compileAsync + 四向 64x64 離屏實戰預熱
+      waitForAllGlbVisuals().then(async () => {
         try {
           queueAllSceneTexturesForPreupload();
-          const prevVis = [];
+          const prevStates = [];
           worldRoot.traverse((o) => {
-            if ((o.isMesh || o.isInstancedMesh) && !o.visible && o.material?.visible !== false && o.material?.colorWrite !== false) {
-              prevVis.push(o);
-              o.visible = true;
+            if ((o.isMesh || o.isInstancedMesh) && o.material?.visible !== false && o.material?.colorWrite !== false) {
+              const needVis = !o.visible;
+              const needCnt = o.isInstancedMesh && o.count === 0 && o.instanceMatrix?.count > 0;
+              if (needVis || needCnt) {
+                prevStates.push({ o, vis: o.visible, cnt: o.isInstancedMesh ? o.count : -1 });
+                o.visible = true;
+                if (needCnt) o.count = 1;
+              }
             }
           });
-          renderer.compile(scene, camera);
-          for (let i = 0; i < prevVis.length; i++) prevVis[i].visible = false;
-        } catch {}
-      }, 150);
+          if (typeof renderer.compileAsync === 'function') {
+            await renderer.compileAsync(scene, camera);
+          } else {
+            renderer.compile(scene, camera);
+          }
+          const warmRT = new THREE.WebGLRenderTarget(64, 64);
+          const warmCam = camera.clone();
+          warmCam.position.set(0, 18, 560);
+          const prevRT = renderer.getRenderTarget();
+          for (const [tx, tz] of [[0, 680], [120, 560], [0, 420], [-120, 560]]) {
+            warmCam.lookAt(tx, 12, tz);
+            warmCam.updateMatrixWorld(true);
+            renderer.setRenderTarget(warmRT);
+            renderer.render(scene, warmCam);
+          }
+          renderer.setRenderTarget(prevRT);
+          warmRT.dispose();
+          for (const st of prevStates) {
+            st.o.visible = st.vis;
+            if (st.cnt >= 0) st.o.count = st.cnt;
+          }
+          if (window.__f090Debug) {
+            window.__f090Debug.vramEstimateMB = getEstimatedGlbVramMB();
+            window.__f090Debug.compiledPrograms = renderer.info.programs?.length || 0;
+          }
+        } catch (e) {
+          console.warn('[F090] Async warmup warning:', e);
+        }
+      });
       if (window.__f090Debug) {
         window.__f090Debug.bvhFullReady = true;
         window.__f090Debug.bvhTriangles = bvhStats.triangleCount;
@@ -244,7 +279,7 @@ async function initFloor090World() {
         g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
       }
       for (const k of Object.keys(g.attributes)) {
-        if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
+        if (k !== 'position' && k !== 'normal' && k !== 'uv' && k !== 'tangent' && k !== 'uv1') g.deleteAttribute(k);
       }
       g.morphAttributes = {};
       g.groups = [];
@@ -269,7 +304,9 @@ async function initFloor090World() {
 
     for (const c of candidates) {
       const mat = c.mesh.material;
-      const key = `${c.scope.uuid}::${c.isShadowProxy ? 'SP' : 'ST'}::${mat.uuid}::${c.mesh.castShadow ? 1 : 0}::${c.mesh.receiveShadow ? 1 : 0}`;
+      const gAttr = c.mesh.geometry?.attributes;
+      const attrSig = `T${gAttr?.tangent ? 1 : 0}U${gAttr?.uv1 ? 1 : 0}`;
+      const key = `${c.scope.uuid}::${c.isShadowProxy ? 'SP' : 'ST'}::${mat.uuid}::${c.mesh.castShadow ? 1 : 0}::${c.mesh.receiveShadow ? 1 : 0}::${attrSig}`;
       let arr = groups.get(key);
       if (!arr) { arr = { scope: c.scope, mat, castShadow: c.mesh.castShadow, receiveShadow: c.mesh.receiveShadow, isShadowProxy: c.isShadowProxy, meshes: [] }; groups.set(key, arr); }
       arr.meshes.push(c.mesh);
@@ -326,7 +363,9 @@ async function initFloor090World() {
     }
   });
 
+  const dprGovernor = createF090DprGovernor(renderer, () => hud.prefs.quality);
   applyQualityTier(hud.prefs.quality);
+  dprGovernor.syncTier(hud.prefs.quality);
   useCinemaPipeline = Boolean(cinemaPipeline) && hud.prefs.quality !== 'smooth';
   atmosphere.setTimePhase(atmosphere.getCurrentPhase().id, cinemaPipeline);
 
@@ -462,6 +501,7 @@ async function initFloor090World() {
       });
 
       const lines = [
+        `VRAM_EST_MIB=${getEstimatedGlbVramMB()} | PROGRAMS=${renderer.info.programs?.length || 0}`,
         `NORMAL: calls=${normalCalls} tris=${normalTris}`,
         `RAW_NO_SHADOW: calls=${rawNoShadowCalls} tris=${rawNoShadowTris}`,
         `RAW_WITH_SHADOW: calls=${rawWithShadowCalls} tris=${rawWithShadowTris}`,
@@ -588,6 +628,8 @@ async function initFloor090World() {
       winterAudio.setTimePreset(curPhase.id);
     }
     const townGlowLevel = curPhase?.lanternGlow ?? 1.0;
+    setWarmFieldGlowScale(townGlowLevel);
+    if (buildTerrainAndSlabGroup._setWarmScale) buildTerrainAndSlabGroup._setWarmScale(0.35 + townGlowLevel * 0.72);
     if (town.update) town.update(elapsed, townGlowLevel, camera.position);
     lower89Abyss.update(elapsed, townGlowLevel, camera);
     updateGlbShaderTime(elapsed);
@@ -597,14 +639,15 @@ async function initFloor090World() {
       clockState
     });
     bgmPlayer.update(dt);
-    // 驅動所有真實暖窗、街燈燈芯與火盆炭火進入 Aincrad Cinema Pipeline HDR Selective Bloom 黃金起輝區（零額外 Pass，溫柔電影暖暈！）
     setNativeGlbEmissiveMultiplier(0.42 + townGlowLevel * 1.48);
     atmosphere.update(dt, elapsed, playerState.focusPos, playerState.zone.windFactor);
+    shadowThrottle.update(dt, playerState.focusPos, curPhase?.id || 'evening');
+    dprGovernor.update(rawDt);
 
-    // 後臺分幀預上傳全城 360° 尚未進 VRAM 的 2K 貼圖（每幀僅傳 2 張，避免首轉視角一次性同步上傳卡頓數秒！）
+    // 後臺每幀平穩預上傳 1 張已降採樣／KTX2 貼圖，徹底杜絕 PCIe 顯存峰值阻塞
     if (pendingGpuTextures.length > 0) {
       let uploaded = 0;
-      while (pendingGpuTextures.length > 0 && uploaded < 2) {
+      while (pendingGpuTextures.length > 0 && uploaded < 1) {
         const tex = pendingGpuTextures.shift();
         if (tex && tex.image) {
           try { renderer.initTexture(tex); } catch {}

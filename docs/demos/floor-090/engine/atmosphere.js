@@ -10,7 +10,6 @@
  */
 
 import * as THREE from 'three';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { METRICS, PALETTE, TIME_PHASES } from '../config/world-data.js';
 
 export function createAtmosphereSystem(scene, renderer) {
@@ -49,24 +48,7 @@ export function createAtmosphereSystem(scene, renderer) {
 
   const sunDirVec = new THREE.Vector3(...TIME_PHASES.evening.sunDir).normalize();
 
-  try {
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    pmrem.compileEquirectangularShader();
-    new RGBELoader().load(
-      '../floor-001/textures/pbr/aincrad_sky_1k.hdr',
-      (hdrTex) => {
-        const envRT = pmrem.fromEquirectangular(hdrTex);
-        scene.environment = envRT.texture;
-        if ('environmentIntensity' in scene) {
-          scene.environmentIntensity = 0.42;
-        }
-        hdrTex.dispose();
-        pmrem.dispose();
-      },
-      undefined,
-      () => pmrem.dispose()
-    );
-  } catch {}
+  // [v3.1 框架修正] 統一由 pbr-materials.js 單次載入 HDRI，並於 setTimePhase 依時段控管 environmentIntensity 防正午雪地過曝
 
   // 2. 平流層星海與極光穹頂（下半球直接過渡為高空雲海霧色，杜絕深藍海底感）
   const skyUniforms = {
@@ -716,6 +698,9 @@ export function createAtmosphereSystem(scene, renderer) {
     hemiLight.color.setHex(p.hemiSky);
     hemiLight.groundColor.setHex(p.hemiGround);
     hemiLight.intensity = p.hemiIntensity;
+    if ('environmentIntensity' in scene) {
+      scene.environmentIntensity = phaseId === 'noon' ? 0.44 : (phaseId === 'night' ? 0.62 : 0.52);
+    }
 
     if (cinemaPipeline) {
       cinemaPipeline.setMood(p.pipelineMood);
