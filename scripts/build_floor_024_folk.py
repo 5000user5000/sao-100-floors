@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 
 import bpy
+from mathutils import Vector
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -284,6 +285,101 @@ def greet(p, person, seated):
                         "Hand" + tag: (0, -s * 8 * hello * up, 0), "Head": (-2 * up, 0, s * 6 * up), "Chest": (0, -s * 2 * up, s * 2 * up)}.items():
         pose[bone] = tuple(np.add(pose.get(bone, (0, 0, 0)), turn_))
     return pose
+
+
+def bare_legs(f, look, low, high, color=None, room=.0012):
+    """Shins (or stockings) between the boot and the hem, so the legs run unbroken from the clothes to the shoes."""
+    v = levels(f.body)
+    tone = color or look["skin"]
+    f.shell(("body",), [lambda q: q[:, 2] - low, lambda q: high - q[:, 2], lambda q: .22 - np.abs(q[:, 0])], room,
+            f.rect(60, 60, plain(tone)), smooth=2, rim=0)
+
+
+def satchel(f, under, strap="6A4630", bag="D8C9A6", side=1):
+    """A small cloth bag on the hip and its strap from the other shoulder across the chest."""
+    b, v, tree = f.body, levels(f.body), solid(*under)
+
+    def on(x, z, front, lift):
+        x, _, z = b.follow([[x, 0, z]])[0][0]
+        hit = tree.ray_cast(Vector((x, -front, z)), Vector((0, front, 0)))[0]
+        return np.array([x, (hit.y if hit else 0) - front * lift, z])
+    hip = on(side * .13, v["hips"] + .02, 1, .028)
+    path = [on(-side * .09, v["shoulder"] + .02, -1, .008), on(-side * .09, v["shoulder"] + .02, 1, .010),
+            on(-side * .05, v["shoulder"] - .10, 1, .008), on(side * .03, v["shoulder"] - .24, 1, .008), on(side * .10, v["hips"] + .10, 1, .012), hip + [0, 0, .04]]
+    band = f.rect(24, 120, leather(strap))
+    tube(f, bend(np.array(path), 16), .0075, band, "Chest", 5)
+    sack = f.rect(80, 80, cloth(bag, None, lambda s: [(shadow_hex(bag, .6), .8 * ease(.05, .02, np.abs(s.v - .62)))]))
+    box(f, hip, np.array([.032, .020, .042]), sack, "Hips")
+
+
+def dress_kid_boy(f, look):
+    loose_hair(f, look, side=(-20, -36), wild=1.0, count=11, part=10, fringe=((42, 12), (28, 14), (12, 16), (-4, 14), (-20, 15), (-36, 10)))
+    tunic = waistcoat(f, "3E6E6C", deep=.03, hem=.085, count=0, sign=lambda s: [], bound="E6DCC4", room=.75)
+    shirt(f, "3E6E6C", look["bare"]["neck"], collar=False, room=.004)
+    rolled_sleeves(f, "3E6E6C", solid(tunic), end=1.75, full=.45)
+    legs = trousers(f, "6A4A32", .30)
+    long, sway = skirts(f, tunic, "3E6E6C", .56, .175, folds=.012, count=7)
+    bare_legs(f, look, .0, .32)
+    boots(f, "6A4630", .205, wide=.88, toe=.80, short=True)  # the base leg ends at .12: a sandal would leave a gap
+    rope_belt(f, (tunic, long), waist(tunic))
+    satchel(f, (tunic, long))
+
+
+def dress_kid_girl(f, look):
+    loose_hair(f, look, side=(-30, -40), ends=.010, count=10, part=-4, fringe=((40, 8), (29, 12), (14, 14), (-1, 14), (-17, 13), (-38, 8)))
+    blouse = shirt(f, "EEE6D4", look["bare"]["neck"], collar=False, room=.004)
+    long_sleeves(f, "EEE6D4", "E2D6BC", None, start=.40, room=(.010, .013, .016, .018, .012))
+    top = bodice(f, "D2A23C", lace="D2A23C", deep=.05, wide=.09, straps=True)
+    body = naked(f)
+    long, sway = skirt(f, (body,), "D2A23C", .70, .33, width=.24, trim="9A6A2A", folds=.014, count=9)
+    bare_legs(f, look, .0, .42)
+    bare_legs(f, look, .0, .30, color="EEE6D4", room=.0030)
+    boots(f, "7A5036", .215, wide=.88, toe=.82, short=True)
+    scarf(f, (top, blouse), "A8342C", "A8342C", thick=.016, tail=.08)
+    for side in (1, -1):
+        braid(f, look, [top, blouse], side=side, long=.12, tie_color="E2B83A", tie=.016)
+    basket(f, side="right", fill="fish")
+
+
+def dress_elder_man(f, look):
+    short_hair(f, look)
+    moustache(f, look, 1.3)
+    long_beard(f, look, long=.06)
+    knit_cap(f, "7A3632", "6A2E2A")
+    shirt(f, "2E3650", look["bare"]["neck"])
+    legs = trousers(f, "5E626A", .34)
+    vest = waistcoat(f, "2E3650", deep=.02, hem=.150, count=0, sign=lambda s: [], bound="262C44")
+    long_sleeves(f, "2E3650", "262C44", None, start=.40, room=(.012, .014, .015, .016, .013))  # tucking over the body pushed the hanging sleeve out
+    boots(f, "5A4232", .36, wide=1.02)
+    cane(f)
+
+
+def dress_elder_woman(f, look):
+    bun_hair(f, look)
+    blouse = shirt(f, "E8E0CE", look["bare"]["neck"], collar=False)
+    arms = puffed_sleeves(f, "E8E0CE")
+    top = bodice(f, "E8E0CE", lace="E8E0CE", deep=.03, wide=.08)
+    body = naked(f)
+    long, sway = skirt(f, (body,), "5E3450", .985, .05, width=.32)
+    apron(f, (long,), "7A5240", .985, .32, 64, folds=.007, waves=4, corner=.08, rect=(220, 230), skirt=(long[0], sway))
+    boots(f, "3A2E28", .10, wide=.92, toe=.88, short=True)
+    shawl(f, [top, body, blouse, *worn(f, arms)], "5E6A3A", "4A5430")
+    basket(f, fill="market")
+    glasses(f)
+
+
+def glasses(f, color="5A4630", r=.0150):
+    """Round wire spectacles on the nose, with arms back to the ears."""
+    b, m = f.body, f.body.mark
+    front = b.eye_q[:, 1].min() - .006
+    near = lambda q: b.follow([q])[0][0]  # noqa: E731
+    wire = f.rect(8, 8, plain(color))
+    a = np.linspace(0, 2 * np.pi, 14, endpoint=False)
+    for s in (1, -1):
+        c = np.array([s * abs(m["eye"][0]), front, m["eye"][2]])
+        tube(f, [near(c + [r * math.cos(t), 0, r * math.sin(t)]) for t in a], .0019, wire, "Head", 5, closed=True)
+        tube(f, [near(c + [s * r, 0, .002]), near(c + [s * (r + .012), .02, .003]), near(c + [s * (r + .016), .07, .0])], .0016, wire, "Head", 4)
+    tube(f, [near([abs(m["eye"][0]) - r, front, m["eye"][2] + .002]), near([0, front - .003, m["eye"][2] + .004]), near([-abs(m["eye"][0]) + r, front, m["eye"][2] + .002])], .0016, wire, "Head", 4)
 
 
 def stowed(f, node):

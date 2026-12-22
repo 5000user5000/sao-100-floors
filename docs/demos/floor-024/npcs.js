@@ -15,6 +15,9 @@ export async function loadProps() {
   };
 }
 
+// The lighter twin (<name>_low.glb) of a person off the laptop level.
+export const lodFile = (file, level) => level === 'laptop' ? file : file.replace(/\.glb$/, '_low.glb');
+
 export async function loadNpc(file, position, yaw) {
   const { scene: model, animations } = await getSmartGltfLoader().loadAsync(file);
   model.position.set(...position);

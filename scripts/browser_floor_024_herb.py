@@ -14,6 +14,11 @@ def tap(page, text):
 
 def run(opened):
     with opened(**PHONE) as page:
+        # The 2-second pick and the timing bar are the flow without the shared minigames (browser_floor_024_minigames.py plays those).
+        page.route("**/floor-024/minigame-flag.js", lambda route: route.fulfill(status=200, content_type="text/javascript", body="export const minigames = false;"))
+        page.reload()
+        page.wait_for_function("window.test24 && document.querySelector('output').textContent.includes('WASD')", timeout=90000)
+        assert page.evaluate("test24.life.on") is False
         page.evaluate("window.slot = 8")
         nodes = page.evaluate("test24.herbs.nodes().map(n => ({id:n.id,x:n.at[0],y:n.at[1],state:n.state}))")
         assert len(nodes) >= 10, nodes

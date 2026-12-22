@@ -1,7 +1,12 @@
 // The daily commissions: floors/floor-024/quests/board-templates.md and system-design.md「任務板」. Text, places and rewards are written by hand;
 // only the choice of templates and their parameters is random. Numbers are provisional. No DOM and no Three.js here.
 import { cards as herbCards, giverOf } from './herb-data.js';
-export const types = {patrol:'巡路',talk:'對話',search:'搜尋',collect:'收集',defeat:'擊敗',pick:'抽籤',gather:'採集'};
+import { boardTypes, boardTemplates } from './life-data.js';
+export const types = {patrol:'巡路',talk:'對話',search:'搜尋',collect:'收集',defeat:'擊敗',pick:'抽籤',gather:'採集',...boardTypes};
+// Kinds and templates that need the shared minigames (fishing, brewing, herbs with a quality); never drawn while minigame-flag.js is off.
+export const gameTypes = Object.keys(boardTypes);
+export const needsGames = t => gameTypes.includes(t.type) || Boolean(t.minQuality);
+export const grades = ['poor','normal','good','perfect'];
 export const perDay = 3, changeHour = 4, exp = 10000; // the reward of a template: Col, and `n` pieces of one material (board-templates.md)
 
 // Map metres. A spot is a place to walk to and look at.
@@ -114,7 +119,7 @@ export const templates = {
 // Herb commissions (quests/herb-quests.md): the plant has to be picked after the card is taken; one that was bought does not count.
 const gather = Object.fromEntries(Object.entries(herbCards).map(([id,c]) => ['gather-'+id.slice(5),{type:'gather',title:c.title,giver:c.giver,ask:c.ask,goal:c.goal,
   params:{item:[c.herb],count:c.count},done:c.done,reward:c.reward,night:c.night,low:c.low}]));
-Object.assign(templates,gather);
+Object.assign(templates,gather,boardTemplates);
 // The starter card (board-templates.md「歡迎來到 24 層」): always first on the board until its reward has been claimed once, never drawn.
 // Done by opening the board again after taking it, and handed in at the board itself.
 export const starter = 'welcome-24';
