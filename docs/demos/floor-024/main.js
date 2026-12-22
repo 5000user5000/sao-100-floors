@@ -110,6 +110,7 @@ import { fitCamera } from './camera-clip.js';
 import { feel } from './feel.js';
 import { dummyPieces } from './dummies.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
+import { withPhotoLook } from './photo-look.js';
 import { AincradClock } from '../../shared/sky/sky-core.js';
 import { AincradSky, loadStarData } from '../../shared/sky/sky-render.js';
 import { limitTextures } from './texture-budget.js';
@@ -176,7 +177,7 @@ export async function start() {
   resize();
   addEventListener('resize', resize);
   const unwatchOrientation = watchOrientation();
-  const pipeline = createAincradCinemaPipeline(renderer, camera);
+  const pipeline = withPhotoLook(renderer, createAincradCinemaPipeline(renderer, camera));
   const sun = new T.DirectionalLight();
   const hemi = new T.HemisphereLight(), shade = new T.Color(), aim = new T.Vector3();
   scene.add(sun, sun.target, hemi);

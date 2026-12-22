@@ -31,12 +31,12 @@ function iceCrystal(plated, fine = false) {
   const center = (SNOW_SIZE - 1) / 2;
   const radius = fine ? 34 : plated ? 39 : 42;
   const branches = fine ? (plated ? [[0.62, 7]] : [[0.5, 8]]) : plated ? [[0.45, 12], [0.72, 9]] : [[0.35, 15], [0.57, 12], [0.77, 8]];
-  const arm = fine ? 2.2 : 3.05;
+  const armWidth = fine ? 2.2 : 3.05;
   for (let arm = 0; arm < 6; arm++) {
     const angle = arm * Math.PI / 3;
     const ux = Math.cos(angle);
     const uy = Math.sin(angle);
-    paintIceSegment(mask, center, center, center + radius * ux, center + radius * uy, arm, 1);
+    paintIceSegment(mask, center, center, center + radius * ux, center + radius * uy, armWidth, 1);
     for (const [along, length] of branches) {
       const x = center + radius * along * ux;
       const y = center + radius * along * uy;
