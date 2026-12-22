@@ -508,6 +508,7 @@ if (shud) shud.minimap(document.getElementById('minimapCanvas'));
 // 合照（S37 共用模組）：P 或頂列相機鈕；戰鬥中、頭目戰、15 公尺內有敵人時不能拍。
 // 面數：手機一個畫面 50,000 面內。同伴用 _phone 模型；加上兩位同伴會超過時（例如流水迴廊）只拍主角一人。
 const PHONE_TRIS = 50000;
+let photoEstimate = null;
 const triOf = (o) => { let n = 0; o?.traverse((m) => { if (m.isMesh && m.geometry) n += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; }); return n; };
 const photo = hero ? createFloorPhoto({
   renderer, scene, camera, render: () => post.render(scene, camera), player, hero,
@@ -530,10 +531,18 @@ const photo = hero ? createFloorPhoto({
   },
   budget() {
     if (!lowSpec) return true;
-    // 估計：目前畫面的面數 + 兩位同伴 − 拍照時離場的鎮民（合照鏡頭和遊戲鏡頭拍到的場景量相近，實測誤差約 3k）
-    const extra = hero.party().filter((p) => !p.active).reduce((n, p) => n + (photoTris[p.id] ?? 8000), 0);
-    const npcs = Object.values(story.npcs).reduce((n, c) => n + (c.g?.visible && c.g.position.distanceTo(camera.position) < 60 ? triOf(c.g) : 0), 0);
-    return ((post.enabled && post.stats) || renderer.info.render).triangles + extra - npcs <= PHONE_TRIS ? true : 'solo';
+    // 估計：在 CPU 上數合照鏡頭會畫的面數（鎮民不算、成批小物件只算鏡頭內 PHOTO_NEAR 公尺的，和拍照時一樣），加上主角與兩位同伴。
+    // 合照鏡頭在主控正前方、胸口高、直式 FOV 50；近（半身）遠（全景）各數一次取大的。
+    const extra = hero.party().filter((p) => !p.active).reduce((n, p) => n + (photoTris[p.id] ?? 8000), 0) + (photoTris[hero.id] ?? 8000);
+    const h = Math.PI - state.yaw, lens = new T.PerspectiveCamera(50, camera.aspect, camera.near, camera.far);
+    const view = (d) => {
+      lens.position.set(player.position.x + Math.sin(h) * d, player.position.y + 1.4, player.position.z + Math.cos(h) * d);
+      lens.lookAt(player.position.x, player.position.y + 1.3, player.position.z);
+      return countView(lens);
+    };
+    const near = view(3.5), far = view(7);
+    photoEstimate = { near, far, extra, total: Math.max(near, far) + extra };
+    return photoEstimate.total <= PHONE_TRIS ? true : 'solo';
   },
   hideForShot() {
     const hidden = [], moved = [];
@@ -541,11 +550,74 @@ const photo = hero ? createFloorPhoto({
     // 手機：鎮民拍照期間先離場（第 24 層手機版同樣讓店主退出畫面），騰出兩位同伴的面數。
     // 用 layers 而不是 visible：本層每幀會重設 visible，layers 不受影響。
     if (lowSpec) for (const n of Object.values(story.npcs)) if (n.g) { n.g.traverse((o) => { moved.push([o, o.layers.mask]); o.layers.set(31); }); }
-    return () => { hidden.forEach((o) => { o.visible = true; }); moved.forEach(([o, m]) => { o.layers.mask = m; }); };
+    if (lowSpec) photoTrim.start();
+    return () => { hidden.forEach((o) => { o.visible = true; }); moved.forEach(([o, m]) => { o.layers.mask = m; }); photoTrim.stop(); };
   },
   lights: () => [sun],
   floorName: '第 85 層 尼德拉特與清流石窟',
 }) : null;
+// 手機合照：合照鏡頭固定，成批（instanced）的花草、路緣、燈籠只留鏡頭看得到、PHOTO_NEAR 公尺內的那幾個，結束時還原。
+// 每幀依合照鏡頭重排；別的程式自己會改的批次（例如水沫）跳過。
+const PHOTO_NEAR = 30;
+const photoTrim = (() => {
+  let list = [];
+  const fr = new T.Frustum(), pm = new T.Matrix4(), m = new T.Matrix4(), p = new T.Vector3(), sp = new T.Sphere();
+  return {
+    start() {
+      list = [];
+      scene.traverse((o) => {
+        if (!o.isInstancedMesh || !o.visible || o.count < 2) return;
+        o.geometry.boundingSphere || o.geometry.computeBoundingSphere();
+        list.push({ o, src: o.instanceMatrix.array.slice(), count: o.count, version: o.instanceMatrix.version, r: o.geometry.boundingSphere.radius });
+      });
+    },
+    update() {
+      if (!list.length) return;
+      camera.updateMatrixWorld(); fr.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      for (const e of list) {
+        const { o } = e, a = o.instanceMatrix.array;
+        if (o.instanceMatrix.version !== e.version) { e.skip = true; continue; }
+        if (e.skip) continue;
+        let k = 0;
+        for (let i = 0; i < e.count; i++) {
+          m.fromArray(e.src, i * 16).premultiply(o.matrixWorld); p.setFromMatrixPosition(m);
+          sp.set(p, e.r * m.getMaxScaleOnAxis());
+          if (p.distanceTo(camera.position) > PHOTO_NEAR + sp.radius || !fr.intersectsSphere(sp)) continue;
+          for (let j = 0; j < 16; j++) a[k * 16 + j] = e.src[i * 16 + j];
+          k++;
+        }
+        o.count = k; o.instanceMatrix.needsUpdate = true; e.version = o.instanceMatrix.version;
+      }
+    },
+    stop() {
+      for (const e of list) { e.o.count = e.count; if (!e.skip) { e.o.instanceMatrix.array.set(e.src); e.o.instanceMatrix.needsUpdate = true; } }
+      list = [];
+    },
+  };
+})();
+// 這個鏡頭會畫幾個面（同 three.js 的視錐剔除；不算鎮民與玩家，成批小物件照 photoTrim 的規則）
+function countView(cam) {
+  cam.updateMatrixWorld();
+  const fr = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  const npcs = new Set(Object.values(story.npcs).map((n) => n.g)), m = new T.Matrix4(), p = new T.Vector3(), sp = new T.Sphere();
+  let n = 0;
+  const walk = (o) => {
+    if (!o.visible || o === player || npcs.has(o) || !o.layers.test(cam.layers)) return;
+    if ((o.isMesh || o.isPoints) && o.geometry) {
+      const g = o.geometry, per = (g.index ? g.index.count : g.attributes.position.count) / (o.isPoints ? 1 : 3);
+      if (o.isInstancedMesh) {
+        g.boundingSphere || g.computeBoundingSphere();
+        for (let i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, m); m.premultiply(o.matrixWorld); p.setFromMatrixPosition(m); sp.set(p, g.boundingSphere.radius * m.getMaxScaleOnAxis());
+          if (p.distanceTo(cam.position) <= PHOTO_NEAR + sp.radius && fr.intersectsSphere(sp)) n += per;
+        }
+      } else if (!o.frustumCulled || fr.intersectsObject(o)) n += per * (g.instanceCount && g.instanceCount < Infinity ? g.instanceCount : 1);
+    }
+    for (const c of o.children) walk(c);
+  };
+  walk(scene);
+  return Math.round(n);
+}
 // 同伴模型的面數（含武器），載入後記下，給 budget 用
 const photoTris = {};
 if (hero) for (const p of hero.party()) hero.loaded(p.id).then((h) => { photoTris[p.id] = triOf(h.holder); }).catch(() => {});
@@ -662,6 +734,7 @@ function frame() {
   camera.lookAt(state.x, ph + 1.5, -state.y);
   { const v = feel.step(dt, hud.open || story.open); camera.position.x += v.x; camera.position.y += v.y; camera.position.z += v.z; camera.rotateZ(v.roll); }
   photo?.update(dt); // 合照：鏡頭與三人姿勢，在本層鏡頭之後；下面的距離剔除用合照鏡頭
+  if (photo?.busy) photoTrim.update();
   shud?.hp(fight.pc.hp, PLAYER.hp);
   skyset.follow(camera);
   sun.position.set(state.x + SUN_DIR.x * 150, ph + SUN_DIR.y * 150, -state.y + SUN_DIR.z * 150); sun.target.position.set(state.x, ph, -state.y);
@@ -768,7 +841,7 @@ loadEl.remove();
 window.__f085 = {
   scene, renderer, camera, state, place: (x, y, yaw) => { state.x = x; state.y = y; state.yaw = state.camYaw = yaw; },
   travel: (id) => travel(NODES.find((n) => n.id === id || n.n === id)), setNight, hud,
-  hero, switchHero, photo, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, life, LIFE_DATA, tools, potions, usePotion,
+  hero, switchHero, photo, photoEstimate: () => photoEstimate, sylvern, collider, foes, boss, blds, fight, story, quest, music, sfx, journal, bag, loot, bossLines, shop, shopUI, wallet, life, LIFE_DATA, tools, potions, usePotion,
   blocked: (x, y) => collider.blocked(x, y, 0.4),
   post, perf: () => ({ ...stats(), geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, trees: forest.total, flowers: flowers.count, foes: foes.list.length, buildings: blds.placed.length, colliders: collider.count, buildMs: Math.round(buildMs) }),
   ready: true,

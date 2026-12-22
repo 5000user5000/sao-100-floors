@@ -8,6 +8,8 @@ import { groupPoses, poseFor } from './group-poses.js';
 const lerp = T.MathUtils.lerp;
 // 朝向換算：合照模組的 heading h 面向 (sin h, cos h)；本層角色容器 rotation.y = h + π；第 24 層步態的 yaw = rotation.y − π/2。
 const toRot = (h) => h + Math.PI, toHeading = (r) => r - Math.PI;
+// 「右」的正負：第 24 層姿勢裡畫面左邊的同伴劍指中間時 r < 0。heading h 的右方是 (−cos h, sin h)（截圖確認）。
+const side = -1;
 
 // 把合照姿勢以比例 k 混進站姿：數字與數字陣列漸進，其他直接採用。
 function mix(base, want, k) {
@@ -26,6 +28,17 @@ function mix(base, want, k) {
  * hero：hero.js 的 createHero 結果；player：玩家容器。其餘照合照模組的選項。
  * 合照期間 world.js 不再套用玩家位置、朝向與走路姿勢（photo.busy）。
  */
+// 劍尖交叉（cross）：三把劍都指向隊伍中間上方同一點，劍身穿過這一點，所以不論站距（桌機 0.9 m、手機 0.5 m）都在那裡交叉。
+// 點的位置：主控腳下往上 MEET_UP、往前 MEET_AHEAD 公尺。手放在肩膀到那一點的連線上，離那一點一個劍長（太近肩膀時至少 MIN_REACH）。
+const MEET_UP = 2.3, MEET_AHEAD = 0.18, SHOULDER = [0, 0.17, 1.45], MIN_REACH = 0.32;
+// 劍從握把到劍尖的長度（模型座標的最遠一端）
+function bladeLength(sword) {
+  if (!sword?.geometry) return 1;
+  const g = sword.geometry; g.boundingBox || g.computeBoundingBox();
+  const { min, max } = g.boundingBox;
+  return Math.max(-min.x, max.x, -min.y, max.y, -min.z, max.z) * sword.scale.y;
+}
+
 export function createFloorPhoto({ renderer, scene, camera, render, player, hero, ground, free, level, notify, canShoot, budget, hideForShot, lights, look, floorName }) {
   const actors = new Map();
   function actor(h, lead) {
@@ -38,7 +51,42 @@ export function createFloorPhoto({ renderer, scene, camera, render, player, hero
     // 同伴不投影：陰影要再畫一次，面數算在本層預算內。主控保留群體的影子。
     const shadows = [];
     if (!lead) h.holder.traverse((n) => { if (n.isMesh && n.castShadow) { n.castShadow = false; shadows.push(n); } });
-    const lit = [];
+    const lit = [], reach = bladeLength(sword);
+    // 世界座標的點換成本角色的 [前, 右, 上]（第 24 層姿勢的座標）
+    const local = (x, y, z) => {
+      const h = toHeading(holder.rotation.y), dx = x - holder.position.x, dz = z - holder.position.z;
+      return [dx * Math.sin(h) + dz * Math.cos(h), side * (dx * Math.cos(h) - dz * Math.sin(h)), y - holder.position.y];
+    };
+    // 手扠腰（hipHand：左手腕放在 [前, 右, 上]）：第 24 層的空手擺法（freeArm）只能讓前臂往前、往外，
+    // 扠腰要前臂往內收，所以姿勢套完後再用兩節骨的 IK 把左臂拉過去；手肘往外、往後。
+    const bone = (n) => h.group.getObjectByName(n), armL = bone('ArmL'), foreL = bone('ForearmL'), handL = bone('HandL');
+    const a = new T.Vector3(), b = new T.Vector3(), q = new T.Quaternion(), pq = new T.Quaternion();
+    const toWorld = ([f, r, u]) => { const hh = toHeading(holder.rotation.y); return new T.Vector3(holder.position.x + Math.sin(hh) * f + side * Math.cos(hh) * r, holder.position.y + u, holder.position.z + Math.cos(hh) * f - side * Math.sin(hh) * r); };
+    function point(boneA, boneB, to, k) {
+      boneA.getWorldPosition(a); boneB.getWorldPosition(b);
+      const from = b.sub(a).normalize(), want = to.clone().sub(a).normalize();
+      q.slerpQuaternions(new T.Quaternion(), new T.Quaternion().setFromUnitVectors(from, want), k);
+      boneA.getWorldQuaternion(pq); const world = q.multiply(pq);
+      boneA.parent.getWorldQuaternion(pq); boneA.quaternion.copy(pq.invert().multiply(world)); boneA.updateWorldMatrix(false, true);
+    }
+    function hipHand(at, k) {
+      if (!armL || !foreL || !handL || k <= 0) return;
+      h.group.updateWorldMatrix(true, true);
+      const S = armL.getWorldPosition(new T.Vector3()), W = toWorld(at);
+      const l1 = S.distanceTo(foreL.getWorldPosition(new T.Vector3())), l2 = foreL.getWorldPosition(new T.Vector3()).distanceTo(handL.getWorldPosition(new T.Vector3()));
+      const d = Math.min(W.distanceTo(S), l1 + l2 - 1e-3), axis = W.clone().sub(S).normalize();
+      const pole = toWorld([-0.25, -0.6, 1.2]).sub(S); pole.addScaledVector(axis, -pole.dot(axis)).normalize();
+      const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+      const E = S.clone().addScaledVector(axis, x).addScaledVector(pole, y);
+      point(armL, foreL, E, k); point(foreL, handL, W, k);
+    }
+    function aimCross(want) {
+      const lead = actors.get(hero.id)?.object ?? player, h = toHeading(lead.rotation.y);
+      const P = local(lead.position.x + Math.sin(h) * MEET_AHEAD, lead.position.y + MEET_UP, lead.position.z + Math.cos(h) * MEET_AHEAD);
+      const sh = [SHOULDER[0], SHOULDER[1], SHOULDER[2]], d = P.map((v, i) => v - sh[i]), len = Math.hypot(...d) || 1, dir = d.map((v) => v / len);
+      const k = Math.max(MIN_REACH, len - reach);
+      return { ...want, hand: sh.map((v, i) => v + dir[i] * k), blade: dir };
+    }
     const apply = (pose, arms, dt) => { poser.tumble({ turn: 0, flip: 0, rise: 0 }); poser.apply(pose, arms, dt, true); };
     // 沒握劍的姿勢把劍藏起來（本層的劍一直在手上，沒有收劍位置）
     const hold = (inHand) => { if (sword) sword.visible = inHand; };
@@ -53,12 +101,14 @@ export function createFloorPhoto({ renderer, scene, camera, render, player, hero
         apply(gait.pose(), 0, dt || 1 / 60);
       },
       pose(set, { since, dt, slot }) {
-        const want = poseFor(set, id, slot);
+        let want = poseFor(set, id, slot);
         if (dt) gait.step({ ...body(), vx: 0, vz: 0, mode: 'walk', top: 7 }, dt);
         if (!want) { hold(false); return apply(gait.pose(), 0, dt || 1 / 60); }
         hold(Boolean(want.sword));
+        if (set.id === 'cross' && want.sword) want = aimCross(want);
         const { sword: s, ...rest } = want, k = Math.min(1, since / 0.3);
         apply(mix(gait.pose(), rest, k * k * (3 - 2 * k)), s ? 1 : 0, dt || 1 / 60);
+        if (want.hipHand) hipHand(want.hipHand, k * k * (3 - 2 * k));
       },
       face({ smile, blink }) { if (face) paint(face, blink || 0, { smile }); if (face && blink && face.morphTargetDictionary.Blink !== undefined) face.morphTargetInfluences[face.morphTargetDictionary.Blink] = blink; },
       opacity(v) {

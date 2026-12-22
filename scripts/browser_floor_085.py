@@ -419,12 +419,13 @@ def main():
         sy = m.evaluate("[__f085.quest.flag('flag_f085_sylvern_seen'), __f085.quest.unlocked('monsters', 'sylvern'), __f085.quest.available().includes('sylvernPerch')]")
         assert sy == [True, True, True], f"sylvern swoop: {sy}"
         perf["mobile-sluice-sylvern"] = m.evaluate("__f085.perf()")
-        # 合照（手機）：湖畔三人；廣場與流水迴廊加上兩位同伴會超過 5 萬面，只拍主角（面數由下方 50k 檢查把關）
+        # 合照（手機）：湖畔、廣場、流水迴廊都是三人（鎮民離場、成批小物件只留鏡頭內的），面數由下方 50k 檢查把關
         g = group_photo(m, perf, "mobile-photo-lake", "f.travel('lake')", out, "21-mobile-photo-lake.png", press=False)
         assert not g["solo"], "phone lake photo should be a group"
         g = group_photo(m, perf, "mobile-photo-plaza", "f.travel('nidrat')", out, "22-mobile-photo-plaza.png", press=False)
-        assert g["solo"], "phone plaza photo should fall back to solo"
-        group_photo(m, perf, "mobile-photo-passage", "f.place(100, 1035, 0)", out, "23-mobile-photo-passage.png", press=False)
+        assert not g["solo"], "phone plaza photo should be a group"
+        g = group_photo(m, perf, "mobile-photo-passage", "f.place(100, 1035, 0)", out, "23-mobile-photo-passage.png", press=False)
+        assert not g["solo"], "phone passage photo should be a group"
         over = {k: v["triangles"] for k, v in perf.items() if k.startswith("mobile") and v["triangles"] > 50000}
         busy = {k: v["calls"] for k, v in perf.items() if not k.startswith("mobile") and v["calls"] > 110}
         assert not busy, f"desktop views over 110 draw calls: {busy}"

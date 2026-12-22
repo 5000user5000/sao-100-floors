@@ -697,6 +697,10 @@ await test('合照（S37）：共用模組與第 24 層相同、姿勢 A/C/D、�
   assert.match(w, /photo\.button\(\{ className: 'round gp-desk', title: '合照（P）' \}\)/);
   assert.match(w, /頭目戰中無法合照/); assert.match(w, /戰鬥中無法合照/); assert.match(w, /d < 15\) near = true/);
   assert.match(w, /PHONE_TRIS = 50000/); assert.match(w, /'solo'/);
+  assert.match(w, /const photoTrim = /); assert.match(w, /photoTrim\.update\(\)/); assert.match(w, /function countView\(cam\)/);
+  const gf = readFileSync(join(DIR, 'group-photo-floor.js'), 'utf8');
+  assert.match(gf, /set\.id === 'cross' && want\.sword/); assert.match(gf, /want\.hipHand/);
+  assert.ok(poseFor(groupPoses[1], 'kirito', 'center').hipHand, '比 V：主控左手扠腰');
   assert.match(readFileSync(join(DIR, 'group-photo-floor.js'), 'utf8'), /key: 'KeyP'/);
   assert.match(readFileSync(join(DIR, 'index.html'), 'utf8'), /html\.gp-busy body>\*:not\(#stage\)/);
 });
