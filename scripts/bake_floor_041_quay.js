@@ -1,4 +1,4 @@
-// Offline only. Open ?bake=1 and save the canvas as assets/quay-gi.png.
+// Offline only. Run python scripts/build_floor_041.py --quay.
 // Each cell stores a linear diffuse albedo. Approximate the static blocks
 // by their world bounds, ignoring the moving fleet, characters and plants.
 export function bakeQuay(T, cube, blocks, sun) {
@@ -90,6 +90,5 @@ export function bakeQuay(T, cube, blocks, sun) {
     for (let f = 0; f < 6; f++) write(x + 80*(f%3), h + 64*y + (f >= 3 ? 32 : 0) + z, f)
   }
   ctx.putImageData(pixels, 0, 0)
-  document.body.replaceChildren(canvas)
-  canvas.id = 'quay-bake'
+  return canvas
 }

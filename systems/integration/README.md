@@ -56,6 +56,7 @@ status: integration_guide
 |S34|角色動漫描邊（骨架角色可用、遠距變細、手機降級）|可用|docs/shared/outline/README.md docs/shared/outline/outline.js#createOutline docs/shared/outline/outline-core.js#DEFAULTS,LEVELS,levelConfig,widthAt,approach,pickMeshes|
 |S35|湖、港灣、淺灘水面材質（水深漸變、岸邊泡沫、手機版）|可用|docs/shared/water/README.md docs/shared/water/water-material.js#createWaterMaterial docs/shared/water/water-core.js#resolveWater,createWaterClock,fillDepth,shoreMix,PRESETS,DEFAULTS|
 |S37|合照按鈕：同伴進場、輪流擺姿勢、鏡頭推近、自動截圖加浮水印、預覽儲存或分享（姿勢與角色由樓層提供）|可用|docs/shared/group-photo/README.md docs/shared/group-photo/example.html docs/shared/group-photo/group-photo.js#createGroupPhoto,drawWatermark docs/shared/group-photo/group-photo-core.js#PHOTO_DEFAULTS,placeParty,entryPoint,nearestLandmark,partyHeading,frameShot,watermarkText,readiness,createTimeline,headingTo|
+|S38|手機實機測試用 FPS 顯示（網址加 ?fps=1，含 1% 低幀、最長幀與動態解析度比例）|可用|docs/shared/fps-meter/README.md docs/shared/fps-meter/example.html docs/shared/fps-meter/fps-meter.css docs/shared/fps-meter/fps-meter.js#createFpsMeter,fpsOn,frameStats,formatStats,PAUSE_MS|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -295,6 +296,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S37　合照按鈕
 
 適用：樓層想讓玩家叫出三位主角一起拍照打卡。來源：第 24 層合照設計（桌機 P、HUD 相機圖示、手機技能鍵上方的小相機鈕）。先讀 `docs/shared/group-photo/README.md`。`createGroupPhoto({THREE,renderer,scene,camera,leader,companions,loadCompanion,poses,ground,free,canShoot,budget,hideForShot,landmarks,watermark})` 建立，每幀在樓層鏡頭與角色姿勢之後呼叫 `update(dt)`，`button()` 產生相機按鈕，`busy` 期間樓層停止玩家操作。角色物件要有 `place`、`walk`、`pose`、`face`、`opacity`、`leave`；姿勢資料格式由樓層自訂，原樣傳回 `pose()`。`canShoot()` 傳回原因時按鈕變灰並提示；`budget()` 傳回 `'solo'` 時只拍主角並提示「此處只能單人合照」。浮水印預設開啟，只畫進截圖。驗戰鬥中不能拍、三人不穿模且腳貼地、截圖與預覽正常、關閉後同伴退場且介面恢復，並用 S22 量合照狀態的面數與繪製次數；執行 `node --test docs/shared/group-photo/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S38　FPS 顯示
+
+適用：樓層要在手機實機看幀率。來源：第 24 層。先讀 `docs/shared/fps-meter/README.md`。`createFpsMeter({param,position,getScale,parent})` 在網址有 `?fps=1` 時建立計數器，否則回傳 `null`；每幀呼叫 `meter?.tick(now)`，`dispose()` 清理。樣式自帶，避開安全區，點一下重設。驗無參數時不出現、背景切回不產生假的最長幀；執行 `node --test docs/shared/fps-meter/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 
