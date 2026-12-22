@@ -200,10 +200,11 @@ function makeWriter(doc, me, floor, log) {
   const keyIds = () => new Set(doc.key_items.map((k) => k.item_id));
   // 關鍵物品有兩個位置：最上層 key_items[]，或舊資料在 inventory.items 標了 key_item: true
   const isKey = (id) => keyIds().has(id) || doc.inventory.items.some((it) => it.item_id === id && it.key_item === true);
-  const hasGear = (id) => doc.inventory.items.some((it) => it.item_id === id && it.category === 'equipment');
-  // 移除物品後呼叫（hadGear：移除前背包有沒有同 ID 的裝備）。最後一件裝備沒了，或同 ID 完全沒了，就卸下
-  const unequipGone = (id, hadGear) => {
-    if (hasGear(id) || (!hadGear && doc.inventory.items.some((it) => it.item_id === id))) return;
+  // 背包裡還有沒有可能穿在身上的同 ID 物品：裝備，或舊資料裡的劇情物品（舊版 equip 不檢查，可能裝著它）
+  const wearable = (id) => doc.inventory.items.some((it) => it.item_id === id && (it.category === 'equipment' || it.key_item === true || isUntagged(it)));
+  // 移除物品後呼叫（was：移除前有沒有這種物品）。最後一件沒了，或同 ID 完全沒了，就卸下
+  const unequipGone = (id, was) => {
+    if (wearable(id) || (!was && doc.inventory.items.some((it) => it.item_id === id))) return;
     for (const slot of EQUIP_SLOTS) if (doc.inventory.equipped[slot] === id) doc.inventory.equipped[slot] = null;
   };
   const checkFlag = (name) => {
@@ -251,7 +252,7 @@ function makeWriter(doc, me, floor, log) {
       if (isKey(item_id))
         throw new Error(`${item_id} is a key item and cannot be sold, dropped or destroyed`);
       if (w.count(item_id) < qty) return false;
-      const hadGear = hasGear(item_id);
+      const was = wearable(item_id);
       let left = qty;
       const items = doc.inventory.items;
       for (let i = items.length - 1; i >= 0 && left > 0; i--) {
@@ -260,7 +261,7 @@ function makeWriter(doc, me, floor, log) {
         items[i].qty -= take; left -= take;
         if (items[i].qty === 0) items.splice(i, 1);
       }
-      unequipGone(item_id, hadGear);
+      unequipGone(item_id, was);
       return true;
     },
     // 只刪 inventory.items 的指定那一格（index 用同一個 patch 裡的 w.get() 取得）；不跨格扣
@@ -274,10 +275,10 @@ function makeWriter(doc, me, floor, log) {
       if (it.key_item === true || (isUntagged(it) && isKey(item_id)))
         throw new Error(`${item_id} is a key item and cannot be sold, dropped or destroyed`);
       if (qty > it.qty) return false;
-      const hadGear = hasGear(item_id);
+      const was = wearable(item_id);
       it.qty -= qty;
       if (it.qty === 0) doc.inventory.items.splice(index, 1);
-      unequipGone(item_id, hadGear);
+      unequipGone(item_id, was);
       return true;
     },
     addKeyItem({ item_id, name_zh, name_en, category, ...extra }) {
@@ -308,9 +309,9 @@ function makeWriter(doc, me, floor, log) {
       // 過渡期：若舊存檔把它放在 items，搬一個過來（不碰一般物品）
       const i = legacyKeyIndex(doc.inventory.items, item_id);
       if (i >= 0) {
-        const hadGear = hasGear(item_id);
+        const was = wearable(item_id);
         if (--doc.inventory.items[i].qty === 0) doc.inventory.items.splice(i, 1);
-        unequipGone(item_id, hadGear);
+        unequipGone(item_id, was);
       }
       const entry = { item_id, qty: 1, from_floor: floor, obtained_at_iso: new Date().toISOString() };
       if (name_zh) entry.name_zh = name_zh;
@@ -322,7 +323,7 @@ function makeWriter(doc, me, floor, log) {
     removeKeyItem(item_id, { reason } = {}) {
       if (typeof reason !== 'string' || !reason.trim()) throw new Error('removeKeyItem needs a story reason');
       const i = doc.key_items.findIndex((k) => k.item_id === item_id);
-      const hadGear = hasGear(item_id);
+      const was = i >= 0 || wearable(item_id);
       if (i >= 0) {
         doc.key_items.splice(i, 1);
       } else {
@@ -331,7 +332,7 @@ function makeWriter(doc, me, floor, log) {
         if (j < 0) return false;
         if (--items[j].qty <= 0) items.splice(j, 1);
       }
-      unequipGone(item_id, hadGear);
+      unequipGone(item_id, was);
       log.push(item_id);
       const m = doc.save_meta;
       m.key_item_log = [...(m.key_item_log || []), { item_id, by: me, reason, at: new Date().toISOString() }].slice(-50);

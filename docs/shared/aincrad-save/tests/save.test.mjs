@@ -1501,6 +1501,31 @@ test('addKeyItem 把舊項目搬進 key_items[] 時卸下', async () => {
   assert.equal((await reopen(s, adapter)).inventory.equipped.main_hand, null);
 });
 
+test('舊資料裝著沒分類的物品：移除或搬走後只剩同 ID 素材就卸下，還有舊物品、劇情物品或裝備時不卸下', async () => {
+  const old = { item_id: 'x', qty: 1 };
+  const mat = { item_id: 'x', qty: 1, category: 'material', key_item: false };
+  const key = [{ item_id: 'x', qty: 1 }];
+  const hand = async (items, act, key_items = []) => {
+    const { adapter, s } = seeded(structuredClone(items), { key_items: structuredClone(key_items) }, { main_hand: 'x' });
+    await okPatch(s, (w) => { assert.equal(act(w), true); });
+    return (await reopen(s, adapter)).inventory.equipped.main_hand;
+  };
+  const give = (w) => w.removeKeyItem('x', { reason: 'story' });
+  const sell = (w) => w.removeItem('x'); // 從最後一筆開始扣
+  const first = (w) => w.removeItemAt(0, { item_id: 'x' });
+  assert.equal(await hand([old, mat], give), null, '交出後只剩素材');
+  assert.equal(await hand([{ ...old, key_item: true }, mat], give), null, '交出標記過的，只剩素材');
+  assert.equal(await hand([mat, old], sell), null, 'removeItem 扣掉後只剩素材');
+  assert.equal(await hand([old, mat], first), null, 'removeItemAt 移除後只剩素材');
+  assert.equal(await hand([mat], give, key), null, '交出 key_items[] 那件，只剩素材');
+  assert.equal(await hand([old, mat], (w) => w.addKeyItem({ item_id: 'x' })), null, '搬進 key_items[] 後不能裝');
+  assert.equal(await hand([{ ...old, qty: 2 }, mat], give), 'x', '還有一件舊物品');
+  assert.equal(await hand([old, mat], sell), 'x', '扣的是素材');
+  assert.equal(await hand([old, mat], give, key), 'x', '移除 key_items[] 那件，舊物品還在');
+  assert.equal(await hand([old, { ...mat, category: 'equipment' }], give), 'x', '還有裝備');
+  assert.equal(await hand([{ ...mat, category: 'equipment' }, { ...mat, category: 'equipment', key_item: true }], first), 'x', '還有可裝備的劇情物品');
+});
+
 // ---------- 一般物品和舊劇情物品的區分 ----------
 test('addItem 新建的物品寫入 key_item: false，不算劇情物品', async () => {
   const { adapter, s } = fresh();
