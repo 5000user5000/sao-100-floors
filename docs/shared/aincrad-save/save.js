@@ -145,8 +145,7 @@ export function validate(d) {
     opt(m, 'rev', (v) => isInt(v), 'save_meta.rev');
     for (const k of ['created_by', 'written_by']) opt(m, k, (v) => isStr(v) && FLOOR_TAG_RE.test(v), `save_meta.${k}`);
     opt(m, 'placeholder_player', (v) => typeof v === 'boolean', 'save_meta.placeholder_player');
-    opt(m, 'migrated_from', isStr, 'save_meta.migrated_from');
-    opt(m, 'restarted_at', isStr, 'save_meta.restarted_at');
+    for (const k of ['migrated_from', 'digest', 'legacy_digest', 'restarted_at']) opt(m, k, isStr, `save_meta.${k}`);
     if ('moved_old' in m && need(isObj(m.moved_old), 'save_meta.moved_old'))
       for (const [k, v] of Object.entries(m.moved_old)) need(FLOOR_TAG_RE.test(k) && isArr(v) && v.every((x) => isStr(x) && x), `save_meta.moved_old.${k}`);
     if ('key_item_log' in m && need(isArr(m.key_item_log) && m.key_item_log.length <= 50, 'save_meta.key_item_log'))
@@ -562,7 +561,8 @@ export function localStorageAdapter(ls = globalThis.localStorage, mainKey = `${D
 // - 沒有傳 legacy 時每次都重新取 globalThis.localStorage；取物件本身就被拒（例如封鎖 cookie）也算讀取例外，下次再試。
 //   明確傳 legacy: null 才表示不用舊鍵。
 // - 舊鍵讀取時丟例外（不是「沒有這個鍵」）時，不當成空的：主檔是空的就回報 unavailable，不建立正式主檔、不鏡像，等讀得到再說。
-// - 之後每次成功寫入只往舊鍵鏡像（LEGACY_MIRROR），絕不回讀。
+// - 之後每次成功寫入只往舊鍵鏡像（LEGACY_MIRROR），絕不回讀。鏡像前先看舊鍵：內容和自帶的摘要相符，
+//   就是本模組寫的；不相符、也沒有納入過主檔，就是還沒改用模組的樓層存的進度，不蓋掉。玩家確認 replace() 時，先存進隔離區再換掉。
 //
 // 儲存裝置出問題（IndexedDB 打不開、讀寫出錯、空間不足）時降級，並呼叫一次 onStorageIssue({ backend, reason, notice })：
 // - 降級後一律不讀舊鍵、不鏡像、不廣播：另一個分頁可能已經寫了更新的進度，這個分頁的內容只供自己繼續玩。
@@ -588,6 +588,29 @@ function digest(text) {
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return `${text.length}:${(h >>> 0).toString(16)}`;
 }
+// 64 位元、固定 16 字的摘要（cyrb53 的算法，留下全部位元）：用來認出舊鍵的內容，不是防竄改
+function checksum(text) {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return [b, a].map((n) => (n >>> 0).toString(16).padStart(8, '0')).join('');
+}
+// 存檔自帶摘要（save_meta.digest，不含摘要本身）。別的樓層改過任何一個值，內容就和摘要不符
+function seal(doc) {
+  delete doc.save_meta.digest;
+  doc.save_meta.digest = checksum(JSON.stringify(doc));
+  return JSON.stringify(doc);
+}
+function sealed(raw) {
+  const doc = safeGet(() => JSON.parse(raw));
+  const mark = doc?.save_meta?.digest;
+  if (!mark) return false;
+  delete doc.save_meta.digest;
+  return mark === checksum(JSON.stringify(doc));
+}
+// 舊鍵的內容可不可以換掉：是模組寫的、沒被改過，或者已經納入主檔、存進隔離區（meta.legacy_digest）
+const replaceable = (raw, meta) => raw == null || sealed(raw) || checksum(raw) === meta?.legacy_digest;
 
 export function openSave(options = {}) {
   const { floor, adapter, handle, channel, mirror = LEGACY_MIRROR, fallback = 'memory', onStorageIssue } = options;
@@ -682,9 +705,17 @@ export function openSave(options = {}) {
     }
   };
   const playerId = (formal = !degraded) => (legacy && (formal || !tempMode) && safeGet(() => legacyStore()?.getItem('sao_player_id'))) || 'PLAYER';
-  const mirrorOut = (text) => {
+  let warned = false;
+  const mirrorOut = (text, meta) => {
     if (!legacy || !mirror || degraded || tempMode) return;
-    try { legacyStore()?.setItem(LEGACY_KEY, text); } catch { /* 鏡像失敗不擋遊戲 */ }
+    const lr = readLegacy();
+    if (lr.kind === 'error' || lr.kind === 'disabled') return;
+    if (!replaceable(lr.raw, meta)) {
+      if (!warned) console.warn(`[aincrad-save] ${LEGACY_KEY} 有其他樓層直接存的進度，保留不蓋掉；共用存檔已正常寫入`);
+      warned = true;
+      return;
+    }
+    try { legacyStore().setItem(LEGACY_KEY, text); } catch { /* 鏡像失敗不擋遊戲 */ }
   };
   const LEGACY_UNREADABLE = () => (legacyBlocked = true, { ok: false, status: 'unavailable', reason: 'legacy-unreadable', source: 'legacy', doc: null, notice: LEGACY_NOTICE });
   const RO = () => ({ ok: false, status: 'readonly', reason: 'storage', notice: STORAGE_NOTICE });
@@ -701,7 +732,7 @@ export function openSave(options = {}) {
     const leg = inspect(lr.raw);
     if (leg.status !== 'ok') return { status: leg.status, reason: leg.reason, source: 'legacy', doc: leg.status === 'readonly' ? leg.doc : null };
     const doc = leg.doc;
-    doc.save_meta = { ...(isObj(doc.save_meta) ? doc.save_meta : {}), migrated_from: `localStorage:${LEGACY_KEY}` };
+    doc.save_meta = { ...(isObj(doc.save_meta) ? doc.save_meta : {}), migrated_from: `localStorage:${LEGACY_KEY}`, legacy_digest: checksum(lr.raw) };
     return { status: 'ok', doc, source: 'legacy' };
   }
   // 要匯出的原文，和 load() 看到的是同一份：正式主檔是空的時，給還沒匯入的舊鍵原文（壞掉、版本較新的也給，讓玩家救援）。
@@ -743,7 +774,9 @@ export function openSave(options = {}) {
       const minor = /^1\.(\d+)$/.exec(doc.schema_version)?.[1];
       if (minor == null || Number(minor) < Number(WRITE_VERSION.split('.')[1])) doc.schema_version = WRITE_VERSION;
       // 檢查的是最後真正要寫的內容（序列化後再讀回，含版本、修訂號；稀疏陣列等會在這裡現形）
-      const text = JSON.stringify(doc);
+      // 主檔是還沒有摘要的舊版寫的：舊鍵如果和它相同，就是當時的鏡像
+      if (raw != null && !sealed(raw)) doc.save_meta.legacy_digest = checksum(raw);
+      const text = seal(doc);
       const errors = validate(JSON.parse(text));
       if (errors.length) throw new Error(`save invalid: ${errors.join(', ')}`);
       return { puts: [[SLOT, text]], result: { ok: true, status: 'ok', value, doc, text, created: !base.doc || base.source === 'legacy' } };
@@ -774,7 +807,7 @@ export function openSave(options = {}) {
       const r = pick(raw);
       // 確認主檔是空的、舊鍵可以匯入：這次就寫成主檔（同一個交易裡再確認一次主檔還是空的）。dev／唯讀不寫
       if (r.source === 'legacy' && r.status === 'ok' && !readOnly) {
-        const text = JSON.stringify(r.doc);
+        const text = seal(r.doc);
         const t = target();
         try {
           const done = await store.update((cur) => {
@@ -825,7 +858,7 @@ export function openSave(options = {}) {
       if (result.ok) {
         note(result.text);
         Object.assign(result, modeOf(wrote));
-        mirrorOut(result.text);
+        mirrorOut(result.text, result.doc.save_meta);
         announce({ rev: result.doc.save_meta.rev, by: me });
         // 第一次成功寫入後，請瀏覽器不要在空間不足時自動清掉（被拒絕也照常玩，不提示）
         if (!degraded && !askedPersist && typeof storage?.persist === 'function') {
@@ -852,9 +885,10 @@ export function openSave(options = {}) {
         doc = next.doc;
       }
       doc.saved_at_iso = new Date().toISOString();
+      doc.save_meta = isObj(doc.save_meta) ? doc.save_meta : {};
       // 全部重新開始：留下時間，還沒搬過舊進度的樓層就不會自動搬回來（見 w.once）
       if (rawOrNull == null) doc.save_meta.restarted_at = doc.saved_at_iso;
-      let text = JSON.stringify(doc);
+      let text = seal(doc);
       const wrote = target();
       let r;
       try {
@@ -863,16 +897,27 @@ export function openSave(options = {}) {
           // 隔離副本放在主檔前面（localStorage 後端依這個順序寫，旁鍵失敗時主檔不變）
           const puts = [];
           let old = raw;
-          if (raw != null) puts.push([quarantineKey('quarantine'), raw]);
-          else if (wrote.formal && legacy) {
+          // 舊鍵原文：需要時存進隔離區，並在新主檔記下它已經可以換掉
+          const keep = (was, copy) => {
+            if (copy) puts.push([quarantineKey('quarantine-legacy'), was]);
+            doc.save_meta.legacy_digest = checksum(was);
+          };
+          if (raw != null) {
+            puts.push([quarantineKey('quarantine'), raw]);
+            // 舊鍵有別的樓層直接存的進度，或主檔壞了、舊鍵是最後一份好的：鏡像會換掉它，先一起保全
+            const lr = mirror && wrote.formal ? readLegacy() : {};
+            const cur = inspect(raw);
+            if (lr.kind === 'found') keep(lr.raw, lr.raw !== raw && !(cur.status === 'ok' && replaceable(lr.raw, cur.doc.save_meta)));
+          } else if (wrote.formal && legacy) {
             // 主檔是空的：先保全舊鍵原文（鏡像開著時它即將被蓋掉）。讀不到舊鍵就不替換，關掉鏡像時也一樣
             const lr = readLegacy();
             if (lr.kind === 'error') { const { doc: _d, ...res } = LEGACY_UNREADABLE(); return { result: res }; }
-            if (lr.kind === 'found') { old = lr.raw; puts.push([quarantineKey('quarantine-legacy'), lr.raw]); }
+            if (lr.kind === 'found') { old = lr.raw; keep(lr.raw, true); }
           }
           // 重新開始時，已經搬過的紀錄留著（舊存檔讀得懂才有）
           const moved = rawOrNull == null ? inspect(old).doc?.save_meta?.moved_old : null;
-          if (moved) { doc.save_meta.moved_old = moved; text = JSON.stringify(doc); }
+          if (moved) doc.save_meta.moved_old = moved;
+          text = seal(doc); // 摘要要最後算
           puts.push([SLOT, text]);
           return { puts, result: { ok: true, status: 'ok', quarantined: puts.length > 1 } };
         });
@@ -883,7 +928,7 @@ export function openSave(options = {}) {
       if (!r.ok) return r;
       note(text);
       Object.assign(r, modeOf(wrote));
-      mirrorOut(text); // 降級時不會鏡像
+      mirrorOut(text, doc.save_meta); // 降級時不會鏡像
       announce({ rev: doc.save_meta?.rev ?? 0, by: me, replaced: true });
       return r;
     }),
