@@ -34,7 +34,7 @@ import {
   loadEclipseTable, loadFloorHeights, eclipseCircumstances, floorStack, obliquityDeg, fogFade,
   windAt, windDisplacementM, floorWindLayer, WIND_LAYERS, POLE_STAR, CLOUD_LAYER, cloudVisibilityM,
   GALACTIC_POLE, GALACTIC_CENTER, refractionScale, fogDensityAt, fogVisibilityM, FOG_DENSITY_MAX,
-  planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody, hasStarCatalog, hasFloorHeights
+  planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody, hasStarCatalog, hasFloorHeights, isSleighDay
 } from './sky-core.js';
 
 const D2R = Math.PI / 180;
@@ -1441,8 +1441,9 @@ export class AincradSky {
    *                                   (0 = the shared convention, −Z north; 90 = north at +X)
    * @param {boolean|object} [o.autoQuality=false]  true or setAutoQuality() options: step the tier
    *                                   down on slow devices (see setAutoQuality)
+   * @param {boolean} [o.sleigh=true]  the Christmas sleigh, 12-24 to 12-26 only (see setSleigh)
    */
-  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = 'auto', nightVision = true, northDeg = 0, autoQuality = false, refraction = true, planets = true, progressive = true }) {
+  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = 'auto', nightVision = true, northDeg = 0, autoQuality = false, refraction = true, planets = true, progressive = true, sleigh = true }) {
     this._t0 = now();
     this._timing = {};
     this.renderer = renderer;
@@ -1460,6 +1461,8 @@ export class AincradSky {
     this._refraction = !!refraction;
     this._planetsOn = !!planets;
     this._planetMs = null;      // the moment the planet points were last placed for
+    this._sleigh = null;        // the Christmas sleigh, only ever made on its days
+    this.setSleigh(sleigh);
     this._fogOverride = null;   // setFogOverride(): { from, to (null = back to the preset), fadeS, t }
     this._fogScale = null;      // setFogScale(): { from, to (1 = back to the preset), fadeS, t, now }; null = 1
     this._fogScaleNow = 1;      // the scale applied last (part way through a fade, or 1)
@@ -2473,6 +2476,7 @@ export class AincradSky {
 
     this._updatePlanets(ms);
     this._updateMeteors(ms, previewSpeed);
+    if (this._sleighOn) this._updateSleigh();
 
     this._lightTimer -= dt;
     const jumped = this._lightMs == null || Math.abs(ms - this._lightMs) > LIGHT_JUMP_MS;
@@ -2829,6 +2833,47 @@ export class AincradSky {
     geo.attributes.aOther.needsUpdate = true;
     geo.attributes.aAlpha.needsUpdate = true;
   }
+
+  /**
+   * The Christmas sleigh: from 12-24 00:00 to 12-26 24:00 tower time (UTC+9) a small silhouette crosses
+   * the far sky every few minutes, behind the floor's terrain and buildings. On by default; false leaves
+   * it out. It goes by the real time, not the clock given to update(), and does not appear while
+   * reduceFlicker is on or the animation is frozen. `now` is for tests: a function that returns the
+   * moment to use instead (ms), e.g. setSleigh(true, () => jstToMs(2026, 12, 24, 20)).
+   */
+  setSleigh(on, now = Date.now) {
+    this._sleighOn = !!on;
+    this._sleighNow = now;
+    this._sleighAskedMs = null;
+    if (!on) this._dropSleigh();
+  }
+  _dropSleigh() { this._sleigh?.dispose(); this._sleigh = null; }
+  // on any other day this is one look at the time and, once a minute, at the date
+  _updateSleigh() {
+    try {
+      const now = this._sleighNow();
+      if (this._comfort.reduceFlicker || (this._frozenElapsed != null && this._sleighNow === Date.now)) { this._sleigh?.hide(); return; }
+      if (this._sleighAskedMs == null || Math.abs(now - this._sleighAskedMs) > 60000) {
+        this._sleighAskedMs = now;
+        if (!isSleighDay(now)) this._dropSleigh();
+        else if (!this._sleigh && !this._sleighLoading) {
+          this._sleighLoading = import('./sky-sleigh.js').then(({ createSleigh }) => {
+            if (this._disposed || !this._sleighOn) return;
+            this._sleigh = createSleigh(THREE, this);
+            this.lateGroup.add(this._sleigh.mesh);
+          }).catch((err) => this._sleighFailed(err)).finally(() => { this._sleighLoading = null; });
+        }
+      }
+      this._sleigh?.update(now);
+    } catch (err) { this._sleighFailed(err); }
+  }
+  // an extra: whatever goes wrong with it, the sky goes on without it
+  _sleighFailed(err) {
+    this._sleighOn = false;
+    try { this._sleigh?.hide(); } catch { /* nothing to hide */ }
+    console.warn('[sky] the Christmas sleigh is left out:', err);
+  }
+
   /** Id of the earliest meteor starting in slot `slot` of `slotMs` (shown alone when reducing flicker). */
   _firstMeteorIn(slot, slotMs = 1000) {
     const key = slot + ':' + slotMs + ':' + this.meteorRateScale, memo = (this._meteorSlots ??= new Map());
@@ -3039,6 +3084,7 @@ export class AincradSky {
     LIVE_SKIES.delete(this._liveRef);          // and data that arrives later is not handed to it
     for (const s of new Set([this.scene, ...(this._envPrev?.keys() || [])])) if (this._isOwnEnv(s.environment)) this._restoreEnv(s);
     this._motionWatch?.(); this._motionWatch = null;
+    this._sleighOn = false; this._dropSleigh();
     this._compileKick = null;
     this.lutDome.dispose(); this.lutReal.dispose(); this.lutMaterial.dispose();
     this.envCube?.dispose(); this.envRT?.dispose(); this.pmrem?.dispose();
