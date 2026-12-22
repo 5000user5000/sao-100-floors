@@ -39,9 +39,22 @@ export async function addDistricts(T, scene, kit, plant, options) {
 
   // Cut out the detailed scene. Three short landings splice the plan onto
   // the upper stair, middle lemon terrace and east side of the lookout.
-  ctx.clearRect(-65, -54, 125, 109)
-  ctx.clearRect(60, -18, 16, 73)
-  ctx.clearRect(-31, 65, 79.5, 31)
+  // World metres. Follow the orchard terraces down to the fishing inlet,
+  // then turn both headlands back into the SVG coast below the waterline.
+  // Keep the five landing thresholds fixed while varying the bank width.
+  const inlets = new Path2D(`
+    M-61 -54 V-18 L-65 -16 V-13 Q-61 -11 -61 -6
+    C-61 0 -55 1 -57 6 S-64 12 -62 17
+    C-60 22 -64 23 -61 28 S-60 34 -65 38
+    Q-67 41 -73 42 L-73 55 H76 V35
+    Q74 33 76 31 V28 Q72 26 76 24
+    V14 Q76 11 72 10 C65 8 73 3 67 0
+    Q62 -3 64 -9 Q66 -14 61 -18 V-54 Z
+    M-31 65 H48.5 V94.6 H-31 Z`)
+  ctx.save()
+  ctx.clip(inlets)
+  ctx.clearRect(-74,-54,158,150)
+  ctx.restore()
   ctx.fillStyle = '#f6d595'
   ctx.fillRect(-3.2, -65, 6.4, 17)
   ctx.fillRect(-3.1, -48, 1.4, 1.6)
@@ -233,7 +246,30 @@ export async function addDistricts(T, scene, kit, plant, options) {
   }
   // Back the old retaining walls and close the open sides of the landings.
   options.batch.box(0xc7b89c, 0, 6.5, -49.55, 122, 17.34, 9.9)
-  options.batch.box(0xa4bb87, -62.95, 3.6, -36, 4.2, 11, 36)
+  // Carry the two upper terraces out to the hillside. The old rows stopped
+  // short of it and left open water between the houses and the retaining wall.
+  for (const s of [-1,1]) {
+    for (const [inner,z,depth,top] of [[53.9,-39.4,11.2,10.36],[46.9,-28.35,11.1,5.16]]) {
+      const width=61-inner, x=s*(61+inner)/2
+      options.batch.box(0xcab496,x,(top-3)/2,z,width,top+3,depth)
+      options.batch.box(0xf3dfbe,x,top-.08,z,width,.2,depth)
+    }
+    plant('cypress',s*58.6,10.4,-41.5,.95)
+    plant('cherry',s*57.4,10.4,-37.2,.8)
+    // A stepped parapet makes the grade change read as the town wall.
+    const wallX=s*61.05
+    for(let z=-53;z<-18;z+=2) {
+      if(s<0 && z>-30.5 && z<-20.5) continue
+      const top=elevation(wallX,z-1)+.72
+      options.batch.box(0xcab496,wallX,top/2-1.5,z,.62,top+3,2)
+      options.batch.box(0xf3dfbe,wallX,top+.05,z,.82,.16,2.04)
+      for(let j=(z+219)*4;j<(z+221)*4;j++) for(let i=-3;i<3;i++)
+        mask[j*size+Math.round((wallX+240)*4)+i]=0
+    }
+  }
+  // The rear citrus house stands on a plinth set into the orchard slope.
+  for(let j=(220-29.5)*4;j<(220-21.25)*4;j++)
+    mask.fill(0,j*size+(240-64.25)*4,j*size+(240-60.5)*4)
   options.batch.box(0xd9c39f, -63.5, 3.1, -14.8, 3, 9.08, 1.95)
   function streetAt(x, z) {
     if (x < -240 || x >= 240 || z < -220 || z >= 260) return false
@@ -265,7 +301,8 @@ export async function addDistricts(T, scene, kit, plant, options) {
   dressSquares(ctx)
   const stats=layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevation,
     mask,streets,size,shade,batch:options.batch,stops,
-    layout:{saved,capture,seed:()=>seed,resume:value=>{seed=value}}})
+    layout:{saved,capture,
+      compose:options.compose && (tools=>options.compose({...tools,ground,streetStart,crops})),seed:()=>seed,resume:value=>{seed=value}}})
   stage('street buildings')
   await pause()
   function tree(kind,x,z,scale) {
@@ -291,6 +328,30 @@ export async function addDistricts(T, scene, kit, plant, options) {
   landscape({kit,batch:options.batch,crops,size,pixels,tree,free,mask,
     random,elevation,streetAt,reserved,stops,shade,stats})
   addCourts({kit,batch:options.batch,free,streetAt,elevation,reserved,crops,size,ctx,mask,stops,shade,stats,pixels})
+  // The outer shore scatter skips the harbour to protect its piers.
+  // Trace the actual exposed raster here, including the tips of the coves.
+  function inletBank(x0,x1,z0,z1,dir) {
+    for(let z=z0;z<z1;z+=1.25+random()*1.35) {
+      const v=Math.floor((z+220)*4)
+      for(let x=x0;dir*(x1-x)>0;x+=dir*.25) {
+        const u=(x+240)*4
+        if(!land(u,v) || land(u+dir,v)) continue
+        const r=1.05+random()*1.22
+        const h=elevation(x,z)
+        const X=x+dir*r*.69
+        if(streetAt(x,z) || reserved(X,z,r)) break
+        kit.rock(X,-1.35,z,r,(h+1.45+random()*.45)/r,random()*Math.PI)
+        for(let i=-Math.ceil(r*4);i<=r*4;i++) for(let j=-Math.ceil(r*4);j<=r*4;j++)
+          if(i*i+j*j<16*r*r) mask[(v+j)*size+Math.floor((X+240)*4)+i]=0
+        break
+      }
+    }
+  }
+  inletBank(-74,-54,-11,42,1)
+  inletBank(81,60,-9,14,-1)
+  inletBank(80,71,23,27,-1)
+  inletBank(80,71,33,40,-1)
+  kit.flush()
   stage('landscape')
   return {
     free,

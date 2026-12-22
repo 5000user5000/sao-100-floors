@@ -3,6 +3,8 @@
 Requires Python Playwright and its bundled headless Chromium shell.
 The PBR and lighting texture builds also use Pillow for lossless WebP encoding.
 Run python scripts/build_floor_041.py to refresh the layout.
+Use --rows to lay the hill town's connected houses again. This rewrites the houses in the
+planning SVG, exports it, then refreshes the layout.
 Use --pbr to build surface maps and a daylight reflection probe.
 Use --quay to bake the high-resolution quay probes or --city to bake the district probes. Use --compare to benchmark.
 """
@@ -15,6 +17,9 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 import json
 from pathlib import Path
+import re
+import subprocess
+import sys
 from threading import Thread
 
 from playwright.sync_api import sync_playwright
@@ -28,21 +33,53 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
-def offline_scene(page, url, pbr=False):
+def write_plan(lots):
+    """Record final house footprints in the SVG, the single source for map and game."""
+    source = ROOT.parent / "floors/floor-041/assets/20261216_coast-plan.svg"
+    text = source.read_bytes().decode("utf8")
+    newline = "\r\n" if "\r\n" in text else "\n"
+    text = text.replace("\r\n", "\n")
+    fills = ("#e5d8c7", "#dfd7c7", "#ded7c9", "#e9dac6")
+    rects = []
+    for i, (x, z, w, d, angle, main, *kind) in enumerate(lots):
+        if main:
+            continue
+        lot = f' data-lot="{kind[0]}"' if kind else ""
+        # Shared walls meet exactly, so connected houses have square corners.
+        corner = "0" if kind and kind[0] & 4 else "0.55"
+        rects.append(f'<rect{lot} x="{x - w / 2:.2f}" y="{z - d / 2:.2f}" width="{w:g}" height="{d:g}" '
+                     f'rx="{corner}" fill="{fills[i % 4]}" stroke="#bba994" stroke-width="0.24" '
+                     f'transform="rotate({angle:g} {x:g} {z:g})"/>')
+    text, count = re.subn(r'(<g id="houses">\n).*?(</g>)', lambda m: m[1] + "\n".join(rects) + "\n" + m[2], text, flags=re.S)
+    assert count == 1, "Missing house layer"
+
+    def clear(match):
+        x, z = float(match[1]), float(match[2])
+        return "" if any(kind and kind[0] & 4 and (x - u) ** 2 + (z - v) ** 2 < (max(w, d) / 2 + .8) ** 2
+                         for u, v, w, d, _, _, *kind in lots) else match[0]
+    text = re.sub(r'<use href="#tree" transform="translate\((\S+) (\S+)\)[^>]*/>\n', clear, text)
+    source.write_bytes(text.replace("\n", newline).encode("utf8"))
+
+
+def offline_scene(page, url, pbr=False, rows=False):
     # Only the build process supplies this entry point. No WebGL or animation loop.
     page.route("**/offline.html", lambda route: route.fulfill(
         content_type="text/html", body="<!doctype html><body></body>"))
     page.goto(url.split("?")[0] + "offline.html")
-    page.evaluate("""async pbr => {
+    page.route("**/compose-rows.js", lambda route: route.fulfill(
+        content_type="text/javascript", path=Path(__file__).with_name("compose_floor_041_rows.js")))
+    page.evaluate("""async ([pbr,rows]) => {
       const T = await import('./three.module.min.js')
       const {createTown} = await import('./town-scene.js')
       const {daylight,createCityLight} = await import('./lighting.js')
       const scene = new T.Scene()
       const town = createTown(scene, new T.PerspectiveCamera(), undefined, pbr ? createCityLight() : undefined)
       const capture = {}
-      const extension = await town.populate({capture})
+      const compose = rows && (await import('./compose-rows.js')).composeRows
+      const extension = await town.populate({capture,
+        ...(rows && {compose: context => capture.lots = compose(context)})})
       window.build = {T, scene, town, daylight, capture, extension}
-    }""", pbr)
+    }""", [pbr, rows])
 
 
 def bake_pbr(page):
@@ -133,7 +170,7 @@ def bake_city(page):
 
 def build_layout(page):
     encoded, plan = page.evaluate("""() => {
-      const {heights,blocks,...plan} = window.build.capture
+      const {heights,blocks,lots,...plan} = window.build.capture
       plan.blocks = blocks.map(b=>b.position.count)
       const floats = new Float32Array(heights.length+plan.blocks.reduce((s,n)=>s+11*n,0))
       floats.set(heights)
@@ -184,6 +221,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--compare", action="store_true")
+    mode.add_argument("--rows", action="store_true")
     mode.add_argument("--city", action="store_true")
     mode.add_argument("--quay", action="store_true")
     mode.add_argument("--pbr", action="store_true")
@@ -197,7 +235,11 @@ if __name__ == "__main__":
         else:
             page = browser.new_page()
             page.on("pageerror", lambda error: print(error, flush=True))
-            offline_scene(page, link, args.pbr)
+            offline_scene(page, link, args.pbr, args.rows)
+            if args.rows:
+                write_plan(page.evaluate("window.build.capture.lots"))
+                subprocess.run([sys.executable, Path(__file__).with_name("export_floor_041_blockout.py")], check=True)
+                offline_scene(page, link)
             if args.pbr:
                 bake_pbr(page)
             elif args.quay:

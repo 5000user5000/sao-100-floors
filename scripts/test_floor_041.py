@@ -1,11 +1,15 @@
 """Run with python scripts/test_floor_041.py using Playwright and local Chrome or Edge."""
 
 from functools import partial
+import gzip
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+import math
 import os
 from pathlib import Path
 from threading import Thread
 import unittest
+import xml.etree.ElementTree as ET
 
 try:
     from playwright.sync_api import sync_playwright
@@ -141,6 +145,63 @@ class WhitecatCoast(unittest.TestCase):
           return bad
         }""")
         self.assertEqual(broken, [])
+
+    def test_plan_matches_houses(self):
+        """Every house stands on its SVG footprint, clear of its neighbours, with a reachable door."""
+        root = Path(__file__).resolve().parents[1]
+        plan = root / "floors/floor-041/assets/20261216_coast-plan.svg"
+        demo = root / "docs/demos/floor-041"
+        self.assertEqual(plan.read_bytes(), (demo / "coast-plan.svg").read_bytes())
+        drawn = []
+        for rect in ET.parse(plan).iter("{http://www.w3.org/2000/svg}rect"):
+            if "data-lot" in rect.attrib:
+                angle, x, z = map(float, rect.get("transform")[7:-1].split())
+                drawn.append((x, z, float(rect.get("width")), float(rect.get("height")), angle))
+        raw = gzip.decompress((demo / "layout-v2.bin.gz").read_bytes())
+        size = int.from_bytes(raw[-4:], "little")
+        parcels = json.loads(raw[-4 - size:-4])["parcels"]
+        built = [(p["x"], p["z"], p["w"], p["d"], -math.degrees(p["a"])) for p in parcels]
+        self.assertEqual(len(drawn), len(built))
+        for one, two in zip(sorted(drawn), sorted(built)):
+            for a, b in zip(one, two):
+                self.assertAlmostEqual(a, b, places=2)
+        problems = self.page.evaluate("""parcels => {
+          const {free,passable,surfaceY} = f041
+          const at = ({x,z,a},u,v) => [x+u*Math.cos(a)+v*Math.sin(a), z-u*Math.sin(a)+v*Math.cos(a)]
+          const bad = []
+          for (const p of parcels) for (const q of parcels) {
+            if (p === q || Math.hypot(p.x-q.x,p.z-q.z) > 16) continue
+            // Curved rows may share a sliver of wall, never a room.
+            let hits = 0
+            for (let u=-9;u<=9;u++) for (let v=-9;v<=9;v++) {
+              const [x,z] = at(p,u*p.w/20,v*p.d/20)
+              const du=x-q.x, dz=z-q.z
+              if (Math.abs(du*Math.cos(q.a)-dz*Math.sin(q.a))<q.w/2 && Math.abs(du*Math.sin(q.a)+dz*Math.cos(q.a))<q.d/2) hits++
+            }
+            if (hits > 361*.08) bad.push(['overlap',p.x,p.z,hits/361])
+          }
+          const width=960, seen=new Uint8Array(width*width), queue=[]
+          const point = k => [(k%width)/2-240, Math.floor(k/width)/2-220]
+          const [,sx,sz] = f041.stops[0]
+          queue[0] = Math.round((sx+240)*2)+width*Math.round((sz+220)*2)
+          seen[queue[0]] = 1
+          for (let i=0;i<queue.length;i++) {
+            const k=queue[i], y=surfaceY(...point(k))
+            for (const j of [k-1,k+1,k-width,k+width]) {
+              if (j<0 || j>=seen.length || seen[j] || Math.abs(j%width-k%width)>1 || !passable(...point(j),y)) continue
+              seen[j]=1; queue.push(j)
+            }
+          }
+          for (const p of parcels.filter(p => p.row)) {
+            const [x,z] = at(p,p.door,p.d/2+1.1)
+            let near = false
+            for (let i=-2;i<=2;i++) for (let j=-2;j<=2;j++)
+              near ||= !!seen[Math.round((x+240)*2)+i+width*(Math.round((z+220)*2)+j)]
+            if (!near) bad.push(['door',p.x,p.z])
+          }
+          return bad
+        }""", parcels)
+        self.assertEqual(problems, [])
 
     def test_market_clearance(self):
         problems = self.page.evaluate("""() => {

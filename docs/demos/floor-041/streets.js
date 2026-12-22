@@ -31,39 +31,7 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
   function blockLot(x,z,w,d,a) {
     raster(x,z,w+.37,d+.37,a,k=>{mask[k]=0})
   }
-  // A few plots touch an oblique road. Test the complete front and corners
-  // so moving a house closer will not close a passage on its other side.
-  function fits(x,z,w,d,a,clear) {
-    const s=sin(a), c=cos(a), r=hypot(w,d)/2
-    if(occupied(x,z,r+.24) || !free(x,z)) return false
-    for(let i=-2;i<=2;i++) for(let j=-2;j<=2;j++) {
-      const u=i*(w/4+clear*.5), v=j*(d/4+clear*.5)
-      const X=x+u*c+v*s, Z=z+v*c-u*s
-      if (!free(X,Z) || streetAt(X,Z)) return false
-    }
-    return true
-  }
-  function frontage(x,z,w,d,rotation) {
-    let best
-    for(let side=0;side<4;side++) {
-      const a=side*PI/2-rotation, W=side%2?d:w, D=side%2?w:d
-      const s=sin(a), c=cos(a)
-      for(const offset of [0,-.35,.35,-.75,.75]) {
-        for(let t=.25; t<24 && t<(best?.score??25); t+=.5) {
-          const u=offset*t, v=D/2+t
-          const X=x+u*c+v*s, Z=z+v*c-u*s
-          if (streetAt(X,Z)) {
-            const score=t*(1+abs(offset))+.45*abs(elevation(x,z)-elevation(X,Z))
-            if(!best || score<best.score) best={a,w:W,d:D,t,offset,score}
-            break
-          }
-          if (!free(X,Z)) break
-        }
-      }
-    }
-    return best
-  }
-  function parcel(x,z,w,d,a,main,annex) {
+  function parcel(x,z,w,d,a,main,kind) {
     const e=kit.frame(x,0,z,a)
     const bays=Math.max(2,Math.floor(w/2.26))
     const door=bays%2?0:w/(2*bays)
@@ -74,45 +42,18 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
       const [X,,Z]=e.p(u,0,v), h=elevation(X,Z)
       low=Math.min(low,h);high=Math.max(high,h)
     }
-    if(high-low>4.4 || high-sill>2.8) return
-    const y=Math.max(sill,high-1.85)+.07
+    // Rows sit deeper in the slope so their steps stay out of the lane.
+    const row=kind&4
+    const y=Math.max(sill,high-(row?2.55:1.85))+.07
     blockLot(x,z,w,d,a)
-    parcels.push({x,z,w,d,a,door,y,low,main,annex})
-    return true
+    parcels.push({x,z,w,d,a,door,y,low,main,annex:kind===2,...(row && {row:kind})})
   }
+  // The plan records every final footprint. Width faces the street and the
+  // SVG rotation is the facade angle. Boxes without a kind are the old town.
   function plan() {
-    // Give named buildings first choice, then close gaps in established blocks.
-    for(const [X,Z,W,D,ang,main] of boxes.sort((a,b)=>Number(b[5])-Number(a[5]))) {
-      if (occupied(X,Z,.75) || !free(X,Z)) continue
-      const facing=frontage(X,Z,W,D,ang*PI/180)
-      if(!facing) continue
-      const {a,w,d,t,offset}=facing
-      const setBack=main?2.4:1.05+random()*1.65
-      for(let shift=Math.max(0,Math.min(main?1.2:6.5,t-setBack));shift>=0;shift=Math.max(0,shift-.5)) {
-        const x=X+sin(a)*shift+cos(a)*shift*offset, z=Z+cos(a)*shift-sin(a)*shift*offset
-        if(fits(x,z,w,d,a,.45) && parcel(x,z,w,d,a,main,false)) break
-        if(!shift) break
-      }
-    }
-    const anchors=parcels.slice()
-    for(const lot of anchors) {
-      const {x,z,w,d,a}=lot
-      if(z>152 || z < -165 || x < -200 || x < -96 && z < -42) continue
-      const gap=random()<.56?1.22:2.9
-      for(const side of [1,-1]) {
-        const width=4.15+random()*1.5,depth=Math.max(3.9,Math.min(5.6,d))
-        const u=side*((w+width)/2+gap), v=(d-depth)/2-random()*1.15
-        const X=x+cos(a)*u+sin(a)*v,Z=z-sin(a)*u+cos(a)*v
-        if(!fits(X,Z,width,depth,a,.74)) continue
-        let front=false
-        for(let i=depth/2+.5;i<depth/2+6;i+=.5) {
-          const U=X+sin(a)*i,V=Z+cos(a)*i
-          if(streetAt(U,V)){front=true;break}
-          if(!free(U,V))break
-        }
-        if(front && parcel(X,Z,width,depth,a,false,true)) break
-      }
-    }
+    const lots=layout.compose ? layout.compose({boxes,free,streetAt,reserved,occupied,elevation}) : boxes
+    for(const [x,z,w,d,degrees,main,kind] of lots)
+      if(kind) parcel(x,z,w,d,-degrees*PI/180,main,kind)
   }
   // Restore the same collision footprints and random sequence as the planner.
   if (layout.saved) {
@@ -129,6 +70,14 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
   // Only the last few centimetres of each threshold need a physical step.
   ctx.save()
   ctx.globalCompositeOperation='source-atop'
+  // Shared yards behind the rows. Paint them first, below every threshold.
+  for(const {x,z,w,d,a,row} of parcels) if(row) {
+    ctx.save()
+    ctx.translate(x,z);ctx.rotate(-a)
+    ctx.fillStyle='#c9b896'
+    ctx.fillRect(-w/2-1.3,-d/2-2.7,w+2.6,d+3.4)
+    ctx.restore()
+  }
   for(const {x,z,w,d,a,door} of parcels) {
     const {p}=kit.frame(x,0,z,a)
     ctx.save()
@@ -198,11 +147,11 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
   for(const lot of parcels.sort((a,b)=>bucket(a)-bucket(b))) {
     if(previous!==undefined && bucket(lot)!==previous)kit.flush()
     previous=bucket(lot)
-    const {x,z,w,d,a,y,door,low,main,annex}=lot
-    const floors=main?3:annex?(random()<.48?1:2):w<4.5?1:2+Number(random()<.34)
+    const {x,z,w,d,a,y,door,low,main,annex,row}=lot
+    const floors=main?3:row?2+Number(random()<.45)+Number(random()<.16):annex?(random()<.48?1:2):w<4.5?1:2+Number(random()<.34)
     const {p,block}=kit.frame(x,y,z,a)
     block(stone,0,(low-y)/2-.22,0,w+.02,y-low+.6,d+.02)
-    kit.house(x,y,z,w,d,floors,a,true)
+    kit.house(x,y,z,w,d,floors,a,true,row)
     for(let i=0;i<6;i++) {
       const v=d/2+.52+i*.32
       const [X,,Z]=p(door,0,v)
@@ -255,5 +204,5 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
       }
     }
   }
-  return {signs,houses:parcels.length, infill:parcels.filter(lot=>lot.annex).length, courts:gardens.length, lamps}
+  return {signs,houses:parcels.length, infill:parcels.filter(lot=>lot.annex).length, rows:parcels.filter(lot=>lot.row).length, courts:gardens.length, lamps}
 }

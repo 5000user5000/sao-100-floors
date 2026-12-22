@@ -48,6 +48,7 @@ export function residenceRelief({roofShape,windows},budget){
     const area=2*((r+ridge)*Math.hypot(l,peak-.1)+l*Math.hypot(r-ridge,peak-.1))
     const spacing=Math.max(1,Math.sqrt(area*145/Math.max(1,budget*.71)))
     for(const side of [1,-1]) for(const end of [false,true]){
+      if(end && r-ridge<.01) continue // Connected houses have plain gables.
       const width=end?l:r, run=end?r-ridge:l, top=end?0:ridge
       const rows=Math.ceil(Math.hypot(run,peak-.1)/(.39*spacing))
       const cols=Math.ceil(width*2/(.275*spacing)), step=2*width/cols

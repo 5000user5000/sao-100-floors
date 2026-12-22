@@ -448,7 +448,7 @@ export function buildCoast({
   const {crate, lobsterPot} = fishingGear({frame, obj, rod, rim, rand})
   const stair = stoneSteps({obj,box,cyl,ball,rod,cluster})
 
-  function house(x, y, z, w, d, floors, a = 0, near = false) {
+  function house(x, y, z, w, d, floors, a = 0, near = false, row = 0) {
     const wall = pick([0xfff9ea, 0xffefcc, 0xffd5a0, 0xfffefa, 0xffb997, 0xfffaf3, 0xffdfb4, 0xf4f8eb])
     const tint = pick([0x185a90, 0x17686c, 0x226a96, 0x638e7b, 0x22456e, 0x256877])
     const roof = pick([0xe47849, 0xbb4e32, 0xcc5330, 0xe68b50, 0x368592, 0x326d86])
@@ -463,18 +463,20 @@ export function buildCoast({
     }
     const { block, p } = frame(x, y, z, a),
       style = pick([4, 5, 6, 7])
-    const r = w / 2 + 0.32,
+    // Connected houses have flush gables. Bits 8 and 16 mark shared walls.
+    const trim = row ? 0.04 : 1
+    const r = w / 2 + (row ? 0.03 : 0.32),
       l = d / 2 + 0.33
-    block(0xbd9c7b, 0, -0.32, 0, w + 0.21, 0.66, d + 0.21)
-    block(chalk, 0, 0.2, 0, w + 0.13, 0.36, d + 0.13)
-    block(chalk, 0, h - 0.19, 0, w + 0.28, 0.21, d + 0.28)
-    block(0x644739, 0, h, 0, w + 0.61, 0.19, d + 0.62)
+    block(0xbd9c7b, 0, -0.32, 0, w + 0.21 * trim, 0.66, d + 0.21)
+    block(chalk, 0, 0.2, 0, w + 0.13 * trim, 0.36, d + 0.13)
+    block(chalk, 0, h - 0.19, 0, w + 0.28 * trim, 0.21, d + 0.28)
+    block(0x644739, 0, h, 0, w + 0.61 * trim, 0.19, d + 0.62)
     character(x, y, z, a, w, d, h)
     if (Math.floor(abs(x + z)) % 6 === 1) {
       loggia(x, y, z, a, w, d, h)
     } else {
       // Hipped terracotta roof with field tiles and rounded cap courses.
-      const ridge = r - Math.min(r * 0.82, l * (rand() > 0.5 ? 0.78 : 0.34))
+      const ridge = row ? r : r - Math.min(r * 0.82, l * (rand() > 0.5 ? 0.78 : 0.34))
       if(obj.house) obj.house.roofShape={r,l,ridge,h,peak,p,roof}
       for (let s of signs) {
         const A = p(-s * r, h + 0.1, s * l),
@@ -482,7 +484,7 @@ export function buildCoast({
           C = p(s * ridge, h + peak, 0),
           D = p(-s * ridge, h + peak, 0)
         face(3, roof, A, B, C, D)
-        face(3, roof, B, p(s * r, h + 0.1, -s * l), C, C)
+        face(row ? 0 : 3, row ? wall : roof, B, p(s * r, h + 0.1, -s * l), C, C)
         rod(B, C, 0.099, roof)
         rod(B, p(s * r, h + 0.1, -s * l), 0.086, roof)
         block(roof, 0, h + 0.1, s * l, 2 * r, 0.19, 0.19)
@@ -502,8 +504,10 @@ export function buildCoast({
       const { panel, block: bar, p: pt } = frame(x + (sin(angle) * q) / 2, y, z + (cos(angle) * q) / 2, angle)
       const bays = Math.max(2, Math.floor(b / 2.26)),
         bw = b / bays
-      const balcony = (near || side === 0) && floors > 1 && rand() < 0.72
+      const shared = row & (side === 1 ? 8 : side === 3 ? 16 : 0)
+      const balcony = !shared && !(row && side) && (near || side === 0) && floors > 1 && rand() < 0.72
       panel(0, wall, 0, 0, 0, b, h, [0.75, 0.79, 1, 0.98])
+      if (shared) continue
       for (let f = 0; f < floors; f++) {
         const level = f * step
         if (near && f > 0) bar(chalk, 0, level, 0, b, 0.09, 0.19)
