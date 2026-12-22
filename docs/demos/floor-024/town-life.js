@@ -11,7 +11,7 @@ import { crowdCap, crowdHair, crowdModels, crowdOutfits, crowdPool, crowdRoutes,
 // and keeps here only the named walkers (full models that talk, wave and blink).
 const crowdEntry = name => ({name,url:`./${name}.glb`,...(/child|kid/.test(name) ? {neck:.78} : {})});
 
-// Walking townspeople and the crowd between them. `ground(x,z,from)` is the walker's footing (null where nothing may be stood on),
+// Walking townspeople and the crowd between them. `ground(x,z)` is the height of the ground there (null over water),
 // `free(x,y)` the same test in map metres, `shown` lets a rule from outside (a cutscene, a shop) hide them all.
 // `festive()` says whether the year-end fir stands in the plaza, so passers-by stop to look at it.
 export function createTownLife({scene, data, ground, free, quality = () => 'laptop', shown = () => true, look = () => null, festive = () => false}) {
@@ -31,7 +31,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     scene, routes, shown, look, quality,
     models: {laptop:crowdModels.laptop.map(crowdEntry),phone:crowdModels.phone.map(crowdEntry)},
     load: url => getSmartGltfLoader().loadAsync(url),
-    ground: (x,z,last) => ground(x,z,last) ?? last ?? .8,
+    ground: (x,z,last) => ground(x,z) ?? last ?? .8,
     caps: crowdCap, pool: crowdPool, outfits: crowdOutfits, hair: crowdHair, shader: peopleShader
   });
   let time = 0, loading = false, level = null;
@@ -78,7 +78,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
         // Who is out follows the hour, but nobody appears or vanishes in front of the player.
         if (far > 25 || !p.model?.visible) p.here = w.rank <= share && (!phone || i === 0);
         w.update(dt,far < 30 ? here : null,free,walkersOnly);
-        w.h = ground(w.x,-w.y,w.h) ?? w.h ?? .8;
+        w.h = ground(w.x,-w.y) ?? w.h ?? .8;
         if (!p.asked && !loading && far < 60 && p.here) load(p);
         if (!p.model) return;
         const visible = p.here && shown() && far < (phone ? 30 : 45);

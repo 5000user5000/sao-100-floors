@@ -45,7 +45,7 @@ import { makeFarShore } from './far-shore.js';
 import { placeIsle } from './isle-props.js';
 import { placeMist } from './mist-isles.js';
 import { makeReed } from './reed.js';
-import { footing, moorings } from './walk.js';
+import { footing, moorings, underfoot } from './walk.js';
 import { createLand } from './land.js';
 import { field as sunkenTown } from './sunken-plan.js';
 import { field as reedShore } from './reed-ground.js';
@@ -224,7 +224,7 @@ export async function start() {
   scene.add(recorder.model);
   const updateFolk = createFolk(scene,() => level);
   const lookDir = new T.Vector3();
-  const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:footing({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
+  const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:underfoot({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
   const harbor = await loadHarbor(scene,land);
   const lightPath = landmarks(scene,world,land,harbor);
   const townKit = (await getSmartGltfLoader().loadAsync('./town.glb')).scene;
