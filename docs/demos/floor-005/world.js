@@ -561,6 +561,105 @@ function mistCurtainTexture() {
   return tex;
 }
 
+function myceliaWallTexture() {
+  let s = 5807;
+  const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  return makeTexture(512, 512, (g, w, h) => {
+    g.fillStyle = '#25393b';
+    g.fillRect(0, 0, w, h);
+    // Layered organic fibrous mycelium lobes & dark damp folds
+    for (let i = 0; i < 220; i++) {
+      const m = r();
+      g.fillStyle = m < 0.45
+        ? `rgba(${46 + r() * 34},${74 + r() * 42},${74 + r() * 38},0.34)`
+        : m < 0.80
+          ? `rgba(${22 + r() * 20},${42 + r() * 24},${46 + r() * 24},0.42)`
+          : `rgba(${132 + r() * 44},${168 + r() * 40},${158 + r() * 36},0.22)`;
+      g.beginPath();
+      g.ellipse(r() * w, r() * h, 12 + r() * 38, 18 + r() * 54, (r() - 0.5) * 0.9, 0, Math.PI * 2);
+      g.fill();
+    }
+    // Organic pore hollows & striated mycelium web strands
+    for (let i = 0; i < 72; i++) {
+      const cx = r() * w, cy = r() * h, rad = 5 + r() * 14;
+      const hollow = g.createRadialGradient(cx, cy, 1, cx, cy, rad);
+      hollow.addColorStop(0, 'rgba(12, 22, 25, 0.65)');
+      hollow.addColorStop(0.7, 'rgba(34, 56, 58, 0.25)');
+      hollow.addColorStop(1, 'rgba(34, 56, 58, 0)');
+      g.fillStyle = hollow;
+      g.beginPath();
+      g.arc(cx, cy, rad, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.strokeStyle = 'rgba(104, 240, 214, 0.32)';
+    g.lineWidth = 1.6;
+    for (let i = 0; i < 64; i++) {
+      let x = r() * w, y = r() * h;
+      g.beginPath();
+      g.moveTo(x, y);
+      for (let st = 0; st < 7; st++) {
+        x += (r() - 0.5) * 40;
+        y += (r() - 0.35) * 48;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    g.strokeStyle = 'rgba(208, 232, 224, 0.22)';
+    g.lineWidth = 1.0;
+    for (let i = 0; i < 52; i++) {
+      let x = r() * w, y = r() * h;
+      g.beginPath();
+      g.moveTo(x, y);
+      for (let st = 0; st < 6; st++) {
+        x += (r() - 0.5) * 32;
+        y += (r() - 0.5) * 38;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+  }, [3, 2]);
+}
+
+function bossWarningArcTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 256, 256);
+
+  // Soft radial danger band with feathered outer and inner edges (zero hard quad edges)
+  const band = g.createRadialGradient(128, 36, 48, 128, 36, 206);
+  band.addColorStop(0.0, 'rgba(92, 238, 212, 0.0)');
+  band.addColorStop(0.36, 'rgba(92, 238, 212, 0.12)');
+  band.addColorStop(0.76, 'rgba(232, 186, 118, 0.30)');
+  band.addColorStop(0.89, 'rgba(255, 208, 134, 0.62)');
+  band.addColorStop(0.95, 'rgba(255, 222, 160, 0.16)');
+  band.addColorStop(1.0, 'rgba(255, 222, 160, 0)');
+  g.fillStyle = band;
+  g.fillRect(0, 0, 256, 256);
+
+  // Subtle dashed arc rings inside the breath zone
+  g.strokeStyle = 'rgba(255, 232, 184, 0.48)';
+  g.lineWidth = 3;
+  g.setLineDash([12, 10]);
+  g.beginPath();
+  g.arc(128, 36, 182, 0.16 * Math.PI, 0.84 * Math.PI);
+  g.stroke();
+
+  g.globalCompositeOperation = 'destination-in';
+  const hMask = g.createLinearGradient(0, 0, 256, 0);
+  hMask.addColorStop(0.0, 'rgba(255,255,255,0)');
+  hMask.addColorStop(0.14, 'rgba(255,255,255,1)');
+  hMask.addColorStop(0.86, 'rgba(255,255,255,1)');
+  hMask.addColorStop(1.0, 'rgba(255,255,255,0)');
+  g.fillStyle = hMask;
+  g.fillRect(0, 0, 256, 256);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 // ─── Main World Entry ────────────────────────────────────────────────────────
 export async function startWorld() {
   const $ = (id) => document.getElementById(id);
@@ -967,6 +1066,149 @@ export async function startWorld() {
     addBoxCollider(x, z, 9.2, 13.4);
   }
   buildCultureHall(20.5, -10.5);
+
+  // Interactive Culture Vat (可互動培養槽) in front of Culture Hall
+  const CULTURE_VAT_POS = { x: 13.4, z: -10.5 };
+  const CULTURE_INTERACT_RADIUS = 2.5;
+  const CULTURE_DURATION_SEC = 20;
+  const CULTURE_STRAINS = [
+    {
+      id: 'stillmoss',
+      name: '靜苔',
+      product: '培養抑制劑',
+      desc: '外環北隘口岩縫採集・清除堵塞通道菌毯（原設 12 小時）',
+      hex: '#38d49c',
+      liquidColor: 0x38d49c,
+      emissiveColor: 0x1ea878,
+    },
+    {
+      id: 'glowcup',
+      name: '螢盞菌',
+      product: '菌燈油',
+      desc: '螢光菌毯外環採集・穩定冷光照明燃料（原設 4 小時）',
+      hex: '#4ef0e0',
+      liquidColor: 0x4ef0e0,
+      emissiveColor: 0x22d0c4,
+    },
+    {
+      id: 'rustthread',
+      name: '鐵鏽絲',
+      product: '礦脈探測液',
+      desc: '遺物挖掘場 D1–D2 採集・顯示 20 m 內金屬礦點（原設 8 小時）',
+      hex: '#e89b48',
+      liquidColor: 0xe89b48,
+      emissiveColor: 0xc86e20,
+    },
+  ];
+  const CULTURE_IDLE_LIQUID_COL = new THREE.Color(0x9db8b0);
+  const CULTURE_IDLE_EMISSIVE_COL = new THREE.Color(0x365c56);
+  const CULTURE_IDLE_RING_COL = new THREE.Color(0x6c8a84);
+
+  function buildInteractiveCultureVat(x, z) {
+    const g = new THREE.Group();
+    g.position.set(x, 0.08, z);
+    g.rotation.y = -Math.PI / 2 + 0.48;
+
+    // Limestone plinth & brass collar
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.06, 0.34, 24), limeTrimMat);
+    plinth.position.y = 0.17;
+    g.add(plinth);
+    const lowerCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.82, 0.18, 24), brassMat);
+    lowerCollar.position.y = 0.43;
+    g.add(lowerCollar);
+
+    // Glowing culture liquid column & bright top meniscus (animated in tick)
+    const liquidMat = new THREE.MeshStandardMaterial({
+      color: CULTURE_IDLE_LIQUID_COL.clone(),
+      emissive: CULTURE_IDLE_EMISSIVE_COL.clone(),
+      emissiveIntensity: 0.42,
+      roughness: 0.25,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.88,
+    });
+    const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 1.0, 24), liquidMat);
+    liquid.position.y = 0.52 + 0.28;
+    liquid.scale.y = 0.56;
+    g.add(liquid);
+
+    const meniscusMat = new THREE.MeshStandardMaterial({
+      color: 0xdffaf2,
+      emissive: CULTURE_IDLE_EMISSIVE_COL.clone(),
+      emissiveIntensity: 0.78,
+      roughness: 0.18,
+      metalness: 0.05,
+    });
+    const meniscus = new THREE.Mesh(new THREE.CylinderGeometry(0.568, 0.568, 0.045, 24), meniscusMat);
+    meniscus.position.y = 0.52 + 0.56;
+    g.add(meniscus);
+
+    // Translucent glass vat wall
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0xdff5f0,
+      emissive: 0x3b5854,
+      emissiveIntensity: 0.08,
+      roughness: 0.12,
+      metalness: 0.16,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    });
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 1.72, 24), glassMat);
+    glass.position.y = 1.38;
+    g.add(glass);
+
+    // Brass frame struts, top lid & glowing status ring
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.82, 8), brassMat);
+      strut.position.set(Math.cos(a) * 0.71, 1.38, Math.sin(a) * 0.71);
+      g.add(strut);
+    }
+    const upperCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.77, 0.74, 0.18, 24), brassMat);
+    upperCollar.position.y = 2.28;
+    g.add(upperCollar);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), brassMat);
+    dome.position.y = 2.36;
+    g.add(dome);
+
+    const statusRingMat = new THREE.MeshStandardMaterial({
+      color: CULTURE_IDLE_RING_COL.clone(),
+      emissive: CULTURE_IDLE_RING_COL.clone(),
+      emissiveIntensity: 0.45,
+      roughness: 0.3,
+      metalness: 0.2,
+    });
+    const statusRing = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.036, 10, 32), statusRingMat);
+    statusRing.rotation.x = Math.PI / 2;
+    statusRing.position.y = 2.28;
+    g.add(statusRing);
+
+    // Overhead signboard「培養槽」(readable from both front & back)
+    for (const sx of [-0.62, 0.62]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.62, 8), brassMat);
+      post.position.set(sx, 2.62, 0);
+      g.add(post);
+    }
+    const signBack = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.62, 0.08), roofSlateMat);
+    signBack.position.set(0, 3.04, 0);
+    g.add(signBack);
+    const vatSignMat = new THREE.MeshBasicMaterial({
+      map: signTexture('培養槽', 'CULTURE VAT · STERILE', '#1e2829', '#eef4ee', '#5ce8cf'),
+    });
+    const signFront = new THREE.Mesh(new THREE.PlaneGeometry(1.78, 0.56), vatSignMat);
+    signFront.position.set(0, 3.04, 0.046);
+    g.add(signFront);
+    const signRear = new THREE.Mesh(new THREE.PlaneGeometry(1.78, 0.56), vatSignMat);
+    signRear.position.set(0, 3.04, -0.046);
+    signRear.rotation.y = Math.PI;
+    g.add(signRear);
+
+    scene.add(g);
+    addCircleCollider(x, z, 0.85);
+    return { liquid, liquidMat, meniscus, meniscusMat, statusRingMat };
+  }
+  const vatVisuals = buildInteractiveCultureVat(CULTURE_VAT_POS.x, CULTURE_VAT_POS.z);
 
   // Titration Hall (滴定廳・藥劑師公會) — East-Southeast of plaza
   function buildTitrationHall(x, z) {
@@ -1556,6 +1798,286 @@ export async function startWorld() {
   const spores = new THREE.Points(sporeGeo, sporeMat);
   scene.add(spores);
 
+  // ─── 4. Boss Area: Mycelia, the Breathing Wall (菌母・米塞莉亞) ──────────
+  const BOSS_TRIGGER_Z = -88;
+  const BOSS_MAX_HP = 3;
+  const BOSS_BREATH_PERIOD = 6.0;
+  const BOSS_WALL_HALF_W = 13.6;
+  const BOSS_INTERACT_DIST = 4.4;
+  const INHIBITOR_ITEM_NAME = '培養抑制劑';
+  const BUCKLER_ITEM_NAME = '活織圓盾';
+  const BOSS_BASE_Z_BY_HP = [-105.0, -103.6, -101.6, -99.6];
+  const BOSS_PUSH_AMP_BY_HP = [0, 2.2, 2.9, 3.5];
+
+  const BOSS_TRANSITIONS = {
+    inactive: new Set(['active']),
+    active: new Set(['paused', 'done']),
+    paused: new Set(['active']),
+    done: new Set(),
+  };
+
+  const boss = {
+    state: 'inactive',
+    hp: BOSS_MAX_HP,
+    maxHp: BOSS_MAX_HP,
+    breathTime: 0,
+    frontZ: BOSS_BASE_Z_BY_HP[BOSS_MAX_HP],
+    breathPush: 0,
+    hitFlash: 0,
+    witherProgress: 0,
+    actionCooldown: 0,
+    noItemHintCooldown: 0,
+    rewardGranted: false,
+  };
+
+  function bossWallFrontZ(x) {
+    const cx = clamp(x, -BOSS_WALL_HALF_W, BOSS_WALL_HALF_W);
+    return boss.frontZ + boss.breathPush - 0.015 * cx * cx;
+  }
+
+  // Boss Entrance Signboard「菌母・米塞莉亞」at clearing entry (south of z = -88)
+  (function buildBossEntranceSign(x, z) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = -0.22;
+
+    for (const sx of [-1.25, 1.25]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 2.65, 8), ruinWallMat);
+      post.position.set(sx, 1.325, 0);
+      g.add(post);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.12, 8), brassMat);
+      cap.position.set(sx, 2.68, 0);
+      g.add(cap);
+    }
+    const boardBack = new THREE.Mesh(new THREE.BoxGeometry(3.26, 1.06, 0.12), roofSlateMat);
+    boardBack.position.set(0, 2.15, 0);
+    g.add(boardBack);
+    const bossSignMat = new THREE.MeshBasicMaterial({
+      map: signTexture('菌母・米塞莉亞', 'MYCELIA · THE BREATHING WALL', '#162426', '#e8f7f1', '#5ce8cf'),
+    });
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(3.14, 0.96), bossSignMat);
+    front.position.set(0, 2.15, 0.068);
+    g.add(front);
+    const rear = new THREE.Mesh(new THREE.PlaneGeometry(3.14, 0.96), bossSignMat);
+    rear.position.set(0, 2.15, -0.068);
+    rear.rotation.y = Math.PI;
+    g.add(rear);
+
+    scene.add(g);
+    addCircleCollider(x, z, 0.48);
+  })(3.2, -86.8);
+
+  // Sculpted Organic Living Mycelium Wall (two symmetrical wings that wither & part on victory)
+  const bossGroup = new THREE.Group();
+  bossGroup.position.set(0, 0, boss.frontZ);
+  scene.add(bossGroup);
+
+  const myceliaWallTex = myceliaWallTexture();
+  const bossFleshBaseCol = new THREE.Color(0x88b0aa);
+  const bossFleshWitherCol = new THREE.Color(0x7c7a74);
+  const bossFleshEmissiveCol = new THREE.Color(0x286e66);
+  const bossFleshFlashCol = new THREE.Color(0x98ffe0);
+  const bossFleshMat = new THREE.MeshStandardMaterial({
+    map: myceliaWallTex,
+    color: bossFleshBaseCol.clone(),
+    emissive: bossFleshEmissiveCol.clone(),
+    emissiveMap: myceliaWallTex,
+    emissiveIntensity: 0.62,
+    roughness: 0.78,
+    metalness: 0.04,
+  });
+
+  const bossSacBaseCol = new THREE.Color(0x9ac4bc);
+  const bossSacWitherCol = new THREE.Color(0x72706b);
+  const bossSacMat = new THREE.MeshStandardMaterial({
+    map: myceliaWallTex,
+    color: bossSacBaseCol.clone(),
+    emissive: new THREE.Color(0x2fa89a),
+    emissiveIntensity: 0.45,
+    roughness: 0.62,
+    metalness: 0.04,
+  });
+
+  const bossNodeBaseCol = new THREE.Color(0x5efae0);
+  const bossNodeWitherCol = new THREE.Color(0x4a5250);
+  const bossNodeMat = new THREE.MeshStandardMaterial({
+    color: bossNodeBaseCol.clone(),
+    emissive: new THREE.Color(0x36f0d0),
+    emissiveIntensity: 1.75,
+    roughness: 0.34,
+    metalness: 0.05,
+  });
+
+  const bossLeftWing = new THREE.Group();
+  const bossRightWing = new THREE.Group();
+  bossGroup.add(bossLeftWing, bossRightWing);
+
+  const bossSacs = [];
+  const bossNodes = [];
+
+  for (const side of [-1, 1]) {
+    const wing = side < 0 ? bossLeftWing : bossRightWing;
+    // Main organic wall lobes following a gentle curved arc (zOffset = -0.015 * x^2)
+    const lobes = [
+      { cx: 1.7, w: 4.1, h: 10.8, d: 5.4, y: 5.2 },
+      { cx: 5.0, w: 4.3, h: 10.2, d: 5.0, y: 4.9 },
+      { cx: 8.5, w: 4.2, h: 9.4, d: 4.8, y: 4.5 },
+      { cx: 11.7, w: 3.9, h: 8.4, d: 4.6, y: 4.0 },
+    ];
+    for (const lb of lobes) {
+      const wx = side * lb.cx;
+      const arcZ = -0.015 * wx * wx;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(lb.w, lb.h, lb.d), bossFleshMat);
+      body.position.set(wx, lb.y, arcZ - lb.d * 0.5);
+      body.rotation.y = -side * lb.cx * 0.022;
+      wing.add(body);
+
+      // Organic rounded root buttresses anchoring the wall into the damp floor
+      const root = new THREE.Mesh(new THREE.CylinderGeometry(lb.w * 0.32, lb.w * 0.48, 2.2, 10), bossFleshMat);
+      root.scale.set(1.0, 1.0, 0.72);
+      root.position.set(wx, 0.9, arcZ - 0.5);
+      wing.add(root);
+    }
+
+    // Breathing bellows sacs (肺囊) embedded along the front face (recessed so peak inhale never clips camera near plane)
+    const sacSpecs = [
+      { cx: 1.4, y: 2.8, rx: 1.45, ry: 1.85, rz: 0.96, ph: 0.0 },
+      { cx: 2.1, y: 6.4, rx: 1.55, ry: 1.95, rz: 0.92, ph: 0.6 },
+      { cx: 4.7, y: 3.5, rx: 1.50, ry: 2.05, rz: 0.98, ph: 1.1 },
+      { cx: 5.4, y: 7.2, rx: 1.35, ry: 1.65, rz: 0.90, ph: 1.7 },
+      { cx: 8.1, y: 2.7, rx: 1.40, ry: 1.80, rz: 0.94, ph: 2.2 },
+      { cx: 9.2, y: 6.0, rx: 1.30, ry: 1.70, rz: 0.88, ph: 2.8 },
+    ];
+    for (const sc of sacSpecs) {
+      const sx = side * sc.cx;
+      const arcZ = -0.015 * sx * sx;
+      const sac = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 12), bossSacMat);
+      sac.position.set(sx, sc.y, arcZ - 0.98);
+      sac.scale.set(sc.rx, sc.ry, sc.rz);
+      wing.add(sac);
+      bossSacs.push({ mesh: sac, rx: sc.rx, ry: sc.ry, rz: sc.rz, phase: sc.ph + (side > 0 ? 0.35 : 0) });
+    }
+
+    // Glowing bioluminescent mycelium nodes (發光節點)
+    const nodeSpecs = [
+      [0.9, 1.9, 0.30], [1.9, 4.6, 0.36], [1.2, 8.2, 0.28],
+      [3.8, 2.2, 0.32], [4.9, 5.4, 0.40], [4.3, 8.5, 0.26],
+      [7.1, 3.9, 0.34], [8.6, 1.8, 0.28], [10.4, 4.8, 0.32],
+    ];
+    for (let i = 0; i < nodeSpecs.length; i++) {
+      const [nx, ny, nr] = nodeSpecs[i];
+      const wx = side * nx;
+      const arcZ = -0.015 * wx * wx;
+      const node = new THREE.Mesh(new THREE.SphereGeometry(nr, 10, 8), bossNodeMat);
+      node.position.set(wx, ny, arcZ - 0.06);
+      wing.add(node);
+      bossNodes.push({ mesh: node, baseScale: 1.0, phase: i * 0.9 + (side > 0 ? 1.4 : 0) });
+    }
+  }
+
+  // Dedicated local bioluminescent lights at the Boss wall face (dim as HP drops)
+  const bossLights = [];
+  for (const bx of [-4.2, 4.2]) {
+    const pt = new THREE.PointLight(0x3cf0d2, 3.8, 22, 1.3);
+    pt.position.set(bx, 3.4, 2.2);
+    bossGroup.add(pt);
+    bossLights.push(pt);
+  }
+
+  // Ground glowing breath-warning zone & live curved frontier ribbon
+  const warningArcTex = bossWarningArcTexture();
+  const warningZoneMat = new THREE.MeshBasicMaterial({
+    map: warningArcTex,
+    color: 0x5ce8cf,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const warningZoneMesh = new THREE.Mesh(new THREE.PlaneGeometry(25.5, 9.6), warningZoneMat);
+  warningZoneMesh.rotation.x = -Math.PI / 2;
+  warningZoneMesh.position.set(0, 0.082, boss.frontZ + 4.0);
+  warningZoneMesh.visible = false;
+  scene.add(warningZoneMesh);
+
+  // Curved luminous frontier band hugging bossWallFrontZ(x) on the floor
+  const frontierSegs = 28;
+  const frontierPositions = new Float32Array((frontierSegs + 1) * 2 * 3);
+  const frontierIndices = [];
+  for (let i = 0; i <= frontierSegs; i++) {
+    const t = i / frontierSegs;
+    const x = lerp(-12.6, 12.6, t);
+    const zCurve = -0.015 * x * x;
+    const base = i * 6;
+    frontierPositions[base] = x;
+    frontierPositions[base + 1] = 0.088;
+    frontierPositions[base + 2] = zCurve - 0.18;
+    frontierPositions[base + 3] = x;
+    frontierPositions[base + 4] = 0.088;
+    frontierPositions[base + 5] = zCurve + 0.52;
+    if (i < frontierSegs) {
+      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+      frontierIndices.push(a, b, c, b, d, c);
+    }
+  }
+  const frontierGeo = new THREE.BufferGeometry();
+  frontierGeo.setAttribute('position', new THREE.BufferAttribute(frontierPositions, 3));
+  frontierGeo.setIndex(frontierIndices);
+  const frontierMat = new THREE.MeshBasicMaterial({
+    color: 0x62f2d8,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+  const frontierMesh = new THREE.Mesh(frontierGeo, frontierMat);
+  frontierMesh.position.set(0, 0, boss.frontZ);
+  frontierMesh.visible = false;
+  scene.add(frontierMesh);
+
+  // Inhibitor impact burst particles (reuses softRadialTexture; zero runtime allocations)
+  const inhibBurstCount = 72;
+  const inhibBurstGeo = new THREE.BufferGeometry();
+  const inhibBurstPos = new Float32Array(inhibBurstCount * 3);
+  const inhibBurstVel = new Float32Array(inhibBurstCount * 3);
+  inhibBurstGeo.setAttribute('position', new THREE.BufferAttribute(inhibBurstPos, 3));
+  const inhibBurstMat = new THREE.PointsMaterial({
+    map: softRadialTexture('rgba(165, 255, 224, 0.96)', 'rgba(60, 210, 175, 0)'),
+    color: 0x98ffe2,
+    size: 0.62,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const inhibBurstPoints = new THREE.Points(inhibBurstGeo, inhibBurstMat);
+  inhibBurstPoints.visible = false;
+  scene.add(inhibBurstPoints);
+  let inhibBurstLife = 0;
+  const INHIB_BURST_DUR = 1.15;
+
+  function triggerInhibitorBurst(originX, originZ) {
+    inhibBurstLife = INHIB_BURST_DUR;
+    inhibBurstPoints.visible = true;
+    for (let i = 0; i < inhibBurstCount; i++) {
+      const idx = i * 3;
+      const spreadX = (Math.random() - 0.5) * 3.6;
+      const spreadY = 0.8 + Math.random() * 3.4;
+      inhibBurstPos[idx] = originX + spreadX * 0.45;
+      inhibBurstPos[idx + 1] = spreadY;
+      inhibBurstPos[idx + 2] = originZ + 0.35 + Math.random() * 0.4;
+      inhibBurstVel[idx] = spreadX * 1.45;
+      inhibBurstVel[idx + 1] = 1.2 + Math.random() * 2.8;
+      inhibBurstVel[idx + 2] = 1.6 + Math.random() * 2.8;
+    }
+    inhibBurstGeo.attributes.position.needsUpdate = true;
+  }
+
   // ─── Spatial Ray-Integrated Fog (視線介質空間化霧) ────────────────────────
   // Replaces Three.js global FogExp2 (which flipped density/color by player zone) with an
   // exact analytical 1D ray integral along world Z across Plaza / Gate / Glow Mat Belt.
@@ -1685,6 +2207,7 @@ export async function startWorld() {
   let currentBgmTrack = 'town';
   let lastBgmIntensity = 1.0;
   let fumigationSfxUntil = 0;
+  let bossSfxUntil = 0;
 
   const STEAM_LOOP_MAX_GAIN = 0.06; // subtle continuous corridor mist
   const BGM_DUCK_MIN = 0.55;        // shared BGM intensity at full corridor depth
@@ -1832,8 +2355,64 @@ export async function startWorld() {
     btn.setAttribute('aria-label', fullText);
   }
 
+  function playInhibitorSfx(isVictory = false) {
+    if (!audioActivated || !soundOn) return;
+    const ctx = ensureWebAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    bossSfxUntil = performance.now() + (isVictory ? 1900 : 1150);
+
+    // Chemical inhibitor mist hiss
+    const dur = isVictory ? 1.5 : 0.85;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1950, t);
+    bp.frequency.exponentialRampToValueAtTime(420, t + dur);
+    bp.Q.value = 1.4;
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.001, t);
+    sg.gain.exponentialRampToValueAtTime(0.18, t + 0.08);
+    sg.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    src.connect(bp).connect(sg).connect(sfxMaster);
+    src.start(t);
+
+    // Low organic wall recoil groan
+    const groan = ctx.createOscillator();
+    groan.type = 'triangle';
+    groan.frequency.setValueAtTime(isVictory ? 118 : 96, t);
+    groan.frequency.exponentialRampToValueAtTime(42, t + (isVictory ? 1.35 : 0.72));
+    const gg = ctx.createGain();
+    gg.gain.setValueAtTime(0.14, t);
+    gg.gain.exponentialRampToValueAtTime(0.0004, t + (isVictory ? 1.4 : 0.78));
+    groan.connect(gg).connect(sfxMaster);
+    groan.start(t);
+    groan.stop(t + (isVictory ? 1.45 : 0.82));
+
+    if (isVictory) {
+      for (const [freq, delay, amp] of [[523.25, 0.16, 0.07], [659.25, 0.30, 0.065], [783.99, 0.44, 0.075]]) {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(amp, t + delay);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + delay + 1.1);
+        o.connect(g).connect(sfxMaster);
+        o.start(t + delay);
+        o.stop(t + delay + 1.15);
+      }
+    }
+  }
+
   function updateBgmHud() {
-    const label = currentBgmTrack === 'plains' ? '外環（plains）' : '無菌圈（town）';
+    const label = currentBgmTrack === 'boss'
+      ? '菌母遭遇（boss）'
+      : currentBgmTrack === 'plains'
+        ? '外環（plains）'
+        : '無菌圈（town）';
     if (!audioActivated) {
       $('hud-bgm').textContent = '待點擊啟動';
       setButtonLabel('btn-sound', '🔈', '聲音：點擊啟動', '啟動');
@@ -1862,7 +2441,8 @@ export async function startWorld() {
   }
 
   function updateSceneAudioMix(gateSteamDepth, outerMix) {
-    const sfxDuck = (audioActivated && soundOn && performance.now() < fumigationSfxUntil) ? 0.8 : 0;
+    const nowMs = performance.now();
+    const sfxDuck = (audioActivated && soundOn && (nowMs < fumigationSfxUntil || nowMs < bossSfxUntil)) ? 0.8 : 0;
     const duckDepth = Math.max(gateSteamDepth, sfxDuck);
     const targetBgmIntensity = lerp(1.0, BGM_DUCK_MIN, duckDepth);
 
@@ -1888,8 +2468,8 @@ export async function startWorld() {
 
     // Update fallback synthetic tone subtly by zone and duck alongside shared BGM
     if (fallbackOsc && fallbackFilter && fallbackGain && ac) {
-      const targetFreq = outerMix > 0.5 ? 78 : 132;
-      const targetCut = outerMix > 0.5 ? 210 : 420;
+      const targetFreq = currentBgmTrack === 'boss' ? 64 : (outerMix > 0.5 ? 78 : 132);
+      const targetCut = currentBgmTrack === 'boss' ? 180 : (outerMix > 0.5 ? 210 : 420);
       const targetFallbackGain = (audioActivated && soundOn) ? 0.032 * targetBgmIntensity : 0;
       fallbackOsc.frequency.setTargetAtTime(targetFreq, ac.currentTime, 0.35);
       fallbackFilter.frequency.setTargetAtTime(targetCut, ac.currentTime, 0.35);
@@ -1911,11 +2491,58 @@ export async function startWorld() {
   const player = { ...SPAWN };
   const keys = new Set();
 
+  // Culture vat finite state machine: idle -> culturing -> ready -> claimed -> idle
+  const CULTURE_TRANSITIONS = {
+    idle: new Set(['culturing']),
+    culturing: new Set(['ready']),
+    ready: new Set(['claimed']),
+    claimed: new Set(['idle']),
+  };
+  const culture = {
+    state: 'idle',
+    strain: null,
+    elapsed: 0,
+    panelOpen: false,
+  };
+  const inventory = new Map();
+
+  function isNearCultureVat() {
+    return Math.hypot(player.x - CULTURE_VAT_POS.x, player.z - CULTURE_VAT_POS.z) <= CULTURE_INTERACT_RADIUS;
+  }
+
   window.addEventListener('keydown', (e) => {
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.code === 'Escape' && culture.panelOpen) {
+      e.preventDefault();
+      closeCulturePanel();
+      return;
+    }
+    if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (culture.panelOpen) {
+        e.preventDefault();
+        closeCulturePanel();
+        return;
+      }
+      if (isNearCultureVat()) {
+        e.preventDefault();
+        handleVatInteract();
+        return;
+      }
+      if (isNearBossWall()) {
+        e.preventDefault();
+        handleBossInteract();
+        return;
+      }
+    }
+    if (culture.panelOpen) return;
     keys.add(e.code);
   });
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code);
+  });
+  window.addEventListener('blur', () => {
+    keys.clear();
   });
 
   const stickEl = $('stick');
@@ -1926,7 +2553,18 @@ export async function startWorld() {
   let stickOrigin = null;
   const pointerPos = {};
 
+  function resetTouchControls() {
+    movePointer = null;
+    lookPointer = null;
+    stickOrigin = null;
+    stickMove = { x: 0, y: 0 };
+    stickEl.style.display = 'none';
+    knobEl.style.transform = '';
+    for (const k of Object.keys(pointerPos)) delete pointerPos[k];
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
+    if (culture.panelOpen) return;
     activateAudioOnGesture();
     const isTouch = e.pointerType === 'touch';
     if (isTouch && e.clientX < (canvas.clientWidth || window.innerWidth) * 0.5 && movePointer === null) {
@@ -2006,15 +2644,33 @@ export async function startWorld() {
     // 1) World & Sterile Ring boundary geometry
     [nx, nz] = enforceWorldBounds(nx, nz, prevZ);
 
-    // 2) Circle colliders (pylons, lanterns, mushroom clusters, ruin columns)
-    for (const c of circleColliders) {
-      const dx = nx - c.x, dz = nz - c.z;
-      const d = Math.hypot(dx, dz), min = c.r + pr;
-      if (d < min && d > 1e-4) {
-        nx = c.x + (dx / d) * min;
-        nz = c.z + (dz / d) * min;
+    // 1b) Living Mycelium Boss Wall dynamic barrier (parted into left/right wings on victory)
+    const enforceBossBarrier = (x, z) => {
+      if (boss.state !== 'done') {
+        if (Math.abs(x) < BOSS_WALL_HALF_W + pr) {
+          const minZ = bossWallFrontZ(x) + pr;
+          if (z < minZ) z = minZ;
+        }
+      } else if (Math.abs(x) > 5.8 && Math.abs(x) < BOSS_WALL_HALF_W + pr && z < -104.8 + pr) {
+        z = -104.8 + pr;
       }
-    }
+      return [x, z];
+    };
+    [nx, nz] = enforceBossBarrier(nx, nz);
+
+    // 2) Circle colliders (pylons, lanterns, mushroom clusters, ruin columns)
+    const resolveCircles = (x, z) => {
+      for (const c of circleColliders) {
+        const dx = x - c.x, dz = z - c.z;
+        const d = Math.hypot(dx, dz), min = c.r + pr;
+        if (d < min && d > 1e-4) {
+          x = c.x + (dx / d) * min;
+          z = c.z + (dz / d) * min;
+        }
+      }
+      return [x, z];
+    };
+    [nx, nz] = resolveCircles(nx, nz);
 
     // 3) Box colliders (buildings, gate towers, monolith, interior ruin walls)
     for (const b of boxColliders) {
@@ -2035,6 +2691,19 @@ export async function startWorld() {
           else if (m === dt) nz = b.minZ - pr;
           else nz = b.maxZ + pr;
         }
+      }
+    }
+
+    // 3b) Anti-pinch guarantee: if pushed back toward Boss wall by a side obstacle, slide smoothly toward center clearing
+    if (boss.state !== 'done' && Math.abs(nx) < BOSS_WALL_HALF_W + pr) {
+      const minZ = bossWallFrontZ(nx) + pr;
+      if (nz < minZ) {
+        nz = minZ;
+        if (Math.abs(nx) > 0.5) {
+          nx -= Math.sign(nx) * 0.35;
+        }
+        [nx, nz] = resolveCircles(nx, nz);
+        [nx, nz] = enforceBossBarrier(nx, nz);
       }
     }
 
@@ -2081,7 +2750,10 @@ export async function startWorld() {
       return;
     }
     soundOn = !soundOn;
-    if (!soundOn) fumigationSfxUntil = 0;
+    if (!soundOn) {
+      fumigationSfxUntil = 0;
+      bossSfxUntil = 0;
+    }
     bgm.setMuted(!soundOn);
     if (sfxMaster) sfxMaster.gain.value = soundOn ? 0.85 : 0;
     if (!soundOn && steamLoopGain && ac) {
@@ -2114,10 +2786,727 @@ export async function startWorld() {
   }
 
   $('btn-reset').addEventListener('click', () => {
+    if (culture.panelOpen) closeCulturePanel();
     Object.assign(player, SPAWN);
     smoothLookNorth = computeLookNorth();
     showHint('已回到無菌圈轉移門廣場。');
   });
+
+  // ─── Culture Vat Interaction & Inventory HUD ─────────────────────────────
+  const interactBtn = $('interact-btn');
+  const interactFullEl = $('interact-full');
+  const interactShortEl = $('interact-short');
+  const cultureModalEl = $('culture-modal');
+  const culturePanelEl = $('culture-panel');
+  const cultureDescEl = $('culture-panel-desc');
+  const cultureBodyEl = $('culture-body');
+  const cultureCloseBtn = $('culture-close');
+  const hudCultureEl = $('hud-culture');
+  const hudCultureLabelEl = $('hud-culture-label');
+  const hudCultureTrackEl = $('hud-culture-track');
+  const hudCultureBarEl = $('hud-culture-bar');
+  const hudInvSummaryEl = $('hud-inv-summary');
+
+  let prevFocusEl = null;
+  let panelBarEl = null;
+  let panelTrackEl = null;
+  let panelPctEl = null;
+  let panelRemEl = null;
+  let lastCultureHudSig = '';
+  let lastInteractSig = '';
+  const tmpLiquidCol = new THREE.Color();
+  const tmpEmissiveCol = new THREE.Color();
+  const tmpTargetLiquidCol = new THREE.Color();
+  const tmpTargetEmissiveCol = new THREE.Color();
+
+  function transitionCulture(nextState) {
+    const allowed = CULTURE_TRANSITIONS[culture.state];
+    if (!allowed || !allowed.has(nextState)) return false;
+    culture.state = nextState;
+    return true;
+  }
+
+  function renderInventoryHud() {
+    if (!hudInvSummaryEl) return;
+    const parts = [];
+    for (const [name, count] of inventory.entries()) {
+      if (count > 0) parts.push(`${name} ×${count}`);
+    }
+    if (parts.length === 0) {
+      hudInvSummaryEl.textContent = '尚無成品';
+      hudInvSummaryEl.classList.add('empty');
+    } else {
+      hudInvSummaryEl.textContent = parts.join('・');
+      hudInvSummaryEl.classList.remove('empty');
+    }
+  }
+
+  function clearPanelRefs() {
+    panelBarEl = null;
+    panelTrackEl = null;
+    panelPctEl = null;
+    panelRemEl = null;
+  }
+
+  function renderCulturePanel() {
+    if (!cultureBodyEl || !cultureDescEl) return;
+    clearPanelRefs();
+    cultureBodyEl.replaceChildren();
+
+    if (culture.state === 'idle') {
+      cultureDescEl.textContent = `選擇菌株開始培養（演示加速：全程約 ${CULTURE_DURATION_SEC} 秒）。`;
+      const list = document.createElement('div');
+      list.className = 'strain-list';
+      for (const s of CULTURE_STRAINS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'strain-btn';
+        btn.setAttribute('aria-label', `培養 ${s.name}，產出 ${s.product}`);
+
+        const dot = document.createElement('span');
+        dot.className = 'strain-dot';
+        dot.style.color = s.hex;
+        dot.style.background = s.hex;
+        dot.setAttribute('aria-hidden', 'true');
+
+        const copy = document.createElement('span');
+        copy.className = 'strain-copy';
+        const main = document.createElement('span');
+        main.className = 'strain-main';
+        main.textContent = `${s.name} → ${s.product}`;
+        const sub = document.createElement('span');
+        sub.className = 'strain-sub';
+        sub.textContent = s.desc;
+
+        copy.append(main, sub);
+        btn.append(dot, copy);
+        btn.addEventListener('click', () => startCulture(s.id));
+        list.appendChild(btn);
+      }
+      cultureBodyEl.appendChild(list);
+
+      const actions = document.createElement('div');
+      actions.className = 'culture-actions';
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.textContent = '取消';
+      cancelBtn.addEventListener('click', () => closeCulturePanel());
+      actions.appendChild(cancelBtn);
+      cultureBodyEl.appendChild(actions);
+      return;
+    }
+
+    if ((culture.state === 'culturing' || culture.state === 'ready') && culture.strain) {
+      const isReady = culture.state === 'ready';
+      const pct = isReady ? 100 : Math.min(99, Math.floor((culture.elapsed / CULTURE_DURATION_SEC) * 100));
+      const rem = isReady ? 0 : Math.max(1, Math.ceil(CULTURE_DURATION_SEC - culture.elapsed));
+      cultureDescEl.textContent = isReady
+        ? '培養批次已完成，可立即領取成品收入背包。'
+        : '目前批次正在無菌培養中，完成前無法重複啟動第二份。';
+
+      const box = document.createElement('div');
+      box.className = 'culture-status';
+
+      const head = document.createElement('div');
+      head.className = 'culture-status-head';
+      const nameEl = document.createElement('strong');
+      nameEl.textContent = `${culture.strain.name} → ${culture.strain.product}`;
+      const badge = document.createElement('span');
+      badge.className = isReady ? 'culture-badge ready' : 'culture-badge';
+      badge.textContent = isReady ? '可領取' : '培養中';
+      head.append(nameEl, badge);
+
+      const track = document.createElement('div');
+      track.className = 'culture-bar';
+      track.setAttribute('role', 'progressbar');
+      track.setAttribute('aria-label', `${culture.strain.name} 培養進度`);
+      track.setAttribute('aria-valuemin', '0');
+      track.setAttribute('aria-valuemax', '100');
+      track.setAttribute('aria-valuenow', String(pct));
+      const fill = document.createElement('i');
+      fill.style.width = `${pct}%`;
+      fill.style.background = culture.strain.hex;
+      track.appendChild(fill);
+
+      const meta = document.createElement('div');
+      meta.className = 'culture-meta';
+      const pctEl = document.createElement('span');
+      pctEl.textContent = `進度 ${pct}%`;
+      const remEl = document.createElement('span');
+      remEl.textContent = isReady ? '已就緒' : `剩餘約 ${rem} 秒`;
+      meta.append(pctEl, remEl);
+
+      box.append(head, track, meta);
+      cultureBodyEl.appendChild(box);
+
+      if (!isReady) {
+        panelTrackEl = track;
+        panelBarEl = fill;
+        panelPctEl = pctEl;
+        panelRemEl = remEl;
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'culture-actions';
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.textContent = isReady ? '稍後領取' : '關閉繼續漫遊';
+      closeBtn.addEventListener('click', () => closeCulturePanel());
+      actions.appendChild(closeBtn);
+      if (isReady) {
+        const claimBtn = document.createElement('button');
+        claimBtn.type = 'button';
+        claimBtn.className = 'btn-primary';
+        claimBtn.textContent = `領取「${culture.strain.product}」`;
+        claimBtn.addEventListener('click', () => claimCulture());
+        actions.appendChild(claimBtn);
+      }
+      cultureBodyEl.appendChild(actions);
+    }
+  }
+
+  function openCulturePanel() {
+    if (!cultureModalEl || !culturePanelEl) return;
+    keys.clear();
+    resetTouchControls();
+    prevFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    culture.panelOpen = true;
+    renderCulturePanel();
+    cultureModalEl.hidden = false;
+    syncCultureUi(true);
+    const firstFocusable = cultureBodyEl.querySelector('button.btn-primary, button.strain-btn, button') || cultureCloseBtn;
+    if (firstFocusable instanceof HTMLElement) firstFocusable.focus();
+  }
+
+  function closeCulturePanel() {
+    if (!culture.panelOpen) return;
+    culture.panelOpen = false;
+    clearPanelRefs();
+    if (cultureModalEl) cultureModalEl.hidden = true;
+    syncCultureUi(true);
+    if (prevFocusEl && prevFocusEl.isConnected && !prevFocusEl.hidden && prevFocusEl !== document.body) {
+      try { prevFocusEl.focus(); } catch {}
+    } else if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    prevFocusEl = null;
+  }
+
+  function startCulture(strainId) {
+    // Re-entry guard: never start a second batch unless strictly idle
+    if (culture.state !== 'idle') {
+      showHint('培養槽正在培養中，請等待當前批次完成。', 3200);
+      return false;
+    }
+    const strain = CULTURE_STRAINS.find((s) => s.id === strainId);
+    if (!strain) return false;
+    if (!transitionCulture('culturing')) return false;
+    culture.strain = strain;
+    culture.elapsed = 0;
+    closeCulturePanel();
+    syncCultureUi(true);
+    showHint(`開始培養「${strain.name}」→ ${strain.product}（約 ${CULTURE_DURATION_SEC} 秒）。`, 4000);
+    return true;
+  }
+
+  function claimCulture() {
+    if (culture.state !== 'ready' || !culture.strain) return false;
+    const product = culture.strain.product;
+    if (!transitionCulture('claimed')) return false;
+    const nextCount = (inventory.get(product) || 0) + 1;
+    inventory.set(product, nextCount);
+    closeCulturePanel();
+    renderInventoryHud();
+    culture.strain = null;
+    culture.elapsed = 0;
+    transitionCulture('idle');
+    syncCultureUi(true);
+    showHint(`已領取「${product} ×1」（背包共 ${nextCount} 個），培養槽已重置可再培養。`, 4400);
+    return true;
+  }
+
+  function handleVatInteract() {
+    if (!isNearCultureVat()) return;
+    if (culture.state === 'idle' || culture.state === 'culturing') {
+      openCulturePanel();
+    } else if (culture.state === 'ready') {
+      claimCulture();
+    }
+  }
+
+  function syncCultureUi(force = false) {
+    const pct = culture.state === 'ready'
+      ? 100
+      : culture.state === 'culturing'
+        ? Math.min(99, Math.floor((culture.elapsed / CULTURE_DURATION_SEC) * 100))
+        : 0;
+    const rem = culture.state === 'culturing'
+      ? Math.max(1, Math.ceil(CULTURE_DURATION_SEC - culture.elapsed))
+      : 0;
+    const strainName = culture.strain ? culture.strain.name : '';
+    const productName = culture.strain ? culture.strain.product : '';
+
+    // 1) Persistent HUD culture progress bar (visible during culturing & ready)
+    const hudSig = `${culture.state}|${strainName}|${pct}`;
+    if (force || hudSig !== lastCultureHudSig) {
+      lastCultureHudSig = hudSig;
+      if (hudCultureEl && hudCultureLabelEl && hudCultureBarEl && hudCultureTrackEl) {
+        if (culture.state === 'culturing' && culture.strain) {
+          hudCultureEl.hidden = false;
+          hudCultureEl.classList.remove('ready');
+          hudCultureLabelEl.textContent = `${strainName} ${pct}%`;
+          hudCultureBarEl.style.width = `${pct}%`;
+          hudCultureBarEl.style.background = culture.strain.hex;
+          hudCultureTrackEl.setAttribute('aria-valuenow', String(pct));
+        } else if (culture.state === 'ready' && culture.strain) {
+          hudCultureEl.hidden = false;
+          hudCultureEl.classList.add('ready');
+          hudCultureLabelEl.textContent = `完成・領取${productName}`;
+          hudCultureBarEl.style.width = '100%';
+          hudCultureBarEl.style.background = culture.strain.hex;
+          hudCultureTrackEl.setAttribute('aria-valuenow', '100');
+        } else {
+          hudCultureEl.hidden = true;
+          hudCultureEl.classList.remove('ready');
+          hudCultureBarEl.style.width = '0%';
+          hudCultureTrackEl.setAttribute('aria-valuenow', '0');
+        }
+      }
+      if (culture.panelOpen && culture.state === 'culturing' && panelBarEl && panelTrackEl && panelPctEl && panelRemEl) {
+        panelBarEl.style.width = `${pct}%`;
+        panelTrackEl.setAttribute('aria-valuenow', String(pct));
+        panelPctEl.textContent = `進度 ${pct}%`;
+        panelRemEl.textContent = `剩餘約 ${rem} 秒`;
+      }
+    }
+
+    // 2) Proximity interact prompt / mobile touch button
+    const near = isNearCultureVat();
+    const showPrompt = near && !culture.panelOpen;
+    const interactSig = `${showPrompt}|${culture.state}|${productName}|${pct}`;
+    if (force || interactSig !== lastInteractSig) {
+      lastInteractSig = interactSig;
+      if (interactBtn && interactFullEl && interactShortEl) {
+        interactBtn.hidden = !showPrompt;
+        interactBtn.classList.toggle('ready', culture.state === 'ready');
+        if (showPrompt) {
+          if (culture.state === 'ready') {
+            interactFullEl.textContent = `按 E 領取・${productName}`;
+            interactShortEl.textContent = `領取・${productName}`;
+            interactBtn.setAttribute('aria-label', `領取培養成品：${productName}`);
+          } else if (culture.state === 'culturing') {
+            interactFullEl.textContent = `按 E 培養中（${pct}%）`;
+            interactShortEl.textContent = `培養中 ${pct}%`;
+            interactBtn.setAttribute('aria-label', `查看培養進度，目前 ${pct}%`);
+          } else {
+            interactFullEl.textContent = '按 E 互動・培養槽';
+            interactShortEl.textContent = '互動・培養槽';
+            interactBtn.setAttribute('aria-label', '開啟培養槽選株面板');
+          }
+        }
+      }
+    }
+  }
+
+  function updateCulture(dt) {
+    if (culture.state === 'culturing') {
+      culture.elapsed = Math.min(CULTURE_DURATION_SEC, culture.elapsed + dt);
+      if (culture.elapsed >= CULTURE_DURATION_SEC) {
+        if (transitionCulture('ready')) {
+          if (culture.panelOpen) {
+            renderCulturePanel();
+            const claimBtn = cultureBodyEl && cultureBodyEl.querySelector('button.btn-primary');
+            if (claimBtn instanceof HTMLElement) claimBtn.focus();
+          }
+          syncCultureUi(true);
+          showHint(`培養完成：「${culture.strain.product}」已就緒，靠近培養槽互動即可領取！`, 5200);
+        }
+      }
+    }
+
+    // Auto-close panel if player moves out of 2.5 m interaction radius
+    if (culture.panelOpen && !isNearCultureVat()) {
+      closeCulturePanel();
+    }
+
+    // Update 3D culture vat liquid level & color
+    let fillLevel = 0.54 + Math.sin(elapsed * 1.4) * 0.015;
+    if (culture.state === 'culturing' && culture.strain) {
+      const p = clamp(culture.elapsed / CULTURE_DURATION_SEC, 0, 1);
+      fillLevel = lerp(0.56, 1.38, p) + Math.sin(elapsed * 3.8) * 0.018;
+      tmpTargetLiquidCol.setHex(culture.strain.liquidColor);
+      tmpTargetEmissiveCol.setHex(culture.strain.emissiveColor);
+      tmpLiquidCol.copy(CULTURE_IDLE_LIQUID_COL).lerp(tmpTargetLiquidCol, p);
+      tmpEmissiveCol.copy(CULTURE_IDLE_EMISSIVE_COL).lerp(tmpTargetEmissiveCol, p);
+      vatVisuals.liquidMat.color.copy(tmpLiquidCol);
+      vatVisuals.liquidMat.emissive.copy(tmpEmissiveCol);
+      vatVisuals.liquidMat.emissiveIntensity = lerp(0.46, 0.96, p) + Math.sin(elapsed * 4.5) * 0.08;
+      vatVisuals.meniscusMat.emissive.copy(tmpEmissiveCol);
+      vatVisuals.meniscusMat.emissiveIntensity = vatVisuals.liquidMat.emissiveIntensity + 0.34;
+      vatVisuals.statusRingMat.color.copy(tmpLiquidCol);
+      vatVisuals.statusRingMat.emissive.copy(tmpEmissiveCol);
+      vatVisuals.statusRingMat.emissiveIntensity = 0.72 + Math.sin(elapsed * 3.4) * 0.22;
+    } else if (culture.state === 'ready' && culture.strain) {
+      fillLevel = 1.40 + Math.sin(elapsed * 3.0) * 0.02;
+      const pulse = Math.sin(elapsed * 5.0);
+      tmpTargetLiquidCol.setHex(culture.strain.liquidColor);
+      tmpTargetEmissiveCol.setHex(culture.strain.emissiveColor);
+      vatVisuals.liquidMat.color.copy(tmpTargetLiquidCol);
+      vatVisuals.liquidMat.emissive.copy(tmpTargetEmissiveCol);
+      vatVisuals.liquidMat.emissiveIntensity = 1.05 + pulse * 0.32;
+      vatVisuals.meniscusMat.emissive.copy(tmpTargetEmissiveCol);
+      vatVisuals.meniscusMat.emissiveIntensity = 1.40 + pulse * 0.36;
+      vatVisuals.statusRingMat.color.copy(tmpTargetLiquidCol);
+      vatVisuals.statusRingMat.emissive.copy(tmpTargetEmissiveCol);
+      vatVisuals.statusRingMat.emissiveIntensity = 1.15 + pulse * 0.42;
+    } else {
+      vatVisuals.liquidMat.color.copy(CULTURE_IDLE_LIQUID_COL);
+      vatVisuals.liquidMat.emissive.copy(CULTURE_IDLE_EMISSIVE_COL);
+      vatVisuals.liquidMat.emissiveIntensity = 0.40 + Math.sin(elapsed * 1.4) * 0.04;
+      vatVisuals.meniscusMat.emissive.copy(CULTURE_IDLE_EMISSIVE_COL);
+      vatVisuals.meniscusMat.emissiveIntensity = 0.76;
+      vatVisuals.statusRingMat.color.copy(CULTURE_IDLE_RING_COL);
+      vatVisuals.statusRingMat.emissive.copy(CULTURE_IDLE_RING_COL);
+      vatVisuals.statusRingMat.emissiveIntensity = 0.42;
+    }
+    vatVisuals.liquid.scale.y = fillLevel;
+    vatVisuals.liquid.position.y = 0.52 + fillLevel * 0.5;
+    vatVisuals.meniscus.position.y = 0.52 + fillLevel;
+
+    syncCultureUi(false);
+  }
+
+  if (interactBtn) {
+    interactBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      handleVatInteract();
+    });
+  }
+  if (cultureCloseBtn) {
+    cultureCloseBtn.addEventListener('click', () => closeCulturePanel());
+  }
+  if (cultureModalEl && culturePanelEl) {
+    cultureModalEl.addEventListener('click', (e) => {
+      if (e.target === cultureModalEl) closeCulturePanel();
+    });
+    culturePanelEl.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const focusables = culturePanelEl.querySelectorAll('button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+  }
+  renderInventoryHud();
+  syncCultureUi(true);
+
+  // ─── Boss Encounter State Machine, HUD & Interaction ─────────────────────
+  const bossHudEl = $('boss-hud');
+  const bossHpTextEl = $('boss-hp-text');
+  const bossHpTrackEl = $('boss-hp-track');
+  const bossHpBarEl = $('boss-hp-bar');
+  const bossPhaseEl = $('boss-phase');
+  const bossInteractBtn = $('boss-interact-btn');
+  const bossInteractFullEl = $('boss-interact-full');
+  const bossInteractShortEl = $('boss-interact-short');
+
+  let lastBossHudSig = '';
+  let lastBossInteractSig = '';
+  const tmpBossCol = new THREE.Color();
+  const warnCoolCol = new THREE.Color(0x5ce8cf);
+  const warnHotCol = new THREE.Color(0xf0b268);
+
+  function transitionBoss(nextState) {
+    const allowed = BOSS_TRANSITIONS[boss.state];
+    if (!allowed || !allowed.has(nextState)) return false;
+    boss.state = nextState;
+    return true;
+  }
+
+  function isNearBossWall() {
+    if (boss.state !== 'active' || boss.hp <= 0 || culture.panelOpen) return false;
+    if (player.z >= BOSS_TRIGGER_Z || Math.abs(player.x) > BOSS_WALL_HALF_W) return false;
+    const distToWall = player.z - bossWallFrontZ(player.x);
+    return distToWall <= BOSS_INTERACT_DIST;
+  }
+
+  function getInhibitorCount() {
+    return Math.max(0, inventory.get(INHIBITOR_ITEM_NAME) || 0);
+  }
+
+  function syncBossUi(force = false) {
+    const hudVisible = boss.state === 'active';
+    const pct = Math.round((boss.hp / boss.maxHp) * 100);
+    const cyclePos = (boss.breathTime % BOSS_BREATH_PERIOD) / BOSS_BREATH_PERIOD;
+    const inhaling = boss.state === 'active' && cyclePos < 0.5;
+    const phaseText = inhaling ? '吸氣・菌牆前推（注意站位）' : '吐氣・菌牆退回（可靠近削弱）';
+
+    const hudSig = `${hudVisible}|${boss.hp}|${inhaling}`;
+    if (force || hudSig !== lastBossHudSig) {
+      lastBossHudSig = hudSig;
+      document.body.classList.toggle('boss-hud-visible', hudVisible);
+      if (bossHudEl) {
+        bossHudEl.hidden = !hudVisible;
+        bossHudEl.classList.toggle('inhaling', inhaling);
+      }
+      if (bossHpTextEl) bossHpTextEl.textContent = `HP ${boss.hp}/${boss.maxHp}`;
+      if (bossHpTrackEl) bossHpTrackEl.setAttribute('aria-valuenow', String(boss.hp));
+      if (bossHpBarEl) {
+        bossHpBarEl.style.width = `${pct}%`;
+        bossHpBarEl.style.background = boss.hp === 1
+          ? 'linear-gradient(90deg, #d8864a, #e8b878)'
+          : 'linear-gradient(90deg, #35cfa8, #5ce8cf)';
+      }
+      if (bossPhaseEl) bossPhaseEl.textContent = phaseText;
+    }
+
+    const near = isNearBossWall();
+    const inhibCount = getInhibitorCount();
+    const cooling = boss.actionCooldown > 0;
+    const interactSig = `${near}|${inhibCount}|${cooling}|${boss.state}`;
+    if (force || interactSig !== lastBossInteractSig) {
+      lastBossInteractSig = interactSig;
+      if (bossInteractBtn && bossInteractFullEl && bossInteractShortEl) {
+        bossInteractBtn.hidden = !near;
+        if (near) {
+          if (inhibCount > 0) {
+            bossInteractBtn.disabled = cooling;
+            bossInteractBtn.classList.add('ready');
+            bossInteractFullEl.textContent = cooling
+              ? '抑制劑生效中…'
+              : `按 E 使用・培養抑制劑（剩餘 ${inhibCount}）`;
+            bossInteractShortEl.textContent = cooling
+              ? '生效中…'
+              : `使用抑制劑（${inhibCount}）`;
+            bossInteractBtn.setAttribute(
+              'aria-label',
+              cooling
+                ? '培養抑制劑生效中'
+                : `對菌母・米塞莉亞使用培養抑制劑，目前持有 ${inhibCount} 瓶`
+            );
+          } else {
+            bossInteractBtn.disabled = true;
+            bossInteractBtn.classList.remove('ready');
+            bossInteractFullEl.textContent = '需要培養抑制劑';
+            bossInteractShortEl.textContent = '需要培養抑制劑';
+            bossInteractBtn.setAttribute('aria-label', '需要培養抑制劑，目前無法使用');
+          }
+        } else {
+          bossInteractBtn.disabled = false;
+          bossInteractBtn.classList.remove('ready');
+        }
+      }
+    }
+  }
+
+  function handleBossInteract() {
+    if (!isNearBossWall()) return false;
+    if (boss.actionCooldown > 0) return false;
+
+    const count = getInhibitorCount();
+    if (count <= 0) {
+      if (boss.noItemHintCooldown <= 0) {
+        boss.noItemHintCooldown = 2.0;
+        showHint('需要「培養抑制劑」才能削弱菌牆——請回無菌圈東側培養槽培養「靜苔」。', 4200);
+      }
+      syncBossUi(true);
+      return false;
+    }
+
+    // Re-entry lock + safe non-negative consumption
+    boss.actionCooldown = 0.85;
+    const nextCount = Math.max(0, count - 1);
+    if (nextCount === 0) {
+      inventory.delete(INHIBITOR_ITEM_NAME);
+    } else {
+      inventory.set(INHIBITOR_ITEM_NAME, nextCount);
+    }
+    renderInventoryHud();
+
+    boss.hp = Math.max(0, boss.hp - 1);
+    boss.hitFlash = 1.0;
+    const impactX = clamp(player.x, -BOSS_WALL_HALF_W + 1.5, BOSS_WALL_HALF_W - 1.5);
+    triggerInhibitorBurst(impactX, bossWallFrontZ(impactX));
+
+    if (boss.hp === 0) {
+      if (transitionBoss('done')) {
+        boss.actionCooldown = 0;
+        if (!boss.rewardGranted) {
+          boss.rewardGranted = true;
+          inventory.set(BUCKLER_ITEM_NAME, (inventory.get(BUCKLER_ITEM_NAME) || 0) + 1);
+          renderInventoryHud();
+        }
+        playInhibitorSfx(true);
+        switchZoneBgm(zoneAt(player.z) === 'plaza' ? 'town' : 'plains');
+        showHint('菌母・米塞莉亞 暫時退去\n獲得 LA 掉落：活織圓盾（自修菌絲盾）', 7600);
+      }
+    } else {
+      playInhibitorSfx(false);
+      showHint(`投出培養抑制劑！菌絲牆明顯退縮、發光節點轉暗（菌母 HP ${boss.hp}/${boss.maxHp}）`, 4200);
+    }
+
+    syncBossUi(true);
+    return true;
+  }
+
+  if (bossInteractBtn) {
+    bossInteractBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      activateAudioOnGesture();
+      handleBossInteract();
+    });
+  }
+
+  function updateBoss(dt) {
+    if (boss.actionCooldown > 0) boss.actionCooldown = Math.max(0, boss.actionCooldown - dt);
+    if (boss.noItemHintCooldown > 0) boss.noItemHintCooldown = Math.max(0, boss.noItemHintCooldown - dt);
+    if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt * 1.45);
+
+    // 1) Zone entry / exit transitions (inactive -> active <-> paused; done never re-triggers)
+    if (boss.state === 'inactive' && player.z < BOSS_TRIGGER_Z) {
+      if (transitionBoss('active')) {
+        switchZoneBgm('boss');
+        const hasInhib = getInhibitorCount() > 0;
+        showHint(
+          hasInhib
+            ? '遭遇「菌母・米塞莉亞」！注意菌絲牆呼吸推進，靠近使用「培養抑制劑」削弱它。'
+            : '遭遇「菌母・米塞莉亞」！菌絲牆會週期呼吸推進——需攜帶「培養抑制劑」靠近削弱。',
+          5200
+        );
+      }
+    } else if (boss.state === 'paused' && player.z < BOSS_TRIGGER_Z) {
+      if (transitionBoss('active')) {
+        switchZoneBgm('boss');
+        showHint(`重新進入菌母空地：菌母・米塞莉亞（剩餘 HP ${boss.hp}/${boss.maxHp}）恢復呼吸。`, 4000);
+      }
+    } else if (boss.state === 'active' && player.z > BOSS_TRIGGER_Z) {
+      if (transitionBoss('paused')) {
+        const curZone = zoneAt(player.z);
+        switchZoneBgm(curZone === 'plaza' ? 'town' : 'plains');
+        if (curZone === 'belt') {
+          showHint(`已暫離菌母區域：遭遇暫停，菌母剩餘 HP（${boss.hp}/${boss.maxHp}）已保留。`, 4200);
+        }
+      }
+    }
+
+    // 2) Breathing progression, HP retreat & safe pushback through existing collision resolver
+    const targetBaseZ = BOSS_BASE_Z_BY_HP[clamp(boss.hp, 0, BOSS_MAX_HP)];
+    boss.frontZ = lerp(boss.frontZ, targetBaseZ, 1 - Math.exp(-dt * 4.2));
+
+    let breathWave = 0;
+    if (boss.state === 'active') {
+      boss.breathTime += dt;
+      const phaseRad = (boss.breathTime / BOSS_BREATH_PERIOD) * Math.PI * 2;
+      breathWave = 0.5 - 0.5 * Math.cos(phaseRad); // 0 -> 1 (inhale advance 3s) -> 0 (exhale retreat 3s)
+      const targetPush = breathWave * BOSS_PUSH_AMP_BY_HP[clamp(boss.hp, 0, BOSS_MAX_HP)];
+      boss.breathPush = lerp(boss.breathPush, targetPush, 1 - Math.exp(-dt * 8.0));
+    } else {
+      // Inactive, paused or done: breathing stops advancing & eases smoothly back
+      boss.breathPush = lerp(boss.breathPush, 0, 1 - Math.exp(-dt * 4.5));
+      breathWave = boss.state === 'inactive' ? (0.5 - 0.5 * Math.cos(elapsed * 0.9)) * 0.14 : 0;
+    }
+
+    // Push player safely via resolveCollisions if the expanding mycelium wall reaches them
+    if (boss.state === 'active' && Math.abs(player.x) < BOSS_WALL_HALF_W + 0.55) {
+      const wallLimitZ = bossWallFrontZ(player.x) + 0.56;
+      if (player.z < wallLimitZ) {
+        [player.x, player.z] = resolveCollisions(player.x, wallLimitZ, player.z);
+      }
+    }
+
+    // 3) 3D Mycelium Wall visual animation (breathing swell, HP dimming, victory withering & parting)
+    const hpRatio = boss.hp / boss.maxHp;
+    if (boss.state === 'done') {
+      boss.witherProgress = Math.min(1, boss.witherProgress + dt * 0.72);
+    }
+    const w = smooth(0, 1, boss.witherProgress);
+
+    bossGroup.position.z = boss.frontZ + boss.breathPush;
+    const partDist = w * 7.2;
+    bossLeftWing.position.x = -partDist;
+    bossRightWing.position.x = partDist;
+    bossLeftWing.position.z = -w * 1.4;
+    bossRightWing.position.z = -w * 1.4;
+    const wallScaleY = lerp(1.0 + breathWave * 0.045, 0.72, w);
+    const wallScaleZ = lerp(1.0 + breathWave * 0.12, 0.52, w);
+    bossLeftWing.scale.set(lerp(1, 0.86, w), wallScaleY, wallScaleZ);
+    bossRightWing.scale.set(lerp(1, 0.86, w), wallScaleY, wallScaleZ);
+
+    for (const s of bossSacs) {
+      const localBreath = boss.state === 'done'
+        ? 0
+        : breathWave * 0.24 + Math.sin(elapsed * 1.8 + s.phase) * 0.04;
+      const shrink = lerp(1.0, 0.42, w);
+      s.mesh.scale.set(
+        s.rx * (1 + localBreath * 0.45) * shrink,
+        s.ry * (1 + localBreath * 0.35) * shrink,
+        s.rz * (1 + localBreath * 0.85) * shrink
+      );
+    }
+
+    bossFleshMat.color.copy(bossFleshBaseCol).lerp(bossFleshWitherCol, w);
+    bossFleshMat.emissive.copy(bossFleshEmissiveCol).lerp(bossFleshFlashCol, boss.hitFlash * 0.85);
+    bossFleshMat.emissiveIntensity = lerp(0.18 + hpRatio * 0.44 + breathWave * 0.14, 0.05, w) + boss.hitFlash * 0.95;
+
+    bossSacMat.color.copy(bossSacBaseCol).lerp(bossSacWitherCol, w);
+    bossSacMat.emissiveIntensity = lerp(0.14 + hpRatio * 0.38 + breathWave * 0.22, 0.04, w) + boss.hitFlash * 0.75;
+
+    bossNodeMat.color.copy(bossNodeBaseCol).lerp(bossNodeWitherCol, clamp((1 - hpRatio) * 0.65 + w * 0.55, 0, 1));
+    const nodeBaseGlow = boss.hp === 3 ? 1.75 : boss.hp === 2 ? 1.05 : boss.hp === 1 ? 0.48 : 0.06;
+    bossNodeMat.emissiveIntensity = nodeBaseGlow * (0.86 + 0.22 * breathWave) + boss.hitFlash * 0.9;
+    for (const n of bossNodes) {
+      const pulse = boss.state === 'done' ? 0.52 : (0.88 + 0.16 * hpRatio + Math.sin(elapsed * 2.4 + n.phase) * 0.08);
+      n.mesh.scale.setScalar(pulse);
+    }
+
+    const lightInt = lerp(0.5 + hpRatio * 3.3 + breathWave * 0.9, 0.0, w) + boss.hitFlash * 2.6;
+    for (const pt of bossLights) {
+      pt.intensity = lightInt;
+    }
+
+    // Ground warning zone & curved frontier ribbon
+    const showWarning = boss.state === 'active';
+    warningZoneMesh.visible = showWarning;
+    frontierMesh.visible = showWarning;
+    if (showWarning) {
+      const maxAmp = BOSS_PUSH_AMP_BY_HP[clamp(boss.hp, 1, BOSS_MAX_HP)];
+      // Align texture outer warning arc (+3.4 m south of quad center) with max inhale player boundary (frontZ + maxAmp + 0.55)
+      warningZoneMesh.position.z = boss.frontZ + maxAmp - 2.85;
+      tmpBossCol.copy(warnCoolCol).lerp(warnHotCol, smooth(0.25, 0.92, breathWave));
+      warningZoneMat.color.copy(tmpBossCol);
+      warningZoneMat.opacity = 0.24 + breathWave * 0.42;
+
+      frontierMesh.position.z = boss.frontZ + boss.breathPush;
+      frontierMat.color.copy(tmpBossCol);
+      frontierMat.opacity = 0.38 + breathWave * 0.48;
+    }
+
+    // Inhibitor impact burst particle simulation
+    if (inhibBurstLife > 0) {
+      inhibBurstLife = Math.max(0, inhibBurstLife - dt);
+      const tNorm = inhibBurstLife / INHIB_BURST_DUR;
+      inhibBurstMat.opacity = tNorm * 0.88;
+      for (let i = 0; i < inhibBurstCount; i++) {
+        const idx = i * 3;
+        inhibBurstPos[idx] += inhibBurstVel[idx] * dt;
+        inhibBurstPos[idx + 1] += inhibBurstVel[idx + 1] * dt;
+        inhibBurstPos[idx + 2] += inhibBurstVel[idx + 2] * dt;
+        inhibBurstVel[idx + 1] -= 2.4 * dt;
+      }
+      inhibBurstGeo.attributes.position.needsUpdate = true;
+      if (inhibBurstLife <= 0) inhibBurstPoints.visible = false;
+    }
+
+    syncBossUi(false);
+  }
+  syncBossUi(true);
 
   showHint('卡爾路因無菌圈：腳下是乾燥的白灰石板。往北穿過熏蒸門即可進入螢光菌毯外環。', 5600);
 
@@ -2165,14 +3554,16 @@ export async function startWorld() {
     const dt = Math.min(frameClock.getDelta(), 0.05);
     elapsed += dt;
 
-    // 1) Player movement
+    // 1) Player movement (paused while culture panel is open; rendering continues)
     let mx = 0, mz = 0;
-    if (keys.has('KeyW') || keys.has('ArrowUp')) mz += 1;
-    if (keys.has('KeyS') || keys.has('ArrowDown')) mz -= 1;
-    if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
-    if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
-    mx += stickMove.x;
-    mz -= stickMove.y;
+    if (!culture.panelOpen) {
+      if (keys.has('KeyW') || keys.has('ArrowUp')) mz += 1;
+      if (keys.has('KeyS') || keys.has('ArrowDown')) mz -= 1;
+      if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
+      if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
+      mx += stickMove.x;
+      mz -= stickMove.y;
+    }
 
     const mag = Math.hypot(mx, mz);
     const zoneKey = zoneAt(player.z);
@@ -2185,6 +3576,9 @@ export async function startWorld() {
       const dz = (-Math.sin(player.yaw) * sx - Math.cos(player.yaw) * sz) * speed * dt;
       [player.x, player.z] = resolveCollisions(player.x + dx, player.z + dz, player.z);
     }
+
+    updateCulture(dt);
+    updateBoss(dt);
 
     const bobAmp = zoneKey === 'belt' ? 0.045 : 0.028;
     const bob = mag > 0.05 ? Math.sin(elapsed * (zoneKey === 'belt' ? 7.5 : 9.2)) * bobAmp : 0;
@@ -2430,6 +3824,8 @@ export async function startWorld() {
     },
     get zone() { return zoneAt(player.z); },
     get skyReady() { return Boolean(sky); },
+    get boss() { return { state: boss.state, hp: boss.hp, maxHp: boss.maxHp }; },
+    get inventory() { return Object.fromEntries(inventory); },
   };
 
   requestAnimationFrame(tick);
