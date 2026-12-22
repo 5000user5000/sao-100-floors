@@ -337,16 +337,17 @@
  "boss_model": {
   "file": "bixi.glb",
   "name": "無字碑・贔屓 (floor 46 boss)",
-  "version": "v7 B+ blunt tortoise head (2026-12-22)",
+  "version": "v8 B+ neck opening in the carapace front (2026-12-22)",
   "style": "ART_DIRECTION_BIBLE §1 B+ semi-realistic anime 3D: carapace is one continuous domed mesh (no gaps, no separate plates); scutes laid out like a real tortoise (5 hexagonal vertebrals, 4 costals per side, 24 marginals = nuchal + 11 pairs + 2 supracaudal, matching the 24 serrations) drawn as shallow seam lines, concentric growth rings and per-scute tone on the shell surface, each scute slightly domed; stele base pressed into a shell-conforming stone saddle; short blunt tortoise head with hooked horn beak, large head shields and eyelids, slimmer neck with grouped skin folds (v7); forelimbs +20%, thin rounded overlapping scales (v6); three colour blocks (celadon shell #7A9893 / moss skin #5F6553 / lime-white stele #B5AFA0); soft layered shading in boss-mats.js, no outlines",
   "author": "@olivervvvv (AI-assisted procedural modelling, curated)",
-  "tools": "Blender 4.5 (bpy, procedural script build_bixi.py v7) -> gltf-transform optimize (meshopt, no textures); runtime shading three.js r187 onBeforeCompile (boss-mats.js)",
+  "tools": "Blender 4.5 (bpy, procedural script build_bixi.py v8) -> gltf-transform optimize (meshopt, no textures); runtime shading three.js r187 onBeforeCompile (boss-mats.js)",
   "source": "original procedural geometry and materials; no scanned, purchased or downloaded meshes or textures",
   "license": "same as repository (original work)",
-  "triangles": 39150,
+  "triangles": 39253,
   "previous": "v3 photoreal version used Poly Haven CC0 textures rock_pitted_mossy / marble_rock_01 / brown_leather; removed from this file because v4 no longer uses them",
   "changes_v5": "v4 faceted shell planes with deep dark grooves read as separate tiles (curator feedback 2026-12-21) -> continuous dome; stele looked semi-transparent in sunlight: cut-face vertex jitter opened hairline seams between the 4 pre-cut fragments showing the lighter core faces, and the stone was close to sky luminance -> jitter limited to interior cut vertices, stone darkened #C8C2B2 -> #B5AFA0",
   "changes_v6": "head and limb scales read as raised square tiles / early-3D look (curator feedback 2026-12-22) -> thick bevelled box plates replaced by thin rounded superellipse scales (centre slightly domed, leading edge sunk into the skin, trailing edge lifted for an overlapping shingle look), each vertex ray-projected onto the skin surface; designed groups: head-top scute set (4 median + 2x6 lateral), one long brow scale per side, three staggered neck rows, a 5-row (fore) / 4-row (hind) shingle band on the outer limb tapering toward the foot; scale colour #687057 roughness 0.8 (low-gloss moss); skin cell pattern in boss-mats.js made finer (cell ~24 cm) with shallower seams. Shell and stele unchanged.",
+  "changes_v8": "carapace front rim was lower than the head top, so the retracted head poked through the shell -> front rim arched up by up to 1.05 m into a neck opening, closed dark skin-lined recess (node ShellMouth) behind it; head, neck, limbs, stele and all pivots unchanged",
   "changes_v7": "head read as a snake/eel (curator feedback 2026-12-22) -> head length 3.5 -> 2.35 m (about 67%), blunt snout with a hooked horn beak (new material M_bixi_beak #666753), head width 1.72 m vs upper neck 1.14 m, brow ridge, nostrils; large head shields (prefrontal pair, frontal, supraocular pair, parietal pair, occipital, one temporal per side); neck slimmed with two groups of rounded skin folds (shell opening, nape). Yellow notch on the eye: iris was a second flattened ellipsoid interpenetrating the eyeball -> eyeball is now one mesh with concentric pupil/iris/limbal material rings plus an eyelid mesh. Head/neck skin pattern made finer in boss-mats.js. Carapace, stele, limbs, tail and the Neck/Head/Jaw pivots unchanged."
  },
  "shared_models": [

@@ -6,8 +6,8 @@ import { POND, PLATFORM, MOVES, P2, MIN_TELEGRAPH, HP_P1_END, HP_P2_END, lantern
 export const RAMP = { z0: -20, z1: -10, depth: 6.5, halfW: 7 };          // 殿前池北岸入水石坡（贔屓出入池的路）
 export function rampY(z) { return z <= RAMP.z0 ? 0 : z >= RAMP.z1 ? -RAMP.depth : -RAMP.depth * (z - RAMP.z0) / (RAMP.z1 - RAMP.z0); }
 
-// 縮頭：脖子往殼裡收 4.25 m、略往下壓，只剩鼻尖露在殼口外約 0.3 m；頭另縮 5%，頭頂不會頂穿殼面
-export const TUCK = { pull: 4.25, pitch: 0.08, shrink: 0.05 };
+// 縮頭：脖子往殼裡收 4.5 m、略往下壓，整顆頭收進背甲前緣的頸口（bixi v8）；頭另縮 5%，四周留縫不穿殼
+export const TUCK = { pull: 4.5, pitch: 0.08, shrink: 0.05 };
 const BITE_STOP = 11.2;                              // 盾衛擋咬時，贔屓中心離盾衛的水平距離（頭剛好頂在盾面）
 const Y_LURK = -11.4, Y_APPROACH = -10.2;            // 贔屓在池底的根部 y（碑頂約低於水面 2 m 以上）
 const HP_PCT = { windowBelly: 1.25, windowNeck: 1.0, windowFoot: 0.95, windowHead: 1.05, windowAll: 1.2, chip: 0.12 };
