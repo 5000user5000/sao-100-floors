@@ -127,6 +127,9 @@ body:has(#menu[open])>:not(#stage):not(#menu){visibility:hidden}
 #menu #journal button{color:#0f172a;background:#e0f2fe;border-color:#7dd3fc}#menu #journal ul.bag img{background:#e2e8f0;border-color:#94a3b8}
 /* 除錯資訊（fps、輸入延遲）只在 ?debug 時顯示 */
 html:not([data-debug]) :is(#fps,.th-stats){display:none!important}
+/* ?hud=shared：本層沒有跳躍；用滑鼠時收起共用觸控介面的觸控區與搖桿 */
+[data-hud=shared] .th-jump{display:none}
+@media (pointer:fine) and (hover:hover){[data-hud=shared] :is(.th-zone,.th-stick){display:none}}
 /* 合照（S37）：相機鈕在頂列；拍照期間只留畫面、預覽與快門白閃 */
 html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidden!important}
 .round.gp-desk{width:44px;height:44px;color:#fff;background:#132933f2;border:1px solid #8babae}
