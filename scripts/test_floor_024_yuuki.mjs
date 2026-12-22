@@ -2,7 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { hair, rig } from '../docs/demos/floor-024/yuuki.js';
+import { heroes } from '../docs/demos/floor-024/combat-data.js';
+import { gaits } from '../docs/demos/floor-024/gait.js';
+import { enlist, hair, rig } from '../docs/demos/floor-024/yuuki.js';
 
 const read = name => {
   const bytes = readFileSync(new URL('../docs/demos/floor-024/'+name,import.meta.url)), size = bytes.readUInt32LE(12);
@@ -34,3 +36,25 @@ test('both figures have the same joints',() => {
   assert.deepEqual(a,b);
 });
 
+test('she is a guest: not in the fighters table until the party is built, never remembered',async () => {
+  assert.deepEqual(Object.keys(heroes),['kirito','asuna']);
+  const {storedHero} = await import('../docs/demos/floor-024/heroes.js');
+  assert.equal(storedHero(() => ({getItem:() => 'yuuki'})).guest,true);
+  assert.equal(storedHero(() => ({getItem:() => 'nobody'})).id,'kirito');
+  const all = {...heroes}, steps = {...gaits};
+  enlist(all,steps);
+  assert.equal(all.yuuki.letter,'Y');
+  assert.ok(Object.values(heroes).every(h => !h.arms));
+  // Her own cuts and skills since phase 2 of yuuki-skills/design.md (test_floor_024_yuuki_skills.mjs).
+  assert.notEqual(all.yuuki.skills,heroes.kirito.skills);
+  assert.notEqual(all.yuuki.moves,heroes.kirito.moves);
+  assert.ok(steps.yuuki.leg.upper+steps.yuuki.leg.lower < steps.yuuki.leg.hip[1]);
+});
+
+test('the light reaches her own blade tip, and hits keep their length',() => {
+  const all = {...heroes}, tip = read('arms_yuuki.glb').json.nodes.find(n => n.name === 'Tip_Y').translation[1];
+  enlist(all,{...gaits});
+  assert.ok(Math.abs(all.yuuki.drawnLength-tip) < .001);
+  assert.equal(all.yuuki.bladeLength,heroes.kirito.bladeLength);
+  assert.ok(Object.values(heroes).every(h => !h.drawnLength));
+});

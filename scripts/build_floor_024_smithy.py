@@ -1,4 +1,4 @@
-"""The smithy quarter of Panareze after the floor's accepted concept sheets:
+"""The smithy quarter of Panareze after the accepted sheets in $F024_WORK_DIR/concept-smithy/:
 
   smithy.glb / smithy_low.glb     回鉚鐵鋪, the waterside stone-and-timber forge
   tailor.glb / tailor_low.glb     折帆裁縫舖, the sail-cloth tailor
@@ -9,7 +9,7 @@
 blender -b --factory-startup --python-exit-code 1 -P scripts/build_floor_024_smithy.py -- [weapons] [smithy] [tailor] [daiheng] [qianxu]
 (no names: all of them)
 
-Weapons follow arms.glb: origin at the middle of the grip, the blade along +Y glTF (+Z Blender), the guard
+Weapons follow arms.glb (weapons.js): origin at the middle of the grip, the blade along +Y glTF (+Z Blender), the guard
 ends at y .072, one mesh Sword_<ID> with a scabbard Scabbard_<ID>, colours in the vertices with metalness in alpha and
 no pictures. Houses follow grocery.glb (shop-houses.js): origin in the middle of the footprint at street level, the
 street front faces +Z glTF, a <Name>_Deck node for the part over the water. People follow npc_cheng.glb (npcs.js):
@@ -164,7 +164,7 @@ WEAPONS = {
     "R3": dict(name="鷺喙棱", kind="rapier", length=1.04, width=.0080, thick=.0038, guard=("D9DEE3", 1), grip=("E6DCC2", 0),
                wrap=("BFAE88", 0), pommel=("D9DEE3", 1), fuller=STEEL[0:1] + (1,), cup="heron"),
 }
-GUARD_TOP = .072  # where the blade leaves the hilt
+GUARD_TOP = .072  # weapons.js guardAt
 
 
 def weapon_mesh(key, spec):
@@ -311,7 +311,7 @@ def weapons():
         obj = sword.build("Sword_" + key, material)
         obj["weapon"] = {"id": key.lower(), "name": spec["name"], "kind": "rapier" if spec["kind"] == "rapier" else "sword",
                          "guard": GUARD_TOP, "length": spec["length"], "tip": round(GUARD_TOP + spec["length"], 3),
-                         "note": "Origin: middle of the grip. Blade along +Y. Hold like arms.glb."}
+                         "note": "Origin: middle of the grip. Blade along +Y. Hold like arms.glb (weapons.js)."}
         sheath.build("Scabbard_" + key, material)
         for label, z in (("Grip", 0), ("Base", GUARD_TOP), ("Tip", GUARD_TOP + spec["length"])):
             marker = bpy.data.objects.new(f"{label}_{key}", None)

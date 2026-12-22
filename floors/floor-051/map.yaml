@@ -4,7 +4,7 @@
 # 本層是垂直樓層：平面座標只回答「在哪個坑」，z 才回答「在哪一層鷹架」。八大分區定義見 zones.md，
 # 怪物密度見 monsters.md §3，聲音傳播見 audio.md；本檔只定幾何、鄰接與通行規則，不重複玩法文案。
 floor: 51
-map_version: "V0.3.0.6"
+map_version: "V0.3.0.9"
 name_zh: "第 51 層：鐵幕鷹架"
 name_en: "Floor 51: The Iron Scaffold"
 strata_act: 6
@@ -145,6 +145,11 @@ zones:
       center: { x: -800.0, y: -1150.0 }
       floor_z: -145.0
       radius_m: 180.0
+      combat_ring_radius_m: 60.0   # V0.3.0.9：懸吊鋼板簾幕圈，Boss 脫戰線（boss.md §7/§9）
+      trigger_ring_radius_m: 40.0  # V0.3.0.9：校準鋼板圈，跨入即開戰（boss.md §9）
+      curtain_gaps: 3              # 北（樓梯預定）/東南/西南，各寬 4 m，增援入口＝撤退口
+      gap_width_m: 4.0
+      instance_lockout: false      # 不鎖門，晚到者可中途參戰（boss.md §9）
       ascent_stair: "Boss 擊破後於場北開啟通往上層的樓梯；上層內容只定接口、不預設 52 層設定"
     note: "裝甲核心產出點由校準監工把守；產出綁編制擊退、不綁菁英擊殺"
   - id: "zone-f-counterweight-bear-garden"

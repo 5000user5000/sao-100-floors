@@ -1,6 +1,6 @@
 # 第 24 層 WebAudio 合成音效
 
-本目錄只含原創合成描述，不取樣、不引用 SAO 或其他既有作品。所有 JSON 都可由 WebAudio oscillator／noise buffer、gain envelope 與 biquad filter 解譯；播放端的接線留待接入 Demo 後處理。
+本目錄只含原創合成描述，不取樣、不引用 SAO 或其他既有作品。所有 JSON 都可由 WebAudio oscillator／noise buffer、gain envelope 與 biquad filter 解譯；現有 `docs/demos/floor-024/audio.js` 未修改。
 
 ## 格式
 
@@ -108,6 +108,19 @@
 
 劇情提示音量約 0.08–0.22。Boss 預警與階段音必須優先於 BGM；預警不得被壓過受擊 SFX，倒下後 1 秒再進勝利曲。
 
+## 活動限定：湖都冬夜燈會
+
+以下資產僅限聖誕／冬夜燈會活動使用，音樂與旋律均為原創，不引用任何既有聖誕歌或公版聖誕旋律：
+
+| 檔案 | 用途與聲音 | 長度 | 建議音量 | 疊加 |
+| --- | --- | --- | --- | --- |
+| `lantern-light.json` | 燈籠點亮；暖鈴泛音與低噪點火感 | 0.62 秒 | -18 dBFS RMS | 否；同幀只觸發一次 |
+| `footstep-snow-1.json` | 鬆雪踩踏；雪粒摩擦與低沉下沉 | 0.26 秒 | -24 dBFS RMS | 是；輪播 |
+| `footstep-snow-2.json` | 薄雪踩踏；乾脆雪晶收縮 | 0.22 秒 | -24 dBFS RMS | 是；輪播 |
+| `footstep-snow-3.json` | 深雪踩踏；吸壓與雪粒滑落 | 0.30 秒 | -24 dBFS RMS | 是；輪播 |
+| `ice-crack.json` | 冰缘碎裂；三道短促高頻裂線 | 0.82 秒 | -22 dBFS RMS（瞬態） | 否；避免重疊 |
+| `event-reward-bell.json` | 活動獎勵鈴；原創兩三層上行鈴音 | 0.86 秒 | -18 dBFS RMS | 否；活動結算時優先 |
+
 所有值都保留 BGM headroom。對話逐字、翻頁與經驗值屬高頻 UI，應以 30–40 ms 播放節流或 voice cap 避免密集疊音。
 
 ## 檢查與預覽
@@ -117,7 +130,7 @@ node floors/floor-024/sfx/check.mjs
 node floors/floor-024/sfx/render.mjs
 ```
 
-校驗器檢查必要欄位、原創宣告、環境 8–20 秒循環或一般短音範圍、各層時長、ADSR、濾波器、音高走向及結尾。渲染器輸出立體聲 22050 Hz、16-bit PCM 至 `.omc/floor-024-work/sfx-preview/<id>.wav`；可在命令尾附一個或多個 ID 只渲染指定音效。
+校驗器檢查必要欄位、原創宣告、環境 8–20 秒循環或一般短音範圍、各層時長、ADSR、濾波器、音高走向及結尾。渲染器輸出立體聲 22050 Hz、16-bit PCM 至 `$F024_WORK_DIR/sfx-preview/<id>.wav`（`F024_WORK_DIR` 未設定時為系統暫存目錄下的 `floor-024-work`）；可在命令尾附一個或多個 ID 只渲染指定音效。
 
 ## V2 混音目標
 
@@ -125,5 +138,5 @@ node floors/floor-024/sfx/render.mjs
 
 前後預覽分別輸出至：
 
-- `.omc/floor-024-work/music-v2/sfx-before/<id>.wav`
-- `.omc/floor-024-work/music-v2/sfx-after/<id>.wav`
+- `$F024_WORK_DIR/music-v2/sfx-before/<id>.wav`
+- `$F024_WORK_DIR/music-v2/sfx-after/<id>.wav`

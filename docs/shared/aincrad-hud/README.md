@@ -83,13 +83,13 @@ hud.setAnchor(px, py);                // 每幀：角色在畫面上的位置，
 | `move.forward/left/back/right` | 左半邊浮動搖桿 | 各軸除以半徑並夾在 [−1,1]（右正、下正），長度 ≤ 0.18 歸零，正規化後分量 ≥ sin(π/8) 即啟用該軸，八向。方向改變時依 forward、left、back、right 順序先送所有 `stop` 再送 `start`。多個來源（觸控、WASD）同一方向時，第一個來源送 `start`、最後一個離開才送 `stop`。被拒的 `start` 不送孤立 `stop`。 |
 | `camera.look` | 右半邊空白處拖曳 | 按下只記起點；每筆非零位移送 `fire`，附 `dx`、`dy`（CSS px，右正下正，不乘裝置像素比或幀時間）；放開不送。 |
 | `world.interact` | 角色旁的提示 | 只認第一個來源。觸控在同一顆按鈕內放開才送一次 `fire`（附 `target`）；滑出即作廢，滑回不復活；放開時再用放開座標和按鈕當下的範圍核對一次，在外面放開（包括手指沒動、提示跟著角色移走）同樣作廢。鍵盤 F 按下立即送 `fire`。按著的目標消失時 HUD 先撤銷這根手指。 |
-| `move.sprint` | 閃避鍵 | 首按到最後放開共用計時。**B**（預設）：按下送 `tap`，達 180 ms 送 `hold`，最後放開時若 `hold` 已受理送 `stop`。**A**：達 180 ms 送 `hold`、放開送 `stop`；未達門檻放開才送 `tap`。滑出按鈕即取消該來源。 |
+| `move.sprint` | 閃避鍵 | 首按到最後放開共用計時。**B**（預設）：按下送 `tap`，達 180 ms 送 `hold`，最後放開時若 `hold` 已受理送 `stop`。**A**：達 180 ms 送 `hold`、放開送 `stop`；未達門檻放開才送 `tap`。滑出按鈕即取消該來源。觸控來源的 `hold` 可能延後送出，等待餘裕最多 150 ms（見下方「與對照表的差異」）。 |
 
 - 沒有 `cancel` 階段。旋轉、切到背景、失焦時送 `{type:'reset', reason}`（`orientation`／`hidden`／`blur`），橋接器清空所有來源後呼叫 `adapter.reset(reason)`，不再派送 `stop`。
 - 單一手指的系統取消（`pointercancel`）只釋放這根手指持有的操作。
 - 手指「滑出」以按鈕外框再加 12 px 判定；閃避鍵在外面放開等同滑出。
 - `move.sprint` 的 `hold` 附 `thresholdMs`（判定門檻）、`graceMs`（這次多等的時間）、`heldMs`（送出當下距按下的時間），判定門檻和實際派送延遲分開記錄。`grace` 只用在觸控來源：只有鍵盤 Shift 按著時不延後。
-- **與對照表的差異（待討論）**：低階手機主執行緒忙時，放開事件可能晚 30–100 ms 才送到。HUD 量測最近 16 筆按下／放開的送達延遲，`tick` 附上 `grace`（上限 150 ms），橋接器等到 `180 + grace` ms 才主動送 `hold`；短長按仍只依事件時間戳判定。
+- **與對照表的差異（已核准，#355 維護者 2026-12-20 定案）**：判定門檻仍是對照表的 180 ms，短長按只依事件時間戳判定；差別只在「主動送 `hold` 的時機」可能比 180 ms 晚。入門機主執行緒忙時，放開事件可能晚 30–100 ms 才送到，若照常數在 180 ms 就送 `hold`，已經放開的短按會被誤判成長按。因此 HUD 記錄最近 16 筆離散指標事件（按下、放開）從發生到處理的延遲，取最大值當等待餘裕 `grace`，上限 150 ms，隨 `tick` 送給橋接器；橋接器等到 `180 + grace` ms 仍沒收到放開才送 `hold`（最晚 330 ms）。放開時若依時間戳已達 180 ms，會先補送 `hold` 再處理放開。實際多等的時間記在 `hold` 的 `graceMs`。只有觸控來源套用 `grace`，鍵盤 Shift 照常在 180 ms 送出；裝置不延遲時 `grace` 趨近 0，行為和對照表相同。
 
 ### 表外的動作（依 RFC-0004，還沒進 v0.1 對照表）
 
@@ -134,4 +134,4 @@ hud.setAnchor(px, py);                // 每幀：角色在畫面上的位置，
 
 ---
 
-**English summary.** The shared touch HUD sends RFC-0004 actions through `createActionBridge(adapter)`. A visible minimap sits at the upper left with the menu beside it and HP below. Without a visible minimap, HP and the readout sit to the right of the default menu. Party avatars form one column at the right and shift inward to leave room for the action buttons. `hud.editLayout(true)` lets players drag, resize and fade touch controls. Preferences use `aincrad-hud.layout.v1` by orientation. Existing custom positions take priority and resetting a control restores its current default. The layout uses safe-area insets and applies when the floor mounts the touch HUD.
+**English summary.** The shared touch HUD sends RFC-0004 actions through `createActionBridge(adapter)`. A visible minimap sits at the upper left with the menu beside it and HP below. Without a visible minimap, HP and the readout sit to the right of the default menu. Party avatars form one column at the right and shift inward to leave room for the action buttons. `hud.editLayout(true)` lets players drag, resize and fade touch controls. Preferences use `aincrad-hud.layout.v1` by orientation. Existing custom positions take priority and resetting a control restores its current default. The layout uses safe-area insets and applies when the floor mounts the touch HUD. Approved difference from the v0.1 mapping table (#355, 2026-12-20): the long-press threshold stays 180 ms by event timestamps, but for touch sources the bridge may send `hold` later, waiting an extra grace equal to the largest of the last 16 discrete pointer-event delays, capped at 150 ms (reported as `graceMs`); the keyboard is not delayed.

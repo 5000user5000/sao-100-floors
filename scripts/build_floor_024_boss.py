@@ -1,4 +1,4 @@
-"""Bell-back (撞鐘背甲), the guardian of floor 24, after the floor's concept sheets (turnaround and details). Axes as in glTF: X to its left, Y up, +Z forward, metres.
+"""Bell-back (撞鐘背甲), the guardian of floor 24, after creatures/boss/turnaround.png and details.png. Axes as in glTF: X to its left, Y up, +Z forward, metres.
 
 blender -b --factory-startup --python-exit-code 1 -P scripts/build_floor_024_boss.py     (add `-- shape` for the resting shape without clips, `-- keep` to keep the picture)
 Like the marsh crab: every plate and limb is a closed piece that hangs on one joint, round balls fill the joints. Only the picture is shared.
