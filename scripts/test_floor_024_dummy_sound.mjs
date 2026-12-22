@@ -49,11 +49,12 @@ test('a phone tap (touchend) unlocks the audio, and music and blows get a runnin
   assert.equal(navigator.audioSession.type,'playback');
 });
 
-test('the town picks a town score, also in the year-end winter, and its files exist', async () => {
+test('the town picks a town score, the festive piece in the year-end winter, and its files exist', async () => {
   const { createChoice, trackOf } = await import('../docs/demos/floor-024/music.js');
   const choose = createChoice(), kind = choose({fighting:false,inTown:true,zone:'panareze'},.1);
   assert.equal(kind,'town');
   assert.equal(trackOf(kind,12,false),'town-day');
-  assert.equal(trackOf(kind,21,true),'town-night');
-  for (const id of ['town-day','town-night']) assert.equal(JSON.parse(read('docs/demos/floor-024/music/'+id+'.json')).id,id);
+  assert.equal(trackOf(kind,21,false),'town-night');
+  assert.equal(trackOf(kind,21,true),'xmas-festive');
+  for (const id of ['town-day','town-night','xmas-festive']) assert.equal(JSON.parse(read('docs/demos/floor-024/music/'+id+'.json')).id,id);
 });
