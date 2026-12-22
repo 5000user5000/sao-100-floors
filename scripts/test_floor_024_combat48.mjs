@@ -80,3 +80,11 @@ test('the first-play tutorial opens once, never in review or automation, and the
   assert.match(readFileSync(new URL('hud.js',dir),'utf8'),/replayGuide/);
   assert.match(readFileSync(new URL('store.js',dir),'utf8'),/from '\.\/save-adapter\.js'/);
 });
+
+test('one STR for everything: the gear and its load use the same STR and AGI as the damage, for every hero', async () => {
+  const { stats } = await import('../docs/demos/floor-024/combat-edge.js');
+  const { strength } = await import('../docs/demos/floor-024/gear-data.js');
+  for (const hero of ['kirito','asuna','yuuki']) for (const level of [1,38,45,60]) assert.equal(strength(hero,level),stats(level,hero).str,hero+' '+level);
+  assert.deepEqual([stats(38,'kirito').str,stats(38,'kirito').agi,stats(38,'asuna').str,stats(38,'asuna').agi],[84,47,47,84]);
+  assert.deepEqual([stats(38,'yuuki').str,stats(38,'yuuki').agi],[47,84]);
+});

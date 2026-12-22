@@ -26,7 +26,7 @@ const last = (at,r = 0,u = 0) => [
 export const asunaSkills = [
   // Gathers low for a long moment, then two bounds with the body flat behind the point.
   {id:'flashing_penetrator',slot:'dash',name:'閃光穿刺',windup:24,active:26,recover:15,foot:'right',thrust:true,dash:9,then:0,
-    damage:[975],hits:[[29,49]],stop:6,heavy:true,path:[
+    damage:[1250],hits:[[29,49]],stop:6,heavy:true,path:[
     {at:5,twist:-20,lean:4,hips:[-.05,-.14],hand:[.2,.26,1.2],blade:[.98,-.1,.16]},
     {at:13,twist:-54,lean:10,hips:[-.14,-.28],hand:[-.2,.33,1.06],blade:[.99,-.1,.06]},
     {at:21,twist:-58,lean:14,hips:[-.15,-.31],hand:[-.21,.33,1.02],blade:[.99,-.1,.06]},
@@ -40,7 +40,7 @@ export const asunaSkills = [
     {at:65,twist:22,lean:10,hips:[.04,-.15],hand:[.46,.16,1.1],blade:[.98,-.04,.14],right:[.54,0],left:[-.46,0]}
   ],settle},
   // From a crouch up along one line from the back heel to a point above the enemy's head.
-  {id:'streak',slot:'main',name:'疾紋',windup:9,active:5,recover:14,foot:'right',thrust:true,then:2,damage:[800],hits:[[9,14]],stop:6,heavy:true,path:[
+  {id:'streak',slot:'main',name:'疾紋',windup:9,active:5,recover:15,foot:'right',thrust:true,then:2,damage:[1100],hits:[[9,14]],stop:6,heavy:true,path:[
     {at:3.4,twist:-18,lean:8,hand:[.28,.26,1.02],blade:[.97,-.1,.2]},
     {at:6,twist:-42,lean:14,hips:[-.08,-.26],hand:[-.06,.3,.88],blade:[.93,-.08,.36]},
     {at:7.5,right:[.22,.1]},
@@ -51,7 +51,7 @@ export const asunaSkills = [
     {at:28,twist:30,lean:3,hips:[.06,-.09],hand:[.5,.13,1.3],blade:[.92,-.04,.38],right:[.4,0]}
   ],settle},
   // Lifts the hilt over the shoulder and drives the point down before the front foot.
-  {id:'oblique',slot:'main',name:'斜刺',windup:11,active:5,recover:15,foot:'right',thrust:true,then:2,damage:[850],hits:[[11,16]],stop:7,heavy:true,path:[
+  {id:'oblique',slot:'main',name:'斜刺',windup:11,active:5,recover:15,foot:'right',thrust:true,then:2,damage:[1200],hits:[[11,16]],stop:7,heavy:true,path:[
     {at:4,twist:-20,lean:-2,hips:[-.02,-.03],hand:[.16,.3,1.4],blade:[.98,-.08,.1]},
     {at:8,twist:-40,lean:-8,hips:[-.06,0],hand:[-.04,.32,1.54],blade:[.95,-.1,-.26]},
     {at:9.5,right:[.22,.14]},
@@ -62,7 +62,7 @@ export const asunaSkills = [
     {at:31,twist:28,lean:14,hips:[.05,-.16],hand:[.52,.14,.98],blade:[.98,-.04,-.1],right:[.42,0]}
   ],settle},
   // A leaf: up from the left hip, round its tip and down to the right.
-  {id:'folium',slot:'main',name:'葉紋',windup:9,active:13,recover:14,foot:'right',then:2,damage:[910],hits:[[9,21]],stop:6,heavy:true,path:[
+  {id:'folium',slot:'main',name:'葉紋',windup:9,active:13,recover:15,foot:'right',then:2,damage:[1250],hits:[[9,21]],stop:6,heavy:true,path:[
     {at:3,twist:30,lean:7,hips:[-.01,-.12],hand:[.36,.04,1.02],blade:[.8,-.58,.1]},
     {at:6,twist:48,lean:10,hips:[-.02,-.18],hand:[.2,-.16,.94],blade:[.05,-.98,-.2]},
     {at:7.5,right:[.22,.09]},
@@ -75,7 +75,7 @@ export const asunaSkills = [
     {at:36,twist:-18,lean:9,hips:[.04,-.12],hand:[.3,.38,.98],blade:[.78,.5,-.14],right:[.38,0]}
   ],settle},
   // Two thrusts in one upright plane, high and then low, both on the front foot.
-  {id:'parallel_sting',slot:'main',name:'平行刺',windup:8,active:14,recover:14,foot:'right',thrust:true,then:2,damage:[440,510],hits:[[8,12],[17,22]],stop:[3,6],heavy:[false,true],path:[
+  {id:'parallel_sting',slot:'main',name:'平行刺',windup:8,active:14,recover:15,foot:'right',thrust:true,then:2,damage:[560,740],hits:[[8,12],[17,22]],stop:[3,6],heavy:[false,true],path:[
     {at:2,twist:-12},
     {at:3.2,hand:[.2,.26,1.2]},
     {at:5,twist:-38,lean:-4,hips:[-.05,-.07],hand:[-.04,.3,1.36],blade:[.97,-.1,.2]},
@@ -92,7 +92,7 @@ export const asunaSkills = [
     {at:36,twist:28,lean:13,hips:[.05,-.15],hand:[.52,.14,1.04],blade:[.99,-.04,0],right:[.5,0]}
   ],settle},
   // High on the left, then the other foot passes and the point goes low on the right.
-  {id:'diagonal_sting',slot:'main',name:'對角刺',windup:9,active:19,recover:14,foot:[[0,'right'],[14,'left']],thrust:true,then:3,damage:[460,570],hits:[[9,13],[22,28]],stop:[3,6],heavy:[false,true],path:[
+  {id:'diagonal_sting',slot:'main',name:'對角刺',windup:9,active:19,recover:15,foot:[[0,'right'],[14,'left']],thrust:true,then:3,damage:[580,820],hits:[[9,13],[22,28]],stop:[3,6],heavy:[false,true],path:[
     {at:3.4,twist:-18,hand:[.26,.26,1.24]},
     {at:6,twist:-46,lean:0,hips:[-.06,-.1],hand:[-.06,.34,1.3],blade:[.96,-.2,.16]},
     {at:7.5,right:[.24,.08]},
@@ -109,8 +109,8 @@ export const asunaSkills = [
     {at:42,twist:14,lean:11,hips:[.05,-.13],hand:[.48,.24,1.02],blade:[.98,.08,0],left:[.42,0]}
   ],settle},
   // Top, lower left and lower right: out, the back foot up to it, and out again.
-  {id:'triangular',slot:'main',name:'三角刺',windup:9,active:25,recover:14,foot:[[0,'right'],[14,'left'],[24,'right']],thrust:true,then:2,
-    damage:[330,330,490],hits:[[9,13],[19,23],[29,34]],stop:[3,3,6],heavy:[false,false,true],path:inOrder([
+  {id:'triangular',slot:'main',name:'三角刺',windup:9,active:25,recover:15,foot:[[0,'right'],[14,'left'],[24,'right']],thrust:true,then:2,
+    damage:[470,470,560],hits:[[9,13],[19,23],[29,34]],stop:[3,3,6],heavy:[false,false,true],path:inOrder([
     {at:3.4,twist:-18,hand:[.26,.26,1.24]},
     {at:6,twist:-40,lean:-3,hips:[-.05,-.08],hand:[.09,.3,1.33],blade:[.96,-.08,.24]},
     {at:7.5,right:[.24,.07]},{at:10,right:[.38,0],step:.26},
@@ -125,7 +125,7 @@ export const asunaSkills = [
   ]),settle},
   // Four at the corners of a bolt of lightning, the last one driven in deep.
   {id:'quadruple_pain',slot:'burst',name:'四重痛',windup:14,active:30,recover:36,foot:[[0,'right'],[17,'left'],[32,'right']],thrust:true,then:0,fixed:true,light:'red',
-    damage:[490,490,490,1030],hits:[[14,17],[21,24],[28,31],[39,44]],stop:[2,2,2,9],heavy:[false,false,false,true],path:inOrder([
+    damage:[900,900,900,1950],hits:[[14,17],[21,24],[28,31],[39,44]],stop:[2,2,2,9],heavy:[false,false,false,true],path:inOrder([
     {at:4,twist:-24,lean:0,hips:[-.05,-.1],hand:[.12,.3,1.26],blade:[.98,-.04,.2]},
     {at:9,twist:-46,lean:-2,hips:[-.1,-.2],hand:[.02,.34,1.3],blade:[.97,.06,.2]},
     {at:11.5,right:[.26,.08]},{at:15,right:[.4,0],step:.28},
@@ -136,7 +136,7 @@ export const asunaSkills = [
   ]),settle},
   // No wind-up to speak of: five along one line while the feet keep walking in.
   {id:'neutron',slot:'burst',name:'中子',windup:8,active:32,recover:36,foot:[[0,'right'],[12,'left'],[26,'right']],thrust:true,then:0,fixed:true,
-    damage:[410,410,410,410,820],hits:[[8,11],[14,17],[20,23],[26,29],[35,40]],stop:[2,2,2,2,8],heavy:[false,false,false,false,true],path:inOrder([
+    damage:[740,740,740,740,1660],hits:[[8,11],[14,17],[20,23],[26,29],[35,40]],stop:[2,2,2,2,8],heavy:[false,false,false,false,true],path:inOrder([
     {at:3.4,twist:-16,lean:4,hand:[.3,.25,1.18],blade:[.99,-.08,.06]},
     {at:5.5,right:[.22,.07]},{at:9,right:[.32,0],step:.28},
     ...stabs([[8,0,.06],[14,.06,-.04],[20,-.06,.04],[26,.04,-.08]]),
@@ -147,7 +147,7 @@ export const asunaSkills = [
   ]),settle},
   // A salute, then the five points of a star in the order one draws it.
   {id:'starry_tear',slot:'burst',name:'星淚',windup:20,active:47,recover:36,foot:[[0,'right'],[24,'left'],[52,'right']],thrust:true,then:0,fixed:true,mark:'star',
-    damage:[490,490,490,490,930],hits:[[20,23],[30,33],[40,43],[50,53],[62,67]],stop:[3,3,3,3,9],heavy:[false,false,false,false,true],path:inOrder([
+    damage:[860,860,860,860,1570],hits:[[20,23],[30,33],[40,43],[50,53],[62,67]],stop:[3,3,3,3,9],heavy:[false,false,false,false,true],path:inOrder([
     {at:5.5,twist:6,lean:0,hips:[-.02,-.04],hand:[.3,.12,1.3],blade:[.2,0,.98]},
     {at:9,twist:-4,lean:-2,hips:[-.04,-.06],hand:[.28,.12,1.34],blade:[.12,0,.99]},
     {at:14.5,twist:-26,hand:[.2,.2,1.24],blade:[.8,-.06,.6]},
@@ -156,21 +156,8 @@ export const asunaSkills = [
     {at:24,right:[.4,0],step:.28},{at:27,left:[-.3,.06]},{at:30,left:[-.14,0],step:.38},
     {at:52,left:[-.14,0],step:.38},{at:58,right:[.34,.12]},{at:62.5,right:[.5,0],step:.68},
     ...last(62,.42,.2)
-  ]),settle},
-  // Five from the upper right to the lower left, five from the upper left to the lower right, and the eleventh where they cross.
-  {id:'mothers_rosario',slot:'burst',name:'聖母聖詠',windup:22,active:86,recover:36,foot:[[0,'right'],[49,'left'],[90,'right']],thrust:true,then:0,fixed:true,light:'purple',linger:.8,
-    damage:[230,230,230,230,230,230,230,230,230,230,1300],hits:[[22,25],[28,31],[34,37],[40,43],[46,49],[60,63],[66,69],[72,75],[78,81],[84,87],[103,108]],
-    stop:[2,2,2,2,2,2,2,2,2,2,12],heavy:[false,false,false,false,false,false,false,false,false,false,true],path:inOrder([
-    {at:5,twist:-14,lean:0,hips:[-.04,-.08],hand:[.24,.26,1.3],blade:[.8,.1,.6]},
-    {at:13,twist:-50,lean:-4,hips:[-.1,-.16],hand:[.02,.33,1.35],blade:[.97,.06,.22]},
-    {at:17.5,twist:-48,lean:-4,hips:[-.1,-.17],hand:[.02,.33,1.35],blade:[.97,.06,.22]},
-    {at:20,right:[.28,.08]},{at:23,right:[.42,0],step:.28},
-    ...stabs([[22,.44,.46],[28,.22,.23],[34,0,0],[40,-.22,-.23],[46,-.44,-.46]]),
-    {at:49,right:[.42,0],step:.28},{at:53,left:[-.3,.07]},{at:57,left:[-.16,0],step:.4},
-    {at:54,twist:-30,lean:2,hips:[-.02,-.12],hand:[.08,.3,1.34],blade:[.96,-.2,.2]},
-    ...stabs([[60,-.44,.46],[66,-.22,.23],[72,0,0],[78,.22,-.23],[84,.44,-.46]]),
-    {at:90,left:[-.16,0],step:.4},{at:98,right:[.34,.15]},{at:103.5,right:[.56,0],step:.76},
-    {at:93,twist:-50,lean:-4,hips:[-.1,-.16],hand:[-.12,.33,1.24],blade:[.99,-.08,.06]},
-    ...last(103)
   ]),settle}
 ];
+
+// Mother's Rosario is Yuuki's now (moves-yuuki.js), made of the same thrusts (moves-yuuki.js).
+export { stabs, last, inOrder };

@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createExpression, paint, hurtFor } from '../docs/demos/floor-024/expression.js';
+import { createExpression, paintExpression, EXPRESSION_TIMING } from '../docs/shared/avatar/expression.js';
+const hurtFor = EXPRESSION_TIMING.hurt;
+const paint = (f, blink, w = {}) => paintExpression(f,{...w,blink});
 import { createProgress } from '../docs/demos/floor-024/progress.js';
 
 const face = () => ({morphTargetDictionary:{Blink:0,Hurt:1,Smile:2},morphTargetInfluences:[0,0,0]});
 
 test('a hit shows Hurt for 0.4 s from the next frame and then lets go', () => {
   const e = createExpression();
-  assert.deepEqual(e.weights(1),{hurt:0,smile:0});
+  const w0 = e.weights(1);
+  assert.deepEqual({hurt:w0.hurt,smile:w0.smile},{hurt:0,smile:0});
   e.hurt();
   assert.ok(e.pending);
   assert.equal(e.weights(5).hurt,0);

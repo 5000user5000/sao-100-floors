@@ -19,11 +19,11 @@ const steps = (from,to,by = .25) => Array.from({length:Math.round((to-from)/by)+
 const starts = [hero.ready,...hero.moves.map(m => poseAt(begin(m,hero.ready),m.windup+m.active))];
 const each = check => { for (const raw of asunaSkills) starts.forEach((pose,i) => check(raw,begin(raw,pose),`${raw.id}${i ? ' after '+i : ''}`)); };
 
-test('eleven skills with their own names in the slots of the plan', () => {
+test('ten skills with their own names in the slots of the plan', () => {
   assert.deepEqual(asunaSkills.map(s => [s.id,s.slot,s.hits.length]),[['flashing_penetrator','dash',1],['streak','main',1],['oblique','main',1],
     ['folium','main',1],['parallel_sting','main',2],['diagonal_sting','main',2],['triangular','main',3],['quadruple_pain','burst',4],
-    ['neutron','burst',5],['starry_tear','burst',5],['mothers_rosario','burst',11]]);
-  assert.equal(new Set([...first,...asunaSkills].map(s => s.name)).size,15);
+    ['neutron','burst',5],['starry_tear','burst',5]]);
+  assert.equal(new Set([...first,...asunaSkills].map(s => s.name)).size,14);
   for (const s of asunaSkills) {
     assert.deepEqual([Boolean(s.dash),Boolean(s.fixed)],[s.slot === 'dash',s.slot === 'burst'],s.id);
     assert.ok(s.slot === 'burst' ? s.recover === 36 : s.recover <= 15,s.id);
@@ -70,10 +70,7 @@ test('the points make the figure the skill is named after', () => {
   const round = star.map(p => Math.atan2(p[0]-middle[0],p[1]-middle[1])*180/Math.PI);
   // Drawn in one line, a star goes on by two fifths of a turn each time.
   round.slice(1).forEach((v,i) => assert.ok(Math.abs(((v-round[i])%360+360)%360-144) < 30,`star ${round}`));
-  const cross = tips('mothers_rosario');
-  for (const [line,way] of [[cross.slice(0,5),-1],[cross.slice(5,10),1]]) line.slice(1).forEach((p,i) =>
-    assert.ok((p[0]-line[i][0])*way > .15 && p[1]-line[i][1] < -.15,'one line of the cross'));
-  assert.ok(far(cross[10],cross[2]) < .25 && far(cross[10],cross[7]) < .25,'the last one goes to the middle');
+  // Mother's Rosario went to Yuuki; its cross is checked in test_floor_024_yuuki_skills.mjs.
 });
 test('arms and blade keep their reach, their pace and clear of the body', () => {
   each((raw,move,name) => {

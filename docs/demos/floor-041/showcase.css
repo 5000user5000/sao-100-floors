@@ -3,6 +3,8 @@
 #search {border:1px solid #b0c9cd;border-radius:6px;background:#fff;font:inherit;color:inherit;padding:7px 10px;margin:4px 0}
 nav {display:flex;flex-direction:column}
 #catalogue {overflow:auto}
+nav .lod-filter {margin:6px 0 8px;justify-content:flex-start;gap:6px;letter-spacing:0;cursor:pointer}
+#lod-only {accent-color:#087b79;width:16px;height:16px}
 :root {color:#163c50;background:#fcfdfb;font:15px/1.5 "Microsoft JhengHei",sans-serif;--edge:#d6e3e5;--teal:#086a72}
 body,h1,h2,dl,dd {margin:0}
 header,button,.tools,.bottom,#lod,label {display:flex;align-items:center}

@@ -1,51 +1,28 @@
+// The hero's side of a fight, from the recorded takes of combat-sfx.js: swings and thrusts by hero, blows by what they land
+// on, critical rings, parries, guards, being struck, a swing into air, and the cut-in and last blow of a burst.
+import { material, play } from './combat-sfx.js';
+
+const girls = {asuna:1.04,yuuki:1.06};
+
 export function createStrikeSound(line) {
-  let context, noise, bus;
-  function play(look, heavy, hit) {
-    const ctx = line();
-    if (!ctx) return;
-    if (ctx !== context) {
-      context = ctx;
-      bus = ctx.createDynamicsCompressor();
-      bus.connect(ctx.createGain()).connect(ctx.destination);
-      noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-      const data = noise.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1;
-    }
-    const t = ctx.currentTime, pitch = .94 + Math.random() * .12;
-    function voice(type, start, end, duration, level, middle) {
-      const filtered = type === 'bandpass' || type === 'highpass';
-      const source = filtered ? ctx.createBufferSource() : ctx.createOscillator();
-      const tone = filtered ? ctx.createBiquadFilter() : source;
-      if (filtered) {
-        source.buffer = noise;
-        source.connect(tone);
-      }
-      tone.type = type;
-      tone.frequency.setValueAtTime(start * pitch, t);
-      if (middle) tone.frequency.exponentialRampToValueAtTime(middle * pitch, t + duration * .5);
-      tone.frequency.exponentialRampToValueAtTime(end * pitch, t + duration);
-      const gain = ctx.createGain();
-      tone.connect(gain).connect(bus);
-      gain.gain.setValueAtTime(0, t);
-      gain.gain.linearRampToValueAtTime(level, t + (hit ? .002 : duration * .35));
-      gain.gain.exponentialRampToValueAtTime(.0001, t + duration);
-      source.start(t);
-      source.stop(t + duration);
-    }
-    if (hit) {
-      const amp = heavy ? 1.5 : 1;
-      voice('sine', heavy ? 95 : 150, heavy ? 40 : 60, heavy ? .16 : .09, .16 * amp);
-      voice('highpass', 1800, 1800, heavy ? .065 : .04, .04 * amp);
-      voice('triangle', 2100, 2096, .18, .012 * amp);
-      voice('triangle', 3170, 3176, .18, .008 * amp);
-    } else {
-      const narrow = look === 'asuna', scale = heavy ? .78 : 1;
-      voice('bandpass', (narrow ? 1200 : 500) * scale, (narrow ? 1500 : 900) * scale,
-        (narrow ? .10 : .16) * (heavy ? 1.35 : 1), .10, (narrow ? 4500 : 2400) * scale);
-    }
-  }
+  const sound = (id, options) => { const ctx = line(); return ctx ? play(ctx,id,options) : null; };
   return {
-    swing(look, heavy) { play(look, heavy, false); },
-    hit(look, heavy) { play(look, heavy, true); }
+    swing(look, heavy, thrust) { sound(thrust ? 'thrust' : 'swing-'+(look in girls ? look : 'kirito')+(heavy ? '-heavy' : '')); },
+    // A blade lands on `kind` (a foe's kind, or nothing for a training dummy). The guardian sounds by itself.
+    hit(heavy, kind, crit) {
+      const of = material(kind);
+      if (!of) return;
+      sound('hit-'+of+(heavy ? '-heavy' : ''));
+      if (crit) sound('crit');
+    },
+    parry() { sound('parry'); },
+    block() { sound('block'); },
+    hurt() { sound('hurt'); },
+    whiff() { sound('whiff'); },
+    // A sword skill that takes its time before the first blow.
+    charge(look) { sound('skill-charge',{rate:girls[look] ?? 1}); },
+    // The cut-in before a burst, and its last blow.
+    shout(look) { sound('burst-cut',{rate:girls[look] ?? 1}); },
+    boom() { sound('burst-finish'); }
   };
 }

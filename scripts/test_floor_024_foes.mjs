@@ -153,8 +153,8 @@ test('a parry staggers, blows do not stop an attack, and the guard blocks from a
   assert.equal(guard.share([guard.x-Math.sin(guard.yaw),1,guard.z-Math.cos(guard.yaw)]),1);
 });
 
-test('the crab charges first and pinches at most once between two charges', () => {
-  const foes = field(['crab'],{far:2}), [crab] = foes.all, order = [];
+test('from a little way off the crab charges first, and pinches at most once between two charges', () => {
+  const foes = field(['crab'],{far:2.6}), [crab] = foes.all, order = [];
   let before = null;
   run(foes,6000,() => { if (crab.plan && crab.state === 'warning' && before !== 'warning') order.push(crab.plan.id); before = crab.state; });
   assert.equal(order[0],'charge');

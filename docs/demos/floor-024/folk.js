@@ -2,6 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { lightPeople } from './people-light.js';
+import { lodFile } from './npcs.js';
 import { folk, needed, shaded, shown } from './folk-places.js';
 
 // What a person carries has its own mesh in the file. Here it joins the body, which saves a draw and a shadow draw.
@@ -18,14 +19,14 @@ export function joined(model) {
 }
 
 // Townspeople who stand at their trade, breathe, glance and blink.
-export function createFolk(scene) {
+export function createFolk(scene, quality = () => 'laptop') {
   const people = folk.map(({file,center:[x,y],yaw,always},i) => ({file,yaw,always,at:new T.Vector3(x,.8,-y),start:i*1.7,blink:2+i}));
   let time = 0, loading = false;
 
   async function load(p) {
     loading = p.asked = true;
     try {
-      const {scene:model,animations} = await getSmartGltfLoader().loadAsync(p.file);
+      const {scene:model,animations} = await getSmartGltfLoader().loadAsync(lodFile(p.file,quality()));
       const clip = animations.find(a => a.name === 'Idle');
       if (!clip) throw Error(p.file+' 缺少動作 Idle');
       model.position.copy(p.at);

@@ -96,3 +96,47 @@ for (const {name} of near.info.animations) test(`${name}: arms stay out of body,
   for (const [what, w] of Object.entries(clashes(crab, name)))
     assert.ok(w.depth <= (what === 'ground' ? .02 : .005), `${what}: ${(w.depth * 1000).toFixed(1)} mm in frame ${w.frame}, ${w.joint} in ${w.with}`);
 });
+
+// The crab fights back: right in front of it, it pinches within a second or so, and so it does while it is being hit.
+import { createFoes } from '../docs/demos/floor-024/foes.js';
+import { foes as kinds } from '../docs/demos/floor-024/foe-data.js';
+const closeField = (seed, far = 1.1) => {
+  let s = seed;
+  const foes = createFoes([{kind:'crab',at:[0,-far]}],{stand:(x, z) => Math.hypot(x,z) < 14 ? 0 : null,random:() => (s = s*16807%2147483647)/2147483647});
+  foes.player.radius = .26;
+  return foes;
+};
+const firstAttack = (foes, blow = 0) => {
+  const [crab] = foes.all;
+  for (let i = 0; i < 600; i++) {
+    foes.step();
+    if (blow && i%20 === 0 && crab.state !== 'warning' && crab.state !== 'attack') crab.hurt(blow);
+    if (crab.state === 'warning') return {at:i,id:crab.plan.id};
+  }
+  assert.fail('the crab never attacked: '+crab.state);
+};
+
+test('a crab right in front of the player pinches within a few seconds', () => {
+  for (const seed of [3,7,11]) {
+    const {at,id} = firstAttack(closeField(seed));
+    assert.equal(id,'pinch');
+    assert.ok(at < 180,'warned at step '+at);
+  }
+});
+
+test('the crab still attacks while it is being hit', () => {
+  for (const seed of [3,7,11]) {
+    const foes = closeField(seed), {at} = firstAttack(foes,30);
+    assert.ok(at < 240,'warned at step '+at);
+    // And again after the first, before a few seconds are out.
+    const [crab] = foes.all;
+    let again = -1;
+    for (let i = 0; i < 600 && again < 0; i++) { foes.step(); if (i%20 === 0 && !['warning','attack'].includes(crab.state)) crab.hurt(30); if (i > 60 && crab.state === 'warning') again = i; }
+    assert.ok(again > 0,'no second attack');
+  }
+});
+
+test('from a little way off it charges', () => {
+  assert.equal(firstAttack(closeField(5,2.6)).id,'charge');
+  assert.ok(kinds.crab.attacks.every(a => !a.after));
+});

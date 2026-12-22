@@ -1,3 +1,4 @@
+import { lampGlass } from './materials/palette.js'
 import { CylinderGeometry } from '../three.module.min.js'
 import { turned } from './profiles.js'
 
@@ -11,7 +12,7 @@ const level=()=>0
 const ignore=()=>{}
 export function shoreProps(kit,batch,elevation=level,exclude=ignore,shade=ignore,random=kit.rand) {
   const {cyl,ball,box}=batch
-  const {sin,cos,PI}=Math
+  const {PI}=Math
   const wood=0x714433, cedar=0xbb7750, teal=0x147381, cream=0xffefcf, ochre=0xe09b46, iron=0x213540
   function sunshade(x,z,a,col) {
     const y=elevation(x,z)
@@ -89,7 +90,7 @@ export function shoreProps(kit,batch,elevation=level,exclude=ignore,shade=ignore
         ball(iron,...p(u,1.19,.64),.022,.021,.022)
       }
     }
-    for(const u of [-1.43,1.43])ball(0xffdb86,...p(u,2.17,1),.14,.24,.14)
+    for(const u of [-1.43,1.43])ball(lampGlass(0xffdb86),...p(u,2.17,1),.14,.24,.14)
     shade(x,z,3.6,2,-a)
     for(const u of [-1.25,-.45,.45,1.25]) {
       const [X,,Z]=p(u,0,.08)

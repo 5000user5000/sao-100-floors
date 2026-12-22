@@ -49,7 +49,7 @@ human_curator: "@michaelthwan"
 
 [永夏海岸](../../docs/demos/floor-041/)預設開啟九區地圖。白貓廣場、三拱咖啡屋與玻璃市集相連。從咖啡屋沿晚霞巷往西可下到晾網埠，或轉上石階前往檸香梯田。
 
-地圖沿用[規劃圖](assets/20261216_coast-plan.svg)的公尺座標。全區 480 × 480 公尺，北側山城、東西海岸和南方群島連成步行網。廣場至望海棧橋仍為 23.6 公尺。遊戲內的「地圖」可縮放和定位。規劃圖標示街廓，實景依街道退距調整房屋，並在街角增建小屋。
+地圖沿用[規劃圖](assets/20261216_coast-plan.svg)的公尺座標。全區 480 × 480 公尺，北側山城、東西海岸和南方群島連成步行網。廣場至望海棧橋仍為 23.6 公尺。遊戲內的「地圖」可縮放和定位。規劃圖記錄每棟房屋的最終位置和朝向，實景照圖放置。千階山城、漁人港和白岩東岬的中心，房屋沿街相連，共用側牆，並留有窄巷和後院。
 
 ![永夏海岸九區鳥瞰與四站鐵路](assets/previews/nine-districts.jpg)
 
@@ -63,7 +63,7 @@ human_curator: "@michaelthwan"
 | [千階山城](../../docs/demos/floor-041/?view=hill) | [傳送門](../../docs/demos/floor-041/?view=gate) | [水上別墅](../../docs/demos/floor-041/?view=lagoon) |
 | [霧溪拱橋](../../docs/demos/floor-041/?view=rail) | [白岩東岬](../../docs/demos/floor-041/?view=cape) | [白貓島](../../docs/demos/floor-041/?view=island) |
 
-修改規劃圖後，執行 `python scripts/export_floor_041_blockout.py` 更新地形和街廓。鐵路配置在 `rail.js`，山谷地形與地標座標在 `valley.js`。
+修改規劃圖後，執行 `python scripts/export_floor_041_blockout.py` 更新地形和街廓，再執行 `python scripts/build_floor_041.py` 更新佈局檔。要重新排列三區的相連房屋，執行 `python scripts/build_floor_041.py --rows`，它會改寫規劃圖並更新以上檔案。鐵路配置在 `rail.js`，山谷地形與地標座標在 `valley.js`。
 
 ### 廣場與街道
 

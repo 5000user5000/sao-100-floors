@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { initialQuality, sampleQuality, trimOf } from './quality.js';
-import { createDynres, enabled as dynresOn } from './dynres.js';
+import { createDynres, enabled as dynresOn } from '../../shared/dynres/dynres.js';
 import { createOutline } from './outline.js';
 import { makeGround } from './ground.js';
 import { makeCauseway } from './causeway.js';
@@ -19,14 +19,20 @@ import { createProgress } from './progress.js';
 import { createSfx, loadSfx, voice } from './sfx.js';
 import { createAmbient } from './ambient.js';
 import { createFootsteps, createFoeSound } from './steps.js';
+import { play as playCombat } from './combat-sfx.js';
 import { talkStory } from './story-talk.js';
 import { createBoard } from './board.js';
 import { createWallet } from './wallet.js';
 import { createItems } from './items.js';
 import { createShop } from './shop.js';
+import { createStallDesk } from './stall-desk.js';
 import { createGear } from './gear.js';
 import { createSmithy } from './smithy.js';
 import { createHerbs } from './herb.js';
+import { createLife, loadMinigames } from './life.js';
+import { folkLines } from './folk-lines.js';
+import { items as itemTable } from './drops-data.js';
+import { mountLife } from './life-panel.js';
 import { createHerbalist } from './herbalist-npc.js';
 import { cartBlockers, herbalist as herbalistData } from './herb-data.js';
 import { createHerbView } from './herb-view.js';
@@ -69,6 +75,8 @@ import { createWinter } from './winter.js';
 import { createNearLayer } from './near-layer.js';
 import { createSolidGrid } from './solid-grid.js';
 import { placeXmas } from './xmas.js';
+import { photoMode, setupPhoto } from './photo.js';
+import { createFloorPhoto } from './group-photo-floor.js';
 import { fir as xmasFir } from './xmas-data.js';
 import { createCrab, lead } from './winter-crab.js';
 import { crab as crabSpec, coldZones, mast as winterMast, middleOf, snowfall } from './winter-data.js';
@@ -80,12 +88,13 @@ import { createWater } from './water.js';
 import { harborSound } from './audio.js';
 import { createMusic, loadScores } from './music.js';
 import { makeClerk } from './clerk.js';
-import { loadNpc, loadProps } from './npcs.js';
+import { loadNpc, loadProps, lodFile } from './npcs.js';
 import { createFolk } from './folk.js';
 import { createTownLife } from './town-life.js';
 import { folk } from './folk-places.js';
 import { update as updateLeaves } from './foliage.js';
 import { loadHarbor } from './harbor.js';
+import { dressStall } from './harbor-stall.js';
 import { mergeFlat } from './flat-merge.js';
 import { landmarks } from './landmarks.js';
 import { shadowProxy } from './shadow-proxies.js';
@@ -97,13 +106,17 @@ import { talkToFolk } from './folk-talk.js';
 import { lightPeople, setPeopleLight } from './people-light.js';
 import { heroes as fighters } from './combat-data.js';
 import { createFight } from './fight.js';
+import { createBurstOverlay } from './burst-overlay.js';
 import { fitCamera } from './camera-clip.js';
+import { feel } from './feel.js';
 import { dummyPieces } from './dummies.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
+import { withPhotoLook } from './photo-look.js';
 import { AincradClock } from '../../shared/sky/sky-core.js';
 import { AincradSky, loadStarData } from '../../shared/sky/sky-render.js';
 import { limitTextures } from './texture-budget.js';
 import { watchOrientation } from './orient.js';
+import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js';
 
 limitTextures();
 
@@ -141,12 +154,13 @@ export async function start() {
   const scene = new T.Scene();
   scene.fog = new T.FogExp2(0xabcddd, .008);
   const camera = new T.PerspectiveCamera(48, 1, .1, 9000);
+  const baseFov = camera.fov;
   const params = new URLSearchParams(location.search);
-  const review = params.get('map') === 'review';
+  const review = params.get('map') === 'review', photo = photoMode(params);
   const hud = await systems.hud(params.get('hud'))(renderer.domElement);
   const store = await systems.store(), skills = systems.skills({heroes:fighters,store}), bag = systems.bag({store}), growth = createGrowth(store), vitals = systems.vitals({max:growth.hp});
   const settings = createSettings(store), urlQuality = params.get('quality');
-  const chosenQuality = () => urlQuality ?? qualityLevels[settings.get('quality')] ?? null;
+  const chosenQuality = () => (photo ? 'laptop' : null) ?? urlQuality ?? qualityLevels[settings.get('quality')] ?? null;
   let override = chosenQuality();
   let level = initialQuality(matchMedia('(pointer:coarse)').matches,override);
   let slow = 0, trim = 0, resumed = performance.now();
@@ -154,16 +168,17 @@ export async function start() {
   window.__f024dynres = { get scale(){ return dynres.scale; }, get ratio(){ return renderer.getPixelRatio(); }, on: dynres.on };
   // Test hook: ?dynres_test=slow, or window.__f024slow = ms, burns that long each frame.
   if (params.get('dynres_test') === 'slow') window.__f024slow = 25;
+  const fpsMeter = createFpsMeter({ getScale: () => dynres.on ? dynres.scale : null });
   function resize() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio((level === 'laptop' ? Math.min(devicePixelRatio, 1.5) : 1)*dynres.scale);
+    renderer.setPixelRatio(photo ? 2 : (level === 'laptop' ? Math.min(devicePixelRatio, 1.5) : 1)*dynres.scale);
     renderer.setSize(innerWidth, innerHeight);
   }
   resize();
   addEventListener('resize', resize);
   const unwatchOrientation = watchOrientation();
-  const pipeline = createAincradCinemaPipeline(renderer, camera);
+  const pipeline = withPhotoLook(renderer, createAincradCinemaPipeline(renderer, camera));
   const sun = new T.DirectionalLight();
   const hemi = new T.HemisphereLight(), shade = new T.Color(), aim = new T.Vector3();
   scene.add(sun, sun.target, hemi);
@@ -174,6 +189,8 @@ export async function start() {
   await loadStarData();
   const sky = new AincradSky({ renderer, scene, camera, preset: { floor: 24 } });
   const clock = new AincradClock();
+  const shoot = photo ? setupPhoto({renderer,scene,sun,clock,camera}) : null;
+  if (shoot) pipeline?.setLook?.('photo');
   const live = readFlags(store,{review,listed:params.get('flag')}), charted = mapData(world,shapes,live), [yard] = charted.yards, arena = params.has('foes') ? await import('./foe-arena.js') : null;
   if (arena) yard.objects = arena.cleared(yard.objects);
   const city = createCity({...cityData,yard:[...yard.objects,...folk,...cartBlockers(),{center:rulerData.center,radius:.5}]});
@@ -198,16 +215,16 @@ export async function start() {
   scene.add(player);
   player.position.y = .8;
   const [prop, hero, recorder] = await Promise.all([
-    loadProps(), createHeroes(player,store), loadNpc('./npc_hoen.glb',[seat.center[0],.8,-seat.center[1]],-1.35)
+    loadProps(), createHeroes(player,store), loadNpc(lodFile('./npc_hoen.glb',level),[seat.center[0],.8,-seat.center[1]],-1.35)
   ]);
   // Night fill so the walker stays readable between the path lamps.
   const glow = new T.PointLight(0xbcd2ff,0,9,1.4);
   glow.position.set(2.2,2.6,.8);
   player.add(glow);
   scene.add(recorder.model);
-  const updateFolk = createFolk(scene);
+  const updateFolk = createFolk(scene,() => level);
   const lookDir = new T.Vector3();
-  const townLife = arena ? null : createTownLife({scene,data:cityData,ground:footing({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir)});
+  const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:footing({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
   const harbor = await loadHarbor(scene,land);
   const lightPath = landmarks(scene,world,land,harbor);
   const townKit = (await getSmartGltfLoader().loadAsync('./town.glb')).scene;
@@ -237,6 +254,7 @@ export async function start() {
   for (const x of [-1.8,1.8]) proxy([1.4,5.6,1.8],[x,3.6,-4.5]);
   proxy([.5,1.8,.5],[3.7,1.7,-3.1]);
   prop('Stall',scene,[-430,.8,-3.5]);
+  dressStall(T,scene);
   const ledger = prop('Ledger',scene,[-430.05,1.81,-2.86],.08);
   prop('Inkwell',scene,[-429.62,1.81,-2.92]);
   const [deskX,deskY] = desk.center;
@@ -278,16 +296,50 @@ const nearLayer = createNearLayer({scene,camera});
       renderer.toneMapping = tone;
     }
   }
-  function watchPrograms() {
+  function watchPrograms(root = scene) {
     const fresh = [];
-    scene.traverse(o => {
+    root.traverse(o => {
       if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
       const list = [o.material].flat();
       if (list.every(m => compiled.has(m))) return;
       list.forEach(m => compiled.add(m));
       fresh.push(o);
     });
-    return fresh.length ? buildPrograms({traverse:run => fresh.forEach(run),traverseVisible:() => {}}) : null;
+    if (!fresh.length) return null;
+    return Promise.resolve(buildPrograms({traverse:run => fresh.forEach(run),traverseVisible:() => {}})).then(() => firstUse(fresh));
+  }
+  // A built program still costs its first draw (on Windows the browser finishes it then, tens of ms each), so the fresh things are
+  // drawn once, unculled and alone, into the small target: on a layer of their own, with the lights that light the scene now.
+  const ownLayer = 31;
+  function firstUse(list) {
+    const attached = list.filter(o => { let p = o; while (p.parent) p = p.parent; return p === scene; });
+    if (!attached.length) return;
+    const lights = [], undo = [], set = (o, key, value) => { if (o[key] !== value) { undo.push([o,key,o[key]]); o[key] = value; } };
+    scene.traverseVisible(o => { if (o.isLight) lights.push(o); });
+    const tagged = [...lights];
+    for (const o of attached) {
+      for (let p = o; p; p = p.parent) set(p,'visible',true);
+      set(o,'frustumCulled',false);
+      tagged.push(o);
+    }
+    for (const o of tagged) o.layers.enable(ownLayer);
+    const mask = camera.layers.mask, tone = renderer.toneMapping, shadows = renderer.shadowMap.autoUpdate;
+    try {
+      camera.layers.set(ownLayer);
+      renderer.toneMapping = T.NoToneMapping;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.setRenderTarget(shaderTarget);
+      renderer.render(scene,camera);
+    } catch (error) {
+      console.warn('著色器預熱失敗',error);
+    } finally {
+      renderer.setRenderTarget(null);
+      renderer.shadowMap.autoUpdate = shadows;
+      renderer.toneMapping = tone;
+      camera.layers.mask = mask;
+      for (const o of tagged) o.layers.disable(ownLayer);
+      for (const [o,key,value] of undo.reverse()) o[key] = value;
+    }
   }
   async function warmPrograms() { await watchPrograms(); }
   // The camera sees the tree as solid only while the event is on.
@@ -310,7 +362,7 @@ const nearLayer = createNearLayer({scene,camera});
   const failures = results.filter(r => r.status === 'rejected');
   for (const failure of failures) console.error(failure.reason);
   const eye = new T.Vector3(), direction = new T.Vector3();
-  const folks = talkToFolk({player:player.position,clock,talked:id => { hero.face.smile(); dayBoard?.talked(id); },flagsOn:() => readFlags(store,{review,listed:params.get('flag')})},meetXi({scene,player:player.position,land,clock},investigation(player.position,world,isle,clock,id => {
+  const folks = talkToFolk({player:player.position,clock,teach:(id,now) => id === 'fisher' && life.on && (now ? life.teach('fishing_fisher') : true),talked:id => { hero.face.smile(); dayBoard?.talked(id); },flagsOn:() => readFlags(store,{review,listed:params.get('flag')})},meetXi({scene,player:player.position,land,clock},investigation(player.position,world,isle,clock,id => {
     if (id === 'map') return true;
     eye.copy(player.position);
     eye.y += 1.55;
@@ -323,7 +375,7 @@ const nearLayer = createNearLayer({scene,camera});
   let dayBoard = null, winter = null, warmLeft = 0;
   const sail = createSail();
   let lastTrip = null;
-  const quest = talkStory({get board() { return dayBoard; },get shop() { return shop; },get winter() { return winter; },get smithy() { return smithy; },get herbs() { return herbs; },get extras() { return [chests,rulers,pets]; },player:player.position,store,listed:params.get('flag'),skipAll:() => settings.get('skipStory'),ride:id => {
+  const quest = talkStory({get board() { return dayBoard; },get shop() { return shop; },get winter() { return winter; },get smithy() { return smithy; },get herbs() { return herbs; },get extras() { return [chests,rulers,pets,life]; },player:player.position,store,listed:params.get('flag'),skipAll:() => settings.get('skipStory'),ride:id => {
       const why = travel.canBoard(id) || sail.start({to:id,back:id === 'dawn-harbor',reasons:lastTrip?.reasons ?? []});
       if (why) progress.say(why); else { sfx.play('ferry-whistle'); boardFrom.copy(player.position); face = true; }
       return why;
@@ -332,19 +384,27 @@ const nearLayer = createNearLayer({scene,camera});
     idle:() => !book.open && !mapOpen && !travel.moving && !sail.active && !foes.engaged && !fight.trouble,stone:() => Boolean(travel.near()),beaten:() => readRecord(store).beaten},folks);
   const map = createMapState(charted,() => store,review);
   const miniCanvas = document.createElement('canvas'), fullCanvas = document.createElement('canvas');
-  let fight;
+  let fight, groupPhoto = null;
   const travel = createTravel({stops:travelStops,store,key:'floor-024:stops',all:allOpen(location.search),map,prepare:id => Promise.all([sunken.prepare(id) ?? reed.prepare(id) ?? chamber.prepare(id) ?? updateIsle.prepare(id) ?? updateMist.prepare(id),wilds?.prepare(id)]),move:arrive,at:() => [player.position.x,-player.position.z],busy:() => fight?.trouble ?? ''});
   const updateTravel = createTravelView(scene,travel.points);
   // Which quest givers have something to offer now; filled in once the board and the pets exist.
   let questOffers = () => false;
-  const charts = createMapView(map,miniCanvas,fullCanvas,city,travel.points,() => [...serviceMarks(id => questOffers(id)),...stairsMark(name => readFlags(store,{review,listed:params.get('flag')}).has(name))]);
+  const charts = createMapView(map,miniCanvas,fullCanvas,city,travel.points,() => [...serviceMarks(id => questOffers(id),life.marks()),...stairsMark(name => readFlags(store,{review,listed:params.get('flag')}).has(name))]);
   hud.setMinimap(miniCanvas);
   hud.setMap(fullCanvas);
   const sfxSpecs = await loadSfx(), sfx = createSfx(() => sound.line,sfxSpecs), loot = createLoot(scene,bag), wallet = createWallet(store), progress = createProgress({growth,vitals,bag,loot,sfx,wallet,cheer:() => hero.face.smile()});
   const gear = createGear({store,bag,wallet,sfx,level:() => growth.level,fighting:() => Boolean(foes.engaged || fight?.trouble),claimed:() => (dayBoard?.claimed?.length ?? 0) > 0});
-  const smithy = createSmithy({gear,bag,wallet,sfx});
-  const herbs = createHerbs({store,bag,wallet,sfx,hours:() => clock.time.hours,winter:() => Boolean(winter?.open),low:() => true,busy:() => paused(),hurt:() => vitals.now,say:text => progress.say(text),picked:(item,info) => dayBoard?.picked(item,info)});
-  const herbalist = createHerbalist(scene,{height:(x,z) => footing({city,land})(x,z)}), herbView = createHerbView(scene,{herbs,height:(x,z) => footing({city,land})(x,z)});
+  const smithy = createSmithy({gear,bag,wallet,sfx,teach:who => (life.on ? (who ? life.teach(who) : true) : false),chat:() => (life.on ? life.chat('mining_smithy',clock.time.hours) : null)});
+  const herbs = createHerbs({store,bag,wallet,sfx,hours:() => clock.time.hours,winter:() => Boolean(winter?.open),low:() => true,busy:() => paused(),hurt:() => vitals.now,say:text => progress.say(text),picked:(item,info) => dayBoard?.picked(item,info),
+    games:() => life.on,play:(...a) => life.play(...a),teach:who => life.teach(who),chat:(who,h) => life.chat(who,h),brewed:(item,info) => dayBoard?.brewed(item,info)});
+  // The shared minigames load only when minigame-flag.js is on; until then life.on is false and nothing of it shows.
+  const bossDown = () => readFlags(store,{review,listed:params.get('flag')}).has(flags.bellbackDefeated);
+  const life = createLife({mg:null,store,bag,wallet,sfx,sfxLevel:() => sound.on ? settings.get('sfx') ?? .8 : 0,hours:() => clock.time.hours,weather:() => lastTrip?.weather ?? 'clear',winter:() => Boolean(winter?.open),bossDown,
+    busy:() => paused(),hurt:() => vitals.now,say:text => progress.say(text),names:id => itemTable[id]?.[0] ?? id,caught:(item,info) => dayBoard?.caught(item,info),
+    mount:(game,o) => mountLife(game,o,mg)});
+  let mg = null;
+  loadMinigames().then(m => { mg = m; if (m) { life.attach(m); folkLines.fisher.lines.push(...life.chatLines('fishing_fisher')); } dayBoard?.rearm(); });
+  const herbalist = createHerbalist(scene,{height:(x,z) => footing({city,land})(x,z),quality:() => level}), herbView = createHerbView(scene,{herbs,height:(x,z) => footing({city,land})(x,z)});
   // The awning of the stall keeps the third-person camera out of it, like the shop boxes do.
   { const {at:[cx,cy],size:[w,d]} = herbalistData.cart, box = block(scene,[w+.1,2.3,d+.1],[cx,(footing({city,land})(cx,-cy) ?? .8)+1.15,-cy],0); box.visible = false; solids.push(box); }
   const chests = createChests({store,bag,wallet,sfx,busy:() => paused(),say:text => progress.say(text)}), chestView = createChestView(scene,{chests,height:(x,z) => footing({city,land})(x,z)});
@@ -353,7 +413,7 @@ const nearLayer = createNearLayer({scene,camera});
   let gearClock = 0;
   const gearTick = dt => { gearClock += dt; if (gearClock > 5) { gearClock = 0; gear.flush(); } };
   document.addEventListener('visibilitychange',() => { if (document.hidden) gear.flush(); });
-  const items = createItems({bag,vitals,sfx,cure:ids => status.clear(ids),ailing:ids => status.ailing(ids),buff:(id,pct,seconds) => status.boost(id,pct,seconds),power:id => herbs.power(id),spent:id => herbs.spent(id),winter:() => Boolean(winter?.open),night:() => clock.time.hours >= 17.5 || clock.time.hours < 5.5,warm:seconds => { warmLeft = seconds; },slots:() => settings.get('quick'),say:text => progress.say(text),warp:() => travel.warp()});
+  const items = createItems({games:() => life.on,bag,vitals,sfx,cure:ids => status.clear(ids),ailing:ids => status.ailing(ids),buff:(id,pct,seconds) => status.boost(id,pct,seconds),power:id => herbs.power(id),spent:id => herbs.spent(id),winter:() => Boolean(winter?.open),night:() => clock.time.hours >= 17.5 || clock.time.hours < 5.5,warm:seconds => { warmLeft = seconds; },slots:() => settings.get('quick'),say:text => progress.say(text),warp:() => travel.warp()});
   const status = createStatus({vitals,immune:() => items.calm > 0});
   // A strength or guard draught changes what the sword deals and what a blow takes; the gear keeps the rest.
   const potions = new Proxy(gear,{get(target,key) {
@@ -362,26 +422,28 @@ const nearLayer = createNearLayer({scene,camera});
     const value = target[key];
     return typeof value === 'function' ? value.bind(target) : value;
   }});
-  const shop = createShop({free:gear.free,store,bag,wallet,vitals,sfx,hours:() => clock.time.hours,rest() { vitals.restore(); items.clear(); status.clear(); }});
+  const stallDesk = createStallDesk({store,bag,wallet,sfx,free:gear.free});
+  const shop = createShop({desk:stallDesk,free:gear.free,store,bag,wallet,vitals,sfx,hours:() => clock.time.hours,rest() { vitals.restore(); items.clear(); status.clear(); }});
   const menu = createMenu({gear,save:store.exportText ? store : null,reload:() => setTimeout(() => location.reload(),400),bag,items,settings,sfx,story:quest.story,get board() { return dayBoard; },objective:() => quest.view().objective ?? '',go:to => to === 'map' ? toggleMap() : book.toggle(active())});
-  const ambient = createAmbient({line:() => sound.line,specs:sfxSpecs,voice,noise:() => sfx.noise()}), steps = createFootsteps({play:(id,options) => sfx.play(id,options)}), foeSound = createFoeSound({play:id => sfx.play(id)});
+  const ambient = createAmbient({line:() => sound.line,specs:sfxSpecs,voice,noise:() => sfx.noise()}), steps = createFootsteps({play:(id,options) => sfx.play(id,options)}), foeSound = createFoeSound({play:id => sfx.play(id),fell:() => sound.line && playCombat(sound.line,'kill')});
   const festival = () => Boolean(winter?.open);
-  dayBoard = createBoard({store,bag,sfx,festival,grant:reward => progress.reward(reward),ends:id => { const p = charted.routes.find(r => r.id === id)?.points; return p && [p[0],p[p.length-1]]; },places:id => charted.routes.some(r => r.id.split('--').includes(id))});
+  dayBoard = createBoard({store,bag,sfx,festival,bossDown,games:() => life.on,grant:reward => progress.reward(reward),ends:id => { const p = charted.routes.find(r => r.id === id)?.points; return p && [p[0],p[p.length-1]]; },places:id => charted.routes.some(r => r.id.split('--').includes(id))});
   questOffers = id => id === 'board' ? dayBoard.cards.some(c => c.state === 'open') : id.startsWith('pet:') ? pets.state(id.slice(4)) === 'idle' : false;
   const crabLead = createCrab();
-  winter = createWinter({store,bag,wallet,sfx,mode:params.get('winter') ?? '',crab:crabLead,point:() => [player.position.x,-player.position.z],mid:id => middleOf(charted.routes.find(r => r.id === id)?.points)});
+  winter = createWinter({store,bag,wallet,sfx,mode:photo ? 'preview' : params.get('winter') ?? '',crab:crabLead,point:() => [player.position.x,-player.position.z],mid:id => middleOf(charted.routes.find(r => r.id === id)?.points)});
   const wilds = arena ? null : createWilds({scene,ground:{land},chamber,store,ecology:createEcology({store}),hours:() => clock.time.hours,line:() => sound.line,seasonal:pack => {
     if (pack.id !== 'reed-shore' || !winter.open || crabLead.gone) return null;
     // The frost crab takes the place of the last sea crab, so the shallows keep their six.
     const list = [...pack.places], last = list.map(p => p.kind).lastIndexOf('crab');
     // Where the hour has sent the crabs away it comes on top, and the shallows still keep their six at most.
-    list.splice(last < 0 ? list.length : last,last < 0 ? 0 : 1,{kind:'frostcrab',yaw:Math.PI/4,level:.2,at:[crabSpec.home[0],-crabSpec.home[1]],inside:() => true,hunts:() => false,stroll:0});
+    list.splice(last < 0 ? list.length : last,last < 0 ? 0 : 1,{kind:'frostcrab',yaw:Math.PI/4,level:.2,at:[crabSpec.home[0],-crabSpec.home[1]],inside:() => true,passive:true,stroll:0});
     return list.slice(0,6);
   },won:reward => { music.play('victory',1); progress.bossDown(reward); return quest.won(); },down:foe => { if (foe.kind === 'frostcrab') { if (winter.defeated()) progress.say('拾起一片霜紋帆角'); return; } dayBoard.killed(foe.kind); return progress.killed(foe); },duelled:result => { if (result === 'win' || result === 'lose') sfx.play('duel-'+result); vitals.restore(); status.clear(); quest.duelled(result); }});
   const foes = wilds ?? await arena.createArena({scene,names:params.get('foes'),yard,ground:{city,land}});
-  fight = await createFight({learn:{cast:info => skills.mastery?.cast(info),parried:who => skills.mastery?.parried(who)},player,hero,scene,pieces:town.pieces,field:yard,ground:{city,land},foes,vitals,status,struck:() => hero.face.hurt(),fallen:(...args) => { music.play('defeat'); return travel.recall(...args); },line:() => sound.line,kit:potions,edge:edgeOf(growth),wear:text => progress.say(text),thump:heavy => sfx.play('dummy-hit',{gain:heavy ? 1.3 : 1}),skillsOf:skills.rules,debug:params.get('fight') === 'debug'});
+  fight = await createFight({quality:() => level,learn:{cast:info => skills.mastery?.cast(info),parried:who => skills.mastery?.parried(who)},player,hero,scene,pieces:town.pieces,field:yard,ground:{city,land},foes,vitals,status,struck:() => hero.face.hurt(),fallen:(...args) => { music.play('defeat'); return travel.recall(...args); },line:() => sound.line,kit:potions,edge:edgeOf(growth),wear:text => progress.say(text),skillsOf:skills.rules,debug:params.get('fight') === 'debug'});
   const inYard = () => Math.abs(player.position.x-yard.x) < yard.width/2+4 && Math.abs(-player.position.z-yard.y) < yard.depth/2+4;
   skills.mastery?.bind({flags:name => live.has(name),inYard,tell:text => progress.say(text),lend:(who,id) => skills.rules(who).lend(id ? fighters[who].skills.find(s => s.id === id) : null)});
+  const burstOverlay = createBurstOverlay();
   const book = skills.book(fight.since,() => reserveCount(growth.level));
   const active = () => hero.party().find(h => h.active).id;
   let shownSkill = '';
@@ -394,7 +456,7 @@ const nearLayer = createNearLayer({scene,camera});
   }
   let coldLevel = 0, mapOpen = false, mapNote = '', mapDue = 0, placeLabel = '', crossing = '', ready = false, notes = '', chosen = null;
   const menuReady = () => menu.opened || !(quest.paused() || mapOpen || book.open || travel.moving || sail.active);
-  const paused = () => menu.opened || book.open || mapOpen || quest.paused() || travel.moving || sail.active;
+  const paused = () => menu.opened || book.open || mapOpen || quest.paused() || travel.moving || sail.active || Boolean(groupPhoto?.busy);
   function drawMap(full) {
     const point = [player.position.x,-player.position.z];
     const heading = Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y));
@@ -410,7 +472,7 @@ const nearLayer = createNearLayer({scene,camera});
     const view = quest.view(), {notice,points,blocked} = travel.view();
     if (Boolean(view.dialog) && !talking) sfx.play('dialogue-start');
     talking = Boolean(view.dialog);
-    hud.render({...view,prompt:(sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : null) ?? view.prompt ?? progress.prompt(player.position) ?? travel.near(),party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,notice,wilds?.notice,fight.notice,roomy() && quest.hint(),...progress.lines].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
+    hud.render({...view,prompt:(sail.phase === 'sailing' ? {target:'sail',label:'加快航行'} : null) ?? view.prompt ?? progress.prompt(player.position) ?? travel.near(),party:hero.party(),message:[hero.message,map.warning,quest.story.warning,herbs.message,herbs.warning,chests.warning,rulers.warning,rulers.message,pets.warning,pets.message,growth.warning,bag.warning,wallet.warning,shop.warning,stallDesk.warning,notice,wilds?.notice,fight.notice,roomy() && quest.hint(),...progress.lines].filter(Boolean).join('\n'),growth:progress.view(),effects:status.view(),wallet:wallet.col,quick:items.bar(),menu:menu.view(),
       place:placeLabel,crossing,cold:coldLevel,combat:book.open ? null : fight.view(camera),hp:arena || foes.engaged || vitals.now < vitals.max ? {now:vitals.now,max:vitals.max} : null,book:book.view(active()),sound:sound.on,mapOpen,mapNote,ready,status:notes,
       travel:{points,chosen,blocked}});
   }
@@ -430,6 +492,7 @@ const nearLayer = createNearLayer({scene,camera});
     fight.halt();
     follow(0);
   }
+  if (shoot) { Object.assign(shoot.api,{stand:(x,y,yaw) => arrive({arrive:[x,y],level:footing({city,land})(x,-y) ?? .8,yaw}),select:slot => hero.select(slot),party:() => hero.party(),player}); Object.defineProperty(shoot.api,'ready',{get:() => ready}); }
   const actions = createActions({
     'world.interact':() => sail.active ? sail.hurry() : quest.target() ? quest.inspect() : progress.prompt(player.position) ? progress.take(player.position) : travel.near() ? toggleMap() : false,
     ...fight.handlers,
@@ -438,10 +501,12 @@ const nearLayer = createNearLayer({scene,camera});
     'save.reset':quest.resetDamaged,
     'ui.map':toggleMap,
     'ui.inventory':() => menuReady() && menu.bag(),
-    'ui.menu':e => e.close ? menu.close() : menuReady() && menu.toggle(),
+    'ui.menu':e => groupPhoto?.busy ? groupPhoto.close() : e.close ? menu.close() : menuReady() && menu.toggle(),
+    'photo.open':() => groupPhoto?.busy ? groupPhoto.phase === 'preview' && groupPhoto.close() : groupPhoto?.open(),
     'menu.page':e => menu.show(e.page),
     'menu.tab':e => menu.tab(e.tab),
     'menu.sort':e => menu.sort(e.sort),
+    'menu.filter':e => menu.filter(e.text),
     'menu.select':e => menu.select(e.item),
     'menu.use':e => menu.use(e.item),
     'menu.drop':e => menu.drop(e.item,e.all),
@@ -504,6 +569,55 @@ const nearLayer = createNearLayer({scene,camera});
   },1.31,() => settings.get('sensitivity')); // Arrivals face the canal and the fish market.
   player.rotation.y = actions.yaw;
   hud.connect(actions);
+  // The group photo (S37): P or the camera button, never in a fight. The fir is put behind the party when it stands.
+  // A spot is free when it has ground at about the same height and nothing solid stands between it and the hero, at the knee or the chest.
+  const sight = new T.Raycaster(), from = new T.Vector3(), way = new T.Vector3();
+  groupPhoto = photo ? null : createFloorPhoto({renderer,scene,camera,render:() => pipeline.render(scene,camera),player,hero,fight,
+    ground:(x,z) => footing({city,land})(x,z) ?? player.position.y,
+    free(x,z) {
+      const y = footing({city,land})(x,z), p = player.position;
+      if (y == null || Math.abs(y-p.y) > .6) return false;
+      return [.4,1.2].every(h => {
+        from.set(p.x,p.y+h,p.z); way.set(x-p.x,y-p.y,z-p.z);
+        const far = way.length()+.35;
+        sight.set(from,way.normalize()); sight.far = far;
+        return !sight.intersectObjects(solids,false).length;
+      });
+    },
+    level:() => trimOf(trim).near ? 'phone' : level,
+    notify:text => progress.say(text),
+    landmarks:() => winter.open ? [{name:'聖誕樹',at:[xmasFir.center[0],-xmasFir.center[1]]}] : [],
+    lights:() => [sun],
+    // The still-picture look of ?photo=xmas while the party stands: its bloom and colour, and softer shadow edges.
+    look(on) {
+      pipeline?.setLook?.(on ? 'photo' : null);
+      sun.shadow.radius = on ? 4 : 1;
+    },
+    canShoot() {
+      if (paused() && !groupPhoto?.busy) return '請先關閉目前的視窗';
+      if (fight.engaged || fight.trouble) return '戰鬥中無法合照';
+      if (fight.since() < 300) return '剛交手過，請稍候再合照';
+      const p = player.position, all = foes.foes?.all ?? [];
+      if (all.some(f => f.phase !== undefined && f.alive && Math.hypot(f.x-p.x,f.z-p.z) < 60)) return '頭目區無法合照';
+      let near = false;
+      scene.traverse(o => { if (!near && o.name === 'Monster' && o.visible && Math.hypot(o.position.x-p.x,o.position.z-p.z) < 15) near = true; });
+      return near ? '附近有敵人，無法合照' : true;
+    },
+    hideForShot() {
+      const hidden = [];
+      const hide = o => { if (o?.visible) { o.visible = false; hidden.push(o); } };
+      scene.traverse(o => { if (o.name === 'Monster') hide(o); });
+      townLife?.meshes?.forEach?.(hide);
+      hide(sky.rain);
+      // A phone keeps the frame within what it drew before: the shop keepers and the quest board step out of the picture.
+      if (trimOf(trim).near || level !== 'laptop') {
+        const ours = o => { for (let n = o; n; n = n.parent) if (n === player || n.name?.startsWith('GroupPhoto')) return true; return false; };
+        scene.traverse(o => { if (o.name?.endsWith('_rig') && !ours(o)) hide(o); });
+        hide(questBoard);
+      }
+      return () => hidden.forEach(o => { o.visible = true; });
+    }});
+  if (groupPhoto) hud.setPhoto?.(groupPhoto.button({className:'round gp-desk',title:'合照（P）'}),groupPhoto.button({className:'gp-phone',title:'合照'}));
   const flag = new T.Group();
   flag.position.set(-432,5.3,-2.6);
   flag.rotation.y = -Math.PI/4;
@@ -514,7 +628,7 @@ const nearLayer = createNearLayer({scene,camera});
   scene.add(flag);
   const notice = block(scene,[1.88,.71,.03],[-429.12,2.45,-3.32],0x254133);
   const clerkPosition = new T.Vector3(-430,.8,-3);
-  const turnBoard = await makeClerk(scene,notice,prop);
+  const turnBoard = await makeClerk(scene,notice,prop,level);
   const board = new T.Group();
   board.position.set(-10,3.75,-8);
   board.rotation.y = -.67;
@@ -596,10 +710,17 @@ const nearLayer = createNearLayer({scene,camera});
     target.set(p.x,p.y+2.15,p.z);
     lookAtHero(p);
     const far = 5.8-1.3*fight.focus;
-    offset.set(far*Math.cos(yaw),.61,-far*Math.sin(yaw));
+    // Dragging up and down swings the camera over or under the hero (actions.tilt); 0.105 rad is the old 6-degree view.
+    const up = .105+actions.tilt;
+    offset.set(far*Math.cos(up)*Math.cos(yaw),.61+far*Math.sin(up)-far*Math.sin(.105),-far*Math.cos(up)*Math.sin(yaw));
     fitCamera(target,offset,castSolids,foes.foes?.all,camera.position);
     camera.lookAt(target);
     camera.position.add(fight.kick);
+    // The shake of a blow, still during the close-up of a burst and with the book open; the FOV punch of a strong blow.
+    const held = fight.cinema?.phase === 'cut' || book.open, shook = feel.shake.step(dt,held), fov = baseFov-(held ? 0 : feel.punch.step(dt));
+    if (!held && feel.shake.trauma > 0) { camera.position.x += shook.x; camera.position.y += shook.y; camera.position.z += shook.z; camera.rotateZ(shook.roll); }
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    if (fight.cinema?.phase === 'cut' && !book.open) closeUp(fight.cinema.share);
     if (book.open) besideBook();
     const point = [p.x,-p.z];
     zone = zones.at(point,zone?.id);
@@ -607,6 +728,14 @@ const nearLayer = createNearLayer({scene,camera});
     onRoad = Boolean(road);
     placeLabel = (road ? [road.name,road.stop ?? (road.to && '距'+road.to+' '+Math.round(road.left)+' m')]
       : [zone.name || '帕納雷澤',city.islands.find(i => inside(point,i.polygon))?.name]).filter(Boolean).join(' · ');
+  }
+  // The cut-in of a burst: the camera stands before the hero, a little to his right, and creeps closer to the face.
+  function closeUp(share) {
+    const p = player.position, a = player.rotation.y+.6, far = 1.75-.35*Math.min(1,share);
+    target.set(p.x,p.y+1.5,p.z);
+    offset.set(-far*Math.cos(a),.05,far*Math.sin(a));
+    camera.position.copy(target).add(offset.setLength(Math.max(.6,Math.min(far,rayHit(target,direction.copy(offset).normalize(),far+.3)-.15))));
+    camera.lookAt(target);
   }
   // The hero stands in the part of the picture the page leaves free, seen from the side that has the most room.
   function besideBook() {
@@ -659,7 +788,13 @@ const nearLayer = createNearLayer({scene,camera});
   const mix = () => { sound.level('music',settings.get('music')); sound.level('sfx',settings.get('sfx')); };
   mix();
   // Lowering applies at once; shadows that were switched off stay off until the page loads again.
+  // 畫面震動 and 手機震動; reduced motion keeps the picture still.
+  const stillMotion = matchMedia('(prefers-reduced-motion:reduce)');
+  const feelSet = () => { feel.shake.enabled = settings.get('shake') && !stillMotion.matches; feel.punch.enabled = feel.shake.enabled; feel.buzz.enabled = settings.get('buzz'); };
+  feelSet();
+  stillMotion.addEventListener?.('change',feelSet);
   settings.subscribe(key => {
+    if (key === 'shake' || key === 'buzz') feelSet();
     if (key === 'music' || key === 'sfx') mix();
     if (key !== 'quality') return;
     override = chosenQuality();
@@ -694,6 +829,7 @@ const nearLayer = createNearLayer({scene,camera});
   function frame(now) {
     animation = requestAnimationFrame(frame);
     timer.update(now);
+    fpsMeter?.tick(now);
     if (document.hidden) return;
     if (window.__f024slow) { const until = performance.now()+window.__f024slow; while (performance.now() < until); }
     const dt = Math.min(.05,Math.max(0,timer.getDelta()));
@@ -738,7 +874,7 @@ const nearLayer = createNearLayer({scene,camera});
     if (book.open || sail.active) follow(0);
     hero.updatePose({speed:0,time:elapsed,walkPhase:0,turnBank:0});
     skills.mastery?.check();
-    fight.update(paused() && !book.open ? 0 : dt,carried/step,camera);
+    if (!groupPhoto?.busy) fight.update(paused() && !book.open ? 0 : dt,carried/step,camera);
     const trip = quest.update(dt);
     lastTrip = trip;
     outline.update(quest.target(),dt,paused());
@@ -753,7 +889,7 @@ const nearLayer = createNearLayer({scene,camera});
     const frost = group.find(foe => foe.kind === 'frostcrab');
     if (frost && !paused()) lead(crabLead,frost,[player.position.x,-player.position.z],dt);
     // On the cold night the light rain of the harbour falls as fine snow, and the upward surfaces take a thin cover.
-    const {freezing, fine:fineSnow} = snowfall(cold,here.hours,trip.weather);
+    const {freezing, fine:fineSnow} = photo ? {freezing:true,fine:true} : snowfall(cold,here.hours,trip.weather);
     if (fineSnow) sky.rain.visible = false;
     snowCover.update(freezing ? 1 : 0,dt);
     winterScene.update({fine:fineSnow,keep:winter.keeping,player:player.position,camera,hours:here.hours,zone:here.zone,level:trimOf(trim).near ? 'phone' : level,scale:trimOf(trim).snow,quality:settings.get('quality') === 'low' ? 'low' : level,dt,time:elapsed});
@@ -769,12 +905,12 @@ const nearLayer = createNearLayer({scene,camera});
       const fat = solids.indexOf(firBlock);
       if (!maststand && fat >= 0) solids.splice(fat,1);
     }
-    music.update({...here,fighting:fight.engaged,inTown:city.surface(player.position.x,-player.position.z) !== null,boss:guardian && fight.engaged && guardian.state !== 'dead' ? guardian.phase : 0,duel:Boolean(wilds?.duelling),winter:cold},dt);
+    music.update({...here,fighting:fight.engaged,inTown:city.surface(player.position.x,-player.position.z) !== null,boss:guardian && fight.engaged && guardian.state !== 'dead' ? guardian.phase : 0,duel:Boolean(wilds?.duelling),winter:cold,photo:Boolean(groupPhoto?.busy)},dt);
     ambient.update(here);
     foeSound.update(group);
     steps.update({x:player.position.x,z:player.position.z,height:player.position.y,zone:here.zone,road:onRoad,walking:!paused() && !travel.moving && !fight.trouble,snow:cold},dt);
     // The shared board has 95,000 triangles, so it only shows where it can be read.
-    if (questBoard) questBoard.visible = Math.hypot(player.position.x+16.5,player.position.z-18.5) < 45;
+    if (questBoard && !groupPhoto?.busy) questBoard.visible = Math.hypot(player.position.x+16.5,player.position.z-18.5) < 45;
     const motion = pose(x,8.6,elapsed,wind);
     boat.position.set(x,motion.y,8.6);
     boat.rotation.set(motion.roll,0,motion.pitch);
@@ -804,6 +940,7 @@ const nearLayer = createNearLayer({scene,camera});
     progress.update(dt);
     items.update(dt);
     herbs.update(dt,player.position,paused());
+    life.update();
     herbalist.update(player.position,clock.time.hours,dt,camera.position);
     herbView.update(player.position);
     chestView.update(player.position);
@@ -811,6 +948,7 @@ const nearLayer = createNearLayer({scene,camera});
     pets.update(dt,player.position,paused());
     petView.update(player.position,dt);
     shop.update();
+    stallDesk.update(dt);
   gearTick(dt);
     updateIsle(player.position,level);
     updateMist(player.position,level);
@@ -837,7 +975,10 @@ const nearLayer = createNearLayer({scene,camera});
     dayBoard.update(dt);
     if (elapsed >= mapDue) { mapDue = elapsed+1/15; drawMap(false); }
     fight.light(paused() && !book.open ? 0 : dt,camera);
+    burstOverlay.render(paused() ? null : fight.cinema);
     present();
+    shoot?.aim();
+    groupPhoto?.update(dt);
     pipeline.render(scene, camera);
   }
   function resetTime() {
@@ -880,6 +1021,9 @@ const nearLayer = createNearLayer({scene,camera});
   snowCover.prepare();
   await warmPrograms();
   ready = true;
+  // Something added straight to the scene later (a shop keeper streamed in as the quay comes near) starts its build at once,
+  // not up to twenty pictures later, so the picture that first shows it does not build it.
+  scene.addEventListener('childadded',({child}) => { watchPrograms(child); });
   notes = failures.map(f => '模型載入失敗｜' + f.reason.message).join('\n');
   fight.warm(camera);
   frame(performance.now());

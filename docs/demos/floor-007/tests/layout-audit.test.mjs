@@ -485,7 +485,7 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     && blockoutW.pois.some((p) => p.name === '山路驛站' && p.x === 128 && p.z === -118)
     && blockoutW.waystation.discovery.length === DISCOVERY_POINTS.length);
 }
-// 19) 探索最小驗證：觀景/情報點可達（BFS）、淨空、狀態機、零數值、地圖圖標預設隱藏
+// 22) 探索最小驗證：觀景/情報點可達（BFS）、淨空、狀態機、零數值、地圖圖標預設隱藏
 {
   const clearOf = (x, z) => Math.min(
     Math.hypot(x - CITY2_LOOKOUT.x, z - CITY2_LOOKOUT.z) - CITY2_LOOKOUT.r,
