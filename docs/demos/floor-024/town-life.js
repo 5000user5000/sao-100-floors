@@ -3,7 +3,8 @@ import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { compile as peopleShader, lightPeople } from './people-light.js';
 import { joined } from './folk.js';
 import { lodFile } from './npcs.js';
-import { createTownCrowd, createWalker, crowdShare, fit, routeFrom, stopsFor } from '../../shared/town-life/index.js';
+import { chat, createTownCrowd, createWalker, crowdShare, fit, routeFrom, stopsFor } from '../../shared/town-life/index.js';
+import { fir } from './xmas-data.js';
 import { crowdCap, crowdHair, crowdModels, crowdOutfits, crowdPool, crowdRoutes, walkers as walkerData } from './town-life-data.js';
 
 // The crowd itself is the shared S28 town-life module; this floor passes its bodies, clothes, lighting and limits,
@@ -12,11 +13,15 @@ const crowdEntry = name => ({name,url:`./${name}.glb`,...(/child|kid/.test(name)
 
 // Walking townspeople and the crowd between them. `ground(x,z,from)` is the walker's footing (null where nothing may be stood on),
 // `free(x,y)` the same test in map metres, `shown` lets a rule from outside (a cutscene, a shop) hide them all.
-export function createTownLife({scene, data, ground, free, quality = () => 'laptop', shown = () => true, look = () => null}) {
+// `festive()` says whether the year-end fir stands in the plaza, so passers-by stop to look at it.
+export function createTownLife({scene, data, ground, free, quality = () => 'laptop', shown = () => true, look = () => null, festive = () => false}) {
+  // Besides the stalls they rest a moment by a bench now and then, and look up at the fir when it is up.
   const people = walkerData.map((d,i) => {
     const route = routeFrom(data,d.route);
     fit(route,free);
-    const stops = stopsFor(route,data.furniture);
+    // The fir is 8 m tall and seen from across the plaza, so it counts from farther off than a stall.
+    const stops = [...stopsFor(route,data.furniture,{kinds:['cart','crates','nets','barrels','bench'],look:{bench:{time:6,chance:.3}}}),
+      ...stopsFor(route,[{kind:'tree',center:fir.center}],{kinds:['tree'],reach:22,look:{tree:{time:6,when:festive}}})].sort((a,b) => a.s-b.s);
     const walker = createWalker(route,{speed:d.speed,start:d.start,lane:d.lane,stops,rank:(i+1)/(walkerData.length+1)});
     return {file:d.file,walker,here:true,blink:2+i};
   });
@@ -30,6 +35,8 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     caps: crowdCap, pool: crowdPool, outfits: crowdOutfits, hair: crowdHair, shader: peopleShader
   });
   let time = 0, loading = false, level = null;
+  // The walkers keep clear of each other; the crowd, which is many more, makes room for them (cheaper than the other way round).
+  const walkersOnly = people.map(p => p.walker), here = [0,0];
 
   async function load(p) {
     loading = p.asked = true;
@@ -64,12 +71,13 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     update(player, hours, dt, current = quality()) {
       time += dt;
       level = current;
-      const phone = level !== 'laptop', share = crowdShare(hours), here = [player.x,-player.z];
+      const phone = level !== 'laptop', share = crowdShare(hours);
+      here[0] = player.x; here[1] = -player.z;
       people.forEach((p, i) => {
         const w = p.walker, far = Math.hypot(w.x-here[0],w.y-here[1]);
         // Who is out follows the hour, but nobody appears or vanishes in front of the player.
         if (far > 25 || !p.model?.visible) p.here = w.rank <= share && (!phone || i === 0);
-        w.update(dt,far < 30 ? here : null,free);
+        w.update(dt,far < 30 ? here : null,free,walkersOnly);
         w.h = ground(w.x,-w.y,w.h) ?? w.h ?? .8;
         if (!p.asked && !loading && far < 60 && p.here) load(p);
         if (!p.model) return;
@@ -85,7 +93,8 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
         if (time > p.blink+.16) p.blink = time+2+3*Math.random();
         if (p.body.morphTargetInfluences) p.body.morphTargetInfluences[0] = Math.sin(Math.PI*T.MathUtils.clamp((time-p.blink)/.16,0,1));
       });
-      town.update(player,hours,dt,level);
+      chat(walkersOnly,Math.random);
+      town.update(player,hours,dt,level,walkersOnly);
     }
   };
 }

@@ -1,3 +1,5 @@
+import { lampGlass } from './assets/materials/palette.js'
+import {station as paintStation} from './assets/signage.js'
 import { bridge, crossings, platforms, railAt, railLength, stations, tunnels } from './rail.js'
 
 // An out-and-back service. Integrate the velocity profile in metres so
@@ -25,7 +27,7 @@ function trainAt(time) {
 }
 
 export function valleyRail({ T, scene, panel, bake, cars, exhibit, form }) {
-  const navy = 0x243949, steel = 0x395363, brass = 0xd5a45a, lamp = 0xffd685
+  const navy = 0x243949, steel = 0x395363, brass = 0xd5a45a, lamp = lampGlass(0xffd685)
   const stone = 0xd7b48a, cream = 0xffe3b3, shade = 0x132b3b, copper = 0x408188
   const V = T.Vector3
   // Local coordinates for the straight structures: along the track,
@@ -279,20 +281,7 @@ export function valleyRail({ T, scene, panel, bake, cars, exhibit, form }) {
     canvas.width = 512
     canvas.height = 112
     const ctx = canvas.getContext('2d')
-    ctx.fillStyle = '#1b3544'
-    ctx.fillRect(0,0,512,112)
-    ctx.fillStyle = '#e4b461'
-    ctx.beginPath()
-    ctx.arc(59,56,38,0,Math.PI*2)
-    ctx.fill()
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#162e3e'
-    ctx.font = 'bold 49px sans-serif'
-    ctx.fillText('0'+(index+1),59,59)
-    ctx.fillStyle = '#ffe5ac'
-    ctx.font = 'bold 64px sans-serif'
-    ctx.fillText(stations[index][0],295,60)
+    paintStation(ctx,index,stations[index][0])
     const map = new T.CanvasTexture(canvas)
     map.colorSpace = T.SRGBColorSpace
     const sign = new T.Mesh(new T.PlaneGeometry(3.17,.68),new T.MeshBasicMaterial({map}))

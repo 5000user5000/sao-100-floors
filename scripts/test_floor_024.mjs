@@ -328,7 +328,7 @@ import { readdirSync } from 'node:fs';
 
 const demo = new URL('../docs/demos/floor-024/',import.meta.url);
 test('only the interface providers touch interface elements or listen for input', () => {
-  for (const file of readdirSync(demo).filter(f => f.endsWith('.js') && !['hud.js','hud-shared.js','life-panel.js','burst-overlay.js','fps-meter.js'].includes(f))) {
+  for (const file of readdirSync(demo).filter(f => f.endsWith('.js') && !['hud.js','hud-shared.js','life-panel.js','burst-overlay.js'].includes(f))) {
     const code = readFileSync(new URL(file,demo),'utf8');
     assert.doesNotMatch(code,/querySelector|getElementById|textContent|innerHTML|\.onclick|\.onpointer|'(key|pointer|touch|mouse|wheel|click)\w*'\s*,/,file);
   }

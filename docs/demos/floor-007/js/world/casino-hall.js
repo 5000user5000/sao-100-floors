@@ -946,13 +946,6 @@ export function createCasinoHall(THREE, opts = {}) {
   const hallFreeze = opts.hallFreeze ?? !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('hallfreeze') === '0');
   if (hallFreeze) {
     const dynamic = new Set([...spinners, rouletteBall].filter(Boolean));
-    // detectAnimated：動態標記／spinner／輪盤球／NPC 子樹一律排除合併
-    const detectAnimated = (o) => {
-      for (let a = o; a; a = a.parent) {
-        if (a === npcs.group || dynamic.has(a) || a.visible === false || a.userData?.dynamic || a.userData?.animated) return true;
-      }
-      return false;
-    };
     group.traverse(o => {
       for (let a = o; a; a = a.parent) if (a === npcs.group || dynamic.has(a)) return;
       o.matrixAutoUpdate = false; o.updateMatrix();
