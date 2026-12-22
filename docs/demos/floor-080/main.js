@@ -31,7 +31,8 @@ import { updateGroundDetailLOD } from "./zones/main-slab.js?v=f1a";
 import { EMBER_LISTS, collectColliders, collectRoutes, collectWalkables, detectSubZone, zoneProbe } from "./zones/registry.js?v=f1a";
 import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=f1a";
 import { FIELD_FALLBACK } from "./zones/fields.js?v=f1a";
-import { createQuickTwins } from "./core/quickmat.js?v=f1a";
+import { createQuickTwins } from "./core/quickmat.js?v=f1b";
+import { compilePrograms, createLoadScreen, loadRequiredModel, requireWorldGeometry, StartupError, withDeadline } from "./core/startup.js";
 // lighting.js 要用、但在這裡才建立的物件，用 getter 掛到 ctx（呼叫時才讀，跟原本同一個 TDZ 行為）
 Object.defineProperties(ctx, {
   emberLists: { get: () => EMBER_LISTS },
@@ -77,16 +78,21 @@ const introDone = skipIntro
   ? Promise.resolve({ playerId: null, skipped: true })
   : launchLinkStartLogin({ floorNumber: 80, floorTitle: "雲層穿破點", allowCustomId: true, muted: false });
 
-let _resolveWorldReady = null;
-const worldReady = new Promise((r) => { _resolveWorldReady = r; });
-let _glbLoaded = false;
-let _yamlLoaded = false;
-function checkWorldReady() {
-  if (_glbLoaded && _yamlLoaded && _resolveWorldReady) {
-    const fn = _resolveWorldReady;
-    _resolveWorldReady = null;
-    fn();
-  }
+const startup = createLoadScreen(document, () => location.reload());
+let finishStartupFailure;
+const startupFailure = new Promise((resolve) => { finishStartupFailure = resolve; });
+Object.defineProperty(window.__td, "loadStatus", { get: () => startup.status });
+
+function failLoad(error) {
+  if (!startup.fail(error)) return false;
+  state.worldReadyToDraw = false;
+  renderer.setAnimationLoop(null);
+  finishStartupFailure(false);
+  performance.mark("f11:loadError", { detail: {
+    tier: TIER.tier, stage: error?.stage ?? "graphics", status: error?.status ?? "exception",
+  } });
+  console.error("第 80 層載入失敗", error);
+  return false;
 }
 scene.background = null; // 天空盒（AincradSky）整個蓋滿，包括地平線以下
 scene.fog = null; // 改由 compositeMat 以深度重建世界座標計算解析高度霧
@@ -359,7 +365,19 @@ const root = new THREE.Group();
 scene.add(root);
 let f81Node = null;
 
-new GLTFLoader().load("floor-080-greybox.glb", (g) => {
+const modelReady = (async () => {
+  const url = new URL("./floor-080-greybox.glb", import.meta.url);
+  try {
+    const model = await loadRequiredModel(url, (data) => new GLTFLoader().parseAsync(data, new URL("./", url).href));
+    if (startup.status !== "loading") return;
+    requireWorldGeometry(model.scene);
+    installWorldModel(model);
+  } catch (error) {
+    throw error instanceof StartupError ? error : new StartupError("model", "invalid", error);
+  }
+})();
+
+function installWorldModel(g) {
   root.add(g.scene);
   root.updateMatrixWorld(true);
   g.scene.traverse((o) => {
@@ -532,15 +550,13 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
     }
   });
   tdAttachLight(pbrMats.f81Ceiling);
-  window.__loaded = true;
-  _glbLoaded = true;
   computeEastLOS();
-  checkWorldReady();
+  window.__loaded = true;
   if (skipIntro) {
     if (window.__td?.shot) window.__td.shot("H1", true);
     if (typeof tryApplyTdUrlParams === "function") tryApplyTdUrlParams();
   }
-});
+}
 
 function syncRuntimeSurfaceUniforms() {
   const rRim = runtime.rimRadius || 1050.0;
@@ -1157,20 +1173,28 @@ function syncSpawnPointsFromRuntime() {
 async function fetchFirstYaml(paths) {
   for (const url of paths) {
     try {
-      const res = await fetch(url);
-      if (res.ok) return jsyaml.load(await res.text());
+      const controller = new AbortController();
+      const doc = await withDeadline((async () => {
+        const res = await fetch(url, { signal: controller.signal });
+        return res.ok ? jsyaml.load(await res.text()) : null;
+      })(), 10000, () => {
+        controller.abort();
+        return new StartupError("world", "data-timeout");
+      });
+      if (doc) return doc;
     } catch (_) { /* 繼續嘗試下一個路徑 */ }
   }
   return null;
 }
 
-(async () => {
+const yamlReady = (async () => {
   const hudSrc = document.getElementById("hudDataSource");
   try {
     const [mapDoc, envDoc] = await Promise.all([
       fetchFirstYaml(["./map.yaml"]),
       fetchFirstYaml(["./environment.yaml"]),
     ]);
+    if (startup.status !== "loading") return;
     if (!mapDoc || !envDoc || !Array.isArray(mapDoc.zones) || !Array.isArray(envDoc.sub_zones)) {
       throw new Error("missing map.yaml or environment.yaml");
     }
@@ -1304,8 +1328,6 @@ async function fetchFirstYaml(paths) {
     hudSrc.textContent = "資料來源：使用內建預設值（YAML 讀取／驗證失敗）";
     hudSrc.style.color = "#ffb347";
   }
-  _yamlLoaded = true;
-  checkWorldReady();
 })();
 
 // 全數改由 runtime（來自 map.yaml）判定子區域
@@ -1403,6 +1425,7 @@ function setMode(next) {
 }
 
 renderer.domElement.addEventListener("click", () => {
+  if (startup.status !== "ready") return;
   stopHeroBreathing();
   if (mode === "walk" && document.pointerLockElement !== renderer.domElement) {
     renderer.domElement.requestPointerLock();
@@ -1462,7 +1485,7 @@ function touchDispatch(e) {
   return r;
 }
 function touchDispatchInner(e) {
-  if (mode !== "walk") return "rejected";
+  if (startup.status !== "ready" || mode !== "walk") return "rejected";
   if (e.id in touchMove) {
     if (e.phase === "start") { touchMove[e.id] = true; stopHeroBreathing(); resetShotFovOnUserMove(); }
     else if (e.phase === "stop") touchMove[e.id] = false;
@@ -1537,7 +1560,7 @@ function syncTouchInteract(kind) {
 // 焦點在表單控制項（文字欄、文字區、下拉選單、可編輯區）時，按鍵交給控制項，不當成遊戲操作
 const isFormControl = (t) => Boolean(t && (["INPUT", "TEXTAREA", "SELECT", "OPTION"].includes(t.tagName) || t.isContentEditable));
 addEventListener("keydown", (e) => {
-  if (document.querySelector(".sao-ls-overlay") || isFormControl(e.target)) return;
+  if (startup.status !== "ready" || document.querySelector(".sao-ls-overlay") || isFormControl(e.target)) return;
   if (e.isComposing || e.keyCode === 229) return; // 輸入法組字中
   // 按住的鍵被清掉後（失焦、解除鎖定），瀏覽器可能還在送同一個鍵的自動重複；要放開再按才算
   if (e.repeat && !keys[e.code]) return;
@@ -1585,12 +1608,18 @@ addEventListener("resize", () => {
 });
 // 模型和區域資料都到齊後建碰撞，避免使用暫時的街區與道具配置。
 let collisionReady = false;
-worldReady.then(() => {
-  clearColliders("zone");
-  for (const sh of collectColliders()) addCollider("zone", sh);
-  buildGroundGrid(walkColliders, collectWalkables());
-  invalidateGround();
-  collisionReady = true;
+const worldReady = Promise.all([modelReady, yamlReady]).then(() => {
+  if (startup.status !== "loading") return;
+  try {
+    clearColliders("zone");
+    for (const sh of collectColliders()) addCollider("zone", sh);
+    buildGroundGrid(walkColliders, collectWalkables());
+    if (!walkColliders.length || !groundGrid.tris || !world.shapes.length) throw new StartupError("world", "missing-collision");
+    invalidateGround();
+    collisionReady = true;
+  } catch (error) {
+    throw error instanceof StartupError ? error : new StartupError("world", "collision-failed", error);
+  }
 });
 window.__td.colWorld = () => ({
   shapes: world.shapes.length, groups: [...new Set(world.shapes.map(s => s.group))],
@@ -2359,21 +2388,26 @@ renderer.setAnimationLoop((now) => {
 // （天空、陰影深度）→ 第一幀（FF）→ 最後才分批送真材質，編好就換上（LOOK）。
 // 先送小的、後送大的：GPU 行程大致照送進去的順序編，重型表面 shader 排前面的話後面全部要等。
 const quick = createQuickTwins(scene, { surfaceOnly: Boolean(TIER_CFG?.quickSurface) });
-const _sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const FLOOR_WAIT_MS = 4000;
-// 第一眼看到的地面（兩者都只用在一般 Mesh 上，不用 instancing）
+const REQUIRED_COMPILE_MS = 7500;
+const OPTIONAL_COMPILE_MS = 25000;
+const SERIAL_WAIT_MS = 25000;
 const FLOOR_MATS = [pbrMats.hullTown, pbrMats.hullSlab];
-const _progress = (text) => { const el = document.getElementById("f80LoadingText"); if (el) el.textContent = text; };
-// 編譯時的 render target 決定 program 版本（色彩空間、tone mapping），要跟實際繪製用同一個
-function compileInto(target, object, cam, lightScene) {
-  const prev = renderer.getRenderTarget();
-  renderer.setRenderTarget(target);
-  const before = renderer.info.programs.length;
-  const done = renderer.compileAsync(object, cam, lightScene);
-  renderer.setRenderTarget(prev);
-  // 揭幕後用 compileAsync 送編的是預期中的；latePrograms 只算 render() 才第一次遇到的
-  if (state.knownPrograms) for (const p of renderer.info.programs.slice(before)) state.knownPrograms.add(p.id);
-  return done.catch((e) => console.warn("compileAsync", e));
+const _progress = (text) => startup.progress(text);
+
+function compileInto(target, object, cam, lightScene, timeoutMs = REQUIRED_COMPILE_MS, parallel = true) {
+  try {
+    return compilePrograms(renderer, target, object, cam, lightScene, {
+      parallel, timeoutMs,
+      // 明確送編的 program 不算成繪製時才遇到的 program。
+      onSubmit(programs) {
+        if (state.knownPrograms) for (const p of programs) state.knownPrograms.add(p.id);
+      },
+    });
+  } catch (error) {
+    if (parallel) return Promise.reject(error);
+    throw error;
+  }
 }
 const compilePost = () => Promise.all([
   compileInto(state.cloudRT, cloudQuadScene, postCam),
@@ -2382,20 +2416,52 @@ const compilePost = () => Promise.all([
 ]);
 const _parallel = Boolean(renderer.extensions.get("KHR_parallel_shader_compile"));
 const _nextFrame = () => new Promise((r) => requestAnimationFrame(r));
-let _realSent = false;      // 真材質送編了沒
-let _resolveQuickReady;     // 決定好用不用替代材質
+let _realSent = false;
+let _resolveQuickReady;
 const _quickReady = new Promise((r) => { _resolveQuickReady = r; });
 window.__td.realMaterial = (o) => quick.realMaterial(o);
-// 道具 GLB：編好才加進場景。沒有平行編譯的裝置改在揭幕前一個一個編（compileOneByOne）
 window.__td.compileProp = async (meshes) => {
-  if (!_parallel || !meshes || !meshes.length) return meshes;
-  await _quickReady;
-  if (!_realSent) quick.add(meshes); // 真材質跟著那一批一起送
+  if (!_parallel || !meshes?.length) return meshes;
+  if (!await _quickReady || startup.status === "failed") return null;
+  if (!_realSent) quick.add(meshes);
   const holder = new THREE.Group();
   holder.add(...meshes);
-  await compileInto(sceneRT, holder, camera, scene);
-  return meshes;
+  try {
+    await compileInto(sceneRT, holder, camera, scene, OPTIONAL_COMPILE_MS);
+    return startup.status === "failed" ? null : meshes;
+  } catch (error) {
+    console.warn("道具材質無法準備，保留原有道具", error);
+    return null;
+  }
 };
+
+function markCompile(name, status, programCount = 0) {
+  const detail = {
+    tier: TIER.tier, status, success: status === "ready", compiled: programCount > 0, programCount,
+  };
+  performance.mark(name + "Status", { detail });
+  if (detail.success) performance.mark(name, { detail });
+}
+
+async function optionalCompile(name, send) {
+  if (startup.status === "failed") return false;
+  if (!send) {
+    markCompile(name, "skipped");
+    return false;
+  }
+  try {
+    const result = await send();
+    if (startup.status === "failed") return false;
+    markCompile(name, "ready", result.programCount);
+    return true;
+  } catch (error) {
+    if (startup.status !== "failed") {
+      markCompile(name, error.status ?? "compile-failed", error.programCount);
+      console.warn("保留替代畫面或材質", error);
+    }
+    return false;
+  }
+}
 // 連續 2 幀 program 數沒有增加（天空 LUT、陰影深度、後製都畫過了）
 async function waitProgramsStable() {
   for (let i = 0, same = 0, n = -1; i < 60 && same < 2; i++) {
@@ -2463,29 +2529,64 @@ const _diving = () => {
   return Boolean(ov && !ov.querySelector(".sao-ls-login.show"));
 };
 async function compileOneByOne() {
-  const gl = renderer.getContext();
-  const seen = new Set(), list = [];
+  const groups = new Map();
   scene.traverse((o) => {
     if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
     const key = [].concat(o.material).map((m) => m.uuid).join() + (o.isInstancedMesh ? "i" : "") + (o.instanceColor ? "c" : "");
-    if (!seen.has(key)) { seen.add(key); list.push(o); }
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(o);
   });
-  const jobs = list.map((o) => [o, sceneRT, camera, scene]);
-  jobs.push([cloudQuadScene, state.cloudRT, postCam], [shaftQuadScene, state.shaftRT, postCam], [compositeScene, null, postCam]);
+  const jobs = [...groups.values()].map((objects) => [objects, sceneRT, camera, scene]);
+  jobs.push(
+    [[cloudQuadScene], state.cloudRT, postCam],
+    [[shaftQuadScene], state.shaftRT, postCam],
+    [[compositeScene], null, postCam],
+  );
+  let floorOk = false, floorError, floorPrograms = 0, surfaceError, surfacePrograms = 0;
   for (let i = 0; i < jobs.length; i++) {
-    const [object, target, cam, lightScene] = jobs[i];
-    _progress(`準備材質 ${i + 1}/${jobs.length}`);
-    // 同步編譯一個 program 要卡住一幀：潛行動畫播放中先暫停，動畫結束（或略過）再繼續；玩家在輸入 ID 時照常編
-    // 等完一幀後再確認一次：動畫可能剛好在這一幀之間開始
-    do { await _nextFrame(); } while (_diving());
-    const before = renderer.info.programs.length;
-    const prev = renderer.getRenderTarget();
-    renderer.setRenderTarget(target);
-    renderer.compile(object, cam, lightScene);
-    renderer.setRenderTarget(prev);
-    for (const p of renderer.info.programs.slice(before)) gl.getProgramParameter(p.program, gl.LINK_STATUS);
+    const [objects, target, cam, lightScene] = jobs[i], object = objects[0];
+    _progress("準備材質 " + (i + 1) + "/" + jobs.length);
+    let expired = false;
+    const work = (async () => {
+      // 潛行動畫播放中不編譯，每幀進入同步呼叫前重新確認。
+      do {
+        await _nextFrame();
+        if (expired || startup.status !== "loading") return false;
+      } while (_diving());
+      if (i === 0) {
+        // 共用天空已預編 LUT，在第一個安全時段驗證同一個 program。
+        compileInto(f80Sky.lutDome, f80Sky.lutScene, f80Sky.lutCamera, undefined, undefined, false);
+      }
+      const materials = [].concat(object.material ?? []);
+      const floor = materials.some((m) => FLOOR_MATS.includes(m));
+      const surface = materials.some((m) => m.userData?.tdParams);
+      try {
+        const result = compileInto(target, object, cam, lightScene, undefined, false);
+        if (floor) { floorOk = true; floorPrograms += result.programCount; }
+        else if (surface) surfacePrograms += result.programCount;
+      } catch (error) {
+        if (!surface || error.status !== "link-failed") throw error;
+        if (floor) floorError = error;
+        else surfaceError = error;
+        quick.add(objects);
+        compileInto(target, object, cam, lightScene, undefined, false);
+      }
+      return true;
+    })();
+    // 每個工作只開一次計時，取得安全幀並完成後，下一個工作才開始計時。
+    const complete = await withDeadline(work, SERIAL_WAIT_MS, () => {
+      expired = true;
+      return new StartupError("graphics", "serial-timeout");
+    });
+    if (!complete) return false;
   }
+  markCompile("f11:floorShader", floorError?.status ?? (floorOk ? "ready" : "skipped"),
+    floorPrograms + (floorError?.programCount ?? 0));
+  markCompile("f11:surface", surfaceError?.status ?? (surfacePrograms ? "ready" : "skipped"),
+    surfacePrograms + (surfaceError?.programCount ?? 0));
+  return { floorOk: floorOk && !floorError, surfaceOk: !surfaceError && surfacePrograms > 0 };
 }
+
 // program 只看燈、環境圖、陰影、霧和材質種類，跟 GLB 無關。開機就用一個三角形的代理物件
 // 把最慢的先送編（表面 → 天空穹頂 → 替代材質 → 雲、後製），不等 GLB／HDR。代理材質不 dispose（program 會跟著被放掉）。
 function sendProxies() {
@@ -2514,16 +2615,20 @@ function sendProxies() {
   const quickOnly = Boolean(TIER_CFG?.quickSurface); // minimal 完全不編表面 shader
   if (!quickOnly) tdFoldSurfaces(FLOOR_MATS); // 兩個地面共用一個精簡版 program
   const surfaceMat = allSurfaceMats.find((m) => !FLOOR_MATS.includes(m));
-  const floor = quickOnly ? Promise.resolve() : compileInto(sceneRT, group(FLOOR_MATS.map((m) => [m, false])), camera, scene);
-  const surface = quickOnly ? Promise.resolve()
-    : floor.then(() => compileInto(sceneRT, group([[surfaceMat, false], [surfaceMat, true]]), camera, scene));
-  // 第一幀不等天空穹頂：編好之前不畫它，背景先用霧色（只動公開物件的 visible，不改共用天空）
+  const floor = optionalCompile("f11:floorShader", quickOnly ? null
+    : () => compileInto(sceneRT, group(FLOOR_MATS.map((m) => [m, false])), camera, scene, OPTIONAL_COMPILE_MS));
+  const surface = floor.then(() => optionalCompile("f11:surface", quickOnly || startup.status === "failed" ? null
+    : () => compileInto(sceneRT, group([[surfaceMat, false], [surfaceMat, true]]), camera, scene, OPTIONAL_COMPILE_MS)));
   const skyMesh = f80Sky.skyMesh;
-  const state_ = { domeOk: false, surfaceOk: false, floorOk: false, floor };
-  // 天空 LUT 的 pass 不在主場景裡，不送的話要到第一個暖機幀才發現
+  const status = { domeOk: false, surfaceOk: false, floorOk: false, floor };
   const lut = compileInto(f80Sky.lutDome, f80Sky.lutScene, f80Sky.lutCamera);
-  const domeReady = compileInto(sceneRT, skyMesh, camera, scene)
-    .then(() => { state_.domeOk = true; skyMesh.visible = true; scene.background = null; });
+  const domeReady = optionalCompile("f11:skyShader", () => compileInto(sceneRT, skyMesh, camera, scene, OPTIONAL_COMPILE_MS))
+    .then((ok) => {
+      if (!ok || startup.status === "failed") return;
+      status.domeOk = true;
+      skyMesh.visible = true;
+      scene.background = null;
+    });
   // 替代材質實際會用到的組合（單／雙面、透明、instanceColor 都照原材質，所以不只 4 種）
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const twins = group([
@@ -2532,18 +2637,35 @@ function sendProxies() {
     [std({ side: THREE.BackSide, transparent: true }), false], [std({ transparent: true }), false],
   ]);
   const twinReady = compileInto(sceneRT, twins, camera, scene);
-  const post = compilePost();
-  Object.assign(state_, { twins, post, domeReady });
-  floor.then(() => { state_.floorOk = !quickOnly; performance.mark("f11:floorShader"); });
-  surface.then(() => { state_.surfaceOk = !quickOnly; performance.mark("f11:surface"); });
-  performance.mark("f11:proxySent");
-  Promise.all([floor, surface, lut, domeReady, twinReady, post]).then(() => performance.mark("f11:proxyDone"));
-  return state_;
+  const required = Promise.all([lut, twinReady, compilePost()]);
+  required.catch(failLoad);
+  Object.assign(status, { twins, required, domeReady });
+  floor.then((ok) => { status.floorOk = ok; });
+  surface.then((ok) => { status.surfaceOk = ok; });
+  performance.mark("f11:proxySent", { detail: { tier: TIER.tier } });
+  Promise.all([floor, surface, domeReady, required]).then(([floorOk, surfaceOk]) => {
+    if (startup.status !== "failed") performance.mark("f11:proxyDone", { detail: { tier: TIER.tier, floorOk, surfaceOk } });
+  }, () => {});
+  return status;
 }
 async function bootDraw() {
   _progress("載入地形");
+  const target = renderer.getRenderTarget();
   const proxy = _parallel ? sendProxies() : null;
+  try {
+    return await prepareDraw(proxy);
+  } catch (error) {
+    renderer.setRenderTarget(target);
+    throw error;
+  } finally {
+    _resolveQuickReady(false);
+    proxy?.twins.removeFromParent();
+  }
+}
+
+async function prepareDraw(proxy) {
   await worldReady;
+  if (startup.status !== "loading" || !collisionReady) return false;
   performance.mark("f11:world");
   tdCheckInstancedSurfaces(scene);
   // NPC、遊隼、冰晶、炭盆光池在第一次 updateMotion 時建立，之後不重建。要等 GLB 和 YAML 都到了才呼叫：
@@ -2553,10 +2675,11 @@ async function bootDraw() {
   _progress("準備材質");
   const propsShown = (window.__td.propsReady || Promise.resolve()).catch((e) => console.warn("props", e));
   applyOpaqueLayers();
-  propsShown.then(applyOpaqueLayers); // 道具是之後才到的
+  propsShown.then(() => { if (startup.status !== "failed") applyOpaqueLayers(); });
+  let serialResult;
   if (_parallel) {
     quick.swapIn();
-    _resolveQuickReady();
+    _resolveQuickReady(true);
     scene.add(proxy.twins);
     // 在 GLB 處理完之後才藏（屋頂遮蔽貼圖的烘焙不能吃到背景色）
     if (!proxy.domeOk) {
@@ -2565,18 +2688,23 @@ async function bootDraw() {
     }
     // 穹頂已經另外送編，這次先拿下來，不然第一幀要等它
     const skyMesh = f80Sky.skyMesh, parent = skyMesh.parent;
-    parent.remove(skyMesh);
-    const sceneReady = compileInto(sceneRT, scene, camera);
-    parent.add(skyMesh);
-    await Promise.all([sceneReady, proxy.post]);
+    let sceneReady;
+    try {
+      parent?.remove(skyMesh);
+      sceneReady = compileInto(sceneRT, scene, camera);
+    } finally {
+      parent?.add(skyMesh);
+    }
+    await Promise.all([sceneReady, proxy.required]);
   } else {
     _progress("載入道具");
-    await propsShown; // 沒有平行編譯：道具要在揭幕前到齊、編完
+    await withDeadline(propsShown, SERIAL_WAIT_MS, () => new StartupError("graphics", "props-timeout"));
     if (TIER_CFG?.quickSurface) quick.swapIn();
-    await compileOneByOne();
+    serialResult = await compileOneByOne();
     console.log("quick: skipped (no parallel compile)");
   }
-  performance.mark("f11:compiled");
+  if (startup.status !== "loading") return false;
+  performance.mark("f11:compiled", { detail: { tier: TIER.tier, compiled: true, success: true, status: "ready" } });
   _progress("進場");
   if (!skipIntro) {
     for (let i = 0; i < 8; i++) {
@@ -2639,41 +2767,86 @@ async function bootDraw() {
   }
   lastT = performance.now();
   state.worldReadyToDraw = true;
-  await waitProgramsStable(); // 載入畫面蓋著跑暖機幀：天空 LUT、陰影深度、雲、後製都畫過、program 數停住才揭幕
-  // 地面精簡版通常早就編好；還沒好就多等一下（最多 FLOOR_WAIT_MS），再不好就先用替代材質揭幕
-  if (proxy && !proxy.floorOk) await Promise.race([proxy.floor, _sleep(FLOOR_WAIT_MS)]);
+  // 載入畫面蓋著先跑暖機幀，再檢查 program 數是否穩定。
+  await withDeadline(waitProgramsStable(), REQUIRED_COMPILE_MS, () => new StartupError("graphics", "warmup-timeout"));
+  // 地面先等一小段時間。只有已連結的實際地板 program 可以換回鋼板。
+  if (proxy && !proxy.floorOk) {
+    await withDeadline(proxy.floor, FLOOR_WAIT_MS, () => new StartupError("graphics", "floor-wait"))
+      .catch((error) => { if (error.status !== "floor-wait") throw error; });
+  }
   if (proxy) scene.remove(proxy.twins);
-  // FF 這一刻表面材質已經編好（熱快取）就直接用真材質；還沒好就用替代材質揭幕，之後分批換
-  let look = Promise.resolve();
+  let look = Promise.resolve({ failed: 0, complete: true });
   const sendReal = () => {
     _realSent = true;
-    return quick.compileReal((mesh) => compileInto(sceneRT, mesh, camera, scene), _nextFrame);
+    let active = true;
+    const work = quick.compileReal((mesh) => compileInto(sceneRT, mesh, camera, scene, OPTIONAL_COMPILE_MS), _nextFrame, {
+      keep: (mat) => FLOOR_MATS.includes(mat),
+      active: () => active && startup.status !== "failed",
+    });
+    return withDeadline(work, OPTIONAL_COMPILE_MS, () => new StartupError("graphics", "optional-timeout"))
+      .catch((error) => {
+        console.warn("保留尚未準備好的替代材質", error);
+        return { failed: 1, complete: false };
+      })
+      .finally(() => { active = false; });
   };
+  const quickOnly = Boolean(TIER_CFG?.quickSurface);
   const hot = Boolean(proxy?.surfaceOk && proxy?.floorOk);
-  const quickOnly = Boolean(TIER_CFG?.quickSurface); // 替代材質一直用下去
   if (proxy) console.log(quickOnly ? "quick: only" : hot ? "quick: skipped" : "quick: used");
-  // 地面換回真材質的時刻記成 f11:floor（量測用）
-  const floorIn = () => { if (!performance.getEntriesByName("f11:floor").length) performance.mark("f11:floor"); };
-  if (hot) await sendReal();
-  else if (proxy?.floorOk) quick.restore((m) => FLOOR_MATS.includes(m));
-  state.knownPrograms = new Set(renderer.info.programs.map((p) => p.id));
-  performance.mark("f11:ff");
-  performance.mark("f11:tti");
-  if (!quickOnly && (!proxy || hot || proxy.floorOk)) floorIn();
-  document.getElementById("f80Loading")?.classList.add("done");
-  if (proxy && !hot && !quickOnly) {
-    if (!proxy.floorOk) proxy.floor.then(() => { quick.restore((m) => FLOOR_MATS.includes(m)); floorIn(); });
+  const floorIn = () => {
+    if (!performance.getEntriesByName("f11:floor").length) {
+      performance.mark("f11:floor", { detail: { tier: TIER.tier, compiled: true, success: true, status: "ready" } });
+    }
+  };
+  if (proxy?.floorOk) quick.restore((m) => FLOOR_MATS.includes(m));
+  if (hot) {
     look = sendReal();
+    // 熱快取通常會立刻換完，其餘情況揭幕後繼續，不以真材質作為進場條件。
+    await withDeadline(look, FLOOR_WAIT_MS, () => new StartupError("graphics", "look-wait"))
+      .catch((error) => { if (error.status !== "look-wait") throw error; });
   }
-  window.__td.lookReady = look.then(() => { performance.mark("f11:look"); });
-  window.__td.allReady = Promise.all([window.__td.lookReady, propsShown, hdrReady, proxy?.domeReady]);
-  window.__td.allReady.then(() => { drawCull.ready = true; }); // 道具和大廳到齊後才算包圍球
-}
-const _tdWarmupDone = bootDraw();
-// 回歸腳本等這個：真材質換上、道具和 HDR 都到齊才能拍
-window.__td.loadDone = _tdWarmupDone.then(() => window.__td.allReady);
+  if (startup.status !== "loading") return false;
+  state.knownPrograms = new Set(renderer.info.programs.map((p) => p.id));
+  const detail = { tier: TIER.tier, success: true, compiled: true, status: "ready" };
+  performance.mark("f11:ff", { detail });
+  performance.mark("f11:tti", { detail });
+  const floorVisible = !quickOnly && Boolean(serialResult?.floorOk || proxy?.floorOk);
+  if (floorVisible) floorIn();
+  startup.reveal();
 
-Promise.all([introDone, worldReady, _tdWarmupDone]).then(([introRes]) => {
+  // 地面完成是揭幕後的視覺完成條件，沿用代理編譯原本的逾時上限。
+  const floorReady = proxy && !quickOnly && !floorVisible
+    ? proxy.floor.then((ok) => {
+      if (!ok || startup.status !== "ready") return false;
+      quick.restore((m) => FLOOR_MATS.includes(m));
+      floorIn();
+      return true;
+    })
+    : Promise.resolve(floorVisible);
+  if (proxy && !hot && !quickOnly) look = sendReal();
+
+  window.__td.lookReady = Promise.all([look, floorReady]).then(([result, floorOk]) => {
+    const surfaceOk = proxy ? result.complete && !result.failed : Boolean(serialResult?.surfaceOk);
+    const floor = quickOnly ? "skipped" : floorOk ? "ready" : "fallback";
+    const surface = quickOnly ? "skipped" : surfaceOk ? "ready" : "fallback";
+    const success = floor === "ready" && surface === "ready";
+    const detail = { tier: TIER.tier, floor, surface, success,
+      status: quickOnly ? "skipped" : success ? "ready" : "fallback" };
+    performance.mark("f11:look", { detail });
+    return detail;
+  });
+  const sceneAssets = [propsShown, hdrReady, proxy?.domeReady];
+  // 距離裁剪沿用原有資源等待條件，地板是否換上不影響裁剪時機。
+  Promise.all([look, ...sceneAssets]).then(() => { drawCull.ready = true; });
+  window.__td.allReady = Promise.all([window.__td.lookReady, ...sceneAssets]);
+  return true;
+}
+const _tdWarmupDone = Promise.race([bootDraw(), startupFailure]).catch(failLoad);
+// 回歸腳本等材質（含替代方案）、道具和環境圖都確定後再拍。
+window.__td.loadDone = _tdWarmupDone.then((ready) => ready ? window.__td.allReady : false);
+
+Promise.all([introDone, _tdWarmupDone]).then(([introRes, ready]) => {
+  if (!ready) return;
   const hudPlayerEl = document.getElementById("hudPlayer");
   if (hudPlayerEl) {
     hudPlayerEl.textContent = (introRes && introRes.playerId) ? String(introRes.playerId) : "—";

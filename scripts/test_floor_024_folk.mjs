@@ -28,7 +28,11 @@ for (const {file} of folk) test(`${file} keeps to its limits and can be driven l
   assert.ok(g.meshes.length <= 2);
   for (const m of g.meshes) for (const {attributes} of m.primitives) assert.ok(!attributes.JOINTS_1,'at most four weights');
   const length = a => Math.max(...a.samplers.map(s => g.accessors[s.input].max[0]));
-  assert.deepEqual(g.animations.map(a => [a.name,Math.round(length(a)*100)/100]),[['Idle',4],['Walk',1]]);
+  // Idle and a walk cycle (a child steps quicker), and the short Talk and Wave where the hands are free.
+  const clips = Object.fromEntries(g.animations.map(a => [a.name,Math.round(length(a)*100)/100]));
+  assert.equal(clips.Idle,4);
+  assert.ok(clips.Walk >= .5 && clips.Walk <= 1.4,`Walk ${clips.Walk}`);
+  assert.deepEqual(Object.keys(clips).filter(n => !['Idle','Walk','Talk','Wave'].includes(n)),[]);
   assert.ok(g.meshes.every(m => m.extras.targetNames[0] === 'Blink'));
 });
 

@@ -41,6 +41,10 @@
                 gap: 16px; background: radial-gradient(ellipse at 50% 65%, #2a4263 0%, #142238 60%, #0b1422 100%); color: #d8e6f5;
                 font-size: 14px; letter-spacing: 1px; transition: opacity 0.4s; }
   #f80Loading.done { opacity: 0; pointer-events: none; }
+  #f80Loading.failed { z-index: 100000; padding: 24px; text-align: center; }
+  #f80Loading.failed .ring { display: none; }
+  #f80LoadingRetry { min-height: 44px; padding: 8px 20px; border: 1px solid #ffd27a; border-radius: 6px; background: #122137; color: #fff; font: inherit; cursor: pointer; }
+  #f80LoadingRetry:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
   #f80Loading .ring { width: 46px; height: 46px; border-radius: 50%; border: 3px solid rgba(130,160,195,0.25); border-top-color: #ffd27a;
                       animation: f80spin 0.9s linear infinite; }
   @keyframes f80spin { to { transform: rotate(360deg); } }
@@ -101,7 +105,7 @@
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "第 80 層：雲層穿破點 3D 灰盒與生存模擬檢視器", "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/", "description": "SAO 100 Floors 第 80 層「雲層穿破點（高空強風與外殼鋼架之層）」瀏覽器實機世界（層主：@jeffery0103）：雲海穿破高空、裸露外殼鋼架、低氣壓星穹懸橋與齒輪風道。免安裝點擊即玩。", "applicationCategory": "GameApplication", "operatingSystem": "Web Browser (WebGL / WebGPU)", "isAccessibleForFree": true, "image": "https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg", "isPartOf": {"@type": "WebSite", "url": "https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head>
 <body>
-<div id="f80Loading"><div class="ring"></div><div id="f80LoadingText">載入中…</div></div>
+<div id="f80Loading"><div class="ring" aria-hidden="true"></div><div id="f80LoadingText" role="status">載入中…</div><button id="f80LoadingRetry" type="button" aria-describedby="f80LoadingText" hidden>重新載入</button></div>
 <button id="toggleUi" class="panelToggle">☰ 控制面板</button>
 <button id="toggleHud" class="panelToggle">📊 狀態 HUD</button>
 <div id="ui">
@@ -190,7 +194,7 @@
 <div id="toast"></div>
 <div id="info">軌道：左鍵旋轉・右鍵平移・滾輪縮放 ｜ 步行：點畫面鎖定視角、WASD 移動（2.0 m/s）、Shift 衝刺（6.5 m/s）、F 鍵攀爬維修爬梯、Esc 釋放 ｜ 餘燼亭室內已啟用牆體與暖爐碰撞</div>
 
-<script type="module" src="./main.js?v=f1a"></script>
+<script type="module" src="./main.js?v=f1b"></script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>

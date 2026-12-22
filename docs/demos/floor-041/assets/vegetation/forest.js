@@ -4,6 +4,7 @@ import { treeLibrary, levelAt } from './trees.js'
 export function forest(scene) {
   const get = treeLibrary(), groups = new Map(), last = new T.Vector3(Infinity,0,0)
   function plant(kind,x,y,z,scale) {
+    last.x = Infinity
     const seed = Math.abs(Math.sin(13.37*x+52.71*z)*4123.6)
     const form = Math.floor(seed)%4, key = kind+form
     if (!groups.has(key)) groups.set(key,{kind,form,trees:[],levels:[]})
@@ -34,12 +35,19 @@ export function forest(scene) {
       if (!changed) continue
       for (const mesh of levels) if (mesh) mesh.count = 0
       for (const {matrix,tint,lod} of trees) {
+        // Remote plantings can arrive after the first camera update.
+        if (levels[lod] && levels[lod].instanceMatrix.count < trees.length) {
+          scene.remove(levels[lod])
+          levels[lod].dispose()
+          levels[lod] = null
+        }
         if (!levels[lod]) {
           const {geometry,material} = get(kind,form,lod)
           const mesh = new T.InstancedMesh(geometry,material,trees.length)
           mesh.name = kind + '-' + form + '-LOD' + lod
           mesh.count = 0
           mesh.castShadow = true
+          mesh.receiveShadow = true
           scene.add(mesh)
           levels[lod] = mesh
         }

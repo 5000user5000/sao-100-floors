@@ -129,7 +129,7 @@ function canReadLocalPose(camera) {
 export function createNearWeather({
   scene, camera, renderer, seed = 371829, source = null, type = 'clear', intensity = 1,
   windDeg = 300, windSpeed = 2, hour = 12, brightness = null, quality = 'auto',
-  firstPerson = false, droplets = false, reduceMotion = 'auto'
+  firstPerson = false, droplets = false, reduceMotion = 'auto', snowArt = 'crystal', snowSize = 1
 } = {}) {
   if (!scene?.isScene || !camera?.isCamera) {
     throw new TypeError('createNearWeather requires a Three.js Scene and Camera');
@@ -138,7 +138,10 @@ export function createNearWeather({
   const state = { count: 0, disposed: false };
   let optionsDirty = true;
   const random = randomSequence(seed);
-  const fields = Object.fromEntries(Object.entries(LAYERS).map(([name, layers]) => [name, buildField(layers, random)]));
+  // `snowArt` picks the flake picture ('crystal' or 'fine'); `snowSize` scales every snow flake and its pixel cap. Both are fixed at creation.
+  const scaled = name => name === 'snow' && snowSize !== 1
+    ? LAYERS.snow.map(layer => ({ ...layer, size: layer.size.map(v => v * snowSize), cap: layer.cap * snowSize })) : LAYERS[name];
+  const fields = Object.fromEntries(Object.keys(LAYERS).map(name => [name, buildField(scaled(name), random)]));
   const lenses = Array.from({ length: LENS_DROPS[0] }, (_, index) => ({
     x: (index % 2 ? 1 : -1) * lerp(0.23, 0.83, random()),
     y: lerp(-0.77, 0.86, random()),
@@ -469,7 +472,7 @@ export function createNearWeather({
     }
     daylight.value = state.brightness ** 0.66;
     if (state.type === 'snow') {
-      snowTexture ??= makeSnowTexture();
+      snowTexture ??= makeSnowTexture(snowArt);
       artwork.value = snowTexture;
     } else if (state.type === 'fog') {
       fogTexture ??= makeFogTexture();

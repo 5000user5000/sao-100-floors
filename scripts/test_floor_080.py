@@ -24,7 +24,6 @@ import re
 import shutil
 import struct
 import subprocess
-import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
@@ -583,14 +582,11 @@ class TestFloor080Consistency(unittest.TestCase):
         node = shutil.which("node")
         if not node:
             self.skipTest("node executable not available")
-        with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False, encoding="utf-8") as tmp:
-            tmp.write(budget)
-            tmp_path = Path(tmp.name)
-        try:
-            proc = subprocess.run([node, "--check", str(tmp_path)], capture_output=True, text=True)
-            self.assertEqual(proc.returncode, 0, proc.stderr)
-        finally:
-            tmp_path.unlink(missing_ok=True)
+        proc = subprocess.run(
+            [node, "--input-type=module", "--check"], input=budget,
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
 
     def test_viewer_module_script_syntax_with_node(self) -> None:
         node = shutil.which("node")
@@ -601,14 +597,229 @@ class TestFloor080Consistency(unittest.TestCase):
         modules = sorted(DEMO_DIR.rglob("*.js"))
         self.assertIn(DEMO_DIR / "main.js", modules)
         for module in modules:
-            with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False, encoding="utf-8") as tmp:
-                tmp.write(module.read_text(encoding="utf-8"))
-                tmp_path = Path(tmp.name)
-            try:
-                proc = subprocess.run([node, "--check", str(tmp_path)], capture_output=True, text=True)
-                self.assertEqual(proc.returncode, 0, f"node --check failed for {module.name}:\n{proc.stderr}")
-            finally:
-                tmp_path.unlink(missing_ok=True)
+            proc = subprocess.run(
+                [node, "--input-type=module", "--check"], input=module.read_text(encoding="utf-8"),
+                capture_output=True, text=True, encoding="utf-8",
+            )
+            self.assertEqual(proc.returncode, 0, f"node --check failed for {module.name}:\n{proc.stderr}")
+
+    def test_required_world_geometry(self) -> None:
+        """兩個必要節點各自都要能在實際繪製範圍內組出三角形。"""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node executable not available")
+        source = r"""
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const source = await readFile(process.argv[2]);
+const { requireWorldGeometry, StartupError } = await import("data:text/javascript;base64," + source.toString("base64"));
+const triangle = [[0, 0, 0], [1, 0, 0], [0, 0, 1]];
+function mesh(points, indices = null, start = 0, count = Infinity) {
+  const position = {
+    itemSize: 3, count: points.length,
+    getX: (i) => points[i][0], getY: (i) => points[i][1], getZ: (i) => points[i][2],
+  };
+  const index = indices === null ? null : {
+    itemSize: 1, count: indices.length, array: new Uint16Array(indices), getX(i) { return this.array[i]; },
+  };
+  return { isMesh: true, geometry: { attributes: { position }, index, drawRange: { start, count } } };
+}
+function check(slab_and_rim, helios_outpost) {
+  const nodes = { slab_and_rim, helios_outpost };
+  requireWorldGeometry({ getObjectByName: (name) => nodes[name] });
+}
+const valid = mesh(triangle);
+const indexed = mesh(triangle, [2, 0, 1]);
+check(valid, indexed);
+const line = [[1, 2, 3], [2, 4, 6], [3, 6, 9]];
+check(mesh([...line, ...triangle]), mesh(triangle, [1, 1, 1, 0, 1, 2]));
+check(mesh([line[0], ...triangle], null, 1, 3), mesh(triangle, [9, 0, 1, 2], 1, 3));
+
+const badType = mesh(triangle, [0, 1, 2]);
+badType.geometry.index.array = new Float32Array([0, 1, 1.5]);
+const restart = mesh([...triangle.slice(0, 2), ...Array(254).fill(triangle[2])], [0, 1, 255]);
+restart.geometry.index.array = new Uint8Array([0, 1, 255]);
+const missingPosition = mesh(triangle);
+delete missingPosition.geometry.attributes.position;
+const missing = (e) => e instanceof StartupError && e.stage === "model" && e.status === "missing-geometry";
+for (const bad of [
+  undefined, { ...valid, isMesh: false }, { isMesh: true }, missingPosition,
+  mesh([]), mesh(triangle.slice(0, 2)), mesh(line), mesh([...line, ...line]),
+  mesh(triangle, []), mesh(triangle, [0, 1]), mesh(triangle, [0, 0, 0]), mesh(triangle, [0, 2, 2]),
+  mesh(triangle, [0, 1, 3]), badType, restart,
+  mesh([[NaN, 0, 0], ...triangle.slice(1)]), mesh([...triangle.slice(0, 2), [0, Infinity, 1]], [0, 1, 2]),
+  mesh(triangle, null, 0, 2), mesh(triangle, [0, 1, 2], 1), mesh(triangle, [0, 1, 2], 0, 0),
+  mesh([...triangle, ...line], null, 3), mesh(triangle, [0, 0, 0, 0, 1, 2], 0, 3),
+]) {
+  assert.throws(() => check(bad, valid), missing);
+  assert.throws(() => check(indexed, bad), missing);
+}
+
+// 找到可繪製的面就停止讀取。
+const first = mesh(triangle, [0, 1, 2, 2, 1, 0]);
+first.geometry.index.getX = function (i) { assert.ok(i < 3); return this.array[i]; };
+check(first, valid);
+"""
+        proc = subprocess.run(
+            [node, "--input-type=module", "-", str(DEMO_DIR / "core" / "startup.js")],
+            input=source, capture_output=True, text=True, encoding="utf-8", timeout=20,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_startup_failure_and_material_fallback(self) -> None:
+        """驗證逾時、無效連結、清理和重試，不需要瀏覽器。"""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node executable not available")
+        source = r"""
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+const base = process.argv[2];
+const fromSource = (source) => import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+const { compilePrograms, createLoadScreen, loadRequiredModel, StartupError } =
+  await fromSource(await readFile(join(base, "core/startup.js"), "utf8"));
+
+// 一般讀取、HTTP 錯誤、解碼錯誤和無回應。逾時會中止下載；過時回應不會再走到成功回呼。
+const url = new URL("http://localhost/floor.glb");
+const bytes = new ArrayBuffer(4);
+const success = async () => ({ ok: true, arrayBuffer: async () => bytes });
+assert.equal(await loadRequiredModel(url, (data) => data, { fetchModel: success }), bytes);
+await assert.rejects(loadRequiredModel(url, assert.fail, {
+  fetchModel: async () => ({ ok: false, status: 404 }),
+}), { stage: "model", status: "http-404" });
+await assert.rejects(loadRequiredModel(url, () => { throw Error("invalid GLB"); }, { fetchModel: success }),
+  { stage: "model", status: "invalid" });
+let signal, lateFetch, installed = 0, parsed = 0;
+const model = loadRequiredModel(url, (data) => { parsed++; return data; }, {
+  timeoutMs: 8, fetchModel: (_, options) => {
+    signal = options.signal;
+    return new Promise((resolve) => { lateFetch = resolve; });
+  },
+}).then(() => { installed++; });
+await assert.rejects(model, { stage: "model", status: "timeout" });
+assert.equal(signal.aborted, true);
+lateFetch(await success());
+await new Promise((resolve) => setImmediate(resolve));
+assert.equal(parsed, 0);
+assert.equal(installed, 0);
+
+// 重試是原生按鈕。重試和揭幕都不能越過既有的終止狀態。
+const classes = new Set(), text = {}, overlay = {};
+let focus = 0, reloads = 0, onclick;
+const retry = {
+  hidden: true, addEventListener(type, listener) { assert.equal(type, "click"); onclick = listener; },
+  focus() { focus++; },
+};
+const nodes = { f80Loading: { classList: { add: (name) => classes.add(name) } }, f80LoadingText: text, f80LoadingRetry: retry };
+const screen = createLoadScreen({ getElementById: (id) => nodes[id], querySelectorAll: () => [overlay] }, () => { reloads++; });
+onclick();
+assert.equal(reloads, 0);
+assert.equal(screen.fail(new StartupError("model", "timeout")), true);
+assert.equal(screen.fail(new StartupError("graphics", "link-failed")), false);
+screen.progress("過時進度");
+assert.match(text.textContent, /地形模型/u);
+assert.equal(overlay.inert, true);
+assert.equal(retry.hidden, false);
+assert.equal(focus, 1);
+assert.equal(screen.reveal(), false);
+onclick(); onclick();
+assert.equal(reloads, 1);
+assert.deepEqual([...classes], ["failed"]);
+
+// 已完成不代表有效連結。快取命中的 program 也要查，等候 KHR 時不能讀 LINK_STATUS。
+const mat = {}, program = { id: 1, usedTimes: 1, program: {} };
+const mesh = { isMesh: true, material: mat, traverse(fn) { fn(this); } };
+const comp = 1, link = 2;
+let target = "original", complete = true, valid = true, linkReads = 0, pendingSet;
+const render = {
+  info: { programs: [program] },
+  properties: { get: () => ({ currentProgram: program }) },
+  extensions: { get: () => ({ COMPLETION_STATUS_KHR: comp }) },
+  getRenderTarget: () => target,
+  setRenderTarget(value) { target = value; },
+  compile() {
+    assert.equal(target, "scene");
+    return pendingSet = new Set([mat]);
+  },
+  async compileAsync(...args) { return this.compile(...args); },
+  getContext() {
+    return { LINK_STATUS: link, getProgramParameter(_, type) {
+      if (type === comp) return complete;
+      if (type === link) { linkReads++; return valid; }
+      assert.fail("unexpected shader query");
+    } };
+  },
+};
+const check = (parallel = true, timeoutMs = 100) =>
+  compilePrograms(render, "scene", mesh, null, null, { parallel, timeoutMs });
+assert.equal((await check()).programCount, 1);
+assert.equal(target, "original");
+valid = false;
+await assert.rejects(check(), { status: "link-failed", programCount: 1 });
+assert.throws(() => check(false), { status: "link-failed", programCount: 1 });
+assert.equal(target, "original");
+valid = true;
+complete = false;
+const reads = linkReads;
+await assert.rejects(check(true, 15), { status: "timeout", programCount: 1 });
+assert.equal(linkReads, reads);
+assert.equal(pendingSet.size, 0);
+complete = true;
+const originalCompile = render.compile;
+render.compileAsync = () => { throw new Error("compile async throw"); };
+assert.throws(() => check(), { status: "compile-failed" });
+assert.equal(render.compile, originalCompile);
+assert.equal(target, "original");
+render.compileAsync = () => Promise.reject(new Error("compile async reject"));
+await assert.rejects(check(), { status: "compile-failed" });
+assert.equal(target, "original");
+render.info.programs = [];
+render.properties.get = () => ({});
+assert.throws(() => check(false), { status: "missing-program" });
+render.compile = () => { throw new Error("compile sync throw"); };
+assert.throws(() => check(false), { status: "compile-failed" });
+assert.equal(target, "original");
+
+// 即使材質陣列同時含有地板與其他表面，也只能換成功的槽位。
+let next = 0;
+class Color { clone() { return this; } multiply() { return this; } multiplyScalar() { return this; } }
+class Material {
+  constructor(opts = {}) { Object.assign(this, opts); this.uuid = String(++next); this.isMeshStandardMaterial = true; }
+  dispose() {}
+}
+const quickSrc = (await readFile(join(base, "core/quickmat.js"), "utf8")).replace(
+  'import * as THREE from "three";', "const THREE = globalThis.testThree;",
+);
+globalThis.testThree = { MeshStandardMaterial: Material, Color };
+const { createQuickTwins } = await fromSource(quickSrc);
+const makeMat = () => new Material({ color: new Color(), emissive: new Color(), userData: {} });
+const floor = makeMat(), real = makeMat(), bad = makeMat();
+const thing = { isMesh: true, material: [floor, real], traverse(fn) { fn(this); } };
+const rejectMesh = { isMesh: true, material: bad, traverse(fn) { fn(this); } };
+const scene = { traverse(fn) { fn(thing); fn(rejectMesh); } };
+const twins = createQuickTwins(scene);
+twins.swapIn();
+const floorTwin = thing.material[0], badTwin = rejectMesh.material;
+const result = await twins.compileReal((probe) => {
+  if (probe === rejectMesh) throw new Error("rejected material");
+  assert.equal(probe.material[0], floorTwin);
+  return Promise.resolve();
+}, () => new Promise((resolve) => setImmediate(resolve)), { keep: (m) => m === floor });
+assert.equal(result.failed, 1);
+assert.deepEqual(thing.material, [floorTwin, real]);
+assert.equal(rejectMesh.material, badTwin);
+twins.restore((m) => m === floor);
+assert.deepEqual(thing.material, [floor, real]);
+assert.equal(rejectMesh.material, badTwin);
+"""
+        proc = subprocess.run(
+            [node, "--input-type=module", "-", str(DEMO_DIR)],
+            input=source, capture_output=True, text=True, encoding="utf-8", timeout=20,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
 
 
 if __name__ == "__main__":
