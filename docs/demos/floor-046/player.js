@@ -174,7 +174,8 @@ export async function createPlayer({ scene }) {
     _q.copy(_bq).multiply(_rq).multiply(this.shield ? SH_RAISE : SH_HOLD);
     if (handBone) {
       handBone.getWorldPosition(_hw);
-      _off.copy(this.shield ? GRIP_RAISED : GRIP_LOCAL).applyQuaternion(_q);   // 舉盾時手指會往前伸，盾面再往前 3 cm 免得手指穿出盾面 _hw.sub(_off);          // 盾心 = 手心 − 把手偏移
+      _off.copy(this.shield ? GRIP_RAISED : GRIP_LOCAL).applyQuaternion(_q);   // 舉盾時手指會往前伸，盾面再往前 3 cm 免得手指穿出盾面
+      _hw.sub(_off);          // 盾心 = 手心 − 把手偏移
       _m.compose(_hw, _q, _one); _mi.copy(handBone.matrixWorld).invert(); _m.premultiply(_mi);
       _m.decompose(shield.position, shield.quaternion, shield.scale);
     } else { shield.position.set(0.3, 0.95, 0.1); shield.quaternion.copy(this.shield ? SH_RAISE : SH_HOLD); }
