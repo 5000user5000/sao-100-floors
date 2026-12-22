@@ -2,6 +2,7 @@
 // branch and a meadow that turns into a carpet of blossoms under the great tree. Solid things stand where shapes.json puts them,
 // the plants follow the rules below. The models are loaded within 400 m of the island and let go beyond 450 m.
 import { inside, distanceToLine } from './map-state.js';
+import { leafPaint } from './shade-lift.js';
 
 const fract = v => v-Math.floor(v);
 const random = (i,salt) => fract(Math.sin(i*127.1+salt*311.7)*43758.5453);
@@ -58,7 +59,7 @@ const stoneCode = [
   ['#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=1.-.3*isleWet;']
 ];
 
-function plantCode(foot) {
+function plantCode(foot, gain) {
   return {vertex:[
     ['#include <common>','#include <common>\nuniform float leafTime, leafAmplitude;'],
     ['#include <begin_vertex>',`#include <begin_vertex>
@@ -75,6 +76,7 @@ function plantCode(foot) {
   ],fragment:[
     // Upright cards seen nearly edge-on would be thin stripes: they fade out by the angle between the view and the card, flat ones stay.
     ['#include <map_fragment>',`#include <map_fragment>
+${leafPaint([.006,.0065,.004],gain)}
       vec3 iCard=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
       float iEdge=smoothstep(.12,.42,abs(dot(iCard,normalize(vViewPosition))));
       diffuseColor.a*=mix(1.,iEdge,1.-smoothstep(.45,.75,abs((vec4(iCard,0.)*viewMatrix).y)));`],
@@ -132,7 +134,7 @@ function build(T, mergeGeometries, kit, land, {leaves,wet}) {
   // Loose plants and the grass that belongs to the solid things share one draw, bushes and leaves that cast a shadow another.
   const source = model('Meadow_A').material;
   Object.assign(source,{side:T.DoubleSide,transparent:false,depthWrite:true,alphaTest:.4,roughness:1});
-  const leafy = (key,foot) => patch(T,source.clone(),key,leaves,plantCode(foot));
+  const leafy = (key,foot,gain) => patch(T,source.clone(),key,leaves,plantCode(foot,gain));
   function batch(list, material) {
     const shapes = [...new Set(list.map(([name]) => name))].map(model);
     const total = part => shapes.reduce((sum,{geometry:g}) => sum+part(g),0);
@@ -145,9 +147,9 @@ function build(T, mergeGeometries, kit, land, {leaves,wet}) {
   }
   const spot = ({x,y,turn,size}) => ({center:[x,y],rot:turn*57.3,size});
   const loose = [...flowerSpots(land).map(s => ['Meadow_'+'ABCD'[s.kind],spot(s)]),...tuftSpots(land).map(s => ['Tuft',spot(s)])];
-  const meadow = batch([...loose,...props.filter(p => model(p.kind+'-turf')).map(p => [p.kind+'-turf',{...p,center:p.length ? shifted(p) : p.center}])],leafy('meadow','.0'));
+  const meadow = batch([...loose,...props.filter(p => model(p.kind+'-turf')).map(p => [p.kind+'-turf',{...p,center:p.length ? shifted(p) : p.center}])],leafy('meadow','.0',1.9));
   const covers = props.filter(p => /^(Bush|Branch)/.test(p.kind));
-  const cover = batch(covers.map(p => [p.kind === 'Branch' ? 'Branch-leaves' : p.kind,p]),leafy('cover','.3'));
+  const cover = batch(covers.map(p => [p.kind === 'Branch' ? 'Branch-leaves' : p.kind,p]),leafy('cover','.3',.6));
   cover.customDepthMaterial = new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:source.map,alphaTest:.4,side:T.DoubleSide});
   group.add(stones,meadow,cover);
   return {group,stones,meadow,cover,loose:loose.map(([,p]) => p.center),bushes:covers.map(p => p.center),kit};

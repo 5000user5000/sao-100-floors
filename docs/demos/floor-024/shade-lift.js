@@ -16,6 +16,17 @@ export const liftShade = (shader, night) => {
   shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>',code(`mix(${lift.day.toFixed(2)},${lift.night.toFixed(2)},${night})`));
 };
 
+// Leaf pictures are nearly black between the leaves. Seen from a few metres off, a thin leaf and that black share one texel and the
+// plant turns black. This takes the black out again by the share the leaf has in the texel; full texels stay as they are.
+// `gap` is the mean linear colour of the empty parts of the picture. `gain` then brightens dark green paint, which the contrast of
+// the picture would crush; blossoms and pale straw keep theirs. Goes right after the picture is read.
+export const leafPaint = (gap, gain = 0) => `
+  {
+    float leaf = max(diffuseColor.a,.2);
+    diffuseColor.rgb = max(diffuseColor.rgb-(1.-leaf)*vec3(${gap.map(v => v.toFixed(4))}),0.)/leaf;
+    diffuseColor.rgb *= 1.+${gain.toFixed(2)}*(1.-smoothstep(.06,.42,dot(diffuseColor.rgb,vec3(.3,.59,.11))));
+  }`;
+
 // For a material of its own, by day and night alike. Keeps what already hooks into its shader.
 export function brightenShade(material, amount = lift.day) {
   const before = material.onBeforeCompile, key = material.customProgramCacheKey.bind(material);
