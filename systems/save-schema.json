@@ -126,6 +126,8 @@
         "written_by": { "type": "string", "pattern": "^f[0-9]{3}$" },
         "placeholder_player": { "type": "boolean", "description": "true = the player block still holds defaults from a floor without a level system; a floor with one may overwrite it." },
         "migrated_from": { "type": "string" },
+        "digest": { "type": "string", "description": "Checksum of this save without this field, written by the shared module. A mismatch means another writer changed the content." },
+        "legacy_digest": { "type": "string", "description": "Checksum of the sao_save_state text already merged into this save or kept in quarantine." },
         "key_item_log": {
           "type": "array",
           "maxItems": 50,
