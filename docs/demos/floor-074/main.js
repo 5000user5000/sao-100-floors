@@ -1,3 +1,4 @@
+import {nature} from './nature.js';
 import * as T from 'three';
 import {AincradSky,loadPreset,loadSkyData} from '../../shared/sky/sky-render.js';
 import {validatePreset,jstToMs} from '../../shared/sky/sky-core.js';
@@ -40,6 +41,8 @@ export async function boot(){
   const sky=new AincradSky({scene,camera,renderer,preset,quality:mobile?'minimal':'low',reduceFlicker:true,progressive:false});
   const pipeline=createAincradCinemaPipeline(renderer,camera);
   if(!pipeline)throw Error('Cinema requires WebGL 2');
+  const wind=query.get('wind')!=='0'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const garden=nature(scene,mobile,wind);
   const locals=residents(scene,mobile);
   const p={...spawn}, keys=new Set(), pad=$('#pad');
   let map=createExploration({storage:null}), drag=null, stick=null, sx=0,sy=0;
@@ -60,7 +63,7 @@ export async function boot(){
     $('#start').textContent=atGate||p.z!==spawn.z?tr('繼續探索','Resume'):tr('開始探索','Explore');
     $('#reset').textContent=tr('重新出發','Restart');
     $('#pause').ariaLabel=tr('暫停','Pause');
-    $('#status').textContent='v0.2.0-alpha.2  ·  '+(studio?'Studio GLB':tr('程序建模','Procedural'));
+    $('#status').textContent='v0.2.0-alpha.3  ·  '+(studio?'Studio GLB':tr('程序建模','Procedural'));
     const tips={
       gate:tr('穿過中央拱門','Pass through the arch'),
       street:tr('沿商店街前往補給廣場','Follow the shops to Supply Square'),
@@ -98,7 +101,7 @@ export async function boot(){
   }
   $('#start').onclick=start;
   $('#reset').onclick=()=>{
-    Object.assign(p,spawn);finished=atGate=visited=false;zone='gate';locals.reset();
+    Object.assign(p,spawn);finished=atGate=visited=false;zone='gate';locals.reset();garden.reset();
     map=createExploration({storage:null});clearInput();start();
   };
   $('#lang').onclick=()=>{en=!en;ui();if(playing)canvas.focus()};
@@ -160,10 +163,11 @@ export async function boot(){
         if(zone==='room'&&!visited){visited=true;map.walk(74,'amber-key')}
         ui();
       }
-      locals.update(dt,p);
+      locals.update(dt,p);garden.update(dt);
     }
     camera.position.set(p.x,1.64,p.z);
     camera.rotation.set(p.pitch,p.yaw,0,'YXZ');
+    locals.outline.update(dt,camera,innerWidth,innerHeight);
     renderer.info.reset();
     sky.update(epoch,dt);
     sky.applyLighting({sun,hemi,distance:76});
@@ -180,7 +184,7 @@ export async function boot(){
   ui();draw(performance.now());
   if(dev){
     $('pre').hidden=false;
-    window.__demo={renderer,scene,camera,state:()=>({...p,finished,atGate,playing,fps,zone,visited,scale:dyn.scale,enhanced:locals.enhanced}),people:locals.snapshot,
+    window.__demo={renderer,scene,camera,state:()=>({...p,finished,atGate,playing,wind,windTime:garden.clock.value,fps,zone,visited,scale:dyn.scale,enhanced:locals.enhanced}),people:locals.snapshot,
       setView({camera:v}){
         pause();camera.position.fromArray(v.position);
         camera.lookAt(...v.target);
@@ -188,10 +192,15 @@ export async function boot(){
         zone=area(p.x,p.z);ui();panel.hidden=true;
       }};
   }
+  if(dev&&query.has('view')){
+    const {views}=await (await fetch('./tests/views.json')).json();
+    const shot=views.find(v=>v.name===query.get('view'));
+    if(shot)window.__demo.setView(shot);
+  }
   on(window,'pagehide',e=>{
     pause();if(e.persisted)return;
     cancelAnimationFrame(raf);input.dispose();controller.abort();
-    locals.dispose();disposeSigns();sky.dispose();pipeline.dispose();sun.shadow.dispose();
+    garden.dispose();locals.dispose();disposeSigns();sky.dispose();pipeline.dispose();sun.shadow.dispose();
     scene.traverse(o=>{if(o.isInstancedMesh){o.dispose();o.geometry.dispose();o.material.dispose()}});
     renderer.dispose();if(dev)delete window.__demo;
   });

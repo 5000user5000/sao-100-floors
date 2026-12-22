@@ -1,3 +1,4 @@
+import {grove} from './grove.mjs';
 // Metres, +X east, -Z north. Local origin = the gate (Demo z=48).
 import {shell,market,furnishing} from './layout.mjs';
 export const spawn = { x: 0, z: 10, yaw: 0, pitch: .105 };
@@ -8,6 +9,7 @@ export const lamps = [-1,1].flatMap(s=>[6,-5,-15,-21,-32].map(z=>[s*(z===-32?8.1
 // Studio v0.1 gate (pier + base trim), parapet and wall proxies.
 // Fixed 1.75m player always clears the arch. Rectangles: centre X,Z, width,depth.
 export const solids = [
+  ...grove.map(([x,z,r])=>[x,z,r*2,r*2]),
   ...[-1,1].flatMap(s=>[[s*2.65,0,1.74,1.56],[s*4.65,0,2.62,.94]]),
   ...wings.map(x=>[x,0,4,.54]),
   ...houses.map(([x,z])=>[x,z,7.4,8.1]),

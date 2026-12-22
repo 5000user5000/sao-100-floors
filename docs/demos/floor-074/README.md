@@ -5,7 +5,7 @@ human_curator: "@waqas86812"
 human_reviewed: false
 ---
 
-# Kamdet · 補給街與琥珀鑰匙旅舍 / The Amber Key — v0.2.0-alpha.2
+# Kamdet · 補給街與琥珀鑰匙旅舍 / The Amber Key — v0.2.0-alpha.3
 
 原創探索原型，參照 Floor 074 設計（先驅 @roblox01011，層主 @waqas86812）。
 在倉庫根目錄執行 `python -m http.server 8074 --bind 127.0.0.1 --directory docs`，
@@ -34,7 +34,7 @@ Switch with EN / 中文 or start with ?lang=en. This is a local exploration prot
 - S25 採 createDynres，取未截斷幀時間，暫停、恢復和縮放時重置樣本。
   ?dynres=0 停用。S28 的 routeFrom、fit、createCrowd、createWalker、stopsFor
   負責路線、步速與避讓。`life.mjs` 傳入玩家位置與地圖北向座標。
-  `residents.js` 只畫原創程序人物、服裝及步態，四批實例，無外來角色素材。
+  `residents.js` 只畫原創程序人物、服裝及步態，每位一個蒙皮網格，無外來角色素材。
   桌面 13 位背景行人、2 位逛攤者、9 位駐點人物，觸控版背景減至 6 位。
   行人為柔性避讓，奔跑可穿過，無硬碰撞。S28+ 表示偵測到新版 chat API，
   不代表已驗證任意上游 SHA。舊版無圓弧、結伴及背景人群避讓。
@@ -43,3 +43,16 @@ Switch with EN / 中文 or start with ?lang=en. This is a local exploration prot
   在根目錄執行 `node --test "docs/demos/floor-074/tests/*.test.mjs"`，
   另跑 scripts/validate_floors.py、validate_demos.py、validate_integration.py。
   人工檢查兩種模式的門柱、牆、家具、失焦、暫停、重來、雙語與持續移動效能。
+
+## 南門植被與居民美術原型 / Art study
+
+- `character.js` 用 13 根骨頭、程序網格與共用臉部圖集製作原創居民，包含抬腿、
+  屈膝、手臂擺動和瑪蓮招手。S34 近景描邊，S28 仍負責路線。未使用角色 GLB。
+- `grove.mjs` 共用樹位與樹幹碰撞，`nature.js` 負責地面色斑、石板顆粒、樹冠、
+  藍白花與彎曲草葉。南門東西兩側為平地樣區，未開放森林、丘陵或完整草甸。
+  日影為靜態，樹根及低矮植被無獨立碰撞。觸控版減少草葉、花叢及冠層細節。
+- 開始探索後風場才推進。暫停、失焦會停止。加 `?wind=0` 或開啟系統減少動態效果再重載可停風。
+  QA 定格視角用 `?dev=1&view=portrait`、`?dev=1&view=maren`、
+  `?dev=1&view=meadow` 或 `?dev=1&view=grove`，移除 view 再載入即可遊玩。
+  Portrait assumes the S28+ desktop spawn. Remove view to resume normal play.
+- Node 測試使用倉庫內的 Three，建議 Node 22.12 以上，無需安裝外部套件。

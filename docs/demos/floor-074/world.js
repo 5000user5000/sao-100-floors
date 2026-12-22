@@ -1,3 +1,4 @@
+import {mineral} from './nature.js';
 // Static scenery. Gate proportions and palette adapted from the author's
 // Studio v0.1.0 build_kit.py. The optional local kit uses the original meshes.
 import * as T from 'three';
@@ -121,7 +122,7 @@ export async function build(scene,studio){
   }
   // Pavement and grass share the y=0 walking plane.
   flat('#8e965a',0,-.16,-18,180,.28,176);
-  flat('#816e5e',0,-.06,-18,39,.1,70);
+  flat('#816e5e',0,-.06,-26,39,.1,52);
   for(let j=0;j<92;j++){
     const z=16.5-j*.75,n=z>0?3:z> -21?9:18;
     for(let i=-n;i<=n;i++){
@@ -210,27 +211,10 @@ export async function build(scene,studio){
     const a=i*2.4,x=68*Math.cos(a),z=-19+74*Math.sin(a);
     add(bush,pick(['#938a68','#879672','#a29976']),x,-4,z,45,17+rand()*23,46,0,a,0,false);
   }
-  for(let i=0;i<100;i++){
-    const x=(i%2?1:-1)*(21+rand()*16),z=rand()*83-62,h=4+rand()*8;
-    add(pole,wood,x,h*.3,z,.43,h*.6,.43);
-    for(let j=0;j<3;j++)add(cone,pick(['#345c48','#466943','#5c784d']),x,h*(.5+j*.16),z,4-j*.7,h*.48,4-j*.7);
-  }
-  for(let i=0;i<160;i++){
-    const side=i%2?1:-1, x=side*(5.5+rand()*13);
-    const z=i<90?1.65+rand()*1.8:-56-rand()*3;
-    const r=.3+rand()*.84;
-    add(bush,pick(['#768439','#a4ab4e','#74924c','#527341']),x,.13,z,r*1.25,r,r,0,i);
-  }
-  for(let i=0;i<1100;i++){
-    const x=(i%2?1:-1)*(3.6+rand()*15),z=rand()*16;
-    if(Math.abs(z)<.9)continue;
-    const h=.06+rand()*.25;
-    add(cone,pick(['#98a149','#7b893c','#bac064']),x,h*.43,z,.09,h,.09,rand()-.5,0,0,false);
-    if(i%7===0)add(bush,pick(['#faf0b0','#efab51','#e1b269']),x,h,z,.085,.08,.085,0,0,0,false);
-  }
   for(const [geo,groups] of batches)groups.forEach((list,shadow)=>{
     if(!list.length)return;
     const mat=new T.MeshStandardMaterial({roughness:.87,vertexColors:!!geo.attributes.color});
+    if(geo===box&&!shadow)mineral(mat);
     const mesh=new T.InstancedMesh(geo,mat,list.length);
     list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
     mesh.castShadow=!!shadow;mesh.receiveShadow=true;
