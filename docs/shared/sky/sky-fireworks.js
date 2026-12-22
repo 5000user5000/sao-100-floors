@@ -14,9 +14,13 @@
  * shows them all in another order. Size, tail and ending are drawn by lot on top and are not counted as kinds.
  * A shape is a table of stars: where each one flies, where it splits and which of the colours it has. The
  * tables go into one small texture, so a new shape needs no new shader.
+ *
+ * Twice in the show the sky writes a greeting (FIREWORK_SHOWS in sky-core.js says what): at midnight and just before
+ * the last wave, the same on four sides, so that one is in front of whoever looks up.
  */
 
-import { jstToMs, mulberry32, OBSERVER } from './sky-core.js';
+import { FIREWORK_SHOWS, fireworksNear, mulberry32 } from './sky-core.js';
+import { dotsOf } from './sky-fireworks-words.js';
 
 const D2R = Math.PI / 180, TAU = Math.PI * 2;
 export const SHOW_S = 600;
@@ -44,7 +48,7 @@ export const PALETTES = [
 
 // ---------------------------------------------------------------------------------------------- shapes
 export const TAIL = { DOT: 0, THIN: 1, GOLD: 2, GLITTER: 3 };
-export const END = { FADE: 0, TWINKLE: 1, CRACKLE: 2, SWEEP: 3 };
+export const END = { FADE: 0, TWINKLE: 1, CRACKLE: 2, SWEEP: 3, HOLD: 4 };      // HOLD: words, all bright until nearly the end
 const { DOT, THIN, GOLD: EMBER, GLITTER } = TAIL, { FADE, TWINKLE, CRACKLE, SWEEP } = END;
 
 /** Point i of n, evenly over a ball's surface. */
@@ -142,13 +146,38 @@ const PLAIN = which((s) => !s.big && !s.face), LARGE = which((s) => s.big), DRAW
 /** How many kinds there are: every shape in every set of colours. */
 export const KINDS = SHAPES.length * PALETTES.length;
 
-// ------------------------------------------------------------------------------------------------ show
+// ----------------------------------------------------------------------------------------------- words
+export const SIDES = SITES / 2;    // every second site shows the words
+const STAY = 5.5, NEXT = 5.7;      // seconds a picture of words stays, and from one to the next
+const LETTERS = { drag: 3.6, fall: 0.006, trail: 0.2, wander: [0, 0, 0, 0], blink: 0, trunk: 0, light: 1 };
+/** Where the words stand: azimuth of the first side and elevation of their middle, degrees. The whole show turns with them. */
+const PLACE = { az: 0, el: 27 };
+/** Floors that see them better elsewhere, by floor number; null: no room for them in that floor's sky. */
+const PLACES = {};
+export const placeOf = (floor) => (floor in PLACES ? PLACES[floor] : PLACE);
 
-/** The New Year's midnight (UTC+9) nearest to `ms`. */
-export function newYearMs(ms) {
-  const y = new Date(ms + OBSERVER.tzHours * 3600000 + 183 * 86400000).getUTCFullYear();
-  return jstToMs(y, 1, 1);
+/** When which picture of words opens (seconds after midnight): at midnight and just before the last wave. */
+export function wordsOf(year, show = FIREWORK_SHOWS[0]) {
+  const n = show.words?.(year).length ?? 0;
+  return n ? [0, SHOW_S - 15 - n * NEXT].flatMap((from) => Array.from({ length: n }, (_, k) => ({ burst: from + k * NEXT, life: STAY, lift: 2, picture: k }))) : [];
 }
+
+/**
+ * The pictures of words as rows of a star table: { data, n (stars in a row), looks }. A look: half the width as a
+ * tangent (0.8 degrees from dot to dot, less where 40 degrees would not hold the line) and the colours: gold with
+ * the last line in pink, or a single line that turns from red to gold.
+ */
+export function wordTable(pictures) {
+  const set = pictures.map(dotsOf), n = Math.max(...set.map((p) => p.dots.length)), data = new Float32Array(n * 3 * set.length * 4);
+  const looks = set.map((p, row) => {
+    const end = p.dots[p.dots.length - 1][2];
+    p.dots.forEach(([x, y, line], i) => data.set([x / p.w, y / p.w, 0, end && line === end ? 1 : 0, 0, 0, 0, 0, 24 / p.w, 1, 1, 0.12 / p.w], (row * n + i) * 12));
+    return { half: Math.min(0.014 * p.w, 0.364), one: !end, colA: end ? GOLD : RED, colB: end ? PINK : GOLD, colC: SILVER };
+  });
+  return { data, n, looks };
+}
+
+// ------------------------------------------------------------------------------------------------ show
 
 /** One shell of a show; `r` settles all that is not given. */
 export function shellOf({ shape, palette, burst, az, big = 0 }, r) {
@@ -177,11 +206,17 @@ function deck(shapes, r) {
   return out;
 }
 
-/** The show of one year: every shell in the order it is launched, times in seconds after midnight. */
-export function showOf(year) {
-  const r = mulberry32(year * 7919 + SITES), turn = 360 * r(), wave = SHOW_S - 15, wanted = [];
+/**
+ * The show of one year: every shell in the order it is launched, times in seconds after midnight, azimuths from the
+ * first side with words. While words stand, only the sites between them go on.
+ */
+export function showOf(year, night = FIREWORK_SHOWS[0]) {
+  const r = mulberry32(year * 7919 + SITES + 104729 * FIREWORK_SHOWS.findIndex((s) => s.id === night.id)), wave = SHOW_S - 15, wanted = [], words = wordsOf(year, night);
   for (let site = 0; site < SITES; site++) {
-    const add = (burst, big) => wanted.push({ burst, big, az: turn + (site + 0.5 * (r() - 0.5)) * 360 / SITES });
+    const add = (burst, big) => {
+      const beside = words.some((w) => burst > w.burst - 6 && burst < w.burst + w.life);
+      wanted.push({ burst, big, az: (site + (beside ? 0.08 : 0.5) * (r() - 0.5)) * 360 / SITES });
+    };
     add(0, 1);                                                // midnight itself: every direction at once
     for (let t = 1.6 + 1.8 * r(); t < SHOW_S - 16;) {
       add(t, 0);
@@ -197,10 +232,14 @@ export function showOf(year) {
   const decks = [PLAIN, LARGE, DRAWN, LAST].map((l) => ({ kinds: deck(l, r), at: 0 })), seen = new Map();
   const freeAt = new Array(SLOTS).fill(-1e9), flashes = [], show = [];
   let others = 4 + Math.floor(5 * r()), small = 0;           // shells until the next drawing (one in ten is one), and since the last large one
+  const lit = words.flatMap((w) => Array.from({ length: SIDES }, (_, k) => ({ t: w.burst, az: k * 360 / SIDES })));       // the words open all at once: a flash on each side
+  // nothing in front of the words: they reach 23 degrees to either side
+  const clear = (s) => words.every((w) => s.burst > w.burst + w.life || s.burst + s.life < w.burst + 0.4 ||
+    Math.abs(turnTo(s.az, Math.round(s.az * SIDES / 360) * 360 / SIDES)) - s.radius / Math.cos(s.el * D2R) > 21.5);
   // at most three flashes within any second and any 90 degrees; `near` holds all that could share such a window
   const calm = (more) => {
     while (flashes.length && flashes[0].t < more[0].t - 4) flashes.shift();
-    const near = [...flashes.filter((f) => Math.abs(turnTo(f.az, more[0].az)) <= 90), ...more];
+    const near = [...[...flashes, ...lit.filter((f) => Math.abs(f.t - more[0].t) < 4)].filter((f) => Math.abs(turnTo(f.az, more[0].az)) <= 90), ...more];
     return near.length <= 3 || near.every((f) => {
       const second = near.filter((x) => x.t >= f.t && x.t < f.t + 1);
       return second.length <= 3 || second.every((g) => second.filter((x) => { const a = turnTo(x.az, g.az); return a >= 0 && a <= 90; }).length <= 3);
@@ -212,7 +251,7 @@ export function showOf(year) {
     do kind = d.kinds[n++ % d.kinds.length]; while (w.burst - seen.get(id(kind)) < 66 && n < d.at + d.kinds.length);   // not one just seen
     const s = shellOf({ ...w, ...kind }, r);
     const from = s.burst - s.lift, slot = freeAt.findIndex((t) => t <= from), more = SHAPES[s.shape].opens.map((t) => ({ t: s.burst + t, az: s.az }));
-    if (slot < 0 || !calm(more)) return;                     // no room: this one is left out and its kind comes next
+    if (slot < 0 || !clear(s) || !calm(more)) return;                     // no room: this one is left out and its kind comes next
     s.slot = slot; freeAt[slot] = s.burst + s.life + 0.1;
     flashes.push(...more); show.push(s); d.at = n; seen.set(id(kind), s.burst);
     others = SHAPES[s.shape].face ? 7 + Math.floor(5 * r()) : others - 1;
@@ -297,7 +336,8 @@ void main() {
     float loose = max(-T2.w, 0.0);                       // a drawing: every shell of it untidy in its own way (its rise is its seed)
     vec4 own = fract(cA.w * vec4(37.13, 91.71, 53.37, 71.93));
     rnd = loose > 0.0 ? fract(aRnd + own) : aRnd;
-    life = S.y * (0.84 + 0.16 * rnd.x - 0.16 * loose * rnd.w);
+    bool sweep = E.y > 2.5 && E.y < 3.5, hold = E.y > 3.5;
+    life = hold ? S.y : S.y * (0.84 + 0.16 * rnd.x - 0.16 * loose * rnd.w);
     if (t < 0.0 || t > life || T2.x <= 0.0) return;
     phase = rnd.z * 40.0;
     vec3 off = (rnd.xyz - 0.5) * (loose > 0.0 ? 0.075 * loose : T2.w);           // no two of the same kind star for star alike
@@ -316,8 +356,8 @@ void main() {
     float born = t - T1.w;                                                       // since it opened, or opened again
     col = mix(col, vec3(1.9), 0.45 * exp(-max(born, 0.0) * 7.0) * (1.0 - along));                                    // white-hot at first
 
-    float gone = E.y > 2.5 ? 0.42 + 0.4 * turn : 0.55;                           // out one after another round the burst
-    bright = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(gone, E.y > 2.5 ? gone + 0.14 : 1.0, x)) * (1.15 + 0.9 * exp(-max(born, 0.0) * 3.0));
+    float gone = sweep ? 0.42 + 0.4 * turn : hold ? 0.86 : 0.55;                 // sweep: out one after another round the burst
+    bright = smoothstep(0.0, hold ? 0.6 : 0.12, t) * (1.0 - smoothstep(gone, sweep ? gone + 0.14 : 1.0, x)) * (1.15 + 0.9 * exp(-max(born, 0.0) * 3.0));
     bright *= tail < 0.5 ? 1.1 : pow(1.0 - along, tail > 1.5 ? 1.25 : 1.7);
     if (T1.w > 0.0 && left < T1.w) bright *= T2.z;
     bright *= 1.0 + loose * (0.15 - 0.6 * rnd.y);
@@ -376,72 +416,104 @@ export function starTable(n) {
 
 /**
  * The fireworks for one AincradSky (called by sky-render.js; THREE is the floor's own three.js).
- * Returns { mesh, update(ms), hide(), dispose() }. `plan` (year → shells) is for tests.
+ * Returns { mesh, update(ms), hide(), dispose() }. `plan` (year, night → shells) and `nights` are for tests.
  */
-export function createFireworks(THREE, sky, plan = showOf) {
-  const shells = new Float32Array(SLOTS * PER * 4);
-  const uniforms = { uStars: { value: null }, uShell: { value: shells }, uViewport: sky.meteorUniforms.uViewport, uPxScale: sky.uniforms.uPxScale };
-  let tier;
-  function build() {
-    tier = sky.qualityName;
-    const n = STARS[tier] || 84, per = n + 2, count = SLOTS * per, r = mulberry32(20270101);
-    const geo = new THREE.InstancedBufferGeometry(), uv = [], idx = [];
-    for (let i = 0; i <= SEG; i++) { uv.push(-1, i / SEG, 1, i / SEG); if (i < SEG) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); }
-    // every position is 0: a pass that draws the scene with a material of its own (depth, normals) gets nothing
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEG + 1) * 6), 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
-    geo.setIndex(idx);
-    const star = new Float32Array(count * 2), rnd = new Float32Array(count * 4);
-    for (let i = 0; i < count; i++) {
-      star.set([i % per < n ? i % per : n - 1 - i % per, Math.floor(i / per)], i * 2);
-      rnd.set([r(), r(), r(), r()], i * 4);
-    }
-    geo.setAttribute('aStar', new THREE.InstancedBufferAttribute(star, 2));
-    geo.setAttribute('aRnd', new THREE.InstancedBufferAttribute(rnd, 4));
-    geo.instanceCount = count;
-    uniforms.uStars.value?.dispose();
-    const tex = uniforms.uStars.value = new THREE.DataTexture(starTable(n), n * 3, SHAPES.length, THREE.RGBAFormat, THREE.FloatType);
-    tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-    return geo;
+export function createFireworks(THREE, sky, { plan = showOf, nights = FIREWORK_SHOWS } = {}) {
+  const shared = { uViewport: sky.meteorUniforms.uViewport, uPxScale: sky.uniforms.uPxScale };
+
+  /** One draw call: `slots` shells of up to n stars, each with the shell on its way up (and a glow round it). */
+  function layer(name, order) {
+    const shells = new Float32Array(SLOTS * PER * 4), uniforms = { ...shared, uStars: { value: null }, uShell: { value: shells } };
+    const mesh = new THREE.Mesh(new THREE.InstancedBufferGeometry(), new THREE.ShaderMaterial({
+      name: 'AincradFireworks', uniforms, vertexShader: VERT, fragmentShader: FRAG,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide
+    }));
+    mesh.name = name;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = order;        // over the stars, under everything of the floor's
+    mesh.raycast = () => {};
+    let per = 0;
+    return {
+      mesh, shells,
+      build(data, n, rows, slots, extra) {
+        const geo = new THREE.InstancedBufferGeometry(), uv = [], idx = [], count = slots * (per = n + extra), r = mulberry32(20270101);
+        for (let i = 0; i <= SEG; i++) { uv.push(-1, i / SEG, 1, i / SEG); if (i < SEG) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); }
+        // every position is 0: a pass that draws the scene with a material of its own (depth, normals) gets nothing
+        geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEG + 1) * 6), 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+        geo.setIndex(idx);
+        const star = new Float32Array(count * 2), rnd = new Float32Array(count * 4);
+        for (let i = 0; i < count; i++) {
+          star.set([i % per < n ? i % per : n - 1 - i % per, Math.floor(i / per)], i * 2);
+          rnd.set([r(), r(), r(), r()], i * 4);
+        }
+        geo.setAttribute('aStar', new THREE.InstancedBufferAttribute(star, 2));
+        geo.setAttribute('aRnd', new THREE.InstancedBufferAttribute(rnd, 4));
+        mesh.geometry.dispose(); mesh.geometry = geo;
+        uniforms.uStars.value?.dispose();
+        const tex = uniforms.uStars.value = new THREE.DataTexture(data, n * 3, rows, THREE.RGBAFormat, THREE.FloatType);
+        tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+      },
+      clear() { for (let k = 0; k < SLOTS; k++) shells[(k * PER + 2) * 4 + 3] = 0; },
+      /** Shell f of shape S into its slot, `age` seconds after it opened; `half` its radius as a tangent. */
+      put(f, S, age, half, light, place) {
+        const c = Math.cos(f.el * D2R), az = (f.az + place.az) * D2R, d = sky._w([c * Math.sin(az), Math.sin(f.el * D2R), -c * Math.cos(az)]), u = sky.uniforms;
+        const fog = u.uFFogK.value > 0 ? Math.exp(-((u.uFFogK.value * u.uFFogAbove.value / Math.max(d[1], 1e-3)) ** 2)) : 1;      // the floor's fog layer
+        shells.set([
+          d[0], d[1], d[2], age, half, f.life, S.drag, S.fall,
+          f.shape + S.blink / 2, f.roll, S.trail, light * fog * S.light, ...S.wander, f.tail, f.end, (S.one ? 1 : 0) + 2 * f.rainbow + 4 * S.trunk, f.axis,
+          ...f.colA, f.lift, ...f.colB, f.lean, ...f.colC, f.tilt
+        ], f.slot * PER * 4);
+      },
+      use(slots) { mesh.geometry.instanceCount = Math.max(slots, 1) * per; },
+      dispose() { mesh.geometry.dispose(); mesh.material.dispose(); uniforms.uStars.value?.dispose(); }
+    };
   }
-  const mesh = new THREE.Mesh(build(), new THREE.ShaderMaterial({
-    name: 'AincradFireworks', uniforms, vertexShader: VERT, fragmentShader: FRAG,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide
-  }));
-  mesh.name = 'AincradFireworks';
-  mesh.frustumCulled = false;
-  mesh.renderOrder = -78;          // over the stars, under everything of the floor's
+  const sparks = layer('AincradFireworks', -78), letters = layer('AincradFireworksWords', -77), mesh = sparks.mesh;
+  mesh.add(letters.mesh);
   mesh.visible = false;
-  mesh.raycast = () => {};
-  let midnight = null, show = [], drawn = false;
+  let tier, floor, midnight = null, show = [], words = [], looks = [], place = PLACE, drawn = false;
   mesh.onBeforeRender = () => { drawn = true; };   // drawn once with nothing in it, minutes ahead: what a first draw still has to prepare is not left for midnight
 
   function update(ms) {
-    const at = newYearMs(ms), t = (ms - at) / 1000;
+    const near = fireworksNear(ms, nights);
+    if (!near) { mesh.visible = false; return; }
+    const { at, year, show: night } = near, t = (ms - at) / 1000;
     mesh.visible = !drawn || (t > -3 && t < SHOW_S + 6);
     if (!mesh.visible) return;
-    if (tier !== sky.qualityName) { mesh.geometry.dispose(); mesh.geometry = build(); }
-    if (at !== midnight) { midnight = at; show = plan(new Date(at + OBSERVER.tzHours * 3600000).getUTCFullYear()); }
-    const s = sky.uniforms, dim = sky.preset.hasProjection ? 1 : Math.exp(-3000 * s.uCloudSigma.value);   // inside the cloud layer
-    for (let k = 0; k < SLOTS; k++) shells[(k * PER + 2) * 4 + 3] = 0;
-    let used = 0;
+    if (tier !== sky.qualityName) { tier = sky.qualityName; const n = STARS[tier] || STARS.low; sparks.build(starTable(n), n, SHAPES.length, SLOTS, 2); }
+    if (at !== midnight || floor !== sky.preset.floor) {
+      midnight = at; floor = sky.preset.floor;
+      const here = placeOf(floor), tonight = here ? night : { ...night, words: undefined };
+      place = here || PLACE; show = plan(year, tonight); words = wordsOf(year, tonight);
+      const table = words.length ? wordTable(tonight.words(year)) : { data: new Float32Array(12), n: 1, looks: [] };
+      looks = table.looks;
+      letters.build(table.data, table.n, looks.length || 1, 2 * SIDES, 1);
+    }
+    const dim = sky.preset.hasProjection ? 1 : Math.exp(-3000 * sky.uniforms.uCloudSigma.value);   // inside the cloud layer
+    sparks.clear(); letters.clear();
+    let used = 0, written = 0;
     for (const f of show) {
       const age = t - f.burst;
       if (age < -f.lift) break;
       if (age > f.life) continue;
-      const S = SHAPES[f.shape], c = Math.cos(f.el * D2R), d = sky._w([c * Math.sin(f.az * D2R), Math.sin(f.el * D2R), -c * Math.cos(f.az * D2R)]);
-      let b = dim;
-      if (s.uFFogK.value > 0) b *= Math.exp(-((s.uFFogK.value * s.uFFogAbove.value / Math.max(d[1], 1e-3)) ** 2));      // the floor's fog layer
-      shells.set([
-        d[0], d[1], d[2], age, Math.tan(f.radius * D2R), f.life, S.drag, S.fall,
-        f.shape + S.blink / 2, f.roll, S.trail, b * S.light, ...S.wander, f.tail, f.end, (S.one ? 1 : 0) + 2 * f.rainbow + 4 * S.trunk, f.axis,
-        ...f.colA, f.lift, ...f.colB, f.lean, ...f.colC, f.tilt
-      ], f.slot * PER * 4);
+      sparks.put(f, SHAPES[f.shape], age, Math.tan(f.radius * D2R), dim, place);
       used = Math.max(used, f.slot + 1);
     }
-    mesh.visible = used > 0 || !drawn;
-    mesh.geometry.instanceCount = Math.max(used, 1) * ((STARS[tier] || 84) + 2);
+    words.forEach((w, i) => {
+      const age = t - w.burst;
+      if (age < -w.lift || age > w.life) return;
+      const look = looks[w.picture], half = Math.min(look.half, 0.53 * (sky.camera?.aspect || 1));      // a phone held upright: smaller, so the line fits
+      for (let k = 0; k < SIDES; k++) {
+        const slot = (i % 2) * SIDES + k;
+        letters.put({ ...look, ...w, slot, az: k * 360 / SIDES, el: place.el, shape: w.picture, roll: 0, axis: 0, tilt: 0, lean: 0, rainbow: 0, tail: DOT, end: END.HOLD }, { ...LETTERS, one: look.one }, age, half, dim, place);
+        written = Math.max(written, slot + 1);
+      }
+    });
+    letters.mesh.visible = written > 0 || !drawn;
+    mesh.visible = used > 0 || letters.mesh.visible;
+    sparks.use(used); letters.use(written);
   }
 
-  return { mesh, update, hide() { mesh.visible = false; }, dispose() { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); uniforms.uStars.value.dispose(); } };
+  return { mesh, update, hide() { mesh.visible = false; }, dispose() { mesh.removeFromParent(); sparks.dispose(); letters.dispose(); } };
 }

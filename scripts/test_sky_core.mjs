@@ -1037,15 +1037,14 @@ describe('New Year fireworks', () => {
   });
 
   test('the show starts at midnight, brings every kind, ends inside its window, and never flashes more than three times a second', async () => {
-    const { SHAPES, PALETTES, KINDS, SITES, SLOTS, SHOW_S, newYearMs, showOf } = await fw();
-    const at = core.jstToMs(2027, 1, 1), kind = (s) => s.shape * PALETTES.length + s.palette, orders = new Set();
-    for (const d of [-300e3, 0, 660e3]) assert.equal(newYearMs(at + d), at);
+    const { SHAPES, PALETTES, KINDS, SITES, SIDES, SLOTS, SHOW_S, wordsOf, showOf } = await fw();
+    const kind = (s) => s.shape * PALETTES.length + s.palette, orders = new Set();
     for (const y of [2027, 2028, 2029, 2030, 2041]) {
       const show = showOf(y), ends = new Array(SLOTS).fill(-Infinity), b = [...show].sort((p, q) => p.burst - q.burst);
       assert.deepEqual(showOf(y), show, 'the same on every floor');
       orders.add(b.map(kind).join());
       assert.equal(new Set(show.map(kind)).size, KINDS, 'every kind in one night');
-      assert.equal(show.filter((s) => s.burst === 0).length, SITES, 'every side at midnight');
+      assert.equal(show.filter((s) => s.burst === 0).length, SITES - SIDES, 'at midnight on every side between the words');
       const last = show.filter((s) => s.burst === SHOW_S - 3);
       assert.equal(last.length, SITES, 'and at the end');
       assert.ok(show.every((s) => last.includes(s) || s.radius < last[0].radius), 'where they are the largest');
@@ -1063,7 +1062,8 @@ describe('New Year fireworks', () => {
         if (SHAPES[s.shape].big) { assert.ok(s.burst - large < 8, 'a large one every few seconds'); large = s.burst; }
       }
       // flashes (a shell that opens twice counts twice) within the second after this one, up to 90 degrees to one side
-      const f = show.flatMap((s) => SHAPES[s.shape].opens.map((o) => ({ t: s.burst + o, az: s.az }))).sort((p, q) => p.t - q.t);
+      const words = wordsOf(y).flatMap((w) => Array.from({ length: SIDES }, (_, k) => ({ t: w.burst, az: k * 360 / SIDES })));    // each side of them is one
+      const f = [...words, ...show.flatMap((s) => SHAPES[s.shape].opens.map((o) => ({ t: s.burst + o, az: s.az })))].sort((p, q) => p.t - q.t);
       for (let i = 0; i < f.length; i++) {
         const near = f.slice(i, i + 40).filter((s) => s.t < f[i].t + 1);
         for (const s of near) assert.ok(near.filter((o) => (((o.az - s.az) % 360) + 360) % 360 <= 90).length <= 3, `${y} at ${f[i].t.toFixed(1)} s`);
@@ -1105,32 +1105,78 @@ describe('New Year fireworks', () => {
     assert.equal(KINDS, SHAPES.length * PALETTES.length, 'and none of it counts as a kind');
   });
 
+  test('the greeting is written twice, long enough to read, with nothing in front of it', async () => {
+    const { SIDES, SHOW_S, wordsOf, wordTable, showOf } = await fw(), { dotsOf } = await import(pathToFileURL(path.join(SKY, 'sky-fireworks-words.js')).href);
+    for (const y of [2027, 2028, 2041]) {
+      assert.deepEqual(core.fireworksNear(core.jstToMs(y, 1, 1) - 1000).show.words(y), [['HAPPY', 'NEW YEAR', String(y)], ['新年快樂']], 'the year that begins');
+      const words = wordsOf(y), show = showOf(y), D = Math.PI / 180, around = (a) => Math.abs(((a % 90) + 135) % 90 - 45);
+      assert.deepEqual(words.map((w) => w.picture), [0, 1, 0, 1]);
+      assert.equal(words[0].burst, 0, 'at midnight itself');
+      words.forEach((w, k) => {
+        assert.ok(w.life * 0.86 - 0.6 >= 4, 'bright for four seconds or more');
+        if (k) assert.ok(words[k - 1].burst + words[k - 1].life <= w.burst, 'one after the other');
+        for (const s of show) if (s.burst < w.burst + w.life && s.burst + s.life > w.burst + 0.4) assert.ok(around(s.az) - s.radius / Math.cos(s.el * D) > 21, `${y}: ${s.az} at ${s.burst} s`);
+        assert.ok(show.filter((s) => s.burst >= w.burst && s.burst < w.burst + w.life).length >= SIDES, 'and fireworks beside it');
+      });
+      const last = words[3].burst + words[3].life;
+      assert.ok(last <= SHOW_S - 15 && last > SHOW_S - 17, 'over just before the last wave');
+    }
+    const { data, n, looks } = wordTable([['HAPPY', 'NEW YEAR', '2027'], ['新年快樂']]);
+    looks.forEach((l, row) => {                                 // the pictures are flat, upright and hardly scattered, and no wider than 40 degrees
+      assert.ok(l.half <= Math.tan(20 * Math.PI / 180) + 1e-3);
+      for (let i = 0; i < n; i++) { const d = data.subarray((row * n + i) * 12, (row * n + i + 1) * 12); assert.ok(d[8] === 0 || (Math.abs(d[0]) <= 1 && Math.abs(d[1]) < 1 && d[2] === 0 && d[11] > 0 && d[11] < 0.006)); }
+    });
+    assert.equal(dotsOf(['A B']).dots.length, dotsOf(['AB']).dots.length);
+    assert.throws(() => dotsOf(['龍']), /no picture of "龍"/);
+  });
+
+  test('another night needs only a date and words, and every word has its pictures', async () => {
+    const { wordsOf, showOf, wordTable, KINDS } = await fw(), { GLYPHS } = await import(pathToFileURL(path.join(SKY, 'sky-fireworks-words.js')).href);
+    for (const [c, g] of Object.entries(GLYPHS)) assert.ok(g.every((r) => /^[#.]+$/.test(r) && r.length === g[0].length) && g.some((r) => r.includes('#')), c);
+    for (const s of core.FIREWORK_SHOWS) for (let y = 2027; y < 2060; y++) if (s.day(y)) wordTable(s.words(y));      // throws where a picture is missing
+    const spring = { id: 'spring', day: (y) => ({ 2027: [2, 6] })[y] ?? null, words: () => [['恭喜發財']] }, nights = [...core.FIREWORK_SHOWS, spring], at = core.jstToMs(2027, 2, 6);
+    assert.deepEqual(core.fireworksNear(at + 5000, nights), { show: spring, year: 2027, at });
+    assert.equal(core.fireworksNear(core.jstToMs(2026, 12, 31, 23, 59), nights).year, 2027);
+    assert.equal(core.fireworksNear(at, [{ day: () => null }]), null);
+    assert.equal(core.fireworksNear(NaN), null);
+    assert.deepEqual(wordsOf(2027, spring).map((w) => w.picture), [0, 0]);
+    const kinds = (l) => l.map((s) => `${s.shape}/${s.palette}`), a = kinds(showOf(2027, spring));
+    assert.ok(new Set(a).size === KINDS && a.join() !== kinds(showOf(2027)).join(), 'a show of its own');
+    const bare = { ...core.FIREWORK_SHOWS[0], words: undefined };         // a floor with no room for words
+    assert.deepEqual(wordsOf(2027, bare), []);
+    assert.equal(showOf(2027, bare).filter((s) => s.burst === 0).length, 8, 'then every side at midnight');
+  });
+
   test('everybody sees the same at the same moment, however long the page has been open', async () => {
     const { createFireworks } = await fw(), midnight = core.jstToMs(2027, 1, 1), v = (value) => ({ value });
     class Attribute { constructor(array, size) { this.array = array; this.size = size; } }
     class Geometry { attributes = {}; setAttribute(n, a) { this.attributes[n] = a; } setIndex(i) { this.index = i; } dispose() {} }
     class Texture { constructor(data) { this.image = { data }; } dispose() {} }
     class Material { constructor(o) { Object.assign(this, o); } dispose() {} }
-    class Mesh { constructor(geometry, material) { Object.assign(this, { geometry, material }); } removeFromParent() {} }
+    class Mesh { constructor(geometry, material) { Object.assign(this, { geometry, material }); } add(m) { this.child = m; } removeFromParent() {} }
     const THREE = { InstancedBufferGeometry: Geometry, BufferAttribute: Attribute, InstancedBufferAttribute: Attribute, DataTexture: Texture, ShaderMaterial: Material, Mesh };
     const page = (qualityName) => createFireworks(THREE, {
-      qualityName, preset: { hasProjection: true }, meteorUniforms: { uViewport: v(null) }, _w: (d) => d,
+      qualityName, preset: { floor: 1, hasProjection: true }, camera: { aspect: 16 / 9 }, meteorUniforms: { uViewport: v(null) }, _w: (d) => d,
       uniforms: { uPxScale: v(1), uCloudSigma: v(0), uFFogK: v(0), uFFogAbove: v(0) }
     });
-    const drawn = (f) => {                       // all the shader is given; in a slot with no brightness it draws nothing, whatever is left there
-      const { attributes: a, instanceCount } = f.mesh.geometry, u = f.mesh.material.uniforms, w = u.uShell.value;
-      return { visible: f.mesh.visible, instanceCount, shells: [...w].map((x, i) => (w[i - i % 32 + 11] > 0 ? x : 0)), stars: [...u.uStars.value.image.data], star: [...a.aStar.array], rnd: [...a.aRnd.array] };
+    const drawn = (f, mesh = f.mesh) => {        // all the shader is given; in a slot with no brightness it draws nothing, whatever is left there
+      const { attributes: a, instanceCount } = mesh.geometry, u = mesh.material.uniforms, w = u.uShell.value;
+      return { visible: mesh.visible, instanceCount, shells: [...w].map((x, i) => (w[i - i % 32 + 11] > 0 ? x : 0)), stars: [...u.uStars.value.image.data], star: [...a.aStar.array], rnd: [...a.aRnd.array] };
     };
     const early = page('high'), sky = page('high'), phone = page('mobile');
     for (let t = -5; t <= 120; t += 0.25) early.update(midnight + t * 1000);
     let crowded = 0;
-    for (const t of [120.37, 300.2, 598.4]) {
+    for (const t of [1.5, 120.37, 300.2, 581, 598.4]) {
       for (const f of [early, sky, phone]) f.update(midnight + t * 1000);
       const a = drawn(early), b = drawn(phone);
       assert.deepEqual(drawn(sky), a, `${t} s`);
       assert.deepEqual(b.shells, a.shells, 'a phone has fewer stars, the same shells in the same places');
       assert.ok(a.shells.every(Number.isFinite) && a.instanceCount > 0 && b.instanceCount < a.instanceCount);
       crowded = Math.max(crowded, a.shells.filter((x, i) => i % 32 === 11 && x > 0).length);
+      const words = drawn(early, early.mesh.child);
+      assert.deepEqual(drawn(sky, sky.mesh.child), words, `${t} s, words`);
+      assert.deepEqual(drawn(phone, phone.mesh.child), words, 'the words are the same on a phone');
+      assert.equal(words.shells.filter((x, i) => i % 32 === 11 && x > 0).length, { 1.5: 4, 581: 4 }[t] ?? 0, `${t} s`);
     }
     assert.ok(crowded >= 5);
   });

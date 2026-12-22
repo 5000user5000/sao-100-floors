@@ -145,10 +145,28 @@ export function isSleighDay(ms) {
   const j = new Date(ms + OBSERVER.tzHours * 3600000);
   return j.getUTCMonth() === 11 && j.getUTCDate() >= 24 && j.getUTCDate() <= 26;
 }
-/** 12-31 23:55 to 01-01 00:11 JST, every year: the New Year fireworks (sky-fireworks.js) and five minutes to load them. */
+/**
+ * The nights with fireworks (sky-fireworks.js). `day(year)`: [month, day] whose midnight (JST) opens the show, null
+ * for a year without one. `words(year)`: what it writes, pictures shown one after another, each a list of lines.
+ * Another night needs no more than a line here; every character of it needs a picture in sky-fireworks-words.js.
+ */
+export const FIREWORK_SHOWS = [
+  { id: 'new-year', day: () => [1, 1], words: (year) => [['HAPPY', 'NEW YEAR', String(year)], ['新年快樂']] }
+];
+/** The show whose midnight is nearest to `ms`: { show, year, at }, `at` that midnight in ms. Null if there is none within a year. */
+export function fireworksNear(ms, shows = FIREWORK_SHOWS) {
+  const y = new Date(ms + OBSERVER.tzHours * 3600000).getUTCFullYear();
+  let best = null;
+  for (const show of shows) for (const year of [y - 1, y, y + 1]) {
+    const d = show.day(year), at = d ? jstToMs(year, ...d) : NaN;
+    if (!Number.isNaN(at - ms) && (!best || Math.abs(at - ms) < Math.abs(best.at - ms))) best = { show, year, at };
+  }
+  return best;
+}
+/** From five minutes before a show (to load it) to eleven minutes after it began: for the New Year, 12-31 23:55 to 01-01 00:11 JST. */
 export function isFireworksTime(ms) {
-  const j = new Date(ms + (OBSERVER.tzHours * 60 + 5) * 60000);
-  return j.getUTCMonth() === 0 && j.getUTCDate() === 1 && j.getUTCHours() === 0 && j.getUTCMinutes() < 16;
+  const n = fireworksNear(ms);
+  return !!n && ms >= n.at - 300000 && ms < n.at + 660000;
 }
 
 /**
