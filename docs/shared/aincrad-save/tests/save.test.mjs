@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  openSave, memoryAdapter, inspect, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
+  openSave, memoryAdapter, idbAdapter, inspect, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
   LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL, localStorageAdapter, LEGACY_NOTICE, STORAGE_NOTICE,
 } from '../save.js';
 import { hpMax as statsHpMax } from '../../stats/stats-core.js';
@@ -1584,102 +1584,134 @@ test('匯出大小臨界：剛好上限可匯回，多 1 位元組不能；中�
   }
 });
 
-// ---------- 同時送出多筆讀寫，其中一筆儲存失敗 ----------
-// 最小的假 indexedDB：交易依序執行，失敗的交易整筆取消（和瀏覽器一樣）。failWrites：接下來幾筆寫入會因空間不足而中止
+// ---------- 別的分頁升級資料庫（versionchange） ----------
+// 最小的假 indexedDB：close() 之後不能再開交易，進行中的交易照常完成（和瀏覽器一樣）
 function fakeIDB(doc) {
   const data = new Map(doc ? [[SLOT, JSON.stringify(doc)]] : []);
-  const ctl = { failWrites: 0 };
-  let last = Promise.resolve();
-  const transaction = () => {
-    const before = last;
-    let finish;
-    last = new Promise((ok) => { finish = ok; });
-    const tx = { error: null };
-    const puts = [];
-    const end = () => {
-      if (puts.length && ctl.failWrites > 0) {
-        ctl.failWrites--;
-        tx.error = Object.assign(new Error('Quota exceeded'), { name: 'QuotaExceededError' });
-        tx.onabort?.();
-      } else {
-        for (const [k, v] of puts) data.set(k, v);
-        tx.oncomplete?.();
-      }
-      finish();
-    };
-    tx.objectStore = () => ({
-      get(k) { const q = {}; before.then(() => setImmediate(() => { q.result = data.get(k); q.onsuccess?.(); setImmediate(end); })); return q; },
-      put(v, k) { puts.push([k, v]); },
-    });
-    return tx;
+  const conns = [];
+  const ctl = { gate: null, opened: 0 }; // gate：讓已開始的交易先停在讀取，模擬前面還有別的交易
+  const indexedDB = {
+    open() {
+      const conn = {
+        closed: false,
+        close() { conn.closed = true; },
+        createObjectStore() {},
+        transaction() {
+          if (conn.closed) throw Object.assign(new Error('The database connection is closing.'), { name: 'InvalidStateError' });
+          const tx = { abort: () => setImmediate(() => tx.onabort?.()) };
+          const gate = ctl.gate;
+          ctl.opened++;
+          tx.objectStore = () => ({
+            get(k) { const q = {}; Promise.resolve(gate).then(() => setImmediate(() => { q.result = data.get(k); q.onsuccess?.(); setImmediate(() => tx.oncomplete?.()); })); return q; },
+            put(v, k) { data.set(k, v); },
+          });
+          return tx;
+        },
+      };
+      conns.push(conn);
+      const r = { result: conn };
+      setImmediate(() => { r.onupgradeneeded?.(); r.onsuccess?.(); });
+      return r;
+    },
   };
-  const indexedDB = { open() { const r = { result: { createObjectStore() {}, transaction } }; setImmediate(() => { r.onupgradeneeded?.(); r.onsuccess?.(); }); return r; } };
-  return { indexedDB, data, ctl, main: () => (data.has(SLOT) ? JSON.parse(data.get(SLOT)) : null) };
+  return { indexedDB, data, conns, ctl, stored: () => data.get(SLOT), upgrade: () => conns.forEach((c) => c.onversionchange?.({ newVersion: 2 })) };
 }
+for (const fallback of ['memory', 'readonly']) for (const own of [true, false]) {
+  test(`別的分頁升級資料庫：關掉舊連線，下一次寫入走降級流程（fallback: ${fallback}，${own ? '模組自己開' : '傳入 idbAdapter'}）`, async () => {
+    const f = fakeIDB(sample());
+    const issues = [];
+    const src = own ? { indexedDB: f.indexedDB } : {};
+    const s = quiet(own ? undefined : idbAdapter({ indexedDB: f.indexedDB }), { ...src, fallback, onStorageIssue: (i) => issues.push(i) });
+    assert.equal((await s.load()).status, 'ok');
+    f.upgrade();
+    assert.deepEqual(f.conns.map((c) => c.closed), [true], '立刻關閉，不擋新版');
+    const before = f.stored();
+    const p = await markFlag(s);
+    if (fallback === 'memory') { assert.equal(p.ok, true); assert.equal(p.persistent, false); } else assert.equal(p.status, 'readonly');
+    assert.equal(f.stored(), before, '不再寫正式主檔');
+    assert.equal((await s.load()).doc.player.handle, 'MAIN', '以讀到過的內容繼續');
+    assert.equal(issues.length, 1);
+  });
+}
+test('別的分頁升級資料庫時正在寫入：那一筆照常存進正式主檔，之後仍讀得到', async () => {
+  const f = fakeIDB(sample());
+  const s = quiet(undefined, { indexedDB: f.indexedDB });
+  await s.load();
+  const p = await s.patch((w) => { f.upgrade(); w.setFlag('flag_f024_x', true); });
+  assert.equal(p.ok, true);
+  assert.equal(p.persistent, true, '已存進正式主檔');
+  assert.equal(JSON.parse(f.stored()).world_flags.flag_f024_x, true);
+  assert.equal((await s.load()).doc.world_flags.flag_f024_x, true, '降級後仍以這份內容繼續');
+});
+// 第一筆的交易已開始、還沒讀到主檔時，別的分頁升級資料庫，接著又送出後面的操作
+const duringUpgrade = async (f, first, ...rest) => {
+  let release;
+  f.ctl.gate = new Promise((ok) => { release = ok; });
+  const before = f.ctl.opened;
+  const jobs = [first()];
+  while (f.ctl.opened === before) await new Promise(setImmediate);
+  f.upgrade();
+  jobs.push(...rest.map((go) => go()));
+  for (let i = 0; i < 5; i++) await new Promise(setImmediate);
+  release();
+  return Promise.all(jobs);
+};
 for (const fallback of ['memory', 'readonly']) {
-  test(`同時送出多筆讀寫，第一筆空間不足：後面的依序接續，主檔不變（fallback: ${fallback}）`, async () => {
+  test(`升級時第一筆還沒寫完就送出後面的讀寫：全部依序完成，進度不倒退（fallback: ${fallback}）`, async () => {
     const start = sample();
     start.player.col = 10;
     const f = fakeIDB(start);
-    const before = f.data.get(SLOT);
     let issues = 0, ran = 0;
     const s = quiet(undefined, { indexedDB: f.indexedDB, fallback, onStorageIssue: () => issues++ });
     await s.load();
-    f.ctl.failWrites = 1;
-    const [quest, seen, plus, json] = await Promise.all([
-      s.patch((w) => { ran++; w.setPlayer({ col: w.get().player.col + 500 }); w.addKeyItem({ item_id: 'quest' }); }),
-      s.load(),
-      s.patch((w) => { ran++; w.setPlayer({ col: w.get().player.col + 1 }); }),
-      s.exportJSON(),
-    ]);
+    const [quest, seen, plus, json] = await duringUpgrade(f,
+      () => s.patch((w) => { ran++; w.setPlayer({ col: w.get().player.col + 500 }); w.addKeyItem({ item_id: 'quest' }); }),
+      () => s.load(),
+      () => s.patch((w) => { ran++; w.setPlayer({ col: w.get().player.col + 1 }); }),
+      () => s.exportJSON());
+    assert.equal(quest.ok, true);
+    assert.equal(quest.persistent, true, '第一筆已存進正式主檔');
+    assert.equal(seen.doc.player.col, 510);
+    const main = JSON.parse(f.stored());
+    assert.equal(main.player.col, 510);
+    assert.equal(hasKeyItem(main, 'quest'), true);
     const mem = fallback === 'memory';
-    for (const r of [quest, plus]) if (mem) { assert.equal(r.ok, true); assert.equal(r.persistent, false); } else assert.equal(r.status, 'readonly');
-    assert.equal(f.data.get(SLOT), before, '降級後不再寫正式主檔');
-    assert.equal(seen.doc.player.col, mem ? 510 : 10);
+    if (mem) { assert.equal(plus.ok, true); assert.equal(plus.persistent, false); } else assert.equal(plus.status, 'readonly');
     for (const d of [JSON.parse(json), (await s.load()).doc]) {
-      assert.equal(d.player.col, mem ? 511 : 10);
-      assert.equal(hasKeyItem(d, 'quest'), mem);
+      assert.equal(d.player.col, mem ? 511 : 510);
+      assert.equal(hasKeyItem(d, 'quest'), true);
     }
-    assert.equal(ran, mem ? 2 : 1, '每個回呼只跑一次，唯讀後不再跑');
+    assert.equal(ran, mem ? 2 : 1, '每個回呼只跑一次');
     assert.equal(issues, 1);
   });
 }
-test('同時送出多筆讀寫，第一筆已存好、第二筆空間不足：畫面包含兩筆，主檔保留第一筆', async () => {
-  const start = sample();
-  start.player.col = 10;
-  const f = fakeIDB(start);
-  const s = quiet(undefined, { indexedDB: f.indexedDB });
-  await s.load();
-  const add = (n) => s.patch((w) => { if (n === 1) f.ctl.failWrites = 1; w.setPlayer({ col: w.get().player.col + n }); });
-  const [a, b, c] = await Promise.all([add(500), add(1), add(2)]);
-  assert.deepEqual([a, b, c].map((r) => [r.ok, r.persistent]), [[true, true], [true, false], [true, false]]);
-  assert.equal(f.main().player.col, 510);
-  assert.equal((await s.load()).doc.player.col, 513);
-});
-test('首次建檔時同時送出兩筆寫入，第一筆空間不足：不會跳過舊存檔、直接寫進新角色', async () => {
-  const f = fakeIDB();
-  const old = createDefault(15, 'OLD');
-  old.player.col = 900;
-  const s = quiet(undefined, { indexedDB: f.indexedDB, legacy: countingLegacy(JSON.stringify(old)) });
-  await s.storageStatus();
-  f.ctl.failWrites = 1;
-  const add = () => s.patch((w) => w.setPlayer({ col: w.get().player.col + 1 }));
-  assert.deepEqual((await Promise.all([add(), add()])).map((r) => [r.ok, r.persistent]), [[true, false], [true, false]]);
-  assert.equal(f.main(), null, '正式主檔仍是空的，下次還能匯入舊存檔');
-  const d = (await s.load()).doc;
-  assert.equal(d.player.handle, 'OLD');
-  assert.equal(d.player.col, 902);
-});
-test('首次確認替換時同時送出兩次，第一次空間不足：不會沒保全舊存檔就寫進主檔', async () => {
-  const f = fakeIDB();
-  const s = quiet(undefined, { indexedDB: f.indexedDB, legacy: countingLegacy(JSON.stringify(createDefault(15, 'OLD'))) });
-  await s.storageStatus();
-  f.ctl.failWrites = 1;
-  const [a, b] = await Promise.all([s.replace(null, { confirmed: true }), s.replace(null, { confirmed: true })]);
-  assert.equal(a.status, 'unavailable');
-  assert.equal(b.persistent, false);
-  assert.equal(f.data.size, 0);
-});
+for (const [name, text, status] of [
+  ['可以匯入', JSON.stringify(Object.assign(createDefault(15, 'OLD'), { world_flags: { flag_f015_a: true } })), 'ok'],
+  ['讀不到', null, 'unavailable'], ['壞掉', '{broken', 'unusable'], ['版本太新', JSON.stringify({ ...createDefault(15), schema_version: '2.0' }), 'readonly'],
+]) {
+  const legacy = () => ({ getItem() { if (text === null) throw new Error('denied'); return text; }, setItem() {} });
+  test(`首次建檔時遇到升級，舊鍵${name}：照樣先檢查舊鍵`, async () => {
+    const f = fakeIDB();
+    const s = quiet(undefined, { indexedDB: f.indexedDB, legacy: legacy() });
+    await s.storageStatus();
+    const [r] = await duringUpgrade(f, () => markFlag(s), () => s.load());
+    assert.equal(r.status, status);
+    if (status === 'ok') {
+      const d = JSON.parse(f.stored());
+      assert.equal(d.player.handle, 'OLD');
+      assert.equal(d.world_flags.flag_f015_a, true);
+    } else assert.equal(f.stored(), undefined, '不建立主檔');
+  });
+  test(`首次確認替換時遇到升級，舊鍵${name}：先保全舊鍵原文`, async () => {
+    const f = fakeIDB();
+    const s = quiet(undefined, { indexedDB: f.indexedDB, legacy: legacy() });
+    await s.storageStatus();
+    const [r] = await duringUpgrade(f, () => s.replace(null, { confirmed: true }), () => s.load());
+    const kept = [...f.data].filter(([k]) => k.startsWith('quarantine-legacy')).map(([, v]) => v);
+    if (text === null) { assert.equal(r.status, 'unavailable'); assert.equal(f.data.size, 0); }
+    else { assert.equal(r.quarantined, true); assert.deepEqual(kept, [text]); assert.equal(r.persistent, true); }
+  });
+}
 test('前一個操作失敗或被拒絕，不會擋住後面的操作', async () => {
   const s = quiet(mapOf(sample()));
   const r = await Promise.all([s.patch(() => { throw new Error('no'); }), s.importFile({ text: async () => '{' }, { confirmed: true }), markFlag(s), s.load()]);
