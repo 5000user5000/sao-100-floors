@@ -1,4 +1,4 @@
-// The year-end event as data. No DOM and no Three.js here.
+// The year-end event of floors/floor-024/events/winter-night.md as data. No DOM and no Three.js here.
 // Map metres: x east, y north (the scene's z is -y).
 
 // 12/20 00:00 to 1/6 00:00 on the local calendar; a season is named after the year it began in.
@@ -10,7 +10,7 @@ export function seasonOf(date) {
   return null;
 }
 
-// The five pieces: name, section of the bag. None is sold, dropped or taken apart, and none is in the daily drop pool.
+// The five pieces: name, section (see bag.js). None is sold, dropped or taken apart, and none is in the daily drop pool.
 export const items = {
   'winter-wick':['油蠟燈芯','material'],
   'winter-horn':['霜紋帆角','material'],

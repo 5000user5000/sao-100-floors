@@ -1,7 +1,7 @@
 """Reedshade, the black marsh wolf of floor 24: shape, colours and skin. Skeleton and clips are in floor_024_wolf_motion.py.
 
 blender -b --factory-startup --python-exit-code 1 -P build_floor_024_wolf.py
-Measured from the floor's concept sheet: 411.6 pixels are one metre, the ground is at y 646, z 0 at x 400.
+Measured from sheets/sheet-wolf.png: 411.6 pixels are one metre, the ground is at y 646, z 0 at x 400.
 """
 import math
 import sys

@@ -1,5 +1,5 @@
-"""Christmas town decorations of floor 24, after the floor's accepted concept sheets
-and the event's quotas.
+"""Christmas town decorations of floor 24, after the accepted sheets in $F024_WORK_DIR/concept-xmas/
+(fir-turnaround.png, fir-night.png, city-props.png, city-aerial.png) and the quotas of floors/floor-024/events/winter-night.md.
 
     blender -b --factory-startup --python-exit-code 1 -P scripts/build_floor_024_xmas.py [-- fir fir_low wreath ...]
 

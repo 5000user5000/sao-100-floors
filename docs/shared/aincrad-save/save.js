@@ -16,6 +16,7 @@ export const SLOT = 'main';
 export const LEGACY_KEY = 'sao_save_state';
 export const EXPORT_KEY = 'last-export';
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+const REVOKE_DELAY_MS = 60000; // 下載網址延後撤銷，大檔下載才讀得完
 export const CATEGORIES = ['equipment', 'consumable', 'material'];
 // 停止鏡像的開關：第 15 層改用本模組、實機驗證後，由站長在這裡改成 false（全站一起停）。
 // false 時不再寫回舊鍵；共用存檔是空的時仍會從舊鍵匯入一次。
@@ -172,15 +173,17 @@ export function isUnlocked(doc, n) {
 }
 // 開發、試玩用：網址帶 ?dev=1 時略過解鎖檢查，而且整個 session 只讀不寫
 export const devFromURL = (search = globalThis.location?.search ?? '') => new URLSearchParams(search).get('dev') === '1';
+// 沒有 key_item 欄位、也沒有分類的舊資料：來路不明，可能是劇情物品。有分類或有標記的不算
+const isUntagged = (it) => !('key_item' in it) && !CATEGORIES.includes(it.category);
 function legacyKeyIndex(items, id) {
   if (!Array.isArray(items)) return -1;
   const marked = items.findIndex((it) => it.item_id === id && it.key_item === true && it.qty >= 1);
   if (marked >= 0) return marked;
-  return items.findIndex((it) => it.item_id === id && !('key_item' in it) && it.qty >= 1);
+  return items.findIndex((it) => it.item_id === id && isUntagged(it) && it.qty >= 1);
 }
 export function hasKeyItem(doc, id) {
   if (doc?.key_items?.some((k) => k.item_id === id)) return true;
-  // 過渡期：舊樓層可能把關鍵物品放在 inventory.items（標了 key_item: false 的一般物品不算）
+  // 過渡期：舊樓層可能把關鍵物品放在 inventory.items（標了 key_item: false、或已分類未標記的一般物品不算）
   return legacyKeyIndex(doc?.inventory?.items, id) >= 0;
 }
 export function itemsByTab(doc) {
@@ -197,6 +200,13 @@ function makeWriter(doc, me, floor, log) {
   const keyIds = () => new Set(doc.key_items.map((k) => k.item_id));
   // 關鍵物品有兩個位置：最上層 key_items[]，或舊資料在 inventory.items 標了 key_item: true
   const isKey = (id) => keyIds().has(id) || doc.inventory.items.some((it) => it.item_id === id && it.key_item === true);
+  // 穿在身上的東西是否還在：劇情物品（含還沒標記、沒分類的舊資料），或背包裡分類為裝備的同 ID 物品
+  const wearable = (id) => hasKeyItem(doc, id) || doc.inventory.items.some((it) => it.item_id === id && it.category === 'equipment');
+  // 移除物品後呼叫（was：移除前的 wearable）。最後一件沒了，或同 ID 完全沒了，就在同一次寫入裡卸下
+  const unequipGone = (id, was) => {
+    if (wearable(id) || (!was && doc.inventory.items.some((it) => it.item_id === id))) return;
+    for (const slot of EQUIP_SLOTS) if (doc.inventory.equipped[slot] === id) doc.inventory.equipped[slot] = null;
+  };
   const checkFlag = (name) => {
     if (!FLAG_RE.test(name)) throw new TypeError(`flag name must be flag_fNNN_snake_case: ${name}`);
     if (!name.startsWith(ownFlag)) throw new Error(`floor ${me} may only write ${ownFlag}*: ${name}`);
@@ -227,12 +237,14 @@ function makeWriter(doc, me, floor, log) {
       if (isKey(item_id)) throw new Error(`${item_id} is a key item; use addKeyItem`);
       if ('category' in extra && !CATEGORIES.includes(extra.category)) throw new TypeError(`category: ${extra.category}`);
       const unique = 'durability' in extra || 'enhance_level' in extra;
+      // 不併進沒標記也沒分類的舊資料：那可能是劇情物品，不能替它補分類或混進數量
       const stack = !unique && doc.inventory.items.find((it) =>
-        it.item_id === item_id && !('durability' in it) && !('enhance_level' in it));
+        it.item_id === item_id && !isUntagged(it) && !('durability' in it) && !('enhance_level' in it)
+        && (!extra.category || !it.category || it.category === extra.category)); // 分類不同就分成兩筆
       if (stack) {
         stack.qty += qty;
-        for (const [k, v] of Object.entries(extra)) if (!(k in stack)) stack[k] = v; // 只補缺的欄位
-      } else doc.inventory.items.push({ item_id, qty, ...clone(extra) });
+        for (const [k, v] of Object.entries({ ...extra, key_item: false })) if (!(k in stack)) stack[k] = v; // 只補缺的欄位
+      } else doc.inventory.items.push({ item_id, qty, ...clone(extra), key_item: false });
     },
     removeItem(item_id, qty = 1) {
       if (!isInt(qty, 1)) throw new RangeError('qty must be a positive integer');
@@ -241,20 +253,23 @@ function makeWriter(doc, me, floor, log) {
       if (isKey(item_id))
         throw new Error(`${item_id} is a key item and cannot be sold, dropped or destroyed`);
       if (w.count(item_id) < qty) return false;
+      const was = wearable(item_id);
       let left = qty;
       const items = doc.inventory.items;
-      for (let i = items.length - 1; i >= 0 && left > 0; i--) {
-        if (items[i].item_id !== item_id) continue;
+      // 先扣一般物品；沒標記也沒分類的舊資料可能是劇情物品，最後才扣
+      for (const legacy of [false, true]) for (let i = items.length - 1; i >= 0 && left > 0; i--) {
+        if (items[i].item_id !== item_id || isUntagged(items[i]) !== legacy) continue;
         const take = Math.min(left, items[i].qty);
         items[i].qty -= take; left -= take;
         if (items[i].qty === 0) items.splice(i, 1);
       }
+      unequipGone(item_id, was);
       return true;
     },
     addKeyItem({ item_id, name_zh, name_en }) {
       if (typeof item_id !== 'string' || !item_id) throw new TypeError('item_id');
       if (keyIds().has(item_id)) return false;
-      // 過渡期：若舊存檔把它放在 items，搬一個過來（不碰標了 key_item: false 的一般物品）
+      // 過渡期：若舊存檔把它放在 items，搬一個過來（不碰一般物品）
       const i = legacyKeyIndex(doc.inventory.items, item_id);
       if (i >= 0 && --doc.inventory.items[i].qty === 0) doc.inventory.items.splice(i, 1);
       const entry = { item_id, qty: 1, from_floor: floor, obtained_at_iso: new Date().toISOString() };
@@ -267,6 +282,7 @@ function makeWriter(doc, me, floor, log) {
     removeKeyItem(item_id, { reason } = {}) {
       if (typeof reason !== 'string' || !reason.trim()) throw new Error('removeKeyItem needs a story reason');
       const i = doc.key_items.findIndex((k) => k.item_id === item_id);
+      const was = wearable(item_id);
       if (i >= 0) {
         doc.key_items.splice(i, 1);
       } else {
@@ -275,6 +291,7 @@ function makeWriter(doc, me, floor, log) {
         if (j < 0) return false;
         if (--items[j].qty <= 0) items.splice(j, 1);
       }
+      unequipGone(item_id, was);
       log.push(item_id);
       const m = doc.save_meta;
       m.key_item_log = [...(m.key_item_log || []), { item_id, by: me, reason, at: new Date().toISOString() }].slice(-50);
@@ -356,7 +373,12 @@ export function idbAdapter({ indexedDB = globalThis.indexedDB, name = DB_NAME } 
     if (!indexedDB) throw new Error('IndexedDB is not available');
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-    r.onsuccess = () => res(r.result);
+    r.onsuccess = () => {
+      const d = r.result;
+      // 別的分頁要升級資料庫：關掉這條連線，免得擋住新版。進行中的交易照常完成，之後的讀寫會出錯，走降級流程
+      d.onversionchange = () => d.close();
+      res(d);
+    };
     r.onerror = () => rej(r.error);
   }));
   return {
@@ -424,7 +446,11 @@ export function localStorageAdapter(ls = globalThis.localStorage, mainKey = `${D
 //   fallback 'memory' 時樓層仍可用 patch() 開一份臨時存檔（不會保存）。臨時進度由玩家用 exportFile / importFile 明確匯出、匯入。
 // 樓層用 notice（STORAGE_NOTICE）提示玩家；storageStatus() 隨時可查。
 // 舊鍵讀不到、玩家同意時，樓層可呼叫 startTemp() 改用記憶體暫存存檔（TEMP_NOTICE），不寫主檔、不碰舊鍵。
-const errText = (e) => { const t = String(e?.message ?? e ?? ''); return t || String(e?.name || 'unavailable'); };
+// 錯誤轉成文字；轉不成（沒有原型、getter 丟錯）時用 'unavailable'，本身絕不丟例外
+const errText = (e) => {
+  try { const t = String(e?.message ?? e ?? ''); if (t) return t; } catch { /* 轉不成文字 */ }
+  try { return String(e?.name || 'unavailable'); } catch { return 'unavailable'; }
+};
 const safeGet = (get) => { try { return get() ?? null; } catch { return null; } };
 // 簡單的內容指紋（FNV-1a），備份提醒用來分辨「匯出的那份」和「現在這份」
 const utf8Bytes = (text) => {
@@ -469,19 +495,8 @@ export function openSave(options = {}) {
   const modeOf = (t) => ({ backend: t.backend, persistent: t.formal, ...(t.temp ? { temp: true } : {}), ...(t.formal ? {} : { notice: t.temp ? TEMP_NOTICE : STORAGE_NOTICE }) });
   // 暫存中的結果（不論成敗）都帶模式欄位
   const withTemp = (r) => ({ ...r, temp: true, backend: 'temp', persistent: false, notice: TEMP_NOTICE });
-  // 同一個 session 內，模式切換和存取操作互斥。沒有在切換時，呼叫當下就開始執行
-  let active = 0, switching = null, idle = null;
-  const guarded = (fn, moded = false) => async (...args) => {
-    while (switching) await switching;
-    const temp = moded && tempMode;
-    active++;
-    try {
-      const r = await fn(...args);
-      return temp ? withTemp(r) : r;
-    } finally {
-      if (--active === 0) idle?.();
-    }
-  };
+  // 開始執行時已在暫存模式，結果就帶模式欄位。執行途中不會切換：startTemp 和讀寫一起排隊
+  const moded = (fn) => async (...args) => { const temp = tempMode; const r = await fn(...args); return temp ? withTemp(r) : r; };
   let seq = 0;
   // 隔離鍵：時間加上本 session 的流水號和亂數，同一毫秒連續替換、兩個分頁同時替換都不會互相蓋掉
   const quarantineKey = (prefix) => {
@@ -490,8 +505,8 @@ export function openSave(options = {}) {
   };
   const degrade = (reason) => {
     if (degraded) return;
+    issue = errText(reason); // 先算好原因再標記，標記之後的步驟不會被打斷
     degraded = true;
-    issue = errText(reason);
     store = memoryAdapter(new Map(typeof snap === 'string' ? [[SLOT, snap]] : []));
     backend = fallback === 'readonly' ? 'readonly' : 'memory';
     try { onStorageIssue?.({ backend, reason: issue, notice: STORAGE_NOTICE }); } catch { /* 樓層的提示出錯不擋遊戲 */ }
@@ -617,7 +632,7 @@ export function openSave(options = {}) {
     },
     // status：ok / empty / readonly（版本太新）/ unusable（壞掉）/ unavailable（儲存裝置出問題，又沒有可信的存檔內容）。
     // source: 'legacy' 表示內容或問題來自舊鍵。
-    load: guarded(async function loadNow() {
+    load: moded(async () => {
       const raw = await readMain();
       if (degraded && !tempMode && raw == null) return { ...view({ status: 'unavailable', reason: 'storage' }), notice: STORAGE_NOTICE };
       const r = pick(raw);
@@ -631,19 +646,19 @@ export function openSave(options = {}) {
             return cur == null ? { puts: [[SLOT, text]], result: true } : { result: false };
           });
           if (done) { note(text); return view(r, t); }
-          return loadNow(); // 別的分頁剛好先寫了：重讀（不再經過切換等待）
+          return loadNow(); // 別的分頁剛好先寫了：重讀（已經輪到自己，不再排隊）
         } catch (e) {
           degrade(e);
           return { ...view({ status: 'unavailable', reason: 'storage' }), notice: STORAGE_NOTICE };
         }
       }
       return view(r);
-    }, true),
+    }),
     // 結果一律是物件，不丟例外：成功 { ok: true, status: 'ok', value, doc, persistent }；
     // 不寫入時 { ok: false, status, reason }，status 是 'readonly'、'unusable'、'rejected'（寫了不該寫的、驗證不過）或 'unavailable'。
     // 被拒絕的寫入一個位元組都不寫。回呼在一次 patch 裡最多執行一次：
     // 交易沒有成功提交時，降級並把同一份結果放進記憶體，不會再跑一次回呼。
-    patch: guarded(async (fn) => {
+    patch: moded(async (fn) => {
       if (readOnly) return { ok: false, status: 'readonly', reason: 'session' };
       if (typeof fn !== 'function') return { ok: false, status: 'rejected', reason: 'patch needs a function' };
       await S();
@@ -685,10 +700,10 @@ export function openSave(options = {}) {
         result.doc = clone(result.doc);
       }
       return result;
-    }, true),
+    }),
     // 玩家明確選擇「放棄損壞的存檔、重新開始」或「匯入 .sao.json」時才用。
     // 舊主檔（以及還沒匯入、即將被鏡像蓋掉的舊鍵原文）和新內容在同一個交易裡存進隔離區；交易失敗就什麼都不改，回報失敗。
-    replace: guarded(async (rawOrNull, { confirmed } = {}) => {
+    replace: moded(async (rawOrNull, { confirmed } = {}) => {
       if (readOnly) return { ok: false, status: 'readonly', reason: 'session' };
       if (confirmed !== true) return { ok: false, status: 'rejected', reason: 'needs player confirmation' };
       await S();
@@ -729,7 +744,7 @@ export function openSave(options = {}) {
       mirrorOut(text); // 降級時不會鏡像
       announce({ rev: doc.save_meta?.rev ?? 0, by: me, replaced: true });
       return r;
-    }, true),
+    }),
     // 暫存模式：舊鍵讀不到時，玩家明確同意後，改用記憶體裡的暫存存檔繼續玩。
     // 不寫正式主檔、不讀寫舊鍵、不廣播、不呼叫 onStorageIssue；關閉或重新整理分頁後就沒了，保存靠 exportFile。
     // 前置條件不符回 { ok:false, status:'rejected', reason }：session（唯讀）、degraded（已降級，走既有降級流程）、
@@ -737,32 +752,23 @@ export function openSave(options = {}) {
     async startTemp() {
       const no = (reason) => ({ ok: false, status: 'rejected', reason });
       if (readOnly) return no('session');
-      while (switching) await switching;
-      let release;
-      switching = new Promise((r) => { release = r; }); // 從這裡起攔住新的操作
-      try {
-        if (active) await new Promise((r) => { idle = r; }); // 等進行中的操作結束
-        if (!tempMode) {
-          await S();
-          if (degraded) return no('degraded');
-          if (!legacyBlocked) return no('not-needed');
-          const raw = await readMain(); // 只讀正式主檔，不碰舊鍵
-          if (degraded) return no('degraded');
-          if (raw != null) return no('main-exists');
-          tempMode = true; degraded = true; issue = 'legacy-unreadable';
-          store = memoryAdapter(); backend = 'temp';
-        }
-        const cur = await store.read(SLOT);
-        return { ok: true, status: cur == null ? 'empty' : 'ok', temp: true, backend, persistent: false, notice: TEMP_NOTICE };
-      } finally {
-        switching = null; idle = null;
-        release();
+      if (!tempMode) {
+        await S();
+        if (degraded) return no('degraded');
+        if (!legacyBlocked) return no('not-needed');
+        const raw = await readMain(); // 只讀正式主檔，不碰舊鍵
+        if (degraded) return no('degraded');
+        if (raw != null) return no('main-exists');
+        tempMode = true; degraded = true; issue = 'legacy-unreadable';
+        store = memoryAdapter(); backend = 'temp';
       }
+      const cur = await store.read(SLOT);
+      return { ok: true, status: cur == null ? 'empty' : 'ok', temp: true, backend, persistent: false, notice: TEMP_NOTICE };
     },
     // 目前的主檔原文（降級時是記憶體裡的內容）；沒有內容回 null
-    exportJSON: guarded(() => readMain()),
+    exportJSON: () => readMain(),
     // 備份提醒用：上次匯出時的 rev、時間，以及現在的內容是不是匯出的那一份；要不要提醒、何時提醒由各層決定（RFC §2.7）
-    backupStatus: guarded(async () => {
+    backupStatus: async () => {
       const raw = await readMain();
       const last = await readMain(EXPORT_KEY);
       const r = inspect(raw);
@@ -773,43 +779,46 @@ export function openSave(options = {}) {
       const same = raw != null && isObj(exp) && exp.restorable === true && (exp.digest ? exp.digest === digest(raw) : false);
       const known = isObj(exp) && typeof exp.restorable === 'boolean';
       return { rev, exported_rev: exp?.rev ?? null, exported_at: exp?.at ?? null, exported_restorable: known ? exp.restorable : null, exported_reason: known && !exp.restorable ? (exp.reason ?? null) : null, changed_since_export: r.status === 'ok' && !same, persistent: !degraded };
-    }),
+    },
     // 下載 .sao.json 備份；匯入走 importFile
-    exportFile: guarded(async ({ filename, document = globalThis.document, URL: U = globalThis.URL, Blob: B = globalThis.Blob } = {}) => {
+    exportFile: async ({ filename, document = globalThis.document, URL: U = globalThis.URL, Blob: B = globalThis.Blob } = {}) => {
       const raw = await readMain();
       if (raw == null) return { ok: false, status: degraded && !tempMode ? 'unavailable' : 'empty', reason: 'empty' };
       const name = filename || `aincrad-save-${new Date().toISOString().slice(0, 10)}${tempMode ? '-temp' : ''}.sao.json`;
       const blob = new B([raw], { type: 'application/json' });
       // 實際檔案大小（位元組），中文一個字是 3 個位元組
       const bytes = Number.isSafeInteger(blob?.size) ? blob.size : utf8Bytes(raw);
-      // 能不能匯回：用本版 importFile 的規則判斷（大小、格式、版本），不保證別的裝置有足夠空間
-      const check = inspect(raw);
-      const whyNot = bytes > MAX_IMPORT_BYTES ? 'too large'
-        : check.status === 'ok' ? null
-          : check.status === 'readonly' ? 'newer-major' : `unusable:${check.reason}`;
-      const restorable = whyNot == null;
+      // 先下載再判斷：下載要在玩家點擊的當下觸發，解碼要等一下
       const url = U.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => U.revokeObjectURL(url), 0);
-      const rev = inspect(raw).doc?.save_meta?.rev ?? 0;
+      setTimeout(() => U.revokeObjectURL(url), REVOKE_DELAY_MS)?.unref?.(); // unref：Node 測試不必等它
+      // 能不能匯回：用本版 importFile 的規則判斷（大小、格式、版本），不保證別的裝置有足夠空間
+      // 和 importFile 一樣用 Blob 解碼後的文字判斷（解碼會去掉開頭的 BOM）
+      let decoded = raw.replace(/^\uFEFF/, '');
+      if (typeof blob?.text === 'function') { try { decoded = await blob.text(); } catch { /* 退回去掉 BOM 的原文 */ } }
+      const check = inspect(decoded);
+      const whyNot = bytes > MAX_IMPORT_BYTES ? 'too large'
+        : check.status === 'ok' ? null
+          : check.status === 'readonly' ? 'newer-major' : `unusable:${check.reason}`;
+      const restorable = whyNot == null;
+      const rev = check.doc?.save_meta?.rev ?? 0;
       // 只記在旁邊的鍵，不改存檔本身
       if (!readOnly) try { await store.update(() => ({ puts: [[EXPORT_KEY, JSON.stringify({ rev, at: new Date().toISOString(), digest: digest(raw), restorable, ...(whyNot ? { reason: whyNot } : {}) })]] }), EXPORT_KEY); } catch { /* 記不到也不影響下載 */ }
       // 不能匯回（太大、壞掉、版本較新）時照樣讓玩家把原文存下來救援，但明白回報原因
       return { ok: true, filename: name, bytes, restorable, ...(restorable ? {} : { reason: whyNot, limit: MAX_IMPORT_BYTES }), persistent: !degraded };
-    }),
+    },
     // 匯入 .sao.json（<input type=file> 的 File 或 Blob）。先讓玩家確認，舊存檔會留在隔離區
-    // 讀檔在切換互斥之外；寫入交給 replace
-    async importFile(file, { confirmed } = {}) {
-      const no = (reason) => { const r = { ok: false, status: 'rejected', reason }; return tempMode ? withTemp(r) : r; };
+    importFile: moded(async (file, { confirmed } = {}) => {
+      const no = (reason) => ({ ok: false, status: 'rejected', reason });
       if (confirmed !== true) return no('needs player confirmation');
       if (!file || typeof file.text !== 'function') return no('not a file');
       if (file.size > MAX_IMPORT_BYTES) return no('too large');
       let text;
       try { text = await file.text(); } catch (e) { return no(errText(e)); }
-      return api.replace(text, { confirmed: true });
-    },
+      return replaceNow(text, { confirmed: true }); // 已經輪到自己，不再排隊
+    }),
     // 自己傳 channel 進來時，卸載前請先呼叫這裡回傳的取消函式
     onChange(cb) {
       if (!bc) return () => {};
@@ -820,5 +829,14 @@ export function openSave(options = {}) {
     // 樓層卸載時呼叫：關掉本模組自己開的 BroadcastChannel（樓層自己傳進來的 channel 不動）
     close() { if (ownChannel) try { bc?.close(); } catch { /* 已關閉 */ } bc = null; },
   };
+  // 同一個 session 的讀寫排隊，前一件真正結束才做下一件。否則後一件先出錯而降級時，
+  // 前一件可能還在正式交易裡：它的結果進不了降級後的內容，也會跳過舊鍵的檢查。
+  // 這些方法不能互相呼叫排隊後的版本，會等自己；isUnlocked 只呼叫 load，跟著它排隊
+  const { load: loadNow, replace: replaceNow } = api;
+  let tail = Promise.resolve();
+  for (const k of ['load', 'patch', 'replace', 'exportJSON', 'backupStatus', 'exportFile', 'importFile', 'startTemp']) {
+    const run = api[k];
+    api[k] = (...args) => { const p = tail.then(() => run(...args)); tail = p.catch(() => {}); return p; };
+  }
   return api;
 }

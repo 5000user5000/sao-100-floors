@@ -1,4 +1,4 @@
-"""Christmas event models of floor 24, after the floor's accepted concept sheets.
+"""Christmas event models of floor 24, after the accepted sheets in $F024_WORK_DIR/concept-winter/.
 
     python scripts/build_floor_024_winter.py
         winter_crab.glb and winter_crab_low.glb: the frost-sail marsh crab (霜帆澤蟹).
@@ -449,7 +449,7 @@ if bpy is not None:
     from floor_024_lakeworks import Geo, cylinder, lathe, rope_path, trim_uv, unit  # noqa: E402
 
 # Blender axes: Z up, the front (the winch side) at -Y, which is +Z in glTF as the town's houses. Origin: the middle of the
-# foot of the stone base. Heights after the mast's concept sheet, about 8 mm a pixel.
+# foot of the stone base. Heights after the sheet homecoming-mast.png, about 8 mm a pixel.
 BASE_TOP = .55
 MAST_TOP = 6.55          # the mast proper: 6 m from the base
 RINGS = ((3.00, 2.00, 16, .62, .72), (4.20, 1.35, 12, .55, .55), (5.20, .85, 10, .42, .40))  # height, radius, flags, flag width, drop

@@ -2,7 +2,7 @@
 Skeleton: floor_024_goblin_motion.py. Clips: floor_024_goblin_clips.py. Building blocks: floor_024_goblin_parts.py.
 
 blender -b --factory-startup --python-exit-code 1 -P build_floor_024_goblin.py
-Measured from the floor's concept sheet: 480 pixels are one metre, the ground is at y 660. Numbers below are sheet pixels: x from the front view
+Measured from sheets/goblin.png: 480 pixels are one metre, the ground is at y 660. Numbers below are sheet pixels: x from the front view
 (middle at 757), y up from the ground, z forward from the side view (0 at x 340).
 """
 import math

@@ -1,4 +1,4 @@
-"""The saw-brow marsh crab of floor 24, after the floor's concept sheet. Axes as in glTF: X to the crab's left, Y up, +Z forward, metres.
+"""The saw-brow marsh crab of floor 24, after sheets/crab.png. Axes as in glTF: X to the crab's left, Y up, +Z forward, metres.
 
 blender -b --factory-startup --python-exit-code 1 -P scripts/build_floor_024_crab.py     (add `-- shape` for the resting shape without clips)
 Every plate and limb is a closed piece of its own that hangs on one joint; round inner balls keep the joints shut. Only the picture is shared.
