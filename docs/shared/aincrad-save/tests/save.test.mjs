@@ -443,19 +443,36 @@ test('寫入時空間不足：降級成記憶體，以讀到過的內容為基�
   assert.match(issues[0].reason, /Quota/);
 });
 
-test('close()：關掉模組自己開的 BroadcastChannel，之後的寫入不再廣播', async () => {
-  const seen = [];
+// 沒關的 BroadcastChannel 會讓測試程序停住。這個測試期間開的每個頻道（含模組自己開的），結束時都關掉，斷言失敗也一樣
+const closeChannelsAfter = (t) => {
+  const Real = globalThis.BroadcastChannel;
+  globalThis.BroadcastChannel = class extends Real { constructor(name) { super(name); t.after(() => this.close()); } };
+  t.after(() => { globalThis.BroadcastChannel = Real; });
+};
+test('close()：關掉模組自己開的 BroadcastChannel，之後的寫入不再廣播', async (t) => {
+  closeChannelsAfter(t);
   const other = new BroadcastChannel('aincrad-save');
-  other.onmessage = (e) => seen.push(e.data);
+  const probe = new BroadcastChannel('aincrad-save');
   const s = openSave({ floor: 24, adapter: memoryAdapter(), legacy: null, dev: false });
-  await s.patch((w) => w.setFlag('flag_f024_x', true));
-  await new Promise((r) => setTimeout(r, 50));
-  assert.equal(seen.length, 1);
+  const seen = [];
+  let check = () => {};
+  other.onmessage = (e) => { seen.push(e.data); check(); };
+  // 等到收滿 n 筆；5 秒內沒收到就失敗
+  const arrived = (n) => new Promise((ok, fail) => {
+    const timer = setTimeout(() => fail(new Error(`5 秒內沒收到第 ${n} 筆廣播`)), 5000);
+    check = () => { if (seen.length >= n) { clearTimeout(timer); ok(); } };
+    check();
+  });
+
+  assert.equal((await s.patch((w) => w.setFlag('flag_f024_x', true))).ok, true);
+  await arrived(1);
   s.close();
   assert.equal((await s.patch((w) => w.setFlag('flag_f024_y', true))).ok, true);
-  await new Promise((r) => setTimeout(r, 50));
-  assert.equal(seen.length, 1);
-  other.close();
+  // 訊息照送出的順序到達：收到收尾訊息時，前面若還有廣播一定已經收到
+  probe.postMessage('end');
+  await arrived(2);
+  assert.equal(seen.length, 2);
+  assert.equal(seen[1], 'end', '關閉後的寫入沒有廣播');
 });
 
 // ---------- 資料保全的邊界案例（審查時提出的重現案例） ----------
@@ -714,7 +731,8 @@ test('降級後匯入檔案只存在記憶體，回報 persistent: false，不�
   assert.equal(l.reads, 0);
 });
 
-test('讀取全域 localStorage 會丟例外時，session 照樣建立、通知一次、可以繼續玩', async () => {
+test('讀取全域 localStorage 會丟例外時，session 照樣建立、通知一次、可以繼續玩', async (t) => {
+  closeChannelsAfter(t);
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw Object.assign(new Error('denied'), { name: 'SecurityError' }); } });
   try {
