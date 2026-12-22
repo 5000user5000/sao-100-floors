@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  openSave, memoryAdapter, inspect, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
+  openSave, memoryAdapter, idbAdapter, inspect, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
   LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL, localStorageAdapter, LEGACY_NOTICE, STORAGE_NOTICE,
 } from '../save.js';
 import { hpMax as statsHpMax } from '../../stats/stats-core.js';
@@ -1582,4 +1582,61 @@ test('匯出大小臨界：剛好上限可匯回，多 1 位元組不能；中�
     assert.equal(back.ok, ok);
     if (!ok) assert.equal(back.reason, 'too large');
   }
+});
+
+// ---------- 別的分頁升級資料庫（versionchange） ----------
+// 最小的假 indexedDB：close() 之後不能再開交易，進行中的交易照常完成（和瀏覽器一樣）
+function fakeIDB(doc) {
+  const data = new Map(doc ? [[SLOT, JSON.stringify(doc)]] : []);
+  const conns = [];
+  const indexedDB = {
+    open() {
+      const conn = {
+        closed: false,
+        close() { conn.closed = true; },
+        createObjectStore() {},
+        transaction() {
+          if (conn.closed) throw Object.assign(new Error('The database connection is closing.'), { name: 'InvalidStateError' });
+          const tx = { abort: () => setImmediate(() => tx.onabort?.()) };
+          tx.objectStore = () => ({
+            get(k) { const q = {}; setImmediate(() => { q.result = data.get(k); q.onsuccess?.(); setImmediate(() => tx.oncomplete?.()); }); return q; },
+            put(v, k) { data.set(k, v); },
+          });
+          return tx;
+        },
+      };
+      conns.push(conn);
+      const r = { result: conn };
+      setImmediate(() => { r.onupgradeneeded?.(); r.onsuccess?.(); });
+      return r;
+    },
+  };
+  return { indexedDB, conns, stored: () => data.get(SLOT), upgrade: () => conns.forEach((c) => c.onversionchange?.({ newVersion: 2 })) };
+}
+for (const fallback of ['memory', 'readonly']) for (const own of [true, false]) {
+  test(`別的分頁升級資料庫：關掉舊連線，下一次寫入走降級流程（fallback: ${fallback}，${own ? '模組自己開' : '傳入 idbAdapter'}）`, async () => {
+    const f = fakeIDB(sample());
+    const issues = [];
+    const src = own ? { indexedDB: f.indexedDB } : {};
+    const s = quiet(own ? undefined : idbAdapter({ indexedDB: f.indexedDB }), { ...src, fallback, onStorageIssue: (i) => issues.push(i) });
+    assert.equal((await s.load()).status, 'ok');
+    f.upgrade();
+    assert.deepEqual(f.conns.map((c) => c.closed), [true], '立刻關閉，不擋新版');
+    const before = f.stored();
+    const p = await markFlag(s);
+    if (fallback === 'memory') { assert.equal(p.ok, true); assert.equal(p.persistent, false); } else assert.equal(p.status, 'readonly');
+    assert.equal(f.stored(), before, '不再寫正式主檔');
+    assert.equal((await s.load()).doc.player.handle, 'MAIN', '以讀到過的內容繼續');
+    assert.equal(issues.length, 1);
+  });
+}
+test('別的分頁升級資料庫時正在寫入：那一筆照常存進正式主檔，之後仍讀得到', async () => {
+  const f = fakeIDB(sample());
+  const s = quiet(undefined, { indexedDB: f.indexedDB });
+  await s.load();
+  const p = await s.patch((w) => { f.upgrade(); w.setFlag('flag_f024_x', true); });
+  assert.equal(p.ok, true);
+  assert.equal(p.persistent, true, '已存進正式主檔');
+  assert.equal(JSON.parse(f.stored()).world_flags.flag_f024_x, true);
+  assert.equal((await s.load()).doc.world_flags.flag_f024_x, true, '降級後仍以這份內容繼續');
 });

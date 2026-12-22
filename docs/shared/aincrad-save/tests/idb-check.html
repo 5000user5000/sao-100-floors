@@ -64,6 +64,24 @@ try {
   const vp = await vb.patch(w => w.setFlag('flag_f024_b', true));
   ok(vr.status === 'unavailable' && vp.ok && vp.persistent === false && leg2.get('sao_save_state') === stale && reads <= 1, 'version-blocked database: no legacy import, no mirror');
   indexedDB.deleteDatabase(n3);
+
+  // 別的分頁用版本 2 升級同名資料庫：舊連線要關閉，不擋升級；正在寫的那一筆照常存好，之後的寫入降級
+  const upgrade = (n) => new Promise((res, rej) => { const q = indexedDB.open(n, 2); q.onblocked = () => res('blocked'); q.onsuccess = () => { const g = q.result.transaction(STORE).objectStore(STORE).get(SLOT); g.onsuccess = () => { q.result.close(); res(JSON.parse(g.result)); }; }; q.onerror = () => rej(q.error); });
+  for (const busy of [false, true]) {
+    const n4 = `${name}-vc-${busy}`;
+    const ad4 = idbAdapter({ name: n4 });
+    await ad4.update(() => ({ puts: [[SLOT, JSON.stringify(createDefault(24, 'KEEP'))]] }));
+    let notes = 0, up = null;
+    const s = openSave({ floor: 24, adapter: ad4, legacy: null, channel: null, dev: false, onStorageIssue: () => notes++ });
+    await s.load();
+    const first = busy ? await s.patch(w => { up ||= upgrade(n4); w.setFlag('flag_f024_vc', true); }) : null;
+    const main = await (up ||= upgrade(n4));
+    const next = await s.patch(w => w.setFlag('flag_f024_vc2', true));
+    const seen = (await s.load()).doc.world_flags;
+    ok(main !== 'blocked' && main.player.handle === 'KEEP' && next.ok && next.persistent === false && notes === 1 && seen.flag_f024_vc2 === true
+      && (!busy || (first.persistent === true && main.world_flags.flag_f024_vc === true && seen.flag_f024_vc === true)), `database upgraded by another tab (${busy ? 'while writing' : 'idle'}): not blocked, session degraded once`);
+    indexedDB.deleteDatabase(n4);
+  }
 } catch (e) { ok(false, 'exception ' + e); }
 indexedDB.deleteDatabase(name);
 document.getElementById('out').textContent = out.join('\n');

@@ -367,7 +367,12 @@ export function idbAdapter({ indexedDB = globalThis.indexedDB, name = DB_NAME } 
     if (!indexedDB) throw new Error('IndexedDB is not available');
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-    r.onsuccess = () => res(r.result);
+    r.onsuccess = () => {
+      const d = r.result;
+      // 別的分頁要升級資料庫：關掉這條連線，免得擋住新版。進行中的交易照常完成，之後的讀寫會出錯，走降級流程
+      d.onversionchange = () => d.close();
+      res(d);
+    };
     r.onerror = () => rej(r.error);
   }));
   return {
