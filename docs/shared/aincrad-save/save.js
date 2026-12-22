@@ -194,8 +194,8 @@ function makeWriter(doc, me, floor, log) {
   const keyIds = () => new Set(doc.key_items.map((k) => k.item_id));
   // 關鍵物品有兩個位置：最上層 key_items[]，或舊資料在 inventory.items 標了 key_item: true
   const isKey = (id) => keyIds().has(id) || doc.inventory.items.some((it) => it.item_id === id && it.key_item === true);
-  // 穿在身上的東西是否還在：劇情物品，或背包裡分類為裝備的同 ID 物品
-  const wearable = (id) => isKey(id) || doc.inventory.items.some((it) => it.item_id === id && it.category === 'equipment');
+  // 穿在身上的東西是否還在：劇情物品（含還沒標記、沒分類的舊資料），或背包裡分類為裝備的同 ID 物品
+  const wearable = (id) => hasKeyItem(doc, id) || doc.inventory.items.some((it) => it.item_id === id && it.category === 'equipment');
   // 移除物品後呼叫（was：移除前的 wearable）。最後一件沒了，或同 ID 完全沒了，就在同一次寫入裡卸下
   const unequipGone = (id, was) => {
     if (wearable(id) || (!was && doc.inventory.items.some((it) => it.item_id === id))) return;
