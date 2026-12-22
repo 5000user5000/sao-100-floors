@@ -70,6 +70,7 @@ if (!lowSpec) {
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 10, far: 300 });
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
+  sun.shadow.intensity = 0.72; sun.shadow.radius = 3; // 影子不壓死黑：留三成受光、邊緣再柔一點
 }
 scene.add(hemi, sun, sun.target);
 
@@ -231,7 +232,7 @@ const buildMs = performance.now() - t0;
 
 // 玩家：簡化人形（黑色長外套＋背劍）
 const player = new T.Group();
-player.add(blobShadow(2.4)); // 目標卡 plaza P0：人物腳下軟陰影
+{ const b = blobShadow(1.5); b.material = b.material.clone(); b.material.opacity = 0.38; player.add(b); } // 人物腳下接觸影：小而淡（原 2.4 全黑太重）
 const playerRim = { value: 0 };
 {
   // 身體各部位合併為單一頂點色網格（省繪製呼叫）
