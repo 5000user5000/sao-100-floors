@@ -37,8 +37,8 @@ void main() {
   else if (kind == 4.) { vec3 m = mark(vec2(1., 0.), uv + (texture2D(uMarks, uv * .4 + t * .07 + seed).g - .5) * .16); a = m.r * smoothstep(1., .35, d); col *= uAmb + uSun * (.3 + m.b * .5); soft = smoothstep(0., 1.4, vW.y - vGround); }
   else if (kind == 5.) { a = smoothstep(1., .6, d); float h = smoothstep(.55, .05, length(p - vec2(-.25, .35))); col = col * lit * (.55 + .45 * p.y) + (uAmb + uSun) * h * .8; a *= .55 + h * .45; }
   else if (kind == 6.) { float w = smoothstep(1., 0., abs(p.x)); a = w * w * smoothstep(-1., .7, p.y) * smoothstep(1., .75, p.y); col = mix(col, vec3(1.), w * .5) * 2.6; }
-  else if (kind == 7.) { float r = .25 + .7 * (1. - pow(1. - t, 2.6)), n = texture2D(uMarks, uv * .5 + seed).g; a = exp(-pow((d - r - (n - .5) * .16) / mix(.07, .018, t), 2.)) * smoothstep(.3, .62, n + .12); a += .12 * smoothstep(r - .3, r, d) * step(d, r) * n; col *= 1.5; }
-  else if (kind == 8.) { float r = .1 + .85 * t, w = .035; a = exp(-pow((d - r) / w, 2.)) + .55 * exp(-pow((d - r * .72) / w, 2.)) + .3 * exp(-pow((d - r * .46) / w, 2.)); a *= .75 + .25 * sin(atan(p.y, p.x) * 3. + seed * 9.); col *= lit; }
+  else if (kind == 7.) { float r = .25 + .7 * (1. - pow(1. - t, 2.6)), n = texture2D(uMarks, uv * .5 + seed).g; a = exp(-pow(abs((d - r - (n - .5) * .16) / mix(.07, .018, t)), 2.)) * smoothstep(.3, .62, n + .12); a += .12 * smoothstep(r - .3, r, d) * step(d, r) * n; col *= 1.5; }
+  else if (kind == 8.) { float r = .1 + .85 * t, w = .035; a = exp(-pow(abs((d - r) / w), 2.)) + .55 * exp(-pow(abs((d - r * .72) / w), 2.)) + .3 * exp(-pow(abs((d - r * .46) / w), 2.)); a *= .75 + .25 * sin(atan(p.y, p.x) * 3. + seed * 9.); col *= lit; }
   else if (kind == 9.) { float e = max(abs(p.x) * 1.9 + abs(p.y) * .35 * seed, abs(p.y) + p.x * .3 * seed); a = smoothstep(.95, .8, e); col *= lit * (.6 + .5 * step(0., p.x + p.y * .4)); }
   else { vec3 m = mark(vec2(0., 1.), vec2(uv.x, uv.y)); a = m.r * smoothstep(1., .3, abs(p.x)) * smoothstep(1., .2, abs(p.y)); col *= lit; }
   a = clamp(a, 0., 1.) * vCol.a * soft; if (a < .003) discard;
@@ -68,7 +68,7 @@ const MARK_F = /* glsl */`uniform sampler2D uMarks; uniform float uK, uArc, uTim
 void main() {
   vec2 p = vUv * 2. - 1.; float d = length(p), a = atan(p.x, -p.y), h = uArc * .5; if (d > 1. || abs(a) > h) discard; // -y 為正前方
   float side = uArc > 6. ? 9. : (h - abs(a)) * d, px = .09 / uR, rim = smoothstep(1. - px * 2., 1. - px, d) + smoothstep(px * 1.6, px * .6, side);
-  float n = texture2D(uMarks, p * uR * .045 + uTime * .03).g, fill = smoothstep(uK + .01, uK - .02, d), front = exp(-pow((d - uK) / (px * 2.), 2.)) * step(d, uK + px * 4.);
+  float n = texture2D(uMarks, p * uR * .045 + uTime * .03).g, fill = smoothstep(uK + .01, uK - .02, d), front = exp(-pow(abs((d - uK) / (px * 2.)), 2.)) * step(d, uK + px * 4.);
   float hatch = smoothstep(.55, .75, sin((p.x + p.y) * uR * 5.) * .5 + .5);
   float o = .13 + fill * (.24 + n * .2) + hatch * .08 + clamp(rim, 0., 1.) * .8 + front * .75; vec3 c = mix(vec3(.85, .12, .03), vec3(1., .62, .22), clamp(front + rim * .35, 0., 1.)) * (1. + front);
   gl_FragColor = vec4(c, clamp(o, 0., .95));
@@ -163,16 +163,17 @@ export function createVfx(scene, { quality = 'medium', reduce = () => false } = 
 }
 
 const FULL = /* glsl */`varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }`;
-/** 後製：四階降採樣光暈、最多三道折射震波、輕度調色與暗角。低畫質不啟用。 */
+/** 無效值（NaN）與極端亮點先擋下，避免單一壞像素被光暈放大。
+ *  後製：四階降採樣光暈、最多三道折射震波、輕度調色與暗角。低畫質不啟用。 */
 export function createPost(renderer, { warm = [1, 1, 1], shade = [1, 1, 1], bloom = .5, contrast = 1.05, saturation = 1 } = {}) {
   const rt = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, ...o }), main = rt({ samples: 4 }), down = [0, 1, 2, 3].map(() => rt({ depthBuffer: false })), up = [0, 1, 2].map(() => rt({ depthBuffer: false }));
   const quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))); quad.frustumCulled = false; const cam = new THREE.Camera();
   const mat = (f, u) => new THREE.ShaderMaterial({ vertexShader: FULL, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false }), tx = () => ({ value: null }), px = () => ({ value: new THREE.Vector2() });
-  const dm = mat(`uniform sampler2D a; uniform vec2 p; uniform float first; varying vec2 vUv; vec3 s(vec2 o){ return min(texture2D(a, vUv + o * p).rgb, vec3(9.)); } void main(){ vec3 c = s(vec2(0.))*.25 + (s(vec2(1.))+s(vec2(-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.)))*.125 + (s(vec2(2.,0.))+s(vec2(-2.,0.))+s(vec2(0.,2.))+s(vec2(0.,-2.)))*.0625; if(first>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.95,2.1,l); } gl_FragColor=vec4(c,1.); }`, { a: tx(), p: px(), first: { value: 0 } });
+  const dm = mat(`uniform sampler2D a; uniform vec2 p; uniform float first; varying vec2 vUv; vec3 ok(vec3 c){ return vec3(c.r > 0. ? min(c.r, 64.) : 0., c.g > 0. ? min(c.g, 64.) : 0., c.b > 0. ? min(c.b, 64.) : 0.); } vec3 s(vec2 o){ return min(ok(texture2D(a, vUv + o * p).rgb), vec3(9.)); } void main(){ vec3 c = s(vec2(0.))*.25 + (s(vec2(1.))+s(vec2(-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.)))*.125 + (s(vec2(2.,0.))+s(vec2(-2.,0.))+s(vec2(0.,2.))+s(vec2(0.,-2.)))*.0625; if(first>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.95,2.1,l); } gl_FragColor=vec4(c,1.); }`, { a: tx(), p: px(), first: { value: 0 } });
   const um = mat(`uniform sampler2D a, b; uniform vec2 p; varying vec2 vUv; void main(){ vec3 c=vec3(0.); for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) c+=texture2D(a,vUv+vec2(x,y)*p).rgb*(x==0?2.:1.)*(y==0?2.:1.); gl_FragColor=vec4(c/16.*.8+texture2D(b,vUv).rgb,1.); }`, { a: tx(), b: tx(), p: px() });
-  const fm = mat(`uniform sampler2D a, b; uniform vec4 w[3]; uniform float ws[3]; uniform float asp, bl, con, sat; uniform vec3 warm, shade; varying vec2 vUv;
+  const fm = mat(`uniform sampler2D a, b; uniform vec4 w[3]; uniform float ws[3]; uniform float asp, bl, con, sat; uniform vec3 warm, shade; varying vec2 vUv; vec3 ok(vec3 c){ return vec3(c.r > 0. ? min(c.r, 64.) : 0., c.g > 0. ? min(c.g, 64.) : 0., c.b > 0. ? min(c.b, 64.) : 0.); }
     void main(){ vec2 uv=vUv, off=vec2(0.); float tint=0.; for(int i=0;i<3;i++){ if(ws[i]<=0.) continue; vec2 d=(vUv-w[i].xy)*vec2(asp,1.); float l=length(d)+1e-5, q=(l-w[i].z)/w[i].w, r=exp(-q*q*3.); off+=d/l*r*ws[i]*vec2(1./asp,1.); tint+=r*ws[i]; }
-    vec3 c=vec3(texture2D(a,uv-off*1.12).r,texture2D(a,uv-off).g,texture2D(a,uv-off*.88).b)+texture2D(b,uv-off).rgb*bl; c+=tint*.35; float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,sat); c*=mix(shade,warm,smoothstep(.02,.8,l)); vec2 v=vUv-.5; c*=1.-dot(v,v)*.42; gl_FragColor=vec4(max(c,0.),1.);
+    vec3 c=ok(vec3(texture2D(a,uv-off*1.12).r,texture2D(a,uv-off).g,texture2D(a,uv-off*.88).b))+texture2D(b,uv-off).rgb*bl; c+=tint*.35; float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,sat); c*=mix(shade,warm,smoothstep(.02,.8,l)); vec2 v=vUv-.5; c*=1.-dot(v,v)*.42; gl_FragColor=vec4(max(c,0.),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     gl_FragColor.rgb=clamp((gl_FragColor.rgb-.5)*con+.5,0.,1.); }`, { a: tx(), b: tx(), w: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, ws: { value: [0, 0, 0] }, asp: { value: 1 }, bl: { value: bloom }, con: { value: contrast }, sat: { value: saturation }, warm: { value: new THREE.Vector3(...warm) }, shade: { value: new THREE.Vector3(...shade) } });

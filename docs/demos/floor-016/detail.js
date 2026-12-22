@@ -65,7 +65,7 @@ export function waterMaterial(land, ripple, { deep = 0x0d1f19, shallow = 0x4a5a3
     Object.assign(q.uniforms, U); WORLD_V(q); q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vWp; uniform sampler2D uLand, uNoise, uRip; uniform float uT, uRain; uniform vec3 uDeep, uShal, uScum; float wFoam, wScum, wDep; ${land.glsl}
       vec2 rn(vec2 u){ return texture2D(uRip, u).xy * 2. - 1.; }
-      vec2 drops(vec2 p, float s){ vec2 c = floor(p), f = fract(p) - .5; float h = fract(sin(dot(c, vec2(127.1, 311.7)) + s) * 43758.5), k = fract(uT * .9 + h); vec2 o = f - (vec2(fract(h * 7.3), fract(h * 13.7)) - .5) * .4; float d = length(o), r = k * .42; return o / (d + .01) * sin((d - r) * 46.) * exp(-pow((d - r) * 14., 2.)) * (1. - k); }`)
+      vec2 drops(vec2 p, float s){ vec2 c = floor(p), f = fract(p) - .5; float h = fract(sin(dot(c, vec2(127.1, 311.7)) + s) * 43758.5), k = fract(uT * .9 + h); vec2 o = f - (vec2(fract(h * 7.3), fract(h * 13.7)) - .5) * .4; float d = length(o), r = k * .42; return o / (d + .01) * sin((d - r) * 46.) * exp(-pow(abs(d - r) * 14., 2.)) * (1. - k); }`)
       .replace('#include <color_fragment>', `
       vec2 w = vWp.xz; wDep = max(0., -landAt(w).r); float n1 = texture2D(uNoise, w * .035 + uT * .004).g, n2 = texture2D(uNoise, w * .17 - uT * .008).g, n3 = texture2D(uNoise, w * .62 + uT * vec2(.012, -.009)).g;
       float shore = wDep + (n2 - .5) * .13; wFoam = smoothstep(.13, .015, shore) * smoothstep(.42, .62, n3 + .16 * sin(uT * .9 + n1 * 14.)); wFoam = max(wFoam, smoothstep(.022, 0., abs(shore - .19 - .025 * sin(uT * .8 + n1 * 20.))) * smoothstep(.48, .64, n3) * .4);
@@ -87,7 +87,7 @@ export function portalMesh(r, color = 0x59b8ff) {
   const u = { uN: { value: noise() }, uT: { value: 0 }, uC: { value: new THREE.Color(color) } };
   const m = new THREE.Mesh(new THREE.CircleGeometry(r * 1.12, 64), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec2 p; void main(){ p = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: /* glsl */`varying vec2 p; uniform sampler2D uN; uniform float uT; uniform vec3 uC;
     void main(){ float d = length(p) * 1.12, a = atan(p.y, p.x) / 6.28318; float tw = a * 2. + (1. - d) * 1.1 - uT * .05, l = log(d + .06) * .42 + uT * .06; float n = texture2D(uN, vec2(tw, l)).g, f = texture2D(uN, vec2(tw * 2. + .3, l * 2.1 + n * .35)).g;
-    float s = smoothstep(.38, .72, n * .6 + f * .5), rim = d + (f - .5) * .22, e = exp(-pow((rim - .95) / .07, 2.)), core = exp(-d * d * 7.); float al = clamp((.3 + s * .6) * smoothstep(1.02, .9, rim) + e, 0., 1.) * smoothstep(1.12, 1.06, d);
+    float s = smoothstep(.38, .72, n * .6 + f * .5), rim = d + (f - .5) * .22, e = exp(-pow(abs(rim - .95) / .07, 2.)), core = exp(-d * d * 7.); float al = clamp((.3 + s * .6) * smoothstep(1.02, .9, rim) + e, 0., 1.) * smoothstep(1.12, 1.06, d);
     vec3 c = uC * (.12 + s * .75) + mix(uC, vec3(1.), .5) * (e * 1.1 + core * .55 + smoothstep(.75, 1., s) * .35); gl_FragColor = vec4(c, al);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

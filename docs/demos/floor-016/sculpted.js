@@ -30,12 +30,14 @@ export function sculptMat({ micro: kind = 'pore', bump = .012, rep = 3, metal = 
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vObj, vObjN;\n${spine ? BEND : ''}`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nvObj = position; vObjN = normal;\n${spine ? 'vec3 bentP = position; bend(bentP, objectNormal);' : ''}`).replace('#include <begin_vertex>', spine ? 'vec3 transformed = bentP;' : '#include <begin_vertex>');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj, vObjN; uniform sampler2D tMicro; uniform vec4 uMic; float microH;')
-      .replace('#include <color_fragment>', `vec3 w3 = pow(abs(normalize(vObjN)), vec3(4.)); w3 /= w3.x + w3.y + w3.z; vec3 q3 = vObj * uMic.x;
-        microH = texture2D(tMicro, q3.zy).r * w3.x + texture2D(tMicro, q3.xz).r * w3.y + texture2D(tMicro, q3.xy).r * w3.z; microH = mix(microH, .72, smoothstep(.5, .66, min(vColor.r, min(vColor.g, vColor.b * 1.12))) * .85); diffuseColor.rgb *= pow(vColor.rgb, vec3(2.2)) * mix(.72, 1.12, microH);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vColor.a + (.5 - microH) * .18 - uMic.w, .08, 1.);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uMic.z * (1. - smoothstep(.45, .66, vColor.a));')
+      .replace('#include <color_fragment>', `vec4 vc = clamp(vColor, 0., 1.); // MSAA 邊緣像素的內插值會外推成負數，直接取次方會得到 NaN
+        vec3 w3 = abs(vObjN) + 1e-3; w3 *= w3; w3 *= w3; w3 /= w3.x + w3.y + w3.z; vec3 q3 = vObj * uMic.x;
+        microH = texture2D(tMicro, q3.zy).r * w3.x + texture2D(tMicro, q3.xz).r * w3.y + texture2D(tMicro, q3.xy).r * w3.z; microH = mix(microH, .72, smoothstep(.5, .66, min(vc.r, min(vc.g, vc.b * 1.12))) * .85); diffuseColor.rgb *= pow(vc.rgb, vec3(2.2)) * mix(.72, 1.12, microH);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vc.a + (.5 - microH) * .18 - uMic.w, .08, 1.);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = uMic.z * (1. - smoothstep(.45, .66, vc.a));')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); float fade = clamp(1.6 - length(vViewPosition) * .03, 0., 1.); vec2 dh = vec2(dFdx(microH), dFdy(microH)) * uMic.y * fade; vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2)); }`);
+        if (!(dot(normal, normal) > .5)) normal = normalize(vViewPosition);
+        { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); float fade = clamp(1.6 - length(vViewPosition) * .03, 0., 1.); vec2 dh = vec2(dFdx(microH), dFdy(microH)) * uMic.y * fade; vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; vec3 bn = abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2); float bl = length(bn); if (bl > 0.) normal = bn / bl; }`);
   };
   m.customProgramCacheKey = () => 'sculpt' + (spine ? 1 : 0); return m;
 }
