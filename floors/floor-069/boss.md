@@ -6,7 +6,7 @@ name_en: "The Four Pillar Echoes (Katana, Spear, Sword, Axe)"
 archetype: "人形 ×4（可對話的遺響）"
 ai_assisted: true
 ai_role: "Claude 協助將層主 #739 的 Boss 構想整理成文件；戰鬥設計與數值待層主決定"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 👹 Boss 檔案：四柱守層遺響
