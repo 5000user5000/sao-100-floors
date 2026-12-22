@@ -214,7 +214,7 @@ export function createPoser(body, hero, {sole}) {
     return {main,across,side,palm:V().crossVectors(across,main).multiplyScalar(s)};
   }
   const about = (x,y,z,degrees) => new T.Quaternion().setFromAxisAngle(V(x,y,z),degrees*rad);
-  function torso({hips:[f,u,r],lean,twist,yaw,tilt,bank,nod = 0}) {
+  function torso({hips:[f,u,r],lean,twist,yaw,tilt,bank,nod = 0,cock = 0}) {
     const whole = about(0,0,1,bank).multiply(about(1,0,0,lean)).multiply(about(0,1,0,twist));
     const low = about(0,1,0,yaw).multiply(about(0,0,1,-tilt)), part = (k,own = 0) => unit.clone().slerp(low,own).multiply(unit.clone().slerp(whole,k));
     const hips = rest.hips.p.clone().add(model([f,r,u]));
@@ -223,7 +223,8 @@ export function createPoser(body, hero, {sole}) {
     if (bones.spine !== bones.chest) turned('spine',part(.65,.5));
     turned('chest',whole);
     if (bones.neck) turned('neck',about(1,0,0,nod*.6).multiply(part(.45)));
-    turned('head',about(1,0,0,nod).multiply(part(.2)));
+    // cock: the head leans to one side (degrees, towards its own right positive), for a picture.
+    turned('head',about(0,0,1,cock).multiply(about(1,0,0,nod)).multiply(part(.2)));
   }
   // foot: [forward, up, right] from standing, pitch with toes down positive, toes out to the right, bend of the toes.
   function leg(s, [f,u,r,pitch,toe,bend]) {

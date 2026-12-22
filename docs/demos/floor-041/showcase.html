@@ -26,6 +26,7 @@
 <main>
   <nav aria-label="素材清單">
     <input id="search" type="search" aria-label="搜尋素材" placeholder="載入素材中">
+    <label class="lod-filter"><input type="checkbox" id="lod-only">只顯示支援 LOD 的素材</label>
     <div id="catalogue"></div>
     <p id="empty" hidden>找不到相符素材</p>
   </nav>
@@ -58,7 +59,7 @@
     <div id="levels">
       <h2>細節層級</h2><div id="lod"></div>
       <label for="distance">模擬相機距離 <output id="metres"></output></label>
-      <input id="distance" type="range" min="1" max="110" value="8">
+      <input id="distance" type="range" min="1" max="180" value="8">
     </div>
     <dl><dt>模型高度</dt><dd id="height"></dd><dt>三角形</dt><dd id="tris"></dd></dl>
     <div id="assembly" hidden><h2>組成素材</h2><div id="parts"></div></div>

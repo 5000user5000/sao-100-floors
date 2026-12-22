@@ -22,7 +22,8 @@ class Quiet(Handler):
 
 
 def check(browser, url, out=None):
-    game = Game(browser, url, query="?map=review")
+    # winter=off: the year-end event plays its own town piece, so the calendar must not decide this check.
+    game = Game(browser, url, query="?map=review&winter=off")
     page = game.page
     page.evaluate("window.slot=2")
 

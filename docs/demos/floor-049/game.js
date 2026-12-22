@@ -1,12 +1,16 @@
 // Floor 049 core: shared state, scene registry, main loop, HUD shell. See CONTRACT.md.
 // Features never import this file: they receive the game object G in install(G).
 import {loadSpec} from './world-data.js';
-import {phaseAt, tempAt, totalMetres, stoneAt} from './world-engine.js';
+import {phaseAt, tempAt, stoneAt} from './world-engine.js';
+import {walkEnd} from './render/terrain.js';
 import * as I18N from './i18n.js';
 import FEATURES from './features/manifest.js';
 import {createApp3D} from './app3d.js';
 import {loadDeps} from './deps3d.js';
 import {mountTouch} from './touch3d.js';
+import {mountMinimap} from './minimap.js';
+import {mountMenu} from './menu.js';
+import {launchLinkStartLogin} from '../../shared/link-start-login.js';
 
 const listeners = {}, scenes = {}, flagDefaults = {};
 let booted = false;
@@ -168,15 +172,27 @@ G.tick = function(dtReal){
   G.emit('tick', G.frame);
 };
 
+let introOn = false;   // the LINK START login is on screen: its ID field must not drive the game (Space, digits, F ...)
 addEventListener('keydown', e => {
+  if (introOn) return;
   G.emit('key', e);
   const sc = scenes[G.state.scene];
   if (sc && sc.key) sc.key(G, e);
 });
 
+/** The shared LINK START login in front of the world. The game underneath is inert until it ends; it is started below, after the world is ready, so the 60x clock does not run while the player types an ID. */
+function startLogin(){
+  const shell = ['stage', 'ui', 'overlay-root', 'sao-seo-backlink'].map($);
+  introOn = true; shell.forEach(el => { el.inert = true; });
+  return launchLinkStartLogin({floorNumber: 49, floorTitle: I18N.t('core.login.title'), allowCustomId: true, muted: true})
+    .finally(() => { introOn = false; shell.forEach(el => { el.inert = false; }); });
+}
+
 async function boot(){
   I18N.initLangToggle();
   I18N.applyDom();
+  const q = new URLSearchParams(location.search);
+  const login = q.get('linkstart') === '0' || q.has('debug') ? null : startLogin();   // same switch-off as floor 80: automation and debug skip it
   const {spec, source} = await loadSpec();
   G.spec = spec; G.source = source;
   G.size = {w: 0, h: 0};
@@ -203,7 +219,7 @@ async function boot(){
   I18N.onChange(l => G.emit('lang:change', l));
   G.reset();                      // wipes whatever install() set: install registers, it does not play
   const raw = store.read();
-  const sc = raw && restore(G.state, raw, {sceneIds: Object.keys(scenes), maxMetres: totalMetres(G.spec)});
+  const sc = raw && restore(G.state, raw, {sceneIds: Object.keys(scenes), maxMetres: walkEnd(G.spec)});
   if (raw && !sc) store.clear();  // unreadable or old-format save: start a new game quietly
   booted = true;
   G.setScene(sc || 'valley');
@@ -211,8 +227,9 @@ async function boot(){
   addEventListener('pagehide', save);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   mountTouch(G);
-  $('sidetoggle').onclick = () => document.body.classList.toggle('side-open');   // narrow screens, boss scene only (CSS)
-  G.on('scene:change', () => document.body.classList.remove('side-open'));
+  mountMinimap(G, app3d.cam);
+  mountMenu(G);
+  if (login) await login;
   app3d.start();
 }
 if (!new URLSearchParams(location.search).get('selftest')) boot();   // selftest imports this file for snapshot/restore only
