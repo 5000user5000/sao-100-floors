@@ -57,7 +57,7 @@ export async function startFloor() {
   }
   if (status === 'unusable' || status === 'readonly') return state; // 不要直接 patch；由 UI 提供匯出原文、重新開始或匯入
   // 本層有自己的舊存檔時，在這裡搬進來（MIGRATION.md「把本層的舊存檔搬進來」），並改用搬完的內容：
-  // const old = await moveOldSave(save); if (old.moved) doc = old.doc;
+  // const old = await moveOldSave(save, askPlayer); if (old.doc) doc = old.doc;
   if (getFlag(doc, 'flag_f021_soran_tune_heard') === true) { /* 給提示 */ }
 
   const r = await save.patch((w) => {          // 同步函式；在同一個交易裡讀最新、修改、寫回
@@ -107,6 +107,7 @@ await startFloor();
 | `mergeSkillSlots(slots)` | `slots` 要是陣列，每項是 `{skill_id, proficiency}`，`skill_id` 為非空字串、`proficiency` 為整數（否則丟 `TypeError`）。任一項熟練度不在 0～1000 就回傳 `false`、整批不寫。依 `skill_id` 和既有技能槽合併，已存在的取較大的熟練度，新的依輸入順序接在後面；同一批裡重複的 `skill_id` 也取較大值。存檔裡原本就有重複的 `skill_id` 時，這批有碰到的 ID 會把所有同 ID 項目都寫成同一個最大值，順序和擴充欄位照舊，不合併、不刪除；沒碰到的不動。**有任何改變才回傳 `true`，完全沒變回傳 `false`** |
 | `save.startTemp()`（session 方法，不是 Writer） | 舊鍵讀不到時，玩家同意後開暫存存檔；見上方「暫存模式」 |
 | `enterFloor({ scene, safePoint })`、`clearBoss()` | 只作用在本層。`enterFloor()` 記錄目前所在樓層，不會解鎖；只有 `clearBoss()` 會解鎖下一層。帶 `scene`、`safePoint`（字串或 null）任一個時，把 `progression.resume` 整個換成本層的位置，沒給的那個是 null；都不帶時，本層的 `resume` 保留，別層的刪掉。型別不對會丟 `TypeError`，這次 `patch` 不寫入 |
+| `once(name, fn, { afterRestart })` | 把本層的舊存檔搬進來，只做一次。沒搬過就執行 `fn(w)`（同步函式）、在同一次寫入記下來，回 `'ran'`；搬過回 `'already'`；玩家全部重新開始過、本層還沒搬時回 `'restarted'`，不執行，問過玩家後帶 `afterRestart: true` 再呼叫。`fn` 丟錯時整筆不寫、不留紀錄。每層的名稱各自分開。寫法見 [MIGRATION.md](MIGRATION.md)「把本層的舊存檔搬進來」 |
 | `addLastAttackBonus(id)` | 記錄拿到的最後一擊獎勵（LA）ID，只增不減、自動去重；獎勵物品本身仍用 `addItem` 放進背包 |
 
 ### 角色欄位怎麼寫
@@ -228,7 +229,7 @@ await save.patch((w) => {
 - `await save.exportJSON()`：回傳同一份內容的字串，不下載；沒有存檔或讀不到時是 `null`。
 - `await save.exportFile()`：下載 `.sao.json` 備份，不會改動存檔。回傳 `{ ok, filename, bytes, restorable, reason }`，`bytes` 是實際檔案的位元組數（中文一個字 3 位元組）。`restorable` 表示這一版的 `importFile` 是否接受這份檔案的大小、格式和版本（不保證別的裝置有足夠空間）。不接受時照樣下載原文讓玩家救援，但 `restorable: false`，`reason` 是 `too large`（超過 5 MB）、`newer-major`（主版本較新）或 `unusable:<原因>`（壞掉、欄位不合），備份提醒也不會因此取消。正式主檔是空的、舊鍵有內容時，匯出的是舊鍵原文，結果多帶 `source: 'legacy'`；舊鍵讀不到時回 `unavailable`（`reason: 'legacy-unreadable'`）。備份提醒只針對能正常載入的進度；救援檔能否匯回看 `restorable`，壞檔或新版存檔先照 `load()` 的狀態處理。
 - `save.importFile(file, { confirmed: true })`：匯入 `.sao.json`（`<input type=file>` 選到的檔案）。必須先讓玩家確認。原本的存檔會移到隔離區（`quarantine-<時間>-<流水號>-<亂數>`，同一毫秒替換兩次也不會互相蓋掉），不會刪除。壞掉的檔案、超過 5 MB 的檔案，或主版本較新的存檔都會被拒絕，原存檔不變。
-- `save.replace(null, { confirmed: true })`：玩家明確選擇「重新開始」時使用，舊內容同樣移到隔離區。**會清掉所有樓層的進度**；只重來本層請用 `setWorld`、`clearFlag`，再用 `enterFloor({ scene: null, safePoint: null })` 清掉續玩位置。樓層有搬過舊存檔的，兩種重來都要照 MIGRATION.md 保留記號。匯入和重新開始都會把 `saved_at_iso` 換成現在的時間。
+- `save.replace(null, { confirmed: true })`：玩家明確選擇「重新開始」時使用，舊內容同樣移到隔離區。**會清掉所有樓層的進度**；只重來本層請用 `setWorld`、`clearFlag`，再用 `enterFloor({ scene: null, safePoint: null })` 清掉續玩位置。重新開始會在新存檔記下 `save_meta.restarted_at`，還沒搬過舊存檔的樓層會先問玩家才搬（見 `w.once`）。匯入和重新開始都會把 `saved_at_iso` 換成現在的時間。
 - `await save.backupStatus()`：回傳 `{ rev, exported_rev, exported_at, exported_restorable, exported_reason, changed_since_export, persistent }`。`exported_restorable` 是 `true`、`false`，或 `null`（沒有匯出紀錄，或舊版紀錄沒有記錄，視為未知）。`changed_since_export` 比對的是內容本身，不只是 `rev`（匯入另一份同 `rev` 的存檔、重新開始後都會變回 `true`）；上次匯出的檔案不能匯回或未知時也算沒有備份，讓樓層在打倒 Boss、拿到關鍵物品之後決定要不要問玩家「要不要匯出一份備份？」。不要自動跳出，也不要常常問。備份提醒只針對能正常載入的進度；救援檔能否匯回看 `restorable`，壞檔或新版存檔先照 `load()` 的狀態處理。
 
 ## 測試
