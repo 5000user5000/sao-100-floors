@@ -1312,7 +1312,7 @@ export const PRESET_DEFAULTS = Object.freeze({
   },
   atmosphere: { turbidity: 1.0, rayleigh: 1.0, exposure: 1.0, tint: '#ffffff', gradient: null },
   fog: { color: null, density: 0.00035, densityCurve: null, heightM: null, horizonHaze: 0.35 },
-  clouds: { coverage: 0.35, density: 0.8, speed: 1.0, altitudeM: 1800, windDeg: 70, color: '#ffffff' },   // speed × 8 m/s; windDeg = wind FROM
+  clouds: { coverage: 0.35, density: 0.8, speed: 1.0, altitudeM: 1800, windDeg: 70, color: '#ffffff', style: 'sculpted' },   // speed × 8 m/s; windDeg = wind FROM
   weather: { type: 'clear', intensity: 0 },
   stars: { brightness: 1.0, milkyWay: 1.0 },
   sun: { tint: '#ffffff', scale: 1.0, intensity: 1.0 },
@@ -1324,13 +1324,13 @@ export const PRESET_DEFAULTS = Object.freeze({
 // Preset fields that give a floor's projection a look of its own. Without any of them (and with no
 // locked or shifted hour) the projection is the real sky above, so dome and open sky are one sky.
 const DOME_LOOK_KEYS = ['atmosphere', 'clouds', 'stars', 'sun', 'moon'];
-/** True when a raw preset asks its projection to differ from the real sky. */
+/** True when a raw preset asks its projection to differ from the real sky (clouds.style only says how both are drawn). */
 function ownDomeLook(preset) {
   if (typeof preset.domeShowsReal === 'boolean') return !preset.domeShowsReal;   // already resolved
   const t = preset.time || {}, f = preset.fog || {}, d = preset.dome || {};
   const { fields } = presetFieldRules();
   return t.lock != null || (t.offsetHours || 0) !== 0
-    || DOME_LOOK_KEYS.some((k) => isObj(preset[k]) && Object.keys(preset[k]).some((field) => fields[k].includes(field)))
+    || DOME_LOOK_KEYS.some((k) => isObj(preset[k]) && Object.keys(preset[k]).some((field) => fields[k].includes(field) && field !== 'style'))
     || preset.specials?.aurora != null || f.color != null || f.horizonHaze != null || (d.seams || 0) > 0;
 }
 
@@ -1466,7 +1466,7 @@ function presetFieldRules() {
       'atmosphere.gradient': ['mix', ...GRADIENT_SETS],
       ...Object.fromEntries(GRADIENT_SETS.map((k) => [`atmosphere.gradient.${k}`, ['zenith', 'horizon']])),
       fog: ['color', 'density', 'densityCurve', 'heightM', 'horizonHaze'],
-      clouds: ['coverage', 'density', 'speed', 'altitudeM', 'windDeg', 'color'],
+      clouds: ['coverage', 'density', 'speed', 'altitudeM', 'windDeg', 'color', 'style'],
       weather: ['type', 'intensity'],
       stars: ['brightness', 'milkyWay'],
       sun: ['tint', 'scale', 'intensity'],
@@ -1477,7 +1477,7 @@ function presetFieldRules() {
     },
     flags: ['sample', 'edge.railing', 'specials.aurora.nightOnly'],
     texts: ['$schema', 'id', 'notes', 'name.zh', 'name.en'],
-    choices: [['weather.type', ['clear', 'rain', 'snow', 'fog']], ['dome.lightingFrom', ['dome', 'real']]]
+    choices: [['weather.type', ['clear', 'rain', 'snow', 'fog']], ['clouds.style', ['sculpted', 'soft']], ['dome.lightingFrom', ['dome', 'real']]]
   };
   return presetRules;
 }

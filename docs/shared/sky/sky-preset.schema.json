@@ -460,9 +460,16 @@
         },
         "color": {
           "$ref": "#/$defs/hex"
+        },
+        "style": {
+          "enum": [
+            "sculpted",
+            "soft"
+          ],
+          "description": "How clouds are drawn: 'sculpted' (default) = torn edges with a lit and a shaded side, 'soft' = the smooth clouds of v0.3. Also applies to the main cloud layer seen from below at the rim, and does not by itself give the projection a look of its own."
         }
       },
-      "description": "Projection only: no effect without a 'projection' area."
+      "description": "Projection only (except style): no effect without a 'projection' area."
     },
     "weather": {
       "type": "object",
