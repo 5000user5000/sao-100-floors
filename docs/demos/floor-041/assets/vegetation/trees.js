@@ -175,7 +175,7 @@ export function treeLibrary() {
   }
 }
 
-const edges = [15,40,80]
+const edges = [30,80,160]
 export function levelAt(distance, previous = -1) {
   // Avoid toggling at a boundary while walking.
   if (previous >= 0 && distance >= (edges[previous-1] ?? 0)-1 && distance < (edges[previous] ?? Infinity)+1)

@@ -2,7 +2,7 @@ import {residenceRelief,reliefMaterial} from './assets/architecture/residence.js
 import * as T from './three.module.min.js'
 
 const limits={house:[15000,4000,800,150],rock:[600,180,48,12],lamp:[1200,300,60,12]}
-export const edges={house:[24,60,130],rock:[18,52,110],lamp:[18,46,98]}
+export const edges={house:[48,120,260],rock:[36,104,220],lamp:[36,92,196]}
 export const detailLevel=(kind,distance)=>edges[kind].filter(c=>distance>c).length
 const cost=g=>(g.index?.count ?? g.attributes.position.count)/3
 
