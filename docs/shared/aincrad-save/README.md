@@ -66,12 +66,14 @@ await startFloor();
 |---|---|
 | `setFlag(name, v)`、`clearFlag(name)` | 只接受本層的 `flag_fNNN_*`；值只能是 boolean、string 或有限數字。每個旗標只由所屬樓層寫入，其他樓層只能讀，和 the-seed [RFC-0002](https://github.com/waterdolphinkiller/the-seed/issues/8) 的共用旗標規則相同（`fNNN` 對應那邊的 owner 區域） |
 | `world()`、`setWorld(obj)` | 本層的私有狀態 `floorNNN_world` |
-| `addItem(id, qty, {category, name_zh, name_en, durability, indestructible, …})`、`removeItem(id, qty)`、`count(id)` | 一般物品（裝備、消耗品、素材）。`id`、`qty` 只能用參數給，`qty` 要是正整數。關鍵物品一律拒絕（在 `key_items[]` 裡、或標了 `key_item: true` 的物品，不能賣、丟、拿去合成）；`indestructible: true` 只表示沒有耐久、不會毀損，照樣可以用掉、賣掉（和 `systems/stats/stats.schema.json` 的定義一致） |
-| `addKeyItem({item_id, name_zh, name_en})`、`hasKeyItem(id)` | 關鍵物品，放在最上層的 `key_items[]`；已經有就不重複加 |
-| `removeKeyItem(id, {reason})` | 只給劇情腳本用，必須寫原因，會記在 `save_meta.key_item_log`；也會移除過渡期留在 `inventory.items` 的關鍵物品（標了 `key_item: true`，或沒有 `key_item` 欄位的舊資料；標 `false` 的不算） |
+| `addItem(id, qty, {category, name_zh, name_en, durability, indestructible, …})`、`removeItem(id, qty)`、`count(id)` | 一般物品（裝備、消耗品、素材）。`id`、`qty` 只能用參數給，`qty` 要是正整數。新建的一筆會寫入 `key_item: false`。沒有 `key_item` 也沒有 `category` 的舊資料可能是劇情物品，`addItem` 不會併進去，而是另開一筆，所以同一 ID 可能分成兩筆，要數量請用 `count()`。關鍵物品一律拒絕（在 `key_items[]` 裡、或標了 `key_item: true` 的物品，不能賣、丟、拿去合成）；`indestructible: true` 只表示沒有耐久、不會毀損，照樣可以用掉、賣掉（和 `systems/stats/stats.schema.json` 的定義一致） |
+| `addKeyItem({item_id, name_zh, name_en})`、`hasKeyItem(id)` | 關鍵物品，放在最上層的 `key_items[]`；已經有就不重複加。背包裡同 ID 的一般物品不算劇情物品，留在原處、不會被搬走 |
+| `removeKeyItem(id, {reason})` | 只給劇情腳本用，必須寫原因，會記在 `save_meta.key_item_log`；也會移除過渡期留在 `inventory.items` 的關鍵物品（標了 `key_item: true`，或沒有 `key_item` 也沒有 `category` 的舊資料；一般物品不算） |
 | `equip(slot, id)`、`addCrystals(kind, n)`、`setPlayer(partial)` | 共用的角色欄位 |
 | `enterFloor()`、`clearBoss()` | 只作用在本層。`enterFloor()` 只記錄目前所在樓層，不會解鎖；只有 `clearBoss()` 會解鎖下一層 |
 | `addLastAttackBonus(id)` | 記錄拿到的最後一擊獎勵（LA）ID，只增不減、自動去重；獎勵物品本身仍用 `addItem` 放進背包 |
+
+**自動卸下**：`removeItem`、`removeKeyItem` 移掉最後一件同 ID 的裝備或劇情物品，或背包裡已經沒有同 ID 的物品時，指著它的裝備欄會在同一次寫入裡設成 `null`。還有同 ID 的裝備或劇情物品時不動。
 
 寫回前會再檢查一次：別層的旗標、別層的 `floorNNN_world`、最上層的鍵和關鍵物品都沒有被動到，而且最後要寫的內容（含版本、修訂號）符合 `save-schema.json` 每個已定義的欄位；看不懂的擴充欄位照樣保留。不合格就整筆放棄，原本的存檔不變，`patch` 回傳 `{ ok: false, status: 'rejected', reason }`。`patch` 的回呼必須是同步函式。參數有效時，模組的方法不丟例外：存檔資料的問題回傳結果物件，儲存裝置的問題走上面的降級流程（`openSave` 收到不合法的樓層編號或 `fallback` 仍會丟出）。
 

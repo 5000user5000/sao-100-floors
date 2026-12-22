@@ -167,15 +167,17 @@ export function isUnlocked(doc, n) {
 }
 // 開發、試玩用：網址帶 ?dev=1 時略過解鎖檢查，而且整個 session 只讀不寫
 export const devFromURL = (search = globalThis.location?.search ?? '') => new URLSearchParams(search).get('dev') === '1';
+// 沒有 key_item 欄位、也沒有分類的舊資料：來路不明，可能是劇情物品。有分類或有標記的不算
+const isUntagged = (it) => !('key_item' in it) && !CATEGORIES.includes(it.category);
 function legacyKeyIndex(items, id) {
   if (!Array.isArray(items)) return -1;
   const marked = items.findIndex((it) => it.item_id === id && it.key_item === true && it.qty >= 1);
   if (marked >= 0) return marked;
-  return items.findIndex((it) => it.item_id === id && !('key_item' in it) && it.qty >= 1);
+  return items.findIndex((it) => it.item_id === id && isUntagged(it) && it.qty >= 1);
 }
 export function hasKeyItem(doc, id) {
   if (doc?.key_items?.some((k) => k.item_id === id)) return true;
-  // 過渡期：舊樓層可能把關鍵物品放在 inventory.items（標了 key_item: false 的一般物品不算）
+  // 過渡期：舊樓層可能把關鍵物品放在 inventory.items（標了 key_item: false、或已分類未標記的一般物品不算）
   return legacyKeyIndex(doc?.inventory?.items, id) >= 0;
 }
 export function itemsByTab(doc) {
@@ -192,6 +194,13 @@ function makeWriter(doc, me, floor, log) {
   const keyIds = () => new Set(doc.key_items.map((k) => k.item_id));
   // 關鍵物品有兩個位置：最上層 key_items[]，或舊資料在 inventory.items 標了 key_item: true
   const isKey = (id) => keyIds().has(id) || doc.inventory.items.some((it) => it.item_id === id && it.key_item === true);
+  // 穿在身上的東西是否還在：劇情物品，或背包裡分類為裝備的同 ID 物品
+  const wearable = (id) => isKey(id) || doc.inventory.items.some((it) => it.item_id === id && it.category === 'equipment');
+  // 移除物品後呼叫（was：移除前的 wearable）。最後一件沒了，或同 ID 完全沒了，就在同一次寫入裡卸下
+  const unequipGone = (id, was) => {
+    if (wearable(id) || (!was && doc.inventory.items.some((it) => it.item_id === id))) return;
+    for (const slot of EQUIP_SLOTS) if (doc.inventory.equipped[slot] === id) doc.inventory.equipped[slot] = null;
+  };
   const checkFlag = (name) => {
     if (!FLAG_RE.test(name)) throw new TypeError(`flag name must be flag_fNNN_snake_case: ${name}`);
     if (!name.startsWith(ownFlag)) throw new Error(`floor ${me} may only write ${ownFlag}*: ${name}`);
@@ -222,12 +231,13 @@ function makeWriter(doc, me, floor, log) {
       if (isKey(item_id)) throw new Error(`${item_id} is a key item; use addKeyItem`);
       if ('category' in extra && !CATEGORIES.includes(extra.category)) throw new TypeError(`category: ${extra.category}`);
       const unique = 'durability' in extra || 'enhance_level' in extra;
+      // 不併進沒標記也沒分類的舊資料：那可能是劇情物品，不能替它補分類或混進數量
       const stack = !unique && doc.inventory.items.find((it) =>
-        it.item_id === item_id && !('durability' in it) && !('enhance_level' in it));
+        it.item_id === item_id && !isUntagged(it) && !('durability' in it) && !('enhance_level' in it));
       if (stack) {
         stack.qty += qty;
-        for (const [k, v] of Object.entries(extra)) if (!(k in stack)) stack[k] = v; // 只補缺的欄位
-      } else doc.inventory.items.push({ item_id, qty, ...clone(extra) });
+        for (const [k, v] of Object.entries({ ...extra, key_item: false })) if (!(k in stack)) stack[k] = v; // 只補缺的欄位
+      } else doc.inventory.items.push({ item_id, qty, ...clone(extra), key_item: false });
     },
     removeItem(item_id, qty = 1) {
       if (!isInt(qty, 1)) throw new RangeError('qty must be a positive integer');
@@ -236,6 +246,7 @@ function makeWriter(doc, me, floor, log) {
       if (isKey(item_id))
         throw new Error(`${item_id} is a key item and cannot be sold, dropped or destroyed`);
       if (w.count(item_id) < qty) return false;
+      const was = wearable(item_id);
       let left = qty;
       const items = doc.inventory.items;
       for (let i = items.length - 1; i >= 0 && left > 0; i--) {
@@ -244,12 +255,13 @@ function makeWriter(doc, me, floor, log) {
         items[i].qty -= take; left -= take;
         if (items[i].qty === 0) items.splice(i, 1);
       }
+      unequipGone(item_id, was);
       return true;
     },
     addKeyItem({ item_id, name_zh, name_en }) {
       if (typeof item_id !== 'string' || !item_id) throw new TypeError('item_id');
       if (keyIds().has(item_id)) return false;
-      // 過渡期：若舊存檔把它放在 items，搬一個過來（不碰標了 key_item: false 的一般物品）
+      // 過渡期：若舊存檔把它放在 items，搬一個過來（不碰一般物品）
       const i = legacyKeyIndex(doc.inventory.items, item_id);
       if (i >= 0 && --doc.inventory.items[i].qty === 0) doc.inventory.items.splice(i, 1);
       const entry = { item_id, qty: 1, from_floor: floor, obtained_at_iso: new Date().toISOString() };
@@ -262,6 +274,7 @@ function makeWriter(doc, me, floor, log) {
     removeKeyItem(item_id, { reason } = {}) {
       if (typeof reason !== 'string' || !reason.trim()) throw new Error('removeKeyItem needs a story reason');
       const i = doc.key_items.findIndex((k) => k.item_id === item_id);
+      const was = wearable(item_id);
       if (i >= 0) {
         doc.key_items.splice(i, 1);
       } else {
@@ -270,6 +283,7 @@ function makeWriter(doc, me, floor, log) {
         if (j < 0) return false;
         if (--items[j].qty <= 0) items.splice(j, 1);
       }
+      unequipGone(item_id, was);
       log.push(item_id);
       const m = doc.save_meta;
       m.key_item_log = [...(m.key_item_log || []), { item_id, by: me, reason, at: new Date().toISOString() }].slice(-50);

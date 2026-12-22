@@ -115,19 +115,23 @@ test('關鍵物品：獨立儲存、不重複、不能賣不能丟，只有劇�
 
 test('一般物品：疊加、扣除、分類', async () => {
   const { adapter, s } = session(80, { raw: FIXTURE });
-  await s.patch((w) => {
+  const r = await s.patch((w) => {
     w.addItem('potion-basic', 2, { category: 'consumable' });
     w.addItem('ore-f080-cloudsteel', 4, { category: 'material' });
     w.addItem('blade-f080-test', 1, { category: 'equipment', durability: 300 });
     assert.equal(w.removeItem('potion-basic', 4), true);
     assert.equal(w.removeItem('potion-basic', 9), false, '不夠就不扣');
   });
+  assert.equal(r.ok, true, r.reason);
   const tabs = itemsByTab(stored(adapter));
-  assert.equal(tabs.consumable[0].qty, 1);
-  assert.equal(tabs.consumable[0].category, 'consumable', '補上缺的分類');
+  // 原本的 potion-basic 沒標記也沒分類（可能是舊劇情物品）：新發的另開一筆，扣除時先扣新的那筆
+  assert.equal(tabs.consumable.length, 0);
+  const potion = tabs.uncategorized.find((it) => it.item_id === 'potion-basic');
+  assert.equal(potion.qty, 1);
+  assert.equal('category' in potion, false, '舊資料不補分類');
   assert.equal(tabs.material[0].qty, 4);
   assert.equal(tabs.equipment[0].durability, 300);
-  assert.equal(tabs.uncategorized.length, 2, '舊物品沒有分類就放未分類');
+  assert.equal(tabs.uncategorized.length, 3, '舊物品沒有分類就放未分類');
   await rejected(s.patch((w) => w.addItem('x', 1, { category: 'key' })), /category/);
 });
 
@@ -913,8 +917,9 @@ test('舊資料標 key_item 的物品：一般 addItem、removeItem 都拒絕，
   await rejected(s.patch((w) => w.removeItem('quest', 1)), /key item/);
   assert.equal(await a.read(), raw);
   const ok = await s.patch((w) => w.addItem('ore', 3));
-  assert.equal(ok.ok, true, '一般堆疊照常');
-  assert.equal(ok.doc.inventory.items.find((it) => it.item_id === 'ore').qty, 5);
+  assert.equal(ok.ok, true, '一般物品照常可以加');
+  // 舊的 ore 沒標記也沒分類，不併進去
+  assert.deepEqual(ok.doc.inventory.items.filter((it) => it.item_id === 'ore').map((it) => it.qty), [2, 3]);
 });
 
 test('同一毫秒連續兩次確認替換：原檔和中間版本都留在隔離區', async () => {
@@ -1319,3 +1324,144 @@ for (const [label, odd] of Object.entries(oddErrors)) {
     assert.equal(typeof im.reason, 'string');
   });
 }
+
+// ---------- 移除後自動卸下、一般物品和舊劇情物品的區分 ----------
+// 回呼裡的 assert 失敗會被 patch 轉成 rejected，一定要在外面確認 ok
+const okPatch = async (s, fn) => {
+  const r = await s.patch(fn);
+  assert.equal(r.ok, true, r.reason);
+  return r;
+};
+const seeded = (items = [], equipped = {}, key_items = []) => {
+  const d = createDefault(80, 'T');
+  d.inventory.items = items;
+  d.key_items = key_items;
+  Object.assign(d.inventory.equipped, equipped);
+  return session(80, { raw: JSON.stringify(d) });
+};
+// 關掉 session，用同一個 adapter 重新開檔讀回
+const reopen = async (s, adapter) => {
+  s.close();
+  return (await openSave({ floor: 80, adapter, legacy: null, channel: null, dev: false }).load()).doc;
+};
+const story = { reason: 'story-turn-in' };
+
+test('移除最後一件裝備：指著它的欄位全部卸下，別的欄位不動；還有同 ID 裝備時不卸下', async () => {
+  const { adapter, s } = seeded();
+  await okPatch(s, (w) => {
+    for (const durability of [10, 20]) w.addItem('blade-x', 1, { category: 'equipment', durability });
+    w.addItem('boots-y', 1, { category: 'equipment' });
+    w.equip('main_hand', 'blade-x'); w.equip('off_hand', 'blade-x'); w.equip('boots', 'boots-y');
+  });
+  await okPatch(s, (w) => { assert.equal(w.removeItem('blade-x'), true); });
+  assert.equal(stored(adapter).inventory.equipped.main_hand, 'blade-x', '還有一把');
+  assert.equal(stored(adapter).inventory.equipped.off_hand, 'blade-x', '還有一把');
+  await okPatch(s, (w) => {
+    assert.equal(w.removeItem('blade-x', 2), false, '不夠就不扣');
+    assert.equal(w.get().inventory.equipped.main_hand, 'blade-x', '沒扣就不卸下');
+    assert.equal(w.removeItem('blade-x'), true);
+  });
+  const { equipped } = (await reopen(s, adapter)).inventory;
+  assert.deepEqual([equipped.main_hand, equipped.off_hand, equipped.boots], [null, null, 'boots-y']);
+});
+
+test('裝備沒了、只剩同 ID 素材時卸下；本來就不是裝備的，全部移除才卸下', async () => {
+  const mat = { item_id: 'x', qty: 2, category: 'material' };
+  const a = seeded([mat, { item_id: 'x', qty: 1, category: 'equipment' }], { main_hand: 'x' });
+  await okPatch(a.s, (w) => { assert.equal(w.removeItem('x'), true); });
+  assert.deepEqual(stored(a.adapter).inventory.items, [mat]);
+  assert.equal((await reopen(a.s, a.adapter)).inventory.equipped.main_hand, null);
+
+  const b = seeded([mat], { accessory: 'x' });
+  await okPatch(b.s, (w) => { assert.equal(w.removeItem('x'), true); });
+  assert.equal(stored(b.adapter).inventory.equipped.accessory, 'x');
+  await okPatch(b.s, (w) => { assert.equal(w.removeItem('x'), true); });
+  assert.equal((await reopen(b.s, b.adapter)).inventory.equipped.accessory, null);
+});
+
+test('劇情物品裝備後交出去：卸下，重新開檔仍是 null；同 ID 還有一般裝備時不卸下', async () => {
+  const { adapter, s } = seeded();
+  await okPatch(s, (w) => { assert.equal(w.addKeyItem({ item_id: 'relic' }), true); w.equip('main_hand', 'relic'); });
+  await okPatch(s, (w) => { assert.equal(w.removeKeyItem('relic', story), true); });
+  assert.equal((await reopen(s, adapter)).inventory.equipped.main_hand, null);
+
+  // 舊資料：還放在 items 裡的劇情物品
+  const old = seeded([{ item_id: 'relic', qty: 1, key_item: true }], { main_hand: 'relic' });
+  await okPatch(old.s, (w) => { assert.equal(w.removeKeyItem('relic', story), true); });
+  assert.equal((await reopen(old.s, old.adapter)).inventory.equipped.main_hand, null);
+
+  // 只剩同 ID 的素材，不算還能裝備
+  const mat = seeded([{ item_id: 'relic', qty: 2, category: 'material' }], { main_hand: 'relic' }, [{ item_id: 'relic', qty: 1 }]);
+  await okPatch(mat.s, (w) => { assert.equal(w.removeKeyItem('relic', story), true); });
+  assert.equal((await reopen(mat.s, mat.adapter)).inventory.equipped.main_hand, null);
+
+  const both = seeded([{ item_id: 'relic', qty: 1, category: 'equipment' }], { main_hand: 'relic' }, [{ item_id: 'relic', qty: 1 }]);
+  await okPatch(both.s, (w) => { assert.equal(w.removeKeyItem('relic', story), true); });
+  assert.equal((await reopen(both.s, both.adapter)).inventory.equipped.main_hand, 'relic');
+});
+
+test('addKeyItem 把裝著的舊資料搬進 key_items[]：玩家仍持有，不卸下', async () => {
+  const { adapter, s } = seeded([{ item_id: 'relic', qty: 1 }], { main_hand: 'relic' });
+  await okPatch(s, (w) => { assert.equal(w.addKeyItem({ item_id: 'relic' }), true); });
+  const d = await reopen(s, adapter);
+  assert.equal(d.inventory.items.length, 0);
+  assert.equal(d.key_items.length, 1);
+  assert.equal(d.inventory.equipped.main_hand, 'relic');
+});
+
+test('整筆被拒絕時裝備欄不動', async () => {
+  const { adapter, s } = seeded([{ item_id: 'x', qty: 1, category: 'equipment' }], { main_hand: 'x' });
+  await rejected(s.patch((w) => { w.removeItem('x'); throw new Error('stop'); }), /stop/);
+  assert.equal(stored(adapter).inventory.equipped.main_hand, 'x');
+});
+
+test('addItem 新建的物品寫入 key_item: false，不算劇情物品', async () => {
+  const { adapter, s } = seeded();
+  await okPatch(s, (w) => {
+    w.addItem('blade-x', 1, { category: 'equipment', durability: 43 });
+    w.addItem('plain', 1);
+    for (const id of ['blade-x', 'plain']) {
+      assert.equal(w.hasKeyItem(id), false);
+      assert.equal(w.removeKeyItem(id, story), false);
+    }
+  });
+  const d = await reopen(s, adapter);
+  assert.deepEqual(d.inventory.items.map((it) => it.key_item), [false, false]);
+  upstreamValid(d);
+});
+
+test('先有同 ID 一般裝備再發劇情物品：原裝備的耐久、強化和裝備欄都保留', async () => {
+  const general = { item_id: 'blade-x', qty: 1, category: 'equipment', durability: 43, enhance_level: 3 };
+  for (const it of [general, { ...general, key_item: false }]) {
+    const { adapter, s } = seeded([it], { main_hand: 'blade-x' });
+    await okPatch(s, (w) => {
+      assert.equal(w.hasKeyItem('blade-x'), false);
+      assert.equal(w.removeKeyItem('blade-x', story), false);
+      assert.equal(w.addKeyItem({ item_id: 'blade-x' }), true);
+      assert.equal(w.addKeyItem({ item_id: 'blade-x' }), false);
+    });
+    const d = await reopen(s, adapter);
+    assert.deepEqual(d.inventory.items, [it]);
+    assert.equal(d.key_items.length, 1);
+    assert.equal(d.inventory.equipped.main_hand, 'blade-x');
+  }
+});
+
+test('addItem 不併進沒標記也沒分類的舊資料：另開一筆，count 是總和', async () => {
+  const old = { item_id: 'x', qty: 2, x_note: 'keep' };
+  const { adapter, s } = seeded([old]);
+  await okPatch(s, (w) => {
+    w.addItem('x', 3, { category: 'material' });
+    w.addItem('x', 1);
+    assert.equal(w.count('x'), 6);
+  });
+  const d = await reopen(s, adapter);
+  assert.deepEqual(d.inventory.items, [old, { item_id: 'x', qty: 4, category: 'material', key_item: false }]);
+  assert.equal(hasKeyItem(d, 'x'), true, '舊資料仍是劇情物品候選');
+});
+
+test('已分類未標記的舊資料：照常堆疊，補上 key_item: false 和缺的欄位', async () => {
+  const { adapter, s } = seeded([{ item_id: 'x', qty: 2, category: 'material' }]);
+  await okPatch(s, (w) => { w.addItem('x', 1, { name_zh: '礦石' }); });
+  assert.deepEqual((await reopen(s, adapter)).inventory.items, [{ item_id: 'x', qty: 3, category: 'material', name_zh: '礦石', key_item: false }]);
+});

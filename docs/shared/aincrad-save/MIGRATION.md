@@ -8,7 +8,7 @@
 - 舊鍵可以先保留。共用存檔還沒有資料時，從舊鍵讀一次並寫進共用存檔；確認可以正常遊玩後，再由層主決定何時停用舊鍵。
 - 偏好設定（語言、音量、畫質、按鍵）、單層的最佳紀錄和 sessionStorage 的暫存狀態，都留在本地，不搬進共用存檔。
 - 打倒 Boss 時呼叫 `clearBoss()`，只有它會寫入 `cleared_bosses` 並解鎖下一層。
-- 劇情道具（交給 NPC 之前都不能賣、丟、拿去合成的東西）要明確標成關鍵物品：用 `addKeyItem()` 放進 `key_items[]`；還留在 `inventory.items` 的舊資料標 `key_item: true`。模組只看這兩個標記，`indestructible: true` 只表示沒有耐久（和 `systems/stats/stats.schema.json` 一致），不會擋販售或用掉。所以遷移時，舊劇情道具如果只標了 `indestructible`，要另外補 `key_item`。一般的販售、丟棄保護只看 `key_items[]` 和 `key_item: true`；劇情用的 `hasKeyItem`、`addKeyItem`、`removeKeyItem` 在過渡期另外把沒有 `key_item` 欄位的同 ID 舊資料當成劇情物品，這是相容例外，標了 `key_item: false` 的不算。如果劇情道具的 ID 可能和一般物品撞名，遷移時要先補上 `key_item: true`。
+- 劇情道具（交給 NPC 之前都不能賣、丟、拿去合成的東西）要明確標成關鍵物品：用 `addKeyItem()` 放進 `key_items[]`；還留在 `inventory.items` 的舊資料標 `key_item: true`。模組只看這兩個標記，`indestructible: true` 只表示沒有耐久（和 `systems/stats/stats.schema.json` 一致），不會擋販售或用掉。所以遷移時，舊劇情道具如果只標了 `indestructible`，要另外補 `key_item`。一般的販售、丟棄保護只看 `key_items[]` 和 `key_item: true`；劇情用的 `hasKeyItem`、`addKeyItem`、`removeKeyItem` 在過渡期另外把沒有 `key_item` 欄位、也沒有 `category` 的同 ID 舊資料當成劇情物品，這是相容例外；已經分類或標了 `key_item: false` 的是一般物品。所以舊劇情道具如果要補 `category`，要同時補 `key_item: true`。如果劇情道具的 ID 可能和一般物品撞名，遷移時要先補上 `key_item: true`。
 - 遷移前建議先讓玩家匯出一份備份。
 
 `floorNNN_world` 裡的欄位名稱只是建議，由層主自己決定。
