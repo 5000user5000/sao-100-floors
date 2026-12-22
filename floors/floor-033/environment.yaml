@@ -1,0 +1,65 @@
+# ai_assisted: true，human_reviewed: false。鐵鏽味與砂岩為層主構想（Issue #152），數值為 AI 建議。
+floor: 33
+zone_id: "floor-033-rustwind-wastes"
+zone_name: "鏽風鎮、鏽風荒漠與沉沙廢都"
+human_curator: "@isc777"
+ai_assisted: true
+human_reviewed: false
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 100.4
+  air_density_kg_m3: 1.14
+
+climate:
+  base_temp_c:
+    day: 38.0
+    night: 7.0
+  humidity_percent: 12
+  wind:
+    dominant_direction: "W"
+    speed_m_s_range: [3.0, 14.0]
+    gust_character: "乾燥、帶細沙，陣風前鐵鏽味會先變濃"
+  weather_cycle:
+    - state: "clear"
+      probability: 0.70
+    - state: "dust_haze"
+      probability: 0.20
+    - state: "sandstorm"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 300
+  sunlight_kelvin_noon: 5400
+  sunset_kelvin: 2500
+  night_ambient_source: "鎮上騎樓的油燈與人工星幕"
+  steel_castle_visibility: "上層底盤的鏽蝕鋼骨垂進荒漠，天氣好時整座廢都上方都看得到"
+
+sensory_details:
+  olfactory_scents:
+    - source: "風"
+      intensity: 0.7
+      note: "乾燥的鐵鏽味，來自剝落的鋼骨"
+    - source: "鏽風鎮騎樓"
+      intensity: 0.4
+      note: "曬熱的木頭、皮革與馬匹"
+    - source: "沉沙廢都"
+      intensity: 0.3
+      note: "陳年石灰與巨蜂巢的酸味"
+  tactile_surfaces:
+    - material: "細沙"
+      friction: 0.45
+      temperature_feel: "正午燙腳，入夜後很快變涼"
+      footstep_feedback: "下陷約兩公分，跑步費力"
+    - material: "砂岩"
+      friction: 0.68
+      temperature_feel: "向陽面發燙，背陰面微涼"
+      footstep_feedback: "沙沙作響，邊緣容易崩落"
+    - material: "騎樓木板"
+      friction: 0.60
+      temperature_feel: "溫熱乾燥"
+      footstep_feedback: "空心的悶響"
+  soundscape_layers:
+    ambient_bed: "低沉的風聲與沙粒打在木板上的細響"
+    midground_events: ["風車的轉軸聲", "鐵匠舖的敲打聲", "遠處巨蜂振翅"]
+    spatial_acoustics: "荒漠幾乎沒有回音，廢都巷道有短促的石牆反射"

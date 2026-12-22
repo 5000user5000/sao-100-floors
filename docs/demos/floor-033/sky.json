@@ -1,0 +1,21 @@
+{
+  "$schema": "../../shared/sky/sky-preset.schema.json",
+  "id": "floor-033",
+  "floor": 33,
+  "name": { "zh": "第 33 層・鏽風荒漠", "en": "Floor 33 · Rustwind Wastes" },
+  "notes": "Act IV desert: dry, dusty air with an amber horizon. Few clouds. Steel visibility 30%.",
+  "dome": { "heightM": 385, "seams": 0.22 },
+  "atmosphere": {
+    "turbidity": 4.2, "rayleigh": 0.9, "exposure": 1.0, "tint": "#fff1dc",
+    "gradient": {
+      "mix": 0.78,
+      "day": { "zenith": "#5b93c0", "horizon": "#f0cf98" },
+      "dusk": { "zenith": "#5a4a63", "horizon": "#e08a4a" },
+      "night": { "zenith": "#0a1022", "horizon": "#2c2a35" }
+    }
+  },
+  "fog": { "color": null, "density": 0.0026, "horizonHaze": 0.7 },
+  "clouds": { "coverage": 0.16, "density": 0.6, "speed": 1.4, "altitudeM": 1800, "windDeg": 285 },
+  "weather": { "type": "clear", "intensity": 0 },
+  "stars": { "brightness": 1.2, "milkyWay": 1.2 }
+}
