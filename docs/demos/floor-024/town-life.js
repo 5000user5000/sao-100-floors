@@ -2,50 +2,13 @@ import * as T from 'three';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { compile as peopleShader, lightPeople } from './people-light.js';
 import { joined } from './folk.js';
-import { createCrowd, createWalker, crowdShare, fit, routeFrom, stopsFor } from './town-walk.js';
-import { crowdCap, crowdModels, crowdPool, crowdRoutes, walkers as walkerData } from './town-life-data.js';
+import { lodFile } from './npcs.js';
+import { createTownCrowd, createWalker, crowdShare, fit, routeFrom, stopsFor } from '../../shared/town-life/index.js';
+import { crowdCap, crowdHair, crowdModels, crowdOutfits, crowdPool, crowdRoutes, walkers as walkerData } from './town-life-data.js';
 
-const FRAMES = 12;
-
-// The walk cycle of a crowd file baked into a texture: one row per frame, one texel per vertex. A single draw then moves every
-// instance with its own phase, which a skinned mesh cannot do.
-async function bakeCrowd(name) {
-  const {scene:model,animations} = await getSmartGltfLoader().loadAsync(`./${name}.glb`);
-  const clip = animations.find(a => a.name === 'Walk');
-  if (!clip) throw Error(name+' 缺少動作 Walk');
-  const body = joined(model), count = body.geometry.attributes.position.count;
-  const mixer = new T.AnimationMixer(model), action = mixer.clipAction(clip), v = new T.Vector3();
-  action.play();
-  const data = new Float32Array(count*FRAMES*4);
-  for (let f=0;f<FRAMES;f++) {
-    mixer.setTime(clip.duration*f/FRAMES);
-    model.updateMatrixWorld(true);
-    body.skeleton.update();
-    for (let i=0;i<count;i++) {
-      body.getVertexPosition(i,v).applyMatrix4(body.matrixWorld);
-      data.set([v.x,v.y,v.z,1],(f*count+i)*4);
-    }
-  }
-  const vat = new T.DataTexture(data,count,FRAMES,T.RGBAFormat,T.FloatType);
-  vat.minFilter = vat.magFilter = T.NearestFilter;
-  vat.needsUpdate = true;
-  const geometry = body.geometry.clone();
-  geometry.deleteAttribute('skinIndex'); geometry.deleteAttribute('skinWeight');
-  const material = body.material.clone();
-  material.onBeforeCompile = shader => {
-    peopleShader(shader);
-    shader.uniforms.vat = {value:vat};
-    shader.vertexShader = 'uniform sampler2D vat;\nattribute float cycle;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-      float at = fract(cycle)*${FRAMES}.;
-      int f0 = int(floor(at)) % ${FRAMES}, f1 = (f0+1) % ${FRAMES};
-      vec3 transformed = mix(texelFetch(vat,ivec2(gl_VertexID,f0),0).xyz,texelFetch(vat,ivec2(gl_VertexID,f1),0).xyz,fract(at));`);
-  };
-  material.customProgramCacheKey = () => 'crowd-walk-bake';
-  return {geometry,material};
-}
-
-// Cloth colours of the crowd: one multiplier per person on the shared texture, so no texture is added. Every third stays as painted.
-const tints = Array.from({length:12},(_,i) => i % 3 === 0 ? new T.Color(1,1,1) : new T.Color().setHSL(i/12,.5,.74));
+// The crowd itself is the shared S28 town-life module; this floor passes its bodies, clothes, lighting and limits,
+// and keeps here only the named walkers (full models that talk, wave and blink).
+const crowdEntry = name => ({name,url:`./${name}.glb`,...(/child|kid/.test(name) ? {neck:.78} : {})});
 
 // Walking townspeople and the crowd between them. `ground(x,z,from)` is the walker's footing (null where nothing may be stood on),
 // `free(x,y)` the same test in map metres, `shown` lets a rule from outside (a cutscene, a shop) hide them all.
@@ -59,15 +22,19 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
   });
   const routes = crowdRoutes.map(spec => routeFrom(data,spec));
   for (const r of routes) fit(r,free);
-  const crowd = createCrowd(routes,crowdPool);
-  const kits = new Map(), meshes = new Map();
+  const town = createTownCrowd({
+    scene, routes, shown, look, quality,
+    models: {laptop:crowdModels.laptop.map(crowdEntry),phone:crowdModels.phone.map(crowdEntry)},
+    load: url => getSmartGltfLoader().loadAsync(url),
+    ground: (x,z,last) => ground(x,z,last) ?? last ?? .8,
+    caps: crowdCap, pool: crowdPool, outfits: crowdOutfits, hair: crowdHair, shader: peopleShader
+  });
   let time = 0, loading = false, level = null;
-  const crowdTotal = () => crowdCap[level === 'laptop' ? 'laptop' : 'phone'];
 
   async function load(p) {
     loading = p.asked = true;
     try {
-      const {scene:model,animations} = await getSmartGltfLoader().loadAsync(p.file);
+      const {scene:model,animations} = await getSmartGltfLoader().loadAsync(lodFile(p.file,level));
       p.mixer = new T.AnimationMixer(model);
       p.actions = Object.fromEntries(animations.map(a => [a.name,p.mixer.clipAction(a)]));
       for (const need of ['Idle','Walk','Talk']) if (!p.actions[need]) throw Error(p.file+' 缺少動作 '+need);
@@ -90,67 +57,14 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
     p.current = next;
   }
 
-  async function makeKit(name) {
-    if (kits.has(name)) return;
-    kits.set(name,null);
-    try {
-      const kit = await bakeCrowd(name);
-      const cap = crowdCap.laptop, mesh = new T.InstancedMesh(kit.geometry,kit.material,cap);
-      mesh.setColorAt(0,tints[0]);
-      mesh.frustumCulled = false; mesh.castShadow = false; mesh.count = 0; mesh.visible = false;
-      mesh.geometry.setAttribute('cycle',new T.InstancedBufferAttribute(new Float32Array(cap),1));
-      scene.add(mesh);
-      meshes.set(name,mesh);
-      kits.set(name,kit);
-    } catch (e) {
-      kits.delete(name);
-      console.warn(e);
-    }
-  }
-
-  const spot = new T.Object3D();
-  function drawCrowd(player, hours, dt, phone) {
-    const names = crowdModels[phone ? 'phone' : 'laptop'], reach = phone ? 32 : 50, per = Math.floor(crowdTotal()/names.length);
-    for (const n of crowdModels.laptop) if (!names.includes(n)) { const m = meshes.get(n); if (m) { m.count = 0; m.visible = false; } }
-    const pool = names.map(() => []);
-    let moved = 0;
-    const dir = look(), flat = dir ? Math.hypot(dir.x,dir.z) : 0, heading = flat > .01 ? {x:dir.x/flat,y:-dir.z/flat} : null;
-    for (const m of crowd.members) {
-      m.cycle = (m.cycle ?? m.phase)+dt*m.speed/1.2;
-      if (m.fade < .03) continue;
-      let d = Math.hypot(m.x-player.x,m.y+player.z);
-      const dx = m.x-player.x, dy = m.y+player.z, behind = heading && d > 12 && (dx*heading.x+dy*heading.y)/d < -.3;
-      if ((d > reach+6 || behind) && moved < 2 && crowd.recycle(m,player.x,-player.z,reach*.2,reach-8,heading)) { moved++; d = Math.hypot(m.x-player.x,m.y+player.z); }
-      if (d < reach) pool[m.kind % names.length].push([d,m]);
-    }
-    names.forEach((name,k) => {
-      const mesh = meshes.get(name);
-      if (!mesh) { makeKit(name); return; }
-      const list = pool[k].sort((a,b) => a[0]-b[0]).slice(0,per), cycle = mesh.geometry.attributes.cycle;
-      list.forEach(([d,m],i) => {
-        const y = ground(m.x,-m.y,m.h) ?? m.h ?? .8;
-        m.h = y;
-        const edge = Math.min(1,(reach-d)/6);
-        spot.position.set(m.x,y,-m.y);
-        spot.rotation.set(0,m.yaw,0);
-        spot.scale.set(1,.94+m.tint%.1*1.2,1).multiplyScalar(Math.max(.001,m.fade*edge));
-        spot.updateMatrix();
-        mesh.setMatrixAt(i,spot.matrix);
-        cycle.setX(i,m.cycle);
-        mesh.setColorAt(i,tints[Math.floor(m.tint*tints.length)]);
-      });
-      mesh.count = list.length; mesh.visible = list.length > 0 && shown();
-      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = cycle.needsUpdate = true;
-    });
-  }
-
   return {
-    people,crowd,meshes,
+    people,crowd:town.crowd,meshes:town.meshes,
+    looks: town.looks,
+    dispose: town.dispose,
     update(player, hours, dt, current = quality()) {
       time += dt;
       level = current;
       const phone = level !== 'laptop', share = crowdShare(hours), here = [player.x,-player.z];
-      crowd.update(dt,hours);
       people.forEach((p, i) => {
         const w = p.walker, far = Math.hypot(w.x-here[0],w.y-here[1]);
         // Who is out follows the hour, but nobody appears or vanishes in front of the player.
@@ -171,7 +85,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
         if (time > p.blink+.16) p.blink = time+2+3*Math.random();
         if (p.body.morphTargetInfluences) p.body.morphTargetInfluences[0] = Math.sin(Math.PI*T.MathUtils.clamp((time-p.blink)/.16,0,1));
       });
-      drawCrowd(player,hours,dt,phone);
+      town.update(player,hours,dt,level);
     }
   };
 }

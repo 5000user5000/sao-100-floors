@@ -1,6 +1,6 @@
 import { keys } from './store.js';
 import { lightPeople } from './people-light.js';
-import { createExpression } from './expression.js';
+import { createExpression } from '../../shared/avatar/expression.js';
 import { heroes as fighters } from './combat-data.js';
 import { gaits } from './gait.js';
 import { enlist, loadYuuki } from './yuuki.js';
@@ -11,7 +11,7 @@ import * as asuna from './asuna.js';
 const heroes = [
   {id:'kirito', name:'桐人', yaw:-Math.PI/2, load:loadKirito},
   {id:'asuna', name:'亞絲娜', yaw:-Math.PI/2, load:asuna.loadAsuna},
-  {id:'yuuki', name:'優西', yaw:-Math.PI/2, guest:true, load:loadYuuki}
+  {id:'yuuki', name:'有紀', yaw:-Math.PI/2, guest:true, load:loadYuuki}
 ];
 const key = keys.hero;
 export function storedHero(storage) {

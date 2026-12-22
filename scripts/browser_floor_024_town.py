@@ -13,6 +13,8 @@ def run(session):
         page.wait_for_function(f"({SHOWN})() >= 1", timeout=120000)
         page.wait_for_function(f"({CROWD})() >= 15", timeout=120000)
         assert page.evaluate(f"({CROWD})()") <= 30
+        looks = page.evaluate("test24.townLife.looks()")
+        assert looks >= 10, looks  # body, clothes and hair: a busy street never shows only a few kinds of people
         assert page.evaluate("test24.townLife.people.length") >= 3
         first = page.evaluate("(() => { const w = test24.townLife.people[0].walker; return [w.x, w.y]; })()")
         page.wait_for_timeout(5000)
@@ -48,5 +50,6 @@ def run(session):
         page.wait_for_function(f"({CROWD})() >= 8", timeout=120000)
         page.wait_for_timeout(2000)
         assert 8 <= page.evaluate(f"({CROWD})()") <= 10
-        assert page.evaluate(f"({KITS})()") <= 2
+        assert page.evaluate(f"({KITS})()") <= 4  # four light kits only (stand-ins and _low bodies), never a walker's heavy body
+        assert page.evaluate("test24.townLife.looks()") >= 8  # every one drawn wears a look of his own
         assert page.evaluate(f"({SHOWN})()") <= 1

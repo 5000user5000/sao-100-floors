@@ -48,6 +48,13 @@ crowd.dispose();
 - `neck` 是頭部起點占身高的比例，以上不是膚色的部分視為頭髮，預設 0.845。
 - 衣服數與髮色數若和模型數互質，人群池內每人造型都不同。
 - 單一具名行人（完整骨架模型、說話、揮手）可用 `createWalker`、`stopsFor`，動畫播放由樓層自行處理。
+- 走路不再只走直線（預設開啟，可調）：
+  - `routeFrom(streets, spec, {round})`：轉角圓成弧線，`round: 0` 回到折線。
+  - `createWalker` 的 `meander`（左右蛇行幅度）、`vary`（步速起伏）、`brisk`（偶爾快走）、`glance`（停下時東張西望）、`room`（與人保持距離）。轉角減速、加減速平滑、轉身緩和。
+  - `stopsFor(..., {look:{bench:{time,chance}, tree:{when}}})`：依種類設定停留時間、機率與出現條件。
+  - `chat(walkers, rng)`：兩名行人相遇時偶爾停下面對面說話。
+  - `createCrowd` / `createTownCrowd({walk:{pairs, meander, vary, room, focus}})`：結伴並肩、互相讓路並避開玩家；名稱含 child/kid（或 `kid: true`）的身體在同伴身邊繞圈跑。
+  - 全部由 `rng` 決定，給固定種子即可重現；每幀不配置新陣列。
 
 ## 限制
 
@@ -61,4 +68,4 @@ crowd.dispose();
 node --test docs/shared/town-life/tests/*.test.mjs
 ```
 
-測試以程式產生的兩骨骼小模型驗烘焙、換色屬性與裝置上限，另驗路線、讓路、時段增減與造型不重複。
+測試以程式產生的兩骨骼小模型驗烘焙、換色屬性與裝置上限，另驗路線、讓路、時段增減與造型不重複，以及轉角曲率、不踩阻擋格、互相讓路與結伴（`paths.test.mjs`）。

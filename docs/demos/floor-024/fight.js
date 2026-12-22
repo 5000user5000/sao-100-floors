@@ -1,13 +1,16 @@
 // The fight in the training yard: walking, dodging, the loop of four attacks, the skills and what a hit sets off.
 // main.js knows only this module. skillsOf(hero) gives the rules of that hero's skills, see system-modules.md.
+import { feel, hitStop } from './feel.js';
 import * as T from 'three';
 import { chase, dummies, heroes, reach, shielded, skillRules, yard } from './combat-data.js';
 import { begin, bladeAt, lengthOf, limbAt, place, poseAt, refoot } from './moves.js';
 import { createStrike, standing, standingSide, stepOf, turnsOf } from './strike.js';
 import { createStrikeFx, looks } from './strike-fx.js';
+import { createSkillFx } from './skill-fx.js';
 import { createStrikeSound } from './strike-sound.js';
 import { createStrikeDebug } from './strike-debug.js';
 import { createCombo } from './combo.js';
+import { createCinema } from './burst-cinema.js';
 import { createDummies } from './dummies.js';
 import { createGait, gaits } from './gait.js';
 import { createMover, dodge, dodgeStep, near, wish } from './mover.js';
@@ -31,14 +34,15 @@ const shownFor = 75, resting = 45; // steps the name of a skill stays, and betwe
 // A value of a move, or the one for hit i when it has a list.
 const each = (value, i) => Array.isArray(value) ? value[i] : value;
 
-export async function createFight({player, hero, scene, pieces, field, ground, line, skillsOf, debug, foes, vitals, struck = () => {}, status = null, kit = null, edge = {attack:() => 1, guard:() => 1}, wear = () => {}, thump = () => {}, fallen, learn = {cast() {}, parried() {}}}) {
+export async function createFight({quality = () => 'laptop', player, hero, scene, pieces, field, ground, line, skillsOf, debug, foes, vitals, struck = () => {}, status = null, kit = null, edge = {attack:() => 1, guard:() => 1}, wear = () => {}, thump = () => {}, fallen, learn = {cast() {}, parried() {}}}) {
   const arms = await loadWeapons(heroes), dummiesHere = createDummies(pieces,field), targets = [...dummiesHere,...foes.targets];
-  const calm = matchMedia('(prefers-reduced-motion:reduce)'), fx = createStrikeFx(scene,{calm:calm.matches});
-  const sound = createStrikeSound(line), combo = createCombo(), tracing = debug ? createStrikeDebug(scene,targets) : null;
+  const calm = matchMedia('(prefers-reduced-motion:reduce)'), fx = createStrikeFx(scene,{calm:calm.matches}), skillFx = createSkillFx(scene,{calm:calm.matches,quality});
+  const sound = createStrikeSound(line), cinema = createCinema({calm:calm.matches}), combo = createCombo(), tracing = debug ? createStrikeDebug(scene,targets) : null;
   const posers = new Map(), strikes = new Map(), rules = new Map(), kick = new T.Vector3(), mover = createMover(), screen = new T.Vector3();
   let spec, poser, gear, gait, drawing, clock = 0, drawn = 0, shares = {torso:0,arms:0,body:0};
   let strike, stop = 0, hits = 0, swings = 0, carried = null, seen = 0, numbers = [];
   let combat = false, mode = 'walk', held = false, asked = -buffer, dash = null, rested = 0, told = -reading, message = '';
+  let pending = null; // a burst whose cut-in is over, cast at the next chance
   let down = 0, spared = 0; // steps on the knee, and steps in which nothing hurts
   let aim = targets[0] ?? nobody, skills, flinch = 0, shove = null, title = null, focus = 0, blow = null, tags = 0, since = Infinity, show = null, owed = 0, twin = 0, trails = [false,false], tumbling = false;
 
@@ -68,6 +72,8 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
     // Changing hero ends the attack. The sword stays out when it was out.
     stop = 0;
     carried = null;
+    cinema.clear();
+    pending = null;
     carry();
     if (down) strike.follow([{at:26,...kneel}],spec.ready,true);
   }
@@ -137,6 +143,17 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
         trails[hand] = true;
       } else endTrail(hand);
     }
+    // Skills with a signature light (skill-fx.js, Yuuki's through yuuki-fx.js in the same mesh) draw their figures there instead.
+    const signed = skillFx.has(raw.id);
+    if (signed) skillFx.step(raw,step,() => {
+      const [hilt,tip] = limb(each(by,0))(1), last = windows.length-1;
+      Object.assign(where,{yaw:player.rotation.y,dash:raw.dash ?? 0,end:windows[last][1],lastImpact:Math.floor((windows[last][0]+windows[last][1])/2)});
+      where.hilt.fromArray(hilt);
+      where.tip.fromArray(tip);
+      where.at.copy(player.position);
+      where.target.fromArray(figureAt(tip));
+      return where;
+    });
     if (raw.wake && step >= windup && step < windows[0][0] && step%3 === 0) fx.ring([player.position.x,player.position.y+1.05,player.position.z],player.rotation.y,light);
     windows.forEach(([start,end],i) => {
       if (step < start || step >= end) return;
@@ -144,8 +161,9 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
       if (step === Math.floor((start+end)/2)) {
         if (each(thrust,i)) fx.thrust(...blade(1),light,each(heavy,i),raw.beam);
         if (raw.linger) fx.star(blade(1)[1],(windows.at(-1)[1]-step)/60+raw.linger,light);
-        if (raw.line) fx.line(figureAt(blade(1)[1]),each(raw.line,i),light);
-        if (mark) fx.figure(mark,figureAt(blade(1)[1],mark),i,windows.length,light);
+        // A skill with a signature light of its own draws its figure there instead.
+        if (raw.line && !signed) fx.line(figureAt(blade(1)[1]),each(raw.line,i),light);
+        if (mark && !signed) fx.figure(mark,figureAt(blade(1)[1],mark),i,windows.length,light);
       }
       if ((i || start-windup > 3) && step === start) sound.swing(spec.id,each(heavy,i));
       tracing?.add(blade(1),reach.player);
@@ -159,7 +177,16 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
         }
       } else if (!show) for (const hit of sweep(blade,targets,play.struck[i],reach.player)) land(hit,blade,raw,i);
     });
+    // A swing that met nothing in a fight: once, at the point of the sword when its last window closes.
+    const last = windows.length-1;
+    if (!show && combat && !play.landed && !play.missed && step === windows[last][1]-1) {
+      play.missed = true;
+      const [x,y,z] = limb(each(by,last))(1)[1];
+      numbers.push({id:++tags,point:new T.Vector3(x,y+.2,z),value:'MISS',heavy:false,miss:true,age:0});
+      sound.whiff(spec.id);
+    }
   }
+  const where = {hilt:new T.Vector3(),tip:new T.Vector3(),at:new T.Vector3(),target:new T.Vector3(),yaw:0,dash:0,end:0,lastImpact:0};
   // A star opens at the point of the sword, the square stands around the target.
   function figureAt(tip, mark) {
     if (mark === 'star') return tip;
@@ -174,7 +201,12 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
     const target = targets.find(t => t.id === id), {foot} = target, damage = move.damage[i], heavy = each(move.heavy,i), share = target.share?.(point) ?? (target.drill?.weak ? dummies.drill.weak : 1);
     hits++;
     since = 0;
-    stop = each(move.stop,i);
+    if (strike.play) strike.play.landed = true;
+    const lastBlow = i === move.hits.length-1, bursting = move.slot === 'burst' && !show;
+    const crit = share > 1, strong = Boolean(heavy), base = hitStop({base:each(move.stop,i),heavy:strong,crit,last:lastBlow,skill:Boolean(move.name)});
+    stop = bursting ? cinema.stop(base) : base;
+    feel.landed({heavy:strong,crit,last:lastBlow && Boolean(move.name),burst:bursting && lastBlow});
+    if (bursting) { cinema.hit(lastBlow); if (lastBlow) sound.boom(lit()); }
     // Proficiency and trials count the hits of a skill by kind of target: foes (not Yue's duel) and the wooden dummies.
     if (strike.play && !show) {
       const got = strike.play.hit ??= {foes:new Set(),dummies:new Set()};
@@ -198,7 +230,7 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
     target.hit?.(point, share/3);
     target.hurt?.(value);
     numbers.push({id:++tags,point:mark.clone().setY(mark.y+.35),value,heavy:Boolean(heavy) || share > 1,age:0});
-    if (!calm.matches) kick.copy(along).setY(along.y*.5).multiplyScalar(heavy ? .07 : .022);
+    if (!calm.matches) kick.copy(along).setY(along.y*.5).multiplyScalar((heavy ? .07 : .022)*(bursting ? lastBlow ? 3 : 1.8 : 1));
   }
   // The gait goes on with the feet as they stand.
   function endAttack(dropped) {
@@ -337,7 +369,7 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
   // The arm of the drill dummy, the weapon of a monster or something it threw has reached the hero.
   function meet(target, point) {
     if (dash && dash.age >= dodge.safe[0] && dash.age <= dodge.safe[1]) { blow = 'dodge'; return; }
-    if (strike.play?.raw.fixed) { blow = 'through'; spared = target.drill ? 0 : shielded; suffer(target.damage,point); return; }
+    if (strike.play?.raw.fixed) { blow = 'through'; spared = target.drill ? 0 : shielded; suffer(target.damage,point); feel.hurt(); return; }
     let {kind,factor} = skills.meet(near(bearing(target),player.rotation.y)*180/Math.PI), {pushed} = skillRules;
     // Logs, waves and the guardian's body cannot be turned aside, only held off.
     if (kind === 'parry' && target.parry === false) [kind,factor] = ['guard',target.guard];
@@ -355,12 +387,17 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
       skills.gain(skillRules.energy.parry);
       skills.release();
       skills.lower();
-      strike.follow(spec.parried,own(idle()));
+      // A guard with a counter (Yuuki's Whirl Parry) turns on into it as soon as the stop is over.
+      const counter = skills.kit[2].counter;
+      if (counter) pending = counter;
+      else strike.follow(spec.parried,own(idle()));
       fx.slash(new T.Vector3(...point),up,out,spec.id,true);
+      feel.guarded();
       stop = 6;
       note('彈刀',point);
     } else if (kind === 'guard') {
       shoved(target,pushed.guard,6);
+      feel.guarded();
       note('擋下 '+Math.round((1-factor)*100)+'%',point);
       suffer(target.damage*factor,point.map((v,i) => v-(i === 1 ? .35 : 0)));
     } else {
@@ -374,6 +411,7 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
       dash = null;
       combo.reset();
       sound.hit(spec.id,true);
+      feel.hurt();
       suffer(target.damage,point);
       if (vitals.now) status?.afflict(target.kind);
     }
@@ -500,6 +538,7 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
           if (phase === 'fire') return true;
         }
         if (phase === 'start' && !combat) return true;
+        if (cinema.cutting) return true; // the burst comes first; the loop waits
         const taken = strike.press(phase);
         if (phase === 'cancel' && strike.play && !strike.play.confirmed) endAttack(true);
         return taken;
@@ -531,9 +570,18 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
       if (title && ++title.age >= shownFor) title = null;
       let lowered = false;
       for (const r of rules.values()) if (r.step() && r === skills) lowered = true;
-      const burst = strike.play?.raw.fixed && strike.play.t < strike.play.move.windup+strike.play.move.active;
+      const burst = cinema.cutting || strike.play?.raw.fixed && strike.play.t < strike.play.move.windup+strike.play.move.active;
       if (!calm.matches) focus = clamp(focus+(burst ? .08 : -.05),0,1);
       if (stop > 0) { stop--; return; }
+      // The cut-in of a burst: the fight waits, foes too, until the name has been called.
+      if (cinema.cutting) {
+        const done = cinema.step();
+        if (!done) return;
+        pending = done;
+      } else {
+        cinema.step();
+        if (!pending && strike.play?.raw.slot !== 'burst') cinema.end();
+      }
       combo.step();
       for (const target of dummiesHere) target.step(dt);
       if (!strike.play?.confirmed) look();
@@ -547,8 +595,17 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
       if (lowered) strike.follow([{at:14,...spec.ready}],own(idle()));
       if (combat && !dash && !flinch && !down && clock-asked < buffer && clock >= rested && loose) startDodge(stick);
       if (able && !dash && over) {
-        const raw = skills.take();
-        if (raw) { skills.lower(); cast(raw,stick); }
+        const queued = pending, raw = queued ?? skills.take();
+        pending = null;
+        if (raw) {
+          skills.lower();
+          if (!queued && raw.slot === 'burst' && !show) {
+            if (strike.play) endAttack(true);
+            strike.forget();
+            cinema.start(raw,looks[raw.light ?? spec.id]?.color ?? looks[spec.id].color);
+            sound.shout(spec.id);
+          } else cast(raw,stick);
+        }
       }
       if (able && !dash && loose && !strike.play?.raw.name && skills.raise()) {
         if (strike.play) endAttack(true);
@@ -578,6 +635,7 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
       if (strike.play) endAttack(true);
       show = skill && {skill,idle:calm.matches && !asked ? -Infinity : resting-12,over:false};
       fx.clear();
+      skillFx.clear();
     },
     since:() => since,
     held:() => gear?.held() ?? null,
@@ -599,13 +657,18 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
         hips:[...[0,1].map(i => lerp(stance.hips[i],sword.hips[i],whole)),calmer(stance.hips[2])],
         yaw:calmer(stance.yaw),tilt:calmer(stance.tilt),bank:calmer(stance.bank)},shares.arms,stop ? 0 : dt,!play);
       for (const target of dummiesHere) target.draw();
-      foes.draw(stop ? 0 : dt,stop ? 1 : rest,camera,aim);
+      const frozen = stop || cinema.cutting;
+      foes.draw(frozen ? 0 : dt,frozen ? 1 : rest,camera,aim);
       const light = (play?.raw ?? strike.rest?.raw)?.light;
       gear.glow(shine(),light && looks[light].color);
       gear.reveal(twin,shine(),light && looks[light].color);
     },
     // After the camera has moved, which the streaks of light face.
-    light(dt, camera) { fx.update(stop ? 0 : dt,camera); },
+    light(dt, camera) { fx.update(stop ? 0 : dt,camera); skillFx.update(stop ? 0 : dt,camera,dt); },
+    // The signature light of the skills, for tests.
+    get skillFx() { return skillFx.shown; },
+    // Yuuki's light is in the same mesh; kept under her name for her tests.
+    get yuukiFx() { return skillFx.shown; },
     // Puts every effect in front of the camera for one picture, so that the first attack finds its shaders ready.
     warm(camera) {
       const at = camera.getWorldDirection(new T.Vector3()).multiplyScalar(4).add(camera.position), up = new T.Vector3(0,1,0);
@@ -615,11 +678,14 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
       fx.sparks(at,up,up,true);
       for (const mark of ['square','star']) fx.figure(mark,at.toArray(),0,4,spec.id);
       fx.update(1/60,camera);
+      skillFx.warm(camera,at);
     },
-    clear:fx.clear,
+    clear() { fx.clear(); skillFx.clear(); },
     // Forget the way so far, after a jump to another place. He who fell gets up there.
     halt() {
       mover.stop();
+      cinema.clear();
+      pending = null;
       if (down) rise();
     },
     // Why the stones do not answer now, see travel.js.
@@ -627,11 +693,14 @@ export async function createFight({player, hero, scene, pieces, field, ground, l
     kick,
     // How far the camera is in and the light down, 0 to 1.
     get focus() { return focus; },
+    // The cut-in and the full-screen light of a burst, see burst-cinema.js; null when there is none.
+    get cinema() { return cinema.view(); },
     get notice() { return clock-told < reading ? message : ''; },
     // Numbers float at a share of the picture's width and height.
-    view:camera => combat || combo.count || numbers.length ? {ready:combat,skills:skills.view(),title:title && named(camera),count:combo.count,left:combo.left,numbers:numbers.map(({id,point,value,heavy,age}) => {
-      const {x,y} = screen.copy(point).setY(point.y+age*.008).project(camera);
-      return {id,value,heavy,x:x*.5+.5,y:.5-y*.5,age:age/floating};
+    view:camera => combat || combo.count || numbers.length ? {ready:combat,skills:skills.view(),title:title && named(camera),count:combo.count,left:combo.left,numbers:numbers.map(({id,point,value,heavy,miss = false,age}) => {
+      // A miss drifts up less, and not at all when motion is to be kept down.
+      const {x,y} = screen.copy(point).setY(point.y+age*(miss ? calm.matches ? 0 : .004 : .008)).project(camera);
+      return {id,value,heavy,miss,x:x*.5+.5,y:.5-y*.5,age:age/floating};
     }),foes:foes.bars(camera,aim)} : null,
     get engaged() { return combat; },
     probe:() => ({id:spec.id,confirmed:Boolean(strike.play?.confirmed),move:strike.play?.index,next:strike.next,settling:Boolean(strike.rest),count:combo.count,stop,hits,swings,drawn:ready(),shares,poser,gait,mode,combat,target:aim.foot,skill:strike.play?.raw.name ?? null,guard:skills.guard,energy:skills.energy,rules:skills,blow,flinch,drill:targets.find(t => t.drill)?.drill,targets,down,foes:foes.foes,

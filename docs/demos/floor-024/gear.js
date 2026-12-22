@@ -2,6 +2,7 @@
 // buying, wearing, wear, repair, enhancing and crafting from floors/floor-024/items/equipment.md. Kept in the browser under floor-024:gear.
 // No DOM and no Three.js here.
 import { keys } from './store.js';
+import { stats as heroStats } from './combat-edge.js';
 import { specs, codes, stocked, orders, echo, repairRate, brokenFactor, levels, directions, aux, auxIds, press, capacity, strength, heavy, heavyRoll, baseLevel, mostPieces, slots } from './gear-data.js';
 import { items as known } from './drops-data.js';
 
@@ -122,6 +123,7 @@ export function createGear(ctx) {
     owner,
     worn:h => Object.fromEntries(Object.entries(wornBy(h)).map(([s,p]) => [s,p ? stats(p) : null])),
     strength:h => strength(h,level()),
+    agility:h => heroStats(level(),h).agi,
     capacity:cap,
     load:h => load(h),
     // Over 80% of the load the roll is shorter.

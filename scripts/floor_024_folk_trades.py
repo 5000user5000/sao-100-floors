@@ -573,7 +573,7 @@ def straw_hat(f, color="CDA86A", band="5E6B48", leaf="9A5A30"):
         f.grid(b.on_head(g.reshape(-1, 3)).reshape(g.shape), rect, "Head", q=g, flip=flip)
 
 
-def braid(f, look, under, side=-1, long=.40):
+def braid(f, look, under, side=-1, long=.40, tie_color="8E4A4A", tie=.0125):
     """One thick braid from behind the ear over the shoulder and down the front, tied off above a loose tuft.
     under: cloth it lies on. side: -1 the right shoulder."""
     b, v, tree, tone = f.body, levels(f.body), solid(*under), look["hair"]
@@ -582,9 +582,11 @@ def braid(f, look, under, side=-1, long=.40):
         hit = tree.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0)))[0]
         return np.array([x, (hit.y if hit else -.10) - lift, z])
     top = tree.ray_cast(Vector((side * .085, -.005, 2)), Vector((0, 0, -1)))[0]
+    # Heights in the rest pose: a scaled body (a child) has its shoulder lower than the base.
+    shoulder = b.follow([[side * .080, 0, v["shoulder"]]])[0][0, 2]
     keys = [b.on_head(b.skull_at(side * 128, -22, .010)), b.on_head(b.skull_at(side * 108, -44, .016)),
-            np.array([side * .080, -.006, (top.z if top else v["shoulder"]) + .026]),
-            on_front(side * .080, v["shoulder"] - .07, .024), on_front(side * .076, v["shoulder"] - .20, .022), on_front(side * .072, v["shoulder"] - long, .020)]
+            np.array([side * .080, -.006, (top.z if top else shoulder) + .026]),
+            on_front(side * .080, shoulder - .07, .024), on_front(side * .076, shoulder - .20, .022), on_front(side * .072, shoulder - long, .020)]
     rows = 30
     path = bend(keys, rows)
     t = np.linspace(0, 1, rows)
@@ -602,8 +604,8 @@ def braid(f, look, under, side=-1, long=.40):
     w = np.where(t[:, None] < .12, head, (1 - k) * (head * .3 + neck * .7) + k * chest)
     tube(f, path, r, f.rect(48, 240, paint), np.repeat(w, 8, 0), 8)
     end, d = path[-1], unit(path[-1] - path[-2])
-    tie = f.rect(10, 10, plain("8E4A4A"))
-    tube(f, [end - d * .004, end + d * .012], .0125, tie, np.repeat(w[-1:], 12, 0), 6)
+    band = f.rect(10, 10, plain(tie_color))
+    tube(f, [end - d * .004, end + d * .012], tie, band, np.repeat(w[-1:], 12, 0), 6)
     tuft = [end + d * x for x in (.010, .030, .055, .075)]
     tube(f, tuft, [.010, .016, .013, .003], f.rect(30, 60, strands(tone["dark"], tone["mid"], tone["light"], 7)), np.repeat(w[-1:], 32, 0), 8, caps=True)
 

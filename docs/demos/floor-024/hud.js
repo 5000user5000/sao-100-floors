@@ -2,6 +2,7 @@
 // systems.js chooses the interface: create(canvas) returns connect, render, tick, setMinimap/setMap and stage.
 import { createIntent } from './pointer-intent.js';
 import { iconFile, rarityOf, rarities } from './icon-data.js';
+import { portraitOf } from './portraits.js';
 import { createMenu as createSheet, symbol } from '../../shared/aincrad-ui/menu.js';
 
 const moves = {KeyW:'move.forward',KeyA:'move.left',KeyS:'move.back',KeyD:'move.right',ArrowUp:'move.forward',ArrowDown:'move.back'};
@@ -36,17 +37,17 @@ function controls(canvas, send, reset) {
   for (const kind of ['touchend','click','keydown']) document.addEventListener(kind,() => send({id:'audio.unlock'}),{capture:true,passive:true});
   const turning = new Set(), down = new Set();
   let drag, attacking = false, dodging = false;
-  const look = dx => send({id:'camera.look',dx,dy:0});
+  const look = (dx, dy = 0) => send({id:'camera.look',dx,dy});
   function later(run, ms) {
     const id = setTimeout(run,ms);
     return () => clearTimeout(id);
   }
   const intent = createIntent({look,later,send:phase => send({id:'combat.attack',phase})});
   // The right button dodges with a short click and turns the camera when dragged, unless the left one already does.
-  const aside = createIntent({later,look:dx => { if (!attacking) look(dx); },
+  const aside = createIntent({later,look:(dx,dy) => { if (!attacking) look(dx,dy); },
     send:phase => phase === 'stop' ? send({id:'move.sprint',phase:'fire'}) : 'accepted'});
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || typingIn(e)) return;
     const id = holds[e.code];
     if (id) {
       // A repeated key walks on after a panel has closed. Shift must not, or it would dodge again.
@@ -92,19 +93,19 @@ function controls(canvas, send, reset) {
     }
   });
   canvas.addEventListener('contextmenu',e => e.preventDefault());
-  let lastX;
+  let lastX, lastY;
   // A finger on the picture only turns the camera. Cancelling keeps the browser from adding a mouse click.
   canvas.onpointerdown = e => {
     if (e.pointerType === 'mouse') return;
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
     drag = e.pointerId;
-    lastX = e.clientX;
+    lastX = e.clientX; lastY = e.clientY;
   };
   canvas.onpointermove = e => {
     if (drag !== e.pointerId) return;
-    look(e.clientX-lastX);
-    lastX = e.clientX;
+    look(e.clientX-lastX,e.clientY-lastY);
+    lastX = e.clientX; lastY = e.clientY;
   };
   canvas.onlostpointercapture = () => { drag = undefined; };
   function letGo() {
@@ -363,12 +364,17 @@ function menuPage(dialog, send, hosts, hold) {
     };
     handle.onpointerup = handle.onpointercancel = end;
   }
-  function bag({tabs,sorts,list,selected,slots,empty,sort,tab}) {
+  function bag({tabs,sorts,list,selected,slots,empty,sort,tab,query = ''}) {
     const box = make('div','',{className:'mbag'});
     const tabRow = group('分類',...tabs.map(t => button(t.name+' '+t.count,() => send({id:'menu.tab',tab:t.id}),{className:'mtab'})));
     tabs.forEach((t,i) => { tabRow.children[i].dataset.tab = t.id; tabRow.children[i].setAttribute('aria-pressed',String(t.id === tab)); });
     const sortRow = group('排序',make('span','排序'),...sorts.map(s => button(s.name,() => send({id:'menu.sort',sort:s.id}),{className:'msort'})));
     sorts.forEach((s,i) => sortRow.children[i+1].setAttribute('aria-pressed',String(s.id === sort)));
+    const filter = make('input','',{id:'bagFilter',type:'search',placeholder:'篩選名稱',value:query});
+    filter.setAttribute('aria-label','依名稱篩選物品');
+    filter.maxLength = 20;
+    filter.oninput = () => send({id:'menu.filter',text:filter.value});
+    sortRow.append(filter);
     const rows = make('div','',{className:'mlist'});
     if (!list.length) rows.append(make('p',empty));
     for (const item of list) {
@@ -449,7 +455,7 @@ function menuPage(dialog, send, hosts, hold) {
     for (const h of heroes) {
       const card = make('div','',{className:'mgear-hero ac-line'});
       card.dataset.hero = h.id;
-      card.append(make('h3',h.name+'　STR '+h.strength),make('p','攻擊 '+h.attack+'%　防禦 '+h.defense+'　負重 '+h.load+' / '+h.capacity+' kg'+(h.heavy ? '（過重：閃避變短）' : ''),{className:'gload'}));
+      card.append(make('h3',h.name+'　STR '+h.strength+(h.agility ? '　AGI '+h.agility : '')),make('p','攻擊 '+h.attack+'%　防禦 '+h.defense+'　負重 '+h.load+' / '+h.capacity+' kg'+(h.heavy ? '（過重：閃避變短）' : ''),{className:'gload'}));
       for (const s of h.slots) {
         const row = make('div','',{className:'mgear-slot'});
         row.dataset.slot = s.slot;
@@ -529,16 +535,23 @@ function menuPage(dialog, send, hosts, hold) {
       if (key === shown) return true;
       shown = key;
       const old = body.querySelector('.mlist')?.scrollTop ?? body.scrollTop;
+      // Typing in the filter redraws the page: give the new box the focus and the caret back.
+      const typing = document.activeElement?.id === 'bagFilter' ? document.activeElement.selectionStart : null;
       note.textContent = view.note ?? '';
       const page = id === 'bag' ? bag(view.bag) : id === 'log' ? log(view.log) : id === 'gear' ? gear(view.gear) : id === 'save' ? save(view.save) : id === 'guide' ? guide(view.guide) : settings(view.settings);
       body.replaceChildren(note,page);
       const list = body.querySelector('.mlist');
+      const box = typing !== null && body.querySelector('#bagFilter');
+      if (box) { box.focus(); box.setSelectionRange(typing,typing); }
       if (list) list.scrollTop = old;
       else body.scrollTop = old;
       return true;
     }
   };
 }
+
+// Keys typed into a text box (the bag filter, the save import) are text, not moves or shortcuts.
+const typingIn = e => Boolean(e.target?.closest?.('input,textarea,[contenteditable="true"]'));
 
 export function createPages(canvas, drop) {
   let bridge, state = {};
@@ -695,7 +708,7 @@ export function createPages(canvas, drop) {
   let fought = 0, fighting = false, chosen = null;
   const folded = () => chosen ?? (fighting && fought >= lesson);
   addEventListener('keydown', e => {
-    if (e.code !== 'KeyH' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code !== 'KeyH' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typingIn(e)) return;
     chosen = !folded();
     fold();
   });
@@ -793,11 +806,12 @@ export function createPages(canvas, drop) {
     text('#combo b',String(count));
     find('#combo i').style.transform = `scaleX(${combat?.left ?? 0})`;
     for (const [id,node] of floats) if (!numbers.some(n => n.id === id)) { node.remove(); floats.delete(id); }
-    for (const {id,value,heavy,x,y,age} of numbers) {
+    for (const {id,value,heavy,miss,x,y,age} of numbers) {
       if (!floats.has(id)) {
         const node = document.createElement('span');
         node.textContent = value;
         if (heavy) node.className = 'heavy';
+        if (miss) node.className = 'miss';
         find('#hits').append(node);
         floats.set(id,node);
       }
@@ -838,6 +852,8 @@ export function createPages(canvas, drop) {
       find('#sound').setAttribute('aria-pressed',String(Boolean(state.sound)));
       if (state.dialog) {
         text('#clue',state.dialog.title);
+        { const face = find('#cluePortrait'), src = portraitOf(state.dialog.title,state.dialog.mood);
+          face.hidden = !src; if (src && face.getAttribute('src') !== src) face.src = src; face.onerror = () => { const calm = portraitOf(state.dialog.title); if (face.getAttribute('src') !== calm) face.src = calm; else face.hidden = true; }; }
         text('#clueText',state.dialog.text);
         text('#clueNote',state.dialog.note);
         cards(state.dialog.cards ?? []);

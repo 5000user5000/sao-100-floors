@@ -45,7 +45,7 @@ test('every consumable is a bag item of its own section', () => {
 
 test('quest rewards give Col as the board templates list, each with a material', () => {
   const col = {'patrol-wick':220,'talk-salt':150,'search-notch':140,'collect-seal':240,'defeat-hook':340,'patrol-harbor':180,'patrol-wheel':200,'patrol-rope':220,'patrol-powder':200,'talk-market':100,'talk-harbor':140,'talk-bridge':190,'talk-bowl':150,'search-needle':120,'search-leaf':230,'search-post':130,'search-chips':160,'collect-shell':180,'collect-saw':260,'collect-scale':300,'collect-fur':240,'defeat-crab':320,'defeat-perch':360,'defeat-wolf':330,'defeat-slime':330,'pick-scent':130,'pick-lid':170,'pick-plank':210,'pick-scale':260,'pick-hook':330,'welcome-24':100};
-  for (const [id,t] of Object.entries(templates)) { if (t.type !== 'gather') assert.equal(t.reward.col,col[id],id); assert.ok(known[t.reward.item] || t.starter,id); assert.ok(t.reward.n >= 1); }
+  for (const [id,t] of Object.entries(templates)) { if (t.type !== 'gather' && !['fish','alchemy'].includes(t.type)) assert.equal(t.reward.col,col[id],id); assert.ok(known[t.reward.item] || t.starter,id); assert.ok(t.reward.n >= 1); }
 });
 
 test('the wallet is kept, never negative, and refuses what it cannot pay', () => {

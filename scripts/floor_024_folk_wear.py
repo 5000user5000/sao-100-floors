@@ -191,7 +191,17 @@ def face_paint(f, look, neck=False):
                          [(.0665, m["eye"][2] - .001, .0005), (.0735, m["eye"][2] - .004, .0001)],
                          [(.0665, m["eye"][2] + .003, .0005), (.0740, m["eye"][2] + .004, .0001)],
                          [(.012, m["eye"][2] - .013, .0002), (.022, m["eye"][2] - .0185, .0006), (.034, m["eye"][2] - .0195, .0002)]):
-                shade = np.maximum(shade, age * front * stroke(x, z, curve(line), .0009))
+                shade = np.maximum(shade, age * front * stroke(x, z, curve(line), .0009 + .0007 * look.get("wrinkles", 0)))
+        if look.get("wrinkles"):
+            # Old faces: lines across the brow, a deeper fold from nose to mouth and the sag at the corners of the mouth.
+            k = look["wrinkles"]
+            brow = m["eye"][2] + .036
+            for dz, wide in ((0, .026), (.0065, .030), (.013, .024)):
+                shade = np.maximum(shade, .55 * k * front * stroke(s.q[:, 0], z, curve([(-wide, brow + dz - .001, .0002), (0, brow + dz + .0012, .0006), (wide, brow + dz - .001, .0002)]), .0008))
+            for line in ([(.0140, nose[2] - .001, .0004), (.0215, nose[2] - .013, .0012), (.0255, mouth - .002, .0008), (.0245, mouth - .012, .0002)],
+                         [(.0115, mouth - .002, .0002), (.0150, mouth - .010, .0007), (.0165, chin + .010, .0002)],
+                         [(.030, m["eye"][2] - .026, .0002), (.036, m["eye"][2] - .036, .0006), (.040, mouth, .0002)]):
+                shade = np.maximum(shade, .8 * k * front * stroke(x, z, curve(line), .0012))
         out = mix(out, dark, shade)
         out = mix(out, rgb(look["line"]), front * stroke(x, z, crease, .0005) * .8)
         lips = bump(np.c_[x, z], [0, mouth - .0038], (.0105, .0026)) + .6 * bump(np.c_[x, z], [0, mouth + .0030], (.0115, .0020))
@@ -1048,6 +1058,8 @@ def basket(f, side="left", fill="flowers"):
            weave, closed=True, flip=True, span=(0, .25, 0, 1), **held)
     if fill == "market":
         return groceries(f, at, held)
+    if fill == "fish":
+        return fishes(f, at, held)
     dice = np.random.default_rng(11)
     petals = [f.rect(26, 26, lambda s, c=c, core=core: mix(mix(np.broadcast_to(rgb(c), (len(s.u), 3)), shadow(rgb(c), .62), .8 * ease(.30, .12, np.hypot(s.u - .5, s.v - .5))), rgb(core),
                                                           ease(.13, .11, np.hypot(s.u - .5, s.v - .5)))) for c, core in (("F2E9DF", "E0A63C"), ("E58A86", "F3D58A"), ("8C7FC0", "F1E2A0"), ("E9B64B", "8A5426"))]
@@ -1074,6 +1086,17 @@ def basket(f, side="left", fill="flowers"):
 
 
 # ---------- people ----------
+
+
+def fishes(f, at, held):
+    """Three small silver fish laid in a basket, heads and tails over the rim."""
+    a, t = np.linspace(0, 2 * np.pi, 10, endpoint=False), np.linspace(.04, .96, 8) * np.pi
+    scales = f.rect(60, 30, lambda s: mix(mix(np.broadcast_to(rgb("8FA4B4"), (len(s.u), 3)), rgb("DCE6EC"), ease(.45, .8, s.v)), rgb("3E5262"), .8 * ease(.25, .05, s.v)))
+    for x, y, z, turn in ((-.02, -.030, .080, .25), (.02, .025, .086, -.20), (.0, .0, .094, .05)):
+        c, s_ = math.cos(turn), math.sin(turn)
+        f.grid(np.array([[at(*(np.array([x, y, z]) + [.085 * -math.cos(v) * c - .020 * math.sin(v) * math.cos(u) * s_,
+                                                         .085 * -math.cos(v) * s_ + .020 * math.sin(v) * math.cos(u) * c,
+                                                         .016 * math.sin(v) * math.sin(u)])) for u in a] for v in t]), scales, closed=True, caps=True, **held)
 
 
 def groceries(f, at, held):

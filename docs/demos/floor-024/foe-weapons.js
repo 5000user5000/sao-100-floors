@@ -313,3 +313,5 @@ export const weapons = {
     ]
   }
 };
+// The frost crab is the sea crab's body: its pinch goes the same way.
+weapons.frostcrab.pinch = weapons.crab.pinch;

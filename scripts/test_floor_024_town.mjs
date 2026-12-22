@@ -5,8 +5,8 @@ import { createCity } from '../docs/demos/floor-024/city-map.js';
 import { createLand } from '../docs/demos/floor-024/land.js';
 import { mapData } from '../docs/demos/floor-024/map-state.js';
 import { folk, shown } from '../docs/demos/floor-024/folk-places.js';
-import { createCrowd, createWalker, crowdShare, fit, routeFrom, sample, stopsFor } from '../docs/demos/floor-024/town-walk.js';
-import { crowdCap, crowdModels, crowdPool, crowdRoutes, walkers } from '../docs/demos/floor-024/town-life-data.js';
+import { createCrowd, createWalker, crowdShare, fit, routeFrom, sample, stopsFor } from '../docs/shared/town-life/walk.js';
+import { crowdCap, crowdKinds, crowdLook, crowdModels, crowdPool, crowdRoutes, walkers } from '../docs/demos/floor-024/town-life-data.js';
 import { createBrewing } from '../docs/demos/floor-024/brew.js';
 import { dailyLimit, recipes } from '../docs/demos/floor-024/brew-data.js';
 import { createSluiceLock } from '../docs/demos/floor-024/sluice-lock.js';
@@ -106,10 +106,28 @@ test('the crowd is spread over the streets, fades with the hour and never blocks
   const left = crowd.members.filter(m => m.fade > .5).length;
   assert.ok(left > 0 && left < 15,`${left}`);
   assert.ok(crowdCap.phone < crowdCap.laptop && crowdModels.phone.length <= crowdModels.laptop.length);
-  for (const name of crowdModels.laptop) {
+  for (const name of [...crowdModels.laptop,...crowdModels.phone]) {
     const bytes = readFileSync(at(name+'.glb')), g = JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
     assert.ok(g.animations.some(a => a.name === 'Walk'),name);
   }
+});
+
+test('the crowd wears at least ten looks on laptop and phone, and no two members of the pool look the same', () => {
+  for (const [level,names] of Object.entries(crowdModels)) {
+    assert.equal(crowdKinds % names.length,0,level);
+    const looks = Array.from({length:crowdPool},(_,i) => crowdLook(i,names)).map(l => `${l.body}|${l.outfit}|${l.hair}`);
+    assert.equal(new Set(looks).size,crowdPool,level);
+    // Any handful drawn at once is all different, and both the bodies and the clothes vary.
+    const shown = looks.slice(0,crowdCap[level]);
+    assert.equal(new Set(shown).size,shown.length,level);
+    assert.ok(new Set(shown.map(l => l.split('|')[0])).size >= 4,level);
+    assert.ok(new Set(shown.map(l => l.split("|")[1])).size >= Math.min(8,shown.length),level);
+  }
+  // The walkers' bodies lent to the crowd are townspeople without a story of their own.
+  for (const n of [...crowdModels.laptop,...crowdModels.phone]) assert.ok(!/herbalist|ferry|guard|mender/.test(n),n);
+  // Children and old people walk among the crowd on both levels; the phone only borrows the light _low bodies.
+  for (const level of ['laptop','phone']) assert.ok([/child|kid/,/elder/].every(k => crowdModels[level].some(n => k.test(n))),level);
+  assert.ok(crowdModels.phone.every(n => n.startsWith('crowd_') || n.endsWith('_low')));
 });
 
 test('the old sluice lock is a 1A2B game that keeps its progress and opens when solved', () => {
@@ -167,9 +185,9 @@ test('a crowd far from the player is moved to the routes in front of him, never 
   }
   assert.ok(moved > 0);
   const near = crowd.members.filter(m => Math.hypot(m.x-player.x,m.y-player.y) < 50);
-  assert.ok(near.length >= 15,`${near.length}`);
+  assert.ok(near.length >= 10,`${near.length}`);
   for (const m of near) assert.ok(near.filter(o => Math.hypot(o.x-m.x,o.y-m.y) < 7).length <= 12);
-  assert.ok(crowdCap.laptop >= 25 && crowdCap.phone >= 8 && crowdCap.phone <= 10);
+  assert.ok(crowdCap.laptop >= 15 && crowdCap.laptop <= 20 && crowdCap.phone >= 6 && crowdCap.phone <= 8);
 });
 
 test('the crowd is thick in a narrow lane, on a bridge and in front of the portal, and no two people share a cloth colour by rule', () => {

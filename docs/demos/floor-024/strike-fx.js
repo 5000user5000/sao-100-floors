@@ -1,5 +1,13 @@
 import * as T from 'three';
 
+// Not switched to the shared sword trail (docs/shared/sword-trail, S33) on purpose:
+// - The shared mark mesh draws only cuts, thrusts, rings and bursts. This floor's skills also draw the square/diamond,
+//   star, ground waves, held points of light, edge-on lines and warning glints in the same instanced mesh. Wrapping the
+//   shared module would need a second mesh for those: one more draw call whenever a skill lights up.
+// - `calm` (half-strength light for still motion) has no shared equivalent.
+// - The shared ribbon turns the blade by normalised lerp, this one by slerp, which keeps wide swings round.
+// Same three draws as S33 'full' (ribbon, marks, sparks). Revisit when S33 takes extra mark kinds.
+
 // The colours a move can give off. inner is where along the blade its trail begins.
 export const looks = {
   kirito:{color:'#5ab8ff', inner:.35},

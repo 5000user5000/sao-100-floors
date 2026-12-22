@@ -1,7 +1,7 @@
 // Boat coordinates use local +Z toward the stern, Y=0 at the waterline.
 // Shape each hull at its frames. Hardware and planking share a single mesh per vessel.
 export function boatKit({ T, scene, twilight }) {
-  const { sin, cos, PI: pi, hypot, abs } = Math,
+  const { sin, cos, PI: pi, abs } = Math,
     tau = 2 * pi
   const indigo = 0x18447b,
     teal = 0x0f7879,

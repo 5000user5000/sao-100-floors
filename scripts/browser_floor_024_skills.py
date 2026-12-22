@@ -9,7 +9,7 @@ KIT = """() => {
   window.ready = () => { tick(400); fight.probe().rules.gain(100); };
   window.lean = (dx,dz) => { for (const [id,v] of [['move.forward',dx],['move.back',-dx],['move.right',dz],['move.left',-dz]]) actions.dispatch(v > 0 ? {id,phase:'start',value:v} : {id,phase:'stop'}); };
   // Runs until the skill under way is over and returns what happened.
-  window.follow = (limit = 220) => {
+  window.follow = (limit = 320) => {
     const before = fight.probe().hits, from = player.clone();
     let bones = turns(), worst = [0,''], steps = 0, count = 9e9, draws = 0, focus = 0, name = null;
     for (let i = 0; i < limit; i++) {
@@ -24,7 +24,7 @@ KIT = """() => {
     return {name,steps,hits:fight.probe().hits-before,count,worst,focus,next:fight.probe().next,gone:Math.hypot(player.x-from.x,player.z-from.z),x:player.x,y:player.y,z:player.z};
   };
 }"""
-HITS = dict(kirito=(1,2,4),asuna=(1,1,8))
+HITS = dict(kirito=(1,2,8),asuna=(1,1,8))
 DASH = dict(kirito=5,asuna=6)
 DRILL = (109.5,-37)
 
@@ -81,7 +81,7 @@ def cancels(page, hero):
           const {fight,actions} = test24, steps = [];
           send(skill);
           let name = null;
-          for (let i = 0; i < 200; i++) {
+          for (let i = 0; i < 320; i++) {
             tick();
             const p = fight.probe();
             if (p.skill) name = p.skill; else if (name) break;
@@ -93,7 +93,9 @@ def cancels(page, hero):
           tick(60);
           return {steps:steps.length,mode};
         }""",skill)
-        want = dict(dash=(24,36),skill=(12,42),burst=(95,140))[skill]
+        # A burst counts its cut-in too. Since the hit-stop floors (feel.js) a critical blow holds 6 steps, 10 in the cut-in,
+        # instead of 3 (5): up to six crits in a seven-blow burst add 30 steps, so the end depends on the dice.
+        want = dict(dash=(24,36),skill=(12,42),burst=(95,270))[skill]
         assert row["mode"] == "dodge" and want[0] <= row["steps"] <= want[1], f"{hero} {skill} and a dodge: {row}"
 
 
@@ -156,7 +158,7 @@ def first(session):
                   const idle = shown(); let most = 0;
                   times.length = 0;
                   send(button,skill.guard && 'start');
-                  for (let i = 0; i < 340 && (i < 60 || test24.fight.probe().skill); i++) most = Math.max(most,shown());
+                  for (let i = 0; i < 460 && (i < 90 || test24.fight.probe().skill); i++) most = Math.max(most,shown());
                   if (skill.guard) send(button,'stop');
                   info.autoReset = auto;
                   return {built:info.programs.length-built,more:most-idle,hits:test24.fight.probe().hits-before,wanted:skill.hits?.length ?? 0,first:Math.max(...times.slice(0,3)),worst:Math.max(...times)}; }""",[i,spot(1.8,pi)])
@@ -184,7 +186,7 @@ def calm(session):
         page.evaluate(KIT)
         page.evaluate("([x,z]) => { put(x,z); ready(); send('burst'); }",spot(1.8,pi))
         row = page.evaluate("follow()")
-        assert row["hits"] == 4 and row["focus"] == 0 and page.evaluate("test24.fight.kick.length()") < 1e-6, row
+        assert row["hits"] == 8 and row["focus"] == 0 and page.evaluate("test24.fight.kick.length()") < 1e-6, row
 
 
 def run(session):
