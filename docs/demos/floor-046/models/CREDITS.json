@@ -1,6 +1,6 @@
 {
  "license": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
- "note": "Poly Haven CC0 textures baked into the GLBs in this folder. hall_wuzi / lantern_song / pavilion_tingfeng / steel_pillar_rock / K12 / K13 come from the F046 modular kit (C:\\tools\\f046-kit, built with Blender 4.5); bixi.glb (boss) is built by build_bixi.py v7 (C:\\tools\\f046-boss) and uses no textures — see boss_model. Geometry itself is original procedural work (AI-assisted, curated by @olivervvvv).",
+ "note": "Poly Haven CC0 textures baked into the GLBs in this folder. hall_wuzi / lantern_song / pavilion_tingfeng / steel_pillar_rock / K02 / K07 / K12 / K13 come from the F046 modular kit (C:\\tools\\f046-kit, built with Blender 4.5); bixi.glb (boss) is built by build_bixi.py v7 (C:\\tools\\f046-boss) and uses no textures — see boss_model. Geometry itself is original procedural work (AI-assisted, curated by @olivervvvv).",
  "assets": [
   {
    "id": "rough_wood",
@@ -166,7 +166,7 @@
    "authors_raw": {
     "Amal Kumar": "All"
    },
-   "used_for": "textures/grass_diff.webp, grass_nor.webp, grass_rough.webp — garden ground outside the platform, west mound (聽雨亭土丘); outer-ground grass mix (ground.js, tinted greener in shader)",
+   "used_for": "textures/grass_diff.webp, grass_nor.webp, grass_rough.webp — garden ground outside the platform, west mound (待晴亭土丘); outer-ground grass mix (ground.js, tinted greener in shader)",
    "color_adjusted": true,
    "adjustment": "tinted in material (color 0xb2b29c; outside-wall land 0x8f977f)"
   },

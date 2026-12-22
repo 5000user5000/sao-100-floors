@@ -58,11 +58,22 @@ export const WATERGATE = { x0: 12, x1: 16, bridgeZ0: 22.4, bridgeZ1: 24.6, outer
 // 玩家開場位置：院門外南側的石板路上
 export const START = { x: 0, z: 38 };
 
-// 兩座觀測亭：倚院牆而建。觀魚亭（東院牆，孤石 6 m）、聽雨亭（西院牆邊，土丘 4 m）。高度與玩法不變，只是位置貼牆。
+// 臨池雙亭：倚院牆而建，由爬山廊與無字殿相連。照影亭（東院牆，孤石 6 m；boss.md 舊名觀魚亭）、待晴亭（西院牆邊，土丘 4 m；舊名聽雨亭）。
 export const PAV = {
-  east: { id: 'east', name: '觀魚亭', x: 33, z: -8, h: 6, yaw: -Math.PI / 2 },
-  west: { id: 'west', name: '聽雨亭', x: -34, z: -8, h: 4, yaw: Math.PI / 2 },
+  east: { id: 'east', name: '照影亭', x: 33, z: -8, h: 6, yaw: -Math.PI / 2 },
+  west: { id: 'west', name: '待晴亭', x: -34, z: -8, h: 4, yaw: Math.PI / 2 },
 };
+
+// 爬山廊（gallery.js）：廊心離院牆 1.6 m；zLeg = 殿側平廊的中線，zRise 起爬、zTop 到亭台高度
+export const GALLERY = { x: 30.4, half: 1.3, colHalf: 1.05, colH: 2.55, zLeg: -39, zRise: -33, zTop: -11.4 };
+// 把點推出一組矩形（留 R 公尺）
+export function pushOutOfRects(p, rects, R) {
+  for (const r of rects) {
+    if (p.x <= r.x0 - R || p.x >= r.x1 + R || p.z <= r.z0 - R || p.z >= r.z1 + R) continue;
+    const dl = p.x - (r.x0 - R), dr = (r.x1 + R) - p.x, db = (r.z1 + R) - p.z, dt = p.z - (r.z0 - R), m = Math.min(dl, dr, db, dt);
+    if (m === dl) p.x = r.x0 - R; else if (m === dr) p.x = r.x1 + R; else if (m === db) p.z = r.z1 + R; else p.z = r.z0 - R;
+  }
+}
 
 // 世界旗標（boss.md「世界旗標的影響」表）。網址 ?flags=schedule,forced,sketch（也接受完整旗標名）
 export function resolveFlags(search) {

@@ -3,7 +3,7 @@
 // 分工：盾衛只負責吸引與格擋，不對贔屓造成傷害；Phase 2 只聽玩家喊的燈籠，不會自己猜。
 import * as THREE from 'three';
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
-import { PLATFORM, COURT, pondSdf, pushOutOfPond } from './config.js';
+import { PLATFORM, COURT, pondSdf, pushOutOfPond, pushOutOfRects } from './config.js';
 
 export const ALLY_MODEL_URL = '../../shared/models/npcs/npc_kob_shield_guard.glb';
 const R = 0.4, POND_M = 0.35;                         // 身體半徑、離池岸的餘裕
@@ -114,6 +114,7 @@ export async function createAlly({ scene, world, player, boss }) {
         p.x = THREE.MathUtils.clamp(p.x, -PLATFORM.halfW + R, PLATFORM.halfW - R); p.z = THREE.MathUtils.clamp(p.z, PLATFORM.zNorth + R, PLATFORM.zSouth - R);
         const h = world.hallRect;
         if (p.x > h.x0 - R && p.x < h.x1 + R && p.z > h.z0 - R && p.z < h.z1 + R) { const dl = p.x - (h.x0 - R), dr = (h.x1 + R) - p.x, db = (h.z1 + R) - p.z, m = Math.min(dl, dr, db); if (m === dl) p.x = h.x0 - R; else if (m === dr) p.x = h.x1 + R; else p.z = h.z1 + R; }
+        pushOutOfRects(p, world.galleryRects, R);
       } else ctx.courtClamp(p, R, A);
       for (const c of world.circles) circle(c, c.r);
       pushOutOfPond(p, POND_M + R);

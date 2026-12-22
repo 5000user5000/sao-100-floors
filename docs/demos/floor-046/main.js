@@ -81,7 +81,7 @@ function obsLookYaw(p) { const dx = POND.x - p.eye.x, dz = POND.z - p.eye.z; ret
 S.obsYaw = obsLookYaw(world.pavilions[S.pav]);
 
 // ---------- HUD ----------
-$('flagline').textContent = `世界旗標：${flags.label || '未抉擇（預設）'}｜觀測亭 ${flags.pavilions.map((i) => PAV[i].name).join('、')}｜前排前搖 ${flags.frontTelegraph.toFixed(1)} s｜漣漪遮蔽 ${flags.rippleBlind.toFixed(1)} s${flags.shallow ? '｜池水淺（碑頂偶爾露出）' : ''}`;
+$('flagline').textContent = `世界旗標：${flags.label || '未抉擇（預設）'}｜可用亭 ${flags.pavilions.map((i) => PAV[i].name).join('、')}｜前排前搖 ${flags.frontTelegraph.toFixed(1)} s｜漣漪遮蔽 ${flags.rippleBlind.toFixed(1)} s${flags.shallow ? '｜池水淺（碑頂偶爾露出）' : ''}`;
 $('status').textContent = bossRig.missing.length ? `模型缺選配節點：${bossRig.missing.join('、')}` : '';
 const hud = { fill: $('bossfill'), phase: $('phase'), cur: $('curmove'), curbar: $('curbar'), hp: $('phpfill'), hptxt: $('phptxt'), hint: $('hint'), msg: $('msg'), win: $('window'), call: $('callout'), obs: $('obsbar'), ret: $('reticle'), ally: $('ahpfill'), allytxt: $('ahptxt'), veil: $('veil'), frame: $('frame'), end: $('end'), dbg: $('dbg') };
 const lastText = new Map();
@@ -104,10 +104,10 @@ function toggleObs() {
   S.view = 'obs'; S.obsYaw = obsLookYaw(world.pavilions[S.pav]); S.obsPitch = -0.5;
 }
 function switchPav() {
-  const ids = Object.keys(world.pavilions); if (ids.length < 2) { say('這個世界狀態下只有觀魚亭可用（聽雨亭石階已塌）', 2.2); return; }
+  const ids = Object.keys(world.pavilions); if (ids.length < 2) { say('這個世界狀態下只有照影亭可用（通往待晴亭的爬山廊塌了）', 2.2); return; }
   S.pav = ids[(ids.indexOf(S.pav) + 1) % ids.length]; S.obsYaw = obsLookYaw(world.pavilions[S.pav]); S.obsPitch = -0.5;
 }
-// ---------- 喊位：觀測亭視角裡瞄準一座燈籠（準星或游標最接近的那座），左鍵喊；1–6 為備用鍵 ----------
+// ---------- 喊位：亭上視角裡瞄準一座燈籠（準星或游標最接近的那座），左鍵喊；1–6 為備用鍵 ----------
 const ORD = ['一', '二', '三', '四', '五', '六'];
 const canCall = () => S.started && !S.over && S.view === 'obs' && boss.phase === 2 && boss.pending !== 3;
 const _ray = new THREE.Vector3(), _to = new THREE.Vector3();
@@ -267,7 +267,7 @@ function updateHud(dt, blindK) {
   let hint = '';
   if (S.stage === 'outside') hint = nearDoor() ? '按 E（或點擊）推開大門' : world.court.door.target ? '大門向院內開了——走進院子' : '院牆南面正中是 Boss 大門：走到門前';
   else if (S.stage === 'inside' && ph === 0) hint = '大門在身後闔上。繞過方池，走上殿前平台，盾衛會跟著你。';
-  else if (S.view === 'obs') hint = ph === 2 ? (boss.window ? '盾衛把牠拖上岸了！按 V 回平台，上前攻擊。' : ally.order >= 0 ? '盾衛趕過去了。看錯可以改喊；按 V 回平台，先往那座燈籠跑，等牠上岸就 Switch。' : '往下看水裡的黑影：頭轉向哪座燈籠，就瞄準那座按左鍵（或按 1–6，由西到東）喊給盾衛。') : '觀測亭視角主要在 Phase 2 使用。';
+  else if (S.view === 'obs') hint = ph === 2 ? (boss.window ? '盾衛把牠拖上岸了！按 V 回平台，上前攻擊。' : ally.order >= 0 ? '盾衛趕過去了。看錯可以改喊；按 V 回平台，先往那座燈籠跑，等牠上岸就 Switch。' : '往下看水裡的黑影：頭轉向哪座燈籠，就瞄準那座按左鍵（或按 1–6，由西到東）喊給盾衛。') : '亭上視角主要在 Phase 2 使用。';
   else if (ph === 1) hint = '盾衛在正面吸引並舉盾；你從側面打。他擋下立身前撲後腹甲朝天，那是主要輸出窗口。';
   else if (ph === 2) hint = (boss.window ? 'Switch！衝上去打腹甲與頸側。' : ally.order >= 0 ? '往喊的那座燈籠跑，等盾衛擋下、牠被拖上岸再打。' : '平台上只看得到倒影。按 V 上觀測亭看水下黑影，喊燈籠給盾衛。你的橫劍只能減傷，拖不動牠。');
   else if (ph === 3) hint = '前搖只有 0.8 秒。盾衛接第一撲後會側移；把牠引向殘碑，撞上會卡住 3 秒。';

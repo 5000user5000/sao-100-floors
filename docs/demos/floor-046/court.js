@@ -49,8 +49,8 @@ export function buildCourt({ root, G, instanced, TRS, stoneMat, rockMat, grassMa
   };
   const X = COURT.x, ZN = COURT.zN, ZS = COURT.zS, E = PAV.east, Wp = PAV.west;
   line(-X, ZN, X, ZN);                                                     // 北牆（殿後）
-  line(X, ZN, X, E.z - 5.4); line(X, E.z + 5.4, X, ZS);                    // 東牆：觀魚亭孤石處由疊石接牆
-  line(-X, ZN, -X, Wp.z - 6.6); line(-X, Wp.z + 6.6, -X, ZS);              // 西牆：聽雨亭土丘處由土丘接牆
+  line(X, ZN, X, E.z - 5.4); line(X, E.z + 5.4, X, ZS);                    // 東牆：照影亭孤石處由疊石接牆
+  line(-X, ZN, -X, Wp.z - 6.6); line(-X, Wp.z + 6.6, -X, ZS);              // 西牆：待晴亭土丘處由土丘接牆
   line(-X, ZS, -5.5, ZS); line(5.5, ZS, WATERGATE.x0 - 0.4, ZS); line(WATERGATE.x1 + 0.4, ZS, X, ZS);   // 南牆：門樓、水門兩處斷開
   const walls = instanced(G.K09.scene, segs); walls.name = 'court-walls'; root.add(walls);
   const caps = instanced(G.K10.scene, segs.map((M) => M.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.8, 0)).multiply(new THREE.Matrix4().makeScale(1, 1 / SY, 1)))); caps.name = 'court-caps'; root.add(caps);

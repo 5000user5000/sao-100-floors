@@ -1,7 +1,7 @@
 // 第 46 層｜無字碑・贔屓：三階段狀態機（數字照 floors/floor-046/boss.md v0.4）
 // 用 generator 寫時間軸：每個 yield 等下一幀；b.dt 是這一幀的 dt（上限 0.05）。
 import * as THREE from 'three';
-import { POND, PLATFORM, MOVES, P2, MIN_TELEGRAPH, HP_P1_END, HP_P2_END, lanternDir, pondSdf } from './config.js';
+import { POND, PLATFORM, HALL, GALLERY, MOVES, P2, MIN_TELEGRAPH, HP_P1_END, HP_P2_END, lanternDir, pondSdf } from './config.js';
 
 export const RAMP = { z0: -20, z1: -10, depth: 6.5, halfW: 7 };          // 殿前池北岸入水石坡（贔屓出入池的路）
 export function rampY(z) { return z <= RAMP.z0 ? 0 : z >= RAMP.z1 ? -RAMP.depth : -RAMP.depth * (z - RAMP.z0) / (RAMP.z1 - RAMP.z0); }
@@ -41,7 +41,14 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
   const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const headPos = () => { rig.head.updateWorldMatrix(true, false); return rig.head.getWorldPosition(V()); };
   const steleTop = () => { const o = rig.steleBase || rig.body; o.updateWorldMatrix(true, false); return o.getWorldPosition(V()).add(V(0, 5.5, 0)); };
-  const inBounds = (x, z) => Math.abs(x) <= 25 && z >= -37 && z <= 3.5 && pondSdf(x, z) >= 5;
+  // 前方有爬山廊或殿階時自動縮頭：回傳至少要縮多少公尺（頭尖離身體中心約 10.2 m）
+  const tuckRoom = () => {
+    if (P().y < -1) return 0; const d = dir(), p = P(); let D = 99;
+    if (Math.abs(d.x) > 0.05) { const k = (Math.sign(d.x) * (GALLERY.x - GALLERY.half) - p.x) / d.x; if (k > 0 && p.z + d.z * k < GALLERY.zTop) D = Math.min(D, k); }
+    if (d.z < -0.05) { for (const [z, hall] of [[HALL.steps, true], [GALLERY.zLeg + GALLERY.half, false]]) { const k = (z - p.z) / d.z; if (k > 0 && (Math.abs(p.x + d.x * k) < HALL.halfW) === hall) D = Math.min(D, k); } }
+    return clamp(10.6 - D, 0, TUCK.pull);
+  };
+  const inBounds = (x, z) => Math.abs(x) <= 23 && z >= -30.5 && z <= 3.5 && pondSdf(x, z) >= 5;
   const maxLen = (p, d, len) => { for (let s = 0; s <= len; s += 0.5) if (!inBounds(p.x + d.x * s, p.z + d.z * s)) return Math.max(s - 0.5, 4); return len; };
   const rel = (pl) => { const d = dir(), n = V(-d.z, 0, d.x), r = V(pl.x - P().x, 0, pl.z - P().z); return { al: r.dot(d), la: r.dot(n), d: r.length() }; };
   const poseReset = () => { Object.assign(T, { pitch: 0, neckPull: 0, neckYaw: 0, neckPitch: 0, foreL: 0, foreR: 0, hind: 0, steleX: 0, steleZ: 0, jaw: 0, shake: 0, lift: 0, roll: 0, tail: 0, twist: 0 }); };
@@ -80,7 +87,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     while (!pred() && t < maxT && !B.int) {
       t += B.dt; turnTo(B.tgt.pos.x, B.tgt.pos.z, 0.85 * speedMul(), B.dt);
       const d = dir(), s = speed * speedMul(), nx = P().x + d.x * s * B.dt, nz = P().z + d.z * s * B.dt;
-      if (inBounds(nx, nz)) { P().x = nx; P().z = nz; }
+      if (inBounds(nx, nz) || !inBounds(P().x, P().z)) { P().x = nx; P().z = nz; }
       T.walk = 1; yield;
     }
     T.walk = 0;
@@ -432,7 +439,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
   }
   function* phase2() {
     B.phase = 2; B.colliderOn = false; B.int = false; U.uBulge.value.set(0, 0, 0, 2.4); closeWindow(); poseReset();
-    say('Phase 2：入池・倒影——平台上只看得到倒影。切到觀測亭（V）看水下的影子', 3.4);
+    say('Phase 2：入池・倒影——平台上只看得到倒影。切到照影亭（V）看水下的影子', 3.4);
     let a = 0, tide = false, tgt = -1, lastTarget = -1, approachFrom = P().clone();
     const I = P2.surfacing_interval_sec, L = P2.observer_lead_sec, F = flags.frontTelegraph;
     p2.c = 10; // 第一輪少等 8 秒；之後每輪嚴格 18 秒
@@ -564,6 +571,7 @@ export function createBoss({ scene, world, rig, flags, player, say, startPhase =
     rig.body.rotation.z = R0.body.r.z + C.roll; rig.body.rotation.y = R0.body.r.y + C.twist;
     rig.body.position.y = R0.body.p.y + Math.abs(Math.sin(B.time * 4.2)) * 0.12 * C.walk + C.lift;
     if (rig.tail) rig.tail.rotation.y = R0.tail.r.y + C.tail;
+    { const want = tuckRoom(); B.room = (B.room || 0) + (want - (B.room || 0)) * Math.min(1, B.dt * 8); C.neckPull = Math.max(C.neckPull, B.room); }   // 縮頭讓開建築
     rig.neck.position.z = R0.neck.p.z - C.neckPull; rig.neck.rotation.set(R0.neck.r.x + C.neckPitch, R0.neck.r.y + C.neckYaw, 0);
     rig.head.scale.setScalar(1 - TUCK.shrink * clamp((C.neckPull - 2.5) / 1.5, 0, 1));
     if (rig.jaw) rig.jaw.rotation.x = R0.jaw.r.x + C.jaw;

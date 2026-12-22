@@ -1,7 +1,7 @@
 // 第 46 層｜玩家：共用黑衣劍士模型（floor-001 player_swordsman.glb，相對路徑引用＋共用載入器的 GPU 11 骨步態，不複製檔案）＋ 第三人稱移動、閃避、攻擊、招架
 import * as THREE from 'three';
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
-import { PLATFORM, pushOutOfPond } from './config.js';
+import { PLATFORM, pushOutOfPond, pushOutOfRects } from './config.js';
 
 export const PLAYER_MODEL_URL = '../floor-001/models/player_swordsman.glb';
 export const SWORD_MODEL_URL = '../floor-001/models/weapon_straight_sword.glb';
@@ -73,6 +73,7 @@ export async function createPlayer({ scene }) {
       p.x = THREE.MathUtils.clamp(p.x, -PLATFORM.halfW + R, PLATFORM.halfW - R);
       p.z = THREE.MathUtils.clamp(p.z, PLATFORM.zNorth + R, PLATFORM.zSouth - R);
     }
+    pushOutOfRects(p, world.galleryRects, R);
     pushOutOfPond(p, 0.7 + R);
     for (const c of world.circles) { const ox = p.x - c.x, oz = p.z - c.z, d = Math.hypot(ox, oz), m = c.r + R; if (d < m) { const k = m / Math.max(d, 1e-4); p.x = c.x + ox * k; p.z = c.z + oz * k; } }
     const h = world.hallRect;

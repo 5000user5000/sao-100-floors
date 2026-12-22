@@ -1,12 +1,13 @@
 // 第 46 層｜無字殿前場景：南宋簡約宮苑的殿前庭院。
 // 構圖（馬遠、夏圭「一角半邊」）：殿居北岸正中，方池占前景大片留白水面；三面粉牆黛瓦圍合，牆外竹林、垂柳越過牆頭；
-// 遠山只是霧中層疊的淡剪影。殿前依規格不種植物：植物只在觀魚亭（黑松）、聽雨亭（芭蕉）旁與牆外。
+// 遠山只是霧中層疊的淡剪影。殿前依規格不種植物：植物只在照影亭（黑松）、待晴亭（芭蕉）旁與牆外。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { buildOuterGround, distToGravel } from './ground.js';
 import { POND, HALL, PAV, PAL, LANTERN_EDGE, COURT, WATERGATE, lanternPos, lanternDir, lanternReach } from './config.js';
 import { buildCourt } from './court.js';
+import { buildGallery, galleryRects } from './gallery.js';
 import { createPond } from './pond.js';
 import { createTelegraph, createParticles } from './fx.js';
 import { RAMP } from './boss.js';
@@ -233,7 +234,7 @@ vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;`)
 export async function buildWorld({ scene, renderer, camera, flags }) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const load = (n) => loader.loadAsync(`./models/${n}.glb`);
-  const names = ['hall_wuzi', 'lantern_song', 'pavilion_tingfeng', 'steel_pillar_rock', 'K13', 'K12', 'K09', 'K10', 'K24', 'K24_b', 'K24_c', 'K25', 'K30', 'K31'];
+  const names = ['hall_wuzi', 'lantern_song', 'pavilion_tingfeng', 'steel_pillar_rock', 'K13', 'K12', 'K02', 'K07', 'K09', 'K10', 'K24', 'K24_b', 'K24_c', 'K25', 'K30', 'K31'];
   const G = Object.fromEntries((await Promise.all(names.map(load))).map((g, i) => [names[i], g]));
   const root = new THREE.Group(); root.name = 'floor-046-world'; scene.add(root);
   const shadowed = (o) => { o.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; } }); return o; };
@@ -414,7 +415,7 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
     const p = lanternPos(i), d = lanternDir(i), [ex, ez, nx, nz] = LANTERN_EDGE[i], n = new THREE.Vector3(nx, 0, nz);
     const g = new THREE.Group(); g.position.copy(p); g.rotation.y = Math.atan2(-nx, -nz); // 燈籠正面朝池
     const m = shadowed(G.lantern_song.scene.clone(true)); m.scale.setScalar(1.6); g.add(m);
-    // 素木樁：立在燈籠側邊（沿池岸切線方向離燈籠 0.45 m），刻痕面一面朝平台內側、一面朝較近的觀測亭
+    // 素木樁：立在燈籠側邊（沿池岸切線方向離燈籠 0.45 m），刻痕面一面朝平台內側、一面朝較近的亭子
     const lb = new THREE.Box3().setFromObject(m), t = new THREE.Vector3(-nz, 0, nx);
     const postPos = p.clone().addScaledVector(t, Math.max(lb.max.x, -lb.min.x, lb.max.z, -lb.min.z) + 0.45).addScaledVector(n, 0.1);
     const post = new THREE.Group(); post.name = `lantern-post-${i + 1}`; post.position.copy(postPos); post.rotation.y = g.rotation.y;
@@ -454,46 +455,31 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
     root.add(instanced(G.K12.scene, mats));
   }
 
-  // ---------- 觀測亭（倚院牆）：觀魚亭（東院牆，6 m 疊石孤峰 + 石階 + 牆外黑松）、聽雨亭（西院牆，4 m 土丘 + 石階 + 牆外芭蕉） ----------
-  // 孤峰與土丘跨在牆線上、由它們接續院牆；石階沿牆內側往南下到院內地面。院內不植，松與芭蕉只種在牆外半邊。
+  // ---------- 臨池雙亭（倚院牆）：照影亭（東院牆，6 m 疊石孤峰 + 牆外黑松）、待晴亭（西院牆，4 m 土丘 + 牆外芭蕉） ----------
+  // 孤峰與土丘跨在牆線上、由它們接續院牆；上亭走爬山廊（gallery.js）。院內不植，松與芭蕉只種在牆外半邊。
   const pavilions = {};
-  const stairMat = stoneMat(0xb5b1a6); for (const m of ['map', 'normalMap', 'roughnessMap']) if (stairMat[m]) stairMat[m].repeat.set(0.5, 0.5);
-  const stairs = (x, zTop, h, toward, width, broken) => {   // 直跑石階：從亭台南緣往南下到地面；每級實心條石（落地）
-    const rise = 0.24, run = 0.36, n = Math.round(h / rise), mats = [], r = rng(Math.round(x * 31));
-    for (let i = 0; i < n; i++) {
-      if (broken && i < n - 3 && r() < 0.55) continue;                         // 聽雨亭石階已塌
-      const top = h - i * rise, z = zTop + toward * (i + 0.5) * run;
-      mats.push(new THREE.Matrix4().compose(new THREE.Vector3(x + (r() - 0.5) * 0.04, top / 2, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (r() - 0.5) * 0.03), new THREE.Vector3(width, top, run + 0.02)));
+  // 疊石：逐層收分的層石圍著石心
+  const stackedRock = (c, layers, R0, rs, seed) => {
+    const r = rng(rs), peak = new THREE.Group(), lh = c.h / layers;
+    for (let L = 0; L < layers; L++) {
+      const R = R0 - L * 0.32, n = 7 + (L % 2);
+      for (let i = 0; i < n; i++) {
+        const a = (i + (L % 2) * 0.5) / n * Math.PI * 2 + (r() - 0.5) * 0.3;
+        const w = 2.4 + r() * 1.6, d = 2.2 + r() * 1.2, hh = lh * (1.05 + r() * 0.35);
+        const m = new THREE.Mesh(slabGeometry(w, hh, d, seed + L * 17 + i), rockMat);
+        m.position.set(c.x + Math.cos(a) * (R - d * 0.45), L * lh + hh / 2 - 0.05, c.z + Math.sin(a) * (R - d * 0.45)); m.rotation.y = -a + (r() - 0.5) * 0.4;
+        peak.add(m);
+      }
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(R - 1.4, R - 1.2, lh, 9), rockMat); core.position.set(c.x, L * lh + lh / 2, c.z); peak.add(core);
     }
-    const b = new THREE.BoxGeometry(1, 1, 1); const im = new THREE.InstancedMesh(b, stairMat, mats.length); mats.forEach((M, i) => im.setMatrixAt(i, M));
-    im.castShadow = im.receiveShadow = true; root.add(im);
-    // 兩側護石
-    for (const sx of [-1, 1]) for (let i = 0; i < n; i += 3) {
-      const top = h - i * rise, z = zTop + toward * (i + 1.5) * run, s = 0.5 + r() * 0.4;
-      const m = new THREE.Mesh(boulderGeometry(s, Math.max(0.6, top * 0.5 + 0.4), s * 1.4, 900 + i + (sx > 0 ? 50 : 0), 1), rockMat);
-      m.position.set(x + sx * (width / 2 + s * 0.6), top * 0.5 - 0.1, z); m.castShadow = m.receiveShadow = true; root.add(m);
-    }
+    return peak;
   };
   for (const id of ['east', 'west']) {
     const c = PAV[id]; const active = flags.pavilions.includes(id);
-    if (id === 'east') {   // 疊石孤峰：六層層石逐層收分疊起，頂面一塊整石平台承亭（南面留石階）
-      const r = rng(61), peak = new THREE.Group(); peak.name = 'east-rock';
-      const layers = 6, lh = c.h / layers;
-      for (let L = 0; L < layers; L++) {
-        const R = 5.6 - L * 0.32, n = 7 + (L % 2);
-        for (let i = 0; i < n; i++) {
-          const a = (i + (L % 2) * 0.5) / n * Math.PI * 2 + (r() - 0.5) * 0.3;
-          if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a)) - Math.PI / 2) < 0.28) continue;     // 南面（+z）留給石階
-          const w = 2.4 + r() * 1.6, d = 2.2 + r() * 1.2, hh = lh * (1.05 + r() * 0.35);
-          const m = new THREE.Mesh(slabGeometry(w, hh, d, 610 + L * 17 + i), rockMat);
-          m.position.set(c.x + Math.cos(a) * (R - d * 0.45), L * lh + hh / 2 - 0.05, c.z + Math.sin(a) * (R - d * 0.45)); m.rotation.y = -a + (r() - 0.5) * 0.4;
-          peak.add(m);
-        }
-        const core = new THREE.Mesh(new THREE.CylinderGeometry(R - 1.4, R - 1.2, lh, 9), rockMat); core.position.set(c.x, L * lh + lh / 2, c.z); peak.add(core);
-      }
+    if (id === 'east') {   // 疊石孤峰：六層層石逐層收分疊起，頂面一塊整石平台承亭
+      const peak = stackedRock(c, 6, 5.6, 61, 610); peak.name = 'east-rock';
       const top = new THREE.Mesh(slabGeometry(7.0, 0.5, 6.8, 699), rockMat); top.position.set(c.x, c.h - 0.25, c.z); peak.add(top);
       root.add(shadowed(peak));
-      stairs(c.x - 2.6, c.z + 4.0, c.h, 1, 1.5, false);
       // 黑松 K30：孤峰北側兩株、南側一株小的
       // K30 是臨水斜出的松（樹幹沿局部 +z 斜出）：種在疊石腰部的石縫，樹身朝外探出
       const pine = (a, y, rr, s) => TRS(c.x + Math.sin(a) * rr, y, c.z + Math.cos(a) * rr, a, s);
@@ -501,20 +487,22 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
       root.add(instanced(G.K30.scene, pines));
     } else {               // 土丘：平頂草丘
       const prof = []; for (let i = 0; i <= 14; i++) { const t = i / 14, rr = 4.0 + t * 3.4; prof.push(new THREE.Vector2(rr, c.h * (1 - t * t * (3 - 2 * t)))); }
-      prof.unshift(new THREE.Vector2(0, c.h));
+      prof.unshift(new THREE.Vector2(0, c.h)); prof.reverse();   // 由下往上，法線才朝外
       const mound = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), grassMat); mound.position.set(c.x, -0.05, c.z); mound.castShadow = mound.receiveShadow = true; root.add(mound);
       mound.geometry.attributes.uv.array.forEach((v, i, a) => { a[i] = i % 2 ? v * 10 : v * 30; });
+      const guard = shadowed(stackedRock(c, 4, 6.2, 62, 910)); guard.name = 'west-rock'; root.add(guard);   // 護坡疊石，與東側孤峰同一種做法
       const top = new THREE.Mesh(new THREE.CylinderGeometry(3.7, 3.8, 0.3, 32), stoneMat(0xa29e94)); top.position.set(c.x, c.h - 0.1, c.z); top.castShadow = top.receiveShadow = true; root.add(top);
-      stairs(c.x + 3.4, c.z + 3.8, c.h, 1, 1.4, !active);
-      // 芭蕉 K31：亭南、亭西各一叢（聽雨亭＝雨打芭蕉）
+      // 芭蕉 K31：亭南、亭西各一叢
       const bananas = [TRS(c.x - 3.0, c.h - 0.6, c.z + 2.6, 0.4, 1.05), TRS(c.x - 4.6, c.h * 0.55, c.z - 3.2, 2.1, 1.2), TRS(c.x - 6.8, 0.6, c.z + 4.2, 4.3, 1.0), TRS(c.x - 3.6, 0, c.z + 9.0, 1.3, 0.9)];   // 全在西牆外
       root.add(instanced(G.K31.scene, bananas));
     }
-    if (!active) continue; // 聽雨亭：石階已塌，旗標未達成時只有土丘
     const p = shadowed(G.pavilion_tingfeng.scene.clone(true)); p.position.set(c.x, c.h - 0.04, c.z); p.rotation.y = c.yaw; root.add(p);
+    if (!active) continue;   // 待晴亭：亭子還在，但爬山廊塌了上不去；旗標成立才可用
     const eye = new THREE.Vector3(0, 0.4 + 1.62, 1.7).applyAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw).add(new THREE.Vector3(c.x, c.h, c.z));
     pavilions[id] = { ...c, eye, yawLook: Math.atan2(-eye.x + POND.x, -eye.z + POND.z), blind: 0 };
   }
+
+  buildGallery({ root, G, instanced, stoneMat, rockMat, slabGeometry, rng, westRepaired: flags.pavilions.includes('west') });
 
   // 只在水面以上的遠景（圍牆、牆外竹柳、遠山）放到圖層 1：主相機與倒影相機看得到，折射（水下）那一趟跳過
   camera.layers.enable(1);
@@ -534,10 +522,9 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
   const circles = lanterns.map((l) => ({ x: l.pos.x, z: l.pos.z, r: 0.75 }));
   for (const l of lanterns) circles.push({ x: l.post.position.x, z: l.post.position.z, r: 0.14 });   // 燈籠旁素木樁（0.16 m 方柱，外接圓半徑約 0.11 m）
   circles.push({ x: PAV.east.x, z: PAV.east.z, r: 5.7 }, { x: PAV.west.x, z: PAV.west.z, r: 7.2 });   // 孤峰、土丘
-  // 院內（開戰前）才走得到的障礙矩形：兩座石階、水門明渠的兩段明水
+  // 院內障礙矩形：爬山廊、水門明渠的兩段明水
   const courtRects = [
-    { x0: PAV.east.x - 3.4, x1: PAV.east.x - 1.8, z0: PAV.east.z + 3.6, z1: PAV.east.z + 13.2 },
-    { x0: PAV.west.x + 2.6, x1: PAV.west.x + 4.2, z0: PAV.west.z + 3.4, z1: PAV.west.z + 10.0 },
+    ...galleryRects,
     { x0: WATERGATE.x0 - 0.5, x1: WATERGATE.x1 + 0.5, z0: POND.zS - 0.5, z1: WATERGATE.bridgeZ0 },
     { x0: WATERGATE.x0 - 0.5, x1: WATERGATE.x1 + 0.5, z0: WATERGATE.bridgeZ1, z1: COURT.zS + 1 },
   ];
@@ -553,5 +540,5 @@ export async function buildWorld({ scene, renderer, camera, flags }) {
   }
 
   const pavilionSideFor = (idx) => (pavilions.west && idx < 3 ? 'west' : 'east'); // 漣漪遮住離浮出點較近的那座亭
-  return { root, sun, pond, lanterns, pavilions, telegraph, fx, circles, hallRect, courtRects, court, clamp: null, extraColliders: [], pavilionSideFor, dispose };
+  return { root, sun, pond, lanterns, pavilions, telegraph, fx, circles, hallRect, courtRects, galleryRects, court, clamp: null, extraColliders: [], pavilionSideFor, dispose };
 }
