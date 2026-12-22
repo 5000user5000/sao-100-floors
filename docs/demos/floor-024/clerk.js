@@ -1,14 +1,14 @@
 import * as T from 'three';
-import { loadNpc } from './npcs.js';
+import { loadNpc, lodFile } from './npcs.js';
 import { elbow, gripDrop, turnAngle } from './ik.js';
 
 const DECK = .8;
 
 // 澄 pulls a hand line that runs over the pulley on the board's axle.
-export async function makeClerk(scene, board, prop) {
+export async function makeClerk(scene, board, prop, level = 'laptop') {
   const axle = board.position;
   const line = { x: axle.x - 1.12, z: axle.z - .105 };
-  const npc = await loadNpc('./npc_cheng.glb', [line.x - .29, DECK, -3.78], 0);
+  const npc = await loadNpc(lodFile('./npc_cheng.glb', level), [line.x - .29, DECK, -3.78], 0);
   scene.add(npc.model);
   prop('BoardFrame', board, [0, 0, -.03]);
   prop('Pulley', board, [-1.12, 0, 0]);

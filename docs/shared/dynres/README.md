@@ -22,7 +22,9 @@ dynres.reset(performance.now());
 ## 行為
 
 - 每 `window` 毫秒取一次幀時間第 90 百分位。高於 `high` 降一級 `step`，最低 `floor`。
-- 低於 `low` 且持續 `recover` 毫秒才升一級，最高 `max`。介於兩者之間維持不變，避免來回跳動。
+- 低於 `low`，或穩定貼著螢幕更新率（`rates` 內的 60、120 Hz 等，誤差一成內），且持續 `recover` 毫秒才升一級，最高 `max`。鎖 60Hz 的裝置幀時間不會低於約 16.7 毫秒，也能調回。
+- 介於兩者之間維持不變。剛升級又馬上降回時，下次等待時間加倍（上限 `backoff` 倍），避免來回跳動。
+- 單幀超過 `pause` 毫秒視為停頓（載入、切分頁），清空取樣不計入。
 - `apply(scale)` 只在倍率改變時呼叫。
 
 全部參數見 `dynres.js` 的 `DEFAULTS`，可在 `createDynres` 直接覆寫。單獨用判斷邏輯：`createState`、`step`。

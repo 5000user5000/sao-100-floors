@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  openSave, memoryAdapter, inspect, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
+  openSave, memoryAdapter, idbAdapter, inspect, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel,
   LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL, localStorageAdapter, LEGACY_NOTICE, STORAGE_NOTICE,
   resumePoint,
 } from '../save.js';
@@ -116,19 +116,23 @@ test('關鍵物品：獨立儲存、不重複、不能賣不能丟，只有劇�
 
 test('一般物品：疊加、扣除、分類', async () => {
   const { adapter, s } = session(80, { raw: FIXTURE });
-  await s.patch((w) => {
+  const r = await s.patch((w) => {
     w.addItem('potion-basic', 2, { category: 'consumable' });
     w.addItem('ore-f080-cloudsteel', 4, { category: 'material' });
     w.addItem('blade-f080-test', 1, { category: 'equipment', durability: 300 });
     assert.equal(w.removeItem('potion-basic', 4), true);
     assert.equal(w.removeItem('potion-basic', 9), false, '不夠就不扣');
   });
+  assert.equal(r.ok, true, r.reason);
   const tabs = itemsByTab(stored(adapter));
-  assert.equal(tabs.consumable[0].qty, 1);
-  assert.equal(tabs.consumable[0].category, 'consumable', '補上缺的分類');
+  // 原本的 potion-basic 沒標記也沒分類（可能是舊劇情物品）：新發的另開一筆，扣除時先扣新的那筆
+  assert.equal(tabs.consumable.length, 0);
+  const potion = tabs.uncategorized.find((it) => it.item_id === 'potion-basic');
+  assert.equal(potion.qty, 1);
+  assert.equal('category' in potion, false, '舊資料不補分類');
   assert.equal(tabs.material[0].qty, 4);
   assert.equal(tabs.equipment[0].durability, 300);
-  assert.equal(tabs.uncategorized.length, 2, '舊物品沒有分類就放未分類');
+  assert.equal(tabs.uncategorized.length, 3, '舊物品沒有分類就放未分類');
   await rejected(s.patch((w) => w.addItem('x', 1, { category: 'key' })), /category/);
 });
 
@@ -440,19 +444,47 @@ test('寫入時空間不足：降級成記憶體，以讀到過的內容為基�
   assert.match(issues[0].reason, /Quota/);
 });
 
-test('close()：關掉模組自己開的 BroadcastChannel，之後的寫入不再廣播', async () => {
-  const seen = [];
+// 沒關的 BroadcastChannel 會讓測試程序停住。這個測試期間開的每個頻道（含模組自己開的），結束時都關掉，斷言失敗也一樣。
+// 回傳依序開啟的頻道，closed 記錄有沒有被關過
+const closeChannelsAfter = (t) => {
+  const Real = globalThis.BroadcastChannel;
+  const opened = [];
+  globalThis.BroadcastChannel = class extends Real {
+    closed = false;
+    constructor(name) { super(name); opened.push(this); t.after(() => this.close()); }
+    close() { this.closed = true; super.close(); }
+  };
+  t.after(() => { globalThis.BroadcastChannel = Real; });
+  return opened;
+};
+test('close()：關掉模組自己開的 BroadcastChannel，之後的寫入不再廣播', async (t) => {
+  const opened = closeChannelsAfter(t);
   const other = new BroadcastChannel('aincrad-save');
-  other.onmessage = (e) => seen.push(e.data);
+  const probe = new BroadcastChannel('aincrad-save');
   const s = openSave({ floor: 24, adapter: memoryAdapter(), legacy: null, dev: false });
-  await s.patch((w) => w.setFlag('flag_f024_x', true));
-  await new Promise((r) => setTimeout(r, 50));
-  assert.equal(seen.length, 1);
+  assert.equal(opened.length, 3, '模組開了自己的頻道');
+  const own = opened[2];
+  const seen = [];
+  let check = () => {};
+  other.onmessage = (e) => { seen.push(e.data); check(); };
+  // 等到收滿 n 筆；5 秒內沒收到就失敗
+  const arrived = (n) => new Promise((ok, fail) => {
+    const timer = setTimeout(() => fail(new Error(`5 秒內沒收到第 ${n} 筆廣播`)), 5000);
+    check = () => { if (seen.length >= n) { clearTimeout(timer); ok(); } };
+    check();
+  });
+
+  assert.equal((await s.patch((w) => w.setFlag('flag_f024_x', true))).ok, true);
+  await arrived(1);
+  assert.equal(own.closed, false);
   s.close();
+  assert.equal(own.closed, true, '模組關掉自己開的頻道，不只是放掉引用');
   assert.equal((await s.patch((w) => w.setFlag('flag_f024_y', true))).ok, true);
-  await new Promise((r) => setTimeout(r, 50));
-  assert.equal(seen.length, 1);
-  other.close();
+  // 訊息照送出的順序到達：收到收尾訊息時，前面若還有廣播一定已經收到
+  probe.postMessage('end');
+  await arrived(2);
+  assert.equal(seen.length, 2);
+  assert.equal(seen[1], 'end', '關閉後的寫入沒有廣播');
 });
 
 // ---------- 資料保全的邊界案例（審查時提出的重現案例） ----------
@@ -711,7 +743,8 @@ test('降級後匯入檔案只存在記憶體，回報 persistent: false，不�
   assert.equal(l.reads, 0);
 });
 
-test('讀取全域 localStorage 會丟例外時，session 照樣建立、通知一次、可以繼續玩', async () => {
+test('讀取全域 localStorage 會丟例外時，session 照樣建立、通知一次、可以繼續玩', async (t) => {
+  closeChannelsAfter(t);
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw Object.assign(new Error('denied'), { name: 'SecurityError' }); } });
   try {
@@ -914,8 +947,9 @@ test('舊資料標 key_item 的物品：一般 addItem、removeItem 都拒絕，
   await rejected(s.patch((w) => w.removeItem('quest', 1)), /key item/);
   assert.equal(await a.read(), raw);
   const ok = await s.patch((w) => w.addItem('ore', 3));
-  assert.equal(ok.ok, true, '一般堆疊照常');
-  assert.equal(ok.doc.inventory.items.find((it) => it.item_id === 'ore').qty, 5);
+  assert.equal(ok.ok, true, '一般物品照常可以加');
+  // 舊的 ore 沒標記也沒分類，不併進去
+  assert.deepEqual(ok.doc.inventory.items.filter((it) => it.item_id === 'ore').map((it) => it.qty), [2, 3]);
 });
 
 test('同一毫秒連續兩次確認替換：原檔和中間版本都留在隔離區', async () => {
@@ -1416,4 +1450,471 @@ test('續玩位置：validate() 接受與拒絕的結果和 save-schema 一致�
   };
   for (const r of good) assert.equal(withResume(r), 'ok', JSON.stringify(r));
   for (const r of bad) assert.equal(withResume(r), 'unusable', JSON.stringify(r));
+});
+
+// ---------- 轉不成文字的錯誤物件 ----------
+// 後端、舊鍵、樓層回呼或檔案讀取丟出的東西，連轉成文字都會丟例外時，公開方法仍不丟例外，降級要做完
+const oddErrors = {
+  沒有原型: () => Object.create(null),
+  getter丟錯: () => Object.defineProperties({}, { message: { get() { throw new Error('boom'); } }, name: { get() { throw new Error('boom'); } } }),
+};
+for (const [label, odd] of Object.entries(oddErrors)) {
+  test(`後端丟出轉不成文字的錯誤（${label}）：降級做完，之後的寫入不寫進壞掉的後端`, async () => {
+    const map = new Map();
+    let fail = true;
+    const adapter = {
+      async read(k = SLOT) { return map.get(k) ?? null; },
+      async update(fn, k = SLOT) {
+        if (fail) { fail = false; throw odd(); }
+        const out = fn(map.get(k) ?? null);
+        for (const [kk, v] of out?.puts || []) map.set(kk, v);
+        return out?.result;
+      },
+    };
+    const issues = [];
+    const s = quiet(adapter, { onStorageIssue: (i) => issues.push(i) });
+    const p1 = await s.patch((w) => w.setFlag('flag_f024_a', true));
+    assert.equal(p1.ok, true);
+    assert.equal(p1.persistent, false);
+    assert.equal(p1.backend, 'memory');
+    assert.equal(issues.length, 1);
+    assert.equal(typeof issues[0].reason, 'string');
+    const p2 = await s.patch((w) => w.setFlag('flag_f024_b', true));
+    assert.equal(p2.ok, true);
+    assert.equal(p2.persistent, false);
+    assert.equal(map.has(SLOT), false, '降級後不再寫進原本的後端');
+    const st = await s.storageStatus();
+    assert.equal(st.backend, 'memory');
+    assert.equal(typeof st.reason, 'string');
+    const r = await s.load();
+    assert.deepEqual(Object.keys(r.doc.world_flags).sort(), ['flag_f024_a', 'flag_f024_b']);
+  });
+
+  test(`樓層回呼、舊鍵、匯入檔丟出轉不成文字的錯誤（${label}）：回結果物件，不降級`, async () => {
+    const issues = [];
+    const s = quiet(memoryAdapter(), { onStorageIssue: (i) => issues.push(i) });
+    const p = await s.patch(() => { throw odd(); });
+    assert.equal(p.ok, false);
+    assert.equal(p.status, 'rejected');
+    assert.equal(typeof p.reason, 'string');
+    assert.equal(issues.length, 0, '樓層的錯不算儲存裝置出問題');
+    assert.equal((await s.storageStatus()).persistent, true);
+
+    const leg = { getItem() { throw odd(); }, setItem() {} };
+    const r = await quiet(memoryAdapter(), { legacy: leg }).load();
+    assert.equal(r.status, 'unavailable');
+    assert.equal(r.reason, 'legacy-unreadable');
+
+    const im = await s.importFile({ size: 1, text: async () => { throw odd(); } }, { confirmed: true });
+    assert.equal(im.ok, false);
+    assert.equal(typeof im.reason, 'string');
+  });
+}
+
+// ---------- 移除後自動卸下、一般物品和舊劇情物品的區分 ----------
+// 回呼裡的 assert 失敗會被 patch 轉成 rejected，一定要在外面確認 ok
+const okPatch = async (s, fn) => {
+  const r = await s.patch(fn);
+  assert.equal(r.ok, true, r.reason);
+  return r;
+};
+const seeded = (items = [], equipped = {}, key_items = []) => {
+  const d = createDefault(80, 'T');
+  d.inventory.items = items;
+  d.key_items = key_items;
+  Object.assign(d.inventory.equipped, equipped);
+  return session(80, { raw: JSON.stringify(d) });
+};
+// 關掉 session，用同一個 adapter 重新開檔讀回
+const reopen = async (s, adapter) => {
+  s.close();
+  return (await openSave({ floor: 80, adapter, legacy: null, channel: null, dev: false }).load()).doc;
+};
+const story = { reason: 'story-turn-in' };
+
+test('移除最後一件裝備：指著它的欄位全部卸下，別的欄位不動；還有同 ID 裝備時不卸下', async () => {
+  const { adapter, s } = seeded();
+  await okPatch(s, (w) => {
+    for (const durability of [10, 20]) w.addItem('blade-x', 1, { category: 'equipment', durability });
+    w.addItem('boots-y', 1, { category: 'equipment' });
+    w.equip('main_hand', 'blade-x'); w.equip('off_hand', 'blade-x'); w.equip('boots', 'boots-y');
+  });
+  await okPatch(s, (w) => { assert.equal(w.removeItem('blade-x'), true); });
+  assert.equal(stored(adapter).inventory.equipped.main_hand, 'blade-x', '還有一把');
+  assert.equal(stored(adapter).inventory.equipped.off_hand, 'blade-x', '還有一把');
+  await okPatch(s, (w) => {
+    assert.equal(w.removeItem('blade-x', 2), false, '不夠就不扣');
+    assert.equal(w.get().inventory.equipped.main_hand, 'blade-x', '沒扣就不卸下');
+    assert.equal(w.removeItem('blade-x'), true);
+  });
+  const { equipped } = (await reopen(s, adapter)).inventory;
+  assert.deepEqual([equipped.main_hand, equipped.off_hand, equipped.boots], [null, null, 'boots-y']);
+});
+
+test('裝備沒了、只剩同 ID 素材時卸下；本來就不是裝備的，全部移除才卸下', async () => {
+  const mat = { item_id: 'x', qty: 2, category: 'material' };
+  const a = seeded([mat, { item_id: 'x', qty: 1, category: 'equipment' }], { main_hand: 'x' });
+  await okPatch(a.s, (w) => { assert.equal(w.removeItem('x'), true); });
+  assert.deepEqual(stored(a.adapter).inventory.items, [mat]);
+  assert.equal((await reopen(a.s, a.adapter)).inventory.equipped.main_hand, null);
+
+  const b = seeded([mat], { accessory: 'x' });
+  await okPatch(b.s, (w) => { assert.equal(w.removeItem('x'), true); });
+  assert.equal(stored(b.adapter).inventory.equipped.accessory, 'x');
+  await okPatch(b.s, (w) => { assert.equal(w.removeItem('x'), true); });
+  assert.equal((await reopen(b.s, b.adapter)).inventory.equipped.accessory, null);
+});
+
+test('劇情物品裝備後交出去：卸下，重新開檔仍是 null；同 ID 還有一般裝備時不卸下', async () => {
+  const { adapter, s } = seeded();
+  await okPatch(s, (w) => { assert.equal(w.addKeyItem({ item_id: 'relic' }), true); w.equip('main_hand', 'relic'); });
+  await okPatch(s, (w) => { assert.equal(w.removeKeyItem('relic', story), true); });
+  assert.equal((await reopen(s, adapter)).inventory.equipped.main_hand, null);
+
+  // 舊資料：還放在 items 裡的劇情物品
+  const old = seeded([{ item_id: 'relic', qty: 1, key_item: true }], { main_hand: 'relic' });
+  await okPatch(old.s, (w) => { assert.equal(w.removeKeyItem('relic', story), true); });
+  assert.equal((await reopen(old.s, old.adapter)).inventory.equipped.main_hand, null);
+
+  // 只剩同 ID 的素材，不算還能裝備
+  const mat = seeded([{ item_id: 'relic', qty: 2, category: 'material' }], { main_hand: 'relic' }, [{ item_id: 'relic', qty: 1 }]);
+  await okPatch(mat.s, (w) => { assert.equal(w.removeKeyItem('relic', story), true); });
+  assert.equal((await reopen(mat.s, mat.adapter)).inventory.equipped.main_hand, null);
+
+  const both = seeded([{ item_id: 'relic', qty: 1, category: 'equipment' }], { main_hand: 'relic' }, [{ item_id: 'relic', qty: 1 }]);
+  await okPatch(both.s, (w) => { assert.equal(w.removeKeyItem('relic', story), true); });
+  assert.equal((await reopen(both.s, both.adapter)).inventory.equipped.main_hand, 'relic');
+});
+
+test('removeItem 先扣一般物品，最後才扣沒標記也沒分類的舊物品（可能是劇情物品）', async () => {
+  const old = { item_id: 'x', qty: 1 };
+  const mat = { item_id: 'x', qty: 2, category: 'material', key_item: false };
+  const gear = { item_id: 'x', qty: 1, category: 'equipment', durability: 80, key_item: false };
+  const left = async (items, qty) => {
+    const { adapter, s } = seeded(structuredClone(items));
+    await okPatch(s, (w) => { assert.equal(w.removeItem('x', qty), true); });
+    return (await reopen(s, adapter)).inventory.items.filter((it) => it.item_id === 'x');
+  };
+  for (const items of [[mat, old], [old, mat]]) {
+    assert.deepEqual(await left(items, 2), [old], '一般物品扣完，舊物品還在');
+    assert.deepEqual(await left(items, 3), [], '全部要扣時才扣到舊物品');
+  }
+  assert.deepEqual(await left([gear, old, mat], 3), [old], '分成多筆的一般物品都先扣');
+  assert.deepEqual(await left([gear, { ...gear, durability: 5 }], 1), [gear], '同是一般物品時照舊從後面扣');
+});
+
+test('裝著沒標記也沒分類的舊物品：移除後只剩同 ID 素材就卸下，還有舊物品、劇情物品或裝備時不卸下', async () => {
+  const old = { item_id: 'x', qty: 1 };
+  const mat = { item_id: 'x', qty: 1, category: 'material', key_item: false };
+  const hand = async (items, remove, key_items) => {
+    const { adapter, s } = seeded(structuredClone(items), { main_hand: 'x' }, key_items);
+    await okPatch(s, (w) => { assert.equal(remove(w), true); });
+    return (await reopen(s, adapter)).inventory.equipped.main_hand;
+  };
+  const give = (w) => w.removeKeyItem('x', story);
+  const sell = (w) => w.removeItem('x'); // 先扣一般物品
+  assert.equal(await hand([old, mat], give), null, '交出後只剩素材');
+  assert.equal(await hand([mat, old], sell), 'x', '扣的是素材，舊物品還在');
+  assert.equal(await hand([mat, old], (w) => w.removeItem('x', 2)), null, '全部扣完');
+  assert.equal(await hand([{ ...old, qty: 2 }, mat], give), 'x', '還有一件舊物品');
+  assert.equal(await hand([old, mat], sell), 'x', '扣的是素材');
+  assert.equal(await hand([old, mat], give, [{ item_id: 'x', qty: 1 }]), 'x', '移除 key_items[] 那件，舊物品還在');
+  assert.equal(await hand([old, { ...mat, category: 'equipment' }], give), 'x', '還有裝備');
+});
+
+test('addKeyItem 把裝著的舊資料搬進 key_items[]：玩家仍持有，不卸下', async () => {
+  const { adapter, s } = seeded([{ item_id: 'relic', qty: 1 }], { main_hand: 'relic' });
+  await okPatch(s, (w) => { assert.equal(w.addKeyItem({ item_id: 'relic' }), true); });
+  const d = await reopen(s, adapter);
+  assert.equal(d.inventory.items.length, 0);
+  assert.equal(d.key_items.length, 1);
+  assert.equal(d.inventory.equipped.main_hand, 'relic');
+});
+
+test('整筆被拒絕時裝備欄不動', async () => {
+  const { adapter, s } = seeded([{ item_id: 'x', qty: 1, category: 'equipment' }], { main_hand: 'x' });
+  await rejected(s.patch((w) => { w.removeItem('x'); throw new Error('stop'); }), /stop/);
+  assert.equal(stored(adapter).inventory.equipped.main_hand, 'x');
+});
+
+test('addItem 新建的物品寫入 key_item: false，不算劇情物品', async () => {
+  const { adapter, s } = seeded();
+  await okPatch(s, (w) => {
+    w.addItem('blade-x', 1, { category: 'equipment', durability: 43 });
+    w.addItem('plain', 1);
+    for (const id of ['blade-x', 'plain']) {
+      assert.equal(w.hasKeyItem(id), false);
+      assert.equal(w.removeKeyItem(id, story), false);
+    }
+  });
+  const d = await reopen(s, adapter);
+  assert.deepEqual(d.inventory.items.map((it) => it.key_item), [false, false]);
+  upstreamValid(d);
+});
+
+test('先有同 ID 一般裝備再發劇情物品：原裝備的耐久、強化和裝備欄都保留', async () => {
+  const general = { item_id: 'blade-x', qty: 1, category: 'equipment', durability: 43, enhance_level: 3 };
+  for (const it of [general, { ...general, key_item: false }]) {
+    const { adapter, s } = seeded([it], { main_hand: 'blade-x' });
+    await okPatch(s, (w) => {
+      assert.equal(w.hasKeyItem('blade-x'), false);
+      assert.equal(w.removeKeyItem('blade-x', story), false);
+      assert.equal(w.addKeyItem({ item_id: 'blade-x' }), true);
+      assert.equal(w.addKeyItem({ item_id: 'blade-x' }), false);
+    });
+    const d = await reopen(s, adapter);
+    assert.deepEqual(d.inventory.items, [it]);
+    assert.equal(d.key_items.length, 1);
+    assert.equal(d.inventory.equipped.main_hand, 'blade-x');
+  }
+});
+
+test('addItem 不併進沒標記也沒分類的舊資料：另開一筆，count 是總和', async () => {
+  const old = { item_id: 'x', qty: 2, x_note: 'keep' };
+  const { adapter, s } = seeded([old]);
+  await okPatch(s, (w) => {
+    w.addItem('x', 3, { category: 'material' });
+    w.addItem('x', 1);
+    assert.equal(w.count('x'), 6);
+  });
+  const d = await reopen(s, adapter);
+  assert.deepEqual(d.inventory.items, [old, { item_id: 'x', qty: 4, category: 'material', key_item: false }]);
+  assert.equal(hasKeyItem(d, 'x'), true, '舊資料仍是劇情物品候選');
+});
+
+test('已分類未標記的舊資料：照常堆疊，補上 key_item: false 和缺的欄位', async () => {
+  const { adapter, s } = seeded([{ item_id: 'x', qty: 2, category: 'material' }]);
+  await okPatch(s, (w) => { w.addItem('x', 1, { name_zh: '礦石' }); });
+  assert.deepEqual((await reopen(s, adapter)).inventory.items, [{ item_id: 'x', qty: 3, category: 'material', name_zh: '礦石', key_item: false }]);
+});
+
+// ---------- 匯出：延後撤銷、BOM、大小臨界 ----------
+const exportEnv = () => {
+  const ev = { events: [], file: null };
+  const link = { click() { ev.events.push('click'); }, remove() {} };
+  ev.env = {
+    document: { body: { appendChild() {} }, createElement: () => link },
+    URL: { createObjectURL(b) { ev.file = b; return 'blob:x'; }, revokeObjectURL(u) { ev.events.push(`revoke:${u}`); } },
+    Blob,
+  };
+  return ev;
+};
+
+test('exportFile 點擊當下不撤銷網址，延後一段時間才撤銷', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const ev = exportEnv();
+  const { s } = session(80, { raw: FIXTURE });
+  assert.equal((await s.exportFile(ev.env)).ok, true);
+  t.mock.timers.tick(59999);
+  assert.deepEqual(ev.events, ['click'], '還沒撤銷');
+  t.mock.timers.tick(1);
+  assert.deepEqual(ev.events, ['click', 'revoke:blob:x']);
+});
+
+test('主檔原文以 BOM 開頭：匯出回報可匯回，同一個 Blob 真的匯得進去', async () => {
+  const ev = exportEnv();
+  const { s } = session(80, { raw: `\uFEFF${FIXTURE}` });
+  const r = await s.exportFile(ev.env);
+  assert.equal(r.ok, true);
+  assert.equal(r.restorable, true);
+  assert.equal(r.bytes, Buffer.byteLength(`\uFEFF${FIXTURE}`), '大小仍是原始位元組');
+  const back = await session(21, {}).s.importFile(ev.file, { confirmed: true });
+  assert.equal(back.ok, true);
+});
+
+test('匯出大小臨界：剛好上限可匯回，多 1 位元組不能；中文大小等於實際 UTF-8 位元組', async () => {
+  const a = memoryAdapter();
+  const s = quiet(a);
+  await s.patch((w) => w.setWorld({ text: '雲' }));
+  const base = Buffer.byteLength(a.map.get(SLOT));
+  for (const [extra, ok] of [[0, true], [1, false]]) {
+    await s.patch((w) => w.setWorld({ text: '雲' + 'a'.repeat(MAX_IMPORT_BYTES - base + extra) }));
+    const ev = exportEnv();
+    const r = await s.exportFile(ev.env);
+    assert.equal(r.bytes, MAX_IMPORT_BYTES + extra);
+    assert.equal(r.bytes, Buffer.byteLength(a.map.get(SLOT)), 'bytes 等於實際 UTF-8 位元組數');
+    assert.equal(r.restorable, ok);
+    if (!ok) { assert.equal(r.reason, 'too large'); assert.equal(r.limit, MAX_IMPORT_BYTES); }
+    const back = await quiet(memoryAdapter()).importFile(ev.file, { confirmed: true });
+    assert.equal(back.ok, ok);
+    if (!ok) assert.equal(back.reason, 'too large');
+  }
+});
+
+// ---------- 別的分頁升級資料庫（versionchange） ----------
+// 最小的假 indexedDB：close() 之後不能再開交易，進行中的交易照常完成（和瀏覽器一樣）
+function fakeIDB(doc) {
+  const data = new Map(doc ? [[SLOT, JSON.stringify(doc)]] : []);
+  const conns = [];
+  const ctl = { gate: null, opened: 0 }; // gate：讓已開始的交易先停在讀取，模擬前面還有別的交易
+  const indexedDB = {
+    open() {
+      const conn = {
+        closed: false,
+        close() { conn.closed = true; },
+        createObjectStore() {},
+        transaction() {
+          if (conn.closed) throw Object.assign(new Error('The database connection is closing.'), { name: 'InvalidStateError' });
+          const tx = { abort: () => setImmediate(() => tx.onabort?.()) };
+          const gate = ctl.gate;
+          ctl.opened++;
+          tx.objectStore = () => ({
+            get(k) { const q = {}; Promise.resolve(gate).then(() => setImmediate(() => { q.result = data.get(k); q.onsuccess?.(); setImmediate(() => tx.oncomplete?.()); })); return q; },
+            put(v, k) { data.set(k, v); },
+          });
+          return tx;
+        },
+      };
+      conns.push(conn);
+      const r = { result: conn };
+      setImmediate(() => { r.onupgradeneeded?.(); r.onsuccess?.(); });
+      return r;
+    },
+  };
+  return { indexedDB, data, conns, ctl, stored: () => data.get(SLOT), upgrade: () => conns.forEach((c) => c.onversionchange?.({ newVersion: 2 })) };
+}
+for (const fallback of ['memory', 'readonly']) for (const own of [true, false]) {
+  test(`別的分頁升級資料庫：關掉舊連線，下一次寫入走降級流程（fallback: ${fallback}，${own ? '模組自己開' : '傳入 idbAdapter'}）`, async () => {
+    const f = fakeIDB(sample());
+    const issues = [];
+    const src = own ? { indexedDB: f.indexedDB } : {};
+    const s = quiet(own ? undefined : idbAdapter({ indexedDB: f.indexedDB }), { ...src, fallback, onStorageIssue: (i) => issues.push(i) });
+    assert.equal((await s.load()).status, 'ok');
+    f.upgrade();
+    assert.deepEqual(f.conns.map((c) => c.closed), [true], '立刻關閉，不擋新版');
+    const before = f.stored();
+    const p = await markFlag(s);
+    if (fallback === 'memory') { assert.equal(p.ok, true); assert.equal(p.persistent, false); } else assert.equal(p.status, 'readonly');
+    assert.equal(f.stored(), before, '不再寫正式主檔');
+    assert.equal((await s.load()).doc.player.handle, 'MAIN', '以讀到過的內容繼續');
+    assert.equal(issues.length, 1);
+  });
+}
+test('別的分頁升級資料庫時正在寫入：那一筆照常存進正式主檔，之後仍讀得到', async () => {
+  const f = fakeIDB(sample());
+  const s = quiet(undefined, { indexedDB: f.indexedDB });
+  await s.load();
+  const p = await s.patch((w) => { f.upgrade(); w.setFlag('flag_f024_x', true); });
+  assert.equal(p.ok, true);
+  assert.equal(p.persistent, true, '已存進正式主檔');
+  assert.equal(JSON.parse(f.stored()).world_flags.flag_f024_x, true);
+  assert.equal((await s.load()).doc.world_flags.flag_f024_x, true, '降級後仍以這份內容繼續');
+});
+// 第一筆的交易已開始、還沒讀到主檔時，別的分頁升級資料庫，接著又送出後面的操作
+const duringUpgrade = async (f, first, ...rest) => {
+  let release;
+  f.ctl.gate = new Promise((ok) => { release = ok; });
+  const before = f.ctl.opened;
+  const jobs = [first()];
+  while (f.ctl.opened === before) await new Promise(setImmediate);
+  f.upgrade();
+  jobs.push(...rest.map((go) => go()));
+  for (let i = 0; i < 5; i++) await new Promise(setImmediate);
+  release();
+  return Promise.all(jobs);
+};
+for (const fallback of ['memory', 'readonly']) {
+  test(`升級時第一筆還沒寫完就送出後面的讀寫：全部依序完成，進度不倒退（fallback: ${fallback}）`, async () => {
+    const start = sample();
+    start.player.col = 10;
+    const f = fakeIDB(start);
+    let issues = 0, ran = 0;
+    const s = quiet(undefined, { indexedDB: f.indexedDB, fallback, onStorageIssue: () => issues++ });
+    await s.load();
+    const [quest, seen, plus, json] = await duringUpgrade(f,
+      () => s.patch((w) => { ran++; w.setPlayer({ col: w.get().player.col + 500 }); w.addKeyItem({ item_id: 'quest' }); }),
+      () => s.load(),
+      () => s.patch((w) => { ran++; w.setPlayer({ col: w.get().player.col + 1 }); }),
+      () => s.exportJSON());
+    assert.equal(quest.ok, true);
+    assert.equal(quest.persistent, true, '第一筆已存進正式主檔');
+    assert.equal(seen.doc.player.col, 510);
+    const main = JSON.parse(f.stored());
+    assert.equal(main.player.col, 510);
+    assert.equal(hasKeyItem(main, 'quest'), true);
+    const mem = fallback === 'memory';
+    if (mem) { assert.equal(plus.ok, true); assert.equal(plus.persistent, false); } else assert.equal(plus.status, 'readonly');
+    for (const d of [JSON.parse(json), (await s.load()).doc]) {
+      assert.equal(d.player.col, mem ? 511 : 510);
+      assert.equal(hasKeyItem(d, 'quest'), true);
+    }
+    assert.equal(ran, mem ? 2 : 1, '每個回呼只跑一次');
+    assert.equal(issues, 1);
+  });
+}
+for (const [name, text, status] of [
+  ['可以匯入', JSON.stringify(Object.assign(createDefault(15, 'OLD'), { world_flags: { flag_f015_a: true } })), 'ok'],
+  ['讀不到', null, 'unavailable'], ['壞掉', '{broken', 'unusable'], ['版本太新', JSON.stringify({ ...createDefault(15), schema_version: '2.0' }), 'readonly'],
+]) {
+  const legacy = () => ({ getItem() { if (text === null) throw new Error('denied'); return text; }, setItem() {} });
+  test(`首次建檔時遇到升級，舊鍵${name}：照樣先檢查舊鍵`, async () => {
+    const f = fakeIDB();
+    const s = quiet(undefined, { indexedDB: f.indexedDB, legacy: legacy() });
+    await s.storageStatus();
+    const [r] = await duringUpgrade(f, () => markFlag(s), () => s.load());
+    assert.equal(r.status, status);
+    if (status === 'ok') {
+      const d = JSON.parse(f.stored());
+      assert.equal(d.player.handle, 'OLD');
+      assert.equal(d.world_flags.flag_f015_a, true);
+    } else assert.equal(f.stored(), undefined, '不建立主檔');
+  });
+  test(`首次確認替換時遇到升級，舊鍵${name}：先保全舊鍵原文`, async () => {
+    const f = fakeIDB();
+    const s = quiet(undefined, { indexedDB: f.indexedDB, legacy: legacy() });
+    await s.storageStatus();
+    const [r] = await duringUpgrade(f, () => s.replace(null, { confirmed: true }), () => s.load());
+    const kept = [...f.data].filter(([k]) => k.startsWith('quarantine-legacy')).map(([, v]) => v);
+    if (text === null) { assert.equal(r.status, 'unavailable'); assert.equal(f.data.size, 0); }
+    else { assert.equal(r.quarantined, true); assert.deepEqual(kept, [text]); assert.equal(r.persistent, true); }
+  });
+}
+test('前一個操作失敗或被拒絕，不會擋住後面的操作', async () => {
+  const s = quiet(mapOf(sample()));
+  const r = await Promise.all([s.patch(() => { throw new Error('no'); }), s.importFile({ text: async () => '{' }, { confirmed: true }), markFlag(s), s.load()]);
+  assert.deepEqual(r.map((x) => x.status), ['rejected', 'unusable', 'ok', 'ok']);
+  // 頁面給的下載環境壞掉時 exportFile 會丟例外，後面照常
+  const broken = s.exportFile({ document: { createElement() { throw new Error('no dom'); } }, URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} }, Blob });
+  const next = markFlag(s);
+  await assert.rejects(broken, /no dom/);
+  assert.equal((await next).ok, true);
+});
+test('importFile 呼叫時就排好順序：讀檔較慢，後面的讀寫仍作用在匯入的內容上', { timeout: 5000 }, async () => {
+  const start = sample();
+  start.player.col = 1;
+  const next = sample('IMPORTED');
+  next.player.col = 100;
+  const add = (w) => w.setPlayer({ col: w.get().player.col + 1 });
+  const slow = { text: () => new Promise((ok) => setTimeout(ok, 30, JSON.stringify(next))) };
+  for (const file of [new Blob([JSON.stringify(next)]), slow]) {
+    const a = mapOf(start);
+    const s = quiet(a);
+    const [, imported, patched, seen] = await Promise.all([s.patch(add), s.importFile(file, { confirmed: true }), s.patch(add), s.load()]);
+    assert.equal(imported.ok, true);
+    assert.equal(patched.doc.player.col, 101);
+    assert.equal(seen.doc.player.col, 101);
+    assert.equal(stored(a).player.col, 101);
+    const kept = [...a.map].filter(([k]) => k.startsWith('quarantine')).map(([, v]) => JSON.parse(v).player.col);
+    assert.deepEqual(kept, [2], '隔離區是匯入前的完整進度');
+  }
+  // 讀檔失敗只影響匯入，後面照常
+  const s = quiet(mapOf(start));
+  const [bad, ok] = await Promise.all([s.importFile({ text: async () => { throw new Error('gone'); } }, { confirmed: true }), s.patch(add)]);
+  assert.equal(bad.status, 'rejected');
+  assert.equal(ok.doc.player.col, 2);
+});
+test('主檔剛好被別的分頁先建立時，load() 重讀那一份，不會卡住', { timeout: 5000 }, async () => {
+  const a = memoryAdapter();
+  const update = a.update.bind(a);
+  a.update = async (fn, key) => { if (!a.map.has(SLOT)) a.map.set(SLOT, JSON.stringify(sample('OTHER'))); return update(fn, key); };
+  const s = quiet(a, { legacy: countingLegacy(JSON.stringify(createDefault(15, 'OLD'))) });
+  assert.equal((await s.load()).doc.player.handle, 'OTHER');
+});
+test('同一個 ID、分類不同的一般物品分成兩筆，不併進第一種分類', async () => {
+  for (const [a, b] of [['material', 'equipment'], ['equipment', 'material']]) {
+    const { adapter, s } = seeded([]);
+    await okPatch(s, (w) => { w.addItem('x', 1, { category: a }); w.addItem('x', 1, { category: b }); w.addItem('x', 2, { category: a }); w.addItem('x', 1); });
+    const items = (await reopen(s, adapter)).inventory.items.filter((it) => it.item_id === 'x');
+    assert.deepEqual(items.map((it) => [it.category, it.qty]), [[a, 4], [b, 1]]);
+  }
 });

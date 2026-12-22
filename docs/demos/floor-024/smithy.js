@@ -24,8 +24,10 @@ export function createSmithy(ctx) {
   const keeper = at => shops[at].keeper+'：';
   function menu() {
     const at = screen.at, items = [{label:'買現貨',to:'buy'},{label:'訂製（自備材料）',to:'craft'},{label:'修補與損壞修復',to:'fix'},{label:'強化',to:'enh'},{label:'壓床與輔料',to:'work'}];
+    // With the shared minigames 岱衡 also teaches the veins (ctx.teach) and has a chat line of his own (ctx.chat).
+    if (at === 'smithy' && ctx.teach?.()) items.push({label:'請教採礦',to:'teach'});
     if (at === 'tailor') items.push({label:gear.echoMade ? '回聲舷扣的加工' : '首殺訂製：回聲舷扣',to:'echo'});
-    return {title:shops[at].name,text:wallet$()+'\n'+keeper(at)+(at === 'smithy' ? '「濕手套戴回去試握，才肯鉚死柄頭。」' : '「蹲下繫個鞋帶，衣襬長短我才落剪。」'),note,chart:false,skip:true,next:'',choices:[...items,back]};
+    return {title:shops[at].name,text:wallet$()+'\n'+keeper(at)+(at === 'smithy' ? (ctx.chat?.() ? '「'+ctx.chat()+'」' : '「濕手套戴回去試握，才肯鉚死柄頭。」') : '「蹲下繫個鞋帶，衣襬長短我才落剪。」'),note,chart:false,skip:true,next:'',choices:[...items,back]};
   }
   function buy() {
     const list = codes.filter(c => specs[c].shop === screen.at && stocked(c));
@@ -97,6 +99,7 @@ export function createSmithy(ctx) {
     choose(to) {
       if (screen === null) return false;
       if (to === 'leave') { screen = null; note = ''; return true; }
+      if (to === 'teach' && screen.at === 'smithy' && ctx.teach?.()) { screen = null; note = ''; return ctx.teach('mining_smithy'); }
       const {at,page} = screen;
       if (pages[to] && !to.includes(':') && to !== 'up') return go(to === 'enh' ? 'enh' : to);
       if (to.startsWith('buy:') && page === 'buy') return result(gear.buy(to.slice(4)));

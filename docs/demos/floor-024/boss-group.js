@@ -1,5 +1,6 @@
 // The floor guardian in its chamber: the rules, the model, the bells, the drift logs, the water, the effects, its bar and the
 // record of the win. wilds.js brings it like a party of monsters; once beaten it stays away.
+import { feel } from './feel.js';
 import * as T from 'three';
 import { createBoss, defeats, readRecord, writeRecord } from './boss.js';
 import { createFoeView } from './foe-view.js';
@@ -36,9 +37,9 @@ export async function createGuardian({scene, chamber, store, line, won}) {
   const splash = (x, z, count = 1) => { if (boss.water > floor) for (let i = 0; i < count; i++) fx.emit('splash',boss,x+(Math.random()-.5)*2.4,boss.water,z+(Math.random()-.5)*2.4); };
   function heard(e) {
     if (e.kind === 'bell') sound.bell(e.i);
-    else if (e.kind === 'slam') { sound.slam(); splash(boss.x,boss.z,4); }
+    else if (e.kind === 'slam') { sound.slam(); feel.slam(); splash(boss.x,boss.z,4); }
     else if (e.kind === 'flow') sound.flow();
-    else if (e.kind === 'crash') { sound.slam(); splash(boss.x,boss.z,3); }
+    else if (e.kind === 'crash') { sound.slam(); feel.slam(); splash(boss.x,boss.z,3); }
     else if (e.kind === 'launch') { sound.splash(); splash(boss.logs[e.i].x,boss.logs[e.i].z,3); }
     else if (e.kind === 'phase') areas.phase?.(e.x,e.y,e.z);
     else if (e.kind === 'hit') areas.hit?.(e.point[0],e.point[1],e.point[2],e.strength);

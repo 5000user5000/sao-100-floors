@@ -328,7 +328,7 @@ import { readdirSync } from 'node:fs';
 
 const demo = new URL('../docs/demos/floor-024/',import.meta.url);
 test('only the interface providers touch interface elements or listen for input', () => {
-  for (const file of readdirSync(demo).filter(f => f.endsWith('.js') && !['hud.js','hud-shared.js'].includes(f))) {
+  for (const file of readdirSync(demo).filter(f => f.endsWith('.js') && !['hud.js','hud-shared.js','life-panel.js','burst-overlay.js','fps-meter.js'].includes(f))) {
     const code = readFileSync(new URL(file,demo),'utf8');
     assert.doesNotMatch(code,/querySelector|getElementById|textContent|innerHTML|\.onclick|\.onpointer|'(key|pointer|touch|mouse|wheel|click)\w*'\s*,/,file);
   }
@@ -488,4 +488,19 @@ test('the grocery is its own model: counter spot in front of the counter, no tow
   assert.ok(center[1] < b.center[1]-type.depth/2,'in the street, not inside the walls');
   assert.ok(reach <= 2);
   assert.equal(cityData.types.grocery.deck,undefined);
+});
+test('cloth knots hang on the rails of the long mist bridge only, every sixth bay with the sides taking turns', async () => {
+  const { knotted, basketAt } = await import('../docs/demos/floor-024/harbor.js');
+  for (const road of land.roads) {
+    const {knots} = railings(land,road);
+    if (!knotted.has(road.id)) { assert.equal(knots.length,0,road.id); continue; }
+    assert.ok(knots.length > 40,'knots on '+road.id+': '+knots.length);
+    // Both sides of the bridge carry some, and neighbours along the bridge are a few bays apart.
+    const sides = new Set(knots.map(([x,y,turn]) => Math.round(Math.cos(turn))));
+    assert.equal(sides.size,2);
+  }
+  // The basket stands on the harbour quay, clear of the travel stone's ring.
+  assert.ok(Math.abs(basketAt[0]+430) < 7 && Math.abs(basketAt[2]) < 7);
+  const stone = land.islands.find(i => i.id === 'dawn-harbor')?.stone ?? [-424.6,4.3];
+  assert.ok(Math.hypot(basketAt[0]-stone[0],-basketAt[2]-stone[1]) > 3);
 });

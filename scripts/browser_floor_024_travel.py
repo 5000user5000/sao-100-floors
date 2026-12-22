@@ -145,8 +145,11 @@ def keyboard(browser, url):
 
 def tap_on_map(game, place, mobile):
     """Find the place on the chart the way a player does: zoomed out, at its drawn position."""
-    game.page.wait_for_timeout(400)  # the window's opening animation moves the chart
-    box = game.page.locator("#mapCanvas canvas").bounding_box()
+    # The window's opening animation moves the chart; on a busy machine it takes longer than its nominal time.
+    box, last = game.page.locator("#mapCanvas canvas").bounding_box(), None
+    while box != last:
+        game.page.wait_for_timeout(200)
+        last, box = box, game.page.locator("#mapCanvas canvas").bounding_box()
     x, z, _ = SPOTS[place]
     point = (box["x"]+box["width"]*(.5+(x-500)/4300), box["y"]+box["height"]*(.5-(-z-1520)/4300))
     (game.page.touchscreen.tap if mobile else game.page.mouse.click)(*point)
@@ -205,7 +208,8 @@ def records(browser, url):
     game = Game(browser, url, query="?map=review")
     page = game.page
     page.keyboard.press("m")
-    expect(page.locator("#trips button")).to_have_count(10)
+    # The ten places and yards of the first version, with the seven stones of travel-stops.js added since (two of them stand for planned places).
+    expect(page.locator("#trips button")).to_have_count(15)
     page.locator("[data-place=bellback-arena]").click()
     page.wait_for_function("!test24.read().moving")
     assert abs(game.read()["z"]+2941) < .01
@@ -255,7 +259,11 @@ def blackout(browser, url):
     page = game.page
     page.evaluate("() => { window.gate = new Promise(go => { window.open24 = go; }); }")
     page.wait_for_timeout(1000)
-    plain = game.read()["draws"]
+    # Townsfolk walk in and out of view, so the plain picture's draws move by one or two from moment to moment: take its busiest.
+    plain = 0
+    for _ in range(6):
+        plain = max(plain, game.read()["draws"])
+        page.wait_for_timeout(200)
     page.evaluate("test24.send({id:'travel.to',place:'dawn-harbor'})")
     page.wait_for_timeout(1200)
     image = Image.open(BytesIO(page.screenshot())).convert("RGB")
