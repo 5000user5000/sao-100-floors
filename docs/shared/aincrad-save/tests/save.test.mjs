@@ -1724,3 +1724,11 @@ test('主檔剛好被別的分頁先建立時，load() 重讀那一份，不會�
   const s = quiet(a, { legacy: countingLegacy(JSON.stringify(createDefault(15, 'OLD'))) });
   assert.equal((await s.load()).doc.player.handle, 'OTHER');
 });
+test('同一個 ID、分類不同的一般物品分成兩筆，不併進第一種分類', async () => {
+  for (const [a, b] of [['material', 'equipment'], ['equipment', 'material']]) {
+    const { adapter, s } = seeded([]);
+    await okPatch(s, (w) => { w.addItem('x', 1, { category: a }); w.addItem('x', 1, { category: b }); w.addItem('x', 2, { category: a }); w.addItem('x', 1); });
+    const items = (await reopen(s, adapter)).inventory.items.filter((it) => it.item_id === 'x');
+    assert.deepEqual(items.map((it) => [it.category, it.qty]), [[a, 4], [b, 1]]);
+  }
+});
