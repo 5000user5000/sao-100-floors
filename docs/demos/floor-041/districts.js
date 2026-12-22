@@ -197,7 +197,7 @@ export function gradeHill(x, y, z) {
   return y
 }
 
-export function buildDistricts({ plant, T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit, clock, noiseField, twilight }) {
+export function buildDistricts({ plant, T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit, clock, noiseField, twilight, cityLight }) {
   let seed = 4141
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const chalk = 0xffefd4,
@@ -584,7 +584,7 @@ export function buildDistricts({ plant, T, scene, box, cyl, rod, ball, cluster, 
   }
 
   // 05 Mist Springs.
-  springBasins({T,scene,cyl,box,ball,rod,clock,twilight,noiseField,rand,lamp,pools,
+  springBasins({T,scene,cyl,box,ball,rod,clock,twilight,noiseField,rand,lamp,pools,cityLight,
     level:ridgeHeight,register:(...circle)=>circles.push(circle)})
   flush()
 
@@ -593,7 +593,9 @@ export function buildDistricts({ plant, T, scene, box, cyl, rod, ball, cluster, 
   puff.width = puff.height = 64
   const g = puff.getContext('2d'),
     grad = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-  grad.addColorStop(0, 'rgba(255,255,255,0.9)')
+  grad.addColorStop(0, 'rgba(255,255,255,0.5)')
+  grad.addColorStop(0.4, 'rgba(255,255,255,0.22)')
+  grad.addColorStop(0.75, 'rgba(255,255,255,0.04)')
   grad.addColorStop(1, 'rgba(255,255,255,0)')
   g.fillStyle = grad
   g.fillRect(0, 0, 64, 64)
@@ -611,8 +613,10 @@ export function buildDistricts({ plant, T, scene, box, cyl, rod, ball, cluster, 
       const { x, z, phase, speed } = s.userData
       const life = (t * speed + phase) % 1
       s.position.set(x + 0.4 * sin(t * 0.5 + phase * 9) * life, ridgeHeight(z) + 0.2 + life * 2.6, z)
-      s.scale.setScalar(0.9 + life * 2.2)
-      s.material.opacity = 0.19 * sin(pi * life)
+      s.scale.setScalar(1.3 + life * 3.2)
+      // Steam has no light of its own after dark.
+      s.material.color.setScalar(1 - 0.5 * twilight.value)
+      s.material.opacity = 0.3 * sin(pi * life)
     }
   }
 }

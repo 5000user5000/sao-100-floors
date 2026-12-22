@@ -19,6 +19,7 @@ import { createProgress } from './progress.js';
 import { createSfx, loadSfx, voice } from './sfx.js';
 import { createAmbient } from './ambient.js';
 import { createFootsteps, createFoeSound } from './steps.js';
+import { play as playCombat } from './combat-sfx.js';
 import { talkStory } from './story-talk.js';
 import { createBoard } from './board.js';
 import { createWallet } from './wallet.js';
@@ -74,6 +75,8 @@ import { createWinter } from './winter.js';
 import { createNearLayer } from './near-layer.js';
 import { createSolidGrid } from './solid-grid.js';
 import { placeXmas } from './xmas.js';
+import { photoMode, setupPhoto } from './photo.js';
+import { createFloorPhoto } from './group-photo-floor.js';
 import { fir as xmasFir } from './xmas-data.js';
 import { createCrab, lead } from './winter-crab.js';
 import { crab as crabSpec, coldZones, mast as winterMast, middleOf, snowfall } from './winter-data.js';
@@ -108,11 +111,12 @@ import { fitCamera } from './camera-clip.js';
 import { feel } from './feel.js';
 import { dummyPieces } from './dummies.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
+import { withPhotoLook } from './photo-look.js';
 import { AincradClock } from '../../shared/sky/sky-core.js';
 import { AincradSky, loadStarData } from '../../shared/sky/sky-render.js';
 import { limitTextures } from './texture-budget.js';
 import { watchOrientation } from './orient.js';
-import { fpsOn, createFpsMeter } from './fps-meter.js';
+import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js';
 
 limitTextures();
 
@@ -152,11 +156,11 @@ export async function start() {
   const camera = new T.PerspectiveCamera(48, 1, .1, 9000);
   const baseFov = camera.fov;
   const params = new URLSearchParams(location.search);
-  const review = params.get('map') === 'review';
+  const review = params.get('map') === 'review', photo = photoMode(params);
   const hud = await systems.hud(params.get('hud'))(renderer.domElement);
   const store = await systems.store(), skills = systems.skills({heroes:fighters,store}), bag = systems.bag({store}), growth = createGrowth(store), vitals = systems.vitals({max:growth.hp});
   const settings = createSettings(store), urlQuality = params.get('quality');
-  const chosenQuality = () => urlQuality ?? qualityLevels[settings.get('quality')] ?? null;
+  const chosenQuality = () => (photo ? 'laptop' : null) ?? urlQuality ?? qualityLevels[settings.get('quality')] ?? null;
   let override = chosenQuality();
   let level = initialQuality(matchMedia('(pointer:coarse)').matches,override);
   let slow = 0, trim = 0, resumed = performance.now();
@@ -164,17 +168,17 @@ export async function start() {
   window.__f024dynres = { get scale(){ return dynres.scale; }, get ratio(){ return renderer.getPixelRatio(); }, on: dynres.on };
   // Test hook: ?dynres_test=slow, or window.__f024slow = ms, burns that long each frame.
   if (params.get('dynres_test') === 'slow') window.__f024slow = 25;
-  const fpsMeter = fpsOn(location.search) ? createFpsMeter({ scale: () => dynres.on ? dynres.scale : null }) : null;
+  const fpsMeter = createFpsMeter({ getScale: () => dynres.on ? dynres.scale : null });
   function resize() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio((level === 'laptop' ? Math.min(devicePixelRatio, 1.5) : 1)*dynres.scale);
+    renderer.setPixelRatio(photo ? 2 : (level === 'laptop' ? Math.min(devicePixelRatio, 1.5) : 1)*dynres.scale);
     renderer.setSize(innerWidth, innerHeight);
   }
   resize();
   addEventListener('resize', resize);
   const unwatchOrientation = watchOrientation();
-  const pipeline = createAincradCinemaPipeline(renderer, camera);
+  const pipeline = withPhotoLook(renderer, createAincradCinemaPipeline(renderer, camera));
   const sun = new T.DirectionalLight();
   const hemi = new T.HemisphereLight(), shade = new T.Color(), aim = new T.Vector3();
   scene.add(sun, sun.target, hemi);
@@ -185,6 +189,8 @@ export async function start() {
   await loadStarData();
   const sky = new AincradSky({ renderer, scene, camera, preset: { floor: 24 } });
   const clock = new AincradClock();
+  const shoot = photo ? setupPhoto({renderer,scene,sun,clock,camera}) : null;
+  if (shoot) pipeline?.setLook?.('photo');
   const live = readFlags(store,{review,listed:params.get('flag')}), charted = mapData(world,shapes,live), [yard] = charted.yards, arena = params.has('foes') ? await import('./foe-arena.js') : null;
   if (arena) yard.objects = arena.cleared(yard.objects);
   const city = createCity({...cityData,yard:[...yard.objects,...folk,...cartBlockers(),{center:rulerData.center,radius:.5}]});
@@ -218,7 +224,7 @@ export async function start() {
   scene.add(recorder.model);
   const updateFolk = createFolk(scene,() => level);
   const lookDir = new T.Vector3();
-  const townLife = arena ? null : createTownLife({scene,data:cityData,ground:footing({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir)});
+  const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:footing({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
   const harbor = await loadHarbor(scene,land);
   const lightPath = landmarks(scene,world,land,harbor);
   const townKit = (await getSmartGltfLoader().loadAsync('./town.glb')).scene;
@@ -378,7 +384,7 @@ const nearLayer = createNearLayer({scene,camera});
     idle:() => !book.open && !mapOpen && !travel.moving && !sail.active && !foes.engaged && !fight.trouble,stone:() => Boolean(travel.near()),beaten:() => readRecord(store).beaten},folks);
   const map = createMapState(charted,() => store,review);
   const miniCanvas = document.createElement('canvas'), fullCanvas = document.createElement('canvas');
-  let fight;
+  let fight, groupPhoto = null;
   const travel = createTravel({stops:travelStops,store,key:'floor-024:stops',all:allOpen(location.search),map,prepare:id => Promise.all([sunken.prepare(id) ?? reed.prepare(id) ?? chamber.prepare(id) ?? updateIsle.prepare(id) ?? updateMist.prepare(id),wilds?.prepare(id)]),move:arrive,at:() => [player.position.x,-player.position.z],busy:() => fight?.trouble ?? ''});
   const updateTravel = createTravelView(scene,travel.points);
   // Which quest givers have something to offer now; filled in once the board and the pets exist.
@@ -419,12 +425,12 @@ const nearLayer = createNearLayer({scene,camera});
   const stallDesk = createStallDesk({store,bag,wallet,sfx,free:gear.free});
   const shop = createShop({desk:stallDesk,free:gear.free,store,bag,wallet,vitals,sfx,hours:() => clock.time.hours,rest() { vitals.restore(); items.clear(); status.clear(); }});
   const menu = createMenu({gear,save:store.exportText ? store : null,reload:() => setTimeout(() => location.reload(),400),bag,items,settings,sfx,story:quest.story,get board() { return dayBoard; },objective:() => quest.view().objective ?? '',go:to => to === 'map' ? toggleMap() : book.toggle(active())});
-  const ambient = createAmbient({line:() => sound.line,specs:sfxSpecs,voice,noise:() => sfx.noise()}), steps = createFootsteps({play:(id,options) => sfx.play(id,options)}), foeSound = createFoeSound({play:id => sfx.play(id)});
+  const ambient = createAmbient({line:() => sound.line,specs:sfxSpecs,voice,noise:() => sfx.noise()}), steps = createFootsteps({play:(id,options) => sfx.play(id,options)}), foeSound = createFoeSound({play:id => sfx.play(id),fell:() => sound.line && playCombat(sound.line,'kill')});
   const festival = () => Boolean(winter?.open);
   dayBoard = createBoard({store,bag,sfx,festival,bossDown,games:() => life.on,grant:reward => progress.reward(reward),ends:id => { const p = charted.routes.find(r => r.id === id)?.points; return p && [p[0],p[p.length-1]]; },places:id => charted.routes.some(r => r.id.split('--').includes(id))});
   questOffers = id => id === 'board' ? dayBoard.cards.some(c => c.state === 'open') : id.startsWith('pet:') ? pets.state(id.slice(4)) === 'idle' : false;
   const crabLead = createCrab();
-  winter = createWinter({store,bag,wallet,sfx,mode:params.get('winter') ?? '',crab:crabLead,point:() => [player.position.x,-player.position.z],mid:id => middleOf(charted.routes.find(r => r.id === id)?.points)});
+  winter = createWinter({store,bag,wallet,sfx,mode:photo ? 'preview' : params.get('winter') ?? '',crab:crabLead,point:() => [player.position.x,-player.position.z],mid:id => middleOf(charted.routes.find(r => r.id === id)?.points)});
   const wilds = arena ? null : createWilds({scene,ground:{land},chamber,store,ecology:createEcology({store}),hours:() => clock.time.hours,line:() => sound.line,seasonal:pack => {
     if (pack.id !== 'reed-shore' || !winter.open || crabLead.gone) return null;
     // The frost crab takes the place of the last sea crab, so the shallows keep their six.
@@ -434,7 +440,7 @@ const nearLayer = createNearLayer({scene,camera});
     return list.slice(0,6);
   },won:reward => { music.play('victory',1); progress.bossDown(reward); return quest.won(); },down:foe => { if (foe.kind === 'frostcrab') { if (winter.defeated()) progress.say('拾起一片霜紋帆角'); return; } dayBoard.killed(foe.kind); return progress.killed(foe); },duelled:result => { if (result === 'win' || result === 'lose') sfx.play('duel-'+result); vitals.restore(); status.clear(); quest.duelled(result); }});
   const foes = wilds ?? await arena.createArena({scene,names:params.get('foes'),yard,ground:{city,land}});
-  fight = await createFight({quality:() => level,learn:{cast:info => skills.mastery?.cast(info),parried:who => skills.mastery?.parried(who)},player,hero,scene,pieces:town.pieces,field:yard,ground:{city,land},foes,vitals,status,struck:() => hero.face.hurt(),fallen:(...args) => { music.play('defeat'); return travel.recall(...args); },line:() => sound.line,kit:potions,edge:edgeOf(growth),wear:text => progress.say(text),thump:heavy => sfx.play('dummy-hit',{gain:heavy ? 1.3 : 1}),skillsOf:skills.rules,debug:params.get('fight') === 'debug'});
+  fight = await createFight({quality:() => level,learn:{cast:info => skills.mastery?.cast(info),parried:who => skills.mastery?.parried(who)},player,hero,scene,pieces:town.pieces,field:yard,ground:{city,land},foes,vitals,status,struck:() => hero.face.hurt(),fallen:(...args) => { music.play('defeat'); return travel.recall(...args); },line:() => sound.line,kit:potions,edge:edgeOf(growth),wear:text => progress.say(text),skillsOf:skills.rules,debug:params.get('fight') === 'debug'});
   const inYard = () => Math.abs(player.position.x-yard.x) < yard.width/2+4 && Math.abs(-player.position.z-yard.y) < yard.depth/2+4;
   skills.mastery?.bind({flags:name => live.has(name),inYard,tell:text => progress.say(text),lend:(who,id) => skills.rules(who).lend(id ? fighters[who].skills.find(s => s.id === id) : null)});
   const burstOverlay = createBurstOverlay();
@@ -450,7 +456,7 @@ const nearLayer = createNearLayer({scene,camera});
   }
   let coldLevel = 0, mapOpen = false, mapNote = '', mapDue = 0, placeLabel = '', crossing = '', ready = false, notes = '', chosen = null;
   const menuReady = () => menu.opened || !(quest.paused() || mapOpen || book.open || travel.moving || sail.active);
-  const paused = () => menu.opened || book.open || mapOpen || quest.paused() || travel.moving || sail.active;
+  const paused = () => menu.opened || book.open || mapOpen || quest.paused() || travel.moving || sail.active || Boolean(groupPhoto?.busy);
   function drawMap(full) {
     const point = [player.position.x,-player.position.z];
     const heading = Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y));
@@ -486,6 +492,7 @@ const nearLayer = createNearLayer({scene,camera});
     fight.halt();
     follow(0);
   }
+  if (shoot) { Object.assign(shoot.api,{stand:(x,y,yaw) => arrive({arrive:[x,y],level:footing({city,land})(x,-y) ?? .8,yaw}),select:slot => hero.select(slot),party:() => hero.party(),player}); Object.defineProperty(shoot.api,'ready',{get:() => ready}); }
   const actions = createActions({
     'world.interact':() => sail.active ? sail.hurry() : quest.target() ? quest.inspect() : progress.prompt(player.position) ? progress.take(player.position) : travel.near() ? toggleMap() : false,
     ...fight.handlers,
@@ -494,7 +501,8 @@ const nearLayer = createNearLayer({scene,camera});
     'save.reset':quest.resetDamaged,
     'ui.map':toggleMap,
     'ui.inventory':() => menuReady() && menu.bag(),
-    'ui.menu':e => e.close ? menu.close() : menuReady() && menu.toggle(),
+    'ui.menu':e => groupPhoto?.busy ? groupPhoto.close() : e.close ? menu.close() : menuReady() && menu.toggle(),
+    'photo.open':() => groupPhoto?.busy ? groupPhoto.phase === 'preview' && groupPhoto.close() : groupPhoto?.open(),
     'menu.page':e => menu.show(e.page),
     'menu.tab':e => menu.tab(e.tab),
     'menu.sort':e => menu.sort(e.sort),
@@ -561,6 +569,55 @@ const nearLayer = createNearLayer({scene,camera});
   },1.31,() => settings.get('sensitivity')); // Arrivals face the canal and the fish market.
   player.rotation.y = actions.yaw;
   hud.connect(actions);
+  // The group photo (S37): P or the camera button, never in a fight. The fir is put behind the party when it stands.
+  // A spot is free when it has ground at about the same height and nothing solid stands between it and the hero, at the knee or the chest.
+  const sight = new T.Raycaster(), from = new T.Vector3(), way = new T.Vector3();
+  groupPhoto = photo ? null : createFloorPhoto({renderer,scene,camera,render:() => pipeline.render(scene,camera),player,hero,fight,
+    ground:(x,z) => footing({city,land})(x,z) ?? player.position.y,
+    free(x,z) {
+      const y = footing({city,land})(x,z), p = player.position;
+      if (y == null || Math.abs(y-p.y) > .6) return false;
+      return [.4,1.2].every(h => {
+        from.set(p.x,p.y+h,p.z); way.set(x-p.x,y-p.y,z-p.z);
+        const far = way.length()+.35;
+        sight.set(from,way.normalize()); sight.far = far;
+        return !sight.intersectObjects(solids,false).length;
+      });
+    },
+    level:() => trimOf(trim).near ? 'phone' : level,
+    notify:text => progress.say(text),
+    landmarks:() => winter.open ? [{name:'聖誕樹',at:[xmasFir.center[0],-xmasFir.center[1]]}] : [],
+    lights:() => [sun],
+    // The still-picture look of ?photo=xmas while the party stands: its bloom and colour, and softer shadow edges.
+    look(on) {
+      pipeline?.setLook?.(on ? 'photo' : null);
+      sun.shadow.radius = on ? 4 : 1;
+    },
+    canShoot() {
+      if (paused() && !groupPhoto?.busy) return '請先關閉目前的視窗';
+      if (fight.engaged || fight.trouble) return '戰鬥中無法合照';
+      if (fight.since() < 300) return '剛交手過，請稍候再合照';
+      const p = player.position, all = foes.foes?.all ?? [];
+      if (all.some(f => f.phase !== undefined && f.alive && Math.hypot(f.x-p.x,f.z-p.z) < 60)) return '頭目區無法合照';
+      let near = false;
+      scene.traverse(o => { if (!near && o.name === 'Monster' && o.visible && Math.hypot(o.position.x-p.x,o.position.z-p.z) < 15) near = true; });
+      return near ? '附近有敵人，無法合照' : true;
+    },
+    hideForShot() {
+      const hidden = [];
+      const hide = o => { if (o?.visible) { o.visible = false; hidden.push(o); } };
+      scene.traverse(o => { if (o.name === 'Monster') hide(o); });
+      townLife?.meshes?.forEach?.(hide);
+      hide(sky.rain);
+      // A phone keeps the frame within what it drew before: the shop keepers and the quest board step out of the picture.
+      if (trimOf(trim).near || level !== 'laptop') {
+        const ours = o => { for (let n = o; n; n = n.parent) if (n === player || n.name?.startsWith('GroupPhoto')) return true; return false; };
+        scene.traverse(o => { if (o.name?.endsWith('_rig') && !ours(o)) hide(o); });
+        hide(questBoard);
+      }
+      return () => hidden.forEach(o => { o.visible = true; });
+    }});
+  if (groupPhoto) hud.setPhoto?.(groupPhoto.button({className:'round gp-desk',title:'合照（P）'}),groupPhoto.button({className:'gp-phone',title:'合照'}));
   const flag = new T.Group();
   flag.position.set(-432,5.3,-2.6);
   flag.rotation.y = -Math.PI/4;
@@ -817,7 +874,7 @@ const nearLayer = createNearLayer({scene,camera});
     if (book.open || sail.active) follow(0);
     hero.updatePose({speed:0,time:elapsed,walkPhase:0,turnBank:0});
     skills.mastery?.check();
-    fight.update(paused() && !book.open ? 0 : dt,carried/step,camera);
+    if (!groupPhoto?.busy) fight.update(paused() && !book.open ? 0 : dt,carried/step,camera);
     const trip = quest.update(dt);
     lastTrip = trip;
     outline.update(quest.target(),dt,paused());
@@ -832,7 +889,7 @@ const nearLayer = createNearLayer({scene,camera});
     const frost = group.find(foe => foe.kind === 'frostcrab');
     if (frost && !paused()) lead(crabLead,frost,[player.position.x,-player.position.z],dt);
     // On the cold night the light rain of the harbour falls as fine snow, and the upward surfaces take a thin cover.
-    const {freezing, fine:fineSnow} = snowfall(cold,here.hours,trip.weather);
+    const {freezing, fine:fineSnow} = photo ? {freezing:true,fine:true} : snowfall(cold,here.hours,trip.weather);
     if (fineSnow) sky.rain.visible = false;
     snowCover.update(freezing ? 1 : 0,dt);
     winterScene.update({fine:fineSnow,keep:winter.keeping,player:player.position,camera,hours:here.hours,zone:here.zone,level:trimOf(trim).near ? 'phone' : level,scale:trimOf(trim).snow,quality:settings.get('quality') === 'low' ? 'low' : level,dt,time:elapsed});
@@ -848,12 +905,12 @@ const nearLayer = createNearLayer({scene,camera});
       const fat = solids.indexOf(firBlock);
       if (!maststand && fat >= 0) solids.splice(fat,1);
     }
-    music.update({...here,fighting:fight.engaged,inTown:city.surface(player.position.x,-player.position.z) !== null,boss:guardian && fight.engaged && guardian.state !== 'dead' ? guardian.phase : 0,duel:Boolean(wilds?.duelling),winter:cold},dt);
+    music.update({...here,fighting:fight.engaged,inTown:city.surface(player.position.x,-player.position.z) !== null,boss:guardian && fight.engaged && guardian.state !== 'dead' ? guardian.phase : 0,duel:Boolean(wilds?.duelling),winter:cold,photo:Boolean(groupPhoto?.busy)},dt);
     ambient.update(here);
     foeSound.update(group);
     steps.update({x:player.position.x,z:player.position.z,height:player.position.y,zone:here.zone,road:onRoad,walking:!paused() && !travel.moving && !fight.trouble,snow:cold},dt);
     // The shared board has 95,000 triangles, so it only shows where it can be read.
-    if (questBoard) questBoard.visible = Math.hypot(player.position.x+16.5,player.position.z-18.5) < 45;
+    if (questBoard && !groupPhoto?.busy) questBoard.visible = Math.hypot(player.position.x+16.5,player.position.z-18.5) < 45;
     const motion = pose(x,8.6,elapsed,wind);
     boat.position.set(x,motion.y,8.6);
     boat.rotation.set(motion.roll,0,motion.pitch);
@@ -920,6 +977,8 @@ const nearLayer = createNearLayer({scene,camera});
     fight.light(paused() && !book.open ? 0 : dt,camera);
     burstOverlay.render(paused() ? null : fight.cinema);
     present();
+    shoot?.aim();
+    groupPhoto?.update(dt);
     pipeline.render(scene, camera);
   }
   function resetTime() {

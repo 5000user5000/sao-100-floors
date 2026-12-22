@@ -34,7 +34,7 @@ const shownFor = 75, resting = 45; // steps the name of a skill stays, and betwe
 // A value of a move, or the one for hit i when it has a list.
 const each = (value, i) => Array.isArray(value) ? value[i] : value;
 
-export async function createFight({quality = () => 'laptop', player, hero, scene, pieces, field, ground, line, skillsOf, debug, foes, vitals, struck = () => {}, status = null, kit = null, edge = {attack:() => 1, guard:() => 1}, wear = () => {}, thump = () => {}, fallen, learn = {cast() {}, parried() {}}}) {
+export async function createFight({quality = () => 'laptop', player, hero, scene, pieces, field, ground, line, skillsOf, debug, foes, vitals, struck = () => {}, status = null, kit = null, edge = {attack:() => 1, guard:() => 1}, wear = () => {}, fallen, learn = {cast() {}, parried() {}}}) {
   const arms = await loadWeapons(heroes), dummiesHere = createDummies(pieces,field), targets = [...dummiesHere,...foes.targets];
   const calm = matchMedia('(prefers-reduced-motion:reduce)'), fx = createStrikeFx(scene,{calm:calm.matches}), skillFx = createSkillFx(scene,{calm:calm.matches,quality});
   const sound = createStrikeSound(line), cinema = createCinema({calm:calm.matches}), combo = createCombo(), tracing = debug ? createStrikeDebug(scene,targets) : null;
@@ -53,8 +53,8 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     spec = heroes[id];
     gait = createGait(gaits[id]);
     gait.reset({...body(),mode:combat ? 'combat' : 'walk'});
-    if (!posers.has(id)) {
-      posers.set(id,createPoser(hero.models()[id],spec,gaits[id]));
+    if (!posers.has(id)) posers.set(id,createPoser(hero.models()[id],spec,gaits[id]));
+    if (!strikes.has(id)) {
       strikes.set(id,createStrike(spec));
       rules.set(id,skillsOf(id));
     }
@@ -135,7 +135,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
   function swing(step) {
     const {play} = strike, {windup} = play.move, {raw} = play, {thrust,heavy,hits:windows,mark,by,area} = raw, [bx,bz] = play.moved, light = lit();
     const seen = {...spec,bladeLength:drawnLength()}, limb = (who,hero) => k => worldLimb(step+k,who,hero).map(([x,y,z]) => [x-bx*(1-k),y,z-bz*(1-k)]);
-    if (step === windup && windows[0][0]-windup < 4) sound.swing(spec.id,each(heavy,0));
+    if (step === windup && windows[0][0]-windup < 4) sound.swing(spec.id,each(heavy,0),each(thrust,0));
     for (const hand of [0,1]) {
       if (draws(raw,hand,step)) {
         const kicks = !hand && windows.some(([start,end],i) => each(by,i) === 'kick' && step >= start-2 && step < end+1);
@@ -165,7 +165,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
         if (raw.line && !signed) fx.line(figureAt(blade(1)[1]),each(raw.line,i),light);
         if (mark && !signed) fx.figure(mark,figureAt(blade(1)[1],mark),i,windows.length,light);
       }
-      if ((i || start-windup > 3) && step === start) sound.swing(spec.id,each(heavy,i));
+      if ((i || start-windup > 3) && step === start) sound.swing(spec.id,each(heavy,i),each(thrust,i));
       tracing?.add(blade(1),reach.player);
       if (wide) {
         if (step > start) return;
@@ -206,7 +206,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     const crit = share > 1, strong = Boolean(heavy), base = hitStop({base:each(move.stop,i),heavy:strong,crit,last:lastBlow,skill:Boolean(move.name)});
     stop = bursting ? cinema.stop(base) : base;
     feel.landed({heavy:strong,crit,last:lastBlow && Boolean(move.name),burst:bursting && lastBlow});
-    if (bursting) { cinema.hit(lastBlow); if (lastBlow) sound.boom(lit()); }
+    if (bursting) { cinema.hit(lastBlow); if (lastBlow) sound.boom(); }
     // Proficiency and trials count the hits of a skill by kind of target: foes (not Yue's duel) and the wooden dummies.
     if (strike.play && !show) {
       const got = strike.play.hit ??= {foes:new Set(),dummies:new Set()};
@@ -223,9 +223,8 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     const outward = spot.normalize(), mark = middle.addScaledVector(outward,target.radius+.05);
     fx.sparks(mark,outward,along,heavy);
     fx.slash(mark,along,outward,lit(),heavy);
-    sound.hit(spec.id,heavy);
-    // Foes answer a blow with their own cry (steps.js); the dummies have none, so they knock like wood.
-    if (!foes.targets.includes(target)) thump(heavy);
+    // By what the blade meets: a foe's kind, or wood for the training dummies.
+    sound.hit(heavy,foes.targets.includes(target) ? target.kind : null,crit);
     target.push(along,out.clone().negate(),heavy);
     target.hit?.(point, share/3);
     target.hurt?.(value);
@@ -318,6 +317,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
   function cast(raw, stick) {
     if (strike.play) endAttack(true);
     strike.cast(raw,idle(),gait.pose(),gait.stance());
+    if (raw.name && raw.windup >= 12) sound.charge(spec.id);
     title = {name:raw.name,age:0};
     confirm(stick);
   }
@@ -369,7 +369,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
   // The arm of the drill dummy, the weapon of a monster or something it threw has reached the hero.
   function meet(target, point) {
     if (dash && dash.age >= dodge.safe[0] && dash.age <= dodge.safe[1]) { blow = 'dodge'; return; }
-    if (strike.play?.raw.fixed) { blow = 'through'; spared = target.drill ? 0 : shielded; suffer(target.damage,point); feel.hurt(); return; }
+    if (strike.play?.raw.fixed) { blow = 'through'; spared = target.drill ? 0 : shielded; sound.hurt(); suffer(target.damage,point); feel.hurt(); return; }
     let {kind,factor} = skills.meet(near(bearing(target),player.rotation.y)*180/Math.PI), {pushed} = skillRules;
     // Logs, waves and the guardian's body cannot be turned aside, only held off.
     if (kind === 'parry' && target.parry === false) [kind,factor] = ['guard',target.guard];
@@ -378,7 +378,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     since = 0;
     if (kind !== 'hit') {
       fx.sparks(new T.Vector3(...point),out,up,kind === 'parry');
-      sound.hit(spec.id,kind === 'parry');
+      if (kind === 'parry') sound.parry(); else sound.block();
     }
     if (kind === 'parry') {
       if (target.drill) target.drill.stagger();
@@ -410,7 +410,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       spared = target.drill ? 0 : shielded;
       dash = null;
       combo.reset();
-      sound.hit(spec.id,true);
+      sound.hurt();
       feel.hurt();
       suffer(target.damage,point);
       if (vitals.now) status?.afflict(target.kind);
@@ -638,6 +638,12 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
       skillFx.clear();
     },
     since:() => since,
+    // The poser and the sword of any loaded hero, for the group photo. A model gets one poser, shared with the fight.
+    photoKit(id) {
+      if (!posers.has(id)) posers.set(id,createPoser(hero.models()[id],heroes[id],gaits[id]));
+      arms[id].wield(kit?.worn?.(id).weapon?.code ?? null);
+      return {poser:posers.get(id),gear:arms[id],spec:heroes[id],gait:gaits[id]};
+    },
     held:() => gear?.held() ?? null,
     // After hero.updatePose. rest is the part of a step that has not run yet.
     update(dt, rest, camera) {
