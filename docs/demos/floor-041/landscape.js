@@ -1,5 +1,6 @@
 import { vineyard } from './assets/vegetation/vines.js'
 import { shoreProps } from './assets/shore.js'
+import { riverDistance } from './river.js'
 
 // Seasonal planting and the public spaces between the private plots.
 // Sample the same crops and shoreline as the terrain rather than placing
@@ -162,7 +163,7 @@ export function landscape({kit, batch, crops, size, pixels, tree, free, mask,
   // The shelf below the cross-valley path is a rocky creek bank.
   for(let i=0;i<38;i++) {
     const x=121+i*.68,z=-92.6-.087*(x-121)+.32*sin(i)
-    if(abs(x-138)<3.45 || streetAt(x,z))continue
+    if(riverDistance(x,z)<2.5 || streetAt(x,z))continue
     const h=elevation(x,z)
     kit.rock(x,h-1.65,z,1.34,1.6+random()*.59,.6*i)
     if(i%2) {

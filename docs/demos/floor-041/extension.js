@@ -8,6 +8,32 @@ import { railLot, railHeight, railBlocked, railWalkY, stations } from './rail.js
 import { landmarkLot, createLandmarkTerrain, buildLandmarks, landmarkStops } from './landmarks.js'
 import { districtMaterial, addTerrainTiles } from './paving.js'
 import { buildCrossings } from './crossings.js'
+import { groundLines } from './ground-lines.js'
+import { createRiver, riverWater, dressBanks, riverDistance } from './river.js'
+import { createGrading } from './grading.js'
+import { dressRoads } from './roadside.js'
+import { dressIslands } from './fishing.js'
+
+// Land as 0 to 255, averaged over a little more than a metre.
+function softEdge(pixels, size) {
+  const count = size * size, wide = new Uint16Array(count), out = new Uint8Array(count)
+  const last = size - 1
+  for (let j = 0; j < size; j++) {
+    const row = j * size
+    for (let i = 0; i < size; i++) {
+      const a = Math.max(0, i - 2), b = Math.max(0, i - 1), c = Math.min(last, i + 1), d = Math.min(last, i + 2)
+      wide[row + i] = pixels[4 * (row + a) + 3] + pixels[4 * (row + b) + 3] + pixels[4 * (row + i) + 3] +
+        pixels[4 * (row + c) + 3] + pixels[4 * (row + d) + 3]
+    }
+  }
+  for (let j = 0; j < size; j++) {
+    const row = j * size, a = Math.max(0, j - 2) * size, b = Math.max(0, j - 1) * size
+    const c = Math.min(last, j + 1) * size, d = Math.min(last, j + 2) * size
+    for (let i = 0; i < size; i++)
+      out[row + i] = (wide[a + i] + wide[b + i] + wide[row + i] + wide[c + i] + wide[d + i]) / 25
+  }
+  return out
+}
 
 // The planned neighbourhoods around the playable coast. Keep the original
 // quay, stairs, ferry, lighthouse, cats and their collision code intact.
@@ -15,6 +41,7 @@ export async function addDistricts(T, scene, kit, plant, options) {
   const {stage, pause, capture} = options
   const { ground, boxes, trees, bridges, streetStart } = await options.districtData ?? await (await fetch(new URL('./blockout.json', import.meta.url))).json()
   const saved = await options.prebuilt
+  const lines = await groundLines()
   stage('district data')
   const size = 1920
   const sheet = document.createElement('canvas')
@@ -76,9 +103,10 @@ export async function addDistricts(T, scene, kit, plant, options) {
       const i=Math.floor((240+x+(a*dx-b*dz)/len)*4)
       const j=Math.floor((220+z+(a*dz+b*dx)/len)*4)
       const k=4*(i+size*j)
-      if(base[k+2]-base[k]>=42) pixels.set(base.subarray(k,k+4),k)
+      if(z<37 || base[k+2]-base[k]>=42) pixels.set(base.subarray(k,k+4),k)
     }
   }
+  const roadEdge = lines.raster(0, size)
   const mask = new Uint8Array(size * size)
   const streets = new Uint8Array(size * size)
   // Keep collision independent of the painted road and field colours.
@@ -94,7 +122,16 @@ export async function addDistricts(T, scene, kit, plant, options) {
     if (!mask[i]) continue
     const r = pixels[k], g = pixels[k + 1], b = pixels[k + 2]
     const u = i % size, v = Math.floor(i / size)
-    streets[i] = r > 248 && g > 220 && !(r === 255 && g === 237 && b === 180)
+    const road = roadEdge[i]
+    streets[i] = road < 0 || r > 248 && g > 220 && !(r === 255 && g === 237 && b === 180)
+    // The kerb in paving.js covers the seam, so carry the stone just past it.
+    if (road < .3) {
+      const tone = .97 + (random() - .5) * .05
+      pixels[k] = 214 * tone
+      pixels[k + 1] = 197 * tone
+      pixels[k + 2] = 170 * tone
+      continue
+    }
     const grass = g > r && g > b
     // Lay the planned golden roads in warm grey stone. Keep the beach sand.
     if (r > g && g > b && r-b > 50 && !(u < 4*99 && v > 4*288) && !(r===255 && g===237 && b===180)) {
@@ -118,7 +155,17 @@ export async function addDistricts(T, scene, kit, plant, options) {
     pixels[k + 1] *= shade
     pixels[k + 2] *= shade * (grass ? .69 - .14*dry : .91)
   }
-  ctx.putImageData(image, 0, 0)
+  // Round the cells of the shoreline. The ground is cut along the middle of
+  // this soft edge and the bank below follows the same line.
+  const coast = softEdge(pixels, size)
+  const surface = new ImageData(new Uint8ClampedArray(pixels), size, size)
+  for (let i = 0; i < coast.length; i++) {
+    if (coast[i] === 255) continue
+    const k = 4 * i, data = surface.data
+    if (!pixels[k+3]) { data[k] = 176; data[k+1] = 158; data[k+2] = 124 }
+    data[k+3] = coast[i]
+  }
+  ctx.putImageData(surface, 0, 0)
   // The uphill verge behind the upper row is visible but not walkable.
   ctx.fillStyle = '#b6c99d'
   ctx.fillRect(-65, -54, 61.8, 6)
@@ -165,7 +212,10 @@ export async function addDistricts(T, scene, kit, plant, options) {
     return x > 82 && z < -50 ? valleyHeight(x, z, y) : y
   }
   const graded = createLandmarkTerrain(naturalHeight)
-  const elevation = (x,z) => poolHeight(x,z,railHeight(x,z,graded(x,z)))
+  const river = createRiver((x,z) => poolHeight(x,z,railHeight(x,z,graded(x,z))))
+  // Each house gets a level plot once its place is known.
+  let grade = (x,z,y) => y
+  const elevation = (x,z) => grade(x,z,river.height(x,z))
   stage('ground raster')
   await pause()
   const landmarks = buildLandmarks({T,scene,kit,plant,elevation,...options})
@@ -184,9 +234,19 @@ export async function addDistricts(T, scene, kit, plant, options) {
     }
   }
   terrain.setAttribute('beach',new T.BufferAttribute(sand,1))
-  if (capture) capture.heights = Float32Array.from(sand, (_,i)=>pos.getY(i))
+  // An offline build learns the plots later and then lays the ground again.
+  function regrade(parcels) {
+    grade = createGrading(parcels,lines.road,riverDistance)
+    if (saved) return
+    for (let i = 0; i < pos.count; i++) pos.setY(i,elevation(pos.getX(i),pos.getZ(i)))
+    pos.needsUpdate = true
+    if (capture) capture.heights = Float32Array.from(sand, (_,i)=>pos.getY(i))
+    terrain.computeVertexNormals()
+  }
+  if (saved) regrade(saved.parcels)
   terrain.computeVertexNormals()
-  addTerrainTiles(T,scene,terrain,districtMaterial(T,tex,options.clock,options.noise,options.cityLight,options.twilight))
+  addTerrainTiles(T,scene,terrain,districtMaterial(T,tex,options.clock,options.noise,options.cityLight,options.twilight,lines.texture))
+  riverWater({T,scene,river,clock:options.clock,noise:options.noise,twilight:options.twilight,cityLight:options.cityLight})
 
   stage('terrain mesh')
   await pause()
@@ -235,10 +295,9 @@ export async function addDistricts(T, scene, kit, plant, options) {
   // Close exposed sides of elevated coastlines, including the cut edges of
   // the planning area. Short segments follow the same heights as the surface.
   const sides = bank, colors = tones
-  const edge = (x, z, dx, dz) => {
-    const y = elevation(x,z), h = elevation(x+dx,z+dz)
-    const a = [x,y,z], b = [x+dx,h,z+dz]
-    const c = [x+dx,-1.6,z+dz], d = [x,-1.6,z]
+  const edge = (x, z, u, v) => {
+    const a = [x,elevation(x,z)+.02,z], b = [u,elevation(u,v)+.02,v]
+    const c = [u,-1.6,v], d = [x,-1.6,z]
     sides.push(...a,...b,...c,...a,...c,...d)
     const tone = .85 + .15 * random()
     for (const brightness of [1,1,.52,1,.52,.52]) {
@@ -247,13 +306,17 @@ export async function addDistricts(T, scene, kit, plant, options) {
     }
   }
   const land = (u,v) => u>=0 && v>=0 && u<size && v<size && pixels[(v*size+u)*4+3] > 128
-  for (let v=0; v<size; v+=2) for (let u=0; u<size; u+=2) {
-    if (!land(u,v)) continue
-    const x=u/4-240, z=v/4-220
-    if (!land(u-2,v)) edge(x,z,0,.5)
-    if (!land(u+2,v)) edge(x+.5,z,0,.5)
-    if (!land(u,v-2)) edge(x,z,.5,0)
-    if (!land(u,v+2)) edge(x,z+.5,.5,0)
+  const soft = (u,v) => u<0 || v<0 || u>=size || v>=size ? 0 : coast[v*size+u]
+  for (let v=-3; v<size; v+=3) for (let u=-3; u<size; u+=3) {
+    const corners = [soft(u,v),soft(u+3,v),soft(u+3,v+3),soft(u,v+3)], cuts = []
+    if (corners.every(a=>a>127) || corners.every(a=>a<=127)) continue
+    for (let k=0;k<4;k++) {
+      const a = corners[k], b = corners[(k+1)%4]
+      if (a>127 === b>127) continue
+      const t = (127.5-a)/(b-a)
+      cuts.push([[t,0],[1,t],[1-t,1],[0,1-t]][k].map((w,j)=>((j ? v : u)+.5+3*w)/4-(j ? 220 : 240)))
+    }
+    for (let k=0;k+1<cuts.length;k+=2) edge(...cuts[k],...cuts[k+1])
   }
   const cliffs = new T.BufferGeometry()
   cliffs.setAttribute('position',new T.Float32BufferAttribute(sides,3))
@@ -343,7 +406,7 @@ export async function addDistricts(T, scene, kit, plant, options) {
   await pause()
   seed=4107
   dressSquares(ctx)
-  const layout={saved,capture,crops,pixels,
+  const layout={saved,capture,crops,pixels,lines,regrade,
     compose:options.compose && (tools=>options.compose({...tools,ground,streetStart,crops})),
     seed:()=>seed,resume:value=>{seed=value}}
   const stats=layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevation,
@@ -376,6 +439,23 @@ export async function addDistricts(T, scene, kit, plant, options) {
   landscape({kit,batch:options.batch,crops,size,pixels,tree,free,mask,
     random,elevation,streetAt,reserved,stops,shade,stats})
   addCourts({kit,batch:options.batch,free,streetAt,elevation,reserved,crops,size,ctx,mask,stops,shade,stats,pixels})
+  const plots=new Map(), plot=(x,z)=>Math.floor(x/8)*512+Math.floor(z/8)
+  for (const lot of layout.parcels) {
+    const r=Math.hypot(lot.w,lot.d)/2+5
+    for (let x=Math.floor((lot.x-r)/8);x<=(lot.x+r)/8;x++) for (let z=Math.floor((lot.z-r)/8);z<=(lot.z+r)/8;z++) {
+      if (!plots.has(x*512+z)) plots.set(x*512+z,[])
+      plots.get(x*512+z).push(lot)
+    }
+  }
+  const nearHouse=(x,z,r)=>!!plots.get(plot(x,z))?.some(lot=>{
+    const dx=x-lot.x, dz=z-lot.z, c=Math.cos(lot.a), s=Math.sin(lot.a)
+    return Math.abs(dx*c-dz*s)<lot.w/2+r && Math.abs(dx*s+dz*c)<lot.d/2+r
+  })
+  const roadside=dressRoads({kit,batch:options.batch,ground,streetStart,lines,free,streetAt,reserved,elevation,nearHouse,mask,size,stops,crops})
+  Object.assign(stats,roadside)
+  Object.assign(stats,dressIslands({kit,batch:options.batch,free,streetAt,reserved,elevation,nearHouse,mask,size,shade}))
+  stats.bankRocks=dressBanks({kit,batch:options.batch,river,elevation,plant,
+    clear:(x,z,r)=>crossing(x,z,r+.4)===null && lines.road(x,z)>r && !reserved(x,z,r) && !nearHouse(x,z,r+.3)})
   stats.thickets=dressLawns({tree,batch:options.batch,pixels,crops,free,streetAt,reserved,elevation,size,stops})
   // The outer shore scatter skips the harbour to protect its piers.
   // Trace the actual exposed raster here, including the tips of the coves.

@@ -1,34 +1,29 @@
 // Shared ground and small back gardens behind the connected hill houses.
-// Paint the courtyard floor from the lots themselves, so it follows every bend.
-export function paveYards({ctx, parcels, streets, crops, mask, pixels, size}) {
-  const {sin, cos, abs, max, min, hypot} = Math
-  const x0 = -240, z0 = -220, width = size, height = size
-  const near = new Float32Array(width * height).fill(99)
+// The lots themselves outline the shared court, so it follows every bend.
+export function outlineYards(ctx, parcels) {
   for (const {x, z, w, d, a, row} of parcels) {
-    // Detached houses keep their lawns, with a narrow worn apron.
-    const reach = row ? 0 : 2.9
-    const s = sin(a), c = cos(a), r = hypot(w, d) / 2 + 6
-    for (let j = max(0, Math.floor((z - r - z0) * 4)); j < min(height, (z + r - z0) * 4); j++) {
-      for (let i = max(0, Math.floor((x - r - x0) * 4)); i < min(width, (x + r - x0) * 4); i++) {
-        const u = i / 4 + x0 - x, v = j / 4 + z0 - z
-        const p = max(0, abs(u * c - v * s) - w / 2), q = max(0, abs(u * s + v * c) - d / 2)
-        near[j * width + i] = min(near[j * width + i], hypot(p, q) + reach)
-      }
-    }
+    ctx.save()
+    ctx.translate(x, z)
+    ctx.rotate(-a)
+    // A connected row shares one deep court. A single house has a terrace.
+    const side = row ? 1.5 : 1, back = row ? 3.7 : 1.5
+    ctx.beginPath()
+    ctx.roundRect(-w / 2 - side, -d / 2 - back, w + 2 * side, d + back + 1, row ? 1.1 : .8)
+    ctx.fill()
+    ctx.restore()
   }
-  const image = ctx.getImageData(0, 0, width, height), data = image.data
-  for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
-    const k = j * size + i, n = 4 * k, distance = near[k]
-    if (distance > 7 || streets[k] || crops[k] || data[n + 3] < 200 || data[n + 1] <= data[n] ||
-        data[n + 2] > data[n]) // Streams are blue-green, lawns are not.
-      continue
-    const x = i / 4, z = j / 4
-    const drift = sin(x * .71 + 1.9 * sin(z * .33)) + sin(z * .83 + 1.7 * sin(x * .41))
-    const ragged = .32 * sin(x * 3.1 + z * 1.3) + .23 * sin(z * 4.7 - x * 2.1)
-    // Broken outer edges and a few planted pockets keep the court from reading as a slab.
-    if (distance > 5 + .8 * drift + ragged || distance > 1.7 && drift + ragged > 1.18) continue
-    const tone = .95 + .035 * drift + .05 * sin(x * 9.7 + z * 7.3) * sin(z * 11.1)
-    for (const [b, value] of [203, 187, 160].entries()) data[n + b] = pixels[4 * k + b] = value * tone
+}
+
+// Colour the raster under the baked outline. The planting reads these pixels.
+export function paveYards({ctx, lines, crops, pixels, size}) {
+  const image = ctx.getImageData(0, 0, size, size), data = image.data
+  const [road, water, court] = [0, 1, 2].map(channel => lines.raster(channel, size))
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const k = j * size + i, n = 4 * k
+    if (crops[k] || data[n + 3] < 200) continue
+    if (court[k] > .3 || road[k] < .3 || water[k] < .4) continue
+    const tone = .95 + .035 * Math.sin(i * .18) * Math.sin(j * .21)
+    for (const [b, value] of [203, 187, 160].entries()) data[n + b] = pixels[n + b] = value * tone
   }
   ctx.putImageData(image, 0, 0)
 }

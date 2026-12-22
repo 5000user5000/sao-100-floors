@@ -154,7 +154,10 @@ export function valleyRail({ T, scene, panel, bake, cars, exhibit, form }) {
     block(p,.18*dir,0,2.16,.1,5.4,4.66,0x070f19)
     block(p,.24*dir,0,4.9,2,6.24,.9,stone)
     block(p,.24*dir,0,5.42,2.21,6.6,.21,cream)
-    block(p,.24*dir,0,5.59,2.18,6.46,.14,navy)
+    block(p,.24*dir,0,5.59,2.18,6.46,.14,0xc09a76)
+    // A low parapet guards the road and the meadow above the mouth.
+    block(p,-.62*dir,0,5.95,.42,6.5,.62,stone)
+    block(p,-.62*dir,0,6.32,.56,6.66,.14,cream)
     for (const k of [-1,1]) {
       block(p,.24*dir,k*2.59,3.14,2,1.07,2.85,stone)
       for (let j=0; j<5; j++)

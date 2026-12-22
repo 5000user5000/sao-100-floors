@@ -1,6 +1,6 @@
 import { lampGlass } from './assets/materials/palette.js'
 import { streetFurniture } from './assets/street/courts.js'
-import { paveYards } from './yards.js'
+import { outlineYards, paveYards } from './yards.js'
 
 // Keep front doors, stoops, shortcuts and the collision raster in the same
 // local frame as the house kit. A positive local Z points out to the street.
@@ -66,18 +66,32 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
     layout.resume(layout.saved.seed)
   } else {
     plan()
+    layout.regrade(parcels)
+    // Foundations only need to reach the levelled plot.
+    for (const lot of parcels) {
+      const {p}=kit.frame(lot.x,0,lot.z,lot.a)
+      lot.low=Math.min(...[-1,0,1].flatMap(u=>[-1,0,1].map(v=>{
+        const [X,,Z]=p(u*lot.w/2,0,v*lot.d/2)
+        return elevation(X,Z)
+      })))
+    }
     if (layout.capture) Object.assign(layout.capture,{parcels:parcels.slice(),seed:layout.seed()})
   }
   layout.parcels=parcels.slice()
-  paveYards({ctx,parcels,streets,size,...layout})
-  // Courtyards and paths are painted into the ground itself to follow grades.
-  // Only the last few centimetres of each threshold need a physical step.
-  ctx.save()
-  ctx.globalCompositeOperation='source-atop'
+  // Courtyards and paths belong to the ground itself, so they follow every
+  // grade. An offline build outlines them here for the baked ground lines.
+  const courts=layout.capture ? layout.capture.courts=document.createElement('canvas').getContext('2d') : null
+  if (courts) {
+    courts.canvas.width=courts.canvas.height=2*size
+    courts.setTransform(8,0,0,8,1920,1760)
+    courts.lineCap='round'
+    outlineYards(courts,parcels)
+  }
+  paveYards({ctx,size,...layout})
   for(const {x,z,w,d,a,door} of parcels) {
     const {p}=kit.frame(x,0,z,a)
-    ctx.save()
-    ctx.translate(x,z);ctx.rotate(-a)
+    courts?.save()
+    courts?.translate(x,z);courts?.rotate(-a)
     const depth=d/2, width=w/2
     let access
     for(const skew of [0,.35,-.35,.74,-.74,1.4,-1.4]) {
@@ -106,19 +120,15 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
       const gap=hypot(x-sideLot.x,z-sideLot.z)-width-sideLot.w/2
       const [X,,Z]=p(side*(width+gap/2),0,0)
       if(!free(X,Z)||reserved(X,Z,.7))continue
-      ctx.fillStyle='#d4c4aa'
-      ctx.fillRect(side*width+(side<0?-gap:0),-depth-.22,gap,d+fore+.22)
+      courts?.fillRect(side*width+(side<0?-gap:0),-depth-.22,gap,d+fore+.22)
       raster(X,Z,gap,d,a,k=>{streets[k]=1})
     }
-    ctx.fillStyle='#bda68b'
-    ctx.fillRect(-width-.82,-depth-.64,w+1.64,d+fore+.74)
-    ctx.fillStyle=random()<.55?'#ead7b8':'#e8ddcb'
-    ctx.fillRect(-width-.68,-depth-.5,w+1.36,d+fore+.42)
+    courts?.fillRect(-width-.75,-depth-.6,w+1.5,d+fore+.6)
     if(access) {
       const {u,v}=access
-      for(const [tone,width] of [['#c1ab90',2.03],['#f0e2ca',1.73]]) {
-        ctx.strokeStyle=tone;ctx.lineWidth=width
-        ctx.beginPath();ctx.moveTo(door,depth);ctx.lineTo(u,depth+v);ctx.stroke()
+      if (courts) {
+        courts.lineWidth=1.8
+        courts.beginPath();courts.moveTo(door,depth);courts.lineTo(u,depth+v);courts.stroke()
       }
       for(let t=0;t<1;t+=.25/access.length) {
         const [X,,Z]=p(door+(u-door)*t,0,depth+v*t)
@@ -130,21 +140,25 @@ export function layStreets({kit,ctx,boxes,random,free,streetAt,reserved,elevatio
     if (fore>1.35 && !streetAt(gx,gz) && free(gx,gz) && !nearStop(gx,gz,1)) {
       gardens.push({gx,gz,a,width:Math.min(2.55,width+door-1.25),fore})
     }
-    ctx.restore()
+    courts?.restore()
     shade(x,z,w,d,-a)
     const [mx,,mz]=p(0,0,fore/2)
     raster(mx,mz,w+1.4,d+fore+.8,a,k=>{streets[k]=1})
   }
-  ctx.restore()
   const bucket=({x,z})=>Math.floor(x/44)+16*Math.floor(z/44)
   kit.flush()
   kit.facades(layout.saved,layout.capture)
+  // The random stream chooses the floors and colours of every house in turn.
+  // Start it at one fixed point and draw the island hamlets last, so new lots
+  // there leave the finished districts as they are.
+  for(let i=0;i<535;i++) random()
+  const island=lot=>lot.row && lot.z>76 ? 1 : 0
   let previous
-  for(const lot of parcels.sort((a,b)=>bucket(a)-bucket(b))) {
+  for(const lot of parcels.sort((a,b)=>island(a)-island(b) || bucket(a)-bucket(b))) {
     if(previous!==undefined && bucket(lot)!==previous)kit.flush()
     previous=bucket(lot)
     const {x,z,w,d,a,y,door,low,main,annex,row}=lot
-    const floors=main?3:row?(z>-50?1:2)+Number(random()<(z>-50?.78:.45))+Number(random()<.16):annex?(random()<.48?1:2):w<4.5?1:2+Number(random()<.34)
+    const floors=main?3:island(lot)?1+Number(random()<.55):row?(z>-50?1:2)+Number(random()<(z>-50?.78:.45))+Number(random()<.16):annex?(random()<.48?1:2):w<4.5?1:2+Number(random()<.34)
     const {p,block}=kit.frame(x,y,z,a)
     block(stone,0,(low-y)/2-.22,0,w+.02,y-low+.6,d+.02)
     kit.house(x,y,z,w,d,floors,a,true,row)
