@@ -685,6 +685,15 @@ export function openSave(options = {}) {
     doc.save_meta = { ...(isObj(doc.save_meta) ? doc.save_meta : {}), migrated_from: `localStorage:${LEGACY_KEY}` };
     return { status: 'ok', doc, source: 'legacy' };
   }
+  // 要匯出的原文，和 load() 看到的是同一份：正式主檔是空的時，給還沒匯入的舊鍵原文（壞掉、版本較新的也給，讓玩家救援）。
+  // 只讀，不建立主檔。降級、暫存中不碰舊鍵
+  const exportable = async () => {
+    const raw = await readMain();
+    if (raw != null || degraded) return { raw };
+    const lr = readLegacy();
+    if (lr.kind === 'error') return { raw: null, blocked: true };
+    return lr.kind === 'found' ? { raw: lr.raw, source: 'legacy' } : { raw: null };
+  };
   const view = (r, t = target()) => ({ status: r.status, reason: r.reason, source: r.source, doc: r.doc == null ? null : clone(r.doc), ...modeOf(t), ...(r.notice ? { notice: r.notice } : {}) });
 
   // patch 回呼：不丟例外，所有資料問題都變成結果物件；store.update 丟出來的一定是儲存問題
@@ -871,8 +880,8 @@ export function openSave(options = {}) {
       const cur = await store.read(SLOT);
       return { ok: true, status: cur == null ? 'empty' : 'ok', temp: true, backend, persistent: false, notice: TEMP_NOTICE };
     },
-    // 目前的主檔原文（降級時是記憶體裡的內容）；沒有內容回 null
-    exportJSON: () => readMain(),
+    // 目前的主檔原文（降級時是記憶體裡的內容）；主檔是空的時是還沒匯入的舊鍵原文。沒有內容或讀不到回 null
+    exportJSON: async () => (await exportable()).raw,
     // 備份提醒用：上次匯出時的 rev、時間，以及現在的內容是不是匯出的那一份；要不要提醒、何時提醒由各層決定（RFC §2.7）
     backupStatus: async () => {
       const raw = await readMain();
@@ -886,9 +895,10 @@ export function openSave(options = {}) {
       const known = isObj(exp) && typeof exp.restorable === 'boolean';
       return { rev, exported_rev: exp?.rev ?? null, exported_at: exp?.at ?? null, exported_restorable: known ? exp.restorable : null, exported_reason: known && !exp.restorable ? (exp.reason ?? null) : null, changed_since_export: r.status === 'ok' && !same, persistent: !degraded };
     },
-    // 下載 .sao.json 備份；匯入走 importFile
+    // 下載 .sao.json 備份；匯入走 importFile。內容來自還沒匯入的舊鍵時，結果帶 source: 'legacy'
     exportFile: async ({ filename, document = globalThis.document, URL: U = globalThis.URL, Blob: B = globalThis.Blob } = {}) => {
-      const raw = await readMain();
+      const { raw, source, blocked } = await exportable();
+      if (blocked) { const { doc: _d, ...res } = LEGACY_UNREADABLE(); return res; }
       if (raw == null) return { ok: false, status: degraded && !tempMode ? 'unavailable' : 'empty', reason: 'empty' };
       const name = filename || `aincrad-save-${new Date().toISOString().slice(0, 10)}${tempMode ? '-temp' : ''}.sao.json`;
       const blob = new B([raw], { type: 'application/json' });
@@ -910,10 +920,10 @@ export function openSave(options = {}) {
           : check.status === 'readonly' ? 'newer-major' : `unusable:${check.reason}`;
       const restorable = whyNot == null;
       const rev = check.doc?.save_meta?.rev ?? 0;
-      // 只記在旁邊的鍵，不改存檔本身
-      if (!readOnly) try { await store.update(() => ({ puts: [[EXPORT_KEY, JSON.stringify({ rev, at: new Date().toISOString(), digest: digest(raw), restorable, ...(whyNot ? { reason: whyNot } : {}) })]] }), EXPORT_KEY); } catch { /* 記不到也不影響下載 */ }
+      // 只記在旁邊的鍵，不改存檔本身。匯出的是舊鍵時不記：主檔還沒建立，匯入後內容也不同
+      if (!readOnly && !source) try { await store.update(() => ({ puts: [[EXPORT_KEY, JSON.stringify({ rev, at: new Date().toISOString(), digest: digest(raw), restorable, ...(whyNot ? { reason: whyNot } : {}) })]] }), EXPORT_KEY); } catch { /* 記不到也不影響下載 */ }
       // 不能匯回（太大、壞掉、版本較新）時照樣讓玩家把原文存下來救援，但明白回報原因
-      return { ok: true, filename: name, bytes, restorable, ...(restorable ? {} : { reason: whyNot, limit: MAX_IMPORT_BYTES }), persistent: !degraded };
+      return { ok: true, filename: name, bytes, restorable, ...(restorable ? {} : { reason: whyNot, limit: MAX_IMPORT_BYTES }), ...(source ? { source } : {}), persistent: !degraded };
     },
     // 匯入 .sao.json（<input type=file> 的 File 或 Blob）。先讓玩家確認，舊存檔會留在隔離區
     importFile: moded(async (file, { confirmed } = {}) => {

@@ -3049,3 +3049,86 @@ test('同一個 ID、分類不同的一般物品分成兩筆，不併進第一�
     assert.deepEqual(items.map((it) => [it.category, it.qty]), [[a, 4], [b, 1]]);
   }
 });
+
+// ---------- 正式主檔是空的時，匯出還沒匯入的舊鍵原文 ----------
+const NEWER_MAJOR = JSON.stringify({ ...createDefault(15, 'OLD'), schema_version: '2.0' });
+// 記下真正放進下載檔案的內容
+const catchFile = () => {
+  let blob = null;
+  return {
+    text: async () => (blob ? blob.text() : null),
+    env: { document: { body: { appendChild() {} }, createElement: () => ({ click() {}, remove() {} }) }, URL: { createObjectURL(b) { blob = b; return 'blob:x'; }, revokeObjectURL() {} }, Blob },
+  };
+};
+
+test('舊鍵壞掉或版本較新、主檔是空的：exportFile、exportJSON 給出舊鍵原文，什麼都不寫', async () => {
+  for (const [raw, status, reason] of [['{broken 舊進度', 'unusable', 'unusable:json'], ['\uFEFF{broken', 'unusable', 'unusable:json'], [NEWER_MAJOR, 'readonly', 'newer-major']]) {
+    for (const loadFirst of [true, false]) for (const readOnly of [false, true]) {
+      const legacy = fakeLocalStorage({ [LEGACY_KEY]: raw });
+      const { adapter, s } = session(80, { legacy, readOnly });
+      if (loadFirst) { const l = await s.load(); assert.deepEqual([l.status, l.source], [status, 'legacy']); }
+      const f = catchFile();
+      const r = await s.exportFile(f.env);
+      assert.deepEqual([r.ok, r.restorable, r.reason, r.source, r.persistent], [true, false, reason, 'legacy', true]);
+      assert.equal(r.bytes, Buffer.byteLength(raw));
+      if (!raw.startsWith('\uFEFF')) assert.equal(await f.text(), raw, '檔案內容就是舊鍵原文');
+      assert.equal(await s.exportJSON(), raw);
+      assert.equal(adapter.map.size, 0, '不建立主檔，也不留匯出紀錄');
+      assert.deepEqual([...legacy.m], [[LEGACY_KEY, raw]], '舊鍵不動');
+    }
+  }
+});
+
+test('舊鍵能用但還沒匯入：匯出的是舊進度，之後 load() 照常匯入，備份提醒仍在', async () => {
+  const raw = JSON.stringify(createDefault(15, 'OLD'));
+  const { adapter, s } = session(80, { legacy: fakeLocalStorage({ [LEGACY_KEY]: raw }) });
+  const f = catchFile();
+  const r = await s.exportFile(f.env);
+  assert.deepEqual([r.ok, r.restorable, r.source], [true, true, 'legacy']);
+  assert.equal(await f.text(), raw);
+  assert.equal(adapter.map.size, 0);
+  assert.equal((await s.load()).doc.player.handle, 'OLD');
+  assert.equal((await s.backupStatus()).changed_since_export, true);
+  // 有主檔之後只匯出主檔，不帶 source
+  const main = await s.exportFile(catchFile().env);
+  assert.deepEqual([main.ok, main.source], [true, undefined]);
+  assert.equal(await s.exportJSON(), adapter.map.get(SLOT));
+});
+
+test('舊鍵讀不到：exportFile 回 unavailable，不說成沒有存檔；沒有舊鍵才是 empty', async () => {
+  const legacy = { getItem() { throw new Error('blocked'); }, setItem() { assert.fail('不能寫舊鍵'); } };
+  const { adapter, s } = session(80, { legacy });
+  const r = await s.exportFile(catchFile().env);
+  assert.deepEqual(r, { ok: false, status: 'unavailable', reason: 'legacy-unreadable', source: 'legacy', notice: LEGACY_NOTICE });
+  assert.equal(await s.exportJSON(), null);
+  assert.equal(adapter.map.size, 0);
+  for (const none of [null, fakeLocalStorage()]) {
+    const e = session(80, { legacy: none }).s;
+    assert.deepEqual(await e.exportFile(catchFile().env), { ok: false, status: 'empty', reason: 'empty' });
+    assert.equal(await e.exportJSON(), null);
+  }
+});
+
+test('有主檔、暫存中或已降級時，匯出不碰舊鍵', async () => {
+  let reads = 0, broken = true;
+  const legacy = { getItem(k) { if (k === LEGACY_KEY) reads++; if (broken) throw new Error('blocked'); return k === LEGACY_KEY ? '{broken' : null; }, setItem() {} };
+  // 有主檔：主檔壞掉也只給主檔
+  const main = session(80, { raw: '{main broken', legacy }).s;
+  const f = catchFile();
+  assert.deepEqual([(await main.exportFile(f.env)).source, await f.text(), await main.exportJSON()], [undefined, '{main broken', '{main broken']);
+  assert.equal(reads, 0);
+  // 暫存中
+  const temp = session(80, { legacy }).s;
+  await temp.load();
+  assert.equal((await temp.startTemp()).ok, true);
+  broken = false; reads = 0;
+  assert.equal((await temp.exportFile(catchFile().env)).status, 'empty');
+  assert.equal(await temp.exportJSON(), null);
+  // 讀主檔出錯而降級
+  const down = memoryAdapter();
+  down.read = async () => { throw new Error('io'); };
+  const s = openSave({ floor: 80, adapter: down, legacy, channel: null, dev: false });
+  assert.equal((await s.exportFile(catchFile().env)).status, 'unavailable');
+  assert.equal(await s.exportJSON(), null);
+  assert.equal(reads, 0);
+});
