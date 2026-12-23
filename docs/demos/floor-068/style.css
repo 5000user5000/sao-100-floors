@@ -111,6 +111,18 @@ body {
 #choices button:disabled { opacity: .45; cursor: default; }
 #choices small { display: block; font-size: 12px; color: #b9ab93; }
 #choices.long { flex-direction: column; } #choices.long button { text-align: left; }
+/* The lock: a dial to turn, a beat to wait for */
+.lock { display: grid; justify-items: center; gap: 12px; margin: 4px 0 10px; }
+.lock svg { width: min(210px, 34dvh); aspect-ratio: 1; cursor: grab; touch-action: none; border-radius: 50%; outline: none; }
+.lock svg:active { cursor: grabbing; }
+.lock svg:focus-visible { box-shadow: 0 0 0 2px var(--gold); }
+.lock .rim { fill: #0b090b; stroke: #a98f6340; stroke-width: 8; } .lock .face { fill: #1d1815; stroke: #a98f6370; }
+.lock .notch { stroke: #a98f63; stroke-width: 1.4; fill: none; } .lock .left { stroke: var(--gold); stroke-width: 8; fill: none; }
+.lock .pick { fill: #e9dfcd; }
+.lock .beat { position: relative; width: 100%; height: 14px; background: #0b090b; border: 1px solid #a98f6370; overflow: hidden; }
+.lock .beat b { position: absolute; inset: 0 auto; background: #d9bd8b66; } .lock .beat i { position: absolute; inset: 0 auto; width: 3px; margin-left: -1px; background: #fff6e4; }
+.lock .springs { color: var(--gold); letter-spacing: .2em; line-height: 1; }
+#talk .lock button { min-width: 132px; min-height: 44px; border-color: var(--gold); color: #ffe3b3; }
 body:has(#talk[open]) :is(.sh-root, #breath, #action, #tools, #place, #sao-seo-backlink, .th-root) { visibility: hidden; }
 
 /* This floor's pages inside the shared menu */
@@ -173,6 +185,7 @@ body:has(#talk[open]) :is(.sh-root, #breath, #action, #tools, #place, #sao-seo-b
   #talk h2 { font-size: 18px; }
   #talk p { margin: 8px 0; font-size: 14px; line-height: 1.5; }
   #choices { gap: 6px; padding-top: 2px; }
+  .lock { grid-template-columns: auto 1fr; column-gap: 16px; } .lock svg { grid-row: 1 / 4; width: min(170px, 34dvh); }
   #talk #choices button { line-height: 1.35; padding: 6px 10px; min-height: 40px; }
 }
 @media (max-height: 520px) {

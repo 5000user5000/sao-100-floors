@@ -7,13 +7,14 @@ import { join } from 'node:path';
 import walk from './walk.browser.mjs';
 import combat from './combat.browser.mjs';
 import counters from './counters.browser.mjs';
+import lock from './lock.browser.mjs';
 
 const [route = 'village', ...flags] = process.argv.slice(2);
 const ending = ['cut','relieved','morning'].includes(route);
-if (!ending && !['village','counters','combat','west','east','bells','north','works'].includes(route)) throw Error('Unknown route');
+if (!ending && !['village','counters','lock','combat','west','east','bells','north','works'].includes(route)) throw Error('Unknown route');
 const touch = flags.includes('--touch'), sparse = flags.includes('--sparse'), step = flags.includes('--step');
-if (touch && route !== 'counters') throw Error('Walking routes use a desktop keyboard');
-if (step && (!sparse || ['village','counters','combat'].includes(route))) throw Error('Use --step with --sparse on a keyboard route outside the village');
+if (touch && !['counters','lock'].includes(route)) throw Error('Walking routes use a desktop keyboard');
+if (step && (!sparse || ['village','counters','lock','combat'].includes(route))) throw Error('Use --step with --sparse on a keyboard route outside the village');
 const out = join(tmpdir(), 'f068-' + route + '-' + process.pid);
 await mkdir(out, { recursive: true });
 const { chromium } = createRequire(import.meta.url)('playwright-core');
@@ -60,7 +61,7 @@ try {
   const shot = async name => {
     if (step) return;
     if (sparse) {
-      if (!['returning','shop','oren','pedlar','stop'].includes(name)) return;
+      if (!['returning','shop','oren','pedlar','stop','lock','opened'].includes(name)) return;
       await ev(() => { __f068.stage.capture = true; });
       await page.waitForFunction(() => !__f068.stage.capture);
     }
@@ -86,7 +87,7 @@ try {
     down: k => page.keyboard.down(k), up: k => page.keyboard.up(k),
     async tap(k, s = .06) { await key.down(k); await wait(s); await key.up(k); },
   };
-  const run = route === 'counters' ? counters : route === 'combat' ? combat : walk;
+  const run = route === 'counters' ? counters : route === 'lock' ? lock : route === 'combat' ? combat : walk;
   await run({ page, key, ev, wait, until, shot, ending, reload, log: console.log, args: [route] });
   if (faults.length) throw Error(faults.join('\n'));
   console.log('PASS', route);

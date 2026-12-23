@@ -106,7 +106,7 @@ function books(b) {
   // A strongbox nobody has chained.
   b.foe('mimic', [-37, y, -1.7], WEST, { style: 'chest', find: 'strongbox' });
   b.find('strongbox', [-37, y, -1.7], { plates: 6, trap: true, up: 0.95, ask: t('打開鐵箱', 'Open the strongbox') });
-  b.prop('chest', [-60.4, up, -0.9], PI / 2, 1, { solid: [1.1, 0.9, 0.8], id: 'locked' }); b.find('locked', [-60.4, up + 0.02, -0.9], { lock: true, item: 'bronze', n: 2, plates: 10, up: 0.95, ask: t('撥弄鎖孔', 'Work at the lock') });
+  b.prop('chest', [-60.4, up, -0.9], PI / 2, 1, { solid: [1.1, 0.9, 0.8], id: 'locked' }); b.find('locked', [-60.4, up + 0.02, -0.9], { lock: true, tier: 2, yaw: -PI / 2, item: 'bronze', n: 2, plates: 10, up: 0.95, ask: t('撥弄鎖孔', 'Work at the lock') });
   b.find('registry_gallery', [-35.8, up + 0.02, 0.1], { item: 'oil' });
 }
 

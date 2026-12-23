@@ -4,6 +4,8 @@ import { crowd } from './level/south.js';
 import { fires } from './areas.js';
 import { notes, goods, registryLine, diaryPages } from './lore.js';
 import { both, lit } from './progress.js';
+import { placeProps } from './props.js';
+import { createLocks } from './lock.js';
 import { t } from './words.js';
 
 const { hypot, max, min } = Math;
@@ -106,12 +108,26 @@ export function createThings(game) {
     read('lamp', t('掛在老井上，沒有主人，油卻是滿的。\n\n按 G 點燈或熄燈。', 'It hung on the old well. It belongs to no one, and yet it is full of oil.\n\nPress G to light it or put it out.'), t('井邊的提燈', 'The lamp from the well'));
   });
   function take(f) {
+    if (state.taken.includes(f.id)) return;
     state.taken.push(f.id); audio.take?.();
     if (f.plates) { state.plates += f.plates; hud.notice(t(`銘牌 × ${f.plates}`, `Plates × ${f.plates}`), 3); }
     if (f.item) game.give(f.item, f.n ?? 1);
     glint(); save();
   }
-  for (const f of city.finds) add('find:' + f.id, f.at, () => state.taken.includes(f.id) || f.needs && !state[f.needs] ? '' : f.ask ?? t('撿起發亮的東西', 'Pick it up'), () => f.trap && game.foes.spring?.(f) ? undefined : take(f), { range: 1.8 });
+  // A box that somebody did lock. Nobody stands picking at it with a blade at their back.
+  const locks = createLocks(game);
+  function lift(f) {
+    const closed = game.built.props.children.find(m => m.userData.name === 'chest' && m.userData.places.some(p => p.id === f.id)); if (!closed) return;
+    const i = closed.userData.places.findIndex(p => p.id === f.id), place = closed.userData.places[i];
+    placeProps([{ ...place, tag: closed.userData.tag, name: 'chest_open' }], game.built.props).then(() => { closed.setMatrixAt(i, new game.T.Matrix4().makeScale(0, 0, 0)); closed.instanceMatrix.needsUpdate = true; game.stage.touchShadows(); });
+  }
+  for (const f of city.finds.filter(f => f.lock)) {
+    if (state.taken.includes(f.id)) lift(f);
+    const [x, y, z] = f.at;
+    add('lock:' + f.id, f.at, () => state.taken.includes(f.id) ? '' : f.ask, () => locks.pick(f.id, { tier: f.tier, title: t('上鎖的箱子', 'A locked box'),
+      frame: game.talk.frame({ x, y, z }, f.yaw, { up: 0.5, back: 1.7, high: 0.75, aside: 0.5 }), opened: () => { take(f); lift(f); } }), { range: 1.8 });
+  }
+  for (const f of city.finds) if (!f.lock) add('find:' + f.id, f.at, () => state.taken.includes(f.id) || f.needs && !state[f.needs] ? '' : f.ask ?? t('撿起發亮的東西', 'Pick it up'), () => f.trap && game.foes.spring?.(f) ? undefined : take(f), { range: 1.8 });
   const fallen = { id: 'lost', range: 2.2, get at() { return state.lost?.at ?? [0, -999, 0]; }, label: () => state.lost ? t(`撿回掉落的銘牌（${state.lost.n}）`, `Recover your plates (${state.lost.n})`) : '',
     use() { const { n } = state.lost; state.plates += n; state.lost = null; audio.plates?.(3); hud.notice(t(`撿回 ${n} 塊銘牌`, `${n} plates recovered`), 3); glint(); save(); } };
   list.push(fallen);
@@ -138,9 +154,9 @@ export function createThings(game) {
       return out;
     },
     // Walk away and the page closes.
-    update() { if (reading && hypot(pos.x - reading.x, pos.z - reading.z) + Math.abs(pos.y - reading.y) > 3.2) { hud.notice(''); reading = null; } },
+    update() { if (locks.open && (game.fight.engaged() || game.player.hp <= 0)) locks.close(); if (reading && hypot(pos.x - reading.x, pos.z - reading.z) + Math.abs(pos.y - reading.y) > 3.2) { hud.notice(''); reading = null; } },
     get reading() { return !!reading && !!hud.told; }, close() { hud.notice(''); reading = null; },
     // Where a flame may take you. Not until both bells have rung: before that, the way back is part of the way.
-    open: () => both(state) ? lit(state) : [], goods,
+    open: () => both(state) ? lit(state) : [], goods, locks,
   };
 }
