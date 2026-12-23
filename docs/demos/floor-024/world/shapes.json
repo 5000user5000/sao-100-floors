@@ -77,7 +77,27 @@
    "arrive": [1848, 944.5], "level": 0.8, "yaw": 1.57, "stone": [1846.2, 945.8],
    "props": [
     {"kind": "travel-stone", "center": [1846.2, 945.8], "rot": 90, "radius": 0.5, "range": 120},
-    {"kind": "tree-root", "center": [1853.5, 952.8], "radius": 1.0}
+    {"kind": "tree-root", "center": [1853.5, 952.8], "radius": 1.0},
+    {"kind": "Plume", "center": [1859.14, 953.42], "rot": 0, "size": 1.55, "radius": 0.3},
+    {"kind": "Rock_A", "center": [1858.45, 954.79], "rot": 40, "size": 0.85, "radius": 0.75},
+    {"kind": "Rock_C", "center": [1857.88, 955.75], "rot": 10, "size": 1, "radius": 0.34},
+    {"kind": "Plume", "center": [1855.44, 957.31], "rot": 60, "size": 1.2, "radius": 0.57},
+    {"kind": "Rock_B", "center": [1854.22, 958.35], "rot": 150, "size": 0.9, "radius": 0.54},
+    {"kind": "Plume", "center": [1845.28, 957.78], "rot": 200, "size": 1.25, "radius": 0.57},
+    {"kind": "Rock_C", "center": [1844.31, 957.08], "rot": 80, "size": 1.1, "radius": 0.37},
+    {"kind": "Plume", "center": [1841.62, 954.75], "rot": 20, "size": 1.6, "radius": 0.3},
+    {"kind": "Rock_B", "center": [1840.39, 953.77], "rot": 300, "size": 1.1, "radius": 0.66},
+    {"kind": "Rock_C", "center": [1839.83, 952.94], "rot": 0, "size": 0.9, "radius": 0.31},
+    {"kind": "Plume", "center": [1840.68, 946.68], "rot": 90, "size": 1.3, "radius": 0.35},
+    {"kind": "Rock_B", "center": [1841.43, 945.5], "rot": 210, "size": 1, "radius": 0.58},
+    {"kind": "Plume", "center": [1842.96, 943.66], "rot": 130, "size": 1.6, "radius": 0.54},
+    {"kind": "Rock_A", "center": [1844.33, 942.67], "rot": 120, "size": 0.9, "radius": 0.83},
+    {"kind": "Rock_C", "center": [1845.41, 942.09], "rot": 70, "size": 1, "radius": 0.34},
+    {"kind": "Plume", "center": [1855.29, 942.31], "rot": 10, "size": 1.2, "radius": 0.3},
+    {"kind": "Rock_B", "center": [1856.53, 942.98], "rot": 20, "size": 1.05, "radius": 0.63},
+    {"kind": "Plume", "center": [1858.1, 944.68], "rot": 250, "size": 1.7, "radius": 0.58},
+    {"kind": "Rock_A", "center": [1859.39, 945.98], "rot": 260, "size": 1, "radius": 0.9},
+    {"kind": "Rock_C", "center": [1859.91, 946.97], "rot": 160, "size": 1.1, "radius": 0.37}
    ]
   },
   "old-sluice": {
@@ -266,7 +286,19 @@
    "surface": "mist",
    "points": [[1840, 950], [1819, 950]],
    "stops": [
-    {"name": "西島", "surface": "mist", "polygon": [[1821.5, 950], [1821, 952.3], [1819.7, 954.2], [1817.8, 955.5], [1815.5, 956], [1813.2, 955.5], [1811.3, 954.2], [1810, 952.3], [1809.5, 950], [1810, 947.7], [1811.3, 945.8], [1813.2, 944.5], [1815.5, 944], [1817.8, 944.5], [1819.7, 945.8], [1821, 947.7]], "props": [{"kind": "tree-root", "center": [1813.7, 953.7], "radius": 3.0}, {"kind": "tree-root", "center": [1810.5, 949], "radius": 1.1}, {"kind": "tree-root", "center": [1819.3, 953.5], "radius": 1.6}, {"kind": "mound", "center": [1812.56, 945.94], "rise": 0.32, "reach": 1.1}, {"kind": "mound", "center": [1816.54, 945.32], "rise": 0.32, "reach": 1.1}]}
+    {"name": "西島", "surface": "mist", "polygon": [[1821.5, 950], [1821, 952.3], [1819.7, 954.2], [1817.8, 955.5], [1815.5, 956], [1813.2, 955.5], [1811.3, 954.2], [1810, 952.3], [1809.5, 950], [1810, 947.7], [1811.3, 945.8], [1813.2, 944.5], [1815.5, 944], [1817.8, 944.5], [1819.7, 945.8], [1821, 947.7]], "props": [
+      {"kind": "tree-root", "center": [1813.5, 952.0], "radius": 0.4},
+      {"kind": "Plume", "center": [1817.97, 952.97], "rot": 30, "size": 1.35, "radius": 0.3},
+      {"kind": "Rock_B", "center": [1816.84, 953.4], "rot": 100, "size": 1, "radius": 0.6},
+      {"kind": "Rock_C", "center": [1816.12, 953.76], "rot": 0, "size": 1, "radius": 0.34},
+      {"kind": "Plume", "center": [1813.3, 953.79], "rot": 75, "size": 1.0},
+      {"kind": "Plume", "center": [1811.04, 951.9], "rot": 10, "size": 1.45, "radius": 0.4},
+      {"kind": "Rock_B", "center": [1810.53, 950.85], "rot": 220, "size": 0.95, "radius": 0.58},
+      {"kind": "Plume", "center": [1813.45, 946.54], "rot": 160, "size": 1.2, "radius": 0.3},
+      {"kind": "Rock_A", "center": [1814.7, 946.15], "rot": 30, "size": 0.75, "radius": 0.66},
+      {"kind": "Rock_C", "center": [1815.87, 945.97], "rot": 60, "size": 1, "radius": 0.34},
+      {"kind": "Plume", "center": [1818.32, 947.31], "rot": 220, "size": 0.85}
+     ]}
    ]
   },
   "mist-east": {
@@ -275,7 +307,19 @@
    "surface": "mist",
    "points": [[1860, 950], [1882, 950]],
    "stops": [
-    {"name": "東島", "surface": "mist", "polygon": [[1892.5, 950], [1892, 952.5], [1890.6, 954.6], [1888.5, 956], [1886, 956.5], [1883.5, 956], [1881.4, 954.6], [1880, 952.5], [1879.5, 950], [1880, 947.5], [1881.4, 945.4], [1883.5, 944], [1886, 943.5], [1888.5, 944], [1890.6, 945.4], [1892, 947.5]], "props": [{"kind": "tree-root", "center": [1883.8, 954.4], "radius": 2.9}, {"kind": "tree-root", "center": [1882, 945], "radius": 1.8}, {"kind": "tree-root", "center": [1889.3, 953.5], "radius": 1.6}, {"kind": "tree-root", "center": [1889.5, 948], "radius": 1.3}, {"kind": "mound", "center": [1890.77, 950.79], "rise": 0.32, "reach": 1.1}, {"kind": "mound", "center": [1886.32, 945.83], "rise": 0.32, "reach": 1.1}]}
+    {"name": "東島", "surface": "mist", "polygon": [[1892.5, 950], [1892, 952.5], [1890.6, 954.6], [1888.5, 956], [1886, 956.5], [1883.5, 956], [1881.4, 954.6], [1880, 952.5], [1879.5, 950], [1880, 947.5], [1881.4, 945.4], [1883.5, 944], [1886, 943.5], [1888.5, 944], [1890.6, 945.4], [1892, 947.5]], "props": [
+      {"kind": "Plume", "center": [1882.16, 953.27], "rot": 30, "size": 1.35, "radius": 0.37},
+      {"kind": "Rock_B", "center": [1881.44, 952.41], "rot": 80, "size": 1, "radius": 0.65},
+      {"kind": "Plume", "center": [1886.32, 953.67], "rot": 75, "size": 1.1},
+      {"kind": "Rock_C", "center": [1885.34, 953.51], "rot": 0, "size": 1, "radius": 0.34},
+      {"kind": "Plume", "center": [1889.12, 951.5], "rot": 10, "size": 1.45, "radius": 0.3},
+      {"kind": "Rock_A", "center": [1888.62, 952.73], "rot": 150, "size": 0.75, "radius": 0.66},
+      {"kind": "Rock_C", "center": [1889.15, 950.52], "rot": 60, "size": 1, "radius": 0.34},
+      {"kind": "Plume", "center": [1887.25, 946.5], "rot": 160, "size": 1.25, "radius": 0.3},
+      {"kind": "Rock_B", "center": [1886.26, 945.77], "rot": 20, "size": 0.95, "radius": 0.57},
+      {"kind": "Plume", "center": [1882.05, 946.6], "rot": 220, "size": 0.9},
+      {"kind": "Rock_C", "center": [1881.68, 947.49], "rot": 120, "size": 1.1, "radius": 0.37}
+     ]}
    ]
   },
   "mist-north": {
@@ -284,7 +328,16 @@
    "surface": "mist",
    "points": [[1850, 958.5], [1850, 967.5]],
    "stops": [
-    {"name": "北島", "surface": "mist", "polygon": [[1857.5, 972], [1856.9, 974.3], [1855.3, 976.2], [1852.9, 977.5], [1850, 978], [1847.1, 977.5], [1844.7, 976.2], [1843.1, 974.3], [1842.5, 972], [1843.1, 969.7], [1844.7, 967.8], [1847.1, 966.5], [1850, 966], [1852.9, 966.5], [1855.3, 967.8], [1856.9, 969.7]], "props": [{"kind": "tree-root", "center": [1847.8, 974.1], "radius": 1.7}, {"kind": "tree-root", "center": [1853.4, 968.5], "radius": 1.9}, {"kind": "tree-root", "center": [1845.05, 974.35], "radius": 0.45}, {"kind": "tree-root", "center": [1842.58, 972.05], "radius": 0.45}, {"kind": "mound", "center": [1850.6, 975.87], "rise": 0.32, "reach": 1.1}, {"kind": "mound", "center": [1854.38, 973.8], "rise": 0.32, "reach": 1.1}]}
+    {"name": "北島", "surface": "mist", "polygon": [[1857.5, 972], [1856.9, 974.3], [1855.3, 976.2], [1852.9, 977.5], [1850, 978], [1847.1, 977.5], [1844.7, 976.2], [1843.1, 974.3], [1842.5, 972], [1843.1, 969.7], [1844.7, 967.8], [1847.1, 966.5], [1850, 966], [1852.9, 966.5], [1855.3, 967.8], [1856.9, 969.7]], "props": [
+      {"kind": "tree-root", "center": [1847.8, 973.6], "radius": 0.4},
+      {"kind": "Plume", "center": [1849.39, 975.82], "rot": 20, "size": 1.3, "radius": 0.3},
+      {"kind": "Rock_B", "center": [1850.65, 975.59], "rot": 70, "size": 1, "radius": 0.6},
+      {"kind": "Plume", "center": [1854.43, 973.82], "rot": 90, "size": 1.45, "radius": 0.3},
+      {"kind": "Rock_A", "center": [1854.93, 972.81], "rot": 300, "size": 0.75, "radius": 0.66},
+      {"kind": "Rock_C", "center": [1855.19, 972.0], "rot": 20, "size": 1, "radius": 0.34},
+      {"kind": "Plume", "center": [1853.55, 968.95], "rot": 140, "size": 1.2, "radius": 0.3},
+      {"kind": "Rock_B", "center": [1854.25, 969.79], "rot": 200, "size": 0.95, "radius": 0.57}
+     ]}
    ]
   },
   "mist-pier": {

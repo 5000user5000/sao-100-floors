@@ -59,7 +59,8 @@ const stoneCode = [
   ['#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=1.-.3*isleWet;']
 ];
 
-function plantCode(foot, gain) {
+// Also for the plume grass of the mist isles.
+export function plantCode(foot, gain) {
   return {vertex:[
     ['#include <common>','#include <common>\nuniform float leafTime, leafAmplitude;'],
     ['#include <begin_vertex>',`#include <begin_vertex>
@@ -94,7 +95,7 @@ ${leafPaint([.006,.0065,.004],gain)}
   ]};
 }
 
-function patch(T, material, key, uniforms, {vertex = [],fragment = []}) {
+export function patch(T, material, key, uniforms, {vertex = [],fragment = []}) {
   material.customProgramCacheKey = () => 'isle-'+key;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,uniforms);

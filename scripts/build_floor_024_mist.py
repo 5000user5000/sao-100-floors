@@ -7,7 +7,9 @@ blender -b --factory-startup --python-exit-code 1 -P scripts/build_floor_024_mis
 The origin is the middle of the group, (1850, 950) on the floor map, at the water line. +X is east and +Y north in
 Blender (glTF +X and -Z), so the game sets the root at (1850, water, -950) unturned. Bridge and pier decks are 1.25 m
 above the water. The buoys are their own nodes (Buoy_A..C) on one mesh, so the game can let them bob.
-mist_low.glb has the same nodes with fewer stones, fewer willow cards and plain bridges, for phones and far away."""
+mist_low.glb has the same nodes with fewer willow cards and plain bridges, for far away.
+The plume grass and the rocks (floor_024_mist_props.py) are single models in mist.glb, near and `_Low`; mist-isles.js sets
+them out where world/shapes.json has them."""
 import math
 import sys
 from pathlib import Path
@@ -19,6 +21,7 @@ from mathutils import Vector, noise as mnoise
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import floor_024_lakeworks as lw  # noqa: E402
+import floor_024_mist_props as props  # noqa: E402
 from floor_024_lakeworks import Geo, box, cylinder, lathe, rope_path, trim_uv, rgb, ease, tau  # noqa: E402
 
 DECK = 1.5
@@ -89,7 +92,7 @@ def turf(g, name, low):
             q = [grid[k][i], grid[k + 1][i], grid[k + 1][j], grid[k][j]]
             sh = [1.0 - .12 * (k / rings), .88 - .12 * ((k + 1) / rings) + .12, .88 - .12 * ((k + 1) / rings) + .12, 1.0 - .12 * (k / rings)]
             g.face(q, [(p[0] * s, p[1] * s) for p in q], "Grass", sh, True)
-    # The bank below the turf, down into the water, in rock. The boulders stand on it.
+    # The bank below the turf, down into the water.
     outer = rim(name, th) * 1.0 + (rim(name, th) - [cx, cy]) * .06
     low_ring = np.c_[outer, np.full(segs, -.7)]
     top_ring = grid[-1]
@@ -98,10 +101,10 @@ def turf(g, name, low):
         j = (i + 1) % segs
         q = [top_ring[i], low_ring[i], low_ring[j], top_ring[j]]
         run = [i * 1.3, i * 1.3, (i + 1) * 1.3, (i + 1) * 1.3]
-        g.face(q, [(u * r, p[2] * r) for u, p in zip(run, q)], "Rock", [.9, .5, .5, .9], True)
+        g.face(q, [(u * r, p[2] * r) for u, p in zip(run, q)], "Grass", [.9, .5, .5, .9], True)
 
 
-# ---------- boulders ----------
+# ---------- plants ----------
 
 _ico = {}
 
@@ -117,61 +120,7 @@ def ico(level):
     return _ico[level]
 
 
-def boulder(g, at, size, seed, level=1, turn=0.0, light=1.0):
-    v, faces = ico(level)
-    rng = np.random.default_rng(seed)
-    sx, sy, sz = size
-    c, s = math.cos(turn), math.sin(turn)
-    p = []
-    for x, y, z in v:
-        n = mnoise.noise(Vector((x * 1.3 + seed, y * 1.3, z * 1.3)))
-        k = 1 + .22 * n + .08 * rng.uniform(-1, 1)
-        q = np.array([x * sx, y * sy, z * sz * (1 if z > 0 else .7)]) * k
-        # A flatter top, as on the sheet.
-        q[2] = min(q[2], sz * .78)
-        p.append(np.array([q[0] * c - q[1] * s, q[0] * s + q[1] * c, q[2]]) + at)
-    sc = 1 / 1.6
-    for f in faces:
-        pts = [p[i] for i in f]
-        n = lw.unit(np.cross(pts[1] - pts[0], pts[2] - pts[0]))
-        ax = int(np.argmax(np.abs(n)))
-        keep = [k for k in range(3) if k != ax]
-        uv = [(pt[keep[0]] * sc + seed * .13, pt[keep[1]] * sc) for pt in pts]
-        sh = [light * (.62 + .5 * max(0, (pt[2] - at[2]) / (sz + 1e-6) * .5 + .5)) for pt in pts]
-        g.face(pts, uv, "Rock", sh, False)
-
-
-def boulders(g, name, low, seed):
-    (cx, cy), (a, b), _ = ISLES[name]
-    rng = np.random.default_rng(seed)
-    perim = math.pi * (3 * (a + b) - math.sqrt((3 * a + b) * (a + 3 * b)))
-    step = 1.9 if low else 1.15
-    count = int(perim / step)
-    keep_out = landings(name)
-    for i in range(count):
-        t = tau * (i + rng.uniform(-.25, .25)) / count
-        p = rim(name, np.array([t]))[0]
-        out = lw.unit(np.array(p) - [cx, cy])
-        if any(np.hypot(*(p - q)) < 2.0 for q in keep_out):
-            continue
-        size = rng.uniform(.85, 1.35) * (1.3 if low else 1.0)
-        at = np.array([*(p + out * rng.uniform(-.2, .25)), rng.uniform(.45, .85)])
-        boulder(g, at, (size * rng.uniform(1, 1.3), size, size * rng.uniform(.8, 1.0)), int(seed * 100 + i), 0 if low else 1, rng.uniform(0, tau))
-        if not low and rng.random() < .5:
-            at2 = np.array([*(p + out * rng.uniform(.9, 1.4)), rng.uniform(-.1, .2)])
-            boulder(g, at2, (size * .75, size * .65, size * .6), int(seed * 100 + i + 50), 1, rng.uniform(0, tau), .95)
-    # Two big stones either side of each landing.
-    for q in keep_out:
-        d = lw.unit(np.array(q) - [cx, cy])
-        side = np.array([-d[1], d[0]])
-        for sgn in (-1, 1):
-            p = np.array(q) - d * 1.6 + side * sgn * (BRIDGE_W / 2 + .9)
-            boulder(g, np.array([*p, .6]), (1.2, 1.0, 1.0), int(seed * 7 + sgn + 9), 0 if low else 1, sgn * 1.1)
-
-
-# ---------- plants ----------
-
-LEAF = {"willow": (0, 0, .5, 1), "crown": (.5, .5, .75, 1), "pampas": (.5, 0, .75, .5), "foliage": (.75, 0, 1, 1)}
+LEAF = {"willow": (0, 0, .5, 1), "crown": (.5, .5, .75, 1), "foliage": (.75, 0, 1, 1)}
 
 
 def leaf_uv(region, s, t):
@@ -233,28 +182,6 @@ def paint_leaves(w=1024, h=512, seed=21):
         sx = cxm + rng.uniform(-R, R) * .9
         for t in np.arange(0, (y1 - y0) * .5, 3):
             stamp(sx + 3 * math.sin(t * .05 + k), cym + R * .3 + t, 4, 1.4, 1.5 + .3 * rng.normal(), dark * (1 + .1 * rng.normal()), (x0, y0, x1, y1))
-    # Pampas: a fan of blades and pale plumes on tall stems.
-    x0, y0, x1, y1 = px("pampas")
-    base = ((x0 + x1) / 2, y1 - 2)
-    for k in range(110):
-        ang = rng.normal(0, .62)
-        length = rng.uniform(.35, .72) * (y1 - y0)
-        for t in np.arange(0, length, 1.5):
-            f = t / length
-            cx = base[0] + math.sin(ang) * t + (f ** 2) * 18 * np.sign(ang)
-            cy = base[1] - math.cos(ang) * t * (1 - .25 * f)
-            stamp(cx, cy, 2.4 * (1 - f) + .7, 2.4 * (1 - f) + .7, 0, (mid * (1 - .3 * f) + dark * .3 * f) * (1.1 if k % 3 == 0 else .95), (x0, y0, x1, y1))
-    for k in range(11):
-        ang = rng.normal(0, .36)
-        stem = rng.uniform(.6, .92) * (y1 - y0)
-        top = (base[0] + math.sin(ang) * stem, base[1] - math.cos(ang) * stem)
-        for t in np.arange(0, stem * .75, 2):
-            stamp(base[0] + math.sin(ang) * t, base[1] - math.cos(ang) * t, 1, 1, 0, rgb("A8B07A"), (x0, y0, x1, y1))
-        for j in range(260):
-            t = rng.uniform(0, 1)
-            cx = top[0] + math.sin(ang + .15 * math.sin(t * 6)) * (-t * 52) + rng.normal(0, 7 * math.sin(t * math.pi) + 1.5)
-            cy = top[1] + t * 56
-            stamp(cx, cy, 3.5, 1.3, ang + 1.4 + rng.normal(0, .3), rgb("F3EFE4") * rng.uniform(.82, 1.0), (x0, y0, x1, y1))
     # Solid foliage for pines and bushes.
     x0, y0, x1, y1 = px("foliage")
     img[y0:y1, x0:x1, :3] = rgb("4F8A3C")
@@ -343,15 +270,6 @@ def willow(low):
         up = (np.array([0, 0, 1]) * .45 - out * .9) * s
         card(g, c - d * s / 2 + out * s * .45 - [0, 0, .2], c + d * s / 2 + out * s * .45 - [0, 0, .2], up, up, "crown", 0, 1, 0, 1, (.95, 1.15))
     return g
-
-
-def pampas(g, at, size, seed, low):
-    rng = np.random.default_rng(seed)
-    count = 2 if low else 4
-    for k in range(count):
-        a = k * math.pi / count + rng.uniform(0, .5)
-        d = np.array([math.cos(a), math.sin(a), 0]) * size * .6
-        card(g, at - d, at + d, np.array([0, 0, size * 1.25]), np.array([0, 0, size * 1.25]), "pampas", 0, 1, 0, 1, (.8, 1.1))
 
 
 def pad(g, at, size, seed, level=1):
@@ -493,28 +411,7 @@ def buoy(low):
 def isle(name, low):
     g = Geo()
     turf(g, name, low)
-    boulders(g, name, low, seed=len(name) * 13 + 1)
-    (cx, cy), (a, b), _ = ISLES[name]
-    rng = np.random.default_rng(len(name) * 3)
-    # Pampas and bushes near the rim, away from crossings and the willow.
-    plants = {"Willow": (9, 5), "North": (3, 3), "West": (4, 3), "East": (5, 4)}[name]
-    keep_out = landings(name) + ([np.array(WILLOW_AT)] if name == "Willow" else [])
-    placed = 0
-    tries = 0
-    while placed < plants[0] + plants[1] and tries < 400:
-        tries += 1
-        t, f = rng.uniform(0, tau), rng.uniform(.6, .86)
-        p = np.array([cx, cy]) + (rim(name, np.array([t]))[0] - [cx, cy]) * f
-        if any(np.hypot(*(p - q)) < 3.0 for q in keep_out):
-            continue
-        z = ground(name, np.array([p[0]]), np.array([p[1]]))[0] - .05
-        if placed < plants[0]:
-            if not low or placed % 2 == 0:
-                pampas(g, np.array([*p, z]), rng.uniform(1.5, 2.1), int(rng.integers(1000)), low)
-        else:
-            pad(g, np.array([p[0], p[1], z + .25]), (rng.uniform(.7, 1.1), rng.uniform(.6, .9), rng.uniform(.45, .6)), int(rng.integers(1000)), 0 if low else 1)
-        keep_out.append(p)
-        placed += 1
+    (cx, cy) = ISLES[name][0]
     if name in ("North", "West"):
         p = np.array([cx - 2.2, cy + 1.6]) if name == "North" else np.array([cx - 1.5, cy + 2.0])
         pine(g, np.array([*p, ground(name, np.array([p[0]]), np.array([p[1]]))[0] - .1]), 7 if name == "North" else 9, low)
@@ -525,18 +422,18 @@ def build(low):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     lw.material("Wood", lw.image("wood", lw.paint_wood()), rough=.8)
     lw.material("Trim", lw.image("trim", lw.paint_trim()), rough=.5)
-    rc, rn = lw.paint_rock()
-    lw.material("Rock", lw.image("rock", rc), None if low else lw.image("rock_n", rn, data=True), rough=.95)
     lw.material("Grass", lw.image("grass", lw.paint_grass()), rough=.95)
     lw.material("Leaf", lw.image("leaf", paint_leaves()), rough=.9, cutout=True, two_sided=True)
+    if not low:
+        lw.material("Mist", lw.image("mist", props.paint()), rough=.95, cutout=True, two_sided=True)
     root = bpy.data.objects.new("Mist" + ("_Low" if low else ""), None)
     bpy.context.scene.collection.objects.link(root)
     root["kit"] = {"centre": [1850, 950], "deck": DECK, "clear": CLEAR, "note": "Origin at (1850, 950) on the water line, +X east, glTF -Z north."}
     made = {}
 
     def add(name, g, at=(0, 0, 0)):
-        mats = [m for m in ("Grass", "Rock", "Wood", "Trim", "Leaf") if any(f[2] == m for f in g.faces)]
-        obj = g.mesh(name, mats)
+        mats = [m for m in ("Grass", "Wood", "Trim", "Leaf", "Mist") if any(f[2] == m for f in g.faces)]
+        obj = g.mesh(name, mats, sharp=180 if "Mist" in mats else 40)
         obj.parent = root
         obj.location = at
         made[name] = g.triangles()
@@ -548,6 +445,13 @@ def build(low):
     add("Willow", willow(low), (*WILLOW_AT, zw - .05))
     for name in CROSSINGS:
         add(name, crossing(name, low))
+    if not low:
+        for end, small in (("", False), ("_Low", True)):
+            add("Plume" + end, props.grass(small))
+            for rock in props.ROCKS:
+                add("Rock_" + rock + end, props.rock(rock, small))
+        for rock in props.ROCKS:
+            add("Sprigs_" + rock, props.sprigs(rock))
     gb = buoy(low)
     first = None
     for name, (x, y) in BUOYS.items():
