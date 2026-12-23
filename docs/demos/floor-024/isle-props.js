@@ -2,7 +2,7 @@
 // branch and a meadow that turns into a carpet of blossoms under the great tree. Solid things stand where shapes.json puts them,
 // the plants follow the rules below. The models are loaded within 400 m of the island and let go beyond 450 m.
 import { inside, distanceToLine } from './map-state.js';
-import { lightShadow } from './fewer.js';
+import { lightShadow, ownDepth } from './fewer.js';
 import { leafPaint } from './shade-lift.js';
 
 const fract = v => v-Math.floor(v);
@@ -133,6 +133,7 @@ function build(T, mergeGeometries, kit, land, {leaves,wet}) {
   const stones = new T.Mesh(mergeGeometries(parts),rock);
   parts.forEach(g => g.dispose());
   lightShadow(T,stones,.3);
+  stones.customDepthMaterial = ownDepth(T);
   stones.receiveShadow = true;
   // Loose plants and the grass that belongs to the solid things share one draw, bushes and leaves that cast a shadow another.
   const source = model('Meadow_A').material;
@@ -186,7 +187,7 @@ export function placeIsle(scene, land) {
   }
   function leave() {
     scene.remove(shown.group);
-    const resources = new Set([shown.stones.geometry,shown.stones.material,shown.meadow,shown.meadow.material,shown.cover,shown.cover.material,shown.cover.customDepthMaterial]);
+    const resources = new Set([shown.stones.geometry,shown.stones.material,shown.stones.customDepthMaterial,shown.meadow,shown.meadow.material,shown.cover,shown.cover.material,shown.cover.customDepthMaterial]);
     shown.kit.traverse(o => {
       if (!o.isMesh) return;
       resources.add(o.geometry).add(o.material);

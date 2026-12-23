@@ -77,6 +77,12 @@ export function lightShadow(T, mesh, cell) {
   return mesh;
 }
 
+/**
+ * The material with which a thing that is let go again throws its shadow. All other meshes share one, and that keeps the last picture
+ * it was given: after the thing is gone it would load the picture once more, for good. Let this one go with the thing.
+ */
+export const ownDepth = T => new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+
 /** A crown of leaves for afar: one card in `every`, grown so that the crown stays as full. */
 export function sparse(T, geometry, every) {
   const index = geometry.index.array, part = partsOf(geometry), keys = [...new Set(part)], kept = new Set(keys.filter((_,i) => i%every === 0));
