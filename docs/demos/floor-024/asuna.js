@@ -1,5 +1,6 @@
 // The new Asuna: heroes.js loads her as the floor's Asuna. Her moves, reach and numbers stay those of
 // combat-data.js; this file holds the measures of the new figure and may be read without a browser.
+import { loadHero } from './hero-shade.js';
 import { clearFace, warmSkin } from './yuuki.js';
 import { paintExpression } from '../../shared/avatar/expression.js';
 
@@ -37,7 +38,7 @@ export const shorts = [.0437,.0252,.0273];
 export async function loadAsuna() {
   const T = await import('three'), {getSmartGltfLoader} = await import('../floor-001/glb-rig-loader.js'), {createSway} = await import('./xi-sway.js');
   const small = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const {scene:model} = await getSmartGltfLoader().loadAsync(small ? './hero_asuna_low.glb' : './hero_asuna.glb'), group = new T.Group();
+  const model = await loadHero(T,file => getSmartGltfLoader().loadAsync(file),'asuna',small), group = new T.Group();
   let face;
   model.traverse(n => { if (n.isSkinnedMesh) { n.frustumCulled = false; n.customDepthMaterial = clearFace(T,chin); face = n; } });
   group.add(model);
