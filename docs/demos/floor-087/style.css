@@ -108,7 +108,7 @@ input[type=range] { flex: 1; min-width: 0; height: 48px; accent-color: var(--gol
   .card { padding-bottom: 96px; }
   .row { grid-template-columns: 1fr; padding: 10px 0; }
 }
-@media (max-height: 460px) { .card { padding: 20px var(--r) 64px max(var(--l), 5vw); width: min(720px, 100%); } h1 { font-size: 28px; } h1 span { white-space: normal; } .lead { margin-bottom: 14px; } #howto { grid-template-columns: auto 1fr auto 1fr; margin-top: 14px; } #start footer { position: static; padding: 0 var(--r) 14px max(var(--l), 5vw); } }
+@media (max-height: 460px) { .card { padding: 20px var(--r) 64px max(var(--l), 5vw); width: min(720px, 100%); } h1 { font-size: 28px; } h1 span { white-space: normal; } .lead { margin-bottom: 14px; } #howto { grid-template-columns: auto 1fr auto 1fr; margin-top: 14px; } #start footer { position: relative; inset: auto; padding: 0 var(--r) 14px max(var(--l), 5vw); } }
 @media (pointer: coarse) { #keys, #use kbd { display: none; } #use { top: auto; bottom: calc(var(--b) + 150px); padding-left: 18px; } #talk { bottom: calc(var(--b) + 206px); } }
 @media (pointer: coarse) and (max-height: 460px) { #talk { bottom: calc(var(--b) + 110px); width: min(440px, 52vw); } #use { bottom: calc(var(--b) + 30px); } }
 .still *, .still *::before { transition: none !important; }
