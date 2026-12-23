@@ -56,7 +56,7 @@ scene.add(stand)
 const supportsLOD = item=>item.tree || Object.hasOwn(edges,item.id)
 const selected = () => catalogue.find(a=>a.id===location.hash.slice(1).split('/')[0]) || catalogue[0]
 let asset = selected(), form = 0, manual = -1, wire = false
-let yaw, pitch, zoom, active, scale, target, drag
+let yaw, pitch, zoom, active, scale, target, drag, outline
 function reset() {
   yaw = asset.id==='cat' ? 0.34 : 0.52
   pitch = 0.29
@@ -77,7 +77,15 @@ function render() {
   cam.updateProjectionMatrix()
   cam.position.set(Math.sin(yaw)*Math.cos(pitch)*radius,target+Math.sin(pitch)*radius,Math.cos(yaw)*Math.cos(pitch)*radius)
   cam.lookAt(0,target,0)
+  draw()
+}
+function draw() {
+  const {clientWidth,clientHeight} = renderer.domElement
+  outline?.update(1,cam,clientWidth,clientHeight)
+  // Flat anime colours burn out under the studio light without tone mapping.
+  renderer.toneMapping = outline ? T.NeutralToneMapping : T.NoToneMapping
   renderer.render(scene,cam)
+  renderer.toneMapping = T.NoToneMapping
 }
 function pressed(parent,index) {
   Array.from($(parent).children).forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
@@ -92,6 +100,7 @@ function lightStage() {
 }
 $('albedo').onclick=()=>downloadAlbedo(active,asset.id+'-'+form)
 function show() {
+  outline = undefined
   $('albedo').hidden=true
   if (asset.id==='cat') return showCat()
   if (asset.shared) return showShared()
@@ -130,7 +139,7 @@ async function showShared() {
   cancelAnimationFrame(animation)
   pressed('forms',form)
   if (active) scene.remove(active)
-  active = mixer = undefined
+  active = mixer = outline = undefined
   scale = asset.height || 2
   target = scale*.45
   stand.scale.setScalar(scale*.5)
@@ -151,6 +160,7 @@ async function showShared() {
   status('')
   const {size,animations} = item
   active = item.model
+  outline = item.outline
   scene.add(active)
   paintWire()
   target = size.y*.45
@@ -182,11 +192,12 @@ function perform(animations,index) {
   animation = requestAnimationFrame(function turn(now) {
     mixer.update(Math.min(.1,(now-(before ?? now))/1000))
     before = now
-    renderer.render(scene,cam)
+    draw()
     animation = requestAnimationFrame(turn)
   })
 }
 function paintWire() {
+  outline?.setLevel(wire ? 'off' : 'desktop')
   active?.traverse(o=>{if(o.isMesh) o.material.wireframe=wire})
 }
 const thumbnails = new Map()

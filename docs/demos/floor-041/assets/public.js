@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { createAnimeLook } from '../../../shared/anime/anime-material.js'
+import { createOutline } from '../../../shared/outline/outline.js'
 
 // Models shared by every floor. The list and the files stay in docs/shared/models.
 const root = new URL('../../../shared/models/', import.meta.url)
@@ -26,7 +28,7 @@ export async function publicModels() {
       forms:low ? ['完整','低面數'] : ['標準'],
       files:[entry.path, low].filter(Boolean).map(local),
       preview:local(entry.preview_path),
-      height:entry.target_height_m, license:entry.license,
+      height:entry.target_height_m, license:entry.license, look:entry.look,
     }
   })
 }
@@ -42,6 +44,19 @@ function spread(model) {
     piece.position.y -= min.y
   })
 }
+// Characters listed with a look get flat anime light and thin coloured outlines.
+function anime(model, {hair_outline_hex:hair}) {
+  createAnimeLook(T).apply(model)
+  const outline = createOutline(T), parts = []
+  model.traverse(o => { if (o.isMesh && !/^Eyes/.test(o.material.name)) parts.push(o) })
+  parts.forEach((part,i) => {
+    // The look paints its own shade. A cast shadow on top turns the neck grey.
+    part.receiveShadow = false
+    const {name} = part.material
+    outline.add(i, part, {color:/^Hair/.test(name) ? hair : /^Face/.test(name) ? 0xb0605a : 0x7a4238, width:1.1})
+  })
+  return outline
+}
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const loaded = new Map()
 function release({model}) {
@@ -54,7 +69,7 @@ function release({model}) {
     }
   })
 }
-async function load(url, height) {
+async function load(url, height, look) {
   const response = await fetch(url)
   if (!response.ok) throw Error(url + ': ' + response.status)
   const data = await response.arrayBuffer()
@@ -74,12 +89,13 @@ async function load(url, height) {
     // An animated limb can leave the box measured in the rest pose.
     if (o.isSkinnedMesh) o.frustumCulled = false
   })
-  return {model:holder, size:size.multiplyScalar(scale), triangles, bytes:data.byteLength, animations}
+  const outline = look && anime(model, look)
+  return {model:holder, outline, size:size.multiplyScalar(scale), triangles, bytes:data.byteLength, animations}
 }
 // Keep the last few models. One landmark can hold 200,000 triangles.
-export function publicModel({files,height}, form) {
+export function publicModel({files,height,look}, form) {
   const url = files[form]
-  const pending = loaded.get(url) ?? load(url,height)
+  const pending = loaded.get(url) ?? load(url,height,look)
   loaded.delete(url)
   loaded.set(url,pending)
   pending.catch(() => { if (loaded.get(url) === pending) loaded.delete(url) })
