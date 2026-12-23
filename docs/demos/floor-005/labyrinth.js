@@ -748,6 +748,9 @@ export async function startLabyrinth() {
     emissiveIntensity: 0.42,
     roughness: 0.74,
     metalness: 0.06,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
   });
 
   const matPatchTex = myceliumGlowPatchTexture();
@@ -799,9 +802,9 @@ export async function startLabyrinth() {
   mazeGroup.add(mazeFloor);
 
   // Damp ancient stone pavers leading from south return teleport circle toward north open archway
-  for (let lz = 6.2; lz >= -6.6; lz -= 2.4) {
+  for (let lz = 6.2, i = 0; lz >= -6.6; lz -= 2.4, i++) {
     const paver = new THREE.Mesh(new THREE.BoxGeometry(3.2 + (rand() - 0.5) * 0.5, 0.08, 1.9), flagstoneMat);
-    paver.position.set((rand() - 0.5) * 0.25, 0.0, lz);
+    paver.position.set((rand() - 0.5) * 0.25, (i % 4) * 0.003, lz);
     paver.rotation.y = (rand() - 0.5) * 0.08;
     mazeGroup.add(paver);
   }
@@ -1100,7 +1103,7 @@ export async function startLabyrinth() {
     const cx = mazeCellX(c);
     const cz = mazeCellZ(r);
     const paver = new THREE.Mesh(mazePaverGeo, flagstoneMat);
-    paver.position.set(cx, 0.005, cz);
+    paver.position.set(cx, 0.005 + ((c + r * 7) % 4) * 0.003, cz);
     paver.rotation.y = (((c * 7 + r * 13) % 5) - 2) * 0.03;
     mazeBodyGroup.add(paver);
 
@@ -1116,12 +1119,12 @@ export async function startLabyrinth() {
     const mz = (mazeCellZ(r1) + mazeCellZ(r2)) * 0.5;
     const horiz = r1 === r2;
     const linkSlab = new THREE.Mesh(horiz ? mazeLinkHGeo : mazeLinkVGeo, flagstoneMat);
-    linkSlab.position.set(mx, 0.005, mz);
+    linkSlab.position.set(mx, 0.005 + ((c1 + r1 * 7 + 2) % 4) * 0.003, mz);
     mazeBodyGroup.add(linkSlab);
   }
   // Entry transition paver from chamber (500, -68) to cell (3, 0) (500, -72.5)
   const entryLinkPaver = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 3.6), flagstoneMat);
-  entryLinkPaver.position.set(500, 0.005, -69.5);
+  entryLinkPaver.position.set(500, 0.011, -69.5);
   mazeBodyGroup.add(entryLinkPaver);
 
   // Deduplicated wall segments (6.0m visual length + 1.5m corner pillars -> zero Z-fighting)
@@ -1521,9 +1524,9 @@ export async function startLabyrinth() {
   appCeil.rotation.x = Math.PI / 2;
   appCeil.position.set(500, MG.wallH, approachMidZ);
   bossRoomGroup.add(appCeil);
-  for (const pz of [BR.maxZ + 7.2, BR.maxZ + 4.2, BR.maxZ + 1.2]) {
+  for (const [idx, pz] of [BR.maxZ + 7.2, BR.maxZ + 4.2, BR.maxZ + 1.2].entries()) {
     const slab = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.08, 2.2), flagstoneMat);
-    slab.position.set(500, 0.005, pz);
+    slab.position.set(500, 0.005 + (idx % 4) * 0.003, pz);
     bossRoomGroup.add(slab);
   }
 
@@ -1573,9 +1576,9 @@ export async function startLabyrinth() {
   bossRoomGroup.add(brFloor);
 
   // Entry flagstones from south membrane door toward center arena safe circle
-  for (let z = BR.maxZ - 1.5; z >= BR.maxZ - 7.5; z -= 2.4) {
+  for (let z = BR.maxZ - 1.5, i = 0; z >= BR.maxZ - 7.5; z -= 2.4, i++) {
     const slab = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.08, 1.9), flagstoneMat);
-    slab.position.set(brCx, 0.005, z);
+    slab.position.set(brCx, 0.005 + (i % 4) * 0.003, z);
     bossRoomGroup.add(slab);
   }
 

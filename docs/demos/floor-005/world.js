@@ -1337,11 +1337,14 @@ export async function startWorld() {
     emissiveIntensity: 0.56,
     roughness: 0.56,
     metalness: 0.08,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
   });
-  for (let z = -43.4; z >= -106; z -= 3.2) {
+  for (let z = -43.4, i = 0; z >= -106; z -= 3.2, i++) {
     const curveX = beltRoadX(z);
     const slab = new THREE.Mesh(new THREE.BoxGeometry(3.8 + rand() * 1.1, 0.11, 2.3 + rand() * 0.4), flagstoneMat);
-    slab.position.set(curveX + (rand() - 0.5) * 0.4, 0.01, z);
+    slab.position.set(curveX + (rand() - 0.5) * 0.4, 0.01 + (i % 4) * 0.003, z);
     slab.rotation.y = (rand() - 0.5) * 0.12;
     scene.add(slab);
   }
@@ -1359,6 +1362,7 @@ export async function startWorld() {
       sy: 0.10,
       sz: 2.15 + rand() * 0.5,
       ry: -tangentYaw + (rand() - 0.5) * 0.18,
+      yOff: (extFlagSpecs.length % 4) * 0.003,
     });
   }
   // Westward stepping flagstones into near-belt outer ruins (x -14..-50, z ~ -118)
@@ -1371,6 +1375,7 @@ export async function startWorld() {
       sy: 0.10,
       sz: 2.2 + rand() * 0.6,
       ry: (rand() - 0.5) * 0.35,
+      yOff: (extFlagSpecs.length % 4) * 0.003,
     });
   }
   // West branch spur from main road (-11, -248) into West Second Excavation Site (-30, -247)
@@ -1383,6 +1388,7 @@ export async function startWorld() {
       sy: 0.10,
       sz: 2.1 + rand() * 0.4,
       ry: Math.PI * 0.5 + (rand() - 0.5) * 0.24,
+      yOff: (extFlagSpecs.length % 4) * 0.003,
     });
   }
   // East branch spur from main road (13.5, -388) into Far-North Main Excavation Site (29.5, -394)
@@ -1395,12 +1401,13 @@ export async function startWorld() {
       sy: 0.10,
       sz: 2.2 + rand() * 0.4,
       ry: -0.35 + (rand() - 0.5) * 0.2,
+      yOff: (extFlagSpecs.length % 4) * 0.003,
     });
   }
   const extFlagInst = new THREE.InstancedMesh(unitBoxGeo, flagstoneMat, extFlagSpecs.length);
   for (let i = 0; i < extFlagSpecs.length; i++) {
     const s = extFlagSpecs[i];
-    instDummy.position.set(s.x, 0.01, s.z);
+    instDummy.position.set(s.x, 0.01 + (s.yOff || 0), s.z);
     instDummy.rotation.set(0, s.ry, 0);
     instDummy.scale.set(s.sx, s.sy, s.sz);
     instDummy.updateMatrix();

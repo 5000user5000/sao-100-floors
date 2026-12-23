@@ -370,7 +370,7 @@
       left: auto;
       right: var(--safe-right);
       transform: none;
-      bottom: calc(var(--safe-bottom) + 152px);
+      bottom: calc(var(--safe-bottom) + 190px);
       min-height: 44px;
       padding: 8px 14px;
       font-size: 12.5px;
@@ -380,7 +380,7 @@
     body.audio-activated #interact-btn,
     body.audio-activated #teleport-interact-btn,
     body.audio-activated #gather-interact-btn {
-      bottom: calc(var(--safe-bottom) + 110px);
+      bottom: calc(var(--safe-bottom) + 148px);
     }
     #interact-btn .key-cap,
     #teleport-interact-btn .key-cap,
@@ -389,7 +389,7 @@
 
     #controls {
       right: var(--safe-right);
-      bottom: var(--safe-bottom);
+      bottom: calc(var(--safe-bottom) + 38px);
       flex-direction: row;
       align-items: center;
       gap: 5px;
@@ -406,7 +406,7 @@
     }
 
     #audio-banner {
-      bottom: calc(var(--safe-bottom) + 56px);
+      bottom: calc(var(--safe-bottom) + 94px);
       padding: 6px 12px;
       font-size: 11.5px;
       line-height: 1.35;
@@ -417,7 +417,7 @@
 
     #hint {
       top: auto;
-      bottom: calc(var(--safe-bottom) + 98px);
+      bottom: calc(var(--safe-bottom) + 136px);
       padding: 6px 12px;
       font-size: 11.5px;
       line-height: 1.4;
@@ -427,7 +427,7 @@
       transition: opacity 0.45s, bottom 0.3s ease;
     }
     body.audio-activated #hint {
-      bottom: calc(var(--safe-bottom) + 56px);
+      bottom: calc(var(--safe-bottom) + 94px);
     }
   }
 </style>
