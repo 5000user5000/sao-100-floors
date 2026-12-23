@@ -129,7 +129,7 @@ status: integration_guide
 
 **聖誕雪橇**　12/24～12/26（UTC+9）共用天空的天邊偶爾有雪橇剪影飛過，預設開，平常日子不載入。不需要的樓層傳 `sleigh:false` 或呼叫 `sky.setSleigh(false)`；驗法見 `shared/sky/README.md`「節日小彩蛋」。
 
-**跨年煙火**　每年 1/1 00:00（UTC+9）起，共用天空的遠處放十分鐘煙火，午夜和最後一波前寫祝福的字，預設開，其他時候不載入。不需要的樓層傳 `fireworks:false` 或呼叫 `sky.setFireworks(false)`；驗法同上。
+**跨年煙火**　每年 1/1 00:00（UTC+9）起，共用天空的遠處放約十分鐘煙火，午夜和最後一波前寫祝福的字，預設開；12/31 23:55～1/1 00:11 才載入，其他時候不載入。不需要的樓層傳 `fireworks:false` 或呼叫 `sky.setFireworks(false)`；驗法同上。
 
 ### S05　光影、渲染及畫質
 先讀技術手冊 §0、§2、§4、§9。對齊 Three.js、addons、import map 與 WebGL／WebGPU，避免重複實例。例：手冊 §0 談 r187，本基準 F001 的 index.html 用 0.170.0。先查當地版本與實際支援，不要順手升級。可用 `F1/aincrad-lighting.js`。此版 `createAincradCinemaPipeline(renderer,camera)` 捕捉 camera，非 WebGL2 會回傳 null，先檢查再逐幀 `pipeline.render(scene)`，換鏡先查是否須重建，卸載 `dispose()`。CONTRIBUTING 示例另傳 camera，現行實作不靠第二參數換鏡。禁止空參數、吞錯或以備援冒充成功。驗陰影、曝光、尺寸變更、高低畫質、Console/WebGL。DPR 上限桌面 1.55、行動 1.25。UI 的 auto/detail/smooth 對應實際品質由樓層明訂。

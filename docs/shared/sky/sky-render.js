@@ -34,7 +34,7 @@ import {
   loadEclipseTable, loadFloorHeights, eclipseCircumstances, floorStack, obliquityDeg, fogFade,
   windAt, windDisplacementM, floorWindLayer, WIND_LAYERS, POLE_STAR, CLOUD_LAYER, cloudVisibilityM,
   GALACTIC_POLE, GALACTIC_CENTER, refractionScale, fogDensityAt, fogVisibilityM, FOG_DENSITY_MAX,
-  planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody, hasStarCatalog, hasFloorHeights, isSleighDay, isFireworksTime, jstMidnight
+  planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody, hasStarCatalog, hasFloorHeights, isSleighDay, isFireworksTime
 } from './sky-core.js';
 
 const D2R = Math.PI / 180;
@@ -1363,7 +1363,8 @@ function slerpDir(a, b, t) {
   return [a[0] * k0 + b[0] * k1, a[1] * k0 + b[1] * k1, a[2] * k0 + b[2] * k1];
 }
 
-// The seasonal extras: each has a file of its own, imported only while it is due by the real time
+// The seasonal extras: each has a file of its own, imported only while it is due by the real time.
+// `due` may change only on a whole minute (see _updateSeasonal).
 const SEASONAL = {
   sleigh: { what: 'the Christmas sleigh is', due: isSleighDay, load: async () => (await import('./sky-sleigh.js')).createSleigh },
   fireworks: { what: 'the New Year fireworks are', due: isFireworksTime, load: async () => (await import('./sky-fireworks.js')).createFireworks }
@@ -1585,12 +1586,14 @@ export class AincradSky {
   // like renderer.compileAsync, but a material disposed meanwhile (a quality change) just drops out
   _whenCompiled(mats) {
     const r = this.renderer;
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const check = () => {
-        for (const m of mats) {
-          const progs = r.properties?.get(m).programs;              // every variant (screen and render target)
-          if (!progs || [...progs.values()].every((prog) => prog.isReady())) mats.delete(m);
-        }
+        try {
+          for (const m of mats) {
+            const progs = r.properties?.get(m).programs;              // every variant (screen and render target)
+            if (!progs || [...progs.values()].every((prog) => prog.isReady())) mats.delete(m);
+          }
+        } catch (err) { reject(err); return; }                       // in a timer: whoever waits has to hear of it
         if (mats.size) setTimeout(check, 10); else resolve();
       };
       check();
@@ -2866,17 +2869,18 @@ export class AincradSky {
 
   _setSeasonal(kind, on, now) {
     const x = this._seasonal[kind];
-    x.on = !!on; x.now = now; x.askedMs = null;
+    x.on = !!on; x.now = now; x.minute = null;
     if (!on) this._dropSeasonal(x);
   }
   _dropSeasonal(x) { x.shown?.dispose(); x.shown = null; }
-  // out of season this is one look at the time and, once a minute and at the tower's midnight, at the date
+  // out of season this is one look at the time and, whenever the minute is another one (also after a
+  // sleep or a clock set back), at the date: so `due` always holds for this very moment
   _updateSeasonal(kind) {
     const x = this._seasonal[kind], { due, load } = SEASONAL[kind];
     try {
-      const now = x.now();
-      if (x.askedMs == null || Math.abs(now - x.askedMs) > 60000 || jstMidnight(now) !== jstMidnight(x.askedMs)) {
-        x.askedMs = now;
+      const now = x.now(), minute = Math.floor(now / 60000);
+      if (minute !== x.minute) {
+        x.minute = minute;
         x.due = due(now);
         if (!x.due) this._dropSeasonal(x);
       }
@@ -2886,10 +2890,12 @@ export class AincradSky {
         x.loading = load().then(async (create) => {
           if (over()) return;
           const made = create(THREE, this);
-          try { await this._compileExtra(made.mesh); } catch (err) { made.dispose(); throw err; }
-          if (over()) { made.dispose(); return; }
-          x.shown = made;
-          this.lateGroup.add(made.mesh);
+          try {
+            await this._compileExtra(made.mesh);
+            if (over()) return;
+            this.lateGroup.add(made.mesh);
+            x.shown = made;
+          } finally { if (x.shown !== made) made.dispose(); }
         }).catch((err) => this._seasonalFailed(kind, err)).finally(() => { x.loading = null; });
       }
       x.shown?.update(now);

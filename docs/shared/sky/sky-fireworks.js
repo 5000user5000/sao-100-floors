@@ -78,8 +78,8 @@ const smile = (u) => polar(Math.PI * (1.18 + 0.64 * u), 0.62);
  *   code  0 the first colour, 1 the second, 2 the third                         pre     brightness before t2
  *   size  of its light (0: not used)                                            tail    longer or shorter than the shell's
  * Shell: drag (1/s), fall (radii/s²), trail (s), life (s), r (radius, degrees), tails and ends it may have,
- * opens (s, when it flashes), wander [size, speed, second speed, turn], tilt (degrees), big (may open the show and
- * end it), blink (when it may start to twinkle, as a part of its life), light (dimmer where its stars lie close
+ * opens (s, when it flashes; a later moment when all its stars brighten at once is one more), wander [size, speed,
+ * second speed, turn], tilt (degrees), big (may open the show and end it), blink (when it may start to twinkle, as a part of its life), light (dimmer where its stars lie close
  * together), trunk (a thick tail under it), face (a drawing: upright, more or less), loose (0…1, how untidy it
  * comes out: bent, its stars a little off, not equally bright and not all out at once).
  */
@@ -116,7 +116,7 @@ export const SHAPES = [
   // moving by themselves
   { id: 'bees', make: (i, n, r) => ({ at: mul(ball(i, n), 0.3 + 0.55 * r()), size: i % 2 ? 1.1 : 0 }), drag: 2.4, fall: 0.06, trail: 0.34, life: [2.6, 3.2], tails: [THIN, GLITTER], ends: [FADE, CRACKLE], wander: [0.17, 7.5, 1.4, 0] },
   { id: 'fish', make: (i, n, r) => { const h = r() * TAU; return { at: mul(ball(i, n), 0.26), to: polar(h, 0.45 + 0.4 * r()), t2: 0.5, size: i % 2 ? 1.2 : 0, pre: 0.5 }; },
-    drag: 1.5, fall: 0.05, trail: 0.3, life: [2.4, 2.9], tails: [THIN, GLITTER], ends: [FADE, TWINKLE], wander: [0.045, 11, 1.2, 0] },
+    drag: 1.5, fall: 0.05, trail: 0.3, life: [2.4, 2.9], tails: [THIN, GLITTER], ends: [FADE, TWINKLE], opens: [0, 0.5], wander: [0.045, 11, 1.2, 0] },
   { id: 'spinners', make: (i, n) => ({ at: mul(ball(i % 18, 18), 0.8), size: i < 18 ? 1.7 : 0 }), drag: 1.9, fall: 0.07, trail: 0.4, life: [2.8, 3.4], tails: [GLITTER, THIN], ends: [FADE, TWINKLE], wander: [0.12, 9.5, 1, 0] },
   { id: 'falling leaves', make: (i, n, r) => ({ at: mul(ball(i, n), 0.35 + 0.55 * r()), size: i % 3 ? 1.6 : 0, code: i % 3 - 1 }), drag: 3.6, fall: 0.16, trail: 0.2, life: [5.0, 5.8], tails: [DOT], ends: [FADE, TWINKLE], wander: [0.09, 2.3, 0.6, 0] },
   { id: 'horsetail', big: true, make: (i, n, r) => ({ at: [(r() - 0.5) * 1.7, 0.15 + 0.5 * r(), 0], size: 0.85, tail: 0.7 + 0.5 * r() }), drag: 1.6, fall: 0.46, trail: 1.3, life: [3.6, 4.2], tails: [GLITTER, EMBER], ends: [TWINKLE, FADE], light: 0.45 },
