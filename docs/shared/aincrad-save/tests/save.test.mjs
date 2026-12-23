@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  openSave, memoryAdapter, inspect, validate, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel, idbAdapter,
+  openSave, memoryAdapter as tempAdapter, inspect, validate, hasKeyItem, itemsByTab, createDefault, hpMax, entryLevel, idbAdapter,
   LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL, localStorageAdapter, LEGACY_NOTICE, STORAGE_NOTICE,
 } from '../save.js';
 import { hpMax as statsHpMax } from '../../stats/stats-core.js';
@@ -12,6 +12,8 @@ import { hpMax as statsHpMax } from '../../stats/stats-core.js';
 const FIXTURE = readFileSync(new URL('./fixtures/aincrad-save-mixed-floors.json', import.meta.url), 'utf8');
 const FLUTE = 'item-f021-soran-heirloom-flute';
 
+// 模擬 IndexedDB 那種關掉頁面還在的主檔；真正的 memoryAdapter 會標成 temporary，測它時用 tempAdapter
+const memoryAdapter = (map) => ({ ...tempAdapter(map), temporary: false });
 const fakeLocalStorage = (init = {}) => {
   const m = new Map(Object.entries(init));
   return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -2705,6 +2707,33 @@ test('舊鍵一直寫不進去時，同一份落後的鏡像只留一份隔離�
   await flag16(a, l, 9);
   assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT));
   assert.equal(mirrorCopies(a).length, 1);
+}));
+
+test('會消失的後端（分頁、記憶體）不換掉舊鍵裡沒處理過的進度：分頁都關掉後仍找得回', () => muted(async () => {
+  for (const kind of ['session', 'memory']) for (const next of ['patch', 'reset', 'import']) {
+    const l = legacyOf(null);
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+    const tab = (from) => {
+      if (kind === 'memory') return tempAdapter(new Map(from?.map));
+      const ls = fakeLocalStorage(Object.fromEntries(from?.ls.data ?? []));
+      Object.defineProperty(globalThis, 'sessionStorage', { value: ls, configurable: true });
+      return Object.assign(localStorageAdapter(ls), { ls });
+    };
+    try {
+      const a = tab(); await setCol(a, l, 5000);
+      const backup = await quiet(a, { legacy: l }).exportJSON();
+      const b = tab(a); // window.open：新分頁的主檔和舊分頁逐字相同
+      await setCol(b, l, 9000);
+      assert.equal(oldCol(l), 9000, '自己寫的照常鏡像');
+      const s = quiet(a, { legacy: l });
+      const r = next === 'patch' ? await flag16(a, l) : await s.replace(next === 'reset' ? null : backup, { confirmed: true });
+      assert.equal(r.ok, true);
+      await flag16(a, l, 2);
+      assert.equal(oldCol(l), 9000, `${kind} ${next}：兩頁都關掉，只剩舊鍵`);
+      const c = tab(); await quiet(c, { legacy: l }).load(); await setCol(c, l, 9100);
+      assert.equal(oldCol(l), 9100, '從舊鍵接手後照常更新');
+    } finally { if (before) Object.defineProperty(globalThis, 'sessionStorage', before); else delete globalThis.sessionStorage; }
+  }
 }));
 
 test('每份主檔有自己的識別碼：不沿用舊鍵或匯入檔的', async () => {

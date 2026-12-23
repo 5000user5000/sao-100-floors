@@ -437,9 +437,11 @@ export function checkInvariants(before, after, me, removedKeys = []) {
 
 // ---------- 儲存後端 ----------
 // 介面：read(key) → 字串或 null；update(fn, key) → fn(目前字串) 回傳 {puts:[[key, 字串]], result}，原子執行
+// temporary：關掉分頁或重新整理後內容可能消失。隔離副本留不住，所以不會換掉舊鍵裡別的進度（見 mirrorOut）
 export function memoryAdapter(map = new Map()) {
   return {
     map,
+    temporary: true,
     async read(key = SLOT) { return map.get(key) ?? null; },
     async update(fn, key = SLOT) {
       const out = fn(map.get(key) ?? null);
@@ -493,10 +495,13 @@ export function idbAdapter({ indexedDB = globalThis.indexedDB, name = DB_NAME } 
 
 // 選用後端：存在 localStorage（例如沒有 IndexedDB 的測試環境），API 不變。
 // 不能用舊鍵 sao_save_state 當主鍵：舊鍵只接受單向鏡像，模組不從它回讀。
+// 只給單一分頁用：兩個分頁同時存檔會少一筆，而且兩邊都回報成功。加 Web Locks 也擋不住，
+// 因為後拿到鎖的分頁可能還讀到 localStorage 的舊內容（Chrome、Edge 實測）。
 export function localStorageAdapter(ls = globalThis.localStorage, mainKey = `${DB_NAME}.${SLOT}`) {
   if (mainKey === LEGACY_KEY) throw new Error(`${LEGACY_KEY} is mirror-only; use another key`);
   const k = (key) => (key === SLOT ? mainKey : `${mainKey}.${key}`);
   return {
+    temporary: ls != null && ls === safeGet(() => globalThis.sessionStorage), // 分頁關掉就沒了
     async read(key = SLOT) { return ls.getItem(k(key)); },
     // 多個鍵不是原子交易：先寫隔離副本等旁鍵，主檔最後寫。旁鍵寫入失敗時主檔不變（可能留下一份多餘的隔離副本）
     async update(fn, key = SLOT) {
@@ -663,12 +668,14 @@ export function openSave(options = {}) {
     if (!legacy || !mirror || degraded) return;
     const lr = readLegacy();
     if (lr.kind === 'error' || lr.kind === 'disabled') return;
-    if (!replaceable(lr.raw, meta)) {
+    // 會消失的後端留不住隔離副本：舊鍵只有在就是剛換下的主檔、或已經匯入這份主檔時才更新，其他留在原處
+    const stuck = store.temporary && lr.raw != null && !safe.includes(lr.raw) && checksum(lr.raw) !== meta?.legacy_digest;
+    if (stuck || !replaceable(lr.raw, meta)) {
       if (!warned) console.warn(`[aincrad-save] ${LEGACY_KEY} 有這份共用存檔沒有納入的內容，保留不蓋掉；共用存檔已正常寫入`);
       warned = true;
       return;
     }
-    if (lr.raw != null && !safe.includes(lr.raw)) {
+    if (!store.temporary && lr.raw != null && !safe.includes(lr.raw)) {
       const key = `quarantine-mirror-${checksum(lr.raw)}`; // 同一份內容用同一個鍵，重複保全不會越存越多
       try { await store.update((old) => (old === lr.raw ? {} : { puts: [[key, lr.raw]] }), key); } catch { return; }
       if (readLegacy().raw !== lr.raw) return; // 等待時別的分頁或樓層又寫了：保留最新的，下次再處理
@@ -841,10 +848,12 @@ export function openSave(options = {}) {
           note(raw);
           // 隔離副本放在主檔前面（localStorage 後端依這個順序寫，旁鍵失敗時主檔不變）
           const puts = [];
-          safe = [raw];
+          const temp = store.temporary && !degraded; // 副本留不住：舊鍵留著，新主檔也不記成處理過
+          safe = temp ? [] : [raw];
           // 舊鍵原文：需要時存進隔離區，並在新主檔記下它已經可以換掉
           const keep = (old, copy) => {
             if (copy) puts.push([quarantineKey('quarantine-legacy'), old]);
+            if (temp) return;
             safe.push(old);
             doc.save_meta.legacy_digest = checksum(old);
             text = seal(doc);
@@ -852,7 +861,7 @@ export function openSave(options = {}) {
           if (raw != null) {
             puts.push([quarantineKey('quarantine'), raw]);
             const cur = inspect(raw);
-            if (cur.status === 'ok') {
+            if (cur.status === 'ok' && !temp) {
               // 主檔是好的、已經隔離：它寫過的鏡像和處理過的舊鍵都可以換掉，沿用識別碼和紀錄
               const m = isObj(cur.doc.save_meta) ? cur.doc.save_meta : {};
               if (m.save_id) doc.save_meta.save_id = m.save_id;
