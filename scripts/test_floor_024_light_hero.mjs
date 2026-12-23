@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { rig as asunaRig } from '../docs/demos/floor-024/asuna.js';
 import * as T from '../docs/demos/floor-041/three.module.min.js';
 import { castBy, loadHero, outlineOnly } from '../docs/demos/floor-024/hero-shade.js';
 
@@ -14,12 +15,14 @@ const arms = {kirito:['arms.glb','K'],asuna:['arms.glb','A'],yuuki:['arms_yuuki.
 for (const [hero,[file,letter]] of Object.entries(arms)) test(hero+': body, sword and shadow keep the budget and the skeleton',() => {
   const [full,low,phone,shade] = ['','_low','_phone','_shade'].map(s => read(`hero_${hero}${s}.glb`));
   const {meshes,nodes,accessors} = read(file).json;
-  const gear = ['Sword_','Scabbard_'].reduce((n,k) => n+meshes[nodes.find(o => o.name === k+letter).mesh].primitives.reduce((m,p) => m+accessors[p.indices].count/3,0),0);
+  // A blade longer than its scabbard hangs without one (fight.js), so hers is never drawn.
+  const drawn = hero === 'asuna' && asunaRig.sheath.short ? ['Sword_'] : ['Sword_','Scabbard_'];
+  const gear = drawn.reduce((n,k) => n+meshes[nodes.find(o => o.name === k+letter).mesh].primitives.reduce((m,p) => m+accessors[p.indices].count/3,0),0);
   assert.deepEqual(joints(phone.json),joints(low.json));
   assert.deepEqual(joints(shade.json),joints(full.json));
   assert.deepEqual(joints(shade.json),joints(phone.json));
   assert.ok(triangles(shade.json) <= 1400,`${triangles(shade.json)} in the shadow`);
-  assert.ok(triangles(phone.json)+triangles(shade.json)+gear <= 11_800,`phone ${triangles(phone.json)+triangles(shade.json)+gear}`);
+  assert.ok(triangles(phone.json)+triangles(shade.json)+gear <= 11_700,`phone ${triangles(phone.json)+triangles(shade.json)+gear}`);
   assert.ok(triangles(full.json)+triangles(shade.json)+gear <= 34_700,`laptop ${triangles(full.json)+triangles(shade.json)+gear}`);
   assert.ok(phone.bytes.length <= 700_000 && shade.bytes.length <= 90_000,`${phone.bytes.length} and ${shade.bytes.length} bytes`);
   assert.ok(!shade.json.images && !shade.json.materials);
