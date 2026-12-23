@@ -22,7 +22,8 @@ test('no model carries a blank normal map, which turns its surface inside out an
 });
 
 test('a model without a material is bare metal by the glTF default; only the harbour kit is, and its loader takes the metal out', () => {
-  const plain = models.filter(({gltf}) => gltf.meshes?.some(mesh => mesh.primitives.some(p => p.material === undefined))).map(m => m.name);
+  // The shadow stand-ins of the heroes (hero-shade.js) are only a shape for the sun and are never drawn themselves.
+  const plain = models.filter(({name,gltf}) => !/^hero_\w+_shade\.glb$/.test(name) && gltf.meshes?.some(mesh => mesh.primitives.some(p => p.material === undefined))).map(m => m.name);
   assert.deepEqual(plain,['harbor.glb']);
   assert.match(readFileSync(new URL('harbor.js',folder),'utf8'),/o\.material\.metalness = 0/);
 });
