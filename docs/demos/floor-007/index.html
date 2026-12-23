@@ -794,6 +794,9 @@ const secondCity = buildSecondCity(THREE, scene, { eco: ecoMode, mainHeightAt: c
   scheduler: (fn) => bootQueue.push(function* () { fn(); yield; }) }); // 分批建構：boot generator 佇列，runBoot 預算推進
 bootMarks.mark('secondCity-end');
 // 探索最小驗證：觀景石碑常駐（站位提示），情報金菱點亮前隱藏（地圖無圖標、場景無標記、不可互動）。
+// dev 傳送情報點同步新座標（dev-mode.js 與 main 保持一致，避免 add/add 衝突）
+const intelTp = DEV_TELEPORTS.find((t) => t.id === 'intel');
+if (intelTp) { intelTp.x = EXPLORE_INTEL.x; intelTp.z = EXPLORE_INTEL.z; }
 const exploreLoop = createExplorationLoop({ storage: (() => { try { return localStorage; } catch { return null; } })() });
 const exploreMarkers = (() => {
   const stone = new THREE.Mesh(new THREE.CylinderGeometry(.55, .75, 1.1, 8),
@@ -803,7 +806,7 @@ const exploreMarkers = (() => {
   const intel = new THREE.Mesh(new THREE.OctahedronGeometry(.55),
     new THREE.MeshStandardMaterial({ color: 0xd9b45b, roughness: .35, metalness: .35, flatShading: true, emissive: 0x664d00 }));
   intel.position.set(EXPLORE_INTEL.x, secondCityHeightAt(EXPLORE_INTEL.x, EXPLORE_INTEL.z) + 1.4, EXPLORE_INTEL.z);
-  intel.visible = exploreLoop.state() !== 'hidden'; scene.add(intel);
+  intel.visible = exploreLoop.state() === 'revealed'; scene.add(intel);
   return { stone, intel };
 })();
 window.__F007_EXPLORE__ = { state: () => exploreLoop.state(), record: () => exploreLoop.record(),
@@ -2844,6 +2847,7 @@ function nearestInteract() {
       if (exploreLoop.state() === 'revealed') cands.push({ x: EXPLORE_INTEL.x, z: EXPLORE_INTEL.z, r: EXPLORE_INTEL.r,
         label: `${EXPLORE_INTEL.label_zh} / ${EXPLORE_INTEL.label_en}`,
         run: () => { const got = exploreLoop.collect(explore.pos.x, explore.pos.z); if (!got) return;
+          exploreMarkers.intel.visible = false; // 取得後金菱消失（地圖圖標降透明）
           const en = window.__F007_MENU__?.lang === 'en';
           setStatus((en ? got.text_en : got.text_zh) + (en ? ` 📖 Discovery ${got.record.count}/${got.record.total} logged.` : ` 📖 發現紀錄 ${got.record.count}/${got.record.total}，已登錄。`));
           beep(880, .2); } });
@@ -3495,6 +3499,8 @@ if (proofView) {
     v9: { pos: [352, 36, -104], target: [298, 10, -158] },   // Lectio 港口
     v10: { pos: [16, 6, 74], target: [3, 2.5, 55] },       // 出生點傳送門
     v11: { pos: [254, 44, -126], target: [254, 26, -206] }, // 天階三段高差
+    v20: { pos: [269, 61, -231], target: [254, 54, -248] }, // Lectio 觀景點望巷尾情報方向
+    v21: { pos: [257, 57, -213], target: [237, 50, -236] }, // 情報巷尾（階梯巷末端）
     v12: { pos: [-72, 26, -66], target: [-108, 4, -100] },  // Tribula 村口鳥瞰
     v13: { pos: [-88, 5.5, -92], target: [-120, 7, -106] }, // Tribula 主巷望教堂
     v14: { pos: [-96, 7, -84], target: [-122, 8, -107], night: true }, // Tribula 夜晚
