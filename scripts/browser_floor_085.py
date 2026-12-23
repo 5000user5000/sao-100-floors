@@ -384,7 +384,9 @@ def main():
         g = group_photo(page, perf, "photo-plaza", "f.travel('nidrat')", out, "20-photo-plaza.png")
         assert not g["solo"] and g["cast"] == 2, f"plaza photo not a group {g}"
         page.evaluate("(() => { const f = __f085, o = f.foes.list.find((q) => q.st !== 'dead'); f.place(o.x, o.y - 8, 0); })()")
-        page.wait_for_timeout(600)
+        foe_near = "(() => { const near = (q) => q.st !== 'dead' && q.g.visible && Math.hypot(q.x - __f085.state.x, q.y - __f085.state.y) < 15; return __f085.foes.list.some(near); })()"
+        wait_game(page, 5, foe_near)
+        assert page.evaluate(foe_near), "no visible foe within 15 m to test against"
         assert page.evaluate("__f085.photo.open()") is False or page.evaluate("__f085.photo.phase") == "idle", "photo allowed near a foe"
         page.evaluate("__f085.travel('nidrat')")
 
