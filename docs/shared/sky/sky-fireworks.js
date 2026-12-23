@@ -72,7 +72,8 @@ const blossom = (u) => { const h = u * TAU, p = (u * 5) % 1; return polar(Math.P
 const smile = (u) => polar(Math.PI * (1.18 + 0.64 * u), 0.62);
 
 /**
- * make(i, n, r): star i of n, r() random. Returns { at, code, to, t2, size, tail, pre }:
+ * make(i, n, r): star i of n, r() random. A slower device draws fewer stars, of the same picture: how many arms, rings or
+ * small bursts there are must not depend on n. Returns { at, code, to, t2, size, tail, pre }:
  *   at    direction and speed (1: the shell's radius), z towards the viewer    to, t2  a second flight from t2 seconds on
  *   code  0 the first colour, 1 the second, 2 the third                         pre     brightness before t2
  *   size  of its light (0: not used)                                            tail    longer or shorter than the shell's
@@ -106,9 +107,9 @@ export const SHAPES = [
   { id: 'spiral', make: (i, n) => { const k = i % 3, q = (Math.floor(i / 3) + 0.5) / Math.ceil(n / 3); return { at: polar(k * TAU / 3 + q * 4.2, 0.12 + 0.93 * q), code: 1 - q, tail: 0.6 }; },
     drag: 2.5, fall: 0.05, trail: 0.3, life: [2.8, 3.2], tails: [DOT, THIN], ends: [FADE, TWINKLE], tilt: [0, 32], wander: [0, 0, 0, 0.55] },
   // opening twice
-  { id: 'crossette', make: (i, n) => { const m = Math.min(n >> 2, 18), g = i % m, k = Math.floor(i / m), at = mul(ball(g, m), 0.68); return { at, to: polar(g * 1.7 + k * TAU / 4, 0.36), t2: 0.8, size: k < 4 ? 1.5 : 0, pre: 0.3 }; },
+  { id: 'crossette', make: (i, n) => { const m = 14, g = i % m, k = Math.floor(i / m), at = mul(ball(g, m), 0.68); return { at, to: polar(g * 1.7 + k * TAU / 4, 0.36), t2: 0.8, size: k < 4 ? 1.5 : 0, pre: 0.3 }; },
     drag: 2.0, fall: 0.09, trail: 0.4, life: [2.2, 2.6], tails: [THIN, EMBER], ends: [FADE, CRACKLE], opens: [0, 0.8] },
-  { id: 'thousand', make: (i, n) => { const m = Math.max(6, Math.round(n / 14)), g = i % m; return { at: mul(ball(g, m), 0.5 + 0.35 * ((g * 5) % m) / m), to: mul(ball(Math.floor(i / m), Math.ceil(n / m)), 0.36), t2: 0.65, code: g % 3, pre: 0, size: 1.5 }; },
+  { id: 'thousand', make: (i, n) => { const m = 8, g = i % m; return { at: mul(ball(g, m), 0.5 + 0.35 * ((g * 5) % m) / m), to: mul(ball(Math.floor(i / m), Math.ceil(n / m)), 0.36), t2: 0.65, code: g % 3, pre: 0, size: 1.5 }; },
     drag: 2.6, fall: 0.08, trail: 0.42, life: [2.5, 2.9], tails: [THIN, EMBER], ends: [FADE, CRACKLE], opens: [0, 0.65] },
   { id: 'double break', make: (i, n) => { const o = Math.round(n * 0.38); return i < o ? { at: mul(ball(i, o), 0.5), code: 1 } : { at: [0, 0, 0], to: ball(i - o, n - o), t2: 0.95, pre: 0 }; },
     drag: 2.5, fall: 0.09, trail: 0.45, life: [3.2, 3.7], tails: [THIN, GLITTER], ends: [FADE, TWINKLE], opens: [0, 0.95] },
@@ -152,6 +153,7 @@ export const SIDES = SITES / 2;    // every second site shows the words
 // burns at least, how long it takes to come up and its dots to go out one by one, from one greeting to the next, to rise.
 const BEAT = 0.35, BURN = 3.6, IN = 0.4, OUT = 1.3, GAP = 0.6, RISE = 1.6;
 const DOT_STEP = 0.0148, UNIT = 20;                  // from dot to dot as a tangent (0.85 degrees); dots to one radius of such a shell
+const REACH = 13.5;                                  // how far words go to either side, in dots: 11.3 degrees, what an upright phone shows whole where the view is narrow (48 degrees)
 const LETTERS = { drag: 3.6, fall: 0, trail: 0.42, wander: [0, 0, 0, 0], blink: 0, trunk: 0, light: 1 };
 /** Where the words stand: azimuth of the first side and elevation of their middle, degrees. The whole show turns with them. */
 const PLACE = { az: 0, el: 27 };
@@ -167,29 +169,23 @@ function pictureOf(text) {
 }
 
 /**
- * Where the parts of a greeting stand in a view that reaches `wide` (a tangent) to either side of its middle:
- * { at: [x, y] of each in dots, half: how far they reach, k: scale }. Words go one under the other, on a wide view larger
- * and two of them on a line where they fit. Characters go side by side, where that is too wide two and two.
+ * Where the parts of a greeting stand: { at: [x, y] of each in dots, half: how far they reach to either side, k: scale }.
+ * Words go one under the other, characters in two rows, as large as REACH allows. There is one sky for everybody, so
+ * neither the window nor the device has a say in it: in a narrower view one turns the head.
  */
-export function layoutOf(parts, wide = 1) {
-  const set = parts.map(pictureOf), low = set.every((p) => p.low), gap = low ? 5 : 3, room = 0.94 * wide / DOT_STEP;
-  const lines = (rows, k) => {                                // rows of parts, each in the middle
-    const at = [], size = rows.map((row) => ({ w: row.reduce((s, p) => s + 2 * p.w + gap, -gap), h: Math.max(...row.map((p) => 2 * p.h)) }));
-    let top = (size.reduce((s, l) => s + l.h + 3, -3)) / 2;
-    rows.forEach((row, j) => { let x = -size[j].w / 2; for (const p of row) { at.push([x + p.w, top - size[j].h / 2]); x += 2 * p.w + gap; } top -= size[j].h + 3; });
-    return { at, half: Math.max(...size.map((l) => l.w)) / 2, k };
-  };
-  const two = Math.ceil(set.length / 2), wrapped = [];
-  for (const p of set) { const row = wrapped[wrapped.length - 1]; if (row && row.reduce((n, q) => n + 2 * q.w + gap, 2 * p.w) <= 48) row.push(p); else wrapped.push([p]); }
-  let l = low ? lines(wrapped, 1.3) : lines([set], 1);
-  if (low && l.half * l.k > room) l = lines(set.map((p) => [p]), 0.85);
-  if (!low && l.half > room && set.length > 1) l = lines([set.slice(0, two), set.slice(two)], 1);
-  return { ...l, k: Math.min(l.k, room / l.half) };
+export function layoutOf(parts) {
+  const set = parts.map(pictureOf), low = set.every((p) => p.low), two = Math.ceil(set.length / 2), at = [];
+  const rows = (low ? set.map((p) => [p]) : [set.slice(0, two), set.slice(two)]).filter((row) => row.length);
+  const wide = (row) => row.reduce((s, p) => s + 2 * p.w + 3, -3), high = (row) => Math.max(...row.map((p) => 2 * p.h)), half = Math.max(...rows.map(wide)) / 2, k = Math.min(1, REACH / half);
+  let top = rows.reduce((s, row) => s + high(row) + 3, -3) / 2;
+  for (const row of rows) { let x = -wide(row) / 2; for (const p of row) { at.push([(x + p.w) * k, (top - high(row) / 2) * k]); x += 2 * p.w + 3; } top -= high(row) + 3; }
+  return { at, half: half * k, k };
 }
 
 /**
  * The shells that write, in the order they open, each to be fired on every side: { burst, life, lift, text, slot,
- * of: its greeting, i: which part of it, reach: how far it goes to either side, degrees }. Each is a shell of its own and
+ * of: its greeting, i: which part of it, at and k: its place and scale (layoutOf), reach: how far the greeting goes to
+ * either side, degrees }. Each is a shell of its own and
  * burns no longer than other fireworks do, give or take a little: the first one up is the first one out, and for about a
  * second four of them stand together.
  */
@@ -200,12 +196,12 @@ export function wordsOf(year, show = FIREWORK_SHOWS[0]) {
   for (const from of greetings.length ? [0, SHOW_S - 15 - all] : []) {
     let start = from;
     greetings.forEach((of, n) => {
-      const l = layoutOf(of), reach = Math.atan(l.half * l.k * DOT_STEP) / D2R / Math.cos(PLACE.el * D2R);
+      const l = layoutOf(of), reach = Math.atan(l.half * DOT_STEP) / D2R / Math.cos(PLACE.el * D2R);
       of.forEach((text, i) => {
         const burst = start + i * BEAT, life = lives[n][i], lift = RISE;
         let g = freeAt.findIndex((t) => t <= burst - lift); if (g < 0) g = freeAt.length;
         freeAt[g] = burst + life + 0.1;
-        out.push({ burst, life, lift, text, slot: g * SIDES, of, i, reach });
+        out.push({ burst, life, lift, text, slot: g * SIDES, of, i, at: l.at[i], k: l.k, reach });
       });
       start += lasts(n) + GAP;
     });
@@ -218,29 +214,31 @@ export function wordsOf(year, show = FIREWORK_SHOWS[0]) {
  * are equally large, bright or exactly in place, and from the lower edges sparks fall. They are `more` stars in every
  * row; without any, a few dots from the middle of a level or upright stroke give up their place, so the count stays
  * the same (a slanted or a short one has too few dots to miss any, and a character of many strokes gives fewer).
+ * All other dots are the same ones with and without `more`.
  */
 export function wordTable(texts, more = 0) {
   const set = [...new Set(texts)], n = Math.max(1, ...set.map((t) => pictureOf(t).dots.length)) + more, data = new Float32Array(n * 3 * Math.max(set.length, 1) * 4);
   set.forEach((t, row) => {
-    const { dots, low } = pictureOf(t), r = mulberry32(dots.length * 977 + 5), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), spare = new Set();
-    if (!more) for (const [, d] of dots.map((d) => [r(), d]).sort((a, b) => a[0] - b[0])) {
+    const { dots, low } = pictureOf(t), r = mulberry32(dots.length * 977 + 5), q = mulberry32(dots.length * 977 + 6), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), spare = new Set();
+    if (!more) for (const [, d] of dots.map((d) => [q(), d]).sort((a, b) => a[0] - b[0])) {
       const l = dots.filter((e) => e !== d && far(e, d) < 1.9), inner = l.length === 2 && l.every((e) => far(e, d) < 1.2 && dots.some((o) => far(o, [2 * e[0] - d[0], 2 * e[1] - d[1]]) < 0.4)) && Math.hypot(l[0][0] + l[1][0] - 2 * d[0], l[0][1] + l[1][1] - 2 * d[1]) < 0.5;
       if (inner && spare.size < (dots.length > 74 ? 2 : 4) && [...spare].every((e) => far(e, d) > 4)) spare.add(d);
     }
     const edge = dots.filter(([x, y]) => !dots.some(([a, b]) => Math.abs(a - x) < 0.8 && y - b > 0.2 && y - b < 1.7));
     let i = 0;
     const put = (x, y, size, light, kind) => data.set([x / UNIT, y / UNIT, 0, 0, 0, 0, 0, 0, size * 24 / UNIT, light, kind, 0.38 / UNIT], (row * n + i++) * 12);
-    for (const d of dots) { const size = low ? 0.7 + 0.56 * r() ** 1.4 : 0.78 + 0.42 * r(), light = 0.6 + 0.75 * r(); if (!spare.has(d)) put(d[0], d[1], size, light, 1); }
-    for (let k = more || spare.size; k > 0; k--) { const [x, y] = edge[Math.floor(r() * edge.length)]; put(x, y - 0.4, 0.5 + 0.35 * r(), 1, 2); }
+    const spark = () => { const [x, y] = edge[Math.floor(q() * edge.length)]; put(x, y - 0.4, 0.5 + 0.35 * q(), 1, 2); };
+    for (const d of dots) { const size = low ? 0.7 + 0.56 * r() ** 1.4 : 0.78 + 0.42 * r(), light = 0.6 + 0.75 * r(); if (spare.has(d)) spark(); else put(d[0], d[1], size, light, 1); }
+    for (let k = more; k > 0; k--) spark();
   });
   return { data, n, rows: new Map(set.map((t, row) => [t, row])) };
 }
 /** Words in gold, a number in pink; characters open red and turn gold one after the other. */
 const inkOf = (text) => (!pictureOf(text).low ? { one: true, colA: RED, colB: GOLD } : { one: false, colA: /^\d+$/.test(text) ? PINK : GOLD, colB: GOLD });
 
-/** Shell w of the words on side k, laid out for a view `wide` to either side: as a shell for put(), and how large. */
-function placed(w, k, layout, el) {
-  const [x, y] = layout.at[w.i].map((v) => v * layout.k * DOT_STEP), c = Math.cos(el * D2R), s = Math.sin(el * D2R);
+/** Shell w of the words on side k, as a shell for put(). */
+function placed(w, k, el) {
+  const [x, y] = w.at.map((v) => v * DOT_STEP), c = Math.cos(el * D2R), s = Math.sin(el * D2R);
   // on a flat board that faces the viewer, `el` high; every character turned so the line stays straight on it
   const d = [x, s + y * c, -c + y * s], n = Math.hypot(...d), flat = Math.hypot(d[0], d[2]);
   return {
@@ -528,16 +526,16 @@ export function createFireworks(THREE, sky, { plan = showOf, nights = FIREWORK_S
     return {
       mesh, shells,
       build(data, n, rows, slots, extra) {
-        const geo = new THREE.InstancedBufferGeometry(), uv = [], idx = [], count = slots * (per = n + extra), r = mulberry32(20270101);
+        const geo = new THREE.InstancedBufferGeometry(), uv = [], idx = [], count = slots * (per = n + extra);
         for (let i = 0; i <= SEG; i++) { uv.push(-1, i / SEG, 1, i / SEG); if (i < SEG) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); }
         // every position is 0: a pass that draws the scene with a material of its own (depth, normals) gets nothing
         geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEG + 1) * 6), 3));
         geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
         geo.setIndex(idx);
         const star = new Float32Array(count * 2), rnd = new Float32Array(count * 4);
-        for (let i = 0; i < count; i++) {
-          star.set([i % per < n ? i % per : n - 1 - i % per, Math.floor(i / per)], i * 2);
-          rnd.set([r(), r(), r(), r()], i * 4);
+        for (let slot = 0, i = 0; slot < slots; slot++) {      // the glow and the rising shell first: so star k of a slot is the same one however many there are
+          const r = mulberry32(20270101 + slot * 7919);
+          for (let k = -extra; k < n; k++, i++) { star.set([k, slot], i * 2); rnd.set([r(), r(), r(), r()], i * 4); }
         }
         geo.setAttribute('aStar', new THREE.InstancedBufferAttribute(star, 2));
         geo.setAttribute('aRnd', new THREE.InstancedBufferAttribute(rnd, 4));
@@ -592,15 +590,13 @@ export function createFireworks(THREE, sky, { plan = showOf, nights = FIREWORK_S
       sparks.put(f, SHAPES[f.shape], age, Math.tan(f.radius * D2R), dim, place);
       used = Math.max(used, f.slot + 1);
     }
-    const wide = 1 / (sky.camera?.projectionMatrix?.elements[0] || 1), layouts = new Map();      // how far the view reaches to either side
     for (const w of words) {
       const age = t - w.burst;
       if (age < -w.lift || age > w.life) continue;
-      if (!layouts.has(w.of)) layouts.set(w.of, layoutOf(w.of, wide));
-      const layout = layouts.get(w.of), ink = inkOf(w.text);
+      const ink = inkOf(w.text);
       for (let k = 0; k < SIDES; k++) {
-        const f = { ...placed(w, k, layout, place.el), ...ink, shape: rows.get(w.text) };
-        if (age <= f.life) letters.put(f, { ...LETTERS, one: ink.one, blink: 1 - OUT / f.life }, age, UNIT * DOT_STEP * layout.k, dim, place);
+        const f = { ...placed(w, k, place.el), ...ink, shape: rows.get(w.text) };
+        if (age <= f.life) letters.put(f, { ...LETTERS, one: ink.one, blink: 1 - OUT / f.life }, age, UNIT * DOT_STEP * w.k, dim, place);
       }
       written = Math.max(written, w.slot + SIDES);
     }

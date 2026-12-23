@@ -1140,19 +1140,18 @@ describe('New Year fireworks', () => {
     for (let y = 2027; y < 2060; y++) for (const g of written(y)) for (const n of g.filter((x) => /^\d+$/.test(x))) assert.equal(n, String(y), 'the year that begins');
   });
 
-  test('words fit the view: side by side, two and two where it is narrow', async () => {
+  test('words stand in one way for everybody, and an upright phone shows them whole', async () => {
     const { layoutOf, wordTable } = await fw(), { dotsOf, GLYPHS } = await import(pathToFileURL(path.join(SKY, 'sky-fireworks-words.js')).href);
-    const four = [...'恭喜發財'], pose = (parts, wide) => { const l = layoutOf(parts, wide); assert.ok(l.k <= 1.3 && l.k >= 0.4 && l.half * l.k * 0.0148 <= wide * 0.95, `${parts} in ${wide}`); return [new Set(l.at.map((p) => p[1])).size, new Set(l.at.map((p) => p[0])).size].join(); };
-    const wide = (aspect, fov = 60) => aspect * Math.tan(fov * Math.PI / 360);
-    assert.equal(pose(four, wide(16 / 9)), '1,4', 'a screen');
-    assert.equal(pose(four, wide(19.5 / 9)), '1,4', 'a phone on its side');
-    assert.equal(pose(four, wide(9 / 19.5)), '2,2', 'a phone upright');
-    assert.equal(pose(four, wide(9 / 19.5, 40)), '2,2', 'narrower still: smaller');
-    const l = layoutOf(four, wide(9 / 19.5));
-    assert.ok(l.at[0][0] < l.at[1][0] && l.at[0][1] === l.at[1][1] && l.at[1][1] > l.at[2][1] && l.at[2][0] < l.at[3][0], 'read from the left, the upper two first');
-    assert.equal(pose(['HAPPY', 'NEW', 'YEAR', '2027'], wide(16 / 9)), '3,3', 'large, NEW and YEAR on one line');
-    assert.equal(pose(['HAPPY', 'NEW', 'YEAR', '2027'], wide(9 / 19.5)), '4,1', 'a phone upright: words one under the other');
-    assert.ok(layoutOf(['HAPPY', 'NEW', 'YEAR', '2027'], wide(16 / 9)).k >= 1.5 * layoutOf(['HAPPY', 'NEW', 'YEAR', '2027'], wide(9 / 19.5)).k);
+    assert.equal(layoutOf.length, 1, 'nothing about the window or the device goes in');
+    const phone = 9 / 19.5 * Math.tan(24 * Math.PI / 180) / 0.0148;                       // how far it sees to either side, in dots, on a floor with a narrow view (48 degrees)
+    for (const parts of [[...'新年快樂'], [...'恭喜發財'], ['HAPPY', 'NEW', 'YEAR', '2027'], ['HAPPY', 'NEW', 'YEAR', '2088']]) {
+      const l = layoutOf(parts), latin = parts.length === 4 && parts[0] === 'HAPPY';
+      assert.ok(l.half < 0.98 * phone && l.half > 0.9 * phone, `${parts}: ${l.half} of ${phone}`);
+      const rows = [...new Set(l.at.map((p) => p[1]))];
+      assert.equal(rows.length, latin ? 4 : 2);
+      assert.deepEqual(rows, [...rows].sort((a, b) => b - a), 'read from the top');
+      if (!latin) assert.ok(l.at[0][0] < l.at[1][0] && l.at[0][1] === l.at[1][1] && l.at[2][0] < l.at[3][0], 'two and two, from the left');
+    }
     // the pictures are flat and hardly scattered; every character has one, and no two of them the same
     for (const [c, g] of Object.entries(GLYPHS)) assert.ok(g.every((r) => /^[#.]+$/.test(r) && r.length === g[0].length) && g.some((r) => r.includes('#')), c);
     assert.equal(new Set(Object.values(GLYPHS).map((g) => g.join('/'))).size, Object.keys(GLYPHS).length - 1, 'O and 0 look alike');
@@ -1186,15 +1185,16 @@ describe('New Year fireworks', () => {
   });
 
   test('everybody sees the same at the same moment, however long the page has been open', async () => {
-    const { createFireworks, SIDES, SLOTS, wordsOf } = await fw(), midnight = core.jstToMs(2027, 1, 1), v = (value) => ({ value });
+    const { createFireworks, SHAPES, SIDES, SLOTS, wordsOf } = await fw(), midnight = core.jstToMs(2027, 1, 1), v = (value) => ({ value });
     class Attribute { constructor(array, size) { this.array = array; this.size = size; } }
     class Geometry { attributes = {}; setAttribute(n, a) { this.attributes[n] = a; } setIndex(i) { this.index = i; } dispose() {} }
     class Texture { constructor(data) { this.image = { data }; } dispose() {} }
     class Material { constructor(o) { Object.assign(this, o); } dispose() {} }
     class Mesh { constructor(geometry, material) { Object.assign(this, { geometry, material }); } add(m) { this.child = m; } removeFromParent() {} }
     const THREE = { InstancedBufferGeometry: Geometry, BufferAttribute: Attribute, InstancedBufferAttribute: Attribute, DataTexture: Texture, ShaderMaterial: Material, Mesh };
-    const page = (qualityName, options) => createFireworks(THREE, {
-      qualityName, preset: { floor: 1, hasProjection: true }, camera: { projectionMatrix: { elements: [1] } }, meteorUniforms: { uViewport: v(null) }, _w: (d) => d,
+    const screen = (aspect, fov) => ({ projectionMatrix: { elements: [1 / (aspect * Math.tan(fov * Math.PI / 360))] } });
+    const page = (qualityName, options, camera = screen(16 / 9, 60)) => createFireworks(THREE, {
+      qualityName, preset: { floor: 1, hasProjection: true }, camera, meteorUniforms: { uViewport: v(null) }, _w: (d) => d,
       uniforms: { uPxScale: v(1), uCloudSigma: v(0), uFFogK: v(0), uFFogAbove: v(0) }
     }, options);
     const drawn = (f, mesh = f.mesh) => {        // all the shader is given; in a slot with no brightness it draws nothing, whatever is left there
@@ -1217,6 +1217,29 @@ describe('New Year fireworks', () => {
       assert.equal(words.shells.filter((x, i) => i % 32 === 11 && x > 0).length, SIDES * wordsOf(2027).filter((w) => t >= w.burst - w.lift && t <= w.burst + w.life).length, `${t} s`);
     }
     assert.ok(crowded >= 5);
+    // a wide screen, a phone upright, on its side and turned in the middle of a greeting, a narrow window: the same picture on each, on every quality level
+    const TIERS = ['high', 'medium', 'low', 'mobile', 'minimal'], turned = screen(9 / 19.5, 76);
+    const views = [...TIERS.map((q) => page(q)), ...[[9 / 19.5, 60], [19.5 / 9, 60], [9 / 21, 40], [32 / 9, 75]].map((s) => page('mobile', undefined, screen(...s))), page('high', undefined, turned)];
+    for (const t of [0.9, 2, 3.3, 4.4, 6.2, 7.3, 8.8, 9.9, 120.37, 577]) {
+      if (t > 3) turned.projectionMatrix = screen(19.5 / 9, 60).projectionMatrix;
+      for (const f of views) f.update(midnight + t * 1000);
+      for (const f of views.slice(1)) for (const m of [(x) => x.mesh, (x) => x.mesh.child]) assert.deepEqual(drawn(f, m(f)).shells, drawn(views[0], m(views[0])).shells, `${t} s`);
+    }
+    // fewer stars make the same drawing: dot for dot where a phone has it, just as large and as bright, and gone at the same moment
+    const parts = (f, mesh, rows) => { const d = drawn(f, mesh), n = d.stars.length / 12 / rows; return { ...d, n, per: d.star.findIndex((x, i) => i % 2 === 1 && x === 1) >> 1 }; };
+    const rows = new Set(wordsOf(2027).map((w) => w.text)).size, whole = parts(views[0], views[0].mesh.child, rows), few = parts(views[3], views[3].mesh.child, rows);
+    const extra = whole.per - whole.n; let same = 0, sparks = 0;
+    assert.ok(extra === 1 && few.per - few.n === extra && few.n < whole.n);
+    for (let row = 0; row < rows; row++) for (let k = 0; k < few.n; k++) {
+      const a = few.stars.slice((row * few.n + k) * 12, (row * few.n + k + 1) * 12), b = whole.stars.slice((row * whole.n + k) * 12, (row * whole.n + k + 1) * 12);
+      if (a[10] === 1) { assert.deepEqual(a, b); same++; } else if (a[8] > 0) sparks++;
+    }
+    assert.ok(same > 20 * sparks);
+    for (const slot of [0, 5]) for (let k = 0; k < few.per; k++) assert.deepEqual(few.rnd.slice((slot * few.per + k) * 4, (slot * few.per + k + 1) * 4), whole.rnd.slice((slot * whole.per + k) * 4, (slot * whole.per + k + 1) * 4));
+    for (const id of ['dahlia', 'palm', 'spider', 'crossette', 'thousand', 'spinners']) {      // as many arms or small bursts on every level
+      const S = SHAPES.find((x) => x.id === id), arms = views.slice(0, TIERS.length).map((f) => { const n = drawn(f).stars.length / 12 / SHAPES.length; return new Set(Array.from({ length: n }, (_, i) => S.make(i, n, () => 0.5)).filter((x) => x.size !== 0).map((x) => x.at.map((c) => c.toFixed(4)).join())).size; });
+      assert.equal(new Set(arms).size, 1, `${id}: ${arms}`);
+    }
     // what is drawn at the fullest moments: words add little, and at no time more than the show has without them at its end
     const most = (f) => { let sum = 0; for (let t = -3; t < 606; t += 0.25) { f.update(midnight + t * 1000); if (f.mesh.visible) sum = Math.max(sum, f.mesh.geometry.instanceCount + (f.mesh.child.visible ? f.mesh.child.geometry.instanceCount : 0)); } return sum; };
     for (const [tier, stars] of [['high', 146], ['mobile', 78]]) {
