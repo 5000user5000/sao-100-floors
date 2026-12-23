@@ -13,6 +13,10 @@ Thumbs.db
 *.wav.tmp
 *.blend1
 
+# Generated modeling outputs and loaded modeling skill
+out/
+.github/skills/anime-3d-modeling/
+
 # Built from the shared UI sources / trailer assets during the Pages build
 /docs/shared/aincrad-ui/aincrad-ui.zip
 /docs/media/
