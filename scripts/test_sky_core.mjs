@@ -1114,7 +1114,7 @@ describe('New Year fireworks', () => {
   const datesOf = (s, from = 1970, n = 1000) => Array.from({ length: n }, (_, k) => from + k).filter((y) => s.day(y)), yearsOf = (s) => { const soon = datesOf(s, 2027, 33); return soon.length ? soon : datesOf(s); };
   const less = (s) => yearsOf(s).slice(0, 1).flatMap((y) => s.words?.(y) ?? []).map((_, k) => ({ ...s, words: (y) => s.words(y).filter((_g, i) => i !== k) }));
   const same = (s) => JSON.stringify([s.id, ...yearsOf(s).slice(0, 3).map((y) => [y, s.day(y), s.words?.(y) ?? []])]);
-  const nights = [...new Map([night, ...less(night), bare, other, ...once, never, ...core.FIREWORK_SHOWS, ...core.FIREWORK_SHOWS.flatMap(less)].map((s) => [same(s), s])).values()];      // each only once
+  const nights = [...new Map([night, ...less(night), bare, other, ...once, never, ...[...once, never].flatMap(less), ...core.FIREWORK_SHOWS, ...core.FIREWORK_SHOWS.flatMap(less)].map((s) => [same(s), s])).values()];      // each only once
   test('are loaded from 12-31 23:55 to 01-01 00:11 JST, every year', () => {
     for (const y of [2027, 2028, 2041]) {
       const a = core.jstToMs(y, 1, 1) - 300e3, b = core.jstToMs(y, 1, 1, 0, 11);
@@ -1164,7 +1164,7 @@ describe('New Year fireworks', () => {
   test('the show starts at midnight, brings every kind, ends inside its window, and never flashes more than three times a second', async () => {
     const { SHAPES, PALETTES, KINDS, SITES, SIDES, SLOTS, SHOW_S, wordsOf, showOf } = await fw();
     const kind = (s) => s.shape * PALETTES.length + s.palette, orders = new Set();
-    for (const [y, tonight] of [...[2027, 2028, 2029, 2030, 2041].map((y) => [y, night]), ...nights.slice(1).flatMap((n) => [2027, 2029, 2035].map((y) => [y, n]))]) {
+    for (const [y, tonight] of [...[2027, 2028, 2029, 2030, 2041].map((y) => [y, night]), ...nights.slice(1).flatMap((n) => yearsOf(n).filter((_, k) => [0, 2, 8].includes(k)).map((y) => [y, n]))]) {
       const show = showOf(y, tonight), words = wordsOf(y, tonight), ends = new Array(SLOTS).fill(-Infinity), b = [...show].sort((p, q) => p.burst - q.burst);
       assert.deepEqual(showOf(y, tonight), show, 'the same on every floor');
       if (tonight === night) orders.add(b.map(kind).join());
@@ -1204,7 +1204,7 @@ describe('New Year fireworks', () => {
     const { SHAPES, SHOW_S, showOf } = await fw(), drawn = (s) => !!SHAPES[s.shape].face, id = (s) => SHAPES[s.shape].id;
     assert.deepEqual(SHAPES.filter((s) => s.face).map((s) => s.id), ['heart', 'smile', 'star', 'butterfly', 'blossom', 'snowflake']);
     for (let y = 2027; y < 2047; y++) {
-      const show = showOf(y), share = show.filter(drawn).length / show.length;
+      const show = showOf(y, night), share = show.filter(drawn).length / show.length;
       assert.ok(share > 0.08 && share < 0.12, `${y}: ${(share * 100).toFixed(1)} %`);
       for (const [by, least] of [['launch', 1], ['burst', 7]]) {      // others between two drawings, as they rise and as they open
         const l = by === 'burst' ? [...show].sort((p, q) => p.burst - q.burst) : show, at = l.flatMap((s, i) => (drawn(s) ? [i] : []));
@@ -1217,7 +1217,7 @@ describe('New Year fireworks', () => {
   });
 
   test('drawings and rings come out a little untidy, each in its own way, and never edge-on', async () => {
-    const { SHAPES, KINDS, PALETTES, showOf, starTable } = await fw(), show = showOf(2027), D = 180 / Math.PI;
+    const { SHAPES, KINDS, PALETTES, showOf, starTable } = await fw(), show = showOf(2027, night), D = 180 / Math.PI;
     const loose = SHAPES.filter((s) => s.loose).map((s) => s.id);
     assert.deepEqual(loose, ['saturn', 'ring', 'two rings', 'heart', 'smile', 'star', 'butterfly', 'blossom', 'snowflake']);
     assert.ok(SHAPES.every((s) => s.loose >= 0 && s.loose <= 1));
@@ -1302,7 +1302,7 @@ describe('New Year fireworks', () => {
     assert.equal(core.fireworksNear(at, [{ day: () => null }]), null);
     assert.equal(core.fireworksNear(NaN), null);
     const kinds = (l) => l.map((s) => `${s.shape}/${s.palette}`), a = kinds(showOf(2027, other));
-    assert.ok(new Set(a).size === KINDS && a.join() !== kinds(showOf(2027)).join(), 'a show of its own');
+    assert.ok(new Set(a).size === KINDS && a.join() !== kinds(showOf(2027, night)).join(), 'a show of its own');
   });
 
   /** Fireworks without a browser: { page(quality, options, camera) makes some, by default for the test's own night, drawn(them) is all the shader gets }. */
@@ -1399,7 +1399,7 @@ describe('New Year fireworks', () => {
   // opens: so all those moments are looked at, none in between. The years are the next two and those that are the worst of
   // 2027 to 2059, which have 17, 26, 34, 43 and 77 % more.
   test('with these two greetings the fullest moment has only so many more dots than without, on every quality level', async () => {
-    const { page, lit, wordsOf, showOf, SLOTS } = await stage();
+    const { page, lit, wordsOf, showOf } = await stage();
     const fullest = (quality, y, n, plan = showOf) => {
       const f = page(quality, { nights: [n], plan }), at = core.jstToMs(y, 1, 1), layers = [[f.mesh, 2], [f.mesh.child, 1]]; let top = 0, dots;
       for (const t of [...plan(y, n), ...wordsOf(y, n)].flatMap((s) => [s.burst - s.lift, s.burst]).filter((t) => t > -3)) {
@@ -1413,9 +1413,10 @@ describe('New Year fireworks', () => {
       const all = fullest(quality, y, night), without = fullest(quality, y, bare);
       assert.ok(all <= without * (1 + more), `${quality} ${y}: ${all} dots with words, ${without} without`);
     }
-    // and it would be seen: four more full shells with the last word of the last English greeting, and nowhere else
-    const crowded = (y, n) => { const show = showOf(y, n), w = wordsOf(y, night).findLast((x) => x.text === String(y)); return [...show, ...[1, 2, 3, 4].map((k) => ({ ...show.at(-1), burst: w.burst, slot: SLOTS - k }))].sort((a, b) => a.burst - a.lift - b.burst + b.lift); };
-    assert.ok(fullest('high', 2027, night, crowded) > fullest('high', 2027, bare) * 1.2, 'more dots in the last minute only');
+    // and the last minute is looked at like the rest: one shell early on and four of the same ten seconds before the end
+    const one = showOf(2027, night).at(-1), early = { ...one, burst: 10, slot: 0 }, late = [0, 1, 2, 3].map((slot) => ({ ...one, burst: 590, slot }));
+    const dots = fullest('high', 2027, bare, () => [early]);
+    assert.ok(dots > 1); assert.equal(fullest('high', 2027, bare, () => [early, ...late]), 4 * dots, 'the last minute is the fullest');
   });
 
   test('a greeting that cannot be written is left out, named once, and all the rest goes on', async () => {
