@@ -19,3 +19,11 @@
 - 去掉：所有貼圖、頭髮、衣服、鞋子、腳、口腔。
 - 產生方式：`python -I scripts/extract_floor_024_folk_base.py Base_Male.vrm scripts/data/floor_024_folk_male.npz`
 - 使用者：`scripts/build_floor_024_folk.py`。其他 VRoid 範例（AvatarSample A 到 C 等）條款不同，不可加入。
+
+## 動漫風格 NPC 貼圖
+
+`anime_npcs/` 的六張手繪風格圖（頭髮、虹膜、圍裙、亞麻布、皮革、褲料）由 Codex 的圖像生成功能製作，沒有取自其他作品。
+
+- 使用者：`scripts/build_anime_npcs.py`。
+- 重做模型：`blender -b --factory-startup --python-exit-code 1 -P scripts/build_anime_npcs.py -- smith`，輸出 `docs/shared/models/npcs/npc_female_blacksmith_lisbeth_anime.glb`。
+- 顯示：配合 `docs/shared/anime/anime-material.js` 與 `docs/shared/outline/outline.js`。
