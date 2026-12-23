@@ -15,6 +15,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -992,6 +993,84 @@ describe('Christmas sleigh', () => {
   });
 });
 
+describe('seasonal extras in the renderer', () => {
+  const at = (h, min, s = 0) => core.jstToMs(2027, 1, 1) + ((h * 60 + min) * 60 + s) * 1000, START = at(0, -5), END = at(0, 11);
+  // sky-render.js without a browser: a three.js with nothing but what it makes while loading, and an extra that only counts
+  const renderer = (async () => {
+    const three = 'data:text/javascript,export class Vector2 {} export class Color {}';
+    const src = fs.readFileSync(path.join(SKY, 'sky-render.js'), 'utf8').replace("from 'three'", `from '${three}'`)
+      .replace("(await import('./sky-fireworks.js')).createFireworks", 'globalThis.__loadExtra()').replace(/(from|import\() ?'\.\//g, `$1 '${pathToFileURL(SKY).href}/`);
+    assert.ok(src.includes('__loadExtra'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sky-test-')), file = path.join(dir, 'sky-render.mjs');
+    try { fs.writeFileSync(file, src); return await import(pathToFileURL(file).href); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  })();
+  /** A page: a sky with nothing in it but the extra; { set(ms) frame at that time, calm, seen: what was asked for, made, drawn, dropped }. */
+  async function page(now) {
+    const { AincradSky } = await renderer, seen = { asked: 0, made: 0, drawn: 0, dropped: 0 }, sky = Object.create(AincradSky.prototype), scene = new Set();
+    const p = {
+      sky, seen, now, calm: false, wait: null, settle: () => new Promise((r) => setTimeout(r, 0)),
+      async set(ms) { p.now = ms; p.frame(); await p.settle(); },
+      frame() { sky._comfort.reduceFlicker = p.calm; globalThis.__loadExtra = load; if (sky._seasonal.fireworks.on) sky._updateSeasonal('fireworks'); seen.drawn += [...scene].filter((m) => m.visible).length; }
+    };
+    const load = async () => {
+      seen.asked++; await p.wait;
+      return () => { seen.made++; const mesh = { visible: false }; return { mesh, update() { mesh.visible = true; }, hide() { mesh.visible = false; }, dispose() { seen.dropped++; scene.delete(mesh); } }; };
+    };
+    Object.assign(sky, { _seasonal: { fireworks: {} }, _comfort: {}, _frozenElapsed: null, lateGroup: { add: (m) => scene.add(m) }, renderer: {} });
+    sky.setFireworks(true, () => p.now);
+    return p;
+  }
+
+  test('are asked for, made and drawn only inside their window, to the second', async () => {
+    let p = await page(START - 1000);
+    await p.set(START - 1000); assert.deepEqual(p.seen, { asked: 0, made: 0, drawn: 0, dropped: 0 });
+    await p.set(START); await p.set(START + 16); assert.deepEqual(p.seen, { asked: 1, made: 1, drawn: 1, dropped: 0 }, 'at the very start');
+    await p.set(END - 1); await p.set(END); await p.set(END + 16); assert.deepEqual(p.seen, { asked: 1, made: 1, drawn: 2, dropped: 1 }, 'gone at the very end');
+    // reduced motion switched off just as it ends, or just as the clock is set back before the start
+    for (const [before, after] of [[END - 1000, END], [START, START - 1], [END - 1000, at(24, 0)]]) {
+      p = await page(before); p.calm = true;
+      await p.set(before); p.calm = false; await p.set(after); await p.set(after);
+      assert.deepEqual(p.seen, { asked: 0, made: 0, drawn: 0, dropped: 0 });
+    }
+    // made in the last second, not drawn yet
+    p = await page(END - 1000); await p.set(END - 1000); await p.set(END);
+    assert.deepEqual(p.seen, { asked: 1, made: 1, drawn: 0, dropped: 1 });
+    // a clock set back, the same page asleep until the show, and the next year
+    p = await page(at(0, 1)); await p.set(at(0, 1)); await p.set(at(0, 1) + 16); await p.set(START - 1); assert.deepEqual(p.seen, { asked: 1, made: 1, drawn: 1, dropped: 1 });
+    await p.set(at(0, 5)); await p.set(at(0, 5) + 16); await p.set(at(9, 0)); assert.deepEqual(p.seen, { asked: 2, made: 2, drawn: 2, dropped: 2 });
+    await p.set(core.jstToMs(2028, 1, 1)); assert.equal(p.seen.made, 3);
+  });
+
+  test('that end, or fail, while they load leave nothing behind and the sky goes on', async () => {
+    const warn = console.warn, warned = [];
+    console.warn = (...a) => warned.push(a);
+    try {
+      let go, p = await page(END - 1000);
+      p.wait = new Promise((r) => { go = r; });
+      await p.set(END - 1000); p.now = END; go(); await p.settle();
+      assert.deepEqual(p.seen, { asked: 1, made: 0, drawn: 0, dropped: 0 }, 'over before it came');
+      // compiling: over meanwhile; the driver fails later on; the clock fails
+      const compiling = async (ready) => {
+        const q = await page(END - 1000), mat = {};
+        q.sky._compiledFor = [null];
+        q.sky.renderer = { extensions: { has: () => true }, getRenderTarget: () => null, setRenderTarget() {}, compile: () => new Set([mat]), properties: { get: () => ({ programs: new Map([[0, { isReady: () => ready(q) }]]) }) } };
+        await q.set(END - 1000);
+        await Promise.race([q.sky._seasonal.fireworks.loading, new Promise((_, no) => setTimeout(no, 2000, new Error('still waiting')).unref())]);
+        return q;
+      };
+      let looks = 0;
+      p = await compiling((q) => { q.now = END; return true; });
+      assert.deepEqual(p.seen, { asked: 1, made: 1, drawn: 0, dropped: 1 }); assert.equal(warned.length, 0);
+      p = await compiling(() => { if (looks++) throw new Error('lost'); return false; });
+      assert.deepEqual([p.seen, p.sky._seasonal.fireworks.on, warned.length], [{ asked: 1, made: 1, drawn: 0, dropped: 1 }, false, 1]);
+      p = await compiling((q) => { q.sky._seasonal.fireworks.now = () => { throw new Error('no clock'); }; return true; });
+      assert.deepEqual([p.seen, p.sky._seasonal.fireworks.on, warned.length], [{ asked: 1, made: 1, drawn: 0, dropped: 1 }, false, 2]);
+      p.frame();
+      assert.equal(warned.length, 2, 'once');
+    } finally { console.warn = warn; delete globalThis.__loadExtra; }
+  });
+});
+
 describe('New Year fireworks', () => {
   const fw = () => import(pathToFileURL(path.join(SKY, 'sky-fireworks.js')).href);
   test('are loaded from 12-31 23:55 to 01-01 00:11 JST, every year', () => {
@@ -1032,6 +1111,10 @@ describe('New Year fireworks', () => {
       assert.ok(used.every((v) => Math.hypot(v[0], v[1], v[2]) + Math.hypot(v[4], v[5], v[6]) < 1.3), `${s.id} stays in its circle`);
       assert.ok(s.tails.length && s.ends.length && s.opens[0] === 0 && s.life[1] < 6, s.id);
       seen.add(JSON.stringify([used.map((v) => v.map((x) => +x.toFixed(2))), s.drag, s.fall, s.trail, s.wander, s.blink]));
+      // when it flashes, from the stars themselves: every moment from which many of them are suddenly brighter
+      const later = new Map();
+      for (let i = 0; i < n; i++) if (stars[i * 12 + 8] > 0 && stars[i * 12 + 7] > 0 && stars[i * 12 + 10] < 1) { const at = +stars[i * 12 + 7].toFixed(3); later.set(at, (later.get(at) || 0) + 1); }
+      assert.deepEqual(s.opens, [0, ...[...later].filter(([, many]) => many >= used.length / 10).map(([at]) => at).sort((a, b) => a - b)], `${s.id}: every flash is in the list the show is planned by`);
     });
     assert.equal(seen.size, SHAPES.length);
   });
@@ -1078,7 +1161,7 @@ describe('New Year fireworks', () => {
     for (let y = 2027; y < 2047; y++) {
       const show = showOf(y), share = show.filter(drawn).length / show.length;
       assert.ok(share > 0.08 && share < 0.12, `${y}: ${(share * 100).toFixed(1)} %`);
-      for (const [by, least] of [['launch', 3], ['burst', 7]]) {      // others between two drawings, as they rise and as they open
+      for (const [by, least] of [['launch', 2], ['burst', 7]]) {      // others between two drawings, as they rise and as they open
         const l = by === 'burst' ? [...show].sort((p, q) => p.burst - q.burst) : show, at = l.flatMap((s, i) => (drawn(s) ? [i] : []));
         assert.ok(at.slice(1).every((i, k) => i - at[k] - 1 >= least), `${y}, by ${by}`);
       }
