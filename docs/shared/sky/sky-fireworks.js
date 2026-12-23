@@ -216,21 +216,20 @@ export function wordsOf(year, show = FIREWORK_SHOWS[0]) {
  * The pictures of the given texts as rows of a star table: { data, n (stars in a row), rows: text → row }. No two dots
  * are equally large, bright or exactly in place, and from the lower edges sparks fall. They are `more` stars in every
  * row; without any, a few dots from the middle of a level or upright stroke give up their place, so the count stays
- * the same (a slanted or a short one has too few dots to miss any).
+ * the same (a slanted or a short one has too few dots to miss any, and a character of many strokes gives fewer).
  */
 export function wordTable(texts, more = 0) {
   const set = [...new Set(texts)], n = Math.max(1, ...set.map((t) => pictureOf(t).dots.length)) + more, data = new Float32Array(n * 3 * Math.max(set.length, 1) * 4);
   set.forEach((t, row) => {
-    const { dots } = pictureOf(t), r = mulberry32(dots.length * 977 + 5), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), spare = new Set();
-    const step = Math.min(...dots.map((d) => Math.min(...dots.map((e) => (e === d ? 9 : far(e, d))))));
+    const { dots, low } = pictureOf(t), r = mulberry32(dots.length * 977 + 5), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), spare = new Set();
     if (!more) for (const [, d] of dots.map((d) => [r(), d]).sort((a, b) => a[0] - b[0])) {
-      const l = dots.filter((e) => e !== d && far(e, d) < 1.9), inner = l.length === 2 && l.every((e) => far(e, d) < 1.2 * step && dots.some((o) => far(o, [2 * e[0] - d[0], 2 * e[1] - d[1]]) < 0.4 * step)) && Math.hypot(l[0][0] + l[1][0] - 2 * d[0], l[0][1] + l[1][1] - 2 * d[1]) < 0.5;
-      if (inner && spare.size < 4 && [...spare].every((e) => far(e, d) > 4)) spare.add(d);
+      const l = dots.filter((e) => e !== d && far(e, d) < 1.9), inner = l.length === 2 && l.every((e) => far(e, d) < 1.2 && dots.some((o) => far(o, [2 * e[0] - d[0], 2 * e[1] - d[1]]) < 0.4)) && Math.hypot(l[0][0] + l[1][0] - 2 * d[0], l[0][1] + l[1][1] - 2 * d[1]) < 0.5;
+      if (inner && spare.size < (dots.length > 74 ? 2 : 4) && [...spare].every((e) => far(e, d) > 4)) spare.add(d);
     }
     const edge = dots.filter(([x, y]) => !dots.some(([a, b]) => Math.abs(a - x) < 0.8 && y - b > 0.2 && y - b < 1.7));
     let i = 0;
     const put = (x, y, size, light, kind) => data.set([x / UNIT, y / UNIT, 0, 0, 0, 0, 0, 0, size * 24 / UNIT, light, kind, 0.38 / UNIT], (row * n + i++) * 12);
-    for (const d of dots) { const size = 0.7 + 0.56 * r() ** 1.4, light = 0.6 + 0.75 * r(); if (!spare.has(d)) put(d[0], d[1], size, light, 1); }
+    for (const d of dots) { const size = low ? 0.7 + 0.56 * r() ** 1.4 : 0.78 + 0.42 * r(), light = 0.6 + 0.75 * r(); if (!spare.has(d)) put(d[0], d[1], size, light, 1); }
     for (let k = more || spare.size; k > 0; k--) { const [x, y] = edge[Math.floor(r() * edge.length)]; put(x, y - 0.4, 0.5 + 0.35 * r(), 1, 2); }
   });
   return { data, n, rows: new Map(set.map((t, row) => [t, row])) };
