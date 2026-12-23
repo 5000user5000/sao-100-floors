@@ -307,13 +307,13 @@ def bib(f, over, art, frame):
     return p, faces
 
 
-def gloves(f, color, art):
+def gloves(f, color, art=None, sides=("left", "right"), cuffs=True):
     """Leather over the hands and a stiff turned cuff on the forearm."""
     first = len(f.rects)
     v = levels(f.body)
-    f.shell(("body", "hand"), [lambda q: np.abs(q[:, 0]) - (v["hand"] - .030)], .0030, f.rect(230, 130, leather(color)), smooth=1, line=4, rim=0)
-    rect = f.rect(150, 70, leather(color, lambda s: [("2E1A12", np.exp(-((s.v - .09) / .012) ** 2)), ("2E1A12", np.exp(-((s.v - .55) / .010) ** 2))]))
-    for side in ("left", "right"):
+    f.shell(("body", "hand"), [lambda q: (np.abs(q[:, 0]) if len(sides) > 1 else q[:, 0] * (1 if "left" in sides else -1)) - (v["hand"] - .030)], .0030, f.rect(230, 130, leather(color)), smooth=1, line=4, rim=0)
+    rect = cuffs and f.rect(150, 70, leather(color, lambda s: [("2E1A12", np.exp(-((s.v - .09) / .012) ** 2)), ("2E1A12", np.exp(-((s.v - .55) / .010) ** 2))]))
+    for side in sides if cuffs else ():
         _, centre, d, flesh = f.body.limb([side + j for j in ("Shoulder", "UpperArm", "LowerArm", "Hand")], 2.50, 3.04, 7)
         a, rows, middles = np.linspace(0, 2 * np.pi, 20, endpoint=False), [], []
         for t, out in ((.03, .007), (.0, .022), (.04, .025), (.35, .017), (.75, .010), (.98, .008), (1, .001)):
@@ -325,7 +325,8 @@ def gloves(f, color, art):
         tag = ".L" if side == "left" else ".R"
         w = f.body.weights_near(np.array(middles), count=12, only=["LowerArm" + tag, "Hand" + tag])
         f.grid(np.array(rows), rect, np.repeat(w, len(a), 0), closed=True)
-    surface(f, first, art, .16, 1.4)
+    if art:
+        surface(f, first, art, .16, 1.4)
 
 
 def pouch(f, c, half, rect, axes):
