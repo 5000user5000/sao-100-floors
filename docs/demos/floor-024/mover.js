@@ -1,6 +1,6 @@
 // How fast and where the player goes, and which way the body looks. No DOM and no Three.js here.
 export const speeds = {walk:2.8,run:6,combat:{forward:3.2,side:2.8,back:2.2}};
-export const dodge = {length:3.2,steps:24,cooldown:42,safe:[3,14]};
+export const dodge = {length:3.2,steps:24,cooldown:42,safe:[0,23]};
 const runFrom = .92, runUntil = .85, gain = 1/.15; // a stick pushed this far runs; full speed is reached within 0.15 s
 
 export const near = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
