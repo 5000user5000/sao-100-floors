@@ -10,7 +10,7 @@ import { installToneMapping, Post } from './post.js';
 import { BODY, World, Walker } from './physics.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
-import { createFolk, loadGate } from './folk.js';
+import { createFolk, loadBoard, loadGate } from './folk.js';
 import { BLOB } from './blob.js';
 import { createUi, loadPrefs } from './ui.js';
 import { PLACES, THINGS, VIEWS, ZONES, zoneAt } from './places.js';
@@ -130,7 +130,7 @@ function relock() {
 const viewButton = () => { if (!qa) ui.resume(true, playing ? 'leaveView' : 'enter'); };
 
 const picks = createInteractTargets({ range: 3, margin: .6, blocked: () => !enabled() });
-let world, body, walker, folk, last = 0, eye = BODY.eye, lift = 0, dip = 0, dipV = 0, bob = 0, stride = 0, wind = 6, gust = 0, zone = null, clock = 0;
+let world, body, walker, folk, board, last = 0, eye = BODY.eye, lift = 0, dip = 0, dipV = 0, bob = 0, stride = 0, wind = 6, gust = 0, zone = null, clock = 0;
 const fwd = new THREE.Vector3(), wish = new THREE.Vector3(), lookAt = new THREE.Vector3();
 
 function act(a) {
@@ -252,7 +252,7 @@ function simulate(dt) {
   if (z !== zone) { zone = z; ui.zone(z); audio.music(z.music); }
   if (lines && lines.at.distanceToSquared(walker.pos) > 30) { lines = null; ui.talk(''); }
   picks.update([
-    ...THINGS.map((o) => ({ id: o.id, distance: lookAt.set(...o.at).sub(walker.pos).setY(0).length(), range: o.range, prompt: o.id, use: () => speak(o) })),
+    ...THINGS.filter((o) => !o.needs || board).map((o) => ({ id: o.id, distance: lookAt.set(...o.at).sub(walker.pos).setY(0).length(), range: o.range, prompt: o.id, use: () => speak(o) })),
     ...(folk?.list ?? []).filter((n) => n.text).map((n) => ({ id: n.id, distance: n.o.position.distanceTo(walker.pos), range: 2.6, prompt: n.id, use: () => speak(n, n.id) }))
   ].filter((o) => o.distance <= o.range));
   const cur = lines ? null : picks.current, o = cur && (THINGS.find((x) => x.id === cur.id) ?? folk.list.find((x) => x.id === cur.id));
@@ -273,6 +273,7 @@ function frame(now) {
   const at = framed || qa || !walker ? camera.position : walker.pos;
   if (framed || qa) camera.getWorldDirection(fwd);
   folk?.update(dt, at);
+  board?.update(at);
   world.update(calm() ? dt * .35 : dt, at, fwd, wind / 6.5, third && playing && !framed && tier === 'high');
   audio.wind(wind, zone?.shelter ?? 0, zone?.edge ?? .5);
   draw();
@@ -303,10 +304,14 @@ function play() {
   if (!seen) { seen = true; loadLate(); }
 }
 async function loadLate() {
-  // 進場後才下載的共用模型：轉移門與鎮民；失敗不影響場景本身
+  // 進場後才下載的共用模型：轉移門、鎮民與佈告欄；失敗不影響場景本身
   try { await loadGate(scene, world.info.gate); world.refresh(walker.pos, fwd); } catch (e) { console.warn('teleport gate', e); }
-  folk = createFolk(scene, body, coarse);
+  const fine = !coarse && tier !== 'low';                           // 佈告欄與鐵匠面數高，手機與低畫質不下載
+  folk = createFolk(scene, body, coarse, fine);
   try { await folk.load(); } catch (e) { console.warn('townsfolk', e); }
+  if (!fine) return;
+  const b = THINGS.find((o) => o.id === 'board');
+  try { board = await loadBoard(scene, body, b.at, b.ry); world.refresh(walker.pos, fwd); } catch (e) { console.warn('quest board', e); }
 }
 
 try {

@@ -74,6 +74,7 @@ function waterMaterials(sky, uniforms, arrays) {
 /** 只在陰影圖出現的網格：主畫面數量為 0，畫陰影時才放出來。 */
 export function shadowOnly(im) {
   im.castShadow = true;
+  im.frustumCulled = false;                                        // 數量為 0 時算出的包圍球是空的，不能拿來剔除
   im.userData.n = im.count;
   im.count = 0;
   im.onBeforeShadow = () => { im.count = im.userData.n; };
@@ -256,7 +257,7 @@ export async function createWorld({ renderer, scene, camera, tier, mobile, onPro
       let n = 0;
       s.ball.forEach((b, i) => {
         const dx = b.center.dot(lx) - a, dy = b.center.dot(ly) - bb;
-        if (inLod(s, b) && Math.abs(dx) < R + b.radius && Math.abs(dy) < R + b.radius) s.cast.setMatrixAt(n++, s.cm[i]);
+        if (Math.abs(dx) < R + b.radius && Math.abs(dy) < R + b.radius) s.cast.setMatrixAt(n++, s.cm[i]);
       });
       s.cast.userData.n = n;
       s.cast.visible = n > 0;
