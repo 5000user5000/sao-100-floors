@@ -1544,6 +1544,7 @@ export class AincradSky {
     this._starIntro = 0;
     this._quickDrawn = false;
     this._drawSeen = { screen: false, target: null };
+    this._drawnTo = { screen: false, target: false };   // the full sky, all along: a floor may change where it draws once it has loaded
     this._envReady = true;                     // without progressive loading: compiled on first use (v0.2)
     if (!this._progressive || !this.renderer.compileAsync) { this._markReady(true); return; }
     this.lateGroup.visible = false;
@@ -1940,7 +1941,8 @@ export class AincradSky {
       this._quickDrawn = true;
       this._timing.firstFrameMs ??= now() - this._t0;
     };
-    this.skyMesh.onAfterRender = () => {
+    this.skyMesh.onAfterRender = (r) => {
+      this._drawnTo[r.getRenderTarget() ? 'target' : 'screen'] = true;
       this._timing.firstFrameMs ??= now() - this._t0;
       this._timing.fullFrameMs ??= now() - this._t0;
     };
@@ -2911,10 +2913,12 @@ export class AincradSky {
   async _compileExtra(mesh) {
     const r = this.renderer, mats = new Set();
     if (!r.compile || !this._parallelCompile()) return;
-    const prev = r.getRenderTarget();
+    const prev = r.getRenderTarget(), { screen, target: other } = this._drawnTo ?? {};
+    // for where the sky is drawn by now; not drawn yet: where the loading took it to be
+    const targets = screen || other ? [screen && null, other && this.lutReal].filter((t) => t !== false) : this._compiledFor ?? this._drawTargets();
     try {
-      for (const target of this._compiledFor ?? this._drawTargets()) {   // any render target stands for the floor's own
-        r.setRenderTarget(target && this.lutReal);
+      for (const target of targets) {
+        r.setRenderTarget(target && this.lutReal);                      // any render target stands for the floor's own
         for (const m of r.compile(mesh, this.camera, this.scene)) mats.add(m);
       }
     } finally { r.setRenderTarget(prev); }

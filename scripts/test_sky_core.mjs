@@ -1069,6 +1069,26 @@ describe('seasonal extras in the renderer', () => {
       assert.equal(warned.length, 2, 'once');
     } finally { console.warn = warn; delete globalThis.__loadExtra; }
   });
+
+  test('are compiled for where the sky is drawn by now, not for where it was drawn while the floor loaded', async () => {
+    const own = { lut: true };                                       // stands for any render target of a floor's
+    for (const [drawnTo, loading, want] of [
+      [{ screen: false, target: true }, [null], [own]],              // its post-processing came later
+      [{ screen: true, target: false }, [{}], [null]],
+      [{ screen: true, target: true }, [null], [null, own]],
+      [{ screen: false, target: false }, [null], [null]],            // not drawn yet: the loading's guess
+      [{ screen: false, target: false }, [{}], [own]]
+    ]) {
+      const p = await page(START), before = {}, seen = []; let target = before;
+      Object.assign(p.sky, { _compiledFor: loading, _drawnTo: drawnTo, lutReal: own });
+      p.sky.renderer = { extensions: { has: () => true }, getRenderTarget: () => target, setRenderTarget(t) { target = t; }, compile() { seen.push(target); return new Set(); } };
+      await p.set(START); await p.sky._seasonal.fireworks.loading;
+      assert.deepEqual([seen.length, ...seen.map((t, i) => t === want[i])], [want.length, ...want.map(() => true)], JSON.stringify([drawnTo, loading]));
+      assert.equal(target, before, 'and the target of the floor is back');
+      assert.equal(p.seen.made, 1);
+    }
+    delete globalThis.__loadExtra;
+  });
 });
 
 describe('New Year fireworks', () => {
