@@ -1166,7 +1166,26 @@ addEventListener('keydown', (event) => {
 // ---- 散步模式（explore）：第一人稱 WASD／方向鍵＋拖曳環視＋碰撞 ----
 // 碰撞：鬥技場環牆（南北大道缺口可入）、大賭場圓體、石柱與棕櫚圓體；手機拖曳環視、雙擊前進。
 let inTower = false; // 塔頂龍戰模式：碰撞／地面高度／聲景切換（tower-arena.js）
-const DEV=parseDevFlag(location.search);const devState={fly:false,flyY:0,fps:0};if(DEV){const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;top:8px;z-index:99;background:rgba(0,0,0,.65);color:#7CFC00;font:12px monospace;padding:8px;border-radius:8px';d.innerHTML='<div id=devLine>DEV</div>'+DEV_TELEPORTS.map(t=>`<button data-dev-tp="${t.id}" style="margin:2px;min-height:32px">${t.label}</button>`).join('')+'<button id=devFly style="margin:2px;min-height:32px">✈️ 飛行 F</button>';document.body.appendChild(d);d.querySelectorAll('[data-dev-tp]').forEach(b=>b.onclick=()=>{const t=DEV_TELEPORTS.find(x=>x.id===b.dataset.devTp);explore.on=true;explore.pos.set(t.x,explore.pos.y,t.z);devState.flyY=0;});d.querySelector('#devFly').onclick=()=>devState.fly=!devState.fly;addEventListener('keydown',e=>{if(e.code==='KeyF')devState.fly=!devState.fly;});}
+const DEV = parseDevFlag(location.search);
+const devState = { fly: false, flyY: 0, fps: 0 };
+if (DEV) {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;background:rgba(0,0,0,.65);color:#7CFC00;font:12px monospace;padding:8px;border-radius:8px';
+  d.innerHTML = '<div id=devLine>DEV</div>'
+    + DEV_TELEPORTS.map(t => `<button data-dev-tp="${t.id}" style="margin:2px;min-height:32px">${t.label}</button>`).join('')
+    + '<button id=devFly style="margin:2px;min-height:32px">✈️ 飛行 F</button>';
+  document.body.appendChild(d);
+  d.querySelectorAll('[data-dev-tp]').forEach(b => b.onclick = () => {
+    const t = DEV_TELEPORTS.find(x => x.id === b.dataset.devTp);
+    explore.on = true;
+    explore.pos.set(t.x, explore.pos.y, t.z);
+    devState.flyY = 0;
+  });
+  d.querySelector('#devFly').onclick = () => devState.fly = !devState.fly;
+  addEventListener('keydown', e => {
+    if (e.code === 'KeyF') devState.fly = !devState.fly;
+  });
+}
 const explore = { on: false, yaw: 0, pitch: -.04, keys: new Set(), pos: new THREE.Vector3(0, 2.1, 58), lastDist: 0, turnBank: 0, vy: 0, jumpY: 0, grounded: true };
 // 跳躍物理：起跳速度由目標高度反推 v=sqrt(2gh)，g=18 手感較俐落，最高約 1.2m、滯空約 0.73s。
 const JUMP = { gravity: 18, height: 1.2, get v0() { return Math.sqrt(2 * this.gravity * this.height); } };
@@ -1379,7 +1398,19 @@ function updateExplore(dt) {
     explore.jumpY += explore.vy * dt;
     if (explore.jumpY <= 0) { explore.jumpY = 0; explore.vy = 0; explore.grounded = true; }
   }
-  explore.pos.y=groundEyeY+explore.jumpY+(DEV&&devState.fly?Math.max(0,devState.flyY):0);if(DEV){devState.fps=devState.fps*.9+(dt>0?1/dt:0)*.1;const el=document.getElementById('devLine');if(el)el.textContent=formatDevHud({x:explore.pos.x,y:explore.pos.y,z:explore.pos.z,fps:devState.fps,calls:renderer.info.render.calls,fly:devState.fly});}
+  explore.pos.y = groundEyeY + explore.jumpY + (DEV && devState.fly ? Math.max(0, devState.flyY) : 0);
+  if (DEV) {
+    devState.fps = devState.fps * .9 + (dt > 0 ? 1 / dt : 0) * .1;
+    const el = document.getElementById('devLine');
+    if (el) el.textContent = formatDevHud({
+      x: explore.pos.x,
+      y: explore.pos.y,
+      z: explore.pos.z,
+      fps: devState.fps,
+      calls: renderer.info.render.calls,
+      fly: devState.fly,
+    });
+  }
   // 第三人稱：鏡頭退到主角身後 4.6m，46 骨主角入鏡（無主角時退化為近第一人稱）。
   // Spring-Arm 鏡頭防穿牆：沿臂逐段探測碰撞體，撞牆自動縮距（解析式，零 raycast 成本）。
   let back = sharedFx.player?.group ? (typeof combat !== 'undefined' && combat.on ? 7.2 : 4.6) : 0; // 龍戰退後 7.2m 收進雙翼與影環
