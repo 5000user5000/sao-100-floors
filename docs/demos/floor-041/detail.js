@@ -168,7 +168,7 @@ export function createDetail(scene,dusk) {
       if(!pools.has(g)) pools.set(g,{g,mat,list:[],dirty:new Set()})
       return pools.get(g)
     })
-    item.parts.push({levels,matrix,color})
+    item.parts.push({levels,matrix,color,pool:null})
   }
   const dowel=new T.CylinderGeometry(1,1,1,6,1,true)
   function trim(house,g,box,material,matrix,color){
@@ -193,11 +193,13 @@ export function createDetail(scene,dusk) {
   function place(pool,slot,piece){
     pool.list[slot]=piece
     piece.slot=slot
+    piece.pool=pool
     pool.dirty.add(slot)
   }
   function drop(pool,piece){
     const end=pool.list.pop()
     if(end!==piece) place(pool,piece.slot,end)
+    piece.pool=null
   }
   function update(camera,forced){
     if(last.distanceToSquared(camera.position)<.25) return
@@ -216,8 +218,9 @@ export function createDetail(scene,dusk) {
       if(item.relief) item.relief.visible=item.level===0
       if(item.refresh && (i===3 || item.level===3)) blocks.add(item.refresh)
       for(const piece of item.parts){
-        const prev=piece.levels[i], next=piece.levels[item.level]
-        if(!item.pending && prev===next) continue
+        // Loading can add a part after its house has a level. Only a placed piece has a pool to leave.
+        const prev=piece.pool, next=piece.levels[item.level]
+        if(prev===next) continue
         if(prev){drop(prev,piece);changed.add(prev)}
         if(next){place(next,next.list.length,piece);changed.add(next)}
       }

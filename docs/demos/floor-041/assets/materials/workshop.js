@@ -3,19 +3,21 @@ import { TextureLoader } from '../../three.module.min.js'
 // Shared by the gallery and the batched coast. Treat the scan as linear
 // modulation data, preserving the original palette and all painted graphics.
 export const enabled = {value:1}
-const ready = {value:0}
+const ready = {value:0}, naturalReady = {value:0}
 const workshopMap={value:null}, naturalMap={value:null}
-async function readMap(name,uniform){
+async function readMap(name,uniform,loaded){
   const map=await new TextureLoader().loadAsync(new URL(name,import.meta.url).href)
   map.flipY=false
   map.anisotropy=1
   uniform.value=map
+  loaded.value=1
   return map
 }
 let scan
 export function loadWorkshop() {
-  return scan ??= Promise.all([readMap('./workshop.webp',workshopMap),readMap('./natural.webp',naturalMap)])
-    .then(maps=>{ready.value=1;return maps}).catch(()=>null)
+  // Each scan is optional, so one that fails leaves the other in use.
+  return scan ??= Promise.all([readMap('./workshop.webp',workshopMap,ready),readMap('./natural.webp',naturalMap,naturalReady)]
+    .map(map=>map.catch(()=>null)))
 }
 
 export function workshop(sh, coordinates, treatment, phong=false) {
@@ -23,6 +25,7 @@ export function workshop(sh, coordinates, treatment, phong=false) {
   sh.uniforms.workshopMap=workshopMap
   sh.uniforms.naturalMap=naturalMap
   sh.uniforms.workshopReady=ready
+  sh.uniforms.naturalReady=naturalReady
   sh.uniforms.workshopEnabled=enabled
   sh.vertexShader='varying vec3 craft;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
@@ -32,10 +35,11 @@ export function workshop(sh, coordinates, treatment, phong=false) {
   sh.fragmentShader=`
     varying vec3 craft;
     uniform sampler2D workshopMap, naturalMap;
-    uniform float workshopReady, workshopEnabled;
+    uniform float workshopReady, naturalReady, workshopEnabled;
     // Mirror inside the selected quadrant. Explicit gradients keep the
     // mip level stable at folds and at angular wraparound.
     float sampleCraft(vec2 coord, float tile){
+      if((tile<4.?workshopReady:naturalReady)<.5) return 0.;
       vec2 cell=vec2(mod(tile,2.),mod(floor(tile*.5),2.));
       vec2 folded=1.-abs(mod(coord,2.)-1.);
       vec2 st=cell*.5+.012+.476*folded;
@@ -50,7 +54,7 @@ export function workshop(sh, coordinates, treatment, phong=false) {
     }
   `+sh.fragmentShader.replace(chunk,`
     {
-      float strength=workshopEnabled*workshopReady;
+      float strength=workshopEnabled*max(workshopReady,naturalReady);
       float bump=0.;
       ${treatment}
       // Perturb in the actual surface plane, including meshes without UVs.
@@ -114,6 +118,8 @@ export function propFinish(sh, kind=0, color) {
   `,`
     // A constant vertex ID can interpolate to 2.9999998 on curved faces.
     float k=floor(craft.z+.5);
+    // A leaf is one sheet. Its back keeps the upward light of the clump.
+    if(k==10.) normal*=faceDirection;
     float tile=k==7.?6.:k==11.?4.:k==12.?5.:k==2.?1.:k==8.?3.:(k==4. || k==5. || k==9.)?2.:0.;
     float grain=sampleCraft(craft.xy,tile);
     float facing=abs(dot(normal,normalize(vViewPosition)));

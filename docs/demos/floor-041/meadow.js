@@ -1,4 +1,5 @@
 import * as T from './three.module.min.js'
+import { blow } from './assets/wind.js'
 
 // Grass and wild flowers around the camera. Each tile of the meadow is planted
 // from its own seed, so a lawn looks the same every time someone walks past.
@@ -36,18 +37,21 @@ function geometry([position, normal]) {
   g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3))
   return g
 }
-function material(clock, cityLight, twilight, bloom) {
+function material(cityLight, twilight, bloom) {
   const mat = new T.MeshLambertMaterial({side: T.DoubleSide})
   mat.onBeforeCompile = shader => {
-    shader.uniforms.meadowClock = clock
-    shader.vertexShader = 'uniform float meadowClock;varying float bladeHeight;varying vec3 bladePoint;\n' + shader.vertexShader.replace(
+    blow(shader)
+    shader.vertexShader = 'varying float bladeHeight;varying vec3 bladePoint;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', `#include <begin_vertex>
         vec3 site=instanceMatrix[3].xyz;
         bladeHeight=position.y;
         // Blades sink into the lawn at the edge of the planted ring.
         transformed*=1.-smoothstep(${(radius - 11).toFixed(1)},${(radius - 1).toFixed(1)},distance(site,cameraPosition));
-        float gust=sin(meadowClock*1.7+site.x*.31+site.z*.23)+.5*sin(meadowClock*3.9+site.x*1.3);
-        transformed.xz+=vec2(.055,.03)*gust*position.y*position.y;
+        // Tufts lie down as a gust front passes and tremble on their own between gusts.
+        float gust=gustAt(site.xz), own=site.x*5.1+site.z*7.3;
+        vec2 push=windWay*(.26*gust*gust-.03)+vec2(sin(windClock*2.7+own),cos(windClock*2.2+own*1.3))*(.02+.05*gust);
+        // Sunken blades at the rim have no length, so only the full ones bend.
+        transformed.xz+=(transpose(mat2(normalize(instanceMatrix[0].xz),normalize(instanceMatrix[2].xz)))*push)*position.y*position.y;
         bladePoint=(instanceMatrix*vec4(transformed,1.)).xyz;
       `)
     shader.fragmentShader = 'varying float bladeHeight;varying vec3 bladePoint;\n' + shader.fragmentShader
@@ -60,10 +64,10 @@ function material(clock, cityLight, twilight, bloom) {
   return mat
 }
 
-export function createMeadow({scene, clock, cityLight, twilight, lawn, height, tone}) {
+export function createMeadow({scene, cityLight, twilight, lawn, height, tone}) {
   const span = 2 * Math.ceil(radius / tile) + 1, slots = span * span, room = side * side
   const parts = [[blades(), room, false], [flower(), 26, true]].map(([shape, each, bloom]) => {
-    const mesh = new T.InstancedMesh(geometry(shape), material(clock, cityLight, twilight, bloom), slots * each)
+    const mesh = new T.InstancedMesh(geometry(shape), material(cityLight, twilight, bloom), slots * each)
     mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(slots * each * 3), 3)
     mesh.instanceMatrix.array.fill(0)
     mesh.frustumCulled = false

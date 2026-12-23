@@ -19,6 +19,9 @@ import { jetties, dressIslands } from './fishing.js'
 import { dressCommons } from './commons.js'
 import { dressQuarters } from './quarters.js'
 import { createMeadow } from './meadow.js'
+import { lavenderField } from './assets/vegetation/lavender.js'
+import { butterflies } from './assets/butterflies.js'
+import { droplets } from './assets/motion.js'
 import { wallFields } from './fields.js'
 import { layBallast } from './ballast.js'
 import { evenGrass } from './turf.js'
@@ -519,7 +522,7 @@ export async function addDistricts(T, scene, kit, plant, options) {
     lawn:(x,z)=>lawn(x,z) && !quarters.planted(x,z)})
   stats.commons=commons.stats
   planted=(x,z)=>commons.planted(x,z) || quarters.planted(x,z)
-  landscape({kit,batch:options.batch,crops,size,pixels,tree,free,mask,
+  const {lavender}=landscape({kit,batch:options.batch,crops,size,pixels,tree,free,mask,
     random,elevation,streetAt,reserved,stops,shade,stats})
   addCourts({kit,batch:options.batch,free,streetAt,elevation,reserved,crops,size,ctx,mask,stops,shade,stats,pixels})
   const plots=new Map(), plot=(x,z)=>Math.floor(x/8)*512+Math.floor(z/8)
@@ -656,6 +659,13 @@ export async function addDistricts(T, scene, kit, plant, options) {
   }
   kit.flush()
   const meadow = options.cityLight && plantMeadow()
+  const tendLavender = options.cityLight && lavenderField({scene,plants:lavender,cityLight:options.cityLight,twilight:options.twilight})
+  // Most butterflies work the lavender; a few visit the springs and the landmark gardens.
+  if (options.cityLight) droplets(scene,kit.jets,options.twilight,14)
+  if (options.cityLight) butterflies({scene,twilight:options.twilight,patches:[
+    ...lavender.filter((_,i)=>i%23===5).map(([x,y,z])=>[x,y+.35,z]),
+    ...stops.flatMap(([,x,z],i)=>[[x+4,z+3],[x-3,z-5]].filter(([u,v])=>i%2===0 && free(u,v)).map(([u,v])=>[u,elevation(u,v)+.4,v])),
+  ]})
   function plantMeadow() {
     const linear = v => ((v/255+.055)/1.055)**2.4
     const at = (x,z) => Math.floor((z+220)*4)*size+Math.floor((x+240)*4)
@@ -666,7 +676,7 @@ export async function addDistricts(T, scene, kit, plant, options) {
       const a=pos.getY(k), b=pos.getY(k+1), c=pos.getY(k+481), d=pos.getY(k+482), s=u-i, t=v-j
       return s+t<1 ? a+(b-a)*s+(c-a)*t : d+(c-d)*(1-s)+(b-d)*(1-t)
     }
-    return createMeadow({scene,clock:options.clock,cityLight:options.cityLight,twilight:options.twilight,
+    return createMeadow({scene,cityLight:options.cityLight,twilight:options.twilight,
       // Zero where nothing grows, and lower blades beside paving.
       lawn(x,z) {
         // The meadow thins out over the headland instead of stopping at its seam.
@@ -699,7 +709,9 @@ export async function addDistricts(T, scene, kit, plant, options) {
     details: meadow ? meadow.meshes : [],
     animate(t,camera) {
       landmarks.animate(t)
-      if (camera) meadow?.update(camera)
+      if (!camera) return
+      meadow?.update(camera)
+      tendLavender?.(camera)
     },
     texture: tex,
     height(x,z) {

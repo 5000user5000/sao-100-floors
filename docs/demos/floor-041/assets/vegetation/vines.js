@@ -1,4 +1,4 @@
-import {lavenderHeads,lavenderLeaves,vines} from './bushes.js'
+import {vines} from './bushes.js'
 import {BufferGeometry,Float32BufferAttribute,IcosahedronGeometry} from '../../three.module.min.js'
 
 // Each cluster is one instance. Share the irregular foliage, alternating
@@ -47,9 +47,5 @@ export function vineyard({obj,rod,leaf}) {
     const side=k%2?-1:1
     bunch(x+.32*side*cos(a),y+.927,z-.32*side*sin(a),a)
   }
-  function lavender(x,y,z,a,k) {
-    obj(lavenderLeaves,k?0x74915f:0x688a5a,x,y-.02,z,1.75,1.5,1.6,0,a+(k?PI:0))
-    for(let i=0;i<2;i++)obj(lavenderHeads[i],i?0xb98cf0:k?0x8054c4:0x6a50bd,x,y-.02,z,1.75,1.5,1.6,0,a+(k?PI:0))
-  }
-  return {bunch,vine,lavender}
+  return {bunch,vine}
 }

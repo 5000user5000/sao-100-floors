@@ -1,8 +1,10 @@
+import {bakeBuilding} from './materials/building.js'
 import { propFinish } from './materials/workshop.js'
 import { isLamp } from './materials/palette.js'
 import {harbour,market as paintMarket,tide,stalls} from './signage.js'
 import {createDetail,edges} from '../detail.js'
 import { vineyard } from './vegetation/vines.js'
+import { lavenderMaterial, lavenderShape } from './vegetation/lavender.js'
 import { cups, bottles } from './tableware.js'
 import { expansionExhibits, modelTools } from './expansion.js'
 import { fruits } from './fruit.js'
@@ -82,11 +84,17 @@ export const catalogue = [
     kit.rod([0,1.03,-1.2],[0,1.03,1.2],.048,0x714433)
     for(let i=0;i<2;i++)row.vine(0,0,i*1.2-.6,0,i)
   }),
-  garden('lavender','薰衣草','Lavender',({kit})=>vineyard(kit).lavender(0,0,0,1,0)),
+  garden('lavender','薰衣草','Lavender',({kit})=>kit.mesh(lavenderShape(0),lavenderMaterial(),0,0,0)),
   ...expansionExhibits,
 ]
 
 // Links reference the same exhibits, so a component can be inspected in isolation.
+export function isBuilding(id){
+  const entry=catalogue.find(a=>a.id===id)
+  return ['建築','九區地標','海岸建築','山谷鐵路'].includes(entry?.category) && !['tram','falls'].includes(id)
+    || id==='parasol' || id==='terrace'
+}
+
 export const components = {
   cafe: ['arch','column','window','balcony','rail','flowers','pot','wall-lamp','lights',
     'cat-sign','plaque','menu','terrace','pendant','counter','table','parasol','chair','tart','mug','pastry','bottle'],
@@ -235,6 +243,28 @@ export function previewLibrary(surfaces, limestone) {
       g.computeVertexNormals()
       mesh(g,finish(color),0,0,0)
     }
+    if(isBuilding(id)){
+      const surfaces=[]
+      group.traverse(o=>{
+        if(!o.isMesh || !o.material.isMeshStandardMaterial && !o.material.isMeshPhongMaterial) return
+        const g=o.geometry
+        if(g.type==='BoxGeometry' && o.isInstancedMesh){
+          o.geometry=g.clone()
+          o.geometry.userData={...g.userData,structure:'instances'}
+        }else if(['CylinderGeometry','ConeGeometry','SphereGeometry'].includes(g.type) &&
+                  !o.isInstancedMesh && Math.max(o.scale.x,o.scale.z)>.085 && o.scale.length()>.35){
+          o.geometry=g.clone()
+          o.geometry.userData={...g.userData,structure:'round'}
+        }else if(g.type==='BoxGeometry' && !o.isInstancedMesh && o.scale.length()>.33){
+          o.geometry=g.clone()
+          o.geometry.userData={...g.userData,structure:'box'}
+        }else if(g.userData.structure==='cloth' || g.userData.structure==='roof' || g.userData.structure==='arch'){
+          o.geometry=g.clone()
+        }
+        if(o.geometry.userData.structure) surfaces.push(o)
+      })
+      group.userData.albedo=bakeBuilding(surfaces,1024)
+    }
     return group
   }
   // A single rig supplies both the thumbnail and the live turntable.
@@ -262,6 +292,7 @@ export function previewLibrary(surfaces, limestone) {
     if (!cache.has(key)) {
       const model = new T.Group()
       model.add(build(id,form,lod))
+      model.userData.albedo=model.children[0].userData.albedo
       let triangles = 0
       model.traverse(o => {
         if (!o.isMesh) return
