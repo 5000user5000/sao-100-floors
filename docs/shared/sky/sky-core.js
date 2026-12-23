@@ -148,13 +148,14 @@ export function isSleighDay(ms) {
 /**
  * The nights with fireworks (sky-fireworks.js). `day(year)`: [month, day] whose midnight (JST) opens the show, null
  * for a year without one. `words(year)`: the greetings it writes, one after another; each a list of what one shell
- * writes, a character or a short word, and none of them has to be there. Another night needs no more than a line
- * here; every character of it needs a picture in sky-fireworks-words.js.
+ * writes, a character or a short word, at most six of them (LINE in sky-fireworks.js), and no greeting has to be there.
+ * Another night needs no more than a line here; every character of it needs a picture in sky-fireworks-words.js. A
+ * greeting that has more shells or a character without a picture is not written, and the test says which one it is.
  */
 export const FIREWORK_SHOWS = [
   { id: 'new-year', day: () => [1, 1], words: (year) => [['HAPPY', 'NEW', 'YEAR', String(year)], ['新', '年', '快', '樂']] }
 ];
-/** The show whose midnight is nearest to `ms`: { show, year, at }, `at` that midnight in ms. Null if there is none within a year. */
+/** The show whose midnight is nearest to `ms`: { show, year, at }, `at` that midnight in ms. It looks through the calendar year of `ms` (JST), the one before and the one after; null if no show has a date in them. */
 export function fireworksNear(ms, shows = FIREWORK_SHOWS) {
   const y = new Date(ms + OBSERVER.tzHours * 3600000).getUTCFullYear();
   let best = null;

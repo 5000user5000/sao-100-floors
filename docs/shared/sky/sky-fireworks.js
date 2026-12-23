@@ -149,6 +149,7 @@ export const KINDS = SHAPES.length * PALETTES.length;
 
 // ----------------------------------------------------------------------------------------------- words
 export const SIDES = SITES / 2;    // every second site shows the words
+export const LINE = Math.floor(SLOTS / SIDES);      // shells of one greeting at the most: all of them are in the sky together, on every side
 // Seconds from one character to the next (a quick string of shells, as close as three flashes a second allow), how long each
 // burns at least, how long it takes to come up and its dots to go out one by one, from one greeting to the next, to rise.
 const BEAT = 0.35, BURN = 3.6, IN = 0.4, OUT = 1.3, GAP = 0.6, RISE = 1.6;
@@ -167,6 +168,7 @@ function pictureOf(text) {
   if (!pictures.has(text)) { const p = dotsOf([text]); pictures.set(text, { ...p, low: p.h < 5 }); }
   return pictures.get(text);
 }
+const hasPicture = (text) => { try { return !!pictureOf(text); } catch { return false; } };
 
 /**
  * Where the parts of a greeting stand: { at: [x, y] of each in dots, half: how far they reach to either side, k: scale }.
@@ -187,10 +189,17 @@ export function layoutOf(parts) {
  * of: its greeting, i: which part of it, at and k: its place and scale (layoutOf), reach: how far the greeting goes to
  * either side, degrees }. Each is a shell of its own and
  * burns no longer than other fireworks do, give or take a little: the first one up is the first one out, and for about a
- * second four of them stand together.
+ * second four of them stand together. A greeting that cannot be written, with a character that has no picture or more
+ * shells than there are slots for (LINE), is left out, and `leftOut` is told which; the others and the fireworks go on.
  */
-export function wordsOf(year, show = FIREWORK_SHOWS[0]) {
-  const greetings = (show.words?.(year) ?? []).filter((g) => g.length), out = [], freeAt = [];
+export function wordsOf(year, show = FIREWORK_SHOWS[0], leftOut) {
+  const greetings = (show.words?.(year) ?? []).filter((g) => g.length);
+  for (const g of greetings) if (!g.every(hasPicture)) leftOut?.(g);
+  return lineUp(year, greetings.filter((g) => g.every(hasPicture)), leftOut);
+}
+function lineUp(year, greetings, leftOut) {
+  const out = [], freeAt = [];
+  let over;
   const r = mulberry32(year * 31 + 7), lives = greetings.map((g) => { const x = r(); return g.map((_, i) => BURN + 0.3 * ((x + 0.618 * i) % 1)); });      // no two neighbours alike
   const lasts = (n) => Math.max(...lives[n].map((life, i) => i * BEAT + life)), all = greetings.reduce((s, _, n) => s + lasts(n) + GAP, 0);
   for (const from of greetings.length ? [0, SHOW_S - 15 - all] : []) {
@@ -200,13 +209,16 @@ export function wordsOf(year, show = FIREWORK_SHOWS[0]) {
       of.forEach((text, i) => {
         const burst = start + i * BEAT, life = lives[n][i], lift = RISE;
         let g = freeAt.findIndex((t) => t <= burst - lift); if (g < 0) g = freeAt.length;
+        if ((g + 1) * SIDES > SLOTS) over ??= n;
         freeAt[g] = burst + life + 0.1;
         out.push({ burst, life, lift, text, slot: g * SIDES, of, i, at: l.at[i], k: l.k, reach });
       });
       start += lasts(n) + GAP;
     });
   }
-  return out;
+  if (over === undefined) return out;
+  leftOut?.(greetings[over]);
+  return lineUp(year, greetings.filter((_, n) => n !== over), leftOut);
 }
 
 /**
@@ -576,7 +588,8 @@ export function createFireworks(THREE, sky, { plan = showOf, nights = FIREWORK_S
     if (at !== midnight || floor !== sky.preset.floor) {
       midnight = at; floor = sky.preset.floor;
       const here = placeOf(floor), tonight = here ? night : { ...night, words: undefined };
-      place = here || PLACE; show = plan(year, tonight); words = wordsOf(year, tonight);
+      place = here || PLACE; show = plan(year, tonight);
+      words = wordsOf(year, tonight, (g) => { console.warn(`[sky] fireworks "${night.id}" ${year}: "${g.join(' ')}" is not written: a character without a picture, or more than ${LINE} shells`); });
       const table = wordTable(words.map((w) => w.text), SPARKS[tier]);
       rows = table.rows;
       letters.build(table.data, table.n, rows.size || 1, Math.max(SIDES, ...words.map((w) => w.slot + SIDES)), 1);
