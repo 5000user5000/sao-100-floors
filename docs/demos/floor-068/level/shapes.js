@@ -118,6 +118,8 @@ export function lampPost(b, x, y, z, o = {}) {
   b.turn([x, y, z], [[0.3, 0], [0.3, 0.1], [0.2, 0.16], [0.22, 0.34], [0.09, 0.5], [0.07, 0.9], [0.11, 0.96], [0.06, 1.04], [0.05, h - 0.5], [0.1, h - 0.44], [0.03, h - 0.3]], 'metal', { c: 0x4a4e57, sides: 8, solid: 0.16 });
   lanternAt(b, x, y + h - 0.32, z, o);
 }
+// Iron rungs let into a wall.
+export function rungs(b, x, z, y0, y1, yaw) { const s = [cos(yaw) * 0.26, -sin(yaw) * 0.26]; for (const k of [-1, 1]) b.rope([x + s[0] * k, y0, z + s[1] * k], [x + s[0] * k, y1 + 0.9, z + s[1] * k], 0, 0.032, 'metal', { n: 1, c: 0x5a5a5e }); for (let y = y0 + 0.3; y < y1 + 0.6; y += 0.32) b.rope([x - s[0], y, z - s[1]], [x + s[0], y, z + s[1]], 0, 0.02, 'metal', { n: 1, c: 0x6a6a6e }); }
 export function lanternAt(b, x, y, z, o = {}) {
   const c = 0x43464e, k = o.size ?? 1;
   b.turn([x, y, z], [[0.05, 0], [0.17 * k, 0.05], [0.17 * k, 0.08]], 'metal', { c, sides: 6 });

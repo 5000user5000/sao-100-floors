@@ -1,6 +1,6 @@
 // Along the leads, through the clockworks, up to the hour hand and round to the back of the moon · MIT · AI-assisted · @5000user5000
 import { extend, tools } from './mason.js';
-import { throat, form, lanternAt, wallLamp, candles, brazier, helixRail, pinnacle, banner, tone, seeded, TAU, sin, cos, PI, mix, hypot, atan2, clamp } from './shapes.js';
+import { throat, form, rungs, lanternAt, wallLamp, candles, brazier, helixRail, pinnacle, banner, tone, seeded, TAU, sin, cos, PI, mix, hypot, atan2, clamp } from './shapes.js';
 import { bell } from './east.js';
 import { dial } from './heavens.js';
 import { LEADS } from './hall.js';
@@ -39,8 +39,6 @@ function leads(b) {
   // A dormer door into the tower.
   for (const s of [0, 1]) b.wall(s ? [14.4, -127.6] : [8, -124.2], s ? [8, -127.6] : [14.4, -124.2], GUTTER, 4, 'ashlar', { t: 0.4, c: tone.lime, back: { m: 'brick', c: tone.grey } }); b.roof([8, -127.9, 14.8, -123.9], GUTTER + 4, 1.9, 'slate', { along: 'x', wall: 'ashlar', wallC: tone.lime }); b.floor([8, -127.6, 13.8, -124.2], GUTTER, 'flag', { c: tone.ash, t: 0.4 }); lanternAt(b, 14.1, GUTTER + 3, -125.9, { size: 0.8 });
 }
-function rungs(b, x, z, y0, y1, yaw) { const s = [cos(yaw) * 0.26, -sin(yaw) * 0.26]; for (const k of [-1, 1]) b.rope([x + s[0] * k, y0, z + s[1] * k], [x + s[0] * k, y1 + 0.9, z + s[1] * k], 0, 0.032, 'metal', { n: 1, c: 0x5a5a5e }); for (let y = y0 + 0.3; y < y1 + 0.6; y += 0.32) b.rope([x - s[0], y, z - s[1]], [x + s[0], y, z + s[1]], 0, 0.02, 'metal', { n: 1, c: 0x6a6a6e }); }
-
 // The great clock wants to move. Every few seconds it tries, and something that is missing stops it.
 export const cogs = [
   { id: 'main', at: [0, 39.4, -122], r: 4.6, w: 0.5, teeth: 40, face: 'y', c: 0xa58a5a, ratio: 1 }, { id: 'second', at: [-6.1, 39.4, -118.6], r: 1.9, w: 0.42, teeth: 16, face: 'y', c: 0x8a7a66, ratio: -2.5 },
