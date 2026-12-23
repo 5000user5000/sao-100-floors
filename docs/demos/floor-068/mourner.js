@@ -5,7 +5,7 @@ import { createShroud, WORN, wick } from './shroud.js';
 import { answers } from './progress.js';
 import { t } from './words.js';
 
-const { sin, cos, atan2, hypot, abs, min, max, random, floor, PI } = Math, { smoothstep, clamp, damp, lerp } = T.MathUtils;
+const { sin, cos, atan2, hypot, abs, min, max, floor, PI } = Math, { smoothstep, clamp, damp, lerp } = T.MathUtils;
 const wrap = a => atan2(sin(a), cos(a)), angle = (a, b) => atan2(a.x - b.x, a.z - b.z);
 const BARS = 7, HOME = [0, 0, -174.6], ROWS = 4, FILE = 16, APART = 1.62;
 
@@ -18,7 +18,7 @@ const swings = {
   wheel: { look: ['drawR', 'sweepL'], lean: [2.2, 2.3], wind: 0.78, cut: 0.46, rest: 1.1, damage: 25, far: 4.6, arc: 9, step: 0, knock: 1.6, spin: PI * 2 },
 };
 
-export function createMourner(game) {
+export function createMourner(game, { makeShroud = createShroud, random = Math.random } = {}) {
   const { scene, cast, fight, audio, fx, feel, pos, state, hud, player, stage, eye, save, record, mech, walk } = game;
   const body = new T.Group(), aim = new T.Vector3(), tone = new T.Color(1, 0.68, 0.38); body.visible = false; scene.add(body);
   let shroud = null, march = null, time = 0, look = 'recite', rate = 5, lean = 1.57, stage3 = 1, blow = null, struck = false, links = 0, poise = 0, cool = 0, last = '', run = 0, went = 0, stride = 0, dark = 0, bright = 0, dimmed = 1, called = 0;
@@ -33,7 +33,12 @@ export function createMourner(game) {
     there: () => body.visible && !(shroud?.away),
     cue: () => foe.broken > 0 && !foe.opened ? t('重創', 'Riposte') : '',
     spheres: () => { const low = foe.broken > 0 || foe.phase === 'final' || foe.phase === 'bow', s = sin(foe.yaw), c = cos(foe.yaw), k = low ? 0.55 : 0; return [{ x: foe.pos.x - s * k, y: low ? 1.2 : 1.6, z: foe.pos.z - c * k, r: 0.78 }, { x: foe.pos.x - s * k * 1.6, y: low ? 1.7 : 2.4, z: foe.pos.z - c * k * 1.6, r: 0.6 }]; },
-    parried() { poise += 52; shroud.shed(16, spotOn(1.2)); if (poise >= 100) collapse(); else enter('sway'); },
+    parried() {
+      poise += 52; shroud.shed(16, spotOn(1.2));
+      if (foe.phase === 'dash') collapse(3.8);
+      else if (poise >= 100) collapse();
+      else enter('sway');
+    },
     wake, reset, update, act, wound, hear, near, depart, toll, begin, get stage() { return stage3; }, get march() { return march; }, get shroud() { return shroud; }, glow: () => body.visible && shroud?.ready && !shroud.away && shroud.dim < 0.9 ? { x: shroud.light.x, y: shroud.light.y - 0.1, z: shroud.light.z, power: (state.f068_mourner_defeated ? 0 : 17) * (1 - shroud.dim) * (0.94 + 0.06 * sin(time * 13)), color: tone } : null,
   };
   const enter = phase => {
@@ -54,7 +59,7 @@ export function createMourner(game) {
 
   // ── Coming into being ──────────────────────────────────────────────────────
   function make() {
-    if (shroud) return; shroud = createShroud(game, body); foe.actor = shroud.actor; march = createMarch();
+    if (shroud) return; shroud = makeShroud(game, body); foe.actor = shroud.actor; march = createMarch();
     game.spots?.forEach((s, i) => { if (abs(s.x) < 22 && s.z < -136.6 && s.z > -187 && s.y < 8) candles.push([i, s.size]); });
     reset();
   }
@@ -106,9 +111,15 @@ export function createMourner(game) {
   }
 
   // ── What he does ───────────────────────────────────────────────────────────
-  function begin(id) {
+  function begin(id, followUp = false) {
     last = id; struck = false; taken = 0; const s = swings[id];
-    if (s) { blow = s; if (links <= 0) links = s.then && random() < [0.28, 0.6, 0.72][stage3 - 1] ? 1 : 0; enter('windup'); audio.at(foe.pos, 'breath', s.wind); audio.at(foe.pos, 'raise'); return; }
+    if (s) {
+      // Even a chained return stroke gets a full warning in the dark.
+      blow = { ...s, wind: max(0.64, s.wind * (stage3 === 3 ? 0.92 : 1)) };
+      links = !followUp && s.then && random() < [0.28, 0.6, 0.72][stage3 - 1] ? 1 : 0;
+      enter('windup'); pose(s.look[0], 4.6 / blow.wind, s.lean[0]);
+      audio.at(foe.pos, 'breath', blow.wind); audio.at(foe.pos, 'raise'); return;
+    }
     blow = null; enter(id);
     if (id === 'bow') audio.hush(1.6);
     if (id === 'back_') sinceRoll = 0;
@@ -158,7 +169,7 @@ export function createMourner(game) {
       if (cool <= 0 && (abs(off) < 0.8 || behindFor > 0.5)) { const id = pick(far, off); if (id) { behindFor = 0; begin(id); } else cool = 0.2; }
     },
     windup(dt) {
-      const b = blow, span = b.wind * (stage3 === 3 ? 0.92 : 1), k = foe.age / span; pose(b.look[0], 4.6 / b.wind, b.lean[0]); if (k < 0.7 && !b.spin) face(pos, 2.5, dt);
+      const b = blow, k = foe.age / b.wind; pose(b.look[0], 4.6 / b.wind, b.lean[0]); if (k < 0.7 && !b.spin) face(pos, 2.5, dt);
       if (k > 0.35 && foe.flat > b.far - 1.4) forward(1.6 * dt); if (k >= 1) { enter('swing'); audio.at(foe.pos, 'swing', true, true); }
     },
     swing(dt) {
@@ -169,7 +180,7 @@ export function createMourner(game) {
       else fx.spark(spotOn(2.6, 0.2), 'stone', 8); enter('recover');
     },
     recover(dt) {
-      const b = blow; pose(foe.age < b.rest * 0.45 ? b.look[1] : 'ready', 5, 2.1); if (links > 0 && b.then && foe.age > 0.16 && foe.flat < 6.4) { links = 0; const next = b.then; begin(next); links = 0; foe.age = 0.1; return; }
+      const b = blow; pose(foe.age < b.rest * 0.45 ? b.look[1] : 'ready', 5, 2.1); if (links > 0 && b.then && foe.age > 0.16 && foe.flat < 6.4) { begin(b.then, true); return; }
       if (foe.age > b.rest * (stage3 === 3 ? 0.85 : 1)) { enter('stalk'); cool = 0.35 + random() * (stage3 === 1 ? 1 : 0.6); } void dt;
     },
     // He bows to you, as he does to all of them. Then he walks the road, and you are standing on it.
@@ -186,7 +197,9 @@ export function createMourner(game) {
     stall() { pose(foe.age < 0.5 ? 'march' : 'tollDown', 5, foe.age < 0.5 ? 2.6 : 1.5); if (foe.age > foe.span) { enter('stalk'); cool = 0.2; } },
     // One stroke, and it goes out over the whole floor. Two, once he is no longer only asking.
     toll(dt) {
-      const down = 0.95, again = 1.75, ring = at => foe.age - dt < at && foe.age >= at, twice = stage3 > 1; pose(foe.age < down - 0.12 || twice && foe.age > down + 0.25 && foe.age < again - 0.12 ? 'tollUp' : 'tollDown', foe.age < down - 0.12 ? 6 : 18, foe.age < down - 0.12 ? 3.1 : 1.5);
+      const down = 0.95, again = 1.75, ring = at => foe.age - dt < at && foe.age >= at, twice = stage3 > 1;
+      const raised = foe.age < down - 0.12 || (twice && foe.age >= down + 0.12 && foe.age < again - 0.12);
+      pose(raised ? 'tollUp' : 'tollDown', raised ? 6 : 18, raised ? 3.1 : 1.5);
       if (ring(down) || twice && ring(again)) { audio.toll(1.6); slam(); game.foes.wave(foe, { to: 17, speed: 8.8, damage: 20 }); shroud.shed(6, null, 1.4); } if (foe.age > (twice ? 2.9 : 2.1)) { enter('stalk'); cool = 0.5; }
     },
     // The cloak opens. There is room in it.
@@ -198,7 +211,15 @@ export function createMourner(game) {
     // II · Back to the head of the hall, and then the whole list, on its feet.
     back_(dt) {
       pose('recite', 5); aim.set(HOME[0], 0, HOME[2]); const d = hypot(aim.x - foe.pos.x, aim.z - foe.pos.z); if (d > 0.5 && foe.age < 5) { face(aim, 4.5, dt); const v = min(d, 6.2 * dt); glide((aim.x - foe.pos.x) / d * v, (aim.z - foe.pos.z) / d * v); return; }
-      face(pos, 5, dt); if (abs(wrap(angle(foe.pos, pos) - foe.yaw)) < 0.4 || foe.age > 6.4) { enter('roll'); sinceRoll = 0; taken = 0; called = 0; march.begin(); audio.toll(1.4); slam(); spoke = 0.4; game.foes.wave(foe, { to: 7, speed: 9, damage: 14 }); }
+      face(pos, 5, dt);
+      if (abs(wrap(angle(foe.pos, pos) - foe.yaw)) < 0.4 || foe.age > 6.4) enter('summon');
+    },
+    // The walk back can be just one step. Give the first toll its own cue.
+    summon(dt) {
+      pose('tollUp', 6, 3.1); face(pos, 5, dt);
+      if (foe.age < 0.85) return;
+      enter('roll'); sinceRoll = 0; taken = 0; called = 0; march.begin();
+      audio.toll(1.4); slam(); spoke = 0.4; game.foes.wave(foe, { to: 7, speed: 9, damage: 14 });
     },
     roll(dt) {
       pose(foe.age % 1.7 < 0.85 ? 'tollUp' : 'recite', 5, foe.age % 1.7 < 0.85 ? 3.1 : 1.57); face(pos, 1.6, dt); sinceRoll = 0;
@@ -228,11 +249,11 @@ export function createMourner(game) {
       const k = min(1, foe.age / foe.span), [x, z] = foe.to; foe.pos.x = lerp(foe.pos.x, x, min(1, dt * 2.2)); foe.pos.z = lerp(foe.pos.z, z, min(1, dt * 2.2)); if ((beat -= dt) < 0) { beat = 0.62; audio.at(foe.pos, 'handbell', 0.55); audio.at(foe.pos, 'plate'); fx.sift({ x: foe.pos.x, y: 2, z: foe.pos.z }, 4); }
       if (k >= 1) { foe.yaw = angle(foe.pos, pos); appear(); enter('stepout'); struck = false; audio.at(foe.pos, 'toll', 0.9); voice(1, 1); }
     },
-    stepout(dt) { const wind = 0.74, k = foe.age / wind; shroud.dim = 1 - smoothstep(k, 0, 0.5); pose('march', 9, 2.9); if (k < 0.7) face(pos, 6, dt); fx.aim(foe.pos, foe.yaw, min(13, foe.flat + 3), min(1, k), 'mourner', 1.9); if (k >= 1) { enter('dash'); run = 0; foe.span = min(13, foe.flat + 3); audio.at(foe.pos, 'swing', true, true); } },
+    stepout(dt) { const wind = 0.85, k = foe.age / wind; shroud.dim = 1 - smoothstep(k, 0, 0.5); pose('march', 9, 2.9); if (k < 0.7) face(pos, 6, dt); fx.aim(foe.pos, foe.yaw, min(13, foe.flat + 3), min(1, k), 'mourner', 1.9); if (k >= 1) { enter('dash'); run = 0; foe.span = min(13, foe.flat + 3); audio.at(foe.pos, 'swing', true, true); } },
     // A blow out of the dark can be turned aside, and that is worth more than any other.
     dash(dt) {
       pose('stab', 16, 2.4); const d = 15.5 * dt; run += d; const wall = forward(d), far = hypot(pos.x - foe.pos.x, pos.z - foe.pos.z);
-      if (!struck && far < 2.3 && abs(wrap(angle(foe.pos, pos) - foe.yaw)) < 1.3) { const r = fight.strike({ damage: 36, from: foe.pos, knock: 2, foe }); if (r !== 'evaded') struck = true; if (r === 'parried') { collapse(3.8); return; } }
+      if (!struck && far < 2.3 && abs(wrap(angle(foe.pos, pos) - foe.yaw)) < 1.3) { const r = fight.strike({ damage: 36, from: foe.pos, knock: 2, foe }); if (r !== 'evaded') struck = true; if (r === 'parried') return; }
       if (wall || run > foe.span) { enter('reach'); foe.span = 1.7; if (wall) { slam(0.5); audio.thud(0.8); } }
     },
     final,
@@ -308,7 +329,7 @@ export function createMourner(game) {
           const bobbing = abs(sin(api.age * 3.6 + q.row)) * 0.035, up = smoothstep(q.k, 0, 1);
           o.position.set(q.x, -1.75 * (1 - up) + bobbing, q.z); o.rotation.set(0, q.yaw + PI + sin(api.age * 1.8 + q.sway) * 0.05, 0); o.scale.setScalar(q.size); o.updateMatrix(); q.batch.setMatrixAt(q.slot, o.matrix);
           if (up > 0.5 && !q.fall) { o.position.set(q.x, 1.2 * q.size + bobbing, q.z + 0.4); o.scale.set(1.05, 1.15 + 0.2 * sin(time * 15 + q.sway * 9), 1.05); o.updateMatrix(); lights.setMatrixAt(n++, o.matrix); }
-          if (q.k < 0.85 || q.fall) continue; const dx = pos.x - q.x, dz = pos.z - q.z;
+          if (!foe.awake || q.k < 0.85 || q.fall) continue; const dx = pos.x - q.x, dz = pos.z - q.z;
           if (abs(dx) < 0.58 && abs(dz) < 0.48 && time - pale > 0.9) { foeOf.pos.set(q.x, 0, q.z - 0.6); if (fight.strike({ damage: 17, from: foeOf.pos, parry: false, knock: 0.8, foe: foeOf }) === 'hit') { pale = time; q.fall = 0.01; } }
           // They are ash. Whoever has the breath for it can cut a way through.
           else if (cutting && hypot(dx, dz) < 2.1 && abs(wrap(atan2(pos.x - q.x, pos.z - q.z) - yaw)) < 1.15) { q.fall = 0.3; fx.shatter({ x: q.x, y: 1, z: q.z }, 'ash', 26); audio.at({ x: q.x, y: 1, z: q.z }, 'crumble'); }
@@ -331,11 +352,11 @@ export function createMourner(game) {
     if (!shroud?.ready || !dt || foe.gone && !live) return;
     if (!live) { time += dt; if (['rise', 'leaving', 'vigil'].includes(foe.phase)) { foe.age += dt; phases[foe.phase](dt); } body.visible = !foe.gone; }
     const film = !live, speed = foe.phase === 'gone' ? 0 : min(1.05, went * 0.3); stride += went * dt * 1.5; foe.hurt = max(0, foe.hurt - dt * 4);
-    const ember = ['windup', 'bow', 'embrace', 'stepout', 'call'].includes(foe.phase) ? 0.5 * min(1, foe.age) : foe.phase === 'final' ? 0.12 : 0.04 + 0.1 * (stage3 - 1);
+    const ember = ['windup', 'bow', 'embrace', 'stepout', 'call', 'summon'].includes(foe.phase) ? 0.5 * min(1, foe.age) : foe.phase === 'final' ? 0.12 : 0.04 + 0.1 * (stage3 - 1);
     shroud.actor.wear({ hurt: foe.hurt * 0.7, ember, gone: shroud.gone }); shroud.lean(damp(shroud.actor.held?.rotation.x ?? lean, lean, rate * 1.2, dt));
     shroud.actor.show(look, { dt, rate, speed: film ? 0 : speed, stride, time, turn: foe.awake || foe.phase === 'final' ? clamp(wrap(angle(foe.pos, pos) - foe.yaw), -0.7, 0.7) * 0.6 : 0, sway: 1.2 });
     if (film || foe.phase === 'final') { /* the lamps are somebody else's business */ } else { const k = dark ? 0.075 : 1; stage.lamps(k); relight(damp(dimmed, dark ? 0 : 1, 3, dt)); }
-    shroud.show(true); shroud.update(dt, player.hp > 0 && !film ? pos : null, q => { if (time - plateAt < 0.45) return; if (fight.strike({ damage: 11, from: { x: q.p.x + (q.p.x - foe.pos.x), z: q.p.z + (q.p.z - foe.pos.z) }, parry: false, knock: 0.5, foe: { jagged: true, pos: foe.pos } }) === 'hit') plateAt = time; });
+    shroud.show(true); shroud.update(dt, foe.awake && player.hp > 0 && !film ? pos : null, q => { if (time - plateAt < 0.45) return; if (fight.strike({ damage: 11, from: { x: q.p.x + (q.p.x - foe.pos.x), z: q.p.z + (q.p.z - foe.pos.z) }, parry: false, knock: 0.5, foe: { jagged: true, pos: foe.pos } }) === 'hit') plateAt = time; });
   }
   fight.foes.push(foe); void hurtAt;
   return foe;

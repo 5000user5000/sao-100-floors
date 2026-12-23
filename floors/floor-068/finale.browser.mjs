@@ -14,12 +14,26 @@ export default async function finale({ page, reload, key, ev, wait, until, press
   // Let the three invulnerable transitions pass and reserve the parry for the dash.
   const hold = new Set(['change','snuff','gone','stepout','dash']);
   const stages = new Set();
+  const start = await ev(() => {
+    const {boss,player,time} = __f068;
+    return {boss:boss.hp, hero:player.hp, loaves:player.loaves, time};
+  });
+  assert.equal(start.boss,980);
+  assert.equal(start.hero,100);
+  assert.equal(start.loaves,3);
+  let previous = start;
+  const events = [];
   for (let i=0;i<1800;i++) {
     const f=await ev(() => {
       const {fight,player,boss:b}=__f068;
-      return { hp:b.hp, stage:b.stage, phase:b.phase, d:fight.gap(b), age:b.age, opened:b.opened, loaves:player.loaves, hero:player.hp, sp:player.stamina, action:player.action, lock:fight.target===b };
+      return { time:__f068.time, hp:b.hp, stage:b.stage, phase:b.phase, d:fight.gap(b), age:b.age, opened:b.opened, loaves:player.loaves, hero:player.hp, sp:player.stamina, action:player.action, lock:fight.target===b };
     });
     if (!stages.has(f.stage)) { show(f); stages.add(f.stage); }
+    if (previous.hero!==f.hero || previous.loaves!==f.loaves || f.phase==='broken' && previous.phase!=='broken') {
+      events.push({at:f.time-start.time, phase:f.phase, hp:f.hero, loaves:f.loaves});
+    }
+    if (!f.hero || f.phase==='final') show({elapsed:f.time-start.time, hp:f.hero, loaves:f.loaves, events});
+    previous = f;
     assert.ok(f.hero,'defeated by Mourner');
     if (f.phase==='final') { await press(); await mark('kneeling'); break; }
     const approach = f.lock && f.d>2.1 && !hold.has(f.phase);

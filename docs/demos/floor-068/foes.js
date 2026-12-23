@@ -305,6 +305,8 @@ export function createFoes(game) {
   function spread(dt) {
     for (let i = waves.length - 1; i >= 0; i--) {
       const q = waves[i]; q.r += q.speed * dt; const d = hypot(pos.x - q.x, pos.z - q.z);
+      // A wave can still be crossing the hall when the last name is called.
+      if (q.f.boss && (state.f068_waiting || peace)) q.hit = true;
       if (!q.hit && abs(d - q.r) < 0.42 && abs(pos.y - q.y) < 0.9) { const r = fight.strike({ damage: q.damage, from: q, parry: false, knock: 0.9, foe: q.f }); if (r === 'hit') q.hit = true; }
       fx.ring(q.r >= q.end ? null : q, q.id); if (q.r >= q.end) waves.splice(i, 1);
     }

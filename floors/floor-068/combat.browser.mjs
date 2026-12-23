@@ -77,4 +77,25 @@ export default async function ({ page, ev, log, wait }) {
     if (strip.visible) throw Error('rush still visible');
     return 'rush cancelled';
   }));
+
+  // Force the last hit between the bell striking and its wave reaching the player.
+  // Control case: the same wave still deals 20 damage while he fights.
+  for (const finish of [false, true]) {
+    const result = await ev(finish => {
+      const g = __f068, b = g.boss;
+      g.run(false);
+      g.warp(0, 0, -172, 0, .05);
+      g.fight.reset();
+      b.reset();
+      b.wake();
+      b.begin('toll');
+      b.age = .94;
+      b.update(.02);
+      if (finish) b.wound({damage:2000, poise:0, sure:true});
+      for (let i=0; i<50; i++) g.tick(.02);
+      return { waiting:b.waiting, hp:g.player.hp };
+    }, finish);
+    log('last wave', result);
+    assert.deepEqual(result, {waiting:finish, hp:finish ? 100 : 80});
+  }
 }

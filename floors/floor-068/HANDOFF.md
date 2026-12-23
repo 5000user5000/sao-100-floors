@@ -1,13 +1,40 @@
 ﻿---
 ai_assisted: true
-ai_role: "第 68 層分段、登入、觸控和通關重讀實測，修正結局互動、共用存檔、獎勵與登入名稱"
+ai_role: "第 68 層流程、登入、觸控、存檔與守層戰實測，修正結局、獎勵、攻擊前兆和停戰判定"
 human_curator: "@5000user5000"
 human_reviewed: false
 ---
 
 # 第 68 層接手進度　2026-12-23
 
-**下一步是第 14 項**，用正常血量檢查三階段的前搖、受傷與回復節奏。第 13 項已驗登入、觸控模擬和交班寫入。仍需實機確認觸控與全幀表現，另兩個結局尚未在正式模式重跑。只改 68 層，勿動共用設定或推送。詳細設計見本機 `.floor068-notes/`。
+**下一步是第 15 項**，核對 `level/lairs.js` 的上鎖寶箱和 `things.js` 的領取流程，接入共用撬鎖遊戲，驗取消、成功及防重領。只改 68 層，勿動共用設定或推送。詳細設計見本機 `.floor068-notes/`。
+
+## 第 14 項　最後的送葬者
+
+基於本機提交 `44a76a64f`。保留雙方 HP、七條血、傷害、體力和回復量。單人版與團隊版原案分列在 [boss.md](boss.md)。本層原案的 0.6 秒是這輪檢查前兆的下限。技術手冊所述 0.8 秒針對秒殺技。
+
+- 原本連招跳過前 0.1 秒，回掃剩 0.49–0.55 秒。現在從起手算完整時間，第三階段杖擊加速也保留至少 0.64 秒。第二次敲鐘提前抬杖，兩道鐘波間隔仍為 0.8 秒。
+- 已站在廳底時，點名鐘波原本在 1 幀內發出。現在回到廳底轉身後另有 0.85 秒舉杖。暗處突刺的亮帶預告從 0.74 秒調至 0.85 秒。原先失衡累積較高時，彈開突刺會重複倒下兩次，現統一由格開處理，保留 3.8 秒反擊時間。
+- 剩 1 HP 跪下後，殘留鐘波原先仍能扣 20 HP。修正後鐘波、隊列及回飛銘牌都不再傷人。指定鐘波的對照組扣到 80 HP，跪下組保持 100 HP。隊列與銘牌只核對程式條件，尚未獨立重現碰撞。
+
+### 按鍵路線
+
+桌面 Chrome，起點與預置條件同第 12 項第 4 段。從白線過場結束、取得控制後計到跪下，用遊戲時間，HP 與熱餅記在結局回滿前。使用遊戲狀態輔助走位、攻擊、格開與吃熱餅，未強制招式、修改數值或傳送。
+
+| 局別 | 秒數 | 剩餘 HP | 剩餘熱餅 |
+| --- | ---: | ---: | ---: |
+| 修正前 cut | 41.07 | 91 | 1 |
+| 調整前兆後 cut | 48.01 | 69 | 0 |
+| 調整前兆後 relieved | 41.49 | 71 | 0 |
+| 調整前兆後 morning | 40.98 | 71 | 0 |
+| 再修停戰判定後 morning 英文 | 45.27 | 100 | 0 |
+
+砸杖曾在約 0.23 秒內造成 38 加 16 點傷害，最險一局剩 17 HP，之後成功回復。各局招式隨機，樣本少且採加速更新，不能由這些結果判斷真人勝率。真人辨識動作、全幀鏡頭、觸控實機，以及砸杖連續受傷是否過重仍待確認。
+
+### 隔離檢查
+
+- `mourner.test.mjs` 以測試替身代替披風與群眾，指定階段和連招，驗 20、60、120 Hz 的時序、傷害、彈反和熱餅。原先的 16 項失敗已修正，含新增案例共 23 項通過。`play.mjs combat --sparse` **有傳送、重設血量、指定招式及強制最後一擊**，只驗互動位置、預告取消、鎖定和停戰。
+- Node 22.22.1 執行本層及下方共用測試，299 項全過。ACL 查送葬者、mourner 及兩個 JS 來源都沒有對應登記。無模型變更，未確認舊素材權利。指定 `mourner.js` 和 `foes.js` 的 ACL 個別檢查均退出 2，掃描器未列為候選。全庫 `acl_scan.mjs --check` 與 `build_acl_registry.mjs --check` 仍退出 1，第 15 層寄居蟹登記行號不符。另跑 `node --test scripts/acl_review.test.mjs`，6 項中 5 項通過。第 4 項預期退出 0，實得 1。重跑該項的螃蟹模型命令，唯一錯誤為同一筆 registry 差異。未改其他樓層、共用程式或登記。
 
 ## 第 13 項　正式登入、觸控及共用進度
 
@@ -37,17 +64,17 @@ Chrome 開發模式、靜音、稀疏繪圖與加速更新。程式讀狀態協�
 - Node 165 項、`validate_floors.py`、`validate_demos.py`、`validate_integration.py`、`validate_creatures.py` 和 `test_validate_creatures.py`（90 項）皆退出 0。
 - 送葬者、mourner、來源路徑查無 ACL 登記。僅修改結算與過場，沒有新增或變更模型、攻擊或動作素材，舊素材權利未核。指定 `acl_scan.mjs --check --review=docs/demos/floor-068/mourner.js` 退出 2，掃描器未列為候選。全庫 `acl_scan.mjs --check` 與 `build_acl_registry.mjs --check` 退出 1，已在改結算前確認第 15 層 brine_hermit 登記行號 3663 和來源 4519 不一致，未同步全塔資料。
 
-### 第 12、13 項驗收範圍
+### 第 12 至 14 項驗收範圍
 
 ```json
 {
   "floor":"068",
-  "scope":"前廳到通關門，三個開發模式存檔以及正式模式的交班與失敗重試",
+  "scope":"前廳到通關門、正式交班與失敗重試、送葬者出招與停戰",
   "base":"3a3c22074d7fc249ed552ae73ad1aa3a8015dd97",
   "target_sha":null,
   "entries":["docs/demos/floor-068/index.html?dev=1&cut=1","docs/demos/floor-068/index.html"],
   "checks":[
-    {"ids":["S07","S08","S11","S14","X02","X06"],"status":"PASS","method":"隔離執行","evidence":["finale.browser.mjs 的三階段、結局選項、跳過或播完過場、雙語出口標題與關閉後移動。正式版另驗直橫向觸控模擬"]},
+    {"ids":["S07","S08","S11","S14","X02","X06"],"status":"PASS","method":"隔離執行","evidence":["finale.browser.mjs 的三階段、結局選項、跳過或播完過場、雙語出口標題與關閉後移動。正式版另驗直橫向觸控模擬，第 14 項另驗連招、鐘波、格開與熱餅"]},
     {"ids":["S06","X04"],"status":"PASS","method":"隔離執行","evidence":["開發版重讀本層快照，finale.test.mjs 對共用記憶體存檔重送獎勵，正式版 session.browser.mjs 驗交班、交易中止與重載補登"]},
     {"ids":["S01","S02"],"status":"PASS","method":"隔離執行","evidence":["正式版自訂 ID、SKIP 重入、焦點、觸控選單與地圖"]},
     {"ids":["X03"],"status":"PENDING","next":"連續卸載三輪，核對背景載入與記憶體釋放"},
@@ -73,7 +100,7 @@ Chrome 開發模式、靜音、稀疏繪圖與加速更新。程式讀狀態協�
 
 ## 本機重跑
 
-從倉庫根目錄開 `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs`。另開終端機，使用已安裝的 playwright-core 和 Chrome。可用 CHANNEL=msedge 改瀏覽器。每次開新設定檔，截圖放系統暫存目錄。預設完整繪圖，以下是軟體渲染的跑法。
+從倉庫根目錄開 `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs`。另開終端機，使用 Node 22、已安裝的 playwright-core 和 Chrome。若僅有 Node 20.19.5，跑共用 HUD 測試時加 `--experimental-websocket`。可用 CHANNEL=msedge 改瀏覽器。每次開新設定檔，截圖放系統暫存目錄。預設完整繪圖，以下是軟體渲染的跑法。
 
 ```bash
 export NODE_PATH="$PWD/.floor068-notes/tools/node_modules"
@@ -83,12 +110,13 @@ node floors/floor-068/play.mjs counters --sparse --touch --en
 node floors/floor-068/play.mjs bells --sparse --step
 node floors/floor-068/play.mjs north --sparse --step
 node floors/floor-068/play.mjs works --sparse --step
+node floors/floor-068/play.mjs combat --sparse
 node floors/floor-068/play.mjs cut --sparse --step
 node floors/floor-068/play.mjs relieved --sparse --step --en
 node floors/floor-068/play.mjs morning --sparse --step
 node floors/floor-068/session.browser.mjs --sparse
 node floors/floor-068/session.browser.mjs --sparse --retry
-node --experimental-websocket --test floors/floor-068/*.test.mjs docs/shared/{shop,interact,exploration,aincrad-save,aincrad-hud,status-hud,quest-log}/tests/*.test.mjs
+node --test floors/floor-068/*.test.mjs docs/shared/{shop,interact,exploration,aincrad-save,aincrad-hud,status-hud,quest-log}/tests/*.test.mjs
 ```
 
 `dev=1` 改用 `dolvarren-068-v06-dev`，不讀寫正式進度 `dolvarren-068-v06`，不送共用進度更新。正式鍵原值保留。舊 run.mjs 的 STATE 只會寫正式鍵，需預置進度請使用本層 play.mjs。north 預置雙鐘，works 另預置機室火盆。舊 runner 即使失敗也可能回傳 0，以下保留舊紀錄供比對。
