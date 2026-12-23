@@ -1,5 +1,6 @@
 import { vineyard } from './assets/vegetation/vines.js'
 import { shoreProps } from './assets/shore.js'
+import { riverDistance } from './river.js'
 
 // Seasonal planting and the public spaces between the private plots.
 // Sample the same crops and shoreline as the terrain rather than placing
@@ -16,6 +17,25 @@ export function landscape({kit, batch, crops, size, pixels, tree, free, mask,
     const n=Math.ceil(r*4)
     for(let i=-n;i<=n;i++) for(let j=-n;j<=n;j++)
       if(i*i+j*j<=16*r*r)mask[index(x,z)+i+j*size]=0
+  }
+
+  // Ripe fruit under the trees, and a picker's ladder against a few of them.
+  let drop=7717, picked=0
+  const fall=()=>(drop=drop*16807%2147483647)/2147483647
+  function windfall(x,z) {
+    for(let i=0;i<3;i++) {
+      const a=fall()*2*PI, r=.7+fall()*1.1, u=x+r*cos(a), v=z+r*sin(a)
+      if(fall()<.4 && safe(u,v,.2))batch.ball(0xf0b51c,u,elevation(u,v)+.05,v,.085,.075,.075)
+    }
+    if(picked++%13!==6 || !safe(x,z+1.2,.4))return
+    const foot=elevation(x,z+1.15), top=elevation(x,z)+2.3
+    for(const s of [-1,1])rod([x+s*.27,foot-.1,z+1.15],[x+s*.2,top,z+.3],.035,cedar)
+    for(let t=.14;t<.95;t+=.14)rod([x-.26,foot+t*(top-foot),z+1.15-.85*t],[x+.26,foot+t*(top-foot),z+1.15-.85*t],.024,wood)
+    const [u,v]=[x+.95,z+1.3], y=elevation(u,v)
+    if(!safe(u,v,.3))return
+    cyl(u,y+.16,v,.27,.36,cedar)
+    for(let i=0;i<6;i++)batch.ball(0xf0b51c,u+.13*cos(i*1.05),y+.36+.03*(i%2),v+.13*sin(i*1.05),.09,.085,.085)
+    exclude(u,v,.3)
   }
 
   const {vine,lavender}=vineyard(batch)
@@ -51,7 +71,9 @@ export function landscape({kit, batch, crops, size, pixels, tree, free, mask,
   stats.vines=vines
   stats.lavender=tufts
   for(let z=-94;z<-22;z+=4.65)for(let x=-164;x<-46;x+=4.65) {
-    if(crops[index(x,z)]===3)tree('lemon',x,z,.89+random()*.18)
+    if(crops[index(x,z)]!==3)continue
+    tree('lemon',x,z,.89+random()*.18)
+    windfall(x,z)
   }
 
   // Broken tree lines deliberately keep the coast, theatre audience sight
@@ -100,7 +122,7 @@ export function landscape({kit, batch, crops, size, pixels, tree, free, mask,
       }
       if(random()<.35) {
         leaf(0x557941,u,top+.14,v,.87,.52,.71)
-        cluster('rose',u,top+.52,v,1.41,.87,random()*PI)
+        cluster('rose',u,top+.56,v,1.41,1.25,0,random()*PI,-1.4)
       }
       break
     }
@@ -136,7 +158,7 @@ export function landscape({kit, batch, crops, size, pixels, tree, free, mask,
           return safe(U,V,.4)
         })) { spot=[X,Z,a,k]; break }
       }
-      if(spot) { stall(...spot); stalls++ }
+      if(spot && stall(...spot)!==false) stalls++
     }
   }
   stats.stalls=stalls
@@ -162,7 +184,7 @@ export function landscape({kit, batch, crops, size, pixels, tree, free, mask,
   // The shelf below the cross-valley path is a rocky creek bank.
   for(let i=0;i<38;i++) {
     const x=121+i*.68,z=-92.6-.087*(x-121)+.32*sin(i)
-    if(abs(x-138)<3.45 || streetAt(x,z))continue
+    if(riverDistance(x,z)<2.5 || streetAt(x,z))continue
     const h=elevation(x,z)
     kit.rock(x,h-1.65,z,1.34,1.6+random()*.59,.6*i)
     if(i%2) {

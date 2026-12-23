@@ -81,7 +81,7 @@
               "name_zh": { "type": "string" },
               "name_en": { "type": "string" },
               "indestructible": { "type": "boolean", "description": "true = has no durability and never breaks. Does not by itself stop the item from being used up, sold, dropped or crafted." },
-              "key_item": { "type": "boolean", "description": "true = quest keepsake that cannot be sold, dropped or consumed by crafting. The shared module keeps these in top-level key_items[]; this flag only marks older data still in inventory.items." }
+              "key_item": { "type": "boolean", "description": "true = quest keepsake that cannot be sold, dropped or consumed by crafting. The shared module keeps these in top-level key_items[]; true here only marks older data still in inventory.items. false = explicitly an ordinary item." }
             }
           }
         },

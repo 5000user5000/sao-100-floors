@@ -93,7 +93,10 @@ export function leafMaterial() {
         float u=barkPoint.x+.71*barkPoint.z;
         float phase=u*158.+sin(barkPoint.y*5.+u*14.)*1.8;
         float groove=pow(.5+.5*sin(phase+sin(phase*.43)),5.);
-        diffuseColor.rgb*=1.08-.47*groove+.085*sin(phase*3.);
+        float fibres=sin(phase*2.7+sin(5.*barkPoint.y));
+        float visible=1.-smoothstep(.5,2.5,fwidth(phase));
+        diffuseColor.rgb*=.95+visible*(.13-.47*groove+.085*fibres);
+        diffuseColor.rgb*=mix(.77,1.,smoothstep(.0,.46,barkPoint.y));
       }
       if (vMapUv.x > 0.06) {
         vec2 leaf = vMapUv - vec2(0.53, 0.5);

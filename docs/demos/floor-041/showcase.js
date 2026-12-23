@@ -239,7 +239,7 @@ function choose() {
   $('name').textContent = asset.name
   $('en').textContent = asset.en
   $('levels').hidden = !supportsLOD(asset)
-  $('surface').hidden = !atlas || asset.tree || ['rock','lamp'].includes(asset.id) || ['skiff','sail','paving','flowers','fruit','produce','pastry','bread','tart','bottle','mug','trade-sign','vine','grapes','lavender'].includes(asset.id)
+  $('surface').hidden = !atlas || asset.tree || asset.id==='flowers'
   const isCat = asset.id==='cat'
   if (!isCat) {
     options.delete('cat')

@@ -64,7 +64,7 @@ export function buildLandmarks({ T, scene, elevation, batch, twilight, exhibit, 
       parts.turn(col,u,v,w,Array.from({length:29},(_,i)=>{
         const t=i*Math.PI/56
         return [rad*Math.cos(t),h*Math.sin(t)]
-      }))
+      }),96,0,build===observatory)
     }
     // Lamps and flames stay in the batches, which supply their halos.
     parts.flame = plain

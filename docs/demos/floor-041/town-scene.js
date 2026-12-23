@@ -49,7 +49,7 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
   }
   // Offline layout and voxel builds keep the original geometry sinks.
   const twilight = { value: 0 }
-  const detail=cityLight ? createDetail(scene) : null
+  const detail=cityLight ? createDetail(scene, twilight) : null
   obj.detail=detail
   const box = (...a) => obj(cube, ...a),
     ball = (...a) => obj(sphere, ...a),
@@ -169,8 +169,10 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
       uniforms: { cumulus: { value: summerClouds() }, n: { value: noiseField }, t: { value: 0 } },
       side: T.BackSide,
       depthWrite: false,
+      // The sky stays at the far end of the depth range, or the mirrored view
+      // of reflections.js would cut off its lower rim.
       vertexShader:
-        'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}',
       fragmentShader: `varying vec3 v;uniform sampler2D n,cumulus;uniform float t;
    float noise(vec2 p){return dot(texture2D(n,p).rgb,vec3(1.25,.88,.56))-1.344;}
    float cloud(vec2 p){return noise(p)*.28+noise(p*.244)*.8+noise(p*.060)*1.6;}
@@ -393,7 +395,7 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
     rod: (a, b, ...args) => rod(pointWest(a), pointWest(b), ...args),
   })
   await stage('renderer and textures')
-  const trees = forest(scene)
+  const trees = forest(scene, twilight)
   function tree(x,y,z,s) {
     trees.plant('lemon',x,y,z,s)
     // Preserve the layout seed consumed by the former seven boughs and eleven fruits.
@@ -1031,9 +1033,10 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
     cone,
     twilight,
     texture,
-    clearRock,
+    // The last boulders of the east bluff would lie across the road that ends there.
+    clearRock: (x, z, r) => clearRock(x, z, r) || Math.hypot(x - 73.5, z + 15.6) < 3,
   })
-  const animateHarbour = harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, noiseField })
+  const animateHarbour = harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, noiseField, cityLight })
   // The west shore districts replace the thicket on their own ground, then build over it.
   for (const [kind, list] of garden) garden.set(kind, list.filter((m) => {
     const e = m.elements
@@ -1057,6 +1060,7 @@ export async function createTown(scene, cam, stage = () => {}, cityLight) {
       clock: seaTime, twilight, noise: noiseField,
     })
     water.material.uniforms.islands.value = extension.texture
+    reflectedDetails.push(...extension.details)
     return extension
   }
 

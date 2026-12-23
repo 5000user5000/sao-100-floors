@@ -22,7 +22,8 @@ export function reliefMaterial(){
       vec2 p=surfacePoint.xz+surfacePoint.y*vec2(.63,-.91);
       float speck=grain(p*98.)*(1.-smoothstep(.003,.025,length(fwidth(p))));
       float wear=grain(p*5.)+.6*grain(p*23.);
-      diffuseColor.rgb*=1.+.32*speck+.24*wear;
+      float rain=grain(p*vec2(16.,1.7));
+      diffuseColor.rgb*=1.+.32*speck+.24*wear+.10*rain;
       float roughnessFactor=clamp(.74+.23*wear+.18*speck,.4,.98);
     `)
   }
@@ -46,7 +47,7 @@ export function residenceRelief({roofShape,windows},budget){
     // the previous row with a dark, exposed front lip.
     // Fit complete courses on larger houses before adding the window trim.
     const area=2*((r+ridge)*Math.hypot(l,peak-.1)+l*Math.hypot(r-ridge,peak-.1))
-    const spacing=Math.max(1,Math.sqrt(area*145/Math.max(1,budget*.71)))
+    const spacing=Math.max(1,Math.sqrt(area*145/Math.max(1,budget*.55)))
     for(const side of [1,-1]) for(const end of [false,true]){
       if(end && r-ridge<.01) continue // Connected houses have plain gables.
       const width=end?l:r, run=end?r-ridge:l, top=end?0:ridge
