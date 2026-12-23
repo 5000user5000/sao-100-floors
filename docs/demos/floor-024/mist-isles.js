@@ -1,7 +1,7 @@
 // The Mist Isles (mist.glb, mist_low.glb): a willow isle with three small isles on wooden bridges and a pier with three bell buoys.
 // Where people walk and where the plume grass and the rocks stand comes from shapes.json ("mist-isles", the bridges in spurs); this file
 // only draws the models and holds the lake fog and the bell. The model is lowered so that its bridge deck stands at the walking level of the map.
-const load = 400, release = 450, near = {laptop:100,phone:70}, deck = 2.5, walk = .85;
+const load = 400, release = 450, near = {laptop:100,phone:70}, deck = 2.45, walk = .8;
 export const lower = walk-deck;
 // The bells of the buoys, in metres from the centre of the isles (+x east, +z south), as the model has them.
 // The fourth floats beside the turn of the long bridge from the duel island, on the right of a walker coming in.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createLand } from '../docs/demos/floor-024/land.js';
 import { createCity } from '../docs/demos/floor-024/city-map.js';
-import { mapData, createMapState, distanceToLine } from '../docs/demos/floor-024/map-state.js';
+import { mapData, createMapState, distanceToLine, inside } from '../docs/demos/floor-024/map-state.js';
 import { slide } from '../docs/demos/floor-024/walk.js';
 import { speeds, wish } from '../docs/demos/floor-024/mover.js';
 import { mistPack } from '../docs/demos/floor-024/wild-places.js';
@@ -58,7 +58,7 @@ test('plume grass and rocks stand on the rims of all four isles, solid where the
     const mine = dressed.filter(({center:[x,y]}) => Math.hypot(x-cx,y-cy) < half);
     assert.ok(mine.some(p => p.kind === 'Plume') && mine.some(p => p.kind.startsWith('Rock')),cx+','+cy);
     // Only in the outer half, so the middle stays open.
-    for (const {kind,center:[x,y]} of mine) assert.ok(Math.hypot(x-cx,y-cy) > half*.48,`${kind} ${x}, ${y}`);
+    for (const {kind,center:[x,y]} of mine) assert.ok(Math.hypot(x-cx,y-cy) > half*.6,`${kind} ${x}, ${y}`);
   }
   for (const {kind,radius,center:[x,y]} of dressed) {
     if (kind.startsWith('Rock')) assert.ok(radius > 0,`${kind} ${x}, ${y}`);
@@ -78,6 +78,77 @@ test('a rock is as wide as its collision and the props fit their budget', () => 
   // The rocks and the grass they replace had 5,808 triangles near and 2,700 far.
   const sum = end => dressed.reduce((all,{kind}) => all+triangles(kind+end)+(!end && kind !== 'Plume' ? triangles(kind.replace('Rock','Sprigs')) : 0),0);
   assert.ok(sum('') <= 5808 && sum('_Low') <= 2700,`${sum('')} ${sum('_Low')}`);
+});
+// Highest drawn turf or board under a map point, in metres above the lake, from the triangles of a model.
+function surface(file) {
+  const bytes = readFileSync(new URL('../docs/demos/floor-024/'+file,import.meta.url)), start = 28+bytes.readUInt32LE(12);
+  const gltf = JSON.parse(bytes.subarray(20,start-8)), cells = new Map();
+  const view = (id,parts) => {
+    const {bufferView,byteOffset = 0,componentType,count} = gltf.accessors[id], v = gltf.bufferViews[bufferView];
+    const at = start+(v.byteOffset ?? 0)+byteOffset, size = {5126:4,5125:4,5123:2,5121:1}[componentType], stride = v.byteStride ?? size*parts;
+    const get = {5126:'readFloatLE',5125:'readUInt32LE',5123:'readUInt16LE',5121:'readUInt8'}[componentType];
+    return {count,get:(i,k) => bytes[get](at+i*stride+k*size)};
+  };
+  for (const node of gltf.nodes) if (/^(Isle|Bridge|Pier)/.test(node.name)) for (const p of gltf.meshes[node.mesh].primitives) {
+    if (!/^(Grass|Wood)$/.test(gltf.materials[p.material].name)) continue;
+    const at = view(p.attributes.POSITION,3), index = view(p.indices,1);
+    for (let i=0;i<index.count;i+=3) {
+      const t = [0,1,2].map(k => { const v = index.get(i+k,0); return [1850+at.get(v,0),950-at.get(v,2),at.get(v,1)+lower]; });
+      const [a,b] = [0,1].map(k => [Math.floor(Math.min(...t.map(q => q[k]))),Math.floor(Math.max(...t.map(q => q[k])))]);
+      for (let x=a[0];x<=a[1];x++) for (let y=b[0];y<=b[1];y++) { const key = x+','+y; cells.has(key) || cells.set(key,[]); cells.get(key).push(t); }
+    }
+  }
+  return (x,y) => {
+    let best = -Infinity;
+    for (const [a,b,c] of cells.get(Math.floor(x)+','+Math.floor(y)) ?? []) {
+      const d = (b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);
+      if (Math.abs(d) < 1e-9) continue;
+      const u = ((x-a[0])*(c[1]-a[1])-(c[0]-a[0])*(y-a[1]))/d, v = ((b[0]-a[0])*(y-a[1])-(x-a[0])*(b[1]-a[1]))/d;
+      if (u >= -1e-6 && v >= -1e-6 && u+v <= 1+1e-6) best = Math.max(best,a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]));
+    }
+    return best;
+  };
+}
+// A foot is wider than the gap between two boards.
+const underfoot = (top,x,y) => Math.max(top(x,y),top(x+.03,y),top(x-.03,y),top(x,y+.03),top(x,y-.03));
+const spurs = land.roads.filter(r => r.surface === 'mist');
+
+test('the decks of the three bridges and the pier are drawn well above the lake from end to end, without a step', () => {
+  assert.equal(spurs.length,4);
+  for (const file of ['mist.glb','mist_low.glb']) {
+    const top = surface(file);
+    for (const {name,points:[[x0,y0],[x1,y1]]} of spurs) {
+      const length = Math.hypot(x1-x0,y1-y0), ux = (x1-x0)/length, uy = (y1-y0)/length;
+      for (const side of [-1.2,-.6,0,.6,1.2]) {
+        let last = null;
+        for (let s=.02;s<length;s+=.1) {
+          const h = underfoot(top,x0+ux*s-uy*side,y0+uy*s+ux*side), at = `${file} ${name} ${s.toFixed(1)} m, ${side}`;
+          // The waves stay below .4 m.
+          assert.ok(h > .7,`${at}: ${h}`);
+          if (last !== null) assert.ok(Math.abs(h-last) < .03,`${at}: step ${(h-last).toFixed(3)}`);
+          last = h;
+        }
+      }
+    }
+  }
+});
+test('feet meet the drawn ground within 3 cm wherever people can stand on the isles, the bridges and the pier', () => {
+  const rings = [place.outline,...spurs.map(r => r.polygon),...land.stops.filter(s => s.surface === 'mist').map(s => s.polygon)];
+  for (const file of ['mist.glb','mist_low.glb']) {
+    const top = surface(file);
+    let count = 0;
+    for (const ring of rings) {
+      const [xs,ys] = [0,1].map(k => ring.map(p => p[k]));
+      for (let x=Math.min(...xs);x<=Math.max(...xs);x+=.17) for (let y=Math.min(...ys);y<=Math.max(...ys);y+=.17) {
+        const h = inside([x,y],ring) ? land.stand(x,y) : null;
+        if (h === null) continue;
+        count++;
+        const gap = h-underfoot(top,x,y);
+        assert.ok(Math.abs(gap) <= .03,`${file} ${x.toFixed(2)}, ${y.toFixed(2)}: ${gap.toFixed(3)}`);
+      }
+    }
+    assert.ok(count > 15000,String(count));
+  }
 });
 test('arrival, stone, roads and monsters keep their room', () => {
   const lines = [...land.roads.filter(r => r.surface === 'mist' || /mist-isles/.test(r.id)).map(r => r.points)];
