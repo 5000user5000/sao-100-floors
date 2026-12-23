@@ -32,7 +32,27 @@ PEOPLE = """about => {
   crowd.members.forEach((m,i) => { put(m,about ? 5+43*Math.sqrt(i/crowd.members.length) : 900,i*2.4); m.fade = 1; });
   people.forEach((p,i) => { p.walker.update = () => {}; put(p.walker,about ? 6+7*i : 900,1+i*1.9); });
 }"""
+# A person who has just arrived throws the shadow of the full body until the light one is loaded: that is loading, not the view.
+# A fixed wait was too short on a busy machine (laptop market 165,000 to 179,000 on the way to 157,599).
+LOADING = """() => {
+  let n = 0;
+  review24.scene.traverseVisible(o => { if (o.isSkinnedMesh && o.castShadow && o.name !== 'Light shadow') n++; });
+  return n;
+}"""
 FRAMES = "() => new Promise(done => { window.samples = []; setTimeout(() => done(Math.max(...samples.map(s => s[2]))),2500); })"
+
+
+def settled(page):
+    """The heaviest frame of 5 s in which nobody was loading and the two halves agree to a twentieth."""
+    spells = []
+    for _ in range(40):
+        before = page.evaluate(LOADING)
+        spells.append(page.evaluate(FRAMES))
+        if before or page.evaluate(LOADING):
+            spells.clear()
+        elif len(spells) > 1 and max(spells[-2:]) <= min(spells[-2:])*SLACK:
+            return max(spells[-2:])
+    raise AssertionError(f"the picture never settled, last {spells[-5:]}")
 
 
 def measure(session, level):
@@ -45,8 +65,8 @@ def measure(session, level):
             page.evaluate("([x,y,z,camera,yaw]) => { test24.player.set(x,y,z); window.shotCamera = camera; if (!camera) test24.face(yaw); }",
                           [x, y, z, camera, SUNKEN_YAW])
             page.evaluate(PEOPLE, town)
-            page.wait_for_timeout(6000)  # people, their light bodies and the place's own scenery arrive
-            got[name] = page.evaluate(FRAMES)
+            page.wait_for_timeout(6000)  # people and the place's own scenery arrive
+            got[name] = settled(page)
     return got
 
 

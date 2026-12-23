@@ -78,14 +78,16 @@ const shadowCell = .045;
 /** Bodies with a light twin. `load(file)` gives a glTF; `joined(scene)` its one skinned mesh. */
 export function createLightBodies(T, load, joined) {
   const people = new Set(), spot = new T.Vector3();
-  // The light body once more, drawn by the sun alone: outside the shadow pass it has no triangles.
+  // The light body once more, drawn by the sun alone: outside the shadow pass its range starts behind its last triangle, and three.js
+  // then leaves it out altogether. An empty range at the start would still cost a draw call for every person in the picture.
   function shade(body, low) {
     const shape = new T.BufferGeometry(), light = low.geometry;
     for (const [name,attribute] of Object.entries(light.attributes)) shape.setAttribute(name,attribute);
     shape.setIndex(shadowIndex(T,light,shadowCell));
     shape.morphAttributes = light.morphAttributes;
     shape.morphTargetsRelative = light.morphTargetsRelative;
-    shape.setDrawRange(0,0);
+    const rest = () => shape.setDrawRange(shape.index.count+3,0);
+    rest();
     const caster = new T.SkinnedMesh(shape,new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:body.material.side}));
     caster.name = 'Light shadow';
     caster.position.copy(body.position); caster.quaternion.copy(body.quaternion); caster.scale.copy(body.scale);
@@ -96,7 +98,7 @@ export function createLightBodies(T, load, joined) {
     caster.customDepthMaterial = body.customDepthMaterial;
     caster.frustumCulled = body.frustumCulled;
     caster.onBeforeShadow = () => shape.setDrawRange(0,Infinity);
-    caster.onAfterShadow = () => shape.setDrawRange(0,0);
+    caster.onAfterShadow = rest;
     return caster;
   }
   return {

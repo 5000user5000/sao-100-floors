@@ -80,8 +80,8 @@ function controls(canvas, send, reset) {
     }
   });
   addEventListener('mousemove', e => {
-    if (attacking) intent.move(e.clientX,e.clientY);
-    if (dodging) aside.move(e.clientX,e.clientY);
+    if (attacking) intent.move(e.clientX,e.clientY,e.timeStamp);
+    if (dodging) aside.move(e.clientX,e.clientY,e.timeStamp);
   });
   addEventListener('mouseup', e => {
     if (e.button === 0 && attacking) {
