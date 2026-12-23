@@ -333,10 +333,11 @@ function makeWriter(doc, me, floor, log, fail) {
       if (keyIds().has(item_id)) return false;
       // 已有帶分類的關鍵物品時不搬動
       if (doc.inventory.items.some((it) => it.item_id === item_id && it.key_item === true && CATEGORIES.includes(it.category))) return false;
-      // 過渡期：若舊存檔把它放在 items，搬一個過來（不碰一般物品）
+      // 過渡期：若舊存檔把它放在 items，搬一個過來，保留原欄位（不碰一般物品）
       const i = legacyKeyIndex(doc.inventory.items, item_id);
+      const { key_item: _mark, ...old } = i >= 0 ? clone(doc.inventory.items[i]) : {};
       if (i >= 0 && --doc.inventory.items[i].qty === 0) doc.inventory.items.splice(i, 1);
-      const entry = { item_id, qty: 1, from_floor: floor, obtained_at_iso: new Date().toISOString() };
+      const entry = { ...old, item_id, qty: 1, from_floor: floor, obtained_at_iso: new Date().toISOString() };
       if (name_zh) entry.name_zh = name_zh;
       if (name_en) entry.name_en = name_en;
       doc.key_items.push(entry);

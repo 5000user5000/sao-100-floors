@@ -25,6 +25,7 @@
   - 前置條件：這個 session 先遇過 `legacy-unreadable`，而且正式主檔仍是空的，也不是唯讀 session、尚未降級。不符時回 `{ ok: false, status: 'rejected', reason }`，`reason` 是 `not-needed`、`main-exists`、`degraded` 或 `session`。重複呼叫不會重置暫存內容。
   - 暫存內容只在記憶體，關閉或重新整理分頁就消失。不寫正式主檔（日後舊鍵讀得到時照常匯入）、**完全不讀寫舊鍵**、不廣播、不呼叫 `onStorageIssue`。
   - `startTemp()` 和讀寫一起依呼叫順序排隊：先送出的照正式流程做完才切換，之後送出的寫進暫存。先送出的寫入如果成功存進主檔，`startTemp()` 會回 `main-exists`。介面仍建議在切換時停用按鈕。
+  - 確認 `ok` 是 `true` 才顯示「暫存中」。回 `main-exists` 表示正式存檔已經有了（例如玩家考慮時，另一個分頁先存了檔）：重新呼叫 `load()`，照讀到的正式進度繼續。
   - 結果的 `backend`、`persistent`、`temp`、`notice` 反映那次操作實際寫到哪裡。
   - 暫存分頁不收正式分頁的 `onChange` 通知。
   - 之後的 `load()`／`patch()`／`replace()`／`importFile()` 都只作用在暫存內容，不論成功或失敗，結果都帶 `temp: true`、`backend: 'temp'`、`persistent: false`，`notice` 一律是 `TEMP_NOTICE`（不是 `STORAGE_NOTICE`）；`storageStatus()` 回 `{ backend: 'temp', temp: true, persistent: false, reason: 'legacy-unreadable', notice }`。`load()` 不再回 `unavailable`。
@@ -109,7 +110,7 @@ await startFloor();
 | `world()`、`setWorld(obj)` | 本層的私有狀態 `floorNNN_world`。`world()` 回傳副本，還沒有資料時是 `undefined`。`setWorld` 是**整份替換**，只改一欄要寫 `w.setWorld({ ...w.world(), quest_step: 3 })` |
 | `addItem(id, qty, {category, name_zh, name_en, durability, indestructible, …})`、`removeItem(id, qty)`、`count(id)` | 一般物品（裝備、消耗品、素材）。`id`、`qty` 只能用參數給，`qty` 要是正整數。新建的那一筆寫入 `key_item: false`（呼叫端不能自己傳 `key_item`）。可以堆疊時併進同 ID 的一般物品並補缺的欄位，但不併進沒有 `key_item` 也沒有 `category` 的舊資料（可能是舊劇情物品），而是另開一筆；所以同一 ID 可能分成兩筆，要數量請用 `count()`。同一 ID 給了不同的 `category` 也分成兩筆。`removeItem` 扣掉回 `true`；數量不夠時回 `false`，一個都不扣（要不要取消整筆，見下方「失敗和交易結果」）。`removeItem` 先扣一般物品，最後才扣這種舊資料；只剩它時仍然扣得掉，劇情物品要先標記才受保護。同 ID 有受保護的劇情物品（在 `key_items[]` 裡，或標了 `key_item: true`）時，`addItem`、`removeItem` 丟例外；`indestructible: true` 只表示沒有耐久、不會毀損，照樣可以用掉、賣掉（和 `systems/stats/stats.schema.json` 的定義一致） |
 | `removeItemAt(index, {item_id, qty = 1})` | 刪 `inventory.items` 指定位置的那一格（同名但耐久、強化不同的裝備要指定哪一把時用）。`index` 要在同一個 `patch` 回呼裡用 `w.get()` 取得。`index` 超過陣列長度或 `item_id` 不符回 `false`（防止拿舊畫面的索引刪錯）；`qty` 大於那一格的數量回 `false`，不跨格扣；歸 0 時刪掉那一格。`index` 是負數或非整數、其他參數型別錯時丟 `TypeError`。那一格是 `key_item: true`，或是沒標記也沒分類的舊資料而同 ID 有受保護的劇情物品時丟例外；明確是一般物品的那一格（`key_item: false`，或有分類但沒標記）照樣可以刪 |
-| `addKeyItem({item_id, name_zh, name_en, category, …})`、`hasKeyItem(id)` | 關鍵（劇情）物品，`item_id` 必填。`hasKeyItem` 認三種：`key_items[]` 裡的、`inventory.items` 標了 `key_item: true` 的、沒有 `key_item` 也沒有 `category` 的舊資料；一般物品不算。`addKeyItem` 沒給 `category`：放在最上層的 `key_items[]`，並把過渡期的舊資料（標了 `true`，或沒標記也沒分類）搬一件過來；同 ID 的一般物品留在原處。有給 `category`（`equipment`／`consumable`／`material`）：放進 `inventory.items`，帶 `key_item: true`、`qty: 1`、`from_floor`、`obtained_at_iso`，不進 `key_items[]`；有沒標記也沒分類的舊資料時，取一件升級並保留原欄位，否則另外新增一筆，同 ID 的一般物品不動。`name_zh`、`name_en` 以外的擴充欄位只接受 `indestructible`、`durability`、`enhance_level`、`crafted_by`，其他（含 `qty`、`key_item`）丟錯。已經有受保護的劇情物品就回 `false` |
+| `addKeyItem({item_id, name_zh, name_en, category, …})`、`hasKeyItem(id)` | 關鍵（劇情）物品，`item_id` 必填。`hasKeyItem` 認三種：`key_items[]` 裡的、`inventory.items` 標了 `key_item: true` 的、沒有 `key_item` 也沒有 `category` 的舊資料；一般物品不算。`addKeyItem` 沒給 `category`：放在最上層的 `key_items[]`，並把過渡期的舊資料（標了 `true`，或沒標記也沒分類）搬一件過來，保留原本的名稱、備註、耐久等欄位（樓層、時間和這次給的名稱用新的）；同 ID 的一般物品留在原處。有給 `category`（`equipment`／`consumable`／`material`）：放進 `inventory.items`，帶 `key_item: true`、`qty: 1`、`from_floor`、`obtained_at_iso`，不進 `key_items[]`；有沒標記也沒分類的舊資料時，取一件升級並保留原欄位，否則另外新增一筆，同 ID 的一般物品不動。`name_zh`、`name_en` 以外的擴充欄位只接受 `indestructible`、`durability`、`enhance_level`、`crafted_by`，其他（含 `qty`、`key_item`）丟錯。已經有受保護的劇情物品就回 `false` |
 | `removeKeyItem(id, {reason})` | 只給劇情腳本用，必須寫原因，會記在 `save_meta.key_item_log`；也會移除過渡期留在 `inventory.items` 的關鍵物品（標了 `key_item: true`，或沒有 `key_item` 也沒有 `category` 的舊資料；一般物品不算） |
 | `equip(slot, id)` | **行為改變**：以前只寫入 id、不檢查物品；現在只接受 `inventory.items` 裡存在、`category` 為 `equipment` 的物品，符合回 `true`，否則回 `false` 且不寫入（`key_items[]` 的項目、無分類或其他分類的物品都不能裝）。`id` 為 `null`／`undefined` 表示卸下，回 `true`；`slot` 是 `main_hand`、`off_hand`、`coat_armor`、`boots`、`accessory`，不合法、`id` 型別錯仍丟 `TypeError`。回 `true` 只表示背包有同 ID 的裝備，不表示拿到劇情物品 |
 | `addCrystals(kind, n)` | 結晶。`kind` 是 `healing`、`antidote`、`teleport`、`corridor`；`n` 是整數，負數是用掉。不夠扣時回 `false`、不變，否則回 `true` |
@@ -229,6 +230,8 @@ await save.patch((w) => {
 });
 ```
 
+要連續刪好幾格時，每刪一次就用 `w.get()` 重新找一次 `index`。刪掉一格後，後面的格子會往前移；同 ID 的物品用舊的 `index` 可能刪到另一把，模組認不出來。
+
 ## 其他
 
 - `openSave({ floor, readOnly: true })`：給截圖、自動測試和檢查工具用，永遠不寫入。
@@ -241,7 +244,7 @@ await save.patch((w) => {
 
 - 第一次成功寫入後，模組會呼叫一次 `navigator.storage.persist()`。瀏覽器拒絕也照常遊玩，不會提示。
 - `await save.exportJSON()`：回傳同一份內容的字串，不下載；沒有存檔或讀不到時是 `null`。
-- `await save.exportFile()`：下載 `.sao.json` 備份，不會改動存檔。回傳 `{ ok, filename, bytes, restorable, reason }`，`bytes` 是實際檔案的位元組數（中文一個字 3 位元組）。`restorable` 表示這一版的 `importFile` 是否接受這份檔案的大小、格式和版本（不保證別的裝置有足夠空間）。不接受時照樣下載原文讓玩家救援，但 `restorable: false`，`reason` 是 `too large`（超過 5 MB）、`newer-major`（主版本較新）或 `unusable:<原因>`（壞掉、欄位不合），備份提醒也不會因此取消。正式主檔是空的、舊鍵有內容時，匯出的是舊鍵原文，結果多帶 `source: 'legacy'`；舊鍵讀不到時回 `unavailable`（`reason: 'legacy-unreadable'`）。備份提醒只針對能正常載入的進度；救援檔能否匯回看 `restorable`，壞檔或新版存檔先照 `load()` 的狀態處理。
+- `await save.exportFile()`：下載 `.sao.json` 備份，不會改動存檔。回傳 `{ ok, filename, bytes, restorable, reason }`，`bytes` 是實際檔案的位元組數（中文一個字 3 位元組）。**`ok` 只表示檔案下載了，能不能匯回要看 `restorable`**：讓玩家離開或關掉暫存分頁之前先檢查，是 `false` 就告訴玩家這份檔案目前匯不回來。`restorable` 表示這一版的 `importFile` 是否接受這份檔案的大小、格式和版本（不保證別的裝置有足夠空間）。不接受時照樣下載原文讓玩家救援，但 `restorable: false`，`reason` 是 `too large`（超過 5 MB）、`newer-major`（主版本較新）或 `unusable:<原因>`（壞掉、欄位不合），備份提醒也不會因此取消。正式主檔是空的、舊鍵有內容時，匯出的是舊鍵原文，結果多帶 `source: 'legacy'`；舊鍵讀不到時回 `unavailable`（`reason: 'legacy-unreadable'`）。備份提醒只針對能正常載入的進度；救援檔能否匯回看 `restorable`，壞檔或新版存檔先照 `load()` 的狀態處理。
 - `save.importFile(file, { confirmed: true })`：匯入 `.sao.json`（`<input type=file>` 選到的檔案）。必須先讓玩家確認。原本的存檔會移到隔離區（`quarantine-<時間>-<流水號>-<亂數>`，同一毫秒替換兩次也不會互相蓋掉），不會刪除。壞掉的檔案、超過 5 MB 的檔案，或主版本較新的存檔都會被拒絕，原存檔不變。
 - `save.replace(null, { confirmed: true })`：玩家明確選擇「重新開始」時使用，舊內容同樣移到隔離區。**會清掉所有樓層的進度**；只重來本層請用 `setWorld`、`clearFlag`，再用 `enterFloor({ scene: null, safePoint: null })` 清掉續玩位置；一次性獎勵的領獎紀錄要留著，寫法見 [MIGRATION.md](MIGRATION.md)。重新開始會在新存檔記下 `save_meta.restarted_at`，還沒搬過舊存檔的樓層會先問玩家才搬（見 `w.once`）。匯入和重新開始都會把 `saved_at_iso` 換成現在的時間。
 - `await save.backupStatus()`：回傳 `{ rev, exported_rev, exported_at, exported_restorable, exported_reason, changed_since_export, persistent }`。`exported_restorable` 是 `true`、`false`，或 `null`（沒有匯出紀錄，或舊版紀錄沒有記錄，視為未知）。`changed_since_export` 比對的是內容本身，不只是 `rev`（匯入另一份同 `rev` 的存檔、重新開始後都會變回 `true`）；上次匯出的檔案不能匯回或未知時也算沒有備份，讓樓層在打倒 Boss、拿到關鍵物品之後決定要不要問玩家「要不要匯出一份備份？」。不要自動跳出，也不要常常問。備份提醒只針對能正常載入的進度；救援檔能否匯回看 `restorable`，壞檔或新版存檔先照 `load()` 的狀態處理。

@@ -3137,6 +3137,30 @@ test('有主檔、暫存中或已降級時，匯出不碰舊鍵', async () => {
   assert.equal(reads, 0);
 });
 
+test('addKeyItem 把舊資料搬進 key_items[]：原本的名稱、備註、耐久和自訂欄位都保留', async () => {
+  const rest = { name_zh: '舊笛', name_en: 'Old Flute', memo: '給妹妹的', durability: 7, enhance_level: 2, x_f021: { letters: ['a', 'b'] } };
+  for (const mark of [{}, { key_item: true }]) for (const qty of [1, 2]) {
+    const old = { item_id: 'x', qty, ...rest, ...mark };
+    const { adapter, s } = seeded([old]);
+    await okPatch(s, (w) => { assert.equal(w.addKeyItem({ item_id: 'x' }), true); });
+    const d = await reopen(s, adapter);
+    const { from_floor, obtained_at_iso, ...kept } = d.key_items[0];
+    assert.deepEqual(kept, { item_id: 'x', qty: 1, ...rest }, `qty=${qty}`);
+    assert.equal(from_floor, s.floor);
+    assert.ok(obtained_at_iso);
+    assert.deepEqual(d.inventory.items, qty === 1 ? [] : [{ ...old, qty: 1 }], '只搬一件，剩下的不變');
+    upstreamValid(d);
+  }
+});
+
+test('addKeyItem 搬舊資料時：這次給的名稱優先；沒有舊資料、只有一般物品時不帶別的欄位', async () => {
+  const { adapter, s } = seeded([{ item_id: 'x', qty: 1, name_zh: '舊名', memo: 'm' }, { item_id: 'y', qty: 1, category: 'material', name_zh: '一般', memo: 'n' }]);
+  await okPatch(s, (w) => { w.addKeyItem({ item_id: 'x', name_zh: '新名' }); w.addKeyItem({ item_id: 'y' }); w.addKeyItem({ item_id: 'z' }); });
+  const d = await reopen(s, adapter);
+  assert.deepEqual(d.key_items.map(({ from_floor, obtained_at_iso, ...k }) => k), [{ item_id: 'x', qty: 1, name_zh: '新名', memo: 'm' }, { item_id: 'y', qty: 1 }, { item_id: 'z', qty: 1 }]);
+  assert.equal(d.inventory.items.length, 1, '同 ID 的一般物品留在原處');
+});
+
 // ---------- w.once：本層的舊進度只搬一次 ----------
 const at = (floor, adapter, rest = {}) => openSave({ floor, adapter, legacy: null, channel: null, dev: false, ...rest });
 const moveCol = (s, opts, name = 'old-save') => s.patch((w) => w.once(name, () => { w.addCol(100); }, opts));
