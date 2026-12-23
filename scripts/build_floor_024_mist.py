@@ -95,10 +95,10 @@ def tube(g, path, radii, sides, shade=(.75, .95)):
     for k in range(n):
         s0, s1 = (shade[0] + (shade[1] - shade[0]) * f for f in (k / n, (k + 1) / n))
         for i in range(sides):
-            # Each piece runs the bark once, there and back, so the picture meets at the bends too.
-            u0, u1 = (.02, .98) if k % 2 == 0 else (.98, .02)
+            # The lines of the bark run along the trunk; each piece has them once, there and back, so they meet at the bends.
+            v0, v1 = (.02, .98) if k % 2 == 0 else (.98, .02)
             q = [rings[k][i], rings[k + 1][i], rings[k + 1][i + 1], rings[k][i + 1]]
-            uv = [trim_uv("bark", u0, i / sides), trim_uv("bark", u1, i / sides), trim_uv("bark", u1, (i + 1) / sides), trim_uv("bark", u0, (i + 1) / sides)]
+            uv = [trim_uv("bark", i / sides, v0), trim_uv("bark", i / sides, v1), trim_uv("bark", (i + 1) / sides, v1), trim_uv("bark", (i + 1) / sides, v0)]
             c = (path[k] + path[k + 1]) / 2
             if np.dot(np.cross(q[1] - q[0], q[3] - q[0]), q[0] - c) < 0:
                 q, uv, sh = q[::-1], uv[::-1], [s0, s1, s1, s0]
@@ -109,7 +109,10 @@ def tube(g, path, radii, sides, shade=(.75, .95)):
 
 # ---------- plants ----------
 
-LEAF = {"willow": (0, 0, .5, 1), "crown": (.5, .5, .75, 1), "foliage": (.75, 0, 1, 1)}
+LEAF = {"foliage": (.75, 0, 1, 1)}
+TRESSES = 8           # drawn clumps of willow twigs, four side by side in two rows
+for _k in range(TRESSES):
+    LEAF[_k] = (_k % 4 * .1875, .5 - _k // 4 * .5, (_k % 4 + 1) * .1875, 1 - _k // 4 * .5)
 
 
 def leaf_uv(region, s, t):
@@ -117,146 +120,138 @@ def leaf_uv(region, s, t):
     return (u0 + (u1 - u0) * (.01 + .98 * s), v0 + (v1 - v0) * (.01 + .98 * t))
 
 
-def paint_leaves(w=1024, h=512, seed=21):
+def paint_leaves(size, seed=21):
+    """Drawn at twice the size and scaled down, so that the edges of the leaves are clean."""
     rng = np.random.default_rng(seed)
-    img = np.zeros((h, w, 4))
+    n = size * 2
+    m = n / 2048
+    img = np.zeros((n, n, 4))
 
-    def stamp(cx, cy, rx, ry, ang, col, region_px):
-        x0, y0, x1, y1 = region_px
-        r = int(max(rx, ry)) + 2
+    def leaf(cx, cy, long, wide, ang, col, box):
+        """A pointed leaf, `ang` away from hanging straight down."""
+        x0, y0, x1, y1 = box
+        r = int(long) + 2
         xs, ys = np.arange(int(cx) - r, int(cx) + r + 1), np.arange(int(cy) - r, int(cy) + r + 1)
         xs, ys = xs[(xs >= x0) & (xs < x1)], ys[(ys >= y0) & (ys < y1)]
         if not len(xs) or not len(ys):
             return
-        X, Y = np.meshgrid(xs, ys)
-        dx, dy = X - cx, Y - cy
-        ca, sa = math.cos(ang), math.sin(ang)
-        u, v = (dx * ca + dy * sa) / rx, (-dx * sa + dy * ca) / ry
-        m = u * u + v * v <= 1
+        dx, dy = np.meshgrid(xs - cx, ys - cy)
+        u, v = (dx * math.sin(ang) + dy * math.cos(ang)) / long, (dx * math.cos(ang) - dy * math.sin(ang)) / wide
+        inside = np.abs(v) <= np.clip(1 - u * u, 0, 1)
         patch = img[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1]
-        patch[m, :3] = col
-        patch[m, 3] = 1
+        patch[inside, :3] = col
+        patch[inside, 3] = 1
 
     def px(region):
         u0, v0, u1, v1 = LEAF[region]
-        return int(u0 * w), int((1 - v1) * h), int(u1 * w), int((1 - v0) * h)
+        return round(u0 * n), round((1 - v1) * n), round(u1 * n), round((1 - v0) * n)
 
-    light, mid, dark, yellow = rgb("BFDB63"), rgb("8DBB45"), rgb("5E8F33"), rgb("DCE87A")
-    # Willow curtain: strands hang from the top edge, leaves narrow and pointed, lighter at the top.
-    x0, y0, x1, y1 = px("willow")
-    for k in range(70):
-        sx = rng.uniform(x0 + 6, x1 - 6)
-        length = rng.uniform(.55, .98) * (y1 - y0)
-        sway, ph = rng.uniform(3, 9), rng.uniform(0, tau)
-        for t in np.arange(0, length, 3.2):
-            f = t / (y1 - y0)
-            cx = sx + sway * math.sin(f * 5 + ph)
-            cy = y0 + t
-            shade = light * (1 - f) + dark * f if rng.random() > .12 else yellow
-            if rng.random() < .25:
-                shade = mid
-            for side in (-1, 1):
-                stamp(cx + side * 3.2, cy + 2, 4.8, 1.5, side * 1.15 + .2 * rng.normal(), shade * rng.uniform(.9, 1.08), (x0, y0, x1, y1))
-        for t in np.arange(0, length, 2):
-            stamp(sx + sway * math.sin(t / (y1 - y0) * 5 + ph), y0 + t, 1, 1, 0, dark * .8, (x0, y0, x1, y1))
-    # Crown clump: a round mass of leaves with strands falling from its lower half.
-    x0, y0, x1, y1 = px("crown")
-    cxm, cym, R = (x0 + x1) / 2, y0 + (y1 - y0) * .42, (x1 - x0) * .42
-    for k in range(1400):
-        a, r = rng.uniform(0, tau), R * math.sqrt(rng.random())
-        cx, cy = cxm + r * math.cos(a), cym + r * math.sin(a) * .8
-        f = (cy - (cym - R)) / (2 * R)
-        stamp(cx, cy, 4.5, 1.6, rng.uniform(1.2, 1.9), (light * (1 - f) + dark * f) * rng.uniform(.88, 1.1), (x0, y0, x1, y1))
-    for k in range(26):
-        sx = cxm + rng.uniform(-R, R) * .9
-        for t in np.arange(0, (y1 - y0) * .5, 3):
-            stamp(sx + 3 * math.sin(t * .05 + k), cym + R * .3 + t, 4, 1.4, 1.5 + .3 * rng.normal(), dark * (1 + .1 * rng.normal()), (x0, y0, x1, y1))
-    # Solid foliage for pines and bushes.
-    x0, y0, x1, y1 = px("foliage")
-    img[y0:y1, x0:x1, :3] = rgb("4F8A3C")
-    img[y0:y1, x0:x1, 3] = 1
+    dark, mid, light, tip, ink = (rgb(c) for c in ("4C8232", "84B53E", "BAD850", "DBE86A", "2F5A28"))
+    # A tress: twigs that leave one point, spread and hang, each to its own length; the dark ones behind, the light ones in front.
+    for k in range(TRESSES):
+        x0, y0, x1, y1 = box = px(k)
+        half, deep = (x1 - x0) / 2, y1 - y0
+        spread = [(dark, f) for f in np.linspace(-.8, .8, 7)] + [(mid, f) for f in np.linspace(-.7, .7, 6)] + [(light, f) for f in np.linspace(-.5, .5, 4)]
+        for tone, f in spread:
+            f = f + rng.uniform(-.1, .1)
+            length = (.93 - .42 * abs(f) ** 1.3 - rng.uniform(0, .2)) * deep
+            sway, phase = rng.uniform(.02, .07) * half, rng.uniform(0, tau)
+            step = 21 * m
+            for i, t in enumerate(np.arange(.015 * deep, length, step)):
+                g = t / length
+                open_ = min(1, t / (.36 * deep))
+                cx = (x0 + x1) / 2 + f * half * .82 * math.sin(open_ * math.pi / 2) + sway * open_ * math.sin(t / deep * 6 + phase)
+                grown = min(1, .45 + 2.2 * t / deep) * (1 - .55 * g ** 3)
+                colour = tone * (1.08 - .2 * g) * rng.uniform(.9, 1.1)
+                if rng.random() < .16 and tone is not dark:
+                    colour = tip
+                turn = f * .5 * (1 - open_)
+                for side in ((-1, 1) if i % 4 else (-1, 0, 1)):
+                    ang = side * rng.uniform(.28, .62) + turn
+                    long, wide = 21 * m * grown * rng.uniform(.85, 1.2), 5.4 * m * grown
+                    at = cx + math.sin(ang) * long * .8, y0 + t + math.cos(ang) * long * .8
+                    leaf(*at, long + 1.6 * m, wide + 1.6 * m, ang, ink if tone is not light else dark, box)
+                    leaf(*at, long, wide, ang, colour, box)
+    # Solid foliage for the pines.
+    x0, y0, x1, y1 = box = px("foliage")
+    img[y0:y1, x0:x1] = [*rgb("4F8A3C"), 1]
     for k in range(2200):
-        cx, cy = rng.uniform(x0, x1), rng.uniform(y0, y1)
         col = [rgb("7FB34E"), rgb("3B6E30"), rgb("5E9A42"), rgb("9CC860")][rng.integers(4)]
-        stamp(cx, cy, rng.uniform(3, 7), rng.uniform(1.5, 3), rng.uniform(0, math.pi), col, (x0, y0, x1, y1))
-    out = img.copy()
+        leaf(rng.uniform(x0, x1), rng.uniform(y0, y1), rng.uniform(12, 26) * m, rng.uniform(5, 10) * m, rng.uniform(0, math.pi), col, box)
+    small = img.reshape(size, 2, size, 2, 4)
+    cover = small[..., 3:].sum((1, 3))
+    out = np.concatenate([(small[..., :3] * small[..., 3:]).sum((1, 3)) / np.maximum(cover, 1), cover / 4], -1)
+    # Leaf colour under the clear parts, so the edges do not go dark when the picture is filtered.
+    out[cover[..., 0] == 0, :3] = rgb("6B9A3A")
     out[..., :3] = np.clip(out[..., :3], 0, 1) ** (1 / 2.2)
-    # Fill colour under the clear parts, so the edges do not go dark when the picture is filtered.
-    out[out[..., 3] == 0, :3] = (rgb("7BA843") ** (1 / 2.2))
     return out
 
 
-def card(g, a, b, up_a, up_b, region, s0=0, s1=1, t0=0, t1=1, shade=(1, 1), rows=1, droop=None):
-    """A quad (or a strip of rows) from the edge a..b going along up_a/up_b."""
-    for r in range(rows):
-        f0, f1 = r / rows, (r + 1) / rows
-        off0 = droop(f0) if droop else 0
-        off1 = droop(f1) if droop else 0
-        q = [a + up_a * f0 + off0, b + up_b * f0 + off0, b + up_b * f1 + off1, a + up_a * f1 + off1]
-        tt0, tt1 = t0 + (t1 - t0) * f0, t0 + (t1 - t0) * f1
-        uv = [leaf_uv(region, s0, tt0), leaf_uv(region, s1, tt0), leaf_uv(region, s1, tt1), leaf_uv(region, s0, tt1)]
-        sh0, sh1 = shade[0] + (shade[1] - shade[0]) * f0, shade[0] + (shade[1] - shade[0]) * f1
-        g.face(q, uv, "Leaf", [sh0, sh0, sh1, sh1], True)
+CROWN = np.array([.3, 0, 5.2])  # the middle of the leaves, from the foot of the willow
+CLEAR_BELOW = 2.5     # the lowest tips hang between this and .4 m less above the turf
+# Layers of tresses: how many, distance of their roots from the middle, height there, how far they reach out, how far they hang,
+# width, tone at the root and at the tips. The inner ones are dark, the outer ones light, the last ones close the top.
+LAYERS = [(20, (2.4, 3.8), (7.7, 7.1), 1.3, 4.3, 2.5, (.48, .48)),
+          (42, (4.6, 5.4), (7.5, 6.9), 1.5, 4.8, 2.0, (1.2, .68)),
+          (36, (3.0, 3.8), (8.7, 8.3), 2.2, 2.9, 2.1, (1.25, .62)),
+          (24, (1.4, 2.2), (9.6, 9.3), 2.3, 2.7, 2.2, (1.28, .7)),
+          (14, (.0, .7), (10.1, 9.9), 2.3, 2.3, 2.3, (1.3, .85))]
+
+
+def tress(g, root, out, reach, hang, wide, turn, kind, flip, shade, rows):
+    """One drawn clump on a strip that arches outwards from its root and then hangs down."""
+    side = np.array([-out[1], out[0], 0]) * math.cos(turn) + out * math.sin(turn)
+    hang = min(hang, root[2] - CLEAR_BELOW + .4 * (root[0] * 7 % 1))  # nobody walks into the tips
+    line = []
+    for f in np.linspace(0, 1, rows + 1) ** (1.25 if rows > 2 else 1):
+        line.append((f, root + out * reach * math.sin(min(1, f * 1.5) * math.pi / 2) + [0, 0, .15 * math.sin(min(1, f * 2) * math.pi) - hang * f ** 1.5]))
+    for (f0, p0), (f1, p1) in zip(line, line[1:]):
+        q = [p0 - side * wide / 2, p1 - side * wide / 2, p1 + side * wide / 2, p0 + side * wide / 2]
+        s = (1, 1, 0, 0) if flip else (0, 0, 1, 1)
+        uv = [leaf_uv(kind, a, 1 - f) for a, f in zip(s, (f0, f1, f1, f0))]
+        t0, t1 = (shade[0] + (shade[1] - shade[0]) * f for f in (f0, f1))
+        g.face(q, uv, "Leaf", [t0, t1, t1, t0], True)
+
+
+def round_light(obj):
+    """The leaves take the light as one round crown, so that no single card stands out as a light or dark block."""
+    me = obj.data
+    leaf = me.materials.find("Leaf")
+    normals = [tuple(c.vector) for c in me.corner_normals]
+    for p in me.polygons:
+        if p.material_index == leaf:
+            for i in p.loop_indices:
+                d = np.array(me.vertices[me.loops[i].vertex_index].co) - CROWN
+                normals[i] = tuple(lw.unit(d * [1, 1, .8] + [0, 0, 2.2]))
+    me.normals_split_custom_set(normals)
 
 
 def willow(low):
-    """Old leaning willow: a thick crooked trunk, a few arching limbs, and curtains that hang to near the ground."""
+    """Old leaning willow: a thick crooked trunk, a few arching limbs, and layers of tresses that hang to near the ground."""
     g = Geo()
     rng = np.random.default_rng(4)
     trunk = [np.array(p) for p in ((0, 0, -.3), (.15, .05, 1.2), (.5, .1, 2.5), (.3, -.05, 3.6), (-.1, .1, 4.6))]
-    radii = [.8, .62, .5, .42, .34]
-    sides = 6 if low else 10
-    tube(g, trunk, radii, sides)
-    limbs = []
-    for k in range(5 if not low else 3):
+    tube(g, trunk, [.8, .62, .5, .42, .34], 6 if low else 10)
+    for k in range(3 if low else 5):
         ang = tau * k / 5 + rng.uniform(-.3, .3)
         d = np.array([math.cos(ang), math.sin(ang), 0])
-        start = trunk[2 + k % 3] * 1.0
+        start = trunk[2 + k % 3]
         mid = start + d * rng.uniform(1.8, 2.6) + [0, 0, rng.uniform(1.3, 1.9)]
-        end = mid + d * rng.uniform(1.8, 2.6) + [0, 0, rng.uniform(.1, .5)]
-        cylinder(g, start, mid, .26, .17, 5 if low else 7, "Trim", "bark", caps=(False, False), shade=(.9, 1.0))
-        cylinder(g, mid, end, .17, .07, 5 if low else 7, "Trim", "bark", caps=(False, True), shade=(1.0, 1.05))
-        limbs.append((mid, end))
-    # The crown: a dome about 5 m across at 6 m, curtains hang from it.
-    top, R = np.array([0.3, 0, 7.9]), 6.4
-    n = 26 if low else 64
-    for k in range(n):
-        ang = k * 2.39996 + rng.uniform(-.1, .1)
-        f = math.sqrt((k + .5) / n)
-        r = R * (.35 + .65 * f)
-        z = top[2] - 2.3 * f * f + rng.uniform(-.2, .2)
-        root = top + [r * math.cos(ang), r * math.sin(ang), z - top[2]]
-        out = np.array([math.cos(ang), math.sin(ang), 0])
-        side = np.array([-out[1], out[0], 0])
-        wide = rng.uniform(1.3, 2.0)
-        length = rng.uniform(2.0, 3.6) * (1.05 - .35 * (1 - f))
-        lean = rng.uniform(.2, .55)
-        rows = 2 if low else 4
-        card(g, root - side * wide / 2, root + side * wide / 2, np.array([0, 0, -length]), np.array([0, 0, -length]), "willow",
-             rng.uniform(0, .5), rng.uniform(.5, 1), 1, 0, (1.0, .78), rows, droop=lambda t, out=out, lean=lean: out * lean * math.sin(t * math.pi * .7))
-    # Mass of the crown: clumps over the dome.
-    m = 14 if low else 40
-    for k in range(m):
-        ang = k * 2.39996
-        f = math.sqrt((k + .5) / m)
-        r = R * .85 * f
-        c = top + [r * math.cos(ang), r * math.sin(ang), .6 - 2.0 * f * f]
-        for turn in ((0,) if low else (0, math.pi / 2)):
-            a = ang + turn
-            d = np.array([math.cos(a + math.pi / 2), math.sin(a + math.pi / 2), 0])
-            s = rng.uniform(2.8, 3.8)
-            card(g, c - d * s / 2 + [0, 0, -s * .45], c + d * s / 2 + [0, 0, -s * .45], np.array([0, 0, s]), np.array([0, 0, s]), "crown", 0, 1, 0, 1, (.92, 1.12))
-    # Cards that lie back on the dome, so that it is closed seen from above.
-    for k in range(5 if low else 12):
-        ang = k * 2.39996 + .5
-        f = math.sqrt((k + .5) / (5 if low else 12))
-        r = R * .7 * f
-        c = top + [r * math.cos(ang), r * math.sin(ang), .9 - 1.8 * f * f]
-        out = np.array([math.cos(ang), math.sin(ang), 0])
-        d = np.array([-out[1], out[0], 0])
-        s = rng.uniform(3.2, 4.0)
-        up = (np.array([0, 0, 1]) * .45 - out * .9) * s
-        card(g, c - d * s / 2 + out * s * .45 - [0, 0, .2], c + d * s / 2 + out * s * .45 - [0, 0, .2], up, up, "crown", 0, 1, 0, 1, (.95, 1.15))
+        end = mid + d * rng.uniform(1.2, 1.8) + [0, 0, rng.uniform(.1, .5)]
+        tube(g, [start, mid, end], [.26, .17, .07], 5, (.9, 1.05))
+    kind = 0
+    for count, away, height, reach, hang, wide, shade in LAYERS:
+        count, wide = (round(count * .5), wide * 1.35) if low else (count, wide)
+        start = rng.uniform(0, tau)
+        for k in range(count):
+            ang = start + tau * (k + rng.uniform(-.3, .3)) / count
+            out = np.array([math.cos(ang), math.sin(ang), 0])
+            f = rng.random()
+            root = CROWN * [1, 1, 0] + out * (away[0] + (away[1] - away[0]) * f) + [0, 0, height[0] + (height[1] - height[0]) * f + rng.uniform(-.25, .25)]
+            tone = rng.uniform(.95, 1.05)
+            kind = (kind + int(rng.integers(1, TRESSES))) % TRESSES
+            tress(g, root, out, reach * rng.uniform(.65, 1.25), hang * rng.uniform(.75, 1.2), wide * rng.uniform(.85, 1.15), rng.uniform(-.45, .45),
+                  kind, rng.random() < .5, [x * tone for x in shade], 2 if low else 3)
     return g
 
 
@@ -409,7 +404,7 @@ def build(low):
     lw.material("Wood", lw.image("wood", lw.paint_wood()), rough=.8)
     lw.material("Trim", lw.image("trim", lw.paint_trim()), rough=.5)
     lw.material("Grass", lw.image("grass", lw.paint_grass()), rough=.95)
-    lw.material("Leaf", lw.image("leaf", paint_leaves()), rough=.9, cutout=True, two_sided=True)
+    lw.material("Leaf", lw.image("leaf", paint_leaves(512 if low else 1024)), rough=.9, cutout=True, two_sided=True)
     if not low:
         lw.material("Mist", lw.image("mist", props.paint()), rough=.95, cutout=True, two_sided=True)
     root = bpy.data.objects.new("Mist" + ("_Low" if low else ""), None)
@@ -427,7 +422,7 @@ def build(low):
 
     for name in ISLES:
         add("Isle_" + name, isle(name, low))
-    add("Willow", willow(low), (*WILLOW_AT, DECK - .05))
+    round_light(add("Willow", willow(low), (*WILLOW_AT, DECK - .05)))
     for name in CROSSINGS:
         add(name, crossing(name, low))
     if not low:

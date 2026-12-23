@@ -79,6 +79,25 @@ test('a rock is as wide as its collision and the props fit their budget', () => 
   const sum = end => dressed.reduce((all,{kind}) => all+triangles(kind+end)+(!end && kind !== 'Plume' ? triangles(kind.replace('Rock','Sprigs')) : 0),0);
   assert.ok(sum('') <= 5808 && sum('_Low') <= 2700,`${sum('')} ${sum('_Low')}`);
 });
+test('the willow keeps to its budget, its tips hang above the heads and every leaf takes the light as part of one round crown', () => {
+  // No more than the models before the drawn tresses; the views of browser_floor_024_mist.py keep the rest of the budget.
+  for (const [file,most,bytesMost] of [['mist.glb',1160,1124232],['mist_low.glb',400,404116]]) {
+    const bytes = readFileSync(new URL('../docs/demos/floor-024/'+file,import.meta.url)), start = 28+bytes.readUInt32LE(12);
+    const gltf = JSON.parse(bytes.subarray(20,start-8)), node = gltf.nodes.find(n => n.name === 'Willow');
+    assert.ok(bytes.length <= bytesMost,`${file} ${bytes.length}`);
+    for (const {name,bufferView} of gltf.images) assert.ok(gltf.bufferViews[bufferView].byteLength <= 500000,`${file} ${name}`);
+    const {primitives} = gltf.meshes[node.mesh], leaf = primitives.find(p => gltf.materials[p.material].name === 'Leaf');
+    assert.ok(primitives.reduce((sum,p) => sum+gltf.accessors[p.indices].count/3,0) <= most,file);
+    const tips = gltf.accessors[leaf.attributes.POSITION].min[1]+node.translation[1]+lower;
+    assert.ok(tips > .8+1.9,`${file}: tips ${tips.toFixed(2)} m above the lake`);
+    const {bufferView,byteOffset = 0,count,componentType} = gltf.accessors[leaf.attributes.NORMAL], view = gltf.bufferViews[bufferView];
+    assert.equal(componentType,5126);
+    for (let i=0;i<count;i++) {
+      const up = bytes.readFloatLE(start+(view.byteOffset ?? 0)+byteOffset+i*(view.byteStride ?? 12)+4);
+      assert.ok(up > -.5,`${file}: a leaf turned down, ${up}`);
+    }
+  }
+});
 // Highest drawn turf or board under a map point, in metres above the lake, from the triangles of a model.
 function surface(file) {
   const bytes = readFileSync(new URL('../docs/demos/floor-024/'+file,import.meta.url)), start = 28+bytes.readUInt32LE(12);
