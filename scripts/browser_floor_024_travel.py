@@ -260,7 +260,14 @@ def blackout(browser, url):
     page.evaluate("() => { window.gate = new Promise(go => { window.open24 = go; }); }")
     # Townsfolk who walk in and out of view would move the count of draws, so they stand still for this measurement.
     page.evaluate("() => { const {crowd,people} = test24.townLife; crowd.update = () => {}; crowd.recycle = () => false; for (const p of people) p.walker.update = () => {}; }")
-    page.wait_for_timeout(1000)
+    # People and their light bodies arrive one by one after the page is ready: wait until the count has stood still for two seconds.
+    last, still = None, 0
+    for _ in range(150):
+        page.wait_for_timeout(200)
+        now = game.read()["draws"]
+        last, still = now, still+1 if now == last else 0
+        if still >= 10:
+            break
     plain = 0
     for _ in range(6):
         plain = max(plain, game.read()["draws"])
