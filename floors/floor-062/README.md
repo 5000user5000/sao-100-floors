@@ -11,7 +11,7 @@ biome: "寒帶冰岩海岸 / 高空低壓 / 凜冽風雪 / 血色暮光"
 ai_assisted: true
 ai_role: "AI 協助整理結構、對齊 Act VII 官方框架與數值帶；主題、場景與 Boss 構想來自層主本人"
 human_curator: "@tabrislee-create"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 第 062 層：沉默船骸與霜凍港（Floor 62）
@@ -78,4 +78,4 @@ human_reviewed: false
 
 - 樓層內容採 **CC BY-SA 4.0** 開源釋出，程式碼採 **MIT**（對齊上游 CONTRIBUTING.md 提交前檢查清單）。
 - 配樂 `dusk.ogg` 為 **CC0**（離線取樣引擎渲染），尚未上傳。
-- 本層文件為 AI 輔助起草（frontmatter `ai_assisted: true`、`ai_role` 如實標註），未經真人逐字審閱前 `human_reviewed: false`；主題、場景與 Boss 構想來自層主本人。
+- 本層文件為 AI 輔助起草（frontmatter `ai_assisted: true`、`ai_role` 如實標註），已由層主逐字審閱（`human_reviewed: true`）；主題、場景與 Boss 構想來自層主本人。

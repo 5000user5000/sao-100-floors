@@ -11,7 +11,7 @@ last_attack_bonus: "錨鎖爐心・斷鏈劍（Anchorfast Furnace Blade）"
 ai_assisted: true
 ai_role: "AI 依認領提案與 Act VII 數值帶整理章節與招式結構；定名、七承力系統映射與掉落方向來自層主提案"
 human_curator: "@tabrislee-create"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 👹 Boss 檔案：沉錨爐心・弗納克斯（Fornax, the Anchorfast Furnace）

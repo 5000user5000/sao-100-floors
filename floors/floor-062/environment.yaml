@@ -7,7 +7,7 @@ zone_name: "霜凍港港區（首期規劃 480×480 m）"
 human_curator: "@tabrislee-create"
 ai_assisted: true
 ai_role: "AI 依 Act VII 氣候描述與層主定案環境參數起草規格；目標值待層主校準，不代表已套用"
-human_reviewed: false
+human_reviewed: true
 
 physics:
   gravity_m_s2: 9.81

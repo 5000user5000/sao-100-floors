@@ -6,7 +6,7 @@ license: "CC-BY-SA-4.0（正式配樂目標）；現況 dusk.ogg 為 CC0"
 ai_assisted: true
 ai_role: "AI 依認領提案整理配樂規格與現況；作曲與實際音檔待真人完成"
 human_curator: "@tabrislee-create"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 🎵 第 62 層音樂與聲景規格（Audio & Music Spec）
