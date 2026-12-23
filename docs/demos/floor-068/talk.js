@@ -10,7 +10,18 @@ export function createTalk({ eye, audio, stop, walk }) {
   const box = document.getElementById('talk'), [head, words, row] = ['talk-title', 'talk-text', 'choices'].map(id => document.getElementById(id));
   let now = null, over = null, make = null;
 
+  // The HUD opens a dialogue on pointerup. The same tap can then send a click
+  // to the newly opened backdrop or even the first answer. Keyboard clicks have detail 0.
+  let pressedHere = false;
+  box.addEventListener('pointerdown', () => { pressedHere = true; });
+  box.addEventListener('pointercancel', () => { pressedHere = false; });
+  box.addEventListener('click', e => {
+    if (e.detail && !pressedHere) { e.preventDefault(); e.stopImmediatePropagation(); }
+    pressedHere = false;
+  }, true);
+
   function show(page) {
+    pressedHere = false;
     make = typeof page === 'function' ? page : null; now = make ? make() : page;
     head.textContent = now.title; words.textContent = now.text; row.className = now.long ? 'long' : '';
     const answers = [...(now.choices ?? []), ...(now.leave === null ? [] : [{ label: now.leave ?? t('離開', 'Leave') }])];
@@ -35,11 +46,11 @@ export function createTalk({ eye, audio, stop, walk }) {
     show, close: () => box.close(),
     // Somebody to the left of the paper, seen from a step in front of them. `up` is where their eyes are.
     frame(p, yaw, { up = 1.5, back = 1.9, aside = 0.62, fov = 40, high = 0.06 } = {}) {
-      const narrow = innerWidth < innerHeight * 1.12, fx = -sin(yaw), fz = -cos(yaw), rx = cos(yaw), rz = -sin(yaw), reach = narrow ? back * 1.25 : back, turn = 0.34;
+      const narrow = innerWidth <= innerHeight * 1.12, fx = -sin(yaw), fz = -cos(yaw), rx = cos(yaw), rz = -sin(yaw), reach = narrow ? back * 1.25 : back, turn = 0.34;
       const dx = fx * cos(turn) - rx * sin(turn), dz = fz * cos(turn) - rz * sin(turn), y = p.y + up + high, k = walk ? walk.ray(p.x + dx * 0.5, y, p.z + dz * 0.5, p.x + dx * (reach + 0.2), y, p.z + dz * (reach + 0.2)) : 1, far = Math.max(1, 0.5 + (reach - 0.3) * k);
-      const at = [p.x + dx * far, y, p.z + dz * far], side = narrow ? 0 : aside * far / 1.9;
-      // Looking back at them, their left is our right.
-      return { alone: true, at, look: [p.x - dz * side, p.y + up - (narrow ? 0.62 : 0.14), p.z + dx * side], fov };
+      const at = [p.x + dx * far, y, p.z + dz * far], side = narrow ? 0 : aside * far / 1.9 * Math.min(1, innerWidth / innerHeight / 1.78);
+      // Aim toward screen right to keep the speaker left of the paper.
+      return { alone: true, at, look: [p.x + dz * side, p.y + up - (narrow ? far * 0.22 : 0.14), p.z - dx * side], fov };
     },
   };
 }

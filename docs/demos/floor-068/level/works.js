@@ -29,7 +29,9 @@ function leads(b) {
   for (const z of [-122, -138, -154, -168]) lanternAt(b, 19.5, y + 0.02, z + 1.2, { size: 0.9, k: 1.2 });
   // Rungs up a pier, a flight of steps along the back of an arch, rungs again.
   const fly = -162; b.floor([21.4, fly - 1.6, 23.4, fly + 0.8], 19.7, 'ashlar', { c: tone.lime, t: 0.4 }); b.ladder('pier', 21.24, fly - 1, y, 19.72, -PI / 2, { name: ['扶壁梯', 'Pier rungs'] }); rungs(b, 21.34, fly - 1, y, 19.7, -PI / 2);
-  b.ramp([22.2, 19.7, fly], [15, 27.2, fly], 1.15, 'ashlar', { c: tone.bone, t: 0.5 }); b.floor([13.9, fly - 1.8, 15.6, fly + 0.7], 27.2, 'ashlar', { c: tone.lime, t: 0.4 }); b.ladder('clerestory', 14.2, fly - 1.3, 27.2, GUTTER + 0.02, PI / 2, { top: [14.75, fly - 0.1], name: ['高窗梯', 'Clerestory rungs'] }); rungs(b, 14.14, fly - 1.3, 27.2, GUTTER, -PI / 2);
+  b.rail([21.4, 19.7, fly - 1.6], [23.4, 19.7, fly - 1.6], 'iron');
+  // Meet the upper landing at its edge. Overlapping the last 60 cm made a vertical lip.
+  b.ramp([22.2, 19.7, fly], [15.6, 27.2, fly], 1.15, 'ashlar', { c: tone.bone, t: 0.5 }); b.floor([13.9, fly - 1.8, 15.6, fly + 0.7], 27.2, 'ashlar', { c: tone.lime, t: 0.4 }); b.ladder('clerestory', 14.2, fly - 1.3, 27.2, GUTTER + 0.02, PI / 2, { top: [14.75, fly - 0.1], name: ['高窗梯', 'Clerestory rungs'] }); rungs(b, 14.14, fly - 1.3, 27.2, GUTTER, -PI / 2);
   // The gutter under the eaves.
   b.floor([13.7, -185.6, 15.8, -111.4], GUTTER, 'ashlar', { c: tone.lime, t: 0.5, cuts: [[14.1, fly - 1.9, 15.3, fly - 0.7]] }); for (let z = -184; z < -112; z += 4) b.box([14.5, GUTTER - 1.1, z], [2, 0.7, 0.5], 'ashlar', { c: tone.lime, taper: 0.8 });
   b.block(13.3, GUTTER, -156.6, 0.5, GUTTER + 4, 57.6); b.block(13.3, GUTTER, -117.8, 0.5, GUTTER + 4, 13); b.rail([13.7, GUTTER, -185.4], [15.8, GUTTER, -185.4], 'stone', { c: tone.lime }); b.rail([13.7, GUTTER, -111.6], [15.8, GUTTER, -111.6], 'stone', { c: tone.lime });

@@ -6,7 +6,7 @@ import { city } from './level/index.js';
 import { goods } from './lore.js';
 import { t, en } from './words.js';
 
-const { min, max } = Math;
+const { max } = Math;
 // Numbers in one place, so that the tests can read them too.
 export const rates = {
   back: n => 5 + 3 * n, most: 10, hp: 12, sp: 10, arm: 0.06, edge: 0.09, oil: 0.28,
@@ -19,13 +19,19 @@ const roll = en ? ['Mark, a ferryman', 'Hedda, who dyed cloth', 'Old Pell, and h
   : ['馬克，擺渡的', '赫妲，染布的', '老裴，還有他的狗', '兩姊妹，沒有姓', '安森，麵包店學徒', '露絲，接生婆', '柯林，欠過每個人錢', '布拉姆，鑄鐘匠', '莉絲，十六歲', '奧斯里克，擦燈的', '奶奶。大家都只叫她奶奶', '托比，不會游泳'];
 
 export function createTrade(game) {
-  const { state, player, hud, audio, hero, save, record, seen, dev } = game;
+  const { state, player, hud, audio, hero, save, record, seen } = game;
 
   // ── The one purse, and the bag ─────────────────────────────────────────────
   const zones = city.zones.map(z => z.id);
   const inventory = {
     count: id => id === 'plates' ? state.plates : id === 'chart' ? Number(zones.every(z => seen.level(68, z) !== 'hidden')) : state.bag[id] ?? 0,
-    add(id, n) { if (id === 'plates') state.plates += n; else if (id === 'chart') { seen.chart(68, zones); return dev || seen.flush(); } else state.bag[id] = min(99, (state.bag[id] ?? 0) + n); return true; },
+    canAdd(id, n) { return id === 'plates' || this.count(id) + n <= (id === 'chart' ? 1 : 99); },
+    add(id, n) {
+      if (!this.canAdd(id, n)) return false;
+      if (id === 'plates') state.plates += n;
+      else if (id !== 'chart') state.bag[id] = this.count(id) + n;
+      return true;
+    },
     remove(id, n) { if (this.count(id) < n || id === 'chart') return false; if (id === 'plates') state.plates -= n; else if (!(state.bag[id] -= n)) delete state.bag[id]; return true; },
   };
   // The sword is one piece in the shared forge's book. Only Holen works on it.
@@ -33,8 +39,24 @@ export function createTrade(game) {
   if (state.forge) forge.load(state.forge); if (!forge.list().length) forge.craft('own-sword', { maker: 'traveller', opId: 'own-sword' });
   const sword = () => forge.list()[0], keep = () => { state.forge = forge.toJSON(); };
   const shop = createShop({ id: 'f068-pedlar', shelf: { oil: { price: rates.shelf.oil }, warmstone: { price: rates.shelf.warmstone }, thread: { price: rates.shelf.thread }, chart: { price: rates.shelf.chart, stock: 1 } }, now: () => Date.now(),
-    wallet: { col: () => state.plates, add: n => { state.plates += n; } }, inventory, persist(book) { state.stock = book; save(); return true; } });
+    wallet: { col: () => state.plates, add: n => { state.plates += n; } }, inventory,
+    persist(book) {
+      const old = state.stock;
+      state.stock = book;
+      if (save()) return true;
+      state.stock = old;
+      return false; // The shared shop rolls back the purse, bag and transaction ID.
+    },
+  });
   if (state.stock) shop.load(state.stock);
+  // The only map never restocks. Its receipt and the payment share one floor snapshot.
+  // Reveal it only after payment is durable, and replay delivery if exploration storage failed.
+  function deliverChart() {
+    if (shop.stock('chart') !== 0 || inventory.count('chart')) return;
+    seen.chart(68, zones);
+    if (seen.warning) hud.warn(seen.warning);
+  }
+  deliverChart();
 
   // ── What clings to you ─────────────────────────────────────────────────────
   const status = createStatus({
@@ -53,8 +75,11 @@ export function createTrade(game) {
   const gains = { vigour: [t('生命', 'Health'), s => `${bodyOf(s).hp} → ${bodyOf(s).hp + rates.hp}`], breath: [t('體力', 'Stamina'), s => `${bodyOf(s).sp} → ${bodyOf(s).sp + rates.sp}`], arm: [t('劍力', 'Sword'), s => `＋${Math.round(rates.arm * 100)}%`] };
   function giveBack(kind) {
     const cost = rates.back(state.returned); if (state.plates < cost || state[kind] >= rates.most) return false;
-    state.plates -= cost; state.returned++; state[kind]++; game.fight.tune(api.body); player.hp = player.max; audio.plates?.(4); audio.chime?.(); save(); record(); return true;
+    state.plates -= cost; state.returned++; state[kind]++;
+    if (!save()) { state.plates += cost; state.returned--; state[kind]--; return false; }
+    game.fight.tune(api.body); player.hp = player.max; audio.plates?.(4); audio.chime?.(); record(); return true;
   }
+  const unsaved = t('進度無法儲存。銘牌還在你身上。', 'Could not save. You still have your plates.');
   function returning(where, frame) {
     const oren = where === 'oren'; let said = '';
     return game.talk.say(() => {
@@ -62,7 +87,7 @@ export function createTrade(game) {
       return { title: oren ? t('奧倫　·　歸還', 'Oren · Returning') : t('名冊台　·　歸還', 'The register · Returning'), frame, long: true, leave: t('好了', 'Done'),
         text: said || (oren ? t('「放在桌上就好。我念一個，你就放一塊。」', '“Set them on the table. I read one, you put one down.”') : t('名冊旁有一排空釘子。你把銘牌掛回去，照著上面的字念。', 'There is a row of empty nails beside the register. You hang the plates back up, and read what is on them.')) ,
         choices: Object.entries(gains).map(([kind, [name, change]]) => ({ label: `${name}　${change(state)}`, sub: state[kind] >= rates.most ? t('已經到頂了', 'It can go no higher') : t(`銘牌 ${cost} 塊（身上 ${state.plates}）`, `${cost} plates (you carry ${state.plates})`), off: short || state[kind] >= rates.most,
-          run: () => { if (giveBack(kind)) { const i = state.returned * 3; said = [0, 1, 2].map(k => t(`「${roll[(i + k) % roll.length]}。」`, `“${roll[(i + k) % roll.length]}.”`)).join('\n') + '\n\n' + t('念完以後，胸口輕了一點。', 'When they have all been said, your chest feels lighter.'); } return true; } })) };
+          run: () => { if (giveBack(kind)) { const i = state.returned * 3; said = [0, 1, 2].map(k => t(`「${roll[(i + k) % roll.length]}。」`, `“${roll[(i + k) % roll.length]}.”`)).join('\n') + '\n\n' + t('念完以後，胸口輕了一點。', 'When they have all been said, your chest feels lighter.'); } else said = unsaved; return true; } })) };
     });
   }
   // ── Holen's anvil ──────────────────────────────────────────────────────────
@@ -81,8 +106,27 @@ export function createTrade(game) {
   function pedlar(frame, lead) {
     let said = lead;
     return game.talk.say(() => ({ title: t('行商　·　車上的東西', 'The pedlar · What is on the cart'), text: said + '\n\n' + t(`身上的銘牌：${state.plates}`, `Plates carried: ${state.plates}`), frame, long: true, leave: t('先這樣', 'That is all'),
-      choices: Object.keys(rates.shelf).map(id => { const q = shop.quote(id), owned = id === 'chart' && inventory.count('chart'); return { label: `${id === 'chart' ? chart.name : goods[id].name}　${q.buy ?? '—'}`, sub: id === 'chart' ? owned || q.buyReason ? t('收在地圖裡了', 'Already in your map') : chart.about : `${brief[id]}（${inventory.count(id)}）`, off: !!q.buyReason || owned || state.plates < q.buy,
-        run: () => { const r = shop.buy(id, 1, { txId: stamp('buy') }); if (r.ok) { audio.plates?.(1); if (id !== 'chart') game.quick ??= id; const name = roll[(state.plates + state.returned) % roll.length]; said = t(`他先把銘牌拿到燈下，念了一遍：「${name}。」\n念完才收進盒子。「拿去吧。」`, `He holds the plate up to the lamp and reads it aloud: “${name}.”\nOnly then does he put it in the box. “It’s yours.”`); } else if (r.reason === 'bag_full') said = t('「地圖沒能收好。瀏覽器不讓你存東西。」', '“It won’t keep. Your browser will not let you store it.”'); return true; } }; }) }));
+      choices: Object.keys(rates.shelf).map(id => {
+        const q = shop.quote(id), map = id === 'chart', count = inventory.count(id), full = !inventory.canAdd(id, 1);
+        const sub = map ? full || q.buyReason ? t('收在地圖裡了', 'Already in your map') : chart.about
+          : full ? t('行囊已滿（99）', 'Pack full (99)') : `${brief[id]}（${count}）`;
+        return {
+          label: `${map ? chart.name : goods[id].name}　${q.buy ?? '—'}`, sub,
+          off: !!q.buyReason || full || state.plates < q.buy,
+          run() {
+            const r = shop.buy(id, 1, { txId: stamp('buy') });
+            if (!r.ok) {
+              said = r.reason === 'save_failed' ? unsaved : t('這次沒買成。', 'The sale fell through.');
+              return true;
+            }
+            if (map) deliverChart(); else game.quick ??= id;
+            audio.plates?.(1);
+            const name = roll[(state.plates + state.returned) % roll.length];
+            said = t(`他先把銘牌拿到燈下，念了一遍：「${name}。」\n念完才收進盒子。「拿去吧。」`, `He holds the plate up to the lamp and reads it aloud: “${name}.”\nOnly then does he put it in the box. “It’s yours.”`);
+            return true;
+          },
+        };
+      }) }));
   }
 
   const api = {

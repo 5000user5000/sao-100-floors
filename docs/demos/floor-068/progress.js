@@ -2,7 +2,9 @@
 import { city } from './level/index.js';
 import { fires } from './areas.js';
 
-export const KEY = 'dolvarren-068-v06';
+// Developer routes can save and reload without changing a player's normal run.
+export const KEY = new URLSearchParams(globalThis.location?.search).get('dev') === '1'
+  ? 'dolvarren-068-v06-dev' : 'dolvarren-068-v06';
 const flags = [
   'bell_birth', 'bell_rest', 'lift_ready', 'handbell', 'lamp', 'car_down', 'cable',
   'paper', 'rubbing', 'lorn', 'shoes', 'swing',

@@ -73,7 +73,7 @@ const game = { T, state, prefs, dev, touch, scene, camera, stage, renderer, city
 Object.defineProperty(game, 'quick', { get: () => quick, set: v => { quick = v; } });
 audio.levels(prefs);
 function record(extra) {
-  if (!shared.ready) return;
+  if (dev || !shared.ready) return;
   shared.s.patch(w => {
     w.enterFloor(); for (const [name, value] of Object.entries(state)) if (name.startsWith('f068_') && typeof value === 'boolean') w.setFlag('flag_' + name, value);
     extra?.(w);
@@ -81,8 +81,9 @@ function record(extra) {
 }
 const log = questLog({ readOnly: dev }), seen = game.seen = createExploration({ readOnly: dev, ...(dev ? { storage: null } : {}) }); seen.enterFloor(68, 'hearth');
 function save() {
-  log.follow(state);
-  try { localStorage.setItem(KEY, JSON.stringify(state)); hud.warn(seen.warning); } catch { hud.warn(t('進度未儲存，僅限本次遊玩。', 'Not saved. Progress is limited to this session.')); }
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch { hud.warn(t('進度未儲存，僅限本次遊玩。', 'Not saved. Progress is limited to this session.')); return false; }
+  log.follow(state); hud.warn(seen.warning); return true;
 }
 function give(item, n = 1) { state.bag[item] = min(99, (state.bag[item] ?? 0) + n); if (goods[item].use && !quick) quick = item; hud.notice(goods[item].name + ' × ' + n, 3); save(); }
 

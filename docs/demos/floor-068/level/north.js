@@ -27,7 +27,11 @@ function bridge(b) {
       for (const z of [...posts, z0 - 0.9]) { const to = Math.max(z0, z + 0.9); if (from - to > 0.4) b.rail([s * (w - 0.25), 0, from], [s * (w - 0.25), 0, to], 'gothic', { c: tone.lime, h: 1.1 }); from = z - 0.9; }
     }
   }
-  for (const k of statues) { pedestal(b, k.x, 0, k.z, 0.74, 1.05, { c: tone.lime }); }
+  for (const { id, x, z } of statues) {
+    pedestal(b, x, 0, z, 0.74, 1.05, { c: tone.lime });
+    // Only the sentry that still moves has a bare plinth (statue:9 in lairs.js).
+    if (id !== 9) b.heap(x - Math.sign(x) * 0.12, 1.04, z, 0.59, 0.21, 0.69, 'ash', { on: 'ashlar', rough: 0.18 });
+  }
   // Piers go down into the fog. Each carries a pointed arch.
   for (const [a, c] of [[-26, -37], [-37, -48], [-68, -79], [-79, -90]]) for (const s of [-1, 1]) b.wall([s * (w - 0.5), s > 0 ? a : c], [s * (w - 0.5), s > 0 ? c : a], -16, 15.2, 'ashlar', { t: 0.9, c: tone.ash, solid: false, holes: [{ at: 5.5, w: 8.6, h: 14, sill: 0, rise: 8.4, shut: true, frame: 'front', frameW: 0.5 }] });
   for (const z of [-37, -48, -68, -79]) {
