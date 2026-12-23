@@ -175,8 +175,8 @@ def rules(keys, page):
     keys.run(.9,60,"w")
     keys.run(.3,60)
     row = keys.run(1.6,60,"Shift")
-    assert row["modes"].get("dodge") == 24 and set(row["modes"]) == {"dodge","combat"}, row["modes"]
-    assert abs((row["gone"][0]**2+row["gone"][1]**2)**.5-3.2) < .1 and row["gone"][1] > 2.5, f"dodge went {row['gone']}"
+    assert row["modes"].get("dodge") == 30 and set(row["modes"]) == {"dodge","combat"}, row["modes"]
+    assert abs((row["gone"][0]**2+row["gone"][1]**2)**.5-3.6) < .1 and row["gone"][1] > 2.5, f"dodge went {row['gone']}"
     keys.run(.1,60)
     row = keys.run(2.2,60,"s","Shift")
     assert row["combat"][-1] is False and row["modes"].get("run",0) > 20 and row["draws"] == 1, row
@@ -236,7 +236,7 @@ def touch(session):
         keys.put(118.8,YARD[1],0)
         page.locator("[data-act=dodge]").tap()
         row = page.evaluate("measure(1,30)")
-        assert row["modes"].get("dodge",0) >= 11 and abs(row["gone"][0]-3.2) < .1, row
+        assert row["modes"].get("dodge",0) >= 14 and abs(row["gone"][0]-3.6) < .12, row
         keys.put(118.4,YARD[1],0)
         page.locator("[data-act=attack]").tap()
         page.evaluate("advance(.6,30)")
@@ -246,7 +246,79 @@ def touch(session):
         push("touchEnd")
 
 
+# The lowest point of the skin at every step of a roll: something always touches the ground and nothing goes under it.
+ROLL = """() => {
+  const {fight,player,camera} = test24, V = () => new (Object.getPrototypeOf(camera.position).constructor)(), {poser,gait} = fight.probe(), p = V();
+  let top = poser.bone('hips'), mesh;
+  while (top.parent !== null && top.position !== player) top = top.parent;
+  poser.bone('hips').parent.parent.traverse(n => { if (n.isSkinnedMesh) mesh ??= n; });
+  const {position,skinIndex,skinWeight} = mesh.geometry.attributes, names = mesh.skeleton.bones.map(b => b.name), owner = [];
+  // The roots of the long hair hang on the head and on the strands; the skull itself follows no strand.
+  const mane = i => [0,1,2,3].reduce((sum,j) => sum+(/Mane|Lock/.test(names[skinIndex.getComponent(i,j)]) ? skinWeight.getComponent(i,j) : 0),0);
+  for (let i = 0; i < position.count; i++) { if (mane(i) > .1) { owner.push('Mane'); continue; } let b = 0, w = 0; for (let j = 0; j < 4; j++) if (skinWeight.getComponent(i,j) > w) { w = skinWeight.getComponent(i,j); b = skinIndex.getComponent(i,j); } owner.push(names[b]); }
+  const row = {steps:0,unsafe:0,low:9,high:-9,head:9,tip:9,flip:0,eye:0}, from = [player.x,player.z], start = camera.position.y;
+  let eye = start, path = 0;
+  for (let i = 0; i < 31; i++) {
+    advance(1/60,60);
+    const roll = gait.roll();
+    // How far the camera went up and down again. A wall behind it may bring it nearer and lower, one way only.
+    path += Math.abs(camera.position.y-eye);
+    eye = camera.position.y;
+    row.eye = path-Math.abs(eye-start);
+    if (!roll) continue;
+    row.steps++;
+    if (i < 29 && !fight.probe().safe) row.unsafe++;
+    row.flip = Math.max(row.flip,roll.flip);
+    top.updateMatrixWorld(true);
+    let low = 9;
+    for (let n = 0; n < position.count; n++) {
+      if (/Front|Side|Back|Mane|Lock/.test(owner[n])) continue;
+      const y = mesh.getVertexPosition(n,p).applyMatrix4(mesh.matrixWorld).y-player.y;
+      low = Math.min(low,y);
+      if (owner[n] === 'Head') row.head = Math.min(row.head,y);
+    }
+    row.low = Math.min(row.low,low);
+    row.high = Math.max(row.high,low);
+    row.tip = Math.min(row.tip,poser.grip.localToWorld(V().set(0,1,0)).y-player.y);
+  }
+  row.gone = Math.hypot(player.x-from[0],player.z-from[1]);
+  return row;
+}"""
+
+
+def rolls(keys, page, hero):
+    worst = dict(low=0,high=0,head=1)
+    for way, x in (("w",120.95),("d",119.4),("s",118.3),(None,118.3)):
+        keys.put(x,YARD[1],0)
+        page.evaluate("advance(1,60)")
+        if way:
+            page.keyboard.down(way)
+        page.keyboard.press("Shift")
+        row = page.evaluate(ROLL)
+        if way:
+            page.keyboard.up(way)
+        what = f"{hero} rolls with {way}: {row}"
+        assert row["steps"] == 30 and not row["unsafe"] and row["flip"] > 355 and abs(row["gone"]-3.6) < .15, what
+        assert row["low"] > -.03 and row["high"] <= .03 and row["head"] > -.01 and row["tip"] > .05, what
+        assert row["eye"] < .02, f"the camera bobs with the roll: {what}"
+        worst = dict(low=min(worst["low"],row["low"]),high=max(worst["high"],row["high"]),head=min(worst["head"],row["head"]))
+    print(f"  {hero} rolls: lowest point {worst['low']*100:.1f} to {worst['high']*100:.1f} cm, head {worst['head']*100:.1f} cm off the ground",flush=True)
+
+
 def run(session):
+    with session() as page:
+        page.evaluate(FRAMES)
+        page.evaluate(PROBE)
+        keys = Keys(page)
+        for key, hero in (("1","kirito"),("2","asuna"),("3","yuuki")):
+            page.keyboard.press(key)
+            for _ in range(300):
+                page.evaluate("advance(.05,60)")
+                if page.evaluate("test24.fight.probe().id") == hero:
+                    break
+                page.wait_for_timeout(100)
+            page.evaluate("window.fit = () => {}")
+            rolls(keys,page,hero)
     with session() as page:
         page.keyboard.press("2")
         page.wait_for_function("test24.fight.probe().id === 'asuna'",timeout=60000)
