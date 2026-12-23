@@ -448,7 +448,7 @@ const nearLayer = createNearLayer({scene,camera});
     return list.slice(0,6);
   },won:reward => { music.play('victory',1); progress.bossDown(reward); return quest.won(); },down:foe => { if (foe.kind === 'frostcrab') { if (winter.defeated()) progress.say('拾起一片霜紋帆角'); return; } dayBoard.killed(foe.kind); return progress.killed(foe); },duelled:result => { if (result === 'win' || result === 'lose') sfx.play('duel-'+result); vitals.restore(); status.clear(); quest.duelled(result); }});
   const foes = wilds ?? await arena.createArena({scene,names:params.get('foes'),yard,ground:{city,land}});
-  fight = await createFight({quality:() => level,learn:{cast:info => skills.mastery?.cast(info),parried:who => skills.mastery?.parried(who)},player,hero,scene,pieces:town.pieces,field:yard,ground:{city,land},foes,vitals,status,struck:() => hero.face.hurt(),fallen:(...args) => { music.play('defeat'); return travel.recall(...args); },line:() => sound.line,kit:potions,edge:edgeOf(growth),wear:text => progress.say(text),skillsOf:skills.rules,debug:params.get('fight') === 'debug'});
+  fight = await createFight({quality:() => level,learn:{cast:info => skills.mastery?.cast(info),parried:who => skills.mastery?.parried(who)},player,hero,scene,pieces:town.pieces,field:yard,ground:{city,land},foes,vitals,status,struck:() => hero.face.hurt(),fallen:(...args) => { music.play('defeat'); return travel.recall(...args); },line:() => sound.line,rolled:(gain,pitch) => steps.touch(gain,pitch),underfoot:() => steps.material,kit:potions,edge:edgeOf(growth),wear:text => progress.say(text),skillsOf:skills.rules,debug:params.get('fight') === 'debug'});
   const inYard = () => Math.abs(player.position.x-yard.x) < yard.width/2+4 && Math.abs(-player.position.z-yard.y) < yard.depth/2+4;
   skills.mastery?.bind({flags:name => live.has(name),inYard,tell:text => progress.say(text),lend:(who,id) => skills.rules(who).lend(id ? fighters[who].skills.find(s => s.id === id) : null)});
   const burstOverlay = createBurstOverlay();
@@ -712,6 +712,35 @@ const nearLayer = createNearLayer({scene,camera});
   const offset = new T.Vector3();
   let zone, onRoad = false;
   const castSolids = rayHit;
+  // With a wall close behind the camera the hero would drop out of the bottom of the picture, and a roll brings him lower still.
+  // In a fight the camera therefore looks down as he nears the wall, so little is left to turn in the roll itself: to 50 degrees
+  // at most, or the enemy would be lost, and at an even pace. The view gains in width what is then still missing.
+  const deg = Math.PI/180, lowest = 50*deg, widest = 44*deg, pace = 110*deg;
+  let look = null, wide = 0;
+  const ahead = new T.Vector3();
+  function watchHero(dt, up) {
+    const p = player.position, {yaw} = actions, {rolling} = fight, half = baseFov*deg/2;
+    const still = Math.min(-Math.asin(T.MathUtils.clamp(camera.getWorldDirection(ahead).y,-1,1)),Math.max(lowest,up));
+    const back = (camera.position.x-p.x)*Math.cos(yaw)-(camera.position.z-p.z)*Math.sin(yaw), high = camera.position.y-p.y;
+    // Head and upper body as they are in a roll, nearer to the wall than he stands. The feet too while there is room for them.
+    const body = Math.atan2(high-.4,back-.45)+2*deg, feet = rolling && back > 1.5 ? Math.atan2(high,back-.8)+2*deg : 0;
+    const edge = rolling || fight.engaged ? Math.max(body,feet) : 0;
+    // The upper edge stays within 12 degrees of level, where an enemy a sword's length away still shows.
+    const span = T.MathUtils.clamp((edge-12*deg)/2,half,widest);
+    const aim = Math.max(still,Math.min(edge-span,lowest)), more = T.MathUtils.clamp(edge-aim,span,widest)-half;
+    if (look === null && aim === still && !wide && !more) return;
+    look ??= still;
+    look += T.MathUtils.clamp(aim-look,-pace*dt,pace*dt);
+    wide += T.MathUtils.clamp(more-wide,-pace/2*dt,pace*dt);
+    if (aim === still && Math.abs(look-still) < 1e-4 && !wide) { look = null; return; }
+    // Close above him the way to the target says little about where the camera looks, so its own direction takes over there.
+    ahead.set(target.x-camera.position.x,0,target.z-camera.position.z);
+    const own = 2*Math.max(0,.8-ahead.length());
+    ahead.x -= own*Math.cos(yaw);
+    ahead.z += own*Math.sin(yaw);
+    ahead.normalize().multiplyScalar(Math.cos(look)).setY(-Math.sin(look));
+    camera.lookAt(ahead.add(camera.position));
+  }
   function follow(dt) {
     const p = player.position, {yaw} = actions;
     if (dt) fight.step(actions);
@@ -724,9 +753,16 @@ const nearLayer = createNearLayer({scene,camera});
     offset.set(far*Math.cos(up)*Math.cos(yaw),.61+far*Math.sin(up)-far*Math.sin(.105),-far*Math.cos(up)*Math.sin(yaw));
     fitCamera(target,offset,castSolids,foes.foes?.all,camera.position);
     camera.lookAt(target);
+    // In a fight every hand's breadth counts, so with its back to a wall the camera stands closer to it.
+    const near = Math.hypot(camera.position.x-p.x,camera.position.z-p.z);
+    if (near < 1.2 && (fight.rolling || fight.engaged)) {
+      ahead.set(Math.cos(yaw),0,-Math.sin(yaw));
+      camera.position.addScaledVector(ahead,Math.max(0,Math.min(.2,rayHit(camera.position,ahead,.5)-.13))*Math.min(1,(1.2-near)*2));
+    }
+    watchHero(dt,up);
     camera.position.add(fight.kick);
     // The shake of a blow, still during the close-up of a burst and with the book open; the FOV punch of a strong blow.
-    const held = fight.cinema?.phase === 'cut' || book.open, shook = feel.shake.step(dt,held), fov = baseFov-(held ? 0 : feel.punch.step(dt));
+    const held = fight.cinema?.phase === 'cut' || book.open, shook = feel.shake.step(dt,held), fov = baseFov+(held ? 0 : wide*2/deg-feel.punch.step(dt));
     if (!held && feel.shake.trauma > 0) { camera.position.x += shook.x; camera.position.y += shook.y; camera.position.z += shook.z; camera.rotateZ(shook.roll); }
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (fight.cinema?.phase === 'cut' && !book.open) closeUp(fight.cinema.share);
@@ -920,7 +956,7 @@ const nearLayer = createNearLayer({scene,camera});
     music.update({...here,fighting:fight.engaged,inTown:city.surface(player.position.x,-player.position.z) !== null,boss:guardian && fight.engaged && guardian.state !== 'dead' ? guardian.state === 'shift' ? 2 : guardian.phase : 0,guardian:Math.hypot(player.position.x-lockChamber.center[0],player.position.z+lockChamber.center[1]),duel:Boolean(wilds?.duelling),winter:cold,photo:Boolean(groupPhoto?.busy)},dt);
     ambient.update(here);
     foeSound.update(group);
-    steps.update({x:player.position.x,z:player.position.z,height:player.position.y,zone:here.zone,road:onRoad,walking:!paused() && !travel.moving && !fight.trouble,snow:cold},dt);
+    steps.update({x:player.position.x,z:player.position.z,height:player.position.y,zone:here.zone,road:onRoad,walking:!paused() && !travel.moving && !fight.trouble && !fight.rolling,snow:cold},dt);
     // The shared board has 95,000 triangles, so it only shows where it can be read.
     if (questBoard && !groupPhoto?.busy) questBoard.visible = Math.hypot(player.position.x+16.5,player.position.z-18.5) < 45;
     const motion = pose(x,8.6,elapsed,wind);

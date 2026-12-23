@@ -163,6 +163,30 @@ export function createPoser(body, hero, {sole}) {
     sheath.updateMatrixWorld(true);
     holder.attach(sheath);
   }
+  // For a roll: the outermost points of the skin on every bone, in the bone's own space, so the body can lie on the ground
+  // without looking at each vertex. The coat and the hair are not part of the body.
+  let hulls = null, outer = [];
+  function measure() {
+    let mesh;
+    group.traverse(n => { if (n.isSkinnedMesh) mesh ??= n; });
+    const {position,skinIndex,skinWeight} = mesh.geometry.attributes, ways = [], p = V();
+    for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) if (x || y || z) ways.push(V(x,y,z).normalize());
+    const best = mesh.skeleton.bones.map(() => ways.map(() => ({far:-Infinity,at:V()}))), pull = mesh.skeleton.boneInverses.map(m => m.clone().multiply(mesh.bindMatrix));
+    // Long hair is laid on the ground by its own chains (xi-sway.js); its roots are no part of the head.
+    const strand = i => [0,1,2,3].reduce((sum,j) => sum+(/Mane|Lock/.test(mesh.skeleton.bones[skinIndex.getComponent(i,j)].name) ? skinWeight.getComponent(i,j) : 0),0) > .1;
+    for (let i = 0; i < position.count; i++) for (let j = 0; j < 4 && !strand(i); j++) {
+      if (skinWeight.getComponent(i,j) < .3) continue;
+      const b = skinIndex.getComponent(i,j);
+      p.fromBufferAttribute(position,i).applyMatrix4(pull[b]);
+      ways.forEach((way,k) => { const far = p.dot(way), seat = best[b][k]; if (far > seat.far) { seat.far = far; seat.i = i; seat.at.copy(p); } });
+    }
+    hulls = new Map(mesh.skeleton.bones.map((bone,b) => [bone,[...new Map(best[b].filter(e => e.far > -Infinity).map(e => [e.at.toArray().join(),e.at])).values()]]));
+    // Those of the trunk and the legs with all the bones they follow: at the seat and the shoulders the skin is drawn from two sides.
+    const names = carriers.filter(key => bones[key]).map(key => bones[key]), seen = new Set(best.flatMap((seats,b) => names.includes(mesh.skeleton.bones[b]) ? seats.filter(e => e.i !== undefined).map(e => e.i) : []));
+    outer = [...seen].map(i => ({parts:[0,1,2,3].map(j => ({bone:mesh.skeleton.bones[skinIndex.getComponent(i,j)],share:skinWeight.getComponent(i,j),at:V().fromBufferAttribute(position,i).applyMatrix4(pull[skinIndex.getComponent(i,j)])})).filter(e => e.share > 0)}));
+    for (const point of outer) point.spare = point.parts.some(({bone,share}) => bone === bones.head && share >= .5) ? headroom : 0;
+  }
+  const cased = {q:sheath.quaternion.clone(),p:sheath.position.clone(),long:rig.sheath ? model(rig.sheath.mouth).distanceTo(model(rig.sheath.tip)) : 0};
   group.quaternion.copy(home.q);
   home.parent?.add(group);
 
@@ -213,11 +237,46 @@ export function createPoser(body, hero, {sole}) {
     const across = cross.multiplyScalar(Math.cos(bend)).addScaledVector(f,-Math.sin(bend));
     return {main,across,side,palm:V().crossVectors(across,main).multiplyScalar(s)};
   }
+  // The ground under the feet is level zero of what the group stands in, and on stairs or a slope it goes on rising with `rise`
+  // while he rolls. Heights over it, and points lifted to a height.
+  const sky = V(), hung = V(), rise = V();
+  const headed = by => V(0,0,1).applyQuaternion(home.q).applyAxisAngle(V(0,1,0),by*rad);
+  const highOf = p => hung.copy(p).applyMatrix4(group.matrix).y-hung.dot(rise);
+  function above(p, height) {
+    const lack = height-highOf(p);
+    return lack > 0 ? p.addScaledVector(sky.set(0,1,0).applyQuaternion(spin),lack) : p;
+  }
+  const carriers = ['hips','spine','chest','neck','head','collar','offCollar','upper','offUpper','thighR','calfR','footR','toeR','thighL','calfL','footL','toeL'];
+  const headroom = .022;
+  // Lays the body on the ground: whatever is lowest touches it. The head stays off it.
+  function settle() {
+    if (!hulls) measure();
+    let low = Infinity;
+    bones.hips.updateWorldMatrix(false,true);
+    for (const {parts,spare} of outer) low = Math.min(low,parts.reduce((sum,{bone,share,at}) => sum+share*highOf(hung.copy(at).applyMatrix4(bone.matrixWorld).applyMatrix4(inverse)),0)-spare);
+    group.position.y -= low;
+    group.updateMatrix();
+    group.updateWorldMatrix(false,false);
+    inverse.copy(group.matrixWorld).invert();
+  }
+  // Head over heels the scabbard swings out level to the left, or its end would dig into the ground.
+  function gather(share) {
+    sheath.quaternion.copy(cased.q);
+    sheath.position.copy(cased.p);
+    if (!share) return;
+    sheath.updateWorldMatrix(true,false);
+    const end = V(0,-cased.long,0).applyMatrix4(sheath.matrixWorld).applyMatrix4(inverse), top = point(sheath), was = end.clone().sub(top).normalize();
+    const now = was.clone().lerp(model([.12,-1,.04]).normalize(),share).normalize(), swing = new T.Quaternion().setFromUnitVectors(was,now);
+    sheath.quaternion.premultiply(q0(sheath,swing));
+    const least = Math.min(highOf(top),highOf(top.clone().addScaledVector(now,cased.long)));
+    if (least < .03) sheath.position.copy(top.addScaledVector(sky.set(0,1,0).applyQuaternion(spin),.03-least).applyMatrix4(group.matrixWorld).applyMatrix4(sheath.parent.matrixWorld.clone().invert()));
+  }
   const about = (x,y,z,degrees) => new T.Quaternion().setFromAxisAngle(V(x,y,z),degrees*rad);
   function torso({hips:[f,u,r],lean,twist,yaw,tilt,bank,nod = 0,cock = 0}) {
     const whole = about(0,0,1,bank).multiply(about(1,0,0,lean)).multiply(about(0,1,0,twist));
     const low = about(0,1,0,yaw).multiply(about(0,0,1,-tilt)), part = (k,own = 0) => unit.clone().slerp(low,own).multiply(unit.clone().slerp(whole,k));
     const hips = rest.hips.p.clone().add(model([f,r,u]));
+    bones.hips.parent.updateWorldMatrix(true,false);
     bones.hips.position.copy(hips.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,bones.hips.parent.matrixWorld).invert()));
     turned('hips',part(.3,1));
     if (bones.spine !== bones.chest) turned('spine',part(.65,.5));
@@ -318,16 +377,39 @@ export function createPoser(body, hero, {sole}) {
     const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,blade,V().crossVectors(x,blade)));
     grip.quaternion.copy(heading(hand).invert().multiply(q));
   }
+  // Where a sword points. In a roll its point stays off the ground.
+  function edge(pose, blade, key) {
+    const way = model(blade).normalize();
+    if (!pose.roll) return way;
+    const hilt = point(bones[key]), tip = hilt.clone().addScaledVector(way,pose.roll.reach+.1);
+    return above(tip,.05).sub(hilt).normalize();
+  }
   // freeHand: where an empty left hand is, on the chest. freeCurl: how far it is closed, in degrees.
   function leftArm(pose) {
     const k = pose.twist/42, {away} = rig, to = away[k > 0 ? 'forward' : 'back'], share = Math.min(1,Math.abs(k));
     const hand = model(onChest(hero,pose,pose.freeHand ?? away.rest.map((v,i) => lerp(v,to[i],share)))), from = point(bones.offUpper);
+    if (pose.roll) {
+      const {free,palm,hold} = pose.roll;
+      hand.lerp(model(free),hold);
+      // The palm goes to a spot on the ground itself.
+      const ahead = headed(pose.roll.turn);
+      const spot = V(0,.04+rise.dot(ahead)*palm[0],0).addScaledVector(ahead,palm[0]).addScaledVector(V(-ahead.z,0,ahead.x),-.16);
+      hand.lerp(spot.applyMatrix4(group.matrix.clone().invert()),palm[1]*hold);
+      above(hand,.04);
+    }
     const length = rest.offUpper.p.distanceTo(rest.offLower.p);
     const {l,normal} = limb('offUpper','offLower',from,hand,[length,offSize],V(.5,-.3,-.75),.5);
     const ahead = frame(V().subVectors(rest.offHand.p,rest.offLower.p),hinge);
     const fore = turn(ahead,frame(l,normal));
     turned('offLower',fore);
     closeHand(-1,fore,l,normal,pose.freeCurl ?? 22);
+    if (pose.roll?.palm[1]) {
+      // Flat on the ground, the fingers ahead.
+      const {along,palm} = arm[-1], down = V(0,-1,0).applyQuaternion(spin), ahead = headed(pose.roll.turn);
+      ahead.applyQuaternion(group.quaternion.clone().invert()).applyAxisAngle(down,-.5);
+      const flat = turn(frame(along,palm),frame(ahead,down)), share = pose.roll.palm[1]*pose.roll.hold;
+      for (const key of ['offHand','offFingers','offTips','offThumb']) if (bones[key]) aim(bones[key],heading(bones[key]).slerp(flat.clone().multiply(rest[key].q),share));
+    }
     if (!pose.off) return null;
     // A skill that uses the left arm leads it away from there.
     const bent = arm[-1].keys.filter(k => bones[k]), usual = bent.map(k => bones[k].quaternion.clone());
@@ -346,6 +428,28 @@ export function createPoser(body, hero, {sole}) {
     rolls = alone;
     if (share < 1) bent.forEach((k,i) => bones[k].quaternion.copy(usual[i].slerp(bones[k].quaternion,share)));
   }
+  // Lifts a panel, a hand or a finger off the ground at its hinge, and with it the bones that hang on it.
+  function spread(bone, over = .012, along = [bone]) {
+    for (let i = 0; i < 12; i++) {
+      const from = point(bone), low = V();
+      let least = over;
+      for (const part of along) {
+        part.updateWorldMatrix(true,false);
+        for (const p of hulls.get(part) ?? []) {
+          const h = highOf(hung.copy(p).applyMatrix4(part.matrixWorld).applyMatrix4(inverse));
+          if (h < least) { least = h; low.copy(hung.copy(p).applyMatrix4(part.matrixWorld).applyMatrix4(inverse)); }
+        }
+      }
+      if (least === over) return;
+      const was = low.sub(from), length = was.length();
+      // To the height it needs, along the way it already leans; what hangs straight down would not move otherwise.
+      sky.set(0,1,0).applyQuaternion(spin);
+      const down = was.dot(sky), goal = clamp(down+over-least,-length,length), side = was.clone().addScaledVector(sky,-down);
+      if (side.lengthSq() < 1e-8) side.set(0,0,-1).addScaledVector(sky,sky.z);
+      const now = side.setLength(Math.sqrt(Math.max(0,length*length-goal*goal))).addScaledVector(sky,goal);
+      bone.quaternion.premultiply(q0(bone,new T.Quaternion().setFromUnitVectors(was.normalize(),now.normalize())));
+    }
+  }
   let sway = 0, speed = 0, last = null, taken = 0, shown = [];
   function cloth(pose, dt) {
     const swing = Object.fromEntries(['L','R'].map(s => {
@@ -360,21 +464,42 @@ export function createPoser(body, hero, {sole}) {
       last = at;
     }
     // A skirt that is open in front (rig.open) parts as the legs part, so that no half hangs between them.
+    const {roll} = pose;
     const open = (rig.open ?? 0)*Math.min(1,Math.abs(swing.L.ahead-swing.R.ahead));
+    // How far the hips have gone over, in degrees: 0 the tails hang down, 90 they trail level behind him, 180 they would stand up.
+    let gone = 0, fall = 0;
+    if (roll) {
+      const tail = V(0,-1,0).applyQuaternion(heading(bones.hips).multiply(rest.hips.q.clone().invert())).applyQuaternion(group.quaternion);
+      const ahead = headed(roll.turn);
+      gone = (Math.atan2(-tail.dot(ahead),-tail.y)/rad+360)%360;
+      fall = smoothstep(gone,45,80)*(1-smoothstep(gone,175,225));
+    }
     for (const c of coat) {
       const {ahead:leg,aside} = swing[c.s], mean = (swing.L.ahead+swing.R.ahead)/2;
       // A leg set out to the side carries its own half of the cloth along.
       const carried = Math.max(0,aside-.05)*(c.name === 'Side' ? 1.15 : .6);
-      const pitch = c.name === 'Front' ? Math.max(leg*.95,-.05) : c.name === 'Back' ? Math.min(leg*.8,.06) : mean*.5+leg*.35;
+      let pitch = c.name === 'Front' ? Math.max(leg*.95,-.05) : c.name === 'Back' ? Math.min(leg*.8,.06) : mean*.5+leg*.35;
+      // Head over heels the back lies against the thighs, so no skirt opens. A long coat is thrown over first.
+      if (roll) pitch = lerp(pitch,c.name === 'Front' ? leg : leg*.86,roll.over);
       c.bones.forEach((bone,i) => {
         // The wind presses the front against the leg, never through it.
         const blown = c.name === 'Front' ? Math.max(sway,0) : sway;
-        const bend = panels ? pitch+blown : [.75,.2,.05][i]*pitch+[.35,.4,.45][i]*blown;
+        // Behind a folded thigh the cloth goes round the seat first and then along the leg.
+        const fold = roll && c.name === 'Back' ? lerp([.75,.2,.05][i],[.3,.62,.08][i],roll.over) : [.75,.2,.05][i];
+        let bend = panels ? pitch+blown : fold*pitch+[.35,.4,.45][i]*blown;
+        // Over the top coat and skirt trail behind him and droop to the hem, down to the thighs at most; they never stand on end.
+        if (fall && c.name !== 'Front') {
+          const hang = k => k < 0 ? 0 : clamp((gone-[100,68,42][k])*rad,0,Math.max(0,leg-.12));
+          bend = lerp(bend,hang(i)-hang(i-1),fall*(c.name === 'Side' ? .85 : 1));
+        }
         const opened = i ? 0 : open*({Front:1,Side:.6}[c.name] ?? 0);
         const flare = opened+(c.name === 'Side' ? [.1,.05,0][i] : 0)+(panels ? carried : [.75,.25,.05][i]*carried);
         const q = new T.Quaternion().setFromAxisAngle(V(1,0,0),-bend).multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),-c.out*flare));
         bone.quaternion.copy(c.rest[i]).premultiply(q0(bone,q));
+        if (roll) spread(bone);
       });
+      // What a bone cannot reach at its own hinge the whole panel does.
+      if (roll) spread(c.bones[0],.004,c.bones);
     }
   }
   // Turns a model-space rotation into the space of the bone's parent.
@@ -397,16 +522,20 @@ export function createPoser(body, hero, {sole}) {
       inverse.copy(group.matrixWorld).invert();
       spin.setFromRotationMatrix(inverse);
       turnOver = dt*60*20*rad;
+      if (pose.roll) rise.copy(headed(pose.roll.turn)).multiplyScalar((pose.roll.grade ?? 0)*pose.roll.hold);
+      else rise.set(0,0,0);
       torso(pose);
       leg('R',pose.right);
       leg('L',pose.left);
+      if (pose.roll) settle();
+      gather(pose.roll?.over ?? 0);
       if (arms < 1 || arms < taken) {
         freeArm(1,pose.arms.right,pose.twist);
         freeArm(-1,pose.arms.left,pose.twist);
       }
       // A hand that spins its sword holds still itself.
       if (bones.offCollar) bones.offCollar.quaternion.copy(rest.offCollar.local);
-      const grasp = arms >= taken && arms > 0 && swordArm(1,{hand:pose.hand,blade:pose.grasp ?? pose.blade},pose.twist,undefined,pose.wing);
+      const grasp = arms >= taken && arms > 0 && swordArm(1,{hand:pose.roll ? space(above(model(pose.hand),.09)) : pose.hand,blade:pose.grasp ?? pose.blade},pose.twist,undefined,pose.wing);
       const other = grasp && leftArm(pose);
       // On the way between swinging and holding the sword the arms go from where they are. The straight mix of both
       // poses would flip over where a hand has half a turn to go.
@@ -419,9 +548,14 @@ export function createPoser(body, hero, {sole}) {
         else if (was) q.copy(was.rotateTowards(q,turnOver*3.3));
         shown[i] = (was ?? new T.Quaternion()).copy(q);
       });
-      if (grasp) take(grasp,model(pose.blade).normalize());
-      if (other) take(other,model(pose.offBlade).normalize(),-1);
+      if (grasp) take(grasp,edge(pose,pose.blade,'hand'));
+      if (other) take(other,edge(pose,pose.offBlade,'offHand'),-1);
       if (grasp && pose.both?.[1]) pairUp(pose);
+      if (pose.roll) for (const keys of [['offLower','offHand','offFingers','offTips','offThumb'],...arms < 1 ? [['lower','hand','fingers','tips','thumb']] : []]) {
+        const limb = keys.map(k => bones[k]).filter(Boolean);
+        for (const bone of limb) spread(bone,0);
+        spread(limb[0],0,limb);
+      }
       taken = arms;
       cloth(pose,dt);
     },
@@ -432,6 +566,8 @@ export function createPoser(body, hero, {sole}) {
       const back = group.matrixWorld.clone().invert();
       return [V(),V(0,length,0)].map(p => space(p.applyMatrix4(grip.matrixWorld).applyMatrix4(back)));
     },
-    bone:key => bones[key]
+    bone:key => bones[key],
+    // Looks at the skin once, so that the first roll does not have to.
+    prepare() { if (!hulls) measure(); }
   };
 }
