@@ -45,7 +45,7 @@ export async function createPlayer({ scene }) {
     tryAttack() { if (!this.attackReady()) return false; this.attackT = ATK_T; this.attackHit = false; return true; },
     tryDodge(dir) {
       if (this.busy || this.dodgeCd > 0 || this.dodgeT > 0) return false;
-      this.dodgeT = DODGE_T; this.dodgeCd = DODGE_CD; this.dodgeDir.copy(dir.lengthSq() > 0.01 ? dir.clone().normalize() : this.forward()); this.attackT = 0; return true;
+      this.dodgeT = DODGE_T; this.dodgeCd = DODGE_CD; this.dodgeDir.copy(dir.lengthSq() > 0.01 ? dir.clone().normalize() : this.forward()); this.attackT = 0; this.dodgeNew = true; return true;
     },
     // 受擊：src = 攻擊來源位置；回傳 'dodged' | 'blocked' | 'hit'
     takeHit({ dmg, block = null, src, knock = 0, down = 0 }) {
@@ -84,6 +84,26 @@ export async function createPlayer({ scene }) {
     for (const c of extra) { const ox = p.x - c.x, oz = p.z - c.z, d = Math.hypot(ox, oz), m = c.r + R; if (d < m) { const k = m / Math.max(d, 1e-4); p.x = c.x + ox * k; p.z = c.z + oz * k; } }
   }
 
+  // 疾步姿勢（共用載入器沒有閃避動作）：壓低重心跨一大步，劍手拖在身後；側閃往移動方向傾，後閃收身
+  const _foot = new THREE.Vector3(), SHIN = 0.25 * 1.74;
+  function dashPose(k) {
+    const B = rig.bones; if (!B) return;
+    const e = THREE.MathUtils.smoothstep(k, 0, 0.16) * (1 - THREE.MathUtils.smoothstep(k, 0.55, 1)), f = P.forward();
+    const lz = f.dot(P.dodgeDir), lx = f.z * P.dodgeDir.x - f.x * P.dodgeDir.z, fw = Math.max(0, lz), bk = Math.max(0, -lz), sd = Math.abs(lx);   // lx > 0：往身體左側（局部 +x）
+    const mix = (b, x, y, z) => { b.rotation.x += (x - b.rotation.x) * e; b.rotation.y += (y - b.rotation.y) * e; b.rotation.z += (z - b.rotation.z) * e; };
+    mix(B.spine, 0.62 * fw + 0.34 * sd + 0.30 * bk, -0.28 * fw, -0.22 * lx); mix(B.head, -0.48 * fw - 0.22 * sd - 0.2 * bk, 0.18 * fw, 0.14 * lx);
+    const out = 0.62 * sd;                                                 // 側閃：兩腿沿移動方向張開
+    mix(B.leftUpperLeg, -1.18 * fw - 0.62 * sd + 0.42 * bk, 0, -0.05 + (lx > 0 ? out : out * 0.55)); mix(B.leftLowerLeg, 1.12 * fw + 0.95 * sd + 0.55 * bk, 0, 0);
+    mix(B.rightUpperLeg, 0.72 * fw - 0.62 * sd - 0.80 * bk, 0, 0.05 - (lx < 0 ? out : out * 0.55)); mix(B.rightLowerLeg, 0.42 * fw + 0.95 * sd + 1.05 * bk, 0, 0);
+    mix(B.rightArm, 0.78 * fw + 0.25 * sd - 0.35 * bk, 0.1, 0.42); mix(B.rightForeArm, -0.28, 0, -0.06);
+    mix(B.leftArm, -0.72 * fw - 0.3 * sd - 0.6 * bk, 0, -0.38); mix(B.leftForeArm, -1.15, 0, 0.05);
+    rig.group.rotation.set(0.10 * (fw - bk) * e, 0, -0.20 * lx * e);
+    // 腳底貼地：算出較低那隻腳，整個人往下放到剛好踩在地上
+    body.updateMatrixWorld(true); let low = Infinity;
+    for (const b of [B.leftLowerLeg, B.rightLowerLeg]) low = Math.min(low, _foot.set(0, -SHIN, 0).applyMatrix4(b.matrixWorld).y);
+    rig.group.position.y -= (low - group.position.y) * e;
+  }
+
   const tmp = new THREE.Vector3(), from = new THREE.Vector3();
   // input: { mx, mz }（右/前 為正）, camYaw, guard
   P.update = function (dt, input, world, extraColliders) {
@@ -96,7 +116,10 @@ export async function createPlayer({ scene }) {
     const wish = new THREE.Vector3().addScaledVector(fwd, input.mz).addScaledVector(right, input.mx);
     this.moving = false; from.copy(this.pos);
     if (this.dodgeT > 0) {
-      this.dodgeT -= dt; const sp = DODGE_DIST / DODGE_T; this.pos.addScaledVector(this.dodgeDir, sp * dt);
+      if (this.dodgeNew) { this.dodgeNew = false; world.fx.dust(this.pos.x, this.pos.y + 0.05, this.pos.z, 5); }
+      // 疾步：蹬地時最快、收步時放慢，總距離仍是 DODGE_DIST；往後閃時保持面向前方
+      const at = (t) => { const k = 1 - Math.max(0, t) / DODGE_T; return DODGE_DIST * (1.7 * k - 0.7 * k * k); }, d = at(this.dodgeT - dt) - at(this.dodgeT); this.dodgeT -= dt; this.pos.addScaledVector(this.dodgeDir, d);
+      if (this.forward().dot(this.dodgeDir) > -0.35) this.yaw = lerpAngle(this.yaw, Math.atan2(this.dodgeDir.x, this.dodgeDir.z), 1 - Math.exp(-22 * dt));
       if (this.dodgeT <= 0) this.dodgeT = 0;
     } else if (!this.busy) {
       if (this.guard) { this.yaw = Math.atan2(-fwd.x, -fwd.z) + Math.PI; this.yaw = Math.atan2(-Math.sin(input.camYaw), -Math.cos(input.camYaw)); }
@@ -130,7 +153,7 @@ export async function createPlayer({ scene }) {
       rig.group.position.y = bob; rig.group.rotation.x = this.moving ? 0.09 : 0;
       if (!rig.rightHandBone) { const k = this.attackT > 0 ? 1 - this.attackT / ATK_T : 0; sword.rotation.set(0.4 - k * 2.2, 0, -0.2); sword.position.set(0.35, 0.95, 0.2 + k * 0.4); }
     }
-    if (this.dodgeT > 0) { const k = 1 - this.dodgeT / DODGE_T; rig.group.rotation.x = k * Math.PI * 2; rig.group.position.y = 0.55 * Math.sin(k * Math.PI) + 0.45; rig.group.position.z = 0; }
+    if (this.dodgeT > 0) dashPose(1 - this.dodgeT / DODGE_T);
     if (this.down > 0 || this.dead) { rig.group.rotation.x = -1.35; rig.group.position.y = 0.25; }
     // 招架時橫劍：世界朝向 = 身體朝向 × 翻滾／倒地旋轉 × 橫劍姿勢，再換算回右手骨座標
     if (rig.rightHandBone) {
