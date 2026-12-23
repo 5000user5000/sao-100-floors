@@ -31,6 +31,8 @@ export function refit(gaits) { gaits.asuna = {...gaits.asuna,leg,sole}; }
 
 // Where her fringe begins, and how bright her skin is against the light of the game. See yuuki.js.
 export const chin = 1.399, lift = [2.30,1.72,1.70];
+// The shorts under the skirt, 3B2C2E of the figure's sheet.
+export const shorts = [.0437,.0252,.0273];
 
 export async function loadAsuna() {
   const T = await import('three'), {getSmartGltfLoader} = await import('../floor-001/glb-rig-loader.js'), {createSway} = await import('./xi-sway.js');
@@ -47,7 +49,7 @@ export async function loadAsuna() {
   let last = 0, owed = 0, blink = 2;
   return {
     group,model,rig:{...rig,knee:new T.Vector3(1,0,0)},sway,face,hasSkin:true,
-    finish:() => warmSkin(face.material,lift),
+    finish:() => warmSkin(face.material,lift,shorts),
     updatePose({time = 0, expression}) {
       owed = Math.min(owed+Math.max(0,time-last)*60,4);
       last = time;

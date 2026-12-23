@@ -256,7 +256,7 @@ ROLL = """turned => {
   // The roots of the long hair hang on the head and on the strands; the skull itself follows no strand.
   const mane = i => [0,1,2,3].reduce((sum,j) => sum+(/Mane|Lock/.test(names[skinIndex.getComponent(i,j)]) ? skinWeight.getComponent(i,j) : 0),0);
   for (let i = 0; i < position.count; i++) { if (mane(i) > .1) { owner.push('Mane'); continue; } let b = 0, w = 0; for (let j = 0; j < 4; j++) if (skinWeight.getComponent(i,j) > w) { w = skinWeight.getComponent(i,j); b = skinIndex.getComponent(i,j); } owner.push(names[b]); }
-  const row = {steps:0,unsafe:0,low:9,high:-9,head:9,tip:9,flip:0,eye:0,lost:0,pitch:0,turn:0,body:0,hidden:0,foe:0}, from = [player.x,player.z], start = camera.position.y;
+  const row = {steps:0,unsafe:0,low:9,high:-9,head:9,tip:9,flip:0,eye:0,lost:0,pitch:0,turn:0,body:0,hidden:0,foe:0,bare:0}, from = [player.x,player.z], start = camera.position.y;
   const pitch = () => Math.asin(-camera.getWorldDirection(q).y)*180/Math.PI, {yaw} = test24.actions;
   let eye = start, path = 0, view = pitch();
   for (let i = 0; i < 31; i++) {
@@ -273,6 +273,8 @@ ROLL = """turned => {
     top.updateMatrixWorld(true);
     camera.updateMatrixWorld();
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    const cover = mesh.material.userData.cover;
+    if (cover && cover.value < 1 && i > 1) row.bare++;
     const now = pitch(), parts = {head:[0,0],body:[0,0]};
     row.pitch = Math.max(row.pitch,now);
     row.turn = Math.max(row.turn,Math.abs(now-view));
@@ -319,6 +321,7 @@ def rolls(keys, page, hero):
         assert row["steps"] == 30 and not row["unsafe"] and row["flip"] > 355 and abs(row["gone"]-3.6) < .15, what
         assert row["low"] > -.03 and row["high"] <= .03 and row["head"] > -.01 and row["tip"] > .05, what
         assert not row["lost"], f"the hero leaves the picture: {what}"
+        assert not row["bare"], f"the shorts do not reach down to the stockings: {what}"
         assert row["eye"] < .02, f"the camera bobs with the roll: {what}"
         worst = dict(low=min(worst["low"],row["low"]),high=max(worst["high"],row["high"]),head=min(worst["head"],row["head"]))
     # Backwards to a house wall, with the camera squeezed between: an even turn to 50 degrees at most, the enemy stays in the
