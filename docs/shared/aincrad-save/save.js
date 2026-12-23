@@ -521,6 +521,7 @@ export function localStorageAdapter(ls = globalThis.localStorage, mainKey = `${D
 // - 舊鍵讀取時丟例外（不是「沒有這個鍵」）時，不當成空的：主檔是空的就回報 unavailable，不建立正式主檔、不鏡像，等讀得到再說。
 // - 之後每次成功寫入只往舊鍵鏡像（LEGACY_MIRROR），絕不回讀。鏡像前先看舊鍵：內容和自帶的摘要相符，
 //   就是本模組寫的；不相符、也沒有納入過主檔，就是還沒改用模組的樓層存的進度，不蓋掉。玩家確認 replace() 時，先存進隔離區再換掉。
+//   要換掉的內容和剛換下的主檔不同時（例如鏡像落後），也先存進隔離區，存不進去就保留。
 //
 // 儲存裝置出問題（IndexedDB 打不開、讀寫出錯、空間不足）時降級，並呼叫一次 onStorageIssue({ backend, reason, notice })：
 // - 降級後一律不讀舊鍵、不鏡像、不廣播：另一個分頁可能已經寫了更新的進度，這個分頁的內容只供自己繼續玩。
@@ -568,7 +569,8 @@ function sealed(raw) {
 }
 // 這份內容是不是同一份主檔（meta.save_id）寫的鏡像，而且沒被改過
 const ownMirror = (raw, meta) => isStr(meta?.save_id) && sealed(raw) && JSON.parse(raw).save_meta.save_id === meta.save_id;
-// 舊鍵的內容可不可以換掉：是這份主檔的鏡像，或者已經納入主檔、存進隔離區（meta.legacy_digest）
+// 舊鍵的內容要不要更新：看起來是這份主檔的鏡像，或已經處理過（meta.legacy_digest）。
+// 這兩個記號會跟著匯出檔和舊鍵的複本走，不能證明本機有那份內容，所以真正換掉之前仍要先保全（見 mirrorOut）
 const replaceable = (raw, meta) => raw == null || ownMirror(raw, meta) || checksum(raw) === meta?.legacy_digest;
 
 export function openSave(options = {}) {
@@ -656,7 +658,8 @@ export function openSave(options = {}) {
   };
   const playerId = () => (legacy && safeGet(() => legacyStore()?.getItem('sao_player_id'))) || 'PLAYER';
   let warned = false;
-  const mirrorOut = (text, meta) => {
+  // safe：這次交易剛換下的主檔原文，以及已經存進隔離區的舊鍵原文。舊鍵是別的內容時，先存一份到隔離區才換掉；存不進去就保留
+  const mirrorOut = async (text, meta, safe) => {
     if (!legacy || !mirror || degraded) return;
     const lr = readLegacy();
     if (lr.kind === 'error' || lr.kind === 'disabled') return;
@@ -664,6 +667,11 @@ export function openSave(options = {}) {
       if (!warned) console.warn(`[aincrad-save] ${LEGACY_KEY} 有這份共用存檔沒有納入的內容，保留不蓋掉；共用存檔已正常寫入`);
       warned = true;
       return;
+    }
+    if (lr.raw != null && !safe.includes(lr.raw)) {
+      const key = `quarantine-mirror-${checksum(lr.raw)}`; // 同一份內容用同一個鍵，重複保全不會越存越多
+      try { await store.update((old) => (old === lr.raw ? {} : { puts: [[key, lr.raw]] }), key); } catch { return; }
+      if (readLegacy().raw !== lr.raw) return; // 等待時別的分頁或樓層又寫了：保留最新的，下次再處理
     }
     try { legacyStore().setItem(LEGACY_KEY, text); } catch { /* 鏡像失敗不擋遊戲 */ }
   };
@@ -794,7 +802,7 @@ export function openSave(options = {}) {
         result.persistent = !degraded;
         result.backend = backend;
         if (degraded) result.notice = STORAGE_NOTICE;
-        mirrorOut(result.text, result.doc.save_meta);
+        await mirrorOut(result.text, result.doc.save_meta, [ran.raw]);
         announce({ rev: result.doc.save_meta.rev, by: me });
         // 第一次成功寫入後，請瀏覽器不要在空間不足時自動清掉（被拒絕也照常玩，不提示）
         if (!degraded && !askedPersist && typeof storage?.persist === 'function') {
@@ -827,15 +835,17 @@ export function openSave(options = {}) {
       delete doc.save_meta.legacy_digest;
       let text = seal(doc);
       const wasDegraded = degraded;
-      let r;
+      let r, safe = [];
       try {
         r = await store.update((raw) => {
           note(raw);
           // 隔離副本放在主檔前面（localStorage 後端依這個順序寫，旁鍵失敗時主檔不變）
           const puts = [];
+          safe = [raw];
           // 舊鍵原文：需要時存進隔離區，並在新主檔記下它已經可以換掉
           const keep = (old, copy) => {
             if (copy) puts.push([quarantineKey('quarantine-legacy'), old]);
+            safe.push(old);
             doc.save_meta.legacy_digest = checksum(old);
             text = seal(doc);
           };
@@ -850,10 +860,10 @@ export function openSave(options = {}) {
               if (known) doc.save_meta.legacy_digest = known;
               text = seal(doc);
             }
-            // 舊鍵有這份主檔沒有的進度，或主檔不能用、舊鍵可能是最後一份好的：先一起保全（主檔不能用時，關掉鏡像也一樣）。
+            // 舊鍵和主檔不同，就可能有主檔沒有的進度：先一起保全（主檔不能用時，關掉鏡像也一樣）。
             // 這時讀不到舊鍵也沒關係：新主檔換了識別碼，之後的寫入不會蓋掉它
             const lr = !degraded && (mirror || cur.status !== 'ok') ? readLegacy() : {};
-            if (lr.kind === 'found') keep(lr.raw, lr.raw !== raw && !(cur.status === 'ok' && replaceable(lr.raw, cur.doc.save_meta)));
+            if (lr.kind === 'found') keep(lr.raw, lr.raw !== raw);
           } else if (!degraded && legacy) {
             // 主檔是空的：先保全舊鍵原文（鏡像開著時它即將被蓋掉）。讀不到舊鍵就不替換，關掉鏡像時也一樣
             const lr = readLegacy();
@@ -872,7 +882,7 @@ export function openSave(options = {}) {
       r.persistent = !degraded;
       r.backend = backend;
       if (degraded) r.notice = STORAGE_NOTICE;
-      mirrorOut(text, doc.save_meta); // 降級時不會鏡像
+      await mirrorOut(text, doc.save_meta, safe); // 降級時不會鏡像
       announce({ rev: doc.save_meta?.rev ?? 0, by: me, replaced: true });
       return r;
     },
