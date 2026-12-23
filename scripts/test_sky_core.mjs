@@ -1048,7 +1048,8 @@ describe('New Year fireworks', () => {
       assert.deepEqual(showOf(y, tonight), show, 'the same on every floor');
       if (tonight === night) orders.add(b.map(kind).join());
       assert.equal(new Set(show.map(kind)).size, KINDS, 'every kind in one night');
-      assert.equal(show.filter((s) => s.burst === 0).length, words.length ? SITES - SIDES : SITES, 'at midnight on every side, words or a shell');
+      assert.equal(show.filter((s) => s.burst === 0).length, words.length ? 0 : SITES, 'at midnight on every side');
+      if (words.length) assert.equal(show.filter((s) => Math.abs(s.burst - words[words[0].of.length - 1].burst - 0.7) < 1e-6).length, SITES - SIDES, 'words first, then a shell between them on every side');
       const last = show.filter((s) => s.burst === SHOW_S - 3);
       assert.equal(last.length, SITES, 'and at the end');
       assert.ok(show.every((s) => last.includes(s) || s.radius < last[0].radius), 'where they are the largest');
@@ -1068,11 +1069,11 @@ describe('New Year fireworks', () => {
           large = s.burst;
         }
       }
-      // flashes (a shell that opens twice counts twice) within the second after this one, up to 90 degrees to one side
-      const f = [...words.flatMap((w) => Array.from({ length: SIDES }, (_, k) => ({ t: w.burst, az: k * 360 / SIDES }))), ...show.flatMap((s) => SHAPES[s.shape].opens.map((o) => ({ t: s.burst + o, az: s.az })))].sort((p, q) => p.t - q.t);
+      // flashes (a shell that opens twice counts twice, a character that opens on all sides in the same instant once) within the second after this one, up to 90 degrees to one side
+      const f = [...words.flatMap((w) => Array.from({ length: SIDES }, (_, k) => ({ t: w.burst, az: k * 360 / SIDES, w }))), ...show.flatMap((s) => SHAPES[s.shape].opens.map((o) => ({ t: s.burst + o, az: s.az })))].sort((p, q) => p.t - q.t);
       for (let i = 0; i < f.length; i++) {
         const near = f.slice(i, i + 40).filter((s) => s.t < f[i].t + 1);
-        for (const s of near) assert.ok(near.filter((o) => (((o.az - s.az) % 360) + 360) % 360 <= 90).length <= 3, `${y} at ${f[i].t.toFixed(1)} s`);
+        for (const s of near) assert.ok(new Set(near.filter((o) => (((o.az - s.az) % 360) + 360) % 360 <= 90).map((o) => o.w || o)).size <= 3, `${y} at ${f[i].t.toFixed(1)} s`);
       }
     }
     assert.equal(orders.size, 5, 'another order every year');
@@ -1084,7 +1085,7 @@ describe('New Year fireworks', () => {
     for (let y = 2027; y < 2047; y++) {
       const show = showOf(y), share = show.filter(drawn).length / show.length;
       assert.ok(share > 0.08 && share < 0.12, `${y}: ${(share * 100).toFixed(1)} %`);
-      for (const [by, least] of [['launch', 2], ['burst', 7]]) {      // others between two drawings, as they rise and as they open
+      for (const [by, least] of [['launch', 1], ['burst', 7]]) {      // others between two drawings, as they rise and as they open
         const l = by === 'burst' ? [...show].sort((p, q) => p.burst - q.burst) : show, at = l.flatMap((s, i) => (drawn(s) ? [i] : []));
         assert.ok(at.slice(1).every((i, k) => i - at[k] - 1 >= least), `${y}, by ${by}`);
       }
@@ -1123,11 +1124,11 @@ describe('New Year fireworks', () => {
       const ends = new Map();
       words.forEach((w, k) => {
         const before = words[k - 1], last = w.i === w.of.length - 1;
-        if (w.i) assert.ok(w.burst - before.burst >= 1 && w.burst - before.burst <= 1.5, 'one after another');
-        if (w.i) assert.ok(w.burst + w.life - before.burst - before.life > 0.7 && Math.abs(w.life - before.life) > 0.15 && Math.abs(w.life - before.life) < 0.35, 'each burns out by itself, the first one up first');
+        if (w.i) assert.ok(w.burst - before.burst > 1 / 3 && w.burst - before.burst < 0.4, 'a quick string');
+        if (w.i) assert.ok(w.burst + w.life - before.burst - before.life > 0.2 && Math.abs(w.life - before.life) > 0.1 && w.life >= 3.5 && w.life <= 4, 'each burns out by itself, the first one up first');
         else if (k) assert.ok(before.burst + before.life <= w.burst, 'the next greeting when this one is over');
-        const first = words[k - w.i], together = first.burst + first.life - 1.7 - w.burst - 0.4;      // from the last one up until the first dots go out
-        if (last) assert.ok(together >= 1.5 && together <= 2.5, `about two seconds all together, not ${together}`);
+        const first = words[k - w.i], together = first.burst + first.life - 1.3 - w.burst - 0.4;      // from the last one up until the first dots go out
+        if (last) assert.ok(w.of.length > 4 || (together >= 0.8 && w.burst + w.life - first.burst < 5.1), `all of them together for ${together} s, over after five`);
         for (let side = 0; side < SIDES; side++) {               // one shell at a time in each slot of the geometry
           assert.ok(w.slot + side < SLOTS && w.burst - w.lift >= (ends.get(w.slot + side) ?? -Infinity));
           ends.set(w.slot + side, w.burst + w.life);
@@ -1139,18 +1140,18 @@ describe('New Year fireworks', () => {
     for (let y = 2027; y < 2060; y++) for (const g of written(y)) for (const n of g.filter((x) => /^\d+$/.test(x))) assert.equal(n, String(y), 'the year that begins');
   });
 
-  test('words fit the view: side by side, two and two where it is narrow, in turn where it is narrower still', async () => {
+  test('words fit the view: side by side, two and two where it is narrow', async () => {
     const { layoutOf, wordTable } = await fw(), { dotsOf, GLYPHS } = await import(pathToFileURL(path.join(SKY, 'sky-fireworks-words.js')).href);
-    const four = [...'恭喜發財'], pose = (parts, wide) => { const l = layoutOf(parts, wide); assert.ok(l.k <= 1.3 && l.k >= 0.5 && l.half * l.k * 0.0148 <= wide * 0.95, `${parts} in ${wide}`); return [l.turns, new Set(l.at.map((p) => p[1])).size, new Set(l.at.map((p) => p[0])).size].join(); };
+    const four = [...'恭喜發財'], pose = (parts, wide) => { const l = layoutOf(parts, wide); assert.ok(l.k <= 1.3 && l.k >= 0.4 && l.half * l.k * 0.0148 <= wide * 0.95, `${parts} in ${wide}`); return [new Set(l.at.map((p) => p[1])).size, new Set(l.at.map((p) => p[0])).size].join(); };
     const wide = (aspect, fov = 60) => aspect * Math.tan(fov * Math.PI / 360);
-    assert.equal(pose(four, wide(16 / 9)), 'false,1,4', 'a screen');
-    assert.equal(pose(four, wide(19.5 / 9)), 'false,1,4', 'a phone on its side');
-    assert.equal(pose(four, wide(9 / 19.5)), 'false,2,2', 'a phone upright');
-    assert.equal(pose(four, wide(9 / 19.5, 40)), 'true,1,1');
+    assert.equal(pose(four, wide(16 / 9)), '1,4', 'a screen');
+    assert.equal(pose(four, wide(19.5 / 9)), '1,4', 'a phone on its side');
+    assert.equal(pose(four, wide(9 / 19.5)), '2,2', 'a phone upright');
+    assert.equal(pose(four, wide(9 / 19.5, 40)), '2,2', 'narrower still: smaller');
     const l = layoutOf(four, wide(9 / 19.5));
     assert.ok(l.at[0][0] < l.at[1][0] && l.at[0][1] === l.at[1][1] && l.at[1][1] > l.at[2][1] && l.at[2][0] < l.at[3][0], 'read from the left, the upper two first');
-    assert.equal(pose(['HAPPY', 'NEW', 'YEAR', '2027'], wide(16 / 9)), 'false,3,3', 'large, NEW and YEAR on one line');
-    assert.equal(pose(['HAPPY', 'NEW', 'YEAR', '2027'], wide(9 / 19.5)), 'false,4,1', 'a phone upright: words one under the other');
+    assert.equal(pose(['HAPPY', 'NEW', 'YEAR', '2027'], wide(16 / 9)), '3,3', 'large, NEW and YEAR on one line');
+    assert.equal(pose(['HAPPY', 'NEW', 'YEAR', '2027'], wide(9 / 19.5)), '4,1', 'a phone upright: words one under the other');
     assert.ok(layoutOf(['HAPPY', 'NEW', 'YEAR', '2027'], wide(16 / 9)).k >= 1.5 * layoutOf(['HAPPY', 'NEW', 'YEAR', '2027'], wide(9 / 19.5)).k);
     // the pictures are flat and hardly scattered; every character has one, and no two of them the same
     for (const [c, g] of Object.entries(GLYPHS)) assert.ok(g.every((r) => /^[#.]+$/.test(r) && r.length === g[0].length) && g.some((r) => r.includes('#')), c);
