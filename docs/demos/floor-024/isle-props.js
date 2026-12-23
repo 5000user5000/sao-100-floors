@@ -2,6 +2,7 @@
 // branch and a meadow that turns into a carpet of blossoms under the great tree. Solid things stand where shapes.json puts them,
 // the plants follow the rules below. The models are loaded within 400 m of the island and let go beyond 450 m.
 import { inside, distanceToLine } from './map-state.js';
+import { lightShadow } from './fewer.js';
 import { leafPaint } from './shade-lift.js';
 
 const fract = v => v-Math.floor(v);
@@ -130,6 +131,7 @@ function build(T, mergeGeometries, kit, land, {leaves,wet}) {
   const rock = patch(T,model('Ledge_A').material.clone(),'stone',{isleWet:wet},{fragment:stoneCode});
   const stones = new T.Mesh(mergeGeometries(parts),rock);
   parts.forEach(g => g.dispose());
+  lightShadow(T,stones,.3);
   stones.receiveShadow = true;
   // Loose plants and the grass that belongs to the solid things share one draw, bushes and leaves that cast a shadow another.
   const source = model('Meadow_A').material;
@@ -163,12 +165,12 @@ function shifted({center:[x,y],rot}) {
 
 export function placeIsle(scene, land) {
   const [cx,cy] = isleOf(land).center;
-  let state = 'away', shown = null, waiting = null, from = null, level = null, kept = false;
+  let state = 'away', shown = null, waiting = null, from = null, level = null, kept = false, light = false;
   async function fetchKit() {
     const T = await import('three');
     const [{mergeGeometries},{getSmartGltfLoader},{leaves},{rain}] = await Promise.all([import('three/addons/utils/BufferGeometryUtils.js'),
       import('../floor-001/glb-rig-loader.js'),import('./foliage.js'),import('./ground.js')]);
-    const kit = (await getSmartGltfLoader().loadAsync('./isle.glb')).scene;
+    const kit = (await getSmartGltfLoader().loadAsync(light ? './isle_low.glb' : './isle.glb')).scene;
     shown = build(T,mergeGeometries,kit,land,{leaves,wet:rain});
     scene.add(shown.group);
     state = 'here';
@@ -196,6 +198,7 @@ export function placeIsle(scene, land) {
   }
   function update(player, quality) {
     const away = Math.hypot(player.x-cx,player.z+cy);
+    light = quality !== 'laptop';
     if (state === 'away' && away < load) prepare().catch(error => console.error('決鬥小島載入失敗',error));
     // A trip asks for the island while the player is still far away; it is kept until they have arrived.
     if (away < load) kept = false;

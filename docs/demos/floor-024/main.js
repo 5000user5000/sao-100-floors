@@ -98,6 +98,7 @@ import { dressStall } from './harbor-stall.js';
 import { mergeFlat } from './flat-merge.js';
 import { landmarks } from './landmarks.js';
 import { shadowProxy, farShape } from './shadow-proxies.js';
+import { lightShadow } from './fewer.js';
 import { createFarView } from './far-view.js';
 import { lookAtHero } from './see-through.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
@@ -204,7 +205,7 @@ export async function start() {
   const land = createLand(charted,city,[sunkenTown,reedShore,lockChamber]), zones = createZones(world,charted.places);
   const isle = land.islands.find(i => i.ring), {table:desk,recorder:seat,bell} = isle.spots;
   const shores = [...city.islands,...land.decks].map(d => d.polygon);
-  const {water,updateWater} = createWater(T,scene,shoreField(shores,[-170,-185,600,916]),isle.center);
+  const {water,updateWater,swell,still} = createWater(T,scene,shoreField(shores,[-170,-185,600,916]),isle.center);
   const updateGround = makeGround(T,scene,land), causeway = makeCauseway(T,scene,land), updateCeiling = makeCeiling(scene), updateShore = makeFarShore(scene), updateIsle = placeIsle(scene,land), updateMist = placeMist(scene,land.islands.find(i => i.id === 'mist-isles').center), sunken = createSunken(scene), reed = makeReed(scene), chamber = createChamber(scene);
   let groundWetness = 0;
   const player = new T.Group();
@@ -216,7 +217,7 @@ export async function start() {
   scene.add(player);
   player.position.y = .8;
   const [prop, hero, recorder] = await Promise.all([
-    loadProps(), createHeroes(player,store), loadNpc(lodFile('./npc_hoen.glb',level),[seat.center[0],.8,-seat.center[1]],-1.35)
+    loadProps(level), createHeroes(player,store), loadNpc(lodFile('./npc_hoen.glb',level),[seat.center[0],.8,-seat.center[1]],-1.35)
   ]);
   // Night fill so the walker stays readable between the path lamps.
   const glow = new T.PointLight(0xbcd2ff,0,9,1.4);
@@ -226,15 +227,19 @@ export async function start() {
   const updateFolk = createFolk(scene,() => level);
   const lookDir = new T.Vector3();
   const farView = createFarView(T);
+  farView.add(swell,{size:Infinity,stand:still,swap:70});
   const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:underfoot({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),seen:farView.person(camera),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
   const harbor = await loadHarbor(scene,land);
-  const lightPath = landmarks(scene,world,land,harbor);
+  const lightPath = landmarks(scene,world,land,harbor,level,(object,stand) => farView.add(object,{stand,swap:350}));
   const townKit = (await getSmartGltfLoader().loadAsync('./town.glb')).scene;
   const town = buildCity(scene,city,townKit,[...land.props,...dummyPieces(yard.objects)]);
   const shopHouses = await placeShopHouses(scene,city);
   const solids = [...town.solids,sunken.barrier,chamber.barrier];
   // The town's shell is far too big to test triangle by triangle for every camera ray, so it sits in a grid; the small proxies go through a Raycaster.
-  const grid = createSolidGrid(town.solids), loose = new T.Raycaster();
+  const grid = createSolidGrid(town.solids);
+  const {blocked} = createSolidGrid([town.screen]), behindHouses = (from,[x,y,z]) => blocked(from.x,from.y,from.z,x,y,z);
+  town.walls(blocked);
+  const loose = new T.Raycaster();
   function rayHit(from, dir, far) {
     let best = grid.cast(from.x,from.y,from.z,dir.x,dir.y,dir.z,far);
     loose.set(from,dir);
@@ -255,8 +260,8 @@ export async function start() {
   // Testing the gate's own 220,000 triangles every frame cost up to 12 ms.
   for (const x of [-1.8,1.8]) proxy([1.4,5.6,1.8],[x,3.6,-4.5]);
   proxy([.5,1.8,.5],[3.7,1.7,-3.1]);
-  farView.add(prop('Stall',scene,[-430,.8,-3.5]));
-  const stallDress = dressStall(T,scene);
+  farView.add(lightShadow(T,prop('Stall',scene,[-430,.8,-3.5]),.06),{wall:behindHouses});
+  const stallDress = farView.add(dressStall(T,scene),{wall:behindHouses});
   const ledger = prop('Ledger',scene,[-430.05,1.81,-2.86],.08);
   farView.add(prop('Inkwell',scene,[-429.62,1.81,-2.92]));
   const [deskX,deskY] = desk.center;
@@ -264,8 +269,8 @@ export async function start() {
   const chart = farView.add(prop('Map',scene,[deskX,1.568,-deskY-.1],-Math.PI/2));
   farView.add(prop('Inkwell',scene,[deskX+.16,1.568,-deskY+.46]));
   farView.add(recorder.model,{size:1.8});
-  farView.add(prop('Bell',scene,[bell.center[0],.8,-bell.center[1]],-Math.PI/2+.3));
-  const boat = (await getSmartGltfLoader().loadAsync('./skiff.glb')).scene;
+  farView.add(lightShadow(T,prop('Bell',scene,[bell.center[0],.8,-bell.center[1]],-Math.PI/2+.3),.05));
+  const boat = (await getSmartGltfLoader().loadAsync(lodFile('./skiff.glb',level))).scene;
   mergeFlat(T,boat);
   const buoy = new T.Group();
   scene.add(buoy);
@@ -356,7 +361,7 @@ const nearLayer = createNearLayer({scene,camera});
   harbor.canopy(ferry);
   moorings.forEach((x,i)=>farView.add(prop('Bollard',scene,[x,.8,6.55],i*1.7)));
   const results = await Promise.allSettled([
-    place(scene, 'landmarks/landmark_teleport_gate_arch.glb', 6, 0, -4.5),
+    place(scene, '../../demos/floor-024/'+lodFile('gate.glb',level), 6, 0, -4.5),
     place(scene, 'npcs/npc_town_gate_guard.glb', 1.78, 3.7, -3.1),
     place(scene, 'props/prop_guild_quest_board.glb', 2.8, -16.5, 18.5, 2.52)
   ]);
@@ -763,7 +768,6 @@ const nearLayer = createNearLayer({scene,camera});
     // A road lies on the ground and casts nothing; its pass through the shared depth material would also draw a stale map from the island.
     object.castShadow = !object.material.userData?.ground && !object.userData.flat;
   });
-  const behindHouses = (from,[x,y,z]) => { direction.set(x,y,z).sub(from); const away = direction.length(); direction.divideScalar(away); return grid.cast(from.x,from.y,from.z,direction.x,direction.y,direction.z,away) < away; };
   ['gate','guard'].forEach((name,i) => {
     const model = results[i].value;
     if (!model) return;
@@ -990,6 +994,8 @@ const nearLayer = createNearLayer({scene,camera});
     groupPhoto?.update(dt);
     lightBodies.update(player.position);
     farView.update(camera,renderer.domElement.height);
+    harbor.cull(camera);
+    town.hide(camera.position);
     pipeline.render(scene, camera);
   }
   function resetTime() {

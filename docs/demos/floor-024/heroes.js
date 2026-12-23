@@ -56,7 +56,8 @@ export async function createHeroes(player, store) {
       lightPeople(model.group);
       model.finish?.();
       // Only the shadow comes from the light body. Imported here because npcs.js needs three.js and Node reads this file without it.
-      if (!matchMedia('(pointer: coarse)').matches) import('./npcs.js').then(({lighten}) => lighten(model.face,`./hero_${entry.id}.glb`,{swap:false}));
+      const small = matchMedia('(pointer: coarse)').matches ? '_low' : '';
+      import('./npcs.js').then(({lighten}) => lighten(model.face,`./hero_${entry.id}${small}.glb`,{swap:false}));
       cache.set(entry,model);
       return model;
     }).finally(() => loading.delete(entry)));

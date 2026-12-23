@@ -2,6 +2,8 @@
 // simple shape, and a person beyond talking distance wears the body of the light file (<name>_low.glb) on the same bones. The light
 // body also casts the shadow at every distance. The rules at the top are plain numbers; three.js and the loader are passed in.
 
+import { shadowIndex } from './fewer.js';
+
 /** Pixels on the screen below which a thing is left out. */
 export const smallest = 3;
 /** Metres to the player at which a person changes body, and to which people cast a shadow (the sun's shadows reach about 13 m). */
@@ -70,6 +72,9 @@ export function createFarView(T) {
   };
 }
 
+/** Metres within which the points of a shadow body are joined: the shadow map shows nothing finer. */
+const shadowCell = .045;
+
 /** Bodies with a light twin. `load(file)` gives a glTF; `joined(scene)` its one skinned mesh. */
 export function createLightBodies(T, load, joined) {
   const people = new Set(), spot = new T.Vector3();
@@ -77,7 +82,7 @@ export function createLightBodies(T, load, joined) {
   function shade(body, low) {
     const shape = new T.BufferGeometry(), light = low.geometry;
     for (const [name,attribute] of Object.entries(light.attributes)) shape.setAttribute(name,attribute);
-    shape.setIndex(light.index);
+    shape.setIndex(shadowIndex(T,light,shadowCell));
     shape.morphAttributes = light.morphAttributes;
     shape.morphTargetsRelative = light.morphTargetsRelative;
     shape.setDrawRange(0,0);
@@ -96,6 +101,10 @@ export function createLightBodies(T, load, joined) {
   }
   return {
     people,
+    /** A body that is light already: only its shadow gets lighter. */
+    plain(body) {
+      people.add({body,caster:shade(body,body),near:true,light:null});
+    },
     /** Gives `body` its twin from `file`. `swap` false keeps the full body on the screen at every distance (the heroes). */
     async add(body, file, {swap = true, finish = () => {}} = {}) {
       const low = joined((await load(file)).scene), bones = m => m.skeleton.bones.map(b => b.name).join();
