@@ -51,6 +51,7 @@ export async function loadTree(scene,x,z,file='tree.glb',afar) {
       mesh.castShadow = mesh.receiveShadow = true;
       const far = new T.Mesh(mat.name === 'Leaf sprays' ? sparse(T,mesh.geometry,4) : distant(T,mesh.geometry,.4),mat);
       far.receiveShadow = true;
+      far.userData.flat = true; // main.js lets everything else cast: just after a journey the far form would stand in the sun's map for a frame
       stands.push([mesh,far]);
       if (mat.name !== 'Leaf sprays') { brightenShade(mat,lift.bark); lightShadow(T,mesh,.15); return; }
       mat.transparent = false;
