@@ -5,8 +5,8 @@
   "optimization_pipeline": "gltf-transform (1024px WebP PBR BaseColor+Normal+MetallicRoughness + MeshoptSimplifier + EXT_meshopt_compression)",
   "summary": {
     "model_count": 48,
-    "total_glb_mb": 88.76,
-    "total_preview_webp_mb": 4.23,
+    "total_glb_mb": 88.96,
+    "total_preview_webp_mb": 4.24,
     "all_models_include_full_pbr_color_textures": false
   },
   "usage_from_floor_demo": {
@@ -257,8 +257,8 @@
       "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/npcs/npc_blacksmith_marla.glb",
       "preview_path": "docs/shared/models/previews/npc_blacksmith_marla.webp",
       "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/npc_blacksmith_marla.webp",
-      "size_kb": 2308,
-      "triangles": 51517,
+      "size_kb": 2446,
+      "triangles": 55385,
       "target_height_m": 1.59,
       "art_style": "anime-stylized",
       "joints": 18,
@@ -300,8 +300,8 @@
       "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/npcs/npc_swordsman_corin.glb",
       "preview_path": "docs/shared/models/previews/npc_swordsman_corin.webp",
       "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/npc_swordsman_corin.webp",
-      "size_kb": 1832,
-      "triangles": 38047,
+      "size_kb": 1884,
+      "triangles": 40464,
       "target_height_m": 1.68,
       "art_style": "anime-stylized",
       "joints": 18,

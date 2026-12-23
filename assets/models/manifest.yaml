@@ -576,7 +576,7 @@ shared_3d_library_v2:
       path: "docs/shared/models/npcs/npc_blacksmith_marla.glb"
       relative_from_demo: "../../shared/models/npcs/npc_blacksmith_marla.glb"
       preview_image: "docs/shared/models/previews/npc_blacksmith_marla.webp"
-      size_kb: 2308
+      size_kb: 2446
       target_height_m: 1.59
       art_style: "anime-stylized"
       joints: 18
@@ -594,7 +594,7 @@ shared_3d_library_v2:
       path: "docs/shared/models/npcs/npc_swordsman_corin.glb"
       relative_from_demo: "../../shared/models/npcs/npc_swordsman_corin.glb"
       preview_image: "docs/shared/models/previews/npc_swordsman_corin.webp"
-      size_kb: 1832
+      size_kb: 1884
       target_height_m: 1.68
       art_style: "anime-stylized"
       joints: 18
