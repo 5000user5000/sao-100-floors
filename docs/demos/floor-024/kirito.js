@@ -32,7 +32,7 @@ export const chin = 1.450, lift = [1.45,1.22,1.20];
 export const seat = {from:.70,full:.80,ease:.93,to:.98,behind:.02,deep:.025};
 function tuckSeat(T,{geometry,skeleton}) {
   const {position:p,skinIndex,skinWeight} = geometry.attributes, up = T.MathUtils.smoothstep;
-  geometry.userData.built = p.clone();
+  geometry.userData.built ??= p.clone();
   const cloth = skeleton.bones.map(b => /^(Back|Side|Front)/.test(b.name));
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i), z = p.getZ(i);

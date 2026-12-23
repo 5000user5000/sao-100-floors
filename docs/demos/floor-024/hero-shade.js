@@ -20,6 +20,8 @@ export function castBy(T, body, shade) {
     for (const [from,count,at] of [[a,first,0],[b,more,first]]) for (let i=0;from && i<count;i++) for (let k=0;k<a.itemSize;k++) out.setComponent(at+i,k,from.getComponent(i,k));
     return out;
   };
+  // The points of the body alone: poses.js measures them for the roll, and the stand-in is a little wider in places.
+  geometry.userData.built ??= geometry.attributes.position;
   for (const [name,a] of Object.entries(geometry.attributes)) geometry.setAttribute(name,longer(a,light.attributes[name]));
   for (const [name,list] of Object.entries(geometry.morphAttributes)) geometry.morphAttributes[name] = list.map(a => longer(a));
   const list = new (first+more > 65535 ? Uint32Array : Uint16Array)(own+light.index.count);

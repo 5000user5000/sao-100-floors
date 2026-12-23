@@ -48,7 +48,9 @@ test('each pass draws its own part of one geometry',() => {
   const body = figure(square,[0,1,2,0,2,3]), shade = figure([[0,0,1],[2,0,1],[0,2,1]],[0,1,2]), g = body.geometry;
   g.morphAttributes.position = [new T.BufferAttribute(new Float32Array(12).fill(.5),3)];
   shade.geometry.deleteAttribute('uv');
+  const alone = body.geometry.attributes.position;
   castBy(T,body,shade);
+  assert.equal(body.geometry.userData.built,alone,'the roll is measured on the body without its stand-in');
   assert.deepEqual(g.drawRange,{start:0,count:6});
   body.onBeforeShadow();
   assert.deepEqual([g.drawRange.start,...g.index.array.slice(6)],[6,4,5,6]);

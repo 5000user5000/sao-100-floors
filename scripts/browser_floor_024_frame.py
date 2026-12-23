@@ -39,6 +39,8 @@ LOADING = """() => {
   review24.scene.traverseVisible(o => { if (o.isSkinnedMesh && o.castShadow && !Object.hasOwn(o,'onBeforeShadow')) n++; });
   return n;
 }"""
+# Who they are, for the message only.
+WAITING = """() => { const names = []; review24.scene.traverseVisible(o => { if (o.isSkinnedMesh && o.castShadow && !Object.hasOwn(o,'onBeforeShadow')) names.push([o.material].flat()[0].name+' '+o.name); }); return names; }"""
 FRAMES = "() => new Promise(done => { window.samples = []; setTimeout(() => done(Math.max(...samples.map(s => s[2]))),2500); })"
 
 
@@ -52,7 +54,7 @@ def settled(page):
             spells.clear()
         elif len(spells) > 1 and max(spells[-2:]) <= min(spells[-2:])*SLACK:
             return max(spells[-2:])
-    raise AssertionError(f"the picture never settled, last {spells[-5:]}")
+    raise AssertionError(f"the picture never settled, last {spells[-5:]}, still without a light shadow: {page.evaluate(WAITING)}")
 
 
 def measure(session, level):
