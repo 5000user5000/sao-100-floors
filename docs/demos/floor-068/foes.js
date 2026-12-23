@@ -29,7 +29,10 @@ export function createFoes(game) {
       get yaw() { return body.rotation.y; }, set yaw(v) { body.rotation.y = v; },
       get broken() { return f.phase === 'broken' ? max(0, 2.6 - f.age) : 0; },
       get solid() { return !k.low && !f.under && f.phase !== 'gone' && !(f.phase === 'hidden' && f.style.hung); },
-      enter(phase) { f.phase = phase; f.age = 0; },
+      enter(phase) {
+        if (f.phase === 'windup' && f.blow?.lane) fx.aim(f.pos, f.yaw, 1, 0, 'lunge-' + f.id);
+        f.phase = phase; f.age = 0;
+      },
       there: () => f.phase !== 'gone' && !f.under && body.visible,
       spheres() {
         const s = f.size, { x, y, z } = f.pos;
@@ -49,9 +52,10 @@ export function createFoes(game) {
   const spared = l => peace || kinds[l.kind].flag && state[kinds[l.kind].flag] || l.flag && state[l.flag] || [l.needs].flat().some(n => n && !state[n]);
   function home(f) {
     const { l } = f, style = f.style = styles[l.style ?? 'watch'];
+    f.enter(spared(l) ? 'gone' : 'hidden');
     Object.assign(f, { hp: f.max, awake: false, engaged: false, opened: false, under: false, wrath: false, loose: false, still: false, done: false, landed: 0, from: null, tick: undefined, aware: 0, answer: 0, hush: 0, gaze: 0, cool: 0, poise: 0, hurt: 0, fade: 0, blow: null, last: null, link: false, way: null, think: 0, lost: 0, bored: 0, strain: 0, rise: 0, step: 0, hop: 0, vy: 0, settled: !!style.settled, drawn: style.sheathed ? 0 : 1, beat: 0, due: 0 });
     f.pos.set(...l.at); f.yaw = l.yaw ?? 0; f.mass.air = false; f.mass.vy = 0; f.mass.peak = f.pos.y; f.body.scale.setScalar(1); f.dormant = true;
-    f.enter(spared(l) ? 'gone' : 'hidden'); if (f.phase === 'gone') { f.body.visible = false; f.dormant = false; if (f.mound) f.mound.visible = false; if (f.chest) f.chest.visible = false; return; }
+    if (f.phase === 'gone') { f.body.visible = false; f.dormant = false; if (f.mound) f.mound.visible = false; if (f.chest) f.chest.visible = false; return; }
     style.place?.(f, w); if (style.hung && !['seat', 'chest', 'fire'].includes(l.style)) f.dormant = false;
     if (f.lid) w.lid(f, false);
   }
@@ -186,9 +190,9 @@ export function createFoes(game) {
     },
     windup(f, dt) {
       const b = f.blow, k = f.age / b.wind; if (k < (b.shot ? 0.9 : 0.74)) turn(f, angle(f.pos, pos), f.k.turn * (b.shot ? 2 : 0.85), dt);
-      if (b.lane) fx.aim(f.pos, f.yaw, b.step * f.size + 1.6, min(1, k), 'lunge', 1.5);
+      if (b.lane) fx.aim(f.pos, f.yaw, b.step * f.size + 1.6, min(1, k), 'lunge-' + f.id, 1.5);
       if (f.k.low) go(f, pos, 0.4, dt);
-      if (k < 1) return; if (b.lane) fx.aim(f.pos, f.yaw, 1, 0, 'lunge');
+      if (k < 1) return;
       f.enter('strike'); launch(f); if (!b.shot && !b.bell && !b.ward) sound(f, 'swing', !!b.heavy, f.size > 1.3); if (b.bell) { sound(f, 'handbell'); f.beat = 0; }
     },
     strike(f, dt) {

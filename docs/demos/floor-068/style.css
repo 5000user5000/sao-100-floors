@@ -75,7 +75,7 @@ body {
 #cue { position: fixed; left: 50%; top: 68px; transform: translateX(-50%); color: #e9b48b; font-size: 14px; letter-spacing: .12em; pointer-events: none; }
 
 #subtitle, #place, #banner { position: fixed; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; opacity: 0; transition: opacity .7s; }
-#subtitle { bottom: 20vh; width: min(84vw, 760px); font-size: 20px; letter-spacing: .12em; z-index: 7; white-space: pre-line; }
+#subtitle { bottom: calc(15vh + 64px); width: min(84vw, 760px); font-size: 20px; letter-spacing: .12em; z-index: 7; white-space: pre-line; }
 .scene #subtitle { bottom: 13vh; }
 #place { top: 21vh; width: max-content; max-width: 96vw; }
 #place h1 { font-size: 40px; letter-spacing: .32em; text-indent: .32em; font-weight: 400; padding: 0 40px 6px; border-bottom: 1px solid #c9ad7a66; }
@@ -165,10 +165,9 @@ body:has(#talk[open]) :is(.sh-root, #breath, #action, #tools, #place, #sao-seo-b
   [data-hud=shared] #foe { top: 150px; width: 84vw; }
   [data-hud=shared] #cue { top: 210px; }
   [data-hud=shared] .sh-root .sh-quick { left: calc(16px + var(--sl)); bottom: 34%; }
-  #subtitle { bottom: 40vh; }
+  #subtitle { bottom: max(40vh, 15vh + 64px); }
 }
 @media (max-height: 520px) {
   #place { top: 14vh; }
-  #subtitle { bottom: 24vh; }
 }
 @media (prefers-reduced-motion: reduce) { #wound.critical { animation: none; opacity: .4 !important; } }

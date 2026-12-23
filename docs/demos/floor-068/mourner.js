@@ -36,7 +36,10 @@ export function createMourner(game) {
     parried() { poise += 52; shroud.shed(16, spotOn(1.2)); if (poise >= 100) collapse(); else enter('sway'); },
     wake, reset, update, act, wound, hear, near, depart, toll, begin, get stage() { return stage3; }, get march() { return march; }, get shroud() { return shroud; }, glow: () => body.visible && shroud?.ready && !shroud.away && shroud.dim < 0.9 ? { x: shroud.light.x, y: shroud.light.y - 0.1, z: shroud.light.z, power: (state.f068_mourner_defeated ? 0 : 17) * (1 - shroud.dim) * (0.94 + 0.06 * sin(time * 13)), color: tone } : null,
   };
-  const enter = phase => { foe.phase = phase; foe.age = 0; };
+  const enter = phase => {
+    if (foe.phase === 'bow' || foe.phase === 'stepout') fx.aim(foe.pos, foe.yaw, 1, 0, 'mourner');
+    foe.phase = phase; foe.age = 0;
+  };
   const spotOn = (ahead, up = 1.5) => aim.set(foe.pos.x - sin(foe.yaw) * ahead, foe.pos.y + up, foe.pos.z - cos(foe.yaw) * ahead);
   const face = (to, rate_, dt) => { foe.yaw += clamp(wrap(angle(foe.pos, to) - foe.yaw), -rate_ * dt, rate_ * dt); };
   const say = (zh, english, seconds = 3) => hud.say(t(zh, english), seconds), voice = (k = 1, n = 3) => audio.at(foe.pos, 'chant', k, n);
@@ -139,7 +142,7 @@ export function createMourner(game) {
     // Somewhere you are not looking.
     const a = eye.yaw + PI + (random() - 0.5) * 1.7, d = 8.2 + random() * 2; foe.to = [clamp(pos.x - sin(a) * d, -11, 11), clamp(pos.z - cos(a) * d, arena.z - 17, arena.z + 18.5)]; foe.span = 1.5 + random() * 1.1;
   }
-  function appear() { shroud.away = false; shroud.hang(); if (!fight.target && player.hp > 0) fight.target = foe; }
+  function appear() { shroud.away = false; shroud.hang(); }
 
   const phases = {
     // Before anybody came: reading the list to an empty hall, with his back to the door.
@@ -172,7 +175,7 @@ export function createMourner(game) {
     // He bows to you, as he does to all of them. Then he walks the road, and you are standing on it.
     bow(dt) {
       const wind = 1.55 * (stage3 === 3 ? 0.9 : 1), k = foe.age / wind; pose('bow', 5, 0.95); if (k < 0.72) face(pos, 2.8, dt); fx.aim(foe.pos, foe.yaw, 15, min(1, k), 'mourner', 2.3);
-      if (k >= 1) { fx.aim(foe.pos, foe.yaw, 1, 0, 'mourner'); enter('charge'); run = 0; struck = false; audio.charge(); }
+      if (k >= 1) { enter('charge'); run = 0; struck = false; audio.charge(); }
     },
     charge(dt) {
       pose('march', 12, 2.9); const d = 13.5 * dt; run += d; const wall = forward(d), far = hypot(pos.x - foe.pos.x, pos.z - foe.pos.z);
@@ -225,7 +228,7 @@ export function createMourner(game) {
       const k = min(1, foe.age / foe.span), [x, z] = foe.to; foe.pos.x = lerp(foe.pos.x, x, min(1, dt * 2.2)); foe.pos.z = lerp(foe.pos.z, z, min(1, dt * 2.2)); if ((beat -= dt) < 0) { beat = 0.62; audio.at(foe.pos, 'handbell', 0.55); audio.at(foe.pos, 'plate'); fx.sift({ x: foe.pos.x, y: 2, z: foe.pos.z }, 4); }
       if (k >= 1) { foe.yaw = angle(foe.pos, pos); appear(); enter('stepout'); struck = false; audio.at(foe.pos, 'toll', 0.9); voice(1, 1); }
     },
-    stepout(dt) { const wind = 0.74, k = foe.age / wind; shroud.dim = 1 - smoothstep(k, 0, 0.5); pose('march', 9, 2.9); if (k < 0.7) face(pos, 6, dt); fx.aim(foe.pos, foe.yaw, min(13, foe.flat + 3), min(1, k), 'mourner', 1.9); if (k >= 1) { fx.aim(foe.pos, foe.yaw, 1, 0, 'mourner'); enter('dash'); run = 0; foe.span = min(13, foe.flat + 3); audio.at(foe.pos, 'swing', true, true); } },
+    stepout(dt) { const wind = 0.74, k = foe.age / wind; shroud.dim = 1 - smoothstep(k, 0, 0.5); pose('march', 9, 2.9); if (k < 0.7) face(pos, 6, dt); fx.aim(foe.pos, foe.yaw, min(13, foe.flat + 3), min(1, k), 'mourner', 1.9); if (k >= 1) { enter('dash'); run = 0; foe.span = min(13, foe.flat + 3); audio.at(foe.pos, 'swing', true, true); } },
     // A blow out of the dark can be turned aside, and that is worth more than any other.
     dash(dt) {
       pose('stab', 16, 2.4); const d = 15.5 * dt; run += d; const wall = forward(d), far = hypot(pos.x - foe.pos.x, pos.z - foe.pos.z);
@@ -238,7 +241,7 @@ export function createMourner(game) {
 
   // ── The last name on the list ──────────────────────────────────────────────
   function finale() {
-    foe.broken = 0; foe.awake = foe.engaged = false; foe.dormant = true; blow = null; march.end(); dark = 0; bright = 99; fx.aim(foe.pos, foe.yaw, 1, 0, 'mourner'); if (fight.target === foe) fight.target = null; enter('final'); spoke = 2.6; told = 0; flinch = 0; shroud.lit = 1; shroud.shed(floor(WORN * 0.5), null, 2.6); audio.crack(); slam();
+    foe.broken = 0; foe.awake = foe.engaged = false; foe.dormant = true; blow = null; march.end(); dark = 0; bright = 99; if (fight.target === foe) fight.target = null; enter('final'); spoke = 2.6; told = 0; flinch = 0; shroud.lit = 1; shroud.shed(floor(WORN * 0.5), null, 2.6); audio.crack(); slam();
     state.f068_waiting = true; walk.gate('fog', true); save(); record(); audio.music('lullaby', 4);
   }
   const asks = [['「四一七。」', '“Four hundred and seventeen.”'], ['「四一七。約四歲。」', '“Four-seventeen. Aged about four.”'], ['「……四一七。」', '“…Four-seventeen.”'], ['「有人嗎。」', '“Is anybody there?”']];
@@ -258,7 +261,16 @@ export function createMourner(game) {
     return [{ id: 'answer', distance: 0, range: 4, prompt: t('走到他面前', 'Stand before him'), use: listen }];
   }
   function listen() {
-    const { own, his } = answers(state), a = foe.yaw, frame = { alone: true, at: [foe.pos.x - sin(a) * 3.1 + cos(a) * 1.1, 1.5, foe.pos.z - cos(a) * 3.1 - sin(a) * 1.1], look: [foe.pos.x + cos(a) * 0.9, 1.75, foe.pos.z - sin(a) * 0.9], fov: 44 };
+    const { own, his } = answers(state), a = foe.yaw;
+    // Leave room for the dialogue beside him, or below him in portrait.
+    const aspect = game.camera.aspect, portrait = aspect <= 1.12;
+    const back = portrait ? max(5, 3.7 / aspect) : max(4.5, 7.6 / aspect);
+    const aside = portrait ? 0.35 : back * aspect * 0.22;
+    const frame = {
+      alone: true, fov: 44,
+      at: [foe.pos.x - sin(a) * back - cos(a) * 1.1, 1.5, foe.pos.z - cos(a) * back + sin(a) * 1.1],
+      look: [foe.pos.x - cos(a) * aside, portrait ? 1.85 - back * 0.19 : 1.6, foe.pos.z + sin(a) * aside],
+    };
     game.talk.say({ title: t('「四一七。」', '“Four hundred and seventeen.”'), frame, text: own || his ? t('他把手伸過來。手心裡是一塊銘牌，正面是空的，背面刻著一行小字：約四歲。\n\n蠟燭只剩一支。他在等一聲「在」。', 'He holds out his hand. In it is a name plate, blank on the front. On the back, in small letters: aged about four.\n\nOne candle is left. He is waiting for one word.')
       : t('他把手伸過來。手心裡是一塊銘牌，正面是空的，背面刻著一行小字：約四歲。\n\n你不知道該說什麼。這個孩子叫什麼名字，城裡一定有地方記得。\n\n他會等。他一直都在等。', 'He holds out his hand. In it is a name plate, blank on the front. On the back, in small letters: aged about four.\n\nYou have nothing to say. But somewhere in this city, somebody must have written down what this child was called.\n\nHe will wait. He always has.'),
       choices: [...his ? [{ label: t('搖響喚名鈴', 'Ring the calling bell'), main: true, run: () => { ringFor(); } }] : [], ...own ? [{ label: t('「伊芙。在。」', '“Ive. Present.”'), sub: t('替她應聲', 'Answer for her'), main: !his, run: () => { end('relieved'); } }] : []], leave: own || his ? t('再等一下', 'Not yet') : t('去找她的名字', 'Go and find her name') });

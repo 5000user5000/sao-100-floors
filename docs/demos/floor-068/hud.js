@@ -47,7 +47,7 @@ export function hud({ send }) {
     // Struck numbers rise from the wound. A sword skill calls its own name.
     struck({ x, y, z }, value, heavy) { if (value > 0) numbers.push({ id: ++serial, value: Math.round(value), heavy, at: { x, y, z }, age: 0 }); },
     skill(name) { title = { name, age: 0 }; },
-    render(dt, { player, area, quest, state, foes, hero, project, effects = [], item = null }) {
+    render(dt, { player, hideWounds, area, quest, state, foes, hero, project, effects = [], item = null }) {
       for (const n of numbers) n.age += dt / 0.9; numbers = numbers.filter(n => n.age < 1);
       if (title && (title.age += dt / 1.15) >= 1) title = null;
       const put = (at, up) => { const p = project(at, up); return p && { x: p.x, y: p.y }; }, over = title && put(hero, 1.9), bell = (rung, name) => (rung ? '◆ ' : '◇ ') + name, slot = key => touch() ? '' : key;
@@ -66,7 +66,7 @@ export function hud({ send }) {
       const share = Math.max(0, player.stamina / player.deep); ghost = Math.max(share, ghost - dt * 0.55);
       $('breath').style.setProperty('--long', player.deep / 100);
       $('stamina').style.transform = 'scaleX(' + share + ')'; $('spent').style.transform = 'scaleX(' + ghost + ')';
-      $('wound').style.opacity = Math.min(0.2, player.flash * 0.5); $('wound').classList.toggle('critical', player.hp > 0 && player.hp <= player.max * 0.28);
+      $('wound').style.opacity = hideWounds ? 0 : Math.min(0.2, player.flash * 0.5); $('wound').classList.toggle('critical', !hideWounds && player.hp > 0 && player.hp <= player.max * 0.28);
     },
     // A row of short bars, which the shared layer has no shape for.
     boss(foe, dt) {

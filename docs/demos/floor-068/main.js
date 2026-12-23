@@ -178,7 +178,7 @@ function ringHand() {
 function pickFoe(way = 0) {
   let best = null, least = Infinity; const now = fight.target && eye.project(fight.target.pos, 1);
   for (const f of fight.foes) {
-    if (!fight.live(f) || way && f === fight.target || fight.gap(f) > 18 || !walk.sees(pos, f.pos, 1.5, (f.tall ?? 1.7) * 0.6)) continue;
+    if (!fight.live(f) || f.there?.() === false || way && f === fight.target || fight.gap(f) > 18 || !walk.sees(pos, f.pos, 1.5, (f.tall ?? 1.7) * 0.6)) continue;
     const p = eye.project(f.pos, 1); if (way && (!p || !now || Math.sign(p.x - now.x) !== way)) continue;
     const score = way ? abs(p.x - now.x) : fight.gap(f) * (p ? 0.4 + abs(p.x - 0.5) * 2.4 : 3); if (score < least) { least = score; best = f; }
   }
@@ -236,7 +236,7 @@ function moveOn(dt) {
 function lockOn() {
   const engaged = fight.engaged(), great = foes.great?.();
   if (fight.target && !fight.target.boss && fight.gap(fight.target) > 20) fight.target = null;
-  if (great && !held.free && !fight.target) fight.target = great; // Only for the ones with a name.
+  if (great && great.there?.() !== false && !held.free && !fight.target) fight.target = great; // Only for the ones with a name.
   else if (held.locked && !held.free && !fight.target && engaged) fight.target = pickFoe(); // On to the next one.
   if (!engaged && !fight.target) held.free = false; held.locked = !!fight.target; return engaged;
 }
@@ -262,17 +262,18 @@ function tick(elapsed) {
 
   const apart = eye.film && !eye.film.passing || eye.photo && !talk.open && !dropped, from = apart ? focus.copy(camera.position).setY(camera.position.y - 1.5) : pos, where = apart ? quarterAt(from, 'square') : game.quarter, look = lookAt(where, from);
   built.show(views[look.show]); stage.enter(look.air); stage.mirror.height = look.mirror; built.cull(camera.position); folk.cull?.(camera.position, look.show); veil(!open(), game.time); spots.forEach((s, i) => { if (s.f) blaze.size(i, s.f.phase === 'hidden' ? s.size : 0); }); blaze.update(game.time);
-  const { uHurt } = stage.lens.finish; uHurt.value = damp(uHurt.value, player.hp <= 0 ? 0.8 : max(player.flash * 1.15, player.hp < player.max * 0.28 ? 0.3 : 0), 8, elapsed);
+  const hideWounds = player.hp > 0 && !!(eye.film || talk.open);
+  const { uHurt } = stage.lens.finish; uHurt.value = damp(uHurt.value, player.hp <= 0 ? 0.8 : hideWounds ? 0 : max(player.flash * 1.15, player.hp < player.max * 0.28 ? 0.3 : 0), 8, elapsed);
   shades.update(); stage.update(dt, from, true);
   const fire = hearths.reduce((d, h) => !h.flag || state[h.flag] ? min(d, hypot(h.x - pos.x, h.y - pos.y, h.z - pos.z)) : d, 99), great = foes.great?.();
   audio.update(game.time, { pos, yaw: eye.yaw, quarter: where, air: look.air, echo: look.echo, danger: player.hp > 0 && player.hp <= player.max * 0.28, engaged: engaged && !great, boss: !!great, dawn: state.f068_mourner_defeated, talking: talk.open, fire, height: pos.y });
-  write(dt || elapsed, engaged, great); stage.render(fine);
+  write(dt || elapsed, engaged, great, hideWounds); stage.render(fine);
 }
 // What is written over the picture.
-function write(dt, engaged, great) {
+function write(dt, engaged, great, hideWounds) {
   const shown = pick.update(reachable()), { target } = fight, f = great ?? target ?? fight.foes.find(q => q.engaged && q.hp > 0); hud.prompt(shown?.prompt); things.update();
   hud.boss(great && great.phase !== 'final' ? great : null, dt); hud.cue(f && !eye.film ? f.cue?.() ?? '' : '');
-  hud.render(dt, { player, area: game.quarter, state, hero: pos, project: eye.project, quest: engaged ? null : objective(game.quarter, state), effects: trade.view(), item: quick && state.bag[quick] ? quick : null,
+  hud.render(dt, { player, hideWounds, area: game.quarter, state, hero: pos, project: eye.project, quest: engaged ? null : objective(game.quarter, state), effects: trade.view(), item: quick && state.bag[quick] ? quick : null,
     foes: fight.foes.filter(q => q !== great && fight.live(q) && q.body.visible && fight.gap(q) < 18 && (q === target || q.hp < q.max)).map(q => ({ id: q.id, name: q.name, level: q.level, hp: q.hp, max: q.max, pos: q.pos, tall: q.tall, broken: q.broken, named: q === target })) });
   hud.lock(target && !eye.film ? eye.project(target.pos, target.boss ? 2.35 : (target.tall ?? 1.7) * 0.6) : null); control.fingers?.render(player, eye.project(pos, 1));
   if (!eye.film && !game.busy && game.quarter !== entered) { entered = game.quarter; seen.visit(68, entered); hud.enter(entered); if (['watch', 'rest', 'names', 'edge', 'chapel'].includes(entered)) stage.prepare(); }
