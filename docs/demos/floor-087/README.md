@@ -1,7 +1,9 @@
 # 第 87 層網頁展示：銀蝕大地與摺鋼聖殿
 
 狀態：**機制原型**（只有場景與移動，沒有戰鬥、任務與迷宮內部）
-`ai_assisted: true`・`human_reviewed: false`
+`ai_assisted: true`・`human_reviewed: true`
+
+層主 @momo4091 讀過本說明與場景內的文字（`js/places.js`），並走過場景。其餘程式由 AI 撰寫，沒有逐行人工審閱，檔頭保留 `human_reviewed: false`。
 
 第一人稱走訪第 87 層。從銀棲鎮的轉移門出發，過石橋與銀蝕平原，到摺鋼聖殿門前，再繞到後方的無垢之庭。
 
@@ -43,6 +45,8 @@
 - `js/`：`world.js` 場景與陰影、`material.js` 材質、`physics.js` 移動與碰撞、`folk.js` 轉移門與鎮民、`avatar.js` 第三人稱模型、`blob.js` 腳下的柔邊影子、`places.js` 地點與文字、`app.js` 主程式。
 
 場景由層主的 Blender 場景（`SAO_F087_SilverErosion.blend`）以程式重建成低面數版本，光照在 Cycles 烘好。進場前約下載 15 MB，進場後再載入轉移門、鎮民與音樂，合計約 23 MB。第一次切換到第三人稱時另外載入約 4.4 MB。
+
+**手機流量：** 完整參觀約 22 MB，切換第三人稱再加約 4.4 MB。用行動網路時請留意，建議連 Wi-Fi。
 
 ## 共用資源
 
