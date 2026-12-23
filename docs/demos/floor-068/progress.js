@@ -43,6 +43,7 @@ export function mend(saved) {
   if (s.f068_mourner_defeated) s.f068_waiting = false;
   if (!s.f068_mourner_defeated) s.f068_door_ascent = s.f068_relieved = s.f068_morning = false;
   if (s.f068_morning) s.f068_relieved = true;
+  if (s.f068_mourner_defeated && saved.pendingClear === true) s.pendingClear = true;
   return s;
 }
 export function readProgress(store = globalThis.localStorage) { try { return mend(JSON.parse(store.getItem(KEY))); } catch { return initial(); } }
@@ -56,3 +57,19 @@ export const knowsWhy = s => s.f068_told && s.f068_diary;
 export const answers = s => ({ own: !!knowsIve(s), his: !!(s.f068_promise && s.f068_handbell) });
 export const lit = s => Object.entries(fires).filter(([, f]) => !f.flag || s[f.flag]).map(([id]) => id);
 export const fresh = s => JSON.stringify({ ...s, seconds: 0 }) === JSON.stringify(initial());
+
+// Keep local door IDs intact. The shared writer accepts only lower-case snake_case.
+export function writeProgress(w, state) {
+  w.enterFloor();
+  for (const [key, value] of Object.entries(state)) {
+    if (!key.startsWith('f068_') || typeof value !== 'boolean') continue;
+    w.setFlag('flag_' + key.replace(/[A-Z]/g, c => '_' + c.toLowerCase()), value);
+  }
+  // Only a completed encounter queues this transaction. Reopening a cleared save
+  // or the results door does not itself confer a bonus.
+  if (state.pendingClear && state.f068_mourner_defeated) {
+    const id = 'item-f068-blank-nameplate';
+    w.clearBoss();
+    if (w.addLastAttackBonus(id)) w.addItem(id, 1, { category: 'material', name_zh: '空白銘牌', name_en: 'Blank Nameplate' });
+  }
+}

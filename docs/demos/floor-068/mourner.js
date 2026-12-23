@@ -278,8 +278,9 @@ export function createMourner(game) {
   async function ringFor() { game.busy = true; game.hero.play('HandoverItem', { duration: 1.1, fadeIn: 0.12 }); audio.handbell(1.4); await new Promise(r => setTimeout(r, 1500)); game.busy = false; end('morning'); }
   async function end(kind) {
     if (state.f068_mourner_defeated) return;
-    Object.assign(state, { reached: true, f068_waiting: false, f068_mourner_defeated: true, f068_relieved: kind !== 'cut', f068_morning: kind === 'morning' }); walk.gate('fog', true); save();
-    record(w => { w.clearBoss?.(); w.addLastAttackBonus?.('item-f068-blank-nameplate'); w.addItem?.('item-f068-blank-nameplate', 1, { category: 'material', name_zh: '空白銘牌', name_en: 'Blank Nameplate' }); });
+    Object.assign(state, { reached: true, f068_waiting: false, f068_mourner_defeated: true, f068_relieved: kind !== 'cut', f068_morning: kind === 'morning' }); walk.gate('fog', true);
+    if (!game.dev) state.pendingClear = true;
+    save(); record();
     foe.dormant = false; stage.lamps(1); audio.music(null, 1.5); await game.scenes.handover(kind);
   }
   function depart(kind) { leaving = kind; enter('leaving'); }

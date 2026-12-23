@@ -32,11 +32,11 @@ import { createMourner } from './mourner.js';
 import { createShades } from './shades.js';
 import { systemMenu, loadPrefs } from './panel.js';
 import { questLog } from './quests.js';
-import { KEY, readProgress, fresh } from './progress.js';
+import { KEY, readProgress, fresh, writeProgress } from './progress.js';
 import { areas, objective, goods } from './lore.js';
 import { arm } from './arms.js';
 import { air } from './surface.js';
-import { t, en } from './words.js';
+import { t } from './words.js';
 
 const { damp, smoothstep } = T.MathUtils, { sin, cos, atan2, hypot, min, max, exp, abs } = Math;
 const wrap = a => atan2(sin(a), cos(a)), wait = seconds => new Promise(r => setTimeout(r, seconds * 1000));
@@ -50,11 +50,28 @@ hud.loading(t('灰還在落', 'The ash is still falling'));
 const signIn = prefs.skip || ['nologin', 'dev', 'cut'].some(name => params.has(name)) ? null
   : launchLinkStartLogin({ floorNumber: 68, allowCustomId: true, floorTitle: t('灰燼聖都・鐸瓦倫', 'Dolvarren, the Ashen Sanctuary'), floorSubtitle: t('不得留一人未應', 'Leave no one unanswered') });
 
+let playerName = t('旅人', 'Traveller');
+function warnShared() {
+  if (dev) return;
+  hud.warnShared(state.pendingClear
+    ? t('通關尚未寫入共用存檔。請確認瀏覽器可儲存，重新進入本層再試。', 'Clear not synced. Check browser storage and reopen Floor 68 to retry.')
+    : t('共用存檔目前無法寫入。', 'Shared save unavailable.'));
+}
 async function openShared() {
+  if (dev) return {};
+  let s;
   try {
-    const s = openSave({ floor: 68, onStorageIssue: ({ notice }) => hud.warn(notice[en ? 'en' : 'zh'] ?? notice.zh) }), { status } = await s.load();
-    return { s, ready: status === 'ok' || status === 'empty' };
-  } catch (error) { console.warn('Floor 068: shared save unavailable', error); return {}; }
+    s = openSave({ floor: 68, onStorageIssue: warnShared });
+    const { status, doc } = await s.load();
+    if (doc?.player?.handle) playerName = doc.player.handle;
+    const ready = status === 'ok' || status === 'empty';
+    if (!ready) warnShared();
+    return { s, ready };
+  } catch (error) {
+    console.warn('Floor 068: shared save unavailable', error);
+    warnShared();
+    return { s, ready: false };
+  }
 }
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 1200); camera.userData.eye = true; scene.add(camera);
 const stage = createStage({ canvas, scene, camera, touch, still: prefs.quiet }), { renderer } = stage;
@@ -72,12 +89,33 @@ let control, seat = null, gone = 0, using = null, drawn = 0, footstep = 0, dropp
 const game = { T, state, prefs, dev, touch, scene, camera, stage, renderer, city, built, hero, pos, walk, audio, fx, feel, hud, time: 0, quarter: 'hearth', busy: true, gait: null, safe: pos.clone(), save, record, stop, give, rest, lamp, place };
 Object.defineProperty(game, 'quick', { get: () => quick, set: v => { quick = v; } });
 audio.levels(prefs);
-function record(extra) {
-  if (dev || !shared.ready) return;
-  shared.s.patch(w => {
-    w.enterFloor(); for (const [name, value] of Object.entries(state)) if (name.startsWith('f068_') && typeof value === 'boolean') w.setFlag('flag_' + name, value);
-    extra?.(w);
-  }).then(r => { if (!r.ok) console.warn('Floor 068: shared save refused', r.status, r.reason); });
+async function record() {
+  if (dev) return;
+  if (!shared.ready) { warnShared(); return; }
+  const snapshot = { ...state };
+  try {
+    const result = await shared.s.patch(w => writeProgress(w, snapshot));
+    if (!result.ok || !result.persistent) {
+      console.warn('Floor 068: shared save not persisted', result.reason ?? result.backend ?? result.status);
+      warnShared(); return;
+    }
+    hud.warnShared('');
+    if (snapshot.pendingClear) {
+      delete state.pendingClear;
+      // Re-entry advances the clock before the write completes. Acknowledge
+      // only the receipt, without replacing newer local progress from another tab.
+      try {
+        const saved = JSON.parse(localStorage.getItem(KEY));
+        if (saved?.pendingClear === true && saved.f068_mourner_defeated) {
+          delete saved.pendingClear;
+          localStorage.setItem(KEY, JSON.stringify(saved));
+        }
+      } catch { /* A stale receipt is safe to replay. */ }
+    }
+  } catch (error) {
+    console.warn('Floor 068: shared save unavailable', error);
+    warnShared();
+  }
 }
 const log = questLog({ readOnly: dev }), seen = game.seen = createExploration({ readOnly: dev, ...(dev ? { storage: null } : {}) }); seen.enterFloor(68, 'hearth');
 function save() {
@@ -193,7 +231,7 @@ function reachable() {
 }
 function interact() { if (things.reading && !pick.current) things.close(); else pick.dispatch({ id: 'world.interact', target: pick.getInteractTarget() }); }
 const menu = game.menu = systemMenu({ sheet: document.getElementById('window'), prefs,
-  look: () => ({ player, state, area: game.quarter, pos, yaw: hero.body.rotation.y, log, name: shared.s?.playerName ?? t('旅人', 'Traveller'), level: zone => seen.level(68, zone), edge: trade.edge, power: trade.power, quick }),
+  look: () => ({ player, state, area: game.quarter, pos, yaw: hero.body.rotation.y, log, name: playerName, level: zone => seen.level(68, zone), edge: trade.edge, power: trade.power, quick }),
   changed(name) { if (name === 'quality') resize(); if (name === 'quiet') feel.setReducedMotion(prefs.quiet); audio.levels(prefs); },
   act(kind, name) {
     if (kind === 'fire') { menu.close(); if (free()) rest(state.fire, { warp: true }); }
@@ -318,8 +356,9 @@ for (let calm = 0, last = performance.now(), end = last + 12000; calm < 12 && la
 }
 if (signIn) {
   renderer.setAnimationLoop(null); // Warm and waiting. Nothing is drawn behind the white room.
-  await signIn; audio.start(); // Pressing LINK START or SKIP is the gesture sound needs, so the opening is heard.
+  playerName = (await signIn).playerId; audio.start(); // Pressing LINK START or SKIP is the gesture sound needs, so the opening is heard.
   previous = undefined; renderer.setAnimationLoop(frame); while (document.querySelector('.sao-ls-overlay')) await wait(0.05); canvas.focus({ preventScroll: true });
 }
+if (state.pendingClear) record();
 log.follow(state); game.busy = false; hud.veil(false, false);
 if (fresh(state) && params.get('cut') !== '1' && !prefs.quiet) await scenes.arrival();

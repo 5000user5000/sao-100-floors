@@ -121,6 +121,8 @@ export function createScenes(game) {
     ]);
     stage.frame = null;
     if (skipped) {
+      // Skipping the first shot also skips the cue that closes the last conversation.
+      if (boss.waiting) boss.depart(kind);
       boss.gone = true; boss.body.visible = false;
       game.folk.rise(); sunrise();
     }

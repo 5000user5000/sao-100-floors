@@ -8,10 +8,11 @@ import walk from './walk.browser.mjs';
 import counters from './counters.browser.mjs';
 
 const [route = 'village', ...flags] = process.argv.slice(2);
-if (!['village','counters','west','east','bells','north','works'].includes(route)) throw Error('Unknown route');
+const ending = ['cut','relieved','morning'].includes(route);
+if (!ending && !['village','counters','west','east','bells','north','works'].includes(route)) throw Error('Unknown route');
 const touch = flags.includes('--touch'), sparse = flags.includes('--sparse'), step = flags.includes('--step');
 if (touch && route !== 'counters') throw Error('Walking routes use a desktop keyboard');
-if (step && (!sparse || !['bells','north','works','east','west'].includes(route))) throw Error('Use --step with --sparse on a bell or northern route');
+if (step && (!sparse || ['village','counters'].includes(route))) throw Error('Use --step with --sparse on a keyboard route outside the village');
 const out = join(tmpdir(), 'f068-' + route + '-' + process.pid);
 await mkdir(out, { recursive: true });
 const { chromium } = createRequire(import.meta.url)('playwright-core');
@@ -27,27 +28,34 @@ try {
   page.on('response', r => { if (r.status() >= 400) faults.push(r.status() + ' ' + r.url()); });
   const origin = 'http://127.0.0.1:' + Number(process.env.PORT || 8000);
   const ev = (fn, arg) => page.evaluate(fn, arg);
-  const seeded = route === 'north' || route === 'works';
+  const seeded = ending || route === 'north' || route === 'works';
   console.log({ route, seeded, sparse, step, touch, out });
-  if (seeded) await page.addInitScript(works => {
+  if (seeded) await page.addInitScript(route => {
+    if (localStorage.getItem('dolvarren-068-v06-dev')) return;
     const progress = { f068_bell_birth: true, f068_bell_rest: true };
-    if (works) Object.assign(progress, { fire: 'works', f068_fire_works: true });
+    if (route !== 'north') Object.assign(progress, { fire: 'works', f068_fire_works: true });
+    if (['relieved','morning'].includes(route)) Object.assign(progress, { f068_heights: true, f068_registry: true });
+    if (route === 'morning') Object.assign(progress, { f068_handbell: true, f068_told: true, f068_diary: true, f068_met_lighter: true, f068_promise: true });
     localStorage.setItem('dolvarren-068-v06-dev', JSON.stringify(progress));
-  }, route === 'works');
+  }, route);
   await page.goto(origin + '/demos/floor-068/?dev=1&cut=1' + (flags.includes('--en') ? '&lang=en' : ''));
-  await page.waitForFunction(() => !!globalThis.__f068);
-  // Software rendering can take seconds per frame. In sparse mode only draw selected
-  // screenshots. The normal simulation, collisions and camera still run.
-  if (sparse) await ev(() => {
-    const { stage, camera } = __f068, render = stage.render;
-    stage.render = function (hide) {
-      camera.updateMatrixWorld();
-      if (this.capture) { render.call(this, hide); this.capture = false; }
-    };
-  });
-  await page.waitForFunction(() => !__f068.busy && document.querySelector('#veil').classList.contains('gone'));
-  await page.waitForTimeout(400);
-  if (step) await ev(() => __f068.run(false));
+  async function ready() {
+    await page.waitForFunction(() => !!globalThis.__f068);
+    // Software rendering can take seconds per frame. In sparse mode only draw selected
+    // screenshots. The normal simulation, collisions and camera still run.
+    if (sparse) await ev(() => {
+      const { stage, camera } = __f068, render = stage.render;
+      stage.render = function (hide) {
+        camera.updateMatrixWorld();
+        if (this.capture) { render.call(this, hide); this.capture = false; }
+      };
+    });
+    await page.waitForFunction(() => !__f068.busy && document.querySelector('#veil').classList.contains('gone'));
+    await page.waitForTimeout(400);
+    if (step) await ev(() => __f068.run(false));
+  }
+  await ready();
+  const reload = async () => { await page.reload(); await ready(); };
   const shot = async name => {
     if (step) return;
     if (sparse) {
@@ -78,7 +86,7 @@ try {
     async tap(k, s = .06) { await key.down(k); await wait(s); await key.up(k); },
   };
   const run = route === 'counters' ? counters : walk;
-  await run({ page, key, ev, wait, until, shot, log: console.log, args: [route] });
+  await run({ page, key, ev, wait, until, shot, ending, reload, log: console.log, args: [route] });
   if (faults.length) throw Error(faults.join('\n'));
   console.log('PASS', route);
 } finally {

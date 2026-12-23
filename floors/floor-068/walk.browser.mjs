@@ -1,7 +1,8 @@
-﻿// Isolated dev session. North and works need existing progress. Read game state for steering and assertions only. No warps or stat changes.
+﻿// Isolated dev session. Northern routes and endings need existing progress. Read game state for steering and assertions only. No warps or stat changes.
+import finale from './finale.browser.mjs';
 import assert from 'node:assert/strict';
 
-export default async function ({ page, key, ev, wait, log, shot, args, until = page.waitForFunction.bind(page) }) {
+export default async function ({ page, key, ev, wait, log, shot, args, ending, reload, until = page.waitForFunction.bind(page) }) {
   const read = () => ev(() => {
     const { pos, eye, player, fight, quarter, pick, state, mech } = __f068;
     return { x: pos.x, y: pos.y, z: pos.z, yaw: eye.yaw, hp: player.hp, action: player.action, quarter,
@@ -183,6 +184,7 @@ export default async function ({ page, key, ev, wait, log, shot, args, until = p
       assert.ok(!await ev(() => __f068.menu.open));
     }
     await page.mouse.move(400,220); await page.mouse.down(); await page.mouse.move(400,255,{steps:5}); await page.mouse.up();
+    if (ending) return await finale({ page, reload, key, ev, wait, until, press, mark, go, useTarget, show, kind: args[0] });
     if (args[0]==='works') return await clockworks();
     await go(0,16); await mark('plaza');
     if (args[0]==='north') return await north();

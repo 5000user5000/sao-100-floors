@@ -11,7 +11,7 @@ const colors = { box: '#0c0b0ed9', panel: '#0f0d10c4', line: '#a98f6370', text: 
 
 export function hud({ send }) {
   const timers = {};
-  let place = '', bossGhost = 1, bossFirst = 0, bossUp = null, serial = 0, told = '', warning = '', title = null, ghost = 0, numbers = [];
+  let place = '', bossGhost = 1, bossFirst = 0, bossUp = null, serial = 0, told = '', warning = '', sharedWarning = '', title = null, ghost = 0, numbers = [];
   const text = (id, value) => { const node = $(id); if (node.textContent !== value) node.textContent = value; };
   function flash(node, seconds) { node.classList.add('visible'); clearTimeout(timers[node.id]); timers[node.id] = setTimeout(() => node.classList.remove('visible'), seconds * 1000); }
   document.documentElement.lang = en ? 'en' : 'zh-Hant';
@@ -29,6 +29,7 @@ export function hud({ send }) {
     notice(message, seconds = 4) { told = message ?? ''; clearTimeout(timers.notice); if (told) timers.notice = setTimeout(() => { told = ''; }, seconds * 1000); },
     get told() { return told; },
     warn(message) { warning = message ?? ''; },
+    warnShared(message) { sharedWarning = message ?? ''; },
     say(line, seconds = 4) { if (!line) { $('subtitle').classList.remove('visible'); return; } text('subtitle', line); flash($('subtitle'), seconds); },
     banner(kind, heading, sub = '', seconds = 4) {
       const node = $('banner'); node.className = kind; node.firstElementChild.textContent = heading; node.lastElementChild.textContent = sub; void node.offsetWidth; flash(node, seconds);
@@ -53,7 +54,7 @@ export function hud({ send }) {
       const put = (at, up) => { const p = project(at, up); return p && { x: p.x, y: p.y }; }, over = title && put(hero, 1.9), bell = (rung, name) => (rung ? '◆ ' : '◇ ') + name, slot = key => touch() ? '' : key;
       status.tick(dt);
       status.render({
-        place: areas[area], ready: true, hints: hints(state), message: told, warning, effects, wallet: state.plates || '',
+        place: areas[area], ready: true, hints: hints(state), message: told, warning: [warning, sharedWarning].filter(Boolean).join('\n'), effects, wallet: state.plates || '',
         objective: quest === null ? '' : (state.f068_mourner_defeated ? '' : bell(state.f068_bell_birth, t('初誕之鐘', 'Birth')) + '　' + bell(state.f068_bell_rest, t('長眠之鐘', 'Rest')) + '\n') + quest,
         hp: { now: Math.ceil(player.hp), max: player.max },
         quick: [{ id: 'loaf', name: t('熱餅', 'Loaf'), count: player.loaves, slot: slot('F') }, ...(item ? [{ id: 'item', name: goods[item].name, count: state.bag[item], slot: slot('R') }] : [])],

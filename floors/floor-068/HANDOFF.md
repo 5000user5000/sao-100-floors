@@ -1,15 +1,67 @@
 ﻿---
 ai_assisted: true
-ai_role: "接續第 68 層聚落、雙鐘及北線實測，整理重現方式與未驗項目"
+ai_role: "第 68 層分段、登入、觸控和通關重讀實測，修正結局互動、共用存檔、獎勵與登入名稱"
 human_curator: "@5000user5000"
 human_reviewed: false
 ---
 
 # 第 68 層接手進度　2026-12-23
 
-本輪以 `afb26cd8e` 為基礎，僅修改本層，依層主指示僅在本機提交，勿推送。詳細設計見本機 `.floor068-notes/`。保留永夜、日出和通關後共用時鐘。**接下來做第 12 項第 4 段**，從機室搭配重進前廳，驗白線、守層戰與三結局。可先從下方 `works` 的起點分支。第 13 項正式登入、共用通關存檔及完整觸控流程仍待驗。
+**下一步是第 14 項**，用正常血量檢查三階段的前搖、受傷與回復節奏。第 13 項已驗登入、觸控模擬和交班寫入。仍需實機確認觸控與全幀表現，另兩個結局尚未在正式模式重跑。只改 68 層，勿動共用設定或推送。詳細設計見本機 `.floor068-notes/`。
 
-## 這輪實測
+## 第 13 項　正式登入、觸控及共用進度
+
+以 `3a3c22074` 加上第 12 項修正為基礎。測試使用全新的 Chrome 暫存設定檔與本機 HTTP 伺服器，直接開 `/demos/floor-068/`。未加 dev、cut 或 nologin。為了單獨測試結算，預置雙鐘、前廳火盆、身高刻痕、名冊及送葬者等候進度。起點 (0, 0, −117.6)，yaw 0。未操作玩家既有資料。
+
+- **存檔拒收。** 五扇門的本層 ID 含大寫字母，原先共用交易在 `flag_f068_door_towerFoot` 被拒絕，連通關與獎勵也沒寫入。`progress.js` 現在只在送往共用模組時轉為 `tower_foot`、`white_gate`、`ambush_door`、`granary_gate`、`false_wall`，舊本機鍵保持原樣。
+- **補登。** 正式結局才在本機快照留下 `pendingClear`。共用寫入失敗或僅存於記憶體時 HUD 會提醒。若本機快照成功留下，重進本層會重試，確認持久寫入後清除標記。沒有標記的歷史通關快照不會自動補發，開門或開發模式也不發獎。兩處儲存同時無法寫入時，無法保證下次可恢復。
+- **玩家 ID。** 原先選單取用不存在的 `playerName` 欄位，總是顯示「旅人」。改讀 LINK START 回傳的 ID，未顯示登入時可用已載入的角色名稱。僅作文字顯示，不改寫既有角色。
+- **正式模式測試。** `session.browser.mjs` 的 `--sparse` 在測試瀏覽器攔截本層 stage.js，略過 3D 繪圖。使用實際登入動畫、遊戲更新、DOM、IndexedDB。直向 390×844 輸入 WATCH68、確認遮罩移除、焦點回到畫布、開關選單、拖搖桿走進安息廳、點選回應和交班、點畫面跳過結局。重載按 SKIP，再核對名稱與背包。轉橫向 844×390 開地圖，普通攻擊、重擊、格開、閃避各從 100 體力扣到 82、62、86、76。
+- **故障測試。** `--retry` 主動中止首次通關的 IndexedDB 寫入交易，檢查 HUD 提醒、本機標記和共用主檔仍空。重載後只讀主檔，不讀舊鍵鏡像。確認記錄第 68 層擊破、第 69 層解鎖、交班和 1 塊空白銘牌，再次重載時版本與背包不變。沒有切換到其他樓層。快速連續重載曾中斷背景人群資源載入，正式重測在最後一次重載前先等網路閒置，卸載時的非同步清理仍待查。
+- **驗證。** Node 20.19.5 加 `--experimental-websocket`，共 276 項通過，無略過。樓層、Demo、整合索引、生物規格驗證和 90 項生物測試退出 0。Node 22.22.1 重查 ACL 仍有第 15 層既有登記行號差異，範圍與下節相同。本次未修改模型或戰鬥行為。
+
+## 第 12 項第 4 段　守層戰和結局
+
+接在本機提交 `3a3c22074` 後，與第 13 項一併提交。三局各預置雙鐘與機室火盆，起點 (4.4, 31.2, −125)，yaw 0.6。從南面繞過護欄登上鐘錘，落到前廳點火，走到 (0.13, 0, −124.59) 按 E 越過白線。用鍵盤跑完 980 HP 的三階段，送葬者剩 1 HP 時解除鎖定。每局都核對本層存檔、出口門和通關標題，關閉後往回走。
+
+- `cut` 沒有名字和鈴。只有「去找她的名字」。Esc 退出後，第一擊仍等候，隔開第二擊進入「無人應聲」。跳過結局過場。
+- `relieved --en` 另預置身高刻痕與名冊。戰後重新載入，在前廳 (0, 0, −117.6)，yaw 0，走回等候者前面，替伊芙應聲。跳過過場，出口顯示 The Watch Relieved。
+- `morning` 再預置喚名鈴、告知、日記、遇見提歐和約定。核對三個選項，搖鈴，讓過場跑完，出口顯示「天亮之前」。
+
+Chrome 開發模式、靜音、稀疏繪圖與加速更新。程式讀狀態協助操作，沒有傳送、改血或改攻擊力。有預置任務旗標，未驗從新局取得全部線索、真人平衡或全幀表現。重跑指令見下節。
+
+### 修正與驗證
+
+- 原本在離場鏡頭前按空白鍵，角色消失後仍有 `answer` 提示。現於跳過時檢查是否仍在等候，若是就補做離場。三條路線都檢查角色和提示消失。
+- 兩份待回應快照先後結算，原本共用背包收到 2 塊空白銘牌。改依同一交易內 `addLastAttackBonus` 的回傳值發放。用真實對話和共用 `memoryAdapter` 模擬舊快照重送，確認只發 1 塊，消耗後也不補發，保留第 68 層擊破及第 69 層解鎖紀錄。測試替代了鏡頭與儲存環境，未操作正式玩家資料。
+- Node 165 項、`validate_floors.py`、`validate_demos.py`、`validate_integration.py`、`validate_creatures.py` 和 `test_validate_creatures.py`（90 項）皆退出 0。
+- 送葬者、mourner、來源路徑查無 ACL 登記。僅修改結算與過場，沒有新增或變更模型、攻擊或動作素材，舊素材權利未核。指定 `acl_scan.mjs --check --review=docs/demos/floor-068/mourner.js` 退出 2，掃描器未列為候選。全庫 `acl_scan.mjs --check` 與 `build_acl_registry.mjs --check` 退出 1，已在改結算前確認第 15 層 brine_hermit 登記行號 3663 和來源 4519 不一致，未同步全塔資料。
+
+### 第 12、13 項驗收範圍
+
+```json
+{
+  "floor":"068",
+  "scope":"前廳到通關門，三個開發模式存檔以及正式模式的交班與失敗重試",
+  "base":"3a3c22074d7fc249ed552ae73ad1aa3a8015dd97",
+  "target_sha":null,
+  "entries":["docs/demos/floor-068/index.html?dev=1&cut=1","docs/demos/floor-068/index.html"],
+  "checks":[
+    {"ids":["S07","S08","S11","S14","X02","X06"],"status":"PASS","method":"隔離執行","evidence":["finale.browser.mjs 的三階段、結局選項、跳過或播完過場、雙語出口標題與關閉後移動。正式版另驗直橫向觸控模擬"]},
+    {"ids":["S06","X04"],"status":"PASS","method":"隔離執行","evidence":["開發版重讀本層快照，finale.test.mjs 對共用記憶體存檔重送獎勵，正式版 session.browser.mjs 驗交班、交易中止與重載補登"]},
+    {"ids":["S01","S02"],"status":"PASS","method":"隔離執行","evidence":["正式版自訂 ID、SKIP 重入、焦點、觸控選單與地圖"]},
+    {"ids":["X03"],"status":"PENDING","next":"連續卸載三輪，核對背景載入與記憶體釋放"},
+    {"ids":["S10","S12"],"status":"PENDING","next":"查既有素材來源及 ACL 登記差異"},
+    {"ids":["S03","S04","S05","S09","S13","S15","S16","S17","S18","S19","S20","S21","S22","S23","S24","S25","S26","S27","S28","S29","S30","S31","S32","S33","S34","S35","S36","S37","S38","X01","X05","X07","X08"],"status":"PENDING","next":"未逐一複驗其他項目，保留此前紀錄"},
+    {"ids":["X09"],"status":"N/A","reason":"只在第 68 層"}
+  ],
+  "E":{"applies":true,"results":["E02 既有超標，未重測","E01、E03–E08 未完整驗收"]},
+  "G":{"applies":false,"reason":"未申請 Gold"},
+  "human_reviewed":false
+}
+```
+
+## 上一輪聚落、雙鐘與北線（本機 3a3c22074）
 
 - 聚落（新局 8667）。倒下後撿回 2 塊銘牌，回到奧倫桌前 (10.87, 6, 50.98)，等到 `talk:oren` 才按 E。原先停在 2.88 m 外，超過 2.75 m 的範圍，本次只修測試走位。11 塊銘牌歸還 5 塊，生命上限 100 → 112。再買暖石 1 個，餘 2 塊。驗本層快照及離開後能移動。行商只有購買入口。
 - 櫃台（隔離測試，**傳送並提供 9 塊銘牌**）。中文桌機 800×450 和英文觸控模擬 390×844 都驗了對話鏡頭、操作隔離、歸還與購買。各模擬一次存檔失敗再重試。觸控版原本放開互動鈕後的 click 會落在新對話框，曾使行商立即關閉。現在只接受從框內開始的指標點擊，保留鍵盤。另驗 99 個物品上限、重送交易、舊圖交付。舊圖以本層唯一一份售罄紀錄為憑，重讀時可向探索模組補登，沒有解鎖傳送。
@@ -31,7 +83,12 @@ node floors/floor-068/play.mjs counters --sparse --touch --en
 node floors/floor-068/play.mjs bells --sparse --step
 node floors/floor-068/play.mjs north --sparse --step
 node floors/floor-068/play.mjs works --sparse --step
-node --test floors/floor-068/*.test.mjs docs/shared/{shop,interact,exploration}/tests/*.test.mjs
+node floors/floor-068/play.mjs cut --sparse --step
+node floors/floor-068/play.mjs relieved --sparse --step --en
+node floors/floor-068/play.mjs morning --sparse --step
+node floors/floor-068/session.browser.mjs --sparse
+node floors/floor-068/session.browser.mjs --sparse --retry
+node --experimental-websocket --test floors/floor-068/*.test.mjs docs/shared/{shop,interact,exploration,aincrad-save,aincrad-hud,status-hud,quest-log}/tests/*.test.mjs
 ```
 
 `dev=1` 改用 `dolvarren-068-v06-dev`，不讀寫正式進度 `dolvarren-068-v06`，不送共用進度更新。正式鍵原值保留。舊 run.mjs 的 STATE 只會寫正式鍵，需預置進度請使用本層 play.mjs。north 預置雙鐘，works 另預置機室火盆。舊 runner 即使失敗也可能回傳 0，以下保留舊紀錄供比對。
@@ -40,7 +97,7 @@ node --test floors/floor-068/*.test.mjs docs/shared/{shop,interact,exploration}/
 
 本輪 60 項 Node 測試及 validate_floors、validate_demos、validate_integration 通過，全開 flood 無不可達地點。舊 world.js 匯入不存在的 stoneSurface（主入口不可達），prototype.test.mjs 在 Node 找不到 three，這兩個既有問題仍留給第 19、21 項。未改共用碼、怪物或授權紀錄。效能超標、舊模型授權、名冊庫升降籠實機、連續追兵回聚落與全幀鏡頭驗收仍待查。
 
-### 本輪紀錄
+### 3a3c22074 提交時的紀錄
 
 ```json
 {
