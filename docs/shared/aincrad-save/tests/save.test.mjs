@@ -8,6 +8,7 @@ import {
   LEGACY_KEY, SLOT, EXPORT_KEY, MAX_IMPORT_BYTES, isUnlocked, devFromURL, localStorageAdapter, LEGACY_NOTICE, STORAGE_NOTICE,
 } from '../save.js';
 import { hpMax as statsHpMax } from '../../stats/stats-core.js';
+import * as SAVE from '../save.js';
 
 const FIXTURE = readFileSync(new URL('./fixtures/aincrad-save-mixed-floors.json', import.meta.url), 'utf8');
 const FLUTE = 'item-f021-soran-heirloom-flute';
@@ -1896,6 +1897,543 @@ test('items 裡舊有的 from_floor、obtained_at_iso 不驗證型別，照樣�
   const { adapter, s } = seededDoc([old]);
   await okPatch(s, (w) => { w.setFlag('flag_f080_x', true); });
   assert.deepEqual((await reopen(s, adapter)).inventory.items, [old]);
+});
+
+// ---------- 暫存模式（startTemp）----------
+// 舊鍵讀不到：getItem 丟例外；所有呼叫都記錄下來
+const blockedLegacy = () => {
+  const calls = [];
+  return {
+    calls,
+    getItem: (k) => { calls.push(['get', k]); throw new Error('denied'); },
+    setItem: (k) => { calls.push(['set', k]); throw new Error('denied'); },
+    removeItem: (k) => { calls.push(['remove', k]); },
+  };
+};
+// 記錄所有寫入的主檔後端
+const spyAdapter = () => {
+  const a = memoryAdapter();
+  const writes = [];
+  const update = a.update.bind(a);
+  a.update = (fn, key) => update((raw) => { const o = fn(raw); for (const [k] of o?.puts || []) writes.push(k); return o; }, key);
+  a.writes = writes;
+  return a;
+};
+const tempSession = async (extra = {}) => {
+  const legacy = blockedLegacy();
+  const adapter = spyAdapter();
+  const posts = [];
+  let issues = 0;
+  const s = openSave({ floor: 24, adapter, legacy, channel: { postMessage: (m) => posts.push(m), addEventListener() {}, removeEventListener() {} }, dev: false, storage: null, onStorageIssue: () => issues++, ...extra });
+  return { legacy, adapter, posts, s, issues: () => issues };
+};
+const fakeDl = () => {
+  let name = null;
+  return {
+    get name() { return name; },
+    opts: {
+      document: { createElement: () => { const a = { click() { name = a.download; }, remove() {} }; return a; }, body: { appendChild() {} } },
+      URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
+      Blob: class { constructor(p) { this.size = p.join('').length; this.parts = p; } },
+    },
+  };
+};
+
+test('暫存：startTemp 回傳暫存狀態，主檔不寫、舊鍵不碰、不廣播、不呼叫 onStorageIssue', async () => {
+  const { legacy, adapter, posts, s, issues } = await tempSession();
+  assert.equal((await s.load()).reason, 'legacy-unreadable');
+  const before = legacy.calls.length;
+  const t = await s.startTemp();
+  assert.equal(typeof SAVE.TEMP_NOTICE?.zh, 'string');
+  assert.equal(t.ok, true);
+  assert.equal(t.status, 'empty');
+  assert.equal(t.temp, true);
+  assert.equal(t.backend, 'temp');
+  assert.equal(t.persistent, false);
+  assert.equal(t.notice, SAVE.TEMP_NOTICE);
+  const l0 = await s.load();
+  assert.equal(l0.status, 'empty');
+  assert.equal(l0.temp, true);
+  assert.equal(l0.notice, SAVE.TEMP_NOTICE);
+  const r = await s.patch((w) => w.setFlag('flag_f024_x', true));
+  assert.equal(r.ok, true);
+  assert.equal(r.temp, true);
+  assert.equal(r.persistent, false);
+  assert.equal(r.notice, SAVE.TEMP_NOTICE);
+  const r2 = await s.patch((w) => w.setFlag('flag_f024_y', true));
+  assert.equal(r2.ok, true);
+  const l = await s.load();
+  assert.equal(l.status, 'ok');
+  assert.equal(l.doc.world_flags.flag_f024_y, true);
+  assert.equal(l.notice, SAVE.TEMP_NOTICE);
+  const st = await s.storageStatus();
+  assert.deepEqual([st.backend, st.persistent, st.temp, st.reason, st.notice], ['temp', false, true, 'legacy-unreadable', SAVE.TEMP_NOTICE]);
+  const rep = await s.replace(null, { confirmed: true });
+  assert.equal(rep.ok, true);
+  assert.equal(rep.notice, SAVE.TEMP_NOTICE);
+  await s.backupStatus();
+  assert.equal((await s.exportFile(fakeDl().opts)).ok, true);
+  assert.equal(legacy.calls.length, before, '暫存期間一次舊鍵呼叫都沒有');
+  assert.equal(adapter.writes.length, 0, '正式主檔後端沒有任何寫入');
+  assert.equal(adapter.map.size, 0);
+  assert.equal(posts.length, 0);
+  assert.equal(issues(), 0);
+});
+
+test('暫存：importFile 只換暫存內容，exportFile 預設檔名加 -temp，自訂檔名不改', async () => {
+  const { legacy, adapter, s } = await tempSession();
+  await s.load();
+  await s.startTemp();
+  await s.patch((w) => w.setFlag('flag_f024_x', true));
+  const dl = fakeDl();
+  const e = await s.exportFile(dl.opts);
+  assert.match(e.filename, /-temp\.sao\.json$/);
+  assert.equal(e.restorable, true);
+  const dl2 = fakeDl();
+  assert.equal((await s.exportFile({ ...dl2.opts, filename: 'mine.sao.json' })).filename, 'mine.sao.json');
+  const n = legacy.calls.length;
+  const imp = await s.importFile({ size: FIXTURE.length, text: async () => FIXTURE }, { confirmed: true });
+  assert.equal(imp.ok, true);
+  assert.equal(imp.temp, true);
+  assert.equal(legacy.calls.length, n);
+  assert.equal(adapter.map.size, 0);
+});
+
+test('暫存：前置條件', async () => {
+  // 沒遇過 legacy-unreadable
+  const a = openSave({ floor: 24, adapter: memoryAdapter(), legacy: fakeLocalStorage(), channel: null, dev: false });
+  const ra = await a.startTemp();
+  assert.deepEqual([ra.ok, ra.status, ra.reason], [false, 'rejected', 'not-needed']);
+  // 主檔有內容
+  const raw = JSON.stringify(createDefault(24));
+  const b = openSave({ floor: 24, adapter: memoryAdapter(new Map([[SLOT, raw]])), legacy: blockedLegacy(), channel: null, dev: false });
+  await b.load();
+  assert.equal((await b.startTemp()).reason, 'not-needed');
+  // 先遇過再有主檔：另一個分頁在這之間寫了主檔
+  const m = new Map();
+  const c = openSave({ floor: 24, adapter: memoryAdapter(m), legacy: blockedLegacy(), channel: null, dev: false });
+  assert.equal((await c.load()).reason, 'legacy-unreadable');
+  m.set(SLOT, raw);
+  assert.equal((await c.startTemp()).reason, 'main-exists');
+  // 已降級
+  const d = openSave({ floor: 24, legacy: blockedLegacy(), channel: null, dev: false, storage: null, indexedDB: { open() { throw new Error('nope'); } } });
+  await d.load();
+  assert.equal((await d.startTemp()).reason, 'degraded');
+  // 唯讀 session
+  const e = openSave({ floor: 24, adapter: memoryAdapter(), legacy: blockedLegacy(), channel: null, dev: false, readOnly: true });
+  await e.load();
+  assert.equal((await e.startTemp()).reason, 'session');
+});
+
+test('暫存：重複呼叫不重置內容；舊鍵恢復後新 session 照常匯入，暫存內容不出現', async () => {
+  const m = new Map();
+  const ls = fakeLocalStorage();
+  let blocked = true;
+  const legacy = { getItem: (k) => { if (blocked) throw new Error('denied'); return ls.getItem(k); }, setItem: (k, v) => ls.setItem(k, v) };
+  const s1 = openSave({ floor: 24, adapter: memoryAdapter(m), legacy, channel: null, dev: false });
+  await s1.load();
+  await s1.startTemp();
+  await s1.patch((w) => w.setFlag('flag_f024_temp_only', true));
+  assert.equal((await s1.startTemp()).ok, true);
+  assert.equal((await s1.load()).doc.world_flags.flag_f024_temp_only, true);
+  blocked = false;
+  assert.equal((await s1.load()).temp, true, '同一個 session 仍是暫存');
+  assert.equal(ls.m.size, 0, '舊鍵沒被寫');
+  const old = createDefault(24); old.world_flags.flag_f024_old = true;
+  ls.m.set(LEGACY_KEY, JSON.stringify(old));
+  assert.equal(m.size, 0);
+  const s2 = openSave({ floor: 24, adapter: memoryAdapter(m), legacy, channel: null, dev: false });
+  const l = await s2.load();
+  assert.equal(l.source, 'legacy');
+  assert.equal(l.doc.world_flags.flag_f024_old, true);
+  assert.equal(l.doc.world_flags.flag_f024_temp_only, undefined);
+  assert.equal(l.temp, undefined);
+});
+
+// ---------- 暫存模式：切換和讀寫的順序、通知、結果欄位 ----------
+const tick = () => new Promise((r) => setImmediate(r));
+// 死結保護：逾時就失敗
+const within = (p, ms = 2000) => {
+  let t;
+  return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('逾時（疑似死結）')), ms); })]).finally(() => clearTimeout(t));
+};
+// 可控制時序的後端：update 的回呼一律非同步才跑，可暫停；read 也可暫停或丟例外
+const slowAdapter = () => {
+  const base = memoryAdapter();
+  const gate = () => {
+    let open = null, wait = null;
+    return { waiting: 0, hold() { wait = new Promise((r) => { open = r; }); }, release() { wait = null; open?.(); }, async pass() { if (wait) { this.waiting++; await wait; } } };
+  };
+  const a = {
+    map: base.map, updates: gate(), reads: gate(), failRead: false,
+    async read(key) {
+      await a.reads.pass();
+      if (a.failRead) { a.failRead = false; throw new Error('read failed'); }
+      return base.read(key);
+    },
+    async update(fn, key) { await null; await a.updates.pass(); return base.update(fn, key); },
+  };
+  return a;
+};
+const OLD_RAW = (() => { const d = createDefault(24, 'OLD'); d.world_flags.flag_f024_old = true; return JSON.stringify(d); })();
+// 有舊進度、但暫時讀不到的舊鍵
+const gatedLegacy = () => {
+  const ls = fakeLocalStorage({ [LEGACY_KEY]: OLD_RAW });
+  const l = {
+    blocked: true,
+    raw: () => ls.m.get(LEGACY_KEY),
+    getItem: (k) => { if (l.blocked) throw new Error('denied'); return ls.getItem(k); },
+    setItem: (k, v) => { if (l.blocked) throw new Error('denied'); ls.setItem(k, v); },
+  };
+  return l;
+};
+const gated = async (extra = {}) => {
+  const adapter = slowAdapter();
+  const legacy = gatedLegacy();
+  const posts = [];
+  let issues = 0;
+  const s = openSave({ floor: 24, adapter, legacy, dev: false, storage: null, onStorageIssue: () => issues++, channel: { postMessage: (m) => posts.push(m), addEventListener() {}, removeEventListener() {} }, ...extra });
+  assert.equal((await s.load()).reason, 'legacy-unreadable');
+  return { adapter, legacy, posts, s, issues: () => issues };
+};
+const fileOf = (text) => ({ size: text.length, text: async () => text });
+const IMPORTED = (() => { const d = createDefault(24, 'IMPORTED'); d.world_flags.flag_f024_new = true; return JSON.stringify(d); })();
+// 三種寫入：run 回傳 promise，calls 是 patch 回呼次數，check 驗證暫存內容
+const WRITERS = {
+  patch: (s, c) => s.patch((w) => { c.calls++; w.setFlag('flag_f024_new', true); }),
+  replace: (s) => s.replace(IMPORTED, { confirmed: true }),
+  importFile: (s) => s.importFile(fileOf(IMPORTED), { confirmed: true }),
+};
+const assertTempResult = (r) => assert.deepEqual([r.ok, r.temp, r.backend, r.persistent, r.notice], [true, true, 'temp', false, SAVE.TEMP_NOTICE]);
+// 切換後另開一般 session（舊鍵恢復可讀）：讀回舊進度，正常寫入後鏡像帶著舊進度
+const assertOldProgressSurvives = async (adapter, legacy) => {
+  assert.equal(adapter.map.size, 0, '正式主檔仍是空的');
+  assert.equal(legacy.raw(), OLD_RAW, '舊鍵原文不動');
+  legacy.blocked = false;
+  const next = openSave({ floor: 24, adapter, legacy, channel: null, dev: false, storage: null });
+  const l = await next.load();
+  assert.equal(l.source, 'legacy');
+  assert.equal(l.doc.world_flags.flag_f024_old, true);
+  assert.equal((await markFlag(next)).ok, true);
+  assert.equal(JSON.parse(legacy.raw()).world_flags.flag_f024_old, true);
+};
+
+for (const [name, write] of Object.entries(WRITERS)) {
+  test(`切換前已開始的 ${name}：照正式庫規則檢查舊鍵，不把內容寫進正式主檔`, async () => {
+    const { adapter, legacy, s } = await gated();
+    const c = { calls: 0 };
+    adapter.updates.hold();
+    const op = write(s, c);
+    await tick();
+    assert.equal(adapter.updates.waiting, 1, '交易已排入');
+    const sw = s.startTemp();
+    await tick();
+    adapter.updates.release();
+    const [r, t] = await within(Promise.all([op, sw]));
+    assert.equal(adapter.map.size, 0, '正式主檔仍是空的');
+    assert.deepEqual([r.ok, r.status, r.reason, r.temp], [false, 'unavailable', 'legacy-unreadable', undefined]);
+    assert.ok(c.calls <= 1);
+    assert.equal(t.ok, true);
+    const l = await s.load();
+    assert.deepEqual([l.status, l.temp, l.backend, l.persistent], ['empty', true, 'temp', false]);
+    await assertOldProgressSurvives(adapter, legacy);
+  });
+
+  for (const [when, during] of [['切換中', true], ['切換後', false]]) {
+    test(`${when}呼叫 ${name}：寫進暫存`, async () => {
+      const { adapter, legacy, s } = await gated();
+      const c = { calls: 0 };
+      let op, sw;
+      if (during) {
+        adapter.reads.hold();
+        sw = s.startTemp();
+        await tick();
+        op = write(s, c);
+        await tick();
+        assert.equal(c.calls, 0, '切換完成前不執行');
+        adapter.reads.release();
+      } else {
+        sw = s.startTemp();
+        await sw;
+        op = write(s, c);
+      }
+      const [r, t] = await within(Promise.all([op, sw]));
+      assert.equal(t.ok, true);
+      assertTempResult(r);
+      const l = await s.load();
+      assert.deepEqual([l.status, l.temp, l.backend, l.persistent], ['ok', true, 'temp', false]);
+      assert.equal(l.doc.world_flags.flag_f024_new, true, '暫存讀得到');
+      assert.equal(c.calls, name === 'patch' ? 1 : 0);
+      await assertOldProgressSurvives(adapter, legacy);
+    });
+  }
+
+  test(`切換前已開始的 ${name} 寫進正式主檔：startTemp 回 main-exists`, async () => {
+    const { adapter, legacy, s, posts } = await gated();
+    const c = { calls: 0 };
+    adapter.updates.hold();
+    const op = write(s, c);
+    await tick();
+    const sw = s.startTemp();
+    await tick();
+    legacy.blocked = false;
+    adapter.updates.release();
+    const [r, t] = await within(Promise.all([op, sw]));
+    assert.deepEqual([r.ok, r.temp, r.backend, r.persistent], [true, undefined, 'custom', true]);
+    assert.deepEqual([t.ok, t.reason], [false, 'main-exists']);
+    assert.equal(stored(adapter).world_flags.flag_f024_new, true);
+    const l = await s.load();
+    assert.deepEqual([l.status, l.temp, l.backend, l.persistent], ['ok', undefined, 'custom', true]);
+    assert.equal(l.doc.world_flags.flag_f024_new, true);
+    assert.equal(posts.length, 1);
+    assert.ok(c.calls <= 1);
+  });
+}
+
+test('importFile 還在讀檔時切換：匯入先照正式流程做完，才切換', async () => {
+  for (const readable of [false, true]) {
+    const { adapter, legacy, s } = await gated();
+    legacy.blocked = !readable;
+    let done;
+    const op = s.importFile({ size: 10, text: () => new Promise((r) => { done = r; }) }, { confirmed: true });
+    const sw = s.startTemp();
+    await tick();
+    done(IMPORTED);
+    const [r, t] = await within(Promise.all([op, sw]));
+    if (readable) {
+      assert.deepEqual([r.ok, r.temp, t.reason], [true, undefined, 'main-exists']);
+      assert.equal(stored(adapter).player.handle, 'IMPORTED');
+    } else {
+      assert.deepEqual([r.ok, r.reason, r.temp, t.ok], [false, 'legacy-unreadable', undefined, true]);
+      assertTempResult(await s.importFile(fileOf(IMPORTED), { confirmed: true }));
+      await assertOldProgressSurvives(adapter, legacy);
+    }
+  }
+});
+
+test('存、存、切換、存：依呼叫順序，切換前送出的都照正式流程', async () => {
+  for (const readable of [false, true]) {
+    const { adapter, legacy, s } = await gated();
+    legacy.blocked = !readable;
+    const put = (n) => s.patch((w) => w.setFlag(`flag_f024_${n}`, true));
+    const [a, b, t, c] = await within(Promise.all([put('a'), put('b'), s.startTemp(), put('c')]));
+    if (readable) {
+      assert.deepEqual([a, b, c].map((r) => [r.ok, r.temp]), Array(3).fill([true, undefined]));
+      assert.equal(t.reason, 'main-exists');
+      const f = stored(adapter).world_flags;
+      assert.deepEqual([f.flag_f024_old, f.flag_f024_a, f.flag_f024_b, f.flag_f024_c], [true, true, true, true]);
+    } else {
+      assert.deepEqual([a.reason, b.reason, t.ok], ['legacy-unreadable', 'legacy-unreadable', true]);
+      assertTempResult(c);
+      assert.equal(adapter.map.size, 0);
+    }
+  }
+});
+
+test('切換中呼叫 load、exportFile、isUnlocked、第二個 startTemp 都會結束', async () => {
+  const { adapter, s } = await gated();
+  adapter.reads.hold();
+  const sw = s.startTemp();
+  await tick();
+  const dl = fakeDl();
+  const all = Promise.all([s.load(), s.exportFile(dl.opts), s.isUnlocked(1), s.startTemp(), s.exportJSON(), s.backupStatus()]);
+  adapter.reads.release();
+  const [t1, [l, e, u, t2, json, b]] = await within(Promise.all([sw, all]));
+  assert.equal(t1.ok, true);
+  assert.equal(t2.ok, true);
+  assert.equal(l.temp, true);
+  assert.equal(e.status, 'empty');
+  assert.equal(u, true);
+  assert.equal(json, null);
+  assert.equal(b.persistent, false);
+});
+
+test('兩個 startTemp 中間夾寫入：都正常結束，暫存內容不重置', async () => {
+  const { adapter, s } = await gated();
+  adapter.reads.hold();
+  const a = s.startTemp();
+  const p = s.patch((w) => w.setFlag('flag_f024_new', true));
+  const b = s.startTemp();
+  await tick();
+  adapter.reads.release();
+  const [ra, rp, rb] = await within(Promise.all([a, p, b]));
+  assert.deepEqual([ra.ok, rp.ok, rb.ok], [true, true, true]);
+  assert.equal((await within(s.startTemp())).status, 'ok');
+  assert.equal((await s.load()).doc.world_flags.flag_f024_new, true);
+});
+
+test('切換前已開始的 load 匯入時主檔已被別人寫入：內部重讀不死結', async () => {
+  const { adapter, legacy, s } = await gated();
+  legacy.blocked = false;
+  adapter.updates.hold();
+  const op = s.load();
+  await tick();
+  const sw = s.startTemp();
+  await tick();
+  adapter.map.set(SLOT, IMPORTED);
+  adapter.updates.release();
+  const [l, t] = await within(Promise.all([op, sw]));
+  assert.equal(l.doc.player.handle, 'IMPORTED');
+  assert.equal(t.reason, 'main-exists');
+});
+
+test('切換被拒：等待中的寫入照正式流程走，之後仍可操作', async () => {
+  const { adapter, s } = await gated();
+  adapter.map.set(SLOT, IMPORTED);
+  adapter.reads.hold();
+  const sw = s.startTemp();
+  await tick();
+  const op = markFlag(s);
+  adapter.reads.release();
+  const [t, r] = await within(Promise.all([sw, op]));
+  assert.deepEqual([t.ok, t.reason], [false, 'main-exists']);
+  assert.deepEqual([r.ok, r.temp, r.backend, r.persistent], [true, undefined, 'custom', true]);
+  assert.equal(stored(adapter).world_flags.flag_f024_mark, true);
+  assert.equal((await within(s.load())).status, 'ok');
+});
+
+test('切換時讀主檔丟例外：回 degraded，後續操作仍可用', async () => {
+  const { adapter, s } = await gated();
+  adapter.failRead = true;
+  assert.equal((await within(s.startTemp())).reason, 'degraded');
+  const r = await within(markFlag(s));
+  assert.deepEqual([r.ok, r.backend, r.persistent], [true, 'memory', false]);
+  assert.equal((await within(s.load())).doc.world_flags.flag_f024_mark, true);
+});
+
+// 甲的正式交易還沒跑，乙就送出，而且會讀取失敗：乙要等甲做完，才讓 session 降級
+const degradeWhileQueued = async (write, readable) => {
+  const ctx = await gated();
+  const c = { calls: 0 };
+  ctx.legacy.blocked = !readable;
+  ctx.adapter.updates.hold();
+  const op = write(ctx.s, c);
+  await tick();
+  assert.equal(ctx.adapter.updates.waiting, 1, '交易已排入');
+  ctx.adapter.failRead = true;
+  const next = ctx.s.exportJSON();
+  await tick();
+  assert.equal((await ctx.s.storageStatus()).persistent, true, '甲還沒做完，不能先降級');
+  ctx.adapter.updates.release();
+  const [r] = await within(Promise.all([op, next]));
+  assert.equal((await ctx.s.storageStatus()).persistent, false);
+  assert.ok(c.calls <= 1);
+  assert.equal(ctx.issues(), 1);
+  return { ...ctx, r };
+};
+for (const [name, write] of Object.entries(WRITERS)) {
+  test(`後一個操作會降級時，先送出的 ${name} 仍要檢查舊鍵`, async () => {
+    const { adapter, legacy, posts, r } = await degradeWhileQueued(write, false);
+    assert.equal(adapter.map.size, 0, '舊鍵讀不到就不建立正式主檔');
+    assert.equal(legacy.raw(), OLD_RAW, '沒寫入就不鏡像');
+    assert.equal(posts.length, 0);
+    assert.deepEqual([r.ok, r.reason], [false, 'legacy-unreadable']);
+  });
+  test(`後一個操作會降級時，先送出的 ${name} 照正式流程做完`, async () => {
+    const { adapter, legacy, posts, r } = await degradeWhileQueued(write, true);
+    assert.deepEqual([r.ok, r.backend, r.persistent, r.temp, r.notice], [true, 'custom', true, undefined, undefined]);
+    assert.equal(stored(adapter).world_flags.flag_f024_new, true);
+    assert.equal(JSON.parse(legacy.raw()).world_flags.flag_f024_new, true, '照常鏡像');
+    assert.equal(posts.length, 1, '照常廣播');
+    const kept = [...adapter.map.values()].filter((v) => v === OLD_RAW).length;
+    if (name === 'patch') assert.equal(stored(adapter).world_flags.flag_f024_old, true, '舊進度有匯入');
+    else assert.equal(kept, 1, '舊鍵原文有進隔離區');
+  });
+}
+test('後一個操作會降級時，先送出的 load 照正式流程匯入', async () => {
+  const { adapter, r } = await degradeWhileQueued((s) => s.load(), true);
+  assert.deepEqual([r.status, r.source, r.backend, r.persistent, r.notice], ['ok', 'legacy', 'custom', true, undefined]);
+  assert.equal(stored(adapter).world_flags.flag_f024_old, true);
+});
+
+// 共用的假頻道：和 BroadcastChannel 一樣，送出的訊息只給其他端
+const fakeBus = () => {
+  const ends = [];
+  return () => {
+    const handlers = new Set();
+    const end = {
+      handlers,
+      postMessage: (data) => { for (const o of ends) if (o !== end) for (const h of o.handlers) h({ data }); },
+      addEventListener: (_, h) => handlers.add(h),
+      removeEventListener: (_, h) => handlers.delete(h),
+      close: () => assert.fail('不能關掉外部頻道'),
+    };
+    ends.push(end);
+    return end;
+  };
+};
+
+test('一般分頁雙向通知、取消訂閱照舊；降級分頁照樣收通知', async () => {
+  const bus = fakeBus();
+  const m = memoryAdapter();
+  const a = quiet(m, { channel: bus() });
+  const b = quiet(m, { channel: bus() });
+  const got = { a: 0, b: 0 };
+  a.onChange(() => got.a++);
+  const offB = b.onChange(() => got.b++);
+  await markFlag(a);
+  await markFlag(b);
+  assert.deepEqual(got, { a: 1, b: 1 });
+  offB();
+  await markFlag(a);
+  assert.equal(got.b, 1);
+  let n = 0;
+  const d = quiet(undefined, { channel: bus(), indexedDB: { open() { throw new Error('nope'); } } });
+  d.onChange(() => n++);
+  await d.load();
+  await markFlag(a);
+  assert.equal(n, 1);
+  a.close(); b.close(); d.close();
+});
+
+test('暫存分頁不收正式分頁的通知，也不送出；進入前後註冊的都擋', async () => {
+  const bus = fakeBus();
+  const { s } = await gated({ channel: bus() });
+  const other = quiet(memoryAdapter(), { channel: bus() });
+  let temp = 0, normal = 0;
+  s.onChange(() => temp++);
+  other.onChange(() => normal++);
+  await markFlag(other);
+  assert.equal(temp, 1, '進入暫存前照常通知');
+  assert.equal((await s.startTemp()).ok, true);
+  const off = s.onChange(() => temp++);
+  await markFlag(other);
+  assert.equal(temp, 1);
+  assert.equal((await markFlag(s)).ok, true);
+  assert.equal(normal, 0);
+  off(); s.close();
+});
+
+test('暫存中的成功和失敗結果都帶模式欄位', async () => {
+  const { s } = await gated();
+  await s.startTemp();
+  const newer = JSON.stringify({ ...createDefault(24), schema_version: '2.0' });
+  const cases = {
+    'patch 參數無效': [() => s.patch(null), 'rejected', /needs a function/],
+    'patch 寫別層旗標': [() => s.patch((w) => w.setFlag('flag_f025_x', true)), 'rejected', /may only write/],
+    'patch 回呼丟錯': [() => s.patch(() => { throw new Error('boom'); }), 'rejected', /boom/],
+    'patch 非同步回呼': [() => s.patch(async () => {}), 'rejected', /synchronous/],
+    'replace 沒確認': [() => s.replace(null), 'rejected', /confirmation/],
+    'replace 壞 JSON': [() => s.replace('{', { confirmed: true }), 'unusable', /./],
+    'replace 較新主版本': [() => s.replace(newer, { confirmed: true }), 'readonly', /./],
+    'importFile 沒確認': [() => s.importFile(fileOf(IMPORTED)), 'rejected', /confirmation/],
+    'importFile 不是檔案': [() => s.importFile({}, { confirmed: true }), 'rejected', /not a file/],
+    'importFile 太大': [() => s.importFile({ size: MAX_IMPORT_BYTES + 1, text: async () => '' }, { confirmed: true }), 'rejected', /too large/],
+    'importFile 讀檔失敗': [() => s.importFile({ size: 1, text: async () => { throw new Error('io'); } }, { confirmed: true }), 'rejected', /io/],
+    'importFile 壞內容': [() => s.importFile(fileOf('{'), { confirmed: true }), 'unusable', /./],
+  };
+  for (const [name, [run, status, reason]] of Object.entries(cases)) {
+    const r = await run();
+    assert.deepEqual([r.ok, r.status, r.temp, r.backend, r.persistent, r.notice], [false, status, true, 'temp', false, SAVE.TEMP_NOTICE], name);
+    assert.match(r.reason, reason, name);
+  }
+});
+
+test('非暫存的失敗結果和沒切換成功的 startTemp 不加模式欄位', async () => {
+  const { s } = session(24);
+  assert.deepEqual(await s.patch(null), { ok: false, status: 'rejected', reason: 'patch needs a function' });
+  assert.deepEqual(await s.importFile({}, { confirmed: true }), { ok: false, status: 'rejected', reason: 'not a file' });
+  assert.deepEqual(await s.startTemp(), { ok: false, status: 'rejected', reason: 'not-needed' });
 });
 
 // ---------- 轉不成文字的錯誤物件 ----------

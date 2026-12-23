@@ -15,6 +15,17 @@
   - 交易沒有成功提交時，`patch()` 的回呼不會再跑一次：同一份結果直接放進記憶體，回傳 `persistent: false`。重新開始、匯入的交易失敗時回報 `unavailable`，原主檔不變。
   - 同一個 session 的讀寫依呼叫順序一件一件做，前一件結束才做下一件，所以降級時不會有寫到一半的內容。`importFile()` 也在呼叫時就排好順序：後面的讀寫會等檔案讀完，再以匯入的內容為準；匯入失敗時照原進度繼續，所以仍要檢查 `ok`。
   - 臨時進度只能由玩家用 `exportFile()`／`importFile()` 明確匯出、匯入。
+  - **降級後，這個分頁看到的可能比正式主檔舊**：別的分頁可能寫了新進度，`load()` 讀不到。要回到正式進度，請重新整理，或開新的 session 再 `load()`。把降級時匯出的檔案匯回去會整份換掉正式主檔（原本的進隔離區），所以要先用新的 session 讀出正式進度，讓玩家比較後再確認。
+- **暫存模式**（`save.startTemp()`）：舊鍵長期讀不到（`legacy-unreadable`）時，讓玩家先用一份暫存存檔玩。
+  - 由樓層在玩家確認後明確呼叫，不會自動開。建議在 `legacy-unreadable` 的畫面放兩個按鈕：「重試」（再呼叫 `load()`）和「暫存遊玩」（確認後呼叫 `startTemp()`）。
+  - 前置條件：這個 session 先遇過 `legacy-unreadable`，而且正式主檔仍是空的，也不是唯讀 session、尚未降級。不符時回 `{ ok: false, status: 'rejected', reason }`，`reason` 是 `not-needed`、`main-exists`、`degraded` 或 `session`。重複呼叫不會重置暫存內容。
+  - 暫存內容只在記憶體，關閉或重新整理分頁就消失。不寫正式主檔（日後舊鍵讀得到時照常匯入）、**完全不讀寫舊鍵**、不廣播、不呼叫 `onStorageIssue`。
+  - `startTemp()` 和讀寫一起依呼叫順序排隊：先送出的照正式流程做完才切換，之後送出的寫進暫存。先送出的寫入如果成功存進主檔，`startTemp()` 會回 `main-exists`。介面仍建議在切換時停用按鈕。
+  - 結果的 `backend`、`persistent`、`temp`、`notice` 反映那次操作實際寫到哪裡。
+  - 暫存分頁不收正式分頁的 `onChange` 通知。
+  - 之後的 `load()`／`patch()`／`replace()`／`importFile()` 都只作用在暫存內容，不論成功或失敗，結果都帶 `temp: true`、`backend: 'temp'`、`persistent: false`，`notice` 一律是 `TEMP_NOTICE`（不是 `STORAGE_NOTICE`）；`storageStatus()` 回 `{ backend: 'temp', temp: true, persistent: false, reason: 'legacy-unreadable', notice }`。`load()` 不再回 `unavailable`。
+  - 保存和帶回：暫存期間用 `exportFile()` 匯出（預設檔名多一個 `-temp`；樓層自己給 `filename` 時不改）。日後舊鍵讀得到時，新的 session 照常匯入舊進度，暫存內容不參與、不合併；玩家確認後才用 `importFile(file, { confirmed: true })` 蓋上去，原本的內容會進隔離區。暫存模式不偵測舊鍵是否恢復（偵測就要讀舊鍵）。
+  - IndexedDB 本身也打不開時走的是上面的既有降級流程（`memory`／`readonly`），不是暫存模式；已降級時 `startTemp()` 回 `degraded`。
 - `schema_version` 在站長宣布改版前一律寫 `"1.0"`。讀到較新的次版本（例如 `"1.3"`）時保留原字串，讀到較新的主版本時只讀不寫。
 
 各層原本的本地鍵怎麼對應到共用存檔，見 [MIGRATION.md](MIGRATION.md)。
@@ -76,6 +87,7 @@ await startFloor();
 | `addCol(delta)`、`addExp(delta)` | 在 `patch` 交易裡加減差額。`delta` 要是整數（否則丟 `TypeError`）；新值要落在 0～`Number.MAX_SAFE_INTEGER`，超出（太小或太大）回傳 `false`、欄位不變，否則寫入並回傳 `true` |
 | `raiseLevel(lv)` | `lv` 要是 1～150 的整數（否則丟 `TypeError`）。只升不降：大於目前等級才寫入並回傳 `true`，小於或等於回傳 `false`。只寫等級，不動 `hp`、`hp_max`。存檔還是佔位（`save_meta.placeholder_player` 為 `true`）時，直接採用傳入的等級（可以比佔位值低），並把旗標設成 `false` |
 | `mergeSkillSlots(slots)` | `slots` 要是陣列，每項是 `{skill_id, proficiency}`，`skill_id` 為非空字串、`proficiency` 為整數（否則丟 `TypeError`）。任一項熟練度不在 0～1000 就回傳 `false`、整批不寫。依 `skill_id` 和既有技能槽合併，已存在的取較大的熟練度，新的依輸入順序接在後面；同一批裡重複的 `skill_id` 也取較大值。存檔裡原本就有重複的 `skill_id` 時，這批有碰到的 ID 會把所有同 ID 項目都寫成同一個最大值，順序和擴充欄位照舊，不合併、不刪除；沒碰到的不動。**有任何改變才回傳 `true`，完全沒變回傳 `false`** |
+| `save.startTemp()`（session 方法，不是 Writer） | 舊鍵讀不到時，玩家同意後開暫存存檔；見上方「暫存模式」 |
 | `enterFloor()`、`clearBoss()` | 只作用在本層。`enterFloor()` 只記錄目前所在樓層，不會解鎖；只有 `clearBoss()` 會解鎖下一層 |
 | `addLastAttackBonus(id)` | 記錄拿到的最後一擊獎勵（LA）ID，只增不減、自動去重；獎勵物品本身仍用 `addItem` 放進背包 |
 
