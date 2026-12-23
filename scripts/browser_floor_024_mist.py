@@ -10,6 +10,8 @@ from pathlib import Path
 SHOTS = WORK_DIR / "batch21-shots"
 MIST = "(() => { let there = false; review24.scene.traverse(o => { if (o.name === 'mist-isles') there = true; }); return there; })()"
 KIT = "(() => { let n = 0; review24.scene.traverse(o => { if (o.isInstancedMesh && o.name.startsWith('causeway:') && o.visible) n += o.count; }); return n; })()"
+# The road underfoot: the plain deck stands from the first frame until the kit takes its place.
+DECK = "(() => { let there = false; review24.scene.traverseVisible(o => { if (o.name.startsWith('causeway:') && (!o.isInstancedMesh || o.count)) there = true; }); return there; })()"
 # Draws and triangles of a frame with and without this scenery (the isles, the kit and the gray boxes), shadows included.
 FRAME = """async () => {
   const mine = [];
@@ -59,6 +61,9 @@ def run(opened):
                 rise = .8 + 2.2 * (y - 1468) / 912 if name.startswith("causeway") else .8
                 page.evaluate(f"test24.player.set({x},{rise},{-y})")
                 page.evaluate(f"test24.face({yaw})")
+                assert page.evaluate(DECK), (level, name, "no road")
+                if name.startswith("causeway") and name != "causeway-far":
+                    page.wait_for_function(KIT + " > 0", timeout=60000)  # half a megabyte that is asked for on arrival
                 page.wait_for_timeout(2500)
                 draws, triangles, whole = page.evaluate(FRAME)[1:]
                 kit = page.evaluate(KIT)
