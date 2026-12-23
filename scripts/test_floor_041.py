@@ -339,6 +339,26 @@ class WhitecatCoast(unittest.TestCase):
         self.assertEqual(after[2], updates[2])
         p.evaluate("f041.warp(0)")
 
+    def test_parts_added_after_the_first_level(self):
+        # Walking while the outer districts load gives a house its level before its parts arrive.
+        counts = self.page.evaluate("""async () => {
+          const T=await import('./three.module.min.js'), {createDetail}=await import('./detail.js')
+          const scene=new T.Scene(), camera=new T.PerspectiveCamera(), detail=createDetail(scene)
+          const box=new T.BoxGeometry(), paint=new T.MeshBasicMaterial()
+          const house=detail.group('house',0,0,0)
+          const add=()=>detail.trim(house,box,true,paint,new T.Matrix4(),new T.Color())
+          const shown=()=>scene.children.reduce((n,o)=>n+(o.isInstancedMesh && o.visible ? o.count : 0),0)
+          const result=[]
+          detail.update(camera)
+          for(let i=0;i<3;i++){
+            add()
+            detail.update(camera)
+            result.push(shown())
+          }
+          return result
+        }""")
+        self.assertEqual(counts, [1, 2, 3])
+
     def test_forest_levels(self):
         p = self.page
         p.evaluate("f041.warp(3)")
