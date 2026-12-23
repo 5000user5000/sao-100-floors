@@ -1,8 +1,9 @@
 ---
 ai_assisted: true
-ai_role: "依本倉庫現有具備合併權之協作者清單與公開子系統貢獻紀錄整理初版名冊；待維護者與各領域代表確認並由真人審校"
-human_reviewed: false
-status: "draft"
+ai_role: "依本倉庫現有具備合併權之協作者清單與公開子系統貢獻紀錄整理名冊；經 @waterdolphinkiller 逐字審校並納入 #660 維護者與領域代表確認結果"
+human_curator: "@waterdolphinkiller"
+human_reviewed: true
+status: "active"
 ---
 
 # 🛡️ 艾恩葛朗特維護者與領域代表名冊（Maintainers & Domain Stewards）
@@ -45,7 +46,7 @@ status: "draft"
 - **子系統領域代表**：採公開登記制，原則上由該共用系統或子領域之主要設計者／長期維護者擔任，經維護者公開共識登記於下表，負責該領域之技術一致性與來源授權複核（如 S16、P11）。
 - **單一樓層領域代表**：涉及特定樓層時，依 [`floors/INDEX.md`](./floors/INDEX.md) 登記之**該層現任層主**即為該樓層領域代表。
 
-### 初始領域對照表（草案，歡迎各領域負責人於 PR 確認或認領補齊）
+### 初始領域對照表（歡迎各領域負責人於 PR 確認或認領補齊）
 
 | 領域／子系統 | 主要範疇 | 領域代表 | 狀態 |
 | :--- | :--- | :--- | :---: |
