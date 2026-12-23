@@ -38,8 +38,8 @@ export function landscape({kit, batch, crops, size, pixels, tree, free, mask,
     exclude(u,v,.3)
   }
 
-  const {vine,lavender}=vineyard(batch)
-  let vines=0, tufts=0
+  const {vine}=vineyard(batch), lavender=[]
+  let vines=0
   // A single trellised row can be cut by a road, station or orchard.
   for(let i=-325;i<-99;i+=2.5) {
     let last
@@ -52,9 +52,12 @@ export function landscape({kit, batch, crops, size, pixels, tree, free, mask,
       }
       const y=elevation(x,z)
       if (crop===1) {
-        lavender(x,y,z,-.45,random()>.5)
-        random() // Keep the scatter sequence independent of the new spikes.
-        tufts++
+        // Two plants to a step close the row into a hedge.
+        const turn=6.28*random(), size=.98+.30*random()
+        for(const s of [-1,1]) {
+          const u=x-.144*s+.10*Math.sin(turn*3+s), v=z+.3*s
+          lavender.push([u,elevation(u,v)-.03,v,size*(1+.09*Math.sin(turn*5+2*s)),turn+2.1*s])
+        }
       } else {
         const k=last ? last.k+1 : 0
         if(k%4===0) {
@@ -69,7 +72,7 @@ export function landscape({kit, batch, crops, size, pixels, tree, free, mask,
     }
   }
   stats.vines=vines
-  stats.lavender=tufts
+  stats.lavender=lavender.length
   for(let z=-94;z<-22;z+=4.65)for(let x=-164;x<-46;x+=4.65) {
     if(crops[index(x,z)]!==3)continue
     tree('lemon',x,z,.89+random()*.18)
@@ -199,4 +202,5 @@ export function landscape({kit, batch, crops, size, pixels, tree, free, mask,
     ruin(x,z,a)
   }
   kit.flush()
+  return {lavender}
 }

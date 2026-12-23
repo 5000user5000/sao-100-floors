@@ -3,6 +3,7 @@ import { isLamp } from './materials/palette.js'
 import {harbour,market as paintMarket,tide,stalls} from './signage.js'
 import {createDetail,edges} from '../detail.js'
 import { vineyard } from './vegetation/vines.js'
+import { lavenderMaterial, lavenderShape } from './vegetation/lavender.js'
 import { cups, bottles } from './tableware.js'
 import { expansionExhibits, modelTools } from './expansion.js'
 import { fruits } from './fruit.js'
@@ -82,7 +83,7 @@ export const catalogue = [
     kit.rod([0,1.03,-1.2],[0,1.03,1.2],.048,0x714433)
     for(let i=0;i<2;i++)row.vine(0,0,i*1.2-.6,0,i)
   }),
-  garden('lavender','薰衣草','Lavender',({kit})=>vineyard(kit).lavender(0,0,0,1,0)),
+  garden('lavender','薰衣草','Lavender',({kit})=>kit.mesh(lavenderShape(0),lavenderMaterial(),0,0,0)),
   ...expansionExhibits,
 ]
 

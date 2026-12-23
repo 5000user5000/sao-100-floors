@@ -1,4 +1,5 @@
 import * as T from '../../three.module.min.js'
+import { blow } from '../wind.js'
 
 // Use the shadowed sunlight already evaluated by Three. Thin edges transmit
 // more light when viewed toward the sun. Branches use the solid atlas corner.
@@ -77,9 +78,25 @@ export function leafMaterial() {
   // sheets of paper when the sun grazes the back side of a card.
   mat.onBeforeCompile = shader => {
     foliageLight(shader,true)
+    blow(shader)
     shader.vertexShader = 'varying vec3 barkPoint;\nvarying vec3 crownNormal;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>',`#include <begin_vertex>
         barkPoint=position;
+        #ifdef USE_INSTANCING
+        {
+          vec3 home=instanceMatrix[3].xyz;
+          float own=home.x*2.7+home.z*3.9, size=length(instanceMatrix[1].xyz), rise=max(0.,position.y-.7);
+          float gust=gustAt(home.xz+position.xz*.5);
+          // The trunk leans a little, the crown more, and each spray trembles alone.
+          float lean=size*(.006+.020*gust+.007*sin(windClock*1.3+own))*pow(rise,1.45);
+          vec3 push=vec3(windWay.x,0.,windWay.y)*lean;
+          if(uv.x>.06){
+            float beat=windClock*(2.3+.8*fract(own))+dot(position,vec3(3.1,2.3,3.7))+own;
+            push+=size*(.012+.045*gust)*vec3(sin(beat),.6*sin(beat*1.31+1.7),cos(beat*.87));
+          }
+          transformed+=windIn(instanceMatrix,push);
+        }
+        #endif
         vec3 radial=position-vec3(0.,2.65,0.);
         radial.y=radial.y*.72+.45;
         #ifdef USE_INSTANCING

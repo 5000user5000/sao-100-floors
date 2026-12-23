@@ -10,6 +10,8 @@ import {stage, milestone, paint, pause, progressive, prebuilt, districtData} fro
 import {debug, englishUI, requestedHour, requestedView, requestedCat, destination, statsRequested, settingsRequested} from './options.js'
 import {lightingPanel} from './lighting-panel.js'
 import {paintLamplight} from './lamplight.js'
+import {windClock} from './assets/wind.js'
+import {chimneySmoke} from './assets/smoke.js'
 import {createTown} from './town-scene.js'
 import {prepareMaterials} from './materials.js'
 import {linkPrograms} from './programs.js'
@@ -60,6 +62,13 @@ stage('foliage')
 const sail = fleet({ T, scene, texture, twilight })
 const {emitOuter, bounce, roughStone} = prepareMaterials(scene, town, stage)
 paintLamplight(scene, town.detail.groups)
+let smoke
+// Every third house keeps a stove. Light them again once the outer streets stand.
+function lightStoves() {
+  if (smoke) { scene.remove(smoke); smoke.dispose() }
+  smoke = chimneySmoke({scene, twilight, chimneys: coast.kit.chimneys.filter((_, i) => i % 3 === 0)})
+}
+lightStoves()
 let hour = 0
 // The button names the light it switches to.
 const lightLabel = () => (englishUI ? ['Dusk', 'Night', 'Day'] : ['黃昏', '夜晚', '白晝'])[hour]
@@ -139,7 +148,7 @@ function tick(now) {
   if (state.closeCat >= 0) view.catCamera(dt)
   syncHerd()
   sky.position.copy(cam.position)
-  water.material.uniforms.t.value = t
+  water.material.uniforms.t.value = windClock.value = t
   sail(t)
   animateHarbour(t)
   extension.animate(t, cam)
@@ -202,6 +211,7 @@ if (progressive) {
   await pause()
   emitOuter()
   paintLamplight(scene, town.detail.groups)
+  lightStoves()
   await linkPrograms(r,scene,cam)
   stage('outer programs')
   for (const tab of tabs) tab.disabled = false

@@ -6,13 +6,15 @@ const {sin, cos, PI, sqrt} = Math
 
 // Soft shading comes from the clump as a whole. Each leaf only tilts it a little.
 // Leaves are single sheets. workshop.js lights both sides of kind 10 alike.
-function finish(position, normal) {
+// sway tells wind.js how the plant gives way.
+function finish(position, normal, sway = 1) {
   const g = new BufferGeometry()
   g.setAttribute('position', new Float32BufferAttribute(position, 3))
   g.setAttribute('normal', new Float32BufferAttribute(normal, 3))
   g.setAttribute('uv', new Float32BufferAttribute(new Float32Array(position.length / 3 * 2), 2))
   g.userData.smoothFinish = true
   g.userData.workshop = 10
+  g.userData.sway = sway
   return g
 }
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -65,44 +67,6 @@ function vine(leaves, turn) {
 }
 export const vines = [vine(24, 0), vine(24, 2.3), vine(24, 4.1)]
 
-// A cushion of narrow leaves under upright stems of lavender. Each flower head is
-// a stack of small whorls that open towards the tip of the stem.
-const stems = Array.from({length: 26}, (_, i) => {
-  const a = i * 2.39996, r = sqrt((i + .5) / 26), lean = .16 + .2 * r
-  return {foot: [.12 * r * cos(a), 0, .22 * r * sin(a)], head: [(.12 * r + lean) * cos(a), .56 + .16 * sin(i * 3.7) - .1 * r, (.24 * r + lean * 1.25) * sin(a)]}
-})
-export const lavenderLeaves = (() => {
-  const position = [], normal = []
-  const blade = (foot, tip, width, face) => {
-    const side = unit(cross(tip.map((n, k) => n - foot[k]), [face[2], .2, -face[0]])).map(n => n * width)
-    const middle = foot.map((n, k) => n * .5 + tip[k] * .5 + (k === 1 ? .04 : 0))
-    const l = middle.map((n, k) => n + side[k]), r = middle.map((n, k) => n - side[k])
-    for (const p of [foot, r, l, l, r, tip]) { position.push(...p); normal.push(...unit([tip[0] * 1.4, .7, tip[2] * 1.4])) }
-  }
-  for (const {foot, head} of stems) blade(foot, head, .011, [head[2], 0, -head[0]])
-  for (let i = 0; i < 30; i++) {
-    const a = i * 2.39996 + .4, r = sqrt((i + .5) / 30)
-    blade([.1 * r * cos(a), 0, .2 * r * sin(a)], [(.1 + .24 * r) * cos(a), .4 - .2 * r + .06 * sin(i * 5.1), (.12 + .36 * r) * sin(a)], .034, [cos(a), 0, sin(a)])
-  }
-  return finish(position, normal)
-})()
-export const lavenderHeads = [0, 1].map(half => {
-  const position = [], normal = []
-  for (let i = half; i < stems.length; i += 2) {
-    const {foot, head} = stems[i], up = unit(head.map((n, k) => n - foot[k] + (k === 1 ? .5 : 0)))
-    for (let k = 0; k < 4; k++) {
-      const y = k * .052 - .03, r = [.03, .038, .034, .024][k], top = y + (k === 3 ? .085 : .062)
-      const rim = [0, 1, 2, 3].map(n => { const a = n * PI / 2 + k * .8 + i; return head.map((h, m) => h + up[m] * y + [cos(a), 0, sin(a)][m] * r) })
-      const tip = head.map((h, m) => h + up[m] * top)
-      for (let n = 0; n < 4; n++) {
-        const a = rim[n], b = rim[(n + 1) % 4], out = unit([a[0] + b[0] - 2 * head[0], .03, a[2] + b[2] - 2 * head[2]])
-        for (const p of [a, tip, b]) { position.push(...p); normal.push(...out) }
-      }
-    }
-  }
-  return finish(position, normal)
-})
-
 // Upright blades from one root, one metre tall.
 function tuft(blades, spread, wide) {
   const position = [], normal = []
@@ -113,7 +77,7 @@ function tuft(blades, spread, wide) {
     const [a0, b0, a1, b1, tip] = [at(0, .8), at(0, -.8), at(.55, 1), at(.55, -1), at(1, 0)]
     for (const p of [a0, b0, a1, a1, b0, b1, a1, b1, tip]) { position.push(...p); normal.push(...unit([dx * .45, .8, dz * .45])) }
   }
-  return finish(position, normal)
+  return finish(position, normal, 3)
 }
 export const reeds = tuft(9, .34, .028)
 
@@ -131,5 +95,5 @@ export const rushes = (() => {
       }
     }
   }
-  return finish(position, normal)
+  return finish(position, normal, 3)
 })()
