@@ -1,5 +1,5 @@
 // 地點、取景與可查看物件。文字依 floors/floor-087/README.md；座標為 three.js（x 東、y 上、z 南，公尺）。
-// MIT（程式）／CC BY-SA 4.0（文字）. ai_assisted: true, human_reviewed: false
+// MIT（程式）／CC BY-SA 4.0（文字）. ai_assisted: true, human_reviewed: true
 const b = (x, y, z = 0) => [x, z, -y];
 const face = ([ax, , az], [bx, , bz]) => Math.atan2(-(bx - ax), -(bz - az));
 const spot = (id, zh, en, at, look, noteZh, noteEn, pitch = 0) => ({ id, name: { zh, en }, at, yaw: face(at, look), pitch, note: { zh: noteZh, en: noteEn } });
