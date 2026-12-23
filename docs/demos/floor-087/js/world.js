@@ -74,11 +74,26 @@ function waterMaterials(sky, uniforms, arrays) {
 /** 只在陰影圖出現的網格：主畫面數量為 0，畫陰影時才放出來。 */
 export function shadowOnly(im) {
   im.castShadow = true;
+  im.frustumCulled = false;                                        // 數量為 0 時算出的包圍球是空的，不能拿來剔除
   im.userData.n = im.count;
   im.count = 0;
   im.onBeforeShadow = () => { im.count = im.userData.n; };
   im.onAfterShadow = () => { im.count = 0; };
   return im;
+}
+
+/** 太陽不動，背光面在陰影圖裡必定被剔除：排到索引後段，畫陰影時不送出。畫面不變，約省 45%。 */
+function sunFirst(o) {
+  const g = o.geometry, I = g.index, p = g.attributes.position, n = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+  const s = SUN_DIR.clone().applyMatrix3(n.clone().transpose()), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), lit = [], dark = [];
+  for (let i = 0; i < I.count; i += 3) {
+    const t = [I.getX(i), I.getX(i + 1), I.getX(i + 2)];
+    a.fromBufferAttribute(p, t[0]); b.fromBufferAttribute(p, t[1]).sub(a); c.fromBufferAttribute(p, t[2]).sub(a);
+    (b.cross(c).dot(s) > 0 ? lit : dark).push(...t);
+  }
+  g.setIndex(new THREE.BufferAttribute(new I.array.constructor([...lit, ...dark]), 1));
+  o.onBeforeShadow = () => g.setDrawRange(0, lit.length);
+  o.onAfterShadow = () => g.setDrawRange(0, Infinity);
 }
 
 export async function createWorld({ renderer, scene, camera, tier, mobile, onProgress = () => {} }) {
@@ -115,6 +130,7 @@ export async function createWorld({ renderer, scene, camera, tier, mobile, onPro
       o.castShadow = !o.name.startsWith('anchor');                 // 上層底面鋼骨稀疏，不投影
       root.add(o);
       freeze(o);
+      if (o.castShadow) sunFirst(o);
     }
   }
 
@@ -155,19 +171,20 @@ export async function createWorld({ renderer, scene, camera, tier, mobile, onPro
     root.add(im);
     return im;
   };
-  const addSet = (node, rows, lod) => {
+  const addSet = (node, rows, lod, caster = node) => {                // caster：投影子用的簡化版
     if (!node.geometry.boundingSphere) node.geometry.computeBoundingSphere();
-    const m = rows.map((r) => matrixOf(r, node)), main = instanced(node, rows.length), cast = lod === 'far' ? null : instanced(node, rows.length);
+    const m = rows.map((r) => matrixOf(r, node)), main = instanced(node, rows.length), cast = lod === 'far' ? null : instanced(caster, rows.length);
     if (cast) shadowOnly(cast);
-    sets.push({ m, lod, main, cast, n: 0, ball: m.map((x) => node.geometry.boundingSphere.clone().applyMatrix4(x)), on: new Uint8Array(rows.length).fill(2) });
+    sets.push({ m, cm: caster === node ? m : rows.map((r) => matrixOf(r, caster)), lod, main, cast, n: 0, ball: m.map((x) => node.geometry.boundingSphere.clone().applyMatrix4(x)), on: new Uint8Array(rows.length).fill(2) });
   };
   for (const [k, rows] of Object.entries(info.inst)) {
     if (!kits[k]) throw new Error(`kit: ${k}`);
-    addSet(kits[k], rows, kits[`${k}_far`] ? 'near' : null);
+    addSet(kits[k], rows, kits[`${k}_far`] ? 'near' : null, kits[`${k}_far`]);
     if (kits[`${k}_far`]) addSet(kits[`${k}_far`], rows, 'far');
   }
+  let houseLod = cfg.houseLod;
   const lodAt = new THREE.Vector3(1e9, 0, 0), frustum = new THREE.Frustum(), pv = new THREE.Matrix4();
-  const inLod = (s, b) => !s.lod || ((b.center.x - lodAt.x) ** 2 + (b.center.z - lodAt.z) ** 2 < cfg.houseLod ** 2) === (s.lod === 'near');
+  const inLod = (s, b) => !s.lod || ((b.center.x - lodAt.x) ** 2 + (b.center.z - lodAt.z) ** 2 < houseLod ** 2) === (s.lod === 'near');
   function cull(all) {
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -240,7 +257,7 @@ export async function createWorld({ renderer, scene, camera, tier, mobile, onPro
       let n = 0;
       s.ball.forEach((b, i) => {
         const dx = b.center.dot(lx) - a, dy = b.center.dot(ly) - bb;
-        if (inLod(s, b) && Math.abs(dx) < R + b.radius && Math.abs(dy) < R + b.radius) s.cast.setMatrixAt(n++, s.m[i]);
+        if (Math.abs(dx) < R + b.radius && Math.abs(dy) < R + b.radius) s.cast.setMatrixAt(n++, s.cm[i]);
       });
       s.cast.userData.n = n;
       s.cast.visible = n > 0;
@@ -299,6 +316,7 @@ export async function createWorld({ renderer, scene, camera, tier, mobile, onPro
     update(dt, p, fwd, wind, live) {
       uniforms.uTime.value += dt;
       uniforms.uWind.value = wind;
+      houseLod = live ? Math.min(90, cfg.houseLod) : cfg.houseLod;  // 角色本身約 17 萬面（含陰影），由遠處房屋補回來
       updateLod(p);
       cull();
       if (++frame % cfg.every === 0) updateShadow(p, fwd);

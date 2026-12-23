@@ -34,6 +34,9 @@ export const THINGS = [
   { id: 'gate', at: b(-64, -687.6, 1), range: 5, name: { zh: '轉移門', en: 'Teleport Gate' }, act: { zh: '查看', en: 'Look at' },
     text: { zh: ['踏出銀棲鎮的轉移門，爐火的暖光還留在簷下；你腳下的銀白鋼面迎著冷風，在深藍天幕下節節折起，直至成為摺鋼聖殿。', '打開「前往地點」選單，可以直接到其他地方。'],
       en: ['Step out of the gate: the hearth light stays under the eaves, and the silver steel at your feet folds upward in the cold wind until it becomes the sanctum.', 'Open the Places menu to visit somewhere else.'] } },
+  { id: 'board', needs: 'board', at: b(-49, -668.5), ry: -.35, range: 3.4, name: { zh: '任務佈告欄', en: 'Quest Board' }, act: { zh: '查看', en: 'Read' },
+    text: { zh: ['《折痕之下》：為承脊工坊找回斷谷裡的舊構件。', '《最遠的屋簷》：協助居民修復城外的觀景平台。', '這裡只有告示，任務尚未製作。'],
+      en: ['“Beneath the Creases”: recover old parts from the canyon for the Spinebearer Workshop.', '“The Farthest Eave”: help the townsfolk restore the lookout outside the town.', 'These are notices only; the quests are not built yet.'] } },
   { id: 'lookout', at: b(14.2, -560.5, 1.6), range: 6, name: { zh: '最遠的屋簷', en: 'The Farthest Eave' }, act: { zh: '查看', en: 'Look at' },
     text: { zh: ['城外的觀景平台。從這裡可以回望整片折鋼地景。', '下方是千層斷谷。通往天工遺庭的谷底支路還沒有製作，請從地點選單前往。'],
       en: ['A lookout outside the town, open to the whole folded landscape.', 'Below lies the Thousand-Layer Canyon. The side route along its floor to the Lost Court is not built yet; use the Places menu.'] } },
@@ -50,11 +53,11 @@ export const THINGS = [
     text: { zh: ['護欄外就是雲海。鉚接立柱撐起第 88 層的底板，遠處的鋼骨由人工天幕遮去。'], en: ['Clouds begin beyond the rail. Riveted columns carry the slab of Floor 88; the artificial sky hides the distant steel.'] } }
 ];
 
-// 鎮民使用第 24 層公開的低面數模型（CC BY-SA 4.0），維恩、莉雅、艾德里克的專屬造型尚未製作
+// 鎮民使用第 24 層公開的低面數模型（CC BY-SA 4.0）；fine：電腦中、高畫質改用的共用模型。維恩、莉雅、艾德里克的專屬造型尚未製作
 export const FOLK = [
   { id: 'lia', file: 'folk_matron_low', at: b(-31.5, -668.5), look: b(-45, -684), name: { zh: '莉雅・旅店管理者', en: 'Lia, innkeeper' },
     text: { zh: ['「歡迎來到銀棲鎮。鎮子躲在大鋼板的背風面，出了屋簷風就大了。」', '「補給、修理和前線消息都在這條街上。」'], en: ['“Welcome to Silver Roost. The plate keeps the wind off us; past the eaves it bites.”', '“Supplies, repairs and front-line news are all on this street.”'] } },
-  { id: 'veyn', file: 'folk_elder_man_low', at: b(-22, -681), look: b(-36, -686), name: { zh: '維恩・工匠', en: 'Veyn, artisan' },
+  { id: 'veyn', file: 'folk_elder_man_low', fine: { url: '../floor-001/models/npc_blacksmith.glb', scale: 1.042 }, at: b(-22, -681), look: b(-36, -686), name: { zh: '維恩・工匠', en: 'Veyn, artisan' },
     text: { zh: ['「厚重的鋼材硬撐，反而容易裂。聖殿把力分到每一道折面，所以還站著。」', '「對付守衛也一樣：別只打正面，看它何時轉向、哪裡露出空隙。」'], en: ['“Thick steel that only resists will crack. The sanctum shares the load between its folds, so it still stands.”', '“Guardians are the same. Do not just hit the front; watch when it turns and what it leaves open.”'] } },
   { id: 'edric', file: 'folk_guard_low', at: b(1.6, -631), look: b(3, -650), name: { zh: '艾德里克・攻略玩家', en: 'Edric, clearer' },
     text: { zh: ['「過了橋就是銀蝕平原，沿著路走會到聖殿。」', '「鋼板之間有落差，跳得上去。斷谷可別往下跳。」'], en: ['“Cross the bridge and you are on the plain. Follow the road to the sanctum.”', '“The plates sit at different heights, but you can jump them. Not the canyon, though.”'] } },
