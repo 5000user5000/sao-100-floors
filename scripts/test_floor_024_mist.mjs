@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createLand } from '../docs/demos/floor-024/land.js';
 import { createCity } from '../docs/demos/floor-024/city-map.js';
-import { mapData, createMapState } from '../docs/demos/floor-024/map-state.js';
+import { mapData, createMapState, distanceToLine } from '../docs/demos/floor-024/map-state.js';
 import { slide } from '../docs/demos/floor-024/walk.js';
 import { speeds, wish } from '../docs/demos/floor-024/mover.js';
-import { fogAt, fogPeak, nearestBuoy, buoys, lower } from '../docs/demos/floor-024/mist-isles.js';
+import { mistPack } from '../docs/demos/floor-024/wild-places.js';
+import { dressing, fogAt, fogPeak, nearestBuoy, buoys, lower } from '../docs/demos/floor-024/mist-isles.js';
 import { wanted } from '../docs/demos/floor-024/ambient.js';
 
 const read = name => JSON.parse(readFileSync(new URL('../docs/demos/floor-024/world/'+name+'.json',import.meta.url)));
@@ -48,13 +49,82 @@ test('both outer roads can be walked from the isles to the old town and the duel
   follow(west,[[1800,943],[418,699]]);
   assert.ok(land.stand(west.x,-west.z) !== null);
 });
-test('the mounds of the three satellite isles are solid and the bridges still end on the isles', () => {
-  for (const [x,y] of [[1813.7,953.7],[1819.3,953.5],[1883.8,954.4],[1889.3,953.5],[1847.8,974.1],[1853.4,968.5]]) assert.equal(land.stand(x,y),null,x+','+y);
+const dressed = dressing(land), solids = dressed.filter(p => p.radius);
+test('plume grass and rocks stand on the rims of all four isles, solid where they are large', () => {
+  const isles = [place.outline,...land.stops.filter(s => s.surface === 'mist').map(s => s.polygon)];
+  assert.equal(isles.length,4);
+  for (const ring of isles) {
+    const [cx,cy] = [0,1].map(k => ring.reduce((sum,p) => sum+p[k],0)/ring.length), half = Math.max(...ring.map(p => p[0]))-cx;
+    const mine = dressed.filter(({center:[x,y]}) => Math.hypot(x-cx,y-cy) < half);
+    assert.ok(mine.some(p => p.kind === 'Plume') && mine.some(p => p.kind.startsWith('Rock')),cx+','+cy);
+    // Only in the outer half, so the middle stays open.
+    for (const {kind,center:[x,y]} of mine) assert.ok(Math.hypot(x-cx,y-cy) > half*.48,`${kind} ${x}, ${y}`);
+  }
+  for (const {kind,radius,center:[x,y]} of dressed) {
+    if (kind.startsWith('Rock')) assert.ok(radius > 0,`${kind} ${x}, ${y}`);
+    if (radius) assert.equal(land.stand(x,y),null,`${kind} ${x}, ${y}`);
+  }
   for (const [x,y] of [[1815.5,950],[1886,950],[1850,972]]) assert.ok(land.stand(x,y) !== null,'isle ground '+x+','+y);
 });
-test('the mound the north road crosses is two solid halves, one on each side, and the road between them stays open', () => {
-  for (const [x,y] of [[1845.05,974.35],[1842.58,972.05]]) assert.equal(land.stand(x,y),null,x+','+y);
-  assert.ok(land.stand(1843.8,973.2) !== null,'the road runs between the halves');
+test('a rock is as wide as its collision and the props fit their budget', () => {
+  const bytes = readFileSync(new URL('../docs/demos/floor-024/mist.glb',import.meta.url));
+  const gltf = JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
+  const parts = name => gltf.meshes[gltf.nodes.find(n => n.name === name).mesh].primitives;
+  const triangles = name => parts(name).reduce((sum,p) => sum+gltf.accessors[p.indices].count/3,0);
+  for (const {kind,radius,size} of dressed.filter(p => p.kind.startsWith('Rock'))) {
+    const {min,max} = gltf.accessors[parts(kind)[0].attributes.POSITION], wide = [0,2].map(k => (max[k]-min[k])/2*size);
+    assert.ok(radius < Math.max(...wide)+.08 && radius > Math.min(...wide)-.08,`${kind} ${radius} for ${wide.map(v => v.toFixed(2))}`);
+  }
+  // The rocks and the grass they replace had 5,808 triangles near and 2,700 far.
+  const sum = end => dressed.reduce((all,{kind}) => all+triangles(kind+end)+(!end && kind !== 'Plume' ? triangles(kind.replace('Rock','Sprigs')) : 0),0);
+  assert.ok(sum('') <= 5808 && sum('_Low') <= 2700,`${sum('')} ${sum('_Low')}`);
+});
+test('arrival, stone, roads and monsters keep their room', () => {
+  const lines = [...land.roads.filter(r => r.surface === 'mist' || /mist-isles/.test(r.id)).map(r => r.points)];
+  assert.ok(lines.length >= 5);
+  const spawns = mistPack(land).pool;
+  for (const {kind,center:[x,y],size,radius = 0} of dressed) {
+    const name = `${kind} ${x}, ${y}`, wide = Math.max(radius,kind === 'Plume' ? .5*size : 0);
+    assert.ok(Math.hypot(x-place.stone[0],y-place.stone[1]) > 2.5+radius,name+' at the stone');
+    assert.ok(Math.hypot(x-place.arrive[0],y-place.arrive[1]) > 3+radius,name+' at the arrival spot');
+    for (const points of lines) assert.ok(distanceToLine([x,y],points) > 1.3+radius,name+' on a road');
+    for (const {at:[px,pz],stroll,kind:foe} of spawns) assert.ok(Math.hypot(x-px,-y-pz) > stroll+(foe === 'slime' ? .5 : 0)+wide-.3,`${name} in the way of a ${foe}`);
+  }
+});
+test('nobody gets stuck between the rocks: every spot on the isles is joined to the middle, and a push out of any gap works', () => {
+  const step = .1, seen = new Set(), key = (i,j) => i*100000+j, open = [];
+  const free = (i,j) => land.stand(i*step,j*step) !== null;
+  const rings = [place.outline,...land.stops.filter(s => s.surface === 'mist').map(s => s.polygon)];
+  const visit = (i,j) => { if (!seen.has(key(i,j)) && free(i,j)) { seen.add(key(i,j)); open.push([i,j]); } };
+  visit(18480,9445);
+  while (open.length) {
+    const [i,j] = open.pop();
+    if (i < 18080 || i > 18940 || j < 9300 || j > 9790) continue;
+    for (const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]) visit(i+a,j+b);
+  }
+  for (const ring of rings) {
+    const [xs,ys] = [0,1].map(k => ring.map(p => p[k]));
+    for (let i=Math.ceil(Math.min(...xs)/step);i<=Math.max(...xs)/step;i++) for (let j=Math.ceil(Math.min(...ys)/step);j<=Math.max(...ys)/step;j++)
+      if (free(i,j)) assert.ok(seen.has(key(i,j)),`cut off at ${(i*step).toFixed(1)}, ${(j*step).toFixed(1)}`);
+  }
+  let tried = 0;
+  for (const {center:[x,y],radius} of solids) for (let k=0;k<12;k++) {
+    const a = k*Math.PI/6, p = {x:x+(radius+.8)*Math.cos(a),z:-(y+(radius+.8)*Math.sin(a))};
+    if (land.stand(p.x,-p.z) === null) continue;
+    // Straight at the solid for two seconds, then some way must lead at least a metre off.
+    for (let i=0;i<40;i++) walk(p,Math.atan2(-y-p.z,p.x-x));
+    assert.ok(land.stand(p.x,-p.z) !== null);
+    const out = Math.max(...Array.from({length:16},(_,d) => {
+      const q = {...p};
+      for (let i=0;i<20;i++) walk(q,d*Math.PI/8);
+      return Math.hypot(q.x-p.x,q.z-p.z);
+    }));
+    assert.ok(out > 1,`held at ${p.x.toFixed(2)}, ${(-p.z).toFixed(2)}`);
+    tried++;
+  }
+  assert.ok(tried > 100,String(tried));
+});
+test('the north road crosses its isle without anything in the way', () => {
   const north = {x:1850,z:-967};
   follow(north,[[1843.8,973.2],[1838,980]]);
   assert.ok(land.stand(north.x,-north.z) !== null);
@@ -104,19 +174,12 @@ test('the bridgehead lamp posts stand outside the 2.6 m walkway, and the bend bu
   assert.ok(Math.hypot(1850+bx-1800,(950-bz)-943) > 5);
 });
 
-test('the low turf mounds on the satellite isles are walked over: the ground rises smoothly to their tops', () => {
-  const mounds = land.props.filter(p => p.kind === 'mound');
-  assert.equal(mounds.length,6);
-  for (const {center:[x,y],rise,reach} of mounds) {
-    const top = land.stand(x,y,.8+rise);
-    assert.ok(Math.abs(top-(.8+rise)) < 1e-9,'top of '+x+','+y+': '+top);
-    assert.ok(land.stand(x,y) !== null,'reachable from the isle level');
-    assert.equal(land.stand(x+reach+.1,y),.8,'flat beyond the mound');
-    // No step is higher than a walker climbs.
-    for (let d = 0; d < reach; d += .05) assert.ok(Math.abs(land.bump(x+d,y)-land.bump(x+d+.05,y)) < .05);
-  }
-  // From the west bridge landing straight over a mound to the far side, following the ground.
-  const p = {x:1811,z:-947.4};
-  follow(p,[[1812.56,945.94],[1816.54,945.32],[1815.5,950]]);
-  assert.ok(land.stand(p.x,-p.z) !== null);
+test('a low mound ({rise, reach} on a prop) is walked over: the ground rises smoothly to its top', () => {
+  const [x,y] = [1850,972], rise = .32, reach = 1.1;
+  const hilly = createLand({...data,routes:data.routes.map(r => r.stops?.[0].name !== '北島' ? r
+    : {...r,stops:[{...r.stops[0],props:[{kind:'mound',center:[x,y],rise,reach}]}]})},city);
+  assert.ok(Math.abs(hilly.stand(x,y,.8+rise)-(.8+rise)) < 1e-9);
+  assert.equal(hilly.stand(x+reach+.1,y),.8,'flat beyond the mound');
+  // No step is higher than a walker climbs.
+  for (let d = 0; d < reach; d += .05) assert.ok(Math.abs(hilly.bump(x+d,y)-hilly.bump(x+d+.05,y)) < .05);
 });
