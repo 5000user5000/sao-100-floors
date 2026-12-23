@@ -17,7 +17,7 @@
 
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import { getFloor15Height } from './world-assets.js';
+import { getFloor15Height, extractGlbInstancedAsset, extractFloor15InstancedModel } from './world-assets.js';
 
 // Deterministic seeded PRNG (Mulberry32) so biome layouts are repeatable & stratified
 function createSeededRng(seed = 15015) {
@@ -78,17 +78,38 @@ const NICHE_COORDS = [
   [-44, -78], [-45, 6], [-44, 92], [45, -48]
 ];
 
+function isNearSteepDrop(x, z, r = 4.2, maxDiff = 2.2) {
+  const cy = getFloor15Height(x, z);
+  const h1 = getFloor15Height(x + r, z);
+  const h2 = getFloor15Height(x - r, z);
+  const h3 = getFloor15Height(x, z + r);
+  const h4 = getFloor15Height(x, z - r);
+  return (Math.max(cy, h1, h2, h3, h4) - Math.min(cy, h1, h2, h3, h4)) > maxDiff;
+}
+
 /** Semantic exclusion mask: keeps roads, ramps, bridges, cableway, safe-zone town decks & landmarks clear */
 function isExcludedPlacement(x, z, allowShore = false) {
   const rad = Math.hypot(x, z);
-  if (rad > 194) return true;
+  if (rad > 322) return true;
 
-  // 1. Brinehold Main Town Plaza & Buildings (+32m West Plateau)
-  if (x > -140 && x < -50 && z > -46 && z < 50) return true;
+  // 1. Brinehold Main Town Plaza & Buildings (+32m West Plateau, extended south to clear cliff rim)
+  if (x > -140 && x < -50 && z > -46 && z < 60) return true;
   // 2. East Saltledge Village, Caravan Hall, Smokehouse & Salt Pans (+28m East)
-  if (x > 50 && x < 96 && z > -24 && z < 26) return true;
-  // 3. North Anchorpost Vanguard Base (+22m)
-  if (Math.hypot(x - 44, z + 124) < 23) return true;
+  if (x > 50 && x < 96 && z > -24 && z < 36) return true;
+  // 2b. Outer Circular Disc Towns, Markets, Windmills, Ruins & Roads (R<=320m)
+  if (Math.hypot(x + 198, z) < 42) return true;
+  if (Math.hypot(x + 258, z + 36) < 22) return true;
+  if (Math.hypot(x + 285, z - 34) < 16) return true;
+  if (Math.hypot(x + 170, z + 135) < 30) return true;
+  if (Math.hypot(x + 115, z + 212) < 28) return true;
+  if (Math.hypot(x + 195, z - 165) < 34) return true;
+  if (Math.hypot(x - 216, z - 10) < 44) return true;
+  if (Math.hypot(x - 166, z + 144) < 30) return true;
+  if (Math.hypot(x - 166, z - 144) < 30) return true;
+  if (Math.hypot(x - 225, z - 212) < 20) return true;
+  if (Math.hypot(x, z - 212) < 20) return true;
+  // 3. North Anchorpost Vanguard Base (+22m shifted cleanly east of Ramp C)
+  if (Math.hypot(x - 48.5, z + 121.0) < 18) return true;
   // 4. East Cliffline Timber Catwalk, Spawn Platform (x=78, z=-64) & Suspension Bridge Corridor
   if (x >= 64 && x <= 86 && z <= -28 && z >= -122) return true;
   // 5. Main Triple Suspension Cableway Corridor & Stations
@@ -117,10 +138,17 @@ function isExcludedPlacement(x, z, allowShore = false) {
 }
 
 /**
- * Injects canonical global_wind_vector_xyz ([8.0, 0.4, 1.2]) into any InstancedMesh vegetation material.
- * Roots at local y = 0 stay locked while upper canopies/blades lean downwind and flutter in traveling gusts.
+ * Injects canonical global_wind_vector_xyz ([8.0, 0.4, 1.2]) into any InstancedMesh vegetation material,
+ * plus optional Floor-041-style curved canopy backlit light scattering synced to uDusk.
  */
-function applyWindShader(material, windUniforms, { bendStrength = 0.35, flutterStrength = 0.14, heightScale = 3.0, key = 'v1' } = {}) {
+function applyWindShader(material, windUniforms, {
+  bendStrength = 0.35,
+  flutterStrength = 0.14,
+  heightScale = 3.0,
+  canopyScatter = false,
+  duskUniform = null,
+  key = 'v1'
+} = {}) {
   material.customProgramCacheKey = () => `floor015-wind-veg-${key}`;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWindTime = windUniforms.uTime;
@@ -129,6 +157,7 @@ function applyWindShader(material, windUniforms, { bendStrength = 0.35, flutterS
     shader.uniforms.uBendStrength = { value: bendStrength };
     shader.uniforms.uFlutterStrength = { value: flutterStrength };
     shader.uniforms.uHeightScale = { value: heightScale };
+    if (canopyScatter) shader.uniforms.uDusk = duskUniform || { value: 0.0 };
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -150,7 +179,7 @@ function applyWindShader(material, windUniforms, { bendStrength = 0.35, flutterS
           #else
             vec3 f15Origin = ( modelMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
           #endif
-          float f15H = clamp( position.y / max( uHeightScale, 0.1 ), 0.0, 1.4 );
+          float f15H = clamp( (position.y + ${canopyScatter ? '0.6' : '0.0'}) / max( uHeightScale, 0.1 ), 0.0, 1.4 );
           float f15Flex = f15H * f15H;
           vec2 f15WindXZ = uGlobalWind.xz * uWindMult;
           float f15WindLen = max( length( f15WindXZ ), 0.001 );
@@ -166,25 +195,134 @@ function applyWindShader(material, windUniforms, { bendStrength = 0.35, flutterS
           transformed.y += ( uGlobalWind.y * 0.03 * f15Gust - abs( f15Push ) * 0.14 ) * f15Flex;
         }`
       );
+
+    if (canopyScatter) {
+      shader.fragmentShader =
+        'uniform float uDusk;\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `outgoingLight = mix(outgoingLight, diffuseColor.rgb * mix(vec3(1.14, 1.05, 1.04), vec3(0.56, 0.36, 0.54), uDusk), 0.48);
+          #include <opaque_fragment>`
+        );
+    }
   };
   return material;
+}
+
+/** Floor-041-style Canvas 2D Painted Foliage Cutout Sprays (sunlit outer tips + cool undersides) */
+function makePaintedCanopyTexture(kind = 'pine') {
+  let seed = kind === 'pine' ? 4101 : (kind === 'flower' ? 4109 : 4105);
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const n = 512;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = n;
+  const c = cv.getContext('2d');
+
+  const palettes = {
+    pine:   ['#133432', '#1b473a', '#245d42', '#377346', '#568d4b', '#84ab58', '#b7cc7a'],
+    shrub:  ['#1d3b32', '#284f3b', '#386843', '#4f7f47', '#6f984f', '#9cb562', '#cbd889'],
+    flower: ['#204637', '#336243', '#4b7e4c', '#b35c74', '#d87b92', '#f2a8b8', '#fff0e2']
+  };
+  const colors = palettes[kind] || palettes.pine;
+  const isFlower = kind === 'flower';
+
+  const tufts = [];
+  const tuftCount = isFlower ? 64 : 80;
+  for (let i = 0; i < tuftCount; i++) {
+    const a = i * 2.39996;
+    const u = Math.sqrt(rnd());
+    const r = (0.84 + 0.14 * Math.sin(a * 4)) * u;
+    tufts.push({
+      x: 256 + 196 * r * Math.cos(a),
+      y: 270 + 172 * r * Math.sin(a)
+    });
+  }
+  tufts.sort((a, b) => b.y - a.y);
+
+  for (const { x, y } of tufts) {
+    const light = Math.max(0, Math.min(4, Math.floor((1 - y / 490) * 4.2 + 0.72 * rnd())));
+    const strokes = isFlower ? 32 : 40;
+    for (let i = 0; i < strokes; i++) {
+      const a = i * 2.39996;
+      const l = Math.sqrt(rnd()) * 54;
+      const p = x + Math.cos(a) * l;
+      const q = y + Math.sin(a) * l;
+      const k = Math.max(0, Math.min(6, Math.round(light + 1.25 * rnd() - 0.55 + (0.42 - Math.sin(a)) * 0.72)));
+      c.fillStyle = colors[k];
+      c.beginPath();
+      if (isFlower && k >= 3) {
+        const rad = 5 + 8 * rnd();
+        for (let j = 0; j < 5; j++) {
+          const t = a + j * 1.257;
+          c.moveTo(p, q);
+          c.quadraticCurveTo(p + Math.cos(t - 0.5) * rad * 1.5, q + Math.sin(t - 0.5) * rad * 1.5, p + Math.cos(t) * rad, q + Math.sin(t) * rad);
+          c.quadraticCurveTo(p + Math.cos(t + 0.5) * rad * 0.9, q + Math.sin(t + 0.5) * rad * 0.9, p, q);
+        }
+      } else {
+        const rad = kind === 'pine' ? (10 + rnd() * 14) : (12 + rnd() * 14);
+        const spread = kind === 'pine' ? 0.44 : 0.68;
+        c.moveTo(p, q);
+        c.quadraticCurveTo(p + rad * Math.cos(a - spread), q + rad * Math.sin(a - spread), p + rad * 1.52 * Math.cos(a), q + rad * 1.52 * Math.sin(a));
+        c.quadraticCurveTo(p + rad * Math.cos(a + spread * 0.85), q + rad * Math.sin(a + spread * 0.85), p, q);
+      }
+      c.fill();
+      if (isFlower && k >= 4 && i % 3 === 0) {
+        c.fillStyle = '#ffe59c';
+        c.fillRect(p - 1.8, q - 1.8, 3.6, 3.6);
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** Floor-041-style Parabolic-Normal Curved Foliage Plume (scatters light smoothly from every angle!) */
+function buildParabolicPlumeGeo() {
+  const plume = new THREE.PlaneGeometry(1, 1, 3, 3);
+  const pos = plume.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    pos.setZ(i, 0.18 - 0.64 * (x * x + y * y));
+  }
+  plume.computeVertexNormals();
+  return plume;
 }
 
 /* ============================================================================
  * MERGED ECOLOGICAL GEOMETRY BUILDERS (1 DRAW CALL PER SPECIES!)
  * ============================================================================ */
 function buildPineTrunkGeo() {
-  const trunk = new THREE.CylinderGeometry(0.16, 0.34, 4.4, 6, 3);
-  trunk.translate(0.14, 2.2, 0.02);
+  const parts = [];
+  const trunk = new THREE.CylinderGeometry(0.15, 0.34, 4.8, 7, 4);
+  trunk.translate(0.14, 2.4, 0.02);
   // Subtle coastal wind-swept trunk lean toward +X
   const pos = trunk.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);
-    const t = Math.max(0, y / 4.4);
-    pos.setX(i, pos.getX(i) + t * t * 0.48);
+    const t = Math.max(0, y / 4.8);
+    pos.setX(i, pos.getX(i) + t * t * 0.52);
   }
   trunk.computeVertexNormals();
-  return trunk;
+  parts.push(trunk);
+
+  // 4 sculpted coastal pine boughs reaching outward into the parabolic foliage crown
+  const boughs = [
+    [0.65, 3.35, 0.45, 0.62, 0.35],
+    [-0.45, 3.65, -0.52, -0.58, -0.42],
+    [0.52, 4.15, -0.48, 0.55, -0.45],
+    [-0.38, 4.35, 0.55, -0.48, 0.46]
+  ];
+  boughs.forEach(([bx, by, bz, rx, rz]) => {
+    const br = new THREE.CylinderGeometry(0.06, 0.13, 1.75, 5, 1);
+    br.rotateZ(rx);
+    br.rotateX(rz);
+    br.translate(bx, by, bz);
+    parts.push(br);
+  });
+  return mergeParts(parts);
 }
 
 function buildPineCanopyGeo() {
@@ -333,7 +471,7 @@ function buildSeabirdGeo() {
 /* ============================================================================
  * MAIN FLOOR 015 ECOLOGY SYSTEM BUILDER
  * ============================================================================ */
-export function buildFloor15Ecology(scene, mats) {
+export function buildFloor15Ecology(scene, mats, { addCircleCollider = null } = {}) {
   const rng = createSeededRng(15015);
   const dummy = new THREE.Object3D();
   const colorTmp = new THREE.Color();
@@ -365,6 +503,7 @@ export function buildFloor15Ecology(scene, mats) {
     }
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.computeBoundingSphere();
     im.castShadow = castShadow;
     im.receiveShadow = receiveShadow;
     im.userData.skipBloomOcclusion = skipBloomOcclusion;
@@ -393,8 +532,8 @@ export function buildFloor15Ecology(scene, mats) {
       const y = getFloor15Height(x, z);
       const slope = sampleSlope(x, z);
 
-      // Coastal pines on highland ridges, East Cliffline leeward slopes & outer canyon rim
-      if (y >= 19.5 && y <= 46.0 && slope < 0.36 && pineList.length < 115) {
+      // Coastal pines on flat highland ridges (never on steep cliff rims!)
+      if (y >= 19.5 && y <= 46.0 && slope < 0.14 && !isNearSteepDrop(x, z, 4.2, 2.2) && pineList.length < 115) {
         // Favor cliffline east slopes & rim ridges with natural clumping
         const cluster = Math.sin(x * 0.045) * Math.cos(z * 0.045);
         if (cluster > -0.25 && rng() < 0.56) {
@@ -408,7 +547,7 @@ export function buildFloor15Ecology(scene, mats) {
         }
       }
       // Coastal cliff shrubs on windward ridges & sloped terraces
-      if (y >= 14.0 && y <= 44.0 && slope < 0.48 && shrubList.length < 170) {
+      if (y >= 14.0 && y <= 44.0 && slope < 0.26 && shrubList.length < 170) {
         if (rng() < 0.42) {
           const sc = 0.68 + rng() * 0.85;
           shrubList.push({
@@ -462,14 +601,14 @@ export function buildFloor15Ecology(scene, mats) {
       const slope = sampleSlope(x, z);
       const absX = Math.abs(x);
 
-      // Columnar basalt reef clusters hugging canyon cliff bases & scattered tidal shoals
-      if (y >= -0.2 && y <= 7.5 && (absX > 22 || Math.hypot(x, z - 54) < 30) && reefList.length < 140) {
+      // Columnar basalt reef clusters grounded strictly on flat tidal shoals (never floating on vertical cliff slopes!)
+      if (y >= -0.2 && y <= 2.2 && slope < 0.28 && (absX > 22 || Math.hypot(x, z - 54) < 30) && reefList.length < 140) {
         if (rng() < 0.46) {
-          const sc = 0.65 + rng() * 1.05;
+          const sc = 0.65 + rng() * 0.95;
           reefList.push({
-            x, y: y - 0.22, z,
+            x, y: y - 0.30, z,
             ry: rng() * Math.PI * 2,
-            sx: sc, sy: sc * (0.75 + rng() * 0.65), sz: sc
+            sx: sc, sy: sc * (0.72 + rng() * 0.55), sz: sc
           });
         }
       }
@@ -486,24 +625,63 @@ export function buildFloor15Ecology(scene, mats) {
       }
     }
   }
+  // Natural basalt reef clusters ringing South Bell-Buoy Atoll [0, 212] (0 extra DC!)
+  for (let i = 0; i < 14; i++) {
+    const ang = (i / 14) * Math.PI * 2 + (rng() - 0.5) * 0.22;
+    const rad = 14.0 + rng() * 8.0;
+    const rx = Math.cos(ang) * rad;
+    const rz = 212 + Math.sin(ang) * rad;
+    if (Math.abs(rx) < 5.0 && rz < 212) continue; // keep causeway clear
+    const ry = getFloor15Height(rx, rz);
+    const sc = 0.85 + rng() * 0.75;
+    reefList.push({
+      x: rx, y: ry - 0.32, z: rz,
+      ry: rng() * Math.PI * 2,
+      sx: sc, sy: sc * (0.78 + rng() * 0.48), sz: sc
+    });
+  }
 
   // --------------------------------------------------------------------------
-  // 2. INSTANCED VEGETATION & LANDFORM MESHES (WITH GLOBAL WIND VERTEX SHADER)
+  // 2. INSTANCED VEGETATION & LANDFORM MESHES (FLOOR 041 PARABOLIC FOLIAGE + GLOBAL WIND!)
   // --------------------------------------------------------------------------
+  const duskUniform = mats.duskUniform || { value: 0.0 };
+  const reflectedDetails = [];
+  const plumeGeo = buildParabolicPlumeGeo();
+
   const pineTrunkMat = applyWindShader(
-    new THREE.MeshStandardMaterial({ color: 0x5c4636, roughness: 0.90, metalness: 0.02 }),
+    new THREE.MeshStandardMaterial({ color: 0x624837, roughness: 0.88, metalness: 0.02 }),
     windUniforms,
-    { bendStrength: 0.20, flutterStrength: 0.03, heightScale: 6.2, key: 'pine-trunk' }
+    { bendStrength: 0.18, flutterStrength: 0.03, heightScale: 6.2, key: 'pine-trunk' }
   );
-  const pineCanopyMat = applyWindShader(
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84, metalness: 0.02 }),
+  const pinePlumeMat = applyWindShader(
+    new THREE.MeshLambertMaterial({
+      map: makePaintedCanopyTexture('pine'),
+      alphaTest: 0.32,
+      side: THREE.DoubleSide,
+      emissive: 0x16221c
+    }),
     windUniforms,
-    { bendStrength: 0.34, flutterStrength: 0.10, heightScale: 6.8, key: 'pine-canopy' }
+    { bendStrength: 0.24, flutterStrength: 0.08, heightScale: 2.2, canopyScatter: true, duskUniform, key: 'pine-plume' }
   );
-  const shrubMat = applyWindShader(
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, metalness: 0.02 }),
+  const shrubPlumeMat = applyWindShader(
+    new THREE.MeshLambertMaterial({
+      map: makePaintedCanopyTexture('shrub'),
+      alphaTest: 0.31,
+      side: THREE.DoubleSide,
+      emissive: 0x18211a
+    }),
     windUniforms,
-    { bendStrength: 0.24, flutterStrength: 0.12, heightScale: 1.4, key: 'shrub' }
+    { bendStrength: 0.20, flutterStrength: 0.09, heightScale: 1.4, canopyScatter: true, duskUniform, key: 'shrub-plume' }
+  );
+  const flowerPlumeMat = applyWindShader(
+    new THREE.MeshLambertMaterial({
+      map: makePaintedCanopyTexture('flower'),
+      alphaTest: 0.31,
+      side: THREE.DoubleSide,
+      emissive: 0x22171d
+    }),
+    windUniforms,
+    { bendStrength: 0.26, flutterStrength: 0.11, heightScale: 1.2, canopyScatter: true, duskUniform, key: 'flower-plume' }
   );
   const reedMat = applyWindShader(
     new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0.02, side: THREE.DoubleSide }),
@@ -518,18 +696,154 @@ export function buildFloor15Ecology(scene, mats) {
   const reefMat = new THREE.MeshStandardMaterial({
     map: mats.basalt.map,
     normalMap: mats.basalt.normalMap,
-    color: 0x3b4450,
-    roughness: 0.62,
-    metalness: 0.12
+    color: 0x434d5b,
+    roughness: 0.64,
+    metalness: 0.10
   });
 
-  makeStaticInstanced(buildPineTrunkGeo(), pineTrunkMat, pineList, null, true, true, true);
-  makeStaticInstanced(buildPineCanopyGeo(), pineCanopyMat, pineList, [0x294435, 0x335240, 0x223b2d, 0x3a5943], false, true, true);
-  makeStaticInstanced(buildShrubGeo(), shrubMat, shrubList, [0x3d573d, 0x4e6340, 0x304a38, 0x5c6642], false, true, true);
-  makeStaticInstanced(buildReedClumpGeo(), reedMat, reedList, [0x506844, 0x677346, 0x40593e, 0x7a784a], false, false, true);
+  // Expand each coastal pine into 6 overlapping parabolic-normal painted needle-spray cards (1 InstancedMesh!)
+  const pineCardList = [];
+  for (let i = 0; i < pineList.length; i++) {
+    const p = pineList[i];
+    const s = p.sx || 1;
+    const crownSpecs = [
+      [0.45, 3.85, 0.32, 3.85, 3.15, 0.0],
+      [-0.25, 4.10, -0.35, 3.70, 3.05, 1.05],
+      [0.32, 4.45, -0.38, 3.45, 2.85, 2.12],
+      [-0.18, 4.85, 0.40, 3.25, 2.75, 3.18],
+      [0.52, 5.55, 0.08, 2.95, 2.55, 0.62],
+      [0.38, 6.25, -0.06, 2.35, 2.15, 1.85]
+    ];
+    for (let k = 0; k < crownSpecs.length; k++) {
+      const [ox, oy, oz, cw, ch, rot] = crownSpecs[k];
+      const cosR = Math.cos(p.ry), sinR = Math.sin(p.ry);
+      const wx = p.x + (ox * cosR - oz * sinR) * s;
+      const wz = p.z + (ox * sinR + oz * cosR) * s;
+      pineCardList.push({
+        x: wx,
+        y: p.y + oy * (p.sy || s),
+        z: wz,
+        rx: -0.22 + (k % 3) * 0.12,
+        ry: p.ry + rot,
+        rz: (rng() - 0.5) * 0.28,
+        sx: cw * s,
+        sy: ch * (p.sy || s),
+        sz: cw * s * 0.82
+      });
+    }
+  }
+
+  // Expand coastal cliff shrubs into crossed parabolic foliage tufts & coastal sea-thrift wildflower bouquets!
+  const shrubCardList = [];
+  const flowerCardList = [];
+  for (let i = 0; i < shrubList.length; i++) {
+    const p = shrubList[i];
+    const s = p.sx || 1;
+    const isWildflower = i % 4 === 0 && p.y > 20.0;
+    const targetArr = isWildflower ? flowerCardList : shrubCardList;
+    for (let k = 0; k < 2; k++) {
+      targetArr.push({
+        x: p.x + (k - 0.5) * 0.22 * s,
+        y: p.y + (isWildflower ? 0.72 : 0.92) * s,
+        z: p.z + (k - 0.5) * 0.18 * s,
+        rx: -0.14,
+        ry: p.ry + k * (Math.PI * 0.52),
+        rz: (rng() - 0.5) * 0.22,
+        sx: (isWildflower ? 1.55 : 2.15) * s,
+        sy: (isWildflower ? 1.35 : 1.75) * (p.sy || s),
+        sz: (isWildflower ? 1.25 : 1.75) * s
+      });
+    }
+  }
+
+  // Extra ornamental coastal heather & sea-thrift clusters hugging Brinehold cliff promenade & East Saltledge!
+  const accentSpots = [
+    [-57.5, -24], [-57.5, -14], [-57.5, 14], [-57.5, 24], [-57.5, 36],
+    [-117, -11], [-117, 11], [-76, 36], [-66, 39], [-88, -32],
+    [62, -20], [64, 20], [68, -38], [68, -68], [68, -96], [48, -112], [38, -116]
+  ];
+  accentSpots.forEach(([ax, az]) => {
+    const ay = getFloor15Height(ax, az);
+    for (let k = 0; k < 2; k++) {
+      flowerCardList.push({
+        x: ax + (rng() - 0.5) * 1.1,
+        y: ay + 0.62,
+        z: az + (rng() - 0.5) * 1.1,
+        rx: -0.15,
+        ry: rng() * Math.PI + k * 1.4,
+        rz: (rng() - 0.5) * 0.18,
+        sx: 1.65,
+        sy: 1.35,
+        sz: 1.35
+      });
+    }
+  });
+
+  // Solid colliders for coastal pines, basalt reef clusters, and driftwood so player never clips through!
+  if (addCircleCollider) {
+    for (let i = 0; i < pineList.length; i++) {
+      const p = pineList[i];
+      addCircleCollider(p.x, p.z, 0.56 * p.sx, p.y - 1.0, p.y + 8.5 * p.sy);
+    }
+    for (let i = 0; i < reefList.length; i++) {
+      const r = reefList[i];
+      addCircleCollider(r.x, r.z, 1.18 * r.sx, r.y - 1.0, r.y + 3.4 * r.sy);
+    }
+    for (let i = 0; i < driftwoodList.length; i++) {
+      const d = driftwoodList[i];
+      addCircleCollider(d.x, d.z, 0.85 * d.sx, d.y - 1.0, d.y + 2.0);
+    }
+  }
+
+  const pineTrunkIm = makeStaticInstanced(buildPineTrunkGeo(), pineTrunkMat, pineList, null, true, true, true);
+  const pinePlumeIm = makeStaticInstanced(plumeGeo, pinePlumeMat, pineCardList, null, true, true, true);
+  // Upgrade Coastal Pines from procedural fallback to Cycles-baked coastal_pine_baked.glb InstancedMesh (+ wind shader & uv1 aoMap)
+  if (pineList.length > 0) {
+    extractGlbInstancedAsset('coastal_pine_baked.glb', {
+      targetHeight: 7.5,
+      sinkY: 0.25,
+      aoMapIntensity: 0.95,
+      envMapIntensity: 1.05
+    }).then((asset) => {
+      if (!asset) return;
+      applyWindShader(asset.material, windUniforms, {
+        bendStrength: 0.22,
+        flutterStrength: 0.06,
+        heightScale: 7.5,
+        key: 'glb-coastal-pine'
+      });
+      const bakedPineIm = makeStaticInstanced(asset.geometry, asset.material, pineList, null, false, true, true);
+      if (bakedPineIm) {
+        if (pineTrunkIm) pineTrunkIm.visible = false;
+        if (pinePlumeIm) pinePlumeIm.visible = false;
+      }
+    }).catch(() => {});
+  }
+  const shrubIm = makeStaticInstanced(plumeGeo, shrubPlumeMat, shrubCardList, null, false, true, true);
+  const flowerIm = makeStaticInstanced(plumeGeo, flowerPlumeMat, flowerCardList, null, false, true, true);
+  const reedIm = makeStaticInstanced(buildReedClumpGeo(), reedMat, reedList, [0x506844, 0x677346, 0x40593e, 0x7a784a], false, false, true);
   makeStaticInstanced(new THREE.CylinderGeometry(0.18, 0.28, 3.2, 6), mats.wood, driftwoodList, null, false, true, true);
-  makeStaticInstanced(buildColumnarReefGeo(), reefMat, reefList, [0x78828e, 0x646e7a, 0x86909c, 0x56606b], false, true, true);
-  makeStaticInstanced(buildSeaweedGeo(), seaweedMat, seaweedList, [0x204d39, 0x2b5d44, 0x1b4232, 0x346646], false, false, true);
+  if (reefMat?.color) reefMat.color.setHex(0x46505c);
+  const reefFallbackIm = makeStaticInstanced(buildColumnarReefGeo(), reefMat, reefList, [0x78828e, 0x646e7a, 0x86909c, 0x56606b], false, true, true);
+  if (reefList.length > 0) {
+    extractFloor15InstancedModel('basalt_reef_cluster.glb', {
+      targetHeight: 2.0,
+      sinkY: 0.14,
+      envMapIntensity: 0.92,
+      roughnessScale: 1.05
+    }).then((asset) => {
+      if (!asset) return;
+      const reefIm = makeStaticInstanced(asset.geometry, asset.material, reefList, null, false, true, true);
+      if (reefIm && reefFallbackIm) {
+        reefFallbackIm.visible = false;
+      }
+    }).catch(() => {});
+  }
+  const seaweedIm = makeStaticInstanced(buildSeaweedGeo(), seaweedMat, seaweedList, [0x204d39, 0x2b5d44, 0x1b4232, 0x346646], false, false, true);
+  if (shrubIm) reflectedDetails.push(shrubIm);
+  if (flowerIm) reflectedDetails.push(flowerIm);
+  if (reedIm) reflectedDetails.push(reedIm);
+  if (seaweedIm) reflectedDetails.push(seaweedIm);
 
   // --------------------------------------------------------------------------
   // 3. DYNAMIC INTERTIDAL SHORE CRABS (36 CRABS — 1 InstancedMesh, ZERO GC!)
@@ -577,6 +891,32 @@ export function buildFloor15Ecology(scene, mats) {
   crabIm.receiveShadow = true;
   crabIm.userData.skipBloomOcclusion = true;
   scene.add(crabIm);
+
+  // Upgrade Intertidal Shore Crabs from procedural fallback to Cycles-baked tidal_shore_crab_baked.glb InstancedMesh (uv1 aoMap)
+  if (placedCrabs > 0) {
+    extractGlbInstancedAsset('tidal_shore_crab_baked.glb', {
+      targetHeight: 0.45,
+      sinkY: 0.02,
+      aoMapIntensity: 0.90,
+      envMapIntensity: 1.12
+    }).then((asset) => {
+      if (!asset) return;
+      const oldGeo = crabIm.geometry;
+      const oldMat = crabIm.material;
+      asset.material.color.setHex(0xffffff);
+      crabIm.geometry = asset.geometry;
+      crabIm.material = asset.material;
+      // Preserve gentle natural tonal variation per crab instance without overpowering baked PBR albedo
+      const subtleTints = [0xffffff, 0xf2ece4, 0xe8edf2, 0xf5efe6];
+      for (let i = 0; i < placedCrabs; i++) {
+        colorTmp.setHex(subtleTints[i % subtleTints.length]);
+        crabIm.setColorAt(i, colorTmp);
+      }
+      if (crabIm.instanceColor) crabIm.instanceColor.needsUpdate = true;
+      oldGeo.dispose();
+      oldMat.dispose();
+    }).catch(() => {});
+  }
 
   // --------------------------------------------------------------------------
   // 4. SOARING COASTAL SEABIRDS (22 BIRDS — 1 InstancedMesh + GPU Wing Flap!)
@@ -710,7 +1050,7 @@ export function buildFloor15Ecology(scene, mats) {
   // --------------------------------------------------------------------------
   // 6. ZERO-ALLOCATION PER-FRAME UPDATE (CRABS, SEABIRDS, WIND & SALT SPRAY)
   // --------------------------------------------------------------------------
-  function update(dt, elapsed, waterY, windSpeed, playerPos, fenFactor = 0, surgeFactor = 0) {
+  function update(dt, elapsed, waterY, windSpeed, playerPos, fenFactor = 0, surgeFactor = 0, camY = 0) {
     windUniforms.uTime.value = elapsed;
     windUniforms.uWindMult.value = Math.max(0.45, windSpeed / 8.1);
 
@@ -718,33 +1058,37 @@ export function buildFloor15Ecology(scene, mats) {
     sprayUniforms.uCenter.value.copy(playerPos);
     sprayUniforms.uOpacity.value = Math.min(0.55, 0.22 + fenFactor * 0.22 + surgeFactor * 0.14 + Math.max(0, (windSpeed - 8) * 0.02));
 
-    // Update Intertidal Shore Crabs (sideways scuttling, gracefully submerged during High Tide!)
-    for (let i = 0; i < placedCrabs; i++) {
-      const cy = crabBaseY[i];
-      const submerged = waterY > cy + 0.55;
-      if (submerged) {
-        dummy.position.set(crabHomeX[i], cy - 2.0, crabHomeZ[i]);
-        dummy.scale.set(0.0001, 0.0001, 0.0001);
-        dummy.rotation.set(0, 0, 0);
-      } else {
-        const t = elapsed * crabSpeed[i] + crabPhase[i];
-        // Intermittent crab burst-and-pause scuttle motion
-        const scuttle = Math.sin(t) + 0.18 * Math.sin(t * 3.0);
-        const ang = crabAngle[i];
-        const dist = scuttle * crabRange[i];
-        const cx = crabHomeX[i] + Math.cos(ang) * dist;
-        const cz = crabHomeZ[i] + Math.sin(ang) * dist;
-        const gndY = getFloor15Height(cx, cz);
-        const bob = Math.abs(Math.sin(t * 8.0)) * 0.03;
-        dummy.position.set(cx, gndY + bob, cz);
-        // Carapace faces perpendicular to sideways travel axis!
-        dummy.rotation.set(0, -ang + Math.PI * 0.5, Math.sin(t * 9.0) * 0.06);
-        dummy.scale.setScalar(crabScale[i]);
+    // Hide 0.45m low-tide crabs while high up on town plateaus (saves ~108k tris & 1 DC!)
+    if (playerPos.y > 16 && camY > 20) {
+      crabIm.visible = false;
+    } else {
+      crabIm.visible = true;
+      // Update Intertidal Shore Crabs (sideways scuttling, gracefully submerged during High Tide!)
+      for (let i = 0; i < placedCrabs; i++) {
+        const cy = crabBaseY[i];
+        const submerged = waterY > cy + 0.55;
+        if (submerged) {
+          dummy.position.set(crabHomeX[i], cy - 2.0, crabHomeZ[i]);
+          dummy.scale.set(0.0001, 0.0001, 0.0001);
+          dummy.rotation.set(0, 0, 0);
+        } else {
+          const t = elapsed * crabSpeed[i] + crabPhase[i];
+          const scuttle = Math.sin(t) + 0.18 * Math.sin(t * 3.0);
+          const ang = crabAngle[i];
+          const dist = scuttle * crabRange[i];
+          const cx = crabHomeX[i] + Math.cos(ang) * dist;
+          const cz = crabHomeZ[i] + Math.sin(ang) * dist;
+          const gndY = getFloor15Height(cx, cz);
+          const bob = Math.abs(Math.sin(t * 8.0)) * 0.03;
+          dummy.position.set(cx, gndY + bob, cz);
+          dummy.rotation.set(0, -ang + Math.PI * 0.5, Math.sin(t * 9.0) * 0.06);
+          dummy.scale.setScalar(crabScale[i]);
+        }
+        dummy.updateMatrix();
+        crabIm.setMatrixAt(i, dummy.matrix);
       }
-      dummy.updateMatrix();
-      crabIm.setMatrixAt(i, dummy.matrix);
+      crabIm.instanceMatrix.needsUpdate = true;
     }
-    crabIm.instanceMatrix.needsUpdate = true;
 
     // Update Soaring Seabirds (smooth elliptical fjord thermal orbits + realistic banking!)
     for (let i = 0; i < BIRD_COUNT; i++) {
@@ -765,11 +1109,15 @@ export function buildFloor15Ecology(scene, mats) {
     birdIm.instanceMatrix.needsUpdate = true;
   }
 
+  reflectedDetails.push(crabIm, birdIm, sprayPoints);
+
   return {
     update,
+    reflectedDetails,
     stats: {
       pines: pineList.length,
       shrubs: shrubList.length,
+      flowers: flowerCardList.length,
       reeds: reedList.length,
       driftwood: driftwoodList.length,
       reefs: reefList.length,

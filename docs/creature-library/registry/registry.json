@@ -1,0 +1,6652 @@
+{
+  "schema_version": "0.2.0",
+  "ai_assisted": true,
+  "human_reviewed": false,
+  "assets": [
+    {
+      "asset_id": "monster_frenzied_boar",
+      "catalog_id": "monster_frenzied_boar",
+      "name": "狂暴野豬",
+      "format": "共用 GLB",
+      "stage": "已有模型",
+      "source_version": "sha256:6fea2fecd35e80180f5b571c9a85a8489eab0527bad59d8a5861eab19ad34b0e",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L1",
+      "capabilities": {
+        "model": "glb",
+        "joints": 0,
+        "animation": null,
+        "clips": [],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "shared/models/README.md",
+      "file_addition": {
+        "commit": "6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1",
+        "contributor": "waterdolphin"
+      },
+      "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": null,
+      "applicable_floors": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "shared/models/monsters/monster_frenzied_boar.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "cd60e18ecee28109d933ee18aa134bbc520b787c1a6c41d91f80748de982b35d",
+            "rig_layout": null,
+            "bytes": 2680132,
+            "triangles": 218016,
+            "materials": 1,
+            "image_formats": [
+              "image/webp"
+            ],
+            "required_extensions": [
+              "EXT_meshopt_compression",
+              "EXT_texture_webp",
+              "KHR_mesh_quantization"
+            ],
+            "joints": 0,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "monster_labyrinth_skeleton_swordsman",
+      "catalog_id": "monster_labyrinth_skeleton_swordsman",
+      "name": "迷宮骷髏劍士",
+      "format": "共用 GLB",
+      "stage": "已有模型",
+      "source_version": "sha256:3d78edb5e7f1cfa909b0dc1d89a8695551bf2e93377d0df25081f95750e3514a",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L1",
+      "capabilities": {
+        "model": "glb",
+        "joints": 0,
+        "animation": null,
+        "clips": [],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "shared/models/README.md",
+      "file_addition": {
+        "commit": "6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1",
+        "contributor": "waterdolphin"
+      },
+      "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": null,
+      "applicable_floors": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "shared/models/monsters/monster_labyrinth_skeleton_swordsman.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "0e4789fa30c3c65342317a9caa34dfd216ba6287a956265063870000efccb477",
+            "rig_layout": null,
+            "bytes": 2695512,
+            "triangles": 143506,
+            "materials": 1,
+            "image_formats": [
+              "image/webp"
+            ],
+            "required_extensions": [
+              "EXT_meshopt_compression",
+              "EXT_texture_webp",
+              "KHR_mesh_quantization"
+            ],
+            "joints": 0,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "monster_wasteland_dire_wolf",
+      "catalog_id": "monster_wasteland_dire_wolf",
+      "name": "荒原巨狼",
+      "format": "共用 GLB",
+      "stage": "已有模型",
+      "source_version": "sha256:238a113a3c28a05ee3b48aba30c2f672be3572671151c994afa5b1b035b36e65",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L1",
+      "capabilities": {
+        "model": "glb",
+        "joints": 0,
+        "animation": null,
+        "clips": [],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "shared/models/README.md",
+      "file_addition": {
+        "commit": "6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1",
+        "contributor": "waterdolphin"
+      },
+      "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": null,
+      "applicable_floors": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "shared/models/monsters/monster_wasteland_dire_wolf.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "d806736cadfc29b127e3aef514e30c54e25674c0c5642e0d613baf9a5f836a39",
+            "rig_layout": null,
+            "bytes": 1994464,
+            "triangles": 159432,
+            "materials": 1,
+            "image_formats": [
+              "image/webp"
+            ],
+            "required_extensions": [
+              "EXT_meshopt_compression",
+              "EXT_texture_webp",
+              "KHR_mesh_quantization"
+            ],
+            "joints": 0,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "monster_reedshade_wolf",
+      "catalog_id": "monster_reedshade_wolf",
+      "name": "蘆影狼",
+      "format": "共用 GLB",
+      "stage": "內建動作",
+      "source_version": "sha256:22de80500d9754ddbacc279b04f1c063cfaad3f40b325eaedb79c4bc4d50d896",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "glb",
+        "joints": 39,
+        "animation": "embedded",
+        "clips": [
+          "idle",
+          "walk",
+          "run",
+          "growl",
+          "bite",
+          "leap",
+          "hit",
+          "death"
+        ],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "shared/models/README.md",
+      "file_addition": {
+        "commit": "7af6fae34ff8f16154970a6ec8acee5ce704721e",
+        "contributor": "YiShan8787"
+      },
+      "submission": {
+        "pr": 456,
+        "contributor": "@YiShan8787",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #456 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件",
+        "production_note": "#456 說明由 Claude Code 以 Blender 腳本製作"
+      },
+      "lod": {
+        "main": "shared/models/monsters/monster_reedshade_wolf.glb",
+        "low": "shared/models/monsters/monster_reedshade_wolf_low.glb",
+        "same_joint_layout": true,
+        "retarget_verified": false
+      },
+      "revision": null,
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": null,
+      "applicable_floors": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "shared/models/monsters/monster_reedshade_wolf.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "1673358bdb63208e1010a8d2e9fd403cfc917de4adc3ea0afa35a6d1ceffd031",
+            "rig_layout": "5fb387f572b07ce05093888e70a1619aac28e389333ee95199b4a38e94b75aab",
+            "bytes": 919004,
+            "triangles": 20327,
+            "materials": 1,
+            "image_formats": [
+              "image/jpeg"
+            ],
+            "required_extensions": [],
+            "joints": 39,
+            "clips": [
+              "idle",
+              "walk",
+              "run",
+              "growl",
+              "bite",
+              "leap",
+              "hit",
+              "death"
+            ]
+          }
+        },
+        {
+          "path": "shared/models/monsters/monster_reedshade_wolf_low.glb",
+          "glb": {
+            "detail": "low",
+            "sha256": "8d6fec27def0c754821311653363034631d2a495406801437d1fd233ef5b3096",
+            "rig_layout": "5fb387f572b07ce05093888e70a1619aac28e389333ee95199b4a38e94b75aab",
+            "bytes": 301684,
+            "triangles": 6879,
+            "materials": 1,
+            "image_formats": [
+              "image/jpeg"
+            ],
+            "required_extensions": [],
+            "joints": 39,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "monster_maneater_flytrap",
+      "catalog_id": "monster_maneater_flytrap",
+      "name": "食人捕蠅花",
+      "format": "共用 GLB",
+      "stage": "已有模型",
+      "source_version": "sha256:a415d8c00bf95316c5db10a66ad9b0d84c999fe398e48eed02ada99b6eb3f871",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L1",
+      "capabilities": {
+        "model": "glb",
+        "joints": 0,
+        "animation": null,
+        "clips": [],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "shared/models/README.md",
+      "file_addition": {
+        "commit": "6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1",
+        "contributor": "waterdolphin"
+      },
+      "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": null,
+      "applicable_floors": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "shared/models/monsters/monster_maneater_flytrap.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "612437fc4905a141a996dcfc67b5282b5d24de51defb4dfa80b08be1b6a8bef1",
+            "rig_layout": null,
+            "bytes": 2765832,
+            "triangles": 131812,
+            "materials": 1,
+            "image_formats": [
+              "image/webp"
+            ],
+            "required_extensions": [
+              "EXT_meshopt_compression",
+              "EXT_texture_webp",
+              "KHR_mesh_quantization"
+            ],
+            "joints": 0,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "monster_living_heavy_knight",
+      "catalog_id": "monster_living_heavy_knight",
+      "name": "迷宮活體重甲騎士",
+      "format": "共用 GLB",
+      "stage": "已有模型",
+      "source_version": "sha256:685f048ed0d9c751d1b5771a47eada09f83b39309e84e6b8954be0da07377c0e",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L1",
+      "capabilities": {
+        "model": "glb",
+        "joints": 0,
+        "animation": null,
+        "clips": [],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "shared/models/README.md",
+      "file_addition": {
+        "commit": "6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1",
+        "contributor": "waterdolphin"
+      },
+      "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": null,
+      "applicable_floors": [
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "shared/models/monsters/monster_living_heavy_knight.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "5e543f0cfbc86194c1110962a5413869e6d6dfd881cf26d6580703d3d1c61d93",
+            "rig_layout": null,
+            "bytes": 2822932,
+            "triangles": 127768,
+            "materials": 1,
+            "image_formats": [
+              "image/webp"
+            ],
+            "required_extensions": [
+              "EXT_meshopt_compression",
+              "EXT_texture_webp",
+              "KHR_mesh_quantization"
+            ],
+            "joints": 0,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "monster_armored_cave_spider",
+      "catalog_id": "monster_armored_cave_spider",
+      "name": "迷宮洞窟鎧甲巨蛛",
+      "format": "共用 GLB",
+      "stage": "已有模型",
+      "source_version": "sha256:fec834c0a5c96e759d25cb85a19be2655ae4150346c226858752dfe2d135b205",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L1",
+      "capabilities": {
+        "model": "glb",
+        "joints": 0,
+        "animation": null,
+        "clips": [],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "shared/models/README.md",
+      "file_addition": {
+        "commit": "6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1",
+        "contributor": "waterdolphin"
+      },
+      "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": null,
+      "applicable_floors": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "shared/models/monsters/monster_armored_cave_spider.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "2b5e7ff2f0b1a360f8ef946ee3a90d4834a4e22444aff80a8c02b9b6b4daa7a6",
+            "rig_layout": null,
+            "bytes": 2011256,
+            "triangles": 95000,
+            "materials": 1,
+            "image_formats": [
+              "image/webp"
+            ],
+            "required_extensions": [
+              "EXT_meshopt_compression",
+              "EXT_texture_webp",
+              "KHR_mesh_quantization"
+            ],
+            "joints": 0,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "monster_canyon_wyvern",
+      "catalog_id": "monster_canyon_wyvern",
+      "name": "峽谷雙足飛龍",
+      "format": "共用 GLB",
+      "stage": "已有模型",
+      "source_version": "sha256:964f0645bc890dfec8472a0d22251a37297520aba94db9ed2434df6a8e6304bd",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L1",
+      "capabilities": {
+        "model": "glb",
+        "joints": 0,
+        "animation": null,
+        "clips": [],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "shared/models/README.md",
+      "file_addition": {
+        "commit": "6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1",
+        "contributor": "waterdolphin"
+      },
+      "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": null,
+      "applicable_floors": [
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "shared/models/monsters/monster_canyon_wyvern.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "3bf221dc2b7d0c1b57f8ef3f34c2b894e6b11d914aa2a76900143f23a27390a0",
+            "rig_layout": null,
+            "bytes": 2082360,
+            "triangles": 95000,
+            "materials": 1,
+            "image_formats": [
+              "image/webp"
+            ],
+            "required_extensions": [
+              "EXT_meshopt_compression",
+              "EXT_texture_webp",
+              "KHR_mesh_quantization"
+            ],
+            "joints": 0,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "monster_ancient_gargoyle",
+      "catalog_id": "monster_ancient_gargoyle",
+      "name": "古代石像鬼",
+      "format": "共用 GLB",
+      "stage": "已有模型",
+      "source_version": "sha256:8b9078c7e44a8dcccbbbb7f3b30f34f98ea645c0436e9a7999fe860c92bf30dc",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L1",
+      "capabilities": {
+        "model": "glb",
+        "joints": 0,
+        "animation": null,
+        "clips": [],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "shared/models/README.md",
+      "file_addition": {
+        "commit": "6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1",
+        "contributor": "waterdolphin"
+      },
+      "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": null,
+      "applicable_floors": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "shared/models/monsters/monster_ancient_gargoyle.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "6fa2b087e6f994cb7bb2cdebf65602c68531fc14c644352c6e0edcc2192e1915",
+            "rig_layout": null,
+            "bytes": 2773156,
+            "triangles": 155360,
+            "materials": 1,
+            "image_formats": [
+              "image/webp"
+            ],
+            "required_extensions": [
+              "EXT_meshopt_compression",
+              "EXT_texture_webp",
+              "KHR_mesh_quantization"
+            ],
+            "joints": 0,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "monster_goblin_raider",
+      "catalog_id": "monster_goblin_raider",
+      "name": "迷宮地精掠奪者",
+      "format": "共用 GLB",
+      "stage": "已有模型",
+      "source_version": "sha256:b7370ec88a5344ebce182f6824cf639dfdc0a95a1272657ef6fcb0a5cca50730",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L1",
+      "capabilities": {
+        "model": "glb",
+        "joints": 0,
+        "animation": null,
+        "clips": [],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "shared/models/README.md",
+      "file_addition": {
+        "commit": "6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1",
+        "contributor": "waterdolphin"
+      },
+      "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": null,
+      "applicable_floors": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "shared/models/monsters/monster_goblin_raider.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "4b4696f6b9d82c4aa2c4b11cdd626dd8dd87fb348d4cf89a6eb10a1cc4786814",
+            "rig_layout": null,
+            "bytes": 1992624,
+            "triangles": 95000,
+            "materials": 1,
+            "image_formats": [
+              "image/webp"
+            ],
+            "required_extensions": [
+              "EXT_meshopt_compression",
+              "EXT_texture_webp",
+              "KHR_mesh_quantization"
+            ],
+            "joints": 0,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "monster_dark_elf_swordswoman",
+      "catalog_id": "monster_dark_elf_swordswoman",
+      "name": "暗黑精靈女劍士",
+      "format": "共用 GLB",
+      "stage": "已有模型",
+      "source_version": "sha256:1cc39f6818b5b8236762677642db6d952f3436029d55867c51f111a5344a6d84",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L1",
+      "capabilities": {
+        "model": "glb",
+        "joints": 0,
+        "animation": null,
+        "clips": [],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "shared/models/README.md",
+      "file_addition": {
+        "commit": "6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1",
+        "contributor": "waterdolphin"
+      },
+      "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": null,
+      "applicable_floors": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "shared/models/monsters/monster_dark_elf_swordswoman.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "7befc97632ead45caaf61bd564499b24405cf3a7bffde068875a56ad390ad745",
+            "rig_layout": null,
+            "bytes": 1859356,
+            "triangles": 95000,
+            "materials": 1,
+            "image_formats": [
+              "image/webp"
+            ],
+            "required_extensions": [
+              "EXT_meshopt_compression",
+              "EXT_texture_webp",
+              "KHR_mesh_quantization"
+            ],
+            "joints": 0,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "monster_crab",
+      "catalog_id": "monster_crab",
+      "name": "鋸額澤蟹",
+      "format": "共用 GLB",
+      "stage": "內建動作",
+      "source_version": "sha256:9b3d16bf1bb9264c7ed2c4e9ad97e0f9ee05390d9008556cd2f21006f1a50b71",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "glb",
+        "joints": 40,
+        "animation": "embedded",
+        "clips": [
+          "idle",
+          "feed",
+          "side",
+          "walk",
+          "threat",
+          "charge",
+          "pinch",
+          "hit",
+          "death"
+        ],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "shared/models/README.md",
+      "file_addition": {
+        "commit": "85117b1f25736358a845786d871a65d25c4c76a2",
+        "contributor": "tas287"
+      },
+      "submission": {
+        "pr": 459,
+        "contributor": "@YiShan8787",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #459 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": {
+        "main": "shared/models/monsters/monster_crab.glb",
+        "low": "shared/models/monsters/monster_crab_low.glb",
+        "same_joint_layout": true,
+        "retarget_verified": false
+      },
+      "revision": null,
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": null,
+      "applicable_floors": [
+        24
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "shared/models/monsters/monster_crab.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "dfe0a340fd1bffcbb9df0e34b37d3fd693d391fc34b5bbf3bf7c52eec90d5f07",
+            "rig_layout": "3a674de70c6c1a70e32b7aea646d2cacf9268d407473d755ee027fd9f845feb7",
+            "bytes": 826256,
+            "triangles": 15742,
+            "materials": 1,
+            "image_formats": [
+              "image/jpeg"
+            ],
+            "required_extensions": [],
+            "joints": 40,
+            "clips": [
+              "idle",
+              "feed",
+              "side",
+              "walk",
+              "threat",
+              "charge",
+              "pinch",
+              "hit",
+              "death"
+            ]
+          }
+        },
+        {
+          "path": "shared/models/monsters/monster_crab_low.glb",
+          "glb": {
+            "detail": "low",
+            "sha256": "644b84aefa40079ba11105b9436a347ed0f96a25080447eef155ea726a753266",
+            "rig_layout": "3a674de70c6c1a70e32b7aea646d2cacf9268d407473d755ee027fd9f845feb7",
+            "bytes": 225780,
+            "triangles": 5164,
+            "materials": 1,
+            "image_formats": [
+              "image/jpeg"
+            ],
+            "required_extensions": [],
+            "joints": 40,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "monster_perch",
+      "catalog_id": "monster_perch",
+      "name": "裂帆鱸",
+      "format": "共用 GLB",
+      "stage": "內建動作",
+      "source_version": "sha256:996236e9ba87c1514df793e46f26dfba8774410ddc3b963030fcf3407421b95c",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "glb",
+        "joints": 30,
+        "animation": "embedded",
+        "clips": [
+          "lurk",
+          "swim",
+          "cue",
+          "leap",
+          "flop",
+          "dive",
+          "hit",
+          "death"
+        ],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "shared/models/README.md",
+      "file_addition": {
+        "commit": "85117b1f25736358a845786d871a65d25c4c76a2",
+        "contributor": "tas287"
+      },
+      "submission": {
+        "pr": 459,
+        "contributor": "@YiShan8787",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #459 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": {
+        "main": "shared/models/monsters/monster_perch.glb",
+        "low": "shared/models/monsters/monster_perch_low.glb",
+        "same_joint_layout": true,
+        "retarget_verified": false
+      },
+      "revision": {
+        "pr": 495,
+        "head": "db5a74204086a0c1c59276bda0c2e9f67051dbc7",
+        "files": {
+          "shared/models/monsters/monster_perch.glb": "b15292eb7b136b12943214fbe4e791cbf67ecd959f34be9daf32b4a888b23a43",
+          "shared/models/monsters/monster_perch_low.glb": "c6693ed450690443c23dc3e1c7fab33cbd7709737bd9a6a1ad6c6f4b5090bac7"
+        },
+        "matches": true
+      },
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": null,
+      "applicable_floors": [
+        24
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "shared/models/monsters/monster_perch.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "b15292eb7b136b12943214fbe4e791cbf67ecd959f34be9daf32b4a888b23a43",
+            "rig_layout": "2cc62e395073373acaa47e82fec8fa027158d9f98cdd8755be340045e7762371",
+            "bytes": 694328,
+            "triangles": 12222,
+            "materials": 1,
+            "image_formats": [
+              "image/jpeg"
+            ],
+            "required_extensions": [],
+            "joints": 30,
+            "clips": [
+              "lurk",
+              "swim",
+              "cue",
+              "leap",
+              "flop",
+              "dive",
+              "hit",
+              "death"
+            ]
+          }
+        },
+        {
+          "path": "shared/models/monsters/monster_perch_low.glb",
+          "glb": {
+            "detail": "low",
+            "sha256": "c6693ed450690443c23dc3e1c7fab33cbd7709737bd9a6a1ad6c6f4b5090bac7",
+            "rig_layout": "2cc62e395073373acaa47e82fec8fa027158d9f98cdd8755be340045e7762371",
+            "bytes": 188644,
+            "triangles": 4026,
+            "materials": 1,
+            "image_formats": [
+              "image/jpeg"
+            ],
+            "required_extensions": [],
+            "joints": 30,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "monster_lockguard",
+      "catalog_id": "monster_lockguard",
+      "name": "鏽閘衛",
+      "format": "共用 GLB",
+      "stage": "內建動作",
+      "source_version": "sha256:fe9af5603fe1a023ad318e79aab10f10aebbb25e9f2f62d139542458474a765d",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "glb",
+        "joints": 40,
+        "animation": "embedded",
+        "clips": [
+          "idle",
+          "walk",
+          "alert",
+          "punch",
+          "slam",
+          "block",
+          "hit",
+          "death"
+        ],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "shared/models/README.md",
+      "file_addition": {
+        "commit": "85117b1f25736358a845786d871a65d25c4c76a2",
+        "contributor": "tas287"
+      },
+      "submission": {
+        "pr": 459,
+        "contributor": "@YiShan8787",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #459 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": {
+        "main": "shared/models/monsters/monster_lockguard.glb",
+        "low": "shared/models/monsters/monster_lockguard_low.glb",
+        "same_joint_layout": true,
+        "retarget_verified": false
+      },
+      "revision": {
+        "pr": 495,
+        "head": "db5a74204086a0c1c59276bda0c2e9f67051dbc7",
+        "files": {
+          "shared/models/monsters/monster_lockguard.glb": "3566d969682d594b7dbafac2b0f44ce897ea00876bd05ab2bfa3bde2d02d3d6c",
+          "shared/models/monsters/monster_lockguard_low.glb": "0f0609ef91949ad5bb8d07a65abc29ef94a97a0e0ea9a6bc2890057804969420"
+        },
+        "matches": true
+      },
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": null,
+      "applicable_floors": [
+        24
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "shared/models/monsters/monster_lockguard.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "3566d969682d594b7dbafac2b0f44ce897ea00876bd05ab2bfa3bde2d02d3d6c",
+            "rig_layout": "08079cad6c0ae57b0fa64cd024712dc4cf1f541a46c0bcae1e4af37f3390a574",
+            "bytes": 1184108,
+            "triangles": 17992,
+            "materials": 2,
+            "image_formats": [
+              "image/jpeg"
+            ],
+            "required_extensions": [],
+            "joints": 40,
+            "clips": [
+              "idle",
+              "walk",
+              "alert",
+              "punch",
+              "slam",
+              "block",
+              "hit",
+              "death"
+            ]
+          }
+        },
+        {
+          "path": "shared/models/monsters/monster_lockguard_low.glb",
+          "glb": {
+            "detail": "low",
+            "sha256": "0f0609ef91949ad5bb8d07a65abc29ef94a97a0e0ea9a6bc2890057804969420",
+            "rig_layout": "08079cad6c0ae57b0fa64cd024712dc4cf1f541a46c0bcae1e4af37f3390a574",
+            "bytes": 261832,
+            "triangles": 5208,
+            "materials": 2,
+            "image_formats": [
+              "image/jpeg"
+            ],
+            "required_extensions": [],
+            "joints": 40,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "monster_goblin",
+      "catalog_id": "monster_goblin",
+      "name": "拾閘族",
+      "format": "共用 GLB",
+      "stage": "內建動作",
+      "source_version": "sha256:4811d99b90282e0aa4ad50c4f8bc726d08316e40735b4b9859fcdac0e6bf5746",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "glb",
+        "joints": 50,
+        "animation": "embedded",
+        "clips": [
+          "idle",
+          "sneak",
+          "run",
+          "taunt",
+          "strike",
+          "throw",
+          "hit",
+          "flee",
+          "death"
+        ],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "shared/models/README.md",
+      "file_addition": {
+        "commit": "85117b1f25736358a845786d871a65d25c4c76a2",
+        "contributor": "tas287"
+      },
+      "submission": {
+        "pr": 459,
+        "contributor": "@YiShan8787",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #459 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": {
+        "main": "shared/models/monsters/monster_goblin.glb",
+        "low": "shared/models/monsters/monster_goblin_low.glb",
+        "same_joint_layout": true,
+        "retarget_verified": false
+      },
+      "revision": {
+        "pr": 495,
+        "head": "db5a74204086a0c1c59276bda0c2e9f67051dbc7",
+        "files": {
+          "shared/models/monsters/monster_goblin.glb": "282601ae45ed874716e433583c2ba3ac6a2a085bc252ba65262f600ce44f1b5f",
+          "shared/models/monsters/monster_goblin_low.glb": "fd104c2a3793ba33d27c512dcfd405916cdea7faad98b3885f4193d2c7299103"
+        },
+        "matches": true
+      },
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": null,
+      "applicable_floors": [
+        24
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "shared/models/monsters/monster_goblin.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "282601ae45ed874716e433583c2ba3ac6a2a085bc252ba65262f600ce44f1b5f",
+            "rig_layout": "2b02ffa6f5e69a70a3f60e6ae7848a5c4704da362a550fc5b677143da1587d9e",
+            "bytes": 903912,
+            "triangles": 16296,
+            "materials": 1,
+            "image_formats": [
+              "image/jpeg"
+            ],
+            "required_extensions": [],
+            "joints": 50,
+            "clips": [
+              "idle",
+              "sneak",
+              "run",
+              "taunt",
+              "strike",
+              "throw",
+              "hit",
+              "flee",
+              "death"
+            ]
+          }
+        },
+        {
+          "path": "shared/models/monsters/monster_goblin_low.glb",
+          "glb": {
+            "detail": "low",
+            "sha256": "fd104c2a3793ba33d27c512dcfd405916cdea7faad98b3885f4193d2c7299103",
+            "rig_layout": "2b02ffa6f5e69a70a3f60e6ae7848a5c4704da362a550fc5b677143da1587d9e",
+            "bytes": 221992,
+            "triangles": 4564,
+            "materials": 1,
+            "image_formats": [
+              "image/jpeg"
+            ],
+            "required_extensions": [],
+            "joints": 50,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "boss_illfang",
+      "catalog_id": "boss_illfang",
+      "name": "狗頭人領主・伊爾方",
+      "format": "樓層 GLB",
+      "stage": "已有模型",
+      "source_version": "sha256:813b86c977a863dce718b0a40436d40012864720e7f52b8324e6ccf8835882ba",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L1",
+      "capabilities": {
+        "model": "glb",
+        "joints": 0,
+        "animation": null,
+        "clips": [],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-001/models/README.md",
+      "file_addition": {
+        "commit": "3b76f3bc265e22f218b8343ddcee80ec3b3799a0",
+        "contributor": "waterdolphin"
+      },
+      "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 3b76f3b 的製作紀錄與原始素材署名",
+        "rights_basis": "assets/models/manifest.yaml",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": 1,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-001/models/boss_illfang.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "7a9bbaa7ca5abd134ccb2ef3436a09d541221d71b86c6e59406fe4f9cf41aa06",
+            "rig_layout": null,
+            "bytes": 2929472,
+            "triangles": 119860,
+            "materials": 1,
+            "image_formats": [
+              "image/webp"
+            ],
+            "required_extensions": [
+              "EXT_meshopt_compression",
+              "KHR_mesh_quantization"
+            ],
+            "joints": 0,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "minion_kobold_sentinel",
+      "catalog_id": "minion_kobold_sentinel",
+      "name": "廢墟狗頭人哨兵",
+      "format": "樓層 GLB",
+      "stage": "已有模型",
+      "source_version": "sha256:7776de8afbaa8ae093af6445efc3d7fd6f117cbf7bbb17a26f5890d76c210354",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L1",
+      "capabilities": {
+        "model": "glb",
+        "joints": 0,
+        "animation": null,
+        "clips": [],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-001/models/README.md",
+      "file_addition": {
+        "commit": "3b76f3bc265e22f218b8343ddcee80ec3b3799a0",
+        "contributor": "waterdolphin"
+      },
+      "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 3b76f3b 的製作紀錄與原始素材署名",
+        "rights_basis": "assets/models/manifest.yaml",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
+      "license": "CC BY-SA 4.0",
+      "license_note": "CC BY-SA 4.0",
+      "origin_floor": 1,
+      "applicable_floors": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-001/models/minion_kobold_sentinel.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "5bcf90f36f231cf2db4d73186eb0eac1d5c20509d0c069efef76c480591ef4be",
+            "rig_layout": null,
+            "bytes": 2451496,
+            "triangles": 92346,
+            "materials": 1,
+            "image_formats": [
+              "image/webp"
+            ],
+            "required_extensions": [
+              "EXT_meshopt_compression",
+              "KHR_mesh_quantization"
+            ],
+            "joints": 0,
+            "clips": []
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "vinish_sword_master",
+      "catalog_id": "vinish-sword-master",
+      "name": "一文字",
+      "format": "樓層 GLB",
+      "stage": "內建動作",
+      "source_version": "sha256:a13a3e9819c066fd1b8bd99df2785066d9d8a896c826e334b57954a142a17045",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "glb",
+        "joints": 17,
+        "animation": "embedded",
+        "clips": [
+          "Idle",
+          "Walk",
+          "Run"
+        ],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": "vinish.dev",
+      "credit_source": "demos/floor-010/models/vinish-CREDITS.txt",
+      "file_addition": {
+        "commit": "3e76792c0a09bf329170e2e55a1c1fc5c18418f5",
+        "contributor": "james"
+      },
+      "submission": {
+        "pr": 322,
+        "contributor": "@james941022",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": "demos/floor-010/models/vinish-CREDITS.txt",
+        "author_gap": null,
+        "author_next": "核對改作署名與貢獻範圍",
+        "rights_basis": "demos/floor-010/models/vinish-CREDITS.txt",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
+      "license": "vinish.dev · CC BY 4.0",
+      "license_note": "vinish.dev · CC BY 4.0",
+      "origin_floor": 10,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-010/models/vinish-sword-master.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "c4bf9e84c78812d3db8a2013f02f4ce526c6076387bac9515dad28a0299a531b",
+            "rig_layout": "1082968e40d83dd3e06ece1de8a81151c8b08426c4190b9d8484d102805d9bac",
+            "bytes": 302456,
+            "triangles": 16789,
+            "materials": 13,
+            "image_formats": [
+              "image/webp"
+            ],
+            "required_extensions": [
+              "EXT_meshopt_compression",
+              "EXT_texture_webp",
+              "KHR_mesh_quantization"
+            ],
+            "joints": 17,
+            "clips": [
+              "Idle",
+              "Walk",
+              "Run"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "asset_id": "tidal_shore_crab_baked",
+      "catalog_id": "tidal_shore_crab_baked",
+      "name": "潮間帶岸蟹",
+      "format": "樓層 GLB",
+      "stage": "已有模型",
+      "source_version": "sha256:787a5f2cdb9241e0e4b9c74c98a29ab02117a68ae18034069664a7255afe7458",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "glb",
+        "joints": 0,
+        "animation": "procedural",
+        "clips": [],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-015/world-ecology.js",
+      "file_addition": {
+        "commit": "32bd216c251b40f81e7f04f8ced4134c0e507c07",
+        "contributor": "Lun8211"
+      },
+      "submission": {
+        "pr": 301,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #301 的製作紀錄與原始素材署名",
+        "rights_basis": null,
+        "rights_gap": "缺少逐檔授權證據",
+        "rights_next": "回查 #301 烘焙前的網格、材質來源及逐檔授權"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "待核對",
+      "origin_floor": 15,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-015/assets/models/tidal_shore_crab_baked.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "95af590b6879a13954dfa19b27e4db68df19f13d889e9b83b3a87330b2ae2dd0",
+            "rig_layout": null,
+            "bytes": 3021992,
+            "triangles": 3000,
+            "materials": 1,
+            "image_formats": [
+              "image/png",
+              "image/webp"
+            ],
+            "required_extensions": [
+              "KHR_mesh_quantization",
+              "EXT_meshopt_compression",
+              "EXT_texture_webp"
+            ],
+            "joints": 0,
+            "clips": []
+          }
+        },
+        {
+          "path": "demos/floor-015/world-ecology.js",
+          "line": 1018,
+          "anchor": "crabIm.setMatrixAt(i, dummy.matrix)"
+        }
+      ]
+    },
+    {
+      "asset_id": "boss_sakuga_rigged",
+      "catalog_id": "boss-sakuga-rigged",
+      "name": "黑岩狼王・朔牙",
+      "format": "樓層 GLB",
+      "stage": "已有骨架",
+      "source_version": "sha256:ea2c7e3bce0bc22ac3771ac96133b4f4b48f5cfb25ba6d4c0852de83320bd33d",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "glb",
+        "joints": 22,
+        "animation": "procedural",
+        "clips": [],
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": "James（@clktease）",
+      "credit_source": "demos/floor-028/models/CREDITS.txt",
+      "file_addition": {
+        "commit": "e0d7188ae99aafb46e56530b732667922e89cec6",
+        "contributor": "clktease"
+      },
+      "submission": {
+        "pr": 423,
+        "contributor": "@clktease",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": "demos/floor-028/models/CREDITS.txt",
+        "author_gap": null,
+        "author_next": "核對改作署名與貢獻範圍",
+        "rights_basis": "demos/floor-028/models/CREDITS.txt",
+        "rights_gap": "缺少逐檔授權證據",
+        "rights_next": "確認生成時 Tripo 免費方案容許的再散布條件，未確認前不提供下載"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "Tripo 授權待確認",
+      "origin_floor": 28,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-028/models/boss-sakuga-rigged.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "674979b37461686a874d6fae1bdd850d855085b48760b302b1be9d2d8159d593",
+            "rig_layout": "57d7bc8f7e6d03213d5f6d28ce496dc3bd8d5f07f93d23f982c18a7784d4a52b",
+            "bytes": 950468,
+            "triangles": 59872,
+            "materials": 1,
+            "image_formats": [
+              "image/webp"
+            ],
+            "required_extensions": [
+              "EXT_meshopt_compression",
+              "EXT_texture_webp",
+              "KHR_mesh_quantization"
+            ],
+            "joints": 22,
+            "clips": []
+          }
+        },
+        {
+          "path": "demos/floor-028/wolf-rig.js",
+          "line": 101,
+          "anchor": "function update(st)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_007_cat",
+      "catalog_id": "proc_007_cat",
+      "name": "愛琴海小貓",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:1dc32e31fb41af43b04ecee4b93dbd8e600bf69b137a5717608ac5f668b845d9",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-007/friendly-animals.js",
+      "file_addition": {
+        "commit": "bd442336560d43c4af5ffe3db2c379afa71ac227",
+        "contributor": "kttcat"
+      },
+      "submission": {
+        "pr": 299,
+        "contributor": "@kttcat",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #299 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 7,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-007/friendly-animals.js",
+          "line": 36,
+          "anchor": "const cats ="
+        },
+        {
+          "path": "demos/floor-007/friendly-animals.js",
+          "line": 189,
+          "anchor": "function update(t, playerPos)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_007_hermit",
+      "catalog_id": "proc_007_hermit",
+      "name": "沙灘寄居蟹",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:1dc32e31fb41af43b04ecee4b93dbd8e600bf69b137a5717608ac5f668b845d9",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-007/friendly-animals.js",
+      "file_addition": {
+        "commit": "bd442336560d43c4af5ffe3db2c379afa71ac227",
+        "contributor": "kttcat"
+      },
+      "submission": {
+        "pr": 299,
+        "contributor": "@kttcat",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #299 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 7,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-007/friendly-animals.js",
+          "line": 115,
+          "anchor": "const crabs ="
+        },
+        {
+          "path": "demos/floor-007/friendly-animals.js",
+          "line": 189,
+          "anchor": "function update(t, playerPos)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_007_dolphin",
+      "catalog_id": "proc_007_dolphin",
+      "name": "海豚",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:1dc32e31fb41af43b04ecee4b93dbd8e600bf69b137a5717608ac5f668b845d9",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-007/friendly-animals.js",
+      "file_addition": {
+        "commit": "bd442336560d43c4af5ffe3db2c379afa71ac227",
+        "contributor": "kttcat"
+      },
+      "submission": {
+        "pr": 299,
+        "contributor": "@kttcat",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #299 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 7,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-007/friendly-animals.js",
+          "line": 129,
+          "anchor": "const dolphins ="
+        },
+        {
+          "path": "demos/floor-007/friendly-animals.js",
+          "line": 189,
+          "anchor": "function update(t, playerPos)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_007_gull",
+      "catalog_id": "proc_007_gull",
+      "name": "海鷗",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:fd6c83019f53da0f9f7b5479a8978f529aa993b94218d9a03239eba72b675792",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-007/scenery.js",
+      "file_addition": {
+        "commit": "54448e72a5e5f172e9322536ddad1ad0c2a6623e",
+        "contributor": "kttcat"
+      },
+      "submission": {
+        "pr": 228,
+        "contributor": "@kttcat",
+        "dual_license_checked": false
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #228 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 7,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-007/scenery.js",
+          "line": 532,
+          "anchor": "function buildGulls("
+        },
+        {
+          "path": "demos/floor-007/scenery.js",
+          "line": 559,
+          "anchor": "update(t, raining)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_007_crab",
+      "catalog_id": "proc_007_crab",
+      "name": "沙灘巨蟹",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:fd6c83019f53da0f9f7b5479a8978f529aa993b94218d9a03239eba72b675792",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-007/scenery.js",
+      "file_addition": {
+        "commit": "54448e72a5e5f172e9322536ddad1ad0c2a6623e",
+        "contributor": "kttcat"
+      },
+      "submission": {
+        "pr": 228,
+        "contributor": "@kttcat",
+        "dual_license_checked": false
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #228 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 7,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-007/scenery.js",
+          "line": 837,
+          "anchor": "const crab = new THREE.Group()"
+        },
+        {
+          "path": "demos/floor-007/scenery.js",
+          "line": 914,
+          "anchor": "update(t, state, anomaly)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_007_hound",
+      "catalog_id": "proc_007_hound",
+      "name": "熱浪鬣犬",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:fd6c83019f53da0f9f7b5479a8978f529aa993b94218d9a03239eba72b675792",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-007/scenery.js",
+      "file_addition": {
+        "commit": "54448e72a5e5f172e9322536ddad1ad0c2a6623e",
+        "contributor": "kttcat"
+      },
+      "submission": {
+        "pr": 228,
+        "contributor": "@kttcat",
+        "dual_license_checked": false
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #228 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 7,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-007/scenery.js",
+          "line": 875,
+          "anchor": "const hound = new THREE.Group()"
+        },
+        {
+          "path": "demos/floor-007/scenery.js",
+          "line": 914,
+          "anchor": "update(t, state, anomaly)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_007_dragon",
+      "catalog_id": "proc_007_dragon",
+      "name": "火龍阿吉埃拉",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:e3e1ca8125fc1f25eed282bc4869be01b8f8c06be6d0faa26592554d51131d4f",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-007/boss-aghyellr.js",
+      "file_addition": {
+        "commit": "264ab836d84e36f224c6d212b3cc5b862aadc1cf",
+        "contributor": "kttcat"
+      },
+      "submission": {
+        "pr": 249,
+        "contributor": "@kttcat",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #249 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 7,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-007/boss-aghyellr.js",
+          "line": 9,
+          "anchor": "function createAghyellrBoss("
+        },
+        {
+          "path": "demos/floor-007/boss-aghyellr.js",
+          "line": 269,
+          "anchor": "function update(dt, t, info"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_015_hermit",
+      "catalog_id": "proc_015_hermit",
+      "name": "鹽殼寄居蟹",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:9ff339a3e4cb7ca97117aa5800201081671612b90d6416815114382b6b6df215",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-015/world-assets.js",
+      "file_addition": {
+        "commit": "0ba255744c26f9a4dfd0c554dfa245f417cd43fa",
+        "contributor": "Lun8211"
+      },
+      "submission": {
+        "pr": 173,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #173 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 15,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-015/world-assets.js",
+          "line": 3663,
+          "anchor": "if (typeId === 'brine_hermit')"
+        },
+        {
+          "path": "demos/floor-015/world-engine.js",
+          "line": 3164,
+          "anchor": "_updateMonstersAndWorld(dt) {"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_015_monitor",
+      "catalog_id": "proc_015_monitor",
+      "name": "礁霧蜥",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:9ff339a3e4cb7ca97117aa5800201081671612b90d6416815114382b6b6df215",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-015/world-assets.js",
+      "file_addition": {
+        "commit": "0ba255744c26f9a4dfd0c554dfa245f417cd43fa",
+        "contributor": "Lun8211"
+      },
+      "submission": {
+        "pr": 173,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #173 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 15,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-015/world-assets.js",
+          "line": 3717,
+          "anchor": "if (typeId === 'reef_monitor')"
+        },
+        {
+          "path": "demos/floor-015/world-engine.js",
+          "line": 3164,
+          "anchor": "_updateMonstersAndWorld(dt) {"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_015_osprey",
+      "catalog_id": "proc_015_osprey",
+      "name": "斷崖索翼鶚",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:9ff339a3e4cb7ca97117aa5800201081671612b90d6416815114382b6b6df215",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-015/world-assets.js",
+      "file_addition": {
+        "commit": "0ba255744c26f9a4dfd0c554dfa245f417cd43fa",
+        "contributor": "Lun8211"
+      },
+      "submission": {
+        "pr": 173,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #173 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 15,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-015/world-assets.js",
+          "line": 3739,
+          "anchor": "if (typeId === 'cable_osprey')"
+        },
+        {
+          "path": "demos/floor-015/world-engine.js",
+          "line": 3164,
+          "anchor": "_updateMonstersAndWorld(dt) {"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_015_lobster",
+      "catalog_id": "proc_015_lobster",
+      "name": "潮穴巨螯蝦",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:9ff339a3e4cb7ca97117aa5800201081671612b90d6416815114382b6b6df215",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-015/world-assets.js",
+      "file_addition": {
+        "commit": "0ba255744c26f9a4dfd0c554dfa245f417cd43fa",
+        "contributor": "Lun8211"
+      },
+      "submission": {
+        "pr": 173,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #173 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 15,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-015/world-assets.js",
+          "line": 3760,
+          "anchor": "if (typeId === 'hollow_lobster')"
+        },
+        {
+          "path": "demos/floor-015/world-engine.js",
+          "line": 3164,
+          "anchor": "_updateMonstersAndWorld(dt) {"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_015_guard",
+      "catalog_id": "proc_015_guard",
+      "name": "海閘重裝蟹衛",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:9ff339a3e4cb7ca97117aa5800201081671612b90d6416815114382b6b6df215",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-015/world-assets.js",
+      "file_addition": {
+        "commit": "0ba255744c26f9a4dfd0c554dfa245f417cd43fa",
+        "contributor": "Lun8211"
+      },
+      "submission": {
+        "pr": 173,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #173 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 15,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-015/world-assets.js",
+          "line": 3640,
+          "anchor": "function buildMonsterRig("
+        },
+        {
+          "path": "demos/floor-015/world-engine.js",
+          "line": 3164,
+          "anchor": "_updateMonstersAndWorld(dt) {"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_015_bird",
+      "catalog_id": "proc_015_bird",
+      "name": "海岸飛鳥",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:af03622642e91c4df3a30e89ce420cf0fb2b74deee7bc585932cf7035b336c53",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-015/world-ecology.js",
+      "file_addition": {
+        "commit": "05508512d1fe84f0dd905847cddab059297c5592",
+        "contributor": "Lun8211"
+      },
+      "submission": {
+        "pr": 245,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #245 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 15,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-015/world-ecology.js",
+          "line": 430,
+          "anchor": "function buildSeabirdGeo()"
+        },
+        {
+          "path": "demos/floor-015/world-ecology.js",
+          "line": 1024,
+          "anchor": "const a = elapsed * birdSpd[i]"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_015_crassus",
+      "catalog_id": "proc_015_crassus",
+      "name": "斷潮重螯・克萊斯",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:a76cd53c16e8fd474cc40b03b8e338708e718bbcb78a7b6ef44dace3fd5f4e0a",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-015/game.js",
+      "file_addition": {
+        "commit": "0ba255744c26f9a4dfd0c554dfa245f417cd43fa",
+        "contributor": "Lun8211"
+      },
+      "submission": {
+        "pr": 173,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #173 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 15,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-015/game.js",
+          "line": 499,
+          "anchor": "function buildCrassusBossRig("
+        },
+        {
+          "path": "demos/floor-015/game.js",
+          "line": 2852,
+          "anchor": "_updateBoss(dt) {"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_016_figure",
+      "catalog_id": "proc_016_figure",
+      "name": "共用替身（016）",
+      "format": "樓層程式",
+      "stage": "共用替身",
+      "source_version": "sha256:42903051737487bba70c9401a1972c625c5d079c38b050bf2b44a27197720f06",
+      "release_version": null,
+      "species_ref": null,
+      "level": null,
+      "capabilities": {
+        "model": "placeholder",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-016/game.js",
+      "file_addition": {
+        "commit": "6544e8d21dac0c97f5fd07f1356ab422a9a0d31a",
+        "contributor": "roblox01011"
+      },
+      "submission": {
+        "pr": 185,
+        "contributor": "@roblox01011",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #185 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 16,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-016/game.js",
+          "line": 66,
+          "anchor": "function figure("
+        },
+        {
+          "path": "demos/floor-016/game.js",
+          "line": 77,
+          "anchor": "const mobs = FLOOR16.monsters.map"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_027_pantong",
+      "catalog_id": "proc_027_pantong",
+      "name": "龍眠守望者・磐瞳",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:71052d72285d3464e4bd803caecf3aed061cebfaadb1fc49fc53395ad87aca85",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-027/index.html",
+      "file_addition": {
+        "commit": "a1096b9568a3f230611d13a74f271a96675b6ef7",
+        "contributor": "james"
+      },
+      "submission": {
+        "pr": 186,
+        "contributor": "@james941022",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #186 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 27,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-027/index.html",
+          "line": 1052,
+          "anchor": "const bossGeo=new T.DodecahedronGeometry"
+        },
+        {
+          "path": "demos/floor-027/index.html",
+          "line": 1195,
+          "anchor": "bossEye.material.emissiveIntensity="
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_028_pack",
+      "catalog_id": "proc_028_pack",
+      "name": "血狼",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:9aa9ec10d90c85b3a597ac6851798a5d374ff94cd7216a6d4b143ce9e1b3069c",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-028/wolf-body.js",
+      "file_addition": {
+        "commit": "804e983fe1accc9993b00cc60aa4e73a1372c7fb",
+        "contributor": "clktease"
+      },
+      "submission": {
+        "pr": 330,
+        "contributor": "@clktease",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #330 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物",
+        "production_note": "程式標明 Claude 協作及審校者 @clktease"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 28,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-028/wolf-body.js",
+          "line": 403,
+          "anchor": "function createWolfBody("
+        },
+        {
+          "path": "demos/floor-028/wolves.js",
+          "line": 90,
+          "anchor": "function update(ctx)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_030_figure",
+      "catalog_id": "proc_030_figure",
+      "name": "共用替身（030）",
+      "format": "樓層程式",
+      "stage": "共用替身",
+      "source_version": "sha256:6b8aa3e9e0fe06e86383afb5fc066ad42df34e72456f4545f135a66547b2bfd0",
+      "release_version": null,
+      "species_ref": null,
+      "level": null,
+      "capabilities": {
+        "model": "placeholder",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-030/world-assets.js",
+      "file_addition": {
+        "commit": "61ac223457627d2b010661c69e288aaf392f48f8",
+        "contributor": "roblox01011"
+      },
+      "submission": {
+        "pr": 90,
+        "contributor": "@roblox01011",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #90 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 30,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-030/world-assets.js",
+          "line": 174,
+          "anchor": "function makeMonster(def)"
+        },
+        {
+          "path": "demos/floor-030/world-engine.js",
+          "line": 89,
+          "anchor": "const mesh = makeMonster(m)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_040_slime",
+      "catalog_id": "proc_040_slime",
+      "name": "史萊姆",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:cf29f4032a965ffc0d1ec7e0f98d8425fb21cb07a07cbf4fe37aefa6a2ba1c94",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-040/figures.js",
+      "file_addition": {
+        "commit": "174fe3a2f9fdc955473166cd6a77b6ace6fd6b2a",
+        "contributor": "chiaomao"
+      },
+      "submission": {
+        "pr": 251,
+        "contributor": "@chiaomao666",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #251 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 40,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-040/figures.js",
+          "line": 134,
+          "anchor": "if(kind==='slime')"
+        },
+        {
+          "path": "demos/floor-040/hunt.mjs",
+          "line": 97,
+          "anchor": "function tickHunt("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_040_kobold",
+      "catalog_id": "proc_040_kobold",
+      "name": "狗頭人",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:cf29f4032a965ffc0d1ec7e0f98d8425fb21cb07a07cbf4fe37aefa6a2ba1c94",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-040/figures.js",
+      "file_addition": {
+        "commit": "174fe3a2f9fdc955473166cd6a77b6ace6fd6b2a",
+        "contributor": "chiaomao"
+      },
+      "submission": {
+        "pr": 251,
+        "contributor": "@chiaomao666",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #251 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 40,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-040/figures.js",
+          "line": 142,
+          "anchor": "const fur=paint(0x7d594c)"
+        },
+        {
+          "path": "demos/floor-040/hunt.mjs",
+          "line": 97,
+          "anchor": "function tickHunt("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_041_mio",
+      "catalog_id": "proc_041_mio",
+      "name": "歸港獸・澪",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:58e3a334056cf334c19e5d19a2dfc2b68a707d9d51fc63decca5fbb7b19df66d",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-041/mio.js",
+      "file_addition": {
+        "commit": "484a6f0030f0c39349e99db1620d19b9ffe07318",
+        "contributor": "Michael Wan"
+      },
+      "submission": {
+        "pr": 262,
+        "contributor": "@michaelthwan",
+        "dual_license_checked": false
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #262 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 41,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-041/mio.js",
+          "line": 70,
+          "anchor": "const whale = new T.Group()"
+        },
+        {
+          "path": "demos/floor-041/mio.js",
+          "line": 242,
+          "anchor": "whale.position.y ="
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_047_flytrap",
+      "catalog_id": "proc_047_flytrap",
+      "name": "巨型捕蠅草",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:9cf504b33097a5a2a519ce88c3dc46503be08a866426e9704d5642718851b07e",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-047/js/characters/monsters.js",
+      "file_addition": {
+        "commit": "e8dc8d28f7c36db32d8b81b413c565c68447162b",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 298,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #298 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 47,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-047/js/characters/monsters.js",
+          "line": 12,
+          "anchor": "function makeFlytrap("
+        },
+        {
+          "path": "demos/floor-047/js/characters/monster-ai.js",
+          "line": 14,
+          "anchor": "function updateMonsters("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_047_anemone",
+      "catalog_id": "proc_047_anemone",
+      "name": "陸地海葵",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:9cf504b33097a5a2a519ce88c3dc46503be08a866426e9704d5642718851b07e",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-047/js/characters/monsters.js",
+      "file_addition": {
+        "commit": "e8dc8d28f7c36db32d8b81b413c565c68447162b",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 298,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #298 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 47,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-047/js/characters/monsters.js",
+          "line": 57,
+          "anchor": "function makeAnemone("
+        },
+        {
+          "path": "demos/floor-047/js/characters/monster-ai.js",
+          "line": 14,
+          "anchor": "function updateMonsters("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_047_gerbera",
+      "catalog_id": "proc_047_gerbera",
+      "name": "豔麗非洲菊",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:9cf504b33097a5a2a519ce88c3dc46503be08a866426e9704d5642718851b07e",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-047/js/characters/monsters.js",
+      "file_addition": {
+        "commit": "e8dc8d28f7c36db32d8b81b413c565c68447162b",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 298,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #298 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 47,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-047/js/characters/monsters.js",
+          "line": 94,
+          "anchor": "function makeGerbera("
+        },
+        {
+          "path": "demos/floor-047/js/characters/monster-ai.js",
+          "line": 14,
+          "anchor": "function updateMonsters("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_047_dragon",
+      "catalog_id": "proc_047_dragon",
+      "name": "使魔羽龍",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:de3c4341cbc41e2e68b405748e32baaaa2794852b50b4588c24f67df5d5a3266",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-047/js/characters/familiar.js",
+      "file_addition": {
+        "commit": "e8dc8d28f7c36db32d8b81b413c565c68447162b",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 298,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #298 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 47,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-047/js/characters/familiar.js",
+          "line": 14,
+          "anchor": "function makeDragon("
+        },
+        {
+          "path": "demos/floor-047/js/characters/familiar.js",
+          "line": 65,
+          "anchor": "function poseDragon("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_047_flora",
+      "catalog_id": "proc_047_flora",
+      "name": "繁花女王・維奧拉",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:1ff8facd4ff975cab256b21fec5fda332ef6c48374b1b9656588dc78604a96aa",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-047/js/characters/boss-flora.js",
+      "file_addition": {
+        "commit": "d66cf479739096c144d594b3c4befaee48063814",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 365,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #365 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 47,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-047/js/characters/boss-flora.js",
+          "line": 65,
+          "anchor": "function buildBossFlora("
+        },
+        {
+          "path": "demos/floor-047/js/systems/boss.js",
+          "line": 1200,
+          "anchor": "function updateBoss("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_055_bone",
+      "catalog_id": "proc_055_bone",
+      "name": "凍骨",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:b48495dc947154d215b659666e9dde0e485dbe9928dfeafbeb10d331fc6a07b2",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-055/js/characters/monsters.js",
+      "file_addition": {
+        "commit": "a5ad97180a49e4bce0a908f64b32e58042896fcf",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 292,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #292 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 55,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-055/js/characters/monsters.js",
+          "line": 19,
+          "anchor": "function makeFrozenBone("
+        },
+        {
+          "path": "demos/floor-055/js/characters/monsters.js",
+          "line": 211,
+          "anchor": "function updateMonster("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_055_wolf",
+      "catalog_id": "proc_055_wolf",
+      "name": "雪原白狼",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:b48495dc947154d215b659666e9dde0e485dbe9928dfeafbeb10d331fc6a07b2",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-055/js/characters/monsters.js",
+      "file_addition": {
+        "commit": "a5ad97180a49e4bce0a908f64b32e58042896fcf",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 292,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #292 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 55,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-055/js/characters/monsters.js",
+          "line": 63,
+          "anchor": "function makeWolf("
+        },
+        {
+          "path": "demos/floor-055/js/characters/monsters.js",
+          "line": 211,
+          "anchor": "function updateMonster("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_055_scorpion",
+      "catalog_id": "proc_055_scorpion",
+      "name": "鑄鐵蠍",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:b48495dc947154d215b659666e9dde0e485dbe9928dfeafbeb10d331fc6a07b2",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-055/js/characters/monsters.js",
+      "file_addition": {
+        "commit": "a5ad97180a49e4bce0a908f64b32e58042896fcf",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 292,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #292 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 55,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-055/js/characters/monsters.js",
+          "line": 102,
+          "anchor": "function makeScorpion("
+        },
+        {
+          "path": "demos/floor-055/js/characters/monsters.js",
+          "line": 211,
+          "anchor": "function updateMonster("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_055_ironlord",
+      "catalog_id": "proc_055_ironlord",
+      "name": "裂谷鑄鐵君主・巴爾幹",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:30d5f76ca097e20cb2dc19773f76af7f7eca2e8ded756c43af3ec93bac8d2d88",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-055/js/characters/boss-ironlord.js",
+      "file_addition": {
+        "commit": "68c2d4a0f07582ee062e6a872480dec694260675",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 357,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #357 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 55,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-055/js/characters/boss-ironlord.js",
+          "line": 42,
+          "anchor": "function makeIronLord("
+        },
+        {
+          "path": "demos/floor-055/js/systems/boss.js",
+          "line": 885,
+          "anchor": "function updateBossAI("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_055_minion",
+      "catalog_id": "proc_055_minion",
+      "name": "召喚鑄鐵蠍",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:30d5f76ca097e20cb2dc19773f76af7f7eca2e8ded756c43af3ec93bac8d2d88",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-055/js/characters/boss-ironlord.js",
+      "file_addition": {
+        "commit": "68c2d4a0f07582ee062e6a872480dec694260675",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 357,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #357 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 55,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-055/js/characters/boss-ironlord.js",
+          "line": 259,
+          "anchor": "function makeIronScorpion("
+        },
+        {
+          "path": "demos/floor-055/js/systems/boss.js",
+          "line": 1117,
+          "anchor": "function updateMinions("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_056_lizard",
+      "catalog_id": "proc_056_lizard",
+      "name": "峽谷岩蜥",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:bdff79a6472806ae89eb68f959658d141aff25efd98ddce5bf15dfa7552b4575",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-056/js/characters/creatures.js",
+      "file_addition": {
+        "commit": "654302b0df945747c178b36bc85583bcf99b35cb",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 290,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #290 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 56,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-056/js/characters/creatures.js",
+          "line": 55,
+          "anchor": "if(type===\"lizard\")"
+        },
+        {
+          "path": "demos/floor-056/js/characters/monster-ai.js",
+          "line": 216,
+          "anchor": "function updateCreature("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_056_goat",
+      "catalog_id": "proc_056_goat",
+      "name": "高空山羊",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:bdff79a6472806ae89eb68f959658d141aff25efd98ddce5bf15dfa7552b4575",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-056/js/characters/creatures.js",
+      "file_addition": {
+        "commit": "654302b0df945747c178b36bc85583bcf99b35cb",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 290,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #290 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 56,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-056/js/characters/creatures.js",
+          "line": 93,
+          "anchor": "if(type===\"goat\")"
+        },
+        {
+          "path": "demos/floor-056/js/characters/monster-ai.js",
+          "line": 216,
+          "anchor": "function updateCreature("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_056_dog",
+      "catalog_id": "proc_056_dog",
+      "name": "峽谷野犬",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:bdff79a6472806ae89eb68f959658d141aff25efd98ddce5bf15dfa7552b4575",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-056/js/characters/creatures.js",
+      "file_addition": {
+        "commit": "654302b0df945747c178b36bc85583bcf99b35cb",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 290,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #290 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 56,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-056/js/characters/creatures.js",
+          "line": 157,
+          "anchor": "const coat=[0x5d554c"
+        },
+        {
+          "path": "demos/floor-056/js/characters/monster-ai.js",
+          "line": 216,
+          "anchor": "function updateCreature("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_056_snake",
+      "catalog_id": "proc_056_snake",
+      "name": "鐵甲幼蛇",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:bdff79a6472806ae89eb68f959658d141aff25efd98ddce5bf15dfa7552b4575",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-056/js/characters/creatures.js",
+      "file_addition": {
+        "commit": "654302b0df945747c178b36bc85583bcf99b35cb",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 290,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #290 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 56,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-056/js/characters/creatures.js",
+          "line": 194,
+          "anchor": "function makeYoungSnake("
+        },
+        {
+          "path": "demos/floor-056/js/characters/monster-ai.js",
+          "line": 216,
+          "anchor": "function updateCreature("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_056_serpent",
+      "catalog_id": "proc_056_serpent",
+      "name": "鐵甲大蛇",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:a3c6dfb3163f63e77c75596a5f4151dfdfd7a02e5b66db36e5dcf428aba87ecb",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-056/js/characters/geocrawler.js",
+      "file_addition": {
+        "commit": "654302b0df945747c178b36bc85583bcf99b35cb",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 290,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #290 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 56,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-056/js/characters/geocrawler.js",
+          "line": 13,
+          "anchor": "function buildSnake("
+        },
+        {
+          "path": "demos/floor-056/js/characters/geocrawler.js",
+          "line": 97,
+          "anchor": "function updateSnake("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_056_colossus",
+      "catalog_id": "proc_056_colossus",
+      "name": "守門巨像",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:66cf6b08729726716889fc38f4497eae5062e1534c83a0441813ab9165c2f794",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-056/js/characters/boss-colossus.js",
+      "file_addition": {
+        "commit": "b6652d3c2fde1cece15aff9f1447869ba63884ee",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 354,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #354 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 56,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-056/js/characters/boss-colossus.js",
+          "line": 160,
+          "anchor": "function buildColossus("
+        },
+        {
+          "path": "demos/floor-056/js/systems/boss.js",
+          "line": 718,
+          "anchor": "function updateBoss("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_056_minion",
+      "catalog_id": "proc_056_minion",
+      "name": "小巨像",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:66cf6b08729726716889fc38f4497eae5062e1534c83a0441813ab9165c2f794",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-056/js/characters/boss-colossus.js",
+      "file_addition": {
+        "commit": "b6652d3c2fde1cece15aff9f1447869ba63884ee",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 354,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #354 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 56,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-056/js/characters/boss-colossus.js",
+          "line": 286,
+          "anchor": "function buildMinion("
+        },
+        {
+          "path": "demos/floor-056/js/systems/boss.js",
+          "line": 861,
+          "anchor": "function updateMinions("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_060_queen",
+      "catalog_id": "proc_060_queen",
+      "name": "鳥后",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:92572631c8033a94a642a83e4735754d6f61bcee1df594f717c3c6bcc71d3363",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-060/trail-tower.js",
+      "file_addition": {
+        "commit": "e7fcfaf854f36b5ebdb5bbf8e2005c893ce4bc17",
+        "contributor": "rg147258"
+      },
+      "submission": {
+        "pr": 335,
+        "contributor": "@rg147258",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #335 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 60,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-060/trail-tower.js",
+          "line": 12,
+          "anchor": "function queen(g)"
+        },
+        {
+          "path": "demos/floor-060/trail-tower.js",
+          "line": 83,
+          "anchor": "return {mesh:queen,sample:"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_068_hound",
+      "catalog_id": "proc_068_hound",
+      "name": "灰燼獵犬",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:800cf458b70b17f90162898ebab17cd838bf1c37ca9a4e988b49be42b2257435",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": "@5000user5000",
+      "credit_source": "demos/floor-068/hound.js",
+      "file_addition": {
+        "commit": "91daa1e7689daeeb470393ad3d11c366290efeb8",
+        "contributor": "Wayne"
+      },
+      "submission": {
+        "pr": 481,
+        "contributor": "@5000user5000",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": "demos/floor-068/hound.js",
+        "author_gap": null,
+        "author_next": "核對改作署名與貢獻範圍",
+        "rights_basis": "MIT · demos/floor-068/hound.js",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 68,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-068/hound.js",
+          "line": 6,
+          "anchor": "function ashHound("
+        },
+        {
+          "path": "demos/floor-068/encounter.js",
+          "line": 106,
+          "anchor": "function houndStep("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_084_beast",
+      "catalog_id": "proc_084_beast",
+      "name": "獸型敵人（beast）",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:242395a48d764adb330b3a54a749dd488ac7c9485006074db8bd627306010397",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-084/runtime/kitbash-zones.js",
+      "file_addition": {
+        "commit": "04d0604fc8256022b577d09c7dad615a3fcc8ed4",
+        "contributor": "Angus20030"
+      },
+      "submission": {
+        "pr": 400,
+        "contributor": "@Angus20030",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #400 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 84,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-084/runtime/kitbash-zones.js",
+          "line": 391,
+          "anchor": "if (kind === 'beast')"
+        },
+        {
+          "path": "demos/floor-084/runtime/combat-ai.js",
+          "line": 187,
+          "anchor": "function ai(mob,"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_084_guard",
+      "catalog_id": "proc_084_guard",
+      "name": "守衛（guard）",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:242395a48d764adb330b3a54a749dd488ac7c9485006074db8bd627306010397",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-084/runtime/kitbash-zones.js",
+      "file_addition": {
+        "commit": "04d0604fc8256022b577d09c7dad615a3fcc8ed4",
+        "contributor": "Angus20030"
+      },
+      "submission": {
+        "pr": 400,
+        "contributor": "@Angus20030",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #400 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 84,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-084/runtime/kitbash-zones.js",
+          "line": 343,
+          "anchor": "function createRig("
+        },
+        {
+          "path": "demos/floor-084/runtime/combat-ai.js",
+          "line": 187,
+          "anchor": "function ai(mob,"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_084_boss",
+      "catalog_id": "proc_084_boss",
+      "name": "星穹鋼鐵帝王",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:242395a48d764adb330b3a54a749dd488ac7c9485006074db8bd627306010397",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-084/runtime/kitbash-zones.js",
+      "file_addition": {
+        "commit": "04d0604fc8256022b577d09c7dad615a3fcc8ed4",
+        "contributor": "Angus20030"
+      },
+      "submission": {
+        "pr": 400,
+        "contributor": "@Angus20030",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #400 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 84,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-084/runtime/kitbash-zones.js",
+          "line": 359,
+          "anchor": "if (kind === 'boss')"
+        },
+        {
+          "path": "demos/floor-084/runtime/combat-ai.js",
+          "line": 187,
+          "anchor": "function ai(mob,"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_001_dove",
+      "catalog_id": "proc_001_dove",
+      "name": "廣場白鴿",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:88542162ef99504c3210263d5e9c6e07f4804bd31bf2d8d5feb14a773d309d2e",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-001/town-world.js",
+      "file_addition": {
+        "commit": "5274dfc14564f724ca44babf3ef6d04980373039",
+        "contributor": "waterdolphin"
+      },
+      "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 5274dfc 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 1,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-001/town-world.js",
+          "line": 1983,
+          "anchor": "const doveMat ="
+        },
+        {
+          "path": "demos/floor-001/town-world.js",
+          "line": 2676,
+          "anchor": "for (const d of this._doves)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_003_spider",
+      "catalog_id": "proc_003_spider",
+      "name": "鐘聲引誘的蜘蛛",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:a35c5ba7c8b30a190d60c5d6ea9c45078a5ce34ad51ce8d4fc63ef5d301bbeba",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-003/world.js",
+      "file_addition": {
+        "commit": "fee04160c77e38a0adf8c2a5eb69bd4c53fa6261",
+        "contributor": "BearTechnician"
+      },
+      "submission": {
+        "pr": 168,
+        "contributor": "@BearTechnician",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #168 的製作紀錄與原始素材署名",
+        "rights_basis": "MIT · demos/floor-003/world.js",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 3,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-003/world.js",
+          "line": 235,
+          "anchor": "const spiderMat ="
+        },
+        {
+          "path": "demos/floor-003/world.js",
+          "line": 474,
+          "anchor": "if (!muffled) for (const s of spiders)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_020_warden",
+      "catalog_id": "proc_020_warden",
+      "name": "守晷者",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:ddf076157127dae665001a8ed087be0059041e47c058d7c73ad454b2ef6571af",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-020/3d.html",
+      "file_addition": {
+        "commit": "c21f6a1525b1d2de03b2240d0edbf8c179f3ace4",
+        "contributor": "YU-ZHANG,SHI(石育彰)"
+      },
+      "submission": {
+        "pr": 271,
+        "contributor": "@SYZBZ",
+        "dual_license_checked": false
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #271 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 20,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-020/3d.html",
+          "line": 1369,
+          "anchor": "bossGroup=new THREE.Group()"
+        },
+        {
+          "path": "demos/floor-020/3d.html",
+          "line": 2913,
+          "anchor": "function updateBoss(dt)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_041_cat",
+      "catalog_id": "proc_041_cat",
+      "name": "白貓小鎮海岸貓群",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:40521aa207e683c2c32719f281b812f674ea07e3b45e67c03fc1184d60569b99",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-041/cats.js",
+      "file_addition": {
+        "commit": "171c7639bb6eb2958a027e834a619fc8cd6c57eb",
+        "contributor": "Michael Wan"
+      },
+      "submission": {
+        "pr": 153,
+        "contributor": "@michaelthwan",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #153 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 41,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-041/cats.js",
+          "line": 297,
+          "anchor": "function bodyMesh(cat, bind)"
+        },
+        {
+          "path": "demos/floor-041/cats.js",
+          "line": 1024,
+          "anchor": "function animateCats("
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_041_gull",
+      "catalog_id": "proc_041_gull",
+      "name": "港灣海鷗",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:22e11d2ceda549a11fbaaa933c48b8446573572117cb011881eb0a903acac280",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-041/air.js",
+      "file_addition": {
+        "commit": "484a6f0030f0c39349e99db1620d19b9ffe07318",
+        "contributor": "Michael Wan"
+      },
+      "submission": {
+        "pr": 262,
+        "contributor": "@michaelthwan",
+        "dual_license_checked": false
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #262 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 41,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-041/air.js",
+          "line": 60,
+          "anchor": "const gullBody ="
+        },
+        {
+          "path": "demos/floor-041/air.js",
+          "line": 266,
+          "anchor": "const g = gulls[i]"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_041_swift",
+      "catalog_id": "proc_041_swift",
+      "name": "屋頂雨燕",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:22e11d2ceda549a11fbaaa933c48b8446573572117cb011881eb0a903acac280",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-041/air.js",
+      "file_addition": {
+        "commit": "484a6f0030f0c39349e99db1620d19b9ffe07318",
+        "contributor": "Michael Wan"
+      },
+      "submission": {
+        "pr": 262,
+        "contributor": "@michaelthwan",
+        "dual_license_checked": false
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #262 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 41,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-041/air.js",
+          "line": 122,
+          "anchor": "const swiftShape ="
+        },
+        {
+          "path": "demos/floor-041/air.js",
+          "line": 307,
+          "anchor": "const s = swifts[i]"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_047_butterfly",
+      "catalog_id": "proc_047_butterfly",
+      "name": "花田蝴蝶",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:ec8286bff395f290885a1dd50d0df8a6f012ec767c998f66d4668b74972789bf",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-047/js/systems/particles.js",
+      "file_addition": {
+        "commit": "e8dc8d28f7c36db32d8b81b413c565c68447162b",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 298,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #298 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 47,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-047/js/systems/particles.js",
+          "line": 60,
+          "anchor": "const wingG=new"
+        },
+        {
+          "path": "demos/floor-047/js/world/ambient-animation.js",
+          "line": 95,
+          "anchor": "const B=kernel.anim.butterflies"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_047_birds",
+      "catalog_id": "proc_047_birds",
+      "name": "花田鳥群",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:ec8286bff395f290885a1dd50d0df8a6f012ec767c998f66d4668b74972789bf",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-047/js/systems/particles.js",
+      "file_addition": {
+        "commit": "e8dc8d28f7c36db32d8b81b413c565c68447162b",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 298,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #298 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 47,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-047/js/systems/particles.js",
+          "line": 82,
+          "anchor": "const birdG="
+        },
+        {
+          "path": "demos/floor-047/js/world/ambient-animation.js",
+          "line": 118,
+          "anchor": "kernel.anim.birds.dat.forEach"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_047_fish",
+      "catalog_id": "proc_047_fish",
+      "name": "池塘魚群",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:d5f8706a4fb2228224413cdd1176adeb49ff34e41c95b766eff7b07f81ec2f93",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-047/js/world/expansion-props.js",
+      "file_addition": {
+        "commit": "d66cf479739096c144d594b3c4befaee48063814",
+        "contributor": "jimmy77733"
+      },
+      "submission": {
+        "pr": 365,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #365 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 47,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-047/js/world/expansion-props.js",
+          "line": 323,
+          "anchor": "const fishGeo ="
+        },
+        {
+          "path": "demos/floor-047/js/systems/expansion.js",
+          "line": 619,
+          "anchor": "const np = kernel.ExpansionLogic.fishGather"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_058_cat",
+      "catalog_id": "proc_058_cat",
+      "name": "圍巾貓",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:357759debbf2d62c353f0a5e6d1a6396a67727f13aaa8984fb2d73a8a967247a",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-058/npcs.js",
+      "file_addition": {
+        "commit": "b317b0351246a1ed967f58464ce460d0a1a1d5c1",
+        "contributor": "dominickwan1025"
+      },
+      "submission": {
+        "pr": 329,
+        "contributor": "@dominickwan1025",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #329 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 58,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-058/npcs.js",
+          "line": 190,
+          "anchor": "const cat = new T.Group()"
+        },
+        {
+          "path": "demos/floor-058/npcs.js",
+          "line": 227,
+          "anchor": "if (n.catTail)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_059_hawk",
+      "catalog_id": "proc_059_hawk",
+      "name": "盤旋鷹",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:8940efdd4cae330185dd60941b5acdcb84c7647ed62e8741b7481d5e5dc1ea79",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-059/danac-nature.js",
+      "file_addition": {
+        "commit": "5014339bdb2752ca93fa0ec1c426d914f8630528",
+        "contributor": "andyy0216"
+      },
+      "submission": {
+        "pr": 272,
+        "contributor": "@andyy0216",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #272 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 59,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-059/danac-nature.js",
+          "line": 404,
+          "anchor": "const hawks = []"
+        },
+        {
+          "path": "demos/floor-059/danac-nature.js",
+          "line": 452,
+          "anchor": "for (const h of hawks)"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_060_riverbird",
+      "catalog_id": "proc_060_riverbird",
+      "name": "棧橋河鳥",
+      "format": "樓層程式",
+      "stage": "程式動作",
+      "source_version": "sha256:fd3a848ac348e55e413241ad0f0b8491bcdddd473993290627bb77ef9ec25d7f",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L2",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": "procedural",
+        "clips": null,
+        "behavior": null,
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-060/slipway.js",
+      "file_addition": {
+        "commit": "e7fcfaf854f36b5ebdb5bbf8e2005c893ce4bc17",
+        "contributor": "rg147258"
+      },
+      "submission": {
+        "pr": 335,
+        "contributor": "@rg147258",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #335 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 60,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-060/slipway.js",
+          "line": 199,
+          "anchor": "mesh(\"bird\","
+        },
+        {
+          "path": "demos/floor-060/slipway.js",
+          "line": 249,
+          "anchor": "function riverBird("
+        }
+      ]
+    },
+    {
+      "asset_id": "f032_bud_hare",
+      "catalog_id": "035",
+      "name": "芽角兔",
+      "format": "試接包",
+      "stage": "可跨層試接",
+      "source_version": "sha256:7d593b903ca5f5c441cc4d7c418aa576e665d814360a33bcdceeb69e6a667204",
+      "release_version": "0.3.0-rc.1",
+      "species_ref": "creature:f032_species_035@0.1.0",
+      "level": "L3",
+      "capabilities": {
+        "model": "glb",
+        "joints": 29,
+        "animation": "embedded",
+        "clips": [
+          "idle",
+          "sniff",
+          "listen",
+          "hop",
+          "graze",
+          "mushroom",
+          "escape"
+        ],
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": "SAO 100 Floors Contributors",
+      "credit_source": "creature-library/kit/README.md",
+      "file_addition": {
+        "commit": "dccac2b21cae470c332e0618553c6cca1241e809",
+        "contributor": "CyberNovaPixelPulse"
+      },
+      "submission": {
+        "pr": 473,
+        "contributor": "@CyberNovaPixelPulse",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": "creature-library/kit/README.md",
+        "author_gap": null,
+        "author_next": "核對改作署名與貢獻範圍",
+        "rights_basis": "creature-library/kit/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件",
+        "production_note": "原作 @CyberNovaPixelPulse，團隊自製模型與動作，#473 為搬遷"
+      },
+      "lod": null,
+      "revision": null,
+      "license": "CC BY-SA 4.0 / MIT",
+      "license_note": "CC BY-SA 4.0 / MIT",
+      "origin_floor": 32,
+      "applicable_floors": [
+        32
+      ],
+      "trial_floors": [
+        32,
+        34
+      ],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "creature-library/kit/bud-hare.glb",
+          "glb": {
+            "detail": "main",
+            "sha256": "9a2323886d78a259261754468517177af3be7457c99c0eab7eea9813bdaa01a1",
+            "rig_layout": "af156a7836a5944944563185388d153a7235498b5958da0ff474dadd15ec5ee5",
+            "bytes": 853736,
+            "triangles": 41735,
+            "materials": 9,
+            "image_formats": [
+              "image/webp"
+            ],
+            "required_extensions": [
+              "EXT_meshopt_compression",
+              "EXT_texture_webp",
+              "KHR_mesh_quantization"
+            ],
+            "joints": 29,
+            "clips": [
+              "idle",
+              "sniff",
+              "listen",
+              "hop",
+              "graze",
+              "mushroom",
+              "escape"
+            ]
+          }
+        },
+        {
+          "path": "creature-library/kit/bud-hare.mjs"
+        },
+        {
+          "path": "creature-library/kit/config.mjs"
+        },
+        {
+          "path": "creature-library/kit/actor.mjs"
+        },
+        {
+          "path": "creature-library/kit/pose.mjs"
+        },
+        {
+          "path": "creature-library/kit/senses.mjs"
+        },
+        {
+          "path": "creature-library/kit/mount.mjs"
+        },
+        {
+          "path": "creature-library/kit/install.mjs"
+        },
+        {
+          "path": "creature-library/kit/terrain.mjs"
+        },
+        {
+          "path": "creature-library/kit/contact.mjs"
+        },
+        {
+          "path": "creature-library/kit/README.md"
+        },
+        {
+          "path": "creature-library/kit/LICENSE-CODE"
+        }
+      ]
+    }
+  ],
+  "floor032_proxies": {
+    "purpose": "spatial_test_only",
+    "base": "floors/floor-032/cloudfall/cloudrise/records/",
+    "version": "M11.0",
+    "rows": [
+      {
+        "id": "001",
+        "name": "岩鬃地龍",
+        "design": "creature:f032_species_001@0.1.0",
+        "rig_label": "蜥形骨架",
+        "habitats": [
+          "H001-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "002",
+        "name": "白襪山鴉",
+        "design": "creature:f032_species_002@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H002-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "003",
+        "name": "銅肩鵟",
+        "design": "creature:f032_species_003@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H003-1",
+          "H003-2",
+          "H003-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "004",
+        "name": "扇鰭石鰍",
+        "design": "creature:f032_species_004@0.1.0",
+        "rig_label": "魚形骨架",
+        "habitats": [
+          "H004-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "005",
+        "name": "雙線蜉蝣",
+        "design": "creature:f032_species_005@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H005-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "006",
+        "name": "垂簾蛛",
+        "design": "creature:f032_species_006@0.1.0",
+        "rig_label": "蜘蛛骨架",
+        "habitats": [
+          "H006-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "007",
+        "name": "雙舵雲鰩",
+        "design": "creature:f032_species_007@0.1.0",
+        "rig_label": "蝠翼骨架",
+        "habitats": [
+          "H007-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "008",
+        "name": "坡角羊",
+        "design": "creature:f032_species_008@0.1.0",
+        "rig_label": "四足草食骨架",
+        "habitats": [
+          "H008-1",
+          "H008-2",
+          "H008-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "009",
+        "name": "梳毛鷚",
+        "design": "creature:f032_species_009@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H009-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "010",
+        "name": "折耳山猞",
+        "design": "creature:f032_species_010@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H010-1",
+          "H010-2",
+          "H010-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "011",
+        "name": "犁鼻豚",
+        "design": "creature:f032_species_011@0.1.0",
+        "rig_label": "重獸骨架",
+        "habitats": [
+          "H011-1",
+          "H011-2",
+          "H011-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "012",
+        "name": "赤頰穴鼬",
+        "design": "creature:f032_species_012@0.1.0",
+        "rig_label": "小獸骨架",
+        "habitats": [
+          "H012-1",
+          "H012-2",
+          "H012-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "013",
+        "name": "曳穗雉",
+        "design": "creature:f032_species_013@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H013-1",
+          "H013-2",
+          "H013-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "014",
+        "name": "縫葉蜂",
+        "design": "creature:f032_species_014@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H014-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "015",
+        "name": "披草穴熊",
+        "design": "creature:f032_species_015@0.1.0",
+        "rig_label": "重獸骨架",
+        "habitats": [
+          "H015-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "016",
+        "name": "窗翅長喙蛾",
+        "design": "creature:f032_species_016@0.1.0",
+        "rig_label": "蛾蝶骨架",
+        "habitats": [
+          "H016-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "017",
+        "name": "覆舟角牛",
+        "design": "creature:f032_species_017@0.1.0",
+        "rig_label": "重獸骨架",
+        "habitats": [
+          "H017-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "018",
+        "name": "梨頰雀",
+        "design": "creature:f032_species_018@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H018-1",
+          "H018-2"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "019",
+        "name": "藏籽鼯",
+        "design": "creature:f032_species_019@0.1.0",
+        "rig_label": "小獸骨架",
+        "habitats": [
+          "H019-1",
+          "H019-2"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "020",
+        "name": "拱耳蝠",
+        "design": "creature:f032_species_020@0.1.0",
+        "rig_label": "蝠翼骨架",
+        "habitats": [
+          "H020-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "021",
+        "name": "簷脊蝸",
+        "design": "creature:f032_species_021@0.1.0",
+        "rig_label": "軟體骨架",
+        "habitats": [
+          "H021-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "022",
+        "name": "繩尾蜥",
+        "design": "creature:f032_species_022@0.1.0",
+        "rig_label": "蜥形骨架",
+        "habitats": [
+          "H022-1",
+          "H022-2",
+          "H022-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "023",
+        "name": "捲耳麂",
+        "design": "creature:f032_species_023@0.1.0",
+        "rig_label": "四足草食骨架",
+        "habitats": [
+          "H023-1",
+          "H023-2",
+          "H023-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "024",
+        "name": "轍背獾",
+        "design": "creature:f032_species_024@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H024-1",
+          "H024-2",
+          "H024-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "025",
+        "name": "收傘蛛",
+        "design": "creature:f032_species_025@0.1.0",
+        "rig_label": "蜘蛛骨架",
+        "habitats": [
+          "H025-1",
+          "H025-2",
+          "H025-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "026",
+        "name": "翻帆蛇",
+        "design": "creature:f032_species_026@0.1.0",
+        "rig_label": "蛇形骨架",
+        "habitats": [
+          "H026-1",
+          "H026-2",
+          "H026-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "027",
+        "name": "棋斑豺",
+        "design": "creature:f032_species_027@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H027-1",
+          "H027-2",
+          "H027-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "028",
+        "name": "偏牙山豬",
+        "design": "creature:f032_species_028@0.1.0",
+        "rig_label": "重獸骨架",
+        "habitats": [
+          "H028-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "029",
+        "name": "虹喉岩鴿",
+        "design": "creature:f032_species_029@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H029-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "030",
+        "name": "旗尾豆娘",
+        "design": "creature:f032_species_030@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H030-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "031",
+        "name": "銀鱒",
+        "design": "creature:f032_species_031@0.1.0",
+        "rig_label": "魚形骨架",
+        "habitats": [
+          "H031-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "032",
+        "name": "雙眉鸕鶿",
+        "design": "creature:f032_species_032@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H032-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "033",
+        "name": "枯葉鰍",
+        "design": "creature:f032_species_033@0.1.0",
+        "rig_label": "魚形骨架",
+        "habitats": [
+          "H033-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "034",
+        "name": "琥珀蜂",
+        "design": "creature:f032_species_034@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H034-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "035",
+        "name": "芽角兔",
+        "design": "creature:f032_species_035@0.1.0",
+        "rig_label": "小獸骨架",
+        "habitats": [
+          "H035-1",
+          "H035-2",
+          "H035-3"
+        ],
+        "related_assets": [
+          "f032_bud_hare"
+        ]
+      },
+      {
+        "id": "036",
+        "name": "掃蕨鹿",
+        "design": "creature:f032_species_036@0.1.0",
+        "rig_label": "四足草食骨架",
+        "habitats": [
+          "H036-1",
+          "H036-2",
+          "H036-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "037",
+        "name": "斷紋雲豹",
+        "design": "creature:f032_species_037@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H037-1",
+          "H037-2",
+          "H037-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "038",
+        "name": "鼓腹蟒",
+        "design": "creature:f032_species_038@0.1.0",
+        "rig_label": "蛇形骨架",
+        "habitats": [
+          "H038-1",
+          "H038-2",
+          "H038-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "039",
+        "name": "梳鉗螯蝦",
+        "design": "creature:f032_species_039@0.1.0",
+        "rig_label": "蟹形骨架",
+        "habitats": [
+          "H039-1",
+          "H039-2",
+          "H039-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "040",
+        "name": "灰頸貂",
+        "design": "creature:f032_species_040@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H040-1",
+          "H040-2",
+          "H040-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "041",
+        "name": "苔盔蟻",
+        "design": "creature:f032_species_041@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H041-1",
+          "H041-2",
+          "H041-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "042",
+        "name": "簾鬚大鯢",
+        "design": "creature:f032_species_042@0.1.0",
+        "rig_label": "蜥形骨架",
+        "habitats": [
+          "H042-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "043",
+        "name": "借燈鷺",
+        "design": "creature:f032_species_043@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H043-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "044",
+        "name": "螢蟲",
+        "design": "creature:f032_species_044@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H044-1",
+          "H044-2"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "045",
+        "name": "斷木巨狸",
+        "design": "creature:f032_species_045@0.1.0",
+        "rig_label": "重獸骨架",
+        "habitats": [
+          "H045-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "046",
+        "name": "盲魚",
+        "design": "creature:f032_species_046@0.1.0",
+        "rig_label": "魚形骨架",
+        "habitats": [
+          "H046-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "047",
+        "name": "船腹螺",
+        "design": "creature:f032_species_047@0.1.0",
+        "rig_label": "軟體骨架",
+        "habitats": [
+          "H047-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "048",
+        "name": "棉掌蝠",
+        "design": "creature:f032_species_048@0.1.0",
+        "rig_label": "蝠翼骨架",
+        "habitats": [
+          "H048-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "049",
+        "name": "石耳蟹",
+        "design": "creature:f032_species_049@0.1.0",
+        "rig_label": "蟹形骨架",
+        "habitats": [
+          "H049-1",
+          "H049-2",
+          "H049-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "050",
+        "name": "雙囊鼴",
+        "design": "creature:f032_species_050@0.1.0",
+        "rig_label": "小獸骨架",
+        "habitats": [
+          "H050-1",
+          "H050-2",
+          "H050-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "051",
+        "name": "褶領螈",
+        "design": "creature:f032_species_051@0.1.0",
+        "rig_label": "蜥形骨架",
+        "habitats": [
+          "H051-1",
+          "H051-2",
+          "H051-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "052",
+        "name": "梳趾壁蛛",
+        "design": "creature:f032_species_052@0.1.0",
+        "rig_label": "蜘蛛骨架",
+        "habitats": [
+          "H052-1",
+          "H052-2",
+          "H052-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "053",
+        "name": "井繩蛇",
+        "design": "creature:f032_species_053@0.1.0",
+        "rig_label": "蛇形骨架",
+        "habitats": [
+          "H053-1",
+          "H053-2",
+          "H053-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "054",
+        "name": "叩螺鼠",
+        "design": "creature:f032_species_054@0.1.0",
+        "rig_label": "小獸骨架",
+        "habitats": [
+          "H054-1",
+          "H054-2",
+          "H054-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "055",
+        "name": "筏足甲",
+        "design": "creature:f032_species_055@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H055-1",
+          "H055-2",
+          "H055-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "056",
+        "name": "抱砧獺",
+        "design": "creature:f032_species_056@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H056-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "057",
+        "name": "蓑泥貘",
+        "design": "creature:f032_species_057@0.1.0",
+        "rig_label": "重獸骨架",
+        "habitats": [
+          "H057-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "058",
+        "name": "半窗蛾",
+        "design": "creature:f032_species_058@0.1.0",
+        "rig_label": "蛾蝶骨架",
+        "habitats": [
+          "H058-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "059",
+        "name": "漏壺貝",
+        "design": "creature:f032_species_059@0.1.0",
+        "rig_label": "軟體骨架",
+        "habitats": [
+          "H059-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "060",
+        "name": "甕喉鼉",
+        "design": "creature:f032_species_060@0.1.0",
+        "rig_label": "蜥形骨架",
+        "habitats": [
+          "H060-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "061",
+        "name": "巡渠獸",
+        "design": "creature:f032_species_061@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H061-1",
+          "H061-2",
+          "H061-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "062",
+        "name": "泥靴燕",
+        "design": "creature:f032_species_062@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H062-1",
+          "H062-2",
+          "H062-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "063",
+        "name": "陶輪甲",
+        "design": "creature:f032_species_063@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H063-1",
+          "H063-2",
+          "H063-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "064",
+        "name": "偏舵狸",
+        "design": "creature:f032_species_064@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H064-1",
+          "H064-2",
+          "H064-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "065",
+        "name": "織籃蛛",
+        "design": "creature:f032_species_065@0.1.0",
+        "rig_label": "蜘蛛骨架",
+        "habitats": [
+          "H065-1",
+          "H065-2",
+          "H065-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "066",
+        "name": "鼓掌蛙",
+        "design": "creature:f032_species_066@0.1.0",
+        "rig_label": "蜥形骨架",
+        "habitats": [
+          "H066-1",
+          "H066-2",
+          "H066-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "067",
+        "name": "聽雨者・苔背",
+        "design": null,
+        "rig_label": "守護者骨架",
+        "habitats": [
+          "H067-1"
+        ],
+        "related_assets": []
+      }
+    ]
+  }
+}

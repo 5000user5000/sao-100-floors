@@ -1,0 +1,89 @@
+floor: 68
+zone_id: "floor-068-ember-settlement"
+zone_name: "餘燼聚落與灰原"
+human_curator: "@5000user5000"
+ai_assisted: true
+ai_role: "協助整理五感設計、區域氣候與雙鐘、拓碑及獵犬戰的進度旗標"
+
+# v0.1 原型參數，待實機調校。
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 79.0
+  air_density_kg_m3: 1.02
+
+climate:
+  base_temp_c:
+    day: -2.0
+    night: -10.0
+  humidity_percent: 58
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [2.5, 8.0]
+    gust_character: "風穿過石門上方的鉚接鋼架，先刮起貼地的石粉，再送來細小冰粒。"
+  weather_cycle:
+    - state: cold_clear
+      probability: 0.45
+    - state: ash_drift
+      probability: 0.35
+    - state: light_snow
+      probability: 0.20
+
+lighting:
+  # 天幕視覺參數沿用本層天空範例，實際層間距仍待確認。
+  sky_dome_ceiling_height_m: 340
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2800
+  night_ambient_source: "星幕冷光映雪，餘燼聚落的爐火照亮幾扇矮窗。"
+  steel_castle_visibility: "第七幕鋼鐵可見度約 65%。血色暮光掠過斷壁上的鉚接桁架，白塔上可望見上層底盤。"
+
+sensory_details:
+  olfactory_scents:
+    - source: "入口石門"
+      intensity: 0.45
+      note: "乾木和石粉的氣味，出門後很快被風吹散。"
+    - source: "烤餅爐"
+      intensity: 0.65
+      note: "黑麥與烤甜的洋蔥，靠近爐邊才聞得到。"
+    - source: "運石升降井"
+      intensity: 0.30
+      note: "潮石、舊皮帶與機油。"
+  tactile_surfaces:
+    - material: "積灰上的薄冰"
+      friction: 0.48
+      temperature_feel: "冷氣貼著腳踝，冰殼裂開後鞋底陷入積灰。"
+      footstep_feedback: "短促碎裂聲，接著是一聲悶響。"
+    - material: "彩窗石框"
+      friction: 0.60
+      temperature_feel: "掌心的雪融化後，灰還留在指紋裡。"
+      footstep_feedback: "中空的聖堂傳回低音，提示腳下另有空間。"
+    - material: "墓廊石板"
+      friction: 0.76
+      temperature_feel: "扶手冰冷，中央磨得光滑。"
+      footstep_feedback: "近處乾脆，長廊盡頭稍後才傳來回音。"
+  taste_notes:
+    - "餘燼聚落的薄餅帶有洋蔥的甜味與粗鹽的鹹味，配熱麥茶。"
+    - "離開聚落後，迎面的風使嘴唇乾澀。"
+  soundscape_layers:
+    ambient_bed: "迎風側是風擦鋼梁的低鳴，繞到聖堂背面只剩腳步聲。"
+    midground_events: ["冰粒撞彩窗", "升降井鏈節晃動", "遠方石片落地"]
+    spatial_acoustics: "初誕鐘在高處散開，長眠鐘沿井壁傳上來。墓廊入口截斷大部分風聲。"
+
+microclimates:
+  - {zone: "育幼庭", temp_delta_c: 3, note: "背風，積雪保留鼠跡。"}
+  - {zone: "白塔", temp_delta_c: -3, note: "風最強，年祭橋與鎖銷仍清晰可辨。"}
+  - {zone: "千名墓廊", fixed_temp_c: 4, note: "石縫滴水，銅鏈震動從扶手傳來。"}
+  - {zone: "安息廳", temp_delta_c: 1, note: "只有拱頂破口下落雪，軌道與機偶動作保持可見。"}
+
+# 樓層進度初值。兩鐘皆響才放橋，重複敲同一座鐘不會推進進度。
+world_flags:
+  f068_ladder_down: false
+  f068_lift_ready: false
+  f068_birth_free: false
+  f068_pin: "門栓"  # 門栓 → 已取出 → 已裝回
+  f068_birth_rung: false
+  f068_rest_rung: false
+  f068_paper: false  # 向米拉或奧倫收下拓紙。先到井邊也能用包餅紙。
+  f068_rubbing: false  # 已拓過洛恩的碑，交件後保留紀錄。
+  f068_lorn: false  # 孩子已寫正洛恩的姓名。
+  f068_hound_cleared: false  # 糧院首次擊退。自選重戰不清除此紀錄。
+  f068_mourner_defeated: false

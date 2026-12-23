@@ -1,0 +1,257 @@
+# 第 51 層全感官環境規格（Floor 51 Sensory Environment Spec）
+# 本層是上下半塔之間的氣壓平衡層（巨型通風井）：下降氣流、鋼索簾幕、鏽霧分層構成反飛行物理
+# 聲音是本層的情報系統：鋼構傳聲、巡邏信號編碼與 50 層阿爾格特開市鐘同調，安靜是預警
+floor: 51
+zone_id: "floor-051-iron-scaffold"
+zone_name: "鐵幕鷹架（未完工維修夾層）"
+human_curator: "SmileBear (@billcheng749)"
+ai_assisted: true
+ai_role: "人類層主定環境物理（氣壓平衡、反飛行、鏽霧分層、聲音傳播）；AI 協助建立參數與五感規格，經人工審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 88.5
+  air_density_kg_m3: 1.05
+  steel_visibility_percent: 50
+
+climate:
+  base_temp_c:
+    day: 16.0
+    night: 7.0
+  humidity_percent: 72
+  wind:
+    dominant_direction: "vertical_down"
+    speed_m_s_range: [6.0, 18.0]
+    gust_character: "通風井常年下降氣流，越往上越強，飛行升力被抵消；坑口鋼索簾幕間距小於翼展，強行穿越纏翼並敲響警報鈴；鏽霧密度隨高度上升，飛行高度能見度近零且耐久消耗最快。飛行不被禁止，而是物理上不划算"
+  weather_cycle:
+    - state: "rust_fog"
+      probability: 0.55
+    - state: "clear_draft"
+      probability: 0.30
+    - state: "rust_storm"
+      probability: 0.15
+  # 天氣狀態機（V0.3.0.5 補）：原只有三態機率，持續時間、轉移與預警全未定，
+  # 而耐久（durability.weather_factor）、聲音（acoustics weather_factor）、
+  # 氣流（traversal downdraft weather_factor／陣風）三套因子全押在天氣上——
+  # 沒有時鐘，玩家只能擲骰出擊、情報板也無從張貼「今天別下坑」。
+  weather_system:
+    model: "hourly_markov_chain"
+    tick: "每整點擲一次轉移；全層同一天氣（氣壓平衡井是單一氣室，不做分區天氣）"
+    # 轉移矩陣（列＝現態、欄＝次態，順序 rust_fog／clear_draft／rust_storm）。
+    # 穩態分佈驗算：pi=[0.55,0.30,0.15] 乘矩陣得 [0.550,0.300,0.150]，
+    # 與 weather_cycle 機率一致；期望耐久因子 0.97 不變，購物清單預算不動。
+    transition_matrix:
+      rust_fog:    {rust_fog: 0.85,   clear_draft: 0.10,   rust_storm: 0.05}
+      clear_draft: {rust_fog: 0.0917, clear_draft: 0.75,   rust_storm: 0.1583}
+      rust_storm:  {rust_fog: 0.3667, clear_draft: 0.1333, rust_storm: 0.50}
+    mean_duration_h: {rust_fog: 6.7, clear_draft: 4.0, rust_storm: 2.0}
+    # 軟上限防長鎖：狀態年齡超過平均兩倍後，每多一小時留守機率減半、
+    # 差額按原比例分給兩個出口。鏽暴連續 5 小時以上、鏽霧連續 14 小時以上
+    # 在實務上不會發生，穩態分佈偏移 <1 個百分點（近似值，不另校正矩陣）。
+    soft_cap: "age > 2 * mean_duration: stay_probability halved per extra hour, remainder split pro-rata to exits"
+    precursor:
+      lead_min: 20
+      rule: "轉移在整點前 20 分鐘先擲定並發出物理前兆：鋼索音高上升＝轉差、音高下降且霧腳退＝轉好、無前兆＝維持。前兆只給方向不給目的地——晴朗轉差分不清是鏽霧還是鏽暴、鏽暴轉好分不清是鏽霧還是晴朗，要等整點；鏽霧的兩個出口方向相反，前兆即答案"
+      # 20 分鐘不是隨意值：E 區經貨運走道撤回 A 區需 18 分鐘（map.yaml
+      # 撤退路線），前兆恰好夠一支下坑隊伍在鏽暴落下前撤回廣場或塗油——
+      # 少 5 分鐘是陷阱、多 10 分鐘則天氣失去壓力。
+      check: "precursor 20 min >= E->A retreat 18 min (map.yaml); H 區撤退較長，前兆時應塗油續戰或走經 F 路線，不保證全撤"
+    ramp:
+      duration_min: 10
+      rule: "整點後 10 分鐘內三套天氣因子（耐久／聲音／氣流）由舊值線性插值到新值，不做階梯跳變；鏽暴陣風（traversal.gust）在 ramp 完成後才開始、轉出鏽暴時整點即停。Boss 戰不凍結天氣：前兆＋ramp 已給塗油與站位調整窗，凍結反而可被等天氣利用"
+    forecast_board:
+      location: "A 區情報板（免費張貼，不販售）"
+      shows: "現態、狀態年齡、下一小時三態機率（即轉移矩陣該列，公開）、前兆方向箭頭"
+      rationale: "天氣是全層共用物理、前兆人人聽得見，賣天氣情報等於賣空氣；情報板賣的是編制表與判讀（interfaces.md §6），天氣欄免費反而讓玩家天天回廣場看一眼——樞紐的日常流量"
+    planning_checks:
+      - "鏽霧中等晴：3 小時內至少出現一次 clear_draft 的機率約 28%、6 小時約 48%——等晴天出擊的期望等待以小時計，且晴天聲音 x1.1、氣流 x1.2（耐久 x0.6 是唯一便宜項），等天氣不是免費策略"
+      - "鏽暴中出擊：平均 2 小時結束、下一小時轉出機率 50%；聲音 x0.7 的掩護與耐久 x1.6 的帳單同場，適合短程潛行任務（未寄出的信），不適合長編制戰"
+      - "防鏽油時機：前兆轉差時塗（每人 60 秒、持續 6 小時），整點後才塗等於白付 ramp 前 10 分鐘的暴蝕；油價 800 col 的決策點在前兆不在鏽暴當下"
+    note: "前兆音高判讀是 59 層風場閱讀的原型（本層只給方向、該層給風場地形）；天氣不影響編制組成與增援秒數（monsters.md §5.2 輪替與天氣是兩個獨立時鐘），只影響三套環境因子"
+
+durability:
+  # x3 是基準參照點（E 區 + rust_fog 天氣），不是全層均一值：
+  # A/F 若也 x3，託管貨品與演練裝備同樣速朽，樞紐與訓練場不成立。
+  rust_fog_wear_multiplier: 3.0
+  reference_point: "zone E (lower pit) under rust_fog weather"
+  applies_to: "durability-loss events (use/impact) while in the zone; no passive per-hour tick, no player stat debuff"
+  zone_wear_multiplier: {A: 1.0, B: 2.0, C: 4.0, D: 2.5, E: 3.0, F: 1.0, G: 2.0, H: 3.5}
+  sheltered_zones: ["A", "F"]   # 鷹架棚蓋+排水：天氣因子不適用，有效倍率恆 1.0
+  weather_factor: {clear_draft: 0.6, rust_fog: 1.0, rust_storm: 1.6}
+  # 天氣期望因子 0.30*0.6+0.55*1.0+0.15*1.6 = 0.97，長期平均約等於基準，購物清單預算不需按天氣重算
+  effective_multiplier: "zone_wear_multiplier * weather_factor (sheltered zones fixed at 1.0)"
+  anti_rust_oil:
+    rule: "raw <= 3.0: oiled = min(raw, 1.0); raw > 3.0: oiled = 1.0 + (raw - 3.0) * 0.5"
+    check: "E rust_fog 3.0 -> 1.0（與道具檔原規格一致）；C rust_fog 4.0 -> 1.5；H rust_storm 5.6 -> 2.3（油膜壓不住暴蝕，保撤退不保久留）"
+    doses_per_can: 4            # 1 罐 = 4 份，每份塗一人一組裝備（主武器+盾/副手+防具金屬面+錘頭油布捲）
+    dose_scope: "備用錘頭收油布捲、抽出沾膜，換頭不重塗；未入捲的錘頭不享塗油倍率。開罐品不可託管上架"
+    duration_min: 360           # 約半日定版 6 小時，自塗抹完成起算，A/F 區不暫停；重塗重置、不疊加
+    apply_sec_per_person: 60    # 可幫隊友塗；交戰中不可開始，塗抹中受擊中斷且該份消耗
+    immersion_fail: "累計浸泡積水 10 分鐘只失效實際浸泡件（靴/下身甲），武器組不受影響；晾乾與熊窩休息不重置計時，重塗才歸零"
+    emergency_dose: "SmileBear 應急油 1/4 罐 = 1 份，塗耐久最低者整組，時長同 360 分鐘（npc §2.1）"
+    value_check: "E 區塗油實耗錘頭 4/6/8 顆（熟練/新手/未修正）vs 未塗 6/8/10；省 2 顆 = 900 col > 一罐 800，購物清單 6-10 顆為帶量非實耗"
+  immersion:
+    applies_to: "實際浸泡積水的裝備件（靴/下身甲），未浸泡件不適用"
+    unoiled_factor: 1.5
+  readability_tiers:  # 玩家端只顯示分級，精確值供實作（借 80 層寒害值儀表格式）
+    - {tier: "乾", max_effective: 1.2}
+    - {tier: "霧", max_effective: 2.5}
+    - {tier: "蝕", max_effective: 4.0}
+    - {tier: "暴蝕", max_effective: null}
+  wear_state_tiers:  # interfaces.md §6.19：界線與研磨50%/修理包35%天花板同尺；高於0性能恆定，歸零降效不沒收
+    - {tier: "完好", min_percent_exclusive: 50}
+    - {tier: "磨損", min_percent: 35, max_percent: 50}
+    - {tier: "蝕損", min_percent_exclusive: 10, max_percent_exclusive: 35, alert_on_enter: true}
+    - {tier: "瀕崩", min_percent_exclusive: 0, max_percent: 10, alert_on_enter: true}
+    - {tier: "崩口", percent: 0, weapon_damage_factor: 0.25, seam_break_points: 0, shield_block_factor: 0.5, armor_part_defense: 0, claw_hook_anchor: false, max_durability_loss: 0}
+  note: "野外修理包僅應急，完整修復與防鏽鍍層需回 48/50 層；自助研磨台上限 50% 不變（zones.md 樞紐經濟）"
+
+acoustics:
+  steel_conduction: "腳步與劍擊聲沿鋼板傳播，單拉怪變拉一隊"
+  patrol_signal_code: "敲擊編碼與 50 層阿爾格特開市鐘同調，53 層信號學舍教完整版"
+  silence_warning: "結構聲（鋼索呻吟、坑底風聲）停止 = 巡邏編制接近"
+  # 聲音仇恨模型（2026-12-18 補，見 monsters.md §2.1）：單位表「聲音仇恨」欄是
+  # 參考發聲（鋼板上跑動 = 1.0）下的聽覺半徑；有效半徑 = 聽覺半徑 x 發聲 x 材質 x 天氣。
+  # 驗算對齊既有數字：聽哨 45m 跑動 / 蹲行 45*0.33=14.85≈15m；盾衛 25m、劍砍裝甲 25*1.6=40m（單拉變拉一隊）。
+  hearing_model:
+    reference_emission: "running_on_steel_plate = 1.0"
+    effective_radius_m: "unit_hearing_radius_m * emission_factor * material_factor * weather_factor"
+    emission_factor:
+      crouch_or_seam_step: 0.33
+      walk: 0.6
+      run_on_steel: 1.0
+      blunt_hit_on_seam: 0.8     # 鈍器敲接縫是悶響：破甲打法比劍砍安靜，獎勵正確打法
+      sword_hit_on_armor: 1.6     # 劍砍裝甲面沿鋼構傳聲，第一課的失敗原因量化
+      signal_bell_shard_on_steel: 1.5  # 聲源在落點不在玩家；只引最近一支編制查證，其餘僅起疑
+      climbing_cable: 1.0         # 鋼索震動是獨立頻道，只對鉤索獵手（40m）生效
+      hanging_still_on_cable: 0.2
+    material_factor:
+      steel_plate: 1.0
+      scaffold_plank: 0.7
+      standing_water_or_mud: 0.4  # 下坑積水吸音：踩水慢行是真實的掩護，不是隱形
+      sealed_door: 0.25           # 門後只剩低頻：只能起疑、不能單獨觸發警戒，方向判讀不可靠
+    weather_factor: {clear_draft: 1.1, rust_fog: 1.0, rust_storm: 0.7}
+    # 鏽暴掩護聲音（x0.7）但耐久倍率最高（durability 段）：天氣是取捨，不是免費潛行。
+    party_rule: "以全隊最吵一人計，不疊加；每多一人跑動 +10%，上限 +30%（四人全跑聽哨 45*1.3=58.5m，蹲行縱隊不加）"
+    alert_bands:
+      instant_alert: "距離 <= 有效半徑 40%：1 秒內警戒（編制共享仇恨，見 monsters.md §2）"
+      suspicion: "40%-100%：起疑值連續發聲 3 秒填滿 -> 編制轉向聲源查證（此時結構聲停止=安靜預警）；安靜 10 秒起疑值歸零"
+      none: "> 有效半徑：不感知。地圖幾何永久、半徑可背，潛行是規劃不是擲骰"
+    decoy_limit: "同一編制 10 分鐘內第二次被鈴片誘導：查證時間減半；第三次：信號手改敲查證編碼，增援計時直接啟動（鈴片買時間、不買隱形，見 items/item-signal-bell-shard.md）"
+
+traversal:
+  # C 區垂直移動與反飛行數值（2026-12-18 補）：原只有下降氣流 6-18 m/s 範圍，
+  # 無高度函數、攀爬速度與墜落規則，map.yaml A->C 5 分鐘與爪鉤效用無法驗算。
+  downdraft:
+    speed_m_s: "v(z) = 6 + 12 * z / 320 (z = floor_z 以上高度 m, clamp 0..320)"
+    check: "z0=6.0 / C 下緣 z40=7.5 / z120=10.5 / z200=13.5 / C 上緣 z260=15.75 / 天穹 z320=18.0 m/s"
+    weather_factor: {clear_draft: 1.2, rust_fog: 1.0, rust_storm: 1.0}
+    # clear_draft 是晴朗但氣流最強：能見度最好、攀爬最慢，與 acoustics 聲音傳最遠同向，
+    # 觀測編制的好天氣同時是爬高空的壞天氣。rust_storm 不加強平均氣流，改加陣風（下）。
+    gust:
+      only_weather: "rust_storm"
+      cycle: "每 40 秒一次：鋼索音高上升預警 3 秒 -> 陣風 +4 m/s 持續 8 秒 -> 回復常態"
+      rule: "陣風期間未錨定攀爬速度歸零（必須勾索靜止懸吊，發聲因子 0.2，見 acoustics）；已錨定者不受影響。預警聲音先行，不做無預警吹落"
+    anti_flight: "任何持續升力手段的淨爬升 = 自身爬升率 - v(z)；淨爬升 <= 0 的高度即該手段的實用天花板。另鋼索簾幕間距 1.2-1.8 m 小於翼展，穿越須收翼滑翔並敲響警報鈴（鉤索獵手警戒）。飛行不被禁止，是升力帳算不過來——不另設禁飛規則"
+  visibility_m: "200 * exp(-z / 90)，clamp 下限 5"
+  visibility_check: "z0=200 / z40=128 / z120=53 / z200=22 / z260=11 / z320=6 m；C 區上半部靠爪痕與鋼索震動判讀，不靠眼睛（校準刻痕氣流判讀的用武之地）"
+  climbing:
+    marked_cable_speed_m_s: {up: 0.6, down_controlled: 0.9, traverse: 0.4}
+    unmarked_factor: 0.5        # 無蜂蜜色標示的鋼索：速度減半且無墜落制動線（下）
+    downdraft_penalty: "有效上爬速度 = 0.6 * (1 - max(0, v(z)-10) * 0.03)，上限 -30%（z260 時約 -17%）"
+    grip_endurance_s: 90        # 連續攀爬 90 秒須錨定休息 10 秒；鷹架爪鉤錨定延長至 150 秒
+    rest_platforms: "標示路線每 30 m 高度一處鷹架休息平台（可錨定、可生火者僅熊窩，平台不回血不修裝備）"
+    check: "A->C 爬升 40 m 約 67 秒 + 接近與橫移，map.yaml travel_min 5 分鐘成立且含一次休息餘裕；C 區全高 40->260 m 約 6.5 分鐘純攀爬（不含休息與獵手迴避），高空捷徑不比地面快，買的是視野與繞過編制"
+    sound: "攀爬發聲因子 1.0 只對鉤索獵手（40 m）生效、靜止懸吊 0.2（8 m），見 acoustics.hearing_model；陣風靜止懸吊同時是躲獵手的正確動作"
+  fall:
+    arrest_lines: "標示路線設制動索，墜落最多 30 m（至下一休息平台高度）被制動索攔截，代價為裝備耐久損耗事件 x C 區倍率 4.0 與 10 秒懸吊脫困；不扣血"
+    unmarked: "無標示鋼索無制動索：墜落傷害依落點與高度走全塔通用墜落規則，本層不另設、也不減免——爪痕路線的價值有一半是這條索"
+    water_landing: "E 區積水落點減免墜落傷害但觸發浸泡（durability.immersion，防鏽油累計浸泡 10 分鐘失效）"
+  note: "全部為機關與物理：氣壓平衡井的下降氣流、鋼索間距、制動索；無魔法、無禁飛結界。59 層風之高原承接的是陣風預警與錨定節奏的原型，風場玩法本身留給該層（interfaces.md IF-59-WIND）"
+
+bear_den_rest:
+  # 熊窩休息增益（V0.3.0.5 補）：zones.md 社交樞紐、interfaces.md IF-47-MORALE
+  # 在地替代、map.yaml A 區地標三處引用「唯一生火休息點／休息增益」，
+  # 但容量、判定、效果、冷卻全未定——不定版就會變成免費旅店或強制前置 buff。
+  location: "A 區熊窩避風凹室 (-260, -180, z6)（map.yaml 地標）；距轉移門 316 m，步行約 3.8 分鐘／小跑約 2.2 分鐘（map.yaml travel_model 基準），在廣場邊緣不在門口，休息是專程不是路過順手"
+  capacity:
+    seats: 12                 # 火圈座位（約三支四人隊）；座位外站立聊天不計進度
+    queue_rule: "滿座且有人排隊時，單次佔座上限 15 分鐘；無人排隊不限時（社交停留不罰）。進度以 1 分鐘為段存檔，離座只損當前段（與未寄出的信判讀分段同一格式）"
+  trigger:
+    sit_min: 5                # 連續坐滿 5 分鐘（分段累計可跨座位）；交戰、離開火圈半徑 15 m 暫停計時不歸零
+    fire: "火由凹室機關維持（攤位成交費 5% 公開帳本的維護支出，zones.md 樞紐經濟），無 NPC、無燃料道具、不收費；A 區棚蓋 sheltered，鏽暴天氣火不熄、效果不變（z6 下降氣流約 6.2 m/s，凹室避風是地形不是結界）"
+  effect:
+    name_zh: "暖身"
+    duration_min: 90
+    hp_regen_out_of_combat_multiplier: 1.5   # 只放大非戰鬥自然回復；戰鬥中不生效，不取代藥水與治療
+    grip_endurance_bonus_s: 30               # 攀爬握力 90->120 秒；爪鉤錨定 150 秒不疊加（取高者），暖手幫的是無爪鉤的新手不是老手上限
+    explicitly_not: ["不回耐久（研磨台與 48 層工匠的生意不搶）", "不加攻擊／防禦／破甲（不是出擊前置 buff，沒坐火也能打）", "不解鏽霧浸泡與防鏽油失效（油的帳照算）", "不縮短 SmileBear 冷卻、不提高遭遇率（等他是社交不是機制，npc §2.1 權重不變）"]
+  limits:
+    cooldown_h_per_player: 6  # 取得後 6 小時內再坐只聊天不刷新；理論上限每日 4 次、覆蓋 6 小時，不可能全天掛著
+    stacking: "與旅店／料理休息類增益取高不疊加；暖身期間再取得只重置 90 分鐘（冷卻照算，刷重置等於浪費冷卻）"
+    inn_boundary: "Act VI 旅店 1800-3600 col 買的是整夜、房間與完整休息；熊窩免費但只有 90 分鐘窄效果＋12 座容量＋6 小時冷卻。IF-47-MORALE 的在地替代只替代「士氣／休息節點」功能，不替代 47 層本身與旅店經濟"
+  safety_boundary: "safe_zone 仍為 false：熊窩不新增圈內保護、不設重生點、結晶落點仍是轉移門（map.yaml crystal_rules）；A 區 spawn: false 與邊界追擊規則不變。火光與柴火聲是社交訊號不是仇恨訊號——A 區無怪，編制追擊停在分區邊界，坐火不引怪也不擋怪"
+  note: "設計意圖是給廣場一個慢下來的理由：組隊等人的 5 分鐘、撤退回來喘口氣的 5 分鐘、夜裡等 SmileBear 的 5 分鐘。效果刻意窄到不值得專程來刷、寬到坐下就有回報；容量 12 座使尖峰時火圈本身成為招募與情報交換的社交瓶頸（排隊的人站在情報板動線上），這正是樞紐要的摩擦。67 層前線中繼城繼承的是「免費窄休息＋付費完整休息」的分層，不是火本身"
+
+lighting:
+  sky_dome_ceiling_height_m: 320
+  sunlight_kelvin_noon: 5200
+  sunset_kelvin: 3100
+  steel_castle_visibility: "上方 50% 鋼鐵桁架與懸吊維修鷹架清晰可見，通風井與鏽霧造成明顯明暗斷層；上坑偏冷白散射光，中層環道靠封死門縫與維修燈殘光，下坑以積水反射與鏽霧漫射為主"
+  note: "未完工層無完整天穹照明校準：光從鷹架縫隙切入成束，鏽霧濃度隨高度上升使飛行高度能見度近零；明暗斷層本身是分區與高度判讀線索"
+  # 晝夜光照時鐘（V0.3.0.5 補）：原只有正午／黃昏色溫，npc-smilebear.md
+  # §2.1「夜幕 x2」引用的「夜間光照段」其實不存在，base_temp_c 的 day/night
+  # 也無切換時刻——夜裡能不能做第一課觀測、SmileBear 何時加權全靠猜。
+  day_night_cycle:
+    period_h: 24
+    segments:
+      - {id: dawn,  start: "05:00", end: "06:30", kelvin: "3400 -> 5200", visibility_factor: 0.7, temp_c: "7 -> 16"}
+      - {id: day,   start: "06:30", end: "17:00", kelvin: "5200 (正午峰值)", visibility_factor: 1.0, temp_c: 16.0}
+      - {id: dusk,  start: "17:00", end: "18:30", kelvin: "5200 -> 3100", visibility_factor: 0.7, temp_c: "16 -> 7"}
+      - {id: night, start: "18:30", end: "05:00", kelvin: "天穹殘光冷灰；維修燈冷白閃爍", visibility_factor: 0.45, temp_c: 7.0}
+    # 四段 1.5+10.5+1.5+10.5=24h；轉換段 90 分鐘線性插值（色溫／溫度／
+    # 能見度因子同步），不做整點階梯跳變——與天氣 ramp 同一原則。
+    night_definition: "夜幕時段 = night 段 18:30-05:00（10.5h，佔全日 43.75%）；dusk 是過渡段不計夜幕，SmileBear 遭遇 x2（npc §2.1）只認 night 段，傍晚生火的日常作息與加權時刻由此對齊"
+    visibility_rule: "有效能見度 = traversal.visibility_m（高度函數）x 段因子，下限 5 m：地面 z0 日 200／昏 140／夜 90 m；z120 日 53／夜 24 m；z260 日 11／夜 5 m（下限）——高空夜裡本來就靠爪痕與震動，夜幕只是把這件事提前到中高度"
+    visual_id_m:
+      formation_composition: {day: 100, dawn_dusk: 70, night: 45}  # 看清編制組成（誰是信號手）
+      seam_crack_state: {day: 15, dawn_dusk: 12, night: 8}        # 看清裂縫進度
+      check: "第一課觀測點 12 m（quest-five-lessons）在夜裡仍在組成辨識 45 m 內，觀測照常可做；但裂縫判讀夜裡只剩 8 m，12 m 外看不清打到哪——夜戰的撤退決策靠敲擊聲與錘頭磨損帳，不靠眼睛，正是本層要教的"
+    explicitly_unchanged:
+      - "聲音仇恨全套不變：聽覺半徑／起疑／警戒不吃光照因子，怪物靠鈴與鋼構傳聲、不靠眼睛；夜裡玩家看不遠但被聽見的距離一公尺不變——夜幕不是潛行加成"
+      - "耐久／天氣／氣流因子不變（天氣與晝夜是兩個獨立時鐘）；溫度 7-16C 只作感官規格，不給玩家 Debuff（與 durability 明文一致），熊窩暖身不因夜裡變強或變弱"
+      - "未寄出的信判讀 20 秒不變：線索是爪痕與刻痕的觸覺判讀，夜裡摸得出來；情報板／託管攤位／升降台 24 小時運轉不打烊——無 NPC 店員就沒有店休，這是玩家自治樞紐對 NPC 城鎮的結構優勢"
+    light_sources: "夜裡只有三種光：天穹殘光（冷灰）、封死門縫與維修燈殘光（冷白、間歇閃爍，是環道導航線索不是照明）、熊窩火光（全層唯一人造暖光，npc 日常作息）。不新增路燈系統——A 區夜市靠攤位自帶燈與火圈，廣場越熱鬧越亮是玩家生產的"
+    readability: "段別判讀不靠顏色 alone：亮度（段因子）＋維修燈明滅＋情報板免費時鐘欄（現段／距下一段分鐘，與天氣欄並列）三重冗餘；色溫只是氛圍，色覺差異不損失資訊（與 audio.md §7 可及性等價同一原則）"
+    note: "晝夜只改眼睛、不改耳朵與帳本：白天適合觀測與裂縫判讀，夜裡適合聽編碼、等 SmileBear、坐火圈——同一層的兩種玩法由時鐘切換，不由等級或裝備切換。57 瑪汀的安全圈信任若有晝夜差，本層先例是『夜裡規則不變、資訊變少』，不搞夜間圈內事件加成"
+
+sensory_details:
+  sight: "未完工街區地基、半刻的旅店招牌、鋼索簾幕、鏽霧分層、坑底積水倒影"
+  sound: "鋼索溫差呻吟、遠處規律敲擊、坑底風聲像呼吸、鋼板腳步回聲"
+  smell: "鐵鏽、潮濕金屬、積水與機油"
+  touch: "下降氣流的持續推力、鋼板震動傳到腳底、鏽霧在皮膚上的濕冷"
+  soundscape_layers:
+    ambient_bed: "坑底風聲（下降氣流穿過通風井，像呼吸）、鋼索溫差呻吟、鏽霧中遠處滴水與積水輕響"
+    midground_events:
+      - "遠處規律敲擊（巡邏信號編碼，與 50 層阿爾格特開市鐘同調）"
+      - "鋼板腳步回聲（沿鋼構傳播）"
+      - "警報鈴（穿越鋼索簾幕時敲響）"
+    spatial_acoustics: "鋼構傳聲：腳步與劍擊沿鋼板傳播、單拉怪變拉一隊；結構聲（鋼索呻吟、坑底風聲）停止 = 巡邏編制接近的安靜預警"
+  tactile_surfaces:
+    - {material: "鋼板（乾燥）", friction: 0.6}
+    - {material: "鋼板（鏽霧濕滑）", friction: 0.35}
+    - {material: "鷹架木板", friction: 0.7}
+    - {material: "下坑積水與泥濘", friction: 0.25}
+    - {material: "蜂蜜色鏽跡鋼索（可攀爬）", friction: 0.8}
+  olfactory_scents:
+    - {source: "鏽霧與鏽蝕鋼構", note: "鐵鏽味，高度越高越濃"}
+    - {source: "潮濕金屬與維修殘油", note: "機油混潮氣，環道封死門附近最明顯"}
+    - {source: "下坑積水", note: "積水與濕泥的悶味"}
+    - {source: "熊窩火圈", note: "柴火煙味，全層唯一暖味，A 區避風凹室"}
+
+npc:
+  sole_npc: "SmileBear"
+  spawn: "random"
+  spawn_locations: ["scaffold_platform", "ring_corridor", "lower_pit_shore"]
+  spawn_conditions: "機率隨耐久低、迷路、夜幕時段上升；出現前環境聲先停止"
+  bear_motifs: ["熊形配重塊", "爪痕校準標記（三道=安全路線）", "熊窩避風凹室（唯一生火點）", "蜂蜜色鏽跡（可攀爬鋼索）", "冬眠艙封死門（只有爪痕，沒有鎖）"]

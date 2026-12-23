@@ -40,7 +40,9 @@ persona:
   home_floor: 27
   is_ai_npc: true
   speech_style: "先報數字再報結論；簡短、精確，不寒暄"
-  knowledge_scope: ["溪水溫度曲線與呼吸相位預報", "熱計量判讀", "銀沙採集時機"]
+  knowledge_scope:
+    knows: ["溪水溫度曲線與呼吸相位預報", "熱計量判讀", "銀沙採集時機"]
+    does_not_know: ["不知道守層 Boss 內部機制與 LA 獎勵"]
   values: ["數據是安靜的證據", "先量溫度再下結論", "曲線不容塗改"]
   daily_routine:
     morning: "溪段測溫、更新溫度曲線圖、發布相位預報"

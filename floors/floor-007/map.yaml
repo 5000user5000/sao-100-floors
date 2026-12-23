@@ -1,0 +1,169 @@
+# 第 7 層空間拓撲與座標規格（Floor 7 Spatial Map Spec）
+# 座標系：原點 = 沃爾普塔鬥技場中心，x 向東、y 向北、z 向上（單位：公尺）
+# Three.js 轉換：X = map.x、Y = map.floor_z、Z = -map.y（北為 -Z）
+# 座標對齊 3D Demo（docs/demos/floor-007）既有地標位置；遠景地標為壓縮呈現，標 provisional
+floor: 7
+map_version: "1.2"
+name_zh: "第 7 層：常夏賭場都市沃爾普塔與怪物鬥技場"
+name_en: "Floor 7: Volupta, the Ever-Summer Casino City"
+human_curator: "@kttcat"
+ai_assisted: true
+coordinate_system:
+  origin: "volupta_arena_center"
+  x_axis: "east"
+  y_axis: "north"
+  z_axis: "up"
+  unit: "m"
+  demo_scale: "1:1 可玩區；遠景地標壓縮，provisional"
+
+landmarks:
+  - id: "volupta_arena"
+    name_zh: "沃爾普塔怪物鬥技場"
+    kind: "arena"
+    x: 0
+    y: 0
+    floor_z: 0
+    top_z: 12
+    diameter_m: 42
+    note: "戰鬥面 Ø42m，中央鐵盤 Ø10m 升降 0-3m；規格見 environment.yaml arena_spec"
+  - id: "volupta_casino"
+    name_zh: "沃爾普塔賭場"
+    kind: "casino"
+    x: 0
+    y: 58
+    floor_z: 4
+    top_z: 24
+    note: "鬥技場北側高台，賭場街環繞鬥技場帶在 Demo 內為壓縮呈現"
+  - id: "volupta_harbor"
+    name_zh: "沃爾普塔港灣與海濱"
+    kind: "harbor"
+    x: -36
+    y: -62
+    floor_z: 0
+    top_z: 6
+    provisional: true
+    note: "海在南、港灣西南；南側海濱平坦帶接順風之路"
+  - id: "lexio"
+    name_zh: "萊克西奧圓形主街區"
+    kind: "main_street"
+    x: 128
+    y: 118
+    floor_z: 0
+    top_z: 16
+    provisional: true
+    note: "樓層東偏北邊緣（東北東緣）遠景，環狀白屋加中央藍圓頂；轉移門廣場在圓心，生活圈 NPC 所在，座標 provisional"
+  - id: "labyrinth_tower"
+    name_zh: "迷宮塔"
+    kind: "labyrinth_tower"
+    x: -150
+    y: 30
+    floor_z: 0
+    top_z: 48
+    provisional: true
+    note: "西端；塔頂露天競技場 Ø38m 為 Boss 戰場地，見 environment.yaml boss_arena_variant"
+  - id: "harin_tree_palace"
+    name_zh: "哈林樹宮"
+    kind: "elf_palace"
+    x: -60
+    y: 150
+    floor_z: 0
+    top_z: 40
+    provisional: true
+    note: "西北部森林、韋爾迪亞草原北緣、特里布拉村東北方；巨樹與藍頂亭，精靈巡邏隊警戒旗標的門控點，座標 provisional"
+  - id: "tribra_village"
+    name_zh: "特里布拉村"
+    kind: "village"
+    x: -107
+    y: 98
+    floor_z: 0
+    top_z: 10
+    provisional: true
+    note: "西北白屋群；逆風之路最後補給，特里布拉廚師 NPC 所在"
+  - id: "skeleton_prairie"
+    name_zh: "骸骨草原"
+    kind: "prairie"
+    x: -118
+    y: 18
+    floor_z: 0
+    top_z: 8
+    provisional: true
+    note: "迷宮塔前開闊地，順風與逆風兩路在此合流；巨型獸骨半埋乾草，座標 provisional 待實測"
+  - id: "shaking_rock_forest"
+    name_zh: "搖晃巨岩之森"
+    kind: "boundary_forest"
+    x: -84
+    y: 134
+    floor_z: 0
+    top_z: 28
+    provisional: true
+    note: "哈林樹宮外圍邊界保護區，精靈巡邏與門控所及之處；本版只作邊界地帶敘事，不開放進入，座標 provisional 待實測"
+  - id: "teleport_gate"
+    name_zh: "萊克西奧轉移門廣場"
+    kind: "teleport_gate"
+    x: 128
+    y: 118
+    floor_z: 0
+    top_z: 14
+    provisional: true
+    note: "唯一轉移門，位於萊克西奧圓形主街區圓心、樓層東偏北邊緣；新到玩家第一安全區，座標與 lexio 地標同點 provisional；items.yaml quest_sealed_ledger deliver_to「轉移門」即指此點，護送至此完成交接（flag_f007_ledger_delivered_up）"
+  - id: "ledger_handover"
+    name_zh: "賭場北側商隊集結廣場"
+    kind: "handover_point"
+    x: 0
+    y: 78
+    floor_z: 0
+    top_z: 14
+    provisional: true
+    note: "賭場北側廣場，商隊集結與貨物清點點（provisional）；不是第二座轉移門，也不是封蠟帳本交付點——帳本 deliver_to 為萊克西奧圓心的 teleport_gate，舊版誤標於此座標，本版更正"
+
+routes:
+  # 路線定義以 README lore 為準（2026-12-15 層主拍板 a）：雙路線終點同為迷宮塔，
+  # 順風經沃爾普塔與草原南緣，逆風經特里布拉村與草原北緣陡坡，骸骨草原合流。
+  # 多段 waypoints 座標 provisional 待實測；Demo 只畫島內起段石板，遠段純規格。
+  - id: "tailwind_road"
+    name_zh: "順風之路"
+    from: "lexio"
+    to: "labyrinth_tower"
+    waypoints: [[110, 100], [40, 34], [0, 0], [-36, -62], [-78, -44], [-104, -6], [-118, 18], [-136, 29]]
+    width_m: 7
+    provisional: true
+    segments:
+      - from: "lexio"
+        to: "volupta_arena"
+        note: "起點 lexio 圓心即 teleport_gate（128, 118，唯一轉移門）；萊克西奧南行進沃爾普塔，商隊與觀光客主線，下層商隊耐熱香料經此運入，封蠟帳本亦護送至此轉移門交付"
+      - from: "volupta_arena"
+        to: "volupta_harbor"
+        note: "穿城往西南海濱平坦帶，地形平坦、怪物稀少"
+      - from: "volupta_harbor"
+        to: "skeleton_prairie"
+        note: "沿韋爾迪亞草原南緣西行，路程長但安全，座標 provisional 待實測"
+      - from: "skeleton_prairie"
+        to: "labyrinth_tower"
+        note: "骸骨草原合流後進塔，攻略組整隊清點藥水"
+    note: "平坦少怪、路程長；經沃爾普塔人潮與物價，主線雙路線抉擇之一"
+  - id: "headwind_road"
+    name_zh: "逆風之路"
+    from: "volupta_arena"
+    to: "labyrinth_tower"
+    waypoints: [[-30, 34], [-52, 58], [-72, 82], [-88, 104], [-107, 98], [-122, 64], [-118, 18], [-136, 29]]
+    width_m: 7
+    provisional: true
+    segments:
+      - from: "volupta_arena"
+        to: "tribra_village"
+        note: "往西北陡坡，特里布拉村為全程唯一補給點；補給價格受香料斷供旗標影響"
+      - from: "tribra_village"
+        to: "skeleton_prairie"
+        note: "草原北緣陡坡南下，怪物高密度埋伏，座標 provisional 待實測"
+      - from: "skeleton_prairie"
+        to: "labyrinth_tower"
+        note: "骸骨草原合流後進塔，與順風之路共用末段"
+    note: "險峻多怪、路程短；攻略組趕進度走這條，主線雙路線抉擇之一"
+  - id: "casino_street"
+    name_zh: "賭場街"
+    from: "volupta_arena"
+    to: "volupta_casino"
+    waypoints: [[0, 24], [0, 48]]
+    width_m: 10
+    provisional: true
+    note: "鬥技場北門至賭場高台石階，料理攤活動帶；情報商灰帽駐點為鬥技場貴賓席東側第三排（npc-informant），不在此街"

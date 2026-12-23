@@ -1,0 +1,13 @@
+/* 第 47 層 回憶之丘與繁花之城 — 手機觸控：搖桿與按鈕（原單檔第 80–91 行） */
+/* touch controls */
+#touch{z-index:11;display:none}
+body.touch #touch.playing{display:block}
+#joy{position:absolute;left:20px;bottom:calc(30px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:136px;height:136px;border-radius:50%;border:1.5px solid rgba(255,255,255,.5);background:radial-gradient(circle,rgba(255,255,255,.06),rgba(12,18,26,.42));pointer-events:auto;touch-action:none}
+#joyk{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 38% 30%,rgba(255,255,255,.95),rgba(190,205,220,.75));box-shadow:0 4px 12px rgba(0,0,0,.45)}
+.tbtn{position:absolute;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);background:rgba(14,20,29,.6);color:#fff;font-weight:900;pointer-events:auto;display:grid;place-items:center;touch-action:none;padding:0;backdrop-filter:blur(2px)}
+.tbtn:active{background:rgba(242,168,29,.9);color:#211503}
+#btnAtk{right:20px;bottom:calc(40px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:82px;height:82px;font-size:13px;letter-spacing:.1em;background:rgba(160,60,20,.55)}
+#btnJump{right:114px;bottom:calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:64px;height:64px;font-size:12px}
+#btnAct{right:102px;bottom:calc(110px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:66px;height:66px;font-size:12px;border-color:#ffd23e;color:#ffe1a6}
+#btnRun{right:24px;bottom:calc(140px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:60px;height:60px;font-size:11px}
+#btnRun.lock{background:rgba(242,168,29,.92);color:#211503}

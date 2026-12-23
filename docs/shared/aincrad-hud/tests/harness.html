@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-Hant">
+<!-- 給 hud.browser.test.mjs 用的空白頁：只載入 HUD 和橋接器，不畫 3D 場景。 -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../hud.css">
+<body style="margin:0">
+<script type="module">
+import { createTouchHud } from '../hud.js';
+import { createActionBridge, bindKeyboard } from '../action-bridge.js';
+window.H = { createTouchHud, createActionBridge, bindKeyboard };
+window.__ready = true;
+</script>
+</body>
+</html>

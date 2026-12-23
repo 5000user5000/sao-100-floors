@@ -1,0 +1,69 @@
+{
+  "$schema": "../../shared/sky/sky-preset.schema.json",
+  "id": "floor-001",
+  "floor": 1,
+  "name": {
+    "zh": "第 1 層・起點之鎮與翡翠草原",
+    "en": "Floor 001 · Town of Beginnings & Emerald Plains"
+  },
+  "notes": "Act I Floor 001 preset synchronized to floors/floor-001/environment.yaml (ceiling 420 m, S-SW gentle breeze, clear anime azure sky by day and glowing star sea by night). Floor 002's cantilevered steel underside megastructure is rendered separately by Floor 001's world engine.",
+  "dome": {
+    "heightM": 420,
+    "edgeFeatherM": 280,
+    "seams": 0,
+    "lightingFrom": "dome",
+    "areas": [
+      {
+        "shape": "disk",
+        "center": [0, 0],
+        "radiusM": 4950,
+        "show": "projection"
+      }
+    ]
+  },
+  "atmosphere": {
+    "turbidity": 0.9,
+    "rayleigh": 1.0,
+    "exposure": 1.04,
+    "tint": "#ffffff",
+    "gradient": {
+      "mix": 0.24,
+      "day": {
+        "zenith": "#0e3a88",
+        "horizon": "#7cc0ee"
+      },
+      "dusk": {
+        "zenith": "#1b295c",
+        "horizon": "#e58856"
+      },
+      "night": {
+        "zenith": "#050a1c",
+        "horizon": "#102042"
+      }
+    }
+  },
+  "fog": {
+    "color": null,
+    "density": 0.0014,
+    "horizonHaze": 0.34
+  },
+  "clouds": {
+    "coverage": 0.34,
+    "density": 0.82,
+    "speed": 1.0,
+    "altitudeM": 1650,
+    "windDeg": 205,
+    "color": "#ffffff"
+  },
+  "weather": {
+    "type": "clear",
+    "intensity": 0
+  },
+  "stars": {
+    "brightness": 1.35,
+    "milkyWay": 1.4
+  },
+  "moon": {
+    "glow": 1.1
+  }
+}

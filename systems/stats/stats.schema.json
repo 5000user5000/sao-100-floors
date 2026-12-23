@@ -1,0 +1,463 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://waterdolphinkiller.github.io/sao-100-floors/schemas/stats.schema.json",
+  "title": "SAO 100 Floors Character Stats & Stamina Rules v1 (RFC draft)",
+  "description": "Pure data for character attributes, derived values, carry weight, attack speed, stamina, needs, durability, Arms Blast and status effects. The top level validates systems/stats/stats-rules.yaml; $defs are reused by item frontmatter (item_stats) and by save-schema.json (save_extension). Formulas live in the reference module docs/shared/stats/; this file only fixes the shape and the ranges.",
+  "type": "object",
+  "required": ["schema", "version", "magic_allowed", "attributes", "carry", "load_tiers", "attack_speed", "stamina", "durability", "status_effects"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "sao-100-floors/stats-rules/v1" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "magic_allowed": { "const": false },
+
+    "attributes": {
+      "type": "object",
+      "required": ["stats", "base_str", "base_agi", "str_per_level", "agi_per_level", "level_cap"],
+      "additionalProperties": false,
+      "properties": {
+        "stats": { "type": "array", "items": { "enum": ["str", "agi"] }, "minItems": 2, "maxItems": 2, "uniqueItems": true },
+        "base_str": { "type": "integer", "minimum": 0, "description": "STR at Lv.1." },
+        "base_agi": { "type": "integer", "minimum": 0 },
+        "str_per_level": { "type": "number", "minimum": 0, "description": "Automatic STR growth per level; there are no free points (CORE_MECHANICS_SPEC §1, #444). STR at Lv.L = base_str + floor(str_per_level × (L − 1))." },
+        "agi_per_level": { "type": "number", "minimum": 0, "description": "Automatic AGI growth per level, as str_per_level." },
+        "seed_vit_mapping": { "enum": ["none"], "description": "How The Seed's VIT maps into this world-pack. 'none': this world-pack has only STR/AGI (CORE_MECHANICS). Whether canon SAO has only these two is unverified (RFC §2.1)." },
+        "level_cap": { "type": "integer", "minimum": 100, "maximum": 150 }
+      }
+    },
+
+    "hp": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "formula": { "type": "string", "description": "Documentation copy of CORE_MECHANICS_SPEC §2; the reference module is authoritative." }
+      }
+    },
+
+    "carry": {
+      "type": "object",
+      "required": ["base_kg", "per_str_kg", "min_kg"],
+      "additionalProperties": false,
+      "properties": {
+        "base_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "per_str_kg": { "type": "number", "minimum": 0 },
+        "min_kg": { "type": "number", "exclusiveMinimum": 0, "description": "Floor for the total carry capacity after gear and statuses, so a lower capacity can only raise the load ratio." }
+      }
+    },
+
+    "dodge_iframe": {
+      "type": "object",
+      "description": "Dodge invulnerability in seconds = base_s x load tier iframe_mult, but never below min_s for a tier that does not lock dodging (#315 decision: keep heavy gear at 0.20-0.33 s).",
+      "required": ["base_s", "min_s"],
+      "additionalProperties": false,
+      "properties": {
+        "base_s": { "type": "number", "minimum": 0, "maximum": 2 },
+        "min_s": { "type": "number", "minimum": 0, "maximum": 2 }
+      }
+    },
+
+    "base_speed": {
+      "type": "object",
+      "description": "Optional tower-wide base movement speeds in m/s (#315 decision: reference values). Actual speed = base × move_mult × the floor's own terrain factor. Floors may override with a stated reason. build_stats_rules.py also checks walk ≤ run ≤ sprint.",
+      "required": ["walk_m_s", "run_m_s", "sprint_m_s"],
+      "additionalProperties": false,
+      "properties": {
+        "walk_m_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 30, "description": "Walking." },
+        "run_m_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 30, "description": "Default movement (running)." },
+        "sprint_m_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 30, "description": "Sprint (RFC-0004 move.sprint held). Its stamina cost is in stamina.costs." }
+      }
+    },
+
+    "load_tiers": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "$ref": "#/$defs/load_tier" },
+      "description": "Ordered by max_ratio ascending; the first tier whose max_ratio >= load_ratio applies."
+    },
+
+    "attack_speed": {
+      "type": "object",
+      "required": ["agi_max_bonus", "agi_half", "weight_ref_kg", "weight_exp", "str_req_per_kg_per_act", "under_str_floor", "min", "max", "post_motion_floor_ms"],
+      "additionalProperties": false,
+      "properties": {
+        "agi_max_bonus": { "type": "number", "minimum": 0, "maximum": 1 },
+        "agi_half": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_ref_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_exp": { "type": "number", "minimum": 0, "maximum": 1 },
+        "str_req_per_kg_per_act": { "type": "number", "minimum": 0 },
+        "under_str_floor": { "type": "number", "minimum": 0, "maximum": 1 },
+        "min": { "type": "number", "minimum": 0.5, "maximum": 1 },
+        "max": { "type": "number", "minimum": 1, "maximum": 2 },
+        "post_motion_floor_ms": { "type": "integer", "minimum": 400, "description": "systems/combat/README.md §1.3: post-motion delay is never below 0.4 s." }
+      }
+    },
+
+    "stamina": {
+      "type": "object",
+      "required": ["base", "per_agi", "per_str", "max", "regen_per_s", "regen_delay_s", "exhausted_regen_delay_s", "exhausted_s", "exhausted_recover_ratio", "costs"],
+      "additionalProperties": false,
+      "properties": {
+        "base": { "type": "number", "exclusiveMinimum": 0 },
+        "per_agi": { "type": "number", "minimum": 0 },
+        "per_str": { "type": "number", "minimum": 0 },
+        "max": { "type": "number", "exclusiveMinimum": 0 },
+        "regen_per_s": { "type": "number", "exclusiveMinimum": 0 },
+        "regen_delay_s": { "type": "number", "minimum": 0 },
+        "exhausted_regen_delay_s": { "type": "number", "minimum": 0 },
+        "exhausted_s": { "type": "number", "minimum": 0 },
+        "exhausted_recover_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "exhaustion": { "type": "boolean", "description": "Default true. false turns off exhaustion and Guard Break at 0 SP (used by fromLegacy profiles for demos that have no exhaustion state)." },
+        "require_full_cost": { "type": "boolean", "description": "Default false: any action may start while SP > 0, then the character is exhausted. true: refuse an action that costs more than the SP left (how some existing demos gate their dash; used by fromLegacy profiles)." },
+        "costs": {
+          "type": "object",
+          "required": ["sprint_per_s", "dodge", "backstep", "attack_base", "attack_per_kg", "skill_base", "skill_per_hit", "guard_base", "guard_dmg_scale", "shield_mult", "guard_hold_regen_mult", "just_parry_refund"],
+          "additionalProperties": { "type": "number", "minimum": 0 },
+          "properties": {
+            "sprint_per_s": { "type": "number", "minimum": 0, "description": "Sprint drain per second in combat." },
+            "sprint_out_of_combat_per_s": { "type": "number", "minimum": 0, "description": "Sprint drain per second out of combat. Recommended 0 (free, regen continues); the alternative is the same as in combat. The module throws if a rules file omits it." },
+            "dodge": { "type": "number", "minimum": 0 },
+            "backstep": { "type": "number", "minimum": 0 },
+            "jump": { "type": "number", "minimum": 0 },
+            "attack_base": { "type": "number", "minimum": 0 },
+            "attack_per_kg": { "type": "number", "minimum": 0 },
+            "heavy_attack_base": { "type": "number", "minimum": 0, "description": "Heavy (charged or heavy-type) normal attack: heavy_attack_base + heavy_attack_per_kg x weapon kg (#315 decision: 8 + 2.5 x kg)." },
+            "heavy_attack_per_kg": { "type": "number", "minimum": 0 },
+            "skill_base": { "type": "number", "minimum": 0 },
+            "skill_per_hit": { "type": "number", "minimum": 0 },
+            "guard_base": { "type": "number", "minimum": 0 },
+            "guard_dmg_scale": { "type": "number", "minimum": 0 },
+            "shield_mult": { "type": "number", "minimum": 0, "maximum": 1 },
+            "guard_hold_regen_mult": { "type": "number", "minimum": 0, "maximum": 1 },
+            "just_parry_refund": { "type": "number", "minimum": 0 },
+            "climb_per_s": { "type": "number", "minimum": 0, "description": "Drain per second while climbing a steep wall or a ladder; no regen while climbing (#315 decision: about 4-5)." },
+            "climb_hold_per_s": { "type": "number", "minimum": 0, "description": "Drain per second while holding still on a wall (#315 decision: low or slow)." }
+          }
+        }
+      }
+    },
+
+    "needs": {
+      "type": "object",
+      "required": ["satiety_drain_per_h", "rest_drain_per_h", "thresholds"],
+      "additionalProperties": false,
+      "properties": {
+        "satiety_drain_per_h": { "type": "number", "minimum": 0 },
+        "rest_drain_per_h": { "type": "number", "minimum": 0 },
+        "thresholds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["gauge", "below", "status"],
+            "additionalProperties": false,
+            "properties": {
+              "gauge": { "enum": ["satiety", "rest"] },
+              "below": { "type": "number", "minimum": 0, "maximum": 100 },
+              "status": { "$ref": "#/$defs/status_id" }
+            }
+          }
+        }
+      }
+    },
+
+    "durability": {
+      "type": "object",
+      "required": ["wear", "low_ratio", "low_damage_mult", "repair_col_ratio"],
+      "additionalProperties": false,
+      "properties": {
+        "wear": {
+          "type": "object",
+          "required": ["weapon_hit", "resisted_mult", "weapon_guard", "weapon_guard_heavy", "shield_guard", "shield_guard_heavy", "armor_hit"],
+          "additionalProperties": false,
+          "properties": {
+            "weapon_hit": { "type": "number", "minimum": 0 },
+            "resisted_mult": { "type": "number", "minimum": 1 },
+            "weapon_guard": { "type": "number", "minimum": 0 },
+            "weapon_guard_heavy": { "type": "number", "minimum": 0 },
+            "shield_guard": { "type": "number", "minimum": 0 },
+            "shield_guard_heavy": { "type": "number", "minimum": 0 },
+            "armor_hit": { "type": "number", "minimum": 0 }
+          }
+        },
+        "warn_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "low_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "low_damage_mult": { "type": "number", "minimum": 0, "maximum": 1 },
+        "zero_policy": { "enum": ["broken_repairable", "shatter"], "description": "Overrides zero_policy_by_mode for every mode. Usually left out; a floor or save can also pass opts.zero_policy to applyWear()." },
+        "default_mode": { "type": "string", "description": "Game mode used when applyWear() gets no opts.mode (#315 decision: explore)." },
+        "zero_policy_by_mode": {
+          "type": "object",
+          "description": "#315 decision: explore -> broken_repairable (repair at a smith, durability_max -10% each time), ironman -> shatter. shatter is closer to canon examples (RFC §2.3); a general zero-durability rule is unverified.",
+          "additionalProperties": { "enum": ["broken_repairable", "shatter"] }
+        },
+        "broken_repair_max_loss_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "repair_col_ratio": { "type": "number", "minimum": 0 },
+        "whetstone_restore_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "whetstone_cap_ratio": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+
+    "arms_blast": {
+      "type": "object",
+      "required": ["window_ms", "angle_deg", "base_wear", "weight_ratio_min", "weight_ratio_max", "normal_attacks_only"],
+      "additionalProperties": false,
+      "properties": {
+        "window_ms": { "type": "integer", "minimum": 0 },
+        "angle_deg": { "type": "number", "minimum": 0, "maximum": 90 },
+        "base_wear": { "type": "number", "minimum": 0 },
+        "weight_ratio_min": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_ratio_max": { "type": "number", "exclusiveMinimum": 0 },
+        "angle_tolerance_deg": { "type": "number", "minimum": 0, "maximum": 45, "description": "Extra angle allowed for frame-rate differences in web 3D (#315 decision: a reasonable tolerance; tune in playtests)." },
+        "breakable_only": { "type": "boolean", "description": "Only enemy weapons marked breakable in creature data, or a boss weapon-break mechanic, can be hit (#315 decision)." },
+        "normal_attacks_only": { "type": "boolean" }
+      }
+    },
+
+    "enhance": {
+      "type": "object",
+      "description": "#315 decision: normal gear caps at +10 (WEAPONS_AND_GEAR_SPEC); save-schema.json allows 0-15 for rare legendary or special pieces. Rarity gives a suggested enhance_slots range, never a rewrite of existing items; any rarity may use 0.",
+      "required": ["level_cap", "level_cap_special"],
+      "additionalProperties": false,
+      "properties": {
+        "level_cap": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "level_cap_special": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "slots_guide": {
+          "type": "object",
+          "propertyNames": { "enum": ["Common", "Uncommon", "Rare", "LastAttackBonus"] },
+          "additionalProperties": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 2, "maxItems": 2 }
+        }
+      }
+    },
+
+    "status_effects": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/status_effect" }
+    },
+
+    "example_items": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/item_stats" }
+    }
+  },
+
+  "$defs": {
+    "status_id": {
+      "type": "string",
+      "pattern": "^(f\\d{3}_)?[a-z][a-z0-9_]*$",
+      "description": "Shared effects use a plain id (poison); floor-owned effects are prefixed with the floor (f080_hypothermia)."
+    },
+
+    "action": {
+      "enum": ["move", "sprint", "dodge", "backstep", "jump", "attack", "heavy_attack", "skill", "guard", "just_parry", "climb", "item", "crystal", "voice"],
+      "description": "Action ids shared with the key-binding RFC; this RFC names actions, it does not bind keys."
+    },
+
+    "modifiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "str": { "type": "number", "description": "Summed in thousandths of a point (finer parts are rounded)." },
+        "agi": { "type": "number", "description": "Summed in thousandths of a point (finer parts are rounded)." },
+        "hp_max_add": { "type": "integer", "description": "Whole HP points; the total HP max is a whole number of at least 1." },
+        "carry_kg": { "type": "number", "description": "Summed in whole grams (finer parts are rounded)." },
+        "move_mult": { "type": "number", "minimum": 0 },
+        "sp_max_mult": { "type": "number", "minimum": 0 },
+        "sp_regen_mult": { "type": "number", "minimum": 0 },
+        "sp_cost_mult": { "type": "number", "minimum": 0 },
+        "attack_speed_mult": { "type": "number", "minimum": 0 },
+        "post_motion_add_ms": { "type": "number" },
+        "vision_radius_m": { "type": "number", "minimum": 0 },
+        "status_chance_mult": { "type": "number", "minimum": 0 },
+        "status_resist": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/status_id" },
+          "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      },
+      "description": "Multipliers (…_mult) multiply together; additive fields add. Used by gear and by status effects alike."
+    },
+
+    "floor_modifiers": {
+      "type": "object",
+      "propertyNames": { "pattern": "^x_f\\d{3}$" },
+      "additionalProperties": { "type": "object" },
+      "description": "Namespaced, floor-only numbers the shared module passes through untouched (e.g. x_f080.cold_accum_mult)."
+    },
+
+    "load_tier": {
+      "type": "object",
+      "required": ["id", "max_ratio", "move_mult", "roll_distance_mult", "iframe_mult", "sp_cost_mult", "sp_regen_mult"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "max_ratio": { "type": "number", "exclusiveMinimum": 0 },
+        "move_mult": { "type": "number", "minimum": 0, "maximum": 1.5 },
+        "roll_distance_mult": { "type": "number", "minimum": 0, "maximum": 1.5 },
+        "iframe_mult": { "type": "number", "minimum": 0, "maximum": 1.5, "description": "Multiplier on the dodge invulnerability time; the base time is set by the combat spec, not here." },
+        "sp_cost_mult": { "type": "number", "minimum": 0 },
+        "sp_regen_mult": { "type": "number", "minimum": 0 },
+        "locks": { "type": "array", "items": { "$ref": "#/$defs/action" }, "uniqueItems": true }
+      }
+    },
+
+    "status_effect": {
+      "type": "object",
+      "required": ["id", "name_zh", "kind", "duration_s"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/status_id" },
+        "name_zh": { "type": "string" },
+        "name_en": { "type": "string" },
+        "kind": { "enum": ["debuff", "buff", "environment", "need", "system"] },
+        "origin_floor": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "note": { "type": "string" },
+        "duration_s": { "type": ["number", "null"], "minimum": 0, "description": "null = lasts until cleared." },
+        "tick_s": { "type": "number", "exclusiveMinimum": 0 },
+        "hp_per_tick_ratio": { "type": "number", "minimum": -1, "maximum": 1, "description": "Fraction of hp_max per tick; negative = damage." },
+        "tick_mult_while": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
+        "stacking": { "enum": ["refresh", "stack", "ignore"] },
+        "max_stacks": { "type": "integer", "minimum": 1 },
+        "immunity_after_s": { "type": "number", "minimum": 0 },
+        "modifiers": { "$ref": "#/$defs/modifiers" },
+        "floor_modifiers": { "$ref": "#/$defs/floor_modifiers" },
+        "locks": { "type": "array", "items": { "$ref": "#/$defs/action" }, "uniqueItems": true },
+        "cured_by": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "item_tags": { "type": "array", "items": { "type": "string" } },
+            "item_ids": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "cleared_on": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "item_stats": {
+      "type": "object",
+      "description": "Stat fields of an item, as written in floors/floor-XXX/items/*.md frontmatter. Equipment (slot other than pack) needs durability_max unless indestructible; materials and consumables leave it out. 0 and 1 never mean 'infinite durability': use indestructible: true.",
+      "required": ["item_id", "weight_kg"],
+      "allOf": [
+        {
+          "if": { "required": ["indestructible"], "properties": { "indestructible": { "const": true } } },
+          "then": { "not": { "required": ["durability_max"] } }
+        },
+        {
+          "if": {
+            "required": ["slot"],
+            "properties": { "slot": { "enum": ["main_hand", "off_hand", "coat_armor", "boots", "accessory"] } },
+            "not": { "required": ["indestructible"], "properties": { "indestructible": { "const": true } } }
+          },
+          "then": { "required": ["durability_max"] }
+        }
+      ],
+      "properties": {
+        "item_id": { "type": "string" },
+        "slot": { "enum": ["main_hand", "off_hand", "coat_armor", "boots", "accessory", "pack"] },
+        "weapon_class": {
+          "enum": ["one_handed_sword", "rapier", "curved_blade", "dagger", "one_handed_mace", "two_handed_sword", "two_handed_axe", "two_handed_spear", "shield", "throwing_blade", "martial_arts", "special_melee"],
+          "description": "The 12 classes of WEAPONS_AND_GEAR_SPEC §2, as machine ids (sub_category stays free text)."
+        },
+        "damage_type": { "enum": ["slash", "thrust", "blunt"] },
+        "strata_act": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "weight_kg": { "type": "number", "minimum": 0 },
+        "durability_max": { "type": "integer", "minimum": 1, "description": "Real durability, taken literally (1 = breaks on the first wear). Never 0, and never used to mean 'infinite'. Leave it out for materials and consumables." },
+        "indestructible": { "type": "boolean", "description": "No durability: never wears or breaks. Story keepsakes, quest items, keys, story weapons, consumables and materials may all use it (#315 decision 9). When true, durability_max must be left out and applyWear() does nothing. It only covers durability: whether an item can be sold, dropped or used in crafting is decided by key_item: true / the save's key_items[], not by this flag." },
+        "atk": { "type": "number", "minimum": 0, "description": "Reserved attack-power field. Its scale and how it turns into damage (including hit locations such as head, heart and hand, and disarms) belong to a separate damage RFC; this RFC defines no algorithm for it." },
+        "str_required": { "type": "integer", "minimum": 0, "description": "Overrides the default ceil(weight_kg × 6 × strata_act), which is computed in whole grams so float error never adds a point." },
+        "balance": { "enum": ["front", "center", "rear"] },
+        "guard_damage_mult": { "type": "number", "minimum": 0, "maximum": 1, "description": "Damage taken while guarding with this item (shield ~0.2, sword ~0.35)." },
+        "rarity": { "enum": ["Common", "Uncommon", "Rare", "LastAttackBonus"], "description": "Already in templates/item-template.md. Rarity gives a suggested enhance_slots range (rules.enhance.slots_guide), not a forced value (#315 decision)." },
+        "enhance_slots": { "type": "integer", "minimum": 0, "description": "Already in templates/item-template.md, which does not define it. This RFC reads it as the canon-style maximum enhancement attempts (success and failure both count; Progressive Vol 1, Rondo Part 1, secondary source S11). Optional, no default; rarity only suggests a range, and 0 (cannot be enhanced) is allowed for any rarity (#315 decision)." },
+        "modifiers": { "$ref": "#/$defs/modifiers" },
+        "floor_modifiers": { "$ref": "#/$defs/floor_modifiers" },
+        "satiety_restore": { "type": "number", "minimum": 0, "maximum": 100, "description": "Food: satiety gained when eaten." },
+        "rest_restore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "applies_status": {
+          "type": "array",
+          "description": "Consumables: status effects applied on use (cures use the effect's cured_by tags instead).",
+          "items": {
+            "type": "object",
+            "required": ["id"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/status_id" },
+              "duration_s": { "type": ["number", "null"], "minimum": 0 }
+            }
+          }
+        },
+        "item_tags": { "type": "array", "items": { "type": "string" }, "description": "e.g. antidote, anti_paralysis, whetstone, bandage." }
+      }
+    },
+
+    "character_stats": {
+      "type": "object",
+      "description": "Inputs to deriveStats(). Only the level: STR and AGI grow automatically with it (no free points, #444); differences between characters come from gear and status modifiers.",
+      "required": ["level"],
+      "additionalProperties": false,
+      "properties": {
+        "level": { "type": "integer", "minimum": 1, "maximum": 150 }
+      }
+    },
+
+    "derived_stats": {
+      "type": "object",
+      "description": "Output of deriveStats(). Never saved: always recomputed from character_stats + gear + statuses.",
+      "required": ["hp_max", "carry_capacity_kg", "load_kg", "load_ratio", "load_tier", "move_mult", "sp_max", "sp_regen_per_s", "sp_cost_mult", "attack_speed_mult", "locks"],
+      "properties": {
+        "str": { "type": "number", "minimum": 0 },
+        "agi": { "type": "number", "minimum": 0 },
+        "hp_max": { "type": "integer", "minimum": 1 },
+        "carry_capacity_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "load_kg": { "type": "number", "minimum": 0 },
+        "load_ratio": { "type": "number", "minimum": 0, "description": "For display only (3 decimals). Use load_tier, locks and the action API to decide what is allowed; do not recompute tiers from this value." },
+        "load_tier": { "type": "string" },
+        "move_mult": { "type": "number", "minimum": 0 },
+        "roll_distance_mult": { "type": "number", "minimum": 0 },
+        "iframe_mult": { "type": "number", "minimum": 0 },
+        "iframe_s": { "type": "number", "minimum": 0, "description": "Dodge invulnerability in seconds (needs rules.dodge_iframe)." },
+        "sp_max": { "type": "integer", "minimum": 1 },
+        "sp_regen_per_s": { "type": "number", "minimum": 0 },
+        "sp_cost_mult": { "type": "number", "minimum": 0 },
+        "attack_speed_mult": { "type": "number", "minimum": 0.5, "maximum": 2 },
+        "post_motion_add_ms": { "type": "number" },
+        "weapon_str_required": { "type": "integer", "minimum": 0 },
+        "locks": { "type": "array", "items": { "$ref": "#/$defs/action" } },
+        "lock_sources": {
+          "type": "object",
+          "description": "Who locks each action: 'load:<tier id>' or a status id (e.g. exhausted, guard_break).",
+          "propertyNames": { "$ref": "#/$defs/action" },
+          "additionalProperties": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "minItems": 1 }
+        }
+      }
+    },
+
+    "save_extension": {
+      "type": "object",
+      "description": "Optional fields proposed for save-schema.json player{}. All optional; a v1.0 save without them stays valid (defaults: needs 100, no statuses). The level is already in the save, so no attribute fields are needed.",
+      "additionalProperties": false,
+      "properties": {
+        "needs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "satiety": { "type": "number", "minimum": 0, "maximum": 100 },
+            "rest": { "type": "number", "minimum": 0, "maximum": 100 }
+          }
+        },
+        "status_effects": {
+          "type": "array",
+          "description": "Only effects with duration_s null or long enough to survive a save (need/environment kinds).",
+          "items": {
+            "type": "object",
+            "required": ["id"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/status_id" },
+              "remaining_s": { "type": ["number", "null"], "minimum": 0 },
+              "stacks": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

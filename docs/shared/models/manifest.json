@@ -1,0 +1,1530 @@
+{
+  "schema_version": "1.1",
+  "updated_at": "2026-12-19",
+  "license": "CC BY-SA 4.0 (original non-commercial fan creation)",
+  "optimization_pipeline": "gltf-transform (1024px WebP PBR BaseColor+Normal+MetallicRoughness + MeshoptSimplifier + EXT_meshopt_compression)",
+  "summary": {
+    "model_count": 46,
+    "total_glb_mb": 84.4,
+    "total_preview_webp_mb": 4.89,
+    "all_models_include_full_pbr_color_textures": false
+  },
+  "usage_from_floor_demo": {
+    "relative_base": "../../shared/models/",
+    "loader_tip": "Use getSmartGltfLoader() from ../floor-001/glb-rig-loader.js (MeshoptDecoder pre-wired) so every .glb loads with full sRGB BaseColor, Normal, and MetallicRoughness PBR maps."
+  },
+  "categories": {
+    "npcs": 7,
+    "monsters": 15,
+    "weapons": 8,
+    "landmarks": 8,
+    "props": 4,
+    "players": 4
+  },
+  "models": [
+    {
+      "id": "npc_assault_light_knight",
+      "category": "npcs",
+      "name_zh": "攻略組制式輕甲騎士 NPC",
+      "name_en": "Assault Team Light-Armored Knight NPC",
+      "path": "docs/shared/models/npcs/npc_assault_light_knight.glb",
+      "relative_from_demo": "../../shared/models/npcs/npc_assault_light_knight.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/npcs/npc_assault_light_knight.glb",
+      "preview_path": "docs/shared/models/previews/npc_assault_light_knight.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/npc_assault_light_knight.webp",
+      "size_kb": 2622,
+      "triangles": 180528,
+      "target_height_m": 1.76,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "深海軍藍披風與罩袍、亮銀鍛鋼肩甲與胸鎧、深棕皮革腰帶與長靴",
+      "dominant_palette_hex": [
+        "#262935",
+        "#583926",
+        "#989796",
+        "#787878"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "npc_female_blacksmith_classic",
+      "category": "npcs",
+      "name_zh": "城鎮女性鍛造師／工匠 NPC",
+      "name_en": "Town Female Blacksmith / Artisan NPC",
+      "path": "docs/shared/models/npcs/npc_female_blacksmith_classic.glb",
+      "relative_from_demo": "../../shared/models/npcs/npc_female_blacksmith_classic.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/npcs/npc_female_blacksmith_classic.glb",
+      "preview_path": "docs/shared/models/previews/npc_female_blacksmith_classic.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/npc_female_blacksmith_classic.webp",
+      "size_kb": 2528,
+      "triangles": 195218,
+      "target_height_m": 1.64,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "栗棕色長髮、米白襯衫與圍裙、森林綠束腰馬甲、深棕皮靴",
+      "dominant_palette_hex": [
+        "#998977",
+        "#593827",
+        "#26252B",
+        "#C68B76"
+      ],
+      "floors_usable": [
+        "001-075"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "npc_female_blacksmith_lisbeth",
+      "category": "npcs",
+      "name_zh": "莉茲貝特風格女性鍛造師 NPC（主城武器工坊）",
+      "name_en": "Lisbeth-Style Female Blacksmith NPC",
+      "path": "docs/shared/models/npcs/npc_female_blacksmith_lisbeth.glb",
+      "relative_from_demo": "../../shared/models/npcs/npc_female_blacksmith_lisbeth.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/npcs/npc_female_blacksmith_lisbeth.glb",
+      "preview_path": "docs/shared/models/previews/npc_female_blacksmith_lisbeth.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/npc_female_blacksmith_lisbeth.webp",
+      "size_kb": 2535,
+      "triangles": 207320,
+      "target_height_m": 1.62,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "櫻花粉短髮、潔白蓬袖上衣、深棕皮革鍛造圍裙與金屬扣環、黑棕工坊短靴",
+      "dominant_palette_hex": [
+        "#391809",
+        "#B5765B",
+        "#59321B",
+        "#BBAA94"
+      ],
+      "floors_usable": [
+        "001-075",
+        "048"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "npc_kob_shield_guard",
+      "category": "npcs",
+      "name_zh": "攻略組白紅騎士團盾衛 NPC（血盟騎士團風格）",
+      "name_en": "KoB White-and-Crimson Shield Knight NPC",
+      "path": "docs/shared/models/npcs/npc_kob_shield_guard.glb",
+      "relative_from_demo": "../../shared/models/npcs/npc_kob_shield_guard.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/npcs/npc_kob_shield_guard.glb",
+      "preview_path": "docs/shared/models/previews/npc_kob_shield_guard.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/npc_kob_shield_guard.webp",
+      "size_kb": 2558,
+      "triangles": 143914,
+      "target_height_m": 1.8,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "純白聖騎士板甲與長袍、緋紅十字紋飾與滾邊、亮銀重盾與鋼製護手",
+      "dominant_palette_hex": [
+        "#E6D9C8",
+        "#989596",
+        "#660707",
+        "#3A2319"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "npc_potion_crystal_merchant",
+      "category": "npcs",
+      "name_zh": "藥水＆結晶道具商人 NPC（每層主城道具店通用）",
+      "name_en": "Potion & Crystal Item Merchant NPC",
+      "path": "docs/shared/models/npcs/npc_potion_crystal_merchant.glb",
+      "relative_from_demo": "../../shared/models/npcs/npc_potion_crystal_merchant.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/npcs/npc_potion_crystal_merchant.glb",
+      "preview_path": "docs/shared/models/previews/npc_potion_crystal_merchant.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/npc_potion_crystal_merchant.webp",
+      "size_kb": 2525,
+      "triangles": 196810,
+      "target_height_m": 1.7,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "暖棕皮革與布袍、腰間翠綠／冰藍藥水瓶與結晶掛飾、黃銅扣具",
+      "dominant_palette_hex": [
+        "#0C2932",
+        "#473419",
+        "#291608",
+        "#29444A"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "npc_intel_ranger",
+      "category": "npcs",
+      "name_zh": "情報游俠 NPC（偵察與迷宮情報商）",
+      "name_en": "Intel Ranger / Scout NPC",
+      "path": "docs/shared/models/npcs/npc_intel_ranger.glb",
+      "relative_from_demo": "../../shared/models/npcs/npc_intel_ranger.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/npcs/npc_intel_ranger.glb",
+      "preview_path": "docs/shared/models/previews/npc_intel_ranger.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/npc_intel_ranger.webp",
+      "size_kb": 2379,
+      "triangles": 147534,
+      "target_height_m": 1.72,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "深橄欖綠／灰褐兜帽斗篷、深棕輕革護甲與收納袋、暗鋼配件",
+      "dominant_palette_hex": [
+        "#482918",
+        "#564935",
+        "#797457",
+        "#988B73"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "npc_town_gate_guard",
+      "category": "npcs",
+      "name_zh": "主城城門衛兵 NPC",
+      "name_en": "Main Town Gate Guard NPC",
+      "path": "docs/shared/models/npcs/npc_town_gate_guard.glb",
+      "relative_from_demo": "../../shared/models/npcs/npc_town_gate_guard.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/npcs/npc_town_gate_guard.glb",
+      "preview_path": "docs/shared/models/previews/npc_town_gate_guard.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/npc_town_gate_guard.webp",
+      "size_kb": 701,
+      "triangles": 45960,
+      "target_height_m": 1.82,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件",
+      "dominant_palette_hex": [
+        "#470A18",
+        "#583628",
+        "#170C09",
+        "#795746"
+      ],
+      "floors_usable": [
+        "001-075"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_frenzied_boar",
+      "category": "monsters",
+      "name_zh": "狂暴野豬（Frenzy Boar — 起始草原經典小怪）",
+      "name_en": "Frenzy Boar",
+      "path": "docs/shared/models/monsters/monster_frenzied_boar.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_frenzied_boar.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_frenzied_boar.glb",
+      "preview_path": "docs/shared/models/previews/monster_frenzied_boar.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_frenzied_boar.webp",
+      "size_kb": 2617,
+      "triangles": 218016,
+      "target_height_m": 1.35,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "深炭褐粗鬃毛皮、象牙白彎曲獠牙、暗紅粉鼻吻與暗灰蹄爪",
+      "dominant_palette_hex": [
+        "#352C25",
+        "#564B45",
+        "#75655B",
+        "#CAB696"
+      ],
+      "floors_usable": [
+        "001-015"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_labyrinth_skeleton_swordsman",
+      "category": "monsters",
+      "name_zh": "迷宮骷髏劍士（不死系迷宮雜兵）",
+      "name_en": "Labyrinth Skeleton Swordsman",
+      "path": "docs/shared/models/monsters/monster_labyrinth_skeleton_swordsman.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_labyrinth_skeleton_swordsman.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_labyrinth_skeleton_swordsman.glb",
+      "preview_path": "docs/shared/models/previews/monster_labyrinth_skeleton_swordsman.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_labyrinth_skeleton_swordsman.webp",
+      "size_kb": 2632,
+      "triangles": 143506,
+      "target_height_m": 1.82,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "風化象牙白骨骼、鏽蝕古銅鐵肩甲與殘破胸鎧、暗灰破布披風、赤紅點綴",
+      "dominant_palette_hex": [
+        "#A69B86",
+        "#484646",
+        "#C4BBA7",
+        "#776758"
+      ],
+      "floors_usable": [
+        "001-099"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_wasteland_dire_wolf",
+      "category": "monsters",
+      "name_zh": "荒原巨狼（原野／雪原／森林通用狼型魔物）",
+      "name_en": "Wasteland Dire Wolf",
+      "path": "docs/shared/models/monsters/monster_wasteland_dire_wolf.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_wasteland_dire_wolf.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_wasteland_dire_wolf.glb",
+      "preview_path": "docs/shared/models/previews/monster_wasteland_dire_wolf.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_wasteland_dire_wolf.webp",
+      "size_kb": 1948,
+      "triangles": 159432,
+      "target_height_m": 1.45,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "銀灰與炭黑漸層狼毛、淺灰腹毛、琥珀／赤紅兇眼與象牙尖牙",
+      "dominant_palette_hex": [
+        "#2C2724",
+        "#756C64",
+        "#544C46",
+        "#A9A39B"
+      ],
+      "floors_usable": [
+        "001-090"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_reedshade_wolf",
+      "category": "monsters",
+      "name_zh": "蘆影狼（水岸／蘆葦濕地動漫風狼型魔物）",
+      "name_en": "Reedshade Wolf",
+      "path": "docs/shared/models/monsters/monster_reedshade_wolf.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_reedshade_wolf.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_reedshade_wolf.glb",
+      "low_detail_path": "docs/shared/models/monsters/monster_reedshade_wolf_low.glb",
+      "preview_path": "docs/shared/models/previews/monster_reedshade_wolf.webp",
+      "design_sheet_path": "docs/shared/models/previews/monster_reedshade_wolf_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_reedshade_wolf.webp",
+      "size_kb": 897,
+      "triangles": 20327,
+      "target_height_m": 1.4,
+      "pbr_maps": [
+        "BaseColor (Albedo)"
+      ],
+      "texture_format": "1024px JPEG",
+      "compression": "none",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "growl",
+        "bite",
+        "leap",
+        "hit",
+        "death"
+      ],
+      "colors_description": "炭黑偏藍毛皮、褐灰四肢、左眼下舊疤、淡黃眼、肩頸纏著枯蘆葦",
+      "dominant_palette_hex": [
+        "#34363E",
+        "#2B2B31",
+        "#70625B",
+        "#A8885D"
+      ],
+      "floors_usable": [
+        "001-075"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_maneater_flytrap",
+      "category": "monsters",
+      "name_zh": "食人捕蠅花（森林／沼澤系植物魔物）",
+      "name_en": "Maneater Flytrap Plant",
+      "path": "docs/shared/models/monsters/monster_maneater_flytrap.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_maneater_flytrap.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_maneater_flytrap.glb",
+      "preview_path": "docs/shared/models/previews/monster_maneater_flytrap.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_maneater_flytrap.webp",
+      "size_kb": 2701,
+      "triangles": 131812,
+      "target_height_m": 2.4,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "深翠綠藤蔓與葉片、猩紅／紫紅捕蟲口器內壁、骨白色尖刺齒列",
+      "dominant_palette_hex": [
+        "#746A57",
+        "#564B38",
+        "#959878",
+        "#ABB498"
+      ],
+      "floors_usable": [
+        "001-075"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_living_heavy_knight",
+      "category": "monsters",
+      "name_zh": "迷宮活體重甲騎士（高階迷宮守衛／中 Boss）",
+      "name_en": "Labyrinth Living Heavy Knight",
+      "path": "docs/shared/models/monsters/monster_living_heavy_knight.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_living_heavy_knight.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_living_heavy_knight.glb",
+      "preview_path": "docs/shared/models/previews/monster_living_heavy_knight.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_living_heavy_knight.webp",
+      "size_kb": 2757,
+      "triangles": 127768,
+      "target_height_m": 2.35,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "暗鐵黑曜重型板甲、古銅／冷銀雕紋鑲邊、深紅殘破戰裙",
+      "dominant_palette_hex": [
+        "#1A1917",
+        "#393836",
+        "#5A5855",
+        "#777674"
+      ],
+      "floors_usable": [
+        "010-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_armored_cave_spider",
+      "category": "monsters",
+      "name_zh": "迷宮洞窟鎧甲巨蛛（洞窟／地下迷宮魔物）",
+      "name_en": "Armored Cave Spider",
+      "path": "docs/shared/models/monsters/monster_armored_cave_spider.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_armored_cave_spider.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_armored_cave_spider.glb",
+      "preview_path": "docs/shared/models/previews/monster_armored_cave_spider.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_armored_cave_spider.webp",
+      "size_kb": 1964,
+      "triangles": 95000,
+      "target_height_m": 1.9,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "黑曜紫黑幾丁質甲殼、暗紅／毒綠斑紋與多眼點綴、骨刺節肢",
+      "dominant_palette_hex": [
+        "#484646",
+        "#696664",
+        "#352C26",
+        "#88817B"
+      ],
+      "floors_usable": [
+        "001-099"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_canyon_wyvern",
+      "category": "monsters",
+      "name_zh": "峽谷雙足飛龍（高層峽谷／浮空飛行魔物）",
+      "name_en": "Canyon Wyvern",
+      "path": "docs/shared/models/monsters/monster_canyon_wyvern.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_canyon_wyvern.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_canyon_wyvern.glb",
+      "preview_path": "docs/shared/models/previews/monster_canyon_wyvern.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_canyon_wyvern.webp",
+      "size_kb": 2034,
+      "triangles": 95000,
+      "target_height_m": 4.2,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "暗青灰／青銅龍鱗、古褐皮質翼膜、象牙骨刺與翼爪",
+      "dominant_palette_hex": [
+        "#463C34",
+        "#66574A",
+        "#877766",
+        "#2B231C"
+      ],
+      "floors_usable": [
+        "020-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_ancient_gargoyle",
+      "category": "monsters",
+      "name_zh": "古代石像鬼（神殿／尖塔／哥德迷宮守衛）",
+      "name_en": "Ancient Stone Gargoyle",
+      "path": "docs/shared/models/monsters/monster_ancient_gargoyle.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_ancient_gargoyle.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_ancient_gargoyle.glb",
+      "preview_path": "docs/shared/models/previews/monster_ancient_gargoyle.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_ancient_gargoyle.webp",
+      "size_kb": 2708,
+      "triangles": 155360,
+      "target_height_m": 2.8,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "風化花崗岩青灰石質、微青苔暗影縫隙、深邃石雕羽翼與利爪",
+      "dominant_palette_hex": [
+        "#332C25",
+        "#1A130C",
+        "#5B5447",
+        "#7B7466"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_goblin_raider",
+      "category": "monsters",
+      "name_zh": "迷宮地精掠奪者（低～中層洞窟與迷宮雜兵）",
+      "name_en": "Labyrinth Goblin Raider",
+      "path": "docs/shared/models/monsters/monster_goblin_raider.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_goblin_raider.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_goblin_raider.glb",
+      "preview_path": "docs/shared/models/previews/monster_goblin_raider.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_goblin_raider.webp",
+      "size_kb": 1946,
+      "triangles": 95000,
+      "target_height_m": 1.38,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "橄欖暗綠皮膚、粗褐皮革護具與腰包、生鏽鍛鐵短兵",
+      "dominant_palette_hex": [
+        "#695647",
+        "#887867",
+        "#A59987",
+        "#493629"
+      ],
+      "floors_usable": [
+        "001-050"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_dark_elf_swordswoman",
+      "category": "monsters",
+      "name_zh": "暗黑精靈女劍士（SAO Progressive 陣營 NPC／菁英敵人）",
+      "name_en": "Dark Elf Swordswoman",
+      "path": "docs/shared/models/monsters/monster_dark_elf_swordswoman.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_dark_elf_swordswoman.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_dark_elf_swordswoman.glb",
+      "preview_path": "docs/shared/models/previews/monster_dark_elf_swordswoman.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_dark_elf_swordswoman.webp",
+      "size_kb": 1816,
+      "triangles": 95000,
+      "target_height_m": 1.7,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "古銅麥色肌膚、銀白長髮、深紫黑與銀邊輕盈精靈戰甲",
+      "dominant_palette_hex": [
+        "#FAF9F9",
+        "#373738",
+        "#181816",
+        "#555758"
+      ],
+      "floors_usable": [
+        "003-075"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "weapon_elucidator_obsidian_sword",
+      "category": "weapons",
+      "name_zh": "闡釋者風格・黑曜鍛鋼單手劍（Elucidator Style）",
+      "name_en": "Elucidator-Style Obsidian One-Handed Sword",
+      "path": "docs/shared/models/weapons/weapon_elucidator_obsidian_sword.glb",
+      "relative_from_demo": "../../shared/models/weapons/weapon_elucidator_obsidian_sword.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/weapons/weapon_elucidator_obsidian_sword.glb",
+      "preview_path": "docs/shared/models/previews/weapon_elucidator_obsidian_sword.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/weapon_elucidator_obsidian_sword.webp",
+      "size_kb": 747,
+      "triangles": 45376,
+      "target_height_m": 1.22,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "純黑曜石鍛鋼劍身、亮銀鋒利刃口與護手鑲邊、黑革纏柄",
+      "dominant_palette_hex": [
+        "#36383A",
+        "#55575A",
+        "#161618",
+        "#737577"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "weapon_dark_repulser_dragon_sword",
+      "category": "weapons",
+      "name_zh": "逐暗者風格・海藍龍晶長劍（Dark Repulser Style）",
+      "name_en": "Dark Repulser-Style Aquamarine Dragon-Crystal Sword",
+      "path": "docs/shared/models/weapons/weapon_dark_repulser_dragon_sword.glb",
+      "relative_from_demo": "../../shared/models/weapons/weapon_dark_repulser_dragon_sword.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/weapons/weapon_dark_repulser_dragon_sword.glb",
+      "preview_path": "docs/shared/models/previews/weapon_dark_repulser_dragon_sword.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/weapon_dark_repulser_dragon_sword.webp",
+      "size_kb": 559,
+      "triangles": 30514,
+      "target_height_m": 1.24,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "湖水綠／海藍龍晶半光澤劍身、白銀護手與菱形劍鍔、淺青握柄",
+      "dominant_palette_hex": [
+        "#A8A8A9",
+        "#777879",
+        "#292724",
+        "#58595A"
+      ],
+      "floors_usable": [
+        "048-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "weapon_lambent_light_rapier",
+      "category": "weapons",
+      "name_zh": "閃爍之光風格・象牙銀細劍（Lambent Light Style）",
+      "name_en": "Lambent Light-Style Ivory-Silver Rapier",
+      "path": "docs/shared/models/weapons/weapon_lambent_light_rapier.glb",
+      "relative_from_demo": "../../shared/models/weapons/weapon_lambent_light_rapier.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/weapons/weapon_lambent_light_rapier.glb",
+      "preview_path": "docs/shared/models/previews/weapon_lambent_light_rapier.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/weapon_lambent_light_rapier.webp",
+      "size_kb": 773,
+      "triangles": 50516,
+      "target_height_m": 1.26,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "象牙白與流銀細長劍身、精緻銀白鏤空護手、冰藍寶石鑲嵌點綴",
+      "dominant_palette_hex": [
+        "#939699",
+        "#787A7B",
+        "#323335",
+        "#B6B2AB"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "weapon_liberator_paladin_shield",
+      "category": "weapons",
+      "name_zh": "解放者風格・聖騎士十字重盾（Liberator Style）",
+      "name_en": "Liberator-Style Paladin Cross Tower Shield",
+      "path": "docs/shared/models/weapons/weapon_liberator_paladin_shield.glb",
+      "relative_from_demo": "../../shared/models/weapons/weapon_liberator_paladin_shield.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/weapons/weapon_liberator_paladin_shield.glb",
+      "preview_path": "docs/shared/models/previews/weapon_liberator_paladin_shield.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/weapon_liberator_paladin_shield.webp",
+      "size_kb": 1841,
+      "triangles": 95000,
+      "target_height_m": 1.35,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "聖白琺瑯盾面、緋紅與金邊十字紋章、厚重精鋼包邊與鉚釘",
+      "dominant_palette_hex": [
+        "#765B46",
+        "#C4AB79",
+        "#957B57",
+        "#943C3C"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "weapon_klein_crimson_katana",
+      "category": "weapons",
+      "name_zh": "克萊因風格・緋紅打刀（風林火山武士刀）",
+      "name_en": "Klein-Style Crimson Katana",
+      "path": "docs/shared/models/weapons/weapon_klein_crimson_katana.glb",
+      "relative_from_demo": "../../shared/models/weapons/weapon_klein_crimson_katana.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/weapons/weapon_klein_crimson_katana.glb",
+      "preview_path": "docs/shared/models/previews/weapon_klein_crimson_katana.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/weapon_klein_crimson_katana.webp",
+      "size_kb": 423,
+      "triangles": 23378,
+      "target_height_m": 1.28,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "冷銀彎曲鍛鋼刀刃、緋紅菱紋柄卷與漆鞘、古銅金雕紋刀鍔",
+      "dominant_palette_hex": [
+        "#868889",
+        "#751418",
+        "#A5A7A7",
+        "#68696B"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "weapon_agil_heavy_battleaxe",
+      "category": "weapons",
+      "name_zh": "艾基爾風格・重型雙手戰斧",
+      "name_en": "Agil-Style Heavy Two-Handed Battleaxe",
+      "path": "docs/shared/models/weapons/weapon_agil_heavy_battleaxe.glb",
+      "relative_from_demo": "../../shared/models/weapons/weapon_agil_heavy_battleaxe.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/weapons/weapon_agil_heavy_battleaxe.glb",
+      "preview_path": "docs/shared/models/previews/weapon_agil_heavy_battleaxe.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/weapon_agil_heavy_battleaxe.webp",
+      "size_kb": 1339,
+      "triangles": 95000,
+      "target_height_m": 1.75,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "深鐵灰鍛造寬刃斧頭、亮銀刃緣、深棕硬木長柄與皮革纏帶",
+      "dominant_palette_hex": [
+        "#373637",
+        "#744A2A",
+        "#565758",
+        "#A6A8AA"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "landmark_teleport_gate_arch",
+      "category": "landmarks",
+      "name_zh": "轉移門巨型石拱（每層主城廣場必備跨層傳送門）",
+      "name_en": "Teleport Gate Monumental Stone Arch",
+      "path": "docs/shared/models/landmarks/landmark_teleport_gate_arch.glb",
+      "relative_from_demo": "../../shared/models/landmarks/landmark_teleport_gate_arch.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/landmarks/landmark_teleport_gate_arch.glb",
+      "preview_path": "docs/shared/models/previews/landmark_teleport_gate_arch.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/landmark_teleport_gate_arch.webp",
+      "size_kb": 2421,
+      "triangles": 112764,
+      "target_height_m": 14,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "淺灰白雕花巨石拱門、古銅符文鑲嵌線條、冰藍能量紋飾點綴",
+      "dominant_palette_hex": [
+        "#7A7A79",
+        "#979796",
+        "#66635C",
+        "#484745"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "landmark_boss_room_bronze_doors",
+      "category": "landmarks",
+      "name_zh": "守層 Boss 房青銅雙開巨門（每層迷宮終點標配）",
+      "name_en": "Floor Boss Room Giant Bronze Double Doors",
+      "path": "docs/shared/models/landmarks/landmark_boss_room_bronze_doors.glb",
+      "relative_from_demo": "../../shared/models/landmarks/landmark_boss_room_bronze_doors.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/landmarks/landmark_boss_room_bronze_doors.glb",
+      "preview_path": "docs/shared/models/previews/landmark_boss_room_bronze_doors.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/landmark_boss_room_bronze_doors.webp",
+      "size_kb": 2501,
+      "triangles": 117682,
+      "target_height_m": 10.5,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "厚重古銅與氧化青綠銅鏽浮雕門扇、深灰花崗岩門框、金銅立體徽記",
+      "dominant_palette_hex": [
+        "#7A7467",
+        "#474949",
+        "#694729",
+        "#A69888"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "landmark_f022_lakeside_cabin",
+      "category": "landmarks",
+      "name_zh": "第 22 層湖畔林間原木小屋（桐人與亞絲娜新婚小屋）",
+      "name_en": "Floor 022 Lakeside Forest Log Cabin",
+      "path": "docs/shared/models/landmarks/landmark_f022_lakeside_cabin.glb",
+      "relative_from_demo": "../../shared/models/landmarks/landmark_f022_lakeside_cabin.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/landmarks/landmark_f022_lakeside_cabin.glb",
+      "preview_path": "docs/shared/models/previews/landmark_f022_lakeside_cabin.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/landmark_f022_lakeside_cabin.webp",
+      "size_kb": 2915,
+      "triangles": 141644,
+      "target_height_m": 7.8,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "溫潤原木棕圓木牆壁、深褐／青灰斜坡瓦頂、暖灰石砌煙囪與木質露台",
+      "dominant_palette_hex": [
+        "#986948",
+        "#55575A",
+        "#978569",
+        "#B6AA96"
+      ],
+      "floors_usable": [
+        "022",
+        "001-075"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "landmark_f048_lisbeth_smithshop",
+      "category": "landmarks",
+      "name_zh": "第 48 層莉茲貝特鍛造工坊（琳達司武器店）",
+      "name_en": "Floor 048 Lisbeth Smithshop (Lindarth)",
+      "path": "docs/shared/models/landmarks/landmark_f048_lisbeth_smithshop.glb",
+      "relative_from_demo": "../../shared/models/landmarks/landmark_f048_lisbeth_smithshop.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/landmarks/landmark_f048_lisbeth_smithshop.glb",
+      "preview_path": "docs/shared/models/previews/landmark_f048_lisbeth_smithshop.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/landmark_f048_lisbeth_smithshop.webp",
+      "size_kb": 2615,
+      "triangles": 118524,
+      "target_height_m": 10.2,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "米白石灰泥牆、深棕都鐸半木桁架、紅陶／赤褐瓦頂、石造鍛造煙囪與木質店招",
+      "dominant_palette_hex": [
+        "#694A34",
+        "#88847B",
+        "#94473B",
+        "#766858"
+      ],
+      "floors_usable": [
+        "048",
+        "001-075"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "landmark_f100_ruby_palace",
+      "category": "landmarks",
+      "name_zh": "第 100 層紅玉宮（Ruby Palace — 艾恩葛朗特最終決戰殿堂）",
+      "name_en": "Floor 100 Ruby Palace",
+      "path": "docs/shared/models/landmarks/landmark_f100_ruby_palace.glb",
+      "relative_from_demo": "../../shared/models/landmarks/landmark_f100_ruby_palace.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/landmarks/landmark_f100_ruby_palace.glb",
+      "preview_path": "docs/shared/models/previews/landmark_f100_ruby_palace.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/landmark_f100_ruby_palace.webp",
+      "size_kb": 2762,
+      "triangles": 213908,
+      "target_height_m": 42,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "768px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "象牙白大理石尖塔與列柱、深紅寶石色穹頂與彩窗、鎏金哥德尖頂裝飾",
+      "dominant_palette_hex": [
+        "#EAE9E4",
+        "#D9C8A8",
+        "#A8A7A6",
+        "#B66956"
+      ],
+      "floors_usable": [
+        "100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "landmark_f050_agil_antique_shop",
+      "category": "landmarks",
+      "name_zh": "第 50 層艾基爾古董雜貨店（阿爾格特商業街名店）",
+      "name_en": "Floor 050 Agil Antique & Sundries Shop (Algade)",
+      "path": "docs/shared/models/landmarks/landmark_f050_agil_antique_shop.glb",
+      "relative_from_demo": "../../shared/models/landmarks/landmark_f050_agil_antique_shop.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/landmarks/landmark_f050_agil_antique_shop.glb",
+      "preview_path": "docs/shared/models/previews/landmark_f050_agil_antique_shop.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/landmark_f050_agil_antique_shop.webp",
+      "size_kb": 2904,
+      "triangles": 138950,
+      "target_height_m": 10.8,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "暖米黃泥牆與深胡桃木樑柱、紅褐石板屋頂、古銅吊牌與陳列櫥窗",
+      "dominant_palette_hex": [
+        "#484D52",
+        "#9A876A",
+        "#64462B",
+        "#C8B595"
+      ],
+      "floors_usable": [
+        "050",
+        "001-075"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "landmark_labyrinth_ruins_entrance",
+      "category": "landmarks",
+      "name_zh": "迷宮入口神殿遺跡（野外迷宮塔／遺跡入口建築）",
+      "name_en": "Labyrinth Entrance Temple Ruins",
+      "path": "docs/shared/models/landmarks/landmark_labyrinth_ruins_entrance.glb",
+      "relative_from_demo": "../../shared/models/landmarks/landmark_labyrinth_ruins_entrance.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/landmarks/landmark_labyrinth_ruins_entrance.glb",
+      "preview_path": "docs/shared/models/previews/landmark_labyrinth_ruins_entrance.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/landmark_labyrinth_ruins_entrance.webp",
+      "size_kb": 1985,
+      "triangles": 95000,
+      "target_height_m": 16,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "風化青灰與暖沙色古代巨石斷柱、苔蘚深綠點綴、陰暗拱門深處",
+      "dominant_palette_hex": [
+        "#1A1A16",
+        "#AAA588",
+        "#8A8767",
+        "#63584A"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "landmark_monument_of_life_chapel",
+      "category": "landmarks",
+      "name_zh": "復活紀念碑小禮拜堂（安全區石造教堂／生命之碑聖堂）",
+      "name_en": "Monument of Life Small Chapel",
+      "path": "docs/shared/models/landmarks/landmark_monument_of_life_chapel.glb",
+      "relative_from_demo": "../../shared/models/landmarks/landmark_monument_of_life_chapel.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/landmarks/landmark_monument_of_life_chapel.glb",
+      "preview_path": "docs/shared/models/previews/landmark_monument_of_life_chapel.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/landmark_monument_of_life_chapel.webp",
+      "size_kb": 2142,
+      "triangles": 95322,
+      "target_height_m": 12.5,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "冷灰白哥德石牆與尖拱、深石板藍灰尖頂、彩繪花窗與石雕十字架",
+      "dominant_palette_hex": [
+        "#797C77",
+        "#C3BCA9",
+        "#84B4AA",
+        "#989688"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "prop_labyrinth_iron_chest_closed",
+      "category": "props",
+      "name_zh": "迷宮鍛鐵寶箱（關閉版）",
+      "name_en": "Labyrinth Forged-Iron Treasure Chest (Closed)",
+      "path": "docs/shared/models/props/prop_labyrinth_iron_chest_closed.glb",
+      "relative_from_demo": "../../shared/models/props/prop_labyrinth_iron_chest_closed.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/props/prop_labyrinth_iron_chest_closed.glb",
+      "preview_path": "docs/shared/models/previews/prop_labyrinth_iron_chest_closed.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/prop_labyrinth_iron_chest_closed.webp",
+      "size_kb": 1808,
+      "triangles": 94998,
+      "target_height_m": 0.95,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "深橡木箱體、黑灰鍛鐵包邊與鉚釘、古銅鎖扣與雕花紋飾",
+      "dominant_palette_hex": [
+        "#57473A",
+        "#76665A",
+        "#AB8367",
+        "#452C1A"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "prop_labyrinth_iron_chest_open",
+      "category": "props",
+      "name_zh": "迷宮鍛鐵寶箱（開啟版）",
+      "name_en": "Labyrinth Forged-Iron Treasure Chest (Open)",
+      "path": "docs/shared/models/props/prop_labyrinth_iron_chest_open.glb",
+      "relative_from_demo": "../../shared/models/props/prop_labyrinth_iron_chest_open.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/props/prop_labyrinth_iron_chest_open.glb",
+      "preview_path": "docs/shared/models/previews/prop_labyrinth_iron_chest_open.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/prop_labyrinth_iron_chest_open.webp",
+      "size_kb": 2568,
+      "triangles": 121066,
+      "target_height_m": 1.15,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "深橡木開蓋箱體、黑灰鍛鐵包邊、古銅鎖件、內襯深紅／金光寶藏質感",
+      "dominant_palette_hex": [
+        "#794825",
+        "#46423C",
+        "#9A6338",
+        "#EAB866"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "prop_guild_quest_board",
+      "category": "props",
+      "name_zh": "主城公會任務佈告欄（每層主城廣場任務互動看板）",
+      "name_en": "Main Town Guild Quest Bulletin Board",
+      "path": "docs/shared/models/props/prop_guild_quest_board.glb",
+      "relative_from_demo": "../../shared/models/props/prop_guild_quest_board.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/props/prop_guild_quest_board.glb",
+      "preview_path": "docs/shared/models/previews/prop_guild_quest_board.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/prop_guild_quest_board.webp",
+      "size_kb": 1999,
+      "triangles": 95000,
+      "target_height_m": 2.8,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "深棕橡木支架與雨棚、泛黃羊皮紙懸賞單、緋紅蠟封與黑鐵掛燈",
+      "dominant_palette_hex": [
+        "#775B45",
+        "#35373B",
+        "#857C73",
+        "#5D422B"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "prop_polyhedron_crystal",
+      "category": "props",
+      "name_zh": "多面體轉移／回復結晶（SAO 經典棱柱結晶道具）",
+      "name_en": "Polyhedron Teleport / Healing Crystal",
+      "path": "docs/shared/models/props/prop_polyhedron_crystal.glb",
+      "relative_from_demo": "../../shared/models/props/prop_polyhedron_crystal.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/props/prop_polyhedron_crystal.glb",
+      "preview_path": "docs/shared/models/previews/prop_polyhedron_crystal.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/prop_polyhedron_crystal.webp",
+      "size_kb": 964,
+      "triangles": 95000,
+      "target_height_m": 0.45,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "1024px WebP",
+      "compression": "EXT_meshopt_compression",
+      "colors_description": "冰藍／青碧半透感多面體結晶體、高光切面稜線（可在材質中調色切換轉移藍／回復綠／解毒黃）",
+      "dominant_palette_hex": [
+        "#077BB5",
+        "#858786",
+        "#6B6B6B",
+        "#4A7E99"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_crab",
+      "category": "monsters",
+      "name_zh": "鋸額澤蟹",
+      "name_en": "Crab",
+      "path": "docs/shared/models/monsters/monster_crab.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_crab.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_crab.glb",
+      "low_detail_path": "docs/shared/models/monsters/monster_crab_low.glb",
+      "preview_path": "docs/shared/models/previews/monster_crab.webp",
+      "design_sheet_path": "docs/shared/models/previews/monster_crab_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_crab.webp",
+      "size_kb": 807,
+      "triangles": 15742,
+      "joints": 40,
+      "animations": [
+        "idle",
+        "feed",
+        "side",
+        "walk",
+        "threat",
+        "charge",
+        "pinch",
+        "hit",
+        "death"
+      ],
+      "low_detail_triangles": 5164,
+      "target_height_m": 0.95,
+      "texture_format": "JPEG",
+      "compression": "none",
+      "floors_usable": [
+        "024"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_perch",
+      "category": "monsters",
+      "name_zh": "裂帆鱸",
+      "name_en": "Perch",
+      "path": "docs/shared/models/monsters/monster_perch.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_perch.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_perch.glb",
+      "low_detail_path": "docs/shared/models/monsters/monster_perch_low.glb",
+      "preview_path": "docs/shared/models/previews/monster_perch.webp",
+      "design_sheet_path": "docs/shared/models/previews/monster_perch_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_perch.webp",
+      "size_kb": 678,
+      "triangles": 12222,
+      "joints": 30,
+      "animations": [
+        "lurk",
+        "swim",
+        "cue",
+        "leap",
+        "flop",
+        "dive",
+        "hit",
+        "death"
+      ],
+      "low_detail_triangles": 4026,
+      "target_height_m": 1,
+      "texture_format": "JPEG",
+      "compression": "none",
+      "floors_usable": [
+        "024"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_lockguard",
+      "category": "monsters",
+      "name_zh": "鏽閘衛",
+      "name_en": "Lockguard",
+      "path": "docs/shared/models/monsters/monster_lockguard.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_lockguard.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_lockguard.glb",
+      "low_detail_path": "docs/shared/models/monsters/monster_lockguard_low.glb",
+      "preview_path": "docs/shared/models/previews/monster_lockguard.webp",
+      "design_sheet_path": "docs/shared/models/previews/monster_lockguard_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_lockguard.webp",
+      "size_kb": 1156,
+      "triangles": 17992,
+      "joints": 40,
+      "animations": [
+        "idle",
+        "walk",
+        "alert",
+        "punch",
+        "slam",
+        "block",
+        "hit",
+        "death"
+      ],
+      "low_detail_triangles": 5208,
+      "target_height_m": 2.65,
+      "texture_format": "JPEG",
+      "compression": "none",
+      "floors_usable": [
+        "024"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_goblin",
+      "category": "monsters",
+      "name_zh": "拾閘族",
+      "name_en": "Goblin",
+      "path": "docs/shared/models/monsters/monster_goblin.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_goblin.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_goblin.glb",
+      "low_detail_path": "docs/shared/models/monsters/monster_goblin_low.glb",
+      "preview_path": "docs/shared/models/previews/monster_goblin.webp",
+      "design_sheet_path": "docs/shared/models/previews/monster_goblin_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_goblin.webp",
+      "size_kb": 883,
+      "triangles": 16296,
+      "joints": 50,
+      "animations": [
+        "idle",
+        "sneak",
+        "run",
+        "taunt",
+        "strike",
+        "throw",
+        "hit",
+        "flee",
+        "death"
+      ],
+      "low_detail_triangles": 4564,
+      "target_height_m": 1.35,
+      "texture_format": "JPEG",
+      "compression": "none",
+      "floors_usable": [
+        "024"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "hero_kirito_floor001",
+      "category": "players",
+      "name_zh": "桐人（第 1 層進入狀態・初期冒險者）",
+      "name_en": "Kirito (Floor 001 Entry State — Starter Outfit)",
+      "path": "docs/shared/models/players/hero_kirito_floor001.glb",
+      "relative_from_demo": "../../shared/models/players/hero_kirito_floor001.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/players/hero_kirito_floor001.glb",
+      "low_detail_path": "docs/shared/models/players/hero_kirito_floor001_low.glb",
+      "preview_path": "docs/shared/models/previews/hero_kirito_floor001.webp",
+      "design_sheet_path": "docs/shared/models/previews/hero_kirito_floor001_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/hero_kirito_floor001.webp",
+      "size_kb": 1423,
+      "triangles": 32500,
+      "joints": 0,
+      "animations": [],
+      "low_detail_triangles": 12000,
+      "target_height_m": 1.7,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "ORM (AO + Roughness + Metallic)",
+        "Normal"
+      ],
+      "texture_format": "WebP (BaseColor 2048px, ORM 1024px, Normal 1024px; low detail all 1024px)",
+      "compression": "EXT_meshopt_compression + EXT_texture_webp",
+      "art_style": "anime-stylized",
+      "outfit_state": "floor-001-entry-starter",
+      "colors_description": "第 1 層剛進入起始之鎮的初期輕裝狀態：深炭黑碎髮、桃膚色、深灰藍長袖圓領上衣、銀白半身輕胸甲與灰銀窄滾邊、棕色斜跨胸帶（含圓角銀扣與縫線）、棕色皮革腰帶與銀色方扣、背部對稱雙皮革腰包（各附居中銀色暗扣）、深棕露指手套、深炭灰長褲、灰褐翻口長靴與深褐鞋底。",
+      "dominant_palette_hex": [
+        "#3E3B39",
+        "#516E8A",
+        "#D2D7DC",
+        "#745542",
+        "#37383B",
+        "#5E554D"
+      ],
+      "features": [
+        "第 1 層進入狀態（起始之鎮初期冒險者造型，無黑風衣／無披風，還原初期輕裝）",
+        "4K 烘焙來源降採樣之完整三通道 PBR（BaseColor + ORM[AO/Roughness/Metallic] + Normal，法線強度 0.85）",
+        "分區材質質感：啞光布料(0.86-0.88)、緞面銀白胸甲(rough 0.50/metal 0.16)、半光皮革(0.56-0.62)、高亮金屬扣具與腰包暗扣(0.24-0.25/0.92)",
+        "對稱雙背部腰包（各配居中銀色暗扣）、胸帶縫線與圓角扣環、露指手套指節分層、靴口翻折陰影與深褐鞋底",
+        "精修動漫臉部與頭部：深灰藍虹膜雙高光眼眸、眉型與微笑唇線、C 型立體耳朵、V 型鬢角與後頸鋸齒髮梢、耳後頸側無破面",
+        "單網格單材質純標準 glTF 2.0，身高 1.70 m、居中貼地(minY=0)，含 POSITION/NORMAL/TEXCOORD_0/TANGENT",
+        "雙精度版本：近距版 32,500 面(1.39 MB) + 遠距 LOD 版 12,000 面(0.72 MB)，靜態未綁骨可接 shared/models/rig-loader.js GPU 11 骨自動綁骨"
+      ],
+      "notes": "本版本為桐人「第 1 層進入狀態」初期造型（靜態未綁骨，joints=0）；若需已綁 46 骨的黑衣劍士造型請改用 hero_kirito.glb 或 docs/demos/floor-001/models/player_swordsman.glb。",
+      "floors_usable": [
+        "001",
+        "001-010"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "hero_kirito",
+      "category": "players",
+      "name_zh": "桐人",
+      "name_en": "Kirito",
+      "path": "docs/shared/models/players/hero_kirito.glb",
+      "relative_from_demo": "../../shared/models/players/hero_kirito.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/players/hero_kirito.glb",
+      "low_detail_path": "docs/shared/models/players/hero_kirito_low.glb",
+      "preview_path": "docs/shared/models/previews/hero_kirito.webp",
+      "design_sheet_path": "docs/shared/models/previews/hero_kirito_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/hero_kirito.webp",
+      "size_kb": 1486,
+      "triangles": 32223,
+      "joints": 46,
+      "animations": [],
+      "low_detail_triangles": 11528,
+      "target_height_m": 1.74,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "WebP (BaseColor 2048px, Normal 1024px, MetallicRoughness 1024px; low detail all 1024px)",
+      "compression": "none",
+      "art_style": "anime-stylized",
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "hero_asuna",
+      "category": "players",
+      "name_zh": "亞絲娜",
+      "name_en": "Asuna",
+      "path": "docs/shared/models/players/hero_asuna.glb",
+      "relative_from_demo": "../../shared/models/players/hero_asuna.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/players/hero_asuna.glb",
+      "low_detail_path": "docs/shared/models/players/hero_asuna_low.glb",
+      "preview_path": "docs/shared/models/previews/hero_asuna.webp",
+      "design_sheet_path": "docs/shared/models/previews/hero_asuna_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/hero_asuna.webp",
+      "size_kb": 1344,
+      "triangles": 30623,
+      "joints": 55,
+      "animations": [],
+      "low_detail_triangles": 12493,
+      "target_height_m": 1.64,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "WebP (BaseColor 2048px, Normal 1024px, MetallicRoughness 1024px; low detail all 1024px)",
+      "compression": "none",
+      "art_style": "anime-stylized",
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "hero_yuuki",
+      "category": "players",
+      "name_zh": "優希",
+      "name_en": "Yuuki",
+      "path": "docs/shared/models/players/hero_yuuki.glb",
+      "relative_from_demo": "../../shared/models/players/hero_yuuki.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/players/hero_yuuki.glb",
+      "low_detail_path": "docs/shared/models/players/hero_yuuki_low.glb",
+      "preview_path": "docs/shared/models/previews/hero_yuuki.webp",
+      "design_sheet_path": "docs/shared/models/previews/hero_yuuki_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/hero_yuuki.webp",
+      "size_kb": 1389,
+      "triangles": 31209,
+      "joints": 55,
+      "animations": [],
+      "low_detail_triangles": 12935,
+      "target_height_m": 1.65,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "WebP (BaseColor 2048px, Normal 1024px, MetallicRoughness 1024px; low detail all 1024px)",
+      "compression": "none",
+      "art_style": "anime-stylized",
+      "canon_note": "跨篇致敬：取材自 Mother's Rosario（ALO 新生艾恩葛朗特第 24 層）的絕劍優紀，為第 24 層選用造型；與艾恩葛朗特正史（SAO 2022–2024）時間線區隔，不代表她出現在原版浮游城。",
+      "floors_usable": [
+        "024"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "arms",
+      "category": "weapons",
+      "name_zh": "桐人與亞絲娜武器組",
+      "name_en": "Arms",
+      "path": "docs/shared/models/weapons/arms.glb",
+      "relative_from_demo": "../../shared/models/weapons/arms.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/weapons/arms.glb",
+      "preview_path": "docs/shared/models/previews/arms.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/arms.webp",
+      "size_kb": 136,
+      "triangles": 3096,
+      "joints": 0,
+      "animations": [],
+      "target_height_m": 1.2,
+      "pbr_maps": [
+        "BaseColor (vertex color x factor)",
+        "Metallic/Roughness factors"
+      ],
+      "texture_format": "none (vertex colors COLOR_0 x material baseColorFactor, no image textures)",
+      "compression": "none",
+      "art_style": "anime-stylized",
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "arms_yuuki",
+      "category": "weapons",
+      "name_zh": "優希武器組",
+      "name_en": "Arms Yuuki",
+      "path": "docs/shared/models/weapons/arms_yuuki.glb",
+      "relative_from_demo": "../../shared/models/weapons/arms_yuuki.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/weapons/arms_yuuki.glb",
+      "preview_path": "docs/shared/models/previews/arms_yuuki.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/arms_yuuki.webp",
+      "size_kb": 108,
+      "triangles": 1750,
+      "joints": 0,
+      "animations": [],
+      "target_height_m": 1.12,
+      "pbr_maps": [
+        "BaseColor (vertex color x factor)",
+        "Metallic/Roughness factors"
+      ],
+      "texture_format": "none (vertex colors COLOR_0 x material baseColorFactor, no image textures)",
+      "compression": "none",
+      "art_style": "anime-stylized",
+      "floors_usable": [
+        "024"
+      ],
+      "license": "CC BY-SA 4.0"
+    }
+  ]
+}

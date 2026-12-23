@@ -452,7 +452,10 @@ class WhitecatCoast(unittest.TestCase):
             self.assertTrue(all(a>b>0 for a,b in zip(triangles,triangles[1:])), triangles)
         gallery.locator("#lod button").first.click()
         gallery.locator("#lod-only").uncheck()
-        choices = gallery.locator("nav button")
+        # Shared models download on demand and have their own test.
+        gallery.locator(".sources label").nth(1).click()
+        gallery.locator("#folds").click()
+        choices = gallery.locator("#catalogue button:visible")
         self.assertGreaterEqual(choices.count(), 8)
         for button in choices.all():
             button.click()
@@ -487,6 +490,77 @@ class WhitecatCoast(unittest.TestCase):
         gallery.locator("#lod button").nth(1).click()
         self.assertIn("LOD 0", gallery.locator("#metres").inner_text())
         self.assertTrue(gallery.evaluate("document.body.scrollWidth <= innerWidth"))
+
+    def test_shared_assets(self):
+        gallery = self.page.context.browser.new_page()
+        self.addCleanup(gallery.close)
+        gallery.on("pageerror", lambda e: self.errors.append(str(e)))
+        downloads = []
+        gallery.on("request", lambda r: downloads.append(r.url) if ".glb" in r.url else None)
+        gallery.goto(self.url.replace("?debug", "showcase.html"))
+        shown = gallery.locator("#catalogue button:visible")
+        gallery.wait_for_function("document.querySelector('h1').textContent")
+        # Only the chosen asset's category starts open.
+        folds = gallery.locator("#catalogue details")
+        self.assertEqual(folds.evaluate_all("d=>d.filter(x=>x.open).length"), 1)
+        gallery.locator("#folds").click()
+        everything = shown.count()
+        gallery.locator(".sources label").nth(1).click()
+        own = shown.count()
+        gallery.locator("#folds").click()
+        self.assertEqual(shown.count(), 0)
+        self.assertEqual(downloads, [])
+        library = Path(__file__).resolve().parents[1] / "docs/shared/models/manifest.json"
+        models = {m["id"]: m for m in json.loads(library.read_text(encoding="utf-8"))["models"]}
+        loaded = "() => document.querySelector('#status').hidden && /^\\d/.test(document.querySelector('#tris').textContent)"
+        gallery.locator(".sources label").nth(2).click()
+        gallery.wait_for_function(loaded)
+        # A search unfolds its matches, then restores the previous folds.
+        before = folds.evaluate_all("d=>d.map(x=>x.open)")
+        gallery.locator("#search").fill("寶箱")
+        self.assertEqual(shown.count(), 2)
+        gallery.locator("#search").fill("")
+        self.assertEqual(folds.evaluate_all("d=>d.map(x=>x.open)"), before)
+        if gallery.locator("#folds").inner_text() == "全部展開":
+            gallery.locator("#folds").click()
+        self.assertEqual(set(shown.evaluate_all("bs=>bs.map(b=>b.dataset.id)")), set(models))
+        self.assertEqual(everything, own + len(models))
+        self.assertTrue(gallery.locator("#lod-only").is_hidden())
+        names = shown.all_inner_texts()
+        self.assertEqual(len(names), len(set(names)))
+        gallery.locator('#catalogue [data-id="monster_crab"]').click()
+        gallery.wait_for_function("document.querySelectorAll('#clips button').length === 9")
+        triangles = lambda: int(gallery.locator("#tris").inner_text().replace(",", ""))
+        self.assertEqual(triangles(), models["monster_crab"]["triangles"])
+        gallery.locator("#clips button").nth(2).click()
+        self.assertEqual(gallery.locator("#clips [aria-pressed=true]").count(), 1)
+        gallery.locator("#forms button").nth(1).click()
+        gallery.wait_for_function(loaded)
+        self.assertEqual(triangles(), models["monster_crab"]["low_detail_triangles"])
+        # A failed download offers a retry and leaves the gallery usable.
+        gallery.route("**/arms.glb", lambda route: route.abort())
+        gallery.locator('#catalogue [data-id="arms"]').click()
+        gallery.locator("#retry").wait_for(state="visible")
+        gallery.unroute("**/arms.glb")
+        gallery.locator("#retry").click()
+        gallery.wait_for_function(loaded)
+        self.assertEqual(triangles(), models["arms"]["triangles"])
+        # The full page lists every model. Choosing one returns to the viewer.
+        gallery.locator("#browse").click()
+        self.assertTrue(gallery.locator("#stage").is_hidden())
+        self.assertEqual(shown.count(), len(models))
+        gallery.locator('#catalogue [data-id="arms"]').click()
+        gallery.locator("#stage").wait_for(state="visible")
+        gallery.wait_for_function("document.querySelector('#stage canvas').getBoundingClientRect().width > 100")
+        # The last choice wins when two downloads overlap.
+        gallery.evaluate("location.hash='npc_town_gate_guard'; setTimeout(()=>location.hash='arms_yuuki')")
+        gallery.wait_for_function("document.querySelector('h1').textContent.startsWith('優希')")
+        gallery.wait_for_function(loaded)
+        self.assertEqual(triangles(), models["arms_yuuki"]["triangles"])
+        gallery.set_viewport_size({"width": 390, "height": 844})
+        self.assertTrue(gallery.evaluate("document.body.scrollWidth <= innerWidth"))
+        gallery.locator(".sources label").nth(1).click()
+        gallery.locator("#origin").wait_for(state="hidden")
 
     def test_ferry(self):
         p = self.page

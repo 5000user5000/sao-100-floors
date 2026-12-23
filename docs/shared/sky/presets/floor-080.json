@@ -1,0 +1,28 @@
+{
+  "$schema": "../sky-preset.schema.json",
+  "id": "floor-080",
+  "floor": 80,
+  "sample": true,
+  "name": {
+    "zh": "第 80 層・雲海之上",
+    "en": "Floor 80 · Above the clouds"
+  },
+  "notes": "Act VIII: no projection overhead. Floor 81's underside (radius 1000 m and ceiling 260 m from Floor 80's current draft, may change) is physical structure, declared as a 'blocked' area; the floor draws it (the demo uses createBlockedProxy as a placeholder). Past it, from the outer ring (1000–1050 m) and the catwalk, the open sky above the white cloud sea. Lit by the real sun. With no projection area, atmosphere, clouds, stars, sun, moon and the other projection fields would have no effect (the open sky is the tower's), so this sample sets only the floor's fog density.",
+  "dome": {
+    "heightM": 260,
+    "areas": [
+      {
+        "shape": "disk",
+        "center": [
+          0,
+          0
+        ],
+        "radiusM": 1000,
+        "show": "blocked"
+      }
+    ]
+  },
+  "fog": {
+    "density": 0.00018
+  }
+}

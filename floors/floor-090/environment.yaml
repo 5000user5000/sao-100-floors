@@ -1,20 +1,20 @@
-# 第 90 層全感官環境規格（Floor 90 Sensory Environment Spec v2.2）
+# 第 90 層全感官環境規格（Floor 90 Sensory Environment Spec v3.0）
 # 對應第 IX 幕：蒼穹古紀與極限試煉（鋼鐵可見度 90%、直徑 1.55 km）
 floor: 90
 zone_id: "floor-090-celestial-corridor"
-zone_name: "蒼穹迴廊（守燈廊高階奇幻大城、B 區白石觀景長廊、無銘試劍原與東西雙野外）"
+zone_name: "蒼穹迴廊（重慶 8D 無高樓守燈廊活城、250° 外懸物資站、B 區觀景長廊、覆霜斷拱荒原與冰霧裂谷）"
 strata_act: 9
 steel_visibility_percent: 90
 human_curator: "@tommykm"
 ai_assisted: true
-ai_role: "依層主 @tommykm 封板之 v2.2 設計聖經更新感官對比（外圍 B 風格莊嚴淒涼 × 內城 C 風格高階奇幻溫暖、單線礦車吊籃與無銘試劍原風霜聲景）"
+ai_role: "依層主 @tommykm 實機上線之 DEVLOG v5.8 同步更新（Y=322m 渾天星殿巨鐘 v2.0、深炭板岩×胡桃木×3D 花窗與 12 盞真物理暖光池、v3.1 實心 89 層 30,000 燈海深淵、Lyria 3 三首 D 小調組曲與 224 檔本地空間音場）"
 
 physics:
   gravity_m_s2: 9.81
   atmospheric_pressure_kpa: 68.2   # 高於 F080（72.4 kPa）十層之模擬高空低氣壓（約相當現實 3.2 km 海拔；水沸點降至 89.2°C）
   air_density_kg_m3: 0.89
   water_boiling_point_c: 89.2
-  pendulum_beat_period_s: 12.0     # 遠景百公尺鍛金結構巨擺之 38 Hz 機械心跳週期（全層環境聲學時基）
+  pendulum_beat_period_s: 12.0     # 頭頂壓頂冷白鋼巨鐘與低垂黑鋼巨擺之 38 Hz 機械心跳週期（全層環境聲學時基）
 
 climate:
   base_temp_c:
@@ -24,7 +24,7 @@ climate:
   wind:
     dominant_direction: "NW"
     speed_m_s_range: [10.0, 24.0]
-    gust_character: "守燈廊聚熱穹頂與星火大酒館玻璃暖廳內風速僅 2.0–4.0 m/s；B 區結霜大理石觀景長廊與無銘試劍原常風 13–18 m/s，高空陣風可達 24 m/s。陣風來襲前 1.2 秒，鐵欄上整排出征立約青銅名牌會齊聲轉為急促清越的金屬鈴顫"
+    gust_character: "守燈廊依坡聚熱低矮石屋窄巷與星火大酒館玻璃暖廳內風速僅 2.0–4.0 m/s；B 區結霜觀景長廊、250° 城外懸崖物資站與覆霜斷拱荒原常風 13–18 m/s，高空陣風可達 24 m/s。陣風來襲前 1.2 秒，鐵欄上整排出征立約青銅名牌會齊聲轉為急促清越的金屬鈴顫"
   weather_cycle:
     - state: "stratosphere_starlight"
       probability: 0.48
@@ -36,112 +36,118 @@ climate:
       probability: 0.10
 
 lighting:
-  sky_dome_ceiling_height_m: 220
+  sky_dome_ceiling_height_m: 322
   sunlight_kelvin_noon: 7400
   sunset_kelvin: 3200
-  night_ambient_source: "外環 25 m 無遮蔽平流層深藍星海與青白極光、星火大酒館鍛金玻璃溫室透出的 3200K 琥珀暖光、B 區觀景長廊孤燈與下方雲隙映出的 89 層萬家燈火"
-  steel_castle_visibility: "90% 外露——斑駁純白大理石柱廊與第 91 層巨型鍛金鉚接承重桁架直接共生；遠方雲霧中矗立百公尺級結構巨擺，跨出 750 m 外環即直面無遮蔽星海"
+  night_ambient_source: "外環 25 m 無遮蔽平流層深藍星海與青白極光、守燈廊 188 棟矮屋暖窗與 14 條提燈空中天橋（2400K–2700K `#F0A854`）、星火大酒館玻璃穹頂暖光、250° 石拱運輸道連排提燈與下方雲隙映出之向外凸 89 層萬家燈火"
+  steel_castle_visibility: "90% 外露——頭頂 314–322 m（r=626 m 偏南圓盤）懸掛遮蔽 65%+ 天空的 v2.0《蒼穹古紀・渾天星殿巨構》（22 顆哥德開叉 Y 輻條蝕刻巨輪、125 m 長 Ø37 m 星盤八芒巨擺底點 Y=80.5 m、4 座雙排齒輪絞盤＋60 m 鍛鐵巨鏈與螺旋鋼纜），與城內深炭冷青灰板岩胡桃木 3D 花窗矮屋形成極致冷暖尺規反差"
   celestial_light_cycle:
     - phase: "morning"
-      name_zh: "晨曦折射期"
+      name_zh: "晨曦穿齒期"
       duration_min: 240
       temp_c_range: [-15.0, -7.5]
       kelvin_range: [4200, 6200]
-      note: "斜角冷金晨光穿過西側定日鏡陣列灑滿白大理石柱廊，無銘試劍原上的劍身薄霜緩慢昇華為淡白霜霧"
+      note: "斜角冷金晨光穿過頭頂冷白鋼鏤空巨輪投下緩慢移動的幾何巨影，無銘試劍原與西側神殿斷拱的薄霜緩慢昇華為淡白霜霧"
     - phase: "noon"
-      name_zh: "定日強光期"
+      name_zh: "平流層清光期"
       duration_min: 420
       temp_c_range: [-7.5, -6.0]
       kelvin_range: [6200, 7400]
-      note: "平流層清冽純白強光直射，鏡面日晷台地出現物理反光致盲帶（Glare Hazard），鋼構與古劍的陰影邊緣銳利如刀刻"
+      note: "平流層清冽純白強光直射，覆霜斷拱荒原的星海晶簇裂隙出現銳利物理反光點，鋼構與古劍的陰影邊緣清晰如刀刻"
     - phase: "evening"
       name_zh: "萬燈倒映暮色"
       duration_min: 240
       temp_c_range: [-6.0, -13.0]
       kelvin_range: [7400, 3200]
-      note: "冷紫赤銅暮色沉落雲海，B 區觀景長廊點起防風煤油孤燈，下方 89 層萬家燈火透過導光稜鏡清晰亮起"
+      note: "冷紫深靛暮色沉落雲海，守燈廊 14 條提燈天橋與 250° 石拱運輸道齊亮琥珀暖光；B 區觀景長廊點起孤燈，俯瞰下方向外凸 1–89 層萬家燈火"
     - phase: "night"
       name_zh: "平流層星海極光"
       duration_min: 540
       temp_c_range: [-13.0, -16.5]
       kelvin_range: [3200, 2400]
-      note: "外環 750–775 m 直視星海與青白極光；星火大酒館玻璃暖廳與白鋼鑄鐘坊爐火成為冰冷高空中最安心的溫暖坐標"
+      note: "外環與無頂星海劍塚直視深藍星海與淡銀藍極光；星火大酒館玻璃暖廳、暖湯浴場蒸氣與 3 處城外微地標孤火成為高空中最動人的溫度坐標"
 
 pendulum_harmonic_cycle:
-  description: "艾恩葛朗特上尖端結構巨擺每 180 分鐘執行一輪慣性配重與氣壓校準循環"
+  description: "艾恩葛朗特上尖端壓頂冷白鋼巨鐘每 180 分鐘執行一輪慣性配重與氣壓校準循環"
   phases:
     - phase: "harmonic_steady"
       name_zh: "恆頻穩擺期"
       duration_min: 90
-      note: "遠景百公尺鍛金巨擺維持 12.0 秒穩健節拍，38 Hz 低頻心跳均勻克制，適合整裝與進入試劍原"
+      note: "頭頂冷白鋼巨鐘與低垂巨擺維持 12.0 秒穩健節拍，38 Hz 低頻心跳均勻克制，適合整裝與進入試劍原"
     - phase: "counterweight_trim"
       name_zh: "配重校準期"
       duration_min: 30
-      note: "東側配重鋼索深谷主滑輪移位，懸索橋橫振幅度加大 35%，深層天穹隕鐵礦脈暴露供急鍛採集"
+      note: "東側封底冰霧裂谷主滑輪移位，懸索橋橫振幅度加大 35%，深層天穹隕鐵礦脈暴露供急鍛採集"
     - phase: "pressure_bleed"
       name_zh: "氣壓洩放期"
       duration_min: 20
-      note: "外環與巨擺中樞排放乾冷白霧，無銘試劍原局部能見度降至 30 m，38 Hz 低鳴增強 +6 dB"
+      note: "巨鐘主軸與外環排放乾冷氣壓白霧，無銘試劍原局部能見度降至 30 m，38 Hz 低鳴增強 +6 dB"
     - phase: "aurora_stillness"
       name_zh: "星海靜擺窗口"
       duration_min: 40
-      note: "平流層氣流短暫沉靜、風速減半，B 區觀景長廊俯瞰 89 層萬家燈火清晰度達全天峰值，靜得能聽見心跳"
+      note: "平流層氣流短暫沉靜、風速減半，B 區觀景長廊俯瞰向外凸 89 層萬家燈火清晰度達全天峰值，靜得能聽見心跳"
 
 sensory_details:
   olfactory_scents:
     - source: "B 區純白大理石燈火觀景長廊"
       intensity: 0.56
       note: "稀薄清冷的平流層臭氧、微凍青銅名牌氧化氣息與防風煤油提燈的淡暖油香"
-    - source: "星火大酒館與十夜亭玻璃暖廳"
-      intensity: 0.72
-      note: "精緻黃銅高壓湯爐慢燉出的香料鹿肉濃湯、烘焙麥酒、胡桃木蠟油與溫熱黑麥麵包香（未完成熱湯線前香氣明顯偏淡）"
+    - source: "星火大酒館、89 層高壓麵包坊與雲霧暖湯浴場"
+      intensity: 0.78
+      note: "黃銅高壓湯爐慢燉香料鹿肉濃湯、剛出爐黑麥麵包焦香、草本暖湯水蒸氣與胡桃木暖香交織於錯落窄巷之間"
     - source: "白鋼工匠街（鑄鐘坊與 T·KM 校準台）"
       intensity: 0.74
       note: "高溫壓力淬火的銳利鐵腥、精密鐘錶防凍機油微甜蠟味與高壓炭爐乾熱焦氣"
-    - source: "守燈人託付迴廊（家書牆與託付櫃）"
-      intensity: 0.42
-      note: "乾燥羊皮紙、火漆封蠟與來自中下層包裹中殘留的微弱木香與花草氣息"
-    - source: "無銘試劍原與無頂星海圓形劍塚"
+    - source: "250° 城外懸崖物資匯集站"
+      intensity: 0.62
+      note: "剛自下層雲海吊升上來的松木貨箱、乾燥穀物布袋、防凍鋼纜機油與刺骨高空寒風氣息"
+    - source: "覆霜斷拱荒原、無銘試劍原與無頂星海圓形劍塚"
       intensity: 0.52
       note: "極度乾燥刺骨的高空雪霜氣、覆霜古鋼鐵鏽味與空曠寒石的清冷寂靜感"
   tactile_surfaces:
-    - material: "守燈廊嵌金微反光白石街磚"
+    - material: "守燈廊重慶式層疊石階與空中石拱天橋"
       friction: 0.78
-      temperature_feel: "聚熱穹頂內偏溫潤微涼（約 6–9°C），金屬防滑條紮實不滑，每隔 12 秒從鞋跟傳來極輕微的 38 Hz 結構脈動"
-      footstep_feedback: "清脆克制的歐式石板回響夾雜靴釘叩擊鍛金條的細密金屬聲"
+      temperature_feel: "聚熱巷道偏溫潤微涼（約 6–9°C），金屬防滑條紮實不滑，每隔 12 秒從鞋跟傳來極輕微的 38 Hz 結構脈動"
+      footstep_feedback: "清脆克制的歐式石階回響夾雜手推貨車木輪滾動聲與頭頂提燈鐵環輕晃聲"
     - material: "B 區斑駁白大理石柱廊與結霜鏤空鋼格柵"
       friction: 0.66
       temperature_feel: "石面帶濕潤冷光與薄霜，裸手扶上結霜鐵欄 5 秒即有凍麻感；鏤空懸台下湧冷風托動披風下擺"
       footstep_feedback: "空曠長廊石聲悠長清冷，踏上懸台格柵則帶金屬空響"
-    - material: "無銘試劍原覆霜石原與星海圓形劍塚"
+    - material: "無銘試劍原、覆霜斷拱荒原與星海圓形劍塚"
       friction: 0.64
       temperature_feel: "覆著一層薄脆乾霜，急停轉向略有輕微側滑（穿防滑齒靴或巡禮者披風可完全抵消）"
       footstep_feedback: "靴底踩碎薄霜的細碎喀嚓聲在靜謐荒原裡格外清晰"
-    - material: "配重鋼索深谷懸索橋與礦運平台"
+    - material: "冰霧配重裂谷懸索橋與 250° 懸崖鐵木吊台"
       friction: 0.60
-      temperature_feel: "冰冷帶防凍潤滑脂膜，每 12 秒鐘擺低點經過時橋面出現微幅橫向律動"
-      footstep_feedback: "厚重鐵板空響與鋼纜拉弦聲交織"
+      temperature_feel: "冰冷帶防凍潤滑脂膜，每 12 秒巨擺低點經過時鋼纜出現微幅律動"
+      footstep_feedback: "厚重鐵板空響與絞盤棘輪拉弦聲交織"
   soundscape_layers:
-    ambient_bed: "每 12.0 秒自遠方霧中百公尺巨擺傳來的極低沉 38 Hz 結構心跳「咚——」，疊加平流層清冷長風與 Valheim 風格般孤寂溫暖的極簡遠景氛圍"
+    ambient_bed: "Google Lyria 3 三首 D 小調原木室內樂無縫組曲（Hearthside Vigil / Before the First Snow / Before the Deep Snow，2.5s Crossfade），疊加退居背景 0.40x 之四時段高空寒風、極光底吟與每 12.0 秒由 triggerPendulumBeat() 驅動的 38 Hz 實體巨擺心跳"
     midground_events:
       - "B 區結霜鐵欄上數百枚出征立約青銅名牌隨風碰撞的清脆鈴聲（陣風前 1.2 秒驟密）"
-      - "星火大酒館玻璃門內隱約傳出的低沉木質撥弦、玻璃杯輕碰與黃銅高壓湯爐排氣「嘶——」"
+      - "星火大酒館玻璃門與窄巷市集傳出的低沉木質撥弦、麵包坊叫賣、暖湯水汽與黃銅高壓湯爐排氣「嘶——」"
+      - "18 m 八角報時鐘樓於整點敲響的短促清越氣壓鐘聲"
       - "白鋼鑄鐘坊節奏沉穩的打鐵聲與 T·KM 鋼鑿細敲校準音"
-      - "雲帆單線貨運礦車吊籃滑過東側鋼纜的規律滑輪輕鳴"
+      - "250° 城外物資站絞盤低沉棘輪聲與東側單線礦車吊籃滑輪輕鳴"
       - "北門外《無銘試劍原》風過數千柄覆霜古劍時低沉如嘆息的細微劍鳴"
-    spatial_acoustics: "空氣稀薄（68.2 kPa）使劍刃相交與青銅名牌撞擊聲格外清脆透明；推開星火大酒館或北門重鋼防風門時，內城溫暖人聲與外圍淒涼高空風聲形成瞬間切換的劇烈聽覺對比"
+    spatial_acoustics: "空氣稀薄（68.2 kPa）使劍刃相交與青銅名牌撞擊聲格外清脆透明；穿過北門重鋼防風門或推開星火大酒館玻璃門時，內城重慶山城暖鬧煙火與外圍淒涼高空風聲形成瞬間切換的劇烈聽覺對比"
 
 sub_zones:
   - zone_id: "floor-090-lampwatch-bastion"
-    name: "守燈廊高階奇幻大城（聚熱穹頂安全圈）"
+    name: "守燈廊・重慶 8D 立體千人山城（聚熱安全圈）"
     temp_offset_c: 14.0
     wind_speed_factor: 0.16
-    note: "千人級前哨都市，含轉移門廣場、星火大酒館玻璃暖廳、白鋼鍛造街、公會前哨總部與託付迴廊，徹底解除高空寒害與低壓疲勞"
+    note: "千人級無高樓立體山城（188 棟矮屋 × 14 條提燈天橋 × 3 廣場 × 12 地標），徹底解除高空寒害與低壓疲勞"
+  - zone_id: "floor-090-supply-depot"
+    name: "蒼穹外懸物資匯集站（羅盤 250° 城外純展示奇觀）"
+    temp_offset_c: 1.0
+    wind_speed_factor: 0.92
+    note: "3 座暗鋼外懸絞盤吊臂自雲海吊運 1–89 層糧食武器鍛材，經亮燈白石拱橋高架道直連西門自由市集"
   - zone_id: "floor-090-lantern-rim"
     name: "B 區白大理石燈火觀景長廊 & 出征名牌鐵欄"
     temp_offset_c: 4.0
     wind_speed_factor: 0.62
-    note: "南緣外懸 45 m 莊嚴長廊，俯瞰下方 89 層萬家燈火；正中為 TOMMYKM 開拓青銅銘牌與孤燈，西翼掛滿出征立約青銅牌"
+    note: "南緣外懸 45 m 莊嚴長廊，俯瞰下方向外凸 1–89 層萬家燈火；正中為 TOMMYKM 銘牌孤燈，西翼掛滿出征立約青銅牌"
   - zone_id: "floor-090-starlight-rim"
     name: "外環星海懸廊（750–775 m 露天帶）"
     temp_offset_c: -2.0
@@ -151,19 +157,19 @@ sub_zones:
     name: "九十層・無銘試劍原（系統原生古試劍遺跡）"
     temp_offset_c: -2.0
     wind_speed_factor: 0.82
-    note: "北門外覆霜純白荒原，插滿系統原生古劍碑林與四道劍技共鳴門，遠方霧中可見百公尺鍛金巨擺"
-  - zone_id: "floor-090-heliostat-terrace"
-    name: "鏡面日晷台地（西側野外）"
-    temp_offset_c: 2.5
-    wind_speed_factor: 0.78
-    note: "24 面 18 m 定日鏡陣列，定日強光期具物理反光致盲帶，盛產星海共振晶體"
-  - zone_id: "floor-090-cable-gorge"
-    name: "配重鋼索深谷（東側野外 & 單線礦車起點）"
+    note: "北門外 +18 m 覆霜荒原，插滿古劍碑林、四道機械共鳴門與門前 50 m《劍前最後孤營》，頭頂壓著冷白鋼巨鐘懸錐"
+  - zone_id: "floor-090-frost-arch-barrens"
+    name: "覆霜斷拱荒原（西側方案 B 極致留白）"
     temp_offset_c: -1.5
+    wind_speed_factor: 0.86
+    note: "取消定日鏡，保留空曠覆霜冷石裂隙地、稀疏純白大理石神殿斷拱、星海晶簇露頭與孤寂微地標《斷拱守風營》"
+  - zone_id: "floor-090-cable-gorge"
+    name: "冰霧配重裂谷（東側封底深谷 & 單線礦車起點）"
+    temp_offset_c: -2.0
     wind_speed_factor: 0.96
-    note: "下陷至 -12 m 的鋼纜裂谷，由雲帆單線貨運礦車吊籃連接主城貨棧，盛產天穹隕鐵錠"
+    note: "下切至 -10 m（封包於 35 m 厚底板內絕不穿穿下層），由單線礦車吊籃連接東城鑄鐘坊與對岸《深谷礦索中途驛》"
   - zone_id: "floor-090-tuning-vault"
-    name: "零度調音夾層（底板下 -18 m 隱藏室）"
+    name: "零度調音夾層（底板內 -18 m 隱藏室）"
     temp_offset_c: 8.0
     wind_speed_factor: 0.05
     note: "全封閉避風鋼室，恆溫約 0°C，六柱 38 Hz 音叉陣零風噪干擾"
@@ -171,7 +177,7 @@ sub_zones:
     name: "無頂星海圓形劍塚（Boss 戰場 / 反轉移封門）"
     temp_offset_c: -3.5
     wind_speed_factor: 0.75
-    note: "Ø96 m 無頂星海圓形劍塚，入場封門且全面禁用轉移結晶，四周插滿數十種制式白鋼兵器供白鋼巡禮者三階段拔劍換流派"
+    note: "Ø96 m 無頂星海圓形劍塚（12 m 平頂白石暗鐵環牆，零尖塔），入場封門禁轉移結晶，四周插滿數十種制式白鋼兵器"
 
 world_flag_hooks:
   - flag: "flag_f090_vanguard_clues_found"
@@ -179,11 +185,11 @@ world_flag_hooks:
   - flag: "flag_f090_player_nameplate_hung"
     effect: "B 區結霜鐵欄實時新增一枚刻有玩家 ID 與 T·KM 鋼印的發亮出征立約青銅牌；擊破守層 Boss 返回後可親手取回"
   - flag: "flag_f090_lantern_rim_preserved"
-    effect: "B 區 12 組導光稜鏡完整保留、下方 89 層萬家燈火亮度提升 +30%，長廊加點暖燈並解鎖完整 Valheim 風格溫暖配樂與 [守燈人誓約] 耐久／抗疲勞 Buff"
+    effect: "B 區 12 組導光稜鏡完整保留、下方向外凸 89 層萬家燈火亮度提升 +30%，長廊加點暖燈並解鎖完整 Valheim 風格溫暖配樂與 [守燈人誓約] 耐久／抗疲勞 Buff"
   - flag: "flag_f090_lantern_rim_cannibalized"
     effect: "B 區 12 組導光稜鏡遭拆除並以冷灰鋼板永久封閉、89 層萬家燈火熄滅、聲景抽離溫暖高音弦樂；換取 [稜鏡複合重盾] Boss P1 物理減傷 +8% 與盾耐久損耗 -20%"
   - flag: "flag_f090_pressure_hearth_lit"
-    effect: "星火大酒館與十夜亭啟用精緻黃銅高壓湯爐（103.5°C），濃郁香料燉肉湯香瀰漫西街，100% 解除低壓疲勞且主城補給降價 12%"
+    effect: "星火大酒館與十夜亭啟用精緻黃銅高壓湯爐（103.5°C），濃郁香料燉肉湯香瀰漫山城窄巷，100% 解除低壓疲勞且主城補給降價 12%"
   - flag: "flag_f090_tuning_clue_found"
     effect: "零度調音夾層六柱持續 38 Hz 微鳴，日誌寫入指向 F094 第五把試作劍『歸零』之聲學頻率線索"
   - flag: "flag_f080_unwritten_roster_engraved"

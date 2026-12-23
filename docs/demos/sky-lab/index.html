@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sky Lab · 全塔共用天空 · SAO 100 Floors</title>
+  <style>
+    :root { --glass: rgba(14, 20, 32, 0.62); --line: rgba(160, 205, 255, 0.28); --ink: #e8f1ff; --dim: #9fb3cc; --accent: #ffb347; --cyan: #7fe3ff; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #05070c; color: var(--ink); font: 13px/1.45 "Noto Sans TC", "Segoe UI", system-ui, sans-serif; }
+    canvas#view { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+    canvas#view:active { cursor: grabbing; }
+    #panel { position: fixed; top: 14px; left: 14px; width: 318px; max-height: calc(100vh - 28px); overflow-y: auto; padding: 14px 14px 12px; background: var(--glass); border: 1px solid var(--line); border-radius: 10px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 40px rgba(0,0,0,0.35); user-select: none; }
+    #panel.hidden { display: none; }
+    h1 { margin: 0 0 2px; font-size: 15px; letter-spacing: 0.06em; color: #fff; }
+    .sub { color: var(--dim); font-size: 11.5px; margin-bottom: 10px; }
+    .row { margin: 9px 0; }
+    .label { display: flex; justify-content: space-between; color: var(--dim); font-size: 11.5px; margin-bottom: 4px; }
+    .label b { color: var(--ink); font-weight: 600; }
+    select, button { font: inherit; color: var(--ink); background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+    select { width: 100%; }
+    select option { background: #101826; }
+    button { cursor: pointer; }
+    button:hover { background: rgba(127, 227, 255, 0.14); }
+    button.on { background: rgba(255, 179, 71, 0.22); border-color: rgba(255, 179, 71, 0.7); color: #fff; }
+    .btns { display: flex; gap: 5px; flex-wrap: wrap; }
+    .btns button { flex: 1 1 auto; padding: 5px 6px; }
+    input[type=range] { width: 100%; accent-color: var(--accent); }
+    #info { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--dim); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+    #info div { display: flex; justify-content: space-between; }
+    #info span:first-child { flex-shrink: 0; }
+    #info span:last-child { color: var(--ink); min-width: 0; }
+    #note { margin-top: 8px; color: var(--dim); font-size: 11px; }
+    #fps { position: fixed; top: 14px; right: 14px; padding: 5px 9px; background: var(--glass); border: 1px solid var(--line); border-radius: 6px; font: 12px/1.2 ui-monospace, Consolas, monospace; color: var(--cyan); }
+    #presetNote { color: var(--dim); font-size: 11px; margin-top: 5px; min-height: 30px; }
+    #help { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); color: rgba(232,241,255,0.7); font-size: 11.5px; background: rgba(0,0,0,0.28); padding: 4px 12px; border-radius: 20px; pointer-events: none; }
+    .skylabel { position: fixed; transform: translate(8px, -50%); font-size: 11.5px; color: #bff3ff; text-shadow: 0 0 4px #000, 0 0 2px #000; pointer-events: none; white-space: nowrap; }
+    .skylabel.earth { color: #ffd38a; }
+    .skylabel.ruby { color: #ff9a8a; }
+    input[type=text] { width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+    input[type=date] { font: inherit; color: var(--ink); background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; color-scheme: dark; }
+    #err { position: fixed; inset: auto 14px 14px auto; max-width: 420px; color: #ffb4b4; font-size: 12px; white-space: pre-wrap; }
+    @media (max-width: 700px) { #panel { width: calc(100vw - 28px); max-height: 52vh; overflow: auto; } #help { display: none; } }
+  </style>
+  <!-- the sky's shared data starts downloading with the page, alongside three.js (loadSkyData picks it up) -->
+  <link rel="preload" href="../../shared/sky/data/bsc5.bin" as="fetch" crossorigin>
+  <link rel="preload" href="../../shared/sky/data/eclipses.json" as="fetch" crossorigin>
+  <link rel="preload" href="../../shared/sky/data/dome-heights.json" as="fetch" crossorigin>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <meta name="description" content="SAO 100 Floors 全塔共用天空 v0.3 互動預覽：JST 現實塔鐘、真實太陽月亮相位、BSC5 星表與各樓層天空預設即時切換。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/sky-lab/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/sky-lab/" />
+  <meta property="og:title" content="Sky Lab 全塔共用天空實驗室 — JST 塔鐘與 BSC5 星表" />
+  <meta property="og:description" content="SAO 100 Floors 全塔共用天空 v0.3 互動預覽：JST 現實塔鐘、真實太陽月亮相位、BSC5 星表與各樓層天空預設即時切換。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Sky Lab 全塔共用天空實驗室 — JST 塔鐘與 BSC5 星表" />
+  <meta name="twitter:description" content="SAO 100 Floors 全塔共用天空 v0.3 互動預覽：JST 現實塔鐘、真實太陽月亮相位、BSC5 星表與各樓層天空預設即時切換。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Sky Lab 全塔共用天空實驗室 — JST 塔鐘與 BSC5 星表","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/sky-lab/","description":"SAO 100 Floors 全塔共用天空 v0.3 互動預覽：JST 現實塔鐘、真實太陽月亮相位、BSC5 星表與各樓層天空預設即時切換。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="panel">
+    <h1>SKY LAB · 全塔共用天空</h1>
+    <div class="sub">共用底座（時鐘・日月・日月蝕・真實星表・外緣）＋ 樓層預設 JSON · prototype v0.3</div>
+
+    <div class="row">
+      <div class="label"><span>樓層預設 Floor preset</span><span>1–6</span></div>
+      <select id="preset"></select>
+      <div class="btns" style="margin-top:6px;align-items:center">
+        <button id="importBtn" title="本機的樓層 preset JSON（樓層還沒合併也能先看）：先驗證，有錯就不套用">匯入本機 preset</button>
+        <input id="importPreset" type="file" accept=".json,application/json" hidden>
+        <select id="skyView" style="width:auto" title="比對天幕和外緣的顏色：同一個時刻、鏡位、畫質，只換頭頂畫的是哪一個">
+          <option value="both">合成（天幕＋外緣）</option><option value="dome">只看天幕</option><option value="rim">只看外緣</option>
+        </select>
+      </div>
+      <div id="importMsg" style="font-size:11px;margin-top:4px"></div>
+      <div id="presetNote"></div>
+    </div>
+
+    <div class="row">
+      <div class="label"><span>塔鐘（日本時間，跟現實同步）</span><b id="timeLabel">--:--</b></div>
+      <div class="btns" style="align-items:center"><input id="date" type="date" style="flex:1"><button id="sync" title="回到現在的真實時間">現在</button></div>
+      <input id="time" type="range" min="0" max="24" step="0.01" value="12" style="margin-top:6px">
+      <div class="btns" style="margin-top:6px">
+        <button data-speed="0">⏸</button>
+        <button data-speed="1">×1</button>
+        <button data-speed="60">×60</button>
+        <button data-speed="600">×600</button>
+        <button data-speed="3600">×3600</button>
+      </div>
+      <div class="btns" style="margin-top:6px">
+        <button id="jumpPlate" title="空白名板在正南中天（每年 11/6 21:00）">名板中天 11/6 21:00</button>
+        <button id="jumpMeteor" title="十二月流星雨極大（12/14 02:00）">流星雨 12/14</button>
+      </div>
+      <div class="btns" style="margin-top:6px">
+        <button id="jumpLunar" title="塔上看得到的下一次月蝕（NASA 月蝕表），跳到食甚">下一次月蝕</button>
+        <button id="jumpSolar" title="塔上看得到的下一次日蝕（NASA 日蝕表），跳到食甚">下一次日蝕</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="label"><span>星空 Star field</span><span id="starSrc"></span></div>
+      <div class="btns">
+        <button data-stars="aincrad">艾恩葛朗特（旋轉＋鏡像）</button>
+        <button data-stars="earth">地球原始</button>
+      </div>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--dim);font-size:11.5px">
+        <input id="lines" type="checkbox"> 對照用星座線與名稱（藍＝紅玉星、空白名板；橘＝地球星座）。遊戲預設不顯示
+      </label>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
+        <input id="meteorBoost" type="checkbox"> 流星預覽 ×20（只是預覽，正式是真實頻率）
+      </label>
+    </div>
+
+    <div class="row">
+      <div class="label"><span>站位 View</span><span>V</span></div>
+      <div class="btns">
+        <button data-view="mid">天幕下・樓層中央</button>
+        <button data-view="rim">外緣・向外眺望</button>
+        <button data-view="rimUp">外緣・仰望上層</button>
+        <button data-view="north">南端・回望北天</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="label"><span>畫質 Quality</span><span id="qualityAuto"></span></div>
+      <select id="quality">
+        <option value="auto">自動 auto（慢的裝置會自動降級）</option>
+        <option value="high">高 high</option>
+        <option value="medium">中 medium</option>
+        <option value="low">低 low</option>
+        <option value="mobile">行動 mobile</option>
+        <option value="minimal">最低 minimal（天空半解析度）</option>
+      </select>
+      <div class="btns" style="margin-top:6px">
+        <button id="benchBtn" title="每個畫質等級在 4 個場景各畫 60 幀，量每幀的時間（約 1 分鐘，畫面會暫停）">效能量測</button>
+        <button id="copyLink" title="網址會跟著記住目前的樓層、時刻、視角和設定；貼給別人就看到同一個畫面">複製連結</button>
+        <button id="shot" title="下載目前畫面的 PNG（不含面板）">截圖</button>
+      </div>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--dim);font-size:11.5px">
+        <input id="env" type="checkbox" checked> 環境光照：即時天空 → PMREM（#301 的做法）
+      </label>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
+        <input id="post" type="checkbox"> floor-001 電影後處理（aincrad-lighting，夜景會有色階）
+      </label>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
+        <input id="refr" type="checkbox" checked> 大氣折射（地平線附近的日月星抬高約半度，圓盤變扁）
+      </label>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
+        <input id="planets" type="checkbox" checked> 行星（真實的位置與亮度）
+      </label>
+    </div>
+
+    <div class="row">
+      <div class="label"><span>顯示與舒適度（玩家設定）</span></div>
+      <label style="display:flex;gap:6px;align-items:center;color:var(--dim);font-size:11.5px">
+        <input id="twinkle" type="checkbox" checked> 星星閃爍（大氣閃爍、色彩閃爍）
+      </label>
+      <div style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
+        <span>減少閃爍（光敏感、癲癇體質、易暈眩）</span>
+        <select id="calm" style="width:auto">
+          <option value="auto">自動</option>
+          <option value="on">開</option>
+          <option value="off">關</option>
+        </select>
+        <span id="calmState"></span>
+      </div>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
+        <input id="menuStill" type="checkbox"> 模擬共用選單的「減少動態效果」（&lt;body class="still"&gt;）
+      </label>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
+        <input id="nightVision" type="checkbox" checked> 夜視（浦金野效應：暗處偏藍灰、色彩變淡）
+      </label>
+    </div>
+
+    <div class="row">
+      <div class="label"><span>樓層的霧隨時刻（fog.densityCurve）</span></div>
+      <input id="fogCurve" type="text" placeholder="時刻:能見度(m)，例如 6:15,12:300,18:15@30" title="塔鐘的 JST 時刻:能見度（公尺），逗號分隔，至少兩點；最後可加 @霧層厚度（公尺），霧就會連天空一起遮住。空白＝用 preset 自己的霧">
+      <div class="btns" style="margin-top:4px">
+        <button id="fogF9" title="#305 第 9 層的霧潮：清晨、黃昏 15 m，正午 300 m">第 9 層的例子</button>
+        <button id="fogClear">清除</button>
+      </div>
+      <div class="label" style="margin-top:8px"><span title="sky.setFogScale()：曲線的起落不變，只把濃度乘上倍數（2 秒漸變）">霧的濃淡（倍數）</span><b id="fogScaleLabel">×1</b></div>
+      <input id="fogScale" type="range" min="0" max="3" step="0.05" value="1">
+    </div>
+
+    <div class="row">
+      <div class="label"><span>層高（天幕高＋底盤厚度）</span><b id="slabLabel">25 m</b></div>
+      <input id="slab" type="range" min="0" max="120" step="1" value="25">
+      <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--dim);font-size:11.5px">
+        <input id="atmoStack" type="checkbox"> 大氣也跟著層高（高層天空會變暗，未定案）
+      </label>
+      <div class="btns" style="margin-top:6px">
+        <button data-floor="22">F22 雲下</button>
+        <button data-floor="60">F60 雲中</button>
+        <button data-floor="77">F77 雲頂上</button>
+        <button data-floor="90">F90 高空</button>
+      </div>
+    </div>
+
+    <div id="info"></div>
+    <div id="note">天幕是系統投影在上一層底盤的擬真天空（不是魔法），和外緣看到的是同一片天空；各層只加自己的色調、天氣和特殊天象，往外緣漸漸淡出，沒有接縫。</div>
+  </div>
+  <div id="fps">-- fps</div>
+  <div id="help">拖曳：環顧 · WASD：走動（Shift 加速）· 滾輪：視角 · 1–6：預設 · V：站位 · H：隱藏面板</div>
+  <div id="labels"></div>
+  <div id="err"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { AincradClock, resolvePreset, floorRadiusM, starStats, jstToMs, describeTime, resolveConstellation, getStarCatalog, SKY_TRANSFORM_SPEC, nextEclipse, eclipseCircumstances, setFloorStack, floorStack, domeHeightM, sunState, moonState, fogDensityForVisibility, validatePreset } from '../../shared/sky/sky-core.js';
+    import { AincradSky, loadPreset, loadStarData, loadEclipseData, loadFloorHeightData, detectQuality, deviceProfile, createBlockedProxy, SKY_QUALITY, SKY_QUALITY_ORDER } from '../../shared/sky/sky-render.js';
+    import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
+
+    const $ = (id) => document.getElementById(id);
+    const errBox = $('err');
+    window.addEventListener('error', (e) => { errBox.textContent = String(e.message || e); });
+
+    // ?load=1: how long each shader program took to compile (the WebGL calls that compile, link or
+    // wait for one), to see what a first frame waits for. ?cold=1 makes every shader new to the
+    // browser's shader cache (a define with a random name), so each opening measures a first visit.
+    const shaderTimes = (() => {
+      const q = new URLSearchParams(location.search);
+      if (q.get('load') !== '1' || typeof WebGL2RenderingContext === 'undefined') return null;
+      const cold = q.get('cold') === '1' ? `#define SKYLAB_COLD_${Math.random().toString(36).slice(2)}\n` : '';
+      const P = WebGL2RenderingContext.prototype, list = [], ofProgram = new Map(), shaderName = new WeakMap(), shaderMs = new WeakMap(), programOf = new WeakMap();
+      const time = (fn, add) => function (...args) {
+        const t = performance.now();
+        try { return fn.apply(this, args); } finally { add(args, performance.now() - t); }
+      };
+      const toProgram = (p, ms) => { const r = ofProgram.get(p); if (r) r.ms += ms; };
+      const toShader = (sh, ms) => { const p = programOf.get(sh); if (p) toProgram(p, ms); else shaderMs.set(sh, (shaderMs.get(sh) || 0) + ms); };
+      const { createProgram, shaderSource, attachShader } = P;
+      P.createProgram = function () { const p = createProgram.call(this); const r = { name: '?', ms: 0, at: Math.round(performance.now()) }; ofProgram.set(p, r); list.push(r); return p; };
+      P.shaderSource = function (sh, src) {
+        shaderName.set(sh, (src.match(/#define SHADER_NAME (\S+)/) || src.match(/#define SHADER_TYPE (\S+)/) || [])[1]);
+        return shaderSource.call(this, sh, cold ? src.replace(/^(#version[^\n]*\n)?/, (m) => m + cold) : src);
+      };
+      P.attachShader = function (p, sh) {
+        programOf.set(sh, p);
+        const r = ofProgram.get(p);
+        if (r) { if (r.name === '?' && shaderName.get(sh)) r.name = shaderName.get(sh); r.ms += shaderMs.get(sh) || 0; }
+        return attachShader.call(this, p, sh);
+      };
+      P.compileShader = time(P.compileShader, ([sh], ms) => toShader(sh, ms));
+      for (const f of ['getShaderParameter', 'getShaderInfoLog']) P[f] = time(P[f], ([sh], ms) => toShader(sh, ms));
+      for (const f of ['linkProgram', 'getProgramParameter', 'getProgramInfoLog']) P[f] = time(P[f], ([p], ms) => toProgram(p, ms));
+      return { cold: !!cold, list };
+    })();
+
+    // ── renderer ─────────────────────────────────────────────────────────────
+    const canvas = $('view');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setClearColor(0x05070c, 1.0);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.info.autoReset = false;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x05070c);
+    scene.fog = new THREE.FogExp2(0x88aacc, 0.0004);
+    const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.5, 60000);
+    camera.rotation.order = 'YXZ';
+
+    const profile = deviceProfile(renderer), autoQuality = detectQuality(renderer);
+    const profileZh = { 'weak-gpu': '低階手機 GPU', 'low-memory': '記憶體 2 GB 以下的手機', mobile: '手機或平板', 'integrated-gpu': '內顯', default: '獨立顯卡或不明' }[profile.reason];
+    const deviceNote = `${profileZh}${profile.memoryGB != null ? `・記憶體約 ${profile.memoryGB} GB` : ''}`;
+    $('qualityAuto').textContent = `auto → ${autoQuality}`;
+    let qualityName = autoQuality;
+    // shadows as the starting tier has them (applyTier) before the sky is created: the sky compiles
+    // its first frame's shader then, for the scene's lights and shadow settings as they are
+    renderer.shadowMap.enabled = !['mobile', 'minimal'].includes(new URLSearchParams(location.search).get('q') || autoQuality);
+    let pipeline = null;
+
+    // ── lights ───────────────────────────────────────────────────────────────
+    const sun = new THREE.DirectionalLight(0xffffff, 3);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const sc = sun.shadow.camera;
+    sc.left = -130; sc.right = 130; sc.top = 130; sc.bottom = -130; sc.near = 10; sc.far = 900;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.6;
+    scene.add(sun, sun.target);
+    const hemi = new THREE.HemisphereLight(0x8899aa, 0x333322, 1);
+    scene.add(hemi);
+
+    // ── procedural textures (no image files) ────────────────────────────────
+    function groundTexture() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 512;
+      const g = c.getContext('2d');
+      let s = 1234567;
+      const r = () => { s = (s * 1103515245 + 12345) >>> 0; return s / 4294967296; };
+      g.fillStyle = '#808080'; g.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 26000; i++) {
+        const v = 100 + r() * 60;
+        g.fillStyle = `rgba(${v},${v},${v},${0.18 + r() * 0.25})`;
+        const x = r() * 512, y = r() * 512;
+        g.fillRect(x, y, 1 + r() * 2.5, 1 + r() * 5);
+      }
+      for (let i = 0; i < 60; i++) {
+        const v = 90 + r() * 70;
+        g.fillStyle = `rgba(${v},${v},${v},0.12)`;
+        g.beginPath(); g.arc(r() * 512, r() * 512, 10 + r() * 40, 0, Math.PI * 2); g.fill();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+      return t;
+    }
+    const groundTex = groundTexture();
+
+    // deterministic noise for vertex colours
+    function hash(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
+    function vnoise(x, y) {
+      const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+      const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+      const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+    }
+    function fbm(x, y) { let s = 0, a = 0.5; for (let i = 0; i < 4; i++) { s += a * vnoise(x, y); x *= 2.03; y *= 2.03; a *= 0.5; } return s; }
+
+    // demo-only ground looks per floor (the sky module does not own terrain)
+    const FLOOR_RADIUS = { 80: 1050 };  // floor-080 map.yaml
+    const GROUND = {
+      22: { a: [0.20, 0.30, 0.12], b: [0.10, 0.18, 0.07], c: [0.42, 0.40, 0.36] },
+      55: { a: [0.86, 0.88, 0.92], b: [0.70, 0.73, 0.78], c: [0.40, 0.40, 0.42] },
+      80: { a: [0.36, 0.36, 0.37], b: [0.26, 0.27, 0.29], c: [0.48, 0.44, 0.38] },
+      68: { a: [0.17, 0.15, 0.14], b: [0.11, 0.10, 0.10], c: [0.35, 0.30, 0.28] },
+      88: { a: [0.62, 0.64, 0.68], b: [0.45, 0.48, 0.53], c: [0.80, 0.80, 0.82] },
+      100: { a: [0.80, 0.78, 0.74], b: [0.66, 0.60, 0.56], c: [0.92, 0.90, 0.86] }
+    };
+
+    // ── the floor (rebuilt per preset: every floor has its own radius) ──────
+    let world = null;
+    const RIM_AZ = 235; // degrees, where the rim viewpoints stand (south-west, toward the afternoon sun)
+
+    function polarDisk(R, look) {
+      const rings = 140, segs = 220;
+      const pos = [], col = [], uv = [], idx = [];
+      for (let i = 0; i <= rings; i++) {
+        const t = i / rings;
+        const r = R * Math.pow(t, 1.6);
+        for (let j = 0; j <= segs; j++) {
+          const a = (j / segs) * Math.PI * 2;
+          const x = Math.cos(a) * r, z = Math.sin(a) * r;
+          pos.push(x, 0, z);
+          uv.push(x / 9, z / 9);
+          const n = fbm(x / 170, z / 170), m = fbm(x / 41 + 7, z / 41 + 3);
+          let c = look.a.map((v, k) => v + (look.b[k] - v) * Math.min(1, Math.max(0, (n - 0.42) * 4)));
+          c = c.map((v, k) => v + (look.c[k] - v) * Math.min(1, Math.max(0, (m - 0.62) * 6)) * 0.8);
+          const edge = Math.min(1, Math.max(0, (r - (R - 7)) / 4));
+          c = c.map((v) => v * (1 - edge) + 0.32 * edge);
+          col.push(...c);
+        }
+      }
+      for (let i = 0; i < rings; i++) for (let j = 0; j < segs; j++) {
+        const a = i * (segs + 1) + j, b = a + segs + 1;
+        idx.push(a, a + 1, b, b, a + 1, b + 1); // CCW seen from above → normals up
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      return g;
+    }
+
+    function buildWorld(preset) {
+      if (world) { scene.remove(world.group); world.group.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== groundTex) o.material.dispose?.(); }); }
+      const p = resolvePreset(preset);
+      const R = FLOOR_RADIUS[p.floor] || floorRadiusM(p.floor);   // demo terrain only
+      const look = GROUND[p.floor] || GROUND[22];
+      const group = new THREE.Group();
+      const ground = new THREE.Mesh(polarDisk(R, look), new THREE.MeshPhysicalMaterial({ map: groundTex, vertexColors: true, roughness: 1, metalness: 0, specularIntensity: 0.12 }));
+      ground.receiveShadow = true;
+      group.add(ground);
+
+      // the floor's own slab, seen from the rim
+      const slab = new THREE.Mesh(
+        new THREE.CylinderGeometry(R, R - 6, 40, 720, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0x4a4a4e, roughness: 0.7, metalness: 0.45, side: THREE.DoubleSide })
+      );
+      slab.position.y = -20.05;
+      group.add(slab);
+
+      const stone = new THREE.MeshStandardMaterial({ color: 0xb9b0a2, roughness: 0.85 });
+      const roofM = new THREE.MeshStandardMaterial({ color: p.floor === 55 ? 0xdfe3e8 : 0x7a3d2c, roughness: 0.75 });
+      const steelM = new THREE.MeshStandardMaterial({ color: 0x5a5d63, roughness: 0.45, metalness: 0.8 });
+      const darkSteel = new THREE.MeshStandardMaterial({ color: 0x3b3d42, roughness: 0.5, metalness: 0.75 });
+
+      // central keep (scale reference for the mid-floor view)
+      const keep = new THREE.Mesh(new THREE.CylinderGeometry(12, 14, 64, 32), stone);
+      keep.position.set(0, 32, 0);
+      const keepRoof = new THREE.Mesh(new THREE.ConeGeometry(15, 22, 32), roofM);
+      keepRoof.position.set(0, 75, 0);
+      group.add(keep, keepRoof);
+
+      // a village ring of houses
+      const houseG = new THREE.BoxGeometry(1, 1, 1);
+      const roofG = new THREE.ConeGeometry(0.78, 0.6, 4);
+      roofG.rotateY(Math.PI / 4);
+      const nH = 46;
+      const houses = new THREE.InstancedMesh(houseG, stone, nH);
+      const roofs = new THREE.InstancedMesh(roofG, roofM, nH);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3(), v3 = new THREE.Vector3();
+      for (let i = 0; i < nH; i++) {
+        const a = i * 2.3999, r = 55 + (i % 7) * 19 + hash(i, 3) * 12;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        const w = 7 + hash(i, 1) * 6, d = 6 + hash(i, 2) * 5, h = 5 + hash(i, 4) * 7;
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a);
+        m4.compose(v3.set(x, h / 2, z), q, s3.set(w, h, d)); houses.setMatrixAt(i, m4);
+        m4.compose(v3.set(x, h + h * 0.0 + Math.max(w, d) * 0.3, z), q, s3.set(Math.max(w, d) * 1.05, Math.max(w, d) * 1.0, Math.max(w, d) * 1.05)); roofs.setMatrixAt(i, m4);
+      }
+      houses.castShadow = roofs.castShadow = true; houses.receiveShadow = roofs.receiveShadow = true;
+      houses.computeBoundingSphere(); roofs.computeBoundingSphere();
+      group.add(houses, roofs);
+
+      // trees (conifers) near both viewpoints
+      const treeG = new THREE.ConeGeometry(1, 1, 7);
+      const trunkG = new THREE.CylinderGeometry(0.12, 0.16, 1, 6);
+      const leaf = new THREE.MeshStandardMaterial({ color: p.floor === 55 ? 0xc9d2d8 : 0x1d3a22, roughness: 0.9 });
+      const bark = new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.9 });
+      const spots = [];
+      const rimA = RIM_AZ * Math.PI / 180;
+      const rimDir = new THREE.Vector2(Math.sin(rimA), -Math.cos(rimA));
+      for (let i = 0; i < 520; i++) {
+        let x, z;
+        if (i < 340) { const a = hash(i, 9) * Math.PI * 2, r = 210 + hash(i, 8) * 420; x = Math.cos(a) * r; z = Math.sin(a) * r; }
+        else { const a = rimA + (hash(i, 5) - 0.5) * 0.12 * (4000 / R); const r = R - 40 - hash(i, 6) * 220; x = Math.sin(a) * r; z = -Math.cos(a) * r; }
+        if (Math.hypot(x - rimDir.x * (R - 3), z - rimDir.y * (R - 3)) < 30) continue;
+        if (Math.hypot(x, z) > R - 25) continue;
+        spots.push([x, z, 6 + hash(i, 7) * 9]);
+      }
+      const trees = new THREE.InstancedMesh(treeG, leaf, spots.length);
+      const trunks = new THREE.InstancedMesh(trunkG, bark, spots.length);
+      spots.forEach(([x, z, h], i) => {
+        q.identity();
+        m4.compose(v3.set(x, h * 0.62, z), q, s3.set(h * 0.28, h * 0.8, h * 0.28)); trees.setMatrixAt(i, m4);
+        m4.compose(v3.set(x, h * 0.15, z), q, s3.set(h * 0.12, h * 0.3, h * 0.12)); trunks.setMatrixAt(i, m4);
+      });
+      trees.castShadow = trunks.castShadow = true; trees.receiveShadow = true;
+      trees.computeBoundingSphere(); trunks.computeBoundingSphere();
+      group.add(trees, trunks);
+
+      // outer railing: posts all around + two rails
+      if (p.edge.railing) {
+        const nPosts = Math.round((Math.PI * 2 * (R - 0.5)) / 3);
+        const postG = new THREE.BoxGeometry(0.16, 1.15, 0.16);
+        const posts = new THREE.InstancedMesh(postG, steelM, nPosts);
+        for (let i = 0; i < nPosts; i++) {
+          const a = (i / nPosts) * Math.PI * 2;
+          m4.makeTranslation(Math.cos(a) * (R - 0.5), 0.575, Math.sin(a) * (R - 0.5));
+          posts.setMatrixAt(i, m4);
+        }
+        posts.computeBoundingSphere();
+        group.add(posts);
+        for (const y of [0.55, 1.12]) {
+          const rail = new THREE.Mesh(new THREE.TorusGeometry(R - 0.5, 0.05, 4, 2400), steelM);
+          rail.rotation.x = Math.PI / 2; rail.position.y = y;
+          group.add(rail);
+        }
+      }
+
+      // physical structure overhead is the floor's job; the demo uses the sky module's plain placeholder
+      if (p.dome.areas.some((a) => a.show === 'blocked')) group.add(createBlockedProxy(p));
+      scene.add(group);
+      world = { group, R, preset: p, rimA };
+    }
+
+    // ── camera control ───────────────────────────────────────────────────────
+    const ctl = { yaw: 0, pitch: 0, keys: new Set(), view: 'mid' };
+    function setView(v) {
+      ctl.view = v;
+      const R = world.R, a = world.rimA;
+      if (v === 'mid') {
+        camera.position.set(-38, 1.7, 96);
+        ctl.yaw = THREE.MathUtils.degToRad(160); ctl.pitch = THREE.MathUtils.degToRad(14);
+        camera.fov = 62;
+      } else if (v === 'rim') {
+        camera.position.set(Math.sin(a) * (R - 2.4), 1.7, -Math.cos(a) * (R - 2.4));
+        ctl.yaw = -a; ctl.pitch = THREE.MathUtils.degToRad(-2.5);
+        camera.fov = 70;
+      } else if (v === 'rimUp') {
+        camera.position.set(Math.sin(a) * (R - 2.4), 1.7, -Math.cos(a) * (R - 2.4));
+        ctl.yaw = -a + Math.PI * 0.82; ctl.pitch = THREE.MathUtils.degToRad(38);
+        camera.fov = 70;
+      } else {
+        // the south end of the rim, turning back to the north sky (Floor 80's catwalk legend).
+        // On Floor 80 itself the catwalk's south end (y = −1220, 220 m past Floor 81's edge) sees that
+        // edge at about 52° (plate's upper edge 285 m, provisional in Floor 80's map.yaml, may change), above the 35° pole.
+        camera.position.set(0, 1.7, R - 2.4);
+        ctl.yaw = 0; ctl.pitch = THREE.MathUtils.degToRad(30);
+        camera.fov = 70;
+      }
+      camera.updateProjectionMatrix();
+      ctl.viewPos = camera.position.clone(); ctl.viewYaw = ctl.yaw; ctl.viewPitch = ctl.pitch; ctl.viewFov = camera.fov;   // the URL keeps only changes
+      document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+    }
+    // yaw 0 looks north (−Z); positive yaw turns toward east? three's YXZ yaw rotates CCW (toward west)
+    function applyCamera() {
+      camera.rotation.set(ctl.pitch, ctl.yaw, 0, 'YXZ');
+    }
+    let drag = null;
+    canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const k = 0.0032 * (camera.fov / 62);
+      ctl.yaw += (e.clientX - drag.x) * k;
+      ctl.pitch = THREE.MathUtils.clamp(ctl.pitch + (e.clientY - drag.y) * k, -1.5, 1.5);
+      drag = { x: e.clientX, y: e.clientY };
+    });
+    canvas.addEventListener('pointerup', () => { drag = null; });
+    canvas.addEventListener('wheel', (e) => { camera.fov = THREE.MathUtils.clamp(camera.fov + Math.sign(e.deltaY) * 4, 18, 95); camera.updateProjectionMatrix(); e.preventDefault(); }, { passive: false });
+    addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+      ctl.keys.add(e.code);
+      if (e.code === 'KeyH') $('panel').classList.toggle('hidden');
+      if (e.code === 'KeyV') setView({ mid: 'rim', rim: 'rimUp', rimUp: 'north', north: 'mid' }[ctl.view]);
+      const n = Number(e.key);
+      if (n >= 1 && n <= presetIds.length) selectPreset(presetIds[n - 1]);
+    });
+    addEventListener('keyup', (e) => ctl.keys.delete(e.code));
+    function moveCamera(dt) {
+      const sp = (ctl.keys.has('ShiftLeft') || ctl.keys.has('ShiftRight') ? 48 : 6) * dt;
+      const f = new THREE.Vector3(-Math.sin(ctl.yaw), 0, -Math.cos(ctl.yaw));
+      const r = new THREE.Vector3(Math.cos(ctl.yaw), 0, -Math.sin(ctl.yaw));
+      const m = new THREE.Vector3();
+      if (ctl.keys.has('KeyW')) m.add(f);
+      if (ctl.keys.has('KeyS')) m.sub(f);
+      if (ctl.keys.has('KeyD')) m.add(r);
+      if (ctl.keys.has('KeyA')) m.sub(r);
+      if (m.lengthSq() > 0) {
+        camera.position.addScaledVector(m.normalize(), sp);
+        const lim = world.R - 1.9;
+        const d = Math.hypot(camera.position.x, camera.position.z);
+        if (d > lim) { camera.position.x *= lim / d; camera.position.z *= lim / d; }
+      }
+    }
+
+    // ── sky ──────────────────────────────────────────────────────────────────
+    // every download at once, first thing: the shared data (star catalogue, NASA eclipse table, every
+    // floor's dome height) and the constellation files. Nothing below waits for the shared data before
+    // the first frame: the sky picks it up as it arrives (progressive loading, v0.3).
+    const skyParts = [loadStarData(), loadEclipseData(), loadFloorHeightData()];   // = loadSkyData(), file by file
+    const conBase = '../../shared/sky/constellations/';
+    const conFiles = Promise.all(['floor-080.sample.json', 'earth-reference.json'].map(async (f) => (await fetch(conBase + f)).json()));
+    const presetBase = '../../shared/sky/presets/';
+    const presetIds = (await (await fetch(presetBase + 'index.json')).json()).presets;
+    const presets = {};
+    await Promise.all(presetIds.map(async (id) => { presets[id] = await loadPreset(`${presetBase}${id}.json`); }));
+    const sel = $('preset');
+    presetIds.forEach((id, i) => { const o = document.createElement('option'); o.value = id; o.textContent = `${i + 1}. ${presets[id].name.zh}`; sel.appendChild(o); });
+
+    const params = new URLSearchParams(location.search);
+    const startPreset = presetIds.includes(params.get('preset')) ? params.get('preset') : presetIds[0];
+    const sky = new AincradSky({ renderer, scene, camera, preset: presets[startPreset], quality: params.get('q') || autoQuality, starMode: params.get('stars') === 'earth' ? 'earth' : 'aincrad' });
+    const clock = new AincradClock();
+    sky.meteorRateScale = params.get('meteors') === '20' ? 20 : 1;
+
+    // constellations: Floor 80's anchors (by HR number) + Earth asterisms for comparison
+    const [f80, earthRef] = await conFiles;
+    let labelDefs = [];
+    function applyConstellations() {
+      const on = $('lines').checked;
+      sky.setConstellations(f80.constellations, { key: 'tower', visible: on, color: 0x7fe3ff, opacity: 0.6 });
+      sky.setConstellations(earthRef.constellations, { key: 'earth', visible: on, color: 0xffb347, opacity: 0.45 });
+      const cat = getStarCatalog({ mode: sky.starMode });
+      labelDefs = [];
+      for (const c of [...f80.constellations.map((x) => ({ ...x, kind: x.ref === 'POLE_STAR' ? 'ruby' : 'tower' })), ...earthRef.constellations.map((x) => ({ ...x, kind: 'earth' }))]) {
+        const r = resolveConstellation(cat, c);
+        if (!r.ok) continue;
+        const v = r.stars.reduce((acc, st) => [acc[0] + st.eq[0], acc[1] + st.eq[1], acc[2] + st.eq[2]], [0, 0, 0]);
+        const l = Math.hypot(...v);
+        labelDefs.push({ text: r.name.zh, kind: c.kind, eq: v.map((x) => x / l) });   // the pole star's name comes from POLE_STAR
+      }
+      $('labels').innerHTML = labelDefs.map((d, i) => `<div class="skylabel ${d.kind}" id="lbl${i}"></div>`).join('');
+      labelDefs.forEach((d, i) => { $('lbl' + i).textContent = d.text; });
+      const s = sky.starSource === 'BSC5' ? `BSC5 ${sky.starCount} 顆` : `程序星表 ${sky.starCount}（缺星表檔）`;
+      $('starSrc').textContent = s;
+      document.querySelectorAll('[data-stars]').forEach((b) => b.classList.toggle('on', b.dataset.stars === sky.starMode));
+    }
+    $('lines').checked = params.get('lines') === '1';
+    $('lines').addEventListener('change', applyConstellations);
+    document.querySelectorAll('[data-stars]').forEach((b) => b.addEventListener('click', () => { sky.setStarMode(b.dataset.stars); applyConstellations(); }));
+    $('meteorBoost').checked = sky.meteorRateScale > 1;
+    $('meteorBoost').addEventListener('change', () => { sky.meteorRateScale = $('meteorBoost').checked ? 20 : 1; });
+    function updateLabels() {
+      if (!$('lines').checked) { $('labels').style.display = 'none'; return; }
+      $('labels').style.display = '';
+      labelDefs.forEach((d, i) => {
+        const el = $('lbl' + i);
+        const p = sky.projectEq(d.eq);
+        if (!p || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) { el.style.display = 'none'; return; }
+        el.style.display = '';
+        el.style.left = `${(p.x * 0.5 + 0.5) * innerWidth}px`;
+        el.style.top = `${(-p.y * 0.5 + 0.5) * innerHeight}px`;
+      });
+    }
+
+    // try a fog curve on any preset: "hour:visibility m" pairs, optional "@depth m" of the fog layer
+    // (sky-lab only; a floor writes fog.densityCurve and fog.heightM in its preset)
+    const FOG_F9 = '0:40,5:25,6.5:15,9:50,12:300,16:100,18.5:15,21:25@30';   // #305, Floor 9's fog tide as lunuvie gave it (the 30 m depth is our example)
+    let fogSpec = '';
+    function parseFogSpec(spec) {
+      const [list, depth] = String(spec || '').split('@');
+      const pts = list.split(',').map((x) => x.trim()).filter(Boolean).map((x) => x.split(':').map(Number));
+      if (pts.length < 2 || pts.some((q) => q.length !== 2 || !q.every(Number.isFinite) || q[1] <= 0)) return null;
+      const fog = { densityCurve: pts.map(([h, v]) => [h, +fogDensityForVisibility(v).toFixed(5)]) };
+      if (depth != null) fog.heightM = Number(depth);
+      return validatePreset({ floor: 1, fog }).length ? null : fog;
+    }
+    function withFog(preset) {
+      const fog = parseFogSpec(fogSpec);
+      let p = fog ? { ...preset, fog: { ...(preset.fog || {}), ...fog } } : preset;
+      // 只看天幕／只看外緣: the same preset with its projection over the whole sky, or none at all
+      // (to compare their colours; the hour, view and quality stay as they are)
+      const v = $('skyView').value;
+      if (v === 'rim') p = { ...p, dome: { ...(p.dome || {}), areas: [] } };
+      if (v === 'dome') p = { ...p, dome: { ...(p.dome || {}), areas: [{ shape: 'disk', center: [0, 0], radiusM: 1e6, show: 'projection' }], edgeFeatherM: 1, edgeFadeDeg: 0 } };
+      return p;
+    }
+    $('skyView').addEventListener('change', () => sky.setPreset(withFog(presets[sel.value])));
+    if (['dome', 'rim'].includes(params.get('sv'))) $('skyView').value = params.get('sv');
+    // a preset file from this computer: checked in full first; with errors, or if applying it or
+    // drawing its first frame fails, the preset, scene, menu, note and camera stay as they were, and
+    // only a file that is on screen says 已套用
+    let localCount = 0;
+    $('importBtn').addEventListener('click', () => $('importPreset').click());
+    $('importPreset').addEventListener('change', async () => {
+      const f = $('importPreset').files[0];
+      $('importPreset').value = '';
+      if (!f) return;
+      let json = null, errs;
+      try { json = JSON.parse(await f.text()); errs = validatePreset(json); } catch (e) { errs = [`不是 JSON（${e.message}）`]; }
+      if (errs.length) {
+        $('importMsg').textContent = `沒有套用 ${f.name}：${errs.slice(0, 3).join('；')}${errs.length > 3 ? `……共 ${errs.length} 項` : ''}`;
+        $('importMsg').style.color = '#e66';
+        return;
+      }
+      const id = `local-${localCount + 1}`, prev = sel.value;
+      const cam = { pos: camera.position.clone(), fov: camera.fov, yaw: ctl.yaw, pitch: ctl.pitch, view: ctl.view,
+        viewPos: ctl.viewPos?.clone(), viewYaw: ctl.viewYaw, viewPitch: ctl.viewPitch, viewFov: ctl.viewFov };
+      presets[id] = json;
+      const o = document.createElement('option'); o.value = id; o.textContent = `本機：${json.name?.zh || f.name}（第 ${json.floor} 層）`; sel.appendChild(o);
+      try {
+        selectPreset(id);
+        renderFrame(0);   // one whole frame (update, lighting, draw) inside the try
+      } catch (e) {
+        console.error('[sky-lab] import', e);
+        o.remove(); delete presets[id];
+        try { selectPreset(prev); } catch (e2) { console.error('[sky-lab] restore', e2); }
+        // selectPreset puts the view's camera back: the camera as it was before the import instead
+        setView(cam.view);
+        camera.position.copy(cam.pos); camera.fov = cam.fov; ctl.yaw = cam.yaw; ctl.pitch = cam.pitch;
+        Object.assign(ctl, { viewPos: cam.viewPos, viewYaw: cam.viewYaw, viewPitch: cam.viewPitch, viewFov: cam.viewFov });
+        camera.updateProjectionMatrix();
+        $('importMsg').textContent = `沒有套用 ${f.name}：套用時出錯（${e.message}），已還原原本的設定`;
+        $('importMsg').style.color = '#e66';
+        return;
+      }
+      localCount++;
+      $('importMsg').textContent = `已套用 ${f.name}`;
+      $('importMsg').style.color = '';
+    });
+    function setFogSpec(spec) {
+      const ok = !spec || parseFogSpec(spec);
+      fogSpec = ok ? (spec || '') : fogSpec;
+      $('fogCurve').value = spec || '';
+      $('fogCurve').style.borderColor = ok ? '' : '#e66';
+      if (ok) sky.setPreset(withFog(presets[sel.value]));
+      return !!ok;
+    }
+    function selectPreset(id) {
+      sel.value = id;
+      sky.setPreset(withFog(presets[id]));
+      buildWorld(presets[id]);
+      setView(ctl.view);
+      $('presetNote').textContent = presets[id].notes || '';
+    }
+    sel.addEventListener('change', () => selectPreset(sel.value));
+
+    // 'auto' = start from detectQuality() and let the sky step down on a slow device
+    // (sky.setAutoQuality); a tier picked by hand turns that off, as a floor's settings menu should.
+    function setQuality(name) {
+      const auto = name === 'auto';
+      sky.setAutoQuality(false);
+      applyTier(auto ? autoQuality : name);
+      if (auto) sky.setAutoQuality(true, { onChange: (n) => applyTier(n) });
+    }
+    function applyTier(name) {
+      qualityName = name;
+      sky.setQuality(qualityName);
+      const q = SKY_QUALITY[qualityName];
+      renderer.setPixelRatio(Math.min(devicePixelRatio, q.pixelRatioCap));
+      renderer.shadowMap.enabled = !['mobile', 'minimal'].includes(qualityName);
+      sun.shadow.mapSize.set(qualityName === 'high' ? 2048 : 1024, qualityName === 'high' ? 2048 : 1024);
+      sun.shadow.map?.dispose(); sun.shadow.map = null;
+      pipeline?.dispose?.();
+      pipeline = q.post && $('post').checked ? createAincradCinemaPipeline(renderer, camera) : null;
+      scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+    }
+    $('quality').addEventListener('change', (e) => setQuality(e.target.value));
+    $('post').checked = params.get('post') === '1';
+    $('post').addEventListener('change', () => setQuality($('quality').value));
+
+    // time controls
+    const timeInput = $('time');
+    let speed = 0;
+    function markSpeed() {
+      document.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('on', !clock.following && Number(b.dataset.speed) === speed));
+      $('sync').classList.toggle('on', clock.following);
+    }
+    timeInput.addEventListener('input', () => { clock.setHours(Number(timeInput.value)); clock.setSpeed(speed); markSpeed(); });
+    $('date').addEventListener('change', () => { const [y, m, d] = $('date').value.split('-').map(Number); if (y) { clock.setDate(y, m, d); clock.setSpeed(speed); markSpeed(); } });
+    document.querySelectorAll('[data-speed]').forEach((b) => b.addEventListener('click', () => { speed = Number(b.dataset.speed); clock.setSpeed(speed); markSpeed(); }));
+    $('sync').addEventListener('click', () => { clock.sync(); speed = 1; markSpeed(); });
+    function jumpTo(ms, view, look) { clock.setMs(ms); speed = 1; clock.setSpeed(1); markSpeed(); if (view) setView(view); if (look) { ctl.yaw = THREE.MathUtils.degToRad(look[0]); ctl.pitch = THREE.MathUtils.degToRad(look[1]); } }
+    const thisYear = describeTime(Date.now()).year;
+    $('jumpPlate').addEventListener('click', () => jumpTo(jstToMs(thisYear, 11, 6, 21, 0), 'rim', [180, 24]));
+    $('jumpMeteor').addEventListener('click', () => { $('meteorBoost').checked = true; sky.meteorRateScale = 20; jumpTo(jstToMs(thisYear, 12, 14, 2, 0), 'rim', [-60, 40]); });
+    // eclipses: jump to greatest eclipse as seen from the tower, looking at the sun / moon
+    function jumpEclipse(kind) {
+      const e = nextEclipse(clock.ms + 6 * 3600000, { kind, visible: true, atMax: true, umbral: true });
+      if (!e) return null;
+      const c = eclipseCircumstances(e);
+      const body = kind === 'solar' ? sunState(c.max) : moonState(c.max);
+      jumpTo(c.max, 'rim', [-body.az, Math.max(5, body.el)]);   // look(yaw) turns the other way from azimuth
+      clock.setSpeed(0); speed = 0; markSpeed();
+      return e;
+    }
+    $('jumpLunar').addEventListener('click', () => jumpEclipse('lunar'));
+    $('jumpSolar').addEventListener('click', () => jumpEclipse('solar'));
+    // the floor stack: slab thickness (undecided) and whether the atmosphere follows it
+    function applyStack() {
+      setFloorStack({ slabThicknessM: Number($('slab').value), atmosphereFollowsStack: $('atmoStack').checked });
+      $('slabLabel').textContent = `${$('slab').value} m`;
+      sky.setPreset(withFog(presets[sel.value]));
+    }
+    $('slab').addEventListener('input', applyStack);
+    $('atmoStack').addEventListener('change', applyStack);
+    $('env').addEventListener('change', () => sky.setEnvironment($('env').checked));
+    $('refr').addEventListener('change', () => sky.setRefraction($('refr').checked));
+    $('planets').addEventListener('change', () => sky.setPlanets($('planets').checked));
+    $('fogCurve').addEventListener('change', () => setFogSpec($('fogCurve').value.trim()));
+    $('fogF9').addEventListener('click', () => setFogSpec(FOG_F9));
+    $('fogClear').addEventListener('click', () => setFogSpec(''));
+    // sky.setFogScale(): the curve's rise and fall kept, its strength scaled (#305: Floor 9 may need it later; added for trial)
+    function setFogScale(v, fadeS) {
+      $('fogScale').value = v;
+      $('fogScaleLabel').textContent = `×${+Number(v).toFixed(2)}${v > 0 ? `（能見度 ×${+(1 / v).toFixed(2)}）` : '（沒有樓層的霧）'}`;
+      sky.setFogScale(Number(v), { fadeS });
+    }
+    $('fogScale').addEventListener('input', () => setFogScale($('fogScale').value, 2));
+    // any floor by number (defaults only), to compare the rim views around the main cloud layer
+    function setFloor(n) {
+      const id = `floor-${String(n).padStart(3, '0')}`;
+      if (!presets[id]) {
+        presets[id] = { floor: n, id, name: { zh: `第 ${n} 層（預設值）`, en: `Floor ${n} (defaults)` }, notes: '只用預設值，方便比較主雲層上下的外緣景觀。' };
+        const o = document.createElement('option'); o.value = id; o.textContent = `F${n}（預設值，看外緣用）`; sel.appendChild(o);
+      }
+      selectPreset(id);
+    }
+    document.querySelectorAll('[data-floor]').forEach((b) => b.addEventListener('click', () => setFloor(Number(b.dataset.floor))));
+    // player display settings: in a floor these belong in its settings menu
+    $('twinkle').addEventListener('change', () => sky.setTwinkle($('twinkle').checked ? 1 : 0));
+    // 減少閃爍: 'auto' (the sky's default) follows the system's reduce-motion setting and the shared
+    // menu's 減少動態效果 (<body class="still">); 開 / 關 is the player's own choice
+    const calmValue = (v) => (v === 'on' ? true : v === 'off' ? false : 'auto');
+    function showCalm() {
+      const c = sky.comfort, why = [];
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) why.push('系統');
+      if (document.body.classList.contains('still')) why.push('選單');
+      $('calmState').textContent = (c.reduceFlicker ? '目前：開' : '目前：關') + (c.reduceFlickerAuto && why.length ? `（${why.join('、')}）` : '');
+    }
+    $('calm').addEventListener('change', () => { sky.setReduceFlicker(calmValue($('calm').value)); showCalm(); });
+    // the sky sees <body class="still"> through a MutationObserver, which runs after this handler
+    $('menuStill').addEventListener('change', () => { document.body.classList.toggle('still', $('menuStill').checked); setTimeout(showCalm); });
+    matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => setTimeout(showCalm));
+    $('nightVision').addEventListener('change', () => sky.setNightVision($('nightVision').checked));
+    if (params.get('calm') === '1' || params.get('calm') === '0') { $('calm').value = params.get('calm') === '1' ? 'on' : 'off'; sky.setReduceFlicker(params.get('calm') === '1'); }
+    showCalm();
+    document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+
+    // ── URL state: the address always reproduces what is on screen (see README「示範頁的網址」) ──
+    if (params.has('h')) { clock.setHours(Number(params.get('h'))); clock.setSpeed(0); }
+    if (params.has('date')) { const [y, m, d] = params.get('date').split('-').map(Number); clock.setDate(y, m, d); clock.setSpeed(0); }
+    const tParam = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)$/.exec(params.get('t') || '');
+    if (tParam) { const [, y, mo, d, h, mi] = tParam.map(Number); clock.setMs(jstToMs(y, mo, d, h, mi)); }
+    if (tParam || params.has('sp')) { speed = Number(params.get('sp')) || 0; clock.setSpeed(speed); }
+
+    if (params.has('floor') && Number(params.get('floor')) >= 1 && Number(params.get('floor')) <= 100) setFloor(Math.round(Number(params.get('floor'))));
+    else selectPreset(startPreset);
+    setView(params.get('view') || 'mid');
+    {
+      const num = (k) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? v : null; };
+      if (num('yaw') != null) ctl.yaw = THREE.MathUtils.degToRad(num('yaw'));
+      if (num('pitch') != null) ctl.pitch = THREE.MathUtils.clamp(THREE.MathUtils.degToRad(num('pitch')), -1.5, 1.5);
+      if (num('fov') != null) { camera.fov = THREE.MathUtils.clamp(num('fov'), 1, 95); camera.updateProjectionMatrix(); }
+      const pos = (params.get('pos') || '').split(',').map(Number);
+      if (pos.length === 2 && pos.every(Number.isFinite)) { camera.position.x = pos[0]; camera.position.z = pos[1]; }
+      if (params.get('tw') === '0') { $('twinkle').checked = false; sky.setTwinkle(0); }
+      if (params.get('nv') === '0') { $('nightVision').checked = false; sky.setNightVision(false); }
+      if (params.get('env') === '0') { $('env').checked = false; sky.setEnvironment(false); }
+      if (params.get('refr') === '0') { $('refr').checked = false; sky.setRefraction(false); }
+      if (params.get('planets') === '0') { $('planets').checked = false; sky.setPlanets(false); }
+      if (params.has('fog')) setFogSpec(params.get('fog') === 'f9' ? FOG_F9 : params.get('fog'));
+      if (num('fogScale') != null) setFogScale(Math.min(Math.max(num('fogScale'), 0), 3), 0);
+      if (num('slab') != null) $('slab').value = num('slab');
+      if (params.get('atmo') === '1') $('atmoStack').checked = true;
+      if (num('slab') != null || params.get('atmo') === '1') applyStack();
+    }
+    let frozenAt = null;   // sky.freezeAnimation(): twinkle, aurora, dither and rain held still
+    function freeze(seconds = 0) { frozenAt = seconds; sky.freezeAnimation(seconds); }
+    if (params.get('freeze') === '1') freeze(Number(params.get('ft')) || 0);
+    $('quality').value = params.get('q') || 'auto';
+    setQuality(params.get('q') || 'auto');
+    markSpeed();
+    applyConstellations();
+
+    // ── HUD ──────────────────────────────────────────────────────────────────
+    const PHASES = ['新月', '眉月', '上弦月', '盈凸月', '滿月', '虧凸月', '下弦月', '殘月'];
+    const phaseName = (p) => PHASES[Math.floor(((p + 1 / 16) % 1) * 8)];
+    const fmtJst = (ms) => { const t = describeTime(ms); return `${t.year}/${t.month}/${t.day} ${String(t.hh).padStart(2, '0')}:${String(t.mm).padStart(2, '0')}`; };
+    const LOCAL = { partial: '偏食', annular: '環食', total: '全食', none: '看不到' };
+    const LPHASE = { penumbral: '半影食', partial: '偏食', total: '全食', none: '尚未進入地影' };
+    let nextEclCache = { key: -1, text: '' };
+    function eclipseRow(d) {
+      const e = d.eclipse;
+      if (e) {
+        if (e.kind === 'solar') return `日蝕（NASA ${e.type}）· 塔上${LOCAL[e.local]}，食分 ${e.magnitude.toFixed(3)}，遮蔽 ${(e.obscuration * 100).toFixed(0)}%`;
+        return `月蝕（NASA ${e.type}）· ${LPHASE[e.phase]}${e.umbralMagnitude > 0 ? `，本影食分 ${e.umbralMagnitude.toFixed(2)}` : ''}${e.totalStartMs ? ` · 全食 ${fmtJst(e.totalStartMs).slice(-5)}–${fmtJst(e.totalEndMs).slice(-5)}` : ''}`;
+      }
+      const key = Math.floor(clock.ms / 3600000);
+      if (nextEclCache.key !== key) {
+        const n = nextEclipse(clock.ms, { visible: true, atMax: true, umbral: true });
+        nextEclCache = { key, text: n ? `下一次：${fmtJst(eclipseCircumstances(n).max)} ${n.kind === 'solar' ? '日蝕' : '月蝕'}（塔上看得到）` : '—' };
+      }
+      return nextEclCache.text;
+    }
+    function compass(az) { return ['北', '東北', '東', '東南', '南', '西南', '西', '西北'][Math.round(az / 45) % 8]; }
+    function updateHud() {
+      const d = sky.describe();
+      const s = sky.state;
+      $('timeLabel').textContent = `${s.real.time.month}/${s.real.time.day} ${d.realTime}`;
+      if (document.activeElement !== timeInput) timeInput.value = s.real.time.hours.toFixed(2);
+      const iso = `${s.real.time.year}-${String(s.real.time.month).padStart(2, '0')}-${String(s.real.time.day).padStart(2, '0')}`;
+      if (document.activeElement !== $('date')) $('date').value = iso;
+      const blocked = sky.preset.dome.areas.filter((a) => a.show === 'blocked').length;
+      const proj = sky.preset.dome.areas.filter((a) => a.show === 'projection').length;
+      const rows = [
+        ['樓層 / 幕', `F${d.floor} · Act ${d.act}`],
+        ['開服日數', `開服第 ${d.aincradDay} 日`],
+        ['頭頂', `${proj ? (sky.preset.domeShowsReal ? '天幕投影（跟真實天空一樣）' : '天幕投影') : ''}${proj && blocked ? '＋' : ''}${blocked ? '實體結構遮擋' : ''}${!proj && !blocked ? '真正的天空' : ''}`],
+        ['天幕時間', domeTimeLabel(d)],
+        ['太陽', `${compass(d.sunAz)} ${d.sunAz.toFixed(0)}° · 仰角 ${d.sunEl.toFixed(1)}°` + (d.sunEl - d.sunTrueEl > 0.005 ? `（折射 +${((d.sunEl - d.sunTrueEl) * 60).toFixed(0)}′）` : '')],
+        ['月相（真實）', `${phaseName(d.moonPhase)} ${(d.moonIllum * 100).toFixed(0)}%`],
+        ['流星雨', d.meteors.length ? `${d.meteors.join('、')}${d.meteorsNow ? ` · 現在 ${d.meteorsNow} 顆` : ''}` : '無（偶發流星）'],
+        ['日月蝕', eclipseRow(d)],
+        ['主雲層', (() => { const e = sky.preset.edge; if (e.regime === 'below') return `在雲層之下：雲底在上方 ${(e.layerBaseY / 1000).toFixed(1)} km`; if (e.regime === 'inside') return `在雲層中：雲頂在上方 ${(e.layerTopY / 1000).toFixed(2)} km，能見度約 ${Math.round(sky._cloudVisM || 0)} m`; return `在雲層之上：雲海在下方 ${(e.aboveLayerM / 1000).toFixed(2)} km`; })()],
+        ['行星（地平線上）', d.planets.length ? d.planets.map((p) => `${p.zh} ${p.mag.toFixed(1)} 等 · ${compass(p.az)} ${p.el.toFixed(0)}°`).join('、') : '—'],
+        ['霧（樓層）', (() => { const v = d.fogVisibilityM; return `能見度 ${v >= 1000 ? (v / 1000).toFixed(1) + ' km' : Math.round(v) + ' m'} · 密度 ${d.fogDensity.toFixed(4)}（${{ curve: '隨時刻的曲線', override: '樓層暫時覆寫', density: '固定值' }[d.fogFrom]}${d.fogScale !== 1 && d.fogFrom !== 'override' ? ` ×${+d.fogScale.toFixed(2)}` : ''}）`; })()],
+        ['風（雲的移動）', sky.wind ? `${sky.preset.hasProjection ? `天幕雲 ${compass(sky.wind.floor.fromDeg)}風 ${sky.wind.floor.speedMs.toFixed(0)} m/s · ` : ''}高空雲層 ${compass(sky.wind.deck.fromDeg)}風 ${sky.wind.deck.speedMs.toFixed(0)} m/s` : '—'],
+        ['層高', (() => {
+          // The stack height and the preset's dome height can differ. Label both when they do.
+          const stackH = Math.round(domeHeightM(d.floor)), drawnH = sky.preset.dome.heightM;
+          const differs = drawnH !== stackH;
+          const own = differs ? `· 天幕設定 ${drawnH} m` : '';
+          return `F${d.floor} 地面 ${(d.floorAltitudeM / 1000).toFixed(1)} km（${differs ? '層高表' : ''}天幕 ${stackH}＋底盤 ${d.slabThicknessM} m）${own}· 雲層 ${d.deckY >= 0 ? '+' : ''}${(d.deckY / 1000).toFixed(2)} km`;
+        })()],
+        ['畫質', (() => {
+          const a = sky.autoQuality, last = a.on ? a.log[a.log.length - 1] : null;
+          const step = last ? `，${last.atS.toFixed(0)} 秒時${SKY_QUALITY_ORDER.indexOf(last.to) > SKY_QUALITY_ORDER.indexOf(last.from) ? '降' : '升'}到 ${last.to}` : '';
+          return `${sky.qualityName}${a.on ? `（自動${step}）` : ''}${sky.envTexture && $('env').checked ? ' + 環境光照' : ''}${pipeline ? ' + aincrad-lighting' : ''}`;
+        })()]
+      ];
+      $('info').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
+    }
+
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const fmtT = (ms) => { const t = describeTime(ms); return `${t.year}-${pad2(t.month)}-${pad2(t.day)}T${pad2(t.hh)}:${pad2(t.mm)}`; };
+    function urlState() {
+      const q = new URLSearchParams();
+      const id = sel.value, r1 = (x) => String(Math.round(x * 10) / 10);
+      if (presetIds.includes(id)) q.set('preset', id); else q.set('floor', String(presets[id].floor));   // (an imported file reloads as its floor's defaults)
+      if ($('skyView').value !== 'both') q.set('sv', $('skyView').value);
+      if (!clock.following) { q.set('t', fmtT(clock.ms)); if (speed) q.set('sp', String(speed)); }
+      q.set('view', ctl.view);
+      // a load measurement stays in the URL, so reloading the page measures again (a warm shader cache)
+      if (params.get('load') === '1') { q.set('load', '1'); if (params.get('report')) q.set('report', params.get('report')); }
+      if (Math.abs(ctl.yaw - ctl.viewYaw) > 1e-3 || Math.abs(ctl.pitch - ctl.viewPitch) > 1e-3) {
+        const yaw = ((THREE.MathUtils.radToDeg(ctl.yaw) % 360) + 540) % 360 - 180;
+        q.set('yaw', r1(yaw)); q.set('pitch', r1(THREE.MathUtils.radToDeg(ctl.pitch)));
+      }
+      if (camera.fov !== ctl.viewFov) q.set('fov', String(Math.round(camera.fov)));
+      if (camera.position.distanceTo(ctl.viewPos) > 0.5) q.set('pos', `${r1(camera.position.x)},${r1(camera.position.z)}`);
+      if ($('quality').value !== 'auto') q.set('q', $('quality').value);
+      if (sky.starMode === 'earth') q.set('stars', 'earth');
+      if ($('lines').checked) q.set('lines', '1');
+      if ($('meteorBoost').checked) q.set('meteors', '20');
+      if ($('post').checked) q.set('post', '1');
+      if ($('calm').value !== 'auto') q.set('calm', $('calm').value === 'on' ? '1' : '0');
+      if (!$('twinkle').checked) q.set('tw', '0');
+      if (!$('nightVision').checked) q.set('nv', '0');
+      if (!$('env').checked) q.set('env', '0');
+      if (!$('refr').checked) q.set('refr', '0');
+      if (!$('planets').checked) q.set('planets', '0');
+      if (fogSpec) q.set('fog', fogSpec === FOG_F9 ? 'f9' : fogSpec);
+      if (sky.fogScale !== 1) q.set('fogScale', String(sky.fogScale));
+      if ($('slab').value !== $('slab').defaultValue) q.set('slab', $('slab').value);
+      if ($('atmoStack').checked) q.set('atmo', '1');
+      if (frozenAt != null) { q.set('freeze', '1'); if (frozenAt) q.set('ft', String(frozenAt)); }
+      return q.toString().replace(/%3A/g, ':').replace(/%2C/g, ',');
+    }
+    let lastUrl = null, urlTimer = 0;
+    function syncUrl() {
+      const s = urlState();
+      if (s !== lastUrl) { lastUrl = s; history.replaceState(null, '', `${location.pathname}?${s}`); }
+      return location.href;
+    }
+    $('copyLink').addEventListener('click', async () => {
+      const url = syncUrl();
+      try { await navigator.clipboard.writeText(url); $('copyLink').textContent = '已複製'; } catch { prompt('複製這個網址', url); }
+      setTimeout(() => { $('copyLink').textContent = '複製連結'; }, 1500);
+    });
+    $('shot').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = window.__skyLab.capture();
+      a.download = `sky-lab_${sel.value}_${fmtT(clock.ms).replace(':', '')}.png`;
+      a.click();
+    });
+
+    // ── loop ─────────────────────────────────────────────────────────────────
+    function resize() {
+      renderer.setSize(innerWidth, innerHeight, false);
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+    }
+    addEventListener('resize', resize);
+    resize();
+
+    const timer = new THREE.Clock();
+    let fpsFrames = 0, fpsTime = 0, fps = 0, hudTime = 0;
+    function moodFor(el) { return el < 12 && el > -8 ? (sky.state.lit.sun.az < 180 ? 'dawn' : 'dusk') : 'afternoon'; }
+    // the dome's hour against the rim's: same sky, locked, shifted (time.offsetHours), or no dome at all
+    function domeTimeLabel(d) {
+      if (!d.hasProjection) return `${d.realTime}（沒有天幕投影，頭上是外緣的天空）`;
+      const off = d.offsetHours, sign = off > 0 ? '+' : '−';
+      const shift = off ? `時差 ${sign}${+Math.abs(off).toFixed(2)} 小時` : '';
+      const day = d.domeDayShift < 0 ? '，天幕是前一天' : d.domeDayShift > 0 ? '，天幕是隔天' : '';
+      if (d.locked) return `${d.domeTime}（鎖定${shift ? `＋${shift}` : ''}，外緣 ${d.realTime}${day}）`;
+      if (off) return `${d.domeTime}（${shift}，外緣 ${d.realTime}${day}）`;
+      return `${d.domeTime}（同一片天空）`;
+    }
+    let frameError = '';
+    function frame() {
+      const realDt = timer.getDelta(), dt = Math.min(realDt, 0.05);   // animation steps are capped; the fps count is not
+      // an error in one frame is logged once and the loop goes on (three schedules the next frame
+      // only after this returns), so a later good preset can still be shown
+      try { renderFrame(dt); frameError = ''; } catch (e) { if (String(e) !== frameError) { frameError = String(e); console.error('[sky-lab] frame', e); } }
+      fpsFrames++; fpsTime += realDt; hudTime += dt;
+      if (fpsTime >= 0.5) { fps = fpsFrames / fpsTime; fpsFrames = 0; fpsTime = 0; $('fps').textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} draws`; }
+      if (hudTime > 0.2) { hudTime = 0; updateHud(); }
+      urlTimer += dt; if (urlTimer > 1) { urlTimer = 0; syncUrl(); }
+      updateLabels();
+    }
+    function renderFrame(dt) {
+      renderer.info.reset();
+      moveCamera(dt);
+      applyCamera();
+      const abs = clock.tick(dt);
+      sky.update(abs, dt, { previewSpeed: clock.following ? 1 : clock.speed });
+      sky.applyLighting({ sun, hemi, fog: scene.fog, scene, distance: 400, target: sun.target.position.set(camera.position.x, 0, camera.position.z) });
+      renderer.toneMappingExposure = 1.0;
+      if (pipeline) {
+        pipeline.setMood(moodFor(sky.state.lit.sun.el));
+        pipeline.render(scene);
+      } else {
+        renderer.render(scene, camera);
+      }
+    }
+    renderer.setAnimationLoop(frame);
+
+    // ── benchmark: frame cost per quality tier (?bench=1, or __skyLab.bench()) ──
+    // Each frame is timed to completion (a 1×1 readPixels waits for the GPU), at a fixed internal
+    // size and pixel ratio 1, so devices can be compared. A tier's figure is the median frame,
+    // best of `rounds` rounds (GPU clocks and the periodic sky light capture make single runs noisy).
+    // "no sky" hides the sky to show what the rest of the demo scene costs.
+    const BENCH_SCENES = [
+      { id: 'day-rim', zh: '白天・外緣（F22）', preset: 'floor-022', date: [2026, 6, 21], h: 12, view: 'rim', pitch: 6 },
+      { id: 'night-stars', zh: '夜空・星星（F80）', preset: 'floor-080', date: [2026, 11, 6], h: 21, view: 'rim', pitch: 30 },
+      { id: 'in-cloud', zh: '雲層中（F60）', floor: 60, date: [2026, 3, 20], h: 10, view: 'rim', pitch: 4 },
+      { id: 'aurora', zh: '極光（F88）', preset: 'floor-088', date: [2026, 1, 15], h: 22, view: 'mid', pitch: 40 }
+    ];
+    async function bench({ tiers = benchTiers(), frames = 60, warm = 30, rounds = 3, width = 1280, height = 720, scenes = BENCH_SCENES } = {}) {
+      await sky.precompile();   // the full sky first (progressive loading), not the quick one
+      const gl = renderer.getContext(), px = new Uint8Array(4);
+      const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const keep = { q: $('quality').value, preset: sel.value, ms: clock.ms, following: clock.following, speed, view: ctl.view, yaw: ctl.yaw, pitch: ctl.pitch, post: $('post').checked };
+      renderer.setAnimationLoop(null);
+      $('post').checked = false;
+      const time = (n) => {
+        const d = [];
+        for (let i = 0; i < n; i++) { const t0 = performance.now(); renderFrame(1 / 60); finish(); d.push(performance.now() - t0); }
+        return d.sort((a, b) => a - b)[n >> 1];
+      };
+      const yieldNow = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });   // no timers: a background tab throttles them
+      const size = () => { renderer.setPixelRatio(1); renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix(); };
+      const rows = [];
+      let gpu = '';
+      try { const ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''; } catch { /* restricted */ }
+      try {
+        for (const sc of scenes) {
+          if (sc.floor) setFloor(sc.floor); else selectPreset(sc.preset);
+          clock.setMs(jstToMs(sc.date[0], sc.date[1], sc.date[2], sc.h, 0)); clock.setSpeed(0);
+          setView(sc.view);
+          if (sc.pitch != null) ctl.pitch = THREE.MathUtils.degToRad(sc.pitch);
+          const row = { scene: sc.id, zh: sc.zh, ms: {}, noSky: Infinity };
+          for (let k = 0; k < rounds; k++) {
+            // every other round in reverse: a phone that heats up and slows down partway through
+            // no longer makes the last tiers look slow
+            for (const t of k % 2 ? [...tiers].reverse() : tiers) {
+              setQuality(t); size();
+              sky.group.visible = true;
+              time(warm);
+              row.ms[t] = Math.min(row.ms[t] ?? Infinity, time(frames));
+              await yieldNow();
+            }
+            sky.group.visible = false;
+            time(warm);
+            row.noSky = Math.min(row.noSky, time(frames));
+            sky.group.visible = true;
+            await yieldNow();
+          }
+          for (const t of tiers) row.ms[t] = +row.ms[t].toFixed(2);
+          row.noSky = +row.noSky.toFixed(2);
+          rows.push(row);
+        }
+      } finally {
+        sky.group.visible = true;
+        $('post').checked = keep.post;
+        $('quality').value = keep.q;
+        setQuality(keep.q);
+        selectPreset(keep.preset);
+        if (keep.following) clock.sync(); else { clock.setMs(keep.ms); clock.setSpeed(keep.speed); }
+        setView(keep.view); ctl.yaw = keep.yaw; ctl.pitch = keep.pitch;
+        resize();
+        renderer.setAnimationLoop(frame);
+      }
+      const device = { gpu, ua: navigator.userAgent, dpr: devicePixelRatio, detected: autoQuality, reason: profile.reason, memoryGB: profile.memoryGB, cores: navigator.hardwareConcurrency ?? null, size: `${width}×${height}`, frames, rounds, hidden: document.hidden };
+      const load = sky.loadTimings, ms = (x) => (x == null ? '—' : `${x} ms`);
+      const md = [`裝置：${gpu || '（瀏覽器不提供 GPU 名稱）'} · 自動判定 ${autoQuality}（${deviceNote}）· ${width}×${height}、像素比 1 · 每項 ${frames} 幀的中位數、${rounds} 輪取最小（ms／幀，越小越好）${document.hidden ? ' · ⚠ 量測時頁面在背景，數字可能偏高' : ''}`, '',
+        `| 場景 | ${tiers.join(' | ')} | 不畫天空 |`, `|---|${tiers.map(() => '---:').join('|')}|---:|`,
+        ...rows.map((r) => `| ${r.zh} | ${tiers.map((t) => r.ms[t].toFixed(1)).join(' | ')} | ${r.noSky.toFixed(1)} |`), '',
+        `載入（這一頁打開時）：頁面開始後 ${ms(load.createdAt)} 建立天空（含下載 three.js）· 下載 星表 ${ms(load.data.stars)}、日月蝕表 ${ms(load.data.eclipses)}、層高 ${ms(load.data.heights)} · 從建立天空算起：shader 編譯 ${ms(load.compileMs)}（平行編譯 ${load.parallelCompile ? '有' : '沒有'}）、完整天空就緒 ${ms(load.readyMs)}、第一幀 ${ms(load.firstFrameMs)}、星星開始淡入 ${ms(load.starsMs)}`].join('\n');
+      return { device, rows, load, markdown: md };
+    }
+    // tiers=mobile,minimal: measure only these tiers (a slow phone takes about 2 minutes a tier)
+    function benchTiers() {
+      const all = [...SKY_QUALITY_ORDER], want = (params.get('tiers') || '').split(',').filter((t) => all.includes(t));
+      return want.length ? all.filter((t) => want.includes(t)) : all;
+    }
+    function resultBox(text) {
+      const box = document.createElement('div');
+      box.style.cssText = 'position:fixed;inset:auto 14px 56px auto;max-width:min(640px,calc(100vw - 28px));background:var(--glass);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink);white-space:pre-wrap;z-index:5';
+      box.textContent = text;
+      document.body.appendChild(box);
+      return box;
+    }
+    async function showBench() {
+      const box = resultBox('效能量測中（約 20～60 秒，畫面會暫停）…');
+      await new Promise((r) => setTimeout(r, 300));
+      const res = await bench();
+      window.__skyLabBench = res;
+      await showResult(box, res);
+    }
+    // ?load=1: only the loading times of this page (sky.loadTimings), a few seconds instead of a minute;
+    // open it twice to see a cold and a warm shader cache. The sky loads as on a floor without a
+    // loading screen (quick sky first, the full one when compiled); the longest pauses are timed too.
+    async function showLoad() {
+      const box = resultBox('等天空載入完成…');
+      const gaps = [];
+      let last = performance.now(), watching = true;
+      const watch = () => { const t = performance.now(); if (t - last > 200) gaps.push(Math.round(t - last)); last = t; if (watching) requestAnimationFrame(watch); };
+      requestAnimationFrame(watch);
+      const t0 = performance.now();
+      while (performance.now() - t0 < 120000) {
+        const l = sky.loadTimings;
+        if (l.fullFrameMs != null && l.starsMs != null && Object.values(l.data).every((x) => x != null)) break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      await new Promise((r) => setTimeout(r, 1500));   // the fade-in, and the light's sky after it
+      watching = false;
+      const gl = renderer.getContext();
+      let gpu = '';
+      try { const ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''; } catch { /* restricted */ }
+      const load = sky.loadTimings, ms = (x) => (x == null ? '—' : `${x} ms`);
+      const device = { gpu, ua: navigator.userAgent, dpr: devicePixelRatio, detected: autoQuality, reason: profile.reason, memoryGB: profile.memoryGB, cores: navigator.hardwareConcurrency ?? null, quality: sky.qualityName, hidden: document.hidden };
+      load.pausesMs = gaps.sort((a, b) => b - a).slice(0, 6);
+      load.pageFirstFrameMs = load.firstFrameMs == null ? null : load.createdAt + load.firstFrameMs;
+      // the programs compiled, slowest first; `first`: before the first frame (what it waited for)
+      const shaders = shaderTimes && {
+        cold: shaderTimes.cold,
+        totalMs: Math.round(shaderTimes.list.reduce((x, r) => x + r.ms, 0)),
+        firstFrameMs: Math.round(shaderTimes.list.filter((r) => r.at <= (load.pageFirstFrameMs ?? Infinity)).reduce((x, r) => x + r.ms, 0)),
+        programs: shaderTimes.list.map((r) => ({ name: r.name, ms: Math.round(r.ms), at: r.at, first: r.at <= (load.pageFirstFrameMs ?? Infinity) }))
+          .sort((a, b) => b.ms - a.ms).slice(0, 20)
+      };
+      const shaderLine = shaders ? `\nshader（${shaders.cold ? '全部重新編譯' : '可能用到快取'}）：共 ${shaders.totalMs} ms，第一幀之前 ${shaders.firstFrameMs} ms・最慢：${shaders.programs.slice(0, 6).map((r) => `${r.name} ${r.ms}${r.first ? '＊' : ''}`).join('、')}（＊第一幀之前）` : '';
+      const markdown = `裝置：${gpu || '（瀏覽器不提供 GPU 名稱）'} · 畫質 ${sky.qualityName}（自動判定 ${autoQuality}：${deviceNote}）\n從頁面開始：第一幀 ${ms(load.pageFirstFrameMs)}・畫面停住超過 0.2 秒的地方 ${gaps.length ? load.pausesMs.map(ms).join('、') : '沒有'}\n載入：頁面開始後 ${ms(load.createdAt)} 建立天空（含下載 three.js）· 下載 星表 ${ms(load.data.stars)}、日月蝕表 ${ms(load.data.eclipses)}、層高 ${ms(load.data.heights)}\n從建立天空算起：shader 編譯 ${ms(load.compileMs)}（平行編譯 ${load.parallelCompile ? '有' : '沒有'}）、完整天空就緒 ${ms(load.readyMs)}、第一幀 ${ms(load.firstFrameMs)}、完整天空第一幀 ${ms(load.fullFrameMs)}、星星開始淡入 ${ms(load.starsMs)}${shaderLine}`;
+      await showResult(box, { kind: 'load', device, load, shaders, markdown });
+    }
+    async function showResult(box, res) {
+      box.textContent = res.markdown + '\n\n';
+      const copy = document.createElement('button');
+      copy.textContent = '複製結果'; copy.onclick = () => navigator.clipboard?.writeText(res.markdown + '\n\n' + JSON.stringify(res.device));
+      const close = document.createElement('button');
+      close.textContent = '關閉'; close.style.marginLeft = '6px'; close.onclick = () => box.remove();
+      box.append(copy, close);
+      // ?report=/path: also POST the result back to the server that served the page (same site only),
+      // for measuring on another device without copying text off it
+      const rep = params.get('report');
+      if (rep && /^\/(?!\/)/.test(rep)) {
+        try {
+          const r = await fetch(rep, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(res) });
+          box.append(document.createTextNode(r.ok ? '　結果已送回。' : `　送回失敗（${r.status}），請按「複製結果」。`));
+        } catch { box.append(document.createTextNode('　送回失敗，請按「複製結果」。')); }
+      }
+    }
+    if (params.get('bench') === '1') setTimeout(showBench, 800);
+    else if (params.get('load') === '1') showLoad();
+    $('benchBtn').addEventListener('click', () => showBench());
+
+    // the shared data: the constellations need the real catalogue, the next eclipse the NASA table
+    await Promise.allSettled(skyParts);   // every file, even if one fails (the stars may still arrive)
+    applyConstellations();
+    nextEclCache.key = -1;
+
+    // ── automation hooks (screenshots, regression checks) ───────────────────
+    window.__skyLab = {
+      bench, showBench, freeze, urlState, syncUrl,
+      sky, clock, camera, starStats,
+      setPreset: selectPreset,
+      setHour(h) { clock.setHours(h); clock.setSpeed(0); speed = 0; markSpeed(); },
+      setMs(ms) { clock.setMs(ms); clock.setSpeed(0); speed = 0; markSpeed(); },
+      jst: jstToMs,
+      setStars(mode) { sky.setStarMode(mode); applyConstellations(); },
+      setLines(on) { $('lines').checked = on; applyConstellations(); },
+      jumpEclipse,
+      setSlab(m) { $('slab').value = m; applyStack(); },
+      setAtmosphereFollowsStack(on) { $('atmoStack').checked = on; applyStack(); },
+      setEnv(on) { $('env').checked = on; sky.setEnvironment(on); },
+      setRefraction(on) { $('refr').checked = on; sky.setRefraction(on); },
+      setPlanets(on) { $('planets').checked = on; sky.setPlanets(on); },
+      setFogSpec,
+      setFloor,
+      setTwinkle(x) { $('twinkle').checked = x > 0; sky.setTwinkle(x); },
+      setReduceFlicker(on) { $('calm').value = on === 'auto' ? 'auto' : on ? 'on' : 'off'; sky.setReduceFlicker(on); showCalm(); },
+      setNightVision(on) { $('nightVision').checked = on; sky.setNightVision(on); },
+      updateLabels,
+      setView,
+      look(yawDeg, pitchDeg) { ctl.yaw = THREE.MathUtils.degToRad(yawDeg); ctl.pitch = THREE.MathUtils.degToRad(pitchDeg); },
+      /** Render one frame now and return it as a PNG data URL (for screenshot sets). */
+      capture() {
+        renderFrame(0); updateLabels();
+        const out = document.createElement('canvas');
+        out.width = canvas.width; out.height = canvas.height;
+        const g = out.getContext('2d');
+        g.drawImage(canvas, 0, 0);
+        if ($('lines').checked) {
+          const k = canvas.width / innerWidth;
+          g.font = `${Math.round(12 * k)}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+          g.textBaseline = 'middle'; g.shadowColor = '#000'; g.shadowBlur = 4 * k;
+          labelDefs.forEach((d, i) => {
+            const el = $('lbl' + i);
+            if (el.style.display === 'none') return;
+            g.fillStyle = d.kind === 'earth' ? '#ffd38a' : d.kind === 'ruby' ? '#ff9a8a' : '#bff3ff';
+            g.fillText(d.text, (parseFloat(el.style.left) + 8) * k, parseFloat(el.style.top) * k);
+          });
+        }
+        return out.toDataURL('image/png');
+      },
+      hideUi(v = true) { for (const id of ['panel', 'help', 'fps']) $(id).style.display = v ? 'none' : ''; },
+      get fps() { return fps; },
+      get info() { return { ...sky.describe(), calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; }
+    };
+  </script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
+</body>
+</html>

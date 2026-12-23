@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kirito Multi-Form 3D Avatar Lab — SAO 100 Floors Shared Asset</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      --bg: #0c121e;
+      --panel: rgba(13, 20, 34, 0.88);
+      --border: rgba(110, 214, 184, 0.30);
+      --accent: #39d8a5;
+      --amber: #f3b54a;
+      --text: #e9eff8;
+      --muted: #93a4bd;
+      --btn: rgba(255, 255, 255, 0.06);
+      --btn-hover: rgba(57, 216, 165, 0.22);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #1c2944 0%, #0b111d 72%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, 'Microsoft JhengHei', sans-serif;
+      user-select: none;
+    }
+    #stage { position: fixed; inset: 0; }
+    canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+
+    .hud {
+      position: fixed; top: 14px; left: 14px;
+      width: min(355px, calc(100vw - 28px));
+      max-height: calc(100vh - 28px);
+      display: flex; flex-direction: column; gap: 10px;
+      padding: 14px 15px; border-radius: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      overflow-y: auto; z-index: 10;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+    }
+    .hdr { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .hdr h1 { margin: 0; font-size: 16px; letter-spacing: 0.4px; color: #fff; }
+    .badge {
+      font-size: 11px; padding: 2px 7px; border-radius: 999px;
+      background: rgba(57, 216, 165, 0.16); color: var(--accent);
+      border: 1px solid rgba(57, 216, 165, 0.45);
+      white-space: nowrap;
+    }
+    .sec {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 8px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .sec-title {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.9px;
+      color: var(--muted); display: flex; justify-content: space-between;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 5px; }
+    button, select {
+      font: inherit; font-size: 12px; color: var(--text);
+      background: var(--btn);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 6px; padding: 5px 8px;
+      cursor: pointer; transition: background 0.14s, border-color 0.14s;
+    }
+    select { background: #141e31; flex: 1; min-width: 115px; }
+    button:hover { background: var(--btn-hover); border-color: var(--accent); }
+    button.active {
+      background: rgba(57, 216, 165, 0.28);
+      border-color: var(--accent); color: #fff; font-weight: 600;
+    }
+    button.dual.active {
+      background: rgba(243, 181, 74, 0.26);
+      border-color: var(--amber); color: #fff;
+    }
+    .clip-btn { flex: 1 0 auto; font-size: 11.5px; padding: 4px 7px; }
+    label.ctrl {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; font-size: 12px; color: var(--muted);
+    }
+    input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+    .status-bar {
+      position: fixed; right: 14px; top: 14px; z-index: 10;
+      padding: 10px 13px; border-radius: 10px;
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      font-size: 12px; line-height: 1.55; max-width: 300px;
+    }
+    .status-bar b { color: var(--accent); }
+    .cam-bar {
+      position: fixed; right: 14px; bottom: 14px; z-index: 10;
+      display: flex; flex-wrap: wrap; gap: 6px;
+      padding: 8px 10px; border-radius: 10px;
+      background: var(--panel); border: 1px solid var(--border);
+    }
+    pre.code-snip {
+      margin: 0; padding: 8px; border-radius: 6px;
+      background: rgba(0, 0, 0, 0.42); color: #bfe8da;
+      font-size: 10.5px; line-height: 1.4; overflow-x: auto; user-select: text;
+    }
+    @media (max-width: 720px) {
+      .hud { top: auto; bottom: 0; left: 0; width: 100%; max-height: 44vh; border-radius: 12px 12px 0 0; }
+      .status-bar { font-size: 11px; max-width: calc(100vw - 28px); }
+      .cam-bar { top: 14px; bottom: auto; left: 14px; right: auto; display: none; }
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../../demos/floor-041/three.module.min.js",
+      "three/addons/loaders/GLTFLoader.js": "../../demos/floor-010/vendor/loaders/GLTFLoader.js",
+      "three/addons/libs/meshopt_decoder.module.js": "../../demos/floor-010/vendor/libs/meshopt_decoder.module.js"
+    }
+  }
+  </script>
+  <meta name="description" content="SAO 100 Floors 跨層共用 46 骨角色與 71 組動作庫互動實驗室：單手劍、二刀流、星爆氣流斬、聖騎士重盾、轉移結晶與 Hitstop 即時檢視。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/shared/avatar/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/shared/avatar/" />
+  <meta property="og:title" content="Kirito Multi-Form 3D Avatar Lab v2.0.0 — 71 動作庫與 8 款兵器" />
+  <meta property="og:description" content="SAO 100 Floors 跨層共用 46 骨角色與 71 組動作庫互動實驗室：單手劍、二刀流、星爆氣流斬、聖騎士重盾、轉移結晶與 Hitstop 即時檢視。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Kirito Multi-Form 3D Avatar Lab v2.0.0 — 71 動作庫與 8 款兵器" />
+  <meta name="twitter:description" content="SAO 100 Floors 跨層共用 46 骨角色與 71 組動作庫互動實驗室：單手劍、二刀流、星爆氣流斬、聖騎士重盾、轉移結晶與 Hitstop 即時檢視。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Kirito Multi-Form 3D Avatar Lab v2.0.0 — 71 動作庫與 8 款兵器","url":"https://waterdolphinkiller.github.io/sao-100-floors/shared/avatar/","description":"SAO 100 Floors 跨層共用 46 骨角色與 71 組動作庫互動實驗室：單手劍、二刀流、星爆氣流斬、聖騎士重盾、轉移結晶與 Hitstop 即時檢視。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+</head>
+<body>
+  <div id="stage"></div>
+
+  <aside class="hud">
+      <a href="./library.html" style="color:#83eafa">← 角色素材庫</a>
+    <div class="hdr">
+      <h1>桐人多形態共用骨架實驗室</h1>
+      <span class="badge" id="rigBadge">Loading...</span>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title"><span>形態 / 骨架引擎</span></div>
+      <div class="row" id="formRow">
+        <button data-form="relaxed" class="active">1 常服收劍</button>
+        <button data-form="combat">2 單劍戰備</button>
+        <button data-form="dual" class="dual">3 二刀流</button>
+      </div>
+      <div class="row" id="rigRow">
+        <button data-rig="46" class="active">46 骨全配版</button>
+        <button data-rig="11">11 骨降級相容版</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title"><span>共用武器庫（自動對齊劍鍔軸 & 握點）</span></div>
+      <div class="row">
+        <select id="mainWepSel" title="Main Hand (Right)">
+          <option value="elucidator" selected>Elucidator（闡釋者）</option>
+          <option value="straight_sword">Anneal Blade / Straight Sword（直劍）</option>
+          <option value="dark_repulser">Dark Repulser（逐闇者）</option>
+          <option value="lambent_light">Lambent Light（閃爍之光）</option>
+          <option value="rapier">Fine Steel Rapier（細劍）</option>
+          <option value="crimson_katana">Crimson Katana（緋紅打刀）</option>
+          <option value="battleaxe">Heavy Battleaxe（艾基爾雙手戰斧）</option>
+          <option value="polyhedron_crystal">Polyhedron Crystal（轉移/回復結晶）</option>
+          <option value="">無武器</option>
+        </select>
+        <select id="offWepSel" title="Off Hand (Left / Forearm)">
+          <option value="dark_repulser" selected>Dark Repulser（逐闇者）</option>
+          <option value="paladin_shield">Liberator Paladin Shield（血盟聖騎士大盾）</option>
+          <option value="elucidator">Elucidator（闡釋者）</option>
+          <option value="straight_sword">Anneal Blade / Straight Sword（直劍）</option>
+          <option value="lambent_light">Lambent Light（閃爍之光）</option>
+          <option value="rapier">Fine Steel Rapier（細劍）</option>
+          <option value="crimson_katana">Crimson Katana（緋紅打刀）</option>
+          <option value="polyhedron_crystal">Polyhedron Crystal（結晶道具）</option>
+          <option value="">無副手裝備</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title"><span>移動循環 & 位移 (Locomotion)</span><span id="cntLoco"></span></div>
+      <div class="row" id="locoBtns"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title"><span>單手劍戰鬥與通用系統 (Combat)</span><span id="cntCombat"></span></div>
+      <div class="row" id="combatBtns"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title"><span>全武器流派劍技與重盾 (Weapon Styles)</span><span id="cntStyles"></span></div>
+      <div class="row" id="styleBtns"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title"><span>二刀流 & 星爆氣流斬 (Dual Blades)</span><span id="cntDual"></span></div>
+      <div class="row" id="dualBtns"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title"><span>結晶消耗、異常狀態與起身 (Survival)</span><span id="cntSurvival"></span></div>
+      <div class="row" id="survivalBtns"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title"><span>艾恩葛朗特日常互動與生活 (Emotes & Life)</span><span id="cntEmotes"></span></div>
+      <div class="row" id="emoteBtns"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title"><span>播放控制 & 骨架診斷</span></div>
+      <label class="ctrl">
+        <span>速度</span>
+        <input type="range" id="speedRange" min="0.1" max="2.0" step="0.05" value="1.0" />
+        <span id="speedVal">1.00x</span>
+      </label>
+      <div class="row">
+        <button id="pauseBtn">暫停 / 繼續</button>
+        <button id="hitstopBtn">頓幀 Hitstop (120ms)</button>
+        <button id="autoStyleBtn" class="active" title="點擊全武器流派時自動切換對應武器/大盾">流派自動配裝</button>
+        <button id="skelBtn">顯示骨骼線框</button>
+        <button id="propsBtn" class="active">輔助道具（椅/欄/牆）</button>
+        <button id="trailBtn" class="active">刀光軌跡</button>
+      </div>
+      <pre class="code-snip">import { loadKiritoAvatar } from '../../shared/avatar/kirito-rig.js';
+const kirito = await loadKiritoAvatar({ form: 'combat' });
+scene.add(kirito.group); // 71 動作＋8 武器＋盾牌/結晶＋AVATAR v2</pre>
+    </div>
+  </aside>
+
+  <div class="status-bar" id="statusBar">
+    <div>狀態：<b id="stAction">Idle</b> · v2 ID：<b id="stAcal">M01</b> · 形態：<b id="stForm">relaxed</b></div>
+    <div>右手掛點：<b id="stRight">Back</b> · 左手掛點：<b id="stLeft">Off</b></div>
+    <div>版本：<b id="stVer">2.0.0</b> · 捷徑：<b>1/2/3</b> · <b>J/K/L</b> · <b>Q</b> 星爆 · <b>Space</b> 翻滾</div>
+  </div>
+
+  <div class="cam-bar">
+    <button data-cam="front">正面全身</button>
+    <button data-cam="side">側面檢視</button>
+    <button data-cam="back">背後雙劍鞘</button>
+    <button data-cam="handR">右手握柄特寫</button>
+    <button data-cam="handL">左手握柄特寫</button>
+    <button data-cam="foreL">左小臂大盾</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { loadKiritoAvatar, CLIP_CATALOG, CLIP_TO_ACAL_ID } from './kirito-rig.js';
+
+    const stage = document.getElementById('stage');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    stage.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x0c121e, 9, 26);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 60);
+
+    // Three-point SAO Aincrad studio lighting
+    scene.add(new THREE.HemisphereLight(0xaad5ff, 0x202636, 1.05));
+    const keyLight = new THREE.DirectionalLight(0xfff4e0, 2.2);
+    keyLight.position.set(3.5, 5.2, 4.0);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far = 16;
+    const d = 2.6;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x4be3bd, 1.15);
+    rimLight.position.set(-3.2, 2.8, -3.5);
+    scene.add(rimLight);
+
+    // Ground platform & spatial reference grid
+    const floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.2, 3.35, 0.12, 48),
+      new THREE.MeshStandardMaterial({ color: 0x162033, roughness: 0.72, metalness: 0.18 })
+    );
+    floor.position.y = -0.06;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(10, 20, 0x39d8a5, 0x1f2b40);
+    grid.position.y = 0.002;
+    grid.material.transparent = true;
+    grid.material.opacity = 0.42;
+    scene.add(grid);
+
+    // Contextual Props (shown when LeanWall / LeanRail / SitBench emotes play)
+    const propsGroup = new THREE.Group();
+    scene.add(propsGroup);
+    const propMat = new THREE.MeshStandardMaterial({ color: 0x4b3b2f, roughness: 0.75, metalness: 0.15 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x364152, roughness: 0.85, metalness: 0.08 });
+
+    const benchMesh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.38, 0.38), propMat);
+    benchMesh.position.set(0, 0.19, -0.24);
+    benchMesh.castShadow = benchMesh.receiveShadow = true;
+    benchMesh.visible = false;
+    propsGroup.add(benchMesh);
+
+    const railGroup = new THREE.Group();
+    const railTop = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.10), propMat);
+    railTop.position.set(0, 0.85, 0.29);
+    const railPostL = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 12), stoneMat);
+    railPostL.position.set(0.62, 0.425, 0.29);
+    const railPostR = railPostL.clone();
+    railPostR.position.x = -0.62;
+    railGroup.add(railTop, railPostL, railPostR);
+    railGroup.visible = false;
+    propsGroup.add(railGroup);
+
+    const wallMesh = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.2, 0.35), stoneMat);
+    // Front face rests at z = -0.415 so leaned back & propped heel touch the masonry flush without sinking inside!
+    wallMesh.position.set(0, 1.1, -0.59);
+    wallMesh.castShadow = wallMesh.receiveShadow = true;
+    wallMesh.visible = false;
+    propsGroup.add(wallMesh);
+
+    // Lightweight real-time sword blade trail ribbon (for Swing / StarburstStream)
+    const MAX_TRAIL = 18;
+    const trailGeo = new THREE.BufferGeometry();
+    const trailPositions = new Float32Array((MAX_TRAIL - 1) * 6 * 3);
+    trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+    const trailMesh = new THREE.Mesh(
+      trailGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0x62f5d0, transparent: true, opacity: 0.42,
+        side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+      })
+    );
+    trailMesh.frustumCulled = false;
+    scene.add(trailMesh);
+    const trailHistory = [];
+
+    // Avatar runtime state
+    let avatar = null;
+    let skeletonHelper = null;
+    let showProps = true;
+    let showTrail = true;
+    let autoStyleWeapon = true;
+    let paused = false;
+    let playRate = 1.0;
+    let currentLoco = 'Idle';
+    let locoPhase = 0;
+
+    function renderIfPaused() {
+      if (paused) renderer.render(scene, camera);
+    }
+
+    // Orbit camera state
+    const orbit = { theta: 0.36, phi: 1.32, radius: 2.85, target: new THREE.Vector3(0, 0.92, 0) };
+    function applyOrbit() {
+      const sp = Math.sin(orbit.phi);
+      camera.position.set(
+        orbit.target.x + orbit.radius * sp * Math.sin(orbit.theta),
+        orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+        orbit.target.z + orbit.radius * sp * Math.cos(orbit.theta)
+      );
+      camera.lookAt(orbit.target);
+      renderIfPaused();
+    }
+    applyOrbit();
+
+    let drag = null;
+    renderer.domElement.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; });
+    window.addEventListener('pointerup', () => { drag = null; });
+    window.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      orbit.theta -= (e.clientX - drag.x) * 0.008;
+      orbit.phi = THREE.MathUtils.clamp(orbit.phi - (e.clientY - drag.y) * 0.007, 0.25, 2.55);
+      drag = { x: e.clientX, y: e.clientY };
+      applyOrbit();
+    });
+    renderer.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      orbit.radius = THREE.MathUtils.clamp(orbit.radius + e.deltaY * 0.0022, 0.28, 7.0);
+      applyOrbit();
+    }, { passive: false });
+
+    function syncPropsVisibility(clipName) {
+      benchMesh.visible = showProps && clipName === 'SitBench';
+      railGroup.visible = showProps && clipName === 'LeanRail';
+      wallMesh.visible = showProps && clipName === 'LeanWall';
+    }
+
+    async function mountAvatar(force11Bone = false) {
+      if (avatar) {
+        scene.remove(avatar.group);
+        avatar.dispose();
+        avatar = null;
+      }
+      if (skeletonHelper) {
+        scene.remove(skeletonHelper);
+        skeletonHelper = null;
+      }
+      trailHistory.length = 0;
+
+      const form = document.querySelector('#formRow button.active')?.dataset.form || 'relaxed';
+      const mainWep = document.getElementById('mainWepSel').value || null;
+      const offWep = document.getElementById('offWepSel').value || null;
+
+      avatar = await loadKiritoAvatar({
+        targetHeight: 1.74,
+        form,
+        weaponPreset: mainWep,
+        offhandPreset: offWep,
+        forceFallback: force11Bone
+      });
+      if (!avatar) return;
+      scene.add(avatar.group);
+
+      const helperTarget = avatar.model || avatar.group;
+      skeletonHelper = new THREE.SkeletonHelper(helperTarget);
+      skeletonHelper.visible = document.getElementById('skelBtn').classList.contains('active');
+      scene.add(skeletonHelper);
+
+      document.getElementById('rigBadge').textContent = avatar.rigMode === '46-bone' ? '46 骨全配' : '11 骨降級';
+      document.querySelectorAll('#rigRow button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.rig === (force11Bone ? '11' : '46'));
+      });
+      updateStatus();
+    }
+
+    function updateStatus() {
+      if (!avatar) return;
+      const st = avatar.getState();
+      document.getElementById('stAction').textContent = st.activeAction || currentLoco;
+      document.getElementById('stAcal').textContent = st.acalId || '—';
+      document.getElementById('stVer').textContent = st.version || '2.0.0';
+      document.getElementById('stForm').textContent = st.form;
+      const rText = st.rightProp
+        ? `${st.rightProp} (Back: ${st.rightWeapon || 'none'})`
+        : (st.rightInHand ? `Hand.R (${st.rightWeapon || 'none'})` : `Back (${st.rightWeapon || 'none'})`);
+      document.getElementById('stRight').textContent = rText;
+      const leftSocketTag = st.leftWeapon === 'paladin_shield' ? 'Forearm.L' : 'Hand.L';
+      document.getElementById('stLeft').textContent = st.leftInHand
+        ? `${leftSocketTag} (${st.leftWeapon || 'none'})`
+        : (st.holsteredForAction && st.leftWeapon ? `Back (${st.leftWeapon})` : (st.form === 'dual' ? 'Back' : (st.leftWeapon === 'paladin_shield' ? 'Forearm.L (idle)' : 'Off')));
+      document.querySelectorAll('#formRow button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.form === st.form);
+      });
+    }
+
+    const STYLE_AUTO_PRESETS = {
+      RapierFlurry: { right: 'lambent_light' },
+      IaidoSlash:   { right: 'crimson_katana' },
+      AxeHeavyCleave: { right: 'battleaxe' },
+      ShieldGuard:  { right: 'elucidator', left: 'paladin_shield' },
+      ShieldBash:   { right: 'elucidator', left: 'paladin_shield' }
+    };
+
+    function setActiveClipButton(name) {
+      document.querySelectorAll('.clip-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.clip === name);
+      });
+    }
+
+    function buildClipButtons() {
+      const sections = [
+        ['locoBtns', 'cntLoco', CLIP_CATALOG.locomotion, false],
+        ['combatBtns', 'cntCombat', CLIP_CATALOG.combat, false],
+        ['styleBtns', 'cntStyles', CLIP_CATALOG.styles, false],
+        ['dualBtns', 'cntDual', CLIP_CATALOG.dual, true],
+        ['survivalBtns', 'cntSurvival', CLIP_CATALOG.survival, false],
+        ['emoteBtns', 'cntEmotes', CLIP_CATALOG.emotes, false]
+      ];
+      for (const [id, countId, names, isDual] of sections) {
+        const host = document.getElementById(id);
+        const cntEl = document.getElementById(countId);
+        if (cntEl) cntEl.textContent = `${names.length} clips`;
+        host.innerHTML = '';
+        for (const name of names) {
+          const acal = CLIP_TO_ACAL_ID[name];
+          const btn = document.createElement('button');
+          btn.className = `clip-btn${isDual ? ' dual' : ''}`;
+          btn.dataset.clip = name;
+          btn.textContent = name;
+          if (acal) btn.title = `AVATAR v2 ${acal} · ${name}`;
+          if (name === 'Idle') btn.classList.add('active');
+          btn.addEventListener('click', async () => {
+            if (autoStyleWeapon && STYLE_AUTO_PRESETS[name] && avatar) {
+              const p = STYLE_AUTO_PRESETS[name];
+              if (p.right && avatar.getState().rightWeapon !== p.right) {
+                document.getElementById('mainWepSel').value = p.right;
+                await avatar.equipWeapon(p.right, 'right');
+              }
+              if (p.left && avatar.getState().leftWeapon !== p.left) {
+                document.getElementById('offWepSel').value = p.left;
+                await avatar.equipWeapon(p.left, 'left');
+              }
+            }
+            triggerClip(name);
+            renderIfPaused();
+          });
+          host.appendChild(btn);
+        }
+      }
+    }
+
+    const LOOPING_LOCO_CLIPS = new Set(['Idle', 'Walk', 'Run', 'Sprint', 'Wade', 'Jump']);
+    function triggerClip(name) {
+      if (!avatar) return;
+      setActiveClipButton(name);
+      syncPropsVisibility(name);
+
+      if (CLIP_CATALOG.locomotion.includes(name)) {
+        if (LOOPING_LOCO_CLIPS.has(name)) {
+          currentLoco = name;
+          avatar.setEmote(null);
+        } else {
+          currentLoco = 'Idle';
+          avatar.playAction(name, { timeScale: 1.0 });
+        }
+      } else if (CLIP_CATALOG.emotes.includes(name)) {
+        currentLoco = 'Idle';
+        avatar.setEmote(name);
+      } else {
+        currentLoco = 'Idle';
+        if (name === 'DrawSword') avatar.setForm('combat', { animate: true });
+        else if (name === 'SheatheSword') avatar.setForm('relaxed', { animate: true });
+        else if (name === 'DualDraw') avatar.setForm('dual', { animate: true });
+        else if (name === 'DualSheathe') avatar.setForm('relaxed', { animate: true });
+        else if (name === 'CombatIdle') avatar.setForm('combat', { animate: false });
+        else if (name === 'DualIdle') avatar.setForm('dual', { animate: false });
+        else {
+          if (CLIP_CATALOG.dual.includes(name)) avatar.setForm('dual', { animate: false });
+          else if (!CLIP_CATALOG.survival.includes(name) && avatar.getState().form === 'relaxed') {
+            avatar.setForm('combat', { animate: false });
+          }
+          avatar.playAction(name, { timeScale: 1.0 });
+        }
+      }
+      document.querySelectorAll('#formRow button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.form === avatar.getState().form);
+      });
+      updateStatus();
+    }
+
+    function snapCamera(preset) {
+      if (!avatar) return;
+      avatar.group.updateMatrixWorld(true);
+      if (preset === 'front') {
+        orbit.theta = 0.25; orbit.phi = 1.32; orbit.radius = 2.75;
+        orbit.target.set(0, 0.90, 0);
+      } else if (preset === 'side') {
+        orbit.theta = 1.48; orbit.phi = 1.34; orbit.radius = 2.75;
+        orbit.target.set(0, 0.88, 0);
+      } else if (preset === 'back') {
+        orbit.theta = Math.PI - 0.25; orbit.phi = 1.28; orbit.radius = 2.4;
+        orbit.target.set(0, 1.05, 0);
+      } else if (preset === 'handR' && avatar.rightHandSocket) {
+        const p = new THREE.Vector3();
+        avatar.rightHandSocket.getWorldPosition(p);
+        orbit.target.copy(p);
+        orbit.theta = 0.45; orbit.phi = 1.18; orbit.radius = 0.52;
+      } else if (preset === 'handL' && avatar.leftHandSocket) {
+        const p = new THREE.Vector3();
+        avatar.leftHandSocket.getWorldPosition(p);
+        orbit.target.copy(p);
+        orbit.theta = -0.45; orbit.phi = 1.18; orbit.radius = 0.52;
+      } else if (preset === 'foreL' && avatar.leftForeArmSocket) {
+        const p = new THREE.Vector3();
+        avatar.leftForeArmSocket.getWorldPosition(p);
+        orbit.target.copy(p);
+        orbit.theta = -0.62; orbit.phi = 1.24; orbit.radius = 0.85;
+      }
+      applyOrbit();
+    }
+
+    buildClipButtons();
+
+    document.querySelectorAll('#formRow button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!avatar) return;
+        currentLoco = 'Idle';
+        syncPropsVisibility('');
+        document.querySelectorAll('#formRow button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        avatar.setForm(btn.dataset.form, { animate: true });
+        updateStatus();
+      });
+    });
+
+    document.querySelectorAll('#rigRow button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#rigRow button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        mountAvatar(btn.dataset.rig === '11');
+      });
+    });
+
+    document.getElementById('mainWepSel').addEventListener('change', (e) => {
+      avatar?.equipWeapon(e.target.value || null, 'right').then(() => { updateStatus(); renderIfPaused(); });
+    });
+    document.getElementById('offWepSel').addEventListener('change', (e) => {
+      avatar?.equipWeapon(e.target.value || null, 'left').then(() => { updateStatus(); renderIfPaused(); });
+    });
+
+    document.getElementById('speedRange').addEventListener('input', (e) => {
+      playRate = parseFloat(e.target.value);
+      document.getElementById('speedVal').textContent = `${playRate.toFixed(2)}x`;
+    });
+    document.getElementById('pauseBtn').addEventListener('click', (e) => {
+      paused = !paused;
+      e.target.classList.toggle('active', paused);
+    });
+    document.getElementById('hitstopBtn').addEventListener('click', () => {
+      avatar?.triggerHitstop(0.12);
+    });
+    document.getElementById('autoStyleBtn').addEventListener('click', (e) => {
+      autoStyleWeapon = !e.target.classList.contains('active');
+      e.target.classList.toggle('active', autoStyleWeapon);
+    });
+    document.getElementById('skelBtn').addEventListener('click', (e) => {
+      const on = !e.target.classList.contains('active');
+      e.target.classList.toggle('active', on);
+      if (skeletonHelper) skeletonHelper.visible = on;
+      renderIfPaused();
+    });
+    document.getElementById('propsBtn').addEventListener('click', (e) => {
+      showProps = !e.target.classList.contains('active');
+      e.target.classList.toggle('active', showProps);
+      syncPropsVisibility(avatar?.getState().activeAction || '');
+      renderIfPaused();
+    });
+    document.getElementById('trailBtn').addEventListener('click', (e) => {
+      showTrail = !e.target.classList.contains('active');
+      e.target.classList.toggle('active', showTrail);
+      trailMesh.visible = showTrail;
+      renderIfPaused();
+    });
+
+    document.querySelectorAll('.cam-bar button').forEach((btn) => {
+      btn.addEventListener('click', () => snapCamera(btn.dataset.cam));
+    });
+
+    window.addEventListener('keydown', (e) => {
+      // RFC-0004 #376 focus guard: ignore global hotkeys when form controls hold focus
+      const ae = document.activeElement;
+      if (ae && (['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName) || ae.isContentEditable)) return;
+      const k = e.key.toLowerCase();
+      if (k === '1') document.querySelector('#formRow button[data-form="relaxed"]').click();
+      else if (k === '2') document.querySelector('#formRow button[data-form="combat"]').click();
+      else if (k === '3') document.querySelector('#formRow button[data-form="dual"]').click();
+      else if (k === 'j') triggerClip('Slash1');
+      else if (k === 'k') triggerClip('Slash2');
+      else if (k === 'l') triggerClip('Slash3');
+      else if (k === 'q') triggerClip('StarburstStream');
+      else if (k === 'p') triggerClip('Parry');
+      else if (k === ' ') { e.preventDefault(); triggerClip('DodgeRoll'); }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderIfPaused();
+    });
+
+    const tmpBase = new THREE.Vector3();
+    const tmpTip = new THREE.Vector3();
+    function updateTrail(activeClip) {
+      const swinging = showTrail && avatar && (
+        /Slash|Skill|Starburst|ParryDeflect|RapierFlurry|IaidoSlash|AxeHeavyCleave|ShieldBash/.test(activeClip || '')
+      );
+      if (!swinging) {
+        if (trailHistory.length > 0) trailHistory.shift();
+      } else {
+        const seg = avatar.getBladeWorldSegment('right', tmpBase, tmpTip);
+        if (seg) {
+          trailHistory.push({ base: seg.base.clone(), tip: seg.tip.clone() });
+          if (trailHistory.length > MAX_TRAIL) trailHistory.shift();
+        }
+      }
+
+      const arr = trailPositions;
+      arr.fill(0);
+      for (let i = 0; i < trailHistory.length - 1; i++) {
+        const a = trailHistory[i];
+        const b = trailHistory[i + 1];
+        const o = i * 18;
+        arr[o + 0] = a.base.x; arr[o + 1] = a.base.y; arr[o + 2] = a.base.z;
+        arr[o + 3] = a.tip.x;  arr[o + 4] = a.tip.y;  arr[o + 5] = a.tip.z;
+        arr[o + 6] = b.tip.x;  arr[o + 7] = b.tip.y;  arr[o + 8] = b.tip.z;
+        arr[o + 9] = a.base.x; arr[o + 10] = a.base.y; arr[o + 11] = a.base.z;
+        arr[o + 12] = b.tip.x; arr[o + 13] = b.tip.y; arr[o + 14] = b.tip.z;
+        arr[o + 15] = b.base.x; arr[o + 16] = b.base.y; arr[o + 17] = b.base.z;
+      }
+      trailGeo.attributes.position.needsUpdate = true;
+    }
+
+    let prevMs = performance.now();
+    function tick(nowMs) {
+      requestAnimationFrame(tick);
+      const rawDt = Math.min(0.05, (nowMs - prevMs) * 0.001);
+      prevMs = nowMs;
+      if (paused) return;
+      const dt = rawDt * playRate;
+
+      if (avatar) {
+        const speedMap = { Idle: 0, Walk: 0.35, Run: 0.72, Sprint: 1.15, Wade: 0.42, Jump: 0.5 };
+        const spd = speedMap[currentLoco] ?? 0;
+        locoPhase += dt * (spd > 0.8 ? 11.5 : 7.8);
+        avatar.update(dt, {
+          speed: spd,
+          walkPhase: locoPhase,
+          wade: currentLoco === 'Wade',
+          grounded: currentLoco !== 'Jump'
+        });
+        const st = avatar.getState();
+        updateTrail(st.activeAction);
+        updateStatus();
+      }
+      renderer.render(scene, camera);
+    }
+
+    // Expose deterministic lab handle for Playwright & developer debugging
+    window.__AVATAR_LAB__ = {
+      getAvatar: () => avatar,
+      triggerClip,
+      snapCamera,
+      mountAvatar,
+      equipWeapon: (presetId, side = 'right') => avatar?.equipWeapon(presetId, side),
+      dispatchAction: (id, set) => avatar?.dispatchAction(id, set),
+      triggerHitstop: (sec = 0.12) => avatar?.triggerHitstop(sec),
+      setForm: (f) => avatar?.setForm(f, { animate: false }),
+      setPaused: (p) => { paused = !!p; },
+      stepTime: (sec) => {
+        if (!avatar) return;
+        avatar.update(sec, { speed: 0, walkPhase: 0, wade: false, grounded: true });
+        renderer.render(scene, camera);
+      }
+    };
+
+    await mountAvatar(false);
+    requestAnimationFrame(tick);
+  </script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
+</body>
+</html>

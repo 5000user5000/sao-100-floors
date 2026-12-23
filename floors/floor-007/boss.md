@@ -52,6 +52,9 @@ human_curator: "@kttcat"
 ### Phase 3（HP 25% ～ 0%：熔火狂暴）
 鱗片縫隙透出熔光，吐息間隔縮短、威壓的視線改為連續點名兩人，飛行俯衝改為兩段。斷腳不再低頭，改以狂暴掃尾反制集火前腳的隊伍。最後一條血的容錯考驗是視線紀律與分散站位，不是輸出量；被暈眩在吐息路徑上的人，隊友必須第一時間拖離或以盾牆掩護。
 
+## 抗火需求
+無抗火裝打不贏 Boss（硬門檻）。賭場版披風800 VC、特里布拉版0.85替代來源不靠賭。料理buff與披風疊加取較大不相乘。進場前明示缺口。
+
 ## 5. 攻略組經典戰術與翻車點
 
 - **推薦陣型**：坦組正面牽制並報吐息與凝視點名；Switch 輸出組在吐息空檔集火前腳，破勢低頭時全員轉火頭部；外圍組守籠門清甲蟲群；補給組站在石柱背風面，隨時準備拖離暈眩隊友。
@@ -74,7 +77,7 @@ boss_fsm_spec:
   dimensions_m: { length: 10.0, head_height: 4.0 }  # canon_anchor
   states:
     - id: "AIRBORNE_PATROL"
-      condition: "hp_pct > 30"
+      condition: "25 < hp_pct <= 60"  # 只在 Phase 2 首飛（60%~25%）啟動；Phase 1 地面威壓不啟動、Phase 3 狂暴飛行另計，不與 Phase 1 重疊
       mechanics: ["melee_unreachable", "aerial_fireball", "shadow_telegraph"]
       exit_trigger: "dive_slam_or_timer_end"
     - id: "DEADLY_GAZE_CAST"
@@ -102,3 +105,13 @@ boss_fsm_spec:
 
 ## 與封口費分支連動
 收封口費取得的破勢情報只給數值（前腳倍率、空檔秒數），不給飛行階段解法——情報有邊界，灰帽不賣沒人活著賣過的東西。
+
+## 7. Demo 實作狀態（誠實標示，2026-12-15 核對）
+
+| 規格招式 | Demo 狀態 |
+| :--- | :--- |
+| 火焰吐息、威壓的視線、爪擊、尾擊、斷腳破勢、飛行影子判落點 | 已做 |
+| Phase 2 俯衝吐息沿直線噴流掃過場地 | 未做：Demo 俯衝只有落地震波，沒有噴流判定 |
+| 四象限籠門釋放草原甲蟲群 | 未做：Demo 只有開門事件與狀態文字，沒有甲蟲實體與干擾邏輯 |
+| Boss 戰三階段動態音軌（audio.md §4） | 最小實作：soundscape.setBossPhase 接 phase 事件，Phase 2 疊程序化鐵鏈打擊層、Phase 3 降低底層曲音量並疊鼓與鈴鐺鏈（provisional）；ogg 為單一混音檔無分軌 stem，抽掉旋律的完整版未做 |
+| 威壓視線 20 級達標只緩速 | 程式分支已做，Demo 預設等級 15 碰不到；以 `?level=20` 可驗達標分支，門檻與等級帶對齊待維護者裁決 |

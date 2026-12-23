@@ -36,10 +36,14 @@ export async function getSharedModelSet() {
 }
 
 const ROLE_TUNE = {
-  player:        { envMap: 1.32, normalScale: 1.08, isWeapon: false, autoRig: true,  armLineBase: 0.100, armSlope: 0.21, relaxZ: 0.44, shoulderY: 0.77 },
-  ally:          { envMap: 1.35, normalScale: 1.08, isWeapon: false, autoRig: true,  armLineBase: 0.098, armSlope: 0.24, relaxZ: 0.48, shoulderY: 0.76 },
-  weapon_sword:  { envMap: 1.72, normalScale: 1.05, isWeapon: true,  autoRig: false },
-  weapon_rapier: { envMap: 1.78, normalScale: 1.05, isWeapon: true,  autoRig: false }
+  player:         { envMap: 1.32, normalScale: 1.08, isWeapon: false, autoRig: true,  armLineBase: 0.100, armSlope: 0.21, relaxZ: 0.44, shoulderY: 0.77 },
+  ally:           { envMap: 1.35, normalScale: 1.08, isWeapon: false, autoRig: true,  armLineBase: 0.098, armSlope: 0.24, relaxZ: 0.48, shoulderY: 0.76 },
+  npc_argo:       { envMap: 1.18, normalScale: 1.05, isWeapon: false, autoRig: true,  armLineBase: 0.112, armSlope: 0.24, relaxZ: 0.40, shoulderY: 0.76 },
+  npc_blacksmith: { envMap: 1.15, normalScale: 1.08, isWeapon: false, autoRig: true,  armLineBase: 0.128, armSlope: 0.22, relaxZ: 0.34, shoulderY: 0.76 },
+  weapon_sword:   { envMap: 1.72, normalScale: 1.05, isWeapon: true,  autoRig: false },
+  weapon_rapier:  { envMap: 1.78, normalScale: 1.05, isWeapon: true,  autoRig: false },
+  weapon_axe:     { envMap: 1.42, normalScale: 1.12, isWeapon: true,  autoRig: false },
+  weapon_nodachi: { envMap: 1.75, normalScale: 1.08, isWeapon: true,  autoRig: false }
 };
 
 function smoothstep(edge0, edge1, x) {
@@ -47,7 +51,7 @@ function smoothstep(edge0, edge1, x) {
   return t * t * (3 - 2 * t);
 }
 
-function enhancePbrMaterial(mat, role) {
+function enhancePbrMaterial(mat, role, tintHex = null, tintStrength = 0.28) {
   const cfg = ROLE_TUNE[role] || ROLE_TUNE.player;
   const maps = [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap, mat.aoMap];
   for (const tex of maps) {
@@ -61,6 +65,9 @@ function enhancePbrMaterial(mat, role) {
     mat.normalScale.set(cfg.normalScale, cfg.normalScale);
   }
   mat.envMapIntensity = cfg.envMap;
+  if (tintHex != null && mat.color) {
+    mat.color.lerp(new THREE.Color(tintHex), tintStrength);
+  }
   if (typeof mat.roughness === 'number' && !mat.roughnessMap) {
     mat.roughness = cfg.isWeapon ? 0.22 : 0.48;
   }
@@ -68,7 +75,7 @@ function enhancePbrMaterial(mat, role) {
   return mat;
 }
 
-function buildAutoSkinnedHumanoid(model, box, size, center, H, role) {
+function buildAutoSkinnedHumanoid(model, box, size, center, H, role, tintHex = null, tintStrength = 0.28) {
   const cfg = ROLE_TUNE[role] || ROLE_TUNE.player;
   const s = size.y > 0.001 ? H / size.y : 1.0;
 
@@ -98,7 +105,7 @@ function buildAutoSkinnedHumanoid(model, box, size, center, H, role) {
 
   const rightHandSocket = new THREE.Group();
   rightHandSocket.name = 'RightHandSocket';
-  rightHandSocket.position.set(-0.045 * H, -0.135 * H, 0.025 * H);
+  rightHandSocket.position.set(-0.052 * H, -0.145 * H, 0.042 * H);
   rightForeArm.add(rightHandSocket);
 
   const backSocket = new THREE.Group();
@@ -232,8 +239,8 @@ function buildAutoSkinnedHumanoid(model, box, size, center, H, role) {
     skinnedGeo.computeBoundingSphere();
 
     const mat = Array.isArray(srcMesh.material)
-      ? srcMesh.material.map((m) => enhancePbrMaterial(m.clone(), role))
-      : enhancePbrMaterial(srcMesh.material.clone(), role);
+      ? srcMesh.material.map((m) => enhancePbrMaterial(m.clone(), role, tintHex, tintStrength))
+      : enhancePbrMaterial(srcMesh.material.clone(), role, tintHex, tintStrength);
     if (!primaryMaterial) primaryMaterial = Array.isArray(mat) ? mat[0] : mat;
 
     const skMesh = new THREE.SkinnedMesh(skinnedGeo, mat);
@@ -263,8 +270,9 @@ function buildAutoSkinnedHumanoid(model, box, size, center, H, role) {
     const sR = -sL;
     const breath = Math.sin(time * 2.2) * 0.009;
 
-    const gravityBounce = (Math.cos(2.0 * phi) * (0.018 + 0.012 * runBlend) - (0.012 + 0.020 * runBlend)) * H * moveBlend;
-    hips.position.y = baseHipsY + gravityBounce - wading * 0.035 * H;
+    const gravityBounce = (Math.cos(2.0 * phi) * (0.014 + 0.010 * runBlend) + (0.008 * runBlend)) * H * moveBlend;
+    // Prevent foot-ground penetration during walk/run cycles while keeping wading drop
+    hips.position.y = Math.max(baseHipsY - (wading > 0.05 ? wading * 0.035 * H : 0.006 * H), baseHipsY + gravityBounce - wading * 0.035 * H);
     hips.position.x = -sL * 0.012 * H * moveBlend;
     hips.rotation.y = -sL * (0.075 + 0.035 * runBlend) * moveBlend;
     hips.rotation.z = sL * 0.018 * moveBlend;
@@ -342,7 +350,7 @@ function buildAutoSkinnedHumanoid(model, box, size, center, H, role) {
   };
 }
 
-export async function loadSharedGlb(filename, { targetHeight = 1.74, role = 'player', centerOrigin = false, enableAutoRig = true } = {}) {
+export async function loadSharedGlb(filename, { targetHeight = 1.74, role = 'player', centerOrigin = false, enableAutoRig = true, tintHex = null, tintStrength = 0.28 } = {}) {
   const enabled = await getSharedModelSet();
   if (!enabled.has(filename)) return null;
 
@@ -366,13 +374,13 @@ export async function loadSharedGlb(filename, { targetHeight = 1.74, role = 'pla
         let nativeRightHandBone = null;
         model.traverse((n) => {
           if (n.isSkinnedMesh) hasNativeSkin = true;
-          if (n.isBone && !nativeRightHandBone && /righthand|hand_r|r_hand|mixamorigrighthand/i.test(n.name)) {
+          if (n.isBone && !nativeRightHandBone && /righthand|hand_r|r_hand|mixamorigrighthand|^hand\.?r$/i.test(n.name)) {
             nativeRightHandBone = n;
           }
         });
 
         if (!hasNativeSkin && cfg.autoRig && enableAutoRig) {
-          const rigged = buildAutoSkinnedHumanoid(model, box, size, center, targetHeight, role);
+          const rigged = buildAutoSkinnedHumanoid(model, box, size, center, targetHeight, role, tintHex, tintStrength);
           resolve({
             group: rigged.group,
             model: rigged.group,
@@ -397,7 +405,7 @@ export async function loadSharedGlb(filename, { targetHeight = 1.74, role = 'pla
             const mats = Array.isArray(n.material) ? n.material : [n.material];
             for (const m of mats) {
               if (!m) continue;
-              enhancePbrMaterial(m, role);
+              enhancePbrMaterial(m, role, tintHex, tintStrength);
               if (!primaryMaterial) primaryMaterial = m;
             }
           }

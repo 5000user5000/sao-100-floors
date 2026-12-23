@@ -1,0 +1,143 @@
+/* 共用觸控 HUD（v1 原型）。只作用於 createTouchHud 建立的 .th-root。 */
+.th-root {
+  --th-gold:#f5ab32; --th-ink:#eef4fb; --th-glass:rgba(12,20,32,.46); --th-edge:rgba(226,236,246,.55);
+  --th-sl:env(safe-area-inset-left,0px); --th-sr:env(safe-area-inset-right,0px);
+  --th-st:env(safe-area-inset-top,0px); --th-sb:env(safe-area-inset-bottom,0px);
+  position:fixed; inset:0; z-index:40; touch-action:none; user-select:none; -webkit-user-select:none;
+  -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; color:var(--th-ink);
+  font:600 13px/1.2 var(--ui,"Segoe UI","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif);
+  pointer-events:none;
+}
+.th-root * { box-sizing:border-box }
+.th-zone { position:absolute; inset:0; pointer-events:auto; touch-action:none }
+.th-root svg:not(.th-minimap *) { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; display:block }
+
+/* 搖桿：平常停在左下角半透明，按下時以按點為中心。 */
+.th-stick {
+  position:absolute; left:0; top:0; width:112px; height:112px; margin:-56px 0 0 -56px; border-radius:50%;
+  border:2px solid var(--th-edge); background:radial-gradient(circle,rgba(255,255,255,.07) 40%,rgba(12,20,32,.38) 100%);
+  opacity:.5; transition:opacity .5s, border-color .15s; will-change:transform; pointer-events:none; filter:opacity(var(--o,1));
+}
+.th-stick i {
+  position:absolute; left:50%; top:50%; width:50px; height:50px; margin:-25px 0 0 -25px; border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,#fff8 0,#d8e3ee99 45%,#8aa0b499 100%); box-shadow:0 2px 8px #0006;
+  will-change:transform;
+}
+.th-stick.idle { opacity:.35; transition:opacity 1.2s }
+.th-stick.active { opacity:.92; border-color:var(--th-gold); transition:opacity .06s }
+
+/* 按鈕：外層 .th-btn 是觸控區，只用 transform: translate3d 定位（由 JS 設定）；
+   內層 .th-face 畫外觀，按下時只有它縮小、變色，位置不動。最小觸控尺寸 48 CSS px。 */
+.th-btn {
+  position:absolute; left:0; top:0; pointer-events:auto; touch-action:none; padding:0; border:0; background:none; color:var(--th-ink);
+  --z:calc(var(--s,56px) * var(--k,1));   /* --k：玩家自訂大小 */
+  width:var(--z); height:var(--z); margin:calc(var(--z) / -2) 0 0 calc(var(--z) / -2); border-radius:50%;
+  transition:opacity .2s; will-change:transform; font:inherit;
+}
+.th-face {
+  position:absolute; inset:0; display:grid; place-items:center; border-radius:inherit;
+  background:var(--th-glass); border:2px solid var(--th-edge);
+  box-shadow:0 3px 10px #0005, inset 0 1px #fff3; transition:scale .12s, background-color .12s, border-color .12s;
+  -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px);
+}
+.th-btn > .th-face, .th-btn > small { opacity:var(--o,1) }   /* --o：玩家自訂透明度 */
+.th-btn small { position:absolute; left:50%; bottom:-15px; translate:-50% 0; font-size:10px; letter-spacing:.04em; white-space:nowrap; text-shadow:0 1px 2px #000c; opacity:.85 }
+.th-btn.down .th-face { scale:.9; background:rgba(245,171,50,.42); border-color:var(--th-gold) }
+.th-btn.held .th-face { background:rgba(245,171,50,.62); border-color:#fff }
+.th-btn.rejected .th-face { animation:th-shake .28s }
+.th-btn.unsupported { opacity:.35 }
+.th-btn.empty { opacity:.32 }
+.th-btn.empty svg { opacity:.4 }
+.th-btn b { font-size:17px; font-weight:700 }
+.th-attack { --s:78px }
+.th-attack .th-face { border-color:rgba(245,171,50,.8) }
+.th-attack svg { width:34px; height:34px }
+.th-skill { --s:54px }
+.th-dodge { --s:62px }
+.th-jump { --s:56px }
+.th-wheelbtn { --s:52px }
+.th-menu { --s:50px; border-radius:12px }
+/* 隊友頭像（只有樓層登記隊伍才出現；位置由 JS 排）。 */
+/* 小地圖槽（預設左上角；內容由樓層提供）。 */
+.th-minimap { position:absolute; left:0; top:0; width:var(--mm,96px); height:var(--mm,96px); margin:calc(var(--mm,96px) / -2) 0 0 calc(var(--mm,96px) / -2); border-radius:50%; overflow:hidden; pointer-events:none; opacity:var(--o,1) }
+.th-minimap[hidden] { display:none }
+.th-minimap > * { width:100%; height:100% }
+.th-pm { --s:48px }
+.th-pm .th-face { background:rgba(20,40,64,.7) }
+.th-pm b { font-size:16px }
+.th-pm i { position:absolute; right:-3px; bottom:-3px; min-width:17px; height:17px; border-radius:9px; background:#1a2b41; border:1px solid #fff9; font:700 10px/15px ui-monospace,monospace; font-style:normal; text-align:center }
+.th-pm.active .th-face { border-color:#7dff9a; box-shadow:0 0 10px #7dff9a66 }
+/* 搖晃只作用在內層 .th-face，外層的 transform 是定位用的。 */
+@keyframes th-shake { 25%{transform:translateX(-5px)} 50%{transform:translateX(5px)} 75%{transform:translateX(-3px)} }
+
+/* HP（左上） */
+.th-hp { position:absolute; left:var(--th-header-left); top:var(--th-hp-top); width:var(--th-hp-width); pointer-events:none }
+.th-hp span { display:flex; justify-content:space-between; font-size:12px; text-shadow:0 1px 2px #000c; margin-bottom:3px }
+.th-hp div { height:10px; border-radius:5px; background:#0008; border:1px solid #fff5; overflow:hidden }
+.th-hp div i { display:block; height:100%; width:100%; background:linear-gradient(90deg,#4cd37a,#9cf06a); transform-origin:0 50%; transition:transform .2s }
+.th-hp.low div i { background:linear-gradient(90deg,#e64a3c,#f08a4b) }
+
+/* 互動提示：角色右側，一列多個時疊成短欄。 */
+.th-interact { position:absolute; left:0; top:0; display:flex; flex-direction:column; gap:6px; pointer-events:none; will-change:transform }
+.th-interact button {
+  pointer-events:auto; touch-action:none; display:flex; align-items:center; gap:8px; min-height:48px; min-width:112px; padding:4px 14px 4px 6px;
+  border-radius:24px; border:2px solid var(--th-edge); background:rgba(12,20,32,.62); color:var(--th-ink); font:inherit; text-align:left;
+  box-shadow:0 3px 10px #0005; transition:scale .1s, background-color .1s;
+}
+.th-interact button .ic { display:grid; place-items:center; width:36px; height:36px; border-radius:50%; background:var(--th-gold); color:#1d2633; flex:none }
+.th-interact button .ic svg { width:20px; height:20px }
+.th-interact button em { display:block; font-style:normal; font-size:15px }
+.th-interact button small { display:block; font-size:10px; opacity:.75; letter-spacing:.05em }
+.th-root.wheel-open .th-interact { visibility:hidden }
+.th-interact button.down { scale:.94; background:rgba(245,171,50,.45) }
+.th-interact button.rejected { animation:th-shake .28s }
+
+/* 快捷輪盤：只在按住輪盤鍵時開著；選項不接觸控（靠拖曳選取），不擋其他手指。 */
+.th-wheel { position:absolute; left:0; top:0; width:210px; height:210px; margin:-105px 0 0 -105px; pointer-events:none; opacity:0; transition:opacity .1s }
+.th-wheel.open { opacity:1 }
+.th-wheel::before { content:""; position:absolute; inset:28px; border-radius:50%; border:2px dashed #fff4; background:radial-gradient(circle,#0000 30%,#0c142066 100%) }
+.th-wheel button {
+  position:absolute; width:64px; height:64px; margin:-32px 0 0 -32px; border-radius:50%; border:2px solid var(--th-edge);
+  background:rgba(12,20,32,.72); color:var(--th-ink); font:inherit; font-size:12px; line-height:1.15; padding:0; display:grid; place-items:center; text-align:center;
+  pointer-events:none; touch-action:none;
+}
+.th-wheel button small { display:block; font-size:9px; opacity:.75 }
+.th-wheel button.sel { background:rgba(245,171,50,.7); border-color:#fff; scale:1.1 }
+.th-wheel button.empty { opacity:.3 }
+.th-wheel button[data-dir=up] { left:50%; top:32px } .th-wheel button[data-dir=down] { left:50%; top:178px }
+.th-wheel button[data-dir=left] { left:32px; top:50% } .th-wheel button[data-dir=right] { left:178px; top:50% }
+
+/* 讀數：FPS 與輸入延遲；debug 時加大。 */
+.th-stats { position:absolute; left:var(--th-header-left); top:calc(var(--th-hp-top) + 34px); font:600 11px/1.3 ui-monospace,Consolas,monospace; color:#fff; background:#0007; padding:2px 8px; border-radius:8px; pointer-events:none; white-space:pre; text-align:left }
+.th-debug { position:absolute; left:var(--th-header-left); top:calc(var(--th-hp-top) + 60px); width:min(300px,60vw); font:500 10.5px/1.35 ui-monospace,Consolas,monospace; color:#d6f5ff; background:#000a; padding:6px 8px; border-radius:6px; pointer-events:none; white-space:pre-wrap; max-height:45vh; overflow:hidden }
+.th-dot { position:absolute; left:0; top:0; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%; border:2px solid #7fe3ff; pointer-events:none; font:700 10px/40px ui-monospace,monospace; text-align:center; color:#7fe3ff }
+.th-dot[data-role=move] { border-color:#7dff9a; color:#7dff9a }
+.th-dot[data-role=btn] { border-color:#f5ab32; color:#f5ab32 }
+.th-root.debug .th-zone::after { content:""; position:absolute; top:0; bottom:0; left:50%; border-left:1px dashed #7fe3ff66 }
+
+@media (prefers-reduced-motion:reduce) { .th-root * { transition:none!important; animation:none!important } }
+
+/* 玩家自訂：編輯模式。編輯層蓋住整個畫面，遊戲輸入暫停；可調的項目畫虛線框，選到的變金色。 */
+.th-edit { position:absolute; inset:0; z-index:20; pointer-events:auto; touch-action:none; background:rgba(6,12,20,.28) }
+.th-editing .th-interact, .th-editing .th-wheel, .th-editing .th-stats, .th-editing .th-debug { visibility:hidden }
+.th-editing .th-stick { opacity:1 }
+.th-editing .th-btn, .th-editing .th-stick, .th-editing .th-minimap { outline:2px dashed #ffffff99; outline-offset:3px }
+.th-editing .th-minimap { overflow:visible }
+.th-editing .th-sel { outline:2px solid var(--th-gold) }
+.th-edit-panel {
+  position:absolute; left:50%; top:50%; translate:-50% -50%; width:min(340px, calc(100vw - 150px)); min-width:240px;
+  padding:12px 14px; border-radius:14px; background:rgba(10,18,30,.92); border:1px solid #ffffff33; color:var(--th-ink);
+  font-size:13px; line-height:1.35; box-shadow:0 6px 24px #0008; transition:opacity .15s;
+}
+.th-edit.dragging .th-edit-panel { opacity:.15; pointer-events:none }
+.th-edit-panel p { margin:0 0 8px }
+.th-edit-panel small { display:block; opacity:.7; font-size:11px }
+.th-edit-title { font-weight:700; font-size:15px }
+.th-edit-title small { display:inline; margin-left:4px }
+.th-edit-sel { display:grid; gap:6px; margin:0 0 10px; padding:8px 0; border-block:1px solid #ffffff22 }
+.th-edit-sel[hidden] { display:none }
+.th-edit-sel label { display:grid; grid-template-columns:6.5em 1fr 3em; align-items:center; gap:6px; font-size:12px }
+.th-edit-sel output { text-align:right; font-variant-numeric:tabular-nums }
+.th-edit-panel button { font:inherit; font-size:12px; color:inherit; background:#ffffff14; border:1px solid #ffffff40; border-radius:8px; padding:7px 10px; min-height:36px }
+.th-edit-panel button.primary { background:rgba(245,171,50,.85); border-color:transparent; color:#1a1206; font-weight:700 }
+.th-edit-row { display:flex; gap:8px; justify-content:flex-end }

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "example-confirm",
+  "title": "範例確認音",
+  "purpose": "格式示範：選單確認",
+  "description": "兩層上滑正弦加一段短噪音起音。",
+  "original": true,
+  "duration": 0.3,
+  "gain": 0.4,
+  "stackable": false,
+  "layers": [
+    {
+      "source": "oscillator", "waveform": "sine", "start": 0, "duration": 0.12,
+      "frequency": { "from": 660, "to": 990, "curve": "exponential" }, "gain": 0.4,
+      "envelope": { "attack": 0.004, "decay": 0.05, "sustain": 0.3, "release": 0.08 },
+      "filter": { "type": "lowpass", "from": 6000, "to": 3000, "q": 0.7 }
+    },
+    {
+      "source": "oscillator", "waveform": "triangle", "start": 0.08, "duration": 0.12,
+      "frequency": { "from": 990, "to": 1320, "curve": "exponential" }, "gain": 0.3,
+      "envelope": { "attack": 0.004, "decay": 0.05, "sustain": 0.25, "release": 0.08 },
+      "filter": { "type": "lowpass", "from": 7000, "to": 3500, "q": 0.7 }
+    },
+    {
+      "source": "noise", "start": 0, "duration": 0.03,
+      "frequency": { "from": 2000, "to": 2000, "curve": "linear" }, "gain": 0.1,
+      "envelope": { "attack": 0.001, "decay": 0.02, "sustain": 0, "release": 0.01 },
+      "filter": { "type": "bandpass", "from": 3000, "to": 2000, "q": 1.5 }
+    }
+  ]
+}
