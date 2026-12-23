@@ -27,9 +27,9 @@ body.touch #joy{display:block;position:fixed;left:24px;bottom:28px;width:130px;h
 #joy i{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.55)}
 body.touch #runbtn{display:block;position:fixed;right:28px;bottom:40px;width:72px;height:72px;border-radius:50%}
 body.touch #help{display:none}
-#toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);padding:10px 22px;font-size:17px;opacity:0;transition:opacity .4s;pointer-events:none;color:#fff7dc}
+/* 訊息、Boss 血條與字幕的位置和寬度由 hud-layout.js 決定 */
+#toast{position:fixed;left:0;top:18%;box-sizing:border-box;padding:10px 22px;font-size:17px;opacity:0;transition:opacity .4s;pointer-events:none;color:#fff7dc}
 #toast.on{opacity:1}
-@media(max-height:520px){#toast{box-sizing:border-box;max-width:calc(100vw - 400px)}}
 #mapview{position:fixed;inset:0;display:none;background:rgba(6,14,20,.82);z-index:20;align-items:center;justify-content:center;gap:18px;padding:16px;box-sizing:border-box}
 #mapview.on{display:flex}
 #bigmap{width:min(78vh,62vw);height:min(78vh,62vw);background:#f8f4e6;border-radius:12px}
@@ -46,7 +46,7 @@ body.night header,body.night .btns button{border-color:rgba(160,200,255,.45)}
 #spfill{background:#4fb6ff}
 #pbar .row{display:flex;justify-content:space-between;color:#d8e8ee}
 #pstatus{color:#ffb4a0;min-height:14px}
-#bossbar{position:fixed;left:50%;top:12px;transform:translateX(-50%);width:min(520px,60vw);padding:8px 12px;display:none;z-index:5}
+#bossbar{position:fixed;left:0;top:12px;box-sizing:border-box;width:min(520px,60vw);padding:8px 12px;display:none;z-index:5}
 #bossbar.on{display:block}
 #bossbar h3{margin:0;font-size:14px;display:flex;justify-content:space-between}
 #bhpfill{background:#d8434a}
@@ -100,7 +100,7 @@ body.touch:has(#dialog.on) :is(#joy,#runbtn,#actpad,#prompt){visibility:hidden}
   body.touch #prompt{bottom:150px}
   body.touch #tracker{top:118px;max-width:190px}
 }
-@media (max-aspect-ratio:1/1){#tracker{top:100px;max-width:200px}#bossbar{top:150px;width:92vw}}
+@media (max-aspect-ratio:1/1){#tracker{top:100px;max-width:200px}}
 #life{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(680px,98vw);max-height:96vh;max-height:96dvh;overflow:auto;padding:8px 10px;z-index:61}#life.on{display:block}#life h2{margin:0 0 6px;font-size:15px}#closelife{float:right}#life canvas{max-width:100%;height:auto}@media (orientation:landscape) and (max-height:500px){#life{width:min(820px,98vw);padding:6px 8px}#life h2{font-size:13px;margin:0 0 4px}#life .mg-panel{display:grid;grid-template-columns:minmax(0,1fr) 210px;grid-template-rows:auto auto 1fr;column-gap:8px;padding:6px}#life .mg-panel canvas{grid-row:1/4;max-height:calc(100dvh - 70px);width:auto;max-width:100%;justify-self:center}#life .mg-panel .mg-msg{margin-top:0;font-size:13px}#life .mg-panel .mg-row{margin-top:4px;align-content:flex-start}#life .mg-panel .mg-row button{flex:1 1 90px}}
 #shop{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(460px,96vw);max-height:92vh;max-height:92dvh;overflow:auto;padding:10px 14px;z-index:60}#closeshop{position:sticky;top:0;float:right;z-index:1}@media (orientation:landscape) and (max-height:500px){#shop{width:min(760px,96vw)}#shop ul.shop{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}#shop .sline img{width:40px;height:40px}}#shop.on{display:block}#shop h2{margin:0 0 6px;font-size:16px}#shop h3{margin:8px 0 4px;font-size:14px}#shop .sline{display:flex;gap:8px;align-items:center;font-size:13px}#shop .sline img{width:56px;height:56px;border-radius:8px;object-fit:cover}#shop .col{font-size:13px;margin:6px 0}ul.shop{list-style:none;margin:0;padding:0}ul.shop li{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px}ul.shop img{width:32px;height:32px;border:2px solid #776;border-radius:6px}ul.shop span{flex:1}ul.shop small{margin-left:6px;opacity:.7}
 #journal .cxchips{position:sticky;top:-14px;z-index:1;display:flex;flex-wrap:wrap;gap:4px;padding:6px 0;background:#1c252e}#journal .cxchips button{min-height:32px;padding:2px 10px;font-size:13px;border-radius:16px}#journal h3[id^=cx-]{scroll-margin-top:84px}#journal ul.codex li.locked{opacity:.6;font-style:italic}
@@ -108,7 +108,7 @@ body.touch:has(#dialog.on) :is(#joy,#runbtn,#actpad,#prompt){visibility:hidden}
 #journal.on{display:block}#journal h2{margin:0 0 8px;font-size:16px}#journal h3{margin:10px 0 4px;font-size:14px}#journal h3 small{opacity:.7;margin-left:6px}
 #journal ol{margin:0;padding-left:20px;font-size:13px}#journal li.done{opacity:.55;text-decoration:line-through}#journal li.now{color:#ffd27a}#journal .rw{font-size:12px;opacity:.8}
 #journal ul.bag{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}#journal ul.bag li{display:flex;align-items:center;gap:6px;font-size:12px}#journal ul.bag img{width:32px;height:32px;border-radius:4px;border:2px solid #ccc;background:#1a2630;padding:1px}#journal ul.bag b{margin-left:auto;opacity:.8}
-#subtitle{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);max-width:min(760px,90vw);padding:8px 16px;border-radius:8px;background:rgba(8,16,22,.62);color:#f4f1e6;font-size:15px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:25}
+#subtitle{position:fixed;left:0;top:70%;box-sizing:border-box;padding:8px 16px;border-radius:8px;background:rgba(8,16,22,.62);color:#f4f1e6;font-size:15px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:25}
 #subtitle.on{opacity:1}#subtitle b{color:#ffd27a;margin-right:8px}
 #dportrait{display:none;position:absolute;left:8px;bottom:100%;width:128px;height:128px;margin-bottom:-12px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5));pointer-events:none}#dportrait.on{display:block}
 #journal .jtabs{display:flex;gap:6px;margin-bottom:8px}#journal ul.codex{list-style:none;margin:0;padding:0}#journal ul.codex li{margin:6px 0;font-size:13px}#journal ul.codex li p{margin:2px 0}#journal ul.codex li.locked{opacity:.5}#journal ul.codex img{width:28px;height:28px;float:left;margin-right:6px}#journal ul.codex img.cxart{float:none;display:block;width:100%;max-width:256px;height:auto;margin:6px 0 0}#journal h3 small{opacity:.7;margin-left:6px}
@@ -118,6 +118,15 @@ body.touch:has(#dialog.on) :is(#joy,#runbtn,#actpad,#prompt){visibility:hidden}
 body.touch :is(.btns,#mapview,#life,#shop,#journal) kbd{display:none}
 /* 介面用第 24 層同一套共用外框（hud-frame.js）。本層原本的按鈕列、搖桿、動作鍵、標題框、HP 條與任務追蹤只留著給程式讀寫，不顯示 */
 :is(.btns,#help,#joy,#runbtn,#actpad,#prompt,header.panel,#pbar,#tracker,#foebar){display:none!important}
+/* 手機打 Boss 時收起任務面板；血條改成三行以內，封印提示換到名稱那一行 */
+@media (pointer:coarse),(max-width:640px){
+  body:has(#bossbar.on) aside.hf{visibility:hidden}
+  #bossbar{padding:4px 8px}#bossbar h3{font-size:12px;white-space:nowrap}#bheads{gap:4px;font-size:11px;flex-wrap:nowrap;white-space:nowrap}#bheads span{padding:0 4px}
+  #toast{padding:6px 12px;font-size:14px}#subtitle{padding:5px 10px;font-size:14px}
+  #bseal{position:absolute;left:8px;top:4px;min-height:0;line-height:1.4}#bossbar:has(#bseal:not(:empty)) h3 span:first-child{visibility:hidden}
+}
+/* 矮的直式手機開 ?hud=shared 時空位不夠，打 Boss 時連地名與等級也收起 */
+@media (max-width:640px) and (min-height:521px) and (max-height:700px){[data-hud=shared] body:has(#bossbar.on) header.hf{visibility:hidden}}
 /* 對話時收起搖桿、動作鍵與互動鍵 */
 body:has(#dialog.on) :is(#stick,#combat,#inspect){visibility:hidden}
 body:has(#menu[open])>:not(#stage):not(#menu){visibility:hidden}

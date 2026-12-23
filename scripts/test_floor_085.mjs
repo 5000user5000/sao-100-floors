@@ -13,6 +13,7 @@ import { SHOP_DATA } from '../docs/demos/floor-085/shop-data.js';
 import { createBag as mkBag } from '../docs/demos/floor-085/drops.js';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { freeSpot } from '../docs/demos/floor-085/hud-layout.js';
 import { Collider } from '../docs/demos/floor-085/collide.js';
 import { PlayerCombat, PLAYER, COMBO, SKILLS, GUARD, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD } from '../docs/demos/floor-085/combat.js';
 import { SIDE } from '../docs/demos/floor-085/quest.js';
@@ -731,5 +732,12 @@ test('遠處建築的可見三角形資料與模型一致', () => {
     }
   }
   assert.deepEqual([...found].sort(), Object.keys(far).sort());
+});
+test('介面擺放：空位時放在原位，被擋住就移到最近的空位，沒有空位時回報重疊', () => {
+  const box = (left, top, right, bottom) => ({ left, top, right, bottom });
+  assert.deepEqual([freeSpot(100, 40, [], 400, 300, 12)].map((s) => [s.x, s.y, s.hit])[0], [150, 12, 0]);
+  const wall = box(0, 0, 400, 60), s = freeSpot(100, 40, [wall], 400, 300, 12);
+  assert.ok(s.hit === 0 && s.x === 150 && s.y > 60 && s.y < 70);
+  assert.ok(freeSpot(100, 40, [box(0, 0, 400, 300)], 400, 300, 12).hit > 0);
 });
 console.log(`# ${n} tests passed`);

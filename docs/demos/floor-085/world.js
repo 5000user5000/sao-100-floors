@@ -381,7 +381,7 @@ const lifeSpots = (() => {
 life.init(lifeSpots).then((on) => { life.ready = on; });
 document.getElementById('closelife').onclick = () => life.close();
 const subEl = document.getElementById('subtitle');
-const bossLines = new BossLines({ show: (l) => { subEl.classList.toggle('on', !!l); if (l) { subEl.querySelector('b').textContent = l.speaker; subEl.querySelector('span').textContent = l.text; } } });
+const bossLines = new BossLines({ show: (l) => { subEl.classList.toggle('on', !!l); if (l) { subEl.querySelector('b').textContent = l.speaker; subEl.querySelector('span').textContent = l.text; hud.layout.update(true); } } });
 fight.lines = bossLines;
 let lifePrompt = false;
 const RETURN_KEY = 'f085.bossReturnSeen';

@@ -1,5 +1,6 @@
 // 小地圖、全層地圖、節點發現與傳送、搖桿
 import { FLOOR, NODES, LAKE, RIDGE, ROUTE, rng, inDisc, signedDist } from './data.js';
+import { HudLayout } from './hud-layout.js';
 
 const SCALE = 0.5; // px / m
 const SIZE = Math.ceil(FLOOR.radius * 2 * SCALE) + 20;
@@ -55,6 +56,7 @@ export class Hud {
     this.discovered = loadDiscovered();
     this.onTravel = onTravel;
     this.lastZone = null;
+    this.layout = new HudLayout();
     document.getElementById('mapbtn').onclick = () => this.toggleMap();
     document.getElementById('closemap').onclick = () => this.toggleMap(false);
     this.mini.onclick = () => this.toggleMap(true);
@@ -68,17 +70,8 @@ export class Hud {
   }
   flash(text) {
     this.toast.textContent = text; this.toast.classList.add('on');
-    clearInterval(this.ti); this.placeToast(); this.ti = setInterval(() => this.placeToast(), 200);
-    clearTimeout(this.tt); this.tt = setTimeout(() => { this.toast.classList.remove('on'); clearInterval(this.ti); }, 2600);
-  }
-  // 訊息放在小地圖、任務面板、Boss 血條等上方介面的下面；它們的高度會隨文字與畫面方向改變，所以每次量
-  placeToast() {
-    const t = this.toast.getBoundingClientRect(), half = t.width / 2, mid = innerWidth / 2;
-    const above = [...document.querySelectorAll('header.hf,nav.hf>*,aside.hf,#minimap,#bossbar,.th-minimap,.th-hp')].filter((e) => getComputedStyle(e).visibility !== 'hidden').map((e) => e.getBoundingClientRect())
-      .filter((r) => r.width && r.height && r.top < innerHeight / 2 && r.height < innerHeight * 0.45 && r.right > mid - half - 8 && r.left < mid + half + 8);
-    let top = innerHeight * 0.18;
-    for (const r of above.sort((a, b) => a.top - b.top)) if (r.bottom + 8 > top && r.top < top + t.height + 8) top = r.bottom + 8;
-    this.toast.style.top = `${Math.round(top)}px`;
+    this.layout.update(true);
+    clearTimeout(this.tt); this.tt = setTimeout(() => this.toast.classList.remove('on'), 2600);
   }
   get open() { return this.overlay.classList.contains('on'); }
   toggleMap(force) {
@@ -119,6 +112,7 @@ export class Hud {
     }
   }
   update(p, yaw, zoneNode, inZone) {
+    this.layout.update();
     this.player = p;
     const g = this.mg, S = this.mini.width, half = S / 2, span = 340 * SCALE; // 顯示約 340 m 寬
     g.clearRect(0, 0, S, S);
