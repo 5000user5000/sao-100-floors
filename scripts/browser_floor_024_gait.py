@@ -247,8 +247,8 @@ def touch(session):
 
 
 # The lowest point of the skin at every step of a roll: something always touches the ground and nothing goes under it.
-ROLL = """() => {
-  const {fight,player,camera} = test24, V = () => new (Object.getPrototypeOf(camera.position).constructor)(), {poser,gait} = fight.probe(), p = V();
+ROLL = """turned => {
+  const {fight,player,camera} = test24, V = () => new (Object.getPrototypeOf(camera.position).constructor)(), {poser,gait} = fight.probe(), p = V(), q = V();
   let top = poser.bone('hips'), mesh;
   while (top.parent !== null && top.position !== player) top = top.parent;
   poser.bone('hips').parent.parent.traverse(n => { if (n.isSkinnedMesh) mesh ??= n; });
@@ -256,7 +256,7 @@ ROLL = """() => {
   // The roots of the long hair hang on the head and on the strands; the skull itself follows no strand.
   const mane = i => [0,1,2,3].reduce((sum,j) => sum+(/Mane|Lock/.test(names[skinIndex.getComponent(i,j)]) ? skinWeight.getComponent(i,j) : 0),0);
   for (let i = 0; i < position.count; i++) { if (mane(i) > .1) { owner.push('Mane'); continue; } let b = 0, w = 0; for (let j = 0; j < 4; j++) if (skinWeight.getComponent(i,j) > w) { w = skinWeight.getComponent(i,j); b = skinIndex.getComponent(i,j); } owner.push(names[b]); }
-  const row = {steps:0,unsafe:0,low:9,high:-9,head:9,tip:9,flip:0,eye:0}, from = [player.x,player.z], start = camera.position.y;
+  const row = {steps:0,unsafe:0,low:9,high:-9,head:9,tip:9,flip:0,eye:0,lost:0,pitch:0}, from = [player.x,player.z], start = camera.position.y;
   let eye = start, path = 0;
   for (let i = 0; i < 31; i++) {
     advance(1/60,60);
@@ -270,8 +270,16 @@ ROLL = """() => {
     if (i < 29 && !fight.probe().safe) row.unsafe++;
     row.flip = Math.max(row.flip,roll.flip);
     top.updateMatrixWorld(true);
+    camera.updateMatrixWorld();
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    row.pitch = Math.max(row.pitch,-camera.getWorldDirection(q).y);
     let low = 9;
     for (let n = 0; n < position.count; n++) {
+      // Parts of him outside the picture, once the camera has had time to answer to a wall behind it.
+      if (i >= turned && n%4 === 0) {
+        mesh.getVertexPosition(n,q).applyMatrix4(mesh.matrixWorld).project(camera);
+        if (Math.abs(q.x) > 1 || Math.abs(q.y) > 1) row.lost++;
+      }
       if (/Front|Side|Back|Mane|Lock/.test(owner[n])) continue;
       const y = mesh.getVertexPosition(n,p).applyMatrix4(mesh.matrixWorld).y-player.y;
       low = Math.min(low,y);
@@ -294,14 +302,25 @@ def rolls(keys, page, hero):
         if way:
             page.keyboard.down(way)
         page.keyboard.press("Shift")
-        row = page.evaluate(ROLL)
+        row = page.evaluate(ROLL,3)
         if way:
             page.keyboard.up(way)
         what = f"{hero} rolls with {way}: {row}"
         assert row["steps"] == 30 and not row["unsafe"] and row["flip"] > 355 and abs(row["gone"]-3.6) < .15, what
         assert row["low"] > -.03 and row["high"] <= .03 and row["head"] > -.01 and row["tip"] > .05, what
+        assert not row["lost"], f"the hero leaves the picture: {what}"
         assert row["eye"] < .02, f"the camera bobs with the roll: {what}"
         worst = dict(low=min(worst["low"],row["low"]),high=max(worst["high"],row["high"]),head=min(worst["head"],row["head"]))
+    # Backwards to a house wall, with the camera squeezed between: it climbs over him, keeps him in view and never turns over.
+    page.evaluate("window.calm = Object.getOwnPropertyDescriptor(test24.foes,'engaged'); Object.defineProperty(test24.foes,'engaged',{get:() => true,configurable:true})")
+    keys.put(-84,-74,3.1416)
+    page.keyboard.down("s")
+    page.keyboard.press("Shift")
+    row = page.evaluate(ROLL,10)
+    page.keyboard.up("s")
+    page.evaluate("Object.defineProperty(test24.foes,'engaged',calm)")
+    what = f"{hero} rolls back to a wall: {row}"
+    assert row["steps"] == 30 and row["gone"] < 2.5 and not row["lost"] and row["pitch"] < .999, what
     print(f"  {hero} rolls: lowest point {worst['low']*100:.1f} to {worst['high']*100:.1f} cm, head {worst['head']*100:.1f} cm off the ground",flush=True)
 
 

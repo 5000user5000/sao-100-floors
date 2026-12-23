@@ -28,19 +28,21 @@ export function createSway(root, solids, calm, own = kinds) {
   const left = new T.Vector3(1,0,0).applyQuaternion(built), front = new T.Vector3(0,0,1).applyQuaternion(built);
   const chestward = chest.getWorldQuaternion(new T.Quaternion()).invert();
   for (const {links} of chains) for (const {bone,axis,own} of links) own.copy(axis).applyQuaternion(bone.getWorldQuaternion(swing)).applyQuaternion(chestward);
-  let fresh = true, over = null;
+  let fresh = true, over = null, rise = () => 0;
   return {
     // Head over heels a chain keeps to its built way as far as `widest` lets it, and off the ground at this height. null: upright again.
+    // slope: how much higher the ground is at a point [x, z] of the world.
     // Call it once the body has its pose: what would lie under the ground is laid upon it.
-    tumble(ground) {
+    tumble(ground, slope = () => 0) {
       over = ground;
+      rise = slope;
       if (ground === null) return;
       root.updateWorldMatrix(true,true);
       for (const {links} of chains) for (const {bone,size,axis} of links) {
         bone.parent.matrixWorld.decompose(next,parent,near);
         head.copy(bone.position).applyMatrix4(bone.parent.matrixWorld);
         way.copy(axis).applyQuaternion(swing.copy(parent).multiply(bone.quaternion));
-        const least = ground+.09-head.y-way.y*size;
+        const least = ground+rise(head.x+way.x*size,head.z+way.z*size)+.09-head.y-way.y*size;
         if (least > 0) {
           next.copy(way).multiplyScalar(size);
           next.y += least;
@@ -65,7 +67,7 @@ export function createSway(root, solids, calm, own = kinds) {
         if (jump) { tail.copy(head).addScaledVector(way,size); old.copy(tail); }
         next.copy(tail).sub(old).multiplyScalar(1-drag).addScaledVector(shift,drag).add(tail).addScaledVector(way,hold);
         next.y -= fall;
-        if (over !== null) next.y = Math.max(next.y,over+.02);
+        if (over !== null) next.y = Math.max(next.y,over+rise(next.x,next.z)+.02);
         pushed.set(0,0,0);
         for (const [a,b,radius] of solids) {
           limb.start.setFromMatrixPosition(a.matrixWorld);

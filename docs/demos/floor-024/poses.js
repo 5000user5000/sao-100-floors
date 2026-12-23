@@ -237,9 +237,11 @@ export function createPoser(body, hero, {sole}) {
     const across = cross.multiplyScalar(Math.cos(bend)).addScaledVector(f,-Math.sin(bend));
     return {main,across,side,palm:V().crossVectors(across,main).multiplyScalar(s)};
   }
-  // The ground under the feet is level zero of what the group stands in. Heights over it, and points lifted to a height.
-  const sky = V(), hung = V();
-  const highOf = p => hung.copy(p).applyMatrix4(group.matrix).y;
+  // The ground under the feet is level zero of what the group stands in, and on stairs or a slope it goes on rising with `rise`
+  // while he rolls. Heights over it, and points lifted to a height.
+  const sky = V(), hung = V(), rise = V();
+  const headed = by => V(0,0,1).applyQuaternion(home.q).applyAxisAngle(V(0,1,0),by*rad);
+  const highOf = p => hung.copy(p).applyMatrix4(group.matrix).y-hung.dot(rise);
   function above(p, height) {
     const lack = height-highOf(p);
     return lack > 0 ? p.addScaledVector(sky.set(0,1,0).applyQuaternion(spin),lack) : p;
@@ -390,8 +392,8 @@ export function createPoser(body, hero, {sole}) {
       const {free,palm,hold} = pose.roll;
       hand.lerp(model(free),hold);
       // The palm goes to a spot on the ground itself.
-      const ahead = V(0,0,1).applyQuaternion(home.q).applyAxisAngle(sky.set(0,1,0),pose.roll.turn*rad);
-      const spot = V(0,.04,0).addScaledVector(ahead,palm[0]).addScaledVector(V(-ahead.z,0,ahead.x),-.16);
+      const ahead = headed(pose.roll.turn);
+      const spot = V(0,.04+rise.dot(ahead)*palm[0],0).addScaledVector(ahead,palm[0]).addScaledVector(V(-ahead.z,0,ahead.x),-.16);
       hand.lerp(spot.applyMatrix4(group.matrix.clone().invert()),palm[1]*hold);
       above(hand,.04);
     }
@@ -403,7 +405,7 @@ export function createPoser(body, hero, {sole}) {
     closeHand(-1,fore,l,normal,pose.freeCurl ?? 22);
     if (pose.roll?.palm[1]) {
       // Flat on the ground, the fingers ahead.
-      const {along,palm} = arm[-1], down = V(0,-1,0).applyQuaternion(spin), ahead = V(0,0,1).applyQuaternion(home.q).applyAxisAngle(sky.set(0,1,0),pose.roll.turn*rad);
+      const {along,palm} = arm[-1], down = V(0,-1,0).applyQuaternion(spin), ahead = headed(pose.roll.turn);
       ahead.applyQuaternion(group.quaternion.clone().invert()).applyAxisAngle(down,-.5);
       const flat = turn(frame(along,palm),frame(ahead,down)), share = pose.roll.palm[1]*pose.roll.hold;
       for (const key of ['offHand','offFingers','offTips','offThumb']) if (bones[key]) aim(bones[key],heading(bones[key]).slerp(flat.clone().multiply(rest[key].q),share));
@@ -458,21 +460,34 @@ export function createPoser(body, hero, {sole}) {
       last = at;
     }
     // A skirt that is open in front (rig.open) parts as the legs part, so that no half hangs between them.
-    const {roll} = pose, thrown = roll ? 1.5*smoothstep(roll.flip,20,70)*(1-smoothstep(roll.flip,110,190)) : 0;
+    const {roll} = pose;
     const open = (rig.open ?? 0)*Math.min(1,Math.abs(swing.L.ahead-swing.R.ahead));
+    // How far the hips have gone over, in degrees: 0 the tails hang down, 90 they trail level behind him, 180 they would stand up.
+    let gone = 0, fall = 0;
+    if (roll) {
+      const tail = V(0,-1,0).applyQuaternion(heading(bones.hips).multiply(rest.hips.q.clone().invert())).applyQuaternion(group.quaternion);
+      const ahead = headed(roll.turn);
+      gone = (Math.atan2(-tail.dot(ahead),-tail.y)/rad+360)%360;
+      fall = smoothstep(gone,45,80)*(1-smoothstep(gone,175,225));
+    }
     for (const c of coat) {
       const {ahead:leg,aside} = swing[c.s], mean = (swing.L.ahead+swing.R.ahead)/2;
       // A leg set out to the side carries its own half of the cloth along.
       const carried = Math.max(0,aside-.05)*(c.name === 'Side' ? 1.15 : .6);
       let pitch = c.name === 'Front' ? Math.max(leg*.95,-.05) : c.name === 'Back' ? Math.min(leg*.8,.06) : mean*.5+leg*.35;
       // Head over heels the back lies against the thighs, so no skirt opens. A long coat is thrown over first.
-      if (roll) pitch = lerp(pitch,c.name === 'Front' ? leg : leg*.86-(c.bones.length > 2 && c.name === 'Back' ? thrown : 0),roll.over);
+      if (roll) pitch = lerp(pitch,c.name === 'Front' ? leg : leg*.86,roll.over);
       c.bones.forEach((bone,i) => {
         // The wind presses the front against the leg, never through it.
         const blown = c.name === 'Front' ? Math.max(sway,0) : sway;
         // Behind a folded thigh the cloth goes round the seat first and then along the leg.
         const fold = roll && c.name === 'Back' ? lerp([.75,.2,.05][i],[.3,.62,.08][i],roll.over) : [.75,.2,.05][i];
-        const bend = panels ? pitch+blown : fold*pitch+[.35,.4,.45][i]*blown;
+        let bend = panels ? pitch+blown : fold*pitch+[.35,.4,.45][i]*blown;
+        // Over the top coat and skirt trail behind him and droop to the hem, down to the thighs at most; they never stand on end.
+        if (fall && c.name !== 'Front') {
+          const hang = k => k < 0 ? 0 : clamp((gone-[100,68,42][k])*rad,0,Math.max(0,leg-.12));
+          bend = lerp(bend,hang(i)-hang(i-1),fall*(c.name === 'Side' ? .85 : 1));
+        }
         const opened = i ? 0 : open*({Front:1,Side:.6}[c.name] ?? 0);
         const flare = opened+(c.name === 'Side' ? [.1,.05,0][i] : 0)+(panels ? carried : [.75,.25,.05][i]*carried);
         const q = new T.Quaternion().setFromAxisAngle(V(1,0,0),-bend).multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),-c.out*flare));
@@ -503,6 +518,8 @@ export function createPoser(body, hero, {sole}) {
       inverse.copy(group.matrixWorld).invert();
       spin.setFromRotationMatrix(inverse);
       turnOver = dt*60*20*rad;
+      if (pose.roll) rise.copy(headed(pose.roll.turn)).multiplyScalar((pose.roll.grade ?? 0)*pose.roll.hold);
+      else rise.set(0,0,0);
       torso(pose);
       leg('R',pose.right);
       leg('L',pose.left);

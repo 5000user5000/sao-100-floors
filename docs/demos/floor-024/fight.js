@@ -47,7 +47,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
   let combat = false, mode = 'walk', held = false, asked = -buffer, dash = null, rested = 0, told = -reading, message = '';
   let pending = null; // a burst whose cut-in is over, cast at the next chance
   let down = 0, spared = 0; // steps on the knee, and steps in which nothing hurts
-  let aim = targets[0] ?? nobody, skills, flinch = 0, shove = null, title = null, focus = 0, blow = null, tags = 0, since = Infinity, show = null, owed = 0, twin = 0, trails = [false,false], tumbling = false, narrow = 0;
+  let aim = targets[0] ?? nobody, skills, flinch = 0, shove = null, title = null, focus = 0, blow = null, tags = 0, since = Infinity, show = null, owed = 0, twin = 0, trails = [false,false], tumbling = false, narrow = 0, grade = 0;
 
   function equip() {
     const {id} = hero.party().find(h => h.active);
@@ -460,10 +460,21 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
     const {x,y,z} = player.position, a = player.rotation.y+turn*Math.PI/180;
     return [.7,1,1.3,1.55].some(far => stands(x-Math.sin(a)*far,z-Math.cos(a)*far,y) === null);
   }
+  // How steeply the ground rises the way the body looks in a roll, per metre.
+  function steep(turn) {
+    const {x,y,z} = player.position, a = player.rotation.y+turn*Math.PI/180;
+    const [before,behind] = [.7,-.7].map(far => stands(x-Math.cos(a)*far,z+Math.sin(a)*far,y) ?? y);
+    return clamp((before-behind)/1.4,-.6,.6);
+  }
   // The roll with the sword as the place allows it, and a second one to the left while it is still there.
+  const slopeAt = (x, z) => {
+    const a = player.rotation.y+(gait.roll()?.turn ?? 0)*Math.PI/180;
+    return grade*(-(x-player.position.x)*Math.cos(a)+(z-player.position.z)*Math.sin(a));
+  };
   function overs(stance, sword, roll) {
     narrow = clamp(narrow+(tight(roll.turn) ? .25 : -.25),0,1);
-    const held = foldSword(roll,narrow), {hand,blade} = held, pose = rollPose(stance,sword,held,drawnLength());
+    grade = lerp(roll.share > .1 ? grade : 0,steep(roll.turn),roll.share > .1 ? .35 : 1);
+    const held = {...foldSword(roll,narrow),grade}, {hand,blade} = held, pose = rollPose(stance,sword,held,drawnLength());
     if (twin) Object.assign(pose,{off:Math.max(sword.off ?? 0,Math.min(1,twin*2)*roll.hold),offHand:[hand[0],-hand[1],hand[2]],offBlade:[blade[0],-Math.abs(blade[1]),blade[2]+.12]});
     return pose;
   }
@@ -694,7 +705,7 @@ export async function createFight({quality = () => 'laptop', player, hero, scene
         twist:lerp(stance.twist,sword.twist,torso),lean:lerp(stance.lean,sword.lean,torso),
         hips:[...[0,1].map(i => lerp(stance.hips[i],sword.hips[i],whole)),calmer(stance.hips[2])],
         yaw:calmer(stance.yaw),tilt:calmer(stance.tilt),bank:calmer(stance.bank),...roll && overs(stance,sword,roll)},shares.arms,stop ? 0 : dt,!play);
-      hero.models()[spec.id].sway?.tumble(roll?.over > .2 ? player.position.y : null);
+      hero.models()[spec.id].sway?.tumble(roll?.over > .2 ? player.position.y : null,slopeAt);
       for (const target of dummiesHere) target.draw();
       const frozen = stop || cinema.cutting;
       foes.draw(frozen ? 0 : dt,frozen ? 1 : rest,camera,aim);
