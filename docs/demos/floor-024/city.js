@@ -163,6 +163,8 @@ export function townMaterial(source) {
 
 const propModel = {'quay-crane':['crane',90],'scout-notice':['notice',0],'sign-n':['signpost',90],'sign-e':['signpost',0],
   'sign-w':['signpost',180],'sign-s':['signpost',-90],'well-garden':['well',0]};
+// Metres beyond which a lamp post, or a bridge or stair, is too thin to make out (under a pixel wide, under two high). The houses stay: they are the skyline.
+const thin = {lamp:700,bridge:1100};
 const furnitureRange = 48, white = new T.Color(1,1,1);
 
 // The whole town is one draw. Houses and lamps swap between a near and a far model, small things fade out of the list.
@@ -179,10 +181,10 @@ function models(scene, city, kit, outside) {
   });
   const items = [
     ...city.buildings.filter(b => !city.types[b.type].model).map(b => ({...b,model:b.type,range:nearRange+Math.hypot(city.types[b.type].width,city.types[b.type].depth)/2})),
-    ...(city.furniture ?? []).map(f => ({...f,model:f.kind,range:furnitureRange})),
+    ...(city.furniture ?? []).map(f => ({...f,model:f.kind,range:furnitureRange,out:thin[f.kind]})),
     ...city.props.filter(p => propModel[p.id]).map(p => ({...p,model:propModel[p.id][0],rot:propModel[p.id][1],level:.8})),
-    ...city.bridges.map(b => ({model:b.id,center:b.path[0],rot:Math.atan2(b.uy,b.ux)*180/Math.PI,level:0})),
-    ...city.stairs.map(s => ({model:s.id,center:s.bottom,rot:Math.atan2(s.uy,s.ux)*180/Math.PI,level:0})),
+    ...city.bridges.map(b => ({out:thin.bridge,model:b.id,center:b.path[0],rot:Math.atan2(b.uy,b.ux)*180/Math.PI,level:0})),
+    ...city.stairs.map(s => ({out:thin.bridge,model:s.id,center:s.bottom,rot:Math.atan2(s.uy,s.ux)*180/Math.PI,level:0})),
     ...city.islands.map(i => ({model:'quay-'+i.id,center:[0,0],level:0})),
     // Wall colours follow the order of this list, so anything new goes last.
     ...outside.filter(p => parts[p.kind]).map(p => ({level:.8,range:furnitureRange,...p,model:p.kind}))
@@ -198,7 +200,7 @@ function models(scene, city, kit, outside) {
     marks[name]?.(o.geometry.attributes.color);
     ids[name] = batch.addGeometry(o.geometry);
   }
-  const place = new T.Object3D(), swaps = [];
+  const place = new T.Object3D(), swaps = [], outs = [];
   items.forEach((b,i) => {
     place.position.set(b.center[0],b.level,-b.center[1]);
     place.rotation.y = (b.rot ?? 0)*Math.PI/180;
@@ -208,6 +210,7 @@ function models(scene, city, kit, outside) {
     batch.setMatrixAt(id,place.matrix);
     batch.setColorAt(id,b.moves ? white : washes[Math.abs(i*5+Math.round(b.center[0]))%washes.length]);
     if (b.moves) pieces.push({kind:b.kind,center:b.center,place:matrix => batch.setMatrixAt(id,matrix),tint:color => batch.setColorAt(id,color)});
+    if (b.out && (far !== undefined || !b.range)) outs.push({id,x:b.center[0],z:-b.center[1],out:b.out,seen:true});
     if (!b.range) return;
     if (far === undefined) batch.setVisibleAt(id,false);
     swaps.push({id,x:b.center[0],z:-b.center[1],reach:b.range,near,far,close:false});
@@ -224,6 +227,10 @@ function models(scene, city, kit, outside) {
       h.close = close;
       if (h.far === undefined) batch.setVisibleAt(h.id,close);
       else batch.setGeometryIdAt(h.id,close ? h.near : h.far);
+    }
+    for (const o of outs) {
+      const seen = Math.hypot(o.x-p.x,o.z-p.z) < o.out+(o.seen ? 20 : 0);
+      if (seen !== o.seen) batch.setVisibleAt(o.id,o.seen = seen);
     }
   }};
 }

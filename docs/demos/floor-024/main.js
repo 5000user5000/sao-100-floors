@@ -88,7 +88,7 @@ import { createWater } from './water.js';
 import { harborSound } from './audio.js';
 import { createMusic, loadScores } from './music.js';
 import { makeClerk } from './clerk.js';
-import { loadNpc, loadProps, lodFile } from './npcs.js';
+import { lightBodies, loadNpc, loadProps, lodFile } from './npcs.js';
 import { createFolk } from './folk.js';
 import { createTownLife } from './town-life.js';
 import { folk } from './folk-places.js';
@@ -97,7 +97,8 @@ import { loadHarbor } from './harbor.js';
 import { dressStall } from './harbor-stall.js';
 import { mergeFlat } from './flat-merge.js';
 import { landmarks } from './landmarks.js';
-import { shadowProxy } from './shadow-proxies.js';
+import { shadowProxy, farShape } from './shadow-proxies.js';
+import { createFarView } from './far-view.js';
 import { lookAtHero } from './see-through.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { createHeroes } from './heroes.js';
@@ -224,7 +225,8 @@ export async function start() {
   scene.add(recorder.model);
   const updateFolk = createFolk(scene,() => level);
   const lookDir = new T.Vector3();
-  const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:underfoot({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
+  const farView = createFarView(T);
+  const townLife = arena || photo ? null : createTownLife({scene,data:cityData,ground:underfoot({city,land}),free:(x,y) => city.stand(x,y) != null,quality:() => level,look:() => camera.getWorldDirection(lookDir),seen:farView.person(camera),shown:() => !groupPhoto?.busy,festive:() => Boolean(winter?.open)});
   const harbor = await loadHarbor(scene,land);
   const lightPath = landmarks(scene,world,land,harbor);
   const townKit = (await getSmartGltfLoader().loadAsync('./town.glb')).scene;
@@ -253,15 +255,16 @@ export async function start() {
   // Testing the gate's own 220,000 triangles every frame cost up to 12 ms.
   for (const x of [-1.8,1.8]) proxy([1.4,5.6,1.8],[x,3.6,-4.5]);
   proxy([.5,1.8,.5],[3.7,1.7,-3.1]);
-  prop('Stall',scene,[-430,.8,-3.5]);
+  farView.add(prop('Stall',scene,[-430,.8,-3.5]));
   const stallDress = dressStall(T,scene);
   const ledger = prop('Ledger',scene,[-430.05,1.81,-2.86],.08);
-  prop('Inkwell',scene,[-429.62,1.81,-2.92]);
+  farView.add(prop('Inkwell',scene,[-429.62,1.81,-2.92]));
   const [deskX,deskY] = desk.center;
-  const table = prop('Table',scene,[deskX,.8,-deskY],-Math.PI/2);
-  const chart = prop('Map',scene,[deskX,1.568,-deskY-.1],-Math.PI/2);
-  prop('Inkwell',scene,[deskX+.16,1.568,-deskY+.46]);
-  prop('Bell',scene,[bell.center[0],.8,-bell.center[1]],-Math.PI/2+.3);
+  const table = farView.add(prop('Table',scene,[deskX,.8,-deskY],-Math.PI/2));
+  const chart = farView.add(prop('Map',scene,[deskX,1.568,-deskY-.1],-Math.PI/2));
+  farView.add(prop('Inkwell',scene,[deskX+.16,1.568,-deskY+.46]));
+  farView.add(recorder.model,{size:1.8});
+  farView.add(prop('Bell',scene,[bell.center[0],.8,-bell.center[1]],-Math.PI/2+.3));
   const boat = (await getSmartGltfLoader().loadAsync('./skiff.glb')).scene;
   mergeFlat(T,boat);
   const buoy = new T.Group();
@@ -351,7 +354,7 @@ const nearLayer = createNearLayer({scene,camera});
   const firBlock = block(scene,[2.6,8,2.6],[xmasFir.center[0],.8+4,-xmasFir.center[1]],0);
   firBlock.visible = false;
   harbor.canopy(ferry);
-  moorings.forEach((x,i)=>prop('Bollard',scene,[x,.8,6.55],i*1.7));
+  moorings.forEach((x,i)=>farView.add(prop('Bollard',scene,[x,.8,6.55],i*1.7)));
   const results = await Promise.allSettled([
     place(scene, 'landmarks/landmark_teleport_gate_arch.glb', 6, 0, -4.5),
     place(scene, 'npcs/npc_town_gate_guard.glb', 1.78, 3.7, -3.1),
@@ -629,6 +632,7 @@ const nearLayer = createNearLayer({scene,camera});
   const notice = block(scene,[1.88,.71,.03],[-429.12,2.45,-3.32],0x254133);
   const clerkPosition = new T.Vector3(-430,.8,-3);
   const turnBoard = await makeClerk(scene,notice,prop,level);
+  farView.add(turnBoard.model,{size:1.8});
   const board = new T.Group();
   board.position.set(-10,3.75,-8);
   board.rotation.y = -.67;
@@ -759,11 +763,15 @@ const nearLayer = createNearLayer({scene,camera});
     // A road lies on the ground and casts nothing; its pass through the shared depth material would also draw a stale map from the island.
     object.castShadow = !object.material.userData?.ground && !object.userData.flat;
   });
+  const behindHouses = (from,[x,y,z]) => { direction.set(x,y,z).sub(from); const away = direction.length(); direction.divideScalar(away); return grid.cast(from.x,from.y,from.z,direction.x,direction.y,direction.z,away) < away; };
   ['gate','guard'].forEach((name,i) => {
     const model = results[i].value;
     if (!model) return;
     model.traverse(o => { o.castShadow = false; });
     scene.add(shadowProxy(name));
+    const stand = farShape(name);
+    scene.add(stand);
+    farView.add(model,{stand,swap:name === 'gate' ? 260 : 80,wall:behindHouses});
   });
   const quayLight = new T.PointLight(0xffc386,0,20,1.5);
   quayLight.position.set(-432,4.4,6);
@@ -980,6 +988,8 @@ const nearLayer = createNearLayer({scene,camera});
     present();
     shoot?.aim();
     groupPhoto?.update(dt);
+    lightBodies.update(player.position);
+    farView.update(camera,renderer.domElement.height);
     pipeline.render(scene, camera);
   }
   function resetTime() {
