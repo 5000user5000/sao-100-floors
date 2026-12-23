@@ -370,13 +370,14 @@ test('ui 那一節提到 ui.menuOpen 和 ui.onMenuChange，每一條都標草案
   }
 });
 
-test('ui 那一節寫清楚：只通知、邏輯照跑、舊頁收不到，並附程式例子', () => {
+test('ui 那一節寫清楚：只通知、主程式不替樓層暫停而樓層可以自己暫停、舊頁收不到，並附程式例子', () => {
   const start = doc.indexOf('### 4.3 `ui`');
   const end = doc.indexOf('\n### ', start + 1);
   const section = doc.slice(start, end < 0 ? undefined : end);
   assert.match(section, /不會(自己)?降低/, '沒有說主程式不會自己降低繪製');
-  assert.match(section, /不暫停/, '沒有說遊戲不暫停');
-  assert.match(section, /邏輯/, '沒有提到邏輯照常');
+  assert.match(section, /不會替樓層暫停/, '沒有說主程式不會替樓層暫停');
+  assert.match(section, /要不要暫停由樓層自己決定/, '沒有說樓層可以自己決定暫停');
+  assert.match(section, /照常每一幀呼叫/, '沒有說選單開著時每幀回呼照常');
   assert.match(section, /嵌入的舊頁[^\n]*postMessage/, '沒有說嵌入的舊頁怎麼收到選單開關的通知');
   const blocks = fencedBlocks(section).filter((b) => b.lang === 'js');
   assert.ok(blocks.some((b) => b.code.includes('onMenuChange') && b.code.includes('menuOpen')), '沒有附用法的程式例子');

@@ -868,3 +868,30 @@ t('character 排在已經送出的寫入後面，讀得到剛寫的', async () =
   assert.equal(r.doc.player.col, 100);
   await granted;
 });
+
+// 換層只記位置，不該碰背包；主程式不認得的欄位（例如樓層自己加在物品上的外觀資料）要原樣留著
+t('換層提交前後背包完全一樣，物品上不認得的欄位和最上層不認得的欄位都原樣保留', async () => {
+  const adapter = memoryAdapter();
+  const first = createSaveService({ adapter, channel: null, indexedDB: null });
+  opened.push(first);
+  await first.grantTestItems(80);
+  await first.commitTravel(80, 'yard', 'yard-gate');
+  first.close?.();
+  const doc = JSON.parse(adapter.map.get('main'));
+  assert.ok(doc.inventory.items.length > 0, '測試前提：背包裡要有物品');
+  doc.inventory.items[0].appearance = { skin: 'test-skin', tint: '#abcdef' };
+  doc.inventory.items[0].x_unknown = 42;
+  doc.x_top_unknown = { keep: true };
+  adapter.map.set('main', JSON.stringify(doc));
+  const save = createSaveService({ adapter, channel: null, indexedDB: null });
+  opened.push(save);
+  const before = JSON.parse(adapter.map.get('main'));
+  assert.deepEqual(await save.commitTravel(80, 'arena', 'entrance'), { ok: true });
+  const after = JSON.parse(adapter.map.get('main'));
+  assert.deepEqual(after.inventory, before.inventory, '換層不該改到背包');
+  assert.deepEqual(after.inventory.items[0].appearance, { skin: 'test-skin', tint: '#abcdef' });
+  assert.equal(after.inventory.items[0].x_unknown, 42);
+  assert.deepEqual(after.x_top_unknown, { keep: true });
+  assert.deepEqual(after.key_items, before.key_items);
+  assert.deepEqual(after.player, before.player);
+});
