@@ -41,6 +41,19 @@ def leave(page):
     page.wait_for_timeout(700)
 
 
+def settled(page):
+    """Counts once nothing has been loaded or let go for three seconds: the guardian comes and goes a little after its room."""
+    last, still = None, 0
+    for _ in range(60):
+        now = count(page)
+        still = still+1 if now == last else 0
+        if still >= 6:
+            return now
+        last = now
+        page.wait_for_timeout(500)
+    raise AssertionError(f"counts never settled, last {last}")
+
+
 def costs(page, most, name):
     for x, y, level, yaw in VIEWS:
         place(page, x, y, level)
@@ -69,11 +82,14 @@ def run(opened):
         page.wait_for_function("!" + HERE, timeout=20000)
         visit(page)
         leave(page)
-        twice = count(page)
+        twice = settled(page)
         visit(page)
         leave(page)
-        assert count(page) == twice, (twice, count(page))
-        print(f"  geometries and textures after two visits {twice}, after three {count(page)}, {len(asked)} requests")
+        thrice = settled(page)
+        visit(page)
+        leave(page)
+        assert thrice == twice == settled(page), (twice, thrice, count(page))
+        print(f"  geometries and textures after two, three and four visits {twice}, {len(asked)} requests")
         # On foot from the hall up the steps, through the door, over the platform and down to the floor, and back.
         place(page, 0, 2930, 5.2)
         page.wait_for_function(HERE, timeout=90000)
