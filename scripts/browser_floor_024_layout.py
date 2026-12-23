@@ -22,7 +22,7 @@ def run(session):
             assert box[0] >= 0 and box[2] <= width and box[3] <= height, f"{width}x{height}: the quest box leaves the screen {box}"
             assert not touches(box,page.evaluate(RECT,".gp-phone")) or height > width, f"{width}x{height}: the photo button covers the quest box {box}"
             shown = page.evaluate("[...document.querySelectorAll('.gp-desk,.gp-phone')].filter(e => e.offsetWidth).map(e => e.className)")
-            assert shown == ["gp-phone"], f"{width}x{height}: a touch screen shows one photo button, the round one, not {shown}"
+            assert len(shown) == 1 and "gp-phone" in shown[0], f"{width}x{height}: a touch screen shows one photo button, the round one, not {shown}"
             if height < width:
                 # The page writes its own lines again on every frame, so the long text goes in a line of its own for a moment.
                 left, row = page.evaluate("""text => { const a = document.querySelector('aside'), more = a.appendChild(document.createElement('div')), s = getComputedStyle(a);
@@ -45,3 +45,6 @@ def run(session):
                 rect = page.evaluate(RECT,selector)
                 assert not rect or rect[1] >= 21 - 1, f"{width}x{height}: {selector} is {rect[1]:.0f}px from the top, inside the notch"
             assert page.evaluate(RECT,"aside")[3] <= height - 21 + 1, f"{width}x{height}: the quest box reaches the home bar"
+    with session(viewport=dict(width=1600,height=900)) as page:
+        shown = page.evaluate("[...document.querySelectorAll('.gp-desk,.gp-phone')].filter(e => e.offsetWidth).map(e => e.className)")
+        assert len(shown) == 1 and "gp-desk" in shown[0], f"with a mouse the one photo button is in the top row, not {shown}"
