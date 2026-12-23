@@ -1,6 +1,6 @@
 /**
  * Floor 31 teleport gate: twin carved obelisks on a stepped platform, with a curtain of blue light between them.
- * Reference: floors/floor-031/assets/Teleport_Gate-Inn.jpeg (left half); the round paving follows floor_overview.jpeg.
+ * Reference: floors/floor-031/assets/teleport-gate-inn.jpeg (left half); the round paving follows floor-overview.jpeg.
  * It stands where the town model has its plain fountain. Units: metres, +Y up, front = +Z (south); steps on both sides.
  */
 import * as THREE from 'three';

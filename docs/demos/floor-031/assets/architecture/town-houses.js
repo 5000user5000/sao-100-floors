@@ -1,6 +1,6 @@
 /**
  * The ordinary houses of Greystone, built with the same kit and materials as the inn, smithy and store.
- * Look: floors/floor-031/assets/GreyStone_Villeage-Arena.jpeg (stone below, dark timber and plaster above,
+ * Look: floors/floor-031/assets/greystone-village-arena.jpeg (stone below, dark timber and plaster above,
  * slate roofs with dormers, a few awnings).
  *
  * Six designs, each in a narrow and a wide (mirrored) version. Plots come from blockout.json town.houses:

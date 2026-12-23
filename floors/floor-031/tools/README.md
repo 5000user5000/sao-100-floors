@@ -60,7 +60,7 @@ Roads: `FOREST_ROADS` in `mud-ground.js`, after `floor-031.webp`: from the east 
 
 ## 轉移門 / teleport gate
 
-`docs/demos/floor-031/assets/architecture/teleport-gate.js` makes the twin obelisks in code, after `assets/Teleport_Gate-Inn.jpeg` and `assets/floor_overview.jpeg`.
+`docs/demos/floor-031/assets/architecture/teleport-gate.js` makes the twin obelisks in code, after `assets/teleport-gate-inn.jpeg` and `assets/floor-overview.jpeg`.
 It stands at the `teleport-plaza` marker in `blockout.json`. The shipped town model has a fountain there; the page hides it.
 The gate is scenery only: it does not travel to other floors yet.
 
@@ -78,7 +78,7 @@ use the same kit, materials and textures as the inn, smithy and store, so they a
 
 ## 貧民窟 / slum
 
-`docs/demos/floor-031/assets/architecture/slum-houses.js` 依 `assets/Slums-BackAlleys.jpeg` 與兩張舊巷弄照片建造 87 間棚屋與磚造連棟屋，取代 GLB 內的舊棚屋。
+`docs/demos/floor-031/assets/architecture/slum-houses.js` 依 `assets/slums-back-alleys.jpeg` 與兩張舊巷弄照片建造 87 間棚屋與磚造連棟屋，取代 GLB 內的舊棚屋。
 Seven designs (leanto, hut, stack, den, loft, terrace, cottage), each also mirrored, plus walled yards, clutter, paving and washing on lines, walls and roofs.
 
 - `blockout.json` `slum.houses` still gives the number of houses and their widths, and where the old shacks are cleared from the GLB. It no longer gives the drawn positions: `slumPlan()` stands the houses in crooked rows (`ROWS`) that follow the town wall from the west side round to the cliff, with 2.7 m alleys, passages and loose huts at the edge. Use `slumPlan()` for anything that needs the real positions (collision, people).
@@ -102,7 +102,7 @@ One mesh: the ground follows the slum houses and frays into the grass; ruts, dam
 
 `docs/demos/floor-031/assets/architecture/east-gate.js` follows `assets/eastgate.webp`. One gate model stands at all four `town.gates` of `blockout.json` and replaces the baked wall between two corner towers (`clearBakedBox()`). The south, north and east gates open to the forecourt, the citadel ramp and the forest road; the west gate opens into the slum, as on the map illustration (`scene2.py` has no west or east gate). The citadel has its own gate (next section).
 `col_town_wall` in the model is a closed ring and is not used: a walking player goes by `walk-ground.bin` (see 步行 / walking).
-`docs/demos/floor-031/assets/landscape/mithril-mine.js` follows `assets/Mithril_Ore_Valley.webp`: quarry ground (`mineHeight()`), rail, headframe, cranes, sheds, watch post. It is one mountain, about 70 m high: sheer cliffs towards town and lake, crags behind (`foot()`, `back()`). Forest trees on its site are not drawn; it has its own.
+`docs/demos/floor-031/assets/landscape/mithril-mine.js` follows `assets/mithril-ore-valley.webp`: quarry ground (`mineHeight()`), rail, headframe, cranes, sheds, watch post. It is one mountain, about 70 m high: sheer cliffs towards town and lake, crags behind (`foot()`, `back()`). Forest trees on its site are not drawn; it has its own.
 The position and size of the mine are our own choice: the 2D map draws it closer to the citadel. `rock.js` is the rock material, `stonework.js` the shared masonry and furnishings.
 
 ## 要塞、湖與樓層邊緣 / citadel, lake and edge of the floor
@@ -120,7 +120,7 @@ Our own design: a castle in three wards that climb an island. It borrows only th
 
 ## 演武場 / central arena
 
-`docs/demos/floor-031/assets/architecture/town-arena.js` 依 `assets/GreyStone_Villeage-Arena.jpeg` 重建演武場，取代 GLB 內的舊場地（`clearBakedArena()`）。
+`docs/demos/floor-031/assets/architecture/town-arena.js` 依 `assets/greystone-village-arena.jpeg` 重建演武場，取代 GLB 內的舊場地（`clearBakedArena()`）。
 Sizes are those of `arena` in `blockout.json`, so the trial and the spectators' rows are unchanged. The seats are open to the south (`southOpening`) and the grille of the northern passage is raised; spectators who stood there move along their row (`seatSpectator()`).
 Everything on the sand stands beyond 9 m from the centre and has no colliders. The crests on the citadel gate use the same cloth.
 
@@ -144,7 +144,7 @@ A walking player enters the same rooms through their doors. `door` in each room 
   The clue decides the watch: neighbour = 1 guard, but the shelves must be searched first; lock = 2 guards; digging = 3 guards.
   `store-guards.js` holds rounds, sight and cover; `store-guards.test.mjs` proves for every watch that there is always a way to the ledger and back unseen, and that the endings exclude each other. Whoever is seen for `PATIENCE` seconds is put outside the grate; ledger and clues stay.
   Left out: S5 (the main story is not on the page), Col, EXP, standing and items (no purse), the three days in hiding (Zhou Yi is simply gone), fights. Nothing is saved: leaving the game starts the quest over. Guards slide along with a slight bob; the models have no walk.
-- `slum-ruin.js` 廢料場：the burnt stall (`RUIN`, a proposed place) and where the people of the quest stand outdoors. `viewer.showPeople(zone, there)` sends Zhou Yi from the arena to the ruin. The survey picture does not show the ruin yet.
+- `slum-ruin.js` 廢料場：the burnt stall (`RUIN`) and where the people of the quest stand outdoors. `viewer.showPeople(zone, there)` sends Zhou Yi from the arena to the ruin. The survey picture does not show the ruin yet.
 - `outskirts.js` 城鎮外圍：roofs, beacons, buttresses and roofed walks on the baked town wall; the grey forecourt of the south gate instead of the white one of the model; crest banners and fires along the avenues; palisade, watch-post and goods at the edge of the slum; the landing on the lake; the woodcutters' camp; groves of pines in the meadows (`meadowPines()`), none within 45 m of the wall. The camp and its two roads (`ROADS`, `FOREST_ROADS` in `mud-ground.js`) are not on the picture of the map.
   People further than 170 m from the camera are not drawn, those behind it only cast their shadow (`villagers.js`), the mine rock casts none while the town is lit (`world-engine.js`), and the roots and logs of the wood are cut into blocks so that those behind the camera are skipped (`forest-floor.js`). Together that pays for all of the above.
 - `farm-models.js` 田野模型: field stones, dry stone walls (`dryWall`: two faces in courses, cope stones on edge), hay ricks round a pole, hedges, covered wagons, sacks, charcoal clamps, shaped after photographs of real ones; used by `waysides.js`. Hay, leaves and sprays do not stop a player, so `rick` and `hedge` hide a solid `timber` core. Materials for them in `building-kit.js`: `ropestraw`, `leaf`, `leafspray`.

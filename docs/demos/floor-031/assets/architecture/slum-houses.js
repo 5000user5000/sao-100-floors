@@ -1,5 +1,5 @@
 /**
- * The slum and back alleys (貧民窟與暗巷) west of the town wall, after floors/floor-031/assets/Slums-BackAlleys.jpeg and
+ * The slum and back alleys (貧民窟與暗巷) west of the town wall, after floors/floor-031/assets/slums-back-alleys.jpeg and
  * two old photographs of back-to-back alleys: crooked plank shacks facing sooty brick terraces across alleys two or three
  * metres wide, walled yards behind them, and washing on every line, roof and wall.
  *

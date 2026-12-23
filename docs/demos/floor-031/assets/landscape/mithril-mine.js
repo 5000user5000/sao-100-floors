@@ -1,5 +1,5 @@
 /**
- * Mithril Mine Valley (秘銀礦谷), after floors/floor-031/assets/Mithril_Ore_Valley.webp: a quarry north-east of the town with two
+ * Mithril Mine Valley (秘銀礦谷), after floors/floor-031/assets/mithril-ore-valley.webp: a quarry north-east of the town with two
  * terraces, silver seams in the rock, a rail line over a timber viaduct, a headframe, cranes, sheds and a watch post on the rim.
  * World metres. The quarry floor is at ground level; round it stands one mountain: sheer cliffs towards town and lake, crags behind.
  */

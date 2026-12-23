@@ -1,5 +1,5 @@
 /**
- * Greystone Inn (灰石旅宿), built in code from floors/floor-031/assets/Teleport_Gate-Inn.jpeg.
+ * Greystone Inn (灰石旅宿), built in code from floors/floor-031/assets/teleport-gate-inn.jpeg.
  *
  * Local frame: metres, +Y up, ground at y = 0. +Z is the long eave side with the tables (faces the plaza);
  * +X is the gable end with the hanging sign (faces the teleport-gate street).

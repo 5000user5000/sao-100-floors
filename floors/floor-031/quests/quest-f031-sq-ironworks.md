@@ -2,6 +2,7 @@
 quest_id: "quest-f031-sq-ironworks"
 floor: 31
 strata_act: 4
+recommended_level: 48
 title_zh: "灰燼下的鐵器鋪"
 title_en: "Ashes of the Ironmonger's Stall"
 quest_type: "支線任務 / 調查與抉擇"
@@ -15,10 +16,10 @@ world_flags_set:
   - "flag_f031_sq_ironworks_reported"
   - "flag_f031_sq_ironworks_avenged"
 ai_assisted: true
-ai_role: "AI 依層主設計方向（周翊父親遺業起火真相、善惡抉擇二分支）擴寫劇本與狀態機，並依層主同意之邏輯審查修訂（受理人改為陸衡山、分支B 改為焚毀走私帳冊、補潛入途徑與狀態機），原創逐檔標註【本計畫原創】；草稿待層主逐字審校後方可定稿"
-ai_workflow: "層主定主題（鐵器鋪起火、夜鴉壟斷鐵料動機）與分支方向；AI 擴寫劇情與狀態機，並逐條對照本層主線、其餘 7 條支線與 6 張人物卡檢查旗標、動機與地點一致性；尚未經層主逐字審校，不可視為定稿"
-human_curator: "待確認"
-original_pioneer: "待確認"
+ai_role: "AI 依層主設計方向（周翊父親遺業起火真相、善惡抉擇二分支）擴寫劇本與狀態機，並依層主同意之邏輯審查修訂（受理人改為陸衡山、分支B 改為焚毀走私帳冊、補潛入途徑與狀態機），原創逐檔標註【本計畫原創】；已由層主逐字審校（2026-12-24），送交社群審核（🔵社群校對期，不自宣 v1.0）"
+ai_workflow: "層主定主題（鐵器鋪起火、夜鴉壟斷鐵料動機）與分支方向；AI 擴寫劇情與狀態機，並逐條對照本層主線、其餘 7 條支線與 6 張人物卡檢查旗標、動機與地點一致性；已由層主逐字審校（2026-12-24），送交社群審核"
+human_curator: "@angbp833-dotcom"
+original_pioneer: "@james941022"
 note: "本檔為獨立支線任務（獨立 quest_id），非 quest-f031-trial-rival 的延伸章節。"
 ---
 
@@ -110,4 +111,4 @@ quest_state_machine:
 - **伏筆**：
   - 分支 A 的封存案卷留待主線結案後處理，公審能否舉行取決於主線結果，本檔不預先定義。
   - `quest-trial-rival.md` 原有伏筆不變（周翊過去交出的數據仍依既定劇本用於要塞連弩陷阱佈置）。本任務只補強夜鴉「清除獨立鐵商、壟斷鐵料供應」的犯罪動機。
-- **待層主確認**：廢料場的確切地圖座標與安全圈歸屬（建議圈外）、`human_curator`／`original_pioneer` 歸屬標註、好感度與善惡值數值。
+- **地點定案**：廢料場位於貧民窟西側、木柵內的空地，場景座標 (x, z) = (-130.5, 3)，屬圈外（貧民窟其餘區域仍為圈內）。

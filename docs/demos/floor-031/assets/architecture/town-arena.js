@@ -1,5 +1,5 @@
 /**
- * The central arena (中央演武場), after floors/floor-031/assets/GreyStone_Villeage-Arena.jpeg: a sunken sand floor, a horseshoe of
+ * The central arena (中央演武場), after floors/floor-031/assets/greystone-village-arena.jpeg: a sunken sand floor, a horseshoe of
  * stone seats open to the plaza in the south, a gatehouse with a raised portcullis in the north, iron railings between stone posts.
  * The sizes are those of blockout.json `arena` (floor -1.4 m, podium 10.9-11.6 m, six tiers, outer wall 20.6-21.3 m), so the
  * spectators and the trial need no other numbers. World space: metres, arena centre at the origin, +z = south.

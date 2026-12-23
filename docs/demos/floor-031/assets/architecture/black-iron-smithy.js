@@ -1,6 +1,6 @@
 /**
  * Black-Iron Smithy (黑鐵鑄兵坊), built in code from the left half of
- * floors/floor-031/assets/GeneralStore-Black_IronForge.jpeg.
+ * floors/floor-031/assets/general-store-black-iron-forge.jpeg.
  *
  * Local frame: metres, +Y up, ground at y = 0. +Z is the open forge front, facing the plaza.
  * Visible in the picture: the forge bay, lean-to and part of the upper front wall.

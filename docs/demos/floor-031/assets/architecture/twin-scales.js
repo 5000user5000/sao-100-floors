@@ -1,6 +1,6 @@
 /**
  * Twin-Scales Sundries (雙秤雜貨鋪), built in code from the right half of
- * floors/floor-031/assets/GeneralStore-Black_IronForge.jpeg.
+ * floors/floor-031/assets/general-store-black-iron-forge.jpeg.
  *
  * Local frame: metres, +Y up, ground at y = 0. +Z is the shopfront, facing the plaza.
  * Visible in the picture: the stall, awning and part of the upper front wall.
