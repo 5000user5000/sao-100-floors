@@ -27,10 +27,12 @@ export function refit(gaits) { gaits.kirito = {...gaits.kirito,leg,sole}; }
 export const chin = 1.450, lift = [1.45,1.22,1.20];
 
 // The coat always hides the seat of his trousers, but lies so close that the seat came through the cloth
-// at every stride. The hidden part sits a little deeper; the coat itself stays as it is.
+// at every stride. The hidden part sits a little deeper; the coat itself stays as it is. In a roll he still lies on the
+// body as it was built, which poses.js finds in geometry.userData.built.
 export const seat = {from:.70,full:.80,ease:.93,to:.98,behind:.02,deep:.025};
 function tuckSeat(T,{geometry,skeleton}) {
   const {position:p,skinIndex,skinWeight} = geometry.attributes, up = T.MathUtils.smoothstep;
+  geometry.userData.built = p.clone();
   const cloth = skeleton.bones.map(b => /^(Back|Side|Front)/.test(b.name));
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i), z = p.getZ(i);

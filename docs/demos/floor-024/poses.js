@@ -169,7 +169,7 @@ export function createPoser(body, hero, {sole}) {
   function measure() {
     let mesh;
     group.traverse(n => { if (n.isSkinnedMesh) mesh ??= n; });
-    const {position,skinIndex,skinWeight} = mesh.geometry.attributes, ways = [], p = V();
+    const {skinIndex,skinWeight} = mesh.geometry.attributes, position = mesh.geometry.userData.built ?? mesh.geometry.attributes.position, ways = [], p = V();
     for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) if (x || y || z) ways.push(V(x,y,z).normalize());
     const best = mesh.skeleton.bones.map(() => ways.map(() => ({far:-Infinity,at:V()}))), pull = mesh.skeleton.boneInverses.map(m => m.clone().multiply(mesh.bindMatrix));
     // Long hair is laid on the ground by its own chains (xi-sway.js); its roots are no part of the head.
