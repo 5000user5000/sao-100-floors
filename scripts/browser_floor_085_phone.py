@@ -121,8 +121,12 @@ def turn(b, url, shots):
         page.wait_for_timeout(900)
 
         def check(name):
-            page.wait_for_timeout(700)
             w, h = page.viewport_size["width"], page.viewport_size["height"]
+            try:  # 機器忙時一幀可能超過一秒，等畫面跟上；不會跟上的舊寫法照樣失敗
+                page.wait_for_function("([w, h]) => { const r = document.querySelector('#stage canvas').getBoundingClientRect(); return Math.round(r.width) === w && Math.round(r.height) === h; }", arg=[w, h], timeout=4000)
+            except Exception:  # noqa: BLE001 由下面的比對回報
+                pass
+            page.wait_for_timeout(500)
             s = page.evaluate(SIZE)
             want = round(w / h * 100)
             if s["css"] != [w, h] or abs(s["aspect"] - want) > 2 or abs(s["post"] - want) > 3 or s["orient"] != ("landscape" if w > h else "portrait") or s["scroll"]:
