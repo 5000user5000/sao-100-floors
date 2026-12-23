@@ -1123,9 +1123,11 @@ describe('New Year fireworks', () => {
       const ends = new Map();
       words.forEach((w, k) => {
         const before = words[k - 1], last = w.i === w.of.length - 1;
-        if (w.i) assert.ok(w.burst - before.burst >= 1 && w.burst - before.burst <= 1.5 && Math.abs(before.burst + before.life - w.burst - w.life) < 1e-6, 'one after another, and all of them out together');
+        if (w.i) assert.ok(w.burst - before.burst >= 1 && w.burst - before.burst <= 1.5, 'one after another');
+        if (w.i) assert.ok(w.burst + w.life - before.burst - before.life > 0.7 && Math.abs(w.life - before.life) > 0.15 && Math.abs(w.life - before.life) < 0.35, 'each burns out by itself, the first one up first');
         else if (k) assert.ok(before.burst + before.life <= w.burst, 'the next greeting when this one is over');
-        if (last) assert.ok(w.life - 0.4 - 0.8 >= 2 && w.life - 0.4 - 0.8 <= 3, 'two or three seconds all together');
+        const first = words[k - w.i], together = first.burst + first.life - 1.7 - w.burst - 0.4;      // from the last one up until the first dots go out
+        if (last) assert.ok(together >= 1.5 && together <= 2.5, `about two seconds all together, not ${together}`);
         for (let side = 0; side < SIDES; side++) {               // one shell at a time in each slot of the geometry
           assert.ok(w.slot + side < SLOTS && w.burst - w.lift >= (ends.get(w.slot + side) ?? -Infinity));
           ends.set(w.slot + side, w.burst + w.life);

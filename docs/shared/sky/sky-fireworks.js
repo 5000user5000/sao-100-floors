@@ -48,7 +48,7 @@ export const PALETTES = [
 
 // ---------------------------------------------------------------------------------------------- shapes
 export const TAIL = { DOT: 0, THIN: 1, GOLD: 2, GLITTER: 3 };
-export const END = { FADE: 0, TWINKLE: 1, CRACKLE: 2, SWEEP: 3, HOLD: 4 };      // HOLD: words, all bright until nearly the end
+export const END = { FADE: 0, TWINKLE: 1, CRACKLE: 2, SWEEP: 3, HOLD: 4 };      // HOLD: words, bright until their dots go out one by one
 const { DOT, THIN, GOLD: EMBER, GLITTER } = TAIL, { FADE, TWINKLE, CRACKLE, SWEEP } = END;
 
 /** Point i of n, evenly over a ball's surface. */
@@ -148,7 +148,7 @@ export const KINDS = SHAPES.length * PALETTES.length;
 
 // ----------------------------------------------------------------------------------------------- words
 export const SIDES = SITES / 2;    // every second site shows the words
-const BEAT = 1.1, HELD = 2.4, IN = 0.4, OUT = 0.8;     // seconds from one character to the next; all of them together; coming up; going out
+const BEAT = 1.1, HELD = 1.8, IN = 0.4, OUT = 1.7;     // seconds from one character to the next; all of them together; coming up; its dots going out one by one
 const DOT_STEP = 0.0148, UNIT = 20;                  // from dot to dot as a tangent (0.85 degrees); dots to one radius of such a shell
 const LETTERS = { drag: 3.6, fall: 0, trail: 0.42, wander: [0, 0, 0, 0], blink: 0, trunk: 0, light: 1 };
 /** Where the words stand: azimuth of the first side and elevation of their middle, degrees. The whole show turns with them. */
@@ -191,23 +191,26 @@ export function layoutOf(parts, wide = 1) {
 
 /**
  * The shells that write, in the order they open, each to be fired on every side: { burst, life, lift, text, slot,
- * of: its greeting, i: which part of it, reach: how far it goes to either side, degrees }. All of a greeting go out together.
+ * of: its greeting, i: which part of it, reach: how far it goes to either side, degrees }. Each is a shell of its own and
+ * burns as long as any other, give or take a little: the first one up is the first one out, and long enough that for a
+ * while all of them stand together.
  */
 export function wordsOf(year, show = FIREWORK_SHOWS[0]) {
   const greetings = (show.words?.(year) ?? []).filter((g) => g.length), out = [], freeAt = [];
-  const lasts = (g) => (g.length - 1) * BEAT + IN + HELD + OUT, all = greetings.reduce((s, g) => s + lasts(g) + 0.3, 0);
+  const r = mulberry32(year * 31 + 7), burns = (g) => (g.length - 1) * BEAT + IN + HELD + OUT, lives = greetings.map((g) => { const x = r(); return g.map((_, i) => burns(g) + 0.5 * ((x + 0.618 * i) % 1)); });      // no two neighbours alike
+  const lasts = (n) => Math.max(...lives[n].map((life, i) => i * BEAT + life)), all = greetings.reduce((s, _, n) => s + lasts(n) + 0.3, 0);
   for (const from of greetings.length ? [0, SHOW_S - 15 - all] : []) {
     let start = from;
-    for (const of of greetings) {
+    greetings.forEach((of, n) => {
       const l = layoutOf(of), reach = Math.atan(l.half * l.k * DOT_STEP) / D2R / Math.cos(PLACE.el * D2R);
       of.forEach((text, i) => {
-        const burst = start + i * BEAT, life = start + lasts(of) - burst, lift = 2;
+        const burst = start + i * BEAT, life = lives[n][i], lift = 2;
         let g = freeAt.findIndex((t) => t <= burst - lift); if (g < 0) g = freeAt.length;
         freeAt[g] = burst + life + 0.1;
         out.push({ burst, life, lift, text, slot: g * SIDES, of, i, reach });
       });
-      start += lasts(of) + 0.3;
-    }
+      start += lasts(n) + 0.3;
+    });
   }
   return out;
 }
@@ -244,7 +247,7 @@ function placed(w, k, layout, el) {
   const d = [x, s + y * c, -c + y * s], n = Math.hypot(...d), flat = Math.hypot(d[0], d[2]);
   return {
     az: k * 360 / SIDES + Math.atan2(d[0], -d[2]) / D2R, el: Math.asin(d[1] / n) / D2R, roll: Math.atan2(-d[0] * d[1] / (flat * n), -d[2] / flat),
-    slot: w.slot + k, lift: w.lift, life: layout.turns && w.i < w.of.length - 1 ? BEAT + 0.25 : w.life,
+    slot: w.slot + k, lift: w.lift, life: !layout.turns ? w.life : w.i < w.of.length - 1 ? BEAT + 0.25 : IN + HELD + OUT,
     axis: 0, tilt: 0, lean: 0, rainbow: 0, tail: DOT, end: END.HOLD, colC: SILVER
   };
 }
@@ -427,7 +430,7 @@ void main() {
     bool pops = x > burst, round_ = tail < 0.5 || pops;
     if (round_) along = 0.0;
     float lag = along * trail, left = max(t - lag, 0.0);
-    float gone = sweep ? 0.42 + 0.4 * turn : hold ? 1.0 - min(0.8 / life, 0.25) - 0.07 * rnd.w : 0.55;      // sweep: out one after another round the burst
+    float dims = min(0.8 / life, 0.25), gone = sweep ? 0.42 + 0.4 * turn : hold ? 1.0 - dims - (1.0 - blink - dims) * rnd.w : 0.55;      // sweep: out one after another round the burst; words: from blink on, each dot in its own time
     float again = 1.1 + 0.8 * rnd.y, fell = mod(t + rnd.x * again, again);       // how often a spark comes, and how long this one has been falling
     for (int i = 0; i < 2; i++) {
       float s = max(t - lag - float(i) * 0.05 * trail, 0.0), u = spark ? max(fell - t + s, 0.0) : max(s - gone * life, 0.0);
@@ -436,13 +439,13 @@ void main() {
       p[i] *= R;
     }
 
-    float code = T0.w + change * smoothstep(0.42, 0.6, x);
+    float code = T0.w + change * (hold ? smoothstep(0.15, 0.27, x) : smoothstep(0.42, 0.6, x));
     col = rainbow > 0.5 ? hue(turn + change * 0.3 * x) : code < 1.0 ? mix(cA.rgb, cB.rgb, code) : mix(cB.rgb, cC.rgb, min(code - 1.0, 1.0));
     if (tail > 1.5 && tail < 2.5) col = mix(col, vec3(1.15, 0.42, 0.1), smoothstep(0.08, 0.4, along) * 0.85);        // embers left behind
     float born = t - T1.w;                                                       // since it opened, or opened again
     col = mix(col, vec3(1.9), 0.45 * exp(-max(born, 0.0) * 7.0) * (1.0 - along));                                    // white-hot at first
 
-    bright = smoothstep(0.0, hold ? 0.4 : 0.12, t) * (1.0 - smoothstep(gone, sweep ? gone + 0.14 : hold ? 1.0 - 0.07 * rnd.w : 1.0, x)) * (1.15 + 0.9 * exp(-max(born, 0.0) * 3.0));
+    bright = smoothstep(0.0, hold ? 0.4 : 0.12, t) * (1.0 - smoothstep(gone, sweep ? gone + 0.14 : hold ? gone + dims : 1.0, x)) * (1.15 + 0.9 * exp(-max(born, 0.0) * 3.0));
     bright *= tail < 0.5 ? 1.1 : pow(1.0 - along, tail > 1.5 ? 1.25 : 1.7);
     if (T1.w > 0.0 && left < T1.w) bright *= T2.z;
     bright *= 1.0 + loose * (0.15 - 0.6 * rnd.y);
@@ -598,7 +601,7 @@ export function createFireworks(THREE, sky, { plan = showOf, nights = FIREWORK_S
       const layout = layouts.get(w.of), ink = inkOf(w.text);
       for (let k = 0; k < SIDES; k++) {
         const f = { ...placed(w, k, layout, place.el), ...ink, shape: rows.get(w.text) };
-        if (age <= f.life) letters.put(f, { ...LETTERS, one: ink.one }, age, UNIT * DOT_STEP * layout.k, dim, place);
+        if (age <= f.life) letters.put(f, { ...LETTERS, one: ink.one, blink: 1 - Math.min(OUT / f.life, 0.35) }, age, UNIT * DOT_STEP * layout.k, dim, place);
       }
       written = Math.max(written, w.slot + SIDES);
     }
