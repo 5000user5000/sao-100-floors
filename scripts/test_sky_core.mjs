@@ -996,8 +996,8 @@ describe('New Year fireworks', () => {
   const fw = () => import(pathToFileURL(path.join(SKY, 'sky-fireworks.js')).href);
   // every greeting can be taken out of the table: the New Year as it is, without any one of its greetings, without words, and another night
   const [night] = core.FIREWORK_SHOWS, bare = { ...night, words: undefined }, written = (y) => night.words?.(y) ?? [];
-  const spring = { id: 'spring', day: (y) => ({ 2027: [2, 6] })[y] ?? null, words: () => [[...'恭喜發財'], ['喜']] };
-  const nights = [night, ...written(2027).map((_, k) => ({ ...night, words: (y) => written(y).filter((_g, i) => i !== k) })), bare, spring];
+  const other = { id: 'other', day: (y) => ({ 2027: [3, 3] })[y] ?? null, words: () => [[...'快樂新年'], ['樂']] };
+  const nights = [night, ...written(2027).map((_, k) => ({ ...night, words: (y) => written(y).filter((_g, i) => i !== k) })), bare, other];
   test('are loaded from 12-31 23:55 to 01-01 00:11 JST, every year', () => {
     for (const y of [2027, 2028, 2041]) {
       const a = core.jstToMs(y, 1, 1) - 300e3, b = core.jstToMs(y, 1, 1, 0, 11);
@@ -1114,7 +1114,7 @@ describe('New Year fireworks', () => {
 
   test('greetings come at midnight and before the last wave, a shell for each character, with nothing in front of them', async () => {
     const { SIDES, SLOTS, SHOW_S, wordsOf, showOf } = await fw(), D = Math.PI / 180, around = (a) => Math.abs(((a % 90) + 135) % 90 - 45);
-    for (const tonight of nights) for (const y of tonight === spring ? [2027] : [2027, 2028, 2041]) {
+    for (const tonight of nights) for (const y of tonight === other ? [2027] : [2027, 2028, 2041]) {
       const words = wordsOf(y, tonight), show = showOf(y, tonight), greetings = tonight.words?.(y) ?? [];
       assert.deepEqual(words.map((w) => w.text), [...greetings, ...greetings].flat(), 'all of it, twice');
       if (!words.length) continue;
@@ -1144,7 +1144,7 @@ describe('New Year fireworks', () => {
     const { layoutOf, wordTable } = await fw(), { dotsOf, GLYPHS } = await import(pathToFileURL(path.join(SKY, 'sky-fireworks-words.js')).href);
     assert.equal(layoutOf.length, 1, 'nothing about the window or the device goes in');
     const phone = 9 / 19.5 * Math.tan(24 * Math.PI / 180) / 0.0148;                       // how far it sees to either side, in dots, on a floor with a narrow view (48 degrees)
-    for (const parts of [[...'新年快樂'], [...'恭喜發財'], ['HAPPY', 'NEW', 'YEAR', '2027'], ['HAPPY', 'NEW', 'YEAR', '2088']]) {
+    for (const parts of [[...'新年快樂'], ['HAPPY', 'NEW', 'YEAR', '2027'], ['HAPPY', 'NEW', 'YEAR', '2088']]) {
       const l = layoutOf(parts), latin = parts.length === 4 && parts[0] === 'HAPPY';
       assert.ok(l.half < 0.98 * phone && l.half > 0.9 * phone, `${parts}: ${l.half} of ${phone}`);
       const rows = [...new Set(l.at.map((p) => p[1]))];
@@ -1155,11 +1155,11 @@ describe('New Year fireworks', () => {
     // the pictures are flat and hardly scattered; every character has one, and no two of them the same
     for (const [c, g] of Object.entries(GLYPHS)) assert.ok(g.every((r) => /^[#.]+$/.test(r) && r.length === g[0].length) && g.some((r) => r.includes('#')), c);
     assert.equal(new Set(Object.values(GLYPHS).map((g) => g.join('/'))).size, Object.keys(GLYPHS).length - 1, 'O and 0 look alike');
-    const { data, n, rows } = wordTable(['HAPPY', '樂', '樂', '喜']);
-    assert.deepEqual([...rows], [['HAPPY', 0], ['樂', 1], ['喜', 2]]);
+    const { data, n, rows } = wordTable(['HAPPY', '樂', '樂', '快']);
+    assert.deepEqual([...rows], [['HAPPY', 0], ['樂', 1], ['快', 2]]);
     for (let i = 0; i < n * 3; i++) { const d = data.subarray(i * 12, i * 12 + 12); assert.ok(d[8] === 0 || (d[2] === 0 && d[7] === 0 && d[11] > 0 && d[11] < 0.03)); }
     // no two dots alike, sparks from the edges; a phone (no room for more) draws as many as the picture has, and hardly thins it
-    for (const more of [0, 26]) for (const text of ['HAPPY', '樂', '新', '發']) {
+    for (const more of [0, 26]) for (const text of ['HAPPY', '樂', '新', '快']) {
       const t = wordTable([text], more), stars = Array.from({ length: t.n }, (_, i) => t.data.subarray(i * 12, i * 12 + 12)).filter((d) => d[8] > 0), sparks = stars.filter((d) => d[10] === 2), dots = stars.filter((d) => d[10] === 1), whole = dotsOf([text]).dots;
       assert.equal(stars.length, whole.length + more, text);
       assert.ok(sparks.length === more || (sparks.length >= 1 && sparks.length <= 4), `${text}: ${sparks.length} sparks`);
@@ -1175,12 +1175,12 @@ describe('New Year fireworks', () => {
   });
 
   test('another night needs only a date and words', async () => {
-    const { showOf, KINDS } = await fw(), two = [night, spring], at = core.jstToMs(2027, 2, 6);
-    assert.deepEqual(core.fireworksNear(at + 5000, two), { show: spring, year: 2027, at });
+    const { showOf, KINDS } = await fw(), two = [night, other], at = core.jstToMs(2027, 3, 3);
+    assert.deepEqual(core.fireworksNear(at + 5000, two), { show: other, year: 2027, at });
     assert.equal(core.fireworksNear(core.jstToMs(2026, 12, 31, 23, 59), two).year, 2027);
     assert.equal(core.fireworksNear(at, [{ day: () => null }]), null);
     assert.equal(core.fireworksNear(NaN), null);
-    const kinds = (l) => l.map((s) => `${s.shape}/${s.palette}`), a = kinds(showOf(2027, spring));
+    const kinds = (l) => l.map((s) => `${s.shape}/${s.palette}`), a = kinds(showOf(2027, other));
     assert.ok(new Set(a).size === KINDS && a.join() !== kinds(showOf(2027)).join(), 'a show of its own');
   });
 
