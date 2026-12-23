@@ -39,7 +39,7 @@ export function mend(saved) {
   if (!both(s)) s.reached = false;
   if (!s.reached) s.f068_mourner_defeated = s.f068_waiting = false;
   if (s.f068_mourner_defeated) s.f068_waiting = false;
-  if (!s.f068_mourner_defeated) s.f068_relieved = s.f068_morning = false;
+  if (!s.f068_mourner_defeated) s.f068_door_ascent = s.f068_relieved = s.f068_morning = false;
   if (s.f068_morning) s.f068_relieved = true;
   return s;
 }

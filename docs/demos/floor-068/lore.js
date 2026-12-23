@@ -52,7 +52,7 @@ export const diaryPages = [
 
 // The next thing worth doing, said as shortly as it can be.
 export function objective(quarter, s) {
-  if (s.f068_mourner_defeated) return s.f068_rubbing && !s.f068_lorn ? t('把洛恩的拓片帶給米拉', 'Bring Lorn’s rubbing to Mira') : quarter === 'rest' ? t('往上的門開了', 'The stair to Floor 69 is open') : t('天亮了　·　往上的門開著', 'It is morning · The way up is open');
+  if (s.f068_mourner_defeated) return quarter === 'rest' ? t('名冊右側　·　往上的門', 'The way up · Right of the roster') : s.f068_rubbing && !s.f068_lorn ? t('把洛恩的拓片帶給米拉', 'Bring Lorn’s rubbing to Mira') : t('天亮了　·　往安息廳尋找出口', 'Morning · Find the exit in the Hall of Rest');
   if (s.f068_waiting) { const { own, his } = answers(s); return his ? t('他在等四一七　·　到他面前，搖響喚名鈴', 'He is waiting for 417 · Stand before him and ring the calling bell') : own ? t('他在等四一七　·　你知道她的名字', 'He is waiting for 417 · You know her name') : s.f068_registry ? t('他在等四一七　·　育幼庭的門框上，刻著孩子們的身高', 'He is waiting for 417 · The children’s heights are cut into a door frame at the Foundling Court') : t('他在等四一七　·　名冊庫裡，一定有這一行', 'He is waiting for 417 · There must be a line for it in the registry'); }
   if (s.reached) return knowsWhy(s) && !s.f068_met_lighter ? t('月亮上有人　·　從鐘冠沿時針走過去', 'There is someone on the moon · Walk out along the hour hand') : t('白線之後，它還在點名', 'Beyond the line it is still calling the roll');
   if (both(s)) {

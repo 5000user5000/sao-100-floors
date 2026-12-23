@@ -41,7 +41,34 @@ export function createThings(game) {
   add('mason', places.mason, () => state.f068_paper && !state.f068_rubbing ? t('拓下井旁的碑文', 'Take a rubbing of the tablet') : notes.mason.ask, () => state.f068_paper && !state.f068_rubbing ? game.folk.speak('mason') : note('mason'));
 
   // ── Doors, rungs, plates that rise ─────────────────────────────────────────
-  for (const d of city.doors) if (!['fog', 'bones'].includes(d.style) && !d.trap) add('door:' + d.id, d.at, () => mech.doors.get(d.id).goal ? '' : t('推門', 'Push the door'), () => mech.tryDoor(d.id, pos), { range: d.style === 'great' ? 3.2 : 1.9 });
+  for (const d of city.doors) if (d.id !== 'ascent' && !['fog', 'bones'].includes(d.style) && !d.trap) add('door:' + d.id, d.at, () => mech.doors.get(d.id).goal ? '' : t('推門', 'Push the door'), () => mech.tryDoor(d.id, pos), { range: d.style === 'great' ? 3.2 : 1.9 });
+  const ascent = mech.doors.get('ascent');
+  add('door:ascent', ascent.at, () => {
+    if (!state.f068_mourner_defeated) return '';
+    return ascent.goal ? t('再看一次通關紀錄', 'Review floor results') : t('推開往上的門', 'Open the way up');
+  }, () => {
+    if (!state.f068_mourner_defeated || game.talk.open) return;
+    if (!ascent.goal) mech.open('ascent');
+    const hours = Math.floor(state.seconds / 3600);
+    const mm = n => String(Math.floor(n) % 60).padStart(2, '0');
+    const ending = state.f068_morning ? t('天亮之前', 'Before the Morning')
+      : state.f068_relieved ? t('交班', 'The Watch Relieved') : t('無人應聲', 'No Answer');
+    const found = city.finds.filter(f => state.taken.includes(f.id)).length;
+    const [x, , z] = ascent.at;
+    const narrow = game.camera.aspect <= 1.12;
+    game.talk.say({
+      title: t('第 68 層通關', 'Floor 68 cleared') + '　·　' + ending,
+      text: [
+        t('在城裡的時間', 'Time in the city') + '　' + hours + ':' + mm(state.seconds / 60) + ':' + mm(state.seconds),
+        t('倒下次數', 'Deaths') + '　' + state.falls,
+        t('歸還銘牌次數', 'Nameplate returns') + '　' + state.returned + ' / 30',
+        t('找到的物品', 'Items found') + '　' + found + ' / ' + city.finds.length,
+        t('\n第 69 層尚未開放。', '\nFloor 69 is not yet available.'),
+      ].join('\n'),
+      frame: { alone: true, at: [x - 1.3, 1.65, z + 7], look: [x + (narrow ? 0 : 2.7), narrow ? 0.8 : 2.7, z], fov: 52 },
+      leave: t('留在鐸瓦倫', 'Stay in Dolvarren'),
+    });
+  }, { range: 3 });
   for (const l of mech.ladders) {
     add('foot:' + l.id, [l.foot[0], l.y0, l.foot[1]], () => t('往上爬', 'Climb up'), () => mech.mount(l.id, 0), { range: 1.5 });
     add('head:' + l.id, [l.head[0], l.y1, l.head[1]], () => t('往下爬', 'Climb down'), () => mech.mount(l.id, 1), { range: 1.6 });

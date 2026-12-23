@@ -1,6 +1,8 @@
 // The far bank: the bridge, the forecourt and the outside of the cathedral · MIT · AI-assisted · @5000user5000
 import { buttress, pinnacle, tower, spire, lampPost, wallLamp, candles, brazier, pedestal, banner, run, tone, seeded, TAU, sin, cos, PI, mix } from './shapes.js';
 
+import { ascent } from './nave.js';
+
 // The bridge has a fixed half on each bank and one leaf between them, hinged on the far side.
 export const span = { half: 4.5, south: -26, gap: -48, hinge: -68, north: -90 };
 export const statues = [-30.5, -37, -43.5, -72.5, -79, -85.5].flatMap((z, i) => [-1, 1].map((s, k) => ({ id: i * 2 + k, x: s * 3.75, z, yaw: -s * PI / 2 })));
@@ -113,7 +115,7 @@ function body(b) {
   }
   b.roof([-13.6, z0, 13.6, -130.8], 31, 13, 'slate', { along: 'z', eave: 0.6, c: 0xc3c9d6, wall: m, wallC: c }); b.roof([-13.6, -113.2, 13.6, z1 + 3], 31, 13, 'slate', { along: 'z', eave: 0.6, c: 0xc3c9d6 });
   b.part('lean', { p: [-14.2, 30.6, -130.8], q: [-8.4, 36.4, -130.8], z1: -113.2, m: 'slate' }); b.part('lean', { p: [14.2, 30.6, -130.8], q: [8.4, 36.4, -130.8], z1: -127.8, m: 'slate' }); b.part('lean', { p: [14.2, 30.6, -124], q: [8.4, 36.4, -124], z1: -113.2, m: 'slate' });
-  b.wall([14, z0], [-14, z0], 0, 32, m, { t: 1.2, c, holes: [], solid: true });
+  b.wall([14, z0], [-14, z0], 0, 32, m, { t: 1.2, c, holes: [{ at: 14 - ascent.x, w: ascent.w, h: ascent.h, rise: ascent.rise, shut: true, frame: false }] });
   // The clockworks: an octagon-crowned tower over the front hall, and the spire that reaches the hand of the great dial.
   const cz = -122, r = 8.6;
   for (const side of 'nsew') {

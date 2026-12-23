@@ -3,6 +3,7 @@ import { run, form, lanternAt, wallLamp, candles, brazier, pedestal, banner, pin
 
 export const arena = { x: 0, z: -160, hx: 13, hz: 21.6 };
 export const line = -128;
+export const ascent = { x: 10.4, w: 3.4, h: 5.8, rise: 1.43 };
 const weightHole = [-7.4, -120.8, -3.2, -116.6]; // The clock's weight comes down through the vault here.
 
 export function nave(b) {
@@ -49,7 +50,20 @@ function rest(b) {
   }
   for (let i = 0; i < n; i++) b.vault([-nave, -136.4 - bay * (i + 1), nave, -136.4 - bay * i], 20.6, 9, m, { c: 0xc9c2b8, rib: m, ribC: c, w: 0.56 });
   // At the far end the roster lies open under the last lit window.
-  b.wall([-w, z0 + 0.6], [w, z0 + 0.6], 0, 30, m, { t: 0.8, c, caps: false, plinth: 1.3, holes: [{ at: w, w: 9, h: 18, sill: 7, rise: 7, shut: true, glass: { c: 0x5f93e6, glow: 1.15, style: 2 } }, ...[4, 38.8].map(at => ({ at, w: 3, h: 7, sill: 2.4, rise: 2.6, shut: true, glass: { c: 0xffb35c, glow: 0.8, style: 2 } }))] }); b.lamp('blue', [0, 14, z0 + 5], { bare: true, power: 120, reach: 32, color: 0x6a9cff });
+  const { x: exit, ...arch } = ascent, threshold = z0 + 0.6;
+  // The flight beyond the threshold is scenery until Floor 69 is playable.
+  const stair = { ...arch, at: w + exit, shut: true, frameW: 0.32 };
+  b.door('ascent', [exit, 0, threshold + 0.24], [stair.w, stair.h, 0.16], 0, { style: 'iron', twin: true, name: ['往上的門', 'The way up'] });
+  for (const s of [-1, 1]) {
+    b.box([exit + s * 1.9, 0, threshold - 2.6], [0.4, 7, 5.2], m, { c });
+    lanternAt(b, exit + s * 2.1, 2.6, threshold + 0.86, { size: 1.2, k: 2 });
+  }
+  b.box([exit, 6.6, threshold - 2.6], [3.5, 0.4, 5.2], m, { c });
+  b.box([exit, -0.2, threshold - 0.8], [3.4, 0.2, 1.6], m, { c });
+  for (let i = 0; i < 8; i++) b.box([exit, 0, threshold - 1.8 - i * 0.4], [3.4, (i + 1) * 0.19, 0.4], m, { c });
+  b.glass([exit - 1.8, threshold - 4.8], [exit + 1.8, threshold - 4.8], 0, 7, 0xffdfa2, { glow: 2 });
+  b.lamp('window', [exit, 3, threshold - 2], { bare: true, power: 32, reach: 8, color: 0xffcd88 });
+  b.wall([-w, z0 + 0.6], [w, z0 + 0.6], 0, 30, m, { t: 0.8, c, caps: false, plinth: 1.3, holes: [stair, { at: w, w: 9, h: 18, sill: 7, rise: 7, shut: true, glass: { c: 0x5f93e6, glow: 1.15, style: 2 } }, ...[4, 38.8].map(at => ({ at, w: 3, h: 7, sill: 2.4, rise: 2.6, shut: true, glass: { c: 0xffb35c, glow: 0.8, style: 2 } }))] }); b.lamp('blue', [0, 14, z0 + 5], { bare: true, power: 120, reach: 32, color: 0x6a9cff });
   for (let i = 0; i < 4; i++) b.floor([-8 + i * 0.8, z0 + 0.8, 8 - i * 0.8, z0 + 6.4 - i * 0.8], 0.18 * (i + 1), m, { c, t: 0.2 });
   b.box([0, 0.72, z0 + 3], [2.6, 1.2, 1], m, { c, solid: true, bevel: 0.07 }); b.box([0, 1.92, z0 + 3.05], [2, 0.12, 0.8], 'plank', { c: 0x4a342a }); for (const s of [-1, 1]) { b.box([s * 0.48, 2.03, z0 + 3.05], [0.94, 0.06, 0.7], 'plaster', { c: 0xe6dcc2, roll: s * -0.03 }); candles(b, s * 4.2, 0.55, z0 + 3.4, 40, 1.5, 760 + s, { k: 2.2 }); b.prop('keeper_monument', [s * 6.2, 0, z0 + 2.6], s * 0.2, 1.3, { solid: 1.4 }); }
   b.site('lastRoster', 0, 0.72, z0 + 4.6, 0); b.site('bossGate', 0, 0, -138.4, PI); b.site('boss', 0, 0, -170, 0);
