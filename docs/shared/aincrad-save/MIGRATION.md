@@ -1,6 +1,6 @@
 # 各層本地鍵對照表
 
-各樓層目前存在瀏覽器裡的鍵，對應到共用存檔的哪裡；或者應該繼續留在本地。盤點基準是 upstream `1bc50432`（2026-12-23）。表裡沒有的樓層或鍵，照下面的通則做。
+各樓層目前存在瀏覽器裡的鍵，對應到共用存檔的哪裡；或者應該繼續留在本地。盤點基準是 upstream `704296cd`（2026-12-23）。表裡沒有的樓層或鍵，照下面的通則做。
 
 **這份只是對照，本 PR 沒有改任何樓層的程式。** 要不要改、什麼時候改，由各層層主決定。改的時候：
 
@@ -149,6 +149,15 @@ await save.patch((w) => {
 
 Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`。
 
+## 第 5 層
+
+| 鍵 | 內容 | 對應 |
+|---|---|---|
+| `sao_f005_inventory` | 背包（中文名稱 → 數量） | `培養抑制劑` → `inventory.items`（`item-f005-mat-inhibitor`，`material`）；`活織圓盾` → `inventory.items`（`item-f005-livingweave-buckler`，`equipment`）；`野生菌株` 還沒有物品 ID，先放 `floor005_world`，或由層主定 ID |
+| `sao_f005_collected_strains` | 採過的野生菌株 ID | `floor005_world.collected_strains` |
+| `sao_f005_boss` | Boss 的 `hp`、`state`、`rewardGranted` | `state` 是 `done` → `clearBoss()`；`rewardGranted` → `flag_f005_buckler_claimed`，圓盾才不會再領一次 |
+| `sao_f005_spawn_flag` | 兩個頁面之間的傳送落點，讀過就刪，60 秒內有效 | 留在本地 |
+
 ## 第 7 層
 
 | 鍵 | 內容 | 對應 |
@@ -167,6 +176,8 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 |---|---|---|
 | `floor010-save-v1` | 手動存檔：位置、HP、進度、補給、時鐘、旗標、到過的地點 | `flags` 裡的 `flag_f010_*` 已符合命名規則，直接寫入 `world_flags`，其中 `flag_f010_shortcut_exposed` 和 `flag_f010_shortcut_believed` 二選一，寫法見上方「二選一的結果不要合併」，存檔裡的 `flag`（`exposed`／`believed`）跟著選中的那個放 `floor010_world`；`over` 被打倒時也是 `true`，不能當成通關；`flag_f010_boss_cleared` → `clearBoss()`；`stage`、`supply`、`clock`、`visited` → `floor010_world`；位置、HP 等留在本地或放 `floor010_world` |
 
+`stability706-reloaded`、`stability706-bfcache`（session）只記有沒有自動重新載入過頁面，留在 session。
+
 ## 第 15 層
 
 | 鍵 | 內容 | 對應 |
@@ -178,7 +189,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 第 15 層目前直接讀寫舊鍵（讀寫集中在 `progress.js`），有兩個寫入點：
 
 - `world-data.js` 的存檔函式每次寫入前會重新讀舊鍵。`player` 保留其他欄位，用本頁的值覆寫 handle、等級、經驗、HP、HP 上限、Col 和游標顏色；`inventory` 保留其他層的物品和結晶，改寫第 15 層自己的物品，裝備欄位裡其他層的武器會保留，其餘裝備欄位由本頁決定；`world_flags` 只覆寫 `flag_f015_*`。另外會把 `schema_version` 寫成 `"1.0"`、`current_floor` 寫成 15。
-- `game.js` 的 Boss 勝利在勝利當下讀舊鍵，寫入 `cleared_bosses`、解鎖第 16 層和兩個 `flag_f015_*`，也會把 `schema_version` 寫成 `"1.0"`。
+- `game.js` 的 Boss 勝利在勝利當下讀舊鍵，由 `boss-settlement.js` 的 `settleBossClear()` 合併：寫入 `cleared_bosses`、最後一擊獎勵、解鎖第 16 層和兩個 `flag_f015_*`，也會把 `schema_version` 寫成 `"1.0"`。已有的等級、Col、背包和其他層的內容都保留。
 - `boss.html` 只讀 `sao_save_state` 來判斷有沒有存檔，也讀 `sao_player_id`，不寫入。
 - 網址帶 `?dev=1` 時，兩個寫入點都只寫 session 鍵 `floor-015:dev:progress`，不寫舊鍵（第一次讀取可以讀舊鍵的內容）。這個 session 鍵留在 session。
 
@@ -363,6 +374,15 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 | `f085.bossReturnSeen` | 是否看過 Boss 戰後返回的台詞 | 留在本地 |
 | `f085.mute` | 靜音 | 留在本地 |
 
+## 第 87 層
+
+| 鍵 | 內容 | 對應 |
+|---|---|---|
+| `floor-087:settings` | 語言、畫質、視角、音量等設定 | 留在本地 |
+| `floor-087:login`（session） | 這個分頁播過登入畫面 | 留在 session |
+
+目前沒有存遊玩進度。
+
 ## 第 90 層
 
 | 鍵 | 內容 | 對應 |
@@ -375,13 +395,14 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 
 ## 沒有使用本地鍵的樓層
 
-第 3、5、11、34、45、58、59 層，只透過登入畫面讀取 `sao_player_id`。第 31、43 層目前沒有本地存檔。第 80 層只有共用觸控 HUD 的版面偏好。
+第 3、11、34、45、58、59 層，只透過登入畫面讀取 `sao_player_id`。第 31、43、46 層目前沒有本地存檔。第 80 層只有共用觸控 HUD 的版面偏好。
 
 ## 有 Boss、可以呼叫 `clearBoss()` 的樓層
 
 | 樓層 | 目前有沒有存「已打倒」 |
 |---|---|
-| 1、28、49 | 沒有 |
+| 1、28、46、49 | 沒有 |
+| 5 | 有，`sao_f005_boss` 的 `state` 是 `done` |
 | 7 | 從背包裡的最後一擊獎勵推得出來 |
 | 10、27、30、76、84 | 有，存在本層自己的存檔 |
 | 85 | 有，`flag_f085_trihead_defeated` |
