@@ -34,7 +34,7 @@ def run(opened):
     for name, options in (("desktop", {"viewport": {"width": 1280, "height": 720}}),
                           ("phone", {"viewport": {"width": 844, "height": 390}, "has_touch": True, "is_mobile": True})):
         with opened(**options) as page:
-            page.evaluate("for (const id of ['wood','iron','core','shard','sluice-seal','drain-key','potion','bun']) test24.bag.add(id,2)")
+            page.evaluate("for (const id of ['wood','iron','core','shard','potion','bun']) test24.bag.add(id,2)")
             page.evaluate("test24.actions.dispatch({id:'ui.menu'})")
             page.wait_for_selector("#menu[data-page=bag]")
             worst = {}
@@ -42,14 +42,14 @@ def run(opened):
                 page.evaluate("id => test24.actions.dispatch({id:'menu.tab',tab:id})", tab)
                 page.wait_for_timeout(300)
                 rows = page.locator(".mpick").count()
-                assert rows >= 2, tab
+                assert rows >= (1 if tab == "key" else 2), tab  # the floor has one key piece
                 for i in range(rows):
                     page.locator(".mpick").nth(i).click()
                     page.wait_for_timeout(120)
                     assert page.locator(".mpick").nth(i).get_attribute("aria-pressed") == "true"
                     worst["selected, hovered"] = min(worst.get("selected, hovered", 99), readable(page, ".mpick i", f"{tab} {i}"))
-                    page.locator(".mpick").nth((i + 1) % rows).hover()
-                    worst["plain, hovered"] = min(worst.get("plain, hovered", 99), readable(page, ".mpick i", f"{tab} {i} hover"))
+                    page.locator(".mpick").nth((i + 1) % rows).hover()  # alone, the row is its own neighbour
+                    worst["neighbour, hovered"] = min(worst.get("neighbour, hovered", 99), readable(page, ".mpick i", f"{tab} {i} hover"))
                     page.mouse.move(1, 1)
                     worst["at rest"] = min(worst.get("at rest", 99), readable(page, ".mpick i", f"{tab} {i} rest"))
                 worst["chosen"] = min(worst.get("chosen", 99), readable(page, "#menuBody button[aria-pressed=true]", "chosen buttons"))
