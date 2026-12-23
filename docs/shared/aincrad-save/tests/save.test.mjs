@@ -3581,7 +3581,72 @@ test('主檔正常時重新開始或匯入，就算當時沒有更新舊鍵，�
   assert.deepEqual(seen, []);
 }));
 
-test('每份主檔有自己的識別碼：不沿用舊鍵或匯入檔的，沒有亂數來源時也一樣', async () => {
+// 舊版模組（沒有這些檢查）會把檔案或舊鍵裡的識別碼原樣帶進主檔，所以識別碼相同不代表本機有那份進度
+const goldIn = (a, l) => [...a.map.values(), l.getItem(LEGACY_KEY)].filter((v) => { try { return JSON.parse(v).player.col === 9000; } catch { return false; } }).length;
+const setCol = (a, l, col) => quiet(a, { legacy: l }).patch((w) => w.setPlayer({ col }));
+const mirrorCopies = (a) => [...a.map.keys()].filter((k) => k.startsWith('quarantine-mirror-'));
+
+test('主檔壞掉後用舊版模組匯回較早的備份：舊鍵裡最後一份進度不會因為識別碼相同而消失', () => muted(async () => {
+  for (const next of ['patch', 'reset', 'import']) {
+    const a = memoryAdapter(), l = legacyOf(null);
+    await setCol(a, l, 5000);
+    const backup = await quiet(a, { legacy: l }).exportJSON();
+    await setCol(a, l, 9000);
+    a.map.set(SLOT, JSON.stringify({ ...JSON.parse(backup), saved_at_iso: '2026-01-01T00:00:00.000Z' })); // 舊版匯入，當時鏡像沒寫成
+    const r = next === 'patch' ? await flag16(a, l) : await quiet(a, { legacy: l }).replace(next === 'reset' ? null : backup, { confirmed: true });
+    assert.equal(r.ok, true);
+    assert.ok(goldIn(a, l), next);
+    await flag16(a, l, 2);
+    assert.ok(goldIn(a, l), `${next}：再存一次`);
+    assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT), '保全之後照常鏡像');
+  }
+}));
+
+test('兩份主檔的識別碼相同（舊版模組從舊鍵複製）：另一份寫進舊鍵的進度先存進隔離區才換掉', () => muted(async () => {
+  for (const same of [true, false]) for (const next of ['patch', 'reset']) {
+    const a = memoryAdapter(), l = legacyOf(null);
+    await setCol(a, l, 5000);
+    const doc = JSON.parse(l.getItem(LEGACY_KEY));
+    if (!same) doc.save_meta.migrated_from = `localStorage:${LEGACY_KEY}`;
+    await setCol(mapOf(same ? l.getItem(LEGACY_KEY) : JSON.stringify(doc)), l, 9000); // 另一份主檔寫完就不見了
+    assert.equal(goldIn(a, l), 1);
+    if (next === 'patch') { await setCol(a, l, 5100); await setCol(a, l, 5200); } else await quiet(a, { legacy: l }).replace(null, { confirmed: true });
+    assert.ok(goldIn(a, l), `same=${same} ${next}`);
+  }
+}));
+
+test('換掉落後的鏡像前先存一份：存不進去就保留舊鍵，主檔照常寫入、不降級', () => muted(async () => {
+  const a = memoryAdapter(), l = legacyOf(null);
+  await setCol(a, l, 9000);
+  const old = l.getItem(LEGACY_KEY);
+  await quiet(a, { legacy: null }).patch((w) => w.setPlayer({ col: 1 }));
+  const full = { map: a.map, read: a.read, update: (fn, key) => (key?.startsWith('quarantine-mirror-') ? Promise.reject(new Error('full')) : a.update(fn, key)) };
+  const s = quiet(full, { legacy: l });
+  const r = await s.patch((w) => w.addCol(1));
+  assert.equal(r.ok && r.persistent, true);
+  assert.equal((await s.storageStatus()).persistent, true);
+  assert.equal(l.getItem(LEGACY_KEY), old);
+  // 存進隔離區的途中別的樓層又寫了：保留最新的
+  const slow = { map: a.map, read: a.read, async update(fn, key) { const out = await a.update(fn, key); if (key?.startsWith('quarantine-mirror-')) directWrite(l, 7777); return out; } };
+  assert.equal((await flag16(slow, l, 2)).ok, true);
+  assert.equal(JSON.parse(l.getItem(LEGACY_KEY)).player.col, 7777);
+}));
+
+test('舊鍵一直寫不進去時，同一份落後的鏡像只留一份隔離副本；平常寫入不留', () => muted(async () => {
+  const a = memoryAdapter(), l = legacyOf(null);
+  for (let i = 0; i < 5; i++) await flag16(a, l, i);
+  assert.deepEqual([...a.map.keys()], [SLOT]);
+  const set = l.setItem;
+  l.setItem = () => { throw new Error('quota'); };
+  for (let i = 0; i < 6; i++) assert.equal((await flag16(a, l, i)).ok, true);
+  assert.equal(mirrorCopies(a).length, 1);
+  l.setItem = set;
+  await flag16(a, l, 9);
+  assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT));
+  assert.equal(mirrorCopies(a).length, 1);
+}));
+
+test('每份主檔有自己的識別碼：不沿用舊鍵或匯入檔的', async () => {
   const id = (raw) => JSON.parse(raw).save_meta.save_id, ids = [];
   const l = legacyOf(null), a = memoryAdapter();
   await flag16(a, l); ids.push(id(a.map.get(SLOT)));
