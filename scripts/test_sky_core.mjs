@@ -1285,6 +1285,7 @@ describe('New Year fireworks', () => {
       return { visible: mesh.visible, instanceCount, shells: [...w].map((x, i) => (w[i - i % 32 + 11] > 0 ? x : 0)), stars: [...u.uStars.value.image.data], star: [...a.aStar.array], rnd: [...a.aRnd.array] };
     };
     const early = page('high'), sky = page('high'), phone = page('mobile');
+    for (const m of [early.mesh, early.mesh.child]) assert.ok(m.geometry.attributes.position, 'compiled before its first update: already with the positions it is drawn with');
     for (let t = -5; t <= 120; t += 0.25) early.update(midnight + t * 1000);
     let crowded = 0;
     for (const t of [1.5, 120.37, 300.2, 581, 598.4]) {

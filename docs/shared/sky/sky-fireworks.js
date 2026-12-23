@@ -518,6 +518,7 @@ export function createFireworks(THREE, sky, { plan = showOf, nights = FIREWORK_S
       name: 'AincradFireworks', uniforms, vertexShader: VERT, fragmentShader: FRAG,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide
     }));
+    mesh.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3));   // the shader is built before there are stars, and three.js builds another one for a mesh without positions
     mesh.name = name;
     mesh.frustumCulled = false;
     mesh.renderOrder = order;        // over the stars, under everything of the floor's
