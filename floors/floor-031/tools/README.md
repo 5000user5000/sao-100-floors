@@ -35,8 +35,6 @@ The notes below name scripts by file name only; look for them here:
 | `quests/` | quest rules and the guards' rounds; no DOM, no three.js |
 | `models/` | GLB files |
 
-`js/world/` and `floor31-map.js` are earlier drafts; the page does not load them.
-
 ## 居民模型 / villager models
 
 `docs/demos/floor-031/models/villagers/*.glb` are light versions of the shared NPC models, so a crowd stays inside the triangle budget.
