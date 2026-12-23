@@ -77,11 +77,13 @@
               "durability": { "type": "integer", "minimum": 0 },
               "enhance_level": { "type": "integer", "minimum": 0, "maximum": 15, "description": "一般裝備上限 +10；+11～+15 只保留給極少數傳說／特殊成品（WEAPONS_AND_GEAR_SPEC、#315 定案）。" },
               "crafted_by": { "type": ["string", "null"] },
-              "category": { "type": "string", "enum": ["equipment", "consumable", "material"], "description": "Inventory tab. Missing = shown under Uncategorized; never guessed." },
+              "category": { "type": "string", "enum": ["equipment", "consumable", "material"], "description": "Inventory tab. Missing = shown under Uncategorized (under Key if key_item is true); never guessed." },
               "name_zh": { "type": "string" },
               "name_en": { "type": "string" },
               "indestructible": { "type": "boolean", "description": "true = has no durability and never breaks. Does not by itself stop the item from being used up, sold, dropped or crafted." },
-              "key_item": { "type": "boolean", "description": "true = quest keepsake that cannot be sold, dropped or consumed by crafting. The shared module keeps these in top-level key_items[]; true here only marks older data still in inventory.items. false = explicitly an ordinary item." }
+              "key_item": { "type": "boolean", "description": "true = quest keepsake that cannot be sold, dropped or consumed by crafting: either an equippable story item created by the shared module (with a category), or older data. Older entries marked true without a category are shown in the Key tab. Keepsakes that cannot be equipped live in top-level key_items[]. false = explicitly an ordinary item." },
+              "from_floor": { "description": "Floor that gave the item; written by the shared module on equippable story items. Not validated for now, so older saves that already use this name still open." },
+              "obtained_at_iso": { "description": "ISO 8601 time the item was obtained; written by the shared module on equippable story items. Not validated for now, so older saves that already use this name still open." }
             }
           }
         },
