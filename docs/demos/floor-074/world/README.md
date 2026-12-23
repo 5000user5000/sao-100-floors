@@ -77,7 +77,7 @@ python3 -m http.server 8074 --bind 127.0.0.1 --directory docs
 | `textures/` | 本專案自製的程序貼圖 |
 | `tools/` | 模型、地形、貼圖、截圖與量測的產生程式 |
 | `tests/` | 資料測試與官方 S22 驗收設定 |
-| `docs/` | [整合指南](docs/INTEGRATION.md)、[測試與效能](docs/TEST_REPORT.md)、[素材與授權](docs/ASSETS.md)、[研究與出處](docs/REFERENCES.md)、截圖 |
+| `docs/` | [整合指南](docs/INTEGRATION.md)、[測試與效能](docs/TEST_REPORT.md)、[素材與授權](docs/ASSETS.md)、[研究與出處](docs/REFERENCES.md)、[怪物交件單](docs/HANDOFF.md)、截圖 |
 
 ## 修改世界
 

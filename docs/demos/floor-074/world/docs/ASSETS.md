@@ -5,7 +5,7 @@
 | 素材 | 製作方式 | 授權 |
 |---|---|---|
 | `models/*.glb`（`servant.glb` 除外） | `tools/*.mjs` 以程式產生的幾何，無外來模型。`lizardman.glb` 由 `tools/foes.mjs` 產生 | CC BY-SA 4.0（倉庫內容授權） |
-| `models/servant.glb` | **改作**：倉庫共用模型 `monster_labyrinth_skeleton_swordsman.glb` 減面、綁骨，劍與盾為本專案自製 | CC BY-SA 4.0，沿用原授權 |
+| `models/servant.glb` | **改作**：倉庫共用模型 `monster_labyrinth_skeleton_swordsman.glb` 減面、綁骨，劍與盾為本專案自製 | 來源標示 CC BY-SA 4.0。ACL 註記原作者待查、跨層再利用未核准，見 [HANDOFF.md](HANDOFF.md) |
 | `textures/*.webp` | `tools/textures.py` 程序繪製，無照片來源。`impostors.webp` 由本專案樹木模型烘焙 | CC BY-SA 4.0 |
 | `data/*`、`docs/captures/*` | 由 `tools/` 產生 | CC BY-SA 4.0 |
 | `src/`、`tools/`、`tests/`、`index.html`、`style.css` | 本專案程式 | MIT（倉庫程式授權） |
