@@ -16,8 +16,8 @@ VIEWS = {
 SUNKEN_YAW = .45
 # The highest frame of three runs, by day and without the year-end decorations.
 MEASURED = {
-    "laptop": {"plaza": 429_336, "market": 261_325, "north canal": 322_430, "sunken town": 283_992, "harbor": 281_858, "isle": 329_244},
-    "phone": {"plaza": 288_164, "market": 169_358, "north canal": 151_351, "sunken town": 191_461, "harbor": 126_534, "isle": 154_341},
+    "laptop": {"plaza": 244_661, "market": 157_895, "north canal": 215_586, "sunken town": 133_523, "harbor": 192_726, "isle": 183_701},
+    "phone": {"plaza": 122_495, "market": 87_988, "north canal": 86_808, "sunken town": 65_201, "harbor": 66_165, "isle": 60_508},
 }
 SCREENS = {"laptop": dict(viewport=dict(width=1600, height=900)),
            "phone": dict(viewport=dict(width=844, height=390), device_scale_factor=2, has_touch=True, is_mobile=True)}
