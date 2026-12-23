@@ -68,7 +68,7 @@ export function createTownLife({scene, data, ground, free, quality = () => 'lapt
 
   return {
     people,crowd:town.crowd,meshes:town.meshes,
-    looks: town.looks,
+    looks: town.looks, around: town.around,
     dispose: town.dispose,
     update(player, hours, dt, current = quality()) {
       time += dt;

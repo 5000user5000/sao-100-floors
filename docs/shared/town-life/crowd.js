@@ -187,5 +187,6 @@ export function createTownCrowd({
     meshes.clear();
   }
 
-  return {crowd,meshes,kinds,update,dispose,looks:() => new Set(drawn).size};
+  // `around` counts everyone picked to show near the player, `looks` their different looks; the meshes hold only those `seen` lets through.
+  return {crowd,meshes,kinds,update,dispose,around:() => drawn.length,looks:() => new Set(drawn).size};
 }

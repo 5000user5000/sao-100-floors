@@ -258,8 +258,9 @@ def blackout(browser, url):
     game = Game(browser, url, query="?hud=off", **ALL)
     page = game.page
     page.evaluate("() => { window.gate = new Promise(go => { window.open24 = go; }); }")
+    # Townsfolk who walk in and out of view would move the count of draws, so they stand still for this measurement.
+    page.evaluate("() => { const {crowd,people} = test24.townLife; crowd.update = () => {}; crowd.recycle = () => false; for (const p of people) p.walker.update = () => {}; }")
     page.wait_for_timeout(1000)
-    # Townsfolk walk in and out of view, so the plain picture's draws move by one or two from moment to moment: take its busiest.
     plain = 0
     for _ in range(6):
         plain = max(plain, game.read()["draws"])
