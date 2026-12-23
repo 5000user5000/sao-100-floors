@@ -150,7 +150,7 @@ export const KINDS = SHAPES.length * PALETTES.length;
 export const SIDES = SITES / 2;    // every second site shows the words
 const BEAT = 1.1, HELD = 2.4, IN = 0.4, OUT = 0.8;     // seconds from one character to the next; all of them together; coming up; going out
 const DOT_STEP = 0.0148, UNIT = 20;                  // from dot to dot as a tangent (0.85 degrees); dots to one radius of such a shell
-const LETTERS = { drag: 3.6, fall: 0, trail: 0.2, wander: [0, 0, 0, 0], blink: 0, trunk: 0, light: 1 };
+const LETTERS = { drag: 3.6, fall: 0, trail: 0.42, wander: [0, 0, 0, 0], blink: 0, trunk: 0, light: 1 };
 /** Where the words stand: azimuth of the first side and elevation of their middle, degrees. The whole show turns with them. */
 const PLACE = { az: 0, el: 27 };
 /** Floors that see them better elsewhere, by floor number; null: no room for them in that floor's sky. */
@@ -166,19 +166,22 @@ function pictureOf(text) {
 
 /**
  * Where the parts of a greeting stand in a view that reaches `wide` (a tangent) to either side of its middle:
- * { at: [x, y] of each in dots, k: scale, turns }. Words go one under the other. Characters go side by side, where
+ * { at: [x, y] of each in dots, k: scale, turns }. Words go one under the other, on a wide view larger and two of them
+ * on a line where they fit. Characters go side by side, where
  * that is too wide two and two, and where even that would be too small one after another in the same place (turns).
  */
 export function layoutOf(parts, wide = 1) {
-  const set = parts.map(pictureOf), gap = 3, room = 0.94 * wide / DOT_STEP;
+  const set = parts.map(pictureOf), low = set.every((p) => p.low), gap = low ? 5 : 3, room = 0.94 * wide / DOT_STEP;
   const lines = (rows, k) => {                                // rows of parts, each in the middle
     const at = [], size = rows.map((row) => ({ w: row.reduce((s, p) => s + 2 * p.w + gap, -gap), h: Math.max(...row.map((p) => 2 * p.h)) }));
-    let top = (size.reduce((s, l) => s + l.h + gap, -gap)) / 2;
-    rows.forEach((row, j) => { let x = -size[j].w / 2; for (const p of row) { at.push([x + p.w, top - size[j].h / 2]); x += 2 * p.w + gap; } top -= size[j].h + gap; });
+    let top = (size.reduce((s, l) => s + l.h + 3, -3)) / 2;
+    rows.forEach((row, j) => { let x = -size[j].w / 2; for (const p of row) { at.push([x + p.w, top - size[j].h / 2]); x += 2 * p.w + gap; } top -= size[j].h + 3; });
     return { at, half: Math.max(...size.map((l) => l.w)) / 2, k };
   };
-  const low = set.every((p) => p.low), two = Math.ceil(set.length / 2);
-  let l = low ? lines(set.map((p) => [p]), 0.85) : lines([set], 1);
+  const two = Math.ceil(set.length / 2), wrapped = [];
+  for (const p of set) { const row = wrapped[wrapped.length - 1]; if (row && row.reduce((n, q) => n + 2 * q.w + gap, 2 * p.w) <= 48) row.push(p); else wrapped.push([p]); }
+  let l = low ? lines(wrapped, 1.3) : lines([set], 1);
+  if (low && l.half * l.k > room) l = lines(set.map((p) => [p]), 0.85);
   if (!low && l.half > room && set.length > 1) l = lines([set.slice(0, two), set.slice(two)], 1);
   l.k = Math.min(l.k, room / l.half);
   if (l.k >= 0.7) return { ...l, turns: false };
@@ -209,10 +212,27 @@ export function wordsOf(year, show = FIREWORK_SHOWS[0]) {
   return out;
 }
 
-/** The pictures of the given texts as rows of a star table: { data, n (stars in a row), rows: text → row }. */
-export function wordTable(texts) {
-  const set = [...new Set(texts)], n = Math.max(1, ...set.map((t) => pictureOf(t).dots.length)), data = new Float32Array(n * 3 * Math.max(set.length, 1) * 4);
-  set.forEach((t, row) => pictureOf(t).dots.forEach(([x, y], i) => data.set([x / UNIT, y / UNIT, 0, 0, 0, 0, 0, 0, 24 / UNIT, 1, 1, 0.12 / UNIT], (row * n + i) * 12)));
+/**
+ * The pictures of the given texts as rows of a star table: { data, n (stars in a row), rows: text → row }. No two dots
+ * are equally large, bright or exactly in place, and from the lower edges sparks fall. They are `more` stars in every
+ * row; without any, a few dots from the middle of a level or upright stroke give up their place, so the count stays
+ * the same (a slanted or a short one has too few dots to miss any).
+ */
+export function wordTable(texts, more = 0) {
+  const set = [...new Set(texts)], n = Math.max(1, ...set.map((t) => pictureOf(t).dots.length)) + more, data = new Float32Array(n * 3 * Math.max(set.length, 1) * 4);
+  set.forEach((t, row) => {
+    const { dots } = pictureOf(t), r = mulberry32(dots.length * 977 + 5), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), spare = new Set();
+    const step = Math.min(...dots.map((d) => Math.min(...dots.map((e) => (e === d ? 9 : far(e, d))))));
+    if (!more) for (const [, d] of dots.map((d) => [r(), d]).sort((a, b) => a[0] - b[0])) {
+      const l = dots.filter((e) => e !== d && far(e, d) < 1.9), inner = l.length === 2 && l.every((e) => far(e, d) < 1.2 * step && dots.some((o) => far(o, [2 * e[0] - d[0], 2 * e[1] - d[1]]) < 0.4 * step)) && Math.hypot(l[0][0] + l[1][0] - 2 * d[0], l[0][1] + l[1][1] - 2 * d[1]) < 0.5;
+      if (inner && spare.size < 4 && [...spare].every((e) => far(e, d) > 4)) spare.add(d);
+    }
+    const edge = dots.filter(([x, y]) => !dots.some(([a, b]) => Math.abs(a - x) < 0.8 && y - b > 0.2 && y - b < 1.7));
+    let i = 0;
+    const put = (x, y, size, light, kind) => data.set([x / UNIT, y / UNIT, 0, 0, 0, 0, 0, 0, size * 24 / UNIT, light, kind, 0.38 / UNIT], (row * n + i++) * 12);
+    for (const d of dots) { const size = 0.7 + 0.56 * r() ** 1.4, light = 0.6 + 0.75 * r(); if (!spare.has(d)) put(d[0], d[1], size, light, 1); }
+    for (let k = more || spare.size; k > 0; k--) { const [x, y] = edge[Math.floor(r() * edge.length)]; put(x, y - 0.4, 0.5 + 0.35 * r(), 1, 2); }
+  });
   return { data, n, rows: new Map(set.map((t, row) => [t, row])) };
 }
 /** Words in gold, a number in pink; characters open red and turn gold one after the other. */
@@ -402,12 +422,20 @@ void main() {
     vec3 off = (rnd.xyz - 0.5) * (loose > 0.0 ? 0.075 * loose : T2.w);           // no two of the same kind star for star alike
     off += loose * 0.085 * sin(T0.yxy * vec3(2.6, 2.2, 2.4) + own.xyz * 6.2832);   // bent
     d1 = flat2(T0.xyz + (T1.w > 0.0 ? vec3(0.0) : off), cC.w, E.w); d2 = flat2(T1.xyz + (T1.w > 0.0 ? off : vec3(0.0)), cC.w, E.w);
-    float x = t / life, turn = atan(d1.y + d2.y * 0.001, d1.x + d2.x * 0.001) / 6.2832 + 0.5, tail = E.x, trail = L.z * T2.y;
+    bool spark = hold && T2.z > 1.5;                                             // words: a dot, or a spark that keeps falling off an edge
+    float x = t / life, turn = atan(d1.y + d2.y * 0.001, d1.x + d2.x * 0.001) / 6.2832 + 0.5, tail = spark ? 1.0 : E.x, trail = hold ? L.z : L.z * T2.y;
     float burst = E.y > 1.5 && E.y < 2.5 ? 0.5 + 0.42 * rnd.y : 1.0;            // crackling: when this one goes out with a pop
     bool pops = x > burst, round_ = tail < 0.5 || pops;
     if (round_) along = 0.0;
     float lag = along * trail, left = max(t - lag, 0.0);
-    for (int i = 0; i < 2; i++) p[i] = path(max(t - lag - float(i) * 0.05 * trail, 0.0)) * R;
+    float gone = sweep ? 0.42 + 0.4 * turn : hold ? 1.0 - min(0.8 / life, 0.25) - 0.07 * rnd.w : 0.55;      // sweep: out one after another round the burst
+    float again = 1.1 + 0.8 * rnd.y, fell = mod(t + rnd.x * again, again);       // how often a spark comes, and how long this one has been falling
+    for (int i = 0; i < 2; i++) {
+      float s = max(t - lag - float(i) * 0.05 * trail, 0.0), u = spark ? max(fell - t + s, 0.0) : max(s - gone * life, 0.0);
+      p[i] = path(s);
+      if (hold) p[i] += vec2((rnd.z - 0.5) * (spark ? 0.22 : 0.1) * u, -(spark ? 0.17 : 0.14) * u * u);      // the dots sink a little as they go out
+      p[i] *= R;
+    }
 
     float code = T0.w + change * smoothstep(0.42, 0.6, x);
     col = rainbow > 0.5 ? hue(turn + change * 0.3 * x) : code < 1.0 ? mix(cA.rgb, cB.rgb, code) : mix(cB.rgb, cC.rgb, min(code - 1.0, 1.0));
@@ -415,11 +443,15 @@ void main() {
     float born = t - T1.w;                                                       // since it opened, or opened again
     col = mix(col, vec3(1.9), 0.45 * exp(-max(born, 0.0) * 7.0) * (1.0 - along));                                    // white-hot at first
 
-    float gone = sweep ? 0.42 + 0.4 * turn : hold ? 1.0 - min(0.8 / life, 0.25) : 0.55;                 // sweep: out one after another round the burst
-    bright = smoothstep(0.0, hold ? 0.4 : 0.12, t) * (1.0 - smoothstep(gone, sweep ? gone + 0.14 : 1.0, x)) * (1.15 + 0.9 * exp(-max(born, 0.0) * 3.0));
+    bright = smoothstep(0.0, hold ? 0.4 : 0.12, t) * (1.0 - smoothstep(gone, sweep ? gone + 0.14 : hold ? 1.0 - 0.07 * rnd.w : 1.0, x)) * (1.15 + 0.9 * exp(-max(born, 0.0) * 3.0));
     bright *= tail < 0.5 ? 1.1 : pow(1.0 - along, tail > 1.5 ? 1.25 : 1.7);
     if (T1.w > 0.0 && left < T1.w) bright *= T2.z;
     bright *= 1.0 + loose * (0.15 - 0.6 * rnd.y);
+    if (spark) {
+      float c = fell / again;
+      bright *= smoothstep(0.5, 0.9, t) * smoothstep(0.0, 0.1, c) * (1.0 - c) * 1.5;
+      col = mix(col, vec3(2.0, 0.75, 0.16), 0.45 + 0.5 * c);
+    } else if (hold) bright *= T2.y * (0.88 + 0.16 * sin(t * (5.0 + 6.0 * rnd.x) + phase));      // each as bright as it is, and never quite still
     if (E.y > 0.5 && E.y < 1.5) bright *= mix(1.0, 0.55 + 0.45 * sin(t * (13.0 + 8.0 * rnd.x) + phase), smoothstep(blink, blink + 0.2, x));
     w = max(R * 0.0095, 0.0014) * T2.x * (1.0 - 0.5 * along);
     if (tail < 0.5) { vQ.z = 1.0; w *= 2.2; }
@@ -458,7 +490,7 @@ void main() {
 }
 `;
 
-const STARS = { high: 144, medium: 120, low: 84, mobile: 76, minimal: 56 }, SEG = 6;
+const STARS = { high: 144, medium: 120, low: 84, mobile: 76, minimal: 56 }, SPARKS = { high: 26, medium: 20 }, SEG = 6;
 
 /** The star table of every shape: n stars wide (three texels each), one row for each shape. */
 export function starTable(n) {
@@ -540,12 +572,12 @@ export function createFireworks(THREE, sky, { plan = showOf, nights = FIREWORK_S
     const { at, year, show: night } = near, t = (ms - at) / 1000;
     mesh.visible = !drawn || (t > -3 && t < SHOW_S + 6);
     if (!mesh.visible) return;
-    if (tier !== sky.qualityName) { tier = sky.qualityName; const n = STARS[tier] || STARS.low; sparks.build(starTable(n), n, SHAPES.length, SLOTS, 2); }
+    if (tier !== sky.qualityName) { tier = sky.qualityName; const n = STARS[tier] || STARS.low; sparks.build(starTable(n), n, SHAPES.length, SLOTS, 2); midnight = null; }
     if (at !== midnight || floor !== sky.preset.floor) {
       midnight = at; floor = sky.preset.floor;
       const here = placeOf(floor), tonight = here ? night : { ...night, words: undefined };
       place = here || PLACE; show = plan(year, tonight); words = wordsOf(year, tonight);
-      const table = wordTable(words.map((w) => w.text));
+      const table = wordTable(words.map((w) => w.text), SPARKS[tier]);
       rows = table.rows;
       letters.build(table.data, table.n, rows.size || 1, Math.max(SIDES, ...words.map((w) => w.slot + SIDES)), 1);
     }

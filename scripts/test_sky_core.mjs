@@ -1139,7 +1139,7 @@ describe('New Year fireworks', () => {
 
   test('words fit the view: side by side, two and two where it is narrow, in turn where it is narrower still', async () => {
     const { layoutOf, wordTable } = await fw(), { dotsOf, GLYPHS } = await import(pathToFileURL(path.join(SKY, 'sky-fireworks-words.js')).href);
-    const four = [...'恭喜發財'], pose = (parts, wide) => { const l = layoutOf(parts, wide); assert.ok(l.k <= 1 && l.k >= 0.5 && l.half * l.k * 0.0148 <= wide * 0.95, `${parts} in ${wide}`); return [l.turns, new Set(l.at.map((p) => p[1])).size, new Set(l.at.map((p) => p[0])).size].join(); };
+    const four = [...'恭喜發財'], pose = (parts, wide) => { const l = layoutOf(parts, wide); assert.ok(l.k <= 1.3 && l.k >= 0.5 && l.half * l.k * 0.0148 <= wide * 0.95, `${parts} in ${wide}`); return [l.turns, new Set(l.at.map((p) => p[1])).size, new Set(l.at.map((p) => p[0])).size].join(); };
     const wide = (aspect, fov = 60) => aspect * Math.tan(fov * Math.PI / 360);
     assert.equal(pose(four, wide(16 / 9)), 'false,1,4', 'a screen');
     assert.equal(pose(four, wide(19.5 / 9)), 'false,1,4', 'a phone on its side');
@@ -1147,14 +1147,26 @@ describe('New Year fireworks', () => {
     assert.equal(pose(four, wide(9 / 19.5, 40)), 'true,1,1');
     const l = layoutOf(four, wide(9 / 19.5));
     assert.ok(l.at[0][0] < l.at[1][0] && l.at[0][1] === l.at[1][1] && l.at[1][1] > l.at[2][1] && l.at[2][0] < l.at[3][0], 'read from the left, the upper two first');
-    assert.equal(pose(['HAPPY', 'NEW', 'YEAR', '2027'], wide(16 / 9)), 'false,4,1', 'words one under the other');
-    assert.equal(pose(['HAPPY', 'NEW', 'YEAR', '2027'], wide(9 / 19.5)), 'false,4,1');
+    assert.equal(pose(['HAPPY', 'NEW', 'YEAR', '2027'], wide(16 / 9)), 'false,3,3', 'large, NEW and YEAR on one line');
+    assert.equal(pose(['HAPPY', 'NEW', 'YEAR', '2027'], wide(9 / 19.5)), 'false,4,1', 'a phone upright: words one under the other');
+    assert.ok(layoutOf(['HAPPY', 'NEW', 'YEAR', '2027'], wide(16 / 9)).k >= 1.5 * layoutOf(['HAPPY', 'NEW', 'YEAR', '2027'], wide(9 / 19.5)).k);
     // the pictures are flat and hardly scattered; every character has one, and no two of them the same
     for (const [c, g] of Object.entries(GLYPHS)) assert.ok(g.every((r) => /^[#.]+$/.test(r) && r.length === g[0].length) && g.some((r) => r.includes('#')), c);
     assert.equal(new Set(Object.values(GLYPHS).map((g) => g.join('/'))).size, Object.keys(GLYPHS).length - 1, 'O and 0 look alike');
     const { data, n, rows } = wordTable(['HAPPY', '樂', '樂', '喜']);
     assert.deepEqual([...rows], [['HAPPY', 0], ['樂', 1], ['喜', 2]]);
-    for (let i = 0; i < n * 3; i++) { const d = data.subarray(i * 12, i * 12 + 12); assert.ok(d[8] === 0 || (d[2] === 0 && d[7] === 0 && d[11] > 0 && d[11] < 0.01)); }
+    for (let i = 0; i < n * 3; i++) { const d = data.subarray(i * 12, i * 12 + 12); assert.ok(d[8] === 0 || (d[2] === 0 && d[7] === 0 && d[11] > 0 && d[11] < 0.03)); }
+    // no two dots alike, sparks from the edges; a phone (no room for more) draws as many as the picture has, and hardly thins it
+    for (const more of [0, 26]) for (const text of ['HAPPY', '樂', '新', '發']) {
+      const t = wordTable([text], more), stars = Array.from({ length: t.n }, (_, i) => t.data.subarray(i * 12, i * 12 + 12)).filter((d) => d[8] > 0), sparks = stars.filter((d) => d[10] === 2), dots = stars.filter((d) => d[10] === 1), whole = dotsOf([text]).dots;
+      assert.equal(stars.length, whole.length + more, text);
+      assert.ok(sparks.length === more || (sparks.length >= 1 && sparks.length <= 4), `${text}: ${sparks.length} sparks`);
+      assert.ok(new Set(dots.map((d) => d[8])).size > 0.95 * dots.length && new Set(dots.map((d) => d[9])).size > 0.95 * dots.length);
+      const here = ([x, y]) => dots.some((d) => Math.hypot(d[0] * 20 - x, d[1] * 20 - y) < 0.01), gaps = whole.filter((d) => !here(d));
+      assert.ok(gaps.length === whole.length - dots.length && gaps.every((d) => whole.every((e) => e === d || Math.hypot(e[0] - d[0], e[1] - d[1]) > 1.9 || here(e))), 'no gap wider than one dot');
+      const has = (x, y) => whole.some((e) => e[0] === x && e[1] === y), line = ([x, y], a, b) => [-2, -1, 1, 2].every((k) => has(x + k * a, y + k * b));
+      assert.ok(gaps.every((d) => line(d, 1, 0) || line(d, 0, 1)), 'and only in a long level or upright stroke');
+    }
     assert.equal(dotsOf(['A B']).dots.length, dotsOf(['AB']).dots.length);
     assert.throws(() => dotsOf(['龍']), /no picture of "龍"/);
     for (const s of core.FIREWORK_SHOWS) for (let y = 2027; y < 2060; y++) if (s.day(y)) wordTable((s.words?.(y) ?? []).flat());      // throws where one is missing
@@ -1198,7 +1210,7 @@ describe('New Year fireworks', () => {
       crowded = Math.max(crowded, a.shells.filter((x, i) => i % 32 === 11 && x > 0).length);
       const words = drawn(early, early.mesh.child);
       assert.deepEqual(drawn(sky, sky.mesh.child), words, `${t} s, words`);
-      assert.deepEqual(drawn(phone, phone.mesh.child), words, 'the words are the same on a phone');
+      assert.deepEqual(drawn(phone, phone.mesh.child).shells, words.shells, 'the words are in the same places on a phone');
       assert.equal(words.shells.filter((x, i) => i % 32 === 11 && x > 0).length, SIDES * wordsOf(2027).filter((w) => t >= w.burst - w.lift && t <= w.burst + w.life).length, `${t} s`);
     }
     assert.ok(crowded >= 5);
