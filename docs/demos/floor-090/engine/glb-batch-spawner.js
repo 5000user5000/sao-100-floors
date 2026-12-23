@@ -101,19 +101,66 @@ let _sharedPineAlphaTex = null;
 
 const _allowNative2k = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('texTier') === 'native';
 
+// 硬依賴說明：Floor 090 內嵌貼圖已離線編譯為 KTX2 (UASTC/ETC1S)，執行期必須載入 Basis Universal WASM 轉碼器（無內嵌 WebP 後備）
+const F090_KTX2_TRANSCODER_CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/';
+// 獨顯 'ultra' 與手動「精細」檔之有限超遠景安全上限（950m 完整涵蓋全城與懸崖地平線零消失，同時避免內顯強開精細檔時無上限 Infinity）
+const ULTRA_MAX_CULL_M = 950.0;
+const ULTRA_MAX_CULL_SQ = ULTRA_MAX_CULL_M * ULTRA_MAX_CULL_M;
+
+function notifyKtx2HardDependencyError(detail) {
+  console.error(
+    `[F090] KTX2 Basis transcoder hard-dependency failure (${F090_KTX2_TRANSCODER_CDN}). Embedded .glb textures are KTX2-only and cannot fall back to WebP:`,
+    detail
+  );
+  if (typeof document !== 'undefined' && !document.getElementById('f090-ktx2-error-banner')) {
+    const el = document.createElement('div');
+    el.id = 'f090-ktx2-error-banner';
+    el.style.cssText =
+      'position:fixed;bottom:16px;left:16px;z-index:9999;max-width:460px;padding:10px 14px;border-radius:8px;' +
+      'background:rgba(60,16,20,0.92);border:1px solid #ff7b72;color:#ffeef0;font:12px/1.5 system-ui,sans-serif;';
+    el.textContent =
+      'KTX2 貼圖轉碼器載入失敗（請確認網路可連線至 cdn.jsdelivr.net）：本層模型採純 KTX2 硬體壓縮（無 WebP 降級後備），離線或封鎖 CDN 將導致模型無法載入。';
+    document.body?.appendChild(el);
+  }
+}
+
+function getCompressedBytesPerPixel(glFormat) {
+  // 4 bpp (0.5 Byte/px): BC1/DXT1, ETC1, ETC2 RGB, PVRTC 4bpp (主要由 ETC1S 基礎色轉碼)
+  if (
+    glFormat === 33776 || glFormat === 33777 || glFormat === 35916 || glFormat === 35917 ||
+    glFormat === 36196 || glFormat === 37492 || glFormat === 37493 ||
+    glFormat === 35840 || glFormat === 35842
+  ) {
+    return 0.5;
+  }
+  // 8 bpp (1.0 Byte/px): BC7 (BPTC), ASTC 4x4, BC3/DXT5, ETC2 RGBA (主要由 UASTC 法線/ORM 或帶 Alpha 貼圖轉碼)
+  return 1.0;
+}
+
 export function initFloor090Ktx2Support(renderer) {
   if (_ktx2Initialized || !renderer) return;
-  _ktx2Initialized = true;
   try {
-    const ktx2 = new KTX2Loader()
-      .setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/')
-      .detectSupport(renderer);
     const smartLoader = getSmartGltfLoader();
-    if (smartLoader && typeof smartLoader.setKTX2Loader === 'function') {
-      smartLoader.setKTX2Loader(ktx2);
+    if (!smartLoader || typeof smartLoader.setKTX2Loader !== 'function') {
+      throw new Error('Smart GLTFLoader does not expose setKTX2Loader');
+    }
+    const ktx2 = new KTX2Loader()
+      .setTranscoderPath(F090_KTX2_TRANSCODER_CDN)
+      .detectSupport(renderer);
+    smartLoader.setKTX2Loader(ktx2);
+    _ktx2Initialized = true; // 僅在成功綁定後鎖定旗標，允許暫時性初始化失敗重試
+    if (typeof fetch === 'function') {
+      fetch(`${F090_KTX2_TRANSCODER_CDN}basis_transcoder.wasm`, { method: 'HEAD' })
+        .then((res) => {
+          if (!res.ok) notifyKtx2HardDependencyError(new Error(`HTTP ${res.status} fetching basis_transcoder.wasm`));
+        })
+        .catch((netErr) => {
+          notifyKtx2HardDependencyError(netErr);
+        });
     }
   } catch (err) {
-    console.warn('[F090] KTX2Loader init fallback to WebP:', err);
+    _ktx2Initialized = false;
+    notifyKtx2HardDependencyError(err);
   }
 }
 
@@ -123,7 +170,7 @@ function enforceTextureVramBudget(tex, maxDim) {
       _trackedVramTextures.add(tex);
       const w = tex.image.width || 512;
       const h = tex.image.height || 512;
-      const bpp = tex.isCompressedTexture ? 1.0 : 4.0;
+      const bpp = tex.isCompressedTexture ? getCompressedBytesPerPixel(tex.format) : 4.0;
       _estimatedGlbVramBytes += Math.round(w * h * bpp * 1.3333);
     }
     return;
@@ -222,7 +269,7 @@ export function updateGlbDistanceCulling(cameraPos) {
     const ox = camX - it.cx;
     const oy = camY - it.cy;
     const oz = camZ - it.cz;
-    const limitSq = it.isAutoCloneCull && _hardwareBudgetMode === 'ultra' ? Infinity : it.maxDistSq * (it.isAutoCloneCull ? 1.0 : cullScaleSq);
+    const limitSq = it.isAutoCloneCull && _hardwareBudgetMode === 'ultra' ? ULTRA_MAX_CULL_SQ : it.maxDistSq * (it.isAutoCloneCull ? 1.0 : cullScaleSq);
     it.obj.visible = ox * ox + oy * oy + oz * oz <= limitSq;
   }
   for (let i = 0; i < _dynamicInstPackers.length; i++) {
@@ -1734,19 +1781,7 @@ async function executeCoalescedInstancedJob(job) {
       const dynSphere = new THREE.Sphere();
       const iGpuFallbackSq = 340.0 * 340.0;
       const packVisible = (camX, camY, camZ, cullScaleSq = 1.0) => {
-        if (!anyCull && _hardwareBudgetMode === 'ultra') {
-          if (visualMeshes[0].count !== entries.length || !visualMeshes[0].visible) {
-            for (let m = 0; m < visualMeshes.length; m++) {
-              const vm = visualMeshes[m];
-              for (let i = 0; i < entries.length; i++) vm.setMatrixAt(i, entries[i].mat);
-              vm.count = entries.length;
-              vm.visible = entries.length > 0;
-              vm.computeBoundingSphere();
-              vm.instanceMatrix.needsUpdate = true;
-            }
-          }
-          return;
-        }
+        // 即使在 'ultra' 或內顯玩家手動切「精細」檔時，仍保留 ULTRA_MAX_CULL_M (950m) 有限安全上限取代無界 Infinity
         let visCount = 0;
         let minX = 1e9, minY = 1e9, minZ = 1e9;
         let maxX = -1e9, maxY = -1e9, maxZ = -1e9;
@@ -1755,7 +1790,7 @@ async function executeCoalescedInstancedJob(job) {
           const dx = camX - e.x;
           const dy = camY - e.y;
           const dz = camZ - e.z;
-          const maxSq = e.hasExplicitCull ? (e.cullSq * cullScaleSq) : (_hardwareBudgetMode === 'igpu_balanced' ? iGpuFallbackSq : Infinity);
+          const maxSq = e.hasExplicitCull ? (e.cullSq * cullScaleSq) : (_hardwareBudgetMode === 'igpu_balanced' ? iGpuFallbackSq : ULTRA_MAX_CULL_SQ);
           if (dx * dx + dy * dy + dz * dz <= maxSq) {
             for (let m = 0; m < visualMeshes.length; m++) {
               visualMeshes[m].setMatrixAt(visCount, e.mat);
@@ -1925,7 +1960,7 @@ export function spawnGlbLodInstanced(
     // 獨顯 'ultra'：100% 原汁原味 lodDistance (民居 78m / 松樹 80-92m)，遠景無限遠 (Infinity) 絕不消失！
     // 內顯 'igpu_balanced'：溫和收緊至 45m / 255m 確保公司無獨顯機穩跑流暢幀率
     const effHiDist = isIgpuMode ? (isPineFoliage ? 42.0 : 46.0) : lodDistance;
-    const effMaxSq = isIgpuMode ? (isPineFoliage ? 245.0 * 245.0 : 265.0 * 265.0) : (isPineFoliage ? 680.0 * 680.0 : Infinity);
+    const effMaxSq = isIgpuMode ? (isPineFoliage ? 245.0 * 245.0 : 265.0 * 265.0) : (isPineFoliage ? 680.0 * 680.0 : ULTRA_MAX_CULL_SQ);
 
     const enterHiSq = Math.max(20.0, effHiDist - 5.0) ** 2;
     const enterLoSq = (effHiDist + 5.0) ** 2;
