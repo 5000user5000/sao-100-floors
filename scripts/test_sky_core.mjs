@@ -1109,10 +1109,12 @@ describe('New Year fireworks', () => {
   // the table may change: words are tested on a night of the test's own, without any one of its greetings and without words, on another night, and on all there are in the table
   const night = { id: 'new-year', day: () => [1, 1], words: (y) => [['HAPPY', 'NEW', 'YEAR', String(y)], [...'新年快樂']] }, bare = { ...night, words: undefined };
   const other = { id: 'other', day: (y) => ({ 2027: [3, 3] })[y] ?? null, words: () => [[...'快樂新年'], ['樂']] };
-  const less = (s) => (s.words?.(2027) ?? []).map((_, k) => ({ ...s, words: (y) => s.words(y).filter((_g, i) => i !== k) }));
-  const same = (s) => JSON.stringify([s.id, ...[2027, 2028, 2029].map((y) => [s.day(y), s.words?.(y) ?? []])]);
-  const nights = [...new Map([night, ...less(night), bare, other, ...core.FIREWORK_SHOWS, ...core.FIREWORK_SHOWS.flatMap(less)].map((s) => [same(s), s])).values()];      // each only once
-  const yearsOf = (s) => Array.from({ length: 33 }, (_, k) => 2027 + k).filter((y) => s.day(y));
+  const once = [2026, 2060].map((only) => ({ id: `in ${only} only`, day: (y) => (y === only ? [12, 29] : null), words: () => [['HAPPY']] })), never = { id: 'never', day: () => null };
+  // the years a night has a date in: of the 33 to come, or, if it has none in them, of a thousand
+  const datesOf = (s, from = 1970, n = 1000) => Array.from({ length: n }, (_, k) => from + k).filter((y) => s.day(y)), yearsOf = (s) => { const soon = datesOf(s, 2027, 33); return soon.length ? soon : datesOf(s); };
+  const less = (s) => (s.words?.(yearsOf(s)[0]) ?? []).map((_, k) => ({ ...s, words: (y) => s.words(y).filter((_g, i) => i !== k) }));
+  const same = (s) => JSON.stringify([s.id, ...yearsOf(s).slice(0, 3).map((y) => [y, s.day(y), s.words?.(y) ?? []])]);
+  const nights = [...new Map([night, ...less(night), bare, other, ...once, never, ...core.FIREWORK_SHOWS, ...core.FIREWORK_SHOWS.flatMap(less)].map((s) => [same(s), s])).values()];      // each only once
   test('are loaded from 12-31 23:55 to 01-01 00:11 JST, every year', () => {
     for (const y of [2027, 2028, 2041]) {
       const a = core.jstToMs(y, 1, 1) - 300e3, b = core.jstToMs(y, 1, 1, 0, 11);
@@ -1233,7 +1235,7 @@ describe('New Year fireworks', () => {
 
   test('greetings come at midnight and before the last wave, a shell for each character, with nothing in front of them', async () => {
     const { SIDES, SLOTS, LINE, SHOW_S, wordsOf, showOf } = await fw(), D = Math.PI / 180, around = (a) => Math.abs(((a % 90) + 135) % 90 - 45);
-    for (const s of core.FIREWORK_SHOWS) for (const y of yearsOf(s)) wordsOf(y, s, (g) => assert.fail(`"${s.id}" ${y}: "${g.join(' ')}" cannot be written: ${g.length > LINE ? `${g.length} shells, at the most ${LINE}` : 'a character has no picture, or no slot is free'}`));
+    for (const s of core.FIREWORK_SHOWS) for (const y of datesOf(s)) wordsOf(y, s, (g) => assert.fail(`"${s.id}" ${y}: "${g.join(' ')}" cannot be written: ${g.length > LINE ? `${g.length} shells, at the most ${LINE}` : 'a character has no picture, or no slot is free'}`));
     for (const tonight of nights) for (const y of yearsOf(tonight).filter((_, k) => [0, 1, 14].includes(k))) {
       const words = wordsOf(y, tonight), show = showOf(y, tonight), greetings = tonight.words?.(y) ?? [];
       assert.deepEqual(words.map((w) => w.text), [...greetings, ...greetings].flat(), 'all of it, twice');
@@ -1257,7 +1259,7 @@ describe('New Year fireworks', () => {
       });
       for (const from of words.filter((w) => !w.i)) assert.ok(show.filter((s) => s.burst >= from.burst - 1 && s.burst < from.burst + from.life).length >= (tonight === night ? SIDES : 1), 'and fireworks beside them');      // a long greeting leaves room for fewer
     }
-    for (const s of core.FIREWORK_SHOWS) for (const y of yearsOf(s)) for (const g of s.words?.(y) ?? []) for (const n of g.filter((x) => /^\d+$/.test(x))) assert.equal(n, String(y), 'the year that begins');
+    for (const s of core.FIREWORK_SHOWS) for (const y of datesOf(s)) for (const g of s.words?.(y) ?? []) for (const n of g.filter((x) => /^\d+$/.test(x))) assert.equal(n, String(y), 'the year that begins');
   });
 
   test('words stand in one way for everybody, and an upright phone shows them whole', async () => {
@@ -1313,10 +1315,13 @@ describe('New Year fireworks', () => {
     class Mesh { constructor(geometry, material) { Object.assign(this, { geometry, material }); } add(m) { this.child = m; } removeFromParent() {} }
     const THREE = { InstancedBufferGeometry: Geometry, BufferAttribute: Attribute, InstancedBufferAttribute: Attribute, DataTexture: Texture, ShaderMaterial: Material, Mesh };
     const screen = (aspect, fov) => ({ projectionMatrix: { elements: [1 / (aspect * Math.tan(fov * Math.PI / 360))] } });
-    const page = (qualityName, options, camera = screen(16 / 9, 60)) => createFireworks(THREE, {
-      qualityName, preset: { floor: 1, hasProjection: true }, camera, meteorUniforms: { uViewport: v(null) }, _w: (d) => d,
-      uniforms: { uPxScale: v(1), uCloudSigma: v(0), uFFogK: v(0), uFFogAbove: v(0) }
-    }, { nights: [night], ...options });
+    const page = (qualityName, options, camera = screen(16 / 9, 60)) => {
+      const sky = {
+        qualityName, preset: { floor: 1, hasProjection: true }, camera, meteorUniforms: { uViewport: v(null) }, _w: (d) => d,
+        uniforms: { uPxScale: v(1), uCloudSigma: v(0), uFFogK: v(0), uFFogAbove: v(0) }
+      };
+      return Object.assign(createFireworks(THREE, sky, { nights: [night], ...options }), { sky });
+    };
     const drawn = (f, mesh = f.mesh) => {        // all the shader is given; in a slot with no brightness it draws nothing, whatever is left there
       const { attributes: a, instanceCount } = mesh.geometry, u = mesh.material.uniforms, w = u.uShell.value;
       return { visible: mesh.visible, instanceCount, shells: [...w].map((x, i) => (w[i - i % 32 + 11] > 0 ? x : 0)), stars: [...u.uStars.value.image.data], star: [...a.aStar.array], rnd: [...a.aRnd.array] };
@@ -1372,7 +1377,9 @@ describe('New Year fireworks', () => {
   test('every night in the table runs from end to end, whatever words it has', async () => {
     const { page, lit, SIDES, SHOW_S, wordsOf } = await stage();
     for (const tonight of nights) {
-      const y = yearsOf(tonight)[0], at = core.jstToMs(y, ...tonight.day(y)), words = wordsOf(y, tonight), sky = page('mobile', { nights: [tonight] });
+      const y = yearsOf(tonight)[0];
+      if (!y) { assert.equal(core.fireworksNear(core.jstToMs(2027, 1, 1), [tonight]), null, `"${tonight.id}" never comes`); continue; }
+      const at = core.jstToMs(y, ...tonight.day(y)), words = wordsOf(y, tonight), sky = page('mobile', { nights: [tonight] });
       let most = 0, wrote = 0;
       for (let t = -5; t < SHOW_S + 8; t += 0.5) {
         sky.update(at + t * 1000);
@@ -1387,20 +1394,26 @@ describe('New Year fireworks', () => {
   });
 
   // A character needs all its dots to be read, on a phone too: with words more dots glow at the fullest moment than without.
-  // How many more is settled here, level by level. Of the years 2027 to 2059 the worst has 17, 25, 31, 39 and 73 % more.
-  test('with words the fullest moment has only so many more dots than without, on every quality level', async () => {
-    const { page, lit } = await stage();
-    for (const [quality, more] of [['high', 0.2], ['medium', 0.3], ['low', 0.35], ['mobile', 0.4], ['minimal', 0.75]]) for (const y of [2027, 2028]) {
-      const [all, without] = [night, bare].map((n) => {
-        const f = page(quality, { nights: [n] }), layers = [[f.mesh, 2], [f.mesh.child, 1]]; let top = 0, dots;
-        for (let t = -2; t < 606; t += t < 20 || t > 560 ? 0.25 : 540) {      // the first and the last minute are the fullest
-          f.update(core.jstToMs(y, 1, 1) + t * 1000);
-          dots ??= layers.map(([m, extra]) => { const d = m.material.uniforms.uStars.value.image.data, n = (m.geometry.attributes.aStar.array.findIndex((x, i) => i % 2 === 1 && x === 1) >> 1) - extra; return Array.from({ length: d.length / 12 / n }, (_, row) => Array.from({ length: n }, (_x, i) => d[(row * n + i) * 12 + 8]).filter((size) => size > 0).length); });
-          top = Math.max(top, layers.reduce((sum, [m], k) => sum + (f.mesh.visible ? lit(m) : []).reduce((c, x) => c + (x.age < 0 ? 1 : dots[k][x.row]), 0), 0));
-        }
-        return top;
-      });
-      assert.ok(all <= without * (1 + more), `${quality} ${y}: ${all} dots with words, ${without} without`);
+  // How many more is settled here for the two greetings above, level by level; others, longer or more of them, have to be
+  // counted anew. A shell counts with all its dots until it is over, and more can glow only from the moment one goes up or
+  // opens: so all those moments are looked at, none in between. The years are the next two and those that are the worst of
+  // 2027 to 2059, which have 17, 26, 34, 43 and 77 % more.
+  test('with these two greetings the fullest moment has only so many more dots than without, on every quality level', async () => {
+    const { page, lit, wordsOf, showOf } = await stage();
+    for (const y of [2027, 2028, 2030, 2046, 2052]) {
+      const at = core.jstToMs(y, 1, 1), moments = [night, bare].map((n) => [...showOf(y, n), ...wordsOf(y, n)].flatMap((s) => [s.burst - s.lift, s.burst]).filter((t) => t > -3));
+      for (const [quality, more] of [['high', 0.2], ['medium', 0.3], ['low', 0.35], ['mobile', 0.45], ['minimal', 0.8]]) {
+        const [all, without] = [night, bare].map((n, k) => {
+          const f = page(quality, { nights: [n] }), layers = [[f.mesh, 2], [f.mesh.child, 1]]; let top = 0, dots;
+          for (const t of moments[k]) {
+            f.update(at + t * 1000 + 0.01);
+            dots ??= layers.map(([m, extra]) => { const d = m.material.uniforms.uStars.value.image.data, n = (m.geometry.attributes.aStar.array.findIndex((x, i) => i % 2 === 1 && x === 1) >> 1) - extra; return Array.from({ length: d.length / 12 / n }, (_, row) => { let c = 0; for (let i = 0; i < n; i++) if (d[(row * n + i) * 12 + 8] > 0) c++; return c; }); });
+            top = Math.max(top, layers.reduce((sum, [m], k) => sum + (f.mesh.visible ? lit(m) : []).reduce((c, x) => c + (x.age < 0 ? 1 : dots[k][x.row]), 0), 0));
+          }
+          return top;
+        });
+        assert.ok(all <= without * (1 + more), `${quality} ${y}: ${all} dots with words, ${without} without`);
+      }
     }
   });
 
@@ -1421,6 +1434,10 @@ describe('New Year fireworks', () => {
       } finally { console.warn = warn; }
       assert.ok(said.length === 1 && said[0].includes('"other" 2027') && said[0].includes(bad.join(' ')), said.join());
     }
+    const both = page('mobile', { nights: [{ id: 'other', day: () => [3, 3], words: () => [long, ['龍'], good] }] }), told = [];
+    console.warn = (...a) => told.push(a.join(' '));
+    try { for (const q of ['mobile', 'low', 'mobile']) { both.sky.qualityName = q; both.update(at + 1000); } } finally { console.warn = warn; }
+    assert.deepEqual(told.map((x) => x.split('"')[3]), ['龍', long.join(' ')], 'each once, on another quality level too');
     const six = { id: 'other', day: () => [3, 3], words: () => [long.slice(0, LINE), long.slice(0, LINE)] };
     assert.equal(wordsOf(2027, six, () => assert.fail('six fit')).length, 4 * LINE, 'as many as fit, one greeting after the other');
   });

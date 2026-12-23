@@ -576,6 +576,7 @@ export function createFireworks(THREE, sky, { plan = showOf, nights = FIREWORK_S
   mesh.add(letters.mesh);
   mesh.visible = false;
   let tier, floor, midnight = null, show = [], words = [], rows = null, place = PLACE, drawn = false;
+  const told = new Set();      // each greeting that is not written is named once, however often the words are laid out again
   mesh.onBeforeRender = () => { drawn = true; };   // drawn once with nothing in it, minutes ahead: what a first draw still has to prepare is not left for midnight
 
   function update(ms) {
@@ -589,7 +590,10 @@ export function createFireworks(THREE, sky, { plan = showOf, nights = FIREWORK_S
       midnight = at; floor = sky.preset.floor;
       const here = placeOf(floor), tonight = here ? night : { ...night, words: undefined };
       place = here || PLACE; show = plan(year, tonight);
-      words = wordsOf(year, tonight, (g) => { console.warn(`[sky] fireworks "${night.id}" ${year}: "${g.join(' ')}" is not written: a character without a picture, or more than ${LINE} shells`); });
+      words = wordsOf(year, tonight, (g) => {
+        const why = `[sky] fireworks "${night.id}" ${year}: "${g.join(' ')}" is not written: a character without a picture, or more than ${LINE} shells`;
+        if (!told.has(why)) { told.add(why); console.warn(why); }
+      });
       const table = wordTable(words.map((w) => w.text), SPARKS[tier]);
       rows = table.rows;
       letters.build(table.data, table.n, rows.size || 1, Math.max(SIDES, ...words.map((w) => w.slot + SIDES)), 1);
