@@ -9,8 +9,8 @@ ai_role: "AI 協助整理原創配器、BPM、調性與可復現作曲 Prompt，
 
 # 🎵 第 5 層音樂與聲景規格（Audio & Music Spec）
 
-> ⚠️ **原創配樂未交付聲明（規格 v1.0 自評缺口）**：第 1～5 節全部為**本層後續原創配樂目標規格**，**本層原創配樂音檔目前尚未交付**（屬金標 🔵「規格完備」門檻之一未達，不使用任何官方商業原聲帶或無授權音檔；後續請以原創 OGG／WAV／MIDI 補上，單檔建議 ≤ 4 MB）。
-> 🔊 **共用佔位與 Demo 聲景接入**：在本層原創音檔製作完成前，3D Demo（大世界頁 `index.html` 與迷宮獨立頁 `labyrinth.html`）一律透過全服共用 [`BgmCrossfader`](../../docs/shared/audio/bgm-player.js) 以**相對路徑**引用第 1 層已壓縮共用四曲作為 **placeholder**，並搭配場景優先 ducking 與傳送過場音效（詳見第 6 節），不複製 `.ogg` 進本層目錄。
+> ✅ **原創配樂首曲已交付（規格 v1.0 缺口補齊）**：第 1 節主城主題曲〈無菌圈的靜音〉已完成原創音檔 [`audio/floor-005-theme.ogg`](./audio/floor-005-theme.ogg)（程式合成、無任何取樣或現成素材，不使用官方商業原聲帶或無授權音檔）；第 2～5 節（野外／迷宮聲景、Boss 戰配樂、系統音）仍為後續原創目標規格，待逐首補上。
+> 🔊 **共用佔位與 Demo 聲景接入**：Demo 現行仍透過全服共用 [`BgmCrossfader`](../../docs/shared/audio/bgm-player.js) 以**相對路徑**引用第 1 層共用四曲作為 **placeholder**（詳見第 6 節）；本層原創主題曲交付後列為主城 `town` 軌的正式替換候選，Demo 接入時機待維護者核可後另行切換，不複製共用 `.ogg` 進本層目錄。
 > 設計原則：整層聲音要讓玩家聽出「無菌／濕潤」的對比，以及菌毯週期（退縮→蔓延→盛放→噴孢）的情緒起伏。
 
 ## 1. 主城主題曲（Town Theme）：〈無菌圈的靜音〉
@@ -21,6 +21,10 @@ ai_role: "AI 協助整理原創配器、BPM、調性與可復現作曲 Prompt，
 - **混音**：偏乾（無混響），強調近距離細節；圈內停止任何高頻刺耳音；圈外過熏蒸門時切到濕潤版本（加入低頻水滴與混響）
 - **結構與循環點**：0:00–2:08 無縫循環；0:00–0:16 僅有呼吸般的長音與氈毯腳步
 - **AI / 編曲參考 Prompt**：`Dry, hushed medieval-fantasy town theme, alto flute and felted glockenspiel, pizzicato double bass, soft wood-block pulse, no reverb, intimate and slightly cautious, loopable, 72 BPM, 4/4, D dorian`
+- **✅ 已交付音檔（v1）**：[`audio/floor-005-theme.ogg`](./audio/floor-005-theme.ogg)｜80.0 秒無縫循環（24 小節）｜約 0.79 MB｜Ogg Vorbis
+  - **編曲對照**：72 BPM · 4/4 · D 多利安，主旋律以 D 小調五聲音階（D–F–G–A–C）為骨；和聲進行 Dm–F–C–G 四小節循環。和聲長音墊＋撥奏低音＋音磚（前奏／尾奏）鋪底，木管主旋律（合成長笛音色＋氣聲）於第 5 小節進入，中段加入撥弦琶音（Karplus-Strong 合成）與低頻菌毯脈動（A1 正弦脈衝，暗示圈外濕潤世界），尾奏回到前奏質地收束循環。
+  - **製作方式**：全曲以程式合成（Python／numpy 訊號合成＋自生成殘響 IR），無取樣、無現成素材、無外部音樂引用；循環接點經波形核對（接點電平連續、無削波、峰值 −0.9 dB）。
+  - **使用場景**：主城／無菌圈 `town` 主 BGM 正式候選（替換第 6 節共用 placeholder 的 `town` 軌）；野外探索可作低強度變奏基底，Boss 戰不使用本曲（Boss 曲仍為第 3 節目標規格）。
 
 ## 2. 野外與迷宮氛圍（Field & Labyrinth）
 
@@ -61,7 +65,7 @@ ai_role: "AI 協助整理原創配器、BPM、調性與可復現作曲 Prompt，
 
 ## 6. 共用 BGM 佔位接入、場景 Ducking 與傳送過場音效（v0.2–v1.0 Demo 對照）
 
-> **狀態標註**：本節為**過渡期 placeholder 與 Demo 實作音效規格**，對應 `docs/demos/floor-005/`（`world.js`、`labyrinth.js`、`teleport-fx.js`）；**本層原創配樂尚未交付**，第 1～5 節原創配樂與聲景規格**完整保留為本層正式目標**，待原創 OGG 完成後再逐首替換。
+> **狀態標註**：本節為**過渡期 placeholder 與 Demo 實作音效規格**，對應 `docs/demos/floor-005/`（`world.js`、`labyrinth.js`、`teleport-fx.js`）；**主城主題曲已交付**（第 1 節 `audio/floor-005-theme.ogg`，列為 `town` 軌正式替換候選，Demo 切換時機待維護者核可），其餘第 2～5 節原創配樂與聲景規格**完整保留為本層正式目標**，待逐首完成後替換。
 > **資產規範**：依 [`docs/shared/audio/README.md`](../../docs/shared/audio/README.md) 與倉庫原則，**絕不複製 `.ogg` 進 `floors/floor-005/` 或 `docs/demos/floor-005/`**，一律以相對路徑複用全服共用音軌（授權 `CC BY-SA 4.0`）與 [`docs/shared/audio/bgm-player.js`](../../docs/shared/audio/bgm-player.js)（授權 `MIT`）。
 
 ### 6.1 第 5 層區域與四曲映射表（全層規格 × Demo 大世界／迷宮頁對照）
