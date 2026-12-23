@@ -36,7 +36,7 @@ PEOPLE = """about => {
 # A fixed wait was too short on a busy machine (laptop market 165,000 to 179,000 on the way to 157,599).
 LOADING = """() => {
   let n = 0;
-  review24.scene.traverseVisible(o => { if (o.isSkinnedMesh && o.castShadow && o.name !== 'Light shadow') n++; });
+  review24.scene.traverseVisible(o => { if (o.isSkinnedMesh && o.castShadow && !Object.hasOwn(o,'onBeforeShadow')) n++; });
   return n;
 }"""
 FRAMES = "() => new Promise(done => { window.samples = []; setTimeout(() => done(Math.max(...samples.map(s => s[2]))),2500); })"
