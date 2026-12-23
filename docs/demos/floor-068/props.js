@@ -43,29 +43,43 @@ const lodBook = () => book ??= fetch(new URL('lod/lod.json', here)).then(r => r.
 
 export const hasLight = async name => !!(await lodBook())[name];
 // Replace a mesh's index by the lighter one kept in this floor, then drop the points nothing uses.
-export async function lighten(name, meshes) {
-  const entry = (await lodBook())[name];
-  if (!entry) return;
-  const file = await fetch(new URL('lod/' + name + '.idx', here));
-  if (!file.ok) return;
+// `more` names lighter cuts of the same model. They go into the same buffers, one after another, and `cuts` says where each begins.
+export async function lighten(name, meshes, more = []) {
+  const book = await lodBook(), whole = !book[name], names = [name, ...more].filter(n => book[n]);
+  if (!names.length) return;
+  const files = await Promise.all(names.map(n => fetch(new URL('lod/' + n + '.idx', here)).then(async r => r.ok ? new Uint8Array(await r.arrayBuffer()) : null)));
+  if (!files[0]) return;
   await MeshoptDecoder.ready;
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  entry.parts.forEach(([, , points, count, from, size], i) => {
+  book[names[0]].parts.forEach(([, , points], i) => {
     const g = meshes[i]?.geometry;
     if (!g || g.attributes.position.count !== points) return; // The model has changed since: keep it whole.
-    const index = new Uint32Array(count);
-    if (count) MeshoptDecoder.decodeIndexBuffer(new Uint8Array(index.buffer), count, 4, bytes.subarray(from, from + size));
-    const map = new Map(), next = new Uint32Array(count);
-    for (let k = 0; k < count; k++) { let v = map.get(index[k]); if (v === undefined) map.set(index[k], v = map.size); next[k] = v; }
+    const map = new Map(), next = [], cuts = [], add = v => { let w = map.get(v); if (w === undefined) map.set(v, w = map.size); next.push(w); };
+    // Without a careful cut of its own, the model as it came is the careful one.
+    if (whole) { const own = g.index, n = own ? own.count : points; for (let k = 0; k < n; k++) add(own ? own.getX(k) : k); cuts.push([0, n]); }
+    names.forEach((n, j) => {
+      const part = book[n].parts[i]; if (!files[j] || !part || part[2] !== points) return;
+      const [, , , count, from, size] = part, index = new Uint32Array(count);
+      if (count) MeshoptDecoder.decodeIndexBuffer(new Uint8Array(index.buffer), count, 4, files[j].subarray(from, from + size));
+      cuts.push([next.length, count]);
+      for (const v of index) add(v);
+    });
     const keep = [...map.keys()];
     for (const [key, a] of Object.entries(g.attributes)) {
       const n = a.itemSize, out = new a.array.constructor(keep.length * n);
       keep.forEach((v, j) => { for (let c = 0; c < n; c++) out[j * n + c] = a.isInterleavedBufferAttribute ? a.data.array[v * a.data.stride + a.offset + c] : a.array[v * n + c]; });
       g.setAttribute(key, new T.BufferAttribute(out, n, a.normalized));
     }
-    g.setIndex(new T.BufferAttribute(keep.length < 65536 ? Uint16Array.from(next) : next, 1));
+    g.setIndex(new T.BufferAttribute(keep.length < 65536 ? Uint16Array.from(next) : Uint32Array.from(next), 1));
+    if (cuts.length > 1) { g.userData.cuts = cuts; g.setDrawRange(...cuts[0]); }
     g.boundingSphere = g.boundingBox = null;
   });
+}
+// Take the careful cut close by and the light ones further off. Water and moonlight never ask for the careful one.
+export function byDistance(mesh, size = 1) {
+  const { cuts } = mesh.geometry.userData; if (!cuts) return;
+  const cut = k => mesh.geometry.setDrawRange(...cuts[Math.min(k, cuts.length - 1)]), away = eye => { const a = eye.matrixWorld.elements, b = mesh.matrixWorld.elements; return Math.hypot(a[12] - b[12], a[13] - b[13], a[14] - b[14]) / size; };
+  mesh.onBeforeRender = (r, s, eye) => { const d = away(eye); cut(eye.userData.eye ? d < 12 ? 0 : d < 26 ? 1 : 2 : d < 16 ? 1 : 2); };
+  mesh.onBeforeShadow = (r, o, eye) => cut(away(eye) < 14 ? 1 : 2);
 }
 const maps = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'];
 export async function shrink(material, px) {
@@ -85,7 +99,7 @@ export function fetchModel(name, { lit = true } = {}) {
     const spec = shelf[name], gltf = await getSmartGltfLoader().loadAsync(new URL(spec.src, demos).href), meshes = [];
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse(o => { if (o.isMesh) meshes.push(o); });
-    await lighten(name, meshes);
+    await lighten(name, meshes, [name + '_far']);
     const box = new T.Box3(); for (const m of meshes) { m.geometry.computeBoundingBox(); if (m.geometry.index?.count !== 0) box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); }
     const size = box.getSize(new T.Vector3()), k = spec.h ? spec.h / size.y : 1;
     const fit = new T.Matrix4().makeScale(k, k, k).multiply(new T.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2));
@@ -116,7 +130,8 @@ export function placeProps(list, group, onError = () => {}) {
           mesh.setMatrixAt(i, m.multiplyMatrices(spot.matrix, part.matrix));
           if (p.tint) mesh.setColorAt(i, new T.Color(p.tint));
         });
-        mesh.castShadow = mesh.receiveShadow = true; mesh.userData = { tag, name, places }; mesh.computeBoundingSphere(); group.add(mesh);
+        mesh.castShadow = mesh.receiveShadow = true; mesh.userData = { tag, name, places, away: 0 }; mesh.computeBoundingSphere(); group.add(mesh);
+        const { cuts } = part.geometry.userData; if (cuts) { const cut = k => part.geometry.setDrawRange(...cuts[k]); mesh.onBeforeRender = (r, s, eye) => cut(eye.userData.eye && mesh.userData.away < 22 ? 0 : 1); mesh.onBeforeShadow = () => cut(1); }
       }
     } catch (error) { onError(name, error); }
   }));

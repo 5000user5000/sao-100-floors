@@ -143,7 +143,7 @@ export function createFolk(game) {
   async function lie() {
     const sets = new Map(); for (const q of city.bodies) { const key = q.name + q.tag; if (!sets.has(key)) sets.set(key, []); sets.get(key).push(q); }
     for (const list of sets.values()) {
-      const { name, tag, stone } = list[0], m = await cast.crowd(name, list.map(q => ({ x: q.at[0], y: q.at[1], z: q.at[2], yaw: q.yaw, pose: q.pose, size: q.size ?? 1, shade: 0.8 + dice(q.at[0], q.at[2]) * 0.34 })), { tag, near: stone ? 0 : 7.5, far: !stone, dust: stone ? carved : undefined });
+      const { name, tag, stone } = list[0], m = await cast.crowd(name, list.map(q => ({ x: q.at[0], y: q.at[1], z: q.at[2], yaw: q.yaw, pose: q.pose, size: q.size ?? 1, shade: 0.8 + dice(q.at[0], q.at[2]) * 0.34 })), { tag, near: stone ? 15 : 7.5, dot: stone ? 40 : 19, dust: stone ? carved : undefined });
       scene.add(m); crowds.push(m);
     }
   }
@@ -173,7 +173,7 @@ export function createFolk(game) {
     cull(eye, show) {
       const tags = views[show];
       for (const m of [...crowds, ...(risen ?? [])]) { const up = risen?.includes(m), old = rising && risen?.length === 3 && m.userData.places && m.userData.tag === 'south' && !up; m.visible = tags.includes(m.userData.tag) && !old && (!up || rising); if (m.visible) m.userData.look?.(eye); }
-      for (const p of Object.values(people)) if (p.actor) p.actor.root.visible = tags.includes(p.view) && p.pos.distanceToSquared(eye) < 70 ** 2;
+      for (const p of Object.values(people)) if (p.actor) p.actor.root.visible = tags.includes(p.view) && p.pos.distanceToSquared(eye) < 70 ** 2, p.actor.shade(p.pos.distanceToSquared(eye) < 32 ** 2);
     },
     update(dt) {
       time += dt; for (const p of Object.values(people)) animate(p, dt);

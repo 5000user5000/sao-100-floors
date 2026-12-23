@@ -7,7 +7,7 @@ const { sin, cos, hypot, abs, min, max, round, ceil, floor, sqrt, PI, atan2 } = 
 // One growing mesh. Every vertex carries its own surface, so a whole quarter is a single draw.
 export class Sink {
   constructor() {
-    this.n = 0; this.i = 0; this.room = 4096; this.space = 8192;
+    this.n = 0; this.i = 0; this.room = 1024; this.space = 2048;
     this.pos = new Float32Array(this.room * 3); this.nor = new Int8Array(this.room * 4); this.uv = new Float32Array(this.room * 2);
     this.col = new Uint8Array(this.room * 4); this.surf = new Uint8Array(this.room * 4); this.idx = new Uint32Array(this.space);
   }

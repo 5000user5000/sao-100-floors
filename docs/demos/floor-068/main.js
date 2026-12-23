@@ -257,7 +257,7 @@ function resize() {
 resize(); on(window, 'resize', resize);
 // What still water does not bother to show: trim, the far town, and whatever is lower than a knee.
 const small = new Set(['bench', 'barrel', 'barrel_stack', 'barrel_rack', 'crate_stack', 'crate_open', 'sacks', 'sacks_b', 'firewood', 'anvil', 'cart_crates', 'cart_sacks', 'oven', 'forge']);
-const fine = [...built.meshes.filter(m => m.userData.fine || m.userData.tag === 'far'), ...built.props.children.filter(m => small.has(m.userData.name))], focus = new T.Vector3(); let previous, entered = '', climbing = null;
+const fine = [...built.props.children.filter(m => small.has(m.userData.name))], focus = new T.Vector3(); let previous, entered = '', climbing = null;
 
 function moveOn(dt) {
   climbing = null;
@@ -301,7 +301,7 @@ function tick(elapsed) {
   eye.update(dt || elapsed, { target: player.hp > 0 ? fight.target : null, riding: !!mech.riding, climbing: !!mech.climb, sitting: !!seat });
 
   const apart = eye.film && !eye.film.passing || eye.photo && !talk.open && !dropped, from = apart ? focus.copy(camera.position).setY(camera.position.y - 1.5) : pos, where = apart ? quarterAt(from, 'square') : game.quarter, look = lookAt(where, from);
-  built.show(views[look.show]); stage.enter(look.air); stage.mirror.height = look.mirror; built.cull(camera.position); folk.cull?.(camera.position, look.show); little.update(dt, look.show === 'open'); veil(!open(), game.time); spots.forEach((s, i) => { if (s.f) blaze.size(i, s.f.phase === 'hidden' ? s.size : 0); }); blaze.update(game.time);
+  built.show(views[look.show]); stage.enter(look.air); stage.mirror.height = look.mirror; built.cull(camera.position, stage.frame?.at ?? from); folk.cull?.(camera.position, look.show); little.update(dt, look.show === 'open'); veil(!open(), game.time); spots.forEach((s, i) => { if (s.f) blaze.size(i, s.f.phase === 'hidden' ? s.size : 0); }); blaze.update(game.time);
   const hideWounds = player.hp > 0 && !!(eye.film || talk.open);
   const { uHurt } = stage.lens.finish; uHurt.value = damp(uHurt.value, player.hp <= 0 ? 0.8 : hideWounds ? 0 : max(player.flash * 1.15, player.hp < player.max * 0.28 ? 0.3 : 0), 8, elapsed);
   shades.update(); stage.update(dt, from, true);

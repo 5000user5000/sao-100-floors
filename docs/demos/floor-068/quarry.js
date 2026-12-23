@@ -1,7 +1,8 @@
 // Raises the city: stone, light and borrowed things arrive from the workers and are set in place · MIT · AI-assisted · @5000user5000
 import * as T from '../floor-041/three.module.min.js';
-import { loadAtlas, cityStone, cutStone, hangGlow } from './surface.js';
+import { loadAtlas, cityStone, hangGlow } from './surface.js';
 import { placeProps } from './props.js';
+import { layStone, layShade } from './batch.js';
 import { city, dial } from './level/index.js';
 
 // What can be seen from where. Quarters that share a view share a set.
@@ -14,6 +15,10 @@ export const views = {
   high: ['south', 'old', 'east', 'roofs', 'tower', 'north', 'far', 'sky', 'hand', 'minute', 'pendulum', 'birthBell', 'high'],
   open: ['south', 'old', 'east', 'roofs', 'tower', 'north', 'far', 'sky', 'hand', 'minute', 'pendulum', 'swing', 'birthBell'],
 };
+
+// How far off a thing still says something: a crate for a street, a statue for the whole square.
+const sight = m => m.userData.sight ??= (() => { const s = (m.geometry.boundingSphere ?? (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere)).clone(), at = new T.Matrix4(); m.getMatrixAt(0, at); return Math.max(30, Math.min(130, s.applyMatrix4(at).radius * 45)); })();
+const nearest = (places, eye) => { let best = Infinity; for (const { at } of places) best = Math.min(best, (at[0] - eye.x) ** 2 + (at[1] - eye.y) ** 2 + (at[2] - eye.z) ** 2); return Math.sqrt(best); };
 
 function job(name, report) {
   return new Promise((resolve, reject) => {
@@ -31,7 +36,7 @@ function job(name, report) {
 export async function raiseCity(scene, { size = 1024, report = () => {} } = {}) {
   const share = { atlas: 0, stone: 0, glow: 0, props: 0 }, tell = () => report(share.atlas * 0.34 + share.stone * 0.16 + share.glow * 0.3 + share.props * 0.2);
   const root = new T.Group(), props = new T.Group(); scene.add(root, props);
-  const swings = {}, meshes = [];
+  const swings = {};
   const pivot = { hand: dial.hub, minute: dial.hub, pendulum: [dial.hub[0], dial.hub[1] - 2, dial.hub[2]], ...city.swings };
   for (const [name, at] of Object.entries(pivot)) { const g = new T.Group(); g.position.fromArray(at); root.add(g); swings[name] = g; }
 
@@ -43,22 +48,21 @@ export async function raiseCity(scene, { size = 1024, report = () => {} } = {}) 
     (async () => { let n = 0; const kinds = new Set(city.props.map(p => p.name + p.tag)).size; await placeProps(city.props, props, (name, error) => console.warn('Floor 068: borrowed model unavailable', name, error)); share.props = 1; tell(); })().then(stamp('props')),
   ]);
   const material = cityStone(atlas);
-  for (const c of stone.chunks) {
-    const mesh = new T.Mesh(cutStone(c), material), distant = ['far', 'sky', 'hand', 'minute', 'pendulum'].includes(c.tag);
-    mesh.castShadow = !distant && !c.fine; mesh.receiveShadow = true; const data = mesh.userData = { tag: c.tag, fine: c.fine, rough: false };
-    // Both cuts lie in one buffer. Shadows and water always take the rough one; the eye takes it for whatever is across the square.
-    const { geometry } = mesh, whole = c.idx.length, cut = (from, n) => { geometry.drawRange.start = from; geometry.drawRange.count = n; }; cut(0, c.close);
-    if (whole > c.close) { mesh.onBeforeShadow = () => cut(c.close, whole - c.close); mesh.onBeforeRender = (r, s, eye) => data.rough || !eye.userData.eye ? cut(c.close, whole - c.close) : cut(0, c.close); }
-    if (pivot[c.tag]) { mesh.position.fromArray(pivot[c.tag]).negate(); swings[c.tag].add(mesh); } else { mesh.matrixAutoUpdate = false; root.add(mesh); }
-    meshes.push(mesh);
-  }
+  // Whatever is made of stone is one body, and the furniture has one shadow between them.
+  const walls = layStone(stone.chunks, material, { swings, pivot }), { pieces } = walls.userData, focus = new T.Vector3(1e9, 0, 0), shade = layShade(props.children, focus);
+  root.add(walls); if (shade) root.add(shade); stamp('laid')();
   // Somebody has drawn the pendulum aside and tied it to the tower.
   swings.pendulum.rotation.z = dial.pendulum.tilt;
   let shown;
   return {
-    root, props, meshes, material, atlas, swings,
+    root, props, pieces, material, atlas, swings,
     // Hide whole quarters, and trim that is too far off to read.
-    show(tags) { if (shown === tags) return; shown = tags; const on = new Set(tags); for (const m of [...meshes, ...props.children]) m.userData.on = on.has(m.userData.tag) || !!city.homes[m.userData.tag]?.some(tag => on.has(tag)); },
-    cull(eye, reach = 62) { for (const m of meshes) { const s = m.geometry.boundingSphere, d = m.userData, far = s.center.distanceTo(eye) - s.radius; m.visible = d.on !== false && (!d.fine || far < reach); d.rough = far > (d.rough ? 22 : 25); } for (const m of props.children) { const s = m.boundingSphere; m.visible = m.userData.on !== false && (!s || s.center.distanceTo(eye) - s.radius < 130); } },
+    show(tags) { if (shown === tags) return; shown = tags; const on = new Set(tags), has = tag => on.has(tag) || !!city.homes[tag]?.some(t => on.has(t)); for (const p of pieces) p.on = has(p.tag); for (const m of props.children) m.userData.on = has(m.userData.tag); },
+    // `at` is where the shadows are wanted.
+    cull(eye, at = eye, reach = 62) {
+      focus.copy(at);
+      for (const p of pieces) { const far = p.sphere.center.distanceTo(eye) - p.sphere.radius; p.close = far < reach; p.rough = far > (p.rough ? 22 : 25); }
+      for (const m of props.children) { const d = m.userData, s = m.boundingSphere; m.visible = d.on !== false && (!s || s.center.distanceTo(eye) - s.radius < 130); if (m.visible && d.places.length) m.visible = (d.away = nearest(d.places, eye)) < sight(m); }
+    },
   };
 }

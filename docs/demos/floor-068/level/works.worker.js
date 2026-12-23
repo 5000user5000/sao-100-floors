@@ -6,7 +6,7 @@ import { bake } from './bake.js';
 self.onmessage = ({ data }) => {
   try {
     if (data.job === 'stone') {
-      const t = performance.now(), chunks = build(city.parts), room = new Set();
+      const t = performance.now(), chunks = build(city.parts, { cell: 18 }), room = new Set();
       for (const c of chunks) for (const k of ['pos', 'nor', 'uv', 'col', 'surf', 'idx']) room.add(c[k].buffer);
       self.postMessage({ chunks, ms: performance.now() - t }, [...room]);
     } else {

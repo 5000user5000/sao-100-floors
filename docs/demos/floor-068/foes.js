@@ -274,7 +274,7 @@ export function createFoes(game) {
     if (f.phase === 'gone') return;
     const { style } = f; f.flat = hypot(pos.x - f.pos.x, pos.z - f.pos.z); const near = f.flat < (f.k.far ? 62 : FAR) && abs(pos.y - f.pos.y) < (f.k.far ? 34 : 17);
     if (!near && !f.awake) { f.body.visible = false; if (f.mound) f.mound.visible = false; if (f.chest) f.chest.visible = false; return; }
-    if (!f.actor) dress(f); f.age += dt; f.body.visible = !!f.actor.ready && !f.under && !(style.mound && f.phase === 'hidden') && !(style.mound && f.phase === 'opening' && f.step < 2);
+    if (!f.actor) dress(f); f.actor.shade(f.flat < 30); f.age += dt; f.body.visible = !!f.actor.ready && !f.under && !(style.mound && f.phase === 'hidden') && !(style.mound && f.phase === 'opening' && f.step < 2);
     const x = f.pos.x, z = f.pos.z; phases[f.phase](f, dt); if (f.phase === 'gone') { if (f.chest) f.chest.visible = false; return; }
     if (f.mound) { const on = f.phase === 'hidden' || f.phase === 'opening' && f.step < 2; f.mound.visible = on; if (on) { const shiver = f.phase === 'opening' && f.step === 1 ? sin(f.age * 60) * 0.03 : 0; f.mound.position.set(f.pos.x + shiver, f.pos.y + 1.2, f.pos.z); f.mound.rotation.y = f.yaw; } }
     if (f.awake) {

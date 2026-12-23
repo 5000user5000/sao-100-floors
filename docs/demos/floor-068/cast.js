@@ -1,7 +1,8 @@
 // Everybody on the floor: people and beasts from the tower's shared library, in this floor's poses and this floor's ash · MIT · AI-assisted · @5000user5000
 import * as T from '../floor-041/three.module.min.js';
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
-import { lighten, shrink, hasLight } from './props.js';
+import { lighten, shrink, hasLight, byDistance } from './props.js';
+import { perPass } from './batch.js';
 import { inCity } from './surface.js';
 import { poses, parts } from './poses.js';
 import { arm } from './arms.js';
@@ -85,7 +86,7 @@ export function createCast({ touch = false } = {}) {
       const meshes = []; rig.group.traverse(o => { if (o.isMesh) meshes.push(o); });
       const raw = meshes.map(m => { const g = new T.BufferGeometry(); for (const [k, a] of Object.entries(m.geometry.attributes)) g.setAttribute(k, a); g.setIndex(m.geometry.index); return g; });
       const spheres = meshes.map(m => m.geometry.boundingSphere?.clone());
-      await lighten(s.lod ?? name, meshes);
+      await lighten(s.lod ?? name, meshes, ['_far', '_dot'].map(k => (s.lod ?? name) + k));
       if (rig.isProceduralRig) meshes.forEach((m, i) => { m.geometry.boundingSphere = spheres[i]; });
       await Promise.all([...new Set(meshes.map(m => m.material))].map(m => shrink(m, touch ? 512 : 1024)));
       return { ...rig, name, spec: s, meshes, raw, list: rig.bones && parts.map(p => rig.bones[p]), H: s.h, scale: rig.isProceduralRig ? 1 : rig.model?.scale?.x ?? 1 };
@@ -104,7 +105,7 @@ export function createCast({ touch = false } = {}) {
     actor.loaded = shape(name).then(r => {
       rig = r; const { copy, map } = twin(r.group); copy.rotation.y = Math.PI; copy.scale.multiplyScalar(scale); root.add(copy);
       const cloth = new Map();
-      copy.traverse(o => { if (!o.isMesh) return; if (!cloth.has(o.material)) { const m = dress(o.material, { body: r.scale * scale }); if (dust) m.userData.coat.uDust.value.set(dust); coats.push(m.userData.coat); cloth.set(o.material, m); } o.material = cloth.get(o.material); o.castShadow = o.receiveShadow = true; });
+      copy.traverse(o => { if (!o.isMesh) return; if (!cloth.has(o.material)) { const m = dress(o.material, { body: r.scale * scale }); if (dust) m.userData.coat.uDust.value.set(dust); coats.push(m.userData.coat); cloth.set(o.material, m); } o.material = cloth.get(o.material); o.castShadow = o.receiveShadow = true; byDistance(o, scale); });
       if (r.list) {
         own = r.list.map(b => map.get(b)); actor.bones = Object.fromEntries(parts.map((p, i) => [p, own[i]]));
         now = own.map(b => b.quaternion.clone()); goal = own.map(b => b.quaternion.clone());
@@ -137,6 +138,8 @@ export function createCast({ touch = false } = {}) {
       if (!clips?.[clip]) return; const a = clips[clip]; a.timeScale = speed; if (playing === clip && !once) return;
       const last = clips[playing]; if (last && last !== a) last.fadeOut(fade); a.reset().fadeIn(fade); a.setLoop(once ? T.LoopOnce : T.LoopRepeat, Infinity); a.clampWhenFinished = once; if (from != null) a.time = from; a.play(); playing = clip;
     };
+    // Nobody's shadow is worth its cost beyond the reach of the moon's own picture.
+    let casts = true; actor.shade = on => { if (on === casts || !actor.ready) return; casts = on; root.traverse(o => { if (o.isMesh) { if (on) o.castShadow = o.userData.threw ?? o.castShadow; else { o.userData.threw = o.castShadow; o.castShadow = false; } } }); };
     actor.step = dt => mixer?.update(dt);
     actor.crawl = v => { for (const u of coats) u.uCrawl.value = v; };
     return actor;
@@ -180,10 +183,11 @@ export function createCast({ touch = false } = {}) {
     for (const [look, { geometry }] of cut) { const g = geometry.index.array instanceof Uint32Array ? geometry : geometry.clone().setIndex(new T.BufferAttribute(Uint32Array.from(geometry.index.array), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); ids.set(look, mesh.addGeometry(g)); }
     const spot = new T.Object3D(), tint = new T.Color();
     places.forEach((q, i) => { const id = mesh.addInstance(ids.get(q.pose)); spot.position.set(q.x, q.y ?? 0, q.z); spot.rotation.set(q.tilt ?? 0, q.yaw + Math.PI, 0, 'YXZ'); spot.scale.setScalar(q.size ?? 1); spot.updateMatrix(); mesh.setMatrixAt(id, spot.matrix); mesh.setColorAt(id, tint.setScalar(q.shade ?? 1)); q.batch = mesh; q.slot = id; });
+    const least = tiny ? '-' : ''; perPass(mesh, who => { for (const q of places) { mesh.setVisibleAt(q.slot, !q.gone && !(who === 'water' && q.away > 28)); mesh.setGeometryIdAt(q.slot, ids.get(q.pose + (who === 'eye' ? q.size_ ?? '' : least))); } });
     mesh.castShadow = mesh.receiveShadow = true; mesh.sortObjects = false; mesh.computeBoundingSphere();
     mesh.userData = { tag, name, places,
-      look(eye) { if (near) for (const q of places) { const d = Math.sqrt((q.x - eye.x) ** 2 + ((q.y ?? 0) + 1 - eye.y) ** 2 + (q.z - eye.z) ** 2), size = d < near + (q.size_ === '+' ? 1.2 : 0) ? '+' : tiny && d > dot - (q.size_ === '-' ? 1.5 : 0) ? '-' : ''; if (size !== (q.size_ ?? '')) { q.size_ = size; mesh.setGeometryIdAt(q.slot, ids.get(q.pose + size)); } } },
-      hide(q, gone = true) { q.gone = gone; mesh.setVisibleAt(q.slot, !gone); } };
+      look(eye) { for (const q of places) { const d = Math.sqrt((q.x - eye.x) ** 2 + ((q.y ?? 0) + 1 - eye.y) ** 2 + (q.z - eye.z) ** 2); q.away = d; q.size_ = near && d < near + (q.size_ === '+' ? 1.2 : 0) ? '+' : tiny && d > dot - (q.size_ === '-' ? 1.5 : 0) ? '-' : ''; } },
+      hide(q, gone = true) { q.gone = gone; } };
     return mesh;
   }
   return { spawn, crowd, still, shape, want: names => names.reduce((wait, n) => wait.then(() => shape(n)).catch(() => {}), Promise.resolve()) };

@@ -46,7 +46,7 @@ export function createStage({ canvas, scene, camera, touch = false, still = fals
   return {
     renderer, scene, key, lens, heaven, mirror, near, focus, daybreak,
     // A staged shot may want its shadows somewhere else than around the player: { at, reach }.
-    set frame(v) { frame = v; }, get flame() { return flame; },
+    get frame() { return frame; }, set frame(v) { frame = v; }, get flame() { return flame; },
     get time() { return time; }, get dawn() { return dawn; },
     enter(name) { if (quarter === name) return; quarter = name; heaven.shelter(name === 'under' || name === 'dark' || name === 'hall', name === 'rim'); looked = false; },
     // Morning, in so many seconds. `now` for a floor that has already had one.
