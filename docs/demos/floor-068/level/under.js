@@ -19,14 +19,16 @@ function chapel(b) {
   const y = NAVE, m = 'ashlar', c = tone.lime, spring = -10.4, rise = 8.6, xs = [-24, -16.5, -9, 9, 16.5, 24], zs = [-24, -17.5, -11, 7, 14, 21, 28];
   b.zone('chapel', { name: ['井下聖堂', 'The Drowned Chapel'], r: [-24.4, -24.4, 24.4, 28.4], y: [-19, -1.3] });
   // Water has stood here since the bells stopped. It is ankle deep and perfectly still.
+  // Keep the registry shaft clear through both the chapel floor and its ceiling.
+  const [lx, lz] = [-19.4, -20.4], shaft = [lx - 2.4, lz - 2.4, lx + 2.4, lz + 2.4];
   b.floor([-24, -24, 24, 28], y, 'flag', { c: tone.lime, t: 1, flood: 1, cuts: [[-24, -24, 24, -17.5], [-24, 21, 24, 28]] });
-  b.floor([-24, -24, 24, -17.5], y, 'flag', { c: tone.lime, t: 1, wet: 1, ash: 0.1 }); b.floor([-24, 21, 24, 28], y, 'flag', { c: tone.lime, t: 1, wet: 1, ash: 0.1 });
+  b.floor([-24, -24, 24, -17.5], y, 'flag', { cuts: [shaft], c: tone.lime, t: 1, wet: 1, ash: 0.1 }); b.floor([-24, 21, 24, 28], y, 'flag', { c: tone.lime, t: 1, wet: 1, ash: 0.1 });
   const lift = (i, k) => i === 0 && k === 0;
   for (let i = 0; i < 5; i++) for (let k = 0; k < 6; k++) if (!(i === 2 && k === 2) && !lift(i, k)) b.vault([xs[i], zs[k], xs[i + 1], zs[k + 1]], spring, rise, m, { c: tone.ash, rib: m, ribC: c, w: 0.4 });
   for (const x of xs.slice(1, 5)) for (const z of zs.slice(1, 6)) { const big = Math.abs(x) === 9 && (z === -11 || z === 7); b.pier([x, y, z], spring - y, big ? 1.12 : 0.62, m, { c, shafts: big ? 12 : 8 }); }
   b.custom('crossing', { x: 0, z: -2, half: 9, y: spring, rise, r: 6.25, top: -1.5, m, c: tone.ash }); b.turn([0, -1.6, -2], [[6.18, 1.62], [6.18, 0.2], [6.5, 0], [6.5, -0.25], [7.1, -0.4]], m, { c, sides: 48 });
   for (let k = 0; k < 16; k++) { const a = k * TAU / 16; b.box([sin(a) * 6.02, -0.32, -2 + cos(a) * 6.02], [0.12, 0.3, 0.5], 'metal', { yaw: a, c: 0x4b4f58 }); }
-  b.lid([-24.4, -24.4, 24.4, 28.4], -1.02, 'brick', { c: 0x3a3a40, t: 0.2, cuts: [[-7, -9, 7, 5]] });
+  b.lid([-24.4, -24.4, 24.4, 28.4], -1.02, 'brick', { c: 0x3a3a40, t: 0.2, cuts: [shaft, [-7, -9, 7, 5]] });
   // Outer walls with blind arcades, tombs let into them.
   const blind = (at, w = 2.6) => ({ at, w, h: 9, sill: 1.6, rise: 2.8, shut: true, glass: { c: 0x2f5fae, glow: 0.05, style: 2 }, frame: 'front' });
   b.wall([24, 27.8], [-24, 27.8], y, 16.8, m, { t: 0.6, c, caps: false, plinth: 1.2, holes: [6, 12.4, 24, 35.6, 42].map(at => blind(at, at === 24 ? 5 : 2.6)) });
@@ -47,7 +49,6 @@ function chapel(b) {
   for (const [x, z] of [[-23.4, -11.6], [-23.4, 7.4], [23.4, 7]]) wallLamp(b, x, y + 3.6, z, x < 0 ? PI / 2 : -PI / 2);
   b.site('fireChapel', 6.4, y, 17.6);
   // The shaft of the registry lift stands in the north-west corner.
-  const [lx, lz] = [-19.4, -20.4];
   for (const [p, q] of [[[lx - 2.6, lz + 2.6], [lx + 2.6, lz + 2.6]], [[lx + 2.6, lz + 2.6], [lx + 2.6, lz - 2.6]], [[lx + 2.6, lz - 2.6], [lx - 2.6, lz - 2.6]], [[lx - 2.6, lz - 2.6], [lx - 2.6, lz + 2.6]]]) b.wall(p, q, BOOKS + 5.6, -1 - BOOKS - 5.6, m, { t: 0.5, c, caps: false, holes: [{ at: 2.6, w: 1.5, h: 5, sill: y - BOOKS - 5.6 + 3.2, rise: 1.8, bars: true, shut: true }] });
   // Down to the registry.
   b.floor([-34, -16.4, -23.4, -12.1], y, 'flag', { c: tone.ash, t: 0.6, cuts: [[-34, -16.4, -26, -12.1]] }); b.ramp([-26, y, -14.25], [-31.4, BOOKS + 5.6, -14.25], 3.2, 'flag', { c: tone.lime }); b.floor([-34.1, -16.1, -31.4, -12.4], BOOKS + 5.6, 'flag', { c: tone.lime, t: 0.5 });
