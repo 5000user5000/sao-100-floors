@@ -58,6 +58,7 @@ status: integration_guide
 |S36|血條、等級、狀態效果、快捷欄、怪物名牌、連擊與傷害數字、地名與目標、背包與任務頁，以及第 24 層樣式的介面外框與觸控鍵|可用|docs/shared/status-hud/README.md docs/shared/status-hud/status-hud.js#createStatusHud,hpView,levelView,touchHudOn,DEFAULT_LABELS,DEFAULT_COLORS docs/shared/status-hud/pages.js#createMenuPages docs/shared/status-hud/status-hud.css docs/shared/status-hud/frame.js#createHudFrame,buildHudFrame,removeHudFrame,joystick,thumbButtons,guardZoom docs/shared/status-hud/frame.css docs/shared/status-hud/menu-frame.js#createMenuFrame|
 |S37|合照按鈕：同伴進場、輪流擺姿勢、鏡頭推近、自動截圖加浮水印、預覽儲存或分享（姿勢與角色由樓層提供）|可用|docs/shared/group-photo/README.md docs/shared/group-photo/example.html docs/shared/group-photo/group-photo.js#createGroupPhoto,drawWatermark docs/shared/group-photo/group-photo-core.js#PHOTO_DEFAULTS,placeParty,entryPoint,nearestLandmark,partyHeading,frameShot,watermarkText,readiness,createTimeline,headingTo|
 |S38|手機實機測試用 FPS 顯示（網址加 ?fps=1，含 1% 低幀、最長幀與動態解析度比例）|可用|docs/shared/fps-meter/README.md docs/shared/fps-meter/example.html docs/shared/fps-meter/fps-meter.css docs/shared/fps-meter/fps-meter.js#createFpsMeter,fpsOn,frameStats,formatStats,PAUSE_MS|
+|S40|全塔主程式（RFC-0011 雛形）：樓層模組介面、換層生命週期、輸入路由、單一畫面更新迴圈|原型|docs/shared/shell/README.md docs/shared/shell/index.html docs/shared/shell/scope.js#createScope docs/shared/shell/registry.js#FLOORS,resolveDestination,listDestinations docs/shared/shell/services/input.js#createInputService docs/shared/shell/services/touch.js#createTouchService docs/shared/shell/services/frame.js#createFrameService docs/shared/shell/services/settings.js#createSettings,PREFS_KEY docs/shared/shell/services/session.js#createSessionStore docs/shared/shell/services/save.js#createSaveService,TRIAL_DB_NAME,TRIAL_CHANNEL_NAME docs/shared/shell/ui.js#createShellUi docs/shared/shell/menu.js#createShellMenu docs/shared/shell/pages/journal.js#loadJournal,journalHtml docs/shared/shell/pages/character.js#loadCharacter,characterHtml docs/shared/shell/pages/map.js#loadMap,mapHtml docs/shared/shell/adapters/legacy-frame.js#createLegacyFrameModule docs/shared/shell/focus-handoff.js#createLoginHandoff,closeSystemMenu docs/shared/shell/descriptor.js#checkFloorEntry,resolveShared,SUPPORTED_MODULE_API,SHARED_SYSTEMS docs/shared/shell/travel.js#createTravelController docs/shared/shell/INTERFACE.md docs/shared/shell/examples/floor-entry.js#exampleFloor docs/shared/shell/examples/minimal-module.js#mount docs/shared/shell/shell.js|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -213,6 +214,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S23　模型減面
 
 模型面數過高、或要做 `_low.glb` 遠距版時查 `scripts/reduce_glb/README.md`。依 [#488](https://github.com/waterdolphinkiller/sao-100-floors/issues/488) 製作，可選用，只需 Blender。`reduce_glb.py` 以 `--ratio` 或 `--tris` 減面，焊回接縫並鎖住 UV 島邊界，保留材質、節點名稱、骨架權重與動畫；預設不動貼圖，`--max-texture` 才縮圖；有形態鍵的網格原樣保留。`batch.py` 處理整個資料夾。meshopt 壓縮的檔案須先解開。同版 Blender、同參數時面數可重現。驗證：`BLENDER=路徑 python scripts/reduce_glb/test_reduce_glb.py`（找不到 Blender 時略過）。編號 S17–S22 由其他分支使用，合併時若衝突依序改號。
+
+### S40　全塔主程式（原型）
+
+這是 RFC-0011 的隔離雛形，供試驗換層生命週期、輸入路由與單一畫面更新迴圈，不是樓層必接的 API，各層原本的單層網址不受影響。試驗入口為 `docs/shared/shell/index.html?floor=80`，網址參數與樓層模組介面見 `docs/shared/shell/README.md`。第 80 層登錄了三個場景：城鎮用可嵌入舊頁的方式掛原本的單層頁面，戰鬥試驗場和測試小院是測試場景。驗證執行 `node --test docs/shared/shell/tests/*.test.mjs`、`node --test docs/demos/floor-080/shell/tests/*.test.mjs` 和 `python scripts/validate_integration.py`（Node 測試要給檔案樣式，只給資料夾名稱在新版 Node 不能用）。
 
 ## 3　沿功能查漏，沒有共用程式也要核對資料契約
 
