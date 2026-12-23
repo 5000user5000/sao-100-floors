@@ -905,7 +905,7 @@ const nearLayer = createNearLayer({scene,camera});
       const fat = solids.indexOf(firBlock);
       if (!maststand && fat >= 0) solids.splice(fat,1);
     }
-    music.update({...here,fighting:fight.engaged,inTown:city.surface(player.position.x,-player.position.z) !== null,boss:guardian && fight.engaged && guardian.state !== 'dead' ? guardian.phase : 0,duel:Boolean(wilds?.duelling),winter:cold,photo:Boolean(groupPhoto?.busy)},dt);
+    music.update({...here,fighting:fight.engaged,inTown:city.surface(player.position.x,-player.position.z) !== null,boss:guardian && fight.engaged && guardian.state !== 'dead' ? guardian.state === 'shift' ? 2 : guardian.phase : 0,guardian:Math.hypot(player.position.x-lockChamber.center[0],player.position.z+lockChamber.center[1]),duel:Boolean(wilds?.duelling),winter:cold,photo:Boolean(groupPhoto?.busy)},dt);
     ambient.update(here);
     foeSound.update(group);
     steps.update({x:player.position.x,z:player.position.z,height:player.position.y,zone:here.zone,road:onRoad,walking:!paused() && !travel.moving && !fight.trouble,snow:cold},dt);
