@@ -1098,6 +1098,75 @@ scene.add(g);colliders.push({x:s[0],z:s[1],r:2});registerLod(g,s[0],s[1],130);
 });
 
 
+/* 衛星聚落簡易實景（方位依 README 座標表壓縮：北=-z、西=-x）
+   子午營正北 (0,-64)：觀測台＋帆布帳篷；砂光村西南 (-44,68)：遮陽棚＋砂堆。
+   程序化低成本、registerLod 距離剔除；僅地標實景，不新增任務/NPC。 */
+function settlementSign(x,z,text,rotY){
+const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.18,4.6,8),matWood);
+pole.position.set(x,2.3,z);pole.castShadow=true;scene.add(pole);
+const sign=new THREE.Mesh(new THREE.PlaneGeometry(4.6,1.15),
+new THREE.MeshStandardMaterial({map:signTexture(text),side:THREE.DoubleSide,roughness:0.9}));
+sign.position.set(x,3.9,z);sign.rotation.y=rotY;sign.castShadow=true;scene.add(sign);
+colliders.push({x:x,z:z,r:0.45});registerLod(sign,x,z,160);registerLod(pole,x,z,160);
+}
+(function meridianCamp(){
+const g=new THREE.Group();g.position.set(0,0,-64);scene.add(g);
+addContactShadow(0,0,11,0.35,g,0.05);
+/* 木製觀測台：四柱＋平台＋測影儀三腳架 */
+[[-2.2,-2.2],[2.2,-2.2],[-2.2,2.2],[2.2,2.2]].forEach(q=>{
+const post=new THREE.Mesh(new THREE.BoxGeometry(0.42,5.6,0.42),matWood);
+post.position.set(q[0],2.8,q[1]);post.castShadow=true;g.add(post);});
+const deck=new THREE.Mesh(new THREE.BoxGeometry(5.6,0.35,5.6),matWood);
+deck.position.y=5.75;deck.castShadow=true;deck.receiveShadow=true;g.add(deck);
+const rail=new THREE.Mesh(new THREE.BoxGeometry(5.6,0.12,0.12),matWood);
+rail.position.set(0,6.7,-2.7);g.add(rail);
+for(let i=0;i<3;i++){
+const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,1.9,6),matSteelDark);
+const a=i/3*TAU;leg.position.set(Math.cos(a)*0.55,6.8,Math.sin(a)*0.55);
+leg.rotation.z=Math.cos(a)*0.32;leg.rotation.x=-Math.sin(a)*0.32;g.add(leg);}
+const scope=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.22,1.7,10),matGold);
+scope.position.set(0,7.8,0);scope.rotation.z=0.9;scope.castShadow=true;g.add(scope);
+colliders.push({x:0,z:-64,r:3.4});
+/* 帆布帳篷 x3（三角稜柱） */
+[[-8,-3,0.5],[7.5,-5,-0.4],[6,5,2.6]].forEach(t=>{
+const tent=new THREE.Mesh(new THREE.CylinderGeometry(2.3,2.3,4.6,3,1),
+new THREE.MeshStandardMaterial({map:fabricTexture('#e6d7b8','rgba(160,135,95,0.35)'),roughness:0.95}));
+tent.rotation.z=Math.PI/2;tent.rotation.y=t[2];
+tent.position.set(t[0],1.35,t[1]);tent.castShadow=true;tent.receiveShadow=true;g.add(tent);
+colliders.push({x:t[0],z:-64+t[1],r:2.5});});
+registerLod(g,0,-64,165);
+settlementSign(3.5,-55,'子 午 營',0.2);
+path(0,-50,26,4,Math.PI/2);
+})();
+(function sandlightVillage(){
+const g=new THREE.Group();g.position.set(-44,0,68);scene.add(g);
+addContactShadow(0,0,12,0.32,g,0.05);
+/* 遮陽棚 x3：補丁布面（廢防具皮革拼色）＋木柱 */
+[[-6,-2,0.4,'#b8a888'],[5,-4,-0.3,'#9a8a72'],[0,6,0.9,'#c4b096']].forEach(sh=>{
+const canopy=new THREE.Mesh(new THREE.BoxGeometry(6.4,0.12,4.6),
+new THREE.MeshStandardMaterial({map:fabricTexture(sh[3],'rgba(90,70,50,0.55)'),roughness:0.95}));
+canopy.position.set(sh[0],3.1,sh[1]);canopy.rotation.y=sh[2];canopy.rotation.z=0.07;
+canopy.castShadow=true;g.add(canopy);
+[[-2.9,-2],[2.9,-2],[-2.9,2],[2.9,2]].forEach(q=>{
+const post=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,3.1,6),matWood);
+post.position.set(sh[0]+q[0],1.55,sh[1]+q[1]);g.add(post);});
+colliders.push({x:-44+sh[0],z:68+sh[1],r:2.6});});
+/* 水晶砂堆＋砂袋 */
+const matSand=new THREE.MeshStandardMaterial({color:0xe8dcc0,roughness:0.85,
+emissive:0x8a7a4a,emissiveIntensity:0.12});
+[[-2,1,2.6],[8,3,2],[ -9,5,1.7]].forEach(m=>{
+const pile=new THREE.Mesh(new THREE.ConeGeometry(m[2],m[2]*0.62,14),matSand);
+pile.position.set(m[0],m[2]*0.31,m[1]);pile.castShadow=true;pile.receiveShadow=true;g.add(pile);});
+for(let i=0;i<4;i++){
+const sack=new THREE.Mesh(new THREE.SphereGeometry(0.55,10,8),
+new THREE.MeshStandardMaterial({color:0xa89068,roughness:1}));
+sack.scale.y=0.78;sack.position.set(3.4+(i%2)*1.1,0.42,1.5+Math.floor(i/2)*1.1);
+sack.castShadow=true;g.add(sack);}
+registerLod(g,-44,68,165);
+settlementSign(-36,60,'砂 光 村',-0.7);
+path(-52,52,30,4,0.72);
+})();
+
 /* 校準石門（東側） */
 gateGroup=new THREE.Group();gateGroup.position.set(80,0,0);scene.add(gateGroup);
 [-4.6,4.6].forEach(z=>{
@@ -2285,6 +2354,8 @@ g.fillStyle='rgba(228,211,174,0.9)';
 g.fillRect(mx(-92),mz(8),mx(-54)-mx(-92),mz(50)-mz(8));
 g.fillStyle='#3a2c1c';g.font='11px sans-serif';g.textAlign='center';
 g.fillText('影鐘鎮',mx(-73),mz(30));
+g.fillStyle='#dceeff';g.fillText('子午營',mx(0),mz(-64));g.fillText('砂光村',mx(-44),mz(68));
+g.fillStyle='#ffd76a';g.beginPath();g.arc(mx(0),mz(-64),3,0,TAU);g.fill();g.beginPath();g.arc(mx(-44),mz(68),3,0,TAU);g.fill();
 const sv=shadowVec(sun,13);
 stones.forEach(st=>{
 g.strokeStyle='rgba(40,36,60,0.55)';g.lineWidth=3;

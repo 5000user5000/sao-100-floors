@@ -717,7 +717,7 @@ b.overload=cyclePos>=BOSS_OVERLOAD_AT?BOSS_CYCLE-cyclePos:0;
 if(b.overload>0&&!wasOverload){banner('⚡ 機關過載 — Switch 窗口','靠近核心按 Space 攻擊');sfx.overload();}
 if(b.overload<=0){
 if(b.hits>=2&&b.dir>0){b.dir=-1;banner('影楔反轉','PHASE 3 — 旋轉方向逆轉');}
-b.wedge+=b.dir*.42*dt;
+b.wedge+=b.dir*(.38+.07*b.hits)*dt; /* 轉速隨命中遞增 .38/.45/.52，對齊 3D .31→.40 節奏（2D 場地較大） */
 }
 b.trail.push(b.wedge);if(b.trail.length>16)b.trail.shift();
 const pAng=Math.atan2(S.py-ARENA.y,S.px-ARENA.x);
