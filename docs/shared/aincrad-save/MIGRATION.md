@@ -153,7 +153,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 
 | 鍵 | 內容 | 對應 |
 |---|---|---|
-| `sao_f005_inventory` | 背包（中文名稱 → 數量） | `培養抑制劑` → `inventory.items`（`item-f005-mat-inhibitor`，`material`）；`活織圓盾` → `inventory.items`（`item-f005-livingweave-buckler`，`equipment`）；`野生菌株` 還沒有物品 ID，先放 `floor005_world`，或由層主定 ID |
+| `sao_f005_inventory` | 背包（中文名稱 → 數量） | `培養抑制劑` → `inventory.items`（`item-f005-mat-inhibitor`，`consumable`）；`活織圓盾` → `inventory.items`（`item-f005-livingweave-buckler`，`equipment`）；`野生菌株` 還沒有物品 ID，先放 `floor005_world`，或由層主定 ID |
 | `sao_f005_collected_strains` | 採過的野生菌株 ID | `floor005_world.collected_strains` |
 | `sao_f005_boss` | Boss 的 `hp`、`state`、`rewardGranted` | `state` 是 `done` → `clearBoss()`；`rewardGranted` → `flag_f005_buckler_claimed`，圓盾才不會再領一次 |
 | `sao_f005_spawn_flag` | 兩個頁面之間的傳送落點，讀過就刪，60 秒內有效 | 留在本地 |
