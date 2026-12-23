@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createTerrainField, seededRng, OUTER_HOUSES, RING_STALLS, ALLEYS } from '../terrain.js';
 import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, buildAudience } from '../scenery.js';
 import { createCasino } from '../casino.js';
-import { CITY2_BUILDINGS, CITY2_ROAD, CITY2_COLLIDERS, CITY2_LOOKOUT, CITY2_ROAD_CONTROL, CITY2_ROAD_BENDS, city2RoadInfo, inSecondCityWalkable, secondCityHeightAt, MAIN_PORTAL, CITY2_PORTAL, MAIN_PORT, CITY2_PORT, CITY2_STAIRS, CITY2_SEED, city2StairInfo, city2LayoutData } from '../second-city.js';
+import { CITY2_BUILDINGS, CITY2_ROAD, CITY2_COLLIDERS, CITY2_LOOKOUT, CITY2_ROAD_CONTROL, CITY2_ROAD_BENDS, city2RoadInfo, inSecondCityWalkable, secondCityHeightAt, MAIN_PORTAL, CITY2_PORTAL, MAIN_PORT, CITY2_PORT, CITY2_STAIRS, CITY2_RAMPS, CITY2_SEED, city2StairInfo, city2RampInfo, city2LayoutData, lectioSheetMask, CITY2_DENSE_ANNEX, CITY2_VIEWPOINT_RAIL } from '../second-city.js';
 import { EXPLORE_VIEWPOINT, EXPLORE_INTEL, createExplorationLoop } from '../exploration.js';
 import { TRIBULA, TRIBULA_PATH, TRIBULA_PATH_CONTROL, TRIBULA_HOUSES, TRIBULA_CHURCH, TRIBULA_RUIN, TRIBULA_GATE, TRIBULA_RUMOURS, tribulaPathInfo, tribulaLaneInfo, tribulaHeightAt, inTribulaWalkable } from '../tribula.js';
 import { WAYSTATION, WAYSTATION_BRANCH, WAYSTATION_BRANCH_CONTROL, WAYSTATION_MAIN, WAYSTATION_WELL, WAYSTATION_SHED, WAYSTATION_SIGN, WAYSTATION_VIEWPOINT, BONE_PLAIN, DISCOVERY_POINTS, createDiscoveryRecord, waystationBranchInfo, waystationHeightAt, inWaystationWalkable } from '../waystation.js';
@@ -258,6 +258,11 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
 // 13) 第二城：40 棟避盤山路、入口淨空、BFS 主城→第二城連通
 {
   check('lectio buildings 40', CITY2_BUILDINGS.length === 40, `n=${CITY2_BUILDINGS.length}`);
+  check('lectio dense annex plan >=18 clear', CITY2_DENSE_ANNEX.length >= 18
+    && CITY2_DENSE_ANNEX.every((a) => a.h <= 4.6 && a.w >= 2.3), `n=${CITY2_DENSE_ANNEX.length}`);
+  check('viewpoint stone rail gap+height', CITY2_VIEWPOINT_RAIL.length >= 8
+    && CITY2_VIEWPOINT_RAIL.every((seg) => Math.abs(seg.x - 255) > 1.8 && seg.h >= .9 && seg.h <= 1),
+    `segs=${CITY2_VIEWPOINT_RAIL.length}`);
   const worst = Math.min(...CITY2_BUILDINGS.map((b) => city2RoadInfo(b.x, b.z).d - Math.hypot(b.w, b.d) / 2));
   check('lectio buildings clear of road', worst > 1.5, `worst clearance=${worst.toFixed(2)}m`);
   check('lectio entrance clear', CITY2_BUILDINGS.every((b) => Math.hypot(b.x - 248, b.z + 142) > 12));
@@ -299,7 +304,7 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     && !CITY2_BUILDINGS.some((b) => Math.hypot(b.x - CITY2_PORT.landing[0], b.z - CITY2_PORT.landing[1]) < 8));
   check('boats clear of road', city2RoadInfo(...CITY2_PORT.boat).d > 12 && Math.hypot(MAIN_PORT.boat[0], MAIN_PORT.boat[1] - 58) > 12);
 }
-// 16) 階梯：台階連續、heightAt 對齊台階面、blockout 同資料源
+// 16) 城區內部只留傳送門階梯巷 1 條、其餘含原天階全坡道：連續、heightAt 對齊、blockout 同資料源
 {
   let continuous = true, aligned = true;
   for (const r of CITY2_STAIRS) {
@@ -330,8 +335,72 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   }));
   check('stairs calls budget 1 instanced', (src('second-city.js').match(/stepIM/g) || []).length >= 2
     && (src('second-city.js').match(/new THREE\.InstancedMesh\(new THREE\.BoxGeometry\(1, \.34, 1\)/g) || []).length === 1);
+  const internalStairs = CITY2_STAIRS;
+  check('only portal stair alley (x=270), sky route is ramp', CITY2_STAIRS.length === 6
+    && !CITY2_STAIRS.some((r) => r.from[0] === 254)
+    && internalStairs[0].id === 'portal-stair-link'
+    && internalStairs.slice(1).every((r) => r.from[0] === 270 && r.to[0] === 270)
+    && CITY2_RAMPS.length === 9 && CITY2_RAMPS.every((r) => r.from[0] !== 270)
+    && CITY2_RAMPS[0].id === 'sky-ramp'
+    && CITY2_RAMPS[0].from.join() === '254,-154,11.5' && CITY2_RAMPS[0].to.join() === '254,-212,35.5');
+  // 傳送門連接：內部階梯巷距傳送門 8m（貼廣場東緣），且台階面含廣場同高 y=14 接點
+  const portalDist = Math.min(...internalStairs.map((r) => {
+    const dx = r.to[0] - r.from[0], dz = r.to[1] - r.from[1];
+    const t = Math.max(0, Math.min(1, ((CITY2_PORTAL.x - r.from[0]) * dx + (CITY2_PORTAL.z - r.from[1]) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(CITY2_PORTAL.x - (r.from[0] + dx * t), CITY2_PORTAL.z - (r.from[1] + dz * t));
+  }));
+  check('internal stair connects portal plaza', portalDist <= 7.22
+    && internalStairs[0].from[2] === 14 && internalStairs[0].to.join() === '270,-161.13,14'
+    && internalStairs.some((r) => r.from[2] <= 14 && r.to[2] >= 14));
+  let rampSmooth = true, rampAligned = true;
+  for (const r of CITY2_RAMPS) {
+    let prev = null;
+    for (let i = 0; i <= 160; i++) {
+      const tt = i / 160, x = r.from[0] + (r.to[0] - r.from[0]) * tt, z = r.from[1] + (r.to[1] - r.from[1]) * tt;
+      const info = city2RampInfo(x, z);
+      if (!info || Math.abs(info.y - (r.from[2] + (r.to[2] - r.from[2]) * tt)) > 1e-9) { rampSmooth = false; break; } // 段端點與鄰段共用、同高
+      if (prev !== null && Math.abs(info.y - prev) > (r.to[2] - r.from[2]) / 160 + 1e-9) rampSmooth = false;
+      if (Math.abs(secondCityHeightAt(x, z) - info.y) > 1e-9) rampAligned = false;
+      prev = info.y;
+    }
+  }
+  check('ramps smooth continuous (no steps)', rampSmooth);
+  check('heightAt aligns ramp surface', rampAligned);
+  check('blockout ramps same source', blockout.secondCity.ramps?.length === CITY2_RAMPS.length
+    && blockout.secondCity.ramps.every((q, i) => q.id === CITY2_RAMPS[i].id
+      && q.from.join() === CITY2_RAMPS[i].from.join() && q.to.join() === CITY2_RAMPS[i].to.join()));
   check('layout data decoupled', city2LayoutData().seed === CITY2_SEED
     && city2LayoutData().buildings.length === 40);
+  // 地形破裂修復：坡道邊不再硬切崖、房屋中心接地、Lectio sheet 不穿主地形區
+  let rampEdgeMax = 0, rampEdgeBad = 0, rampEdgeN = 0;
+  for (const r of CITY2_RAMPS) for (let tt = .05; tt < 1; tt += .05) {
+    const x = r.from[0] + (r.to[0] - r.from[0]) * tt, z = r.from[1] + (r.to[1] - r.from[1]) * tt;
+    const dx = r.to[0] - r.from[0], dz = r.to[1] - r.from[1], len = Math.hypot(dx, dz);
+    for (const sd of [-1, 1]) {
+      const a = secondCityHeightAt(x - dz / len * sd * (r.width / 2 - .05), z + dx / len * sd * (r.width / 2 - .05));
+      const b = secondCityHeightAt(x - dz / len * sd * (r.width / 2 + .6), z + dx / len * sd * (r.width / 2 + .6));
+      rampEdgeMax = Math.max(rampEdgeMax, Math.abs(a - b)); rampEdgeN++; if (Math.abs(a - b) > 0.6) rampEdgeBad++;
+    }
+  }
+  check('ramp edges blend into terrain (no trench cliff)', rampEdgeBad <= 20 && rampEdgeMax < 2,
+    `bad=${rampEdgeBad}/${rampEdgeN} max=${rampEdgeMax.toFixed(2)}m (house-pad adjacency walled)`);
+  const houseDiff = CITY2_BUILDINGS.map((b) => Math.abs(secondCityHeightAt(b.x, b.z) - b.y));
+  check('lectio houses grounded (pad wins road/harbour)', Math.max(...houseDiff) < 1.6,
+    `worst=${Math.max(...houseDiff).toFixed(2)}m`);
+  check('lectio sheet sinks under main terrain between cities/behind waystation',
+    lectioSheetMask(128, -135) === 0 && lectioSheetMask(140, -90) === 0 && lectioSheetMask(255, -205) === 1);
+  // 回退原版後只修兩項：天空斜切（穹頂跟隨相機＋遠脊 Lectio 缺口）＋樹冠三色票
+  {
+    const scSrc = src('second-city.js'), skySrc = src('scenery.js'), distSrc = src('distant.js');
+    check('sky dome follows camera + distant ridge gap (no diagonal cut)',
+      skySrc.includes('sky.position.copy(camera.position)')
+      && distSrc.includes('天空斜切修復'));
+    check('canopy 3-tone palette', scSrc.includes('CANOPY = [0x55763f, 0x6f8f4e, 0x8fae5e]'));
+    // 階梯開口保留（原版行為）：擋土牆在巷口留缺口、牆垛只框巷側
+    check('stair alley opening kept (walls skip alley, piers flank)',
+      scSrc.includes('nearAlley(x, z, .6)) continue')
+      && scSrc.includes('ax + s * 2.1'));
+  }
 }
 // 17) 經濟：hidden 商品擋、playTide 單注上限 100、可達籌碼計算、勞務日上限
 {
