@@ -5,11 +5,11 @@
  */
 import * as THREE from 'three';
 import { inLake, shore } from './citadel-island.js';
-import { hangBanner } from './interiors.js';
+import { hangBanner } from '../../rooms/interiors.js';
 import { inMine } from './mithril-mine.js';
-import { CAMP, lumps, roadGap, workGap } from './mud-ground.js';
-import { outerLine } from './slum-houses.js';
-import { brazier, cart, drum, move } from './stonework.js';
+import { CAMP, lumps, roadGap, workGap } from '../materials/mud-ground.js';
+import { outerLine } from '../architecture/slum-houses.js';
+import { brazier, cart, drum, move } from '../architecture/stonework.js';
 
 const GRASS = -0.1;
 const V = (...p) => new THREE.Vector3(...p);

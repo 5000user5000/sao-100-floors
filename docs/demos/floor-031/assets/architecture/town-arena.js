@@ -7,10 +7,10 @@
  */
 import * as THREE from 'three';
 import { clearBakedColumns, mulberry32 } from './building-kit.js';
-import { makeCanvas, makeTexture, reliefMaps } from './forest.js';
+import { makeCanvas, makeTexture, reliefMaps } from '../vegetation/forest.js';
 import { archDoor, archPanel, balustrade, bars, bell, brazier, move, steps, voussoirs, weaponRack } from './stonework.js';
-import { lumps } from './mud-ground.js';
-import { bannerCloth, hangBanner } from './interiors.js';
+import { lumps } from '../materials/mud-ground.js';
+import { bannerCloth, hangBanner } from '../../rooms/interiors.js';
 
 const FLOOR = -1.4;
 const PODIUM = [10.9, 11.6];

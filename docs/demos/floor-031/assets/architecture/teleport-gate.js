@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { createBuilder } from './building-kit.js';
-import { makeCanvas, makeTexture, reliefMaps } from './forest.js';
+import { makeCanvas, makeTexture, reliefMaps } from '../vegetation/forest.js';
 
 const SEED = 31041;
 const BLUE = 0x58b8ff;

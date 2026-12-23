@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const source = readFileSync(new URL('../../../docs/demos/floor-031/trap-corridor.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../../docs/demos/floor-031/rooms/trap-corridor.js', import.meta.url), 'utf8');
 const rules = source.slice(source.indexOf('const HALF'), source.indexOf('function stakes(')).replace(/^export /gm, '');
 const { TRAPS, SAFE, CLOCK, trapPhase, caught } = new Function(`${rules}; return { TRAPS, SAFE, CLOCK, trapPhase, caught };`)();
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('  ok -', name); };

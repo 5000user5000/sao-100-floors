@@ -3,8 +3,8 @@
  * The geometry carries `rock` per vertex: x = gravel and earth, y = moss, z = how much silver ore shows.
  */
 import * as THREE from 'three';
-import { makeCanvas, makeTexture } from './forest.js';
-import { mulberry32 } from './building-kit.js';
+import { makeCanvas, makeTexture } from '../vegetation/forest.js';
+import { mulberry32 } from '../architecture/building-kit.js';
 
 function rockTexture() {
   const size = 512; const rng = mulberry32(31101);

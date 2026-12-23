@@ -6,7 +6,7 @@
  * Units: metres, +Y up. `trees`: [{ x, y, z, scale }].
  */
 import * as THREE from 'three';
-import { mulberry32 } from './building-kit.js';
+import { mulberry32 } from '../architecture/building-kit.js';
 import { makeCanvas, makeTexture, reliefMaps } from './forest.js';
 
 const SEED = 31078;

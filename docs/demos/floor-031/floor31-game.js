@@ -7,10 +7,10 @@ import * as THREE from 'three';
 import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
 import { createGround, loadGround } from './walk-ground.js';
 import { LIN_MO } from './world-engine.js';
-import { createDrainQuest } from './drain-quest.js';
-import { createIronQuest, MENTORED } from './iron-quest.js';
-import { RUIN_STEPS } from './slum-ruin.js';
-import { bellAnswered, bridgeLabel } from './drawbridge-lift.js';
+import { createDrainQuest } from './quests/drain-quest.js';
+import { createIronQuest, MENTORED } from './quests/iron-quest.js';
+import { RUIN_STEPS } from './assets/architecture/slum-ruin.js';
+import { bellAnswered, bridgeLabel } from './assets/architecture/drawbridge-lift.js';
 
 function disposeObjectResources(root) {
   const geometries = new Set();

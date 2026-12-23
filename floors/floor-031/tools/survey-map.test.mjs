@@ -6,7 +6,7 @@ import { createGround, unpackGround } from '../../../docs/demos/floor-031/walk-g
 
 const demo = new URL('../../../docs/demos/floor-031/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, demo), 'utf8');
-const map = read('map.html'); const mud = read('mud-ground.js'); const data = JSON.parse(read('blockout.json'));
+const map = read('map.html'); const mud = read('assets/materials/mud-ground.js'); const data = JSON.parse(read('blockout.json'));
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('  ok -', name); };
 const places = new Map([...map.matchAll(/\{ id: '([a-z-]+)', at: \[(-?[\d.]+), (-?[\d.]+)\]/g)].map(([, id, x, z]) => [id, [+x, +z]]));
 

@@ -4,7 +4,7 @@
  * citadel-island.js together with the lake; the bridges are drawn here. Units: metres; grass is at y = -0.1.
  */
 import * as THREE from 'three';
-import { lumps } from './mud-ground.js';
+import { lumps } from '../materials/mud-ground.js';
 
 /** From blockout.json forest: { points: [{ x, z, half, along, nx, nz }], bridges, gap(x, z) }; gap = metres to the nearest bank, negative in the water. */
 export function riverCourse({ river: { points, halfWidth }, bridges }) {

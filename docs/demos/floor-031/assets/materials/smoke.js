@@ -3,7 +3,7 @@
  * All chimneys share one draw call (instanced quads that face the camera); the motion runs in the vertex shader.
  */
 import * as THREE from 'three';
-import { mulberry32 } from './building-kit.js';
+import { mulberry32 } from '../architecture/building-kit.js';
 
 const PUFFS = 18;          // per chimney
 const LIFE = 11;           // seconds from the chimney to nothing

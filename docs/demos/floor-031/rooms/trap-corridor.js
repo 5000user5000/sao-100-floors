@@ -8,9 +8,9 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mulberry32 } from './building-kit.js';
+import { mulberry32 } from '../assets/architecture/building-kit.js';
 import { armourStand, hangBanner, sheet, shieldPart } from './interiors.js';
-import { archDoor, archPanel, bars, brazier, chain, drum, move, torch, voussoirs, weaponRack } from './stonework.js';
+import { archDoor, archPanel, bars, brazier, chain, drum, move, torch, voussoirs, weaponRack } from '../assets/architecture/stonework.js';
 
 const HALF = 3.9; const BAY = 7; const BAYS = 9; const FROM = 28; const TO = FROM - BAY * BAYS;
 const PIER = 0.7; const SPRING = 4.3; const WALL = 6.6; const RISE = 2.2;       // depth of the pillars; feet of arches and vault

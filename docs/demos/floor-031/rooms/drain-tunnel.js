@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hangBanner, sheet } from './interiors.js';
-import { archDoor, archPanel, bars, chain, drum, move, rib, torch, voussoirs } from './stonework.js';
+import { archDoor, archPanel, bars, chain, drum, move, rib, torch, voussoirs } from '../assets/architecture/stonework.js';
 
 const FROM = 20; const TO = -50; const CHANNEL = 0.8;          // half width of the water
 const GATE = { z: -35.35, w: 5.2, h: 4.5, up: 3.5 };

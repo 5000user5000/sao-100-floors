@@ -6,7 +6,7 @@
  * Positions and sizes come from blockout.json (forest.pines: [kind, x, y, z, scale]). Units: metres, +Y up.
  */
 import * as THREE from 'three';
-import { mulberry32 } from './building-kit.js';
+import { mulberry32 } from '../architecture/building-kit.js';
 
 const SEED = 31077;
 const HEIGHT = 9;           // of a scale 1 tree

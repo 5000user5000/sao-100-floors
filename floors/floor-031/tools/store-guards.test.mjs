@@ -1,8 +1,8 @@
 // node floors/floor-031/tools/store-guards.test.mjs : Zhou Yi's quest and the guards of the iron storeroom
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createIronQuest, IRON_NOTES, ironFlags, MENTORED } from '../../../docs/demos/floor-031/iron-quest.js';
-import { COVER, guardAt, ROOM, ROUNDS, sees, SHADE, STACKS } from '../../../docs/demos/floor-031/store-guards.js';
+import { createIronQuest, IRON_NOTES, ironFlags, MENTORED } from '../../../docs/demos/floor-031/quests/iron-quest.js';
+import { COVER, guardAt, ROOM, ROUNDS, sees, SHADE, STACKS } from '../../../docs/demos/floor-031/quests/store-guards.js';
 
 const doc = readFileSync(new URL('../quests/quest-f031-sq-ironworks.md', import.meta.url), 'utf8');
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('  ok -', name); };

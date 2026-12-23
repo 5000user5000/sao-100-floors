@@ -4,9 +4,9 @@
  * World metres. The quarry floor is at ground level; round it stands one mountain: sheer cliffs towards town and lake, crags behind.
  */
 import * as THREE from 'three';
-import { lumps } from './mud-ground.js';
-import { createRockMaterial } from './rock.js';
-import { battlement, cart, drum, move } from './stonework.js';
+import { lumps } from '../materials/mud-ground.js';
+import { createRockMaterial } from '../materials/rock.js';
+import { battlement, cart, drum, move } from '../architecture/stonework.js';
 
 export const MINE = { x: 188, z: -160 };
 const FLOOR = 0.02;

@@ -3,7 +3,7 @@
  * and where the people of that quest stand outdoors. The place is a proposal: it moves with RUIN. Units: metres; +z of the ruin = its front.
  */
 import * as THREE from 'three';
-import { rock } from './farm-models.js';
+import { rock } from '../landscape/farm-models.js';
 import { move } from './stonework.js';
 
 export const RUIN = { x: -130.5, z: 3, yaw: Math.PI / 2 };   // the front looks east, to the slum

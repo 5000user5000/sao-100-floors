@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import * as L from '../../../docs/demos/floor-031/blockout-loader.js';
-import { questFlags } from '../../../docs/demos/floor-031/drain-quest.js';
+import { questFlags } from '../../../docs/demos/floor-031/quests/drain-quest.js';
 import { doorInto, linksFrom, linkStatus, reachable, STORE_GRATE, storeOpen, trialFlags } from '../../../docs/demos/floor-031/links.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');

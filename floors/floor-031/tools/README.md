@@ -19,6 +19,24 @@ python3 floors/floor-031/tools/test_validator.py
 - Keep `-kn -km`. Tools that merge materials (such as `gltf-transform optimize`) rename `smoke`, and weather opacity stops working.
 - `gltfpack` comes from https://github.com/zeux/meshoptimizer.
 
+## 檔案配置 / where the files are
+
+`docs/demos/floor-031/` 依第 41 層的方式分類：頁面與遊戲主程式在最上層，可重用模型在 `assets/`。
+The notes below name scripts by file name only; look for them here:
+
+| Folder | What is in it |
+|---|---|
+| top level | pages, `floor31-game.js`, `world-engine.js`, `world-data.js`, `villagers.js`, `walk-ground.js`, `links.js`, `blockout-loader.js`, their data and map pictures |
+| `assets/architecture/` | houses, inn, shops, arena, market, gates, citadel, drawbridge, ruin, with the shared `building-kit.js` and `stonework.js` |
+| `assets/landscape/` | citadel island and lake, river, mine valley, outskirts, waysides, farm models |
+| `assets/vegetation/` | conifers and forest floor |
+| `assets/materials/` | mud, rock, smoke |
+| `rooms/` | everything entered through a door: interiors, house rooms, storeroom, drain, trap corridor |
+| `quests/` | quest rules and the guards' rounds; no DOM, no three.js |
+| `models/` | GLB files |
+
+`js/world/` and `floor31-map.js` are earlier drafts; the page does not load them.
+
 ## 居民模型 / villager models
 
 `docs/demos/floor-031/models/villagers/*.glb` are light versions of the shared NPC models, so a crowd stays inside the triangle budget.
@@ -30,10 +48,10 @@ The shipped town model still contains the old post figures; `villagers.js` hides
 
 ## 針葉林 / conifers
 
-`docs/demos/floor-031/forest.js` makes the trees and their textures in code, so there are no tree files to rebuild.
+`docs/demos/floor-031/assets/vegetation/forest.js` makes the trees and their textures in code, so there are no tree files to rebuild.
 Positions: `forest.pines` in `blockout.json`. The wood fills the east side up to the edge of the floor, and the trees grow taller the deeper one goes (scale up to 3.35). 'outer' trees stand loosely on the other meadows.
 The shipped town model still contains the old cone trees; the page hides them.
-`docs/demos/floor-031/forest-floor.js` adds the litter, trail, plants, logs and rocks under those trees, also in code.
+`docs/demos/floor-031/assets/vegetation/forest-floor.js` adds the litter, trail, plants, logs and rocks under those trees, also in code.
 The trail route is the `TRAIL` list in that file; it is not in `blockout.json`. Trees that would stand on a road, in the river or by a bridge are left out in `plantForest()` (`world-engine.js`).
 
 ## 河流與道路 / river and roads
@@ -44,13 +62,13 @@ Roads: `FOREST_ROADS` in `mud-ground.js`, after `floor-031.webp`: from the east 
 
 ## 轉移門 / teleport gate
 
-`docs/demos/floor-031/teleport-gate.js` makes the twin obelisks in code, after `assets/Teleport_Gate-Inn.jpeg` and `assets/floor_overview.jpeg`.
+`docs/demos/floor-031/assets/architecture/teleport-gate.js` makes the twin obelisks in code, after `assets/Teleport_Gate-Inn.jpeg` and `assets/floor_overview.jpeg`.
 It stands at the `teleport-plaza` marker in `blockout.json`. The shipped town model has a fountain there; the page hides it.
 The gate is scenery only: it does not travel to other floors yet.
 
 ## 民宅 / town houses
 
-`docs/demos/floor-031/town-houses.js` 在載入時以程式建造 52 棟普通民宅，取代 GLB 內的簡化房屋（GLB 檔案本身不變）。
+`docs/demos/floor-031/assets/architecture/town-houses.js` 在載入時以程式建造 52 棟普通民宅，取代 GLB 內的簡化房屋（GLB 檔案本身不變）。
 Six designs (townhouse, gablefront, workshop, stonehouse, cottage, wing), each in a narrow and a wide mirrored version,
 use the same kit, materials and textures as the inn, smithy and store, so they add no texture memory.
 
@@ -62,7 +80,7 @@ use the same kit, materials and textures as the inn, smithy and store, so they a
 
 ## 貧民窟 / slum
 
-`docs/demos/floor-031/slum-houses.js` 依 `assets/Slums-BackAlleys.jpeg` 與兩張舊巷弄照片建造 87 間棚屋與磚造連棟屋，取代 GLB 內的舊棚屋。
+`docs/demos/floor-031/assets/architecture/slum-houses.js` 依 `assets/Slums-BackAlleys.jpeg` 與兩張舊巷弄照片建造 87 間棚屋與磚造連棟屋，取代 GLB 內的舊棚屋。
 Seven designs (leanto, hut, stack, den, loft, terrace, cottage), each also mirrored, plus walled yards, clutter, paving and washing on lines, walls and roofs.
 
 - `blockout.json` `slum.houses` still gives the number of houses and their widths, and where the old shacks are cleared from the GLB. It no longer gives the drawn positions: `slumPlan()` stands the houses in crooked rows (`ROWS`) that follow the town wall from the west side round to the cliff, with 2.7 m alleys, passages and loose huts at the edge. Use `slumPlan()` for anything that needs the real positions (collision, people).
@@ -74,24 +92,24 @@ Seven designs (leanto, hut, stack, den, loft, terrace, cottage), each also mirro
 
 ## 炊煙 / chimney smoke
 
-`docs/demos/floor-031/smoke.js` 取代 GLB 內的球形煙霧（`smoke` 材質的網格會被隱藏）。
+`docs/demos/floor-031/assets/materials/smoke.js` 取代 GLB 內的球形煙霧（`smoke` 材質的網格會被隱藏）。
 Soft drifting puffs for all chimneys in one draw call; colour and thickness follow the weather preset. The smoking chimneys are chosen in `town-houses.js` and `slum-houses.js`; the inn and the smithy always smoke (`BUILDINGS` in `world-engine.js`).
 
 ## 泥地與道路 / mud and roads
 
-`docs/demos/floor-031/mud-ground.js` 取代 GLB 內的矩形泥地（`dirt` 材質的網格會被隱藏）。
+`docs/demos/floor-031/assets/materials/mud-ground.js` 取代 GLB 內的矩形泥地（`dirt` 材質的網格會被隱藏）。
 One mesh: the ground follows the slum houses and frays into the grass; ruts, damp hollows and puddles are in the shader. Roads outside the wall are the `ROADS` list in that file; they are not in `blockout.json`.
 
 ## 四座城門與秘銀礦谷 / town gates and mithril mine
 
-`docs/demos/floor-031/east-gate.js` follows `assets/eastgate.webp`. One gate model stands at all four `town.gates` of `blockout.json` and replaces the baked wall between two corner towers (`clearBakedBox()`). The south, north and east gates open to the forecourt, the citadel ramp and the forest road; the west gate opens into the slum, as on the map illustration (`scene2.py` has no west or east gate). The citadel has its own gate (next section).
+`docs/demos/floor-031/assets/architecture/east-gate.js` follows `assets/eastgate.webp`. One gate model stands at all four `town.gates` of `blockout.json` and replaces the baked wall between two corner towers (`clearBakedBox()`). The south, north and east gates open to the forecourt, the citadel ramp and the forest road; the west gate opens into the slum, as on the map illustration (`scene2.py` has no west or east gate). The citadel has its own gate (next section).
 `col_town_wall` in the model is a closed ring and is not used: a walking player goes by `walk-ground.bin` (see 步行 / walking).
-`docs/demos/floor-031/mithril-mine.js` follows `assets/Mithril_Ore_Valley.webp`: quarry ground (`mineHeight()`), rail, headframe, cranes, sheds, watch post. It is one mountain, about 70 m high: sheer cliffs towards town and lake, crags behind (`foot()`, `back()`). Forest trees on its site are not drawn; it has its own.
+`docs/demos/floor-031/assets/landscape/mithril-mine.js` follows `assets/Mithril_Ore_Valley.webp`: quarry ground (`mineHeight()`), rail, headframe, cranes, sheds, watch post. It is one mountain, about 70 m high: sheer cliffs towards town and lake, crags behind (`foot()`, `back()`). Forest trees on its site are not drawn; it has its own.
 The position and size of the mine are our own choice: the 2D map draws it closer to the citadel. `rock.js` is the rock material, `stonework.js` the shared masonry and furnishings.
 
 ## 要塞、湖與樓層邊緣 / citadel, lake and edge of the floor
 
-`docs/demos/floor-031/citadel.js` 與 `citadel-island.js` 以程式建造湖中山城，取代 GLB 內的舊要塞、懸崖與坡道（GLB 檔案不變，頁面將其隱藏）。
+`docs/demos/floor-031/assets/architecture/citadel.js` 與 `citadel-island.js` 以程式建造湖中山城，取代 GLB 內的舊要塞、懸崖與坡道（GLB 檔案不變，頁面將其隱藏）。
 Our own design: a castle in three wards that climb an island. It borrows only the idea of a stepped island abbey, not the plan or towers of a real one.
 
 - Data: `citadel` in `blockout.json` (`lake`, `wards`, `halls`, `houses`, `pool`), written by `export_blockout.py`. Floors: lower ward 4 m, middle 16 m, upper 28 m, sanctum door 31 m, spire about 102 m.
@@ -104,13 +122,13 @@ Our own design: a castle in three wards that climb an island. It borrows only th
 
 ## 演武場 / central arena
 
-`docs/demos/floor-031/town-arena.js` 依 `assets/GreyStone_Villeage-Arena.jpeg` 重建演武場，取代 GLB 內的舊場地（`clearBakedArena()`）。
+`docs/demos/floor-031/assets/architecture/town-arena.js` 依 `assets/GreyStone_Villeage-Arena.jpeg` 重建演武場，取代 GLB 內的舊場地（`clearBakedArena()`）。
 Sizes are those of `arena` in `blockout.json`, so the trial and the spectators' rows are unchanged. The seats are open to the south (`southOpening`) and the grille of the northern passage is raised; spectators who stood there move along their row (`seatSpectator()`).
 Everything on the sand stands beyond 9 m from the centre and has no colliders. The crests on the citadel gate use the same cloth.
 
 ## 室內 / rooms
 
-`docs/demos/floor-031/interiors.js` 依 `assets/blackmarket.webp`、`garissonhall.webp`、`bossroom.webp` 建造黑市、駐軍大廳與雙徽殿堂。
+`docs/demos/floor-031/rooms/interiors.js` 依 `assets/blackmarket.webp`、`garissonhall.webp`、`bossroom.webp` 建造黑市、駐軍大廳與雙徽殿堂。
 Choose the place, then press 進入 Enter. Each room is a separate scene: built on entry, thrown away on leaving, and the town is not drawn meanwhile.
 A walking player enters the same rooms through their doors. `door` in each room is the spot where they arrive.
 
@@ -170,7 +188,7 @@ Keys: WASD or arrows walk, Shift runs, drag turns the camera, F enters, leaves o
 
 ## 入城市集 / arrivals market
 
-`docs/demos/floor-031/town-market.js` 取代 GLB 內轉移門與南門之間的白色石台：二十六個攤位、水井、公告板、餐桌與推車。
+`docs/demos/floor-031/assets/architecture/town-market.js` 取代 GLB 內轉移門與南門之間的白色石台：二十六個攤位、水井、公告板、餐桌與推車。
 Our own design; there is no picture of it. Position: `town.market` in `blockout.json`. The 10 m avenue to the south gate stays free. Its people are in the same file (`marketPeople()`).
 The first row of four stalls stands before the south gate (`STALLS`); the lanes on both sides of the teleport gate are the list `QUARTERS` in world metres. `GOODS` has nine kinds of wares. After a change rebuild `walk-ground.bin`, as stalls are solid.
 

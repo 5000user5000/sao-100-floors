@@ -1,7 +1,7 @@
 // node floors/floor-031/tools/drain-quest.test.mjs : the quest that opens the tunnel from the black market to the sanctum
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createDrainQuest, questFlags, QUEST_NOTES } from '../../../docs/demos/floor-031/drain-quest.js';
+import { createDrainQuest, questFlags, QUEST_NOTES } from '../../../docs/demos/floor-031/quests/drain-quest.js';
 
 const doc = readFileSync(new URL('../quests/quest-blackmarket-smuggle-tunnel.md', import.meta.url), 'utf8');
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('  ok -', name); };

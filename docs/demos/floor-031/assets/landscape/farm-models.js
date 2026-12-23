@@ -4,8 +4,8 @@
  * Every draw function takes a builder from building-kit.js. Units: metres; y = 0 is the ground.
  */
 import * as THREE from 'three';
-import { lumps } from './mud-ground.js';
-import { wheel } from './stonework.js';
+import { lumps } from '../materials/mud-ground.js';
+import { wheel } from '../architecture/stonework.js';
 
 const TAU = Math.PI * 2;
 

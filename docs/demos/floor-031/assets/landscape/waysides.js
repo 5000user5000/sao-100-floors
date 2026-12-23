@@ -8,10 +8,10 @@ import * as THREE from 'three';
 import { shore } from './citadel-island.js';
 import { foot, MINE, MOUTH } from './mithril-mine.js';
 import { cairn, charcoal, clamp, cordwood, dryWall, hedge, rick, rock, sack, wagon, WALL } from './farm-models.js';
-import { FIELDS, GLADES, HEDGES, lumps, YARDS } from './mud-ground.js';
+import { FIELDS, GLADES, HEDGES, lumps, YARDS } from '../materials/mud-ground.js';
 import { boat, cargo, log, logPile, stake } from './outskirts.js';
-import { ruin, RUIN } from './slum-ruin.js';
-import { balustrade, bars, brazier, cart, drum, move } from './stonework.js';
+import { ruin, RUIN } from '../architecture/slum-ruin.js';
+import { balustrade, bars, brazier, cart, drum, move } from '../architecture/stonework.js';
 
 const GRASS = -0.1;
 const V = (...p) => new THREE.Vector3(...p);

@@ -4,8 +4,8 @@
  * edge that breaks up into the grass. Units: metres; the grass is at y = -0.1.
  */
 import * as THREE from 'three';
-import { mulberry32 } from './building-kit.js';
-import { makeCanvas, makeTexture, reliefMaps } from './forest.js';
+import { mulberry32 } from '../architecture/building-kit.js';
+import { makeCanvas, makeTexture, reliefMaps } from '../vegetation/forest.js';
 
 const GRASS = -0.1;
 const CELL = 1.6;

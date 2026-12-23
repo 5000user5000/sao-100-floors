@@ -5,8 +5,8 @@
  * Room space: metres, floor at y = 0, the door in the +z wall. `variant` (the house number) picks the layout, side and colours.
  */
 import * as THREE from 'three';
-import { mulberry32 } from './building-kit.js';
-import { chest, move, weaponRack } from './stonework.js';
+import { mulberry32 } from '../assets/architecture/building-kit.js';
+import { chest, move, weaponRack } from '../assets/architecture/stonework.js';
 
 const between = (v, a, b) => Math.min(b, Math.max(a, v));
 

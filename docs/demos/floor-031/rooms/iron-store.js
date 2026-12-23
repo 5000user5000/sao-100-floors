@@ -6,13 +6,13 @@
  * South (+z): the shaft. Middle: racks, oil casks, the door. North-west corner: the barred pen with the old ledgers.
  */
 import * as THREE from 'three';
-import { mulberry32 } from './building-kit.js';
+import { mulberry32 } from '../assets/architecture/building-kit.js';
 import { hoop, moss, tube } from './drain-tunnel.js';
 import { lightShaft, sheet } from './interiors.js';
-import { sack } from './farm-models.js';
-import { guardAt, PATIENCE, reach, ROUNDS, sees, SIGHT, STACKS } from './store-guards.js';
-import { archPanel, cart, chain, move, voussoirs } from './stonework.js';
-import { loadFigure } from './villagers.js';
+import { sack } from '../assets/landscape/farm-models.js';
+import { guardAt, PATIENCE, reach, ROUNDS, sees, SIGHT, STACKS } from '../quests/store-guards.js';
+import { archPanel, cart, chain, move, voussoirs } from '../assets/architecture/stonework.js';
+import { loadFigure } from '../villagers.js';
 
 const HALF = 4.5; const END = 7.5; const PART = { from: END, to: -END, half: HALF, spring: 2.5, rise: 2 };
 const DOOR_Z = -1.2;                                           // the strong door

@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createGround, measureGround, packGround, unpackGround } from '../../../docs/demos/floor-031/walk-ground.js';
-import { bellAnswered, bridgeLabel, bridgeZone, createLift, LIFT_SECONDS } from '../../../docs/demos/floor-031/drawbridge-lift.js';
+import { bellAnswered, bridgeLabel, bridgeZone, createLift, LIFT_SECONDS } from '../../../docs/demos/floor-031/assets/architecture/drawbridge-lift.js';
 import { walkAll } from './walk-all.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');

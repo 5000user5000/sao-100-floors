@@ -6,20 +6,20 @@
  * Units: metres, floor at y = 0. The sanctum uses the combat frame of blockout.json: 48 m across, four pillars, boss at the centre.
  */
 import * as THREE from 'three';
-import { createBuilder, mulberry32, warmLight } from './building-kit.js';
-import { makeCanvas, makeTexture, reliefMaps } from './forest.js';
-import { lumps } from './mud-ground.js';
-import { createRockMaterial } from './rock.js';
-import { archDoor, archPanel, balustrade, bars, brazier, chain, chest, drum, move, rib, torch, voussoirs, weaponRack } from './stonework.js';
-import { createVillagers } from './villagers.js';
+import { createBuilder, mulberry32, warmLight } from '../assets/architecture/building-kit.js';
+import { makeCanvas, makeTexture, reliefMaps } from '../assets/vegetation/forest.js';
+import { lumps } from '../assets/materials/mud-ground.js';
+import { createRockMaterial } from '../assets/materials/rock.js';
+import { archDoor, archPanel, balustrade, bars, brazier, chain, chest, drum, move, rib, torch, voussoirs, weaponRack } from '../assets/architecture/stonework.js';
+import { createVillagers } from '../villagers.js';
 import { HOUSE_ROOMS } from './house-rooms.js';
 import { TRAP_CORRIDOR } from './trap-corridor.js';
 import { DRAIN_TUNNEL } from './drain-tunnel.js';
 import { IRON_STORE, strongDoor } from './iron-store.js';
-import { createGround, measureGround } from './walk-ground.js';
+import { createGround, measureGround } from '../walk-ground.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const MAP_PICTURE = new URL('./floor-031.webp', import.meta.url);
+const MAP_PICTURE = new URL('../floor-031.webp', import.meta.url);
 
 // ---------- textures ----------
 

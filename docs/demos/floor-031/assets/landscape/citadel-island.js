@@ -5,8 +5,8 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { lumps, roadGap, workGap, YARDS } from './mud-ground.js';
-import { createRockMaterial } from './rock.js';
+import { lumps, roadGap, workGap, YARDS } from '../materials/mud-ground.js';
+import { createRockMaterial } from '../materials/rock.js';
 
 const GRASS = -0.1;
 const DECK = 80;             // half width of the paved octagon of the town
