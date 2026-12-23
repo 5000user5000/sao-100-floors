@@ -2,7 +2,7 @@
 export const DEV_TELEPORTS = [
   { id:'spawn', label:'出生點', x:0, z:58 },
   { id:'viewpoint', label:'Lectio 觀景點', x:255, z:-246 },
-  { id:'intel', label:'巷尾情報點', x:237, z:-236 },
+  { id:'intel', label:'巷尾情報點', x:238, z:-231.7 },
   { id:'lectio', label:'Lectio 主城', x:255, z:-205 },
 ];
 export function parseDevFlag(search){ try{ return new URLSearchParams(search).get('dev')==='1'; }catch{ return false; } }
