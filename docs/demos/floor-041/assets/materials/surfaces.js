@@ -1,3 +1,4 @@
+import {loadLimewash} from './building.js'
 import {enabled,loadWorkshop} from './workshop.js'
 import * as T from '../../three.module.min.js'
 
@@ -9,7 +10,7 @@ export function surfaceAtlas() {
   const map = new T.TextureLoader().load(new URL('./coast.webp', import.meta.url).href, loaded, undefined, () => loaded(null))
   map.flipY = false
   map.anisotropy = 4
-  const workshop=loadWorkshop()
+  const workshop=Promise.all([loadWorkshop(),loadLimewash()])
   function apply(sh, colour) {
     sh.uniforms.coastSurface = { value: map }
     sh.uniforms.surfaceEnabled = enabled

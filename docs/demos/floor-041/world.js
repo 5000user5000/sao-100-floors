@@ -13,6 +13,7 @@ import {paintLamplight} from './lamplight.js'
 import {windClock} from './assets/wind.js'
 import {chimneySmoke} from './assets/smoke.js'
 import {createTown} from './town-scene.js'
+import {bakeDistrict,loadLimewash} from './assets/materials/building.js'
 import {prepareMaterials} from './materials.js'
 import {linkPrograms} from './programs.js'
 import {createGround} from './ground.js'
@@ -46,6 +47,7 @@ const resize = () => {
 }
 resize()
 window.onresize = resize
+const limewash=loadLimewash()
 loadEnvironment(scene)
 await paint()
 const town = await createTown(scene, cam, name => (stage(name), paint()), createCityLight())
@@ -61,6 +63,8 @@ foliage()
 stage('foliage')
 const sail = fleet({ T, scene, texture, twilight })
 const {emitOuter, bounce, roughStone} = prepareMaterials(scene, town, stage)
+await limewash
+bakeDistrict(scene)
 paintLamplight(scene, town.detail.groups)
 let smoke
 // Every third house keeps a stove. Light them again once the outer streets stand.
@@ -210,6 +214,7 @@ if (progressive) {
   stage('outer foliage')
   await pause()
   emitOuter()
+  bakeDistrict(scene)
   paintLamplight(scene, town.detail.groups)
   lightStoves()
   await linkPrograms(r,scene,cam)

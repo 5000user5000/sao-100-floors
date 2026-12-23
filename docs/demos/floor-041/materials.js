@@ -200,6 +200,7 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
         o.setMatrixAt(i, mt)
         o.setColorAt(i, c)
       })
+      if(geo===cube && cells===plain) o.userData.buildingBox=true
       o.computeBoundingSphere()
       o.matrixAutoUpdate = false
       if (

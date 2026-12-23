@@ -196,7 +196,22 @@ function sanctuary(site) {
     for (const j of [-1,0,1]) ball(gold,j*.22,7.35-.075*Math.abs(j),z+side*.08,.091,.12,.07)
     for (const j of [-1,1]) rod(gold,.064,[j*.72,6.77,z+side*.06],[j*2.33,6.77,z+side*.06])
     box(lapis,side*1.92,7.445,0,4.36,.26,13.1,-side*.416)
-    for(let i=-10;i<=10;i++) rod(teal,.085,[0,8.425,i*.642],[side*3.93,6.69,i*.642])
+    // Glazed pans overlap down the pitch. Retain the dark deck in the gaps.
+    if(site.live){
+      const glaze=[0x175967,0x257683,0x205165,0x337d82,0x205666,0x24697b,0x236578]
+      for(let i=-10;i<10;i++) for(let j=0;j<9;j++){
+        const seed=Math.sin(i*83+j*131+side*11)
+        const at=(u,v,lift)=>{
+          const t=(j+v)/9
+          return [side*t*3.93,8.46-1.735*t+lift,(i+u)*.642]
+        }
+        const pan=Array.from({length:3},(_,row)=>Array.from({length:7},(_,k)=>{
+          const bow=.115*Math.pow(Math.abs(k/3-1),3)
+          return at(k/6,row?1.03+.036*seed:0,bow+[.003,.067+.019*seed,-.022][row])
+        }))
+        site.loft((row,k)=>row===2?0x153545:k===1?0x43888a:glaze[Math.floor((seed+1)*3.49)],pan)
+      }
+    }else for(let i=-10;i<=10;i++) rod(teal,.085,[0,8.425,i*.642],[side*3.93,6.69,i*.642])
     for (const j of [-1,1]) rod(gold,.099,[0,8.43,j*6.55],[side*3.93,6.69,j*6.55])
     cone(gold,0,8.84,side*6.28,.245,1.15)
   }

@@ -1,5 +1,6 @@
 import * as T from './three.module.min.js'
 import { residents, catActions } from './cats.js'
+import {downloadAlbedo} from './assets/materials/building.js'
 import { catalogue, components, previewLibrary } from './assets/registry.js'
 import { detailLevel, edges } from './detail.js'
 import { levelAt } from './assets/vegetation/trees.js'
@@ -84,7 +85,9 @@ function lightStage() {
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = scale*.004
 }
+$('albedo').onclick=()=>downloadAlbedo(active,asset.id+'-'+form)
 function show() {
+  $('albedo').hidden=true
   if (asset.id==='cat') return showCat()
   const distance = Number($('distance').value)
   const lod = !supportsLOD(asset) ? 0 : manual!==-1 ? manual : asset.tree ? levelAt(distance) : detailLevel(asset.id,distance)
@@ -95,6 +98,7 @@ function show() {
   const item = get(asset.id,form,lod)
   if (active) scene.remove(active)
   active = item.model
+  $('albedo').hidden=!active.userData.albedo
   scene.add(active)
   active.traverse(o=>{if(o.isMesh) o.material.wireframe=wire})
   const ref = get(asset.id,form,0).size
