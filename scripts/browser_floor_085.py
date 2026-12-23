@@ -203,7 +203,7 @@ def main():
         # 一出現就在頁面內按下：機器忙時登入動畫可能先自己播完，外部點擊會來不及
         page.wait_for_function("() => { const b = document.querySelector('.sao-ls-skip'); b?.click(); return !!b; }", timeout=15000)
         wait_ready(page)
-        page.keyboard.down("KeyW"); page.wait_for_timeout(800); page.keyboard.up("KeyW")
+        page.keyboard.down("KeyW"); wait_game(page, 0.8); page.keyboard.up("KeyW")
         moved = page.evaluate("Math.hypot(__f085.state.x, __f085.state.y - 14)")
         assert moved > 2, f"W did not move player ({moved})"
         page.goto(base + "?" + pick + "nologin&all=1&debug" + ("&minigames=1" if MG_DIR else ""))
