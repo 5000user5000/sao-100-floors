@@ -66,6 +66,12 @@ def wait_ready(page, url=None):
                 raise
             page.goto(url) if url else page.reload()
 
+def wait_game(page, seconds, until="false"):
+    """等遊戲時間走 seconds 秒，或 until 先成立；牆鐘上限只防卡死，不受機器快慢影響。"""
+    t0 = page.evaluate("__f085.gameTime")
+    page.wait_for_function(f"(end) => __f085.gameTime > end || ({until})", arg=t0 + seconds, timeout=120000)
+
+
 def phase3(page, out):
     """第三階段：對話與跳過、擊倒魔物、破壞右頭封印捲浪、Boss 擊破結算、石脊阻擋。"""
     ev = page.evaluate
@@ -117,14 +123,11 @@ def phase3(page, out):
     assert ev("Math.hypot(__hm.x - __f085.state.x, __hm.y - __f085.state.y) < 3"), "target drifted out of range"
     ev("window.__fl = 0; (function w() { if (window.__hm.flash > 0) window.__fl = 1; if (!window.__fl) requestAnimationFrame(w); })()")
     page.keyboard.press("KeyJ")
-    try:
-        page.wait_for_function("window.__fl === 1 && __hm.hp < __hm.max && !!(__hm.flashMats && __hm.flashMats.length)", timeout=1500)
-    except Exception:
-        pass
+    wait_game(page, 1.5, "window.__fl === 1 && __hm.hp < __hm.max && !!(__hm.flashMats && __hm.flashMats.length)")
     fb = ev("[!!(__hm.flashMats && __hm.flashMats.length), window.__fl === 1, __hm.hp < __hm.max]")
     assert all(fb), f"no hit feedback {fb}"
     for _ in range(16):
-        page.keyboard.press("KeyJ"); page.wait_for_timeout(250)
+        page.keyboard.press("KeyJ"); wait_game(page, 0.25, f"__f085.fight.kills > {k0}")
         if ev("__f085.fight.kills") > k0:
             break
     assert ev("__f085.fight.kills") > k0, "could not kill a mushroom"
@@ -204,6 +207,11 @@ def main():
         assert moved > 2, f"W did not move player ({moved})"
         page.goto(base + "?" + pick + "nologin&all=1&debug" + ("&minigames=1" if MG_DIR else ""))
         wait_ready(page)
+        # 每幀看一次，記下開場字幕真的顯示在畫面上時的內容，與它離進入戰鬥多久（遊戲時間）
+        page.evaluate("""(() => { const el = document.getElementById('subtitle'), w = window.__opening = { engaged: null, text: '', after: null }; (function look() {
+          const f = __f085; if (w.engaged === null && f.fight.tri.engaged) w.engaged = f.gameTime;
+          if (w.engaged !== null && el.classList.contains('on') && f.bossLines.cur && f.bossLines.cur.group === 'opening') { w.text = el.textContent; w.after = f.gameTime - w.engaged; return; }
+          requestAnimationFrame(look); })(); })()""")
         for name, node, yaw, pitch, dist, night in SHOTS:
             page.evaluate(f"""(() => {{ const f = __f085; {node}; f.setNight({str(night).lower()});
               f.state.camYaw += {yaw}; f.state.pitch = {pitch}; f.state.dist = {dist}; }})()""")
@@ -213,8 +221,9 @@ def main():
                 page.screenshot(path=str(out / f"{name}.png"))
         # Boss：接近時咆哮、H 鍵破壞右頭（交戰中）→ 封印捲浪
         assert page.evaluate("__f085.boss.roars") >= 1, "boss did not roar on approach"
-        page.wait_for_timeout(400)
-        assert page.locator("#subtitle.on").count() == 1 and page.evaluate("__f085.bossLines.cur && __f085.bossLines.cur.group") == "opening", "boss opening subtitle missing"
+        page.wait_for_function("__opening.text || (__opening.engaged !== null && __f085.gameTime - __opening.engaged > 2)", timeout=120000)
+        opening = page.evaluate("__opening")
+        assert opening["text"] and opening["after"] <= 2, f"boss opening subtitle missing {opening}"
         if out:
             page.screenshot(path=str(out / "14b-boss-subtitle.png"))
         assert page.evaluate("__f085.fight.tri.engaged"), "boss not engaged in hall"

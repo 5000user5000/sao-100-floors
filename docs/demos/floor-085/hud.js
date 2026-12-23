@@ -68,7 +68,17 @@ export class Hud {
   }
   flash(text) {
     this.toast.textContent = text; this.toast.classList.add('on');
-    clearTimeout(this.tt); this.tt = setTimeout(() => this.toast.classList.remove('on'), 2600);
+    clearInterval(this.ti); this.placeToast(); this.ti = setInterval(() => this.placeToast(), 200);
+    clearTimeout(this.tt); this.tt = setTimeout(() => { this.toast.classList.remove('on'); clearInterval(this.ti); }, 2600);
+  }
+  // 訊息放在小地圖、任務面板、Boss 血條等上方介面的下面；它們的高度會隨文字與畫面方向改變，所以每次量
+  placeToast() {
+    const t = this.toast.getBoundingClientRect(), half = t.width / 2, mid = innerWidth / 2;
+    const above = [...document.querySelectorAll('header.hf,nav.hf>*,aside.hf,#minimap,#bossbar,.th-minimap,.th-hp')].filter((e) => getComputedStyle(e).visibility !== 'hidden').map((e) => e.getBoundingClientRect())
+      .filter((r) => r.width && r.height && r.top < innerHeight / 2 && r.height < innerHeight * 0.45 && r.right > mid - half - 8 && r.left < mid + half + 8);
+    let top = innerHeight * 0.18;
+    for (const r of above.sort((a, b) => a.top - b.top)) if (r.bottom + 8 > top && r.top < top + t.height + 8) top = r.bottom + 8;
+    this.toast.style.top = `${Math.round(top)}px`;
   }
   get open() { return this.overlay.classList.contains('on'); }
   toggleMap(force) {

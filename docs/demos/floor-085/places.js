@@ -156,7 +156,7 @@ export function buildZones(scene, col) {
   const foam = new T.InstancedMesh(new T.SphereGeometry(0.22, 6, 4), new T.MeshBasicMaterial({ color: '#f4ffff' }), 24);
   foam.name = 'foam';
   scene.add(foam);
-  return { troughs, foam };
+  return { troughs, foam, meshes: [...zones, g] };
 }
 
 export function buildCave(scene, col, ground) {

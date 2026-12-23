@@ -718,4 +718,18 @@ test('匯入的本層、別層與共用模組檔案都存在', () => {
   assert.deepEqual(missing, []);
   assert.ok(seen.size > 30);
 });
+test('遠處建築的可見三角形資料與模型一致', () => {
+  const far = JSON.parse(readFileSync(join(DIR, 'models/far-tris.json'), 'utf8')), found = new Set();
+  for (const f of readdirSync(join(DIR, 'models')).filter((f) => /^bld_.*_low\.glb$/.test(f))) {
+    const buf = readFileSync(join(DIR, 'models', f)), g = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)));
+    for (const node of g.nodes) {
+      const d = far[node.name]; if (!d || node.mesh === undefined) continue;
+      found.add(node.name);
+      assert.equal(g.accessors[g.meshes[node.mesh].primitives[0].indices].count, d.tris * 3, `${node.name} 改過模型後要重跑 scripts/bake_floor_085_far.py`);
+      assert.equal(d.seen.length, 8);
+      for (const b of d.seen) assert.equal(Buffer.from(b, 'base64').length, Math.ceil(d.tris / 8));
+    }
+  }
+  assert.deepEqual([...found].sort(), Object.keys(far).sort());
+});
 console.log(`# ${n} tests passed`);

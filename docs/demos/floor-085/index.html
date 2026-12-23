@@ -29,6 +29,7 @@ body.touch #runbtn{display:block;position:fixed;right:28px;bottom:40px;width:72p
 body.touch #help{display:none}
 #toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);padding:10px 22px;font-size:17px;opacity:0;transition:opacity .4s;pointer-events:none;color:#fff7dc}
 #toast.on{opacity:1}
+@media(max-height:520px){#toast{box-sizing:border-box;max-width:calc(100vw - 400px)}}
 #mapview{position:fixed;inset:0;display:none;background:rgba(6,14,20,.82);z-index:20;align-items:center;justify-content:center;gap:18px;padding:16px;box-sizing:border-box}
 #mapview.on{display:flex}
 #bigmap{width:min(78vh,62vw);height:min(78vh,62vw);background:#f8f4e6;border-radius:12px}

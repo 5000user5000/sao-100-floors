@@ -624,7 +624,7 @@ export function buildProps(scene, env, collider, lowSpec) {
     if (routeDist(x, y) < 5 || !ok(x, y, 1)) continue;
     I.add(i % 3 ? 'rock_cluster' : 'rock_spire', x, y, r2() * 6.28, 1.2 + r2() * 1.4);
   }
-  const res = I.build(scene, collider, { solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_boulder', 'rock_spire', 'shrub_lake'], shadow: lowSpec ? false : ['street_lamp', 'stall', 'barrel', 'crate', 'rock_boulder', 'rock_spire', 'rock_cluster'], tag: 'prop', cell: lowSpec ? 60 : 160, whole: lowSpec ? [] : ['street_lamp'] }); // 桌機：全鎮街燈一次畫完
+  const res = I.build(scene, collider, { solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_boulder', 'rock_spire', 'shrub_lake'], shadow: lowSpec ? false : ['street_lamp', 'stall', 'barrel', 'crate', 'rock_boulder', 'rock_spire', 'rock_cluster'], tag: 'prop', cell: lowSpec ? 60 : 160, whole: lowSpec ? [] : ['street_lamp', 'barrel', 'crate', 'bench', 'shrub_flower', 'shrub_round'] }); // 桌機：這幾種不分格，一次畫完
   return res;
 }
 
@@ -706,7 +706,7 @@ export class LampLights {
     scene.add(this.halo);
     this.on = false;
   }
-  set night(on) { this.on = on; this.halo.material.opacity = on ? 0.9 : 0; if (!on) this.lights.forEach((l) => { l.intensity = 0; }); }
+  set night(on) { this.on = on; this.halo.material.opacity = on ? 0.9 : 0; this.halo.visible = on; if (!on) this.lights.forEach((l) => { l.intensity = 0; }); }
   update(p) {
     if (!this.on) return;
     const s = this.spots.map((v) => [v, v.distanceToSquared(p)]).sort((a, b) => a[1] - b[1]);

@@ -9,7 +9,7 @@ import { Life } from './life.js';
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL, LAKE, signedDist } from './data.js';
 import { CAVE_BOX, buildTerrain, buildRoute, buildMist, buildLanternFlowers } from './nature.js';
-import { StaticShadows } from './static-batch.js';
+import { StaticShadows, FarBuildings, FarFolk, FogCull, chunk } from './static-batch.js';
 import { loadEnv, terrainMaterial, worldMaterial, addCameraCut, cutUniforms, Trees, Grass, buildProps, buildTunnel, buildWater, LampLights, mergeGeos, GRASS_HOLES } from './dress.js';
 import { glowTexture } from './kit.js';
 import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
@@ -91,7 +91,8 @@ const t0 = performance.now();
 const env = await loadEnv(lowSpec);
 const terrain = buildTerrain(lowSpec, terrainMaterial(env.ground));
 const water = buildWater(lowSpec);
-scene.add(terrain, buildRoute(env.ground, lowSpec), water);
+const routes = buildRoute(env.ground, lowSpec);
+scene.add(terrain, routes, water);
 // 鏡頭不得低於網格三角面：取所在格四角的最高點
 function meshTop(x, y) {
   const B = CAVE_BOX, fine = x > B.x0 + 14 && x < B.x1 - 14 && y > B.y0 + 14 && y < B.y1 - 14;
@@ -143,11 +144,12 @@ const hallCliffs = buildHallCliffs(scene, cliffKit, lowSpec, collider);
 const fallMats = cliffKit.materials.filter((m) => m.userData.scroll);
 // 湖對岸低矮岩崖（只在桌機；遠景靠霧壓成剪影）
 if (!lowSpec) pieces.push({ at: [NODES[4].x, NODES[4].y], r: 260, list: buildLakeCliffs(scene, cliffKit) });
-pieces.push({ at: [NODES[8].x, NODES[8].y], r: lowSpec ? 90 : 200, list: [...hallSet.meshes, ...hallCliffs.meshes] }, { at: [NODES[6].x, NODES[6].y], r: lowSpec ? 110 : 220, list: [...grottoSet.meshes.filter((m) => !/^gate-.*@(near|mid)/.test(m.name)), ...buildGrottoFerns(scene, env, lowSpec)] },
+pieces.push({ at: [NODES[8].x, NODES[8].y], r: lowSpec ? 90 : 200, list: [...hallSet.meshes, ...hallCliffs.meshes] }, { at: [NODES[6].x, NODES[6].y], r: lowSpec ? 110 : 190, list: [...grottoSet.meshes.filter((m) => !/^gate-.*@(near|mid)/.test(m.name)), ...buildGrottoFerns(scene, env, lowSpec)] },
   { at: [NODES[6].x, NODES[6].y], r: lowSpec ? 80 : 120, list: grottoSet.meshes.filter((m) => /^gate-.*@(near|mid)/.test(m.name)) }); // 門前近中景件只在峽谷內顯示
 const rays = buildGodRays(scene);
 // 門、側件等小零件不投影：省下陰影貼圖的繪製呼叫
 for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh) { o.castShadow = !lowSpec && !/Door|Side|Window|Sign/.test(o.name); o.receiveShadow = true; } });
+const townCasters = []; // [投影的零件, 合併後的網格]
 // 村舍合併（桌機；手機保留逐棟距離剔除以壓三角面）：同材質的房舍零件烘進世界座標合成一個網格（12 棟房原本各自數個繪製呼叫）
 {
   const town = lowSpec ? [] : blds.placed.filter((b) => /^(house-a|house-b|ab|shop|inn|stele|gate|bridge)$/.test(b.kind)), by = new Map(); // R28：流水迴廊拱橋 11 節也一起合併（同材質零件），壓繪製次數
@@ -156,24 +158,23 @@ for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh) { o.castShadow 
     if (!o.isMesh || !o.visible || Array.isArray(o.material) || o.isSkinnedMesh || /Portal|Crystal/.test(o.name) || o.material.transparent) return;
     const names = Object.keys(o.geometry.attributes).filter((k) => !['position', 'normal', 'uv'].includes(k));
     if (names.length || o.morphTargetInfluences) return;
-    const k = grp + o.material.uuid + (o.castShadow ? 's' : '');
-    if (!by.has(k)) by.set(k, { mat: o.material, cast: o.castShadow, gs: [], src: [], grp });
+    const k = grp + o.material.uuid;
+    if (!by.has(k)) by.set(k, { mat: o.material, gs: [], src: [], grp });
     const e = by.get(k); e.gs.push(o.geometry.clone().applyMatrix4(o.matrixWorld)); e.src.push(o);
   });
   for (const e of by.values()) {
     if (e.src.length < 2) continue;
     for (const o of e.src) o.visible = false, o.userData.merged = true;
-    const m = new T.Mesh(mergeGeos(e.gs), e.mat); m.castShadow = e.cast; m.receiveShadow = true; m.name = e.grp === 'bridge' ? 'bridge-merged' : 'town-merged'; m.matrixAutoUpdate = false; scene.add(m);
+    const m = new T.Mesh(mergeGeos(e.gs), e.mat); m.receiveShadow = true; for (const o of e.src) if (o.castShadow) townCasters.push([o, m]); m.name = e.grp === 'bridge' ? 'bridge-merged' : 'town-merged'; m.matrixAutoUpdate = false; scene.add(m);
   }
   for (const b of town) b.merged = true;
 }
 // 不會動的投影物件合批（桌機）：影子不變，只減少陰影貼圖的繪製次數
 if (!lowSpec) {
   const batch = new StaticShadows(scene, sun, NODES);
-  for (const [m, ref] of grottoSet.casters) batch.add(m, ref);
+  for (const [m, ref] of [...grottoSet.casters, ...townCasters]) batch.add(m, ref);
   const still = new Set([...props.meshes, ...pieces.flatMap((p) => p.list)]);
   for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh && o.visible) still.add(o); });
-  for (const o of scene.children) if (/^(town|bridge)-merged$/.test(o.name)) still.add(o);
   for (const m of still) if (m.isMesh && !m.isSkinnedMesh && m.castShadow) batch.add(m);
   batch.build();
 }
@@ -235,6 +236,22 @@ const flies = (() => {
 })();
 const zones = buildZones(scene, collider);
 const cave = buildCave(scene, collider, env.ground);
+pieces.find((p) => p.list.includes(hallSet.meshes[0])).list.push(cave.swirl); // 石廳的漩渦跟石廳一起顯示
+const small = []; // 霧林道的樹根與路樁：140 公尺外只剩兩三個像素又隔著霧，不畫（手機）
+// 手機：橫跨整層或圍著廣場一圈的網格分塊，讓鏡頭外的部分不畫
+if (lowSpec) {
+  for (const m of [...routes.children]) chunk(m, 150);
+  flowers.mesh = chunk(flowers.mesh, 120);
+  const ring = /^(p2-curb|hedge:|plaza-beds$)/;
+  for (const p of pieces) p.list = p.list.map((m) => {
+    if (/^(roots|shroud-posts)$/.test(m.name)) { const g = chunk(m, 60); small.push(g); return g; }
+    return ring.test(m.name) ? chunk(m, 24) : m;
+  });
+}
+const smallCull = new FogCull(small);
+const fogCull = new FogCull([routes, flowers.mesh, flowers.halos, flowers.reflect, ...zones.meshes]);
+const farBuildings = lowSpec && !params.has('nofar') ? new FarBuildings(blds.placed.map((b) => b.g), await (await fetch('./models/far-tris.json')).json()) : null;
+let farFolk = null;
 const foes = new Foes(scene, gl, collider, lowSpec);
 for (const f of foes.list) if (f.kind === 'mushroom' || f.kind === 'treefolk') GRASS_HOLES.push([f.hx, f.hy, f.kind === 'treefolk' ? 4 : 3.2]); // maze/shroud：樹人腳下也壓草
 const boss = new Boss(scene, gl, collider);
@@ -762,6 +779,11 @@ function frame() {
   if (bridgeMerged.length) { const on = Math.hypot(bridgeC.x - camera.position.x, -bridgeC.y - camera.position.z) < scene.fog.far + 60; for (const m of bridgeMerged) m.visible = on; } // R28：合併後的拱橋照舊依距離隱藏
   for (const b of blds.placed) if (!b.merged) b.g.visible = Math.hypot(b.x - camera.position.x, -b.y - camera.position.z) < (lowSpec && b.kind === 'bridge' ? 44 : scene.fog.far + 15); // budget-by-scene：手機流水迴廊只畫近處幾節拱橋
   trees.update(camera, scene.fog.far);
+  fogCull.update(camera.position, scene.fog.far); smallCull.update(camera.position, 140);
+  flowers.reflect.visible &&= flowers.reflect.material.opacity > 0;
+  zones.foam.visible = Math.hypot(camera.position.x - NODES[5].x, -camera.position.z - NODES[5].y + 36) - 50 < scene.fog.far;
+  farBuildings?.update(camera.position);
+  if (lowSpec) { farFolk ||= story.folk?.length && new FarFolk([...Object.values(story.npcs), ...story.folk].map((n) => n.g)); farFolk?.update?.(camera.position); }
   // 霧團逐一繪製（每團一次呼叫）：只畫 180 公尺內，城鎮街景不再算到霧林道的 40 多團
   // 目標卡 shroud P0：近處霧團（22 公尺內）不擋樹人與玩家
   { // 目標卡 shroud P0：最近的樹人背後留一塊亮霧，把輪廓從背景分出來
