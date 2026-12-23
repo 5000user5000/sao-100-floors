@@ -1,6 +1,6 @@
 {
  "license": "CC0 1.0 (Poly Haven, https://polyhaven.com/license)",
- "note": "Poly Haven CC0 textures baked into the GLBs in this folder. hall_wuzi / lantern_song / pavilion_tingfeng / steel_pillar_rock / K02 / K07 / K12 / K13 come from the F046 modular kit (C:\\tools\\f046-kit, built with Blender 4.5); bixi.glb (boss) is built by build_bixi.py v7 (C:\\tools\\f046-boss) and uses no textures — see boss_model. Geometry itself is original procedural work (AI-assisted, curated by @olivervvvv).",
+ "note": "Poly Haven CC0 textures baked into the GLBs in this folder. hall_wuzi / lantern_song / pavilion_tingfeng / steel_pillar_rock / K02 / K07 / K12 / K13 come from the F046 modular kit (built with Blender 4.5); bixi.glb (boss) is built by build_bixi.py v7 and uses no textures — see boss_model. Geometry itself is original procedural work (AI-assisted, curated by @olivervvvv).",
  "assets": [
   {
    "id": "rough_wood",
@@ -333,7 +333,7 @@
   "gate creak sound (court.js doorSound, WebAudio-synthesized filtered brown noise, no audio file)",
   "lantern posts + counting-rod tally carvings (world.js tallyTextures, original): one 0.16 x 1.25 m plain wooden post beside each stone lantern; Song vertical counting-rod numerals 1-6 (6 = horizontal over vertical) shallow-carved on two faces as canvas-generated alphaMap + normalMap decals, ~12 cm tall; replaces the old floating number drum"
  ],
- "kit_models_added_v2": "K09/K10 (court wall + tile cap; also scaled as gatehouse / water-gate copings in court.js), K24/K24_b/K24_c (bamboo variants), K25 (willow), K30 (black pine), K31 (banana) are from the F046 modular kit (C:\\tools\\f046-kit, plant leaf cards re-edited: clean alpha edge, spherical canopy normals, double-sided). Textures listed above. Peach/pear/crabapple (K27-K29) are NOT used in this demo. wall_moongate.glb was removed in the wordless-hall court rebuild (the court has no moon gates).",
+ "kit_models_added_v2": "K09/K10 (court wall + tile cap; also scaled as gatehouse / water-gate copings in court.js), K24/K24_b/K24_c (bamboo variants), K25 (willow), K30 (black pine), K31 (banana) are from the F046 modular kit (plant leaf cards re-edited: clean alpha edge, spherical canopy normals, double-sided). Textures listed above. Peach/pear/crabapple (K27-K29) are NOT used in this demo. wall_moongate.glb was removed in the wordless-hall court rebuild (the court has no moon gates).",
  "boss_model": {
   "file": "bixi.glb",
   "name": "無字碑・贔屓 (floor 46 boss)",

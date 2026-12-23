@@ -36,7 +36,7 @@ float bxBand(float d) {
 }`;
 
 
-// 背甲盾片佈局（v5）：★ 與 C:/tools/f046-boss/scripts/build_bixi.py 的 SC_RM / SC_V / SC_C / scute_field 一致，改一邊要改另一邊。
+// 背甲盾片佈局（v5）：★ 與 build_bixi.py 的 SC_RM / SC_V / SC_C / scute_field 一致，改一邊要改另一邊。
 // 輸入 Blender 平面座標 (x, y)（公尺，-y = 頭），回傳 (盾片編號, 離最近盾縫的距離 m)。0–4 脊盾、5–12 肋盾、100–123 緣盾（100 = 頸盾）。
 const SCUTE_GLSL = /* glsl */`
 const float BX_A = 4.5, BX_C = 5.6, BX_RM = 0.84, BX_NM = 24.0, BX_TAU = 6.28318531;

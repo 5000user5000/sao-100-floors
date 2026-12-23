@@ -58,7 +58,7 @@ export const WATERGATE = { x0: 12, x1: 16, bridgeZ0: 22.4, bridgeZ1: 24.6, outer
 // 玩家開場位置：院門外南側的石板路上
 export const START = { x: 0, z: 38 };
 
-// 臨池雙亭：倚院牆而建，由爬山廊與無字殿相連。照影亭（東院牆，孤石 6 m；boss.md 舊名觀魚亭）、待晴亭（西院牆邊，土丘 4 m；舊名聽雨亭）。
+// 臨池雙亭：倚院牆而建，由爬山廊與無字殿相連。照影亭（東院牆，孤石 6 m）、待晴亭（西院牆邊，土丘 4 m）。
 export const PAV = {
   east: { id: 'east', name: '照影亭', x: 33, z: -8, h: 6, yaw: -Math.PI / 2 },
   west: { id: 'west', name: '待晴亭', x: -34, z: -8, h: 4, yaw: Math.PI / 2 },
