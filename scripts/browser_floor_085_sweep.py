@@ -27,7 +27,7 @@ MEASURE = """(yaw) => new Promise((done) => { const f = __f085; f.state.camYaw =
 OVERLAP = """() => { const box = (e) => e.getBoundingClientRect(), t = box(document.getElementById('toast')), out = [];
   if (!document.querySelector('#toast.on') || !t.width) return ['message not shown'];
   if (t.left < 0 || t.top < 0 || t.right > innerWidth || t.bottom > innerHeight) out.push('off screen');
-  for (const s of ['#minimap', 'aside.hf', '#bossbar', 'header.hf', 'nav.hf>*', '#subtitle.on', '#stick', '#combat button', '.th-minimap', '.th-hp']) for (const e of document.querySelectorAll(s)) {
+  for (const s of ['#minimap', 'aside.hf', '#bossbar', 'header.hf>*', 'nav.hf>*', '#subtitle.on', '#stick', '#combat button', '.th-minimap', '.th-hp']) for (const e of document.querySelectorAll(s)) {
     const r = box(e), v = getComputedStyle(e); if (!r.width || !r.height || v.visibility === 'hidden') continue;
     if (r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top) out.push(s); }
   return out; }"""

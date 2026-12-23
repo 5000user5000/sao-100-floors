@@ -188,7 +188,7 @@ await test('連擊三段倍率遞增，第三段後重新起手；劍技耗 SP �
   p.tick(SKILLS.arc.cd); p.sp = 10; assert.equal(p.skill('leap'), null, 'SP 不足');
   assert.equal(dealDamage(40, 1.5), 60);
 });
-await test('格擋三成傷害且免異常；0.2 秒內起防或出刀為彈開；閃避無敵', () => {
+await test('格擋三成傷害且免異常；0.35 秒內起防或 0.2 秒內出刀為彈開；閃避無敵', () => {
   const p = new PlayerCombat();
   p.guard(true); p.tick(0.5);
   let r = p.incoming({ dmg: 100, status: 'bleed', facingDiff: 0.2 });
@@ -197,6 +197,13 @@ await test('格擋三成傷害且免異常；0.2 秒內起防或出刀為彈開�
   assert.ok(!r.guarded && r.dmg === 100 && p.status.bleed === STATUS.bleed.dur, '背對不能擋');
   const q = new PlayerCombat(); q.tick(1); q.guard(true); q.tick(GUARD.parry - 0.05);
   assert.ok(q.incoming({ dmg: 100, facingDiff: 0 }).parried); assert.equal(q.hp, PLAYER.hp);
+  const deg = (d) => (d * Math.PI) / 180;
+  const at = (act, wait, d) => { const c = new PlayerCombat(); c.tick(1); c[act](true); c.tick(wait); return c.incoming({ dmg: 100, facingDiff: deg(d) }); };
+  assert.ok(at('guard', 1, 100).guarded, '側面 100 度擋得到');
+  const back = at('guard', 1, 120); assert.ok(!back.guarded && back.dmg === 100, '120 度擋不到');
+  assert.ok(at('guard', 0.3, 0).parried, '起防 0.30 秒彈開');
+  const late = at('guard', 0.4, 0); assert.ok(!late.parried && late.guarded, '起防 0.40 秒只算格擋');
+  assert.ok(at('attack', 0.15, 70).parried && !at('attack', 0.3, 0).parried && !at('attack', 0.1, 100).parried, '出刀彈開維持 0.2 秒、75 度');
   const w = new PlayerCombat(); w.tick(1); w.attack(); w.tick(0.1);
   assert.ok(w.incoming({ dmg: 100, facingDiff: 0 }).parried, '出刀彈開');
   assert.ok(!w.incoming({ dmg: 100, facingDiff: 0, parryable: false }).parried);

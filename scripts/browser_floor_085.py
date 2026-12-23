@@ -200,7 +200,8 @@ def main():
         page.on("request", lambda r: "/shared/minigames/" in r.url and mg_requests.append(r.url))
         # LINK START + SKIP
         page.goto(base)
-        page.locator(".sao-ls-skip").click(timeout=15000)
+        # 一出現就在頁面內按下：機器忙時登入動畫可能先自己播完，外部點擊會來不及
+        page.wait_for_function("() => { const b = document.querySelector('.sao-ls-skip'); b?.click(); return !!b; }", timeout=15000)
         wait_ready(page)
         page.keyboard.down("KeyW"); page.wait_for_timeout(800); page.keyboard.up("KeyW")
         moved = page.evaluate("Math.hypot(__f085.state.x, __f085.state.y - 14)")

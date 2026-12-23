@@ -24,7 +24,8 @@ export const SKILLS = {
   leap: { name: '音速衝擊', sp: 35, cd: 6, hits: [3.2], dur: 0.55, reach: 3.6, dash: 7 },
 };
 export const DODGE = { cd: 0.8, dur: 0.35, dist: 6 };
-export const GUARD = { arc: (75 * Math.PI) / 180, chip: 0.3, parry: 0.2 };
+// 格擋：正面左右各 110 度，起防 0.35 秒內為彈開；出刀彈開另計，維持較窄的 75 度與 0.2 秒
+export const GUARD = { arc: (110 * Math.PI) / 180, chip: 0.3, parry: 0.35, attackArc: (75 * Math.PI) / 180, attackParry: 0.2 };
 export const STATUS = {
   bleed: { name: '出血', dur: 6, dps: 14 },
   stun: { name: '暈眩', dur: 1 },
@@ -91,10 +92,9 @@ export class PlayerCombat {
   incoming({ dmg, status = null, facingDiff = 0, parryable = true, guardable = true }) {
     if (this.dead) return { dmg: 0, ignored: true };
     if (this.iframe > 0) return { dmg: 0, dodged: true };
-    const facing = facingDiff <= GUARD.arc;
-    const guardOk = guardable && facing && this.guarding;
+    const guardOk = guardable && facingDiff <= GUARD.arc && this.guarding;
     const parryByGuard = guardOk && this.t - this.guardSince <= GUARD.parry;
-    const parryByAttack = parryable && facing && this.t - this.attackSince <= GUARD.parry;
+    const parryByAttack = parryable && facingDiff <= GUARD.attackArc && this.t - this.attackSince <= GUARD.attackParry;
     if (parryable && (parryByGuard || parryByAttack)) return { dmg: 0, parried: true };
     if (guardOk) { const d = Math.round(dmg * GUARD.chip); this.hurt(d); return { dmg: d, guarded: true }; }
     this.hurt(dmg);
