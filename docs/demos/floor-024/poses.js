@@ -442,7 +442,11 @@ export function createPoser(body, hero, {sole}) {
       }
       if (least === over) return;
       const was = low.sub(from), length = was.length();
-      const now = was.clone().addScaledVector(sky.set(0,1,0).applyQuaternion(spin),over-least).setLength(length);
+      // To the height it needs, along the way it already leans; what hangs straight down would not move otherwise.
+      sky.set(0,1,0).applyQuaternion(spin);
+      const down = was.dot(sky), goal = clamp(down+over-least,-length,length), side = was.clone().addScaledVector(sky,-down);
+      if (side.lengthSq() < 1e-8) side.set(0,0,-1).addScaledVector(sky,sky.z);
+      const now = side.setLength(Math.sqrt(Math.max(0,length*length-goal*goal))).addScaledVector(sky,goal);
       bone.quaternion.premultiply(q0(bone,new T.Quaternion().setFromUnitVectors(was.normalize(),now.normalize())));
     }
   }

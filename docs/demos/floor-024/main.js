@@ -703,8 +703,35 @@ const nearLayer = createNearLayer({scene,camera});
   const offset = new T.Vector3();
   let zone, onRoad = false;
   const castSolids = rayHit;
-  let bow = 0, over = 0, wide = 0;
-  const raised = new T.Vector3(), tried = new T.Vector3();
+  // With a wall close behind the camera the hero would drop out of the bottom of the picture, and a roll brings him lower still.
+  // In a fight the camera therefore looks down as he nears the wall, so little is left to turn in the roll itself: to 50 degrees
+  // at most, or the enemy would be lost, and at an even pace. The view gains in width what is then still missing.
+  const deg = Math.PI/180, lowest = 50*deg, widest = 44*deg, pace = 110*deg;
+  let look = null, wide = 0;
+  const ahead = new T.Vector3();
+  function watchHero(dt, up) {
+    const p = player.position, {yaw} = actions, {rolling} = fight, half = baseFov*deg/2;
+    const still = Math.min(-Math.asin(T.MathUtils.clamp(camera.getWorldDirection(ahead).y,-1,1)),Math.max(lowest,up));
+    const back = (camera.position.x-p.x)*Math.cos(yaw)-(camera.position.z-p.z)*Math.sin(yaw), high = camera.position.y-p.y;
+    // Head and upper body as they are in a roll, nearer to the wall than he stands. The feet too while there is room for them.
+    const body = Math.atan2(high-.4,back-.45)+2*deg, feet = rolling && back > 1.5 ? Math.atan2(high,back-.8)+2*deg : 0;
+    const edge = rolling || fight.engaged ? Math.max(body,feet) : 0;
+    // The upper edge stays within 12 degrees of level, where an enemy a sword's length away still shows.
+    const span = T.MathUtils.clamp((edge-12*deg)/2,half,widest);
+    const aim = Math.max(still,Math.min(edge-span,lowest)), more = T.MathUtils.clamp(edge-aim,span,widest)-half;
+    if (look === null && aim === still && !wide && !more) return;
+    look ??= still;
+    look += T.MathUtils.clamp(aim-look,-pace*dt,pace*dt);
+    wide += T.MathUtils.clamp(more-wide,-pace/2*dt,pace*dt);
+    if (aim === still && Math.abs(look-still) < 1e-4 && !wide) { look = null; return; }
+    // Close above him the way to the target says little about where the camera looks, so its own direction takes over there.
+    ahead.set(target.x-camera.position.x,0,target.z-camera.position.z);
+    const own = 2*Math.max(0,.8-ahead.length());
+    ahead.x -= own*Math.cos(yaw);
+    ahead.z += own*Math.sin(yaw);
+    ahead.normalize().multiplyScalar(Math.cos(look)).setY(-Math.sin(look));
+    camera.lookAt(ahead.add(camera.position));
+  }
   function follow(dt) {
     const p = player.position, {yaw} = actions;
     if (dt) fight.step(actions);
@@ -714,42 +741,19 @@ const nearLayer = createNearLayer({scene,camera});
     const far = 5.8-1.3*fight.focus;
     // Dragging up and down swings the camera over or under the hero (actions.tilt); 0.105 rad is the old 6-degree view.
     const up = .105+actions.tilt;
-    const seat = (out, up) => out.set(far*Math.cos(up)*Math.cos(yaw),.61+far*Math.sin(up)-far*Math.sin(.105),-far*Math.cos(up)*Math.sin(yaw));
-    // With a wall right behind there is no room to see a roll, so the camera climbs over him as far as it must, and comes down slowly.
-    let lift = 0;
-    if (fight.rolling) {
-      const room = by => fitCamera(target,seat(raised,up+by),castSolids,foes.foes?.all,tried).distanceTo(p);
-      let most = 0;
-      for (let by = over; most < 3.4 && by < 1.1; by += .2) {
-        const have = room(by);
-        if (have > most+.1) { most = have; lift = by; }
-      }
-    }
-    over += (lift-over)*(1-Math.exp(-dt*(lift > over ? 12 : 1.5)));
-    fitCamera(target,seat(offset,Math.min(1.35,up+over)),castSolids,foes.foes?.all,camera.position);
+    offset.set(far*Math.cos(up)*Math.cos(yaw),.61+far*Math.sin(up)-far*Math.sin(.105),-far*Math.cos(up)*Math.sin(yaw));
+    fitCamera(target,offset,castSolids,foes.foes?.all,camera.position);
     camera.lookAt(target);
-    // A wall behind the camera brings it nearer, and a hero who rolls towards it would leave the picture at the bottom:
-    // so it looks down as far as his feet need, and up again slowly afterwards.
-    const near = Math.max(.35,Math.hypot(camera.position.x-p.x,camera.position.z-p.z)-.8), feet = Math.atan2(camera.position.y-p.y,near);
-    const pitch = -Math.asin(T.MathUtils.clamp(camera.getWorldDirection(direction).y,-1,1));
-    const down = fight.rolling ? T.MathUtils.clamp(feet+.03-camera.fov*Math.PI/360-pitch,0,.9) : 0;
-    bow += (down-bow)*(1-Math.exp(-dt*(down > bow ? 14 : 2)));
-    if (bow > .001 || over > .01) {
-      // Above him the way to the target says little about where the camera looks, so its own direction takes over there,
-      // and it stops short of straight down: otherwise the picture would turn over.
-      const x = target.x-camera.position.x, z = target.z-camera.position.z, own = 2*Math.max(0,.8-Math.hypot(x,z));
-      const aim = Math.min(pitch+bow,Math.max(1.5,up));
-      direction.set(x-own*Math.cos(yaw),0,z+own*Math.sin(yaw)).normalize().multiplyScalar(Math.cos(aim));
-      direction.y = -Math.sin(aim);
-      camera.lookAt(raised.copy(camera.position).add(direction));
+    // In a fight every hand's breadth counts, so with its back to a wall the camera stands closer to it.
+    const near = Math.hypot(camera.position.x-p.x,camera.position.z-p.z);
+    if (near < 1.2 && (fight.rolling || fight.engaged)) {
+      ahead.set(Math.cos(yaw),0,-Math.sin(yaw));
+      camera.position.addScaledVector(ahead,Math.max(0,Math.min(.2,rayHit(camera.position,ahead,.5)-.13))*Math.min(1,(1.2-near)*2));
     }
-    // Under low eaves it cannot climb far enough either, and the view widens a little.
-    const more = fight.rolling ? T.MathUtils.clamp((3.4-camera.position.distanceTo(p))*12,0,10) : 0;
-    wide += (more-wide)*(1-Math.exp(-dt*(more > wide ? 12 : 2)));
-    if (wide < .01) wide = 0;
+    watchHero(dt,up);
     camera.position.add(fight.kick);
     // The shake of a blow, still during the close-up of a burst and with the book open; the FOV punch of a strong blow.
-    const held = fight.cinema?.phase === 'cut' || book.open, shook = feel.shake.step(dt,held), fov = baseFov+wide-(held ? 0 : feel.punch.step(dt));
+    const held = fight.cinema?.phase === 'cut' || book.open, shook = feel.shake.step(dt,held), fov = baseFov+(held ? 0 : wide*2/deg-feel.punch.step(dt));
     if (!held && feel.shake.trauma > 0) { camera.position.x += shook.x; camera.position.y += shook.y; camera.position.z += shook.z; camera.rotateZ(shook.roll); }
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (fight.cinema?.phase === 'cut' && !book.open) closeUp(fight.cinema.share);
