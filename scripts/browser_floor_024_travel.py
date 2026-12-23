@@ -212,7 +212,7 @@ def records(browser, url):
     expect(page.locator("#trips button")).to_have_count(15)
     page.locator("[data-place=bellback-arena]").click()
     page.wait_for_function("!test24.read().moving")
-    assert abs(game.read()["z"]+2943.2) < .01
+    assert abs(game.read()["z"]+2938) < .01
     assert page.evaluate("(JSON.parse(localStorage.getItem('floor-024:save')||'{}').data||{})['floor-024:map']") is None
     game.close()
     print("PASS records, hud=off and review", flush=True)

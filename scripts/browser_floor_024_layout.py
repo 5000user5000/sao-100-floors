@@ -1,4 +1,4 @@
-"""Phone layouts: the quest box never covers the minimap, and a notch pushes the corner controls inward."""
+"""Phone layouts: the quest box never covers the minimap, and a notch pushes the corner controls inward, and there is one photo button."""
 
 SIZES = ((844,390),(915,412),(932,430),(390,844))
 RECT = """s => { const e = document.querySelector(s); if (!e || e.hidden || !e.offsetWidth) return null;
@@ -21,6 +21,8 @@ def run(session):
             assert not touches(box,page.evaluate(RECT,"#minimap")), f"{width}x{height}: the quest box covers the minimap {box}"
             assert box[0] >= 0 and box[2] <= width and box[3] <= height, f"{width}x{height}: the quest box leaves the screen {box}"
             assert not touches(box,page.evaluate(RECT,".gp-phone")) or height > width, f"{width}x{height}: the photo button covers the quest box {box}"
+            shown = page.evaluate("[...document.querySelectorAll('.gp-desk,.gp-phone')].filter(e => e.offsetWidth).map(e => e.className)")
+            assert shown == ["gp-phone"], f"{width}x{height}: a touch screen shows one photo button, the round one, not {shown}"
             if height < width:
                 # The page writes its own lines again on every frame, so the long text goes in a line of its own for a moment.
                 left, row = page.evaluate("""text => { const a = document.querySelector('aside'), more = a.appendChild(document.createElement('div')), s = getComputedStyle(a);
