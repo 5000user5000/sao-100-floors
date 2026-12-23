@@ -6,7 +6,7 @@ import { heroes } from '../docs/demos/floor-024/combat-data.js';
 import { createSkillSystem } from '../docs/demos/floor-024/skill-system.js';
 
 const memory = (start = {}) => { const d = new Map(Object.entries(start)); return {getItem:k => d.get(k) ?? null,setItem:(k,v) => d.set(k,v),data:d}; };
-const pick = (way, slot) => heroes.kirito.skills.slice(4).find(s => sourceOf(s.id) === way && (!slot || s.slot === slot));
+const pick = (way, slot) => heroes.kirito.skills.slice(4).find(s => !s.starter && sourceOf(s.id) === way && (!slot || s.slot === slot));
 function make(store = memory(), at = {yard:true,beaten:false}) {
   const told = [], lent = [];
   const mastery = createMastery({heroes,store:() => store});

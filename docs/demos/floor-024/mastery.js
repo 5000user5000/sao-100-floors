@@ -8,7 +8,8 @@ const olderKeys = ['learned','loadout','growth','flags','story','map'];
 
 export function createMastery({heroes, store}) {
   const id = (hero, skill) => hero+':'+skill;
-  const starters = new Set(Object.entries(heroes).flatMap(([hero,spec]) => spec.skills.slice(0,4).map(s => id(hero,s.id))));
+  // Read live: a hero may join the tables after this record (Yuuki is enlisted when the party is built).
+  const starters = {has:key => { const [hero,skill] = key.split(':'); return Boolean(heroes[hero]?.skills.some((s,i) => s.id === skill && (i < 4 || s.starter))); }};
   const skillOf = (hero, skill) => heroes[hero]?.skills.find(s => s.id === skill);
   let record = null;
   try {

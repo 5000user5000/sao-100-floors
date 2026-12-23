@@ -87,7 +87,7 @@ def run(opened):
 
     # What the mast, its lamps and the snow add to a frame, shadows included: the phone and the laptop budget are 50,000 and 120,000 for a view.
     FRAME = """async () => {
-      const w = test24.winterScene, x = test24.xmas, mine = [w.group, w.tree, w.flakes, x.group];
+      const w = test24.winterScene, x = test24.xmas, mine = [w.group, w.tree, x.group, ...(test24.nearLayer.layer ? [test24.nearLayer.layer.group] : [])];
       const frame = () => new Promise(done => { window.samples = []; (function wait() { samples.length > 2 ? done(samples.at(-1)) : requestAnimationFrame(wait); })(); });
       const whole = await frame(), upd = w.update, xupd = x.update, was = mine.map(o => o.visible);
       w.update = () => {}; x.update = () => {};

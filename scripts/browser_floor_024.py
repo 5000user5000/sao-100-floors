@@ -3,6 +3,7 @@
 Each scripts/browser_floor_024_<module>.py adds its own checks in run(session), where
 session(**context options) opens a ready page with window.test24 and fails on page errors."""
 import argparse
+import os
 from base64 import b64decode
 from contextlib import contextmanager
 from functools import partial
@@ -14,6 +15,9 @@ from threading import Thread
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+# The shared minigames before they are upstream: F024_MINIGAMES=<folder> serves it under /shared/minigames/ and turns
+# minigame-flag.js on in the test pages only. Without it the flag stays as committed and the minigames module skips.
+MG_DIR = os.environ.get("F024_MINIGAMES")
 MAIN = ROOT / "docs/demos/floor-024/main.js"
 
 
@@ -22,6 +26,30 @@ class Server(ThreadingHTTPServer):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".mjs": "text/javascript"}  # the shared modules; Windows may not know it
+
+    def translate_path(self, path):
+        p = path.split("?")[0]
+        if MG_DIR and p.startswith("/shared/minigames/"):
+            return os.path.join(MG_DIR, p[len("/shared/minigames/"):])
+        return super().translate_path(path)
+
+    def do_GET(self):
+        # The opening of LINK START is skipped in test pages, except where ?login asks for it.
+        path = self.path.split("?")[0]
+        if path.rstrip("/").endswith("floor-024") or path.endswith("floor-024/index.html"):
+            page = (ROOT / "docs/demos/floor-024/index.html").read_bytes().decode("utf8")
+            if "login" not in self.path.split("?", 1)[-1].replace("nologin", ""):
+                page = page.replace("<title>", "<script>window.floor024NoLogin = true</script><title>", 1)
+            body = page.encode("utf8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        super().do_GET()
+
     def log_message(self, *args):
         pass
 
@@ -33,8 +61,9 @@ def instrument(route):
     ).replace("frame(performance.now());", """
       window.test24 = {
         player: player.position, camera, actions, hud, solids, Raycaster: T.Raycaster, foes, vitals,
-        wilds, townLife, herbs, herbalist, chests, rulers, pets, stand:(x,z,y)=>footing({city,land})(x,z,y), quest, progress, growth, bag, loot, scene, music, ambient, sound, wallet, shop, gear, smithy, gearHouses, city, items, menu, settings, travel, winter, status, sail, crabLead, winterScene, xmas, snowCover, mastBlock,
+        wilds, townLife, herbs, herbalist, life, chests, rulers, pets, stand:(x,z,y)=>footing({city,land})(x,z,y), quest, progress, growth, bag, loot, scene, music, ambient, sound, wallet, shop, gear, smithy, gearHouses, city, items, menu, settings, travel, winter, status, sail, crabLead, winterScene, nearLayer, xmas, snowCover, mastBlock,
         get board(){ return dayBoard; },
+        get groupPhoto(){ return groupPhoto; },
         hours(){ return clock.time.hours; },
         get fight(){ return typeof fight === 'undefined' ? null : fight; },
         teleport(x,z){ player.position.set(x,.8,z); },
@@ -73,6 +102,8 @@ def opened(browser, url, **options):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
     page.route("**/floor-024/main.js", instrument)
+    if MG_DIR:
+        page.route("**/floor-024/minigame-flag.js", lambda route: route.fulfill(status=200, content_type="text/javascript", body="export const minigames = true;"))
     waiting, broken = [], []  # for the message only: leaving a page cancels requests too
     page.on("request", lambda r: waiting.append(r.url))
     for done in ("requestfinished", "requestfailed"):

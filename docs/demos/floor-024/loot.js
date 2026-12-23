@@ -26,6 +26,7 @@ export function createLoot(scene, bag) {
       mesh.setMatrixAt(i,dummy.matrix);
       mesh.setColorAt(i,piece.rare ? colors.rare : colors.common);
     }
+    mesh.visible = list.length > 0;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }

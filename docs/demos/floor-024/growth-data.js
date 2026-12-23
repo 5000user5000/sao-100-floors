@@ -1,6 +1,6 @@
 // Experience and health by level: systems/CORE_MECHANICS_SPEC.md and floors/floor-024/system-design.md (growth chapter). No DOM and no Three.js here.
 export const start = 38, top = 100, lastHit = 1.15, guardFactor = 3;
-export const perLevel = {str:1,agi:1}; // stored and shown; not used in combat yet (provisional, waits for #315)
+export const perLevel = {str:1,agi:1}; // old save fields only: STR and AGI in play come from stats() in combat-edge.js
 
 export const expToNext = level => Math.round(120*level**1.85);
 export const hpMax = level => Math.round(342+(level-1)*128.356+(level-1)**1.52*5.8);
@@ -12,7 +12,9 @@ export function decay(player, monster) {
 }
 
 export const rareFactor = 3; // the gold perch, ecology.md
-export const monsterExp = (level, kind) => Math.round(expToNext(level)/100)*(kind === 'guard' ? guardFactor : kind === 'goldperch' ? rareFactor : 1);
+// killRate: this floor pays 1.6 times the spec base a kill, so Lv.38→45 takes about 2.5 hours of play (scripts/sim_floor_024_economy.mjs). Provisional.
+export const killRate = 1.6;
+export const monsterExp = (level, kind) => Math.round(Math.round(expToNext(level)/100)*killRate)*(kind === 'guard' ? guardFactor : kind === 'goldperch' ? rareFactor : 1);
 
 // The floor guardian: twenty times what a monster of its level gives, and less each time it is beaten again (system-design.md).
 export const bossFactor = 20, bossLevel = 45, repeats = [1,.5,.25,.1];

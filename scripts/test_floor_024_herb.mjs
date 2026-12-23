@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createCity } from '../docs/demos/floor-024/city-map.js';
-import { createWallet } from '../docs/demos/floor-024/wallet.js';
+import { createWallet, startCol } from '../docs/demos/floor-024/wallet.js';
+// New wallets start with startCol (no save); these tests begin from an empty wallet.
+const emptyWallet = store => { const w = createWallet(store); w.spend(startCol); return w; };
 import { createLocalBag } from '../docs/demos/floor-024/bag.js';
 import { createVitals } from '../docs/demos/floor-024/vitals.js';
 import { createItems } from '../docs/demos/floor-024/items.js';
@@ -20,7 +22,7 @@ const memory = () => { const data = new Map(); return {getItem:k => data.get(k) 
 const at = (h = 12, d = 19) => new Date(2026,11,d,h,0,0);
 
 function make(extra = {}) {
-  const store = extra.store ?? memory(), bag = createLocalBag({store}), wallet = createWallet(store), vitals = createVitals({max:1000}), said = [], picked = [];
+  const store = extra.store ?? memory(), bag = createLocalBag({store}), wallet = emptyWallet(store), vitals = createVitals({max:1000}), said = [], picked = [];
   const clock = {date:extra.now ?? at(12),hours:extra.hours ?? 12,hp:1000,winter:Boolean(extra.winter),low:true,busy:false};
   const herb = createHerbs({store,bag,wallet,sfx:{play() {}},hours:() => clock.hours,winter:() => clock.winter,low:() => clock.low,busy:() => clock.busy,hurt:() => clock.hp,
     say:t => said.push(t),picked:(item,info) => picked.push([item,info]),now:() => clock.date,inject:{bar:extra.bar}});
@@ -254,7 +256,7 @@ test('drinking: a cure needs the ailment, a buff does not stack and its draught 
   for (const id of Object.keys(buffs)) assert.ok(buffs[id].name && buffs[id].glyph);
 });
 
-test('a herb commission counts only plants picked after it was taken, at the hour it asks, and the bought ones do not', () => {
+test('a herb commission counts only plants picked after it was taken, at the hour it asks, and the bought ones do not', async () => {
   const store = memory(), bag = createLocalBag({store}), got = [];
   let date = at(12);
   const board = createBoard({store,bag,grant:r => got.push(r),now:() => date,sfx:{play() {}}});
@@ -276,7 +278,9 @@ test('a herb commission counts only plants picked after it was taken, at the hou
   assert.equal(board.describe(night).ready,false);
   board.picked('herb-moon-eye',{night:true});
   assert.equal(board.describe(night).ready,true);
-  assert.ok(board.deliver('deliver:0'));
+  assert.equal(board.deliver('deliver:0'),false,'handed in at the board');
+  board.open(); board.choose('card:'+board.cards.indexOf(night)); board.choose('deliver');
+  await board.settled;
   assert.equal(bag.count('herb-moon-eye'),0);
   assert.equal(got.at(-1).col,280);
 });

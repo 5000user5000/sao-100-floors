@@ -5,7 +5,7 @@ import { notes, sources } from './skill-notes.js';
 
 const calming = 480; // steps after the last blow
 const kinds = {dash:'突進',main:'主力',guard:'防守',burst:'大招'};
-const cooldowns = {dash:'6 秒',main:'4 秒',guard:'放下後 1 秒',burst:'集滿能量'};
+const cooldowns = {dash:'6 秒',main:'4 秒',guard:'放下後 1 秒',burst:'集滿能量，施放前有招式特寫'};
 
 // Why a hero cannot change skills: `since` steps after the last blow, or inside a match with this name.
 export function refusal(since, match = '') {
@@ -31,7 +31,7 @@ export function createBook({heroes, loadout, blocked, equip, room = () => 0, mas
   const current = hero => heroes[hero].skills.find(s => s.id === chosen) ?? worn(hero);
   return {
     get open() { return open; },
-    toggle(hero) { open = !open; if (open) pick(hero,worn(hero).id); },
+    toggle(hero) { if (!open) pick(hero,worn(hero).id); open = !open; },
     close() { const was = open; open = false; return was; },
     // Another hero shows the same slot.
     slot(hero, to) { if (!slots.includes(to)) return false; pick(hero,worn(hero,to).id); },

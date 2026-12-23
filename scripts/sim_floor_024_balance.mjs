@@ -17,6 +17,7 @@
 // 7. 賣素材：收集委託需要的先留著，其餘依 sells 價由高到低賣，受每日 budget 上限。
 // 8. Boss：Lv.≥ bossTry（預設 42）的那天，或第 7 天，花 8 分鐘挑戰並首殺（不模擬失敗）。
 // 9. 最後一擊一律是玩家（單人）。
+import { startCol } from '../docs/demos/floor-024/wallet.js';
 import { start, expToNext, killExp, bossExp } from '../docs/demos/floor-024/growth-data.js';
 import { table, roll, bossFirst, rollBoss } from '../docs/demos/floor-024/drops-data.js';
 import { consumables, stores, inn, budget, sells } from '../docs/demos/floor-024/shop-data.js';
@@ -27,7 +28,9 @@ const arg = (name, fallback) => { const i = process.argv.indexOf('--'+name); ret
 const days = arg('days',7), minutes = arg('minutes',40), dps = arg('dps',260), seed = arg('seed',24), bossTry = arg('boss',42);
 const json = process.argv.includes('--json');
 const A = {gap:12, travel:60, potionEvery:5, bossPotions:6, keep:6, bossSeconds:480,
-  card:{patrol:240,talk:120,search:150,collect:40,defeat:0}};
+  card:{patrol:240,talk:120,search:150,collect:40,defeat:0,pick:150,gather:300}};
+// 未列的委託類型以 120 秒計，避免累計時間變成 NaN。
+const cardSeconds = type => A.card[type] ?? 120;
 
 let s = seed >>> 0;
 const random = () => { s = (s*1664525+1013904223) >>> 0; return s/2**32; };
@@ -38,7 +41,7 @@ const sunken = ['slime','slime','goblin','goblin','guard','perch'];
 const kindOf = id => ({crab:'crab',perch:'perch',wolf:'wolf',slime:'slime',goblin:'goblin',guard:'guard'})[id];
 const foe = id => { const f = foes[id]; if (!f) throw Error('foe-data 沒有 '+id); return f; };
 
-const player = {level:start, exp:0, col:0, bag:{}, potions:0, done:new Set(), kills:0, seconds:0, boss:null};
+const player = {level:start, exp:0, col:startCol, bag:{}, potions:0, done:new Set(), kills:0, seconds:0, boss:null};
 const add = (id, n = 1) => { player.bag[id] = (player.bag[id]||0)+n; };
 const gain = n => {
   player.exp += n;
@@ -87,7 +90,7 @@ for (let day = 1; day <= days; day++) {
       player.bag[item] -= need;
     }
     if (t.type === 'defeat') { const k = t.params.kind[0]; for (let i = 0; i < t.params.count[0]; i++) { left -= foe(k).health/dps+A.gap; player.seconds += foe(k).health/dps+A.gap; kill(k,log,day); } }
-    left -= A.card[t.type]; player.seconds += A.card[t.type];
+    left -= cardSeconds(t.type); player.seconds += cardSeconds(t.type);
     if (!player.done.has(id)) {
       player.done.add(id); player.col += t.reward.col; log.in += t.reward.col; log.boardCol += t.reward.col;
       add(t.reward.item, t.reward.n); gain(boardExp); log.exp += boardExp; mark(day);

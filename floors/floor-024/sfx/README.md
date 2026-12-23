@@ -70,16 +70,16 @@
 
 ## 怪物音效
 
-| 怪物 | 預警 | 攻擊／技能 | 受擊或倒下 |
-| --- | --- | --- | --- |
-| 鋸額澤蟹 | `crab-warn` 1.60 秒：泡泡泥面加螯擦 | `crab-charge` 0.72 秒：低衝刺與濕碎泥 | `crab-hit` 0.34 秒：硬殼短裂擊 |
-| 裂帆鱸 | `perch-warn` 1.80 秒：收窄 V 波低鳴 | `perch-leap` 0.86 秒：躍水上撲與落水爆聲 | `perch-hit` 0.40 秒：濕鰭皮質擊 |
-| 蘆影狼 | `wolf-growl` 1.10 秒：群體低吼合成 | `wolf-leap` 0.64 秒：壓低衝音與爪落 | `wolf-hit` 0.32 秒：短毛面衝擊 |
-| 潮凝 | `slime-warn` 1.20 秒：液態膨脹脈動 | `slime-slam` 0.92 秒：落地重拍與濺液 | `slime-hit` 0.38 秒：濕彈抖動 |
-| 拾閘族 | `goblin-taunt` 0.76 秒：無語言粗啞挑釁 | `goblin-throw` 0.58 秒：旋轉投物嘯聲 | `goblin-hit` 0.28 秒：乾燥布甲打擊 |
-| 鏽閘衛 | `guard-warn` 1.35 秒：金屬齒輪低頻蓄力 | `guard-punch` 0.82 秒：重拳滑輪與落點 | `guard-hit` 0.46 秒：鏽甲悶響 |
+| 怪物 | 預警 | 攻擊／技能 |
+| --- | --- | --- |
+| 鋸額澤蟹 | `crab-warn` 1.60 秒：泡泡泥面加螯擦 | `crab-charge` 0.72 秒：低衝刺與濕碎泥 |
+| 裂帆鱸 | `perch-warn` 1.80 秒：收窄 V 波低鳴 | `perch-leap` 0.86 秒：躍水上撲與落水爆聲 |
+| 蘆影狼 | `wolf-growl` 1.10 秒：群體低吼合成 | `wolf-leap` 0.64 秒：壓低衝音與爪落 |
+| 潮凝 | `slime-warn` 1.20 秒：液態膨脹脈動 | `slime-slam` 0.92 秒：落地重拍與濺液 |
+| 拾閘族 | `goblin-taunt` 0.76 秒：無語言粗啞挑釁 | `goblin-throw` 0.58 秒：旋轉投物嘯聲 |
+| 鏽閘衛 | `guard-warn` 1.35 秒：金屬齒輪低頻蓄力 | `guard-punch` 0.82 秒：重拳滑輪與落點 |
 
-怪物受擊音可疊加但每次最多 4 聲；預警與攻擊同一招只觸發一次，且預警音不可被持續戰鬥音遮住。
+預警與攻擊同一招只觸發一次，且預警音不可被持續戰鬥音遮住。怪物受擊、倒下與 Boss 招式改用下方「戰鬥音效（SoundForge）」的錄製檔。
 
 ## 腳步聲
 
@@ -102,11 +102,12 @@
 | `duel-win.json` | 決鬥勝：三和弦短終止，0.72 秒 |
 | `duel-lose.json` | 決鬥負：低落雙音，0.60 秒 |
 | `ferry-whistle.json` | 渡船出發：兩頻合成汽笛，0.95 秒；只在安全區事件觸發 |
-| `boss-warning.json` | Boss 攻擊前：三段金屬節拍與水氣提示，0.78 秒 |
-| `boss-phase-shift.json` | 階段轉換：低吼、閘葉磨轉、水流抬升，1.80 秒 |
-| `boss-defeat.json` | Boss 倒下：甲殼落下後加低沉鐘尾，2.60 秒 |
 
-劇情提示音量約 0.08–0.22。Boss 預警與階段音必須優先於 BGM；預警不得被壓過受擊 SFX，倒下後 1 秒再進勝利曲。
+劇情提示音量約 0.08–0.22。
+
+## 戰鬥音效（SoundForge）
+
+打擊（依怪物材質）、爆擊、MISS、被擊、彈刀、格擋、擊倒、三位角色的劍技揮砍與突刺、蓄力、爆發技切入與收尾，以及 Boss 撞鐘背甲的預警、招式、水流、鐘聲、階段轉換與倒下，都由 [SoundForge SFX Engine](https://github.com/waterdolphinkiller/soundforge-sfx-engine)（MIT）的程序化物理合成產生，不用任何取樣。描述在 `soundforge/hits.json`、`boss.json`、`skills.json`，以 `python soundforge/build.py --soundforge <SoundForge 資料夾> --ffmpeg <含 libmp3lame 的 ffmpeg>` 重算（WAV 只留在 repo 外的工作資料夾），輸出 `docs/demos/floor-024/sfx/combat/<id>-<n>.mp3`（80 kbps 單聲道，iOS Safari 可播）與 `combat-sfx-data.js`。每個音效 1–4 個版本，遊戲每次隨機挑一個並微調音高與音量（`combat-sfx.js`）。
 
 ## 活動限定：湖都冬夜燈會
 

@@ -104,6 +104,22 @@ kirito.triggerHitstop(0.12);                          // 命中頓幀（freezeFr
 
 ---
 
+## 臉部表情（expression.js）
+
+眨眼、受擊時短暫痛苦、好消息時微笑，寫入模型的變形目標。不需 three.js。預設名稱 `Blink`、`Hurt`、`Smile`，與共用英雄模型的 `expressions` 一致；模型沒有的表情自動略過，名稱不同時用第三個參數指定。
+
+```js
+import { createExpression, paintExpression, findFaces } from '../../shared/avatar/expression.js';
+const face = createExpression();               // 選填 {timing, rng}
+const meshes = findFaces(model);
+hero.onHit = () => face.hurt();                // 0.4 秒，蓋過微笑
+quest.onDone = () => face.smile(2);            // 秒數選填，預設 1.6
+// 每幀，time 為秒
+paintExpression(meshes, face.weights(time));   // 痛苦或微笑時眨眼讓位
+```
+
+測試：`node --test docs/shared/avatar/tests/expression.test.mjs`
+
 ## 71 個動畫 Clip 清單（6 大分類）
 
 | 分類 | 數量 | Clips |

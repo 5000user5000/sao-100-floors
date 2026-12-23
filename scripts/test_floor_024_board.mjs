@@ -10,11 +10,12 @@ const ends = {'panareze--dawn-harbor':[[0,0],[-425,2]],'panareze--reed-shore':[[
 function make(extra = {}) {
   const store = extra.store ?? memory(), bag = extra.bag ?? createLocalBag({store}), granted = [], played = [];
   let clock = extra.now ?? at(2026,12,19);
-  const board = createBoard({store,bag,now:() => clock,ends:id => ends[id],places:id => id !== 'pontoon-market',grant:r => granted.push(r),sfx:{play:n => played.push(n)}});
+  // The minigame kinds are covered by test_floor_024_minigames.mjs; here the board runs without them.
+  const board = createBoard({games:extra.games ?? false,store,bag,now:() => clock,ends:id => ends[id],places:id => id !== 'pontoon-market',grant:r => granted.push(r),sfx:{play:n => played.push(n)}});
   return {board,store,bag,granted,played,set:d => { clock = d; }};
 }
 const open = (b, i) => { b.open(); b.choose('card:'+i); };
-const hand = (b, i) => { b.skip(); b.deliver('deliver:'+i); if (b.view()) b.advance(); };
+const hand = async (b, i) => { b.skip(); open(b,i); b.choose('deliver'); await b.settled; if (b.view()) b.advance(); b.skip(); };
 
 test('the day turns at 04:00, not at midnight', () => {
   assert.equal(dayKey(at(2026,12,19,3)),'2026-12-18');
@@ -60,7 +61,7 @@ test('abandoning or re-entering never rerolls', () => {
   assert.equal(JSON.stringify(board.cards.map(c => c.template)),first);
 });
 
-test('a card is taken, done and handed in, and the reward is paid once', () => {
+test('a card is taken, done and handed in, and the reward is paid once', async () => {
   const m = make(), {board} = m;
   const i = board.cards.findIndex(c => templates[c.template].type === 'defeat') ;
   if (i < 0) return;
@@ -75,10 +76,12 @@ test('a card is taken, done and handed in, and the reward is paid once', () => {
   assert.ok(board.describe(card).ready);
   board.killed(card.params.kind);
   assert.equal(card.progress.n,card.params.count);
-  assert.ok(!board.view().choices.some(c => c.to === 'deliver'));
+  assert.ok(board.view().choices.some(c => c.to === 'deliver'),'handed in at the board');
   board.skip();
-  assert.equal(board.deliver('deliver:'+i),true);
+  assert.equal(board.deliver('deliver:'+i),false);
+  open(board,i); board.choose('deliver');
   assert.equal(card.state,'done');
+  await board.settled;
   assert.deepEqual(m.granted,[{exp:10000,item:templates[card.template].reward.item,col:templates[card.template].reward.col}]);
   assert.equal(m.bag.count(templates[card.template].reward.item),templates[card.template].reward.n);
   assert.ok(m.played.includes('quest-accept') && m.played.includes('quest-complete'));
@@ -88,7 +91,7 @@ test('a card is taken, done and handed in, and the reward is paid once', () => {
   assert.equal(board.deliver('deliver:'+i),false);
 });
 
-test('a template pays only the first time it is finished', () => {
+test('a template pays only the first time it is finished', async () => {
   const m = make({now:at(2026,12,1)});
   let paid = 0;
   for (let d = 1; d <= 60 && paid < 2; d++) {
@@ -100,7 +103,7 @@ test('a template pays only the first time it is finished', () => {
     if (card.template !== m.board.cards[i].template) continue;
     open(m.board,i); m.board.choose('accept');
     for (let n = 0; n < card.params.count; n++) m.board.killed(card.params.kind);
-    hand(m.board,i);
+    await hand(m.board,i);
     paid += m.granted.length;
     if (m.board.claimed.filter(t => t === card.template).length !== 1) assert.fail('claimed once');
   }
@@ -108,14 +111,15 @@ test('a template pays only the first time it is finished', () => {
   assert.ok(m.board.claimed.length <= Object.keys(templates).length);
 });
 
-test('every type is reachable and its progress can be made', () => {
+test('every type is reachable and its progress can be made', async () => {
   const found = {};
   for (let d = 1; d <= 120; d++) {
     const date = at(2027,1+Math.floor((d-1)/28),1+(d-1)%28);
     const m = make({now:date});
     m.board.cards.forEach((card,i) => { found[templates[card.template].type] ??= {m,i,card}; });
   }
-  assert.deepEqual(Object.keys(found).sort(),Object.keys(types).sort());
+  // Fishing and brewing are drawn only with the shared minigames (test_floor_024_minigames.mjs).
+  assert.deepEqual(Object.keys(found).sort(),Object.keys(types).filter(t => !['fish','alchemy'].includes(t)).sort());
   // patrol: both ends after taking
   const {m:pm,i:pi,card:pc} = found.patrol, [a,b] = ends[pc.params.route];
   pm.board.visit(...a);
@@ -147,7 +151,7 @@ test('every type is reachable and its progress can be made', () => {
   assert.ok(!cm.board.describe(cc).ready);
   cm.bag.add(cc.params.item,cc.params.count+1);
   assert.ok(cm.board.describe(cc).ready);
-  hand(cm.board,ci);
+  await hand(cm.board,ci);
   assert.equal(cm.bag.count(cc.params.item),1);
   assert.equal(cc.state,'done');
 });
@@ -161,7 +165,7 @@ test('a full bag holds the reward back instead of losing it', () => {
   open(m.board,i); m.board.choose('accept');
   for (let n = 0; n < card.params.count; n++) m.board.killed(card.params.kind);
   m.board.skip();
-  m.board.deliver('deliver:'+i);
+  open(m.board,i); m.board.choose('deliver');
   assert.match(m.board.view().text,/背包已滿/);
   assert.equal(card.state,'taken');
   assert.equal(m.granted.length,0);
@@ -171,7 +175,7 @@ test('a broken record is kept and the board still works', () => {
   const store = memory();
   store.setItem('floor-024:board','not json');
   const m = make({store});
-  assert.equal(m.board.cards.length,perDay);
+  assert.equal(m.board.cards.length,perDay+1,'the daily cards after the starter card');
   assert.ok(m.board.warning);
   m.board.open(); m.board.skip();
   assert.equal(store.getItem('floor-024:board'),'not json');
@@ -183,7 +187,7 @@ test('the dialog is a list, a card, and a way back; skip closes the board', () =
   board.open();
   const list = board.view();
   assert.equal(list.skip,true);
-  assert.equal(list.choices.length,perDay+2);
+  assert.equal(list.choices.length,perDay+3,'the starter card, the daily cards, the main log and leave');
   assert.equal(board.choose('main'),'main');
   assert.equal(board.opened,false);
   board.open(); board.choose('card:1');
@@ -194,10 +198,10 @@ test('the dialog is a list, a card, and a way back; skip closes the board', () =
 
 test('the pool is the 25 templates of board-templates.md and the 5 of herb-quests.md', () => {
   const count = {};
-  for (const t of Object.values(templates)) count[t.type] = (count[t.type] ?? 0)+1;
-  assert.deepEqual(count,{patrol:4,talk:4,search:4,collect:4,defeat:4,pick:5,gather:5});
+  for (const t of Object.values(templates).filter(t => !t.starter && !t.minQuality && !['fish','alchemy'].includes(t.type))) count[t.type] = (count[t.type] ?? 0)+1;
+  assert.deepEqual(count,{patrol:5,talk:5,search:5,collect:5,defeat:5,pick:5,gather:5});
   for (const t of Object.values(templates)) { assert.ok(givers[t.giver],t.title); assert.ok(t.reward.col > 0 && t.reward.item); }
-  for (const g of Object.values(givers)) assert.ok(g.reach >= 1.4 && g.reach <= 3.2);
+  for (const g of Object.values(givers).filter(g => g.center)) assert.ok(g.reach >= 1.4 && g.reach <= 3.2);
 });
 
 test('a card that needs a place without a road is never drawn', () => {
@@ -207,7 +211,7 @@ test('a card that needs a place without a road is never drawn', () => {
   for (const id of seen) assert.ok(!templates[id].needs,id);
 });
 
-test('a finished card is handed in at its giver, not at the board', () => {
+test('every finished card is handed in at the board, never at its giver', async () => {
   const m = make(), {board} = m, i = board.cards.findIndex(c => ['defeat','pick','gather'].includes(templates[c.template].type));
   const card = board.cards[i], spec = templates[card.template];
   open(board,i); board.choose('accept');
@@ -217,32 +221,107 @@ test('a finished card is handed in at its giver, not at the board', () => {
   else if (card.params.item) { m.bag.add(card.params.item,card.params.count ?? 1); for (let n = 0; n < (card.params.count ?? 1); n++) board.picked(card.params.item,{night:true,low:true}); }
   else if (card.params.spot) board.found('search:'+card.params.spot);
   else for (const id of card.params.who) board.talked(id);
-  const hands = board.spots().filter(s => s.name.startsWith('deliver:'));
-  assert.equal(hands.length,1);
-  assert.deepEqual(hands[0].center,givers[spec.giver].center);
-  assert.match(hands[0].label,new RegExp(givers[spec.giver].name));
-  assert.equal(board.deliver('deliver:'+(i+1)%3),false);
-  board.skip();
-  assert.equal(board.deliver(hands[0].name),true);
+  assert.ok(!board.spots().some(s => s.name.startsWith('deliver:')));
+  assert.equal(board.deliver('deliver:'+i),false);
+  open(board,i);
+  assert.ok(board.view().choices.some(c => c.to === 'deliver'));
+  board.choose('deliver');
   assert.equal(card.state,'done');
+  await board.settled;
   assert.match(board.view().text,/獲得/);
-  board.advance();
-  assert.equal(board.opened,false);
 });
 
-test('a pick card works like its option, and a record of the old templates is drawn again', () => {
+test('a pick card works like its option, and a record of the old templates is drawn again', async () => {
   const pick = {template:'pick-lid',params:{option:'red',spot:'lid-red'},state:'open',progress:{}};
   const store = memory();
   store.setItem('floor-024:board',JSON.stringify({version:1,day:'2026-12-19',cards:[pick],claimed:['patrol-wild','defeat-crab']}));
   const m = make({store});
-  assert.equal(m.board.cards.length,1);
-  assert.ok(m.board.describe(m.board.cards[0]).goal.includes('紅圈桶蓋'));
+  assert.equal(m.board.cards.length,2,'the starter card leads the saved card');
+  assert.ok(m.board.describe(m.board.cards[1]).goal.includes('紅圈桶蓋'));
   assert.ok(!m.board.warning);
   assert.deepEqual(m.board.claimed,['defeat-crab']);
+  await m.board.settled;
   const old = {template:'patrol-wild',params:{route:'x'},state:'open',progress:{}};
   store.setItem('floor-024:board',JSON.stringify({version:1,day:'2026-12-19',cards:[old,old,old],claimed:[]}));
   const again = make({store});
-  assert.equal(again.board.cards.length,perDay);
+  assert.equal(again.board.cards.length,perDay+1);
   assert.ok(again.board.cards.every(c => templates[c.template]));
   assert.ok(!again.board.warning);
+});
+test('the starter card 歡迎來到 24 層 comes first, is done by looking at the board again and pays its items once', async () => {
+  const t = make();
+  assert.equal(t.board.cards[0].template,'welcome-24');
+  assert.equal(t.board.describe(t.board.cards[0]).title,'歡迎來到 24 層');
+  open(t.board,0);
+  assert.ok(t.board.view().choices.some(c => c.to === 'accept'));
+  t.board.choose('accept');
+  t.board.close();
+  t.board.open();
+  assert.ok(t.board.describe(t.board.cards[0]).ready,'a second look at the board completes it');
+  t.board.choose('card:0');
+  assert.ok(t.board.view().choices.some(c => c.to === 'deliver'));
+  t.board.choose('deliver');
+  assert.equal(t.board.cards[0].state,'done');
+  await t.board.settled;
+  assert.equal(t.bag.count('potion'),2);
+  assert.equal(t.bag.count('bun'),1);
+  assert.equal(t.granted.length,1);
+  assert.equal(t.granted[0].col,100);
+  t.board.advance();
+  t.board.close();
+  t.board.open();
+  assert.ok(!t.board.cards.some(c => c.template === 'welcome-24'),'not offered once claimed');
+  const again = make({store:t.store,bag:t.bag});
+  assert.ok(!again.board.cards.some(c => c.template === 'welcome-24'),'nor after a reload');
+  t.set(at(2026,12,21));
+  t.board.open();
+  assert.ok(!t.board.cards.some(c => c.template === 'welcome-24'),'nor on a later day');
+});
+
+test('the starter card is never drawn among the daily cards', () => {
+  for (let d = 1; d <= 28; d++) assert.ok(!draw('2026-12-'+String(d).padStart(2,'0')).some(c => c.template === 'welcome-24'));
+});
+
+test('an old save keeps its taken cards and claimed rewards when it moves onto the shared quest log', async () => {
+  const store = memory(), taken = {template:'defeat-crab',params:{kind:'crab',count:3},state:'taken',progress:{n:1}};
+  store.setItem('floor-024:board',JSON.stringify({version:1,day:'2026-12-19',cards:[taken],claimed:['welcome-24','defeat-wolf','patrol-wild']}));
+  const m = make({store});
+  assert.ok(!m.board.cards.some(c => c.template === 'welcome-24'),'the starter stays claimed before the migration settles');
+  await m.board.settled;
+  const log = JSON.parse(store.getItem('floor-024:quest-log')).quests;
+  assert.deepEqual(log['f024:board-welcome-24'],{done:3,claimed:true});
+  assert.deepEqual(log['f024:board-defeat-wolf'],{done:3,claimed:true});
+  assert.deepEqual(log['f024:board-defeat-crab'],{done:1,claimed:false},'the taken card is accepted in the log');
+  const saved = JSON.parse(store.getItem('floor-024:board'));
+  assert.equal(saved.claimed,undefined,'the old list is dropped once it is in the log');
+  assert.equal(saved.cards[0].state,'taken');
+  assert.equal(m.granted.length,0,'migrating pays nothing');
+  const again = make({store});
+  await again.board.settled;
+  assert.deepEqual(again.board.claimed.sort(),['defeat-wolf','welcome-24']);
+  assert.equal(again.board.cards[0].progress.n,1);
+});
+
+test('a claim the log refuses pays nothing and says why', async () => {
+  // Another tab already claimed the template: the log answers null.
+  const store = memory(), m = make({store});
+  open(m.board,0); m.board.choose('accept'); m.board.close(); m.board.open();
+  await m.board.settled;
+  store.setItem('floor-024:quest-log',JSON.stringify({version:1,quests:{'f024:board-welcome-24':{done:3,claimed:true}}}));
+  m.board.choose('card:0'); m.board.choose('deliver');
+  await m.board.settled;
+  assert.match(m.board.view().text,/已經領過/);
+  assert.equal(m.granted.length,0);
+  assert.equal(m.bag.count('potion'),0,'the items go back');
+  // The log cannot be read: nothing is paid and the card can be handed in later.
+  const broken = memory();
+  broken.setItem('floor-024:quest-log','not json');
+  const b = make({store:broken});
+  open(b.board,0); b.board.choose('accept'); b.board.close(); b.board.open();
+  b.board.choose('card:0'); b.board.choose('deliver');
+  await b.board.settled;
+  assert.match(b.board.view().text,/無法保存/);
+  assert.equal(b.granted.length,0);
+  assert.equal(b.board.cards[0].state,'taken');
+  assert.equal(broken.getItem('floor-024:quest-log'),'not json');
 });

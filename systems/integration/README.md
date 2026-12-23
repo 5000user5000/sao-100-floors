@@ -23,12 +23,12 @@ status: integration_guide
 |S01|登入、重入、玩家 ID|可用|docs/shared/link-start-login.js#launchLinkStartLogin|
 |S02|選單、HUD、偏好|可用|docs/shared/aincrad-ui/menu.js#createMenu,settingsPanel,syncSettings,paintVolume,symbol,quality docs/shared/aincrad-ui/menu.css docs/demos/floor-001/interface.css docs/shared/aincrad-hud/README.md docs/shared/aincrad-hud/hud.js#createTouchHud docs/shared/aincrad-hud/hud.css docs/shared/aincrad-hud/layout-prefs.js#loadPrefs,savePrefs,resetPrefs|
 |S03|玩家或 NPC 外觀與動畫|可用|systems/characters/README.md docs/shared/models/manifest.json assets/models/manifest.yaml docs/shared/avatar/README.md docs/shared/avatar/kirito-rig.js#loadKiritoAvatar docs/shared/avatar/kirito-anims.glb docs/shared/avatar/acal-compat.js#resolveClipAlias,visualChoice,createClipCueClock,outfitChoice docs/shared/avatar/library.html docs/shared/avatar/library.css docs/shared/avatar/library.mjs docs/shared/avatar/library-data.mjs#entries,search,packet docs/shared/avatar/viewer.mjs#mount docs/shared/avatar/catalog.json docs/shared/avatar/catalog.mjs#resolveMotion,selectMotion docs/shared/avatar/clip-data.mjs#CLIP_CATALOG,ONE_SHOT_CLIPS,BARE_HAND_CLIPS docs/shared/avatar/timeline.mjs#timingFor,cueClock docs/shared/avatar/pose-fallback.js#applyFallbackPose docs/shared/avatar/weapon-profiles.js#getWeaponPreset,ensureAvatarSockets docs/shared/models/rig-loader.js#loadModelFromUrl,autoRigFromUrl,getSmartGltfLoader,SAO_RIG_SPEC,buildAutoSkinnedHumanoid,enhanceNativePbrMaterial docs/demos/floor-001/town-player.js#loadTownPlayer docs/demos/floor-001/glb-rig-loader.js#loadSmartGlb,getSmartGltfLoader|
-|S04|戶外、天空、時鐘與近景天氣|現行+原型+可用|docs/shared/sky/README.md docs/shared/sky/API.md docs/shared/sky/sky-core.js#AincradClock,validatePreset,jstToMs,getStarCatalog,starInfo docs/shared/sky/sky-render.js#AincradSky,loadPreset,loadStarData,loadSkyData,detectQuality docs/shared/sky/presets/index.json docs/shared/sky/sky-preset.schema.json docs/shared/sky/data/bsc5.bin docs/shared/sky/data/eclipses.json docs/shared/sky/data/dome-heights.json docs/shared/near-weather/README.md docs/shared/near-weather/API.md docs/shared/near-weather/near-weather.mjs#createNearWeather docs/shared/near-weather/sky-source.mjs#createSkySource docs/shared/near-weather/weather-state.mjs#resolveWeather docs/shared/near-weather/near-weather-art.mjs#makeSnowTexture docs/shared/near-weather/near-weather-mobile.mjs#createMobilePrecipitation docs/shared/near-weather/demo-scene.js#createWinterScene|
+|S04|戶外、天空、時鐘與近景天氣|現行+原型+可用|docs/shared/sky/README.md docs/shared/sky/API.md docs/shared/sky/sky-core.js#AincradClock,validatePreset,jstToMs,getStarCatalog,starInfo docs/shared/sky/sky-render.js#AincradSky,loadPreset,loadStarData,loadSkyData,detectQuality docs/shared/sky/sky-sleigh.js#createSleigh docs/shared/sky/presets/index.json docs/shared/sky/sky-preset.schema.json docs/shared/sky/data/bsc5.bin docs/shared/sky/data/eclipses.json docs/shared/sky/data/dome-heights.json docs/shared/near-weather/README.md docs/shared/near-weather/API.md docs/shared/near-weather/near-weather.mjs#createNearWeather docs/shared/near-weather/sky-source.mjs#createSkySource docs/shared/near-weather/weather-state.mjs#resolveWeather docs/shared/near-weather/near-weather-art.mjs#makeSnowTexture docs/shared/near-weather/near-weather-mobile.mjs#createMobilePrecipitation docs/shared/near-weather/demo-scene.js#createWinterScene|
 |S05|3D 渲染與光影|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/demos/floor-001/aincrad-lighting.js#createAincradCinemaPipeline docs/demos/floor-041/three.module.min.js|
-|S06|啟動、存讀、切換樓層|現行|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md|
+|S06|啟動、存讀、切換樓層|現行+可用|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md docs/shared/aincrad-save/README.md docs/shared/aincrad-save/MIGRATION.md docs/shared/aincrad-save/save.js#openSave,getFlag,hasKeyItem,itemsByTab,isUnlocked,devFromURL,STORAGE_NOTICE,LEGACY_NOTICE,LEGACY_MIRROR|
 |S07|任何可見 UI 文字|現行|TECH_STACK_AND_ENGINE_MANUAL.md|
 |S08|3D 桌面鍵鼠（現行預設不變，RFC-0004 僅供選用試行）、可操作入口與焦點切換、觸控 HUD|現行+可用|docs/shared/desktop-input/desktop.mjs#mountDesktop docs/shared/desktop-input/settings.mjs#createSettings docs/shared/desktop-input/bindings.mjs#defaults docs/shared/desktop-input/README.md TECH_STACK_AND_ENGINE_MANUAL.md docs/shared/aincrad-hud/action-bridge.js#createActionBridge,bindKeyboard|
-|S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js#BgmCrossfader docs/shared/audio/README.md docs/shared/audio/synth/synth.mjs#check docs/shared/audio/synth/cli.mjs docs/shared/audio/synth/README.md docs/shared/audio/synth/tests/synth.test.mjs docs/demos/floor-001/audio-engine.js#SaoAudioEngine docs/demos/floor-001/town-audio.js#TownAudioEngine|
+|S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js#BgmCrossfader docs/shared/audio/README.md docs/shared/audio/synth/synth.mjs#check docs/shared/audio/synth/cli.mjs docs/shared/audio/synth/README.md docs/shared/audio/synth/tests/synth.test.mjs docs/shared/audio/synth/loudness.mjs#measureLoudness docs/shared/audio/synth/tests/loudness.test.mjs docs/shared/audio/synth/score-player.mjs#createScorePlayer,notesIn docs/shared/audio/synth/scene-music.mjs#createSceneChooser,createSceneMusic docs/shared/audio/synth/tests/scene-music.test.mjs docs/demos/floor-001/audio-engine.js#SaoAudioEngine docs/demos/floor-001/town-audio.js#TownAudioEngine|
 |S10|生物、NPC 或任務|現行+可用|systems/creatures/README.md systems/characters/README.md systems/CORE_MECHANICS_SPEC.md|
 |S11|戰鬥、技能或 Boss|現行|systems/CORE_MECHANICS_SPEC.md systems/combat/README.md systems/skills/README.md systems/bosses/README.md docs/demos/floor-001/palette.js#mountBar,readSlot,highlight docs/demos/floor-001/practice.js#createPractice|
 |S12|美術與模型載入|現行+可用|ART_DIRECTION_BIBLE.md lore/STRATA_BIBLE.md docs/demos/floor-001/env-model-loader.js#loadEnvGlb docs/demos/floor-001/town-assets.js#createTownPBRMaterials|
@@ -40,9 +40,24 @@ status: integration_guide
 |S18|任務或生活技能的解謎小遊戲（1A2B、燈陣、順序記憶、時機條、撬鎖）|可用|docs/shared/puzzles/README.md docs/shared/puzzles/puzzles.js#createPuzzle,loadPuzzle,createBullsCows,createLightsOut,createSequence,createTimingBar,createLockpick,LOCK_TIERS,qualityOf docs/shared/puzzles/puzzle-panel.js#mountPuzzlePanel|
 |S19|NPC 商店買賣、庫存補貨、報價與收購|可用|docs/shared/shop/README.md docs/shared/shop/shop.js#createShop,DEFAULT_SELL_RATIO|
 |S20|鍛造配方、裝備實例、強化、耐久與修理|可用|docs/shared/forge/README.md docs/shared/forge/forge.js#createForge,FORGE_VERSION|
-|S21|第三人稱鏡頭不穿牆、不穿進 Boss|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor|
+|S21|第三人稱鏡頭不穿牆、不穿進 Boss，擋住英雄的物件變透|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor docs/shared/camera/see-through.js#createSeeThrough,markThin,keptAt,easeStrength|
 |S22|Demo 驗收：固定機位截圖、每視角三角面與繪製次數上限、手機觸控視窗|可用|docs/shared/acceptance/README.md docs/shared/acceptance/example.json docs/shared/acceptance/probe.js scripts/demo_acceptance.py|
-|S23|模型面數過高、要做遠距或手機版模型|可用|scripts/reduce_glb/README.md scripts/reduce_glb/reduce_glb.py scripts/reduce_glb/batch.py scripts/reduce_glb/test_reduce_glb.py|
+|S23|模型面數過高、要做遠距或手機版模型|可用|scripts/reduce_glb/README.md scripts/reduce_glb/reduce_glb.py scripts/reduce_glb/batch.py scripts/reduce_glb/glbtools.py scripts/reduce_glb/compare_views.py scripts/reduce_glb/test_reduce_glb.py|
+|S24|採集與製作的小遊戲（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲、伐木）|可用|docs/shared/minigames/README.md docs/shared/minigames/index.js#createMinigame docs/shared/minigames/core.js#grantToInventory,craftWithOutcome docs/shared/minigames/fishing.js#createFishing docs/shared/minigames/herbs.js#createHerbGathering docs/shared/minigames/alchemy.js#createBrew docs/shared/minigames/mining.js#createMining docs/shared/minigames/smithing.js#createSmithing,smithingBonus docs/shared/minigames/cooking.js#createCooking docs/shared/minigames/bugs.js#createBugCatching docs/shared/minigames/woodcutting.js#createWoodcutting docs/shared/minigames/panel.js#mountMinigamePanel docs/shared/minigames/scenes.js#createScenes docs/shared/minigames/sfx.js#createMinigameSfx docs/shared/minigames/sample-data.js#FISH,ORES,SMITH_RECIPES,DISHES,HERBS,BREWS,BUGS,TREES docs/shared/minigames/tests/helpers.mjs#run|
+|S25|手機或低階裝置畫面卡頓、要自動降低解析度|可用|docs/shared/dynres/README.md docs/shared/dynres/dynres.js#createDynres,step,createState,enabled,DEFAULTS|
+|S26|玩家中毒、出血、緩速、暈眩等異常與藥水增益的計時|可用|docs/shared/status/README.md docs/shared/status/status.js#createStatus,DEFAULT_GRACE docs/shared/status/example-floor-024.js#floor024Kinds,floor024Casts,floor024Buffs|
+|S27|大招出手前的特寫、喊招與命中閃光|可用|docs/shared/burst/README.md docs/shared/burst/burst-cinema.js#createCinema,prefersReducedMotion,DEFAULTS docs/shared/burst/burst-overlay.js#createBurstOverlay,OVERLAY_DEFAULTS|
+|S28|城鎮路人、背景人群、依時段增減的走動 NPC|可用|docs/shared/town-life/README.md docs/shared/town-life/index.js docs/shared/town-life/walk.js#routeFrom,fit,sample,stopsFor,crowdShare,createWalker,createCrowd docs/shared/town-life/looks.js#crowdLook,hexToLinear,kindsFor,DEFAULT_OUTFITS,DEFAULT_HAIR docs/shared/town-life/crowd.js#createTownCrowd,bakeCrowdModel,bakeWalk,walkShader,joinBody|
+|S29|快捷傳送、路石解鎖、傳送淡出淡入|可用|docs/shared/travel/README.md docs/shared/travel/travel.js#createTravel,allOpen,TEXTS,REASONS,TIMING|
+|S30|角色眨眼、受擊與微笑表情|可用|docs/shared/avatar/README.md docs/shared/avatar/expression.js#createExpression,paintExpression,findFaces,EXPRESSION_NAMES,EXPRESSION_TIMING|
+|S31|租攤位、寄售物品、NPC 店員代售與櫃台保管箱|可用|docs/shared/stall/README.md docs/shared/stall/stall.js#createStall,STALL_VERSION|
+|S32|命中頓幀、相機震動、FOV 收縮與手機震動|可用|docs/shared/feel/README.md docs/shared/feel/feel.js#createFeel,hitStop,createShake,createBuzz,createPunch,browserVibrate,EVENTS,STOPS,PULSES|
+|S33|普通攻擊刀光、命中斬痕、突刺光束|可用|docs/shared/sword-trail/README.md docs/shared/sword-trail/sword-trail.js#createSwordTrail,DEFAULT_COLORS docs/shared/sword-trail/trail-core.js#createRibbon,buildRibbon,ribbonFade,createPool,levelConfig|
+|S34|角色動漫描邊（骨架角色可用、遠距變細、手機降級）|可用|docs/shared/outline/README.md docs/shared/outline/outline.js#createOutline docs/shared/outline/outline-core.js#DEFAULTS,LEVELS,levelConfig,widthAt,approach,pickMeshes|
+|S35|湖、港灣、淺灘水面材質（水深漸變、岸邊泡沫、手機版）|可用|docs/shared/water/README.md docs/shared/water/water-material.js#createWaterMaterial docs/shared/water/water-core.js#resolveWater,createWaterClock,fillDepth,shoreMix,PRESETS,DEFAULTS|
+|S36|血條、等級、狀態效果、快捷欄、怪物名牌、連擊與傷害數字、地名與目標、背包與任務頁，以及第 24 層樣式的介面外框與觸控鍵|可用|docs/shared/status-hud/README.md docs/shared/status-hud/status-hud.js#createStatusHud,hpView,levelView,touchHudOn,DEFAULT_LABELS,DEFAULT_COLORS docs/shared/status-hud/pages.js#createMenuPages docs/shared/status-hud/status-hud.css docs/shared/status-hud/frame.js#createHudFrame,buildHudFrame,removeHudFrame,joystick,thumbButtons,guardZoom docs/shared/status-hud/frame.css docs/shared/status-hud/menu-frame.js#createMenuFrame|
+|S37|合照按鈕：同伴進場、輪流擺姿勢、鏡頭推近、自動截圖加浮水印、預覽儲存或分享（姿勢與角色由樓層提供）|可用|docs/shared/group-photo/README.md docs/shared/group-photo/example.html docs/shared/group-photo/group-photo.js#createGroupPhoto,drawWatermark docs/shared/group-photo/group-photo-core.js#PHOTO_DEFAULTS,placeParty,entryPoint,nearestLandmark,partyHeading,frameShot,watermarkText,readiness,createTimeline,headingTo|
+|S38|手機實機測試用 FPS 顯示（網址加 ?fps=1，含 1% 低幀、最長幀與動態解析度比例）|可用|docs/shared/fps-meter/README.md docs/shared/fps-meter/example.html docs/shared/fps-meter/fps-meter.css docs/shared/fps-meter/fps-meter.js#createFpsMeter,fpsOn,frameStats,formatStats,PAUSE_MS|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -111,13 +126,17 @@ status: integration_guide
 
 **鏡頭前天氣**　需要近景雪花、雨絲或薄霧時，可採用 [接入說明](../../docs/shared/near-weather/README.md)。使用場景的同一份 Three.js，呼叫 `createNearWeather({scene,camera,renderer})`。可手動設定，或傳入 `source: createSkySource(sky)` 疊加在共用天空的既有天氣上。每幀先更新天空和相機，再呼叫 `nearWeather.update(dt)`，卸載時呼叫 `nearWeather.dispose()`。執行 `node --test docs/shared/near-weather/tests/*.test.mjs`，另在瀏覽器核對急轉及瞬移、第一／第三人稱、減少動態效果、畫質與強度為 0 時的畫面。
 
+**聖誕雪橇**　12/24～12/26（UTC+9）共用天空的天邊偶爾有雪橇剪影飛過，預設開，平常日子不載入。不需要的樓層傳 `sleigh:false` 或呼叫 `sky.setSleigh(false)`；驗法見 `shared/sky/README.md`「節日小彩蛋」。
+
 ### S05　光影、渲染及畫質
 先讀技術手冊 §0、§2、§4、§9。對齊 Three.js、addons、import map 與 WebGL／WebGPU，避免重複實例。例：手冊 §0 談 r187，本基準 F001 的 index.html 用 0.170.0。先查當地版本與實際支援，不要順手升級。可用 `F1/aincrad-lighting.js`。此版 `createAincradCinemaPipeline(renderer,camera)` 捕捉 camera，非 WebGL2 會回傳 null，先檢查再逐幀 `pipeline.render(scene)`，換鏡先查是否須重建，卸載 `dispose()`。CONTRIBUTING 示例另傳 camera，現行實作不靠第二參數換鏡。禁止空參數、吞錯或以備援冒充成功。驗陰影、曝光、尺寸變更、高低畫質、Console/WebGL。DPR 上限桌面 1.55、行動 1.25。UI 的 auto/detail/smooth 對應實際品質由樓層明訂。
 
 跨層 Three.js 引用清單用下方 §4 的影響報告查詢 `docs/demos/floor-041/three.module.min.js`。F027 另用 F010 的 `vendor/`，改版須一起核對。本基準為 r170，它是既有版本依賴，先查 REVISION 與 addons，一個入口只用一份 Three。
 
 ### S06　進度、解鎖、換層
-F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedDB 加 `.sao.json` 匯出匯入，`schema_version:"1.0"`，保留 player、progression、inventory、world_flags 及原有擴充。層內快照不等於共用存檔。旗標沿用 `flag_fNNN_*` 命名空間。正常擊破才更新 cleared_bosses、unlocked_floors 與獎勵，重試、捷徑不得重發。轉移先提交、卸載舊場景、載入已解鎖目的地、驗返回與失敗回退。驗匯出→空測試槽→匯入→逐欄比對。執行 §1，不能只看格式。#386 的 v1.1、分區背包與遷移方式仍屬草案。
+F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedDB 加 `.sao.json` 匯出匯入，`schema_version:"1.0"`，保留 player、progression、inventory、world_flags 及原有擴充。層內快照不等於共用存檔。旗標沿用 `flag_fNNN_*` 命名空間。正常擊破才更新 cleared_bosses、unlocked_floors 與獎勵，重試、捷徑不得重發。轉移先提交、卸載舊場景、載入已解鎖目的地、驗返回與失敗回退。驗匯出→空測試槽→匯入→逐欄比對。執行 §1，不能只看格式。
+
+**共用存檔模組**　可用 `shared/aincrad-save/save.js`（[#386](https://github.com/waterdolphinkiller/sao-100-floors/issues/386) 定案），說明見同目錄 README。`openSave({floor})` 開共用存檔（IndexedDB `aincrad-save`），`load()` 回傳 `{status,doc}`（status 另有 `unavailable`：儲存裝置出問題又沒有可信內容）。使用本模組更新一般進度時用 `patch(w=>…)`，玩家確認的匯入與重新開始另走 `importFile`／`replace`：同步函式，在同一交易裡讀最新值，只能改本層的 `flag_fNNN_*`、`floorNNN_world` 和這次增減的物品，寫回前檢查別層資料與關鍵物品沒被動到。寫出的內容要符合 save-schema 每個已定義欄位，被拒時回傳 `{ok:false,status:'rejected',reason}`；參數有效時，存檔或儲存裝置的問題都以結果物件回報，不丟例外（樓層編號錯誤等仍會丟出）。`enterFloor()` 不解鎖，只有 `clearBoss()` 解鎖下一層，要不要擋人看 `isUnlocked`。關鍵物品用 `addKeyItem` 放在 `key_items[]`，不能賣、丟、合成；`indestructible` 只管耐久（同 S16）。舊鍵 `sao_save_state` 只在確認共用存檔是空的時匯入一次，舊鍵不能匯入時保留原文；舊鍵暫時讀不到時回報 `legacy-unreadable` 和 `LEGACY_NOTICE`，不建立主檔，請玩家稍後重試；之後只單向鏡像、不回讀；第 15 層遷移後由站長關掉 `LEGACY_MIRROR`。IndexedDB 不能用時降級成記憶體或唯讀，降級後不讀舊鍵、不鏡像、不廣播，`load()` 可能回報 `unavailable`（先提示再讓玩家選擇臨時遊玩），用 `onStorageIssue` 或 `storageStatus()` 拿 `STORAGE_NOTICE` 提示玩家。測試和試玩傳 `readOnly:true` 或用 `?dev=1`。換層、卸載時先取消 `onChange` 再呼叫 `close()`。各層舊鍵的對照見 `shared/aincrad-save/MIGRATION.md`，要不要遷移由層主決定。執行 `node --test docs/shared/aincrad-save/tests/*.test.mjs`。schema 的選填增補照樣寫 `"1.0"`，等 #315 相關欄位就緒後再統一升 v1.1。
 
 ### S07　雙語
 手冊 §8.1 要求 UI 提供 `name_zh`、`name_en`。沿用本層 i18n 和網址／偏好優先序，靜態與動態文字、操作提示、選單、HUD、任務、錯誤及結算都要查。切換語言後重繪已開啟的 UI，驗插值、缺鍵回退、溢出、重入與進度不變。全文劇情翻譯範圍未決，列缺口。
@@ -132,7 +151,7 @@ F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedD
 **既有 HUD 橋接**　從 `shared/aincrad-hud/action-bridge.js` 建立 `bridge = createActionBridge(adapter)`。樓層提供同步 `adapter.dispatch(e)`，依動作回傳 accepted、rejected 或 unsupported，不重送。用 `adapter.reset(reason)` 清除移動與疾跑，失焦、旋轉、切背景不可等待後續 stop。若採用 `unbind = bindKeyboard(bridge, {isEnabled, getInteractTarget})`，先移除重複按鍵處理，編輯、選單、文字輸入時停用，開面板立即 `unbind.release()`。離場呼叫 `unbind()`（有綁定時）和 `hud.destroy()`。驗同一動作只觸發一次、重入無殘留。執行 `node --test docs/shared/aincrad-hud/tests/*.test.mjs`，另記瀏覽器略過項目。
 
 ### S09　音效、音樂與空間聲景
-查 `audio/`、`shared/audio/README.md` 及 `bgm-player.js`。可用 `new BgmCrossfader({tracks,defaultVolume})`，只在使用者互動後 unlock／play，接 setMasterVolume、setMuted、setIntensity，離場 stop／destroy。檢查授權、路徑、解碼、切區淡化、背景暫停與回復，SFX 定位及戰鬥曲另驗。自動測試隔離靜音，不改系統音量，未真人聽驗勿宣稱聽感合格。原創合成樂譜／音效 JSON 用 `shared/audio/synth/`：`cli.mjs check` 校驗、`render --out` 出 WAV 試聽，格式見其 README。
+查 `audio/`、`shared/audio/README.md` 及 `bgm-player.js`。可用 `new BgmCrossfader({tracks,defaultVolume})`，只在使用者互動後 unlock／play，接 setMasterVolume、setMuted、setIntensity，離場 stop／destroy。檢查授權、路徑、解碼、切區淡化、背景暫停與回復，SFX 定位及戰鬥曲另驗。自動測試隔離靜音，不改系統音量，未真人聽驗勿宣稱聽感合格。原創合成樂譜／音效 JSON 用 `shared/audio/synth/`：`cli.mjs check` 校驗、`render --out` 出 WAV 試聽，格式見其 README。瀏覽器端即時播放這些樂譜用 `score-player.mjs#createScorePlayer`；依場景自動選曲（戰鬥、城鎮防抖）與插播勝利／失敗短曲用 `scene-music.mjs#createSceneMusic`，曲目對應由樓層以 `trackOf` 提供。
 
 F040 分別沿用 F1/audio-engine.js 的 SaoAudioEngine 和 town-audio.js 的 TownAudioEngine。兩者內含 BgmCrossfader，前者用 setAmbientLevel，後者用 setLevels，均有 setMuted。先查場景生命週期，避免新增第二份播放來源，驗切場後舊場景無聲。
 
@@ -178,6 +197,9 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 常數只改 `systems/stats/stats-rules.yaml`，再執行 `python scripts/build_stats_rules.py` 產生 `docs/shared/stats/stats-rules.json`。樓層讀 JSON，import `docs/shared/stats/stats-core.js` 的具名匯出（純 ES module，不碰 DOM、Three.js，沒有全域狀態，不需要初始化或清理）。舊 demo 可用 `legacy.js` 的 `fromLegacy(rules, profile)` 保留原本的 HP、體力或耐久數字，再逐項換成共用規則。沒有自由配點：`deriveStats()` 只收等級，收到 `str`／`agi` 會丟錯。`spend()` 只收一次性動作，疾跑與攀爬交給 `staminaTick()`；HUD 要顯示能不能做、拒絕原因和剩餘 SP 時用 `explainAction()`，與實際扣款同一套判定。破防等有持續時間的狀態由樓層依 `duration_s` 計時，`docs/shared/stats/README.md` 有範例。替代路徑：不接模組時，依 RFC §2 和 YAML 的數字自行實作，並以 `stats.schema.json` 的 `$defs` 核對物品與存檔欄位。
 
 驗證：`python scripts/build_stats_rules.py --check`、`python scripts/test_build_stats_rules.py`、`node --test "docs/shared/stats/tests/*.test.mjs"`；改了型別宣告時另跑 `tsc --noEmit --strict` 編譯 `stats-core.d.ts` 與 `legacy.d.ts`（指令見 `docs/shared/stats/README.md`）；物品 frontmatter 用 `python scripts/validate_item_stats.py`（只發警告）。樓層實測：Lv.1 HP 342、Lv.78 HP 14,500；超載時不能閃避或疾跑；SP 歸零進入力竭，攀爬與疾跑在同一幀停止；破防 1.1 秒內只能說話；探索模式耐久歸零是損壞可修、鐵人模式碎裂。失敗時：`--check` 不同步、`deriveStats()` 丟錯、或數字跟 YAML 不符，先確認 JSON 已重建、沒有傳入舊的配點欄位。
+
+### S24　生活技能小遊戲
+採集或製作要讓玩家親手操作時查 `shared/minigames/README.md`。可選用，規則與畫面分開。`createMinigame(type,opts)` 建立釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲或伐木，每種依實際動作分步驟，資料（魚種、草藥與相似種、配方溫度與攪拌、礦石硬度等）由樓層提供，範例在 `sample-data.js`。時間只靠 `step(dt)` 推進，亂數以 `seed` 或 `rng` 注入。輸入為 `press`、`release`、`choose`，單鍵可玩。結果的 `quality` 與 S17、S18 同一組字串；`grantToInventory` 依品質分堆，`craftWithOutcome` 成功才呼叫 S17 `craft`，鍛打以 `smithingBonus` 補充 S20。`difficulty`、`assist`、`autoComplete` 供無障礙與測試。觸控面板 `mountMinigamePanel` 與音效 `createMinigameSfx` 可省略。執行 `node --test docs/shared/minigames/tests/`。已有自製小遊戲的樓層可沿用，不強制遷移。編號可能與其他進行中的分支衝突，合併時依序改號。
 
 ### S18　解謎小遊戲
 任務或生活技能需要解開機關時查 `shared/puzzles/README.md`。可選用，規則與畫面分開。`createPuzzle(type,opts)` 建立 1A2B、燈陣、順序記憶、時機條或撬鎖，`input` 錯誤回傳 `{ok:false,reason}`；時機條的 `quality` 可接 S17 配方品質。上鎖寶箱用 `createLockpick({tier,cycle})`，難度分級見 `LOCK_TIERS`，以 `attempt(angle,timing)` 作答。失敗 N 次後可開放 `hint()` 與 `skip()`，跳過費用只回報，由樓層扣除。存檔用 `toJSON()`、`loadPuzzle()`，#386 定案前不寫入共用存檔。觸控面板 `mountPuzzlePanel` 用 CSS 變數換外觀。執行 `node --test docs/shared/puzzles/tests/`。已有自製解謎的樓層可沿用，不強制遷移。
@@ -226,9 +248,65 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S20　鍛造
 有工坊製作、裝備強化或修理時查 `shared/forge/README.md`。依 [#412](https://github.com/waterdolphinkiller/sao-100-floors/issues/412) 製作的第一版，可選用，不含畫面與樓層數值。`createForge({recipes,inventory,rng,now,enhance,repair})` 提供 `craft`、`enhance`、`damage`、`canEquip`、`repair`。材料不足或用到劇情保護物品時整筆拒絕；裝備有流水號與製作者；強化成功率與失敗處理由樓層設定，預設失敗不降級；耐久歸零不能裝備，修理費依倍率計算。同一 `opId` 重送不重複結算。背包介面與生活技能相同，耐久損耗公式以 S16 為準。存檔由樓層保存 `toJSON()`，#386 定案前不寫入共用存檔。驗證執行 `node --test docs/shared/forge/tests/*.test.mjs`。代號 S17–S19 可能已被其他進行中的分支使用，合併時視情況調整。
 
-### S21　第三人稱鏡頭碰撞
+### S21　第三人稱鏡頭碰撞與遮擋透視
 
-適用：樓層有第三人稱跟隨鏡頭，且有牆、窄門或大型 Boss。來源：[#486](https://github.com/waterdolphinkiller/sao-100-floors/issues/486)。先讀 `docs/shared/camera/README.md`。用 `createFollowCamera` 傳入軸對齊盒、膠囊體或樓層自己的 `cast(origin,dir,far)`，Boss 用 `addBody` 註冊膠囊體，離場 `removeBody`。每幀 `update(target,yaw,pitch,dt)` 後 `apply(camera,player)`。轉向輸入仍由樓層與 S08 處理。驗貼牆、貼身 Boss、穿過窄門三種情況。編號可能依其他進行中的共用項目調整。
+適用：樓層有第三人稱跟隨鏡頭，且有牆、窄門或大型 Boss。來源：[#486](https://github.com/waterdolphinkiller/sao-100-floors/issues/486)。先讀 `docs/shared/camera/README.md`。用 `createFollowCamera` 傳入軸對齊盒、膠囊體或樓層自己的 `cast(origin,dir,far)`，Boss 用 `addBody` 註冊膠囊體，離場 `removeBody`。每幀 `update(target,yaw,pitch,dt)` 後 `apply(camera,player)`。轉向輸入仍由樓層與 S08 處理。驗貼牆、貼身 Boss、穿過窄門三種情況。物件擋住英雄時，用 `createSeeThrough()` 的 `patch(material)` 逐材質選用，每幀 `update(player.position,dt,on)`，被擋處以網點挖空，不多一次繪製；驗柱子擋在鏡頭前時英雄可見、過場時淡出，執行 `node --test "docs/shared/camera/tests/*.test.mjs"`。編號可能依其他進行中的共用項目調整。
+
+### S25　動態解析度
+
+適用：3D 樓層在手機或低階裝置會持續掉幀。先讀 `docs/shared/dynres/README.md`。用 `createDynres({on,apply})` 建立，`apply(scale)` 由樓層乘上自己的基礎像素比後設定算圖器。每幀 `sample(now,ms)`，暫停或載入後 `reset(now)`。`?dynres=0` 可關閉。門檻與上下限可覆寫，預設見 `DEFAULTS`。不含畫質選單，沿用 S02 或樓層自訂。驗持續慢幀會逐級降到下限、恢復順暢後才調回、`?dynres=0` 不變，執行 `node --test docs/shared/dynres/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S26　玩家異常與增益狀態
+
+適用：樓層有怪物命中附帶異常、行動鎖定或藥水增益。先讀 `docs/shared/status/README.md`。用 `createStatus({vitals,kinds,buffs,casts,grace,roll,immune})` 建立，狀態種類、數值與名稱全部由樓層傳入，範例表在 `example-floor-024.js`。命中時 `afflict(來源)`，喝藥 `boost(id,大小,秒數)`，每幀 `step(dt)`，移動乘 `pace`，`stunned` 時擋輸入，HUD 用 `view()`。數值規範以 S16 為準，本模組只管計時與觸發，不含畫面與存檔。驗持續傷害不扣最後 1 點、鎖定後保護時間、增益取大，執行 `node --test docs/shared/status/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S27　大招特寫
+
+適用：樓層有大招或必殺技，想在出手前停住戰鬥並喊出招式名。先讀 `docs/shared/burst/README.md`。`burst-cinema.js` 的 `createCinema` 只算時間，不碰 DOM；`burst-overlay.js` 的 `createBurstOverlay` 會在指定容器加一層 DOM 疊在畫布上，`destroy()` 清除。放招 `start(skill,color)`，每個固定步 `step()` 回傳技能時才真正出招，命中 `hit(last)`，畫面 `overlay.render(view)`，暫停時傳 `null`。減少動態用 `prefersReducedMotion()` 傳入 `calm`。運鏡、停敵與音效由樓層處理。驗特寫長度、最後一擊閃光較大、減少動態時不閃光，執行 `node --test docs/shared/burst/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S28　城鎮人群
+
+適用：城鎮或聚落需要走動的路人。來源：第 24 層城鎮人群。先讀 `docs/shared/town-life/README.md`。`routeFrom(streets,spec)` 以街道 ID 或座標點建路線，`fit(route,free)` 量可走寬度。`createTownCrowd({scene,routes,models,load,ground,quality,caps,pool,outfits,hair})` 載入樓層提供的模型（需有 Walk 動作），把走路動作烘成貼圖後以 InstancedMesh 繪製，每人換衣服與髮色、保留膚色。每幀 `update(player,hours,dt)`，離場 `dispose()`。手機與筆電分開設模型清單與同時顯示上限。需 WebGL2。驗白天人多、深夜只剩少數，手機同時人數不超過上限，相鄰路人造型不同，執行 `node --test docs/shared/town-life/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S29　路石快捷傳送
+
+適用：樓層有路石、轉移門或傳送水晶，要在走過的地點之間移動。來源：第 24 層路石。先讀 `docs/shared/travel/README.md`。`createTravel({stones,at,move,unlocked,busy,prepare,store,key,all})` 不含畫面；`always` 路石一開始可用，`visit` 路石走近後記在樓層指定的儲存鍵，其他路石由 `unlocked(place)` 決定，可接 S13 的 `canTravel`。`request(id)` 回傳空字串代表出發，否則是給玩家的原因；每幀 `step(dt)`，依 `view().dark` 畫黑幕，全黑時呼叫一次 `move`。`busy()` 回傳的代碼對應決鬥、守層戰等拒絕文字。網址加 `?travel=all`（`allOpen`）全部開放且不存檔，供測試。驗未到訪不能傳、走近後重整仍記得、戰鬥中拒絕、連按只傳一次、慢場景維持全黑，執行 `node --test docs/shared/travel/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S30　臉部表情
+
+適用：玩家或 NPC 模型有眨眼、微笑等變形目標。來源：第 24 層英雄表情。先讀 `docs/shared/avatar/README.md` 的臉部表情段。`createExpression({timing,rng})` 不含 three.js，`hurt()` 顯示 0.4 秒痛苦並蓋過微笑，`smile(秒)` 顯示微笑，每幀 `paintExpression(findFaces(model),face.weights(time))` 寫入；痛苦或微笑時眨眼讓位。預設名稱 `Blink`、`Hurt`、`Smile`，對應共用英雄模型，缺少的表情略過，名稱不同時傳第三個參數。驗受擊時表情出現後消失、升級時微笑、平時每數秒眨眼，執行 `node --test docs/shared/avatar/tests/expression.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S31　租攤與寄售
+
+適用：樓層有可租的攤位、寄售或由 NPC 店員代售。依 [#417](https://github.com/waterdolphinkiller/sao-100-floors/issues/417)。先讀 `docs/shared/stall/README.md`。用 `createStall({id,now,clerk,wallet,inventory,persist,usageRight})` 建立，錢包與背包轉接同 S19。`rent`、`consign`、`collect`、`withdraw`、`claim` 都接受 `txId`。只依遊戲內時間 `now()` 結算，不做離線與玩家間交易；租約到期剩貨進保管箱，不塞回背包。不寫共用存檔，樓層保存 `toJSON()`。驗客人買走唯一一件後只入帳一次、重讀不重複、未售出可取回、背包滿不遺失，執行 `node --test docs/shared/stall/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S32　打擊手感
+
+適用：樓層有近戰或受擊，要頓幀、相機震動或手機震動。來源：第 24 層戰鬥。先讀 `docs/shared/feel/README.md`。`createFeel({vibrate,now,reducedMotion,events})` 不含 DOM 與 three.js，`vibrate` 用 `browserVibrate()`。命中呼叫 `landed({heavy,crit,last,burst})`，受擊等用 `emit(事件名)`，頓幀幀數用 `hitStop`。每幀 `step(dt,hold)` 回傳位移、滾轉與 FOV 減量，由樓層套到相機。設定用 `setOptions({motion,buzz})`，系統減少動態用 `setReducedMotion`。強度表可整組由樓層傳入。驗落空不頓幀、連續輕擊不連震、特寫時相機靜止、減少動態時不晃，執行 `node --test docs/shared/feel/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S33　劍光
+
+適用：樓層有近戰揮劍，需要斬擊帶、命中斬痕或突刺光束。來源：第 24 層普通攻擊特效。先讀 `docs/shared/sword-trail/README.md`。`createSwordTrail({THREE,scene,camera,colors,level})` 由樓層傳入 three.js 與顏色表；揮劍時每幀 `sample(hilt,tip,look,{hand})`，揮完 `end(hand)`，命中 `mark(point,along,heavy,look,normal)`，突刺 `thrust(hilt,tip,look,heavy)`，每幀 `update(dt)`，離開 `dispose()`。`level:'phone'` 減少取樣並關閉火花。繪製 2 至 3 次，每幀不配置物件。招式專屬特效由樓層自理。驗揮劍有白芯彩尾且約 0.16 秒淡出、雙手各自成帶、重擊有光環與火花、換場後場景不留物件，執行 `node --test docs/shared/sword-trail/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S34　角色描邊
+
+適用：樓層要讓角色、NPC 或怪物有動漫風的外框線，或要標示任務目標物。先讀 `docs/shared/outline/README.md`。three.js 由樓層傳入，`createOutline(THREE,{level})` 建立，`add(id,root,{color,width})` 註冊角色，每幀 `update(dt,camera,寬,高)`。線寬以螢幕像素計，遠了變細、超過距離不畫。每個描邊網格多一次繪製，手機用 `phone`，關閉用 `off`。驗骨架動作時線跟著動、遠近線寬變化、`off` 不增加繪製次數，執行 `node --test docs/shared/outline/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S35　水面
+
+適用：樓層有湖、港灣、淺灘或水池。來源：第 24 層港灣湖面、第 85 層石窟湖。先讀 `docs/shared/water/README.md`。用 `createWaterMaterial(T,{preset,phone,...})` 建立，`T` 為樓層的 three.js；網格要有 `depth` 頂點屬性，用 `fillDepth(位置,水面高度,groundAt)` 算，陸地為負數自動隱藏。每幀 `update(dt,{sun,night,sky,paused})`。預設有 `harbor`、`reed`、`grotto`，顏色、波紋、泡沫寬度都可覆寫；手機傳 `phone` 省略細波紋。不含倒影、折射與水下效果。驗岸邊泡沫、陸地不顯示、暫停時靜止，執行 `node --test docs/shared/water/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S36　狀態顯示層
+
+適用：樓層要顯示血條、等級、狀態效果、快捷欄、怪物血條與名牌、連擊、傷害數字、地名、目標與訊息，或要背包與任務記錄頁。來源：第 24 層。先讀 `docs/shared/status-hud/README.md`。`createStatusHud(config)` 不讀樓層資料，名稱、文字與顏色由 `config` 傳入，每幀 `render(state)`、`tick(dt)`。已有自己版面的樓層可用 `config.nodes` 交出節點，外觀不變。要和第 24 層同一套介面（圖示鈕列、角色名框、圓形攻擊與技能鍵、搖桿、隊伍切換、任務框、操作說明、選單外框）時用 `frame.js` 的 `createHudFrame` 與 `menu-frame.js`，按鈕、技能名稱與按鍵由設定傳入；觸控二選一：預設用外框自己的觸控鍵；`?hud=shared` 時由 S08 的 aincrad-hud 負責，樓層在它載入後寫上 `<html data-hud="shared">`，外框的觸控鍵與血條就讓出。本模組不修改 aincrad-hud。離開時呼叫各自的 `dispose()`。執行 `node --test docs/shared/status-hud/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S37　合照按鈕
+
+適用：樓層想讓玩家叫出三位主角一起拍照打卡。來源：第 24 層合照設計（桌機 P、HUD 相機圖示、手機技能鍵上方的小相機鈕）。先讀 `docs/shared/group-photo/README.md`。`createGroupPhoto({THREE,renderer,scene,camera,leader,companions,loadCompanion,poses,ground,free,canShoot,budget,hideForShot,landmarks,watermark})` 建立，每幀在樓層鏡頭與角色姿勢之後呼叫 `update(dt)`，`button()` 產生相機按鈕，`busy` 期間樓層停止玩家操作。角色物件要有 `place`、`walk`、`pose`、`face`、`opacity`、`leave`；姿勢資料格式由樓層自訂，原樣傳回 `pose()`。`canShoot()` 傳回原因時按鈕變灰並提示；`budget()` 傳回 `'solo'` 時只拍主角並提示「此處只能單人合照」。浮水印預設開啟，只畫進截圖。驗戰鬥中不能拍、三人不穿模且腳貼地、截圖與預覽正常、關閉後同伴退場且介面恢復，並用 S22 量合照狀態的面數與繪製次數；執行 `node --test docs/shared/group-photo/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
+
+### S38　FPS 顯示
+
+適用：樓層要在手機實機看幀率。來源：第 24 層。先讀 `docs/shared/fps-meter/README.md`。`createFpsMeter({param,position,getScale,parent})` 在網址有 `?fps=1` 時建立計數器，否則回傳 `null`；每幀呼叫 `meter?.tick(now)`，`dispose()` 清理。樣式自帶，避開安全區，點一下重設。驗無參數時不出現、背景切回不產生假的最長幀；執行 `node --test docs/shared/fps-meter/tests/*.test.mjs`。編號可能依其他進行中的共用項目調整。
 
 ### 新增或更新共用系統
 
@@ -266,7 +344,8 @@ PR 與 main 驗證會在 Actions 摘要列矩陣，`integration-adoption` 產物
 1. 查 `CONTRIBUTING.md` 的四條 Demo 紅線。每人同時最多一份 3D Demo PR、真實可玩且標準確、共用模組實機無錯誤且不得靜默失效、禁複製引擎與二進位資產。遵守 `LICENSE`、`LICENSE-CODE`、`LICENSE-CONTENT` 及第三方例外。保留 AI 揭露，未經本人確認不得代勾審校、授權或簽核。
 2. 查 `.github/workflows/validate.yml`。執行 `python3 scripts/validate_floors.py`，涉及 Demo 再跑 `python3 scripts/validate_demos.py`，涉及 ACL 查 `scripts/validate_creatures.py` 與 `scripts/test_validate_creatures.py`，涉及 Seed 查 `systems/cardinal/sync_seed.py --check` 及 `systems/cardinal/test_convert_floors.py`。遵守各套依賴與本層自測。記錄實際執行、退出碼與略過原因，生成器只在可寫副本執行。CI 不驗全部跨頁、操作、聽感與真人資格。
 3. **E 組**　AI 代理交付樓層程式，提交前對照手冊 §12 全部原文。E01 編譯、Inspector、棄用警告。E02 城鎮 Draw Calls <120、大戰 <150、三角形 <120 萬。E03 色彩、日暮曝光與暗部。E04 移動跳躍切頁 5 秒返回。E05 360° 剔除。E06 掛卸三輪 GPU／WASM。E07 F001–099 離線完整流程。E08 授權、去重及壓縮。不適用有疑義列待確認，未全通不可宣稱完成工程驗收。
-4. **G 組**　申請 Gold 才逐條套用 `AINCRAD_GOLD_STANDARD.md`。G01 物理與碰撞，G02 PBR 光影，G03 五感氣象，G04 空間音訊，G05 角色登入及 HUD，G06 戰鬥與 Boss，G07 主城與主線閉環，G08 60 FPS、資源、完整連續通關錄影與至少兩位真人各自通關簽核。AI 不得授予 Gold。
+4. **驗收與環境**　座標慣例為北方、Y 軸向上、單位公尺。缺檔前先用 `git ls-files` 區分稀疏簽出未取出與倉庫確實缺檔。畫面驗收用固定機位，附桌機與手機對照截圖。中斷後的續接紀錄寫明固定位置（入口、座標、朝向）與當時狀態。
+5. **G 組**　申請 Gold 才逐條套用 `AINCRAD_GOLD_STANDARD.md`。G01 物理與碰撞，G02 PBR 光影，G03 五感氣象，G04 空間音訊，G05 角色登入及 HUD，G06 戰鬥與 Boss，G07 主城與主線閉環，G08 60 FPS、資源、完整連續通關錄影與至少兩位真人各自通關簽核。AI 不得授予 Gold。
 
 ## 6　回傳可由下一個 AI 接續的結果
 

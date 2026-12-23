@@ -36,6 +36,8 @@ export function createSnowCover(scene, {perFrame = 5, rescan = 180} = {}) {
   return {
     amount,
     get waiting() { return queue.length; },
+    // Patches everything that is in the scene now, before its first picture: the program is then built once, not again when snow is first wanted.
+    prepare() { scan(); while (queue.length) patch(queue.shift()); },
     // `want` is 0..1: how much snow the weather asks for right now.
     update(want, dt) {
       level += (want-level)*(1-Math.exp(-dt*.6));

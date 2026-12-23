@@ -11,3 +11,10 @@
 - 先遵守 CONTRIBUTING.md、ARCHITECTURE.md、AI_COLLABORATION.md 和適用的樓層規範。勿把草案或範例當成必接 API。
 - 增改共用功能時同步更新同一份索引及接法，執行 python3 scripts/validate_integration.py。樓層驗證見指引 §5。
 - 交代實際異動、驗證證據與未測部分。未經真人確認，保留 human_reviewed: false。
+
+## 鐵律
+
+- 不放寬預算、不改測試來過關。測試失敗先判斷是程式錯還是測試過時，並寫下依據。
+- 簡化或作弊測試（補血、傳送等）須明確標示，不可宣稱已驗證平衡。
+- 提交前檢查 `git show --stat`。含草稿目錄時不得盲目 `git add -A`。
+- 未經真人實際審閱，不得標註「已人工審校」，保留 `human_reviewed: false`。

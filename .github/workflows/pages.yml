@@ -46,8 +46,11 @@ jobs:
         id: snap-restore
         run: |
           mkdir -p ledger-snapshots
-          if git ls-remote --exit-code --heads origin ledger-snapshots >/dev/null 2>&1; then
-            git fetch origin ledger-snapshots --depth=1
+          if git rev-parse --verify --quiet refs/remotes/origin/ledger-snapshots >/dev/null; then
+            git archive refs/remotes/origin/ledger-snapshots | tar -x -C ledger-snapshots
+            echo "source=branch" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --heads origin ledger-snapshots >/dev/null 2>&1; then
+            git fetch --no-tags origin ledger-snapshots
             git archive FETCH_HEAD | tar -x -C ledger-snapshots
             echo "source=branch" >> "$GITHUB_OUTPUT"
           else

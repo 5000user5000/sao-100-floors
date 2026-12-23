@@ -3,6 +3,7 @@
 import {lookAt} from './daycycle.js';
 import {createCamera} from './camera3d.js';
 import {createWalker} from './walk3d.js';
+import {mountAvatar} from './avatar3d.js';
 
 const SUN_DIST = 400;   // metres from the camera along the sun direction; shadow frustum is centred on the camera
 const SKY_VERT = 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }';
@@ -17,7 +18,8 @@ export function createApp3D(G, THREE, deps = {}){
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x000000, 0.01);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3600);
-  const cam = createCamera(THREE, camera, canvas, 'first');
+  const cam = createCamera(THREE, camera, canvas, 'third');
+  const avatar = mountAvatar(G, THREE, scene, cam);
   const phase = deps.phase || {value: 0};   // the `noon` uniform of makeValleyMaterial: 0 (dusk/night) .. 1 (high noon), driven by the day cycle
 
   const skyU = {top: {value: new THREE.Color()}, bottom: {value: new THREE.Color()}};
@@ -84,11 +86,22 @@ export function createApp3D(G, THREE, deps = {}){
     if (cur){ if (cur.exit) cur.exit(cur.ctx); scene.remove(cur.group); }
     if (!next.built){ if (next.build) next.build(next.ctx); next.built = true; }
     scene.add(next.group);
-    cam.manual = false; cam.look.pitch = 0;
+    cam.manual = false; cam.look.pitch = 0; cam.reset();
+    cam.cast = next.id === 'boss' || !deps.terrain ? null : terrainCast;   // the arena floats 480 m above the valley, whose ground and walls would block the arm there
     cur = next;
     if (next.enter) next.enter(next.ctx, params);
     shadowDirty = true;
   }
+  // The arm's wall test for the valley and the Hollow: stepped along the ray, it meets the ground or anything the walker cannot enter (terrain.walkBlocked, so the
+  // arm stops at the pillars' foot plates and the tower's body exactly where the player does; with plain blocked() the camera sat inside the steel and the frame went black).
+  const terrainCast = (o, d, far) => {
+    const T = deps.terrain;
+    for (let t = 0.3; t <= far; t += 0.3){
+      const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
+      if (y < T.surfaceY(x, z, G.spec) + 0.15 || T.walkBlocked(x, z, G.spec) && !T.walkBlocked(o.x, o.z, G.spec)) return t;
+    }
+    return Infinity;
+  };
   const walk = deps.terrain ? createWalker(G, cam, deps.terrain) : null;
 
   let last = performance.now();
@@ -97,11 +110,11 @@ export function createApp3D(G, THREE, deps = {}){
     if (walk && cur && cur.freeWalk && cur.freeWalk(cur.ctx)) walk(dt);   // free walking writes player.metres / z
     G.tick(dt);                         // core: clock, 2D-era scene logic/hud, 'tick' event
     if (cur && cur.update) cur.update(cur.ctx, dt);
-    cam.apply();
+    avatar.update(dt); cam.apply(dt);
     sky.position.copy(camera.position);
     const L = applyLighting(dt);
     if (post) post.render(G.state.player.lamp, L.noon, dt); else renderer.render(scene, camera);
     requestAnimationFrame(loop);
   }
-  return {registerScene3D, setScene3D, start: () => requestAnimationFrame(loop), renderer, camera, scene, cam, phase};
+  return {registerScene3D, setScene3D, start: () => requestAnimationFrame(loop), renderer, camera, scene, cam, avatar, phase};
 }

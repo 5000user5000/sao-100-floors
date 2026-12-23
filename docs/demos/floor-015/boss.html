@@ -40,8 +40,8 @@
       --emerald: #34e0a1;
       --amber: #f5ab35;
       --salt: #e8e4da;
-      --font-display: 'Cormorant Garamond', 'Noto Serif TC', Georgia, serif;
-      --font-serif: 'Noto Serif TC', Georgia, serif;
+      --font-display: 'Cormorant Garamond', 'Noto Serif TC', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', Georgia, serif;
+      --font-serif: 'Noto Serif TC', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', Georgia, serif;
       --font-mono: 'JetBrains Mono', ui-monospace, monospace;
     }
 
@@ -550,11 +550,12 @@
     #cinematic-banner.show { opacity: 1; transform: translate(-50%, 0); }
     #banner-title {
       font-family: var(--font-display);
-      font-size: 24px;
+      font-size: clamp(15px, 2.6vw, 24px);
       font-weight: 600;
-      letter-spacing: 0.20em;
+      letter-spacing: 0.16em;
       color: var(--cyan);
       text-shadow: 0 2px 16px rgba(0, 0, 0, 0.9);
+      white-space: nowrap;
     }
     #banner-sub {
       font-size: 13px;
@@ -756,6 +757,12 @@
       flex-wrap: wrap;
       padding-top: 16px;
       border-top: 1px solid rgba(243, 239, 230, 0.09);
+      position: sticky;
+      bottom: 0;
+      background: linear-gradient(180deg, rgba(9, 16, 26, 0.90), rgba(7, 13, 20, 0.98));
+      padding-bottom: 14px;
+      margin-top: 10px;
+      z-index: 3;
     }
     .glb-note { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
     .glb-note code { color: var(--cyan); }
@@ -855,6 +862,27 @@
       .player-hud { width: 224px; top: 14px; left: 14px; }
       .util-bar { top: 14px; right: 14px; }
     }
+    @media (max-height: 560px) {
+      .modal-backdrop { padding: 8px; }
+      .modal-card {
+        max-height: calc(100dvh - 16px);
+        padding: 14px 18px 0;
+      }
+      .eyebrow { margin-bottom: 3px; font-size: 9.5px; }
+      .modal-title { font-size: 22px; margin-bottom: 4px; }
+      .modal-desc { font-size: 11.5px; line-height: 1.45; margin-bottom: 10px; }
+      .sec-head { margin-bottom: 6px; padding-bottom: 3px; font-size: 9px; }
+      .weapon-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+      .weapon-btn { padding: 8px 10px; }
+      .weapon-name { font-size: 13px; }
+      .weapon-meta { font-size: 10px; line-height: 1.35; }
+      .mode-row { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+      .mode-btn { padding: 7px 10px; }
+      .mode-btn strong { font-size: 11.5px; }
+      .mode-btn span { font-size: 10px; line-height: 1.3; }
+      .modal-footer { padding: 9px 0 11px; margin-top: 6px; }
+      .btn-ivory, .btn-brass { padding: 8px 16px; font-size: 12px; }
+    }
 
     /* Mobile / Touch Controls (auto-shown only on coarse-pointer touch screens!) */
     #touch-controls {
@@ -946,13 +974,16 @@
     .th-root { z-index: 22; display: none; }
     .th-root.th-editing { display: block !important; z-index: 60 !important; }
     body:has(.modal-backdrop:not(.hidden)) .th-root:not(.th-editing),
-    body:has(.ls-overlay) .th-root:not(.th-editing),
+    body:has(.sao-ls-overlay) .th-root:not(.th-editing),
     body:has(#link-start-overlay) .th-root:not(.th-editing) { display: none !important; }
     .th-root .th-hp, .th-root .th-stats, .th-root .th-menu { display: none !important; }
+    .th-root .th-stick { opacity: 0.9 !important; }
     @media (pointer: coarse), (hover: none) {
       body:has(#hud-layer.visible) .th-root { display: block; }
       body:has(#hud-layer.visible) .controls-strip { display: none; }
     }
+    body.has-touch:has(#hud-layer.visible) .th-root { display: block; }
+    body.has-touch:has(#hud-layer.visible) .controls-strip { display: none; }
   </style>
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -1237,22 +1268,37 @@
 
   <script type="module">
     import { devMode, floorQuery } from './progress.js';
-    import { Floor015BossGame } from './game.js?v=4';
+    import { Floor015BossGame } from './game.js?v=6';
     import { initSaoVfx } from '../../sao-vfx.js?v=3';
     import { createTouchHud } from '../../shared/aincrad-hud/hud.js?v=1';
     import { createActionBridge, bindKeyboard } from '../../shared/aincrad-hud/action-bridge.js?v=1';
     import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 
-    initSaoVfx();
+    try {
+      const hasTouchInit = window.matchMedia?.('(pointer: coarse), (hover: none)')?.matches || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+      document.body.classList.toggle('has-touch', !!hasTouchInit);
+      window.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') document.body.classList.add('has-touch');
+      }, { passive: true });
+    } catch {}
+
+    try { initSaoVfx(); } catch {}
     let savedId = null;
+    let hasSaveState = false;
     try {
       savedId = localStorage.getItem('sao_player_id');
+      hasSaveState = !!localStorage.getItem('sao_save_state');
       const nameEl = document.querySelector('.sao-hp-name');
       if (savedId && nameEl) nameEl.textContent = savedId;
     } catch {}
-    const hasLoginOverlay = () => !!document.querySelector('[data-link-start], .ls-overlay, #link-start-overlay');
-    if (!savedId && !devMode) {
-      // Optional skippable Link Start login when entering boss arena directly with no player ID
+    const menuOverlayEarly = document.getElementById('menu-overlay');
+    const hasLoginOverlay = () => !!document.querySelector('[data-link-start], .sao-ls-overlay, #link-start-overlay');
+    if (!savedId && !hasSaveState && !devMode) {
+      // Hide weapon loadout dialog while the optional Link Start overlay plays so dialogs never overlap!
+      if (menuOverlayEarly) {
+        menuOverlayEarly.classList.add('hidden');
+        menuOverlayEarly.setAttribute('aria-hidden', 'true');
+      }
       try {
         launchLinkStartLogin({
           floorNumber: 15,
@@ -1262,9 +1308,18 @@
           onComplete: ({ playerId }) => {
             const nameEl = document.querySelector('.sao-hp-name');
             if (playerId && nameEl) nameEl.textContent = playerId;
+            if (menuOverlayEarly) {
+              menuOverlayEarly.classList.remove('hidden');
+              menuOverlayEarly.setAttribute('aria-hidden', 'false');
+            }
           }
         });
-      } catch {}
+      } catch {
+        if (menuOverlayEarly) {
+          menuOverlayEarly.classList.remove('hidden');
+          menuOverlayEarly.setAttribute('aria-hidden', 'false');
+        }
+      }
     }
 
     const $ = (id) => document.getElementById(id);
@@ -1569,10 +1624,26 @@
       }
     };
 
-    const game = new Floor015BossGame({
-      canvas: $('game-canvas'),
-      hud
-    });
+    let game = null;
+    let initError = null;
+    try {
+      game = new Floor015BossGame({
+        canvas: $('game-canvas'),
+        hud
+      });
+    } catch (err) {
+      initError = err;
+      console.error('[Floor015Boss] Init failed:', err);
+      const card = menuOverlay.querySelector('.modal-card');
+      if (card) {
+        const notice = document.createElement('div');
+        notice.style.cssText = 'margin-bottom:12px;padding:10px 12px;border:1px solid #fb7185;background:rgba(153,27,45,0.28);color:#fecdd3;font-size:12px;line-height:1.5;';
+        notice.textContent = '⚠ 3D WebGL 畫面初始化失敗，可能是裝置 GPU 資源暫時滿載。請點擊「重新載入」或返回第 15 層主世界。';
+        card.prepend(notice);
+      }
+      const startBtn = $('btn-start');
+      if (startBtn) startBtn.textContent = '↻ 重新載入 Boss 決戰廳';
+    }
 
     document.querySelectorAll('.weapon-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1582,7 +1653,7 @@
         });
         btn.classList.add('selected');
         btn.setAttribute('aria-pressed', 'true');
-        game.setWeapon(btn.dataset.weapon);
+        game?.setWeapon?.(btn.dataset.weapon);
       });
     });
 
@@ -1594,7 +1665,7 @@
         });
         btn.classList.add('selected');
         btn.setAttribute('aria-pressed', 'true');
-        game.setArmor(btn.dataset.armor);
+        game?.setArmor?.(btn.dataset.armor);
       });
     });
 
@@ -1606,18 +1677,27 @@
         });
         btn.classList.add('selected');
         btn.setAttribute('aria-pressed', 'true');
-        game.setIronman(btn.dataset.ironman === 'true');
+        game?.setIronman?.(btn.dataset.ironman === 'true');
       });
     });
 
-    $('btn-start').addEventListener('click', () => game.startFight());
-    $('btn-replay-win').addEventListener('click', () => game.startFight());
-    $('btn-replay-lose').addEventListener('click', () => game.startFight());
+    $('btn-start').addEventListener('click', () => {
+      if (!game) { location.reload(); return; }
+      game.startFight();
+    });
+    $('btn-replay-win').addEventListener('click', () => {
+      if (!game) { location.reload(); return; }
+      game.startFight();
+    });
+    $('btn-replay-lose').addEventListener('click', () => {
+      if (!game) { location.reload(); return; }
+      game.startFight();
+    });
 
     const muteBtn = $('btn-mute');
     muteBtn.addEventListener('click', () => {
       muted = !muted;
-      game.setMuted(muted);
+      game?.setMuted?.(muted);
       muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
       $('mute-label').textContent = muted ? 'MUTED' : 'AUDIO ON';
       $('audio-waves').style.opacity = muted ? '0.18' : '1';
@@ -1626,6 +1706,7 @@
     // 3-Tier Quality Toggle (Cinema 4xAO -> Balanced 60fps -> Fast Mobile)
     const Q_ORDER = ['cinema', 'balanced', 'fast'];
     $('btn-quality').addEventListener('click', () => {
+      if (!game) return;
       const next = Q_ORDER[(Q_ORDER.indexOf(game.qualityMode) + 1) % Q_ORDER.length];
       game.setQuality(next);
     });
@@ -1645,6 +1726,7 @@
 
     const bridge = createActionBridge({
       dispatch(e) {
+        if (!game) return 'rejected';
         if (e.id === 'ui.back') {
           if (game.state === 'playing' && !hasLoginOverlay()) {
             const showLoadout = menuOverlay.classList.contains('hidden');
@@ -1660,7 +1742,7 @@
           return 'accepted';
         }
         if (e.id === 'move.sprint') {
-          if (e.phase === 'tap') { game.triggerJumpOrDodge(); return 'accepted'; }
+          if (e.phase === 'tap') return 'accepted';
           if (e.phase === 'hold') { game.bridgeSprint = true; return 'accepted'; }
           if (e.phase === 'stop') { game.bridgeSprint = false; return 'accepted'; }
           return 'rejected';
@@ -1675,12 +1757,13 @@
         if (e.id === 'world.interact') { game.triggerCrystal(); return 'accepted'; }
         return 'unsupported';
       },
-      reset() { game.resetInput(); }
-    }, { scheme: 'b', holdMs: 180, deadzone: 0.18 });
+      reset() { game?.resetInput?.(); }
+    }, { scheme: 'a', holdMs: 0, deadzone: 0.18 });
 
     const touchHud = createTouchHud({
       bridge,
       trapBack: false,
+      idleMs: 600000,
       storage: devMode ? null : undefined
     });
     touchHud.showMinimap(false);
@@ -1694,12 +1777,20 @@
       { dir: 'left', id: 'combat.burst', label: ['Switch', 'Q'] }
     ]);
     const unbindKeyboard = bindKeyboard(bridge, {
-      isEnabled: () => game.state === 'playing' && !isModalOpen() && !touchHud.editing
+      isEnabled: () => !!game && game.state === 'playing' && !isModalOpen() && !touchHud.editing
+    });
+    document.querySelectorAll('#link-world-top, #link-world-menu, [data-world-return], #link-home-top').forEach((a) => {
+      a.addEventListener('click', () => {
+        try { game?.dispose?.(); } catch {}
+      });
     });
     window.addEventListener('pagehide', () => {
       unbindKeyboard();
       touchHud.destroy();
-      game.dispose();
+      game?.dispose?.();
+    });
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted || game?._disposed) location.reload();
     });
   </script>
 </body>

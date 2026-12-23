@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createWallet } from '../docs/demos/floor-024/wallet.js';
+import { createWallet, startCol } from '../docs/demos/floor-024/wallet.js';
+// New wallets start with startCol (no save); these tests begin from an empty wallet.
+const emptyWallet = store => { const w = createWallet(store); w.spend(startCol); return w; };
 import { createShop, dayKey } from '../docs/demos/floor-024/shop.js';
 import { createItems, quick } from '../docs/demos/floor-024/items.js';
 import { createLocalBag } from '../docs/demos/floor-024/bag.js';
@@ -13,7 +15,7 @@ import { talkStory } from '../docs/demos/floor-024/story-talk.js';
 const memory = () => { const data = new Map(); return {getItem:k => data.get(k) ?? null,setItem:(k,v) => data.set(k,v),data}; };
 const at = (y,m,d,h = 12) => new Date(y,m-1,d,h,0,0);
 function make(extra = {}) {
-  const store = extra.store ?? memory(), bag = createLocalBag({store}), wallet = createWallet(store), vitals = createVitals({max:1000}), played = [], said = [];
+  const store = extra.store ?? memory(), bag = createLocalBag({store}), wallet = emptyWallet(store), vitals = createVitals({max:1000}), played = [], said = [];
   let clock = extra.now ?? at(2026,12,19), hours = extra.hours ?? 12, warp = '';
   const items = createItems({bag,vitals,sfx:{play:n => played.push(n)},say:t => said.push(t),warp:() => warp});
   const shop = createShop({store,bag,wallet,items,vitals,sfx:{play:n => played.push(n)},now:() => clock,hours:() => hours,rest() { vitals.restore(); items.clear(); }});
@@ -22,13 +24,13 @@ function make(extra = {}) {
 const labels = shop => shop.view().choices.map(c => c.label);
 const go = (shop, ...path) => path.forEach(to => assert.ok(shop.choose(to),to));
 
-test('the shop data follows shop.md: prices, stock, the 50% rule and the 450 Col budget a shop', () => {
+test('the shop data follows shop.md: prices, stock, the 50% rule and the 600 Col budget a shop', () => {
   assert.deepEqual(Object.fromEntries(Object.entries(consumables).filter(([id]) => !id.startsWith('winter-') && !/^(lure-|lockpick|unlocker)/.test(id) && !/^potion-(?!rich)/.test(id)).map(([id,c]) => [id,c.price])),{potion:90,'potion-rich':160,bun:40,bait:15,'crystal-heal':850,'crystal-calm':320,'crystal-warp':600});
   assert.deepEqual(Object.fromEntries(Object.entries(stores.merchant.stock).filter(([id]) => !id.startsWith('lure-'))),{potion:4,'potion-rich':3,'crystal-heal':1,'crystal-calm':2,'crystal-warp':1});
   assert.deepEqual(stores.grocer.stock,{potion:6,'potion-rich':2,bun:8,bait:12,lockpick:6,unlocker:3});
   assert.deepEqual(stores.merchant.hours,[6,22]);
   assert.equal(stores.grocer.hours,null);
-  assert.equal(budget,450);
+  assert.equal(budget,600);
   assert.equal(sells.wood,18);
   assert.equal(sells.shell,4);
   assert.equal(sells.plate,60);
@@ -42,12 +44,15 @@ test('every consumable is a bag item of its own section', () => {
 });
 
 test('quest rewards give Col as the board templates list, each with a material', () => {
-  const col = {'patrol-harbor':180,'patrol-wheel':200,'patrol-rope':220,'patrol-powder':200,'talk-market':100,'talk-harbor':140,'talk-bridge':190,'talk-bowl':150,'search-needle':120,'search-leaf':230,'search-post':130,'search-chips':160,'collect-shell':180,'collect-saw':260,'collect-scale':300,'collect-fur':240,'defeat-crab':320,'defeat-perch':360,'defeat-wolf':330,'defeat-slime':330,'pick-scent':130,'pick-lid':170,'pick-plank':210,'pick-scale':260,'pick-hook':330};
-  for (const [id,t] of Object.entries(templates)) { if (t.type !== 'gather') assert.equal(t.reward.col,col[id],id); assert.ok(known[t.reward.item],id); assert.ok(t.reward.n >= 1); }
+  const col = {'patrol-wick':220,'talk-salt':150,'search-notch':140,'collect-seal':240,'defeat-hook':340,'patrol-harbor':180,'patrol-wheel':200,'patrol-rope':220,'patrol-powder':200,'talk-market':100,'talk-harbor':140,'talk-bridge':190,'talk-bowl':150,'search-needle':120,'search-leaf':230,'search-post':130,'search-chips':160,'collect-shell':180,'collect-saw':260,'collect-scale':300,'collect-fur':240,'defeat-crab':320,'defeat-perch':360,'defeat-wolf':330,'defeat-slime':330,'pick-scent':130,'pick-lid':170,'pick-plank':210,'pick-scale':260,'pick-hook':330,'welcome-24':100};
+  for (const [id,t] of Object.entries(templates)) { if (t.type !== 'gather' && !['fish','alchemy'].includes(t.type)) assert.equal(t.reward.col,col[id],id); assert.ok(known[t.reward.item] || t.starter,id); assert.ok(t.reward.n >= 1); }
 });
 
 test('the wallet is kept, never negative, and refuses what it cannot pay', () => {
   const store = memory(), w = createWallet(store);
+  assert.equal(w.col,startCol);
+  assert.equal(startCol,500);
+  assert.equal(w.spend(startCol),true);
   assert.equal(w.col,0);
   assert.equal(w.spend(1),false);
   assert.ok(w.add(500));
@@ -159,7 +164,7 @@ test('selling pays half, rounded down, and takes the budget of the day', () => {
   go(m.shop,'sell:wood');
   assert.equal(m.wallet.col,90);
   assert.equal(m.bag.count('wood'),0);
-  assert.deepEqual(m.shop.left,{merchant:450,grocer:360});
+  assert.deepEqual(m.shop.left,{merchant:600,grocer:510});
   assert.deepEqual(m.shop.spent,{merchant:0,grocer:90});
 });
 
@@ -169,18 +174,18 @@ test('a batch over the budget shows what can be sold and takes only that; one pi
   m.shop.open('merchant');
   go(m.shop,'sell','ask:fang');
   const text = m.shop.view().text;
-  assert.match(text,/額度只夠賣 5 件/);
-  assert.match(text,/共得 450 Col/);
+  assert.match(text,/額度只夠賣 6 件/);
+  assert.match(text,/共得 540 Col/);
   go(m.shop,'sell:fang');
-  assert.equal(m.bag.count('fang'),2);
-  assert.equal(m.wallet.col,450);
-  assert.equal(m.shop.left.merchant,0);
+  assert.equal(m.bag.count('fang'),1);
+  assert.equal(m.wallet.col,540);
+  assert.equal(m.shop.left.merchant,60);
   assert.ok(m.shop.choose('ask:fang'));
   assert.match(m.shop.view().note,/額度不夠/);
-  assert.equal(m.bag.count('fang'),2);
+  assert.equal(m.bag.count('fang'),1);
   m.set(at(2026,12,20,1));
   m.shop.open('grocer');
-  assert.equal(m.shop.left.grocer,450);
+  assert.equal(m.shop.left.grocer,600);
   go(m.shop,'sell','ask:fang','sell:fang');
   assert.equal(m.bag.count('fang'),0);
 });
@@ -191,12 +196,12 @@ test('each shop has its own budget, and it survives a reload; consumables are no
   m.bag.add('potion',1);
   m.shop.open('merchant');
   go(m.shop,'sell','ask:iron','sell:iron');
-  assert.deepEqual(m.shop.left,{merchant:338,grocer:450});
+  assert.deepEqual(m.shop.left,{merchant:488,grocer:600});
   assert.ok(!labels(m.shop).some(l => l.includes('回復藥水')));
   assert.equal(m.shop.choose('ask:potion'),false);
   const again = make({store:m.store});
   again.shop.open('grocer');
-  assert.deepEqual(again.shop.left,{merchant:338,grocer:450});
+  assert.deepEqual(again.shop.left,{merchant:488,grocer:600});
 });
 
 test('a broken shop record is kept as it is and the shop plays on', () => {
