@@ -465,7 +465,10 @@ export function createPoser(body, hero, {sole}) {
     }
     // A skirt that is open in front (rig.open) parts as the legs part, so that no half hangs between them.
     const {roll} = pose;
-    const open = (rig.open ?? 0)*Math.min(1,Math.abs(swing.L.ahead-swing.R.ahead));
+    // In a roll it stays closed, and the shorts below reach down to the stockings.
+    const open = (rig.open ?? 0)*Math.min(1,Math.abs(swing.L.ahead-swing.R.ahead))*(1-(roll?.hold ?? 0));
+    const shorts = body.face?.material.userData.cover;
+    if (shorts) shorts.value = clamp(shorts.value+(roll ? 40 : -4)*dt,0,1);
     // How far the hips have gone over, in degrees: 0 the tails hang down, 90 they trail level behind him, 180 they would stand up.
     let gone = 0, fall = 0;
     if (roll) {
@@ -481,6 +484,7 @@ export function createPoser(body, hero, {sole}) {
       let pitch = c.name === 'Front' ? Math.max(leg*.95,-.05) : c.name === 'Back' ? Math.min(leg*.8,.06) : mean*.5+leg*.35;
       // Head over heels the back lies against the thighs, so no skirt opens. A long coat is thrown over first.
       if (roll) pitch = lerp(pitch,c.name === 'Front' ? leg : leg*.86,roll.over);
+      let owed = 0;
       c.bones.forEach((bone,i) => {
         // The wind presses the front against the leg, never through it.
         const blown = c.name === 'Front' ? Math.max(sway,0) : sway;
@@ -491,6 +495,11 @@ export function createPoser(body, hero, {sole}) {
         if (fall && c.name !== 'Front') {
           const hang = k => k < 0 ? 0 : clamp((gone-[100,68,42][k])*rad,0,Math.max(0,leg-.12));
           bend = lerp(bend,hang(i)-hang(i-1),fall*(c.name === 'Side' ? .85 : 1));
+        }
+        // The seat of folded hips stands out behind the waist: the cloth goes round it before it turns to the thighs.
+        if (roll && !panels && c.name === 'Back') {
+          if (i) { bend += owed; owed = 0; }
+          else { owed = Math.max(0,bend)*roll.over; bend -= owed; }
         }
         const opened = i ? 0 : open*({Front:1,Side:.6}[c.name] ?? 0);
         const flare = opened+(c.name === 'Side' ? [.1,.05,0][i] : 0)+(panels ? carried : [.75,.25,.05][i]*carried);
