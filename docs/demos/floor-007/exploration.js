@@ -8,7 +8,7 @@ export const EXPLORE_VIEWPOINT = {
   label_zh: '🔭 Lectio 觀景點', label_en: '🔭 Lectio Viewpoint',
 };
 export const EXPLORE_INTEL = {
-  id: 'lectio-alley-intel', x: 238, z: -231.7, r: 3.2,
+  id: 'lectio-alley-intel', x: 237, z: -236, r: 3.2,
   label_zh: '📜 調查巷尾情報', label_en: '📜 Investigate the alley intel',
   text_zh: '📜 情報：賠率牌的偏差不在數字本身——下注前先對照異常聲浪與機關狀態，聲浪偏向哪邊，哪邊的賠率就被壓低。讀懂聲浪，再決定押哪邊。',
   text_en: '📜 Intel: the bias is not in the numbers themselves — before betting, compare the anomaly buzz with the mechanism state; whichever side the buzz favours has its odds pressed down. Read the buzz, then decide.',
