@@ -3,14 +3,17 @@
 Every sound is described in hits.json, boss.json and skills.json next to this file: its layers are SoundForge tool calls,
 and each take changes a few of their arguments, so the game can pick a different take each time.
 
-    python build.py --soundforge D:/tools/soundforge-sfx-engine [--only id,id]
+    python build.py --soundforge D:/tools/soundforge-sfx-engine --ffmpeg <ffmpeg with libmp3lame> [--wav DIR] [--only id,id]
+    python build.py --ffmpeg <ffmpeg> --wav DIR --from-wav     (only encode the WAVs already in DIR again)
 
-Needs numpy and scipy. Writes docs/demos/floor-024/sfx/combat/<id>-<n>.wav (22.05 kHz mono 16-bit) and
-docs/demos/floor-024/combat-sfx-data.js. Each take is mixed by SoundForge to the Game loudness standard, then trimmed at a
+Needs numpy and scipy. Renders <id>-<n>.wav (22.05 kHz mono 16-bit) into --wav (outside the repo, a temporary folder by
+default), encodes each to docs/demos/floor-024/sfx/combat/<id>-<n>.mp3 (80 kbps mono, plays in every browser including
+iOS Safari) and writes docs/demos/floor-024/combat-sfx-data.js. Each take is mixed by SoundForge to the Game loudness standard, then trimmed at a
 zero crossing before its first sound (or `lead` seconds before its loudest point), cut where its tail falls below -50 dB, and faded.
 """
 import argparse
 import json
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -70,13 +73,27 @@ def trim(x, rate, longest, lead=None):
     return y
 
 
+def write_take(dispatch, engine_class, sound, take, spec, wav):
+    with tempfile.TemporaryDirectory() as tmp:
+        rate, x = render(dispatch, engine_class, sound, take, sound.get('environment', spec['environment']), Path(tmp))
+    y = resample_poly(trim(x, rate, sound.get('max', 1.2), sound.get('lead')), RATE, rate)
+    y *= min(1, 10 ** (-1 / 20) / max(np.abs(y).max(), 1e-9))
+    wavfile.write(wav, RATE, np.round(y * 32767).astype(np.int16))
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--soundforge', required=True, help='folder of the SoundForge SFX Engine')
+    parser.add_argument('--soundforge', help='folder of the SoundForge SFX Engine')
+    parser.add_argument('--ffmpeg', default='ffmpeg', help='ffmpeg built with libmp3lame')
+    parser.add_argument('--wav', default=tempfile.mkdtemp(), help='folder for the rendered WAVs (keep it out of the repo)')
+    parser.add_argument('--from-wav', action='store_true', help='skip SoundForge and encode the WAVs in --wav')
     parser.add_argument('--only', default='', help='comma separated ids to render again')
     opts = parser.parse_args()
-    sys.path.insert(0, opts.soundforge)
-    from soundforge import SoundForgeEngine, dispatch_tool_call
+    if not opts.from_wav:
+        sys.path.insert(0, opts.soundforge)
+        from soundforge import SoundForgeEngine, dispatch_tool_call
+    wavs = Path(opts.wav)
+    wavs.mkdir(parents=True, exist_ok=True)
 
     only = set(filter(None, opts.only.split(',')))
     OUT.mkdir(parents=True, exist_ok=True)
@@ -88,15 +105,13 @@ def main():
             if only and sid not in only:
                 continue
             for n, take in enumerate(sound['takes'], 1):
-                with tempfile.TemporaryDirectory() as tmp:
-                    rate, x = render(dispatch_tool_call, SoundForgeEngine, sound, take, sound.get('environment', spec['environment']), Path(tmp))
-                y = resample_poly(trim(x, rate, sound.get('max', 1.2), sound.get('lead')), RATE, rate)
-                y *= min(1, 10 ** (-1 / 20) / max(np.abs(y).max(), 1e-9))
-                path = OUT / f'{sid}-{n}.wav'
-                wavfile.write(path, RATE, np.round(y * 32767).astype(np.int16))
-                print(f'{path.name}\t{len(y) / RATE:.2f}s\t{path.stat().st_size // 1024} KB')
+                wav, path = wavs / f'{sid}-{n}.wav', OUT / f'{sid}-{n}.mp3'
+                if not opts.from_wav:
+                    write_take(dispatch_tool_call, SoundForgeEngine, sound, take, spec, wav)
+                subprocess.run([opts.ffmpeg, '-v', 'error', '-y', '-i', str(wav), '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '80k', str(path)], check=True)
+                print(f'{path.name}\t{path.stat().st_size // 1024} KB')
     lines = ['// Made by floors/floor-024/sfx/soundforge/build.py: how many takes each combat sound has, its loudness and how',
-             '// far each play may stray in pitch. The files are sfx/combat/<id>-<n>.wav.',
+             '// far each play may stray in pitch. The files are sfx/combat/<id>-<n>.mp3.',
              'export const takes = {']
     lines += [f"  '{sid}':{{n:{t['takes']},gain:{t['gain']},spread:{t['spread']}}}," for sid, t in table.items()]
     lines[-1] = lines[-1].rstrip(',')

@@ -1,3 +1,4 @@
+import { lampGlass } from '../materials/palette.js'
 import { Shape, ExtrudeGeometry } from '../../three.module.min.js'
 import { turned } from '../profiles.js'
 
@@ -18,6 +19,7 @@ function cutout(points) {
   const g=new ExtrudeGeometry(path,{depth:.132,bevelThickness:.006,bevelSize:.007,bevelSegments:1})
   g.translate(0,0,-.066)
   g.userData.smoothFinish=true
+  g.userData.workshop=11
   return g
 }
 const fish=cutout([[-.32,.135],[-.145,.039],[-.06,.096],[-.028,.174],[.06,.131],
@@ -39,15 +41,15 @@ export function streetFurniture({frame},{obj,ball,cyl,rod,cluster,leaf}) {
     rod(p(0,.04,.07),p(0,.35,.52),.029,iron)
     ball(gold,...p(0,.36,1.2),.069,.069,.069)
     for(const v of [.45,1.01])block(iron,0,.22,v,.036,.27,.036)
-    block(gold,0,-.24,.73,.086,.744,.883)
+    block(0x643b28,0,-.24,.73,.086,.744,.883)
     block(color,0,-.24,.73,.105,.662,.798)
     const relief=(u,v,w,h,tilt=0,tint=gold)=>ball(tint,...p(0,v,u),.078,h,w,tilt,a)
     if(style===0) {
-      obj(fish,gold,...p(0,-.24,.73),1,1,1,0,a-Math.PI/2)
+      obj(fish,0xb4dedb,...p(0,-.24,.73),1,1,1,0,a-Math.PI/2)
       relief(.968,-.214,.025,.025,0,iron)
       block(chalk,0,-.24,.844,.141,.157,.014)
     } else if(style===1) {
-      obj(pitcher,gold,...p(0,-.24,.73),1,1,1,0,a-Math.PI/2)
+      obj(pitcher,0xe8945e,...p(0,-.24,.73),1,1,1,0,a-Math.PI/2)
       block(chalk,0,-.26,.73,.141,.044,.304)
       for(const s of [-1,1]) {
         for(const face of [-.06,.06]) {
@@ -56,7 +58,7 @@ export function streetFurniture({frame},{obj,ball,cyl,rod,cluster,leaf}) {
         }
       }
     } else {
-      for(let j=0;j<3;j++)for(let i=0;i<=j;i++)relief(.73+.116*(i-j*.5),-.452+j*.104,.082,.079)
+      for(let j=0;j<3;j++)for(let i=0;i<=j;i++)relief(.73+.116*(i-j*.5),-.452+j*.104,.082,.079,0,0xb69acf)
       block(gold,0,-.149,.73,.132,.112,.026)
       for(const s of [-1,1])relief(.73+.075*s,-.096,.099,.042,s*.46,0xe4e88c)
     }
@@ -122,7 +124,7 @@ export function streetFurniture({frame},{obj,ball,cyl,rod,cluster,leaf}) {
       }
       for(const u of [-.91,.91]) {
         post(u,2.62,.38,.017,.344,iron)
-        ball(0xffdf8a,...p(u,2.366,.38),.112,.16,.112)
+        ball(lampGlass(0xffdf8a),...p(u,2.366,.38),.112,.16,.112)
         for(const h of [2.21,2.515])post(u,h,.38,.119,.044,gold)
       }
     }

@@ -1,9 +1,13 @@
+import { lampGlass } from './materials/palette.js'
 import { CylinderGeometry } from '../three.module.min.js'
-import { turned } from './profiles.js'
+import { turned, finishAs } from './profiles.js'
 
 const panel = new CylinderGeometry(.03,1.68,.51,1,1,true,-Math.PI/12,Math.PI/6)
 const jug = turned([[0,0],[.078,0],[.109,.057],[.132,.17],[.116,.26],[.069,.313],
   [.048,.327],[.047,.408],[.063,.42],[.063,.44],[.048,.44],[.036,.42],[.036,.315]],18)
+
+finishAs(panel,8)
+finishAs(jug,5)
 
 // Public-space props are independent of the parcel search and may be
 // placed in a street, in a garden or on the asset viewer's turntable.
@@ -11,7 +15,7 @@ const level=()=>0
 const ignore=()=>{}
 export function shoreProps(kit,batch,elevation=level,exclude=ignore,shade=ignore,random=kit.rand) {
   const {cyl,ball,box}=batch
-  const {sin,cos,PI}=Math
+  const {PI}=Math
   const wood=0x714433, cedar=0xbb7750, teal=0x147381, cream=0xffefcf, ochre=0xe09b46, iron=0x213540
   function sunshade(x,z,a,col) {
     const y=elevation(x,z)
@@ -60,7 +64,11 @@ export function shoreProps(kit,batch,elevation=level,exclude=ignore,shade=ignore
     shade(x,z,2.56,1.88,-a)
   }
   function stall(x,z,a,kind) {
-    const y=elevation(x,z), {block,p}=kit.frame(x,y,z,a)
+    // On a slope the stall stands level on a stone footing.
+    const foot=kit.frame(x,0,z,a), corners=[-1.7,1.7].flatMap(u=>[-.9,.9].map(v=>{const [X,,Z]=foot.p(u,0,v);return elevation(X,Z)}))
+    const y=Math.max(elevation(x,z),...corners)-.02, drop=y-Math.min(...corners), {block,p}=kit.frame(x,y,z,a)
+    if(drop>.75) return false
+    if(drop>.12) block(0xcbb28a,0,-drop/2-.12,0,3.7,drop+.24,2.05)
     const col=[0xc34e3e,teal,0x2c6390][kind]
     block(wood,0,.04,0,3.5,.33,1.84)
     block(cedar,0,.55,.45,3.12,.86,.69)
@@ -89,7 +97,7 @@ export function shoreProps(kit,batch,elevation=level,exclude=ignore,shade=ignore
         ball(iron,...p(u,1.19,.64),.022,.021,.022)
       }
     }
-    for(const u of [-1.43,1.43])ball(0xffdb86,...p(u,2.17,1),.14,.24,.14)
+    for(const u of [-1.43,1.43])ball(lampGlass(0xffdb86),...p(u,2.17,1),.14,.24,.14)
     shade(x,z,3.6,2,-a)
     for(const u of [-1.25,-.45,.45,1.25]) {
       const [X,,Z]=p(u,0,.08)

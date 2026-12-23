@@ -107,7 +107,7 @@
 
 ## 戰鬥音效（SoundForge）
 
-打擊（依怪物材質）、爆擊、MISS、被擊、彈刀、格擋、擊倒、三位角色的劍技揮砍與突刺、蓄力、爆發技切入與收尾，以及 Boss 撞鐘背甲的預警、招式、水流、鐘聲、階段轉換與倒下，都由 [SoundForge SFX Engine](https://github.com/waterdolphinkiller/soundforge-sfx-engine)（MIT）的程序化物理合成產生，不用任何取樣。描述在 `soundforge/hits.json`、`boss.json`、`skills.json`，以 `python soundforge/build.py --soundforge <SoundForge 資料夾>` 重算，輸出 `docs/demos/floor-024/sfx/combat/<id>-<n>.wav`（22.05 kHz 單聲道）與 `combat-sfx-data.js`。每個音效 1–4 個版本，遊戲每次隨機挑一個並微調音高與音量（`combat-sfx.js`）。
+打擊（依怪物材質）、爆擊、MISS、被擊、彈刀、格擋、擊倒、三位角色的劍技揮砍與突刺、蓄力、爆發技切入與收尾，以及 Boss 撞鐘背甲的預警、招式、水流、鐘聲、階段轉換與倒下，都由 [SoundForge SFX Engine](https://github.com/waterdolphinkiller/soundforge-sfx-engine)（MIT）的程序化物理合成產生，不用任何取樣。描述在 `soundforge/hits.json`、`boss.json`、`skills.json`，以 `python soundforge/build.py --soundforge <SoundForge 資料夾> --ffmpeg <含 libmp3lame 的 ffmpeg>` 重算（WAV 只留在 repo 外的工作資料夾），輸出 `docs/demos/floor-024/sfx/combat/<id>-<n>.mp3`（80 kbps 單聲道，iOS Safari 可播）與 `combat-sfx-data.js`。每個音效 1–4 個版本，遊戲每次隨機挑一個並微調音高與音量（`combat-sfx.js`）。
 
 ## 活動限定：湖都冬夜燈會
 

@@ -86,6 +86,19 @@ const depthOf = (spec) => spec.depthM ?? DEPTH_M
 /** Length of the road between stone 1 and the last stone: stoneGapM x (stones - 1) = 2800 m for the repo values. */
 export const valleyLength = (spec) => spec.stoneGapM * (spec.stones - 1)
 
+const PASS_GAP = 260 // from the last stone to the pass tower's front face: the valley closes up to it
+const TOWER_D = 50 // the tower's depth along the road
+const TOWER_STOP = 12 // the walkable road ends this far short of the front face
+
+/** The pass tower across the west gate: x of its front face and of its centre, and its depth. The road past the last stone runs up to it. */
+export function towerSite(spec) {
+  const face = valleyLength(spec) + PASS_GAP
+  return { face, gx: face + TOWER_D / 2, gd: TOWER_D }
+}
+
+/** Furthest x anyone can stand on: just short of the tower's front face (the caravans' route ends here too). */
+export const walkEnd = (spec) => towerSite(spec).face - TOWER_STOP
+
 /** Road centre line z: hugs the north wall foot with a slight wobble. */
 export function roadZ(x) {
   return -(FLOOR_N - ROAD_GAP - ROAD_W / 2) + 1.4 * Math.sin(x / 90)
@@ -186,7 +199,7 @@ export function valleyHeight(x, z, spec, detail = true) {
   // East end: cargo ramp climbs to the ridge. West end: the valley narrows to the 140 m gate, then closes.
   h = Math.max(h, depth * smoothstep(0, RAMP_LEN, -x))
   const L = valleyLength(spec)
-  const closed = smoothstep(L + 90, L + 260, x) * smoothstep(GATE_W / 2, GATE_W / 2 + 60, Math.abs(z - GATE_C))
+  const closed = smoothstep(L + 90, towerSite(spec).face, x) * smoothstep(GATE_W / 2, GATE_W / 2 + 60, Math.abs(z - GATE_C))
   return Math.max(h, depth * closed)
 }
 
@@ -220,6 +233,16 @@ export function blocked(x, z, spec) {
   const gx = (valleyHeight(x + e, z, spec, false) - valleyHeight(x - e, z, spec, false)) / (2 * e)
   const gz = (valleyHeight(x, z + e, spec, false) - valleyHeight(x, z - e, spec, false)) / (2 * e)
   return Math.hypot(gx, gz) > (spec.walkSlope ?? 1)
+}
+
+// The pillar's steel foot plate (scenes/pillars.js: a 3 m tall box ring out to apothem + 2.2, corners ~ +2.3) sticks out past the shaft radius; blocked() keeps the bare radius (the shaft, the minimap and the Hollow layout use it).
+export const PILLAR_FOOT = 2.6
+
+/** What the free walker must obey: blocked(), plus the pillars' foot plates and everything past walkEnd (the pass tower's body). The camera arm obeys this too (app3d.js terrainCast); the minimap, the Hollow layout and every other reader keep blocked(). */
+export function walkBlocked(x, z, spec) {
+  if (x > walkEnd(spec) + 1e-6 || blocked(x, z, spec)) return true
+  for (const p of pillarSites(spec)) if (Math.hypot(x - p.x, z - p.z) < p.radius + PILLAR_FOOT) return true
+  return false
 }
 
 // Grid lines along z: tight over the road, medium on the open floor, coarser up the walls.
@@ -315,7 +338,23 @@ export function buildTerrain(THREE, spec, material, opts = {}) {
           diffuseColor.rgb *= 1.0 - 0.38 * rut;
           diffuseColor.rgb *= mix(1.0, 0.8 + 0.5 * h1, onRoad * 0.6);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.49, 0.47) * (0.55 + 0.7 * h1), kerb * (0.55 + 0.45 * h1) * 0.8);
-        }`,
+          // README 暗夜交易道 / 避讓台: scree pebbles off the road, stone flags in the three bays
+          float dcam = length(vWorld - cameraPosition);
+          float near = 1.0 - smoothstep(30.0, 110.0, dcam);
+          if (near > 0.0) {
+          vec2 pc = vWorld.xz * 1.35, pf = fract(pc) - 0.5, pi = floor(pc);
+          float hp = fract(sin(dot(pi, vec2(127.1, 311.7))) * 43758.5453);
+          float pebble = 1.0 - smoothstep(0.05 + 0.1 * fract(hp * 13.7) - 0.03, 0.05 + 0.1 * fract(hp * 13.7), length(pf - (vec2(fract(hp * 7.13), fract(hp * 3.71)) - 0.5) * 0.5));
+          pebble *= step(0.3, hp) * (1.0 - 0.8 * onRoad) * near;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.33, 0.33) * (0.6 + 0.9 * fract(hp * 31.3)), pebble * 0.85);
+          float inBay = step(0.001, ex) * step(0.0, rd) * step(5.5, ar) * (1.0 - step(lim - 0.3, ar));
+          vec2 ff = abs(fract(vWorld.xz / 1.7) - 0.5);
+          float joint = smoothstep(0.455, 0.49, max(ff.x, ff.y));
+          float flag = fract(sin(dot(floor(vWorld.xz / 1.7), vec2(12.1, 74.7))) * 4375.5);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.45, 0.44) * (0.75 + 0.4 * flag) * (1.0 - 0.6 * joint), inBay * 0.9);
+          }
+        }
+`,
       )
     }
     mat.customProgramCacheKey = () => 'valley049-terrain-roadmarks'

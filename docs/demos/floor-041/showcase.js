@@ -1,14 +1,13 @@
 import * as T from './three.module.min.js'
 import { residents, catActions } from './cats.js'
 import { catalogue, components, previewLibrary } from './assets/registry.js'
+import { detailLevel, edges } from './detail.js'
 import { levelAt } from './assets/vegetation/trees.js'
 import { surfaceAtlas } from './assets/materials/surfaces.js'
 
 const $ = id => document.getElementById(id)
-const options = new URLSearchParams()
-for (const [key,value] of new URLSearchParams(location.search)) {
-  if (['cat','lang','p0'].includes(key)) options.set(key,value)
-}
+import {linkOptions} from './options.js'
+const options = linkOptions(true)
 const coast = document.querySelector('header a')
 const coastURL = () => './' + (options.size ? '?' + options : '')
 coast.href = coastURL()
@@ -27,7 +26,15 @@ sun.castShadow = true
 sun.shadow.mapSize.set(1024,1024)
 Object.assign(sun.shadow.camera,{left:-5,right:5,top:5,bottom:-5})
 sun.shadow.normalBias = 0.015
-scene.add(sun,new T.HemisphereLight(0xfffefa,0xc6deed,1.95))
+scene.add(sun,new T.HemisphereLight(0xfffefa,0xc6deed,1.35))
+// Metal, glaze and glass need surroundings to reflect.
+const probe = await new T.TextureLoader().loadAsync('./assets/materials/harbour-probe.webp').catch(()=>null)
+if (probe) {
+  probe.mapping = T.EquirectangularReflectionMapping
+  probe.colorSpace = T.SRGBColorSpace
+  scene.environment = probe
+  scene.environmentIntensity = .7
+}
 const stand = new T.Group()
 function disc(r,y,h,color) {
   const o = new T.Mesh(new T.CylinderGeometry(r,r,h,96),new T.MeshLambertMaterial({color}))
@@ -41,6 +48,7 @@ disc(1,-0.013,0.038,0xf3f1dd)
 disc(0.94,0.007,0.005,0xc19550)
 disc(0.932,0.01,0.004,0xf8f7eb)
 scene.add(stand)
+const supportsLOD = item=>item.tree || Object.hasOwn(edges,item.id)
 const selected = () => catalogue.find(a=>a.id===location.hash.slice(1).split('/')[0]) || catalogue[0]
 let asset = selected(), form = 0, manual = -1, wire = false
 let yaw, pitch, zoom, active, scale, target, drag
@@ -79,7 +87,7 @@ function lightStage() {
 function show() {
   if (asset.id==='cat') return showCat()
   const distance = Number($('distance').value)
-  const lod = !asset.tree ? 0 : manual===-1 ? levelAt(distance) : manual
+  const lod = !supportsLOD(asset) ? 0 : manual!==-1 ? manual : asset.tree ? levelAt(distance) : detailLevel(asset.id,distance)
   $('distance').disabled = manual!==-1
   $('metres').textContent = (manual===-1 ? distance+' m  ·  ' : '')+'LOD '+lod
   pressed('lod',manual+1)
@@ -230,8 +238,8 @@ function choose() {
   renderer.setSize(150,150,false)
   $('name').textContent = asset.name
   $('en').textContent = asset.en
-  $('levels').hidden = !asset.tree
-  $('surface').hidden = !atlas || asset.tree || ['skiff','sail','paving','flowers','fruit','produce','pastry','bread','tart','bottle','mug','trade-sign','vine','grapes','lavender'].includes(asset.id)
+  $('levels').hidden = !supportsLOD(asset)
+  $('surface').hidden = !atlas || asset.tree || asset.id==='flowers'
   const isCat = asset.id==='cat'
   if (!isCat) {
     options.delete('cat')
@@ -262,6 +270,7 @@ function choose() {
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===asset.id))
   const selectedButton = $('catalogue').querySelector('[aria-pressed=true]')
   if (selectedButton.hidden) {
+    if(!supportsLOD(asset)) $('lod-only').checked=false
     $('search').value = ''
     $('search').oninput()
   }
@@ -290,11 +299,16 @@ $('search').oninput = () => {
   const buttons = $('catalogue').querySelectorAll('button')
   catalogue.forEach(({name,en,category,id},i)=>{
     const names = id==='cat' ? residents.map(c=>c.name+' '+c.en+' '+c.area).join(' ') : ''
-    buttons[i].hidden = ![name,en,category,id,names].join(' ').toLowerCase().includes(query)
+    buttons[i].hidden = ($('lod-only').checked && !supportsLOD(catalogue[i])) || ![name,en,category,id,names].join(' ').toLowerCase().includes(query)
     if (!buttons[i].hidden) matches.add(category)
   })
   $('catalogue').querySelectorAll('h2').forEach(h=>h.hidden=!matches.has(h.textContent))
   $('empty').hidden = !!matches.size
+}
+$('lod-only').onchange = ()=>{
+  $('search').oninput()
+  const first=$('catalogue').querySelector('button:not([hidden])')
+  if(first && $('lod-only').checked && !supportsLOD(asset)) location.hash=first.dataset.id
 }
 $('surface').onclick = () => {
   surfaces.enabled.value = 1-surfaces.enabled.value

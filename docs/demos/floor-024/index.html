@@ -177,9 +177,6 @@ body:has(#menu[open])>:not(canvas):not(#menu){visibility:hidden}
 [data-hud=shared] body>header{left:126px;top:13px;pointer-events:none}
 [data-hud=shared] aside{inset:68px auto auto 12px;max-width:min(300px,100vw - 170px)!important}
 [data-hud=shared] output{left:16px;right:auto}
-/* ?fps=1 frame meter: top centre on desktop; on touch screens bottom centre, between the stick and the combat pad, clear of the minimap. */
-.fps-meter{position:fixed;top:calc(env(safe-area-inset-top) + 4px);left:50%;transform:translateX(-50%);z-index:60;padding:2px 8px;border:0;border-radius:6px;background:#000a;color:#9f9;font:11px/1.4 ui-monospace,monospace;white-space:nowrap;pointer-events:auto}
-@media (pointer:coarse){.fps-meter{top:auto;bottom:calc(env(safe-area-inset-bottom) + 4px)}}
 @media (pointer:fine) and (hover:hover){[data-hud=shared] :is(.th-zone,.th-stick){display:none}}
 </style>
 <div id="stick"><i></i></div>

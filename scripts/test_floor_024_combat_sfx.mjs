@@ -27,7 +27,7 @@ test('every sound has its takes on disk, small enough for a phone, and is descri
     assert.equal(n,described[id].takes.length,id);
     assert.ok(n >= 1 && n <= 4 && gain > 0 && gain <= 1 && spread > 0 && spread <= .1,id);
     for (let i = 1; i <= n; i++) {
-      const size = statSync(new URL('../docs/demos/floor-024/sfx/combat/'+id+'-'+i+'.wav',import.meta.url)).size;
+      const size = statSync(new URL('../docs/demos/floor-024/sfx/combat/'+id+'-'+i+'.mp3',import.meta.url)).size;
       assert.ok(size > 2000 && size <= 200*1024,id+'-'+i);
     }
     // Only the procedural tools: no foley fetcher, vault or outside stems.

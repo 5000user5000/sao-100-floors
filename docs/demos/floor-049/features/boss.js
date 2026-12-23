@@ -246,6 +246,7 @@ function nextPhase(G, e, f){
   if (f.ph === 3){
     e.mode = 'won'; e.won = {t: f.t, dark: f.darkT / f.t > 0.5};
     renderVictory(G); G.showOverlay('victory-overlay');
+    document.getElementById('victory-overlay').focus();   // the dialog itself, not a button: a held Space (attack) must not press one
     return;
   }
   f.ph++; f.trans = TRANS; f.move = null; f.win = null; f.washLeft = 0; f.sigClock = 0; f.cycT = 0; f.lit = true; f.gap = GAP[f.ph]; f.seqI = 0; f.realSig = 0;
@@ -284,7 +285,7 @@ function step(G, e, f, dt){
 
   // player
   f.crouch = !!(keys.ShiftLeft || keys.ShiftRight);
-  // first person: W/S go along the view, A/D across it. heading is the camera's (radians from world +x toward +z; world x is westward, z southward);
+  // third person: W/S go along the facing, A/D across it. heading is the camera's (radians from world +x toward +z; world x is westward, z southward);
   // arena ax = width - x, ay = z + depth/2, hence the signs.
   // the touch stick (pad.f forward, pad.s right, analog) adds to the keys; a key is full strength, the stick's push sets the speed
   const fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + pad.f, st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + pad.s, hd = e.heading || 0;
@@ -374,13 +375,24 @@ const CSS = `<style>
 .f49o .row{margin-top:18px;display:flex;gap:12px;justify-content:center}
 .f49o button{padding:9px 18px;font-size:14px;border-radius:6px;border:1px solid #7a1520;background:#2a0a10;color:#ffe;cursor:pointer}
 .f49o button.pri{background:#8a1a28}
+/* victory: the fight's own 3D (white spiral light, halo rings) shows through; the clear time and lamp sit in the white bar under the headline. White and amber, as the menu */
+.f49o.win{background:none;align-items:safe flex-start;padding-top:9vh;box-sizing:border-box}
+.f49o.win .card{max-width:760px;width:100%;padding:0;border:0;background:none;box-shadow:none}
+.f49o.win .eyebrow{color:#fff;text-shadow:0 1px 6px #000,0 0 3px #000}
+.f49o .hl{margin:4px 0 0;font:900 clamp(32px,8vw,84px)/1.1 ui-monospace,"Segoe UI",monospace;letter-spacing:.04em;color:#fff;-webkit-text-stroke:.14em #000;paint-order:stroke fill;text-shadow:0 0 28px rgba(255,255,255,.75)}
+.f49o .vbar{margin:10px auto 0;padding:10px 20px;max-width:620px;background:rgba(255,255,255,.95);border:2px solid #1a1208;border-top:3px solid #ffae52;color:#1a1208}
+.f49o.win h2{margin:0 0 4px;font-size:20px;letter-spacing:.06em;color:#1a1208;text-shadow:none}
+.f49o.win .vbar p{color:#2a2118;margin:4px 0}.f49o p:empty{display:none}
+.f49o.win .row{margin-top:14px}
+body:has(#victory-overlay:not(.hidden)) :is(#side,#ui,#menubtn,#touch,#msg,#combat,#bplate){display:none!important}   /* the fight's HUD gets out of the picture; Restart and the language buttons are back with the next fight */
+.f49o.win button{border:2px solid #1a1208;background:#fff;color:#1a1208}.f49o.win button.pri{background:#ffae52}
 </style>`;
 function mkOverlay(cls, parts){
   const el = document.createElement('div');
   el.className = 'f49o ' + cls;
-  el.innerHTML = CSS + `<div class="card"><div class="eyebrow" data-i18n="${parts.eyebrow}"></div><h2 data-i18n="${parts.title}"></h2>` +
+  el.innerHTML = CSS + `<div class="card"><div class="eyebrow" data-i18n="${parts.eyebrow}"></div>` + (parts.headline ? `<div class="hl" id="victory-hl" data-i18n="${parts.headline}"></div><div class="vbar">` : '') + `<h2 data-i18n="${parts.title}"></h2>` +
     (parts.act ? `<p class="act"></p>` : '') + `<p class="d1"></p>` +
-    (parts.act ? `<details class="why"><summary data-i18n="boss.defeat.why"></summary><p class="core d2"></p></details>` : `<p class="core d2"></p>`) + `<p class="st d3"></p><div class="row"><button class="b1" data-i18n="${parts.back}"></button><button class="b2 pri" data-i18n="${parts.again}"></button></div></div>`;
+    (parts.act ? `<details class="why"><summary data-i18n="boss.defeat.why"></summary><p class="core d2"></p></details>` : `<p class="core d2"></p>`) + `<p class="st d3"></p>` + (parts.headline ? '</div>' : '') + `<div class="row"><button class="b1" data-i18n="${parts.back}"></button><button class="b2 pri" data-i18n="${parts.again}"></button></div></div>`;
   return el;
 }
 function renderDefeat(G){
@@ -401,11 +413,11 @@ function renderVictory(G){
 
 /* ---------- HUD ---------- */
 const HUD = `<style>
-#panel-boss{font-size:12.5px}#panel-boss .s{color:#9a9388;font-size:11.5px}#panel-boss .bb-bars{display:flex;gap:3px;margin:4px 0}
-#panel-boss .bb-bars i{flex:1;height:12px;background:#241f1a;border-radius:3px;overflow:hidden;position:relative}#panel-boss .bb-bars i b{position:absolute;inset:0;right:auto;background:#d6584a}
-#panel-boss .bb-bars i.cur{outline:1px solid #ffd27a}#panel-boss .big{font-size:15px;font-weight:bold}
+#panel-boss{font-size:12.5px}:is(#panel-boss,#bplate) .s{color:#9a9388;font-size:11.5px}:is(#panel-boss,#bplate) .bb-bars{display:flex;gap:3px;margin:4px 0}
+:is(#panel-boss,#bplate) .bb-bars i{flex:1;height:12px;background:#241f1a;border-radius:3px;overflow:hidden;position:relative}:is(#panel-boss,#bplate) .bb-bars i b{position:absolute;inset:0;right:auto;background:#d6584a}
+:is(#panel-boss,#bplate) .bb-bars i.cur{outline:1px solid #ffd27a}:is(#panel-boss,#bplate) .big{font-size:15px;font-weight:bold}
 #panel-boss .chain{padding:4px 8px;margin:4px 0;border-left:3px solid #8a7a5a;background:rgba(255,255,255,.04)}
-#panel-boss .chain.on{border-color:#ffb36b;color:#ffd9a0}#panel-boss .win{color:#9dffb8;font-weight:bold}
+#panel-boss .chain.on{border-color:#ffb36b;color:#ffd9a0}:is(#panel-boss,#bplate) .win{color:#9dffb8;font-weight:bold}
 #panel-boss table{border-collapse:collapse;margin:4px 0}#panel-boss td,#panel-boss th{border:1px solid #4a3f30;padding:2px 10px;text-align:center}
 #panel-boss td.on,#panel-boss th.on{background:#5a3a14;color:#fff;font-weight:bold}
 /* wide layout: the fight card comes first and is never capped, so the call / hit / signal / lamp rows are on screen without scrolling; the info cards follow */
@@ -449,8 +461,10 @@ export default {
     loadBoss().then(r => { BOSS.kind = r.kind; BOSS.err = r.err || ''; if (r.B) BOSS.B = r.B; const e = G.state && G.state.ext.boss; if (e && e.mode === 'prep') e.B = BOSS.B; });
 
     const dead = mkOverlay('', {act: true, eyebrow: 'boss.defeat.eyebrow', title: 'boss.defeat.title', back: 'boss.defeat.back', again: 'boss.defeat.retry'});
-    const won = mkOverlay('win', {eyebrow: 'boss.victory.eyebrow', title: 'boss.victory.title', back: 'boss.victory.back', again: 'boss.victory.again'});
+    const won = mkOverlay('win', {headline: 'boss.victory.headline', eyebrow: 'boss.victory.eyebrow', title: 'boss.victory.title', back: 'boss.victory.back', again: 'boss.victory.again'});
     G.mountOverlay('defeat-overlay', dead); G.mountOverlay('victory-overlay', won);
+    won.querySelector('.d1').id = 'victory-d1';
+    won.setAttribute('role', 'dialog'); won.setAttribute('aria-modal', 'true'); won.setAttribute('aria-labelledby', 'victory-hl'); won.setAttribute('aria-describedby', 'victory-d1'); won.tabIndex = -1;
     const retry = () => { const e = G.state.ext.boss; e.keys = {}; newFight(G, e); };
     for (const o of [dead, won]){ o.querySelector('.b1').onclick = leaveTo; o.querySelector('.b2').onclick = retry; }
 
@@ -467,8 +481,8 @@ export default {
       },
       hud(G){
         const e = G.state.ext.boss, f = e.f, t = G.t, B = e.B, prep = e.mode === 'prep';
-        el.querySelector('#bb-prep').classList.toggle('hidden', !prep); el.querySelector('#bb-fight').classList.toggle('hidden', prep);
-        const $ = id => el.querySelector('#' + id);
+        el.querySelector('#bb-prep').classList.toggle('hidden', !prep); el.querySelector('#bb-fight').classList.toggle('hidden', prep); document.getElementById('bplate').classList.toggle('hidden', prep);
+        const $ = id => document.getElementById(id);   // the status block's rows were moved out of the panel into #bplate, ids stay unique
         set($('bb-src'), 'textContent', t('boss.src.' + BOSS.kind, {err: BOSS.err}));
         if (prep){
           const lk = paneLocked(G, e), o = moveParams(B, 'noon', false), l = moveParams(B, 'noon', true);
@@ -541,28 +555,38 @@ export default {
 
     G.registerScene3D(makeBossScene3D({MV, TOWER, RANGE, BACK_SHADOW, FOURTH_SHADOW, SHADOW_SETS, ZCOL, LEAF, moveParams, paneLocked, inShadow, leafOn, clamp}));
 
-    // touch: the core's #tbtns column gets the boss actions while the boss scene is active; its Interact and Go/Stop buttons step aside
-    const tb = document.getElementById('tbtns');
-    if (tb){
-      document.head.insertAdjacentHTML('beforeend', '<style>#tbtns.boss{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:190px;gap:6px}#tbtns.boss button{min-width:84px;min-height:42px;font-size:13px}#tbtns.boss button.active{background:#8a5a1b}</style>');
-      const mk = (id, key, hold) => {
-        const b = document.createElement('button'); b.id = 'tb-' + id; b.dataset.i18n = 'boss.touch.' + id; b.className = 'bt-boss hidden';
+    // the bottom-right combat corner (#combat, laid out in index.html) holds the boss actions on every device while the boss scene is active; the touch layer's Interact and Go/Stop step aside
+    const top = document.getElementById('c-top'), low = document.getElementById('c-low');
+    if (top && low){
+      const GLYPH = {
+        attack: '<path d="M6 18L18 6M15 5h4v4M8 13l3 3M5 19l2-2"/>',
+        crouch: '<path d="M7 9l5 5 5-5M7 15h10"/>',
+        signal: '<circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10"/>',
+        crystal: '<path d="M12 3l6 7-6 11-6-11zM6 10h12"/>'
+      };
+      const mk = (row, id, key, hold, label) => {
+        const b = document.createElement('button'); b.id = 'tb-' + id; b.dataset.scene = 'boss'; b.className = 'cb hidden' + (id === 'attack' ? ' big' : ''); b.setAttribute('aria-keyshortcuts', label);
+        b.innerHTML = '<span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + GLYPH[id] + '</svg>' + (id === 'crystal' ? '<span class="bd"></span>' : '') + '</span><span class="key" aria-hidden="true">' + label.toUpperCase() + '</span>';
         const ev = type => dispatchEvent(new KeyboardEvent(type, {code: key, key: key.replace('Key', '').toLowerCase()}));
-        if (hold){   // held like the key: Space = attack, Shift = crouch
+        if (hold){   // held like the key: Space = attack, Shift = crouch; the key itself is the keyboard route, so the button stays out of the tab order
+          b.tabIndex = -1;
           const set = on => { const e = G.state.ext.boss; if (e){ if (on) e.keys[key] = true; else delete e.keys[key]; } b.classList.toggle('active', on); };
           b.addEventListener('pointerdown', ev2 => { ev2.preventDefault(); try{ b.setPointerCapture(ev2.pointerId); }catch(err){ /* capture is only so a slid finger still releases the button */ } set(true); });
           for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => set(false));
-        } else b.addEventListener('click', () => ev('keydown'));
-        tb.append(b); return b;
+        } else b.addEventListener('click', e => { ev('keydown'); if (e.detail) b.blur(); });   // a mouse click must not leave focus here, or Space would press this button
+        row.append(b); return b;
       };
-      mk('attack', 'Space', true); mk('crouch', 'ShiftLeft', true); mk('signal', 'KeyQ', false); mk('crystal', 'KeyR', false);
-      G.i18n.applyDom(tb);
-      const sync = () => {
-        const on = G.state.scene === 'boss';
-        tb.classList.toggle('boss', on);
-        for (const b of tb.querySelectorAll('.bt-boss')) b.classList.toggle('hidden', !on);
-        for (const id of ['t-act', 't-go']){ const b = document.getElementById(id); if (b) b.style.display = on ? 'none' : ''; }
-      };
+      mk(top, 'attack', 'Space', true, 'Space'); mk(low, 'signal', 'KeyQ', false, 'Q'); const cry = mk(low, 'crystal', 'KeyR', false, 'R'); mk(low, 'crouch', 'ShiftLeft', true, 'Shift');
+      // accessible names follow the language; the crystal's count is the real one (4 per fight)
+      const names = () => { for (const id of Object.keys(GLYPH)) document.getElementById('tb-' + id).setAttribute('aria-label', G.t('boss.touch.' + id)); };
+      G.on('lang:change', names); names();
+      const bd = cry.querySelector('.bd');
+      G.on('tick', () => {
+        const e = G.state.ext.boss; if (G.state.scene !== 'boss' || !e) return;
+        const n = String(e.f ? e.f.crystals : 4); if (bd.textContent !== n){ bd.textContent = n; cry.setAttribute('aria-label', G.t('boss.touch.crystal') + ' ' + n); }
+      });
+      G.on('lang:change', () => cry.setAttribute('aria-label', G.t('boss.touch.crystal') + ' ' + bd.textContent));
+      const sync = () => { for (const id of ['t-act', 't-go']){ const b = document.getElementById(id); if (b) b.style.display = G.state.scene === 'boss' ? 'none' : ''; } };
       G.on('scene:change', sync); G.on('reset', sync);
     }
     addEventListener('keyup', ev => { const e = G.state && G.state.ext.boss; if (e) delete e.keys[ev.code]; });
@@ -576,6 +600,15 @@ export default {
         el = G.panel('boss', 'boss'); el.innerHTML = HUD; G.i18n.applyDom(el);
         const entry = G.panel('boss-entry', 'valley'); entry.innerHTML = ENTRY; G.i18n.applyDom(entry);
         const $ = id => el.querySelector('#' + id);
+        // top-left status in the fight: nameplate, HP, glare and the party multiplier. The panel's own rows are moved here, not copied, so they keep reading from the same source
+        const plate = document.createElement('div'); plate.id = 'bplate'; plate.dataset.scene = 'boss'; plate.className = 'hidden';
+        plate.innerHTML = '<div class="pl-name"><i aria-hidden="true"></i><span data-i18n="core.plate.name"></span></div>';
+        // What is needed mid-fight stays on screen and is moved here (phase, boss bars, HP, glare, output window, lamp signal, the call and the say lines); the rest (chain, mirror shadows, rules, lamp, controls) waits in the menu drawer.
+        const winRow = $('bb-win').parentNode, sigRow = $('bb-sig').parentNode;
+        winRow.style.marginTop = sigRow.style.marginTop = '2px';
+        for (const id of ['bb-call', 'bb-say']) $(id).style.minHeight = '0';
+        plate.append($('bb-phase'), $('bb-bars'), $('bb-bartxt'), $('bb-hpt'), $('bb-hpf').parentNode, $('bb-glrow'), $('bb-glbar'), $('bb-mult'), winRow, sigRow, $('bb-call'), $('bb-say'));
+        document.getElementById('view').append(plate); G.i18n.applyDom(plate);
         entry.querySelector('#bb-enter').onclick = ev => { ev.target.blur(); enter(); };
         $('bb-start').onclick = ev => { ev.target.blur(); newFight(G, G.state.ext.boss); };
         $('bb-back').onclick = ev => { ev.target.blur(); G.setScene('valley', {from: 'boss'}); };
@@ -585,6 +618,7 @@ export default {
         if (q.has('debug')){ $('bb-dbg').classList.remove('hidden'); window.__f049G = G; }   // debug only (?debug=1): the lock override buttons and the game object for bots/console; ?pane= stays a plain URL parameter
       }
     });
+    G.on('valley:tower', enter);   // the road's end: walking up to the pass tower is the way in (the panel button is the shortcut)
     G.on('lang:change', () => { const e = G.state && G.state.ext.boss; if (!e) return; if (e.dead) renderDefeat(G); if (e.won) renderVictory(G); });
   }
 };
