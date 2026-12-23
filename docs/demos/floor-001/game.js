@@ -2,6 +2,10 @@ import { createBudget } from './frame-budget.js?v=1';
 import { mountBar, lessons, readSlot } from './palette.js?v=2';
 import { skillLight } from './skill-light.js?v=2';
 import { chime } from './controls.js?v=3';
+import {
+  AIM_LOCK, BODY, BREATHER, HIT_AT, MINIONS, PARRY_TIME, PARRY_WINDOW, POSES, STRIKE,
+  attackShape, chargeTouches, createDuelCamera, inShape, parryOpen, phaseData, pushOut
+} from './boss-fight.js?v=1';
 /**
  * SAO 100 Floors — Floor 001 Playable 3D Vertical Slice Engine (Cathedral PBR Edition)
  * Encounter: Illfang the Kobold Lord (Moonlit Gothic Labyrinth Boss Rotunda)
@@ -17,6 +21,7 @@ import { chime } from './controls.js?v=3';
  */
 
 import * as THREE from 'three';
+import { createSeeThrough } from '../../shared/camera/see-through.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -708,7 +713,7 @@ function buildIllfangRig() {
   shield.add(shieldBoss);
   leftArm.add(shield);
 
-  return { root, body, rightArm, leftArm, axeGroup, nodachiGroup, shield, furMat, ironMat, eyeMat };
+  return { root, body, pose: body, rightArm, leftArm, axeGroup, nodachiGroup, shield, furMat, ironMat, eyeMat };
 }
 
 /* =========================================================
@@ -746,7 +751,9 @@ export class Floor001SliceGame {
     mountBar(id=>{
       if (this.state==='playing') this._queueAction('skill',id);
     });
+    this.sight = createSeeThrough();
     this._buildArena();
+    this.duelCam = createDuelCamera({ pillars: this.pillars });
     this._initEntities();
     this._initVfxPools();
     this._bindInputs();
@@ -773,8 +780,7 @@ export class Floor001SliceGame {
     this.camera = new THREE.PerspectiveCamera(46, 1, 0.1, 120);
     this.camera.position.set(0, 5.8, 16.0);
     this.camLook = new THREE.Vector3(0, 2.0, -4);
-    this.desiredPos = new THREE.Vector3();
-    this.desiredLook = new THREE.Vector3();
+    this.camBlend = 0;
     this.camForward = new THREE.Vector3();
     this.camRight = new THREE.Vector3();
 
@@ -1112,6 +1118,9 @@ export class Floor001SliceGame {
     door.position.set(0, 3.9, 20.7);
     this.scene.add(door);
 
+    // 柱子、王座與旗幟擋在鏡頭和英雄之間時變透（共用模組 S21）
+    for (const m of [pillarMat, stoneTrimMat, bronzeTrimMat, wroughtIronMat, throneMat, bannerMat]) this.sight.patch(m);
+
     // 9. Floor 2 Azure Teleport Gate (materializes upon defeating Illfang)
     this.portalGroup = new THREE.Group();
     this.portalGroup.position.set(0, 3.0, -13.6);
@@ -1182,6 +1191,7 @@ export class Floor001SliceGame {
       hitApplied: false,
       target: 'player'
     };
+    this.bossPose = { ...POSES.rest, arm: [0, 0, 0] };
 
     // Place initial poses cleanly for the orbiting menu preview!
     this.playerRig.root.position.set(this.player.x, 0, this.player.z);
@@ -1191,13 +1201,7 @@ export class Floor001SliceGame {
     this.bossRig.root.position.set(this.boss.x, 0, this.boss.z);
     this.bossRig.root.rotation.y = this.boss.yaw;
 
-    this.telegraphRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.65, 6.4, 56),
-      new THREE.MeshBasicMaterial({ color: 0xe13d52, transparent: true, opacity: 0.0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    this.telegraphRing.rotation.x = -Math.PI / 2;
-    this.telegraphRing.position.y = 0.04;
-    this.scene.add(this.telegraphRing);
+    this._initTelegraph();
 
     // Boss intimidation crimson-amber rim light + subtle dark-red ground pressure ring
     this.bossAuraLight = new THREE.PointLight(0xff4828, 42, 14, 1.5);
@@ -1217,6 +1221,99 @@ export class Floor001SliceGame {
       new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     this.scene.add(this.healAura);
+  }
+
+  // 地面標示：扇形、直線道、圓形。外框是會被打到的範圍，內層在命中時填滿。
+  _initTelegraph() {
+    const flat = (geo) => geo.rotateX(-Math.PI / 2);
+    const arc = attackShape('cleave', 1).half;
+    const make = (geo, order) => {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xe13d52, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+      m.renderOrder = order;
+      return m;
+    };
+    const shapes = {
+      cleave: flat(new THREE.CircleGeometry(1, 20, -Math.PI / 2 - arc, arc * 2)),
+      charge: flat(new THREE.PlaneGeometry(2, 1).translate(0, -0.5, 0)),
+      slam: flat(new THREE.CircleGeometry(1, 28))
+    };
+    this.telegraph = new THREE.Group();
+    this.telegraph.position.y = 0.05;
+    this.telegraph.visible = false;
+    this.telegraphMarks = {};
+    for (const [kind, geo] of Object.entries(shapes)) {
+      const area = make(geo, 1), fill = make(geo, 2);
+      fill.position.y = 0.01;
+      this.telegraph.add(area, fill);
+      this.telegraphMarks[kind] = { area, fill };
+    }
+    // 震地的震波範圍
+    const wave = attackShape('slam', 1).wave;
+    this.telegraphWave = make(flat(new THREE.RingGeometry(wave - 0.22, wave, 28)), 1);
+    this.telegraph.add(this.telegraphWave);
+    this.scene.add(this.telegraph);
+
+    // 可以彈反的瞬間，武器上的閃光
+    this.parryGlint = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeGlowSpriteTex('rgba(255,255,255,1)', 'rgba(255,214,120,0.75)'),
+      transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    this.parryGlint.visible = false;
+    this.parryGlint.renderOrder = 5;
+    this.scene.add(this.parryGlint);
+  }
+
+  _hideTelegraph() {
+    this.telegraph.visible = false;
+    this.parryGlint.visible = false;
+  }
+
+  _showTelegraph(b, progress, open) {
+    const shape = attackShape(b.attackType, b.phase);
+    const long = shape.type === 'lane' ? shape.length : shape.reach;
+    const wide = shape.type === 'lane' ? shape.half : shape.reach;
+    this.telegraph.visible = true;
+    this.telegraph.position.set(b.x, 0.05, b.z);
+    this.telegraph.rotation.y = b.yaw;
+    for (const [kind, { area, fill }] of Object.entries(this.telegraphMarks)) {
+      area.visible = fill.visible = kind === b.attackType;
+      if (!area.visible) continue;
+      area.scale.set(wide, 1, long);
+      fill.scale.set(shape.type === 'lane' ? wide : wide * progress, 1, long * progress);
+      area.material.opacity = open ? 0.42 : 0.3;
+      fill.material.opacity = open ? 0.3 : 0.42;
+      area.material.color.setHex(open ? 0xffb020 : 0xe13d52);
+      fill.material.color.setHex(open ? 0xffc64a : 0xff4a3d);
+    }
+    this.telegraphWave.visible = shape.type === 'circle';
+    this.telegraphWave.material.opacity = 0.55;
+    this.parryGlint.visible = open;
+    if (open) {
+      const grip = b.phase === 2 ? this.bossRig.nodachiGroup : this.bossRig.axeGroup;
+      grip.localToWorld(this.parryGlint.position.set(0, 1.6, 0));
+      this.parryGlint.scale.setScalar(this.still ? 1.7 : 1.7 + Math.sin(this.elapsedFight * 40) * 0.35);
+    }
+  }
+
+  // 三種前搖各用一個現有音效
+  _playWindup(kind) {
+    const { sfx, ctx, muted } = this.audio;
+    if (!ctx || muted) return;
+    const pan = Math.max(-0.7, Math.min(0.7, (this.boss.x - this.player.x) / 14));
+    if (kind === 'cleave') sfx.play('equip_weapon', { gain: 0.8, rate: 0.72, pan });
+    else if (kind === 'charge') sfx.play('boss_step', { gain: 0.9, rate: 1.25, pan });
+    else sfx.play('boss_gate_open', { gain: 0.7, rate: 1.1, pan });
+  }
+
+  _poseBoss(name, rate, dt) {
+    const to = POSES[name], now = this.bossPose, k = -Math.expm1(-rate * dt);
+    for (const key of ['lean', 'twist', 'lift', 'shield']) now[key] += (to[key] - now[key]) * k;
+    for (let i = 0; i < 3; i++) now.arm[i] += (to.arm[i] - now.arm[i]) * k;
+    const { pose, rightArm, leftArm } = this.bossRig;
+    pose.rotation.set(now.lean, now.twist, 0);
+    pose.position.y = now.lift;
+    rightArm.rotation.set(...now.arm);
+    leftArm.rotation.y = -now.shield;
   }
 
   _initVfxPools() {
@@ -1325,30 +1422,37 @@ export class Floor001SliceGame {
     if (!onlySlot || onlySlot === 'boss') {
       const bRes = await loadSmartGlb('boss_illfang.glb', { targetHeight: 4.55, role: 'boss', enableAutoRig: false });
       if (bRes && this.bossRig) {
-        this.bossRig.root.add(this.bossRig.rightArm);
+        // 身體、武器與盾放在同一個群組，前搖時一起傾斜
+        const pose = this.bossRig.pose = new THREE.Group();
+        this.bossRig.root.add(pose);
+        pose.add(this.bossRig.rightArm);
         this.bossRig.rightArm.children.forEach(ch => {
           if (ch !== this.bossRig.axeGroup && ch !== this.bossRig.nodachiGroup) ch.visible = false;
         });
         // Exact Illfang clawed right-fist socket scaled 1.60x for 4.55m titan frame (-X = character's right)
-        this.bossRig.rightArm.position.set(-1.15, 1.98, 0.22);
+        this.bossRig.rightArm.position.set(-1.37, 1.66, 0.12);
         this.bossRig.axeGroup.position.set(0, 0, 0);
         this.bossRig.axeGroup.rotation.set(0.24, Math.PI, -0.12);
         this.bossRig.nodachiGroup.position.set(0, 0, 0);
         this.bossRig.nodachiGroup.rotation.set(0.28, 0, -0.16);
 
-        this.bossRig.root.add(this.bossRig.leftArm);
+        pose.add(this.bossRig.leftArm);
         this.bossRig.leftArm.children.forEach(ch => {
           if (ch !== this.bossRig.shield) ch.visible = false;
         });
         // Strap colossal riveted round buckler flush onto Illfang's 4.55m left forearm bracer
-        this.bossRig.leftArm.position.set(1.18, 2.11, 0.35);
+        this.bossRig.leftArm.position.set(1.32, 2.15, 0.28);
         this.bossRig.shield.scale.setScalar(1.62);
-        this.bossRig.shield.position.set(0.08, 0.0, 0.16);
-        this.bossRig.shield.rotation.set(0, 0.42, 0);
+        this.bossRig.shield.position.set(0.36, 0.0, 0.02);
+        this.bossRig.shield.rotation.set(0, 1.05, 0);
 
         this.bossRig.body.visible = false;
         this.bossRig.glbMesh = bRes.group;
-        this.bossRig.root.add(bRes.group);
+        // 模型的中心算進了長尾巴，往後移才會讓腳站在 Boss 的座標上，手也才握得到武器
+        bRes.group.position.z = -1.1;
+        this.bossAuraLight.position.z = 0;
+        pose.add(this.bossAuraLight);
+        pose.add(bRes.group);
 
         const axeRes = await loadSmartGlb('weapon_bone_axe.glb', { targetHeight: 3.85, role: 'weapon_axe' });
         if (axeRes) {
@@ -1370,11 +1474,12 @@ export class Floor001SliceGame {
         this._sentinelsLoaded = true;
         const s1 = await loadSmartGlb('minion_kobold_sentinel.glb', { targetHeight: 2.65, role: 'minion', enableAutoRig: false });
         if (s1) {
-          s1.group.position.set(-6.8, 0.05, -13.0);
+          s1.group.position.set(MINIONS[0].x, 0.05, MINIONS[0].z);
           s1.group.rotation.y = 0.38;
+          s1.group.traverse(m => { if (m.isMesh) this.sight.patch(m.material); });
           this.scene.add(s1.group);
           const s2 = s1.group.clone();
-          s2.position.set(6.8, 0.05, -13.0);
+          s2.position.set(MINIONS[1].x, 0.05, MINIONS[1].z);
           s2.rotation.y = -0.38;
           this.scene.add(s2);
         }
@@ -1427,6 +1532,15 @@ export class Floor001SliceGame {
     this._lastStepHalf = 0;
     this._lastBossStepHalf = 0;
     this.portalGroup.visible = false;
+    // 上一場的震波不可留到這一場，鎖定也要重新開啟
+    for (const sw of this.shockwaves) this.scene.remove(sw.mesh);
+    this.shockwaves.length = 0;
+    this.keys = {};
+    this.lockOn = true;
+    this.hud.setLockOn(true);
+    this._hideTelegraph();
+    this.duelCam.reset();
+    this.camBlend = 0;
 
     Object.assign(this.player, {
       x: 0, z: 7.4, yaw: Math.PI,
@@ -1527,8 +1641,8 @@ export class Floor001SliceGame {
       }
     } else if (act === 'parry') {
       this.player.action = 'parry';
-      this.player.timer = 0.38;
-      this.player.parryWindow = 0.28;
+      this.player.timer = PARRY_TIME;
+      this.player.parryWindow = PARRY_WINDOW;
       this._faceBoss(this.player);
       this.audio.playParryRaise?.();
     } else if (act === 'dodge') {
@@ -1617,6 +1731,7 @@ export class Floor001SliceGame {
     this.boss.phase = 2;
     this.boss.state = 'recover';
     this.boss.timer = 1.4;
+    this._hideTelegraph();
     this.hitstopTimer = 0.25;
     this.shakeAmp = 0.55;
     this.audio.playPhase2Unsheathe();
@@ -1667,7 +1782,7 @@ export class Floor001SliceGame {
       this.boss.state = 'dead';
       this.state = 'victory';
       this.bossRig.root.visible = false;
-      this.telegraphRing.material.opacity = 0;
+      this._hideTelegraph();
       this.audio.stopBgm({ fadeMs: 1200 });
       this.audio.playPolygonShatter();
       setTimeout(() => this.audio.playVictoryChord(), 380);
@@ -1696,6 +1811,7 @@ export class Floor001SliceGame {
       this.hitstopTimer = 0.068;
       this.shakeAmp = 0.36;
       this.boss.state = 'stagger';
+      this._hideTelegraph();
       this.boss.timer = 2.2;
       this.audio.playParryClang();
       this._spawnSparks(this.player.x, 1.35, this.player.z, 0xfff5cc, 105, 12.0);
@@ -1739,6 +1855,16 @@ export class Floor001SliceGame {
         ent.x = p.x + (dx / d) * minD;
         ent.z = p.z + (dz / d) * minD;
       }
+    }
+  }
+
+  // 身體碰撞：Boss 與兩名護衛擋路，貼著走會滑過去
+  _constrainToBodies(ent, r) {
+    for (let i = 0; i < 2; i++) {
+      if (ent !== this.boss && this.boss.state !== 'dead') pushOut(ent, r, this.boss, BODY.boss);
+      for (const m of MINIONS) pushOut(ent, r, m, BODY.minion);
+      this._constrainToArena(ent, ent === this.boss ? 1.55 : 0.55);
+      if (ent === this.boss) pushOut(ent, r, this.player, BODY.hero);
     }
   }
 
@@ -1833,7 +1959,7 @@ export class Floor001SliceGame {
       }
     }
 
-    this._constrainToArena(p, 0.55);
+    this._constrainToBodies(p, BODY.hero);
     const cycle = .46 + spec.recovery;
     const progress = p.action==='skill' ? (.46-p.timer)/cycle :
       p.action==='recovery' ? 1-p.timer/cycle : 0;
@@ -1924,7 +2050,7 @@ export class Floor001SliceGame {
       a.z += (dx / dist) * 3.2 * dt;
     }
     a.yaw = Math.atan2(dx, dz);
-    this._constrainToArena(a, 0.5);
+    this._constrainToBodies(a, BODY.ally);
     this.allyRig.root.position.set(a.x, 0, a.z);
     this.allyRig.root.rotation.y = a.yaw;
     this.allyRig.cape.rotation.x = 0.22 + Math.sin(this.elapsedFight * 6.0) * 0.08;
@@ -1968,18 +2094,19 @@ export class Floor001SliceGame {
 
     b.timer -= dt;
 
+    const rules = phaseData(b.phase);
+    if (b.state !== 'windup') this._hideTelegraph();
+
     if (b.state === 'stagger') {
-      this.bossRig.body.rotation.x = 0.28;
-      this.bossRig.rightArm.rotation.set(0.4, 0.8, 0.5);
-      this.telegraphRing.material.opacity = 0;
+      this._poseBoss('stagger', 14, dt);
       if (b.timer <= 0) {
-        this.bossRig.body.rotation.x = 0;
         b.state = 'stalk';
         b.timer = 0.7;
+        b.rest = BREATHER;
       }
     } else if (b.state === 'stalk') {
-      this.telegraphRing.material.opacity = 0;
       b.yaw = Math.atan2(dx, dz);
+      b.rest = Math.max(0, (b.rest || 0) - dt);
       const speed = b.phase === 2 ? 6.4 : 4.5;
       if (dist > 4.4) {
         b.x += (dx / dist) * speed * dt;
@@ -1999,59 +2126,66 @@ export class Floor001SliceGame {
           this.audio.playBossStep?.(b.x - this.player.x);
         }
       }
-      this.bossRig.rightArm.rotation.set(Math.sin(this.elapsedFight * 4) * 0.15, 0, 0);
-      if (dist < (b.phase === 2 ? 7.2 : 5.8) || b.timer <= 0) {
+      this._poseBoss('rest', 7, dt);
+      if (b.rest <= 0 && (dist < (b.phase === 2 ? 7.2 : 5.8) || b.timer <= 0)) {
         b.state = 'windup';
         const r = Math.random();
         b.attackType = r < 0.55 ? 'cleave' : (r < 0.82 ? 'charge' : 'slam');
-        b.timer = b.phase === 2 ? 0.76 : 0.92;
+        b.timer = rules.windup[b.attackType];
         b.hitApplied = false;
+        this._playWindup(b.attackType);
       }
     } else if (b.state === 'windup') {
-      b.yaw = Math.atan2(dx, dz);
-      this.bossRig.rightArm.rotation.set(-0.75, -0.35, 0.18);
-      this.telegraphRing.position.set(b.x, 0.05, b.z);
-      this.telegraphRing.scale.setScalar(b.attackType === 'slam' ? 1.45 : 1.0);
-      this.telegraphRing.material.opacity = 0.35 + Math.sin(this.elapsedFight * 24) * 0.2;
+      if (b.timer > AIM_LOCK) b.yaw = Math.atan2(dx, dz);
+      this._poseBoss(b.attackType, 8, dt);
+      const pDist = Math.hypot(this.player.x - b.x, this.player.z - b.z);
+      const progress = Math.min(1, 1 - b.timer / rules.windup[b.attackType]);
+      this._showTelegraph(b, Math.max(0.02, progress), parryOpen(b.attackType, b.phase, pDist, b.timer));
       if (b.timer <= 0) {
         b.state = 'strike';
-        b.timer = 0.36;
-        this.audio.playSlash(true);
+        b.timer = STRIKE;
+        b.from = { x: b.x, z: b.z };
+        b.travelled = 0;
+        if (b.attackType === 'charge') this.audio.playDodge();
+        else this.audio.playSlash(true);
       }
     } else if (b.state === 'strike') {
-      this.telegraphRing.material.opacity = 0.0;
-      const prog = 1 - Math.max(0, b.timer / 0.36);
-      this.bossRig.rightArm.rotation.set(-0.75 + prog * 2.15, -0.35 + prog * 1.15, 0.18);
+      const shape = attackShape(b.attackType, b.phase);
+      const prog = 1 - Math.max(0, b.timer / STRIKE);
+      this._poseBoss(b.attackType + 'Hit', 20, dt);
+      let hit = false;
       if (b.attackType === 'charge') {
-        b.x += Math.sin(b.yaw) * (b.phase === 2 ? 15.5 : 12.0) * dt;
-        b.z += Math.cos(b.yaw) * (b.phase === 2 ? 15.5 : 12.0) * dt;
-      }
-      if (!b.hitApplied && prog > 0.38) {
+        const step = rules.speed * dt;
+        b.x += Math.sin(b.yaw) * step;
+        b.z += Math.cos(b.yaw) * step;
+        b.travelled += step;
+        hit = !b.hitApplied && chargeTouches(shape, b.from, b.yaw, b.travelled, this.player);
+        if (hit) b.hitApplied = true;
+      } else if (!b.hitApplied && prog > HIT_AT) {
         b.hitApplied = true;
         if (b.attackType === 'slam') {
-          this._spawnShockwave(b.x, b.z, 0xe13d52, 10.5);
+          this._spawnShockwave(b.x, b.z, 0xe13d52, shape.wave);
           this.audio.playBossSlam?.(b.x - this.player.x);
           this.shakeAmp = 0.35;
         }
-        const pDist = Math.hypot(this.player.x - b.x, this.player.z - b.z);
-        const reach = b.phase === 2 ? 6.2 : 5.5;
-        if (pDist <= reach) {
-          this._damagePlayer(b.phase === 2 ? 230 : 175);
-        }
+        hit = inShape(shape, b, b.yaw, this.player);
       }
-      if (b.timer <= 0) {
+      if (hit) this._damagePlayer(b.phase === 2 ? 230 : 175);
+      if (b.state === 'strike' && b.timer <= 0) {
         b.state = 'recover';
-        b.timer = b.phase === 2 ? 0.65 : 1.05;
+        b.timer = rules.recover;
       }
     } else if (b.state === 'recover') {
-      this.bossRig.rightArm.rotation.x *= 0.9;
+      this._poseBoss('rest', 2.5, dt);
       if (b.timer <= 0) {
         b.state = 'stalk';
         b.timer = 1.1;
+        b.rest = BREATHER;
       }
     }
 
-    this._constrainToArena(b, 1.55);
+    // 英雄擋得住 Boss：衝撞碰到人就停下，不會穿過去
+    this._constrainToBodies(b, BODY.boss);
     this.bossRig.root.position.set(b.x, 0, b.z);
     this.bossRig.root.rotation.y = b.yaw;
     // Breathing titan scale pulse & menacing aura flicker
@@ -2067,6 +2201,7 @@ export class Floor001SliceGame {
     if (this.bossPressureRing) {
       const ps = 1.0 + Math.sin(this.elapsedFight * 3.4) * 0.06;
       this.bossPressureRing.scale.setScalar(ps);
+      this.bossPressureRing.visible = b.state !== 'windup';
       this.bossPressureRing.material.opacity = b.phase === 2 ? 0.42 : 0.26;
     }
   }
@@ -2174,27 +2309,21 @@ export class Floor001SliceGame {
       return;
     }
 
-    const {desiredPos, desiredLook} = this;
-    if (this.lockOn && this.boss.state !== 'dead') {
-      const dx = this.boss.x - this.player.x;
-      const dz = this.boss.z - this.player.z;
-      const dist = Math.max(1.0, Math.hypot(dx, dz));
-      const nx = dx / dist, nz = dz / dist;
-      // Souls-like heroic low-angle over-shoulder camera: looks UP past Kirito at towering 4.55m Illfang!
-      const camBack = 5.3 + Math.min(2.4, dist * 0.11);
-      desiredPos.set(this.player.x - nx * camBack + nz * 1.15, 2.15, this.player.z - nz * camBack - nx * 1.15);
-      desiredLook.set(
-        this.player.x * 0.26 + this.boss.x * 0.74,
-        2.68,
-        this.player.z * 0.26 + this.boss.z * 0.74
-      );
+    const view = this.duelCam.update(this.player, this.boss, {
+      fov: this.camera.fov, aspect: this.camera.aspect, locked: this.lockOn, dt
+    });
+    this.playerRig.root.visible = view.opacity > 0.02;
+    this.sight.update({ x: this.player.x, y: 0, z: this.player.z }, dt);
+    // 從入場前的環繞鏡頭接到戰鬥鏡頭
+    this.camBlend = this.still ? 1 : Math.min(1, this.camBlend + dt / 0.9);
+    const k = this.camBlend * this.camBlend * (3 - 2 * this.camBlend);
+    if (this.camBlend < 1) {
+      this.camera.position.lerp(view.position, k);
+      this.camLook.lerp(view.look, k);
     } else {
-      desiredPos.set(this.player.x, 3.1, this.player.z + 7.2);
-      desiredLook.set(this.player.x, 2.2, this.player.z - 5);
+      this.camera.position.copy(view.position);
+      this.camLook.copy(view.look);
     }
-
-    this.camera.position.lerp(desiredPos, -Math.expm1(-dt * 6.5));
-    this.camLook.lerp(desiredLook, -Math.expm1(-dt * 8.0));
 
     if (this.shakeAmp > 0.005 && !this.still) {
       this.camera.position.x += (Math.random() - 0.5) * this.shakeAmp;
