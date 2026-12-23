@@ -1,3 +1,10 @@
+---
+floor: 41
+ai_assisted: true
+ai_role: "整理建築細節對照與驗證紀錄"
+human_curator: "@michaelthwan"
+---
+
 # 第 41 層建築細節對照
 
 ## 咖啡屋實景
