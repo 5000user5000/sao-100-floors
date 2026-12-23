@@ -206,7 +206,7 @@ export async function start() {
   const isle = land.islands.find(i => i.ring), {table:desk,recorder:seat,bell} = isle.spots;
   const shores = [...city.islands,...land.decks].map(d => d.polygon);
   const {water,updateWater,swell,still} = createWater(T,scene,shoreField(shores,[-170,-185,600,916]),isle.center);
-  const updateGround = makeGround(T,scene,land), causeway = makeCauseway(T,scene,land), updateCeiling = makeCeiling(scene), updateShore = makeFarShore(scene), updateIsle = placeIsle(scene,land), updateMist = placeMist(scene,land.islands.find(i => i.id === 'mist-isles').center), sunken = createSunken(scene), reed = makeReed(scene), chamber = createChamber(scene);
+  const updateGround = makeGround(T,scene,land), causeway = makeCauseway(T,scene,land), updateCeiling = makeCeiling(scene), updateShore = makeFarShore(scene), updateIsle = placeIsle(scene,land), updateMist = placeMist(scene,land), sunken = createSunken(scene), reed = makeReed(scene), chamber = createChamber(scene);
   let groundWetness = 0;
   const player = new T.Group();
   const sound = harborSound(player.position);

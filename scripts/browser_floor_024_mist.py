@@ -49,6 +49,20 @@ def run(opened):
         page.wait_for_function(MIST, timeout=60000)
         y = page.evaluate("test24.player.y")
         assert abs(y - .8) < .1, y
+        # Straight at the big rock beside the arrival spot with real keys: it stops the hero, and he walks off again.
+        rock = page.evaluate("fetch('./world/shapes.json').then(r => r.json()).then(s => s.places['mist-isles'].props.find(p => p.kind === 'Rock_A' && Math.hypot(p.center[0]-1844,p.center[1]-943) < 2))")
+        (rx, ry), radius = rock["center"], rock["radius"]
+        gap = f"Math.hypot(test24.player.x-{rx},-test24.player.z-{ry})"
+        page.evaluate(f"test24.player.set({rx},.8,{-ry - 3}); test24.face(1.57)")
+        page.wait_for_timeout(300)
+        page.keyboard.down("w")
+        page.wait_for_function(f"{gap} < {radius + .7}", timeout=20000)
+        page.wait_for_timeout(600)
+        page.keyboard.up("w")
+        assert page.evaluate(gap) > radius, "inside the rock"
+        page.keyboard.down("s")
+        page.wait_for_function(f"{gap} > {radius + 1.5}", timeout=20000)
+        page.keyboard.up("s")
     SHOTS.mkdir(parents=True, exist_ok=True)
     for level, most in (("laptop", 120000), ("phone", 50000)):
         with opened() as page:
