@@ -247,16 +247,16 @@ export function riverWater({T, scene, river, clock, noise, twilight, cityLight})
         foam=.55*(1.-smoothstep(.0,.2,abs(lap)))*(.35+lace)*(1.-stream.y);
       }
       // At night the lake answers the dark sky, as the sea does.
-      body*=mix(vec3(1.),still ? vec3(.22,.24,.42) : vec3(.5,.55,.66),riverDusk);
+      body*=mix(vec3(1.),still ? vec3(.5,.6,.78) : vec3(.5,.55,.66),riverDusk);
       diffuseColor.rgb=mix(body,vec3(.82,.93,.94),foam);
       diffuseColor.a=mix(mix(.95,.62,shallow),.97,foam);
       // Thin water at the rim lets the wet bank through and hides its facets.
-      diffuseColor.a*=still ? smoothstep(.15,1.1,stream.x) : (1.-smoothstep(.74,.98,side)*(1.-.75*rush))*(1.+min(0.,stream.w));
+      diffuseColor.a*=still ? smoothstep(-.05,.65,stream.x) : (1.-smoothstep(.74,.98,side)*(1.-.75*rush))*(1.+min(0.,stream.w));
     `).replace('#include <normal_fragment_maps>', `
       #include <normal_fragment_maps>
       normal=normalize(normal+(viewMatrix*vec4(chop.x,0.,chop.y,0.)).xyz*mix(.2,.5,rush));
     `).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.8,foam);')
-      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=diffuseColor.rgb*(.05+.17*foam)+riverDusk*(vec3(.012,.085,.13)*(.8+chop.x+chop.y)*(stream.z<-.5 ? .22 : .6)+vec3(.05,.10,.13)*foam);
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=diffuseColor.rgb*(.05+.17*foam)+riverDusk*(vec3(.012,.085,.13)*(.8+chop.x+chop.y)*(stream.z<-.5 ? .5 : .6)+vec3(.05,.10,.13)*foam);
         if(stream.z<-.5) {
           // A low view mirrors the bright band of sky above the hills.
           float graze=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.6);

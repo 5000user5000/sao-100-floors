@@ -42,17 +42,19 @@
 
 - `assets/`：場景模型與碰撞網格，共約 9.2 MB，單檔都在 3 MB 以下。
 - `tex/`：貼圖、天空、地面光照圖，單檔都在 500 KB 以下。
-- `js/`：`world.js` 場景與陰影、`material.js` 材質、`physics.js` 移動與碰撞、`folk.js` 轉移門與鎮民、`avatar.js` 第三人稱模型、`blob.js` 腳下的柔邊影子、`places.js` 地點與文字、`app.js` 主程式。
+- `js/`：`world.js` 場景與陰影、`material.js` 材質、`physics.js` 移動與碰撞、`folk.js` 轉移門、佈告欄與鎮民、`avatar.js` 第三人稱模型、`blob.js` 腳下的柔邊影子、`places.js` 地點與文字、`app.js` 主程式。
 
-場景由層主的 Blender 場景（`SAO_F087_SilverErosion.blend`）以程式重建成低面數版本，光照在 Cycles 烘好。進場前約下載 15 MB，進場後再載入轉移門、鎮民與音樂，合計約 23 MB。第一次切換到第三人稱時另外載入約 4.4 MB。
+場景由層主的 Blender 場景（`SAO_F087_SilverErosion.blend`）以程式重建成低面數版本，光照在 Cycles 烘好。進場前約下載 15 MB，進場後再載入轉移門、鎮民、佈告欄與音樂，合計約 25 MB。第一次切換到第三人稱時另外載入約 4.4 MB。
+
+佈告欄與鐵匠模型的面數較高，只在電腦的中、高畫質載入。手機與低畫質沒有佈告欄，維恩沿用低面數鎮民。
 
 **手機流量：** 完整參觀約 22 MB，切換第三人稱再加約 4.4 MB。用行動網路時請留意，建議連 Wi-Fi。
 
 ## 共用資源
 
-全部以相對路徑引用，沒有複製到本資料夾：轉移門（`shared/models/landmarks`）、第 24 層鎮民模型、第 1 層的石材與木材貼圖和音效、LINK START、能力值、動態解析度、互動提示、桐人模型。
+全部以相對路徑引用，沒有複製到本資料夾：轉移門（`shared/models/landmarks`）、任務佈告欄（`shared/models/props/prop_guild_quest_board.glb`）、第 1 層的鐵匠模型（`npc_blacksmith.glb`）、第 24 層鎮民模型、第 1 層的石材與木材貼圖和音效、LINK START、能力值、動態解析度、互動提示、桐人模型。
 
-- 貢獻者的模型（含桐人的闡釋者佩劍）、音效與背景音樂：[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)，未修改。
+- 貢獻者的模型（含桐人的闡釋者佩劍）、音效與背景音樂：[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)，檔案未修改。
 - 石材、屋瓦、木材貼圖：Poly Haven，CC0。
 - 桐人跑步動作：源自 CMU Graphics Lab Motion Capture Database（mocap.cs.cmu.edu），NSF EIA-0196217。
 
@@ -60,7 +62,8 @@
 
 - 折光長廊與天工遺庭隔著斷谷，只能從地點選單前往。
 - 無垢之庭可從聖殿兩側外圍步行抵達；設定中的路徑是穿過迷宮，迷宮完成前先這樣開放。
-- 維恩、莉雅、艾德里克使用共用鎮民模型暫代，沒有專屬造型。
+- 維恩、莉雅、艾德里克使用共用模型暫代，沒有專屬造型。維恩的鐵匠模型沒有骨架，只有輕微的呼吸起伏。
+- 任務佈告欄只有告示文字，任務尚未製作。
 - 只在桌面瀏覽器與模擬的手機畫面測試過，尚未在真的手機上測試。
 - 承脊工坊與迷宮內部尚未製作。
 - 遠處房屋與地形使用低面數版本，細節比 Blender 版少。

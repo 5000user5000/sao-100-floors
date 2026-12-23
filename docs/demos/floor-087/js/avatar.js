@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { loadKiritoAvatar } from '../../../shared/avatar/kirito-rig.js';
 import { createFollowCamera } from '../../../shared/camera/follow-camera.js';
 import { createBlob } from './blob.js';
+import { shadowOnly } from './world.js';
 
 const GAIT = { Walk: { strike: .27, stride: 1.45 }, Run: { strike: .44, stride: 2.2 }, Sprint: { strike: .34, stride: 2.5 } };   // 由動作片段量得：左腳著地相位、每循環步幅
 /** real：投出真正的影子（高畫質）；否則用地面柔邊影 */
@@ -18,7 +19,17 @@ export async function createAvatar(scene, world, real) {
   const cast = (from, d, far) => { const h = world.cast(o.set(from.x ?? from[0], from.y ?? from[1], from.z ?? from[2]), dir.set(d.x ?? d[0], d.y ?? d[1], d.z ?? d[2]), far); return h ? h.distance : Infinity; };
   const cam = createFollowCamera({ distance: 4.4, height: 1.55, follow: 14, cast });
   const blob = real ? null : createBlob(scene, world);
-  av.group.traverse((n) => { if (n.isMesh) n.castShadow = real; });
+  const arms = [];
+  av.group.traverse((n) => { if (n.isMesh) { n.castShadow = real && n.isSkinnedMesh; if (!n.isSkinnedMesh) arms.push(n); } });
+  if (real) for (const n of arms) {                                // 佩劍約 4.5 萬面，影子改用細長方塊
+    n.geometry.computeBoundingBox();
+    const c = n.geometry.boundingBox.getCenter(new THREE.Vector3()), e = n.geometry.boundingBox.getSize(new THREE.Vector3()), long = Math.max(e.x, e.y, e.z);
+    for (const k of 'xyz') if (e[k] < long) e[k] *= .4;
+    const bar = shadowOnly(new THREE.InstancedMesh(new THREE.BoxGeometry(e.x, e.y, e.z).translate(c.x, c.y, c.z), new THREE.MeshBasicMaterial(), 1));
+    bar.setMatrixAt(0, new THREE.Matrix4());
+    bar.frustumCulled = false;
+    n.add(bar);
+  }
   let phase = 0, idle = 0, sm = 0, air = 0, face = 0;
   return {
     group: av.group,

@@ -34,9 +34,12 @@ export const lotus = (() => {
     const a = i * 2 * PI / n + shift, c = cos(a), s = sin(a)
     const at = (r, y, q) => [r * c - q * s, y, r * s + q * c]
     const [base, l, m, tip] = [at(.02, .02, 0), at(lean * .7, h * .55, -w), at(lean * .7, h * .55, w), at(lean, h, 0)]
-    for (const f of [[base, l, m], [l, tip, m], [base, m, l], [l, m, tip]]) for (const p of f) { position.push(...p); normal.push(-c * .3, .9, -s * .3) }
+    for (const f of [[base, l, m], [l, tip, m]]) for (const p of f) { position.push(...p); normal.push(-c * .3, .9, -s * .3) }
   }
-  return finish(position, normal)
+  const g = finish(position, normal)
+  // A petal is one sheet, lit like a leaf from either side.
+  g.userData.workshop = 10
+  return g
 })()
 
 const swan = (() => {
@@ -90,7 +93,10 @@ export function swans({scene, birds, level, clock, twilight, cityLight}) {
         bird.x+=.05*pace.y*sin(swanClock*.7+course.w*3.)*smoothstep(.5,1.,position.y);
         vec3 transformed=swim(bird,way)+vec3(course.x+course.z*cos(way),0.,course.y+course.z*sin(way));
         swanPoint=transformed+vec3(0.,${level.toFixed(2)},0.);`)
-    shader.fragmentShader = 'varying vec3 swanPoint;\n' + shader.fragmentShader
+    // White plumage gathers what light the night sky has.
+    shader.uniforms.swanDusk = twilight
+    shader.fragmentShader = 'varying vec3 swanPoint;uniform float swanDusk;\n' + shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(.13,.17,.21)*swanDusk;')
     cityLight?.apply(shader, 'swanPoint', twilight)
   }
   const mesh = new T.InstancedMesh(geometry, mat, birds.length), m = new T.Matrix4()

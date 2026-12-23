@@ -1,3 +1,10 @@
+---
+floor: 41
+ai_assisted: true
+ai_role: "整理模型材質盤點"
+human_curator: "@michaelthwan"
+---
+
 # 第 41 層模型材質清單
 
 本表保留修改前的盤點結果。新版材質與測試請見[實作對照](texture-review.md)。

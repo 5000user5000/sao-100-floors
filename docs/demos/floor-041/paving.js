@@ -80,7 +80,7 @@ export function districtMaterial(T, map, clock, noise, cityLight, twilight, line
       } else if(bank<.35 && groundPoint.y>-1.4) {
         // The bed below river.js: dark pebbles with paler gravel along the bank.
         vec3 pebble = texture2D(grit,ground*.55).rgb-.5;
-        diffuseColor.rgb = mix(vec3(.10,.12,.085),vec3(.33,.28,.20),smoothstep(-1.3,.3,bank))*(1.+pebble.r*.9+grain.g*.5);
+        diffuseColor.rgb = mix(vec3(.10,.12,.085),vec3(.33,.28,.20),smoothstep(-4.,-1.1,bank))*(1.+pebble.r*.9+grain.g*.5);
       } else if(dye.b>dye.r+.12 && dye.g>dye.r+.08) {
         // The stream above the falls has no mesh of its own.
         float flow = texture2D(grit,ground*.033+vec2(.02,-.035)*tileTime).r;

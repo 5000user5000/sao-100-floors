@@ -1,3 +1,5 @@
+import { cloth } from './assets/wind.js'
+
 // Shared ground and small back gardens behind the connected hill houses.
 // The lots themselves outline the shared court, so it follows every bend.
 export function outlineYards(ctx, parcels) {
@@ -124,7 +126,7 @@ export function dressStations({batch, plant, platforms, railAt, elevation, open}
 }
 
 export function plantYards({kit, batch, plant, parcels, free, streetAt, reserved, elevation, mask, size, stops, shade}) {
-  const {cyl, rod, leaf, cluster} = batch
+  const {obj, cyl, rod, leaf, cluster} = batch
   const {floor, hypot, PI} = Math
   const stone = 0xcbb490, chalk = 0xf0e0c4, wood = 0x7a5138, soil = 0x69513b
   let seed = 9041, placed = 0
@@ -185,7 +187,7 @@ export function plantYards({kit, batch, plant, parcels, free, streetAt, reserved
         const colours = [0xfff5e2, 0xd95f43, 0x3b7fa6, 0xf0b54c]
         for (let i = 0; i < 4; i++) {
           const h = .62 + .3 * random()
-          bar(colours[(i + index) % 4], (i - 1.5) * .6, 2 - h / 2, 0, .47, h, .025)
+          obj(cloth, colours[(i + index) % 4], ...at((i - 1.5) * .6, 2, 0), .47, h, .47, 0, a)
         }
       } else {
         // Low garden seat, pots and flowers.

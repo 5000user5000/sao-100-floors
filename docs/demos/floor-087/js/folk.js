@@ -1,6 +1,7 @@
-// 轉移門與鎮民：皆為 repo 既有共用模型，以相對路徑載入，進場後才下載。
+// 轉移門、佈告欄與鎮民：皆為 repo 既有共用模型，以相對路徑載入，進場後才下載。
 // MIT. ai_assisted: true, human_reviewed: false
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getSmartGltfLoader } from '../../../shared/models/rig-loader.js';
 import { FOLK } from './places.js';
 import { createBlob } from './blob.js';
@@ -29,17 +30,55 @@ export async function loadGate(scene, [x, y, z, ry, height]) {
   return holder;
 }
 
-export function createFolk(scene, world, mobile) {
-  const list = [];
+/** 公會任務佈告欄（共用模型 prop_guild_quest_board，約 9.5 萬面）。影子與碰撞共用同一組簡單方塊。 */
+export async function loadBoard(scene, body, [x, y, z], ry) {
+  const o = (await getSmartGltfLoader().loadAsync('../../shared/models/props/prop_guild_quest_board.glb')).scene;
+  const s = 2.8 / new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).y, holder = new THREE.Group();
+  o.scale.setScalar(s);
+  o.traverse((n) => { if (n.isMesh) n.receiveShadow = true; });
+  const slab = (w, h, d, px, py) => new THREE.BoxGeometry(w, h, d).translate(px, py + h / 2, 0).toNonIndexed();
+  const roof = new THREE.ExtrudeGeometry(new THREE.Shape([[-.63, 2.05], [.63, 2.05], [0, 2.72]].map((p) => new THREE.Vector2(...p))), { depth: 2.24, bevelEnabled: false }).translate(0, 0, -1.12).rotateY(Math.PI / 2);
+  const hull = mergeGeometries([slab(2.6, .07, 1.38, 0, 0), slab(.3, .42, 1.06, -1, 0), slab(.3, .42, 1.06, 1, 0), slab(.2, 2.05, .2, -1, 0), slab(.2, 2.05, .2, 1, 0), slab(2, 1.35, .14, 0, .7), roof]);
+  const cast = shadowOnly(new THREE.InstancedMesh(hull, new THREE.MeshBasicMaterial(), 1));
+  cast.setMatrixAt(0, new THREE.Matrix4());
+  holder.add(o, cast);
+  holder.position.set(x, body.floor(x, y + 3, z, 12), z);
+  holder.rotation.y = ry;
+  scene.add(holder);
+  holder.updateMatrixWorld(true);
+  body.add(hull.clone().applyMatrix4(holder.matrixWorld));
+  return { update(p) { o.visible = p.distanceToSquared(holder.position) < 1e4; } };
+}
+
+/** 沒有骨架的人物：胸口起伏、上身微晃，腳不動。 */
+function breathe(o, clock) {
+  o.traverse((n) => {
+    if (!n.isMesh) return;
+    n.material.onBeforeCompile = (sh) => {
+      sh.uniforms.uT = clock;
+      sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+        vec4 bw = modelMatrix * vec4( transformed, 1. );
+        float bh = bw.y - modelMatrix[ 3 ].y; // 模型原點在腰部
+        vec3 bs = vec3( .012 * sin( uT * .55 ), .004 * sin( uT * 1.7 ), .008 * sin( uT * .8 + 1. ) ) * smoothstep( -.1, .85, bh );
+        transformed += transpose( mat3( modelMatrix ) ) * bs / dot( modelMatrix[ 0 ].xyz, modelMatrix[ 0 ].xyz );
+        #include <project_vertex>`);
+    };
+  });
+}
+
+export function createFolk(scene, world, mobile, fine) {
+  const list = [], clock = { value: 0 };
   let stopped = false;
   const floorAt = (x, y, z) => { const h = world.floor(x, y + 3, z, 12); return Number.isFinite(h) ? h : y; };
   async function load() {
     const gl = getSmartGltfLoader();
     for (const f of mobile ? FOLK.filter((x) => x.text) : FOLK) {
-      const g = await gl.loadAsync(`../floor-024/${f.file}.glb`);
+      const hero = fine && f.fine, g = await gl.loadAsync(hero ? f.fine.url : `../floor-024/${f.file}.glb`);
       if (stopped) return;
-      const o = g.scene, mixer = new THREE.AnimationMixer(o), clip = (n) => g.animations.find((c) => c.name === n);
+      if (hero) breathe(g.scene, clock);
+      const o = hero ? new THREE.Group().add(g.scene) : g.scene, mixer = new THREE.AnimationMixer(o), clip = (n) => g.animations.find((c) => c.name === n);
       const start = f.at ?? f.walk[0];
+      if (hero) o.scale.setScalar(f.fine.scale);
       o.position.set(start[0], floorAt(...start), start[2]);
       o.traverse((n) => { if (n.isMesh) { n.receiveShadow = true; n.frustumCulled = false; } });
       const idle = clip('Idle') && mixer.clipAction(clip('Idle')), walk = clip('Walk') && mixer.clipAction(clip('Walk')), talk = clip('Talk') && mixer.clipAction(clip('Talk'));
@@ -57,9 +96,10 @@ export function createFolk(scene, world, mobile) {
     load, list,
     talk(id) { const n = list.find((x) => x.id === id); if (n) n.talking = 6; },
     update(dt, player) {
+      clock.value += dt;
       for (const n of list) {
         const dist = d.subVectors(player, n.o.position).length();
-        n.o.visible = dist < 150;
+        n.o.visible = dist < (fine && n.fine ? 60 : 150);
         n.blob.update(dt, n.o.position, n.o.position.y, dist < 90);
         if (dist > 70) continue;
         if (n.walk) {

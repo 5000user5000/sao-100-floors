@@ -1,3 +1,10 @@
+---
+floor: 41
+ai_assisted: true
+ai_role: "整理材質對照與測試紀錄"
+human_curator: "@michaelthwan"
+---
+
 # 第 41 層材質實作與對照
 
 [製作提案](texture-plan.md) · [原始盤點](texture-inventory.md) · [共用著色器](../../docs/demos/floor-041/assets/materials/workshop.js)

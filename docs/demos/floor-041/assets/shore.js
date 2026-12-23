@@ -1,12 +1,12 @@
 import { lampGlass } from './materials/palette.js'
-import { CylinderGeometry } from '../three.module.min.js'
+import { awning } from './architecture/craft.js'
 import { turned, finishAs } from './profiles.js'
 
-const panel = new CylinderGeometry(.03,1.68,.51,1,1,true,-Math.PI/12,Math.PI/6)
+const panels=[0,2,4].map(seed=>awning(1.68,.51,.16,-Math.PI/12,seed))
 const jug = turned([[0,0],[.078,0],[.109,.057],[.132,.17],[.116,.26],[.069,.313],
   [.048,.327],[.047,.408],[.063,.42],[.063,.44],[.048,.44],[.036,.42],[.036,.315]],18)
 
-finishAs(panel,8)
+
 finishAs(jug,5)
 
 // Public-space props are independent of the parcel search and may be
@@ -26,9 +26,7 @@ export function shoreProps(kit,batch,elevation=level,exclude=ignore,shade=ignore
       const az=a+k*PI/6
       const side=kit.frame(x,y,z,az)
       const tint=k%2?col:cream
-      batch.obj(panel,tint,x,y+2.385,z,1,1,1,0,az)
-      side.block(tint,0,2.055,1.623,.87,.17,.048)
-      side.block(ochre,0,1.976,1.623,.87,.028,.053)
+      batch.obj(panels[k%3],tint,x,y+2.385,z,1,1,1,0,az)
       batch.rod(p(0,2.584,0),side.p(.428,2.112,1.61),.016,wood)
     }
     exclude(x,z,.29)
@@ -79,8 +77,8 @@ export function shoreProps(kit,batch,elevation=level,exclude=ignore,shade=ignore
     }
     for(let i=-4;i<=4;i++) {
       const tint=i%2?col:cream
-      block(tint,i*.413,2.73,0,.42,.127,2.4)
-      block(tint,i*.413,2.57,1.18,.416,.29,.083)
+      block(tint,i*.413,2.73+.018*Math.sin(i*11),0,.42,.127,2.4,.015*Math.sin(i*3))
+      block(tint,i*.413,2.57,1.18,.416,.29+.05*Math.sin(i*7),.083)
       if(kind===1) {
         batch.obj(jug,i%2?cream:col,...p(i*.322,1.045,.45),1,1,1)
         cyl(...p(i*.322,1.215,.45),.133,.036,ochre)
@@ -140,7 +138,8 @@ export function boardwalks(kit,{box,cyl,ball,rod},elevation=level,decks=[]) {
     for(let i=0;i<n;i++) {
       const s=(i+.5)*step, h=height(s)
       const slope = Math.atan2(height(s+step/2)-height(s-step/2),step)
-      block(planks[i%5],s,h-.105,0,step/Math.cos(slope)-.013,.21,2*half,slope)
+      const wear=Math.sin(31*i+x+z)
+      block(planks[i%5],s,h-.105+.007*wear,.025*wear,step/Math.cos(slope)-.013,.21,2*half+.036*Math.cos(i*7),slope)
     }
     const count = Math.ceil(len/2.8)
     for(const side of [-1,1]) {
@@ -187,10 +186,28 @@ export function boardwalks(kit,{box,cyl,ball,rod},elevation=level,decks=[]) {
     }
   }
   function villa(x,z,sign) {
-    box(wood,x-sign*.35,.02,z,5.35,.29,4.6)
+    // Stagger weathered decking over two bearers. Leave the landing clear.
+    const timber=[0x835036,0x985f40,0x714331,0xa37350,0x80523d]
+    for(let i=0;i<19;i++){
+      const u=x-sign*.35+(i-9)*.281
+      box(timber[i*3%5],u,.103+.006*Math.sin(i*7),z+.023*Math.cos(i*3),.269,.12,4.63+.054*Math.sin(i))
+    }
+    for(const side of [-1,1]){
+      box(0x573a2b,x-sign*.35,-.105,z+side*1.99,5.39,.31,.21)
+      const u=x-sign*2.86
+      rod([x-sign*1.85,-1.22,z+side*2],[u,-.18,z+side*2],.105,wood)
+      for(const v of [u,x-sign*1.78,x+sign*1.93]){
+        cyl(v,.43,z+side*2.16,.092,1.1,wood)
+        for(let j=0;j<3;j++) cyl(v,.74+j*.052,z+side*2.16,.105,.046,0xc19663)
+      }
+      const tie=t=>[u+sign*t*1.08,.81-.17*Math.sin(Math.PI*t),z+side*2.16]
+      for(let j=0;j<5;j++) rod(tie(j/5),tie((j+1)/5),.033,0xb38c5e)
+    }
     for(const off of [-1,1]) for(const end of [-1,1]) {
       cyl(x+off*1.85,-.83,z+end*2,.19,2.1,wood)
       cyl(x+off*1.85,-.35,z+end*2,.21,.15,iron)
+      cyl(x+off*1.85,-1.56,z+end*2,.197,.64,0x403c2c)
+      rod([x+off*1.85,-1.31,z+end*2],[x+off*.74,-.19,z+end*2],.099,0x714331)
     }
     kit.house(x,.18,z,3.55,3.6,1,-sign*Math.PI/2,true)
   }

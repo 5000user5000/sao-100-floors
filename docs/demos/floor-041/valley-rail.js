@@ -237,7 +237,13 @@ export function valleyRail({ T, scene, panel, bake, cars, exhibit, form }) {
       const roof = d => 4.88-.31*d
       const r = (u,d) => p(u,d*side,roof(d))
       for (const [a,b,c] of [[0,.39,copper],[.39,1.06,0x8abfc6],[1.06,edge,accent]])
-        panel(r(-6.4,a),r(6.4,a),r(6.4,b),r(-6.4,b),c)
+        for(let bay=0;bay<20;bay++){
+          const u=-6.4+.64*bay
+          const sag=.012+.019*Math.abs(Math.sin(bay*17+index+side))
+          const mid=d=>p(u+.32,d*side,roof(d)-sag)
+          panel(r(u,a),mid(a),mid(b),r(u,b),c,.97+.03*Math.sin(bay*7))
+          panel(mid(a),r(u+.64,a),r(u+.64,b),mid(b),c)
+        }
       for (let j=-10;j<=10;j++) beam(r(.64*j,0),r(.64*j,edge),.056,j%5 ? copper : brass)
       block(p,0,side*edge,roof(edge)-.07,12.87,.12,.21,navy)
       block(p,0,side*edge,roof(edge)-.012,12.89,.138,.045,brass)

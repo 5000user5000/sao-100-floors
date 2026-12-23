@@ -20,7 +20,8 @@ const RING = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), Mat
 
 export class World {
   constructor(geometry) {
-    this.bvh = new MeshBVH(geometry, { indirect: false });
+    this.parts = [];
+    this.add(geometry);
     this.ray = new THREE.Ray();
     this.seg = new THREE.Line3();
     this.box = new THREE.Box3();
@@ -29,10 +30,15 @@ export class World {
     this.d = new THREE.Vector3();
   }
 
+  /** 加入碰撞面：場景本體，或進場後才載入的物件。 */
+  add(geometry) { this.parts.push(new MeshBVH(geometry, { indirect: false })); }
+
   cast(origin, dir, far = Infinity) {
     this.ray.origin.copy(origin);
     this.ray.direction.copy(dir);
-    return this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far) ?? null;
+    let hit = null;
+    for (const bvh of this.parts) hit = bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, hit?.distance ?? far) ?? hit;
+    return hit;
   }
 
   /** 由 top 往下 reach 公尺內的可站立高度；沒有則為 -Infinity。 */
@@ -61,7 +67,7 @@ export class World {
       box.expandByPoint(seg.end);
       box.min.addScalar(-r);
       box.max.addScalar(r);
-      this.bvh.shapecast({
+      const probe = {
         intersectsBounds: (bb) => bb.intersectsBox(box),
         intersectsTriangle: (tri) => {
           const dist = tri.closestPointToSegment(seg, a, b);
@@ -96,7 +102,8 @@ export class World {
           }
           return false;
         }
-      });
+      };
+      for (const bvh of this.parts) bvh.shapecast(probe);
       if (!hit) break;
     }
     return { wall, ceil };

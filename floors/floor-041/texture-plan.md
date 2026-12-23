@@ -1,3 +1,10 @@
+---
+floor: 41
+ai_assisted: true
+ai_role: "協助撰寫材質製作提案"
+human_curator: "@michaelthwan"
+---
+
 # 第 41 層模型材質製作計畫
 
 P0 至 P3 的實作方式與本提案有差異。請參閱[新版實景、前後對照與測試紀錄](texture-review.md)。

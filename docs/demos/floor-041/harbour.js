@@ -79,6 +79,7 @@ export function harbourLine({ T, scene, cyl, ball, rod, cluster, twilight, noise
     geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     geometry.setAttribute('lit', new T.Float32BufferAttribute(lit, 1))
     geometry.setIndex(indices)
+    geometry.userData.structure='rail'
     geometry.computeVertexNormals()
     const mesh = new T.Mesh(geometry, metal)
     mesh.receiveShadow = true

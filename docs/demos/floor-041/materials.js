@@ -7,6 +7,7 @@ import * as T from './three.module.min.js'
 import {windowGlow} from './lamplight.js'
 import {cafeX, marketX} from './plaza.js'
 import { joinSmall } from './cells.js'
+import { giveWay } from './assets/wind.js'
 
 export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/materials/'+name) {
   const {noiseField, twilight, texture, batches, cube, sphere, cylinder, cone, ico, cut,
@@ -85,6 +86,7 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
 
    #include <opaque_fragment>`,
         )
+    giveWay(sh,this.defines.SWAY)
     if (!this.defines.SMOOTH_FINISH) surfaces.apply(sh, this.color)
     propFinish(sh,this.userData.workshop,this.color)
     addDaylight(sh, true)
@@ -96,10 +98,11 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
     const base=geo.userData.smoothFinish ? smoothMaterial : material
     const kind=geo.userData.workshop
     if(!kind) return base
-    const key=base.id+'/'+kind
+    const sway=geo.userData.sway, key=[base.id,kind,sway].join('/')
     if(!variants.has(key)){
       const variant=base.clone()
       variant.defines={...base.defines}
+      if(sway) variant.defines.SWAY=sway
       variant.onBeforeCompile=base.onBeforeCompile
       variant.userData.workshop=kind
       variants.set(key,variant)
@@ -197,6 +200,7 @@ export function prepareMaterials(scene, town, stage, mapURL = name=>'./assets/ma
         o.setMatrixAt(i, mt)
         o.setColorAt(i, c)
       })
+      if(geo===cube && cells===plain) o.userData.buildingBox=true
       o.computeBoundingSphere()
       o.matrixAutoUpdate = false
       if (
