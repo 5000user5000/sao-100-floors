@@ -12,7 +12,7 @@
   - **已知限制：兩個分頁同一瞬間存檔時會多留隔離副本，目前沒有數量上限，也不會自動刪除**，免得刪掉最後一份進度。用 IndexedDB、兩個分頁每回合同時各存一次，跑 200 回合（共 400 次存檔），Chrome、Edge 幾次實測留下 28～52 份，這不是上下限；以第 15 層的存檔計算，一份約 3 KB。同一份內容只留一個。只開一個分頁，或兩個分頁輪流存檔，而且舊鍵都能正常讀寫時，不會一直增加；第一次匯入舊鍵可能留一份，舊鍵每次讀寫失敗後又恢復，也可能再多留一份。
   - `replace()`／`importFile()` 是玩家確認要整份換掉，仍會更新舊鍵；舊鍵和主檔不同，或主檔已經壞掉時，舊鍵原文先在同一個交易裡存進隔離區（`quarantine-legacy-<時間>`）。當時讀不到舊鍵、或傳了 `legacy: null` 而沒有隔離到時，這一次不會蓋掉舊鍵原文。主檔原本是好的時，之後讀得到舊鍵、也先存進隔離區後，仍會更新舊鍵。回傳的 `quarantined: true` 只表示有東西存進隔離區（通常是原主檔），不代表舊鍵也存了。匯入檔裡的識別碼和 `legacy_digest` 不採用。寫回之前別的樓層剛好又存了一次時，保留最新的舊鍵。
   - 同一個網站有兩份主檔（例如測試時傳 `memoryAdapter()`）又共用舊鍵時，通常會保留另一份主檔寫的鏡像，自己不再更新舊鍵；但空的主檔先匯入了舊鍵，就可以接著更新那一份。兩份主檔的進度不會自動合併。
-  - **關掉分頁就會消失的主檔**（`memoryAdapter()`、`localStorageAdapter(sessionStorage)`）留不住隔離副本，所以舊鍵只有和剛換下的主檔完全相同、或已經匯入這份主檔時才更新；其他情況（包括舊鍵曾經寫不進去而落後），或玩家在這種主檔上重新開始、匯入存檔時，舊鍵都留在原處，並在主控台警告。自己寫的後端如果也會消失，請加上 `temporary: true`。不需要鏡像時請加 `mirror: false`。
+  - **關掉分頁後不一定還在的主檔**（`memoryAdapter()`、`localStorageAdapter(sessionStorage)`、自己寫的後端）不一定留得住隔離副本，所以舊鍵只有和剛換下的主檔完全相同、或已經匯入這份主檔時才更新；其他情況（包括舊鍵曾經寫不進去而落後），或玩家在這種主檔上重新開始、匯入存檔時，舊鍵都留在原處，並在主控台警告。只有預設的 IndexedDB，以及模組所在視窗自己的 `localStorage`，會當成關掉後還在。自己寫的後端確定能保存時，在物件上加 `durable: true`。不需要鏡像時請加 `mirror: false`。
   - 還開著舊版模組的分頁不會做這些檢查，仍會直接蓋掉舊鍵。模組更新後，請玩家先重新整理所有開著的分頁。
 - 停止鏡像：第 15 層改用本模組、實機驗證過後，由站長把 `save.js` 的 `LEGACY_MIRROR` 改成 `false`，全站一起停。
 - 儲存裝置出問題（IndexedDB 打不開、讀寫出錯、交易中止、空間不足，或別的分頁用新版程式升級了資料庫）時降級，遊戲不會卡住。降級後**一律不讀舊鍵、不鏡像、不廣播**：另一個分頁可能已經寫了更新的進度，這個分頁的內容只供自己繼續玩。降級時呼叫一次 `onStorageIssue({ backend, reason, notice })`，`notice` 是中英文提示 `STORAGE_NOTICE`，由樓層決定怎麼顯示給玩家；也可以隨時用 `save.storageStatus()` 查。
@@ -150,7 +150,7 @@ await save.patch((w) => {
 - 網址帶 `?dev=1`：略過解鎖檢查，整個 session 只讀不寫（開發、試玩用）。
 - `save.isUnlocked(n)`、`isUnlocked(doc, n)`：第 n 層是否已解鎖。第 1 層永遠開放；在 `unlocked_floors` 裡，或第 n−1 層的 Boss 已經打倒，也算解鎖。要不要擋玩家進入，由各層自己決定。
 - `save.onChange(cb)`：別的分頁寫入時會通知（BroadcastChannel `aincrad-save`），回傳取消函式。換層或卸載時先呼叫取消函式，再呼叫 `save.close()` 關掉模組自己開的 channel；樓層自己用 `openSave({ channel })` 傳進來的 channel，模組不會替它關。只存在記憶體的寫入不廣播。
-- `openSave({ floor, adapter: localStorageAdapter() })`：改存 `localStorage['aincrad-save.main']`（例如沒有 IndexedDB 的測試環境），API 不變。不能拿舊鍵 `sao_save_state` 當主鍵。**只給單一分頁或測試用，不要用在正式樓層**：兩個分頁同時存檔會少一筆，而且兩邊都回報成功（預設的 IndexedDB 沒有這個問題）。另外，localStorage 的多個鍵**不是** IndexedDB 那樣的原子交易。模組先寫隔離副本，主檔最後寫；隔離副本寫不進去（例如空間不足）時主檔不變、回報失敗，但可能留下一份多餘的隔離副本。
+- `openSave({ floor, adapter: localStorageAdapter() })`：改存 `localStorage['aincrad-save.main']`（例如沒有 IndexedDB 的測試環境），API 不變。不能拿舊鍵 `sao_save_state` 當主鍵。**只給單一分頁或測試用，不要用在正式樓層**：兩個分頁共用同一份主檔時，存檔可能少一筆，而且兩邊都回報成功（預設的 IndexedDB 沒有這個問題）。另外，localStorage 的多個鍵**不是** IndexedDB 那樣的原子交易。模組先寫隔離副本，主檔最後寫；隔離副本寫不進去（例如空間不足）時主檔不變、回報失敗，但可能留下一份多餘的隔離副本。
 
 ## 防止存檔遺失
 

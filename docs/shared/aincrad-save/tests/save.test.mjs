@@ -12,8 +12,8 @@ import { hpMax as statsHpMax } from '../../stats/stats-core.js';
 const FIXTURE = readFileSync(new URL('./fixtures/aincrad-save-mixed-floors.json', import.meta.url), 'utf8');
 const FLUTE = 'item-f021-soran-heirloom-flute';
 
-// 模擬 IndexedDB 那種關掉頁面還在的主檔；真正的 memoryAdapter 會標成 temporary，測它時用 tempAdapter
-const memoryAdapter = (map) => ({ ...tempAdapter(map), temporary: false });
+// 模擬 IndexedDB 那種關掉頁面還在的主檔（durable）；測真正的 memoryAdapter 時用 tempAdapter
+const memoryAdapter = (map) => ({ ...tempAdapter(map), durable: true });
 const fakeLocalStorage = (init = {}) => {
   const m = new Map(Object.entries(init));
   return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
@@ -2422,7 +2422,7 @@ test('匯入舊鍵之後、鏡像之前別的樓層又寫了：不蓋掉', () =>
 
 test('兩個分頁輪流或交錯寫入，不會把彼此的鏡像當成別的樓層', () => muted(async (seen) => {
   const a = memoryAdapter(), l = legacyOf(null);
-  const gate = (m) => { let go; const held = new Promise((r) => { go = r; }); return [{ read: (k) => m.read(k), update: async (...x) => { const r = await m.update(...x); await held; return r; } }, go]; };
+  const gate = (m) => { let go; const held = new Promise((r) => { go = r; }); return [{ durable: true, read: (k) => m.read(k), update: async (...x) => { const r = await m.update(...x); await held; return r; } }, go]; };
   const [slow, go] = gate(a);
   const p = quiet(slow, { legacy: l }), q = quiet(a, { legacy: l });
   const late = p.patch((w) => w.setFlag('flag_f024_p', 1)); // 主檔先寫好，鏡像卡在後面
@@ -2683,14 +2683,14 @@ test('換掉落後的鏡像前先存一份：存不進去就保留舊鍵，主�
   await setCol(a, l, 9000);
   const old = l.getItem(LEGACY_KEY);
   await quiet(a, { legacy: null }).patch((w) => w.setPlayer({ col: 1 }));
-  const full = { map: a.map, read: a.read, update: (fn, key) => (key?.startsWith('quarantine-mirror-') ? Promise.reject(new Error('full')) : a.update(fn, key)) };
+  const full = { ...a, update: (fn, key) => (key?.startsWith('quarantine-mirror-') ? Promise.reject(new Error('full')) : a.update(fn, key)) };
   const s = quiet(full, { legacy: l });
   const r = await s.patch((w) => w.addCol(1));
   assert.equal(r.ok && r.persistent, true);
   assert.equal((await s.storageStatus()).persistent, true);
   assert.equal(l.getItem(LEGACY_KEY), old);
   // 存進隔離區的途中別的樓層又寫了：保留最新的
-  const slow = { map: a.map, read: a.read, async update(fn, key) { const out = await a.update(fn, key); if (key?.startsWith('quarantine-mirror-')) directWrite(l, 7777); return out; } };
+  const slow = { ...a, async update(fn, key) { const out = await a.update(fn, key); if (key?.startsWith('quarantine-mirror-')) directWrite(l, 7777); return out; } };
   assert.equal((await flag16(slow, l, 2)).ok, true);
   assert.equal(JSON.parse(l.getItem(LEGACY_KEY)).player.col, 7777);
 }));
@@ -2709,20 +2709,23 @@ test('舊鍵一直寫不進去時，同一份落後的鏡像只留一份隔離�
   assert.equal(mirrorCopies(a).length, 1);
 }));
 
-test('會消失的後端（分頁、記憶體）不換掉舊鍵裡沒處理過的進度：分頁都關掉後仍找得回', () => muted(async () => {
-  for (const kind of ['session', 'memory']) for (const next of ['patch', 'reset', 'import']) {
+test('不確定關掉後還在的後端（分頁、記憶體、自訂）不換掉舊鍵裡沒處理過的進度：分頁都關掉後仍找得回', () => muted(async () => {
+  for (const kind of ['session', 'frame', 'memory', 'custom']) for (const next of ['patch', 'reset', 'import']) {
     const l = legacyOf(null);
     const before = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
     const tab = (from) => {
       if (kind === 'memory') return tempAdapter(new Map(from?.map));
-      const ls = fakeLocalStorage(Object.fromEntries(from?.ls.data ?? []));
-      Object.defineProperty(globalThis, 'sessionStorage', { value: ls, configurable: true });
+      if (kind === 'custom') { const t = tempAdapter(new Map(from?.map)); return { map: t.map, read: t.read, update: t.update }; }
+      const ls = fakeLocalStorage(Object.fromEntries(from?.ls.m ?? []));
+      // frame：子頁用主頁載入的模組時，同一份 sessionStorage 在兩個視窗是不同的物件
+      Object.defineProperty(globalThis, 'sessionStorage', { value: kind === 'frame' ? { ...ls } : ls, configurable: true });
       return Object.assign(localStorageAdapter(ls), { ls });
     };
     try {
       const a = tab(); await setCol(a, l, 5000);
       const backup = await quiet(a, { legacy: l }).exportJSON();
       const b = tab(a); // window.open：新分頁的主檔和舊分頁逐字相同
+      assert.ok(await a.read()); assert.equal(await b.read(), await a.read());
       await setCol(b, l, 9000);
       assert.equal(oldCol(l), 9000, '自己寫的照常鏡像');
       const s = quiet(a, { legacy: l });
@@ -2735,6 +2738,17 @@ test('會消失的後端（分頁、記憶體）不換掉舊鍵裡沒處理過�
     } finally { if (before) Object.defineProperty(globalThis, 'sessionStorage', before); else delete globalThis.sessionStorage; }
   }
 }));
+
+test('只有 IndexedDB 和本視窗的 localStorage 標成關掉後還在', () => {
+  assert.equal(idbAdapter({ indexedDB: null }).durable, true);
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'), ls = fakeLocalStorage();
+  Object.defineProperty(globalThis, 'localStorage', { value: ls, configurable: true });
+  try {
+    assert.equal(localStorageAdapter().durable, true);
+    assert.equal(localStorageAdapter({ ...ls }).durable, false);
+  } finally { if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete globalThis.localStorage; }
+  assert.notEqual(tempAdapter().durable, true);
+});
 
 test('每份主檔有自己的識別碼：不沿用舊鍵或匯入檔的', async () => {
   const id = (raw) => JSON.parse(raw).save_meta.save_id, ids = [];
