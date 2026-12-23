@@ -1,6 +1,6 @@
 // What every foe on this floor has in common, and the Ash Hound's own habits · MIT · AI-assisted · @5000user5000
 import * as T from '../floor-041/three.module.min.js';
-import { t } from './routes.js';
+import { t } from './words.js';
 
 const { smoothstep, clamp } = T.MathUtils;
 export const angleTo = (from, to) => Math.atan2(from.x - to.x, from.z - to.z);

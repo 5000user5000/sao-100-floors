@@ -1,10 +1,10 @@
 // Fingers, through the tower's shared touch HUD and action bridge · MIT · AI-assisted · @5000user5000
 import { createTouchHud } from '../../shared/aincrad-hud/hud.js';
 import { createActionBridge } from '../../shared/aincrad-hud/action-bridge.js';
-import { t } from './routes.js';
+import { t } from './words.js';
 
 const walk = { 'move.forward': 'KeyW', 'move.left': 'KeyA', 'move.back': 'KeyS', 'move.right': 'KeyD' };
-const blows = { 'combat.attack': 'cut', 'combat.skill': 'heavy', 'combat.burst': 'parry', 'combat.lock': 'lock', 'item.loaf': 'eat' };
+const blows = { 'combat.attack': 'cut', 'combat.skill': 'heavy', 'combat.burst': 'parry', 'combat.lock': 'lock', 'item.loaf': 'eat', 'item.use': 'item', 'item.bell': 'bell', 'item.lamp': 'lamp' };
 const label = (zh, english) => [t(zh, english), ''];
 
 // What each shared action means here. No DOM, so the tests can press the buttons.
@@ -36,8 +36,8 @@ export function touchControls(options) {
   pad.showMinimap(false);
   pad.setSkills([{ id: 'heavy', label: label('重擊', 'Heavy') }, { id: 'parry', label: label('格開', 'Parry'), icon: 'spark' }]);
   pad.setWheel([
-    { dir: 'up', id: 'combat.lock', label: label('鎖定', 'Lock') }, { dir: 'down', id: 'item.loaf', label: label('吃餅', 'Eat') },
-    { dir: 'left', id: 'ui.inventory', label: label('行囊', 'Pack') }, { dir: 'right', id: 'ui.map', label: label('地圖', 'Map') },
+    { dir: 'up', id: 'combat.lock', label: label('鎖定', 'Lock') }, { dir: 'down', id: 'item.use', label: label('道具', 'Item') },
+    { dir: 'left', id: 'item.bell', label: label('喚名鈴', 'Bell') }, { dir: 'right', id: 'item.lamp', label: label('提燈', 'Lamp') },
   ]);
   let clear;
   const offer = item => { clear?.(); clear = item ? pad.registerInteract({ id: item.id, label: [item.prompt, ''], icon: 'hand' }) : null; };
