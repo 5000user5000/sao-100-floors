@@ -11,7 +11,7 @@ import { readSlot } from './palette.js?v=2';
  * - Canon Town of Beginnings: Brutalist Riveted Black Iron Palace, Multi-Story Half-Timbered Tudor Houses,
  *   European Fan-Cobblestone Amphitheater Plaza, Caustics/Fresnel Fountain, Wrought-Iron Streetlamps
  * - Organic Forked-Branch Alpha-Card Oak Trees (alphaTest + normalMap + GPU leaf-rustle wind)
- * - Winding Flagstone Cobble Road + Rustic Fence + 80,000 Slender Curved Grass Blades + 12,000 Wildflowers
+ * - Winding Flagstone Cobble Road + Rustic Fence + Clumped Meadow Grass + Drifts of Wildflowers (vegetation/meadow.js)
  */
 
 import * as THREE from 'three';
@@ -21,12 +21,14 @@ import { TownAudioEngine } from './town-audio.js?v=7';
 import { isChristmasActive } from './season-config.js?v=1';
 import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 import { loadTownPlayer } from './town-player.js?v=1';
-import { buildMarketStreet } from './market-street.js?v=2';
-import { buildCastle, buildLabyrinthGate, clearOldShell } from './castle.js';
+import { buildMarketStreet } from './market-street.js?v=3';
+import { buildCastle, buildLabyrinthGate, clearOldShell } from './castle.js?v=2';
+import { hewn } from './fabric.js?v=2';
 import { loadEnvGlb } from './env-model-loader.js?v=2';
 import { createTownLight } from './town-light.js';
-import { buildHills, plantWoods, boulderGeometry, mossy, meadowGround, turfNoise, capSnow, thin, bake, daisTexture } from './land.js';
+import { buildHills, hillWoods, plantWoods, boulderGeometry, mossy, meadowGround, turfNoise, capSnow, thin, bake, daisTexture } from './land.js?v=2';
 import { forest } from './vegetation/forest.js';
+import { plantMeadow } from './vegetation/meadow.js?v=2';
 import { windClock } from './vegetation/wind.js';
 import { AincradClock, sunState } from '../../shared/sky/sky-core.js';
 import { AincradSky, loadPreset, loadStarData, detectQuality } from '../../shared/sky/sky-render.js';
@@ -38,7 +40,6 @@ import {
   buildLabyrinthCitadel,
   buildStonePlanterAndBench,
   buildPlazaBuntingGarlands,
-  makePetalFlowerTexture
 } from './town-assets.js?v=17';
 
 function skipCast(node) { if (node.isMesh) node.castShadow = false; }
@@ -61,7 +62,6 @@ const TIME_PRESETS = {
     hemiGnd: 0x755d51,
     dirColor: 0xfff0cc,
     dirIntensity: 2.35,
-    sssColor: new THREE.Color(0x8fc41c),
     warning: 0.0
   },
   dawn: {
@@ -75,7 +75,6 @@ const TIME_PRESETS = {
     hemiGnd: 0x2b3b28,
     dirColor: 0xffc088,
     dirIntensity: 2.0,
-    sssColor: new THREE.Color(0xdea832),
     warning: 0.0
   },
   dusk: {
@@ -89,7 +88,6 @@ const TIME_PRESETS = {
     hemiGnd: 0x261a16,
     dirColor: 0xff8848,
     dirIntensity: 2.1,
-    sssColor: new THREE.Color(0xe07b24),
     warning: 0.0
   },
   warning: {
@@ -104,8 +102,6 @@ const TIME_PRESETS = {
     hemiGnd: 0x1c0d10,
     dirColor: 0xff4d5e,
     dirIntensity: 1.9,
-    sssColor: new THREE.Color(0xd92638),
-    grassTint: new THREE.Vector3(0.72, 0.24, 0.28),
     warning: 1.0
   },
   night: {
@@ -119,8 +115,6 @@ const TIME_PRESETS = {
     hemiGnd: 0x161c2c,
     dirColor: 0x9ebcff,
     dirIntensity: 0.38,
-    sssColor: new THREE.Color(0x3a6494),
-    grassTint: new THREE.Vector3(0.22, 0.29, 0.42),
     warning: 0.0
   }
 };
@@ -141,7 +135,9 @@ export function getTerrainHeight(x, z) {
     Math.sin(x * 0.088 + z * 0.072) * 1.1 +
     Math.cos(x * 0.024 - z * 0.028) * 1.9;
 
-  return Math.max(-0.35, hills) * blend * roadFlat * towerFlat;
+  // 玩家走不到的外圍漸漸放平，和山腳相接。
+  const rim = 1.0 - THREE.MathUtils.smoothstep(Math.max(Math.abs(x), z - 46), 100.0, 136.0);
+  return Math.max(-0.35, hills) * blend * roadFlat * towerFlat * rim;
 }
 
 function makeTeleportSealTexture() {
@@ -367,8 +363,6 @@ export class Floor001TownWorld {
     this._lastShadowSunDir = new THREE.Vector3(0, 1, 0);
     this._tmpFog = new THREE.Color();
     this._tmpSunColor = new THREE.Color();
-    this._tmpGrassTint = new THREE.Vector3(1, 1, 1);
-    this._tmpSssColor = new THREE.Color();
 
     this.keys = {};
     // Default Spawn faces NORTH toward the Black Iron Palace & Teleport Plaza (Episode 1 Canon!)
@@ -537,7 +531,7 @@ export class Floor001TownWorld {
     key.normalize().multiplyScalar(110).add(this._sunOrigin);
     this.cloudBelt.material.uniforms.uDay.value = warning ? .12 : 1 - night * .94 - (mood === 'afternoon' ? 0 : .45 * (1 - night));
     // 合成階段已計算空氣透視，材質不再重複加霧。
-    this.scene.fog.density = this.grassUniforms.uFogDensity.value = 0;
+    this.scene.fog.density = 0;
   }
 
   _buildAtmosphericSky() {
@@ -821,7 +815,7 @@ export class Floor001TownWorld {
    * 3. TEXTURED ROLLING TERRAIN + WINDING FLAGSTONE COBBLE ROAD
    * ========================================================= */
   _buildFoothills() {
-    this.scene.add(buildHills(this.christmasMode));
+    this.scene.add(buildHills(this.christmasMode), hillWoods(this.christmasMode));
   }
 
   _buildTerrainAndCobbleRoad() {
@@ -843,7 +837,7 @@ export class Floor001TownWorld {
       roughness: this.christmasMode ? 0.88 : 0.92,
       metalness: 0.02
     });
-    if (!this.christmasMode) meadowGround(terrainMat);
+    meadowGround(terrainMat, this.christmasMode);
     const terrain = new THREE.Mesh(terrainGeo, terrainMat);
     terrain.receiveShadow = true;
     this.scene.add(terrain);
@@ -1323,224 +1317,23 @@ export class Floor001TownWorld {
   }
 
   /* =========================================================
-   * 6. 80,000 SLENDER CURVED GRASS BLADES + 12,000 WILDFLOWERS
+   * 6. CLUMPED MEADOW GRASS + DRIFTS OF WILDFLOWERS
    * ========================================================= */
   _buildGpuEmeraldGrassAndWildflowers() {
-    // 7-vertex slender naturally-arching grass blade (no chunky flat triangles!)
-    const baseGeo = new THREE.BufferGeometry();
-    const bladeVerts = new Float32Array([
-      -0.032, 0.00, 0.00,   0.032, 0.00, 0.00,
-      -0.024, 0.22, 0.02,   0.024, 0.22, 0.02,
-      -0.014, 0.46, 0.07,   0.014, 0.46, 0.07,
-       0.000, 0.68, 0.16
-    ]);
-    const bladeUvs = new Float32Array([
-      0, 0,   1, 0,
-      0, 0.35, 1, 0.35,
-      0, 0.72, 1, 0.72,
-      0.5, 1.0
-    ]);
-    baseGeo.setAttribute('position', new THREE.BufferAttribute(bladeVerts, 3));
-    baseGeo.setAttribute('uv', new THREE.BufferAttribute(bladeUvs, 2));
-    baseGeo.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6]);
-
-    const COUNT = 80000;
-    const offsets = new Float32Array(COUNT * 3);
-    const scales = new Float32Array(COUNT);
-    const rots = new Float32Array(COUNT);
-    const tints = new Float32Array(COUNT);
-
-    let placed = 0, attempts = 0;
-    while (placed < COUNT && attempts < COUNT * 3) {
-      attempts++;
-      const z = 27.2 + Math.pow(Math.random(), 0.85) * 90.0;
-      const x = (Math.random() - 0.5) * 144.0;
-      if (Math.abs(x - getRoadCenterX(z)) < 2.45 + Math.random() * .5 && z < 110) continue;
-      if (Math.hypot(x, z - 122) < 16.5) continue;
-      if (this.christmasMode && (Math.hypot(x - 7.0, z - 35.0) < 1.9 || Math.hypot(x - 19.0, z - 49.5) < 3.2)) continue;
-
-      const y = getTerrainHeight(x, z);
-      offsets[placed * 3] = x;
-      offsets[placed * 3 + 1] = y - 0.02;
-      offsets[placed * 3 + 2] = z;
-      scales[placed] = 0.58 + Math.random() * 0.78;
-      rots[placed] = Math.random() * Math.PI * 2;
-      tints[placed] = Math.random();
-      placed++;
-    }
-
-    this.grassUniforms = {
-      uTime: this.windTimeUniform,
-      uPlayerPos: { value: new THREE.Vector3(0, 0, 0) },
-      uSunDir: this.skyUniforms.uSunDir,
-      uFogColor: { value: TIME_PRESETS.afternoon.fogColor.clone() },
-      uFogDensity: { value: TIME_PRESETS.afternoon.fogDensity },
-      uSssColor: { value: TIME_PRESETS.afternoon.sssColor.clone() },
-      uLightTint: { value: new THREE.Vector3(1, 1, 1) },
-      uSnowMix: { value: this.christmasMode ? 0.86 : 0.0 }
-    };
-
-    const grassMat = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide,
-      uniforms: this.grassUniforms,
-      vertexShader: /* glsl */ `
-        attribute vec3 aOffset;
-        attribute float aScale;
-        attribute float aRot;
-        attribute float aTint;
-        uniform float uTime;
-        uniform vec3 uPlayerPos;
-        uniform float uSnowMix;
-        varying float vHeight;
-        varying float vWave;
-        varying float vTint;
-        varying float vDist;
-        varying vec3 vWorldPos;
-
-        void main() {
-          vHeight = uv.y;
-          vTint = aTint;
-          float c = cos(aRot), s = sin(aRot);
-          vec3 local = vec3(position.x * c - position.z * s, position.y * aScale, position.x * s + position.z * c);
-
-          float wave1 = sin(aOffset.x * 0.085 + aOffset.z * 0.068 - uTime * 2.1);
-          float wave2 = cos(aOffset.x * 0.21 - aOffset.z * 0.15 + uTime * 3.0) * 0.42;
-          float gust = (wave1 + wave2) * 0.5;
-          vWave = gust;
-
-          float bend = vHeight * vHeight * mix(1.0, 0.45, uSnowMix);
-          local.x += (0.20 + gust * 0.28) * bend * aScale;
-          local.z += (0.10 + gust * 0.18) * bend * aScale;
-
-          // Real-Time Player Parting/Trample Bend
-          vec2 toBlade = aOffset.xz - uPlayerPos.xz;
-          float pDist = length(toBlade);
-          float push = (1.0 - smoothstep(0.2, 2.0, pDist)) * bend;
-          if (pDist > 0.001) {
-            vec2 dir = toBlade / pDist;
-            local.x += dir.x * push * 0.85;
-            local.z += dir.y * push * 0.85;
-            local.y *= (1.0 - push * 0.45);
-          }
-
-          vec3 wp = aOffset + local;
-          vWorldPos = wp;
-          vec4 mv = viewMatrix * vec4(wp, 1.0);
-          vDist = -mv.z;
-          gl_Position = projectionMatrix * mv;
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform vec3 uSunDir;
-        uniform vec3 uFogColor;
-        uniform float uFogDensity;
-        uniform vec3 uSssColor;
-        uniform vec3 uLightTint;
-        uniform float uSnowMix;
-        varying float vHeight;
-        varying float vWave;
-        varying float vTint;
-        varying float vDist;
-        varying vec3 vWorldPos;
-
-        void main() {
-          // Deep root Ambient Occlusion -> velvety emerald -> sunlit golden-green blade tip
-          vec3 rootCol = vec3(0.020, 0.040, 0.012);
-          vec3 midCol  = mix(vec3(0.052, 0.112, 0.026), vec3(0.092, 0.138, 0.030), vTint);
-          vec3 tipCol  = mix(vec3(0.150, 0.235, 0.055), vec3(0.290, 0.300, 0.092), vTint);
-
-          vec3 col = mix(rootCol, midCol, smoothstep(0.0, 0.50, vHeight));
-          col = mix(col, tipCol, smoothstep(0.45, 1.0, vHeight));
-          col *= 1.35;
-          float meadowTone = sin(vWorldPos.x * .38 + sin(vWorldPos.z * .19)) * cos(vWorldPos.z * .32);
-          col *= (.80 + .13 * meadowTone) + .44 * (vWave * .5 + .5) * vHeight;
-          col += vec3(.035,.024,.002) * max(0.,meadowTone) * vHeight;
-
-          // Frost/snow blend for winter Christmas mode (patchy slate-sage roots to crisp frost tips)
-          if (uSnowMix > 0.001) {
-            vec3 snowRoot = vec3(0.09, 0.13, 0.17);
-            vec3 snowMid  = mix(vec3(0.28, 0.35, 0.42), vec3(0.48, 0.56, 0.64), vTint);
-            vec3 snowTip  = mix(vec3(0.72, 0.79, 0.87), vec3(0.88, 0.92, 0.97), vTint);
-            vec3 wCol = mix(snowRoot, snowMid, smoothstep(0.0, 0.48, vHeight));
-            wCol = mix(wCol, snowTip, smoothstep(0.38, 0.95, vHeight));
-            wCol *= 0.90 + 0.10 * meadowTone + 0.14 * (vWave * 0.5 + 0.5) * vHeight;
-            float patchMix = clamp(uSnowMix * (0.78 + 0.22 * (meadowTone * 0.5 + 0.5)), 0.0, 1.0);
-            col = mix(col, wCol, patchMix);
-          }
-
-          // Sun-backlit Subsurface Scattering + diurnal sky-light tinting (prevents neon grass at night)
-          vec3 V = normalize(cameraPosition - vWorldPos);
-          float backLight = pow(max(dot(-V, normalize(uSunDir)), 0.0), 3.0);
-          col += uSssColor * backLight * vHeight * mix(0.42, 0.14, uSnowMix);
-          col *= uLightTint;
-
-          float fogFactor = 1.0 - exp(-pow(vDist * uFogDensity, 2.0));
-          col = mix(col, uFogColor, clamp(fogFactor * 0.82, 0.0, 0.82));
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `
-    });
-    const tiles = new Map();
-    for (let i=0; i<placed; i++) {
-      const x = offsets[i*3], y = offsets[i*3+1], z = offsets[i*3+2];
-      const cell = Math.floor((x+72)/24) + 6*Math.floor((z-27)/18);
-      if (!tiles.has(cell)) tiles.set(cell, { xyz:[], size:[], angle:[], tint:[] });
-      const tile = tiles.get(cell);
-      tile.xyz.push(x,y,z);
-      tile.size.push(scales[i]);
-      tile.angle.push(rots[i]);
-      tile.tint.push(tints[i]);
-    }
-    for (const tile of tiles.values()) {
-      const geo = new THREE.InstancedBufferGeometry();
-      geo.index = baseGeo.index;
-      geo.setAttribute('position',baseGeo.attributes.position);
-      geo.setAttribute('uv',baseGeo.attributes.uv);
-      geo.instanceCount = tile.size.length;
-      for (const [name,data,n] of [['aOffset',tile.xyz,3],['aScale',tile.size,1],['aRot',tile.angle,1],['aTint',tile.tint,1]]) {
-        geo.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(data),n));
+    this.walker = { value: this.player };
+    const winter = this.christmasMode;
+    this.meadow = plantMeadow({
+      scene: this.scene, snow: winter, player: this.walker, height: getTerrainHeight, area: [-88, 88, -76, 124],
+      room: (x, z) => {
+        // 城內與城牆外的鋪石邊。
+        if (Math.abs(x) < 35 && z < 29.2) return 0;
+        const road = Math.abs(x - getRoadCenterX(z)) - 2.65;
+        if (z < 110 && road < 0 || Math.hypot(x, z - 122) < 16.5) return 0;
+        // 聖誕道具四周留空。
+        if (winter && (Math.hypot(x - 7, z - 35) < 1.9 || Math.hypot(x - 19, z - 49.5) < 3.2)) return 0;
+        return z < 110 ? .6 + .4 * THREE.MathUtils.smoothstep(road, 0, 2.4) : 1;
       }
-      geo.boundingBox = new THREE.Box3().setFromBufferAttribute(geo.attributes.aOffset).expandByScalar(2.4);
-      geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
-      this.scene.add(new THREE.Mesh(geo,grassMat));
-    }
-
-    // 10,000 Wildflowers (Alpine White Daisies, Golden Buttercups, Soft Sky-Blue Blossoms!)
-    const fCount = 10000;
-    const fPos = new Float32Array(fCount * 3);
-    const fCol = new Float32Array(fCount * 3);
-    const palette = [
-      [0.95, 0.92, 0.78], // White daisy
-      [0.98, 0.78, 0.16], // Golden buttercup
-      [0.52, 0.76, 0.96]  // Sky-blue wildflower
-    ];
-    let fp = 0;
-    for (let i = 0; i < fCount * 2 && fp < fCount; i++) {
-      const z = 29 + Math.random() * 82;
-      const x = (Math.random() - 0.5) * 124;
-      if (Math.abs(x - getRoadCenterX(z)) < 3.4) continue;
-      if (Math.hypot(x, z - 122) < 17) continue;
-      const y = getTerrainHeight(x, z) + 0.36 + Math.random() * 0.25;
-      fPos[fp * 3] = x; fPos[fp * 3 + 1] = y; fPos[fp * 3 + 2] = z;
-      const c = palette[fp % palette.length];
-      fCol[fp * 3] = c[0]; fCol[fp * 3 + 1] = c[1]; fCol[fp * 3 + 2] = c[2];
-      fp++;
-    }
-    const fGeo = new THREE.BufferGeometry();
-    fGeo.setAttribute('position', new THREE.BufferAttribute(fPos.subarray(0, fp * 3), 3));
-    fGeo.setAttribute('color', new THREE.BufferAttribute(fCol.subarray(0, fp * 3), 3));
-    const fMat = new THREE.PointsMaterial({
-      map: makePetalFlowerTexture(),
-      size: 0.34,
-      vertexColors: true,
-      transparent: true,
-      alphaTest: 0.42,
-      opacity: 0.96
     });
-    this.wildflowerMat = fMat;
-    this._wildflowers = new THREE.Points(fGeo, fMat);
-    if (this.christmasMode) this._wildflowers.visible = false;
-    this.scene.add(this._wildflowers);
   }
 
   /* =========================================================
@@ -2017,6 +1810,7 @@ export class Floor001TownWorld {
       res.group.traverse(({ material }) => {
         if (material?.color && !stones.has(material)) { stones.add(material); material.color.multiply(new THREE.Color(1.75, 1.6, 1.42)); }
       });
+      for (const stone of stones) hewn(stone);
       const gate = buildLabyrinthGate(this.mats);
       gate.position.set(0, getTerrainHeight(0, 108), 109.9);
       gate.rotation.y = Math.PI;
@@ -2380,9 +2174,7 @@ export class Floor001TownWorld {
     sunDir,
     sunColor,
     fogColor,
-    fogDensity,
-    sssColor,
-    grassTint
+    fogDensity
   }) {
     this._currentMood = mood;
     this._currentNight = night;
@@ -2394,11 +2186,6 @@ export class Floor001TownWorld {
     this.scene.fog.color.copy(fogColor);
     this.scene.fog.density = fogDensity;
     this.floor2HullMat.uniforms.uFogColor.value.copy(fogColor);
-    this.grassUniforms.uFogColor.value.copy(fogColor);
-    this.grassUniforms.uFogDensity.value = fogDensity;
-    this.grassUniforms.uSssColor.value.copy(sssColor);
-    this.grassUniforms.uLightTint.value.copy(grassTint);
-    this.wildflowerMat?.color.setRGB(grassTint.x, grassTint.y, grassTint.z);
     this.scene.environmentIntensity = this._targetEnvIntensity(night, warning);
 
     this._tuneLights({ mood, night, warning, sunDir, fogColor });
@@ -2435,9 +2222,7 @@ export class Floor001TownWorld {
         sunDir: wp.sunDir,
         sunColor: wp.sunColor,
         fogColor: wp.fogColor,
-        fogDensity: wp.fogDensity,
-        sssColor: wp.sssColor,
-        grassTint: wp.grassTint
+        fogDensity: wp.fogDensity
       });
       return;
     }
@@ -2483,20 +2268,6 @@ export class Floor001TownWorld {
       this._tmpSunColor.multiplyScalar(lum);
     }
 
-    // Diurnal color/brightness modulation for 80,000 Emerald Plains grass blades
-    const gDayR = 1.0 - twilightWeight * 0.06;
-    const gDayG = 1.0 - twilightWeight * 0.28;
-    const gDayB = 1.0 - twilightWeight * 0.44;
-    const gNightR = 0.16 + 0.10 * moonBoost;
-    const gNightG = 0.22 + 0.12 * moonBoost;
-    const gNightB = 0.33 + 0.16 * moonBoost;
-    this._tmpGrassTint.set(
-      THREE.MathUtils.lerp(gDayR, gNightR, night),
-      THREE.MathUtils.lerp(gDayG, gNightG, night),
-      THREE.MathUtils.lerp(gDayB, gNightB, night)
-    );
-    this._tmpSssColor.setHex(0x8fc41c).lerp(new THREE.Color(0xe07b24), twilightWeight * 0.75).lerp(new THREE.Color(0x3a6494), night);
-
     if (forceShadow || this._lastShadowSunDir.distanceToSquared(L.keyDir) > 0.0008) {
       this._lastShadowSunDir.copy(L.keyDir);
       this.renderer.shadowMap.needsUpdate = true;
@@ -2509,9 +2280,7 @@ export class Floor001TownWorld {
       sunDir: L.keyDir,
       sunColor: this._tmpSunColor,
       fogColor: this._tmpFog,
-      fogDensity: L.fogDensity,
-      sssColor: this._tmpSssColor,
-      grassTint: this._tmpGrassTint
+      fogDensity: L.fogDensity
     });
   }
 
@@ -2558,9 +2327,7 @@ export class Floor001TownWorld {
         sunDir: p.sunDir,
         sunColor: p.sunColor,
         fogColor: p.fogColor,
-        fogDensity: p.fogDensity,
-        sssColor: p.sssColor,
-        grassTint: p.grassTint || new THREE.Vector3(1, 1, 1)
+        fogDensity: p.fogDensity
       });
     }
 
@@ -2802,8 +2569,6 @@ export class Floor001TownWorld {
       });
     }
 
-    this.grassUniforms.uPlayerPos.value.set(p.x, p.y, p.z);
-
     const newZone = p.z < -33.0 ? 'palace' : (p.z > 27.5 ? 'plains' : 'town');
     if (newZone !== this.zone) {
       this.zone = newZone;
@@ -2964,6 +2729,7 @@ export class Floor001TownWorld {
     }
 
     this.forest.update(this.camera);
+    this.meadow.update(this.camera);
     if (this.cinemaPipeline) {
       try {
         this.cinemaPipeline.render(this.scene);

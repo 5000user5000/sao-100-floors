@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { masonry, tinted } from './architecture.js';
-import { ashlar, cutStone, stoneCutter, shingle, turned, spireShape } from './fabric.js';
+import { ashlar, cutStone, stoneCutter, shingle, turned, spireShape } from './fabric.js?v=2';
 
 const { sin, cos, PI, sqrt } = Math;
 

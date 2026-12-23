@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { masonry, roundHead, tinted } from './architecture.js';
-import { ashlar, cutStone, stoneCutter, limewash, shingle, turned, spireShape } from './fabric.js';
+import { ashlar, cutStone, stoneCutter, limewash, shingle, turned, spireShape } from './fabric.js?v=2';
 
 // Frontages are measured along the street. Opposite lots deliberately have
 // different rooflines, setbacks, door positions and shop colours.

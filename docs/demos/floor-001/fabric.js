@@ -147,3 +147,33 @@ export function stoneCutter(seed) {
     return geo;
   };
 }
+
+// Stone courses for a large scan whose own texture blurs close up. They fade in as
+// the camera approaches and keep the average colour of the scan.
+export function hewn(mat) {
+  const before = mat.onBeforeCompile, key = mat.customProgramCacheKey.call(mat);
+  mat.customProgramCacheKey = () => key + 'hewn';
+  mat.onBeforeCompile = (shader, renderer) => {
+    before.call(mat, shader, renderer);
+    shader.uniforms.hewnMap = { value: limestone };
+    shader.vertexShader = 'varying vec3 hewnAt, hewnUp;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nhewnAt=(modelMatrix*vec4(position,1.)).xyz; hewnUp=mat3(modelMatrix)*normal;');
+    shader.fragmentShader = 'varying vec3 hewnAt, hewnUp;\nuniform sampler2D hewnMap;\n' + common + shader.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float hewnRelief=0.;
+        {
+          // Blend three flat projections. The scan is too lumpy for facet normals.
+          vec3 w=pow(abs(normalize(hewnUp)),vec3(6.)); w/=w.x+w.y+w.z;
+          vec2 span=vec2(5.2,5.8);
+          vec3 grain=texture2D(hewnMap,hewnAt.zy/span).rgb*w.x+texture2D(hewnMap,hewnAt.xz/span).rgb*w.y+texture2D(hewnMap,hewnAt.xy/span).rgb*w.z;
+          float level=dot(grain/vec3(.63,.58,.52),vec3(.3,.6,.1));
+          float close=1.-smoothstep(26.,72.,length(hewnAt-cameraPosition));
+          float cut=pow(max(level,.08),1.7);
+          diffuseColor.rgb*=mix(1.,cut*(1.12+.3*fabNoise(hewnAt.xy*.5+hewnAt.z)),.85*close);
+          hewnRelief=.03*smoothstep(.38,1.28,level)*close;
+        }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal=fabBump(-vViewPosition,normal,hewnRelief);`);
+  };
+  mat.needsUpdate = true;
+}
