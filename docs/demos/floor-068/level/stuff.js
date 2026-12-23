@@ -3,7 +3,8 @@
 const f1 = '../floor-001/textures/pbr/', f90 = '../floor-090/textures/', f15 = '../floor-015/assets/textures/pbr/floor15_';
 
 // `size` is metres per repeat. `grain` turns the picture along the longer side of a beam.
-// `draw` layers are painted on load. The rest are CC0 surfaces that other floors already ship, read in place.
+// `draw` layers are painted on load. The rest are surfaces other floors already ship, read in place.
+// What is known of their rights is in floors/floor-068/assets.md.
 export const stuff = {
   ashlar: { size: 4, draw: 'ashlar', from: { diff: f90 + 'stone_detail_2k_diff.webp', nor: f90 + 'stone_detail_2k_nor.webp' } },
   brick: { size: 3.1, from: { diff: f90 + 'pbr_2k/fortress_stone_diff.webp', nor: f1 + 'castle_stone_nor.webp', rough: f1 + 'castle_stone_rough.webp' } },

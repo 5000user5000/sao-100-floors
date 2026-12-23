@@ -1,13 +1,51 @@
-﻿---
+---
 ai_assisted: true
 ai_role: "第 68 層流程、登入、觸控、存檔與守層戰實測，修正結局、獎勵、攻擊前兆和停戰判定"
 human_curator: "@5000user5000"
 human_reviewed: false
 ---
 
-# 第 68 層接手進度　2026-12-23
+# 第 68 層接手進度　2026-12-24
 
-**下一步是第 15 項**，核對 `level/lairs.js` 的上鎖寶箱和 `things.js` 的領取流程，接入共用撬鎖遊戲，驗取消、成功及防重領。只改 68 層，勿動共用設定或推送。詳細設計見本機 `.floor068-notes/`。
+**工作清單第 1–23 項都做過一輪。下一步是真人試玩。** 所有提交都在本機分支 `feat/floor-068-v0.5`，沒有推送。只改第 68 層的兩個目錄。
+
+## 待真人處理
+
+1. **真人試玩。** 迷路、伏擊是否公平、守層戰難度都沒有真人紀錄。砸杖與鐘波曾在約 0.23 秒內連扣 54 HP，優先看這一段。
+2. **實機幀率。** 繪製次數與三角面已達 E02 上限內，但只在軟體渲染量過。桌機與手機都要重測。
+3. **素材權利。** 第 90 層道具、第 15 層貼圖與四張 `fortress_*` 貼圖查不到逐檔出處。清單見 [assets.md](./assets.md)。
+4. **爐後的孩子**造型比其他人物簡單，請確認是否合用。
+5. **本層以外的檔案**未改，只提建議。根目錄 README（中、英、日）與 `floors/INDEX.md` 對本層仍寫 v0.2。
+
+## 第 15–23 項　2026-12-24
+
+- **第 15 項，上鎖的箱子。** 接共用 `puzzles` 的撬鎖。成功才領取，重讀不能重領。另修觸控版剛開啟的面板被同一次點擊關閉。
+- **第 16、18 項，補景與畫面。** 加入爐後的孩子與廣場的小木鞋，補亮暗處，屋簷下的木桶不再積雪。舊井街的藍色塊查明是截圖鏡頭切進牆內，不是破圖。
+- **第 17 項。** 橋上十一尊石像有積灰，活的那尊沒有。
+- **效能。** 石牆、家具陰影與人群各自合併繪製，遠處、倒影與陰影改用輕量模型。數字見[畫面抽測](./v06-render-check.md)。載入時主執行緒多約 0.45–0.6 秒。
+- **第 19 項，測試。** `prototype.test.mjs` 依 v0.6 改寫為 28 條，檔頭列出移除的舊測試與理由。改寫時發現一個真缺陷：從屋脊街摔進下方巷子會活著，卻沒有路出來。已補上鐵梯與提燈，並用按鍵爬出來驗證。
+- **第 20 項，規格文件。** README、地圖、環境、聲音與開發計畫改為 v0.6，新增霍倫、行商與提歐的人物卡。`map.test.mjs` 會核對地圖座標與存檔旗標。
+- **第 21 項，清理。** 刪除十個沒有任何檔案載入的舊模組。`encounter.js` 與 `hound.js` 因生物庫登記指向它們而保留。
+- **第 22 項，登記與授權。** 見 [assets.md](./assets.md)。`shroud.js`、`small.js`、`puppet.js`、`cast.js`、`foes.js`、`kinds.js`、`mourner.js` 的 ACL 個別檢查都退出 2，工具未列為候選。
+
+### 第 23 項　檢查結果
+
+| 檢查 | 結果 |
+| --- | --- |
+| 本層 Node 測試 | 74 項通過 |
+| 本層接入的 11 個共用模組測試，Node 20.19.5 加 `--experimental-websocket` | 617 項通過 |
+| `validate_floors`、`validate_demos`、`validate_integration`、`validate_creatures` | 通過 |
+| 上述驗證器與 `integration_impact`、`integration_adoption`、`check_floor_claims` 的自測，`test_validate_creatures` 90 項 | 通過 |
+| Cardinal `sync_seed.py --check` 與 `test_convert_floors.py` | 通過 |
+| `play.mjs` 全部 12 條路線，其中 `counters` 與 `lock` 另跑英文觸控版 | 通過 |
+| `session.browser.mjs`，含 `--retry` | 通過 |
+| `build_acl_registry.mjs --check`、`acl_scan.mjs --check`、`acl_review.test.mjs` 第 4 項 | **失敗**。第 15 層寄居蟹的登記行號過期，與本層無關，本層改動前後結果相同 |
+
+瀏覽器路線用桌面 Chrome、靜音、開發模式與稀疏繪圖，走路類另用加速更新，由程式讀取狀態協助操作。`combat` 與 `counters` 含傳送或預置物品，三個結局與 `north`、`works` 有預置進度。這些結果只證明流程走得通，不能說明平衡或畫面。
+
+`integration_impact.py` 另提醒 `daybreak.js` 直接取用 `sky-core.js` 的四個未列入索引的函式。目前正常，共用天空改版時要先查這裡。
+
+未驗：真人操作、手機實機、真實幀率、掛卸三輪的記憶體釋放（X03）、E01 與 E03–E08 的完整驗收、十首樂譜的審聽。
 
 ## 第 14 項　最後的送葬者
 
@@ -107,6 +145,10 @@ export NODE_PATH="$PWD/.floor068-notes/tools/node_modules"
 node floors/floor-068/play.mjs village --sparse
 node floors/floor-068/play.mjs counters --sparse
 node floors/floor-068/play.mjs counters --sparse --touch --en
+node floors/floor-068/play.mjs lock --sparse
+node floors/floor-068/play.mjs lock --sparse --touch --en
+node floors/floor-068/play.mjs west --sparse --step
+node floors/floor-068/play.mjs east --sparse --step
 node floors/floor-068/play.mjs bells --sparse --step
 node floors/floor-068/play.mjs north --sparse --step
 node floors/floor-068/play.mjs works --sparse --step
@@ -116,14 +158,14 @@ node floors/floor-068/play.mjs relieved --sparse --step --en
 node floors/floor-068/play.mjs morning --sparse --step
 node floors/floor-068/session.browser.mjs --sparse
 node floors/floor-068/session.browser.mjs --sparse --retry
-node --test floors/floor-068/*.test.mjs docs/shared/{shop,interact,exploration,aincrad-save,aincrad-hud,status-hud,quest-log}/tests/*.test.mjs
+node --test docs/demos/floor-068/prototype.test.mjs floors/floor-068/*.test.mjs docs/shared/{shop,interact,exploration,aincrad-save,aincrad-hud,status-hud,quest-log}/tests/*.test.mjs
 ```
 
 `dev=1` 改用 `dolvarren-068-v06-dev`，不讀寫正式進度 `dolvarren-068-v06`，不送共用進度更新。正式鍵原值保留。舊 run.mjs 的 STATE 只會寫正式鍵，需預置進度請使用本層 play.mjs。north 預置雙鐘，works 另預置機室火盆。舊 runner 即使失敗也可能回傳 0，以下保留舊紀錄供比對。
 
 以本層 play.mjs 最後重跑英文 counters、bells 及 north，均回報 PASS。雙鐘回到橋面時 100 HP，北線回聚落時 46 HP。以上個別紀錄保留前次成功的 HP，方便比較不同走位。
 
-本輪 60 項 Node 測試及 validate_floors、validate_demos、validate_integration 通過，全開 flood 無不可達地點。舊 world.js 匯入不存在的 stoneSurface（主入口不可達），prototype.test.mjs 在 Node 找不到 three，這兩個既有問題仍留給第 19、21 項。未改共用碼、怪物或授權紀錄。效能超標、舊模型授權、名冊庫升降籠實機、連續追兵回聚落與全幀鏡頭驗收仍待查。
+本輪 60 項 Node 測試及 validate_floors、validate_demos、validate_integration 通過，全開 flood 無不可達地點。舊 world.js 匯入不存在的 stoneSurface（主入口不可達），prototype.test.mjs 在 Node 找不到 three，這兩個既有問題仍留給第 19、21 項。未改共用碼、怪物或授權紀錄。效能超標（2026-12-24 已處理）、舊模型授權、名冊庫升降籠實機、連續追兵回聚落與全幀鏡頭驗收仍待查。
 
 ### 3a3c22074 提交時的紀錄
 
