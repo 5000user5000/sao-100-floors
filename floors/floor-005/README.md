@@ -19,7 +19,7 @@ strata_act: 1
 
 > 踏出轉移門的第一口空氣是乾的：石灰粉與硫磺味把鼻腔洗得乾乾淨淨，腳下白石板微涼，四周近乎無聲——直到你走過熏蒸門，濕熱的土腥味與發酵麥糊的甜味像一條毯子蓋上來，腳下的地面開始發出輕輕的『噗』聲。
 
-**層級狀態：🟡 建設中（v0.3，`status: draft`）。** 本包已完成規格檔集合（README／environment／boss／audio／map／design-spec／NPC／任務／道具），於 v0.2 接入全服共用 BGM 佔位曲與共用天空 preset，並於 v0.3 補上小範圍感官對比 3D 漫遊原型（[`docs/demos/floor-005/`](../../docs/demos/floor-005/index.html)）；目前**尚未經過人工零水文核驗，也尚無本層原創音檔**，階位維持 `🟡 建設中`，不自稱 Spec v1.0。
+**層級狀態：🟡 建設中（v0.7，`status: draft`）。** 本包已完成規格檔集合（README／environment／boss／audio／map／design-spec／NPC／任務／道具），於 v0.2 接入全服共用 BGM 佔位曲與共用天空 preset，v0.3 起發展 3D 漫遊 Demo（[`docs/demos/floor-005/`](../../docs/demos/floor-005/index.html)），至 v0.7 已擴充為可完整遊玩一輪的閉環：無菌圈培養槽養成抑制劑 → 467 公尺連續長軸的大世界遺跡區 → 挖掘場深處的隱藏傳送陣 → 獨立頁迷宮（主路 32 格、冷暖菌光地標、Boss 房與後方龕室），出生點至 Boss 龕室總路程約 785 公尺。Demo 已依實機試玩回饋完成一輪修復（v0.7 整體亮度、蘑菇建模與 v0.7.1 行動版 UI／地磚修復）；惟**尚未經過人工零水文核驗，也尚無本層原創音檔**，階位維持 `🟡 建設中`，不自稱 Spec v1.0。
 
 ## 核心概念
 
@@ -119,11 +119,13 @@ strata_act: 1
 - 雲帆商隊：卡爾路因的培養液、抑制劑與消毒結晶很適合成為跨層貨物（建議由商隊層主認領）。
 - 數值：Act I 曲線，玩家 Lv13–18，Boss 4 條血、36 人。
 
-## 8. 3D 瀏覽器漫遊原型（v0.3）與後續計畫
+## 8. 3D 瀏覽器 Demo（v0.7）與後續計畫
 
-- **v0.3 小範圍感官對比原型**：[`docs/demos/floor-005/index.html`](../../docs/demos/floor-005/index.html)（實作見 [`world.js`](../../docs/demos/floor-005/world.js)）。
-  - 涵蓋「**無菌圈轉移門廣場**（乾燥石灰白石板、中性明亮光、培養槽大廳／滴定廳量體、西側低調登出石碑量體）→ **北熏蒸門**（可穿越消毒廊道、蒸氣粒子與過門提示）→ **螢光菌毯外環北段一小段**（潮濕遺跡石牆、生物發光菌毯與菌傘、冷藍綠孢子霧）」的感官對比，不做戰鬥與完整地圖。
-  - 以相對路徑接入全塔共用天空 `floor-005.json`（`../../shared/sky/`）與共用 BGM `BgmCrossfader`（`../../shared/audio/bgm-player.js`＋`../floor-001/audio/*.ogg`，使用者點擊後才啟動，過門於 `town`／`plains` 間切換），不複製共用引擎或大檔。
+- **主頁（大世界）**：[`docs/demos/floor-005/index.html`](../../docs/demos/floor-005/index.html)（實作見 [`world.js`](../../docs/demos/floor-005/world.js)，與迷宮頁共用 [`floor005-common.js`](../../docs/demos/floor-005/floor005-common.js)、[`floor005-state.js`](../../docs/demos/floor-005/floor005-state.js) 與傳送過場 [`teleport-fx.js`](../../docs/demos/floor-005/teleport-fx.js)）。
+  - 路線：**無菌圈轉移門廣場**（乾燥石灰白石板、培養槽互動：選菌株培養出抑制劑等成品）→ **北熏蒸門**（可穿越消毒廊道、蒸氣與場景音訊優先 ducking）→ **螢光菌毯帶與遺跡區**（連續長軸 467 公尺，含第二挖掘區與遺跡群落，步行至迷宮入口約 492 公尺）→ **遺跡挖掘場最深處的隱藏傳送陣**（無路標，靠近才充能亮起）。
+  - 以相對路徑接入全塔共用天空 `floor-005.json`（`../../shared/sky/`）與共用 BGM `BgmCrossfader`（`../../shared/audio/bgm-player.js`＋`../floor-001/audio/*.ogg`，使用者點擊後才啟動，依區域於 `town`／`plains`／`combat`／`boss` 間切換），不複製共用引擎或大檔。
+- **迷宮獨立頁**：[`docs/demos/floor-005/labyrinth.html`](../../docs/demos/floor-005/labyrinth.html)（實作見 [`labyrinth.js`](../../docs/demos/floor-005/labyrinth.js)）。由大世界傳送陣以藍光過場動畫跳頁進入；迷宮本體 7×16 格、主路 32 格（240 公尺），岔路與死路各 11 處，靠菌光**冷暖地標**（青→藍→紫→緋→琥珀）與石碑提示詩辨路，死路設野生菌株採集點與遺物。深處為**菌母・米塞莉亞 Boss 房**（菌膜封門、呼吸菌牆以抑制劑削弱、暖琥珀色肺囊與冷青綠背景對比），擊破後開啟後方龕室領取活織圓盾，並有傳送光碑返回廣場。背包與 Boss 狀態以同源 `localStorage` 跨頁保留。
+  - 正式路徑：本 Demo 合併後隨全站發布於 `demos/floor-005/`（主頁）與 `demos/floor-005/labyrinth.html`（迷宮頁）；兩頁需在同一 origin 下開啟，跨頁進度才會銜接。
 
 後續擴充 3D 內容將繼續遵守品質紅線並以相對路徑共用倉庫既有資源：
 
@@ -140,10 +142,14 @@ strata_act: 1
 
 - 登出石碑尺度已獲維護者於 PR #332 明確認可（實機安全登出＋世界觀內幽默石碑雙層區分），維持真的能安全登出、不卡死玩家。
 - 數值（HP、傷害、價格）為暫定，需要實測；`monsters.md` 怪物 HP 目前為估值。
-- 本層原創音檔尚未製作（已先以相對路徑接入全服共用四曲 placeholder）；v0.3 已補上小範圍感官對比 3D 漫遊原型，完整地圖、Boss 房與原創模型留待後續迭代。
+- 本層原創音檔尚未製作（已先以相對路徑接入全服共用四曲 placeholder）；3D Demo 已於 v0.4–v0.7 補上培養／Boss 閉環、大世界與迷宮擴建、傳送陣與迷宮獨立頁（見第 8 節），後續迭代以原創模型、原創音檔與規格人工審校為主。
 
 ## 11. 版本紀錄（Changelog）
 
+- **v0.7**：依實機試玩回饋修復——整體亮度調升（曝光 1.0→1.28、半球光與點光源上調、霧略降）與蘑菇建模重做（共用 `buildMushroomKit()`：Lathe 菌柄／傘蓋／菌褶／菌環）；v0.7.1 修行動版底部按鍵列與共用觀測塔列重疊、中段石板路地磚 z-fighting。
+- **v0.6**：尺度擴張——大世界連續長軸 207→467 公尺（第二挖掘區、遺跡群落、生態三帶），迷宮入口改隱藏傳送陣（符文圓陣＋光柱），迷宮拆獨立頁 [`labyrinth.html`](../../docs/demos/floor-005/labyrinth.html)（主路 18→32 格、五階冷暖地標），背包／Boss 狀態以 `localStorage` 跨頁保留，跨頁傳送共用藍光過場動畫；出生至 Boss 龕室總路程約 785 公尺。
+- **v0.5**：大世界擴建（菌毯帶 116×133 公尺、遺跡挖掘場），隱藏入口通往獨立迷宮空間（7×10、唯一主路、冷暖地標與石碑、死路採集／遺物），菌膜封門與 Boss 房競技場／後方龕室，Boss 菌母改暖琥珀辨識度（削弱逐段熄滅）。
+- **v0.4**：培養槽互動（3 種菌株培養→抑制劑等成品入背包）與菌母・米塞莉亞 Boss 遭遇閉環（呼吸菌牆、安全區壓縮、以抑制劑削弱、LA 掉落活織圓盾）；後續打磨肺囊立體建模與呼吸光暈。
 - **v0.3**：新增小範圍 3D 瀏覽器漫遊原型（[`docs/demos/floor-005/index.html`](../../docs/demos/floor-005/index.html)、[`world.js`](../../docs/demos/floor-005/world.js)），聚焦「無菌圈乾燥廣場 → 北熏蒸門蒸氣切換 → 螢光菌毯外環孢子霧」感官對比，以相對路徑接入全塔共用天空 `floor-005.json` 與共用 BGM `BgmCrossfader`（廣場 `town`／外環 `plains`）；階位維持 `🟡 建設中`（`status: draft`）。
 - **v0.2**：接入全服共用 BGM 佔位四曲（[`audio.md`](./audio.md) 第 6 節，透過 [`docs/shared/audio/bgm-player.js`](../../docs/shared/audio/bgm-player.js) 以相對路徑引用，完整保留原創配樂目標規格）與全塔共用天空 preset（[`docs/shared/sky/presets/floor-005.json`](../../docs/shared/sky/presets/floor-005.json) 並登記於 [`docs/shared/sky/presets/index.json`](../../docs/shared/sky/presets/index.json)，地下遺跡天幕遮擋＋無菌圈天井／大坑開口＋冷藍綠孢子霧覆寫）；階位維持 `🟡 建設中`（`status: draft`）。
 - **v0.1**：建立第 5 層完整文字規格包（README／environment／map／design-spec／boss／monsters／audio／NPC／任務／道具）。
