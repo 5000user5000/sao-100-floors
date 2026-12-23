@@ -222,7 +222,8 @@ CAPACITY = "() => test24.townLife.people.length + 4"
 
 
 def leaks(browser, url):
-    game = Game(browser, url, **ALL)
+    # The level is fixed: on a busy machine the automatic reduction builds shaders without shadows, which this check would count as a leak.
+    game = Game(browser, url, query="?quality=laptop", **ALL)
     page = game.page
     go = "id => test24.send({id:'travel.to',place:id})"
     order = ["dawn-harbor", "duel-island", "panareze"]
