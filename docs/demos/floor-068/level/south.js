@@ -21,6 +21,9 @@ export const crowd = (() => {
   return people;
 })();
 
+// Behind the oven, where it is warm and nobody trips over you. `mira` is the way to look up at her.
+export const nook = { child: [-12.75, 6, 49.5], yaw: PI / 2, mira: -2.44 };
+
 export function south(b) {
   b.in('south', hub);
   b.in('south', plaza);
@@ -149,6 +152,10 @@ function hub(b) {
   b.prop('oven', [-13.6, y, 47.5], PI / 2, 1, { solid: [2.2, 2.4, 2.2] }); b.lamp('torch', [-12, y + 1.3, 47.5], { bare: true, k: 1.1 });
   shed(b, [-16.6, 43.6, -10.8, 51.6], y, 3.5); b.box([-11.6, y, 50.2], [0.9, 0.95, 2.3], 'plank', { c: tone.oak, solid: true });
   for (let i = 0; i < 7; i++) b.turn([-11.7 + (i % 2) * 0.3, y + 0.95, 49.4 + i * 0.26], [[0.13, 0], [0.15, 0.03], [0.1, 0.08], [0, 0.09]], 'plaster', { c: 0xd29a5a, sides: 9 });
+  // A board of flour on the ground, with a name in it, wrong way up.
+  { const [x, , z] = [nook.child[0] - 0.62, y, nook.child[2]]; b.box([x, y, z], [0.72, 0.1, 0.86], 'plank', { c: tone.oak, solid: true }); b.box([x, y + 0.1, z], [0.62, 0.012, 0.76], 'plaster', { c: 0xe8e2d4, bevel: 0 });
+    for (const [u, v, w, d, a] of [[0.1, -0.2, 0.22, 0.02, 0], [0.18, -0.1, 0.02, 0.2, 0.3], [0, -0.02, 0.2, 0.02, 0.5], [-0.08, 0.1, 0.02, 0.22, -0.2], [0.1, 0.14, 0.24, 0.02, 0.1], [-0.12, 0.24, 0.16, 0.02, -0.6]]) b.box([x + u, y + 0.112, z + v], [w, 0.002, d], 'plank', { c: 0x4a3b30, yaw: a, bevel: 0 });
+    b.drum(nook.child[0], y, nook.child[2], 0.2, y + 0.9); }
   b.prop('firewood', [-15.7, y, 52.8], PI / 2, 1, { solid: 0.8 }); b.prop('sacks', [-15.4, y, 44.6], 0.3, 1, { solid: 0.7 }); b.prop('barrel', [-10.6, y, 44.2], 0, 1, { solid: 0.42 });
   shed(b, [10.8, 47.4, 16.6, 54.6], y, 3.4); b.box([12, y, 51], [1.1, 0.92, 3], 'plank', { c: tone.wood, solid: true }); lanternAt(b, 12, y + 0.92, 52.1, { size: 0.8 });
   for (let i = 0; i < 6; i++) b.box([11.7 + (i % 3) * 0.24, y + 0.925 + (i % 2) * 0.012, 49.9 + i * 0.22], [0.4, 0.01, 0.28], 'plaster', { c: 0xd8ceb4, yaw: i * 0.7, bevel: 0 });

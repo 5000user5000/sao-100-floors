@@ -30,6 +30,12 @@ export const shelf = {
   lift_cage: { src: 'floor-015/models/cable_cage.glb' },
   gargoyle: { src: shared + 'monsters/monster_ancient_gargoyle.glb', h: 2.9, px: 1024 },
 };
+// These came from a floor where it snows, with the snow painted on. Under a roof there is none: only wet wood.
+const wintry = new Set(['barrel', 'barrel_stack', 'barrel_rack', 'crate_stack', 'crate_open', 'cart_crates', 'cart_sacks', 'sacks', 'sacks_b', 'bench', 'firewood', 'oven', 'forge', 'anvil', 'wagon', 'well', 'fountain', 'notice_pillar']);
+const thaw = { key: ':thaw', body(shader) { shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  { vec3 at = glowSpot(vCity + vec3(0.0, 1.1, 0.0)); float least = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)), most = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+    float snow = smoothstep(0.2, 0.42, least) * (1.0 - smoothstep(0.16, 0.34, (most - least) / max(most, 0.01))), roofed = (1.0 - smoothstep(0.3, 0.6, texture(uGlow, at).a)) * glowInside(at);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.068, 0.043) * (0.6 + least), snow * roofed); }`); } };
 const here = new URL('.', import.meta.url), demos = new URL('../', here);
 
 let book;
@@ -86,7 +92,7 @@ export function fetchModel(name, { lit = true } = {}) {
     const seen = new Set(), parts = [];
     for (const m of meshes) {
       if (m.geometry.index?.count === 0) continue;
-      if (!seen.has(m.material)) { seen.add(m.material); await shrink(m.material, spec.px ?? 512); m.material.transmission = 0; if (lit) inCity(m.material); }
+      if (!seen.has(m.material)) { seen.add(m.material); await shrink(m.material, spec.px ?? 512); m.material.transmission = 0; if (lit) inCity(m.material, wintry.has(name) ? thaw : undefined); }
       parts.push({ geometry: m.geometry, material: m.material, matrix: fit.clone().multiply(m.matrixWorld) });
     }
     return { name, parts, size: size.multiplyScalar(k) };

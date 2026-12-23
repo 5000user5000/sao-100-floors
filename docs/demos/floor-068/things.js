@@ -1,6 +1,6 @@
 // Everything within arm's reach: doors, rungs, bells, fires, writing, and what other people left behind · MIT · AI-assisted · @5000user5000
 import { city } from './level/index.js';
-import { crowd } from './level/south.js';
+import { crowd, nook } from './level/south.js';
 import { fires } from './areas.js';
 import { notes, goods, registryLine, diaryPages } from './lore.js';
 import { both, lit } from './progress.js';
@@ -31,11 +31,12 @@ export function createThings(game) {
     audio.rustle?.(1500, 0.05, 0.3); read(id);
   }
   const places = { barefoot: [crowd[0].x, crowd[0].y ?? 0, crowd[0].z], mason: site('stele') };
-  const special = new Set(['barefoot', 'mason', 'falseWall', 'lastRoster', 'crown']);
+  const special = new Set(['child', 'barefoot', 'mason', 'falseWall', 'lastRoster', 'crown']);
   for (const [id, n] of Object.entries(notes)) if (!special.has(id)) add('note:' + id, places[id] ?? site(id), () => n.ask, () => note(id));
   add('note:falseWall', site('falseWall'), () => state.f068_door_falseWall ? '' : notes.falseWall.ask, () => note('falseWall'));
   add('note:lastRoster', site('lastRoster'), () => state.f068_mourner_defeated ? notes.lastRoster.ask : '', () => note('lastRoster'));
   add('note:crown', site('crown'), () => notes.crown.ask, () => note('crown'), { range: 1.7 });
+  add('note:child', nook.child, () => notes.child.ask, () => note('child'), { range: 1.9 });
   add('note:barefoot', places.barefoot, () => state.f068_food && !state.f068_shoes ? t('把小木鞋放到他面前', 'Set the small shoes before him') : notes.barefoot.ask, () => {
     if (state.f068_food && !state.f068_shoes) { state.f068_shoes = true; audio.knock?.(); save(); record(); read('barefoot', t('你把那雙磨平的小木鞋，放在新的那雙旁邊。\n\n他的手停了一下，然後慢慢伸過來，把兩雙鞋的鞋尖對齊。', 'You set the worn little shoes down beside the new ones.\n\nHis hands go still. Then, slowly, he reaches out and lines up all four toes.')); }
     else note('barefoot');

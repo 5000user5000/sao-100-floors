@@ -100,7 +100,11 @@ function upstairs(b) {
   // Study, x 47–71, z −133 … −118.
   b.floor([47, -133.4, 71.4, -118], UP, 'plank', { c: 0xa8805e, t: 0.3, side: 'timber' }); b.lid([33.8, -133.4, 71.4, -118], ROOF - 0.05, 'plank', { c: 0x7d6450, t: 0.3 }); b.wall([71.4, -118.2], [47, -118.2], UP, 4.4, 'plaster', { t: 0.4, c: pale.c, caps: false });
   b.box([59, UP + 0.004, -126], [9, 0.012, 7], 'cloth', { c: 0x35486e, bevel: 0 }); b.box([60, UP, -126], [2.8, 0.82, 1.4], 'plank', { c: tone.wood, solid: true }); candles(b, 61, UP + 0.82, -126.2, 5, 0.2, 621, { k: 1.4 }); b.box([59.6, UP + 0.82, -125.9], [0.5, 0.04, 0.34], 'plaster', { c: 0xe6dcc2, yaw: 0.2 }); b.site('diary', 59.6, UP, -124.6, PI);
-  for (let i = 0; i < 6; i++) { const x = 49.4 + i * 3.4; if (i && i !== 3) { b.custom('books', { at: [x, UP, -132.7], yaw: 0, w: 3, h: 4, d: 0.5, seed: 640 + i }); b.block(x, UP, -132.7, 3, UP + 4, 0.7); } } for (const [x, z] of [[53, -121], [66, -121]]) { b.box([x, UP, z], [2, 0.5, 1.1], 'timber', { c: tone.wood, solid: true }); b.box([x, UP + 0.5, z], [1.9, 0.2, 1], 'cloth', { c: 0xb9c0cc, bevel: 0.07 }); }
+  for (let i = 0; i < 6; i++) { const x = 49.4 + i * 3.4; if (i && i !== 3) { b.custom('books', { at: [x, UP, -132.7], yaw: 0, w: 3, h: 4, d: 0.5, seed: 640 + i }); b.block(x, UP, -132.7, 3, UP + 4, 0.7); } }
+  // Across from the window: everything they ever wrote down about when the morning would come.
+  for (const [i, x] of [56.2, 59.5, 62.8].entries()) { b.custom('books', { at: [x, UP, -118.75], yaw: PI, w: 3, h: 3.6, d: 0.5, seed: 650 + i }); b.block(x, UP, -118.75, 3, UP + 3.6, 0.7); } for (const [x, seed] of [[50.4, 1], [69, 2]]) banner(b, x, UP + 4, -118.46, PI, 1.5, 3, seed > 1 ? tone.wine : tone.indigo, { crest: seed });
+  b.custom('cog', { at: [53.4, UP + 3, -118.55], r: 0.8, w: 0.12, teeth: 20, face: 'z', c: 0x8f7a58 }); b.custom('cog', { at: [66, UP + 3, -118.55], r: 0.8, w: 0.12, teeth: 20, face: 'z', c: 0x8f7a58 });
+  for (const [x, z] of [[53, -121], [66, -121]]) { b.box([x, UP, z], [2, 0.5, 1.1], 'timber', { c: tone.wood, solid: true }); b.box([x, UP + 0.5, z], [1.9, 0.2, 1], 'cloth', { c: 0xb9c0cc, bevel: 0.07 }); }
   chandelier(b, 59, 9.9, -126, ROOF - 0.2); wallLamp(b, 47.4, UP + 2.6, -129, PI / 2, { size: 0.7, out: 0.4 });
   // A telescope pointed at the plaza, and the window behind it.
   b.wall([71.2, -133.4], [71.2, -118], UP, ROOF - UP, 'plaster', { t: 0.3, c: pale.c, caps: false, solid: false }); b.site('bigWindow', 37.2, UP, -109, PI / 2);

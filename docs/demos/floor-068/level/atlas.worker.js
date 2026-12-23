@@ -56,7 +56,7 @@ const painters = {
     return { h: joint * 0.62 + lean * 0.4 + dip * 0.16 - crack * 0.4 + fbm(u, v, 48, 9, 3) * 0.07, shade: mix(0.42, 1, joint) * (0.8 + own * 0.3) * (1 - crack * 0.4) * (0.9 + dip * 0.2), rough: 0.6 + dip * 0.22, tint: hash(id, r, 19) - 0.5, bump: 1.6 };
   },
   plaster(u, v) {
-    const blot = fbm(u, v, 3, 2), crack = abs(fbm(u, v, 5, 31, 3) - 0.5), line = smooth(0.006, 0.0, crack) * smooth(0.52, 0.66, fbm(u, v, 3, 77)), gone = smooth(0.7, 0.92, fbm(u, v, 4, 55, 5)) * 0.6;
+    const blot = fbm(u, v, 3, 2), crack = abs(fbm(u, v, 5, 31, 3) - 0.5), line = smooth(0.004, 0.0, crack) * smooth(0.6, 0.78, fbm(u, v, 3, 77)) * smooth(0.35, 0.6, fbm(u, v, 11, 19)) * 0.5, gone = smooth(0.7, 0.92, fbm(u, v, 4, 55, 5)) * 0.6;
     return { h: fbm(u, v, 18, 6) * 0.3 - line * 0.24 - gone * 0.1, shade: (0.8 + blot * 0.32) * (1 - line * 0.25) * (1 - gone * 0.1), rough: 0.86, tint: blot - 0.5 };
   },
   metal(u, v) {

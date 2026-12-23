@@ -89,7 +89,7 @@ function registry(b) {
   // The long stair to the names.
   b.floor([-49, 0.8, -45, 8.4], y, 'flag', { c: tone.ash, t: 0.6 }); b.vault([-48.8, 1.6, -45.2, 5.8], y + 2.4, 1.9, 'brick', { c: 0x8d898e, rib: m, ribC: tone.ash, w: 0.22 }); b.ramp([-47, y, 8.4], [-47, NAMES, 20.4], 3.4, 'flag', { c: tone.ash });
   for (const s of [-1, 1]) b.wall(s < 0 ? [-48.9, 1.5] : [-45.1, 20.6], s < 0 ? [-48.9, 20.6] : [-45.1, 1.5], NAMES, 12.4, 'brick', { t: 0.4, c: 0x8d898e, caps: false }); for (let i = 0; i < 4; i++) b.vault([-48.8, 5.8 + i * 3.7, -45.2, 9.5 + i * 3.7], y + 2.4 - i * 2.35, 1.9, 'brick', { c: 0x8d898e, rib: m, ribC: tone.ash, w: 0.22 });
-  candles(b, -48.3, y + 0.02, 7.2, 8, 0.4, 431);
+  candles(b, -48.3, y + 0.02, 7.2, 8, 0.4, 431); candles(b, -59.2, up + 0.01, 0.35, 6, 0.24, 432, { k: 1.2 });
 }
 function book(b, x, y, z, yaw, open) { const c = [0x6a3a32, 0x3c4a62, 0x5f5a3a, 0x4a3a52, 0x72604a][Math.abs(Math.round(x * 7 + z * 3)) % 5]; if (open) { b.box([x, y, z], [0.42, 0.03, 0.3], 'plank', { yaw, c, bevel: 0 }); b.box([x, y + 0.03, z], [0.39, 0.035, 0.27], 'plaster', { yaw, c: 0xe0d5ba, bevel: 0.01 }); } else { b.box([x, y, z], [0.2, 0.07, 0.28], 'cloth', { yaw, c, bevel: 0.008 }); if (Math.sin(yaw * 9) > 0) b.box([x + 0.02, y + 0.07, z - 0.01], [0.18, 0.06, 0.26], 'cloth', { yaw: yaw + 0.4, c: 0x5b4b44, bevel: 0.008 }); } }
 
@@ -100,18 +100,18 @@ function names(b) {
   // First chamber.
   b.floor([-55, 20, -39.6, 31], y, 'flag', { c: stone, t: 0.8 }); for (const [p, q, holes] of [[[-55, 20.2], [-39.6, 20.2], [{ at: 8, w: 3.4, h: 3.6, sill: 0, rise: 1.8, frameM: 'ashlar' }]], [[-39.6, 30.8], [-55, 30.8], []], [[-54.8, 20], [-54.8, 31], []], [[-39.8, 31], [-39.8, 20], [{ at: 6.3, w: 2.8, h: 3, sill: 0, rise: 1.5, frameM: 'ashlar' }]]]) b.wall(p, q, y, 5.6, 'bone', { t: 0.4, c: wall.c, caps: false, holes });
   for (const [a, e] of [[-54.6, -47.2], [-47.2, -39.8]]) for (const [f, g] of [[20.2, 25.5], [25.5, 30.8]]) b.vault([a, f, e, g], y + 2.6, 2.7, 'brick', { c: stone, rib: 'ashlar', ribC: tone.grey, w: 0.28 }); b.pier([-47.2, y, 25.5], 2.6, 0.5, 'ashlar', { c: tone.grey, shafts: 4, cap: 0.8 });
-  candles(b, -46.2, y + 0.01, 24.6, 9, 0.5, 501, { k: 0.8 }); for (const [x, z] of [[-52.6, 28.8], [-42, 28.4], [-52, 22]]) { b.box([x, y, z], [2.1, 0.7, 1], 'ashlar', { c: tone.grey, solid: true }); b.box([x, y + 0.7, z], [2.2, 0.16, 1.1], 'ashlar', { c: tone.lime, yaw: x === -42 ? 0.18 : 0 }); }
+  candles(b, -46.2, y + 0.01, 24.6, 9, 0.5, 501, { k: 1.7 }); candles(b, -52.4, y + 0.87, 22, 6, 0.3, 506, { k: 1.2 }); for (const [x, z] of [[-52.6, 28.8], [-42, 28.4], [-52, 22]]) { b.box([x, y, z], [2.1, 0.7, 1], 'ashlar', { c: tone.grey, solid: true }); b.box([x, y + 0.7, z], [2.2, 0.16, 1.1], 'ashlar', { c: tone.lime, yaw: x === -42 ? 0.18 : 0 }); }
   // The long passage. Shelves on both sides, and every shelf is taken.
   b.floor([-40, 23.2, -14, 26.2], y, 'flag', { c: stone, t: 0.8, cuts: [[-31.4, 21, -28.6, 23.2]] });
   const slots = [3, 7.4, 16.6, 21]; for (const s of [0, 1]) b.wall(s ? [-14.2, 26.3] : [-39.6, 23.1], s ? [-39.6, 26.3] : [-14.2, 23.1], y, 4.6, 'bone', { t: 0.3, c: wall.c, caps: false, holes: [...slots.map(at => ({ at: s ? 25.4 - at : at, w: 2, h: 0.95, sill: 0.55, flat: true, frameM: 'ashlar', frameC: tone.grey, frameW: 0.12 })), ...slots.map(at => ({ at: s ? 25.4 - at : at, w: 2, h: 0.95, sill: 1.95, flat: true, frameM: 'ashlar', frameC: tone.grey, frameW: 0.12 })), { at: s ? 25.4 - 12 : 12, w: 1.5, h: 2.3, sill: 0, rise: 0.75, frameM: 'ashlar', frameC: tone.grey }] });
   for (let i = 0; i < 5; i++) b.vault([-39.6 + i * 5.08, 23.2, -34.52 + i * 5.08, 26.2], y + 2.4, 1.5, 'brick', { c: stone, rib: 'ashlar', ribC: tone.grey, w: 0.2 });
   for (const s of [0, 1]) { const z = s ? 27.4 : 22; b.lid([-39.6, z - 0.95, -14.2, z + 0.95], y + 1.85, 'brick', { c: stone, t: 0.35, cuts: [[-28.6, z - 1, -26.6, z + 1]] }); b.lid([-39.6, z - 0.95, -14.2, z + 0.95], y + 3.4, 'brick', { c: stone, t: 0.35 }); b.lid([-39.6, z - 0.95, -29, z + 0.95], y + 0.5, 'brick', { c: stone, t: 0.5 }); b.lid([-26.4, z - 0.95, -14.2, z + 0.95], y + 0.5, 'brick', { c: stone, t: 0.5 }); b.wall(s ? [-14.2, 28.4] : [-39.6, 21], s ? [-39.6, 28.4] : [-14.2, 21], y, 3.6, 'brick', { t: 0.2, c: 0x5d5a60, caps: false }); b.floor([-29.1, z - 1.25, -26.3, z + 1.25], y, 'flag', { c: stone, t: 0.6 }); for (const x of [-29.2, -26.2]) b.block(x, y, z, 0.4, y + 3.4, 2.4); for (const at of slots) for (const h of [0.52, 1.88]) if ((at * 7 + h * 3 + s) % 2 < 1.2) bones(b, -39.6 + at, y + h, z - (s ? 0.45 : -0.45), s); }
-  for (const x of [-34.6, -20.2]) candles(b, x, y + 0.01, x < -30 ? 25.7 : 23.7, 4, 0.2, x * -11, { k: 0.5 });
+  for (const x of [-34.6, -20.2]) candles(b, x, y + 0.01, x < -30 ? 25.7 : 23.7, 4, 0.2, x * -11, { k: 1.1 });
   // The round ossuary, two metres lower.
   const o = ossuary; b.ramp([-14.2, y, 24.7], [-10.4, o.y, 24.5], 2.8, 'flag', { c: stone }); b.ring(o.x, o.z, 0, o.r, o.y, 'flag', { c: stone, t: 0.8 });
   drumWall(b, o.x, o.z, o.r, 16, o.y, 9, 'bone', { t: 0.5, c: wall.c }, k => ({ holes: k === 12 ? [{ w: 2.9, h: 5, sill: 0, rise: 1.4, frameM: 'ashlar' }] : k === 4 ? [{ w: 2.4, h: 3.2, sill: 0, rise: 1.4, frameM: 'ashlar' }] : [] }));
   b.turn([o.x, o.y + 8.8, o.z], [[o.r + 0.4, 0], [o.r - 0.6, 1.6], [o.r * 0.6, 4], [1.6, 5.4], [0, 5.5]].reverse(), 'brick', { sides: 16, c: stone, flat: true });
-  b.turn([o.x, o.y, o.z], [[2.6, 0], [2.6, 0.4], [2, 0.5], [1.7, 1.2], [1.6, 7.4], [2.2, 8.4], [3.4, 9.6], [5, 12]], 'bone', { sides: 14, c: 0xd8ccb6, solid: 2.1 }); for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.4; candles(b, o.x + sin(a) * 3.3, o.y + 0.01, o.z + cos(a) * 3.3, 5, 0.3, 511 + i, { k: 0.6 }); }
+  b.turn([o.x, o.y, o.z], [[2.6, 0], [2.6, 0.4], [2, 0.5], [1.7, 1.2], [1.6, 7.4], [2.2, 8.4], [3.4, 9.6], [5, 12]], 'bone', { sides: 14, c: 0xd8ccb6, solid: 2.1 }); for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.4; candles(b, o.x + sin(a) * 3.3, o.y + 0.01, o.z + cos(a) * 3.3, 5, 0.3, 511 + i, { k: 1.2 }); } b.lamp('candles', [o.x, o.y + 5, o.z + 4], { bare: true, k: 2.4, reach: 13 }); b.lamp('candles', [o.x, o.y + 5, o.z - 4], { bare: true, k: 2.4, reach: 13 });
   for (const a of [0.4, 2.5, 3.4, 5.9]) b.heap(o.x + sin(a) * 8.6, o.y - 0.03, o.z + cos(a) * 8.6, 1.8, 1, 1.2, 'bone', { c: 0xcabfa9 });
   // East: a passage that looks as if it ends.
   b.floor([4.6, 20.4, 19.2, 25.2], o.y, 'flag', { c: stone, t: 0.8, cuts: [[4.6, 20.4, 5.6, 25.2]] }); b.floor([5, 21, 5.6, 25.2], o.y, 'flag', { c: stone, t: 0.8 });
@@ -153,6 +153,8 @@ function gate(b) {
   b.floor([x1, 19, 60, 27], y, 'metal', { c: 0x9a9086, t: 0.6 }); b.rail([60, y, 27], [60, y, 19], 'iron', { h: 1.1 }); b.rail([53.6, y, 26.8], [60, y, 26.8], 'iron', { h: 1.1 }); b.rail([60, y, 19.2], [53.6, y, 19.2], 'iron', { h: 1.1 });
   b.site('edge', 58.4, y, 23, PI / 2); form(b, 55.4, y, 25.8, 0, 1.6);
   b.lamp('daylight', [x1 + 2, y + 5, 23], { bare: true, power: 60, reach: 27, color: 0xffcf98 }); b.lamp('daylight', [x1 - 9, y + 1.6, 23], { bare: true, power: 9, reach: 15, color: 0xffc287 }); b.lamp('lantern', [40, y + 3, 30], { bare: true, k: 0.6 });
+  // Some of the morning gets as far as the ramp.
+  b.lamp('daylight', [30.4, y + 3.4, 23], { bare: true, power: 13, reach: 14, color: 0xffc287 });
 }
 
 // What the city looks like from below, to somebody standing on the last ledge: a ceiling of stone and iron, and all the cloud there is.

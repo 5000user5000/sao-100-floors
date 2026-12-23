@@ -90,11 +90,12 @@ function foundling(b) {
   for (let i = 0; i < 5; i++) for (const s of [0, 1]) bed(b, 53.6 + i * 2.5, y + 0.05, s ? -15.3 : -6.3, s ? 0 : PI, i === 3 && s);
   b.site('bed417', 61.1, y + 0.05, -13.7, PI);
   b.turn([58.8, y + 0.05, -10.6], [[0.42, 0], [0.42, 0.1], [0.34, 0.16], [0.38, 0.9], [0.3, 1.1], [0.1, 1.16], [0.1, 3.5]], 'metal', { c: 0x4c4a4c, solid: 0.42 });
-  for (const [x, z, s] of [[53.4, -10.8, 0.4], [64.6, -10.6, 1.4]]) { b.box([x, y + 0.05, z], [0.9, 0.55, 0.5], 'plank', { c: tone.oak, yaw: s, solid: true }); candles(b, x, y + 0.6, z, 4, 0.16, x * 7, { k: 0.9 }); }
+  for (const [x, z, s] of [[53.4, -10.8, 0.4], [64.6, -10.6, 1.4]]) { b.box([x, y + 0.05, z], [0.9, 0.55, 0.5], 'plank', { c: tone.oak, yaw: s, solid: true }); candles(b, x, y + 0.6, z, 4, 0.16, x * 7, { k: 1.5 }); }
+  wallLamp(b, 51.78, y + 2.3, -13.2, PI / 2, { size: 0.7, out: 0.4 }); b.chain([61.2, up - 0.35, -10.6], [61.2, y + 2.75, -10.6], 0, 0.06); lanternAt(b, 61.2, y + 2.2, -10.6, { size: 0.8 });
   b.trim(() => { b.rope([52.2, y + 2.3, -4.9], [52.2, y + 2.3, -7.6], 0, 0.02, 'timber', { n: 1 }); });
   // The schoolroom above: small benches, a slate, coats nobody came back for.
   for (let r = 0; r < 3; r++) for (const s of [-1, 1]) { b.box([54 + r * 2.4, up, -10.5 + s * 2.6], [0.5, 0.56, 3], 'plank', { c: tone.oak, solid: true }); b.box([53.4 + r * 2.4, up, -10.5 + s * 2.6], [0.24, 0.32, 3], 'plank', { c: tone.wood }); }
-  b.box([50.4, up + 0.8, -10.5], [0.1, 1.5, 3.4], 'timber', { c: tone.wood }); b.box([50.47, up + 0.88, -10.5], [0.02, 1.34, 3.2], 'slate', { c: 0x53565e, bevel: 0 }); lanternAt(b, 51.4, up, -13.4, { size: 0.8, k: 0.6 });
+  b.box([50.4, up + 0.8, -10.5], [0.1, 1.5, 3.4], 'timber', { c: tone.wood }); b.box([50.47, up + 0.88, -10.5], [0.02, 1.34, 3.2], 'slate', { c: 0x53565e, bevel: 0 }); lanternAt(b, 51.4, up, -13.4, { size: 0.8, k: 1 }); b.chain([57.6, loft - 0.35, -10.5], [57.6, up + 2.75, -10.5], 0, 0.06); lanternAt(b, 57.6, up + 2.2, -10.5, { size: 0.8 });
   b.trim(() => { for (let i = 0; i < 9; i++) b.cloth([53.6 + i * 0.86, up + 1.42, -4.85], [54.05 + i * 0.86, up + 1.42, -4.85], 0.85, [0x5b6478, 0x7a5a52, 0x6b6e60, 0x807264][i % 4], { sag: 0.05 }); b.box([57.2, up + 1.4, -4.72], [8, 0.1, 0.06], 'timber', { c: tone.oak }); });
   b.box([60.8, up, -6.4], [0.5, 1.9, 2.2], 'plank', { c: tone.wood, solid: true }); b.prop('crate_open', [49.6, up, -15.4], 0.3, 1, { solid: 0.6 });
   // Loft: trunks and a lamp somebody keeps filled.

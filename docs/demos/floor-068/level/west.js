@@ -87,7 +87,8 @@ function square(b) {
     b.floor([-56.2, 2.3, -51.8, 8.2], f, 'flag', { c: tone.ash, t: 0.8, flood: 1 }); b.floor([-56.2, 8.2, -24, 12.6], f, 'flag', { c: tone.ash, t: 0.8, flood: 1 });
     b.wall([-56, 12.6], [-56, 5.7], f, 4.5, 'brick', brick); b.wall([-52, 5.7], [-52, 8.6], f, 4.5, 'brick', brick); b.wall([-52.2, 8.4], [-24.4, 8.4], f, 4.5, 'brick', brick); b.wall([-24.4, 12.4], [-56.2, 12.4], f, 4.5, 'brick', brick); b.lid([-52.2, 8.2, -24, 12.6], f + 4.7, 'brick', { c: 0x77747c, t: 0.3 }); b.lid([-56.2, 5.9, -51.8, 8.6], f + 4.7, 'brick', { c: 0x77747c, t: 0.3 });
     b.vault([-55.8, 6, -52.2, 8.6], f + 2.5, 1.7, 'brick', ribs); for (let i = 0; i < 7; i++) b.vault([mix(-55.8, -24.4, i / 7), 8.6, mix(-55.8, -24.4, (i + 1) / 7), 12.2], f + 2.5, 1.7, 'brick', ribs);
-    for (const [cx, s] of [[-55.4, 1], [-46, 0], [-37.6, 1], [-30, 0]]) { b.box([cx, f, s ? 11.9 : 8.9], [1.2, 0.5, 0.5], 'ashlar', { c: tone.lime, solid: true }); candles(b, cx, f + 0.5, s ? 11.9 : 8.9, 7, 0.4, cx * -3); }
+    for (const [cx, s] of [[-55.4, 1], [-46, 0], [-37.6, 1], [-30, 0]]) { b.box([cx, f, s ? 11.9 : 8.9], [1.2, 0.5, 0.5], 'ashlar', { c: tone.lime, solid: true }); candles(b, cx, f + 0.5, s ? 11.9 : 8.9, 7, 0.4, cx * -3, { k: 1.3 }); }
+    wallLamp(b, -52.25, f + 2.5, 7.1, -PI / 2, { size: 0.7, out: 0.4 });
   });
 }
 

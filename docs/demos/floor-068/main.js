@@ -30,6 +30,7 @@ import { createTrade } from './trade.js';
 import { createFoes } from './foes.js';
 import { createMourner } from './mourner.js';
 import { createShades } from './shades.js';
+import { createSmall } from './small.js';
 import { systemMenu, loadPrefs } from './panel.js';
 import { questLog } from './quests.js';
 import { KEY, readProgress, fresh, writeProgress } from './progress.js';
@@ -134,7 +135,7 @@ const mech = game.mech = createMechanisms({ swings: built.swings, walk, state, s
   onJolt: loud => { if (loud > 0.3) feel.emit('hurt'); }, onRing: id => { if (id === 'hour') game.foes?.toll?.(); } });
 const eye = game.eye = createEye({ camera, hero, walk, feel }), talk = game.talk = createTalk({ eye, audio, stop: () => { stop(); control.release(); }, walk });
 game.cast = createCast({ touch });
-const trade = game.trade = createTrade(game), folk = game.folk = createFolk(game), foes = game.foes = createFoes(game), scenes = game.scenes = createScenes(game), things = game.things = createThings(game), boss = game.boss = createMourner(game), shades = createShades(game);
+const trade = game.trade = createTrade(game), folk = game.folk = createFolk(game), foes = game.foes = createFoes(game), scenes = game.scenes = createScenes(game), things = game.things = createThings(game), boss = game.boss = createMourner(game), shades = createShades(game), little = game.small = createSmall(game);
 
 // ── Fires ────────────────────────────────────────────────────────────────────
 const spots = city.parts.filter(p => p.k === 'fire').map(p => ({ x: p.at[0], y: p.at[1], z: p.at[2], size: p.size ?? 1, flag: p.flag }));
@@ -300,7 +301,7 @@ function tick(elapsed) {
   eye.update(dt || elapsed, { target: player.hp > 0 ? fight.target : null, riding: !!mech.riding, climbing: !!mech.climb, sitting: !!seat });
 
   const apart = eye.film && !eye.film.passing || eye.photo && !talk.open && !dropped, from = apart ? focus.copy(camera.position).setY(camera.position.y - 1.5) : pos, where = apart ? quarterAt(from, 'square') : game.quarter, look = lookAt(where, from);
-  built.show(views[look.show]); stage.enter(look.air); stage.mirror.height = look.mirror; built.cull(camera.position); folk.cull?.(camera.position, look.show); veil(!open(), game.time); spots.forEach((s, i) => { if (s.f) blaze.size(i, s.f.phase === 'hidden' ? s.size : 0); }); blaze.update(game.time);
+  built.show(views[look.show]); stage.enter(look.air); stage.mirror.height = look.mirror; built.cull(camera.position); folk.cull?.(camera.position, look.show); little.update(dt, look.show === 'open'); veil(!open(), game.time); spots.forEach((s, i) => { if (s.f) blaze.size(i, s.f.phase === 'hidden' ? s.size : 0); }); blaze.update(game.time);
   const hideWounds = player.hp > 0 && !!(eye.film || talk.open);
   const { uHurt } = stage.lens.finish; uHurt.value = damp(uHurt.value, player.hp <= 0 ? 0.8 : hideWounds ? 0 : max(player.flash * 1.15, player.hp < player.max * 0.28 ? 0.3 : 0), 8, elapsed);
   shades.update(); stage.update(dt, from, true);
