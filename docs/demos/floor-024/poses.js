@@ -450,8 +450,40 @@ export function createPoser(body, hero, {sole}) {
       bone.quaternion.premultiply(q0(bone,new T.Quaternion().setFromUnitVectors(was.normalize(),now.normalize())));
     }
   }
+  // The tails of a coat give way to the calf and the boot that a step kicks up behind. Seen from the side, a tail is the line
+  // through its joints down to the hem; whatever would stand out behind that line bends it back, first at the hips, then lower down.
+  let give = 0, boots = null;
+  const tails = coat.filter(c => c.name === 'Back' && c.bones.length > 1);
+  const shares = {2:[.45,1],3:[.3,.6,1]}, thick = .05, below = .24;
+  function yieldTo(c, share) {
+    const hem = c.hem ??= Math.max(...hulls.get(c.bones.at(-1)).map(p => p.y));
+    const shape = () => [...c.bones.map(point),space3(c.bones.at(-1),0,hem,0)];
+    c.bones.forEach((bone,i) => {
+      const line = shape().slice(i), from = line[0], aside = (line[0].x+line.at(-1).x)/2, far = line.at(-1).distanceTo(from);
+      let most = 0;
+      for (const p of kicked) {
+        const y = p.y-from.y, z = p.z-from.z, long = Math.hypot(y,z);
+        if (y > -.05 || long > far+below) continue;
+        // Where the line is as far from the joint as the point.
+        let k = 1;
+        while (k < line.length-1 && line[k].distanceTo(from) < long) k++;
+        const [a,b] = [line[k-1],line[k]], la = a.distanceTo(from), lb = b.distanceTo(from), at = a.clone().lerp(b,clamp((long-la)/(lb-la),0,1));
+        const lack = Math.atan2(-z,-y)+thick/long-Math.atan2(from.z-at.z,from.y-at.y);
+        // Free below the hem and beside the tail.
+        most = Math.max(most,lack*(1-smoothstep(long,far,far+below))*(1-smoothstep(Math.abs(p.x-aside),.15,.25)));
+      }
+      if (most > 0) push(c,i,Math.min(most*shares[c.bones.length][i]*share,1.2));
+    });
+  }
+  function push(c, i, by) {
+    const bone = c.bones[i];
+    bone.quaternion.premultiply(q0(bone,about(1,0,0,by/rad)));
+    c.held[i] += by;
+  }
+  const space3 = (bone, ...p) => { bone.updateWorldMatrix(true,false); return V(...p).applyMatrix4(bone.matrixWorld).applyMatrix4(inverse); };
+  let kicked = [];
   let sway = 0, speed = 0, last = null, taken = 0, shown = [];
-  function cloth(pose, dt) {
+  function cloth(pose, dt, calm) {
     const swing = Object.fromEntries(['L','R'].map(s => {
       const thigh = point(bones['calf'+s]).sub(point(bones['thigh'+s]));
       return [s,{ahead:Math.atan2(thigh.z,-thigh.y),aside:Math.atan2(thigh.x*(s === 'R' ? -1 : 1),Math.hypot(thigh.y,thigh.z))}];
@@ -510,6 +542,19 @@ export function createPoser(body, hero, {sole}) {
       // What a bone cannot reach at its own hinge the whole panel does.
       if (roll) spread(c.bones[0],.004,c.bones);
     }
+    // Only for steps: standing, a move of the sword and a roll have their own cloth.
+    give = roll ? 0 : clamp(give+clamp((calm && tails.length ? smoothstep(Math.abs(pose.flow ?? 0),.02,.08) : 0)-give,-8*dt,8*dt),0,1);
+    if (!give) { for (const c of tails) c.held = null; return; }
+    if (!hulls) measure();
+    boots ??= ['calfR','footR','toeR','calfL','footL','toeL'].filter(k => bones[k]).map(k => [bones[k],hulls.get(bones[k]) ?? []]);
+    kicked = boots.flatMap(([bone,points]) => { bone.updateWorldMatrix(true,false); return points.map(p => p.clone().applyMatrix4(bone.matrixWorld).applyMatrix4(inverse)); });
+    for (const c of tails) {
+      // It falls back no faster than cloth does.
+      const before = c.held ?? c.bones.map(() => 0);
+      c.held = c.bones.map(() => 0);
+      before.forEach((by,i) => { if (by > 5*dt) push(c,i,(by-5*dt)*Math.min(1,give*4)); });
+      for (let pass = 0; pass < 2; pass++) yieldTo(c,give);
+    }
   }
   // Turns a model-space rotation into the space of the bone's parent.
   const q0 = (bone, q) => { const parent = heading(bone.parent); return parent.clone().invert().multiply(q).multiply(parent); };
@@ -566,7 +611,7 @@ export function createPoser(body, hero, {sole}) {
         spread(limb[0],0,limb);
       }
       taken = arms;
-      cloth(pose,dt);
+      cloth(pose,dt,calm);
     },
     // Where the sword really is, in the same terms as bladeAt: [grip, tip] in character space.
     blade(length) {
