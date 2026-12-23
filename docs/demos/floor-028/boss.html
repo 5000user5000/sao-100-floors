@@ -51,11 +51,11 @@
 </div>
 
 <div class="box min" id="controls">
-  <div class="more"><b>操作</b>：WASD 移動・Shift 奔跑・<b>左鍵點擊揮劍</b>・<b>技能：1／2／3，或 Q／E／F，或右鍵點擊／滑鼠側鍵（後＝2、前＝3）</b>（K 管理技能，可改鍵；E／F 靠近 NPC、採集點、托爾格時優先交談／採集／訂製）・<b>空白鍵閃避</b>（往移動方向滑步 4.5 m、前 0.28 秒無敵、冷卻 0.8 秒；沒按方向就往後跳）・拖曳環視・滾輪縮放・H 淨景・M 靜音（觸控：左半拖曳移動、右半點擊揮劍）</div>
-  <button id="helpToggle" class="fold">? 操作</button><button id="cleanBtn" title="H 鍵">淨景（H）</button><button id="mute">🔊 聲音：開</button><button id="restart">重打這一場</button><button id="infoToggle" class="more">📋 數值來源（設計檔／自選）</button><button id="menuBtn" class="menu">☰ 選單（K 技能）</button><a class="back" href="./index.html?from=boss">← 回到黑岩關</a>
+  <div class="more"><b>操作</b>：WASD 移動・Shift 奔跑・<b>左鍵點擊揮劍</b>・<b>技能：1／2／3，或 Q／E／F，或右鍵點擊／滑鼠側鍵（後＝2、前＝3）</b>（K 管理技能，可改鍵；E／F 靠近 NPC、採集點、托爾格時優先交談／採集／訂製）・<b>空白鍵閃避</b>（往移動方向滑步 4.5 m、前 0.28 秒無敵、冷卻 0.8 秒；沒按方向就往後跳）・拖曳環視・滾輪縮放・H 淨景・<b>B 背包</b>・N 靜音（觸控：左半拖曳移動、右半點擊揮劍）</div>
+  <button id="helpToggle" class="fold">? 操作</button><button id="cleanBtn" title="H 鍵">淨景（H）</button><button id="mute" title="N 鍵">🔊 聲音：開</button><button id="langBtn" data-i18n-skip title="語言 / Language / 言語">🌐 中文</button><button id="restart">重打這一場</button><button id="infoToggle" class="more">📋 數值來源（設計檔／自選）</button><button id="bagBtn" class="menu" title="B 鍵">🎒 背包（B）</button><button id="menuBtn" class="menu">☰ 選單（K 技能）</button><a class="back" href="./index.html?from=boss">← 回到黑岩關</a>
 </div>
 
-<div class="box" id="info">
+<div class="box" id="info" data-i18n-skip>
   <b>數值來源</b>：<span class="gold">黃字＝設計檔</span>（floors/floor-028/boss.md、README.md §2），<span class="c">橘字＝本原型自選</span>（設計檔沒寫）。
   <table>
     <tr><td colspan="3"><b>守層 Boss：黑岩狼王・朔牙</b>（floors/floor-028/boss.md）</td></tr>
@@ -113,7 +113,7 @@
 <dialog id="window" aria-labelledby="heading"></dialog>
 <dialog id="confirm" aria-labelledby="question"></dialog>
 
-<script type="module" src="./main.js"></script>
+<script type="module" src="./main.js?v=20261220a"></script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>

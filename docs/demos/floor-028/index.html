@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- AI-assisted（Claude），human_curator: @clktease。第 028 層「狼之原」嗅跡與風向機制原型。 -->
-<title>第 028 層：狼之原 — 嗅跡與風向（機制原型）</title>
+<title>第 028 層：狼之原 — 嗅跡與風向</title>
 <link rel="icon" href="data:,">
 <!-- 技能面板與對話框沿用第 1 層共用介面樣式（相對路徑引用，不複製） -->
 <link rel="stylesheet" href="../floor-001/interface.css">
@@ -39,7 +39,7 @@
 <div id="hud-layer" class="visible"></div>
 
 <div id="title">
-  <div class="fl">‹ 028　狼之原</div><div class="nm">Wolf Plains<span class="badge">機制原型</span></div>
+  <div class="fl">‹ 028　狼之原</div><div class="nm">Wolf Plains</div>
   <span class="sub more">嗅跡與風向試玩：一小片狼之原（約 260 m 見方）的草地／碎石路／溪水，不是完整樓層世界。</span>
   <div id="objective"></div>
   <button id="bossBtn">⚔ 挑戰守層 Boss：黑岩狼王・朔牙</button>
@@ -54,7 +54,7 @@
 
 <div id="viewbar" role="toolbar" aria-label="視角與地點">
   <button id="vWalk" class="on" title="O 切換">步行</button><button id="vBird" title="O 切換">鳥瞰</button><i></i>
-  <button data-spot="camp"><b>01</b>遺跡哨</button><button data-spot="plain"><b>02</b>狼之原</button><button data-spot="arch"><b>03</b>石拱門</button><button data-spot="town"><b>04</b>黑岩關</button>
+  <button data-spot="camp"><b>01</b>遺跡哨</button><button data-spot="plain"><b>02</b>狼之原</button><button data-spot="arch"><b>03</b>石拱門</button><button data-spot="town"><b>04</b>黑岩關</button><button data-spot="forest"><b>05</b>森林</button><button data-spot="post"><b>06</b>驛站</button><button data-spot="tower"><b>07</b>瞭望塔</button><button data-spot="hut"><b>08</b>牧羊</button>
 </div>
 <div id="birdNote" hidden>鳥瞰觀測中・時間暫停｜WASD 平移・拖曳旋轉・滾輪縮放・O 或「步行」返回角色</div>
 
@@ -81,13 +81,13 @@
 </div>
 
 <div class="box min" id="controls">
-  <div class="more"><b>操作</b>：WASD 移動・Shift 奔跑・<b>左鍵點擊揮劍</b>・<b>技能：1／2／3，或 Q／E／F，或右鍵點擊／滑鼠側鍵（後＝2、前＝3）</b>（K 管理技能，可改鍵；E／F 靠近 NPC、採集點、托爾格時優先交談／採集／訂製）・<b>空白鍵閃避</b>（往移動方向滑步 4.5 m、前 0.28 秒無敵、冷卻 0.8 秒；沒按方向就往後跳）・拖曳環視・滾輪縮放・E 與 NPC 交談／在黑岩山道登山口前往 Boss／在採集點採集・F 在托爾格身邊訂製「逆鬃」・O 鳥瞰・H 淨景・M 靜音（觸控：左半拖曳移動、右半點擊揮劍）<br>
-  天氣時鐘：<button data-speed="1">1× 正式</button><button data-speed="10">10× 展示</button><button data-speed="60">60×</button>
+  <div class="more"><b>操作</b>：WASD 移動・Shift 奔跑・<b>左鍵點擊揮劍</b>・<b>技能：1／2／3，或 Q／E／F，或右鍵點擊／滑鼠側鍵（後＝2、前＝3）</b>（K 管理技能，可改鍵；E／F 靠近 NPC、採集點、托爾格時優先交談／採集／訂製）・<b>空白鍵閃避</b>（往移動方向滑步 4.5 m、前 0.28 秒無敵、冷卻 0.8 秒；沒按方向就往後跳）・拖曳環視・滾輪縮放・E 與 NPC 交談／在黑岩山道登山口前往 Boss／在採集點採集・F 在托爾格身邊訂製「逆鬃」・O 鳥瞰・H 淨景・<b>B 背包・M 地圖</b>（或點小地圖；Tab 也可以）・N 靜音（觸控：左半拖曳移動、右半點擊揮劍）<br>
+  天氣時鐘：<button data-speed="1">1× 正式</button><button data-speed="4">4× 探索</button><button data-speed="10">10× 展示</button><button data-speed="60">60×</button>
   <button id="skipStorm">跳到雨前 90 秒</button></div>
-  <button id="helpToggle" class="fold">? 操作與天氣時鐘</button><button id="cleanBtn" title="H 鍵">淨景（H）</button><button id="mute">🔊 聲音：開</button><button id="voiceBtn" title="V 鍵：NPC 說話的聲音">🗣 語音：開</button><button id="restart" class="more">重新開始</button><button id="infoToggle" class="more">📋 數值來源（設計檔／自選）</button><button id="menuBtn" class="menu">☰ 選單（K 技能）</button>
+  <button id="helpToggle" class="fold">? 操作與天氣時鐘</button><button id="cleanBtn" title="H 鍵">淨景（H）</button><button id="mute" title="N 鍵">🔊 聲音：開</button><button id="voiceBtn" title="V 鍵：NPC 說話的聲音">🗣 語音：開</button><button id="langBtn" data-i18n-skip title="語言 / Language / 言語">🌐 中文</button><button id="restart" class="more">重新開始</button><button id="infoToggle" class="more">📋 數值來源（設計檔／自選）</button><button id="bagBtn" class="menu" title="B 鍵">🎒 背包（B）</button><button id="mapBtn" class="menu" title="M 鍵，或點小地圖">🗺 地圖（M）</button><button id="menuBtn" class="menu">☰ 選單（K 技能）</button>
 </div>
 
-<div class="box" id="info">
+<div class="box" id="info" data-i18n-skip>
   <b>數值來源</b>：<span class="gold">黃字＝設計檔</span>（floors/floor-028/README.md §2、environment.yaml），<span class="c">橘字＝本原型自選</span>（設計檔沒寫）。
   <table>
     <tr><td>走草地</td><td class="gold">+1/s</td></tr>
@@ -105,7 +105,7 @@
     <tr><td>嗅跡點</td><td class="c">只在草地上每 1 m 留一點，保留 90 秒；碎石路與溪水不留——狼群循最新一點追來，斷在哪就在哪繞圈嗅聞</td></tr>
     <tr><td>玩家速度</td><td class="c">走 3.4 m/s、跑 6.2 m/s</td></tr>
     <tr><td>目標</td><td class="c">拓下三根石柱上的舊路標（站 2 秒）再抵達北側石拱門——原型自選的試玩循環，不是設計檔任務</td></tr>
-    <tr><td>天氣時鐘倍率</td><td class="c">1× 為正式速度；預設 10×（90 分鐘一場雨 → 約 9 分鐘）。只加速天氣時鐘；嗅跡、移動、20 秒失跡、1.0 秒落雷預警與 60 秒出巢潮都是真實秒數</td></tr>
+    <tr><td>天氣時鐘倍率</td><td class="c">1× 為正式速度；預設 4×（90 分鐘一場雨 → 約 22 分鐘），10× 約 9 分鐘一場。只加速天氣時鐘；嗅跡、移動、20 秒失跡、1.0 秒落雷預警與 60 秒出巢潮都是真實秒數</td></tr>
     <tr><td>戰鬥中</td><td class="gold">+3/s</td><td class="c">「戰鬥中」＝最近 5 秒內打中狼或被咬；+3 取代走／跑的累積，地面衰減照算（溪水裡戰鬥淨 −1/s）、不算靜止衰減</td></tr>
     <tr><td>失血</td><td class="gold">每損失 10% 最大 HP +10</td><td class="c">累計計算；回滿血時歸零重算</td></tr>
     <tr><td>玩家</td><td class="gold">建議等級 Lv.42–46；HP 依 CORE 公式</td><td class="c">取 Lv.44 → HP 8033；脫戰 8 秒後每秒回 1.5% 最大 HP（設計檔未寫回復）</td></tr>
@@ -129,6 +129,7 @@
   <canvas id="minimap"></canvas>
   <div class="cap more">扇區＝若嗅跡 ≥40，站進去就會被該群聞到（狼巢往風的來向 ±60°、100 m；≥70 時 200 m）。教學輔助。</div>
 </div>
+<div id="bigmap"><div class="bm-card"><div class="bm-head"><b>狼之原・地圖</b><span>滾輪縮放・拖曳移動・M／Esc 關閉</span><button id="bigmapZoomIn" title="放大">＋</button><button id="bigmapZoomOut" title="縮小">－</button><button id="bigmapMe">回到我的位置</button><button id="bigmapClose">關閉（M）</button></div><canvas id="bigmapCanvas"></canvas><div class="bm-legend"><i style="background:#ffd24a"></i>任務目標 <i style="background:#9fd0e8;border-radius:50%"></i>草原地標 <i style="background:#e8d6a8"></i>地標 <i style="background:#9fe6ff;border-radius:50%"></i>路標石柱 <i style="background:#ff5533"></i>狼（扇區＝嗅跡 ≥40 時會被聞到的範圍） <i style="border:1px dashed #8cdc96;background:none"></i>城外安全帶（狼不追）</div></div></div>
 <div id="fps"></div>
 <div id="toast"></div>
 <div id="npcPrompt" hidden></div>
@@ -144,7 +145,7 @@
 
 <div class="overlay" id="brief">
   <div class="card">
-    <h2>狼之原・嗅跡與風向<span class="badge">機制原型</span></h2>
+    <h2>狼之原・嗅跡與風向</h2>
     狼群不靠眼睛找人，靠鼻子。從南側的<b>遺跡哨</b>出發，拓下三根石柱上的<b>舊路標</b>，再走到北側的<b>半倒石拱門</b>。
     <ul>
       <li><b>草地</b>留氣味（走 +1/s、跑 +2/s）；<b>碎石路</b>不吸氣味（−1/s），但路線固定；<b>溪水</b>洗掉氣味（−4/s），但走不快。</li>
@@ -154,7 +155,7 @@
       <li>擊倒的狼會掉<b>素材</b>，黑岩高點腳下的落石堆與林緣的雷劈老霧杉可以按 <b>E</b> 採集（採集時氣味漲得比走路快）；素材齊了到黑岩關找鍛冶場的<b>托爾格</b>（F）打一把對狼特化的「逆鬃」。</li>
       <li>被追上就得打：<b>左鍵</b>揮劍，<b>1／2／3</b>（或 <b>Q／E／F</b>、右鍵點擊／滑鼠側鍵）放水平斬／斜斬／垂直斬（按 K 可改欄位與按鍵）。但<b>戰鬥中每秒 +3 氣味</b>、<b>每失血 10% 再 +10</b>——打得越久，招來的狼越多。</li>
     </ul>
-    <span style="font-size:12px;opacity:.75">預設天氣時鐘 10×（約 2 分鐘後第一次雨前預警）。守層 Boss：走到北側崖壁缺口的<b>黑岩山道登山口</b>按 E，或按左上角「挑戰守層 Boss」。</span><br>
+    <span style="font-size:12px;opacity:.75">預設天氣時鐘 4×（約 4 分鐘後第一次雨前預警）。城牆外 45 m 內狼群不追。守層 Boss：走到北側崖壁缺口的<b>黑岩山道登山口</b>按 E，或按左上角「挑戰守層 Boss」。</span><br>
     <button class="go" id="go">出發</button>
   </div>
 </div>
@@ -186,7 +187,7 @@
 <dialog id="window" aria-labelledby="heading"></dialog>
 <dialog id="confirm" aria-labelledby="question"></dialog>
 
-<script type="module" src="./main.js"></script>
+<script type="module" src="./main.js?v=20261220a"></script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>

@@ -7,8 +7,10 @@ export const HALL_CONFIG = {
   // （中心約 21.6m），9m 高的大廳整間被地形 mesh 穿透，進廳即破圖。
   // 地下 cell 與地下密室（group y=-14）同手法；門口互動傳送進入，不改外觀地形。
   center: [0, -80, -95],
-  door: [0, 4, -46.5],          // 賭場正門前（高台頂 y=4）
+  door: [0, 4, -66.5],          // 賭場正門前（北移貼山後，高台頂 y=4）
   size: { w: 26, d: 20, h: 9 },
+  spawnLocalZ: 6.6,        // 出生點本地 z（index HALL.spawnZ 與 BFS 測試共用，防漂移）
+  boundsInset: 0.85,       // 室內可走界限內縮（index pointBlocked 與 BFS 測試共用）
   interactRadius: 2.6,
   maxDeltaY: 1.8,
   npcCount: 9,

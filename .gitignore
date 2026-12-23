@@ -17,6 +17,9 @@ Thumbs.db
 out/
 .github/skills/anime-3d-modeling/
 
-# Built from the shared UI sources / trailer assets during the Pages build
+# Built from the shared UI sources / trailer / leaderboard / encyclopedia assets during the Pages build
 /docs/shared/aincrad-ui/aincrad-ui.zip
 /docs/media/
+/docs/leaderboard/
+/docs/floors/
+/docs/weekly/

@@ -25,6 +25,31 @@ export const QUESTS = [
     { text: (W) => `收集素材：${W.matText}`, check: (W) => W.matsReady || W.crafted, at: () => null },
     { text: '回鍛冶場，按 F 請托爾格打造逆鬃', check: (W) => W.crafted, at: (W) => W.npc('torg') }
   ] },
+  { id: 'bounty', title: '鐵爪聯隊的討伐令', steps: [
+    { text: '到轉移門廣場正南的鐵爪聯隊本部，看一樓的討伐公告板', ev: 'hqboard', at: (W) => pt(W.hq?.board) },
+    { text: '到櫃台向接待員米拉登記', ev: 'talk:mira', at: (W) => W.npc('mira') },
+    { text: '擊倒血狼', ev: 'kill', count: 3, at: () => null },
+    { text: '回本部向米拉回報', ev: 'talk:mira', at: (W) => W.npc('mira') }
+  ] },
+  { id: 'den', title: '狼王舊巢', steps: [
+    { text: '穿過東邊的針葉人狼森林，沿林間小徑找到盡頭的洞口', check: (W) => W.atCaveMouth, at: (W) => W.caveMouth },
+    { text: '進洞（E），到最深處的舊巢石室找調查隊留下的東西', ev: 'cavenote', at: (W) => W.caveNote },
+    { text: '回聯隊本部，把手記的事告訴葛雷', ev: 'talk:gray', at: (W) => W.npc('gray') }
+  ] },
+  { id: 'watch', title: '第一守望者', steps: [
+    { text: '城門外碎石路西側的石像——讀台座上的銘牌', ev: 'statue', at: (W) => W.poi?.statue },
+    { text: '爬上西北溪邊那座半倒的瞭望塔，從塔頂看看整片狼之原', check: (W) => W.onTowerTop, at: (W) => W.poi?.towerFoot }
+  ] },
+  { id: 'post', title: '旅商驛站', steps: [
+    { text: '到碎石路北段東側的旅商驛站，跟佩爾打招呼', ev: 'talk:pell', at: (W) => W.poi?.pell },
+    { text: '跟佩爾換一次東西', ev: 'trade', at: (W) => W.poi?.pell }
+  ] },
+  { id: 'lamb', title: '走失的小羊', req: 'watch', steps: [
+    { text: '到西南的牧羊人小屋找歐林', ev: 'talk:orin', at: (W) => W.poi?.orin },
+    { text: '到西坡斷柱南邊找到走失的小羊（走近牠就會跟著你）', check: (W) => W.lambFollow, at: (W) => W.poi?.lamb },
+    { text: '把小羊帶回羊圈（從小屋那側的門口進去）', check: (W) => W.lambHome, at: (W) => W.poi?.pen },
+    { text: '回去跟歐林說一聲', ev: 'talk:orin', at: (W) => W.poi?.orin }
+  ] },
   { id: 'boss', title: '黑岩山道', req: 'scout', steps: [
     { text: '走到北邊崖壁缺口的登山口', check: (W) => W.atTrailhead, at: (W) => W.trailhead }
   ] }
@@ -50,7 +75,17 @@ export function createQuests({ saved, onDone, onStep } = {}) {
   /** 事件：'talk:helga'、'board'、'rest'… */
   function emit(ev) {
     if (ev.startsWith('talk:')) st.met[ev.slice(5)] = true;
-    for (const q of QUESTS) if (active(q.id) && q.steps[step(q.id)].ev === ev) advance(q);
+    for (const q of QUESTS) {
+      if (!active(q.id)) continue;
+      const s = q.steps[step(q.id)];
+      if (s.ev !== ev) continue;
+      if (s.count) {                                   // 計數步驟（擊倒 N 隻）：記在 flags
+        const k = q.id + '#' + step(q.id), n = (st.flags[k] | 0) + 1;
+        st.flags[k] = n; dirty = true;
+        if (n < s.count) { onStep && onStep(q, { text: `${s.text}（${n}/${s.count}）` }); continue; }
+      }
+      advance(q);
+    }
   }
   /** 每幀：條件步驟、多點步驟。 */
   function update(W) {
@@ -66,6 +101,7 @@ export function createQuests({ saved, onDone, onStep } = {}) {
   function stepText(q, W) {
     const s = q.steps[step(q.id)];
     if (s.multi) return `${s.text}（${s.multi.filter((k) => st.flags[k]).length}/${s.multi.length}）：` + s.multi.map((k) => (st.flags[k] ? `<s>${LM_NAME[k]}</s>` : LM_NAME[k])).join('、');
+    if (s.count) return `${s.text}（${st.flags[q.id + '#' + step(q.id)] | 0}/${s.count}）`;
     return typeof s.text === 'function' ? s.text(W) : s.text;
   }
   /** 追蹤框的 HTML（W 變了或進度變了才重畫，由呼叫端比字串）。 */
@@ -88,6 +124,8 @@ export function createQuests({ saved, onDone, onStep } = {}) {
   return {
     emit, update, html, markers, step, done, active,
     met: (k) => !!st.met[k],
+    /** 計數步驟目前的數字（討伐公告板顯示進度用）。 */
+    count: (id) => st.flags[id + '#' + step(id)] | 0,
     serialize: () => JSON.parse(JSON.stringify(st)),
     get dirty() { const d = dirty; dirty = false; return d; }
   };

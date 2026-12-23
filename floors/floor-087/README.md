@@ -14,9 +14,11 @@ ai_role: "依層主已刊登的概念與路線協助整理文字骨架；層主�
 
 # 第 87 層：銀蝕大地與摺鋼聖殿
 
+> 踏出銀棲鎮的轉移門，爐火的暖光還留在簷下；你腳下的銀白鋼面迎著冷風，在深藍天幕下節節折起，直至成為摺鋼聖殿。
+
 走出銀棲鎮的轉移門，暖色燈火留在背風的屋簷下。前方銀白鋼面一路向內折起，在深藍天幕下形成摺鋼聖殿。地面與建築是同一組連續的構造。
 
-這是第九幕的原創樓層，以下為 v0.1 設計；建議等級暫定，尚未製作實機。原始提案與認領見 [Issue #295](https://github.com/waterdolphinkiller/sao-100-floors/issues/295)。
+這是第九幕的原創樓層，以下為 v0.1 設計；建議等級暫定。場景可用第一人稱走訪：[第 87 層網頁展示](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-087/)（機制原型，只有場景與移動）。原始提案與認領見 [Issue #295](https://github.com/waterdolphinkiller/sao-100-floors/issues/295)。
 
 ## 1. 空間結構與地圖拓撲
 

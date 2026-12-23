@@ -4,6 +4,8 @@ ai_assisted: true
 ai_role: "人類層主定調角色、抉擇與平衡，逐項人工審稿；AI 協助結構化整理"
 human_curator: "@KevinSinceVol1"
 quest_type: "支線"
+world_flags_set:
+  - frontline_soup_delivered
 ---
 
 # 支線《給前線的一鍋熱湯》

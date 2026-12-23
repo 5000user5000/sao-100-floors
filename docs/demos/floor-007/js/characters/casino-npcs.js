@@ -11,7 +11,7 @@ const PEOPLE = [
   { name: '荷官・骰子桌', lines: ['骰子節奏，聽準了再出手。','常夏的第七層，連骰子都熱得發燙。'], x: 0, z: -5.75, ry: 0, skin: 0xe8b48c, hair: 0x111111, cloth: 0x1f3a5f, mood: 'dealer', female: false, hairStyle: 'short', eyes: 0x3a2a1a },
   { name: '荷官・21點桌', lines: ['21 點，請下注。超過就爆，別貪。','封測時有人在這層輸光財產……希望你不是下一個。'], x: 7, z: -3.25, ry: 0, skin: 0xf7d7b5, hair: 0x6b3d16, cloth: 0x14532d, mood: 'dealer', female: true, hairStyle: 'bun', eyes: 0x2e5a3a },
   { name: '兌換櫃員', lines: ['兌換櫃在這裡，傳說門檻與每日上限都照公告走。','籌碼只能在遊戲裡用，換不回現實的錢喔。'], x: -10.5, z: 4, ry: Math.PI / 2, skin: 0xf2c9a6, hair: 0x3a2a1a, cloth: 0xb8860b, mood: 'clerk', female: true, hairStyle: 'braids', eyes: 0x6b4423 },
-  { name: '情報販子', lines: ['情報要買嗎？鬥技場的弊端、順風之路的近路，都有價。','亞魯戈大人說過，情報就是性命。'], x: 10.5, z: 5, ry: -Math.PI / 2, skin: 0xe8b48c, hair: 0x222222, cloth: 0x4a2c6d, mood: 'broker', female: false, hairStyle: 'short', eyes: 0x4a3a5a },
+  { name: '情報販子', lines: ['情報要買嗎？鬥技場的弊端、順風之路的近路，都有價。','落潮先生說過，情報要等潮退。急不得。'], x: 10.5, z: 5, ry: -Math.PI / 2, skin: 0xe8b48c, hair: 0x222222, cloth: 0x4a2c6d, mood: 'broker', female: false, hairStyle: 'short', eyes: 0x4a3a5a },
   { name: '賭客・贏家', lines: ['哈哈！今天手氣旺到爆，潮汐桌是我的提款機！','再贏一把我就去鬥技場押怪物！'], x: -6.2, z: -0.1, ry: Math.PI, skin: 0xf7d7b5, hair: 0x8a5a2b, cloth: 0xd97706, mood: 'win', female: false, hairStyle: 'short', eyes: 0x2a4a6b },
   { name: '賭客・沉思', lines: ['……漲潮的機率是公開的，但連開三次暗潮，這不合理。','別吵，我在算期望值。'], x: 1.4, z: -2.6, ry: Math.PI, skin: 0xc98a5e, hair: 0x111111, cloth: 0x334155, mood: 'think', female: true, hairStyle: 'long', eyes: 0x33241a },
   { name: '賭客・垂頭', lines: ['一無所有了……跟封測那傢伙一樣。','早知道就走逆風之路，至少怪物不會騙錢。'], x: 7.6, z: -0.1, ry: Math.PI, skin: 0xf2c9a6, hair: 0x555555, cloth: 0x475569, mood: 'lose', female: false, hairStyle: 'short', eyes: 0x3d3d3d },

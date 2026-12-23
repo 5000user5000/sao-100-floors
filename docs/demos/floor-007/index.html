@@ -11,7 +11,7 @@
   .hud{position:fixed;left:16px;top:14px;max-width:min(340px,calc(100vw - 32px));color:#fff;text-shadow:0 1px 6px rgba(10,40,55,.65);pointer-events:none;z-index:5}
   .hud h1{font-size:20px;line-height:1.25;margin:0 0 6px}
   .hud p{font-size:12.5px;line-height:1.5;margin:0;color:rgba(255,255,255,.92)}
-  .bar{position:fixed;left:50%;bottom:calc(66px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(12px);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:min(680px,calc(100vw - 24px));opacity:0;pointer-events:none;transition:.25s;z-index:6} body.drawer .bar{opacity:1;pointer-events:auto;transform:translateX(-50%)}
+  .bar{position:fixed;left:50%;bottom:calc(82px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(12px);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:min(680px,calc(100vw - 24px));opacity:0;pointer-events:none;transition:.25s;z-index:6} body.drawer .bar{opacity:1;pointer-events:auto;transform:translateX(-50%)}
   .views{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;width:max-content;max-width:calc(100vw - 16px);padding:6px;background:rgba(16,42,58,.55);border-radius:999px;backdrop-filter:blur(10px);z-index:6;scrollbar-width:none}
   button{appearance:none;border:1px solid rgba(23,49,58,.18);background:rgba(255,251,238,.92);color:#17313a;border-radius:999px;padding:10px 14px;font-size:14px;font-weight:650;cursor:pointer;min-height:44px}
   .views button{padding:7px 12px;font-size:13px;min-height:36px}
@@ -29,8 +29,13 @@
   #saoHud .meta{font-size:12px;margin-top:4px}
   body.clean #saoHud{display:none}
   @media(max-width:640px){#saoHud{display:none}}
-  #interactPrompt{display:none;position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;color:#fff;background:rgba(20,44,54,.82);border:1px solid rgba(255,209,102,.75);border-radius:999px;padding:9px 16px;font-size:14px;font-weight:650;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.28)}
+  #interactPrompt{display:none;position:fixed;left:50%;bottom:calc(132px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;color:#fff;background:rgba(20,44,54,.82);border:1px solid rgba(255,209,102,.75);border-radius:999px;padding:9px 16px;font-size:14px;font-weight:650;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.28)}
   #interactPrompt.show{display:block}
+  #casinoEnter,#bossEnter{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:14;color:#17313a;background:rgba(255,251,238,.96);border:1px solid rgba(217,164,65,.8);border-radius:18px;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.35);text-align:center;min-width:min(300px,calc(100vw - 48px))}
+  #casinoEnter.show,#bossEnter.show{display:block}
+  #casinoEnter h2,#bossEnter h2{margin:0 0 14px;font-size:20px} #bossEnter p{margin:0 0 14px;font-size:13px;line-height:1.55;color:#47626b}
+  #casinoEnter .row,#bossEnter .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  #capCasino{position:fixed;right:16px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:12;background:rgba(11,41,71,.82);color:#fff8e6;border:1px solid rgba(255,209,102,.75);border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700;backdrop-filter:blur(8px)}
   #argoBubble{display:none;position:fixed;left:0;top:0;z-index:6;max-width:min(240px,calc(100vw - 32px));padding:9px 13px;border-radius:14px;background:rgba(255,251,238,.94);color:#17313a;border:1.5px solid #d9a441;font-size:13px;line-height:1.45;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;will-change:transform}
   #npcBubble{display:none;position:fixed;left:0;top:0;z-index:6;max-width:min(260px,calc(100vw - 32px));padding:9px 13px;border-radius:14px;background:rgba(255,251,238,.95);color:#17313a;border:1.5px solid #2456a6;font-size:13px;line-height:1.45;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;will-change:transform}
   #interactBtn{display:none;position:fixed;right:18px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:8;width:64px;height:64px;border-radius:50%;background:rgba(11,41,71,.85);color:#fff8e6;border:2px solid rgba(255,209,102,.85);font-size:15px;font-weight:800}
@@ -237,6 +242,36 @@
   body.clean #perfHud{display:none!important}
   #capPerf.active{background:#fff8e6;color:#143b5c}
   @media(max-width:640px){#perfHud{left:10px;bottom:calc(150px + env(safe-area-inset-bottom));font-size:11px}}
+  /* ROG 實測修：膠囊按鈕不收縮（賠率鈕被擠成圓形），超出橫滑 */
+  #topCapsule{max-width:calc(100vw - 24px);overflow-x:auto;scrollbar-width:none}
+  #topCapsule::-webkit-scrollbar{display:none}
+  #topCapsule>*{flex:0 0 auto}
+  .oddsrow button{flex:1 1 0;min-width:0;border-radius:12px;white-space:normal}
+
+  /* ROG 重疊修：步行提示/機關列/面板/賭場鈕分層不互壓 */
+  body.exploring #odds,body.exploring .bar{display:none!important} /* 步行時賠率/機關列收起，status 提示不被遮 */
+  body.hall-inside .bar,body.hall-inside #odds{display:none!important} /* 大廳內不顯示鬥技場機關列/賠率 */
+  body.exploring #capCasino{bottom:calc(232px + env(safe-area-inset-bottom))} /* 避開跳躍(84+64)與互動(150+64)；手機跳躍156+60=216，仍有16px間距 */
+  body.drawer:not(.exploring) #capCasino{bottom:calc(196px + env(safe-area-inset-bottom))} /* 賠率機關列(.bar bottom82)展開時上移，不壓列尾按鈕 */
+  body.clean #capCasino,body.ui-collapsed #capCasino{display:none!important} /* 淨景/收起不留賭場鈕 */
+  #interactPrompt{z-index:13}
+  #topCapsule{z-index:70} /* 賭場面板 backdrop(z59)不遮頂部膠囊，可直接切視角離廳 */
+  #casinoBackdrop{top:calc(64px + env(safe-area-inset-top))!important}
+  /* 介面收起：只留展開鈕，賠率/機關列/狀態一併收，狀態記住 */
+  body.ui-collapsed #topCapsule>*:not(#capCollapse){display:none!important}
+  /* 地圖/效能/收起只留圖標，移到膠囊右邊（收起鈕仍在最右）：點擊區 >=44px 寬 */
+  #topCapsule .cap-icon{min-width:44px;padding-left:8px;padding-right:8px;font-size:16px;line-height:1;text-align:center}
+  @media(max-width:640px){#topCapsule .cap-icon{min-height:44px}
+    /* 手機膠囊改兩行靠右：圖標鈕在右邊不被橫滑藏起，狀態/龍戰 HUD 讓位 */
+    #topCapsule{flex-wrap:wrap;justify-content:flex-end;overflow-x:visible;border-radius:24px;row-gap:3px}
+    #status{top:calc(106px + env(safe-area-inset-top))}
+    #bossHud{top:calc(106px + env(safe-area-inset-top))}
+    #guideArrow{top:calc(112px + env(safe-area-inset-top))}}
+  #guideArrow{display:none;position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);z-index:13;align-items:center;gap:8px;color:#fff;background:rgba(20,44,54,.82);border:1px solid rgba(255,209,102,.75);border-radius:999px;padding:7px 14px;font-size:14px;font-weight:700;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.28)}
+  #guideArrow.show{display:flex}
+  #guideArrow .ga-arrow{display:inline-block;color:#ffd166;font-size:18px;line-height:1;transition:transform .12s linear}
+  body.clean #guideArrow,body.ui-collapsed #guideArrow{display:none!important}
+  body.ui-collapsed #odds,body.ui-collapsed .bar,body.ui-collapsed #status,body.ui-collapsed #lightingBadge{display:none!important}
 </style>
 <!-- three 本地 floor-041 為 r170，與 addons r170 同版，非混版本 -->
 <script type="importmap">
@@ -285,13 +320,15 @@
     const params = new URLSearchParams(location.search);
     const api = window.__F007_LOADING__ = {
       t0: performance.now(), stages: {}, firstFrameMs: null, doneFlag: false,
+      marks: {}, mark(name) { try { performance.mark('f007:' + name); } catch {}
+        this.marks[name] = Math.round(performance.now() - this.t0); }, 
       stage(name, label) { this.stages[name] = Math.round(performance.now() - this.t0);
         const EN = { '載入場景模組…': 'Loading scene modules…', '建立沃爾普塔場景…': 'Building Volupta…', '場景就緒，準備第一幀…': 'Scene ready, preparing first frame…' };
         if (label && !this.doneFlag) { text.textContent = window.__F007_MENU__?.lang === 'en' ? (EN[label] || label) : label; const ml = document.getElementById('f007MenuLoading'); if (ml) ml.textContent = text.textContent; } },
       done() {
         if (this.doneFlag) return;
         this.doneFlag = true;
-        this.firstFrameMs = Math.round(performance.now() - this.t0);
+        this.firstFrameMs = Math.round(performance.now() - this.t0); this.mark('interactive');
         el.classList.add('done');
         setTimeout(() => el.remove(), 400);
       },
@@ -343,15 +380,21 @@
         hint: '場景會在背景載入；選好語言，按開始才進入 LINK START 登入。', back: '← 回到樓層',
         other: '其他', notesTitle: '最近更新',
         notes: [
+          ['進行中', 'Tribula 特里布拉村開放：西北非安全區村落＋教堂鐘塔＋傳聞事件（純敘事），步行之字山路抵達、無傳送門；兩城之間山路改之字曲線折返、通道淨空。山路旁舊遠景藍白圓屋群轉山路驛站生活功能區：主屋休息、水井、補給棚、路牌與探索發現紀錄（零數值），線索串連 Tribula 傳聞。'],
+          ['進行中', 'Lectio 萊克西奧（原作主城）開放：海岸山城嵌坡台地＋盤山之字路＋40 棟建築可走全區；傳送門廣場、旅店、市集、港口勞務 300/日；出生點傳送門與南岸渡船雙向直達；大廳靜態合批、設計規格入層；❄️ 雪花濾鏡手動開關（地圖內，不綁日期）。'],
+          ['#604', 'SVG 規劃圖地圖（中英）、外圈遠景融合、生物署名與芽角兔試接。'],
           ['#430', '完整地圖設定與拓撲圖、Demo 效能分級（手機 mobile tier 與 FPS 逐級降檔）。'],
           ['#389', 'jimmy77733 協助 3D 賭場大廳場景與 panel 接入。'],
-          ['#371', '巨大賭場系統：潮汐三籤、確定收入、兌換抗火裝打 Boss。'],
+          ['#371', '沃爾普塔賭場系統：潮汐三籤、確定收入、兌換抗火裝打 Boss。'],
         ],
         docTitle: 'Floor 007 — 常夏賭場與怪物鬥技場 3D Demo（機制原型）', loading: '載入場景模組…' },
       en: { title: 'Main Menu', sub: 'Floor 7 · Eternal-Summer Casino & Monster Colosseum', langLabel: 'Choose language', start: 'Start login',
         hint: 'The scene loads in the background. Pick a language, then press start to enter LINK START login.', back: '← Back to floors',
         other: 'Other', notesTitle: 'Recent updates',
         notes: [
+          ['In progress', 'Tribula village open: northwest non-safe-zone village with church bell tower and rumour events (narrative only), reached by a switchback mountain path, no portal; the inter-city road is now a curved switchback with a cleared corridor. The old backdrop blue-dome cluster beside the road is now a mountain waystation: rest, well, supply shed, signpost and discovery log (no numeric rewards), with clues tying into the Tribula rumours.'],
+          ['In progress', 'Lectio (the original main city) open: coastal mountain town embedded in the slope, switchback road and 40 buildings fully walkable; portal plaza, inn, market and port labour +300/day; spawn portal and south ferry link both ways. Hall static batching; design spec added; ❄️ manual snow filter toggle in the map (not date-bound).'],
+          ['#604', 'SVG planning-map (zh/en), distant-scenery fusion, creature credits and bud-hare trial.'],
           ['#430', 'Complete map settings with topology map, plus demo performance tiers (mobile tier and step-down FPS scaling).'],
           ['#389', 'jimmy77733 helped build the 3D casino hall scene and panel integration.'],
           ['#371', 'Grand casino system: tide lots, deterministic income, and fire gear for the boss.'],
@@ -360,24 +403,24 @@
     };
     // 靜態外殼標籤中英對照；動態狀態訊息、NPC 台詞與賭場面板全文 i18n 另票處理。
     const STATIC = [
-      ['.hud h1', '第 7 層：常夏賭場與怪物鬥技場', 'Floor 7: Eternal-Summer Casino & Monster Colosseum'],
+      ['.hud h1', '🏟️ 第 7 層：常夏賭場與怪物鬥技場', '🏟️ Floor 7: Eternal-Summer Casino & Monster Colosseum'],
       ['.hud p', '沃爾普塔圓形鬥技場（戰鬥面 Ø42m，機制原型）。拖曳旋轉、滾輪縮放；上方切視角，下方切賽事機關。程序化幾何＋Canvas 貼圖，不新增大型模型或圖片。', 'Volupta circular colosseum (Ø42m arena, mechanism prototype). Drag to orbit, scroll to zoom; switch views above and arena gimmicks below. Procedural geometry + canvas textures, no large models or images.'],
-      ['[data-view="bird"]', '01 鳥瞰', '01 Bird view'], ['[data-view="vip"]', '02 看台', '02 Stands'],
-      ['[data-view="arena"]', '03 鐵盤', '03 Arena'], ['[data-view="casino"]', '04 賭場', '04 Casino'],
-      ['[data-view="explore"]', '05 步行', '05 Walk'], ['[data-view="clean"]', '淨景', 'Clean view'],
-      ['#capBackToFloors', '← 回到樓層', '← Back to floors'], ['#capWalk', '步行', 'Walk'],
-      ['#capDrawer', '賠率', 'Odds'], ['#capMap', '地圖', 'Map'],
-      ['#capClean', '淨景', 'Clean'], ['#capBoss', '龍戰', 'Dragon fight'],
-      ['#capTower', '塔頂龍戰', 'Tower-top fight'], ['#capLife', '生活', 'Life'],
-      ['#capBroker', '情報販子', 'Info broker'], ['#capCasino', '賭場', 'Casino'], ['#capPerf', '效能', 'Perf'],
-      ['#cleanExit', '離開淨景', 'Exit clean view'], ['#interactBtn', '互動', 'Interact'], ['#jumpBtn', '跳', 'Jump'],
-      ['#btnAttack', '揮劍', 'Attack'], ['#btnDodge', '閃避', 'Dodge'], ['#btnParry', '彈反', 'Parry'],
-      ['#odds h2', '賠率即情報', 'Odds are intel'], ['#anomaly', '異常聲浪', 'Anomaly buzz'],
-      ['#settle', '開賽結算', 'Settle race'], ['#redeemVip', '兌換 VIP 海灘證（400 VC）', 'Redeem VIP beach pass (400 VC)'],
-      ['[data-gimmick="platform"]', '中央鐵盤升降', 'Center plate lift'], ['[data-gimmick="mist"]', '石柱水霧', 'Pillar mist'],
-      ['[data-gimmick="wet"]', '地面灑水', 'Wet the ground'], ['[data-gimmick="gates"]', '雙籠門開啟', 'Open cage gates'],
-      ['[data-gimmick="rain"]', '常夏驟雨', 'Summer shower'], ['[data-gimmick="sand"]', '風沙', 'Sandstorm'],
-      ['[data-gimmick="daynight"]', '切換夜賽', 'Toggle night race'],
+      ['[data-view="bird"]', '🦅 鳥瞰', '🦅 Bird view'], ['[data-view="vip"]', '🏟️ 看台', '🏟️ Stands'],
+      // 03 鐵盤視角已移除；步行/淨景/賭場與頂部膠囊重複，合併為單列（見 #topCapsule）。
+      ['#capWalk', '🚶 步行', '🚶 Walk'],
+      ['#capMap', '🗺️', '🗺️'], // 地圖只留圖標放膠囊右邊；賠率入口併入看台，頂部不另設賠率鈕
+      ['#capClean', '✨ 淨景', '✨ Clean'], ['#capBoss', '🐉 龍戰', '🐉 Dragon fight'],
+      ['#capCasino', '🎰 賭場', '🎰 Casino'], ['#capPerf', '📊', '📊'], // 效能只留圖標放膠囊右邊
+      ['#bossEnter h2', '🐉 龍戰', '🐉 Dragon fight'], ['#bossEnterNote', '選戰場：看台有觀眾助威，塔頂無觀眾、水霧噴發、水溝燙腳。', 'Pick the arena: stands with a crowd, or the tower top — no crowd, mist bursts, scalding moat.'],
+      ['#bossEnterEasy', '🏟️ 看台・EASY', '🏟️ Stands · EASY'], ['#bossEnterHard', '🗼 塔頂・HARD', '🗼 Tower top · HARD'], ['#bossEnterCancel', '取消', 'Cancel'],
+      ['#cleanExit', '✨ 離開淨景', '✨ Exit clean view'], ['#interactBtn', '💬 互動', '💬 Interact'], ['#jumpBtn', '⬆️ 跳', '⬆️ Jump'],
+      ['#btnAttack', '⚔️ 揮劍', '⚔️ Attack'], ['#btnDodge', '💨 閃避', '💨 Dodge'], ['#btnParry', '🛡️ 彈反', '🛡️ Parry'],
+      ['#odds h2', '🎲 賠率即情報', '🎲 Odds are intel'], ['#anomaly', '📣 異常聲浪', '📣 Anomaly buzz'],
+      ['#settle', '🏁 開賽結算', '🏁 Settle race'], ['#redeemVip', '🎟️ 兌換 VIP 海灘證（400 VC）', '🎟️ Redeem VIP beach pass (400 VC)'],
+      ['[data-gimmick="platform"]', '🛗 中央鐵盤升降', '🛗 Center plate lift'], ['[data-gimmick="mist"]', '🌫️ 石柱水霧', '🌫️ Pillar mist'],
+      ['[data-gimmick="wet"]', '💧 地面灑水', '💧 Wet the ground'], ['[data-gimmick="gates"]', '🚪 雙籠門開啟', '🚪 Open cage gates'],
+      ['[data-gimmick="rain"]', '🌦️ 常夏驟雨', '🌦️ Summer shower'], ['[data-gimmick="sand"]', '🌪️ 風沙', '🌪️ Sandstorm'],
+      ['[data-gimmick="daynight"]', '🌙 切換夜賽', '🌙 Toggle night race'],
       ['#f007Loading .sub', '第 7 層・沃爾普塔', 'Floor 7 · Volupta'],
       ['#f007Loading .back a', '← 回到樓層', '← Back to floors'],
       ['#f007MenuEco', 'eco 輕量模式：不載入共用天空與天空反射（PMREM），改用漸層天空，屬刻意降級。', 'Eco lite mode: shared sky and sky reflections (PMREM) are not loaded; the gradient-sky fallback is intentional.'],
@@ -398,6 +441,15 @@
       if (ml) { const zh = Object.keys(STAGE).find((k) => k === ml.textContent || STAGE[k] === ml.textContent); if (zh) ml.textContent = lang === 'en' ? STAGE[zh] : zh; }
       menu.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
       for (const [sel, zh, en] of STATIC) { const el = document.querySelector(sel); if (el) el.textContent = lang === 'en' ? en : zh; }
+      // 圖標鈕無文字：名稱走 aria-label/title，中英同步
+      for (const [sel, zh, en, zhT, enT] of [['#capMap', '地圖', 'Map', '地圖（M）', 'Map (M)'], ['#capPerf', '效能', 'Performance', '效能檢查（P）', 'Performance check (P)']]) {
+        const el = document.querySelector(sel); if (el) { el.setAttribute('aria-label', lang === 'en' ? en : zh); el.title = lang === 'en' ? enT : zhT; }
+      }
+      // 收起鈕只留 ▾/▸ 圖標：aria-label/title 依收起狀態中英同步，不寫回可見文字
+      const capCollapseEl = document.querySelector('#capCollapse');
+      if (capCollapseEl) { const on = document.body.classList.contains('ui-collapsed');
+        const label = lang === 'en' ? (on ? 'Expand interface' : 'Collapse interface') : (on ? '展開介面' : '收起介面');
+        capCollapseEl.setAttribute('aria-label', label); capCollapseEl.title = label; }
       const status = document.getElementById('status');
       if (status && (status.textContent === 'LINK START 待命' || status.textContent === 'LINK START standby'))
         status.textContent = lang === 'en' ? 'LINK START standby' : 'LINK START 待命';
@@ -442,57 +494,54 @@
 <div id="cinema-top" class="cinema-bar" aria-hidden="true"></div>
 <div id="cinema-bot" class="cinema-bar" aria-hidden="true"></div>
 <section class="hud">
-  <h1>第 7 層：常夏賭場與怪物鬥技場</h1>
+  <h1>🏟️ 第 7 層：常夏賭場與怪物鬥技場</h1>
   <p>沃爾普塔圓形鬥技場（戰鬥面 Ø42m，機制原型）。拖曳旋轉、滾輪縮放；上方切視角，下方切賽事機關。程序化幾何＋Canvas 貼圖，不新增大型模型或圖片。</p>
 </section>
-<nav class="views" aria-label="景點視角">
-  <button data-view="bird" class="active">01 鳥瞰</button>
-  <button data-view="vip">02 看台</button>
-  <button data-view="arena">03 鐵盤</button>
-  <button data-view="casino">04 賭場</button>
-  <button data-view="explore">05 步行</button>
-  <button data-view="clean">淨景</button>
-</nav>
-<div id="topCapsule"><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button id="capWalk">步行</button><button id="capDrawer">賠率</button><button id="capMap">地圖</button><button id="capClean">淨景</button><button id="capBoss">龍戰</button><button id="capTower">塔頂龍戰</button><button id="capLife">生活</button><button id="capBroker">情報販子</button><button id="capCasino">賭場</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
+<div id="topCapsule" aria-label="主選單"><button data-view="bird" class="active">🦅 鳥瞰</button><button data-view="vip">🏟️ 看台</button><button id="capWalk">🚶 步行</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capSound" aria-label="聲音開關">🔊</button><button id="capMap" class="cap-icon" aria-label="地圖" title="地圖（M）">🗺️</button><button id="capPerf" class="cap-icon" aria-pressed="false" aria-label="效能" title="效能檢查（P）">📊</button><button id="capCollapse" class="cap-icon" aria-expanded="true" aria-label="收起介面" title="收起介面">▾</button></div>
+<button id="capCasino">🎰 賭場</button>
 <div id="joystick" aria-label="虛擬搖桿"><div id="joyDot"></div></div>
 <div id="status">LINK START 待命</div>
 <div id="saoHud" aria-label="SAO HUD"><span class="name">kttcat</span><span class="lv">Lv.15 ・ Floor 007</span><div class="hpbar"><div class="hpfill" id="hpFill"></div></div><div class="meta">HP <span id="hpText">842</span>/1000 ・ <span id="hudCol">500</span> Col</div></div>
 <div id="lightingBadge">光影 …</div>
 <div id="debugBadge" role="status"></div>
 <div id="perfHud" role="status" aria-label="效能檢查面板">效能檢查（P 關閉）\n量測中…</div>
-<button id="cleanExit">離開淨景</button>
+<button id="cleanExit">✨ 離開淨景</button>
 <div id="interactPrompt" role="status"></div>
+<div id="guideArrow" role="status"><span class="ga-arrow">➤</span><span class="ga-label"></span></div>
 <div id="argoBubble" aria-live="polite"></div>
 <div id="npcBubble" aria-live="polite"></div>
-<button id="interactBtn" aria-label="互動">互動</button>
-<button id="jumpBtn" aria-label="跳躍">跳</button>
+<button id="interactBtn" aria-label="互動">💬 互動</button>
+<button id="jumpBtn" aria-label="跳躍">⬆️ 跳</button>
 <div id="bossHud" aria-label="Boss 血條"><div class="bname">火龍阿吉埃拉 Aghyellr</div><div class="bphase" id="bossPhase">Phase 1 ・ 地面威壓</div><div class="bossbars"><div class="bossbar"><div class="bossfill"></div></div><div class="bossbar"><div class="bossfill"></div></div><div class="bossbar"><div class="bossfill"></div></div><div class="bossbar"><div class="bossfill"></div></div></div><div id="bossScore" aria-label="戰鬥計分板"><span>連段 <b id="scCombo">0</b></span><span>命中 <b id="scHits">0</b></span><span>傷害 <b id="scDmg">0</b></span><span>彈反 <b id="scParry">0</b></span><span>用時 <b id="scTime">0:00</b></span></div></div>
 <div id="bossBanner" role="status"><div class="big" id="bossBannerBig">CONGRATULATIONS</div><div class="sub" id="bossBannerSub"></div></div>
-<div id="combatBtns"><button id="btnAttack">揮劍</button><button id="btnDodge">閃避</button><button id="btnParry">彈反</button><button id="btnSwitch">Switch</button></div>
+<div id="combatBtns"><button id="btnAttack">⚔️ 揮劍</button><button id="btnDodge">💨 閃避</button><button id="btnParry">🛡️ 彈反</button><button id="btnSwitch">🔄 Switch</button></div>
 <aside id="odds" aria-label="即時賠率牌">
-  <h2>賠率即情報</h2>
+  <h2>🎲 賠率即情報</h2>
   <p id="matchup">沙灘巨蟹（重甲） vs 熱浪鬣犬（高速）</p>
-  <div class="oddsrow"><button id="betCrab">押巨蟹 <span id="oddsCrab">1.80x</span></button><button id="betHound">押鬣犬 <span id="oddsHound">1.80x</span></button></div>
+  <div class="oddsrow"><button id="betCrab">🦀 押巨蟹 <span id="oddsCrab">1.80x</span></button><button id="betHound">🐕 押鬣犬 <span id="oddsHound">1.80x</span></button></div>
   <p>體驗籌碼：<strong id="chips">500</strong> VC　<span id="betInfo">未下注</span></p>
-  <div class="oddsrow"><button id="anomaly">異常聲浪</button><button id="settle" class="primary">開賽結算</button><button id="redeemVip">兌換 VIP 海灘證（400 VC）</button></div>
+  <div class="oddsrow"><button id="anomaly">📣 異常聲浪</button><button id="settle" class="primary">🏁 開賽結算</button><button id="redeemVip">🎟️ 兌換 VIP 海灘證（400 VC）</button></div>
   <p id="oddsIntel">情報判讀：機關全關，雙方五五波。</p>
   <p id="oddsForecast">下一場機關預告：中央鐵盤升降（絞盤組已就位）</p>
   <p id="oddsNote">讀機關狀態，再下注；彩池抽成 10%。</p>
 </aside>
+<div id="casinoEnter" role="dialog" aria-label="進入賭場"><h2>🎰 進入賭場</h2><div class="row"><button id="casinoEnterHall" class="primary">🚪 進入賭場大廳</button><button id="casinoEnterPanel">🎲 賭場面板</button><button id="casinoEnterCancel">取消</button></div></div>
+<div id="bossEnter" role="dialog" aria-label="龍戰選戰場"><h2>🐉 龍戰</h2><p id="bossEnterNote">選戰場：看台有觀眾助威，塔頂無觀眾、水霧噴發、水溝燙腳。</p><div class="row"><button id="bossEnterEasy" class="primary">🏟️ 看台・EASY</button><button id="bossEnterHard">🗼 塔頂・HARD</button><button id="bossEnterCancel">取消</button></div></div>
 <nav class="bar" aria-label="鬥技場機關">
-  <button data-gimmick="platform">中央鐵盤升降</button>
-  <button data-gimmick="mist">石柱水霧</button>
-  <button data-gimmick="wet">地面灑水</button>
-  <button data-gimmick="gates">雙籠門開啟</button>
-  <button data-gimmick="rain">常夏驟雨</button>
-  <button data-gimmick="sand">風沙</button>
-  <button data-gimmick="daynight">切換夜賽</button>
+  <button data-gimmick="platform">🛗 中央鐵盤升降</button>
+  <button data-gimmick="mist">🌫️ 石柱水霧</button>
+  <button data-gimmick="wet">💧 地面灑水</button>
+  <button data-gimmick="gates">🚪 雙籠門開啟</button>
+  <button data-gimmick="rain">🌦️ 常夏驟雨</button>
+  <button data-gimmick="sand">🌪️ 風沙</button>
+  <button data-gimmick="daynight">🌙 切換夜賽</button>
 </nav>
 
 <script type="module">
 import * as THREE from 'three';
 import { makeTextures } from './textures.js';
-import { buildCasino, buildHouses, buildPalms, buildSea, buildWeather, buildGulls, buildAudience, buildSandstorm, buildChips, buildSky, buildTerraceAvenue, buildBoardwalk, buildHarbourBoats, buildMonsters, applyWeathering, buildLifeTraces, buildGroundingDetails, buildBakedArchitecture, buildLifeProps, buildTerrainTerraces, HOUSE_LAYOUT } from './scenery.js';
+import { DEV_TELEPORTS, parseDevFlag, flyVertical, formatDevHud } from './dev-mode.js';
+import { buildCasino, buildHouses, buildPalms, buildSea, buildWeather, buildGulls, buildAudience, buildSandstorm, buildChips, buildSky, buildTerraceAvenue, buildBoardwalk, buildHarbourBoats, buildMonsters, applyWeathering, buildLifeTraces, buildGroundingDetails, buildBakedArchitecture, buildLifeProps, buildTerrainTerraces, HOUSE_LAYOUT, FRONT_STAIR, PALM_LAYOUT } from './scenery.js';
 import { createFloorLighting } from './lighting.js';
 import { detectPerfTier, createFpsDowngrader, pixelBudgetCap, createFrameStats } from './perf-tier.js';
 import { buildChamber, createChamberStory, CHAMBER_VIEW } from './chamber.js';
@@ -502,14 +551,24 @@ import { createPointerLook, smoothAngle, advanceStride } from './player-controls
 import { createAghyellrBoss, buildAegeanBackdrop } from './boss-aghyellr.js';
 import { TOWER_TOP, toTowerLocal, clampToDeck, towerBehindPillar, createTowerArena, createFader } from './tower-arena.js';
 import { buildFriendlyAnimals } from './friendly-animals.js';
-import { buildTerrain } from './terrain.js';
+import { buildDistant } from './distant.js';
+import { createBootMarks, createBootQueue } from './boot-marks.js';
+import { buildSecondCity, buildPortal, buildFerryBoat, secondCityHeightAt, inSecondCityWalkable, CITY2_COLLIDERS, CITY2_LOOKOUT, CITY2_PORTAL, MAIN_PORTAL, MAIN_PORT, CITY2_PORT, LECTIO_INN, LECTIO_MARKET, LECTIO_LABOUR } from './second-city.js'; // 外圈遠景融合層（與地圖同源 blockout）
+import { buildTribula, tribulaHeightAt, inTribulaWalkable, TRIBULA_COLLIDERS, TRIBULA_RUMOURS } from './tribula.js'; // Tribula 非安全區村落＋傳聞事件
+import { buildWaystation, waystationHeightAt, inWaystationWalkable, WAYSTATION_CIRCLE_COLLIDERS, WAYSTATION_BOX_COLLIDERS, DISCOVERY_POINTS, createDiscoveryRecord } from './waystation.js'; // 山路驛站：舊遠景聚落轉生活功能區＋探索發現紀錄
+import { buildBudHares } from './bud-hare.js'; // 芽角兔（生物庫試接包，懶載入）
+import { buildTerrain, ALLEYS, OUTER_HOUSES } from './terrain.js';
 import { createLifeSkills } from './life-skills.js';
 import { createCasino } from './casino.js';import { createCasinoHall } from './js/world/casino-hall.js';import { HALL_CONFIG } from './js/config.js';let casinoHall = null; // 建立於 casinoSys 之後; 碰撞/互動函式先宣告避免 TDZ
-let hallInside = false; const HALL = { cx: HALL_CONFIG.center[0], cy: HALL_CONFIG.center[1], cz: HALL_CONFIG.center[2], doorZ: HALL_CONFIG.door[2], spawnZ: HALL_CONFIG.center[2] + 6.6 }; // 出生點 local z=7.5：輪盤 collider z 1.7-5.1（pad 後 5.45），舊 z=5 落在碰撞內，分軸移動每步目的地仍 blocked 故固定無法行走; // 大廳地下 cell（y=-80）：原位置落在北脊地形內，地形穿透整間大廳；座標單一來源 HALL_CONFIG
+let hallInside = false; const HALL = { cx: HALL_CONFIG.center[0], cy: HALL_CONFIG.center[1], cz: HALL_CONFIG.center[2], doorZ: HALL_CONFIG.door[2], spawnZ: HALL_CONFIG.center[2] + HALL_CONFIG.spawnLocalZ }; // 出生點 local z=7.5：輪盤 collider z 1.7-5.1（pad 後 5.45），舊 z=5 落在碰撞內，分軸移動每步目的地仍 blocked 故固定無法行走; // 大廳地下 cell（y=-80）：原位置落在北脊地形內，地形穿透整間大廳；座標單一來源 HALL_CONFIG
 import { initSharedProps } from './shared-props.js';
 import { resolveSpatialHit, autoFaceYaw, dodgeVector, attackMoveFactor, dragonPush, clearInput, attachWeaponToRightHand, createInputBuffer, parryGrade, hitFeedback } from './combat-feel.js';
 import { createHitFeel, feelFromBossEvent } from './hit-feel.js';
 import { resolveSwingLock } from './soft-lock.js';
+const bootMarks = createBootMarks(window.__F007_LOADING__?.t0);
+const bootQueue = createBootQueue();
+window.__F007_BOOT_MARKS__ = bootMarks;
+bootMarks.mark('modules-loaded');
 window.__F007_LOADING__?.stage('modules', '建立沃爾普塔場景…');
 
 
@@ -597,9 +656,9 @@ document.querySelector('#app').append(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8fc9de);
-scene.fog = new THREE.Fog(0xc4e2ea, 110, 300);
+scene.fog = new THREE.Fog(0xc4e2ea, 150, 420); // 地圖加大 r84->113，霧同步推遠
 
-const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.8, 600); // 電影鏡頭：基礎 FOV 55（衝刺64／龍戰68動態拉廣）；near 0.8 深度精度，far 600 保天空球
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.8, 1100); // 電影鏡頭：基礎 FOV 55（衝刺64／龍戰68動態拉廣）；near 0.8 深度精度，far 1100 容納外圈遠景 r460
 camera.position.set(28, 9, 86); // 開場低空海面仰角：前景海浪木棧道→鬥技場→賭場圓頂，不用沙盤俯視
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -607,7 +666,7 @@ controls.target.set(0, 8, -20); // 開場望向鬥技場與抬高後的賭場圓
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.495;
 controls.minDistance = 8;
-controls.maxDistance = 160;
+controls.maxDistance = 220;
 
 const lighting = createFloorLighting(renderer, scene, camera, document.querySelector('#lightingBadge'), perfTier);
 
@@ -666,7 +725,19 @@ const seaFx = buildSea(THREE, mat, mesh, scene);
 const skyFx = buildSky(THREE, scene); // 漸層天空球：eco／共用天空載入失敗時的 fallback
 // 共用天空 v0.2：預設跟塔鐘（JST 真實月相／流星雨全塔同步），夜賽以 time.lock 覆寫鎖午夜。
 // mobile tier 預設、eco 停用（eco 亦不載 sky 反射，見 ecoMode 註解）、?sky=off 全關；動態載入失敗 warn 降級漸層天空，燈光不接管（sun/hemi/fog 維持本層）。
-const sharedSky = { sky: null, clock: null, ready: false, failed: false };
+const sharedSky = { sky: null, clock: null, ready: false, failed: false, preset: null, snow: false };
+// ❄️ 雪花濾鏡（DLC 式可選濾鏡）：手動開關、預設關、不綁日期/季節；共用天空 weather 切換。
+function applySnowFilter(on) {
+  sharedSky.snow = !!on;
+  if (sharedSky.ready && sharedSky.preset) {
+    const preset = JSON.parse(JSON.stringify(sharedSky.preset));
+    preset.weather = sharedSky.snow ? { type: 'snow', intensity: 0.7 } : { type: 'clear', intensity: 0 };
+    sharedSky.sky.setPreset(preset);
+  }
+  document.querySelectorAll('[data-snow-filter]').forEach(b => { b.setAttribute('aria-pressed', String(sharedSky.snow)); b.style.background = sharedSky.snow ? '#d9b45b' : '#10201c'; b.style.color = sharedSky.snow ? '#10201c' : '#fff8e6'; });
+  return sharedSky.snow;
+}
+window.__F007_SNOW_FILTER__ = applySnowFilter;
 async function initSharedSky() {
   if (ecoMode || new URLSearchParams(location.search).get('sky') === 'off') return;
   try {
@@ -674,9 +745,11 @@ async function initSharedSky() {
       import('../../shared/sky/sky-core.js'), import('../../shared/sky/sky-render.js')]);
     await loadStarData();
     const preset = await loadPreset('../../shared/sky/presets/floor-007.json');
+    sharedSky.preset = preset;
     sharedSky.clock = new AincradClock();
     sharedSky.sky = new AincradSky({ renderer, scene, camera, preset, quality: 'mobile' });
     sharedSky.ready = true;
+    if (sharedSky.snow) applySnowFilter(true); // 載入前已開雪花：接管後套用
     skyFx.sky.visible = false; // 共用天空接管：隱藏漸層天空球，免遮蓋星空／月相（維護者 PR #337 指出）
     if (state.night) sharedSky.clock.setHours?.(0); // 夜賽鎖定覆寫 provisional
   } catch (err) { sharedSky.failed = true; skyFx.sky.visible = true; console.warn('[floor-007] 共用天空載入失敗，降級漸層天空', err); }
@@ -702,38 +775,171 @@ const sharedGlbMode = new URLSearchParams(location.search).get('sharedGlb') || '
 const sharedProps = initSharedProps(scene, { eco: ecoMode, getChamber: () => chamberFx.group, sharedGlb: sharedGlbMode }); // 共用 glb 延後載入，eco 跳過，失敗 warn 降級
 buildLifeTraces(THREE, mat, tex, mesh, scene); // 招牌／菜單／木箱酒桶等生活痕跡（批次化）
 const monsters = buildMonsters(THREE, mat, mesh, scene); // 巨蟹 vs 鬣犬入場對峙
-const grounding = buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBaker); // 懸鏈線彩旗＋腳底陰影貼花（接地 B 包）
 buildBakedArchitecture(THREE, scene, createGeometryBaker); // baker 手刻：石塊牆／拱肋／條紋棚／屋簷線腳（合併 1 draw call）
 buildLifeProps(THREE, scene, createGeometryBaker); // 生活小物：窗框／花盆／門階／曬衣繩／牆腳污漬（烘焙合併）
 buildTerrainTerraces(THREE, mat, mesh, scene, createGeometryBaker); // 三層高差：護岸石階＋台地環＋賭場台階
 // 地形場：脊線→排水→沉積→裂縫，heightAt 單一真相源；核心台地壓平不動玩法。
+bootMarks.mark('buildTerrain-start');
 const terrainFx = buildTerrain(THREE, scene, {
   eco: ecoMode,
   debugField: new URLSearchParams(location.search).get('terrain'),
 });
-window.__f007Terrain = terrainFx; // 驗收用：seed／heightAt／stats
-const backdrop = buildAegeanBackdrop(THREE, scene, { eco: ecoMode, heightAt: terrainFx.heightAt }); // world-map 遠景：迷宮塔／樹宮／特里布拉／萊克西奧／草原丘陵（可玩區外、零碰撞；道路分段貼地）
+bootMarks.mark('buildTerrain-end');
+const cachedTerrainHeightAt = (() => { const cache = new Map(); const raw = terrainFx.heightAt; return (x, z) => { const k = x + ',' + z; let h = cache.get(k); if (h === undefined) { if (cache.size > 8192) cache.clear(); h = raw(x, z); cache.set(k, h); } return h; }; })(); window.__f007Terrain = terrainFx; // heightAt 快取包裝：每幀同座標多次呼叫只算一次（精確座標鍵、值不變、上限清空防無界成長）；驗收用：seed／heightAt／stats
+// Lectio 萊克西奧主城（維護者拍板擴可走世界）：海岸山城＋盤山路＋傳送門/渡船雙向；instanced 合批，calls 增量小。
+const secondCity = buildSecondCity(THREE, scene, { eco: ecoMode, mainHeightAt: cachedTerrainHeightAt,
+  scheduler: (fn) => bootQueue.push(function* () { fn(); yield; }) }); // 分批建構：boot generator 佇列，runBoot 預算推進
+bootMarks.mark('secondCity-end');
+// Tribula 特里布拉（西北非安全區村落）：步行之字山路抵達、無傳送門；傳聞事件純敘事。
+const tribula = buildTribula(THREE, scene, { eco: ecoMode, mainHeightAt: cachedTerrainHeightAt });
+bootMarks.mark('tribula-end');
+// 山路驛站：之字山路旁舊遠景藍白圓屋群轉生活功能區（主屋休息/水井/補給棚/路牌/探索）
+const waystation = buildWaystation(THREE, scene, { eco: ecoMode, mainHeightAt: cachedTerrainHeightAt });
+bootMarks.mark('waystation-end');
+const discovery = createDiscoveryRecord((() => { try { return localStorage; } catch { return null; } })());
+const mainPortal = buildPortal(THREE, MAIN_PORTAL.x, 0.4, MAIN_PORTAL.z, Math.PI / 2); // 出生點東側，不擋出生朝向/移動
+scene.add(mainPortal);
+{ // 主城南岸港口：碼頭西伸入海灣（出生棧道西側，不擋出生）＋渡船停泊
+  const pier = new THREE.Mesh(new THREE.BoxGeometry(5, 1, 22), new THREE.MeshStandardMaterial({ color: 0x9a7a54, roughness: .95 }));
+  pier.position.set(MAIN_PORT.x, .5, 70); pier.receiveShadow = true; scene.add(pier);
+  scene.add(buildFerryBoat(THREE, MAIN_PORT.boat[0], -0.2, MAIN_PORT.boat[1], 0.15));
+}
+function teleportTo(x, z, yaw, msg) {
+  bootQueue.drain(); secondCity.ensureBuilt(); // 未建區傳送前同步補完，碰撞先行＋幾何不缺席
+  explore.pos.set(x, 1.7 + Math.max(0, secondCityHeightAt(x, z)), z);
+  explore.yaw = yaw; explore.vy = 0; explore.jumpY = 0; explore.grounded = true; camSnap = true;
+  setStatus(msg); beep(660, .18);
+}
+const grounding = buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBaker,
+  terrainFx.densityPlacements.map((b) => [b.x, b.z, b.w * .62, b.d * .62])); // 貼花跟外圈房屋搬（舊版房屋無貼花）
+const backdrop = buildAegeanBackdrop(THREE, scene, { eco: ecoMode, heightAt: cachedTerrainHeightAt }); // world-map 遠景：迷宮塔／樹宮／特里布拉／萊克西奧／草原丘陵（可玩區外、零碰撞；道路分段貼地）
 backdrop.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); // 遠景 LOD：靜態矩陣不逐幀更新
-const ground = mesh(new THREE.CircleGeometry(73, 72), mat.beach, 0, -0.08, 0); // 沙面縮至護岸外緣（82→73），與海面北緣z=70只重疊護岸下、不再大面積互穿
+let distant = { setHaze() {}, stats: { calls: 0, tris: 0 } };
+fetch('./blockout.json').then((r) => r.json()).catch(() => null).then((blockout) => {
+  distant = buildDistant(THREE, scene, { eco: ecoMode, blockout });
+  distant.setHaze(scene.fog.color);
+});
+const budHares = buildBudHares(scene, { eco: ecoMode, heightAt: cachedTerrainHeightAt }); // 芽角兔 2 隻懶載入，eco 不載
+const MAP_R = 113; // 地圖加大：可玩半徑 84->113（面積約 +81%），核心賭場/鬥技場座標不動，周邊拉開
+const ground = mesh(new THREE.CircleGeometry(99, 96), mat.beach, 0, -0.08, 0); // 沙面擴至新外圈
 ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
 // 石地廣場環：城區地面以石地為主，沙只留外圈海濱，降低沙漠佔比。
-const plaza = mesh(new THREE.RingGeometry(44.5, 68, 72), mat.stone, 0, 0.1, 0); // 與ground高差0.03→0.10，消除整片Z-fighting
+const plaza = mesh(new THREE.RingGeometry(44.5, 92, 96), mat.stone, 0, 0.1, 0); // 石地廣場外擴 68->92
+const promenade = mesh(new THREE.RingGeometry(92, 99, 96), mat.white, 0, 0.12, 0); // 外圈環形步道
+promenade.rotation.x = -Math.PI / 2; promenade.castShadow = false;
 plaza.rotation.x = -Math.PI / 2; plaza.castShadow = false;
-
+// 道路結構（分級：主大道 → 環路 → 放射連接道 → 房屋間巷弄）：
+// 主大道北段為既有迎賓大道高台（12m＋藍中軸），此處補南北入口銜接段；
+// 環路兩圈、放射道 6 條、巷弄 6 條折線穿房屋帶接外圈步道（無斷頭），
+// 房屋門前踏台接地面路網。全部合併單一幾何 1 draw call，頂點色分級
+// （主道最亮 → 巷弄最淡），材質同外圈步道灰泥、不新增貼圖；
+// 半徑/角度/巷線讀 ALLEYS 單一真相源（地圖/audit 共用）。只鋪面零碰撞；
+// 南北軸線地面連續可走，軸線上不放物件的既有規則不變。
+{
+  const GRADE = { main: 0xffffff, ring: 0xf3ead6, spoke: 0xe6d9bd, lane: 0xd8c6a4, apron: 0xe2d4b8 };
+  const parts = [];
+  const push = (geo, color, x, z, rotY = 0, y = 0.14) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    g.applyMatrix4(new THREE.Matrix4().makeRotationX(-Math.PI / 2));
+    if (rotY) g.applyMatrix4(new THREE.Matrix4().makeRotationY(rotY));
+    g.applyMatrix4(new THREE.Matrix4().makeTranslation(x, y, z));
+    const c = new THREE.Color(color), n = g.attributes.position.count;
+    const carr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { carr[i * 3] = c.r; carr[i * 3 + 1] = c.g; carr[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(carr, 3));
+    parts.push(g);
+  };
+  const strip = (ax, az, bx, bz, width, color, y = 0.14) => {
+    const len = Math.hypot(bx - ax, bz - az), a = Math.atan2(bz - az, bx - ax);
+    const geo = new THREE.PlaneGeometry(width, len);
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * len / width);
+    push(geo, color, (ax + bx) / 2, (az + bz) / 2, -a - Math.PI / 2, y);
+  };
+  // 主大道銜接段（南北軸，寬 8m 最醒目；南段攤位立面朝主街）
+  strip(0, ALLEYS.mainSouthZ[0], 0, ALLEYS.mainSouthZ[1], ALLEYS.mainWidth, GRADE.main, 0.15);
+  strip(0, ALLEYS.mainNorthZ[0], 0, ALLEYS.mainNorthZ[1], ALLEYS.mainWidth, GRADE.main, 0.15);
+  // 環路兩圈
+  push(new THREE.RingGeometry(ALLEYS.inner.r0, ALLEYS.inner.r1, 96), GRADE.ring, 0, 0);
+  push(new THREE.RingGeometry(ALLEYS.outer.r0, ALLEYS.outer.r1, 96), GRADE.ring, 0, 0);
+  // 放射連接道（內圈環路 → 外圈環路）
+  for (const deg of ALLEYS.spokesDeg) {
+    const a = deg * Math.PI / 180;
+    strip(Math.cos(a) * ALLEYS.inner.r0, Math.sin(a) * ALLEYS.inner.r0,
+      Math.cos(a) * ALLEYS.outer.r1, Math.sin(a) * ALLEYS.outer.r1, ALLEYS.spokeWidth, GRADE.spoke);
+  }
+  // 巷弄（外圈環路 → 穿房屋帶 → 外圈步道，折角圓盤接順）
+  const bendPts = [];
+  for (const lane of ALLEYS.lanes) {
+    for (let i = 0; i < lane.length - 1; i++)
+      strip(lane[i][0], lane[i][1], lane[i + 1][0], lane[i + 1][1], ALLEYS.laneWidth, GRADE.lane, 0.135);
+    for (let i = 1; i < lane.length - 1; i++) {
+      push(new THREE.CircleGeometry(ALLEYS.laneWidth / 2, 12), GRADE.lane, lane[i][0], lane[i][1], 0, 0.135);
+      bendPts.push(lane[i]);
+    }
+  }
+  // 房屋門前踏台（立面朝場心，踏台接地面路網）
+  for (const [hx, hz] of [...OUTER_HOUSES, ...HOUSE_LAYOUT.map((h) => [h.x, h.z])]) {
+    const r = Math.hypot(hx, hz), ux = -hx / r, uz = -hz / r, a = Math.atan2(uz, ux);
+    push(new THREE.PlaneGeometry(2.6, 2.4), GRADE.apron, hx + ux * 4.1, hz + uz * 4.1, -a - Math.PI / 2, 0.145);
+  }
+  const total = parts.reduce((n, g) => n + g.attributes.position.count, 0);
+  const merged = new THREE.BufferGeometry();
+  for (const attr of ['position', 'normal', 'uv', 'color']) {
+    const itemSize = parts[0].attributes[attr].itemSize;
+    const arr = new Float32Array(total * itemSize); let off = 0;
+    for (const g of parts) { arr.set(g.attributes[attr].array, off); off += g.attributes[attr].array.length; }
+    merged.setAttribute(attr, new THREE.BufferAttribute(arr, itemSize));
+  }
+  merged.computeBoundingSphere();
+  const roadMat = mat.white.clone(); roadMat.vertexColors = true;
+  const alleys = new THREE.Mesh(merged, roadMat);
+  alleys.name = 'alleys'; alleys.castShadow = false; alleys.receiveShadow = true;
+  alleys.userData.noMerge = true; // 已是單一合併幾何，不進靜態合批二次處理
+  scene.add(alleys);
+  // 巷弄轉角生活痕跡：木箱與燈籠交替沿巷邊放（批次各 1 call，不擋巷寬）
+  const dummy = new THREE.Object3D();
+  const crates = bendPts.filter((_, i) => i % 2 === 0), lanterns = bendPts.filter((_, i) => i % 2 === 1);
+  const crateIM = new THREE.InstancedMesh(new THREE.BoxGeometry(.75, .75, .75), mat.trunk, crates.length);
+  crates.forEach(([x, z], i) => {
+    dummy.position.set(x + 1.55, .38, z + .4); dummy.rotation.set(0, i * .7, 0); dummy.scale.setScalar(1);
+    dummy.updateMatrix(); crateIM.setMatrixAt(i, dummy.matrix);
+  });
+  crateIM.castShadow = true; crateIM.receiveShadow = true; scene.add(crateIM);
+  const lanternIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.17, .22, .5, 8),
+    new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xff9f1c, emissiveIntensity: .55, roughness: .6 }), lanterns.length);
+  lanterns.forEach(([x, z], i) => {
+    dummy.position.set(x - 1.55, .3, z - .4); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); // 落地石燈籠
+    dummy.updateMatrix(); lanternIM.setMatrixAt(i, dummy.matrix);
+  });
+  scene.add(lanternIM);
+}
 // 鬥技場：Ø42m 戰鬥面、三層看台、外圈水溝。
 const arena = new THREE.Group(); scene.add(arena);
 const floor = mesh(new THREE.CircleGeometry(21, 72), mat.arenaSand, 0, 0.02, 0, arena);
 floor.rotation.x = -Math.PI / 2;
 const ditch = mesh(new THREE.RingGeometry(21, 23.2, 72), mat.water, 0, 0.06, 0, arena);
 ditch.rotation.x = -Math.PI / 2;
+// 鬥技場兩半圓：東／西半圓看台，中間南北通道（| 通道 |），入口只在南北兩端。
+// RingGeometry 角度映射 (cos,sin)->(x,-z)；Cylinder 映射 x=sin,z=cos。通道半寬約 5m。
+const STAND_GAP = .14;
 for (let tier = 0; tier < 3; tier++) {
   const r = 25 + tier * 3.4;
-  mesh(new THREE.CylinderGeometry(r + 1.7, r + 1.7, 1.15, 72, 1, true), mat.stone, 0, 1 + tier * 1.25, 0, arena);
-  const tread = mesh(new THREE.RingGeometry(r, r + 3.4, 72), mat.stone, 0, 1.58 + tier * 1.25, 0, arena);
-  tread.rotation.x = -Math.PI / 2;
+  for (let q = 0; q < 2; q++) {
+    const a0 = q * Math.PI + STAND_GAP, len = Math.PI - STAND_GAP * 2;
+    mesh(new THREE.CylinderGeometry(r + 1.7, r + 1.7, 1.15, 28, 1, true, a0, len), mat.stone, 0, 1 + tier * 1.25, 0, arena);
+    const tread = mesh(new THREE.RingGeometry(r, r + 3.4, 28, 1, -a0 - len, len), mat.stone, 0, 1.58 + tier * 1.25, 0, arena);
+    tread.rotation.x = -Math.PI / 2;
+  }
 }
-// 八個放射出口：拱門框＋藍頂。
-for (let i = 0; i < 8; i++) {
+// 入口上下方清空：南北通道兩端不放門框／前庭／拱門，只留跨水溝橋板（貼地）。
+for (const q of [0, 2]) {
+  const a = q * Math.PI / 2, dx = Math.sin(a), dz = Math.cos(a);
+  const bridge = mesh(new THREE.BoxGeometry(4.6, .22, 4.4), mat.wood ?? mat.stone, dx * 22.1, .32, dz * 22.1, arena);
+  bridge.rotation.y = a;
+}
+// 放射拱門只留四斜角：東／西是半圓看台本體、南北是入口通道，軸線上不放東西。
+for (let i = 1; i < 8; i += 2) {
   const a = i / 8 * Math.PI * 2;
   const g = new THREE.Group();
   g.position.set(Math.cos(a) * 36, 0, Math.sin(a) * 36);
@@ -754,11 +960,12 @@ for (let i = 0; i < 8; i++) {
 }
 
 // 大賭場改造（scenery.js）＋聖托里尼白屋＋棕櫚。
-const { group: casino, crystalLights } = buildCasino(THREE, mat, mesh);
+const { group: casino, crystalLights, crystalFx } = buildCasino(THREE, mat, mesh);
 scene.add(casino);
 // 飛行點擊 proxy：只 raycast 一個不可見八角柱，不掃賭場群組全部 mesh（點擊卡頓修復）
-const casinoProxy = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 18, 8), new THREE.MeshBasicMaterial({ visible: false }));
-casinoProxy.position.set(0, 9, -58); casinoProxy.name = 'casino-click-proxy'; scene.add(casinoProxy);
+const casinoProxy = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 18, 8), new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })); // DoubleSide：鏡頭在 proxy 內時背面不被剔除
+casinoProxy.position.set(0, 9, -78); casinoProxy.name = 'casino-click-proxy'; casinoProxy.userData.pickProxy = true; // material invisible、object visible：rayHit 不可因 visible 檢查擋 proxy
+scene.add(casinoProxy);
 buildHouses(THREE, mat, mesh, scene);
 const palms = buildPalms(THREE, mat, mesh, scene); // 統一風場驅動葉片 shader
 const weather = buildWeather(THREE, mesh, scene);
@@ -794,7 +1001,7 @@ const gates = [];
 for (let i = 0; i < 4; i++) {
   const a = i * Math.PI / 2;
   const gate = new THREE.Group();
-  gate.position.set(Math.cos(a) * 20.2, 0, Math.sin(a) * 20.2);
+  gate.position.set(Math.cos(a) * 20.2, 2.7, Math.sin(a) * 20.2); // 籠門升起開啟：四入口直通鬥技場面，唔擋玩家
   gate.rotation.y = -a + Math.PI / 2;
   const bars = new THREE.InstancedMesh(new THREE.CylinderGeometry(.07, .07, 4.6, 8), mat.iron, 9);
   { const d = new THREE.Object3D(); for (let bar = -4; bar <= 4; bar++) { d.position.set(bar * .55, 2.3, 0); d.updateMatrix(); bars.setMatrixAt(bar + 4, d.matrix); } }
@@ -850,7 +1057,7 @@ function applyChamberState(open) {
   chamber.visible = open;
   controls.maxPolarAngle = open ? Math.PI * .85 : Math.PI * .495;
   controls.minDistance = open ? 3 : 8;
-  controls.maxDistance = open ? 10 : 160; // 密室內鎖拉遠距離，避免鏡頭退出牆外穿幫
+  controls.maxDistance = open ? 10 : 220; // 密室內鎖拉遠距離，避免鏡頭退出牆外穿幫
   if (typeof window !== 'undefined' && window.__F007_SHARED__) window.__F007_SHARED__.chamber = open;
 }
 function toggleChamber(force) {
@@ -897,8 +1104,44 @@ function claimChipBox() {
 }
 
 const raycaster = new THREE.Raycaster();
+raycaster.far = 600; // 對齊 camera.far：鳥瞰/軌道最遠點擊距離約185m，220餘裕太薄（proof機位285m會擋）；粗篩已擋遠景成本
+// 粗篩：先以世界包圍球對射線距離篩掉不可能命中的物件，再做三角形級 intersect。
+// 等價性：包圍球未被射線穿過的物件不可能命中，跳過不改變結果（優先序不變）。
+const _pickSphere = new THREE.Sphere(), _pickCenter = new THREE.Vector3();
+function rayHit(objects) {
+  const near = [];
+  for (const o of objects) {
+    if (!o || (o.visible === false && !o.userData?.pickProxy)) continue;
+    o.updateWorldMatrix(true, false);
+    const g = o.geometry;
+    if (g) {
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      _pickSphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+      if (!raycaster.ray.intersectsSphere(_pickSphere)) continue;
+    } else {
+      o.getWorldPosition(_pickCenter);
+      if (raycaster.ray.distanceToPoint(_pickCenter) > 4) continue;
+    }
+    near.push(o);
+  }
+  return near.length > 0 && raycaster.intersectObjects(near, false).length > 0;
+}
 let pointerStart = null;
 renderer.domElement.addEventListener('pointerdown', (event) => {
+  // 預建條件：飛行/軌道點中賭場 proxy，或步行已接近正門（<18m）才預建；
+  // 任意 pointerdown（運鏡拖曳/點別處）不觸發同步建構，idle 預建仍作保底。
+  if (!hallInside && !chamberOpen && !casinoHall) {
+    let wantHall = false;
+    if (explore.on) wantHall = Math.hypot(explore.pos.x - HALL.cx, explore.pos.z - HALL.doorZ) < 18;
+    else {
+      const rect = renderer.domElement.getBoundingClientRect();
+      raycaster.setFromCamera(new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1), camera);
+      wantHall = rayHit([casinoProxy]);
+    }
+    if (wantHall) ensureHall().catch(() => {});
+  }
   pointerStart = { x: event.clientX, y: event.clientY, t: performance.now(), id: event.pointerId };
 });
 renderer.domElement.addEventListener('pointercancel', () => { pointerStart = null; });
@@ -915,14 +1158,14 @@ renderer.domElement.addEventListener('pointerup', (event) => {
   );
   raycaster.setFromCamera(ndc, camera);
   if (chamberOpen) {
-    if (raycaster.intersectObjects([chipBox, chipBoxLid]).length) { claimChipBox(); return; }
-    if (spiceCrate && raycaster.intersectObjects([spiceCrate]).length) { takeSpiceDeal(); return; }
-    if (raycaster.intersectObjects(dyeBarrels).length) { setStatus(chamberStory.inspectDye()); beep(520, .2); return; }
-    if (raycaster.intersectObjects([ledger]).length) { setStatus(chamberStory.inspectLedger()); beep(620, .2); return; }
+    if (rayHit([chipBox, chipBoxLid])) { claimChipBox(); return; }
+    if (spiceCrate && rayHit([spiceCrate])) { takeSpiceDeal(); return; }
+    if (rayHit(dyeBarrels)) { setStatus(chamberStory.inspectDye()); beep(520, .2); return; }
+    if (rayHit([ledger])) { setStatus(chamberStory.inspectLedger()); beep(620, .2); return; }
   }
-  if (!chamberOpen && raycaster.intersectObjects([hatch, hatchRing, secretCrystal]).length) { toggleChamber(true); return; }
+  if (!chamberOpen && rayHit([hatch, hatchRing, secretCrystal])) { toggleChamber(true); return; }
   // 飛行／軌道模式點賭場建築直接進大廳：進廳原本只綁步行 explore.on 的 E 互動，飛行點了沒反應（2026-12-17 用戶親測）
-  if (!explore.on && !hallInside && !chamberOpen && raycaster.intersectObject(casinoProxy, false).length) { setExplore(true); hallTeleport([HALL.cx, HALL.cy + 1, HALL.spawnZ], 0, '已進入賭場大廳', true); }
+  if (!explore.on && !hallInside && !chamberOpen && rayHit([casinoProxy])) { enterCasinoHall(); }
 });
 addEventListener('keydown', (event) => {
   if (casinoSys?.isOpen()) return;
@@ -934,6 +1177,26 @@ addEventListener('keydown', (event) => {
 // ---- 散步模式（explore）：第一人稱 WASD／方向鍵＋拖曳環視＋碰撞 ----
 // 碰撞：鬥技場環牆（南北大道缺口可入）、大賭場圓體、石柱與棕櫚圓體；手機拖曳環視、雙擊前進。
 let inTower = false; // 塔頂龍戰模式：碰撞／地面高度／聲景切換（tower-arena.js）
+const DEV = parseDevFlag(location.search);
+const devState = { fly: false, flyY: 0, fps: 0 };
+if (DEV) {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;background:rgba(0,0,0,.65);color:#7CFC00;font:12px monospace;padding:8px;border-radius:8px';
+  d.innerHTML = '<div id=devLine>DEV</div>'
+    + DEV_TELEPORTS.map(t => `<button data-dev-tp="${t.id}" style="margin:2px;min-height:32px">${t.label}</button>`).join('')
+    + '<button id=devFly style="margin:2px;min-height:32px">✈️ 飛行 F</button>';
+  document.body.appendChild(d);
+  d.querySelectorAll('[data-dev-tp]').forEach(b => b.onclick = () => {
+    const t = DEV_TELEPORTS.find(x => x.id === b.dataset.devTp);
+    explore.on = true;
+    explore.pos.set(t.x, explore.pos.y, t.z);
+    devState.flyY = 0;
+  });
+  d.querySelector('#devFly').onclick = () => devState.fly = !devState.fly;
+  addEventListener('keydown', e => {
+    if (e.code === 'KeyF') devState.fly = !devState.fly;
+  });
+}
 const explore = { on: false, yaw: 0, pitch: -.04, keys: new Set(), pos: new THREE.Vector3(0, 2.1, 58), lastDist: 0, turnBank: 0, vy: 0, jumpY: 0, grounded: true };
 // 跳躍物理：起跳速度由目標高度反推 v=sqrt(2gh)，g=18 手感較俐落，最高約 1.2m、滯空約 0.73s。
 const JUMP = { gravity: 18, height: 1.2, get v0() { return Math.sqrt(2 * this.gravity * this.height); } };
@@ -953,18 +1216,27 @@ let bossIntroTimer = 0, introShook = false, introTargetFov = 68; // 登場 FOV �
 const introLookTarget = new THREE.Vector3(), introCamTarget = new THREE.Vector3();
 // 第二階段碰撞：圓體＋AABB 雙型，涵蓋賭場、白屋、拱門柱、環境件、怪物與 NPC。
 const colliders = [
-  { x: 0, z: -58, r: 13.2 },
+  { x: 0, z: -78, r: 13.2 },
   ...pillars.map(pl => ({ x: pl.position.x, z: pl.position.z, r: 1.25 })),
-  ...[[-34,38],[34,38],[-46,22],[46,22],[-28,48],[28,48],[-52,40],[52,40]].map(([x,z]) => ({ x, z, r: .8 })),
-  { x: 0, z: 44, r: 2.3 },            // 南廣場噴泉
-  { x: -12, z: -38, r: 1.9 }, { x: -7, z: 44, r: 1.9 }, { x: 12.5, z: -38, r: 1.8 }, // 長椅／推車
+  ...PALM_LAYOUT.map(([x, z]) => ({ x, z, r: .8 })), // 棕櫚碰撞讀 PALM_LAYOUT，搬家自動跟
+  { x: 16, z: 46, r: 3.4 },           // 南廣場噴泉移離南入口軸線（入口上下方清空）
+  { x: -12, z: -38, r: 1.9 }, { x: -14, z: 46, r: 1.9 }, { x: 12.5, z: -38, r: 1.8 }, // 長椅／推車
   { x: -8.5, z: 0, r: 2.6 }, { x: 8.5, z: 0, r: 2.4 },   // 巨蟹／鬣犬
   { x: 0, z: 0, r: 5.4 }              // 中央鐵盤
 ];
 // 白屋 AABB：共用 HOUSE_LAYOUT，依旋轉角算軸對齊包圍盒半寬。
 const boxColliders = HOUSE_LAYOUT.map(hse => ({ x: hse.x, z: hse.z, hw: hse.w / 2 + .4, hd: hse.d / 2 + .4, ry: hse.ry })); // OBB 貼合旋轉建模，不再撐成軸對齊正方形
-// 八出口拱門雙柱圓體（缺口中央可通行）。
-for (let i = 0; i < 8; i++) {
+// 外圈房子 OBB：terrain densityPlacements 同步（舊內圈房子無碰撞可穿，移外圈一併補）。
+for (const b of terrainFx.densityPlacements) boxColliders.push({ x: b.x, z: b.z, hw: b.w / 2 + .4, hd: b.d / 2 + .4, ry: b.rot });
+// 圈內市集攤位 OBB：terrain stallPlacements 同步，攤位唔可穿（南排中央留通道）。
+for (const b of terrainFx.stallPlacements ?? []) boxColliders.push({ x: b.x, z: b.z, hw: b.w / 2 + .15, hd: b.d / 2 + .15, ry: b.rot });
+boxColliders.push(...CITY2_COLLIDERS); // Lectio 40 棟 OBB
+boxColliders.push(...TRIBULA_COLLIDERS); // Tribula 民宅/教堂/廢屋/井 OBB
+boxColliders.push(...WAYSTATION_BOX_COLLIDERS); // 驛站補給棚/觀景長椅 OBB
+colliders.push(...WAYSTATION_CIRCLE_COLLIDERS); // 驛站主屋/水井/路牌＋骸骨頭骨圓體
+colliders.push({ x: CITY2_LOOKOUT.x, z: CITY2_LOOKOUT.z, r: CITY2_LOOKOUT.r });
+// 四斜角拱門雙柱圓體（跟拱門幾何同步，南北入口軸線無碰撞物）。
+for (let i = 1; i < 8; i += 2) {
   const a = i / 8 * Math.PI * 2, cx = Math.cos(a) * 36, cz = Math.sin(a) * 36;
   const px = -Math.sin(a), pz = Math.cos(a);
   colliders.push({ x: cx + px * 2.1, z: cz + pz * 2.1, r: .85 }, { x: cx - px * 2.1, z: cz - pz * 2.1, r: .85 });
@@ -974,7 +1246,13 @@ const chamberColliders = [ // 密室世界座標（group 0,-14,-40）
   { x: 9.6, z: -45.8, r: 2.2 }, { x: 9.6, z: -39.8, r: 2.2 },
   { x: -9, z: -46, r: 1 }, { x: 9, z: -46, r: 1 }, { x: -9, z: -34, r: 1 }, { x: 9, z: -34, r: 1 }
 ];
-function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) < 13 && Math.abs(z - HALL.cz) < 10) { if (!casinoHall) return true; /* 大廳延後建立：未建好前室內視為不可走，進場走 ensureHall 傳送 */ const lx = x - HALL.cx, lz = z - HALL.cz; /* colliders 與室內界限皆大廳本地座標，x/z 都要減中心（cx 目前為 0 也不可省，中心一移就錯位） */ if (Math.abs(lx) > 12.15 - pad || Math.abs(lz) > 9.15 - pad) return true; for (const c of casinoHall.colliders ?? []) { if (c.shape === 'circle') { if (Math.hypot(lx - c.x, lz - c.z) < c.r + pad) return true; } else if (c.shape === 'obb') { const dx = lx - c.x, dz = lz - c.z, co = Math.cos(-c.ry), si = Math.sin(-c.ry); if (Math.abs(dx * co - dz * si) < c.hw + pad && Math.abs(dx * si + dz * co) < c.hd + pad) return true; } else if (lx > c.min[0] - pad && lx < c.max[0] + pad && lz > c.min[2] - pad && lz < c.max[2] + pad) return true; } return false; }
+// 賭場正面樓梯地面高度：南端大道面 y.55 直上高台 y4，線性貼合 18 級石階（每級 .19m）。
+function frontStairGroundY(x, z) {
+  if (Math.abs(x) > FRONT_STAIR.halfW || z > FRONT_STAIR.zBottom || z < FRONT_STAIR.zTop) return null;
+  const t = (FRONT_STAIR.zBottom - z) / (FRONT_STAIR.zBottom - FRONT_STAIR.zTop);
+  return FRONT_STAIR.baseY + t * (FRONT_STAIR.topY - FRONT_STAIR.baseY);
+}
+function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) < 13 && Math.abs(z - HALL.cz) < 10) { if (!casinoHall) return true; /* 大廳延後建立：未建好前室內視為不可走，進場走 ensureHall 傳送 */ const lx = x - HALL.cx, lz = z - HALL.cz; /* colliders 與室內界限皆大廳本地座標，x/z 都要減中心（cx 目前為 0 也不可省，中心一移就錯位） */ if (Math.abs(lx) > HALL_CONFIG.size.w / 2 - HALL_CONFIG.boundsInset - pad || Math.abs(lz) > HALL_CONFIG.size.d / 2 - HALL_CONFIG.boundsInset - pad) return true; for (const c of casinoHall.colliders ?? []) { if (c.shape === 'circle') { if (Math.hypot(lx - c.x, lz - c.z) < c.r + pad) return true; } else if (c.shape === 'obb') { const dx = lx - c.x, dz = lz - c.z, co = Math.cos(-c.ry), si = Math.sin(-c.ry); if (Math.abs(dx * co - dz * si) < c.hw + pad && Math.abs(dx * si + dz * co) < c.hd + pad) return true; } else if (lx > c.min[0] - pad && lx < c.max[0] + pad && lz > c.min[2] - pad && lz < c.max[2] + pad) return true; } return false; }
   if (inTower) { // 塔頂只有四石柱圓體（本地座標換算）
     const lp = toTowerLocal({ x, z });
     return TOWER_TOP.pillars.some(pl => Math.hypot(lp.x - pl.x, lp.z - pl.z) < pl.r + .25 + pad);
@@ -983,9 +1261,23 @@ function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) <
     if (x < -11.6 || x > 11.6 || z < -48.6 || z > -31.2) return true;
     return chamberColliders.some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad);
   }
+  // 賭場正面樓梯：樓梯全寬 (halfW 4.5) 通行到高台頂門面，兩側欄牆擋側面入中段；
+  // 舊走廊只開 |x|<2.3，樓梯頂兩側成隱形牆。門面 z-66.15 仍封，唔穿門破圖。
+  if (Math.abs(x) < FRONT_STAIR.halfW && z < -63.1 && z > -66.15) return false;
+  if (z <= FRONT_STAIR.zBottom + .2 && z >= FRONT_STAIR.zTop - .2
+    && Math.abs(x) > FRONT_STAIR.halfW - pad && Math.abs(x) < FRONT_STAIR.halfW + .75 + pad) return true;
+  // 高台本體 (x±15, z-92..-64) 碰撞：唔可由側面穿入高台；北橋走廊 (|x|<2.3) 除外。
+  if (Math.abs(x) < 15.35 && z < -63.65 && z > -92.35 && !(Math.abs(x) < FRONT_STAIR.halfW && z > -66.15)) return true;
   if (colliders.some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad)) return true;
   if (boxColliders.some(b => { const dx = x - b.x, dz = z - b.z, co = Math.cos(-b.ry), si = Math.sin(-b.ry); return Math.abs(dx * co - dz * si) < b.hw + pad && Math.abs(dx * si + dz * co) < b.hd + pad; })) return true;
-  return typeof NPCS !== 'undefined' && NPCS.some(n => Math.hypot(x - n.x, z - n.z) < .75 + pad);
+  return (typeof VILLAGERS !== 'undefined' && VILLAGERS.people.some(n => Math.hypot(x - n.x, z - n.z) < .55 + pad)) || (typeof NPCS !== 'undefined' && NPCS.some(n => Math.hypot(x - n.x, z - n.z) < .75 + pad)) || Math.hypot(x - 6.8, z + 59.5) < .75 + pad; // 情報販子Elias Vane同其他 NPC 一樣有碰撞
+}
+let boundaryHintAt = -Infinity;
+function hintMapBoundary() { // 地圖外圍邊界 (r113)：撞界提示，4 秒節流唔刷屏
+  const now = performance.now();
+  if (now - boundaryHintAt < 4000) return;
+  boundaryHintAt = now;
+  setStatus('🧭 前面的區域，以後再來探索吧！（Lectio 走東北之字山路/傳送門/渡船，山路旁有驛站可休息；Tribula 走西北山路，非安全區）');
 }
 function exploreBlocked(x, z) {
   if (inTower) { // 護欄內活動，不出塔頂面
@@ -994,14 +1286,23 @@ function exploreBlocked(x, z) {
   }
   if (hallInside && Math.abs(x - HALL.cx) < 13 && Math.abs(z - HALL.cz) < 10) return pointBlocked(x, z, .35); if (chamberOpen) return pointBlocked(x, z, .35);
   const r = Math.hypot(x, z);
-  if (r > 84) return true;
-  const inRing = r > 20.4 && r < 37.2;
-  const avenueGap = Math.abs(x) < 5.2 && z < -18;
-  const southGap = Math.abs(x) < 4.2 && z > 18;
-  if (inRing && !avenueGap && !southGap) return true;
+  if (r > MAP_R && !inSecondCityWalkable(x, z) && !inTribulaWalkable(x, z) && !inWaystationWalkable(x, z)) return true; // Lectio 之字路＋Tribula 山路＋驛站支路擴可走
+  // 看台帶 (r24.6-35.6) 只擋兩半圓看台本體，中間南北通道 |x|<3.6 通行；
+  // 水溝/看台後/拱門圈唔再整圈隱形牆封死，睇得到嘅空間入得到。
+  const inStands = r > 24.6 && r < 35.6;
+  const entrance = Math.abs(x) < 3.6; // 兩半圓中間南北通道，東／西看台連續無入口
+  if (inStands && !entrance) return true;
   return pointBlocked(x, z, .35);
 }
+function forceExitHall() { // 視角/步行切換離廳也要清：否則 hallInside 殘留、戶外快照不還原、calls 疊加
+  if (!hallInside) return;
+  hallInside = false; hallWanted = false; document.body.classList.remove('hall-inside');
+  try { casinoSys?.closePanel?.(); } catch {}
+  setOutdoorHidden(false);
+  if (casinoHall) { casinoHall.group.visible = false; scene.remove(casinoHall.group); }
+}
 function setExplore(on) {
+  if (!on) forceExitHall();
   explore.on = on;
   document.body.classList.toggle('exploring', on);
   controls.enabled = !on;
@@ -1016,7 +1317,7 @@ function setExplore(on) {
     controls.target.set(0, 3, 0);
     flyTo(VIEWS.bird);
   }
-  document.querySelectorAll('.views button').forEach(b => b.classList.toggle('active', on ? b.dataset.view === 'explore' : b.dataset.view === 'bird'));
+  document.querySelector('#capWalk')?.classList.toggle('active', on); document.querySelectorAll('#topCapsule button[data-view]').forEach(b => b.classList.toggle('active', !on && b.dataset.view === 'bird')); // 機位高亮與步行狀態一致
 }
 addEventListener('keydown', (e) => {
   if (casinoSys?.isOpen()) return;
@@ -1065,9 +1366,24 @@ function updateExplore(dt) {
   const dz = (-cos * fwd - sin * side) * speed;
   // 分軸移動＋碰撞：撞牆沿牆滑移，不卡死（金標準鐵律 1 的第一步）。
   const prevX = explore.pos.x, prevZ = explore.pos.z;
-  const stuckInCollider = exploreBlocked(explore.pos.x, explore.pos.z); if (hallInside && stuckInCollider) { explore.pos.set(HALL.cx, HALL.cy + 1.7, HALL.spawnZ); } // 陷碰撞直接回出生點，防永久卡死（2026-12-17 用戶分支版仍無法行走）
-  if (!exploreBlocked(explore.pos.x + dx, explore.pos.z)) explore.pos.x += dx;
-  if (!exploreBlocked(explore.pos.x, explore.pos.z + dz)) explore.pos.z += dz;
+  // 陷碰撞脫困：螺旋搜尋最近可走點推出，唔再永久卡死/只限大廳傳送。
+  if (exploreBlocked(explore.pos.x, explore.pos.z)) {
+    let freed = false;
+    for (let rad = .2; rad <= 3 && !freed; rad += .2) for (let i = 0; i < 16 && !freed; i++) {
+      const a = i / 16 * Math.PI * 2, nx = explore.pos.x + Math.cos(a) * rad, nz = explore.pos.z + Math.sin(a) * rad;
+      if (!exploreBlocked(nx, nz)) { explore.pos.x = nx; explore.pos.z = nz; freed = true; }
+    }
+    if (!freed && hallInside) explore.pos.set(HALL.cx, HALL.cy + 1.7, HALL.spawnZ);
+  }
+  // 分步移動 (每步 <=0.18m)：快走/幀率抖動唔穿薄碰撞體，分軸沿牆滑移。
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .18));
+  if(DEV&&devState.fly){explore.pos.x+=dx;explore.pos.z+=dz;devState.flyY=Math.max(0,devState.flyY+flyVertical(explore.keys)*12*dt);}
+  for (let s = 0; !(DEV&&devState.fly) && s < steps; s++) {
+    const nx = explore.pos.x + dx / steps, nz = explore.pos.z + dz / steps;
+    if (!inTower && !hallInside && !chamberOpen && exploreBlocked(nx, nz) && Math.hypot(nx, nz) > MAP_R && !inSecondCityWalkable(nx, nz)) hintMapBoundary();
+    if (!exploreBlocked(nx, explore.pos.z)) explore.pos.x = nx;
+    if (!exploreBlocked(explore.pos.x, nz)) explore.pos.z = nz;
+  }
   // 材質腳步聲：依落點地表切換（水溝水花／泥濘黏響／木棧道／石地／沙地）。
   if (typeof combat !== 'undefined' && combat.on && typeof boss !== 'undefined') { const pushed = dragonPush(explore.pos, boss.worldPos(), boss.state.fsm); if (pushed && !exploreBlocked(pushed.x, pushed.z)) { explore.pos.x = pushed.x; explore.pos.z = pushed.z; } } // 龍身推擠，飛行俯衝不推
   explore.lastDist = Math.hypot(explore.pos.x - prevX, explore.pos.z - prevZ);
@@ -1079,20 +1395,38 @@ function updateExplore(dt) {
       : (rr > 44.5 && rr < 68) || rr < 37.2 ? 'stone' : 'sand';
     soundscape.footstep(surface, [explore.pos.x, explore.pos.y - 1.6, explore.pos.z]);
   }
-  const onAvenue = Math.abs(explore.pos.x) < 6 && explore.pos.z < -33 && explore.pos.z > -44;
+  const onAvenue = Math.abs(explore.pos.x) < 6 && explore.pos.z < -33 && explore.pos.z > -55;
   const onBoardwalk = Math.abs(explore.pos.z - 62) < 2.6 || (Math.abs(explore.pos.x) < 2.6 && explore.pos.z > 46 && explore.pos.z < 62);
-  // 賭場大石階貼合：z -35→-44.6 平滑爬升 0.55→4.0m（高台前停步，碰撞圓擋主體）。
-  const stair = Math.abs(explore.pos.x) < 4.4 && explore.pos.z < -35
-    ? .55 + Math.min(1, (-35 - explore.pos.z) / 9.6) * 3.45 : 0;
+  // 正面樓梯貼合：大道 y.55 直上高台 y4，再門檻階上門底 y4.81，連貫唔跳高。
+  const stairY = frontStairGroundY(explore.pos.x, explore.pos.z);
+  const threshold = Math.abs(explore.pos.x) < 2.3 && explore.pos.z < -64.4
+    ? 4 + Math.min(1, (-64.4 - explore.pos.z) / 1.75) * .81 : 0;
+  const platformTop = Math.abs(explore.pos.x) < FRONT_STAIR.halfW && explore.pos.z <= -64 && explore.pos.z > -66.15 ? 4 : 0; // 高台頂全寬地面，唔跌入台體
+  const stair = Math.max(stairY ?? 0, threshold, platformTop);
   // 落地貼地：核心台地 heightAt=-0.18 為基準，地形起伏以 +0.18 歸零後與大道/棧道/石階取高。
-  const terrainLift = chamberOpen ? 0 : Math.max(0, (terrainFx?.heightAt?.(explore.pos.x, explore.pos.z) ?? -0.18) + 0.18);
+  const terrainLift = chamberOpen ? 0 : Math.max(0, (cachedTerrainHeightAt(explore.pos.x, explore.pos.z) ?? -0.18) + 0.18,
+    inSecondCityWalkable(explore.pos.x, explore.pos.z) ? secondCityHeightAt(explore.pos.x, explore.pos.z) : 0,
+    inTribulaWalkable(explore.pos.x, explore.pos.z) ? tribulaHeightAt(explore.pos.x, explore.pos.z, cachedTerrainHeightAt(explore.pos.x, explore.pos.z) ?? null) : 0,
+    inWaystationWalkable(explore.pos.x, explore.pos.z) ? waystationHeightAt(explore.pos.x, explore.pos.z, cachedTerrainHeightAt(explore.pos.x, explore.pos.z) ?? null) : 0);
   const inCasinoHall = hallInside; const groundEyeY = inTower ? TOWER_TOP.floorY + 1.7 : inCasinoHall ? HALL.cy + 1.7 : chamberOpen ? -16.8 : 1.7 + Math.max(onAvenue ? .55 : 0, onBoardwalk ? .4 : 0, stair, terrainLift);
   if (!explore.grounded) {
     explore.vy -= JUMP.gravity * dt;
     explore.jumpY += explore.vy * dt;
     if (explore.jumpY <= 0) { explore.jumpY = 0; explore.vy = 0; explore.grounded = true; }
   }
-  explore.pos.y = groundEyeY + explore.jumpY;
+  explore.pos.y = groundEyeY + explore.jumpY + (DEV && devState.fly ? Math.max(0, devState.flyY) : 0);
+  if (DEV) {
+    devState.fps = devState.fps * .9 + (dt > 0 ? 1 / dt : 0) * .1;
+    const el = document.getElementById('devLine');
+    if (el) el.textContent = formatDevHud({
+      x: explore.pos.x,
+      y: explore.pos.y,
+      z: explore.pos.z,
+      fps: devState.fps,
+      calls: renderer.info.render.calls,
+      fly: devState.fly,
+    });
+  }
   // 第三人稱：鏡頭退到主角身後 4.6m，46 骨主角入鏡（無主角時退化為近第一人稱）。
   // Spring-Arm 鏡頭防穿牆：沿臂逐段探測碰撞體，撞牆自動縮距（解析式，零 raycast 成本）。
   let back = sharedFx.player?.group ? (typeof combat !== 'undefined' && combat.on ? 7.2 : 4.6) : 0; // 龍戰退後 7.2m 收進雙翼與影環
@@ -1114,10 +1448,8 @@ function updateExplore(dt) {
 
 // ---- 視角切換（平滑飛行）＋淨景 ----
 const VIEWS = {
-  bird:   { pos: [46, 34, 58],  target: [0, 3, 0],    label: '鳥瞰全場' },
-  vip:    { pos: [0, 9, 34],    target: [0, 2, -8],   label: '貴賓看台' },
-  arena:  { pos: [13, 4.5, 13], target: [0, 1.5, 0],  label: '場中鐵盤' },
-  casino: { pos: [0, 6, -24],   target: [0, 12, -58],  label: '賭場門前' }
+  bird:   { pos: [62, 46, 78],  target: [0, 3, 0],    label: '鳥瞰全場' },
+  vip:    { pos: [0, 10.5, 31], target: [0, 1.5, -10], label: '貴賓看台' } // 抬高內移：前景看台/拱門不遮鬥技場
 };
 let flight = null;
 function flyTo(view) {
@@ -1131,8 +1463,12 @@ function flyTo(view) {
 
 // 041 版面：右上膠囊（步行／夜賽／抽屜／淨景）＋手機虛擬搖桿。
 document.querySelector('#capWalk').onclick=()=>setExplore(!explore.on);
-document.querySelector('#capDrawer').onclick=()=>document.body.classList.toggle('drawer');document.querySelector('#capMap').onclick=()=>mapUI.toggle();
+document.querySelector('#capMap').onclick=()=>mapUI.toggle();
 document.querySelector('#capClean').onclick=()=>document.body.classList.add('clean');
+{ const capCollapseEl=document.querySelector('#capCollapse');
+  const setUiCollapsed=(on)=>{document.body.classList.toggle('ui-collapsed',on);capCollapseEl.textContent=on?'▸':'▾';capCollapseEl.setAttribute('aria-expanded',String(!on));const label=window.__F007_MENU__?.lang==='en'?(on?'Expand interface':'Collapse interface'):(on?'展開介面':'收起介面');capCollapseEl.setAttribute('aria-label',label);capCollapseEl.title=label;try{localStorage.setItem('f007_ui_collapsed',on?'1':'0');}catch{}};
+  capCollapseEl.onclick=()=>setUiCollapsed(!document.body.classList.contains('ui-collapsed'));
+  try{ if(localStorage.getItem('f007_ui_collapsed')==='1') setUiCollapsed(true); }catch{} }
 // 效能檢查開關（學 TST）：P 鍵／膠囊「效能」鈕／?perf=1；主選單開啟時 keydown 已被選單攔截，不會誤觸。
 const perfHudEl = document.querySelector('#perfHud');
 const capPerfEl = document.querySelector('#capPerf');
@@ -1145,18 +1481,102 @@ function togglePerfHud(force) {
 }
 capPerfEl.onclick = () => togglePerfHud();
 
-// ---- 地圖介面（M）：拓撲示意＋地標＋玩家位置，中英（2026-12-17 用戶要求）----
-const mapUI=(()=>{const el=document.createElement('div');el.id='f007Map';el.style.cssText='position:fixed;inset:0;display:none;place-items:center;background:rgba(4,18,24,.72);z-index:60';el.innerHTML='<canvas width="640" height="640" style="max-width:92vw;max-height:92vh;background:#0b2a33;border:2px solid #d9b45b;border-radius:12px"></canvas>';document.body.appendChild(el);const cv=el.querySelector('canvas'),ctx=cv.getContext('2d');let open=false;
-const LM=[[.72,.38,'萊克西奧','Lexio'],[.30,.72,'沃爾普塔','Volupta'],[.24,.24,'特里布拉','Tribra'],[.38,.16,'哈林森林','Harin Forest'],[.75,.35,'轉移門','Teleport Gate']];
-function draw(){const en=window.__F007_MENU__?.lang==='en';ctx.clearRect(0,0,640,640);ctx.strokeStyle='#d9b45b';ctx.lineWidth=3;ctx.beginPath();ctx.arc(320,320,290,0,7);ctx.stroke();ctx.fillStyle='#e8f4f2';ctx.font='bold 26px sans-serif';ctx.fillText(en?'Floor 7 Map (M to close)':'第 7 層地圖（M 關閉）',24,42);
-ctx.strokeStyle='rgba(217,180,91,.55)';ctx.lineWidth=5;ctx.beginPath();LM.slice(0,4).forEach(([x,y],i)=>i?ctx.lineTo(x*640,y*640):ctx.moveTo(x*640,y*640));ctx.stroke();
-LM.forEach(([x,y,zh,enN],i)=>{ctx.fillStyle=i===4?'#7ee0c3':'#ffd977';ctx.beginPath();ctx.arc(x*640,y*640,i===4?7:10,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='18px sans-serif';ctx.fillText(en?enN:zh,x*640+14,y*640+6);});
-const px=explore.on?explore.pos.x:camera.position.x,pz=explore.on?explore.pos.z:camera.position.z;const mx=Math.max(20,Math.min(620,(px/400+.5)*640)),my=Math.max(20,Math.min(620,(pz/400+.5)*640)); // 與地標同一拓撲比例：世界400m→640px
-                ctx.fillStyle='#ff5a5a';ctx.beginPath();ctx.arc(mx,my,9,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(en?'You':'你',mx+13,my+6);}
-function toggle(v){open=v??!open;el.style.display=open?'grid':'none';if(open)draw();}
-el.addEventListener('click',()=>toggle(false));
+// ---- 地圖介面（M）：floor-041 同款 SVG 單一真相管線 ----
+// floor-007-plan.svg（900m 公尺 viewBox）同時是規劃圖、blockout.json 來源
+// （export_floor_007_blockout.py 匯出，遠景 POI/樹點同源）與遊戲內地圖本體：
+// <img> 延遲載入＋Pointer Events 縮放/平移/定位，無地圖套件。
+// 玩家藍點座標 = explore.pos（大廳內定位賭場），朝向箭頭跟轉。
+const mapUI=(()=>{const el=document.createElement('div');el.id='f007Map';
+el.style.cssText='position:fixed;inset:0;display:none;place-items:center;background:rgba(4,18,24,.72);z-index:80';
+const skyBtn=(t,label)=>`<button data-sky-time="${t}" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">${label}</button>`;
+el.innerHTML=`<div style="display:grid;gap:10px;place-items:center;width:min(96vw,760px)">
+<div style="display:flex;gap:8px;align-items:center;width:100%;background:#fff;border-radius:12px 12px 0 0;padding:8px 12px;box-sizing:border-box">
+<strong id="f007PlanTitle" style="margin-right:auto;font-size:17px;color:#26313c;white-space:nowrap">第 7 層地圖</strong>
+<a id="f007PlanSvgLink" href="./floor-007-plan.svg" target="_blank" rel="noopener" style="border:1px solid #c9d2da;border-radius:8px;padding:7px 9px;font-size:15px;color:#26313c;text-decoration:none;white-space:nowrap">SVG ↗</a>
+<button id="f007PlanLocate" style="border:1px solid #c9d2da;background:#fff;border-radius:8px;padding:7px 9px;font-size:15px;cursor:pointer;white-space:nowrap">定位</button>
+<button id="f007PlanFit" style="border:1px solid #c9d2da;background:#fff;border-radius:8px;padding:7px 9px;font-size:15px;cursor:pointer;white-space:nowrap">全圖</button>
+<button data-plan-scale="0.67" aria-label="縮小" style="border:1px solid #c9d2da;background:#fff;border-radius:8px;padding:7px 9px;font-size:15px;cursor:pointer;white-space:nowrap">−</button>
+<button data-plan-scale="1.5" aria-label="放大" style="border:1px solid #c9d2da;background:#fff;border-radius:8px;padding:7px 9px;font-size:15px;cursor:pointer;white-space:nowrap">＋</button>
+</div>
+<div id="f007PlanView" style="position:relative;width:100%;height:min(62vh,640px);overflow:hidden;background:#aad3df;touch-action:none;border-radius:0 0 12px 12px">
+<img alt="第七層全層規劃圖" draggable="false" style="position:absolute;user-select:none;-webkit-user-drag:none">
+<span id="f007PlanPoint" role="img" aria-label="目前位置" style="position:absolute;width:18px;height:18px;margin:-9px;border-radius:50%;background:#2f7fe0;border:3px solid #fff;box-shadow:0 1px 5px #0006;pointer-events:none"><span id="f007PlanArrow" style="position:absolute;left:50%;top:-17px;margin-left:-6px;border:6px solid transparent;border-bottom:11px solid #2f7fe0;transform-origin:6px 26px"></span></span>
+</div>
+<div id="f007SkyTime" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:96vw" role="group" aria-label="天空時間">${skyBtn('morning','🌅 早上')}${skyBtn('noon','☀️ 中午')}${skyBtn('golden','🌇 黃昏')}${skyBtn('night','🌙 夜晚')}${skyBtn('live','🕐 實時 LIVE')}<button data-snow-filter aria-pressed="false" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">❄️ 雪花</button></div>
+<button id="f007MapLife" style="min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🍲 生活技能・稀有魚圖鑑</button>
+</div>`;
+document.body.appendChild(el);
+const view=el.querySelector('#f007PlanView'), image=view.querySelector('img'),
+ point=el.querySelector('#f007PlanPoint'), arrow=el.querySelector('#f007PlanArrow'),
+ scaleBtns=el.querySelectorAll('[data-plan-scale]');
+let open=false, loaded=false, x=450, y=508, scale=1, left=0, oy=0;
+const minimum=()=>Math.min(view.clientWidth/900,view.clientHeight/900);
+const bound=(o,space)=>space>0?space/2:Math.min(0,Math.max(space,o));
+function playerXY(){ // 場景公尺 → SVG 公尺（viewBox -450..450）
+  let px=explore.pos.x, pz=explore.pos.z;
+  if(hallInside){px=0;pz=-78;} // 大廳 cell 座標不外露，廳內定位賭場
+  /* Lectio 可走：地圖定位不夾 r113，900m 規劃圖全域顯示 */
+  return [px+450,pz+450];
+}
+function heading(){ // 朝向角（地圖上北=0，順時針）
+  let fx,fz;
+  if(explore.on){fx=-Math.sin(explore.yaw);fz=-Math.cos(explore.yaw);}
+  else{const d=new THREE.Vector3();camera.getWorldDirection(d);const l=Math.hypot(d.x,d.z)||1;fx=d.x/l;fz=d.z/l;}
+  return Math.atan2(fx,-fz)*180/Math.PI;
+}
+function draw(){
+  [x,y]=playerXY();
+  left=bound(left,view.clientWidth-900*scale); oy=bound(oy,view.clientHeight-900*scale);
+  image.style.width=900*scale+'px'; image.style.height=900*scale+'px';
+  image.style.left=left+'px'; image.style.top=oy+'px';
+  point.style.left=left+x*scale+'px'; point.style.top=oy+y*scale+'px';
+  point.hidden=x<0||x>900||y<0||y>900;
+  arrow.style.transform=`rotate(${heading()}deg)`;
+  scaleBtns[0].disabled=scale<=minimum(); scaleBtns[1].disabled=scale>=12;
+}
+function center(full){ [x,y]=playerXY();
+  scale=full?minimum():Math.max(minimum(),0.95);
+  left=view.clientWidth/2-x*scale; oy=view.clientHeight/2-y*scale; draw();
+}
+function zoom(factor,u=view.clientWidth/2,v=view.clientHeight/2){
+  const next=Math.min(12,Math.max(minimum(),scale*factor));
+  left=u-(u-left)*next/scale; oy=v-(v-oy)*next/scale; scale=next; draw();
+}
+function applyLang(){ const en=window.__F007_MENU__?.lang==='en';
+  el.querySelector('#f007PlanTitle').textContent=en?'Floor 7 Map':'第 7 層地圖';
+  el.querySelector('#f007PlanLocate').textContent=en?'Locate':'定位';
+  el.querySelector('#f007PlanFit').textContent=en?'Full map':'全圖';
+  el.querySelector('#f007MapLife').textContent=en?'🍲 Life skills · Rare fish guide':'🍲 生活技能・稀有魚圖鑑';
+  const skyLabels=en?['🌅 Morning','☀️ Noon','🌇 Golden hour','🌙 Night','🕐 Live']:['🌅 早上','☀️ 中午','🌇 黃昏','🌙 夜晚','🕐 實時 LIVE'];
+  el.querySelectorAll('[data-sky-time]').forEach((b,k)=>b.textContent=skyLabels[k]);
+  const snowBtn=el.querySelector('[data-snow-filter]'); if(snowBtn) snowBtn.textContent=en?'❄️ Snow':'❄️ 雪花';
+  const src=en?'./floor-007-plan-en.svg':'./floor-007-plan.svg';
+  el.querySelector('#f007PlanSvgLink').href=src;
+  image.alt=en?'Floor 7 full-floor plan':'第七層全層規劃圖';
+  if(loaded&&!image.src.endsWith(src.slice(2))){image.src=src;image.onload=()=>center(true);}
+  return src; }
+function toggle(v){ open=v??!open; el.style.display=open?'grid':'none';
+  if(open){ const src=applyLang(); if(!loaded){loaded=true; image.src=src; image.onload=()=>center(true);} else center(true); } }
+el.querySelector('#f007PlanLocate').onclick=()=>center(false);
+el.querySelector('#f007PlanFit').onclick=()=>center(true);
+for(const b of scaleBtns) b.onclick=()=>zoom(Number(b.dataset.planScale));
+view.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*0.002),e.offsetX,e.offsetY);};
+const touches=new Map();
+view.onpointerdown=e=>{view.setPointerCapture(e.pointerId);touches.set(e.pointerId,e);};
+view.onpointermove=e=>{ const prev=touches.get(e.pointerId); if(!prev)return;
+  touches.set(e.pointerId,e);
+  if(touches.size===2){ const other=[...touches.values()].find(t=>t.pointerId!==e.pointerId);
+    const dist=t=>Math.hypot(t.clientX-other.clientX,t.clientY-other.clientY);
+    zoom(dist(e)/Math.max(1,dist(prev)),other.offsetX,other.offsetY);
+  }else{left+=e.clientX-prev.clientX;oy+=e.clientY-prev.clientY;draw();} };
+view.onlostpointercapture=e=>touches.delete(e.pointerId);
+el.addEventListener('click',e=>{if(e.target===el)toggle(false);});
+el.querySelector('#f007MapLife').addEventListener('click',e=>{e.stopPropagation();toggle(false);lifeSkills.openPanel();});
+el.querySelectorAll('[data-sky-time]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();window.__F007_SKY_TIME__?.(b.dataset.skyTime);}));
+el.querySelector('[data-snow-filter]')?.addEventListener('click',e=>{e.stopPropagation();const on=window.__F007_SNOW_FILTER__?.(e.currentTarget.getAttribute('aria-pressed')!=='true');setStatus(on?'❄️ 雪花濾鏡：開（手動，不綁日期）':'❄️ 雪花濾鏡：關');});
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat)toggle();if(e.code==='Escape'&&open)toggle(false);});
-setInterval(()=>{if(open)draw();},500);return{toggle,draw};})();
+setInterval(()=>{if(open)draw();},500);
+return{toggle,draw};})();
 
 addEventListener('keydown', (e) => {
   if (e.code !== 'KeyP' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -1175,13 +1595,14 @@ joyEl.addEventListener('pointerdown',e=>{joy.id=e.pointerId;joyEl.setPointerCapt
 joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joy.id)joyMove(e);});
 const joyEnd=()=>{joy.id=null;joy.x=0;joy.y=0;joyDot.style.transform='';};
 joyEl.addEventListener('pointerup',joyEnd); joyEl.addEventListener('pointercancel',joyEnd);
-document.querySelector('.views').addEventListener('click', (event) => {
-  const btn = event.target.closest('button'); if (!btn) return;
+document.querySelector('#topCapsule').addEventListener('click', (event) => {
+  const btn = event.target.closest('button[data-view]'); if (!btn) return;
   const key = btn.dataset.view;
-  if (key === 'clean') { document.body.classList.add('clean'); return; }
-  if (key === 'explore') { setExplore(!explore.on); return; }
+  // 賠率併入看台：點看台跳出賠率介面（賠率牌＋機關列）；再點一次看台收起，點鳥瞰關閉。
+  const oddsOpen = document.body.classList.contains('drawer');
+  document.body.classList.toggle('drawer', key === 'vip' && !(btn.classList.contains('active') && oddsOpen));
   if (explore.on) setExplore(false);
-  document.querySelectorAll('.views button').forEach(b => b.classList.toggle('active', b === btn));
+  document.querySelectorAll('#topCapsule button[data-view]').forEach(b => b.classList.toggle('active', b === btn));
   if (chamberOpen) applyChamberState(false);
   flyTo(VIEWS[key]);
 });
@@ -1194,7 +1615,7 @@ let platformTarget = .3;
 let chips = 500, bet = null, anomaly = false;
 let casinoSys = null; // createCasino 後賦值；restore 對帳期間為 null，onChips 不回寫存檔
 // 確定收入任務旗標（對應 casino DETERMINISTIC）：只有現有玩法真的完成的才解鎖。
-// tutorial=在賭桌實際支出（下注／買情報）、chamber=密室查扣籌碼箱、life=生活技能烹調完成（耐熱 buff）。
+// tutorial=教學局預設可領（實機回報全鎖後改：入門收入不設隱藏前置）、chamber=密室查扣籌碼箱、life=生活技能烹調完成（耐熱 buff）。三項共 700 真可領。
 // arena_quest／explore／broker 目前無對應任務完成旗標（鬥技場結算、Boss 擊破、情報購買都不是委託完成），
 // 誠實維持 locked，不假裝可領；日後有委託系統再在此接 unlockDeterministic。
 const questFlags = { tutorial: false, chamber: false, arena_quest: false, explore: false, life: false, broker: false };
@@ -1222,8 +1643,52 @@ function onChips(delta) {
 function applySunIntensity() {
   const base = hallInside ? (state.night ? .3 : .55) : (state.night ? .55 : 3.2); // 室內 cell 不吃室外烈日，牆/天花 castShadow=false 會穿透洗白
   const weatherDim = hallInside ? 1 : (state.rain ? .55 : 1) * (state.sand ? .7 : 1); // 天氣壓光 provisional，待實機校準
-  sun.intensity = base * weatherDim;
+  sun.intensity = base * weatherDim * (state.skySunFactor ?? 1);
 }
+
+// ---- 天空時間（地圖內切換）：早上／中午／黃昏 Golden Hour／夜晚／實時 Live ----
+// 單一合成點：背景／霧／太陽位置與色溫／夜燈／共用天空塔鐘全在此，機關「切換夜賽」亦走本函式。
+const SKY_TIMES = {
+  morning: { hour: 8,    label: '🌅 早上', bg: 0xbfe3ea, fog: 0xd8ecec, sunPos: [75, 34, 14],  sunColor: 0xffe3b8, sunFactor: .85, night: false, skyMix: .08, spot: 0,   crystal: 0,   window: .3,  brazier: 0,  env: .85 },
+  noon:    { hour: 12.5, label: '☀️ 中午', bg: 0x9fd3e2, fog: 0xbfe0e8, sunPos: [28, 92, 18],  sunColor: 0xf6f9ff, sunFactor: 1,   night: false, skyMix: 0,   spot: 0,   crystal: 0,   window: .12, brazier: 0,  env: 1 },
+  golden:  { hour: 17.8, label: '🌇 黃昏 Golden Hour', bg: 0xf2c49b, fog: 0xecc39e, sunPos: [-78, 17, 22], sunColor: 0xff9a4d, sunFactor: .62, night: false, skyMix: .38, spot: 350, crystal: .9,  window: .9,  brazier: 26, env: .55 },
+  night:   { hour: 0,    label: '🌙 夜晚', bg: 0x18324a, fog: 0x24455e, sunPos: [-40, 55, -30], sunColor: 0xffb36b, sunFactor: 1,   night: true,  skyMix: 1,   spot: 900, crystal: 2.4, window: 1.9, brazier: 55, env: .25 },
+};
+let skyLiveTimer = null;
+function applySkyTime(mode, opts = {}) {
+  let key = mode;
+  if (mode === 'live') {
+    const h = (new Date().getUTCHours() + 9) % 24 + new Date().getUTCMinutes() / 60; // 塔鐘 JST
+    key = h < 5 || h >= 19 ? 'night' : h < 10.5 ? 'morning' : h < 16 ? 'noon' : 'golden';
+    clearInterval(skyLiveTimer);
+    skyLiveTimer = setInterval(() => { if (state.skyTime === 'live') applySkyTime('live', { quiet: true }); }, 60000);
+  } else { clearInterval(skyLiveTimer); skyLiveTimer = null; }
+  const p = SKY_TIMES[key]; if (!p) return;
+  state.skyTime = mode; state.night = p.night; state.skySunFactor = p.sunFactor;
+  scene.background.set(p.bg); scene.fog.color.set(p.fog); distant.setHaze(scene.fog.color); // 遠景霾色跟天空時間
+  state.skySunOffset = p.sunPos; sun.position.set(sun.target.position.x + p.sunPos[0], sun.target.position.y + p.sunPos[1], sun.target.position.z + p.sunPos[2]); sun.color.set(p.sunColor);
+  applySunIntensity();
+  spot.intensity = p.spot;
+  mat.crystal.emissiveIntensity = p.crystal;
+  crystalFx.setSkyTime(key); // 發光芯分層：日夜只切 core
+  mat.windowGlow.emissiveIntensity = p.window;
+  braziers.forEach(b => b.light.intensity = p.brazier);
+  lighting.setNight(p.night);
+  renderer.shadowMap.needsUpdate = true;
+  skyFx.setNight(p.skyMix);
+  terrainFx.setNight(p.night);
+  applyEnvIntensity(p.env);
+  if (sharedSky.ready) { if (mode === 'live') sharedSky.clock.sync(); else sharedSky.clock.setHours?.(p.hour); }
+  document.querySelectorAll('[data-sky-time]').forEach(b => {
+    const on = b.dataset.skyTime === mode;
+    b.style.background = on ? '#d9b45b' : '#10201c'; b.style.color = on ? '#10201c' : '#fff8e6';
+    b.setAttribute('aria-pressed', String(on));
+  });
+  const dn = document.querySelector('[data-gimmick="daynight"]');
+  if (dn) { dn.textContent = p.night ? '🌙 切換日賽' : '🌙 切換夜賽'; dn.classList.toggle('active', p.night); }
+  if (!opts.quiet) setStatus(mode === 'live' ? `🕐 實時 LIVE：跟隨塔鐘（${p.label}）` : `${p.label}：天空時間已切換`);
+}
+window.__F007_SKY_TIME__ = applySkyTime;
 const ITEM_NAMES = { pass_vip_beach: '🎟️ VIP 海灘通行證', spice_heat_resistant: '🌶️ 耐熱料理香料', quest_sealed_ledger: '📜 封蠟帳本（未拆封）', la_wyrm_reverse_scale: '🔥 火龍的逆鱗（LA）' };
 const playerBag = new Set((() => { try { return JSON.parse(localStorage.getItem('f007_bag_v1') || '[]'); } catch { return []; } })());
 function grantItem(id) { if (!ITEM_NAMES[id] || playerBag.has(id)) return false; playerBag.add(id); try { localStorage.setItem('f007_bag_v1', JSON.stringify([...playerBag])); } catch {} setStatus(`🎒 獲得道具：${ITEM_NAMES[id]}`); return true; }
@@ -1247,10 +1712,9 @@ const lifeSkills = createLifeSkills({
   onChips,
   getChips: () => chips,
 });
-document.querySelector('#capLife').onclick = () => lifeSkills.openPanel();
-document.querySelector('#capBroker').onclick = () => lifeSkills.openNpcDialogue();
+// 生活技能入口在地圖介面、情報販子入口在賭場介面（頂部膠囊不再重複）
 const hallFader = createFader(); let hallTransition = false; let perfCooldownUntil = 0; // 進廳後 2s 不降檔，避免點擊瞬間重編譯
-let hallReady = null; let hallWanted = false; // 傳送進行中/idle 預建競態防護：想要進廳時預建不可藏/移除大廳
+let hallReady = null; let hallWanted = false; let outdoorVariantWarmed = false; // 室外 program 變體（無大廳點光源）是否已預熱 // 傳送進行中/idle 預建競態防護：想要進廳時預建不可藏/移除大廳
 // 大廳延後建立＋按需掛載：不在室內時不進場景（1,657 mesh 不遍歷、3 盞點光源不進
 // 室外材質光照），只在 idle 或第一次走近正門按 E 時建；進出以黑幕遮住掛載切換。
 // 點光源數量是 shader 快取鍵的一部分，建好後以大廳顯示／隱藏兩狀態各 compileAsync
@@ -1262,7 +1726,7 @@ async function prewarmShaders() {
   try {
     if (renderer.compileAsync) await Promise.race([
       renderer.compileAsync(scene, camera),
-      new Promise((resolve) => { timer = setTimeout(() => { console.warn('[floor-007] shader 預熱逾時，先放行'); resolve(); }, 3000); }),
+      new Promise((resolve) => { timer = setTimeout(() => { console.warn('[floor-007] shader 預熱逾時，先放行'); resolve(); }, 800); }),
     ]);
     else renderer.compile?.(scene, camera);
   } catch (err) { console.warn('[floor-007] shader 預熱失敗，改為首幀編譯', err); }
@@ -1275,11 +1739,13 @@ casinoSys = createCasino({
   // 賭桌支出（下注／買情報／兌換，delta<0 且非 restore 對帳）=潮汐教學局參與旗標。
   onChips: (delta) => { onChips(delta); if (delta < 0 && casinoSys) unlockDeterministic('tutorial'); },
   onStatus: setStatus,
+  onBroker: () => lifeSkills.openNpcDialogue(),
   canClaim: canClaimDeterministic, // 無任務旗標的確定收入誠實 locked（見 questFlags 註解）
 });
-// 回訪玩家：casino 存檔已有遊玩／情報紀錄即視為教學局旗標已達成，不必再下注一次。
-if ((casinoSys.getState?.().played ?? 0) > 0 || (casinoSys.getState?.().infoUsed ?? 0) > 0) unlockDeterministic('tutorial');
-const idleSlice = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 500 }) : setTimeout(r, 0)));
+// 教學局 100 預設解鎖：確定收入 700（教學100＋密室300＋生活300）真可領，
+// 起始 500＋700=1200 湊向抗火套裝 2300，其餘靠賭桌判斷補足。
+unlockDeterministic('tutorial');
+const idleSlice = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 120 }) : setTimeout(r, 0)));
 function ensureHall() {
   if (!hallReady) {
     hallReady = (async () => {
@@ -1288,10 +1754,14 @@ function ensureHall() {
       if (!casinoHall.group.userData.ambientLit) { casinoHall.group.userData.ambientLit = true; casinoHall.group.add(new THREE.AmbientLight(0xffe6c4, .55)); } // 地下 cell 室內保底光：地形陰影罩住時不至全黑空白
       scene.add(casinoHall.group); casinoHall.group.visible = true;
       await idleSlice();
+      // 紋理預上傳：CanvasTexture 首次渲染才上傳+mipmap，idle 先 initTexture
+      // 把這筆成本移離進廳首幀（compileAsync 只編 program，不保證上傳紋理）。
+      if (renderer.initTexture) { const seen = new Set(); casinoHall.group.traverse(o => { const map = o.material?.map; if (map && !seen.has(map)) { seen.add(map); try { renderer.initTexture(map); } catch { /* 上傳失敗首幀再試 */ } } }); }
+      await idleSlice();
       await prewarmShaders(); // 含大廳點光源的 program 變體（compileAsync 預熱）
       if (!hallWanted && !hallInside) casinoHall.group.visible = false;
       await idleSlice();
-      await prewarmShaders(); // 無大廳點光源的室外變體
+      if (!hallWanted) { await prewarmShaders(); outdoorVariantWarmed = true; } // 室外變體只在 idle 預建時預熱；正在進廳不擋傳送（首次進廳 2.9s 根因），改離廳黑幕下補預熱
       if (!hallInside && !hallWanted) scene.remove(casinoHall.group); else { if (casinoHall.group.parent !== scene) scene.add(casinoHall.group); casinoHall.group.visible = true; }
       return casinoHall;
     })().catch((err) => {
@@ -1304,6 +1774,35 @@ function ensureHall() {
   }
   return hallReady;
 }
+// 進廳隱藏室外：大廳在地下 cell，室外場景進廳後全被牆擋卻仍逐幀遍歷/繪製
+// （calls 大廳約 1,136 的一部分）。進廳快照 scene.children 可見狀態並隱藏
+// 非大廳/非光源者，離廳逐一還原；合併格裁切與距離 LOD 另以 hallInside 守衛，
+// 不在廳內把室外件重新打開。光源保留（室內仍吃 sun/hemisphere 基底光）。
+let outdoorSnapshot = null;
+function setOutdoorHidden(hidden) {
+  if (hidden && new URLSearchParams(location.search).get('hallhide') === '0') return; // ?hallhide=0 rollback
+  if (hidden) {
+    if (outdoorSnapshot) return;
+    outdoorSnapshot = [];
+    for (const o of scene.children) {
+      if (o === casinoHall?.group || o.isLight || o === sun.target) continue;
+      outdoorSnapshot.push([o, o.visible]); o.visible = false;
+    }
+  } else if (outdoorSnapshot) {
+    for (const [o, v] of outdoorSnapshot) o.visible = v;
+    outdoorSnapshot = null;
+  }
+}
+// 進廳後才加入 scene 的戶外物件不在快照內：定期掃描補隱藏並登記原可見狀態，
+// 離廳還原不漏。光源/大廳/sun.target 同快照排除口徑。
+function sweepOutdoorHidden() {
+  if (!outdoorSnapshot) return;
+  const known = new Set(outdoorSnapshot.map(([o]) => o));
+  for (const o of scene.children) {
+    if (known.has(o) || o === casinoHall?.group || o.isLight || o === sun.target) continue;
+    outdoorSnapshot.push([o, o.visible]); o.visible = false;
+  }
+}
 async function hallTeleport(pos, yaw, msg, inside) {
   if (hallTransition) return;
   hallTransition = true; if (inside) hallWanted = true;
@@ -1311,23 +1810,31 @@ async function hallTeleport(pos, yaw, msg, inside) {
   let faded = false;
   try {
     if (!reduced) { await hallFader.out(); faded = true; }
-    if (inside) { await ensureHall(); if (casinoHall.group.parent !== scene) scene.add(casinoHall.group); casinoHall.group.visible = true; }
-    hallInside = Boolean(inside);
+    else hallFader.snap?.('1'); // reduced-motion：即時黑幕遮同步建構，不凍結畫面
+    if (inside) { if (!casinoHall) { setStatus('載入賭場大廳…'); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); } await ensureHall(); if (casinoHall.group.parent !== scene) scene.add(casinoHall.group); casinoHall.group.visible = true; setOutdoorHidden(true); }
+    else { hallInside = false; hallWanted = false; try { casinoSys?.closePanel?.(); } catch {} setOutdoorHidden(false); }
+    hallInside = Boolean(inside); document.body.classList.toggle('hall-inside', hallInside);
     explore.pos.set(...pos); explore.yaw = yaw; explore.pitch = -.05; camSnap = true;
     setStatus(msg);
-    if (!inside && casinoHall) { hallWanted = false; casinoHall.group.visible = false; scene.remove(casinoHall.group); }
+    if (!inside && casinoHall) { hallWanted = false; casinoHall.group.visible = false; scene.remove(casinoHall.group); if (!outdoorVariantWarmed) { await prewarmShaders(); outdoorVariantWarmed = true; } } // 離廳仍在黑幕下：補編室外變體，不把重編譯留給離廳首幀
   } catch (err) {
     // 建立／傳送失敗：不移動玩家、不改 hallInside，黑幕在 finally 收回，可直接再試。
-    if (inside) hallWanted = false; console.warn('[floor-007] 賭場大廳傳送失敗', err);
+    if (inside) { hallWanted = false; setOutdoorHidden(false); } console.warn('[floor-007] 賭場大廳傳送失敗', err);
     setStatus('賭場大廳載入失敗，請再試一次');
   } finally {
     if (faded) { try { await hallFader.into(); } catch { /* 黑幕收回失敗不擋解鎖 */ } }
-    hallTransition = false; perfCooldownUntil = performance.now() + 2000;
+    else if (reduced) hallFader.snap?.('0');
+    hallTransition = false; perfCooldownUntil = performance.now() + 2000; fpsDowngrader.resetWindow?.(); // 寬限起點清窗，轉場樣本不帶入
   }
 }
 // idle 先建（timeout 保證會跑），玩家走近正門前多半已就緒；建置成本不進啟動路徑。
-(window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 4000 }) : (fn) => setTimeout(fn, 1500))(() => { ensureHall().catch((err) => console.warn('[floor-007] 大廳 idle 預建失敗，進場時可重試', err)); });
-document.querySelector('#capCasino').onclick = () => casinoSys.openPanel();
+(window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 600 }) : (fn) => setTimeout(fn, 600))(() => { ensureHall().catch((err) => console.warn('[floor-007] 大廳 idle 預建失敗，進場時可重試', err)); });
+const casinoEnterEl = document.querySelector('#casinoEnter');
+document.querySelector('#capCasino').onclick = () => { if (hallInside) { casinoSys.openPanel(); return; } casinoEnterEl.classList.add('show'); };
+document.querySelector('#casinoEnterCancel').onclick = () => casinoEnterEl.classList.remove('show');
+document.querySelector('#casinoEnterPanel').onclick = () => { casinoEnterEl.classList.remove('show'); casinoSys.openPanel(); };
+async function enterCasinoHall() { if (!explore.on) setExplore(true); await hallTeleport([HALL.cx, HALL.cy + 1, HALL.spawnZ], 0, '已進入賭場大廳', true); if (hallInside) casinoSys.openPanel(); }
+document.querySelector('#casinoEnterHall').onclick = () => { casinoEnterEl.classList.remove('show'); enterCasinoHall(); };
 // 第三階段空間聲景：HRTF 定位（籠門／海浪／歡呼）＋材質腳步＋ogg 分區切歌，失敗靜默降級。
 const soundscape = createSoundscape({ eco: ecoMode });
 const windField = createWindField();
@@ -1512,24 +2019,24 @@ function updateBossIntroCutscene(dt) {
   const ac = boss.arenaCenter();
   if (elapsed < 1.4) {
     introCamTarget.set(ac.x + 6.5, ac.y + 2.0, ac.z + 15.5);
-    camera.position.lerp(introCamTarget, Math.min(1, dt * 6));
+    camera.position.lerp(introCamTarget, 1 - Math.exp(-6 * dt)) // 指數阻尼，幀率無關;
     introLookTarget.copy(boss.worldPos()); introLookTarget.y += 2.5;
     introTargetFov = 46; // 長焦壓縮，俯衝巨物壓迫感
   } else if (elapsed < 2.2) {
     introCamTarget.set(ac.x + 4.2, ac.y + 2.4, ac.z + 7.2);
-    camera.position.lerp(introCamTarget, Math.min(1, dt * 5));
+    camera.position.lerp(introCamTarget, 1 - Math.exp(-5 * dt));
     introLookTarget.copy(boss.worldPos()); introLookTarget.y += 3.6; introLookTarget.z += 2.2;
     introTargetFov = 60 + Math.sin(elapsed * 18) * 1.4; // 咆哮呼吸脈動
   } else {
     document.body.classList.remove('boss-intro'); // 黑邊先收，鏡頭再退回
     introCamTarget.set(explore.pos.x + Math.sin(explore.yaw) * 7.2,
       explore.pos.y + 1.1, explore.pos.z + Math.cos(explore.yaw) * 7.2);
-    camera.position.lerp(introCamTarget, Math.min(1, dt * 6));
+    camera.position.lerp(introCamTarget, 1 - Math.exp(-6 * dt)) // 指數阻尼，幀率無關;
     introLookTarget.copy(boss.worldPos()); introLookTarget.y += 2.6;
     introTargetFov = 68; // 對齊開戰廣角，無縫交棒
   }
   // FOV 平滑跟隨曲線（主迴圈龍戰 68° 在運鏡期間讓位，見 animate 動態 FOV 段）。
-  camera.fov += (introTargetFov - camera.fov) * Math.min(1, dt * 7);
+  camera.fov += (introTargetFov - camera.fov) * (1 - Math.exp(-7 * dt));
   camera.updateProjectionMatrix();
   camera.lookAt(introLookTarget);
   if (bossIntroTimer <= 0) endBossIntroCutscene();
@@ -1552,8 +2059,7 @@ async function toggleBossFight(force, venue = 'city') {
   combat.on = on;
   inTower = on && venue === 'tower';
   document.body.classList.toggle('bossfight', on);
-  document.querySelector('#capBoss').classList.toggle('active', on && !inTower);
-  document.querySelector('#capTower').classList.toggle('active', on && inTower);
+  document.querySelector('#capBoss').classList.toggle('active', on); // 龍戰/塔頂合一鈕，任一戰場亮起
   if (on) {
     if (!explore.on) setExplore(true);
     if (inTower) {
@@ -1569,8 +2075,8 @@ async function toggleBossFight(force, venue = 'city') {
     combat.hp = 1000; combat.stunUntil = 0; combat.slowUntil = 0; combat.combo = 0; combat.hits = 0; combat.dmgDealt = 0; combat.parries = 0; combat.hitStreak = 0; combat.skillReady = false; combat.startedAt = performance.now(); syncPlayerHp(); syncSkillBtn();
     renderer.shadowMap.needsUpdate = true; // 陰影框隨 sun.target 平移至場地（animate 同步）
     setBossArenaMood(true); boss.start(); soundscape.setBossPhase(1); startBossIntroCutscene(); soundscape.unlock();
-    setStatus(inTower ? '🗼 塔頂競技場：無觀眾、水霧 45 秒一噴（嘶聲預警）、外圈水溝燙腳——左鍵／J 揮劍・右鍵／Q 彈反・空白閃避・R Switch'
-      : '🐉 火龍阿吉埃拉登場！左鍵／J 揮劍・右鍵／Q 彈反・空白閃避・R Switch');
+    setStatus(inTower ? '🗼 塔頂 HARD：無觀眾、水霧 45 秒一噴（嘶聲預警）、外圈水溝燙腳——左鍵／J 揮劍・右鍵／Q 彈反・空白閃避・R Switch'
+      : '🏟️ 看台 EASY：火龍阿吉埃拉登場！左鍵／J 揮劍・右鍵／Q 彈反・空白閃避・R Switch');
   } else {
     endBossIntroCutscene(); boss.stop(); soundscape.setBossPhase(1); setBossArenaMood(false);
     boss.setArena({ x: 0, y: 0, z: 0 }, 17);
@@ -1582,8 +2088,11 @@ async function toggleBossFight(force, venue = 'city') {
   if (!reduced) await towerFader.into();
   towerTransition = false;
 }
-document.querySelector('#capBoss').onclick = () => toggleBossFight(combat.on && !inTower ? false : true, 'city');
-document.querySelector('#capTower').onclick = () => toggleBossFight(combat.on && inTower ? false : true, 'tower');
+const bossEnterEl = document.querySelector('#bossEnter');
+document.querySelector('#capBoss').onclick = () => { if (combat.on) { toggleBossFight(false); return; } bossEnterEl.classList.add('show'); };
+document.querySelector('#bossEnterCancel').onclick = () => bossEnterEl.classList.remove('show');
+document.querySelector('#bossEnterEasy').onclick = () => { bossEnterEl.classList.remove('show'); toggleBossFight(true, 'city'); };
+document.querySelector('#bossEnterHard').onclick = () => { bossEnterEl.classList.remove('show'); toggleBossFight(true, 'tower'); };
 document.querySelector('#btnAttack').onclick = bossAttack;
 document.querySelector('#btnDodge').onclick = bossDodge;
 document.querySelector('#btnParry').onclick = bossParry;
@@ -1754,22 +2263,7 @@ document.querySelector('.bar').addEventListener('click', (event) => {
     setStatus(state.sand ? '風沙橫吹：能見度下降，觀眾掩面' : '風沙停歇');
   }
   if (key === 'daynight') {
-    state.night = !state.night;
-    scene.background.set(state.night ? 0x18324a : 0x9fd3e2);
-    scene.fog.color.set(state.night ? 0x24455e : 0xbfe0e8);
-    applySunIntensity(); // 日夜只改 state，強度由單一寫入點合成（含大廳／天氣）
-    sun.color.set(state.night ? 0xffb36b : 0xf6f9ff);
-    spot.intensity = state.night ? 900 : 0;
-    mat.crystal.emissiveIntensity = state.night ? 2.4 : 0;
-    mat.windowGlow.emissiveIntensity = state.night ? 1.9 : .12;
-    braziers.forEach(b => b.light.intensity = state.night ? 55 : 0);
-    lighting.setNight(state.night);
-    renderer.shadowMap.needsUpdate = true;
-    skyFx.setNight(state.night);
-    if (sharedSky.ready) { if (state.night) sharedSky.clock.setHours?.(0); else sharedSky.clock.sync(); } // 夜賽鎖午夜；切回日賽 sync() 恢復跟隨即時塔鐘（JST）
-    terrainFx.setNight(state.night); // 場邊水晶冷光（縮小版，不進場中央）
-    applyEnvIntensity(state.night ? .25 : 1); // 夜賽壓低天空環境光，避免金屬在夜裡過亮
-    btn.textContent = state.night ? '切換日賽' : '切換夜賽';
+    applySkyTime(state.night ? 'noon' : 'night'); // 與地圖天空時間同一合成點
     setStatus(state.night ? '夜賽：水晶燈串與火盆暖光' : '日賽：常夏烈日');
   }
   const active = { platform: state.platformUp, mist: state.mist, wet: state.wet, gates: state.gatesOpen, daynight: state.night, rain: state.rain, sand: state.sand }[key];
@@ -1779,11 +2273,11 @@ document.querySelector('.bar').addEventListener('click', (event) => {
 
 
 // ---- 全服共用資產（相對路徑零複製，全部降級保護）----
-// PBR 貼圖、情報商阿爾戈、雕花火盆皆為增強層：載入失敗保留 Canvas 貼圖與程序化幾何，不黑畫面。
+// PBR 貼圖、情報商Elias Vane、雕花火盆皆為增強層：載入失敗保留 Canvas 貼圖與程序化幾何，不黑畫面。
 const sharedFx = { argo: null, argoBaseY: 0, player: null, walkPhase: 0, playerYaw: null };
 if (typeof window !== 'undefined') window.__F007_SHARED__ = { pbr: 0, argo: false, argoBubble: false, braziers: 0, env: 0, player: false, chamberEnv: 0, npcs: 0, collision: 'circle+aabb+springarm', chamber: chamberOpen, chipBoxClaimed };
 
-// 阿爾戈對話氣泡：3D 頭頂座標投影到 2D 螢幕，台詞隨異常聲浪與密室三幕切換。
+// Elias Vane對話氣泡：3D 頭頂座標投影到 2D 螢幕，台詞隨異常聲浪與密室三幕切換。
 // 純 HTML 覆蓋層、零 3D 渲染負擔；走近 18m 內才顯示，鳥瞰／密室／淨景自動隱藏。
 const argoBubbleEl = document.querySelector('#argoBubble');
 const argoHeadPos = new THREE.Vector3();
@@ -1791,12 +2285,12 @@ const argoProjPos = new THREE.Vector3();
 let argoBubbleLine = '';
 let argoBubbleVisible = false;
 function getArgoLine() {
-  if (chamberStory.act >= 4) return '🐭 阿爾戈：幹得漂亮！這份黑幕情報我收下了，300 VC 拿去下注吧！';
-  if (anomaly) return '🐭 阿爾戈：噓…鬣犬毛色不對勁！快去我背後紫水晶或左邊鐵蓋查查看！';
-  if (chamberStory.act >= 1) return '🐭 阿爾戈：密室裡的染色桶與封蠟帳本，證據要湊齊再查扣喔～';
-  if (chips < 100) return '🐭 阿爾戈：籌碼見底就別買情報了。清晨魚市釣魚、草原採藥，零工線先把命續上。';
-  if (bet) return '🐭 阿爾戈：注都下了？對沖消息另計——彩池越熱，我的價越貴。';
-  return '🐭 阿爾戈：想買必勝情報嗎？先注意賠率牌的「異常聲浪」，有黑幕喔～';
+  if (chamberStory.act >= 4) return '🏮 Elias：證據齊了。黑幕情報我收下。300 VC，拿去。慢慢下。';
+  if (anomaly) return '🏮 Elias：噓。鬣犬毛色不對。去我背後紫水晶，或左邊鐵蓋。慢慢查。';
+  if (chamberStory.act >= 1) return '🏮 Elias：密室裡有染色桶與封蠟帳本。證據湊齊，再查扣。';
+  if (chips < 100) return '🏮 Elias：籌碼見底，就別買情報了。清晨魚市釣魚、草原採藥。先把命續上。';
+  if (bet) return '🏮 Elias：注都下了？對沖消息另計。彩池越熱，價越貴。想清楚再加。';
+  return '🏮 Elias：想買情報？先看賠率牌的異常聲浪。潮退了，才看得清。';
 }
 function setArgoBubbleVisible(visible) {
   if (visible === argoBubbleVisible) return;
@@ -1810,7 +2304,7 @@ function updateArgoBubble() {
     return;
   }
   argoHeadPos.copy(sharedFx.argo.group.position);
-  argoHeadPos.y += 1.95; // 阿爾戈身高 1.58m，氣泡錨點略高於頭頂
+  argoHeadPos.y += 1.95; // 角色身高 1.58m，氣泡錨點略高於頭頂
   if (camera.position.distanceTo(argoHeadPos) > 18) {
     setArgoBubbleVisible(false);
     return;
@@ -1959,6 +2453,341 @@ function updateNpcs(t, dt) {
   }
 }
 
+
+// ---- 村民 NPC 市集行走＋生態系統（InstancedMesh 批次，合共約 13 calls）----
+// 村民：環市集圈 r42.5、南排攤前巷 z36.8、大道兩側三條路線，行到攤前停步望攤；
+// 攤主站攤後。全部部件 InstancedMesh（軀幹/頭/帽/雙臂/雙腿 7 calls），
+// 手腳擺幅鎖步頻、身體起伏，eco 人數減半。種子固定，同 seed 同人流。
+const VILLAGERS = (() => {
+  const group = new THREE.Group(); group.name = 'villagers'; scene.add(group);
+  let seed = 20261219;
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
+  const coats = [0x2456a6, 0xa63d40, 0x2d8a6e, 0xd9a441, 0x7a4a8c, 0xe8e0cf, 0x3a7ca5, 0xc96f3b, 0x5b7a4a, 0x8c4a6b];
+  const skins = [0xe8b48f, 0xc98a5e, 0xf0c8a0, 0xa8703f];
+  const people = [];
+  const addPerson = (route, opts = {}) => {
+    const i = people.length;
+    people.push({
+      route, wp: opts.wp ?? Math.floor(rnd() * route.length),
+      x: 0, z: 0, y: 0, yaw: rnd() * Math.PI * 2,
+      speed: opts.speed ?? (0.85 + rnd() * 0.55), scale: opts.scale ?? (0.92 + rnd() * 0.14),
+      coat: coats[i % coats.length], skin: skins[Math.floor(rnd() * skins.length)],
+      hat: coats[(i * 3 + 2) % coats.length], phase: rnd() * Math.PI * 2,
+      pause: 0, vendor: Boolean(opts.vendor), faceYaw: opts.faceYaw ?? 0,
+    });
+    const p = people[i];
+    const start = route[p.wp];
+    p.x = start.x; p.z = start.z; p.y = start.y ?? 0;
+    if (p.vendor) p.yaw = p.faceYaw;
+    return p;
+  };
+  // 路線一：環市集圈（看台 r35.6 外、攤位 r47 內），停步面向外側攤位
+  const ringRoute = (dir) => Array.from({ length: 16 }, (_, i) => {
+    const a = dir * i / 16 * Math.PI * 2;
+    return { x: Math.cos(a) * 42.5, z: Math.sin(a) * 42.5, y: 0,
+      pause: i % 4 === 1 ? 2.5 + rnd() * 3 : 0, faceYaw: Math.atan2(Math.cos(a), Math.sin(a)) };
+  });
+  // 路線二：南排攤前巷來回（攤在 z40，客人在北側 z36.8 望南看攤）
+  const southRoute = [];
+  for (let x = -30; x <= 30; x += 10) southRoute.push({ x, z: 36.8, y: 0, pause: 2 + rnd() * 3, faceYaw: 0 });
+  for (let x = 20; x >= -20; x -= 10) southRoute.push({ x, z: 35.4, y: 0, pause: 0, faceYaw: 0 });
+  // 路線三：大道兩側北上逛北攤（大道面 y.55）
+  const avenueRoute = (side) => [
+    { x: side * 9.5, z: -36, y: .55, pause: 2, faceYaw: side * Math.PI / 2 },
+    { x: side * 9.5, z: -44, y: .55, pause: 3 + rnd() * 2, faceYaw: side * Math.PI / 2 },
+    { x: side * 9.5, z: -52, y: .55, pause: 2, faceYaw: side * Math.PI / 2 },
+    { x: side * 7.5, z: -44, y: .55, pause: 0, faceYaw: side * Math.PI / 2 },
+  ];
+  const walkers = ecoMode ? 8 : 16;
+  for (let i = 0; i < walkers; i++) {
+    if (i % 4 === 3) addPerson(avenueRoute(i % 8 === 3 ? 1 : -1));
+    else if (i % 4 === 2) addPerson(southRoute);
+    else addPerson(ringRoute(i % 2 ? 1 : -1), i === 5 ? { scale: .72, speed: 1.5 } : {}); // 一名小孩跑快些
+  }
+  // 攤主：站攤後面向客人（攤位 rot 朝場心，攤後 = 反朝向 1.7m）
+  const stalls = terrainFx.stallPlacements ?? [];
+  const vendorEvery = ecoMode ? 4 : 3;
+  stalls.forEach((s, i) => {
+    if (i % vendorEvery !== 0) return;
+    const fx = Math.sin(s.rot), fz = Math.cos(s.rot);
+    addPerson([{ x: s.x - fx * 1.7, z: s.z - fz * 1.7, y: 0 }], { vendor: true, faceYaw: s.rot, speed: 0 });
+  });
+  const N = people.length;
+  const part = (geo, color) => {
+    const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color, roughness: .88 }), N);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    im.frustumCulled = false; group.add(im); return im;
+  };
+  const legGeo = new THREE.CylinderGeometry(.075, .065, .58, 7); legGeo.translate(0, -.29, 0);
+  const armGeo = new THREE.CylinderGeometry(.06, .05, .58, 7); armGeo.translate(0, -.29, 0);
+  const parts = {
+    torso: part(new THREE.CylinderGeometry(.2, .29, .92, 9), 0xffffff),
+    head: part(new THREE.SphereGeometry(.165, 11, 9), 0xffffff),
+    hat: part(new THREE.CylinderGeometry(.2, .22, .15, 9), 0xffffff),
+    armL: part(armGeo, 0xffffff), armR: part(armGeo.clone(), 0xffffff),
+    legL: part(legGeo, 0x4a4238), legR: part(legGeo.clone(), 0x4a4238),
+  };
+  parts.torso.castShadow = parts.head.castShadow = true;
+  people.forEach((p, i) => {
+    parts.torso.setColorAt(i, new THREE.Color(p.coat));
+    parts.armL.setColorAt(i, new THREE.Color(p.coat));
+    parts.armR.setColorAt(i, new THREE.Color(p.coat));
+    parts.head.setColorAt(i, new THREE.Color(p.skin));
+    parts.hat.setColorAt(i, new THREE.Color(p.hat));
+  });
+  for (const im of Object.values(parts)) if (im.instanceColor) im.instanceColor.needsUpdate = true;
+  const dummy = new THREE.Object3D(); dummy.rotation.order = 'YXZ';
+  const place = (im, i, p, lx, ly, lz, swing = 0, tilt = 0) => {
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+    dummy.position.set(p.x + (lx * c + lz * s) * p.scale, p.y + ly * p.scale, p.z + (-lx * s + lz * c) * p.scale);
+    dummy.rotation.set(swing, p.yaw, tilt);
+    dummy.scale.setScalar(p.scale);
+    dummy.updateMatrix();
+    im.setMatrixAt(i, dummy.matrix);
+  };
+  function update(t, dt) {
+    if (hallInside || chamberOpen) return; // 廳內戶外已隱藏，不更新矩陣
+    people.forEach((p, i) => {
+      let moving = 0;
+      if (!p.vendor) {
+        if (p.pause > 0) {
+          p.pause -= dt;
+          let diff = p.route[p.wp].faceYaw - p.yaw;
+          diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+          p.yaw += diff * Math.min(1, dt * 3);
+        } else {
+          const target = p.route[(p.wp + 1) % p.route.length];
+          const dx = target.x - p.x, dz = target.z - p.z, d = Math.hypot(dx, dz);
+          if (d < .35) {
+            p.wp = (p.wp + 1) % p.route.length;
+            p.pause = target.pause ?? 0;
+          } else {
+            const step = Math.min(d, p.speed * dt);
+            p.x += dx / d * step; p.z += dz / d * step;
+            p.y += ((target.y ?? 0) - p.y) * Math.min(1, dt * 4);
+            let diff = Math.atan2(dx, dz) - p.yaw;
+            diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+            p.yaw += diff * Math.min(1, dt * 5);
+            moving = step / Math.max(dt, .001);
+            p.phase += step * 3.6; // 步頻鎖真實位移，防滑步
+          }
+        }
+      }
+      const swing = Math.sin(p.phase) * .55 * Math.min(1, moving);
+      const bob = moving > .05 ? Math.abs(Math.sin(p.phase)) * .045 : Math.sin(t * 1.6 + i * 1.7) * .012;
+      const base = { ...p, y: p.y + bob };
+      place(parts.torso, i, base, 0, .98, 0);
+      place(parts.head, i, base, 0, 1.62, 0);
+      place(parts.hat, i, base, 0, 1.79, 0);
+      place(parts.armL, i, base, -.3, 1.34, 0, -swing, .14);
+      place(parts.armR, i, base, .3, 1.34, 0, swing, -.14);
+      place(parts.legL, i, base, -.13, .58, 0, swing);
+      place(parts.legR, i, base, .13, .58, 0, -swing);
+    });
+    for (const im of Object.values(parts)) im.instanceMatrix.needsUpdate = true;
+  }
+  update(0, .016);
+  return { group, people, count: N, update };
+})();
+
+// 生態系統：蝴蝶（花槽/噴泉/市集）、蜜蜂（攤位貨品）、燕子（環場）、
+// 躍魚（鬥技場水溝＋南海）、螢火蟲（夜晚棕櫚/市集）。全批次，eco 減半。
+const ECOLOGY = (() => {
+  const group = new THREE.Group(); group.name = 'ecology'; scene.add(group);
+  let seed = 712367;
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
+  const half = ecoMode ? .5 : 1;
+  const dummy = new THREE.Object3D(); dummy.rotation.order = 'YXZ';
+  const makeIM = (geo, mat, n) => {
+    const im = new THREE.InstancedMesh(geo, mat, n);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    im.frustumCulled = false; im.castShadow = false; group.add(im); return im;
+  };
+  // 蝴蝶：雙翼平面，拍翼以 scale.x 脈動，繞花心 Lissajous，玩家近身受驚散開
+  const bfCenters = [[16, 46], [-4.9, -34.9], [4.9, -34.9], [-20, 40], [20, 40], [0, 52]];
+  const bfN = Math.round(24 * half);
+  const butterflies = makeIM(new THREE.PlaneGeometry(.34, .24),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), bfN);
+  const bf = Array.from({ length: bfN }, (_, i) => ({
+    c: bfCenters[i % bfCenters.length], r: 1 + rnd() * 2.6, h: .8 + rnd() * 1.4,
+    sp: .5 + rnd() * .7, ph: rnd() * Math.PI * 2,
+  }));
+  bf.forEach((b, i) => butterflies.setColorAt(i,
+    new THREE.Color().setHSL([.08, .58, .78, .95, .13][i % 5], .75, .62)));
+  // 蜜蜂：繞攤位貨品小圈急飛
+  const stallPts = terrainFx.stallPlacements ?? [];
+  const beeN = Math.round(18 * half);
+  const bees = makeIM(new THREE.SphereGeometry(.055, 7, 6),
+    new THREE.MeshBasicMaterial({ color: 0xf2c230 }), beeN);
+  const bee = Array.from({ length: beeN }, (_, i) => ({
+    s: stallPts.length ? stallPts[i % stallPts.length] : { x: 0, z: 40 },
+    r: .5 + rnd() * .9, h: 1.3 + rnd() * .7, sp: 2.2 + rnd() * 1.6, ph: rnd() * Math.PI * 2,
+  }));
+  // 燕子：高空環鬥技場/賭場，俯衝起伏＋側傾
+  const swN = Math.round(10 * half);
+  const swGeo = new THREE.ConeGeometry(.16, .85, 5); swGeo.rotateX(Math.PI / 2); swGeo.scale(2.6, .35, 1);
+  const swallows = makeIM(swGeo, new THREE.MeshBasicMaterial({ color: 0x2c3e50 }), swN);
+  const sw = Array.from({ length: swN }, (_, i) => ({
+    cx: i % 2 ? 0 : 0, cz: i % 2 ? -58 : 0, r: 26 + rnd() * 22, h: 17 + rnd() * 10,
+    sp: (.16 + rnd() * .1) * (i % 3 ? 1 : -1), ph: rnd() * Math.PI * 2,
+  }));
+  // 躍魚：水溝環 r22.1 與南海，週期躍出水面
+  const fishN = Math.round(12 * half);
+  const fishGeo = new THREE.ConeGeometry(.13, .62, 6); fishGeo.rotateX(Math.PI / 2); fishGeo.scale(.55, 1, 1);
+  const fish = makeIM(fishGeo, new THREE.MeshStandardMaterial({ color: 0x9fd3e8, roughness: .35, metalness: .4 }), fishN);
+  const fishes = Array.from({ length: fishN }, (_, i) => {
+    const ditch = i % 2 === 0, a = rnd() * Math.PI * 2;
+    return { x: ditch ? Math.cos(a) * 22.1 : (rnd() - .5) * 90, z: ditch ? Math.sin(a) * 22.1 : 78 + rnd() * 26,
+      yaw: rnd() * Math.PI * 2, period: 3.5 + rnd() * 4, ph: rnd() * 10 };
+  });
+  // 螢火蟲：夜晚點光（Points 1 call），日間透明度 0
+  const ffN = Math.round(120 * half);
+  const ffPos = new Float32Array(ffN * 3);
+  const ffBase = Array.from({ length: ffN }, () => {
+    const a = rnd() * Math.PI * 2, r = 36 + rnd() * 30;
+    return [Math.cos(a) * r, .6 + rnd() * 2.2, Math.sin(a) * r, rnd() * Math.PI * 2];
+  });
+  const ffGeo = new THREE.BufferGeometry();
+  ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+  const ffMat = new THREE.PointsMaterial({ color: 0xd8f79a, size: .14, transparent: true, opacity: 0, depthWrite: false });
+  const fireflies = new THREE.Points(ffGeo, ffMat);
+  fireflies.frustumCulled = false; group.add(fireflies);
+  function update(t, dt) {
+    if (hallInside || chamberOpen) return;
+    const px = explore.on ? explore.pos.x : camera.position.x;
+    const pz = explore.on ? explore.pos.z : camera.position.z;
+    bf.forEach((b, i) => {
+      let x = b.c[0] + Math.cos(t * b.sp + b.ph) * b.r;
+      let z = b.c[1] + Math.sin(t * b.sp * 1.31 + b.ph) * b.r;
+      const d = Math.hypot(x - px, z - pz);
+      if (d < 2.2 && d > .01) { x += (x - px) / d * (2.2 - d) * 1.6; z += (z - pz) / d * (2.2 - d) * 1.6; } // 受驚散開
+      dummy.position.set(x, b.h + Math.sin(t * 2.1 + b.ph * 3) * .28, z);
+      dummy.rotation.set(-.5, t * b.sp + b.ph, 0);
+      dummy.scale.set(Math.abs(Math.sin(t * 14 + b.ph * 7)) * .85 + .15, 1, 1); // 拍翼
+      dummy.updateMatrix(); butterflies.setMatrixAt(i, dummy.matrix);
+    });
+    butterflies.instanceMatrix.needsUpdate = true;
+    bee.forEach((b, i) => {
+      dummy.position.set(b.s.x + Math.cos(t * b.sp + b.ph) * b.r,
+        b.h + Math.sin(t * 7 + b.ph) * .14, b.s.z + Math.sin(t * b.sp * 1.17 + b.ph) * b.r);
+      dummy.rotation.set(0, -t * b.sp, 0); dummy.scale.setScalar(1);
+      dummy.updateMatrix(); bees.setMatrixAt(i, dummy.matrix);
+    });
+    bees.instanceMatrix.needsUpdate = true;
+    sw.forEach((s, i) => {
+      const a = t * s.sp + s.ph;
+      dummy.position.set(s.cx + Math.cos(a) * s.r, s.h + Math.sin(t * .7 + s.ph) * 2.4, s.cz + Math.sin(a) * s.r);
+      dummy.rotation.set(0, -a + (s.sp > 0 ? 0 : Math.PI), Math.sign(s.sp) * .45); // 側傾轉彎
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix(); swallows.setMatrixAt(i, dummy.matrix);
+    });
+    swallows.instanceMatrix.needsUpdate = true;
+    fishes.forEach((f, i) => {
+      const cyc = ((t + f.ph) % f.period) / f.period;
+      const jump = cyc < .16 ? Math.sin(cyc / .16 * Math.PI) : 0; // 短躍、長潛
+      dummy.position.set(f.x + Math.sin(f.yaw) * jump * 1.6, -.32 + jump * 1.15, f.z + Math.cos(f.yaw) * jump * 1.6);
+      dummy.rotation.set(jump > 0 ? (cyc / .16 - .5) * 1.9 : 0, f.yaw, 0);
+      dummy.scale.setScalar(jump > 0 ? 1 : .001); // 潛水時縮走，不浮在水面
+      dummy.updateMatrix(); fish.setMatrixAt(i, dummy.matrix);
+    });
+    fish.instanceMatrix.needsUpdate = true;
+    ffMat.opacity += ((state.night ? .85 : 0) - ffMat.opacity) * Math.min(1, dt * 1.5);
+    if (ffMat.opacity > .01) {
+      ffBase.forEach(([x, y, z, ph], i) => {
+        ffPos[i * 3] = x + Math.sin(t * .6 + ph) * 1.4;
+        ffPos[i * 3 + 1] = y + Math.sin(t * 1.1 + ph * 2) * .35;
+        ffPos[i * 3 + 2] = z + Math.cos(t * .5 + ph) * 1.4;
+      });
+      ffGeo.attributes.position.needsUpdate = true;
+    }
+  }
+  update(0, .016);
+  return { group, update, counts: { butterflies: bfN, bees: beeN, swallows: swN, fish: fishN, fireflies: ffN } };
+})();
+
+
+// ---- 人文地理：五分區招牌＋區色旗幟＋入區提示 ----
+// 賭場區（鈷藍）／鬥技場市集（陶土）／迎賓大道（金）／南港海濱（海綠）／外圈住宅（橄欖）。
+// 招牌立在分區入口，旗幟沿區界；步行入區 status 提示區名＋一句生活描述。
+
+const DISTRICTS = (() => {
+  const group = new THREE.Group(); group.name = 'districts'; scene.add(group);
+  const defs = [
+    { id: 'casino', name: '🎰 賭場區', desc: '沃爾普塔賭場與情報販子，籌碼在這裡流動', color: 0x2456a6,
+      sign: [8.5, -56], signYaw: Math.PI, test: (x, z) => z < -54 && Math.abs(x) < 30 },
+    { id: 'market', name: '🏟️ 鬥技場市集', desc: '攤販圍著鬥技場，賠率與貨價一起漲跌', color: 0xc96f3b,
+      sign: [14, 44], signYaw: 0, test: (x, z) => Math.hypot(x, z) < 58 && z >= -54 },
+    { id: 'avenue', name: '🌴 迎賓大道', desc: '賭場與鬥技場之間的迎賓軸線', color: 0xd9a441,
+      sign: [-8.5, -36], signYaw: Math.PI / 2, test: (x, z) => Math.abs(x) < 13 && z < -33 && z >= -54 },
+    { id: 'harbour', name: '⛵ 南港海濱', desc: '陽傘、棧道與漁船，釣魚和料理的活計在這裡', color: 0x2d8a6e,
+      sign: [-14, 58], signYaw: 0, test: (x, z) => z > 56 },
+    { id: 'residential', name: '🏠 外圈住宅', desc: '白屋聚落，旅店與藥劑店的生活圈', color: 0x5b7a4a,
+      sign: [62, 34], signYaw: -Math.PI / 3, test: (x, z) => Math.hypot(x, z) >= 58 && z <= 56 },
+  ];
+  // 招牌：木柱批次＋Canvas 文字牌（每區一張貼圖，5 calls）
+  const postIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.09, .11, 2.6, 7),
+    new THREE.MeshStandardMaterial({ color: 0x6e5638, roughness: .95 }), defs.length * 2);
+  const dummy = new THREE.Object3D();
+  defs.forEach((d, i) => {
+    const [sx, sz] = d.sign;
+    const c = Math.cos(d.signYaw), s = Math.sin(d.signYaw);
+    [-1.05, 1.05].forEach((lx, k) => {
+      dummy.position.set(sx + lx * c, 1.3, sz - lx * s);
+      dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+      postIM.setMatrixAt(i * 2 + k, dummy.matrix);
+    });
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#fff8e6'; ctx.fillRect(0, 0, 512, 160);
+    ctx.fillStyle = '#' + d.color.toString(16).padStart(6, '0'); ctx.fillRect(0, 0, 512, 26);
+    ctx.fillStyle = '#17313a'; ctx.font = 'bold 58px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(d.name, 256, 92);
+    const tex = new THREE.CanvasTexture(cv);
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .82),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: .85, side: THREE.DoubleSide }));
+    board.position.set(sx, 2.15, sz); board.rotation.y = d.signYaw;
+    board.castShadow = true; group.add(board);
+  });
+  postIM.castShadow = true; group.add(postIM);
+  // 區色旗幟：沿市集圈與大道插旗，顏色即分區（批次 1 call，風中微擺由 rotation 靜態傾角表現）
+  const flagSpots = [];
+  for (let i = 0; i < 20; i++) {
+    const a = i / 20 * Math.PI * 2;
+    if (Math.abs(Math.cos(a) * 58) < 6) continue; // 南北入口留空
+    flagSpots.push({ x: Math.cos(a) * 58, z: Math.sin(a) * 58, yaw: -a, color: 0xc96f3b });
+  }
+  for (const side of [-1, 1]) for (let z = -50; z <= -36; z += 7)
+    flagSpots.push({ x: side * 12.5, z, yaw: side * Math.PI / 2, color: 0xd9a441 });
+  for (let x = -36; x <= 36; x += 12)
+    flagSpots.push({ x, z: 66, yaw: 0, color: 0x2d8a6e });
+  const flagGeo = new THREE.PlaneGeometry(.9, .55); flagGeo.translate(.45, 0, 0);
+  const flags = new THREE.InstancedMesh(flagGeo,
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, side: THREE.DoubleSide }), flagSpots.length);
+  const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(.045, .055, 3.1, 6),
+    new THREE.MeshStandardMaterial({ color: 0xe6dcc4, roughness: .9 }), flagSpots.length);
+  flagSpots.forEach((f, i) => {
+    dummy.position.set(f.x, 1.55, f.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
+    dummy.updateMatrix(); poles.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(f.x, 2.82, f.z); dummy.rotation.set(0, f.yaw, -.08); dummy.updateMatrix();
+    flags.setMatrixAt(i, dummy.matrix);
+    flags.setColorAt(i, new THREE.Color(f.color));
+  });
+  if (flags.instanceColor) flags.instanceColor.needsUpdate = true;
+  group.add(flags, poles);
+  let current = null, checkAt = 0;
+  function update(t) {
+    if (!explore.on || hallInside || chamberOpen || t < checkAt) return;
+    checkAt = t + .5; // 半秒判一次入區，不逐幀
+    const hit = defs.find((d) => d.test(explore.pos.x, explore.pos.z));
+    if (hit && hit.id !== current) {
+      current = hit.id;
+      setStatus(`${hit.name}——${hit.desc}`);
+    }
+  }
+  return { group, defs, update, current: () => current };
+})();
+
 // ---- 互動鍵系統：走到機關／NPC 旁按 E（手機點「互動」鈕）----
 const interactBtn = document.querySelector('#interactBtn');
 function nearestInteract() {
@@ -1972,11 +2801,36 @@ function nearestInteract() {
     cands.push({ x: 1.25, z: -35.3, r: 3.6, label: '查香料箱（商隊封條）', run: takeSpiceDeal });
     cands.push({ x: 0, z: -31.6, r: 1.8, label: '返回地表', run: () => toggleChamber(false) });
   } else {
-    if (explore.on && !hallInside) cands.push({ x: HALL.cx, z: HALL.doorZ, r: 2.6, label: '進入賭場大廳', run: () => hallTeleport([HALL.cx, HALL.cy + 1, HALL.spawnZ], 0, '已進入賭場大廳', true) }); const hallHit = explore.on && hallInside ? casinoHall?.nearestInteract(explore.pos) : null; if (hallHit) cands.push({ x: hallHit.pos[0] + HALL.cx, z: hallHit.pos[2] + HALL.cz, r: 2.6, label: hallHit.label.replace(/^E\s+/, ''), run: hallHit.action }); cands.push({ x: secretCrystal.position.x, z: secretCrystal.position.z, r: 5, label: '潛入地下密室', run: () => toggleChamber(true) });
+    if (explore.on && !hallInside) cands.push({ x: HALL.cx, z: HALL.doorZ, r: 2.6, label: '進入賭場大廳', run: () => enterCasinoHall() }); const hallHit = explore.on && hallInside ? casinoHall?.nearestInteract(explore.pos) : null; if (hallHit) cands.push({ x: hallHit.pos[0] + HALL.cx, z: hallHit.pos[2] + HALL.cz, r: 2.6, label: hallHit.label.replace(/^E\s+/, ''), run: hallHit.action }); cands.push({ x: secretCrystal.position.x, z: secretCrystal.position.z, r: 5, label: '潛入地下密室', run: () => toggleChamber(true) });
     cands.push({ x: hatch.position.x, z: hatch.position.z, r: 4, label: '潛入地下密室', run: () => toggleChamber(true) });
     for (const cp of friendlyAnimals.catPositions) cands.push({ x: cp.x, z: cp.z, r: 2.6, label: '撫摸愛琴海小貓', run: () => { friendlyAnimals.petNearestCat({ x: px, z: pz }); beep(880, .12); } });
     for (const cp of friendlyAnimals.crabPositions) cands.push({ x: cp.x, z: cp.z, r: 3.2, label: '蹲下觀察寄居蟹', run: () => { friendlyAnimals.observeNearestCrab({ x: px, z: pz }); beep(660, .12); } });
     for (const n of NPCS) cands.push({ x: n.x, z: n.z, r: 3.4, label: `與${n.name.split('・')[1]}對話`, run: () => { showNpcLine(n); n.line++; beep(740, .15); } });
+    // 情報販子Elias Vane（賭場階梯旁 6.8,-59.5）：NPC 互動直接跳出情報販子介面，與賭場面板內入口同一介面
+    if (!hallInside) {
+      cands.push({ x: MAIN_PORTAL.x, z: MAIN_PORTAL.z, r: 3.6, label: '🌀 傳送門：前往 Lectio 萊克西奧（主城）/ Portal to Lectio', run: () => teleportTo(CITY2_PORTAL.landing[0], CITY2_PORTAL.landing[1], -2.2, '🌀 已抵達 Lectio 傳送門廣場（主城）') });
+      cands.push({ x: CITY2_PORTAL.x, z: CITY2_PORTAL.z, r: 3.6, label: '🌀 Lectio 傳送門廣場：返回出生點 / Lectio Portal Plaza: Return to Spawn', run: () => teleportTo(MAIN_PORTAL.landing[0], MAIN_PORTAL.landing[1], 0, '🌀 已返回出生點') });
+      cands.push({ x: MAIN_PORT.x, z: MAIN_PORT.z, r: 4.2, label: '⛵ 渡船：前往 Lectio 港口 / Ferry to Lectio Port', run: () => teleportTo(CITY2_PORT.landing[0], CITY2_PORT.landing[1], 2.4, '⛵ 已抵達 Lectio 港口') });
+      cands.push({ x: -11, z: 68, r: 3.6, label: '📦 港口搬貨勞務 +300/日 / Port Labour +300/day', run: () => { const r = casinoSys.claimLabour(); setStatus(r.msg); beep(r.ok ? 880 : 440, .15); } });
+      cands.push({ x: CITY2_PORT.x, z: CITY2_PORT.z, r: 4.2, label: '⛵ 渡船：返回南岸港口 / Ferry to South Port', run: () => teleportTo(MAIN_PORT.landing[0], MAIN_PORT.landing[1], 0, '⛵ 已返回南岸港口') });
+      // Lectio 主城核心功能：旅店休息／市集／港口勞務（勞務與南岸共用每日上限）
+      cands.push({ x: LECTIO_INN.doorX, z: LECTIO_INN.doorZ, r: 4.2, label: '🛏️ Lectio 旅店：休息 / Lectio Inn: Rest', run: () => { setStatus('🛏️ Lectio 旅店：休息好了。主城的燈火還亮著，市集就在下坡。'); beep(660, .18); } });
+      cands.push({ x: LECTIO_MARKET.x, z: LECTIO_MARKET.z + 3.4, r: 5, label: '🧺 Lectio 市集 / Lectio Market', run: () => { setStatus('🧺 Lectio 市集：海產、陶器與登山補給。攤主說上城的風今天很穩。'); beep(740, .12); } });
+      cands.push({ x: LECTIO_LABOUR.x, z: LECTIO_LABOUR.z, r: 4.2, label: '📦 Lectio 港口搬貨勞務 +300/日 / Lectio Port Labour +300/day', run: () => { const r = casinoSys.claimLabour(); setStatus(r.msg); beep(r.ok ? 880 : 440, .15); } });
+      // Tribula 傳聞事件（純敘事、零數值、無獎勵）
+      for (const rum of TRIBULA_RUMOURS) cands.push({ x: rum.x, z: rum.z, r: rum.r,
+        label: `${rum.label_zh} / ${rum.label_en}`,
+        run: () => { setStatus(window.__F007_MENU__?.lang === 'en' ? rum.text_en : rum.text_zh); beep(392, .22); } });
+      // 山路驛站＋骸骨草原探索點：休息沿用旅店等價機制、調查入發現紀錄（零數值、只紀錄）
+      for (const pt of DISCOVERY_POINTS) cands.push({ x: pt.x, z: pt.z, r: pt.r,
+        label: `${pt.label_zh} / ${pt.label_en}`,
+        run: () => { const en = window.__F007_MENU__?.lang === 'en';
+          const rec = discovery.record(pt.id);
+          const tail = en ? ` 📖 Discovery ${rec.count}/${rec.total}${rec.isNew ? ' — logged' : ' — already logged'}.`
+            : ` 📖 發現紀錄 ${rec.count}/${rec.total}${rec.isNew ? '，已登錄' : '，已有紀錄'}。`;
+          setStatus((en ? pt.text_en : pt.text_zh) + tail); beep(pt.kind === 'rest' ? 660 : 523, .18); } });
+    }
+    if (!hallInside) cands.push({ x: 6.8, z: -59.5, r: 3.4, label: '🏮 與 Elias Vane（伊萊亞斯・韋恩）· 落潮先生對話', run: () => { lifeSkills.openNpcDialogue(); beep(740, .15); } });
   }
   let best = null;
   for (const c of cands) {
@@ -2007,10 +2861,10 @@ const colliderDebug = (() => {
     group.add(new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: .9 })));
   };
   for (const c of colliders) line(Array.from({ length: 28 }, (_, i) => { const a = i / 28 * Math.PI * 2; return [c.x + Math.cos(a) * (c.r + .35), c.z + Math.sin(a) * (c.r + .35)]; }), 0x37d67a);
-  for (const b of boxColliders) line([[b.x - b.hw - .35, b.z - b.hd - .35], [b.x + b.hw + .35, b.z - b.hd - .35], [b.x + b.hw + .35, b.z + b.hd + .35], [b.x - b.hw - .35, b.z + b.hd + .35]], 0xff9f43);
+  for (const b of boxColliders) { const co = Math.cos(b.ry), si = Math.sin(b.ry); line([[-1,-1],[1,-1],[1,1],[-1,1]].map(([sx,sz]) => { const lx = sx * (b.hw + .35), lz = sz * (b.hd + .35); return [b.x + lx * co - lz * si, b.z + lx * si + lz * co]; }), 0xff9f43); } // 除錯框跟 OBB 旋轉，唔再畫錯位軸對齊框
   for (const n of NPCS) line(Array.from({ length: 20 }, (_, i) => { const a = i / 20 * Math.PI * 2; return [n.x + Math.cos(a) * 1.1, n.z + Math.sin(a) * 1.1]; }), 0x54c8ff);
   line(Array.from({ length: 72 }, (_, i) => { const a = i / 72 * Math.PI * 2; return [Math.cos(a) * 37.2, Math.sin(a) * 37.2]; }), 0xff5a5a);
-  line(Array.from({ length: 72 }, (_, i) => { const a = i / 72 * Math.PI * 2; return [Math.cos(a) * 84, Math.sin(a) * 84]; }), 0xff5a5a);
+  line(Array.from({ length: 72 }, (_, i) => { const a = i / 72 * Math.PI * 2; return [Math.cos(a) * MAP_R, Math.sin(a) * MAP_R]; }), 0xff5a5a);
   const badge = document.querySelector('#debugBadge');
   const counts = `圓體 ${colliders.length}・AABB ${boxColliders.length}・NPC ${NPCS.length}・環牆/邊界 2`;
   function toggle(force) {
@@ -2026,18 +2880,18 @@ const colliderDebug = (() => {
 })();
 
 async function loadSharedModels() {
-  // 情報商阿爾戈：賭場階梯旁，呼應「賠率即情報」；待機呼吸微動。
+  // 情報商Elias Vane：賭場階梯旁，呼應「賠率即情報」；待機呼吸微動。
   try {
     const { loadSmartGlb } = await import('../floor-001/glb-rig-loader.js');
     const res = await loadSmartGlb('npc_argo.glb', { targetHeight: 1.58, role: 'npc_argo' });
     if (res?.group) {
-      res.group.position.set(6.8, 0, -39.5);
+      res.group.position.set(6.8, 0, -59.5);
       res.group.rotation.y = Math.PI; // 面向鬥技場（南）
       scene.add(res.group);
       sharedFx.argo = res;
       if (typeof window !== 'undefined') window.__F007_SHARED__.argo = true;
     }
-  } catch (err) { console.warn('[floor-007] 阿爾戈載入失敗，場景照常', err); }
+  } catch (err) { console.warn('[floor-007] Elias Vane載入失敗，場景照常', err); }
   // 第二階段 3 位 NPC 共用 glb：逐件降級，失敗保留程序化替身。
   try {
     const { loadSmartGlb } = await import('../floor-001/glb-rig-loader.js');
@@ -2070,7 +2924,7 @@ async function loadSharedModels() {
   try {
     const { loadEnvGlb } = await import('../floor-001/env-model-loader.js');
     const envSpots = [
-      ['env_fountain.glb', { targetHeight: 4.2, sinkY: 0.04, preset: 'marble' }, 0, 44, 0],
+      ['env_fountain.glb', { targetHeight: 4.2, sinkY: 0.04, preset: 'marble' }, 16, 46, 0],
       ['env_bench_planter.glb', { targetWidth: 3.7, sinkY: 0.04, preset: 'prop' }, -12, -38, Math.PI],
       ['env_bench_planter.glb', { targetWidth: 3.7, sinkY: 0.04, preset: 'prop' }, -7, 44, Math.PI / 2],
       ['env_market_cart.glb', { targetHeight: 3.0, sinkY: 0.04, preset: 'prop' }, 12.5, -38, -Math.PI / 2]
@@ -2180,10 +3034,13 @@ async function loadSkyEnvironment() {
 // ---- 效能：類別診斷 + 靜態分格合併/實例化（目標 calls 100-150，provisional）----
 // 只碰白名單靜態材質（白屋/賭場/鬥技場/大道）的小中型 mesh；動畫生物、NPC、Boss、
 // 密室、籠門、鐵盤、橫幅、水晶燈、透明/多材質/大件一律不碰，美術與互動不變。
+// 功能開關（rollback/對照量測）：?merge=0 停用靜態合批、?hallhide=0 停用進廳隱藏室外。
+const perfFlags = new URLSearchParams(location.search);
 const perfMergeStats = (() => {
-  const CELL = 45, MIN_GROUP = 4, MIN_INST = 8;
-  const whitelist = new Set([mat.white, mat.cobalt, mat.roof, mat.stone, mat.windowGlow, mat.iron, mat.gold, mat.trunk]);
-  const excludeRoots = new Set([chamber, platform, casinoProxy, chamberMarker, terrainFx.group, seaFx.sea, skyFx.sky, ...gates, ...banners, ...crystalLights, ...braziers.map(b => b.flame), ...NPCS.map(n => n.group), ...(harbourBoats.boats||[]).map(b=>b.group), ...(gulls.gulls||[]).map(g=>g.group), ...(weather.clouds||[]).map(c=>c.group), monsters.crab, monsters.hound, grounding.group, friendlyAnimals.group].filter(Boolean));
+  if (perfFlags.get('merge') === '0') return { before: {}, after: {}, mergedMeshes: 0, mergedCells: 0, instancedMeshes: 0, instancedCells: 0, cells: [], beforeMeshes: 0, afterMeshes: 0, beforeTris: 0, afterTris: 0, disabled: true };
+  const CELL = 90, MIN_GROUP = 2, MIN_INST = 4; // 合批擴大：格90m/門檻降，目標calls 100-150（文件預算風景<120戰鬥<150）
+  const whitelist = new Set([mat.white, mat.cobalt, mat.roof, mat.stone, mat.windowGlow, mat.iron, mat.gold, mat.trunk, mat.facade, mat.beach, mat.arenaSand]);
+  const excludeRoots = new Set([chamber, platform, casinoProxy, chamberMarker, terrainFx.group, secondCity.group, mainPortal, seaFx.sea, skyFx.sky, ...gates, ...banners, ...crystalLights, ...braziers.map(b => b.flame), ...NPCS.map(n => n.group), ...(harbourBoats.boats||[]).map(b=>b.group), ...(gulls.gulls||[]).map(g=>g.group), ...(weather.clouds||[]).map(c=>c.group), monsters.crab, monsters.hound, grounding.group, friendlyAnimals.group, audience?.group, palms?.group, VILLAGERS.group, ECOLOGY.group, DISTRICTS.group].filter(Boolean));
   const trisOf = (o) => { const g = o.geometry; if (!g?.attributes?.position) return 0;
     const n = (g.index ? g.index.count : g.attributes.position.count) / 3;
     return n * (o.isInstancedMesh ? o.count : 1); };
@@ -2204,7 +3061,7 @@ const perfMergeStats = (() => {
     const g = o.geometry; if (!g?.attributes?.position || g.morphAttributes?.position?.length) return;
     if (!g.boundingSphere) g.computeBoundingSphere();
     const scale = Math.max(...new THREE.Vector3().setFromMatrixScale(o.matrixWorld).toArray());
-    if (g.boundingSphere.radius * scale > 14) return; // 大件留 frustum culling
+    if (g.boundingSphere.radius * scale > 22) return; // 大件留 frustum culling
     const c = g.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
     if (c.y < -5 || (c.y > 40 && c.y < 300)) return; // 地下/塔頂Boss/雲層不碰（380m桁架剪影可合併）
     candidates.push(o);
@@ -2217,6 +3074,9 @@ const perfMergeStats = (() => {
     grp.bySig.get(sig).push(o);
   });
   const removed = new Set();
+  // 靜態候選件（白名單、非排除根）即使未被合併也不逐幀更新矩陣；
+  // 候選判定已排除動畫/生物/Boss 根，凍結安全。合併後被移除者凍結無副作用。
+  for (const o of candidates) { o.matrixAutoUpdate = false; o.updateMatrix(); }
   const finishCell = (obj, items) => { obj.castShadow = items[0].castShadow; obj.receiveShadow = items[0].receiveShadow;
     obj.matrixAutoUpdate = false; obj.updateMatrix();
     const box = new THREE.Box3().setFromObject(obj);
@@ -2229,6 +3089,7 @@ const perfMergeStats = (() => {
       const inst = new THREE.InstancedMesh(items[0].geometry, grp.material, items.length);
       items.forEach((o, i) => inst.setMatrixAt(i, o.matrixWorld));
       inst.instanceMatrix.needsUpdate = true; inst.name = 'perf-instanced-cell';
+      inst.computeBoundingSphere(); // 規格要求：InstancedMesh 必算包圍球供剔除
       finishCell(inst, items); diag.instancedMeshes += items.length; diag.instancedCells++;
     }
     const rest = grp.items.filter(o => !removed.has(o));
@@ -2236,7 +3097,10 @@ const perfMergeStats = (() => {
     // 其餘同材質靜態件 → 合併 BufferGeometry（世界座標烘焙，屬性 position/normal/uv[/color]）
     const parts = rest.map(o => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       g.applyMatrix4(o.matrixWorld); return g; });
-    const attrs = ['position', 'normal', 'uv', 'color'].filter(a => parts.every(g => g.attributes[a]));
+    // 屬性精簡：材質無貼圖不帶 uv、無 vertexColors 不帶 color，省顯存與上傳。
+    const needUv = Boolean(grp.material.map || grp.material.bumpMap || grp.material.roughnessMap || grp.material.normalMap);
+    const attrs = ['position', 'normal', ...(needUv ? ['uv'] : []), ...(grp.material.vertexColors ? ['color'] : [])]
+      .filter(a => parts.every(g => g.attributes[a]));
     if (!attrs.includes('position')) continue;
     const total = parts.reduce((n, g) => n + g.attributes.position.count, 0);
     const merged = new THREE.BufferGeometry();
@@ -2258,25 +3122,79 @@ const perfMergeStats = (() => {
     `合併 ${diag.mergedMeshes}→${diag.mergedCells} 格、實例化 ${diag.instancedMeshes}→${diag.instancedCells} 格`);
   return diag;
 })();
-// 距離裁切：合併格中心距鏡頭 >340m 才隱藏（鳥瞰約 230m 不受影響），每 30 幀判一次。
+// 幀預算佇列：非急迫的逐件工作（裁切判定、LOD 切換）分攤到多幀，
+// 每幀最多 3 個 job 或 2ms，避免同一幀集中執行造成尖峰。
+const frameJobs = [];
+function enqueueFrameJob(fn) { frameJobs.push(fn); }
+function processFrameJobs() {
+  const start = performance.now();
+  let n = 0;
+  while (frameJobs.length && n < 3 && performance.now() - start < 2) { frameJobs.shift()(); n++; }
+}
+// 距離裁切：合併格中心距鏡頭 >340m 才隱藏（鳥瞰約 230m 不受影響），每 30 幀判一次，
+// 判定本身經幀預算佇列分片（每 job 16 格），不集中在同一幀。
 let perfCullFrame = 0;
+const _lodPos = new THREE.Vector3();
 function updatePerfCellCulling() {
   if ((perfCullFrame++ % 30) !== 0) return;
-  for (const cell of perfMergeStats.cells) {
-    const d = camera.position.distanceTo(cell.userData.perfCell.center) - cell.userData.perfCell.radius;
-    cell.visible = d < 340;
+  const cells = perfMergeStats.cells;
+  for (let i = 0; i < cells.length; i += 16) {
+    const slice = cells.slice(i, i + 16);
+    enqueueFrameJob(() => {
+      for (const cell of slice) {
+        const d = camera.position.distanceTo(cell.userData.perfCell.center) - cell.userData.perfCell.radius;
+        cell.visible = !hallInside && d < 340; // 廳內室外合併格保持隱藏（setOutdoorHidden）
+      }
+    });
   }
+  // 距離 LOD（遲滯 180/160m）：小裝飾遠距不可辨，隱藏省 calls；近距恢復。
+  // 只碰水晶燈與火盆火焰，不碰互動/碰撞/地標物件。
+  enqueueFrameJob(() => {
+    // 逐物件距離（鏡頭→物件世界座標），非距原點；遲滯區間內維持現狀。
+    const lod = (o) => {
+      if (!o) return;
+      o.getWorldPosition(_lodPos);
+      const d = camera.position.distanceTo(_lodPos);
+      if (d > 180) o.visible = false;
+      else if (d < 160) o.visible = true;
+    };
+    if (!hallInside) { // 廳內不重開室外裝飾（setOutdoorHidden 快照還原負責）
+      for (const c of crystalLights) lod(c);
+      for (const b of braziers) lod(b.flame);
+    }
+  });
 }
 
 const clock = new THREE.Clock();
 let firstFrameReported = false;
+let mergeCullNo = 0;
+// 合併格距離門檻：步行 240m 隱藏 / 220m 顯示（遲滯防閃爍）；鳥瞰（非步行）關裁切，地標不消失
+function updateMergedCellCulling() {
+  const walking = explore.on;
+  for (const cell of casinoHall.mergedCells) {
+    if (!walking) { cell.visible = true; continue; }
+    const d = camera.position.distanceTo(cell.getWorldPosition(new THREE.Vector3()));
+    if (cell.visible && d > 240) cell.visible = false;
+    else if (!cell.visible && d < 220) cell.visible = true;
+  }
+}
 let lastShadowAt = -1, shadowWarmup = 3;
 // FPS 逐級升降檔（遲滯機制借 floor-001 frame-budget，級距 provisional）：
 // L1 關後處理 → L2 陰影減半 → L3 像素比降至 1；連續快視窗達標逐級恢復，不用重新整理。
 let lastFrameAt = 0;
 const frameStats = createFrameStats({ windowFrames: 300 }); // 近 300 幀 median／p95（效能預算規格口徑）
+// longtask 記錄：>50ms 主執行緒長任務（進廳建構/shader 編譯）獨立計數，
+// 補 ignoreAboveMs=250 把長幀吞掉的量測盲區；不支援的瀏覽器靜默降級。
+const longtaskStats = { count: 0, maxMs: 0, totalMs: 0, supported: false };
+try {
+  if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('longtask')) {
+    longtaskStats.supported = true;
+    new PerformanceObserver((list) => { for (const e of list.getEntries()) { longtaskStats.count += 1; longtaskStats.maxMs = Math.max(longtaskStats.maxMs, e.duration); longtaskStats.totalMs += e.duration; } })
+      .observe({ type: 'longtask', buffered: true });
+  }
+} catch { /* longtask 不可用：frameStats 長幀記錄仍在 */ }
 let perfHudAt = 0;
-let perfSnap = { fps: null, p95Ms: null, worstMs: null };
+let perfSnap = { fps: null, p95Ms: null, worstMs: null, longCount: 0, longMaxMs: null, longTotalMs: 0 };
 let perfFrameNo = 0;
 function renderPerfHud(now) {
   if (!document.body.classList.contains('perf') || now - perfHudAt < 500) return;
@@ -2287,7 +3205,9 @@ function renderPerfHud(now) {
   perfHudEl.textContent =
     `效能檢查（P 關閉） tier=${p.tier ?? perfTier.tier} L${p.level ?? fpsDowngrader.level}\n` +
     `FPS ${fmt(st.fps, 0)}  幀 median ${fmt(st.medianMs)}ms  p95 ${fmt(st.p95Ms)}ms  最差 ${fmt(st.worstMs, 0)}ms（近 ${st.frames} 幀）\n` +
-    `calls ${p.calls ?? '—'}  tris ${p.triangles != null ? Math.round(p.triangles).toLocaleString('en-US') : '—'}\n` +
+    `長幀>250ms ${st.longCount ?? 0} 次 最長 ${fmt(st.longMaxMs, 0)}ms  longtask ${longtaskStats.supported ? `${longtaskStats.count} 次 最長 ${fmt(longtaskStats.maxMs, 0)}ms` : '不支援'}\n` +
+    `calls ${p.calls ?? '—'}  tris ${p.triangles != null ? Math.round(p.triangles).toLocaleString('en-US') : '—'}  programs ${p.programs ?? '—'}\n` +
+    `時間線 ms 模組 ${p.timeline?.['modules-loaded'] ?? '—'} 地形 ${p.timeline?.['buildTerrain-end'] ?? '—'} 首幀 ${p.timeline?.['first-frame'] ?? '—'} 可操作 ${p.timeline?.interactive ?? p.timeline?.firstFrameMs ?? '—'}\n` +
     `合併 ${p.merged ?? '—'} 實例 ${p.instanced ?? '—'} meshes ${p.sceneMeshes ?? '—'}\n` +
     `像素比 ${fmt(p.pixelRatio, 2)}  預算 ${p.pixelBudget ? (p.pixelBudget / 10000).toFixed(0) + '萬px' : '—'}  陰影 ${p.shadowSize ?? '—'}  大廳 ${p.hallBuilt ? (p.hallInside ? '內' : '已建') : '未建'}  eco=${ecoMode ? 'on·不載sky反射' : 'off'}`;
 }
@@ -2306,29 +3226,53 @@ function applyPerfLevel(level, prevLevel) {
     ? `效能自動降檔 L${level}（provisional，順暢後自動恢復）`
     : `效能恢復 L${level}（provisional）`);
 }
+// 步行引導箭頭：指向最近地標（賭場正門／鬥技場南入口／情報販子），箭頭跟鏡頭朝向旋轉＋距離。
+const guideArrowEl = document.querySelector('#guideArrow');
+function updateGuideArrow() {
+  const show = explore.on && !hallInside && !chamberOpen && !document.body.classList.contains('clean');
+  guideArrowEl.classList.toggle('show', show);
+  if (!show) return;
+  const targets = [
+    { x: HALL.cx, z: HALL.doorZ, label: '🎰 賭場正門' },
+    { x: 0, z: 37.2, label: '🏟️ 鬥技場入口' },
+    { x: 6.8, z: -59.5, label: '🏮 Elias Vane（伊萊亞斯・韋恩）· 落潮先生' },
+  ];
+  let best = null;
+  for (const t of targets) { const d = Math.hypot(t.x - explore.pos.x, t.z - explore.pos.z); if (!best || d < best.d) best = { ...t, d }; }
+  const dx = (best.x - explore.pos.x) / (best.d || 1), dz = (best.z - explore.pos.z) / (best.d || 1);
+  const sin = Math.sin(explore.yaw), cos = Math.cos(explore.yaw);
+  const rel = Math.atan2(dx * cos - dz * sin, -dx * sin - dz * cos); // 0=正前方
+  guideArrowEl.querySelector('.ga-arrow').style.transform = `rotate(${rel * 180 / Math.PI - 90}deg)`;
+  guideArrowEl.querySelector('.ga-label').textContent = `${best.label} ${Math.round(best.d)}m`;
+}
 function animate() {
   requestAnimationFrame(animate);
   const frameNow = performance.now();
   if (lastFrameAt) {
-    frameStats.feed(frameNow - lastFrameAt);
-    const prevLevel = fpsDowngrader.level;
-    const changedTo = fpsDowngrader.feed(frameNow - lastFrameAt);
-    if (changedTo !== null && !hallTransition && performance.now() > perfCooldownUntil) applyPerfLevel(changedTo, prevLevel); // 冷卻期跳過，下一視窗再判 // 回到 L0 時 changedTo 為 0，須用 !== null
+    const frameMs = frameNow - lastFrameAt; frameStats.feed(frameMs); // 長幀在此留痕（longCount），不進 p95
+    if (frameMs > 250) perfSnap = frameStats.snapshot(); // 長幀即時刷新快照，量測讀 __F007_PERF__ 不等 30 幀週期
+    // 進/離廳寬限：轉場中與轉場後 2s 不餵降檔器。舊寫法 feed 照吃、level
+    // 已變但 apply 被跳過，下一窗 changedTo=null 永不補套，level 與畫面脫節。
+    if (!hallTransition && frameNow > perfCooldownUntil) {
+      const prevLevel = fpsDowngrader.level;
+      const changedTo = fpsDowngrader.feed(frameNow - lastFrameAt);
+      if (changedTo !== null) applyPerfLevel(changedTo, prevLevel); // 回到 L0 時 changedTo 為 0，須用 !== null
+    }
   }
   lastFrameAt = frameNow;
   const dt = Math.min(clock.getDelta(), .05);
   const t = clock.elapsedTime;
-  platform.position.y += (platformTarget - platform.position.y) * .045;
+  platform.position.y += (platformTarget - platform.position.y) * (1 - Math.exp(-2.8 * dt)); // 指數阻尼，幀率無關
   gates.forEach((gate, i) => {
     const target = state.gatesOpen && i % 2 === 0 ? 4.7 : 0;
-    gate.position.y += (target - gate.position.y) * .06;
+    gate.position.y += (target - gate.position.y) * (1 - Math.exp(-3.7 * dt));
   });
   if (mist.visible) mist.rotation.y = t * .035;
   windNow = windField.update(t, dt, state); // 統一風場：棕櫚／彩旗／橫幅／海風聲同源
   banners.forEach((b, i) => { b.rotation.z = Math.sin(t * 2 + i) * .08 * (.6 + windNow.strength); b.rotation.x = windNow.z * .18; });
   palms.update(t, windNow); if (hallInside) casinoHall?.update(t); // 室外不更新大廳
   terrainFx.update(t, windNow); // 植被層風場搖曳與棕櫚同源
-  crystalLights.forEach((c, i) => { c.rotation.y = t * .8 + i; });
+  crystalFx.update(t); // 發光芯自轉：core/frame 轉、body 燈座固定
   if (state.night) braziers.forEach((b, i) => {
     b.light.intensity = 50 + Math.sin(t * 11 + i * 2) * 8;
     b.flame.scale.y = 1 + Math.sin(t * 13 + i) * .15;
@@ -2369,6 +3313,7 @@ function animate() {
     const e = flight.t * flight.t * (3 - 2 * flight.t);
     camera.position.lerpVectors(flight.fromPos, flight.toPos, e);
     controls.target.lerpVectors(flight.fromTarget, flight.toTarget, e);
+    controls.syncFromCamera(); // 同步球座標，flight 後 controls 不拉回舊角度（看台前景遮擋根因）
     if (flight.t >= 1) flight = null;
   }
   // 靜態陰影刷新：暖機 3 幀＋鐵盤／籠門移動中每 .25s 一次，其餘幀零陰影重繪。
@@ -2384,11 +3329,12 @@ function animate() {
       const cd = Math.hypot(camera.position.x, camera.position.z + 58);
       if (cd < 13.4) { // 不限高度：圓頂上方同樣不可鑽進外殼空腔（內部無建模，進去只見空白）
         const push = 13.4 / (cd || .001);
-        camera.position.x *= push; camera.position.z = -58 + (camera.position.z + 58) * push;
+        camera.position.x *= push; camera.position.z = -78 + (camera.position.z + 78) * push;
       }
     }
   }
   updateNpcs(t, dt);
+  VILLAGERS.update(t, dt); ECOLOGY.update(t, dt); DISTRICTS.update(t); budHares.update(dt, explore.pos); // 市集人流＋生態（廳內自動停）
   if (combat.on) {
     let behindPillar = behindPillarCheck(), inMist = state.mist;
     if (inTower) {
@@ -2420,6 +3366,7 @@ function animate() {
   if (slashT < .28) { slashT += dt; slash.material.opacity = Math.max(0, .75 * (1 - slashT / .28)); slash.rotation.z += dt * 9; }
   else slash.visible = false;
   refreshInteract();
+  updateGuideArrow();
   updateArgoBubble(); // 相機定位完成後再投影，氣泡才跟得準
   // 分區切歌（主城／野外海濱／鬥技場鼓點／密室 Boss 底層）＋空間聲景 listener 跟相機。
   const focus = explore.on ? explore.pos : controls.target;
@@ -2434,8 +3381,11 @@ function animate() {
   const shadowFocus = combat.on ? boss.worldPos() : focus;
   if (Math.hypot(sun.target.position.x - shadowFocus.x, sun.target.position.z - shadowFocus.z) > 3
       || Math.abs(sun.target.position.y - shadowFocus.y) > 3) {
-    sun.target.position.set(shadowFocus.x, shadowFocus.y, shadowFocus.z);
-    sun.position.set(shadowFocus.x + 45, shadowFocus.y + 70, shadowFocus.z + 25);
+    // 陰影相機 texel 對齊：焦點量化到 0.3125m 網格（陰影框 160m/2048=0.078125m texel 的 4 倍，
+    // 1024 時 texel 0.15625m 的 2 倍，兩檔皆整數 texel），陰影邊緣不隨鏡頭微移爬行。
+    const sx = Math.round(shadowFocus.x / .3125) * .3125, sy = Math.round(shadowFocus.y / .3125) * .3125, sz = Math.round(shadowFocus.z / .3125) * .3125;
+    sun.target.position.set(sx, sy, sz);
+    const so = state.skySunOffset || [45, 70, 25]; sun.position.set(sx + so[0], sy + so[1], sz + so[2]); // 天空時間太陽方位
     renderer.shadowMap.needsUpdate = true;
   }
   applySunIntensity(); // sun.intensity 單一寫入點：日夜／大廳／天氣在此合成，不逐幀覆蓋天氣演出
@@ -2443,7 +3393,7 @@ function animate() {
   const sprinting = explore.on && (explore.keys.has('ShiftLeft') || explore.keys.has('ShiftRight')) && explore.lastDist > 0;
   const targetFov = combat.on ? 68 : sprinting ? 64 : 55;
   if (!introActive && Math.abs(camera.fov - targetFov) > .05) {
-    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
+    camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-6 * dt));
     camera.updateProjectionMatrix();
   }
   // 微震：暫時偏移渲染，渲染後還原，軌道／跟拍基準不漂移。
@@ -2455,13 +3405,17 @@ function animate() {
   }
   hitFeel.applyCamera(camera, dt);
   updatePerfCellCulling();
+  bootQueue.runBoot(!document.getElementById('f007Menu')?.classList.contains('done') ? 7 : 2); // 選單期 6-8ms、步行期 2ms
+  if (casinoHall?.mergedCells?.length && ++mergeCullNo % 30 === 0) updateMergedCellCulling();
+  processFrameJobs(); // 幀預算：每幀最多 3 job / 2ms
   renderer.info.reset();
   lighting.render();
   if (!firstFrameReported) { // 第一幀真的畫出來才收 loading 畫面，下一幀淡出免閃爍
     firstFrameReported = true;
+    bootMarks.mark('first-frame'); bootMarks.mark('interactive');
     requestAnimationFrame(() => window.__F007_LOADING__?.done());
   }
-  if (++perfFrameNo % 30 === 0) perfSnap = frameStats.snapshot(); // 統計每 30 幀算一次，量測不拖效能
+  if (++perfFrameNo % 30 === 0) { perfSnap = frameStats.snapshot(); if (hallInside) sweepOutdoorHidden(); } // 統計每 30 幀算一次，量測不拖效能
   // 驗收量測口：tier／降檔級／中位幀時間／本幀 calls 與 tris（實機讀此值，不憑感覺）。
   window.__F007_PERF__ = {
     tier: perfTier.tier,
@@ -2476,6 +3430,10 @@ function animate() {
     fps: perfSnap.fps,
     p95Ms: perfSnap.p95Ms,
     worstMs: perfSnap.worstMs,
+    longFrames: perfSnap.longCount ?? 0, longMaxMs: perfSnap.longMaxMs ?? null, longTotalMs: perfSnap.longTotalMs ?? 0,
+    longtask: { ...longtaskStats },
+    programs: renderer.info.programs?.length ?? null,
+    timeline: { ...bootMarks.timeline(), firstFrameMs: window.__F007_LOADING__?.firstFrameMs ?? null },
     perfHudOn: document.body.classList.contains('perf'),
     diag: perfMergeStats.before, diagAfter: perfMergeStats.after,
     merged: `${perfMergeStats.mergedMeshes}->${perfMergeStats.mergedCells}`, instanced: `${perfMergeStats.instancedMeshes}->${perfMergeStats.instancedCells}`,
@@ -2492,6 +3450,22 @@ if (proofView) {
     v1: { pos: [150, 98, 168], target: [-6, 2, -24] },
     v2: { pos: [0, 2.4, 54], target: [0, 3.2, 18] },
     v3: { pos: [27, 15, 35], target: [0, 1, -12], night: true },
+    v4: { pos: [255, 155, -62], target: [255, 24, -222] },   // Lectio 鳥瞰
+    v5: { pos: [138, 58, -28], target: [228, 26, -172] },   // 盤山之字路
+    v6: { pos: [318, 66, -130], target: [246, 30, -224] },  // 梯田建築
+    v7: { pos: [255, 82, -278], target: [0, 4, 0] },        // 瞭望塔回望主城
+    v8: { pos: [20, 11, 98], target: [-15, 3, 66] },        // 主城南岸港口
+    v9: { pos: [352, 36, -104], target: [298, 10, -158] },   // Lectio 港口
+    v10: { pos: [16, 6, 74], target: [3, 2.5, 55] },       // 出生點傳送門
+    v11: { pos: [254, 44, -126], target: [254, 26, -206] }, // 天階三段高差
+    v12: { pos: [-72, 26, -66], target: [-108, 4, -100] },  // Tribula 村口鳥瞰
+    v13: { pos: [-88, 5.5, -92], target: [-120, 7, -106] }, // Tribula 主巷望教堂
+    v14: { pos: [-96, 7, -84], target: [-122, 8, -107], night: true }, // Tribula 夜晚
+    v15: { pos: [150, 120, -20], target: [190, 16, -150] }, // 之字山路俯瞰（兩城之間）
+    v16: { pos: [120, 22, -52], target: [168, 8, -96] },    // 之字曲線路段＋彎道
+    v17: { pos: [96, 42, -72], target: [128, 4, -116] },   // 山路驛站鳥瞰（主屋藍圓頂＋支路）
+    v18: { pos: [112, 6, -94], target: [130, 6, -116] },   // 驛站入口（支路→廣場→主屋門）
+    v19: { pos: [118, 5, -100], target: [128, 4, -112] },  // 探索點（路牌/水井/主屋門口金菱標示）
   }[proofView];
   if (PROOF) {
     document.body.classList.add('clean');

@@ -8,6 +8,10 @@
 
 ---
 
+## 生物與怪物製作
+
+先查 [ACL 生物製作指南草案](systems/creatures/guides/CREATURE_CREATION_GUIDE.md)與[本機登記資料](docs/creature-library/registry/registry.json)，比對素材 ID、名稱、路徑和版本。查不到時再提議新 ID。替身、遠距模型與換版都要說明原作關係。核對時執行 `node scripts/build_acl_registry.mjs --check`。需要更新資料時按[投稿指南](systems/creatures/guides/SUBMISSION_GUIDE.md)操作，交代實際測試範圍，保留未確認的授權與人工審閱狀態。
+
 ## ✅ 鼓勵的 AI 使用方式（全力運用最新敘事工程技術！）
 
 我們不只「允許」AI，更強烈鼓勵創作者**動用 2026 最前沿的多代理（Multi-Agent）敘事工程技術**來打磨頂級劇本與樓層——因為本專案實行 [**品質優勝演進制（Craft Upgrade Challenge）**](./lore/NARRATIVE_CRAFT_STANDARD.md)，單薄敷衍的草稿隨時可能被更強版本演進覆蓋！
@@ -23,6 +27,7 @@
 
 - **一鍵洗樓（Bulk Slop）**：禁止用腳本一口氣讓 AI 批量生成 20 層空洞、重複、套路化的樓層並直接提 PR。**寧缺勿濫，一次用心打磨一層或一個模組。**
 - **未經閱讀直接貼上**：所有 AI 生成內容在提交前，作者必須逐字讀過、刪去套話與邏輯矛盾，確保它讀起來像真正的世界設定。
+- **假稱人工審校**：未經真人實際審閱，不得標註「已人工審校」或勾選逐字審校，保留 `human_reviewed: false`。
 - **違背核心規則的幻覺**：例如出現火球術/治癒魔法、無視無痛覺/痛覺吸收設定、或把第 80 層寫得比第 1 層還大。
 
 ---

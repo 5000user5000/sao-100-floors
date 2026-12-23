@@ -8,6 +8,7 @@
 // 注意：Lathe/Tube/Instanced/Sprite 等幾何做 feature-detect，精簡 mock THREE 下自動退化為基本幾何。
 import { HALL_CONFIG } from '../config.js';
 import { createCasinoNpcs } from '../characters/casino-npcs.js';
+import { DETERMINISTIC } from '../../casino.js'; // 公告板收入單一來源：以 casino.js 為準，不另抄數字
 
 const SERIF = 'Georgia,"Noto Serif TC","Songti TC","PMingLiU",serif';
 function mulberry32(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -231,29 +232,29 @@ function drawFelt(kind, base, light) {
     }
   };
 }
-function drawBoard(x, w, h) { // 確定收入公告板（六項共 1700 VC）
+function drawBoard(x, w, h) { // 確定收入公告板（項目/金額來自 casino.js DETERMINISTIC）
   const g = x.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, '#1d2a3a'); g.addColorStop(1, '#10161f');
   x.fillStyle = g; x.fillRect(0, 0, w, h); speckle(x, w, h, 900, .03);
   doubleFrame(x, w, h, 22);
   goldText(x, '確 定 收 入 公 告', w / 2, 70, `700 68px ${SERIF}`);
   x.fillStyle = '#e8d9ae'; x.font = `600 30px ${SERIF}`; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('每日確定收入・六項共 1,700 VC（原創擴充）', w / 2, 128);
+  const boardTotal = DETERMINISTIC.reduce((a, it) => a + it.amount, 0);
+  x.fillText(`確定收入・六項共 ${boardTotal.toLocaleString('en-US')} VC，目前可達 700，其餘未解鎖（原創擴充）`, w / 2, 128);
   x.strokeStyle = 'rgba(201,162,39,.7)'; x.lineWidth = 2;
   x.beginPath(); x.moveTo(90, 162); x.lineTo(w - 90, 162); x.stroke();
-  const items = [['每日簽到', '200'], ['巡邏委託', '300'], ['討伐任務', '400'], ['採集交付', '250'], ['護送商隊', '350'], ['情報回報', '200']];
-  items.forEach(([name, amt], i) => { // 列 y 228/316/404，頁腳 468，互不重疊
+  DETERMINISTIC.forEach(({ name, amount }, i) => { // 列 y 228/316/404，頁腳 468，互不重疊
     const col = i % 2, row = i / 2 | 0, bx = 110 + col * (w / 2 - 60), by = 228 + row * 88;
     x.beginPath(); x.arc(bx + 26, by, 25, 0, 7); x.fillStyle = '#7a1f2b'; x.fill();
     x.strokeStyle = '#e8c766'; x.lineWidth = 3; x.stroke();
     goldText(x, String(i + 1), bx + 26, by + 2, `700 32px ${SERIF}`);
-    x.fillStyle = '#f3ead2'; x.font = `700 42px ${SERIF}`; x.textAlign = 'left'; x.fillText(name, bx + 74, by + 2);
+    x.fillStyle = '#f3ead2'; x.font = `700 38px ${SERIF}`; x.textAlign = 'left'; x.fillText(name, bx + 74, by + 2);
     x.fillStyle = 'rgba(232,217,174,.55)'; x.font = `400 28px ${SERIF}`;
-    x.fillText('·'.repeat(7), bx + 262, by + 4);
-    goldText(x, `${amt} VC`, bx + 560, by + 2, `700 42px ${SERIF}`, 'right');
+    x.fillText('·'.repeat(5), bx + 330, by + 4);
+    goldText(x, `${amount} VC`, bx + 560, by + 2, `700 42px ${SERIF}`, 'right');
   });
   x.fillStyle = 'rgba(232,217,174,.85)'; x.font = `600 27px ${SERIF}`; x.textAlign = 'center';
-  x.fillText('機率公開・僅遊戲內籌碼・每日上限沿用既有系統', w / 2, h - 44);
+  x.fillText('機率公開・僅遊戲內籌碼・完成對應委託後解鎖領取', w / 2, h - 44);
 }
 function drawSign(main, sub) {
   return (x, w, h) => {
@@ -403,13 +404,43 @@ export function createCasinoHall(THREE, opts = {}) {
   group.position.set(...HALL_CONFIG.center);
   const colliders = [], interactables = [], spinners = [], flickers = []; let lastT = 0, rouletteBall = null;
   const { w: W, d: D, h: H } = HALL_CONFIG.size;
-  const M = (color, roughness = .6, metalness = 0, extra = {}) =>
-    new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+  // 材質快取：同 color/roughness/metalness/extra（含 map 身分）共用一份，
+  // 減少 program 變體與狀態切換；本檔不就地改材質屬性，共用安全。
+  const matCacheOn = opts.matCache ?? !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('matcache') === '0');
+  const matCache = new Map(); const texIds = new WeakMap(); let texSeq = 0;
+  const M = (color, roughness = .6, metalness = 0, extra = {}) => {
+    // 快取鍵含全部貼圖身分（map/emissiveMap/bumpMap/alphaMap…）：只含 map 會讓
+    // 同色不同 emissiveMap 的材質共用錯貼圖；貼圖物件本身不進 JSON。
+    const texKey = []; const restKey = [];
+    for (const [k, v] of Object.entries(extra).sort(([a], [b]) => a < b ? -1 : 1)) {
+      if (v && typeof v === 'object' && v.isTexture) {
+        let id = texIds.get(v); if (!id) { id = ++texSeq; texIds.set(v, id); }
+        texKey.push(k + '#' + id);
+      } else if (v && typeof v === 'object' && v.isColor) restKey.push(k + '=#' + v.getHexString());
+      else if (typeof v === 'function') restKey.push(k + '=fn:' + (v.name || 'anon')); // JSON 會丟棄函式造成鍵碰撞
+      else restKey.push(k + '=' + JSON.stringify(v));
+    }
+    const key = [color?.isColor ? color.getHex() : color, roughness, metalness, texKey.sort().join(','), restKey.join(',')].join('|');
+    let m = matCacheOn ? matCache.get(key) : null;
+    if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra }); matCache.set(key, m); }
+    return m;
+  };
   const MT = (tex, fallback, roughness = .6, metalness = 0, extra = {}) =>
     M(tex ? 0xffffff : fallback, roughness, metalness, tex ? { map: tex, ...extra } : extra);
+  // shadow caster 只留大件（柱/桌/櫃/牆體量級）：小裝飾/籌碼/牌/薄片投不出
+  // 可辨陰影，卻每幀進 shadow map。判準：非平面幾何、最大邊 >=0.4m 且
+  // 次大邊 >=0.12m（桌板/柱身過、桌腳/細桿/小件不過）。呼叫端仍可覆寫。
+  const shadowGateOn = opts.shadowGate ?? !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('shadowgate') === '0');
+  const shadowWorthy = (geo) => {
+    if (!geo || geo.type === 'PlaneGeometry' || geo.type === 'CircleGeometry') return false;
+    if (!geo.boundingBox) geo.computeBoundingBox?.();
+    const b = geo.boundingBox; if (!b) return true;
+    const dims = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].sort((a, c) => c - a);
+    return dims[0] >= .4 && dims[1] >= .12;
+  };
   const add = (geo, material, x, y, z, parent = group) => {
     const m = new THREE.Mesh(geo, material); m.position.set(x, y, z);
-    m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+    m.castShadow = shadowGateOn ? shadowWorthy(geo) : true; m.receiveShadow = true; parent.add(m); return m; // ?shadowgate=0 rollback 全投射
   };
   // Lathe 旋轉體（mock 退化為圓台）
   const latheAdd = (points, material, x, y, z, parent = group, seg = 28) => {
@@ -691,7 +722,7 @@ export function createCasinoHall(THREE, opts = {}) {
   for (const [ax, az] of [[.53, 0], [-.53, 0], [0, .53], [0, -.53]]) add(sph(.072, 14), goldBright, ax, .36, az, discGroup); // 把手端金球（白球只留軌道上 1 顆）
   add(sph(.095, 16), goldBright, 0, .54, 0, discGroup);
   rouletteBall = add(sph(.085, 18), ivory, Math.cos(.65) * 1.44, 1.24, Math.sin(.65) * 1.44, rg); // 象牙球（唯一白球）
-  spinners.push(discGroup); collide(0, 3.4, 1.7, 1.7, 0, 1.3);
+  spinners.push(discGroup); colliders.push({ shape: 'circle', x: 0, z: 3.4, r: 1.7 }); // 圓形貼合輪盤半徑1.67：舊方形 collider 四角隱形擋斜向通道
   const roulette = { spinUntil: -1, result: null };
   interactables.push({ id: 'roulette', label: 'E 輪盤・轉動（展示，不下注）', pos: [0, 1, 5.6],
     action: () => { roulette.spinUntil = lastT + 3.2; roulette.result = Math.floor(rnd() * 37);
@@ -770,7 +801,7 @@ export function createCasinoHall(THREE, opts = {}) {
     glowSprite(s * 2.1, 4.48, -D / 2 + .82, 1.6, .26);
   }
   interactables.push({ id: 'board', label: 'E 確定收入公告板', pos: [0, 1, -D / 2 + 1.8],
-    action: () => onStatus('確定收入六項共 1700 VC（既有系統，原創擴充標明）') });
+    action: () => onStatus(`確定收入六項共 ${DETERMINISTIC.reduce((a, it) => a + it.amount, 0)} VC，目前可達 700，其餘未解鎖（原創擴充標明）`) });
 
   // ---------- 老虎機列（北牆兩側，純裝飾） ----------
   const slotTex = canvasTex(THREE, drawSlotScreen, 384, 320, { clamp: true });
@@ -868,11 +899,11 @@ export function createCasinoHall(THREE, opts = {}) {
   add(sph(.17, 16), goldBright, 0, 7.62, D / 2 - .95);
   add(box(5.0, 1.18, .2), woodDark, 0, 8.28, D / 2 - .5); // 招牌背板
   add(box(5.1, .09, .24), gold, 0, 8.9, D / 2 - .5); add(box(5.1, .09, .24), gold, 0, 7.66, D / 2 - .5);
+  const signTex = canvasTex(THREE, drawSign('黃金潮汐賭場', 'GOLDEN TIDE CASINO'), 1280, 272, { clamp: true });
   const mainSign = add(new THREE.PlaneGeometry(4.8, 1.02),
-    MT(canvasTex(THREE, drawSign('黃金潮汐賭場', 'GOLDEN TIDE CASINO'), 1280, 272, { clamp: true }), 0x7a1f2b, .42,
-      { emissive: 0xffffff, emissiveIntensity: .28 }), 0, 8.28, D / 2 - .62);
+    MT(signTex, 0x7a1f2b, .42, 0, signTex ? { emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: .28 } : {}), 0, 8.28, D / 2 - .62);
   mainSign.rotation.y = Math.PI; mainSign.castShadow = false;
-  if (mainSign.material.map) mainSign.material.emissiveMap = mainSign.material.map;
+  // 不就地改 material.emissiveMap：材質經快取共用，就地改會污染同鍵其他 mesh。
   interactables.push({ id: 'exit', label: 'E 離開賭場大廳', pos: [0, 1, D / 2 - 1.6], action: () => onStatus('exit-hall') });
 
   // ---------- instanced 收尾（籌碼/火焰/燭杯/蠟燭/水晶） ----------
@@ -909,10 +940,91 @@ export function createCasinoHall(THREE, opts = {}) {
   finalizeInstanced(THREE.OctahedronGeometry ? new THREE.OctahedronGeometry(.07) : sph(.07, 8), crystalMat, crystalXforms, false, true);
 
   const npcs = createCasinoNpcs(THREE); group.add(npcs.group);
+  // 靜態矩陣凍結：大廳件除轉盤(spinners)/輪盤球/NPC 外永不移動，
+  // matrixAutoUpdate=false 省逐幀矩陣更新（1657 mesh 遍歷成本）。
+  // ?hallfreeze=0 可 rollback 對照。
+  const hallFreeze = opts.hallFreeze ?? !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('hallfreeze') === '0');
+  if (hallFreeze) {
+    const dynamic = new Set([...spinners, rouletteBall].filter(Boolean));
+    group.traverse(o => {
+      for (let a = o; a; a = a.parent) if (a === npcs.group || dynamic.has(a)) return;
+      o.matrixAutoUpdate = false; o.updateMatrix();
+    });
+  }
   const eco = opts.eco ?? (typeof location !== 'undefined' && new URLSearchParams(location.search).get('eco') === '1');
   if (eco) { // eco 降級（見檔頭）：陰影關、點光源 3→1、裝飾 instanced 隱藏
     group.traverse(m => { if (m.isMesh) m.castShadow = false; if (m.userData?.ecoHide) m.visible = false; });
     flickers.forEach((f, i) => { if (i > 0) f.light.visible = false; });
+  }
+  // 靜態合批（沿用室外 perfMergeStats 同邏輯；BufferGeometry 手工合併本地化，不依賴 CDN BufferGeometryUtils）：大廳延後建立、室外合批跑時不存在，
+  // 故在此對 hall group 跑同判準。依 (material, castShadow, receiveShadow, 屬性簽名) 分組，
+  // 幾何烘進 group 本地座標合併。排除：NPC、spinners、rouletteBall、sprites（非 Mesh）、
+  // instanced、多材質、透明（保排序）、shader 材質、隱藏件。colliders/interactables 為座標式，不受影響。
+  // rollback：?merge=0（與室外合批同一開關）或 opts.merge=false。
+  const mergeStats = { before: 0, after: 0, mergedMeshes: 0, mergedGroups: 0, disabled: false };
+  const mergedCells = [];
+  const hallMerge = opts.merge ?? !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('merge') === '0');
+  if (!hallMerge) mergeStats.disabled = true;
+  else if (THREE.BufferGeometry && THREE.BufferAttribute && THREE.Matrix4?.prototype?.invert) {
+    group.updateMatrixWorld?.(true);
+    const dynamic = new Set([...spinners, rouletteBall].filter(Boolean));
+    // detectAnimated：動態標記／spinner／輪盤球／NPC 子樹一律排除合併
+    const detectAnimated = (o) => {
+      for (let a = o; a; a = a.parent) {
+        if (a === npcs.group || dynamic.has(a) || a.visible === false || a.userData?.dynamic || a.userData?.animated) return true;
+      }
+      return false;
+    };
+    const groups = new Map();
+    group.traverse(o => {
+      if (o.isMesh && o.visible) mergeStats.before++;
+      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material)) return;
+      if (!o.material || o.material.transparent || o.material.isShaderMaterial || o.userData?.noMerge || o.userData?.dynamic) return; // skip dynamic 標記
+      if (detectAnimated(o)) return;
+      const g = o.geometry;
+      if (!g?.attributes?.position?.array || g.morphAttributes?.position?.length) return;
+      if (typeof g.clone !== 'function' || typeof g.applyMatrix4 !== 'function') return;
+      const sig = ['position', 'normal', 'uv', 'color'].filter(a => g.attributes[a]).join(',');
+      const wp = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
+      // key = 材質 + 陰影旗標 + 10m 格（保 frustum culling 與距離門檻裁切）
+      const cell = `${Math.floor((wp.x - HALL_CONFIG.center[0]) / 10)},${Math.floor((wp.z - HALL_CONFIG.center[2]) / 10)}`;
+      const key = `${cell}|${o.material.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${sig}`;
+      if (!groups.has(key)) groups.set(key, { material: o.material, cast: o.castShadow, receive: o.receiveShadow, sig, cell, items: [] });
+      groups.get(key).items.push(o);
+    });
+    const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+    const removed = [];
+    for (const grp of groups.values()) {
+      if (grp.items.length < 2) continue;
+      const parts = grp.items.map(o => {
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+        return g;
+      });
+      const attrs = grp.sig.split(',');
+      const total = parts.reduce((n, g) => n + g.attributes.position.count, 0);
+      const merged = new THREE.BufferGeometry();
+      for (const a of attrs) {
+        const itemSize = parts[0].attributes[a].itemSize;
+        const arr = new Float32Array(total * itemSize); let off = 0;
+        for (const g of parts) { arr.set(g.attributes[a].array, off); off += g.attributes[a].array.length; }
+        merged.setAttribute(a, new THREE.BufferAttribute(arr, itemSize));
+      }
+      merged.computeBoundingSphere?.();
+      const m = new THREE.Mesh(merged, grp.material);
+      m.name = 'hall-merged-static'; m.castShadow = grp.cast; m.receiveShadow = grp.receive;
+      m.raycast = () => {}; // 合併格不參與 raycast（互動走座標式 colliders/interactables）
+      m.userData.mergedCell = grp.cell;
+      mergedCells.push(m);
+      m.matrixAutoUpdate = false; m.updateMatrix();
+      group.add(m);
+      mergeStats.mergedMeshes += grp.items.length; mergeStats.mergedGroups++;
+      removed.push(...grp.items);
+    }
+    removed.forEach(o => o.parent?.remove(o));
+    group.traverse(o => { if (o.isMesh && o.visible) mergeStats.after++; });
+    if (typeof console !== 'undefined') console.info('[floor-007 hall] 靜態合批',
+      `${mergeStats.mergedMeshes}→${mergeStats.mergedGroups} 組，mesh ${mergeStats.before}→${mergeStats.after}`);
   }
   for (const n of npcs.npcs) interactables.push({ id: 'npc-' + n.name, label: `E 與${n.name}對話`,
     pos: [n.x, 1, n.z], npc: n, action: () => onStatus(`${n.name}：「${npcs.talk(n)}」`) });
@@ -926,7 +1038,7 @@ export function createCasinoHall(THREE, opts = {}) {
     }
     return best;
   }
-  return { group, colliders, interactables, npcs, nearestInteract,
+  return { group, colliders, interactables, npcs, nearestInteract, mergeStats, mergedCells,
     update(t) {
       lastT = t;
       for (const s of spinners) s.rotation.y = t * (t < roulette.spinUntil ? 4.5 : .7);

@@ -2,11 +2,12 @@
 // AI-assisted（Claude），human_curator: @clktease。
 // 模型（wolf-body.js）是距離場取出的一整塊平滑身體＋鬃毛、厚尾、耳殼與發光眼，腳掌踩在地形上，不用球體／膠囊冒充。
 import { createWolfBody } from './wolf-body.js';
+import { USE_TRIPO, wolfModelFactory } from './tripo-models.js';
 import { DESIGN, CHOSEN, scentLevel, shouldStartTracking, windFromVector } from './scent-rules.js';
 
-/** 建一隻狼：平滑身體、頭、耳、尾與動作都在 wolf-body.js。 */
-export function createWolfMesh({ leader = false, seed = 0 } = {}) {
-  return createWolfBody({ leader, seed });
+/** 建一隻狼：平滑身體、頭、耳、尾與動作都在 wolf-body.js。model：Tripo 模型（tripo-models.js），沒有就用程序化身體。 */
+export function createWolfMesh({ leader = false, seed = 0, model = null } = {}) {
+  return createWolfBody({ leader, seed, model });
 }
 
 /**
@@ -19,11 +20,12 @@ export function createPacks(scene, { heightAt }) {
     const wolves = [];
     for (let i = 0; i < total; i++) {
       const isLeader = cfg.leader && i === 0;
-      const mesh = createWolfMesh({ leader: isLeader, seed: wolves.length + cfg.den[0] });
+      const bodySeed = wolves.length + cfg.den[0];
+      const mesh = createWolfMesh({ leader: isLeader, seed: bodySeed });
       const a = rand() * Math.PI * 2, r = 2 + rand() * 5;
       const maxHp = isLeader ? CHOSEN.leaderHp : CHOSEN.wolfHp;
       const w = {
-        mesh, leader: isLeader, extra: i >= cfg.wolves, seed: rand() * 10,
+        mesh, bodySeed, leader: isLeader, extra: i >= cfg.wolves, seed: rand() * 10,
         x: cfg.den[0] + Math.cos(a) * r, z: cfg.den[1] + Math.sin(a) * r,
         heading: rand() * 6.28, speedNow: 0, gait: rand() * 6, lie: 1, sniff: 0, howl: 0,
         slot: i - (total - 1) / 2, ringA: (i / total) * Math.PI * 2, state: 'rest', wanderT: rand() * 8, wx: 0, wz: 0,
@@ -36,8 +38,21 @@ export function createPacks(scene, { heightAt }) {
       scene.add(mesh.group);
       wolves.push(w);
     }
-    return { ...cfg, wolves, mode: 'rest', lowTimer: 0, searchA: 0, aggro: 0 };
+    return { ...cfg, wolves, mode: 'rest', lowTimer: 0, searchA: 0, aggro: 0, calmT: 0 };
   });
+  // Tripo 模型（血狼、血狼首領）：先用程序化的狼開場，模型載入完再逐隻換掉身體（位置、可見與狀態都在 w 上，不受影響）
+  if (USE_TRIPO) {
+    Promise.all([wolfModelFactory('blood'), wolfModelFactory('alpha')]).then(([blood, alpha]) => {
+      for (const pack of packs) for (const w of pack.wolves) {
+        const old = w.mesh;
+        const mesh = createWolfMesh({ leader: w.leader, seed: w.bodySeed, model: (w.leader ? alpha : blood)() });
+        mesh.group.position.copy(old.group.position); mesh.group.rotation.copy(old.group.rotation);
+        mesh.group.visible = old.group.visible;
+        scene.remove(old.group); scene.add(mesh.group);
+        w.mesh = mesh;
+      }
+    }).catch((e) => console.warn('[f028] 狼的模型載入失敗，沿用程序化的狼', e));
+  }
   let packsHuntAnnounced = false;
   const alive = (w) => w.active && !w.dead;
 
@@ -111,24 +126,30 @@ export function createPacks(scene, { heightAt }) {
       if (!pack.wolves.some(alive)) { pack.mode = 'rest'; continue; }
       const c = centroid(pack);
       const chasing = pack.mode === 'track' || pack.mode === 'hunt';
+      pack.calmT = Math.max(0, pack.calmT - ctx.dt);
       if (!ctx.playerActive) { if (chasing) pack.mode = 'return'; pack.aggro = 0; continue; }
+      // 試玩回饋（2026-12）：城牆外一段安全距離內狼群不追；追丟或被甩回城後，這群狼要休息一陣子才會再循跡
+      if (ctx.safe) {
+        if (chasing || pack.mode === 'surge') { pack.mode = 'return'; pack.calmT = CHOSEN.packCalmS; if (chasing) events.push({ type: 'safe', pack }); }
+        pack.aggro = 0; pack.lowTimer = 0; continue;
+      }
       if (pack.aggro > 0) pack.aggro = Math.max(0, pack.aggro - ctx.dt / CHOSEN.aggroS);
-      if (!chasing && shouldStartTracking(ctx.scent, ctx.player, c, ctx.wind)) {
+      if (!chasing && (pack.calmT <= 0 || pack.aggro > 0) && shouldStartTracking(ctx.scent, ctx.player, c, ctx.wind)) {
         pack.mode = level === 2 ? 'hunt' : 'track'; pack.lowTimer = 0;
         events.push({ type: 'track', pack });
         pack.wolves.forEach((w) => { if (alive(w)) w.howl = w.leader ? 1.6 : 0; });
       } else if (chasing) {
         if (ctx.scent < DESIGN.trackThreshold && pack.aggro <= 0) {
           pack.lowTimer += ctx.dt;
-          if (pack.lowTimer >= DESIGN.loseTrackS) { pack.mode = 'return'; pack.lowTimer = 0; events.push({ type: 'lost', pack }); }
+          if (pack.lowTimer >= DESIGN.loseTrackS) { pack.mode = 'return'; pack.lowTimer = 0; pack.calmT = CHOSEN.packCalmS; events.push({ type: 'lost', pack }); }
         } else {
           pack.lowTimer = 0;
           if (level === 2 && pack.mode === 'track') pack.mode = 'hunt';
           if (level < 2 && pack.mode === 'hunt') pack.mode = 'track';
         }
-      } else if (ctx.surge && pack.mode !== 'surge') {
-        pack.mode = 'surge'; events.push({ type: 'surge', pack });
-      } else if (!ctx.surge && pack.mode === 'surge') {
+      } else if (ctx.surge && pack.mode !== 'surge' && pack.calmT <= 0 && Math.hypot(px - pack.den[0], pz - pack.den[1]) <= CHOSEN.surgeRangeM) {
+        pack.mode = 'surge'; events.push({ type: 'surge', pack });   // 出巢潮只找巢附近（surgeRangeM 內）的人
+      } else if (pack.mode === 'surge' && (!ctx.surge || Math.hypot(px - pack.den[0], pz - pack.den[1]) > CHOSEN.surgeRangeM + 30)) {
         pack.mode = 'return';
       }
       // 雨停出巢潮：+50% 的兩隻出巢
