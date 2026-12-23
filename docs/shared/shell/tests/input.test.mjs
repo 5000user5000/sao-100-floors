@@ -626,11 +626,13 @@ test('minimap 選項轉給觸控服務：介面建好時照它顯示或藏起', 
 // 換層時舊頁立刻被卸載，它的解除鎖定事件永遠不會來；記號不能留到下一個場景
 function setupUnlock(t, escMode = 'menu-once') {
   const menus = [];
-  const s = setupLog(t, { escMode, onMenu: (why, input) => { menus.push(why); input.setOwner('menu'); } });
+  const s = setupLog(t, { escMode, touch: { attach: () => Object.assign(() => {}, { tick() {} }) }, onMenu: (why, input) => { menus.push(why); input.setOwner('menu'); } });
   let cleared = 0;
-  // 另一份文件的清理函式，用來看輸入有沒有被清掉
-  const probe = fakePage();
-  s.input.attachDocument(probe.win, { frame: { blur() { cleared++; } } });
+  // 掛一個原生樓層模組，用它的 reset 被呼叫的次數看輸入有沒有被清掉
+  // （嵌入頁框的失焦不算：那是「交出焦點」，不是「清掉按住的狀態」）
+  const probe = fakeCanvas();
+  const unbind = s.input.bindCanvas(probe.canvas, { floor: 80, dispatch: () => 'rejected', reset: () => { cleared++; } });
+  t.after(unbind);
   return { ...s, menus, cleared: () => cleared };
 }
 
@@ -1564,4 +1566,113 @@ test('事件的 composedPath() 讀取丟錯：不當機，照往下找焦點的�
   assert.doesNotThrow(send);
   assert.ok(events >= 1);
   assert.deepEqual(s.menus, ['esc'], '兩邊都不是：照一般元素開一次');
+});
+
+// ---- 嵌入的舊頁：清掉按住的鍵，和把焦點從頁框拿走，是兩件事 ----
+// 主程式把焦點交給頁框時，外層視窗會收到 blur；那一下不能把剛交出去的焦點又收回來。
+// 頁框只在主程式接手操作權（選單、換層、登入）時才失焦
+function setupFrameFocus(t, { escMode = 'menu-once' } = {}) {
+  const menus = [];
+  const s = setupLog(t, { escMode, onMenu: (why, input) => { menus.push(why); input.setOwner('menu'); } });
+  const frame = fakePage();
+  let blurs = 0;
+  const release = s.input.attachDocument(frame.win, { frame: { blur() { blurs++; } } });
+  t.after(release);
+  s.input.setOwner('scene');
+  const topBlur = () => { for (const fn of s.top.listeners('win', 'blur')) fn({}); };
+  const hide = () => { s.top.doc.hidden = true; for (const fn of s.top.listeners('doc', 'visibilitychange')) fn({}); s.top.doc.hidden = false; };
+  return { ...s, frame, release, menus, blurs: () => blurs, topBlur, hide };
+}
+
+test('嵌入的舊頁：外層視窗失焦（焦點交給頁框時就會發生）：頁框不被收回焦點', (t) => {
+  const s = setupFrameFocus(t);
+  s.topBlur();
+  assert.equal(s.blurs(), 0);
+});
+
+test('嵌入的舊頁：子頁自己的視窗失焦：頁框不被收回焦點', (t) => {
+  const s = setupFrameFocus(t);
+  for (const fn of s.frame.listeners('win', 'blur')) fn({});
+  assert.equal(s.blurs(), 0);
+});
+
+test('嵌入的舊頁：分頁被切走（visibilitychange、文件隱藏）：頁框不被收回焦點', (t) => {
+  const s = setupFrameFocus(t);
+  s.hide();
+  assert.equal(s.blurs(), 0);
+});
+
+test('嵌入的舊頁：玩家按 Esc 放開子頁的滑鼠鎖定：頁框不被收回焦點', (t) => {
+  for (const escMode of ['rfc0004', 'menu-once']) {
+    const s = setupFrameFocus(t, { escMode });
+    s.frame.lock();
+    s.frame.unlock();
+    // menu-once 會開選單，那時主程式接手操作權、頁框才失焦；這裡只看放開鎖定本身有沒有把焦點收走
+    assert.equal(s.blurs(), s.menus.length, escMode);
+  }
+});
+
+test('嵌入的舊頁：主程式接手操作權（選單、換層）：頁框失焦一次', (t) => {
+  for (const owner of ['menu', 'travel']) {
+    const s = setupFrameFocus(t);
+    s.input.setOwner(owner);
+    assert.equal(s.blurs(), 1, owner);
+    s.input.setOwner(owner); // 沒有換人，不再做一次
+    assert.equal(s.blurs(), 1, `${owner} 重複`);
+  }
+});
+
+test('嵌入的舊頁：Esc 開系統選單（menu-once）：選單接手時頁框失焦', (t) => {
+  const s = setupFrameFocus(t);
+  s.frame.keydown('Escape');
+  assert.deepEqual(s.menus, ['esc']);
+  assert.ok(s.blurs() >= 1);
+  assert.equal(s.input.owner, 'menu');
+});
+
+test('嵌入的舊頁：解除之後主程式接手操作權：不再碰那個頁框', (t) => {
+  const s = setupFrameFocus(t);
+  s.release();
+  s.input.setOwner('menu');
+  assert.equal(s.blurs(), 0);
+});
+
+test('輸入服務整個關掉之後：主程式接手操作權也不再碰頁框', (t) => {
+  const s = setupFrameFocus(t);
+  s.input.dispose();
+  s.input.setOwner('menu');
+  assert.equal(s.blurs(), 0);
+});
+
+test('原生樓層模組：視窗失焦、分頁隱藏、玩家放開鎖定時照樣收到 reset（按住的狀態還是會清）', (t) => {
+  const s = setupLog(t, { escMode: 'rfc0004', touch: { attach: () => Object.assign(() => {}, { tick() {} }) } });
+  const page = fakeCanvas();
+  const why = [];
+  t.after(s.input.bindCanvas(page.canvas, { floor: 80, dispatch: () => 'accepted', reset: (r) => why.push(r) }));
+  s.input.setOwner('scene');
+  for (const fn of s.top.listeners('win', 'blur')) fn({});
+  assert.ok(why.includes('blur'), why.join());
+  s.top.doc.hidden = true;
+  for (const fn of s.top.listeners('doc', 'visibilitychange')) fn({});
+  s.top.doc.hidden = false;
+  assert.ok(why.includes('hidden'), why.join());
+  s.top.lock();
+  s.top.unlock();
+  assert.ok(why.includes('pointer-unlock'), why.join());
+});
+
+test('嵌入的舊頁整段流程：進場交出焦點、外層失焦、開選單、關選單、外層再失焦', (t) => {
+  const s = setupFrameFocus(t);
+  s.topBlur(); // 進場：焦點交給頁框，外層視窗失焦
+  assert.equal(s.blurs(), 0, '剛交出去的焦點沒被收回');
+  s.frame.keydown('Escape'); // 開選單
+  assert.equal(s.input.owner, 'menu');
+  assert.equal(s.blurs(), 1, '選單接手，頁框失焦一次');
+  s.input.setOwner('scene'); // 關選單，操作權交回、焦點再交給頁框
+  s.input.setEscMode('rfc0004'); // 放開鎖定不要再開選單，這裡只看有沒有把焦點收走
+  s.topBlur();
+  s.hide();
+  s.frame.lock();
+  s.frame.unlock();
+  assert.equal(s.blurs(), 1, '之後的外層失焦、隱藏、放開鎖定都沒有再收回焦點');
 });

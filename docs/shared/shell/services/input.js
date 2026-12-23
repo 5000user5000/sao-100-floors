@@ -57,7 +57,10 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
   const touchInput = touch ?? createTouchService({ log, onSystemMenu, minimap, isSceneActive: () => owner === 'scene' });
   let mode = escMode;
   let lastMenuAt = -Infinity;
-  const resets = new Set();      // 目前掛著的場景輸入清理函式
+  const resets = new Set();      // 目前掛著的場景輸入清理函式（清掉按住的狀態；視窗失焦、分頁隱藏、放開鎖定都會叫）
+  // 嵌入的舊頁：主程式接手操作權時，把焦點從頁框拿走。和上面分開：焦點剛交給頁框時外層視窗會失焦，
+  // 那一下只該清按住的狀態，不能把剛交出去的焦點又收回來
+  const frameBlurs = new Set();
   // document → { locked: 是否鎖鼠中, shell: 主程式主動解鎖時先登記，失鎖就不誤開選單 }。
   // 登記要記在那一份文件上：嵌入的舊頁被卸載時，它的解鎖事件永遠不會來，
   // 登記跟著那份文件一起丟掉，不會留到下一個場景
@@ -74,6 +77,7 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
   };
 
   const clearAll = (reason) => { for (const r of resets) { try { r(reason); } catch (e) { log.warn('[shell] 輸入清理失敗', e); } } };
+  const blurFrames = () => { for (const b of frameBlurs) b(); }; // 每個失焦函式自己包了 try
 
   const openMenuOnce = (why, source) => {
     if (touchInput.layoutEditing) return; // 調整觸控按鍵位置時不開選單
@@ -233,6 +237,7 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
       note('owner', next, 'top');
       if (next !== 'scene') {
         clearAll(reason);
+        blurFrames();
         touchInput.setActive(false);
         for (const [doc, watch] of lockWatch) {
           if (doc.pointerLockElement) { watch.shell = true; try { doc.exitPointerLock(); } catch {} }
@@ -254,12 +259,13 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
     // onActiveChange(active)：操作權在場景和不是場景之間切換時呼叫，解除之後不再呼叫
     attachDocument(win, { frame, onActiveChange } = {}) {
       const release = watchDocument(win.document, win);
-      // 子頁不知道主程式的選單狀態；選單打開時讓 iframe 失焦，關閉後交回
-      const reset = () => { try { frame?.blur(); } catch {} };
-      resets.add(reset);
+      // 子頁不知道主程式的選單狀態；主程式接手操作權（選單、換層、登入）時讓 iframe 失焦，關閉後交回。
+      // 只有接手那一刻才失焦：視窗失焦、分頁隱藏、玩家放開鎖定都不會
+      const blurFrame = () => { try { frame?.blur(); } catch {} };
+      frameBlurs.add(blurFrame);
       const sub = typeof onActiveChange === 'function' ? (active) => onActiveChange(active) : null;
       if (sub) activeSubs.add(sub);
-      return () => { resets.delete(reset); if (sub) activeSubs.delete(sub); release(); };
+      return () => { frameBlurs.delete(blurFrame); if (sub) activeSubs.delete(sub); release(); };
     },
     // 原生樓層模組：用共用桌面輸入模組派送 RFC-0004 動作識別碼
     bindCanvas(canvas, { dispatch, reset, present = () => {}, floor, getInteractTarget } = {}) {
@@ -296,6 +302,6 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
         tick: (...a) => { desk.tick(...a); detachTouch.tick(); },
       });
     },
-    dispose() { topRelease(); resets.clear(); bound.clear(); touchInput.dispose(); },
+    dispose() { topRelease(); resets.clear(); frameBlurs.clear(); bound.clear(); touchInput.dispose(); },
   };
 }
