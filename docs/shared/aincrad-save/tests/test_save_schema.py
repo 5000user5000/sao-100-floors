@@ -59,8 +59,8 @@ class SaveSchemaTests(unittest.TestCase):
         self.assertEqual(self.errors(F084_V10), [])
 
     def test_digest_fields_are_optional_strings(self):
-        self.assertEqual(self.errors({**V10_SAVE, "save_meta": {"digest": "0123456789abcdef", "legacy_digest": "0123456789abcdef"}}), [])
-        for key in ("digest", "legacy_digest"):
+        self.assertEqual(self.errors({**V10_SAVE, "save_meta": {"digest": "0123456789abcdef", "legacy_digest": "0123456789abcdef", "save_id": "0123456789abcdef"}}), [])
+        for key in ("digest", "legacy_digest", "save_id"):
             with self.subTest(key=key):
                 self.assertTrue(self.errors({**V10_SAVE, "save_meta": {key: 5}}))
 

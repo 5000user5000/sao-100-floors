@@ -138,7 +138,7 @@ export function validate(d) {
     opt(m, 'rev', (v) => isInt(v), 'save_meta.rev');
     for (const k of ['created_by', 'written_by']) opt(m, k, (v) => isStr(v) && FLOOR_TAG_RE.test(v), `save_meta.${k}`);
     opt(m, 'placeholder_player', (v) => typeof v === 'boolean', 'save_meta.placeholder_player');
-    for (const k of ['migrated_from', 'digest', 'legacy_digest']) opt(m, k, isStr, `save_meta.${k}`);
+    for (const k of ['migrated_from', 'save_id', 'digest', 'legacy_digest']) opt(m, k, isStr, `save_meta.${k}`);
     if ('key_item_log' in m && need(isArr(m.key_item_log) && m.key_item_log.length <= 50, 'save_meta.key_item_log'))
       m.key_item_log.forEach((x, i) => need(isObj(x) && isStr(x.item_id) && isStr(x.by) && FLOOR_TAG_RE.test(x.by) && isStr(x.reason) && isStr(x.at), `save_meta.key_item_log[${i}]`));
   }
@@ -566,8 +566,10 @@ function sealed(raw) {
   delete doc.save_meta.digest;
   return mark === checksum(JSON.stringify(doc));
 }
-// 舊鍵的內容可不可以換掉：是模組寫的、沒被改過，或者已經納入主檔、存進隔離區（meta.legacy_digest）
-const replaceable = (raw, meta) => raw == null || sealed(raw) || checksum(raw) === meta?.legacy_digest;
+// 這份內容是不是同一份主檔（meta.save_id）寫的鏡像，而且沒被改過
+const ownMirror = (raw, meta) => isStr(meta?.save_id) && sealed(raw) && JSON.parse(raw).save_meta.save_id === meta.save_id;
+// 舊鍵的內容可不可以換掉：是這份主檔的鏡像，或者已經納入主檔、存進隔離區（meta.legacy_digest）
+const replaceable = (raw, meta) => raw == null || ownMirror(raw, meta) || checksum(raw) === meta?.legacy_digest;
 
 export function openSave(options = {}) {
   const { floor, adapter, handle, channel, mirror = LEGACY_MIRROR, fallback = 'memory', onStorageIssue } = options;
@@ -598,6 +600,8 @@ export function openSave(options = {}) {
     const rnd = safeGet(() => globalThis.crypto?.randomUUID?.()) || Math.random().toString(36).slice(2);
     return `${prefix}-${Date.now()}-${++seq}-${rnd}`;
   };
+  // 主檔的識別碼（save_meta.save_id，固定 16 字）：每份主檔各自產生，不沿用舊鍵或匯入檔帶來的
+  const newSaveId = () => checksum(quarantineKey('save'));
   const degrade = (reason) => {
     if (degraded) return;
     issue = errText(reason); // 先算好原因再標記，標記之後的步驟不會被打斷
@@ -657,7 +661,7 @@ export function openSave(options = {}) {
     const lr = readLegacy();
     if (lr.kind === 'error' || lr.kind === 'disabled') return;
     if (!replaceable(lr.raw, meta)) {
-      if (!warned) console.warn(`[aincrad-save] ${LEGACY_KEY} 有其他樓層直接存的進度，保留不蓋掉；共用存檔已正常寫入`);
+      if (!warned) console.warn(`[aincrad-save] ${LEGACY_KEY} 有這份共用存檔沒有納入的內容，保留不蓋掉；共用存檔已正常寫入`);
       warned = true;
       return;
     }
@@ -678,7 +682,7 @@ export function openSave(options = {}) {
     const leg = inspect(lr.raw);
     if (leg.status !== 'ok') return { status: leg.status, reason: leg.reason, source: 'legacy', doc: leg.status === 'readonly' ? leg.doc : null };
     const doc = leg.doc;
-    doc.save_meta = { ...(isObj(doc.save_meta) ? doc.save_meta : {}), migrated_from: `localStorage:${LEGACY_KEY}`, legacy_digest: checksum(lr.raw) };
+    doc.save_meta = { ...(isObj(doc.save_meta) ? doc.save_meta : {}), migrated_from: `localStorage:${LEGACY_KEY}`, save_id: newSaveId(), legacy_digest: checksum(lr.raw) };
     return { status: 'ok', doc, source: 'legacy' };
   }
   const view = (r) => ({ status: r.status, reason: r.reason, source: r.source, doc: r.doc == null ? null : clone(r.doc), backend, persistent: !degraded, ...(r.notice || degraded ? { notice: r.notice || STORAGE_NOTICE } : {}) });
@@ -705,6 +709,7 @@ export function openSave(options = {}) {
       doc.saved_at_iso = new Date().toISOString();
       doc.save_meta.rev = (isInt(doc.save_meta.rev) ? doc.save_meta.rev : 0) + 1;
       doc.save_meta.written_by = me;
+      doc.save_meta.save_id ??= newSaveId();
       // 版本字串只升不降：讀到 1.3 就保留 1.3
       const minor = /^1\.(\d+)$/.exec(doc.schema_version)?.[1];
       if (minor == null || Number(minor) < Number(WRITE_VERSION.split('.')[1])) doc.schema_version = WRITE_VERSION;
@@ -817,6 +822,9 @@ export function openSave(options = {}) {
       }
       doc.saved_at_iso = new Date().toISOString();
       doc.save_meta = isObj(doc.save_meta) ? doc.save_meta : {};
+      // 匯入檔的識別碼和舊鍵處理紀錄屬於匯出它的那份主檔，在這裡不算數
+      doc.save_meta.save_id = newSaveId();
+      delete doc.save_meta.legacy_digest;
       let text = seal(doc);
       const wasDegraded = degraded;
       let r;
@@ -833,9 +841,18 @@ export function openSave(options = {}) {
           };
           if (raw != null) {
             puts.push([quarantineKey('quarantine'), raw]);
-            // 舊鍵有別的樓層直接存的進度，或主檔壞了、舊鍵是最後一份好的：鏡像會換掉它，先一起保全
-            const lr = mirror && !degraded ? readLegacy() : {};
             const cur = inspect(raw);
+            if (cur.status === 'ok') {
+              // 主檔是好的、已經隔離：它寫過的鏡像和處理過的舊鍵都可以換掉，沿用識別碼和紀錄
+              const m = isObj(cur.doc.save_meta) ? cur.doc.save_meta : {};
+              if (m.save_id) doc.save_meta.save_id = m.save_id;
+              const known = sealed(raw) ? m.legacy_digest : checksum(raw);
+              if (known) doc.save_meta.legacy_digest = known;
+              text = seal(doc);
+            }
+            // 舊鍵有這份主檔沒有的進度，或主檔不能用、舊鍵可能是最後一份好的：先一起保全（主檔不能用時，關掉鏡像也一樣）。
+            // 這時讀不到舊鍵也沒關係：新主檔換了識別碼，之後的寫入不會蓋掉它
+            const lr = !degraded && (mirror || cur.status !== 'ok') ? readLegacy() : {};
             if (lr.kind === 'found') keep(lr.raw, lr.raw !== raw && !(cur.status === 'ok' && replaceable(lr.raw, cur.doc.save_meta)));
           } else if (!degraded && legacy) {
             // 主檔是空的：先保全舊鍵原文（鏡像開著時它即將被蓋掉）。讀不到舊鍵就不替換，關掉鏡像時也一樣

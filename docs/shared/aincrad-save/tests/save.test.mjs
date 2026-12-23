@@ -253,7 +253,8 @@ test('exportFile 下載的內容就是存檔原文，可以原樣匯回', async 
   assert.equal((await other.s.replace(text, { confirmed: true })).quarantined, true);
   const back = stored(other.adapter);
   assert.ok(back.saved_at_iso > JSON.parse(FIXTURE).saved_at_iso, '匯入時換成現在的時間');
-  delete back.save_meta.digest; // 摘要隨時間重算；這份舊存檔原本沒有 save_meta
+  delete back.save_meta.digest; // 摘要隨時間重算、識別碼每份主檔各自產生；這份舊存檔原本沒有 save_meta
+  delete back.save_meta.save_id;
   assert.deepEqual(back.save_meta, {});
   delete back.save_meta;
   assert.deepEqual({ ...back, saved_at_iso: null }, { ...JSON.parse(FIXTURE), saved_at_iso: null }, '其餘內容原樣匯回');
@@ -2559,8 +2560,95 @@ test('讀寫後的主檔內容和自己的摘要一致，摘要格式不對算�
   const l = legacyOf(null); l.setItem(LEGACY_KEY, a.map.get(SLOT));
   await quiet(a, { legacy: l }).patch((w) => w.setFlag('flag_f024_x', true));
   assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT));
-  for (const bad of [{ digest: 5 }, { legacy_digest: 5 }]) {
+  for (const bad of [{ digest: 5 }, { legacy_digest: 5 }, { save_id: 5 }]) {
     const d = createDefault(24, 'P'); Object.assign(d.save_meta, bad);
     assert.equal(inspect(JSON.stringify(d)).status, 'unusable');
   }
+});
+
+// 進度留在舊鍵，或這份主檔的隔離區裡，才算沒有遺失
+const stillHere = (a, l, raw) => l.getItem(LEGACY_KEY) === raw || [...a.map].some(([k, v]) => k.startsWith('quarantine') && v === raw);
+const denyReads = (l, times) => { const get = l.getItem; let n = 0; l.getItem = (k) => { if (k === LEGACY_KEY && n++ < times) throw new Error('denied'); return get.call(l, k); }; return () => { l.getItem = get; }; };
+
+test('主檔壞掉、舊鍵當時讀不到或沒有用：最後一份好的進度不會被之後的寫入蓋掉', () => muted(async () => {
+  const backup = JSON.stringify(createDefault(16, 'IMPORTED'));
+  for (const next of [null, backup]) for (const how of ['one', 'all', 'mirror', 'legacy']) {
+    const a = memoryAdapter(), l = legacyOf(null);
+    await quiet(a, { legacy: l }).patch((w) => w.addCol(9000));
+    const good = l.getItem(LEGACY_KEY);
+    a.map.set(SLOT, '{broken');
+    const restore = how === 'one' ? denyReads(l, 1) : how === 'all' ? denyReads(l, Infinity) : () => {};
+    const opts = how === 'mirror' ? { legacy: l, mirror: false } : { legacy: how === 'legacy' ? null : l };
+    assert.equal((await quiet(a, opts).replace(next, { confirmed: true })).ok, true);
+    restore();
+    assert.ok(stillHere(a, l, good), `${how}：確認之後`);
+    for (const v of [1, 2]) assert.equal((await flag16(a, l, v)).ok, true);
+    assert.ok(stillHere(a, l, good), `${how}：再存檔之後`);
+    if (how === 'mirror') assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT), '已經隔離，照常鏡像');
+  }
+}));
+
+test('匯入檔帶來的處理紀錄不算數：這裡沒納入過的舊鍵進度要保留', () => muted(async () => {
+  const src = memoryAdapter(), sl = legacyOf(createDefault(15, 'P')), x = directWrite(sl, 9000);
+  await quiet(src, { legacy: sl }).replace(null, { confirmed: true }); // 來源那邊已經隔離 x
+  const file = src.map.get(SLOT);
+  assert.ok(JSON.parse(file).save_meta.legacy_digest);
+  for (const how of ['mirror', 'legacy', 'one', 'normal']) {
+    const a = memoryAdapter(), l = legacyOf(null);
+    await flag16(a, l); // 這裡的主檔沒有處理過任何舊鍵進度
+    l.setItem(LEGACY_KEY, x);
+    const restore = how === 'one' ? denyReads(l, 1) : () => {};
+    const opts = how === 'mirror' ? { legacy: l, mirror: false } : { legacy: how === 'legacy' ? null : l };
+    assert.equal((await quiet(a, opts).replace(file, { confirmed: true })).ok, true);
+    restore();
+    await flag16(a, l, 1); await flag16(a, l, 2);
+    assert.ok(stillHere(a, l, x), how);
+  }
+}));
+
+test('另一份主檔寫的鏡像也保留：裡面可能有這份主檔沒有的進度', () => muted(async (seen) => {
+  const a = memoryAdapter(), l = legacyOf(null);
+  await flag16(a, l);
+  directWrite(l, 9000);
+  await flag16(memoryAdapter(), l); // 另一份主檔讀入舊鍵的進度，再鏡像出去
+  const other = l.getItem(LEGACY_KEY);
+  assert.equal(JSON.parse(other).player.col, 9000);
+  assert.deepEqual(seen, []);
+  assert.equal((await flag16(a, l, 2)).ok, true);
+  assert.equal(l.getItem(LEGACY_KEY), other);
+  assert.equal(seen.length, 1);
+}));
+
+test('主檔正常時重新開始或匯入，就算當時沒有更新舊鍵，之後也照常鏡像', () => muted(async (seen) => {
+  for (const next of [null, JSON.stringify(createDefault(16, 'IMPORTED'))]) for (const how of ['mirror', 'legacy', 'all']) {
+    const a = memoryAdapter(), l = legacyOf(null);
+    await flag16(a, l);
+    const id = JSON.parse(a.map.get(SLOT)).save_meta.save_id;
+    const restore = how === 'all' ? denyReads(l, Infinity) : () => {};
+    await quiet(a, how === 'mirror' ? { legacy: l, mirror: false } : { legacy: how === 'legacy' ? null : l }).replace(next, { confirmed: true });
+    restore();
+    await flag16(a, l, 2);
+    assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT), how);
+    assert.equal(JSON.parse(a.map.get(SLOT)).save_meta.save_id, id);
+  }
+  // 舊鍵早就納入主檔、只是還沒更新過：重新開始之後仍記得
+  for (const old of [false, true]) {
+    const l = legacyOf(createDefault(15, 'P')), a = old ? mapOf(l.getItem(LEGACY_KEY)) : memoryAdapter(); // true：升級前的主檔
+    if (!old) await flag16(a, l, 1, { mirror: false });
+    await quiet(a, { legacy: l, mirror: false }).replace(null, { confirmed: true });
+    await flag16(a, l, 2);
+    assert.equal(l.getItem(LEGACY_KEY), a.map.get(SLOT), `old=${old}`);
+  }
+  assert.deepEqual(seen, []);
+}));
+
+test('每份主檔有自己的識別碼：不沿用舊鍵或匯入檔的，沒有亂數來源時也一樣', async () => {
+  const id = (raw) => JSON.parse(raw).save_meta.save_id, ids = [];
+  const l = legacyOf(null), a = memoryAdapter();
+  await flag16(a, l); ids.push(id(a.map.get(SLOT)));
+  const b = memoryAdapter(); await quiet(b, { legacy: l }).load(); ids.push(id(b.map.get(SLOT)));
+  const c = memoryAdapter(); await quiet(c).replace(a.map.get(SLOT), { confirmed: true }); ids.push(id(c.map.get(SLOT)));
+  const d = memoryAdapter(); await quiet(d).replace(null, { confirmed: true }); ids.push(id(d.map.get(SLOT)));
+  for (const x of ids) assert.match(x, /^[0-9a-f]{16}$/);
+  assert.equal(new Set(ids).size, ids.length);
 });
