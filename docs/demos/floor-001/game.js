@@ -802,6 +802,7 @@ export class Floor001SliceGame {
       this.camera.updateProjectionMatrix();
       this.composer.setPixelRatio(ratio);
       this.composer.setSize(w,h);
+      this._measureHud();
     });
   }
 
@@ -1223,34 +1224,39 @@ export class Floor001SliceGame {
     this.scene.add(this.healAura);
   }
 
-  // 地面標示：扇形、直線道、圓形。外框是會被打到的範圍，內層在命中時填滿。
+  // 地面標示：扇形、直線道、圓形。只用一塊平面，由著色器畫出範圍、亮邊與進度，
+  // 紅色內層填滿時就會命中，金色代表現在可以彈反。
   _initTelegraph() {
-    const flat = (geo) => geo.rotateX(-Math.PI / 2);
-    const arc = attackShape('cleave', 1).half;
-    const make = (geo, order) => {
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xe13d52, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
-      m.renderOrder = order;
-      return m;
-    };
-    const shapes = {
-      cleave: flat(new THREE.CircleGeometry(1, 20, -Math.PI / 2 - arc, arc * 2)),
-      charge: flat(new THREE.PlaneGeometry(2, 1).translate(0, -0.5, 0)),
-      slam: flat(new THREE.CircleGeometry(1, 28))
-    };
-    this.telegraph = new THREE.Group();
-    this.telegraph.position.y = 0.05;
+    this.telegraph = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        uniforms: {
+          kind: { value: 0 }, reach: { value: 1 }, wide: { value: 1 }, wave: { value: 0 },
+          progress: { value: 0 }, gold: { value: 0 }
+        },
+        vertexShader: `varying vec2 at;
+          void main() { vec4 w = modelMatrix * vec4(position, 1.); at = position.xz * vec2(length(modelMatrix[0].xyz), length(modelMatrix[2].xyz)); gl_Position = projectionMatrix * viewMatrix * w; }`,
+        fragmentShader: `varying vec2 at;
+          uniform int kind; uniform float reach, wide, wave, progress, gold;
+          void main() {
+            float r = length(at), inside = reach - r, along = r / reach;   // inside：到邊界的公尺數
+            if (kind == 0) inside = min(inside, abs(atan(at.x, at.y)) < wide ? r * sin(min(wide - abs(atan(at.x, at.y)), 1.57)) : -1.);
+            if (kind == 1) { inside = min(wide - abs(at.x), min(at.y, reach - at.y)); along = at.y / reach; }
+            float soft = max(fwidth(r), .01);
+            float body = smoothstep(0., soft, inside);
+            float edge = body * (1. - smoothstep(.1 + .08 * gold, .1 + .08 * gold + soft, inside));
+            float fill = mix(along < progress ? .5 : .26, .24, gold);
+            float ring = kind == 2 ? 1. - smoothstep(.1, .1 + soft, abs(r - wave + .1)) : 0.;
+            float a = max(max(body * fill, edge * mix(.75, 1., gold)), ring * .6);
+            if (a < .01) discard;
+            vec3 red = vec3(.85, .06, .07), amber = vec3(1., .55, .08);
+            gl_FragColor = vec4(mix(red, amber, gold * (1. - ring)) * mix(1., 1.5, edge * gold), a);
+          }`
+      })
+    );
+    this.telegraph.renderOrder = 1;
     this.telegraph.visible = false;
-    this.telegraphMarks = {};
-    for (const [kind, geo] of Object.entries(shapes)) {
-      const area = make(geo, 1), fill = make(geo, 2);
-      fill.position.y = 0.01;
-      this.telegraph.add(area, fill);
-      this.telegraphMarks[kind] = { area, fill };
-    }
-    // 震地的震波範圍
-    const wave = attackShape('slam', 1).wave;
-    this.telegraphWave = make(flat(new THREE.RingGeometry(wave - 0.22, wave, 28)), 1);
-    this.telegraph.add(this.telegraphWave);
     this.scene.add(this.telegraph);
 
     // 可以彈反的瞬間，武器上的閃光
@@ -1270,29 +1276,34 @@ export class Floor001SliceGame {
 
   _showTelegraph(b, progress, open) {
     const shape = attackShape(b.attackType, b.phase);
-    const long = shape.type === 'lane' ? shape.length : shape.reach;
-    const wide = shape.type === 'lane' ? shape.half : shape.reach;
+    const u = this.telegraph.material.uniforms;
+    const size = 2 * (shape.wave || shape.reach || shape.length) + 0.4;
     this.telegraph.visible = true;
     this.telegraph.position.set(b.x, 0.05, b.z);
     this.telegraph.rotation.y = b.yaw;
-    for (const [kind, { area, fill }] of Object.entries(this.telegraphMarks)) {
-      area.visible = fill.visible = kind === b.attackType;
-      if (!area.visible) continue;
-      area.scale.set(wide, 1, long);
-      fill.scale.set(shape.type === 'lane' ? wide : wide * progress, 1, long * progress);
-      area.material.opacity = open ? 0.42 : 0.3;
-      fill.material.opacity = open ? 0.3 : 0.42;
-      area.material.color.setHex(open ? 0xffb020 : 0xe13d52);
-      fill.material.color.setHex(open ? 0xffc64a : 0xff4a3d);
-    }
-    this.telegraphWave.visible = shape.type === 'circle';
-    this.telegraphWave.material.opacity = 0.55;
+    this.telegraph.scale.set(size, 1, size);
+    u.kind.value = ['arc', 'lane', 'circle'].indexOf(shape.type);
+    u.reach.value = shape.reach || shape.length;
+    u.wide.value = shape.half || 0;
+    u.wave.value = shape.wave || 0;
+    u.progress.value = progress;
+    u.gold.value = open ? 1 : 0;
     this.parryGlint.visible = open;
     if (open) {
       const grip = b.phase === 2 ? this.bossRig.nodachiGroup : this.bossRig.axeGroup;
       grip.localToWorld(this.parryGlint.position.set(0, 1.6, 0));
-      this.parryGlint.scale.setScalar(this.still ? 1.7 : 1.7 + Math.sin(this.elapsedFight * 40) * 0.35);
+      this.parryGlint.scale.setScalar(this.still ? 0.9 : 0.9 + Math.sin(this.elapsedFight * 40) * 0.2);
     }
+  }
+
+  // Boss 血條以下、畫面中央的技能鈕以上，才算看得見
+  _measureHud() {
+    const box = (q) => document.querySelector(q)?.getBoundingClientRect();
+    const bar = box('.boss-hud'), skills = box('#skill-bar'), h = window.innerHeight, mid = window.innerWidth / 2;
+    const area = {};
+    if (bar?.height) area.top = 1 - 2 * (bar.bottom + 4) / h;
+    if (skills?.height && skills.left < mid && skills.right > mid) area.bottom = 2 * (skills.top - 2) / h - 1;
+    this.duelCam?.setSafe(area);
   }
 
   // 三種前搖各用一個現有音效
@@ -1560,6 +1571,7 @@ export class Floor001SliceGame {
     });
 
     this.hud.onStart();
+    this._measureHud();
     this.hud.showBanner('FLOOR 001 · BOSS ENCOUNTER', '狗頭人領主・伊爾方 — ILLFANG THE KOBOLD LORD');
   }
 

@@ -72,10 +72,10 @@ export const POSES = {
 };
 
 /* ---------- 鏡頭 ---------- */
-const BOSS_TOP = 4.65, BOSS_SIDE = 1.8, HERO_TOP = 1.85;
-const SAFE = { bottom: 0.74, side: 0.92 };   // 留給介面的邊界（NDC）
-const safeTop = aspect => aspect < 1 ? 0.7 : 0.8;   // 直式的 Boss 血條比較低
-const NEAR = 5, FAR = 15, PITCH = 0.24;
+const BOSS_TOP = 5.05,   // 震地時身體會抬高
+   BOSS_SIDE = 1.8, HERO_TOP = 1.85;
+export const SAFE = { top: 0.72, bottom: 0.74, side: 0.92 };   // 沒被介面蓋住的範圍（NDC）
+const NEAR = 5, FAR = 17, PITCH = 0.24;
 const TURNS = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.75, -1.75];
 const TILTS = [0, 0.2, 0.4, 0.7, 1.0];
 const SEARCH_EVERY = 0.1;   // 秒。每格都重找角度對手機太重，轉動本來就有緩和
@@ -92,8 +92,8 @@ function subjects(hero, boss, yaw) {
 }
 
 // 從 eye 看出去，把所有點置中的視線方向；ok 表示全部落在安全範圍內。
-export function aimAt(eye, points, tanV, aspect) {
-  const tanH = tanV * aspect, top = safeTop(aspect);
+export function aimAt(eye, points, tanV, aspect, safe = SAFE) {
+  const tanH = tanV * aspect, { top, bottom, side: edge } = safe;
   let mx = 0, mz = 0;
   for (const p of points) { const x = p[0] - eye.x, z = p[2] - eye.z, d = Math.hypot(x, z) || 1; mx += x / d; mz += z / d; }
   const mid = Math.atan2(mx, mz);
@@ -107,13 +107,13 @@ export function aimAt(eye, points, tanV, aspect) {
     const e = Math.atan2(p[1] - eye.y, Math.max(0.05, (p[0] - eye.x) * s + (p[2] - eye.z) * c));
     lo = Math.min(lo, e); hi = Math.max(hi, e);
   }
-  const pitch = (lo + hi) / 2 - Math.atan((top - SAFE.bottom) / 2 * tanV);
+  const pitch = (lo + hi) / 2 - Math.atan((top - bottom) / 2 * tanV);
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   let ok = true;
   for (const p of points) {
     const x = p[0] - eye.x, y = p[1] - eye.y, z = p[2] - eye.z, flat = x * s + z * c;
     const depth = flat * cp + y * sp, up = (y * cp - flat * sp) / (depth * tanV), side = (x * c - z * s) / (depth * tanH);
-    if (depth < 0.3 || up > top || up < -SAFE.bottom || Math.abs(side) > SAFE.side) ok = false;
+    if (depth < 0.3 || up > top || up < -bottom || Math.abs(side) > edge) ok = false;
   }
   return { x: s * cp, y: sp, z: c * cp, ok };
 }
@@ -140,12 +140,12 @@ export function createDuelCamera({ pillars = [], wall = 20.9 } = {}) {
       ...MINIONS.map(m => ({ a: [m.x, 0.7, m.z], b: [m.x, 2, m.z], radius: BODY.minion })),
     ],
   };
-  let yaw = null, pitch = PITCH, dist = 7, turn = 0, tilt = 0, wait = 0;
+  let yaw = null, pitch = PITCH, dist = 7, turn = 0, tilt = 0, wait = 0, safe = SAFE;
 
   // 這個方向要退多遠才裝得下兩人。
   function need(points, mid, y, p, tanV, aspect, tries = 9) {
     const cp = Math.cos(p), sp = Math.sin(p), sy = Math.sin(y), cy = Math.cos(y);
-    const fits = d => aimAt({ x: mid.x + sy * cp * d, y: 1.5 + sp * d, z: mid.z + cy * cp * d }, points, tanV, aspect).ok;
+    const fits = d => aimAt({ x: mid.x + sy * cp * d, y: 1.5 + sp * d, z: mid.z + cy * cp * d }, points, tanV, aspect, safe).ok;
     let a = NEAR, b = FAR;
     if (fits(a)) return a;
     if (!fits(b)) return Infinity;
@@ -173,6 +173,8 @@ export function createDuelCamera({ pillars = [], wall = 20.9 } = {}) {
 
   return {
     state: arm.state,
+    // 介面蓋住的上下範圍，由畫面量出來。
+    setSafe(area) { safe = { ...SAFE, ...area }; wait = 0; },
     reset() { yaw = null; turn = tilt = wait = 0; arm.reset(); },
     // 回傳 {position, look, opacity}。locked 為 false 時鏡頭不繞著 Boss 轉，只在快看不見時跟上。
     update(hero, foe, { fov, aspect, locked = true, dt }) {
@@ -201,7 +203,7 @@ export function createDuelCamera({ pillars = [], wall = 20.9 } = {}) {
       arm.setOptions({ distance: dist });
       if (first) arm.reset();
       const s = arm.update(mid, yaw, pitch, dt);
-      const f = aimAt(s.position, points, tanV, aspect);
+      const f = aimAt(s.position, points, tanV, aspect, safe);
       const reach = Math.hypot(foe.x - s.position.x, foe.z - s.position.z) || 1;
       return {
         position: s.position, framed: f.ok,

@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
   AIM_LOCK, BODY, FLASH_LEAD, MINIONS, PARRY_TIME, PARRY_WINDOW, POSES, STRIKE,
   aimAt, attackShape, chargeTouches, createDuelCamera, hitDelay, inShape, parryOpen, phaseData, pushOut,
-} from '../docs/demos/floor-001/boss-fight.js';
+} from '../boss-fight.js';
 
 const KINDS = ['cleave', 'charge', 'slam'];
 const contact = BODY.boss + BODY.hero;

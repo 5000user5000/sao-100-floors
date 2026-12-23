@@ -1,7 +1,7 @@
 """Floor 1 boss fight in a real browser: start panel, body collision, framing, attack marks, reach, retry.
 
-  python scripts/browser_floor_001_boss.py                    # working tree
-  python scripts/browser_floor_001_boss.py --ref origin/main  # game.js and boss.html of another commit
+  python docs/demos/floor-001/tests/browser_boss.py                    # working tree
+  python docs/demos/floor-001/tests/browser_boss.py --ref origin/main  # game.js and boss.html of another commit
 
 The fight runs on virtual time: the page's own update methods are stepped at 60 Hz. The hero is kept alive
 while positions are checked, so this does not say anything about balance.
@@ -16,7 +16,7 @@ import threading
 
 from playwright.sync_api import sync_playwright
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[4]
 SCREENS = {
     "laptop": dict(viewport=dict(width=1440, height=810)),
     "portrait": dict(viewport=dict(width=540, height=1090), has_touch=True, is_mobile=True),
@@ -28,8 +28,10 @@ STEP = """() => {
     G._updatePlayer(dt); G._updateAlly(dt); G._updateBoss(dt); G._updateVfx(dt, G.elapsedFight); G._updateCamera(dt, G.elapsedFight); each && each(); } };
   window.apart = () => Math.hypot(G.boss.x - G.player.x, G.boss.z - G.player.z);
   window.framed = () => { G.camera.updateMatrixWorld(); const h = G.player, b = G.boss;
-    return [[h.x,.1,h.z],[h.x,1.8,h.z],[b.x,.2,b.z],[b.x,4.5,b.z]].every(p => { const v = G._projVec.set(...p).project(G.camera);
-      return v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1; }); };
+    const top = 1 - 2 * document.querySelector('.boss-hud').getBoundingClientRect().bottom / innerHeight;  // below the boss HP bar
+    const lift = G.bossRig.pose ? G.bossRig.pose.position.y : 0;
+    return [[h.x,.1,h.z],[h.x,1.8,h.z],[b.x,.2,b.z],[b.x,4.55+lift,b.z]].every(p => { const v = G._projVec.set(...p).project(G.camera);
+      return v.z < 1 && Math.abs(v.x) <= 1 && v.y >= -1 && v.y <= top; }); };
   window.calm = () => Object.assign(G.boss, {state:'stalk', rest:1e9, timer:1e9});
 }"""
 
@@ -112,8 +114,8 @@ def main():
                 marks = page.evaluate("""() => { const G = game001; const out = [];
                   for (const kind of ['cleave', 'charge', 'slam']) { Object.assign(G.player, {x:0, z:4, invuln:99, action:'idle'});
                     Object.assign(G.boss, {x:0, z:0, yaw:0, phase:1, state:'windup', attackType:kind, timer:.7, hitApplied:false}); steps(6);
-                    const m = G.telegraphMarks; const dark = m && !G.parryGlint.visible; const pose = G.bossRig.rightArm.rotation.toArray().slice(0, 3).map(v => v.toFixed(1)).join();
-                    const shown = m ? Object.keys(m).filter(k => m[k].area.visible && G.telegraph.visible).join() : 'ring';
+                    const m = G.telegraph; const dark = m && !G.parryGlint.visible; const pose = G.bossRig.rightArm.rotation.toArray().slice(0, 3).map(v => v.toFixed(1)).join();
+                    const shown = m ? (m.visible && ['cleave', 'charge', 'slam'][m.material.uniforms.kind.value]) : 'ring';
                     steps(27); out.push([kind, shown, pose, !!(dark && G.parryGlint.visible)]); steps(60); calm(); }
                   return out; }""")
                 check(all(k == shown for k, shown, _, _ in marks), f"each attack shows its own ground mark {[m[1] for m in marks]}")
