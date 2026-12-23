@@ -89,7 +89,7 @@ class WhitecatCoast(unittest.TestCase):
           for (const [x,z] of [[2,-87],[119,-73],[172,-88],[184,-80],[174,-70],[116,218],[42,4.3]])
             if (free(x,z)) throw Error('Unexpected walkable surface at ' + [x,z])
           const stops = f041.stops.map(([,x,z]) => [x,z])
-          return [...stops, [154,-182],[168,-84],[178,-80],[173,-74],[64,37],
+          return [...stops, [155,-186],[168,-84],[178,-80],[173,-74],[64,37],
                   [121,215.7],[-14,159],[131,174],[0,24],[-80,-14],[80,30]]
             .filter(([x,z]) => !free(x,z) || !seen[cell(x,z)])
         }""")

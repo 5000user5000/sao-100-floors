@@ -6,6 +6,14 @@ import FEATURES from './features/manifest.js';
 import quest, {canVerify, verifyBlock, minsToNoon, FLAG_LOCKED} from './features/quest.js';
 import {NPC_IDS, view} from './features/dialogue.js';
 import {inHollow} from './features/hollow.js';
+import {selftestCanopy} from './selftest-canopy.js';
+import {selftestCamera} from './selftest-camera.js';
+import {selftestDialogue} from './selftest-dialogue.js';
+import {solidTests} from "./selftest-solid.js";
+import atlasTests from './selftest-atlas.js';
+import propsTests from './selftest-props.js';
+import buildingsTests from './selftest-buildings.js';
+import hollowGroundTests from './selftest-hollow-ground.js';
 
 const out = [], ok = (n,c)=>out.push((c?"PASS":"FAIL") + "  " + n);
 const S = FALLBACK;
@@ -195,6 +203,7 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
 /* ---- 3D 階段新增的純函式：地形、碰撞、移動、光照、共用巨柱。每條 [fix] 都對應一個真的修過的 bug ---- */
 {
   const T = await import("./render/terrain.js"), W = await import("./walk3d.js"), D = await import("./daycycle.js"), P = await import("./scenes/pillars.js");
+  solidTests(ok, S);
   const ST = T.STRUCTURE, L = T.valleyLength(S), stones = T.stoneSites(S), pillars = T.pillarSites(S), total = totalMetres(S);
   // 數值先讀 spec；STRUCTURE 與 480 m、140 m 不在 spec 裡，只能對照 README / environment.yaml 原文核對
   ok("[地形] 谷長 = stoneGapM × (stones − 1) = 總長", L === S.stoneGapM * (S.stones - 1) && L === total);
@@ -284,6 +293,7 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   const looks = S.phases.map((p, i) => D.lookAt(S, S.phases.slice(0, i).reduce((a, q) => a + q.min, 0) + p.min / 2));
   ok("[光照] 四個時段正中央：phase 對、能見度 = spec 的 valley_visibility_m（全夜 8、正照 600）", looks.every((l, i) => l.phase === S.phases[i].phase && l.vis === S.phases[i].vis));
   ok("[光照] 霧濃度 = 1.98 / 能見度", looks.every(l => Math.abs(l.density - 1.98 / l.vis) < 1e-9));
+  ok("[光照] 四段平台期（段首 + BLEND_MIN 起）霧濃度 = 1.98 / spec 能見度（40／600／35／8 m）；起點按鈕與跳段都落在平台期", S.phases.every((p, i) => { const t0 = S.phases.slice(0, i).reduce((a, q) => a + q.min, 0), l = D.lookAt(S, t0 + D.BLEND_MIN); return Math.abs(l.density - 1.98 / p.vis) < 1e-9 && l.vis === p.vis; }) && [...document.querySelectorAll("[data-start]")].every(b => S.phases.some((p, i) => { const t0 = S.phases.slice(0, i).reduce((a, q) => a + q.min, 0); return +b.dataset.start === t0 + D.BLEND_MIN; })));
   ok("[光照] 正照 noon ≈ 1、全夜與長昏 ≈ 0；全夜太陽最弱", looks[1].noon > 0.85 && looks[3].noon === 0 && looks[0].noon < 0.2 && looks[3].sun < looks[0].sun);
   ok("[光照] 一輪結束接回起點（第 180 分 = 第 0 分）", D.lookAt(S, 180).phase === D.lookAt(S, 0).phase && Math.abs(D.lookAt(S, 179.999).density - D.lookAt(S, 0).density) < 0.002);
   let maxD = 0, maxS = 0, prev = D.lookAt(S, 0);
@@ -316,7 +326,16 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   /* ---- 劍、徒步蛛、安全區、分區提示 ---- */
   const SW = await import("./scenes/sword.js"), VF = await import("./features/valley.js"), PI = VF.pickHint;
   ok("[劍] 扇形判定：正前方近處命中；身後、太遠、偏出扇形都不中", SW.swingHits(0, 0, 0, 2, 0) && !SW.swingHits(0, 0, 0, -2, 0) && !SW.swingHits(0, 0, 0, SW.REACH + SW.SPIDER_R + 0.5, 0) && !SW.swingHits(0, 0, 0, 0, 2.2));
-  ok("[劍] 揮擊分前搖／出刀／收招三段，之後回到 null；動作確實在動（出刀姿勢≠待機姿勢）", SW.swingPhase(0) === "windup" && SW.swingPhase(SW.SWING.windup + 0.01) === "strike" && SW.swingPhase(SW.SWING.windup + SW.SWING.strike + 0.01) === "recover" && SW.swingPhase(SW.SWING_TOTAL) === null && SW.swordPose(SW.SWING.windup + 0.07).rz !== SW.swordPose(null).rz);
+  ok("[劍] 揮擊分前搖／出刀／收招三段，之後回到 null", SW.swingPhase(0) === "windup" && SW.swingPhase(SW.SWING.windup + 0.01) === "strike" && SW.swingPhase(SW.SWING.windup + SW.SWING.strike + 0.01) === "recover" && SW.swingPhase(SW.SWING_TOTAL) === null);
+  const CAM = await import("./camera3d.js"), W3 = await import("./walk3d.js"), V3 = class { constructor(x = 0, y = 0, z = 0){ this.x = x; this.y = y; this.z = z; } set(x, y, z){ this.x = x; this.y = y; this.z = z; return this; } copy(o){ return this.set(o.x, o.y, o.z); } };
+  const fakeCam = {position: new V3(), lookAt(x, y, z){ this.target = {x, y, z}; }}, cv = {addEventListener(){}}, c3 = CAM.createCamera({Vector3: V3}, fakeCam, cv, "third");
+  let threwFirst = false; try { CAM.createCamera({Vector3: V3}, fakeCam, cv, "first"); } catch (e) { threwFirst = true; }
+  c3.pos.set(10, 2, 20); c3.heading = 0; c3.apply(0);
+  const behind = (fakeCam.position.x - 10) * Math.cos(0) + (fakeCam.position.z - 20) * Math.sin(0), toPlayer = Math.hypot(fakeCam.target.x - 10, fakeCam.target.z - 20);
+  c3.heading = Math.PI / 2; c3.apply(0); const behind2 = (fakeCam.position.x - 10) * Math.cos(Math.PI / 2) + (fakeCam.position.z - 20) * Math.sin(Math.PI / 2);
+  c3.heading = 0; c3.cast = () => 1; c3.apply(0); const pulled = Math.hypot(fakeCam.position.x - 10, fakeCam.position.z - 20);
+  ok("[第三人稱] 鏡頭在身後（朝向 0 與朝向 90 度都在面向的反方向）、看向角色上方；牆擋住時鏡頭拉近；舊的第一人稱模式不再存在", threwFirst && behind < -2.5 && behind2 < -2.5 && toPlayer < 1 && pulled < 1.2);
+  ok("[第三人稱] 動畫速度檔：站 0／走 0.3／跑 0.6／衝刺 1（走 1.4 m/s、衝刺約 11 m/s）", W3.rigSpeed(0) === 0 && W3.rigSpeed(1.4) === 0.3 && W3.rigSpeed(5) === 0.6 && W3.rigSpeed(11) === 1);
   ok("[劍] 連點節流：整個揮擊（含鎖定）比出刀段長，出刀前不能再揮", SW.SWING_TOTAL > SW.SWING.windup + SW.SWING.strike + SW.SWING.recover);
   const sp0 = SW.spawnSpider(100, 0, 0, S.night.detectM + 2, 0), steps = n => { const sp = SW.spawnSpider(100, 0, 0, S.night.detectM + 2, 0); let r = null; for (let i = 0; i < n && !r; i++) r = SW.stepSpider(sp, 100, 0, true, 0.1); return {sp, r}; };
   ok("[蛛] 從探測範圍外一點點的地方出現（detectM + 2），在你前方", Math.abs(Math.hypot(sp0.x - 100, sp0.z) - (S.night.detectM + 2)) < 1e-9 && sp0.x > 100);
@@ -331,24 +350,51 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   ok("[提示] 走出安全區才給目標；熄燈給蛛的提示；正午給眩光；停在柱腳段給白燈窪；到終點給抵達（依序優先）", PI({...H0, metres: 100, lamp: "coloured", phaseId: "long_dusk_first"}) === "core.hint.leave" && PI({...H0, metres: 100}) === "core.hint.dark" && PI({...H0, metres: 100, lamp: "coloured", phaseId: "direct_noon"}) === "core.hint.noon" && PI({...H0, metres: 1300, lamp: "coloured", phaseId: "long_dusk_first", inBand: true}) === "core.hint.hollow" && PI({...H0, metres: 2800}) === "core.hint.end");
   ok("[提示] 同一條只出一次：旗標用掉後同樣條件不再出（回頭再走出安全區也不重來）", PI({...H0, metres: 100, flags: {flag_f049_hint_dark: true, flag_f049_hint_leave: true}}) === null && PI({...H0, metres: 3, flags: {flag_f049_hint_safe: true}}) === null);
   ok("[提示] 每條提示的旗標都已登記進 valley 功能", Object.values(VF.HINT_FLAG).every(f => f in (FEATURES.find(x => x.id === "valley") || {}).flags));
+  if (typeof addEventListener === "function" && typeof KeyboardEvent === "function"){   // the whole path: legs walk 2700 m -> past the end, the valley scene must see arrival
+    const G = fakeG(), cam = {heading: 0}, ph = {phase: "long_dusk_first"}, arrived = [];
+    G.state.player = {metres: 2700, z: null, lamp: "coloured", moving: false, glare: 0, lost: 0};
+    G.state.clock.speed = 1; G.state.ext.valley = {spiderClock: -1e9, spawns: 0, kills: 0}; G.on("valley:arrived", d => arrived.push(d));
+    const walk = W.createWalker(G, cam, T);
+    dispatchEvent(new KeyboardEvent("keydown", {code: "KeyW"}));
+    for (let i = 0; i < 2000 && !G.getFlag("flag_f049_valley_crossed"); i++){ walk(0.1); VF.valley.update(G, {dtSim: 0.1, phase: ph}); }
+    dispatchEvent(new KeyboardEvent("keyup", {code: "KeyW"}));
+    ok("[fix] 從 2700 m 一路走過終點：到達真的觸發（旗標落下、valley:arrived 發一次、訊息是到達訊息），不是差 0.0007 m 卡住", G.getFlag("flag_f049_valley_crossed") === true && G.state.player.metres >= totalMetres(S) && arrived.length === 1 && /^core\.msg\.arrive/.test(G.state.msg.key));
+    // the road goes on past stone 8 to the pass tower: reaching it (and only it) fires the boss entry
+    const end = T.walkEnd(S), face = T.towerSite(S).face, towers = [], warn = VF.towerWarnM(S);
+    G.on("valley:tower", () => towers.push(G.state.player.metres));
+    ok("[塔] 可走的盡頭在第 8 根石柱之後、塔正面之前（2800 之外的那段路是真的）", end > totalMetres(S) && end < face && face === L + 260 && T.towerSite(S).gx - T.towerSite(S).gd / 2 === face);
+    dispatchEvent(new KeyboardEvent("keydown", {code: "KeyW"}));
+    for (let i = 0; i < 4000 && !towers.length; i++){ walk(0.1); VF.valley.update(G, {dtSim: 0.1, phase: ph}); }
+    const stopped = G.state.player.metres;
+    for (let i = 0; i < 100; i++){ walk(0.1); VF.valley.update(G, {dtSim: 0.1, phase: ph}); }   // keep pushing west against the end
+    dispatchEvent(new KeyboardEvent("keyup", {code: "KeyW"}));
+    ok("[塔] 從石柱 8 一路走到塔腳：valley:tower 剛好發一次、停在盡頭、再頂著走也不再發、也穿不過去", towers.length === 1 && stopped === end && G.state.player.metres === end && G.state.player.moving === false);
+    G.state.player.metres = warn - 1; VF.valley.update(G, {dtSim: 0.1, phase: ph}); G.state.player.metres = end; VF.valley.update(G, {dtSim: 0.1, phase: ph});
+    ok("[塔] 打完回到塔腳不會立刻又開打；往回走過警告點再走回塔腳才再發", towers.length === 2);
+    const G2 = fakeG(); G2.state.player = {metres: end, z: null, lamp: "coloured", moving: false, glare: 0, lost: 0}; G2.state.ext.valley = {spiderClock: -1e9, spawns: 0, kills: 0, towerHeld: true};
+    const t2 = []; G2.on("valley:tower", () => t2.push(1)); VF.valley.update(G2, {dtSim: 0.1, phase: ph});
+    ok("[塔] 存檔就停在塔腳：讀檔不會直接開打", t2.length === 0);
+    ok("[塔] 警告在塔前：警告點在石柱 8 與塔腳之間，到了才出一次提示", warn > totalMetres(S) && warn < end && PI({...H0, metres: warn - 1, warn}) === "core.hint.end" && PI({...H0, metres: warn, warn}) === "core.hint.tower" && PI({...H0, metres: warn, warn, flags: {flag_f049_hint_tower: true}}) === "core.hint.end");
+  }
   const CORE = (await import("./strings/core.js")).default;
   ok("[提示] 中英兩邊都有全部提示與砍蛛訊息，且不是空字串", [...Object.keys(VF.HINT_FLAG), "core.msg.spiderSlain"].every(k => CORE.zh[k] && CORE.en[k]));
 }
 
 /* ---- 夜間商道：商隊、路邊物件、里程石、白燈窪燈火（scenes/roadside.js 的純函式；畫面由瀏覽器實測） ---- */
 {
-  const T = await import("./render/terrain.js"), R = await import("./scenes/roadside.js"), L = T.valleyLength(S), sites = R.roadsideSites(T, S), stones = T.stoneSites(S), rz = T.roadZ;
+  const T = await import("./render/terrain.js"), R = await import("./scenes/roadside.js"), L = T.valleyLength(S), E = T.walkEnd(S), sites = R.roadsideSites(T, S), stones = T.stoneSites(S), rz = T.roadZ;
   const hit = (a, b, m = 0) => a.x0 - m < b.x1 && a.x1 + m > b.x0 && a.z0 - m < b.z1 && a.z1 + m > b.z0, any = rs => rs.some((a, i) => rs.slice(i + 1).some(b => hit(a, b)));
-  const times = Array.from({length: 60}, (_, i) => i * 53.7), at = t => Array.from({length: R.CARAVANS}, (_, i) => R.unitRects(T, i, t, L)).flat().filter(Boolean);
+  const times = Array.from({length: 60}, (_, i) => i * 53.7), at = t => Array.from({length: R.CARAVANS}, (_, i) => R.unitRects(T, i, t, E)).flat().filter(Boolean);
   ok("[商道] 沿路至少 8 間燈鋪、6 座神龕、6 輛翻車、30 根燈杆、15 堆貨", sites.shops.length >= 8 && sites.shrines.length >= 6 && sites.wrecks.length >= 6 && sites.posts.length >= 30 && sites.heaps.length >= 15);
   ok("[商道] 固定物件全在路肩外：任何一處都沒有壓進 11 m 路面", sites.rects.every(r => { for (let x = Math.floor(r.x0); x <= r.x1 + 1; x++) if (r.z0 < rz(x) + R.ROAD_HALF + 0.2) return false; return true; }));
   ok("[商道] 固定物件互不重疊，也不貼著計程石柱（1 m 內）", !any(sites.rects) && !sites.rects.some(r => stones.some(s => hit(r, {x0: s.x - 1, x1: s.x + 1, z0: s.z - 1, z1: s.z + 1}))));
-  ok("[商道] 商隊兩個方向各至少 16 支，且都比走路慢（追得上、不是追不上）", [1, -1].every(d => Array.from({length: R.CARAVANS}, (_, i) => R.caravanLead(i, 0, L).dir).filter(x => x === d).length >= 16 && R.SPEED[d] < walkSpeed("coloured")));
+  ok("[商道] 商隊兩個方向各至少 16 支，且都比走路慢（追得上、不是追不上）", [1, -1].every(d => Array.from({length: R.CARAVANS}, (_, i) => R.caravanLead(i, 0, E).dir).filter(x => x === d).length >= 16 && R.SPEED[d] < walkSpeed("coloured")));
   ok("[商道] 任何時刻商隊的任兩個單位都不重疊（對向與同向）", times.every(t => !any(at(t))));
   ok("[商道] 商隊守在自己的車道：全在路面內，對向兩道之間永遠留出 ≥ 2 m 的縫讓人走過", times.every(t => { const u = at(t), n = u.filter(r => r.z1 < rz((r.x0 + r.x1) / 2)), s = u.filter(r => r.z0 > rz((r.x0 + r.x1) / 2)); return u.every(r => r.z0 > rz(r.x0) - R.ROAD_HALF - 0.3 && r.z1 < rz(r.x1) + R.ROAD_HALF + 0.3) && Math.min(...s.map(r => r.z0 - rz((r.x0 + r.x1) / 2))) + Math.min(...n.map(r => rz((r.x0 + r.x1) / 2) - r.z1)) >= 2; }));
-  ok("[商道] 路沒被堵死：任何一個 x、任何時刻，路面上都有一條 ≥ 1.2 m 寬的空檔（商隊加固定物件）", times.filter((_, i) => i % 6 === 0).every(t => { const all = [...at(t), ...sites.rects]; for (let x = 0; x <= L; x += 7){ const cut = all.filter(r => r.x0 <= x && r.x1 >= x).map(r => [r.z0, r.z1]).sort((a, b) => a[0] - b[0]); let z = rz(x) - R.ROAD_HALF, best = 0; for (const [a, b] of cut){ best = Math.max(best, a - z); z = Math.max(z, b); } if (Math.max(best, rz(x) + R.ROAD_HALF - z) < 1.2) return false; } return true; }));
+  ok("[商道] 路沒被堵死：任何一個 x、任何時刻，路面上都有一條 ≥ 1.2 m 寬的空檔（商隊加固定物件）", times.filter((_, i) => i % 6 === 0).every(t => { const all = [...at(t), ...sites.rects]; for (let x = 0; x <= E; x += 7){ const cut = all.filter(r => r.x0 <= x && r.x1 >= x).map(r => [r.z0, r.z1]).sort((a, b) => a[0] - b[0]); let z = rz(x) - R.ROAD_HALF, best = 0; for (const [a, b] of cut){ best = Math.max(best, a - z); z = Math.max(z, b); } if (Math.max(best, rz(x) + R.ROAD_HALF - z) < 1.2) return false; } return true; }));
+  ok("[商道] 路延伸到塔腳：商隊的路線終點就是可走的盡頭（不會走進玩家進不去的地方），石柱 8 之後有燈杆與稀疏的鋪／龕／翻車", times.every(t => at(t).every(r => r.x1 <= E)) && sites.posts.some(p => p.x > L) && sites.shops.some(s => s.x > L) && sites.shrines.some(s => s.x > L) && sites.wrecks.some(s => s.x > L) && sites.rects.every(r => r.x1 < E) && sites.shops.filter(s => s.x > L).length === 1);
   ok("[商道] 商隊不撞固定物件", times.every(t => at(t).every(u => !sites.rects.some(r => hit(u, r)))));
-  ok("[商道] 兩端淡出：路線頭尾單位沒有碰撞箱、中段有，不會在眼前憑空冒出來", R.routeFade(-140, L) === 0 && R.routeFade(L / 2, L) === 1 && R.unitRects(T, 0, 0, L).some(r => r === null) && at(0).length > 0);
+  ok("[商道] 兩端淡出：路線頭尾單位沒有碰撞箱、中段有，不會在眼前憑空冒出來", R.routeFade(-140, E) === 0 && R.routeFade(E / 2, E) === 1 && R.unitRects(T, 0, 0, E).some(r => r === null) && at(0).length > 0);
   const marks = R.stoneMarks(S);
   ok("[里程石] 第 n 根石柱掛 n 盞燈（遠遠數燈就知道走到哪），桅桿隨之加高", marks.length === S.stones && marks.every((m, i) => m.lamps === i + 1 && m.n === i + 1 && (i === 0 || m.mast > marks[i - 1].mast)));
   const hl = R.hollowLights(T, S), ps = T.pillarSites(S), xs = ps.map(p => p.x), zs = ps.map(p => p.z);
@@ -389,6 +435,72 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   ok("[聲音] 商路曲每個 stem 名都有聲部，states 引用的 stem 都存在", Object.values(dusk.states).every(st => !st.stems || st.stems.every(n => dusk.voices.some(v => v.stem === n))));
   ok("[聲音] 各場景放哪首：谷地是商路曲、Boss 戰按階段換曲、備戰／結束與白燈窪不放", AU.pieceFor("valley") === "duskway" && [0, 1, 2, 3].every(i => AU.pieceFor("boss", {mode: "fight", f: {ph: i}}) === "dawncaller-p" + (i + 1)) && AU.pieceFor("boss", {mode: "prep", f: null}) === null && AU.pieceFor("boss", {mode: "dead", f: {ph: 1}}) === null && AU.pieceFor("white-lamp-hollow") === null);
 }
+
+/* ---- 谷地 HUD（第 1 層的版面）：名牌＋眩光條、選單鈕、三個提燈欄 ---- */
+{
+  const q = sel => document.querySelector(sel), slots = [...document.querySelectorAll("#lamppanel button")], lb = q("#lampbtn"), mb = q("#menubtn"), m = q("#pl-meter");
+  ok("[HUD] 提燈面板的三個選項：數字 1/2/3 對應 彩燈／白燈／熄燈，valley.js 的 1/2/3 鍵同一組", slots.map(b => b.dataset.lamp + ":" + b.firstChild.textContent.trim() + ":" + b.getAttribute("aria-keyshortcuts")).join() === "coloured:1:1,white:2:2,dark:3:3");
+  ok("[HUD] 提燈面板只在谷地、頂列不再有提燈鈕（唯一一組 data-lamp）", q("#lampwrap").dataset.scene === "valley" && document.querySelectorAll("[data-lamp]").length === 3 && !q("#ctl [data-lamp]"));
+  ok("[HUD] 提燈鈕是無文字的圖示 button（SVG aria-hidden）、aria-controls 指向 #lamppanel、預設收起；面板預設 display:none（選項不在 tab 順序）、舊的 #slots 已移除", lb.tagName === "BUTTON" && lb.querySelector(".key").textContent === "L" && !!lb.querySelector("svg[aria-hidden=true]") && !lb.querySelector("img") && lb.getAttribute("aria-controls") === "lamppanel" && lb.getAttribute("aria-expanded") === "false" && !!q("#lampwrap #lamppanel[role=group]") && getComputedStyle(q("#lamppanel")).display === "none" && !q("#slots"));
+  ok("[HUD] 提燈鈕收在右下的 #combat 裡（戰鬥角的觸發鈕），位置在畫面右下半、不是觸控層的一部分；小地圖在右上、選單鈕在左上", !!q("#combat #lampbtn") && lb.getBoundingClientRect().left > q("#view").getBoundingClientRect().left + q("#view").clientWidth / 2 && lb.getBoundingClientRect().top > q("#view").getBoundingClientRect().top + q("#view").clientHeight / 2 && !q("#touch #lampbtn") && mb.getBoundingClientRect().left < q("#view").clientWidth / 4);
+  ok("[HUD] 右下是戰鬥角 #combat：谷地只有劍（F，真實動作），沒有任何佔位鈕；Boss 的四個鈕由 boss.js 在安裝時加入（見實機檢查）", !!q("#combat #c-sw[data-scene=valley][aria-keyshortcuts=F]") && q("#c-top").children.length === 1 && q("#c-low").children.length === 1 && !!q("#c-sw .key") && !q("#c-sw").textContent.match(/[\u4e00-\u9fff]/) && !q("#touch #tb-attack"));
+  ok("[HUD] 選單鈕是 button，用 aria-controls 指向存在的 #side，預設收起（aria-expanded=false）", mb.tagName === "BUTTON" && mb.getAttribute("aria-controls") === "side" && !!q("#side") && mb.getAttribute("aria-expanded") === "false" && !document.body.classList.contains("menu-open"));
+  ok("[HUD] 眩光條是 role=meter，有下限；上限與名稱由 menu.js 依語言填", m.getAttribute("role") === "meter" && m.getAttribute("aria-valuemin") === "0");
+  ok("[HUD] 抽屜裡收著：時段與數字、任務欄、重新開始／聲音／語言（頂列元件搬進 #side）與說明", ["hud", "info"].every(id => q("#side #" + id)) && !!q("#msg") && !q("#ui #msg"));
+}
+
+/* ---- 谷底碎石（scenes/groundwork.js 的純函式） ---- */
+{
+  const T = await import("./render/terrain.js"), GW = await import("./scenes/groundwork.js"), g = GW.groundSites(T, S), g2 = GW.groundSites(T, S);
+  selftestCanopy(ok, T, S);
+  selftestCamera(ok);
+selftestDialogue(ok);
+  ok("[谷底] 碎石確定性、碎石不壓路面（距路中線 > 6 m）", JSON.stringify(g) === JSON.stringify(g2) && g.rocks.length >= 300 && g.rocks.every(q => Math.abs(q.z - T.roadZ(q.x)) > 5.9));
+}
+
+/* ---- 小地圖：以玩家為中心的 240 m 雷達；底圖開場烘一次（blocked()），標記全來自場景的純函式 ---- */
+{
+  const MM = await import("./minimap.js"), T = await import("./render/terrain.js"), R = await import("./scenes/roadside.js"), HL = await import("./scenes/hollow-layout.js");
+  const O = MM.mapObjects(S), g = MM.mapGrid(S), lots = HL.hollowLots(T.pillarSites(S)), road = R.roadsideSites(T, S), K = (MM.SIZE - 2 * MM.INSET) / MM.SPAN;
+  const rgba = new Uint8ClampedArray(g.w * g.h * 4), rows = [5, 20, 40, 60, 80];
+  rows.forEach(j => MM.bakeRows(S, g, rgba, j, j + 1));
+  const px = (i, j) => rgba[(j * g.w + i) * 4 + 3] === 255 && rgba[(j * g.w + i) * 4] === 40 && rgba[(j * g.w + i) * 4 + 1] === 66;   // the walkable-floor colour
+  ok("[小地圖] 底圖每一格＝blocked() 的結果：可走的格子是地板色、不可走的不是（抽樣五列、每 7 格一點）", rows.every(j => { for (let i = 0; i < g.w; i += 7) if (px(i, j) === T.blocked(g.x0 + (i + 0.5) * g.cell, g.z0 + (j + 0.5) * g.cell, S)) return false; return true; }));
+  ok("[小地圖] 烘焙範圍涵蓋整條可走的路再各加半個視窗（東端到塔腳）、也涵蓋路面與南北牆腳", g.x0 <= -MM.SPAN / 2 && g.x0 + g.w * g.cell >= T.walkEnd(S) + MM.SPAN / 2 && g.z0 <= -42 - MM.SPAN / 2 && g.z0 + g.h * g.cell >= 290 + MM.SPAN / 2);
+  ok("[小地圖] 每個標記對應場景裡的真物件：里程石 8、巨柱 4、夜梁 4、避讓台 3、戶 = hollowLots 的戶數、燈鋪／神龕 = roadsideSites、塔 = towerSite", O.stones.length === S.stones && O.pillars.length === 4 && O.beams.length === 4 && O.laybys.length === 3 && O.houses.length === lots.houses.length && O.houses.length >= 55 && O.shops.length === road.shops.length && O.shrines.length === road.shrines.length && O.tower.x0 === T.towerSite(S).face && JSON.stringify([O.depot, O.inn]) === JSON.stringify([lots.depot, lots.inn]));
+  ok("[小地圖] 夜梁影帶＝shadowBand（1200–1600 m）、四根巨柱的位置與半徑與 pillarSites 逐一相同", JSON.stringify(O.band) === JSON.stringify(shadowBand(S)) && O.pillars.every((p, i) => p.x === T.pillarSites(S)[i].x && p.radius === T.pillarSites(S)[i].radius));
+  ok("[小地圖] 比例：路面 ≥ 6 px 寬、巨柱直徑 ≥ 25 px、畫面邊長 ≤ 190 px（不擠到左上的名牌）、一屏比谷底（332 m）窄", 11 * K >= 6 && 46 * K >= 25 && MM.SIZE <= 190 && MM.SPAN < 332);
+  const tile = new Uint8ClampedArray(g.w * g.h * 4); MM.bakeRows(S, g, tile, 40, 60, 100, 120);
+  ok("[小地圖] 按瓦片烘（列範圍）和整列烘結果逐格相同，瓦片外一格不動", (() => { const full = new Uint8ClampedArray(g.w * g.h * 4); MM.bakeRows(S, g, full, 40, 60); for (let j = 38; j < 62; j++) for (let i = 98; i < 122; i++) for (let k = 0; k < 4; k++){ const o = (j * g.w + i) * 4 + k, inside = j >= 40 && j < 60 && i >= 100 && i < 120; if (tile[o] !== (inside ? full[o] : 0)) return false; } return true; })());
+  // 遊戲的 x 往西長（terrain.js 第 4 行）：正東＝dx 負、正北＝dz 負、東南＝dx 負 dz 正
+  const half = 70, e = MM.rimPoint(-1000, 0, half), w = MM.rimPoint(1000, 0, half), n = MM.rimPoint(0, -400, half), d = MM.rimPoint(-300, 300, half);
+  ok("[小地圖] 範圍外的目標標在邊框上、真方位不翻：正東在右緣中點、正西在左緣中點、正北在上緣中點、東南落在右下角", Math.abs(e.x - half) < 1e-9 && Math.abs(e.y) < 1e-9 && Math.abs(w.x + half) < 1e-9 && Math.abs(n.y + half) < 1e-9 && Math.abs(n.x) < 1e-9 && Math.abs(d.x - half) < 1e-9 && Math.abs(d.y - half) < 1e-9);
+  ok("[小地圖] 東在右、西在左、北在上：往西（+x）一米＝畫面往左；朝西（heading 0）的箭頭指左、朝南（π/2）指下、朝北（−π/2）指上", MM.mapDx(1) < 0 && MM.mapDx(-1) > 0 && Math.abs(Math.cos(MM.facingOnMap(0)) + 1) < 1e-9 && Math.abs(Math.sin(MM.facingOnMap(0))) < 1e-9 && Math.abs(Math.cos(MM.facingOnMap(Math.PI / 2))) < 1e-9 && Math.sin(MM.facingOnMap(Math.PI / 2)) > 0.99 && Math.sin(MM.facingOnMap(-Math.PI / 2)) < -0.99);
+  const msrc = await (await fetch("./minimap.js")).text();
+  ok("[小地圖] 可及性保留：role=img、aria-label 走 G.t('core.map.aria') 且隨語言更新、中英各一條且不同", /setAttribute\('role', 'img'\)/.test(msrc) && /G\.t\('core\.map\.aria'\)/.test(msrc) && /G\.on\('lang:change', label\)/.test(msrc) && !!I18N.STRINGS.core.zh["core.map.aria"] && !!I18N.STRINGS.core.en["core.map.aria"] && I18N.STRINGS.core.zh["core.map.aria"] !== I18N.STRINGS.core.en["core.map.aria"]);
+  ok("[小地圖] 沒有第二個 3D 通道：不碰 renderTarget、post.js、THREE", !/renderTarget|post\.js|THREE|WebGL/.test(msrc));
+}
+
+/* ---- LINK START 登入、勝利畫面、短視窗的提燈面板 ---- */
+{
+  const ls = await import("../../shared/link-start-login.js"), gsrc = await (await fetch("./game.js")).text(), bsrc = await (await fetch("./features/boss.js")).text(), b3 = await (await fetch("./scenes/boss3d.js")).text();
+  const S = I18N.STRINGS;
+  ok("[登入] 共用的 launchLinkStartLogin 存在；本層只 import 它、沒有複本（目錄裡沒有 link-start 檔）", typeof ls.launchLinkStartLogin === "function" && /import \{launchLinkStartLogin\} from '\.\.\/\.\.\/shared\/link-start-login\.js'/.test(gsrc));
+  ok("[登入] 以第 49 層呼叫、標題走 i18n（zh / en 各一條且不同）", /floorNumber: 49/.test(gsrc) && /I18N\.t\('core\.login\.title'\)/.test(gsrc) && !!S.core.zh["core.login.title"] && !!S.core.en["core.login.title"] && S.core.zh["core.login.title"] !== S.core.en["core.login.title"]);
+  ok("[登入] 世界先備好、登入結束後才 start（60× 時鐘不在輸入 ID 時跑）；存檔還原照舊在登入之前完成", gsrc.indexOf("restore(G.state, raw") < gsrc.indexOf("await login") && gsrc.indexOf("await login") < gsrc.indexOf("app3d.start()"));
+  ok("[登入] 登入顯示時底下的遊戲 inert、鍵盤事件不進遊戲（ID 欄打字不會揮劍、開選單、切燈）", /introOn = true; shell\.forEach\(el => \{ el\.inert = true; \}\)/.test(gsrc) && /if \(introOn\) return;/.test(gsrc));
+  ok("[登入] ?debug=1 與 ?linkstart=0 跳過登入（自動化與除錯入口）", /q\.get\('linkstart'\) === '0' \|\| q\.has\('debug'\)/.test(gsrc));
+  ok("[勝利] 勝利覆蓋層有 Congratulations 標題（zh / en）、對話框名稱指向它、用時與提燈仍在 .d1", !!S.boss.zh["boss.victory.headline"] && !!S.boss.en["boss.victory.headline"] && /setAttribute\('aria-labelledby', 'victory-hl'\)/.test(bsrc) && /querySelector\('\.d1'\)\.textContent = G\.t\('boss\.victory\.desc'/.test(bsrc));
+  ok("[勝利] 勝利時焦點落在對話框本身（不是按鈕）、隱藏時按鈕不在 tab 順序（.hidden = display:none）", /getElementById\('victory-overlay'\)\.focus\(\)/.test(bsrc) && (() => { const h = Object.assign(document.createElement("div"), {className: "hidden"}); document.body.append(h); const d = getComputedStyle(h).display; h.remove(); return d === "none"; })());
+  ok("[勝利] 光帶與光環只用程式生成的幾何（無貼圖、無檔案）、不新增後製通道，並尊重 prefers-reduced-motion", /buildVictory/.test(b3) && !/TextureLoader|\.glb|\.png|\.jpg|EffectComposer|ShaderPass/.test(b3) && /still = REDUCED_MOTION\.matches/.test(b3));
+  const short = [...document.styleSheets].flatMap(sh => [...sh.cssRules]).find(r => r.media && r.media.mediaText.includes("max-height: 330px"));
+  ok("[HUD] 短視窗（高 ≤ 330 px）提燈面板改成一排圓形數字鈕（不再往上長到小地圖）", !!short && [...short.cssRules].some(r => r.selectorText === "#lamppanel" && r.style.flexDirection === "row"));
+}
+
+atlasTests(ok);
+propsTests(ok);
+buildingsTests(ok);
+hollowGroundTests(ok);
 
 document.body.innerHTML = "<pre style='padding:20px;font-size:14px;line-height:1.7'>" +
   out.join("\n") + "\n\n" + out.filter(l=>l.startsWith("PASS")).length + " / " + out.length + " 通過</pre>";
