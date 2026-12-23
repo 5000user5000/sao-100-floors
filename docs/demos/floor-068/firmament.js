@@ -86,7 +86,7 @@ export function createFirmament(scene, { still } = {}) {
           // The edge of every slat takes the light first.
           c = mix(c, uFarTone * 0.16, turn * 0.5); c += uSunTone * smoothstep(turn + 0.34, turn, part) * step(0.004, turn) * (0.2 + 2.2 * bright);
           float w3 = w1 * 1.6, posts = smoothstep(0.945 - w3, 0.965, across) * smoothstep(-90.0, -40.0, high), rails = smoothstep(0.955 - w2 * 1.6, 0.975, rib); vec2 cross = abs(fract(roof / 52.0) - 0.5) * 52.0; float beams = smoothstep(1.1 + blur, 0.7, 26.0 - max(cross.x, cross.y)) * smoothstep(520.0, 240.0, away) * smoothstep(9.0, 2.0, blur);
-          float frame = mix(max(posts, rails * 0.8), beams, over); vec3 iron = mix(uAirTone * 0.17, uFarTone * 0.62, mix(smoothstep(40.0, 1.0, max(high, 1.0)) * 0.6 + 0.34, smoothstep(60.0, 420.0, away), over)) + uSunTone * bright * 0.22;
+          float frame = mix(max(posts, rails * 0.8), beams, over); vec3 iron = mix(uAirTone * 0.17, uFarTone * 0.38, mix(smoothstep(40.0, 1.0, max(high, 1.0)) * 0.6 + 0.34, smoothstep(60.0, 420.0, away), over)) + uSunTone * bright * 0.22;
           float open = smoothstep(0.3, 1.0, turn); c = mix(c, iron, open); stay = max(stay, frame * mix(1.0, 0.86, open));
           if (up < 0.0) stay *= mix(1.0, smoothstep(-0.16, -0.03, up), smoothstep(0.1, 0.35, uOpen));
         }

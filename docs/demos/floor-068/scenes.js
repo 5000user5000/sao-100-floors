@@ -57,8 +57,8 @@ export function createScenes(game) {
     const first = !state.f068_edge; state.f068_edge = true; if (first) { save(); record(); }
     const [x, y, z] = city.sites.edge;
     await play([
-      { at: [x - 3.4, y + 1.6, z + 0.4], to: [x - 1, y + 1.7, z], look: [x + 30, y + 3, z], seconds: 4, fov: 46, passing: true, run: () => audio.breeze?.() },
-      { at: [x + 2, y + 2.2, z], to: [x + 9, y + 3.2, z - 2], look: [x + 90, y + 6, z - 30], lookTo: [x + 90, y + 9, z - 40], seconds: 8.5, fov: 54, run: () => hud.say(state.f068_mourner_defeated ? t('雲在下面，一直亮到看不見的地方。', 'The clouds are below, bright all the way to where they cannot be seen.')
+      { at: [98, -33, 2], to: [86, -36, 8], look: [54, -40, 24], lookTo: [x, y + 2, z], seconds: 5, fov: 52, hero: true, run: () => audio.breeze?.() },
+      { at: [x - 2, y + 1.7, z + 1.3], to: [x + 5, y + 2.8, z - 1], look: [x + 80, y + 3, z - 10], lookTo: [x + 90, y + 9, z - 40], seconds: 8.5, fov: 54, run: () => hud.say(state.f068_mourner_defeated ? t('雲在下面，一直亮到看不見的地方。', 'The clouds are below, bright all the way to where they cannot be seen.')
         : t('外面是白天。\n一直都是。', 'It is day out there.\nIt always has been.'), 7.5) },
     ], { music: null });
     if (first) { audio.chime?.(); hud.notice(t('天沒有不亮。是有人不讓它進來。', 'Morning never failed to come. Somebody has been keeping it out.'), 6); }
@@ -96,7 +96,14 @@ export function createScenes(game) {
     const { boss } = game, peaceful = kind !== 'cut', heart = new T.Vector3(boss.pos.x, 1.9, boss.pos.z), side = Math.sign(pos.x - boss.pos.x) || 1;
     fight.target = null; game.busy = true;
     const face = new T.Vector3(boss.pos.x + side * 3.4, 1.7, boss.pos.z + 4.6), last = kind === 'morning';
-    await play([
+    let started = false;
+    function sunrise() {
+      if (started) return;
+      started = true;
+      stage.relieve(false, 24);
+      audio.music('dawn', 3);
+    }
+    const skipped = await play([
       { at: face, to: face.clone().add(new T.Vector3(-side * 0.5, 0.35, -0.5)), look: heart, lookTo: heart.clone().setY(peaceful ? 3.1 : 1.5), seconds: peaceful ? 5.6 : 2.4, hero: true,
         run: () => { if (!peaceful) return; audio.plates?.(1); hud.say(last ? t('很遠的地方，有人喊：\n「在──！我在這裡！我來了！」', 'From very far away, somebody shouts:\n“Present! I’m here! I’m coming!”') : t('「伊芙。」\n「在。」', '“Ive.”\n“Present.”'), 5); } },
       { at: [boss.pos.x + side * 4.2, 1.6, boss.pos.z + 6], to: [boss.pos.x + side * 4, 1.9, boss.pos.z + 5.4], look: heart, lookTo: heart.clone().setY(1.2), seconds: 4, hero: true, run: () => {
@@ -104,10 +111,19 @@ export function createScenes(game) {
         for (let i = 0; i < 4; i++) fx.shatter({ x: heart.x, y: 0.7 + i * 0.9, z: heart.z }, peaceful ? 'dawn' : 'ash', 70, 1.3);
       } },
       ...last ? [{ at: [3, 74, -196], to: [6, 72, -190], look: [0, 71, -152], seconds: 6, fov: 44, run: () => { game.folk?.out?.(); audio.snuff?.(); hud.say(t('月亮熄了。', 'The moon goes out.'), 4); } }] : [],
-      { at: [0.8, 2.3, -158], to: [0.3, 3.4, -162], look: [0, 13, -184], lookTo: [0, 15, -184], seconds: 6, run: () => { audio.clock?.(); setTimeout(() => { stage.relieve(false, 24); audio.music('dawn', 3); }, 1800); } },
-      { at: [-60, 40, 40], to: [-44, 34, 34], look: [40, 40, -90], lookTo: [30, 48, -100], seconds: 11, fov: 52, run: () => audio.shutters?.() },
-      { at: [-9.4, 1.15, 13.6], to: [-7, 1.6, 8], look: [1, 3, -30], lookTo: [0, 5, -60], seconds: 8, fov: 46, run: () => { game.folk?.rise?.(); hud.say(t('天亮了。', 'It was morning.'), 5); } },
+      // The clock strikes first. The window, skyline and square share the next 24 seconds.
+      { at: [1.2, 1.7, -151], to: [0, 3.2, -157], look: [0, 6, -184], lookTo: [0, 15, -184], seconds: 5.8, fov: 49,
+        run: () => audio.clock?.(), each: (_, age) => { if (age >= 1.8) sunrise(); } },
+      { at: [-56, 39, 40], to: [-46, 34, 32], look: [34, 56, -96], lookTo: [32, 38, -96], seconds: 12, fov: 52,
+        run: () => { stage.frame = { at: new T.Vector3(0, 20, -60), reach: 100 }; audio.shutters?.(); } },
+      { at: [-8, 1.3, 10], to: [-6.8, 1.85, 7], look: [0.6, 3, -45], lookTo: [0, 6, -60], seconds: 8, fov: 46,
+        run: () => { stage.frame = { at: new T.Vector3(0, 1, 0), reach: 32 }; game.folk.rise(); hud.say(t('天亮了。', 'It was morning.'), 5); } },
     ]);
+    stage.frame = null;
+    if (skipped) {
+      boss.gone = true; boss.body.visible = false;
+      game.folk.rise(); sunrise();
+    }
     game.quarter = 'rest'; stage.relieve(true); game.busy = false;
     hud.banner('done', 'CONGRATULATIONS', t('LA　空白銘牌', 'LA · Blank Nameplate') + '\n' + (last ? t('天亮之前，有人來接她了。', 'Before morning, somebody came for her.') : peaceful ? t('交班　完成', 'The watch is relieved') : t('四一七，沒有人應。', 'Four hundred and seventeen: no answer.')), 8);
     audio.victory?.(); fight.reset();

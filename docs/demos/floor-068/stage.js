@@ -71,7 +71,7 @@ export function createStage({ canvas, scene, camera, touch = false, still = fals
       air.uMoonColor.value.copy(NIGHT.moon).multiplyScalar(flame); lens.halo.value = sun ? 0 : 0.62; lens.moonColor.value.copy(key.color).multiplyScalar(sun ? open * min(1.6, sunny.power / 6) : flame);
       if (sun) lens.moonAt.value.copy(camera.position).addScaledVector(sunny.way, 4000); else lens.moonAt.value.copy(seat);
       for (const [u, from, to] of [[air.uSky, NIGHT.sky, sunny.sky], [air.uGround, NIGHT.ground, sunny.ground], [air.uHorizon, NIGHT.horizon, sunny.horizon]]) u.value.copy(from).multiplyScalar(own).lerp(to, open);
-      lens.haze.value.copy(sunny.key).multiplyScalar(sunny.haze * open); air.uCold.value = flame; air.uDay.value = day; air.uDayTint.value.copy(sunny.key).multiplyScalar(2.3).lerp(sunny.sky, 0.18); air.uSunWay.value.copy(sunny.way);
+      lens.haze.value.copy(sunny.key).multiplyScalar(sunny.haze * open); air.uCold.value = max(flame, dawn * (1 - sunny.day) * 0.58); air.uDay.value = day; air.uDayTint.value.copy(sunny.key).multiplyScalar(2.3).lerp(sunny.sky, 0.18); air.uSunWay.value.copy(sunny.way);
       air.uRim.value = rim ? 1 : 0; lens.slit.value = rim && sun ? smoothstep(sunny.way.x, 0.2, 0.6) * open : 0;
       // The baked moonlight serves for the sun as long as the sun is not far from where the moon hung.
       air.uBaked.value = rim ? 0 : sun ? smoothstep(sunny.way.y * 0.4226 - sunny.way.z * 0.9063, 0.9, 0.985) : 1;
