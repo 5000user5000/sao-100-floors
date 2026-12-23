@@ -90,7 +90,7 @@
   }
  },
  "planned": {
-  "bellback-arena": {"arrive": [-12.6, 2941], "level": 5.2, "yaw": -2.16, "stone": [-14.4, 2942]}
+  "bellback-arena": {"arrive": [-3.5, 2938], "level": 5.2, "yaw": -1.64, "stone": [-5.8, 2938.8]}
  },
  "routes": {
   "panareze--dawn-harbor": {"width": 6, "points": [[-131.9, 0], [-423.1, 0]], "surface": "stone"},
