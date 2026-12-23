@@ -1106,7 +1106,7 @@ describe('New Year fireworks', () => {
   });
 
   test('everybody sees the same at the same moment, however long the page has been open', async () => {
-    const { createFireworks } = await fw(), midnight = core.jstToMs(2027, 1, 1), v = (value) => ({ value });
+    const { createFireworks, SHAPES } = await fw(), midnight = core.jstToMs(2027, 1, 1), v = (value) => ({ value });
     class Attribute { constructor(array, size) { this.array = array; this.size = size; } }
     class Geometry { attributes = {}; setAttribute(n, a) { this.attributes[n] = a; } setIndex(i) { this.index = i; } dispose() {} }
     class Texture { constructor(data) { this.image = { data }; } dispose() {} }
@@ -1133,6 +1133,16 @@ describe('New Year fireworks', () => {
       crowded = Math.max(crowded, a.shells.filter((x, i) => i % 32 === 11 && x > 0).length);
     }
     assert.ok(crowded >= 5);
+    // every quality level: the same shells, star k of each the same one, and as many arms or small bursts
+    const levels = ['high', 'medium', 'low', 'mobile', 'minimal'].map((q) => { const f = page(q); f.update(midnight + 300200); const d = drawn(f); return { ...d, n: d.stars.length / 12 / SHAPES.length }; });
+    for (const l of levels) {
+      assert.deepEqual(l.shells, levels[0].shells);
+      for (const slot of [0, 5]) assert.deepEqual(l.rnd.slice(slot * (l.n + 2) * 4, (slot + 1) * (l.n + 2) * 4), levels[0].rnd.slice(slot * (levels[0].n + 2) * 4, (slot * (levels[0].n + 2) + l.n + 2) * 4));
+    }
+    for (const id of ['dahlia', 'palm', 'spider', 'crossette', 'thousand', 'spinners']) {
+      const S = SHAPES.find((x) => x.id === id), arms = levels.map(({ n }) => new Set(Array.from({ length: n }, (_, i) => S.make(i, n, () => 0.5)).filter((x) => x.size !== 0).map((x) => x.at.map((c) => c.toFixed(4)).join())).size);
+      assert.equal(new Set(arms).size, 1, `${id}: ${arms}`);
+    }
   });
 });
 

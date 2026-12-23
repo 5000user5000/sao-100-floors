@@ -68,7 +68,8 @@ const blossom = (u) => { const h = u * TAU, p = (u * 5) % 1; return polar(Math.P
 const smile = (u) => polar(Math.PI * (1.18 + 0.64 * u), 0.62);
 
 /**
- * make(i, n, r): star i of n, r() random. Returns { at, code, to, t2, size, tail, pre }:
+ * make(i, n, r): star i of n, r() random. A slower device draws fewer stars, of the same picture: how many arms, rings or
+ * small bursts there are must not depend on n. Returns { at, code, to, t2, size, tail, pre }:
  *   at    direction and speed (1: the shell's radius), z towards the viewer    to, t2  a second flight from t2 seconds on
  *   code  0 the first colour, 1 the second, 2 the third                         pre     brightness before t2
  *   size  of its light (0: not used)                                            tail    longer or shorter than the shell's
@@ -102,9 +103,9 @@ export const SHAPES = [
   { id: 'spiral', make: (i, n) => { const k = i % 3, q = (Math.floor(i / 3) + 0.5) / Math.ceil(n / 3); return { at: polar(k * TAU / 3 + q * 4.2, 0.12 + 0.93 * q), code: 1 - q, tail: 0.6 }; },
     drag: 2.5, fall: 0.05, trail: 0.3, life: [2.8, 3.2], tails: [DOT, THIN], ends: [FADE, TWINKLE], tilt: [0, 32], wander: [0, 0, 0, 0.55] },
   // opening twice
-  { id: 'crossette', make: (i, n) => { const m = Math.min(n >> 2, 18), g = i % m, k = Math.floor(i / m), at = mul(ball(g, m), 0.68); return { at, to: polar(g * 1.7 + k * TAU / 4, 0.36), t2: 0.8, size: k < 4 ? 1.5 : 0, pre: 0.3 }; },
+  { id: 'crossette', make: (i, n) => { const m = 14, g = i % m, k = Math.floor(i / m), at = mul(ball(g, m), 0.68); return { at, to: polar(g * 1.7 + k * TAU / 4, 0.36), t2: 0.8, size: k < 4 ? 1.5 : 0, pre: 0.3 }; },
     drag: 2.0, fall: 0.09, trail: 0.4, life: [2.2, 2.6], tails: [THIN, EMBER], ends: [FADE, CRACKLE], opens: [0, 0.8] },
-  { id: 'thousand', make: (i, n) => { const m = Math.max(6, Math.round(n / 14)), g = i % m; return { at: mul(ball(g, m), 0.5 + 0.35 * ((g * 5) % m) / m), to: mul(ball(Math.floor(i / m), Math.ceil(n / m)), 0.36), t2: 0.65, code: g % 3, pre: 0, size: 1.5 }; },
+  { id: 'thousand', make: (i, n) => { const m = 8, g = i % m; return { at: mul(ball(g, m), 0.5 + 0.35 * ((g * 5) % m) / m), to: mul(ball(Math.floor(i / m), Math.ceil(n / m)), 0.36), t2: 0.65, code: g % 3, pre: 0, size: 1.5 }; },
     drag: 2.6, fall: 0.08, trail: 0.42, life: [2.5, 2.9], tails: [THIN, EMBER], ends: [FADE, CRACKLE], opens: [0, 0.65] },
   { id: 'double break', make: (i, n) => { const o = Math.round(n * 0.38); return i < o ? { at: mul(ball(i, o), 0.5), code: 1 } : { at: [0, 0, 0], to: ball(i - o, n - o), t2: 0.95, pre: 0 }; },
     drag: 2.5, fall: 0.09, trail: 0.45, life: [3.2, 3.7], tails: [THIN, GLITTER], ends: [FADE, TWINKLE], opens: [0, 0.95] },
@@ -384,7 +385,7 @@ export function createFireworks(THREE, sky, plan = showOf) {
   let tier;
   function build() {
     tier = sky.qualityName;
-    const n = STARS[tier] || 84, per = n + 2, count = SLOTS * per, r = mulberry32(20270101);
+    const n = STARS[tier] || 84, per = n + 2, count = SLOTS * per;
     const geo = new THREE.InstancedBufferGeometry(), uv = [], idx = [];
     for (let i = 0; i <= SEG; i++) { uv.push(-1, i / SEG, 1, i / SEG); if (i < SEG) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); }
     // every position is 0: a pass that draws the scene with a material of its own (depth, normals) gets nothing
@@ -392,9 +393,9 @@ export function createFireworks(THREE, sky, plan = showOf) {
     geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
     geo.setIndex(idx);
     const star = new Float32Array(count * 2), rnd = new Float32Array(count * 4);
-    for (let i = 0; i < count; i++) {
-      star.set([i % per < n ? i % per : n - 1 - i % per, Math.floor(i / per)], i * 2);
-      rnd.set([r(), r(), r(), r()], i * 4);
+    for (let slot = 0, i = 0; slot < SLOTS; slot++) {      // the glow and the rising shell first: so star k of a slot is the same one however many there are
+      const r = mulberry32(20270101 + slot * 7919);
+      for (let k = -2; k < n; k++, i++) { star.set([k, slot], i * 2); rnd.set([r(), r(), r(), r()], i * 4); }
     }
     geo.setAttribute('aStar', new THREE.InstancedBufferAttribute(star, 2));
     geo.setAttribute('aRnd', new THREE.InstancedBufferAttribute(rnd, 4));
