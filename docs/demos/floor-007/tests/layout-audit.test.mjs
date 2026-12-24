@@ -640,5 +640,26 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     && indexSrc.includes('重讀巷尾情報')
     && !indexSrc.includes('setStatus((en ? got.text_en : got.text_zh)'));
 }
-console.log(`failed=${failed}`);
+// 21. 路廊／傳送門廣場重申＋distant POI 名（PR #752 審查阻斷點迴歸）
+{
+  let roadDev = 0, roadAt = '';
+  for (const [x, z, y] of CITY2_ROAD) {
+    if (city2StairInfo(x, z) || city2RampInfo(x, z)) continue; // 路線寬內踏面優先（橋下穿行）
+    const dev = Math.abs(secondCityHeightAt(x, z) - y);
+    if (dev > roadDev) { roadDev = dev; roadAt = x.toFixed(1) + ',' + z.toFixed(1); }
+  }
+  check('road centreline reasserted after pads/routes', roadDev < 0.05,
+    'maxDev=' + roadDev.toFixed(3) + ' at ' + roadAt);
+  let plazaDev = 0;
+  for (let k = 0; k < 16; k++) {
+    const a = k / 16 * Math.PI * 2;
+    const x = CITY2_PORTAL.x + Math.cos(a) * 4.5, z = CITY2_PORTAL.z + Math.sin(a) * 4.5;
+    plazaDev = Math.max(plazaDev, Math.abs(secondCityHeightAt(x, z) - 14));
+  }
+  check('portal plaza flat r4.5 (east half included)', plazaDev < 0.05,
+    'maxDev=' + plazaDev.toFixed(3));
+  const distantSrc = src('distant.js');
+  check('distant poi uses existing road-station name',
+    distantSrc.includes("poi('山路驛站', 128, -118)") && !distantSrc.includes('東北遠景聚落'));
+console.log('failed=' + failed);
 process.exit(failed ? 1 : 0);
