@@ -300,16 +300,17 @@ function buildHouse(m, plot, glass) {
 }
 
 export function buildMarketStreet(m,scene,colliders,loadModel) {
-  const glass = makeCasementGlass(m.windowGlassMat);
+  const glass = makeCasementGlass(m.windowGlassMat), houses = [];
   for(const plot of plots) {
     const { x,z,w,model }=plot;
     const house=buildHouse(m,plot,glass);
     house.position.set(x,0,z);
     house.rotation.y=-Math.sign(x)*Math.PI/2;
     scene.add(house);
+    houses.push(house);
     // 給鏡頭用：top 是樓高，eaves 是雨棚和二樓各從哪個高度起往街道（out）與兩側（side）突出多少，lamps 是門兩側的壁燈。
     const lampAt = s => ({x:x-Math.sign(x)*4.62,z:z+Math.sign(x)*(w/3*plot.door+s*1.19)});
-    const footprint = {x,z,halfX:4.25,halfZ:w/2,top:10,lamps:[lampAt(-1),lampAt(1)],eaves:[{from:2.35,out:1.6,side:0},{from:3.4,out:1.6,side:.6}]};
+    const footprint = {x,z,halfX:4.25,halfZ:w/2,top:10,soft:true,lamps:[lampAt(-1),lampAt(1)],eaves:[{from:2.35,out:1.6,side:0},{from:3.4,out:1.6,side:.6}]};
     colliders.push(footprint);
     // Only one of each sculpted landmark. A failed request leaves its own lot intact.
     if(model) loadModel(model,{targetWidth:w,sinkY:.01,preset:'stone'}).then(res=>{
@@ -406,4 +407,5 @@ export function buildMarketStreet(m,scene,colliders,loadModel) {
     for(let i=-11;i<=10;i++) box(m.limestoneMat,s*15.86,.105,2*i+1,.35,.185,1.97);
   }
   scene.add(finish('Curtain walls and footways'));
+  return houses;
 }

@@ -23,9 +23,10 @@ import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 import { loadTownPlayer } from './town-player.js?v=1';
 import { footing } from './town-space.js?v=1';
 import { createSeeThrough } from '../../shared/camera/see-through.js';
-import { blockersFrom, createTownCamera, HALLS } from './town-camera.js?v=1';
+import { blockersFrom, createTownCamera, HALLS } from './town-camera.js?v=2';
+import { createGapWalls } from './gap-walls.js?v=1';
 import { release } from './boss-light.js?v=1';
-import { buildMarketStreet } from './market-street.js?v=4';
+import { buildMarketStreet } from './market-street.js?v=5';
 import { buildCastle, buildLabyrinthGate, clearOldShell } from './castle.js?v=2';
 import { hewn } from './fabric.js?v=2';
 import { loadEnvGlb } from './env-model-loader.js?v=2';
@@ -379,6 +380,7 @@ export class Floor001TownWorld {
     this.viewStale = true;
     // 樹冠、大殿的柱子和火盆不擋鏡頭，擋在主角前面時變透。
     this.sight = createSeeThrough({ tubeBase: .5, tubeGrow: .7 });
+    this.gapWalls = createGapWalls();
     this.viewSlip = new THREE.Vector3();
     this.isDragging = false;
     this.lastPtr = { x: 0, y: 0 };
@@ -437,26 +439,15 @@ export class Floor001TownWorld {
       this._upgradeEnvironmentModels();
       this.nearby = Promise.allSettled([...people, this._plazaModels]);
       if (this.christmasMode) this._initChristmasMode();
+      for (const house of this.houses) this.gapWalls.add(house, root => this._compile(root));
     });
   }
 
   // 在背景編譯 shader，再一格上傳一張貼圖。做完才放進場景，畫面不會停住。
   async _warm(root) {
     if (this.christmasMode) capSnow(root);
-    const { renderer } = this, tone = renderer.toneMapping, textures = new Set();
-    let compiled;
-    try {
-      // shader 的內容和畫到哪裡有關，要和 town-light.js 用同一張畫布。
-      if (this.cinemaPipeline) {
-        renderer.toneMapping = THREE.NoToneMapping;
-        renderer.setRenderTarget(this.cinemaPipeline.surface);
-      }
-      compiled = renderer.compileAsync(root, this.camera, this.scene);
-    } finally {
-      renderer.setRenderTarget(null);
-      renderer.toneMapping = tone;
-    }
-    await compiled;
+    const { renderer } = this, textures = new Set();
+    await this._compile(root);
     root.traverse(({ material }) => {
       for (const m of [material ?? []].flat()) for (const value of Object.values(m)) if (value?.isTexture) textures.add(value);
     });
@@ -466,11 +457,27 @@ export class Floor001TownWorld {
     await this._uploads;
   }
 
+  _compile(root) {
+    const { renderer } = this, tone = renderer.toneMapping;
+    try {
+      // shader 的內容和畫到哪裡有關，要和 town-light.js 用同一張畫布。
+      if (this.cinemaPipeline) {
+        renderer.toneMapping = THREE.NoToneMapping;
+        renderer.setRenderTarget(this.cinemaPipeline.surface);
+      }
+      return renderer.compileAsync(root, this.camera, this.scene);
+    } finally {
+      renderer.setRenderTarget(null);
+      renderer.toneMapping = tone;
+    }
+  }
+
   async _model(filename, options, prepare) {
     const res = await loadEnvGlb(filename, options);
     if (!res) return null;
     prepare?.(res.group);
     await this._warm(res.group);
+    if (/tudor|gatehouse/.test(filename)) await this.gapWalls.add(res.group, root => this._compile(root));
     return res;
   }
 
@@ -1081,7 +1088,7 @@ export class Floor001TownWorld {
       type: 'monument'
     });
 
-    buildMarketStreet(this.mats, this.scene, this.colliders, (...model) => this._model(...model));
+    this.houses = buildMarketStreet(this.mats, this.scene, this.colliders, (...model) => this._model(...model));
 
     // 燈柱另用一份會變透的材質，同樣的鐵件別處不受影響。
     const lampLook = new Map(), dressed = material => {
@@ -1161,8 +1168,8 @@ export class Floor001TownWorld {
     this._procGate = gate;
     this.scene.add(gate);
     // 通道兩側的牆距離中線 2.1 公尺。
-    for (const x of [-7.2, 7.2]) this.colliders.push({ x, z: 25.3, halfX: 5.1, halfZ: 2.6, top: 14 });
-    for (const x of [-8, 8]) this.colliders.push({ x, z: 25.9, r: 2.9, top: 14 });
+    for (const x of [-7.2, 7.2]) this.colliders.push({ x, z: 25.3, halfX: 5.1, halfZ: 2.6, top: 14, soft: true });
+    for (const x of [-8, 8]) this.colliders.push({ x, z: 25.9, r: 2.9, top: 14, soft: true });
 
     // Vertex-Cloth Wind Banners fluttering across the Black Iron Palace & South Gate
     const clothMat = new THREE.ShaderMaterial({
@@ -2830,6 +2837,7 @@ export class Floor001TownWorld {
       this.nearWeather.update(dt);
     }
 
+    this.gapWalls.update(this.player, dt, this.mode === 'explore' && !this.arrivalCamTimer && this.view.through());
     this.sight.update(this.player, dt, this.mode === 'explore' && !this.arrivalCamTimer);
     this.forest.update(this.camera);
     this.meadow.update(this.camera);

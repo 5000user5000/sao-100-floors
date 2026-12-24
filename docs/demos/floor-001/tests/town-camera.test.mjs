@@ -5,8 +5,8 @@ import { blockersFrom, createTownCamera } from '../town-camera.js';
 const inside = ({ x, y, z }, { min, max }) => x > min[0] && x < max[0] && y > min[1] && y < max[1] && z > min[2] && z < max[2];
 // 兩棟房子夾著一條 0.8 公尺寬、東西向的巷子。
 const lane = blockersFrom([
-  { x: 0, z: -4.4, halfX: 6, halfZ: 4, top: 10 },
-  { x: 0, z: 4.4, halfX: 6, halfZ: 4, top: 10 },
+  { x: 0, z: -4.4, halfX: 6, halfZ: 4, top: 10, soft: true },
+  { x: 0, z: 4.4, halfX: 6, halfZ: 4, top: 10, soft: true },
 ]);
 
 test('only colliders with a height block the camera', () => {
@@ -21,32 +21,44 @@ test('in the open the camera is where the player put it', () => {
   assert.ok(Math.abs(position.z - 7.8 * Math.cos(.1)) < .01 && Math.abs(position.y - 1.9 - 7.8 * Math.sin(.1)) < .01);
 });
 
-test('across a narrow lane it looks down from above, outside the houses', () => {
+const hero = { x: 0, y: 0, z: 0 };
+function settle(view, yaw, pitch = .1, frames = 90) {
+  let last;
+  for (let n = 0; n < frames; n++) last = view.update(hero, yaw, pitch, 7.8, 1 / 60).position;
+  return last;
+}
+const steepness = p => Math.atan2(p.y - 1.9, Math.hypot(p.x, p.z));
+
+test('across a narrow lane it stays behind him and looks through the house', () => {
   for (let i = 0; i < 8; i++) {
-    const view = createTownCamera(), yaw = i * Math.PI / 4, hero = { x: 0, y: 0, z: 0 };
+    const view = createTownCamera(), yaw = i * Math.PI / 4;
     view.setBlockers(lane);
-    let position;
-    for (let n = 0; n < 60; n++) ({ position } = view.update(hero, yaw, .1, 7.8, 1 / 60));
-    assert.ok(!lane.boxes.some(box => inside(position, box)), `heading ${i}`);
-    assert.ok(Math.hypot(position.x, position.y - 1.9, position.z) > 1.5, `heading ${i} is far enough`);
+    const p = settle(view, yaw);
+    assert.ok(steepness(p) < .88, `heading ${i}: ${(steepness(p) * 57.3).toFixed(0)} degrees`);
+    assert.ok(Math.hypot(p.x, p.y - 1.9, p.z) > 2.3, `heading ${i} is far enough`);
+    assert.equal(view.through(), i % 4 !== 2, `heading ${i}`);
   }
 });
 
-test('walking along the lane does not shake it', () => {
-  const view = createTownCamera(), hero = { x: -12, y: 0, z: 0 };
-  view.setBlockers(lane);
-  let last, turns = 0, way = 0, biggest = 0;
-  for (; hero.x < 12; hero.x += 5 / 60) {
-    const { position } = view.update(hero, 0, .1, 7.8, 1 / 60);
-    if (last !== undefined) {
-      const step = position.y - last;
-      biggest = Math.max(biggest, Math.abs(step));
-      if (Math.abs(step) > .02) { if (way && Math.sign(step) !== way) turns++; way = Math.sign(step); }
+test('a wall that is not see-through still stops the camera', () => {
+  const view = createTownCamera();
+  view.setBlockers(blockersFrom([{ x: 0, z: 6, halfX: 20, halfZ: 4, top: 30 }]));
+  const p = settle(view, 0);
+  assert.ok(p.z < 2 && !view.through());
+});
+
+test('no jump on the way into a lane, along it and out again', () => {
+  for (const yaw of [0, .8, Math.PI, -2]) {
+    const view = createTownCamera(), walker = { x: -12, y: 0, z: 0 };
+    view.setBlockers(lane);
+    let last, biggest = 0;
+    for (; walker.x < 12; walker.x += 5 / 60) {
+      const { position: p } = view.update(walker, yaw, .1, 7.8, 1 / 60);
+      if (last) biggest = Math.max(biggest, Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z));
+      last = { ...p };
     }
-    last = position.y;
+    assert.ok(biggest < .6, `${biggest.toFixed(2)} m in one frame`);
   }
-  assert.ok(turns <= 3, `${turns} changes of direction`);
-  assert.ok(biggest < 1.8, `${biggest.toFixed(2)} m in one frame`);
 });
 
 test('it stays above the ground', () => {

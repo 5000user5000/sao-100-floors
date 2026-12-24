@@ -277,8 +277,8 @@ LOOK = """async ({places, walks}) => {
     return Array.from({length: W * H}, (_, i) => pixels[4 * i] > 200 && pixels[4 * i + 1] < 30 && pixels[4 * i + 2] < 30);
   };
   const stand = (x, z, yaw) => { Object.assign(G.player, {x, z, vx: 0, vz: 0}); G.camYaw = yaw; G.camPitch = .11; G.arrivalCamTimer = 0; G.camDist = G.zoom = 7.8; };
-  const frame = () => { G._updateExplore(1 / 60); G.sight?.update(G.player, 1 / 60); };
-  const views = [];
+  const frame = () => { G._updateExplore(1 / 60); G.gapWalls?.update(G.player, 1 / 60, G.view.through()); G.sight?.update(G.player, 1 / 60); };
+  const views = [], down = () => { const p = G.camera.position; return Math.round(Math.atan2(p.y - G.player.y - 1.85, Math.hypot(p.x - G.player.x, p.z - G.player.z)) * 57.3); };
   for (const [name, [x, z]] of Object.entries(places)) for (let i = 0; i < 8; i++) {
     stand(x, z, i * Math.PI / 4); G.view?.reset();
     for (let n = 0; n < 90; n++) frame();
@@ -288,20 +288,21 @@ LOOK = """async ({places, walks}) => {
     const whole = hero();
     others.forEach((o, k) => { o.visible = was[k]; }); root.visible = shown;
     let a = 0, b = 0; whole.forEach((on, k) => { if (on) { b++; if (seen[k]) a++; } });
-    views.push([name, i * 45, +(a / Math.max(1, b)).toFixed(2)]);
+    views.push([name, i * 45, +(a / Math.max(1, b)).toFixed(2), down()]);
   }
   const shakes = [];
   for (const [name, x, z0, z1, x1 = x] of walks) for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
     stand(x, z0, yaw); G.view?.reset(); for (let n = 0; n < 60; n++) frame();
     const length = Math.hypot(x1 - x, z1 - z0), steps = Math.round(length * 60 / 5);
-    let last = null, way = 0, turns = 0;
+    let last = null, way = 0, turns = 0, jump = 0; const was = new T.Vector3();
     for (let n = 0; n <= steps; n++) {
       G.player.x = x + (x1 - x) * n / steps; G.player.z = z0 + (z1 - z0) * n / steps; frame();
       const far = G.camera.position.distanceTo(new T.Vector3(G.player.x, G.player.y + 1.9, G.player.z));
       if (last !== null && Math.abs(far - last) > .06) { const now = Math.sign(far - last); if (way && now !== way) turns++; way = now; }
-      last = far;
+      if (last !== null) jump = Math.max(jump, was.distanceTo(G.camera.position));
+      last = far; was.copy(G.camera.position);
     }
-    shakes.push([name, Math.round(yaw * 57.3), +(turns / length).toFixed(2)]);
+    shakes.push([name, Math.round(yaw * 57.3), +(Math.max(0, turns - 1) / length).toFixed(2), +jump.toFixed(2)]);
   }
   old.forEach(([o, m]) => { o.material = m; }); target.dispose(); G.mats.fireMat.visible = true; G._loop = loop; G.budget.sample = sample; requestAnimationFrame(G._loop);
   return {views, shakes};
@@ -312,12 +313,16 @@ def camera(town, check):
     """The hero stays in the picture at every place and heading, and the camera does not swing to and fro on a walk."""
     town.page.wait_for_function("game001.scene.getObjectByName('env_south_gatehouse') && game001.scene.getObjectByName('Labyrinth gate')", timeout=60000)
     town.wait(6000)
-    walks = [("east row", 16.6, -20, 20), ("west row", -16.6, -20, 20), ("lane E1", 16, 3.6, 3.6, 28), ("lane W2", -16, 9.8, 9.8, -28), ("south gate", 0, 14, 36)]
+    walks = [("east row", 16.6, -20, 20), ("west row", -16.6, -20, 20), ("lane E1", 16, 3.6, 3.6, 28), ("lane W2", -16, 9.8, 9.8, -28), ("south gate", 0, 14, 36), ("side of the gate", 0, 25.3, 25.3, 1.7)]
     seen = town.ask(LOOK, dict(places=PLACES, walks=walks))
     poor = [v for v in seen["views"] if v[2] < .4]
     check(not poor, f"{len(seen['views'])} views, hidden in {len(poor)} {poor[:8]}")
+    steep = max(seen["views"], key=lambda v: v[3])
+    check(steep[3] <= 52, f"never looks down too steeply, at most {steep[3]} degrees ({steep[0]}, {steep[1]})")
+    jump = max(seen["shakes"], key=lambda s: s[3])
+    check(jump[3] < .7, f"no jumps, the largest step in one frame is {jump[3]} m ({jump[0]}, {jump[1]})")
     wild = [s for s in seen["shakes"] if s[2] > .4]
-    check(not wild, f"no swinging on {len(seen['shakes'])} walks, changes of direction per metre {wild or max(s[2] for s in seen['shakes'])}")
+    check(not wild, f"no swinging on {len(seen['shakes'])} walks, changes of direction per metre after the first {wild or max(s[2] for s in seen['shakes'])}")
 
 
 def start(town, check):
