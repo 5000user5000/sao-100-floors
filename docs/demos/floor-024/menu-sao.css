@@ -1,0 +1,151 @@
+/* Floor 24 skin for the shared SAO menu (docs/shared/aincrad-ui). Nothing here touches the shared module: it only sets the colour,
+   the type and the size of the pages this floor puts into the panel. Cyan and thin lines follow the LINK START login window. */
+#hosts{display:none}
+/* The scene's HUD styles bare header and nav elements; the menu's own must not take their offsets. */
+.ac-menu :is(header,nav,footer){top:auto;right:auto;bottom:auto;left:auto;margin:0}
+.ac-menu header{height:auto}
+dialog.ac-menu{
+  --cy:#0ea5e9;--cy2:#0284c7;--ink:#0f172a;--soft:#475569;--line:rgba(148,163,184,.55);--wash:rgba(14,165,233,.09);
+  --ui:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,'Segoe UI','Microsoft JhengHei',system-ui,sans-serif;
+  --safe-l:max(8px,var(--sl,0px));--safe-r:max(8px,var(--sr,0px));--safe-t:max(8px,var(--st,0px));--safe-b:max(8px,var(--sb,0px));
+  inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);height:auto;color:var(--ink);border-radius:0;z-index:50;
+  width:min(780px,calc(100vw - var(--safe-l) - var(--safe-r)));max-width:none;
+}
+dialog.ac-menu::backdrop{background:radial-gradient(ellipse at center,#0f172a1c 20%,#0f172a52 95%);backdrop-filter:blur(2px)}
+.ac-menu .panel{
+  background:rgba(255,255,255,.86);backdrop-filter:blur(12px);border:1px solid rgba(14,165,233,.42);border-top:2.5px solid var(--cy);
+  box-shadow:0 4px 18px rgba(15,23,42,.08);clip-path:none;
+}
+.ac-menu .panel header{border-bottom:1px solid var(--line);box-shadow:none}
+.ac-menu header:after{background:var(--cy)}
+.ac-emblem:after{border-color:var(--cy) transparent}
+.ac-menu .panel h2{letter-spacing:.16em;font-weight:700}
+.ac-menu .panel h2 small{color:var(--cy2);font-weight:700;letter-spacing:.3em}
+.ac-menu .panel footer{border-top:1px solid var(--line);color:var(--soft)}
+.ac-menu footer svg{color:var(--cy2)}
+.ac-menu nav:before{background:#ffffffb8;box-shadow:0 0 0 .5px #0ea5e94d}
+.ac-menu nav:after{border-color:#7dd3fc;box-shadow:0 0 10px #38bdf88c}
+.ac-menu nav button{color:var(--soft);border:1px solid #fff;background:radial-gradient(circle at 42% 20%,#fff,#e4eef6f0 76%)}
+.ac-menu nav button:before{background:linear-gradient(135deg,#38bdf8,#0284c7);box-shadow:inset 0 0 0 2px #fff6}
+.ac-menu nav button[aria-pressed=true]{color:#fff;box-shadow:0 0 18px #38bdf8a8}
+.ac-menu nav button[aria-pressed=true]:after{background:var(--cy);border:1px solid #fff}
+#menuBody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:12px 4px;font-size:14px}
+#menuBody p{margin:6px 0}
+#menuBody h3{margin:12px 0 4px;color:var(--cy2);font-size:13px;letter-spacing:.14em}
+#menuNote{min-height:1.4em;margin:0 0 4px;color:#b45309;font-size:13px}
+#menuNote:empty{display:none}
+.ac-menu :where(#menuBody,.host) button:not(.ac-line){
+  min-height:44px;min-width:44px;padding:4px 12px;border-radius:2px;background:#ffffffd9;color:var(--ink);border:1px solid var(--line);
+  font:inherit;font-size:14px;line-height:1.3;text-align:left;letter-spacing:.04em;cursor:pointer;touch-action:manipulation;
+}
+.ac-menu :where(#menuBody,.host) button:not(.ac-line):disabled{color:#94a3b8;background:#f1f5f9;cursor:default}
+.ac-menu #menuBody :is(.dim,small,dt,.mpick i){color:var(--soft)}
+/* A chosen button must outweigh the plain one above, or its pale words stand on white. The blues are dark enough for them (4.5:1). */
+.ac-menu :is(#menuBody,.host) [aria-pressed=true]{background:linear-gradient(135deg,#0369a1,#075985);color:#fff;border-color:#075985}
+.ac-menu :is(#menuBody,.host) button[aria-pressed=true] :is(.dim,small,i){color:#e0f2fe}
+.warn{color:#b45309}
+.ac-menu textarea{width:100%;box-sizing:border-box;margin:6px 0;padding:8px;border:1px solid var(--line);border-radius:2px;background:#fffffff0;color:var(--ink);font:12px/1.4 var(--ui)}
+.ac-menu textarea:focus{outline:none;border-color:var(--cy)}
+/* The backpack */
+.mbag{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:6px 12px}
+.mbag>[role=group]:first-child{grid-column:1/-1;display:flex;gap:6px}.mbag>[role=group]:first-child button{flex:1;text-align:center}
+.mbag>[role=group]:nth-child(2){grid-column:1/-1;display:flex;gap:6px;align-items:center}.mbag>[role=group]:nth-child(2) button{min-height:36px}
+#bagFilter{flex:1 1 7em;min-width:5em;min-height:32px;padding:2px 8px;border:1px solid #9aa9b4;border-radius:4px;background:rgba(255,255,255,.85);color:#222;font:inherit}
+.mlist{grid-column:1;grid-row:3;overflow:auto;display:flex;flex-direction:column;gap:4px;min-height:0}
+.mitem{display:flex;gap:4px}.mpick{flex:1;display:flex;justify-content:space-between;gap:8px}.mpick i{font-style:normal;white-space:nowrap}
+.grip{display:grid;place-items:center;width:44px;flex:none;background:#ffffffd9;border:1px solid var(--line);border-radius:2px;color:var(--cy2);touch-action:none;cursor:grab;user-select:none}
+.mdetail{grid-column:2;grid-row:3;overflow:auto;min-height:0;font-size:13px}.mdetail h3{margin-top:0}
+.mdetail dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0;font-size:12px}.mdetail dd{margin:0}
+.mdetail [role=group]{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.mquick{grid-column:1/-1;display:flex;gap:6px;align-items:stretch}.mquick button{flex:1;display:flex;flex-direction:column;font-size:12px}
+.mslot.over{outline:2px solid var(--cy)}.mslot b{color:var(--cy2)}
+.ac-menu .mquick b{color:var(--cy2)}
+/* Quest log, settings and save */
+.mlog .mentry{padding:4px 0;border-top:1px solid var(--line)}
+.mrow2{display:flex;align-items:center;gap:8px;padding:4px 6px;min-height:46px;border-bottom:1px solid var(--line)}.mrow2>span{flex:1}.mrow2 b{min-width:5em;text-align:center;font-weight:600}
+.mrow2 .mval{min-width:72px;text-align:center}
+.mrow2 .mval[aria-pressed=true]{background:linear-gradient(135deg,#38bdf8,var(--cy2))}
+.msave .dim{margin:2px 0}
+/* The skill book and the map are mounted in the panel as they are */
+.ac-menu .host{display:grid;min-height:0;gap:10px}
+#menuBody{display:flex;flex-direction:column}
+#menuBody>:is(.mbag,.host){flex:1 1 0;min-height:0}
+#book{grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(0,1.15fr);grid-template-areas:"top top" "slots info" "list info"}
+#book{grid-template-rows:auto auto minmax(0,1fr)}
+#book .top{grid-area:top;display:flex}
+#bookSlots{grid-area:slots}#bookList{grid-area:list}#book section{grid-area:info}
+#book [role=group]{display:flex;gap:6px}
+#bookSlots{display:grid!important;grid-template-columns:1fr 1fr;gap:6px}
+#bookList{flex-direction:column;overflow:auto;padding:2px;min-height:0}
+#book button{flex:none;display:block;min-height:48px;min-width:48px}
+#bookHeroes button{flex:1;text-align:center}
+#book button small{display:block;font-size:11px;font-weight:400}#book button small:empty{display:none}
+#book .worn{border-left:3px solid var(--cy)}#book .worn small::before{content:'使用中　'}
+#book .locked{color:#64748b}
+#book section{overflow:auto;padding:2px 2px 2px 12px;border-left:1px solid var(--line);min-height:0;font-size:13px}
+#book h2{margin:0;font:700 18px/1.3 var(--ui);letter-spacing:.08em}#book h2 small{display:inline;margin-left:6px;letter-spacing:0}
+#book p{margin:6px 0}#book dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0;font-size:12px}#book dt{color:var(--soft)}#book dd{margin:0}
+#book ul{margin:4px 0;padding-left:1.2em;font-size:12px}
+#skillSource{font-size:12px;color:var(--soft)}#bookNote{color:#b45309}
+#book section>[role=group]{position:sticky;bottom:0;padding:6px 0;background:linear-gradient(#fff0,#fffffff2 30%);flex-wrap:wrap}
+#book #wear{flex:1;text-align:center;font-weight:700;background:linear-gradient(135deg,#38bdf8,var(--cy2));color:#fff;border-color:var(--cy2)}
+#book #wear:disabled{background:#e2e8f0;color:#64748b;border-color:var(--line)}
+#mapDialog{grid-template-columns:minmax(0,auto) minmax(150px,1fr);grid-template-rows:auto minmax(0,1fr);align-content:start;column-gap:12px}
+#mapCanvas{grid-row:1/3;height:100%;max-height:100%;aspect-ratio:1;min-width:0}
+#mapCanvas canvas{width:100%;height:100%;aspect-ratio:1;touch-action:none;cursor:grab;border:1px solid var(--line)}
+#mapNote{min-height:1.4em;font-size:12px;color:var(--soft)}
+#travel,#trips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px}#travel{align-content:start;overflow:auto;min-height:0}#tripNote{color:var(--cy2);width:100%}
+#trips button{text-align:center;font-size:13px}
+/* Wide screens: the book sits to the left so the demo of a skill stays in view; the map takes the width. */
+@media(min-width:641px) and (min-height:511px){
+  dialog.ac-menu[data-page=skills]{inset-inline-end:auto;width:min(860px,calc(100vw - var(--safe-l) - var(--safe-r) - 220px))}
+  dialog.ac-menu[data-page=skills] #book{grid-template-columns:150px minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"top top top" "slots list info"}
+  dialog.ac-menu[data-page=skills] #bookSlots{display:flex!important;flex-direction:column}
+  dialog.ac-menu[data-page=map]{width:min(920px,calc(100vw - var(--safe-l) - var(--safe-r)))}
+}
+/* Landscape phones: the panel is short, so everything gets tighter. The book keeps a strip of the picture free on the right. */
+@media(max-height:510px){
+  dialog.ac-menu[data-page=skills]{inset-inline-end:auto;width:min(720px,calc(100vw - var(--safe-l) - var(--safe-r) - 130px))}
+  .ac-menu .panel{padding:0 10px}
+  #menuBody{padding:6px 2px;font-size:13px}
+  .ac-menu :where(#menuBody,.host) button:not(.ac-line){min-height:40px;font-size:13px;padding:3px 8px}
+  .mbag{gap:4px 10px;grid-template-rows:auto minmax(0,1fr) auto}.mbag>[role=group]:first-child{grid-column:1;grid-row:1}.mbag>[role=group]:nth-child(2){grid-column:2;grid-row:1}
+  .mbag>[role=group]:nth-child(2) span{display:none}.mbag>[role=group]:nth-child(2) button{flex:1;min-height:40px}.mlist{grid-row:2}.mdetail{grid-row:2;font-size:12px}.mdetail dl{display:none}.mdetail h3{margin:0}
+  .mquick{grid-row:3}.mquick button{min-height:38px;flex-direction:row;gap:6px;align-items:center}
+  .mrow2{min-height:42px;padding:2px 4px}
+  #book{gap:6px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"top info" "slots info" "list info"}
+  #book button{min-height:48px;min-width:48px;font-size:13px;padding:3px 8px}
+  #bookSlots{grid-template-columns:repeat(4,minmax(0,1fr))}#bookSlots button{padding:2px 4px;font-size:12px}#book #bookList{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:48px;align-content:start;gap:6px}#bookList button{font-size:12px}
+  #book section{padding-left:8px}
+  #book h2{font-size:15px}#book p,#book dl{margin:3px 0;font-size:12px}
+  #mapDialog{grid-template-columns:auto minmax(0,1fr)}
+}
+/* Portrait phones: the rail runs across the top, the book is a stack and the map a square over its list of places. */
+@media(max-width:640px) and (min-height:511px){
+  dialog.ac-menu[data-page=skills]{inset-block-start:auto}
+  dialog.ac-menu[data-page=skills]:not(.solo) .panel{height:min(500px,60dvh)}
+  #book{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,.8fr) minmax(0,1.2fr);grid-template-areas:"top" "slots" "list" "info"}
+  #bookSlots{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #bookSlots button{padding:3px 4px;font-size:12px}
+  #book section{border-left:0;border-top:1px solid var(--line);padding:6px 0 0}
+  #book #bookList{display:grid;grid-template-columns:1fr 1fr;align-content:start}
+  #mapDialog{display:block;overflow:auto}
+  #mapCanvas{height:auto;width:100%}
+  .mbag{grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr) minmax(0,1fr) auto}.mlist{grid-row:3}.mdetail{grid-column:1;grid-row:4}
+}
+/* Item pictures: the frame takes the colour of the rarity (icon-data.js). */
+.ico{width:32px;height:32px;flex:none;object-fit:contain;border:2px solid var(--rc,#9fb1b8);border-radius:5px;background:#0f1d24d9;box-sizing:content-box;padding:1px}
+.ico.r-common{--rc:#9fb1b8}.ico.r-uncommon{--rc:#5fd08f}.ico.r-rare{--rc:#52b0ff}.ico.r-epic{--rc:#c78cff;box-shadow:0 0 6px #c78cff88}
+.mpick{align-items:center}.mpick span{flex:1;text-align:left}
+.ac-menu #menuBody h3 .ico{vertical-align:middle;margin-right:8px}
+.mslot{display:flex;align-items:center;gap:6px}.mslot span{flex:1}
+#quick button{display:flex;align-items:center;gap:4px}#quick button .ico{width:24px;height:24px}
+#inspect .ico{width:24px;height:24px;vertical-align:middle;margin-right:6px}
+#clueChoices .ico{width:28px;height:28px;vertical-align:middle;margin-right:8px}
+@media(max-height:520px){.ico{width:26px;height:26px}.mpick{min-height:36px}#quick button .ico{width:20px;height:20px}}
+/* The cold fog at the screen edge in the year-end cold snap; the ginger soup lowers it for a while. */
+#cold{display:none}
+.mguide{display:grid;gap:6px}.mguide [role=group]{display:flex;flex-wrap:wrap;gap:6px}.mguide h3{margin:2px 0}.mguide p{margin:1px 0;line-height:1.45}.mguide button[aria-pressed=true]{outline:2px solid #4fb7d6}@media(max-height:420px){.mguide p{font-size:13px}.mguide button{padding:4px 8px}}
+.mgear{display:grid;gap:6px}.mgear h3{margin:2px 0}.mgear p{margin:1px 0}.mgear-heroes{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mgear-hero{padding:4px 8px}.mgear-slot,.mgear-piece{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:14px}.mgear-piece{padding:3px 0}.mgear-piece button,.mgear-slot button{padding:3px 8px}@media(max-width:700px){.mgear-heroes{grid-template-columns:1fr}}@media(max-height:420px){.mgear-hero,.mgear-slot,.mgear-piece{font-size:12px}.mgear-piece button,.mgear-slot button{padding:2px 6px}.mgear .mlist{max-height:none}}
+#clueCards:empty{display:none}.ccard{display:flex;align-items:center;gap:10px;margin:4px 0}.ccard .cframe{position:relative;flex:none}.ccard .ico{width:40px;height:40px}.ccard.big .ico{width:96px;height:96px}.ccard .plus{position:absolute;right:-4px;top:-6px;background:#4fb7d6;color:#06202b;border-radius:10px;padding:0 6px;font-size:13px;line-height:18px}.ccard.big .plus{font-size:16px;line-height:22px}.ico.ph{display:inline-flex;align-items:center;justify-content:center;color:#9fb1b8}.mgear-slot .ico,.mgear-piece .ico{width:28px;height:28px}@media(max-height:420px){.ccard .ico{width:32px;height:32px}.ccard.big .ico{width:72px;height:72px}.ccard{font-size:13px;margin:2px 0}}
+@media(max-height:510px){dialog.ac-menu.ac-menu,#window.ac-menu.ac-menu{--orb:38px;--gap:3px}.ac-menu nav button{font-size:9px}.ac-menu nav button svg{width:15px;height:15px}}

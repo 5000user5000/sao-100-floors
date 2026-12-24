@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>24F · 帕納雷澤｜西岸石道</title>
+<style>
+html,body,button {touch-action:manipulation}
+body {margin:0;-webkit-user-select:none;user-select:none;background:#102934;color:#fff;font:16px/1.6 system-ui}
+canvas {display:block;touch-action:none}
+aside {position:fixed;top:4%;left:4%;max-width:80vw;padding:1rem 1.4rem;
+  background:#092532df;border-left:3px solid #f2c585;pointer-events:none}
+strong {color:#f2c585;letter-spacing:.15em}
+h1 {margin:.1em 0;font-size:1.4rem}
+output {display:block;font-size:.88rem;overflow-wrap:anywhere;white-space:pre-line}
+#cluePortrait{float:left;width:64px;height:64px;margin:0 10px 4px 0;border-radius:50%;object-fit:cover;background:#14202c;border:2px solid #f2c585}
+#cluePortrait[hidden]{display:none}
+</style>
+<style>
+#summary,dialog b {display:block;white-space:pre-line;color:#ffdb93}
+#clueText,#heroMessage {white-space:pre-line}
+#clueChoices,#clueSteps {display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem}
+#clueChoices:empty {display:none}
+#clueMeter {position:relative;height:28px;margin:.7rem 0;border-radius:14px;background:#0c1e2a;border:2px solid #5d7d8c;overflow:hidden}
+#clueMeter[hidden] {display:none}
+#clueDial {position:relative;width:min(34vh,150px);aspect-ratio:1;margin:.6rem auto;border-radius:50%;background:radial-gradient(#25414f,#0c1e2a);border:3px solid #8fb0bf;touch-action:none;cursor:pointer}
+#clueDial[hidden] {display:none}
+#clueDial {--glow:0;box-shadow:0 0 calc(var(--glow)*26px) calc(var(--glow)*5px) rgba(255,214,120,calc(var(--glow)*.95));border-color:color-mix(in srgb,#ffd678 calc(var(--glow)*100%),#8fb0bf)}
+#clueDial::before {content:'';position:absolute;inset:5px;border-radius:50%;background:repeating-conic-gradient(#8fb0bf88 0 1deg,transparent 1deg 15deg);-webkit-mask:radial-gradient(circle,transparent 78%,#000 79%);mask:radial-gradient(circle,transparent 78%,#000 79%)}
+#clueDial.warm {animation:dialWarm .35s ease-in-out infinite alternate}
+@keyframes dialWarm {to{transform:translate(1px,-1px)}}
+#clueMeter.soft .zone {opacity:.55;filter:blur(3px)}
+@media(max-height:520px){#clueDialog:has(#clueDial:not([hidden])){display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);column-gap:1rem;align-items:start;max-height:calc(100dvh - 12px);max-width:min(96vw,34rem);padding:.5rem .8rem;overflow:auto}
+#clueDialog:has(#clueDial:not([hidden])) > *{grid-column:2;margin-top:.25rem;margin-bottom:0}
+#clueDialog:has(#clueDial:not([hidden])) #clueDial{grid-column:1;grid-row:1/span 5;width:140px;margin:.4rem 0}
+#clueDialog:has(#clueDial:not([hidden])) h2{font-size:1rem;margin:0}
+#clueDialog:has(#clueDial:not([hidden])) #clueMeter{margin:.3rem 0;height:22px}
+#clueDialog:has(#clueDial:not([hidden])) #clueChoices{margin-top:.3rem;gap:.35rem}
+#clueDialog:has(#clueDial:not([hidden])) #clueChoices button{min-height:44px}
+#clueDialog:has(#clueDial:not([hidden])) #clueChoices button.big{min-height:44px;min-width:100px;font-size:1rem}}
+#clueDial .needle {position:absolute;left:50%;top:6%;width:5px;height:44%;margin-left:-2.5px;transform-origin:50% 100%;border-radius:3px;background:#ffe2ac;box-shadow:0 0 6px #ffe2ac}
+#clueDial .hub {position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px;border-radius:50%;background:#ffe2ac}
+#clueMeter .zone {position:absolute;top:0;bottom:0;background:linear-gradient(#5be07a,#2f9f50);box-shadow:0 0 8px #5be07a}
+#clueMeter .needle {position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 6px #fff,0 0 0 1px #0007}
+#clueChoices button.big {min-height:52px;min-width:120px;font-size:1.1rem}
+#clueSkip {background:#3b4f5e;color:#ffe2ac}
+#board {font-size:.8rem}
+button {border:0;border-radius:.5rem;background:#ffda92;color:#142937;padding:.8rem;font:inherit;cursor:pointer;pointer-events:auto}
+#inspect {position:fixed;right:6%;bottom:10%}
+#sound {position:fixed;right:4%;top:4%;padding:.55rem;background:#092532;color:white}
+@media(max-width:640px){aside{box-sizing:border-box;max-width:70vw;padding:.55rem}h1{font-size:1rem}}
+dialog {background:#092532;color:white;max-width:min(78vw,25rem);border:1px solid #ffda92;border-radius:1rem}
+dialog::backdrop {background:#06162399}
+dialog form {margin-top:1rem;text-align:right}
+@media(max-height:520px){aside {padding:.3rem;font-size:.8rem}h1{font-size:1rem}}
+#stick {position:fixed;bottom:6%;left:6%;width:120px;height:120px;background:#09253288;
+  border:1px solid #fffc;border-radius:50%;touch-action:none;display:grid;place-items:center}
+#stick i {background:#ffe3a9;border-radius:50%;width:44px;height:44px}
+@media (pointer:fine) and (hover:hover) {#stick {display:none}}
+</style>
+<style>
+header,nav,aside,output{position:fixed;z-index:1}
+header{top:14px;left:16px}#hero,h1,aside,output,.round{background:#132933f2;color:#fff;border:1px solid #8babae}
+#hero{border-left:4px solid #8ce2d0;border-radius:0;padding:5px 32px;font-size:20px;font-weight:700}
+h1{width:fit-content;padding:2px 10px;font-size:15px;color:#bbf0e6}
+nav{display:flex;gap:8px;right:14px;top:14px}.round{position:relative;display:grid;place-items:center;border-radius:50%;width:44px;height:44px;padding:0;box-sizing:border-box}
+.round svg{width:24px;fill:none;stroke:currentColor;stroke-width:1.7;pointer-events:none}
+#sound{position:absolute;inset:0;opacity:0;width:100%;height:100%}.round:has([aria-pressed=false]){color:#ffbc99}
+button:focus-visible,.round:focus-within{outline:3px solid #ffda92;outline-offset:3px}
+aside{top:auto;bottom:18px;left:16px;padding:7px 12px;max-width:min(390px,65vw);font-size:15px;border-left:3px solid #d9ae70}#board{font-size:15px}
+output{right:16px;bottom:18px;font-size:13px;padding:3px 9px;max-width:47vw}
+output.folded{font-size:0}output.folded:after{content:'H 說明';font-size:13px}
+#minimap{position:fixed;z-index:1;right:14px;top:68px;width:128px;height:128px;padding:0;border-radius:50%;background:none;overflow:hidden}
+#minimap[hidden]{display:none}#minimap canvas{width:100%;height:100%;touch-action:manipulation}
+body{user-select:none;-webkit-user-select:none}
+#hp{display:flex;align-items:center;gap:7px;width:218px;margin-top:5px;padding:3px 9px;background:#132933d9;border:1px solid #8babae;color:#dff3ee;font:700 12px/1.3 sans-serif}#hp[hidden]{display:none}
+#quick{position:fixed;left:calc(6% + var(--sl,0px));bottom:calc(6% + 132px);display:flex;flex-wrap:wrap;gap:4px;max-width:46vw;font:700 11px/1.2 sans-serif;pointer-events:none}#quick[hidden]{display:none}
+  #quick b{margin-right:100%;white-space:nowrap;padding:2px 8px;color:#ffda92;background:#132933d9;border:1px solid #8babae}#quick b:empty{display:none}#quick button{pointer-events:auto;min-height:36px;padding:2px 8px;color:#dff3ee;background:#132933d9;border:1px solid #8babae;border-radius:6px}#quick button.wait{opacity:.55}
+  #lv{display:flex;align-items:center;gap:6px;width:218px;box-sizing:border-box;margin-top:5px;padding:2px 9px;background:#132933d9;border:1px solid #8babae;color:#dff3ee;font:700 11px/1.3 sans-serif}#lv[hidden]{display:none}
+#lv i{flex:1;height:4px;background:#0009}#lv i:after{content:"";display:block;height:100%;background:#7fc8ff;transform-origin:left;transform:scaleX(var(--left,0))}#lv small{font-weight:400;opacity:.8}
+#lv[data-up]{animation:lvup 1.6s ease-out}@keyframes lvup{0%,60%{background:#ffda92;color:#142937}100%{background:#132933d9}}
+#fx{display:flex;gap:4px;margin-top:5px;max-width:218px}#fx[hidden]{display:none}#fx span{position:relative;width:26px;height:26px;display:grid;place-items:center;box-sizing:border-box;border:1px solid #8babae;background:#132933d9;color:#dff3ee;font:700 13px/1 sans-serif}#fx span:after{content:attr(data-left);position:absolute;right:1px;bottom:0;font-size:8px;font-weight:400}#fx span:before{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:currentColor;transform-origin:left;transform:scaleX(var(--left,1))}#fx .poison{color:#8bd36a}#fx .bleed{color:#f0645a}#fx .slow{color:#7fc8ff}#fx .stun{color:#ffda92}
+#hp i,#foes i{display:block;background:#0009}#hp i{flex:1;height:8px}#hp b{min-width:34px;text-align:right}
+#hp i:after,#foes i:after{content:'';display:block;height:100%;background:#7fdc8f;transform-origin:left;transform:scaleX(var(--left,1))}#hp.low i:after{background:#f0645a}
+#foes{position:fixed;inset:0;overflow:hidden;pointer-events:none}#foes div{position:absolute;transform:translate(-50%,-100%);width:104px;color:#fff;font:700 12px/1.4 sans-serif;text-align:center;white-space:nowrap;text-shadow:0 0 3px #10303f,0 1px 2px #000}
+#foes span{display:none}#foes .named{z-index:1}#foes .named span{display:block}#foes i{height:4px;outline:1px solid #10303fcc}#foes i:after{background:#f08a5a}#foes .weak i:after{background:#ffda92}
+#hits{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+/* Damage numbers. System fonts only (nothing downloaded); the CJK names keep any Chinese text readable.
+   ?dmgfont=1 condensed (default), 2 rounded, 3 heavy poster face. A dark outline drawn under the fill keeps them readable on snow and in the dark chamber. */
+#hits{--dmg-font:"Bahnschrift","Avenir Next Condensed","Roboto Condensed","Arial Narrow";--dmg-weight:700;--dmg-track:.01em;--dmg-cjk:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+#hits[data-font="2"]{--dmg-font:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Varela Round","Nunito";--dmg-weight:800;--dmg-track:.02em}
+#hits[data-font="3"]{--dmg-font:Impact,"Haettenschweiler","Oswald","DIN Condensed","Arial Black";--dmg-weight:400;--dmg-track:.04em}
+#hits span{position:absolute;transform:translate(-50%,-50%);font:var(--dmg-weight) clamp(20px,5.6vw,26px)/1 var(--dmg-font),var(--dmg-cjk);letter-spacing:var(--dmg-track);font-variant-numeric:tabular-nums;color:#fff;-webkit-text-stroke:4px #0c1d28;paint-order:stroke fill;text-shadow:0 2px 4px rgba(0,0,0,.55);animation:dmg-pop .16s ease-out}
+#hits .heavy{font-size:clamp(28px,8vw,40px);color:#ffd27a;-webkit-text-stroke:5px #3a1606;animation:dmg-crit .22s cubic-bezier(.2,1.6,.4,1)}
+#hits .miss{font-size:clamp(14px,3.8vw,17px);color:#c9d2d8;letter-spacing:.12em;-webkit-text-stroke:3px #1d262c}
+@keyframes dmg-pop{from{transform:translate(-50%,-50%) scale(1.45)}to{transform:translate(-50%,-50%) scale(1)}}
+@keyframes dmg-crit{from{transform:translate(-50%,-50%) scale(1.9)}to{transform:translate(-50%,-50%) scale(1)}}
+@media (prefers-reduced-motion:reduce){#hits span{animation:none}}
+#combo{position:fixed;left:24px;top:42%;color:#fff;font-size:18px;text-shadow:0 0 4px #10303f,0 2px 3px #000;pointer-events:none}
+#combo[hidden]{display:none}#combo b{font-size:44px;line-height:1;margin-right:6px}#combo i{display:block;height:4px;margin-top:6px;background:#ffda92;transform-origin:left}
+#skillName{position:fixed;transform:translateY(-50%);padding:2px 14px 2px 10px;font:700 22px/1.4 serif;letter-spacing:.12em;color:#fff;white-space:nowrap;
+  background:linear-gradient(90deg,#0b2530d9,#0b253000);border-left:3px solid #ffda92;text-shadow:0 1px 3px #000;pointer-events:none}
+#skillName[hidden]{display:none}
+#combat[hidden]{display:none}
+#combat button{position:relative;width:64px;height:64px;padding:0;box-sizing:border-box;border-radius:50%;overflow:hidden;
+  background:#132933e6;color:#fff;border:2px solid #8babae;font-size:12px;line-height:1.2;touch-action:none}
+#combat button::before{content:'';position:absolute;inset:0;background:conic-gradient(#000a calc(var(--left,0)*1turn),#0000 0)}
+#combat button>*{position:relative;display:block}
+#combat span{width:3.2em;margin:auto;text-wrap:balance}
+#combat kbd{font:700 15px/1 sans-serif;color:#8ce2d0}
+#combat b{position:absolute;inset:0;display:grid;place-items:center;font-size:20px;color:#ffda92;text-shadow:0 0 5px #000,0 0 3px #000}
+#combat b:empty{display:none}#combat button:has(b:not(:empty)) kbd,#combat button:has(b:not(:empty)) span{opacity:.35}
+#combat .ready{border-color:#ffda92;box-shadow:0 0 12px #ffda92}#combat .locked{filter:grayscale(1);opacity:.75}#combat .locked b{font-size:14px}
+#combat{position:fixed;z-index:1;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:10px}
+@media (pointer:fine) and (hover:hover){#combat [data-act=attack],#combat [data-act=dodge]{display:none}body:has(#combat:not([hidden])) output[data-ready]{bottom:92px}}
+[data-hud=off] body>:not(canvas){display:none!important}
+@media(pointer:coarse),(max-width:640px){#hp,#lv{width:148px}#foes div{width:78px;font-size:11px}#minimap{width:96px;height:96px}aside{max-width:calc(100vw - 170px)!important}}
+@media(max-height:520px){:root{--mini-right:412px}#minimap{right:var(--mini-right);top:14px;width:80px;height:80px}}
+@media(pointer:coarse),(max-width:640px){output{right:8px;bottom:4px}body:has(output[data-ready]) output[data-ready]{display:none}aside{bottom:auto;top:109px;max-width:min(320px,85vw)}}
+@media(pointer:coarse) and (min-height:521px),(max-width:640px) and (min-height:521px){body:has(#hp:not([hidden])) aside{top:140px}}
+@media(pointer:coarse) and (min-height:521px),(max-width:640px) and (min-height:521px){body:has(#lv:not([hidden])) aside{top:136px}body:has(#lv:not([hidden])):has(#hp:not([hidden])) aside{top:167px}}
+@media(min-height:521px) and (max-height:640px){body:has(#lv:not([hidden])) aside{font-size:12px;line-height:1.3;padding:5px 9px}}
+@media(max-height:520px){aside{box-sizing:border-box;left:auto;right:12px;top:68px;max-height:calc(100dvh - 68px - 186px);overflow:auto;max-width:calc(var(--mini-right) - 24px - var(--sr))!important}#inspect{bottom:4%}}
+@media not all and (pointer:fine) and (hover:hover){
+  #combat{inset:auto 0 0 auto;transform:none;display:block}#combat[hidden]{display:none}
+  #combat button{position:fixed;width:58px;height:58px;transform:translate(50%,50%)}#combat kbd{display:none}
+  #combat button:active{background:#ffda92;color:#142937}
+  #combat [data-act=attack]{width:80px;height:80px;right:54px;bottom:62px;font-size:18px;font-weight:700;border-color:#ffda92}
+  #combat [data-act=dodge]{width:52px;height:52px;right:130px;bottom:38px;font-size:14px}
+  #combat [data-act=dash]{right:142px;bottom:104px}#combat [data-act=main]{right:108px;bottom:162px}
+  #combat [data-act=guard]{right:46px;bottom:190px}#combat [data-act=burst]{right:46px;bottom:258px;width:64px;height:64px}
+  body:has(#combat:not([hidden])) #inspect{bottom:310px}
+}
+/* Group photo (S37): a camera beside the menu button; on touch a small one above the skill keys. The interface hides for the picture. */
+html.gp-busy body>*:not(canvas):not(.gp-preview):not(.gp-flash){visibility:hidden!important}
+html.xmas-still body>*:not(canvas){display:none!important}
+.round.gp-desk{width:44px;height:44px;background:#132933f2;border-color:#8babae}
+.gp-phone{position:fixed;z-index:2;right:26px;bottom:318px;width:40px;height:40px}
+/* On an upright phone the camera leaves the prompt its place, and the prompt stays in the column right of the quest box. */
+@media(pointer:coarse) and (min-height:521px) and (max-width:640px){.gp-phone{right:90px;bottom:262px}}
+@media(pointer:coarse) and (min-height:521px) and (max-height:900px) and (max-width:640px){#inspect{box-sizing:border-box;max-width:calc(150px - 6vw)}}
+/* On a low screen the step to do and what just happened come first in the quest box; the weather takes what is left. */
+@media(max-height:520px){aside{display:flex;flex-direction:column;font-size:13px;line-height:1.3;padding:4px 9px}aside>*{flex:none}aside>strong{display:none}#board,#crossing{order:1;font-size:12px}
+  #clueDialog{max-width:min(92vw,40rem);padding:.6rem 1rem;line-height:1.4}#clueDialog h2{margin:0;font-size:1.2rem}#clueDialog p{margin:.5rem 0}#clueDialog button{padding:.5rem .8rem;min-height:44px}#clueClose{margin-top:.4rem}}
+/* Up to 430px the top row and the name of the hero share one line. */
+@media(max-width:430px){nav{gap:4px}#hero{padding-inline:8px}}
+/* One button at a time. The shared styles come after these, so the hiding names both classes. */
+.gp-button.gp-phone{display:none}
+@media not all and (pointer:fine) and (hover:hover){.gp-button.gp-phone{display:grid}.round.gp-desk{display:none}}
+/* A phone on its side: the photo button goes under the minimap, clear of the quest box. The box takes the room down to the guard
+   key (186px from the foot) in whole lines, small type, so the last line is never cut; more text than that scrolls. */
+@media(max-height:520px) and (pointer:coarse){
+  :root:not([data-hud=shared]) .gp-phone{right:calc(var(--mini-right) + 20px);top:102px;bottom:auto;margin:var(--st) var(--sr) 0 0}
+  :root:not([data-hud=shared]) aside{--row:16px;padding:3px 9px 0;font-size:12px;line-height:var(--row);max-height:calc(100dvh - 259px - var(--st) - var(--sb));
+    max-height:calc(round(down,100dvh - 259px - var(--st) - var(--sb),var(--row)) + 5px);overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto}
+  :root:not([data-hud=shared]) aside :is(strong,div,#board){font-size:inherit;line-height:inherit;margin:0;padding:0}}
+@media(max-height:520px) and (pointer:coarse){#combat [data-act=dash]{right:152px;bottom:98px}#combat [data-act=main]{right:104px;bottom:143px}
+  #combat [data-act=guard]{right:38px;bottom:152px}#combat [data-act=burst]{right:222px;bottom:62px}
+  body:has(#combat:not([hidden])) #inspect{right:262px;bottom:4%}}
+</style>
+<style>
+/* Notches and rounded corners: the safe-area insets push every corner control inward. They are 0 on a screen without them. */
+:root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+header{margin:var(--st) 0 0 var(--sl)}nav{margin:var(--st) var(--sr) 0 0}#minimap{margin:var(--st) var(--sr) 0 0}
+aside,output{margin:var(--st) var(--sr) var(--sb) var(--sl)}
+/* Keep the two bottom panels 12px apart, including their padding and borders. */
+@media (width > 640px) and (height > 520px) and (pointer:fine) {
+  :root:not([data-hud=shared]) {
+    --panel-limit:calc(50vw - 16px - 6px);
+  }
+  :root:not([data-hud=shared]) aside {box-sizing:border-box;max-width:min(418px,calc(var(--panel-limit) - var(--sl)))}
+  :root:not([data-hud=shared]) output {box-sizing:border-box;max-width:min(47vw + 20px,var(--panel-limit) - var(--sr))}
+}
+#stick{margin:0 0 var(--sb) var(--sl)}#combo{margin-left:var(--sl)}
+#inspect,#combat button{margin:0 var(--sr) var(--sb) 0}
+</style>
+<style>
+body:has(#menu[open])>:not(canvas):not(#menu){visibility:hidden}
+</style>
+<link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
+<link rel="stylesheet" href="menu-sao.css">
+<style>
+/* ?hud=shared: the shared interface covers the picture at z-index 40. What it lacks stands above it, the rest of ours goes. */
+[data-hud=shared] :is(#hp,#fx,#stick,#hero,#combat,#inspect,#minimap,#openMap,#openBook,#switch,.th-stats,.th-jump,.no-hp .th-hp){display:none}
+[data-hud=shared] :is(nav,header,aside){z-index:41}
+/* The shared minimap, bar of health and party hold the two upper corners: our place and level go under the bar, the quest box under them,
+   sound, menu and camera right of the minimap. The shared menu button only sends ui.back, which does nothing here, so ours stays. */
+[data-hud=shared] .th-menu{display:none}
+[data-hud=shared] nav{left:122px;right:auto;top:36px}
+[data-hud=shared] body>header{left:14px;top:150px;pointer-events:none}
+[data-hud=shared] #lv{width:158px}
+[data-hud=shared] aside{inset:210px auto auto 12px!important;max-width:min(300px,100vw - 170px)!important;font-size:13px;line-height:1.35}
+[data-hud=shared] aside #board{font-size:inherit}
+[data-hud=shared] .gp-button{z-index:41}
+[data-hud=shared] .round.gp-desk{position:fixed;left:230px;top:36px}
+/* Upright: the step to do comes first here too, and the box ends, in whole lines, above the prompt beside the hero. */
+@media(pointer:coarse) and (min-height:521px) and (max-width:640px){[data-hud=shared] #quick{left:calc(14px + var(--sl));bottom:calc(60px + var(--sb));max-width:98px}
+  [data-hud=shared] .gp-button.gp-phone{left:230px;right:auto;top:38px;bottom:auto;margin:var(--st) 0 0 var(--sl)}
+  [data-hud=shared] aside{display:flex;flex-direction:column;padding:4px 9px;line-height:18px;max-height:max(118px,100dvh - 564px);max-height:calc(round(down,max(108px,100dvh - 574px),18px) + 10px);overflow:hidden}
+  [data-hud=shared] aside>*{flex:none}[data-hud=shared] aside>strong{display:none}[data-hud=shared] :is(#board,#crossing){order:1}}
+/* On a low screen all of it stands in one row between the minimap and the party. */
+@media(max-height:520px){
+  [data-hud=shared] body>header{left:178px;top:10px}
+  [data-hud=shared] nav{flex-direction:column;gap:6px;top:10px}
+  [data-hud=shared] .gp-button.gp-phone,[data-hud=shared] .round.gp-desk{left:346px;right:auto;top:10px;bottom:auto;margin:var(--st) 0 0 var(--sl)}
+  [data-hud=shared] aside{inset:10px calc(74px + var(--sr)) auto calc(396px + var(--sl))!important;margin:var(--st) 0 0;max-width:none!important;max-height:103px;padding:3px 9px;font-size:12px;line-height:16px;overflow:hidden}}
+[data-hud=shared] output{left:16px;right:auto}
+@media (pointer:fine) and (hover:hover){[data-hud=shared] :is(.th-zone,.th-stick){display:none}}
+</style>
+<div id="stick"><i></i></div>
+<div id="cold" aria-hidden="true"></div><header><button id="hero" title="切換主角">桐人</button><h1>帕納雷澤</h1><div hidden id="lv"><b></b><i></i><small></small></div><div hidden id="hp"><span>HP</span><i></i><b></b></div><div hidden id="fx" role="status" aria-label="狀態效果"></div></header>
+<nav><label class="round"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z M16 8q5 4 0 8m3-11q8 7 0 14"/></svg><button id="sound" aria-pressed="true">音效開</button></label>
+<button class="round" id="openMap" aria-label="開啟全層地圖"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14m6-12v14"/></svg></button>
+<button class="round" id="openBook" aria-label="開啟技能書"><svg viewBox="0 0 24 24"><path d="M12 6q-4-3-9-2v14q5-1 9 2 4-3 9-2V4q-5-1-9 2zm0 0v14"/></svg></button>
+<button class="round" id="openMenu" aria-label="開啟選單"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<button class="round" id="switch" aria-label="切換主角"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="3"/><path d="M3 20q0-10 13-6m1-11 4 4-4 4m-2-4h6"/></svg></button></nav>
+<aside><strong>24F　／　湖岸調查</strong><div id="board"></div><div id="crossing"></div><div id="summary"></div><div id="heroMessage" role="status"></div><button hidden id="reset">用本次進度取代損壞存檔</button></aside>
+<div id="foes"></div><div id="hits"></div><div hidden id="combo"><b></b>連擊<i></i></div><div hidden id="combat"><button data-act="dash"></button><button data-act="main"></button><button data-act="guard"></button><button data-act="burst"></button><button data-act="attack">攻擊</button><button data-act="dodge">翻滾</button></div><div hidden id="skillName"></div><div hidden id="quick"><b></b></div>
+<button hidden id="inspect"></button><output aria-live="polite">正在載入湖岸…</output>
+<dialog id="clueDialog" aria-labelledby="clue">
+  <img id="cluePortrait" hidden alt="" width="64" height="64"><h2 id="clue"></h2><div id="clueCards"></div><p id="clueText"></p><b id="clueNote"></b>
+  <svg viewBox="0 0 320 134" width="100%" role="img" aria-label="昨日南流，今日北流。從西岸經廣場往東北到決鬥小島">
+    <rect width="320" height="134" rx="10" fill="#14465b"/>
+    <path d="M38 84H158V64L190 50L275 36" fill="none" stroke="#fff" stroke-dasharray="5 4"/>
+    <path d="M81 22V108l-8-12m8 12 8-12" fill="none" stroke="#ffbd69" stroke-width="4"/>
+    <path d="M98 108V22l-8 12m8-12 8 12" fill="none" stroke="#69e1e3" stroke-width="4"/>
+    <g fill="#ffe2ac"><circle cx="34" cy="84" r="10"/><circle cx="158" cy="84" r="18"/><circle cx="279" cy="36" r="12"/></g>
+    <g fill="white" font-size="13" text-anchor="middle">
+      <text x="34" y="111">漁港</text><text x="158" y="121">廣場</text><text x="277" y="65">決鬥小島</text>
+      <text x="54" y="28" fill="#ffbd69">昨日</text><text x="124" y="28" fill="#69e1e3">今日</text>
+      <text x="206" y="32">東北步橋 ↗</text>
+    </g>
+  </svg>
+  <div id="clueChoices" role="group" aria-label="選項"></div>
+  <div id="clueSteps" hidden><button type="button" id="clueNext"></button><button type="button" id="clueSkip">跳過 · Esc</button></div>
+  <form method="dialog" id="clueClose"><button autofocus>關閉 · Esc</button></form>
+</dialog>
+<button id="minimap" aria-label="開啟全層地圖"></button>
+<div id="hosts" hidden>
+<div id="mapDialog" class="host" aria-label="第 24 層地圖">
+  <div id="mapCanvas"></div><div id="mapNote" role="status"></div>
+  <div id="travel" role="group" aria-labelledby="tripNote"><span id="tripNote"></span><div id="trips"></div></div>
+</div>
+<div id="book" class="host" aria-label="技能書">
+  <div class="top"><div id="bookHeroes" role="group" aria-label="主角"></div></div>
+  <div id="bookSlots" role="group" aria-label="目前使用的技能"></div>
+  <div id="bookList" role="group" aria-label="可以更換的技能"></div>
+  <section><h2 id="skillTitle"></h2><p id="skillText"></p><dl id="skillFacts"></dl><p id="skillSource"></p><p id="skillMastery"></p><ul id="skillSteps"></ul>
+    <div role="group" aria-label="操作"><button id="wear" type="button"></button><button id="keep" type="button" hidden></button><button id="study" type="button" hidden></button><button id="playSkill" type="button">示範</button></div><p id="bookNote" role="status"></p></section>
+</div>
+</div>
+<dialog id="menu" aria-label="選單"></dialog>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+<script>
+// iOS Safari ignores user-scalable=no: block pinch and double-tap zoom so rapid attack taps never zoom the page.
+for (const type of ["gesturestart","gesturechange"]) document.addEventListener(type, e => e.preventDefault(), {passive:false});
+let lastTouch = 0;
+// Only the combat pad (pointerdown buttons): elsewhere a quick second tap must still click.
+document.addEventListener("touchend", e => { if (!e.target.closest?.("[data-act]")) return; const now = e.timeStamp; if (now - lastTouch < 350) e.preventDefault(); lastTouch = now; }, {passive:false});
+</script>
+<script type="module">
+  import { shouldPlayLogin, markLoginPlayed } from './login-gate.js';
+  // The shared opening plays first (the modules of the scene are fetched meanwhile); the scene itself is built once it is over or skipped.
+  const loading = import('./main.js');
+  loading.catch(() => {});
+  (async () => {
+    if (shouldPlayLogin({search:location.search,storage:sessionStorage,skip:window.floor024NoLogin})) {
+      markLoginPlayed(sessionStorage);
+      try {
+        const { launchLinkStartLogin } = await import('../../shared/link-start-login.js');
+        await launchLinkStartLogin({floorNumber:24,floorTitle:'帕納雷澤・湖岸石道',floorSubtitle:'FLOOR 024 // PANAREZE & THE LAKE SHORE'});
+      } catch (error) { console.warn('LINK START opening not shown', error); }
+    }
+    return (await loading).start();
+  })().catch(error => {
+    document.querySelector('output').textContent = '港景啟動失敗，請重新整理頁面｜' + error.message;
+    console.error(error);
+  });
+</script>
+</html>

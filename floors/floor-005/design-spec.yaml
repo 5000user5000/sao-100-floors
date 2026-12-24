@@ -1,0 +1,175 @@
+# 第 5 層引擎可載入數值規格（Floor 5 Design Spec v1.0，自評待核驗）
+# 出處分層：卡爾路因、地下遺跡、遺物為原著錨點；其餘（菌毯、無菌圈、培養系統、Boss、數值）為本計畫原創。
+# 尺度分層：上方為全層規格數值（對齊 systems/progression-curve.yaml 第一幕）；文末 demo_implementation 並列 3D Demo 切片實作與跨頁機制。
+floor: 5
+spec_id: "design-spec-floor-005"
+version: "1.0"
+human_curator: "@Dawnowo1101"
+ai_assisted: true
+ai_role: "AI 協助整理數值表與一致性核對，經層主審校"
+canon_status: "canon_anchor_with_original_content"
+magic_allowed: false
+
+progression:
+  strata_act: 1
+  recommended_level: [13, 18]
+  boss_level: 18
+  boss_hp_bars: 4
+  raid_size_standard: 36
+  raid_size_min_viable: 18
+  formulas_ref: "公式沿用 floor-090/design-spec.yaml 的 hp_max 與 exp_to_next（全塔統一）"
+  level_table:        # hp_max = round(250 + (Lv-1)*140 + (Lv-1)^1.52 * 5.8)；exp_to_next = round(120 * Lv^1.85)
+    - { level: 13, hp_max: 2183, exp_to_next: 13803 }
+    - { level: 14, hp_max: 2356, exp_to_next: 15831 }
+    - { level: 15, hp_max: 2530, exp_to_next: 17987 }
+    - { level: 16, hp_max: 2706, exp_to_next: 20268 }
+    - { level: 17, hp_max: 2882, exp_to_next: 22673 }
+    - { level: 18, hp_max: 3060, exp_to_next: 25202 }
+  boss_hp_total: 72000       # 每條 18,000；F010 約 96,000（Lv17–21），本層略低以符合曲線
+  exp_pool_total: 243000   # 依 F010 比例（324,000 / 96,000 ≈ 3.375 EXP 每 HP）換算；總池依貢獻分配，見 systems/CORE_MECHANICS_SPEC.md
+
+mycelium_system:
+  cycle_minutes: 360
+  phases: ["receded:100", "creeping:140", "bloom:80", "sporing:40"]
+  colony_pressure:
+    scale: [0, 100]
+    per_region: ["north_pass", "maze_west_corridor", "labyrinth_tower_lobby", "outer_wet_quarter"]
+    gain_per_cycle: { receded: 0, creeping: 10, bloom: 8, sporing: -15 }
+    thresholds:
+      - { at: 40, effect: "窄道被菌毯覆蓋，移動 -25%；怪物表由『螢鬚鼠』加入『纏絲蛛』" }
+      - { at: 70, effect: "通道完全堵塞，需抑制劑才能通行；加入菁英『覆菌礦工人偶』" }
+      - { at: 90, effect: "噴孢期汙染增量 ×1.5" }
+    reduced_by: "抑制劑（-8／單位，僅限當前區域）、消毒結晶（-3／顆）、焚毯（-20 但觸發二次盛放 +25，7 天後）"
+  inhibitor:
+    item: "培養抑制劑"
+    unit_price_col: 180          # 全服可買的標準貨（滴定廳）；自培養可降至約 70 Col 成本
+    self_culture_cost_col: 70
+    open_road_rule: "投入 N 單位於堵塞點（見 map.yaml blockage_points）後保持通行至 stay_open_hours"
+
+contamination:      # 與 environment.yaml gameplay_modifiers.contamination 一致
+  mask_filter: { item: "濾孔面罩", price_col: 120, durability_hours: 6 }
+  sterilizer_crystal: { item: "消毒結晶", price_col: 260, effect: "汙染 -30；破碎後半徑 4 m 菌毯停止生長 10 秒" }
+
+culture_system:
+  vat_rental:
+    small_per_day_col: 60
+    large_per_day_col: 150
+    slots_small: 1
+    slots_large: 3
+    max_rentals_per_player: 2
+  strains:
+    - { id: "glowcup", name_zh: "螢盞菌", source: "螢光菌毯外環", culture_hours: 4, yields: "照明燈（持續 8 小時）／發光標記液" }
+    - { id: "bittercap", name_zh: "苦帽菌", source: "外環林緣", culture_hours: 6, yields: "解毒藥劑（解除輕度毒與汙染 -15）" }
+    - { id: "rustthread", name_zh: "鐵鏽絲", source: "遺物挖掘場 D1–D2", culture_hours: 8, yields: "礦脈探測液（顯示 20 m 內金屬礦點 10 分鐘）" }
+    - { id: "redlace", name_zh: "血紅網", source: "孢子霧迷宮", culture_hours: 8, yields: "毒劑（武器塗層，持續傷害；對守層 Boss 效果減半）" }
+    - { id: "stillmoss", name_zh: "靜苔", source: "外環北隘口岩縫", culture_hours: 12, yields: "培養抑制劑（主線關鍵）" }
+  failure_rules:
+    cross_contamination: "同槽放入不相容菌株（見 npc-nell 筆記）→ 雜菌，整批報廢，退還一半材料"
+    outside_sterile_ring: "離開無菌圈開蓋 → 批次報廢；培養槽本身只能在圈內開啟"
+
+blockage_points: "見 map.yaml blockage_points（B1 12 單位／B2 20 單位／B3 30 單位）"
+
+excavation:
+  strata:
+    - { id: "D1", depth_m: [0, 30], mob_level: [13, 14], spawn_multiplier: 1.0, elite_rate: 0.05, rewards: "鐵鏽絲、粗鐵礦、碎陶片" }
+    - { id: "D2", depth_m: [30, 70], mob_level: [15, 16], spawn_multiplier: 1.4, elite_rate: 0.12, rewards: "古銅飾件、遺物碎片、迷宮灰石" }
+    - { id: "D3", depth_m: [70, 120], mob_level: [17, 18], spawn_multiplier: 1.9, elite_rate: 0.22, rewards: "要塞遺構石刻拓本、遺物完整件（可換 Col）" }
+    - { id: "D4", depth_m: [120, 180], mob_level: [19, 20], spawn_multiplier: 2.6, elite_rate: 0.35, rewards: "選配高難度區；稀有遺物與鋼梁露頭觀景點（不影響主線）" }
+  dig_rule: "挖掘需消耗體力與工具耐久；每次挖掘產生噪音，吸引半徑內怪物（見 environment.yaml dig_noise_aggro_radius_m）"
+
+logout_monolith:
+  id: "karluin_logout_monolith"
+  location: "logout_monolith (map.yaml)"
+  canon_note: "本層安全登出點與輕鬆彩蛋：按下按鈕先跳搞笑系統訊息＋趣味稱號，隨後真的執行安全登出（存檔並登出本次遊玩、回到 LINK START 標題／結束節點，隨時可用、無懲罰、不卡死玩家）；與原著設定的張力屬本層彩蛋尺度，請維護者確認。"
+  safe_point:
+    radius_m: 12
+    functions: ["安全登出（按下按鈕先跳搞笑訊息＋稱號，隨即存檔並安全登出本次遊玩、回到 LINK START 標題／結束節點，隨時可用、無懲罰）", "安全休息（等同旅店休息，不可 PK、無怪）", "回城（Return to Karluin gate）"]
+    cost_col: 0
+  press_cooldown_sec: 8          # 僅防同頁洗頻；不阻擋隨時安全登出
+  messages_rotating: 8           # 內容見 quests/quest-f005-logout-monolith.md
+  titles:
+    - { press_count: 1, title_zh: "登出申請人", title_en: "Logout Applicant" }
+    - { press_count: 10, title_zh: "資深申請人", title_en: "Seasoned Applicant" }
+    - { press_count: 50, title_zh: "申請簿常客", title_en: "Fixture of the Ledger" }
+  title_effects: "純稱號，無數值加成，無任何付費或戰鬥影響"
+
+economy_anchors_col:    # Act I base_inn_night_col [40,180]
+  inn_night: 120
+  basic_meal: 18
+  inhibitor_flask: 180
+  mask_filter: 120
+  sterilizer_crystal: 260
+  vat_rental_small_day: 60
+  vat_rental_large_day: 150
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Demo 實作規格（與上方全層規格值並列對照，來源：docs/demos/floor-005/）
+# ─────────────────────────────────────────────────────────────────────────────
+demo_implementation:
+  source: "docs/demos/floor-005/ (floor005-common.js, floor005-state.js, teleport-fx.js, world.js, labyrinth.js)"
+  demo_version: "v0.6 / v0.7"
+  scale_relation: "全層規格面向直徑 9.6 km 完整樓層（Boss 72,000 HP／4 條血條、培養 4–12 小時）；本段並列記錄 3D Demo 切片（大世界 467 m 長軸＋獨立迷宮與 Boss 房，全程 785.1 m）的可玩流程、原型數值、跨頁狀態與傳送過場，不替代上方正式平衡數值。"
+
+  playable_loop:
+    - stage: "culture"
+      name_zh: "無菌圈培養"
+      note: "於廣場培養槽 (13.4, -10.5) 培養菌株取得培養抑制劑等道具"
+    - stage: "overworld"
+      name_zh: "野外探索與挖掘場"
+      note: "經北熏蒸門進入螢光菌毯外環與遠北遺跡挖掘場，採集大世界野生菌株（3 處）"
+    - stage: "teleport_circle"
+      name_zh: "隱藏傳送陣"
+      note: "於大世界挖掘場 (48.0, -417.0) 觸發傳送過場切入獨立迷宮頁"
+    - stage: "labyrinth"
+      name_zh: "7×16 五色地標迷宮"
+      note: "循青→藍→紫→緋→琥珀地標推進主路（32 格／240 m），沿途可採迷宮野生菌株（5 處）"
+    - stage: "boss_and_alcove"
+      name_zh: "菌膜門→Boss 房→後方龕室"
+      note: "穿過菌膜門 (z=-195.0) 進入 34×30 m Boss 房，以培養抑制劑分段清除菌母後，至後方龕室領取活織圓盾並經傳送光碑回城"
+
+  culture_vat:
+    position_xz: [13.4, -10.5]
+    interact_radius_m: 2.5
+    culture_duration_sec: 20         # Demo 演示值；全層規格原設見上方 culture_system.strains（4h／8h／12h）
+    strains:
+      - { id: "stillmoss", name_zh: "靜苔", yields: "培養抑制劑", spec_culture_hours: 12 }
+      - { id: "glowcup", name_zh: "螢盞菌", yields: "菌燈油", spec_culture_hours: 4 }
+      - { id: "rustthread", name_zh: "鐵鏽絲", yields: "礦脈探測液", spec_culture_hours: 8 }
+
+  teleport_transition:               # 對齊 floor005-common.js TELEPORT_CIRCLE_SPEC 與 teleport-fx.js
+    pages: ["index.html", "labyrinth.html"]
+    interact_radius_m: 4.0
+    cooldown_sec: 1.0
+    overworld_xz: [48.0, -417.0]
+    overworld_return_xz: [46.8, -414.2]
+    maze_xz: [500.0, -53.2]
+    maze_arrival_xz: [500.0, -56.5]
+    outgoing_fx:
+      duration_sec: 1.45
+      sequence: "藍青光柱升起 → 上升光粒加速 → 全畫面光暈淡出 → 頁面切換"
+    arrival_fx:
+      duration_sec: 1.25
+      sequence: "維持全畫面不透明遮罩至 window load 與 3D 場景就緒 → 反向落粒淡入"
+
+  cross_page_state:                  # 對齊 floor005-state.js
+    storage_backend: "localStorage (same-origin)"
+    storage_keys:
+      inventory: "sao_f005_inventory"
+      collected_strains: "sao_f005_collected_strains"
+      boss: "sao_f005_boss"
+      spawn_flag: "sao_f005_spawn_flag"
+    wild_strains_total: 8
+    wild_strains_breakdown: { overworld: 3, labyrinth: 5 }
+    persisted_boss_fields: ["hp", "state", "rewardGranted"]
+
+  boss_prototype:                    # 對齊 labyrinth.js；與上方 progression（72,000 HP／4 條血條）分欄並列
+    spec_boss_hp_total: 72000
+    spec_boss_hp_bars: 4
+    demo_boss_max_hp: 3
+    breath_period_sec: 6.0
+    push_amp_by_hp_m: [0, 2.2, 2.9, 3.5]
+    inhibitor_hit_effect: "每瓶培養抑制劑扣除 1 HP 段，分段熄滅（外翼→中段→中央核心）"
+    membrane_door_z: -195.0
+    arena_bounds: { x_range: [483, 517], z_range: [-227, -197] }
+    rear_alcove_bounds: { x_range: [494, 506], z_range: [-235, -227] }
+    rear_alcove_reward: "活織圓盾"

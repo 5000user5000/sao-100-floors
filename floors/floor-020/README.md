@@ -26,6 +26,8 @@ human_curator: "@SYZBZ"
 | 昏影 | 25 分 | 長影向東，色溫轉暖 | 往西的回程路線有陰影走廊；迷宮石門的校準窗口在此時段開啟 |
 | 夜幕 | 35 分 | 人工星幕亮起，石陣冷卻，影子消失 | 溫度驟降，夜行怪物接管草原；鋼柱維修夾層只在此時段可進入 |
 
+> 🤝 **想一起建設這一層？** 本層層主 @SYZBZ（🟣 3D 實機演進中），歡迎以 Tier 2 相容擴寫加入——開放任務清單與快速加入步驟見 [`collaboration.md`](./collaboration.md)。
+
 ## 1. 空間結構與地圖拓撲（Map & Spatial Layout）
 
 - **主城：影鐘鎮（Shadeclock Town）**
@@ -59,6 +61,19 @@ human_curator: "@SYZBZ"
 (西南 2.9km)              │                              │                              (東 3.1km)
                           └──(涼排小巷)──> [砂鐵工坊]     └──(夜幕限定)──> [晷針維修夾層]
 ```
+
+**地標座標（以石陣中心為原點，東為 +x、北為 +y，單位 km；與 `assets/map.svg` 同比例尺 110 px = 1 km）**：
+
+| 地標 | 座標 (東, 北) | 距中心 |
+| :--- | :---: | :---: |
+| 古石陣・晷針鋼柱 | (0.0, 0.0) | — |
+| 影鐘鎮 | (-1.84, +1.84) | 2.6 km（西北） |
+| 子午營 | (0.0, +1.9) | 1.9 km（正北） |
+| 砂光村 | (-2.05, -2.05) | 2.9 km（西南） |
+| 風蝕精鋼露頭 | (+1.56, +1.56) | 2.2 km（東北） |
+| 校準石門／迷宮塔入口 | (+3.1, 0.0) | 3.1 km（正東；塔體在石門後方東側，塔心未另定座標） |
+
+> Demo 為可玩性壓縮場景（非 1:1 比例）：方位關係保留——影鐘鎮在西、石陣居中、校準石門與迷宮塔在東；子午營（正北，觀測台＋帆布帳篷）／砂光村（西南，遮陽棚＋水晶砂堆）已建簡易實景標誌與路標（程序化、LOD 距離剔除），方位依上表、距離壓縮。
 
 ## 2. 核心劇本與事件（Main Arc & Quests）
 
@@ -107,12 +122,32 @@ human_curator: "@SYZBZ"
 - 環境物理與五感規格：見 [`environment.yaml`](./environment.yaml)
 - 城鎮／野外／迷宮／Boss 音樂規格：見 [`audio.md`](./audio.md)
 
-## 模組索引（v1.0 完工）
+## 6. 檔案索引（Index）
 
-- 守層 Boss：[`boss.md`](./boss.md) — 守晷者，5 條血，影楔安全區旋轉戰
-- 環境規格：[`environment.yaml`](./environment.yaml) — 120 分鐘光照循環與熱壓參數
-- 音樂：[`audio.md`](./audio.md) ＋ [`audio/`](./audio/) 四段 MIDI/OGG 實作
-- 任務：[`quests/`](./quests/) — 主線《影子走完最後一寸》＋三條支線狀態機
-- NPC：[`npcs/`](./npcs/) — 賽拉斯、莉塔、諾艾爾、赫伯人格卡
-- 道具：[`items/`](./items/) — 子午線（LA）、測影透鏡、遮陽斗篷、高空水晶砂
-- 概念圖：[`assets/`](./assets/) — 影鐘鎮、太陽平原與古石陣、守晷者、校準石門
+| 檔案 | 內容 |
+| :--- | :--- |
+| [`boss.md`](./boss.md) | 守晷者（5 血條）階段機制、前搖 0.9–1.8 秒、LA 子午線 |
+| [`environment.yaml`](./environment.yaml) | 120 分鐘光照循環、熱壓 5 層、五感與玩法參數 |
+| [`audio.md`](./audio.md) | 四首配樂規格、影線動機 D4→G4→D5、四階段動態 stem 設計 |
+| [`collaboration.md`](./collaboration.md) | Tier 2 協作邀請、開放任務、已定案不可推翻清單 |
+| [`quests/quest-shadow-last-inch.md`](./quests/quest-shadow-last-inch.md) | 主線《影子走完最後一寸》 |
+| [`quests/quest-sandlight-noon.md`](./quests/quest-sandlight-noon.md) | 支線《砂光村的正午》 |
+| [`quests/quest-apprentice-error.md`](./quests/quest-apprentice-error.md) | 支線《學徒的誤差》 |
+| [`quests/quest-undried-letter.md`](./quests/quest-undried-letter.md) | 支線《曬不乾的信》 |
+| [`npcs/npc-silas-morn.md`](./npcs/npc-silas-morn.md)／[`npcs/npc-lita-tin.md`](./npcs/npc-lita-tin.md)／[`npcs/npc-noel-brandt.md`](./npcs/npc-noel-brandt.md)／[`npcs/npc-herb-sandiron.md`](./npcs/npc-herb-sandiron.md) | 四位關鍵 NPC 人格卡 |
+| [`npcs/schedules.md`](./npcs/schedules.md) | 四位 NPC 依四時段的日程表 |
+| [`items/item-meridian-line.md`](./items/item-meridian-line.md)／[`items/item-shadow-lens.md`](./items/item-shadow-lens.md)／[`items/item-shade-cloak.md`](./items/item-shade-cloak.md)／[`items/item-crystal-sand.md`](./items/item-crystal-sand.md) | LA 子午線／測影透鏡／遮陽斗篷／高空水晶砂 |
+| [`bestiary.md`](./bestiary.md) | 怪物圖鑑（5 種，Lv.32–35） |
+| [`rumors/rumors.md`](./rumors/rumors.md) | 情報傳聞（標真偽與對應旗標） |
+| [`lore/sundial-history.md`](./lore/sundial-history.md)／[`lore/surveyors-guild.md`](./lore/surveyors-guild.md)／[`lore/thermal-slab.md`](./lore/thermal-slab.md)／[`lore/cross-floor.md`](./lore/cross-floor.md) | 日晷歷史／測繪公會／溫差石板原理／跨層線索草稿 |
+| [`achievements.md`](./achievements.md) | 成就與稱號登記 |
+| [`assets/map.svg`](./assets/map.svg) | 本層拓撲地圖（直徑 8.1 km、指北、圖例） |
+| [`README.en.md`](./README.en.md)／[`README.ja.md`](./README.ja.md) | 英文／日文摘要（待母語校對） |
+
+- **概念圖**（各 ≤500 KB）：[`assets/01-shadeclock-town.jpg`](./assets/01-shadeclock-town.jpg)（影鐘鎮）、[`assets/02-sun-plain-stone-array.jpg`](./assets/02-sun-plain-stone-array.jpg)（太陽平原與石陣）、[`assets/03-gnomon-warden-boss.jpg`](./assets/03-gnomon-warden-boss.jpg)（守晷者）、[`assets/04-calibration-gate.jpg`](./assets/04-calibration-gate.jpg)（校準石門）。
+- **配樂**（各含 MIDI／MP3／OGG）：`audio/01-shadeclock-town.*`（主城）、`audio/02-sun-plain-field.*`（野外）、`audio/03-calibration-gate.*`（迷宮）、`audio/04-gnomon-warden.*`（Boss），規格見 [`audio.md`](./audio.md)。
+
+## 7. 授權與 AI 揭露（License & AI Disclosure）
+
+- 內容授權 **CC BY-SA 4.0**、程式碼 **MIT**；非營利原創同人，嚴禁官方拆包素材、動畫截圖、商用 OST。本層無魔法：所有奇觀均為建築機關、光學投影、熱脹冷縮與天穹光源排程。
+- **AI 揭露**：`ai_assisted: true`。人類層主 @SYZBZ 定核心概念（巨型日晷、影子即地圖與時鐘、影鐘鎮、守晷者）；AI 協助擴寫地圖拓撲、劇本、NPC、生態、音樂規格與文件補齊，經人工審校整合（見 frontmatter `ai_role`／`human_curator`）。

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="虹瀑群峰">
+<!--APP_MANIFEST-->
+<meta name="theme-color" content="#112830">
+<meta name="description" content="第32層原創地圖 · 本機探索版 · AI 協助，未人工審閱">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; img-src data: blob:; font-src data:; manifest-src 'self'; connect-src data: blob:; style-src 'unsafe-inline'; worker-src blob:">
+<title>虹瀑群峰與藏風谷 · 32 層 M11</title>
+<style>/*STYLES*/</style>
+<body>
+<canvas id="world" tabindex="0" aria-label="虹瀑群峰與藏風谷，按 M 檢視操作"></canvas>
+<div id="hud">
+<header><svg id="seal" viewBox="0 0 60 66" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+<path d="M30 2 57 17v31L30 64 3 48V17Z M8 28l12-14 5 5 6-10 17 21 M19 25l7-5 4 2 5-8 M17 51l13 7 13-7"/>
+<text x="30" y="47" text-anchor="middle" font-family="Georgia, serif" font-size="25" stroke="none" fill="currentColor">32</text></svg>
+<div><h1 id="location">虹瀑群峰與藏風谷</h1><div id="altitude"></div><div id="region-label"></div></div></header>
+<canvas id="heading" width="760" height="114" aria-hidden="true"></canvas>
+<nav><button id="journalbtn" title="行旅簿 (G)" aria-label="行旅簿 G"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14V3H5a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h14M7 3v13m4-13v8l2.5-2 2.5 2V3"/></svg>行旅簿<kbd>G</kbd></button>
+<button id="mapbtn" title="地圖 (F)" aria-label="地圖 F"><svg viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg>地圖<kbd>F</kbd></button>
+<button id="screen32" aria-label="全螢幕">全螢幕</button>
+<button id="helpbtn" title="操作 (M)" aria-label="操作設定"><svg viewBox="0 0 24 24"><path d="M2 6h20v12H2zm3 4h1m3 0h1m3 0h1m3 0h1M7 14h10"/></svg>設定<kbd>M</kbd></button></nav>
+<footer><div id="view"></div><div id="hint"></div></footer>
+</div>
+<div id="notice" role="status"></div>
+<dialog id="menu" aria-labelledby="menutitle">
+<div class="modal-head"><h2 id="menutitle"></h2><button id="close" title="關閉 (Esc)" aria-label="關閉">×</button></div>
+<div id="content"></div>
+</dialog>
+<div id="boot"><div><span>第 32 層 · M11</span><h2>虹瀑群峰與藏風谷</h2><p id="loading">展開地圖…</p><progress aria-label="載入進度" id="progress" value="0" max="100"></progress></div></div>
+<noscript>請啟用 JavaScript 及 WebGL 2。</noscript>
+<!--BUNDLE-->
+<!--
+Third-party notices for the offline build
+Trees by tevy, CC0 1.0
+https://tevy.dev/models/cherry-blossom-tree
+https://tevy.dev/models/sugar-maple
+https://tevy.dev/models/norway-spruce
+
+Three.js and meshoptimizer (MeshoptDecoder)
+Copyright (C) 2016-2026, by Arseny Kapoulkine (meshoptimizer)
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+-->
+</body></html>

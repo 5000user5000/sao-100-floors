@@ -50,13 +50,6 @@
         background: linear-gradient(transparent, #0b253c9c);
         padding-top: 65px;
       }
-      h1 {
-        font:
-          600 25px Georgia,
-          serif;
-        letter-spacing: 1px;
-        margin: 3px 0;
-      }
       small {
         font: 600 11px system-ui;
         letter-spacing: 3px;
@@ -90,18 +83,132 @@
         background: #fff8e6;
         color: #143b5c;
       }
+      header:has(#openPlan:not([hidden])) { flex-wrap: wrap; gap: 6px }
+      .coastLinks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
+      .coastLinks select, #openPlan {
+        pointer-events: auto;
+        height: 32px;
+        border: 1px solid #ffffff85;
+        border-radius: 7px;
+        padding: 0 9px;
+        font: 600 13px system-ui;
+      }
+      .coastLinks select { color: #143b5c; background: #fffdf6 }
+      #openPlan { background: #0b2947d9 }
+      #openPlan:hover { background: #23537a }
+      .perf-wrap {position:relative}
+      #perf-open {pointer-events:auto;background:#102f49e6;color:white;border:1px solid #ffffff85;
+        height:32px;border-radius:7px;font:600 12px system-ui;font-variant-numeric:tabular-nums;width:78px}
+      #perf-open[aria-expanded=true] {background:#ffdb91;color:#153a51}
+      #perf-stats {position:fixed;left:14px;top:80px;background:#081e2de8;padding:12px 15px;
+        color:#cae0e6;width:246px;max-width:90vw;border-radius:7px;pointer-events:none;
+        font:12px/1.7 system-ui;text-shadow:none;letter-spacing:0}
+      #perf-stats div {display:flex;justify-content:space-between;gap:8px}
+      #perf-stats b {font:600 12px/1.7 system-ui;color:white;font-variant-numeric:tabular-nums}
+      #perf-stats div:nth-child(5),#perf-stats div:nth-child(9) {border-top:1px solid #ffffff38;margin-top:5px;padding-top:5px}
+      #perf-stats small {display:block;margin-top:8px;font:11px/1.4 system-ui;letter-spacing:0;color:#acc7d2}
+      @media(max-width:900px){#perf-stats{top:135px;line-height:1.45}}
+      #plan {
+        width: min(1060px, 96vw);
+        height: min(940px, 94dvh);
+        max-width: none;
+        max-height: none;
+        border: 1px solid #fffaf0;
+        border-radius: 14px;
+        background: #faf9f4;
+        color: #143b5c;
+        padding: 0;
+        overflow: hidden;
+        box-shadow: 0 16px 64px #102e4e70;
+      }
+      #plan[open] { display: flex; flex-direction: column }
+      #plan::backdrop { background: #092239aa }
+      #planBar {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+        padding: 7px 10px;
+        background: #143b5c;
+        color: white;
+      }
+      #planBar strong { margin: 0 auto 0 6px }
+      #planBar a { color: #ffe1a2; padding: 6px; font-size: 13px }
+      #planBar button { padding: 7px 10px; min-width: 34px; font-size: 14px }
+      #planBar [data-scale], #closePlan { font-size: 21px; line-height: 20px }
+      #planBar button:disabled { opacity: .45; cursor: default }
+      #planView { flex: 1; overflow: hidden; position: relative; touch-action: none; cursor: grab }
+      #planView:active { cursor: grabbing }
+      #planView img, #planPoint { position: absolute; pointer-events: none }
+      #planPoint {
+        width: 17px; height: 17px;
+        border-radius: 50%;
+        border: 3px solid white;
+        background: #e13625;
+        box-shadow: 0 1px 5px #672e20a6, 0 0 0 7px #ef442b38;
+        transform: translate(-50%, -50%);
+      }
+      @media (max-width: 520px) {
+        .coastLinks a:nth-child(2) { margin-left: 0 !important }
+        .coastLinks select, #openPlan { font-size: 12px; padding: 0 5px }
+        #planBar { padding: 5px; gap: 0 }
+        #planBar strong { font-size: 13px }
+        #planBar button { font-size: 12px; padding: 7px 5px }
+      }
+      #catTools {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        top: max(76px, 11%);
+      }
+      #catTools[hidden] { display: none }
+      #catTools button { padding: 7px 12px }
+      #catJump { color: #15334c; background: #fff5d7 }
+      #catJump:disabled { opacity: .62; cursor: default }
+      @media (max-width: 1000px) {
+        body:has(#material-preview) #catTools { top: auto; bottom: 88px }
+      }
+      @media (max-width: 600px) {
+        #catTools { top: 115px }
+        #catTools button { font-size: 12px; padding: 7px 8px }
+      }
       #pins button {
         position: absolute;
         transform: translate(-50%, -50%);
-        padding: 0;
-        width: clamp(25px, 4vmin, 38px);
-        aspect-ratio: 1;
-        font: 600 clamp(12px, 1.7vmin, 16px) Georgia, serif;
-        background: #143b5c;
+        padding: 3px 9px;
+        font-size: clamp(12px, 1.7vmin, 16px);
+        font-weight: 600;
+        white-space: nowrap;
+        background: #61426d;
+        color: #fff9ec;
         border: 2px solid #ffe4a7;
         box-shadow: 0 2px 7px #07284499;
       }
-      #pins button:hover, #pins button.on {
+      #pins svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        fill: none;
+        stroke-width: 5px;
+        pointer-events: none;
+      }
+      #pins polyline + polyline { stroke-width: 2px; stroke-dasharray: 5 4 }
+      #train {
+        background: #103654;
+        color: #fff4d9;
+        border: 1px solid #ebce99;
+        border-radius: 12px;
+        min-width: min(270px,76vw);
+        padding: 22px;
+      }
+      #train::backdrop { background: #0d223873 }
+      #trainRoute { display: grid; gap: 5px; margin: 16px 0 }
+      #trainRoute button { text-align: left; padding: 10px; background: #1e506c }
+      #trainRoute button:disabled { color: #ffdc93; background: #103654; cursor: default }
+      #trainRoute button:enabled:hover { background: #336e86 }
+      #trainClose { float: right }
+      #pins button:hover {
         background: #fff8e6;
         color: #143b5c;
       }
@@ -194,6 +301,48 @@
         width: 100%;
         color: #163d60;
       }
+      #err [role='progressbar'],
+      #assembly [role='progressbar'] {
+        width: min(320px, 72vw);
+        height: 6px;
+        margin: 14px auto 10px;
+        overflow: hidden;
+        border-radius: 3px;
+        background: #163d6030;
+      }
+      #err i,
+      #assembly i {
+        display: block;
+        height: 100%;
+        background: #163d60;
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 0.3s ease-out;
+      }
+      .stage {
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      #assembly {
+        position: fixed;
+        top: 76px;
+        left: 0;
+        width: 100%;
+        text-align: center;
+        color: #fff;
+        text-shadow: 0 1px 4px #0a1c2c;
+        pointer-events: none;
+        z-index: 5;
+      }
+      #assembly [role='progressbar'] {
+        width: 200px;
+        height: 3px;
+        margin: 6px auto;
+        background: #ffffff40;
+      }
+      #assembly i {
+        background: #fff;
+      }
       @media (max-width: 820px), (pointer: coarse) {
         #hint {
           display: none;
@@ -203,9 +352,6 @@
         }
         header {
           padding-top: 15px;
-        }
-        h1 {
-          font-size: 19px;
         }
         small {
           font-size: 9px;
@@ -230,9 +376,6 @@
         footer button {
           padding: 9px 7px;
         }
-        h1 {
-          font-size: 16px;
-        }
       }
       @media (max-width: 480px) {
         header {
@@ -241,9 +384,6 @@
         }
         header nav button {
           padding: 7px 6px;
-        }
-        h1 {
-          font-size: 14px;
         }
         header small {
           font-size: 8px;
@@ -281,6 +421,82 @@
         }
       }
 
+      #lighting-open {
+        background: #ffda90;
+        color: #102f48;
+      }
+      #lighting-open:hover, #lighting-open.on { background: #fff2cf }
+      #lighting-panel {
+        position: fixed;
+        inset: 90px 3vw auto auto;
+        width: min(292px, 94vw);
+        max-height: calc(100dvh - 106px);
+        margin: 0;
+        padding: 12px 18px 16px;
+        overflow: auto;
+        touch-action: pan-y;
+        border: 1px solid #ffffff50;
+        border-radius: 18px;
+        color: #fff;
+        background: #0b2539ee;
+        box-shadow: 0 12px 32px #02142642;
+        font-size: 14px;
+      }
+      #lighting-panel div, #lighting-panel label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      #lighting-panel strong { font-size: 16px }
+      #lighting-panel div:first-child button { font-size: 22px; padding: 3px 8px }
+      #lighting-panel select, #lighting-reset {
+        font: inherit;
+        color: #ffdfa0;
+        background: #233f55;
+        border: 1px solid #ffffff44;
+        padding: 6px 10px;
+        border-radius: 10px;
+      }
+      #lighting-panel p, #lighting-panel small {
+        font: inherit;
+        font-size: 12px;
+        letter-spacing: normal;
+        color: #c6d7e4;
+      }
+      #lighting-panel label { margin-top: 8px }
+      #lighting-panel fieldset {
+        margin: 12px 0;
+        padding: 4px 0 10px;
+        border: solid #ffffff30;
+        border-width: 1px 0;
+      }
+      #lighting-panel fieldset:disabled { opacity: .5 }
+      #lighting-panel output { font-variant-numeric: tabular-nums; color: #ffdfa0 }
+      #lighting-panel input { width: 100%; margin: 0; height: 26px; accent-color: #ffcf7c }
+      @media (max-width: 600px) {
+        #lighting-panel { top: 110px; max-height: calc(100dvh - 122px) }
+        header nav:has(#lighting-open) { flex-wrap: wrap }
+      }
+      @media (max-height: 610px) {
+        #lighting-panel { padding: 6px 14px }
+        #lighting-panel label { margin-top: 2px }
+        #lighting-panel p, #lighting-panel fieldset { margin: 4px 0 }
+        #lighting-panel fieldset { padding: 2px 0 }
+        #lighting-panel input { height: 22px }
+      }
+      @media (max-height: 610px) and (min-width: 601px) {
+        #lighting-panel { top: 64px; max-height: calc(100dvh - 72px) }
+      }
+      #material-preview {
+        position: absolute;
+        top: calc(100% - 48px);
+        right: 3vw;
+      }
+      #material-preview button {
+        padding: 7px 9px;
+        font-size: 12px;
+      }
       #survey {
         position: absolute;
         left: 50%;
@@ -319,38 +535,92 @@
         }
       }
     </style>
-  </head>
+    <meta name="description" content="SAO 100 Floors 第 41 層「永夏海岸與白貓小鎮（Eversummer Coast）」瀏覽器實機世界（層主：@michaelthwan）：內海、石灰岩丘陵、果園與溫泉。免安裝點擊即玩。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/" />
+  <meta property="og:title" content="Whitecat Coast • Floor 041" />
+  <meta property="og:description" content="SAO 100 Floors 第 41 層「永夏海岸與白貓小鎮（Eversummer Coast）」瀏覽器實機世界（層主：@michaelthwan）：內海、石灰岩丘陵、果園與溫泉。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Whitecat Coast • Floor 041" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 41 層「永夏海岸與白貓小鎮（Eversummer Coast）」瀏覽器實機世界（層主：@michaelthwan）：內海、石灰岩丘陵、果園與溫泉。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Whitecat Coast • Floor 041","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/","description":"SAO 100 Floors 第 41 層「永夏海岸與白貓小鎮（Eversummer Coast）」瀏覽器實機世界（層主：@michaelthwan）：內海、石灰岩丘陵、果園與溫泉。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+</head>
   <body>
     <header>
-      <div>
+      <div class="coastLinks">
         <a
           style="color: white; text-decoration: none; pointer-events: auto"
           href="../../"
           aria-label="返回百層觀測塔"
           ><small>‹ 041　永夏海岸</small></a
         >
-        <h1>Whitecat Coast</h1>
+        <a href="./showcase.html" style="pointer-events:auto;color:white;font-size:13px;margin-left:12px">素材圖鑑</a>
+        <select id="fastTravel" hidden></select>
+        <button id="openPlan" hidden aria-haspopup="dialog" aria-controls="plan">地圖</button>
+        <div class="perf-wrap">
+          <button id="perf-open" aria-controls="perf-stats" aria-keyshortcuts="P">FPS</button>
+          <div id="perf-stats" hidden></div>
+        </div>
       </div>
       <nav>
         <button id="walk" class="on">步行</button><button id="fly" title="F">飛行</button
         ><button id="air">鳥瞰</button><button id="light" title="L">黃昏</button
         ><button id="hide" title="H 隱藏介面">淨景</button>
+        <button id="lighting-open" popovertarget="lighting-panel" aria-keyshortcuts="O" disabled>光影設定</button>
       </nav>
     </header>
+    <aside id="lighting-panel" popover aria-labelledby="lighting-title"></aside>
+    <dialog id="plan" aria-labelledby="planTitle">
+      <div id="planBar">
+        <strong id="planTitle">九區地圖</strong>
+        <a href="./coast-plan.svg" target="_blank" rel="noopener">SVG ↗</a>
+        <button id="locatePlan">定位</button>
+        <button id="fitPlan">全圖</button>
+        <button data-scale="0.67" aria-label="縮小">−</button>
+        <button data-scale="1.5" aria-label="放大">+</button>
+        <button id="closePlan" aria-label="關閉" autofocus>×</button>
+      </div>
+      <div id="planView">
+        <img alt="永夏海岸九區街道圖" draggable="false" />
+        <span id="planPoint" role="img" aria-label="目前位置"></span>
+      </div>
+    </dialog>
     <div id="vertical" hidden>
       <button value="1" aria-label="Up">↑</button><button value="-1" aria-label="Down">↓</button>
     </div>
     <div id="stick"><div id="dot"></div></div>
+    <dialog id="train" aria-labelledby="trainTitle">
+      <strong id="trainTitle"></strong>
+      <div id="trainRoute"></div>
+      <form method="dialog"><button id="trainClose">取消</button></form>
+    </dialog>
     <button id="ferry" hidden></button>
     <footer>
       <nav id="places">
-        <button class="on"><b>01</b>廣場</button><button><b>02</b>咖啡屋</button><button><b>03</b>市集</button
-        ><button><b>04</b>梯田</button><button><b>05</b>霧泉</button><button><b>06</b>晾網埠</button
-        ><button><b>07</b>晚霞巷</button><button><b>08</b>燈塔</button>
+        <button class="on" title="白貓廣場傳送門"><b>01</b>傳送門</button
+        ><button title="白貓聖所"><b>02</b>聖所</button
+        ><button title="白鯨神殿"><b>03</b>神殿</button
+        ><button title="風車丘陵"><b>04</b>風車</button
+        ><button title="霧泉湯池"><b>05</b>湯池</button
+        ><button title="月光天文台"><b>06</b>天文台</button
+        ><button title="懸崖修道院"><b>07</b>修道院</button
+        ><button title="三環燈塔"><b>08</b>燈塔</button
+        ><button title="海上劇場"><b>09</b>劇場</button
+        >
       </nav>
-      <div id="hint">WASD 移動　拖曳環視　Shift 快走<br />1–8 切換地點　M 鳥瞰　H 淨景</div>
+      <div id="hint">WASD 移動　拖曳環視　Shift 快走<br />1–9 切換地點　M 鳥瞰　H 淨景</div>
     </footer>
-    <div id="err">正在載入海岸…</div>
+    <div id="err">
+      <strong>正在載入海岸</strong>
+      <div role="progressbar" aria-label="載入進度" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      <div class="stage"></div>
+    </div>
+    <script type="module" src="./startup.js"></script>
     <script type="module" src="./world.js"></script>
   </body>
 </html>

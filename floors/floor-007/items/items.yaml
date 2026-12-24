@@ -1,4 +1,4 @@
-# Floor 007 道具目錄（v0.3 草稿，本地未送出）
+# Floor 007 道具目錄
 # 標示：canon_anchor = 正史錨點；provisional = 推論可調；unverified = 未查證
 # 價格與 economy-spec.yaml 對齊；本檔不重複定義匯率與抽成，只登記道具面
 floor: 7
@@ -81,7 +81,7 @@ items:
   - id: "quest_sealed_ledger"
     name_zh: "封蠟帳本"
     type: "quest_item"
-    source: "停賽的舊場（flag_f007_old_arena_open 後取得）"
+    source: "停賽的舊場地下二層（flag_f007_old_arena_open 後取得）；Demo 壓縮呈現為地下密室核對封蠟與外頁編碼，不拆封"
     deliver_to: "轉移門"
     flag_links: ["flag_f007_ledger_delivered_up"]
     tradable: false
@@ -91,23 +91,23 @@ items:
   - id: "material_beetle_shell"
     name_zh: "甲蟲甲殼"
     type: "material"
-    source: "草原甲蟲 Lv.13-14"
+    source: "草原甲蟲 Lv.15-16"
   - id: "material_stinger"
     name_zh: "蜂針"
     type: "material"
-    source: "毒針蜂群 Lv.14-15"
+    source: "毒針蜂群 Lv.16-17"
   - id: "material_heat_leather"
     name_zh: "耐熱皮革"
     type: "material"
-    source: "熱浪鬣犬 Lv.14-15；Boss 常規掉落亦有"
+    source: "熱浪鬣犬 Lv.16-17；Boss 常規掉落亦有"
   - id: "material_crab_shell"
     name_zh: "蟹殼碎片"
     type: "material"
-    source: "沙灘巨蟹 Lv.15-16"
+    source: "沙灘巨蟹 Lv.17-18"
   - id: "material_vine_fiber"
     name_zh: "藤蔓纖維"
     type: "material"
-    source: "藤蔓猿 Lv.16 菁英群"
+    source: "藤蔓猿 Lv.18 菁英群"
   - id: "consumable_coconut_drink"
     name_zh: "椰子飲料"
     type: "consumable"
@@ -134,3 +134,23 @@ items:
     cost_chips: 100000           # provisional，economy-spec 既有
     stock_limit: 1
     stats: "未定，等維護者對兌換量級表態再補，不先給數值"
+  - id: "gear_fire_cloak_casino"
+    code_id: "cloak"
+    name_zh: "抗火披風"
+    type: "equipment"
+    slot: "cloak"
+    fire_resist_tier: 1.0
+    source: "賭場兌換櫃"
+    cost_chips: 800
+    alternative_paths: ["gear_fire_cloak_tribra"]
+    tradable: false
+  - id: "gear_fire_cloak_tribra"
+    code_id: "cloak_tribra"
+    name_zh: "耐熱披風・特里布拉製"
+    type: "equipment"
+    slot: "cloak"
+    fire_resist_tier: 0.85
+    source: "特里布拉村瑪莉娜製備"
+    recipe: {material_heat_leather: 6, material_vine_fiber: 4, spice_heat_resistant: 2}
+    requires: {cook_skill_min: 40, location: "特里布拉村"}
+    tradable: false

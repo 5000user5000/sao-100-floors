@@ -4,6 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Floor 020 太陽平原與古石陣 — 3D 實機版 Demo</title>
+<meta name="description" content="SAO 100 Floors 第 20 層「太陽平原與古石陣」互動體驗分頁（層主：@SYZBZ）——金色草原、巨石環陣、長影帶城鎮與東側迷宮塔。整層是一座巨型日晷，影子同時是地圖與時鐘。">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/3d.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Floor 020 太陽平原與古石陣 — 3D 實機版 Demo">
+<meta property="og:description" content="SAO 100 Floors 第 20 層「太陽平原與古石陣」互動體驗分頁（層主：@SYZBZ）——金色草原、巨石環陣、長影帶城鎮與東側迷宮塔。整層是一座巨型日晷，影子同時是地圖與時鐘。">
+<meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/3d.html">
+<meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg">
+<meta property="og:image:alt" content="SAO 100 Floors 艾恩葛朗特 100 層">
+<meta property="og:site_name" content="SAO 100 Floors 艾恩葛朗特 100 層">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Floor 020 太陽平原與古石陣 — 3D 實機版 Demo">
+<meta name="twitter:description" content="SAO 100 Floors 第 20 層「太陽平原與古石陣」互動體驗分頁（層主：@SYZBZ）——金色草原、巨石環陣、長影帶城鎮與東側迷宮塔。整層是一座巨型日晷，影子同時是地圖與時鐘。">
+<meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg">
+<meta name="twitter:image:alt" content="SAO 100 Floors 艾恩葛朗特 100 層">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": [
+    "WebPage",
+    "VideoGame"
+  ],
+  "name": "Floor 020 太陽平原與古石陣 — 3D 實機版 Demo",
+  "description": "SAO 100 Floors 第 20 層「太陽平原與古石陣」互動體驗分頁（層主：@SYZBZ）——金色草原、巨石環陣、長影帶城鎮與東側迷宮塔。整層是一座巨型日晷，影子同時是地圖與時鐘。",
+  "url": "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/3d.html",
+  "image": "https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg",
+  "inLanguage": "zh-Hant",
+  "author": {
+    "@type": "Person",
+    "name": "SYZBZ",
+    "url": "https://github.com/SYZBZ"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "SAO 100 Floors 艾恩葛朗特 100 層",
+    "url": "https://waterdolphinkiller.github.io/sao-100-floors/"
+  }
+}
+</script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:100%;height:100%;overflow:hidden;background:#0b1020;
@@ -133,6 +172,31 @@ background:rgba(10,18,30,.72);border:1px solid rgba(160,210,255,.45);
 clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);pointer-events:none}
 #assetLoadBar{height:3px;background:rgba(255,255,255,.18);margin-top:6px;overflow:hidden}
 #assetLoadFill{height:100%;width:0%;background:#ffd76a;transition:width .35s}
+#fadeBlack{position:absolute;inset:0;z-index:20;background:#04060e;opacity:0;pointer-events:none;transition:opacity .45s ease}
+#bossCard{position:absolute;inset:0;z-index:21;display:none;align-items:center;justify-content:center;pointer-events:none;text-align:center}
+#bossCard .inner{opacity:0;transform:translateY(14px);transition:opacity .5s ease,transform .5s ease}
+#bossCard.show .inner{opacity:1;transform:none}
+#bossCard .eyebrow{font-family:ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.5em;text-indent:.5em;color:#ffb37a}
+#bossCard h2{font-size:52px;letter-spacing:.45em;text-indent:.45em;font-weight:700;margin:12px 0 8px;text-shadow:0 0 26px rgba(255,140,60,.85),0 3px 8px #000}
+#bossCard .rule{height:1px;width:min(520px,84vw);margin:0 auto;background:linear-gradient(90deg,transparent,rgba(255,190,120,.95),transparent)}
+#bossCard .sub{margin-top:10px;font-size:14px;letter-spacing:.3em;text-indent:.3em;opacity:.92;text-shadow:0 1px 5px #000}
+#npcLabels{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.npcLabel{position:absolute;transform:translate(-50%,-100%);padding:2px 10px;font-size:12px;letter-spacing:.18em;white-space:nowrap;color:#eaf2ff;background:rgba(10,18,36,.55);border:1px solid rgba(160,210,255,.4);clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%);display:none}
+.npcLabel b{color:#ffd76a;font-weight:600}
+#toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);z-index:22;display:none;padding:7px 18px;font-size:13px;letter-spacing:.15em;color:#eaf4ff;background:rgba(10,18,30,.8);border:1px solid rgba(160,210,255,.5);clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);pointer-events:none}
+#sysMenu{position:absolute;inset:0;z-index:30;display:none;background:rgba(4,7,17,.55);align-items:center;justify-content:center;padding:16px}
+#sysMenu .menuCard{width:min(400px,94vw);max-height:92vh;overflow:auto;padding:26px 30px;background:linear-gradient(160deg,rgba(14,26,50,.96),rgba(7,12,26,.96));border:1px solid rgba(190,225,255,.65);clip-path:polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px);box-shadow:0 24px 70px rgba(0,0,0,.55)}
+#sysMenu h2{font-size:20px;letter-spacing:.4em;text-indent:.4em;text-align:center;margin-bottom:4px}
+#sysMenu .menuSub{text-align:center;font-family:ui-monospace,Consolas,monospace;font-size:10px;letter-spacing:.3em;color:#8fd0ff;margin-bottom:16px}
+#sysMenu button{display:block;width:100%;margin:8px 0;cursor:pointer;background:rgba(40,80,140,.25);color:#eaf2ff;border:1px solid rgba(159,208,255,.55);padding:11px 14px;font-size:15px;letter-spacing:.25em;font-family:inherit;text-align:center}
+#sysMenu button:hover{background:rgba(90,160,240,.4)}
+#sysMenu button.danger{border-color:rgba(255,140,110,.6);color:#ffc4b0}
+#sysMenu .setRow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;font-size:14px;letter-spacing:.15em}
+#sysMenu select{background:rgba(10,18,36,.9);color:#eaf2ff;border:1px solid rgba(159,208,255,.55);padding:6px 10px;font-family:inherit;font-size:14px}
+#sysMenu .menuFoot{margin-top:14px;font-size:11px;line-height:1.8;opacity:.75;text-align:left}
+#saveInfo{margin-top:14px;font-size:13px;line-height:1.9;color:#bfe0ff}
+.card button.smallBtn{margin-top:10px;padding:7px 22px;font-size:13px}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #ffd76a;outline-offset:2px}
 </style>
 <script type="importmap">
 {"imports":{
@@ -155,8 +219,9 @@ clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);pointer-events:no
 <div class="hud panel" id="objective">載入 3D 世界中…</div>
 <div class="hud panel" id="pid">PLAYER ----</div>
 <div class="hud" id="sysbtns">
-<button id="muteBtn" type="button">音效 開</button>
-<button id="pauseBtn" type="button">暫停</button>
+<button id="menuBtn" type="button">選單</button>
+<button id="muteBtn" type="button" aria-pressed="false" aria-label="音效開關（M）">音效 開</button>
+<button id="pauseBtn" type="button" aria-pressed="false" aria-label="暫停或繼續（P）">暫停</button>
 </div>
 <div class="hud panel" id="stats">
 HP<span class="bar"><div id="hpfill" style="width:100%"></div></span><br>
@@ -166,13 +231,30 @@ HP<span class="bar"><div id="hpfill" style="width:100%"></div></span><br>
 <div class="hud" id="fps">-- FPS</div>
 <div class="hud" id="note">時間壓縮 1 秒 = 1 分鐘（全循環 120 秒）<br>
 WASD 移動 · Shift 衝刺 · Space 翻滾 · J / 左鍵揮劍<br>
-拖曳旋轉鏡頭 · 滾輪縮放 · P 暫停 · M 靜音</div>
+拖曳旋轉鏡頭 · 滾輪縮放 · P 暫停 · M 靜音 · Tab 選單</div>
 <div class="hud" id="bossbars"><div id="bossName">守 晷 者 · THE GNOMON WARDEN</div></div>
 <div class="hud" id="gateCount"><small>校準石門窗口</small><span id="gateNum">18</span></div>
 <div class="hud" id="banner"><div class="rule"></div><div id="bannerMain"></div>
 <div id="bannerSub"></div><div class="rule"></div></div>
+<div id="npcLabels"></div>
 <div class="hud panel" id="dialogue"></div>
-<div class="hud panel" id="pauseTag">暫 停<small>P / Esc 恢復</small></div>
+<div class="hud panel" id="pauseTag" role="status" aria-live="polite">暫 停<small>P / Esc 恢復</small></div>
+<div id="fadeBlack"></div>
+<div id="bossCard"><div class="inner"><div class="eyebrow">FLOOR BOSS // THE GNOMON WARDEN</div>
+<h2>守 晷 者</h2><div class="rule"></div><div class="sub">躲進藍色安全影楔 — 過載時攻擊核心</div></div></div>
+<div id="toast"></div>
+<div id="sysMenu"><div class="menuCard">
+<h2>系 統 選 單</h2><div class="menuSub">SYSTEM MENU // FLOOR 020</div>
+<button id="menuResume" type="button">繼 續</button>
+<button id="menuSave" type="button">存 檔</button>
+<div class="setRow"><span>音效</span><button id="menuMute" type="button" aria-pressed="false" aria-label="音效開關" style="width:auto;margin:0;padding:6px 18px">開</button></div>
+<div class="setRow"><span>畫質</span><select id="menuQuality">
+<option value="auto">自動（FPS 自適應）</option><option value="high">高</option>
+<option value="mid">中</option><option value="low">低</option></select></div>
+<button id="menuTo2d" type="button">回 2D 版</button>
+<button id="menuClear" type="button" class="danger">清除存檔</button>
+<div class="menuFoot" id="menuFoot">存檔保存在此瀏覽器（localStorage），2D／3D 共用同一份進度與稱號。</div>
+</div></div>
 <div id="assetLoad"><span id="assetLoadText">共用資產載入中…</span><div id="assetLoadBar"><div id="assetLoadFill"></div></div></div>
 <div id="stick"><div id="knob"></div></div>
 <button class="tbtn" id="atkBtn" type="button">揮劍</button>
@@ -190,12 +272,14 @@ WASD 移動 · Shift 衝刺 · Space 翻滾 · J / 左鍵揮劍<br>
 <div><b>熱壓</b>　日曬累積、陰影消退；5 層扣血減速</div>
 <div><b>移動</b>　WASD · Shift 衝刺 · Space 翻滾閃避</div>
 <div><b>戰鬥</b>　J / 滑鼠左鍵揮劍 · 拖曳鏡頭 · 滾輪縮放</div>
-<div><b>其他</b>　P / Esc 暫停 · M 靜音 · 手機觸控搖桿</div>
-<div><b>鎮民</b>　影鐘鎮三位 NPC，靠近聽他們說話</div>
+<div><b>其他</b>　P / Esc 暫停 · M 靜音 · Tab 系統選單（存檔／設定）</div>
+<div><b>鎮民</b>　賽拉斯／莉塔／諾艾爾依時段在鎮內移動，靠近聽他們說話</div>
 </div>
 <p><small>光照循環壓縮為 120 秒（1 秒 = 1 分鐘），影子即時投射旋轉伸縮。
 音效將在開始後啟動。3D 版需網路載入 Three.js CDN。</small></p>
+<div id="saveInfo"></div>
 <button id="startBtn" type="button">開始潛行</button><br>
+<button id="clearSaveBtn" type="button" class="smallBtn" style="display:none">清除存檔</button><br>
 <a class="link2d" href="index.html">← 回 2D 版 Demo</a>
 </div></div>
 
@@ -257,9 +341,97 @@ let bossGroup,bossArm,bossCore,bossWedge,bossTele,bossShield;
 let stars,sunDisc,sunGlow,clouds=[],windowMats=[],runeMats=[];
 let skyDome,rimLight,dustMotes,deckLights=[];
 let composer=null,bloomPass=null,grassShader=null;
+let grassMesh=null,grassFull=0,rocksMesh=null,arenaGroup=null;
+/* 距離剔除/LOD 登記表：遠建築、環境 GLB、競技場依玩家距離顯示/隱藏 */
+const LOD_OBJECTS=[];
+function registerLod(obj,x,z,far){if(obj)LOD_OBJECTS.push({obj:obj,x:x,z:z,far:far||150});}
+let lodT=0;
+function updateLOD(dt){
+lodT-=dt;if(lodT>0)return;lodT=0.25;
+for(const e of LOD_OBJECTS){
+const dx=P.x-e.x,dz=P.z-e.z,d2=dx*dx+dz*dz;
+/* 遲滯帶 ±8m：邊界來回走不閃爍；平方距離免 sqrt */
+const lim=e.obj.visible?e.far+8:Math.max(0,e.far-8);
+e.obj.visible=d2<lim*lim;
+}
+/* 草叢/小石只在平原場景有意義：競技場（z=190）直接隱藏省 draw */
+const inArena=S.stage===2;
+if(grassMesh)grassMesh.visible=!inArena;
+if(rocksMesh)rocksMesh.visible=!inArena;
+if(arenaGroup)arenaGroup.visible=inArena||Math.hypot(P.x-ARENA.x,P.z-ARENA.z)<170;
+if(bossGroup)bossGroup.visible=arenaGroup?arenaGroup.visible:true;
+}
 const MATREFS={};
 const SHARED={started:false,done:0,total:0,pipeline:null,pipelineMood:'',pipelineOff:false};
-const QUALITY={level:0,lowT:0,dpr:1.75};
+const QUALITY={level:0,lowT:0,dpr:1.75,setting:'auto'};
+/* 統一數值（2D/3D 共用定稿，改一處須同步另一版與 README）：
+熱壓 5 層；正午 0.20/s、晨昏 0.062/s、Boss 日曬 0.30/s、陰影消退 0.36/s、
+夜幕消退 0.50/s；5 層移速 x0.55 並扣 HP 2.1/s；陰影回血 1.4/s。
+校準停留 2.0 秒；石門每 45 秒開 18 秒漂移 ±3；Boss 15 秒循環、過載窗口
+第 10–15 秒、刃影掃擊前搖 1.0 秒、命中傷害 17、核心命中 3 次。 */
+const HEAT={noon:0.2,edge:0.062,boss:0.3,decay:0.36,nightDecay:0.5,drain:2.1,regen:1.4};
+const CAL_HOLD=2.0,BOSS_CYCLE=15,BOSS_OVERLOAD_AT=10,BOSS_TELEGRAPH=1.0,BOSS_DMG=17;
+/* 稱號判定（2D/3D 一致）：最高熱壓 >=4.6 正午生還者；<=2 影線行者；其餘讀影者 */
+function titleFor(maxHeat){return maxHeat>=4.6?'正午生還者':(maxHeat<=2?'影線行者':'讀影者');}
+/* ---------- 存檔：localStorage（2D/3D 共用同一 key） ---------- */
+const SAVE_KEY='sao-floor020-save-v1';
+const SAVE={data:null,pending:null,autosaveT:0};
+function saveDefault(){return{v:1,stage:0,markIdx:0,bossHits:0,title:'',titles:[],
+best:null,muted:false,quality:'auto',updatedAt:0};}
+function loadSave(){
+try{const raw=localStorage.getItem(SAVE_KEY);
+if(!raw){SAVE.data=saveDefault();return SAVE.data;}
+const d=JSON.parse(raw);const base=saveDefault();
+SAVE.data=Object.assign(base,d);
+SAVE.data.stage=clamp(SAVE.data.stage|0,0,2);
+SAVE.data.markIdx=clamp(SAVE.data.markIdx|0,0,3);
+SAVE.data.bossHits=clamp(SAVE.data.bossHits|0,0,3);
+if(!Array.isArray(SAVE.data.titles))SAVE.data.titles=[];
+if(!['auto','high','mid','low'].includes(SAVE.data.quality))SAVE.data.quality='auto';
+}catch(e){SAVE.data=saveDefault();}
+return SAVE.data;
+}
+function persistSave(){
+if(!SAVE.data)loadSave();
+try{SAVE.data.updatedAt=Date.now();
+localStorage.setItem(SAVE_KEY,JSON.stringify(SAVE.data));}catch(e){/* 私密模式等寫入失敗：靜默，不擋遊戲 */}
+}
+function saveProgress(){
+if(!SAVE.data)loadSave();
+if(!S.playing&&SAVE.pending){
+/* 開場卡階段尚未恢復進度：保留待恢復值，只更新設定，避免覆寫存檔 */
+SAVE.data.stage=SAVE.pending.stage;SAVE.data.markIdx=SAVE.pending.markIdx;
+SAVE.data.bossHits=SAVE.pending.bossHits||0;
+}else if(S.over){SAVE.data.stage=0;SAVE.data.markIdx=0;SAVE.data.bossHits=0;}
+else{SAVE.data.stage=S.stage;SAVE.data.markIdx=S.markIdx;
+SAVE.data.bossHits=S.stage===2?boss.hits:0;}
+SAVE.data.muted=AU.muted;SAVE.data.quality=QUALITY.setting;
+persistSave();refreshSaveInfo();
+}
+function clearSave(){
+try{localStorage.removeItem(SAVE_KEY);}catch(e){}
+SAVE.data=saveDefault();SAVE.pending=null;
+refreshSaveInfo();showToast('存檔已清除');
+}
+function stageLabel(st,mk){return st===2?'③ 守晷者':(st===1?'② 搶時':'① 對錶 '+mk+'/3');}
+function refreshSaveInfo(){
+const el=$('saveInfo');if(!el||!SAVE.data)return;
+const d=SAVE.data,has=d.stage>0||d.markIdx>0||d.title||d.best;
+if(!has){el.textContent='';$('clearSaveBtn').style.display='none';return;}
+let txt='存檔進度：'+stageLabel(d.stage,d.markIdx);
+if(d.title)txt+='　·　稱號「'+d.title+'」';
+if(d.best)txt+='　·　最佳 '+Math.floor(d.best.time/60)+' 分 '+Math.floor(d.best.time%60)+' 秒（'+d.best.clears+' 次攻略）';
+el.textContent=txt;
+$('clearSaveBtn').style.display='inline-block';
+if(d.stage>0||d.markIdx>0)$('startBtn').textContent='繼續潛行';
+}
+let toastTimer=0;
+function showToast(msg){
+const el=$('toast');if(!el)return;
+el.textContent=msg;el.style.display='block';
+clearTimeout(toastTimer);
+toastTimer=setTimeout(()=>{el.style.display='none';},2200);
+}
 let fragments=[],trailPts=[];
 const keys=new Set();
 const joy={active:false,x:0,y:0,id:-1};
@@ -292,18 +464,56 @@ const rx=-fz,rz=fx;
 const pan=dist>0.1?clamp((dx*rx+dz*rz)/dist,-0.85,0.85):0;
 return{gain,pan};
 }
+/* 空間音訊：優先 WebAudio PannerNode（HRTF），失敗 fallback 距離衰減＋StereoPanner。
+pos={x,y,z} 為世界座標；listener 跟隨玩家位置與鏡頭朝向（updateAudioListener）。 */
+function spatialOut(o){
+if(o.pos&&AU.ctx.createPanner){
+try{
+const pn=AU.ctx.createPanner();
+try{pn.panningModel='HRTF';}catch(e){pn.panningModel='equalpower';}
+pn.distanceModel='inverse';pn.refDistance=6;pn.maxDistance=110;pn.rolloffFactor=1;
+if(pn.positionX){pn.positionX.value=o.pos.x;pn.positionY.value=o.pos.y||1.5;pn.positionZ.value=o.pos.z;}
+else if(pn.setPosition)pn.setPosition(o.pos.x,o.pos.y||1.5,o.pos.z);
+pn.connect(AU.master);
+return{node:pn,gainScale:1};
+}catch(e){/* 落到下方 fallback */}
+}
+let pan=o.pan||0,gainScale=1;
+if(o.pos){const sp=spatial(o.pos.x,o.pos.z);pan=sp.pan;gainScale=sp.gain;}
+if(AU.ctx.createStereoPanner){
+const p=AU.ctx.createStereoPanner();p.pan.value=pan;p.connect(AU.master);
+return{node:p,gainScale:gainScale};
+}
+return{node:AU.master,gainScale:gainScale};
+}
+function updateAudioListener(){
+if(!AU.ctx||!AU.ctx.listener)return;
+try{
+const L=AU.ctx.listener,f=camForward();
+if(L.positionX){
+const t=AU.ctx.currentTime;
+L.positionX.setTargetAtTime(P.x,t,0.03);
+L.positionY.setTargetAtTime(1.6,t,0.03);
+L.positionZ.setTargetAtTime(P.z,t,0.03);
+L.forwardX.setTargetAtTime(f.x,t,0.03);
+L.forwardY.setTargetAtTime(0,t,0.03);
+L.forwardZ.setTargetAtTime(f.z,t,0.03);
+L.upX.value=0;L.upY.value=1;L.upZ.value=0;
+}else if(L.setPosition){L.setPosition(P.x,1.6,P.z);L.setOrientation(f.x,0,f.z,0,1,0);}
+}catch(e){/* listener 不支援時維持預設，Panner 仍以原點衰減 */}
+}
 function tone(o){
 if(!AU.ctx||AU.muted)return;
 const t0=AU.ctx.currentTime+(o.delay||0);
 const osc=AU.ctx.createOscillator(),g=AU.ctx.createGain();
 osc.type=o.type||'sine';osc.frequency.setValueAtTime(o.f,t0);
 if(o.f2)osc.frequency.exponentialRampToValueAtTime(Math.max(20,o.f2),t0+o.d);
+const out=spatialOut(o);
+const vol=(o.g||0.15)*out.gainScale;
 g.gain.setValueAtTime(0.0001,t0);
-g.gain.exponentialRampToValueAtTime(o.g||0.15,t0+0.015);
+g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),t0+0.015);
 g.gain.exponentialRampToValueAtTime(0.0001,t0+o.d);
-let out=g;
-if(AU.ctx.createStereoPanner){const p=AU.ctx.createStereoPanner();p.pan.value=o.pan||0;g.connect(p);out=p;}
-osc.connect(g);out.connect(AU.master);osc.start(t0);osc.stop(t0+o.d+0.05);
+osc.connect(g);g.connect(out.node);osc.start(t0);osc.stop(t0+o.d+0.05);
 }
 function noiseHit(o){
 if(!AU.ctx||AU.muted)return;
@@ -314,11 +524,10 @@ f.frequency.setValueAtTime(o.f||800,t0);
 if(o.f2)f.frequency.exponentialRampToValueAtTime(o.f2,t0+o.d);
 f.Q.value=o.q||1;
 const g=AU.ctx.createGain();
-g.gain.setValueAtTime(o.g||0.15,t0);
+const out=spatialOut(o);
+g.gain.setValueAtTime(Math.max(0.0002,(o.g||0.15)*out.gainScale),t0);
 g.gain.exponentialRampToValueAtTime(0.0001,t0+o.d);
-let out=g;
-if(AU.ctx.createStereoPanner){const p=AU.ctx.createStereoPanner();p.pan.value=o.pan||0;g.connect(p);out=p;}
-src.connect(f);f.connect(g);out.connect(AU.master);src.start(t0);src.stop(t0+o.d+0.05);
+src.connect(f);f.connect(g);g.connect(out.node);src.start(t0);src.stop(t0+o.d+0.05);
 }
 const NOTE={D4:293.66,G4:392.0,D5:587.33,A4:440.0};
 const sfx={
@@ -328,23 +537,36 @@ else tone({f:seq[clamp(step,0,2)],d:0.6,g:0.18,type:'triangle'});},
 step(run){noiseHit({d:0.07,f:run?520:380,g:run?0.05:0.032,ftype:'lowpass'});},
 swing(){noiseHit({d:0.16,f:1900,f2:500,g:0.11,q:2.2});},
 roll(){noiseHit({d:0.28,f:700,f2:240,g:0.09,ftype:'lowpass'});},
-hitCore(x,z){const s=spatial(x,z);
-tone({f:1180,f2:420,d:0.32,g:0.2*s.gain,pan:s.pan,type:'square'});
-tone({f:1760,d:0.22,g:0.1*s.gain,pan:s.pan,type:'triangle'});
-noiseHit({d:0.2,f:3200,g:0.14*s.gain,pan:s.pan,q:3});},
-clang(x,z){const s=spatial(x,z);
-tone({f:840,f2:790,d:0.18,g:0.1*s.gain,pan:s.pan,type:'square'});
-noiseHit({d:0.1,f:2400,g:0.07*s.gain,pan:s.pan,q:4});},
+hitCore(x,z){const pos={x:x,y:2,z:z};
+tone({f:1180,f2:420,d:0.32,g:0.2,pos:pos,type:'square'});
+tone({f:1760,d:0.22,g:0.1,pos:pos,type:'triangle'});
+noiseHit({d:0.2,f:3200,g:0.14,pos:pos,q:3});},
+clang(x,z){const pos={x:x,y:1.6,z:z};
+tone({f:840,f2:790,d:0.18,g:0.1,pos:pos,type:'square'});
+noiseHit({d:0.1,f:2400,g:0.07,pos:pos,q:4});},
 hurt(){tone({f:210,f2:90,d:0.25,g:0.2,type:'sawtooth'});
 noiseHit({d:0.15,f:500,g:0.12,ftype:'lowpass'});},
-gate(x,z){const s=spatial(x,z);
-tone({f:98,f2:196,d:1.4,g:0.22*s.gain,pan:s.pan,type:'sine'});
-tone({f:NOTE.G4,d:0.8,g:0.07*s.gain,pan:s.pan,delay:0.25,type:'triangle'});},
-overload(x,z){const s=spatial(x,z);
-tone({f:660,f2:1320,d:0.5,g:0.12*s.gain,pan:s.pan,type:'triangle'});
-noiseHit({d:0.6,f:2600,f2:900,g:0.06*s.gain,pan:s.pan});},
-sweep(x,z){const s=spatial(x,z);
-noiseHit({d:0.7,f:300,f2:2100,g:0.13*s.gain,pan:s.pan,q:2.5});},
+gate(x,z){const pos={x:x,y:4,z:z};
+tone({f:98,f2:196,d:1.4,g:0.22,pos:pos,type:'sine'});
+tone({f:NOTE.G4,d:0.8,g:0.07,pos:pos,delay:0.25,type:'triangle'});},
+/* 石門機構聲：低沉石磨＋金屬扣合，定位於石門 */
+gateMech(x,z,opening){const pos={x:x,y:3,z:z};
+noiseHit({d:0.9,f:opening?180:320,f2:opening?420:140,g:0.16,pos:pos,ftype:'lowpass'});
+tone({f:opening?196:147,f2:opening?294:98,d:0.7,g:0.1,pos:pos,type:'triangle'});
+noiseHit({d:0.14,f:1800,g:0.08,pos:pos,q:4,delay:0.55});},
+overload(x,z){const pos={x:x,y:2.4,z:z};
+tone({f:660,f2:1320,d:0.5,g:0.12,pos:pos,type:'triangle'});
+noiseHit({d:0.6,f:2600,f2:900,g:0.06,pos:pos});},
+sweep(x,z){const pos={x:x,y:2,z:z};
+noiseHit({d:0.7,f:300,f2:2100,g:0.13,pos:pos,q:2.5});},
+/* NPC 對話提示音：定位於 NPC 的輕提示 */
+npcPrompt(x,z){const pos={x:x,y:1.6,z:z};
+tone({f:NOTE.G4,d:0.28,g:0.07,pos:pos,type:'sine'});
+tone({f:NOTE.D5,d:0.34,g:0.05,pos:pos,delay:0.11,type:'sine'});},
+/* Boss 低鳴：定位於守晷者核心的週期低頻 */
+bossHum(x,z){const pos={x:x,y:2.2,z:z};
+tone({f:55,f2:49,d:1.6,g:0.2,pos:pos,type:'sine'});
+tone({f:110,d:1.2,g:0.05,pos:pos,type:'triangle'});},
 heart(fast){tone({f:58,d:0.14,g:0.22,type:'sine'});
 tone({f:52,d:0.12,g:0.16,delay:fast?0.16:0.24,type:'sine'});},
 die(){tone({f:392,f2:98,d:1.1,g:0.18,type:'triangle'});},
@@ -793,12 +1015,10 @@ const swap=Math.abs(Math.sin(rotY))>0.7;
 boxes.push({x:x,z:z,hx:(swap?d:w)/2+0.35,hz:(swap?w:d)/2+0.35});
 return g;
 }
-house(-82,16,8,7,5.2,0.35,matWall,matRoof);
-house(-84,34,7,6.5,4.6,-0.3,matWall2,matRoof2);
-house(-74,44,8.5,7,5.6,0.12,matWall,matRoof2);
-house(-70,12,6.5,6,4.4,0.55,matWall2,matRoof);
-house(-90,25,7.5,7,6,0.05,matWall,matRoof);
-house(-62,44,6,5.5,4.2,-0.5,matWall2,matRoof2);
+[[-82,16,8,7,5.2,0.35,matWall,matRoof],[-84,34,7,6.5,4.6,-0.3,matWall2,matRoof2],
+[-74,44,8.5,7,5.6,0.12,matWall,matRoof2],[-70,12,6.5,6,4.4,0.55,matWall2,matRoof],
+[-90,25,7.5,7,6,0.05,matWall,matRoof],[-62,44,6,5.5,4.2,-0.5,matWall2,matRoof2]
+].forEach(h=>registerLod(house(h[0],h[1],h[2],h[3],h[4],h[5],h[6],h[7]),h[0],h[1],155));
 /* 鐘塔 */
 (function clockTower(){
 const g=new THREE.Group();g.position.set(-78,0,26);
@@ -816,7 +1036,7 @@ const handH=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.05,0.14),matSteelDark);
 handH.position.set(2.4,12.75,0);handH.rotation.x=0.7;g.add(handH);
 const handM=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.14,1.45),matSteelDark);
 handM.position.set(2.4,12.4,0.35);g.add(handM);
-scene.add(g);boxes.push({x:-78,z:26,hx:2.7,hz:2.7});
+scene.add(g);boxes.push({x:-78,z:26,hx:2.7,hz:2.7});registerLod(g,-78,26,170);
 })();
 /* 鎮口招牌與旗幟 */
 (function townSign(){
@@ -874,9 +1094,78 @@ for(let i=0;i<5;i++){
 const goods=new THREE.Mesh(new THREE.SphereGeometry(0.24,10,8),
 new THREE.MeshStandardMaterial({color:[0xd95f43,0xe8b84b,0x7ab648,0xc94f7c,0xf0e0b8][i],roughness:0.7}));
 goods.position.set(-1.3+i*0.65,1.28,rr(-0.35,0.35));goods.castShadow=true;g.add(goods);}
-scene.add(g);colliders.push({x:s[0],z:s[1],r:2});
+scene.add(g);colliders.push({x:s[0],z:s[1],r:2});registerLod(g,s[0],s[1],130);
 });
 
+
+/* 衛星聚落簡易實景（方位依 README 座標表壓縮：北=-z、西=-x）
+   子午營正北 (0,-64)：觀測台＋帆布帳篷；砂光村西南 (-44,68)：遮陽棚＋砂堆。
+   程序化低成本、registerLod 距離剔除；僅地標實景，不新增任務/NPC。 */
+function settlementSign(x,z,text,rotY){
+const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.18,4.6,8),matWood);
+pole.position.set(x,2.3,z);pole.castShadow=true;scene.add(pole);
+const sign=new THREE.Mesh(new THREE.PlaneGeometry(4.6,1.15),
+new THREE.MeshStandardMaterial({map:signTexture(text),side:THREE.DoubleSide,roughness:0.9}));
+sign.position.set(x,3.9,z);sign.rotation.y=rotY;sign.castShadow=true;scene.add(sign);
+colliders.push({x:x,z:z,r:0.45});registerLod(sign,x,z,160);registerLod(pole,x,z,160);
+}
+(function meridianCamp(){
+const g=new THREE.Group();g.position.set(0,0,-64);scene.add(g);
+addContactShadow(0,0,11,0.35,g,0.05);
+/* 木製觀測台：四柱＋平台＋測影儀三腳架 */
+[[-2.2,-2.2],[2.2,-2.2],[-2.2,2.2],[2.2,2.2]].forEach(q=>{
+const post=new THREE.Mesh(new THREE.BoxGeometry(0.42,5.6,0.42),matWood);
+post.position.set(q[0],2.8,q[1]);post.castShadow=true;g.add(post);});
+const deck=new THREE.Mesh(new THREE.BoxGeometry(5.6,0.35,5.6),matWood);
+deck.position.y=5.75;deck.castShadow=true;deck.receiveShadow=true;g.add(deck);
+const rail=new THREE.Mesh(new THREE.BoxGeometry(5.6,0.12,0.12),matWood);
+rail.position.set(0,6.7,-2.7);g.add(rail);
+for(let i=0;i<3;i++){
+const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,1.9,6),matSteelDark);
+const a=i/3*TAU;leg.position.set(Math.cos(a)*0.55,6.8,Math.sin(a)*0.55);
+leg.rotation.z=Math.cos(a)*0.32;leg.rotation.x=-Math.sin(a)*0.32;g.add(leg);}
+const scope=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.22,1.7,10),matGold);
+scope.position.set(0,7.8,0);scope.rotation.z=0.9;scope.castShadow=true;g.add(scope);
+colliders.push({x:0,z:-64,r:3.4});
+/* 帆布帳篷 x3（三角稜柱） */
+[[-8,-3,0.5],[7.5,-5,-0.4],[6,5,2.6]].forEach(t=>{
+const tent=new THREE.Mesh(new THREE.CylinderGeometry(2.3,2.3,4.6,3,1),
+new THREE.MeshStandardMaterial({map:fabricTexture('#e6d7b8','rgba(160,135,95,0.35)'),roughness:0.95}));
+tent.rotation.z=Math.PI/2;tent.rotation.y=t[2];
+tent.position.set(t[0],1.35,t[1]);tent.castShadow=true;tent.receiveShadow=true;g.add(tent);
+colliders.push({x:t[0],z:-64+t[1],r:2.5});});
+registerLod(g,0,-64,165);
+settlementSign(3.5,-55,'子 午 營',0.2);
+path(0,-50,26,4,Math.PI/2);
+})();
+(function sandlightVillage(){
+const g=new THREE.Group();g.position.set(-44,0,68);scene.add(g);
+addContactShadow(0,0,12,0.32,g,0.05);
+/* 遮陽棚 x3：補丁布面（廢防具皮革拼色）＋木柱 */
+[[-6,-2,0.4,'#b8a888'],[5,-4,-0.3,'#9a8a72'],[0,6,0.9,'#c4b096']].forEach(sh=>{
+const canopy=new THREE.Mesh(new THREE.BoxGeometry(6.4,0.12,4.6),
+new THREE.MeshStandardMaterial({map:fabricTexture(sh[3],'rgba(90,70,50,0.55)'),roughness:0.95}));
+canopy.position.set(sh[0],3.1,sh[1]);canopy.rotation.y=sh[2];canopy.rotation.z=0.07;
+canopy.castShadow=true;g.add(canopy);
+[[-2.9,-2],[2.9,-2],[-2.9,2],[2.9,2]].forEach(q=>{
+const post=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,3.1,6),matWood);
+post.position.set(sh[0]+q[0],1.55,sh[1]+q[1]);g.add(post);});
+colliders.push({x:-44+sh[0],z:68+sh[1],r:2.6});});
+/* 水晶砂堆＋砂袋 */
+const matSand=new THREE.MeshStandardMaterial({color:0xe8dcc0,roughness:0.85,
+emissive:0x8a7a4a,emissiveIntensity:0.12});
+[[-2,1,2.6],[8,3,2],[ -9,5,1.7]].forEach(m=>{
+const pile=new THREE.Mesh(new THREE.ConeGeometry(m[2],m[2]*0.62,14),matSand);
+pile.position.set(m[0],m[2]*0.31,m[1]);pile.castShadow=true;pile.receiveShadow=true;g.add(pile);});
+for(let i=0;i<4;i++){
+const sack=new THREE.Mesh(new THREE.SphereGeometry(0.55,10,8),
+new THREE.MeshStandardMaterial({color:0xa89068,roughness:1}));
+sack.scale.y=0.78;sack.position.set(3.4+(i%2)*1.1,0.42,1.5+Math.floor(i/2)*1.1);
+sack.castShadow=true;g.add(sack);}
+registerLod(g,-44,68,165);
+settlementSign(-36,60,'砂 光 村',-0.7);
+path(-52,52,30,4,0.72);
+})();
 
 /* 校準石門（東側） */
 gateGroup=new THREE.Group();gateGroup.position.set(80,0,0);scene.add(gateGroup);
@@ -988,7 +1277,7 @@ m.compose(v,q,s);grass.setMatrixAt(placed,m);
 col.setHSL(0.13+rnd()*0.06,0.55,0.3+rnd()*0.18);grass.setColorAt(placed,col);
 placed++;
 }
-grass.count=placed;grass.instanceMatrix.needsUpdate=true;
+grass.count=placed;grassMesh=grass;grassFull=placed;grass.instanceMatrix.needsUpdate=true;
 if(grass.instanceColor)grass.instanceColor.needsUpdate=true;
 grass.receiveShadow=true;scene.add(grass);
 const rockGeo=new THREE.DodecahedronGeometry(0.42,0);
@@ -1000,7 +1289,7 @@ e.set(rnd()*TAU,rnd()*TAU,rnd()*TAU);q.setFromEuler(e);
 const sc=rr(0.4,1.7);s.set(sc,sc*0.72,sc);v.set(x,0.16*sc,z);
 m.compose(v,q,s);rocks.setMatrixAt(i,m);
 }
-rocks.instanceMatrix.needsUpdate=true;
+rocks.instanceMatrix.needsUpdate=true;rocksMesh=rocks;
 rocks.castShadow=true;rocks.receiveShadow=true;scene.add(rocks);
 })();
 
@@ -1113,7 +1402,7 @@ transparent:true,opacity:opacity,side:THREE.DoubleSide,depthWrite:false}));
 return mesh;
 }
 function buildArena(matStone,matSteel,matSteelDark,matGold){
-const g=new THREE.Group();g.position.set(ARENA.x,0,ARENA.z);scene.add(g);
+const g=new THREE.Group();g.position.set(ARENA.x,0,ARENA.z);scene.add(g);arenaGroup=g;
 const floor=new THREE.Mesh(new THREE.CircleGeometry(28.5,64),
 new THREE.MeshStandardMaterial({map:stoneTexture(),color:0xb8a888,roughness:0.95}));
 floor.rotation.x=-Math.PI/2;floor.position.y=0.02;floor.receiveShadow=true;g.add(floor);
@@ -1197,6 +1486,10 @@ bossWedge.position.set(ARENA.x,0.1,ARENA.z);bossWedge.visible=false;scene.add(bo
 const wedgeEdge=sectorMesh(24.6,boss.wedgeHalf,0x8fd0ff,0.1);
 wedgeEdge.position.y=0.015;bossWedge.add(wedgeEdge);
 bossTele=sectorMesh(24.6,1.15,0xff3a2a,0.3);
+/* 影楔隨核心命中收窄（對應 boss.md：Phase2 窄楔、Phase3 反轉）；重建扇形幾何，判定/小地圖共用 wedgeHalf */
+function setBossWedgeHalf(h){boss.wedgeHalf=h;if(!bossWedge)return;
+const old=bossWedge.geometry;bossWedge.geometry=sectorMesh(24.6,h,0x2a4a7a,0.42).geometry;old.dispose();
+const edge=bossWedge.children[0];if(edge){const eo=edge.geometry;edge.geometry=sectorMesh(24.6,h,0x8fd0ff,0.1).geometry;eo.dispose();}}
 bossTele.position.set(ARENA.x,0.12,ARENA.z);bossTele.visible=false;scene.add(bossTele);
 const teleLine=new THREE.Mesh(new THREE.BoxGeometry(24.6,0.07,0.34),
 new THREE.MeshBasicMaterial({color:0xff2a1a,transparent:true,opacity:0.95}));
@@ -1640,16 +1933,19 @@ const npcDefs=[
 cloth2:0x3d3222,cloth2Css:'#3d3222',hair:0xb8b0a2,eye:0x4a3a28,
 trim:0xc9a45c,outfit:'robe',hairStyle:'swept',beard:true,glasses:true,
 browAngle:0.08,scrollTube:true,
+spots:[[-64,24],[-77,29],[-67,33],[-73,41]],
 lines:['校準表第 3 欄：影線尖端誤差 ±0.4 寸。照表走，不會錯。',
 '刻痕石的影子走完一格，剛好是一分鐘。我量了十年。']},
 {name:'莉塔',x:-60,z:36,face:-0.8,skin:0xf6d2ac,cloth:0x8a4256,clothCss:'#8a4256',
 cloth2:0x4a2c36,cloth2Css:'#4a2c36',hair:0xa85430,eye:0x7a4a1e,
 trim:0xe8c46b,outfit:'jacket',hairStyle:'ponytail',toolBag:true,vambraceBoth:true,
+spots:[[-60,27],[-68,16],[-64,38],[-71,43]],
 lines:['誤差？影子又不會等你量完。跑起來再說啦。',
 '賽拉斯的表我偷改過一次，他到現在還沒發現。']},
 {name:'諾艾爾',x:-68,z:40,face:2.4,skin:0xf2d6ba,cloth:0x2e5d52,clothCss:'#2e5d52',
 cloth2:0x22423a,cloth2Css:'#22423a',hair:0xd8b45e,eye:0x2e6a5a,
 trim:0xe8c46b,outfit:'merchant',hairStyle:'long',coinPouch:true,
+spots:[[-66,21],[-84,31],[-69,24],[-75,39]],
 lines:['一分鐘的影子，值三百 Col。……我數過的。',
 '正午的影子最短，也最貴。沒人買得起那一分鐘。']}
 ];
@@ -1658,8 +1954,11 @@ const rig=buildCharacter(d);
 rig.group.position.set(d.x,0,d.z);
 rig.group.rotation.y=d.face;
 addContactShadow(0,0,0.6,0.42,rig.group,0.06);
-npcs.push({def:d,rig:rig,x:d.x,z:d.z,face:d.face,phase:i*2.3,lineT:rr(0,5),lineIdx:0});
-colliders.push({x:d.x,z:d.z,r:0.55});
+const col={x:d.x,z:d.z,r:0.55};colliders.push(col);
+const label=document.createElement('div');label.className='npcLabel';
+label.innerHTML='<b>'+d.name+'</b>';$('npcLabels').appendChild(label);
+npcs.push({def:d,rig:rig,x:d.x,z:d.z,face:d.face,phase:i*2.3,lineT:rr(0,5),lineIdx:0,
+collider:col,label:label,moveSpeed:0,walkPhase:rr(0,6),prompted:false});
 });
 }
 
@@ -1771,9 +2070,9 @@ const len=Math.hypot(x,y,z);
 return{dx:x/len,dy:y/len,dz:z/len,night:true,p:p};
 }
 function phaseInfo(t){
-if(t<25)return{name:'晨 影',icon:'◐',heat:0.062,wind:0.028};
-if(t<60)return{name:'正 午',icon:'☀',heat:0.2,wind:0.05};
-if(t<85)return{name:'昏 影',icon:'◑',heat:0.062,wind:0.032};
+if(t<25)return{name:'晨 影',icon:'◐',heat:HEAT.edge,wind:0.028};
+if(t<60)return{name:'正 午',icon:'☀',heat:HEAT.noon,wind:0.05};
+if(t<85)return{name:'昏 影',icon:'◑',heat:HEAT.edge,wind:0.032};
 return{name:'夜 幕',icon:'☾',heat:0,wind:0.014};
 }
 /* 天色關鍵幀：[時刻, 天空, 霧, 日光色, 日光強, 半球強, 星空, 窗光, 曝光] */
@@ -1788,6 +2087,77 @@ const SKY_KEYS=[
 [116,0x35406e,0x3a4260,0xa8bce0,0.55,0.36,0.55,1.3,1.0],
 [120,0xf2c98a,0xe8c9a0,0xffbe78,2.1,0.62,0,0.25,1.08]
 ];
+/* ---------- 共用天空 v0.2（Discussion #340，作者 chun-yu） ----------
+部署路徑下動態 import ../../shared/sky/sky-core.js + sky-render.js（相對路徑引用、不複製）：
+AincradClock 提供 JST 同步/四季/真實月相，AincradSky 渲染 Yale BSC5 9096 星與 IMO 流星雨
+（全塔同步）。本層整合方式（誠實註記）：白天（晨影/正午/昏影）維持人工天穹日晷光循環
+為權威——影子即地圖與時鐘，不可被真實太陽位置覆寫；僅夜幕時段（循環 85-120）讓共用天空
+接管星空/月相/流星雨呈現，sky.update(ms,dt)（ms=clock.tick(dt)）；applyLighting 只傳 hemi/fog、不傳 sun/weight，
+且僅夜幕期間呼叫，不改日晷平行光方向與影子判定。preset 草稿見 demo/sky-preset-floor-020.json；
+上游正式位置 docs/shared/sky/presets/floor-020.json 並於 index.json presets 登記 "floor-020"
+（loadPreset 吃任意相對路徑，站長決定為準）。載入失敗/本地預覽 fallback 既有程序星空。 */
+const SKYSHARED={tried:false,ready:false,clock:null,sky:null,weight:0};
+/* 本地混合暫存（模組層重用，避免每幀配置）：applyLighting 前後快照 hemi/fog，
+再依本地 weight 內插——weight 只在本層控制，不傳給共用 API（其不支援 weight 參數） */
+let _skyPre=null;
+function skyPreSnapshot(){
+if(!_skyPre&&typeof THREE!=='undefined')_skyPre={hemiI:0,hemiSky:new THREE.Color(),hemiGnd:new THREE.Color(),fogC:new THREE.Color(),fogD:0};
+return _skyPre;}
+async function loadSharedSky(){
+if(SKYSHARED.tried)return;SKYSHARED.tried=true;
+try{
+const core=await withTimeout(import('../../shared/sky/sky-core.js'),8000);
+const render=await withTimeout(import('../../shared/sky/sky-render.js'),8000);
+if(!core||typeof core.AincradClock!=='function')throw new Error('sky-core unavailable');
+if(!render||typeof render.AincradSky!=='function')throw new Error('sky-render unavailable');
+if(typeof render.loadStarData==='function')await withTimeout(render.loadStarData(),8000);
+let preset=null;
+if(typeof render.loadPreset==='function'){
+try{preset=await withTimeout(render.loadPreset('../../shared/sky/presets/floor-020.json'),8000);}
+catch(e){preset=null;/* preset 未上游前以預設值啟動，不擋星空 */}
+}
+SKYSHARED.clock=new core.AincradClock();
+SKYSHARED.sky=new render.AincradSky({renderer:renderer,scene:scene,camera:camera,preset:preset});
+SKYSHARED.ready=true;
+}catch(e){
+SKYSHARED.ready=false;SKYSHARED.clock=null;SKYSHARED.sky=null;
+/* fallback：既有程序星空（stars Points）照常顯示 */
+}
+}
+function updateSharedSky(dt,t){
+if(!SKYSHARED.ready)return;
+/* 夜幕權重：85-90 smoothstep 淡入、114-120 淡出，其餘夜幕全權重、白天零權重。
+weight 為本層本地控制（共用 API 無 weight 參數，S04 runtime 覆寫提案即為此需求） */
+let target=0;
+if(t>=85&&t<90){const u=(t-85)/5;target=u*u*(3-2*u);}
+else if(t>=90&&t<114)target=1;
+else if(t>=114){const u=Math.max(0,(120-t)/6);target=u*u*(3-2*u);}
+SKYSHARED.weight+=(target-SKYSHARED.weight)*Math.min(1,dt*1.6);
+try{
+const ms=(SKYSHARED.clock&&typeof SKYSHARED.clock.tick==='function')?SKYSHARED.clock.tick(dt):0;
+if(SKYSHARED.sky&&typeof SKYSHARED.sky.update==='function')
+SKYSHARED.sky.update(ms,dt);
+/* 僅夜幕期間套用共用天空光照，且只傳 hemi/fog，保護日晷影子方向；
+套用前快照日晷權威值，套用後依 weight 內插，進出夜幕平滑無跳變 */
+if(t>=85&&SKYSHARED.weight>0.01&&SKYSHARED.sky&&typeof SKYSHARED.sky.applyLighting==='function'){
+const pre=skyPreSnapshot(),w=SKYSHARED.weight;
+if(pre){pre.hemiI=hemi.intensity;pre.hemiSky.copy(hemi.color);
+pre.hemiGnd.copy(hemi.groundColor);pre.fogC.copy(scene.fog.color);pre.fogD=scene.fog.density;}
+SKYSHARED.sky.applyLighting({hemi:hemi,fog:scene.fog});
+if(pre&&w<1){
+hemi.intensity=pre.hemiI+(hemi.intensity-pre.hemiI)*w;
+hemi.color.lerp(pre.hemiSky,1-w);
+hemi.groundColor.lerp(pre.hemiGnd,1-w);
+scene.fog.color.lerp(pre.fogC,1-w);
+scene.fog.density=pre.fogD+(scene.fog.density-pre.fogD)*w;
+}
+}
+/* 程序星空隨共用天空權重淡出，避免雙層星空疊亮（applySky 每幀重置基值） */
+if(stars)stars.material.opacity*=Math.max(0,1-SKYSHARED.weight*0.9);
+}catch(e){
+SKYSHARED.ready=false; /* 共用天空異常即停用，fallback 程序星空，不白屏 */
+}
+}
 let _c1=null,_c2=null;
 function applySky(t,sun){
 if(!_c1){_c1=new THREE.Color();_c2=new THREE.Color();}
@@ -1923,7 +2293,7 @@ S.markIdx+'/3 — 沿影子走，避開熱壓';
 if(S.stage===1)return gate.open?
 '② 搶時：校準石門開啟中！剩 '+Math.ceil(gate.timer)+' 秒 — 衝進東側石門':
 '② 搶時：石門窗口 '+Math.ceil(gate.timer)+' 秒後開啟（錯過不失敗）— 先躲進影子降熱壓';
-if(boss.overload)return'③ 守晷者過載停轉！靠近核心揮劍命中（'+boss.hits+'/3）';
+if(boss.overload)return'③ Switch 窗口：守晷者過載停轉！靠近核心揮劍命中（'+boss.hits+'/3）';
 return'③ 守晷者：站在藍色安全影楔內降熱壓，等過載窗口攻擊核心（'+boss.hits+'/3）';
 }
 function updateHUD(){
@@ -1984,6 +2354,8 @@ g.fillStyle='rgba(228,211,174,0.9)';
 g.fillRect(mx(-92),mz(8),mx(-54)-mx(-92),mz(50)-mz(8));
 g.fillStyle='#3a2c1c';g.font='11px sans-serif';g.textAlign='center';
 g.fillText('影鐘鎮',mx(-73),mz(30));
+g.fillStyle='#dceeff';g.fillText('子午營',mx(0),mz(-64));g.fillText('砂光村',mx(-44),mz(68));
+g.fillStyle='#ffd76a';g.beginPath();g.arc(mx(0),mz(-64),3,0,TAU);g.fill();g.beginPath();g.arc(mx(-44),mz(68),3,0,TAU);g.fill();
 const sv=shadowVec(sun,13);
 stones.forEach(st=>{
 g.strokeStyle='rgba(40,36,60,0.55)';g.lineWidth=3;
@@ -2011,12 +2383,106 @@ g.beginPath();g.moveTo(8,0);g.lineTo(-5,-5);g.lineTo(-5,5);g.closePath();g.fill(
 g.restore();
 }
 
+/* ---------- 系統選單：共用 aincrad-ui 漸進載入＋自製 SAO 風 fallback ----------
+部署路徑下嘗試 ../../shared/aincrad-ui/menu.css + menu.js（相對路徑引用、不複製）。
+共用選單 API 未查證：只在存在可辨識 factory（createMenu/openMenu/initMenu/
+initAincradMenu/createSystemMenu）時 try/catch 試呼叫，失敗或無 API 一律用
+自製選單（繼續/存檔/設定/回2D），不白屏。sao-vfx 同理：動態 import
+../../sao-vfx.js 探測 export，API 不明保護性略過、不猜呼叫，Boss 碎裂
+保留自製多邊形碎片（spawnFragments）。 */
+const SHARED_UI={menuMod:null,menuFn:null,menuStatus:'未載入',vfxMod:null,vfxStatus:'未載入',tried:false};
+function menuFootText(){
+const d=SAVE.data||saveDefault();
+return '存檔：'+stageLabel(d.stage,d.markIdx)+(d.title?' · 稱號「'+d.title+'」':'')+
+'（localStorage，2D/3D 共用）<br>共用選單 aincrad-ui：'+SHARED_UI.menuStatus+
+'<br>sao-vfx：'+SHARED_UI.vfxStatus+'（Boss 碎裂用自製多邊形碎片）';
+}
+async function loadSharedUi(){
+if(SHARED_UI.tried)return;SHARED_UI.tried=true;
+/* menu.css：載入失敗移除 link，不影響自製選單樣式 */
+try{
+const link=document.createElement('link');
+link.rel='stylesheet';link.href='../../shared/aincrad-ui/menu.css';
+link.onerror=()=>{link.remove();};
+document.head.appendChild(link);
+}catch(e){}
+try{
+const mod=await withTimeout(import('../../shared/aincrad-ui/menu.js'),6000);
+SHARED_UI.menuMod=mod;
+const names=['createMenu','openMenu','initMenu','initAincradMenu','createSystemMenu'];
+const found=names.find(n=>mod&&typeof mod[n]==='function');
+if(found){SHARED_UI.menuFn=mod[found];SHARED_UI.menuStatus='已載入（'+found+'，開啟時試用、失敗 fallback 自製）';}
+else SHARED_UI.menuStatus='已載入但無可辨識 API（export：'+Object.keys(mod||{}).slice(0,6).join(',')+'），用自製選單';
+}catch(e){SHARED_UI.menuStatus='載入失敗（本地預覽或未部署），用自製選單';}
+try{
+const vfx=await withTimeout(import('../../sao-vfx.js'),6000);
+SHARED_UI.vfxMod=vfx;
+SHARED_UI.vfxStatus='已載入（export：'+Object.keys(vfx||{}).slice(0,6).join(',')+'），API 未查證保護性略過';
+}catch(e){SHARED_UI.vfxStatus='載入失敗（本地預覽或未部署），略過';}
+const foot=$('menuFoot');if(foot)foot.innerHTML=menuFootText();
+}
+let menuWasPaused=false,menuOpen=false;
+function openOwnMenu(){
+menuOpen=true;menuWasPaused=S.paused;
+if(S.playing&&!S.over){S.paused=true;$('pauseTag').style.display='none';}
+$('menuMute').textContent=AU.muted?'關':'開';
+$('menuQuality').value=QUALITY.setting;
+$('menuFoot').innerHTML=menuFootText();
+$('sysMenu').style.display='flex';
+}
+function closeMenu(){
+menuOpen=false;
+$('sysMenu').style.display='none';
+if(S.playing&&!S.over&&!menuWasPaused){
+S.paused=false;syncPauseBtn();
+}else if(S.paused){$('pauseTag').style.display='block';syncPauseBtn();}
+}
+function openMenu(){
+/* 共用選單優先試用（try/catch 保護），任何失敗立刻 fallback 自製選單 */
+if(SHARED_UI.menuFn){
+try{
+const r=SHARED_UI.menuFn({floorNumber:20,title:'太陽平原與古石陣',
+items:[{id:'resume',label:'繼續'},{id:'save',label:'存檔'},
+{id:'settings',label:'設定'},{id:'to2d',label:'回 2D 版'}],
+onSelect:(id)=>{if(id==='save'){saveProgress();showToast('已存檔');}
+if(id==='to2d')location.href='index.html';}});
+if(r!==false)return; /* 未 throw 即視為共用選單已接手，避免雙選單 */
+}catch(e){SHARED_UI.menuFn=null;SHARED_UI.menuStatus='試呼叫失敗，已 fallback 自製選單';}
+}
+openOwnMenu();
+}
+function setupMenu(){
+$('menuBtn').addEventListener('click',()=>{audioInit();openMenu();});
+$('menuResume').addEventListener('click',closeMenu);
+$('menuSave').addEventListener('click',()=>{saveProgress();showToast('已存檔：'+stageLabel(S.stage,S.markIdx));$('menuFoot').innerHTML=menuFootText();});
+$('menuMute').addEventListener('click',()=>{audioInit();toggleMute();});
+$('menuQuality').addEventListener('change',e=>{
+applyQualitySetting(e.target.value);saveProgress();
+showToast('畫質：'+e.target.options[e.target.selectedIndex].text);});
+$('menuTo2d').addEventListener('click',()=>{saveProgress();location.href='index.html';});
+let clearArmed=false,clearTimer=0;
+$('menuClear').addEventListener('click',()=>{
+if(!clearArmed){clearArmed=true;$('menuClear').textContent='確認清除存檔？';
+clearTimer=setTimeout(()=>{clearArmed=false;$('menuClear').textContent='清除存檔';},3000);return;}
+clearTimeout(clearTimer);clearArmed=false;$('menuClear').textContent='清除存檔';
+clearSave();$('menuFoot').innerHTML=menuFootText();});
+let introClearArmed=false;
+$('clearSaveBtn').addEventListener('click',()=>{
+if(!introClearArmed){introClearArmed=true;$('clearSaveBtn').textContent='確認清除存檔？';
+setTimeout(()=>{introClearArmed=false;$('clearSaveBtn').textContent='清除存檔';},3000);return;}
+introClearArmed=false;$('clearSaveBtn').textContent='清除存檔';
+$('startBtn').textContent='開始潛行';clearSave();});
+window.addEventListener('beforeunload',()=>{if(S.started)saveProgress();});
+}
+
 /* ---------- 輸入 ---------- */
 function setupInput(){
 window.addEventListener('keydown',e=>{
-if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code))e.preventDefault();
 keys.add(e.code);
 if(e.repeat)return;
+if(e.code==='Tab'){e.preventDefault();if(menuOpen)closeMenu();else openMenu();return;}
+if(menuOpen&&(e.code==='Escape'||e.code==='KeyP')){closeMenu();return;}
 if(e.code==='KeyP'||e.code==='Escape')togglePause();
 if(e.code==='KeyM')toggleMute();
 if(!S.playing||S.paused||S.over)return;
@@ -2025,6 +2491,9 @@ if(e.code==='KeyJ')startSwing();
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
 window.addEventListener('blur',()=>keys.clear());
+/* 切分頁自動暫停（不自動恢復，避免回來被 Boss 掃中）；與 P/Esc 暫停狀態一致 */
+document.addEventListener('visibilitychange',()=>{
+if(document.hidden&&S.playing&&!S.paused&&!S.over&&!menuOpen)togglePause();});
 window.addEventListener('resize',()=>{
 if(!renderer)return;
 camera.aspect=window.innerWidth/window.innerHeight;
@@ -2106,22 +2575,44 @@ $('startBtn').addEventListener('click',()=>{
 audioInit();startMusic();
 $('intro').style.display='none';
 S.intro=false;S.playing=true;
+const pend=SAVE.pending;SAVE.pending=null;
+if(pend&&(pend.stage>0||pend.markIdx>0)){
+S.markIdx=clamp(pend.markIdx,0,3);
+marked.forEach((st,i)=>{if(i<S.markIdx||pend.stage>=1)st.mat.emissive.setHex(0x2a7a3a);});
+if(pend.stage===2){
+enterArena(true,pend.bossHits||0);
+showToast('已恢復存檔：守晷者（核心命中 '+(pend.bossHits||0)+'/3）');
+}else if(pend.stage===1){
+S.stage=1;S.markIdx=3;
+showBanner('搶 時','已恢復存檔 — 校準石門窗口，錯過不失敗',3);
+}else{
+S.stage=0;
+showBanner('對 錶','已恢復存檔 — 刻痕校準 '+S.markIdx+'/3',3);
+}
+}else{
 showBanner('對 錶','站進刻痕石的影線尖端 — 影子同時是地圖與時鐘',3);
+}
 sfx.motif(0);
 });
 $('ov-btn').addEventListener('click',resetGame);
 }
+function syncMuteBtn(){const b=$('muteBtn');if(!b)return;
+b.textContent=AU.muted?'音效 關':'音效 開';b.setAttribute('aria-pressed',String(!!AU.muted));
+const mm=$('menuMute');if(mm){mm.textContent=AU.muted?'關':'開';mm.setAttribute('aria-pressed',String(!!AU.muted));}}
+function syncPauseBtn(){const b=$('pauseBtn');if(!b)return;
+b.textContent=S.paused?'繼續':'暫停';b.setAttribute('aria-pressed',String(!!S.paused));}
 function toggleMute(){
 AU.muted=!AU.muted;
 if(AU.master)AU.master.gain.value=AU.muted?0:0.9;
 applyMusicVolume();
-$('muteBtn').textContent=AU.muted?'音效 關':'音效 開';
+syncMuteBtn();
+if(SAVE.data){SAVE.data.muted=AU.muted;persistSave();}
 }
 function togglePause(){
 if(!S.playing||S.over)return;
 S.paused=!S.paused;
 $('pauseTag').style.display=S.paused?'block':'none';
-$('pauseBtn').textContent=S.paused?'繼續':'暫停';
+syncPauseBtn();
 }
 function moveInput(){
 let ix=0,iz=0;
@@ -2181,7 +2672,7 @@ if(S.stage===2){S.stage=1;boss.active=false;boss.hits=0;updateBossBars();
 bossWedge.visible=false;bossTele.visible=false;}
 flashScreen('#ffffff',0.75);
 showBanner('HP 歸零','於影鐘鎮重生 — 校準進度保留',3);
-sfx.die();
+sfx.die();saveProgress();
 }
 function resetGame(){
 S.stage=0;S.markIdx=0;S.calProg=0;S.hp=100;S.heat=0;S.maxHeat=0;
@@ -2196,6 +2687,7 @@ updateBossBars();
 $('overlay').style.display='none';
 $('pauseTag').style.display='none';
 showBanner('對 錶','站進刻痕石的影線尖端',2.6);
+saveProgress();
 }
 /* 碰撞：圓與盒推擠滑移 */
 function resolveCollisions(){
@@ -2236,7 +2728,7 @@ if(mLen>0.001){mx/=mLen;mz/=mLen;}
 const sprint=keys.has('ShiftLeft')||keys.has('ShiftRight')||
 (joy.active&&Math.hypot(joy.x,joy.y)>0.92);
 let maxSpeed=sprint?10.2:6.4;
-if(S.heat>=4.6)maxSpeed*=0.55;
+if(S.heat>=4.999)maxSpeed*=0.55; /* 熱壓 5 層減速（與 2D 一致） */
 if(P.rollT>=0){
 P.rollT+=dt;
 const rollSpeed=11.5*(1-P.rollT/0.48*0.45);
@@ -2314,7 +2806,7 @@ flashScreen('#ffe9a8',0.4);
 sfx.hitCore(ARENA.x,ARENA.z);
 spawnParticles(ARENA.x,2,ARENA.z,42,0xffb03a,6.5,0.85,6,2);
 spawnParticles(ARENA.x,2,ARENA.z,20,0xffffff,4,0.5,3,1);
-updateBossBars();
+updateBossBars();saveProgress();setBossWedgeHalf([0.55,0.48,0.40][Math.min(boss.hits,2)]);
 if(boss.hits>=3){winGame();return;}
 showBanner('核心命中 '+boss.hits+' / 3',
 boss.hits===2?'影楔即將反轉 — 注意旋轉方向':'守晷者裝甲碎裂',2);
@@ -2334,27 +2826,38 @@ flashScreen('#ffffff',0.85);
 showBanner('CONGRATULATIONS','守晷者崩解 — 第 20 層攻略完成',4.5);
 sfx.win();
 const mins=Math.floor(S.time/60),secs=Math.floor(S.time%60);
-const title=S.maxHeat>=4.6?'正午生還者':(S.time<150?'影線行者':'讀影者');
+const title=titleFor(S.maxHeat);
+if(!SAVE.data)loadSave();
+SAVE.data.title=title;
+if(!SAVE.data.titles.includes(title))SAVE.data.titles.push(title);
+const prevBest=SAVE.data.best;
+const isBest=!prevBest||S.time<prevBest.time;
+SAVE.data.best={time:isBest?S.time:prevBest.time,
+maxHeat:isBest?S.maxHeat:prevBest.maxHeat,
+title:isBest?title:prevBest.title,
+clears:(prevBest?prevBest.clears:0)+1};
+saveProgress(); /* over=true：進度重置、稱號/最佳保留 */
 $('ov-body').innerHTML=
-'<div class="settleRow" style="animation-delay:.15s">攻略用時　'+mins+' 分 '+secs+' 秒</div>'+
+'<div class="settleRow" style="animation-delay:.15s">攻略用時　'+mins+' 分 '+secs+' 秒'+(isBest?'（最佳）':'')+'</div>'+
 '<div class="settleRow" style="animation-delay:.45s">最高熱壓　'+S.maxHeat.toFixed(1)+' / 5 層</div>'+
-'<div class="settleRow" style="animation-delay:.75s">稱號　<b>'+title+'</b></div>';
+'<div class="settleRow" style="animation-delay:.75s">稱號　<b>'+title+'</b></div>'+
+'<div class="settleRow" style="animation-delay:1.05s"><small>已獲得稱號：'+SAVE.data.titles.join('／')+'　·　攻略 '+SAVE.data.best.clears+' 次</small></div>';
 }
 function updateHeat(dt,sun){
 S.inShadow=computeInShadow(sun);
 const info=phaseInfo(S.cycle);
 if(sun.night||S.inShadow){
-S.heat=clamp(S.heat-(sun.night?0.5:0.36)*dt,0,5);
+S.heat=clamp(S.heat-(sun.night?HEAT.nightDecay:HEAT.decay)*dt,0,5);
 }else{
-const rate=S.stage===2?0.3:info.heat;
+const rate=S.stage===2?HEAT.boss:info.heat;
 S.heat=clamp(S.heat+rate*dt,0,5);
 }
 S.maxHeat=Math.max(S.maxHeat,S.heat);
 if(S.heat>=4.999){
-S.hp-=2.1*dt;
+S.hp-=HEAT.drain*dt;
 if(S.hp<=0){die();return;}
 }else if(S.inShadow&&S.hp<100){
-S.hp=Math.min(100,S.hp+1.4*dt);
+S.hp=Math.min(100,S.hp+HEAT.regen*dt);
 }
 if(S.heat>=3){
 S.heartT-=dt;
@@ -2378,7 +2881,7 @@ calBeam.position.set(tip.x,7.5,tip.z);
 calBeam.material.opacity=0.2+Math.sin(S.time*4.5)*0.08;
 const dist=Math.hypot(P.x-tip.x,P.z-tip.z);
 if(dist<3.2){
-S.calProg+=dt/2.5;
+S.calProg+=dt/CAL_HOLD;
 if(Math.random()<dt*14)
 spawnParticles(tip.x,0.4,tip.z,2,0xffd76a,1.1,0.8,-1.2,1.6);
 }else{
@@ -2406,6 +2909,7 @@ sfx.motif();
 }else{
 showBanner('刻痕校準 '+S.markIdx+' / 3','影線動機 · '+(done===0?'D4':'G4'),2.2);
 }
+saveProgress();
 }
 }
 function updateGate(dt){
@@ -2415,12 +2919,13 @@ if(gate.open){
 gate.open=false;
 gate.drift=rr(-3,3);
 gate.timer=27+gate.drift;
+if(S.stage===1)sfx.gateMech(80,0,false);
 }else{
 gate.open=true;
 gate.timer=18;
 if(S.stage===1){
 showBanner('石門開啟','窗口倒數中 — 衝進東側石門',2.2);
-sfx.gate(80,0);
+sfx.gate(80,0);sfx.gateMech(80,0,true);
 }
 }
 }
@@ -2438,19 +2943,47 @@ S.gateHintCd=6;
 S.gateHintCd=Math.max(0,S.gateHintCd-dt);
 S.shieldHintCd=Math.max(0,S.shieldHintCd-dt);
 }
-function enterArena(){
+/* Boss 競技場過場：淡出 → 傳送 →「守晷者」標題卡 → 淡入（仍為傳送、非無縫連通）。
+instant=true 供存檔恢復直接進入，不播過場。 */
+const TRANSITION={active:false};
+function setupArena(hits){
 S.stage=2;
 P.x=ARENA.x;P.z=ARENA.z+20;P.vx=0;P.vz=0;P.face=Math.PI;
-CAM.yaw=0;CAM.pitch=0.4;CAM.dist=12;
-boss.active=true;boss.hits=0;boss.fightT=0;boss.armAngle=0.6;
-boss.dir=1;boss.phase2=false;boss.wedgeHalf=0.55;
-boss.sweepState='idle';boss.sweepT=6.5;boss.overload=false;
-bossWedge.visible=true;
+CAM.yaw=0;CAM.pitch=0.4;CAM.dist=12;CAM.x=0;CAM.z=0;
+boss.active=true;boss.hits=hits||0;boss.fightT=0;boss.armAngle=0.6;
+boss.phase2=boss.hits>=2;boss.dir=boss.phase2?-1:1;setBossWedgeHalf([0.55,0.48,0.40][Math.min(boss.hits,2)]);
+boss.sweepState='idle';boss.sweepT=6.5;boss.overload=false;boss.humT=0.6;
+bossWedge.visible=true;bossTele.visible=false;
+if(arenaGroup)arenaGroup.visible=true;
+if(bossGroup)bossGroup.visible=true;
 updateBossBars();
-flashScreen('#cfe8ff',0.8);
+}
+function enterArena(instant,hits){
+if(TRANSITION.active)return;
+if(instant){
+setupArena(hits);
 showBanner('守 晷 者','躲進藍色安全影楔 — 過載時攻擊核心',3.2);
-sfx.gate(ARENA.x,ARENA.z);
+saveProgress();return;
+}
+TRANSITION.active=true;
+const fade=$('fadeBlack'),card=$('bossCard');
+sfx.gateMech(80,0,true);
+fade.style.opacity='1';
+setTimeout(()=>{
+setupArena(hits||0);
+saveProgress();
+sfx.gate(ARENA.x,ARENA.z);sfx.bossHum(ARENA.x,ARENA.z);
 spawnParticles(P.x,1.2,P.z,36,0x8fd0ff,4,0.9,2,2);
+card.style.display='flex';
+requestAnimationFrame(()=>card.classList.add('show'));
+setTimeout(()=>{
+fade.style.opacity='0';
+setTimeout(()=>{
+card.classList.remove('show');
+setTimeout(()=>{card.style.display='none';TRANSITION.active=false;},420);
+},650);
+},1150);
+},480);
 }
 function updateBoss(dt){
 if(S.stage!==2||!boss.active){
@@ -2458,11 +2991,13 @@ if(bossGroup)bossArm.rotation.y=-boss.armAngle;
 return;
 }
 boss.fightT+=dt;
-const cyclePos=boss.fightT%15;
+boss.humT=(boss.humT||0)-dt;
+if(boss.humT<=0&&!S.over){boss.humT=2.8;sfx.bossHum(ARENA.x,ARENA.z);}
+const cyclePos=boss.fightT%BOSS_CYCLE;
 const wasOverload=boss.overload;
-boss.overload=cyclePos>=10&&!S.over;
+boss.overload=cyclePos>=BOSS_OVERLOAD_AT&&!S.over;
 if(boss.overload&&!wasOverload){
-showBanner('過載停轉','核心暴露 — 現在揮劍！',1.9);
+showBanner('過載停轉 — Switch 窗口','核心暴露 — 現在揮劍！',1.9);
 sfx.overload(ARENA.x,ARENA.z);
 }
 if(boss.overload&&Math.random()<dt*22){
@@ -2474,7 +3009,7 @@ if(boss.sweepState==='idle'){
 boss.armAngle+=boss.dir*(boss.phase2?0.4:0.31)*dt;
 boss.sweepT-=dt;
 if(boss.sweepT<=0){
-boss.sweepState='telegraph';boss.sweepT=1;
+boss.sweepState='telegraph';boss.sweepT=BOSS_TELEGRAPH; /* 刃影前搖 1.0 秒（2D/3D 一致） */
 bossTele.visible=true;
 const sweepSpan=2.3;
 bossTele.rotation.y=-(boss.armAngle+boss.dir*sweepSpan/2);
@@ -2519,15 +3054,33 @@ const r=Math.hypot(dx,dz);
 const ang=Math.atan2(dz,dx);
 if(r>3.8&&r<24.5&&Math.abs(angDiff(ang,boss.armAngle))<0.13&&boss.hitCd<=0){
 boss.hitCd=1.1;
-damage(17,ARENA.x+Math.cos(boss.armAngle)*r,ARENA.z+Math.sin(boss.armAngle)*r);
+damage(BOSS_DMG,ARENA.x+Math.cos(boss.armAngle)*r,ARENA.z+Math.sin(boss.armAngle)*r);
 }
 }
 }
 
+/* NPC 排程：依 120 秒循環四時段在鎮內移動
+晨影(0-25)廣場／正午(25-60)陰影下／昏影(60-85)市集／夜幕(85-120)旅店前 */
+function npcPhaseIdx(t){return t<25?0:(t<60?1:(t<85?2:3));}
+let lastDialogueNpc=null;
 function updateNPCs(dt){
 let nearest=null,nearestDist=7;
+const spotIdx=npcPhaseIdx(S.cycle);
 for(const npc of npcs){
 const rig=npc.rig;
+/* 朝本時段定點平滑移動（競技場階段 NPC 留在鎮上照常排程） */
+const spot=npc.def.spots?npc.def.spots[spotIdx]:[npc.def.x,npc.def.z];
+const sdx=spot[0]-npc.x,sdz=spot[1]-npc.z,sdist=Math.hypot(sdx,sdz);
+npc.moveSpeed=0;
+if(sdist>0.45&&dt>0){
+const step=Math.min(sdist,1.55*dt);
+npc.x+=sdx/sdist*step;npc.z+=sdz/sdist*step;
+npc.moveSpeed=1.55;
+npc.walkPhase+=dt*7.5;
+const targetFace=Math.atan2(sdx,sdz);
+npc.face=lerpAngle(npc.face,targetFace,1-Math.exp(-5*dt));
+}
+npc.collider.x=npc.x;npc.collider.z=npc.z;
 const breathe=Math.sin(S.time*1.7+npc.phase);
 rig.torso.scale.y=1+breathe*0.016;
 rig.torso.position.y=rig.torsoBaseY+breathe*0.008;
@@ -2546,9 +3099,17 @@ rig.armR.rotation.x=-0.4+gesture*0.16;
 rig.elbowR.rotation.x=-0.95+Math.sin(S.time*2.6+npc.phase)*0.34;
 rig.armL.rotation.x=0.08;rig.elbowL.rotation.x=-0.5;
 }
+if(npc.moveSpeed>0){
+const sw=Math.sin(npc.walkPhase)*0.55;
+rig.legL.rotation.x=sw;rig.legR.rotation.x=-sw;
+rig.kneeL.rotation.x=Math.max(0,-Math.cos(npc.walkPhase))*0.7+0.05;
+rig.kneeR.rotation.x=Math.max(0,Math.cos(npc.walkPhase))*0.7+0.05;
+rig.armL.rotation.x=-sw*0.7;rig.armR.rotation.x=sw*0.7;
+rig.elbowL.rotation.x=-0.4;rig.elbowR.rotation.x=-0.4;
+}else{rig.legL.rotation.x=0;rig.legR.rotation.x=0;}
 rig.headG.rotation.y=Math.sin(S.time*0.5+npc.phase)*0.26;
 rig.headG.rotation.z=Math.sin(S.time*0.7+npc.phase)*0.045;
-rig.kneeL.rotation.x=0.05;rig.kneeR.rotation.x=0.05;
+if(npc.moveSpeed<=0){rig.kneeL.rotation.x=0.05;rig.kneeR.rotation.x=0.05;}
 rig.coatTails.forEach((ct,i)=>{
 ct.pivot.rotation.x=ct.baseX+Math.sin(S.time*2.1+npc.phase+i)*0.055;
 ct.pivot.rotation.z=ct.side*Math.sin(S.time*1.6+npc.phase)*0.04;
@@ -2558,12 +3119,17 @@ if(rig.hairStrands)for(const hs of rig.hairStrands){
 hs.rotation.x=hs.userData.baseRx+Math.sin(S.time*3.1+hs.userData.phase+npc.phase)*0.045;
 }
 const dist=Math.hypot(P.x-npc.x,P.z-npc.z);
-if(dist<9&&S.stage!==2){
+if(dist<9&&S.stage!==2&&npc.moveSpeed<=0){
 const targetFace=Math.atan2(P.x-npc.x,P.z-npc.z);
 npc.face=lerpAngle(npc.face,targetFace,1-Math.exp(-4*dt));
 }
 rig.group.rotation.y=npc.face;
-rig.group.position.y=Math.abs(Math.sin(S.time*1.7+npc.phase))*0.012;
+rig.group.position.set(npc.x,
+npc.moveSpeed>0?Math.abs(Math.sin(npc.walkPhase))*0.05
+:Math.abs(Math.sin(S.time*1.7+npc.phase))*0.012,npc.z);
+/* NPC 本體與名稱標籤距離顯示（標籤 <26m、本體 <75m） */
+rig.group.visible=dist<75&&S.stage!==2;
+updateNpcLabel(npc,dist);
 npc.lineT+=dt;
 if(npc.lineT>7){npc.lineT=0;npc.lineIdx=(npc.lineIdx+1)%npc.def.lines.length;}
 if(dist<nearestDist){nearestDist=dist;nearest=npc;}
@@ -2572,8 +3138,26 @@ const dlg=$('dialogue');
 if(nearest&&S.playing&&S.stage!==2){
 dlg.style.display='block';
 const html='<b>'+nearest.def.name+'</b>'+nearest.def.lines[nearest.lineIdx];
-if(dlg.innerHTML!==html)dlg.innerHTML=html;
-}else dlg.style.display='none';
+if(dlg.innerHTML!==html){
+dlg.innerHTML=html;
+if(lastDialogueNpc!==nearest)sfx.npcPrompt(nearest.x,nearest.z);
+}
+lastDialogueNpc=nearest;
+}else{dlg.style.display='none';lastDialogueNpc=null;}
+}
+/* NPC 名稱標籤投影（跟隨 NPC 移動位置） */
+const _labelV={x:0,y:0,z:0};let _labelVec=null; /* 重用投影向量，免每幀配置 */
+function updateNpcLabel(npc,dist){
+const el=npc.label;if(!el)return;
+if(!camera||dist>=26||S.stage===2||!S.started){el.style.display='none';return;}
+_labelV.x=npc.x;_labelV.y=2.25;_labelV.z=npc.z;
+if(!_labelVec)_labelVec=new THREE.Vector3();
+const v=_labelVec.set(_labelV.x,_labelV.y,_labelV.z).project(camera);
+if(v.z>1||v.x<-1.05||v.x>1.05||v.y<-1.05||v.y>1.05){el.style.display='none';return;}
+el.style.display='block';
+el.style.left=((v.x*0.5+0.5)*window.innerWidth)+'px';
+el.style.top=((-v.y*0.5+0.5)*window.innerHeight)+'px';
+el.style.opacity=String(clamp(1.25-dist/26,0.25,1));
 }
 function animatePlayerRig(dt){
 const rig=playerRig;
@@ -2788,11 +3372,11 @@ return true;
 }
 function updateSharedActors(dt){
 const speedRatio=clamp(P.speed/10.2,0,1);
-const drive=(rig,isPlayer)=>{
+const drive=(rig,isPlayer,npcSpeed)=>{
 if(!rig||!rig.glbWrap)return;
 const res=rig.glb;
 if(res&&typeof res.updatePose==='function'&&!rig.glbPoseBroken){
-try{res.updatePose(dt,isPlayer?speedRatio:0,S.time);}
+try{res.updatePose(dt,isPlayer?speedRatio:(npcSpeed||0),S.time);}
 catch(e){rig.glbPoseBroken=true;}
 }else if(rig.mixer){
 rig.mixer.timeScale=isPlayer?0.35+speedRatio*1.5:0.6;
@@ -2800,7 +3384,7 @@ rig.mixer.update(dt);
 }
 };
 drive(playerRig,true);
-for(const npc of npcs)drive(npc.rig,false);
+for(const npc of npcs)drive(npc.rig,false,npc.moveSpeed>0?0.32:0);
 }
 async function loadSharedCharacters(){
 let mod=null;
@@ -2845,7 +3429,7 @@ try{
 const res=await withTimeout(mod.loadEnvGlb(d.file,{targetHeight:d.h}),8000);
 if(res&&res.group){
 res.group.position.set(d.x,0,d.z);res.group.rotation.y=d.rot;
-shadowify(res.group);scene.add(res.group);
+shadowify(res.group);scene.add(res.group);registerLod(res.group,d.x,d.z,d.h>20?230:160);
 addContactShadow(d.x,d.z,(d.box||d.r)*1.25,0.42);
 if(d.box)boxes.push({x:d.x,z:d.z,hx:d.box,hz:d.box});
 else colliders.push({x:d.x,z:d.z,r:d.r});
@@ -2911,27 +3495,40 @@ loadSharedPbr();
 /* 8 秒後先進遊戲：載入提示收起，資產陸續換上（漸進增強） */
 setTimeout(()=>{const e2=$('assetLoad');if(e2)e2.style.display='none';},8000);
 }
-/* ---------- 本層 OGG 配樂串流（城鎮/野外/石門/Boss 切歌淡入淡出） ---------- */
-const MUSIC={started:false,failed:false,cur:'',els:{},vol:0.5,timer:0,
+/* ---------- 本層 OGG 配樂：共用 BgmCrossfader 優先（Discussion #340） ----------
+部署路徑下動態 import ../../shared/audio/bgm-player.js（相對路徑引用、不複製 ogg），
+掛本層專屬四首配樂：town=影鐘鎮、plains=太陽平原、combat=校準石門（搶時）、boss=守晷者。
+共用模組內建切歌防抖與頁籤隱藏暫停；載入失敗/本地預覽 fallback 既有自製切歌淡入淡出，
+再失敗則靜默保留程序合成音效，不白屏、不擋遊戲。 */
+const MUSIC={started:false,failed:false,cur:'',els:{},vol:0.5,timer:0,bgm:null,bgmReady:false,
 tracks:{town:'../../../floors/floor-020/audio/01-shadeclock-town.ogg',
-field:'../../../floors/floor-020/audio/02-sun-plain-field.ogg',
-gate:'../../../floors/floor-020/audio/03-calibration-gate.ogg',
+plains:'../../../floors/floor-020/audio/02-sun-plain-field.ogg',
+combat:'../../../floors/floor-020/audio/03-calibration-gate.ogg',
 boss:'../../../floors/floor-020/audio/04-gnomon-warden.ogg'}};
 function musicZone(){
 if(S.stage===2)return'boss';
-if(S.stage===1)return'gate';
-return(P.x<-50&&P.z>2&&P.z<56)?'town':'field';
+if(S.stage===1)return'combat';
+return(P.x<-50&&P.z>2&&P.z<56)?'town':'plains';
 }
 function applyMusicVolume(){
+/* 共用 BgmCrossfader 靜音 API：setMuted(flag)/setMasterVolume(vol)；
+fallback 自製切歌直接調 element 音量。 */
+if(MUSIC.bgm){
+try{
+if(typeof MUSIC.bgm.setMuted==='function')MUSIC.bgm.setMuted(AU.muted);
+if(typeof MUSIC.bgm.setMasterVolume==='function')MUSIC.bgm.setMasterVolume(MUSIC.vol);
+}catch(e){/* 共用模組音量控制失敗不影響遊戲 */}
+return;
+}
 for(const k in MUSIC.els){
 const el=MUSIC.els[k];
 el.volume=AU.muted?0:MUSIC.vol*(k===MUSIC.cur?1:0);
 }
 }
-function startMusic(){
-if(MUSIC.started||MUSIC.failed)return;MUSIC.started=true;
+function startFallbackMusic(){
 try{
 for(const k in MUSIC.tracks){
+if(MUSIC.els[k])continue;
 const el=new Audio(MUSIC.tracks[k]);
 el.loop=true;el.preload='auto';el.volume=0;
 el.addEventListener('error',()=>{MUSIC.failed=true;},{once:true});
@@ -2943,10 +3540,42 @@ if(p&&p.catch)p.catch(()=>{MUSIC.failed=true;/* fallback 程序合成音效 */})
 applyMusicVolume();
 }catch(e){MUSIC.failed=true;}
 }
+async function startMusic(){
+if(MUSIC.started||MUSIC.failed)return;MUSIC.started=true;
+MUSIC.cur=musicZone();
+/* 先試共用 BgmCrossfader（unlock 綁開始鈕的使用者手勢，符合自動播放政策） */
+try{
+const mod=await withTimeout(import('../../shared/audio/bgm-player.js'),6000);
+if(mod&&typeof mod.BgmCrossfader==='function'){
+const bgm=new mod.BgmCrossfader({tracks:MUSIC.tracks});
+if(bgm&&typeof bgm.play==='function'){
+MUSIC.bgm=bgm;
+if(typeof bgm.unlock==='function')bgm.unlock();
+if(typeof bgm.setMuted==='function')bgm.setMuted(AU.muted);
+if(typeof bgm.setMasterVolume==='function')bgm.setMasterVolume(MUSIC.vol);
+bgm.play(MUSIC.cur,{fadeInMs:2200});
+MUSIC.bgmReady=true;
+return;
+}
+}
+throw new Error('BgmCrossfader unavailable');
+}catch(e){
+MUSIC.bgm=null;MUSIC.bgmReady=false;
+startFallbackMusic(); /* 本地預覽/模組未部署：既有自製切歌 */
+}
+}
 function updateMusic(dt){
 if(!MUSIC.started||MUSIC.failed)return;
 MUSIC.timer-=dt;if(MUSIC.timer>0)return;MUSIC.timer=0.8;
 const zone=musicZone();
+if(MUSIC.bgm){
+if(zone!==MUSIC.cur){
+MUSIC.cur=zone;
+try{MUSIC.bgm.play(zone,{fadeInMs:1400});}
+catch(e){MUSIC.bgm=null;MUSIC.bgmReady=false;startFallbackMusic();}
+}
+return; /* 防抖/淡入淡出/頁籤暫停由共用模組處理 */
+}
 if(zone!==MUSIC.cur){
 const old=MUSIC.els[MUSIC.cur],next=MUSIC.els[zone];
 MUSIC.cur=zone;
@@ -2997,17 +3626,45 @@ composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 }catch(e){composer=null;bloomPass=null;/* fallback 直接渲染，不白屏 */}
 }
+/* 畫質分級（自動自適應與手動設定共用）：
+L0 高：DPR<=1.75、Bloom/管線開、草全量
+L1：降 DPR 1.25、減弱 Bloom
+L2：DPR 1、關 Bloom/電影管線（renderFrame 依 level<2 判斷）
+L3：再減草至 35%、關即時陰影投射（保底可玩） */
+function applyQualityLevel(level){
+QUALITY.level=clamp(level,0,3);
+if(!renderer)return;
+QUALITY.dpr=[1.75,1.25,1,1][QUALITY.level];
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,QUALITY.dpr));
+renderer.setSize(window.innerWidth,window.innerHeight);
+if(composer)composer.setSize(window.innerWidth,window.innerHeight);
+if(bloomPass)bloomPass.strength=QUALITY.level===0?0.42:0.28;
+if(grassMesh&&grassFull>0){
+const frac=[1,1,0.65,0.35][QUALITY.level];
+grassMesh.count=Math.max(60,Math.floor(grassFull*frac));
+}
+if(sunLight){sunLight.castShadow=QUALITY.level<3;
+/* 陰影圖尺寸隨畫質自適應（L2/L3 降 1024 省 fill-rate）；改尺寸須釋放舊 map 重配 */
+const sm=[2048,2048,1024,1024][QUALITY.level];
+if(sunLight.shadow.mapSize.x!==sm){sunLight.shadow.mapSize.set(sm,sm);
+if(sunLight.shadow.map){sunLight.shadow.map.dispose();sunLight.shadow.map=null;}}}
+}
+function applyQualitySetting(setting){
+QUALITY.setting=setting;
+if(setting==='high')applyQualityLevel(0);
+else if(setting==='mid')applyQualityLevel(1);
+else if(setting==='low')applyQualityLevel(2);
+else applyQualityLevel(0); /* auto：從高開始，低 FPS 再依序降級 */
+QUALITY.lowT=0;
+}
 function adaptQuality(fps){
-if(fps<38&&QUALITY.level<2){
+if(QUALITY.setting!=='auto')return; /* 手動畫質不自動降級 */
+if(fps<38&&QUALITY.level<3){
 QUALITY.lowT+=0.5;
 if(QUALITY.lowT>=2){
-QUALITY.level++;QUALITY.lowT=0;
-if(QUALITY.level===1){QUALITY.dpr=1.25;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,QUALITY.dpr));
-if(bloomPass)bloomPass.strength=0.28;}
-if(QUALITY.level===2){QUALITY.dpr=1;
-renderer.setPixelRatio(1);composer=null;}
-renderer.setSize(window.innerWidth,window.innerHeight);
+QUALITY.lowT=0;
+applyQualityLevel(QUALITY.level+1);
+showToast('效能自適應：畫質降至 L'+QUALITY.level);
 }
 }else QUALITY.lowT=Math.max(0,QUALITY.lowT-0.5);
 }
@@ -3032,7 +3689,7 @@ return;
 }
 S.cycle=(S.cycle+dt)%120;
 const sun=sunState(S.cycle);
-if(S.playing&&!S.over){
+if(S.playing&&!S.over&&!TRANSITION.active){
 S.time+=dt;
 updatePlayer(dt);
 updateHeat(dt,sun);
@@ -3041,7 +3698,7 @@ updateGate(dt);
 updateBoss(dt);
 }else{
 updateGateVisualOnly(dt);
-if(S.stage===2)updateBoss(dt);
+if(S.stage===2&&!TRANSITION.active)updateBoss(dt);
 }
 if(S.over&&S.winT>=0){
 S.winT+=dt;
@@ -3050,6 +3707,10 @@ $('overlay').style.display='flex';
 }
 }
 updateNPCs(dt);
+updateLOD(dt);
+updateAudioListener();
+if(S.playing&&!S.over){SAVE.autosaveT+=dt;
+if(SAVE.autosaveT>=10){SAVE.autosaveT=0;saveProgress();}}
 animatePlayerRig(dt);
 updateParticles(dt);
 updateFragments(dt);
@@ -3057,6 +3718,7 @@ updateAmbient(dt);
 updateBeacon(sun);
 updateCamera(dt);
 applySky(S.cycle,sun);
+updateSharedSky(dt,S.cycle);
 updateMusic(dt);
 mapT-=dt;
 if(mapT<=0){mapT=0.12;drawMinimap(sun);}
@@ -3074,9 +3736,17 @@ function startGame(playerId){
 if(S.started)return;
 S.started=true;S.playerId=playerId||'GUEST';
 $('pid').textContent='PLAYER '+S.playerId;
+const d=loadSave();
+AU.muted=!!d.muted;
+syncMuteBtn();
+applyQualitySetting(d.quality||'auto');
+SAVE.pending={stage:d.stage,markIdx:d.markIdx,bossHits:d.bossHits};
+refreshSaveInfo();
 $('intro').style.display='flex';
 updateHUD();updateBossBars();
 loadSharedAssets(); /* LINK START 後漸進載入共用資產，不擋開場卡 */
+loadSharedUi(); /* 共用選單/sao-vfx 漸進載入，失敗 fallback 自製 */
+loadSharedSky(); /* 共用天空 v0.2 夜幕星空，失敗 fallback 程序星空 */
 }
 async function boot(){
 try{
@@ -3096,6 +3766,7 @@ $('errorCard').style.display='flex';
 return;
 }
 setupInput();
+setupMenu();
 initPost();
 buildBossBars();
 updateBossBars();
@@ -3113,5 +3784,6 @@ startGame('GUEST-'+Math.floor(1000+Math.random()*9000));
 }
 boot();
 </script>
+<a id="sao-seo-backlink" href="../../" style="position:fixed;right:12px;bottom:12px;z-index:9999;padding:8px 12px;background:rgba(10,14,24,.85);color:#f5d67b;border:1px solid #c9a227;border-radius:999px;text-decoration:none;font:600 13px/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.45);backdrop-filter:blur(4px)">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>

@@ -1,7 +1,9 @@
+import { berths } from './fishing.js'
+import {workshop} from './assets/materials/workshop.js'
 // Boat coordinates use local +Z toward the stern, Y=0 at the waterline.
 // Shape each hull at its frames. Hardware and planking share a single mesh per vessel.
-export function fleet({ T, scene, texture, twilight }) {
-  const { sin, cos, PI: pi, hypot, abs } = Math,
+export function boatKit({ T, scene, twilight }) {
+  const { sin, cos, PI: pi, abs } = Math,
     tau = 2 * pi
   const indigo = 0x18447b,
     teal = 0x0f7879,
@@ -17,9 +19,7 @@ export function fleet({ T, scene, texture, twilight }) {
     B = new T.Vector3(),
     C = new T.Vector3(),
     D = new T.Vector3()
-  const floats = [],
-    drift = [],
-    sides = [-1, 1]
+  const sides = [-1, 1]
   let xyz = [],
     rgb = [],
     ix = []
@@ -45,6 +45,13 @@ export function fleet({ T, scene, texture, twilight }) {
    if(vColor.g>.56 && vColor.b<.17) diffuseColor.rgb+=vec3(1.,.5,.1)*evening;
   `,
       )
+    workshop(sh,'craft=position;',`
+      bool fabric=vColor.b>.35 && craft.y>.65;
+      vec2 weave=vec2(craft.z+.73*craft.x,craft.y+.21*craft.x);
+      float grain=sampleCraft(weave*(fabric?vec2(2.):vec2(.36,4.)),fabric?3.:4.);
+      diffuseColor.rgb*=1.+strength*.55*grain;
+      bump=grain*.001;
+    `,true)
   }
   function quad(col, a, b, c, d, shade = [1, 1, 1, 1]) {
     const offset = xyz.length / 3,
@@ -284,6 +291,14 @@ export function fleet({ T, scene, texture, twilight }) {
     return build()
   }
 
+  return {skiff, indigo, teal, coral, gold, rope}
+}
+
+export function fleet({ T, scene, texture, twilight }) {
+  const {skiff, indigo, teal, coral, gold, rope} = boatKit({T,scene,twilight})
+  const {sin,cos,PI:pi} = Math
+  const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), D = new T.Vector3()
+  const floats = [], drift = []
   const waterline = -1.12
   // Soft elliptical occlusion, broken wakes and white scallops around the waterline.
   const wash = texture(512, (c, n) => {
@@ -311,17 +326,6 @@ export function fleet({ T, scene, texture, twilight }) {
     polygonOffset: true,
     polygonOffsetFactor: -1,
   })
-  const wake = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-pi / 2), waveMat, 19)
-  wake.frustumCulled = false
-  wake.renderOrder = 3
-  scene.add(wake)
-  const hawser = new T.InstancedMesh(
-    new T.CylinderGeometry(1, 1, 1, 6, 1, true),
-    new T.MeshLambertMaterial({ color: rope }),
-    120,
-  )
-  hawser.frustumCulled = false
-  scene.add(hawser)
   const move = new T.Object3D(),
     up = new T.Vector3(0, 1, 0)
   const docked = [
@@ -336,27 +340,54 @@ export function fleet({ T, scene, texture, twilight }) {
     [21.22, 14.23, 0.31, teal],
     [26.44, 14.18, 0.68, coral],
     // Moored off the Net Wharf pier, lines made fast to its piles.
-    [-56.2, 6.2, 0.05, coral, [-57.9, 1.0, 6.2]],
-    [-56.1, 10.6, -0.08, teal, [-57.9, 1.0, 9.4]],
+    [-34.16, 34, 0.07, coral, [-35.9, 1, 31.7]],
+    [-34.07, 40, -0.05, teal, [-35.9, 1, 38.1]],
+    [-40.98, 35.3, -0.08, indigo, [-39.1, 1, 31.7]],
+    [-30.9, 25.45, 1.52, teal, [-32.9, 1, 27.4]],
   ]
+  docked.push(
+    [-173.6,33.6,1.68,indigo,[-176.8,.5,36.25]],
+    [-168.8,39.8,1.69,coral,[-171.6,.5,38.14]],
+    [-164.1,17.4,.78,teal,[-166.5,.5,18.4]],
+    [-152,18.7,-.48,coral,[-149,.5,16.1]],
+    [-147.3,21.6,-.48,teal,[-148,.5,19.75]],
+    [134.3,171.2,.1,coral,[132.3,.5,169]],
+    [133.9,165.7,-.23,indigo,[132.24,.5,163]],
+    [127.4,168,1.09,teal,[125.5,.5,169.12]],
+    ...berths.map((berth,i)=>[...berth.slice(0,3),[coral,teal,indigo,gold][i%4],berth[3]]),
+  )
   for (let [i, [x, z, yaw, paint, line]] of docked.entries()) {
     const o = skiff(i, paint, false)
     const anchor = line || [4 * Math.round((x - 2.49 * sin(yaw) - 2) / 4) + 2, 0.635, 9.74]
     floats.push({ o, x, z, yaw, anchor })
   }
   for (let [i, [x, z, speed, size, paint]] of [
-    [-39, 41, 0.31, 1.55, indigo],
-    [-21, 32, -0.38, 1.2, coral],
+    [-38, 50, 0.31, 1.55, indigo],
+    [-18, 37, -0.38, 1.2, coral],
     [-9, 59, 0.25, 1.69, teal],
     [8, 39, -0.48, 1.11, gold],
     [29, 53, 0.56, 1.7, indigo],
     [45, 44, -0.26, 1.45, coral],
     [57, 63, 0.41, 1.22, teal],
+    [-87,60,.46,1.68,teal], [-103,93,-.61,1.34,coral], [-146,123,.51,1.49,indigo],
+    [-61,213,.35,1.54,gold], [34,153,-.49,1.32,coral], [75,189,.46,1.7,teal],
+    [96,63,.51,1.31,indigo], [202,93,-.43,1.37,gold], [160,231,.56,1.81,indigo]
   ].entries()) {
     const o = skiff(i, paint, true)
     o.scale.setScalar(size)
     drift.push({ o, x, z, speed, size })
   }
+  const wake = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-pi / 2), waveMat, floats.length + drift.length)
+  wake.frustumCulled = false
+  wake.renderOrder = 3
+  scene.add(wake)
+  const hawser = new T.InstancedMesh(
+    new T.CylinderGeometry(1, 1, 1, 6, 1, true),
+    new T.MeshLambertMaterial({ color: rope }),
+    floats.length * 10,
+  )
+  hawser.frustumCulled = false
+  scene.add(hawser)
   function foam(o, id, t) {
     move.position.copy(o.position)
     move.position.y = waterline + 0.017

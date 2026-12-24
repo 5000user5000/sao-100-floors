@@ -245,8 +245,8 @@ export function entrance({renderer,scene,camera,audio,finish}){
       if(stage==='title'){
         const phase=reduced?0:Math.sin(now*.00021);
         scene.fog.density=.0049;
-        camera.position.set(1+phase*4,19+phase,-24);
-        camera.lookAt(-2,-1,-96);
+        camera.position.set(-5+phase*2,5.2+phase,-43.7);
+        camera.lookAt(0,8.55,-64);
         return;
       }
       const t=(now-started)/1000-landingAt,u=1-(1-sat(t/2.4))**2;

@@ -1,10 +1,11 @@
-// The coastal line crosses the inlet perpendicular to the existing footbridge.
+import {workshop} from './assets/materials/workshop.js'
+import { lampGlass, isLamp } from './assets/materials/palette.js'
+import { valleyRail } from './valley-rail.js'
+import { marketX } from './plaza.js'
 // Metal sections and masonry are baked by span, leaving only the tram in motion.
-export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, noiseField }) {
+export function harbourLine({ T, scene, cyl, ball, rod, cluster, twilight, noiseField, exhibit, form, cityLight }) {
   const { sin, cos, PI: pi } = Math,
     V = T.Vector3
-  const X = 30.7,
-    H = 19.65
   const blue = 0x243949,
     steel = 0x395363,
     edge = 0x668080,
@@ -21,13 +22,18 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
     side: T.DoubleSide,
   })
   metal.onBeforeCompile = (sh) => {
+    workshop(sh,'craft=position;',`
+      float grain=sampleCraft((craft.zy+craft.x*vec2(.57,.86))*1.5,vColor.r>vColor.b*1.5?1.:0.);
+      diffuseColor.rgb*=1.+strength*.54*grain*(1.-lampLit);
+      bump=grain*.0009;
+    `,true)
     sh.uniforms.patinaMap = { value: noiseField }
     sh.uniforms.evening = twilight
     sh.vertexShader =
-      'varying vec3 metalPoint;\n' +
-      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n metalPoint=position;')
+      'attribute float lit;varying float lampLit;varying vec3 metalPoint,metalSite;\n' +
+      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n metalPoint=position;lampLit=lit;metalSite=(modelMatrix*vec4(position,1.)).xyz;')
     sh.fragmentShader =
-      'varying vec3 metalPoint;uniform sampler2D patinaMap;uniform float evening;\n' +
+      'varying float lampLit;varying vec3 metalPoint,metalSite;uniform sampler2D patinaMap;uniform float evening;\n' +
       sh.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -41,19 +47,23 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
         .replace(
           '#include <opaque_fragment>',
           `
- if(vColor.r>.95 && vColor.g>.59 && vColor.b<.5)
+ if(lampLit>.5)
  outgoingLight+=vec3(1.,.57,.18)*(.48+1.58*evening);
  #include <opaque_fragment>`,
         )
+    // Stations, tracks and trams take the same street light as the houses.
+    cityLight?.apply(sh, 'metalSite', twilight, true)
   }
   let positions = [],
     colors = [],
+    lit = [],
     indices = []
   const rgb = new T.Color()
   function vertex(v, tint, f) {
     positions.push(v.x, v.y, v.z)
     rgb.set(tint)
     colors.push(rgb.r * f, rgb.g * f, rgb.b * f)
+    lit.push(isLamp(tint) ? 1 : 0)
   }
   function panel(a, b, c, d, tint, shade = 1) {
     const n = positions.length / 3
@@ -67,13 +77,16 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
     geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    geometry.setAttribute('lit', new T.Float32BufferAttribute(lit, 1))
     geometry.setIndex(indices)
+    geometry.userData.structure='rail'
     geometry.computeVertexNormals()
     const mesh = new T.Mesh(geometry, metal)
     mesh.receiveShadow = true
     parent.add(mesh)
     positions = []
     colors = []
+    lit = []
     indices = []
     return mesh
   }
@@ -106,9 +119,6 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
       prev = corners
     }
   }
-  function beam(a, b, w, d, c) {
-    strip((t) => a.clone().lerp(b, t), w, d, c, 1)
-  }
   function disc(x, y, z, r, w, c, n = 12) {
     strip((t) => new V(x, y + r * sin(t * 2 * pi), z + r * cos(t * 2 * pi)), w, w * 1.3, c, n)
   }
@@ -120,256 +130,17 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
       panel(pt(-1, -1, s), pt(1, -1, s), pt(1, 1, s), pt(-1, 1, s), c, 0.91)
     }
   }
-  const spans = [-32, 0.86, 42.4, 76.8]
-  for (const z of spans) {
-    // Fluted masonry plinth with two pairs of wrought iron uprights.
-    for (let row = 0; row < 14; row++) {
-      const s = 1.98 - 0.032 * row
-      for (let i = 0; i < 4; i++) {
-        const d = (i - 1.5) * s * 0.5
-        block(
-          X + d,
-          -1.24 + row * 0.325,
-          z,
-          s * 0.499,
-          0.319,
-          s * 1.82 + (random() - 0.5) * 0.047,
-          choose([0xbe9970, 0xd6b893, 0xc9aa8b, 0xbfa795]),
-        )
-      }
-    }
-    for (const [y, w, h, d, c] of [
-      [0.14, 4, 0.23, 3.72, shadow],
-      [0.39, 3.89, 0.21, 3.58, brass],
-      [3.06, 3.75, 0.27, 3.44, blue],
-      [3.24, 3.53, 0.13, 3.28, brass],
-      [3.57, 3.36, 0.59, 2.94, steel],
-      [3.9, 3.47, 0.13, 3.12, brass],
-    ])
-      block(X, y, z, w, h, d, c)
-    for (const side of [-1, 1]) {
-      const x = X + side * 1.29
-      for (let k of [-1, 1]) {
-        block(x, 11.3, z + k * 0.77, 0.47, 14.93, 0.44, blue)
-        block(x + 0.237 * side, 11.28, z + k * 0.77, 0.05, 14.91, 0.16, edge)
-      }
-      for (let j = 0; j < 7; j++) {
-        const y = 4 + j * 2.09
-        for (const s of [-1, 1])
-          beam(new V(x, y, z + s * 0.65), new V(x, y + 2.06, z - s * 0.65), 0.121, 0.11, steel)
-        block(x, y, z, 0.62, 0.152, 2.12, brass)
-        disc(x + 0.1 * side, y + 1.04, z, 0.26, 0.092, brass)
-      }
-      for (let j = 0; j < 5; j++) {
-        const y = 4.1 + j * 2.96
-        block(X, y, z, 2.75, 0.21, 1.71, steel)
-        rod([x, y, z], [X - side * 1.29, y + 2.94, z], 0.094, edge)
-      }
-    }
-    for (let k of [-1, 1]) {
-      block(X, 18.16, z + k * 0.65, 3.94, 0.26, 1.3, steel)
-      block(X, 18.35, z + k * 0.65, 3.88, 0.1, 1.39, brass)
-    }
-    if (z > 40) {
-      for (let j = 0; j < 18; j++) {
-        const a = (pi * j) / 9
-        cluster(
-          j % 3 ? 'grove' : 'pink',
-          X + 1.83 * sin(a),
-          3.32 + random() * 0.45,
-          z + 1.66 * cos(a),
-          1.61,
-          1.87,
-          a,
-          0.12,
-        )
-      }
-    }
-    bake()
-  }
-  for (let i = 0; i < spans.length - 1; i++) {
-    const begin = spans[i],
-      length = spans[i + 1] - begin,
-      mid = begin + length / 2
-    const run = length * 0.5 - 0.74,
-      rise = 12.53
-    block(X, H - 0.25, mid, 3.47, 0.34, length, blue)
-    for (let j = 0; j < 36; j++) {
-      const z = begin + (length * (j + 0.5)) / 36
-      block(X, H - 0.84, z, 3.29, 0.18, 0.14, steel)
-      block(X, H - 0.01, z, 2.12, 0.14, 0.21, 0x795039)
-    }
-    for (const s of [-1, 1]) {
-      const x = X + 1.49 * s
-      const point = (z, y, u = 0) => new V(x + s * u, y, z)
-      const arc = (t, d = 0, u = 0) => point(mid - run * cos(t * pi), 5.3 + (rise + d) * sin(pi * t), u)
-      strip((t) => arc(t), 0.52, 0.41, blue, 56)
-      strip((t) => arc(t, -0.24, 0.04), 0.084, 0.61, edge, 56)
-      strip((t) => arc(t, 0.21, 0.05), 0.105, 0.51, brass, 56)
-      strip((t) => arc(t, -0.62, 0.04), 0.083, 0.16, brass, 56)
-      for (let j = 0; j < 44; j++) beam(arc(j / 44, -0.64), arc((j + 0.65) / 44, -0.2), 0.074, 0.09, steel)
-      for (let j = 0; j < 25; j++) {
-        const p = arc((j + 0.5) / 25, -0.14)
-        if (s === -1) block(X, p.y, p.z, 2.84, 0.21, 0.23, steel)
-        block(p.x + 0.24 * s, p.y + 0.18, p.z, 0.075, 0.13, 0.13, brass)
-      }
-      for (let side of [-1, 1]) {
-        const foot = mid + side * run
-        for (const v of [0, 0.4, 1])
-          strip(
-            (t) => point(foot - side * (0.04 + (3.21 + v * 2.82) * t * t), 5.35 + 12.5 * t),
-            0.152,
-            0.218,
-            v === 0.4 ? brass : steel,
-            18,
-          )
-        for (let k = 0; k < 8; k++) {
-          const a = 0.21 + k * 0.145
-          const z = mid + side * run * cos(a)
-          const bottom = 5.3 + rise * sin(a)
-          beam(point(z, bottom + 0.06), point(z, 18.32), 0.139, 0.172, steel)
-          const r = Math.min(0.88, (18.24 - bottom) * 0.236, run * (cos(a) - cos(a + 0.145)) * 0.342)
-          if (r > 0.11) {
-            const h = 18.06 - r
-            const centre = z - side * (r + 0.103)
-            for (const dir of [-1, 1]) {
-              beam(
-                point(centre, h + dir * r * 0.6, 0.113),
-                point(centre, dir > 0 ? 18.3 : h - r, 0.113),
-                0.037,
-                0.14,
-                steel,
-              )
-            }
-            disc(x + s * 0.06, h, z - side * (r + 0.103), r, 0.081, edge, 16)
-            disc(x + s * 0.14, h, z - side * (r + 0.103), r * 0.64, 0.054, brass, 14)
-            beam(point(z, bottom + 0.02), point(z - side * 1.32 * r, h - r), 0.086, 0.11, steel)
-          }
-        }
-      }
-      for (const [y, w, h, c] of [
-        [18.32, 0.45, 0.24, blue],
-        [18.49, 0.49, 0.094, brass],
-        [19.16, 0.44, 0.18, blue],
-        [19.49, 0.54, 0.09, edge],
-        [19.68, 0.13, 0.07, brass],
-        [20.07, 0.08, 0.062, steel],
-        [20.35, 0.112, 0.096, brass],
-      ])
-        block(x, y, mid, w, h, length, c)
-      for (let j = 0; j < 36; j++) {
-        const z = begin + (j * length) / 36
-        beam(point(z, 18.47), point(z + length / 72, 19.13), 0.11, 0.14, steel)
-        beam(point(z + length / 72, 19.13), point(z + length / 36, 18.47), 0.11, 0.14, steel)
-        block(x, 19.9, z, 0.084, 1.05, 0.077, steel)
-        if (j % 6 === 0) {
-          block(x, 20.44, z, 0.146, 0.27, 0.145, brass)
-          block(x, 20.72, z, 0.163, 0.31, 0.163, 0xffdc8a)
-          block(x, 20.92, z, 0.256, 0.113, 0.256, blue)
-        }
-      }
-      block(X + s * 0.62, H + 0.13, mid, 0.093, 0.124, length, edge)
-    }
-    bake()
-  }
-
-  // Two shaded terminal platforms. Both ends of the line have a boarding side
-  // and buffer stops, and the car eases to a complete stop before reversing.
-  for (let end of [-1, 1]) {
-    const z = end < 0 ? spans[0] : spans[3],
-      center = z - end * 6.5
-    block(X, H - 0.24, center, 6.5, 0.48, 13.3, steel)
-    for (let side of [-1, 1]) {
-      const x = X + side * 2.61
-      block(x, H + 0.26, center, 1.46, 0.54, 13.27, 0xcdab76)
-      block(x, H + 0.55, center, 1.46, 0.047, 13.27, 0xf9e1ad)
-      for (let k = 0; k <= 6; k++) {
-        const p = z - end * (0.17 + k * 2.1)
-        block(x, H + 2.08, p, 0.12, 3.44, 0.12, blue)
-        block(x, H + 0.83, p, 0.26, 0.64, 0.26, brass)
-        beam(new V(x, H + 2.81, p), new V(x, H + 3.74, p + 0.89), 0.096, 0.11, steel)
-        beam(new V(x, H + 2.81, p), new V(x, H + 3.74, p - 0.89), 0.096, 0.11, steel)
-      }
-      block(x, H + 3.78, center, 0.36, 0.23, 13.42, brass)
-      const eave = (k, u) => new V(X + side * 3.41 * k, H + 4.83 - 0.94 * k, center + u)
-      panel(eave(0, -6.8), eave(0, 6.8), eave(1, 6.8), eave(1, -6.8), oxide)
-      for (let j = 0; j < 23; j++) {
-        const u = (j - 11) * 0.61
-        rod(eave(0, u).toArray(), eave(1, u).toArray(), 0.053, steel)
-      }
-    }
-    block(X, H + 4.83, center, 0.34, 0.23, 13.71, brass)
-    block(X, H + 0.54, z, 0.29, 1.1, 0.3, blue)
-    block(X, H + 0.91, z, 2.26, 0.25, 0.23, 0xab3c26)
-    if (end < 0) {
-      for (let j = 0; j < 3; j++) {
-        const y = 11.16 + 3.02 * j
-        block(X, y - 0.03, center + 6.82, 5.84, 0.32, 0.41, 0xe1bd89)
-        for (let dx of [-1.81, 0, 1.81]) {
-          block(X + dx, y + 1.34, center + 6.72, 1.44, 2.26, 0.14, 0xffe4ba)
-          block(X + dx, y + 1.34, center + 6.81, 1.12, 1.9, 0.11, blue)
-          block(X + dx, y + 1.34, center + 6.88, 0.07, 1.9, 0.09, brass)
-          block(X + dx, y + 1.49, center + 6.88, 1.18, 0.07, 0.08, brass)
-          cluster('pink', X + dx, y + 0.42, center + 6.96, 1.64, 0.92, 0, 0)
-        }
-      }
-
-      for (let j = -1; j <= 1; j++) {
-        const u = center + j * 4.51
-        block(X, 14.43, u, 5.52, 9.64, 3.77, 0xdbb991)
-        for (const side of [-1, 1]) {
-          for (let y of [12.6, 15.5, 18.32]) {
-            block(X + 2.81 * side, y, u, 0.3, 0.22, 4.03, 0xeec995)
-            block(X + 2.78 * side, y - 1.19, u, 0.12, 1.62, 1.42, blue)
-            block(X + 2.88 * side, y - 1.19, u, 0.04, 1.63, 0.09, brass)
-          }
-        }
-      }
-    }
-    if (end > 0) {
-      // A service tower connects the south platform to its stone landing.
-      cyl(X, 8.68, z - 1.81, 3.1, 21, 0xd7bea1)
-      for (let h = 1.4; h < 19; h += 3.28) {
-        cyl(X, h, z - 1.81, 3.31, 0.19, blue)
-        cyl(X, h + 0.14, z - 1.81, 3.37, 0.095, brass)
-        cyl(X, h - 0.26, z - 1.81, 3.18, 0.19, 0xf6dcad)
-        for (let a = 0; a < 10; a++) {
-          const theta = a * 0.2 * pi
-          const pane = (r, dy, w, height, tint, u = 0) =>
-            box(
-              tint,
-              X + r * sin(theta) + u * cos(theta),
-              h + dy,
-              z - 1.81 + r * cos(theta) - u * sin(theta),
-              w,
-              height,
-              0.15,
-              0,
-              theta,
-            )
-          pane(3.065, 1.49, 1.21, 1.96, 0xf2d2a2)
-          pane(3.132, 1.49, 0.94, 1.67, blue)
-          pane(3.18, 0.566, 1.342, 0.139, 0xffe8bf)
-          pane(3.203, 1.64, 0.96, 0.061, brass)
-          pane(3.224, 1.49, 0.05, 1.63, 0xe1b879)
-          for (let s of [-1, 1]) pane(3.12, 1.49, 0.24, 1.68, oxide, s * 0.63)
-          if ((a + Math.floor(h)) % 3 === 1)
-            cluster('pink', X + 3.38 * sin(theta), h + 0.77, z - 1.81 + 3.38 * cos(theta), 1.5, 1.04, theta, 0.02)
-        }
-      }
-      cyl(X, -0.35, z - 1.81, 4.35, 2.7, 0xb59571)
-    }
-    bake()
-  }
+  if (exhibit && exhibit !== 'tram')
+    return valleyRail({T,scene,panel,bake,exhibit,form})
   // A ventilated clerestory, timber framing, recessed end doors, couplers
   // and individual sash lights follow each carriage as a single rigid mesh.
   const tram = new T.Group()
   scene.add(tram)
   for (let k = -1; k <= 1; k++) {
-    const z = 3.98 * k
+    const z = exhibit ? 3.98 * k : 0
     block(0, 0.45, z, 1.57, 0.34, 3.81, shadow)
     block(0, 1.46, z, 1.91, 1.81, 3.74, 0xa63823)
-    block(0, 1.82, z, 1.958, 1.14, 3.78, 0xffde9f)
+    block(0, 1.82, z, 1.958, 1.14, 3.78, lampGlass(0xffde9f))
     block(0, 2.424, z, 2.11, 0.082, 3.91, brass)
     block(0, 2.521, z, 2.19, 0.137, 3.95, blue)
     block(0, 2.653, z, 1.63, 0.147, 3.68, oxide)
@@ -388,7 +159,7 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
         block(s * 1.013, 1.79, u, 0.044, 0.731, 0.531, 0x18354a)
         block(s * 1.028, 2.03, u, 0.023, 0.149, 0.519, 0x366476)
         block(s * 1.032, 1.927, u, 0.031, 0.042, 0.575, brass)
-        block(s * 1.031, 2.21, u, 0.037, 0.096, 0.521, 0xffd685)
+        block(s * 1.031, 2.21, u, 0.037, 0.096, 0.521, lampGlass(0xffd685))
         block(s * 1.019, 1.345, u, 0.057, 0.066, 0.628, 0x844827)
         if (!door) {
           block(s * 0.97, 0.945, u, 0.045, 0.406, 0.603, 0x6b251e)
@@ -406,7 +177,7 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
         block(0.61 * s, 1.814, tip, 0.51, 0.91, 0.064, blue)
         block(0.61 * s, 1.994, tip + end * 0.043, 0.499, 0.048, 0.042, brass)
         block(0.621 * s, 0.926, tip, 0.41, 0.337, 0.062, 0x77281b)
-        block(0.621 * s, 0.973, tip + 0.034 * end, 0.194, 0.194, 0.051, 0xffe290)
+        block(0.621 * s, 0.973, tip + 0.034 * end, 0.194, 0.194, 0.051, lampGlass(0xffe290))
         block(0.927 * s, 1.484, tip, 0.047, 1.823, 0.071, brass)
         disc(0.814 * s, 0.402, z + end * 1.24, 0.191, 0.131, shadow)
         disc(0.893 * s, 0.402, z + end * 1.24, 0.102, 0.052, edge)
@@ -419,12 +190,14 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
       block(0, 1.781, tip + end * 0.041, 0.514, 0.842, 0.053, shadow)
       block(0, 1.006, tip + end * 0.049, 0.479, 0.46, 0.061, 0xba562b)
       block(0, 2.33, tip + end * 0.052, 0.73, 0.213, 0.048, blue)
-      block(0, 2.337, tip + end * 0.083, 0.39, 0.081, 0.031, 0xffd685)
+      block(0, 2.337, tip + end * 0.083, 0.39, 0.081, 0.031, lampGlass(0xffd685))
       block(0, 0.566, tip, 1.93, 0.152, 0.092, steel)
       block(0, 0.41, tip, 0.263, 0.21, 0.202, blue)
     }
+    bake(tram)
   }
-  bake(tram)
+  if (exhibit === 'tram') return
+  const animateLine = valleyRail({ T, scene, panel, bake, cars: tram.children })
   // Flat-cut quay stones have irregular joints, salt-darkened footings and deep
   // recesses just beneath the coping. Keep the gap at the landing and causeway.
   for (let j = 0; j < 4; j++) {
@@ -447,7 +220,7 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
     const cloth = [0xd99a47, 0xb86340, 0x3a817b, 0xce8a43][stall]
     const dip = 0.117 + random() * 0.074
     const shape = (u, v) => {
-      const x = 9 + 4 * stall + 0.4 * u
+      const x = marketX(9) + 4 * stall + 0.4 * u
       const fold = 0.021 * cos(pi * u * 2) + 0.006 * cos(pi * u * 4) + 0.008 * sin(11 * u)
       const sag = dip * sin((pi * u) / 10)
       return new V(x, 3.54 - 0.774 * v - 0.164 * sin(v * pi) - sag * v + fold * (0.4 + 0.6 * v), 1.445 + 1.84 * v)
@@ -474,8 +247,8 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
       }
     }
     for (let k of [0, 10])
-      panel(shape(k, 0), shape(k, 1), hem(k, 0.86), new V(9 + stall * 4 + 0.4 * k, 3.31, 1.445), cloth)
-    const x = 11 + stall * 4
+      panel(shape(k, 0), shape(k, 1), hem(k, 0.86), new V(marketX(9) + stall * 4 + 0.4 * k, 3.31, 1.445), cloth)
+    const x = marketX(11) + stall * 4
     // Hanging sets of produce with different silhouettes between the stalls.
     for (let col of [-1, 1]) {
       const u = x + 1.38 * col
@@ -523,7 +296,7 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
   clothMesh.castShadow = true
   // Gilded fretwork and small rain gutters on the barrel vault.
   for (let k = 0; k < 8; k++) {
-    const x = 10 + k * 2
+    const x = marketX(10) + k * 2
     for (const side of [-1, 1]) {
       const z = -3 + side * 4.51
       block(x, 3.62, z, 2.03, 0.095, 0.19, brass)
@@ -658,7 +431,7 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
   }
   planter(4.43, 9.48, 1.01, 1, true)
   planter(-4.15, 9.55, 1.13, -1)
-  planter(20.12, 9.52, 0.89, -1)
+  planter(19.6, 9.48, 0.89, -1)
   const leaves = bake()
   leaves.castShadow = true
 
@@ -746,13 +519,6 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
       joint.rotation.set(0.073 * gust, -0.82, 0.046 * sin(t * 2 + i))
       pendant.rotation.set(0.19 + 0.27 * gust, 0.18 * sin(t * 2.3 + i), 0.098 * sin(t * 1.8 + i))
     }
-    const phase = ((t - 4.05) * pi) / 36
-    const f = T.MathUtils.clamp(1.03 * sin(phase), -1, 1)
-    const travel = f * (1.5 - 0.5 * f * f)
-    tram.position.set(
-      X,
-      H + 0.048 + 0.007 * cos(t * 12) * (1 - travel * travel),
-      0.5 * (spans[0] + spans[3]) + 0.5 * (spans[3] - spans[0] - 14) * travel,
-    )
+    return animateLine(t)
   }
 }

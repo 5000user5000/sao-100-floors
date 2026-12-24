@@ -1,3 +1,4 @@
+import { cafeX, marketX } from './plaza.js'
 // Local +Z points towards the nose. All dimensions are in metres before scaling.
 // A small hashing generator, so neighbouring cats do not draw related numbers.
 export function mulberry(seed) {
@@ -9,77 +10,64 @@ export function mulberry(seed) {
   }
 }
 
-export function coastalCats({ T, scene, cam, texture, flat, rnd, walkable = () => true }) {
+// Ground bounds [west, east, north, south] are clear of furniture. The only
+// excursions outside them are reversible jumps from a designated approach.
+// Seats match town.bench / chair, the portal's top step and the pier's rope coil.
+function bench(x, side) {
+  return { from: [x + side * 1.65, 8.34], to: [x, 8.34, 0.468], clearance: 0.58, facing: -side * 1.1, view: -side * 0.32 }
+}
+function chair(x, side) {
+  return { from: [x, 0.35 + side * 1.58], to: [x, 0.35, 0.6], clearance: 0.48, facing: side > 0 ? 0 : Math.PI, view: side > 0 ? 0.45 : 2.65 }
+}
+function stairs(x) {
+  return { from: [x, -4.86], to: [x, -6.96, 0.69], clearance: 0.35, facing: Math.sign(x) * 0.36, view: Math.sign(x) * 0.8 }
+}
+export const residents = [
+  ['潮尾', 'Tide', '看船椅', 'Harbour bench', [0.6, 4.48, 5.1, 8.47], bench(6, -1)],
+  ['白桃', 'Peach', '浪紋廣場東側', 'East mosaic', [1.4, 5.9, 0.4, 4.3]],
+  ['泡芙', 'Puff', '咖啡屋東座', 'East terrace', [cafeX(-14.7), cafeX(-9.5), 1.9, 4.6], chair(cafeX(-11.58), 1)],
+  ['月光', 'Luna', '轉移門東階', 'East gate steps', [0.65, 3.7, -4.91, -0.6], stairs(1.28)],
+  ['橘皮', 'Zest', '西岸長椅', 'West bench', [-5.5, -0.5, 5, 8.46], bench(-7, 1)],
+  ['茉莉', 'Jasmine', '市集東椅', 'Market bench', [18.2, 22.52, 4.3, 8.55], bench(24, -1)],
+  ['海鹽', 'Salt', '香料走廊', 'Spice aisle', [marketX(9.6), marketX(16.5), -3.6, -2.3]],
+  ['石墨', 'Slate', '咖啡屋西座', 'West terrace', [cafeX(-20.9), cafeX(-15.65), 1.9, 4.8], chair(cafeX(-20.42), 1)],
+  ['鮮奶', 'Milk', '遮陽傘下', 'Parasol seat', [cafeX(-16.1), cafeX(-14.1), -5.8, -1.18], chair(cafeX(-14.42), -1)],
+  ['小麥', 'Wheat', '檸檬港灣', 'Lemon quay', [12.4, 16.1, 4.8, 8.65]],
+  ['墨豆', 'Bean', '花攤小徑', 'Florist walk', [16.5, 20.2, 4.4, 6.8]],
+  ['雲朵', 'Cloud', '轉移門西階', 'West gate steps', [-3.8, -0.6, -4.91, -0.6], stairs(-1.32)],
+  ['珍珠', 'Pearl', '花岸長椅', 'Garden bench', [-21.5, -16.5, 5.65, 8.55], bench(-23, 1)],
+  ['紙船', 'Skiff', '麵包走廊', 'Baker’s aisle', [marketX(17.5), marketX(24.4), -3.6, -2.3]],
+  ['杏桃', 'Apricot', '浪紋廣場西側', 'West mosaic', [-5.5, 0.45, 0.55, 4.25]],
+  ['雪糕', 'Snow', '棧橋木桶', 'Pier keg', [-0.32, 1.12, 16.6, 21.6],
+    { from: [0.34, 18.7], to: [-1.26, 18.7, 1.301], clearance: 0.36, facing: -0.48, view: 0.29 }],
+].map(([name, en, area, areaEn, bounds, perch]) => ({ name, en, area, areaEn, bounds, perch }))
+
+export const catActions = {
+  jump: ['跳躍', 'Jump'], walk: ['散步', 'Walk'], trot: ['小跑', 'Trot'], pounce: ['撲蝶', 'Pounce'],
+  groom: ['洗臉', 'Groom'], stretch: ['伸展', 'Stretch'], sniff: ['嗅聞', 'Sniff'], sit: ['坐下', 'Sit'],
+  loaf: ['趴睡', 'Loaf'], look: ['張望', 'Look around'], stand: ['站立', 'Stand'],
+}
+
+export function coastalCats({ T, scene, cam, rnd = mulberry(41), walkable = () => true }) {
   const { sin, cos, PI: pi } = Math,
     V = T.Vector3
   const { clamp, lerp, smoothstep, euclideanModulo: mod } = T.MathUtils
-  let shadow = texture(128, (c) => {
-    let g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
-    g.addColorStop(0, '#482913aa')
-    g.addColorStop(1, '#48291300')
-    c.fillStyle = g
-    c.fillRect(0, 0, 128, 128)
-  })
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 128
+  const ctx = canvas.getContext('2d')
+  const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+  gradient.addColorStop(0, '#482913aa')
+  gradient.addColorStop(1, '#48291300')
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, 128, 128)
+  const shadow = new T.CanvasTexture(canvas)
+  shadow.colorSpace = T.SRGBColorSpace
   // A shared feline rig. Coordinates use metres; local +Z is the nose.
   const cats = [],
     coats = [
       0xfffaf4, 0xfffdf5, 0xfaf6ee, 0xfffbf4, 0xe39952, 0xfffefe, 0xf5f4eb, 0x9297a0, 0xfffef7, 0xfffaf4, 0x443f4b,
       0xfffdf6, 0xfafaff, 0xfff9ef, 0xe7a155, 0xfffefa,
     ]
-  const paths = [
-    [-3.94, 5, 3.15, 5.8],
-    [2, 3, 5, 1],
-    [-11.34, 2.4, -9.3, 1.9],
-    [5, -2, 1, -3],
-    [-5.84, 6.83, -15, 7],
-    [14, 5.36, 21, 6],
-    [16, -3, 10, -3],
-    [-20, 4.96, -13, 4.96],
-    [-16, -4, -16, -6],
-    [11, 7.7, 17, 8],
-    [7, 7, 11, 6],
-    [-4, -3, -4, 1],
-    [-18, 6, -21.76, 7],
-    [23, -3, 19, -3],
-    [-2, 2, 2, 0.4],
-    [-0.14, 16.82, 0.65, 22.13],
-  ]
-  const catNames = [
-    '潮尾',
-    '白桃',
-    '泡芙',
-    '月光',
-    '橘皮',
-    '茉莉',
-    '海鹽',
-    '石墨',
-    '鮮奶',
-    '小麥',
-    '墨豆',
-    '雲朵',
-    '珍珠',
-    '紙船',
-    '杏桃',
-    '雪糕',
-  ]
-  const catEnglish = [
-    'Tide',
-    'Peach',
-    'Puff',
-    'Luna',
-    'Zest',
-    'Jasmine',
-    'Salt',
-    'Slate',
-    'Milk',
-    'Wheat',
-    'Bean',
-    'Cloud',
-    'Pearl',
-    'Skiff',
-    'Apricot',
-    'Snow',
-  ]
   const iris = [0xd89935, 0x66b4b5, 0x96b55b, 0x5ea1c3]
 
   // Paint in the undeformed surface coordinates. Stripes follow the skin even at grazing angles.
@@ -326,12 +314,34 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd, walkable = () =
     scene.add(skin)
     return skin
   }
-  function deform(cat, mesh) {
-    const { body, legs, root } = cat,
-      geo = mesh.geometry
+  // Same area-weighted result as computeVertexNormals(), without a method call
+  // per component. Every visible cat needs this whenever its skin moves.
+  function relight(geo) {
+    const p = geo.attributes.position.array, n = geo.attributes.normal.array, ix = geo.index.array
+    n.fill(0)
+    for (let i = 0; i < ix.length; i += 3) {
+      const a = 3 * ix[i], b = 3 * ix[i + 1], c = 3 * ix[i + 2]
+      const ux = p[c] - p[b], uy = p[c + 1] - p[b + 1], uz = p[c + 2] - p[b + 2]
+      const vx = p[a] - p[b], vy = p[a + 1] - p[b + 1], vz = p[a + 2] - p[b + 2]
+      const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx
+      n[a] += x; n[a + 1] += y; n[a + 2] += z
+      n[b] += x; n[b + 1] += y; n[b + 2] += z
+      n[c] += x; n[c + 1] += y; n[c + 2] += z
+    }
+    for (let i = 0; i < n.length; i += 3) {
+      const l = Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1
+      n[i] /= l; n[i + 1] /= l; n[i + 2] /= l
+    }
+    geo.attributes.normal.needsUpdate = true
+  }
+  function follow(mesh, root) {
     mesh.position.copy(root.position)
     mesh.rotation.copy(root.rotation)
     mesh.scale.copy(root.scale)
+  }
+  function deform(cat, mesh) {
+    const { body, legs } = cat,
+      geo = mesh.geometry
     const target = geo.attributes.position,
       bind = geo.attributes.rest
     const dy = body.position.y - 0.239,
@@ -366,7 +376,7 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd, walkable = () =
       )
     }
     target.needsUpdate = true
-    geo.computeVertexNormals()
+    relight(geo)
   }
 
   function earShell(side) {
@@ -408,7 +418,7 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd, walkable = () =
   })
   // Shape the bridge, whisker pads, cheekbones and chin directly in the facial
   // surface. All markings use the same coordinates, including the little mouth.
-  const skull = loft(108, 73, (t, a) => {
+  function headSurface(t, a) {
     const b = (t - 0.5) * pi * 0.99997,
       v = sin(b),
       r = cos(b)
@@ -424,7 +434,11 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd, walkable = () =
     const forehead = 0.006 * bump(0.012, 0.042, 0.082, 0.06)
     const z = -0.118 * r * sin(a) + front * (bridge + muzzle + chin + sockets + forehead)
     return [x, y, z]
-  })
+  }
+  // The gallery and close-ups retain the full facial relief. Sample the same
+  // surface more sparsely beyond the existing whisker/eye detail cutoff.
+  const skull = loft(108, 73, headSurface)
+  const distantSkull = loft(28, 19, headSurface)
   const details = `
  vec2 cheekUV=vec2(abs(furPoint.x),furPoint.y);
  float mask=smoothstep(.032,.085,furPoint.z);
@@ -532,60 +546,45 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd, walkable = () =
       f = (d - a.d) / (b.d - a.d)
     return { x: lerp(a.x, b.x, f), z: lerp(a.z, b.z, f), yaw: lerp(a.yaw, b.yaw, f) }
   }
-  // Pick a reachable spot in the cat's home ground and lay a smooth curve to it from its
-  // current heading. Every few centimetres of the curve must be open ground.
-  function planWalk(cat) {
-    const R = cat.rand,
-      { home, size } = cat
+  // The approach is steerable, the leap is not. Clip the Bezier control
+  // point to the territory so the entire walk stays inside its rectangle.
+  function planWalk(cat, target) {
+    const R = cat.rand, { size, home } = cat
+    const [west, east, north, south] = home.bounds
     const here = trailPose(cat, cat.travel)
-    for (let tries = 0; tries < 40; tries++) {
-      const a = R() * 2 * pi,
-        r = Math.sqrt(R()) * home.r
-      const tx = home.x + cos(a) * r,
-        tz = home.z + sin(a) * r
+    for (let tries = 0; tries < 24; tries++) {
+      const [tx, tz] = target || [lerp(west, east, R()), lerp(north, south, R())]
       const L = Math.hypot(tx - here.x, tz - here.z)
-      if (L < 1 || L > 6.5) continue
-      if (cats.some((o) => o !== cat && Math.hypot(o.goal[0] - tx, o.goal[1] - tz) < 1)) continue
-      // A wide, easy curve first; in tight spots the cat turns more sharply instead.
-      const k = (tries % 2 ? 0.22 : Math.min(1.2, L * 0.5)) * size,
-        cx = here.x + sin(here.yaw) * k,
-        cz = here.z + cos(here.yaw) * k
-      const n = Math.ceil(L / 0.05) + 10,
-        points = []
-      let open = true
-      for (let j = 1; j <= n && open; j++) {
-        const u = j / n,
-          w = 1 - u
-        const x = w * w * here.x + 2 * w * u * cx + u * u * tx,
-          z = w * w * here.z + 2 * w * u * cz + u * u * tz
-        // Test the centre line and both flanks, so the body does not clip a corner.
-        if (j > 1) {
-          const [px, pz] = points[points.length - 1],
-            l = Math.hypot(x - px, z - pz) || 1,
-            sx = ((z - pz) / l) * 0.15 * size,
-            sz = (-(x - px) / l) * 0.15 * size
-          if (!walkable(x, z) || !walkable(x + sx, z + sz) || !walkable(x - sx, z - sz)) open = false
-        }
-        points.push([x, z])
+      if (!target && (L < 1.25 || L > 4.2)) continue
+      if (L < 0.02) return false
+      const heading = Math.atan2(tx - here.x, tz - here.z)
+      const yaw = heading + clamp(wrap(here.yaw - heading), -0.9, 0.9)
+      const k = tries < 8 ? Math.min(0.85, L * 0.45) : 0
+      const cx = clamp(here.x + sin(yaw) * k, west, east)
+      const cz = clamp(here.z + cos(yaw) * k, north, south)
+      const n = Math.ceil(L / 0.05) + 6
+      const trail = [{ ...here, d: cat.travel, yaw }]
+      for (let j = 1; j <= n; j++) {
+        const u = j / n, w = 1 - u
+        const x = w * w * here.x + 2 * w * u * cx + u * u * tx
+        const z = w * w * here.z + 2 * w * u * cz + u * u * tz
+        const prev = trail[trail.length - 1]
+        const dx = x - prev.x, dz = z - prev.z, step = Math.hypot(dx, dz)
+        if (step < 1e-6) continue
+        const sx = dz / step * 0.15 * size, sz = -dx / step * 0.15 * size
+        if (!walkable(x, z) || !walkable(x + sx, z + sz) || !walkable(x - sx, z - sz)) break
+        trail.push({ x, z, d: prev.d + step, yaw: prev.yaw + wrap(Math.atan2(dx, dz) - prev.yaw) })
       }
-      if (!open) continue
-      cat.trail = cat.trail.filter((p) => p.d > cat.travel - 1.2)
-      if (!cat.trail.length || cat.trail[cat.trail.length - 1].d < cat.travel) cat.trail.push({ ...here, d: cat.travel })
-      let prev = cat.trail[cat.trail.length - 1]
-      for (const [x, z] of points) {
-        const step = Math.hypot(x - prev.x, z - prev.z)
-        if (step < 1e-4) continue
-        prev = { x, z, d: prev.d + step, yaw: prev.yaw + wrap(Math.atan2(x - prev.x, z - prev.z) - prev.yaw) }
-        cat.trail.push(prev)
-      }
-      cat.goal = [tx, tz]
-      cat.end = prev.d
-      // Three paces: an amble, an ordinary walk and an occasional trot with a longer stride.
-      const pace = R()
-      const trot = pace > 0.88
-      cat.pace = (trot ? 0.95 : pace > 0.35 ? cat.pace0 : cat.pace0 * 0.62) * size
-      cat.stride = (trot ? 0.4 : 0.301) * size
+      const end = trail[trail.length - 1]
+      if (Math.hypot(tx - end.x, tz - end.z) > 1e-5) continue
+      cat.trail = trail
+      cat.end = end.d
+      const trot = R() < (target ? 0.68 : 0.38)
+      cat.pace = (trot ? 1.24 : cat.pace0) * size
+      cat.stride = (trot ? 0.46 : 0.34) * size
       cat.base = cat.travel
+      cat.act = trot ? 'trot' : 'walk'
+      cat.approaching = !!target
       return true
     }
     return false
@@ -602,7 +601,7 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd, walkable = () =
       forward = leg.end * 0.152 * cat.size
     const X = x + cos(yaw) * lateral + sin(yaw) * forward,
       Z = z + cos(yaw) * forward - sin(yaw) * lateral
-    return { x: X, z: Z, y: floorY(X, Z), yaw }
+    return { x: X, z: Z, y: cat.preview ? 0 : floorY(X, Z), yaw }
   }
   const duty = 0.62
   function step(cat, leg) {
@@ -660,70 +659,123 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd, walkable = () =
     [0, 0, 0],
     [0, 0, 0],
   ]
-  const lasting = { stand: [1.5, 4.5], look: [3, 7], sniff: [1.5, 3.5], sit: [5, 14], groom: [4, 9], loaf: [9, 22], stretch: [2.8, 2.8] }
-  function choose(cat) {
-    const R = cat.rand,
-      lazy = cat.lazy,
-      last = cat.act
-    const table =
-      last === 'sit'
-        ? [['groom', 3], ['walk', 4], ['loaf', 2 * lazy], ['look', 2], ['stretch', 1]]
-        : last === 'loaf'
-          ? [['stretch', 3], ['sit', 2], ['walk', 1.5]]
-          : last === 'groom'
-            ? [['sit', 2], ['walk', 3], ['loaf', 1.5 * lazy]]
-            : last === 'walk'
-              ? [['stand', 3], ['look', 3], ['sniff', 2], ['sit', 3 * lazy], ['walk', 2.5 / lazy]]
-              : [['walk', 6 / lazy], ['sit', 2 * lazy], ['look', 1.5], ['sniff', 1]]
-    let total = 0
-    for (const [, w] of table) total += w
-    let pick = R() * total
-    for (const [act, w] of table) if ((pick -= w) <= 0) return act
-    return 'walk'
+  const lasting = { stand: [0.6, 1], look: [1.2, 2.4], sniff: [1, 2], sit: [2, 4], groom: [2, 4], loaf: [3, 5], stretch: [2.8, 2.8] }
+  function pause(cat, choices) {
+    cat.act = choices[Math.floor(cat.rand() * choices.length)]
+    cat.left = lerp(...lasting[cat.act], cat.rand())
+    cat.glance = 0
+  }
+  const groundPoint = ([x, z, y = floorY(x, z)]) => ({ x, y, z })
+  // One ballistic arc through two different support heights. The apex
+  // clears the higher surface by the specified amount in either direction.
+  function leap(from, to, clearance) {
+    const apex = Math.max(from.y, to.y) + clearance
+    const flight = (Math.sqrt(2 * (apex - from.y)) + Math.sqrt(2 * (apex - to.y))) / Math.sqrt(9.81)
+    return { from, to, flight, duration: 0.32 + flight + 0.26, yaw: Math.atan2(to.x - from.x, to.z - from.z) }
+  }
+  function sampleLeap(jump, elapsed) {
+    const { from, to, flight, yaw } = jump
+    const u = clamp((elapsed - 0.32) / flight, 0, 1)
+    const lift = 4.905 * flight ** 2 * u * (1 - u)
+    const x = lerp(from.x, to.x, u), z = lerp(from.z, to.z, u)
+    const y = lerp(from.y, to.y, u) + lift
+    const support = from.y > to.y ? (u < 0.2 ? from.y : to.y) : (u > 0.8 ? to.y : from.y)
+    const crouch = sin(pi * clamp(elapsed / 0.32, 0, 1)) ** 2
+    const land = sin(pi * clamp((elapsed - 0.32 - flight) / 0.26, 0, 1)) ** 2
+    return { x, y, z, yaw, support, u, crouch, land }
+  }
+  function startLeap(cat) {
+    const { home, rand: R } = cat
+    const p = trailPose(cat, cat.travel)
+    const from = { x: p.x, z: p.z, y: p.y ?? floorY(p.x, p.z) }
+    let to
+    if (home.perch) {
+      to = groundPoint(cat.perched ? home.perch.from : home.perch.to)
+    } else {
+      // The butterfly darts towards a clear landing, never into another territory.
+      const [w, e, n, s] = home.bounds
+      for (let i = 0; i < 32; i++) {
+        const a = R() * 2 * pi, d = 0.84 + R() * 0.7
+        const x = p.x + d * sin(a), z = p.z + d * cos(a)
+        if (x < w || x > e || z < n || z > s || !walkable(x, z)) continue
+        to = groundPoint([x, z])
+        break
+      }
+      if (!to) return false
+    }
+    cat.requested = false
+    cat.jump = leap(from, to, home.perch?.clearance ?? 0.24)
+    cat.elapsed = 0
+    cat.act = home.perch ? 'jump' : 'pounce'
+    return true
+  }
+  // A visitor can cue the next leap. Finish any stride and rise from
+  // rest first, then use the same approach path as an autonomous jump.
+  function cueJump(cat) {
+    if (cat.jump || cat.requested) return
+    cat.requested = true
+    cat.roam = false
+    cat.left = 0
+    if (cat.act === 'walk' || cat.act === 'trot') {
+      cat.end = Math.min(cat.end, cat.travel + cat.speed ** 2 / 4)
+      cat.approaching = false
+    }
   }
   function think(cat, dt) {
-    const R = cat.rand
-    // The world's ground test exists only once everything is built, so the first frame
-    // moves a cat that started on blocked ground to open ground nearby.
-    if (!cat.placed) {
-      cat.placed = true
-      const { home } = cat
-      for (let k = 0; k < 60 && !walkable(cat.trail[0].x, cat.trail[0].z); k++) {
-        const a = R() * 2 * pi,
-          r = Math.sqrt(R()) * home.r
-        cat.trail[0].x = home.x + cos(a) * r
-        cat.trail[0].z = home.z + sin(a) * r
+    const { home } = cat
+    const walking = cat.act === 'walk' || cat.act === 'trot'
+    if (cat.jump) {
+      const jump = cat.jump
+      // Finish the turn before pushing off, including on the return trip.
+      if (Math.abs(wrap(jump.yaw - cat.yaw)) < 0.1) cat.elapsed += dt
+      if (cat.elapsed >= jump.duration) {
+        cat.trail = [{ ...jump.to, yaw: jump.yaw, d: cat.travel }]
+        cat.jump = null
+        cat.perched = !!home.perch && !cat.perched
+        if (cat.perched) {
+          cat.trail[0].yaw = home.perch.facing
+          pause(cat, ['look', 'sit', 'groom', 'loaf'])
+        } else {
+          cat.roam = true
+          pause(cat, ['stand', 'sniff'])
+        }
       }
-    }
-    if (cat.act === 'walk') {
+    } else if (walking) {
       const left = cat.end - cat.travel
-      const want = Math.min(cat.pace, Math.sqrt(2 * 0.9 * Math.max(0, left)))
-      cat.speed += clamp(want - cat.speed, -1.8 * dt, 1.1 * dt)
-      cat.travel = Math.min(cat.end, cat.travel + Math.max(cat.speed, 0.02) * dt)
+      const aligned = Math.abs(wrap(trailPose(cat, cat.travel).yaw - cat.yaw)) < 0.38
+      const want = aligned ? Math.min(cat.pace, Math.sqrt(4 * left)) : 0
+      cat.speed += clamp(want - cat.speed, -3 * dt, 2.4 * dt)
+      cat.travel = Math.min(cat.end, cat.travel + cat.speed * dt)
       if (cat.travel >= cat.end - 1e-3) {
+        cat.travel = cat.end
         cat.speed = 0
-        cat.act = choose(cat)
-        if (cat.act === 'walk') cat.act = 'stand'
-        cat.left = lerp(...lasting[cat.act], R())
+        if (cat.requested) {
+          cat.act = 'stand'
+          cat.left = 0.16
+        } else if (cat.approaching) startLeap(cat)
+        else pause(cat, ['look', 'sniff', 'stretch', 'sit', 'groom', 'loaf'])
       }
     } else if ((cat.left -= dt) <= 0) {
-      const next = choose(cat)
-      // Rise before walking off from a sit or a loaf.
-      if (next === 'walk' && (cat.pose.lower < -0.015 || Math.abs(cat.pose.pitch) > 0.06)) {
+      if (cat.pose.lower < -0.012 || Math.abs(cat.pose.pitch) > 0.05) {
         cat.act = 'stand'
-        cat.left = 0.6
-      } else if (next === 'walk' && !planWalk(cat)) {
-        cat.act = 'look'
-        cat.left = 2
+        cat.left = 0.55
+      } else if (cat.roam) {
+        cat.roam = false
+        if (!planWalk(cat)) pause(cat, ['look'])
+      } else if (!home.perch || cat.perched) {
+        if (!startLeap(cat)) cat.roam = true
       } else {
-        cat.act = next
-        cat.left = next === 'walk' ? 0 : lerp(...lasting[next], R())
+        const here = trailPose(cat, cat.travel)
+        const [x, z] = home.perch.from
+        if (Math.hypot(here.x - x, here.z - z) < 0.02) startLeap(cat)
+        else if (!planWalk(cat, home.perch.from)) {
+          cat.requested = false
+          cat.roam = true
+        }
       }
-      cat.glance = 0
     }
-    // Ease the gait weight too, so paws blend back to rest when a walk ends instead of popping.
-    const moving = cat.act === 'walk' ? clamp(cat.speed / (0.35 * cat.pace), 0, 1) : 0
-    cat.move += (moving - cat.move) * (1 - Math.exp(-6 * dt))
+    const moving = clamp(cat.speed / (0.35 * cat.pace), 0, 1)
+    cat.move += (moving - cat.move) * (1 - Math.exp(-9 * dt))
   }
   // Targets for the current action. Offsets are in the unscaled rig, in metres and radians.
   function targets(cat, t, dt) {
@@ -731,7 +783,13 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd, walkable = () =
       goal = { ...rest },
       paws = still.map((p) => [...p])
     goal.headY = 0.22 * sin(0.37 * t + phase)
-    if (act === 'walk') goal.headY = 0.1 * sin(0.9 * t + phase)
+    if (act === 'walk' || act === 'trot') goal.headY = 0.1 * sin(0.9 * t + phase)
+    if (cat.jump) {
+      goal.headX = cat.act === 'pounce' ? 0.18 : cat.perched ? 0.32 : -0.23
+      goal.headY = 0
+      goal.swish = 0.28
+      goal.up = -0.72
+    }
     if (act === 'look') {
       // Glance at something new every second or two.
       if ((cat.glance -= dt) <= 0) {
@@ -857,10 +915,7 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd, walkable = () =
   }
   const circle = Array.from({ length: sides }, (_, i) => [cos((i * 2 * pi) / sides), sin((i * 2 * pi) / sides)])
   function flex(cat, t) {
-    const { root, skin, phase, body, travel, stride } = cat
-    skin.position.copy(root.position)
-    skin.rotation.copy(root.rotation)
-    skin.scale.copy(root.scale)
+    const { skin, phase, body, travel, stride } = cat
     const geo = skin.geometry,
       attr = geo.attributes.position
     let n = 0
@@ -906,7 +961,7 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd, walkable = () =
       }
     }
     attr.needsUpdate = true
-    geo.computeVertexNormals()
+    relight(geo)
   }
   const shadeMap = new T.MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false })
   const contact = new T.InstancedMesh(
@@ -934,16 +989,13 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd, walkable = () =
         // Lateral-sequence four-beat walk, hind paw first on each side.
         legs.push({ side, end, paw, beat: (side > 0 ? 0.5 : 0) + (end > 0 ? -0.205 : 0) })
       }
-    const shade = flat(shadow, 0, 0, 0, 0.49 * size, 0.84 * size, true)
-    shade.material.depthWrite = false
-    shade.material.opacity = 0.76
-    // Home ground: around the stretch of square the cat used to pace, a little wider.
-    const [a, b, c, e] = paths[i],
-      R = mulberry(0x9e3779b9 * (i + 1))
-    const u = R(),
-      x = lerp(a, c, u),
-      z = lerp(b, e, u)
-    const home = { x: (a + c) / 2, z: (b + e) / 2, r: Math.max(2.4, Math.hypot(c - a, e - b) / 2 + 1.4) }
+    const shade = new T.Mesh(new T.PlaneGeometry(0.49 * size, 0.84 * size), shadeMap.clone())
+    shade.rotation.x = -pi / 2
+    scene.add(shade)
+    const home = residents[i], R = mulberry(0x9e3779b9 * (i + 1))
+    const [w, e, n, s] = home.bounds
+    const [x, z] = home.perch ? home.perch.from : [lerp(w, e, R()), lerp(n, s, R())]
+    const yaw = home.perch ? Math.atan2(home.perch.to[0] - x, home.perch.to[1] - z) : R() * 2 * pi
     const cat = {
       i,
       root,
@@ -958,18 +1010,19 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd, walkable = () =
       phase: 2.343 * i,
       rand: R,
       home,
-      pace0: 0.43 + 0.16 * rnd(),
-      lazy: 0.6 + R(),
+      pace0: 0.59 + 0.23 * rnd(),
       side: R() > 0.5 ? 1 : -1,
-      trail: [{ x, z, yaw: R() * 2 * pi, d: 0 }],
+      trail: [{ x, z, yaw, d: 0 }],
+      yaw,
       travel: 0,
       end: 0,
       speed: 0,
       pace: 0.4,
       move: 0,
-      goal: [x, z],
-      act: ['sit', 'stand', 'loaf', 'look', 'groom'][Math.floor(R() * 5)],
-      left: R() * 6,
+      act: 'stand',
+      left: i === 0 ? 0.8 : R() * 2.4,
+      roam: i % 3 === 1,
+      perched: false,
       glance: 0,
       gaze: [0, 0],
       pose: { ...rest },
@@ -989,95 +1042,215 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd, walkable = () =
     mesh.setColorAt(0, parts[0].c)
     scene.add(mesh)
     batch.mesh = mesh
+    if(g===skull){
+      const distant=new T.InstancedMesh(distantSkull,mat,parts.length)
+      distant.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      distant.frustumCulled=false
+      distant.setColorAt(0,parts[0].c)
+      scene.add(distant)
+      batch.distant=distant
+    }
   }
-  let time = 0,
-    then = 0
-  function animateCats(t, focus, orbit) {
+  let time = 0, then = 0
+  function animateCats(t) {
     const dt = clamp(t - then, 0, 0.1)
     then = time = t
     for (const cat of cats) {
-      const { root, body, head, legs, eyes, ears, shade, phase, size, i } = cat
       think(cat, dt)
       ease(cat, t, dt)
-      const P = cat.pose,
-        move = cat.move
-      const { x, z, yaw } = trailPose(cat, cat.travel)
-      const gait = (2 * pi * cat.travel) / cat.stride
-      // A sharp start turns the body at a cat's pace rather than in one frame.
-      cat.yaw = cat.yaw === undefined ? yaw : cat.yaw + clamp(yaw - cat.yaw, -5 * dt, 5 * dt)
-      root.position.set(x, floorY(x, z), z)
-      root.rotation.y = cat.yaw
-      shade.position.set(x, root.position.y + 0.0025, z)
-      shade.rotation.z = cat.yaw
-      body.position.x = 0.006 * sin(gait - 0.4) * move
-      body.position.y = 0.239 + P.lower + 0.004 * cos(2 * gait + 0.35) * move + 0.0018 * sin(t * 3 + phase)
-      body.rotation.z = 0.022 * sin(gait + 0.5) * move
-      body.rotation.x = 0.013 * sin(gait * 2) * move + P.pitch
-      for (const [j, leg] of legs.entries()) {
-        step(cat, leg)
-        settle(cat, leg, j)
+      const point = cat.jump ? sampleLeap(cat.jump, cat.elapsed) : trailPose(cat, cat.travel)
+      const turn = wrap(point.yaw - cat.yaw)
+      cat.yaw += clamp(turn, -5 * dt, 5 * dt)
+      cat.turn = smoothstep(Math.abs(turn), 0.08, 0.55) * (1 - cat.move)
+      poseRig(cat, point, t)
+    }
+  }
+  function poseRig(cat, point, t) {
+    const { root, body, head, legs, eyes, ears, shade, phase, size, i } = cat
+    const P = cat.pose, move = cat.move
+    const { x, z, y = floorY(x, z), support = y, u = 0, crouch = 0, land = 0 } = point
+    const air = sin(pi * u), gather = crouch + land
+    const gait = (2 * pi * cat.travel) / cat.stride
+    root.position.set(x, y, z)
+    root.rotation.y = cat.yaw
+    shade.position.set(x, support + 0.0025, z)
+    shade.rotation.z = cat.yaw
+    shade.material.opacity = 0.76 / (1 + 5 * (y - support))
+    shade.scale.setScalar(1 + 0.4 * (y - support))
+    body.position.x = 0.006 * sin(gait - 0.4) * move
+    body.position.y = 0.239 + P.lower + 0.006 * cos(2 * gait + 0.35) * move + 0.0018 * sin(t * 3 + phase)
+      - 0.078 * gather + 0.025 * air
+    body.rotation.z = 0.026 * sin(gait + 0.5) * move
+    body.rotation.x = 0.018 * sin(gait * 2) * move + P.pitch - 0.29 * sin(2 * pi * u) + 0.13 * land - 0.07 * crouch
+    for (const [j, leg] of legs.entries()) {
+      step(cat, leg)
+      settle(cat, leg, j)
+      if (cat.turn) {
+        const lift = cat.turn * Math.max(0, sin(t * 26) * leg.side * leg.end)
+        leg.paw.position.y += lift * 0.04
+        leg.lift += lift
       }
-      const ahead = (trailPose(cat, cat.travel + 0.15 * size).yaw - cat.yaw) * move
-      const gaze = focus === i ? 0.41 * sin(orbit) : P.headY
-      head.rotation.y = 0.65 * ahead + gaze
-      head.rotation.x =
-        (focus === i ? -0.115 : P.headX) + 0.049 * sin(1.6 * t + phase) * (0.4 + 0.6 * move) - body.rotation.x
-      head.rotation.z = 0.044 * cos(1.86 * t + phase) + P.headZ - body.rotation.z * 0.6
-      const blink = Math.max(0, cos(t * (1.27 + 0.03 * (i % 6)) + phase)) ** 220
-      for (const eye of eyes) eye.scale.y = Math.min(P.eyes, 1 - 0.96 * blink)
-      for (const { ear, s } of ears) {
-        const twitch = Math.max(0, sin(t * 1.62 + phase + s)) ** 66
-        ear.rotation.z = -s * (0.042 + 0.18 * twitch)
-        ear.rotation.y = s * (0.27 + 0.25 * twitch)
-        ear.rotation.x = -0.087 + 0.06 * sin(t * 1.9 + phase + s)
+      if (cat.jump) {
+        // Forepaws reach for the landing as tucked hind paws swing under the hips.
+        const front = leg.end > 0
+        leg.fold = 0.8 * gather
+        leg.paw.position.y += air * (front ? 0.085 - 0.05 * u : 0.045 + 0.06 * u)
+        leg.paw.position.z += air * (front ? 0.097 : -0.124 + 0.19 * u)
+        leg.curl = (front ? -0.35 : 0.52) * air
+        leg.lift = air
       }
     }
+    const ahead = wrap(trailPose(cat, cat.travel + 0.15 * size).yaw - cat.yaw) * move
+    head.rotation.y = 0.65 * ahead + P.headY
+    head.rotation.x = P.headX + 0.049 * sin(1.6 * t + phase) * (0.4 + 0.6 * move) - body.rotation.x * 0.72
+    head.rotation.z = 0.044 * cos(1.86 * t + phase) + P.headZ - body.rotation.z * 0.6
+    const blink = Math.max(0, cos(t * (1.27 + 0.03 * (i % 6)) + phase)) ** 220
+    for (const eye of eyes) eye.scale.y = Math.min(P.eyes, 1 - 0.96 * blink)
+    for (const { ear, s } of ears) {
+      const twitch = Math.max(0, sin(t * 1.62 + phase + s)) ** 66
+      ear.rotation.z = -s * (0.042 + 0.18 * twitch)
+      ear.rotation.y = s * (0.27 + 0.25 * twitch)
+      ear.rotation.x = -0.087 + 0.06 * sin(t * 1.9 + phase + s) + 0.35 * air
+    }
+  }
+  // The gallery samples a clip at an absolute time. Scrubbing in either
+  // direction poses the same joints without advancing the world simulation.
+  function previewCat(index, act, t) {
+    const cat = cats[index], { size } = cat
+    time = t
+    cat.preview = true
+    cat.act = act
+    cat.jump = null
+    cat.move = 0
+    cat.travel = 0
+    cat.yaw = 0
+    cat.left = lasting.stretch[0] * (1 - t / 4)
+    cat.glance = 1
+    cat.gaze = [0.85 * sin(pi * t / 2), -0.1 + 0.13 * cos(pi * t)]
+    let point = { x: 0, y: 0, z: 0, yaw: 0, d: 0 }
+    cat.trail = [point]
+    if (act === 'walk' || act === 'trot') {
+      cat.move = 1
+      cat.stride = (act === 'trot' ? 0.46 : 0.34) * size
+      cat.travel = t * cat.stride * (act === 'trot' ? 2.75 : 1.75)
+      // Scroll the footprints under the rig, keeping the body on the turntable.
+      cat.trail = [-1, 1].map(z => ({ x: 0, z, yaw: 0, d: cat.travel + z }))
+    } else if (act === 'jump' || act === 'pounce') {
+      const up = act === 'jump', back = t >= 2, local = t % 2
+      const a = { x: up ? -1.26 : -0.56, y: 0, z: 0 }
+      const b = { x: up ? 0.39 : 0.56, y: up ? 0.468 : 0, z: 0 }
+      cat.jump = leap(back ? b : a, back ? a : b, up ? 0.58 : 0.24)
+      cat.elapsed = local
+      point = sampleLeap(cat.jump, local)
+      cat.yaw = point.yaw * (1 - 2 * smoothstep(local, cat.jump.duration, 2))
+    }
+    const { goal, paws } = targets(cat, t, 0)
+    // Include settling and getting up so even a held pose has a readable loop.
+    const weight = cat.jump ? 1 : smoothstep(Math.min(t, 4 - t), 0, 0.48)
+    for (const key in goal) cat.pose[key] = lerp(rest[key], goal[key], weight)
+    cat.paws = paws.map(p => p.map(v => v * weight))
+    poseRig(cat, point, t)
+    syncHerd(index)
+  }
+
+  // Two instanced, hinged wings for each butterfly. It escapes just as
+  // the forepaws arrive and disappears above the cat's line of sight.
+  const wing = new T.BufferGeometry()
+  wing.setAttribute('position', new T.Float32BufferAttribute([
+    0,0,0, 0.049,0,0.027, 0.043,0,-0.007, 0.032,0,-0.033, 0.009,0,-0.022,
+  ], 3))
+  wing.setIndex([0,1,2, 0,2,3, 0,3,4])
+  wing.setAttribute('color', new T.Float32BufferAttribute([
+    0.02,0.09,0.2, 0.02,0.2,0.5, 0.09,0.95,1, 0.04,0.31,0.79, 0.01,0.16,0.38,
+  ], 3))
+  const butterflies = new T.InstancedMesh(wing, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), cats.length * 2)
+  butterflies.frustumCulled = false
+  scene.add(butterflies)
+  function flutter(cat) {
+    const { to, flight } = cat.jump
+    const away = smoothstep(cat.elapsed, 0.32, flight + 0.55)
+    const scale = smoothstep(cat.elapsed, 0, 0.14) * (1 - smoothstep(away, 0.65, 1))
+    pad.position.set(to.x + 0.07 * sin(time * 8), to.y + 0.14 + away * 0.66 + 0.05 * cos(time * 15), to.z)
+    for (const side of [-1, 1]) {
+      pad.scale.set(side * scale, scale, scale)
+      pad.rotation.set(0, time * 2, side * (0.53 + 0.84 * sin(time * 42)))
+      pad.updateMatrix()
+      butterflies.setMatrixAt(butterflies.count++, pad.matrix)
+    }
+    pad.rotation.set(0, 0, 0)
   }
   const frustum = new T.Frustum(),
     vp = new T.Matrix4(),
     bounds = new T.Sphere(new V(), 0.73)
   const pad = new T.Object3D()
-  function syncHerd() {
-    cam.updateMatrixWorld()
-    frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
+  function finishBatch(mesh){
+    mesh.visible=mesh.count>0
+    if(mesh.visible) mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true
+  }
+  // Refresh a pose as often as its movement can be seen. The cat itself still
+  // travels every frame. At 30 m a whole cat is about 15 pixels tall.
+  let frame = 0
+  const poseInterval = metres => metres < 10 ? 1 : metres < 20 ? 2 : metres < 40 ? 4 : metres < 80 ? 10 : 30
+  function syncHerd(only) {
+    frame++
+    butterflies.count = 0
+    if (only === undefined) {
+      cam.updateMatrixWorld()
+      frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
+    }
     let pads = 0
     for (const cat of cats) {
       const { root, skin, shade, legs, size } = cat
       bounds.center.copy(root.position)
       bounds.center.y += 0.24
-      cat.distant = cam.position.distanceToSquared(bounds.center) > 85
-      cat.visible = shade.visible = skin.visible = frustum.intersectsSphere(bounds)
-      const close = cat.visible && cam.position.distanceToSquared(bounds.center) < 13
+      cat.distant = only === undefined && cam.position.distanceToSquared(bounds.center) > 85
+      cat.visible = shade.visible = skin.visible = only === undefined ? frustum.intersectsSphere(bounds) : only === cat.i
+      const close = cat.visible && (only !== undefined || cam.position.distanceToSquared(bounds.center) < 13)
       if (close && !cat.detailed) cat.detailed = bodyMesh(cat, detailed)
       if (cat.detailed) cat.detailed.visible = close
       cat.far.visible = cat.visible && !close
-      if (!cat.visible) continue
-      deform(cat, close ? cat.detailed : cat.far)
+      if (!cat.visible) { cat.posed = null; continue }
+      if (cat.act === 'pounce') flutter(cat)
+      const mesh = close ? cat.detailed : cat.far
+      follow(mesh, root)
+      follow(skin, root)
       root.updateMatrixWorld()
-      flex(cat, time)
-      if (!cat.distant)
+      const interval = only === undefined ? poseInterval(cam.position.distanceTo(bounds.center)) : 1
+      // Stagger distant cats, but never show a stale skin on entry or a swap.
+      if (cat.posed !== mesh || frame - cat.posedAt >= interval) {
+        const late = cat.posed === mesh && interval > 1 && (frame + cat.i) % interval && frame - cat.posedAt < 2 * interval
+        if (!late) {
+          deform(cat, mesh)
+          flex(cat, time)
+          cat.posed = mesh
+          cat.posedAt = frame
+        }
+      }
+      if (!cat.distant && !cat.jump)
         for (const leg of legs) {
           pad.position.setFromMatrixPosition(leg.paw.matrixWorld)
-          pad.position.y = floorY(pad.position.x, pad.position.z) + 0.002
+          pad.position.y = (cat.perched || only !== undefined ? root.position.y : floorY(pad.position.x, pad.position.z)) + 0.002
           pad.rotation.y = root.rotation.y + leg.paw.rotation.y
           pad.scale.setScalar(size * (1 - 0.62 * leg.lift))
           pad.updateMatrix()
           contact.setMatrixAt(pads++, pad.matrix)
         }
     }
+    butterflies.instanceMatrix.needsUpdate = butterflies.count > 0
     contact.count = pads
     contact.instanceMatrix.needsUpdate = true
-    for (const { mesh, parts } of batches.values()) {
-      let n = 0
+    for (const { mesh, parts, distant } of batches.values()) {
+      mesh.count=0
+      if(distant) distant.count=0
       for (const { o, c, id, near } of parts) {
         if (!cats[id].visible || (near && cats[id].distant)) continue
-        mesh.setMatrixAt(n, o.matrixWorld)
-        mesh.setColorAt(n++, c)
+        const target=distant && cats[id].distant ? distant : mesh
+        target.setMatrixAt(target.count, o.matrixWorld)
+        target.setColorAt(target.count++, c)
       }
-      mesh.visible = n > 0
-      mesh.count = n
-      if (n) mesh.instanceColor.needsUpdate = mesh.instanceMatrix.needsUpdate = true
+      finishBatch(mesh)
+      if(distant) finishBatch(distant)
     }
   }
-  return { cats, catEnglish, catNames, animateCats, syncHerd }
+  return { cats, animateCats, syncHerd, previewCat, cueJump }
 }

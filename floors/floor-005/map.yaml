@@ -1,0 +1,261 @@
+# 第 5 層空間拓撲與座標規格（Floor 5 Spatial Map Spec v1.0，自評待核驗）
+# 座標系：原點 = 卡爾路因轉移門中心，x 向東、y 向北、z 向上（單位：公尺）
+# Three.js 轉換：X = map.x、Y = map.floor_z、Z = -map.y（北為 -Z）
+# 尺度分層：上方為全層敘事尺度（直徑 9.6 km，v0.1 暫定值保留不刪改）；文末 demo_implementation 並列 3D Demo 切片實作尺度
+floor: 5
+map_version: "1.0"
+name_zh: "第 5 層：卡爾路因與菌絲培養皿遺跡"
+name_en: "Floor 5: Karluin & the Living Petri Ruins"
+human_curator: "@Dawnowo1101"
+ai_assisted: true
+provisional: true
+
+coordinate_system:
+  origin: "karluin_transfer_gate"
+  x_axis: "east"
+  y_axis: "north"
+  z_axis: "up"
+  unit: "m"
+
+dimensions:
+  diameter_km: 9.6          # 與 floors/INDEX.md 一致
+  radius_m: 4800
+  steel_visibility_percent: 10
+  note: "遺物挖掘場最深層位（z ≤ -150 m）露出本層底部鋼梁；該鋼梁不可挖穿（不可破壞地形）"
+
+landmarks:
+  - id: "karluin_transfer_gate"
+    name_zh: "卡爾路因轉移門"
+    kind: "gate"
+    x: 0
+    y: 0
+    floor_z: 0
+    note: "位於無菌圈中央的乾燥石廣場；廣場以白灰石板鋪成"
+  - id: "logout_monolith"
+    name_zh: "登出石碑"
+    kind: "safe_point_easter_egg"
+    x: -28
+    y: 14
+    floor_z: 0
+    top_z: 4.2
+    safe_radius_m: 12
+    note: "廣場西側；石碑正面刻有一枚凹陷的大圓按鈕（可正常安全登出，附搞笑系統訊息與稱號）；12 m 內為安全登出／休息圈（無怪、無 PK，可登出、休息、回城）"
+  - id: "sterile_ring"
+    name_zh: "無菌圈"
+    kind: "town_core"
+    x: 0
+    y: 0
+    floor_z: 0
+    diameter_m: 300
+    note: "白灰牆高 6 m；南北兩座熏蒸門；圈內濕度 28%"
+  - id: "culture_hall"
+    name_zh: "培養槽大廳"
+    kind: "service_hall"
+    x: 88
+    y: 22
+    floor_z: 0
+    note: "涅爾管理；30 座小槽 + 6 座大槽出租"
+  - id: "titration_hall"
+    name_zh: "滴定廳（藥劑師公會）"
+    kind: "guild"
+    x: 62
+    y: -44
+    floor_z: 0
+  - id: "pickaxe_hall"
+    name_zh: "鎬頭廳（挖掘者公會）"
+    kind: "guild"
+    x: -128
+    y: -92
+    floor_z: -2
+    note: "開在無菌圈外緣，門朝向大坑；挖掘者不想每天過熏蒸門"
+  - id: "outer_wet_quarter"
+    name_zh: "外溼區"
+    kind: "district"
+    x: 0
+    y: -260
+    floor_z: -6
+    note: "無菌圈外牆至大坑邊的住宅與攤販帶；屋頂常年覆薄菌毯"
+  - id: "karluin_basin"
+    name_zh: "卡爾路因大坑（遺物挖掘場）"
+    kind: "excavation_pit"
+    x: 0
+    y: -1500
+    floor_z: -85
+    diameter_m: 1400
+    depth_m: 180
+    note: "七層階梯式挖掘台；D1–D4 層位邊界見 environment.yaml dig_depth"
+  - id: "dark_elf_fort_ruin"
+    name_zh: "舊要塞遺構（D3 層位）"
+    kind: "ruin_layer"
+    x: -240
+    y: -1620
+    floor_z: -95
+    note: "被菌毯吞沒的古要塞牆段；與 CROSS_FLOOR_THREADS 長線四（精靈戰爭）對應的伏筆，純氛圍，不寫死陣營劇情"
+  - id: "glow_mat_belt"
+    name_zh: "螢光菌毯外環"
+    kind: "wilderness"
+    x: 0
+    y: 0
+    inner_radius_m: 600
+    outer_radius_m: 2200
+    note: "環繞主城的採集帶；北隘口（north_pass）屬於本區"
+  - id: "north_pass"
+    name_zh: "外環北隘口"
+    kind: "choke_point"
+    x: 120
+    y: 1900
+    floor_z: 12
+    note: "菌毯堵塞點 B1；主線第二任務開路目標"
+  - id: "spore_fog_maze"
+    name_zh: "孢子霧迷宮"
+    kind: "maze_ruins"
+    x: 2300
+    y: 500
+    floor_z: -4
+    diameter_m: 1800
+    note: "石牆廢墟與走廊網；西廊（maze_west_corridor）為堵塞點 B2"
+  - id: "maze_west_corridor"
+    name_zh: "迷宮西廊"
+    kind: "choke_point"
+    x: 1480
+    y: 560
+    floor_z: -3
+  - id: "labyrinth_tower"
+    name_zh: "迷宮塔（通往第 6 層）"
+    kind: "labyrinth"
+    x: 3400
+    y: 700
+    floor_z: 0
+    note: "門廳為堵塞點 B3；塔頂前為 Boss 房「呼吸廳」"
+  - id: "breathing_hall"
+    name_zh: "遺跡心室・呼吸廳（Boss 房）"
+    kind: "boss_arena"
+    x: 3400
+    y: 760
+    floor_z: 120
+    diameter_m: 64
+    note: "圓形；Boss 菌牆佔北側 70° 弧；12 扇區 × 3 環 = 36 格菌毯格"
+
+routes:
+  - id: "town_to_glow_belt"
+    from: "karluin_transfer_gate"
+    to: "north_pass"
+    length_m: 1900
+    note: "出北熏蒸門，沿外環石板路北上"
+  - id: "town_to_basin"
+    from: "karluin_transfer_gate"
+    to: "karluin_basin"
+    length_m: 1500
+    note: "出南熏蒸門，穿過外溼區；挖掘者專用的繩梯與吊籃直達各層位"
+  - id: "town_to_maze"
+    from: "karluin_transfer_gate"
+    to: "maze_west_corridor"
+    length_m: 1560
+  - id: "maze_to_tower"
+    from: "maze_west_corridor"
+    to: "labyrinth_tower"
+    length_m: 2100
+    note: "穿越孢子霧迷宮；能見度隨菌毯週期變化"
+
+blockage_points:     # 菌毯堵塞點（主線第二任務）
+  - id: "B1"
+    place: "north_pass"
+    inhibitor_units_to_open: 12
+    stay_open_hours: 72
+  - id: "B2"
+    place: "maze_west_corridor"
+    inhibitor_units_to_open: 20
+    stay_open_hours: 48
+  - id: "B3"
+    place: "labyrinth_tower_lobby"
+    inhibitor_units_to_open: 30
+    stay_open_hours: 24
+
+area_ratio_budget:   # 佔 9.6 km 直徑圓盤的概念面積比（概估，不求精確）
+  town_and_outer_quarter_pct: 8
+  glow_mat_belt_pct: 38
+  spore_fog_maze_pct: 14
+  relic_dig_field_pct: 9
+  labyrinth_and_boss_pct: 6
+  unmapped_wilderness_pct: 25
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Demo 實作尺度（與上方 9.6 km 全層敘事尺度並列對照，來源：docs/demos/floor-005/）
+# ─────────────────────────────────────────────────────────────────────────────
+demo_implementation:
+  source: "docs/demos/floor-005/ (floor005-common.js, world.js, labyrinth.js)"
+  demo_version: "v0.6 / v0.7"
+  scale_relation: "全層敘事尺度為直徑 9.6 km 圓盤（無菌圈直徑 300 m、迷宮塔 3.4 km）；Demo 實作為可遊玩切片，將無菌圈北向路線壓縮為 467 m 連續長軸，並於遠北遺跡挖掘場透過傳送陣切換至獨立空間座標系（x >= 300）的迷宮與 Boss 房，出生至 Boss 龕室總路程 785.1 m。全層敘事座標為原著錨點與完整設計基準，不因 Demo 切片而刪改。"
+  coordinate_system:
+    engine: "Three.js"
+    x_axis: "east"
+    y_axis: "up"
+    z_axis: "south (north = -Z)"
+    unit: "m"
+    pages:
+      overworld: "index.html (world.js)"
+      labyrinth_and_boss: "labyrinth.html (labyrinth.js, independent space x >= 300)"
+
+  overworld:
+    continuous_axis_length_m: 467    # 無菌圈南緣 z=+32 至遠北菌毯帶 z=-435
+    plaza_radius_m: 32
+    north_fumigation_gate:
+      south_z: -30.5
+      north_z: -41.5
+      half_width_m: 3.6
+    culture_vat:
+      x: 13.4
+      z: -10.5
+      interact_radius_m: 2.5
+    glow_mat_belt:
+      min_z: -435
+      half_width_m: 58
+    excavation_main:
+      x_range: [29, 57]
+      z_range: [-424, -381]
+    excavation_west:
+      x_range: [-54, -30]
+      z_range: [-264, -230]
+
+  teleport_circle:   # 對齊 floor005-common.js TELEPORT_CIRCLE_SPEC
+    interact_radius_m: 4.0
+    cooldown_sec: 1.0
+    overworld: { x: 48.0, z: -417.0 }
+    overworld_return: { x: 46.8, z: -414.2 }
+    maze: { x: 500.0, z: -53.2 }
+    maze_arrival: { x: 500.0, z: -56.5 }
+
+  labyrinth_space:   # 對齊 floor005-common.js MAZE_SPEC / MAZE_GRID_SPEC
+    x_threshold: 300
+    entry_room:
+      center_x: 500
+      center_z: -60
+      half_width_m: 8
+      half_depth_m: 8
+    grid:
+      cols: 7
+      rows: 16
+      pitch_m: 7.5
+      wall_thickness_m: 1.5
+      corridor_width_m: 6.0
+      wall_height_m: 6.2
+      origin_x: 477.5          # col 0 中心（col 3 = 500.0）
+      origin_z: -72.5          # row 0 中心
+      row15_center_z: -185.0   # row 15 中心
+    main_path:
+      cells: 32
+      length_m: 240
+      landmark_tiers_zh: ["青", "藍", "紫", "緋", "琥珀"]
+
+  boss_room:         # 對齊 floor005-common.js BOSS_ROOM_SPEC
+    x_range: [483, 517]
+    z_range: [-227, -197]
+    size_m: [34, 30]
+    membrane_door_z: -195.0
+    rear_alcove:
+      x_range: [494, 506]
+      z_range: [-235, -227]
+      size_m: [12, 8]
+
+  route_metrics:
+    spawn_to_boss_alcove_m: 785.1    # v0.6 實測總路程（無菌圈出生點 → 傳送陣 → 迷宮主路 → Boss 房 → 後方龕室）

@@ -3,7 +3,7 @@ floor: 35
 name_zh: "第 35 層：密歇與迷路森林"
 name_en: "Floor 35: Mishe & the Forest of Wandering"
 status: "review"
-floor_keeper: "@roblox01011"
+floor_keeper: "@cccc4545"
 canon_anchor: true
 diameter_km: 6.6
 recommended_level: "48-52"
@@ -128,6 +128,8 @@ All four are project-original, not original-work characters:
 ### Project-original ecology completion
 
 The only known canon monster is the Drunk Ape (plus event boss Nicholas); this floor does not invent a whole set of "canon field monsters". Original completion only adjusts distribution and behavior: low-density patrols at the forest edge, danger coming from warping and getting lost; Drunk Apes move in groups deep inside, the clatter of their gourd flasks an audio warning of approach; around the giant fir it is abnormally quiet outside Christmas.
+
+Drunk Ape stats, switch rhythm, behaviour under forest rules and drops: see [`monsters.md`](./monsters.md) (canon vs. original marked per item; Chinese only for now).
 
 ### Floor boss & event boss
 

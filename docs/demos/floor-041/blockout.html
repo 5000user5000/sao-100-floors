@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>永夏海岸｜九區漫遊</title>
+<script type="module">
+import {linkOptions} from './options.js'
+const url = new URL('./', location.href)
+url.search = linkOptions(true).toString()
+url.hash = location.hash
+location.replace(url)
+</script>
+<a href="./">進入永夏海岸</a>
+</html>

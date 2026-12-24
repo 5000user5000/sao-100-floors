@@ -1,0 +1,2 @@
+/* shared-hud 啟用時隱藏本層原觸控層，避免雙搖桿/雙按鈕；共用 HUD 外框由 ../../shared/aincrad-hud/hud.css 提供，不複製。 */
+body.shared-hud #touch,body.shared-hud #joy,body.shared-hud #btns{display:none!important}

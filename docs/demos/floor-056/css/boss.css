@@ -1,0 +1,116 @@
+/* 第 56 層 — 守門巨像 Boss 戰 UI（分段血條/進場名牌/結算/機關提示）
+   守門巨像為 Demo 原創，非原作 Boss。血條在畫面下方中央，不擋手機搖桿（左下）與按鈕（右下）。 */
+#bossBar{position:fixed;z-index:14;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%) translateY(16px);width:min(620px,72vw);opacity:0;pointer-events:none;
+  transition:opacity .45s,transform .45s;text-align:center}
+#bossBar.on{opacity:1;transform:translateX(-50%)}
+#bossBar .bname{font:800 17px "Noto Sans TC","PingFang TC",sans-serif;letter-spacing:.34em;color:#ffe9c4;
+  text-shadow:0 2px 10px rgba(0,0,0,.85),0 0 22px rgba(255,166,62,.45)}
+#bossBar .bsub{font:600 10px "Noto Sans TC",sans-serif;letter-spacing:.5em;color:#9fd4e8;margin:2px 0 7px;
+  text-shadow:0 1px 6px rgba(0,0,0,.9)}
+#bossSegs{display:flex;gap:4px}
+#bossSegs i{flex:1;height:13px;background:rgba(8,16,24,.72);border:1px solid rgba(255,214,150,.55);
+  clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);position:relative;overflow:hidden}
+#bossSegs i b{position:absolute;inset:0;transform-origin:left center;
+  background:linear-gradient(180deg,#ffd98a,#e8862e 45%,#9e4a12)}
+#bossBar.phase2 #bossSegs i b{background:linear-gradient(180deg,#ffb08a,#e85a2e 45%,#9e2412)}
+#bossBar.phase3 #bossSegs i b{background:linear-gradient(180deg,#ff9a9a,#e82e3c 45%,#8e0f1e)}
+#bossBar .bphase{margin-top:5px;font:700 11px "Noto Sans TC",sans-serif;letter-spacing:.3em;color:#ffd98a;
+  text-shadow:0 1px 6px rgba(0,0,0,.9)}
+@media (max-width:760px){#bossBar{width:56vw;bottom:calc(132px + env(safe-area-inset-bottom,0px))}
+  #bossBar .bname{font-size:13px;letter-spacing:.2em}}
+
+/* 進場名牌 / 勝利 / 死亡 大字演出 */
+#bossTitle{position:fixed;z-index:16;inset:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;pointer-events:none;opacity:0;transition:opacity .5s;
+  background:radial-gradient(ellipse at center,transparent 34%,rgba(4,8,14,.72) 100%)}
+#bossTitle.on{opacity:1}
+#bossTitle .t1{font:600 13px "Noto Sans TC",sans-serif;letter-spacing:.9em;color:#9fd4e8;text-indent:.9em}
+#bossTitle .t2{font:900 clamp(34px,7vw,72px) "Noto Sans TC","PingFang TC",sans-serif;letter-spacing:.16em;
+  color:#ffe9c4;text-shadow:0 4px 26px rgba(0,0,0,.9),0 0 46px rgba(255,166,62,.55);margin:10px 0 4px}
+#bossTitle .t3{font:600 12px "Noto Sans TC",sans-serif;letter-spacing:.42em;color:#d8c9a8}
+#bossTitle .rule{width:min(460px,70vw);height:2px;margin-top:18px;
+  background:linear-gradient(90deg,transparent,#d8a45c,#ffe9c4,#d8a45c,transparent)}
+#bossTitle.dead .t2{color:#e8e2d8;text-shadow:0 4px 30px rgba(0,0,0,.95),0 0 40px rgba(200,30,40,.6)}
+#bossTitle.win .t2{color:#fff3d8;text-shadow:0 4px 26px rgba(0,0,0,.85),0 0 60px rgba(127,212,232,.8)}
+
+/* 結算面板 */
+#bossResult{position:fixed;z-index:17;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);
+  width:min(440px,90vw);padding:26px 30px 22px;text-align:center;opacity:0;pointer-events:none;
+  transition:opacity .4s,transform .4s;color:#eaf2f8;
+  background:linear-gradient(180deg,rgba(10,20,32,.92),rgba(8,14,24,.95));
+  border:1px solid rgba(216,164,92,.65);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.75)}
+#bossResult.on{opacity:1;transform:translate(-50%,-50%);pointer-events:auto}
+#bossResult h2{margin:0 0 4px;font:900 30px "Noto Sans TC",sans-serif;letter-spacing:.22em;color:#ffe9c4}
+#bossResult .rsub{font:600 11px "Noto Sans TC",sans-serif;letter-spacing:.4em;color:#9fd4e8;margin-bottom:16px}
+#bossResult .la{margin:14px 0;padding:13px 10px;border:1px solid rgba(127,212,232,.5);border-radius:10px;
+  background:rgba(20,50,70,.45)}
+#bossResult .la small{display:block;font:700 10px "Noto Sans TC",sans-serif;letter-spacing:.5em;color:#9fd4e8}
+#bossResult .la b{font:900 23px "Noto Sans TC",sans-serif;letter-spacing:.14em;color:#fff3d8;
+  text-shadow:0 0 24px rgba(255,201,107,.7)}
+#bossResult .la span{display:block;margin-top:5px;font:500 12px "Noto Sans TC",sans-serif;color:#c8d8e4}
+#bossResult .stats{display:flex;justify-content:space-around;margin:14px 0 4px;
+  font:600 12px "Noto Sans TC",sans-serif;color:#aebfd0}
+#bossResult .stats b{display:block;font-size:19px;color:#eaf2f8}
+#bossResult .note{font:500 11px "Noto Sans TC",sans-serif;color:#8fa4b8;margin-top:10px;line-height:1.7}
+#bossResult .btns{display:flex;gap:10px;justify-content:center;margin-top:18px}
+#bossResult button{appearance:none;cursor:pointer;padding:11px 24px;border-radius:999px;
+  border:1px solid rgba(216,164,92,.8);background:rgba(60,40,14,.65);color:#ffe9c4;
+  font:800 14px "Noto Sans TC",sans-serif;letter-spacing:.18em}
+#bossResult button:hover{background:rgba(120,78,24,.8)}
+#bossResult button.ghost{background:rgba(16,32,48,.7);border-color:rgba(127,212,232,.55);color:#cfe9f2}
+
+/* Switch / 弱點提示（畫面中上，不擋視線中心） */
+#bossHint{position:fixed;z-index:14;left:50%;top:calc(64px + env(safe-area-inset-top,0px));
+  transform:translateX(-50%);padding:7px 20px;border-radius:999px;pointer-events:none;opacity:0;
+  transition:opacity .3s;font:800 14px "Noto Sans TC",sans-serif;letter-spacing:.24em;color:#ffe9c4;
+  background:rgba(40,22,6,.66);border:1px solid rgba(255,190,100,.65);text-shadow:0 1px 6px rgba(0,0,0,.8)}
+#bossHint.on{opacity:1}
+#bossHint.switch{color:#bdf0fa;border-color:rgba(127,212,232,.75);background:rgba(8,36,52,.7)}
+
+/* 進出傳送黑幕 */
+#bossFade{position:fixed;z-index:15;inset:0;background:#04070c;opacity:0;pointer-events:none;transition:opacity .55s}
+#bossFade.on{opacity:1}
+
+/* 手機追加按鈕：格擋 / 閃避（Boss 戰時才顯示，避開搖桿與血條） */
+#bGuard,#bDodge{display:none}
+body.bossfight #bGuard,body.bossfight #bDodge{display:flex}
+#bGuard{right:158px;bottom:96px;width:56px;height:56px;border-color:rgba(127,212,232,.7);color:#bdf0fa}
+#bDodge{right:166px;bottom:26px;width:56px;height:56px;border-color:rgba(255,214,150,.7);color:#ffe2c2}
+
+/* Boss 演出：黑邊＋介紹視窗＋跳過鈕（boss-cinematic.js） */
+#bossCineBars{position:fixed;inset:0;z-index:15;pointer-events:none}
+#bossCineBars i{position:absolute;left:0;right:0;height:0;background:#04070c;transition:height .6s ease}
+#bossCineBars i.top{top:0}#bossCineBars i.bot{bottom:0}
+#bossCineBars.on i{height:7vh}
+#bossIntroCard{position:fixed;z-index:16;left:50%;bottom:11vh;transform:translateX(-50%) translateY(18px);
+  width:min(560px,88vw);text-align:center;opacity:0;pointer-events:none;
+  transition:opacity .45s,transform .45s;padding:18px 26px 16px;color:#eaf2f8;
+  background:linear-gradient(180deg,rgba(10,20,32,.78),rgba(8,14,24,.88));
+  border:1px solid rgba(216,164,92,.7);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.7)}
+#bossIntroCard.on{opacity:1;transform:translateX(-50%)}
+#bossIntroCard .ic-kicker{font:600 10px "Noto Sans TC",sans-serif;letter-spacing:.55em;color:#9fd4e8}
+#bossIntroCard .ic-name{font:900 clamp(26px,4.6vw,40px) "Noto Sans TC","PingFang TC",sans-serif;
+  letter-spacing:.14em;color:#ffe9c4;margin:6px 0 2px;text-shadow:0 3px 18px rgba(0,0,0,.9),0 0 34px rgba(255,166,62,.5)}
+#bossIntroCard .ic-title{font:700 11px "Noto Sans TC",sans-serif;letter-spacing:.4em;color:#d8c9a8}
+#bossIntroCard .ic-threat{font:500 14px "Noto Sans TC",sans-serif;color:#f0e2c8;margin:10px 0 12px;line-height:1.7}
+#bossIntroCard .ic-segs{display:flex;gap:4px}
+#bossIntroCard .ic-segs i{flex:1;height:11px;background:rgba(8,16,24,.72);border:1px solid rgba(255,214,150,.55);
+  clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);position:relative;overflow:hidden}
+#bossIntroCard .ic-segs i b{position:absolute;inset:0;transform-origin:left center;transform:scaleX(0);
+  background:linear-gradient(180deg,#ffd98a,#e8862e 45%,#9e4a12)}
+#bossIntroCard .ic-hp{margin-top:6px;font:700 11px "Noto Sans TC",sans-serif;letter-spacing:.3em;color:#ffd98a}
+#bossCineSkip{position:fixed;z-index:17;right:22px;bottom:calc(9vh + env(safe-area-inset-bottom,0px));
+  appearance:none;cursor:pointer;padding:9px 20px;border-radius:999px;opacity:0;pointer-events:none;
+  transition:opacity .35s;border:1px solid rgba(216,164,92,.8);background:rgba(20,14,6,.72);
+  color:#ffe9c4;font:800 13px "Noto Sans TC",sans-serif;letter-spacing:.2em}
+#bossCineSkip.on{opacity:1;pointer-events:auto}
+#bossCineSkip:hover{background:rgba(120,78,24,.85)}
+body.bosscine #bossBar{opacity:0!important}
+/* 結算視窗登場特效：彈入＋金光掃過 */
+#bossResult.on{animation:bossResultIn .55s cubic-bezier(.2,1.4,.4,1)}
+#bossResult.on::after{content:"";position:absolute;inset:0;border-radius:14px;pointer-events:none;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,233,196,.28) 50%,transparent 70%);
+  background-size:250% 100%;animation:bossResultShine 1.4s ease .15s both}
+@keyframes bossResultIn{from{transform:translate(-50%,-50%) scale(.88);opacity:0}}
+@keyframes bossResultShine{from{background-position:120% 0}to{background-position:-60% 0}}

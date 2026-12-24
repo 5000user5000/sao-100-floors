@@ -1,20 +1,30 @@
-// The west shore beyond the café: 07 Sunset Lane runs between two rows of houses
-// and drops to 06 Net Wharf in the cove north of the waterfall. Coordinates in metres.
-// One spline drives the walking surface, the paving mesh and the clearing of older scenery.
+import { springBasins } from './assets/springs.js'
+import { pools, ridgeHeight } from './valley.js'
+import { cafeX } from './plaza.js'
+import { cloth } from './assets/wind.js'
+import { streetLamp } from './assets/street/lamp.js'
+// West shore. Sunset Lane runs downhill from the orchard, passes the café
+// approach and follows the cove to the fishing quay. All distances in metres.
 const { sin, cos, atan2, hypot, PI: pi } = Math
 
-// Lane centreline [x, z, y]. Land between the hill foot and the shore rocks is 0.5 to 3 m high.
-// It climbs over the shoulder of the first hill and steps down again to the wharf.
+const TERR = [5.28, 7.68, 10.08]
+const LANE = 1.8
+const DECK = 0.35
+const junction = [-46.2, cafeX(-23.5), 1.6, 5.2]
+// Lane centreline [x, z, y]. Keep the junction and both thresholds level.
 const laneKnots = [
-  [-34.5, 0.3, 0],
-  [-41, -0.2, 0.5],
-  [-47, -0.5, 2.5],
-  [-53, -1.1, 2.8],
-  [-58.4, -1.4, 2.2],
-  [-61.2, -0.9, 1],
-  [-62.6, -0.2, 0.35],
+  [-46.8, -9, TERR[0]],
+  [-46.8, -7.5, 4.8],
+  [-45.25, -4, 2.72],
+  [-46.2, 0, 0.48],
+  [-46.2, junction[2], 0],
+  [-46.2, junction[3], 0],
+  [-45, 9, 0.64],
+  [-46, 13.8, 1.28],
+  [-43.5, 18.8, 1.12],
+  [-39.7, 23.8, 0.48],
+  [-39.7, 26.8, DECK],
 ]
-const LANE = 1.6
 
 // Centripetal-free uniform Catmull-Rom, sampled about every half metre.
 function spline(knots, step) {
@@ -47,67 +57,53 @@ function spline(knots, step) {
     return { x, z, y, s, nx: (qz - pz) / l, nz: -(qx - px) / l }
   })
 }
-const lane = spline(laneKnots, 0.5)
+const lane = spline(laneKnots, 0.29)
+for (const p of lane) {
+  if (p.z >= junction[2] && p.z <= junction[3]) p.y = 0
+  if (p.z > 23.8) p.y = Math.max(DECK, p.y)
+}
 
-// Walking shapes. Zone 5 is 06 Net Wharf, zone 6 is 07 Sunset Lane.
-const shapes = [{ zone: 6, rect: [-38, -23.5, -1.5, 9.2], y: 0, keep: true }]
+const cafeApron = [-39.8, cafeX(-23.5), -1.5, 7.35]
+const shapes = [
+  { zone: 6, rect: cafeApron, y: 0, keep: true },
+  { zone: 6, rect: junction, y: 0 },
+]
 for (let i = 0; i < lane.length - 1; i++) {
-  const a = lane[i],
-    b = lane[i + 1]
+  const a = lane[i], b = lane[i + 1]
   shapes.push({ zone: 6, seg: [a.x, a.z, a.y], to: [b.x, b.z, b.y], w: LANE })
 }
-const LANDING = [-66.2, -58, -1.9, 2.6],
-  PIER = [-61, -58, 2.6, 12.2],
-  DECK = 0.35
-shapes.push({ zone: 5, rect: LANDING, y: DECK }, { zone: 5, rect: PIER, y: DECK })
 
-// 04 Lemon Terraces: three walled shelves on the slope behind the net hut. A stair climbs from the
-// landing along the first retaining wall, and each shelf is reached by a flight cut into the next.
-// Shelf heights sit just above the highest hillside under each one.
-const TERR = [4.64, 6.66, 8.48]
+// 06. The original south pier and an east finger share the landing.
+const LANDING = [-44, -35.8, 26.8, 31.3]
+const PIER = [-39, -36, LANDING[3], 40.9]
+const FINGER = [LANDING[1], -27.4, 27.4, 30.1]
+for (const rect of [LANDING, PIER, FINGER]) shapes.push({ zone: 5, rect, y: DECK })
+const HUT = [-45.95, 29.05, 4.2, 3.4]
+
+// 04. The lane enters the lowest shelf from below. Alternate the two
+// connecting flights so the full walk passes through all three orchards.
 const shelves = [
-  [-74.5, -71.8, -3.9, -1.9, TERR[0]],
-  [-74.5, -62.5, -6.5, -3.9, TERR[0]],
-  [-74.5, -64.3, -9.1, -6.5, TERR[1]],
-  [-72.7, -62.5, -11.7, -9.1, TERR[2]],
+  [-62, -40.8, -13.2, -9, TERR[0]],
+  [-62, -42.8, -17.4, -13.2, TERR[1]],
+  [-60, -40.8, -21.6, -17.4, TERR[2]],
 ]
 const flights = [
-  [[-64.9, -2.7, DECK], [shelves[0][1], -2.7, TERR[0]]],
-  [[-63.4, -6.4, TERR[0]], [-63.4, -8.8, TERR[1]]],
-  [[-73.6, -9, TERR[1]], [-73.6, -11.4, TERR[2]]],
+  [[-41.8, -13.1, TERR[0]], [-41.8, -17.1, TERR[1]]],
+  [[-61, -17.3, TERR[1]], [-61, -21.3, TERR[2]]],
 ]
-// 05 Mist Springs: a stone bathing deck on the scree below the mill, reached by a boardwalk
-// that leaves the lighthouse causeway. Three warm pools steam on it.
-const SPRING = [35.5, 47.5, 1.5, 7.6],
-  SY = 1.3
-const pools = [
-  [38.7, 4.3, 1.3],
-  [42.3, 4.3, 1.5],
-  [45.4, 4.3, 1],
-]
-const BOARDWALK = [[37, 12.1, 1.36], [38.5, 7.4, SY]]
-// The boardwalk is kept out of the clearing so the causeway coping it joins stays whole.
-shapes.push({ zone: 4, rect: SPRING, y: SY }, { zone: 4, seg: BOARDWALK[0], to: BOARDWALK[1], w: 0.85, keep: true })
-// Where the boardwalk crosses the causeway's north rail, measured along the causeway.
-export const railGap = { side: -1, from: 10.1, to: 12.2 }
-
-// Planked step-off between the landing and the foot of the first flight.
-const FOOT = [-65.7, -64.1, -2.75, -1.8]
-shapes.push({ zone: 5, rect: FOOT, y: DECK })
 for (const [x0, x1, z0, z1, y] of shelves) shapes.push({ zone: 3, rect: [x0, x1, z0, z1], y })
-// Paved cross-walks run through the beds where a flight leaves from the back of a shelf or arrives there.
-const crosses = [[], [[-64.2, -62.5]], [[-74.5, -72.7], [-65.7, -64.3]], [[-72.7, -71.2]]]
-for (const [a, b] of flights) shapes.push({ zone: 3, seg: a, to: b, w: 0.9 })
+const crosses = [[[-42.8, -40.8]], [[-62, -60], [-44.8, -42.8]], [[-60, -58]]]
+for (const [a, b] of flights) shapes.push({ zone: 3, seg: a, to: b, w: 0.92 })
 
-// New houses: [x, z, width, depth, floors, facing]. Facing 0 looks south, pi looks north.
+// House fronts face the lane. Leave the east side open below the café.
 const houses = [
-  [-45, -6.2, 5.6, 4.6, 3, 0],
-  [-51, -6.7, 5.4, 4.6, 2, 0],
-  [-57, -6.8, 5.2, 4.4, 3, 0],
-  [-43.6, 4.3, 5.2, 4.4, 2, pi],
-  [-49.2, 3.6, 5.6, 4.4, 3, pi],
+  [-51.9, -5.6, 5.2, 4.4, 2, pi / 2],
+  [-51.9, 1.1, 5.8, 4.6, 3, pi / 2],
+  [-51.4, 8.1, 5.6, 4.6, 2, pi / 2],
+  [-51.6, 14.7, 5.4, 4.4, 2, pi / 2],
+  [-48.9, 21.1, 5.2, 4.4, 2, pi / 2 - 0.55],
+  [-40.8, 8.8, 4.8, 3.6, 1, -pi / 2],
 ]
-const HUT = [-69, 0.65, 4.2, 3.4]
 
 const circles = [],
   boxes = []
@@ -155,7 +151,7 @@ export function districtBlocked(x, z) {
 
 // Ground the new street and its houses occupy, widened by a margin.
 function occupied(x, z, margin) {
-  if (x > -34 && x < 33) return false
+  if (x > -22 && x < 33) return false
   for (const s of shapes) {
     if (s.keep) continue
     if (s.seg) {
@@ -170,16 +166,39 @@ function occupied(x, z, margin) {
       if (x > x0 - margin && x < x1 + margin && z > z0 - margin && z < z1 + margin) return true
     }
   }
-  return [...houses, [HUT[0], HUT[1], HUT[3], HUT[2]]].some(
-    ([hx, hz, w, d]) => Math.abs(x - hx) < w / 2 + margin && Math.abs(z - hz) < d / 2 + margin,
+  if (x < -40 && x > -57 && z > -9 && z < 28) return true
+  return [...houses, HUT].some(
+    ([hx, hz, w, d]) => Math.abs(x - hx) < d / 2 + margin && Math.abs(z - hz) < w / 2 + margin,
   )
 }
 // Boulders the coast would have scattered on the new street are left out when it is built.
-export const clearRock = (x, z, r) => occupied(x, z, r * 0.7)
-// Hillside shrubs, crowns and cypresses that stood here before the street was laid.
-export const districtClearing = (x, y, z) => y < 13 && occupied(x, z, 0.6)
+export function clearRock(x, z, r) {
+  const margin = r * 1.07 + 0.18
+  const [a, b, c, d] = cafeApron
+  return (x > a - margin && x < b + margin && z > c - margin && z < d + margin) || occupied(x, z, margin)
+}
+// Include overhanging foliage as well as trunks.
+export const districtClearing = (x, y, z, radius = 0.6) => y < 14 && occupied(x, z, radius)
 
-export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit }) {
+// Lower the actual bluff under the stair treads, including a margin for the
+// coarse triangles spanning the carriageway. Leave the ridge above town intact.
+export function gradeHill(x, y, z) {
+  if (z < -24 || z > 34 || x > -32) return y
+  for (const p of lane) {
+    const distance = hypot(p.x - x, p.z - z)
+    if (distance < 4.8) y = Math.min(y, p.y - 0.42 + Math.max(0, distance - 3.6) * 1.35)
+  }
+  if (x > -49 && x < -26 && z > 25) y = Math.min(y, DECK - 0.35)
+  for (const [a, b] of flights) {
+    if (Math.abs(a[0] - x) < 2.2 && z < a[1] + 0.5 && z > b[1] - 0.8)
+      y = Math.min(y, a[2] + (b[2] - a[2]) * (a[1] - z) / (a[1] - b[1]) - 0.4)
+  }
+  for (const [a, b, c, d, h] of shelves)
+    if (x > a - 0.9 && x < b + 0.9 && z > c - 1.4 && z < d + 1.2) y = Math.min(y, h - 0.85)
+  return y
+}
+
+export function buildDistricts({ plant, T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit, clock, noiseField, twilight, cityLight }) {
   let seed = 4141
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const chalk = 0xffefd4,
@@ -203,9 +222,8 @@ export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, 
       idx = []
     samples.forEach((p, i) => {
       for (const [k, [off, dy]] of [a, b].entries()) {
-        const x = p.x + p.nx * off,
-          z = p.z + p.nz * off,
-          y = p.y + dy
+        const [x, z] = typeof off === 'function' ? off(p) : [p.x + p.nx * off, p.z + p.nz * off]
+        const y = p.y + dy
         pos.push(x, y, z)
         uvs.push(...uv(p, x, y, z, k))
       }
@@ -237,79 +255,133 @@ export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, 
   const masonry = new T.MeshLambertMaterial({ map: slab, color: 0xe6cfae, side: T.DoubleSide })
   // Height is folded into v so the risers pick up a band of slab instead of one stretched texel.
   const world = (p, x, y, z) => [(x + 40) / 8, (10 - z + y) / 8]
-  // Steep stretches are drawn as flights of 16 cm risers; walking follows the smooth ramp beneath.
-  // Risers count from the deck, and the flight stops one step above it so no tread lies on the planks.
+  // Keep the original limestone and wave inlay. Long runs on the waterfront
+  // have fewer risers than the climb to the orchard.
   const RISE = 0.16
   const steps = []
   for (const p of lane) {
-    const y = p.x < -58 ? DECK + Math.round((p.y - DECK) / RISE) * RISE : Math.round(p.y / RISE) * RISE
-    if (p.x < -58 && y <= DECK) break
+    const base = p.z > 21 ? DECK : 0
+    const y = base + Math.round((p.y - base) / RISE) * RISE
     if (steps.length && steps[steps.length - 1].y !== y) steps.push({ ...p, y: steps[steps.length - 1].y })
     steps.push({ ...p, y })
   }
-  const last = steps[steps.length - 1]
-  if (last.x < -58) steps.push({ ...last, y: DECK })
-  // Slab and border sit side by side at one height, so no two faces share a plane.
   const EDGE = LANE - 0.62
-  strip(steps, [EDGE, 0.004], [-EDGE, 0.004], slabMat, world, false)
-  for (const k of [1, -1])
-    strip(steps, [k * LANE, 0.004], [k * EDGE, 0.004], borderMat, (p, x, y, z, j) => [(p.s + y) / 1.65, j ? 0.93 : 0.07], false)
-  for (const k of [1, -1]) strip(steps, [k * LANE, 0], [k * LANE, -3.6], masonry, (p, x, y) => [p.s / 6, y / 6])
-  // A garden wall holds back the hillside on the inland side of the climb.
-  const bank = steps.filter((p) => p.x < -40.5 && p.x > -61)
-  strip(bank, [-LANE, 0], [-LANE, 1.05], masonry, (p, x, y) => [p.s / 6, y / 6])
-  strip(bank, [-LANE - 0.4, 0], [-LANE - 0.4, 1.05], masonry, (p, x, y) => [p.s / 6, y / 6])
-  strip(bank, [-LANE + 0.04, 1.07], [-LANE - 0.44, 1.07], new T.MeshLambertMaterial({ color: chalk }), () => [0, 0])
-  for (const p of bank)
-    if (Math.round(p.s * 2) % 7 === 0)
-      cluster(p.s % 3 < 1.5 ? 'lemon' : 'pink', p.x - p.nx * (LANE + 0.5), p.y + 1.5, p.z - p.nz * (LANE + 0.5), 2, 1.6, atan2(p.nx, p.nz), 0.1)
-
-  // Seaward parapet where the south row opens onto the cove.
-  const open = steps.filter((p) => p.x < -51.6 && p.x > -61.8)
-  strip(open, [LANE, 0], [LANE, 0.78], masonry, (p, x, y) => [p.s / 6, y / 6])
-  strip(open, [LANE + 0.34, 0], [LANE + 0.34, 0.78], masonry, (p, x, y) => [p.s / 6, y / 6])
-  strip(open, [LANE - 0.04, 0.8], [LANE + 0.38, 0.8], new T.MeshLambertMaterial({ color: chalk }), () => [0, 0])
-  for (const p of open)
-    if (Math.round(p.s * 2) % 5 === 0)
-      cluster('pink', p.x + p.nx * (LANE + 0.3), p.y + 1.05, p.z + p.nz * (LANE + 0.3), 1.5, 1.1, atan2(p.nx, p.nz), 0.2)
-
-  // Lamp posts in the pattern of the harbour piles: navy shaft, honey bands, lantern and cap.
-  function lamp(x, y, z) {
-    cyl(x, y + 0.12, z, 0.2, 0.24, navy)
-    cyl(x, y + 1.6, z, 0.073, 3.1, navy)
-    for (const h of [0.5, 0.64, 2.84, 3.03, 3.68]) cyl(x, y + h, z, 0.133, 0.072, honey)
-    cyl(x, y + 3.35, z, 0.206, 0.56, 0xffde91)
-    for (const s of [-1, 1]) for (const t of [-1, 1]) cyl(x + s * 0.151, y + 3.35, z + t * 0.151, 0.019, 0.61, navy)
-    cyl(x, y + 3.025, z, 0.27, 0.08, navy)
-    obj(cone, navy, x, y + 3.82, z, 0.376, 0.424, 0.376)
-    ball(honey, x, y + 4.06, z, 0.077, 0.1, 0.077)
-    circles.push([x, z, 0.26])
-  }
-  for (const s of [5, 15, 25]) {
-    const p = lane.find((q) => q.s >= s)
-    const side = s === 15 ? 1 : -1
-    lamp(p.x + side * p.nx * (LANE - 0.3), p.y, p.z + side * p.nz * (LANE - 0.3))
+  strip(steps, [EDGE, 0.014], [-EDGE, 0.014], slabMat,
+    (p, x, y, z, j) => [j * 2 * EDGE / 8, (p.s - y) / 8], false)
+  for (const k of [1, -1]) {
+    strip(steps, [k * LANE, 0.014], [k * EDGE, 0.014], borderMat,
+      (p, x, y, z, j) => [(p.s - y) / 1.65, j ? 0.93 : 0.07], false)
+    strip(steps, [k * LANE, 0], [k * LANE, -7.5], masonry, (p, x, y) => [p.s / 6, y / 6])
   }
 
-  // Houses take the lane's height at their door and stand on a plinth down to the rock.
-  const near = (x) => lane.reduce((b, p) => (Math.abs(p.x - x) < Math.abs(b.x - x) ? p : b))
-  for (const [x, z, w, d, floors, face] of houses) {
-    // Facades run parallel to the lane; the normal points south, towards the sea.
-    const p = near(x),
-      a = face + atan2(p.nx, p.nz)
-    const y = p.y + 0.05
+  // Join the existing promenade at grade. The paved apron carries the lane
+  // over the former west edge of the square, without a break at the corner.
+  const [west, east, north, south] = junction
+  const link = [{ x: west, z: 3.4, y: 0, nx: 0, nz: 1, s: 0 },
+    { x: east, z: 3.4, y: 0, nx: 0, nz: 1, s: east - west }]
+  box(plinth, (west - 40) / 2, -1.53, 0.8, -40 - west, 3, 19.8)
+  // Garden edging on either side of the café approach.
+  for (const z of [north - 0.55, south + 0.55]) {
+    box(chalk, -42.12, 0.16, z, 4.24, 0.39, 0.92)
+    for (let i = 0; i < 4; i++)
+      cluster(i % 2 ? 'pink' : 'grove', -43.65 + i, 0.61, z, 1.5, 1.08, 0, 0.1)
+  }
+  for (const z of [-7.3, -4.7, -2.1]) {
+    kit.cypress(-42.28, -0.06, z, 5.8 + sin(z))
+    cluster('rose', -42.55, 0.53, z, 3.85, 2.17, 0, 0.13)
+  }
+  circles.push([-37, -0.85, 0.42], [-33.4, -0.76, 0.42])
+  boxes.push([-42.85, -38.75, 6.15, 11.45])
+  strip(link, [-1.8, 0.006], [1.8, 0.006], slabMat, world, false)
+  strip(link, [-0.47, 0.009], [0.47, 0.009], borderMat,
+    (p, x, y, z, j) => [p.s / 2.4, j ? 0.93 : 0.07], false)
+
+  // Fill the ground between the retaining wall and the west row of houses.
+  // Vary the setback along the inside bend so there is no water under the doors.
+  const bank = p => [-54 + Math.max(0, p.z - 15) * 0.69, p.z]
+  strip(steps, [-LANE, -0.026], [bank, -0.026], masonry, world, false)
+  strip(steps, [bank, -0.026], [bank, -8], masonry, (p, x, y) => [p.s / 6, y / 6])
+  const cap = new T.MeshLambertMaterial({ color: chalk, side: T.DoubleSide })
+  const laneLamps = [3.9, 15, 23, 32]
+  function parapet(path, side, h) {
+    const k = side * LANE, outer = k + side * 0.36
+    for (const offset of [k, outer])
+      strip(path, [offset, -0.04], [offset, h], masonry, (p, x, y) => [p.s / 6, y / 6])
+    strip(path, [k - side * 0.04, h], [outer + side * 0.04, h], cap, () => [0, 0])
+    let next = 0
+    for (const p of path) {
+      if (p.s < next || laneLamps.some(s => Math.abs(s - p.s) < 1.1)) continue
+      next = p.s + 2.6
+      const off = k + side * 0.23
+      cluster(sin(p.s) < 0 ? 'lemon' : 'pink', p.x + off * p.nx, p.y + h + 0.15,
+        p.z + off * p.nz, 1.42, 1.05, atan2(p.nx, p.nz), 0.12)
+    }
+  }
+  const climb = steps.filter(p => p.z < north - 0.5)
+  parapet(climb, 1, 0.67)
+  parapet(climb, -1, 0.42)
+  parapet(steps.filter(p => p.z > 11.3 && p.z < 26.5), 1, 0.73)
+  parapet(steps.filter(p => p.z > 16 && p.z < 26), -1, 0.56)
+
+  const placeLamp = streetLamp({cyl,ball,obj,cone})
+  function lamp(x,y,z) {
+    placeLamp(x,y,z)
+    circles.push([x,z,0.26])
+  }
+
+  for (const s of laneLamps) {
+    const p = steps.find(q => q.s >= s)
+    const side = s === 15 ? -1 : 1
+    const offset = side * (LANE + 0.18)
+    const base = p.z < north ? 0.67 : p.z > 11.3 ? 0.73 : 0
+    lamp(p.x + offset * p.nx, p.y + base, p.z + offset * p.nz)
+  }
+
+  const near = z => lane.reduce((b, p) => Math.abs(p.z - z) < Math.abs(b.z - z) ? p : b)
+  for (const [x, z, w, d, floors, a] of houses) {
+    const y = near(z).y + 0.05
     box(plinth, x, (y - 2.4) / 2 + 0.02, z, w + 0.5, y + 2.4, d + 0.5, 0, a)
     house(x, y, z, w, d, floors, a, true)
-    const front = face ? -1 : 1
-    cluster('pink', x + w * 0.36, y + 2.7, z + front * (d / 2 + 0.25), 2.4, 2.2, a, 0.12)
-    ball(0xf1e5cf, x - w * 0.3, y + 0.42, z + front * (d / 2 + 0.45), 0.4, 0.44, 0.4)
-    cluster('pink', x - w * 0.3, y + 0.95, z + front * (d / 2 + 0.45), 1.1, 0.9, a, 0)
+    const { p: front } = kit.frame(x, y, z, a)
+    const [tx, ty, tz] = front(-w * 0.31, 0, d / 2 + 0.32)
+    cluster('pink', ...front(w * 0.36, 2.7, d / 2 + 0.25), 2.1, 1.9, a, 0.12)
+    box(plinth, tx, ty - 0.64, tz, 0.8, 1.28, 0.8, 0, a)
+    ball(chalk, tx, ty + 0.32, tz, 0.31, 0.34, 0.31)
+    for (const h of [0.13, 0.5, 0.59]) cyl(tx, ty + h, tz, 0.28, 0.049, 0x2c6593)
+    cluster('pink', tx, ty + 0.77, tz, 1, 0.78, a, 0)
+    circles.push([tx, tz, 0.36])
   }
+  // Cove edge below the village, leaving the old waterfall visible to the west.
+  for (let i = 0; i <= 16; i++) {
+    const z = -7.5 + 2.41 * i
+    const x = Math.min(-49.95, -55.5 + 0.6 * Math.max(0, z - 15))
+    kit.rock(x, -0.49, z, 2.55, 0.92, i)
+    cluster(i % 4 ? 'grove' : 'rose', x, 1.89, z, 3.9, 3.65, 1.2, 0.15)
+    if (i % 3 === 2) kit.cypress(x, 1.03, z, 5.2 + sin(i))
+  }
+  // A sliver of sand below the seawall tapers under the water at both ends.
+  // Use the lane's bend for the high-water mark, with scattered tidal rocks.
+  const beach = lane.filter(p => p.z > 10 && p.z < 25).map(p => ({
+    ...p, y: -0.53, nx: 1, nz: 0,
+    breadth: sin(pi * (p.z - 10) / 15) * (4.88 + 0.35 * sin(2 * p.z)),
+  }))
+  const sand = new T.MeshLambertMaterial({ color: 0xffdda6, side: T.DoubleSide })
+  strip(beach, [0.65, 0], [p => [p.x + 1.12 + p.breadth, p.z], -0.86], sand, world, false)
+  for (const [z, offset, r] of [
+    [11.8, 3.3, 1.1], [12.5, 4.5, 0.66], [13.1, 4.1, 0.37],
+    [16.4, 6.2, 0.51], [17.45, 5.5, 0.92], [17.7, 6.45, 0.35],
+    [20.9, 3.8, 0.46], [21.4, 4.5, 0.71], [22.8, 2.3, 1.19], [23.4, 3.4, 0.64],
+  ]) kit.rock(near(z).x + offset, -1.23, z, r, 0.68, z)
+  kit.rock(-46.85, -0.93, 26.03, 1.85, 0.81, 2.1)
+  cluster('pink', -46.85, 0.67, 26.03, 2.8, 2, 0, 0.12)
+  kit.cypress(-45.78, 0.59, 24.64, 4.6)
+  for (let i = 0; i < 4; i++)
+    cluster(i % 2 ? 'pink' : 'grove', -45.7 + i, 1.13, 25.75, 2.2, 1.66, 0, 0.08)
   flush()
 
   // A bougainvillea pergola over the lane where both rows close in.
   {
-    const p = lane.find((q) => q.x <= -46.3)
+    const p = near(-6.7)
     for (const k of [-1, 1]) cyl(p.x + k * p.nx * (LANE + 0.15), p.y + 1.45, p.z + k * p.nz * (LANE + 0.15), 0.09, 2.9, navy)
     const A = [p.x + p.nx * (LANE + 0.15), p.y + 2.9, p.z + p.nz * (LANE + 0.15)],
       B = [p.x - p.nx * (LANE + 0.15), p.y + 2.9, p.z - p.nz * (LANE + 0.15)]
@@ -317,6 +389,23 @@ export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, 
     for (let i = 0; i <= 6; i++) {
       const f = i / 6
       cluster('pink', A[0] + (B[0] - A[0]) * f, 3.1 + p.y + 0.25 * sin(f * pi), A[2] + (B[2] - A[2]) * f, 1.9, 1.3, atan2(p.nx, p.nz), 0.4 * (f - 0.5))
+    }
+  }
+  // Pegged laundry suspended between the two rows of houses above Sunset Lane.
+  for (const z of [-3.4, 8.45]) {
+    const p = near(z)
+    const point = u => [p.x + u, p.y + 4.8 + 0.046 * u * u, z]
+    for (let i = -8; i < 8; i++) rod(point(i / 2), point((i + 1) / 2), 0.017, rope)
+    for (const side of [-1, 1]) {
+      const [u, v, w] = point(side * 4)
+      rod([u, v - 1.35, w], [u, v + 0.07, w], 0.044, navy)
+    }
+    for (let i = -2; i <= 2; i++) {
+      const [u, v, w] = point(i * 0.82)
+      const len = 0.59 + 0.24 * cos(i * 3 + z), angle = 0
+      const col = [0x5898ac, chalk, 0xf5b983, chalk, 0x719bc4][i + 2]
+      obj(cloth, col, u, v, w, 0.66, len, 0.66, 0, angle, i * 0.103)
+      for (const s of [-1, 1]) box(oak, ...point(i * 0.82 + s * 0.26), 0.037, 0.116, 0.044, 0, angle)
     }
   }
 
@@ -329,7 +418,22 @@ export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, 
     plank(lx0 + a + (lx1 - lx0 - a) / 2, DECK, z, lx1 - lx0 - a - 0.013, 0.295, i + 1)
   }
   for (let z = pz0 + 0.15, i = 0; z < pz1; z += 0.3, i++) plank((px0 + px1) / 2, DECK, z, px1 - px0 - 0.013, 0.295, i)
+  // The second berth follows the bay, perpendicular to the original pier.
+  const [fx0, fx1, fz0, fz1] = FINGER
+  for (let z = fz0 + 0.15, i = 0; z < fz1; z += 0.3, i++)
+    plank((fx0 + fx1) / 2, DECK, z, fx1 - fx0 - 0.013, 0.295, i + 3)
+  for (const z of [fz0, fz1]) {
+    box(oak, (fx0 + fx1) / 2, DECK - 0.31, z, fx1 - fx0, 0.26, 0.22)
+    for (let i = 0; i < 4; i++) {
+      const x = fx0 + 0.3 + 2.6 * i
+      pile(x, z, i === 3 && z === fz0)
+      circles.push([x, z, 0.22])
+      if (i) swags([x - 2.6, 1.03, z], [x, 1.03, z], 0.27, 10, false)
+    }
+  }
   box(0x654023, (lx0 + lx1) / 2, DECK - 0.62, (lz0 + lz1) / 2, lx1 - lx0, 0.9, lz1 - lz0)
+  for (const x of [lx0 + 0.33, lx1 - 0.33])
+    for (const z of [lz0 + 0.33, lz1 - 0.33]) cyl(x, -1.1, z, 0.17, 2.18, oak)
   for (const x of [px0 + 0.17, px1 - 0.17]) box(oak, x, DECK - 0.32, (pz0 + pz1) / 2, 0.23, 0.26, pz1 - pz0)
   for (let z = pz0 + 0.4; z <= pz1; z += 3.2)
     for (const x of [px0 - 0.1, px1 + 0.1]) {
@@ -338,15 +442,22 @@ export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, 
     }
   for (const x of [px0 - 0.1, px1 + 0.1])
     for (let z = pz0 + 0.4; z + 3.2 <= pz1; z += 3.2) swags([x, 1.09, z], [x, 1.09, z + 3.2], 0.29, 12, false)
-  lifeRing(px1 + 0.1, 1.71 + DECK, pz0 + 3.6)
-  // The lane comes down onto the landing's north-east corner, so only the west corner has a pile.
+  const ringZ = pz0 + 3.6
+  cyl(px1 + 0.1, 1.67, ringZ, 0.053, 1.36, navy)
+  rod([px1 + 0.1, 2.28, ringZ], [px1 - 0.2, 2.28, ringZ], 0.046, honey)
+  lifeRing(px1 - 0.11, 1.8, ringZ)
+  for (const [x, z] of [[px0 + 0.43, pz0 + 0.9], [px1 - 0.43, pz0 + 6.05]]) {
+    for (let j = 0; j < 6; j++) rim(x, DECK + 0.045 + 0.046 * j, z, 0.285 - 0.008 * j, 0.034, rope, pi / 2)
+    circles.push([x, z, 0.33])
+  }
+  // Keep the arrival from the lane and both pier mouths clear.
   pile(lx0 + 0.3, lz0 + 0.3)
   circles.push([lx0 + 0.3, lz0 + 0.3, 0.22])
-  lobsterPot(-64.6, DECK + 0.05, 1.6, 0.23)
-  lobsterPot(-64.6, DECK + 0.684, 1.6, 0.04)
-  lobsterPot(-63.2, DECK + 0.05, 1.9, -0.39)
-  crate(-58.75, DECK, 1.95, 0.2, true)
-  boxes.push([-65.3, -62.4, 0.9, 2.6], [-59.45, -58, 1.3, 2.6])
+  lobsterPot(lx0 + 1.6, DECK + 0.05, lz1 - 1, 0.23)
+  lobsterPot(lx0 + 1.6, DECK + 0.684, lz1 - 1, 0.04)
+  lobsterPot(lx0 + 3, DECK + 0.05, lz1 - 0.7, -0.39)
+  crate(lx1 - 0.75, DECK, lz1 - 0.65, 0.2, true)
+  boxes.push([lx0 + 0.9, lx0 + 3.8, lz1 - 1.7, lz1], [lx1 - 1.45, lx1, lz1 - 1.3, lz1])
 
   // Drying net strung between two posts, in the same weave as the harbour pier.
   function netDrape(x, z, a, width) {
@@ -373,17 +484,13 @@ export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, 
       }
     }
   }
-  netDrape(-65.6, 0.4, pi / 2, 3.66)
-  boxes.push([-65.84, -65.36, -1.43, 2.23])
-
-  const [fx0, fx1, fz0, fz1] = FOOT
-  for (let z = fz0 + 0.15, i = 0; z < fz1; z += 0.3, i++) plank((fx0 + fx1) / 2, DECK, z, fx1 - fx0 - 0.013, 0.295, i + 3)
-  box(0x654023, (fx0 + fx1) / 2, DECK - 0.62, (fz0 + fz1) / 2, fx1 - fx0, 0.9, fz1 - fz0)
+  netDrape(lx0 + 0.65, lz0 + 2.38, pi / 2, 3.66)
+  boxes.push([lx0 + 0.4, lx0 + 0.9, lz0 + 0.35, lz1])
 
   // The net hut on the rocks behind the landing.
   const [hx, hz, hw, hd] = HUT
-  box(plinth, hx, -1, hz, hd + 0.5, 2.4, hw + 0.5)
-  house(hx, 0.2, hz, hw, hd, 1, pi / 2, true)
+  box(plinth, hx, -1, hz, hd + 0.5, 2 + DECK * 2, hw + 0.5)
+  house(hx, DECK, hz, hw, hd, 1, pi / 2, true)
   cluster('pink', hx + hd / 2 + 0.2, 2.2, hz - 1.2, 2.2, 2, pi / 2, 0.1)
 
   // 04 Lemon Terraces. Stone shelves with a paved walk along the front and a raised bed of lemon trees behind.
@@ -409,6 +516,15 @@ export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, 
     for (const k of [1, -1])
       strip(out, [k * w, 0.02], [k * inner, 0.02], borderMat, (p, x, y, z, j) => [(p.s + y) / 1.65, j ? 0.93 : 0.07], false)
     for (const k of [1, -1]) strip(out, [k * w, 0], [k * w, -4], masonry, (p, x, y) => [p.s / 6, y / 6])
+    const rail = (p, h) => [p.x + p.nx * (w - 0.075), p.y + h, p.z + p.nz * (w - 0.075)]
+    for (let i = 0; i < samples.length; i++) {
+      const p = samples[i]
+      if (i % 4 === 0 || i === samples.length - 1) {
+        rod(rail(p, -0.09), rail(p, 0.86), 0.046, navy)
+        ball(honey, ...rail(p, 0.88), 0.071, 0.084, 0.071)
+      }
+      if (i) rod(rail(samples[i - 1], 0.8), rail(p, 0.8), 0.043, oak)
+    }
   }
   for (const [a, b] of flights) flight(line(a, b), 0.8)
   const soil = 0x8a6440
@@ -417,12 +533,15 @@ export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, 
       d = z1 - z0,
       cx = (x0 + x1) / 2
     box(plinth, cx, (y - 3) / 2, (z0 + z1) / 2, w, y + 3, d)
-    if (i === 0) {
-      // The stair head: parapets on its open sides.
-      box(chalk, cx, y + 0.3, z1 - 0.15, w, 0.6, 0.3)
-      box(chalk, x0 + 0.15, y + 0.3, (z0 + z1) / 2, 0.3, 0.6, d)
-      boxes.push([x0, x1, z1 - 0.3, z1], [x0, x0 + 0.3, z0, z1])
-      continue
+    const visible = i ? y - TERR[i - 1] : y + 0.6
+    const face = line([x0, z1 + 0.006, y], [x1, z1 + 0.006, y])
+    strip(face, [0, -visible], [0, 0], masonry, (p, x, h) => [p.s / 9, h / 9])
+    box(0xe8c99e, cx, y - 0.102, z1, w, 0.16, 0.15)
+    for (let x = x0 + 0.8; x < x1 - 0.6; x += 2.8) {
+      if ((!i && Math.abs(x - lane[0].x) < LANE + 0.8) || crosses[i].some(([a, b]) => x > a - 0.6 && x < b + 0.6)) continue
+      for (let j = 0; j < 4; j++)
+        cluster(j === 1 ? 'pink' : 'grove', x + 0.3 * sin(j + x), y - j * 0.22, z1 + 0.09,
+          1.42 - j * 0.21, 0.86, j * 0.22, 0.19 * j)
     }
     // Paved walk along the front, raised beds behind it, broken by the cross-walks.
     const walk = line([x0, z1 - 0.7, y], [x1, z1 - 0.7, y])
@@ -436,17 +555,20 @@ export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, 
       if (b > a) strip(line([(a + b) / 2, z1 - 1.4, y], [(a + b) / 2, z0, y]), [(b - a) / 2, 0.004], [-(b - a) / 2, 0.004], slabMat, world, false)
       from0 = b
     }
-    // Parapet along the front edge, open where a flight arrives from below.
-    const open = i === 1 ? [-71.8, x0] : [x0, x0]
-    const from = Math.max(x0, open[0])
-    box(chalk, (from + x1) / 2, y + 0.28, z1 - 0.15, x1 - from, 0.56, 0.3)
-    boxes.push([from, x1, z1 - 0.3, z1])
+    // Split the parapet around the approach from the upper end of Sunset Lane.
+    const entrance = lane[0].x
+    const walls = i ? [[x0, x1]] : [[x0, entrance - LANE], [entrance + LANE, x1]]
+    for (const [a, b] of walls) {
+      box(chalk, (a + b) / 2, y + 0.28, z1 - 0.15, b - a, 0.56, 0.3)
+      boxes.push([a, b, z1 - 0.3, z1])
+    }
     // A row of lemon trees in the bed, clear of the flights.
     for (let x = x0 + 1.3; x < x1 - 0.9; x += 2.4) {
       if (crosses[i].some(([a, b]) => x > a - 0.8 && x < b + 0.8)) continue
-      const z = z0 + 0.9 + rand() * 0.3
-      cyl(x, y + 0.55, z, 0.09, 1.1, 0x6b4a2e)
-      for (let k = 0; k < 3; k++) cluster('lemon', x, y + 1.7 + 0.12 * k, z, 2.1 - 0.2 * k, 1.6, (k * pi) / 3 + rand(), 0)
+      const z = z0 + 1.3 + rand() * 0.3
+      plant('lemon',x,y,z,0.56 + 0.04*sin(x*9))
+      for (let k = 0; k < 3; k++)
+        cluster(k === 0 ? 'pink' : 'grove', x + (k - 1) * 0.54, y + 0.28, z + 0.29, 0.92, 0.63, k, 0.1)
       circles.push([x, z, 0.35])
     }
     for (const x of [x0 + 0.5, x1 - 0.5]) {
@@ -456,79 +578,15 @@ export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, 
       circles.push([x, z1 - 0.55, 0.36])
     }
   }
-  lamp(-66.2, TERR[0], -5.7)
-  lamp(-69.4, TERR[2], -10.9)
+  lamp(-54.7, TERR[0] + 0.12, -10.86)
+  lamp(-45.5, TERR[2] + 0.12, -19.86)
+  for (const [x0, x1, z0, , y] of shelves) {
+    for (const x of [x0 + 3.73, x1 - 4.44]) kit.cypress(x, y + 0.09, z0 + 0.48, 3.7 + cos(x))
+  }
 
   // 05 Mist Springs.
-  {
-    const [x0, x1, z0, z1] = SPRING,
-      cx = (x0 + x1) / 2,
-      cz = (z0 + z1) / 2
-    box(plinth, cx, (SY - 2) / 2, cz, x1 - x0, SY + 2, z1 - z0)
-    strip(line([x0, cz, SY], [x1, cz, SY]), [(z1 - z0) / 2 - 0.62, 0.004], [-(z1 - z0) / 2 + 0.62, 0.004], slabMat, world, false)
-    // Wave border round the deck, as on the quay.
-    for (const [a, b] of [
-      [[x0, z1 - 0.31, SY], [x1, z1 - 0.31, SY]],
-      [[x1, z0 + 0.31, SY], [x0, z0 + 0.31, SY]],
-    ])
-      strip(line(a, b), [0.31, 0.004], [-0.31, 0.004], borderMat, (p, x, y, z, j) => [p.s / 1.65, j ? 0.93 : 0.07], false)
-    // Seaward balustrade with a gap where the boardwalk arrives.
-    const [bx] = BOARDWALK[1]
-    for (const [a, b] of [
-      [x0, bx - 0.95],
-      [bx + 0.95, x1],
-    ]) {
-      box(chalk, (a + b) / 2, SY + 0.5, z1 - 0.12, b - a, 0.12, 0.24)
-      for (let x = a + 0.15; x < b; x += 0.42) cyl(x, SY + 0.24, z1 - 0.12, 0.07, 0.44, chalk)
-      boxes.push([a, b, z1 - 0.3, z1])
-    }
-    box(chalk, x0 + 0.12, SY + 0.5, cz, 0.24, 0.12, z1 - z0)
-    box(chalk, x1 - 0.12, SY + 0.5, cz, 0.24, 0.12, z1 - z0)
-    boxes.push([x0, x0 + 0.3, z0, z1], [x1 - 0.3, x1, z0, z1])
-    // Pools ringed with pebbles, milky warm water inside.
-    for (const [x, z, r] of pools) {
-      cyl(x, SY + 0.1, z, r, 0.05, 0x9fded6)
-      cyl(x, SY + 0.06, z, r * 0.55, 0.05, 0x7fcfc8)
-      const n = Math.round((2 * pi * r) / 0.34)
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * 2 * pi + rand() * 0.1,
-          s = 0.2 + rand() * 0.06
-        ball(i % 5 ? 0xd9cbb8 : 0xbfae9c, x + (r + 0.08) * cos(a), SY + 0.12, z + (r + 0.08) * sin(a), s, 0.16, s)
-      }
-      circles.push([x, z, r + 0.2])
-    }
-    // Lanterns, towels on a rack and a bench facing the sea.
-    lamp(x0 + 0.7, SY, z0 + 0.7)
-    lamp(x1 - 0.7, SY, z0 + 0.7)
-    lamp(40.9, SY, z1 - 0.7)
-    for (const [x, c] of [
-      [44.2, chalk],
-      [44.7, 0xe6a184],
-      [45.2, 0x9fc6d8],
-    ])
-      box(c, x, SY + 0.75, z0 + 0.45, 0.42, 0.7, 0.04)
-    rod([43.8, SY + 1.12, z0 + 0.45], [45.6, SY + 1.12, z0 + 0.45], 0.03, navy)
-    for (const x of [43.8, 45.6]) cyl(x, SY + 0.56, z0 + 0.45, 0.04, 1.12, navy)
-    boxes.push([43.7, 45.7, z0, z0 + 0.7])
-    box(oak, 41.2, SY + 0.42, z0 + 0.5, 1.6, 0.08, 0.45)
-    for (const x of [40.6, 41.8]) box(navy, x, SY + 0.2, z0 + 0.5, 0.08, 0.4, 0.4)
-    boxes.push([40.4, 42, z0, z0 + 0.75])
-    cluster('pink', x0 + 0.6, SY + 1.1, cz, 1.4, 1.4, pi / 2, 0)
-    cluster('pink', x1 - 0.6, SY + 1.1, cz + 1, 1.4, 1.4, pi / 2, 0)
-    // Boardwalk on piles from the causeway.
-    const walkway = line(...BOARDWALK)
-    const l = walkway[walkway.length - 1].s
-    const ang = atan2(BOARDWALK[1][0] - BOARDWALK[0][0], BOARDWALK[1][1] - BOARDWALK[0][1])
-    for (let s = 0.15, i = 0; s < l; s += 0.3, i++) {
-      const p = walkway.find((q) => q.s >= s)
-      box(i % 3 ? 0xc99566 : 0xd9a878, p.x, p.y - 0.04, p.z, 1.6, 0.08, 0.28, 0, ang)
-    }
-    for (let s = 0.6; s < l; s += 2.2)
-      for (const k of [1, -1]) {
-        const p = walkway.find((q) => q.s >= s)
-        cyl(p.x + k * p.nx * 0.85, p.y / 2 - 0.5, p.z + k * p.nz * 0.85, 0.1, p.y + 1, oak)
-      }
-  }
+  springBasins({T,scene,cyl,box,ball,rod,clock,twilight,noiseField,rand,lamp,pools,cityLight,
+    level:ridgeHeight,register:(...circle)=>circles.push(circle)})
   flush()
 
   // Steam: soft sprites rise from each pool and fade.
@@ -536,7 +594,9 @@ export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, 
   puff.width = puff.height = 64
   const g = puff.getContext('2d'),
     grad = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-  grad.addColorStop(0, 'rgba(255,255,255,0.9)')
+  grad.addColorStop(0, 'rgba(255,255,255,0.5)')
+  grad.addColorStop(0.4, 'rgba(255,255,255,0.22)')
+  grad.addColorStop(0.75, 'rgba(255,255,255,0.04)')
   grad.addColorStop(1, 'rgba(255,255,255,0)')
   g.fillStyle = grad
   g.fillRect(0, 0, 64, 64)
@@ -553,8 +613,10 @@ export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, 
     for (const s of steam) {
       const { x, z, phase, speed } = s.userData
       const life = (t * speed + phase) % 1
-      s.position.set(x + 0.4 * sin(t * 0.5 + phase * 9) * life, SY + 0.2 + life * 2.6, z)
-      s.scale.setScalar(0.9 + life * 2.2)
+      s.position.set(x + 0.4 * sin(t * 0.5 + phase * 9) * life, ridgeHeight(z) + 0.2 + life * 2.6, z)
+      s.scale.setScalar(1.3 + life * 3.2)
+      // Steam has no light of its own after dark.
+      s.material.color.setScalar(1 - 0.5 * twilight.value)
       s.material.opacity = 0.3 * sin(pi * life)
     }
   }

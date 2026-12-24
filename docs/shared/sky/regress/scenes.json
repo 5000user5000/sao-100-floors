@@ -1,0 +1,27 @@
+{
+  "notes": "Regression scenes for the shared sky. Each is a sky-lab address (see README「示範頁的網址」); the runner adds freeze=1 and q (default high). Baselines in baseline/ are made with scripts/sky_regress.py (headless Chrome, SwiftShader CPU rendering, so any machine gets the same pixels). Scenes marked depends305 change if the #305 discussion changes the cloud layer or the pole star: re-run with --update after such a decision.",
+  "size": [320, 180],
+  "tolerance": { "meanAbs": 1.5, "overPct": 0.5, "overLevel": 24 },
+  "scenes": [
+    { "id": "day-f022-rim", "zh": "白天・第 22 層外緣", "params": "preset=floor-022&t=2026-06-21T12:00&view=rim", "depends305": ["cloud layer"] },
+    { "id": "dusk-f022-rim", "zh": "黃昏・第 22 層外緣", "params": "preset=floor-022&t=2026-12-15T16:42&view=rim", "depends305": ["cloud layer"] },
+    { "id": "night-pole-f100", "zh": "夜空・天極星（第 100 層南端回望北天）", "params": "preset=floor-100&t=2026-11-06T21:00&view=north", "depends305": ["pole star"] },
+    { "id": "night-f080-lines", "zh": "夜空・星座線與空白名板", "params": "preset=floor-080&t=2026-11-06T21:00&view=rim&yaw=180&pitch=24&lines=1" },
+    { "id": "inside-f060", "zh": "雲層中・第 60 層", "params": "floor=60&t=2026-03-20T10:00&view=rim", "depends305": ["cloud layer"] },
+    { "id": "above-f090", "zh": "雲層上・第 90 層往下看雲海", "params": "floor=90&t=2026-03-20T10:00&view=rim&pitch=-8", "depends305": ["cloud layer"] },
+    { "id": "lunar-eclipse-2026-03-03", "zh": "月蝕・2026-03-03 偏食（本影食分 0.72）", "params": "preset=floor-100&t=2026-03-03T19:40&view=mid&yaw=-97.7&pitch=21.4&fov=18" },
+    { "id": "solar-eclipse-2035-09-02", "zh": "日偏蝕・2035-09-02 食甚", "params": "preset=floor-100&t=2035-09-02T09:59&view=mid&yaw=-127.2&pitch=51.4&fov=18" },
+    { "id": "aurora-f088", "zh": "天幕極光・第 88 層（範例）", "params": "preset=floor-088&t=2026-01-15T22:00&view=mid&pitch=40" },
+    { "id": "locked-night-f068", "zh": "天幕鎖在午夜・第 68 層正午（範例）", "params": "preset=floor-068&t=2026-06-21T12:00&view=mid" },
+    { "id": "snow-f055", "zh": "天幕飄雪・第 55 層", "params": "preset=floor-055&t=2026-01-20T14:00&view=mid" },
+    { "id": "meteors-2026-12-14", "zh": "十二月流星雨極大（預覽 ×20）", "params": "preset=floor-022&t=2026-12-14T02:00&view=rim&yaw=-60&pitch=40&meteors=20" },
+    { "id": "sunset-f090-refraction", "zh": "日落・大氣折射（太陽中心在真地平線下 0.13°，折射後在地平線上 0.04°；fov 2°）", "params": "floor=90&t=2026-12-16T16:46&view=rim&yaw=118.79&pitch=0&fov=2" },
+    { "id": "sunset-f090-no-refraction", "zh": "同上，關掉折射（refr=0）：只剩上緣四分之一", "params": "floor=90&t=2026-12-16T16:46&view=rim&yaw=118.79&pitch=0&fov=2&refr=0" },
+    { "id": "planets-venus-2026-12-17", "zh": "行星・晨星金星（-4.7 等）與木星，2026-12-17 05:30 天文晨光開始", "params": "preset=floor-100&t=2026-12-17T05:30&view=mid&yaw=-150&pitch=30&fov=75" },
+    { "id": "planets-saturn-2026-12-16", "zh": "行星・土星（0.7 等）在南方高空，2026-12-16 19:00", "params": "preset=floor-100&t=2026-12-16T19:00&view=mid&yaw=177&pitch=55.8&fov=30" },
+    { "id": "calm-nv-off-f100", "zh": "減少閃爍＋關夜視・第 100 層夜空", "params": "preset=floor-100&t=2026-11-06T23:00&view=mid&pitch=60&calm=1&nv=0" },
+    { "id": "minimal-dusk-f022-rim", "zh": "最低畫質 minimal（天空半解析度）・黃昏・第 22 層外緣", "params": "preset=floor-022&t=2026-12-15T16:42&view=rim&q=minimal", "depends305": ["cloud layer"] },
+    { "id": "minimal-aurora-f088", "zh": "最低畫質 minimal（天空半解析度）・天幕極光・第 88 層（範例）", "params": "preset=floor-088&t=2026-01-15T22:00&view=mid&pitch=40&q=minimal" },
+    { "id": "fog-scale-f009", "zh": "霧的倍數 ×0.5（setFogScale）・第 9 層霧潮 09:00", "params": "floor=9&t=2026-06-21T09:00&view=mid&pitch=6&fog=f9&fogScale=0.5" }
+  ]
+}

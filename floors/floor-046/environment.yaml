@@ -1,0 +1,86 @@
+# 全感官環境規格（Sensory Environment Spec v0.1）
+# 第 46 層：藏春城與天青水園 — 主城區
+floor: 46
+zone_id: "floor-046-hidden-spring-town"
+zone_name: "藏春城與天青水園"
+human_curator: "@olivervvvv"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 99.6
+  air_density_kg_m3: 1.19
+
+climate:
+  base_temp_c:
+    day: 23.0
+    night: 15.5
+  humidity_percent: 72
+  wind:
+    dominant_direction: "S"
+    speed_m_s_range: [0.8, 3.5]
+    gust_character: "從南側溫泉谷吹上來的溫濕微風，進入水園後幾乎靜止，只在竹梢與水面留下細紋"
+  weather_cycle:
+    - state: "clear"
+      probability: 0.55
+    - state: "hot_spring_mist"
+      probability: 0.30
+    - state: "light_rain"
+      probability: 0.15
+
+lighting:
+  sky_dome_ceiling_height_m: 395
+  sunlight_kelvin_noon: 5500
+  sunset_kelvin: 2700
+  night_ambient_source: "花街湯屋紙燈的暖光與水園池面的月色倒影；水園內不設路燈，刻意保留暗與留白"
+  steel_castle_visibility: "天青水園靜水面倒映出第 47 層鋼鐵底盤；園中最大孤賞立石內包覆巨型鉚接鋼柱，低水位時石根露出鉚釘與鋼板"
+
+sensory_details:
+  olfactory_scents:
+    - source: "藏春城溫泉明渠"
+      intensity: 0.5
+      note: "淡淡的硫磺與溫熱礦物水氣"
+    - source: "天青水園"
+      intensity: 0.4
+      note: "清淡焚香混著靜水與竹葉的涼氣"
+    - source: "點茶茶寮"
+      intensity: 0.3
+      note: "碾茶粉與熱湯的微苦清香"
+  tactile_surfaces:
+    - material: "素面青石板（花街）"
+      friction: 0.62
+      temperature_feel: "溫泉明渠旁的石板終日微溫"
+      footstep_feedback: "沉實平穩，霧天表面帶一層薄濕"
+    - material: "木棧與平橋桐木板（水園）"
+      friction: 0.55
+      temperature_feel: "涼，帶水氣"
+      footstep_feedback: "略帶彈性的空心木聲，高水位時板縫滲水"
+    - material: "汀步石（水園）"
+      friction: 0.48
+      temperature_feel: "剛露出水面時冰涼濕滑"
+      footstep_feedback: "低沉的石響，邊緣有青苔需小心"
+  soundscape_layers:
+    ambient_bed: "風過竹梢的沙沙聲與池面極輕的水波聲"
+    midground_events: ["水閘開啟時水流過閘口的低沉轟響", "茶寮裡茶筅擊拂的細響", "湯屋木桶碰撞聲"]
+    spatial_acoustics: "花街石牆間有短促回音；天青水園開闊水面幾乎無殘響，聲音像被水吸走"
+
+# === 玩法修正（gameplay_modifiers）：本層核心機制「框景即路」的單一資料來源 ===
+# boss.md 與 design-spec.yaml 一律引用此處，不重複定義數字。
+gameplay_modifiers:
+  framed_view:
+    description: "天青水園的真路，只有站在特定觀景點、透過窗框或門洞看出去時，才會排成一條連續的線。換個位置看，同樣的石頭、竹叢與燈籠就散成一片雜景。"
+    physics: "視差（parallax）：路標分布在不同距離，只有從唯一一點看過去才會前後對齊。無魔法，是造園者刻意的佈置。"
+    viewpoints: 7                    # 園中可用的觀景點（亭、窗、門洞）；另有一處隱藏的第八觀景點，見 design-spec.yaml
+    frame_types: ["直櫺窗", "月洞門", "亭柱間"]
+    alignment_tolerance_m: 0.6       # 玩家站位偏離觀景點超過 0.6 m，路標就對不齊
+    readable_range_m: 150            # 晴天時，框內路標最遠可辨識距離
+    mist_readable_range_m: 60        # hot_spring_mist 天候下，超過 60 m 的路標被霧吞沒，長距離框景失效
+    sunset_only_frames: 1            # 有一處直櫺窗框景，只有黃昏斜陽把窗格影子投到地面時才看得出路線
+  water_state:
+    description: "水園水位只有兩種狀態，由主線抉擇決定；不是即時操作的機關。"
+    levels_m: { high: 1.6, low: 0.2 }   # 相對步道基準面的水深
+    stepping_stones_top_m: 0.4          # 汀步只有 low 時露出
+    initial_state: "high"               # 攻略組初到時，三閘鎖死於高水位
+    by_world_flag:
+      flag_f046_sluice_schedule_kept: "每日 06:00、12:00、18:00 起各維持 low 120 分鐘，其餘時間 high"
+      flag_f046_gates_forced_open: "永久 low"

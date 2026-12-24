@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
-<title>第 76 層：弧光之層 Arcturia（3D Demo）| SAO 100 Floors</title>
-<meta name="description" content="SAO 100 Floors 第 76 層「弧光之層」瀏覽器 3D Demo：爐心市、遠征隊名冊牆、90 分鐘弧流週期（Demo 加速為 90 秒）、鰭片林與導光迷宮塔。門不認鑰匙，只認光。"/>
+<title>第 76 層：弧光之層 Arcturia（風晶山貫通版）| SAO 100 Floors</title>
+<meta name="description" content="SAO 100 Floors 第 76 層「弧光之層」瀏覽器 3D Demo：爐心市、遠征隊名冊牆、90 分鐘弧流週期（Demo 加速為 90 秒）、風晶山水晶洞與導光迷宮塔。門不認鑰匙，只認光。"/>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
@@ -47,16 +47,17 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 #bossBar{height:100%;width:100%;background:linear-gradient(180deg,#ff6b6b,#d92b2b);transition:width .3s}
 #bossBarWrap::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(12.5% - 2px),rgba(10,10,16,.9) calc(12.5% - 2px) 12.5%);pointer-events:none}
 #dmgFx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;background:radial-gradient(ellipse at center,transparent 46%,rgba(255,40,40,.5) 100%)}
-@media(max-width:760px){#hpBox{bottom:196px}}
-#objective{left:18px;bottom:18px;max-width:min(420px,78vw);background:var(--panel);border:1px solid rgba(216,184,126,.4);border-radius:14px;padding:11px 14px;backdrop-filter:blur(10px);pointer-events:none}
+@media(max-width:760px){#hpBox{bottom:118px;width:min(220px,52vw)}}
+#objective{left:18px;bottom:18px;max-width:min(420px,78vw);background:transparent;border:none;padding:11px 14px;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.8)}
 #objective .tag{font-size:10px;letter-spacing:.3em;color:var(--brass);font-family:ui-monospace,monospace}
 #objectiveText{font-size:14px;line-height:1.6;margin-top:3px}
 #controlsHint{left:50%;transform:translateX(-50%);bottom:16px;font-size:11.5px;color:var(--muted);letter-spacing:.08em;text-shadow:0 1px 8px #000;pointer-events:none;white-space:nowrap}
-@media(max-width:760px){#controlsHint{display:none}#objective{bottom:118px}}
+@media(max-width:760px){#controlsHint{display:none}#objective{bottom:196px;max-width:min(300px,58vw)}#objectiveText{font-size:12.5px;line-height:1.5}}
 #phaseBtns{right:18px;bottom:18px;display:flex;gap:6px}
 #phaseBtns button,#muteBtn{background:var(--panel);color:var(--ivory);border:1px solid var(--line);border-radius:99px;padding:8px 13px;font-size:12.5px;letter-spacing:.14em;cursor:pointer;font-family:inherit;backdrop-filter:blur(8px)}
 #phaseBtns button.active{background:rgba(63,185,221,.4);border-color:var(--arc)}
 #muteBtn{position:fixed;z-index:11;right:18px;bottom:62px}
+#bossBtn{position:fixed;z-index:11;right:18px;bottom:106px;background:rgba(60,14,14,.62);color:#ffd9d9;border:1px solid rgba(255,140,140,.55);border-radius:99px;padding:8px 13px;font-size:12.5px;letter-spacing:.14em;cursor:pointer;font-family:inherit;backdrop-filter:blur(8px)}
 #prompt{left:50%;transform:translateX(-50%);bottom:24%;background:var(--panel);border:1px solid var(--brass);color:var(--ivory);border-radius:99px;padding:9px 20px;font-size:14px;letter-spacing:.1em;display:none;backdrop-filter:blur(8px);pointer-events:none;white-space:nowrap}
 #dialogue{left:50%;transform:translateX(-50%);bottom:9%;width:min(640px,92vw);background:rgba(6,11,20,.82);border:1px solid var(--line);border-radius:16px;padding:16px 20px 13px;display:none;backdrop-filter:blur(12px);cursor:pointer}
 #dlgName{color:var(--arc);font-size:13px;letter-spacing:.24em;margin-bottom:6px}
@@ -76,7 +77,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 #joy{position:fixed;z-index:12;left:22px;bottom:22px;width:118px;height:118px;border-radius:50%;border:1px solid var(--line);background:rgba(8,14,24,.35);display:none;touch-action:none}
 #joyKnob{position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;background:rgba(143,232,255,.35);border:1px solid var(--arc);transform:translate(-50%,-50%)}
 #interactBtn{position:fixed;z-index:12;right:24px;bottom:118px;width:66px;height:66px;border-radius:50%;border:1px solid var(--brass);background:rgba(216,184,126,.25);color:var(--ivory);font-size:22px;display:none;font-family:inherit;touch-action:none;-webkit-tap-highlight-color:transparent}
-@media(pointer:coarse){#joy{display:block}#interactBtn{display:block}#phaseBtns{bottom:auto;top:196px;flex-direction:column}#muteBtn{bottom:auto;top:330px}}
+@media(pointer:coarse){#joy{display:block}#interactBtn{display:block}#phaseBtns{bottom:auto;top:196px;flex-direction:column}#muteBtn{bottom:auto;top:330px}#bossBtn{bottom:auto;top:374px}}
 #start{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 38%,#16324e 0%,#0a1626 46%,#04070e 100%);text-align:center;padding:24px;transition:opacity .9s}
 #start.gone{opacity:0;pointer-events:none}
 #start .sys{font-family:ui-monospace,monospace;font-size:11px;letter-spacing:.42em;color:var(--arc)}
@@ -87,6 +88,19 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 #startBtn:hover{box-shadow:0 0 52px rgba(63,185,221,.6)}
 #start .foot{margin-top:20px;font-size:11.5px;color:rgba(245,241,232,.45);letter-spacing:.12em;line-height:1.8}
 </style>
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-076/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-076/" />
+  <meta property="og:title" content="第 76 層：弧光之層 Arcturia（風晶山貫通版）| SAO 100 Floors" />
+  <meta property="og:description" content="SAO 100 Floors 第 76 層「弧光之層（Arcturia — 邁向上層的新起點）」瀏覽器實機世界（層主：@STYATSD）：雲海之上的鋼鐵工廠都市爐心市、停工多年的工廠與齒輪管線、弧流光帶、廢棄工廠與名冊牆。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="第 76 層：弧光之層 Arcturia（風晶山貫通版）| SAO 100 Floors" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 76 層「弧光之層（Arcturia — 邁向上層的新起點）」瀏覽器實機世界（層主：@STYATSD）：雲海之上的鋼鐵工廠都市爐心市、停工多年的工廠與齒輪管線、弧流光帶、廢棄工廠與名冊牆。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 76 層：弧光之層 Arcturia（風晶山貫通版）| SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-076/","description":"SAO 100 Floors 第 76 層「弧光之層（Arcturia — 邁向上層的新起點）」瀏覽器實機世界（層主：@STYATSD）：雲海之上的鋼鐵工廠都市爐心市、停工多年的工廠與齒輪管線、弧流光帶、廢棄工廠與名冊牆。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -102,7 +116,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 </div>
 
 <div id="dmgFx"></div>
-<div class="hud" id="bossBox"><div class="name">裂穹哨兵・弧翼監察者</div><div class="sub">FLOOR BOSS // ARC-WING WARDEN</div><div id="bossBarWrap"><div id="bossBar"></div></div></div>
+<div class="hud" id="bossBox"><div class="name">失控的遠征旗艦</div><div class="sub">FLOOR BOSS // RUNAWAY EXPEDITION FLAGSHIP</div><div id="bossBarWrap"><div id="bossBar"></div></div></div>
 <div class="hud" id="hpBox"><div class="row"><span>HP</span><span id="hpNum">100 / 100</span><span id="crystalNum">蒼穹風晶 0 / 18</span></div><div id="hpBarWrap"><div id="hpBar"></div></div></div>
 <canvas class="hud" id="minimap" width="256" height="256"></canvas>
 <button id="dashBtn">閃避</button>
@@ -112,6 +126,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
   <button data-phase="0">靜弧</button><button data-phase="1">漲弧</button><button data-phase="2">滿弧</button><button data-phase="3">退弧</button>
 </div>
 <button id="muteBtn">音效：開</button>
+<button id="bossBtn" title="跳過前置，直接挑戰失控的遠征旗艦（試玩用）">⚔ 直接進 Boss 戰</button>
 <div class="hud" id="prompt"></div>
 <div class="hud" id="dialogue"><div id="dlgName"></div><div id="dlgText"></div><div id="dlgNext">E / 點擊 ▸</div></div>
 <div class="hud" id="banner"><div class="big" id="bannerBig"></div><div class="small" id="bannerSmall"></div></div>
@@ -132,6 +147,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
   <h1>弧光之層</h1><div class="en">ARCTURIA — THE ARC-LIGHT STRATUM</div>
   <p>踏出轉移門，第一口氣吸不到底。整座城市由鋼鐵支架、巨大齒輪與蒸汽管線構成，下方是深不見底的雲海。<br/>工廠深處傳來斷斷續續的播報：「遠征人數八十名，歸還人數零名，任務尚未完成。」</p>
   <button id="startBtn">LINK START</button>
+  <button id="caveStartBtn" style="display:block;margin:12px auto 0;padding:8px 20px;border:1px solid #72c4d5;border-radius:18px;background:#142934;color:#dffbff;font:inherit;cursor:pointer">從風晶山水晶洞口開始</button>
+  <button id="bossStartBtn" style="display:block;margin:10px auto 0;padding:8px 20px;border:1px solid #d57a72;border-radius:18px;background:#341414;color:#ffe3df;font:inherit;cursor:pointer">⚔ 直接進 Boss 戰（跳過前置・試玩用）</button>
   <div class="foot">WASD / 虛擬搖桿移動・拖曳看四周・E 互動<br/>SAO 100 Floors 開源同人共創・非營利原創內容・CC BY-SA 4.0</div>
 </div>
 
@@ -142,14 +159,20 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {SMAAPass} from 'three/addons/postprocessing/SMAAPass.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+const qualityParam=new URLSearchParams(location.search).get('quality');
+const mapMobile=qualityParam==='lite'||(qualityParam!=='high'&&(matchMedia('(pointer: coarse)').matches||innerWidth<760));
+const mapDPR=Math.min(devicePixelRatio,mapMobile?1.0:1.35);
+const MAP_ASSET=globalThis.F076Assets||{};
+const localAsset=(x)=>MAP_ASSET[x]||'./'+x;
 
 /* ============ 基本設定 ============ */
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setPixelRatio(mapDPR);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.88;
+renderer.info.autoReset=false;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true; /* 41F: 靜態陰影緩存 */
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.84;
 const scene=new THREE.Scene();
 /* 島嶼間距真拉開：島心與水管路徑以爐心市為錨點外推 SPREAD 倍，
    島上建築/NPC/玩家維持原尺寸（舊版全場景等比放大，島距相對玩家其實沒變） */
@@ -166,123 +189,119 @@ scene.add(camera);
 }
 /* Bloom 後製：弧光/水晶/油燈發光 */
 const composer=new EffectComposer(renderer);
-composer.setPixelRatio(Math.min(devicePixelRatio,2));
+composer.setPixelRatio(mapDPR);
 composer.addPass(new RenderPass(scene,camera));
 const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.38,.65,.82);
-composer.addPass(bloom);
-composer.addPass(new SMAAPass(innerWidth,innerHeight));
+if(!mapMobile)composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
 const hemi=new THREE.HemisphereLight(0x8fa3b5,0x2c2620,0.62);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xd8c9a8,1.55);
 sun.position.set(-140,220,90);sun.castShadow=true;
-sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-0.0004;sun.shadow.normalBias=1.2;sun.shadow.radius=2;
+sun.shadow.mapSize.set(mapMobile?1024:2048,mapMobile?1024:2048);sun.shadow.bias=-0.00023;sun.shadow.normalBias=.6;sun.shadow.radius=2;
 sun.shadow.camera.left=-900;sun.shadow.camera.right=900;sun.shadow.camera.top=900;sun.shadow.camera.bottom=-900;sun.shadow.camera.far=2000;
 scene.add(sun);
 const arcLight=new THREE.PointLight(0x8fe8ff,0,900,1.4);arcLight.position.set(-240,60,0);scene.add(arcLight);
 
 
-/* ============ 程序化材質貼圖（磚牆/鋼板/木紋/石材，含凹凸） ============ */
-function makeTexture(draw,size=512,repeat=3){
-  const cv=document.createElement('canvas');cv.width=cv.height=size;
-  draw(cv.getContext('2d'),size);
-  const tex=new THREE.CanvasTexture(cv);
-  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(repeat,repeat);
-  tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
-  tex.colorSpace=THREE.SRGBColorSpace;
-  return tex;
+/* 第 76 層重製：鉚釘、氧化、格板、地面刻線由小型貼圖承擔。 */
+const atlasLoader=new THREE.TextureLoader();
+const atlasCache=new Map();
+function paint(name,rx=1,ry=rx){
+  const key=name+'@'+rx+'x'+ry;
+  if(atlasCache.has(key))return atlasCache.get(key);
+  const t=atlasLoader.load(localAsset('textures/'+name+'.jpg'));
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mapMobile?2:6);
+  t.colorSpace=THREE.SRGBColorSpace;t.repeat.set(rx,ry);
+  atlasCache.set(key,t);return t;
 }
-let texSeed=7;const trnd=()=>{texSeed=(texSeed*16807)%2147483647;return(texSeed-1)/2147483646;};
-const brickTex=makeTexture((g,s)=>{
-  g.fillStyle='#7d7268';g.fillRect(0,0,s,s); /* 灰漿 */
-  const bh=32,bw=96;
-  for(let row=0;row<s/bh;row++){
-    const off=(row%2)*bw/2;
-    for(let col=-1;col<s/bw+1;col++){
-      const v=trnd()*.32;
-      g.fillStyle=`rgb(${128+v*90|0},${76+v*52|0},${58+v*36|0})`;
-      g.fillRect(col*bw+off+3,row*bh+3,bw-6,bh-6);
-      g.fillStyle='rgba(255,235,210,.10)';
-      g.fillRect(col*bw+off+3,row*bh+3,bw-6,4);
-      g.fillStyle='rgba(0,0,0,.22)';
-      g.fillRect(col*bw+off+3,row*bh+bh-8,bw-6,5);
-      for(let n=0;n<26;n++){ /* 磚面噪點 */
-        g.fillStyle=trnd()<.5?'rgba(0,0,0,.16)':'rgba(255,240,220,.10)';
-        g.fillRect(col*bw+off+4+trnd()*(bw-10),row*bh+4+trnd()*(bh-10),2.4,2.4);
-      }
-    }
+const brickTex=paint('brick',2);
+const steelTex=paint('steel',2);
+const woodTex=paint('wood',1.5);
+const stoneTex=paint('stone',1.8);
+const plazaTex=paint('plaza',8);
+const fabricTex=paint('canvas',1.6);
+const windowAtlas=paint('window');
+const glazedPane=new THREE.MeshStandardMaterial({map:windowAtlas,emissiveMap:windowAtlas,emissive:0xffbd7d,emissiveIntensity:.60,roughness:.56});
+const meadowTex=paint('meadow',6);
+const ironGlow=paint('iron',2);
+const pipeSurface=paint('pipe');
+const deckSurface=paint('deck');
+const workStone=new THREE.MeshStandardMaterial({map:plazaTex,color:0xe1d6c2,roughness:.83,metalness:.08});
+const workIron=new THREE.MeshStandardMaterial({map:ironGlow,color:0x979fa7,roughness:.7,metalness:.28});
+const paintMeadow=new THREE.MeshStandardMaterial({map:meadowTex,color:0xd6e0c2,roughness:.97});
+const PATH_DECOR={segments:0,oldRivets:0,removedFlanges:0};
+const staticMapCells=new Map();
+function collectMapTile(o){
+  // Only opt in the fixed exterior path shells and grates below; no interactive objects are batched.
+  const c=Math.floor(o.position.x/150)+':'+Math.floor(o.position.z/150);
+  const k=c+'|'+o.material.uuid+'|'+o.castShadow+'|'+o.receiveShadow;
+  if(!staticMapCells.has(k))staticMapCells.set(k,[]);
+  staticMapCells.get(k).push(o);
+}
+function commitMapTiles(){
+  for(const tile of staticMapCells.values()){
+    if(tile.length<2)continue;
+    const mats=tile[0].material;
+    const geom=tile.map(o=>{o.updateMatrix();return o.geometry.clone().applyMatrix4(o.matrix);});
+    const packed=mergeGeometries(geom,false);geom.forEach(g=>g.dispose());
+    if(!packed)continue;
+    const o=new THREE.Mesh(packed,mats);
+    o.name='F076 plated pipe / deck chunk';o.castShadow=tile[0].castShadow;o.receiveShadow=tile[0].receiveShadow;
+    o.geometry.computeBoundingSphere();scene.add(o);
+    tile.forEach(i=>{i.geometry.dispose();i.removeFromParent();});
   }
-  for(let n=0;n<40;n++){ /* 煤煙污漬 */
-    const gr=g.createRadialGradient(trnd()*s,trnd()*s,2,trnd()*s,trnd()*s,60+trnd()*90);
-    gr.addColorStop(0,'rgba(18,16,14,.20)');gr.addColorStop(1,'rgba(18,16,14,0)');
-    g.fillStyle=gr;g.fillRect(0,0,s,s);
+}
+function deckUV(geometry,horiz,len){
+  const uv=geometry.attributes.uv,p=geometry.attributes.position,n=geometry.attributes.normal;
+  for(let j=0;j<p.count;j++){
+    const axis=horiz?p.getX(j):p.getZ(j);
+    const across=horiz?p.getZ(j):p.getX(j);
+    uv.setXY(j,across/7+.5,axis/16+.5);
   }
-},512,2.4);
-const steelTex=makeTexture((g,s)=>{
-  g.fillStyle='#5b666e';g.fillRect(0,0,s,s);
-  const plate=128;
-  for(let y=0;y<s/plate;y++)for(let x=0;x<s/plate;x++){
-    const v=trnd()*.16;
-    g.fillStyle=`rgb(${82+v*70|0},${94+v*70|0},${102+v*70|0})`;
-    g.fillRect(x*plate+2,y*plate+2,plate-4,plate-4);
-    g.strokeStyle='rgba(20,26,32,.75)';g.lineWidth=3;
-    g.strokeRect(x*plate+2,y*plate+2,plate-4,plate-4);
-    g.fillStyle='rgba(230,240,248,.35)'; /* 鉚釘高光 */
-    for(const [rx,ry] of [[14,14],[plate-14,14],[14,plate-14],[plate-14,plate-14],[plate/2,14],[plate/2,plate-14]]){
-      g.beginPath();g.arc(x*plate+rx,y*plate+ry,4.4,0,7);g.fill();
-      g.fillStyle='rgba(16,20,24,.6)';
-      g.beginPath();g.arc(x*plate+rx+1.4,y*plate+ry+1.8,3.6,0,7);g.fill();
-      g.fillStyle='rgba(230,240,248,.35)';
-    }
-    for(let n=0;n<14;n++){ /* 鏽痕 */
-      g.fillStyle=`rgba(${140+trnd()*50|0},${76+trnd()*26|0},40,${.05+trnd()*.13})`;
-      g.beginPath();g.arc(x*plate+trnd()*plate,y*plate+trnd()*plate,4+trnd()*22,0,7);g.fill();
-    }
-  }
-},512,2);
-const woodTex=makeTexture((g,s)=>{
-  g.fillStyle='#6e5238';g.fillRect(0,0,s,s);
-  for(let plank=0;plank<6;plank++){
-    const y=plank*s/6,v=trnd()*.2;
-    g.fillStyle=`rgb(${104+v*70|0},${76+v*48|0},${50+v*30|0})`;
-    g.fillRect(0,y+2,s,s/6-4);
-    for(let n=0;n<34;n++){ /* 木紋 */
-      g.strokeStyle=`rgba(46,30,18,${.12+trnd()*.25})`;g.lineWidth=1+trnd()*1.6;
-      g.beginPath();const gy=y+4+trnd()*(s/6-8);
-      g.moveTo(0,gy);g.bezierCurveTo(s*.3,gy+trnd()*5-2.5,s*.7,gy+trnd()*5-2.5,s,gy);g.stroke();
-    }
-    g.fillStyle='rgba(24,16,10,.8)';g.fillRect(0,y,s,3);
-  }
-},512,1.6);
-const stoneTex=makeTexture((g,s)=>{
-  g.fillStyle='#5d6468';g.fillRect(0,0,s,s);
-  for(let n=0;n<2600;n++){
-    const v=trnd();
-    g.fillStyle=v<.5?'rgba(0,0,0,.16)':'rgba(235,242,246,.10)';
-    g.fillRect(trnd()*s,trnd()*s,2+trnd()*5,2+trnd()*5);
-  }
-  g.strokeStyle='rgba(26,32,38,.55)';g.lineWidth=3;
-  for(let i=0;i<=4;i++){g.beginPath();g.moveTo(i*s/4,0);g.lineTo(i*s/4,s);g.stroke();
-    g.beginPath();g.moveTo(0,i*s/4);g.lineTo(s,i*s/4);g.stroke();}
-},512,3);
-
+}
 const M={
-  stone:new THREE.MeshStandardMaterial({map:brickTex,bumpMap:brickTex,bumpScale:.6,roughness:.94}), /* 工業區紅磚 */
-  stoneDark:new THREE.MeshStandardMaterial({map:stoneTex,bumpMap:stoneTex,bumpScale:.5,roughness:.95}),
-  steel:new THREE.MeshStandardMaterial({map:steelTex,bumpMap:steelTex,bumpScale:.35,roughness:.42,metalness:.72}),
-  steelDark:new THREE.MeshStandardMaterial({map:steelTex,color:0x9aa4ac,bumpMap:steelTex,bumpScale:.35,roughness:.5,metalness:.7}),
+  stone:new THREE.MeshStandardMaterial({map:brickTex,bumpMap:mapMobile?null:brickTex,bumpScale:.16,roughness:.94}), /* 工業區紅磚 */
+  stoneDark:new THREE.MeshStandardMaterial({map:stoneTex,bumpMap:mapMobile?null:stoneTex,bumpScale:.12,roughness:.95}),
+  steel:new THREE.MeshStandardMaterial({map:steelTex,bumpMap:mapMobile?null:steelTex,bumpScale:.13,roughness:.42,metalness:.72}),
+  steelDark:new THREE.MeshStandardMaterial({map:steelTex,color:0x9aa4ac,bumpMap:mapMobile?null:steelTex,bumpScale:.13,roughness:.5,metalness:.7}),
   copper:new THREE.MeshStandardMaterial({color:0xc47b42,roughness:.42,metalness:.55}),
   brass:new THREE.MeshStandardMaterial({color:0xc9a35c,roughness:.35,metalness:.9}),
-  wood:new THREE.MeshStandardMaterial({map:woodTex,bumpMap:woodTex,bumpScale:.4,roughness:.9}),
+  wood:new THREE.MeshStandardMaterial({map:woodTex,bumpMap:mapMobile?null:woodTex,bumpScale:.12,roughness:.9}),
   roof:new THREE.MeshStandardMaterial({map:steelTex,color:0x6a747c,roughness:.68,metalness:.55}), /* 石板鐵皮屋頂 */
-  roofRed:new THREE.MeshStandardMaterial({color:0x6e3b32,roughness:.85}),
-  canvas:new THREE.MeshStandardMaterial({color:0xb8ac90,roughness:.95,side:THREE.DoubleSide}),
+  roofRed:new THREE.MeshStandardMaterial({map:steelTex,color:0xba7762,roughness:.7,metalness:.28}),
+  canvas:new THREE.MeshStandardMaterial({map:fabricTex,color:0xeeeeea,roughness:.95,side:THREE.DoubleSide}),
   fin:new THREE.MeshStandardMaterial({color:0x9fc6d4,roughness:.3,metalness:.55,emissive:0x1d4b5e,emissiveIntensity:.55}),
   crystal:new THREE.MeshStandardMaterial({color:0xaeeeff,roughness:.1,metalness:.1,emissive:0x39b9dd,emissiveIntensity:1.6,transparent:true,opacity:.92}),
   lamp:new THREE.MeshStandardMaterial({color:0xffd9a0,emissive:0xffa63d,emissiveIntensity:2.6}),
   window:new THREE.MeshStandardMaterial({color:0xffe9a8,emissive:0xffc23d,emissiveIntensity:2.6}),
 };
-const colliders=[]; // {x,z,r}
+const colliders=[]; /* {x,z,r} 圓形；{x,z,hw,hd,ry} 矩形（建築/工廠，v3.34） */
+function colliderLocal(c,px,pz){ /* 世界座標→矩形碰撞體 local 座標 */
+  const dx=px-c.x,dz=pz-c.z,cs=Math.cos(c.ry),sn=Math.sin(c.ry);
+  return [dx*cs-dz*sn,dx*sn+dz*cs];
+}
+function colliderHit(c,px,pz,pad){ /* 點是否在碰撞體（外擴 pad）內，相機取樣用 */
+  if(c.r!==undefined)return Math.hypot(px-c.x,pz-c.z)<c.r+pad;
+  const [lx,lz]=colliderLocal(c,px,pz);
+  return Math.abs(lx)<c.hw+pad&&Math.abs(lz)<c.hd+pad;
+}
+function resolveColliders(){ /* 玩家推出碰撞體；多趟處理牆角/兩體交界（v3.34） */
+  for(let pass=0;pass<3;pass++)for(const c of colliders){
+    if(c.r!==undefined){
+      const dx=player.pos.x-c.x,dz=player.pos.z-c.z,d=Math.hypot(dx,dz);
+      if(d<c.r&&d>.001){player.pos.x=c.x+dx/d*c.r;player.pos.z=c.z+dz/d*c.r;}
+    }else{
+      const pad=.7,hw=c.hw+pad,hd=c.hd+pad;
+      let [lx,lz]=colliderLocal(c,player.pos.x,player.pos.z);
+      if(Math.abs(lx)>=hw||Math.abs(lz)>=hd)continue;
+      if(hw-Math.abs(lx)<hd-Math.abs(lz))lx=lx<0?-hw:hw;else lz=lz<0?-hd:hd;
+      const cs=Math.cos(c.ry),sn=Math.sin(c.ry);
+      player.pos.x=c.x+lx*cs+lz*sn;player.pos.z=c.z-lx*sn+lz*cs;
+    }
+  }
+}
 function box(w,h,d,mat,x,y,z,ry=0,parent=scene,shadow=true){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
   m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=shadow;m.receiveShadow=true;parent.add(m);return m;
@@ -306,6 +325,46 @@ function textSprite(text,{size=44,color='#eafaff',bg='rgba(6,14,24,0.55)',pad=18
 }
 let seed=76;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646;};
 const rr=(a,b)=>a+rnd()*(b-a);
+
+/* 41F 技術：世界空間風化著色器（onBeforeCompile 注入噪聲磨損＋近地暗沉） */
+{
+  const nc=document.createElement('canvas');nc.width=nc.height=512;
+  const ng=nc.getContext('2d');const img=ng.createImageData(512,512);
+  let ns=76;const nrnd=()=>{ns=(ns*16807)%2147483647;return ns/2147483647;};
+  const grid=[];for(let i=0;i<65*65;i++)grid.push(nrnd());
+  for(let y=0;y<512;y++)for(let x=0;x<512;x++){
+    let v=0,amp=.55,f=8;
+    for(let o=0;o<4;o++){
+      const gx=x/512*f,gy=y/512*f,x0=Math.floor(gx)%64,y0=Math.floor(gy)%64;
+      const fx=gx-Math.floor(gx),fy=gy-Math.floor(gy);
+      const sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
+      const a=grid[y0*65+x0],b=grid[y0*65+x0+1],c=grid[(y0+1)*65+x0],d=grid[(y0+1)*65+x0+1];
+      v+=amp*((a+(b-a)*sx)*(1-sy)+(c+(d-c)*sx)*sy);amp*=.5;f*=2;
+    }
+    const idx=(y*512+x)*4,val=Math.max(0,Math.min(255,v*255));
+    img.data[idx]=img.data[idx+1]=img.data[idx+2]=val;img.data[idx+3]=255;
+  }
+  ng.putImageData(img,0,0);
+  const noiseTex=new THREE.CanvasTexture(nc);
+  noiseTex.wrapS=noiseTex.wrapT=THREE.RepeatWrapping;
+  noiseTex.colorSpace=THREE.NoColorSpace;
+  const weatherize=(m)=>{
+    m.onBeforeCompile=(shader)=>{
+      shader.uniforms.uNoise={value:noiseTex};
+      shader.vertexShader='varying vec3 vWorldPos;\n'+shader.vertexShader.replace(
+        '#include <project_vertex>',
+        '#include <project_vertex>\n vWorldPos=(modelMatrix*vec4(position,1.0)).xyz;');
+      shader.fragmentShader='uniform sampler2D uNoise;\nvarying vec3 vWorldPos;\n'+shader.fragmentShader.replace(
+        '#include <color_fragment>',`#include <color_fragment>
+        vec2 uvW=vec2(vWorldPos.x+0.47*vWorldPos.z,vWorldPos.y+0.37*vWorldPos.z);
+        float grain=texture2D(uNoise,uvW*0.045).g-0.5;
+        float damp=1.0-smoothstep(0.02,7.0,vWorldPos.y);
+        diffuseColor.rgb*=(1.0+grain*0.38)*mix(1.0,0.72,damp*0.55);`);
+    };
+    m.customProgramCacheKey=()=>'weather41';
+  };
+  [M.stone,M.stoneDark,M.steel,M.steelDark,M.wood,M.roof,M.roofRed].forEach(weatherize);
+}
 
 /* ============ 天空・雲海・上層底盤 ============ */
 const sky=new THREE.Mesh(new THREE.SphereGeometry(1700,32,18),new THREE.ShaderMaterial({
@@ -522,17 +581,17 @@ const ISLANDS=[
 ];
 const PATHS=[ /* 蒸汽龐克巨型水管路：全部 90 度轉彎的迷宮管線 */
   {pts:[[0,110],[0,60],[-52,60],[-52,26],[38,26],[38,-18],[-30,-18],[-30,-64],[66,-64],[66,-110],[18,-110],[18,-140]],w:9},
-  {pts:[[-60,124],[-118,124],[-118,66],[-178,66],[-178,47]],w:8},
-  {pts:[[58,124],[138,124],[138,8],[104,8],[104,-52],[150,-52],[150,-96]],w:8},
+  {pts:[[-60,124],[-118,124],[-118,66],[-178,66],[-178,47]],w:8.8},
+  {pts:[[58,124],[138,124],[138,8],[104,8],[104,-52],[150,-52],[150,-96]],w:8.8},
   {pts:[[38,26],[96,26],[96,-30]],w:7},                 /* 迷宮死路 */
   {pts:[[-30,-18],[-84,-18],[-84,-104],[-128,-104]],w:7}, /* 迷宮死路 */
   {pts:[[66,-64],[150,-64],[150,-124]],w:7},            /* 迷宮支路 */
   {pts:[[-52,60],[-52,96],[-96,96]],w:7},               /* 迷宮支路 */
-  {pts:[[-178,47],[-240,47],[-240,-90],[-330,-90],[-330,-210]],w:8},   /* 繫風營→測弧觀測島 */
-  {pts:[[150,-96],[240,-96],[240,-180],[350,-180],[350,-250]],w:8},    /* 拾晶棚→風晶礦島 */
-  {pts:[[138,124],[230,124],[230,190],[330,190]],w:8},                 /* 爐心市東→商隊碼頭 */
-  {pts:[[-118,124],[-220,124],[-220,230],[-340,230]],w:8},             /* 爐心市西→舊鋼架遺跡 */
-  {pts:[[18,-140],[18,-250],[-70,-250],[-70,-360],[0,-360]],w:8},      /* 競技場→弧鐘外塔島 */
+  {pts:[[-178,47],[-240,47],[-240,-90],[-330,-90],[-330,-210]],w:8.8},   /* 繫風營→測弧觀測島 */
+  {pts:[[150,-96],[240,-96],[240,-180],[350,-180],[350,-250]],w:8.8},    /* 拾晶棚→風晶礦島 */
+  {pts:[[138,124],[230,124],[230,190],[330,190]],w:8.8},                 /* 爐心市東→商隊碼頭 */
+  {pts:[[-118,124],[-220,124],[-220,230],[-340,230]],w:8.8},             /* 爐心市西→舊鋼架遺跡 */
+  {pts:[[18,-140],[18,-250],[-70,-250],[-70,-360],[0,-360]],w:8.8},      /* 競技場→弧鐘外塔島 */
   {pts:[[-240,-90],[-240,-160]],w:7},                                  /* 外環死路 */
   {pts:[[240,-180],[300,-180]],w:7},                                   /* 外環死路 */
   {pts:[[230,190],[230,270]],w:7},                                     /* 外環死路 */
@@ -578,7 +637,33 @@ function distToSeg(px,pz,a,b){
   const L=vx*vx+vz*vz||1;let s=(wx*vx+wz*vz)/L;s=Math.max(0,Math.min(1,s));
   return Math.hypot(px-(a.x+vx*s),pz-(a.z+vz*s));
 }
+const caveIsland=ISLANDS.find(i=>i.name==='拾晶棚');
+const CAVE={x:caveIsland.x,z:caveIsland.z,inner:15.65,outer:25.55,portalHalf:4.35,shards:0};
+function caveSolid(x,z){
+  const u=x-CAVE.x,v=z-CAVE.z,r=Math.hypot(u,v);
+  if(r<CAVE.inner||r>CAVE.outer)return false;
+  // The automatic centerline is shared by both the graded deck and two open shell portals.
+  return !((v>0&&Math.abs(u)<CAVE.portalHalf)||(u>0&&Math.abs(v)<CAVE.portalHalf));
+}
+function caveSegmentClear(ax,az,bx,bz){
+  for(let i=1,n=Math.max(1,Math.ceil(Math.hypot(bx-ax,bz-az)/.65));i<=n;i++)
+    if(caveSolid(ax+(bx-ax)*i/n,az+(bz-az)*i/n))return false;
+  return true;
+}
+function visualPipePoint(x,z,tx,tz){
+  if(Math.abs(x-CAVE.x)+Math.abs(z-CAVE.z)>.001)return [x,z];
+  const d=Math.hypot(tx-x,tz-z);
+  if(d<.1)return [x,z];
+  return [x+(tx-x)*27.5/d,z+(tz-z)*27.5/d];
+}
+function caveRoadY(x,z){
+  const u=x-CAVE.x,v=z-CAVE.z;
+  if(Math.hypot(u,v)>30)return null;
+  const t=(v>=0&&Math.abs(u)<=4.05)?v:(u>=0&&Math.abs(v)<=4.05)?u:0;
+  return t>25?.32+Math.min(1,(t-24.5)/4.5)*.185:t>17?.065+Math.max(0,(t-17)/7.5)*.255:.065;
+}
 function isWalkable(x,z){
+  if(caveSolid(x,z))return false;
   for(const is of ISLANDS)if(Math.hypot(x-is.x,z-is.z)<is.r*(is.s||1))return true;
   for(let i=0;i<PATHS.length;i++){
     const pts=pathSamples[i],half=PATHS[i].w/2+1.2;
@@ -587,11 +672,11 @@ function isWalkable(x,z){
   return false;
 }
 {
-  const islandTopMat=new THREE.MeshStandardMaterial({map:stoneTex,color:0xb8c0c6,bumpMap:stoneTex,bumpScale:.5,roughness:.82,metalness:.3});
-  const islandSideMat=new THREE.MeshStandardMaterial({color:0x39454f,roughness:.55,metalness:.85});
+  const islandTopMat=new THREE.MeshStandardMaterial({map:stoneTex,color:0xb8c0c6,bumpMap:mapMobile?null:stoneTex,bumpScale:.12,roughness:.82,metalness:.3});
+  const islandSideMat=new THREE.MeshStandardMaterial({map:paint('steel',8,2),color:0x8d9da6,roughness:.67,metalness:.42});
   for(const is of ISLANDS){
     const IR=is.r*(is.s||1);
-    const top=new THREE.Mesh(new THREE.CircleGeometry(IR,56),islandTopMat);
+    const top=new THREE.Mesh(new THREE.CircleGeometry(IR,48),is.name==='雲緣草甸'?paintMeadow:is.name==='爐心市'?workStone:islandTopMat);
     top.rotation.x=-Math.PI/2;top.position.set(is.x,0,is.z);top.receiveShadow=true;scene.add(top);
     const rim=new THREE.Mesh(new THREE.TorusGeometry(IR-.6,.7,6,72),
       new THREE.MeshBasicMaterial({color:0x8fe8ff,transparent:true,opacity:.65}));
@@ -604,46 +689,41 @@ function isWalkable(x,z){
     ring.rotation.x=Math.PI/2;ring.position.set(is.x,-16,is.z);scene.add(ring);
   }
   /* 蒸汽龐克巨型水管路：走在管頂，90 度彎頭、鉚釘環、閥門與蒸汽 */
-  const pipeMat=new THREE.MeshStandardMaterial({color:0x9a7b4f,roughness:.38,metalness:.92});
+  const pipeMat=new THREE.MeshStandardMaterial({map:pipeSurface,color:0xe0c694,roughness:.64,metalness:.52});
   const pipeDark=new THREE.MeshStandardMaterial({color:0x6e5636,roughness:.45,metalness:.9});
   const copperMat=new THREE.MeshStandardMaterial({color:0xb87347,roughness:.35,metalness:.95});
-  const ironMat=new THREE.MeshStandardMaterial({color:0x4a5058,roughness:.5,metalness:.88});
+  const ironMat=new THREE.MeshStandardMaterial({map:deckSurface,color:0xaebdc6,roughness:.71,metalness:.37});
   const steamMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.28,depthWrite:false});
   PATHS.forEach((p)=>{
     const R=p.w/2;
     for(let i=0;i<p.pts.length-1;i++){
-      const [ax,az]=p.pts[i],[bx,bz]=p.pts[i+1];
+      const [qx,qz]=p.pts[i],[rx,rz]=p.pts[i+1];
+      const [ax,az]=visualPipePoint(qx,qz,rx,rz),[bx,bz]=visualPipePoint(rx,rz,qx,qz);
       const len=Math.hypot(bx-ax,bz-az),mx=(ax+bx)/2,mz=(az+bz)/2;
       const horiz=Math.abs(bx-ax)>Math.abs(bz-az);
-      const pipe=new THREE.Mesh(new THREE.CylinderGeometry(R,R,len+R*.8,18),pipeMat);
+      const pipe=new THREE.Mesh(new THREE.CylinderGeometry(R,R,len+R*.8,12),pipeMat);
       pipe.rotation.z=horiz?Math.PI/2:0;
       pipe.rotation.x=horiz?0:Math.PI/2;
-      pipe.position.set(mx,-R+.4,mz);pipe.castShadow=true;pipe.receiveShadow=true;scene.add(pipe);
+      for(let k=0;k<pipe.geometry.attributes.uv.count;k++){const uv=pipe.geometry.attributes.uv;uv.setY(k,uv.getY(k)*Math.max(1,len/19));}
+      pipe.position.set(mx,-R+.4,mz);pipe.castShadow=true;pipe.receiveShadow=true;scene.add(pipe);collectMapTile(pipe);
       /* 管頂步道板：平坦的鐵格板鋪在管身上 */
       const deck=new THREE.Mesh(new THREE.BoxGeometry(horiz?len+R*.8:p.w*.86,.7,horiz?p.w*.86:len+R*.8),ironMat);
-      deck.position.set(mx,.15,mz);deck.receiveShadow=true;scene.add(deck);
-      /* 鉚釘法蘭環 */
-      const rings=Math.max(1,Math.floor(len/17));
+      deckUV(deck.geometry,horiz,len);deck.position.set(mx,.15,mz);deck.receiveShadow=true;scene.add(deck);collectMapTile(deck);
+      PATH_DECOR.segments++;PATH_DECOR.oldRivets+=8*Math.max(1,Math.floor(len/17));
+      // Keep only widely spaced structural collars. Small fasteners are now painted into the pipe wrap.
+      const rings=Math.max(1,Math.floor(len/39));PATH_DECOR.removedFlanges+=Math.max(0,Math.max(1,Math.floor(len/17))-rings);
       for(let k=1;k<=rings;k++){
         const u=k/(rings+1),x=ax+(bx-ax)*u,z=az+(bz-az)*u;
-        const ring=new THREE.Mesh(new THREE.TorusGeometry(R+.45,.85,8,22),copperMat);
+        const ring=new THREE.Mesh(new THREE.TorusGeometry(R+.45,.63,5,16),copperMat);
         ring.position.set(x,-R+.4,z);
         if(horiz)ring.rotation.y=Math.PI/2;
-        scene.add(ring);
-        for(let rv=0;rv<8;rv++){ /* 鉚釘 */
-          const a=rv/8*Math.PI*2;
-          const rivet=new THREE.Mesh(new THREE.SphereGeometry(.42,6,6),pipeDark);
-          rivet.position.set(
-            x+(horiz?0:Math.cos(a)*(R+.8)),
-            -R+.4+Math.sin(a)*(R+.8),
-            z+(horiz?Math.cos(a)*(R+.8):0));
-          scene.add(rivet);
-        }
+        scene.add(ring);collectMapTile(ring);
       }
     }
     /* 90 度彎頭：球形接頭＋垂直支撐管垂入雲海 */
     p.pts.forEach(([x,z],i)=>{
-      const joint=new THREE.Mesh(new THREE.SphereGeometry(R+.7,16,14),copperMat);
+      if(Math.abs(x-CAVE.x)+Math.abs(z-CAVE.z)<.001)return;
+      const joint=new THREE.Mesh(new THREE.SphereGeometry(R+.7,12,10),copperMat);
       joint.position.set(x,-R+.4,z);joint.castShadow=true;scene.add(joint);
       const collar=new THREE.Mesh(new THREE.TorusGeometry(R+.75,.7,8,22),pipeDark);
       collar.rotation.x=Math.PI/2;collar.position.set(x,.1,z);scene.add(collar);
@@ -668,6 +748,7 @@ function isWalkable(x,z){
     });
   });
 
+  commitMapTiles();
   /* 外環新島道具：觀測儀、礦晶簇、商隊貨箱、遺跡鋼架、外塔弧鐘 */
   {
     const stoneMat2=new THREE.MeshStandardMaterial({color:0x8a7f72,roughness:.92});
@@ -756,7 +837,7 @@ function sign(text,w=11){
   return new THREE.Mesh(new THREE.PlaneGeometry(w,w*112/512),
     new THREE.MeshStandardMaterial({map:tex,roughness:.7}));
 }
-function building(x,z,w,d,h,roofMat,signText,ry=0){
+function building(x,z,w,d,h,roofMat,signText,ry=0){h*=2.1;
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
   const trimMat=new THREE.MeshStandardMaterial({color:0xd8cdb8,roughness:.85});
   const darkWood=new THREE.MeshStandardMaterial({map:woodTex,color:0x8a6a4c,roughness:.9});
@@ -774,7 +855,7 @@ function building(x,z,w,d,h,roofMat,signText,ry=0){
   const roofH=h*.44;
   for(const s of[-1,1]){
     const slope=new THREE.Mesh(new THREE.BoxGeometry(w+2.6,.55,Math.hypot(d/2+1.4,roofH)),roofMat);
-    slope.position.set(0,h+1.9+roofH/2,s*(d/4+.35));
+    slope.position.set(0,h+1.2+roofH/2,s*(d/4+.35));
     slope.rotation.x=s*Math.atan2(roofH,d/2+1.4);
     slope.castShadow=true;g.add(slope);
   }
@@ -788,64 +869,95 @@ function building(x,z,w,d,h,roofMat,signText,ry=0){
   const chimney=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.35,5.5,10),M.stone);
   chimney.position.set(w*.3,h+2+roofH*.72,0);chimney.castShadow=true;g.add(chimney);
   box(2.7,.7,2.7,M.stoneDark,w*.3,h+4.9+roofH*.72,0,0,g);
-  /* 窗：窗框＋十字格＋窗台＋百葉 */
+  /* 窗框與窗台保留剪影；十字窗格和玻璃色彩由貼圖提供。 */
   const cols=Math.max(2,w/7|0);
   for(let floor=0;floor<2;floor++)for(let i=0;i<cols;i++){
     const wx=-w/2+4+i*(w-8)/Math.max(1,cols-1),wy=h*(floor?.74:.36)+1.2;
     if(floor===0&&Math.abs(wx)<3.4)continue;
     box(2.9,3.9,.35,trimMat,wx,wy,d/2+.12,0,g);
-    const win=new THREE.Mesh(new THREE.PlaneGeometry(2.2,3.2),M.window);
+    const win=new THREE.Mesh(new THREE.PlaneGeometry(2.2,3.2),glazedPane);
     win.position.set(wx,wy,d/2+.32);g.add(win);
-    box(.22,3.2,.14,darkWood,wx,wy,d/2+.4,0,g);
-    box(2.2,.22,.14,darkWood,wx,wy,d/2+.4,0,g);
+    PATH_DECOR.bakedWindowParts=(PATH_DECOR.bakedWindowParts||0)+2;
     box(3.4,.45,.9,trimMat,wx,wy-2.05,d/2+.35,0,g);
     for(const s of[-1,1])box(1,3.6,.18,darkWood,wx+s*2.05,wy,d/2+.22,s*.18,g);
   }
   /* 拱形門＋門階＋門燈 */
-  box(4.6,6.6,.5,trimMat,0,4.4,d/2+.14,0,g);
-  box(3.6,5.9,.55,darkWood,0,4.05,d/2+.3,0,g);
+  box(6.4,11.4,.5,trimMat,0,6.9,d/2+.14,0,g);
+  box(5.2,10.4,.55,darkWood,0,6.4,d/2+.3,0,g);
   const archTop=new THREE.Mesh(new THREE.CylinderGeometry(1.8,1.8,.55,16,1,false,0,Math.PI),darkWood);
   archTop.rotation.x=Math.PI/2;archTop.rotation.z=Math.PI/2;
-  archTop.position.set(0,7,d/2+.3);g.add(archTop);
+  archTop.scale.setScalar(1.45);archTop.position.set(0,11.6,d/2+.3);g.add(archTop);
   box(6,.7,2.6,M.stoneDark,0,.35,d/2+1.4,0,g);
   box(5,.7,1.8,M.stoneDark,0,1.05,d/2+1,0,g);
   for(const s of[-1,1]){
     const lamp=new THREE.Mesh(new THREE.OctahedronGeometry(.62),M.lamp);
-    lamp.position.set(s*3.4,6.4,d/2+.8);g.add(lamp);
+    lamp.position.set(s*4.6,10.8,d/2+.8);g.add(lamp);
   }
   /* 條紋遮陽棚 */
   if(signText){
-    const awnMat=new THREE.MeshStandardMaterial({color:0x7d4a42,roughness:.9,side:THREE.DoubleSide});
-    const awn=new THREE.Mesh(new THREE.BoxGeometry(Math.min(17,w*.72),.28,4.6),awnMat);
-    awn.position.set(0,h*.52+.6,d/2+2.1);awn.rotation.x=.42;awn.castShadow=true;g.add(awn);
     const s=sign(signText,Math.min(15,w*.8));s.position.set(0,h-.4,d/2+.55);g.add(s);
   }
-  colliders.push({x,z,r:Math.max(w,d)*.62});
+  // Buildings do not animate. Batch their fixed parts in parent-local coordinates; leave signs alone.
+  const batches=new Map();
+  for(const o of g.children){
+    if(!o.isMesh||Array.isArray(o.material)||o.material.transparent||o.geometry.type==='PlaneGeometry')continue;
+    const key=o.material.uuid+'|'+o.castShadow+'|'+o.receiveShadow+'|'+!!o.geometry.index;
+    if(!batches.has(key))batches.set(key,[]);batches.get(key).push(o);
+  }
+  for(const parts of batches.values()){
+    if(parts.length<2)continue;
+    const gs=parts.map(o=>{o.updateMatrix();return o.geometry.clone().applyMatrix4(o.matrix);});
+    const ge=mergeGeometries(gs,false);gs.forEach(x=>x.dispose());if(!ge)continue;
+    const mt=new THREE.Mesh(ge,parts[0].material);mt.castShadow=parts[0].castShadow;mt.receiveShadow=parts[0].receiveShadow;
+    g.add(mt);parts.forEach(o=>{o.geometry.dispose();o.removeFromParent();});
+  }
+  colliders.push({x,z,hw:w/2+.8,hd:d/2+.8,ry}); /* 矩形貼合牆面，門口走得到（v3.34） */
   return g;
-}
-building(-58,158,30,20,15,M.roof,'雲棲旅店');
-building(-24,162,24,18,12,M.roofRed,'補給倉庫');
-building(26,162,26,18,13,M.roof,'情報板・時刻表');
-building(62,158,30,20,16,M.roofRed,'星鋼鍛造鋪');
-building(-78,124,20,16,11,M.roof,'避弧茶屋',Math.PI/2);
-building(80,124,20,16,12,M.roof,'接地放電所',-Math.PI/2);
-building(-44,108,18,14,10,M.roofRed,null);
-building(48,108,18,14,10,M.roof,null);
 
-/* 轉移門 */
-const gateGlow=new THREE.Mesh(new THREE.CircleGeometry(7.5,40),
-  new THREE.MeshBasicMaterial({color:0xbdf1ff,transparent:true,opacity:.75,side:THREE.DoubleSide}));
+}
+/* 城鎮街區規劃：主街南北向（x=0），建築沿街整齊排列、門面朝街 */
+building(-54,116,24,18,12,M.roof,'避弧茶屋',Math.PI/2);
+building(-54,146,26,20,15,M.roof,'雲棲旅店',Math.PI/2);
+building(-54,176,24,18,12,M.roofRed,'補給倉庫',Math.PI/2);
+building(54,116,24,18,12,M.roof,'接地放電所',-Math.PI/2);
+building(54,146,26,20,16,M.roofRed,'星鋼鍛造鋪',-Math.PI/2);
+building(54,176,24,18,13,M.roof,'情報板・時刻表',-Math.PI/2);
+building(-30,196,22,16,11,M.roofRed,'遠征隊宿舍',Math.PI);
+building(0,198,24,16,12,M.roof,'爐心市政廳',Math.PI);
+building(30,196,22,16,11,M.roof,'商隊倉庫',Math.PI);
+building(-30,88,20,15,10,M.roof,null,0);
+building(32,88,20,15,10,M.roofRed,null,0);
+/* 街道鋪面：主街＋橫街＋廣場 */
+{
+  const streetMat=new THREE.MeshStandardMaterial({map:stoneTex,color:0x9a8f80,roughness:.92});
+  const curbMat=new THREE.MeshStandardMaterial({color:0x6e6255,roughness:.9});
+  const main=box(17,.35,150,streetMat,0,.18,142,0,scene,false);main.receiveShadow=true;
+  const cross=box(96,.35,15,streetMat,0,.18,140,0,scene,false);cross.receiveShadow=true;
+  const plaza=box(44,.4,40,streetMat,0,.2,140,0,scene,false);plaza.receiveShadow=true;
+  for(const sx of[-9.2,9.2])box(1.2,.7,150,curbMat,sx,.35,142,0,scene,false);
+  for(const sz of[131.2,148.8])box(96,.7,1.2,curbMat,0,.35,sz,0,scene,false);
+  /* 街燈整齊排列 */
+  for(let i=0;i<6;i++)for(const sx of[-11,11]){
+    const lz=92+i*20;
+    cyl(.22,.3,7.5,M.steelDark,sx,3.75,lz,8,scene);
+    const lamp=new THREE.Mesh(new THREE.OctahedronGeometry(.85),M.lamp);
+    lamp.position.set(sx,8.1,lz);scene.add(lamp);
+  }
+}
+
+/* 轉移石台：低調的圓形石台 */
+const gateGlow=new THREE.Mesh(new THREE.CircleGeometry(3.2,32),
+  new THREE.MeshBasicMaterial({color:0xbdf1ff,transparent:true,opacity:.28,side:THREE.DoubleSide}));
 {
   const g=new THREE.Group();g.position.set(0,0,146);scene.add(g);
-  cyl(1.1,1.4,17,M.steel,-8.6,8.5,0,10,g);cyl(1.1,1.4,17,M.steel,8.6,8.5,0,10,g);
-  const arch=new THREE.Mesh(new THREE.TorusGeometry(8.6,1.05,10,40,Math.PI),M.steel);
-  arch.position.y=17;arch.castShadow=true;g.add(arch);
-  gateGlow.position.y=8.6;g.add(gateGlow);
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(7.5,.35,8,44),
-    new THREE.MeshStandardMaterial({color:0x8fe8ff,emissive:0x39b9dd,emissiveIntensity:2}));
-  ring.position.y=8.6;g.add(ring);
-  const s=textSprite('轉移門',{scale:.8});s.position.set(0,21,0);g.add(s);
-  colliders.push({x:-8.6,z:146,r:1.8},{x:8.6,z:146,r:1.8});
+  cyl(8.5,9.5,1.1,M.stoneDark,0,.55,0,28,g);
+  cyl(6.8,7.6,1.1,M.stone,0,1.55,0,28,g);
+  cyl(5,5.6,1,M.stoneDark,0,2.5,0,24,g);
+  const inlay=new THREE.Mesh(new THREE.TorusGeometry(4.2,.16,8,40),M.brass);
+  inlay.rotation.x=Math.PI/2;inlay.position.y=3.05;g.add(inlay);
+  gateGlow.rotation.x=-Math.PI/2;gateGlow.position.y=3.12;g.add(gateGlow);
+  const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.8),M.crystal);
+  crystal.position.y=4.1;g.add(crystal);window.__gateCrystal=crystal;
 }
 
 /* 避弧銅柱（安全路） */
@@ -860,10 +972,17 @@ function pillar(x,z){
   ring.rotation.x=Math.PI/2;ring.position.y=.25;g.add(ring);
   pillars.push({x,z,tip,ring});colliders.push({x,z,r:1.1});
 }
-for(let x=-84;x<=84;x+=21){pillar(x,128);pillar(x+10,112);}
-for(const[px,pz]of[[-120,96],[-152,72],[-178,52],[52,62],[78,18],[102,-30],[112,-78],[84,-122],[52,-152]]){
-  const[nx,nz]=SP(px,pz);pillar(nx,nz);
-}
+for(let z=100;z<=196;z+=24){pillar(-13,z);pillar(13,z+12);} /* 主街兩側 */
+PATHS.forEach((p,pi)=>{ /* 沿管路每隔一段放一根，立在步道板邊緣（不浮空、走得到） */
+  const samples=pathSamples[pi],edge=p.w*.86/2-.8;
+  let side=1;
+  for(let i=6;i<samples.length-1;i+=12){
+    const a=samples[i],b=samples[i+1];
+    const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz)||1;
+    pillar(a.x-dz/L*edge*side,a.z+dx/L*edge*side);
+    side=-side;
+  }
+});
 
 /* 遠征隊名冊牆 */
 const rosterCanvas=document.createElement('canvas');rosterCanvas.width=1024;rosterCanvas.height=320;
@@ -898,13 +1017,13 @@ drawRoster();
   cyl(.16,.16,3.2,M.steelDark,9,1.6,101,8);
   const bulb=new THREE.Mesh(new THREE.SphereGeometry(.55,14,12),M.lamp);bulb.position.set(9,3.5,101);scene.add(bulb);
   const s=textSprite('遠征隊名冊牆',{scale:.95});s.position.set(0,14.6,96);scene.add(s);
-  colliders.push({x:-10,z:96,r:4},{x:0,z:96,r:4},{x:10,z:96,r:4});
+  for(let wx=-16;wx<=16;wx+=4)colliders.push({x:wx,z:96,r:3.2});
 }
 
 
 /* ============ 爐心市・矮人王國風格（石造拱門、結晶燈、梯田石街） ============ */
 {
-  const stoneMat=new THREE.MeshStandardMaterial({color:0x8a7f72,roughness:.92,metalness:.05});
+  const stoneMat=new THREE.MeshStandardMaterial({map:paint('stone',4,3),color:0xb5aca0,roughness:.88,metalness:.12});
   const stoneDark=new THREE.MeshStandardMaterial({color:0x5f564c,roughness:.95,metalness:.05});
   const warmCrystal=new THREE.MeshStandardMaterial({color:0xffd9a0,emissive:0xffb35c,emissiveIntensity:2.4,roughness:.3});
   /* 主城大門：雙塔石拱門（爐心市北口，通往迷宮路） */
@@ -932,8 +1051,44 @@ drawRoster();
   }
   /* 梯田石街：三層同心石階環繞廣場 */
   for(const [r,h] of [[64,.9],[76,1.7],[88,2.5]]){
-    const step=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,56,1,false),stoneDark);
+    const step=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,56,1,false),workStone);
     step.position.set(0,h/2-.55,140);step.receiveShadow=true;scene.add(step);
+    // Small underlay riser strip keeps each tier edge visible without changing the walkable outline.
+    const edge=new THREE.Mesh(new THREE.CylinderGeometry(r+.04,r+.04,.12,56,1,true),workIron);
+    edge.position.set(0,h-.64,140);scene.add(edge);
+  }
+  /* Top-only plaza inlays on the existing y=1.95 platform. These are shapes painted to a single sheet. */
+  {
+    const cv=document.createElement('canvas');cv.width=cv.height=512;
+    const ctx=cv.getContext('2d'), c=256, sc=512/172;
+    const uv=(x,z)=>[c+x*sc,c+(z-140)*sc];
+    const stroke=(coords,color,w,dash=[])=>{
+      ctx.strokeStyle=color;ctx.lineWidth=w;ctx.lineJoin='round';ctx.setLineDash(dash);
+      ctx.beginPath();coords.forEach(([x,z],i)=>{const[u,v]=uv(x,z);if(i)ctx.lineTo(u,v);else ctx.moveTo(u,v);});ctx.stroke();
+    };
+    const rings=(x,z,rad,colour,w)=>{
+      const[u,v]=uv(x,z);ctx.setLineDash([]);ctx.strokeStyle=colour;ctx.lineWidth=w;
+      ctx.beginPath();ctx.arc(u,v,rad*sc,0,Math.PI*2);ctx.stroke();
+    };
+    rings(0,146,12,'rgba(76,50,26,.82)',6);rings(0,146,11.4,'rgba(207,165,99,.8)',3);
+    rings(0,140,78,'rgba(62,71,70,.65)',8);rings(0,140,78.7,'rgba(191,150,88,.65)',2);
+    for(const x of [-10,10]){
+      const col='rgba(216,179,103,.83)';
+      stroke([[x,101],[x,132],[x,136]],'rgba(42,47,44,.7)',7);
+      stroke([[x,101],[x,132],[x,136]],col,2.8,[15,6]);
+      stroke([[x,158],[x,178],[x,198]],col,2.8,[15,6]);
+    }
+    for(const z of [134,148])
+      for(const sg of [-1,1])stroke([[sg*22,z],[sg*58,z],[sg*65,z+sg*6]],'rgba(205,170,100,.78)',3,[12,5]);
+    for(let z=108;z<=188;z+=12){
+      for(const x of [-13,13]){
+        const[u,v]=uv(x,z);ctx.fillStyle='rgba(35,46,47,.7)';ctx.fillRect(u-5,v-3,10,6);
+        ctx.fillStyle='rgba(110,151,141,.82)';ctx.fillRect(u-4,v-2,8,2);
+      }
+    }
+    const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(172,172),new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:.88,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+    m.rotation.x=-Math.PI/2;m.position.set(0,1.957,140);m.renderOrder=2;scene.add(m);
   }
   /* 結晶街燈：主街兩側暖光結晶柱 */
   const lampPositions=[[-70,140],[-46,128],[-20,146],[20,146],[46,128],[70,140],[-34,112],[34,112],[0,122]];
@@ -1016,7 +1171,7 @@ const gears=[],factorySmoke=[];
       const win=new THREE.Mesh(new THREE.PlaneGeometry(2.6,3.4),M.window);
       win.position.set(x-w/2+4+i*(w-8)/4,4.5+j*5.4,z-10.1);win.rotation.y=Math.PI;scene.add(win);
     }
-    colliders.push({x,z,r:w*.58});
+    colliders.push({x,z,hw:w/2+.6,hd:10.6,ry:0}); /* 矩形貼合廠房（v3.34） */
   }
   /* 高聳煙囪群＋動態煙霧 */
   const smokeTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;
@@ -1141,12 +1296,12 @@ const gears=[],factorySmoke=[];
 
 /* ============ 爐心市・多瓦爾貢式密集工業城（巨型圓筒熔爐塔、暗色樓群、暖黃窗光） ============ */
 {
-  const darkBrick=new THREE.MeshStandardMaterial({color:0x5d4a3e,roughness:.96});
-  const darkBrick2=new THREE.MeshStandardMaterial({color:0x4c3f36,roughness:.96});
-  const furnaceMat=new THREE.MeshStandardMaterial({color:0x7a5a44,roughness:.7,metalness:.45});
-  const ironMat3=new THREE.MeshStandardMaterial({color:0x363d45,roughness:.5,metalness:.88});
+  const darkBrick=new THREE.MeshStandardMaterial({map:paint('brick',4,5),color:0xc2aea1,roughness:.94});
+  const darkBrick2=new THREE.MeshStandardMaterial({map:paint('brick',3,5),color:0x997e68,roughness:.95});
+  const furnaceMat=new THREE.MeshStandardMaterial({map:paint('pipe',5,2.5),color:0xab876a,roughness:.68,metalness:.36});
+  const ironMat3=new THREE.MeshStandardMaterial({map:paint('steel',5,2),color:0x88939f,roughness:.56,metalness:.56});
   /* 巨型圓筒熔爐塔：截圖中央那種粗大圓筒建築 */
-  const furnaceTowers=[[-8,214,13,64],[38,222,11,56],[-52,222,10,50],[82,180,9,44],[-92,150,9,42]];
+  const furnaceTowers=[[-66,228,11,52],[-22,232,13,64],[22,232,12,58],[66,228,11,50],[-92,196,9,42],[92,196,9,44]];
   for(const [x,z,r,h] of furnaceTowers){
     const tower=new THREE.Mesh(new THREE.CylinderGeometry(r*.88,r,h,18),furnaceMat);
     tower.position.set(x,h/2,z);tower.castShadow=true;scene.add(tower);
@@ -1169,12 +1324,11 @@ const gears=[],factorySmoke=[];
   const winGeo=new THREE.PlaneGeometry(1.9,2.8);
   const winPositions=[];
   const blocks=[];
-  for(let i=0;i<26;i++){
-    const side=i%3;
-    let x,z;
-    if(side===0){x=-96+(i*37)%192;z=226+((i*53)%26);}        /* 南 */
-    else if(side===1){x=96+((i*41)%20);z=104+((i*47)%110);}   /* 東 */
-    else{x=-116+((i*31)%18);z=104+((i*59)%110);}              /* 西 */
+  const gridSpots=[];
+  for(let gx=-84;gx<=84;gx+=24)gridSpots.push([gx,252]);            /* 南後排 */
+  for(let gz=100;gz<=196;gz+=24){gridSpots.push([104,gz]);gridSpots.push([-104,gz]);} /* 東西兩列 */
+  for(let i=0;i<gridSpots.length;i++){
+    let [x,z]=gridSpots[i];
     const w=15+((i*29)%14),d=15+((i*23)%12),h=26+((i*43)%38);
     blocks.push([x,z,w,d,h]);
     box(w,h,d,i%2?darkBrick:darkBrick2,x,h/2,z,0,scene);
@@ -1197,7 +1351,7 @@ const gears=[],factorySmoke=[];
   });
   scene.add(winMesh);
   /* 高架管線網：樓群之間橫跨的粗管 */
-  const pipeMat3=new THREE.MeshStandardMaterial({color:0x8a6a42,roughness:.4,metalness:.92});
+  const pipeMat3=new THREE.MeshStandardMaterial({map:paint('pipe',1,5),color:0xcbb080,roughness:.53,metalness:.64});
   const runs=[[-92,38,150,-8,44,214],[-8,44,214,38,40,222],[38,40,222,82,34,180],
               [-66,30,196,60,30,196],[-92,26,150,-66,24,192],[82,28,180,62,24,164]];
   for(const [ax,ay,az,bx,by,bz] of runs){
@@ -1237,13 +1391,13 @@ const finTips=[];
 {
   const[fdx,fdz]=DELTA(105,-55); /* 鰭片島外移量 */
   const finGeo=new THREE.BoxGeometry(1,1,.16);finGeo.translate(0,.5,0);
-  const N=170,fins=new THREE.InstancedMesh(finGeo,M.fin,N);
+  const N=0,fins=new THREE.InstancedMesh(finGeo,M.fin,1);
   const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3();
   let placed=0,guard=0;
   while(placed<N&&guard++<N*10){
     const fa=rnd()*Math.PI*2,fr=Math.sqrt(rnd())*68;
     const x=105+Math.cos(fa)*fr,z=-55+Math.sin(fa)*fr*.82;
-    if(Math.hypot(x-178,z+118)<34)continue;            // 拾晶棚空地
+    if(Math.hypot(x-150,z+96)<115)continue;            // 拾晶棚風晶山空地
     const h=rr(15,42);
     e.set(rr(-.2,.2),rnd()*Math.PI,rr(-.24,.24));q.setFromEuler(e);
     sc.set(rr(6,11),h,rr(1.6,2.6));v.set(x,0,z);
@@ -1254,9 +1408,10 @@ const finTips=[];
   }
   fins.count=placed;fins.castShadow=true;fins.position.set(fdx,0,fdz);scene.add(fins);
   // 鰭片基座＋蒼穹風晶
-  for(let i=0;i<46;i++){
+  for(let i=0;i<0;i++){
     const ca=rnd()*Math.PI*2,cr=Math.sqrt(rnd())*62;
     const x=105+Math.cos(ca)*cr,z=-55+Math.sin(ca)*cr*.82;
+    if(Math.hypot(x-150,z+96)<115)continue;
     const c=new THREE.Mesh(new THREE.OctahedronGeometry(rr(.8,1.9)),M.crystal);
     c.position.set(x+fdx,rr(.8,2),z+fdz);c.rotation.set(rnd()*3,rnd()*3,0);scene.add(c);
   }
@@ -1281,16 +1436,159 @@ tent(-188+cdx,38+cdz,.5);tent(-172+cdx,58+cdz,-.4);tent(-196+cdx,66+cdz,1.1);ten
   scene.add(new THREE.Line(lineGeo,new THREE.LineBasicMaterial({color:0xe8ddc4,transparent:true,opacity:.65})));
   const s=textSprite('繫風營',{scale:.85});s.position.set(-184+cdx,15,48+cdz);scene.add(s);
 }
-const[sdx,sdz]=DELTA(150,-96); /* 拾晶棚外移量 */
-tent(178+sdx,-112+sdz,.8);tent(194+sdx,-128+sdz,-.7);tent(164+sdx,-130+sdz,1.9);
-{
-  for(let i=0;i<14;i++){
-    const c=new THREE.Mesh(new THREE.OctahedronGeometry(rr(1,2.4)),M.crystal);
-    c.position.set(rr(158,202)+sdx,rr(.8,2.2),rr(-142,-100)+sdz);c.rotation.set(rnd()*3,rnd()*3,0);scene.add(c);
+/* 拾晶棚・中空風晶山。CAVE.x/Z acquire the final post-SP world center, never reproject. */
+function buildCrystalMountain(){
+  const group=new THREE.Group();group.name='F076 Crystal Mountain | Hollow Walkthrough';group.position.set(CAVE.x,0,CAVE.z);scene.add(group);
+  const n=96,tau=Math.PI*2, portalA=[0,Math.PI/2];
+  const dy=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
+  const portalDist=a=>Math.min(...portalA.map(t=>dy(a,t)));
+  const rnum=i=>{const a=Math.sin(i*84.341+76.315)*17581.173;return a-Math.floor(a);};
+  const outer=[[0,25.5],[4.2,25.15],[8.3,24.3],[12.1,23.5],[15.4,22.5],[18.5,21.4],[23,19.2],[30,14.7],[38,9.1],[43,4.5],[46,.42]];
+  const inner=[[0,16.8],[4.2,17.25],[8.3,17.02],[12.1,16.05],[15.4,14.7],[18.5,13.5],[23,8.8],[25,4.3],[25.7,.45]];
+  const thresholds=[5.5,5.5,5.2,4.35,2.85]; // in angular steps, wide base, taper to a pointed arch
+  const missing=(j,k)=>j<thresholds.length&&portalDist((k+.5)*tau/n)<thresholds[j]*tau/n;
+  const dims=(shell,j,k,out)=>{
+    const a=((k%n+n)%n)*tau/n;let[y,r]=shell[j];
+    const dash=out?1:.32;
+    const near=portalDist(a)<.53;
+    const rip=(Math.sin(a*7+.42)*.55+Math.sin(a*13+1.42)*.42+Math.sin(a*23-j*.61)*.29)*dash;
+    const peak=Math.max(0,(y-19)/27);
+    r+=rip*(out&&j===0?.55:1)*(near&&j<5?.42:1);
+    if(!near||j>5)y+=dash*(.58*Math.sin(a*5+j*.45)+.43*Math.sin(a*11+j*.8))*Math.min(1,y/8)*Math.min(1,r/1.5);
+    const shift=out?peak:peak*.25;
+    return new THREE.Vector3(Math.cos(a)*r-5.7*shift,y,Math.sin(a)*r-4.3*shift);
+  };
+  const fac=()=>({p:[],uv:[],col:[]});
+  const shellA=fac(),shellB=fac(),portal=fac();
+  function triangle(f,a,b,c,variation=.96){
+    const norm=new THREE.Vector3().crossVectors(b.clone().sub(a),c.clone().sub(a)).normalize();
+    for(const v of [a,b,c]){
+      f.p.push(v.x,v.y,v.z);
+      if(Math.abs(norm.y)>.73)f.uv.push(v.x*.145,v.z*.145);
+      else if(Math.abs(norm.x)>Math.abs(norm.z))f.uv.push(v.z*.145,v.y*.157);
+      else f.uv.push(v.x*.145,v.y*.157);
+      f.col.push(variation,variation,Math.min(1,variation*1.02));
+    }
   }
-  const s=textSprite('拾晶棚',{scale:.85});s.position.set(180+sdx,15,-120+sdz);scene.add(s);
-  box(16,5,10,M.wood,186+sdx,2.5,-104+sdz,.4);colliders.push({x:186+sdx,z:-104+sdz,r:8});
+  function quad(f,a,b,c,d,s){triangle(f,a,b,c,s);triangle(f,a,c,d,s*.985);}
+  for(const [rings,out,f] of [[outer,true,shellA],[inner,false,shellB]]){
+    for(let j=0;j<rings.length-1;j++)for(let k=0;k<n;k++){
+      if(missing(j,k))continue;
+      const a=dims(rings,j,k,out),b=dims(rings,j,k+1,out),c=dims(rings,j+1,k+1,out),d=dims(rings,j+1,k,out);
+      const shade=(out?.80:.86)+rnum(j*231+k)*.16;
+      if(out)quad(f,a,d,c,b,shade);else quad(f,a,b,c,d,shade);
+    }
+    const j=rings.length-1,cap=new THREE.Vector3(out?-5.7:-1.4,rings[j][0]+.25,out?-4.3:-1);
+    for(let k=0;k<n;k++){
+      const a=dims(rings,j,k,out),b=dims(rings,j,k+1,out);
+      if(out)triangle(f,a,cap,b,.92);else triangle(f,b,cap,a,.99);
+    }
+  }
+  // Skin the exposed arch jambs and lintels between the outer rock and inner cave wall.
+  for(let j=0;j<thresholds.length;j++)for(let k=0;k<n;k++)if(missing(j,k)){
+    const edge=(j1,k1,j2,k2)=>{
+      const a=dims(outer,j1,k1,true),b=dims(outer,j2,k2,true);
+      const c=dims(inner,j2,k2,false),d=dims(inner,j1,k1,false);
+      quad(portal,a,b,c,d,.9+rnum(j*93+k)*.07);
+    };
+    if(!missing(j,(k+n-1)%n))edge(j,k,j+1,k);
+    if(!missing(j,(k+1)%n))edge(j+1,k+1,j,k+1);
+    if(!missing(j+1,k))edge(j+1,k,j+1,k+1);
+    if(j>0&&!missing(j-1,k))edge(j,k+1,j,k);
+  }
+  const stone=new THREE.MeshStandardMaterial({map:paint('crystal-mountain'),color:0xcad2df,roughness:.91,metalness:.13,side:THREE.DoubleSide,vertexColors:true});
+  const veins=new THREE.MeshStandardMaterial({map:paint('crystal-veins'),emissiveMap:paint('crystal-veins-glow'),emissive:0x7fdfff,emissiveIntensity:1.06,color:0xc3d6e7,roughness:.84,metalness:.18,side:THREE.DoubleSide,vertexColors:true});
+  const jam=new THREE.MeshStandardMaterial({map:paint('crystal-mountain'),color:0x8596ac,roughness:.90,side:THREE.DoubleSide,vertexColors:true});
+  function part(data,m,label){
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(data.p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(data.uv,2));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(data.col,3));g.computeVertexNormals();g.computeBoundingSphere();
+    const mesh=new THREE.Mesh(g,m);mesh.name=label;
+    // The roof does not cast a blackout over the chamber; the existing directional light remains for the rest of the floor.
+    mesh.castShadow=false;mesh.receiveShadow=true;group.add(mesh);return mesh;
+  }
+  part(shellA,stone,'Craggy basalt exterior (no interior fill)');
+  part(shellB,veins,'Crystal-lined interior walls and roof');
+  part(portal,jam,'Northbound route and east portal carved jambs');
+  // Narrow strip of fitted iron grating and phosphor rails follow the old L-shaped pipe connection.
+  const grout=new THREE.MeshStandardMaterial({map:paint('plaza'),color:0xa8bab6,roughness:.83,metalness:.22,side:THREE.DoubleSide});
+  const track=new THREE.MeshStandardMaterial({map:paint('deck'),color:0x9fbcc3,roughness:.72,metalness:.46,side:THREE.DoubleSide});
+  const pathTip=new THREE.MeshBasicMaterial({color:0x63d8db,transparent:true,opacity:.68,side:THREE.DoubleSide});
+  const meshSheet=(coords,uv,mat,label)=>{
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(coords.flat(),3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv.flat(),2));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();
+    const m=new THREE.Mesh(g,mat);m.name=label;m.receiveShadow=true;group.add(m);return m;
+  };
+  for(const axis of ['east','town']){
+    const world=(a,b,y)=>axis==='east'?[a,y,b]:[b,y,a];
+    const profile=[[4.05,.065],[17,.065],[24.5,.32],[29.0,.505]];
+    for(let k=0;k<profile.length-1;k++){
+      const [a,h]=profile[k],[b,k2]=profile[k+1];
+      meshSheet([world(a,-4.05,h),world(a,4.05,h),world(b,4.05,k2),world(b,-4.05,k2)],[[0,a/8],[1,a/8],[1,b/8],[0,b/8]],track,'Continuous grated pedestrian deck');
+      for(const c of [-3.64,3.64])meshSheet([world(a,c-.095,h+.014),world(a,c+.095,h+.014),world(b,c+.095,k2+.014),world(b,c-.095,k2+.014)],[[0,0],[1,0],[1,1],[0,1]],pathTip,'Low-profile inlaid portal guide');
+    }
+  }
+  meshSheet([[-4.05,.065,-4.05],[4.05,.065,-4.05],[4.05,.065,4.05],[-4.05,.065,4.05]],[[0,0],[1,0],[1,1],[0,1]],grout,'Junction turn plate');
+  // Low-poly crystal blades: distinguish milky fractures, dark bases, and pale tips.
+  function bladeGeometry(){
+    const p=[],col=[];
+    const rr=[[0,.56],[.20,1],[.70,.84],[.91,.39],[1,.035]];
+    const palette=[.57,.79,.90,.66,.81,.97];
+    const point=(j,k)=>{const a=(k%6)*tau/6;return [Math.cos(a)*rr[j][1],rr[j][0],Math.sin(a)*rr[j][1]]};
+    const tri=(a,b,c,k)=>{
+      const color=palette[k%6];for(const v of [a,b,c]){p.push(...v);const s=(.65+v[1]*.35)*color;col.push(Math.min(1,s*.75+v[1]*.20),Math.min(1,s*.95+v[1]*.10),Math.min(1,s+v[1]*.09));}
+    };
+    for(let j=0;j<rr.length-1;j++)for(let k=0;k<6;k++){
+      const a=point(j,k),b=point(j,k+1),c=point(j+1,k+1),d=point(j+1,k);
+      tri(a,d,c,k);tri(a,c,b,k);
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();return g;
+  }
+  const crystalMat=new THREE.MeshStandardMaterial({color:0x90e6fb,emissive:0x245b78,emissiveIntensity:.46,vertexColors:true,roughness:.28,metalness:.18,side:THREE.DoubleSide});
+  const list=[];
+  for(let j=0;j<6;j++)for(let i=0;i<30;i++){
+    const a=(i+(.35*rnum(i+j*87)))*tau/30;
+    if(portalDist(a)<.40&&j<4)continue;
+    const innerJ=Math.min(j+1,inner.length-2);
+    const pos=dims(inner,innerJ,Math.round(a/tau*n),false);
+    const ya=pos.y+(rnum(i*5+j*11)-.5)*2.15;
+    // Push the base slightly inside rock, point the facets toward the hall (not along the floor).
+    const axis=new THREE.Vector3(-Math.cos(a),j<4?.29+rnum(i+9)*.25:-.49,-Math.sin(a)).normalize();
+    const large=2.15+rnum(331+j*21+i)*2.40;
+    list.push([[pos.x+Math.cos(a)*.54,ya,pos.z+Math.sin(a)*.54],axis,.28+rnum(i*72+j)*.57,large]);
+    if((i+j)%3!==1){
+      const saw=axis.clone().add(new THREE.Vector3((rnum(i*4)-.5)*.61,-.34,(rnum(i*9)-.5)*.61)).normalize();
+      list.push([[pos.x-Math.sin(a)*.53,ya-.38,pos.z+Math.cos(a)*.53],saw,.26+rnum(j*45+i)*.47,large*.59]);
+    }
+  }
+  // Small visible mineral outcrops at each portal, off the clear 8-unit pedestrian lane.
+  for(const axial of [0,Math.PI/2])for(const s of [-1,1])for(let j=0;j<3;j++){
+    const rr=22.4+j*.7,a=axial+s*(.34+j*.025);
+    list.push([[Math.cos(a)*rr,.1+j*.36,Math.sin(a)*rr],new THREE.Vector3(Math.cos(a)*.22,1,Math.sin(a)*.22).normalize(),.32+j*.14,1.6+j*.78]);
+  }
+  const shards=new THREE.InstancedMesh(bladeGeometry(),crystalMat,list.length);
+  const q=new THREE.Quaternion(),m=new THREE.Matrix4(),up=new THREE.Vector3(0,1,0);
+  list.forEach(([pos,d,r,h],i)=>{q.setFromUnitVectors(up,d);m.compose(new THREE.Vector3(...pos),q,new THREE.Vector3(r,h,r));shards.setMatrixAt(i,m);
+    const colors=[0x91dafa,0x72d9d3,0xa1c1ff,0xb1dcf2];shards.setColorAt(i,new THREE.Color(colors[i%4]));});
+  shards.name='Wind crystals faceted growth';group.add(shards);
+  for(const [x,y,z,intensity,radius] of [[0,11,0,282,31],[8,7,10,170,24],[-8,6,4,130,21]]){
+    const l=new THREE.PointLight(0x94ddff,intensity,radius,1.7);l.position.set(x,y,z);group.add(l);
+  }
+  // Open-sided picker stall in a side bay. Existing Xiaoman coordinates and interaction are unchanged.
+  const stall=new THREE.Group();stall.name='Crystal picker work shed';stall.position.set(-11.4,0,3.4);group.add(stall);
+  for(const dx of [-2.7,2.7])for(const dz of [-2.1,2.1])box(.28,6,.28,M.wood,dx,3,dz,0,stall,false);
+  const roof=box(6.3,.33,5.4,M.canvas,0,5.8,0,0,stall,false);roof.rotation.z=.10;
+  box(4.9,.27,1.8,M.wood,0,2.25,-1.35,0,stall,false);
+  for(const x of [-1.9,1.9])box(.23,2.15,.24,M.wood,x,1.13,-1.35,0,stall,false);
+  for(const x of [-1.43,1.56])box(1.12,.86,1.15,M.wood,x,.49,.75,0,stall,false);
+  const lantern=new THREE.Mesh(new THREE.OctahedronGeometry(.42),M.lamp);lantern.position.set(1.85,4.54,1.65);stall.add(lantern);
+  const lamp=new THREE.PointLight(0xffc480,105,15,1.75);lamp.position.copy(lantern.position);stall.add(lamp);
+  colliders.push({x:CAVE.x-11.4,z:CAVE.z+2.15,r:2.27});
+  const a=sign('風晶山・水晶洞',11.0);a.position.set(0,11.9,24.75);group.add(a);
+  const b=sign('往風晶礦島',8.6);b.rotation.y=Math.PI/2;b.position.set(24.7,10.9,0);group.add(b);
+  CAVE.shards=list.length;
 }
+buildCrystalMountain();
 
 /* ============ 導光迷宮塔（北） ============ */
 const towerDoors=[];let towerDoorGlow;
@@ -1323,102 +1621,178 @@ const towerDoors=[];let towerDoorGlow;
 /* ============ NPC ============ */
 const npcs=[];
 function npc(name,x,z,cloakColor,ry=0,style='ian'){
+  /* 41F 標準：高面數平滑幾何、Lathe 輪廓成形、分層服裝與臉部細節 */
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
-  const skin=new THREE.MeshStandardMaterial({color:0xf0c8a0,roughness:.6});
-  const cloth=new THREE.MeshStandardMaterial({color:cloakColor,roughness:.88});
-  const clothDark=new THREE.MeshStandardMaterial({color:new THREE.Color(cloakColor).multiplyScalar(.62),roughness:.92});
-  const leather=new THREE.MeshStandardMaterial({color:0x4a3626,roughness:.85});
-  /* 腿與靴 */
+  const mat=(c,r=.75,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+  const skin=mat(0xf2c9a2,.55);
+  const cloth=mat(cloakColor,.85);
+  const clothDark=mat(new THREE.Color(cloakColor).multiplyScalar(.6).getHex(),.9);
+  const clothLight=mat(new THREE.Color(cloakColor).lerp(new THREE.Color(0xffffff),.28).getHex(),.85);
+  const leather=mat(0x4a3626,.8);
+  const hairColors={ian:0x4a3a2c,sera:0x8a4460,glen:0x9a9188};
+  const hairMat=mat(hairColors[style]||0x3a2e24,.9);
+  const sph=(parent,m,x,y,z,sx,sy,sz)=>{
+    const o=new THREE.Mesh(new THREE.SphereGeometry(1,36,26),m);
+    o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;parent.add(o);return o;};
+  const lathe=(parent,m,pts,y0=0)=>{
+    const v=pts.map(([r,y])=>new THREE.Vector2(r,y));
+    const o=new THREE.Mesh(new THREE.LatheGeometry(v,40),m);
+    o.position.y=y0;o.castShadow=true;parent.add(o);return o;};
+  const limb=(parent,m,x1,y1,z1,x2,y2,z2,r1,r2)=>{
+    const dir=new THREE.Vector3(x2-x1,y2-y1,z2-z1),len=dir.length();
+    const o=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,len,20),m);
+    o.position.set((x1+x2)/2,(y1+y2)/2,(z1+z2)/2);
+    o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
+    o.castShadow=true;parent.add(o);return o;};
+
+  /* 腿：大腿→膝→小腿→靴，Lathe 褲管 */
   for(const s of[-1,1]){
-    const leg=cyl(.34,.42,2.5,clothDark,s*.48,1.45,0,10,g);
-    box(.72,.55,1.35,leather,s*.48,.28,.22,0,g);
+    limb(g,clothDark,s*.5,3.7,0,s*.52,2.0,.05,.46,.38);
+    sph(g,clothDark,s*.52,1.95,.08,.4,.42,.4);
+    limb(g,clothDark,s*.52,1.95,.05,s*.54,.55,.02,.36,.3);
+    const boot=lathe(g,leather,[[.02,0],[.42,0],[.46,.35],[.4,.85],[.44,1.05]],0);
+    boot.position.set(s*.54,0,.02);
+    sph(g,leather,s*.54,.28,.55,.42,.3,.62);
+    const strap=new THREE.Mesh(new THREE.TorusGeometry(.45,.09,10,24),M.brass);
+    strap.rotation.x=Math.PI/2;strap.position.set(s*.54,.95,.02);g.add(strap);
   }
-  /* 軀幹：收腰外套＋腰帶＋衣襬 */
-  const torso=cyl(.82,1.12,2.9,cloth,0,4.05,0,14,g);
-  const skirt=new THREE.Mesh(new THREE.CylinderGeometry(1.12,1.62,1.7,14,1,true),cloth);
-  skirt.position.y=2.35;skirt.castShadow=true;g.add(skirt);
-  const belt=new THREE.Mesh(new THREE.TorusGeometry(.98,.2,8,18),leather);
-  belt.rotation.x=Math.PI/2;belt.position.y=3.35;g.add(belt);
-  box(.62,.5,.22,M.brass,0,3.35,1.02,0,g);
-  const chest=cyl(.95,.82,1.1,cloth,0,5.65,0,14,g);
-  /* 手臂：肩→上臂→前臂→手，微彎 */
+  /* 軀幹：Lathe 收腰外套輪廓＋衣襬＋領口＋鈕扣 */
+  lathe(g,cloth,[[.02,2.95],[1.28,3.0],[1.14,3.7],[.88,4.4],[.78,5.1],[.86,5.9],[.94,6.5],[.66,7.05],[.3,7.3],[.02,7.35]]);
+  lathe(g,clothLight,[[.02,6.35],[.95,6.4],[.8,7.0],[.4,7.35],[.02,7.4]]);
+  const belt=new THREE.Mesh(new THREE.TorusGeometry(1.0,.2,12,32),leather);
+  belt.rotation.x=Math.PI/2;belt.position.y=4.65;g.add(belt);
+  box(.66,.52,.24,M.brass,0,4.65,1.05,0,g);
+  for(let i=0;i<3;i++)sph(g,M.brass,0,6.3-i*.55,1.02-i*.06,.13,.13,.1);
+  const collar=new THREE.Mesh(new THREE.TorusGeometry(.52,.2,12,28),clothDark);
+  collar.rotation.x=Math.PI/2.15;collar.position.y=7.22;g.add(collar);
+  /* 手臂：肩球→上臂→肘→前臂→手掌＋手指 */
+  const arms=[];
   for(const s of[-1,1]){
-    const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.52,12,10),cloth);
-    shoulder.position.set(s*1.08,5.95,0);g.add(shoulder);
-    const upper=cyl(.34,.3,1.7,cloth,s*1.28,5.05,.08,10,g);
-    upper.rotation.z=s*.16;
-    const fore=cyl(.27,.24,1.55,cloth,s*1.42,3.65,.42,10,g);
-    fore.rotation.x=-.5;fore.rotation.z=s*.1;
-    const hand=new THREE.Mesh(new THREE.SphereGeometry(.34,10,9),skin);
-    hand.position.set(s*1.5,2.95,.78);g.add(hand);
+    const arm=new THREE.Group();arm.position.set(s*.95,6.75,0);g.add(arm);arms.push(arm);
+    sph(arm,cloth,0,0,0,.46,.5,.46);
+    limb(arm,cloth,0,0,0,s*.24,-1.15,.14,.4,.33);
+    sph(arm,cloth,s*.24,-1.2,.16,.34,.36,.34);
+    limb(arm,clothDark,s*.24,-1.2,.16,s*.34,-2.25,.55,.3,.25);
+    const cuff=new THREE.Mesh(new THREE.TorusGeometry(.32,.11,10,22),clothLight);
+    cuff.position.set(s*.32,-2.1,.48);cuff.rotation.x=1.1;arm.add(cuff);
+    sph(arm,skin,s*.36,-2.48,.68,.3,.42,.34);
+    for(let f=0;f<4;f++)limb(arm,skin,s*.36+(f-1.5)*.15,-2.72,.8,s*.36+(f-1.5)*.17,-3.05,.92,.07,.055);
   }
-  /* 頭：臉＋眼睛＋鼻＋頭髮 */
-  const headG=new THREE.Group();headG.position.y=6.9;g.add(headG);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.92,22,18),skin);
-  head.scale.set(.94,1.06,.98);head.castShadow=true;headG.add(head);
-  const eyeMat=new THREE.MeshStandardMaterial({color:0x241a12,roughness:.35});
+  /* 頭：臉型＋耳朵＋眼睛（眼白/虹膜/瞳孔/高光）＋眉＋鼻＋嘴＋腮紅 */
+  const headG=new THREE.Group();headG.position.y=8.3;headG.scale.setScalar(.76);g.add(headG);
+  sph(headG,skin,0,0,0,.88,1.02,.92);
+  sph(headG,skin,0,-.62,.28,.58,.55,.6);
   for(const s of[-1,1]){
-    const eye=new THREE.Mesh(new THREE.SphereGeometry(.115,10,9),eyeMat);
-    eye.position.set(s*.33,.08,.84);headG.add(eye);
-    const brow=box(.34,.07,.08,eyeMat,s*.34,.34,.86,0,headG,false);
-    brow.rotation.z=-s*.14;
+    sph(headG,skin,s*.88,-.05,0,.2,.34,.26);
+    sph(headG,mat(0xffffff,.35),s*.33,.1,.8,.17,.21,.1);
+    sph(headG,mat(style==='sera'?0x7a2d4d:0x3a2c1c,.3),s*.33,.1,.89,.1,.14,.06);
+    sph(headG,mat(0x14100c,.25),s*.33,.1,.94,.05,.08,.04);
+    sph(headG,mat(0xffffff,.2),s*.29,.18,.97,.035,.035,.02);
+    const brow=box(.36,.08,.09,hairMat,s*.34,.42,.82,0,headG,false);brow.rotation.z=-s*.16;
+    const lash=box(.34,.05,.06,mat(0x241a12,.5),s*.33,.3,.86,0,headG,false);lash.rotation.z=s*.08;
+    sph(headG,mat(0xf0a58e,.7),s*.55,-.32,.68,.2,.13,.08);
   }
-  const nose=new THREE.Mesh(new THREE.ConeGeometry(.13,.34,8),skin);
-  nose.rotation.x=Math.PI/2.3;nose.position.set(0,-.14,.92);headG.add(nose);
-  const hairColors={ian:0x4a3a2c,sera:0x7a3a52,glen:0x8a8078};
-  const hairMat=new THREE.MeshStandardMaterial({color:hairColors[style]||0x3a2e24,roughness:.92});
-  const hair=new THREE.Mesh(new THREE.SphereGeometry(.99,22,14,0,Math.PI*2,0,Math.PI*.55),hairMat);
-  hair.position.set(0,.14,-.06);hair.scale.set(.97,1.02,1);headG.add(hair);
-  if(style==='ian'){ /* 伊恩：圍巾＋護目鏡＋測弧風箏線軸 */
-    const scarf=new THREE.Mesh(new THREE.TorusGeometry(.72,.3,9,18),
-      new THREE.MeshStandardMaterial({color:0xc9a35c,roughness:.95}));
-    scarf.rotation.x=Math.PI/2.25;scarf.position.y=6.05;g.add(scarf);
-    box(.85,1.7,.16,new THREE.MeshStandardMaterial({color:0xc9a35c,roughness:.95}),.55,5.1,.95,.2,g);
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(.14,.4,16),skin);
+  nose.rotation.x=Math.PI/2.25;nose.position.set(0,-.18,.92);headG.add(nose);
+  const mouth=new THREE.Mesh(new THREE.TorusGeometry(.17,.045,8,20,Math.PI),mat(0xb96a5e,.6));
+  mouth.position.set(0,-.52,.82);mouth.rotation.z=Math.PI;mouth.rotation.x=-.25;headG.add(mouth);
+  /* 頭髮：Lathe 髮冠＋瀏海＋側髮束 */
+  const hairCap=new THREE.Mesh(new THREE.SphereGeometry(1.0,40,26,0,Math.PI*2,0,Math.PI*.58),hairMat);
+  hairCap.position.set(0,.16,-.08);hairCap.scale.set(.94,1.02,1);hairCap.castShadow=true;headG.add(hairCap);
+  for(let i=-2;i<=2;i++){
+    const bang=sph(headG,hairMat,i*.34,.62-Math.abs(i)*.1,.72,.3,.42,.26);
+    bang.rotation.x=.35;
+  }
+  for(const s of[-1,1])limb(headG,hairMat,s*.82,.35,-.1,s*.88,-.75,.05,.26,.17);
+
+  if(style==='ian'){
+    const scarf=new THREE.Mesh(new THREE.TorusGeometry(.68,.32,14,30),mat(0xc9a35c,.95));
+    scarf.rotation.x=Math.PI/2.2;scarf.position.y=7.15;g.add(scarf);
+    const tail=box(.8,1.9,.16,mat(0xc9a35c,.95),.58,5.95,1.0,.18,g);tail.rotation.x=.12;
     for(const s of[-1,1]){
-      const lens=new THREE.Mesh(new THREE.TorusGeometry(.3,.11,8,16),M.brass);
-      lens.position.set(s*.34,.62,.78);headG.add(lens);
-      const glass=new THREE.Mesh(new THREE.CircleGeometry(.27,16),
-        new THREE.MeshStandardMaterial({color:0x9feaff,transparent:true,opacity:.55,roughness:.1,metalness:.4}));
-      glass.position.set(s*.34,.62,.79);headG.add(glass);
+      const lens=new THREE.Mesh(new THREE.TorusGeometry(.32,.12,12,24),M.brass);
+      lens.position.set(s*.35,.78,.72);headG.add(lens);
+      const glass=new THREE.Mesh(new THREE.CircleGeometry(.29,24),
+        new THREE.MeshStandardMaterial({color:0x9feaff,transparent:true,opacity:.5,roughness:.1,metalness:.4}));
+      glass.position.set(s*.35,.78,.73);headG.add(glass);
     }
-    cyl(.3,.3,1.1,M.wood,1.62,3.4,.9,10,g).rotation.z=Math.PI/2;
-  }else if(style==='sera'){ /* 瑟拉：長髮＋寬簷帽＋情報卷軸 */
-    const longHair=new THREE.Mesh(new THREE.CylinderGeometry(.95,1.18,3.6,14,1,true),hairMat);
-    longHair.position.set(0,-1.15,-.42);headG.add(longHair);
-    const brim=new THREE.Mesh(new THREE.CylinderGeometry(1.85,1.95,.16,22),
-      new THREE.MeshStandardMaterial({color:0x3d2c3a,roughness:.9}));
-    brim.position.y=.72;brim.rotation.z=.07;headG.add(brim);
-    const crown=new THREE.Mesh(new THREE.CylinderGeometry(.82,1.02,1.05,16),
-      new THREE.MeshStandardMaterial({color:0x3d2c3a,roughness:.9}));
-    crown.position.y=1.22;crown.rotation.z=.07;headG.add(crown);
-    const feather=new THREE.Mesh(new THREE.ConeGeometry(.2,1.7,7),M.crystal);
-    feather.position.set(.95,1.5,-.2);feather.rotation.z=-.55;headG.add(feather);
-    const scroll=cyl(.3,.3,1.9,new THREE.MeshStandardMaterial({color:0xe8dcc0,roughness:.9}),-1.62,3.5,.85,12,g);
-    scroll.rotation.z=.5;
-  }else if(style==='glen'){ /* 葛倫：鬍鬚＋皮圍裙＋鐵鎚 */
-    const beard=new THREE.Mesh(new THREE.ConeGeometry(.72,1.65,14),hairMat);
-    beard.position.set(0,-.78,.42);beard.rotation.x=.18;headG.add(beard);
-    box(1.55,2.7,.2,leather,0,4.15,1.02,0,g);
-    box(1.55,.5,.24,M.brass,0,5.35,1.04,0,g);
-    const handle=cyl(.13,.15,2.5,M.wood,1.85,3.1,.95,9,g);
-    handle.rotation.z=.65;
-    box(1.25,.72,.72,M.steelDark,2.55,4.05,.95,.2,g);
-    for(const s of[-1,1]){
-      const strap=box(.34,1.5,.14,leather,s*.55,5.9,.9,s*.35,g);
-    }
+    box(.5,.14,.14,leather,0,.78,.7,0,headG,false);
+    const spool=cyl(.34,.34,1.2,M.wood,1.75,3.1,1.0,16,g);spool.rotation.z=Math.PI/2;
+    const bag=box(1.1,1.3,.6,leather,-1.25,3.6,.35,.3,g);
+  }else if(style==='sera'){
+    lathe(headG,hairMat,[[.02,-3.4],[1.05,-3.3],[1.12,-1.6],[1.0,-.2],[.7,.45],[.02,.6]],0)
+      .position.z=-.42;
+    const brim=new THREE.Mesh(new THREE.CylinderGeometry(1.95,2.05,.16,40),mat(0x3d2c3a,.9));
+    brim.position.y=.82;brim.rotation.z=.07;headG.add(brim);
+    lathe(headG,mat(0x3d2c3a,.9),[[.02,1.85],[.72,1.8],[.95,1.15],[1.05,.85],[.02,.82]]);
+    const feather=new THREE.Mesh(new THREE.ConeGeometry(.22,1.9,12),M.crystal);
+    feather.position.set(1.0,1.65,-.2);feather.rotation.z=-.55;headG.add(feather);
+    const scroll=cyl(.32,.32,2.0,mat(0xe8dcc0,.9),-1.75,3.3,.95,18,g);scroll.rotation.z=.5;
+    sph(g,M.crystal,0,5.9,1.05,.2,.28,.14);
+  }else if(style==='glen'){
+    const beard=lathe(headG,hairMat,[[.02,-1.9],[.55,-1.55],[.78,-.8],[.72,-.25],[.3,.05],[.02,.08]]);
+    beard.position.z=.34;
+    sph(headG,hairMat,0,-.42,.82,.42,.18,.2);
+    box(1.65,2.9,.22,leather,0,5.15,1.08,0,g);
+    box(1.65,.5,.26,M.brass,0,6.45,1.1,0,g);
+    for(const s of[-1,1]){const strap=box(.36,1.6,.16,leather,s*.58,6.1,.92,s*.35,g);}
+    const handle=cyl(.14,.16,2.7,M.wood,2.0,3.2,1.0,12,g);handle.rotation.z=.65;
+    box(1.35,.78,.78,M.steelDark,2.75,4.25,1.0,.2,g);
+    sph(g,skin,0,0,0,.01,.01,.01);
   }
-  const s=textSprite(name,{scale:.62});s.position.y=9.3;g.add(s);
-  const rec={name,g,head:headG,baseY:0,phase:rnd()*6};
+  const s=textSprite(name,{scale:.62});s.position.y=10.5;g.add(s);
+  const rec={name,g,head:headG,arms,baseY:0,phase:rnd()*6,ry};
   npcs.push(rec);colliders.push({x,z,r:1.6});
   return rec;
 }
-npc('伊恩・維爾',13,103,0x37505e,2.7,'ian');
+npc('伊恩・維爾',13,103,0x37505e,-0.3,'ian');
 {const[ndx,ndz]=DELTA(-178,47);npc('瑟拉・繫風',-178+ndx,47+ndz,0x5e3a4e,.8,'sera');}
-npc('葛倫・星鋼',58,146,0x5e4630,3.4,'glen');
-npc('茶屋老闆娘・阿篠',-66,132,0x6e4a3a,1.2,'sera');
-npc('鐵匠鋪老闆・鐵心',34,128,0x4e3a30,-.6,'glen');
-npc('拾晶人・老陳',-30,150,0x5e5a3a,2.9,'glen');
-{const[ndx,ndz]=DELTA(150,-96);npc('拾晶棚・小滿',150+ndx-8,-96+ndz+6,0x4e6e5a,-2.2,'sera');}
+npc('葛倫・星鋼',40,146,0x5e4630,-1.57,'glen');
+npc('茶屋老闆娘・阿篠',-38,116,0x6e4a3a,1.57,'sera');
+npc('鐵匠鋪老闆・鐵心',20,128,0x4e3a30,-1.2,'glen');
+npc('拾晶人・老陳',-16,150,0x5e5a3a,1.2,'glen');
+{const[ndx,ndz]=DELTA(150,-96);npc('風晶山・小滿',150+ndx-8,-96+ndz+6,0x4e6e5a,-2.2,'sera');}
+/* 第三人稱：桐人模型（共用 GLB） */
+(async()=>{
+  try{
+    const {loadSmartGlb}=await import('../floor-001/glb-rig-loader.js').catch(()=>import('https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/glb-rig-loader.js'));
+    const res=await loadSmartGlb('player_swordsman.glb',{targetHeight:8.8,role:'player'});
+    if(res&&res.group){scene.add(res.group);window.__kirito=res.group;window.__kiritoPose=res.updatePose;window.__kiritoBones=res.bones||null;
+      if(res.rightHandBone){res.rightHandBone.add(sword);sword.position.set(.05,-.1,.1);
+        sword.rotation.set(Math.PI/2,0,0);sword.position.set(0,0,.15);window.__swordOnHand=true;}}
+  }catch(e){}
+})();
+
+/* NPC 原創重塑 v0.3（GPT 建模，GLB 載入，失敗保留程序化） */
+(async()=>{
+  try{
+    const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+    const loader=new GLTFLoader();
+
+    const MAP={'伊恩・維爾':'F076_Ian','瑟拉・繫風':'F076_Sera','葛倫・星鋼':'F076_Glen',
+      '鐵匠鋪老闆・鐵心':'F076_Tiexin','茶屋老闆娘・阿篠':'F076_Shino',
+      '拾晶人・老陳':'F076_Chen','風晶山・小滿':'F076_Xiaoman','守冊機・零號':'F076_Zero'};
+    /* GLB 原點在腳底；爐心市地面是梯田石階頂面 y≈1.95，島外（瑟拉/小滿/零號）地面 y=0 */
+    const TOWN=new Set(['F076_Ian','F076_Glen','F076_Shino','F076_Tiexin','F076_Chen']);
+    for(const n of npcs){
+      const file=MAP[n.name];if(!file)continue;
+      try{
+        const embedded=(window.__NPC_GLB&&window.__NPC_GLB[file])||(file==='F076_Ian'&&window.__IAN_GLB);
+        const gltf=await loader.loadAsync(embedded||localAsset('models/'+file+'.glb'));
+        const model=gltf.scene;const rootScale=n.g.scale.y||1;model.scale.setScalar(5/rootScale);
+        const modelBounds=new THREE.Box3().setFromObject(model);
+        model.position.y=(TOWN.has(file)?1.95:.04)/rootScale-modelBounds.min.y;
+        model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+        const keep=n.g.children.filter(c=>c.isSprite);
+        const topY=new THREE.Box3().setFromObject(model).max.y;
+        n.g.traverse(o=>{if(o.isMesh)o.geometry?.dispose();});
+        n.g.clear();keep.forEach(c=>{c.position.y=topY+1.1;if(file==='F076_Xiaoman')c.material.depthTest=true;n.g.add(c);});n.g.add(model);
+        n.g.position.y=0;n.arms=null;n.liteModel=model;n.glb=null;
+      }catch(e){}
+    }
+  }catch(e){}
+})();
+
 /* 蒸汽飛船：繞爐心市巡航 */
 const airships=[];
 for(let i=0;i<3;i++){
@@ -1516,29 +1890,88 @@ for(let i=0;i<3;i++){
   colliders.push({x:mx,z:mz,r:2.6});
 }
 
-/* ============ Boss：裂穹哨兵・弧翼監察者（塔頂盤旋） ============ */
+/* ============ Boss：失控的遠征旗艦（鏽蝕飛空戰艦） ============ */
 const boss=new THREE.Group();scene.add(boss);
 const bossWings=[];
 {
-  const bodyMat=new THREE.MeshStandardMaterial({color:0x54626e,roughness:.35,metalness:.9});
-  const body=new THREE.Mesh(new THREE.CapsuleGeometry(2.6,11,6,12),bodyMat);
-  body.rotation.z=Math.PI/2;body.castShadow=true;boss.add(body);
-  const head=new THREE.Mesh(new THREE.ConeGeometry(2.1,6.5,10),bodyMat);
-  head.rotation.z=-Math.PI/2;head.position.set(9.5,.6,0);boss.add(head);
-  for(const side of[-1,1]){
-    const eye=new THREE.Mesh(new THREE.SphereGeometry(.5,10,8),
-      new THREE.MeshStandardMaterial({color:0xff5c5c,emissive:0xff2222,emissiveIntensity:3}));
-    eye.position.set(8.2,1.5,side*1.5);boss.add(eye);
-    const wing=new THREE.Group();wing.position.set(1,1.6,side*2.2);boss.add(wing);
-    for(let i=0;i<6;i++){
-      const feather=box(7.5-i*.55,.32,4.6-i*.3,M.fin,-i*1.15,0,side*(3.4+i*2.5),side*i*.1,wing);
-      feather.rotation.x=side*.1;
-    }
-    bossWings.push({wing,side});
-    const fin=box(6,.3,3.4,M.fin,-8.6,1.2,side*2.6,side*.5,boss);
+  const rust=new THREE.MeshStandardMaterial({color:0x6e5a4a,roughness:.92,metalness:.35});
+  const rustDark=new THREE.MeshStandardMaterial({color:0x4a3a30,roughness:.95,metalness:.3});
+  const hullGreen=new THREE.MeshStandardMaterial({color:0x5a6e62,roughness:.88,metalness:.4});
+  const redGlow=new THREE.MeshStandardMaterial({color:0xff6a4a,emissive:0xff2a1a,emissiveIntensity:2.6});
+  /* 船體：Lathe 剖面拉長成艦身 */
+  const hullPts=[[0.1,-9],[3.2,-8],[5.2,-4],[6,0],[5.6,4],[4.2,7.5],[1.8,9.5],[0.1,10]]
+    .map(([r,y])=>new THREE.Vector2(r,y));
+  const hull=new THREE.Mesh(new THREE.LatheGeometry(hullPts,28),hullGreen);
+  hull.rotation.z=Math.PI/2;hull.scale.set(1,2.6,1);hull.castShadow=true;boss.add(hull);
+  const keel=box(34,3.4,2.2,rustDark,0,-6.4,0,0,boss);keel.rotation.z=.04;
+  for(let i=0;i<9;i++){ /* 船體破洞紅光＋鏽蝕肋骨 */
+    const rib=new THREE.Mesh(new THREE.TorusGeometry(5.6-Math.abs(i-4)*.5,.32,8,20,Math.PI),rust);
+    rib.position.set(-16+i*4,-1.5,0);rib.rotation.y=Math.PI/2;rib.rotation.z=Math.PI;boss.add(rib);
+    if(i%2===0){const hole=new THREE.Mesh(new THREE.CircleGeometry(1.1,12),redGlow);
+      hole.position.set(-14+i*4,-2.6,5.2-Math.abs(i-4)*.35);boss.add(hole);}
   }
-  const core=new THREE.Mesh(new THREE.OctahedronGeometry(1.7),M.crystal);
-  core.position.set(2,-2.4,0);boss.add(core);
+  box(30,1.2,9.5,rustDark,0,5.4,0,0,boss); /* 甲板 */
+  /* 艦橋塔樓 */
+  box(7,7,7,rust,-2,9.5,0,0,boss);
+  box(5.5,5,5.5,rustDark,-2,15,0,0,boss);
+  box(6.4,1.6,6.4,M.steelDark,-2,18,0,0,boss);
+  for(let i=0;i<5;i++){const win=new THREE.Mesh(new THREE.PlaneGeometry(.9,1.1),redGlow);
+    win.position.set(-4.4+i*1.2,15.8,2.85);boss.add(win);}
+  const mast=cyl(.22,.34,11,M.steelDark,-2,24,0,8,boss);
+  const radar=box(4.6,.5,.8,M.steelDark,-2,27.5,0,.4,boss);window.__flagRadar=radar;
+  /* 煙囪＋黑煙 */
+  for(const fx of[-11,7]){
+    cyl(1.7,2.1,8,rustDark,fx,9.5,0,14,boss);
+    cyl(2.0,1.8,1.4,M.steelDark,fx,13.8,0,14,boss);
+  }
+  /* 三座自動砲塔 */
+  window.__flagTurrets=[];
+  for(const [tx,tz] of [[13,0],[-16,0],[2,0]]){
+    const tur=new THREE.Group();tur.position.set(tx,6.4,tz);boss.add(tur);
+    cyl(2.6,3,1.8,rust,0,.9,0,16,tur);
+    const dome=new THREE.Mesh(new THREE.SphereGeometry(2.4,20,12,0,Math.PI*2,0,Math.PI/2),rustDark);
+    dome.position.y=1.8;tur.add(dome);
+    for(const s of[-1,1]){const barrel=cyl(.34,.42,7.5,M.steelDark,4.6,2.5,s*.9,10,tur);
+      barrel.rotation.z=Math.PI/2-.18;}
+    window.__flagTurrets.push(tur);
+  }
+  /* 艦首撞角＋探照燈 */
+  const ram=new THREE.Mesh(new THREE.ConeGeometry(1.8,9,10),rustDark);
+  ram.rotation.z=-Math.PI/2;ram.position.set(29,-1,0);boss.add(ram);
+  const core=new THREE.Mesh(new THREE.OctahedronGeometry(2.2),M.crystal);
+  core.position.set(0,-4.5,0);boss.add(core);window.__flagCore=core;
+  const name=textSprite('失控的遠征旗艦',{scale:1.15});name.position.y=31;boss.add(name);
+}
+
+/* ============ 防衛系統控制台（競技場東側）：Boss 後手動解除回航鎖扣 ============ */
+const DEFENSE_CONSOLE={x:76,z:-388};
+let defenseCoreMat,defenseLight,defenseLever;
+{
+  const g=new THREE.Group();g.position.set(DEFENSE_CONSOLE.x,0,DEFENSE_CONSOLE.z);
+  g.rotation.y=Math.atan2(52.5-DEFENSE_CONSOLE.x,-399-DEFENSE_CONSOLE.z);scene.add(g);
+  box(7,1.2,5,M.steelDark,0,.6,0,0,g);
+  box(4.6,4.6,3,M.steel,0,3.4,0,0,g);
+  const panel=box(5.2,3.4,.7,M.steelDark,0,6.4,.9,0,g);panel.rotation.x=-.42;
+  defenseCoreMat=new THREE.MeshStandardMaterial({color:0xff6a4a,emissive:0xff2a1a,emissiveIntensity:2.4,roughness:.3,metalness:.2});
+  const core=new THREE.Mesh(new THREE.OctahedronGeometry(1.5),defenseCoreMat);
+  core.position.set(0,8.6,0);g.add(core);window.__defenseCore=core;
+  for(const s of[-1,1])cyl(.22,.22,3.4,M.brass,s*1.9,7.4,0,8,g);
+  defenseLever=new THREE.Group();defenseLever.position.set(2.9,5.2,.6);g.add(defenseLever);
+  cyl(.16,.16,3,M.steelDark,0,1.5,0,8,defenseLever);
+  const knob=new THREE.Mesh(new THREE.SphereGeometry(.55,14,10),
+    new THREE.MeshStandardMaterial({color:0xb03a2e,roughness:.45,metalness:.3}));
+  knob.position.y=3.1;defenseLever.add(knob);
+  defenseLever.rotation.x=-.7; /* 未解除：拉桿朝上（鎖定） */
+  defenseLight=new THREE.PointLight(0xff5544,90,42);defenseLight.position.set(0,9.5,2);g.add(defenseLight);
+  const s=textSprite('防衛系統控制台',{scale:.62});s.position.y=12.4;g.add(s);
+  colliders.push({x:DEFENSE_CONSOLE.x,z:DEFENSE_CONSOLE.z,r:4.2});
+}
+function applyDefenseState(){ /* 存檔還原/解除後：核心轉暖、拉桿放下 */
+  if(!flags.defenseOff)return;
+  defenseCoreMat.color.setHex(0xffd9a0);defenseCoreMat.emissive.setHex(0xffb84d);
+  defenseCoreMat.emissiveIntensity=1.5;
+  defenseLight.color.setHex(0xffc98a);defenseLight.intensity=45;
+  defenseLever.rotation.x=.75;
 }
 
 /* ============ 弧流光帶 ============ */
@@ -1605,7 +2038,7 @@ let dustPoints,gateParticles,gateParticleData;
         const pt=a.clone().lerp(b,t);pt.y-=Math.sin(t*Math.PI)*2.1;pts.push(pt);
         if(i>0&&i<16&&i%2===0)positions.push(pt.clone());}
       scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
-        new THREE.LineBasicMaterial({color:0x2c3841,transparent:true,opacity:.8})));
+        new THREE.LineBasicMaterial({color:0x2c3841,transparent:true,opacity:.22})));
     }
   }
   const bulbs=new THREE.InstancedMesh(bulbGeo,bulbMat,positions.length);
@@ -1614,15 +2047,6 @@ let dustPoints,gateParticles,gateParticleData;
     bulbs.setColorAt(i,col.setHSL(.09+((i*37)%10)*.012,.85,.72));});
   scene.add(bulbs);
 
-  /* 遮陽棚（條紋帆布） */
-  const stripeCv=document.createElement('canvas');stripeCv.width=128;stripeCv.height=64;
-  const sg=stripeCv.getContext('2d');
-  for(let i=0;i<8;i++){sg.fillStyle=i%2?'#7d4a42':'#e8ddc4';sg.fillRect(i*16,0,16,64);}
-  const stripeTex=new THREE.CanvasTexture(stripeCv);stripeTex.colorSpace=THREE.SRGBColorSpace;
-  const awnMat=new THREE.MeshStandardMaterial({map:stripeTex,roughness:.9,side:THREE.DoubleSide});
-  for(const[x,z,w]of[[-58,146,26],[-24,151,20],[26,151,22],[62,146,26]]){
-    const awn=box(w,.3,7,awnMat,x,8.6,z);awn.rotation.x=.42;
-  }
   /* 木箱・木桶・長椅 */
   for(let i=0;i<26;i++){
     const x=rr(-86,86),z=rnd()<.5?rr(136,144):rr(100,108);
@@ -1690,10 +2114,12 @@ const sword=new THREE.Group();
   cyl(.045,.055,.34,new THREE.MeshStandardMaterial({color:0x3a2e24,roughness:.9}),0,0,0,8,sword);
   const pommel=new THREE.Mesh(new THREE.OctahedronGeometry(.09),M.crystal);
   pommel.position.y=-.22;sword.add(pommel);
-  sword.scale.setScalar(.58);sword.position.set(.5,-.48,-1.12);sword.rotation.set(.5,-.18,-.62);
-  camera.add(sword);
+  sword.scale.setScalar(2.4);scene.add(sword);
 }
-let swingT=1,comboIdx=0,comboTimer=0,swingBuffer=false,lungeVel=0,hitstopT=0;
+let swingT=1,comboIdx=0,comboTimer=0,swingBuffer=false,lungeVel=0,lungeDelay=0,hitstopT=0;
+let swingHitDone=true; /* 本段揮砍是否已命中（命中窗內只結算一次，v3.35） */
+let camShakeT=0,camShakeAmp=0; /* 相機震動：命中/受擊觸發，衰減（v3.35） */
+function addCamShake(amp,dur=.22){camShakeAmp=Math.max(camShakeAmp,amp);camShakeT=Math.max(camShakeT,dur);}
 /* 3D 刀光：扇形弧面體（有厚度與縱深），與劍揮砍軸對齊 */
 const slashTrail=(()=>{
   const seg=36,rIn=1.08,rOut=1.34,arc=Math.PI*.98,depth=.055; /* 細如劍刃的刀光 */
@@ -1720,15 +2146,43 @@ const slashTrail=(()=>{
   const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x9feaff,
     vertexColors:true,transparent:true,opacity:0,side:THREE.DoubleSide,
     depthWrite:false,blending:THREE.AdditiveBlending}));
-  mesh.position.set(0,0,-1.35);camera.add(mesh);
+  mesh.scale.setScalar(4.2);scene.add(mesh);
   return mesh;
 })();
+/* 刀光緞帶：逐幀取樣劍刃基部/尖端世界座標，軌跡與實際揮砍一致 */
+const bladeTrail=(()=>{
+  const MAX=12;
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(MAX*2*3),3));
+  const idx=[];for(let i=0;i<MAX-1;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
+  geo.setIndex(idx);
+  const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x9feaff,transparent:true,
+    opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+  mesh.frustumCulled=false;scene.add(mesh);
+  return {mesh,MAX,hist:[]};
+})();
+function updateBladeTrail(active,phase=1){
+  const bt=bladeTrail;
+  if(active&&phase>.24&&phase<.78){ /* 只在斬擊段記錄，蓄力/收招不拖出光板 */
+    sword.updateWorldMatrix(true,false);
+    const base=sword.localToWorld(new THREE.Vector3(0,.2,0));
+    const tip=sword.localToWorld(new THREE.Vector3(0,1.42,0));
+    bt.hist.unshift([base,tip]);
+    if(bt.hist.length>bt.MAX)bt.hist.pop();
+  }else if(bt.hist.length)bt.hist.pop();
+  const arr=bt.mesh.geometry.attributes.position.array;
+  bt.hist.forEach(([b,t],i)=>{arr.set([b.x,b.y,b.z,t.x,t.y,t.z],i*6);});
+  bt.mesh.geometry.setDrawRange(0,Math.max(0,(bt.hist.length-1)*6));
+  bt.mesh.geometry.attributes.position.needsUpdate=true;
+  bt.mesh.material.opacity=bt.hist.length>1?.32:0;
+}
 let dashT=0,dashCd=0;
-function dash(){if(started&&dashCd<=0){dashT=.22;dashCd=1.1;hurtCd=Math.max(hurtCd,.3);ringBell(659);}}
+function dash(){if(started&&dashCd<=0){dashT=.22;dashCd=1.1;hurtCd=Math.max(hurtCd,.3);ringBell(659);
+  /* 閃避取消揮砍（v3.35）：收招不必等完，閃完可立刻接下一段；連段計時保留 */
+  if(swingT<1){swingT=1;swingBuffer=false;lungeVel=0;swingHitDone=true;}}}
 addEventListener('keydown',e=>{if(e.code==='KeyQ')dash();});
 const dashBtnEl=document.getElementById('dashBtn');
 dashBtnEl.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();dash();});
-dashBtnEl.addEventListener('touchstart',e=>{e.preventDefault();dash();},{passive:false});
 function spawnDmgNum(){
   const crit=Math.random()<.25;
   const el=document.createElement('div');el.className='dmgNum';
@@ -1742,19 +2196,102 @@ function spawnDmgNum(){
    .onfinish=()=>el.remove();
 }
 const COMBOS=[ /* 原神式三段普攻：斜斬→橫斬→縱劈收尾，每段踏步向前 */
-  {dur:.34,lunge:7.5,roll:-.04,trailRot:-.7,tiltX:.5,tiltY:-.35,pitch:660},
-  {dur:.34,lunge:8,roll:.04,trailRot:2.2,tiltX:1.25,tiltY:.2,pitch:740},
-  {dur:.46,lunge:11,roll:0,trailRot:1.57,tiltX:0,tiltY:-1.45,pitch:520}, /* 第三段：垂直縱劈弧面（與第二段橫掃不同） */
+  {dur:.34,lunge:10,roll:-.05,pitch:660},
+  {dur:.34,lunge:10.5,roll:.05,pitch:740},
+  {dur:.52,lunge:15,roll:0,pitch:520},
 ];
+/* 全身關鍵幀揮砍（原神式節奏）：蓄力(0-.30 反向扭身)→斬擊(.30-.58 加速)→跟隨(.58-.82 過衝)→收招(.82-1)
+   骨骼軸向依 glb-rig-loader：肢體 rotation.x<0 向前、spine.x>0 前傾。下一段起手=上一段斬擊終點，連段不斷。 */
+const POSE_READY={hipY:0,hipYaw:0,spineX:.06,spineY:.12,spineZ:0,headY:-.06,
+  rArmX:-.55,rArmY:.10,rArmZ:.32,rForeX:-.50,lArmX:-.12,lArmZ:-.44,lForeX:-.28,
+  lLegX:-.14,lKnee:.20,rLegX:.20,rKnee:.24};
+const SWING_POSES=[
+ [ /* 一段：右上→左下斜斬，左腳踏步 */
+  POSE_READY,
+  {...POSE_READY,hipY:.14,hipYaw:.30,spineX:-.04,spineY:.52,spineZ:.10,headY:-.30,
+   rArmX:-2.25,rArmY:-.55,rArmZ:.55,rForeX:-.65,lArmX:.35,lArmZ:-.55,lForeX:-.15,
+   lLegX:.10,lKnee:.30,rLegX:-.25,rKnee:.45},
+  {...POSE_READY,hipY:-.34,hipYaw:-.38,spineX:.34,spineY:-.55,spineZ:-.12,headY:.32,
+   rArmX:-.10,rArmY:.80,rArmZ:-.05,rForeX:-.12,lArmX:.85,lArmZ:-.30,lForeX:-.10,
+   lLegX:-.62,lKnee:.55,rLegX:.52,rKnee:.28},
+  {...POSE_READY,hipY:-.22,hipYaw:-.30,spineX:.26,spineY:-.42,spineZ:-.08,headY:.24,
+   rArmX:.25,rArmY:.95,rArmZ:-.15,rForeX:-.30,lArmX:.65,lArmZ:-.35,lForeX:-.18,
+   lLegX:-.55,lKnee:.45,rLegX:.45,rKnee:.30},
+  POSE_READY],
+ [ /* 二段：左→右橫斬，右腳踏步（起手接一段終點方向） */
+  {...POSE_READY,hipY:-.22,hipYaw:-.30,spineX:.26,spineY:-.42,spineZ:-.08,headY:.24,
+   rArmX:.25,rArmY:.95,rArmZ:-.15,rForeX:-.30,lArmX:.65,lArmZ:-.35,lForeX:-.18,
+   lLegX:-.55,lKnee:.45,rLegX:.45,rKnee:.30},
+  {...POSE_READY,hipY:.10,hipYaw:-.42,spineX:.02,spineY:-.62,spineZ:-.06,headY:.36,
+   rArmX:-.85,rArmY:1.05,rArmZ:.05,rForeX:-.85,lArmX:-.55,lArmZ:-.60,lForeX:-.55,
+   lLegX:-.35,lKnee:.40,rLegX:.15,rKnee:.50},
+  {...POSE_READY,hipY:-.30,hipYaw:.40,spineX:.20,spineY:.58,spineZ:.08,headY:-.34,
+   rArmX:-1.20,rArmY:-.85,rArmZ:.60,rForeX:-.08,lArmX:.55,lArmZ:-.25,lForeX:-.12,
+   lLegX:.48,lKnee:.26,rLegX:-.60,rKnee:.55},
+  {...POSE_READY,hipY:-.18,hipYaw:.32,spineX:.14,spineY:.45,spineZ:.05,headY:-.26,
+   rArmX:-1.45,rArmY:-1.05,rArmZ:.75,rForeX:-.35,lArmX:.40,lArmZ:-.32,lForeX:-.20,
+   lLegX:.40,lKnee:.30,rLegX:-.50,rKnee:.45},
+  POSE_READY],
+ [ /* 三段：過頭縱劈收尾，雙膝下沉 */
+  {...POSE_READY,hipY:-.18,hipYaw:.32,spineX:.14,spineY:.45,spineZ:.05,headY:-.26,
+   rArmX:-1.45,rArmY:-1.05,rArmZ:.75,rForeX:-.35,lArmX:.40,lArmZ:-.32,lForeX:-.20,
+   lLegX:.40,lKnee:.30,rLegX:-.50,rKnee:.45},
+  {...POSE_READY,hipY:.22,hipYaw:.12,spineX:-.16,spineY:.20,spineZ:.04,headY:-.10,
+   rArmX:-2.65,rArmY:-.20,rArmZ:.35,rForeX:-.55,lArmX:-.70,lArmZ:-.55,lForeX:-.70,
+   lLegX:-.20,lKnee:.35,rLegX:.25,rKnee:.40},
+  {...POSE_READY,hipY:-.52,hipYaw:-.10,spineX:.52,spineY:-.12,spineZ:-.04,headY:.08,
+   rArmX:-.30,rArmY:.15,rArmZ:.10,rForeX:-.10,lArmX:.90,lArmZ:-.28,lForeX:-.08,
+   lLegX:-.70,lKnee:.75,rLegX:.35,rKnee:.65},
+  {...POSE_READY,hipY:-.40,hipYaw:-.06,spineX:.42,spineY:-.08,spineZ:-.02,headY:.05,
+   rArmX:.05,rArmY:.25,rArmZ:.02,rForeX:-.22,lArmX:.70,lArmZ:-.34,lForeX:-.15,
+   lLegX:-.62,lKnee:.65,rLegX:.30,rKnee:.55},
+  POSE_READY],
+];
+const SWING_KEYS=[0,.30,.58,.82,1];
+function applySwingPose(idx,p){
+  const B=window.__kiritoBones;if(!B)return;
+  const poses=SWING_POSES[idx];
+  let i=0;while(i<3&&p>SWING_KEYS[i+1])i++;
+  let t=(p-SWING_KEYS[i])/(SWING_KEYS[i+1]-SWING_KEYS[i]);
+  t=Math.max(0,Math.min(1,t));
+  /* 蓄力 easeOut（快起慢停）、斬擊 easeIn（加速到命中點）、跟隨/收招 smooth */
+  const e=i===0?1-Math.pow(1-t,2):i===1?t*t:t*t*(3-2*t);
+  const A=poses[i],C=poses[i+1],L=k=>A[k]+(C[k]-A[k])*e;
+  B.hips.position.y=4.4+L('hipY');B.hips.rotation.y=L('hipYaw');
+  B.spine.rotation.set(L('spineX'),L('spineY'),L('spineZ'));
+  B.head.rotation.set(-L('spineX')*.65,L('headY'),0);
+  B.rightArm.rotation.set(L('rArmX'),L('rArmY'),L('rArmZ'));
+  B.rightForeArm.rotation.set(L('rForeX'),0,-.08);
+  B.leftArm.rotation.set(L('lArmX'),0,L('lArmZ'));
+  B.leftForeArm.rotation.set(L('lForeX'),0,.05);
+  B.leftUpperLeg.rotation.set(L('lLegX'),0,-.052);
+  B.leftLowerLeg.rotation.x=L('lKnee');
+  B.rightUpperLeg.rotation.set(L('rLegX'),0,.052);
+  B.rightLowerLeg.rotation.x=L('rKnee');
+}
 function swing(){
   if(!started)return;
-  if(swingT<.72){swingBuffer=true;return;} /* 輸入緩衝：連點接招 */
-  if(swingT<1)return;
+  if(swingT<.62){swingBuffer=true;return;} /* 輸入緩衝：連點接招 */
+  /* swingT>=.62 可取消收招直接接下一段（原神式連段取消窗口） */
   comboIdx=comboTimer>0?(comboIdx+1)%3:0;
-  swingT=0;comboTimer=COMBOS[comboIdx].dur+.55;
-  lungeVel=COMBOS[comboIdx].lunge;
+  swingT=0;swingHitDone=false;comboTimer=COMBOS[comboIdx].dur+.55;
+  lungeVel=COMBOS[comboIdx].lunge;lungeDelay=COMBOS[comboIdx].dur*.30; /* 踏步跟斬擊走，不跟蓄力走 */
   ringBell(COMBOS[comboIdx].pitch);
-  setTimeout(()=>{if(bossHitCheck())hitstopT=.055;},COMBOS[comboIdx].dur*380);
+  /* 軟鎖定（v3.35）：Boss 核心外露且在 28 單位內起手時，朝向自動吸附（上限 .65 rad），
+     踏步方向跟著對準核心，不必先手動轉正才打得到 */
+  if(typeof bossFight!=='undefined'&&bossFight.active&&bossFight.state==='tired'){
+    const dx=boss.position.x-player.pos.x,dz=boss.position.z-player.pos.z;
+    if(Math.hypot(dx,dz)<28){
+      let dy=Math.atan2(-dx,-dz)-player.yaw;
+      while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
+      player.yaw+=Math.max(-.65,Math.min(.65,dy));
+    }
+  }
+  /* 揮砍朝向鎖定（v3.36）：起手瞬間把模型朝向釘在揮砍方向（軟鎖定吸附後），
+     揮砍期間移動不再改向——修審查者回報：按住 S 後退+F 背對 Boss 揮劍卻照樣命中 */
+  window.__faceYaw=player.yaw;
+  /* 命中判定改在主迴圈的斬擊窗內結算（v3.35），不再用 setTimeout：
+     真實時間與遊戲 dt（頓幀/掉幀）會脫節，且踏步途中進入射程應算命中 */
 }
 addEventListener('keydown',e=>{if(e.code==='KeyF')swing();});
 
@@ -1797,7 +2334,6 @@ const joyVec={x:0,y:0};
   joy.addEventListener('pointerup',end);joy.addEventListener('pointercancel',end);
   const ib=document.getElementById('interactBtn');
   ib.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();interact();});
-  ib.addEventListener('touchstart',e=>{e.preventDefault();interact();},{passive:false});
 }
 
 /* ============ 弧流週期（90 分鐘 → Demo 90 秒） ============ */
@@ -1805,7 +2341,7 @@ const PHASES=[
   {id:'still', name:'靜弧', dur:30, desc:'光帶退至外緣，電弧稀疏。全層移動最安全，市集最熱鬧。', bandFrom:-520,bandTo:-430,intensity:.34,bell:196},
   {id:'rising',name:'漲弧', dur:20, desc:'光帶向中央推進，風壓上升。鋼橋與棧道開始積電，導光機關逐格充能。', bandFrom:-430,bandTo:-60,intensity:.72,bell:262},
   {id:'full',  name:'滿弧', dur:15, desc:'光帶橫貫中央——導光迷宮塔的門，現在開著。裸露金屬持續積電。', bandFrom:-60,bandTo:60,intensity:1.25,bell:392},
-  {id:'ebbing',name:'退弧', dur:25, desc:'光帶緩退、餘電消散。蒼穹風晶在鰭片根部凝結，採集效率最高。', bandFrom:60,bandTo:520,intensity:.5,bell:147},
+  {id:'ebbing',name:'退弧', dur:25, desc:'光帶緩退、餘電消散。蒼穹風晶在風晶山的岩縫間凝結，採集效率最高。', bandFrom:60,bandTo:520,intensity:.5,bell:147},
 ];
 let phaseIdx=0,phaseT=0,bandX=PHASES[0].bandFrom;
 const phaseBtns=[...document.querySelectorAll('#phaseBtns button')];
@@ -1854,10 +2390,25 @@ document.getElementById('muteBtn').addEventListener('click',e=>{
   if(audioCtx)muted?audioCtx.suspend():audioCtx.resume();
 });
 
+
 /* ============ 劇情・對話・互動 ============ */
-const flags={talkedIan:false,roster:null,enteredGate:false};
+const flags={talkedIan:false,roster:null,enteredGate:false,bossDown:false,defenseOff:false,logTaken:false,
+  sq:{chen:0,tetsu:0,shino:0,xiaoman:0,sera:0}}; /* 支線階段：0未接 1進行 2待回報 3完成 */
+/* 五位 NPC 支線差異化：各自有觸發、跑腿點與獎勵（v3.33） */
+const SQ_INFO={
+  chen:['拾晶的理由','去風晶山水晶洞口，找老陳刻了名字的標記石'],
+  tetsu:['師兄弟','把第 47 號刻痕的舊錘交給葛倫'],
+  shino:['等商隊的人','去雲帆商隊碼頭，看看貨箱裡有沒有商隊留下的東西'],
+  xiaoman:['想離開的人','去測弧觀測島，替小滿看一眼雲海穿破點的方向'],
+  sera:['情報的價格','去東側迷宮死路盡頭，確認回航燈殘骸的情報'],
+};
+function sqAccept(key){flags.sq[key]=1;saveGame();
+  showBanner('支線《'+SQ_INFO[key][0]+'》','已接取——'+SQ_INFO[key][1],4200);ringBell(659);}
+function sqComplete(key,reward){flags.sq[key]=3;saveGame();
+  showBanner('支線完成《'+SQ_INFO[key][0]+'》',reward,4800);ringBell(880);}
 let dlgQueue=[],dlgOpen=false;
 function say(name,lines,onDone){
+  saveGame(); /* 對話開始即存檔：涵蓋各 NPC 首遇 flag 與記名選擇（enteredGate 不入存檔，見 saveGame） */
   dlgQueue=lines.map(text=>({name,text}));dlgQueue.onDone=onDone;dlgOpen=true;
   document.getElementById('dialogue').style.display='block';nextLine(true);
 }
@@ -1872,26 +2423,29 @@ function nextLine(first=false){
   document.getElementById('dlgText').textContent=dlgQueue[0].text;
 }
 document.getElementById('dialogue').addEventListener('click',()=>nextLine());
-function showBanner(big,small){
+function showBanner(big,small,dur){
   const b=document.getElementById('banner');
   document.getElementById('bannerBig').textContent=big;
   document.getElementById('bannerSmall').textContent=small||'';
   b.style.display='block';
   b.animate([{opacity:0,transform:'translateX(-50%) translateY(14px)'},
              {opacity:1,transform:'translateX(-50%) translateY(0)',offset:.18},
-             {opacity:1,offset:.78},{opacity:0}],{duration:3400,easing:'ease-out'})
+             {opacity:1,offset:.78},{opacity:0}],{duration:dur||3400,easing:'ease-out'})
    .onfinish=()=>b.style.display='none';
 }
 function updateObjective(){
   const el=document.getElementById('objectiveText');
-  if(flags.bossDown)el.textContent='弧翼監察者已墜落——LA「弧光之羽」入手。76 層，攻略完成。名冊上的人，一個都沒少。';
-  else if(flags.enteredGate)el.textContent='守層 Boss 戰——裂穹哨兵・弧翼監察者！躲開俯衝紅圈，牠低飛喘息時揮劍（點擊/F）攻擊核心。銅柱旁可緩慢回復 HP。';
+  if(flags.logTaken)el.textContent='防衛系統已解除，LA「旗艦的航行日誌」入手。76 層，攻略完成。名冊上的人，一個都沒少。';
+  else if(flags.defenseOff)el.textContent='防衛系統已解除，回航訊號恢復。回到競技場東側的控制台，取下 LA「旗艦的航行日誌」。';
+  else if(flags.bossDown)el.textContent='遠征旗艦已墜落，但防衛系統還在運作——回航鎖扣未解，播報聲未停。前往競技場東側的防衛系統控制台，手動關閉它。';
+  else if(flags.enteredGate)el.textContent='守層 Boss 戰——失控的遠征旗艦！躲開俯衝紅圈，它低空懸停、核心外露時揮劍（點擊/F）攻擊核心。銅柱旁可緩慢回復 HP。';
   else if(!flags.talkedIan)el.textContent='《遠征隊名冊的第一頁》——先去廣場北側的名冊牆前，找測弧員伊恩・維爾。';
   else if(!flags.roster&&crystalCount<8)el.textContent=`《歸還人數》——收集八枚蒼穹風晶（${crystalCount} / 8，不消耗），才能在遠征隊名冊牆記名。`;
   else if(!flags.roster)el.textContent='八枚風晶齊了。回爐心市名冊牆前，寫下歸還欄的第一行。';
-  else if(crystalCount<18)el.textContent=`歸還人數：一名。蒼穹風晶能削弱工廠防衛機制（${crystalCount} / 18）——集齊十八枚，弧翼監察者將因核心共振而衰弱；也可直接北上挑戰全盛的牠。`;
-  else if(PHASES[phaseIdx].id==='full')el.textContent='滿弧窗口開啟中，塔門已開！沿水管迷宮往北，進入導光迷宮塔競技場迎戰弧翼監察者。';
-  else el.textContent='名冊已記。沿水管迷宮往北前往競技場——踏入競技場 Boss 即降臨；塔門則只在滿弧那 15 秒開啟。';
+  else if(crystalCount<18)el.textContent=`${flags.roster==='blank'?'名冊暫留白，已可前往競技場':'歸還人數：一名'}。蒼穹風晶能削弱旗艦的動力核心（${crystalCount} / 18）——集齊十八枚，遠征旗艦將因核心共振而衰弱；也可直接北上，踏入競技場它即降臨迎戰，不必等滿弧。`;
+  else el.textContent='十八枚風晶齊了，遠征旗艦已因核心共振大幅衰弱。沿水管迷宮往北，踏入競技場它即降臨迎戰——不必等滿弧。';
+  const act=Object.keys(SQ_INFO).find(k=>flags.sq[k]===1||flags.sq[k]===2);
+  if(act)el.textContent+='｜支線《'+SQ_INFO[act][0]+'》：'+(flags.sq[act]===1?SQ_INFO[act][1]:'回去向委託人回報');
 }
 const modal=document.getElementById('modal');
 document.querySelectorAll('.choice').forEach(btn=>btn.addEventListener('click',()=>{
@@ -1900,7 +2454,7 @@ document.querySelectorAll('.choice').forEach(btn=>btn.addEventListener('click',(
   const lines={
     fallen:['……好。','把沒能走上來的人寫在第一頁，代表我們不是重新開始，是接著走。','瑟拉那邊我打過招呼了，她的窗口情報對你們永久降價一成。她說——帶著死人往上走的人，不會賴帳。'],
     living:['只寫生者。……也好。','那就別回頭。往北去競技場吧——你們這一頁的人，一個都不准少。'],
-    blank:['留白啊。','也行。先去把塔下那隻鳥解決了，等打完 77 層再寫，名字比較齊。牆和燈我會看著。'],
+    blank:['留白啊。','也行。先去把塔下那艘旗艦解決了，等打完 77 層再寫，名字比較齊。牆和燈我會看著。'],
   }[rosterChoice];
   say('伊恩・維爾',lines,()=>showBanner('名冊第一頁','flag_f076_roster_'+rosterChoice+' 已寫入'));
 }));
@@ -1909,112 +2463,194 @@ const INTERACTS=[
     if(flags.roster)say('遠征隊名冊牆',['歸還欄的第一行已經寫下。牆下的油燈還亮著——八十個名字，正在等剩下的人回來。']);
     else if(crystalCount<8)say('遠征隊名冊牆',[
       '八十個名字刻在牆上，歸還欄全是空白。牆下刻著一行小字：「持八枚蒼穹風晶者，方能記名。」',
-      `目前持有：${crystalCount} / 8。風晶是工廠動力核心的碎片，不會被消耗。鰭片林、拾晶棚與迷宮死路盡頭都有。`]);
+      `目前持有：${crystalCount} / 8。風晶是工廠動力核心的碎片，不會被消耗。雲緣草甸北邊、風晶山水晶洞一帶與迷宮死路盡頭都有。`]);
     else modal.style.display='flex';
   }},
   {x:13,z:103,r:11,label:'伊恩・維爾（測弧員）',action(){
-    if(!flags.metIan){flags.metIan=true;
+    if(!flags.talkedIan){flags.talkedIan=true;
       say('伊恩・維爾',[
         '新面孔。先說好，我左手小指沒知覺了——它先麻，代表弧流比時刻表早到。比任何儀器都準。',
         '這座爐心市是八十人遠征隊建的，在我們抵達之前。工廠停工多年，動力系統失控，弧流就是它週期性的放電。八十個人全失蹤了，只剩一具機械在工廠深處播報歸還人數。',
-        '名冊牆上八十個名字，歸還欄全空。要持有八枚蒼穹風晶——工廠動力核心的碎片——才寫得上去，不消耗。還有，北邊塔下那隻弧翼監察者是工廠的防衛機制，怕核心碎片的共振，集齊十八枚牠會大幅衰弱。鰭片林、拾晶棚、迷宮死路盡頭都有。',
+        '名冊牆上八十個名字，歸還欄全空。要持有八枚蒼穹風晶——工廠動力核心的碎片——才寫得上去，不消耗。還有，北邊那艘遠征旗艦是遠征隊留下的——失控後一直繞著爐心市漂流，自動砲塔還在運作，怕核心碎片的共振，集齊十八枚它會大幅衰弱。雲緣草甸北邊、風晶山水晶洞一帶、迷宮死路盡頭都有。',
       ]);
-    }else if(flags.bossDown)say('伊恩・維爾',['播報聲停了，你聽見了嗎？幾十年來第一次。……走吧，77 層見。記得回來添一行。']);
+    }else if(flags.bossDown&&!flags.defenseOff)say('伊恩・維爾',['旗艦倒了，但播報聲還沒停——防衛系統還在運作，回航鎖扣沒解。競技場東側有座控制台，去手動把它關掉。']);
+    else if(flags.bossDown)say('伊恩・維爾',['播報聲停了，你聽見了嗎？幾十年來第一次。……走吧，77 層見。記得回來添一行。']);
     else if(crystalCount<8)say('伊恩・維爾',[`風晶 ${crystalCount} / 8。退弧去撿，滿弧躲銅柱。工廠的播報聲……你也聽見了吧。`]);
     else if(!flags.roster)say('伊恩・維爾',['八枚齊了。去名冊牆，替八十個人把歸還欄的第一行寫上。']);
-    else if(crystalCount<18)say('伊恩・維爾',[`歸還人數：一名。防衛機制還在塔下，風晶 ${crystalCount} / 18，集齊能讓它衰弱。`]);
-    else say('伊恩・維爾',['十八枚齊了，防衛機制現在怕得發抖。往北收拾它，讓播報聲停下來。']);
+    else if(crystalCount<18)say('伊恩・維爾',[`歸還人數：一名。遠征旗艦還在北邊漂流，風晶 ${crystalCount} / 18，集齊能讓它衰弱。`]);
+    else say('伊恩・維爾',['十八枚齊了，遠征旗艦現在怕得發抖。往北收拾它，讓播報聲停下來。']);
   }},
   {x:-311.5,z:-22.8,r:11,label:'瑟拉・繫風（情報商）',action(){
     if(!flags.metSera){flags.metSera=true;
       say('瑟拉・繫風',[
         '哎呀，新面孔。情報的價值，等於你少挨的電。伊恩的時刻表精確但貴，我的民間估計便宜一半、誤差大一倍——趕時間的人都買我的。',
         '我以前是攻略組的斥候，61 層那次探路，整隊只回來我一個。從那之後我不進迷宮了，改賣情報——這座工廠八十個人沒回來，我太懂那種感覺了。',
-        '免費送你一條：找風晶別只盯著鰭片林，水管迷宮的死路盡頭藏了好幾枚。還有，記名的時候……如果選了寫亡者那頁，來找我，情報打九折。',
+        '免費送你一條：找風晶別只盯著草甸北邊，風晶山的水晶洞裡和水管迷宮的死路盡頭都藏了好幾枚。還有，記名的時候……如果選了寫亡者那頁，來找我，情報打九折。',
       ]);
-    }else if(flags.bossDown)say('瑟拉・繫風',['防衛機制墜落的消息，我已經賣給三個商隊了。……開玩笑的，這條免費。播報聲停了，八十個人終於可以休息了。']);
-    else if(crystalCount>=18)say('瑟拉・繫風',['十八枚全齊？我的情報網都沒你快。那隻鳥現在怕得要命，去吧，我在這裡等你的好消息——這條情報，免費。']);
+    }else if(flags.sq.sera===0){
+      say('瑟拉・繫風',[
+        '有條情報，我自己驗證不了——61 層之後，我不進迷宮了。東側水管死路的盡頭，據說有一盞回航燈的殘骸。真的話，代表遠征隊曾經想回來，而且試過。',
+        '你去替我看一眼。情報的價格我先說好：驗證回來，旗艦俯衝的破綻我免費告訴你——那可是能救命的東西。',
+      ],()=>sqAccept('sera'));
+    }else if(flags.sq.sera===1)say('瑟拉・繫風',['東側死路盡頭，回航燈殘骸。看清楚燈芯的狀態，那決定這條情報值多少錢。']);
+    else if(flags.sq.sera===2){
+      say('瑟拉・繫風',[
+        '燈芯還溫著……那不是殘骸，是有人定期去點的。謝了，這條情報我不賣了——有些東西賣了會折壽。',
+        '約好的破綻：旗艦俯衝落地後，核心外露的時間比看起來長。別急著砍第一下，等它喘完那口氣，你能多砍好幾劍。',
+      ],()=>sqComplete('sera','瑟拉的情報：旗艦俯衝後核心外露時間延長'));
+    }else if(flags.bossDown&&!flags.defenseOff)say('瑟拉・繫風',['旗艦墜落的消息，我已經賣給三個商隊了。……開玩笑的，這條免費。不過播報還沒停，防衛系統還鎖著——競技場東側的控制台，記得去關。這條也免費。']);
+    else if(flags.bossDown)say('瑟拉・繫風',['遠征旗艦墜落的消息，我已經賣給三個商隊了。……開玩笑的，這條免費。播報聲停了，八十個人終於可以休息了。']);
+    else if(crystalCount>=18)say('瑟拉・繫風',['十八枚全齊？我的情報網都沒你快。那艘旗艦現在怕得要命，去吧，我在這裡等你的好消息——這條情報，免費。']);
     else say('瑟拉・繫風',[
-      `風晶 ${crystalCount} / 18。死路盡頭、鰭片林、拾晶棚，就這三個地方。`,
+      `風晶 ${crystalCount} / 18。草甸北邊、風晶山水晶洞、迷宮死路盡頭，就這三個地方。`,
       '滿弧時站在外緣喊的話會被弧流帶得很遠——信不信隨你，反正買的人很多。',
     ]);
   }},
-  {x:58,z:146,r:11,label:'葛倫・星鋼（鍛造師）',action(){
-    if(weaponForged){
-      say('葛倫・星鋼',['雲穹鈦鋼劍用得還順手吧？刃口的導光溝槽會自己洩電，砍那隻鳥正好。']);
+  {x:40,z:146,r:11,label:'葛倫・星鋼（鍛造師）',action(){
+    if(flags.sq.tetsu===1){flags.sq.tetsu=2;saveGame();
+      say('葛倫・星鋼',[
+        '這把錘……握柄上第 47 號的刻痕。是我弟弟帶上旗艦的工具。鐵心那傢伙，替他收了幾十年？',
+        '他當年沒拉住人，我也沒等到人。……替我跟他說，錘子我收下了。師兄弟之間，不欠了。',
+      ]);
+    }else if(weaponForged){
+      say('葛倫・星鋼',['……這把舊錘，握柄上有第 47 號的刻痕。是我弟弟帶上旗艦的工具。鐵心那傢伙……原來一直替他收著。','他說出發前最後一盞回航燈，是他修好的。那盞燈後來亮過嗎？——算了，劍先拿去。雲穹鈦鋼劍用得還順手吧？刃口的導光溝槽會自己洩電，砍那艘旗艦正好。']);
     }else if(crystalCount>=6){
       say('葛倫・星鋼',[
         `六枚風晶，夠了。退弧淬火，雲穹鈦鋼——看好了。`,
-        '（鍛造聲……）好了。雲穹鈦鋼劍，刃口嵌了風晶粉末，砍中核心的傷害翻倍。不過提醒你：用掉的六枚風晶就不能再壓制那隻鳥了，牠會恢復一部分力量。',
+        '（鍛造聲……）好了。雲穹鈦鋼劍，刃口嵌了風晶粉末，砍中核心的傷害翻倍。不過提醒你：用掉的六枚風晶就不能再壓制那艘旗艦了，它會恢復一部分力量。',
       ],()=>{
         weaponForged=true;crystalCount-=6;
         document.getElementById('crystalNum').textContent=`蒼穹風晶 ${crystalCount} / 18`;
-        sword.traverse(o=>{if(o.material&&o.material.emissive&&o.material.metalness>.8){
-          o.material.emissive.setHex(0x39d5ee);o.material.emissiveIntensity=1.1;}});
-        sword.scale.setScalar(.66);
+        applyForgedSword();
         showBanner('雲穹鈦鋼劍','鍛造完成——對 Boss 核心傷害翻倍');
-        ringBell(1046);updateObjective();
+        ringBell(1046);updateObjective();saveGame();
       });
     }else if(!flags.metGlen){flags.metGlen=true;
       say('葛倫・星鋼',[
         '別站太近，火星不長眼。我是葛倫。這座工廠的爐子停了幾十年，只有我這間小鋪子還在燒——我弟弟在 74 層沒回來，現在爐子只剩我一個人看。',
         '我只在退弧時段淬火。滿弧時淬的刃，刃口會記住電的脾氣——沒人驗證過，但我的刀確實不電人。',
-        `想打雲穹鈦鋼劍，拿六枚蒼穹風晶來。你現在有 ${crystalCount} 枚。打完那隻鳥記得回來，我弟弟的名字……還等著有人念出來。`,
+        `想打雲穹鈦鋼劍，拿六枚蒼穹風晶來。你現在有 ${crystalCount} 枚。打完那艘旗艦記得回來，我弟弟的名字……還等著有人念出來。`,
       ]);
     }else{
       say('葛倫・星鋼',[
         '我只在退弧時段淬火。滿弧時淬的刃，刃口會記住電的脾氣——沒人驗證過，但我的刀確實不電人。',
-        `想打雲穹鈦鋼劍，拿六枚蒼穹風晶來。你現在有 ${crystalCount} 枚。鰭片林、拾晶棚、迷宮死路盡頭都有——退弧去撿，別在滿弧逞強。`,
-        '不過先說好：風晶也是那隻鳥的剋星，集齊十八枚牠就弱得跟雛鳥一樣。拿來鍛劍，還是留著壓制牠，你自己選。',
+        `想打雲穹鈦鋼劍，拿六枚蒼穹風晶來。你現在有 ${crystalCount} 枚。雲緣草甸北邊、風晶山水晶洞一帶、迷宮死路盡頭都有——退弧去撿，別在滿弧逞強。`,
+        '不過先說好：風晶也是那艘旗艦的剋星，集齊十八枚它就弱得像沒了動力的廢船。拿來鍛劍，還是留著壓制它，你自己選。',
       ]);
     }
   }},
-  {x:-66,z:132,r:11,label:'茶屋老闆娘・阿篠',action(){
+  {x:-38,z:116,r:11,label:'茶屋老闆娘・阿篠',action(){
     if(!flags.metShino){flags.metShino=true;
       say('阿篠',[
         '歡迎光臨避弧茶屋。滿弧的時候全鎮的人都擠在我這裡喝茶躲電，熱鬧得很。',
         '我丈夫是商隊的，雲帆商隊跑上跑下，一年見不到幾次面。所以我把茶屋開在驛站口，他回來第一眼就能看到燈。',
         '避弧茶一杯 950 Col，喝了低壓不適會輕一點。不過你剛來，這杯我請——活著回來再付。',
       ]);
-    }else if(flags.bossDown)say('阿篠',['聽說你把那隻鳥打下來了！今晚茶屋免費，我丈夫的商隊也快到了，雙喜臨門。']);
+    }else if(flags.sq.shino===0){
+      say('阿篠',[
+        '雲帆商隊這趟過期三天了。往常再怎麼耽擱，碼頭貨箱裡都會留一封信或一塊茶磚，報個平安。',
+        '我走不開——滿弧的時候全鎮的人都擠在這裡。你能替我去商隊碼頭看一眼貨箱嗎？有信的話，帶回來給我。',
+      ],()=>sqAccept('shino'));
+    }else if(flags.sq.shino===1)say('阿篠',['商隊碼頭在爐心市東邊，沿水管路走就到。貨箱上刻著雲帆的記號，很好認。']);
+    else if(flags.sq.shino===2){
+      say('阿篠',[
+        '信在，茶磚也在——他們被弧流耽擱在下層，人沒事，下一趟就到。……謝謝你跑這一趟。等人的滋味，最怕的是沒消息。',
+        '這壺避弧茶你帶著，常備在身上。低壓不適會輕很多，滿弧的時候也比較不難受——算茶屋的謝禮。',
+      ],()=>{playerHP=PLAYER_MAXHP;updateHP();
+        sqComplete('shino','避弧茶常備：積電傷害降低・HP 全回復');});
+    }else if(flags.bossDown)say('阿篠',['聽說你把那艘旗艦擊沉了！今晚茶屋免費，我丈夫的商隊也快到了，雙喜臨門。']);
     else say('阿篠',['茶還熱著。集風晶累了就回來坐坐，滿弧的時候別在外面逞強，銅柱和茶屋都是你的朋友。']);
   }},
-  {x:34,z:128,r:11,label:'鐵匠鋪老闆・鐵心',action(){
+  {x:20,z:128,r:11,label:'鐵匠鋪老闆・鐵心',action(){
     if(!flags.metTetsu){flags.metTetsu=true;
       say('鐵心',[
         '歡迎來到鐵心鐵匠鋪。葛倫那老傢伙打的是雲穹鈦鋼那種高級貨，我這裡專修日常裝備——磨刀、補甲、換握柄，價格公道。',
         '我和葛倫是同門師兄弟，他繼承了師父的爐子，我自己出來開店。別看我這樣，年輕時也跟攻略組跑過前線，盾牌就是我打的。',
-        '你的劍刃口有點鈍了。去挑戰那隻鳥之前，先集風晶削弱牠，再來我這裡把劍磨利——順序別搞反。',
+        '你的劍刃口有點鈍了。去挑戰那艘旗艦之前，先集風晶削弱牠，再來我這裡把劍磨利——順序別搞反。',
       ]);
-    }else if(flags.bossDown)say('鐵心',['聽說你把弧翼監察者打下來了。劍拿來我看看——刃口還好，葛倫的手藝確實沒話說。下次維修免費，算我請的。']);
-    else say('鐵心',['磨刀補甲，隨到隨修。集風晶的時候小心鰭片伏蛛，牠們的毒腺能腐蝕刃口，沾到要馬上擦。']);
+    }else if(flags.sq.tetsu===0){
+      say('鐵心',[
+        '有件東西，我收了幾十年，一直不敢還。葛倫弟弟的舊錘——出發前最後一盞回航燈，是他用這把錘修好的。',
+        '當年我沒拉住他，之後就更沒臉見葛倫。你替我把錘子交給他，什麼都不用多說，他看刻痕就懂。',
+      ],()=>sqAccept('tetsu'));
+    }else if(flags.sq.tetsu===1)say('鐵心',['葛倫在鍛造鋪那邊。錘子交給他就好——師兄弟的事，讓錘子自己說。']);
+    else if(flags.sq.tetsu===2){
+      say('鐵心',[
+        '他收下了，還說不欠了……幾十年了，就等這一句。謝了。',
+        '你的甲我重新補過了，襯了雲穹鈦鋼的邊。往後挨電、挨打，都能多撐一口氣。',
+      ],()=>{PLAYER_MAXHP=120;playerHP=Math.min(PLAYER_MAXHP,playerHP+20);updateHP();
+        sqComplete('tetsu','鐵心的補甲：HP 上限 100 → 120');});
+    }else if(flags.bossDown)say('鐵心',['聽說你把遠征旗艦擊沉了。劍拿來我看看——刃口還好，葛倫的手藝確實沒話說。下次維修免費，算我請的。']);
+    else say('鐵心',['磨刀補甲，隨到隨修。集風晶的時候小心水晶洞裡的伏蛛，牠們的毒腺能腐蝕刃口，沾到要馬上擦。']);
   }},
-  {x:-30,z:150,r:11,label:'拾晶人・老陳',action(){
+  {x:-16,z:150,r:11,label:'拾晶人・老陳',action(){
     if(!flags.metChen){flags.metChen=true;
       say('老陳',[
-        '我在拾晶棚撿了半輩子風晶，年輕時還跟攻略組跑過前線。現在腰不行了，就在鎮上曬曬太陽，給年輕人指指路。',
-        '風晶這東西，退弧的時候在鰭片根部凝結，亮得跟星星一樣。撿的時候輕手輕腳，鰭片伏蛛就在旁邊結網。',
+        '我在風晶山一帶撿了半輩子風晶，年輕時還跟攻略組跑過前線。現在腰不行了，就在鎮上曬曬太陽，給年輕人指指路。',
+        '風晶這東西，退弧的時候在風晶山的岩縫間凝結，亮得跟星星一樣。撿的時候輕手輕腳，水晶洞裡的伏蛛就在旁邊結網。',
         '名冊牆那邊……我老伴的名字在下層的牆上。這層的牆，希望寫的都是活人。',
       ]);
-    }else say('老陳',[`風晶 ${crystalCount} 枚啦？不錯不錯。記住，退弧撿晶，滿弧躲柱，老頭子的經驗談，免費。`]);
+    }else if(flags.sq.chen===0){
+      say('老陳',[
+        '你問我撿了半輩子風晶，圖什麼？不賣錢。磨成粉，添進名冊牆下的油燈——燈亮著，回來的人才找得到路。我老伴的名字在下層的牆上，我懂等不到人的滋味。',
+        '風晶山水晶洞口有塊標記石，是我年輕時和老伴刻了名字的。腰不行了，爬不上去。你替我看一眼，它還在不在。',
+      ],()=>sqAccept('chen'));
+    }else if(flags.sq.chen===1)say('老陳',['標記石在風晶山水晶洞口附近，石面朝東。刻痕淺了的話，替我摸一摸，告訴我還認不認得出來。']);
+    else if(flags.sq.chen===2){
+      say('老陳',[
+        '還在，名字還認得出來……好，好。那我這輩子撿的晶，沒白撿。',
+        '這是我半輩子的標記圖，哪裡還凝著風晶，我都記在上面。往後你在小地圖上就能看見剩下的風晶——替老頭子，把它們都撿回來，添進燈裡。',
+      ],()=>sqComplete('chen','老陳的標記圖：小地圖顯示未撿的風晶'));
+    }else say('老陳',[`風晶 ${crystalCount} 枚啦？不錯不錯。記住，退弧撿晶，滿弧躲柱，撿回來的晶添進燈裡——回來的人找得到路。`]);
   }},
-  {x:254.5,z:-267,r:11,label:'拾晶棚・小滿',action(){
+  {x:254.5,z:-267,r:11,label:'風晶山・小滿',action(){
     if(!flags.metXiaoman){flags.metXiaoman=true;
       say('小滿',[
-        '我是小滿，拾晶棚最年輕的採晶者！老陳是我師父，他說我撿晶的速度比逐弧狼還快。',
+        '我是小滿，風晶山最年輕的採晶者！老陳是我師父，他說我撿晶的速度比逐弧狼還快。',
         '這附近的風晶我都標記過了，你撿走沒關係——反正退弧之後還會再凝結。',
         '等我攢夠錢，我要去 80 層看雲海穿破點。聽說那裡的風大到能把人吹回 76 層呢！',
       ]);
-    }else say('小滿',['退弧快到了，鰭片根部開始發亮了。撿晶的時候小心伏蛛，牠的網在滿弧時會發光，很好認。']);
+    }else if(flags.sq.xiaoman===0){
+      say('小滿',[
+        '我想離開這裡。不是討厭風晶山——是想去 80 層看雲海穿破點，親眼看看雲是怎麼被風撕開的。師父說我撿晶比逐弧狼快，可我連這層的邊都沒摸過。',
+        '測弧觀測島的觀測儀能看到穿破點的方向。你替我去看一眼，告訴我那邊的雲，真的像傳說中那樣亮嗎？',
+      ],()=>sqAccept('xiaoman'));
+    }else if(flags.sq.xiaoman===1)say('小滿',['觀測島在繫風營西邊，沿水管路一直走。觀測儀對著北方，雲海穿破點就在那個方向。']);
+    else if(flags.sq.xiaoman===2){
+      say('小滿',[
+        '真的亮著啊……那我更要去了。不過不是現在——等這層攻略完，名冊寫滿，我再走。風晶山還需要有人守著，師父也還在。',
+        '教你採晶者的步法：在岩縫間跳慣了，腳程自然快。往後你跑起來，會比以前輕快一點。',
+      ],()=>sqComplete('xiaoman','採晶者步法：移動速度 +12%'));
+    }else say('小滿',['退弧快到了，風晶山的岩縫開始發亮了。撿晶的時候小心伏蛛，牠的網在滿弧時會發光，很好認。']);
+  }},
+  {x:-580,z:295,r:10,label:'航海羅盤（遺物）',action(){
+    flags.relicCompass=true;saveGame();
+    say('航海羅盤',['羅盤的指針沒有亂轉——它穩穩指著北方，77 層的方向。','旗艦不是迷航。它知道自己要去哪，也知道自己在守什麼。']);
+  }},
+  {x:-610,z:300,r:10,label:'未寄出的家書（遺物）',action(){
+    flags.relicLetter=true;saveGame();
+    say('未寄出的家書',['「等回程燈亮了，我就回來。」','只有這一句。寫信的人本來打算回家——遠征隊從沒打算一去不回。']);
+  }},
+  {x:-595,z:285,r:10,label:'燒焦的航線圖（遺物）',action(){
+    flags.relicChart=true;saveGame();
+    say('燒焦的航線圖',['去程的航線完好無損，標註仔細。','只有回程那一條，被人用刀劃掉了。不是燒的——是劃的。','「回不來」可能是人為的。但下令的人是誰，圖上沒寫。']);
+  }},
+  {x:-588,z:312,r:10,label:'測試燈',action(){
+    flags.sawLamp=true;saveGame();
+    say('測試燈',['工廠牆上的測試燈還在閃：兩短，一長。兩短，一長。','零號的播報卡住時，它就閃這個節奏。像在說什麼，又像在等誰回答。']);
   }},
   {x:-595,z:307.5,r:13,label:'守冊機・零號',action(){
-    if(flags.bossDown)say('守冊機・零號',[
-      '「遠征人數八十名，歸還人數……一名。任務完成。」',
+    if(flags.bossDown&&!flags.defenseOff)say('守冊機・零號',[
+      '「遠征人數八十名，歸還人數零名。防衛系統……仍在運作。」',
+      '它的眼帶閃爍了一下。「旗艦已墜落。控制台在競技場東側。請……親手關閉它。回來的人，要活著。」',
+    ]);
+    else if(flags.bossDown)say('守冊機・零號',[
+      '「遠征人數八十名。回航訊號……已恢復。任務完成。」',
       '機械緩緩低下頭，胸口的燈光第一次變成溫暖的顏色。「謝謝你們回來。接下來，換我休息了。」',
     ]);
     else if(flags.roster)say('守冊機・零號',[
       '「遠征人數八十名，歸還人數一名，任務尚未完成。」',
-      '它的眼帶閃爍了一下。「防衛機制仍在運作。請……小心。回來的人，要活著。」',
+      '它的眼帶閃爍了一下。「遠征旗艦仍在運作。請……小心。回來的人，要活著。」',
     ]);
     else if(!flags.metZero){flags.metZero=true;
       say('守冊機・零號',[
@@ -2028,17 +2664,60 @@ const INTERACTS=[
     const p=PHASES[phaseIdx];
     say('弧流時刻表',[`現在是${p.name}。${p.desc}`,`本週期還剩約 ${Math.ceil(p.dur-phaseT)} 秒（Demo 加速換算）。時刻表只賣當週期，過期作廢。`]);
   }},
+  {x:DEFENSE_CONSOLE.x,z:DEFENSE_CONSOLE.z,r:13,label:'防衛系統控制台',action(){
+    if(!flags.bossDown)say('防衛系統控制台',[
+      '控制台的核心燒著紅光，拉桿被電磁鎖扣死死咬住，推不動。',
+      '「回航申請：遭拒。防衛系統運作中。」——它和天上那艘旗艦連著。旗艦還在，這裡就關不掉。',
+    ]);
+    else if(!flags.defenseOff){
+      flags.defenseOff=true;applyDefenseState();saveGame();
+      say('防衛系統控制台',[
+        '旗艦墜落後，鎖扣的咬合力弱了。拉桿推得動——但要手動推到底，系統不會自己停。',
+        '（金屬摩擦聲……兩短，一長。測試燈的節奏在核心上閃過最後一次。）',
+        '「回航申請：核准。自動砲塔停機。回航鎖扣解除。」核心的紅光退去，變成溫暖的顏色。',
+      ],()=>{showBanner('防衛系統・解除','回航訊號已恢復——八十個人，可以回家了',5200);
+        [0,240,700].forEach((ms,i)=>setTimeout(()=>ringBell(i<2?392:784),ms));updateObjective();});
+    }else if(!flags.logTaken){
+      flags.logTaken=true;saveGame();
+      say('旗艦的航行日誌',[
+        '控制台下方的紀錄匣彈開了。裡面是旗艦的航行日誌，紙頁邊緣被電弧燒得焦黃。',
+        '最後幾筆：「第 77 層：確認抵達 80 人。回航申請：遭拒。」「防衛系統判定：回航即暴露航線。鎖扣維持。」',
+        '再下一行，字跡很輕：「等回程燈亮了，我們就回來。」',
+      ],()=>{showBanner('CONGRATULATIONS','第 76 層「弧光之層」攻略完成——LA「旗艦的航行日誌」入手',5600);
+        [523,659,784,1046].forEach((f,i)=>setTimeout(()=>ringBell(f),i*180));updateObjective();});
+    }else say('旗艦的航行日誌',['日誌已經取下。最後一頁只剩半句話，銜接 77 層的探索——名冊上的人，一個都沒少。']);
+  }},
   {x:52.5,z:-399,r:16,label:'導光迷宮塔・塔門',action(){
     if(!flags.roster){
       say('導光迷宮塔',[crystalCount<18
-        ?`塔門${PHASES[phaseIdx].id==='full'?'在滿弧中緩緩開啟，門後是導光陣列的強光':'以配重與電磁鎖扣固定，只在滿弧那 15 秒開啟'}。但塔頂的弧翼監察者沒有下來——牠在等一個記了名的人。先回爐心市名冊牆記名；想削弱牠，就集齊十八枚蒼穹風晶（目前 ${crystalCount} / 18）。`
-        :'風晶集齊了，牠已經畏縮。但名冊還是空白的——先回爐心市，在名冊牆前決定第一頁寫誰，牠才會下來迎戰。']);
+        ?`塔門${PHASES[phaseIdx].id==='full'?'在滿弧中緩緩開啟，門後是導光陣列的強光':'以配重與電磁鎖扣固定，只在滿弧那 15 秒開啟'}。但那艘遠征旗艦沒有下來——它在等一個記了名的人。先回爐心市名冊牆記名；想削弱它，就集齊十八枚蒼穹風晶（目前 ${crystalCount} / 18）。`
+        :'風晶集齊了，它已經畏縮。但名冊還是空白的——先回爐心市，在名冊牆前決定第一頁寫誰，它才會下來迎戰。']);
     }else if(!flags.enteredGate){
       flags.enteredGate=true;
-      showBanner('塔門開啟','裂穹哨兵・弧翼監察者——降臨');
+      showBanner('塔門開啟','失控的遠征旗艦——降臨');
       setTimeout(startBossFight,2600);
       say('伊恩・維爾（遠方）',['76 層的門，開了。名冊上的人，一個都沒少。——去吧，上面見。']);
     }
+  }},
+  {x:270,z:-280,r:12,label:'標記石（風晶山水晶洞口）',action(){
+    if(flags.sq.chen===1){flags.sq.chen=2;saveGame();
+      say('標記石',['石面朝東，刻著兩個名字，筆畫被風磨淺了，但還認得出來。石腳堆著一小圈風晶粉，是年年有人來添的痕跡。','回去告訴老陳：還在。']);
+    }else say('標記石',['石面朝東，刻著兩個名字。石腳有一小圈風晶粉——有人年年來添。']);
+  }},
+  {x:577,z:227,r:16,label:'商隊貨箱（雲帆商隊碼頭）',action(){
+    if(flags.sq.shino===1){flags.sq.shino=2;saveGame();
+      say('商隊貨箱',['貨箱上刻著雲帆的記號。裡面有一封信和一塊茶磚——商隊被弧流耽擱在下層，人平安，下一趟就到。','把信和茶磚帶回茶屋給阿篠。']);
+    }else say('商隊貨箱',['貨箱上刻著雲帆的記號，繩結打得很牢。商隊的東西，等商隊的人來開。']);
+  }},
+  {x:-577,z:-472,r:16,label:'觀測儀（測弧觀測島）',action(){
+    if(flags.sq.xiaoman===1){flags.sq.xiaoman=2;saveGame();
+      say('觀測儀',['觀測儀對著北方。雲海在遠處被風撕開一道口子，光從裂縫裡漏出來，亮得像另一層天。','那就是 80 層雲海穿破點的方向。回去告訴小滿：真的亮著。']);
+    }else say('觀測儀',['觀測儀對著北方，雲海深處有一道發亮的裂縫——80 層雲海穿破點的方向。']);
+  }},
+  {x:504,z:-4,r:12,label:'回航燈殘骸（迷宮死路）',action(){
+    if(flags.sq.sera===1){flags.sq.sera=2;saveGame();
+      say('回航燈殘骸',['死路盡頭立著一盞回航燈，燈罩裂了，燈芯卻還溫著——有人定期來點它。','遠征隊曾經想回來，而且試過。回去告訴瑟拉，這條情報是真的。']);
+    }else say('回航燈殘骸',['一盞回航燈立在死路盡頭，燈芯還溫著。有人定期來點它。']);
   }},
 ];
 let nearInteract=null;
@@ -2063,7 +2742,7 @@ function updateChargeUI(){
 
 
 /* ============ 玩家 HP・風晶收集・守層 Boss 戰 ============ */
-let playerHP=100;const PLAYER_MAXHP=100;
+let playerHP=100;let PLAYER_MAXHP=100; /* 鐵心支線補甲後 120 */
 function updateHP(){
   document.getElementById('hpBar').style.width=Math.max(0,playerHP/PLAYER_MAXHP*100)+'%';
   document.getElementById('hpBar').className=playerHP<=30?'low':'';
@@ -2072,12 +2751,21 @@ function updateHP(){
 let hurtCd=0;
 function hurtPlayer(dmg,why){
   if(!started||hurtCd>0||flags.bossDown&&why==='boss')return;
-  hurtCd=.8;playerHP-=dmg;updateHP();ringBell(98);
+  hurtCd=.8;playerHP-=dmg;updateHP();ringBell(98);addCamShake(.3,.3); /* 受擊震屏（v3.35） */
   const fx=document.getElementById('dmgFx');
   fx.animate([{opacity:1},{opacity:0}],{duration:520,easing:'ease-out'});
   if(playerHP<=0){
     playerHP=PLAYER_MAXHP;updateHP();charge=0;updateChargeUI();
     player.pos.set(10,0,140);player.yaw=.1;
+    if(bossFight.active||flags.enteredGate){ /* Boss 戰中死亡：重置戰鬥狀態，回城後可重新北上再戰 */
+      bossFight.active=false;bossFight.state='circle';bossFight.t=0;
+      bossFight.flash=0;bossFight.boltT=6;
+      flags.enteredGate=false;
+      document.getElementById('bossBox').style.display='none';
+      [...telegraphs].forEach(clearTelegraph);
+      boss.scale.setScalar(1);boss.rotation.x=0;boss.rotation.z=0;
+      updateObjective();
+    }
     showBanner('HP 歸零','在爐心市轉移門前醒來——名冊上的人，還在等你');
   }
 }
@@ -2085,7 +2773,7 @@ function hurtPlayer(dmg,why){
 const crystals=[];
 {
   /* 島距拉開後重新沿主線/拾晶棚支線/鰭片島佈點，確保每枚都在可走範圍內 */
-  const spots=[[70,-90],[62,-120],[-20,-213],[60,-221],[119,-250],[111,-285],[186,-130],[178,-170],[220,-192],[184,-201],[262,-273],[275,-260],[245,-242],[-144,-371],[347,-322],[504,-4],[-487,-4],[511,-172]]; /* 後 6 枚藏在迷宮死路盡頭 */
+  const spots=[[70,-90],[62,-120],[-20,-213],[60,-221],[119,-250],[111,-285],[186,-130],[178,-170],[220,-192],[184,-201],[262,-273],[273,-265],[252,-263],[-144,-371],[347,-322],[504,-4],[-487,-4],[511,-172]]; /* 後 6 枚藏在迷宮死路盡頭 */
   for(const[x,z]of spots){
     const m=new THREE.Mesh(new THREE.OctahedronGeometry(1.5),M.crystal.clone());
     m.position.set(x,4.6,z);m.castShadow=true;scene.add(m);
@@ -2102,9 +2790,9 @@ function updateCrystals(dt){
       c.got=true;c.m.visible=false;c.glow.visible=false;crystalCount++;
       document.getElementById('crystalNum').textContent=`蒼穹風晶 ${crystalCount} / 18`;
       ringBell(1318);playerHP=Math.min(PLAYER_MAXHP,playerHP+6);updateHP();
-      if(crystalCount>=18)showBanner('蒼穹風晶・集齊','十八枚齊了——弧翼監察者懼怕這股力量，已大幅衰弱');
+      if(crystalCount>=18)showBanner('蒼穹風晶・集齊','十八枚齊了——遠征旗艦懼怕這股力量，已大幅衰弱');
       else showBanner('蒼穹風晶',`${crystalCount} / 18・HP 回復少許`);
-      updateObjective();
+      updateObjective();saveGame();
     }
   }
 }
@@ -2125,31 +2813,77 @@ function makeTelegraph(x,z,r,color=0xff4444){
 }
 function clearTelegraph(tg){scene.remove(tg.ring);scene.remove(tg.disc);
   const i=telegraphs.indexOf(tg);if(i>=0)telegraphs.splice(i,1);}
+/* ============ 進度保存（localStorage，版本化 key；file:// 失敗時當無存檔） ============ */
+const SAVE_KEY='f076-map-lite-save-v1';
+function applyForgedSword(){ /* 鍛劍後劍的外觀：鍛造 callback 與存檔還原共用 */
+  sword.traverse(o=>{if(o.material&&o.material.emissive&&o.material.metalness>.8){
+    o.material.emissive.setHex(0x39d5ee);o.material.emissiveIntensity=1.1;}});
+  sword.scale.setScalar(.66);
+}
+function saveGame(){
+  try{
+    localStorage.setItem(SAVE_KEY,JSON.stringify({
+      v:1,
+      flags:{...flags,enteredGate:false}, /* enteredGate/Boss 戰進行中狀態不存：重載回到未開戰 */
+      crystals:crystals.flatMap((c,i)=>c.got?[i]:[]),
+      crystalCount,weaponForged,bossDown:!!flags.bossDown,
+    }));
+  }catch(e){/* file:// 或隱私模式可能失敗：靜默略過 */}
+}
+function loadGame(){
+  try{
+    if(new URLSearchParams(location.search).get('reset')==='1'){
+      localStorage.removeItem(SAVE_KEY);return; /* ?reset=1 清除存檔重開 */
+    }
+    const raw=localStorage.getItem(SAVE_KEY);if(!raw)return;
+    const d=JSON.parse(raw);if(!d||d.v!==1)return;
+    if(d.flags&&typeof d.flags==='object')Object.assign(flags,d.flags);
+    flags.enteredGate=false;flags.bossDown=!!d.bossDown;
+    flags.sq={chen:0,tetsu:0,shino:0,xiaoman:0,sera:0,...(flags.sq||{})};
+    if(flags.sq.tetsu>=3){PLAYER_MAXHP=120;playerHP=Math.min(PLAYER_MAXHP,playerHP+20);updateHP();}
+    flags.defenseOff=!!flags.defenseOff;flags.logTaken=!!flags.logTaken;
+    rosterChoice=flags.roster||null;drawRoster();
+    if(Array.isArray(d.crystals))for(const i of d.crystals){
+      const c=crystals[i];if(c){c.got=true;c.m.visible=false;c.glow.visible=false;}
+    }
+    crystalCount=Math.max(0,Math.min(18,Number(d.crystalCount)||0));
+    document.getElementById('crystalNum').textContent=`蒼穹風晶 ${crystalCount} / 18`;
+    weaponForged=!!d.weaponForged;
+    if(weaponForged)applyForgedSword();
+    if(flags.bossDown){boss.visible=false;bossFight.active=false;bossFight.state='gone';}
+    applyDefenseState();
+    updateObjective();
+  }catch(e){/* 存檔損毀或無法存取：當無存檔 */}
+}
 function startBossFight(){
   if(bossFight.active||flags.bossDown)return;
   bossFight.active=true;bossFight.state='descend';bossFight.t=0;
   bossFight.maxHp=bossFight.hp=Math.round(18+bossPower()*20); /* 血量 38 → 18 */
   document.getElementById('bossBar').style.width='100%';
   boss.scale.setScalar(.95+bossPower()*.45);                  /* 體型隨力量膨脹 */
-  if(crystalCount>=18)showBanner('弧翼監察者・畏縮','十八枚風晶的光讓牠顫抖——力量大幅衰弱');
-  else if(crystalCount>=9)showBanner('弧翼監察者・動搖',`風晶 ${crystalCount} / 18——牠的力量已被削弱一部分`);
-  else showBanner('弧翼監察者・全盛',`風晶僅 ${crystalCount} / 18——牠幾乎不受壓制，極度危險`);
+  if(crystalCount>=18)showBanner('遠征旗艦・畏縮','十八枚風晶的光讓它顫抖——力量大幅衰弱');
+  else if(crystalCount>=9)showBanner('遠征旗艦・動搖',`風晶 ${crystalCount} / 18——它的力量已被削弱一部分`);
+  else showBanner('遠征旗艦・全盛',`風晶僅 ${crystalCount} / 18——它幾乎不受壓制，極度危險`);
   document.getElementById('bossBox').style.display='block';
   updateObjective();ringBell(65);
 }
 function bossHitCheck(){
   if(!bossFight.active||flags.bossDown)return false;
   const d=boss.position.distanceTo(new THREE.Vector3(player.pos.x,6.3+player.pos.y,player.pos.z));
-  const vulnerable=bossFight.state==='tired'||bossFight.state==='dive';
-  if(d<24&&vulnerable){
-    bossFight.hp-=weaponForged?2:1;bossFight.flash=1;ringBell(523);spawnDmgNum();
+  const vulnerable=bossFight.state==='tired';
+  const toBoss=new THREE.Vector3(boss.position.x-player.pos.x,0,boss.position.z-player.pos.z).normalize();
+  const fy=window.__faceYaw??player.yaw; /* 以角色實際朝向判定（v3.36），背對揮劍不算命中 */
+  const facing=new THREE.Vector3(-Math.sin(fy),0,-Math.cos(fy));
+  if(d<15&&vulnerable&&facing.dot(toBoss)>.5){
+    const hpBefore=bossFight.hp;bossFight.hp-=weaponForged?2:1;bossFight.flash=1;ringBell(523);spawnDmgNum();
     document.getElementById('bossBar').style.width=Math.max(0,bossFight.hp/bossFight.maxHp*100)+'%';
-    if(bossFight.hp===Math.floor(bossFight.maxHp/2))showBanner('弧翼監察者','翼膜破損——牠開始呼喚弧流落雷了');
+    if(hpBefore>bossFight.maxHp/2&&bossFight.hp<=bossFight.maxHp/2)showBanner('遠征旗艦','艦橋閃出兩短一長——和工廠測試燈一樣的節奏。船上的系統還在等人回來');
     if(bossFight.hp<=0){
       flags.bossDown=true;bossFight.active=false;bossFight.state='fall';bossFight.t=0;
+      bossFight.dissolve=null;bossFight.defensePrompt=false;
       document.getElementById('bossBox').style.display='none';
-      showBanner('防衛機制停止','「任務……完成。謝謝你們回來。」——76 層，攻略完成');
-      ringBell(1046);updateObjective();
+      showBanner('遠征旗艦墜落','但防衛系統仍在運作——回航鎖扣未解，播報聲未停');
+      ringBell(1046);updateObjective();saveGame();
     }else if(bossFight.state==='tired'&&bossFight.hp%4===0){
       bossFight.state='hover';bossFight.t=0; /* 受創後拉開距離 */
     }
@@ -2164,12 +2898,12 @@ function updateBoss(dt){
   if(bossFight.flash>0){bossFight.flash-=dt*3;
     boss.traverse(o=>{if(o.material&&o.material.emissive&&o.material.color.getHex()===0x54626e)
       o.material.emissive.setRGB(bossFight.flash*.9,bossFight.flash*.15,bossFight.flash*.15);});}
-  if(!bossFight.active&&bossFight.state!=='fall'){
+  if(!bossFight.active&&bossFight.state!=='fall'&&bossFight.state!=='gone'){
     /* 踏入競技場且名冊已寫：Boss 主動降臨迎戰（不必等滿弧按門） */
     if(started&&flags.roster&&!flags.bossDown&&
        Math.hypot(player.pos.x-52.5,player.pos.z+399)<78){
       flags.enteredGate=true;
-      showBanner('裂穹哨兵・弧翼監察者','牠察覺了入侵者——降臨迎戰');
+      showBanner('失控的遠征旗艦','它察覺了入侵者——降臨迎戰');
       startBossFight();
     }
     boss.position.set(52.5+Math.cos(ba)*78,104+Math.sin(elapsed*.7)*5,-427+Math.sin(ba)*78);
@@ -2202,20 +2936,59 @@ function updateBoss(dt){
       const d=Math.hypot(px-boss.position.x,pz-boss.position.z);
       if(d<10&&boss.position.y<11)hurtPlayer(Math.round(18*bossDmgScale()),'boss');
       if(bossFight.t>.85){bossFight.state='tired';bossFight.t=0;boss.rotation.z=.08;
-        showBanner('弧翼監察者・低飛喘息','現在！揮劍攻擊核心');}
+        showBanner('遠征旗艦・低飛喘息','現在！揮劍攻擊核心');}
       break;}
     case 'tired':
       moveTo(bossFight.tx,7.5+Math.sin(elapsed*3)*.8,bossFight.tz,1.2);facePlayer();
-      if(bossFight.t>3.4){bossFight.state='hover';bossFight.t=0;}
+      if(bossFight.t>(flags.sq.sera>=3?5.2:3.4)){bossFight.state='hover';bossFight.t=0;} /* 瑟拉情報：核心外露延長 */
       break;
-    case 'fall':
-      boss.position.y=Math.max(3,boss.position.y-dt*9);
-      boss.rotation.z+=dt*.7;boss.rotation.y+=dt*.4;
-      if(bossFight.t>6){boss.visible=false;bossFight.state='gone';}
-      break;
+    case 'fall':{
+      /* SAO 式碎片消散：艦體下沉傾斜，青色多邊形碎片自艦身剝離上升 */
+      boss.position.y=Math.max(2,boss.position.y-dt*4.5);
+      boss.rotation.z+=dt*.35;boss.rotation.y+=dt*.22;
+      if(!bossFight.dissolve){
+        const N=900,pos=new Float32Array(N*3),vel=new Float32Array(N*3);
+        for(let i=0;i<N;i++){
+          const a=Math.random()*Math.PI*2,r=Math.pow(Math.random(),.6);
+          pos[i*3]=boss.position.x+Math.cos(a)*r*26;
+          pos[i*3+1]=boss.position.y+(Math.random()-.5)*14;
+          pos[i*3+2]=boss.position.z+Math.sin(a)*r*13;
+          vel[i*3]=Math.cos(a)*(2+Math.random()*5);
+          vel[i*3+1]=3+Math.random()*7;
+          vel[i*3+2]=Math.sin(a)*(2+Math.random()*5);
+        }
+        const g=new THREE.BufferGeometry();
+        g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+        const m=new THREE.PointsMaterial({color:0x9feaff,size:1.5,transparent:true,opacity:.95,
+          blending:THREE.AdditiveBlending,depthWrite:false});
+        bossFight.dissolve={points:new THREE.Points(g,m),vel};
+        scene.add(bossFight.dissolve.points);
+      }else{
+        const d=bossFight.dissolve,p=d.points.geometry.attributes.position;
+        for(let i=0;i<p.count;i++){
+          p.array[i*3]+=d.vel[i*3]*dt;
+          p.array[i*3+1]+=d.vel[i*3+1]*dt;
+          p.array[i*3+2]+=d.vel[i*3+2]*dt;
+          d.vel[i*3+1]+=dt*2.2; /* 碎片加速上升 */
+        }
+        p.needsUpdate=true;
+        d.points.material.opacity=Math.max(0,.95-bossFight.t*.16);
+      }
+      if(bossFight.t>3.2&&!bossFight.defensePrompt){
+        bossFight.defensePrompt=true;
+        showBanner('防衛系統仍在運作','前往競技場東側的控制台，手動解除回航鎖扣',5200);
+        [0,240,700].forEach((ms,i)=>setTimeout(()=>ringBell(i<2?392:784),ms));
+      }
+      if(bossFight.t>7){
+        if(bossFight.dissolve){scene.remove(bossFight.dissolve.points);
+          bossFight.dissolve.points.geometry.dispose();
+          bossFight.dissolve.points.material.dispose();bossFight.dissolve=null;}
+        boss.visible=false;bossFight.state='gone';
+      }
+      break;}
   }
   /* 半血後：弧流落雷 */
-  if(bossFight.active&&bossFight.hp<=12&&bossFight.state!=='fall'){
+  if(bossFight.active&&bossFight.hp<=bossFight.maxHp/2&&bossFight.state!=='fall'){
     bossFight.boltT-=dt;
     if(bossFight.boltT<=0){bossFight.boltT=6.5;
       for(let i=0;i<3;i++){
@@ -2265,12 +3038,14 @@ function drawMinimap(){
   dot(0,140,7,'#d8b87e','爐心市');
   dot(0,102,5,'#fff2cf','名冊牆');
   dot(-311,-23,5,'#c9a0dc','繫風營');
-  dot(262,-273,5,'#7fe3ff','拾晶棚');
+  dot(262,-273,5,'#7fe3ff','風晶山');
   dot(52,-427,8,'#ff8a8a','迷宮塔');
   dot(-577,-472,6,'#c9a0dc','觀測島');dot(612,-542,6,'#7fe3ff','礦島');
   dot(577,227,6,'#d8b87e','碼頭');dot(-595,297,6,'#b8c4cc','遺跡');
   dot(0,-735,6,'#ffe9a8','外塔');
   if(bossFight.active)dot(boss.position.x,boss.position.z,7,'#ff4444','BOSS');
+  if(flags.bossDown&&!flags.logTaken)dot(DEFENSE_CONSOLE.x,DEFENSE_CONSOLE.z,6,'#ff7766','控制台');
+  if(flags.sq.chen>=3)for(const c of crystals)if(!c.got)dot(c.x,c.z,3.5,'#7fe3ff'); /* 老陳標記圖 */
   /* 玩家箭頭 */
   mm.save();mm.translate(px(player.pos.x),pz(player.pos.z));mm.rotate(-player.yaw);
   mm.beginPath();mm.moveTo(0,-11);mm.lineTo(7,8);mm.lineTo(-7,8);mm.closePath();
@@ -2281,6 +3056,7 @@ function drawMinimap(){
 
 /* ============ 主迴圈 ============ */
 const clock=new THREE.Clock();
+let camBackSmooth=17; /* 相機距離平滑狀態（v3.34） */
 let elapsed=0;
 function animate(){
   requestAnimationFrame(animate);
@@ -2310,7 +3086,8 @@ function animate(){
   hemi.intensity=.85+p.intensity*.3;
   M.fin.emissiveIntensity=.3+p.intensity*.85;
   M.crystal.emissiveIntensity=PHASES[phaseIdx].id==='ebbing'?2.6:1.4;
-  gateGlow.material.opacity=.55+.3*Math.sin(elapsed*2.4);
+  gateGlow.material.opacity=.2+.1*Math.sin(elapsed*2.4);
+  if(window.__gateCrystal){window.__gateCrystal.rotation.y+=dt*1.2;window.__gateCrystal.position.y=4.1+Math.sin(elapsed*1.8)*.25;}
   gateGlow.rotation.z=elapsed*.25;
 
   /* 時段色調：霧/天光/太陽隨弧流漸變 */
@@ -2356,7 +3133,7 @@ function animate(){
   if(started&&chargeTimer>.5){
     chargeTimer=0;
     if(nearPillar&&charge>0){charge--;updateChargeUI();}
-    if(started&&charge>=5)hurtPlayer(3,'charge');
+    if(started&&charge>=5)hurtPlayer(flags.sq.shino>=3?1:3,'charge'); /* 避弧茶常備：積電傷害降低 */
     if(started&&nearPillar&&playerHP<PLAYER_MAXHP){playerHP=Math.min(PLAYER_MAXHP,playerHP+1.2);updateHP();}
     else if(inBand&&!nearPillar){
       if(p.id==='full'&&charge<5){charge++;updateChargeUI();}
@@ -2366,8 +3143,9 @@ function animate(){
 
   /* 移動 */
   if(started&&modal.style.display!=='flex'){
+    const oldCaveX=player.pos.x,oldCaveZ=player.pos.z;
     const run=keys.ShiftLeft||keys.ShiftRight;
-    let speed=run?22:12;if(dashT>0)speed=48;
+    let speed=(run?22:12)*(flags.sq.xiaoman>=3?1.12:1);if(dashT>0)speed=48; /* 採晶者步法 */
     if(charge>=5)speed*=.62;
     let ix=0,iz=0;
     if(keys.KeyW||keys.ArrowUp)iz-=1;
@@ -2377,23 +3155,34 @@ function animate(){
     ix+=joyVec.x;iz+=joyVec.y;
     if(dashT>0&&Math.abs(ix)<.08&&Math.abs(iz)<.08)iz=-1;
     const len=Math.hypot(ix,iz);
+    let mvx=0,mvz=0;
     if(len>.08){
       ix/=Math.max(1,len);iz/=Math.max(1,len);
       const sin=Math.sin(player.yaw),cos=Math.cos(player.yaw);
-      player.pos.x+=(ix*cos+iz*sin)*speed*dt;
-      player.pos.z+=(iz*cos-ix*sin)*speed*dt;
+      mvx+=(ix*cos+iz*sin)*speed*dt;
+      mvz+=(iz*cos-ix*sin)*speed*dt;
+      if(swingT>=1)window.__faceYaw=Math.atan2(-(ix*cos+iz*sin),-(iz*cos-ix*sin)); /* 揮砍中朝向鎖定（v3.36） */
       player.bob+=dt*speed*.55;
     }
-    if(lungeVel>.4){ /* 踏步向前：揮砍帶動身體前衝 */
-      player.pos.x+=-Math.sin(player.yaw)*lungeVel*dt;
-      player.pos.z+=-Math.cos(player.yaw)*lungeVel*dt;
+    if(lungeDelay>0)lungeDelay-=dt;
+    else if(lungeVel>.4){ /* 踏步向前：揮砍帶動身體前衝 */
+      mvx+=-Math.sin(player.yaw)*lungeVel*dt;
+      mvz+=-Math.cos(player.yaw)*lungeVel*dt;
       lungeVel*=Math.pow(.0018,dt);
     }
     if(comboTimer>0)comboTimer-=dt;
-    /* 碰撞與邊界 */
-    for(const c of colliders){
-      const dx=player.pos.x-c.x,dz=player.pos.z-c.z,d=Math.hypot(dx,dz);
-      if(d<c.r&&d>.001){player.pos.x=c.x+dx/d*c.r;player.pos.z=c.z+dz/d*c.r;}
+    /* 碰撞與邊界：位移切 substep（單步 ≤0.6），衝刺/掉幀不穿薄碰撞體（v3.34） */
+    const steps=Math.max(1,Math.ceil(Math.hypot(mvx,mvz)/.6));
+    for(let i=0;i<steps;i++){
+      player.pos.x+=mvx/steps;player.pos.z+=mvz/steps;
+      resolveColliders();
+    }
+    if(player.pos.y>=-.5 && !caveSegmentClear(oldCaveX,oldCaveZ,player.pos.x,player.pos.z)){
+      const x=player.pos.x,z=player.pos.z;
+      // Slide along the wall when possible. A wall is not a cliff, and a dash still collides.
+      if(caveSegmentClear(oldCaveX,oldCaveZ,x,oldCaveZ))player.pos.z=oldCaveZ;
+      else if(caveSegmentClear(oldCaveX,oldCaveZ,oldCaveX,z))player.pos.x=oldCaveX;
+      else{player.pos.x=oldCaveX;player.pos.z=oldCaveZ;}
     }
     const dc=Math.hypot(player.pos.x,player.pos.z);
     if(dc>980){player.pos.x*=980/dc;player.pos.z*=980/dc;}
@@ -2415,9 +3204,45 @@ function animate(){
       if(player.pos.y<=0&&!player.falling){player.pos.y=0;player.grounded=true;}
     }
   }
-  const shake=charge>=5?Math.sin(elapsed*46)*.045:0;
-  camera.position.set(player.pos.x,6.3+player.pos.y+Math.sin(player.bob)*.16+shake,player.pos.z);
-  camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
+  let shake=charge>=5?Math.sin(elapsed*46)*.045:0;
+  let shakeX=0;
+  if(camShakeT>0){camShakeT-=dt;const k=camShakeAmp*Math.min(1,camShakeT/.22);
+    shake+=Math.sin(elapsed*91)*k;shakeX=Math.cos(elapsed*113)*k*.7;
+    if(camShakeT<=0)camShakeAmp=0;} /* 命中/受擊震屏衰減（v3.35） */
+  const caveClose=Math.hypot(player.pos.x-CAVE.x,player.pos.z-CAVE.z)<29;
+  let camTarget=caveClose?8.5:17;const camUp=caveClose?3.9:8.5;
+  for(let s=3;s<=camTarget;s+=1.15){ /* 沿相機線段取樣碰撞體，撞牆拉近 */
+    const cx=player.pos.x+Math.sin(player.yaw)*s,cz=player.pos.z+Math.cos(player.yaw)*s;
+    let hit=caveClose&&caveSolid(cx,cz);
+    if(!hit)for(const c of colliders){if(colliderHit(c,cx,cz,1.5)){hit=true;break;}}
+    if(hit){camTarget=Math.max(caveClose?1.1:4,s-2);break;}
+  }
+  /* 相機距離平滑：拉近快（防穿牆）、拉遠慢（v3.34） */
+  camBackSmooth+=(camTarget-camBackSmooth)*Math.min(1,dt*(camTarget<camBackSmooth?18:4));
+  const camBack=camBackSmooth;
+  camera.position.set(
+    player.pos.x+Math.sin(player.yaw)*Math.cos(player.pitch)*camBack+shakeX,
+    6.3+player.pos.y+camUp-Math.sin(player.pitch)*camBack+shake,
+    player.pos.z+Math.cos(player.yaw)*Math.cos(player.pitch)*camBack);
+  camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch-.18;
+  if(window.__kirito){try{
+    const baseY=Math.hypot(player.pos.x,player.pos.z-140)<88?1.95:(caveRoadY(player.pos.x,player.pos.z)??.05);
+    window.__kirito.position.set(player.pos.x,player.pos.y+baseY,player.pos.z);
+    const targetYaw=(window.__faceYaw??player.yaw)+Math.PI;
+    let dy=targetYaw-window.__kirito.rotation.y;
+    while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
+    window.__kirito.rotation.y+=dy*Math.min(1,dt*10);
+    const moved=Math.hypot(player.pos.x-(window.__lastPX??player.pos.x),player.pos.z-(window.__lastPZ??player.pos.z));
+    window.__lastPX=player.pos.x;window.__lastPZ=player.pos.z;
+    const spd=Math.min(1,moved/Math.max(dt,.001)/16);
+    window.__walkPhase=(window.__walkPhase||0)+moved*.55;
+    if(window.__kiritoPose)window.__kiritoPose({speed:spd,walkPhase:window.__walkPhase,time:elapsed,combatReady:swingT<1||spd<.08,attackType:'none',attackProg:0});
+    if(swingT<1)applySwingPose(comboIdx,swingT); /* 全身關鍵幀覆寫 loader 內建揮臂 */
+  }catch(e){window.__kirito=null;}}
+  if(!window.__swordOnHand){ /* 模型未載入時的 fallback：劍浮在玩家前方 */
+    sword.position.set(player.pos.x-Math.sin(player.yaw)*2.2,4.6+player.pos.y,player.pos.z-Math.cos(player.yaw)*2.2);
+    sword.rotation.y=player.yaw+Math.PI;
+  }
 
   /* 互動提示 */
   nearInteract=null;
@@ -2455,36 +3280,59 @@ function animate(){
     swingT=Math.min(1,swingT+dt/cb.dur);
     const e=1-Math.pow(1-swingT,3);            /* easeOutCubic：起手快、收招穩 */
     const s=Math.sin(Math.min(1,swingT*1.15)*Math.PI);
-    if(comboIdx===0){        /* 右上→左下斜斬 */
-      sword.rotation.set(.9-e*2.5,-.5+e*.9,-1.5+e*2.3);
-      sword.position.set(.62-e*.85,-.18-e*.34,-1.18);
-    }else if(comboIdx===1){  /* 左→右橫斬 */
-      sword.rotation.set(.15,-1.25+e*2.1,-.25-e*.5);
-      sword.position.set(-.42+e*1.0,-.4+s*.14,-1.18);
-    }else{                   /* 縱劈收尾 */
-      sword.rotation.set(1.65-e*3.1,0,-.12);
-      sword.position.set(.14,-.05-e*.5,-1.22);
+    if(!window.__swordOnHand){ /* fallback 揮砍姿勢（劍未掛骨骼時） */
+      if(comboIdx===0)sword.rotation.set(.9-e*2.5,player.yaw+Math.PI-.5+e*.9,-1.5+e*2.3);
+      else if(comboIdx===1)sword.rotation.set(.15,player.yaw+Math.PI-1.25+e*2.1,-.25-e*.5);
+      else sword.rotation.set(1.65-e*3.1,player.yaw+Math.PI,-.12);
     }
-    slashTrail.material.opacity=.5*s;
-    slashTrail.rotation.set(cb.tiltX,cb.tiltY,cb.trailRot+e*1.15);
-    slashTrail.scale.setScalar(.8+e*.28);
+    updateBladeTrail(true,swingT);
     camera.rotation.z=cb.roll*s;
-    camera.fov=(innerHeight>innerWidth?80:66)+s*4.5;camera.updateProjectionMatrix();
+    camera.fov=(innerHeight>innerWidth?80:66)+s*4.5+(dashT>0?5:0);camera.updateProjectionMatrix();
+    /* 命中窗（v3.35）：斬擊段 phase .40–.80 內逐幀判定，踏步進入射程也算；
+       命中頓幀與震屏依段數加重，三段收尾最有份量 */
+    if(!swingHitDone&&swingT>=.40&&swingT<=.80&&bossHitCheck()){
+      swingHitDone=true;
+      hitstopT=comboIdx===2?.09:.05;
+      addCamShake(comboIdx===2?.32:.16,comboIdx===2?.3:.2);
+    }
     if(swingT>=1&&swingBuffer){swingBuffer=false;swing();}
   }else{
-    sword.rotation.set(.5+Math.sin(elapsed*1.7)*.03,-.18,-.62+Math.sin(player.bob)*.035);
-    sword.position.set(.5,-.48+Math.sin(player.bob)*.02,-1.12);
-    slashTrail.material.opacity*=.7;
+    if(!window.__swordOnHand)sword.rotation.set(.5+Math.sin(elapsed*1.7)*.03,player.yaw+Math.PI-.18,-.62+Math.sin(player.bob)*.035);
+    updateBladeTrail(false);
     camera.rotation.z*=.8;
+    /* FOV 回正（v3.35）：舊版揮砍結束後 FOV 停在收招值不回來；
+       現在平滑回到基準，閃避中額外 +5 速度感 */
+    const fovBase=(innerHeight>innerWidth?80:66)+(dashT>0?5:0);
+    if(Math.abs(camera.fov-fovBase)>.01){
+      camera.fov+=(fovBase-camera.fov)*Math.min(1,dt*10);camera.updateProjectionMatrix();}
   }
+  dashBtnEl.style.opacity=dashCd>0?.35:1; /* 閃避冷卻視覺（v3.35） */
   /* NPC 待機・Boss 盤旋・雲團漂移 */
+  if((window.__shadowT=(window.__shadowT||0)+dt)>(mapMobile?1.10:.60)){window.__shadowT=0;renderer.shadowMap.needsUpdate=true;}
   if(window.__factoryGear)window.__factoryGear.rotation.z+=dt*.05;
   for(const a of airships){const ang=elapsed*a.speed+a.phase;
     a.ship.position.set(Math.cos(ang)*a.r,a.h+Math.sin(elapsed*.4+a.phase)*3,140+Math.sin(ang)*a.r);
     a.ship.rotation.y=-ang;a.prop.rotation.x+=dt*9;}
   if(window.__machineCore)window.__machineCore.material.emissiveIntensity=1.6+Math.sin(elapsed*2.2)*.9;
+  if(window.__defenseCore){const dc=window.__defenseCore;dc.rotation.y+=dt*1.4;
+    dc.scale.setScalar(flags.defenseOff?1:1+Math.sin(elapsed*5)*.12);}
   for(const n of npcs){
-    n.g.position.y=Math.sin(elapsed*1.6+n.phase)*.07;
+    if(n.liteModel)continue;
+    if(n.glb&&n.glb.updatePose)n.glb.updatePose({idle:1,time:elapsed+n.phase});
+    if(n.arms){ /* NPC 待機：呼吸＋手臂微擺＋轉頭看玩家 */
+      const br=Math.sin(elapsed*1.6+n.phase);
+      n.g.position.y=br*.05;
+      n.arms[0].rotation.x=br*.06;n.arms[1].rotation.x=-br*.06;
+      const dx=player.x-n.g.position.x,dz=player.z-n.g.position.z;
+      const dist=Math.hypot(dx,dz);
+      if(dist<26){
+        let target=Math.atan2(dx,dz)-n.ry;
+        while(target>Math.PI)target-=Math.PI*2;
+        while(target<-Math.PI)target+=Math.PI*2;
+        n.head.rotation.y+=(Math.max(-.85,Math.min(.85,target))-n.head.rotation.y)*Math.min(1,dt*4);
+      }else n.head.rotation.y+= (Math.sin(elapsed*.5+n.phase)*.3-n.head.rotation.y)*Math.min(1,dt*2);
+    }
+    n.g.position.y=n.liteModel?0:Math.sin(elapsed*1.6+n.phase)*.07;
     n.head.rotation.y=Math.sin(elapsed*.5+n.phase)*.4;
   }
   updateBoss(dt);updateCrystals(dt);drawMinimap();
@@ -2504,16 +3352,17 @@ function animate(){
   const kite=scene.getObjectByName('kite');
   if(kite){kite.rotation.z=.7+Math.sin(elapsed*1.3)*.22;kite.position.y=34+Math.sin(elapsed*.9)*2.2;}
 
-  composer.render();
+  renderer.info.reset();if(mapMobile)renderer.render(scene,camera);else composer.render();
 }
 function resize(){
   renderer.setSize(innerWidth,innerHeight);
-  composer.setSize(innerWidth,innerHeight);
+  if(!mapMobile)composer.setSize(innerWidth,innerHeight);
   camera.aspect=innerWidth/innerHeight;
   camera.fov=camera.aspect<1?80:66; // 直式螢幕拉寬視野
   camera.updateProjectionMatrix();
 }
 addEventListener('resize',resize);resize();
+loadGame();
 setPhase(0,false);updateChargeUI();updateObjective();
 animate();
 
@@ -2523,13 +3372,14 @@ animate();
   const q=new URLSearchParams(location.search);
   const views={
     town:[10,140,.1,-.04],roster:[0,116,0,.02],tower:[52,-330,0,.16],
-    fin:[175,-145,.7,-.02],camp:[-285,0,1.15,0],sheds:[262,-273,-.7,0],
-    gate:[0,158,0,.05],aerial:[0,520,0,-.55,170],
+    fin:[175,-145,.7,-.02],camp:[-285,0,1.15,0],sheds:[262.5,-244,0,-.02],cave:[258,-270,-Math.PI/2,-.02],
+    gate:[0,158,0,.05],aerial:[0,520,0,-.55,170],console:[66,-383,-1.11,-.02],chen:[-16,158,0,-.02],marker:[270,-272,0,-.02],
   };
   if(views[q.get('view')]){const[x,z,yaw,pitch,y=0]=views[q.get('view')];
     player.pos.x=x;player.pos.z=z;player.pos.y=y;player.yaw=yaw;player.pitch=pitch;}
   if(q.get('phase')!==null)setPhase(Math.min(3,Math.max(0,+q.get('phase')||0)),false);
   if(q.get('autostart'))setTimeout(()=>document.getElementById('startBtn').click(),60);
+  if(q.get('boss'))setTimeout(()=>document.getElementById('bossStartBtn').click(),60);
 }
 
 let entering=false;
@@ -2537,26 +3387,39 @@ function enterWorld(playerId){
   if(started)return;
   started=true;initAudio();
   document.getElementById('start').classList.add('gone');
-  showBanner('第 76 層',playerId?`歡迎，${playerId} — 風晶是弧翼之懼`:'弧光之層 — 風晶是弧翼之懼');
+  showBanner('第 76 層',playerId?`歡迎，${playerId} — 風晶是旗艦之懼`:'弧光之層 — 風晶是旗艦之懼');
   ringBell(PHASES[phaseIdx].bell);
 }
-document.getElementById('startBtn').addEventListener('click',async()=>{
-  if(entering||started)return;entering=true;
-  const q=new URLSearchParams(location.search);
-  if(q.get('autostart')){enterWorld();return;}
-  try{
-    /* 共用 LINK START 登入模組（五感校準＋帳號登入）；單檔離線開啟時自動略過 */
-    const {launchLinkStartLogin}=await import('../../shared/link-start-login.js');
-    document.getElementById('start').classList.add('gone');
-    launchLinkStartLogin({
-      floorNumber:76,
-      floorTitle:'弧光之層',
-      floorSubtitle:'FLOOR 076 // ARCTURIA — THE ARC-LIGHT STRATUM',
-      allowCustomId:true,
-      onComplete:({playerId}={})=>enterWorld(playerId),
-    });
-  }catch(e){enterWorld();}
+document.getElementById('startBtn').addEventListener('click',()=>{
+  if(entering||started)return;entering=true;enterWorld();
+});
+document.getElementById('caveStartBtn').addEventListener('click',()=>{
+  if(entering||started)return;
+  entering=true;player.pos.set(CAVE.x,0,CAVE.z+31);
+  player.yaw=0;player.pitch=-.04;
+  enterWorld();
+});
+function jumpToBoss(){ /* 試玩捷徑：跳過記名/風晶前置直接開打（不改存檔進度） */
+  if(bossFight.active||dlgOpen||modal.style.display==='flex')return;
+  playerHP=PLAYER_MAXHP;updateHP();
+  if(flags.bossDown){ /* 已擊墜：傳送到控制台前，接續解除/取日誌 */
+    player.pos.set(DEFENSE_CONSOLE.x-13,0,DEFENSE_CONSOLE.z+7);
+    player.yaw=Math.atan2(-(DEFENSE_CONSOLE.x-player.pos.x),-(DEFENSE_CONSOLE.z-player.pos.z));
+    player.pitch=-.04;
+    showBanner('防衛系統控制台',flags.logTaken?'第 76 層已攻略完成':flags.defenseOff?'取下 LA「旗艦的航行日誌」':'手動解除回航鎖扣');
+    updateObjective();return;
+  }
+  player.pos.set(52.5,0,-340);player.yaw=0;player.pitch=.1;
+  flags.enteredGate=true;
+  showBanner('失控的遠征旗艦','試玩捷徑——跳過前置，直接開打');
+  setTimeout(startBossFight,900);
+  updateObjective();
+}
+document.getElementById('bossBtn').addEventListener('click',jumpToBoss);
+document.getElementById('bossStartBtn').addEventListener('click',()=>{
+  if(entering||started)return;entering=true;enterWorld();jumpToBoss();
 });
 </script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>

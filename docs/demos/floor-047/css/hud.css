@@ -1,0 +1,50 @@
+/* 第 47 層 回憶之丘與繁花之城 — SAO 風 HUD（原單檔第 29–58 行） */
+/* ---- SAO HUD ---- */
+#hud{z-index:10;opacity:0;transition:opacity .6s}
+#hud.on{opacity:1}
+#hpwrap{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:16px;filter:drop-shadow(0 3px 8px rgba(0,0,0,.4))}
+#hpname{display:flex;align-items:baseline;gap:8px;margin:0 0 3px 4px}
+#hpname b{font-size:16px;letter-spacing:.1em;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+#hpname span{font-size:11px;font-weight:700;color:#ffd98a;letter-spacing:.12em;text-shadow:0 1px 3px #000}
+#hpbar{position:relative;width:min(300px,52vw);height:15px;background:rgba(12,17,23,.78);border:1px solid rgba(255,255,255,.75);clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+#hpfill{position:absolute;inset:2px auto 2px 2px;width:calc(100% - 4px);background:linear-gradient(180deg,#a5ec7d,#3fc24e 55%,#24963a);transition:width .25s}
+#hpfill.low{background:linear-gradient(180deg,#ffd23e,#f08c1d 55%,#c96a0a)}
+#hpnum{position:absolute;right:20px;top:0;font-size:10.5px;font-weight:900;line-height:15px;letter-spacing:.08em;text-shadow:0 1px 2px rgba(0,0,0,.8);font-variant-numeric:tabular-nums}
+#stbar{position:relative;width:min(210px,38vw);height:7px;margin-top:4px;margin-left:2px;background:rgba(12,17,23,.78);border:1px solid rgba(255,255,255,.6);clip-path:polygon(0 0,100% 0,calc(100% - 9px) 100%,0 100%)}
+#stfill{position:absolute;inset:1px auto 1px 1px;width:100%;background:linear-gradient(180deg,#a8e8f2,#3fa8c4 55%,#247a96);transition:width .15s}
+#stfill.low{background:linear-gradient(180deg,#ffd23e,#e08a1d)}
+#colrow{display:flex;gap:6px;margin-top:6px;margin-left:2px}
+.chip{display:flex;align-items:center;gap:5px;background:rgba(14,20,28,.72);border:1px solid rgba(255,255,255,.28);padding:2px 10px 2px 6px;font-size:12px;font-weight:700;letter-spacing:.05em;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);font-variant-numeric:tabular-nums}
+.chip .dot{width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9a8,#e8a81c 65%,#a86e08);box-shadow:inset 0 0 0 1.5px rgba(120,75,0,.7)}
+.chip .fl{width:10px;height:10px;background:#ff8fb8;clip-path:polygon(50% 0,65% 32%,100% 22%,76% 50%,100% 78%,65% 68%,50% 100%,35% 68%,0 78%,24% 50%,0 22%,35% 32%)}
+#quest{position:absolute;top:calc(104px + env(safe-area-inset-top,0px));left:16px;max-width:250px;background:linear-gradient(90deg,rgba(13,19,27,.78),rgba(13,19,27,.45) 80%,transparent);border-left:3px solid #f2a81d;padding:7px 26px 8px 11px}
+#quest small{display:block;font-size:9.5px;font-weight:900;letter-spacing:.34em;color:#f2b64d}
+#quest div{font-size:13.5px;font-weight:700;line-height:1.5;margin-top:2px;text-shadow:0 1px 3px #000}
+#quest em{display:block;font-style:normal;font-size:11px;color:#cfe3f2;margin-top:1px}
+#mapwrap{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;text-align:center}
+#minimap{width:118px;height:118px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);box-shadow:0 4px 16px rgba(0,0,0,.45),inset 0 0 0 3px rgba(10,16,24,.6);background:rgba(16,28,26,.75)}
+#zonename{margin-top:4px;font-size:12px;font-weight:900;letter-spacing:.22em;text-shadow:0 1px 4px #000,0 0 12px rgba(0,0,0,.6)}
+#clock{font-size:10px;font-weight:700;color:#ffe1a6;letter-spacing:.18em;text-shadow:0 1px 3px #000}
+#sysbtns{position:absolute;right:14px;top:calc(182px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:7px;pointer-events:auto}
+.sysb{width:42px;height:42px;border-radius:50%;border:1.5px solid rgba(255,255,255,.75);background:rgba(15,21,30,.68);color:#fff;font-size:17px;cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(3px);padding:0}
+.sysb:hover{background:rgba(242,168,29,.85);color:#1c1305}
+.sysb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* 考據分層面板（比照 modular-056 #lore 作法，47 層粉金配色） */
+#lore47{position:fixed;z-index:45;top:calc(62px + env(safe-area-inset-top,0px));right:12px;
+  width:min(372px,calc(100vw - 24px));max-height:calc(100dvh - 86px - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  overflow:auto;display:none;padding:18px 19px 16px;color:#f3e9ee;pointer-events:auto;touch-action:pan-y;
+  background:linear-gradient(155deg,rgba(24,16,28,.96),rgba(12,17,25,.94));
+  border:1px solid rgba(255,183,207,.55);border-left:4px solid #f2a81d;box-shadow:0 16px 48px rgba(0,0,0,.55);
+  clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#lore47.on{display:block}
+#lore47 h2{margin:0;font-family:"Noto Serif TC",serif;font-size:19px;letter-spacing:.18em;color:#ffe3ee}
+#lore47 .sub{font-size:10px;letter-spacing:.28em;color:#f2b64d;margin:4px 0 13px}
+#lore47 h3{font-size:12px;letter-spacing:.2em;color:#ffb7cf;margin:15px 0 6px}
+#lore47 p,#lore47 li{font-size:12.5px;line-height:1.75;color:#e8dbe2}
+#lore47 p{margin:0}
+#lore47 ul{margin:0;padding-left:17px}
+#lore47 .note{margin-top:13px;font-size:11px;color:#b9a7b2}
+#lore47 .close{position:absolute;top:10px;right:12px;appearance:none;border:0;background:none;color:#ffb7cf;
+  font-size:20px;line-height:1;cursor:pointer;padding:6px}

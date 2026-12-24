@@ -1,3 +1,4 @@
+// 原作者：kttcat。程式碼 MIT、造型設計 CC BY-SA 4.0，零外部模型貼圖；歡迎跨層使用，請標示來源（見 CREDITS.md）。
 // boss-aghyellr.js — 第四階段：火龍阿吉埃拉 Boss 戰（機制原型，本地大修包）
 // 規格對齊 floors/floor-007/boss.md：4 條血、前腳破勢低頭 6 秒 1.75x、
 // 威壓視線 2 秒、飛行影子判落點、55ms 頓幀、多邊形碎片消散＋LA。
@@ -9,12 +10,18 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
   const MAX_HP = 4000; // 4 條血 × 1000（boss.md hp_bars: 4）
   const state = {
     active: false, fsm: 'HIDDEN', timer: 0, hp: MAX_HP, phase: 1,
-    forelegHp: 450, staggerCount: 0, hitstop: 0, gazeLeft: 0,
+    forelegHp: 450, forelegMax: 450, staggerCount: 0, hitstop: 0, gazeLeft: 0, postDelay: 0,
     diveLeft: 0, breathTick: 0, sweepDone: 0, pendingPhase: 0, dead: false
   };
+  // root 群組承載整場 Boss（龍身／影環／衝擊環／碎片）：setArena 平移 root
+  // 即可在城中鬥技場（原點、半徑 17）與塔頂（-150,43,-30、半徑 15.2）間搬家，
+  // 內部座標全為 arena 本地座標，預設行為與搬家前一致。
+  const root = new THREE.Group();
+  scene.add(root);
+  let arenaR = 17;
   const group = new THREE.Group();
   group.visible = false;
-  scene.add(group);
+  root.add(group);
 
   const scaleMat = new THREE.MeshStandardMaterial({ color: 0x4a1f1c, roughness: .48, metalness: .28 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x241417, roughness: .55, metalness: .2 });
@@ -133,15 +140,28 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
   // 飛行影子判落點（地面影環隨俯衝放大）
   const shadowRing = new THREE.Mesh(new THREE.RingGeometry(1.6, 4.4, 36),
     new THREE.MeshBasicMaterial({ color: 0x140a08, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
-  shadowRing.rotation.x = -Math.PI / 2; shadowRing.position.y = .07; scene.add(shadowRing);
+  shadowRing.rotation.x = -Math.PI / 2; shadowRing.position.y = .07; root.add(shadowRing);
   const shockRing = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.1, 40),
     new THREE.MeshBasicMaterial({ color: 0xe8dcc0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
-  shockRing.rotation.x = -Math.PI / 2; shockRing.position.y = .09; scene.add(shockRing);
+  shockRing.rotation.x = -Math.PI / 2; shockRing.position.y = .09; root.add(shockRing);
   let shockT = 99;
+  // 弱點視覺提示：低頭金環＋前腳快破勢橘環（純提示，不改判定）
+  const headWeakRing = new THREE.Mesh(new THREE.TorusGeometry(1.15, .08, 8, 28),
+    new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: .92, depthWrite: false }));
+  headWeakRing.position.set(0, .55, .95); headWeakRing.visible = false; headGroup.add(headWeakRing);
+  const legWarnMat = new THREE.MeshBasicMaterial({ color: 0xff5a1e, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  forelegs.forEach(lg => {
+    const r = new THREE.Mesh(new THREE.RingGeometry(.48, .78, 24), legWarnMat);
+    r.rotation.x = -Math.PI / 2; r.position.set(0, .09, .15); r.visible = true; lg.add(r);
+  });
 
   const shards = [];
-  const v3 = new THREE.Vector3();
-  const headWorld = () => headGroup.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .4, .8));
+  // 碎片幾何／材質與部位座標全複用，避免重打 Boss 時 GPU 資源與 GC 累積。
+  const shardGeo = new THREE.TetrahedronGeometry(.42);
+  const shardMat = new THREE.MeshStandardMaterial({ color: 0xff7a2a, emissive: 0xff4400, emissiveIntensity: 1.6, roughness: .35 });
+  const _headV = new THREE.Vector3(), _bodyV = new THREE.Vector3(), _tmpV = new THREE.Vector3();
+  const _forelegVs = forelegs.map(() => new THREE.Vector3());
+  const headWorld = () => headGroup.getWorldPosition(_headV).add(_tmpV.set(0, .4, .8));
   const emit = (type, data = {}) => { try { onEvent(type, { pos: headWorld().toArray(), ...data }); } catch { /* 事件層降級 */ } };
 
   function setFsm(fsm, timer) { state.fsm = fsm; state.timer = timer; }
@@ -149,45 +169,45 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
 
   function start() {
     state.active = true; state.dead = false; state.hp = MAX_HP; state.phase = 1;
-    state.forelegHp = 450; state.staggerCount = 0; state.pendingPhase = 0; state.gazeLeft = 0;
+    state.forelegHp = 450; state.forelegMax = 450; state.staggerCount = 0; state.pendingPhase = 0; state.gazeLeft = 0; state.postDelay = 0; state.hitstop = 0;
     group.visible = true; group.position.set(0, 24, -34); group.rotation.set(.5, 0, 0);
     lavaMat.emissiveIntensity = .55; eyeMat.emissiveIntensity = .4;
-    shards.forEach(s => scene.remove(s)); shards.length = 0;
+    shards.forEach(s => root.remove(s)); shards.length = 0;
     setFsm('ENTER', 2.2); roar('roar');
   }
   function stop() {
-    state.active = false; group.visible = false; breath.visible = false; embers.visible = false;
+    state.active = false; group.visible = false; breath.visible = false; embers.visible = false; headWeakRing.visible = false; legWarnMat.opacity = 0;
     shadowRing.material.opacity = 0; setFsm('HIDDEN', 0);
   }
 
   function shatter() {
     group.visible = false; breath.visible = false; embers.visible = false; shadowRing.material.opacity = 0;
-    const geo = new THREE.TetrahedronGeometry(.42);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xff7a2a, emissive: 0xff4400, emissiveIntensity: 1.6, roughness: .35 });
     const n = eco ? 40 : 72;
     for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(geo, mat);
+      const m = new THREE.Mesh(shardGeo, shardMat);
       m.position.copy(group.position).add(new THREE.Vector3((Math.random() - .5) * 4.5, Math.random() * 4.2, (Math.random() - .5) * 7));
       m.userData.vel = new THREE.Vector3((Math.random() - .5) * 9, 2.5 + Math.random() * 6.5, (Math.random() - .5) * 9);
       m.userData.spin = new THREE.Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-      scene.add(m); shards.push(m);
+      root.add(m); shards.push(m);
     }
     emit('congratulations', { la: '火龍的逆鱗' });
   }
 
   // 玩家揮劍命中：part = 'forelegs' | 'head' | 'body'
-  function applyPlayerHit(baseDamage, partName = 'body') {
+  function applyPlayerHit(baseDamage, partName = 'body', isSkill = false) {
     if (!state.active || state.dead || state.fsm === 'AIRBORNE' || state.fsm === 'ENTER') return null;
-    const mult = state.fsm === 'HEAD_DOWN' && partName === 'head' ? 1.75 : 1;
+    if (state.postDelay > 0) return { blocked: 'postDelay', left: state.postDelay, dmg: 0, hp: state.hp };
+    if (isSkill) state.postDelay = .65; // 劍技收招硬直，Switch 可取消
+    const mult = (state.fsm === 'HEAD_DOWN' && partName === 'head' ? 1.75 : 1) * (isSkill ? 1.6 : 1);
     const dmg = Math.round(baseDamage * mult);
     state.hp = Math.max(0, state.hp - dmg);
-    state.hitstop = .055; // 55ms 頓幀（鐵律 6 的 45–65ms 區間）
+    state.hitstop = isSkill ? .065 : .055; // 劍技頓幀加重，仍在 45–65ms 區間
     let stagger = null;
     if (partName === 'forelegs' && state.fsm !== 'HEAD_DOWN' && state.fsm !== 'FRENZY_TAIL') {
-      state.forelegHp -= dmg;
+      state.forelegHp -= isSkill ? dmg * 2 : dmg; // 劍技雙倍破勢
       if (state.forelegHp <= 0) {
         state.staggerCount += 1;
-        state.forelegHp = 450 + state.staggerCount * 250; // 破勢門檻遞增（boss.md）
+        state.forelegHp = 450 + state.staggerCount * 250; state.forelegMax = state.forelegHp; // 破勢門檻遞增（boss.md）
         if (state.staggerCount >= 3) {
           // 第三次斷腳不再低頭，改狂暴掃尾反制集火前腳（boss.md Phase 3）
           stagger = 'frenzy'; state.sweepDone = 0; setFsm('FRENZY_TAIL', 2.4); roar('roar');
@@ -201,16 +221,26 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
     const nextPhase = pct <= .25 ? 3 : pct <= .6 ? 2 : 1;
     if (nextPhase > state.phase && state.hp > 0) state.pendingPhase = nextPhase;
     if (state.hp <= 0) { state.dead = true; setFsm('DEAD', 0); shatter(); }
-    emit('hit', { dmg, part: partName, mult, hp: state.hp });
-    return { dmg, part: partName, mult, stagger, hp: state.hp };
+    emit('hit', { dmg, part: partName, mult, skill: !!isSkill, hp: state.hp });
+    return { dmg, part: partName, mult, skill: !!isSkill, stagger, hp: state.hp };
   }
 
   // 完美彈反：打斷爪擊／掃尾前搖，短暫僵直並給前腳破勢進度
-  function applyParry() {
+  function applyParry(staggerBonus = 1) {
     if (!state.active || state.dead) return false;
-    if (['CLAW_PREP', 'TAIL_PREP', 'FRENZY_TAIL'].includes(state.fsm)) {
-      state.forelegHp -= 120; state.hitstop = .055;
-      setFsm('IDLE', 1.6); emit('parried', {});
+    // 精準彈反：只在前搖末段有效（爪 1.0s 末 .35s、尾 .8s 末 .30s；狂暴掃尾全程可彈，provisional 待實機手感）
+    const inWindow = (state.fsm === 'CLAW_PREP' && state.timer <= .35)
+      || (state.fsm === 'TAIL_PREP' && state.timer <= .30)
+      || state.fsm === 'FRENZY_TAIL';
+    if (inWindow) {
+      state.forelegHp -= Math.round(120 * staggerBonus); state.hitstop = .055; // 完美彈反破勢加成 provisional
+      if (state.forelegHp <= 0 && state.fsm !== 'FRENZY_TAIL') {
+        state.staggerCount += 1;
+        state.forelegHp = 450 + state.staggerCount * 250; state.forelegMax = state.forelegHp;
+        if (state.staggerCount >= 3) { state.sweepDone = 0; setFsm('FRENZY_TAIL', 2.4); roar('roar'); emit('frenzyTail', {}); }
+        else { setFsm('HEAD_DOWN', 6); emit('headDown', { seconds: 6 }); }
+      } else setFsm('IDLE', 1.6);
+      emit('parried', { staggerBonus });
       return true;
     }
     return false;
@@ -218,15 +248,17 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
   // Switch：隊友輪換打斷凝視、拉走仇恨（主程式給傷害與冷卻）
   function applySwitch() {
     if (!state.active || state.dead) return false;
+    const canceledDelay = state.postDelay > 0;
+    state.postDelay = 0; // 隊友接手，解除劍技收招硬直
     const interrupted = state.fsm === 'GAZE_CAST';
     if (interrupted) { eyeMat.emissiveIntensity = .4; setFsm('IDLE', 1.8); }
-    emit('switch', { interrupted });
+    emit('switch', { interrupted, canceledDelay });
     return interrupted;
   }
 
-  function playerHitCheck(info, range, arcCos, behind = false) {
-    if (!info?.pos) return false;
-    const dx = info.pos.x - group.position.x, dz = info.pos.z - group.position.z;
+  function playerHitCheck(px, pz, range, arcCos, behind = false) {
+    // px/pz 為 arena 本地座標（update 已扣 root 平移），與 group.position 同座標系。
+    const dx = px - group.position.x, dz = pz - group.position.z;
     const dist = Math.hypot(dx, dz);
     if (dist > range) return false;
     const fx = Math.sin(group.rotation.y), fz = Math.cos(group.rotation.y);
@@ -235,6 +267,9 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
   }
 
   function update(dt, t, info = {}) {
+    // info.pos 為世界座標，轉 arena 本地座標再跑全部判定（城中 root 在原點時不變）。
+    // info.pos 為世界座標；本地座標直接算進 px/pz，不展開複製 info（熱路徑零分配）。
+    if (state.postDelay > 0) state.postDelay = Math.max(0, state.postDelay - dt);
     // 碎片消散永遠跑（頓幀不凍結消散）
     if (shards.length) {
       for (const s of shards) {
@@ -252,7 +287,7 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
     if (!state.active || state.dead) return;
     if (state.hitstop > 0) { state.hitstop -= dt; return; } // 頓幀凍結 Boss 動作演算
 
-    const px = info.pos?.x ?? 0, pz = info.pos?.z ?? 18;
+    const px = info.pos ? info.pos.x - root.position.x : 0, pz = info.pos ? info.pos.z - root.position.z : 18;
     state.timer -= dt;
 
     // 待機動畫：翼扇、尾擺、呼吸（飛行時翼扇加快）
@@ -263,6 +298,13 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
     headGroup.position.y = state.fsm === 'HEAD_DOWN' ? 1.15 : 3.5 + Math.sin(t * 1.3) * .09;
     headGroup.rotation.x = state.fsm === 'HEAD_DOWN' ? .55 : state.fsm === 'BREATH_PREP' ? -.3 : 0;
     jaw.position.y = state.fsm === 'BREATH_FIRE' ? -.42 : -.08;
+    headWeakRing.visible = state.fsm === 'HEAD_DOWN';
+    if (headWeakRing.visible) {
+      headWeakRing.rotation.z = t * 3.2;
+      headWeakRing.scale.setScalar(1 + Math.sin(t * 10) * .08);
+    }
+    const legLow = state.forelegHp < state.forelegMax * .4 && state.forelegHp > 0 && state.fsm !== 'HEAD_DOWN' && state.fsm !== 'FRENZY_TAIL';
+    legWarnMat.opacity = legLow ? .5 + Math.sin(t * 14) * .32 : 0;
 
     const facePlayer = (rate) => {
       const want = Math.atan2(px - group.position.x, pz - group.position.z);
@@ -331,7 +373,7 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
         state.breathTick -= dt;
         if (state.breathTick <= 0) {
           state.breathTick = .5;
-          if (playerHitCheck(info, 17, .82) && !info.behindPillar && !info.inMist)
+          if (playerHitCheck(px, pz, 17, .82) && !info.behindPillar && !info.inMist)
             emit('playerDamage', { amount: 85, kind: 'breath' });
         }
         if (state.timer <= 0) {
@@ -422,17 +464,23 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
     }
     // 龍身不離開鬥技場戰鬥面（Ø42m 內留邊）
     const rr = Math.hypot(group.position.x, group.position.z);
-    if (rr > 17 && state.fsm !== 'AIRBORNE' && state.fsm !== 'ENTER') {
-      group.position.x *= 17 / rr; group.position.z *= 17 / rr;
+    if (rr > arenaR && state.fsm !== 'AIRBORNE' && state.fsm !== 'ENTER') {
+      group.position.x *= arenaR / rr; group.position.z *= arenaR / rr;
     }
   }
 
   return {
-    group, state, start, stop, update, applyPlayerHit, applyParry, applySwitch,
+    group, root, state, start, stop, update, applyPlayerHit, applyParry, applySwitch,
+    // 搬家：center 為世界座標戰鬥面中心，r 為龍身活動半徑。
+    setArena(center, r = 17) { root.position.set(center.x, center.y, center.z); arenaR = r; },
+    arenaCenter: () => root.position,
+    arenaRadius: () => arenaR,
+    worldPos: (out = new THREE.Vector3()) => out.copy(group.position).add(root.position),
+    // 回傳複用座標，呼叫端須即時讀取、不可保留參照。
     parts: () => ({
       head: headWorld(),
-      forelegs: forelegs.map(g => g.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1, .4))),
-      body: group.position.clone().add(new THREE.Vector3(0, 2.5, 0))
+      forelegs: forelegs.map((g, i) => g.getWorldPosition(_forelegVs[i]).add(_tmpV.set(0, 1, .4))),
+      body: _bodyV.copy(group.position).add(root.position).add(_tmpV.set(0, 2.5, 0))
     }),
     hud: () => ({
       hp: state.hp, maxHp: MAX_HP, bars: 4, phase: state.phase, fsm: state.fsm,
@@ -441,10 +489,18 @@ export function createAghyellrBoss(THREE, scene, { onEvent = () => {}, eco = fal
   };
 }
 
+// 迷宮塔遠景規格（boss.md 塔頂 Ø38m＋四石柱＋滾燙淺水溝、
+// environment.yaml 外緣鋼鐵護欄、map.yaml top_z 48）：
+// 塔頂戰鬥面邏輯在 tower-arena.js；Boss 經 setArena 搬家，塔身模型不重複建。
+export const TOWER_SPEC = {
+  x: -150, z: -30, arenaDiameterM: 38, arenaFloorY: 43, pillarTopY: 48,
+};
+
 // 遠景地標（world-map 輕量整合）：六地標中鬥技場／沃爾普塔已在主場景，
 // 補迷宮塔（西）、哈林樹宮（北）、特里布拉村（西北）、萊克西奧圓形主街區（東北）
-// 與草原丘陵遠景，全部在可玩區外、不加碰撞、不改高度場——雙路線高度場登記下一階段。
-export function buildAegeanBackdrop(THREE, scene) {
+// 與草原丘陵遠景（驛站已轉生活功能區，見 waystation.js）。地標基座落地靠 terrain.js
+// LANDMARK_PADS 台地；遠景道路分段讀 heightAt 貼地，不再是 y≈0 平面被山埋住。
+export function buildAegeanBackdrop(THREE, scene, { eco = false, heightAt = null } = {}) {
   const g = new THREE.Group(); scene.add(g);
   const white = new THREE.MeshStandardMaterial({ color: 0xf6f1e2, roughness: .9 });
   const cobalt = new THREE.MeshStandardMaterial({ color: 0x2456a6, roughness: .5 });
@@ -452,53 +508,120 @@ export function buildAegeanBackdrop(THREE, scene) {
   const green = new THREE.MeshStandardMaterial({ color: 0x6f9a5e, roughness: 1 });
   const trunk = new THREE.MeshStandardMaterial({ color: 0x6e5138, roughness: 1 });
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
-  // 西端迷宮塔：圓塔＋塔頂競技場環（boss.md 塔頂 Ø38m 的遠景縮影）
-  add(new THREE.CylinderGeometry(13, 17, 46, 18), stone, -150, 23, -30);
-  add(new THREE.TorusGeometry(15, 1.6, 8, 28), white, -150, 47, -30).rotation.x = Math.PI / 2;
-  add(new THREE.CylinderGeometry(15, 15, 2, 24), stone, -150, 46, -30);
+  const dummy = new THREE.Object3D();
+  const instanced = (geo, mat, spots) => {
+    const im = new THREE.InstancedMesh(geo, mat, spots.length);
+    spots.forEach((s, i) => {
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.rotation.set(s.rx || 0, s.ry || 0, s.rz || 0);
+      dummy.scale.set(s.sx || 1, s.sy || 1, s.sz || 1);
+      dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
+    });
+    g.add(im); return im;
+  };
+  // 西端迷宮塔（遠景版）：收分塔身＋外擴冠部＋Ø38 塔頂面、四石柱至 48m、
+  // 滾燙淺水溝環、鋼鐵護欄；扶壁／窗縫／護欄柱全 InstancedMesh，eco 減窗縫層與欄柱。
+  {
+    const { x: tx, z: tz, arenaFloorY } = TOWER_SPEC;
+    const steel = new THREE.MeshStandardMaterial({ color: 0x39404a, roughness: .45, metalness: .7 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x222b36, roughness: .4 });
+    const seg = eco ? 18 : 28;
+    add(new THREE.CylinderGeometry(11.8, 15.5, 37, seg), stone, tx, 18.5, tz); // 塔身 0–37
+    add(new THREE.CylinderGeometry(18.6, 11.8, 4.8, seg), stone, tx, 39.4, tz); // 冠部外擴 37–41.8
+    add(new THREE.CylinderGeometry(19, 19, 1.2, seg), stone, tx, arenaFloorY - .6, tz); // 塔頂面 Ø38，頂 43
+    const shaftR = (y) => 15.5 - 3.7 * y / 37;
+    instanced(new THREE.BoxGeometry(2.4, 30, 3.4), stone,
+      Array.from({ length: 8 }, (_, i) => {
+        const a = i / 8 * Math.PI * 2 + Math.PI / 8;
+        return { x: tx + Math.cos(a) * 14.6, y: 15, z: tz + Math.sin(a) * 14.6, ry: Math.PI / 2 - a };
+      })); // 八道扶壁
+    const tiers = eco ? 3 : 5, per = 10, slits = [];
+    for (let t = 0; t < tiers; t++) {
+      const y = 8 + t * 6.5;
+      for (let i = 0; i < per; i++) {
+        const a = (i + (t % 2) * .5) / per * Math.PI * 2, r = shaftR(y) + .05;
+        slits.push({ x: tx + Math.cos(a) * r, y, z: tz + Math.sin(a) * r, ry: Math.PI / 2 - a });
+      }
+    }
+    instanced(new THREE.BoxGeometry(.85, 2.3, .45), dark, slits); // 窗縫
+    add(new THREE.BoxGeometry(.8, 6.4, 4.6), dark, tx + shaftR(3.2) - .1, 3.2, tz); // 東向塔門（朝鬥技場）
+    instanced(new THREE.CylinderGeometry(.85, 1, 5, 10), stone,
+      Array.from({ length: 4 }, (_, k) => {
+        const a = Math.PI / 4 + k * Math.PI / 2;
+        return { x: tx + Math.cos(a) * 10.5, y: arenaFloorY + 2.5, z: tz + Math.sin(a) * 10.5 };
+      })); // 四石柱 43–48（top_z）
+    const moat = add(new THREE.RingGeometry(16.2, 18.1, seg + 12),
+      new THREE.MeshStandardMaterial({ color: 0x9fc6c9, roughness: .18, transparent: true, opacity: .8 }),
+      tx, arenaFloorY + .04, tz);
+    moat.rotation.x = -Math.PI / 2; // 滾燙淺水溝環（遠景只作水面環）
+    const railN = eco ? 24 : 40;
+    instanced(new THREE.CylinderGeometry(.07, .07, 1.15, 5), steel,
+      Array.from({ length: railN }, (_, i) => {
+        const a = i / railN * Math.PI * 2;
+        return { x: tx + Math.cos(a) * 18.55, y: arenaFloorY + .58, z: tz + Math.sin(a) * 18.55 };
+      })); // 護欄柱
+    add(new THREE.TorusGeometry(18.55, .07, 5, seg + 16), steel, tx, arenaFloorY + 1.15, tz)
+      .rotation.x = Math.PI / 2; // 護欄頂環
+  }
   // 骸骨草原：迷宮塔前巨型獸骨，肋骨拱成門框、頭骨半埋（遠景地標，零碰撞）
   const bone = new THREE.MeshStandardMaterial({ color: 0xe9e2cf, roughness: .95 });
+  const gy = (x, z) => (heightAt ? heightAt(x, z) : 0); // 骸骨原 y=0，該處地形實測 +3.4，整組埋地
   for (let i = 0; i < 6; i++) {
-    const rib = add(new THREE.TorusGeometry(9 - i * .7, .55, 6, 14, Math.PI), bone, -118 + i * 5.5, 0, -12 + i * 1.5);
+    const rx = -118 + i * 5.5, rz = -12 + i * 1.5;
+    const rib = add(new THREE.TorusGeometry(9 - i * .7, .55, 6, 14, Math.PI), bone, rx, gy(rx, rz), rz);
     rib.rotation.z = 0; rib.rotation.y = .5;
   }
-  add(new THREE.CylinderGeometry(.8, 1.1, 34, 7), bone, -104, 1.2, -4).rotation.z = Math.PI / 2.15; // 脊椎斜躺
-  add(new THREE.SphereGeometry(4.2, 10, 8), bone, -88, 1.6, 2).scale.set(1.35, .75, 1); // 頭骨半埋
-  add(new THREE.ConeGeometry(1.1, 7, 7), bone, -84, 3.4, -1).rotation.z = -.9; // 斷角
+  add(new THREE.CylinderGeometry(.8, 1.1, 34, 7), bone, -104, gy(-104, -4) + 1.2, -4).rotation.z = Math.PI / 2.15; // 脊椎斜躺
+  add(new THREE.SphereGeometry(4.2, 10, 8), bone, -88, gy(-88, 2) + 1.6, 2).scale.set(1.35, .75, 1); // 頭骨半埋
+  add(new THREE.ConeGeometry(1.1, 7, 7), bone, -84, gy(-84, -1) + 3.4, -1).rotation.z = -.9; // 斷角
   // 哈林樹宮：巨樹＋藍頂亭
   add(new THREE.CylinderGeometry(2.2, 3.6, 22, 8), trunk, -60, 11, -150);
   add(new THREE.SphereGeometry(15, 14, 10), green, -60, 30, -150).scale.y = .72;
   add(new THREE.ConeGeometry(6, 5, 8), cobalt, -60, 24, -138);
-  // 特里布拉村：白屋群＋藍頂
-  for (let i = 0; i < 9; i++) {
-    const x = -118 + (i % 3) * 11, z = -108 + Math.floor(i / 3) * 10;
-    add(new THREE.BoxGeometry(8, 5 + (i % 3), 7), white, x, 2.5, z);
-    add(new THREE.SphereGeometry(3.4, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), cobalt, x, 5 + (i % 3), z);
-  }
-  // 萊克西奧圓形主街區：環狀白屋＋中央藍圓頂
-  for (let i = 0; i < 14; i++) {
-    const a = i / 14 * Math.PI * 2;
-    add(new THREE.BoxGeometry(9, 7, 8), white, 128 + Math.cos(a) * 26, 3.5, -118 + Math.sin(a) * 26)
-      .rotation.y = -a;
-  }
-  add(new THREE.CylinderGeometry(9, 10, 12, 14), white, 128, 6, -118);
-  add(new THREE.SphereGeometry(9.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), cobalt, 128, 12, -118);
+  // 特里布拉村已由 tribula.js 實體村落取代（教堂/主巷/傳聞事件），
+  // 舊格狀白屋＋全藍頂遠景群移除，避免與真村重疊。
+  // 東北舊遠景聚落（中央藍圓頂＋14 棟藍頂白屋）已轉化為山路驛站
+  // 生活功能區（waystation.js：主屋休息／水井／補給棚／路牌／探索），
+  // 背景圓屋全數移除、改非建築景觀，此處不再建遠景屋群。
   // 草原丘陵遠景（北／西綠帶，補 biome 草原層次）
   for (const [x, z, r, h] of [[-40, -185, 70, 16], [70, -180, 80, 13], [-185, 30, 65, 14], [185, -40, 60, 11]]) {
     const hill = add(new THREE.SphereGeometry(r, 18, 10), green, x, -r + h, z);
     hill.scale.y = .5;
   }
-  // 遠景道路（視覺引導線，零碰撞）：西往迷宮塔／骸骨草原、東北往萊克西奧。
-  const roadMat = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 });
-  const edgeMat = new THREE.MeshStandardMaterial({ color: 0x8fae6d, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 });
-  const road = (x1, z1, x2, z2, wdt) => {
-    const len = Math.hypot(x2 - x1, z2 - z1), ang = Math.atan2(z2 - z1, x2 - x1);
-    for (const [w2, m, y] of [[wdt + 2.4, edgeMat, .015], [wdt, roadMat, .035]]) {
-      const p = add(new THREE.PlaneGeometry(len, w2), m, (x1 + x2) / 2, y, (z1 + z2) / 2);
-      p.rotation.set(-Math.PI / 2, 0, -ang); p.receiveShadow = true;
+  // 遠景連接線（map.yaml provisional，視覺引導、零碰撞）：西往迷宮塔、東北往萊克西奧。
+  // 舊版整條 y≈0 平面，東線被脊線埋深達 30m（2026-12-15 Node 實測）；
+  // 改分段薄板逐段讀 heightAt 貼地（含俯仰），兩層（路緣＋路面）各 1 個 InstancedMesh。
+  // 命名 provisional：lore 雙路線（順風南緣／逆風經特里布拉）石板在 terrain.js ROUTES，
+  // 與此遠景線同名不同段，待 map.yaml 定版再統一；兩套皆不可達、無碰撞。
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 1 });
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0x8fae6d, roughness: 1 });
+  const groundAt = (x, z) => (heightAt ? heightAt(x, z) : 0);
+  const roadSegs = [];
+  for (const [x1, z1, x2, z2] of [[-40, -14, -134, -29]]) { // 東線已由之字山路實體取代，只留西往迷宮塔
+    const steps = Math.max(4, Math.round(Math.hypot(x2 - x1, z2 - z1) / 7));
+    for (let i = 0; i < steps; i++) {
+      const ax = x1 + (x2 - x1) * i / steps, az = z1 + (z2 - z1) * i / steps;
+      const bx = x1 + (x2 - x1) * (i + 1) / steps, bz = z1 + (z2 - z1) * (i + 1) / steps;
+      const ay = groundAt(ax, az), by = groundAt(bx, bz);
+      const horiz = Math.hypot(bx - ax, bz - az);
+      roadSegs.push({
+        x: (ax + bx) / 2, y: (ay + by) / 2, z: (az + bz) / 2,
+        len: Math.hypot(horiz, by - ay) + .3,
+        ry: -Math.atan2(bz - az, bx - ax), rz: Math.atan2(by - ay, horiz),
+      });
     }
-  };
-  road(-40, -14, -136, -29, 7);   // 逆風之路（西）
-  road(40, -34, 110, -100, 7);    // 順風之路（東北）
+  }
+  dummy.rotation.order = 'YXZ';
+  for (const [wdt, mat, lift] of [[9.4, edgeMat, .05], [7, roadMat, .11]]) {
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, .1, 1), mat, roadSegs.length);
+    roadSegs.forEach((s, i) => {
+      dummy.position.set(s.x, s.y + lift, s.z);
+      dummy.rotation.set(0, s.ry, s.rz);
+      dummy.scale.set(s.len, 1, wdt);
+      dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
+    });
+    im.receiveShadow = true; g.add(im);
+  }
+  dummy.rotation.order = 'XYZ';
   return g;
 }

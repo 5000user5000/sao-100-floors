@@ -1,0 +1,57 @@
+{
+  "$schema": "../sky-preset.schema.json",
+  "id": "floor-055",
+  "floor": 55,
+  "sample": true,
+  "name": {
+    "zh": "第 55 層・鉛灰飄雪",
+    "en": "Floor 55 · Lead-grey snowfall"
+  },
+  "notes": "Act VI: low lead-grey overcast and steady snow over the western snowfield (this sample takes only the floor's west_snow weather). The dome's projector panels and exposed girders are clearly visible (steel visibility 50%). Ceiling 360 m.",
+  "dome": {
+    "heightM": 360,
+    "seams": 0.42
+  },
+  "atmosphere": {
+    "turbidity": 3.5,
+    "rayleigh": 0.8,
+    "exposure": 0.9,
+    "tint": "#e6ebf2",
+    "gradient": {
+      "mix": 0.55,
+      "day": {
+        "zenith": "#8e959e",
+        "horizon": "#c3c8cd"
+      },
+      "dusk": {
+        "zenith": "#4d4c56",
+        "horizon": "#8a7e7c"
+      },
+      "night": {
+        "zenith": "#0c0f15",
+        "horizon": "#1b1f27"
+      }
+    }
+  },
+  "fog": {
+    "color": null,
+    "density": 0.0022,
+    "horizonHaze": 0.85
+  },
+  "clouds": {
+    "coverage": 0.93,
+    "density": 1.4,
+    "speed": 1.6,
+    "altitudeM": 900,
+    "windDeg": 250,
+    "color": "#dfe3e8"
+  },
+  "weather": {
+    "type": "snow",
+    "intensity": 0.75
+  },
+  "stars": {
+    "brightness": 0.6,
+    "milkyWay": 0.3
+  }
+}

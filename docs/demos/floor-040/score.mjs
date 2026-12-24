@@ -41,6 +41,13 @@ export function notesAt(zone,index,phase=1,rest=false){
   return notes;
 }
 
+// Floor 040 synthesizes its own effects. Do not preload Floor 001's
+// optional, document-relative Ogg bank in the browser or offline bundle.
+export function proceduralAudio(engine){
+  if(engine.bgm?.trackUrls)engine.bgm.trackUrls={};
+  if(engine.sfx)engine.sfx={attach(){},preloadGroup(){},play(){return false}};
+  return engine;
+}
 export class Score{
   constructor(){
     this.zone='town';this.phase=1;this.rest=false;this.lastStep=0;
@@ -104,11 +111,11 @@ export class Score{
     if(!this.on||!this.ctx||distance>=10)return;
     const now=this.ctx.currentTime;
     if(now<(this.nextCall||0))return;
-    const wolf=kind===2;
+    const kobold=kind===2;
     const gain=(1-distance/10)*.18;
-    this.rumble(wolf?390:244,gain,wolf?.58:.31);
-    if(!wolf)this.rumble(135,gain*.62,.42);
-    this.nextCall=now+(wolf?7:5);
+    this.rumble(kobold?390:244,gain,kobold?.58:.31);
+    if(!kobold)this.rumble(135,gain*.62,.42);
+    this.nextCall=now+(kobold?7:5);
   }
   footstep(walking){
     if(!walking||!this.on||!this.ctx||this.ctx.currentTime<this.lastStep+.31)return;

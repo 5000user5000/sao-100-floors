@@ -4,9 +4,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '23 0,6,12,18 * * *'
 
 permissions:
-  contents: read
+  contents: write
+  actions: read
+  discussions: read
   pages: write
   id-token: write
   pull-requests: write
@@ -14,10 +18,11 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   build-and-deploy:
+    if: github.repository == 'waterdolphinkiller/sao-100-floors' && github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -25,8 +30,92 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Verify scoring and publishing rules
+        run: node --test tools/ledger/score.test.mjs tools/ledger/publish.test.mjs
+
+      # 永久快照保存於獨立的 ledger-snapshots orphan 分支，避免 actions/cache 7 天失效或工具更新時遺失歷史。
+      - name: Restore immutable weekly snapshots
+        id: snap-restore
+        run: |
+          mkdir -p ledger-snapshots
+          if git rev-parse --verify --quiet refs/remotes/origin/ledger-snapshots >/dev/null; then
+            git archive refs/remotes/origin/ledger-snapshots | tar -x -C ledger-snapshots
+            echo "source=branch" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --heads origin ledger-snapshots >/dev/null 2>&1; then
+            git fetch --no-tags origin ledger-snapshots
+            git archive FETCH_HEAD | tar -x -C ledger-snapshots
+            echo "source=branch" >> "$GITHUB_OUTPUT"
+          else
+            echo "source=bootstrap" >> "$GITHUB_OUTPUT"
+          fi
+          ls -la ledger-snapshots
+
+      # 普通推送沿用最近快照。排程、手動執行或工具變更時重新採集。
+      - name: Restore last published leaderboard build
+        id: previous
+        uses: actions/cache/restore@v4
+        with:
+          path: ledger-report
+          key: ledger-${{ hashFiles('tools/ledger/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ledger-${{ hashFiles('tools/ledger/**') }}-
+
+      - name: Refresh builder leaderboard
+        id: refresh
+        if: github.event_name != 'push' || !steps.previous.outputs.cache-matched-key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/ledger/run.mjs ledger-report --docs docs --snapshots ledger-snapshots
+
+      - name: Include leaderboard in the site
+        id: lb-meta
+        run: |
+          test -s ledger-report/index.html
+          test -s ledger-report/index.md
+          test -s ledger-report/scoring.html
+          test -s ledger-report/ledger.json
+          test -s ledger-report/ledger.slim.json
+          test -s ledger-report/summary.json
+          test -s ledger-report/meta.json
+          rm -rf docs/leaderboard
+          mkdir -p docs/leaderboard
+          cp -r ledger-report/. docs/leaderboard/
+          node -e "const m=require('./ledger-report/meta.json'); console.log('Leaderboard',m.asOf,m.head,m.currentWeek,'hash='+m.contentHash,'lastmod='+m.contentLastMod,'snapChanged='+m.snapshotChanged,'top10='+m.top10.length); require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT,'snapshot_changed='+String(Boolean(m.snapshotChanged))+'\n')"
+
+      - name: Persist weekly snapshots to ledger-snapshots branch
+        if: steps.refresh.outcome == 'success' && steps.lb-meta.outputs.snapshot_changed == 'true'
+        run: |
+          TMP_SNAP=$(mktemp -d)
+          cp -r ledger-snapshots/. "$TMP_SNAP/"
+          cd "$TMP_SNAP"
+          git init -b ledger-snapshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(leaderboard): update weekly snapshots ($(date -u +%Y-%m-%d))"
+            git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+            git push --force origin ledger-snapshots
+          fi
+          rm -rf "$TMP_SNAP"
+
+      - name: Cache refreshed leaderboard
+        if: steps.refresh.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: ledger-report
+          key: ${{ steps.previous.outputs.cache-primary-key }}
 
       - name: Detect associated merged PR for this commit
+        if: github.event_name == 'push'
         id: merged-pr
         uses: actions/github-script@v7
         with:
@@ -69,14 +158,21 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Sync 100-floor data, Monument of Builders, and SVG Player Cards
+      - name: Sync 100-floor data, Monument of Builders, SVG Player Cards, and SEO/GEO files
         env:
           MERGED_PR_AUTHOR: ${{ steps.merged-pr.outputs.pr_author }}
           MERGED_PR_AUTHORS: ${{ steps.authors.outputs.list }}
         run: |
           python scripts/build_site_data.py
+          python scripts/build_sky_dome_heights.py
           python scripts/sync_builders.py
           python scripts/generate_player_cards.py
+          python scripts/enrich_demos_seo.py
+          python scripts/build_encyclopedia_and_weekly.py
+          python scripts/build_seo_files.py
+          python scripts/test_build_seo_files.py
+          mkdir -p docs/media
+          cp .github/sao-100-floors-trailer.mp4 .github/sao-100-floors-trailer.webp docs/media/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -86,12 +182,37 @@ jobs:
         with:
           path: docs
 
+      - name: Wait for Pages artifact indexing
+        uses: actions/github-script@v7
+        with:
+          script: |
+            for (let attempt = 1; attempt <= 10; attempt++) {
+              const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                run_id: context.runId,
+              });
+              const ready = (data.artifacts || []).find(a => a.name === 'github-pages' && !a.expired);
+              if (ready) {
+                core.info(`github-pages artifact indexed on attempt ${attempt} (id=${ready.id}, size=${ready.size_in_bytes})`);
+                return;
+              }
+              core.info(`Waiting for github-pages artifact metadata (attempt ${attempt}/10)...`);
+              await new Promise(r => setTimeout(r, 3000));
+            }
+            core.warning('Proceeding to deploy-pages after artifact poll timeout');
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
 
+      - name: Notify IndexNow for recently updated URLs
+        if: github.event_name == 'push' || github.event_name == 'schedule'
+        continue-on-error: true
+        run: python scripts/ping_indexnow.py --max-age-days 2
+
       - name: Auto-deliver live SAO Player Card to merged PR
-        if: steps.merged-pr.outputs.pr_number != ''
+        if: github.event_name == 'push' && steps.merged-pr.outputs.pr_number != ''
         uses: actions/github-script@v7
         with:
           script: |

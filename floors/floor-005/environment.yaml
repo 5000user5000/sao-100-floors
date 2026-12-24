@@ -1,0 +1,285 @@
+# 第 5 層全感官環境規格（Floor 5 Sensory Environment Spec v1.0，自評待核驗）
+# 本層是一只「活的培養皿」：地下遺跡被菌絲網路覆蓋，菌毯依 360 分鐘週期退縮／蔓延／盛放／噴孢。
+# 兩套時鐘並行：① lighting.dome_cycle_24h（人工天穹日夜，3D 端由全塔共用天空預設 docs/shared/sky/presets/floor-005.json 驅動）② mycelium_front.phases（菌毯擴散週期，引擎會當成額外環境週期讀取）
+# 無魔法：所有「發光、噴霧、生長」都由菌類生物學、濕度、通風與劍技／結晶道具解釋。
+# 尺度分層：上方為全層（直徑 9.6 km）規格目標；文末 demo_implementation 並列 3D Demo v0.7 亮度與各區霧密度實作值。
+floor: 5
+zone_id: "floor-005-karluin-petri-ruins"
+zone_name: "卡爾路因無菌圈與周邊菌毯遺跡（地下遺跡與遺物之都）"
+human_curator: "@Dawnowo1101"
+ai_assisted: true
+ai_role: "AI 協助整理五感參數、菌毯週期與玩法連動數值，經層主審校；概念與數值取捨由層主決定"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.8   # 大坑底部略高於樓層平均
+  air_density_kg_m3: 1.23
+
+climate:
+  base_temp_c:
+    day: 19.0      # 城外菌毯區；無菌圈內另見 microclimates
+    night: 14.0
+  humidity_percent: 88   # 城外基準；無菌圈內為 28，見 microclimates.sterile_ring
+  wind:
+    dominant_direction: "S"
+    speed_m_s_range: [0.2, 2.5]
+    gust_character: "大坑與遺跡走廊幾乎不通風，只有從挖掘場深處往上拱的暖濕氣流，帶著土腥與酵母味；風一停，孢子霧就沉在腰高處不散"
+  weather_cycle:
+    - state: "damp_mist"
+      probability: 0.35
+    - state: "clear"
+      probability: 0.30
+    - state: "spore_haze"
+      probability: 0.20
+    - state: "condensation_drip"
+      probability: 0.10
+    - state: "dry_draft"
+      probability: 0.05
+
+microclimates:
+  sterile_ring:            # 無菌圈（主城核心）
+    temp_c: 22.0
+    humidity_percent: 28
+    note: "石灰牆、熏蒸門與常年燒著的乾燥窯爐把濕氣擋在圈外；空氣乾、靜、微帶硫磺與石灰粉味"
+  outer_wet_quarter:       # 外溼區（無菌圈外牆至大坑邊）
+    temp_c: 18.0
+    humidity_percent: 84
+  glow_mat_belt:           # 螢光菌毯外環
+    temp_c: 17.0
+    humidity_percent: 90
+  spore_fog_maze:          # 孢子霧迷宮
+    temp_c: 16.0
+    humidity_percent: 95
+  relic_dig_field:         # 遺物挖掘場（每深一層位 +2.5°C、+1.5% 濕度）
+    temp_c: 20.0
+    humidity_percent: 86
+
+# 共用天空 v0.2 預設：docs/shared/sky/presets/floor-005.json（已登記於 docs/shared/sky/presets/index.json）
+# - 天幕遮擋（dome.areas，heightM: 360）：半徑 150–4750 m 環帶設為 blocked（地下遺跡岩頂與第 6 層底盤遮蔽天空），主要光源維持螢光菌毯生物發光與無菌圈燈火；
+#   僅於無菌圈轉移門天井（[0, 0]，半徑 150 m）與卡爾路因大坑開口（[0, 1500]，半徑 700 m，對應 map.yaml karluin_basin x=0, y=-1500 轉 Three.js -z=北）設為 projection，
+#   使現實時間同步（JST）、真實月相、星空與流星雨只在開口處抬頭可見。
+# - 孢子霧覆寫：preset 採冷藍綠霧色 #1b3d42、基準密度 0.0055 + weather fog 0.4（有效 0.0071）作為潮濕遺跡基準；
+#   孢子霧迷宮內依下方 mycelium_front.phases（退縮 22 m／蔓延 14 m／盛放 9 m／噴孢 5 m）由本層區域邏輯動態加密，無菌圈內（濕度 28%）則局部降霧。
+lighting:
+  sky_dome_ceiling_height_m: 360
+  sunlight_kelvin_noon: 5400
+  sunset_kelvin: 2800
+  night_ambient_source: "螢光菌毯的冷藍綠生物發光為主，無菌圈街燈與窯爐為暖橘；大部分地下遺跡區受天幕結構遮擋而無月無星、夜間像沉在水底，僅無菌圈天井與卡爾路因大坑開口處抬頭可見共用天空（現實時間同步、月相、星空與流星雨）"
+  steel_castle_visibility: "約 10%。挖掘場最深層位（約 -150 m 以下）會挖到整面鉚接鋼梁——本層的地基，也是上一層的天花板；其餘地區只在大坑邊緣抬頭時，偶爾看見天穹裂口後的巨柱陰影"
+  dome_cycle_24h:
+    - phase: "morning"
+      name_zh: "晨"
+      duration_min: 180
+      kelvin_range: [2800, 4600]
+      temp_c_range: [14.0, 19.0]
+      note: "天穹微亮，菌毯發光漸弱；晨間濕氣最重，孢子霧貼地，無菌圈熏蒸門前排隊的人最多"
+      glow_mat_luminance: "medium_fading"
+    - phase: "noon"
+      name_zh: "晝"
+      duration_min: 480
+      kelvin_range: [4600, 5400]
+      temp_c_range: [19.0, 19.0]
+      note: "光線從大坑邊緣斜切進來，坑底仍是半陰影；菌毯發光被日光蓋過，採集反而容易看清形狀"
+      glow_mat_luminance: "low"
+    - phase: "evening"
+      name_zh: "暮"
+      duration_min: 180
+      kelvin_range: [5400, 2800]
+      temp_c_range: [19.0, 14.0]
+      note: "天穹轉暖，菌毯開始亮起；暮色加上蔓延期是外環採集的黃金一小時，也是迷路最多的一小時"
+      glow_mat_luminance: "medium_rising"
+    - phase: "night"
+      name_zh: "夜"
+      duration_min: 600
+      kelvin_range: [2800, 2800]
+      temp_c_range: [14.0, 14.0]
+      note: "全層靠菌毯發光照明；外環像一整面鋪開的冷藍燈海，採集收益最高，視野反而最好；孢子霧迷宮則因光被霧吃掉而能見度最低"
+      glow_mat_luminance: "high"
+
+# 第二套時鐘：菌毯擴散週期（共 360 分鐘；引擎 discover_cycles 會讀 phase + duration_min，其餘欄位當時段額外參數）
+mycelium_front:
+  description: "菌毯在四個階段間循環。退縮期是推進與採集的窗口；盛放與噴孢期是撤退與守城的時間。抑制劑與消毒結晶可局部扭轉，但無法取消週期。"
+  phases:
+    - phase: "receded"
+      name_zh: "退縮期"
+      duration_min: 100
+      note: "菌毯縮回岩縫與地下，通道露出原本的石板；怪物密度最低，是開路與挖掘的黃金窗口"
+      mat_coverage_percent: [8, 20]
+      spore_fog_visibility_m: 22
+      contamination_gain_per_min: 1
+      spawn_multiplier: 0.8
+    - phase: "creeping"
+      name_zh: "蔓延期"
+      duration_min: 140
+      note: "白色絲狀體沿牆與地面爬行，肉眼可見前緣推進；窄道逐漸變成軟泥般的菌毯走廊，移動變慢"
+      mat_coverage_percent: [20, 55]
+      spore_fog_visibility_m: 14
+      contamination_gain_per_min: 3
+      spawn_multiplier: 1.0
+    - phase: "bloom"
+      name_zh: "盛放期"
+      duration_min: 80
+      note: "菌毯長出大量子實體，外環亮得刺眼；通道被完全堵死，覆毯區怪物數量與攻擊欲望最高"
+      mat_coverage_percent: [55, 80]
+      spore_fog_visibility_m: 9
+      contamination_gain_per_min: 5
+      spawn_multiplier: 1.4
+    - phase: "sporing"
+      name_zh: "噴孢期"
+      duration_min: 40
+      note: "子實體集中釋放孢子，孢子霧濃到伸手難見五指；無面罩者汙染度飆升，之後菌毯一口氣退回退縮期"
+      mat_coverage_percent: [80, 60]
+      spore_fog_visibility_m: 5
+      contamination_gain_per_min: 9
+      spawn_multiplier: 1.1
+
+sensory_details:
+  olfactory_scents:
+    - source: "無菌圈熏蒸門"
+      intensity: 0.6
+      note: "硫磺、生石灰粉與煮過的醋；刺鼻但乾淨，嗅覺一進門就被重置，像剛洗過一遍的鼻腔"
+    - source: "城外螢光菌毯"
+      intensity: 0.8
+      note: "雨後泥土的腥甜（土臭素）混著發酵麥糊的酵母味；夜間發光強時多一絲像濕紙板的涼味"
+    - source: "孢子霧迷宮"
+      intensity: 0.9
+      note: "悶在石室裡的腐木與蘑菇傘褶味，吸氣時喉嚨後方有輕微的粉塵感，久了有金屬般的甜味"
+    - source: "遺物挖掘場"
+      intensity: 0.7
+      note: "剛翻開的濕黏土、鐵鏽與燃燒的獸脂燈煙；越深越像打開一口封了很久的陶甕"
+    - source: "培養槽大廳"
+      intensity: 0.5
+      note: "溫熱的穀物培養液、酒糟與消毒用醋混合的酸甜味；槽邊空氣暖得像烤箱剛關火"
+  tactile_surfaces:
+    - material: "無菌圈白灰石板"
+      friction: 0.78
+      temperature_feel: "乾燥微涼，赤手摸去會吸走手心水分；牆面粗糙帶粉"
+      footstep_feedback: "乾脆輕響，靴底不黏；圈內鋪了氈毯的走道腳步幾乎無聲"
+    - material: "螢光菌毯（活體）"
+      friction: 0.38
+      temperature_feel: "溫涼濕潤，像踩在厚苔與濕棉被之間；表面微微回彈"
+      footstep_feedback: "每一步都有悶悶的『噗』聲並陷下約三公分，抬腳時帶起細絲；蔓延期之後會黏鞋"
+    - material: "遺跡濕石階"
+      friction: 0.52
+      temperature_feel: "冰涼，掛著一層水膜與菌膜"
+      footstep_feedback: "濕滑，靴釘會刮出短促的刺聲；菌膜覆蓋處容易打滑"
+    - material: "挖掘場黏土層"
+      friction: 0.44
+      temperature_feel: "越往下越溫熱，黏在手甲與武器握把上"
+      footstep_feedback: "沉悶的吸附聲，拔腳需要一點力；雨後與噴孢期會形成泥窪"
+    - material: "遺物銅鏽地磚"
+      friction: 0.6
+      temperature_feel: "冷硬帶金屬寒意"
+      footstep_feedback: "清脆帶回音，磚縫裡常有細菌絲鑽出，踩上去有輕微的爆裂聲"
+  soundscape_layers:
+    ambient_bed: "無菌圈外是一層低沉的滴水與菌毯膨脹的輕微『啵啵』聲，像遠處有人在慢慢煮粥；圈內則被石灰牆吸成近乎安靜的背景"
+    midground_events:
+      - "挖掘者敲擊岩層的節奏鎬聲從大坑深處一層層傳上來，音調隨深度降低"
+      - "無菌圈熏蒸門開關時的銅鈴與蒸氣嘶響"
+      - "培養槽泵送培養液的咕嚕聲與藥劑師核對時間的低語"
+      - "孢子霧中看不見的子實體炸裂聲，像遠處踩碎乾燥的豆莢"
+      - "遺跡深處不知名的長音，像巨大肺葉的一次緩慢呼吸（伏筆：Boss 房）"
+    spatial_acoustics: "無菌圈內聲音被石灰與氈毯吸收，說話超過正常音量會有人皺眉；城外霧中聲音被濕氣吞掉，十公尺外就像隔著棉被，方向感極差；挖掘場坑壁會把鎬聲反射成延遲的回聲"
+
+# 玩法連動（與 README、design-spec.yaml、boss.md 共用同一套數字；全為 v0.1 暫定值）
+gameplay_modifiers:
+  contamination:
+    scale: [0, 100]
+    gain_basis: "每分鐘增量 = mycelium_front.phases[*].contamination_gain_per_min × 區域係數（外環 1.0／霧迷宮 1.6／挖掘場 0.8／無菌圈 0）"
+    mitigation:
+      mask_filter_reduction: 0.70      # 濾孔面罩減免
+      sterilizer_crystal_instant: -30  # 消毒結晶立即降低
+      sterile_ring_decay_per_min: -10  # 位於無菌圈每分鐘衰減
+    thresholds:
+      - level: "30-59"
+        note: "視野邊緣出現細小光點與耳鳴；體力恢復 -20%（警告階段）"
+      - level: "60-89"
+        note: "索敵距離 -25%，劍技前搖手感變鈍，偶發『孢子幻聽』（物理耳鳴，非魔法）"
+      - level: "90-99"
+        note: "移動速度 -20%，每 10 秒體力 -3%"
+      - level: "100"
+        note: "汙染昏厥：被無菌圈衛兵拖回主城，扣 Col 罰款與 15 分鐘藥劑師觀察期；本身不直接致死"
+  mat_terrain:
+    move_speed_modifier_on_mat: -0.25
+    friction_on_mat: 0.38
+    note: "盛放期覆毯區 -40%；用刮刀或抑制劑清過的地面恢復正常"
+  dig_depth:
+    stratum_depth_m: [0, 30, 70, 120, 180]   # D1–D4 層位邊界
+    spawn_multiplier_by_stratum: [1.0, 1.4, 1.9, 2.6]
+    elite_rate_by_stratum: [0.05, 0.12, 0.22, 0.35]
+    dig_noise_aggro_radius_m: [12, 18, 26, 38]
+    note: "挖得越深刷怪越多、菁英越多、挖掘噪音引怪越遠；D4 為選配高難度區，不影響主線"
+  sterile_ring:
+    safe_zone: true
+    rules: ["圈內不得開啟培養槽以外的菌種容器", "高聲喧嘩由衛兵口頭提醒", "進出須通過熏蒸門（約 40 秒）"]
+
+# 讓任務旗標改變環境的掛鉤（旗標定義見 quests/ 與 quests/world-flags.yaml）
+world_flag_hooks:
+  flag_f005_north_pass_opened: "外環北隘口露出石板路，北側菌毯聲景減弱，商人可通行"
+  flag_f005_maze_west_corridor_opened: "孢子霧迷宮西廊能見度 +4 m，噴孢期仍會再度封閉"
+  flag_f005_water_dispute_side_burn: "外溼區北坡出現焦黑條帶與灰燼市集；城內煙味上升，聲景多了清灰的刮擦聲"
+  flag_f005_water_dispute_side_dig: "城內街口出現菌根支撐梁與發光綠藤；挖掘者街區燈火通明，藥劑師區氣氛緊繃"
+  flag_f005_monolith_pressed: "登出石碑底座多一圈被磨亮的鞋印，碑守的申請簿多一行簽名"
+  flag_f005_mycelia_cleared: "遺跡心室菌牆退為乾縮的菌殼，通往上層的迷宮塔門廳首次保持乾燥"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Demo 實作環境參數（規格目標 vs Demo 實作並列對照，來源：docs/demos/floor-005/ v0.7）
+# ─────────────────────────────────────────────────────────────────────────────
+demo_implementation:
+  source: "docs/demos/floor-005/ (world.js, labyrinth.js)"
+  demo_version: "v0.7"
+  scale_relation: "上方 climate／microclimates／lighting／mycelium_front 為全層（直徑 9.6 km）敘事與規格目標；本段記錄 3D Demo 切片（大世界 467 m 長軸＋獨立迷宮與 Boss 房，全程 785.1 m）的 v0.7 渲染亮度與各區指數霧（FogExp2）實作基準值，不覆寫全層規格目標。"
+
+  lighting_comparison:
+    spec_target:
+      sky_preset: "docs/shared/sky/presets/floor-005.json（無菌圈天井與大坑開口可見天穹，其餘地下遺跡以螢光菌毯冷藍綠自發光與無菌圈暖燈為主）"
+      base_fog_density_preset: 0.0055
+      effective_fog_density_preset: 0.0071
+    demo_implementation:
+      tone_mapping_exposure: 1.28
+      hemisphere_light: { sky_color: "#2a6a72", ground_color: "#16333a", intensity: 1.0 }
+      directional_light: { color: "#458b94", intensity: 0.40 }
+
+  zone_fog_comparison:   # Three.js FogExp2 各區實作值（對照上方 microclimates／mycelium_front 規格目標）
+    - zone: "plaza"
+      name_zh: "無菌圈・轉移門廣場"
+      spec_target: "濕度 28%，局部降霧以保持乾燥清晰視野"
+      demo_fog_color: "#d5dcd7"
+      demo_fog_density: 0.0028
+      demo_visibility_m: 92
+    - zone: "gate"
+      name_zh: "北熏蒸門・消毒氣室"
+      spec_target: "硫磺蒸氣與消毒氣室過渡霧層"
+      demo_fog_color: "#7a9a98"
+      demo_fog_density: 0.036
+      demo_visibility_m: 28
+    - zone: "belt"
+      name_zh: "螢光菌毯外環・北段遺跡（菌毯帶）"
+      spec_target: "外環冷藍綠霧 #1b3d42（基準 preset 0.0055／有效 0.0071，隨菌毯週期加密）"
+      demo_fog_color: "#1b3d42"
+      demo_fog_density: 0.033
+      demo_visibility_m: 23
+    - zone: "excavation"
+      name_zh: "遺跡挖掘場"
+      spec_target: "碎石粉塵與濕黏土氣流，能見度略優於菌毯深帶"
+      demo_fog_color: "#1e3c40"
+      demo_fog_density: 0.031
+      demo_visibility_m: 26
+    - zone: "excavation_west"
+      name_zh: "西側遺跡挖掘區"
+      spec_target: "外環支線挖掘坑，接近菌毯帶霧度"
+      demo_fog_color: "#1a3840"
+      demo_fog_density: 0.033
+      demo_visibility_m: 24
+    - zone: "maze"
+      name_zh: "迷宮・入口層與菌母巢道"
+      spec_target: "孢子霧迷宮依菌毯週期能見度 22 m／14 m／9 m／5 m"
+      demo_fog_color: "#0f2529"
+      demo_fog_density: 0.066
+      demo_visibility_m: 15
+    - zone: "boss_room"
+      name_zh: "菌母之室・深巢競技場（Boss 房）"
+      spec_target: "遺跡心室開闊空間，保留深層孢子氣壓且視野略清於迷宮窄道"
+      demo_fog_color: "#10272c"
+      demo_fog_density: 0.040
+      demo_visibility_m: 22

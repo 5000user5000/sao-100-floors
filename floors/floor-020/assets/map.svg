@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1040" viewBox="0 0 1000 1040" role="img" aria-label="第20層太陽平原與古石陣拓撲地圖">
+<title>第 20 層：太陽平原與古石陣 — 拓撲地圖（直徑 8.1 km）</title>
+<desc>影鐘鎮西北、子午營正北、砂光村西南、古石陣居中、校準石門與迷宮塔在東。影子即地圖與時鐘：晨影長影向西、昏影長影向東。</desc>
+<rect width="1000" height="1040" fill="#f7efdc"/>
+<text x="500" y="42" text-anchor="middle" font-size="30" font-weight="bold" fill="#3a2f1d" font-family="sans-serif">第 20 層：太陽平原與古石陣</text>
+<text x="500" y="70" text-anchor="middle" font-size="16" fill="#6b5b3e" font-family="sans-serif">整層是一座巨型日晷 — 影子同時是地圖與時鐘（120 分鐘循環）</text>
+<!-- floor disc diameter 8.1km -->
+<circle cx="500" cy="520" r="446" fill="#f2dfae" stroke="#8a7a5c" stroke-width="3"/>
+<circle cx="500" cy="520" r="446" fill="none" stroke="#b8a67e" stroke-width="10" stroke-dasharray="4 10" opacity="0.6"/>
+<text x="500" y="952" text-anchor="middle" font-size="14" fill="#6b5b3e" font-family="sans-serif">樓層外緣鋼鐵護欄（直徑 8.1 km・鋼鐵可見度約 20%）</text>
+<!-- golden plain -->
+<ellipse cx="500" cy="520" rx="360" ry="330" fill="#ecd28a" opacity="0.55"/>
+<text x="500" y="800" text-anchor="middle" font-size="16" fill="#8a6d1f" font-family="sans-serif">金穗草原（路是影子：跟著巨石長影走）</text>
+<!-- shadow corridors -->
+<path d="M 500 520 L 170 460 L 170 530 Z" fill="#5c6b8a" opacity="0.28"/>
+<text x="300" y="470" font-size="14" fill="#3d4a66" font-family="sans-serif">晨影長影向西（25 分）</text>
+<path d="M 500 520 L 840 510 L 840 580 Z" fill="#a85b2a" opacity="0.25"/>
+<text x="640" y="590" font-size="14" fill="#7a3d16" font-family="sans-serif">昏影長影向東（25 分）→ 石門窗口</text>
+<!-- routes -->
+<path d="M 274 746 L 298 318 L 500 520 L 841 520" fill="none" stroke="#8a5a2b" stroke-width="3" stroke-dasharray="8 6"/>
+<path d="M 500 311 L 500 520" fill="none" stroke="#8a5a2b" stroke-width="3" stroke-dasharray="8 6"/>
+<text x="205" y="540" font-size="13" fill="#8a5a2b" font-family="sans-serif" transform="rotate(-84 205 540)">影線大道</text>
+<!-- stone array -->
+<circle cx="500" cy="520" r="88" fill="none" stroke="#8a7a5c" stroke-width="2" stroke-dasharray="5 5"/>
+<rect x="583" y="512" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="580" y="535" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="571" y="556" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="557" y="574" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="539" y="588" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="518" y="597" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="495" y="600" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="472" y="597" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="451" y="588" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="433" y="574" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="419" y="556" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="410" y="535" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="407" y="512" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="410" y="489" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="419" y="468" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="433" y="450" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="451" y="436" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="472" y="427" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="495" y="424" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="518" y="427" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="539" y="436" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="557" y="450" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="571" y="468" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/><rect x="580" y="489" width="10" height="16" rx="2" fill="#8a7a5c" stroke="#5c4f38"/>
+<circle cx="500" cy="520" r="13" fill="#4a4a52" stroke="#22222a" stroke-width="3"/>
+<text x="500" y="554" text-anchor="middle" font-size="17" font-weight="bold" fill="#3a2f1d" font-family="sans-serif">古石陣・晷針鋼柱</text>
+<text x="500" y="574" text-anchor="middle" font-size="13" fill="#6b5b3e" font-family="sans-serif">24 根巨石環列（半徑約 800 m）・夜幕：晷針維修夾層</text>
+<circle cx="500" cy="311" r="13" fill="#2e6f8e" stroke="#fff8ea" stroke-width="3"/>
+<text x="500" y="291" text-anchor="middle" font-size="19" font-weight="bold" fill="#3a2f1d" font-family="sans-serif">子午營</text>
+<text x="500" y="345" text-anchor="middle" font-size="13" fill="#6b5b3e" font-family="sans-serif">石陣正北 1.9 km</text>
+<circle cx="298" cy="318" r="13" fill="#b3541e" stroke="#fff8ea" stroke-width="3"/>
+<text x="282" y="298" text-anchor="end" font-size="19" font-weight="bold" fill="#3a2f1d" font-family="sans-serif">影鐘鎮</text>
+<text x="282" y="352" text-anchor="end" font-size="13" fill="#6b5b3e" font-family="sans-serif">西北 2.6 km・主城</text>
+<circle cx="274" cy="746" r="13" fill="#c19a00" stroke="#fff8ea" stroke-width="3"/>
+<text x="274" y="726" text-anchor="middle" font-size="19" font-weight="bold" fill="#3a2f1d" font-family="sans-serif">砂光村</text>
+<text x="274" y="780" text-anchor="middle" font-size="13" fill="#6b5b3e" font-family="sans-serif">西南 2.9 km</text>
+<circle cx="672" cy="348" r="13" fill="#666666" stroke="#fff8ea" stroke-width="3"/>
+<text x="672" y="328" text-anchor="middle" font-size="19" font-weight="bold" fill="#3a2f1d" font-family="sans-serif">風蝕精鋼露頭</text>
+<text x="672" y="382" text-anchor="middle" font-size="13" fill="#6b5b3e" font-family="sans-serif">東北 2.2 km</text>
+<circle cx="841" cy="520" r="13" fill="#7a3b69" stroke="#fff8ea" stroke-width="3"/>
+<text x="825" y="500" text-anchor="end" font-size="19" font-weight="bold" fill="#3a2f1d" font-family="sans-serif">校準石門</text>
+<text x="825" y="554" text-anchor="end" font-size="13" fill="#6b5b3e" font-family="sans-serif">東 3.1 km（3.1, 0.0）・昏影窗口約6分鐘</text>
+<rect x="876" y="497" width="28" height="46" fill="#7a3b69" stroke="#4a2340" stroke-width="2"/>
+<path d="M 872 497 L 890 475 L 908 497 Z" fill="#4a2340"/>
+<text x="890" y="462" text-anchor="middle" font-size="17" font-weight="bold" fill="#3a2f1d" font-family="sans-serif">迷宮塔</text>
+<text x="890" y="566" text-anchor="middle" font-size="13" fill="#6b5b3e" font-family="sans-serif">Boss：守晷者（5 血條）</text>
+<!-- north arrow -->
+<g transform="translate(925,120)"><path d="M0,-42 L13,18 L0,6 L-13,18 Z" fill="#3a2f1d"/><text y="-52" text-anchor="middle" font-size="22" font-weight="bold" fill="#3a2f1d" font-family="sans-serif">北</text></g>
+<!-- scale bar 1km -->
+<g transform="translate(70,985)" font-family="sans-serif"><rect width="110" height="9" fill="#3a2f1d"/><rect x="110" width="110" height="9" fill="#fff8ea" stroke="#3a2f1d"/><text y="-8" font-size="13" fill="#3a2f1d">0</text><text x="110" y="-8" text-anchor="middle" font-size="13" fill="#3a2f1d">1 km</text><text x="220" y="-8" text-anchor="middle" font-size="13" fill="#3a2f1d">2 km</text></g>
+<!-- legend -->
+<g transform="translate(700,905)" font-family="sans-serif" font-size="14" fill="#3a2f1d">
+<rect x="-14" y="-24" width="290" height="118" rx="8" fill="#fff8ea" stroke="#b8a67e"/>
+<text font-weight="bold" font-size="16">圖例</text>
+<circle cx="8" cy="24" r="8" fill="#b3541e"/><text x="26" y="29">聚落（主城／營地／村）</text>
+<rect x="2" y="42" width="12" height="16" fill="#8a7a5c"/><text x="26" y="55">環列巨石（刻度）</text>
+<path d="M0,76 L44,76" stroke="#8a5a2b" stroke-width="3" stroke-dasharray="8 6"/><text x="52" y="81">影線路線（依時段）</text>
+<path d="M0,98 L44,90 L44,106 Z" fill="#5c6b8a" opacity="0.4"/><text x="52" y="103">長影帶（陰影走廊）</text>
+</g>
+<text x="70" y="1030" font-size="12" fill="#6b5b3e" font-family="sans-serif">拓撲示意，距離以石陣中心為基準；正午短影（35 分）與夜幕無影（35 分）未繪影帶。CC BY-SA 4.0・ai_assisted，經人工審校。</text>
+</svg>

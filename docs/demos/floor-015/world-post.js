@@ -17,9 +17,12 @@ export const BLOOM_LAYER = 1;
 export function createFloor15PostPipeline(renderer, scene, camera) {
   if (!renderer.capabilities.isWebGL2) return null;
 
-  const samples = Math.min(renderer.capabilities.maxSamples || 0, 4);
-  const supportsFloatMsaa = !!renderer.extensions.has('EXT_color_buffer_float');
-  const rtType = supportsFloatMsaa ? THREE.HalfFloatType : THREE.UnsignedByteType;
+  const samples = 0; // Avoid MSAA + DepthTexture incomplete FBO issues on mobile/Safari/ANGLE WebGL2 drivers
+  const supportsFloatRt = !!(
+    renderer.extensions.has('EXT_color_buffer_float') ||
+    renderer.extensions.has('EXT_color_buffer_half_float')
+  );
+  const rtType = supportsFloatRt ? THREE.HalfFloatType : THREE.UnsignedByteType;
   const surface = new THREE.WebGLRenderTarget(2, 2, {
     type: rtType,
     samples,
@@ -27,6 +30,9 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
     magFilter: THREE.LinearFilter
   });
   surface.depthTexture = new THREE.DepthTexture(2, 2, THREE.UnsignedIntType);
+
+  let broken = false;
+  let needsFboCheck = true;
 
   const light = new THREE.WebGLRenderTarget(2, 2, {
     type: rtType,
@@ -43,6 +49,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
   const uAirLift = { value: new THREE.Vector3(0.018, 0.026, 0.056) };
   const uBloomStrength = { value: 0.165 };
   const uVignette = { value: 0.34 };
+  const uDangerPulse = { value: 0.0 };
 
   const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new THREE.PlaneGeometry(2, 2);
@@ -100,7 +107,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
       uniform vec2 texel, stretch, frustum;
       uniform float dusk;
       uniform vec3 uMoodTint, uAirLift;
-      uniform float uBloomStrength, uVignette;
+      uniform float uBloomStrength, uVignette, uDangerPulse;
 
       float zAt(vec2 uv) {
         float d = texture2D(depth, uv).r;
@@ -167,7 +174,14 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         c += uAirLift * (1.0 - c) * (1.0 - 0.52 * dusk);
         c *= uMoodTint;
         vec2 r = coord - 0.5;
-        c *= (1.0 + uVignette * 0.095) - uVignette * dot(r, r);
+        float r2 = dot(r, r);
+        c *= (1.0 + uVignette * 0.095) - uVignette * r2;
+
+        // SAO Critical HP (<20%) pulsing crimson heartbeat peripheral vignette
+        if (uDangerPulse > 0.001) {
+          float edge = smoothstep(0.10, 0.46, r2);
+          c = mix(c, vec3(0.76, 0.06, 0.12), edge * uDangerPulse * 0.62);
+        }
 
         gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
       }
@@ -183,7 +197,8 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
       uMoodTint,
       uAirLift,
       uBloomStrength,
-      uVignette
+      uVignette,
+      uDangerPulse
     }
   );
 
@@ -197,6 +212,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
       surface.setSize(w, h);
       light.setSize(Math.max(2, Math.ceil(w / 4)), Math.max(2, Math.ceil(h / 4)));
       texel.value.set(1 / w, 1 / h);
+      needsFboCheck = true;
     }
     const p0 = camera.projectionMatrix.elements[0] || 1;
     const p5 = camera.projectionMatrix.elements[5] || 1;
@@ -206,6 +222,10 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
 
   return {
     uDusk,
+    uDangerPulse,
+    setDangerPulse(v = 0) {
+      uDangerPulse.value = Math.max(0, Math.min(1, v));
+    },
     setMood(mood = 'afternoon') {
       if (mood === 'dusk') {
         uDusk.value = 1.0;
@@ -233,27 +253,57 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         uVignette.value = 0.34;
       }
     },
+    target: surface, // the scene is drawn here, so its shaders are built against this target
     setSize() {
       syncTargets();
     },
+    isBroken() {
+      return broken;
+    },
     render() {
-      syncTargets();
-      const prevTone = renderer.toneMapping;
-      renderer.toneMapping = THREE.NoToneMapping;
+      if (broken) {
+        const callsBefore = renderer.info.render.calls;
+        renderer.setRenderTarget(null);
+        renderer.render(scene, camera);
+        return renderer.info.render.calls - callsBefore;
+      }
+      try {
+        syncTargets();
+        const prevTone = renderer.toneMapping;
+        renderer.toneMapping = THREE.NoToneMapping;
 
-      const callsBeforeMain = renderer.info.render.calls;
-      renderer.setRenderTarget(surface);
-      renderer.render(scene, camera);
-      const mainDrawCalls = renderer.info.render.calls - callsBeforeMain;
+        const callsBeforeMain = renderer.info.render.calls;
+        renderer.setRenderTarget(surface);
+        if (needsFboCheck) {
+          needsFboCheck = false;
+          const gl = renderer.getContext?.();
+          if (gl && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+            broken = true;
+            renderer.toneMapping = prevTone;
+            renderer.setRenderTarget(null);
+            renderer.render(scene, camera);
+            return renderer.info.render.calls - callsBeforeMain;
+          }
+        }
+        renderer.render(scene, camera);
+        const mainDrawCalls = renderer.info.render.calls - callsBeforeMain;
 
-      renderer.setRenderTarget(light);
-      renderer.render(bloomPassObj.passScene, orthoCam);
+        renderer.setRenderTarget(light);
+        renderer.render(bloomPassObj.passScene, orthoCam);
 
-      renderer.setRenderTarget(null);
-      renderer.render(compositePassObj.passScene, orthoCam);
+        renderer.setRenderTarget(null);
+        renderer.render(compositePassObj.passScene, orthoCam);
 
-      renderer.toneMapping = prevTone;
-      return mainDrawCalls;
+        renderer.toneMapping = prevTone;
+        return mainDrawCalls;
+      } catch {
+        broken = true;
+        try {
+          renderer.setRenderTarget(null);
+          renderer.render(scene, camera);
+        } catch {}
+        return 0;
+      }
     },
     dispose() {
       surface.depthTexture?.dispose();
