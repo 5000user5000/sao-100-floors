@@ -1,0 +1,143 @@
+// 第 61 层 电影感的「空气」（2026-12-20 用户「我要的是电影级的特效质感」）
+//   ① 环境反光：把每个时间的天空渐层做成一张「四面八方的天光」图（PMREM），玻璃、石板瓦、湿石板、铁件才有东西可以反射
+//      （以前场景没有环境图：再光滑的材质也只反太阳那一个点，看起来像塑料）
+//   ② 阳光里的浮尘：镜头周围一箱小亮点，慢慢飘；逆光时最明显。夜里换成零星的萤火虫
+//   ③ 下雪：近、中、远三层（snow.js；2026-12-24 以前是飘落的花瓣）
+//   ④ 飞鸟：城堡尖塔上空、湖面上空各一小群，绕圈飞、拍翅膀（远看是一串小黑点，画面才有活气）
+// 全部跟着镜头走（位置在着色器里绕回来），不用每帧在 JS 里算每一粒；都在第 1 层（湖面倒影不画）。
+// ?cine=0 整包关掉；FX 画质不到 2 级（手机）不开环境反光（每个像素要多查几次图）。
+import { RES } from './res.js';
+import * as THREE from 'three';
+import { buildSnow } from './snow.js';
+
+// 每个时间：env＝环境反光多强；dust＝浮尘 [颜色, 亮度]；birds＝鸟显不显示
+const LOOK = {
+  // hemiK＝开了环境反光以后半球光要乘多少（不调低的话整体变亮、变冷，白墙发白）
+  day: { env: 0.26, hemiK: 0.86, dust: ['#FFF4DC', 0.4], birds: true, fly: 0 },
+  dusk: { env: 0.24, hemiK: 0.88, dust: ['#FFC98A', 0.5], birds: true, fly: 0 },
+  night: { env: 0.5, hemiK: 0.86, dust: ['#FFE9A8', 0.0], birds: false, fly: 0 },
+};
+
+export function buildCine({ scene, camera, renderer, params, fxLevel, castle, plaza, lamps = null }) {
+  const off = params.get('cine') === '0';
+  const noop = { setTime() { return 1; }, gain() {}, warm() {}, update() {}, probe: () => ({ off: true }), envIntensity: () => 0 };
+  if (off) return noop;
+  const group = new THREE.Group(); group.name = 'cine'; scene.add(group);
+  const U = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uVH: { value: 720 } };
+  let time = 'day';
+
+  // ---------- ① 环境反光 ----------
+  const pmrem = fxLevel > 1 ? new THREE.PMREMGenerator(renderer) : null;
+  const envs = {};
+  function envFor(name, skyTex) {
+    if (!pmrem || !skyTex) return null;
+    if (!envs[name]) envs[name] = pmrem.fromEquirectangular(skyTex).texture;
+    return envs[name];
+  }
+
+  // ---------- ② 浮尘 / 萤火虫 ----------
+  const BOX = new THREE.Vector3(46, 18, 46);
+  function points(n, seed, size, vsExtra) {
+    const g = new THREE.BufferGeometry(), a = new Float32Array(n * 3), s = new Float32Array(n);
+    let r = seed; const rnd = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < n; i++) { a[i * 3] = rnd(); a[i * 3 + 1] = rnd(); a[i * 3 + 2] = rnd(); s[i] = rnd(); }
+    g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('aS', new THREE.BufferAttribute(s, 1));
+    const m = new THREE.ShaderMaterial({
+      uniforms: { ...U, uBox: { value: BOX }, uC: { value: new THREE.Color() }, uK: { value: 0 }, uSize: { value: size } },
+      vertexShader: /* glsl */`
+        uniform float uT, uVH, uSize; uniform vec3 uCam, uBox; attribute float aS; varying float vA;
+        void main() {
+          vec3 b = position * uBox;
+          ${vsExtra}
+          vec3 p = mod(b - uCam + 0.5 * uBox, uBox) - 0.5 * uBox;   // 绕回来：永远有一箱在镜头周围
+          float edge = 1.0 - smoothstep(0.7, 1.0, max(abs(p.x) / (0.5 * uBox.x), max(abs(p.y) / (0.5 * uBox.y), abs(p.z) / (0.5 * uBox.z))));
+          vec4 mv = viewMatrix * vec4(p + uCam, 1.0);
+          gl_Position = projectionMatrix * mv;
+          float d = max(0.4, -mv.z);
+          gl_PointSize = clamp(uSize * (0.5 + aS) * uVH / d, 1.0, 22.0);
+          vA = edge * smoothstep(0.6, 2.5, d) * (0.45 + 0.55 * sin(uT * (0.6 + aS) + aS * 40.0) * 0.5 + 0.275);   // 贴脸的不画；一闪一闪
+        }`,
+      fragmentShader: /* glsl */`
+        uniform vec3 uC; uniform float uK; varying float vA;
+        void main() {
+          vec2 q = gl_PointCoord - 0.5; float r = dot(q, q) * 4.0;
+          float a = exp(-r * 4.0) * vA * uK;
+          if (a < 0.003) discard;
+          gl_FragColor = vec4(uC * a, a);
+        }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    });
+    const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.layers.set(1); pts.renderOrder = 5; group.add(pts);
+    return pts;
+  }
+  // 浮尘：很慢地飘、微微上下浮
+  const dust = points(900, 6101, 0.007, 'b += vec3(uT * 0.22 + sin(uT * 0.3 + aS * 30.0) * 0.4, sin(uT * 0.21 + aS * 50.0) * 0.5 - uT * 0.03, uT * 0.05 + cos(uT * 0.27 + aS * 20.0) * 0.4);');
+  // 萤火虫：少、大一点、绕着小圈飞（只有夜里）
+  const flies = points(70, 6102, 0.03, 'b += vec3(sin(uT * 0.5 + aS * 60.0) * 1.6, sin(uT * 0.7 + aS * 33.0) * 0.8, cos(uT * 0.43 + aS * 47.0) * 1.6); b.y = b.y * 0.25;');
+  flies.material.uniforms.uC.value.set('#D9FF7A');
+
+  // ---------- ③ 下雪 ----------
+  const snow = buildSnow({ half: fxLevel < 2, lamps }); group.add(snow.group);
+
+  // ---------- ④ 飞鸟 ----------
+  const birds = (() => {
+    const NB = 26, g = new THREE.InstancedBufferGeometry();
+    // 一只鸟＝左右两片翅膀（各一个三角）：aW＝这个点在翅膀上多靠外（翅尖 1、身体 0）
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.35, 0, 0, -0.35, -1, 0, -0.1, 0, 0, 0.35, 1, 0, -0.1, 0, 0, -0.35], 3));
+    g.setAttribute('aW', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 0], 1));
+    const sd = new Float32Array(NB * 4), cen = new Float32Array(NB * 3);
+    let r = 6104; const rnd = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < NB; i++) {
+      const atCastle = i < 15, C = atCastle ? castle : plaza;
+      sd[i * 4] = rnd(); sd[i * 4 + 1] = (atCastle ? 45 : 90) + rnd() * (atCastle ? 70 : 160); sd[i * 4 + 2] = rnd() * 6.283; sd[i * 4 + 3] = rnd();
+      cen[i * 3] = C[0] + (rnd() - 0.5) * 40; cen[i * 3 + 1] = C[1] + rnd() * 30; cen[i * 3 + 2] = C[2] + (rnd() - 0.5) * 40;
+    }
+    g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(sd, 4)); g.setAttribute('aCen', new THREE.InstancedBufferAttribute(cen, 3));
+    g.instanceCount = NB;
+    const m = new THREE.ShaderMaterial({
+      uniforms: { ...U, uC: { value: new THREE.Color('#2B303B') } },
+      vertexShader: /* glsl */`
+        uniform float uT; attribute float aW; attribute vec4 aSeed; attribute vec3 aCen;
+        void main() {
+          float sp = (0.09 + aSeed.x * 0.06) * (aSeed.w > 0.5 ? 1.0 : -1.0), a = uT * sp + aSeed.z, R = aSeed.y;
+          vec3 c = aCen + vec3(cos(a) * R, sin(uT * 0.17 + aSeed.z) * 7.0, sin(a) * R * 0.8);
+          vec2 t = normalize(vec2(-sin(a), cos(a) * 0.8)) * sign(sp);                     // 往哪边飞
+          float flap = sin(uT * (6.0 + aSeed.x * 3.0) + aSeed.z * 5.0);
+          float glide = smoothstep(0.55, 0.9, sin(uT * 0.4 + aSeed.w * 20.0));           // 偶尔不拍、滑翔
+          vec3 lp = position * 0.95;
+          lp.y += aW * mix(flap * 0.6, 0.12, glide);
+          vec3 wp = c + vec3(t.y * lp.x + t.x * lp.z, lp.y, -t.x * lp.x + t.y * lp.z);
+          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+        }`,
+      fragmentShader: 'uniform vec3 uC; void main() { gl_FragColor = vec4(uC, 1.0); }',
+      side: THREE.DoubleSide, fog: false,
+    });
+    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.layers.set(1); group.add(mesh);
+    return mesh;
+  })();
+
+  const t0 = performance.now();
+  return {
+    // 换时间：换环境图、各样东西的颜色和多少。skyTex＝这个时间的天空渐层（全景图）
+    setTime(name, skyTex, sunColor, hemiSky) {
+      time = name; const L = LOOK[name];
+      const env = envFor(name, skyTex);
+      if (env) { scene.environment = env; scene.environmentIntensity = L.env; }
+      dust.material.uniforms.uC.value.set(L.dust[0]); dust.material.uniforms.uK.value = L.dust[1]; dust.visible = L.dust[1] > 0;
+      flies.material.uniforms.uK.value = L.fly; flies.visible = L.fly > 0;
+      snow.set(name, sunColor, hemiSky);
+      birds.visible = L.birds;
+      birds.material.uniforms.uC.value.set(name === 'dusk' ? '#2A1A1E' : '#2B303B');
+      return env ? L.hemiK : 1;   // 半球光要乘的倍数
+    },
+    // 慢慢换时间时（map.js fadeTime）：这个时间的浮尘、花瓣从没有慢慢出现；鸟过三成才出来。g＝1 平常
+    gain(g) { const L = LOOK[time]; dust.material.uniforms.uK.value = L.dust[1] * g; snow.gain(g); birds.visible = L.birds && g > 0.3; },
+    // 开场预热：三个时间的环境图先做好（不然第一次切时间要现做，卡一下）
+    warm(skyTexByName) { for (const [n, t] of Object.entries(skyTexByName)) envFor(n, t); },
+    update(low) {
+      U.uT.value = (performance.now() - t0) * 0.001; U.uCam.value.copy(camera.position); U.uVH.value = renderer.domElement.height * RES.s; snow.update(U.uT.value, camera, U.uVH.value);
+      group.visible = low;   // 只有贴地时才有（鸟瞰看不到这些小东西）
+    },
+    probe: () => ({ off: false, time, env: !!scene.environment, envK: scene.environmentIntensity, dust: dust.visible, snow: snow.probe(), birds: birds.visible, flies: flies.visible }),
+  };
+}
