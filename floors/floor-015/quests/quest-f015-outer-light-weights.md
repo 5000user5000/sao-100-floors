@@ -11,8 +11,8 @@ world_flags_set:
   - "flag_f015_weights_public"
   - "flag_f015_weights_private"
 ai_assisted: true
-human_reviewed: false
-ai_workflow: "依本層潮汐、鐘聲與聚落設定由 AI 起草，已在 3D Demo 實作並自動跑完；待層主審校"
+human_reviewed: true
+ai_workflow: "依本層潮汐、鐘聲與聚落設定由 AI 起草，已在 3D Demo 實作並自動跑完；經層主逐字審校"
 ---
 
 # 📜 外圈支線：輕了半兩的砝碼（The Half-Ounce That Went Missing）

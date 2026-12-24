@@ -3,13 +3,13 @@ floor: 15
 title_zh: "外圈地誌：直徑 8.6 公里圓盤的 53 個地點"
 title_en: "Outer Disc Gazetteer"
 ai_assisted: true
-human_reviewed: false
+human_reviewed: true
 source: "docs/demos/floor-015/disc/data/meta.json、places.js、story.js"
 ---
 
 # 外圈地誌：直徑 8.6 公里圓盤的 53 個地點
 
-> 這份地誌記錄 3D Demo 外圈的實作內容，由 AI 依本層既有設定（18 公尺潮汐、三響促鐘、避潮石龕、鐵索吊籠）延伸，尚待層主審校。與 README 或規格衝突時，以 README 為準。
+> 這份地誌記錄 3D Demo 外圈的實作內容，由 AI 依本層既有設定（18 公尺潮汐、三響促鐘、避潮石龕、鐵索吊籠）延伸，經層主逐字審校。與 README 或規格衝突時，以 README 為準。
 
 座標系：1 單位＝1 公尺，+X 東、−Z 北、+Y 上，原點為主懸索渡口的峽灣中心。安全圈內不會出現怪物。
 
