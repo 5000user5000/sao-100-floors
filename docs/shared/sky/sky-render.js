@@ -1367,7 +1367,8 @@ function slerpDir(a, b, t) {
 // `due` may change only on a whole minute (see _updateSeasonal).
 const SEASONAL = {
   sleigh: { what: 'the Christmas sleigh is', due: isSleighDay, load: async () => (await import('./sky-sleigh.js')).createSleigh },
-  fireworks: { what: 'the New Year fireworks are', due: isFireworksTime, load: async () => (await import('./sky-fireworks.js')).createFireworks }
+  // both of its files at once: left to the first one, the second would be asked for only when that has come, perhaps no longer in time
+  fireworks: { what: 'the New Year fireworks are', due: isFireworksTime, load: async () => (await Promise.all([import('./sky-fireworks.js'), import('./sky-fireworks-words.js')]))[0].createFireworks }
 };
 
 /**
@@ -2928,7 +2929,7 @@ export class AincradSky {
   _seasonalFailed(kind, err) {
     const x = this._seasonal[kind];
     x.on = false;
-    try { x.shown?.hide(); } catch { /* nothing to hide */ }
+    try { this._dropSeasonal(x); } catch { x.shown = null; }
     console.warn(`[sky] ${SEASONAL[kind].what} left out:`, err);
   }
 
