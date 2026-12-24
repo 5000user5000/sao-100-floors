@@ -100,8 +100,18 @@ export function initSaoUi({
   isBlocked = () => false,
   onOpen = null,
   onClose = null,
+  onUiSound = null,
   titleConfig = {},
 }) {
+  function emitUiSound(name) {
+    if (typeof onUiSound === 'function') {
+      try {
+        onUiSound(name);
+      } catch {
+        // Ignore sound callback errors
+      }
+    }
+  }
   const menuBtn = document.getElementById('sao-menu-btn');
   const menuModal = document.getElementById('sao-menu-modal');
   const menuShell = document.getElementById('sao-menu-shell');
@@ -692,6 +702,7 @@ export function initSaoUi({
     if (!TAB_META[tabId]) return;
     activeTab = tabId;
     renderActiveTab();
+    emitUiSound('uiClick');
   }
 
   function openMenu(initialTab = null) {
@@ -706,6 +717,7 @@ export function initSaoUi({
       if (typeof onOpen === 'function') {
         try { onOpen(); } catch {}
       }
+      emitUiSound('uiOpen');
       if (menuBtn) {
         menuBtn.classList.add('active');
         menuBtn.setAttribute('aria-expanded', 'true');
@@ -737,6 +749,7 @@ export function initSaoUi({
   function closeMenu(immediate = false) {
     if (!menuOpen) return false;
     menuOpen = false;
+    emitUiSound('uiClose');
     clearInterval(refreshTimer);
     refreshTimer = 0;
     clearTimeout(closeAnimTimer);

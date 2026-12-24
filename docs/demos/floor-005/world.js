@@ -14,7 +14,7 @@ import {
   loadBossState,
   consumeSpawnFlag,
   loadQuestProgress,
-  setQuestFlag,
+  setQuestFlag as setQuestFlagBase,
   hasQuestFlag,
   markNpcState,
   deriveQuestProgress,
@@ -25,6 +25,7 @@ import {
   TOTAL_WILD_STRAINS,
 } from './floor005-state.js';
 import { initSaoUi } from './sao-ui.js';
+import { createFloor005Sfx } from './floor005-sfx.js';
 import {
   startOutgoingTeleport,
   runArrivalTeleport,
@@ -3666,6 +3667,26 @@ export async function startWorld() {
     }
   }
 
+  let sceneSfxDuckUntil = 0;
+  const sfx = createFloor005Sfx({
+    getContext: () => (audioActivated ? ensureWebAudio() : null),
+    getMaster: () => sfxMaster,
+    isEnabled: () => audioActivated && soundOn,
+  });
+  sfx.setSceneDuck((ms) => {
+    sceneSfxDuckUntil = Math.max(sceneSfxDuckUntil, performance.now() + ms);
+  });
+
+  function setQuestFlag(id, value = true) {
+    const before = hasQuestFlag(id);
+    const ok = setQuestFlagBase(id, value);
+    const after = hasQuestFlag(id);
+    if (ok && after && !before) {
+      sfx.play('questFlag');
+    }
+    return ok;
+  }
+
   function startFallbackBed() {
     if (!audioActivated || fallbackOsc) return;
     const ctx = ensureWebAudio();
@@ -3822,7 +3843,7 @@ export async function startWorld() {
 
   function updateSceneAudioMix(gateSteamDepth, outerMix) {
     const nowMs = performance.now();
-    const sfxDuck = (audioActivated && soundOn && nowMs < fumigationSfxUntil) ? 0.8 : 0;
+    const sfxDuck = (audioActivated && soundOn && (nowMs < fumigationSfxUntil || nowMs < sceneSfxDuckUntil)) ? 0.8 : 0;
     const duckDepth = Math.max(gateSteamDepth, sfxDuck);
     const targetBgmIntensity = lerp(1.0, BGM_DUCK_MIN, duckDepth);
 
@@ -4169,6 +4190,7 @@ export async function startWorld() {
     soundOn = !soundOn;
     if (!soundOn) {
       fumigationSfxUntil = 0;
+      sceneSfxDuckUntil = 0;
     }
     bgm.setMuted(!soundOn);
     if (sfxMaster) sfxMaster.gain.value = soundOn ? 0.85 : 0;
@@ -4209,6 +4231,7 @@ export async function startWorld() {
     keys.clear();
     resetTouchControls();
     Object.assign(player, SPAWN);
+    footstepDist = 0;
     smoothLookNorth = computeLookNorth();
     lastZoneKey = 'plaza';
     lastOutside = false;
@@ -4266,6 +4289,7 @@ export async function startWorld() {
     activateAudioOnGesture();
     keys.clear();
     resetTouchControls();
+    sfx.play('teleportCharge');
     playTeleportSfx(ensureWebAudio(), sfxMaster, soundOn, audioActivated, 'out');
     syncTeleportUi(true);
     return startOutgoingTeleport({
@@ -4344,6 +4368,7 @@ export async function startWorld() {
     saveInventory(inventory);
     renderInventoryHud();
     playGatherChime();
+    sfx.play('gather');
     showHint(`採集到「${WILD_STRAIN_ITEM_NAME} ×1」（${near.subtitle}，已收進背包，累計 ${nextCount}/${TOTAL_WILD_STRAINS}）。`, 4600);
     syncGatherUi(true);
     return true;
@@ -4552,6 +4577,7 @@ export async function startWorld() {
     }
     prevFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     culture.panelOpen = true;
+    sfx.play('uiOpen');
     renderCulturePanel();
     cultureModalEl.hidden = false;
     syncCultureUi(true);
@@ -4563,6 +4589,7 @@ export async function startWorld() {
   function closeCulturePanel() {
     if (!culture.panelOpen) return;
     culture.panelOpen = false;
+    sfx.play('uiClose');
     clearPanelRefs();
     if (cultureModalEl) cultureModalEl.hidden = true;
     syncCultureUi(true);
@@ -4584,6 +4611,7 @@ export async function startWorld() {
     const strain = CULTURE_STRAINS.find((s) => s.id === strainId);
     if (!strain) return false;
     if (!transitionCulture('culturing')) return false;
+    sfx.play('uiClick');
     culture.strain = strain;
     culture.elapsed = 0;
     closeCulturePanel();
@@ -4596,6 +4624,7 @@ export async function startWorld() {
     if (culture.state !== 'ready' || !culture.strain) return false;
     const product = culture.strain.product;
     if (!transitionCulture('claimed')) return false;
+    sfx.play('cultureClaim');
     const nextCount = (inventory.get(product) || 0) + 1;
     inventory.set(product, nextCount);
     saveInventory(inventory);
@@ -4702,6 +4731,7 @@ export async function startWorld() {
       culture.elapsed = Math.min(CULTURE_DURATION_SEC, culture.elapsed + dt);
       if (culture.elapsed >= CULTURE_DURATION_SEC) {
         if (transitionCulture('ready')) {
+          sfx.play('cultureReady');
           if (culture.panelOpen) {
             renderCulturePanel();
             const claimBtn = cultureBodyEl && cultureBodyEl.querySelector('button.btn-primary');
@@ -5026,6 +5056,7 @@ export async function startWorld() {
     dialoguePrevFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialogueState = { npcId, pages, index: 0 };
     dialogueOpen = true;
+    sfx.play('uiOpen');
     renderDialoguePage();
     npcDialogEl.hidden = false;
 
@@ -5042,6 +5073,7 @@ export async function startWorld() {
   function closeDialogue() {
     if (!dialogueOpen) return;
     dialogueOpen = false;
+    sfx.play('uiClose');
     dialogueState = null;
     if (npcDialogEl) npcDialogEl.hidden = true;
     if (npcDialogChoicesEl) {
@@ -5072,6 +5104,7 @@ export async function startWorld() {
     const currentPage = dialogueState.pages[dialogueState.index];
     if (dialogueState.index + 1 < dialogueState.pages.length) {
       dialogueState.index += 1;
+      sfx.play('dialogueNext');
       renderDialoguePage();
       const firstChoice = npcDialogChoicesEl && npcDialogChoicesEl.querySelector('button');
       if (firstChoice instanceof HTMLElement) firstChoice.focus();
@@ -5190,6 +5223,7 @@ export async function startWorld() {
   const entryMistNightCol = new THREE.Color(0x223b40);
 
   let elapsed = 0;
+  let footstepDist = 0;
   let lastZoneKey = landedAtExcavation ? 'excavation' : 'plaza';
   let lastOutside = landedAtExcavation;
   let bellSwing = 0;
@@ -5212,6 +5246,13 @@ export async function startWorld() {
       return 'excavationWest';
     }
     return 'belt';
+  }
+
+  function footstepSurfaceAt(x, z) {
+    const zKey = zoneAt(x, z);
+    if (zKey === 'plaza' || zKey === 'gate') return 'stone';
+    if (zKey === 'excavation' || zKey === 'excavationWest') return 'soil';
+    return 'mycelium';
   }
 
   function floorHeightAt(x, z) {
@@ -5303,6 +5344,7 @@ export async function startWorld() {
       keys.clear();
       resetTouchControls();
     },
+    onUiSound: (n) => sfx.play(n),
     getStatusData: () => {
       const humWidth = parseFloat(($('hud-hum-bar') && $('hud-hum-bar').style.width) || '28');
       const humColor = ($('hud-hum-bar') && $('hud-hum-bar').style.background) || '#5ce8cf';
@@ -5429,7 +5471,18 @@ export async function startWorld() {
       const sx = mx / mag, sz = mz / mag;
       const dx = (Math.cos(player.yaw) * sx - Math.sin(player.yaw) * sz) * speed * dt;
       const dz = (-Math.sin(player.yaw) * sx - Math.cos(player.yaw) * sz) * speed * dt;
+      const prevX = player.x;
+      const prevZ = player.z;
       [player.x, player.z] = resolveCollisions(player.x + dx, player.z + dz, player.x, player.z);
+      const moved = Math.hypot(player.x - prevX, player.z - prevZ);
+      if (moved > 0.0005) {
+        footstepDist += moved;
+        const stride = running ? 2.7 : 2.0;
+        if (footstepDist >= stride) {
+          footstepDist %= stride;
+          sfx.footstep(footstepSurfaceAt(player.x, player.z), { running });
+        }
+      }
     }
 
     updateCulture(dt);
@@ -5671,6 +5724,7 @@ export async function startWorld() {
     player,
     setPlayer: (x, z, yaw = 0, pitch = 0.04) => {
       Object.assign(player, { x, z, yaw, pitch });
+      footstepDist = 0;
       smoothLookNorth = computeLookNorth();
       const zKey = zoneAt(x, z);
       lastZoneKey = zKey;
@@ -5698,6 +5752,8 @@ export async function startWorld() {
     get pbr() { return pbr.status; },
     pbrSettled: () => pbr.whenSettled(),
     previewTeleportFx,
+    get sfxStats() { return sfx.stats(); },
+    playSfx: (n, o) => sfx.play(n, o),
     ui: saoUi,
     get worldBounds() {
       return {

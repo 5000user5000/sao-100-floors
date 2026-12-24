@@ -13,7 +13,8 @@ import {
   loadBossState,
   saveBossState,
   consumeSpawnFlag,
-  setQuestFlag,
+  setQuestFlag as setQuestFlagBase,
+  hasQuestFlag,
   deriveQuestProgress,
   getQuestStages,
   INHIBITOR_ITEM_NAME,
@@ -30,6 +31,7 @@ import {
   previewTeleportFx,
 } from './teleport-fx.js';
 import { initSaoUi } from './sao-ui.js';
+import { createFloor005Sfx } from './floor005-sfx.js';
 import {
   lerp,
   clamp,
@@ -2742,7 +2744,6 @@ export async function startLabyrinth() {
 
   // ─── Cross-Page Landing Flag & Persisted Inventory ───────────────────────
   const arrivalFlag = consumeSpawnFlag();
-  setQuestFlag('flag_f005_labyrinth_entered');
   const SPAWN = { ...SPEC.teleportCircle.mazeArrival };
   const player = { ...SPAWN };
   const inventory = loadInventory();
@@ -2791,6 +2792,28 @@ export async function startLabyrinth() {
     }
   }
 
+  let sceneSfxDuckUntil = 0;
+  const sfx = createFloor005Sfx({
+    getContext: () => (audioActivated ? ensureWebAudio() : null),
+    getMaster: () => sfxMaster,
+    isEnabled: () => audioActivated && soundOn,
+  });
+  sfx.setSceneDuck((ms) => {
+    sceneSfxDuckUntil = Math.max(sceneSfxDuckUntil, performance.now() + ms);
+  });
+
+  function setQuestFlag(id, value = true) {
+    const before = hasQuestFlag(id);
+    const ok = setQuestFlagBase(id, value);
+    const after = hasQuestFlag(id);
+    if (ok && after && !before) {
+      sfx.play('questFlag');
+    }
+    return ok;
+  }
+
+  setQuestFlag('flag_f005_labyrinth_entered');
+
   function startFallbackBed() {
     if (!audioActivated || fallbackOsc) return;
     const ctx = ensureWebAudio();
@@ -2829,6 +2852,12 @@ export async function startLabyrinth() {
   }
 
   function playInhibitorSfx(isVictory = false) {
+    if (isVictory) {
+      sfx.play('bossDown');
+    } else {
+      sfx.play('bossHit');
+      sfx.play('bossHurt');
+    }
     if (!audioActivated || !soundOn) return;
     const ctx = ensureWebAudio();
     if (!ctx) return;
@@ -2908,7 +2937,7 @@ export async function startLabyrinth() {
 
   function updateSceneAudioMix() {
     const nowMs = performance.now();
-    const sfxDuck = (audioActivated && soundOn && nowMs < bossSfxUntil) ? 0.8 : 0;
+    const sfxDuck = (audioActivated && soundOn && (nowMs < bossSfxUntil || nowMs < sceneSfxDuckUntil)) ? 0.8 : 0;
     const targetBgmIntensity = lerp(1.0, BGM_DUCK_MIN, sfxDuck);
 
     if (audioActivated && soundOn) {
@@ -3198,7 +3227,10 @@ export async function startLabyrinth() {
       return;
     }
     soundOn = !soundOn;
-    if (!soundOn) bossSfxUntil = 0;
+    if (!soundOn) {
+      bossSfxUntil = 0;
+      sceneSfxDuckUntil = 0;
+    }
     bgm.setMuted(!soundOn);
     if (sfxMaster) sfxMaster.gain.value = soundOn ? 0.85 : 0;
     updateBgmHud();
@@ -3210,6 +3242,7 @@ export async function startLabyrinth() {
     keys.clear();
     resetTouchControls();
     Object.assign(player, SPAWN);
+    footstepDist = 0;
     lastZoneKey = 'maze';
     if (boss.state === 'active') transitionBoss('paused');
     switchZoneBgm('plains');
@@ -3263,6 +3296,7 @@ export async function startLabyrinth() {
     activateAudioOnGesture();
     keys.clear();
     resetTouchControls();
+    sfx.play('teleportCharge');
     playTeleportSfx(ensureWebAudio(), sfxMaster, soundOn, audioActivated, 'out');
     syncTeleportUi(true);
     return startOutgoingTeleport({
@@ -3297,6 +3331,12 @@ export async function startLabyrinth() {
       x >= SPEC.bossRoom.minX && x <= SPEC.bossRoom.maxX &&
       z >= SPEC.bossRoom.minZ && z <= SPEC.bossRoom.maxZ
     );
+  }
+
+  function footstepSurfaceAt(x, z) {
+    if (isInBossRoom(x, z)) return 'mycelium';
+    if (Math.hypot(x - SPEC.teleportCircle.maze.x, z - SPEC.teleportCircle.maze.z) <= 6.0) return 'soil';
+    return 'stone';
   }
 
   function playMazeChime(kind = 'strain') {
@@ -3429,6 +3469,7 @@ export async function startLabyrinth() {
       renderInventoryHud();
       alcoveShieldGroup.visible = false;
       playMazeChime('victory');
+      sfx.play('shieldClaim');
       showHint(
         '獲得 LA 掉落：活織圓盾（自修菌絲盾），已收入背包！\n可啟動東側傳送光碑返回卡爾路因廣場，或沿原路經迷宮回程傳送陣返回。',
         7600
@@ -3442,6 +3483,7 @@ export async function startLabyrinth() {
       keys.clear();
       resetTouchControls();
       playMazeChime('relic');
+      sfx.play('teleportCharge');
       playTeleportSfx(ensureWebAudio(), sfxMaster, soundOn, audioActivated, 'out');
       syncMazeInteractUi(true);
       return startOutgoingTeleport({
@@ -3462,6 +3504,7 @@ export async function startLabyrinth() {
       membraneDoor.openTimer = 0;
       membraneDoor.openedFromSide = near.side;
       playMazeChime('membrane');
+      sfx.play('uiClick');
       showHint(
         near.side === 'south'
           ? '撥開半透明菌膜，通往「菌母之室」的入口暫時敞開……'
@@ -3484,12 +3527,14 @@ export async function startLabyrinth() {
       saveInventory(inventory);
       renderInventoryHud();
       playMazeChime('strain');
+      sfx.play('gather');
       showHint(`採集到「${WILD_STRAIN_ITEM_NAME} ×1」（${near.subtitle}，已收進背包，累計 ${nextCount}/${TOTAL_WILD_STRAINS}）。`, 4600);
       syncMazeInteractUi(true);
       return true;
     }
     if (near.type === 'relic') {
       playMazeChime('relic');
+      sfx.play('uiClick');
       showHint(near.inscription, 7600);
       return true;
     }
@@ -3786,7 +3831,12 @@ export async function startLabyrinth() {
 
     let breathWave = 0;
     if (boss.state === 'active') {
+      const prevCyclePos = (boss.breathTime % BOSS_BREATH_PERIOD) / BOSS_BREATH_PERIOD;
       boss.breathTime += dt;
+      const nextCyclePos = (boss.breathTime % BOSS_BREATH_PERIOD) / BOSS_BREATH_PERIOD;
+      if (prevCyclePos < 0.5 && nextCyclePos >= 0.5) {
+        sfx.play('bossBreath');
+      }
       const phaseRad = (boss.breathTime / BOSS_BREATH_PERIOD) * Math.PI * 2;
       breathWave = 0.5 - 0.5 * Math.cos(phaseRad); // 0 -> 1 (inhale advance 3s) -> 0 (exhale retreat 3s)
       const targetPush = breathWave * BOSS_PUSH_AMP_BY_HP[clamp(boss.hp, 0, BOSS_MAX_HP)];
@@ -4016,6 +4066,7 @@ export async function startLabyrinth() {
       keys.clear();
       resetTouchControls();
     },
+    onUiSound: (n) => sfx.play(n),
     getStatusData: () => {
       const humWidth = parseFloat(($('hud-hum-bar') && $('hud-hum-bar').style.width) || '95');
       const humColor = ($('hud-hum-bar') && $('hud-hum-bar').style.background) || '#4cd8c8';
@@ -4080,6 +4131,8 @@ export async function startLabyrinth() {
     }),
   });
 
+  let footstepDist = 0;
+
   function tick(nowMs = performance.now()) {
     syncViewport();
     postFx.recordFrame(nowMs, isTeleportTransitionActive());
@@ -4108,7 +4161,18 @@ export async function startLabyrinth() {
       const sx = mx / mag, sz = mz / mag;
       const dx = (Math.cos(player.yaw) * sx - Math.sin(player.yaw) * sz) * speed * dt;
       const dz = (-Math.sin(player.yaw) * sx - Math.cos(player.yaw) * sz) * speed * dt;
+      const prevX = player.x;
+      const prevZ = player.z;
       [player.x, player.z] = resolveCollisions(player.x + dx, player.z + dz, player.x, player.z);
+      const moved = Math.hypot(player.x - prevX, player.z - prevZ);
+      if (moved > 0.0005) {
+        footstepDist += moved;
+        const stride = running ? 2.7 : 2.0;
+        if (footstepDist >= stride) {
+          footstepDist %= stride;
+          sfx.footstep(footstepSurfaceAt(player.x, player.z), { running });
+        }
+      }
     }
 
     updateBoss(dt);
@@ -4196,6 +4260,7 @@ export async function startLabyrinth() {
     player,
     setPlayer: (x, z, yaw = 0, pitch = 0.02) => {
       Object.assign(player, { x, z, yaw, pitch });
+      footstepDist = 0;
       lastZoneKey = zoneAt(x, z);
       syncTeleportUi(true);
       syncMazeInteractUi(true);
@@ -4219,6 +4284,8 @@ export async function startLabyrinth() {
     get pbr() { return pbr.status; },
     pbrSettled: () => pbr.whenSettled(),
     previewTeleportFx,
+    get sfxStats() { return sfx.stats(); },
+    playSfx: (n, o) => sfx.play(n, o),
     ui: saoUi,
     get worldBounds() {
       return {
