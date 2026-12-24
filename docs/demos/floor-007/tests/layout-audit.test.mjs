@@ -406,7 +406,10 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     const dx = r.to[0] - r.from[0], dz = r.to[1] - r.from[1], len = Math.hypot(dx, dz);
     for (const sd of [-1, 1]) {
       const a = secondCityHeightAt(x - dz / len * sd * (r.width / 2 - .05), z + dx / len * sd * (r.width / 2 - .05));
-      const b = secondCityHeightAt(x - dz / len * sd * (r.width / 2 + .6), z + dx / len * sd * (r.width / 2 + .6));
+      const bx = x - dz / len * sd * (r.width / 2 + .6), bz = z + dx / len * sd * (r.width / 2 + .6);
+      const rd = city2RoadInfo(bx, bz); // overpass 橋台側面本就是崖，排除交叉樣本
+      if (rd.d < 4.6 && rd.y - (r.from[2] + (r.to[2] - r.from[2]) * tt) > 2.5) continue;
+      const b = secondCityHeightAt(bx, bz);
       rampEdgeMax = Math.max(rampEdgeMax, Math.abs(a - b)); rampEdgeN++; if (Math.abs(a - b) > 0.6) rampEdgeBad++;
     }
   }
@@ -652,14 +655,19 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
 {
   const segD=(x,z,r)=>{const dx=r.to[0]-r.from[0],dz=r.to[1]-r.from[1];const t=Math.max(0,Math.min(1,((x-r.from[0])*dx+(z-r.from[1])*dz)/(dx*dx+dz*dz)));return Math.hypot(x-(r.from[0]+dx*t),z-(r.from[1]+dz*t));};
   const inBlend=(x,z)=>[...CITY2_STAIRS,...CITY2_RAMPS].some(r=>segD(x,z,r)<r.width/2+2.5);
+const inRoute=(x,z)=>[...CITY2_STAIRS,...CITY2_RAMPS].some(r=>segD(x,z,r)<r.width/2);
   let roadDev = 0, roadAt = '';
   for (const [x, z, y] of CITY2_ROAD) {
-    if (inBlend(x, z)) continue; // 路線寬＋漸入帶內踏面優先 // 路線寬內踏面優先（橋下穿行）
+    if (inRoute(x, z)) continue; // 只跳過路線本身寬度（橋下穿行）；漸入帶內路面仍須重申
     const dev = Math.abs(secondCityHeightAt(x, z) - y);
     if (dev > roadDev) { roadDev = dev; roadAt = x.toFixed(1) + ',' + z.toFixed(1); }
   }
   check('road centreline reasserted after pads/routes', roadDev < 0.05,
     'maxDev=' + roadDev.toFixed(3) + ' at ' + roadAt);
+check('overpass crossings reassert road height (not sunk)',
+  Math.abs(secondCityHeightAt(235.4, -169.5) - 24.9) < 0.75
+  && Math.abs(secondCityHeightAt(240.4, -169.1) - 25.4) < 0.75,
+  'h=' + secondCityHeightAt(235.4, -169.5).toFixed(2) + '/' + secondCityHeightAt(240.4, -169.1).toFixed(2));
   let plazaDev = 0;
   for (let k = 0; k < 16; k++) {
     const a = k / 16 * Math.PI * 2;
