@@ -668,11 +668,31 @@ export async function startWorld() {
     roughness: 0.86,
     metalness: 0.03,
   });
+  pbr.applyToMaterial(limeWallMat, 'plazaPaving', {
+    repeat: [3, 2],
+    offset: [0.31, 0.17],
+    normalScale: [0.45, 0.45],
+    roughness: 0.90,
+    color: 0xf2ecdd,
+    emissive: 0xfff8ec,
+    emissiveIntensity: 0.22,
+    syncEmissiveMap: true,
+  });
   const limeTrimMat = new THREE.MeshStandardMaterial({
     color: 0xcbc5b6,
     emissive: 0xe6e0d0,
     emissiveIntensity: 0.18,
     roughness: 0.78,
+  });
+  pbr.applyToMaterial(limeTrimMat, 'plazaPaving', {
+    repeat: [1, 1],
+    offset: [0.55, 0.4],
+    normalScale: [0.3, 0.3],
+    roughness: 0.82,
+    color: 0xd8d2c2,
+    emissive: 0xe6e0d0,
+    emissiveIntensity: 0.18,
+    syncEmissiveMap: true,
   });
   // Transitional corridor materials for the Fumigation Gate (dimmer & damper than the sunlit plaza)
   const gateFloorTex = gateFloorTexture();
@@ -684,6 +704,16 @@ export async function startWorld() {
     roughness: 0.84,
     metalness: 0.03,
   });
+  pbr.applyToMaterial(gateFloorMat, 'plazaPaving', {
+    repeat: [3, 3],
+    offset: [0.2, 0.6],
+    normalScale: [0.6, 0.6],
+    roughness: 0.88,
+    color: 0xcfccc2,
+    emissive: 0xd8d4c8,
+    emissiveIntensity: 0.06,
+    syncEmissiveMap: true,
+  });
   const gateWallMat = new THREE.MeshStandardMaterial({
     map: limeWallTex,
     emissive: 0xc8c8c0,
@@ -692,11 +722,31 @@ export async function startWorld() {
     roughness: 0.88,
     metalness: 0.04,
   });
+  pbr.applyToMaterial(gateWallMat, 'plazaPaving', {
+    repeat: [2, 2],
+    offset: [0.47, 0.23],
+    normalScale: [0.5, 0.5],
+    roughness: 0.90,
+    color: 0xd6d2c6,
+    emissive: 0xc8c8c0,
+    emissiveIntensity: 0.04,
+    syncEmissiveMap: true,
+  });
   const gateTrimMat = new THREE.MeshStandardMaterial({
     color: 0xb8b3a6,
     emissive: 0x9c988d,
     emissiveIntensity: 0.04,
     roughness: 0.80,
+  });
+  pbr.applyToMaterial(gateTrimMat, 'plazaPaving', {
+    repeat: [1, 1],
+    offset: [0.7, 0.15],
+    normalScale: [0.3, 0.3],
+    roughness: 0.84,
+    color: 0xc4bfb2,
+    emissive: 0x9c988d,
+    emissiveIntensity: 0.04,
+    syncEmissiveMap: true,
   });
   const feltNorthTex = feltWalkwayTexture([1, 6], 'x');
   const feltEastTex = feltWalkwayTexture([4, 1], 'y');
@@ -719,6 +769,16 @@ export async function startWorld() {
     emissive: 0x2b3130,
     emissiveIntensity: 0.15,
     roughness: 0.82,
+  });
+  pbr.applyToMaterial(roofSlateMat, 'ruinRock', {
+    repeat: [2, 2],
+    offset: [0.25, 0.75],
+    normalScale: [0.5, 0.5],
+    roughness: 0.88,
+    color: 0x707a78,
+    emissive: 0x2b3130,
+    emissiveIntensity: 0.15,
+    syncEmissiveMap: true,
   });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xb38e52, metalness: 0.78, roughness: 0.34 });
   const warmLampMat = new THREE.MeshStandardMaterial({
@@ -793,6 +853,16 @@ export async function startWorld() {
     emissiveIntensity: 0.16,
     roughness: 0.84,
     metalness: 0.02,
+  });
+  pbr.applyToMaterial(plazaThresholdMat, 'plazaPaving', {
+    repeat: [2, 1],
+    offset: [0.15, 0.85],
+    normalScale: [0.5, 0.5],
+    roughness: 0.88,
+    color: 0xdedad0,
+    emissive: 0xebe6da,
+    emissiveIntensity: 0.16,
+    syncEmissiveMap: true,
   });
   const southGateThreshold = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.027, 0.90), plazaThresholdMat);
   southGateThreshold.position.set(0, 0.0815, -29.05);
@@ -1254,6 +1324,16 @@ export async function startWorld() {
     roughness: 0.64,
     metalness: 0.07,
   });
+  pbr.applyToMaterial(northStepMat, 'plazaPaving', {
+    repeat: [2, 1],
+    offset: [0.4, 0.5],
+    normalScale: [0.7, 0.7],
+    roughness: 0.80,
+    color: 0xbfc8c6,
+    emissive: 0x4c7072,
+    emissiveIntensity: 0.38,
+    syncEmissiveMap: true,
+  });
   const northExitStep = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.12, 1.05), northStepMat);
   northExitStep.position.set(0, 0.020, -43.025);
   northExitStep.receiveShadow = true;
@@ -1504,6 +1584,16 @@ export async function startWorld() {
     polygonOffset: true,
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1,
+  });
+  pbr.applyToMaterial(flagstoneMat, 'plazaPaving', {
+    repeat: [1, 1],
+    offset: [0.09, 0.33],
+    normalScale: [0.9, 0.9],
+    roughness: 0.78,
+    color: 0xaebbb8,
+    emissive: 0x528286,
+    emissiveIntensity: 0.56,
+    syncEmissiveMap: true,
   });
   for (let z = -43.4, i = 0; z >= -106; z -= 3.2, i++) {
     const curveX = beltRoadX(z);
@@ -2201,6 +2291,13 @@ export async function startWorld() {
     metalness: 0.04,
     side: THREE.DoubleSide,
   });
+  pbr.applyToMaterial(cavernMat, 'ruinRock', {
+    repeat: [10, 28],
+    offset: [0.13, 0.07],
+    normalScale: [1.0, 1.0],
+    roughness: 0.97,
+    color: 0x3a4a4e,
+  });
   const cavernEndMat = new THREE.MeshStandardMaterial({
     map: cavernRockTexture([0.08, 0.08]),
     color: 0x18272c,
@@ -2209,6 +2306,13 @@ export async function startWorld() {
     roughness: 0.96,
     metalness: 0.04,
     side: THREE.DoubleSide,
+  });
+  pbr.applyToMaterial(cavernEndMat, 'ruinRock', {
+    repeat: [3, 3],
+    offset: [0.61, 0.29],
+    normalScale: [1.0, 1.0],
+    roughness: 0.97,
+    color: 0x35454a,
   });
 
   // Elliptical barrel-vault cavern roof (crown y = 19.62 m, spans z -41..-444)

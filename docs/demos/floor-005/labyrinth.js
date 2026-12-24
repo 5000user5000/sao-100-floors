@@ -765,17 +765,47 @@ export async function startLabyrinth() {
     roughness: 0.86,
     metalness: 0.03,
   });
+  pbr.applyToMaterial(limeWallMat, 'plazaPaving', {
+    repeat: [3, 2],
+    offset: [0.31, 0.17],
+    normalScale: [0.45, 0.45],
+    roughness: 0.90,
+    color: 0xf2ecdd,
+    emissive: 0xfff8ec,
+    emissiveIntensity: 0.22,
+    syncEmissiveMap: true,
+  });
   const limeTrimMat = new THREE.MeshStandardMaterial({
     color: 0xcbc5b6,
     emissive: 0xe6e0d0,
     emissiveIntensity: 0.18,
     roughness: 0.78,
   });
+  pbr.applyToMaterial(limeTrimMat, 'plazaPaving', {
+    repeat: [1, 1],
+    offset: [0.55, 0.4],
+    normalScale: [0.3, 0.3],
+    roughness: 0.82,
+    color: 0xd8d2c2,
+    emissive: 0xe6e0d0,
+    emissiveIntensity: 0.18,
+    syncEmissiveMap: true,
+  });
   const gateTrimMat = new THREE.MeshStandardMaterial({
     color: 0xb8b3a6,
     emissive: 0x9c988d,
     emissiveIntensity: 0.04,
     roughness: 0.80,
+  });
+  pbr.applyToMaterial(gateTrimMat, 'plazaPaving', {
+    repeat: [1, 1],
+    offset: [0.7, 0.15],
+    normalScale: [0.3, 0.3],
+    roughness: 0.84,
+    color: 0xc4bfb2,
+    emissive: 0x9c988d,
+    emissiveIntensity: 0.04,
+    syncEmissiveMap: true,
   });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xb38e52, metalness: 0.78, roughness: 0.34 });
   const ruinGroundTex = dampRuinGroundTexture();
@@ -799,6 +829,16 @@ export async function startLabyrinth() {
     polygonOffset: true,
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1,
+  });
+  pbr.applyToMaterial(flagstoneMat, 'plazaPaving', {
+    repeat: [1, 1],
+    offset: [0.09, 0.33],
+    normalScale: [0.9, 0.9],
+    roughness: 0.80,
+    color: 0x9fb3ae,
+    emissive: 0x2e4a4c,
+    emissiveIntensity: 0.42,
+    syncEmissiveMap: true,
   });
 
   const matPatchTex = myceliumGlowPatchTexture();
@@ -953,6 +993,13 @@ export async function startLabyrinth() {
     emissiveIntensity: 0.42,
     roughness: 0.96,
     side: THREE.DoubleSide,
+  });
+  pbr.applyToMaterial(mazeCeilMat, 'ruinRock', {
+    repeat: [4, 4],
+    offset: [0.13, 0.07],
+    normalScale: [1.0, 1.0],
+    roughness: 0.97,
+    color: 0x2e3f44,
   });
   const mazeCeiling = new THREE.Mesh(new THREE.PlaneGeometry(mazeHW * 2 + 3.2, mazeHD * 2 + 3.2, 6, 6), mazeCeilMat);
   mazeCeiling.rotation.x = Math.PI / 2;
@@ -1816,6 +1863,16 @@ export async function startLabyrinth() {
     emissiveIntensity: 0.35,
     roughness: 0.72,
     metalness: 0.06,
+  });
+  pbr.applyToMaterial(safeStoneRingMat, 'plazaPaving', {
+    repeat: [6, 1],
+    offset: [0.2, 0.2],
+    normalScale: [0.6, 0.6],
+    roughness: 0.80,
+    color: 0x7d9a9e,
+    emissive: 0x1a4448,
+    emissiveIntensity: 0.35,
+    syncEmissiveMap: true,
   });
   const safeStoneRing = new THREE.Mesh(new THREE.RingGeometry(6.9, 7.42, 48), safeStoneRingMat);
   safeStoneRing.rotation.x = -Math.PI / 2;
