@@ -506,6 +506,7 @@ export class Floor015WorldEngine {
     this._onContextRestored = () => {
       this._contextLost = false;
       this._shadowDirty = true;
+      this.useCinemaPipeline = false;
       this.setQuality('balanced', true);
     };
     this.canvas.addEventListener('webglcontextlost', this._onContextLost, false);
@@ -538,6 +539,7 @@ export class Floor015WorldEngine {
     await Promise.race([Promise.all([this.warmupShaders(), Promise.race([this.mats.ground.ready, cap(9000)])]), cap(20000)]);
     if (this._disposed) return;
     this.clock.getDelta();
+    this._running = true;
     this._animate();
     this.disc = new DiscWorld(this);
     this.disc.load().then((d) => { if (d) setOuterSurface((x, z, y, w, out) => d.surface(x, z, y, w, out)); });
@@ -546,15 +548,11 @@ export class Floor015WorldEngine {
   async warmupShaders() {
     await Promise.race([this._envReady, new Promise((resolve) => setTimeout(resolve, 6000))]);
     if (this._disposed || this._contextLost) return;
-    try {
-      if (typeof this.renderer.compileAsync === 'function') {
-        await this.renderer.compileAsync(this.scene, this.camera);
-      } else {
-        this.renderer.compile(this.scene, this.camera);
-      }
-    } catch {
-      try { this.renderer.compile(this.scene, this.camera); } catch {}
-    }
+    let built;
+    do {
+      built = !!this.useCinemaPipeline;
+      await this.buildShaders(built);
+    } while (built !== !!this.useCinemaPipeline && !this._disposed); // the saved quality setting may arrive meanwhile
   }
 
   setQuality(mode = 'cinema', silent = false) {
@@ -580,25 +578,20 @@ export class Floor015WorldEngine {
     if (mode === 'cinema') {
       this.drs?.configure(1.25, 2_600_000);
       applyShadowConfig(2048, 124);
-      this.useCinemaPipeline = !!this.postPipeline;
       this.useMirrorReflection = true;
     } else if (mode === 'balanced') {
       this.drs?.configure(1.0);
       applyShadowConfig(1024, 88);
-      this.useCinemaPipeline = false;
       this.useMirrorReflection = true;
     } else {
       this.drs?.configure(0.85);
-      this.useCinemaPipeline = false;
       this.useMirrorReflection = false;
     }
     // Shadow support is part of every compiled shader: switching it off in play rebuilt 50+ programs in one frame
-    // (a 24 s stall, then a crash once the outer disc is in). Fast mode keeps the shaders, fades the shadow out and skips the pass.
+    // (the page froze for 13-24 s once the outer disc is in). Fast mode keeps the shaders, fades the shadow out and skips the pass.
     this._shadowPass = mode !== 'fast';
     if (this.sun) this.sun.shadow.intensity = this._shadowPass ? 1 : 0;
-    const linOut = this.useCinemaPipeline ? 1.0 : 0.0;
-    if (this.skyUniforms?.uLinearOut) this.skyUniforms.uLinearOut.value = linOut;
-    if (this.waterUniforms?.uLinearOut) this.waterUniforms.uLinearOut.value = linOut;
+    this._setPipeline(mode === 'cinema' && !!this.postPipeline);
     if (this.waterUniforms?.uUseMirror) this.waterUniforms.uUseMirror.value = this.useMirrorReflection ? 1.0 : 0.0;
     this.disc?.setQuality(mode);
     this._shadowDirty = true;
@@ -611,7 +604,65 @@ export class Floor015WorldEngine {
         balanced: '⚡ 平衡高幀（AgX 色調映射 + 海面倒影 60fps）',
         fast: '🪶 極速省電（行動裝置／內顯最高流暢度）'
       };
-      this.cb.onToast?.(`⚙ 畫質模式已切換：${labels[mode]}`, 'info');
+      const later = !!this.useCinemaPipeline !== this.cinemaWanted ? '，著色器在背景準備，十秒左右換上' : '';
+      this.cb.onToast?.(`⚙ 畫質模式已切換：${labels[mode]}${later}`, 'info');
+    }
+  }
+
+  /**
+   * The cinema pipeline draws the world into its own linear target, and three.js needs a separate build of every shader
+   * for that. In play those builds run in the background and the picture changes over once they are ready; building
+   * them inside a frame froze the page for 15-26 s.
+   */
+  _setPipeline(cinema) {
+    const token = this._pipelineToken = (this._pipelineToken || 0) + 1;
+    this.cinemaWanted = cinema;
+    const apply = () => {
+      this.useCinemaPipeline = cinema;
+      const linOut = cinema ? 1.0 : 0.0;
+      if (this.skyUniforms?.uLinearOut) this.skyUniforms.uLinearOut.value = linOut;
+      if (this.waterUniforms?.uLinearOut) this.waterUniforms.uLinearOut.value = linOut;
+      this._refStamp = -1000;
+      this.menuDirty = true;
+    };
+    if (!this._running || cinema === !!this.useCinemaPipeline) { apply(); return; }
+    this.buildShaders(cinema, null, { shownOnly: true }).then(() => {
+      if (token !== this._pipelineToken || this._disposed) return;
+      apply();
+      this.buildShaders(cinema); // whatever is hidden right now, before it is first shown
+    });
+  }
+
+  /**
+   * Builds the shaders `root` (default: the whole floor) needs on one pipeline and resolves when the driver has finished.
+   * In play the work is handed over a few milliseconds per frame, objects on show first.
+   */
+  async buildShaders(cinema, root = null, { slice = this._running ? 6 : 1e9, shownOnly = false } = {}) {
+    const r = this.renderer, shown = [], hidden = [], nothing = () => {};
+    const collect = (o, on) => {
+      on = on && o.visible;
+      if (o.material) (on ? shown : hidden).push(o);
+      for (const c of o.children) collect(c, on);
+    };
+    for (const o of root ? [root] : [this.scene, this.disc && !this.disc.group.parent ? this.disc.group : null]) if (o) collect(o, true);
+    const list = shownOnly ? shown : shown.concat(hidden), nextFrame = () => new Promise((resolve) => setTimeout(resolve, 16));
+    for (let i = 0; i < list.length;) {
+      if (this._disposed || this._contextLost) return;
+      const prev = r.getRenderTarget(), until = performance.now() + slice;
+      try {
+        r.setRenderTarget(cinema && this.postPipeline ? this.postPipeline.target : null);
+        // compile() only walks its first argument, so a plain list keeps lights inside `root` from being counted twice
+        do {
+          const part = list.slice(i, i += slice < 1e9 ? 1 : list.length);
+          r.compile({ traverse: (f) => part.forEach(f), traverseVisible: nothing }, this.camera, this.scene);
+        } while (i < list.length && performance.now() < until);
+      } catch { /* a program that fails here is built on first use */ } finally { r.setRenderTarget(prev); }
+      if (i < list.length) await nextFrame();
+    }
+    const left = new Set(r.info.programs), latest = performance.now() + 30000;
+    while (left.size && performance.now() < latest && !this._disposed && !this._contextLost) {
+      for (const q of left) if (!r.info.programs.includes(q) || q.isReady()) left.delete(q); // a released program never reports ready
+      if (left.size) await nextFrame();
     }
   }
 
@@ -1354,7 +1405,7 @@ export class Floor015WorldEngine {
     this.scene.add(this.terrainMesh);
     const assetReady = () => { this._shadowDirty = true; this.menuDirty = true; };
     this.town = createTownKit(this.scene, this.mats, {
-      prepare: async (obj) => { await this.renderer.compileAsync?.(obj, this.camera, this.scene); },
+      prepare: (obj) => this.buildShaders(!!this.useCinemaPipeline, obj),
       onUpdate: assetReady
     });
     this.flames = createFlames(this.scene, this.mats.noiseField, BLOOM_LAYER);
@@ -1375,7 +1426,7 @@ export class Floor015WorldEngine {
       addCircleCollider: (x, z, r, minY, maxY) => this.colliders.push({ type: 'circle', x, z, r, minY, maxY }),
       addBoxCollider: (x, z, hx, hz, ry, minY, maxY) => this.colliders.push({ type: 'box', x, z, hx, hz, rotY: ry, minY, maxY }),
       addHalo: this.animRefs.addHalo,
-      prepare: async (obj) => { await this.renderer.compileAsync?.(obj, this.camera, this.scene); },
+      prepare: (obj) => this.buildShaders(!!this.useCinemaPipeline, obj),
       onUpdate: () => { this._shadowDirty = true; this.menuDirty = true; }
     });
     this.animRefs.cages = [this.gorgeScene.cage];

@@ -48,7 +48,7 @@ export class DiscWorld {
     if (e._disposed) return null;
     this.group.add(this.terrain.mesh, this.water.group, this.flora.group, this.placer.group);
     this.setQuality(e.qualityMode); this._sync(0);
-    try { await r.compileAsync(this.group, e.camera, e.scene); } catch { /* 編譯失敗會在第一次繪製時重試 */ }
+    for (const cinema of new Set([!!e.useCinemaPipeline, !!e.cinemaWanted])) await e.buildShaders(cinema, this.group); // 依目前畫質的繪製目標先編好著色器
     if (e._disposed) return null;
     field.ready = true; // 從這裡開始接管外圈的高度與碰撞
     { const c = field.meta.scenes.cave; U.uCaveP.value.set(c[0], c[1] + 6, c[2], 52); SCENE_KEYS.forEach((k, i) => { const p = field.meta.scenes[k]; airUniforms.uCloudS.value[i].set(p[0], p[2]); }); } this._registerPlaces(); this._takeOver(); this.ready = true; step(1, '完成'); this._people().then(() => this._sharpen()).then(() => (this._sharp && this.ready ? this.crowd?.sharpen() : null)).catch((err) => console.warn('[Floor015] disc detail pass stopped:', err)); return this;
