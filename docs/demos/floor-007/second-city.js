@@ -496,9 +496,11 @@ const _secondCityHeightCache = new Map(); export function secondCityHeightAt(x, 
   // 穿行）仍以 routeNear 為準；路廊只保護帶寬 5.2m、肩部漸出至 4.6m，
   // 不回拉路旁房屋台面。廣場平坦至視覺圓盤 r6.3、漸出至 9.5m。
   const onRoute = near && near.d <= near.route.width / 2;
+  const rf = near ? smoothstep(near.route.width / 2, near.route.width / 2 + 2.5, near.d) : 1;
+  const routeFade = rf * rf * rf;
   if (!onRoute) {
-    if (pd < 9.5) h = lerp(h, CITY2_PORTAL_Y, 1 - smoothstep(6.3, 9.5, pd));
-    if (road.d < 4.6) h = lerp(h, road.y, 1 - smoothstep(2.6, 4.6, road.d));
+    if (pd < 9.5) h = lerp(h, CITY2_PORTAL_Y, (1 - smoothstep(6.3, 9.5, pd)) * routeFade);
+    if (road.d < 4.6) h = lerp(h, road.y, (1 - smoothstep(2.6, 4.6, road.d)) * routeFade);
   }
   _secondCityHeightCache.set(_hk, h);
   return h;
