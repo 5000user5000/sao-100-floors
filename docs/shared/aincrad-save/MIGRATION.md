@@ -38,7 +38,7 @@ function readKey(key) {
 // askPlayer 是樓層自己的確認畫面：「你重新開始過。要帶入本層以前的進度嗎？」，回傳 true 或 false
 export async function moveOldSave(save, askPlayer) {
   let old;
-  try { old = readKey(OLD_KEY); }                            // 有好幾個鍵的樓層，每個鍵各讀一次，壞一個不影響其他的
+  try { old = readKey(OLD_KEY); }                            // 有好幾個鍵的樓層，全部在這個 try 裡讀完
   catch (e) { console.warn('讀不到舊存檔，下次再試', e); return { ok: false, reason: 'old-unreadable' }; }
   if (!old) return { ok: true };
 
@@ -65,7 +65,16 @@ export async function moveOldSave(save, askPlayer) {
 ```
 
 - **`ok` 是 `false` 就是沒有搬**，也沒有留紀錄，下次載入會再試。請告訴玩家舊進度還在，讓玩家選「重試」或「先不帶入」，不要當成沒有舊存檔直接開始玩（寫法見 README 的「最小用法」）。只有 `reason` 是 `'session'`（`?dev=1` 或唯讀）時不用提示，這種模式本來就不會搬。`ok` 是 `true` 而且有 `doc` 時，`doc` 是最新的存檔，畫面用它更新。
-- **有好幾個舊鍵時**，每個鍵各讀一次，全部是 `null` 才算沒有舊存檔：`const col = readKey('f085.col'), bag = readKey('f085.bag'); if (col === null && bag === null) return …`。值可能是 `0` 或 `false`，不要用 `!col` 判斷。
+- **有好幾個舊鍵時**，全部放在同一個 `try` 裡讀完，才開始搬。其中一個讀取丟錯，這次就整批不搬，回 `old-unreadable`，下次再試。**不要每個鍵各自接住錯誤、當成 `null`**：其他鍵搬完後會記成「搬過」，讀不到的那一份以後不會再搬。
+
+  ```js
+  let col, bag;
+  try { col = readKey('f085.col'); bag = readKey('f085.bag'); }
+  catch (e) { console.warn('讀不到舊存檔，下次再試', e); return { ok: false, reason: 'old-unreadable' }; }
+  if (col === null && bag === null) return { ok: true };     // 值可能是 0 或 false，不要用 !col 判斷
+  ```
+
+  內容壞掉的鍵（讀得到，但解析不了）和讀不到不同：`readKey` 回 `null`，只略過那一個，其他照搬，原文留在舊鍵裡。
 - 搬完後舊鍵不要刪，也不要再寫，留著當備份。位置、設定這類要留在本地的東西，另外用一個新的鍵存。
 - `int()` 會把負數、小數和缺少的值變成 `0` 或整數。`-1` 有意義的步驟、要判斷有沒有歸零的 HP，請用原始的值。
 - 旗標用數字 `1` 表示完成的樓層，搬的時候寫成 `true`；別層是用 `getFlag(…) === true` 讀的。

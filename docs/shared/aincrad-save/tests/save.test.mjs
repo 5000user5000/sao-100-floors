@@ -3243,6 +3243,37 @@ test('once：函式丟錯、是非同步，或錯誤被呼叫端吃掉，都整�
   assert.equal((await moveCol(s)).value, 'ran', '下次可以再試');
 });
 
+test('MIGRATION 範例：好幾個舊鍵有一個讀不到，就整批不搬、不留紀錄；讀得到後完整搬一次', async () => {
+  const guide = readFileSync(new URL('../MIGRATION.md', import.meta.url), 'utf8').replace(/\r/g, '');
+  const readKey = /^function readKey\(key\) \{\n[\s\S]*?\n\}\n/m.exec(guide)[0];
+  const readAll = /^  let col, bag;\n[\s\S]*?(?=\n  ```)/m.exec(guide)[0];
+  const ls = fakeLocalStorage(), blocked = new Set();
+  const view = { getItem: (k) => { if (blocked.has(k)) throw new Error('denied'); return ls.getItem(k); } };
+  const readOld = new Function('localStorage', 'console', `${readKey}${readAll}\nreturn { col, bag };`);
+  const move = async (s) => {
+    const old = readOld(view, { warn() {} });
+    if ('ok' in old) return old;
+    return s.patch((w) => w.once('old-save', () => { if (old.col) w.addCol(old.col); if (old.bag) w.addCrystals('teleport', old.bag); }));
+  };
+  for (const key of ['f085.col', 'f085.bag']) {
+    ls.setItem('f085.col', '700'); ls.setItem('f085.bag', '9');
+    const a = memoryAdapter(), s = quiet(a, { floor: 85 });
+    blocked.add(key);
+    assert.deepEqual(await move(s), { ok: false, reason: 'old-unreadable' });
+    assert.equal(a.map.size, 0, '讀不到時一個字都沒寫');
+    blocked.clear();
+    const before = createDefault(85, 'T').inventory.crystals.teleport ?? 0, r = await move(s);
+    assert.deepEqual([r.value, r.doc.player.col, r.doc.inventory.crystals.teleport - before], ['ran', 700, 9]);
+    assert.equal((await move(s)).value, 'already');
+  }
+  // 壞掉的鍵只略過那一個；全部沒有就不搬；0 算有
+  ls.setItem('f085.col', '700'); ls.setItem('f085.bag', '{bad');
+  assert.deepEqual(readOld(view, { warn() {} }), { col: 700, bag: null });
+  assert.deepEqual(readOld({ getItem: () => null }, { warn() {} }), { ok: true });
+  ls.setItem('f085.col', '0');
+  assert.deepEqual(readOld(view, { warn() {} }), { col: 0, bag: null });
+});
+
 test('once：參數不對丟 TypeError', async () => {
   const s = at(30, memoryAdapter());
   for (const args of [[], [''], [1, () => {}], ['x'], ['x', 5], ['x', () => {}, null], ['x', () => {}, 'yes']]) await rejected(s.patch((w) => w.once(...args)), /once needs/);
