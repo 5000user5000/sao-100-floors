@@ -39,7 +39,7 @@ export function createTown(ctx) {
   // ------------------------------------------------------------------ 共用存檔（S06）：旗標、關鍵物品與通關
   let tower = null, towerOk = false; const KEY_ID = { mapB: 'item-f003-owen-son-map', soundMap: 'item-f003-sound-map', gloves: 'item-f003-ropepuller-gloves', pouch: 'item-f003-elven-belt-pouch' };
   (async () => { try { tower = openSave({ floor: 3, onStorageIssue: () => { } }); const s = await tower.load(); towerOk = s.status === 'ok' || s.status === 'empty'; if (towerOk) await tower.patch((w) => { w.enterFloor(); }); } catch { towerOk = false; } })();
-  function mirror(cleared = false) { if (!towerOk || ctx.readOnly) return; tower.patch((w) => { for (const f of G.flags) if (/^flag_f003_[a-z0-9_]+$/.test(f)) w.setFlag(f, true); for (const [k, id] of Object.entries(KEY_ID)) if (n(k) && !w.hasKeyItem(id)) w.addKeyItem({ item_id: id, name_zh: ITEMS[k].n[0], name_en: ITEMS[k].n[1] }); if (cleared) w.clearBoss(); }).catch(() => { }); }
+  function mirror(cleared = false) { if (!towerOk || ctx.readOnly) return; tower.patch((w) => { for (const f of G.flags) if (/^flag_f003_[a-z0-9_]+$/.test(f)) w.setFlag(f, true); for (const [k, id] of Object.entries(KEY_ID)) if (n(k) && !w.hasKeyItem(id)) w.addKeyItem({ item_id: id, name_zh: ITEMS[k].n[0], name_en: ITEMS[k].n[1] }); if (st('mist-bells') === 'done' && w.hasKeyItem(KEY_ID.mapB)) w.removeKeyItem(KEY_ID.mapB, { reason: '《霧裡的鈴聲》：半張地圖交給歐文' }); if (cleared) w.clearBoss(); }).catch(() => { }); }
 
   // ------------------------------------------------------------------ 道具與商店（S19）
   const cap = () => (D.items.pouch ? 5 : 3), field = { heal: 'heals', anti: 'antidotes', potion: 'potions' };

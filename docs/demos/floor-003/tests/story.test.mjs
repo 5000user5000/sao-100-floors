@@ -62,3 +62,16 @@ test('程式用到的字串鍵都有中英文', async () => {
   assert.ok(keys.size > 90, `只找到 ${keys.size} 個鍵`);
   for (const k of keys) for (const lang of ['zh', 'en']) assert.notEqual(tr(lang, k), k, `缺字串 ${lang}:${k}`);
 });
+
+test('共用選單的中文字在英文模式都有對照', async () => {
+  const { sharedEn } = await import('../i18n.js'); const { settingsPanel, quality } = await import('../../../shared/aincrad-ui/menu.js');
+  const text = (h) => [...h.matchAll(/aria-label="([^"]*)"|>([^<>]+)</g)].map(m => m[1] ?? m[2]).filter(t => /[\u4e00-\u9fff]/.test(t));
+  for (const t of [...text(settingsPanel({ quality: 'auto', effects: 70, ambient: 80 })), ...Object.values(quality), '角色', '裝備', '技能', '日誌', '地圖', '設定']) assert.doesNotMatch(sharedEn(t), /[\u4e00-\u9fff]/, t);
+  assert.equal(sharedEn('點欄位登錄或交換，點已選欄位解除。下拉可改鍵。'), 'Tap a slot to assign or swap, tap the selected slot to clear it. The list changes its key.');
+});
+
+test('三隻 Boss 的前搖都不短於 0.8 秒（systems/progression-curve.yaml 平衡護欄）', () => {
+  const foes = read('foes.js'), durs = [...foes.matchAll(/const dur = (Math\.max\([^)]*\)|[^;,]+)/g)].map(m => m[1]).filter(d => /fast/.test(d)); assert.ok(durs.length >= 3);
+  for (const d of durs) assert.ok(new Function('fast', `return ${d}`)(0.88) >= 0.8, d);
+  for (const src of [foes, game]) for (const m of src.matchAll(/telegraph\(\{[^}]*?\bdur: ([\d.]+)/g)) assert.ok(+m[1] >= 0.8, m[0].slice(0, 90));
+});
