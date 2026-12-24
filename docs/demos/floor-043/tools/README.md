@@ -60,3 +60,12 @@ python docs/demos/floor-043/tools/bake_light.py          # 重新產生
 python docs/demos/floor-043/tools/bake_light.py --check  # 只核對，過期時以 1 結束
 python docs/demos/floor-043/tools/bake_light.py F01 W03  # 只處理指定機位
 ```
+
+## 遠處輕量網格
+
+廣場擺設和小動物在十八米外改畫輕量網格，外形最多偏離六毫米。網格事先算好存在 `light/lite.bin.gz`。改動 `props/` 的模型、`herd.js`、`mend.js` 或 `weld.js` 後要重新產生：
+
+```bash
+python docs/demos/floor-043/tools/bake_lite.py          # 重新產生
+python docs/demos/floor-043/tools/bake_lite.py --check  # 只核對，過期時以 1 結束
+```

@@ -34,6 +34,7 @@ import { resume } from './chance.js';
 import { studio } from './studio.js';
 import { instanceCulling, scenery } from './cull.js';
 import { front } from './front.js';
+import { LAYER } from './critters.js';
 import { T, pi, cos, sin } from './kit.js';
 import { step, point, center, tower } from './layout.js';
 import { climate, time } from './sky.js';
@@ -547,6 +548,11 @@ let cold = true,
 let lastGardenShadow = -1;
 let townShadow = null;
 const shadowPosition = new T.Vector3();
+// 廣場的小動物。走遠以後停下，不佔資源。
+let fauna = null,
+  opened = false;
+const frameSize = new T.Vector2();
+camera.layers.enable(LAYER);
 function render(waterOnly) {
   const walled =
     swift && ['C01', 'S01'].includes(current.id) && !address && shop < 0 && camera.position.length() < 300;
@@ -610,11 +616,13 @@ function render(waterOnly) {
   let herd = null;
   if (background.visible) {
     // 搭好一段就先送出它的著色器，顯示卡不必等整座城搭完才開工。
-    city ??= buildCity(background, () => {
+    city ??= buildCity(background, light.sun, () => {
       if (swift && !visits) finish.eager(scene, camera, closeView(), current.id);
     });
     herd = city(p, atlas, address ? 'town' : shop >= 0 ? 'shop' : current.id, compressed, swift);
   }
+  fauna = herd?.zoo ?? null;
+  fauna?.write(camera, renderer.getDrawingBufferSize(frameSize));
   flowers(p, current.id, budget, evening, camera);
   realms.update(zone, p, budget, camera);
   if (address || shop >= 0 || /^[FEW]/.test(current.id)) spire.roof.visible = false;
@@ -631,6 +639,8 @@ function render(waterOnly) {
   renderer.shadowMap.enabled = !atlas;
   camera.updateMatrixWorld();
   landscape?.(p, atlas, current.id, camera);
+  // 廣場上看不到城外。地形遠在霧後，不必送去繪製。
+  if (landscape && localPlaza) land.visible = false;
   scene.userData.lightRegion = address
     ? address.id + angleMode + Number(evening)
     : shop >= 0
@@ -725,6 +735,10 @@ function render(waterOnly) {
     return;
   }
   finish(scene, camera, closeView(), mode, waterOnly);
+  if (!opened) {
+    opened = true;
+    window.dispatchEvent(new CustomEvent('floor43-open'));
+  }
   by('loading').hidden = true;
   if (later) {
     const rest = later;
@@ -944,7 +958,7 @@ canvas.onkeydown = (e) => {
   if (k === 'r') go(current.id, shop, address, angleMode);
   if (
     k === 'p' &&
-    ['S02', 'S04', 'S03', 'S05', 'F04', 'F05', 'E01', ...worlds, ...fields].includes(current.id)
+    ['C01', 'S01', 'S02', 'S04', 'S03', 'S05', 'F04', 'F05', 'E01', ...worlds, ...fields].includes(current.id)
   ) {
     motion = !motion;
     dirty = true;
@@ -967,6 +981,7 @@ window.addEventListener('resize', resize);
 let pressure = 0;
 let last = 0,
   lastWave = 0,
+  moved = 0,
   motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 function frame(now) {
   const frameDt = last ? Math.max(0, (now - last) / 1000) : 0,
@@ -1023,9 +1038,21 @@ function frame(now) {
     flow.value += weather() * elapsed;
     tick(elapsed);
   }
+  let astir = false;
+  if (fauna && motion && !warming && !cold) {
+    fauna.advance(frameDt, camera.position);
+    // 鏡頭剛停下的片刻不接手，拖曳視角途中不必為此多畫一次街景。
+    if (!dirty && !playing && now - moved > 120 && now - lastWave >= 1000 / 31) {
+      const pace = fauna.write(camera);
+      astir = pace > 0 && now - lastWave >= 1000 / pace;
+    }
+  }
   if (dirty || (playing && now - lastWave >= (isGarden(current.id) ? 1000 / 60 : 40))) {
-    lastWave = now;
+    lastWave = moved = now;
     render(!dirty);
+  } else if (astir) {
+    lastWave = now;
+    finish.stir(scene, camera, closeView(), address || shop >= 0 ? 'shop' : current.id, fauna.patches);
   }
   requestAnimationFrame(frame);
 }

@@ -1,6 +1,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import { weld } from './weld.js';
 import { herd } from './herd.js';
+import { mend } from './mend.js';
 
 // 廣場擺設和小動物的製作。整件在背景執行緒完成，只送回頂點、貼圖像素和材質參數。
 // 每個配方的參數和種子不變，成品與在主執行緒製作時相同。
@@ -201,12 +202,19 @@ function packer() {
   };
   return { materials, textures, images, material, geometry, release };
 }
+export const names = Object.keys(recipes);
 export async function forge(name) {
   const { parts, instanced } = optimizePrototype(await recipes[name](), true),
     p = packer();
+  if (name in herd) for (const q of parts) mend(q.geo);
   const out = {
     parts: parts.map((q) => ({ ...q, geo: p.geometry(q.geo), mat: p.material(q.mat) })),
-    instanced: instanced.map((q) => ({ ...q, geo: p.geometry(q.geo), mat: p.material(q.mat), rel: q.rel.elements })),
+    instanced: instanced.map((q) => ({
+      ...q,
+      geo: p.geometry(q.geo),
+      mat: p.material(q.mat),
+      rel: q.rel.elements,
+    })),
     materials: p.materials,
     textures: p.textures,
     images: p.images,

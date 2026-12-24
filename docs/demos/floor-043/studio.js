@@ -2,6 +2,7 @@ import { probes, probeShader } from './radiance.js';
 import { optics, glaze } from './optics.js';
 import { T } from './kit.js';
 import { shaderWarmup } from './warm.js';
+import { LAYER } from './critters.js';
 // 深度兩側成對取樣，降低平坦路面誤判的遮蔽。僅在指定近景啟用。
 export function studio(renderer, world, crowd) {
   const gi = probes(world, crowd);
@@ -179,7 +180,9 @@ export function studio(renderer, world, crowd) {
     warmup.prime(scene, camera, meshes);
     renderer.compile(screen, ortho);
   };
+  let fresh = false;
   const draw = (scene, camera, active, id, waterOnly = false) => {
+    fresh = false;
     scene.userData.mainStats = null;
     if (!composed(active)) {
       if (target) {
@@ -233,6 +236,105 @@ export function studio(renderer, world, crowd) {
     renderer.setRenderTarget(null);
     renderer.render(screen, ortho);
   };
+  // 鏡頭不動、只有小動物在動的時候，留住不含動物的畫面和深度，每次只把動物畫上去。
+  let still = null;
+  const keep = new T.Scene(),
+    lay = new T.Scene();
+  const copy = (name, code) =>
+    new T.ShaderMaterial({
+      name,
+      uniforms: { beauty: { value: null }, surface: { value: null } },
+      depthFunc: T.AlwaysDepth,
+      vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: `uniform highp sampler2D beauty,surface;
+ void main(){ivec2 p=ivec2(gl_FragCoord.xy);gl_FragColor=texelFetch(beauty,p,0);gl_FragDepth=texelFetch(surface,p,0).r;}`,
+    });
+  const [store, recall] = [copy('store'), copy('recall')];
+  keep.add(new T.Mesh(new T.PlaneGeometry(2, 2), store));
+  lay.add(new T.Mesh(keep.children[0].geometry, recall));
+  const [settled, replay] = [new T.Scene(), copy('replay')];
+  replay.fragmentShader = `uniform highp sampler2D beauty;
+ void main(){gl_FragColor=texelFetch(beauty,ivec2(gl_FragCoord.xy),0);}`;
+  replay.depthTest = replay.depthWrite = false;
+  settled.add(new T.Mesh(keep.children[0].geometry, replay));
+  let finished = null,
+    before = null;
+  const stir = (scene, camera, active, id, patches) => {
+    if (!composed(active) || !target) return draw(scene, camera, active, id, true);
+    const shadows = renderer.shadowMap.autoUpdate,
+      mask = camera.layers.mask;
+    renderer.shadowMap.autoUpdate = false;
+    try {
+      if (!fresh) {
+        if (!still)
+          still = new T.WebGLRenderTarget(size.x, size.y, {
+            type: target.texture.type,
+            minFilter: T.NearestFilter,
+            magFilter: T.NearestFilter,
+            depthTexture: new T.DepthTexture(size.x, size.y),
+          });
+        still.setSize(size.x, size.y);
+        camera.layers.disable(LAYER);
+        renderer.setRenderTarget(target);
+        renderer.render(scene, camera);
+        store.uniforms.beauty.value = target.texture;
+        store.uniforms.surface.value = target.depthTexture;
+        renderer.setRenderTarget(still);
+        renderer.render(keep, ortho);
+        // 後製成品也留一份。之後只重算動物周圍。
+        finished ??= new T.WebGLRenderTarget(size.x, size.y, { depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+        finished.setSize(size.x, size.y);
+        renderer.setRenderTarget(finished);
+        renderer.render(screen, ortho);
+        replay.uniforms.beauty.value = finished.texture;
+        recall.uniforms.beauty.value = still.texture;
+        recall.uniforms.surface.value = still.depthTexture;
+        fresh = true;
+        before = null;
+      }
+      // 底圖和動物只重畫這一次與上一次佔到的範圍，多重取樣的合併也限在裡面。
+      const now = patches.reduce(
+          (r, p) => [Math.min(r[0], p[0]), Math.min(r[1], p[1]), Math.max(r[2], p[2]), Math.max(r[3], p[3])],
+          [1, 1, 0, 0],
+        ),
+        both = before ? now.map((v, i) => (i < 2 ? Math.min(v, before[i]) : Math.max(v, before[i]))) : now,
+        [x, y] = [0, 1].map((i) => Math.max(0, Math.floor(both[i] * size.getComponent(i)) - 2)),
+        [r, t] = [0, 1].map((i) => Math.min(size.getComponent(i), Math.ceil(both[i + 2] * size.getComponent(i)) + 2));
+      before = now;
+      target.scissor.set(x, y, Math.max(0, r - x), Math.max(0, t - y));
+      target.scissorTest = true;
+      renderer.setRenderTarget(target);
+      renderer.render(lay, ortho);
+      renderer.autoClear = false;
+      camera.layers.set(LAYER);
+      renderer.render(scene, camera);
+    } finally {
+      camera.layers.mask = mask;
+      target.scissorTest = false;
+      renderer.autoClear = true;
+      renderer.shadowMap.autoUpdate = shadows;
+      renderer.setRenderTarget(null);
+    }
+    renderer.render(settled, ortho);
+    const ratio = renderer.getPixelRatio(),
+      rim = 26;
+    renderer.autoClear = false;
+    renderer.setScissorTest(true);
+    try {
+      for (const [a, b, c, d] of patches) {
+        const x = Math.max(0, Math.floor(a * size.x) - rim),
+          y = Math.max(0, Math.floor(b * size.y) - rim),
+          w = Math.min(size.x, Math.ceil(c * size.x) + rim) - x,
+          h = Math.min(size.y, Math.ceil(d * size.y) + rim) - y;
+        if (w <= 0 || h <= 0) continue;
+        renderer.setScissor(x / ratio, y / ratio, w / ratio, h / ratio);
+        renderer.render(screen, ortho);
+      }
+    } finally {
+      renderer.setScissorTest(false);
+      renderer.autoClear = true;
+    }
+  };
   const baked = (active, id) => (composed(active) ? gi.baked(id) : Promise.resolve(false));
-  return Object.assign(draw, { warm, ahead, prime, light, baked, eager });
+  return Object.assign(draw, { stir, warm, ahead, prime, light, baked, eager });
 }

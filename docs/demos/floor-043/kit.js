@@ -128,6 +128,19 @@ export const box = new T.BoxGeometry(),
   cone = new T.ConeGeometry(1, 1, 8);
 const dummy = new T.Object3D(),
   tmp = new T.Color();
+// 很多批次共用同一個方塊或圓柱。共用幾何時，渲染器每畫一批都要重新設定全部頂點資料，
+// 每幀多出數千道指令。各批改用自己的外殼，頂點仍是同一份，設定一次就能一直沿用。
+export function alias(geo) {
+  const own = new T.BufferGeometry();
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  if (!geo.boundingSphere) geo.computeBoundingSphere();
+  Object.assign(own.attributes, geo.attributes);
+  own.index = geo.index;
+  own.groups = geo.groups;
+  own.boundingBox = geo.boundingBox;
+  own.boundingSphere = geo.boundingSphere;
+  return own;
+}
 export class Batch {
   data = new Map();
   add(geo, mat, color, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0) {
@@ -151,7 +164,7 @@ export class Batch {
   }
   finish(parent, shadow = true) {
     for (const { geo, mat, items } of this.data.values()) {
-      const m = new T.InstancedMesh(geo, mat, items.length);
+      const m = new T.InstancedMesh(alias(geo), mat, items.length);
       items.forEach(([matrix, color], i) => {
         m.setMatrixAt(i, matrix);
         m.setColorAt(i, tmp.set(color));
@@ -164,6 +177,14 @@ export class Batch {
     this.data.clear();
   }
 }
+// 金、水、木、火、土的徽記，畫在 180 見方的範圍內。
+export const sigils = [
+  'M-31 8L-21-14 17-14 30 7 9 17-31 17Z',
+  'M0-68 C-11-42-39-17-39 6C-39 42-3 54 21 38C56 14 33-15 16-40ZM-56 42 Q-40 30-21 45T20 46T56 39Q36 38 19 54T-22 54Q-40 43-56 49Z',
+  'M-4 6L-18-13L-13 8L-41-9L-15 17Q-54 23-56-7Q-68-27-46-35Q-44-52-26-51Q-3-79 19-55Q36-58 43-37Q64-34 56-13Q67 12 38 17L15 17L41-11L11 10L20-18L5 4L0-35ZM-4 18L-28 0L-9 24L-14 43L-41 57L-10 52L0 61L10 52L40 57L13 42L9 24L30 0L4 18L0-7Z',
+  'M-8-69C-1-29-37-24-31 7Q-44 1-43-19C-67 24-37 52-13 58Q-31 39-16 22Q-17 31-10 32Q5 19 6 0C36 31 24 48 13 58Q66 44 42-20Q42-7 29 0Q33-40-8-69Z',
+  'M-65 13L-40-24L-28-10L-3-54L21-12L33-31L65 13ZM-26-2L-5-21L9-15L-3-42ZM19 1L33-12L44-4L33-21ZM-61 19L-10 19L-22 33L-43 33ZM-36 40L-13 40L1 22L6 19L61 19L45 33L28 33L17 53L-19 53Z',
+];
 export function emblem(parent, i, x, y, z, r, floor = false, patinated = false) {
   const tex = canvas(256, (c) => {
     c.translate(128, 128);
@@ -171,13 +192,6 @@ export function emblem(parent, i, x, y, z, r, floor = false, patinated = false) 
     c.fillStyle = ['#41250e', '#0e2436', '#102e1b', '#37160c', '#321e14'][i];
     c.fillRect(-90, -90, 180, 180);
     c.fillStyle = ['#ffcc56', '#58ccff', '#8bde62', '#ff6930', '#efb072'][i];
-    const paths = [
-      'M-31 8L-21-14 17-14 30 7 9 17-31 17Z',
-      'M0-68 C-11-42-39-17-39 6C-39 42-3 54 21 38C56 14 33-15 16-40ZM-56 42 Q-40 30-21 45T20 46T56 39Q36 38 19 54T-22 54Q-40 43-56 49Z',
-      'M-4 6L-18-13L-13 8L-41-9L-15 17Q-54 23-56-7Q-68-27-46-35Q-44-52-26-51Q-3-79 19-55Q36-58 43-37Q64-34 56-13Q67 12 38 17L15 17L41-11L11 10L20-18L5 4L0-35ZM-4 18L-28 0L-9 24L-14 43L-41 57L-10 52L0 61L10 52L40 57L13 42L9 24L30 0L4 18L0-7Z',
-      'M-8-69C-1-29-37-24-31 7Q-44 1-43-19C-67 24-37 52-13 58Q-31 39-16 22Q-17 31-10 32Q5 19 6 0C36 31 24 48 13 58Q66 44 42-20Q42-7 29 0Q33-40-8-69Z',
-      'M-65 13L-40-24L-28-10L-3-54L21-12L33-31L65 13ZM-26-2L-5-21L9-15L-3-42ZM19 1L33-12L44-4L33-21ZM-61 19L-10 19L-22 33L-43 33ZM-36 40L-13 40L1 22L6 19L61 19L45 33L28 33L17 53L-19 53Z',
-    ];
     if (!i) c.translate(0, patinated ? -8 : -18);
     if (patinated) {
       c.shadowColor = '#030200';
@@ -201,7 +215,7 @@ export function emblem(parent, i, x, y, z, r, floor = false, patinated = false) 
       g.addColorStop(1, ['#b97922', '#128cd4', '#328441', '#ce3410', '#ab6038'][i]);
       c.fillStyle = g;
     }
-    const path = new Path2D(paths[i]);
+    const path = new Path2D(sigils[i]);
     c.fill(path, 'evenodd');
     if (patinated) {
       c.lineWidth = 1.08;

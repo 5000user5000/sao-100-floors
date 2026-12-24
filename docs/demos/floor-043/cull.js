@@ -51,7 +51,8 @@ export function instanceCulling(scene, light) {
       spheres,
       matrix: instanceMatrix.array.slice(0, total * 16),
       color: instanceColor?.array.slice(0, total * 3),
-      mask: mesh.layers.mask,
+      // 輕量網格平時不顯示，挑中才打開。
+      mask: mesh.userData.span?.far ? 1 : mesh.layers.mask,
       shown: null,
       cast: total,
     };
@@ -100,6 +101,7 @@ export function instanceCulling(scene, light) {
         b,
         Array.from({ length: b.total }, (_, i) => i),
       );
+      if (mesh.userData.span?.far) mesh.layers.mask = 0;
     }
     active.clear();
     at.x = 1e9;
@@ -156,6 +158,7 @@ export function instanceCulling(scene, light) {
         c = ball.center;
       const mirrored = mirrorY !== null && (b.mask & 4) > 0;
       let echo = false;
+      const { near = Infinity, far = 0, casts } = mesh.userData.span ?? {};
       for (let i = 0; i < b.total; i++) {
         const y = s[i * 4 + 1],
           r = s[i * 4 + 3];
@@ -167,11 +170,15 @@ export function instanceCulling(scene, light) {
           seen = far <= r + STEP || Math.acos(ray.dot(axis) / far) < open + Math.asin((r + STEP) / far);
           echo ||= seen;
         }
-        if (mesh.castShadow && sun.intersectsSphere(ball)) {
-          shade.push(i);
+        if ((mesh.castShadow || casts) && sun.intersectsSphere(ball)) {
+          // 要投影的一律畫原件。
+          if (!far) shade.push(i);
           continue;
         }
-        const d = c.distanceTo(at) - r - STEP;
+        const off = c.distanceTo(at),
+          d = off - r - STEP;
+        // 遠近各畫一份，不重複也不遺漏。
+        if (off > near || off <= far) continue;
         if (r < d * smallest) continue;
         ball.radius = r + STEP;
         if (!view.intersectsSphere(ball)) {
