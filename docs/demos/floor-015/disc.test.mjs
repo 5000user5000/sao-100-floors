@@ -65,3 +65,13 @@ test('disc models and textures respect the per-file limits', () => {
   for (const f of walk('./textures/')) assert.ok(statSync(new URL(f, import.meta.url)).size <= 500 * 1024, f);
   for (const f of [...packs.props, ...Object.values(packs.scenes).flatMap((s) => s.files)]) assert.ok(statSync(new URL(`./models/disc/${f}`, import.meta.url)).size > 0, f);
 });
+
+test('fitted colliders are well formed and never close an arrival point', () => {
+  const solid = json('./disc/data/solid.json'), props = json('./disc/data/props.json');
+  for (const n in solid.props) assert.ok(props[n], `unknown prop: ${n}`);
+  for (const e of [...solid.at, ...Object.values(solid.props).flat()]) {
+    assert.ok((e.length === 5 || e.length === 7) && e.every(Number.isFinite), JSON.stringify(e));
+    const [r, lo, hi] = e.slice(-3); assert.ok(r > 0 && r < 0.6 && hi >= lo && hi - lo < 6, JSON.stringify(e));
+  }
+  assert.ok(solid.at.length > 1000);
+});

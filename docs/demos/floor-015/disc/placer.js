@@ -17,12 +17,16 @@ const autoSolid = (n, lib) => {
   const cyl = AUTO.cyl[n], seg = AUTO.seg[n], G = (cyl || seg) && Object.values(lib.models.get(n) || {})[0]; if (!G) return null; const [cx, , cz] = G.c, [w, , d] = G.ext, y = [G.off[1], G.off[1] + G.ext[1] * 0.9];
   if (cyl) return [{ k: 'cyl', c: [cx, cz], r: Math.min(w, d) / 2 * cyl, y }]; const t = Math.max(0.12, Math.min(w, d) / 2 * seg), L = Math.max(0, Math.max(w, d) / 2 - t); return [w > d ? { k: 'seg', a: [cx - L, cz], b: [cx + L, cz], y, t } : { k: 'seg', a: [cx, cz - L], b: [cx, cz + L], y, t }];
 };
+/** [x, z, 半徑, 低, 高] 或 [x1, z1, x2, z2, 半徑, 低, 高] */
+const thin = (e) => (e.length === 5 ? { k: 'cyl', c: [e[0], e[1]], r: e[2], y: [e[3], e[4]] } : { k: 'seg', a: [e[0], e[1]], b: [e[2], e[3]], t: e[4], y: [e[5], e[6]] });
 export class DiscPlacer {
   constructor({ data, models, kitU, material }) { this.data = data; this.models = models; this.kitU = kitU; this.material = material; this.group = new THREE.Group(); this.group.name = 'disc-placed'; this.batches = []; this.lights = []; this.npcs = []; this.boats = []; this.spots = []; this.scenes = {}; this.mats = { pool: createPoolMaterial(kitU), clear: createPoolMaterial(kitU, { salt: 0 }), fall: createFallMaterial(kitU) }; }
   _fluid(cls, prop) { return /fall/.test(cls) ? 'fall' : /water/.test(cls) ? (prop ? 'clear' : 'pool') : 'kit'; }
   async load() {
-    const [index, props, place] = await Promise.all([json(new URL('packs.json', this.models)), json(new URL('props.json', this.data)), json(new URL('place.json', this.data))]); this.index = index; this.props = props; this.place = place;
+    const [index, props, place, solid] = await Promise.all([json(new URL('packs.json', this.models)), json(new URL('props.json', this.data)), json(new URL('place.json', this.data)), json(new URL('solid.json', this.data))]); this.index = index; this.props = props; this.place = place;
     this.lib = new KitLibrary(await Promise.all(index.props.map((f) => loadPack(new URL(f, this.models).href)))); const out = [], N = place.names; for (const n in props) if (!props[n].c) { const c = autoSolid(n, this.lib); if (c) props[n].c = c; }
+    // solid.json：貼著實際模型補上的障礙（props 為道具局部座標，at 為世界座標）
+    for (const n in solid.props) if (props[n]) props[n].c = [...(props[n].c || []), ...solid.props[n].map(thin)]; this._solid({ c: solid.at.map(thin) }, IDENT);
     for (const [k, x, y, z, ry, s] of place.inst) { matOf(x, y, z, ry, s, M); this._expand(N[k], M, 1, 0, out); this._solid(props[N[k]], M); }
     this._batch(this.lib, out, true, 'disc-world'); this.npcs = place.npc.map(([role, x, y, z, ry, site]) => ({ role, x, y, z, ry, site })); this._dynamics(); return this;
   }
