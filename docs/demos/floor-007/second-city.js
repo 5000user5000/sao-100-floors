@@ -359,8 +359,12 @@ const alleySegments = (ax, ai) => {
   return segs;
 };
 export const CITY2_STAIRS = [
-  // 連接段：傳送門廣場東緣（y=14）平接 x=270 階梯巷段 2 的同高點，同一條內部樓梯
-  { id: 'portal-stair-link', name_zh: '傳送門連接段', from: [268, -152, 14], to: [270, -161.13, 14], width: 2.6, stepH: 0.2 },
+  // 連接段：傳送門廣場東緣（y=14）先沿 x=267 南行、再東接 x=270 階梯巷段 2
+  // 的同高點（270,-161.13,14）。舊斜線段斜穿巷段 1 上方，兩路線足跡重疊，
+  // 在 (269,-152) 往東一小步最近路線選到下方巷面（14→9.3）掉落石板下；
+  // L 形改線後連接段東緣（268.1）不進巷走廊（268.7 起），重疊只在同高接點。
+  { id: 'portal-stair-link', name_zh: '傳送門連接段', from: [267, -152, 14], to: [267, -161.13, 14], width: 2.2, stepH: 0.2 },
+  { id: 'portal-stair-join', name_zh: '傳送門連接段東接', from: [267, -161.13, 14], to: [269.7, -161.13, 14], width: 2.2, stepH: 0.2 },
   ...alleySegments(270, 1).map((s, i) => ({ ...s, name_zh: `傳送門階梯巷段${i + 1}`, stepH: 0.2 })),
 ];
 export const CITY2_RAMPS = [

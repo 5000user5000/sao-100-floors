@@ -336,10 +336,10 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('stairs calls budget 1 instanced', (src('second-city.js').match(/stepIM/g) || []).length >= 2
     && (src('second-city.js').match(/new THREE\.InstancedMesh\(new THREE\.BoxGeometry\(1, \.34, 1\)/g) || []).length === 1);
   const internalStairs = CITY2_STAIRS;
-  check('only portal stair alley (x=270), sky route is ramp', CITY2_STAIRS.length === 6
+  check('only portal stair alley (x=270), sky route is ramp', CITY2_STAIRS.length === 7
     && !CITY2_STAIRS.some((r) => r.from[0] === 254)
-    && internalStairs[0].id === 'portal-stair-link'
-    && internalStairs.slice(1).every((r) => r.from[0] === 270 && r.to[0] === 270)
+    && internalStairs[0].id === 'portal-stair-link' && internalStairs[1].id === 'portal-stair-join'
+    && internalStairs.slice(2).every((r) => r.from[0] === 270 && r.to[0] === 270)
     && CITY2_RAMPS.length === 9 && CITY2_RAMPS.every((r) => r.from[0] !== 270)
     && CITY2_RAMPS[0].id === 'sky-ramp'
     && CITY2_RAMPS[0].from.join() === '254,-154,11.5' && CITY2_RAMPS[0].to.join() === '254,-212,35.5');
@@ -350,8 +350,28 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     return Math.hypot(CITY2_PORTAL.x - (r.from[0] + dx * t), CITY2_PORTAL.z - (r.from[1] + dz * t));
   }));
   check('internal stair connects portal plaza', portalDist <= 7.22
-    && internalStairs[0].from[2] === 14 && internalStairs[0].to.join() === '270,-161.13,14'
+    && internalStairs[0].from.join() === '267,-152,14' && internalStairs[0].to.join() === '267,-161.13,14'
+    && internalStairs[1].from.join() === '267,-161.13,14' && internalStairs[1].to.join() === '269.7,-161.13,14'
     && internalStairs.some((r) => r.from[2] <= 14 && r.to[2] >= 14));
+  // 回歸（維護者實走）：舊斜線連接段與巷段 1 重疊，(269,-152) 東移一小步
+  // 最近路線選到下方巷面 14→9.3。L 形改線後連接段足跡內全程 y=14，
+  // 且巷中心北行不跳高（兩路線只在同高接點重疊）。
+  {
+    let linkFlat = true;
+    for (let z = -152; z >= -161.13; z -= .25)
+      for (const dx of [-1, -.5, 0, .5, 1])
+        if (Math.abs(secondCityHeightAt(267 + dx, z) - 14) > 1e-9) linkFlat = false;
+    for (let x = 267; x <= 269.7; x += .25) // 東接至 269.7；x=270 巷台階面 13.9，落差 0.1 為台階本身
+      if (Math.abs(secondCityHeightAt(x, -161.13) - 14) > 1e-9) linkFlat = false;
+    check('portal link footprint flat y=14 (no overlap drop)', linkFlat);
+    let alleyMaxStep = 0, prevH = secondCityHeightAt(270, -148);
+    for (let z = -148.25; z >= -166; z -= .25) {
+      const h = secondCityHeightAt(270, z);
+      alleyMaxStep = Math.max(alleyMaxStep, Math.abs(h - prevH)); prevH = h;
+    }
+    check('alley centre walk no height jump at link join', alleyMaxStep <= .21,
+      `maxStep=${alleyMaxStep.toFixed(2)}m/0.25m`);
+  }
   let rampSmooth = true, rampAligned = true;
   for (const r of CITY2_RAMPS) {
     let prev = null;
@@ -613,6 +633,12 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('explore zero-value (no wallet/odds writes)', !/onChips|claimLabour|playTide|chips\s*[+\-]=/.test(exploreSrc));
   check('explore map icon hidden until revealed', indexSrc.includes('id="f007PlanIntel"')
     && indexSrc.includes("intelIcon.hidden = exploreLoop.state() === 'hidden'"));
+  // 情報長文：換行面板完整顯示＋取得後可重讀，不走 #status 單行截斷
+  check('explore intel full text in wrapping panel, re-readable', indexSrc.includes('id="intelPanel"')
+    && indexSrc.includes('#intelPanel{') && indexSrc.includes('white-space:normal')
+    && indexSrc.includes('showIntelPanel((en ? got.text_en : got.text_zh)')
+    && indexSrc.includes('重讀巷尾情報')
+    && !indexSrc.includes('setStatus((en ? got.text_en : got.text_zh)'));
 }
 console.log(`failed=${failed}`);
 process.exit(failed ? 1 : 0);
