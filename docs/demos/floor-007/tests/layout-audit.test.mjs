@@ -323,6 +323,14 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   }
   check('stairs continuous steps', continuous);
   check('heightAt aligns stair treads', aligned);
+// 17. slab/harbour 0.1m 鄰點不得跳高 (審查實測點): 石板東緣在可走寬內、
+// 港區盆地與房屋 pad 同 w=1 不得硬切換 (舊值跳 4.06m / 16m)。
+{
+    const pairs = [[[268.39, -152], [268.49, -152]], [[305.5, -166.9], [305.5, -167]]];
+    const jumps = pairs.map(([a, b]) => Math.abs(secondCityHeightAt(a[0], a[1]) - secondCityHeightAt(b[0], b[1])));
+    check('slab/harbour 0.1m height continuity', jumps.every((j) => j < 1), jumps.map((j) => j.toFixed(2)).join('/'));
+    check('portal slab east edge at slab height', Math.abs(secondCityHeightAt(268.49, -152) - 14) < 1e-9);
+  }
   const blockout = JSON.parse(src('blockout.json'));
   check('blockout stairs same source', blockout.secondCity?.seed === CITY2_SEED
     && blockout.secondCity.stairs.length === CITY2_STAIRS.length
