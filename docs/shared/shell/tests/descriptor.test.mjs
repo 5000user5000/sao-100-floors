@@ -11,7 +11,7 @@ const load = () => import('../descriptor.js');
 
 const AVAILABLE = ['input', 'ui', 'frame', 'travel', 'save', 'settings', 'session'];
 const SYSTEMS = ['quest-log', 'exploration', 'interact', 'stats', 'status', 'shop',
-  'forge', 'stall', 'life-skills', 'puzzles', 'minigames', 'audio', 'travel', 'burst'];
+  'forge', 'stall', 'life-skills', 'puzzles', 'minigames', 'audio', 'waystone-travel', 'burst'];
 const all = (value) => Object.fromEntries(SYSTEMS.map((k) => [k, value]));
 
 const makeEntry = () => ({
@@ -43,6 +43,32 @@ test('現有登錄表的第 80 層通過', async () => {
   // 只有戰鬥試驗場照畫質調整，其他場景都沒有照做
   const expected = Object.fromEntries(Object.keys(FLOORS[80].scenes).map((id) => [id, id === 'arena' ? ['quality'] : []]));
   assert.deepEqual(await check(FLOORS[80]), { ok: true, missingOptional: [], shared: all(true), warnings: [], usesSettings: expected, legacySkipLogin: { linkstart: '0' } });
+});
+
+test('title_en 選填：樓層和場景都有寫且是非空字串，通過，結果和沒寫時一樣', async () => {
+  const plain = await check(makeEntry());
+  const entry = makeEntry();
+  entry.title_en = 'Floor 7: Test';
+  entry.scenes.town.title_en = 'Town';
+  assert.deepEqual(await check(entry), plain);
+  assert.equal(plain.ok, true);
+});
+
+test('title_en 選填：沒寫通過（樓層和場景都沒寫、只寫其中一邊）', async () => {
+  assert.equal((await check(makeEntry())).ok, true);
+  const onlyFloor = makeEntry();
+  onlyFloor.title_en = 'Floor 7';
+  assert.equal((await check(onlyFloor)).ok, true);
+  const onlyScene = makeEntry();
+  onlyScene.scenes.town.title_en = 'Town';
+  assert.equal((await check(onlyScene)).ok, true);
+});
+
+test('現有登錄表的每一層、每個場景沒寫 title_en 也通過（沒寫不算錯）', async () => {
+  for (const entry of Object.values(FLOORS)) {
+    assert.equal(entry.title_en === undefined || typeof entry.title_en === 'string', true);
+    assert.equal((await check(entry)).ok, true);
+  }
 });
 
 test('ID 和安全點剛好 32 字、樓層 1 和 100 都通過', async () => {
@@ -82,6 +108,9 @@ const BAD = [
   ['title 是空字串', set({ title: '' }), 'title'],
   ['renderer 沒寫', drop('renderer'), 'renderer'],
   ['renderer 是空字串', set({ renderer: '' }), 'renderer'],
+  ['title_en 是空字串', set({ title_en: '' }), 'title_en'],
+  ['title_en 是數字', set({ title_en: 7 }), 'title_en'],
+  ['title_en 是 null', set({ title_en: null }), 'title_en'],
   ['zone_id 沒寫', drop('zone_id'), 'zone_id'],
   ['zone_id 是數字', set({ zone_id: 3 }), 'zone_id'],
   ['entry 沒寫', drop('entry'), 'entry'],
@@ -105,6 +134,9 @@ const BAD = [
   ['load 不是函式', scene({ load: './town.js' }), 'scenes.town.load'],
   ['場景 renderer 是空字串', scene({ renderer: '' }), 'scenes.town.renderer'],
   ['場景 renderer 不是字串', scene({ renderer: 2 }), 'scenes.town.renderer'],
+  ['場景 title_en 是空字串', scene({ title_en: '' }), 'scenes.town.title_en'],
+  ['場景 title_en 是數字', scene({ title_en: 7 }), 'scenes.town.title_en'],
+  ['場景 title_en 是 null', scene({ title_en: null }), 'scenes.town.title_en'],
   ['required 沒寫', drop('required'), 'required'],
   ['required 不是陣列', set({ required: 'input' }), 'required'],
   ['required 裡有數字', set({ required: ['input', 1] }), 'required'],
@@ -212,6 +244,139 @@ test('resolveShared：值不是布林，或整個型別不對', async () => {
   }
 });
 
+// ---- 路石快捷傳送：清單名稱是 waystone-travel，舊名字 travel 還認得並提醒 ----
+const RENAMED = /travel.*已經改名為.*waystone-travel/;
+
+test('resolveShared：waystone-travel 能開能關，沒有提醒', async () => {
+  const { resolveShared } = await load();
+  assert.deepEqual(resolveShared({ 'waystone-travel': false }), { ok: true, shared: { ...all(true), 'waystone-travel': false }, warnings: [] });
+  assert.deepEqual(resolveShared({ 'waystone-travel': true }), { ok: true, shared: all(true), warnings: [] });
+  assert.equal(resolveShared(false).shared['waystone-travel'], false);
+  assert.equal(resolveShared(undefined).shared['waystone-travel'], true);
+});
+
+test('resolveShared：舊名字 travel 照舊的意思生效，結果裡沒有 travel，並提醒已經改名', async () => {
+  const { resolveShared } = await load();
+  for (const value of [false, true]) {
+    const r = resolveShared({ travel: value, shop: false });
+    assert.equal(r.ok, true);
+    assert.equal(r.shared['waystone-travel'], value);
+    assert.ok(!Object.hasOwn(r.shared, 'travel'), '結果裡不該有舊名字');
+    assert.equal(r.shared.shop, false);
+    assert.equal(r.warnings.length, 1, r.warnings.join('|'));
+    assert.match(r.warnings[0], RENAMED);
+  }
+});
+
+test('resolveShared：新舊名字都寫了、值不同：以新名字為準，提醒說明', async () => {
+  const { resolveShared } = await load();
+  for (const shared of [{ travel: false, 'waystone-travel': true }, { 'waystone-travel': true, travel: false }]) {
+    const r = resolveShared(shared);
+    assert.equal(r.shared['waystone-travel'], true, JSON.stringify(shared));
+    assert.equal(r.warnings.length, 1, r.warnings.join('|'));
+    assert.match(r.warnings[0], RENAMED);
+    assert.match(r.warnings[0], /以.*waystone-travel.*為準/);
+  }
+  const off = resolveShared({ travel: true, 'waystone-travel': false });
+  assert.equal(off.shared['waystone-travel'], false);
+});
+
+test('resolveShared：新名字是列舉不到的屬性時當成沒寫，舊名字的值照舊生效；新名字只讀一次', async () => {
+  const { resolveShared } = await load();
+  const hidden = (oldValue, newValue) => Object.defineProperty({ travel: oldValue }, 'waystone-travel', { value: newValue });
+  for (const [oldValue, newValue] of [[false, false], [false, true], [true, false], [false, 'bad']]) {
+    const r = resolveShared(hidden(oldValue, newValue));
+    assert.equal(r.ok, true);
+    assert.equal(r.shared['waystone-travel'], oldValue, `舊 ${oldValue}、列舉不到的新 ${newValue}`);
+    assert.equal(r.warnings.length, 1);
+    assert.match(r.warnings[0], /已當成寫了「waystone-travel」/);
+  }
+  let reads = 0;
+  const flip = { travel: false, get 'waystone-travel'() { reads += 1; return reads > 1; } };
+  const r = resolveShared(flip);
+  assert.equal(reads, 1, '新名字的值只讀一次');
+  assert.equal(r.shared['waystone-travel'], false);
+  assert.match(r.warnings[0], /請改寫新名字。$/);
+  assert.doesNotMatch(r.warnings[0], /值不同/);
+});
+
+test('resolveShared：新舊名字都寫了、值相同：照寫的值，仍然提醒已經改名', async () => {
+  const { resolveShared } = await load();
+  for (const value of [true, false]) {
+    const r = resolveShared({ travel: value, 'waystone-travel': value });
+    assert.equal(r.shared['waystone-travel'], value);
+    assert.equal(r.warnings.length, 1);
+    assert.match(r.warnings[0], RENAMED);
+  }
+});
+
+test('resolveShared：舊名字 travel 的值不是布林：和其他名稱一樣被拒', async () => {
+  const { resolveShared } = await load();
+  const r = resolveShared({ travel: 'no' });
+  assert.equal(r.ok, false);
+  assert.ok(r.detail.includes('shared.travel'), r.detail);
+});
+
+test('完整的描述檔檢查裡，shared 只解讀一次：每次讀到的值不同時，用的是第一次讀到的', async () => {
+  let reads = 0;
+  const entry = makeEntry();
+  entry.shared = { travel: false, get 'waystone-travel'() { reads += 1; return reads > 1; } };
+  const r = await check(entry);
+  assert.equal(r.ok, true);
+  assert.equal(reads, 1);
+  assert.equal(r.shared['waystone-travel'], false);
+  assert.ok(!r.warnings.some((text) => text.includes('值不同')), r.warnings.join('|'));
+});
+
+test('shared 寫錯仍然排在 module_api 和缺服務之前回報', async () => {
+  const entry = makeEntry();
+  entry.shared = { shop: 'no' };
+  entry.module_api = 999;
+  entry.required = ['no-such-service'];
+  const r = await check(entry);
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'bad-entry');
+  assert.match(r.detail, /shared\.shop/);
+});
+
+test('樓層描述檔寫舊名字 travel：通過、照舊生效、提醒走描述檔警告', async () => {
+  const entry = makeEntry();
+  entry.shared = { travel: false };
+  const r = await check(entry);
+  assert.equal(r.ok, true);
+  assert.equal(r.shared['waystone-travel'], false);
+  assert.ok(!Object.hasOwn(r.shared, 'travel'));
+  assert.equal(r.warnings.filter((w) => RENAMED.test(w)).length, 1, r.warnings.join('|'));
+  const clean = makeEntry();
+  clean.shared = { 'waystone-travel': false };
+  const c = await check(clean);
+  assert.equal(c.shared['waystone-travel'], false);
+  assert.deepEqual(c.warnings, []);
+});
+
+test('清單名稱對目錄名的對照表：只有一筆 waystone-travel → travel，名稱都在清單裡，目錄真的存在', async () => {
+  const { SHARED_SYSTEMS, SHARED_DIR_NAMES } = await load();
+  assert.deepEqual(SHARED_DIR_NAMES, { 'waystone-travel': 'travel' });
+  for (const name of Object.keys(SHARED_DIR_NAMES)) assert.ok(SHARED_SYSTEMS.includes(name), name);
+  const dirs = await sharedDirs();
+  for (const dir of Object.values(SHARED_DIR_NAMES)) assert.ok(dirs.includes(dir), `docs/shared/${dir} 不存在`);
+});
+
+test('目錄比對：照對照表換回目錄名，waystone-travel 不算「不見了」、travel 目錄不算「沒分類」，兩種模式都過', async () => {
+  const { systems, notMounted, dirNames } = await REAL_LISTS();
+  const result = compareSharedDirs([...dirOf(systems, dirNames), ...Object.keys(notMounted)], systems, notMounted, dirNames);
+  assert.deepEqual(result, { undecided: [], missing: [] });
+  for (const strict of [false, true]) {
+    const t = fakeT();
+    reportSharedDirs(t, result, strict);
+    assert.deepEqual(t.lines, []);
+  }
+  // 真實的目錄：這兩個名字不能出現在提醒裡
+  const real = compareSharedDirs(await sharedDirs(), systems, notMounted, dirNames);
+  assert.ok(!real.missing.includes('waystone-travel') && !real.missing.includes('travel'), JSON.stringify(real));
+  assert.ok(!real.undecided.includes('travel'), JSON.stringify(real));
+});
+
 // ---- 不改動輸入、限制 ----
 test('凍結的輸入不出錯，內容沒被改', async () => {
   const entry = makeEntry();
@@ -240,9 +405,10 @@ const sharedDirs = async () => {
     .filter((d) => d.isDirectory()).map((d) => d.name);
 };
 
-test('travel、burst 在開關清單裡，可以由樓層關掉；feel 不在', async () => {
+test('waystone-travel、burst 在開關清單裡，可以由樓層關掉；feel 不在；清單裡沒有舊名字 travel', async () => {
   const { SHARED_SYSTEMS, resolveShared } = await load();
-  for (const name of ['travel', 'burst']) {
+  assert.ok(!SHARED_SYSTEMS.includes('travel'));
+  for (const name of ['waystone-travel', 'burst']) {
     assert.ok(SHARED_SYSTEMS.includes(name), name);
     const r = resolveShared({ [name]: false });
     assert.equal(r.shared[name], false);
@@ -261,8 +427,9 @@ test('明確不列的名單：內容和每一項的原因', async () => {
 
 // 比對 docs/shared/ 的目錄和兩份清單，只回傳結果、不丟錯：
 // undecided 是目錄有、兩份清單都沒有的；missing 是清單有、目錄卻不存在的
-const compareSharedDirs = (dirs, systems, notMounted) => {
-  const listed = [...systems, ...Object.keys(notMounted)];
+// dirNames：清單名稱 → 目錄名的對照表；沒列在表裡的名稱，目錄名就是名稱本身
+const compareSharedDirs = (dirs, systems, notMounted, dirNames = {}) => {
+  const listed = [...systems.map((n) => dirNames[n] ?? n), ...Object.keys(notMounted)];
   return {
     undecided: dirs.filter((d) => !listed.includes(d)),
     missing: listed.filter((n) => !dirs.includes(n)),
@@ -288,11 +455,11 @@ const reportSharedDirs = (t, { undecided, missing }, strict) => {
 };
 
 test('docs/shared/ 的每個目錄都決定過：在清單或不列名單，恰好其中一個（預設只提醒）', async (t) => {
-  const { SHARED_SYSTEMS, NOT_MOUNTED } = await load();
+  const { SHARED_SYSTEMS, NOT_MOUNTED, SHARED_DIR_NAMES } = await load();
   const dirs = await sharedDirs();
   assert.ok(dirs.includes('shell'), '讀到的不是 docs/shared/');
-  reportSharedDirs(t, compareSharedDirs(dirs, SHARED_SYSTEMS, NOT_MOUNTED), isStrictSharedDirs(process.env));
-  const listed = [...SHARED_SYSTEMS, ...Object.keys(NOT_MOUNTED)];
+  reportSharedDirs(t, compareSharedDirs(dirs, SHARED_SYSTEMS, NOT_MOUNTED, SHARED_DIR_NAMES ?? {}), isStrictSharedDirs(process.env));
+  const listed = [...SHARED_SYSTEMS.map((n) => SHARED_DIR_NAMES?.[n] ?? n), ...Object.keys(NOT_MOUNTED)];
   assert.equal(new Set(listed).size, listed.length, '同一個名稱出現兩次');
 });
 
@@ -302,26 +469,28 @@ const fakeT = () => {
   return { lines, diagnostic: (text) => lines.push(String(text)) };
 };
 const REAL_LISTS = async () => {
-  const { SHARED_SYSTEMS, NOT_MOUNTED } = await load();
-  return { systems: SHARED_SYSTEMS, notMounted: NOT_MOUNTED };
+  const { SHARED_SYSTEMS, NOT_MOUNTED, SHARED_DIR_NAMES } = await load();
+  return { systems: SHARED_SYSTEMS, notMounted: NOT_MOUNTED, dirNames: SHARED_DIR_NAMES ?? {} };
 };
+// 清單上每個名稱對應的目錄名
+const dirOf = (systems, dirNames) => systems.map((n) => dirNames[n] ?? n);
 
 test('目錄比對：多出一個沒分類的目錄，抓得到「多出來的」', async () => {
-  const { systems, notMounted } = await REAL_LISTS();
-  const dirs = [...systems, ...Object.keys(notMounted), 'brand-new-system'];
-  assert.deepEqual(compareSharedDirs(dirs, systems, notMounted), { undecided: ['brand-new-system'], missing: [] });
+  const { systems, notMounted, dirNames } = await REAL_LISTS();
+  const dirs = [...dirOf(systems, dirNames), ...Object.keys(notMounted), 'brand-new-system'];
+  assert.deepEqual(compareSharedDirs(dirs, systems, notMounted, dirNames), { undecided: ['brand-new-system'], missing: [] });
 });
 
 test('目錄比對：少了清單上有的目錄，抓得到「不見了的」', async () => {
-  const { systems, notMounted } = await REAL_LISTS();
-  const dirs = [...systems, ...Object.keys(notMounted)].filter((d) => d !== 'shop');
-  assert.deepEqual(compareSharedDirs(dirs, systems, notMounted), { undecided: [], missing: ['shop'] });
+  const { systems, notMounted, dirNames } = await REAL_LISTS();
+  const dirs = [...dirOf(systems, dirNames), ...Object.keys(notMounted)].filter((d) => d !== 'shop');
+  assert.deepEqual(compareSharedDirs(dirs, systems, notMounted, dirNames), { undecided: [], missing: ['shop'] });
 });
 
 test('目錄比對：預設模式遇到多出來的目錄，通過並印出提醒（寫出目錄名和要補的檔案）', async () => {
-  const { systems, notMounted } = await REAL_LISTS();
+  const { systems, notMounted, dirNames } = await REAL_LISTS();
   const t = fakeT();
-  const result = compareSharedDirs([...systems, ...Object.keys(notMounted), 'brand-new-system'], systems, notMounted);
+  const result = compareSharedDirs([...dirOf(systems, dirNames), ...Object.keys(notMounted), 'brand-new-system'], systems, notMounted, dirNames);
   reportSharedDirs(t, result, false);
   assert.equal(t.lines.length, 1);
   assert.match(t.lines[0], /brand-new-system/);
@@ -331,15 +500,15 @@ test('目錄比對：預設模式遇到多出來的目錄，通過並印出提�
 });
 
 test('目錄比對：嚴格模式遇到多出來的目錄，失敗', async () => {
-  const { systems, notMounted } = await REAL_LISTS();
-  const result = compareSharedDirs([...systems, ...Object.keys(notMounted), 'brand-new-system'], systems, notMounted);
+  const { systems, notMounted, dirNames } = await REAL_LISTS();
+  const result = compareSharedDirs([...dirOf(systems, dirNames), ...Object.keys(notMounted), 'brand-new-system'], systems, notMounted, dirNames);
   assert.throws(() => reportSharedDirs(fakeT(), result, true), /brand-new-system/);
 });
 
 test('目錄比對：預設模式遇到不見了的目錄，通過並印出提醒', async () => {
-  const { systems, notMounted } = await REAL_LISTS();
+  const { systems, notMounted, dirNames } = await REAL_LISTS();
   const t = fakeT();
-  const result = compareSharedDirs([...systems, ...Object.keys(notMounted)].filter((d) => d !== 'shop'), systems, notMounted);
+  const result = compareSharedDirs([...dirOf(systems, dirNames), ...Object.keys(notMounted)].filter((d) => d !== 'shop'), systems, notMounted, dirNames);
   reportSharedDirs(t, result, false);
   assert.equal(t.lines.length, 1);
   assert.match(t.lines[0], /shop/);
@@ -347,14 +516,14 @@ test('目錄比對：預設模式遇到不見了的目錄，通過並印出提�
 });
 
 test('目錄比對：嚴格模式遇到不見了的目錄，失敗', async () => {
-  const { systems, notMounted } = await REAL_LISTS();
-  const result = compareSharedDirs([...systems, ...Object.keys(notMounted)].filter((d) => d !== 'shop'), systems, notMounted);
+  const { systems, notMounted, dirNames } = await REAL_LISTS();
+  const result = compareSharedDirs([...dirOf(systems, dirNames), ...Object.keys(notMounted)].filter((d) => d !== 'shop'), systems, notMounted, dirNames);
   assert.throws(() => reportSharedDirs(fakeT(), result, true), /shop/);
 });
 
 test('目錄比對：兩種模式遇到齊全的目錄都不印提醒、不失敗', async () => {
-  const { systems, notMounted } = await REAL_LISTS();
-  const result = compareSharedDirs([...systems, ...Object.keys(notMounted)], systems, notMounted);
+  const { systems, notMounted, dirNames } = await REAL_LISTS();
+  const result = compareSharedDirs([...dirOf(systems, dirNames), ...Object.keys(notMounted)], systems, notMounted, dirNames);
   for (const strict of [false, true]) {
     const t = fakeT();
     reportSharedDirs(t, result, strict);
@@ -363,8 +532,8 @@ test('目錄比對：兩種模式遇到齊全的目錄都不印提醒、不失�
 });
 
 test('目錄比對：現在真實的目錄，預設模式一定通過；嚴格模式通過的條件是清單齊全', async () => {
-  const { systems, notMounted } = await REAL_LISTS();
-  const result = compareSharedDirs(await sharedDirs(), systems, notMounted);
+  const { systems, notMounted, dirNames } = await REAL_LISTS();
+  const result = compareSharedDirs(await sharedDirs(), systems, notMounted, dirNames);
   // 別人新增目錄時清單會暫時不齊，這項測試本身不能因此變紅，所以不寫死「現在是齊的」。
   // 這裡用假的 t：真的提醒由上面檢查真實目錄的那一項印，這一項再印一次只會讓同一句提醒出現兩次
   assert.doesNotThrow(() => reportSharedDirs(fakeT(), result, false));

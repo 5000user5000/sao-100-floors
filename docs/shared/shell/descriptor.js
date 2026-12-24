@@ -4,13 +4,20 @@
 
 export const SUPPORTED_MODULE_API = [1];
 
-// 可以由樓層開關的共用系統；名稱就是 docs/shared/ 底下的目錄名。
+// 可以由樓層開關的共用系統；名稱就是 docs/shared/ 底下的目錄名，只有 SHARED_DIR_NAMES 列的例外。
 // 列入的原則：主程式可以代替樓層掛載，而且不需要碰樓層的鏡頭和繪圖。
 // docs/shared/ 的每個目錄最好都分到這份清單或下面的不列名單。
 // 還沒分類的新目錄，主程式不會掛載它（只有這份清單裡的名稱才會被掛載，效果等同列進不列名單），
 // 直到有人把它分類；測試遇到沒分類的目錄預設只提醒，設環境變數 SHELL_STRICT_SHARED_DIRS=1 才會失敗。
 export const SHARED_SYSTEMS = ['quest-log', 'exploration', 'interact', 'stats', 'status', 'shop',
-  'forge', 'stall', 'life-skills', 'puzzles', 'minigames', 'audio', 'travel', 'burst'];
+  'forge', 'stall', 'life-skills', 'puzzles', 'minigames', 'audio', 'waystone-travel', 'burst'];
+
+// 清單名稱和目錄名不同的例外：清單名稱 → docs/shared/ 底下的目錄名。沒列在這裡的名稱，目錄名就是名稱本身。
+// waystone-travel 是路石快捷傳送（docs/shared/travel/）；改名是為了不和主程式自己的換層服務 travel 同名。
+export const SHARED_DIR_NAMES = { 'waystone-travel': 'travel' };
+
+// 描述檔還寫舊名字時，當成寫了新名字：舊名字 → 新名字
+const RENAMED_SHARED = { travel: 'waystone-travel' };
 
 // 明確不列的目錄和原因
 export const NOT_MOUNTED = {
@@ -76,10 +83,25 @@ export function resolveShared(shared) {
   if (!isObject(shared)) return { ok: false, detail: `shared 要是物件或 false，收到 ${show(shared)}` };
 
   const out = fill(true);
+  const oldNames = [];
+  const written = new Set(); // 這一輪列舉到、認得的名稱；改名的判斷只看這裡，不回頭再讀一次
   for (const [name, value] of Object.entries(shared)) {
     if (typeof value !== 'boolean') return { ok: false, detail: `shared.${name} 要是布林，收到 ${show(value)}` };
-    if (Object.hasOwn(out, name)) out[name] = value;
+    if (Object.hasOwn(RENAMED_SHARED, name)) oldNames.push([name, value]);
+    else if (Object.hasOwn(out, name)) { out[name] = value; written.add(name); }
     else warnings.push(`不認得的共用系統「${name}」，已忽略。`);
+  }
+  // 舊名字：照舊的意思生效，並提醒已經改名。新舊都寫了就以新名字為準（和寫的先後無關）
+  for (const [name, value] of oldNames) {
+    const next = RENAMED_SHARED[name];
+    if (written.has(next)) {
+      warnings.push(out[next] === value
+        ? `共用系統「${name}」已經改名為「${next}」，請改寫新名字。`
+        : `共用系統「${name}」已經改名為「${next}」，新舊名字都寫了而且值不同，以「${next}」為準，「${name}」的值已忽略；請拿掉舊名字。`);
+    } else {
+      out[next] = value;
+      warnings.push(`共用系統「${name}」已經改名為「${next}」，已當成寫了「${next}」；請改寫新名字。`);
+    }
   }
   return { ok: true, shared: out, warnings };
 }
@@ -158,6 +180,7 @@ function findFieldProblem(entry) {
   const basic = need(Number.isInteger(floor) && floor >= 1 && floor <= 100, 'floor', '要是 1–100 的整數', floor)
     ?? need(Number.isInteger(api), 'module_api', '要是整數', api)
     ?? need(isText(title), 'title', '要是非空字串', title)
+    ?? need(entry.title_en === undefined || isText(entry.title_en), 'title_en', '要是非空字串', entry.title_en)
     ?? need(isText(renderer), 'renderer', '要是非空字串', renderer)
     ?? need(zone === null || typeof zone === 'string', 'zone_id', '要是字串或 null', zone)
     ?? need(isText(start), 'entry', '要是非空字串', start)
@@ -170,6 +193,7 @@ function findFieldProblem(entry) {
       ?? need(isObject(scene), at, '要是物件', scene)
       ?? need(isId(scene.safe_point), `${at}.safe_point`, '要是 1–32 字的小寫英數和連字號', scene.safe_point)
       ?? need(isText(scene.title), `${at}.title`, '要是非空字串', scene.title)
+      ?? need(scene.title_en === undefined || isText(scene.title_en), `${at}.title_en`, '要是非空字串', scene.title_en)
       ?? need(typeof scene.load === 'function', `${at}.load`, '要是函式', scene.load)
       ?? need(scene.renderer === undefined || isText(scene.renderer), `${at}.renderer`, '要是非空字串', scene.renderer)
       ?? need(scene.uses_settings === undefined || isTextList(scene.uses_settings), `${at}.uses_settings`, '要是字串陣列', scene.uses_settings);
@@ -194,9 +218,7 @@ function findFieldProblem(entry) {
   if (usesProblem) return usesProblem;
   const skipProblem = checkLegacySkipLogin(entry.legacy_skip_login);
   if (skipProblem) return skipProblem;
-
-  const shared = resolveShared(entry.shared);
-  return shared.ok ? null : shared.detail;
+  return null; // shared 由 checkFloorEntry 接著查：只解讀一次，同一份結果往下用
 }
 
 // available：主程式現在有的服務名稱。任何輸入都回傳結果，不丟例外，也不改動 entry。
@@ -204,6 +226,8 @@ export function checkFloorEntry(entry, options) {
   try {
     const problem = findFieldProblem(entry);
     if (problem) return fail('bad-entry', problem);
+    const sharedResult = resolveShared(entry.shared);
+    if (!sharedResult.ok) return fail('bad-entry', sharedResult.detail);
 
     if (!SUPPORTED_MODULE_API.includes(entry.module_api)) {
       return fail('api-unsupported', `module_api 是 ${entry.module_api}，支援的是 ${SUPPORTED_MODULE_API.join('、')}`);
@@ -214,7 +238,7 @@ export function checkFloorEntry(entry, options) {
     const missing = lacking(entry.required);
     if (missing.length) return fail('missing-service', `required 缺少服務：${missing.join('、')}`);
 
-    const { shared, warnings } = resolveShared(entry.shared);
+    const { shared, warnings } = sharedResult;
     const uses = resolveUsesSettings(entry);
     return { ok: true, missingOptional: lacking(entry.optional ?? []), shared, warnings: [...warnings, ...uses.warnings], usesSettings: uses.usesSettings,
       // 單層頁略過登入的參數（新的物件）。沒宣告是 null

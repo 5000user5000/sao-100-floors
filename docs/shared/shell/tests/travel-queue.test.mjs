@@ -56,8 +56,8 @@ function fakeBackend() {
   return a;
 }
 
-const shellOf = (doc) => doc?.[`floor${String(doc.progression.current_floor).padStart(3, '0')}_world`]?.shell;
-const sceneInDoc = (doc) => shellOf(doc)?.scene;
+const resumeOf = (doc) => doc?.progression?.resume; // 存檔裡的續玩位置：{ floor, scene, safe_point }
+const sceneInDoc = (doc) => resumeOf(doc)?.scene;
 
 const services = [];
 after(() => { for (const s of services) s.close(); });

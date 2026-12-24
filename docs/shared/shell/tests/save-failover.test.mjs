@@ -132,8 +132,9 @@ t('資料庫一直打不開：旗標、安全點、目前樓層各層都對得�
   assert.deepEqual((await grant80.api.snapshot()).flags, { seen: true });
   const doc = JSON.parse(await exportedText(save, 7));
   assert.equal(doc.progression.current_floor, 80, '最後一次提交的是第 80 層');
-  assert.deepEqual(doc.floor080_world.shell, { scene: 'town', safe_point: 'gate' });
-  assert.deepEqual(doc.floor007_world.shell, { scene: 'town', safe_point: 'gate' });
+  assert.deepEqual(doc.progression.resume, { floor: 80, scene: 'town', safe_point: 'gate' });
+  assert.equal(doc.floor080_world, undefined, '主程式沒有寫樓層的世界資料');
+  assert.equal(doc.floor007_world, undefined);
 });
 
 t('只有第 3 筆寫入失敗：三次都是 100，各層一致，之後的寫入都進記憶體', async () => {

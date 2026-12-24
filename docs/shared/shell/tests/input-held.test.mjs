@@ -106,6 +106,7 @@ function setupHeld(t, hooks, { touch, sameWindow = false } = {}) {
     press: (code, extra) => win.fire('keydown', keyEvent(code, extra)),
     release: (code, extra) => win.fire('keyup', keyEvent(code, extra)),
     blur: () => win.fire('blur'),
+    compose: () => win.fire('compositionstart', {}),
     hide: () => { page.hidden = true; page.visibilityState = 'hidden'; page.fire('visibilitychange'); },
     lock: () => { page.pointerLockElement = canvas; page.fire('pointerlockchange'); },
     unlock: () => { page.pointerLockElement = null; page.fire('pointerlockchange'); },
@@ -407,9 +408,50 @@ test('記錄現況：觸控衝刺鍵按著、寬限 50 毫秒，沒等到 tick �
 
 // ---- 二的文件 ----
 
-test('文件：已受理、沒被整體重設或中斷的動作，正常結束時才送 stop；可長按的鍵仍符合條件，仍可能送 hold', () => {
+test('記錄現況：觸控的衝刺鍵長按受理之後被取消（touchcancel）：仍收到 stop，沒有 cancelled 欄位', (t) => {
+  const seen = [];
+  const { bridge } = setupTouchHeld(t, (e) => { seen.push([e.id, e.phase, 'cancelled' in e]); return 'accepted'; });
+  bridge.send({ type: 'touchstart', pointerId: 1, role: 'sprint', time: 1000 });
+  bridge.send({ type: 'tick', time: 1300, grace: 50 });
+  bridge.send({ type: 'touchcancel', pointerId: 1, time: 1310 });
+  assert.deepEqual(seen, [['move.sprint', 'hold', false], ['move.sprint', 'stop', false]]);
+});
+
+test('記錄現況（沒有觸控介面時）：已受理的動作放開時送 stop；正常放開的 cancelled 是 false，被取消的（放開時按著 Meta）是 true', (t) => {
+  const seen = [];
+  const f = heldFloor({ respond: (e) => { seen.push([e.id, e.phase, e.cancelled]); return 'accepted'; } });
+  const s = setupHeld(t, f.hooks);
+  s.press('KeyW');
+  s.release('KeyW');
+  s.press('KeyW');
+  s.release('KeyW', { metaKey: true });
+  assert.deepEqual(seen.filter(([, phase]) => phase === 'stop'), [['move.forward', 'stop', false], ['move.forward', 'stop', true]]);
+});
+
+test('記錄現況：先收到 compositionstart（整體重設），之後放開 W：沒有 stop', (t) => {
+  const f = heldFloor();
+  const s = setupHeld(t, f.hooks);
+  s.press('KeyW');
+  s.compose();
+  s.release('KeyW', { isComposing: true });
+  assert.deepEqual(f.log, ['move.forward:start']);
+  assert.ok(f.resets.length > 0, '樓層收到重設');
+});
+
+test('記錄現況：已受理的是 fire 類動作（劍技），別的動作出錯只重設樓層：放開那個鍵沒有 stop', (t) => {
+  const f = heldFloor({ respond: (e) => (e.id === 'move.right' && e.phase === 'start' ? undefined : 'accepted') });
+  const s = setupHeld(t, f.hooks);
+  s.press('KeyE');
+  s.press('KeyD');
+  s.release('KeyE');
+  assert.deepEqual(f.log.filter((x) => x.startsWith('combat.skill')), ['combat.skill:fire']);
+});
+
+test('文件：已受理的 start 或 hold 在放開或取消時只寫「可能」收到 stop；多個來源、整體重設都寫了；可長按的鍵仍可能送 hold', () => {
   const para = docLine(HELD_PARA_START);
-  assert.ok(para.includes('正常結束時才會送 `stop`'));
+  assert.ok(para.includes('只有樓層收到出錯重設時，共用輸入仍保留原狀態。已受理的按住動作之後仍可能收到 `stop`。同一動作合併多個來源時，放開其中一個未必會結束動作。整體重設時不要等 `stop` 才清理。'));
+  for (const tooSure of ['都會送 `stop`', '正常結束時才會送', '一定會收到 `stop`', '一定會送 `stop`']) assert.ok(!doc.includes(tooSure), tooSure);
+  assert.ok(doc.includes('已受理的 `start` 或 `hold` 在放開或取消時都可能收到 `stop`。鍵鼠直接送出的取消 `stop` 帶 `cancelled: true`，觸控介面送出的 `stop` 沒有這個欄位。`stop` 不一定代表做完，樓層不要把每一個 `stop` 都當成做完。'), '摘要沒有照寫');
   assert.ok(para.includes('仍可能送 `hold`'), '關鍵片語：仍可能送 hold');
   // 反寫成「不會送」的寫法都不行
   for (const reversed of ['不會送 `hold`', '不再送 `hold`', '不會再送 `hold`', '不可能送 `hold`']) assert.ok(!para.includes(reversed), reversed);
