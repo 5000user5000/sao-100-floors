@@ -1,6 +1,6 @@
 // 伊爾方決戰的規則：身體碰撞、三種攻擊的範圍與時間、同時看見英雄和 Boss 的鏡頭。
 // 只做數學，不匯入 three.js，node 可直接測試。鏡頭防穿牆由共用模組 S21 負責。
-import { createFollowCamera, clearDistance, fadeFor } from '../../shared/camera/follow-camera.js';
+import { castShapes, createFollowCamera, clearDistance, fadeFor } from '../../shared/camera/follow-camera.js';
 
 export const BODY = { boss: 1.35, hero: 0.45, ally: 0.4, minion: 0.8 };
 export const MINIONS = [{ x: -6.8, z: -13 }, { x: 6.8, z: -13 }];
@@ -82,8 +82,9 @@ const BOSS_TOP = 5.05,   // 震地時身體會抬高
    BOSS_SIDE = 1.8, HERO_TOP = 1.85;
 export const SAFE = { top: 0.72, bottom: 0.74, side: 0.92 };   // 沒被介面蓋住的範圍（NDC）
 const NEAR = 5, FAR = 17, PITCH = 0.24;
-const TURNS = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.75, -1.75];
-const TILTS = [0, 0.2, 0.4, 0.7, 1.0];
+const TURNS = [0, -0.1, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.75, -1.75];
+const TILTS = [0, -0.07, -0.14, 0.15, 0.3, 0.45, 0.6];   // 最多往下看約 50 度
+const WIDEST = 68 * Math.PI / 180;         // 背靠牆退不開時，視角最多放寬到這裡
 const SEARCH_EVERY = 0.1;   // 秒。每格都重找角度對手機太重，轉動本來就有緩和
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const ease = (rate, dt) => -Math.expm1(-rate * dt);
@@ -97,8 +98,13 @@ function subjects(hero, boss, yaw) {
   ];
 }
 
+// 裝不下全身時至少要看見的部分：先是 Boss 的胸口，最後（最優先）是英雄的上半身。
+const vital = (hero, boss) => [[[boss.x, 2, boss.z], [boss.x, 3.4, boss.z]], [[hero.x, 1.1, hero.z], [hero.x, HERO_TOP, hero.z]]];
+const toRange = (x, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, x));
+
 // 從 eye 看出去，把所有點置中的視線方向；ok 表示全部落在安全範圍內。
-export function aimAt(eye, points, tanV, aspect, safe = SAFE) {
+// keep 是裝不下時要留在畫面裡的點，一組一組給，越後面越優先。lost 標出沒留住的組。
+export function aimAt(eye, points, tanV, aspect, safe = SAFE, keep = []) {
   const tanH = tanV * aspect, { top, bottom, side: edge } = safe;
   let mx = 0, mz = 0;
   for (const p of points) { const x = p[0] - eye.x, z = p[2] - eye.z, d = Math.hypot(x, z) || 1; mx += x / d; mz += z / d; }
@@ -108,20 +114,26 @@ export function aimAt(eye, points, tanV, aspect, safe = SAFE) {
     const a = wrap(Math.atan2(p[0] - eye.x, p[2] - eye.z) - mid);
     l = Math.min(l, a); r = Math.max(r, a);
   }
-  const yaw = mid + (l + r) / 2, s = Math.sin(yaw), c = Math.cos(yaw);
-  for (const p of points) {
-    const e = Math.atan2(p[1] - eye.y, Math.max(0.05, (p[0] - eye.x) * s + (p[2] - eye.z) * c));
-    lo = Math.min(lo, e); hi = Math.max(hi, e);
+  let turn = (l + r) / 2;
+  for (const group of keep) {
+    const at = group.map(p => wrap(Math.atan2(p[0] - eye.x, p[2] - eye.z) - mid)), room = Math.atan(edge * tanH);
+    turn = toRange(turn, Math.max(...at) - room, Math.min(...at) + room);
   }
-  const pitch = (lo + hi) / 2 - Math.atan((top - bottom) / 2 * tanV);
+  const yaw = mid + turn, s = Math.sin(yaw), c = Math.cos(yaw);
+  const rise = p => Math.atan2(p[1] - eye.y, Math.max(0.05, (p[0] - eye.x) * s + (p[2] - eye.z) * c));
+  for (const p of points) { const e = rise(p); lo = Math.min(lo, e); hi = Math.max(hi, e); }
+  let pitch = (lo + hi) / 2 - Math.atan((top - bottom) / 2 * tanV);
+  for (const group of keep) {
+    const at = group.map(rise);
+    pitch = toRange(pitch, Math.max(...at) - Math.atan(top * tanV), Math.min(...at) + Math.atan(bottom * tanV));
+  }
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
-  let ok = true;
-  for (const p of points) {
+  const fits = p => {
     const x = p[0] - eye.x, y = p[1] - eye.y, z = p[2] - eye.z, flat = x * s + z * c;
     const depth = flat * cp + y * sp, up = (y * cp - flat * sp) / (depth * tanV), side = (x * c - z * s) / (depth * tanH);
-    if (depth < 0.3 || up > top || up < -bottom || Math.abs(side) > edge) ok = false;
-  }
-  return { x: s * cp, y: sp, z: c * cp, ok };
+    return depth >= 0.3 && up <= top + 1e-6 && up >= -bottom - 1e-6 && Math.abs(side) <= edge + 1e-6;
+  };
+  return { x: s * cp, y: sp, z: c * cp, ok: points.every(fits), lost: keep.map(group => !group.every(fits)) };
 }
 
 export function createDuelCamera({ pillars = [], wall = 20.9 } = {}) {
@@ -146,7 +158,7 @@ export function createDuelCamera({ pillars = [], wall = 20.9 } = {}) {
       ...MINIONS.map(m => ({ a: [m.x, 0.7, m.z], b: [m.x, 2, m.z], radius: BODY.minion })),
     ],
   };
-  let yaw = null, pitch = PITCH, dist = 7, turn = 0, tilt = 0, wait = 0, safe = SAFE;
+  let yaw = null, pitch = PITCH, dist = 7, lens = 0, aim = null, was = 0, loose = 0.5, poor = false, turn = 0, tilt = 0, wait = 0, safe = SAFE;
 
   // 這個方向要退多遠才裝得下兩人。
   function need(points, mid, y, p, tanV, aspect, tries = 9) {
@@ -159,30 +171,52 @@ export function createDuelCamera({ pillars = [], wall = 20.9 } = {}) {
     return b;
   }
 
+  // 裝得下兩人的最小視角。base 是平常的視角，裝得下就不放寬。
+  function widen(eye, points, base, aspect, keep, tries) {
+    if (aimAt(eye, points, base, aspect, safe).ok) return base;
+    let a = base, b = Math.max(base, Math.tan(WIDEST / 2));
+    for (let i = 0; i < tries; i++) { const m = (a + b) / 2; if (aimAt(eye, points, m, aspect, safe, keep).ok) b = m; else a = m; }
+    return b;
+  }
+
+  // 從 eye 到 p 中間隔著東西。
+  const hidden = (eye, p, shapes) => {
+    const x = p[0] - eye.x, y = p[1] - eye.y, z = p[2] - eye.z, far = Math.hypot(x, y, z);
+    return castShapes(eye, { x: x / far, y: y / far, z: z / far }, far, shapes) < far;
+  };
+
   // 先試正後方，擋住時依序改變角度或抬高。上一次的選擇優先，避免來回切換。
+  // 背靠牆時沒有一個角度十全十美，選缺點最少的：英雄看得見最重要，再來是 Boss。
   function choose(hero, foe, mid, base, tanV, aspect) {
     const options = [];
-    for (const t of TURNS) for (const k of TILTS) options.push([Math.abs(t) * 0.8 + k + 0.35 * (Math.abs(t - turn) + Math.abs(k - tilt)), t, k]);
+    for (const t of TURNS) for (const k of TILTS) options.push([Math.abs(t) * 0.8 + Math.abs(k) + 2 * k * k + 0.35 * (Math.abs(t - turn) + Math.abs(k - tilt)), t, k]);
     options.sort((a, b) => a[0] - b[0]);
-    const pivot = { x: mid.x, y: 1.5, z: mid.z }, shapes = { ...arm.options, ...props, probeRadius: 0.4 };
-    let best = [turn, tilt], room = -Infinity;
-    for (const [, t, k] of options) {
-      const y = base + t, p = PITCH + k, cp = Math.cos(p);
-      const want = need(subjects(hero, foe, y), mid, y, p, tanV, aspect, 6);
-      if (want === Infinity) continue;
-      const spare = clearDistance(pivot, { x: Math.sin(y) * cp, y: Math.sin(p), z: Math.cos(y) * cp }, want, shapes) - want;
-      if (spare > room) { room = spare; best = [t, k]; }
-      if (spare >= -0.05) break;
+    const pivot = { x: mid.x, y: 1.5, z: mid.z }, keep = vital(hero, foe), still = { ...props, bodies: [] };
+    let best = [turn, tilt], least = Infinity;
+    for (const [cost, t, k] of options) {
+      if (cost >= least) break;
+      const y = base + t, p = PITCH + k, cp = Math.cos(p), points = subjects(hero, foe, y);
+      const dir = { x: Math.sin(y) * cp, y: Math.sin(p), z: Math.cos(y) * cp };
+      const d = clearDistance(pivot, dir, Math.min(FAR, need(points, mid, y, p, tanV, aspect, 6)), arm.options);
+      const eye = { x: pivot.x + dir.x * d, y: pivot.y + dir.y * d, z: pivot.z + dir.z * d };
+      const wide = widen(eye, points, tanV, aspect, keep, 4), view = aimAt(eye, points, wide, aspect, safe, keep);
+      let bad = cost + (wide - tanV) * 3;
+      if (!view.ok) bad += 0.6 + (view.lost[0] ? 3 : 0) + (view.lost[1] ? 6 : 0);
+      if (keep[1].some(q => hidden(eye, q, props))) bad += 1.5;
+      if (hidden(eye, keep[0][0], still)) bad += 1.5;
+      if (pillars.some(c => Math.hypot(c.x - eye.x, c.z - eye.z) < 1.9)) bad += 2;
+      if (bad < least) { least = bad; best = [t, k]; }
     }
     [turn, tilt] = best;
+    poor = least > 1.2;
   }
 
   return {
     state: arm.state,
     // 介面蓋住的上下範圍，由畫面量出來。
     setSafe(area) { safe = { ...SAFE, ...area }; wait = 0; },
-    reset() { yaw = null; turn = tilt = wait = 0; arm.reset(); },
-    // 回傳 {position, look, opacity}。locked 為 false 時鏡頭不繞著 Boss 轉，只在快看不見時跟上。
+    reset() { yaw = null; loose = 0.5; poor = false; turn = tilt = wait = 0; arm.reset(); },
+    // 回傳 {position, look, fov, opacity, seek}。locked 為 false 時鏡頭不繞著 Boss 轉，只在快看不見時跟上。
     update(hero, foe, { fov, aspect, locked = true, dt }) {
       const tanV = Math.tan(fov * Math.PI / 360);
       const cap = boss.capsules[0];
@@ -190,10 +224,12 @@ export function createDuelCamera({ pillars = [], wall = 20.9 } = {}) {
       const behind = Math.atan2(hero.x - foe.x, hero.z - foe.z) + (aspect < 1 ? 0.1 : 0.18);
       const first = yaw === null;
       let base = behind;
-      if (!locked && !first) base = behind + Math.max(-0.5, Math.min(0.5, wrap(yaw - behind)));
+      if (!locked && !first) base = behind + Math.max(-loose, Math.min(loose, wrap(yaw - behind)));
 
       // 以兩人的中點為軸：英雄繞著 Boss 快跑時，鏡頭不會被 Boss 擋住而突然拉近。
       const mid = { x: (hero.x + foe.x) / 2, y: 0, z: (hero.z + foe.z) / 2 };
+      // 沒鎖定時可以偏離正後方。靠牆找不到好角度時就轉回正後方。
+      loose = Math.max(0, Math.min(0.5, loose + (poor ? -dt : dt) * 0.5));
       wait -= dt;
       if (wait <= 0) {
         wait = SEARCH_EVERY;
@@ -202,19 +238,33 @@ export function createDuelCamera({ pillars = [], wall = 20.9 } = {}) {
 
       if (first) { yaw = base + turn; pitch = PITCH + tilt; }
       const step = (gap, rate, most) => Math.max(-most * dt, Math.min(most * dt, gap * ease(rate, dt)));
-      yaw = wrap(yaw + step(wrap(base + turn - yaw), 4.5, 2.4));
+      // Boss 在遠處時，英雄沿牆跑就會離開窄螢幕，所以先跟著方位一起轉。
+      const away = Math.max(0, Math.min(1, (Math.hypot(hero.x - foe.x, hero.z - foe.z) - 6) / 6)) * 0.8 * dt;
+      if (locked && !first) yaw += Math.max(-away, Math.min(away, wrap(base - was)));
+      was = base;
+      yaw = wrap(yaw + step(wrap(base + turn - yaw), 4.5, Math.min(2.4, 18 / dist)));
       pitch += step(PITCH + tilt - pitch, 4, 1.2);
       const points = subjects(hero, foe, yaw), want = Math.min(FAR, need(points, mid, yaw, pitch, tanV, aspect));
       dist = first ? want : dist + step(want - dist, want > dist ? 14 : 2.2, 20);
       arm.setOptions({ distance: dist });
       if (first) arm.reset();
       const s = arm.update(mid, yaw, pitch, dt);
-      const f = aimAt(s.position, points, tanV, aspect, safe);
+      const keep = vital(hero, foe), wide = widen(s.position, points, tanV, aspect, keep, 8);
+      lens = first ? wide : lens + step(wide - lens, 6, 0.6);
+      const f = aimAt(s.position, points, lens, aspect, safe, keep);
+      // 站得很近時目標的方位變得快，視線自己有轉動上限。
+      const to = { yaw: Math.atan2(f.x, f.z), pitch: Math.asin(f.y) };
+      if (first) aim = to;
+      else aim = { yaw: wrap(aim.yaw + step(wrap(to.yaw - aim.yaw), 60, 3)), pitch: aim.pitch + step(to.pitch - aim.pitch, 60, 3) };
+      const cp = Math.cos(aim.pitch), see = { x: Math.sin(aim.yaw) * cp, y: Math.sin(aim.pitch), z: Math.cos(aim.yaw) * cp };
+      // 英雄沒被擋住、Boss 卻在柱子後面時，see-through 改為讓出看 Boss 的視線。
+      const still = { ...props, bodies: [] }, blocked = p => hidden(s.position, p, still);
+      const seek = blocked(keep[0][0]) && !keep[1].some(blocked) ? 'boss' : 'hero';
       const reach = Math.hypot(foe.x - s.position.x, foe.z - s.position.z) || 1;
       return {
-        position: s.position, framed: f.ok,
+        position: s.position, framed: f.ok, seek, fov: Math.atan(lens) * 360 / Math.PI,
         opacity: fadeFor(Math.hypot(hero.x - s.position.x, 1.5 - s.position.y, hero.z - s.position.z)),
-        look: { x: s.position.x + f.x * reach, y: s.position.y + f.y * reach, z: s.position.z + f.z * reach },
+        look: { x: s.position.x + see.x * reach, y: s.position.y + see.y * reach, z: s.position.z + see.z * reach },
       };
     },
   };

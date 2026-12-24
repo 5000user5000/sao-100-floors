@@ -5,7 +5,7 @@ import { chime } from './controls.js?v=3';
 import {
   AIM_LOCK, BODY, BREATHER, DAIS, HIT_AT, MINIONS, PARRY_TIME, PARRY_WINDOW, POSES, STRIKE,
   attackShape, chargeTouches, createDuelCamera, inShape, parryOpen, phaseData, pushOut, waveHits
-} from './boss-fight.js?v=2';
+} from './boss-fight.js?v=3';
 /**
  * SAO 100 Floors — Floor 001 Playable 3D Vertical Slice Engine (Cathedral PBR Edition)
  * Encounter: Illfang the Kobold Lord (Moonlit Gothic Labyrinth Boss Rotunda)
@@ -28,7 +28,10 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SaoAudioEngine } from './audio-engine.js?v=5';
-import { loadSmartGlb } from './glb-rig-loader.js?v=17';
+import { PHONE, createBits, loadLight, mergeStill, release, splitShade } from './boss-light.js?v=1';
+import { createSwordTrail } from '../../shared/sword-trail/sword-trail.js';
+
+const LENS = 46;   // 平常的視角
 
 const WEAPONS = {
   sword: {
@@ -743,7 +746,6 @@ export class Floor001SliceGame {
     this.shatterShards = [];
     this.shockwaves = [];
     this.thrownProps = [];
-    this.trailPoints = [];
     this._projVec = new THREE.Vector3();
 
     this._initRenderer();
@@ -751,9 +753,9 @@ export class Floor001SliceGame {
     mountBar(id=>{
       if (this.state==='playing') this._queueAction('skill',id);
     });
-    this.sight = createSeeThrough();
+    this.sight = createSeeThrough({ tubeBase: 0.5, tubeGrow: 0.7 });   // 柱子很粗，洞要大到看得見英雄全身
     this._buildArena();
-    this.duelCam = createDuelCamera({ pillars: this.pillars });
+    this.duelCam = createDuelCamera({ pillars: this.pillars, wall: this.arenaRadius + 1 });
     this._initEntities();
     this._initVfxPools();
     this._bindInputs();
@@ -777,7 +779,7 @@ export class Floor001SliceGame {
     this.scene.environment = createCathedralEnvMap(this.renderer);
     this.scene.environmentIntensity = 0.92;
 
-    this.camera = new THREE.PerspectiveCamera(46, 1, 0.1, 120);
+    this.camera = new THREE.PerspectiveCamera(LENS, 1, 0.1, 120);
     this.camera.position.set(0, 5.8, 16.0);
     this.camLook = new THREE.Vector3(0, 2.0, -4);
     this.camBlend = 0;
@@ -873,6 +875,8 @@ export class Floor001SliceGame {
       metalness: 0.14,
       side: THREE.BackSide
     });
+    // 圓環的截面與段數。手機上這些環只有幾個像素粗
+    const round = (r, tube, across, along, arc) => new THREE.TorusGeometry(r, tube, ...(PHONE ? [Math.ceil(across / 2), Math.ceil(along * .65)] : [across, along]), arc);
     const wall = new THREE.Mesh(new THREE.CylinderGeometry(this.arenaRadius + 1.2, this.arenaRadius + 1.2, 22, 48, 1, true), wallMat);
     wall.position.y = 11;
     this.scene.add(wall);
@@ -889,14 +893,14 @@ export class Floor001SliceGame {
 
     // Upper Stone Cornice Gallery Ring + Vault Ceiling Ring
     [9.2, 16.5].forEach(y => {
-      const cornice = new THREE.Mesh(new THREE.TorusGeometry(this.arenaRadius + 0.8, 0.42, 10, 48), stoneTrimMat);
+      const cornice = new THREE.Mesh(round(this.arenaRadius + 0.8, 0.42, 10, 48), stoneTrimMat);
       cornice.rotation.x = Math.PI / 2;
       cornice.position.y = y;
       this.scene.add(cornice);
     });
 
     // 4. Illuminated Moonlit Rose-Window Oculus + Volumetric Moonlight Shaft
-    const oculusRing = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.55, 12, 36), stoneTrimMat);
+    const oculusRing = new THREE.Mesh(round(6.8, 0.55, 12, 36), stoneTrimMat);
     oculusRing.rotation.x = Math.PI / 2;
     oculusRing.position.y = 21.6;
     this.scene.add(oculusRing);
@@ -914,11 +918,16 @@ export class Floor001SliceGame {
     const rayMat = new THREE.MeshBasicMaterial({
       color: 0x7da8e8,
       transparent: true,
-      opacity: 0.055,
+      opacity: 0.075,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
+    // 光柱越靠近輪廓越淡，兩側才不會有一條直邊
+    rayMat.onBeforeCompile = s => {
+      s.vertexShader = 'varying vec3 vOut, vEye;\n' + s.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvOut = normalMatrix * normal; vEye = -mvPosition.xyz;');
+      s.fragmentShader = 'varying vec3 vOut, vEye;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat facing = abs(dot(normalize(vOut), normalize(vEye))); diffuseColor.a *= facing * facing;');
+    };
     const moonShaft = new THREE.Mesh(rayGeo, rayMat);
     moonShaft.position.y = 10.8;
     this.scene.add(moonShaft);
@@ -940,7 +949,7 @@ export class Floor001SliceGame {
     const torchGlowTex = makeGlowSpriteTex('rgba(255,225,145,0.85)', 'rgba(255,110,25,0.28)');
 
     this.pillars = [];
-    this.torchSprites = [];
+    this.torches = [];
     this.torchLights = [];
 
     for (let i = 0; i < 12; i++) {
@@ -964,7 +973,7 @@ export class Floor001SliceGame {
       colGroup.add(base2);
 
       // Fluted Octagonal Shaft
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.02, 14.4, 8), pillarMat);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.02, 14.4, 8, 1, true), pillarMat);
       shaft.position.y = 8.2;
       shaft.castShadow = true;
       shaft.receiveShadow = true;
@@ -972,7 +981,7 @@ export class Floor001SliceGame {
 
       // Gilded Brass Architectural Rings
       [1.2, 6.2, 14.8].forEach(ry => {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.055, 8, 16), bronzeTrimMat);
+        const ring = new THREE.Mesh(round(0.98, 0.055, 8, 16), bronzeTrimMat);
         ring.rotation.x = Math.PI / 2;
         ring.position.y = ry;
         colGroup.add(ring);
@@ -1000,40 +1009,23 @@ export class Floor001SliceGame {
       bowl.position.set(0, 3.42, sconceZ);
       colGroup.add(bowl);
 
-      const coals = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), coalMat);
+      const coals = new THREE.Mesh(new THREE.SphereGeometry(0.28, ...(PHONE ? [6, 3] : [8, 6])), coalMat);
       coals.scale.set(1, 0.45, 1);
       coals.position.set(0, 3.64, sconceZ);
       colGroup.add(coals);
 
-      // Sculpted Dual-Layer Animated Flame Cones (triggers HDR Bloom cleanly!)
-      const flameGroup = new THREE.Group();
-      flameGroup.position.set(0, 3.72, sconceZ);
-      const outerFlame = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.88, 7), flameOuterMat);
-      outerFlame.position.y = 0.42;
-      const innerFlame = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.56, 6), flameCoreMat);
-      innerFlame.position.y = 0.28;
-      flameGroup.add(outerFlame, innerFlame);
-      colGroup.add(flameGroup);
-
-      // Subtle Halo Sprite (much tighter & refined than before!)
-      const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: torchGlowTex,
-        transparent: true,
-        opacity: 0.52,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending
-      }));
-      halo.position.set(0, 4.05, sconceZ);
-      halo.scale.set(1.65, 1.95, 1);
-      colGroup.add(halo);
-
-      this.torchSprites.push({ flameGroup, halo, phase: i * 1.15 });
+      // 火焰與光暈的位置，12 座火盆在迴圈後一起畫
+      colGroup.updateMatrixWorld();
+      this.torches.push({
+        flame: colGroup.localToWorld(new THREE.Vector3(0, 3.72, sconceZ)), halo: colGroup.localToWorld(new THREE.Vector3(0, 4.05, sconceZ)),
+        turn: colGroup.rotation.y, phase: i * 1.15
+      });
       this.scene.add(colGroup);
 
       // Connecting Gothic Arch Beam between Pillar i and Pillar i+1
       const nextA = ((i + 1) / 12) * Math.PI * 2 + Math.PI / 12;
       const midA = (a + nextA) / 2;
-      const archSpan = new THREE.Mesh(new THREE.TorusGeometry(4.35, 0.34, 8, 16, Math.PI), stoneTrimMat);
+      const archSpan = new THREE.Mesh(round(4.35, 0.34, 8, 16, Math.PI), stoneTrimMat);
       archSpan.position.set(Math.cos(midA) * 16.8, 15.2, Math.sin(midA) * 16.8);
       archSpan.rotation.y = -midA + Math.PI / 2;
       this.scene.add(archSpan);
@@ -1048,6 +1040,21 @@ export class Floor001SliceGame {
         this.torchLights.push({ light: pl, phase: i * 1.7 });
       }
     }
+
+    // Sculpted Dual-Layer Animated Flame Cones (triggers HDR Bloom cleanly!) + subtle halo
+    const many = (geometry, material) => {
+      const mesh = new THREE.InstancedMesh(geometry, material, this.torches.length);
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+      return mesh;
+    };
+    this.flames = [
+      many(new THREE.ConeGeometry(0.24, 0.88, 7).translate(0, 0.42, 0), flameOuterMat),
+      many(new THREE.ConeGeometry(0.12, 0.56, 6).translate(0, 0.28, 0), flameCoreMat)
+    ];
+    this.halos = many(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
+      map: torchGlowTex, transparent: true, opacity: 0.52, depthWrite: false, blending: THREE.AdditiveBlending
+    }));
 
     // 6. Glowing Gothic Lancet Windows behind North Throne Dais (Dramatic Moonlit Backlight!)
     const windowGlowMat = new THREE.MeshBasicMaterial({ color: 0x7eb0ff });
@@ -1120,7 +1127,9 @@ export class Floor001SliceGame {
     this.scene.add(door);
 
     // 柱子、王座與旗幟擋在鏡頭和英雄之間時變透（共用模組 S21）
-    for (const m of [pillarMat, stoneTrimMat, bronzeTrimMat, wroughtIronMat, throneMat, bannerMat]) this.sight.patch(m);
+    for (const m of [pillarMat, stoneTrimMat, bronzeTrimMat, wroughtIronMat, throneMat, bannerMat, doorMat, coalMat, flameCoreMat, flameOuterMat, this.halos.material]) this.sight.patch(m);
+
+    mergeStill(this.scene, [floor, wall, ...this.flames]);
 
     // 9. Floor 2 Azure Teleport Gate (materializes upon defeating Illfang)
     this.portalGroup = new THREE.Group();
@@ -1217,9 +1226,12 @@ export class Floor001SliceGame {
     this.bossPressureRing.position.y = 0.03;
     this.bossRig.root.add(this.bossPressureRing);
 
+    // 回復的綠光從腳邊往上淡出，看得見主角和後面的 Boss
+    const glow = new THREE.CylinderGeometry(0.75, 0.95, 1.9, 24, 4, true).translate(0, 0.95, 0);
+    glow.setAttribute('color', new THREE.BufferAttribute(new Float32Array(glow.attributes.uv.count * 3).map((_, i) => (1 - glow.attributes.uv.getY(i / 3 | 0)) ** 2), 3));
     this.healAura = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.95, 1.15, 2.5, 24, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      glow,
+      new THREE.MeshBasicMaterial({ color: 0x34d399, vertexColors: true, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     this.scene.add(this.healAura);
   }
@@ -1339,35 +1351,23 @@ export class Floor001SliceGame {
   }
 
   _initVfxPools() {
-    const maxSeg = 20;
-    this.maxTrailSeg = maxSeg;
-    const positions = new Float32Array(maxSeg * 2 * 3);
-    const indices = [];
-    for (let i = 0; i < maxSeg - 1; i++) {
-      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
-      indices.push(a, b, c, b, d, c);
-    }
-    this.trailGeo = new THREE.BufferGeometry();
-    this.trailGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    this.trailGeo.setIndex(indices);
-    this.trailMat = new THREE.MeshBasicMaterial({
-      color: WEAPONS[this.weaponKey].trailHex,
-      transparent: true,
-      opacity: 0.92,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
+    // 普攻的劍光用共用模組：刃口亮、尾端淡出，不會蓋住 Boss 和地面標示
+    this.trail = createSwordTrail({
+      THREE, scene: this.scene, camera: this.camera, level: PHONE ? 'phone' : 'full',
+      colors: Object.fromEntries(Object.entries(WEAPONS).map(([key, w]) => [key, { color: w.trailHex, inner: 0.55 }]))
     });
-    this.trailMesh = new THREE.Mesh(this.trailGeo, this.trailMat);
-    this.trailMesh.frustumCulled = false;
-    this.scene.add(this.trailMesh);
+    this.sparkBits = createBits(this.scene, new THREE.OctahedronGeometry(1, 0).scale(0.016, 0.016, 0.17), 320);
+    this.shardBits = createBits(this.scene, new THREE.TetrahedronGeometry(0.22, 0), 380, { fade: true });
   }
 
   async _tryLoadCustomGlbs(onlySlot = null) {
     // 1. Player (Kirito — 360° PBR GPU auto-skinned SkinnedMesh + sword welded directly to RightHand bone!)
     if (!onlySlot || onlySlot === 'player') {
-      const pRes = await loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' });
-      if (pRes && this.playerRig) {
+      const rig = this.playerRig;
+      const pRes = await loadLight('player_swordsman', { targetHeight: 1.74, role: 'player' });
+      // 載入途中換了武器，這一份就不用了，不然會疊成兩個主角
+      if (pRes && rig !== this.playerRig) release(pRes.group);
+      else if (pRes) {
         this.playerGlbRig = pRes;
         this.playerRig.body.visible = false;
         this.playerRig.root.add(pRes.group);
@@ -1390,10 +1390,11 @@ export class Floor001SliceGame {
         this.playerRig.bladeBase.position.set(0, 0.08, 0);
         this.playerRig.bladeTip.position.set(0, 1.05, 0);
 
-        const wepFile = this.weaponKey === 'rapier' ? 'weapon_rapier.glb' : 'weapon_straight_sword.glb';
+        const wepFile = this.weaponKey === 'rapier' ? 'weapon_rapier' : 'weapon_straight_sword';
         const wepRole = this.weaponKey === 'rapier' ? 'weapon_rapier' : 'weapon_sword';
-        const wRes = await loadSmartGlb(wepFile, { targetHeight: 1.24, role: wepRole });
-        if (wRes) {
+        const wRes = await loadLight(wepFile, { targetHeight: 1.24, role: wepRole });
+        if (wRes && rig !== this.playerRig) release(wRes.group);
+        else if (wRes) {
           this.playerRig.weaponGroup.children.forEach(ch => {
             if (ch !== this.playerRig.bladeTip && ch !== this.playerRig.bladeBase) ch.visible = false;
           });
@@ -1401,13 +1402,13 @@ export class Floor001SliceGame {
           this.playerRig.weaponGroup.add(wRes.group);
           this.playerRig.bladeMat = wRes.material;
         }
-        if (pRes.updatePose) pRes.updatePose({ speed: 0, time: 0, combatReady: true });
+        if (rig === this.playerRig) pRes.updatePose?.({ speed: 0, time: 0, combatReady: true });
       }
     }
 
     // 2. AI Ally (Asuna — 360° PBR GPU auto-skinned SkinnedMesh + Rapier welded to RightHand bone!)
     if (!onlySlot || onlySlot === 'ally') {
-      const aRes = await loadSmartGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' });
+      const aRes = await loadLight('ally_rapier_fencer', { targetHeight: 1.64, role: 'ally' });
       if (aRes && this.allyRig) {
         this.allyGlbRig = aRes;
         this.allyRig.body.visible = false;
@@ -1428,7 +1429,7 @@ export class Floor001SliceGame {
           this.allyRig.weaponGroup.rotation.set(Math.PI * 0.42, 0, 0.20);
         }
 
-        const rRes = await loadSmartGlb('weapon_rapier.glb', { targetHeight: 1.22, role: 'weapon_rapier' });
+        const rRes = await loadLight('weapon_rapier', { targetHeight: 1.22, role: 'weapon_rapier' });
         if (rRes) {
           this.allyRig.weaponGroup.children.forEach(ch => {
             if (ch !== this.allyRig.bladeTip && ch !== this.allyRig.bladeBase) ch.visible = false;
@@ -1442,7 +1443,7 @@ export class Floor001SliceGame {
 
     // 3. Floor 001 Boss (Illfang — CANON 4.55m towering Kobold Lord + 3.85m Bone Axe & giant Buckler!)
     if (!onlySlot || onlySlot === 'boss') {
-      const bRes = await loadSmartGlb('boss_illfang.glb', { targetHeight: 4.55, role: 'boss', enableAutoRig: false });
+      const bRes = await loadLight('boss_illfang', { targetHeight: 4.55, role: 'boss', enableAutoRig: false });
       if (bRes && this.bossRig) {
         // 身體、武器與盾放在同一個群組，前搖時一起傾斜
         const pose = this.bossRig.pose = new THREE.Group();
@@ -1476,14 +1477,14 @@ export class Floor001SliceGame {
         pose.add(this.bossAuraLight);
         pose.add(bRes.group);
 
-        const axeRes = await loadSmartGlb('weapon_bone_axe.glb', { targetHeight: 3.85, role: 'weapon_axe' });
+        const axeRes = await loadLight('weapon_bone_axe', { targetHeight: 3.85, role: 'weapon_axe' });
         if (axeRes) {
           this.bossRig.axeGroup.children.forEach(ch => { ch.visible = false; });
           // Grip leather handle cleanly inside Illfang's giant fist (3.85m cleaver towering upright!)
           axeRes.group.position.set(0, -0.84, 0);
           this.bossRig.axeGroup.add(axeRes.group);
         }
-        const nodRes = await loadSmartGlb('weapon_nodachi.glb', { targetHeight: 4.15, role: 'weapon_nodachi' });
+        const nodRes = await loadLight('weapon_nodachi', { targetHeight: 4.15, role: 'weapon_nodachi' });
         if (nodRes) {
           this.bossRig.nodachiGroup.children.forEach(ch => { ch.visible = false; });
           nodRes.group.position.set(0, -0.72, 0);
@@ -1498,13 +1499,14 @@ export class Floor001SliceGame {
       // 4. Twin Ruin Kobold Sentinel Honor Guards flanking Illfang's Dais (hulking 2.65m wolf-knights)
       if (!this._sentinelsLoaded) {
         this._sentinelsLoaded = true;
-        const s1 = await loadSmartGlb('minion_kobold_sentinel.glb', { targetHeight: 2.65, role: 'minion', enableAutoRig: false });
+        const s1 = await loadLight('minion_kobold_sentinel', { targetHeight: 2.65, role: 'minion', enableAutoRig: false });
         if (s1) {
           s1.group.position.set(MINIONS[0].x, 0.05, MINIONS[0].z);
           s1.group.rotation.y = 0.38;
           s1.group.traverse(m => { if (m.isMesh) this.sight.patch(m.material); });
           this.scene.add(s1.group);
           const s2 = s1.group.clone();
+          splitShade(s2);
           s2.position.set(MINIONS[1].x, 0.05, MINIONS[1].z);
           s2.rotation.y = -0.38;
           this.scene.add(s2);
@@ -1518,11 +1520,12 @@ export class Floor001SliceGame {
     this.weaponKey = key;
     const spec = WEAPONS[key];
     this.scene.remove(this.playerRig.root);
+    release(this.playerRig.root);
+    this.playerGlbRig = null;
     this.playerRig = buildHeroRig(0x171a22, 0xc9a96e, spec, false);
     this.playerRig.root.position.set(this.player.x, 0, this.player.z);
     this.playerRig.root.rotation.y = this.player.yaw;
     this.scene.add(this.playerRig.root);
-    this.trailMat.color.setHex(spec.trailHex);
     this._tryLoadCustomGlbs('player');
   }
 
@@ -1657,7 +1660,7 @@ export class Floor001SliceGame {
       this.audio.playSkillCharge();
       this.audio.playSlash(true, lesson ?? this.player.comboStep);
       if (lesson!==null) {
-        this.trailPoints.length=0;
+        this.trail.clear();
         const [en,zh,,,,color]=lessons[lesson];
         this.lightTrace.start(lesson,this.player,this.still);
         this.hud.showCallout(`${en.toUpperCase()} · ${zh}`, color);
@@ -1698,7 +1701,7 @@ export class Floor001SliceGame {
     this.player.crystals--;
     const gain = Math.round(this.player.hpMax * 0.38);
     this.player.hp = Math.min(this.player.hpMax, this.player.hp + gain);
-    this.healAura.material.opacity = 0.85;
+    this.healAura.material.opacity = 0.6;
     this.audio.playCrystalHeal();
     this.hud.showCallout(`HEALING CRYSTAL +${gain} HP`, '#5eead4');
     this._spawnSparks(this.player.x, 0.85, this.player.z, 0x34d399, 36, 4.8);
@@ -1709,16 +1712,11 @@ export class Floor001SliceGame {
   }
 
   _spawnSparks(x, y, z, hex, count = 24, speed = 7) {
-    const geo = this.sparkGeo ??= new THREE.BoxGeometry(0.055, 0.055, 0.28);   // 每次噴發共用
-    const mat = new THREE.MeshBasicMaterial({ color: hex });
     for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z);
       const a = Math.random() * Math.PI * 2;
       const sp = speed * (0.4 + Math.random() * 0.9);
       const vy = 2.0 + Math.random() * 5.2;
-      this.scene.add(m);
-      this.sparks.push({ mesh: m, vx: Math.cos(a) * sp, vy, vz: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.35 });
+      this.sparks.push({ x, y, z, color: hex, vx: Math.cos(a) * sp, vy, vz: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.35 });
     }
   }
 
@@ -1740,22 +1738,14 @@ export class Floor001SliceGame {
   }
 
   _spawnPolygonShatter(x, z) {
-    const shardGeo = this.shardGeo ??= new THREE.TetrahedronGeometry(0.22, 0);
     for (let i = 0; i < 190; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: i % 3 === 0 ? 0xffffff : (i % 3 === 1 ? 0x6ce8ff : 0xf2dcac),
-        transparent: true,
-        opacity: 0.96
-      });
-      const m = new THREE.Mesh(shardGeo, mat);
-      m.position.set(x + (Math.random() - 0.5) * 1.9, 0.4 + Math.random() * 2.6, z + (Math.random() - 0.5) * 1.9);
-      this.scene.add(m);
       this.shatterShards.push({
-        mesh: m,
+        x: x + (Math.random() - 0.5) * 1.9, y: 0.4 + Math.random() * 2.6, z: z + (Math.random() - 0.5) * 1.9,
+        color: i % 3 === 0 ? 0xffffff : (i % 3 === 1 ? 0x6ce8ff : 0xf2dcac),
         vx: (Math.random() - 0.5) * 4.5,
         vy: 1.6 + Math.random() * 4.8,
         vz: (Math.random() - 0.5) * 4.5,
-        life: 2.3 + Math.random() * 1.4
+        age: 0, life: 2.3 + Math.random() * 1.4
       });
     }
   }
@@ -1780,6 +1770,7 @@ export class Floor001SliceGame {
     this.scene.add(discardedAxe);
     this.thrownProps.push({ mesh: discardedAxe, vx: 6.5, vy: 5.5, vz: 2.0, life: 2.5 });
 
+    splitShade(discardedAxe);
     const discardedShield = this.bossRig.shield.clone();
     discardedShield.visible = true;
     discardedShield.position.set(this.boss.x, 1.6, this.boss.z);
@@ -2028,33 +2019,10 @@ export class Floor001SliceGame {
     }
 
     if (p.action === 'attack' || (p.action === 'skill' && !this.lightTrace.active)) {
-      const tip = new THREE.Vector3();
-      const base = new THREE.Vector3();
-      this.playerRig.bladeTip.getWorldPosition(tip);
-      this.playerRig.bladeBase.getWorldPosition(base);
-      this.trailPoints.unshift({ tip, base });
-      if (this.trailPoints.length > this.maxTrailSeg) this.trailPoints.pop();
-    } else if (this.trailPoints.length > 0) {
-      this.trailPoints.pop();
-    }
-    this._updateTrailMesh();
-  }
-
-  _updateTrailMesh() {
-    const pos = this.trailGeo.attributes.position.array;
-    const n = this.trailPoints.length;
-    if (n < 2) {
-      this.trailMesh.visible = false;
-      return;
-    }
-    this.trailMesh.visible = true;
-    for (let i = 0; i < this.maxTrailSeg; i++) {
-      const pt = this.trailPoints[Math.min(i, n - 1)];
-      const idx = i * 6;
-      pos[idx] = pt.tip.x; pos[idx + 1] = pt.tip.y; pos[idx + 2] = pt.tip.z;
-      pos[idx + 3] = pt.base.x; pos[idx + 4] = pt.base.y; pos[idx + 5] = pt.base.z;
-    }
-    this.trailGeo.attributes.position.needsUpdate = true;
+      this.playerRig.bladeTip.getWorldPosition(this._tip ??= new THREE.Vector3());
+      this.playerRig.bladeBase.getWorldPosition(this._base ??= new THREE.Vector3());
+      this.trail.sample(this._base, this._tip, this.weaponKey);
+    } else this.trail.end();
   }
 
   _updateAlly(dt) {
@@ -2250,12 +2218,21 @@ export class Floor001SliceGame {
 
   _updateVfx(dt, t) {
     // Sculpted flickering braziers
-    for (const ts of this.torchSprites) {
-      const f = 1.0 + Math.sin(t * 13 + ts.phase) * 0.14 + Math.cos(t * 21 + ts.phase) * 0.06;
-      ts.flameGroup.scale.set(1.0 + (f - 1) * 0.5, f, 1.0 + (f - 1) * 0.5);
-      ts.flameGroup.rotation.y = t * 2.2 + ts.phase;
-      ts.halo.scale.set(1.55 * f, 1.85 * f, 1);
-    }
+    const pen = this._pen ??= new THREE.Object3D();
+    this.torches.forEach((torch, i) => {
+      const f = 1.0 + Math.sin(t * 13 + torch.phase) * 0.14 + Math.cos(t * 21 + torch.phase) * 0.06;
+      pen.position.copy(torch.flame);
+      pen.rotation.set(0, torch.turn + t * 2.2 + torch.phase, 0);
+      pen.scale.set(1.0 + (f - 1) * 0.5, f, 1.0 + (f - 1) * 0.5);
+      pen.updateMatrix();
+      for (const flame of this.flames) flame.setMatrixAt(i, pen.matrix);
+      pen.position.copy(torch.halo);
+      pen.quaternion.copy(this.camera.quaternion);
+      pen.scale.set(1.55 * f, 1.85 * f, 1);
+      pen.updateMatrix();
+      this.halos.setMatrixAt(i, pen.matrix);
+    });
+    for (const mesh of [...this.flames, this.halos]) mesh.instanceMatrix.needsUpdate = true;
     for (const tl of this.torchLights) {
       tl.light.intensity = 28 + Math.sin(t * 9.5 + tl.phase) * 4.5;
     }
@@ -2269,29 +2246,31 @@ export class Floor001SliceGame {
     ePos.needsUpdate = true;
 
     if (this.healAura.material.opacity > 0) {
-      this.healAura.position.set(this.player.x, 1.25, this.player.z);
+      this.healAura.position.set(this.player.x, 0.04, this.player.z);
       this.healAura.rotation.y += dt * 4.5;
-      this.healAura.material.opacity = Math.max(0, this.healAura.material.opacity - dt * 1.1);
+      this.healAura.material.opacity = Math.max(0, this.healAura.material.opacity - dt * 0.78);
     }
 
-    for (let i = this.sparks.length - 1; i >= 0; i--) {
-      const s = this.sparks[i];
-      s.life -= dt;
-      s.vy -= 14 * dt;
-      s.mesh.position.x += s.vx * dt;
-      s.mesh.position.y += s.vy * dt;
-      s.mesh.position.z += s.vz * dt;
-      if (s.mesh.position.y < 0.05) {
-        s.mesh.position.y = 0.05;
-        s.vy *= -0.42;
-        s.vx *= 0.72;
-        s.vz *= 0.72;
-      }
-      if (s.life <= 0) {
-        this.scene.remove(s.mesh);
-        this.sparks.splice(i, 1);
+    for (const p of this.sparks) {
+      p.life -= dt;
+      p.vy -= 14 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      if (p.y < 0.05) {
+        p.y = 0.05;
+        p.vy *= -0.42;
+        p.vx *= 0.72;
+        p.vz *= 0.72;
       }
     }
+    this.sparks = this.sparks.filter(p => p.life > 0);
+    // 細長的火星順著飛的方向，快熄滅時縮短
+    this.sparkBits.draw(this.sparks, (pen, p) => {
+      pen.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
+      const left = Math.min(1, p.life / 0.3);
+      pen.scale.set(0.4 + 0.6 * left, 0.4 + 0.6 * left, left);
+    });
 
     for (let i = this.thrownProps.length - 1; i >= 0; i--) {
       const tp = this.thrownProps[i];
@@ -2326,20 +2305,26 @@ export class Floor001SliceGame {
       }
     }
 
-    for (let i = this.shatterShards.length - 1; i >= 0; i--) {
-      const sh = this.shatterShards[i];
-      sh.life -= dt;
-      sh.mesh.position.x += sh.vx * dt;
-      sh.mesh.position.y += sh.vy * dt;
-      sh.mesh.position.z += sh.vz * dt;
-      sh.mesh.rotation.x += dt * 4.5;
-      sh.mesh.rotation.y += dt * 3.2;
-      sh.mesh.material.opacity = Math.min(1, sh.life * 0.7);
-      if (sh.life <= 0) {
-        this.scene.remove(sh.mesh);
-        this.shatterShards.splice(i, 1);
-      }
+    for (const p of this.shatterShards) {
+      p.age += dt;
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
     }
+    this.shatterShards = this.shatterShards.filter(p => p.life > 0);
+    this.shardBits.draw(this.shatterShards, (pen, p) => {
+      pen.rotation.set(p.age * 4.5, p.age * 3.2, 0);
+      return 0.96 * Math.min(1, p.life * 0.7);
+    });
+    this.trail.update(dt);
+  }
+
+  // 背靠牆時鏡頭退不開，改把視角放寬一些
+  _setLens(fov) {
+    if (Math.abs(this.camera.fov - fov) < 0.01) return;
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
   }
 
   _updateCamera(dt, t) {
@@ -2348,14 +2333,19 @@ export class Floor001SliceGame {
       // Low-angle cinematic orbit looking UP at the towering 4.55m Kobold Lord!
       this.camera.position.set(Math.sin(a) * 11.8, 2.35, Math.cos(a) * 11.8);
       this.camera.lookAt(0, 2.95, -6.2);
+      this._setLens(LENS);
       return;
     }
 
     const view = this.duelCam.update(this.player, this.boss, {
-      fov: this.camera.fov, aspect: this.camera.aspect, locked: this.lockOn, dt
+      fov: LENS, aspect: this.camera.aspect, locked: this.lockOn, dt
     });
+    this._setLens(view.fov);
     this.playerRig.root.visible = view.opacity > 0.02;
-    this.sight.update({ x: this.player.x, y: 0, z: this.player.z }, dt);
+    // 換目標時先淡出再淡入，柱子上的洞才不會跳來跳去
+    if (this.sightOn !== view.seek && (this.still || !this.sight.uniforms.sightStrength.value)) this.sightOn = view.seek;
+    const seen = this.sightOn === 'boss' ? this.boss : this.player;
+    this.sight.update({ x: seen.x, y: this.sightOn === 'boss' ? 1.6 : 0, z: seen.z }, dt, this.sightOn === view.seek);
     // 從入場前的環繞鏡頭接到戰鬥鏡頭
     this.camBlend = this.still ? 1 : Math.min(1, this.camBlend + dt / 0.9);
     const k = this.camBlend * this.camBlend * (3 - 2 * this.camBlend);
