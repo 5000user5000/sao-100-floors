@@ -29,7 +29,7 @@ import { buildMarketStreet } from './market-street.js?v=4';
 import { buildCastle, buildLabyrinthGate, clearOldShell } from './castle.js?v=2';
 import { hewn } from './fabric.js?v=2';
 import { loadEnvGlb } from './env-model-loader.js?v=2';
-import { createTownLight } from './town-light.js';
+import { createTownLight } from './town-light.js?v=2';
 import { buildHills, hillWoods, plantWoods, boulderGeometry, mossy, meadowGround, turfNoise, capSnow, thin, bake, daisTexture } from './land.js?v=2';
 import { forest } from './vegetation/forest.js?v=2';
 import { plantMeadow } from './vegetation/meadow.js?v=2';
@@ -415,18 +415,69 @@ export class Floor001TownWorld {
     this._initEpisode1ArrivalAtmosphere();
     this._buildKayabaWarningAvatar();
     this._bindInputs();
-    // Defer heavy .glb meshopt decode + CPU auto-skinning slightly so Frame 1 & LINK START respond instantly (<16ms)!
-    setTimeout(() => {
-      this._tryLoadPlayerGlb();
-      this._upgradeEnvironmentModels();
-      if (this.christmasMode) this._initChristmasMode();
-    }, 180);
+    // 火盆的光一開始就在場景裡，點燃前亮度是零。光源數量一變，全部的 shader 都要重新編譯。
+    this._brazierLights = [-7.2, 7.2].map((x, i) => {
+      const light = new THREE.PointLight(0xff8e3a, 0, 22, 1.6);
+      light.position.set(x, 2.94, -22);
+      this.scene.add(light);
+      return { light, phase: i * 2.1, lit: false };
+    });
+
+    this._treeLights = this.christmasMode ? [0, 1].map(() => new THREE.PointLight(0xffcb80, 0, 17, 1.7)) : [];
+    if (this.christmasMode) this.scene.add(...this._treeLights);
 
     this.setTimeOfDay('realtime');
-    this._initSharedSky();
     this.clock = new THREE.Clock();
     this._loop = this._loop.bind(this);
-    this._loop(performance.now());
+    // 開始畫之前 shader 已經編好，標題畫面不會停住。模型等第一格畫面出來才載入。
+    this.ready = this._initSharedSky().then(() => this._warm(this.scene)).then(() => {
+      this.clock.getDelta();
+      this._loop(performance.now());
+      const people = [this._tryLoadPlayerGlb(), this._loadTownNpcs()];
+      this._upgradeEnvironmentModels();
+      this.nearby = Promise.allSettled([...people, this._plazaModels]);
+      if (this.christmasMode) this._initChristmasMode();
+    });
+  }
+
+  // 在背景編譯 shader，再一格上傳一張貼圖。做完才放進場景，畫面不會停住。
+  async _warm(root) {
+    if (this.christmasMode) capSnow(root);
+    const { renderer } = this, tone = renderer.toneMapping, textures = new Set();
+    let compiled;
+    try {
+      // shader 的內容和畫到哪裡有關，要和 town-light.js 用同一張畫布。
+      if (this.cinemaPipeline) {
+        renderer.toneMapping = THREE.NoToneMapping;
+        renderer.setRenderTarget(this.cinemaPipeline.surface);
+      }
+      compiled = renderer.compileAsync(root, this.camera, this.scene);
+    } finally {
+      renderer.setRenderTarget(null);
+      renderer.toneMapping = tone;
+    }
+    await compiled;
+    root.traverse(({ material }) => {
+      for (const m of [material ?? []].flat()) for (const value of Object.values(m)) if (value?.isTexture) textures.add(value);
+    });
+    for (const texture of textures) {
+      this._uploads = (this._uploads ?? Promise.resolve()).then(() => new Promise(requestAnimationFrame)).then(() => renderer.initTexture(texture)).catch(() => {});
+    }
+    await this._uploads;
+  }
+
+  async _model(filename, options, prepare) {
+    const res = await loadEnvGlb(filename, options);
+    if (!res) return null;
+    prepare?.(res.group);
+    await this._warm(res.group);
+    return res;
+  }
+
+  async _person(filename, options) {
+    const res = await loadSmartGlb(filename, options);
+    if (res) await this._warm(res.group);
+    return res;
   }
 
   _loadSavedWeapon() {
@@ -1030,7 +1081,7 @@ export class Floor001TownWorld {
       type: 'monument'
     });
 
-    buildMarketStreet(this.mats, this.scene, this.colliders, loadEnvGlb);
+    buildMarketStreet(this.mats, this.scene, this.colliders, (...model) => this._model(...model));
 
     // 燈柱另用一份會變透的材質，同樣的鐵件別處不受影響。
     const lampLook = new Map(), dressed = material => {
@@ -1698,6 +1749,7 @@ export class Floor001TownWorld {
     const rig = this.playerRig;
     // Prefer the authored town animation and retain the shared auto-rig as fallback.
     const pRes = await loadTownPlayer();
+    if (pRes) await this._warm(pRes.group);
     // 載入途中換了武器，這一份不再使用。
     if (pRes && this.playerRig !== rig) release(pRes.group);
     else if (pRes) {
@@ -1709,7 +1761,7 @@ export class Floor001TownWorld {
 
       const wepFile = this.weaponKey === 'rapier' ? 'weapon_rapier.glb' : 'weapon_straight_sword.glb';
       const wepRole = this.weaponKey === 'rapier' ? 'weapon_rapier' : 'weapon_sword';
-      const wRes = await loadSmartGlb(wepFile, { targetHeight: 1.18, role: wepRole });
+      const wRes = await this._person(wepFile, { targetHeight: 1.18, role: wepRole });
       if (wRes && this.playerRig !== rig) release(wRes.group);
       else if (wRes) {
         // Canon SAO Kirito back scabbard: Hilt UP over RIGHT shoulder (-X, +Y), leather scabbard
@@ -1744,14 +1796,16 @@ export class Floor001TownWorld {
         (pRes.backSocket || pRes.group).add(scabbardGroup);
       }
     }
+  }
 
+  async _loadTownNpcs() {
     // 2. Mount unique 360° PBR 11-bone auto-rigged NPCs (Asuna, Argo the Rat, Town Blacksmith!)
     if (!this._townNpcsUpgraded) {
       this._townNpcsUpgraded = true;
       const [aRes, argoRes, smithRes] = await Promise.all([
-        loadSmartGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' }),
-        loadSmartGlb('npc_argo.glb', { targetHeight: 1.58, role: 'npc_argo' }),
-        loadSmartGlb('npc_blacksmith.glb', { targetHeight: 1.78, role: 'npc_blacksmith' })
+        this._person('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' }),
+        this._person('npc_argo.glb', { targetHeight: 1.58, role: 'npc_argo' }),
+        this._person('npc_blacksmith.glb', { targetHeight: 1.78, role: 'npc_blacksmith' })
       ]);
       aRes?.group.traverse(skipCast);
       if (aRes && this.npcRigs && this.npcRigs.asuna) {
@@ -1781,10 +1835,14 @@ export class Floor001TownWorld {
   async _upgradeEnvironmentModels() {
     if (this._envModelsUpgraded) return;
     this._envModelsUpgraded = true;
-    this._brazierLights = [];
+    // 廣場上的先來，遠處的塔和尖頂等它們都到了再載入。
+    const waiting = [];
+    const near = (...model) => { const res = this._model(...model); waiting.push(res); return res; };
+    this._plazaModels = Promise.resolve().then(() => Promise.allSettled(waiting));
+    const far = (...model) => this._plazaModels.then(() => this._model(...model));
 
     // 1. Baroque Three-Tier Griffin Fountain (keeps live GLSL Caustics water + GPU spray droplets!)
-    loadEnvGlb('env_fountain.glb', { targetHeight: 5.1, sinkY: 0.05, preset: 'marble' }).then((res) => {
+    near('env_fountain.glb', { targetHeight: 5.1, sinkY: 0.05, preset: 'marble' }).then((res) => {
       if (!res || !this.fountainGroup) return;
       if (this._procFountainStone) this._procFountainStone.visible = false;
       this.fountainGroup.add(res.group);
@@ -1800,7 +1858,7 @@ export class Floor001TownWorld {
     });
 
     // 2. Sculpted Twin-Tower Red-Roof South Gatehouse (wide open central vaulted arch to Emerald Plains!)
-    loadEnvGlb('env_south_gatehouse.glb', { targetHeight: 16.2, sinkY: 0.06, preset: 'stone' }).then((res) => {
+    near('env_south_gatehouse.glb', { targetHeight: 16.2, sinkY: 0.06, preset: 'stone' }).then((res) => {
       if (!res) return;
       this.stonework.gate = true;
       if (this._procGate) this._procGate.visible = false;
@@ -1816,14 +1874,14 @@ export class Floor001TownWorld {
 
     // 3. Sculpted Gothic Black Iron Palace crowning directly behind the Walkable Monument of Life Hall!
     //    (Zero interior clipping: half-depth 26.85m -> front edge at z=-72.65, safely behind z=-71.5 north wall while spires soar to y=56m!)
-    loadEnvGlb('env_black_iron_palace.glb', { targetHeight: 56.0, sinkY: 0.35, preset: 'iron' }).then((res) => {
+    far('env_black_iron_palace.glb', { targetHeight: 56.0, sinkY: 0.35, preset: 'iron' }).then((res) => {
       if (!res) return;
       res.group.position.set(0, 0, -99.5);
       this.scene.add(res.group);
     });
 
     // 4. Town of Beginnings Medieval Stone Clocktower anchoring the North-East Skyline!
-    loadEnvGlb('env_clocktower.glb', { targetHeight: 28.5, sinkY: 0.08, preset: 'stone' }).then((res) => {
+    far('env_clocktower.glb', { targetHeight: 28.5, sinkY: 0.08, preset: 'stone' }).then((res) => {
       if (!res) return;
       res.group.position.set(23.5, 0, -24.8);
       res.group.rotation.y = -Math.PI * 0.24;
@@ -1831,16 +1889,17 @@ export class Floor001TownWorld {
     });
 
     // 5. Distant Gothic Multi-Tier Labyrinth Tower (z = 122) — rotated North (-Z) so its arched portal greets the road!
-    loadEnvGlb('env_labyrinth_tower.glb', { targetHeight: 62.0, sinkY: 0.4, preset: 'stone' }).then((res) => {
+    far('env_labyrinth_tower.glb', { targetHeight: 62.0, sinkY: 0.4, preset: 'stone' }, group => {
+      const stones = new Set();
+      group.traverse(({ material }) => {
+        if (material?.color && !stones.has(material)) { stones.add(material); material.color.multiply(new THREE.Color(1.75, 1.6, 1.42)); }
+      });
+      for (const stone of stones) hewn(stone);
+    }).then((res) => {
       if (!res) return;
       this.stonework.tower = true;
       if (this._procCitadel) this._procCitadel.visible = false;
       res.group.position.set(0, 0, 122);
-      const stones = new Set();
-      res.group.traverse(({ material }) => {
-        if (material?.color && !stones.has(material)) { stones.add(material); material.color.multiply(new THREE.Color(1.75, 1.6, 1.42)); }
-      });
-      for (const stone of stones) hewn(stone);
       const gate = buildLabyrinthGate(this.mats);
       gate.position.set(0, getTerrainHeight(0, 108), 109.9);
       gate.rotation.y = Math.PI;
@@ -1850,7 +1909,7 @@ export class Floor001TownWorld {
     });
 
     // 7. East Plaza Blacksmith Armory Stall (replaces procedural box counter!)
-    loadEnvGlb('env_blacksmith_stall.glb', { targetWidth: 5.8, sinkY: 0.04, preset: 'prop' }).then((res) => {
+    near('env_blacksmith_stall.glb', { targetWidth: 5.8, sinkY: 0.04, preset: 'prop' }).then((res) => {
       if (!res) return;
       if (this._procStall) this._procStall.visible = false;
       res.group.position.set(14.0, 0.04, 4.8);
@@ -1859,7 +1918,7 @@ export class Floor001TownWorld {
     });
 
     // 8. West Plaza Striped Market Bread & Goods Cart beside Argo!
-    loadEnvGlb('env_market_cart.glb', { targetHeight: 3.1, sinkY: 0.04, preset: 'prop' }).then((res) => {
+    near('env_market_cart.glb', { targetHeight: 3.1, sinkY: 0.04, preset: 'prop' }).then((res) => {
       if (!res) return;
       res.group.position.set(-12.8, 0.04, 6.0);
       res.group.rotation.y = Math.PI * 0.36;
@@ -1875,9 +1934,8 @@ export class Floor001TownWorld {
     ];
     Promise.all(
       benchSpots.map(([bx, bz, rot]) =>
-        loadEnvGlb('env_bench_planter.glb', { targetWidth: 3.7, sinkY: 0.04, preset: 'prop' }).then((res) => {
+        near('env_bench_planter.glb', { targetWidth: 3.7, sinkY: 0.04, preset: 'prop' }, group => thin(group, 130)).then((res) => {
           if (!res) return false;
-          thin(res.group, 130);
           res.group.position.set(bx, 0.04, bz);
           res.group.rotation.y = rot;
           this.scene.add(res.group);
@@ -1902,11 +1960,12 @@ export class Floor001TownWorld {
     ];
     const emberMat = this.sight.patch(new THREE.MeshBasicMaterial({ color: 0xff6e1e }));
     brazierSpots.forEach((spot, idx) => {
-      loadEnvGlb('env_gothic_brazier.glb', { targetHeight: 2.45, sinkY: 0.05, preset: 'iron' }).then((res) => {
-        if (!res) return;
-        thin(res.group, 90);
+      near('env_gothic_brazier.glb', { targetHeight: 2.45, sinkY: 0.05, preset: 'iron' }, group => {
+        thin(group, 90);
         // 六個火盆共用同一份材質。
-        if (idx === 0) res.group.traverse(({ isMesh, material }) => { if (isMesh) this.sight.patch(material); });
+        if (idx === 0) group.traverse(({ isMesh, material }) => { if (isMesh) this.sight.patch(material); });
+      }).then((res) => {
+        if (!res) return;
         res.group.position.set(spot.x, spot.y, spot.z);
         res.group.rotation.y = idx * 0.8;
         // Mount glowing embers + animated 3-plane GLSL fire right inside the sculpted iron bowl!
@@ -1925,10 +1984,7 @@ export class Floor001TownWorld {
           });
         }
         if (spot.hasLight) {
-          const fl = new THREE.PointLight(0xff8e3a, 14, 22, 1.6);
-          fl.position.set(0, 2.95, 0);
-          res.group.add(fl);
-          this._brazierLights.push({ light: fl, phase: idx * 2.1 });
+          this._brazierLights[idx].lit = true;
         }
         this.scene.add(res.group);
       });
@@ -2118,14 +2174,18 @@ export class Floor001TownWorld {
     }
 
     try {
-      const { loadChristmasMvpProps } = await import('./christmas-mvp.js?v=4');
+      const { loadChristmasMvpProps } = await import('./christmas-mvp.js?v=5');
       this._christmasCtrl = await loadChristmasMvpProps({
         scene: this.scene,
         colliders: this.colliders,
         gltfLoader: this.gltfLoader,
         getTerrainHeight,
         mats: this.mats,
-        onMaterial: material => this.sight.patch(material),   // 擋住主角時變透
+        prepare: root => {
+          root.traverse(({ material }) => { if (material) this.sight.patch(material); });   // 擋住主角時變透
+          return this._warm(root);
+        },
+        treeLights: this._treeLights,
         onShadowDirty: () => {
           this.renderer.shadowMap.needsUpdate = true;
           this.menuDirty = true;
@@ -2698,7 +2758,7 @@ export class Floor001TownWorld {
     if (this._brazierLights && this._brazierLights.length) {
       const duskBoost = this.timeKey === 'warning' ? 1.5 : 1.0 + (this._currentNight || 0) * 0.9 + (this._currentMood === 'dusk' ? 0.8 : 0);
       for (const bl of this._brazierLights) {
-        bl.light.intensity = (12.0 + Math.sin(t * 7.2 + bl.phase) * 2.2 + Math.cos(t * 13.1 + bl.phase) * 1.1) * duskBoost;
+        bl.light.intensity = !bl.lit ? 0 : (12.0 + Math.sin(t * 7.2 + bl.phase) * 2.2 + Math.cos(t * 13.1 + bl.phase) * 1.1) * duskBoost;
       }
     }
 

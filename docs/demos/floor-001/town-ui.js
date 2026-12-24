@@ -1,6 +1,6 @@
 import { createPractice } from './practice.js?v=3';
 import { mountBar, lessons, slotSummary } from './palette.js?v=2';
-import { Floor001TownWorld } from './town-world.js?v=41';
+import { Floor001TownWorld } from './town-world.js?v=42';
 import { createMenu, quality, settingsPanel, syncSettings, paintVolume } from '../../shared/aincrad-ui/menu.js?v=1';
 import { registry } from './town-assets.js?v=18';
 import { runCanonLinkStart } from './link-start-sequence.js?v=15';
@@ -546,16 +546,29 @@ try {
     if (id!==null) practice.select(id);
   });
   resetPointers = bindField(canvas,world,()=>exploring() && !world.blocked,()=>show(lastTab));
-  $('enter').disabled = false;
-  $('boot').textContent = '';
+  // 略過開場的人馬上就站在廣場上：等身邊的模型到齊再進去，最多四秒，才不會看到它們當面換掉。
+  const enter = async () => {
+    if (world.mode !== 'orbit' || $('enter').disabled) return;
+    if (!hud.cinematic()) {
+      $('enter').disabled = true;
+      $('boot').textContent = '連接中…';
+      await Promise.race([world.nearby, new Promise(done => setTimeout(done, 4000))]);
+      $('boot').textContent = '';
+    }
+    world.startLinkStart();
+  };
+  $('enter').onclick = enter;
+  world.ready.finally(() => {
+    $('enter').disabled = false;
+    $('boot').textContent = '';
+    if (returning) enter();
+  });
   sync();
-  $('enter').onclick = () => { if (world.mode === 'orbit') world.startLinkStart(); };
   bindAction($('jump'),() => world.jump());
   bindAction($('interact-prompt'),() => world.triggerInteract(),true);
   bindAction($('system'),() => show('profile'),true);
   if (returning) {
     history.replaceState(null,'',location.pathname);
-    world.startLinkStart();
   }
 } catch (error) {
   console.error(error);

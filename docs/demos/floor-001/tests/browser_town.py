@@ -320,7 +320,24 @@ def camera(town, check):
     check(not wild, f"no swinging on {len(seen['shakes'])} walks, changes of direction per metre {wild or max(s[2] for s in seen['shakes'])}")
 
 
-PARTS = {"touch": touch, "weapon": weapon, "ground": ground, "notice": notice, "cards": cards, "camera": camera}
+def start(town, check):
+    """Everything near him is in place when he enters, and nothing that arrives later changes the number of lights (that would compile every shader again)."""
+    page = town.page
+    page.reload(wait_until="commit")
+    page.wait_for_function("window.game001 && !document.querySelector('#enter').disabled", timeout=90000)
+    lights = "(() => { let n = 0; game001.scene.traverseVisible(o => { if (o.isPointLight) n++; }); return n; })()"
+    first = town.ask(lights)
+    page.locator("#enter").click()
+    page.wait_for_function("game001.mode === 'explore'", timeout=60000)
+    missing = town.ask("""() => ['env_fountain', 'env_south_gatehouse', 'env_blacksmith_stall', 'env_market_cart', 'env_bench_planter', 'env_gothic_brazier']
+      .filter(n => !game001.scene.getObjectByName(n)).concat(game001.playerGlbRig ? [] : 'hero', game001.argoGlbRig ? [] : 'Argo')""")
+    check(not missing, f"the plaza is complete on entering {missing}")
+    page.wait_for_function("['env_clocktower', 'env_labyrinth_tower', 'env_black_iron_palace'].every(n => game001.scene.getObjectByName(n))", timeout=60000)
+    town.wait(3000)
+    check(town.ask(lights) == first, f"the number of lights stays {first} (now {town.ask(lights)})")
+
+
+PARTS = {"touch": touch, "weapon": weapon, "ground": ground, "notice": notice, "cards": cards, "camera": camera, "start": start}
 
 
 def main():
