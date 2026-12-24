@@ -28,7 +28,7 @@ status: integration_guide
 |S06|啟動、存讀、切換樓層|現行+可用|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md docs/shared/aincrad-save/README.md docs/shared/aincrad-save/MIGRATION.md docs/shared/aincrad-save/save.js#openSave,getFlag,hasKeyItem,itemsByTab,isUnlocked,resumePoint,devFromURL,STORAGE_NOTICE,LEGACY_NOTICE,LEGACY_MIRROR|
 |S07|任何可見 UI 文字|現行|TECH_STACK_AND_ENGINE_MANUAL.md|
 |S08|3D 桌面鍵鼠（現行預設不變，RFC-0004 僅供選用試行）、可操作入口與焦點切換、觸控 HUD|現行+可用|docs/shared/desktop-input/desktop.mjs#mountDesktop docs/shared/desktop-input/settings.mjs#createSettings docs/shared/desktop-input/bindings.mjs#defaults docs/shared/desktop-input/README.md TECH_STACK_AND_ENGINE_MANUAL.md docs/shared/aincrad-hud/action-bridge.js#createActionBridge,bindKeyboard|
-|S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js#BgmCrossfader docs/shared/audio/README.md docs/shared/audio/synth/synth.mjs#check docs/shared/audio/synth/cli.mjs docs/shared/audio/synth/README.md docs/shared/audio/synth/tests/synth.test.mjs docs/shared/audio/synth/loudness.mjs#measureLoudness docs/shared/audio/synth/tests/loudness.test.mjs docs/shared/audio/synth/score-player.mjs#createScorePlayer,notesIn docs/shared/audio/synth/scene-music.mjs#createSceneChooser,createSceneMusic docs/shared/audio/synth/tests/scene-music.test.mjs docs/demos/floor-001/audio-engine.js#SaoAudioEngine docs/demos/floor-001/town-audio.js#TownAudioEngine|
+|S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js#BgmCrossfader docs/shared/audio/sfx-player.js#createSharedSfx docs/shared/audio/README.md docs/shared/audio/synth/synth.mjs#check docs/shared/audio/synth/cli.mjs docs/shared/audio/synth/README.md docs/shared/audio/synth/tests/synth.test.mjs docs/shared/audio/synth/loudness.mjs#measureLoudness docs/shared/audio/synth/tests/loudness.test.mjs docs/shared/audio/synth/score-player.mjs#createScorePlayer,notesIn docs/shared/audio/synth/scene-music.mjs#createSceneChooser,createSceneMusic docs/shared/audio/synth/tests/scene-music.test.mjs docs/demos/floor-001/audio-engine.js#SaoAudioEngine docs/demos/floor-001/town-audio.js#TownAudioEngine|
 |S10|生物、NPC 或任務|現行+可用|systems/creatures/README.md systems/characters/README.md systems/CORE_MECHANICS_SPEC.md|
 |S11|戰鬥、技能或 Boss|現行|systems/CORE_MECHANICS_SPEC.md systems/combat/README.md systems/skills/README.md systems/bosses/README.md docs/demos/floor-001/palette.js#mountBar,readSlot,highlight docs/demos/floor-001/practice.js#createPractice|
 |S12|美術與模型載入|現行+可用|ART_DIRECTION_BIBLE.md lore/STRATA_BIBLE.md docs/demos/floor-001/env-model-loader.js#loadEnvGlb docs/demos/floor-001/town-assets.js#createTownPBRMaterials|
@@ -159,6 +159,10 @@ F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedD
 查 `audio/`、`shared/audio/README.md` 及 `bgm-player.js`。可用 `new BgmCrossfader({tracks,defaultVolume})`，只在使用者互動後 unlock／play，接 setMasterVolume、setMuted、setIntensity，離場 stop／destroy。檢查授權、路徑、解碼、切區淡化、背景暫停與回復，SFX 定位及戰鬥曲另驗。自動測試隔離靜音，不改系統音量，未真人聽驗勿宣稱聽感合格。原創合成樂譜／音效 JSON 用 `shared/audio/synth/`：`cli.mjs check` 校驗、`render --out` 出 WAV 試聽，格式見其 README。瀏覽器端即時播放這些樂譜用 `score-player.mjs#createScorePlayer`；依場景自動選曲（戰鬥、城鎮防抖）與插播勝利／失敗短曲用 `scene-music.mjs#createSceneMusic`，曲目對應由樓層以 `trackOf` 提供。
 
 F040 分別沿用 F1/audio-engine.js 的 SaoAudioEngine 和 town-audio.js 的 TownAudioEngine。兩者內含 BgmCrossfader，前者用 setAmbientLevel，後者用 setLevels，均有 setMuted。先查場景生命週期，避免新增第二份播放來源，驗切場後舊場景無聲。
+
+#### S09 補充：共用音效播放器
+
+共用音效可用 `createSharedSfx({map,getContext,getDestination,isEnabled,getVolume})`（`docs/shared/audio/sfx-player.js#createSharedSfx`，音檔單次放置於 `docs/demos/floor-001/audio/sfx/`、CC BY-SA 4.0，相對路徑複用不複製）；`play()` 回 false 時樓層走原程序化合成 fallback，`?sfx=local` 可強制本機音效。已接入第 47／55／56 層。
 
 ### S10　生物、NPC、任務
 
