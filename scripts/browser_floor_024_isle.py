@@ -8,7 +8,7 @@ COST = """async () => {
     if (o.isMesh && o.material?.name === 'Furrowed bark') {
       let top = o;
       while (top.parent && top.parent !== review24.scene) top = top.parent;
-      if (Math.hypot(top.position.x-400,top.position.z+698) < 1) hidden.push(top);
+      if (Math.hypot(top.position.x-400,top.position.z+698) < 1 && !hidden.includes(top)) hidden.push(top);  // its bark has a far form too
     }
   });
   const frame = () => new Promise(done => {
@@ -32,7 +32,6 @@ def place(page, x, y, level=.8):
 
 
 def count(page):
-    page.wait_for_timeout(2000)  # lets the picture settle: the pipeline makes its buffers lazily
     return page.evaluate("[test24.read().geometry,review24.renderer.info.memory.textures]")
 
 
@@ -42,10 +41,25 @@ def visit(page):
     page.wait_for_timeout(700)
 
 
+# Left on the empty road 455 m from the island: in the town the finer houses, the fir and its people stream in on their
+# own schedule and stay, which would change the counts without the island having anything to do with it.
 def leave(page):
-    page.evaluate("test24.teleport(-100,0)")
+    page.evaluate("test24.teleport(126.5,-335.9)")
     page.wait_for_function("!" + HERE, timeout=20000)
     page.wait_for_timeout(700)
+
+
+def settled(page):
+    """Counts once nothing has been loaded or let go for three seconds."""
+    last, still = None, 0
+    for _ in range(60):
+        now = count(page)
+        still = still+1 if now == last else 0
+        if still >= 6:
+            return now
+        last = now
+        page.wait_for_timeout(500)
+    raise AssertionError(f"counts never settled, last {last}")
 
 
 def costs(page, most, name):
@@ -77,13 +91,14 @@ def run(opened):
         leave(page)
         visit(page)
         leave(page)
-        visit(page)  # a warm-up round: the first visits create buffers lazily
-        leave(page)
-        twice = count(page)
+        twice = settled(page)
         visit(page)
         leave(page)
-        assert count(page) == twice, (twice, count(page))
-        print(f"  geometries and textures after two visits {twice}, after three {count(page)}, {len(asked)} requests")
+        thrice = settled(page)
+        visit(page)
+        leave(page)
+        assert thrice == twice == settled(page), (twice, thrice, count(page))
+        print(f"  geometries and textures after two, three and four visits {twice}, {len(asked)} requests")
         # A trip from the square stays dark until the island is there.
         place(page, 0, 0)
         page.keyboard.press("m")
@@ -106,7 +121,7 @@ def run(opened):
         place(page, 391.6, 695.4)
         page.wait_for_function("document.querySelector('#inspect').textContent.includes('使用路石')", timeout=10000)
     # The quality is fixed, so a slow machine cannot change it while it is measured.
-    for level, most in (("laptop", 150000), ("phone", 50000)):
+    for level, most in (("laptop", 60000), ("phone", 20000)):
         with opened() as page:
             page.goto(page.url + "?quality=" + level)
             page.wait_for_function("window.test24", timeout=120000)

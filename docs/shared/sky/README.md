@@ -11,9 +11,10 @@
 > - **星星閃爍**（亮度）與**色彩閃爍**（地平線附近的亮星閃出不同顏色）：完全關閉。
 > - **極光**的光束抖動：放慢到約 1/7（preset 的 `speed` 開到最大 10 也慢於每秒 1 次），整體的緩慢飄動保留。
 > - **流星**：亮度上限壓低（沒有大火球），改成平滑地淡入淡出。流星仍可能出現：開始的時間按塔鐘分格，每一格最多一顆。加速預覽時，樓層要把倍率傳進 `update()` 的 `previewSpeed`，格子才會跟著倍率變寬（換算成真實時間約一秒一格）。這不是「任意連續一秒最多一顆」的保證：跨兩格的一秒裡可能有兩顆。
+> - **雨雪**：天空自己的雨雪（preset 的 `weather`）落下和飄動的速度降到 0.3 倍。
 > - **畫面抖色**（dither）：改成靜止的圖樣，不再逐幀變化。
 >
-> 以上就是它做的全部事情。整個畫面每秒的明暗交替次數沒有量過，所以不承諾上限。雲跟著風飄、雨雪落下、極光整體飄動屬於緩慢的移動，沒有改。
+> 以上就是它做的全部事情。雲跟著風飄、極光整體飄動屬於緩慢的移動，沒有改。[#305 定案](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7880816217)要求「減少動態效果」開著時，全畫面每秒的亮度閃動不超過 3 次（見下方「跟共用選單的「減少動態效果」連動」）。為了檢查共用天空，我們在 sky-lab 固定鏡頭，每 1/30 秒擷取一幀，每段 300 幀：這次抽測的 4×4 分格平均相對亮度，沒有出現達到門檻的成對明暗變化。分格平均會稀釋小範圍的變化；結果也不涵蓋紅色閃光、樓層的後處理、鏡頭前天氣、選單或技能等其他圖層。樓層接入後，仍要驗證玩家看到的合成畫面。
 >
 > 共用天空本身**沒有閃電**。樓層自己做的閃電、爆炸、閃光等效果，也請一起接到同一個開關。設定方式見下方「玩家顯示設定」。
 
@@ -24,8 +25,11 @@
 | `API.md` | 所有公開函式的參考、10 行快速上手、**從 v0.2 升級的注意事項** |
 | `sky-core.js` | 純邏輯（不依賴 three.js）：塔鐘（現實時間、JST）、真實太陽和月亮（真實月相、月球視差）、日月蝕（NASA 表）、真實星表載入與「旋轉＋鏡像」、用 HR 編號定義星座、流星雨、層高與外緣模型、預設合併與驗證、大氣散射的 CPU 版 |
 | `sky-render.js` | three.js（WebGLRenderer、WebGL2 GLSL）：天空 shader、sky-view LUT、星點、月亮、太陽、日月蝕、雲、極光、流星、雨雪、星座線、畫質分級、給樓層的燈光與霧、天空的環境光照（PMREM）、遮擋區的占位網格 |
+| `sky-sleigh.js` | 聖誕雪橇的剪影，只有 12/24～12/26 才會載入，見「節日小彩蛋：聖誕雪橇」 |
+| `sky-fireworks.js` | 跨年煙火，只有跨年前後十幾分鐘才會載入，見「節日小彩蛋：跨年煙火」 |
+| `sky-fireworks-words.js` | 煙火寫字用的點陣字（自己排的，沒有取用字型檔），跟著 `sky-fireworks.js` 一起載入 |
 | `sky-preset.schema.json` | 樓層預設的 JSON Schema（draft 2020-12） |
-| `presets/*.json` | 範例：F22 晴空、F55 飄雪、F80 雲海之上、F68 永夜血月（範例；第 68 層草案沿用中，最後由層主決定）、F88 極光（範例）、F100 真正的天空（本提案的建議，範例） |
+| `presets/*.json` | 範例：F22 晴空、F55 飄雪、F80 雲海之上、F68 永夜血月（範例，示範長夜與紅月，非第 68 層定案）、F88 極光（範例）、F100 真正的天空（本提案的建議，範例） |
 | `data/bsc5.bin` | Yale Bright Star Catalogue 5（9,096 顆，91 KB，真實、未旋轉的 J2000 資料），見 `CREDITS.md` |
 | `data/eclipses.json` | NASA 2001～2100 年日蝕 224 次、月蝕 228 次（33 KB），見 `CREDITS.md` |
 | `data/dome-heights.json` | 各層 `environment.yaml` 的天幕高度，由 `scripts/build_sky_dome_heights.py` 產生。網站部署時會自動重產，樓層改了天幕高度不用自己重跑 |
@@ -135,25 +139,65 @@ sky.comfort;                   // 目前的設定 { twinkle, reduceFlicker, redu
 
 ### 跟共用選單的「減少動態效果」連動
 
-共用選單 [`aincrad-ui`](../aincrad-ui/README.md) 的設定頁有「減少動態效果」（`prefs.quiet`）。照它的 README，玩家打開時，樓層要在 `<body>` 加上 class `still`。天空的 `reduceFlicker` 預設是 `'auto'`，會自己跟著下面兩個來源，**樓層不用多寫程式**：
+共用選單 [`aincrad-ui`](../aincrad-ui/README.md) 的設定頁有「減少動態效果」（`prefs.quiet`）。[#305 定案](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7880816217)：它是**全畫面的無障礙開關**，玩家開一次，整個畫面都照它：
+
+- 範圍：選單動畫、天空的閃爍、流星、極光、近景雨雪和泛光（bloom）。
+- 開著時，畫面每秒的亮度閃動不能超過 3 次。
+- 優先序最高：劇情或樓層覆寫天空的時刻和天氣時，也不能把它關掉的效果打開（見「劇情和樓層覆寫共用天空的時刻與天氣」）。
+
+照 aincrad-ui 的 README，玩家打開時，樓層要在 `<body>` 加上 class `still`。天空的 `reduceFlicker` 和[鏡頭前天氣](../near-weather/README.md)的 `reduceMotion` 預設都是 `'auto'`，會自己跟著下面兩個來源，**樓層不用多寫程式**：
 
 - 作業系統的「減少動態效果」（`prefers-reduced-motion: reduce`）；
 - `<body class="still">`，也就是共用選單的「減少動態效果」。
 
-任一個開著，天空就減少閃爍；玩家中途切換，天空也會馬上跟著變。
+任一個開著，兩個模組就一起照它；玩家中途切換，也會馬上跟著變。
+
+| 效果 | 誰負責 | 開著時 |
+|---|---|---|
+| 星星閃爍、色彩閃爍 | 天空 | 完全關閉 |
+| 流星 | 天空 | 亮度上限壓低，平滑地淡入淡出；開始的時間一秒一格，每格最多一顆 |
+| 極光 | 天空 | 光束抖動放慢到約 1/7，整體的緩慢飄動保留 |
+| 天空自己的雨雪（preset 的 `weather`） | 天空 | 落下和飄動的速度降到 0.3 倍 |
+| 節日小彩蛋 | 天空 | 不出現 |
+| 鏡頭前的雪、雨、霧 | 鏡頭前天氣 | 速度降到 0.3 倍，雪片轉得更慢，關掉鏡頭水珠 |
+| 選單動畫 | 共用選單 | 樣式自動支援；遊戲自己切換時傳 `animate:false`（見 aincrad-ui 的 README） |
+| 泛光（bloom）、閃電、爆炸、技能閃光 | **樓層** | 樓層自己接同一個開關，例如調低或關掉泛光；閃光類效果每秒不超過 3 次 |
 
 ```js
-// 樓層的設定頁（照 aincrad-ui README 的接法）：收到 toggle-quiet 時
-prefs.quiet = !prefs.quiet;
-document.body.classList.toggle('still', prefs.quiet || matchMedia('(prefers-reduced-motion: reduce)').matches);
-syncSettings(dialog, prefs);
-// 天空不用另外呼叫：reduceFlicker 預設 'auto'，會跟著 <body class="still">
+// 樓層的設定頁（照 aincrad-ui README 的接法）：啟動時和每次切換都呼叫同一個同步函式
+function syncQuiet() {
+  document.body.classList.toggle('still', Boolean(prefs.quiet));
+  syncSettings(dialog, prefs);
+  // 天空和鏡頭前天氣不用另外呼叫：兩者預設 'auto'，自己會跟著系統設定和 <body class="still">
+}
+
+syncQuiet();                 // 啟動時（讀完存檔之後）
+
+function onToggleQuiet() {   // 收到 toggle-quiet 時
+  prefs.quiet = !prefs.quiet;
+  syncQuiet();
+}
 ```
 
-- 想把「減少閃爍」做成另一個獨立開關的樓層，呼叫 `sky.setReduceFlicker(true)` 或 `false`，玩家自己的選擇優先；`sky.setReduceFlicker('auto')` 回到自動。
+- `still` 只寫玩家在選單裡的選擇。不要在按鈕的回呼裡把當下的系統設定一起寫進去：系統設定之後關掉時，class 不會跟著拿掉。天空和鏡頭前天氣本來就會自己跟著系統設定。
+- 樓層自己的泛光或遊戲 UI 也需要「實際是否開著」時，在同步函式裡算 `prefs.quiet || matchMedia('(prefers-reduced-motion: reduce)').matches`，啟動、選單切換和系統設定的 `change` 事件都重算一次，卸載時解除監聽。要把兩者合起來寫進 `still` 的樓層也一樣。
+- 想把「減少閃爍」做成另一個獨立開關的樓層，呼叫 `sky.setReduceFlicker(true)` 或 `false`（鏡頭前天氣是 `setOptions({ reduceMotion: true })` 或 `false`）；傳 `'auto'` 回到自動。全畫面的「減少動態效果」開著時，不要把先前儲存的單項關閉值套回模組；如果模組已經套過單項關閉值，打開全畫面開關時也要主動把該模組切到開啟或自動。單項偏好另存，關掉全畫面開關後才套回（見下方 `syncOverrides()`）。
 - 建立天空時傳 `reduceFlicker: false`，自動跟隨就會關掉。存檔裡還沒有玩家的選擇時，請傳 `'auto'` 或乾脆不傳。
-- `sky.comfort.reduceFlicker` 是目前實際的狀態，`sky.comfort.reduceFlickerAuto` 表示是否在自動跟隨。
+- `sky.comfort.reduceFlicker` 是目前實際的狀態，`sky.comfort.reduceFlickerAuto` 表示是否在自動跟隨；鏡頭前天氣看 `getState().reduceMotion`。
 - 在 sky-lab 的「顯示與舒適度」面板可以試：「減少閃爍」選「自動」，再勾「模擬共用選單的『減少動態效果』」。
+
+沒有單項設定的樓層用上面的 `syncQuiet()` 就夠了。有單項設定的樓層，可以把下面的邏輯放進同步函式（天空和鏡頭前天氣都建立之後），讀檔、切換全畫面開關和改單項選擇時都重算。單項值是 `true`、`false` 或 `'auto'`：
+
+```js
+// savedSky、savedNear 是玩家自己存的單項選擇；不要用被全畫面開關強制之後的實際值覆寫它們
+function syncOverrides(prefs, sky, near, savedSky, savedNear) {
+  document.body.classList.toggle('still', Boolean(prefs.quiet));
+  sky.setReduceFlicker(prefs.quiet ? true : (savedSky ?? 'auto'));
+  near.setOptions({ reduceMotion: prefs.quiet ? true : (savedNear ?? 'auto') });
+}
+```
+
+全畫面開關關著時，明確的單項值照原本的 API 生效，`'auto'` 仍跟著系統設定。
 
 ### 星座連線與名稱：遊戲預設不顯示
 
@@ -165,6 +209,54 @@ sky.showConstellations('f080', true);                             // 星圖打�
 ```
 
 示範頁的星座線與名稱是對照用的輔助線，預設關閉，面板上可以打開（或網址加 `?lines=1`）。
+
+### 節日小彩蛋：聖誕雪橇（12/24～12/26）
+
+每年 12/24 00:00 到 12/26 24:00（UTC+9），天邊每隔幾分鐘有一架聖誕雪橇剪影慢慢飛過，寬約 10°，高度角約 10～20°，一次約 26～38 秒。用這套天空的樓層預設就有，不用改程式；不想要的樓層這樣關掉：
+
+```js
+new AincradSky({ renderer, scene, camera, preset, sleigh: false });   // 或之後呼叫 sky.setSleigh(false)
+```
+
+- **看現實時間**，不看樓層傳給 `update()` 的塔鐘：把時間固定或加速的樓層，活動日期一樣準，飛行也不會變快。同一刻每一層看到的是同一趟、同一個方向。
+- 剪影畫在最遠處，地形、建築和樓層自己的不透明天幕都會擋住它。單色、不發光，白天是比天空暗很多的灰，晚上是比天空亮的淺灰。
+- 「減少閃爍」（`reduceFlicker`）開著時不出現；`freezeAnimation()` 固定動畫時也不出現，所以回歸截圖不受日期影響。
+- 平常日子不下載、不建立、不繪製，每幀只看一次時間。載入或執行出錯時在 console 留一則警告，天空照常。
+- 測試時可以指定時刻。例如在 sky-lab 的 console 從 12/24 20:00 開始跑：
+
+```js
+const t0 = __skyLab.jst(2026, 12, 24, 20), s = Date.now();
+__skyLab.sky.setSleigh(true, () => t0 + Date.now() - s);
+```
+
+### 節日小彩蛋：跨年煙火（1/1 00:00～00:10）
+
+每年 1/1 00:00（UTC+9，台灣是 12/31 23:00）整，遠處的天空四面同時放起煙火，放十分鐘，最後一波最大。用這套天空的樓層預設就有，不用改程式；不想要的樓層這樣關掉：
+
+```js
+new AincradSky({ renderer, scene, camera, preset, fireworks: false });   // 或之後呼叫 sky.setFireworks(false)
+```
+
+- 一共 540 種：30 種外形（菊、牡丹、垂柳、椰子樹、雙環、千輪、心形、蝴蝶……）配 18 組顏色，每年全部出場，順序每年不同。大小、尾巴和熄滅的方式另外抽，不算在種類裡。同一種至少隔一分鐘才會再出現。
+- 圖案類（心形、笑臉、星形、蝴蝶、五瓣花、雪花）大約十發一發，不會連著出現。每發的傾斜和旋轉不同，光點的位置、亮度和熄滅時間也有小誤差，像真的煙火一樣不完全工整；土星、環和雙環也帶一點。這些誤差同樣由時間決定，每個人看到的一樣。
+- 最後十五秒只放牡丹、菊、垂柳和冠菊，結尾八個方向同時放最大的。
+- 午夜整點和最後一波之前，天上會寫祝福的字：先是「HAPPY」「NEW」「YEAR」和新的年份，再來是「新年快樂」。一個字一發，像一串連發，間隔 0.35 秒。每個字和其他煙火一樣各自燒完（約 3.6～3.9 秒），光點陸續熄掉、往下散，先放的先消失；四個字的一句約五秒，其中約一秒整句都亮著。字同時出現在四個方向，正對著看的人，那時其他煙火只在字的旁邊放；午夜那一句先亮齊，旁邊的煙火才開始。
+- 每個人看到的字都一樣：中文固定排兩排，英文固定一個字一行，位置、大小和順序不看視窗寬窄，也不看裝置。大小以直拿手機時左右看得完整為準（從中間往左右各約 11 度）；視野更窄時轉頭就看得到。
+- 字的光點大小、亮度和位置都不一致，筆劃下緣會落下火花。電腦每個字多幾顆火花；手機檔的火花用筆劃中間的幾個光點換來，總數不變。
+- **換字或加一場**：在 `sky-core.js` 的 `FIREWORK_SHOWS` 加一列，寫日期和要寫的字就好；拿掉其中一句或全部拿掉，其他煙火照放。一句最多六發，更長的請拆成兩句。字愈多，同時亮著的光點愈多，在手機檔和最低檔增加的比例最高；測試的上限只算現在這兩句，換成更長的字請重新量一次。`sky-fireworks-words.js` 裡沒有的字要先排點陣。超過六發或缺字的那一句不會寫出來，其他照放，console 留一則警告；測試也會指出是哪一場、哪一句。
+- **看現實時間**，和聖誕雪橇一樣不看塔鐘。整場只由年份決定，裝置時間一致時，同一刻每一層看到的是同一發。方向也一樣，除非那一層為了讓字落在看得到的天空，把整場轉了一個角度（`sky-fireworks.js` 的 `PLACES`）。
+- 畫在最遠處，地形、建築和樓層自己的不透明天幕都會擋住它。只有畫面，沒有聲音，也不會照亮樓層。
+- 表演約十分鐘。前後各多留一點時間：12/31 23:55 才開始下載（約 18 KB），1/1 00:11 釋放，一共 16 分鐘。其他時候不下載、不建立、不繪製，每幀只看一次時間。
+- shader 會提早編：瀏覽器支援平行編譯時在背景編好才第一次畫，減少第一次繪製時等待編譯的機會；不支援時在載入後第一次畫的時候編，那一幀會停一下，但在午夜之前。午夜前後才打開頁面的話，這一下會落在表演中。載入或執行出錯時在 console 留一則警告，天空照常。
+- 星星的數量跟著畫質檔位減少，手機檔約是高畫質的一半。只有數量不同：外形、顏色、時間和方向在每個檔位都一樣。
+- 以爆點的方位計算，任何 90° 的範圍內，一秒最多安排炸開三次；十字花、千輪、雙重和魚形會有第二次，另外算一次。寫的字每個算一次（同一個字在四個方向同時炸開，合算一次）。這是排程的次數，不是整個畫面亮度的保證。「減少閃爍」（`reduceFlicker`）開著時不出現；`freezeAnimation()` 固定動畫時也不出現。
+- 要加新的外形或配色，在 `sky-fireworks.js` 的 `SHAPES` 或 `PALETTES` 加一列就好，不用改 shader。`scripts/test_sky_core.mjs` 會檢查顏色是否分得開，以及每年是否全部出場。
+- 測試時可以指定時刻。例如在 sky-lab 的 console 從午夜前 5 秒開始跑：
+
+```js
+const t0 = __skyLab.jst(2027, 1, 1), s = Date.now();
+__skyLab.sky.setFireworks(true, () => t0 - 5000 + Date.now() - s);
+```
 
 ### 示範頁的網址
 
@@ -186,6 +278,8 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
 | `load=1`（也可加 `report=/路徑`、`cold=1`） | 只量這一頁的載入時間（`sky.loadTimings`，幾秒就好），也列出最慢的 20 個 shader 各編了多久（標出第一幀之前編的）；同一個網址開兩次，可以比較 shader 快取是冷的還是熱的。`cold=1`：每個 shader 對瀏覽器的快取都是新的，每次打開都是第一次的狀況 |
 
 ## 全塔共用（樓層不能改）
+
+下面的塔鐘和計算方式一律不能改。[#305 定案](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7880816217)後，劇情和樓層可以在畫面上改變共用天空的時刻與天氣，但塔鐘不變，見「劇情和樓層覆寫共用天空的時刻與天氣」。
 
 - **座標**：map +y＝北，方位角從北順時針。three.js：+X 東、+Y 上、−Z 北。
 - **時鐘**：現實時間，以 JST 為準；觀測點在北緯 35°、東經 135°（日本標準時子午線，平均正午＝12:00；這是本專案的設定，原作沒有寫艾恩葛朗特在地球上的位置）。開服日數：本專案把 SAO 正式開服日 2022-11-06 當第 1 天來數日子（開服日出處 fandom〈Sword Art Online〉，二手資料）。這個算法是本專案的，不是原作的《艾恩葛朗特曆》（原作是替月份取名）。展示和開發可以預覽任意時刻與倍速（`AincradClock.setMs / setHours / setDate / setSpeed`）。
@@ -248,6 +342,14 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
   - v0.2 每幀累加，速度約 720 m/s，太快了，而且每個頁面從開啟那一刻起算，彼此不同步。
   - 雲的雜訊改成有週期的 value noise。風造成的位移在 CPU 端用雙精度算，每個 octave 分別對週期取模，所以多年後也沒有浮點誤差。
   - `sky.wind` 提供各層此刻的風向和風速；API：`windAt()`、`windDisplacementM()`、`WIND_LAYERS`。
+- **雲的畫法（`clouds.style`）**：雲有撕碎的邊緣，也分得出受光面和背光面。畫法參考第 43 層的天空（`docs/demos/floor-043/sky.js`，@waterdolphinkiller，MIT，見 `CREDITS.md`）：粗的雜訊決定雲在哪裡，細的雜訊沿著它撕開邊緣，再看粗雜訊往光源方向是升還是降，決定亮面和暗面。
+  - **想換回原本柔和的雲**：樓層的 preset 寫 `"clouds": { "style": "soft" }`，每一種畫質都會用原本的畫法。沒寫就是 `"sculpted"`（新的畫法）。執行中會用 `setPreset()` 換 preset 的樓層，每一份都要寫，漏寫的那一份會切回新的畫法。
+  - 影響兩個地方：天幕上樓層自己的雲（每一種畫質）、從第 1～50 層外緣往上看的主雲層雲底（只有 high、medium）。從上面看的雲頂、雲海、雲層中的霧都沒有改。
+  - `coverage`、`density`、`color`、`speed`、`windDeg`、`altitudeM` 的意思不變。`high`、`medium` 的雲量大致相同；手機畫質以前偏少，現在和電腦一致（`mobile`、`coverage` 0.45 時，平均從約 14% 變成約 22%）。雲一樣跟著塔鐘和風走。
+  - 星星、太陽、月亮被雲遮住的地方，跟著新的形狀。
+  - 只寫 `style` 不算改了天幕的外觀：天幕仍然是真實天空（見下方「天幕預設就是真實天空」）。
+  - 執行中用 `setPreset()` 換 `style` 會重編 shader，跟換畫質等級一樣會頓一下。樓層自己呼叫 `renderer.compileAsync()` 預熱時，等它結束再換：換 `style` 會丟掉舊的星空材質，three.js 還在等它編譯的話會丟出錯誤。`setQuality()` 也會換掉同一批材質，一樣等預熱結束再呼叫。
+  - 截圖：`screenshots/clouds-soft-vs-sculpted.webp`（左邊 `soft`，右邊 `sculpted`；上面兩組是天幕的雲，下面兩組是主雲層的雲底）。這份說明的其他截圖拍的是原本柔和的雲。
 - **外緣的兩層雲（v0.3）**：塔外的雲有兩層，來源不同，分開說明。
   - **雲海（第 1 層下方）：依原作第 1 集結局的描寫（二手資料，未核對原文）和世界觀憲章 §1。** 艾恩葛朗特浮在一片雲海之上，第 1 集結局，城崩落時沉進下方的雲海。憲章的說法是「走到每層外緣時，能看到雲海」（`lore/world-charter.md` §1）；另參考首頁全塔圖。
     - 雲海是一整片被陽光照亮的白色雲海，在第 1 層地面下方約 1.6 km。
@@ -266,7 +368,7 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
     - **剛出雲頂（第 76～80 層左右）**：雲頂就在外緣下方，像一片很近的雲海（第 76 層在下方 160 m），頭頂非常清澈。雲海會把陽光往上反射，照亮樓層的底面。
     - **更高（第 81 層以上）**：雲頂越來越遠（第 90 層在下方約 4 km）。雲頂以上的空氣乾淨，因為氣膠被壓在雲頂以下，所以天空更深藍、星星的消光更小：Mie 濁度從 1 漸降到 0.3，星的消光降到約 0.65 倍。
   - 天幕（投影）不受影響，仍然照各層 preset 顯示；外緣看到的才是真實的雲。
-  - 畫質分級：主雲層雲底的細節在 high／medium 多兩個 octave；low／mobile 只用 3 個 octave。
+  - 畫質分級：主雲層雲底撕碎的邊緣只有 high／medium 有；low／mobile／minimal 只用 3 個 octave 的柔和畫法。
   - 截圖：`screenshots/cloud-layer-rim-f22-f60-f77-f90.webp`，含第 22 層往上看和往下看。
 - **日月蝕（v0.3）**：
   - 依 NASA 公開的 2001～2100 年日月蝕表（`data/eclipses.json`，見 `CREDITS.md`），到時刻全塔一起看到。
@@ -408,13 +510,13 @@ const visible = pole.el > edgeEl;                              // false：從懸
 
 | 區塊 | 作用 |
 |---|---|
-| `dome.areas` | **頭頂哪裡是天幕、哪裡被實體結構擋住**。在 `y = dome.heightM` 的平面上畫 `disk`／`ring`／`rect`，`show` 是 `projection` 或 `blocked`，後面的蓋過前面的；都沒蓋到的地方是外緣真正的天空。不寫＝一整片和上一層一樣大的天幕；`[]`＝全部是真正的天空（例如第 100 層的建議範例）。**實體結構由樓層自己畫**，`createBlockedProxy()` 只是原型用的平板 |
+| `dome.areas` | **頭頂哪裡是天幕、哪裡被實體結構擋住**。在 `y = dome.heightM` 的平面上畫 `disk`／`ring`／`rect`，`show` 是 `projection` 或 `blocked`，後面的蓋過前面的；都沒蓋到的地方是外緣真正的天空。不寫＝一整片和上一層一樣大的天幕；`[]`＝全部是真正的天空（例如第 100 層的建議範例）。以樓層中心為原點，`center` 的 `x`、`z` 各在 ±10,000 km（±1e7 m）內，長、寬及各半徑最多 10,000 km（1e7 m）。超過任一上限的區域會回報並略過（顯示卡用 32 位元浮點數，太大的值到了著色器會變成無限大）；`rotationDeg` 可以寫任何角度。**實體結構由樓層自己畫**，`createBlockedProxy()` 只是原型用的平板 |
 | `dome.edgeFeatherM` | 天幕的邊在天幕平面上淡出到外緣天空的寬度（公尺，預設 250） |
 | `dome.edgeFadeDeg` | 天幕跟外緣是同一時刻時，再從邊往內依「看過去的角度」淡入（預設 8°，0 是關掉）。低天幕的邊靠近地平線，固定公尺數在畫面上只剩一條線，所以加上角度。最寬只到該區寬度的 1/4（圓盤是半徑的一半），窄環和天窗中間仍是完整的天幕；`blocked` 區和鎖時間的樓層不套用 |
 | `dome.seams` | 投影面板接縫（外觀，例如第六幕的天穹人工光盤）。每一種畫質都會畫（`mobile`、`minimal` 也是）；只有漸進載入一開始那 1～3 秒的簡化版天空沒有，完整版淡入後就有。畫面上一格太小時（遠處、低解析度）接縫自己淡掉 |
 | `dome.lightingFrom` | 樓層被天幕的太陽還是外緣真正的太陽照亮 |
 | `time.lock` | 鎖定天幕的時刻（`midnight` 等或 0～24 時）。只影響天幕，外緣仍跟塔鐘，交界在 `edgeFeatherM` 內漸變 |
-| `atmosphere`、`fog`、`clouds`、`weather` | 色調、漸層（`atmosphere.gradient` 至少要有 `day`、`dusk`、`night` 其中一組色，每組至少寫 `zenith`、`horizon` 其中一個（只寫一個時天頂和地平線都用它）；缺的那組借用有寫的：dusk 用 day、night 用 dusk，沒寫 day 時用第一組有寫的；null 是不用漸層）、霧（`fog.densityCurve` 讓霧隨時刻漲落，見下方）、天幕上自己的雲層、雨／雪／霧。`clouds.speed` 是風速倍率（1＝8 m/s，以前的 preset 照樣可用）；`clouds.windDeg` 是風「吹來」的方向（氣象慣例，270＝西風） |
+| `atmosphere`、`fog`、`clouds`、`weather` | 色調、漸層（`atmosphere.gradient` 至少要有 `day`、`dusk`、`night` 其中一組色，每組至少寫 `zenith`、`horizon` 其中一個（只寫一個時天頂和地平線都用它）；缺的那組借用有寫的：dusk 用 day、night 用 dusk，沒寫 day 時用第一組有寫的；null 是不用漸層）、霧（`fog.densityCurve` 讓霧隨時刻漲落，見下方）、天幕上自己的雲層、雨／雪／霧。`clouds.speed` 是風速倍率（1＝8 m/s，以前的 preset 照樣可用）；`clouds.windDeg` 是風「吹來」的方向（氣象慣例，270＝西風）；`clouds.style` 是雲的畫法，`"soft"` 換回原本柔和的雲（見「雲的畫法」） |
 | `stars`、`sun`、`moon` | 天幕上的亮度、銀河強度、日月色調和大小；`moon.forcePhase`（例如永遠滿月的血月）。星星閃爍不在這裡，是玩家設定（見「玩家顯示設定」） |
 | `specials.aurora` | 極光 |
 
@@ -422,7 +524,9 @@ const visible = pole.el > edgeEl;                              // false：從懸
 - 只畫在天幕裡的東西：樓層自己的雲（`clouds`）、極光、接縫、星星的亮度，還有地平霾的形狀（天幕是 `horizonHaze × e^(−9×仰角)`，外緣是 `0.30 × e^(−14×仰角)`）。外緣不會補上這些：第 76 層以上的外緣是平流層，物理上就沒有雲。它們在天幕邊緣跟著 `edgeFadeDeg` 一起淡出。
 - 天幕的大氣（`atmosphere.turbidity`）沒寫時跟外緣一樣（主雲層以上的空氣比較乾淨）；寫了就照寫的值。`fog.density`、`fog.densityCurve`、`fog.heightM` 和 `weather` 是樓層自己的霧和雨雪，不算天幕的外觀。
 
-**沒有投影區的樓層**（`dome.areas` 只有 `blocked`，或是 `[]`）：外緣的天空是全塔共用的，樓層不能改，所以 `time`、`atmosphere`、`fog.color`、`fog.horizonHaze`、`clouds`、`weather` 的雨雪粒子、`stars`、`sun`、`moon`、`specials`、`dome.edgeFeatherM`／`seams`／`lightingFrom` 都**不起作用**。這時還有作用的只有 `dome.areas`、`dome.heightM`（樓層自己的結構在哪裡）、`fog.density`、`fog.densityCurve`、`weather`（只會加濃樓層的霧）和 `edge`，樓層一律由真正的太陽照亮。`presets/floor-080.json`、`floor-100.json` 都只寫這些欄位。第 80 層（草案）是例外：第 81 層底盤的天穹光盤沒有點亮，頭頂看到的是底盤的實體結構，所以整片寫 `blocked`；其他樓層照開頭「世界觀」的說明，頭頂是擬真天幕。
+**沒有投影區的樓層**（`dome.areas` 只有 `blocked`，或是 `[]`）：外緣的天空是全塔共用的，樓層不能改（#305 定案的覆寫功能做好之前；見「劇情和樓層覆寫共用天空的時刻與天氣」），所以 `time`、`atmosphere`、`fog.color`、`fog.horizonHaze`、`clouds`、`weather` 的雨雪粒子、`stars`、`sun`、`moon`、`specials`、`dome.edgeFeatherM`／`seams`／`lightingFrom` 都**不起作用**。這時還有作用的只有 `dome.areas`、`dome.heightM`（樓層自己的結構在哪裡）、`fog.density`、`fog.densityCurve`、`weather`（只會加濃樓層的霧）和 `edge`，樓層一律由真正的太陽照亮。`presets/floor-080.json`、`floor-100.json` 都只寫這些欄位。第 80 層（草案）是例外：第 81 層底盤的天穹光盤沒有點亮，頭頂看到的是底盤的實體結構，所以整片寫 `blocked`；其他樓層照開頭「世界觀」的說明，頭頂是擬真天幕。
+
+`clouds.style` 是例外：沒有投影區也有作用，因為它也決定外緣主雲層雲底的畫法。
 
 ### 霧隨時刻變化（`fog.densityCurve`）
 
@@ -453,6 +557,22 @@ const visible = pole.el > edgeEl;                              // false：從懸
 - **霧層的厚度 `fog.heightM`（選用）**：寫了以後，霧就是貼著地面、這麼厚的一層，天空、星星和流星也會被遮住（看的方向越低，穿過的霧越長）。沒寫（預設）就跟 v0.2 一樣，霧只作用在樓層自己的物件上，天空不管霧多濃都是清楚的；能見度只剩幾十公尺的樓層，建議寫上。例如 30 m 厚、能見度 15 m 時，天頂完全看不到；能見度 300 m 時，天頂幾乎不受影響，地平線附近 5° 以下會被霧吃掉。
 - 沒有投影區的樓層也有效。sky-lab 的資訊欄「霧（樓層）」會顯示目前的能見度和來源；面板的「樓層的霧隨時刻」可以直接試曲線（`時刻:能見度,…@霧層厚度`），網址參數 `fog=f9` 是第 9 層的例子；下面的「霧的濃淡（倍數）」滑桿就是 `setFogScale()`（2 秒漸變），網址參數 `fogScale=0.5`。
 
+## 劇情和樓層覆寫共用天空的時刻與天氣（#305 定案）
+
+[#305 定案](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7880816217)（2026-12-20，方案 B：公開聲明＋四條護欄）：劇情或樓層可以有條件地改變**這位玩家畫面上**共用天空的時刻和天氣，例如一段劇情暫時切到黃昏或雨天，或整層常駐永夜，避免「頭頂黑夜、遠處大白天」。這是畫面呈現的選項，不代表塔外真的變了，也不改變世界觀。不需要人工核可，只要守住下面四條規則。
+
+> **目前還沒有覆寫外緣天空的介面。** 外緣天空的時刻一律照塔鐘；既有的天幕時刻（`time.lock`、`time.offsetHours`）和樓層自己的霧、天氣設定照常有效。覆寫的介面會在之後的 PR 加上；在那之前，請不要用其他方式改共用天空。下面是之後的介面要守住的規則，樓層可以先照著規劃。
+
+1. **塔鐘不能改**：覆寫只改這位玩家看到的畫面。JST 塔鐘、任務、存檔和跨層同步一律照塔鐘（`AincradClock`）。
+2. **優先序**（左邊蓋過右邊）：玩家的「減少動態效果」（`prefs.quiet`）＞ 全塔事件（日食、月食）＞ 劇情暫時覆寫 ＞ 樓層常駐覆寫 ＞ 塔鐘。
+   - 覆寫不能把「減少動態效果」關掉的效果打開。
+   - 全塔事件進行時，覆寫不能把事件蓋掉。
+   - 劇情的暫時覆寫在劇情結束時一定要撤掉，再依仍然有效的優先序決定畫面；沒有全塔事件時，回到樓層的常駐覆寫或塔鐘。
+3. **畫面不是塔鐘時刻時，不畫全塔同步的流星**：流星照塔鐘全塔同步，畫面改了時刻就先不畫，避免提前看到同一顆流星，或看到兩次。
+4. **公開寫明**：樓層的常駐覆寫寫在這一層的 sky preset 裡，並在樓層的 README 用一兩句話說明視覺上的理由。
+
+這項規則跟 RFC-0011（[#630](https://github.com/waterdolphinkiller/sao-100-floors/pull/630)，全塔主程式）互相獨立，哪一個先定案都不影響另一個。
+
 ## 畫質分級
 
 | tier | sky-view LUT | 雲 fbm 層數 | 星（星等上限） | 雨雪粒子 | 像素比上限 | 環境光照（cube 邊長／更新間隔） | 星星閃爍 | 薄雲光學（`optics`） | 夜空（`nightGlow`） |
@@ -466,6 +586,8 @@ const visible = pole.el > edgeEl;                              // false：從懸
 **minimal（最低）**：給低階手機的最後一級。天空的 shader 每個像素都要跑（漸層、雲、極光、日月），低階手機的 GPU 卡在填充率（像素數），所以減步數幫助不大，減像素才有用。minimal 把天空畫在一半寬高的小圖（half-float）上再放大，色調映射、樓層的霧和抖色（dither）還是每個像素做；星星、行星、流星、雨雪是點和線，照原本的解析度畫，一樣清楚。代價是雲的邊緣、日月的圓盤比較柔。手機的 GPU 不能畫 half-float 圖時，minimal 會退回全解析度（等同 mobile）。低階手機（見下面「慢的裝置：自動降級」）`detectQuality` 會直接選 minimal；其他裝置要自動降級或玩家自己選才會用到。
 
 **極光（`aurora`）**：極光是一層一層往上疊的切片（`auroraSteps`），每片算 2～3 次雜訊，是天空裡最貴的部分。tier 的 `aurora`：2 = 完整（預設），1 = 便宜版（每片少算光芒閃動那一次雜訊），0 = 不畫。minimal 是 1，而且只疊 5 片。切片少於 16 片的等級（low、mobile、minimal），每個像素的切片位置會隨機錯開一點，原本一條一條的帶狀紋路變成細小的顆粒。極光不是重點的樓層，可以在建立天空前設 `SKY_QUALITY.minimal.aurora = 0`。
+
+**雲的畫法（`clouds`）**：tier 的 `clouds`：2 = 撕碎的細邊緣（粗的雜訊 3 層、細的 5 層），天幕的雲和主雲層雲底都有（high、medium）；1 = 只有較粗的邊緣（細的 2 層），而且只用在天幕的雲（low、mobile、minimal）；0 = 原本柔和的雲。樓層的 preset 寫 `clouds.style: "soft"` 時，每一級都是 0。
 
 每個效果都可以在 tier 裡設成 0 關掉（`twinkle`、`optics`、`nightGlow`），在建立天空之前修改 `SKY_QUALITY`，或之後呼叫 `setQuality()` 重建。
 

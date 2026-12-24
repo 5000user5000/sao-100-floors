@@ -31,7 +31,6 @@ def place(page, x, y, level):
 
 
 def count(page):
-    page.wait_for_timeout(2000)  # lets the picture settle: the pipeline makes its buffers lazily
     return page.evaluate("[test24.read().geometry,review24.renderer.info.memory.textures]")
 
 
@@ -41,10 +40,24 @@ def visit(page):
     page.wait_for_timeout(700)
 
 
+# Left on the empty road: at the edge of the town its people and finer houses are drawn for the first time on their own schedule.
 def leave(page):
-    page.evaluate("test24.teleport(-100,0)")
+    page.evaluate("test24.teleport(126.5,-335.9)")
     page.wait_for_function("!" + HERE, timeout=20000)
     page.wait_for_timeout(700)
+
+
+def settled(page):
+    """Counts once nothing has been loaded or let go for three seconds."""
+    last, still = None, 0
+    for _ in range(60):
+        now = count(page)
+        still = still+1 if now == last else 0
+        if still >= 6:
+            return now
+        last = now
+        page.wait_for_timeout(500)
+    raise AssertionError(f"counts never settled, last {last}")
 
 
 def costs(page, most, name):
@@ -86,22 +99,20 @@ def run(opened):
         leave(page)
         visit(page)
         leave(page)
-        visit(page)  # a warm-up round: the first visits create buffers lazily
-        leave(page)
-        twice = count(page)
+        twice = settled(page)
         visit(page)
         leave(page)
-        later = count(page)
-        # Four textures come and go with the haze, so only a rising count is a leak.
-        assert later[0] == twice[0] and abs(later[1]-twice[1]) <= 4, (twice, later)
-        print(f"  geometries and textures after two visits {twice}, after three {count(page)}, {len(asked)} requests")
+        thrice = settled(page)
+        visit(page)
+        leave(page)
+        assert thrice == twice == settled(page), (twice, thrice, count(page))
+        print(f"  geometries and textures after two, three and four visits {twice}, {len(asked)} requests")
         # A trip from the square stays dark until the ground is there.
         place(page, 0, 0, .8)
         page.keyboard.press("m")
         page.locator("[data-place=reed-shore]").click()
         page.wait_for_function("Math.abs(test24.player.x+5) < .01 && Math.abs(test24.player.z+1460) < .01", timeout=20000)
-        page.wait_for_function(HERE, timeout=5000)  # the update that adds the ground runs on the next frame
-        assert page.evaluate("test24.player.y") == .8
+        assert page.evaluate(HERE) and page.evaluate("test24.player.y") == .8
         page.wait_for_timeout(700)
         # On foot from the stone to the mud and back, with the keyboard.
         place(page, -8, 1460.6, .8)

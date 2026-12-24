@@ -34,7 +34,7 @@ import {
   loadEclipseTable, loadFloorHeights, eclipseCircumstances, floorStack, obliquityDeg, fogFade,
   windAt, windDisplacementM, floorWindLayer, WIND_LAYERS, POLE_STAR, CLOUD_LAYER, cloudVisibilityM,
   GALACTIC_POLE, GALACTIC_CENTER, refractionScale, fogDensityAt, fogVisibilityM, FOG_DENSITY_MAX,
-  planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody, hasStarCatalog, hasFloorHeights
+  planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody, hasStarCatalog, hasFloorHeights, isSleighDay, isFireworksTime
 } from './sky-core.js';
 
 const D2R = Math.PI / 180;
@@ -62,17 +62,20 @@ export const SKY_QUALITY = {
   // nightGlow: 2 = airglow (van Rhijn) + zodiacal light + gegenschein, 1 = airglow only, 0 = v0.2 night base
   // aurora: 2 = full (3 noises a slice, ray shimmer), 1 = cheap (2 noises, no shimmer), 0 = none
   //   (AURORA_STEPS slices, jittered per pixel so they do not band)
+  // clouds: 2 = sculpted clouds with fine edges, on the projection and on the main layer's base, 1 = coarse edges
+  //   and only on the projection (about the price of 0), 0 = the soft clouds of v0.3 (what preset clouds.style
+  //   'soft' draws on every tier)
   // skyScale: the sky (gradient, clouds, aurora, sun and moon) is drawn at this fraction of the screen's
   //   width and height into a small render target and scaled up (1 = full resolution, the default).
   //   Stars, planets, meteors and rain stay sharp. The sky shader runs per pixel, so on slow phone GPUs
   //   (fill rate) this is the step that counts: 0.5 draws a quarter of the pixels.
-  high: { steps: 20, lightSteps: 8, lut: [256, 128], octaves: 5, auroraSteps: 24, starMag: 99, weather: 9000, pixelRatioCap: 2, post: true, envSize: 128, envEvery: 1, twinkle: 2, optics: 2, nightGlow: 2 },
-  medium: { steps: 16, lightSteps: 6, lut: [256, 128], octaves: 4, auroraSteps: 16, starMag: 99, weather: 5000, pixelRatioCap: 1.5, post: true, envSize: 64, envEvery: 2, twinkle: 2, optics: 2, nightGlow: 2 },
-  low: { steps: 12, lightSteps: 5, lut: [192, 96], octaves: 3, auroraSteps: 10, starMag: 5.8, weather: 2500, pixelRatioCap: 1, post: false, envSize: 32, envEvery: 4, twinkle: 1, optics: 1, nightGlow: 2 },
-  mobile: { steps: 10, lightSteps: 4, lut: [128, 64], octaves: 3, auroraSteps: 8, starMag: 5.0, weather: 1200, pixelRatioCap: 1, post: false, envSize: 0, envEvery: 0, twinkle: 1, optics: 1, nightGlow: 1 },
+  high: { steps: 20, lightSteps: 8, lut: [256, 128], octaves: 5, clouds: 2, auroraSteps: 24, starMag: 99, weather: 9000, pixelRatioCap: 2, post: true, envSize: 128, envEvery: 1, twinkle: 2, optics: 2, nightGlow: 2 },
+  medium: { steps: 16, lightSteps: 6, lut: [256, 128], octaves: 4, clouds: 2, auroraSteps: 16, starMag: 99, weather: 5000, pixelRatioCap: 1.5, post: true, envSize: 64, envEvery: 2, twinkle: 2, optics: 2, nightGlow: 2 },
+  low: { steps: 12, lightSteps: 5, lut: [192, 96], octaves: 3, clouds: 1, auroraSteps: 10, starMag: 5.8, weather: 2500, pixelRatioCap: 1, post: false, envSize: 32, envEvery: 4, twinkle: 1, optics: 1, nightGlow: 2 },
+  mobile: { steps: 10, lightSteps: 4, lut: [128, 64], octaves: 3, clouds: 1, auroraSteps: 8, starMag: 5.0, weather: 1200, pixelRatioCap: 1, post: false, envSize: 0, envEvery: 0, twinkle: 1, optics: 1, nightGlow: 1 },
   // the lowest step, for low-end phones (fill rate): mobile with the sky at half resolution and a
   // cheap aurora (a floor whose aurora is not the point can set SKY_QUALITY.minimal.aurora = 0)
-  minimal: { steps: 10, lightSteps: 4, lut: [128, 64], octaves: 3, auroraSteps: 5, aurora: 1, starMag: 5.0, weather: 1200, pixelRatioCap: 1, post: false, envSize: 0, envEvery: 0, twinkle: 1, optics: 1, nightGlow: 1, skyScale: 0.5 }
+  minimal: { steps: 10, lightSteps: 4, lut: [128, 64], octaves: 3, clouds: 1, auroraSteps: 5, aurora: 1, starMag: 5.0, weather: 1200, pixelRatioCap: 1, post: false, envSize: 0, envEvery: 0, twinkle: 1, optics: 1, nightGlow: 1, skyScale: 0.5 }
 };
 
 /** Tiers from the most to the least expensive (setAutoQuality steps along this list). */
@@ -271,8 +274,8 @@ uniform vec3 uTint, uGradZen, uGradHor, uFogDome, uFogReal;
 uniform float uCloudCov, uCloudDen, uCloudAlt;
 // wind: per-layer, per-octave noise offsets (CPU, from the tower clock; wrapped by the noise period)
 // layers: 0 floor clouds (/1900 m), 1 deck seen from below (/6000, ×(1, 0.35)), 2 deck from above
-// (/2600), 3 cloud sea (/9000), 4 cloud sea large scale (×0.23)
-uniform vec2 uOct[25];
+// (/2600), 3 cloud sea (/9000), 4 cloud sea large scale (×0.23), 5 and 6 the finer edges of 0 and 1
+uniform vec2 uOct[35];
 uniform vec3 uCloudColor;
 uniform float uStarBright, uMilky;
 uniform vec3 uSunTint, uMoonTint;
@@ -357,6 +360,71 @@ float domeWeight(vec3 ro, vec3 rd, out vec2 q) {
   return w;
 }
 
+#if SKY_CLOUDS > 0
+// Sculpted clouds, after the sky of Floor 43 (docs/demos/floor-043/sky.js, @waterdolphinkiller, MIT; see
+// CREDITS.md): a coarse noise says where the clouds are, a finer one bent by it tears their edges, and how the
+// coarse one rises toward the light tells the lit side from the shaded one. Floor 43 looks at the coarse noise a
+// second time for that; here its slope comes with the first look (same corners, no further noise).
+#if SKY_CLOUDS >= 2
+#define CLOUD_EDGE_OCTAVES 5
+#else
+#define CLOUD_EDGE_OCTAVES 2
+#endif
+// fbm3L, and how much it rises over the small step h
+float fbm3Rise(vec2 p, vec2 h, int L, out float rise) {
+  float s = 0.0, a = 0.5;
+  mat2 r = mat2(0.8, 0.6, -0.6, 0.8) * 2.03;
+  rise = 0.0;
+  for (int k = 0; k < KEEP_LOOP(3); k++) {
+    vec2 x = p + uOct[L * 5 + k], i = floor(x), f = x - i, u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+    vec2 m = mod(i, NOISE_PERIOD), n = mod(i + 1.0, NOISE_PERIOD);
+    float A = hash12(m), B = hash12(vec2(n.x, m.y)) - A, C = hash12(vec2(m.x, n.y)) - A, D = hash12(n) - A - B - C;
+    s += a * (A + B * u.x + C * u.y + D * u.x * u.y);
+    rise += a * dot(du * vec2(B + D * u.y, C + D * u.x), h);
+    p = r * p + 17.1; h = r * h; a *= 0.5;
+  }
+  return s;
+}
+// the edge noise, layer L of uOct, zero mean. px: how many cells of the first octave a pixel covers; an octave
+// finer than the pixels fades out (far away and near the horizon), so the clouds do not break into grain
+float cloudEdge(vec2 p, int L, float px) {
+  float s = 0.0, a = 0.5;
+  mat2 r = mat2(0.8, 0.6, -0.6, 0.8);
+  for (int i = 0; i < KEEP_LOOP(CLOUD_EDGE_OCTAVES); i++) {
+    s += a * (vnoiseP(p + uOct[L * 5 + i]) - 0.5) * (1.0 - smoothstep(0.3, 0.9, px));
+    p = r * p * 2.03 + 17.1; a *= 0.5; px *= 2.03;
+  }
+  return s;
+}
+uniform float uPixelRad;                   // one pixel of the sky as drawn, in radians
+// the projection's clouds in direction rd: x = the field (spread like fbmL's), y = the edge, z = the coarse
+// noise's rise over the step h (toward the light)
+vec3 domeCloudField(vec3 rd, vec2 h) {
+  float t = uCloudAlt / (rd.y + 0.08), rise;   // a little nearer than a flat layer's at the horizon: puffs, not streaks
+  vec2 p = (uCam.xz + rd.xz * t) / 1900.0;
+  float b = fbm3Rise(p, h, 0, rise);
+  float e = cloudEdge(p * 4.3 + b * 2.13, 5, 4.3 / 1900.0 * uPixelRad * t / (rd.y + 0.08));
+  return vec3(0.482 + 1.37 * (0.64 * (b - 0.436) + 0.36 * e), e, rise);
+}
+// how deep into a cloud the field is, 0 at its edge … 1 and more inside (about the cover of the soft clouds)
+float domeCloudDepth(float f) { return (f - (0.94 - uCloudCov)) / 0.22; }
+float domeCloudAlpha(vec3 rd) {
+  if (rd.y < 0.01 || uCloudCov <= 0.001) return 0.0;
+  float d = smoothstep(0.0, 1.0, domeCloudDepth(domeCloudField(rd, vec2(0.0)).x)) * uCloudDen;
+  return (1.0 - exp(-d * 2.4)) * smoothstep(0.01, 0.1, rd.y);
+}
+#if SKY_CLOUDS >= 2
+// the main cloud layer's base as seen from below it: layerTau with torn edges, still ~35% gaps.
+// px: metres a pixel covers there; e, rise: as domeCloudField's y and z
+float layerTauBase(vec2 xz, vec2 h, float px, out float n, out float e, out float rise) {
+  vec2 p = xz / 6000.0 * vec2(1.0, 0.35);
+  float b = fbm3Rise(p, h, 1, rise);
+  e = cloudEdge(p * vec2(3.5, 7.0) + b * 2.13, 6, 3.5 / 6000.0 * px);
+  n = 0.436 + 1.3 * (0.68 * (b - 0.436) + 0.32 * e);
+  return uLayerTau * smoothstep(0.38, 0.58, n) * (0.6 + 0.8 * n);
+}
+#endif
+#else
 // cloud cover of the floor's projected cloud layer for a direction — shared with the stars
 float domeCloudAlpha(vec3 rd) {
   if (rd.y < 0.01 || uCloudCov <= 0.001) return 0.0;
@@ -364,6 +432,7 @@ float domeCloudAlpha(vec3 rd) {
   float d = smoothstep(1.0 - uCloudCov - 0.12, 1.0 - uCloudCov + 0.3, fbm3L(p, 0)) * uCloudDen;
   return (1.0 - exp(-d * 2.4)) * smoothstep(0.01, 0.1, rd.y);
 }
+#endif
 // the main cloud layer (Strata Acts VI–VII): column optical depth at a point, gaps where the noise is low
 float layerTau(vec2 xz, out float n) {
   n = fbm3L(xz / 6000.0 * vec2(1.0, 0.35), 1);              // n ≈ N(0.44, 0.14): gaps (n < 0.38) cover ~35%
@@ -374,7 +443,12 @@ float layerTDiff(float tau) { return 1.0 / (1.0 + 0.1125 * tau); }   // diffuse 
 float layerTransmit(vec3 rd) {
   float T = 1.0, n = 0.0;   // one return: D3D's compiler warns about early ones around a loop
   if (uCam.y < uLayerBaseY) {
+#if SKY_CLOUDS >= 2
+    float t = (uLayerBaseY - uCam.y) / max(rd.y, 1e-4), e, rise;
+    if (rd.y > 0.0) T = exp(-layerTauBase(uCam.xz + rd.xz * t, vec2(0.0), uPixelRad * t / max(rd.y, 0.02), n, e, rise) / max(rd.y, 0.02));
+#else
     if (rd.y > 0.0) T = exp(-layerTau(uCam.xz + rd.xz * ((uLayerBaseY - uCam.y) / rd.y), n) / max(rd.y, 0.02));
+#endif
   } else if (uCam.y < uDeckY) T = exp(-(rd.y > 0.0005 ? (uDeckY - uCam.y) / rd.y : 1e7) * uCloudSigma);
   return T;
 }
@@ -573,6 +647,15 @@ vec4 shadeClouds(float n, float n2, vec3 rd, vec3 sd, vec3 sunL, vec3 amb, float
   float silver = pow(max(dot(rd, sd), 0.0), 10.0) * 2.5 * (1.0 - a * 0.6);
   return vec4(sunL * (shade * 1.25 + silver) * smoothstep(-0.12, 0.08, sd.y) + amb * (0.75 - 0.25 * d), a);
 }
+#if SKY_CLOUDS > 0
+// which way the light comes from across the cloud layer: the sun's, or by night the moon's
+vec2 cloudLightStep(vec3 sd, vec3 md) {
+  vec2 h = mix(md.xz, sd.xz, smoothstep(-0.16, -0.08, sd.y));
+  return h * 0.115 / max(length(h), 0.35);
+}
+// a cloud's rim, where it is thin enough for the light behind it to come through (x: domeCloudDepth)
+float cloudRim(float x) { return smoothstep(0.0, 0.65, x) * (1.0 - smoothstep(0.65, 1.45, x)); }
+#endif
 // cloud decks seen from above (the sea under the rim): lit tops, blue shadowed valleys
 vec4 shadeTop(float n, float n2, vec3 rd, vec3 sd, vec3 sunL, vec3 amb, float density, float cov) {
   float d = smoothstep(1.0 - cov - 0.12, 1.0 - cov + 0.3, n) * density;
@@ -745,21 +828,35 @@ vec3 realSky(vec3 ro, vec3 rd) {
   vec3 down = !above && rd.y <= 0.0 ? underWorld(ro, rd, Lo) : vec3(0.0);
   // the main layer where the view crosses it: its base from below, its top from above
   float t = 0.0, n = 0.0, tau = 0.0;
+#if SKY_CLOUDS >= 2
+  float ne = 0.0, rise = 0.0;
+#endif
   vec2 xz = vec2(0.0);
   if ((below && rd.y > 0.0) || (above && rd.y < 0.0)) {
     t = ((below ? uLayerBaseY : uDeckY) - ro.y) / rd.y;
     xz = ro.xz + rd.xz * t;
+#if SKY_CLOUDS >= 2
+    if (below) tau = layerTauBase(xz, cloudLightStep(sd, md) * 0.7, uPixelRad * t / max(rd.y, 0.02), n, ne, rise);
+    else
+#endif
     tau = layerTau(xz, n);
   }
   if (below) {
     // under the main layer (Floors 1–50): a high broken cloud layer, blue sky and sun in its gaps
     if (rd.y > 0.0) {
+#if SKY_CLOUDS >= 2
+      // the light side of each swell, and light through the thin rims of the gaps
+      float lit = clamp(0.5 - 2.6 * rise + 1.6 * ne, 0.0, 1.0);
+      float x = (n - 0.38) / 0.2, rim = cloudRim(x * 2.0);
+      vec3 base = Lo * (layerTDiff(tau) * (0.62 + 0.76 * lit) + 0.07 * rim);
+#else
 #if SKY_OCTAVES >= 4
       float nd = fbmL(xz / 6000.0 * vec2(1.0, 0.35), 1);              // finer detail of the base
 #else
       float nd = n;
 #endif
       vec3 base = Lo * layerTDiff(tau) * (0.8 + 0.4 * smoothstep(0.25, 0.75, nd));
+#endif
       float T = exp(-tau / max(rd.y, 0.02));
       col = mix(base, up, T);
 #if SKY_OPTICS > 0
@@ -814,10 +911,28 @@ vec3 domeSky(vec3 ro, vec3 rd, vec2 q, vec2 fw) {
 #endif
 #if !SKY_QUICK
   if (r.y > 0.01 && uCloudCov > 0.001) {
+    vec3 moonL = uMoonTint * uMoonIllumDome * uMoonBrightDome * uNightDome * smoothstep(-0.05, 0.2, md.y);
+#if SKY_CLOUDS > 0
+    vec3 f = domeCloudField(r, cloudLightStep(sd, md));
+    float x = domeCloudDepth(f.x), d = smoothstep(0.0, 1.0, x) * uCloudDen;
+    // thick parts are darker from below; how thick is measured against this sky's usual depth, so an overcast stays as light as it was
+    float thick = clamp(x - 0.9 * max(uCloudCov - 0.46, 0.0) / 0.22, -0.6, 1.1);
+    float grey = smoothstep(0.5, 0.85, uCloudCov);
+    // thin cloud lets the light through whichever way it faces: only depth can be in shade
+    float lit = smoothstep(0.0, 1.0, 0.7 + (2.2 * f.y - 3.0 * f.z) * smoothstep(0.1, 1.1, x) * (1.0 - 0.3 * grey) - 0.6 * thick * (1.0 - 0.65 * grey));
+    float rim = cloudRim(x), toSun = max(dot(r, sd), 0.0), toMoon = max(dot(r, md), 0.0);
+    vec4 cl = vec4(0.0, 0.0, 0.0, 1.0 - exp(-d * 2.4));
+    cl.rgb = uSunLightDome * uSunVisDome * smoothstep(-0.12, 0.08, sd.y)
+               * (0.12 + 1.0 * lit + rim * (0.15 + 0.8 * pow(toSun, 6.0)) + pow(toSun, 10.0) * 2.2 * (1.0 - cl.a * 0.92))
+           + uAmbDome * (0.5 + 0.4 * lit - 0.12 * min(d, 1.0));
+    cl.rgb *= uCloudColor;
+    cl.rgb += moonL * (0.004 + 0.018 * lit + 0.012 * rim + (0.05 + 0.06 * rim) * pow(toMoon, 6.0));
+#else
     vec2 p = (uCam.xz + r.xz * (uCloudAlt / r.y)) / 1900.0;
     vec4 cl = shadeClouds(fbmL(p, 0), fbmL(p + sd.xz * 0.12, 0), r, sd, uSunLightDome * uSunVisDome, uAmbDome, uCloudDen, uCloudCov);
     cl.rgb *= uCloudColor;
-    cl.rgb += uMoonTint * uMoonIllumDome * uMoonBrightDome * uNightDome * smoothstep(-0.05, 0.2, md.y) * (0.012 + 0.08 * pow(max(dot(r, md), 0.0), 6.0));
+    cl.rgb += moonL * (0.012 + 0.08 * pow(max(dot(r, md), 0.0), 6.0));
+#endif
     float aC = cl.a * smoothstep(0.01, 0.1, r.y);
     col = mix(col, cl.rgb, aC);
 #if SKY_OPTICS > 0
@@ -1248,6 +1363,14 @@ function slerpDir(a, b, t) {
   return [a[0] * k0 + b[0] * k1, a[1] * k0 + b[1] * k1, a[2] * k0 + b[2] * k1];
 }
 
+// The seasonal extras: each has a file of its own, imported only while it is due by the real time.
+// `due` may change only on a whole minute (see _updateSeasonal).
+const SEASONAL = {
+  sleigh: { what: 'the Christmas sleigh is', due: isSleighDay, load: async () => (await import('./sky-sleigh.js')).createSleigh },
+  // both of its files at once: left to the first one, the second would be asked for only when that has come, perhaps no longer in time
+  fireworks: { what: 'the New Year fireworks are', due: isFireworksTime, load: async () => (await Promise.all([import('./sky-fireworks.js'), import('./sky-fireworks-words.js')]))[0].createFireworks }
+};
+
 /**
  * Plain placeholder meshes for a preset's 'blocked' areas (e.g. Floor 81's underside over
  * Floor 80). Floors replace this with their real structure; the sky never needs it.
@@ -1319,15 +1442,18 @@ export class AincradSky {
    * @param {'aincrad'|'earth'} [o.starMode]  'earth' = untouched real sky, for comparison only
    * Player display settings (a floor wires these into its own settings menu; see README):
    * @param {number}  [o.twinkle=1]          star twinkle 0..1 (1 = realistic)
-   * @param {boolean|'auto'} [o.reduceFlicker='auto'] reduce flicker: no twinkle, slow aurora shimmer, soft meteors, still
-   *                                   dither. 'auto' follows the system's reduce-motion setting and <body class="still">
+   * @param {boolean|'auto'} [o.reduceFlicker='auto'] reduce flicker: no twinkle, slow aurora shimmer, soft meteors, slow
+   *                                   rain and snow, still dither. 'auto' follows the system's reduce-motion setting
+   *                                   and <body class="still">
    * @param {boolean} [o.nightVision=true]   Purkinje shift in the dark (blue-grey, colour fades)
    * @param {number}  [o.northDeg=0]  where true north is in this floor's world: degrees from −Z toward +X
    *                                   (0 = the shared convention, −Z north; 90 = north at +X)
    * @param {boolean|object} [o.autoQuality=false]  true or setAutoQuality() options: step the tier
    *                                   down on slow devices (see setAutoQuality)
+   * @param {boolean} [o.sleigh=true]  the Christmas sleigh, 12-24 to 12-26 only (see setSleigh)
+   * @param {boolean} [o.fireworks=true]  the New Year fireworks, the first ten minutes of 1 January only (see setFireworks)
    */
-  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = 'auto', nightVision = true, northDeg = 0, autoQuality = false, refraction = true, planets = true, progressive = true }) {
+  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = 'auto', nightVision = true, northDeg = 0, autoQuality = false, refraction = true, planets = true, progressive = true, sleigh = true, fireworks = true }) {
     this._t0 = now();
     this._timing = {};
     this.renderer = renderer;
@@ -1345,6 +1471,10 @@ export class AincradSky {
     this._refraction = !!refraction;
     this._planetsOn = !!planets;
     this._planetMs = null;      // the moment the planet points were last placed for
+    this._seasonal = { sleigh: {}, fireworks: {} };   // see SEASONAL; each only ever made while it is due
+    this.setSleigh(sleigh);
+    this.setFireworks(fireworks);
+    this._softClouds = preset?.clouds?.style === 'soft';   // before the materials are built, so setPreset() below has nothing to rebuild
     this._fogOverride = null;   // setFogOverride(): { from, to (null = back to the preset), fadeS, t }
     this._fogScale = null;      // setFogScale(): { from, to (1 = back to the preset), fadeS, t, now }; null = 1
     this._fogScaleNow = 1;      // the scale applied last (part way through a fade, or 1)
@@ -1415,6 +1545,7 @@ export class AincradSky {
     this._starIntro = 0;
     this._quickDrawn = false;
     this._drawSeen = { screen: false, target: null };
+    this._drawnTo = { screen: false, target: false };   // the full sky, all along: a floor may change where it draws once it has loaded
     this._envReady = true;                     // without progressive loading: compiled on first use (v0.2)
     if (!this._progressive || !this.renderer.compileAsync) { this._markReady(true); return; }
     this.lateGroup.visible = false;
@@ -1458,12 +1589,14 @@ export class AincradSky {
   // like renderer.compileAsync, but a material disposed meanwhile (a quality change) just drops out
   _whenCompiled(mats) {
     const r = this.renderer;
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const check = () => {
-        for (const m of mats) {
-          const progs = r.properties?.get(m).programs;              // every variant (screen and render target)
-          if (!progs || [...progs.values()].every((prog) => prog.isReady())) mats.delete(m);
-        }
+        try {
+          for (const m of mats) {
+            const progs = r.properties?.get(m).programs;              // every variant (screen and render target)
+            if (!progs || [...progs.values()].every((prog) => prog.isReady())) mats.delete(m);
+          }
+        } catch (err) { reject(err); return; }                       // in a timer: whoever waits has to hear of it
         if (mats.size) setTimeout(check, 10); else resolve();
       };
       check();
@@ -1493,6 +1626,7 @@ export class AincradSky {
   // a render target (no tone mapping, linear output), so the ones compiled must be those.
   _startCompile(targets = this._drawTargets()) {
     if (this._compiling) return this._compiling;
+    this._compiledFor = targets;
     const r = this.renderer, t0 = now();
     const under = (target, fn) => () => {
       if (this._disposed) return [];
@@ -1670,12 +1804,12 @@ export class AincradSky {
       uExposure: F(1), uGradMix: F(0), uHaze: F(0.3), uSeams: F(0),
       uTint: V(), uGradZen: V(), uGradHor: V(), uFogDome: V(), uFogReal: V(),
       uCloudCov: F(0.3), uCloudDen: F(0.8), uCloudAlt: F(1800),
-      uOct: { value: Array.from({ length: 25 }, () => new THREE.Vector2()) }, uCloudColor: V(),
+      uOct: { value: Array.from({ length: 35 }, () => new THREE.Vector2()) }, uCloudColor: V(),
       uStarBright: F(1), uMilky: F(1), uTwinkle: F(1),
       uSunTint: V(), uMoonTint: V(), uSunScale: F(1), uSunInt: F(1), uMoonScale: F(1), uMoonGlow: F(1),
       uAurora: F(0), uAuroraSpeed: F(1), uAuroraA: V(), uAuroraB: V(),
       uGalPole: V(), uGalE1: V(), uGalE2: V(),
-      uPxScale: F(1),
+      uPxScale: F(1), uPixelRad: F(0.0014),
       uLutDome: { value: null }, uLutReal: { value: null },
       uSunRadDome: F(0.00465), uSunRadReal: F(0.00465), uMoonRadDome: F(0.0045), uMoonRadReal: F(0.0045),
       uSunVisDome: F(1), uSunVisReal: F(1), uOccDome: F(0), uOccReal: F(0),
@@ -1702,7 +1836,7 @@ export class AincradSky {
 
   _defines() {
     const q = this.quality;
-    return { SKY_QUICK: 0, SKY_PASS: 0, SKY_PART: 0, SKY_STEPS: q.steps, SKY_LIGHT_STEPS: q.lightSteps, SKY_OCTAVES: q.octaves, AURORA_STEPS: q.auroraSteps, AURORA_MODE: q.aurora ?? 2, TWINKLE_MODE: q.twinkle ?? 2, SKY_OPTICS: q.optics ?? 2, SKY_NIGHTGLOW: q.nightGlow ?? 2 };
+    return { SKY_QUICK: 0, SKY_PASS: 0, SKY_PART: 0, SKY_STEPS: q.steps, SKY_LIGHT_STEPS: q.lightSteps, SKY_OCTAVES: q.octaves, SKY_CLOUDS: this._softClouds ? 0 : q.clouds ?? 2, AURORA_STEPS: q.auroraSteps, AURORA_MODE: q.aurora ?? 2, TWINKLE_MODE: q.twinkle ?? 2, SKY_OPTICS: q.optics ?? 2, SKY_NIGHTGLOW: q.nightGlow ?? 2 };
   }
 
   _buildLut() {
@@ -1808,7 +1942,8 @@ export class AincradSky {
       this._quickDrawn = true;
       this._timing.firstFrameMs ??= now() - this._t0;
     };
-    this.skyMesh.onAfterRender = () => {
+    this.skyMesh.onAfterRender = (r) => {
+      this._drawnTo[r.getRenderTarget() ? 'target' : 'screen'] = true;
       this._timing.firstFrameMs ??= now() - this._t0;
       this._timing.fullFrameMs ??= now() - this._t0;
     };
@@ -2130,10 +2265,24 @@ export class AincradSky {
     const p = resolvePreset(json);
     this._presetJson = json;
     this.preset = p;
+    const soft = p.clouds.style === 'soft';
+    if (soft !== !!this._softClouds) {      // another shader (a compile, as with setQuality)
+      this._softClouds = soft;
+      if (this.skyMaterial) { this._setSkyDefines(); this._buildStars(); }
+    }
     const u = this.uniforms;
     u.uDomeH.value = p.dome.heightM;
     u.uFeather.value = Math.max(1, p.dome.edgeFeatherM);
-    const areas = p.dome.areas.slice(0, MAX_AREAS);
+    // resolvePreset limits each centre coordinate and size. As a final check, only read values
+    // this shape uses in its shader uniforms and leave it out if one cannot fit in a 32-bit float.
+    const fitsFloat = (v) => typeof v === 'number' && Number.isFinite(Math.fround(v));
+    const fitsGpu = (a) => {
+      if (!fitsFloat(a.center?.[0]) || !fitsFloat(a.center?.[1])) return false;
+      if (a.shape === 'disk') return fitsFloat(a.radiusM);
+      if (a.shape === 'ring') return fitsFloat(a.innerM) && fitsFloat(a.outerM);
+      return fitsFloat(a.size?.[0]) && fitsFloat(a.size?.[1]) && fitsFloat((a.rotationDeg ?? 0) * D2R);
+    };
+    const areas = p.dome.areas.filter(fitsGpu).slice(0, MAX_AREAS);
     // no look of its own: the projection is the real sky above, so the shaders see no dome at all
     // (no seam at its edge; blocked areas are the floor's own structure either way)
     u.uAreaCount.value = p.domeShowsReal ? 0 : areas.length;
@@ -2145,7 +2294,7 @@ export class AincradSky {
       // its full look along its middle (blocked areas get none: their edge is the floor's structure)
       if (kind === 1) u.uAreaB.value[i].set(a.radiusM, 0, 0, 0.5 * a.radiusM);
       else if (kind === 2) u.uAreaB.value[i].set(a.innerM, a.outerM, 0, 0.25 * (a.outerM - a.innerM));
-      else u.uAreaB.value[i].set(a.size[0] / 2, a.size[1] / 2, (a.rotationDeg || 0) * D2R, 0.25 * Math.min(a.size[0], a.size[1]));
+      else u.uAreaB.value[i].set(a.size[0] / 2, a.size[1] / 2, (a.rotationDeg ?? 0) * D2R, 0.25 * Math.min(a.size[0], a.size[1]));
     });
     u.uDeckY.value = p.edge.layerTopY;
     u.uLayerBaseY.value = p.edge.layerBaseY;
@@ -2304,6 +2453,8 @@ export class AincradSky {
     u.uFFogAbove.value = this.preset.fog.heightM != null ? Math.max(this.preset.fog.heightM - this.camera.position.y, 0) : 0;
     const db = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     u.uPxScale.value = db.y / 720;
+    const lens = this.camera.isPerspectiveCamera ? this.camera.projectionMatrix.elements[5] : 1.73;      // 1 / tan(fov / 2); 1.73 = 60°
+    u.uPixelRad.value = Math.min(Math.max(2 / (lens * db.y * this.skyScale), 1e-4), 0.02) || 0.0014;
     this.meteorUniforms.uViewport.value.set(db.x / 2, db.y / 2);
 
     // sky-frame directions (−Z north) → this floor's world (setNorth)
@@ -2334,7 +2485,11 @@ export class AincradSky {
     // clouds move with the wind of the tower clock (same clouds on every floor at the same moment)
     this._updateWind(ms);
     this._updateCloudFog();
-    this.weatherUniforms.uWTime.value = this.elapsed;
+    // the sky's own rain and snow: reducing flicker slows them to 0.3, like the near-weather module's
+    // reduceMotion. A frozen animation keeps them still, so screenshots repeat.
+    const wRate = this._comfort.reduceFlicker ? 0.3 : 1;
+    this._wTime = this._frozenElapsed != null ? this._frozenElapsed * wRate : (this._wTime ?? 0) + dt * wRate;
+    this.weatherUniforms.uWTime.value = this._wTime;
 
     // sky-view LUTs: the real sky always; the projection's only when there is one and it differs
     this._renderLut(this.lutReal, this._w(st.real.sun.dir), this._turbReal, 1);
@@ -2344,6 +2499,7 @@ export class AincradSky {
 
     this._updatePlanets(ms);
     this._updateMeteors(ms, previewSpeed);
+    for (const kind in this._seasonal) if (this._seasonal[kind].on) this._updateSeasonal(kind);
 
     this._lightTimer -= dt;
     const jumped = this._lightMs == null || Math.abs(ms - this._lightMs) > LIGHT_JUMP_MS;
@@ -2456,8 +2612,8 @@ export class AincradSky {
   }
   /**
    * One switch for photosensitive / motion-sensitive players: no star twinkle (brightness or
-   * colour), slow aurora shimmer, soft meteors that fade in and out (at most two in any second), a still
-   * dither pattern. true / false is the player's choice. 'auto' (the default) turns it on while the
+   * colour), slow aurora shimmer, soft meteors that fade in and out (at most two in any second), rain
+   * and snow at 0.3 of their speed, a still dither pattern. true / false is the player's choice. 'auto' (the default) turns it on while the
    * system asks for reduced motion (prefers-reduced-motion) or <body> has class `still` (the shared
    * menu's 減少動態效果, docs/shared/aincrad-ui), and keeps following both as they change.
    */
@@ -2624,6 +2780,8 @@ export class AincradSky {
     layer(2, -dD[0] / 2600, -dD[1] / 2600);
     layer(3, -dS[0] / 9000, -dS[1] / 9000);
     layer(4, -dS[0] / 9000 * 0.23, -dS[1] / 9000 * 0.23);
+    layer(5, -dF[0] / 1900 * 4.3, -dF[1] / 1900 * 4.3);          // the finer edges move with the shapes they tear
+    layer(6, -dD[0] / 6000 * 3.5, -dD[1] / 6000 * 0.35 * 7);
     this.wind = { floor: windAt(ms, fl), deck: windAt(ms, WIND_LAYERS.deck), sea: windAt(ms, WIND_LAYERS.sea) };
   }
 
@@ -2698,6 +2856,83 @@ export class AincradSky {
     geo.attributes.aOther.needsUpdate = true;
     geo.attributes.aAlpha.needsUpdate = true;
   }
+
+  /**
+   * The Christmas sleigh: from 12-24 00:00 to 12-26 24:00 tower time (UTC+9) a small silhouette crosses
+   * the far sky every few minutes, behind the floor's terrain and buildings. On by default; false leaves
+   * it out. It goes by the real time, not the clock given to update(), and does not appear while
+   * reduceFlicker is on or the animation is frozen. `now` is for tests: a function that returns the
+   * moment to use instead (ms), e.g. setSleigh(true, () => jstToMs(2026, 12, 24, 20)); with it the sleigh
+   * shows on a frozen animation too, for screenshots.
+   */
+  setSleigh(on, now = Date.now) { this._setSeasonal('sleigh', on, now); }
+
+  /**
+   * The New Year fireworks: ten minutes all round the far sky from midnight tower time (UTC+9) on 1 January,
+   * behind the floor's terrain and buildings, the same show on every floor. On by default; false leaves them
+   * out. The real time, reduceFlicker, a frozen animation and `now` work as in setSleigh(), e.g.
+   * setFireworks(true, () => jstToMs(2027, 1, 1) + 5000).
+   */
+  setFireworks(on, now = Date.now) { this._setSeasonal('fireworks', on, now); }
+
+  _setSeasonal(kind, on, now) {
+    const x = this._seasonal[kind];
+    x.on = !!on; x.now = now; x.minute = null;
+    if (!on) this._dropSeasonal(x);
+  }
+  _dropSeasonal(x) { x.shown?.dispose(); x.shown = null; }
+  // out of season this is one look at the time and, whenever the minute is another one (also after a
+  // sleep or a clock set back), at the date: so `due` always holds for this very moment
+  _updateSeasonal(kind) {
+    const x = this._seasonal[kind], { due, load } = SEASONAL[kind];
+    try {
+      const now = x.now(), minute = Math.floor(now / 60000);
+      if (minute !== x.minute) {
+        x.minute = minute;
+        x.due = due(now);
+        if (!x.due) this._dropSeasonal(x);
+      }
+      if (this._comfort.reduceFlicker || (this._frozenElapsed != null && x.now === Date.now)) { x.shown?.hide(); return; }
+      if (x.due && !x.shown && !x.loading) {
+        const over = () => this._disposed || !x.on || !due(x.now());   // turned off, or past, meanwhile
+        x.loading = load().then(async (create) => {
+          if (over()) return;
+          const made = create(THREE, this);
+          try {
+            await this._compileExtra(made.mesh);
+            if (over()) return;
+            this.lateGroup.add(made.mesh);
+            x.shown = made;
+          } finally { if (x.shown !== made) made.dispose(); }
+        }).catch((err) => this._seasonalFailed(kind, err)).finally(() => { x.loading = null; });
+      }
+      x.shown?.update(now);
+    } catch (err) { this._seasonalFailed(kind, err); }
+  }
+  // An extra comes while the floor is being played: its shader is built in the browser's compile
+  // threads before it is first drawn, so no frame waits for it (without them: on its first draw).
+  async _compileExtra(mesh) {
+    const r = this.renderer, mats = new Set();
+    if (!r.compile || !this._parallelCompile()) return;
+    const prev = r.getRenderTarget(), { screen, target: other } = this._drawnTo ?? {};
+    // for where the sky is drawn by now; not drawn yet: where the loading took it to be
+    const targets = screen || other ? [screen && null, other && this.lutReal].filter((t) => t !== false) : this._compiledFor ?? this._drawTargets();
+    try {
+      for (const target of targets) {
+        r.setRenderTarget(target && this.lutReal);                      // any render target stands for the floor's own
+        for (const m of r.compile(mesh, this.camera, this.scene)) mats.add(m);
+      }
+    } finally { r.setRenderTarget(prev); }
+    await this._whenCompiled(mats);
+  }
+  // an extra: whatever goes wrong with it, the sky goes on without it
+  _seasonalFailed(kind, err) {
+    const x = this._seasonal[kind];
+    x.on = false;
+    try { this._dropSeasonal(x); } catch { x.shown = null; }
+    console.warn(`[sky] ${SEASONAL[kind].what} left out:`, err);
+  }
+
   /** Id of the earliest meteor starting in slot `slot` of `slotMs` (shown alone when reducing flicker). */
   _firstMeteorIn(slot, slotMs = 1000) {
     const key = slot + ':' + slotMs + ':' + this.meteorRateScale, memo = (this._meteorSlots ??= new Map());
@@ -2908,6 +3143,7 @@ export class AincradSky {
     LIVE_SKIES.delete(this._liveRef);          // and data that arrives later is not handed to it
     for (const s of new Set([this.scene, ...(this._envPrev?.keys() || [])])) if (this._isOwnEnv(s.environment)) this._restoreEnv(s);
     this._motionWatch?.(); this._motionWatch = null;
+    this.setSleigh(false); this.setFireworks(false);
     this._compileKick = null;
     this.lutDome.dispose(); this.lutReal.dispose(); this.lutMaterial.dispose();
     this.envCube?.dispose(); this.envRT?.dispose(); this.pmrem?.dispose();

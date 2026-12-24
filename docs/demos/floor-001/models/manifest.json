@@ -11,6 +11,22 @@
     "weapon_straight_sword.glb",
     "weapon_rapier.glb",
     "weapon_bone_axe.glb",
-    "weapon_nodachi.glb"
+    "weapon_nodachi.glb",
+    "boss_illfang_lite.glb",
+    "boss_illfang_phone.glb",
+    "minion_kobold_sentinel_lite.glb",
+    "minion_kobold_sentinel_phone.glb",
+    "player_swordsman_lite.glb",
+    "player_swordsman_phone.glb",
+    "ally_rapier_fencer_lite.glb",
+    "ally_rapier_fencer_phone.glb",
+    "weapon_bone_axe_lite.glb",
+    "weapon_bone_axe_phone.glb",
+    "weapon_nodachi_lite.glb",
+    "weapon_nodachi_phone.glb",
+    "weapon_rapier_lite.glb",
+    "weapon_rapier_phone.glb",
+    "weapon_straight_sword_lite.glb",
+    "weapon_straight_sword_phone.glb"
   ]
 }
