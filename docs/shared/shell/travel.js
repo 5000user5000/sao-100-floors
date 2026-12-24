@@ -6,7 +6,7 @@ import { errorText } from './services/save.js';
 const BEFORE_UNMOUNT_MS = 500; // 舊場景收尾最多等這麼久
 // 寫安全點超過這麼久還沒回來，就告訴玩家（不中止：寫入已經開始，不能回頭）。建立控制器時可以用 commitSlowMs 換掉
 export const COMMIT_SLOW_MS = 10000;
-const COMMIT_SLOW_TEXT = '進度保存得比平常久。可以再等一下，或重新載入頁面';
+const COMMIT_SLOW_TEXT = '進度保存得比平常久。可以再等一下，或重新載入頁面（最後一筆進度可能沒存到）';
 const LEAVING_TEXT = '正在重新載入…';
 const LEAVE_FAILED_TEXT = '重新載入沒有成功，請再試一次';
 const MENU_FAILED_TEXT = '選單現在開不了，請再試一次';
@@ -285,7 +285,9 @@ export function createTravelController(deps) {
 
   // 換層順序（RFC-0011 §2.4）：核對 → 停輸入 → 舊場景收尾（beforeUnmount）→ 卸載並等清理 → 掛載（準備中）
   // → 提交安全點 → 成功才改網址並顯示。舊頁回報 view-only 時不提交，照常進場
-  // 寫安全點是不能回頭的點：場景一開始寫，就一定要正式進場；這時來了新請求，新請求等它的結果，不拆它
+  // 寫安全點是不能回頭的點：場景一開始寫，這次換層就不中止；這時來了通過檢查的新請求，新請求等它的結果，不拆它。
+  // 寫成功才正式進場，寫失敗就不進場
+  // 沒有進入重新載入時，好幾個通過檢查的請求同時在等，只有最後一個會接手嘗試：前面的被取代，以 false 結束，不會一個一個照順序做
   // 回傳值只代表這次要求的目的地有沒有進得去；回到上一個場景不算成功
   async function travel(floorN, sceneId, { fallback = true, report = true, origin = null } = {}) {
     // 這一頁正在離開：不排隊、不掛載、不寫入
@@ -345,7 +347,7 @@ export function createTravelController(deps) {
       if (pending) {
         const target = pending;
         if (target.committing) {
-          // 它已經開始寫安全點：一定要讓它正式進場，這裡等它的結果，不拆它
+          // 它已經開始寫安全點：不中止它，這裡等它的結果，不拆它（寫成功它才正式進場）
           await Promise.race([target.settled, leavingSignal]);
           if (seq !== travelSeq) return done('superseded');
           if (reloading) return done('leaving'); // 等的時候按了「重新載入」：排隊的請求失效

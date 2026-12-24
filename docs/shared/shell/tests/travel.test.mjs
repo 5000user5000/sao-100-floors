@@ -2857,7 +2857,7 @@ async function slowCommitWorld({ fail = false } = {}) {
   return { w, timers, commit };
 }
 
-const SLOW_TEXT = '進度保存得比平常久。可以再等一下，或重新載入頁面';
+const SLOW_TEXT = '進度保存得比平常久。可以再等一下，或重新載入頁面（最後一筆進度可能沒存到）';
 
 test('寫安全點在 10 秒內回來：沒有出現過提示，計時器清掉', OPTS, async () => {
   const { w, timers, commit } = await slowCommitWorld();
