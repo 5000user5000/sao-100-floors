@@ -94,7 +94,7 @@ Esc 規則（`escMode`）不在設定頁上，用網址的 `esc` 設定，或在
 | `services/frame.js` | 唯一的畫面更新迴圈，沒有訂閱就停。 |
 | `services/settings.js` | 主程式偏好（Esc 規則、畫質、畫面、聲音），鍵 `aincrad-shell.prefs.v1`。 |
 | `services/session.js` | 本機記住玩家名稱，鍵 `aincrad-shell.session.v1`；略過登入動畫時從這裡拿。 |
-| `services/save.js` | 唯讀快照＋具名請求，後面接共用存檔模組（`docs/shared/aincrad-save`）。原型用另一個資料庫 `aincrad-shell-trial`，不碰正式存檔，不讀也不寫舊的存檔鍵（`sao_save_state`）；瀏覽器不能存時退回只存在記憶體。場景和安全點目前放在該層世界資料的 `shell` 底下，這是暫時的做法。另有只給主程式用的讀取函式（背包、備份狀態）。 |
+| `services/save.js` | 唯讀快照＋具名請求，後面接共用存檔模組（`docs/shared/aincrad-save`）。原型用另一個資料庫 `aincrad-shell-trial`，不碰正式存檔，不讀也不寫舊的存檔鍵（`sao_save_state`）；瀏覽器不能存時退回只存在記憶體。成功提交換層進度時把樓層、場景和安全點記在共用存檔的 `progression.resume`（只有一格；目前只寫，主程式還不會讀它來決定進哪個場景）。另有只給主程式用的讀取函式（背包、備份狀態）。 |
 | `ui.js` | 啟動畫面、錯誤畫面和提示。系統選單在 `menu.js`。 |
 | `menu.js` | 系統選單和共用選單（`aincrad-ui`）之間的轉接：設定名稱、音量範圍、操作回呼。 |
 | `pages/journal.js` | 任務頁的內容：讀各層的任務定義和進度，分三組，產生 HTML。唯讀，不寫入。 |

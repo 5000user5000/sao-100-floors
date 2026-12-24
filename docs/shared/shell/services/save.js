@@ -124,10 +124,12 @@ const HANDLERS = {
   },
 };
 
-// 共用存檔沒有場景和安全點的欄位，放在這一層自己的世界資料裡
+// 成功提交換層進度時：目前樓層和續玩位置（樓層、場景、安全點）記在共用存檔的全域欄位 progression.resume。
+// 那個欄位只有一格，只記最後換進去的那一層。不寫樓層私有的 floorNNN_world：那是各層自己的，
+// 樓層整包覆寫自己的資料時，主程式放在裡面的東西會被洗掉。
+// 以前版本寫在 floorNNN_world.shell 的值不再更新，也不讀、不清。主程式目前只寫這個欄位，還不會讀它來決定進哪個場景
 const commitTravel = (w, { scene, safePoint }) => {
-  w.enterFloor();
-  w.setWorld({ ...w.world(), shell: { scene, safe_point: safePoint } });
+  w.enterFloor({ scene, safePoint });
 };
 
 // 給真人驗收物品頁用的測試物品
