@@ -458,7 +458,7 @@ for (const [label, make] of weirdValues) {
 
 // ── 後端換成共用存檔 ──
 
-t('換層提交：current_floor、場景和安全點都寫進去，原本的樓層資料還在', async () => {
+t('換層提交：current_floor 和全域的續玩位置都寫進去，樓層自己的世界資料原樣不動', async () => {
   const { save, adapter } = setup();
   // 先用共用存檔自己在 floor080_world 放一份資料
   const other = openSave({ floor: 80, adapter, legacy: null, mirror: false, dev: false });
@@ -467,13 +467,15 @@ t('換層提交：current_floor、場景和安全點都寫進去，原本的樓�
   assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true });
   const doc = stored(adapter);
   assert.equal(doc.progression.current_floor, 80);
-  assert.deepEqual(doc.floor080_world, { quest: { step: 2 }, shell: { scene: 'town', safe_point: 'gate' } });
-  // 換到另一層：那一層有自己的世界資料，這一層的不動
+  assert.deepEqual(doc.progression.resume, { floor: 80, scene: 'town', safe_point: 'gate' });
+  assert.deepEqual(doc.floor080_world, { quest: { step: 2 } }, '主程式沒有寫樓層的世界資料');
+  // 換到另一層：續玩位置只有一格，換成那一層的；兩層的世界資料都不是主程式寫的
   assert.deepEqual(await save.commitTravel(81, 'plaza', 'well'), { ok: true });
   const next = stored(adapter);
   assert.equal(next.progression.current_floor, 81);
-  assert.deepEqual(next.floor081_world, { shell: { scene: 'plaza', safe_point: 'well' } });
-  assert.deepEqual(next.floor080_world.shell, { scene: 'town', safe_point: 'gate' });
+  assert.deepEqual(next.progression.resume, { floor: 81, scene: 'plaza', safe_point: 'well' });
+  assert.equal(next.floor081_world, undefined);
+  assert.deepEqual(next.floor080_world, { quest: { step: 2 } });
 });
 
 t('換層提交失敗：回 ok:false 帶原因，後面排隊的請求照常跑', async () => {

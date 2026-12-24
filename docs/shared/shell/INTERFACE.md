@@ -34,6 +34,7 @@
 | `floor` | 整數 1–100 | 是 | 樓層編號。要是整數，不是字串，也不是小數。 |
 | `module_api` | 整數 | 是 | 介面版本，見第 1 節。 |
 | `title` | 字串 | 是 | 顯示名稱。 |
+| `title_en` | 字串 | 否 | 英文顯示名稱，先留位置給之後的中英雙語。**主程式現在還沒有拿它顯示任何東西。** 有寫的話要是非空字串，寫錯會被拒；沒寫不算錯。 |
 | `renderer` | 字串 | 是 | 只是說明用，例如 `three-r170`、`canvas2d`、`legacy-frame`。主程式還沒有拿它做事。格式要是非空字串，寫錯會被拒。 |
 | `zone_id` | 字串或 `null` | 是 | 世界包的區域編號。還沒有就填 `null`。 |
 | `entry` | 字串 | 是 | 預設場景的 ID。要是 `scenes` 裡有的 ID。 |
@@ -52,6 +53,7 @@
 - 網址上的 `floor` 是字串，要整串都是數字（`080` 當成 80）。`80abc`、`80.5`、前後有空白都不行，網址會看到「網址的樓層不對」。
 - `scenes[id]` 的欄位：
   - `title`：字串，必填。場景的顯示名稱。
+  - `title_en`：字串，選用。場景的英文顯示名稱，先留位置。**主程式現在還沒有拿它顯示任何東西。** 有寫的話要是非空字串，不寫也可以。
   - `safe_point`：字串，必填。玩家回到這個場景時站的位置。它和場景 ID 是兩回事。
   - `load`：函式，必填。回傳樓層模組，見第 3 節。
   - `renderer`：字串，選用。這個場景的繪圖方式和整層不同時才寫。只是說明用，主程式還沒有拿它做事（尚未實作）。格式要是非空字串，不寫也可以。
@@ -122,7 +124,7 @@ export async function mount(host, services, context) { /* … */ return instance
 
 - 送給樓層的是**動作**，不是按鍵。
 - 動作識別碼和事件格式沿用共用桌面輸入模組。細節見[桌面輸入 README](../desktop-input/README.md)，這裡不另外定義。
-- 摘要：方向、跳、下降按下時送 `start`，受理後放開送 `stop`。普攻、劍技預設送 `fire`。
+- 摘要：方向、跳、下降按下送 `start`。已受理的 `start` 或 `hold` 在放開或取消時都可能收到 `stop`。鍵鼠直接送出的取消 `stop` 帶 `cancelled: true`，觸控介面送出的 `stop` 沒有這個欄位。`stop` 不一定代表做完，樓層不要把每一個 `stop` 都當成做完。普攻、劍技預設送 `fire`。
 - 每個動作帶兩個欄位（草案）：`source` 是 `'desktop'` 或 `'touch'`；`pointerLocked` 是桌面上滑鼠有沒有鎖在畫布裡。觸控的 `pointerLocked` 一律是 `false`。
 - 桌面上滑鼠沒鎖的時候，移動滑鼠也會收到 `camera.look`。樓層應該只在觸控，或滑鼠鎖著的時候轉視角，其他情況忽略。例子：
 
@@ -168,7 +170,7 @@ const options = {
 
 - 回傳的解除函式上另外有 `tick()`。樓層要在每一幀呼叫一次，按住和長按的判定靠它。漏叫的話，觸控介面上的互動提示不會出現。
 - `dispatch(event)` 同步回傳 `'accepted'`（樓層處理了）、`'rejected'`（這次不處理）或 `'unsupported'`（樓層沒有這個動作），每一次都要回傳這三者之一。忘了 `return` 或回傳別的值，主程式當成 `'rejected'`，並記下說明。`dispatch` 不能是 `async` 函式。回傳 Promise 時，主程式照「回傳別的值」處理，並替那個 Promise 接上拒絕的處理：它之後被拒絕時，主程式在 console 記下錯誤（寫出樓層和動作），不會變成沒有人處理的拒絕。
-- `dispatch`、`reset`、`present`、`getInteractTarget` 丟出錯誤，只影響那一下：主程式記下錯誤，之後照常。`ui.back` 的處理丟錯或回傳不合格的值，當成樓層沒有處理，Esc 照樣開得了系統選單。主程式會減少短時間內重複記錄的錯誤訊息。樓層有提供可呼叫的 `reset` 時，`dispatch` 出錯會請它清掉按住狀態。這次重設中再觸發的輸入錯誤不會遞迴呼叫 `reset`。有按住類動作（`phase` 是 `start` 或 `hold`）的樓層要實作可重複呼叫的 `reset`。若只有樓層收到出錯重設，共用輸入仍保留原狀態：動作已受理、未被整體重設或中斷，正常結束時才會送 `stop`；可長按的鍵若仍符合觸發條件，仍可能送 `hold`（例如按住 Shift 不到 180 毫秒時出錯，到了門檻仍可能送 `hold`；180 毫秒是 Shift 的判定門檻）。沒給 `reset` 時，樓層自行記下的按住狀態可能殘留，主程式不補送 `stop`。錯誤訊息會寫出樓層、動作和階段。
+- `dispatch`、`reset`、`present`、`getInteractTarget` 丟出錯誤，只影響那一下：主程式記下錯誤，之後照常。`ui.back` 的處理丟錯或回傳不合格的值，當成樓層沒有處理，Esc 照樣開得了系統選單。主程式會減少短時間內重複記錄的錯誤訊息。樓層有提供可呼叫的 `reset` 時，`dispatch` 出錯會請它清掉按住狀態。這次重設中再觸發的輸入錯誤不會遞迴呼叫 `reset`。有按住類動作（`phase` 是 `start` 或 `hold`）的樓層要實作可重複呼叫的 `reset`。只有樓層收到出錯重設時，共用輸入仍保留原狀態。已受理的按住動作之後仍可能收到 `stop`。同一動作合併多個來源時，放開其中一個未必會結束動作。整體重設時不要等 `stop` 才清理。可長按的鍵若仍符合觸發條件，仍可能送 `hold`（例如按住 Shift 不到 180 毫秒時出錯，到了門檻仍可能送 `hold`；180 毫秒是 Shift 的判定門檻）。沒給 `reset` 時，樓層自行記下的按住狀態可能殘留，主程式不補送 `stop`。錯誤訊息會寫出樓層、動作和階段。
 - 這四個函式只在呼叫 `bindCanvas` 的那一刻讀一次，之後用讀到的那一份；綁定之後才換掉物件上的屬性不會生效。它們是被單獨呼叫的，不要靠 `this`。`dispatch` 沒給、不是函式或讀取時丟錯：主程式記一次錯，這次綁定的每個輸入都當成沒有處理。另外三個給了卻不是函式或讀取丟錯：記一次警告，當成沒給。
 - 整個頁面同時只能綁一個畫布。解除前再呼叫 `bindCanvas`（換一個畫布也一樣），會丟出「Desktop input already mounted」。
 - 選單、登入、換層持有焦點時，主程式不送動作給樓層。樓層不用自己判斷。
@@ -183,7 +185,8 @@ const options = {
 
 ### 4.2 `frame`
 
-- `frame.onFrame(fn)`：`fn` 是函式，必填。每一幀呼叫 `fn(dt, t)`：`dt` 是距離上一幀的秒數，上限 0.1；`t` 是瀏覽器給的時間戳，單位是毫秒。回傳解除函式，要交給 `scope.defer`。
+- `frame.onFrame(fn)`：`fn` 是函式，必填。每一幀呼叫 `fn(dt, t)`：`dt` 是距離上一幀的秒數，上限 0.05（實際經過的時間更久，也只給 0.05）；`t` 是瀏覽器給的時間戳，單位是毫秒。回傳解除函式，要交給 `scope.defer`。
+- `onFrame` 給的是每一幀實際經過的時間（有上限），不是固定步長；固定步長的物理由樓層自己做。分頁從隱藏切回來時重新起算：收到切回來的通知之後，第一幀的 `dt` 是 0。瀏覽器如果在通知之前就先送出幀，那些幀照常算，各不超過 0.05。
 - `fn` 丟出錯誤時，主程式會移除這個訂閱並記一筆錯誤。其他訂閱照常執行。
 - 樓層模組用這個，不要自己開畫面更新迴圈。嵌入的舊頁除外。
 
@@ -334,7 +337,7 @@ session.playerId 已實作。
 - 樓層模組沒有 `mount` 函式時，掛載失敗，訊息是「這個場景的模組沒有 mount 函式」。`mount()` 回傳的不是物件時，訊息會寫出回傳的是什麼（函式、數字、字串等）。
 - **失敗的場景**：只要場景已經掛載成功（有 `unmount`），之後的步驟失敗（寫安全點失敗、提交丟出錯誤、掛載途中被取代後才回來），主程式都先撤銷它的存檔授權、送出取消訊號，再呼叫一次 `unmount()`，而且只呼叫一次。呼叫的時候，它手上的服務已經失效：`save.request` 回 `revoked`，`travel.request` 回 `false`，`ui.toast`、`ui.splash`、`frame.onFrame`、`input.bindCanvas`、`settings.onChange` 都沒有作用，取消訊號已經中止。`unmount()` 會被等到，換層才會繼續。
 - 被接手的場景會正常收到 `unmount()`，但不會收到 `focus()`。所以樓主要知道：`mount` 成功之後一定會收到 `unmount`，但不一定會收到 `focus`。
-- 存檔裡的 `progression.current_floor` 記目前的樓層。場景 ID 和安全點（登錄的安全點）記在該層世界資料的 `shell` 底下，也就是 `floor<樓層>_world.shell.scene` 和 `floor<樓層>_world.shell.safe_point`。例如第 80 層的小院，`floor080_world.shell.scene` 是 `yard`，`floor080_world.shell.safe_point` 是 `yard-gate`。這是暫時的位置；共用存檔有正式欄位之後會再換。
+- 存檔裡的 `progression.current_floor` 記目前的樓層。主程式成功提交換層進度時，把樓層、場景 ID 和安全點（登錄的安全點）記在共用存檔的全域欄位 `progression.resume`，格式是 `{ floor, scene, safe_point }`。例如第 80 層的小院是 `{ floor: 80, scene: 'yard', safe_point: 'yard-gate' }`。這個欄位只有一格，只記最後換進去的那一層：換到別層，它就換成那一層的位置。嵌入舊頁回報只供檢視而進場時不提交，這個欄位不變。主程式不再寫樓層私有的 `floor<樓層>_world`，所以樓層整包覆寫自己的世界資料，不會洗掉它。**主程式現在還不會讀這個欄位來決定進哪個場景**：網址沒有指定場景時，仍然進這一層描述檔的預設入口（`entry`）；讀取是還沒做的功能，樓層不要假設重新進來會回到上次的場景。以前版本寫在 `floor<樓層>_world.shell` 的值不再更新，主程式也不讀、不清；樓層不要依賴它。
 - `window.__shell.travel(floor, scene)` 是測試用的入口，回傳 Promise，要 `await` 才拿得到結果：要求的目的地掛載和提交都成功才是 `true`；之後被後面的請求接手拆掉，也算。嵌入舊頁回報 `view-only` 而進場時，沒有提交，也回 `true`。失敗後回到上一個場景也算 `false`。
 - `window.__shell.travel` 只吃兩個參數（樓層、場景），多的忽略。這裡說的「任何參數」指的就是這兩個：任何值都回 `true` 或 `false`，不會被拒絕。不認得的樓層或場景回 `false`，畫面提示「這個目的地還沒登錄」，`window.__shell.lastTravel` 記 `unknown-destination`。目的地的文字最長 40 字（超過的截掉，後面加「…」），轉不成文字的記「（無法顯示）」。
 - 不要寫 `if (window.__shell.travel(...))`：Promise 永遠是真的，要 `await`。樓層在場景裡用的是 `services.travel.request`，它馬上回布林，只代表有沒有受理（見第 4.5 節）。
@@ -345,18 +348,23 @@ session.playerId 已實作。
 
 草案，尚未定案。解讀開關的函式已經有了；主程式還沒有掛任何這類共用系統，所以開關現在沒有實際作用。
 
-- 接入主程式的樓層，清單上不畫 3D 的共用系統預設都接上。清單上的才由開關控制。
-- 沒寫 `shared`，就是清單上的全部接上。
-- `shared: { "quest-log": false, "shop": false }`：關掉列出的項目。鍵名用 `docs/shared/` 底下的目錄名。不認得的名稱會忽略，主控台會記一筆警告（同一層同一句只記一次），多半是打錯字。值不是布林的，描述檔不通過。
+- 共用系統分三類（草案）：
+  1. 主程式的基礎設施（登入、輸入、畫面更新、系統選單、存檔、換層、設定）：由主程式負責，不在開關裡。
+  2. 清單上不畫 3D 的玩法和資料型系統：樓層有放對應的資料才接上，沒有資料就不接。清單上的才由開關控制。
+  3. 會畫 3D 的系統：主程式不掛，樓層照自己的方式接。
+- 沒寫 `shared`，就是清單上的項目一個都沒關。
+- 系統選單是固定的那幾頁，每一層都一樣。樓層自己的商店、鍛造、擺攤從哪裡進去、長什麼樣子由樓層決定，不佔選單的頁籤。共用的 `shop`、`forge`、`stall` 提供玩法邏輯，不含畫面。入口和畫面由樓層自己做。
+- `shared: { "quest-log": false, "shop": false }`：關掉列出的項目。鍵名用下面清單上的名稱；多半就是 `docs/shared/` 底下的目錄名，例外是 `waystone-travel`（目錄是 `docs/shared/travel/`）。不認得的名稱會忽略，主控台會記一筆警告（同一層同一句只記一次），多半是打錯字。值不是布林的，描述檔不通過。
 - `shared: false`：全部不接，樓層照自己的做法。
-- 關掉的項目，主程式要收起選單和 HUD 上對應的入口，不能留下按了沒反應的按鈕。
+- 之後主程式替樓層接上清單上的系統時，關掉的項目不能留下按了沒反應的入口。系統選單固定的那幾頁不看這些開關。
 - `docs/shared/` 新增目錄時，主程式不會掛載它，直到有人把它加進 `descriptor.js` 的清單。主程式的測試對沒有分類的目錄只印一行提醒，不會失敗；改主程式的人送出前可以設 `SHELL_STRICT_SHARED_DIRS=1` 做嚴格檢查。
-- 登入、選單、輸入、換層、存檔不算在開關裡，它們由 `required` 和 `optional` 決定。
-- 現在主程式還沒有掛任何這類共用系統，所以這一節只定格式。
+- 登入、選單、輸入、換層、存檔不算在開關裡；`required` 和 `optional` 用來聲明服務需求。
+- 主程式尚未依開關自動掛載清單上的系統（任務頁和地圖頁已直接呼叫唯讀的模組，不看開關），所以這一節只定格式。
 - 會畫 3D 的共用系統（天空、近景天氣、角色、模型載入、描邊、動漫光影材質、劍光、城鎮人群、水面、合照）主程式不掛，不在開關裡。完整的名單和每一項的原因寫在 `descriptor.js` 的 `NOT_MOUNTED`。
-- 目前的共用系統清單（照程式的 `SHARED_SYSTEMS`，順序相同）：`quest-log`、`exploration`、`interact`、`stats`、`status`、`shop`、`forge`、`stall`、`life-skills`、`puzzles`、`minigames`、`audio`、`travel`、`burst`。
+- 目前的共用系統清單（照程式的 `SHARED_SYSTEMS`，順序相同）：`quest-log`、`exploration`、`interact`、`stats`、`status`、`shop`、`forge`、`stall`、`life-skills`、`puzzles`、`minigames`、`audio`、`waystone-travel`、`burst`。
 - 鏡頭（`camera`）、打擊感（`feel`）、動態解析度（`dynres`）不在清單裡。它們由樓層自己套用到自己的鏡頭和繪圖，不受開關控制。
-- 注意：清單裡的 `travel` 是路石快捷傳送（`docs/shared/travel/`）的開關。它和主程式的 `travel` 服務（換層）是兩回事。
+- 注意：清單裡的 `waystone-travel` 是路石快捷傳送（`docs/shared/travel/`）的開關，名字和目錄名不同，對照表是 `descriptor.js` 的 `SHARED_DIR_NAMES`。它和主程式的 `travel` 服務（換層）是兩回事，所以改了名字。
+- 描述檔的 `shared` 還寫舊名字 `travel`（例如 `shared: { travel: false }`）時，主程式認得，當成寫了 `waystone-travel`，並在描述檔的警告裡提醒已經改名。同時寫了新舊兩個名字而且值不同，以 `waystone-travel` 為準。請改寫新名字。交給場景的 `context.shared` 裡只有 `waystone-travel`，沒有 `travel`；場景要讀新名字。
 - 清單裡的 `burst` 是大招出手前的特寫和喊招（`docs/shared/burst/`）。
 
 ## 7. 嵌入舊頁
@@ -577,7 +585,9 @@ window.addEventListener('message', (event) => {
 | `session.playerId`（本機記住的玩家名稱） | 已實作 |
 | `audioVolume` | 已拿掉。讀取拿到 `undefined`，寫入回傳 `false` |
 | 系統選單（設定頁、操作手冊、返回百層觀測塔、調整觸控按鍵位置） | 已實作。「觀測工具」還沒有功能，先藏起來 |
-| 換層失敗的處理、`window.__shell.travel` 的回傳值、`lastTravel`、場景和安全點記在該層世界資料的 `shell` 底下（暫時） | 已實作 |
+| 換層失敗的處理、`window.__shell.travel` 的回傳值、`lastTravel` | 已實作 |
+| 成功提交換層進度時把樓層、場景和安全點記在共用存檔的 `progression.resume` | 已實作，只寫（見第 5 節） |
+| 開機時讀續玩位置，沒指定場景時進上次的場景 | 尚未實作。目前沒指定場景一律進描述檔的 `entry` |
 | 嵌入舊頁的 `status`、`failedWhen`、`readyTimeoutMs`、`view-only`、卸載時暫停 `audio` 和 `video`（只限掛在子頁文件上的元素） | 已實作 |
 | 描述檔的 quests、zones | 草案。檢查已實作（quests 只查外形，細部格式由任務頁檢查）；任務頁和地圖頁已接進選單 |
 | 觸控的動作 | 已實作 |

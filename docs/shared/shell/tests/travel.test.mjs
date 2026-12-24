@@ -48,13 +48,13 @@ function fakeBackend() {
   return a;
 }
 
-// 換層提交寫在目前所在樓層的世界資料裡
-const shellOf = (doc) => doc?.[`floor${String(doc.progression.current_floor).padStart(3, '0')}_world`]?.shell;
+// 換層提交寫在共用存檔的續玩位置
+const resumeOf = (doc) => doc?.progression?.resume; // 存檔裡的續玩位置：{ floor, scene, safe_point }
 // 測試結束時關掉所有存檔服務，BroadcastChannel 不關會讓程序不結束
 const services = [];
 after(() => { for (const s of services) s.close(); });
 
-const sceneInDoc = (doc) => shellOf(doc)?.scene;
+const sceneInDoc = (doc) => resumeOf(doc)?.scene;
 const failFor = (backend, sceneId) => {
   backend.beforeWrite = (next) => { if (sceneInDoc(next) === sceneId) throw new Error('寫入失敗'); };
 };
@@ -331,14 +331,14 @@ test('連按：被取代的請求提交失敗時，不回退、不顯示錯誤',
   await assertNewerWins(w, c);
 });
 
-test('安全點：場景 ID 和登錄的安全點分開存', OPTS, async () => {
+test('續玩位置：樓層、場景 ID 和登錄的安全點分開存', OPTS, async () => {
   const w = makeWorld();
   await w.controller.travel(80, 'town');
   assert.equal(w.backend.doc.progression.current_floor, 80);
-  assert.deepEqual(shellOf(w.backend.doc), { scene: 'town', safe_point: 'gate' });
+  assert.deepEqual(resumeOf(w.backend.doc), { floor: 80, scene: 'town', safe_point: 'gate' });
   await w.controller.travel(80, 'arena');
   assert.equal(w.backend.doc.progression.current_floor, 80);
-  assert.deepEqual(shellOf(w.backend.doc), { scene: 'arena', safe_point: 'entrance' });
+  assert.deepEqual(resumeOf(w.backend.doc), { floor: 80, scene: 'arena', safe_point: 'entrance' });
 });
 
 test('commitTravel：回報結果，失敗不拖累後面排隊的請求', OPTS, async () => {
@@ -584,6 +584,29 @@ test('檢查通過：共用系統開關的結果放進 context.shared', OPTS, as
   assert.equal(w.stats.town.shared['quest-log'], true);
 });
 
+test('描述檔新舊名字都關掉（含新名字列舉不到的寫法）：場景拿到的 waystone-travel 是 false，沒有 travel', OPTS, async () => {
+  for (const shared of [
+    { travel: false, 'waystone-travel': false },
+    Object.defineProperty({ travel: false }, 'waystone-travel', { value: false }),
+  ]) {
+    const w = checkedWorld();
+    w.FLOORS[80].shared = shared;
+    assert.equal(await w.controller.travel(80, 'town'), true);
+    assert.equal(w.stats.town.shared['waystone-travel'], false);
+    assert.ok(!Object.hasOwn(w.stats.town.shared, 'travel'));
+  }
+});
+
+test('一次換層掛載裡 shared 只解讀一次：每次讀到的值不同時，場景拿到的是第一次讀到的', OPTS, async () => {
+  let reads = 0;
+  const w = checkedWorld();
+  w.FLOORS[80].shared = { travel: false, get 'waystone-travel'() { reads += 1; return reads > 1; } };
+  assert.equal(await w.controller.travel(80, 'town'), true);
+  assert.equal(reads, 1);
+  assert.equal(w.stats.town.shared['waystone-travel'], false);
+  assert.ok(!Object.hasOwn(w.stats.town.shared, 'travel'));
+});
+
 test('檢查用的是傳入的服務清單', OPTS, async () => {
   const w = checkedWorld({ availableServices: ['input'] });
   assert.equal(await w.controller.travel(80, 'town'), false);
@@ -607,7 +630,7 @@ test('view-only：照常進場，但不提交、不更新最後成功的場景',
   assert.equal(await w.controller.travel(80, 'arena'), true);
   assert.equal(w.where(), '80/arena');
   assert.equal(w.lastGood(), '80/town');
-  assert.equal(shellOf(w.backend.doc).scene, 'town');
+  assert.equal(resumeOf(w.backend.doc).scene, 'town');
   assert.equal(w.env.urls.at(-1), '80/arena');
   assert.equal(w.env.titles.length, 2);
   assert.equal(w.input.owner, 'scene');
@@ -656,7 +679,7 @@ test('status 是 ready：照常提交，不提示', OPTS, async () => {
   w.stats.arena.status = 'ready';
   await w.controller.travel(80, 'arena');
   assert.equal(w.lastGood(), '80/arena');
-  assert.equal(shellOf(w.backend.doc).scene, 'arena');
+  assert.equal(resumeOf(w.backend.doc).scene, 'arena');
   assert.deepEqual(w.ui.toasts, []);
   assert.deepEqual(w.controller.lastTravel, { to: '80/arena', status: 'ok' });
 });
@@ -1797,7 +1820,7 @@ test('ui.splash：另一次掛載有自己的警告次數', OPTS, async () => {
 
 // ── 寫安全點是不能回頭的點 ──
 
-const savedScene = (w) => shellOf(w.backend.doc)?.scene;
+const savedScene = (w) => resumeOf(w.backend.doc)?.scene;
 
 // A 已進場；B（arena）掛載完、寫安全點卡住；這時又要去 C（dock），C 在等 B 的結果
 async function overlapAtCommit(w, beforeC) {

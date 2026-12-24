@@ -768,12 +768,12 @@ test('README 系統選單那一段寫出設定頁會標出這一層沒有用到�
 
 // ---- 存檔位置、矮畫面的結果顯示 ----
 
-test('存檔的場景和安全點不再寫成 progression.scene、progression.safe_point，改寫在該層世界資料的 shell 底下，並寫明是暫時的', () => {
+test('存檔的場景和安全點不寫成 progression.scene、progression.safe_point，記在全域的 progression.resume，不再說放在世界資料底下', () => {
   assert.ok(!doc.includes('`progression.scene`'), 'INTERFACE 還寫著 progression.scene');
   assert.ok(!doc.includes('`progression.safe_point`'), 'INTERFACE 還寫著 progression.safe_point');
   const s = sec('## 5. 換層', '## 6.');
-  assert.ok(s.includes('世界資料') && s.includes('`shell`'), '§5 沒有寫場景和安全點放在該層世界資料的 shell 底下');
-  assert.ok(s.includes('暫時'), '§5 沒有寫這是暫時的位置');
+  assert.ok(s.includes('`progression.resume`'), '§5 沒有寫場景和安全點記在 progression.resume');
+  assert.ok(!s.includes('`floor080_world.shell'), '§5 還寫著第 80 層的世界資料底下有 shell');
 });
 
 test('README 寫頁尾藏起來時結果改顯示在狀態列（內容區前面），不再寫看不到結果', () => {
@@ -813,7 +813,7 @@ test('§5 分開寫寫入之前、寫入中（寫成功、寫失敗）的差別�
   assert.ok(row && row.includes('寫入之前'), '§5 的「被更新的請求取代」那一列沒有限定在寫入之前');
 });
 
-test('文件寫的存檔欄位路徑（第 80 層的例子），和換層提交實際寫進記憶體後端的一致', async () => {
+test('文件寫的續玩位置欄位和例子（第 80 層的小院），和換層提交實際寫進記憶體後端的一致', async () => {
   const { createSaveService } = await import('../services/save.js');
   const { memoryAdapter } = await import('../../aincrad-save/save.js');
   const adapter = memoryAdapter();
@@ -822,14 +822,46 @@ test('文件寫的存檔欄位路徑（第 80 層的例子），和換層提交�
     assert.deepEqual(await save.commitTravel(80, 'yard', 'yard-gate'), { ok: true });
     const stored = JSON.parse(adapter.map.get('main'));
     assert.equal(stored.progression.current_floor, 80);
-    assert.equal(stored.floor080_world.shell.scene, 'yard');
-    assert.equal(stored.floor080_world.shell.safe_point, 'yard-gate');
+    assert.deepEqual(stored.progression.resume, { floor: 80, scene: 'yard', safe_point: 'yard-gate' });
+    assert.equal(stored.floor080_world, undefined);
   } finally {
     save.close?.();
   }
   const s = sec('## 5. 換層', '## 6.');
-  assert.ok(s.includes('`floor080_world.shell.scene`') && s.includes('`floor080_world.shell.safe_point`'), '§5 沒有寫第 80 層確切的欄位路徑');
-  assert.ok(s.includes('`yard`') && s.includes('`yard-gate`'), '§5 的例子沒有寫小院和它的安全點');
+  assert.ok(s.includes('`progression.resume`'), '§5 沒有寫 progression.resume');
+  assert.ok(s.includes("`{ floor: 80, scene: 'yard', safe_point: 'yard-gate' }`"), '§5 的例子沒有寫第 80 層小院的完整內容');
+});
+
+test('§5 寫明續玩位置只有一格、主程式還不會讀它、舊的 world.shell 不再更新也不讀不清', () => {
+  const s = sec('## 5. 換層', '## 6.');
+  const line = s.split('\n').find((l) => l.includes('`progression.resume`'));
+  assert.ok(line, '§5 沒有講 progression.resume 的那一條');
+  for (const word of ['只有一格', '不再寫樓層私有的', '還不會讀', '預設入口', '不再更新', '不讀', '不清']) {
+    assert.ok(line.includes(word), `§5 續玩位置那一條沒有「${word}」`);
+  }
+  assert.ok(line.includes('`floor<樓層>_world.shell`'), '§5 沒有寫舊版的欄位路徑');
+  assert.ok(!line.includes('暫時的位置'), '§5 還寫著「暫時的位置」');
+});
+
+test('INTERFACE 整份不再說場景和安全點放在世界資料的 shell 底下；實作狀態表寫 progression.resume 只寫、讀取還沒做', () => {
+  assert.ok(!/世界資料的 `shell` 底下/.test(doc), 'INTERFACE 還寫著場景和安全點放在世界資料的 shell 底下');
+  const rows = doc.split('\n').filter((l) => l.startsWith('|'));
+  const written = rows.find((l) => l.includes('`progression.resume`'));
+  assert.ok(written, '實作狀態表沒有 progression.resume 那一列');
+  assert.ok(written.includes('已實作') && written.includes('只寫'), '實作狀態表沒有寫 progression.resume 目前只寫');
+  const read = rows.find((l) => l.includes('續玩位置') && l.includes('尚未實作'));
+  assert.ok(read, '實作狀態表沒有把「開機時讀續玩位置」列成尚未實作');
+});
+
+test('README 的存檔服務那一列：續玩位置記在 progression.resume、目前只寫，兩份文件都不再說放在世界資料的 shell 底下', () => {
+  for (const [name, text] of [['INTERFACE', doc], ['README', readme]]) {
+    assert.ok(!/世界資料的 `shell` 底下/.test(text), `${name} 還寫著場景和安全點放在世界資料的 shell 底下`);
+  }
+  const row = readme.split('\n').find((l) => l.startsWith('|') && l.includes('`services/save.js`'));
+  assert.ok(row, 'README 沒有 services/save.js 那一列');
+  assert.ok(row.includes('`progression.resume`'), 'README 的 services/save.js 那一列沒有寫 progression.resume');
+  assert.ok(row.includes('還不會讀'), 'README 的 services/save.js 那一列沒有寫主程式還不會讀續玩位置');
+  assert.ok(!row.includes('暫時的做法'), 'README 的 services/save.js 那一列還寫著暫時的做法');
 });
 
 test('INTERFACE 和 README 都不再寫 progression.scene、progression.safe_point', () => {
@@ -1068,4 +1100,51 @@ test('§8 實作狀態表有 legacy_skip_login 的草案列', () => {
 test('README 的 boot-login.js 那一列寫出登入出錯時單層網址套用樓層宣告的參數', () => {
   const row = readme.split('\n').find((l) => l.startsWith('|') && l.includes('`boot-login.js`'));
   assert.ok(row && row.includes('legacy_skip_login'), 'README 沒有寫 legacy_skip_login');
+});
+
+test('frame.onFrame：dt 上限寫 0.05，不再寫 0.1；說明給的是實際經過的時間、固定步長由樓層自己做', () => {
+  const part = section('### 4.2 `frame`', '### 4.3');
+  assert.ok(part.includes('0.05'), '§4.2 沒有寫 0.05');
+  assert.ok(!part.includes('0.1'), '§4.2 還有 0.1');
+  assert.match(part, /實際經過的時間/);
+  assert.match(part, /固定步長的物理由樓層自己做/);
+});
+
+test('描述檔的 title_en：樓層和場景各有一列，寫明選填、主程式現在還沒有拿它顯示任何東西', () => {
+  const part = section('## 2. 樓層描述檔', '## 3.');
+  const floorRow = part.split('\n').find((l) => l.startsWith('| `title_en`'));
+  const sceneLine = part.split('\n').find((l) => l.trim().startsWith('- `title_en`'));
+  for (const [label, line] of [['樓層', floorRow], ['場景', sceneLine]]) {
+    assert.ok(line, `§2 沒有${label}層級的 title_en`);
+    assert.match(line, /還沒有拿它顯示任何東西/, `${label}的 title_en 沒寫還沒有用來顯示`);
+    assert.match(line, /非空字串/, `${label}的 title_en 沒寫格式`);
+  }
+  assert.match(floorRow, /\|\s*否\s*\|/, '樓層的 title_en 要標選填');
+  assert.match(sceneLine, /選用/, '場景的 title_en 要標選用');
+});
+
+test('INTERFACE 第 6 節：路石快捷傳送的清單名稱是 waystone-travel，對照表在 SHARED_DIR_NAMES，舊名字 travel 還認得並提醒', () => {
+  const section = doc.slice(doc.indexOf('## 6.'), doc.indexOf('## 7.'));
+  assert.ok(section.includes('`waystone-travel`'), '沒寫新名字');
+  assert.ok(section.includes('SHARED_DIR_NAMES'), '沒寫對照表');
+  const old = section.split('\n').find((l) => l.includes('舊名字') && l.includes('`travel`'));
+  assert.ok(old, '沒寫舊名字 travel');
+  assert.match(old, /認得/);
+  assert.match(old, /提醒/);
+});
+
+test('共用系統分三類：玩法和資料型的要樓層有放資料才接上；系統選單是固定的那幾頁，樓層的商店不佔頁籤', () => {
+  const doc = readFileSync(new URL('../INTERFACE.md', import.meta.url), 'utf8');
+  assert.ok(doc.includes('樓層有放對應的資料才接上'), '沒有寫玩法和資料型系統要樓層有放資料才接上');
+  assert.ok(!doc.includes('預設都接上') && !doc.includes('就是清單上的全部接上'), '還留著「預設都接上」的舊說法');
+  assert.ok(doc.includes('系統選單是固定的那幾頁，每一層都一樣。'), '沒有寫系統選單是固定的那幾頁');
+  assert.ok(doc.includes('不佔選單的頁籤') && doc.includes('提供玩法邏輯，不含畫面。入口和畫面由樓層自己做。'), '沒有寫樓層的商店不佔頁籤、共用模組不含畫面');
+});
+
+test('切回分頁時 dt 怎麼重新起算寫了；改名之後 context.shared 只有新名字也寫了', () => {
+  const doc = readFileSync(new URL('../INTERFACE.md', import.meta.url), 'utf8');
+  assert.ok(doc.includes('收到切回來的通知之後，第一幀的 `dt` 是 0。瀏覽器如果在通知之前就先送出幀，那些幀照常算，各不超過 0.05。'), '沒有寫通知之前先送出幀的情況');
+  assert.ok(!doc.includes('不保證把隱藏期間算進去'), '還留著舊的說法');
+  assert.ok(doc.includes('交給場景的 `context.shared` 裡只有 `waystone-travel`，沒有 `travel`'), '沒有寫 context.shared 只有新名字');
+  assert.ok(doc.includes('系統選單固定的那幾頁不看這些開關'), '沒有寫固定的選單頁不看開關');
 });
