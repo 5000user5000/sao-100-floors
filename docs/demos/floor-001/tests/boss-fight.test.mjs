@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   AIM_LOCK, BODY, FLASH_LEAD, MINIONS, PARRY_TIME, PARRY_WINDOW, POSES, STRIKE,
-  aimAt, attackShape, chargeTouches, createDuelCamera, hitDelay, inShape, parryOpen, phaseData, pushOut,
+  aimAt, attackShape, chargeTouches, createDuelCamera, hitDelay, inShape, parryOpen, phaseData, pushOut, waveHits,
 } from '../boss-fight.js';
 
 const KINDS = ['cleave', 'charge', 'slam'];
@@ -99,4 +99,13 @@ test('the camera does not jump when the hero runs around the boss or along the w
 
 test('the two sentinels stand where they can block', () => {
   for (const m of MINIONS) assert.ok(Math.hypot(m.x, m.z) < 20);
+});
+
+test('the shock wave never hurts outside its outer ring, at any step size', () => {
+  const maxR = attackShape('slam', 1).wave;
+  for (const rate of [24, 30, 60, 144]) {
+    const hurts = (d) => { for (let r = 0; r < maxR;) if (waveHits(r += 12.5 / rate, maxR, d)) return true; return false; };
+    for (const d of [0.5, 5, maxR - 0.05]) assert.ok(hurts(d), `${rate}/s: ${d} m is inside`);
+    for (const d of [maxR + 0.05, maxR + 1.1]) assert.ok(!hurts(d), `${rate}/s: ${d} m is outside`);
+  }
 });

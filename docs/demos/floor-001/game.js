@@ -3,9 +3,9 @@ import { mountBar, lessons, readSlot } from './palette.js?v=2';
 import { skillLight } from './skill-light.js?v=2';
 import { chime } from './controls.js?v=3';
 import {
-  AIM_LOCK, BODY, BREATHER, HIT_AT, MINIONS, PARRY_TIME, PARRY_WINDOW, POSES, STRIKE,
-  attackShape, chargeTouches, createDuelCamera, inShape, parryOpen, phaseData, pushOut
-} from './boss-fight.js?v=1';
+  AIM_LOCK, BODY, BREATHER, DAIS, HIT_AT, MINIONS, PARRY_TIME, PARRY_WINDOW, POSES, STRIKE,
+  attackShape, chargeTouches, createDuelCamera, inShape, parryOpen, phaseData, pushOut, waveHits
+} from './boss-fight.js?v=2';
 /**
  * SAO 100 Floors — Floor 001 Playable 3D Vertical Slice Engine (Cathedral PBR Edition)
  * Encounter: Illfang the Kobold Lord (Moonlit Gothic Labyrinth Boss Rotunda)
@@ -1227,19 +1227,23 @@ export class Floor001SliceGame {
   // 地面標示：扇形、直線道、圓形。只用一塊平面，由著色器畫出範圍、亮邊與進度，
   // 紅色內層填滿時就會命中，金色代表現在可以彈反。
   _initTelegraph() {
-    this.telegraph = new THREE.Mesh(
+    const uniforms = {
+      kind: { value: 0 }, reach: { value: 1 }, wide: { value: 1 }, wave: { value: 0 },
+      progress: { value: 0 }, gold: { value: 0 }
+    };
+    // surface：這塊平面只畫在哪個圓台上，半徑 0 是整片地板
+    const layer = (surface) => new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, side: THREE.DoubleSide,
-        uniforms: {
-          kind: { value: 0 }, reach: { value: 1 }, wide: { value: 1 }, wave: { value: 0 },
-          progress: { value: 0 }, gold: { value: 0 }
-        },
-        vertexShader: `varying vec2 at;
-          void main() { vec4 w = modelMatrix * vec4(position, 1.); at = position.xz * vec2(length(modelMatrix[0].xyz), length(modelMatrix[2].xyz)); gl_Position = projectionMatrix * viewMatrix * w; }`,
-        fragmentShader: `varying vec2 at;
+        uniforms: { ...uniforms, surface: { value: surface } },
+        vertexShader: `varying vec2 at, ground;
+          void main() { vec4 w = modelMatrix * vec4(position, 1.); ground = w.xz; at = position.xz * vec2(length(modelMatrix[0].xyz), length(modelMatrix[2].xyz)); gl_Position = projectionMatrix * viewMatrix * w; }`,
+        fragmentShader: `varying vec2 at, ground;
+          uniform vec3 surface;
           uniform int kind; uniform float reach, wide, wave, progress, gold;
           void main() {
+            if (surface.z > 0. && distance(ground, surface.xy) > surface.z) discard;
             float r = length(at), inside = reach - r, along = r / reach;   // inside：到邊界的公尺數
             if (kind == 0) inside = min(inside, abs(atan(at.x, at.y)) < wide ? r * sin(min(wide - abs(atan(at.x, at.y)), 1.57)) : -1.);
             if (kind == 1) { inside = min(wide - abs(at.x), min(at.y, reach - at.y)); along = at.y / reach; }
@@ -1255,6 +1259,13 @@ export class Floor001SliceGame {
           }`
       })
     );
+    this.telegraph = layer(new THREE.Vector3());
+    for (const d of DAIS) {
+      const top = layer(new THREE.Vector3(d.x, d.z, d.r));
+      top.position.y = d.y - 0.02;   // 地板那塊在 0.05，檯面這塊在檯面上 0.03
+      top.renderOrder = 1;
+      this.telegraph.add(top);
+    }
     this.telegraph.renderOrder = 1;
     this.telegraph.visible = false;
     this.scene.add(this.telegraph);
@@ -1478,6 +1489,10 @@ export class Floor001SliceGame {
           nodRes.group.position.set(0, -0.72, 0);
           this.bossRig.nodachiGroup.add(nodRes.group);
         }
+        // 繞到 Boss 背後時他會擋在鏡頭與英雄之間，和柱子一樣用共用的透視處理
+        const mats = new Set();
+        pose.traverse(m => { if (m.isMesh) [m.material].flat().forEach(one => mats.add(one)); });
+        mats.forEach(one => this.sight.patch(one));
       }
 
       // 4. Twin Ruin Kobold Sentinel Honor Guards flanking Illfang's Dais (hulking 2.65m wolf-knights)
@@ -1544,7 +1559,7 @@ export class Floor001SliceGame {
     this._lastBossStepHalf = 0;
     this.portalGroup.visible = false;
     // 上一場的震波不可留到這一場，鎖定也要重新開啟
-    for (const sw of this.shockwaves) this.scene.remove(sw.mesh);
+    for (const sw of this.shockwaves) this._dropShockwave(sw);
     this.shockwaves.length = 0;
     this.keys = {};
     this.lockOn = true;
@@ -1694,7 +1709,7 @@ export class Floor001SliceGame {
   }
 
   _spawnSparks(x, y, z, hex, count = 24, speed = 7) {
-    const geo = new THREE.BoxGeometry(0.055, 0.055, 0.28);
+    const geo = this.sparkGeo ??= new THREE.BoxGeometry(0.055, 0.055, 0.28);   // 每次噴發共用
     const mat = new THREE.MeshBasicMaterial({ color: hex });
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(geo, mat);
@@ -1705,6 +1720,12 @@ export class Floor001SliceGame {
       this.scene.add(m);
       this.sparks.push({ mesh: m, vx: Math.cos(a) * sp, vy, vz: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.35 });
     }
+  }
+
+  _dropShockwave(sw) {
+    this.scene.remove(sw.mesh);
+    sw.mesh.geometry.dispose();
+    sw.mesh.material.dispose();
   }
 
   _spawnShockwave(x, z, hex, maxR = 9.5) {
@@ -1719,7 +1740,7 @@ export class Floor001SliceGame {
   }
 
   _spawnPolygonShatter(x, z) {
-    const shardGeo = new THREE.TetrahedronGeometry(0.22, 0);
+    const shardGeo = this.shardGeo ??= new THREE.TetrahedronGeometry(0.22, 0);
     for (let i = 0; i < 190; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: i % 3 === 0 ? 0xffffff : (i % 3 === 1 ? 0x6ce8ff : 0xf2dcac),
@@ -2107,6 +2128,7 @@ export class Floor001SliceGame {
     b.timer -= dt;
 
     const rules = phaseData(b.phase);
+    let lunge = null;   // 這一格往前衝的秒數，沒有出招時是 null
     if (b.state !== 'windup') this._hideTelegraph();
 
     if (b.state === 'stagger') {
@@ -2155,9 +2177,9 @@ export class Floor001SliceGame {
       this._showTelegraph(b, Math.max(0.02, progress), parryOpen(b.attackType, b.phase, pDist, b.timer));
       if (b.timer <= 0) {
         b.state = 'strike';
-        b.timer = STRIKE;
+        lunge = -b.timer;   // 這一格超出前搖的時間算進出招，畫面卡頓時命中才不會晚一格
+        b.timer += STRIKE;
         b.from = { x: b.x, z: b.z };
-        b.travelled = 0;
         if (b.attackType === 'charge') this.audio.playDodge();
         else this.audio.playSlash(true);
       }
@@ -2167,12 +2189,7 @@ export class Floor001SliceGame {
       this._poseBoss(b.attackType + 'Hit', 20, dt);
       let hit = false;
       if (b.attackType === 'charge') {
-        const step = rules.speed * dt;
-        b.x += Math.sin(b.yaw) * step;
-        b.z += Math.cos(b.yaw) * step;
-        b.travelled += step;
-        hit = !b.hitApplied && chargeTouches(shape, b.from, b.yaw, b.travelled, this.player);
-        if (hit) b.hitApplied = true;
+        lunge = Math.max(0, dt + Math.min(0, b.timer));
       } else if (!b.hitApplied && prog > HIT_AT) {
         b.hitApplied = true;
         if (b.attackType === 'slam') {
@@ -2196,8 +2213,21 @@ export class Floor001SliceGame {
       }
     }
 
+    const charging = lunge !== null && b.attackType === 'charge';
+    if (charging) {
+      b.x += Math.sin(b.yaw) * rules.speed * lunge;
+      b.z += Math.cos(b.yaw) * rules.speed * lunge;
+    }
     // 英雄擋得住 Boss：衝撞碰到人就停下，不會穿過去
     this._constrainToBodies(b, BODY.boss);
+    // 被護衛或柱子擋下時，只算真正前進的距離
+    if (charging && !b.hitApplied) {
+      const moved = (b.x - b.from.x) * Math.sin(b.yaw) + (b.z - b.from.z) * Math.cos(b.yaw);
+      if (chargeTouches(attackShape('charge', b.phase), b.from, b.yaw, moved, this.player)) {
+        b.hitApplied = true;
+        this._damagePlayer(b.phase === 2 ? 230 : 175);
+      }
+    }
     this.bossRig.root.position.set(b.x, 0, b.z);
     this.bossRig.root.rotation.y = b.yaw;
     // Breathing titan scale pulse & menacing aura flicker
@@ -2285,13 +2315,13 @@ export class Floor001SliceGame {
       sw.mesh.material.opacity = Math.max(0, 1 - sw.r / sw.maxR);
       if (!sw.hitPlayer) {
         const pd = Math.hypot(this.player.x - sw.mesh.position.x, this.player.z - sw.mesh.position.z);
-        if (Math.abs(pd - sw.r) < 1.1) {
+        if (waveHits(sw.r, sw.maxR, pd)) {
           sw.hitPlayer = true;
           this._damagePlayer(150);
         }
       }
       if (sw.r >= sw.maxR) {
-        this.scene.remove(sw.mesh);
+        this._dropShockwave(sw);
         this.shockwaves.splice(i, 1);
       }
     }

@@ -42,6 +42,12 @@ export function chargeTouches(shape, origin, yaw, travelled, p) {
   return inShape(shape, origin, yaw, p) && along <= travelled + CHARGE_FRONT;
 }
 
+// 震波推進到 r 時碰到離中心 distance 的人。畫出的外圈以外不受傷。
+export const waveHits = (r, maxR, distance) => distance <= maxR && Math.abs(distance - r) < 1.1;
+
+// 北側王座的兩層圓台（中心、半徑、檯面高度）。地面標示要在檯面上再畫一次才看得見。
+export const DAIS = [{ x: 0, z: -16.8, r: 5.55, y: 0.445 }, { x: 0, z: -17.3, r: 4.15, y: 0.885 }];
+
 // 前搖結束後多久命中。
 export function hitDelay(kind, phase, distance) {
   if (kind !== 'charge') return STRIKE * HIT_AT;
