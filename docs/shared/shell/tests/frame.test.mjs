@@ -270,3 +270,152 @@ test('在幀回呼裡解除別人：被解除的這一幀不再被叫，之後�
   assert.equal(errors.length, 0);
   assert.equal(pending.size, 1);
 });
+
+// ── 時間戳的邊界：交給訂閱者的 dt 一律是 0 到 0.05 之間的有限數字 ──
+
+const inRange = (dt) => Number.isFinite(dt) && dt >= 0 && dt <= 0.05;
+
+test('時間戳倒退：那一幀 dt 是 0；之後從倒退後的那一幀起算', (t) => {
+  const { frame, step } = setup(t);
+  const seen = [];
+  frame.onFrame((dt, time) => seen.push([dt, time]));
+  step(1000);
+  step(1016);
+  step(900);
+  step(916);
+  step(10000);
+  assert.deepEqual(seen.map(([, time]) => time), [1000, 1016, 900, 916, 10000], '第二個參數照原樣交出');
+  assert.equal(seen[2][0], 0, '倒退的那一幀');
+  assert.ok(Math.abs(seen[3][0] - 0.016) < 1e-9, `dt=${seen[3][0]}`);
+  assert.equal(seen[4][0], 0.05);
+  assert.ok(seen.every(([dt]) => inRange(dt)));
+});
+
+for (const [name, bad] of [['NaN', NaN], ['Infinity', Infinity], ['-Infinity', -Infinity], ['不是數字', '16'], ['undefined', undefined]]) {
+  test(`時間戳是 ${name}：那一幀 dt 是 0；下一幀從上一個正常的時間戳起算`, (t) => {
+    const { frame, step } = setup(t);
+    const seen = [];
+    frame.onFrame((dt, time) => seen.push([dt, time]));
+    step(1000);
+    step(1016);
+    step(bad);
+    step(1032);
+    step(5000);
+    assert.equal(seen[2][0], 0, '壞時間戳的那一幀');
+    assert.ok(Object.is(seen[2][1], bad), '第二個參數照原樣交出');
+    assert.ok(Math.abs(seen[3][0] - 0.016) < 1e-9, `dt=${seen[3][0]}`);
+    assert.equal(seen[4][0], 0.05);
+    assert.ok(seen.every(([dt]) => inRange(dt)));
+  });
+}
+
+test('連續兩個壞時間戳、Infinity 之後倒退：dt 仍然在 0 到 0.05 之間', (t) => {
+  const { frame, step } = setup(t);
+  const seen = [];
+  frame.onFrame((dt) => seen.push(dt));
+  step(1000);
+  step(NaN);
+  step(NaN);
+  step(Infinity);
+  step(500);
+  step(516);
+  assert.ok(seen.every(inRange), `dts=${seen}`);
+  assert.equal(seen[4], 0, '比上一個正常時間戳小');
+  assert.ok(Math.abs(seen[5] - 0.016) < 1e-9, `dt=${seen[5]}`);
+});
+
+test('第一幀就是壞時間戳：dt 是 0，不記成上一幀；下一個正常時間戳當第一幀', (t) => {
+  const { frame, step } = setup(t);
+  const seen = [];
+  frame.onFrame((dt) => seen.push(dt));
+  step(NaN);
+  step(7000);
+  step(7016);
+  assert.equal(seen[0], 0);
+  assert.equal(seen[1], 0);
+  assert.ok(Math.abs(seen[2] - 0.016) < 1e-9, `dt=${seen[2]}`);
+});
+
+test('第一幀的時間戳是 0、第二幀是 16：第二幀 dt 是 0.016', (t) => {
+  const { frame, step } = setup(t);
+  const seen = [];
+  frame.onFrame((dt) => seen.push(dt));
+  step(0);
+  step(16);
+  assert.equal(seen[0], 0);
+  assert.ok(Math.abs(seen[1] - 0.016) < 1e-9, `dt=${seen[1]}`);
+});
+
+test('時間戳 0 出現在切回分頁之後也一樣：下一幀照常算', (t) => {
+  const { frame, step, setHidden } = setup(t, { page: true });
+  const seen = [];
+  frame.onFrame((dt) => seen.push(dt));
+  step(5);
+  setHidden(false);
+  step(0);
+  step(16);
+  assert.equal(seen[1], 0, '切回來後的第一幀');
+  assert.ok(Math.abs(seen[2] - 0.016) < 1e-9, `dt=${seen[2]}`);
+});
+
+test('時間戳壞掉和切回分頁的通知交錯：dt 都在 0 到 0.05 之間，通知之後的第一個正常幀是 0', (t) => {
+  const { frame, step, setHidden } = setup(t, { page: true });
+  const seen = [];
+  frame.onFrame((dt) => seen.push(dt));
+  step(1000);
+  step(1016);
+  setHidden(true);
+  step(NaN);
+  setHidden(false);
+  step(Infinity);
+  step(30000);
+  step(30016);
+  assert.ok(seen.every(inRange), `dts=${seen}`);
+  assert.equal(seen[4], 0, '通知之後的第一個正常幀');
+  assert.ok(Math.abs(seen[5] - 0.016) < 1e-9, `dt=${seen[5]}`);
+});
+
+test('全部解除後重新訂閱，第一幀是壞時間戳：dt 是 0；之後正常', (t) => {
+  const { frame, step } = setup(t);
+  const off = frame.onFrame(() => {});
+  step(1000);
+  off();
+  const seen = [];
+  frame.onFrame((dt) => seen.push(dt));
+  step(NaN);
+  step(9000);
+  step(9016);
+  assert.ok(seen.every(inRange), `dts=${seen}`);
+  assert.equal(seen[1], 0);
+  assert.ok(Math.abs(seen[2] - 0.016) < 1e-9, `dt=${seen[2]}`);
+});
+
+test('註冊之後 document 被拿掉：切回來的通知不丟錯，仍然用註冊時的 document 判斷', (t) => {
+  const { frame, step, setHidden } = setup(t, { page: true });
+  const seen = [];
+  frame.onFrame((dt) => seen.push(dt));
+  step(1000);
+  step(1016);
+  delete globalThis.document;
+  assert.doesNotThrow(() => { setHidden(true); setHidden(false); });
+  step(30000);
+  step(30016);
+  assert.equal(seen[2], 0, '註冊時的 document 不是隱藏：照常重新起算');
+  assert.ok(Math.abs(seen[3] - 0.016) < 1e-9, `dt=${seen[3]}`);
+});
+
+test('註冊之後 document 被換成別的物件：看註冊時的那一個，不看新的', (t) => {
+  const { frame, step, setHidden } = setup(t, { page: true });
+  const seen = [];
+  frame.onFrame((dt) => seen.push(dt));
+  step(1000);
+  step(1016);
+  globalThis.document = { hidden: true };
+  setHidden(false); // 註冊時的 document 不是隱藏
+  step(30000);
+  assert.equal(seen[2], 0, '照註冊時的 document 重新起算');
+  globalThis.document = { hidden: false };
+  setHidden(true); // 註冊時的 document 是隱藏：不重新起算
+  step(30016);
+  assert.ok(Math.abs(seen[3] - 0.016) < 1e-9, `dt=${seen[3]}`);
+});
