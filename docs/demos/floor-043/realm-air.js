@@ -1,7 +1,10 @@
+import { apart } from './apart.js';
+import { beacon } from './beacon.js';
 import { T, group, Batch, random, leaf, ball, matte, sin, cos } from './kit.js';
 import { clock, showers } from './field-events.js';
 import { profiles, planting } from './realm-plan.js';
 import { realmFloor } from './wild.js';
+import { basins } from './relief.js';
 import { tower } from './layout.js';
 import { noise } from './sky.js';
 import { limb, fern } from './understory.js';
@@ -83,6 +86,8 @@ function particles(root, impact) {
  }else if(kind<3.5){
  path+=vec3(.59*cos(spin)+.69*time,2.25*time,sin(spin*.61));
  color=vec3(3.6,.36+.82*seed.w,.027);
+ // 四成是冷卻的火山灰，慢慢飄落。
+ if(seed.y>.6){path.y-=2.9*time;color=vec3(.31,.26,.25)*(.7+.6*seed.z);size*=.8;}
  }else{
  path+=vec3(4.73*time,.52*sin(spin),time*1.56);
  size*=.71;
@@ -154,20 +159,23 @@ function veil(parent, i, rng) {
     transparent: true,
     depthWrite: false,
     side: T.DoubleSide,
-    vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 v; uniform float t,strength;
+    vertexShader: `varying vec2 v;varying float big;void main(){v=uv;big=step(12.,length(instanceMatrix[1].xyz));gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 v; varying float big; uniform float t,strength;
  ${noise}
+ // 光束與沙幕本來就柔和，三層噪聲已足夠。
+ float soft(vec2 q){return .54*noise(q)+.27*noise(q*2.09+3.1)+.16*noise(q*4.31+7.7);}
  void main(){
  float edge=smoothstep(0.,.27,v.x)*(1.-smoothstep(.74,1.,v.x))*sin(3.14159*v.y);
+ if(edge<.012)discard;
  vec2 q=v*vec2(5.,3.);
- float n=fbm(q+vec2(${i === 4 ? '-t*.19' : '.05*t'},${i === 3 ? '-.28*t' : '-.05*t'}));
+ float n=${i === 1 ? 'fbm' : 'soft'}(q+vec2(${i === 4 ? '-t*.19' : '.05*t'},${i === 3 ? '-.28*t' : '-.05*t'}));
  ${
    [
-     'vec4 haze=vec4(1.,.67,.29,n*.17);',
+     'vec4 haze=vec4(1.6,1.16,.55,(.08+.26*n)*pow(max(.0,sin(3.14159*v.x)),1.6));',
      'vec4 haze=vec4(.58,.92,1.,n*.24);',
-     'vec4 haze=vec4(.81,1.,.66,(.10+.22*n)*pow(max(.0,sin(3.14159*v.x)),2.));',
+     'vec4 haze=vec4(1.75,1.62,.86,(.2+.5*n)*pow(max(.0,sin(3.14159*v.x)),1.7));',
      'vec4 haze=vec4(mix(vec3(1.3,.23,.016),vec3(.117,.053,.041),smoothstep(.01,.57,v.y)),.73*smoothstep(.14,.73,n));',
-     'vec4 haze=vec4(mix(vec3(.34,.134,.042),vec3(1.,.55,.22),n),smoothstep(.13,.65,n)*.89);',
+     'vec4 haze=vec4(mix(vec3(.34,.134,.042),vec3(1.,.55,.22),n),smoothstep(.13,.65,n)*mix(.2,.89,big));',
    ][i]
  }
  gl_FragColor=vec4(haze.rgb,clamp(haze.a*edge*strength,0.,.94));
@@ -179,7 +187,7 @@ function veil(parent, i, rng) {
     const x = rng() * 72 - 36,
       z = -tower + 8 - rng() * 51;
     if (i === 2)
-      b.add(plane, mat, 0xffffff, x * 0.5, 9, z + 6, 1.3 + rng() * 3, 29, 1, rng() * 0.33, 0, -0.36);
+      b.add(plane, mat, 0xffffff, x * 0.5, basins[2] + 13, z + 6, 1.3 + rng() * 3.6, 46, 1, rng() * 0.33, 0, -0.36);
     else if (i === 3)
       b.add(
         plane,
@@ -193,16 +201,23 @@ function veil(parent, i, rng) {
         1,
         rng() * 0.63,
       );
-    else if (i === 4)
-      b.add(plane, mat, 0xffffff, x * 3, 44 + rng() * 11, z - 77, 102, 24 + rng() * 34, 1, rng() * 0.62);
+    else if (i === 4) {
+      // 高處沙牆退到天門之後，貼地另有流沙掠過。
+      if (j % 3 === 1)
+        b.add(plane, mat, 0xffffff, (j - 7) * 74, 92 + rng() * 30, z - 290, 360, 96 + rng() * 90, 1, rng() * 0.12);
+      else if (j % 3 === 2)
+        b.add(plane, mat, 0xffffff, x * 1.3, basins[4] + 0.75, z - 4, 26 + rng() * 22, 1.5 + rng() * 1.4, 1, rng() * 0.5 - 0.25);
+    } else if (i === 0)
+      // 谷口斜射的金色塵光。
+      b.add(plane, mat, 0xffffff, x * 1.5, basins[0] + 21, z - 12, 3 + rng() * 6, 74, 1, rng() * 0.4, 0, 0.62);
     else
       b.add(
         plane,
         mat,
         0xffffff,
         x * 1.56,
-        i === 1 ? -0.45 : 58.6,
-        z + (i === 1 ? 116 : 0),
+        -0.45,
+        z + 116,
         16 + rng() * 24,
         2.4 + rng() * 3.6,
         1,
@@ -327,6 +342,8 @@ function scenery(root, i) {
     }
   }
   b.finish(root, false);
+  beacon(root, i);
+  apart(root);
   return veil(root, i, rng);
 }
 export function climateBand(root) {

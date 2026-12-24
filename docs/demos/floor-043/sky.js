@@ -12,10 +12,14 @@ float noise(vec2 p){
 }
 float fbm(vec2 v){
  float f=0.,w=.5;
- for(int i=0;i<5;i++){f+=w*noise(v);v=mat2(1.68,1.24,-1.24,1.68)*v;w*=.5;}
+ // 次數不寫成常數，編譯器就不會把迴圈逐層展開。結果相同，編譯快兩到五倍。
+ int octaves=v.x>-1.e9?5:0;
+ for(int i=0;i<octaves;i++){f+=w*noise(v);v=mat2(1.68,1.24,-1.24,1.68)*v;w*=.5;}
  return f;
 }
 `;
+// 展開版。編譯慢，但每個像素少算幾步，只給佔滿畫面的地面和海面使用。
+export const swiftNoise = noise.replace('i<octaves', 'i<5');
 export const dusk = { value: 0 },
   time = { value: 0 };
 export const vertexShader = `varying vec3 world;
@@ -104,6 +108,11 @@ export function climate(scene, renderer) {
  skyLit+=vec3(1.,.86,.69)*(.051/(ds+.043)+2.1*exp(-63.*ds)+2.8*(1.-smoothstep(.008,.015,ds)));
  }
  col=mix(col,skyLit,(.83+.13*field)*smoothstep(0.,.085,v.y));
+    }
+    // 走進土境後天空染上沙色，近地平最濃。只在該世界內生效。
+    if(weather==5.){
+      float dust=smoothstep(1200.,1360.,length(cameraPosition.xz))*(1.-dusk);
+      col=mix(col,vec3(1.02,.66,.35)*(.62+.5*dot(col,vec3(.3,.5,.2))),dust*mix(.86,.5,smoothstep(.05,.75,v.y)));
     }
     gl_FragColor=vec4(col,1.);
   }`,
@@ -225,6 +234,7 @@ export function climate(scene, renderer) {
       col=mix(col,vec3(.32,.49,.66),smoothstep(230.,1280.,d)*.49);
     }
     if(tower<176.){
+      vec3 open=col;
       float apron=length(vec2(q.x/${(apron.radius + 0.43).toFixed(2)},(q.y-1504.1)/22.65));
       float surf=min(tower,(apron-1.)*21.);
       surf=min(surf,max(abs(q.x)-${apron.stair},1473.35-q.y));
@@ -236,6 +246,12 @@ export function climate(scene, renderer) {
       tide=tide*(.69+.71*ripple.y)+shine*vec3(.18,.27,.34);
       col=mix(tide,col,smoothstep(40.,176.,tower));
       col+=vec3(1.,.78,.45)*smoothstep(.65,.83,b)*smoothstep(4.,24.,-q.x)*(1.-smoothstep(45.,124.,tower));
+      // 俯瞰時改畫塔腳的淺灘和一圈白浪，不用近景的深色倒影。
+      if(cameraPosition.y>430.){
+        vec3 shoal=mix(open,vec3(.13,.55,.60),.62*exp(-max(tower,0.)*.021));
+        shoal=mix(shoal,vec3(.86,.96,1.),.8*(1.-smoothstep(1.5,9.,abs(tower-5.-9.*(field-.4)))));
+        col=mix(col,shoal,smoothstep(430.,560.,cameraPosition.y));
+      }
     }
     if(closeSea>.5){
      vec2 loc=vec2(q.x,${tower.toFixed(3)}-q.y);
@@ -256,15 +272,18 @@ export function climate(scene, renderer) {
      vec3 refl=reflect(-v,normal);
      float reflectedSky=smoothstep(-.08,.68,refl.y);
      vec3 skyColor=mix(vec3(.23,.35,.43),vec3(.095,.259,.505),reflectedSky);
+     // 日暮的海面映出晚霞，不再維持白天的藍。
+     skyColor=mix(skyColor,mix(vec3(.60,.29,.23),vec3(.105,.125,.27),smoothstep(-.2,.5,refl.y)),dusk);
      skyColor=mix(skyColor,vec3(.165,.087,.042),occlusion*smoothstep(.25,.67,b)*.72);
      vec3 deep=mix(vec3(.005,.029,.064),vec3(.013,.118,.156),smoothstep(.15,.82,wave+ridge*.32));
+     deep=mix(deep,vec3(.012,.034,.082)+vec3(.03,.045,.07)*wave,dusk*.86);
      col=mix(deep,skyColor*(.5+.42*wave),.15+.85*fresnel);
      col*=.94-.36*occlusion;
      vec3 sun=normalize(vec3(.52,.29,-.82));
      vec3 halfDir=normalize(sun+v);
      float lobe=clamp(dot(halfDir,normal),0.,1.);
      float sparkle=pow(lobe,258.)*1.32+pow(lobe,39.)*.15;
-     col+=sparkle*vec3(1.27,.71,.32)*(.07+.93*smoothstep(4.,47.,-loc.x));
+     col+=sparkle*mix(vec3(1.27,.71,.32),vec3(1.62,.64,.27),dusk)*(.07+.93*smoothstep(4.,47.,-loc.x));
      float falloff=exp(-abs(quayD+.9*(a-.46))*.69);
      float bubbles=noise(drift*17.+micro*.31);
      float ribbons=abs(b-.46)*5.+.21*(bubbles-.5);
@@ -274,18 +293,35 @@ export function climate(scene, renderer) {
      float foam=clamp(curl*(.54+.39*pulse)+lace*.27+smoothstep(.47,1.06,ridge)*.68+
                   ringWave*(.28+.74*laceEdge)*smoothstep(.08,.68,bubbles+.16),0.,1.);
      vec3 foamColor=mix(vec3(.39,.54,.63),vec3(.98,.99,1.),bubbles*.72+.19);
+     foamColor*=mix(vec3(1.),vec3(1.1,.85,.76),dusk);
      float wake=exp(-abs(quayD-1.2-age*2.08)*.94)*exp(-age*.83);
      vec2 backwash=drift*vec2(2.43,1.8)+vec2(.67*a,age*3.);
      float filament=1.-smoothstep(.007,.106,abs(fbm(backwash+micro*.16)-.53));
      foam=clamp(foam*(.79+.26*bubbles)+wake*(.33+.66*filament)+.24*filament*exp(-abs(quayD)*.39),0.,1.);
      col=mix(col,foamColor,foam);
-     col=mix(col,vec3(.061,.166,.263)+vec3(.11,.13,.17)*wave,farSea);
+     // 遠處的海面隨視角映天，接近海平線時漸漸融進霧色。
+     float graze=pow(1.-clamp(v.y,0.,1.),7.);
+     float chop=smoothstep(.36,.72,wave)*(1.-smoothstep(260.,900.,d)*.7);
+     vec3 offing=mix(vec3(.028,.118,.207),vec3(.32,.5,.66),graze*.62)+vec3(.07,.1,.13)*chop;
+     vec3 ember=mix(vec3(.034,.048,.098),vec3(.56,.29,.23),graze*(.16+.6*smoothstep(240.,1500.,d)));
+     ember+=vec3(.36,.14,.07)*chop*chop*(.3+.7*smoothstep(.45,.75,b));
+     col=mix(col,mix(offing,ember,dusk),farSea);
     }
-    col*=mix(vec3(1.),vec3(1.15,.68,.60),dusk);
+    col*=mix(vec3(1.),vec3(1.15,.68,.60),dusk*(1.-.8*closeSea));
     gl_FragColor=vec4(col,1.);
   }`,
     }),
   );
+  // 廣場的太陽和建築都不動。走出幾米才移動陰影範圍，途中沿用同一張陰影圖。
+  const anchor = new T.Vector3();
+  let anchored = '';
+  function around(p, id) {
+    if (id !== 'C01' && id !== 'S01') return p;
+    if (anchored !== id || Math.hypot(p.x - anchor.x, p.z - anchor.z) > 4 || Math.abs(p.y - anchor.y) > 3)
+      anchor.copy(p);
+    anchored = id;
+    return anchor;
+  }
   function set(evening, atlas) {
     dusk.value = +evening;
     light.color.set(evening ? 0xffae68 : 0xffedd4);
@@ -298,8 +334,10 @@ export function climate(scene, renderer) {
   }
   return {
     dome,
+    sea,
     set,
     focus(p, id) {
+      if (id !== anchored) anchored = '';
       const habitat = id.startsWith('W');
       if (habitat) id = ['F02', 'F01', 'F03', 'F04', 'F05'][Number(id[2]) - 1];
       dome.position.copy(p);
@@ -481,7 +519,8 @@ export function climate(scene, renderer) {
         scene.environmentIntensity = detail ? 0.72 : 0.77;
         light.color.set(detail ? 0xffdfae : 0xffedd4);
       }
-      light.target.position.copy(p);
+      const base = around(p, id);
+      light.target.position.copy(base);
       if (detail && !dusk.value) {
         const a = id === 'C01' ? 0 : step;
         const aim = id === 'C01' ? 9 : id === 'S01' ? 36 : 77;
@@ -497,8 +536,9 @@ export function climate(scene, renderer) {
         return;
       }
       light.position
-        .copy(p)
+        .copy(base)
         .add(dusk.value ? new T.Vector3(-176, 56, 80) : new T.Vector3(-120, 165, 86));
     },
+    sun: light,
   };
 }

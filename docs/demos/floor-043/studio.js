@@ -1,9 +1,10 @@
 import { probes, probeShader } from './radiance.js';
 import { optics, glaze } from './optics.js';
 import { T } from './kit.js';
+import { shaderWarmup } from './warm.js';
 // 深度兩側成對取樣，降低平坦路面誤判的遮蔽。僅在指定近景啟用。
-export function studio(renderer, world) {
-  const gi = probes(world);
+export function studio(renderer, world, crowd) {
+  const gi = probes(world, crowd);
   const mirror = optics(renderer, world);
   let target;
   const size = new T.Vector2(),
@@ -146,10 +147,41 @@ export function studio(renderer, world) {
  }`,
   });
   screen.add(new T.Mesh(new T.PlaneGeometry(2, 2), material));
-  return (scene, camera, active, id, waterOnly = false) => {
-    scene.userData.mainStats = null;
+  const warmup = shaderWarmup(renderer);
+  const composed = (active) => {
     renderer.getDrawingBufferSize(size);
-    if (!active || size.x * size.y > 4200000) {
+    return active && size.x * size.y <= 4200000;
+  };
+  // 等候其他準備工作時先開始算間接光。
+  const light = (camera, active, id) => (composed(active) ? gi.ahead(camera, id) : null);
+  const reflecting = (id) => (id === 'C01' ? 0.642 : id === 'S03' || id === 'S05' ? 0.032 : null);
+  const ahead = (scene, camera, active, id, alive) =>
+    warmup.ahead(scene, camera, composed(active), reflecting(id), alive);
+  const eager = (scene, camera, active, id) =>
+    warmup.eager(scene, camera, composed(active), reflecting(id));
+  const warm = async (scene, camera, active, id, options = {}) => {
+    const post = composed(active),
+      mirrorY = reflecting(id);
+    // 間接光先取樣再送編譯，取樣時處理器還沒被編譯佔滿。
+    const probes = options.root ? null : light(camera, active, id);
+    const jobs = [warmup(scene, camera, post, { mirrorY, ...options }), probes];
+    if (post) jobs.push(renderer.compileAsync(screen, ortho));
+    // 預先編譯只為避免停頓。失敗時照常進入，由渲染器在繪製時補編。
+    try {
+      return (await Promise.all(jobs))[0];
+    } catch (e) {
+      console.error('[floor-043] warm-up', e);
+    }
+  };
+  // 天空、海面和後製的著色器最慢，開場就先送去編譯，與建模同時進行。
+  const prime = (scene, camera, meshes) => {
+    if (!composed(true)) return;
+    warmup.prime(scene, camera, meshes);
+    renderer.compile(screen, ortho);
+  };
+  const draw = (scene, camera, active, id, waterOnly = false) => {
+    scene.userData.mainStats = null;
+    if (!composed(active)) {
       if (target) {
         target.dispose();
         target = null;
@@ -201,4 +233,6 @@ export function studio(renderer, world) {
     renderer.setRenderTarget(null);
     renderer.render(screen, ortho);
   };
+  const baked = (active, id) => (composed(active) ? gi.baked(id) : Promise.resolve(false));
+  return Object.assign(draw, { warm, ahead, prime, light, baked, eager });
 }

@@ -1,3 +1,4 @@
+import { embrasure } from './glow.js';
 import { gateRelief, batter } from './ornament.js';
 import { apron } from './layout.js';
 import { hammered, weather, breaker } from './maritime.js';
@@ -196,8 +197,8 @@ export function gatehouse(root) {
     // 牆面順切線開窄窗，外沿放射拱石。
     const bay = group(flanks, 0.797 * s, 45.8 * s, 0, 44.86);
     for (const y of [16, 38]) {
-      slots.b(matte, 0x170f0d, 0, y, 0.09, 3.6, 10, 0.34);
-      slots.add(round, matte, 0x170f0d, 0, y + 5, 0.09, 1.8, 0.34, 1.8, 0, pi / 2);
+      slots.b(embrasure, 0x170f0d, 0, y, 0.09, 3.6, 10, 0.34);
+      slots.add(round, embrasure, 0x170f0d, 0, y + 5, 0.09, 1.8, 0.34, 1.8, 0, pi / 2);
       for (const k of [-1, 1]) slots.b(salt, 0xe3ccb2, k * 1.99, y, 0.32, 0.44, 10, 0.69);
       for (let k = 0; k < 13; k++) {
         const a = (pi * (k + 0.5)) / 13;

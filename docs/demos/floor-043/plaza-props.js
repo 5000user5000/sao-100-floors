@@ -1,31 +1,11 @@
+import { tintedGlass } from './glass.js';
+import { shine, spill } from './glow.js';
 import { T, pi, tau, sin, cos, Batch, group, metal, stone, wood, matte } from './kit.js';
 import { limestone, pavement, bronze, brass, azur } from './artisan.js';
 import { step, point, gate } from './layout.js';
 import { garden as ringTrees } from './town-plan.js';
 
-import { createOctagonalArtisanFountain } from './props/fountain.js';
-import { createArtisanPlanterBench } from './props/planter-bench.js';
-import { createArtisanGazebo } from './props/gazebo.js';
-import { createArtisanParkBench } from './props/park-bench.js';
-import { createArtisanStreetlamp } from './props/streetlamp.js';
-import { createArtisanHandcart } from './props/handcart.js';
-import { createMarketPushcart } from './props/pushcart.js';
-import { createQuestNoticeBoard } from './props/notice-board.js';
-import { createFantasySignpost } from './props/signpost.js';
-import { createArtisanMarketProps } from './props/market-props.js';
-import { createPlanterUrnAsset } from './props/planter-urn.js';
-import { createMapLecternAsset } from './props/map-lectern.js';
-import { createBistroSetAsset } from './props/bistro-set.js';
-import { createStoneBollardAsset } from './props/bollard.js';
-import { createWishingWellAsset } from './props/wishing-well.js';
-import { createArmillarySundialAsset } from './props/sundial.js';
-import { createLookoutTelescopeAsset } from './props/telescope.js';
-import { createPillarMailboxAsset } from './props/mailbox.js';
-import { createMusicianCornerAsset } from './props/musician-corner.js';
-import { createShibaDogAsset } from './props/shiba-dog.js';
-import { createTabbyCatAsset } from './props/tabby-cat.js';
-import { createCityPigeonAsset } from './props/city-pigeon.js';
-import { createRedSquirrelAsset } from './props/red-squirrel.js';
+import { forged, animals, fixtures } from './crew.js';
 
 // 中央鑲嵌花磚方盤範圍 |x|,|z|<=21.5 頂面為 y=0.092；其餘圓廣場 (r<=130) 頂面為 y=0.070。
 function groundY(x, z) {
@@ -36,94 +16,70 @@ function yawTo(x, z, tx, tz) {
   return Math.atan2(tx - x, tz - z);
 }
 
-// 將單一物件內共用相同材質的非實例化網格合併，大幅壓低 draw calls；
-// 保留既有 InstancedMesh 子節點避免破壞色彩或動態屬性。
-function optimizePrototype(root, castShadow = true) {
-  root.updateMatrixWorld(true);
-  const buckets = new Map();
-  const keptInstanced = [];
-  const matVec = new T.Vector3();
-  const rootInv = root.matrixWorld.clone().invert();
-  const relMat = new T.Matrix4();
-
-  root.traverse((obj) => {
-    if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes.position) return;
-    if (obj.isInstancedMesh) {
-      obj.matrixAutoUpdate = true;
-      obj.updateMatrixWorld(true);
-      relMat.multiplyMatrices(rootInv, obj.matrixWorld);
-      keptInstanced.push({
-        geo: obj.geometry,
-        mat: obj.material,
-        count: obj.count,
-        rel: relMat.clone(),
-        arr: obj.instanceMatrix.array,
-        colorArr: obj.instanceColor ? obj.instanceColor.array : null,
-      });
-      return;
-    }
-    const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
-    if (!mat) return;
-    const g = obj.geometry;
-    const hasNorm = !!g.attributes.normal;
-    const hasUv = !!g.attributes.uv;
-    const hasCol = !!g.attributes.color;
-    const key = `${mat.uuid}|${hasNorm ? 1 : 0}|${hasUv ? 1 : 0}|${hasCol ? 1 : 0}`;
-    if (!buckets.has(key)) buckets.set(key, { mat, hasNorm, hasUv, hasCol, parts: [] });
-
-    const src = g.index ? g.toNonIndexed() : g.clone();
-    relMat.multiplyMatrices(rootInv, obj.matrixWorld);
-    src.applyMatrix4(relMat);
-    if (!src.attributes.normal && hasNorm) src.computeVertexNormals();
-    buckets.get(key).parts.push(src);
+// 任何一件透射材質都會讓渲染器把整座廣場多畫一遍。玻璃另行分步繪製，
+// 花瓣只有微弱透光，近看也分不出差別，直接關閉。
+function plainGlass(mat) {
+  if (!(mat.transmission > 0)) return;
+  if (mat.transmission > 0.3) mat.userData.glass ??= tintedGlass(mat);
+  mat.transmission = 0;
+  mat.thickness = 0;
+}
+// 同一批網格依序畫玻璃的三個步驟，只有第一步投影。
+function glassLayers(im) {
+  const steps = im.material.userData?.glass;
+  if (!steps) return [im];
+  return steps.map((mat, i) => {
+    const layer = i ? new T.InstancedMesh(im.geometry, mat, im.count) : im;
+    layer.material = mat;
+    if (!i) return im;
+    layer.instanceMatrix.copy(im.instanceMatrix);
+    if (im.instanceColor) layer.instanceColor = im.instanceColor.clone();
+    layer.receiveShadow = true;
+    return layer;
   });
+}
 
-  const parts = [];
-  for (const b of buckets.values()) {
-    let totalVerts = 0;
-    for (const p of b.parts) totalVerts += p.attributes.position.count;
-    if (!totalVerts) continue;
-    const pos = new Float32Array(totalVerts * 3);
-    const nrm = b.hasNorm ? new Float32Array(totalVerts * 3) : null;
-    const uv = b.hasUv ? new Float32Array(totalVerts * 2) : null;
-    const col = b.hasCol ? new Float32Array(totalVerts * 3) : null;
-    let off = 0;
-    for (const p of b.parts) {
-      const n = p.attributes.position.count;
-      pos.set(p.attributes.position.array, off * 3);
-      if (nrm && p.attributes.normal) nrm.set(p.attributes.normal.array, off * 3);
-      if (uv && p.attributes.uv) uv.set(p.attributes.uv.array, off * 2);
-      if (col && p.attributes.color) {
-        const srcCol = p.attributes.color.array;
-        if (p.attributes.color.itemSize === 3) col.set(srcCol, off * 3);
-        else {
-          for (let i = 0; i < n; i++) {
-            col[(off + i) * 3] = srcCol[i * 4];
-            col[(off + i) * 3 + 1] = srcCol[i * 4 + 1];
-            col[(off + i) * 3 + 2] = srcCol[i * 4 + 2];
-          }
-        }
-      }
-      off += n;
-      p.dispose();
-    }
-    const merged = new T.BufferGeometry();
-    merged.setAttribute('position', new T.BufferAttribute(pos, 3));
-    if (nrm) merged.setAttribute('normal', new T.BufferAttribute(nrm, 3));
-    else merged.computeVertexNormals();
-    if (uv) merged.setAttribute('uv', new T.BufferAttribute(uv, 2));
-    if (col) merged.setAttribute('color', new T.BufferAttribute(col, 3));
-    // Verify finite bounding box
-    merged.computeBoundingBox();
-    merged.computeBoundingSphere();
-    const tris = totalVerts / 3;
-    parts.push({ geo: merged, mat: b.mat, castShadow: castShadow && tris <= 24000 });
-  }
-
-  // 把原有子 InstancedMesh 一併壓平或轉成可重複貼放清單
-  const instanced = keptInstanced.map((it) => ({ ...it, castShadow }));
-  void matVec;
-  return { parts, instanced };
+// 把背景做好的成品還原成網格材料。貼圖以像素送進顯示卡，不必再畫一次。
+function restore({ parts, instanced, materials, textures, images }) {
+  const maps = textures.map((q) => {
+    const { bitmap, width, height, data } = images[q.image],
+      t = bitmap ? new T.Texture(bitmap) : new T.DataTexture(data, width, height);
+    t.flipY = false;
+    Object.assign(t, q.values);
+    for (const k of ['offset', 'repeat', 'center']) t[k].fromArray(q[k]);
+    t.needsUpdate = true;
+    return t;
+  });
+  const mats = materials.map((q) => {
+    const m = new T[q.type]();
+    m.name = q.name;
+    Object.assign(m, q.values);
+    for (const [k, v] of Object.entries(q.colors)) (m[k] ??= new T.Color()).fromArray(v);
+    for (const [k, v] of Object.entries(q.vectors)) (m[k] ??= new T.Vector2()).fromArray(v);
+    for (const [k, i] of Object.entries(q.maps)) m[k] = maps[i];
+    plainGlass(m);
+    return m;
+  });
+  const shape = (q) => {
+    const geo = new T.BufferGeometry();
+    for (const [name, a] of Object.entries(q.attributes))
+      geo.setAttribute(name, new T.BufferAttribute(a.array, a.size, a.normalized));
+    if (q.index) geo.setIndex(new T.BufferAttribute(q.index, 1));
+    for (const g of q.groups) geo.addGroup(g.start, g.count, g.materialIndex);
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+    return geo;
+  };
+  return {
+    parts: parts.map((q) => ({ ...q, geo: shape(q.geo), mat: mats[q.mat] })),
+    instanced: instanced.map((q) => ({
+      ...q,
+      geo: shape(q.geo),
+      mat: mats[q.mat],
+      // 背景執行緒傳回的一般陣列會讓瀏覽器把全場矩陣改存成慢速格式，每幀多花約兩成。先轉成純數字陣列。
+      rel: new T.Matrix4().fromArray(Float64Array.from(q.rel)),
+    })),
+  };
 }
 
 function scatterPrototype(parent, proto, placements, label) {
@@ -152,7 +108,7 @@ function scatterPrototype(parent, proto, placements, label) {
     im.receiveShadow = true;
     for (let i = 0; i < placements.length; i++) im.setMatrixAt(i, baseMats[i]);
     im.instanceMatrix.needsUpdate = true;
-    g.add(im);
+    g.add(...glassLayers(im));
   }
   for (const it of proto.instanced) {
     const total = placements.length * it.count;
@@ -175,7 +131,7 @@ function scatterPrototype(parent, proto, placements, label) {
     }
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    g.add(im);
+    g.add(...glassLayers(im));
   }
   parent.add(g);
   return g;
@@ -556,80 +512,105 @@ export function buildPlazaProps(scene) {
   buildPlazaInlays(inlays);
   buildAerialProxy(aerial, spots);
 
-  let builtProps = false;
-  let queuedAnimals = false;
-
-  function ensureStaticProps() {
-    if (builtProps) return;
-    builtProps = true;
-    const jobs = [
-      ['fountain', () => createOctagonalArtisanFountain({ seed: 4301 }), spots.fountains, true],
-      ['gazebo', () => createArtisanGazebo({ textureSize: 256, segments: 8 }), spots.gazebos, true],
-      ['planterBench', () => createArtisanPlanterBench({ seed: 4303, castShadow: true }), spots.planterBenches, true],
-      ['parkBench', () => createArtisanParkBench({ seed: 4304, castShadow: true }), spots.benches, true],
-      ['streetlamp', () => createArtisanStreetlamp({ enableLights: false, castShadow: true }), spots.lamps, true],
-      ['handcart', () => createArtisanHandcart({ useInstancing: true }), spots.handcarts, true],
-      ['pushcart', () => createMarketPushcart({ seed: 4305 }), spots.pushcarts, true],
-      ['noticeBoard', () => createQuestNoticeBoard({ seed: 4306 }), spots.noticeBoards, true],
-      ['signpost', () => createFantasySignpost({ seed: 4307 }), spots.signposts, true],
-      ['marketProps', () => createArtisanMarketProps({ textureSize: 256 }), spots.marketProps, true],
-      ['planterUrn', () => createPlanterUrnAsset({ detail: 'low', seed: 4309 }), spots.urns, true],
-      ['mapLectern', () => createMapLecternAsset({ seed: 4310 }), spots.mapLecterns, true],
-      ['bistroSet', () => createBistroSetAsset({ detail: 'low', seed: 4311 }), spots.bistros, true],
-      ['bollard', () => createStoneBollardAsset({ detail: 'low', seed: 4312 }), spots.bollards, true],
-      ['wishingWell', () => createWishingWellAsset({ detail: 'low', seed: 4313 }), spots.wells, true],
-      ['sundial', () => createArmillarySundialAsset({ detail: 'low', seed: 4314 }), spots.sundials, true],
-      ['telescope', () => createLookoutTelescopeAsset({ detail: 'low', seed: 4315 }), spots.telescopes, true],
-      ['mailbox', () => createPillarMailboxAsset({ detail: 'low', seed: 4316 }), spots.mailboxes, true],
-      ['musicianCorner', () => createMusicianCornerAsset({ detail: 'low', seed: 4317 }), spots.musicians, true],
-    ];
-    for (const [name, create, list, shadow] of jobs) {
-      try {
-        const raw = create();
-        const proto = optimizePrototype(raw, shadow);
-        scatterPrototype(root, proto, list, 'plaza_' + name);
-      } catch (err) {
-        console.warn('[floor-043] failed to build plaza prop:', name, err);
-      }
+  // 燈光先到，擺設做好後整批擺上。放在動物之後，沿用原本的先後次序。
+  const still = group(root);
+  let assembled = null;
+  const layout = [
+    ['fountain', spots.fountains],
+    ['gazebo', spots.gazebos],
+    ['planterBench', spots.planterBenches],
+    ['parkBench', spots.benches],
+    ['streetlamp', spots.lamps],
+    ['handcart', spots.handcarts],
+    ['pushcart', spots.pushcarts],
+    ['noticeBoard', spots.noticeBoards],
+    ['signpost', spots.signposts],
+    ['marketProps', spots.marketProps],
+    ['planterUrn', spots.urns],
+    ['mapLectern', spots.mapLecterns],
+    ['bistroSet', spots.bistros],
+    ['bollard', spots.bollards],
+    ['wishingWell', spots.wells],
+    ['sundial', spots.sundials],
+    ['telescope', spots.telescopes],
+    ['mailbox', spots.mailboxes],
+    ['musicianCorner', spots.musicians],
+  ];
+  const flock = [
+    ['shibaDog', spots.dogs],
+    ['tabbyCat', spots.cats],
+    ['cityPigeon', spots.pigeons],
+    ['redSquirrel', spots.squirrels],
+  ];
+  function streetlight() {
+    const light = new Batch();
+    for (const { x, z, ry } of spots.lamps) {
+      const y = groundY(x, z);
+      for (const s of [-1, 1]) shine(light, x + s * 0.78 * cos(ry), y + 3.1, z - s * 0.78 * sin(ry), 1.5);
+      spill(light, x, y + 0.06, z, 4.6);
     }
+    light.finish(still, false);
   }
+  const announce = (detail) => window.dispatchEvent(new CustomEvent('floor43-props-built', { detail }));
 
-  // 四種動物使用 SDF 網格生成，延遲逐隻排程於城區進場後建立，避免阻塞首幀載入。
-  function ensureAnimals() {
-    if (queuedAnimals) return;
-    queuedAnimals = true;
-    const queue = [
-      ['shibaDog', () => createShibaDogAsset(T, { detail: 'low', seed: 4320 }), spots.dogs],
-      ['tabbyCat', () => createTabbyCatAsset({ detail: 'low', seed: 4321 }), spots.cats],
-      ['cityPigeon', () => createCityPigeonAsset(T, { detail: 'low', seed: 4322 }), spots.pigeons],
-      ['redSquirrel', () => createRedSquirrelAsset(T, { detail: 'low', seed: 4323 }), spots.squirrels],
-    ];
-    const stepBuild = () => {
-      const next = queue.shift();
-      if (!next) return;
-      const [name, create, list] = next;
-      try {
-        const raw = create();
-        const proto = optimizePrototype(raw, true);
-        scatterPrototype(animalGroup, proto, list, 'plaza_' + name);
-        window.dispatchEvent(new CustomEvent('floor43-props-ready'));
-      } catch (err) {
-        console.warn('[floor-043] failed to build animal:', name, err);
-      }
-      if (queue.length) setTimeout(stepBuild, 60);
+  // 擺設和動物都由背景執行緒製作。主執行緒只還原、擺放，每件之間讓出畫面。
+  // 街景先顯示時，做好一件送出一件。
+  let piecemeal = false;
+  function assemble() {
+    const pause = () => new Promise((next) => setTimeout(next));
+    streetlight();
+    still.visible = piecemeal;
+    // 先按固定次序留好位置。街景先顯示時各件同時等候，做好一件擺一件，不被最慢的擋住。
+    const each = (rows, place) => {
+      const slots = rows.map((row) => [...row, group(place)]);
+      const put = async ([name, list, slot], done) => {
+        try {
+          const set = scatterPrototype(slot, restore(await forged(name)), list, 'plaza_' + name);
+          if (set) done(set);
+        } catch (err) {
+          console.warn('[floor-043] failed to build plaza prop:', name, err);
+        }
+        await pause();
+      };
+      return async (done) => {
+        if (piecemeal) await Promise.all(slots.map((slot) => put(slot, done)));
+        else for (const slot of slots) await put(slot, done);
+      };
     };
-    setTimeout(stepBuild, 80);
+    const arrive = (set) => {
+      set.visible = false;
+      announce(set);
+    };
+    const furnish = async () => {
+      await each(layout, still)(piecemeal ? arrive : () => {});
+      if (!piecemeal) announce(still);
+    };
+    const populate = async () => {
+      await each(flock, animalGroup)((herd) => {
+        // 會動的角色不寫入靜態間接光。
+        herd.traverse((o) => (o.userData.lively = true));
+        arrive(herd);
+      });
+    };
+    fixtures();
+    animals();
+    const props = furnish();
+    return { props, all: piecemeal ? Promise.all([props, populate()]) : props.then(populate) };
   }
 
-  return (p, atlas, id) => {
-    const isM02 = id === 'M02';
-    const nearCity = !atlas && Math.hypot(p.x, p.z) < 220;
+  let previous = Infinity;
+  return (p, atlas, id, swift) => {
+    if (!assembled) piecemeal = swift;
+    const isM02 = id === 'M02',
+      distance = Math.hypot(p.x, p.z);
+    const nearCity = !atlas && distance < 220;
+    // 從花海走近時提早開工，走到看得見的地方已經擺好。
+    const approaching = !atlas && distance < 420 && previous > distance && previous - distance < 30;
+    previous = distance;
     inlays.visible = isM02 || (!atlas && Math.hypot(p.x, p.z) < 420);
     aerial.visible = isM02;
     root.visible = nearCity;
-    if (nearCity) {
-      ensureStaticProps();
-      ensureAnimals();
-    }
+    if (nearCity || approaching) assembled ??= assemble();
+    return nearCity ? assembled : null;
   };
 }

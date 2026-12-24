@@ -1,6 +1,6 @@
 import { T, mesh, group } from './kit.js';
 import { step, tower, gate, span, R } from './layout.js';
-import { time, dusk, noise } from './sky.js';
+import { time, dusk, swiftNoise } from './sky.js';
 
 // 城岸與塔前遠景採用各自加密的網格，兩者都使用原海域的精確外輪廓。
 function seaGrid(at) {
@@ -66,7 +66,7 @@ void main(){
  gl_Position=projectionMatrix*modelViewMatrix*vec4(point,1.);
 }`;
 const frag = `
-${noise}
+${swiftNoise}
 uniform float time,dusk,origin;
 varying vec3 point,gradient;
 void main(){

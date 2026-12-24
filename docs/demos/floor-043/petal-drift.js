@@ -5,6 +5,7 @@ import { soil } from './wild.js';
 
 import { breeze, flow, currentGLSL } from './field-wind.js';
 export { breeze, flow, currentGLSL };
+export { swellGLSL, bands, gusts, vec, tide } from './field-wind.js';
 // 64 米見方的高度圖用 RG 存高低位，在紋理硬體做雙線性內插。
 const data = new Uint8Array(64 * 64 * 2),
   elevation = new T.DataTexture(data, 64, 64, T.RGFormat);

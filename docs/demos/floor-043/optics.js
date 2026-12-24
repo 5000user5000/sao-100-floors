@@ -9,10 +9,72 @@ export function mirrorLayer(root) {
   });
 }
 export function optics(renderer, scene) {
+  // 把近裁面斜貼在反射面上。使用全域裁切面會讓每種材質多編一份著色器。
+  function clipBelow(camera) {
+    cut.copy(surface).applyMatrix4(camera.matrixWorldInverse);
+    slope.set(cut.normal.x, cut.normal.y, cut.normal.z, cut.constant);
+    const e = camera.projectionMatrix.elements;
+    corner.set(
+      (Math.sign(slope.x) + e[8]) / e[0],
+      (Math.sign(slope.y) + e[9]) / e[5],
+      -1,
+      (1 + e[10]) / e[14],
+    );
+    slope.multiplyScalar(2 / slope.dot(corner));
+    e[2] = slope.x;
+    e[6] = slope.y;
+    e[10] = slope.z + 1;
+    e[14] = slope.w;
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  }
+  // 廣場只有圓台會反光。只畫圓台佔的那一塊，解析度和取樣位置都不變。
+  const rim = new T.Vector3();
+  function trimTo(o, radius) {
+    let x0 = 1,
+      x1 = -1,
+      y0 = 1,
+      y1 = -1;
+    for (let i = 0; i < 32; i++) {
+      const a = (i * Math.PI) / 16;
+      rim.set(o.x + Math.cos(a) * radius, o.y, o.z + Math.sin(a) * radius);
+      rim.applyMatrix4(mirror.matrixWorldInverse);
+      if (rim.z > -mirror.near) return true;
+      rim.applyMatrix4(mirror.projectionMatrix);
+      x0 = Math.min(x0, rim.x);
+      x1 = Math.max(x1, rim.x);
+      y0 = Math.min(y0, rim.y);
+      y1 = Math.max(y1, rim.y);
+    }
+    // 水紋會讓取樣偏移約百分之二，邊緣多留一些。
+    const { width: w, height: h } = pass;
+    const px = (v, n) => T.MathUtils.clamp(((v + 1) / 2) * n, 0, n);
+    const left = Math.floor(px(x0 - 0.05, w)),
+      right = Math.ceil(px(x1 + 0.05, w)),
+      low = Math.floor(px(y0 - 0.05, h)),
+      high = Math.ceil(px(y1 + 0.05, h));
+    if (right - left < 1 || high - low < 1) return false;
+    pass.viewport.set(left, low, right - left, high - low);
+    pass.scissor.copy(pass.viewport);
+    pass.scissorTest = true;
+    const e = mirror.projectionMatrix.elements,
+      sx = w / (right - left),
+      sy = h / (high - low);
+    const tx = sx - 1 - (2 * left * sx) / w,
+      ty = sy - 1 - (2 * low * sy) / h;
+    for (let c = 0; c < 16; c += 4) {
+      e[c] = sx * e[c] + tx * e[c + 3];
+      e[c + 1] = sy * e[c + 1] + ty * e[c + 3];
+    }
+    mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
+    return true;
+  }
   const mirror = new T.PerspectiveCamera(),
     eye = new T.Vector3(),
     forward = new T.Vector3();
-  const surface = new T.Plane(new T.Vector3(0, 1, 0), 0);
+  const surface = new T.Plane(new T.Vector3(0, 1, 0), 0),
+    cut = new T.Plane(),
+    slope = new T.Vector4(),
+    corner = new T.Vector4();
   const pass = new T.WebGLRenderTarget(640, 360, { depthBuffer: true });
   const uniforms = {
     reflected: { value: null },
@@ -53,19 +115,22 @@ export function optics(renderer, scene) {
       mirror.layers.set(2);
       mirror.updateMatrixWorld();
       pass.setSize(Math.min(size.x, 832), Math.min(size.y, 648));
+      pass.scissorTest = false;
+      if (plaza && !trimTo(o, 4.6)) {
+        uniforms.mode.value = 0;
+        return;
+      }
       surface.constant = -height - 0.008;
-      const saved = renderer.clippingPlanes;
+      clipBelow(mirror);
       const previous = renderer.getRenderTarget(),
         auto = renderer.shadowMap.autoUpdate;
       try {
-        renderer.clippingPlanes = [surface];
         renderer.shadowMap.autoUpdate = false;
         renderer.setRenderTarget(pass);
         renderer.render(scene, mirror);
         uniforms.reflected.value = pass.texture;
       } finally {
         renderer.setRenderTarget(previous);
-        renderer.clippingPlanes = saved;
         renderer.shadowMap.autoUpdate = auto;
       }
     },

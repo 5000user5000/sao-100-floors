@@ -1,5 +1,7 @@
 import { neighborhoods } from './town-mesh.js';
-import { shops } from './town-plan.js';
+import { shops, town } from './town-plan.js';
+import { dusk } from './sky.js';
+import { hearths, lampLit, lightLamps, shine, spill } from './glow.js';
 import { lot, streetStone, blocked } from './districts.js';
 
 import { workshops } from './plaza.js';
@@ -32,6 +34,7 @@ import {
 } from './kit.js';
 import { step, gate, span, streets } from './layout.js';
 
+const pane = lampLit(matte.clone(), { strength: 1.9 });
 export function streetFront(parent, side, start, district, end = 33) {
   const b = new Batch(),
     rand = random(side + 4 + district * 415);
@@ -48,7 +51,7 @@ export function streetFront(parent, side, start, district, end = 33) {
       b.b(wood, 0x5e3522, front, 2.5, f, 0.85, 5, 0.45);
       for (let y = 7.5; y < h - 1; y += 4) {
         b.b(wood, 0x583f31, front, y, f, 0.48, 3.1, 2.5);
-        b.b(matte, 0x344449, front - side * 0.3, y, f, 0.14, 2.5, 1.9);
+        b.b(pane, 0x344449, front - side * 0.3, y, f, 0.14, 2.5, 1.9);
         b.b(wood, 0xe5ba80, front - side * 0.42, y, f, 0.12, 2.6, 0.12);
         b.b(wood, 0xe5ba80, front - side * 0.42, y, f, 0.12, 0.15, 2);
         b.b(stone, 0xf7deb6, front - side * 0.45, y - 1.5, f, 0.85, 0.29, 2.9);
@@ -100,12 +103,14 @@ export function streetFront(parent, side, start, district, end = 33) {
     b.add(round, metal, gold, side * 20.55, 0.4, z + 9.42, 0.38, 0.8, 0.38);
     b.add(ball, lit, 0xffda89, side * 20.55, 5.8, z + 9.42, 0.42, 0.64, 0.42);
     b.add(round, metal, iron, side * 20.55, 6.42, z + 9.42, 0.49, 0.2, 0.49);
+    shine(b, side * 20.55, 5.8, z + 9.42, 2.6);
+    spill(b, side * 19.6, 0.12, z + 9.42, 5);
   }
   const detail = group(parent);
   b.finish(detail);
   return detail;
 }
-export function buildCity(scene) {
+export function buildCity(scene, progress = () => {}) {
   const facades = [];
   let legacy, oldSteps;
   const b = new Batch();
@@ -114,8 +119,10 @@ export function buildCity(scene) {
   b.add(new T.CylinderGeometry(1, 1, 1, 128), mosaic, 0xffdfaf, 0, 0.035, 0, 130, 0.07, 130);
   b.finish(scene);
   const details = workshops(scene);
+  progress();
   const plazaProps = buildPlazaProps(scene);
   const quarter = neighborhoods(scene);
+  progress();
   for (const [i, a] of streets.entries()) {
     const g = group(scene, -a),
       m = new Batch();
@@ -170,12 +177,18 @@ export function buildCity(scene) {
 
     m.finish(g, false);
   }
-  return (p, atlas, id, compressed) => {
+  const embers = hearths(
+    scene,
+    town.filter((q) => q.type !== 4).map((q) => [q.east, q.h + 3, q.south]),
+  );
+  return (p, atlas, id, compressed, swift = false) => {
+    lightLamps();
+    embers.visible = atlas && dusk.value > 0;
     quarter(p, atlas, id);
     legacy.visible = id !== 'C02';
     oldSteps.visible = id !== 'S02';
     details(p, atlas || id === 'shop' || id === 'town', id, compressed);
-    plazaProps(p, atlas, id);
+    const herd = plazaProps(p, atlas, id, swift);
     for (const [g, a, s] of facades) {
       const d = p.x * sin(a) - p.z * cos(a),
         x = p.x * cos(a) + p.z * sin(a);
@@ -188,5 +201,7 @@ export function buildCity(scene) {
         d > -250 &&
         d < 1100;
     }
+    // 走進城區時回傳動物組裝完成的時間點。
+    return herd;
   };
 }
