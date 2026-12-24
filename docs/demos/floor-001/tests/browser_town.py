@@ -1,0 +1,193 @@
+"""Floor 1 town in a real browser: touch controls and what must not break while walking around.
+
+  python docs/demos/floor-001/tests/browser_town.py                      # every part, working tree
+  python docs/demos/floor-001/tests/browser_town.py touch                # one part
+  python docs/demos/floor-001/tests/browser_town.py --ref origin/main    # the scripts of another commit
+
+Runs the normal and the Christmas town. The page is opened once per screen, so it takes a few minutes in all.
+"""
+import argparse
+import functools
+import pathlib
+import subprocess
+import sys
+import threading
+
+from playwright.sync_api import sync_playwright
+
+from browser_boss import ROOT, Quiet, Server
+
+SCREENS = {
+    "laptop": dict(viewport=dict(width=1440, height=900)),
+    "portrait": dict(viewport=dict(width=390, height=844), device_scale_factor=2, has_touch=True, is_mobile=True),
+    "landscape": dict(viewport=dict(width=844, height=390), device_scale_factor=2, has_touch=True, is_mobile=True),
+}
+SEASONS = ("normal", "christmas")
+DEMO = "docs/demos/floor-001/"
+Quiet.extensions_map = {**Quiet.extensions_map, ".mjs": "text/javascript", ".js": "text/javascript"}
+
+
+class Town:
+    """One open town page. The world is reachable as window.game001."""
+
+    def __init__(self, play, url, screen, season, ref=None, store='{"skip":true}', enter=True):
+        self.screen, self.season, self.ref = screen, season, ref
+        self.browser = play.chromium.launch(args=["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio",
+                                                  "--autoplay-policy=no-user-gesture-required"])
+        self.context = self.browser.new_context(**SCREENS[screen], locale="zh-TW")
+        self.page = page = self.context.new_page()
+        self.touching = self.context.new_cdp_session(page)
+        self.errors = []
+        page.on("pageerror", lambda e: self.errors.append(str(e)[:200]))
+        page.add_init_script(f"if(!sessionStorage.tested){{sessionStorage.tested=1;localStorage.setItem('f001.journey.v1',{store!r})}}")
+        page.route("**/demos/floor-001/**", self.serve)
+        page.goto(f"{url}/{DEMO[5:]}index.html?season={season}", wait_until="commit")
+        page.wait_for_function("window.game001 && !document.querySelector('#enter').disabled", timeout=90000)
+        if enter:
+            page.locator("#enter").click()
+            page.wait_for_function("game001.mode === 'explore'", timeout=60000)
+            page.wait_for_function("game001.playerGlbRig", timeout=60000)
+
+    def serve(self, route):
+        name = route.request.url.split("/floor-001/")[1].split("?")[0] or "index.html"
+        if not name.endswith((".js", ".html", ".css")):
+            return route.continue_()
+        if self.ref:
+            old = subprocess.run(["git", "show", f"{self.ref}:{DEMO}{name}"], cwd=ROOT, capture_output=True)
+            body = old.stdout.decode("utf-8") if old.returncode == 0 else ""
+        else:
+            body = (ROOT / DEMO / name).read_text(encoding="utf-8")
+        if name == "town-world.js":
+            body = body.replace("this._loop = this._loop.bind(this);", "window.game001 = this; this._loop = this._loop.bind(this);", 1)
+        kind = {"js": "text/javascript", "html": "text/html", "css": "text/css"}[name.rsplit(".", 1)[1]]
+        route.fulfill(body=body, content_type=f"{kind}; charset=utf-8")
+
+    def ask(self, js, arg=None):
+        return self.page.evaluate(js, arg)
+
+    def wait(self, ms):
+        self.page.wait_for_timeout(ms)
+
+    def finger(self, kind, *points):
+        self.touching.send("Input.dispatchTouchEvent", dict(type=kind, touchPoints=[dict(x=x, y=y, id=i) for i, x, y in points]))
+
+    def middle(self, selector):
+        box = self.page.locator(selector).first.bounding_box()
+        return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+    def place(self, x, z, yaw=0):
+        self.ask("([x,z,yaw]) => { const g = game001; g.player.x = x; g.player.z = z; g.player.vx = g.player.vz = 0; g.camYaw = yaw; g.arrivalCamTimer = 0; }", [x, z, yaw])
+
+    def close(self):
+        self.browser.close()
+
+
+def mouse(town, check):
+    town.place(0, 48, 3.1416)
+    pointer, yaw = town.page.mouse, town.ask("game001.camYaw")
+    pointer.move(900, 450)
+    pointer.down()
+    pointer.move(800, 450, steps=5)
+    pointer.up()
+    check(abs(town.ask("game001.camYaw") - yaw) > .4 and not town.ask("game001.isDragging"), "dragging with the mouse still turns")
+    pointer.click(*town.middle("#system"))
+    town.wait(400)
+    check(town.ask("document.querySelector('#window').open"), "a click opens the menu")
+    town.ask("document.querySelector('#window [data-action=close]').click()")
+
+
+def touch(town, check):
+    """Two thumbs: walk and turn together, act while walking, and stop whenever a finger is lost."""
+    if town.screen == "laptop":
+        return mouse(town, check)
+    view = town.page.viewport_size
+    left, up = (1, view["width"] * .2, view["height"] * .6), (1, view["width"] * .2, view["height"] * .6 - 52)
+    right = (2, view["width"] * .75, view["height"] * .45)
+    state = lambda: town.ask("({v:Math.hypot(game001.player.vx, game001.player.vz), yaw:game001.camYaw, zoom:game001.camDist, stick:game001.stickZ || 0, air:!game001.player.grounded})")
+    town.place(0, 48, 3.1416)
+    town.finger("touchStart", left)
+    town.finger("touchMove", up)
+    town.wait(700)
+    first = state()
+    town.finger("touchStart", up, right)
+    for i in range(1, 9):
+        town.finger("touchMove", up, (2, right[1] - 10 * i, right[2]))
+        town.wait(25)
+    then = state()
+    check(first["v"] > 4 and then["v"] > 4, f"keeps walking while turning ({first['v']:.1f} -> {then['v']:.1f} m/s)")
+    check(abs(then["yaw"] - first["yaw"]) > .3 and then["zoom"] == first["zoom"], f"the right thumb turns ({then['yaw'] - first['yaw']:+.2f} rad)")
+    town.finger("touchEnd", (2, right[1] - 80, right[2]))
+    jump = (3, *town.middle("#jump"))
+    town.finger("touchStart", up, jump)
+    town.wait(120)
+    check(state()["air"], "jumps while walking")
+    town.finger("touchEnd", jump)
+    town.wait(900)
+    check(state()["v"] > 4, "and walks on")
+    town.ask("window.shown = 0; const old = game001.preview.bind(game001); game001.preview = id => { shown++; old(id); }; void 0")
+    skill = (4, *town.middle("#skill-bar button"))
+    town.finger("touchStart", up, skill)
+    town.wait(60)
+    town.finger("touchEnd", skill)
+    town.wait(200)
+    check(town.ask("shown") == 1, "uses a skill while walking")
+    menu = (5, *town.middle("#system"))
+    town.finger("touchStart", up, menu)
+    town.wait(60)
+    town.finger("touchEnd", menu)
+    town.wait(400)
+    check(town.ask("document.querySelector('#window').open") and state()["stick"] == 0, "opens the menu while walking and stops")
+    town.finger("touchEnd")
+    town.wait(100)
+    town.ask("document.querySelector('#window [data-action=close]').click()")
+    town.wait(500)
+    check(state()["v"] < .3, "stands still after the menu")
+    for how, js in (("losing the page", "dispatchEvent(new Event('blur'))"), ("a cancelled touch", None)):
+        town.finger("touchStart", left)
+        town.finger("touchMove", up)
+        town.wait(400)
+        fast = state()["v"]
+        if js:
+            town.ask(f"void {js}")
+        else:
+            town.finger("touchCancel")
+        town.wait(700)
+        check(fast > 4 and state()["v"] < .3, f"stops after {how}")
+        if js:
+            town.finger("touchEnd")
+
+
+PARTS = {"touch": touch}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("parts", nargs="*", choices=[[], *PARTS])
+    parser.add_argument("--ref")
+    parser.add_argument("--season", choices=SEASONS)
+    parser.add_argument("--screen", choices=SCREENS)
+    args = parser.parse_args()
+    failures = []
+    server = Server(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT / "docs")))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    with sync_playwright() as play:
+        for season in [args.season] if args.season else SEASONS:
+            for screen in [args.screen] if args.screen else SCREENS:
+                town = Town(play, f"http://127.0.0.1:{server.server_port}", screen, season, args.ref)
+                for name in args.parts or PARTS:
+                    def check(ok, label):
+                        print(f"{'ok  ' if ok else 'FAIL'} {season} {screen} {name}: {label}", flush=True)
+                        if not ok:
+                            failures.append(label)
+                    PARTS[name](town, check)
+                if town.errors:
+                    failures.append(town.errors[0])
+                    print("FAIL page errors", town.errors[:3])
+                town.close()
+    server.shutdown()
+    print(f"{len(failures)} failed" if failures else "all passed")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

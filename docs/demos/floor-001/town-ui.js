@@ -4,7 +4,7 @@ import { Floor001TownWorld } from './town-world.js?v=39';
 import { createMenu, quality, settingsPanel, syncSettings, paintVolume } from '../../shared/aincrad-ui/menu.js?v=1';
 import { registry } from './town-assets.js?v=17';
 import { runCanonLinkStart } from './link-start-sequence.js?v=15';
-import { bindField, chime } from './controls.js?v=3';
+import { bindField, bindAction, chime } from './controls.js?v=4';
 
 const $ = id => document.getElementById(id);
 const sheet = $('window'), ask = $('confirm'), canvas = $('world-canvas');
@@ -213,7 +213,7 @@ function content(id) {
       return `<h3>移動與視角</h3><p>WASD 移動，Shift 奔跑，空白鍵跳躍，E 互動。拖曳轉動視角，滾輪縮放。</p>
         <h3>呼出選單</h3><p>按住滑鼠右鍵下拉，或按 M。I 開啟裝備，K 管理技能，J 查看日誌，Esc 返回。</p>
         <h3>技能快捷欄</h3><p>預設 1、2、3 或點按圖示發動。探索時為演示，守層挑戰時會使用既有技能動作。按 K 選擇技能，點欄位登錄，下拉選單可改鍵。</p>
-        <h3>觸控操作</h3><p>左半邊拖動行走，推到外圈奔跑。右半邊轉向，雙指縮放或同時下滑呼出選單。</p>`;
+        <h3>觸控操作</h3><p>左半邊拖動行走，推到外圈奔跑。右半邊拖動轉向，可以邊走邊轉。兩指都放在右半邊時縮放，或一起下滑呼出選單。</p>`;
     case 'npc':
       if (npc.id === 'argo') return `<p>「替我看看南門外的路吧。到了草原，記得回來告訴我。」</p>`+
         ({new:row('accept','接取委託','南門以外'), active:row('journal','查看進度'), ready:row('report','回報委託','南門以外'),done:'<p>「收到啦。謝謝你的記錄！」</p>'})[quest];
@@ -546,8 +546,9 @@ try {
   $('boot').textContent = '';
   sync();
   $('enter').onclick = () => { if (world.mode === 'orbit') world.startLinkStart(); };
-  $('interact-prompt').onclick = () => world.triggerInteract();
-  $('jump').onclick = () => world.jump();
+  bindAction($('jump'),() => world.jump());
+  bindAction($('interact-prompt'),() => world.triggerInteract(),true);
+  bindAction($('system'),() => show('profile'),true);
   if (returning) {
     history.replaceState(null,'',location.pathname);
     world.startLinkStart();
