@@ -3482,16 +3482,30 @@ test('第 74 層和第 15 層輪流存檔：兩層的進度都在共用存檔，
     const { openProgress } = await import('../../../demos/floor-015/progress.js');
     const { loadPersistedState, persistState } = await import('../../../demos/floor-015/world-data.js');
     const main = () => JSON.parse(idb.stored());
-    const enter74 = async () => { const p = await createProgress(); await p.idle(); assert.equal(p.writable, true); p.dispose(); };
+    const enter74 = async () => {
+      const rev = JSON.parse(idb.stored() ?? 'null')?.save_meta?.rev ?? 0;
+      const p = await createProgress();
+      try {
+        assert.equal(p.writable, true);
+        assert.equal((await p.idle())?.ok, true);
+        assert.equal(main().save_meta.rev, rev + 1);
+        assert.equal(main().progression.current_floor, 74);
+      } finally { p.dispose(); }
+    };
     const save15 = async (col, chest) => {
       const st = loadPersistedState();
-      assert.equal((await persistState({ ...st, col, hasCoat: true, openedChests: { ...st.openedChests, [chest]: true } })).ok, true);
+      const result = await persistState({ ...st, col, lv: 33, hasCoat: true,
+        openedChests: { ...st.openedChests, [chest]: true } });
+      assert.equal(result.ok, true);
+      assert.equal(main().progression.current_floor, 15);
     };
     const has15 = (col, ...chests) => {
       const d = main();
-      assert.equal(d.player.col, col);
-      assert.equal(d.floor015_world.hasCoat, true);
-      assert.deepEqual(Object.keys(d.floor015_world.openedChests), chests);
+      const expected = Object.fromEntries(chests.map(k => [k, true]));
+      assert.deepEqual([d.player.col, d.player.level, d.floor015_world.hasCoat,
+        d.floor015_world.openedChests], [col, 33, true, expected]);
+      const st = loadPersistedState();
+      assert.deepEqual([st.col, st.lv, st.hasCoat, st.openedChests], [col, 33, true, expected]);
     };
     await enter74();
     assert.equal(oldCol(ls), 0, '第 74 層進場就鏡像');
@@ -3501,13 +3515,16 @@ test('第 74 層和第 15 層輪流存檔：兩層的進度都在共用存檔，
     assert.equal(oldCol(ls), 9000, '第 15 層存檔也會鏡像');
     await enter74();
     has15(9000, 'a');
-    assert.equal(main().progression.current_floor, 74, '第 74 層照常寫入');
 
     const raw = directWrite(ls, 7777);
     await enter74();
     assert.equal(ls.getItem(LEGACY_KEY), raw, '第 74 層存檔：舊鍵一個字都沒變');
+    has15(9000, 'a');
     await save15(9500, 'b');
     assert.equal(ls.getItem(LEGACY_KEY), raw, '第 15 層存檔：舊鍵一個字都沒變');
+    has15(9500, 'a', 'b');
+    await enter74();
+    assert.equal(ls.getItem(LEGACY_KEY), raw);
     has15(9500, 'a', 'b');
   } finally {
     for (const [k, d] of Object.entries(kept)) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k];
