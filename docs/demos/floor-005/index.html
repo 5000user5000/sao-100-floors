@@ -103,7 +103,8 @@
 
   #interact-btn,
   #teleport-interact-btn,
-  #gather-interact-btn {
+  #gather-interact-btn,
+  #npc-interact-btn {
     left: 50%; transform: translateX(-50%);
     bottom: max(76px, calc(env(safe-area-inset-bottom, 0px) + 76px));
     padding: 9px 18px; min-height: 40px;
@@ -113,21 +114,31 @@
     cursor: pointer; z-index: 22;
     transition: border-color 0.2s, background 0.2s, transform 0.15s;
   }
+  #npc-interact-btn {
+    min-height: 48px;
+  }
   #interact-btn[hidden],
   #teleport-interact-btn[hidden],
-  #gather-interact-btn[hidden] { display: none; }
+  #gather-interact-btn[hidden],
+  #npc-interact-btn[hidden] { display: none; }
   #interact-btn:hover,
   #interact-btn:focus-visible,
   #teleport-interact-btn:not(:disabled):hover,
   #teleport-interact-btn:not(:disabled):focus-visible,
   #gather-interact-btn:not(:disabled):hover,
-  #gather-interact-btn:not(:disabled):focus-visible {
+  #gather-interact-btn:not(:disabled):focus-visible,
+  #npc-interact-btn:not(:disabled):hover,
+  #npc-interact-btn:not(:disabled):focus-visible {
     border-color: var(--teal); background: rgba(24, 42, 44, 0.88); outline: none;
   }
   #interact-btn.ready,
   #gather-interact-btn.ready {
     border-color: var(--amber); color: #fff4dd;
     box-shadow: 0 0 14px rgba(226, 184, 120, 0.28);
+  }
+  #npc-interact-btn.ready {
+    border-color: var(--teal); color: #eafffa;
+    box-shadow: 0 0 14px rgba(92, 232, 207, 0.30);
   }
   #teleport-interact-btn.ready {
     border-color: #62dcff; color: #e8fcff;
@@ -142,7 +153,8 @@
   }
   #interact-btn .key-cap,
   #teleport-interact-btn .key-cap,
-  #gather-interact-btn .key-cap {
+  #gather-interact-btn .key-cap,
+  #npc-interact-btn .key-cap {
     display: inline-flex; align-items: center; justify-content: center;
     min-width: 22px; height: 22px; padding: 0 5px;
     border-radius: 3px; border: 1px solid rgba(92, 232, 207, 0.65);
@@ -269,6 +281,168 @@
     margin-top: 10px; font-size: 11.5px; color: var(--dim);
   }
 
+  /* ─── NPC Dialogue Overlay (SAO Chamfered Ice-Cyan Theme) ─── */
+  #npc-dialog {
+    position: fixed;
+    inset: 0;
+    z-index: 42;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding:
+      var(--safe-top)
+      var(--safe-right)
+      max(52px, calc(env(safe-area-inset-bottom, 0px) + 46px))
+      var(--safe-left);
+    background: rgba(6, 13, 18, 0.32);
+  }
+  #npc-dialog[hidden] { display: none; }
+  .npc-dialog-shell {
+    width: min(92vw, 560px);
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 140px);
+    padding: 1.5px;
+    background: linear-gradient(135deg, rgba(92, 232, 207, 0.86), rgba(66, 156, 184, 0.38) 52%, rgba(92, 232, 207, 0.78));
+    clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+    filter: drop-shadow(0 16px 34px rgba(0, 0, 0, 0.58));
+  }
+  .npc-dialog-surface {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 143px);
+    background: linear-gradient(180deg, rgba(13, 27, 36, 0.92) 0%, rgba(8, 17, 24, 0.95) 100%);
+    clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
+    overflow: hidden;
+  }
+  .npc-dialog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 16px 9px;
+    border-bottom: 1px solid rgba(92, 232, 207, 0.30);
+    background: linear-gradient(90deg, rgba(92, 232, 207, 0.14), rgba(18, 42, 54, 0.18) 65%, transparent);
+    flex: 0 0 auto;
+  }
+  .npc-dialog-id {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    min-width: 0;
+  }
+  #npc-dialog-name {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: #5ce8cf;
+  }
+  #npc-dialog-role {
+    font-size: 12.5px;
+    color: rgba(200, 228, 226, 0.82);
+    letter-spacing: 0.03em;
+  }
+  #npc-dialog-page {
+    flex: 0 0 auto;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: rgba(154, 224, 218, 0.84);
+    padding: 2px 7px;
+    border: 1px solid rgba(92, 232, 207, 0.36);
+    background: rgba(92, 232, 207, 0.08);
+    clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  }
+  .npc-dialog-body {
+    padding: 13px 16px 10px;
+    overflow-y: auto;
+    flex: 1 1 auto;
+    cursor: pointer;
+  }
+  #npc-dialog-text {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.72;
+    color: #eef7f5;
+    white-space: pre-line;
+  }
+  #npc-dialog-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px 16px 8px;
+    flex: 0 0 auto;
+  }
+  #npc-dialog-choices:empty,
+  #npc-dialog-choices[hidden] { display: none; }
+  .npc-dialog-choice-btn {
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 14px;
+    border: 1px solid rgba(240, 190, 106, 0.68);
+    background: linear-gradient(90deg, rgba(240, 190, 106, 0.20), rgba(20, 40, 50, 0.72));
+    color: #fff3d6;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: left;
+    cursor: pointer;
+    clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+    transition: background 0.16s, border-color 0.16s, color 0.16s;
+  }
+  .npc-dialog-choice-btn:hover,
+  .npc-dialog-choice-btn:focus-visible {
+    outline: none;
+    border-color: #ffe2a4;
+    background: linear-gradient(90deg, rgba(240, 190, 106, 0.34), rgba(28, 52, 64, 0.86));
+    color: #ffffff;
+  }
+  .npc-dialog-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 8px 16px 12px;
+    border-top: 1px solid rgba(92, 232, 207, 0.18);
+    flex: 0 0 auto;
+  }
+  #npc-dialog-close,
+  #npc-dialog-next {
+    min-height: 44px;
+    min-width: 96px;
+    padding: 9px 18px;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    transition: background 0.16s, border-color 0.16s, color 0.16s;
+  }
+  #npc-dialog-close {
+    border: 1px solid rgba(186, 214, 214, 0.36);
+    background: rgba(220, 238, 238, 0.07);
+    color: rgba(226, 238, 238, 0.88);
+  }
+  #npc-dialog-close:hover,
+  #npc-dialog-close:focus-visible {
+    outline: none;
+    border-color: var(--teal);
+    background: rgba(92, 232, 207, 0.16);
+    color: #ffffff;
+  }
+  #npc-dialog-next {
+    border: 1px solid rgba(92, 232, 207, 0.78);
+    background: linear-gradient(90deg, rgba(92, 232, 207, 0.24), rgba(28, 72, 82, 0.74));
+    color: #effffc;
+  }
+  #npc-dialog-next:hover,
+  #npc-dialog-next:focus-visible {
+    outline: none;
+    border-color: #9bf6e8;
+    background: linear-gradient(90deg, rgba(92, 232, 207, 0.36), rgba(38, 92, 102, 0.86));
+    color: #ffffff;
+  }
+
   #hint {
     left: 50%; transform: translateX(-50%);
     top: max(14px, env(safe-area-inset-top));
@@ -366,7 +540,8 @@
 
     #interact-btn,
     #teleport-interact-btn,
-    #gather-interact-btn {
+    #gather-interact-btn,
+    #npc-interact-btn {
       left: auto;
       right: var(--safe-right);
       transform: none;
@@ -377,15 +552,51 @@
       max-width: calc(100vw - var(--safe-left) - var(--safe-right));
       transition: border-color 0.2s, background 0.2s, bottom 0.3s ease;
     }
+    #npc-interact-btn {
+      min-height: 48px;
+    }
     body.audio-activated #interact-btn,
     body.audio-activated #teleport-interact-btn,
-    body.audio-activated #gather-interact-btn {
+    body.audio-activated #gather-interact-btn,
+    body.audio-activated #npc-interact-btn {
       bottom: calc(var(--safe-bottom) + 148px);
     }
     #interact-btn .key-cap,
     #teleport-interact-btn .key-cap,
-    #gather-interact-btn .key-cap { display: none; }
+    #gather-interact-btn .key-cap,
+    #npc-interact-btn .key-cap { display: none; }
     .culture-foot { display: none; }
+
+    #npc-dialog {
+      padding:
+        calc(var(--safe-top) + 74px)
+        var(--safe-right)
+        calc(var(--safe-bottom) + 92px)
+        var(--safe-left);
+    }
+    .npc-dialog-shell {
+      width: min(92vw, 560px);
+      max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 178px);
+    }
+    .npc-dialog-surface {
+      max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 181px);
+    }
+    .npc-dialog-head {
+      padding: 9px 13px 8px;
+    }
+    .npc-dialog-body {
+      padding: 11px 13px 8px;
+    }
+    #npc-dialog-text {
+      font-size: 13.5px;
+      line-height: 1.65;
+    }
+    #npc-dialog-choices {
+      padding: 2px 13px 6px;
+    }
+    .npc-dialog-foot {
+      padding: 7px 13px 10px;
+    }
 
     #controls {
       right: var(--safe-right);
@@ -1283,6 +1494,12 @@
   <span id="gather-interact-short" class="lbl-short">採集菌株</span>
 </button>
 
+<button type="button" id="npc-interact-btn" class="panel" hidden aria-label="與居民對話">
+  <span class="key-cap" aria-hidden="true">E</span>
+  <span id="npc-interact-full" class="lbl-full">按 E 對話・涅爾・培特</span>
+  <span id="npc-interact-short" class="lbl-short">對話・涅爾</span>
+</button>
+
 <div id="culture-modal" hidden>
   <div id="culture-panel" class="panel" role="dialog" aria-modal="true" aria-labelledby="culture-panel-title" aria-describedby="culture-panel-desc">
     <div class="culture-head">
@@ -1292,6 +1509,28 @@
     <p id="culture-panel-desc" class="culture-desc">選擇菌株開始培養（演示加速：約 20 秒完成）。</p>
     <div id="culture-body"></div>
     <div class="culture-foot">鍵盤可按 Esc 或 E 取消並返回漫遊</div>
+  </div>
+</div>
+
+<div id="npc-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="npc-dialog-name" aria-describedby="npc-dialog-text">
+  <div class="npc-dialog-shell">
+    <div class="npc-dialog-surface">
+      <div class="npc-dialog-head">
+        <div class="npc-dialog-id">
+          <span id="npc-dialog-name">涅爾・培特</span>
+          <span id="npc-dialog-role">培養槽大廳管理員</span>
+        </div>
+        <span id="npc-dialog-page" aria-hidden="true">1 / 1</span>
+      </div>
+      <div id="npc-dialog-body" class="npc-dialog-body">
+        <p id="npc-dialog-text"></p>
+      </div>
+      <div id="npc-dialog-choices" hidden></div>
+      <div class="npc-dialog-foot">
+        <button type="button" id="npc-dialog-close">結束</button>
+        <button type="button" id="npc-dialog-next">下一步</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1412,7 +1651,7 @@
 </div>
 
 <script type="module">
-  import { startWorld } from './world.js?v=22';
+  import { startWorld } from './world.js?v=23';
   startWorld();
 </script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>

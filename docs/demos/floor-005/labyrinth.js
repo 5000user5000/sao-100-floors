@@ -13,6 +13,9 @@ import {
   loadBossState,
   saveBossState,
   consumeSpawnFlag,
+  setQuestFlag,
+  deriveQuestProgress,
+  getQuestStages,
   INHIBITOR_ITEM_NAME,
   WILD_STRAIN_ITEM_NAME,
   BUCKLER_ITEM_NAME,
@@ -2739,6 +2742,7 @@ export async function startLabyrinth() {
 
   // ─── Cross-Page Landing Flag & Persisted Inventory ───────────────────────
   const arrivalFlag = consumeSpawnFlag();
+  setQuestFlag('flag_f005_labyrinth_entered');
   const SPAWN = { ...SPEC.teleportCircle.mazeArrival };
   const player = { ...SPAWN };
   const inventory = loadInventory();
@@ -3420,6 +3424,8 @@ export async function startLabyrinth() {
       saveBossState(boss);
       inventory.set(BUCKLER_ITEM_NAME, (inventory.get(BUCKLER_ITEM_NAME) || 0) + 1);
       saveInventory(inventory);
+      setQuestFlag('flag_f005_mycelia_cleared');
+      setQuestFlag('flag_f005_buckler_claimed');
       renderInventoryHud();
       alcoveShieldGroup.visible = false;
       playMazeChime('victory');
@@ -3592,6 +3598,10 @@ export async function startLabyrinth() {
     if (!allowed || !allowed.has(nextState)) return false;
     boss.state = nextState;
     saveBossState(boss);
+    if (nextState === 'done') {
+      setQuestFlag('flag_f005_mycelia_cleared');
+      setQuestFlag('flag_f005_inhibitor_brewed');
+    }
     return true;
   }
 
@@ -4036,17 +4046,33 @@ export async function startLabyrinth() {
         if (id.startsWith('overworld_')) overworldStrains += 1;
         else labyrinthStrains += 1;
       }
+      const inhibitorCount = getInhibitorCount();
+      const rewardGranted = Boolean(boss.rewardGranted || (inventory.get(BUCKLER_ITEM_NAME) || 0) > 0);
+      const questProgress = deriveQuestProgress({
+        inventory,
+        collectedStrains,
+        boss: { state: boss.state, hp: boss.hp, maxHp: boss.maxHp, rewardGranted: boss.rewardGranted },
+      });
+      const questStages = getQuestStages(questProgress, {
+        inhibitorCount,
+        bossState: boss.state,
+        bossHp: boss.hp,
+        bossMaxHp: boss.maxHp,
+        rewardGranted,
+      });
       return {
         strainsCollected: collectedStrains.size,
         strainsTotal: TOTAL_WILD_STRAINS,
         overworldStrains,
         labyrinthStrains,
-        inhibitorCount: getInhibitorCount(),
+        inhibitorCount,
         cultureStatusText: '位於主世界無菌圈東側',
         bossState: boss.state,
         bossHp: boss.hp,
         bossMaxHp: boss.maxHp,
-        rewardGranted: Boolean(boss.rewardGranted || (inventory.get(BUCKLER_ITEM_NAME) || 0) > 0),
+        rewardGranted,
+        questProgress,
+        questStages,
       };
     },
     getHelpData: () => ({

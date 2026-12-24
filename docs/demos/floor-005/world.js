@@ -13,6 +13,12 @@ import {
   saveCollectedStrains,
   loadBossState,
   consumeSpawnFlag,
+  loadQuestProgress,
+  setQuestFlag,
+  hasQuestFlag,
+  markNpcState,
+  deriveQuestProgress,
+  getQuestStages,
   INHIBITOR_ITEM_NAME,
   WILD_STRAIN_ITEM_NAME,
   BUCKLER_ITEM_NAME,
@@ -369,6 +375,43 @@ function signTexture(title, subtitle, bg = '#252c2b', fg = '#efe9d8', accent = '
   g.fillStyle = accent;
   g.font = '500 22px ui-monospace, Menlo, sans-serif';
   g.fillText(subtitle, 256, 118);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+
+function npcNameplateTexture(name) {
+  const c = document.createElement('canvas');
+  c.width = 384;
+  c.height = 96;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+
+  // Chamfered SAO-style ice-cyan nameplate pill
+  const pad = 8;
+  const cut = 14;
+  const x0 = pad, y0 = pad, x1 = c.width - pad, y1 = c.height - pad;
+  g.beginPath();
+  g.moveTo(x0 + cut, y0);
+  g.lineTo(x1, y0);
+  g.lineTo(x1, y1 - cut);
+  g.lineTo(x1 - cut, y1);
+  g.lineTo(x0, y1);
+  g.lineTo(x0, y0 + cut);
+  g.closePath();
+  g.fillStyle = 'rgba(10, 22, 30, 0.84)';
+  g.fill();
+  g.lineWidth = 3.5;
+  g.strokeStyle = 'rgba(92, 232, 207, 0.88)';
+  g.stroke();
+
+  g.fillStyle = '#eefaf7';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = '600 38px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+  g.fillText(name, c.width / 2, c.height / 2 + 1);
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -1290,6 +1333,469 @@ export async function startWorld() {
     scene.add(bulb);
     addCircleCollider(lx, lz, 0.38);
   }
+
+  // ─── Overworld NPCs (主世界四名駐場 NPC) ──────────────────────────────────
+  const NPC_INTERACT_RADIUS = 2.2;
+  const NPC_SPECS = [
+    {
+      id: 'nell',
+      name: '涅爾・培特',
+      shortName: '涅爾',
+      role: '培養槽大廳管理員',
+      x: 11.2,
+      z: -7.6,
+      scale: 0.92,
+      phase: 0.0,
+      skinColor: 0xe6c3a4,
+      hairColor: 0x3b261a,
+      torsoColor: 0xe8f2f0,
+      accentColor: 0x86d6cc,
+      legColor: 0x3f4c54,
+      bootColor: 0x2c2e30,
+      torsoWidthScale: 0.96,
+      torsoTiltX: 0,
+    },
+    {
+      id: 'viola',
+      name: '維奧拉・菲爾',
+      shortName: '維奧拉',
+      role: '藥劑師公會會長／滴定廳主持',
+      x: 13.6,
+      z: 10.6,
+      scale: 1.0,
+      phase: 1.55,
+      skinColor: 0xe4c2a8,
+      hairColor: 0x9aa2a8,
+      torsoColor: 0x462866,
+      accentColor: 0xcab07a,
+      legColor: 0x351d4d,
+      bootColor: 0x261d2c,
+      torsoWidthScale: 0.95,
+      torsoTiltX: 0,
+    },
+    {
+      id: 'hagen',
+      name: '哈根・石鎬',
+      shortName: '哈根',
+      role: '挖掘者公會工頭',
+      x: 5.5,
+      z: 17.5,
+      scale: 1.04,
+      phase: 3.15,
+      skinColor: 0xd9ae89,
+      hairColor: 0xc7ccd0,
+      torsoColor: 0xb88b44,
+      accentColor: 0x4f3823,
+      legColor: 0x5c4731,
+      bootColor: 0x332418,
+      torsoWidthScale: 1.25,
+      torsoTiltX: 0,
+    },
+    {
+      id: 'olaf',
+      name: '歐拉夫',
+      shortName: '歐拉夫',
+      role: '碑守／茶攤',
+      x: -19.0,
+      z: -2.6,
+      scale: 0.98,
+      phase: 4.7,
+      skinColor: 0xdcb492,
+      hairColor: 0xd2d6d8,
+      torsoColor: 0x6c4f3a,
+      accentColor: 0x4a3729,
+      legColor: 0x4e4238,
+      bootColor: 0x2f251e,
+      torsoWidthScale: 1.02,
+      torsoTiltX: 0.175, // ~10° forward hunch
+    },
+  ];
+
+  function buildNpcFigure(cfg) {
+    const rootGroup = new THREE.Group();
+    rootGroup.position.set(cfg.x, 0.08, cfg.z);
+
+    const bodyGroup = new THREE.Group();
+    bodyGroup.scale.setScalar(cfg.scale || 1.0);
+    const baseYaw = Math.atan2(-cfg.x, -cfg.z);
+    bodyGroup.rotation.y = baseYaw;
+    rootGroup.add(bodyGroup);
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skinColor, roughness: 0.78, metalness: 0.02 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: cfg.hairColor, roughness: 0.85, metalness: 0.04 });
+    const torsoMat = new THREE.MeshStandardMaterial({ color: cfg.torsoColor, roughness: 0.82, metalness: 0.04 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: cfg.accentColor, roughness: 0.76, metalness: 0.08 });
+    const legMat = new THREE.MeshStandardMaterial({ color: cfg.legColor, roughness: 0.86, metalness: 0.03 });
+    const bootMat = new THREE.MeshStandardMaterial({ color: cfg.bootColor, roughness: 0.88, metalness: 0.06 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1b2024, roughness: 0.5 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c5838, roughness: 0.86 });
+    const darkIronMat = new THREE.MeshStandardMaterial({ color: 0x4b5358, roughness: 0.45, metalness: 0.65 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xbec9cc, roughness: 0.34, metalness: 0.72 });
+
+    const tw = cfg.torsoWidthScale || 1.0;
+
+    // Legs & Boots
+    if (cfg.id === 'viola') {
+      // Deep purple long robe skirt over boots
+      const robeSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.34, 0.84, 14), legMat);
+      robeSkirt.position.y = 0.46;
+      robeSkirt.castShadow = true;
+      robeSkirt.receiveShadow = true;
+      bodyGroup.add(robeSkirt);
+      const robeHem = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.35, 0.06, 14), accentMat);
+      robeHem.position.y = 0.07;
+      bodyGroup.add(robeHem);
+      for (const sx of [-0.09, 0.09]) {
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.16), bootMat);
+        boot.position.set(sx, 0.04, 0.04);
+        bodyGroup.add(boot);
+      }
+    } else {
+      for (const sx of [-0.11 * Math.min(tw, 1.12), 0.11 * Math.min(tw, 1.12)]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.068, 0.74, 10), legMat);
+        leg.position.set(sx, 0.43, 0);
+        leg.castShadow = true;
+        leg.receiveShadow = true;
+        bodyGroup.add(leg);
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.21), bootMat);
+        boot.position.set(sx, 0.06, 0.03);
+        boot.castShadow = true;
+        bodyGroup.add(boot);
+      }
+    }
+
+    // Upper body pivot (allows subtle breathing + Olaf's ~10° forward hunch)
+    const torsoGroup = new THREE.Group();
+    torsoGroup.position.set(0, 0.82, 0);
+    torsoGroup.rotation.x = cfg.torsoTiltX || 0;
+    bodyGroup.add(torsoGroup);
+
+    const torsoW = 0.40 * tw;
+    const torsoH = 0.56;
+    const torsoD = 0.24;
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(torsoW, torsoH, torsoD), torsoMat);
+    torso.position.y = torsoH * 0.5;
+    torso.castShadow = true;
+    torso.receiveShadow = true;
+    torsoGroup.add(torso);
+
+    // Waist belt
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(torsoW + 0.03, 0.075, torsoD + 0.03), accentMat);
+    belt.position.y = 0.06;
+    torsoGroup.add(belt);
+
+    // Neck & Head group (for idle micro head-turns)
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, torsoH + 0.19, 0);
+    // Counter-pitch slightly for Olaf so his face looks forward despite hunched torso
+    headGroup.rotation.x = -(cfg.torsoTiltX || 0) * 0.45;
+    torsoGroup.add(headGroup);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.10, 10), skinMat);
+    neck.position.y = -0.14;
+    headGroup.add(neck);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 14), skinMat);
+    head.scale.set(0.95, 1.04, 0.96);
+    head.castShadow = true;
+    headGroup.add(head);
+
+    for (const ex of [-0.052, 0.052]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 6), eyeMat);
+      eye.position.set(ex, 0.015, 0.138);
+      headGroup.add(eye);
+    }
+
+    // Left & Right Arms (individually posed per NPC)
+    const leftArm = new THREE.Group();
+    leftArm.position.set(-(torsoW * 0.5 + 0.06), torsoH - 0.06, 0);
+    const rightArm = new THREE.Group();
+    rightArm.position.set(torsoW * 0.5 + 0.06, torsoH - 0.06, 0);
+    torsoGroup.add(leftArm, rightArm);
+
+    const armRadius = cfg.id === 'hagen' ? 0.068 : 0.054;
+    const armLen = 0.50;
+    for (const armGroup of [leftArm, rightArm]) {
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(armRadius, armRadius * 0.86, armLen, 10), torsoMat);
+      sleeve.position.y = -armLen * 0.48;
+      sleeve.castShadow = true;
+      armGroup.add(sleeve);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(armRadius * 0.88, 10, 8), skinMat);
+      hand.position.y = -armLen - 0.01;
+      armGroup.add(hand);
+    }
+
+    // ─── Per-NPC Distinct Silhouette, Hair & Signature Props ───
+    if (cfg.id === 'nell') {
+      // Pale-cyan sterile apron & collar trim
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(torsoW * 0.78, 0.46, 0.025), accentMat);
+      apron.position.set(0, 0.14, torsoD * 0.5 + 0.014);
+      torsoGroup.add(apron);
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(torsoW * 0.62, 0.07, torsoD + 0.02), accentMat);
+      collar.position.set(0, torsoH - 0.02, 0);
+      torsoGroup.add(collar);
+
+      // Short dark-brown hair ending above ears
+      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.166, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+      hairCap.position.y = 0.02;
+      headGroup.add(hairCap);
+      const bangs = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.065, 0.06), hairMat);
+      bangs.position.set(0, 0.095, 0.125);
+      headGroup.add(bangs);
+      const backHair = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.09), hairMat);
+      backHair.position.set(0, 0.01, -0.11);
+      headGroup.add(backHair);
+
+      // Waist string of wooden tags (腰間一串木牌)
+      const tagMat = new THREE.MeshStandardMaterial({ color: 0xc29864, roughness: 0.82 });
+      const tagGroup = new THREE.Group();
+      tagGroup.position.set(-(torsoW * 0.5 + 0.01), 0.04, 0.06);
+      for (let t = 0; t < 5; t++) {
+        const tag = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.105, 0.012), tagMat);
+        const angle = (t - 2) * 0.22;
+        tag.position.set(Math.sin(angle) * 0.04, -0.075 - (t % 2) * 0.018, (t - 2) * 0.022);
+        tag.rotation.set(0.12 * (t - 2), 0.35 + angle * 0.4, angle * 0.5);
+        tagGroup.add(tag);
+      }
+      torsoGroup.add(tagGroup);
+
+      // Right hand holds a long-handled spatula/scraper (長柄刮匙)
+      leftArm.rotation.set(0.12, 0, 0.08);
+      rightArm.rotation.set(-0.62, -0.12, -0.14);
+      const spatula = new THREE.Group();
+      spatula.position.set(0, -armLen - 0.02, 0.02);
+      spatula.rotation.set(0.45, 0, -0.18);
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.84, 8), woodMat);
+      handle.position.y = 0.18;
+      spatula.add(handle);
+      const bladeNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.14, 8), steelMat);
+      bladeNeck.position.y = 0.64;
+      spatula.add(bladeNeck);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.17, 0.016), steelMat);
+      blade.position.y = 0.78;
+      blade.castShadow = true;
+      spatula.add(blade);
+      rightArm.add(spatula);
+    } else if (cfg.id === 'viola') {
+      // Deep purple collar/stole trim
+      const stole = new THREE.Mesh(new THREE.BoxGeometry(torsoW * 0.88, 0.12, torsoD + 0.04), accentMat);
+      stole.position.set(0, torsoH - 0.05, 0);
+      torsoGroup.add(stole);
+
+      // Gray hair + low bun at back of head (灰髮低髻)
+      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.166, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+      hairCap.position.y = 0.018;
+      headGroup.add(hairCap);
+      const lowBun = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), hairMat);
+      lowBun.position.set(0, -0.04, -0.175);
+      lowBun.castShadow = true;
+      headGroup.add(lowBun);
+      const hairPin = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.24, 6), accentMat);
+      hairPin.rotation.z = Math.PI * 0.42;
+      hairPin.position.set(0, -0.03, -0.18);
+      headGroup.add(hairPin);
+
+      // Forehead goggles (額頭護目鏡: strap + two circular frames + tinted lenses)
+      const goggleStrap = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.036, 18, 1, true), bootMat);
+      goggleStrap.position.set(0, 0.095, 0);
+      headGroup.add(goggleStrap);
+      const goggleFrameMat = new THREE.MeshStandardMaterial({ color: 0xc29e5c, roughness: 0.35, metalness: 0.72 });
+      const goggleLensMat = new THREE.MeshStandardMaterial({
+        color: 0x62ecd8,
+        emissive: 0x2ca898,
+        emissiveIntensity: 0.55,
+        roughness: 0.18,
+        metalness: 0.25,
+      });
+      for (const gx of [-0.056, 0.056]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.011, 8, 16), goggleFrameMat);
+        ring.position.set(gx, 0.102, 0.148);
+        headGroup.add(ring);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.038, 14), goggleLensMat);
+        lens.position.set(gx, 0.102, 0.151);
+        headGroup.add(lens);
+      }
+
+      // Waist small glass vials with colored liquids (腰間掛數支小玻璃瓶)
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0xdff6f4,
+        transparent: true,
+        opacity: 0.48,
+        roughness: 0.12,
+        metalness: 0.1,
+      });
+      const corkMat = new THREE.MeshStandardMaterial({ color: 0x9e744a, roughness: 0.9 });
+      const vialColors = [0x38e2a8, 0x56d8f2, 0xe8a84c, 0x9b70f2];
+      for (let v = 0; v < vialColors.length; v++) {
+        const vx = -0.15 + v * 0.10;
+        const vial = new THREE.Group();
+        vial.position.set(vx, 0.0, torsoD * 0.5 + 0.045);
+        vial.rotation.z = (v - 1.5) * 0.06;
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.125, 10), glassMat);
+        vial.add(tube);
+        const liqMat = new THREE.MeshStandardMaterial({
+          color: vialColors[v],
+          emissive: vialColors[v],
+          emissiveIntensity: 0.42,
+          roughness: 0.25,
+        });
+        const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.082, 8), liqMat);
+        liq.position.y = -0.016;
+        vial.add(liq);
+        const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.024, 8), corkMat);
+        cork.position.y = 0.072;
+        vial.add(cork);
+        torsoGroup.add(vial);
+      }
+
+      leftArm.rotation.set(-0.24, 0.18, 0.14);
+      rightArm.rotation.set(-0.34, -0.15, -0.12);
+    } else if (cfg.id === 'hagen') {
+      // Broad shoulder reinforcements & heavy vest straps
+      for (const sx of [-1, 1]) {
+        const shoulderPad = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.11, torsoD + 0.04), accentMat);
+        shoulderPad.position.set(sx * (torsoW * 0.48), torsoH - 0.03, 0);
+        shoulderPad.castShadow = true;
+        torsoGroup.add(shoulderPad);
+      }
+      const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.09), accentMat);
+      pouch.position.set(-(torsoW * 0.42), 0.04, torsoD * 0.5 + 0.04);
+      torsoGroup.add(pouch);
+
+      // Gray-white rugged hair & bushy eyebrows (灰白眉髮)
+      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.168, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
+      hairCap.position.y = 0.025;
+      headGroup.add(hairCap);
+      const backHair = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.11), hairMat);
+      backHair.position.set(0, 0.02, -0.105);
+      headGroup.add(backHair);
+      for (const bx of [-0.056, 0.056]) {
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.024, 0.032), hairMat);
+        brow.position.set(bx, 0.048, 0.142);
+        brow.rotation.z = bx < 0 ? -0.12 : 0.12;
+        headGroup.add(brow);
+      }
+      const mustache = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.032, 0.03), hairMat);
+      mustache.position.set(0, -0.042, 0.142);
+      headGroup.add(mustache);
+
+      // Two-handed pickaxe shouldered on right shoulder (肩扛雙手鶴嘴鎬)
+      leftArm.rotation.set(0.10, 0.08, 0.12);
+      rightArm.rotation.set(-1.35, -0.12, -0.18);
+      const pickaxe = new THREE.Group();
+      pickaxe.position.set(0.02, -armLen + 0.04, 0.02);
+      pickaxe.rotation.set(0.95, 0.12, 0.06);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 1.38, 8), woodMat);
+      shaft.position.y = 0.24;
+      shaft.castShadow = true;
+      pickaxe.add(shaft);
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.095, 0.09), darkIronMat);
+      collar.position.y = 0.88;
+      pickaxe.add(collar);
+      // Curved pickaxe head via TorusGeometry arc + pointed tips
+      const pickArc = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.028, 8, 18, Math.PI * 0.56), darkIronMat);
+      pickArc.position.set(0, 0.59, 0);
+      pickArc.rotation.z = Math.PI * 0.22;
+      pickArc.castShadow = true;
+      pickaxe.add(pickArc);
+      for (const side of [-1, 1]) {
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.14, 6), darkIronMat);
+        tip.position.set(side * 0.29, 0.78, 0);
+        tip.rotation.z = side * -1.12;
+        pickaxe.add(tip);
+      }
+      rightArm.add(pickaxe);
+    } else if (cfg.id === 'olaf') {
+      // Weathered shawl across hunched shoulders
+      const shawl = new THREE.Mesh(new THREE.BoxGeometry(torsoW + 0.08, 0.16, torsoD + 0.07), accentMat);
+      shawl.position.set(0, torsoH - 0.06, -0.01);
+      torsoGroup.add(shawl);
+
+      // Gray-white side/back hair & long tapered beard (灰白長鬍子)
+      const hairBand = new THREE.Mesh(new THREE.CylinderGeometry(0.162, 0.164, 0.11, 14, 1, true, Math.PI * 0.25, Math.PI * 1.5), hairMat);
+      hairBand.position.set(0, 0.03, -0.01);
+      headGroup.add(hairBand);
+      const beard = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.34, 10), hairMat);
+      beard.position.set(0, -0.20, 0.105);
+      beard.rotation.x = Math.PI - 0.16;
+      beard.castShadow = true;
+      headGroup.add(beard);
+      const beardUpper = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.06), hairMat);
+      beardUpper.position.set(0, -0.05, 0.135);
+      headGroup.add(beardUpper);
+
+      // Holding a thick application ledger (手持厚申請簿)
+      leftArm.rotation.set(-0.78, 0.34, 0.12);
+      rightArm.rotation.set(-0.76, -0.34, -0.12);
+      const ledger = new THREE.Group();
+      ledger.position.set(0, 0.24, torsoD * 0.5 + 0.21);
+      ledger.rotation.set(-0.55, 0, 0.04);
+      const coverMat = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.85 });
+      const pagesMat = new THREE.MeshStandardMaterial({ color: 0xe8dfc8, roughness: 0.9 });
+      const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xb84638, roughness: 0.7 });
+      const cover = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.078), coverMat);
+      cover.castShadow = true;
+      ledger.add(cover);
+      const pages = new THREE.Mesh(new THREE.BoxGeometry(0.255, 0.315, 0.064), pagesMat);
+      pages.position.set(0.014, 0, 0);
+      ledger.add(pages);
+      const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.11, 0.012), ribbonMat);
+      ribbon.position.set(0.04, -0.20, 0.02);
+      ledger.add(ribbon);
+      torsoGroup.add(ledger);
+
+      // Short pickaxe leaning beside Olaf against a low tea stool (身旁放短鎬靠放)
+      const sideProp = new THREE.Group();
+      sideProp.position.set(0.46, 0, -0.18);
+      const stool = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.38, 0.30), woodMat);
+      stool.position.y = 0.19;
+      stool.castShadow = true;
+      stool.receiveShadow = true;
+      sideProp.add(stool);
+      const kettle = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.12, 10), darkIronMat);
+      kettle.position.set(-0.04, 0.44, 0.02);
+      sideProp.add(kettle);
+      const shortPick = new THREE.Group();
+      shortPick.position.set(0.18, 0.42, 0.05);
+      shortPick.rotation.set(0.18, 0.25, 0.26);
+      const spShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.86, 8), woodMat);
+      spShaft.castShadow = true;
+      shortPick.add(spShaft);
+      const spHead = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.020, 8, 14, Math.PI * 0.56), darkIronMat);
+      spHead.position.set(0, 0.22, 0);
+      spHead.rotation.z = Math.PI * 0.22;
+      shortPick.add(spHead);
+      sideProp.add(shortPick);
+      rootGroup.add(sideProp);
+    }
+
+    // Overhead nameplate Sprite (Canvas texture, Traditional Chinese, y ≈ 2.3)
+    const nameMat = new THREE.SpriteMaterial({
+      map: npcNameplateTexture(cfg.name),
+      transparent: true,
+      depthWrite: false,
+    });
+    const nameSprite = new THREE.Sprite(nameMat);
+    nameSprite.position.set(0, 2.30, 0);
+    nameSprite.scale.set(1.52, 0.38, 1);
+    rootGroup.add(nameSprite);
+
+    scene.add(rootGroup);
+    addCircleCollider(cfg.x, cfg.z, 0.45);
+
+    return {
+      ...cfg,
+      rootGroup,
+      bodyGroup,
+      torsoGroup,
+      headGroup,
+      nameSprite,
+      baseYaw,
+      currentYaw: baseYaw,
+    };
+  }
+
+  const npcs = NPC_SPECS.map((cfg) => buildNpcFigure(cfg));
 
   // ─── 2. North Fumigation Gate (北熏蒸門) ─────────────────────────────────
   const fGate = new THREE.Group();
@@ -3375,9 +3881,54 @@ export async function startWorld() {
   };
   const inventory = loadInventory();
   let saoUi = null;
+  let dialogueOpen = false;
+  let dialogueState = null;
 
   function isNearCultureVat() {
     return Math.hypot(player.x - CULTURE_VAT_POS.x, player.z - CULTURE_VAT_POS.z) <= CULTURE_INTERACT_RADIUS;
+  }
+
+  function getNearNpc() {
+    if (culture.panelOpen || dialogueOpen || isTeleportTransitionActive()) return null;
+    let best = null;
+    let bestDist = Infinity;
+    for (const npc of npcs) {
+      const d = Math.hypot(player.x - npc.x, player.z - npc.z);
+      if (d <= NPC_INTERACT_RADIUS && d < bestDist) {
+        best = npc;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  function getNearestInteractCandidate() {
+    if (culture.panelOpen || dialogueOpen || isTeleportTransitionActive()) return null;
+    let best = null;
+    const consider = (type, dist, payload) => {
+      if (best === null || dist < best.dist) {
+        best = { type, dist, ...payload };
+      }
+    };
+    const nearNpc = getNearNpc();
+    if (nearNpc) {
+      consider('npc', Math.hypot(player.x - nearNpc.x, player.z - nearNpc.z), { npc: nearNpc });
+    }
+    if (isNearCultureVat()) {
+      consider('vat', Math.hypot(player.x - CULTURE_VAT_POS.x, player.z - CULTURE_VAT_POS.z), {});
+    }
+    if (isNearTeleportCircle()) {
+      consider(
+        'teleport',
+        Math.hypot(player.x - SPEC.teleportCircle.overworld.x, player.z - SPEC.teleportCircle.overworld.z),
+        {}
+      );
+    }
+    const nearGather = getNearGatherable();
+    if (nearGather) {
+      consider('gather', Math.hypot(player.x - nearGather.x, player.z - nearGather.z), { item: nearGather });
+    }
+    return best;
   }
 
   window.addEventListener('keydown', (e) => {
@@ -3388,42 +3939,59 @@ export async function startWorld() {
       saoUi.closeMenu(false);
       return;
     }
+    if (e.code === 'Escape' && dialogueOpen) {
+      e.preventDefault();
+      closeDialogue();
+      return;
+    }
     if (e.code === 'Escape' && culture.panelOpen) {
       e.preventDefault();
       closeCulturePanel();
       return;
     }
     if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (!isTeleportTransitionActive() && !culture.panelOpen && saoUi) {
+      if (!isTeleportTransitionActive() && !culture.panelOpen && !dialogueOpen && saoUi) {
         e.preventDefault();
         saoUi.toggleMenu();
         return;
       }
     }
+    if ((e.code === 'Enter' || e.code === 'NumpadEnter') && dialogueOpen && !e.repeat) {
+      const targetBtn = e.target instanceof HTMLElement ? e.target.closest('#npc-dialog button') : null;
+      if (!targetBtn) {
+        e.preventDefault();
+        advanceDialogue();
+      }
+      return;
+    }
     if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (isTeleportTransitionActive() || (saoUi && saoUi.isMenuOpen())) return;
+      if (dialogueOpen) {
+        e.preventDefault();
+        advanceDialogue();
+        return;
+      }
       if (culture.panelOpen) {
         e.preventDefault();
         closeCulturePanel();
         return;
       }
-      if (isNearCultureVat()) {
+      const nearest = getNearestInteractCandidate();
+      if (nearest) {
         e.preventDefault();
-        handleVatInteract();
-        return;
-      }
-      if (isNearTeleportCircle()) {
-        e.preventDefault();
-        handleTeleportInteract();
-        return;
-      }
-      if (getNearGatherable()) {
-        e.preventDefault();
-        handleGatherInteract();
+        if (nearest.type === 'npc') {
+          openDialogue(nearest.npc.id);
+        } else if (nearest.type === 'vat') {
+          handleVatInteract();
+        } else if (nearest.type === 'teleport') {
+          handleTeleportInteract();
+        } else if (nearest.type === 'gather') {
+          handleGatherInteract();
+        }
         return;
       }
     }
-    if (culture.panelOpen || (saoUi && saoUi.isMenuOpen()) || isTeleportTransitionActive()) return;
+    if (culture.panelOpen || dialogueOpen || (saoUi && saoUi.isMenuOpen()) || isTeleportTransitionActive()) return;
     keys.add(e.code);
   });
   window.addEventListener('keyup', (e) => {
@@ -3452,7 +4020,7 @@ export async function startWorld() {
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (culture.panelOpen || (saoUi && saoUi.isMenuOpen()) || isTeleportTransitionActive()) return;
+    if (culture.panelOpen || dialogueOpen || (saoUi && saoUi.isMenuOpen()) || isTeleportTransitionActive()) return;
     activateAudioOnGesture();
     const isTouch = e.pointerType === 'touch';
     if (isTouch && e.clientX < (canvas.clientWidth || window.innerWidth) * 0.5 && movePointer === null) {
@@ -3636,6 +4204,7 @@ export async function startWorld() {
   $('btn-reset').addEventListener('click', () => {
     if (isTeleportTransitionActive()) return;
     if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
+    if (dialogueOpen) closeDialogue();
     if (culture.panelOpen) closeCulturePanel();
     keys.clear();
     resetTouchControls();
@@ -3647,6 +4216,8 @@ export async function startWorld() {
     updateBgmHud();
     syncTeleportUi(true);
     syncGatherUi(true);
+    syncNpcUi(true);
+    syncCultureUi(true);
     syncHudDisplay('plaza', 0, 0, 0, 0);
     showHint('已回到無菌圈轉移門廣場。');
   });
@@ -3660,7 +4231,7 @@ export async function startWorld() {
   let lastTeleportSig = '';
 
   function isNearTeleportCircle() {
-    if (culture.panelOpen || isTeleportTransitionActive()) return false;
+    if (culture.panelOpen || dialogueOpen || isTeleportTransitionActive()) return false;
     const d = Math.hypot(
       player.x - SPEC.teleportCircle.overworld.x,
       player.z - SPEC.teleportCircle.overworld.z
@@ -3670,8 +4241,9 @@ export async function startWorld() {
 
   function syncTeleportUi(force = false) {
     const near = isNearTeleportCircle();
+    const nearest = near ? getNearestInteractCandidate() : null;
     const cooling = teleportCooldown > 0;
-    const show = near && !isTeleportTransitionActive();
+    const show = near && !isTeleportTransitionActive() && Boolean(nearest && nearest.type === 'teleport');
     const sig = `${show}|${cooling}`;
     if (!force && sig === lastTeleportSig) return;
     lastTeleportSig = sig;
@@ -3705,6 +4277,8 @@ export async function startWorld() {
       onWriteState: () => {
         saveInventory(inventory);
         saveCollectedStrains(collectedStrains);
+        setQuestFlag('flag_f005_teleport_circle_found');
+        setQuestFlag('flag_f005_labyrinth_entered');
       },
     });
   }
@@ -3723,7 +4297,7 @@ export async function startWorld() {
   let lastGatherSig = '';
 
   function getNearGatherable() {
-    if (culture.panelOpen || isTeleportTransitionActive()) return null;
+    if (culture.panelOpen || dialogueOpen || isTeleportTransitionActive()) return null;
     let best = null;
     let bestDist = Infinity;
     for (const item of fieldInteractables) {
@@ -3739,7 +4313,8 @@ export async function startWorld() {
 
   function syncGatherUi(force = false) {
     const near = getNearGatherable();
-    const show = Boolean(near);
+    const nearest = near ? getNearestInteractCandidate() : null;
+    const show = Boolean(near) && Boolean(nearest && nearest.type === 'gather');
     const sig = show ? near.id : 'none';
     if (!force && sig === lastGatherSig) return;
     lastGatherSig = sig;
@@ -3969,13 +4544,18 @@ export async function startWorld() {
   function openCulturePanel() {
     if (!cultureModalEl || !culturePanelEl) return;
     if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
+    if (dialogueOpen) closeDialogue();
     keys.clear();
     resetTouchControls();
+    if (hasQuestFlag('flag_f005_sterile_rule_learned')) {
+      setQuestFlag('flag_f005_vat_rented');
+    }
     prevFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     culture.panelOpen = true;
     renderCulturePanel();
     cultureModalEl.hidden = false;
     syncCultureUi(true);
+    syncNpcUi(true);
     const firstFocusable = cultureBodyEl.querySelector('button.btn-primary, button.strain-btn, button') || cultureCloseBtn;
     if (firstFocusable instanceof HTMLElement) firstFocusable.focus();
   }
@@ -3986,6 +4566,7 @@ export async function startWorld() {
     clearPanelRefs();
     if (cultureModalEl) cultureModalEl.hidden = true;
     syncCultureUi(true);
+    syncNpcUi(true);
     if (prevFocusEl && prevFocusEl.isConnected && !prevFocusEl.hidden && prevFocusEl !== document.body) {
       try { prevFocusEl.focus(); } catch {}
     } else if (document.activeElement instanceof HTMLElement) {
@@ -4018,6 +4599,10 @@ export async function startWorld() {
     const nextCount = (inventory.get(product) || 0) + 1;
     inventory.set(product, nextCount);
     saveInventory(inventory);
+    setQuestFlag('flag_f005_first_strain_cultured');
+    if (product === INHIBITOR_ITEM_NAME) {
+      setQuestFlag('flag_f005_inhibitor_brewed');
+    }
     closeCulturePanel();
     renderInventoryHud();
     culture.strain = null;
@@ -4085,7 +4670,8 @@ export async function startWorld() {
 
     // 2) Proximity interact prompt / mobile touch button
     const near = isNearCultureVat();
-    const showPrompt = near && !culture.panelOpen;
+    const nearest = near ? getNearestInteractCandidate() : null;
+    const showPrompt = near && !culture.panelOpen && !dialogueOpen && Boolean(nearest && nearest.type === 'vat');
     const interactSig = `${showPrompt}|${culture.state}|${productName}|${pct}`;
     if (force || interactSig !== lastInteractSig) {
       lastInteractSig = interactSig;
@@ -4209,6 +4795,378 @@ export async function startWorld() {
   }
   renderInventoryHud();
   syncCultureUi(true);
+
+  // ─── Overworld NPC Dialogue System & Animations ──────────────────────────
+  const npcInteractBtn = $('npc-interact-btn');
+  const npcInteractFullEl = $('npc-interact-full');
+  const npcInteractShortEl = $('npc-interact-short');
+  const npcDialogEl = $('npc-dialog');
+  const npcDialogNameEl = $('npc-dialog-name');
+  const npcDialogRoleEl = $('npc-dialog-role');
+  const npcDialogPageEl = $('npc-dialog-page');
+  const npcDialogBodyEl = $('npc-dialog-body');
+  const npcDialogTextEl = $('npc-dialog-text');
+  const npcDialogChoicesEl = $('npc-dialog-choices');
+  const npcDialogNextBtn = $('npc-dialog-next');
+  const npcDialogCloseBtn = $('npc-dialog-close');
+
+  let lastNpcSig = '';
+  let dialoguePrevFocusEl = null;
+
+  const DIALOGUES = {
+    nell: (ctx) => {
+      const f = ctx.flags;
+      if (!f.flag_f005_sterile_rule_learned) {
+        return [
+          {
+            text: '「蓋子先，人再說話。」——我是涅爾・培特，這座培養槽大廳的管理員。無菌圈能一直維持乾燥乾淨，靠的就是每個人進門跟開槽都照規矩來。',
+          },
+          {
+            text: '第一步是熏蒸門。每次從北邊外環回來，進出無菌圈都得先穿過熏蒸門，讓硫磺蒸氣把沾在衣服上的孢子洗淨，千萬別把潮氣帶進廣場。',
+          },
+          {
+            text: '第二步是無菌手套，第三步是槽蓋。碰培養槽前先把無菌手套戴好，看過槽內狀況立刻把蓋子壓緊回位；還有，在無菌圈裡絕不能打開培養槽以外的任何菌種容器。',
+          },
+          {
+            text: '這幾條記牢就行。學會規矩後就能去旁邊的培養槽面板登記使用槽位、挑選菌株培養。我這就替你把無菌規矩登記完成。',
+            onComplete: () => {
+              setQuestFlag('flag_f005_sterile_rule_learned');
+              markNpcState('nell', { taught: true });
+              showHint('已學會無菌圈規矩，可前往東側培養槽面板登記使用槽位。', 4200);
+            },
+          },
+        ];
+      }
+      if (!f.flag_f005_first_strain_cultured) {
+        return [
+          {
+            text: '「蓋子先，人再說話。」——不錯，規矩都記著。你現在可以直接去旁邊的培養槽面板登記槽位，挑一種菌株啟動培養。',
+          },
+          {
+            text: '等第一批成品培養完成、領取到手後再來找我聊聊。記得，查看槽內後一定要把蓋子壓好。',
+          },
+        ];
+      }
+      return [
+        {
+          text: '恭喜你，第一批成品順利出槽了！戴手套、壓槽蓋的節奏都很穩，培養槽大廳隨時歡迎你再來登記培養。',
+        },
+        {
+          text: '如果想進一步了解怎麼配抑制劑、或是北邊那條被菌毯擋住的路，往廣場東南側的滴定廳找維奧拉會長吧，她比我清楚得多。',
+        },
+      ];
+    },
+
+    viola: (ctx) => {
+      const f = ctx.flags;
+      if (!f.flag_f005_first_strain_cultured) {
+        return [
+          {
+            text: '我是藥劑師公會會長、滴定廳主持維奧拉。近來北坡水井一帶陸續有人因 C 株孢子污染病倒，我們一直在追蹤樣本與對策。',
+          },
+          {
+            text: '想幫忙或自己調配藥劑之前，請先去培養槽大廳向涅爾學完無菌規矩，並完成第一批培養。沒有無菌習慣就把外環樣本帶回廣場，只會釀出更大的麻煩。',
+          },
+        ];
+      }
+      const pages = [
+        {
+          text: '看來你已經順利完成第一批培養。北坡水井的病患是被 C 株毒素所傷；水井與菌毯之間的取捨公會裡意見分歧，我不會替你選邊，該怎麼站由你自己判斷。',
+        },
+        {
+          text: '至於開路的方法——以「靜苔」在培養槽培育出的培養抑制劑，能有效壓制毒素並把異常菌毯推回一段距離。',
+        },
+        {
+          text: '往北穿過熏蒸門、一路深入遠北遺跡挖掘場，那裡藏著通往迷宮的傳送陣。出發前請務必備妥足夠的抑制劑。',
+        },
+      ];
+      if (ctx.inhibitorCount >= 3 && ctx.labyrinthEntered) {
+        if (f.flag_f005_raid_prepared) {
+          pages.push({
+            text: '你的攻略備料已經在滴定廳登記確認過了。帶著這批培養抑制劑從挖掘場傳送陣深入迷宮吧，務必小心回報。',
+          });
+        } else {
+          pages[pages.length - 1].choices = [
+            { label: '確認攻略備料', action: 'raid_confirm' },
+          ];
+        }
+      }
+      return pages;
+    },
+
+    hagen: (ctx) => {
+      const f = ctx.flags;
+      const pages = [
+        {
+          text: '我是挖掘者公會工頭哈根。下坑前規矩只有一條：先聽土聲，再揮鎬頭。外環坑道能穩穩撐到今天，全靠菌根支撐梁把頂岩拉住。',
+        },
+        {
+          text: '外面老有人喊著放火焚毯，可焚毯就等於燒掉撐住整片坑道的屋樑，真塌下來誰也擔不起這個代價。',
+        },
+        {
+          text: '不過我也不會裝沒看見——維奧拉那邊抬進滴定廳的病人是真的。至於怎麼配抑制劑？那是藥劑師的事，我只負責把撐梁跟弟兄守好。',
+        },
+      ];
+      if (f.flag_f005_first_strain_cultured) {
+        pages.push({
+          text: '你也做出培養成品了啊。北坡供水受污染的事兩邊各有立場，一邊要護水源、一邊要保坑道支撐，我不替你選邊，你自己走出去親眼看過再拿主意。',
+        });
+      }
+      if (ctx.inhibitorCount >= 3 && ctx.labyrinthEntered) {
+        if (f.flag_f005_raid_prepared) {
+          pages.push({
+            text: '攻略備料我這邊已經替你確認記下了。抑制劑跟家當都帶齊的話，隨時回挖掘場傳送陣往深處推進吧。',
+          });
+        } else {
+          pages[pages.length - 1].choices = [
+            { label: '確認攻略備料', action: 'raid_confirm' },
+          ];
+        }
+      }
+      return pages;
+    },
+
+    olaf: () => [
+      {
+        text: '來口熱茶歇歇腳嗎？我是歐拉夫，守著這塊石碑順便看茶攤。身後這座「登出石碑」其實是哈根出的主意——他說弟兄們挖累回來，總得有個讓人笑一下、能安心下線的地方。',
+      },
+      {
+        text: '我手裡這本厚申請簿記滿了大家留下的請假小故事，不過在你自己決定要不要按石碑之前，我可不會先翻開來唸。',
+      },
+      {
+        text: '按不按完全交給你決定，沒人會催。逛累了就靠這兒喝口茶、吹吹無菌圈的乾風再出發吧。',
+      },
+    ],
+  };
+
+  function buildDialogueCtx() {
+    const bossSnap = loadBossState(3);
+    const progress = deriveQuestProgress({
+      inventory,
+      collectedStrains,
+      boss: { ...bossSnap, maxHp: 3 },
+    });
+    const flags = (progress && progress.flags) || loadQuestProgress().flags;
+    const inhibitorCount = Math.max(0, inventory.get(INHIBITOR_ITEM_NAME) || 0);
+    const labyrinthEntered = Boolean(flags.flag_f005_labyrinth_entered);
+    return { flags, inhibitorCount, labyrinthEntered };
+  }
+
+  function renderDialoguePage() {
+    if (!dialogueState || !npcDialogEl) return;
+    const npc = npcs.find((n) => n.id === dialogueState.npcId);
+    const page = dialogueState.pages[dialogueState.index];
+    if (!npc || !page) return;
+
+    if (npcDialogNameEl) npcDialogNameEl.textContent = npc.name;
+    if (npcDialogRoleEl) npcDialogRoleEl.textContent = npc.role;
+    if (npcDialogPageEl) npcDialogPageEl.textContent = `${dialogueState.index + 1} / ${dialogueState.pages.length}`;
+    if (npcDialogTextEl) npcDialogTextEl.textContent = page.text;
+
+    const isLast = dialogueState.index >= dialogueState.pages.length - 1;
+    if (npcDialogNextBtn) {
+      npcDialogNextBtn.textContent = isLast ? '完成' : '下一步';
+    }
+
+    if (npcDialogChoicesEl) {
+      npcDialogChoicesEl.replaceChildren();
+      const choices = Array.isArray(page.choices) ? page.choices : [];
+      if (choices.length > 0) {
+        npcDialogChoicesEl.hidden = false;
+        for (const ch of choices) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'npc-dialog-choice-btn';
+          btn.textContent = ch.label;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            handleDialogueChoice(ch);
+          });
+          npcDialogChoicesEl.appendChild(btn);
+        }
+      } else {
+        npcDialogChoicesEl.hidden = true;
+      }
+    }
+  }
+
+  function handleDialogueChoice(choice) {
+    if (!dialogueOpen || !dialogueState || !choice) return;
+    if (choice.action === 'raid_confirm') {
+      setQuestFlag('flag_f005_raid_prepared');
+      const replyText = dialogueState.npcId === 'viola'
+        ? '清點完畢——你已備妥三份以上培養抑制劑，也踏查過迷宮入口。滴定廳替你記下攻略備料確認，深入時請多留意霧氣變化。'
+        : '好！手頭備齊三份以上抑制劑，也摸過傳送陣那頭的路了。我這邊替你把攻略備料確認記上——下去之後穩著走，別硬拆撐梁！';
+      dialogueState.pages = [
+        ...dialogueState.pages.slice(0, dialogueState.index + 1).map((p) => ({ text: p.text })),
+        { text: replyText },
+      ];
+      dialogueState.index = dialogueState.pages.length - 1;
+      renderDialoguePage();
+      if (npcDialogNextBtn instanceof HTMLElement) npcDialogNextBtn.focus();
+      showHint('已完成攻略備料確認。', 3600);
+    }
+  }
+
+  function openDialogue(npcId) {
+    const npc = npcs.find((n) => n.id === npcId);
+    const builder = DIALOGUES[npcId];
+    if (!npc || !builder || !npcDialogEl) return false;
+    if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
+    if (culture.panelOpen) closeCulturePanel();
+    activateAudioOnGesture();
+    keys.clear();
+    resetTouchControls();
+    markNpcState(npcId, { talked: true });
+
+    const ctx = buildDialogueCtx();
+    const pages = builder(ctx);
+    if (!Array.isArray(pages) || pages.length === 0) return false;
+
+    dialoguePrevFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialogueState = { npcId, pages, index: 0 };
+    dialogueOpen = true;
+    renderDialoguePage();
+    npcDialogEl.hidden = false;
+
+    syncNpcUi(true);
+    syncCultureUi(true);
+    syncTeleportUi(true);
+    syncGatherUi(true);
+
+    const firstFocus = (npcDialogChoicesEl && npcDialogChoicesEl.querySelector('button')) || npcDialogNextBtn;
+    if (firstFocus instanceof HTMLElement) firstFocus.focus();
+    return true;
+  }
+
+  function closeDialogue() {
+    if (!dialogueOpen) return;
+    dialogueOpen = false;
+    dialogueState = null;
+    if (npcDialogEl) npcDialogEl.hidden = true;
+    if (npcDialogChoicesEl) {
+      npcDialogChoicesEl.replaceChildren();
+      npcDialogChoicesEl.hidden = true;
+    }
+
+    syncNpcUi(true);
+    syncCultureUi(true);
+    syncTeleportUi(true);
+    syncGatherUi(true);
+
+    if (
+      dialoguePrevFocusEl
+      && dialoguePrevFocusEl.isConnected
+      && !dialoguePrevFocusEl.hidden
+      && dialoguePrevFocusEl !== document.body
+    ) {
+      try { dialoguePrevFocusEl.focus(); } catch {}
+    } else if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    dialoguePrevFocusEl = null;
+  }
+
+  function advanceDialogue() {
+    if (!dialogueOpen || !dialogueState) return;
+    const currentPage = dialogueState.pages[dialogueState.index];
+    if (dialogueState.index + 1 < dialogueState.pages.length) {
+      dialogueState.index += 1;
+      renderDialoguePage();
+      const firstChoice = npcDialogChoicesEl && npcDialogChoicesEl.querySelector('button');
+      if (firstChoice instanceof HTMLElement) firstChoice.focus();
+      else if (npcDialogNextBtn instanceof HTMLElement) npcDialogNextBtn.focus();
+      return;
+    }
+    if (currentPage && typeof currentPage.onComplete === 'function') {
+      currentPage.onComplete();
+    }
+    closeDialogue();
+  }
+
+  function syncNpcUi(force = false) {
+    const near = getNearNpc();
+    const nearest = near ? getNearestInteractCandidate() : null;
+    const show = Boolean(near) && Boolean(nearest && nearest.type === 'npc');
+    const sig = show ? near.id : 'none';
+    if (!force && sig === lastNpcSig) return;
+    lastNpcSig = sig;
+    if (!npcInteractBtn || !npcInteractFullEl || !npcInteractShortEl) return;
+    npcInteractBtn.hidden = !show;
+    if (!show) return;
+    npcInteractBtn.classList.add('ready');
+    npcInteractFullEl.textContent = `按 E 對話・${near.name}`;
+    npcInteractShortEl.textContent = `對話・${near.shortName}`;
+    npcInteractBtn.setAttribute('aria-label', `與${near.name}對話`);
+  }
+
+  function updateNpcs(dt) {
+    const yawRate = 1 - Math.exp(-dt * 5.5);
+    const headReturnRate = 1 - Math.exp(-dt * 6.0);
+    for (const npc of npcs) {
+      const dx = player.x - npc.x;
+      const dz = player.z - npc.z;
+      const dist = Math.hypot(dx, dz);
+      const targetYaw = dist <= 6.0 ? Math.atan2(dx, dz) : npc.baseYaw;
+      const diff = Math.atan2(Math.sin(targetYaw - npc.currentYaw), Math.cos(targetYaw - npc.currentYaw));
+      npc.currentYaw += diff * yawRate;
+      npc.bodyGroup.rotation.y = npc.currentYaw;
+
+      const breath = Math.sin(elapsed * 2.0 + npc.phase);
+      npc.bodyGroup.position.y = breath * 0.016;
+      npc.torsoGroup.scale.set(1 + breath * 0.012, 1 + breath * 0.014, 1 + breath * 0.012);
+
+      if (dist <= 3.2) {
+        npc.headGroup.rotation.y = lerp(npc.headGroup.rotation.y, 0, headReturnRate);
+      } else {
+        const gWave = Math.sin(elapsed * 0.55 + npc.phase * 1.7);
+        npc.headGroup.rotation.y = Math.sign(gWave) * Math.pow(Math.abs(gWave), 2.2) * 0.16;
+      }
+    }
+  }
+
+  if (npcInteractBtn) {
+    npcInteractBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const near = getNearNpc();
+      if (near) openDialogue(near.id);
+    });
+  }
+  if (npcDialogNextBtn) {
+    npcDialogNextBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      advanceDialogue();
+    });
+  }
+  if (npcDialogCloseBtn) {
+    npcDialogCloseBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeDialogue();
+    });
+  }
+  if (npcDialogBodyEl) {
+    npcDialogBodyEl.addEventListener('click', (e) => {
+      if (e.target instanceof HTMLElement && e.target.closest('button')) return;
+      e.stopPropagation();
+      advanceDialogue();
+    });
+  }
+  if (npcDialogEl) {
+    npcDialogEl.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const focusables = npcDialogEl.querySelectorAll('button:not([disabled]):not([hidden])');
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+  }
 
   // ─── Animation & Sensory Contrast Loop ───────────────────────────────────
   const frameClock = new THREE.Clock();
@@ -4340,6 +5298,7 @@ export async function startWorld() {
     titleConfig: { durationMs: 2200 },
     isBlocked: () => isTeleportTransitionActive(),
     onOpen: () => {
+      if (dialogueOpen) closeDialogue();
       if (culture.panelOpen) closeCulturePanel();
       keys.clear();
       resetTouchControls();
@@ -4402,17 +5361,33 @@ export async function startWorld() {
       } else if (culture.state === 'ready' && culture.strain) {
         cultureStatusText = `可領取 ${culture.strain.product}`;
       }
+      const inhibitorCount = Math.max(0, inventory.get(INHIBITOR_ITEM_NAME) || 0);
+      const rewardGranted = Boolean(bossSnap.rewardGranted || (inventory.get(BUCKLER_ITEM_NAME) || 0) > 0);
+      const questProgress = deriveQuestProgress({
+        inventory,
+        collectedStrains,
+        boss: { ...bossSnap, maxHp: 3 },
+      });
+      const questStages = getQuestStages(questProgress, {
+        inhibitorCount,
+        bossState: bossSnap.state,
+        bossHp: bossSnap.hp,
+        bossMaxHp: 3,
+        rewardGranted,
+      });
       return {
         strainsCollected: collectedStrains.size,
         strainsTotal: TOTAL_WILD_STRAINS,
         overworldStrains,
         labyrinthStrains,
-        inhibitorCount: Math.max(0, inventory.get(INHIBITOR_ITEM_NAME) || 0),
+        inhibitorCount,
         cultureStatusText,
         bossState: bossSnap.state,
         bossHp: bossSnap.hp,
         bossMaxHp: 3,
-        rewardGranted: Boolean(bossSnap.rewardGranted || (inventory.get(BUCKLER_ITEM_NAME) || 0) > 0),
+        rewardGranted,
+        questProgress,
+        questStages,
       };
     },
     getHelpData: () => ({
@@ -4430,9 +5405,9 @@ export async function startWorld() {
       teleportCooldown = Math.max(0, teleportCooldown - dt);
     }
 
-    // 1) Player movement (paused while culture panel or SAO menu is open or teleporting)
+    // 1) Player movement (paused while culture panel, NPC dialogue, or SAO menu is open or teleporting)
     let mx = 0, mz = 0;
-    if (!culture.panelOpen && !(saoUi && saoUi.isMenuOpen()) && !isTeleportTransitionActive()) {
+    if (!culture.panelOpen && !dialogueOpen && !(saoUi && saoUi.isMenuOpen()) && !isTeleportTransitionActive()) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) mz += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) mz -= 1;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
@@ -4459,6 +5434,8 @@ export async function startWorld() {
 
     updateCulture(dt);
     updateGatherables();
+    updateNpcs(dt);
+    syncNpcUi(false);
     const distToTp = Math.hypot(player.x - owTpX, player.z - owTpZ);
     overworldTeleportCircle.update(dt, elapsed, distToTp, isTeleportTransitionActive());
     syncTeleportUi(false);
@@ -4700,11 +5677,15 @@ export async function startWorld() {
       lastOutside = zKey !== 'plaza';
       syncTeleportUi(true);
       syncGatherUi(true);
+      syncNpcUi(true);
+      syncCultureUi(true);
     },
     get zone() { return zoneAt(player.x, player.z); },
     get skyReady() { return Boolean(sky); },
     get inventory() { return Object.fromEntries(inventory); },
     get teleportCircleActivation() { return overworldTeleportCircle.getActivation(); },
+    get npcs() { return npcs.map((n) => ({ id: n.id, x: n.x, z: n.z })); },
+    get dialogueOpen() { return dialogueOpen; },
     get perf() {
       return {
         tier: postFx.tier,
@@ -4731,5 +5712,6 @@ export async function startWorld() {
 
   syncTeleportUi(true);
   syncGatherUi(true);
+  syncNpcUi(true);
   requestAnimationFrame(tick);
 }
