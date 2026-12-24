@@ -28,8 +28,19 @@ test('a ray for picking never hits the mark, shown or hidden', () => {
   const scene = new T170.Scene(), warn = createGroundWarn({ THREE: T170, scene }), ray = new T170.Raycaster(new T170.Vector3(0, 5, 0), new T170.Vector3(0, -1, 0));
   warn.show({ x: 0, z: 0, radius: 3 }); scene.updateMatrixWorld(true);
   assert.equal(ray.intersectObjects(scene.children, true).length, 0);
+  warn.show({ x: 0, z: -1, length: 3, width: 2 }); scene.updateMatrixWorld(true);
+  assert.equal(ray.intersectObjects(scene.children, true).length, 0);
   warn.hide();
   assert.equal(ray.intersectObjects(scene.children, true).length, 0);
+});
+
+test('a line: from its start along facing, half its width to each side, the four edges belong to it', () => {
+  for (const facing of [0, .7, Math.PI / 2, 2.2, Math.PI, -Math.PI, -2.9, 9]) for (const [length, width] of [[7, 1.6], [.8, 3], [20, .5]]) {
+    const area = { x: 12, z: -30, facing, length, width }, at = (ahead, side) => covers(area, 12 + ahead * Math.sin(facing) + side * Math.cos(facing), -30 + ahead * Math.cos(facing) - side * Math.sin(facing));
+    for (const side of [-width / 2, 0, width / 2]) assert.ok(at(0, side) && at(length / 2, side) && at(length, side), `${facing} ${side}`);
+    for (const out of [[-.001, 0], [length + .001, 0], [length / 2, width / 2 + .001], [length / 2, -width / 2 - .001]]) assert.ok(!at(...out), `${facing} ${out}`);
+  }
+  assert.ok(covers({ x: 0, z: 0, length: 2, width: 1 }, 0, 1) && !covers({ x: 0, z: 0, length: 2, width: 1 }, 0, -1), 'without facing towards +z');
 });
 
 for (const [name, THREE] of [['r170 (floor 41, 85)', T170], [`r${T061.REVISION} (floor 61)`, T061]]) {
@@ -49,6 +60,39 @@ for (const [name, THREE] of [['r170 (floor 41, 85)', T170], [`r${T061.REVISION} 
       assert.equal(covers(area, p.x, p.z), drawn);
       near(p.y, 1.05);
     }
+  });
+
+  test(`what is drawn of a line is the area, also after it moved: ${name}`, () => {
+    const scene = new THREE.Scene(), warn = createGroundWarn({ THREE, scene }), u = warn.mesh.material.uniforms, { count } = warn.mesh.geometry.index;
+    const check = area => {
+      warn.mesh.updateMatrixWorld();
+      const half = u.uLine.value, unit = Math.min(3, area.length, area.width);
+      near(half.x * 2 * unit, area.length); near(half.y * 2 * unit, area.width);
+      for (let i = 0; i < 4000; i++) {
+        const p = new THREE.Vector3(Math.random() * 2.04 - 1.02, 0, Math.random() * 2.04 - 1.02), boundary = Math.min(half.x - Math.abs(p.x * half.x), half.y - Math.abs(p.z * half.y));
+        if (Math.abs(boundary) < 1e-5) continue;
+        // The filling comes from the start: what the shader calls `along` is the way ahead.
+        const ahead = (p.x * half.x + half.x) * unit;
+        p.applyMatrix4(warn.mesh.matrixWorld);
+        assert.equal(warn.covers(p.x, p.z), boundary > 0);
+        assert.equal(covers(area, p.x, p.z), boundary > 0);
+        near((p.x - area.x) * Math.sin(area.facing) + (p.z - area.z) * Math.cos(area.facing), ahead);
+        near(p.y, area.y + .05);
+      }
+    };
+    const area = { x: 5, y: 1, z: -7, facing: 2.2, length: 7.5, width: 1.4 };
+    warn.show(area); check(area);
+    Object.assign(area, { x: -3, y: .4, z: 2, facing: -1.3, length: 4 });
+    warn.progress(.6); warn.update(.3);
+    const kept = warn.area, time = u.uTime.value;
+    warn.follow({ x: -3, y: .4, z: 2, facing: -1.3, length: 4 }); check(area);
+    assert.ok(warn.area === kept && u.uTime.value === time, 'neither a new object nor a new start');
+    near(u.uProgress.value, .6);
+    // The next one is round again, with the same triangles and the same program.
+    const { version } = warn.mesh.material;
+    warn.show({ x: 0, z: 0, radius: 2 });
+    assert.deepEqual([u.uLine.value.x, u.uLine.value.y, u.uHalfAngle.value, warn.mesh.scale.x, warn.mesh.scale.z], [0, 0, Math.PI, 2, 2]);
+    assert.ok(count === 6 && scene.children.length === 1 && warn.mesh.material.version === version);
   });
 
   test(`its life: ${name}`, () => {
@@ -81,9 +125,29 @@ test('without motion nothing flows or flashes, the filling stays', () => {
   assert.equal(u.uFlow.value + u.uFlash.value, 0);
 });
 
+test('follow: any shape, only what is given, nothing after the end, and a wrong number changes nothing', () => {
+  const warn = createGroundWarn({ THREE: T170, scene: new T170.Scene() });
+  warn.follow({ x: 1 }); assert.equal(warn.area, null);
+  warn.show({ x: 0, z: 0, radius: 3, halfAngle: 1 });
+  warn.follow({ x: 2, facing: 1, halfAngle: 9, length: 5 });
+  assert.deepEqual(warn.area, { x: 2, y: 0, z: 0, radius: 3, facing: 1, halfAngle: Math.PI });
+  assert.equal(warn.mesh.position.x, 2);
+  for (const bad of [{ x: 7, radius: 0 }, { x: 7, z: NaN }]) assert.throws(() => warn.follow(bad), /ground-warn/);
+  assert.equal(warn.area.x, 2);
+  warn.cancel(); warn.follow({ x: 5 });
+  assert.equal(warn.area.x, 2, 'it fades where it was');
+});
+
+test('a call with a radius means what it always did', () => {
+  const warn = createGroundWarn({ THREE: T170, scene: new T170.Scene() });
+  warn.show({ x: 1, z: 2, radius: 3, length: 9, width: 1 });
+  assert.deepEqual(warn.area, { x: 1, y: 0, z: 2, radius: 3, facing: 0, halfAngle: Math.PI });
+});
+
 test('a wrong area is refused instead of drawn somewhere', () => {
   const warn = createGroundWarn({ THREE: T170, scene: new T170.Scene() });
-  for (const bad of [{ x: 0, z: 0 }, { x: NaN, z: 0, radius: 1 }, { x: 0, z: 0, radius: 0 }, { x: 0, z: 0, radius: 1, halfAngle: 0 }]) assert.throws(() => warn.show(bad), /ground-warn/);
+  for (const bad of [{ x: 0, z: 0 }, { x: NaN, z: 0, radius: 1 }, { x: 0, z: 0, radius: 0 }, { x: 0, z: 0, radius: 1, halfAngle: 0 },
+    { x: 0, z: 0, length: 3 }, { x: 0, z: 0, length: 0, width: 1 }, { x: 0, z: 0, length: 3, width: -1 }, { x: 0, z: 0, length: NaN, width: 1 }]) assert.throws(() => warn.show(bad), /ground-warn/);
 });
 
 test('no import of three.js or of a floor, and the notice of the source comes along', () => {
