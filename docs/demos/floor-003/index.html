@@ -20,11 +20,21 @@
   #obj { right:max(12px,env(safe-area-inset-right)); top:max(12px,env(safe-area-inset-top)); padding:8px 12px; max-width:min(330px,44vw); font-size:13px; line-height:1.5; z-index:5; }
   #obj .stage { color:var(--gold); font-size:12px; letter-spacing:.12em; }
   #obj small.wx { color:var(--cyan); opacity:.85; }
-  #mini { position:fixed; right:max(12px,env(safe-area-inset-right)); top:calc(max(12px,env(safe-area-inset-top)) + 96px); width:132px; height:132px; border-radius:50%; pointer-events:none; z-index:5; }
+  #obj .side { margin-top:4px; padding-top:4px; border-top:1px solid rgba(217,194,127,.28); font-size:12px; opacity:.9; }
+  /* 互動提示條：沿用第一層樹鎮（floor-001 index.html #interact-prompt） */
+  #interact-prompt { position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom)); transform:translate(-50%,8px); z-index:8; min-width:180px; max-width:86vw; padding:9px 26px; border:0; border-top:2px solid #f5a623; border-bottom:2px solid #f5a623; background:rgba(246,249,253,.92); color:#0f172a; clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%); font:700 13px/1.4 "Noto Serif TC","Songti TC",Georgia,serif; letter-spacing:.1em; opacity:0; pointer-events:none; transition:opacity .18s,transform .18s; }
+  #interact-prompt.show { opacity:1; pointer-events:auto; transform:translate(-50%,0); }
+  /* 拉繩（S18 時機條） */
+  #pull { position:fixed; left:50%; bottom:calc(150px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:9; width:min(420px,88vw); padding:12px 18px 10px; background:rgba(246,249,253,.94); border-top:2px solid #f5a623; border-bottom:2px solid #f5a623; color:#253241; text-align:center; display:none; touch-action:none; cursor:pointer; user-select:none; }
+  #pull.on { display:block; } #pull-text { font:600 13px/1.5 "Noto Serif TC","Songti TC",Georgia,serif; min-height:20px; } #pull-count { font-size:11px; letter-spacing:.14em; opacity:.7; }
+  #pull-bar { position:relative; height:16px; margin:9px 0 7px; background:#dfe5ec; border:1px solid #b7c2cf; overflow:hidden; } #pull-zone { position:absolute; top:0; bottom:0; background:linear-gradient(90deg,rgba(245,166,35,.25),#f5a623 50%,rgba(245,166,35,.25)); } #pull-ptr { position:absolute; top:-1px; bottom:-1px; width:3px; margin-left:-1px; background:#253241; }
+  /* 對話 */
+  #window .say { margin:7px 0; line-height:1.8; } #window .say.act { opacity:.72; font-size:.94em; } #window .namebox input { width:100%; box-sizing:border-box; margin:8px 0; padding:10px 12px; font:inherit; font-size:16px; color:#253241; background:#fff; border:1px solid #c6cfd9; border-left:3px solid #f5a623; border-radius:0; } #window button.row:disabled { opacity:.45; }
+  #mini { position:fixed; right:max(12px,env(safe-area-inset-right)); top:calc(max(12px,env(safe-area-inset-top)) + var(--objh,88px) + 8px); width:132px; height:132px; border-radius:50%; pointer-events:none; z-index:5; }
   #btarget { font-size:11px; color:#f2b3a8; margin-top:3px; text-shadow:0 1px 4px #000; }
   #prompt { left:50%; bottom:calc(max(16px,env(safe-area-inset-bottom)) + 160px); transform:translateX(-50%); padding:7px 14px; font-size:14px; opacity:0; transition:opacity .25s; max-width:92vw; text-align:center; z-index:6; }
   #prompt.on, #toast.on { opacity:1; }
-  #toast { right:max(12px,env(safe-area-inset-right)); bottom:calc(max(12px,env(safe-area-inset-bottom)) + 8px); padding:5px 10px; font-size:12px; opacity:0; transition:opacity .3s; z-index:6; }
+  #toast { right:max(12px,env(safe-area-inset-right)); bottom:calc(max(12px,env(safe-area-inset-bottom)) + 92px); padding:5px 10px; font-size:12px; opacity:0; transition:opacity .3s; z-index:6; }
   #arrowWrap { position:fixed; pointer-events:none; transform:translate(-50%,-50%); display:none; text-align:center; z-index:5; }
   #arrow { width:0; height:0; margin:0 auto; border-left:11px solid transparent; border-right:11px solid transparent; border-bottom:20px solid var(--gold); filter:drop-shadow(0 0 6px rgba(217,194,127,.8)); }
   #arrowd { font-size:11px; color:var(--gold); margin-top:2px; text-shadow:0 1px 3px #000; }
@@ -46,6 +56,7 @@
   .card ol { padding-left:20px; margin:4px 0; }
   .card .row { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
   .card button { font:inherit; font-size:15px; flex:1; min-width:140px; padding:12px 14px; color:var(--ink); background:rgba(235,231,223,.06); border:1px solid var(--line); border-radius:3px; }
+  .card .row.go { position:sticky; bottom:-18px; margin:14px -22px -18px; padding:12px 22px calc(18px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,rgba(20,22,26,0),rgba(20,22,26,.96) 26%); }
   .card .row.small button { font-size:13px; min-width:90px; padding:9px 10px; }
   .card button.primary { border-color:var(--gold); color:var(--gold); }
   .card button.sel { background:rgba(217,194,127,.18); border-color:var(--gold); }
@@ -59,6 +70,8 @@
   #credit { position:fixed; left:max(12px,env(safe-area-inset-left)); bottom:max(12px,env(safe-area-inset-bottom)); font-size:11px; opacity:.6; z-index:7; }
   #credit a { color:var(--cyan); }
   @media (hover:hover) and (pointer:fine) { }
+  @media (any-pointer:coarse) and (orientation:portrait) { #interact-prompt { bottom:calc(206px + env(safe-area-inset-bottom)); left:27%; min-width:0; padding:12px 22px; } #pull { bottom:calc(340px + env(safe-area-inset-bottom)); } }
+  @media (any-pointer:coarse) and (orientation:landscape) { #interact-prompt { bottom:calc(78px + env(safe-area-inset-bottom)); left:38%; padding:12px 24px; } #pull { bottom:calc(84px + env(safe-area-inset-bottom)); left:36%; width:min(340px,46vw); } }
   @media (max-width:640px) {
     #topbtns { left:12px; transform:none; } #prompt { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 300px); }
     #toast { bottom:calc(max(12px,env(safe-area-inset-bottom)) + 44px); left:12px; right:auto; }
@@ -531,7 +544,7 @@
     #hud-layer .player-subrow { gap:5px; padding-left:0; font-size:10px }
     #hud-layer .boss-name-zh { font-size:13px } #hud-layer .boss-phase-label { font-size:10px; letter-spacing:0 }
     #hud-layer .boss-bars-count { font-size:9px } #hud-layer .boss-hud { top:112px; width:calc(100vw - 24px) }
-    #obj { top:calc(max(12px,env(safe-area-inset-top)) + 176px) !important; max-width:58vw !important } #mini { top:calc(max(12px,env(safe-area-inset-top)) + 270px) !important } #hud-layer .boss-title-row { gap:3px }
+    #obj { top:calc(max(12px,env(safe-area-inset-top)) + 176px) !important; max-width:58vw !important } #mini { top:calc(max(12px,env(safe-area-inset-top)) + 184px + var(--objh,86px)) !important } #hud-layer .boss-title-row { gap:3px }
     #hud-layer .player-hp-readout { font-size:10px } #hud-layer .switch-track { width:26px }
     #cinematic-banner { top:36%; width:95%; min-width:0 } #banner-title { font-size:17px }
   }
@@ -545,6 +558,11 @@
     .touch-actions button { font:600 12px "Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif; touch-action:none; text-shadow:0 1px 5px #142231 }
     .touch-actions button:last-child { grid-column:3; background:#95581adb }
     #skill-bar { bottom:calc(max(20px,env(safe-area-inset-bottom)) + 236px) !important; right:max(12px,env(safe-area-inset-right)) !important; gap:8px !important }
+  }
+  /* 手機橫向：高度不夠，技能快捷欄移到觸控鍵左側、功能鈕移到上緣，不再蓋住目標框與小地圖 */
+  @media (any-pointer:coarse) and (orientation:landscape) and (max-height:560px) {
+    #skill-bar { bottom:calc(max(20px,env(safe-area-inset-bottom)) + 22px) !important; right:calc(max(12px,env(safe-area-inset-right)) + 172px) !important; }
+    #topbtns { bottom:auto !important; top:max(10px,env(safe-area-inset-top)); left:55% !important; } #mini { width:104px !important; height:104px !important; } #prompt { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 124px) !important; max-width:60vw; left:40%; }
   }
   #skill-bar { position:absolute; display:flex; gap:12px; right:max(30px,env(safe-area-inset-right)); bottom:calc(var(--bottom) + 10px); font-family:var(--ui); pointer-events:none; transition:opacity .2s; }
   #hud-layer:not(.visible) #skill-bar, body:has(dialog[open]) #skill-bar { visibility:hidden; opacity:0 }
@@ -941,7 +959,7 @@
   <div class="controls-strip" aria-label="戰鬥操作提示">
     <span class="key-pair"><span class="cap">WASD</span><span data-i18n="ks.move">移動</span></span>
     <span class="key-pair"><span class="cap">LMB</span><span data-i18n="ks.atk">連斬</span></span>
-    <span class="key-pair"><span class="cap">E</span><span data-i18n="ks.skill">劍技</span></span>
+    <span class="key-pair"><span class="cap">E</span><span data-i18n="ks.skill">劍技／互動</span></span>
     <span class="key-pair"><span class="cap">1·2·3</span><span data-i18n="ks.slots">技能快捷欄</span></span>
     <span class="key-pair"><span class="cap">RMB</span><span data-i18n="ks.parry">彈反</span></span>
     <span class="key-pair"><span class="cap">SPACE</span><span data-i18n="ks.dodge">翻滾</span></span>
@@ -955,6 +973,8 @@
 <div class="hud glass" id="obj"><div class="stage" id="ostage">STAGE 1</div><div id="otext">—</div></div>
 <canvas id="mini" width="264" height="264"></canvas>
 <div class="hud glass" id="prompt"></div>
+<button type="button" id="interact-prompt" disabled></button>
+<div id="pull" role="group" aria-label="拉繩"><div id="pull-text"></div><div id="pull-bar"><i id="pull-zone"></i><b id="pull-ptr"></b></div><div id="pull-count">0 / 3</div></div>
 <div class="hud glass" id="toast"></div>
 <div id="arrowWrap"><div id="arrow"></div><div id="arrowd"></div></div>
 <div id="lock"></div><div id="aggro">▼</div>
@@ -971,15 +991,14 @@
 <div class="overlay" id="intro"><div class="card glass">
   <h1 data-i18n="intro.title">FLOOR 003｜迷霧森林</h1>
   <p><small data-i18n="intro.lead"></small></p>
-  <h2 data-i18n="intro.goals">三段目標</h2>
-  <ol><li data-i18n-html="intro.g1"></li><li data-i18n-html="intro.g2"></li><li data-i18n-html="intro.g3"></li></ol>
-  <h2 data-i18n="intro.bells">選擇鈴的路線</h2>
-  <div class="row" id="bellpick"><button type="button" data-bell="bronze" class="sel" data-i18n-html="intro.bronze"></button><button type="button" data-bell="muffled" data-i18n-html="intro.muffled"></button></div>
+  <h2 data-i18n="intro.goals">四段目標</h2>
+  <ol><li data-i18n-html="intro.g1"></li><li data-i18n-html="intro.g2"></li><li data-i18n-html="intro.g3"></li><li data-i18n-html="intro.g4"></li></ol>
+  <p data-i18n="intro.side"></p>
   <h2 data-i18n="intro.mode">死亡模式</h2>
   <div class="row" id="modepick"><button type="button" data-mode="explorer" class="sel" data-i18n-html="intro.explorer"></button><button type="button" data-mode="ironman" data-i18n-html="intro.ironman"></button></div>
   <h2 data-i18n="intro.keys">操作</h2>
   <div class="keys" data-i18n-html="intro.keylist"></div>
-  <div class="row"><button type="button" id="b-continue" style="display:none"></button><button type="button" class="primary" id="b-start" data-i18n="intro.start">開始潛行 ▸</button></div>
+  <div class="row go"><button type="button" id="b-continue" style="display:none"></button><button type="button" class="primary" id="b-start" data-i18n="intro.start">開始潛行 ▸</button></div>
 </div></div>
 
 <div class="overlay" id="choose"><div class="card glass">
@@ -1040,11 +1059,11 @@
   <div class="reward-strip"><div><strong id="end-title-name">稱號</strong><span>第 3 層守層戰果 · 已登錄攻略記錄</span></div><div class="rank-letter" id="vic-rank">S</div></div>
   <dl class="stats-grid"><div class="stat-box"><dt>CLEAR TIME</dt><dd id="vic-time">00:00</dd></div><div class="stat-box"><dt>PERFECT PARRY</dt><dd id="vic-parries">0</dd></div><div class="stat-box"><dt>SWITCH COUNT</dt><dd id="vic-switches">0</dd></div></dl>
   <details class="settle modal-desc"><summary>攻略記錄明細</summary><div id="endbody"></div></details>
-  <div class="modal-footer"><button type="button" class="btn-brass" id="b-again" data-i18n="end.again">再玩一次</button><button type="button" class="btn-ivory" id="b-walk" data-i18n="end.walk">自由漫遊模式</button></div>
+  <div class="modal-footer"><button type="button" class="btn-brass" id="b-again" data-i18n="end.again">再玩一次</button><button type="button" class="btn-brass" id="b-stay" data-i18n="end.stay">留在第 3 層</button><button type="button" class="btn-ivory" id="b-walk" data-i18n="end.walk">自由漫遊模式</button></div>
 </div></div>
 
 <script type="module">
-  import { startGame } from './game.js?v=8';
+  import { startGame } from './game.js?v=9';
   { // film-grain tile (2% 35mm grain overlay, Ultra/High only)
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), im = g.createImageData(128, 128);
     for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }

@@ -3,7 +3,7 @@
 // 多邊形碎裂消散 shader、結晶光效（回復螺旋／解毒淨化環／轉移光柱）、安全圈六角光盾、Switch 殘影與風線、
 // 異常狀態體表粒子、地面貼花（腳印／重踏裂痕）。每類特效各用一個 draw call 的池子。
 import * as THREE from 'three';
-import { softDotTex, shaftTex, makeCanvas, tex } from './art.js?v=6';
+import { softDotTex, shaftTex, makeCanvas, tex } from './art.js?v=7';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const cr = (p0, p1, p2, p3, t, out) => { const t2 = t * t, t3 = t2 * t; return out.set(0, 0, 0)

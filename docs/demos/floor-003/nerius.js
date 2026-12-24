@@ -2,16 +2,16 @@
 // 依 floors/floor-003/boss.md：根刺竄出、根網、擴散毒霧、碎石；姿勢以關節目標值＋阻尼趨近，不需要動作檔。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { organicTube, softDotTex, softGround } from './art.js?v=6';
+import { organicTube, softDotTex, softGround } from './art.js?v=7';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
-const ease = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
+export const ease = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
 
 // ------------------------------------------------------------------ 姿勢
 // t=軀幹 h=髖高 n=頭 a=肩 e=肘 l=髖 k=膝；0＝左、1＝右。角度為弧度
-const REST = { tx: 0.26, ty: 0, tz: 0, hy: 0, nx: -0.12, a0x: -0.28, a0z: -0.62, e0x: -0.4, a1x: -0.28, a1z: 0.62, e1x: -0.4, l0x: 0, l0z: -0.14, k0x: 0.08, l1x: 0, l1z: 0.14, k1x: 0.08, crown: 1 };
-const side = (o, i, x, z, e) => { o[`a${i}x`] = x; o[`a${i}z`] = (i ? 1 : -1) * z; o[`e${i}x`] = e; };
+export const REST = { tx: 0.26, ty: 0, tz: 0, hy: 0, nx: -0.12, a0x: -0.28, a0z: -0.62, e0x: -0.4, a1x: -0.28, a1z: 0.62, e1x: -0.4, l0x: 0, l0z: -0.14, k0x: 0.08, l1x: 0, l1z: 0.14, k1x: 0.08, crown: 1 };
+export const side = (o, i, x, z, e) => { o[`a${i}x`] = x; o[`a${i}z`] = (i ? 1 : -1) * z; o[`e${i}x`] = e; };
 export function poseNerius(B, dt, now) {
   const T = B.T, p = { ...REST }; let rate = 6;
   const br = Math.sin(now * 1.25); p.tx += br * 0.025; p.hy = br * 0.04; p.a0z -= br * 0.03; p.a1z += br * 0.03;
@@ -37,6 +37,11 @@ export function poseNerius(B, dt, now) {
   } else if (B.weak > 0) { p.tx = 0.62; p.nx = 0.25; p.hy = -0.35; side(p, 0, -0.65, 0.3, -0.1); side(p, 1, -0.65, 0.3, -0.1); rate = 5; }
   if (B.walking && !B.act) { const s = Math.sin(B.stride), c = Math.cos(B.stride); p.l0x = -s * 0.42; p.l1x = s * 0.42; p.k0x = 0.08 + Math.max(0, c) * 0.5; p.k1x = 0.08 + Math.max(0, -c) * 0.5; p.tz = c * 0.05; p.ty = s * 0.12; p.a0x += s * 0.3; p.a1x -= s * 0.3; p.hy -= Math.abs(s) * 0.1; }
   if (B.flash > 0) p.tx -= 0.06;
+  settle(B, p, rate, dt);
+}
+// 目標姿勢 → 阻尼趨近 → 套到關節（怠惰樹人共用同一副骨架）
+export function settle(B, p, rate, dt) {
+  const T = B.T;
   const k = 1 - Math.exp(-dt * rate), C = B.pose || (B.pose = { ...p }); for (const n in p) C[n] += (p[n] - C[n]) * k;
   T.torso.rotation.set(C.tx, C.ty, C.tz); T.hips.position.y = 3.6 + C.hy; T.head.rotation.x = C.nx; T.crown.scale.setScalar(C.crown);
   for (let i = 0; i < 2; i++) { T.arms[i].rotation.set(C[`a${i}x`], 0, C[`a${i}z`]); T.elbows[i].rotation.x = C[`e${i}x`]; T.legs[i].rotation.set(C[`l${i}x`], 0, C[`l${i}z`]); T.knees[i].rotation.set(C[`k${i}x`], 0, -C[`l${i}z`] * 0.8); }
