@@ -53,7 +53,7 @@ The floor is rolling grassland that rises toward the middle. The Great Tree stan
 | Northern ridge | `(-0.6, 3.4)` | 3.45 km | Bare rock, out of reach of the tree's roots (see the choice in section 3) |
 | Labyrinth tower (the Hollow Tower) | `(0.8, -2.8)` | 2.91 km | 0.84 km from this floor's rim, and 0.79 km from the rim of Floor 27's disc (7.4 km across) |
 
-Floor 27 has not published a stair-exit position yet, so this floor sets the tower's position first. Floor 27's keeper has agreed and will line their stair exit up with it (see section 8).
+Floor 27's stair exit is set to the same position (see section 8).
 
 ```text
                    [Stairhead] (from Floor 25)
