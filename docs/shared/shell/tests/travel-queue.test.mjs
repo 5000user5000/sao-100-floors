@@ -63,7 +63,7 @@ const services = [];
 after(() => { for (const s of services) s.close(); });
 
 // 一個第 80 層，場景自己登記：add(id, { beforeUnmount, mountGate })
-function makeWorld() {
+function makeWorld(extra = {}) {
   const backend = fakeBackend();
   const timers = fakeTimers();
   const log = { info() {}, warn(...args) { this.warns.push(args.join(' ')); }, error() {}, timings: [], warns: [] };
@@ -94,6 +94,7 @@ function makeWorld() {
   const stats = {};
   const probes = {};
   const scenes = {};
+  const fails = new Set(); // 這些場景的 mount 會丟錯
   const add = (id, { beforeUnmount = null, mountGate = null } = {}) => {
     const s = { mounts: 0, unmounts: 0 };
     stats[id] = s;
@@ -105,6 +106,7 @@ function makeWorld() {
         async mount(slot, svc, context) {
           s.mounts += 1;
           probes[id].services = svc;
+          if (fails.has(id)) throw new Error('掛載失敗');
           if (mountGate) await mountGate.pass();
           return {
             ...(beforeUnmount ? { beforeUnmount: (options) => beforeUnmount(svc, options) } : {}),
@@ -131,9 +133,10 @@ function makeWorld() {
     registry: { FLOORS, resolveDestination },
     legacyUrlFor: (floor) => `legacy/${floor}`,
     setTimer: timers.setTimer, clearTimer: timers.clearTimer,
+    ...extra,
   });
   const where = () => controller.current && `${controller.current.floor}/${controller.current.scene}`;
-  return { controller, backend, save, ui, input, env, log, stats, probes, timers, add, where };
+  return { controller, backend, save, ui, input, env, log, stats, probes, timers, add, where, fails };
 }
 
 const pressReload = (w) => w.ui.errors.at(-1).actions.find(([label]) => label === '重新載入')[1]();
@@ -356,12 +359,12 @@ test('寫入之前：連續來三個請求，前兩個以被取代結束回 fals
   assert.deepEqual(w.env.urls, ['80/town', '80/harbor'], '被取代的沒有換過網址');
 });
 
-test('記錄目前的行為：沒有 beforeUnmount 的場景緊接著連續呼叫 travel.request 三次：都回 true，但只有第一次會前往，後面兩次到的時候這個場景已經在離開，被忽略並記一筆警告', OPTS, async () => {
+test('沒有 beforeUnmount 的場景緊接著連續呼叫 travel.request 三次：回 true、false、false，前往第一次要求的，沒有警告', OPTS, async () => {
   const w = queueWorld();
   await w.controller.travel(80, 'town');
   const { travel } = w.probes.town.services;
   const accepted = [travel.request(80, 'arena'), travel.request(80, 'dock'), travel.request(80, 'harbor')];
-  assert.deepEqual(accepted, [true, true, true]);
+  assert.deepEqual(accepted, [true, false, false]);
   await settle();
   await settle();
   assert.equal(w.where(), '80/arena', '前往的是第一次要求的');
@@ -369,12 +372,10 @@ test('記錄目前的行為：沒有 beforeUnmount 的場景緊接著連續呼�
   assert.equal(sceneOf(w, 'dock').mounts, 0);
   assert.equal(sceneOf(w, 'harbor').mounts, 0);
   assert.deepEqual(w.controller.lastTravel, { to: '80/arena', status: 'ok' });
-  assert.equal(w.log.warns.length, 1, '被忽略的兩次合起來只記一筆警告（同一個場景同一種警告只記一次）');
-  assert.ok(w.log.warns.every((m) => m.includes('排好的換層到的時候這一次掛載已經失效')));
+  assert.equal(w.log.warns.length, 0, '後面兩次在受理時就回 false，沒有排計時器，到不了「已經失效」那一步');
 });
 
-// 連續呼叫 travel.request：前往哪一個要看時機。來源場景的 beforeUnmount 還在等的時候，這個場景還有效，
-// 下一次的計時器到了就照常換層，把前一次取代掉；場景被拆掉之後才到的，被忽略
+// 同一次掛載連續呼叫 travel.request：第一個被受理的算數，不管來源場景有沒有 beforeUnmount、是不是正在寫安全點
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 function requestWorld(beforeUnmount) {
   const w = makeWorld();
@@ -384,51 +385,53 @@ function requestWorld(beforeUnmount) {
 }
 const mountsOf = (w) => ({ arena: w.stats.arena.mounts, dock: w.stats.dock.mounts, harbor: w.stats.harbor.mounts });
 
-test('記錄目前的行為：連續呼叫 travel.request，緊接著三次，來源場景沒有 beforeUnmount：都回 true，只有第一次前往，後兩次被忽略並記一筆警告', OPTS, async () => {
+test('連續呼叫 travel.request，緊接著三次，來源場景沒有 beforeUnmount：回 true、false、false，前往第一次，沒有警告', OPTS, async () => {
   const w = requestWorld(null);
   await w.controller.travel(80, 'town');
   const { travel } = w.probes.town.services;
-  assert.deepEqual([travel.request(80, 'arena'), travel.request(80, 'dock'), travel.request(80, 'harbor')], [true, true, true]);
+  assert.deepEqual([travel.request(80, 'arena'), travel.request(80, 'dock'), travel.request(80, 'harbor')], [true, false, false]);
   await settle();
   assert.deepEqual(mountsOf(w), { arena: 1, dock: 0, harbor: 0 });
   assert.equal(w.where(), '80/arena');
   assert.deepEqual(w.controller.lastTravel, { to: '80/arena', status: 'ok' });
-  assert.equal(w.log.warns.length, 1);
+  assert.equal(w.log.warns.length, 0);
 });
 
-test('記錄目前的行為：連續呼叫 travel.request，緊接著三次，來源場景的 beforeUnmount 馬上做完：結果和沒有 beforeUnmount 一樣，只有第一次前往', OPTS, async () => {
+test('連續呼叫 travel.request，緊接著三次，來源場景的 beforeUnmount 馬上做完：回 true、false、false，前往第一次', OPTS, async () => {
   const w = requestWorld(async () => {});
   await w.controller.travel(80, 'town');
   const { travel } = w.probes.town.services;
-  assert.deepEqual([travel.request(80, 'arena'), travel.request(80, 'dock'), travel.request(80, 'harbor')], [true, true, true]);
+  assert.deepEqual([travel.request(80, 'arena'), travel.request(80, 'dock'), travel.request(80, 'harbor')], [true, false, false]);
   await settle();
   assert.deepEqual(mountsOf(w), { arena: 1, dock: 0, harbor: 0 });
   assert.equal(w.where(), '80/arena');
   assert.deepEqual(w.controller.lastTravel, { to: '80/arena', status: 'ok' });
-  assert.equal(w.log.warns.length, 1);
+  assert.equal(w.log.warns.length, 0);
 });
 
-test('記錄目前的行為：連續呼叫 travel.request，緊接著三次，來源場景的 beforeUnmount 還在等：前往的是第二次，第一次被取代沒有掛載，第三次被忽略並記一筆警告', OPTS, async () => {
+test('連續呼叫 travel.request，緊接著三次，來源場景的 beforeUnmount 還在等：回 true、false、false，等它做完之後前往第一次，沒有警告', OPTS, async () => {
   const waiting = gate();
   let calls = 0;
   const w = requestWorld(async () => { calls += 1; await waiting.pass(); });
   await w.controller.travel(80, 'town');
   const { travel } = w.probes.town.services;
   try {
-    assert.deepEqual([travel.request(80, 'arena'), travel.request(80, 'dock'), travel.request(80, 'harbor')], [true, true, true]);
+    assert.deepEqual([travel.request(80, 'arena'), travel.request(80, 'dock'), travel.request(80, 'harbor')], [true, false, false]);
     await settle();
     assert.equal(calls, 1, '收尾函式真的被呼叫了一次');
     await waiting.entered; // 而且已經進到裡面，卡在閘門上
-    assert.deepEqual(mountsOf(w), { arena: 0, dock: 1, harbor: 0 });
-    assert.equal(w.where(), '80/dock');
-    assert.deepEqual(w.controller.lastTravel, { to: '80/dock', status: 'ok' });
-    assert.equal(w.log.warns.length, 1);
+    assert.deepEqual(mountsOf(w), { arena: 0, dock: 0, harbor: 0 }, '收尾還沒做完，還沒掛載任何一個');
   } finally {
     waiting.open();
   }
+  await settle();
+  assert.deepEqual(mountsOf(w), { arena: 1, dock: 0, harbor: 0 });
+  assert.equal(w.where(), '80/arena');
+  assert.deepEqual(w.controller.lastTravel, { to: '80/arena', status: 'ok' });
+  assert.equal(w.log.warns.length, 0);
 });
 
-test('記錄目前的行為：連續呼叫 travel.request，各隔一小段時間，來源場景沒有 beforeUnmount：回 true、false、false，前往第一次，沒有警告', OPTS, async () => {
+test('連續呼叫 travel.request，各隔一小段時間，來源場景沒有 beforeUnmount：回 true、false、false，前往第一次，沒有警告', OPTS, async () => {
   const w = requestWorld(null);
   await w.controller.travel(80, 'town');
   const { travel } = w.probes.town.services;
@@ -445,7 +448,7 @@ test('記錄目前的行為：連續呼叫 travel.request，各隔一小段時�
   assert.equal(w.log.warns.length, 0);
 });
 
-test('記錄目前的行為：連續呼叫 travel.request，各隔一小段時間，來源場景的 beforeUnmount 還在等：回 true、true、false，前往第二次', OPTS, async () => {
+test('連續呼叫 travel.request，各隔一小段時間，來源場景的 beforeUnmount 還在等：回 true、false、false，前往第一次', OPTS, async () => {
   const waiting = gate();
   let calls = 0;
   const w = requestWorld(async () => { calls += 1; await waiting.pass(); });
@@ -460,17 +463,19 @@ test('記錄目前的行為：連續呼叫 travel.request，各隔一小段時�
     await pause(5);
     results.push(travel.request(80, 'harbor'));
     await settle();
-    assert.deepEqual(results, [true, true, false], '第二次還趕得上，第三次的時候場景已經被拆');
-    assert.deepEqual(mountsOf(w), { arena: 0, dock: 1, harbor: 0 });
-    assert.equal(w.where(), '80/dock');
-    assert.deepEqual(w.controller.lastTravel, { to: '80/dock', status: 'ok' });
-    assert.equal(w.log.warns.length, 0);
+    assert.deepEqual(results, [true, false, false], '第一次還在進行，後面的都不受理');
+    assert.deepEqual(mountsOf(w), { arena: 0, dock: 0, harbor: 0 }, '收尾還沒做完，還沒掛載任何一個');
   } finally {
     waiting.open();
   }
+  await settle();
+  assert.deepEqual(mountsOf(w), { arena: 1, dock: 0, harbor: 0 });
+  assert.equal(w.where(), '80/arena');
+  assert.deepEqual(w.controller.lastTravel, { to: '80/arena', status: 'ok' });
+  assert.equal(w.log.warns.length, 0);
 });
 
-test('記錄目前的行為：來源場景自己的安全點還停在寫入中，用它的服務緊接著要求三個目的地：三次都受理，三個計時器都到了之後放行寫入，只有第三個掛載，沒有警告', OPTS, async () => {
+test('來源場景自己的安全點還停在寫入中，用它的服務緊接著要求三個目的地：回 true、false、false，放行寫入之後只有第一個要求的掛載，沒有警告', OPTS, async () => {
   const w = queueWorld();
   await w.controller.travel(80, 'town');
   const commit = gate();
@@ -479,18 +484,105 @@ test('記錄目前的行為：來源場景自己的安全點還停在寫入中�
   await commit.entered;
   const { travel } = w.probes.arena.services;
   try {
-    assert.deepEqual([travel.request(80, 'dock'), travel.request(80, 'harbor'), travel.request(80, 'pier')], [true, true, true]);
-    await settle(); // 三個計時器都到了，寫入還沒放行
+    assert.deepEqual([travel.request(80, 'dock'), travel.request(80, 'harbor'), travel.request(80, 'pier')], [true, false, false]);
+    await settle(); // 計時器到了，寫入還沒放行
     assert.deepEqual([sceneOf(w, 'dock').mounts, sceneOf(w, 'harbor').mounts, sceneOf(w, 'pier').mounts], [0, 0, 0], '放行之前都還沒掛載');
   } finally {
     commit.open();
   }
   assert.equal(await writing, true);
   await settle();
-  assert.deepEqual([sceneOf(w, 'dock').mounts, sceneOf(w, 'harbor').mounts, sceneOf(w, 'pier').mounts], [0, 0, 1], '只有第三個掛載');
-  assert.equal(w.where(), '80/pier');
-  assert.deepEqual(w.controller.lastTravel, { to: '80/pier', status: 'ok' });
+  assert.deepEqual([sceneOf(w, 'dock').mounts, sceneOf(w, 'harbor').mounts, sceneOf(w, 'pier').mounts], [1, 0, 0], '只有第一個要求的掛載');
+  assert.equal(w.where(), '80/dock');
+  assert.deepEqual(w.controller.lastTravel, { to: '80/dock', status: 'ok' });
   assert.equal(w.log.warns.length, 0);
+});
+
+// 描述檔檢查：第一個請求被擋下、場景還在
+function checkedWorld() {
+  const state = { reject: false };
+  const w = makeWorld({
+    checkFloorEntry: () => (state.reject ? { ok: false, code: 'descriptor-invalid', detail: '描述檔不合格', message: '這一層暫時進不去' } : { ok: true }),
+    availableServices: {},
+  });
+  for (const id of SCENES) w.add(id);
+  return { w, state };
+}
+
+test('第一個請求在進場前被描述檔檢查擋下、場景還在：進行中再呼叫回 false，失敗之後再呼叫回 true，而且會去', OPTS, async () => {
+  const { w, state } = checkedWorld();
+  await w.controller.travel(80, 'town');
+  const { travel } = w.probes.town.services;
+  state.reject = true;
+  assert.equal(travel.request(80, 'dock'), true);
+  assert.equal(travel.request(80, 'harbor'), false, '第一個還在進行');
+  await settle();
+  assert.equal(w.controller.lastTravel.status, 'descriptor-invalid');
+  assert.equal(w.where(), '80/town', '場景還在');
+  state.reject = false;
+  assert.equal(travel.request(80, 'harbor'), true, '失敗之後解除');
+  await settle();
+  assert.equal(w.where(), '80/harbor');
+  assert.equal(sceneOf(w, 'dock').mounts, 0);
+});
+
+test('第一個請求的目的地掛載失敗、回退成一份新的來源場景：新的掛載有自己的狀態，可以再要求', OPTS, async () => {
+  const w = queueWorld();
+  await w.controller.travel(80, 'town');
+  const old = w.probes.town.services.travel;
+  w.fails.add('dock');
+  assert.equal(old.request(80, 'dock'), true);
+  await settle();
+  assert.equal(w.stats.town.mounts, 2, '回退重新掛載了來源場景');
+  assert.equal(old.request(80, 'harbor'), false, '舊的掛載已經失效');
+  assert.equal(w.where(), '80/town');
+  const fresh = w.probes.town.services.travel;
+  assert.notEqual(fresh, old);
+  assert.equal(fresh.request(80, 'harbor'), true, '新的掛載沒有被佔用');
+  await settle();
+  assert.equal(w.where(), '80/harbor');
+});
+
+test('無效的呼叫不佔用：不存在的目的地回 false，接著合格的回 true 而且會去', OPTS, async () => {
+  const w = queueWorld();
+  await w.controller.travel(80, 'town');
+  const { travel } = w.probes.town.services;
+  assert.equal(travel.request(80, 'nowhere'), false);
+  assert.equal(travel.request(99, 'dock'), false);
+  assert.equal(travel.request(80, 42), false);
+  assert.equal(travel.request(80, 'dock'), true);
+  await settle();
+  assert.equal(w.where(), '80/dock');
+  assert.equal(w.controller.lastTravel.status, 'ok');
+});
+
+test('被別的來源取代：場景要求去 arena，緊接著別的來源要求去 dock：照現在的規則，別的來源先進控制器、先到先做，排好的那一個到的時候場景已經卸載，被忽略並記一筆警告', OPTS, async () => {
+  const w = queueWorld();
+  await w.controller.travel(80, 'town');
+  const { travel } = w.probes.town.services;
+  assert.equal(travel.request(80, 'arena'), true);
+  assert.equal(await w.controller.travel(80, 'dock'), true);
+  await settle();
+  assert.equal(w.where(), '80/dock');
+  assert.deepEqual(w.controller.lastTravel, { to: '80/dock', status: 'ok' });
+  assert.equal(sceneOf(w, 'arena').mounts, 0);
+  assert.equal(w.log.warns.length, 1);
+  assert.equal(travel.request(80, 'harbor'), false, '被卸載的場景手上的服務失效');
+  await settle();
+  assert.equal(w.where(), '80/dock');
+});
+
+test('受理之後晚一點才到、到的時候這一次掛載已經失效：忽略並記一筆警告，不影響新的掛載', OPTS, async () => {
+  const w = queueWorld();
+  await w.controller.travel(80, 'town');
+  const { travel } = w.probes.town.services;
+  assert.equal(travel.request(80, 'arena'), true, '排好了');
+  assert.equal(await w.controller.travel(80, 'dock'), true, '別的來源先到，場景被卸載');
+  await settle();
+  assert.equal(w.where(), '80/dock', '新的掛載沒被送走');
+  assert.equal(sceneOf(w, 'arena').mounts, 0);
+  assert.equal(w.log.warns.length, 1);
+  assert.ok(w.log.warns[0].includes('排好的換層到的時候這一次掛載已經失效'));
 });
 
 test('場景只呼叫一次 travel.request：照常前往', OPTS, async () => {
@@ -604,7 +696,7 @@ test('介面文件：寫安全點太久那一條有引用新的句子，並說�
   assert.ok(!line.includes('要確定存到'), '不能保證一定存到');
 });
 
-test('介面文件：場景連續呼叫 travel.request 最後到哪一個要看當時的時機，不寫死哪一次', OPTS, () => {
+test('介面文件：同一次掛載同時只受理一個換層請求，已經受理一個之後在它結束之前再呼叫回 false，不再寫「看時機」', OPTS, () => {
   const doc = readFileSync(new URL('../INTERFACE.md', import.meta.url), 'utf8');
   const lines = doc.split(/\r?\n/);
   const travelApi = lines.slice(lines.findIndex((l) => l.startsWith('### 4.5 `travel`')), lines.findIndex((l) => l.startsWith('### 4.6')));
@@ -614,14 +706,16 @@ test('介面文件：場景連續呼叫 travel.request 最後到哪一個要看�
   assert.ok(!doc.includes('最後只留最後一個'), '最後一個也可能掛載失敗或寫入失敗，不能寫成一定留下');
   assert.ok(doc.includes('通過檢查的請求裡只有最後一個會接手嘗試（沒有按「重新載入」時）'));
   assert.ok(api.includes('這個場景自己連續呼叫的情況見下一條'));
-  assert.ok(api.includes('同一個場景連續呼叫 `travel.request` 時，最後到哪一個要看當時的時機，不保證是第一個或最後一個。`true` 只代表已經排進去。建議樓層一次只呼叫一次。'));
+  assert.ok(api.includes('同一次掛載同時只受理一個換層請求：已經受理一個之後，在它結束之前再呼叫 `travel.request` 回 `false`。回 `true` 仍然只代表已經排進去，換層還可能被別的來源取代、掛載失敗或寫入失敗。沒有成功、而且這個場景還在的話，之後可以再呼叫（這一頁正在重新載入除外）。'));
+  assert.ok(!doc.includes('最後到哪一個要看當時的時機'), '不能再寫看時機');
+  assert.ok(!doc.includes('不保證是第一個或最後一個'), '不能再寫不保證是第一個或最後一個');
   for (const hardcoded of ['只有第一次', '前往的是第二次', '再後面的被忽略']) {
     assert.ok(!api.includes(hardcoded), `4.5 不能再寫死「${hardcoded}」`);
   }
   assert.ok(!doc.includes('只有第一次會前往'));
   const queued = lines.find((l) => l.startsWith('- **同時有好幾個請求在等**'));
   assert.ok(queued, '第 5 節有講好幾個請求在等的那一條');
-  assert.ok(queued.includes('樓層自己連續呼叫 `travel.request` 是另一回事：最後到哪一個要看當時的時機，不保證是第一個或最後一個（見第 4.5 節）'));
+  assert.ok(queued.includes('同一次掛載自己連續呼叫 `travel.request` 是另一回事：同時只受理一個（見第 4.5 節）'));
 });
 
 test('介面文件：寫安全點期間的請求，寫成功才正式進場並回 true，寫失敗回 false，按下重新載入時所有等候中的請求立即失效', OPTS, () => {

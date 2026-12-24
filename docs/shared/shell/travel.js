@@ -4,6 +4,7 @@
 import { errorText } from './services/save.js';
 
 const BEFORE_UNMOUNT_MS = 500; // 舊場景收尾最多等這麼久
+const FRAME_FAILED_TEXT = '這個場景的畫面更新出錯了，畫面可能已經停住。';
 // 寫安全點超過這麼久還沒回來，就告訴玩家（不中止：寫入已經開始，不能回頭）。建立控制器時可以用 commitSlowMs 換掉
 export const COMMIT_SLOW_MS = 10000;
 const COMMIT_SLOW_TEXT = '進度保存得比平常久。可以再等一下，或重新載入頁面（最後一筆進度可能沒存到）';
@@ -11,7 +12,7 @@ const LEAVING_TEXT = '正在重新載入…';
 const LEAVE_FAILED_TEXT = '重新載入沒有成功，請再試一次';
 const MENU_FAILED_TEXT = '選單現在開不了，請再試一次';
 // 樓層回傳的物件上，選用的幾項和它們該有的型別
-const OPTIONAL_MEMBERS = [['beforeUnmount', 'function'], ['focus', 'function'], ['debug', 'function'], ['kind', 'string']];
+const OPTIONAL_MEMBERS = [['beforeUnmount', 'function'], ['activate', 'function'], ['focus', 'function'], ['debug', 'function'], ['kind', 'string']];
 
 // 讀樓層給的物件上的一個屬性，只讀這一次：屬性可以是 getter，每次讀到的可以不同，讀的時候也可以丟錯
 // typeof 的結果換成玩家和樓主看得懂的中文
@@ -81,6 +82,9 @@ export function createTravelController(deps) {
   // 按了「重新載入」之後：{ floor, scene }（前往的目的地）。這一頁正在離開，不會回頭：
   // 不再接受換層、排隊的請求失效、已經開始的寫入照常收尾但不交出操作權
   let reloading = null;
+  // 自動回退過一次、之後還沒有一趟不是回退的換層成功進場：換層再失敗就不再自動回退，改顯示有按鈕的錯誤畫面
+  // （場景自己要求去一個一直失敗的目的地時，不會沒有盡頭地回退、重掛、再要求）
+  let fellBack = false;
   // 按下的當下通知：排隊等寫入結果的請求不必等寫入回來，先到的那個就讓它以 false 結束
   let signalLeaving = () => {};
   const leavingSignal = new Promise((resolve) => { signalLeaving = resolve; });
@@ -158,6 +162,8 @@ export function createTravelController(deps) {
 
   // 從錯誤畫面回到還在的場景
   function returnToCurrent() {
+    // 目前場景出過更新錯誤：它的更新已經停了，不把操作交回去，回到更新出錯的那張畫面（有「重試」）
+    if (current?.frameFailed) { showFrameFailure(current); return; }
     ui.clearError();
     ui.hideSplash();
     input.setOwner('scene', 'travel-rejected');
@@ -171,6 +177,23 @@ export function createTravelController(deps) {
     ui.closeMenu?.();
     input.setOwner('travel', 'error');
     ui.error(text, actions);
+  }
+
+  // 場景登記在畫面更新迴圈裡的函式丟了錯（畫面更新服務自己會移除那個訂閱、記一筆錯誤）：
+  // 場景只剩這一個訂閱的話畫面就停住了，所以要讓玩家看得見。同一次掛載只處理一次。
+  // 場景不是目前場景（卸載中、換層進行中、被取代、還沒正式進場）時不顯示；還沒正式進場的，進場之後再顯示
+  function frameFailed(attempt) {
+    if (attempt.frameFailed) return;
+    attempt.frameFailed = true;
+    if (current === attempt && !runningSeq) showFrameFailure(attempt);
+  }
+  function showFrameFailure(attempt) {
+    try {
+      showError(FRAME_FAILED_TEXT, [
+        ['重試', () => travel(attempt.floor, attempt.scene)],
+        ['開原本的單層網址', () => env.openUrl(legacyUrlFor(attempt.floor))],
+      ]);
+    } catch (err) { log.warn('[shell] 顯示畫面更新出錯的畫面出錯', err); }
   }
 
   // 前往重新載入的目的地。環境丟錯時畫面改成「沒有成功」，「再試一次」還在；前往發出去了但頁面一直沒換，畫面也一直在
@@ -252,7 +275,9 @@ export function createTravelController(deps) {
       try { log.error(`[shell] ${failure === 'commit-failed' ? '提交' : '掛載'} ${dest.floor}F/${dest.scene} 失敗`, error); } catch { /* 記錄壞了也不能卡住 */ }
       const reason = errorText(error);
       done(failure, { reason });
-      if (fallback && lastGood && (lastGood.floor !== dest.floor || lastGood.scene !== dest.scene)) {
+      const canGoBack = lastGood && (lastGood.floor !== dest.floor || lastGood.scene !== dest.scene);
+      if (fallback && !fellBack && canGoBack) {
+        fellBack = true;
         ui.toast('載入失敗，回到上一個安全點');
         await travel(lastGood.floor, lastGood.scene, { fallback: false, report: false, origin: { floor: dest.floor, scene: dest.scene, reason } });
         return false;
@@ -269,10 +294,13 @@ export function createTravelController(deps) {
         return false;
       }
       // 有些訊息自己就以「載入失敗」開頭，不再重複加
-      showError(/^(子頁)?載入失敗/.test(reason) ? reason : `載入失敗：${reason}`, [
+      const actions = [
         ['重試', () => travel(dest.floor, dest.scene)],
         ['開原本的單層網址', () => env.openUrl(legacyUrlFor(dest.floor))],
-      ]);
+      ];
+      // 自動回退過一次了，這次不再自動回退：把回到上一個安全點的選擇交給玩家（一般的換層，成功就清掉旗標）
+      if (fellBack && canGoBack) actions.push(['回到上一個場景', () => travel(lastGood.floor, lastGood.scene)]);
+      showError(/^(子頁)?載入失敗/.test(reason) ? reason : `載入失敗：${reason}`, actions);
       return false;
     } catch (unexpected) {
       try { log.error(`[shell] 換層 ${to} 的失敗收尾也出錯`, unexpected); } catch { /* 記錄壞了也不能卡住 */ }
@@ -290,6 +318,8 @@ export function createTravelController(deps) {
   // 沒有進入重新載入時，好幾個通過檢查的請求同時在等，只有最後一個會接手嘗試：前面的被取代，以 false 結束，不會一個一個照順序做
   // 回傳值只代表這次要求的目的地有沒有進得去；回到上一個場景不算成功
   async function travel(floorN, sceneId, { fallback = true, report = true, origin = null } = {}) {
+    // 換層一律晚一個微任務才開始：外面的程式在主程式叫它的當下同步叫換層，不會在主程式這一段呼叫的中間開始
+    await null;
     // 這一頁正在離開：不排隊、不掛載、不寫入
     if (reloading) {
       if (report) record(travelSeq, { to: `${argText(floorN)}/${sceneId == null ? '' : argText(sceneId)}`, status: 'leaving' });
@@ -371,7 +401,7 @@ export function createTravelController(deps) {
 
       const abort = new AbortController();
       const scope = createScope(`${dest.floor}F/${dest.scene}`, log);
-      const saveGrant = save.forMount(dest);
+      const saveGrant = save.forMount(dest, { closed: true }); // 正式進場之前不開放寫入
       scope.defer(() => saveGrant.revoke());
       // 一建好就登記：後面任何一步出錯，失敗收尾都找得到它、收得乾淨
       const attempt = { ...dest, instance: undefined, scope, abort, saveGrant, committing: false };
@@ -399,13 +429,22 @@ export function createTravelController(deps) {
       const idle = () => {};
       // 轉移只接受已登錄的目的地；離場後這份介面失效。受理之後晚一點才真的換層，
       // 到的時候這一次掛載已經失效（掛載失敗、被取代、已卸載）就不換，免得把回到上一個場景的玩家又送走
+      // 同一次掛載同時只受理一個：第一個算數，它結束之前再呼叫一律回 false。無效的呼叫（沒登錄、已失效、離開中）不算受理，不佔用
+      let requested = false;
       const travelApi = {
         request: (f, s) => {
           if (!live() || reloading || !resolveDestination(f, s)) return false; // 離開期間不受理，也不排計時器
-          setTimeout(() => {
-            if (!live()) { warnOnce('travel.request', 'travel.request 排好的換層到的時候這一次掛載已經失效，已忽略'); return; }
-            if (reloading) return; // 按下「重新載入」之後才到的舊排程：不碰 lastTravel，也不前往別處
-            travel(f, s);
+          if (requested) return false;
+          requested = true;
+          setTimeout(async () => {
+            try {
+              if (!live()) { warnOnce('travel.request', 'travel.request 排好的換層到的時候這一次掛載已經失效，已忽略'); return; }
+              if (reloading) return; // 按下「重新載入」之後才到的舊排程：不碰 lastTravel，也不前往別處
+              await travel(f, s);
+            } finally {
+              // 沒成功、場景還在（被擋下、被別的來源取代）：解除，之後可以再要求。成功的話這個場景已經卸載，不用處理
+              if (live()) requested = false;
+            }
           });
           return true;
         },
@@ -440,7 +479,18 @@ export function createTravelController(deps) {
         get owner() { return input.owner; },
         touchHud: sceneTouchHud,
       };
-      const sceneFrame = { onFrame: (fn) => (live() ? own(frame.onFrame(fn)) : idle) };
+      // 交給畫面更新服務的是包過的函式：出錯時先通知換層控制器，再照原樣丟出去，讓畫面更新服務照原本的方式處理。
+      // 同一個函式登記幾次都用同一份包裝，和畫面更新服務原本「同一個函式只算一個」的做法一樣
+      const wrapped = new Map();
+      const watched = (fn) => {
+        if (!wrapped.has(fn)) {
+          wrapped.set(fn, (dt, t) => {
+            try { return fn(dt, t); } catch (err) { frameFailed(attempt); throw err; }
+          });
+        }
+        return wrapped.get(fn);
+      };
+      const sceneFrame = { onFrame: (fn) => (live() ? own(frame.onFrame(watched(fn))) : idle) };
       // 設定只能讀和訂閱，不能改
       const sceneSettings = {
         get: (key) => settings.get(key),
@@ -530,7 +580,7 @@ export function createTravelController(deps) {
           attempt.invalid = true;
           throw new Error(`mount 回傳的 status 只能是 ready、view-only 或不寫，這次是 ${errorText(state.value)}`);
         }
-        // 選用的四項：讀不到就當成沒有提供，照常進場
+        // 選用的五項：讀不到就當成沒有提供，照常進場
         for (const [name, kind] of OPTIONAL_MEMBERS) {
           const read = readProp(instance, name);
           if (read.failed) {
@@ -539,6 +589,8 @@ export function createTravelController(deps) {
           else if (kind === 'string' && typeof read.value === 'string') mine[name] = read.value;
         }
         // 讀屬性的時候樓層可以做任何事，包括叫下一趟換層：已經被拆掉的不能提交（卸載在拆它的人手上，只會做一次）
+        // 換層晚一個微任務才開始，所以先讓出一個微任務，讓讀屬性期間叫到的換層先佔到序號，下面才看得到自己被取代
+        await null;
         if (attempt.closing || seq !== travelSeq) throw new DOMException('superseded', 'AbortError');
 
         // 嵌入的舊頁還沒確認載入完成：照常進場，但安全點不前進
@@ -559,6 +611,8 @@ export function createTravelController(deps) {
 
         pending = null;
         current = attempt;
+        saveGrant.open(); // 正式進場：存檔請求從這裡開始才會寫入
+        if (!origin && !viewOnly) fellBack = false; // 不是回退、而且有提交新安全點的換層成功進場：之後失敗又可以自動回退一次（只供檢視的不提交，不算）
         if (!viewOnly) lastGood = dest;
         // 場景已經是目前場景；網址或標題改不了只記下來，不拆場景
         try { env.setUrl(dest.floor, dest.scene); } catch (err) { log.warn('[shell] 更新網址出錯', err); }
@@ -570,9 +624,14 @@ export function createTravelController(deps) {
         if (!handOver && !reloading) {
           try { ui.hideSplash(); } catch (err) { log.warn('[shell] 收起過場畫面出錯', err); }
           try { input.setOwner('scene', 'enter'); } catch (err) { log.warn('[shell] 交出操作出錯', err); }
-          // 到這裡已經進場；交出焦點出錯只記下來，不拆場景
+          // 到這裡已經進場；activate 和交出焦點出錯都只記下來，不拆場景。activate 在 focus 之前，同一次掛載只會走到這裡一次
+          try {
+            const started = mine.activate?.();
+            if (typeof started?.then === 'function') started.then(undefined, (err) => log.warn('[shell] 場景的 activate 出錯', err));
+          } catch (err) { log.warn('[shell] 場景的 activate 出錯', err); }
           try { mine.focus?.(); } catch (err) { log.warn('[shell] 交出焦點出錯', err); }
           if (viewOnly) ui.toast('這一頁還沒確認載入完成，進度先不記錄');
+          if (attempt.frameFailed) showFrameFailure(attempt); // 進場之前更新函式就出錯了
         }
         const result = done('ok', viewOnly ? { viewOnly: true } : undefined);
         attempt.settle(); // 在等這次結果的請求可以接手了

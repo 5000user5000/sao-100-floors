@@ -208,13 +208,15 @@ async function walkToDoorAndInteract(env) {
   return result;
 }
 
-async function mountExample(opts) {
+// activate：mount 回來之後是不是照主程式的做法叫一次 activate()（沒有就不叫）
+async function mountExample({ activate = true, ...opts } = {}) {
   const env = fakeServices(opts);
   const scope = createScope('test');
   const host = { clientWidth: 800, clientHeight: 600, append() {} };
   const instance = await mountMinimal(host, env.services, {
     signal: new AbortController().signal, scope, floor: 999, scene: 'hall', safePoint: 'gate', log: console,
   });
+  if (activate) instance.activate?.();
   return { ...env, instance };
 }
 
@@ -224,6 +226,16 @@ test('範例：有 save 時先寫旗標，寫入成功才換層', () => withBrow
     assert.equal(await walkToDoorAndInteract(env), 'accepted');
     assert.deepEqual(env.calls.saves, [['flag.set', { name: 'door_used', value: true }]]);
     assert.deepEqual(env.calls.travel, [[80, 'town']]);
+  } finally { await env.instance.unmount(); }
+}));
+
+test('範例：activate() 之前不開始更新，activate() 呼叫之後才訂閱 frame，只訂閱一次', () => withBrowserStubs(async () => {
+  const env = await mountExample({ withSave: false, activate: false });
+  try {
+    assert.equal(typeof env.instance.activate, 'function', '範例要示範 activate()');
+    assert.equal(env.frame.subs.length, 0, 'mount 的時候不訂閱 frame');
+    env.instance.activate();
+    assert.equal(env.frame.subs.length, 1);
   } finally { await env.instance.unmount(); }
 }));
 
