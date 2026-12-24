@@ -3792,3 +3792,95 @@ test('每份主檔有自己的識別碼：不沿用舊鍵或匯入檔的', async
   for (const x of ids) assert.match(x, /^[0-9a-f]{16}$/);
   assert.equal(new Set(ids).size, ids.length);
 });
+
+// ---------- 玩家名稱讀不到 ----------
+// getItem('sao_player_id') 在 fault.on 時丟例外，其他鍵照常
+const nameStore = (init = { sao_player_id: 'KIRITO' }) => {
+  const real = fakeLocalStorage(init), fault = { on: false };
+  return { fault, ls: { getItem(k) { if (fault.on && k === 'sao_player_id') throw new Error('denied'); return real.getItem(k); }, setItem: (k, v) => real.setItem(k, v) } };
+};
+const nameOf = (adapter) => { const d = stored(adapter); return [d.player.handle, d.save_meta.placeholder_handle]; };
+
+test('建立新存檔時讀不到玩家名稱：先用預設並記下來，讀得到後補上', async () => {
+  const { ls, fault } = nameStore();
+  const { adapter, s } = session(80, { legacy: ls });
+  fault.on = true;
+  assert.equal((await s.patch((w) => w.addCol(5))).ok, true, '名字讀不到不擋存檔');
+  assert.deepEqual(nameOf(adapter), ['PLAYER', true]);
+  upstreamValid(stored(adapter));
+  await s.patch((w) => w.addCol(5));
+  assert.deepEqual(nameOf(adapter), ['PLAYER', true], '還是讀不到就繼續等');
+  fault.on = false;
+  let seen;
+  const r = await s.patch((w) => { seen = w.get().player.handle; w.addCol(5); });
+  assert.equal(seen, 'KIRITO', '回呼裡就看得到補上的名字');
+  assert.equal(r.doc.player.col, 15);
+  assert.deepEqual(nameOf(adapter), ['KIRITO', undefined]);
+});
+
+test('全部重新開始時讀不到玩家名稱：沿用主檔的名字', async () => {
+  const { ls, fault } = nameStore();
+  const { adapter, s } = session(80, { legacy: ls });
+  await s.patch((w) => w.addCol(5));
+  fault.on = true;
+  assert.equal((await s.replace(null, { confirmed: true })).ok, true);
+  assert.deepEqual(nameOf(adapter), ['KIRITO', undefined]);
+  assert.equal(stored(adapter).player.col, 0);
+});
+
+test('全部重新開始時讀不到玩家名稱：主檔的名字也是暫時的、或主檔壞掉，就繼續等', async () => {
+  for (const broken of [false, true]) {
+    const { ls, fault } = nameStore();
+    const { adapter, s } = session(80, { legacy: ls, ...(broken ? { raw: '{壞' } : {}) });
+    fault.on = true;
+    if (!broken) await s.patch((w) => w.addCol(5));
+    assert.equal((await s.replace(null, { confirmed: true })).ok, true);
+    assert.deepEqual(nameOf(adapter), ['PLAYER', true]);
+    fault.on = false;
+    await s.patch((w) => w.addCol(1));
+    assert.deepEqual(nameOf(adapter), ['KIRITO', undefined]);
+  }
+});
+
+test('主檔是空的、舊鍵有名字時重新開始：讀不到玩家名稱就沿用舊鍵的', async () => {
+  const old = JSON.parse(FIXTURE); old.player.handle = 'ASUNA';
+  const { ls, fault } = nameStore({ sao_player_id: 'KIRITO', [LEGACY_KEY]: JSON.stringify(old) });
+  const { adapter, s } = session(80, { legacy: ls });
+  fault.on = true;
+  assert.equal((await s.replace(null, { confirmed: true })).ok, true);
+  assert.deepEqual(nameOf(adapter), ['ASUNA', undefined]);
+});
+
+test('已經確認的名字不會被改掉；沒有設定名字時不留記號', async () => {
+  const { ls } = nameStore();
+  const a = session(80, { legacy: ls });
+  await a.s.patch((w) => w.addCol(1));
+  ls.setItem('sao_player_id', 'OTHER');
+  await a.s.patch((w) => w.addCol(1));
+  assert.deepEqual(nameOf(a.adapter), ['KIRITO', undefined], '名字是玩家的資料，不跟著別的鍵變');
+  const b = session(80, { legacy: nameStore({}).ls });
+  await b.s.patch((w) => w.addCol(1));
+  assert.deepEqual(nameOf(b.adapter), ['PLAYER', undefined]);
+  // 樓層自己寫了名字，就不再補
+  const c = nameStore(), d = session(80, { legacy: c.ls });
+  c.fault.on = true;
+  await d.s.patch((w) => w.setPlayer({ handle: 'SINON' }));
+  c.fault.on = false;
+  await d.s.patch((w) => w.addCol(1));
+  assert.deepEqual(nameOf(d.adapter), ['SINON', undefined]);
+});
+
+test('暫存遊玩匯出的存檔匯入後，名字會補上', async () => {
+  const blocked = { getItem() { throw new Error('denied'); }, setItem() {} };
+  const t = session(80, { legacy: blocked }).s;
+  await t.load();
+  assert.equal((await t.startTemp()).ok, true);
+  await t.patch((w) => w.addCol(9));
+  const text = await t.exportJSON();
+  assert.equal(JSON.parse(text).save_meta.placeholder_handle, true);
+  const { adapter, s } = session(80, { legacy: nameStore().ls });
+  assert.equal((await s.replace(text, { confirmed: true })).ok, true);
+  await s.patch((w) => w.addCol(1));
+  assert.deepEqual(nameOf(adapter), ['KIRITO', undefined]);
+  assert.equal(stored(adapter).player.col, 10);
+});

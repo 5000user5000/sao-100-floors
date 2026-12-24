@@ -385,6 +385,7 @@ function makeWriter(doc, me, floor, log, fail) {
         doc.player[k] = clone(v);
       }
       if ('level' in partial || 'hp_max' in partial) doc.save_meta.placeholder_player = false;
+      if ('handle' in partial) delete doc.save_meta.placeholder_handle;
     },
     // 差額寫法：兩層各自加減，不會互相蓋掉；結果超出 0～MAX_SAFE_INTEGER 不寫、回 false
     addCol(delta) { return addDelta('col', delta); },
@@ -716,7 +717,13 @@ export function openSave(options = {}) {
       return { kind: 'error', raw: null, reason: errText(e) };
     }
   };
-  const playerId = (formal = !degraded) => (legacy && (formal || !tempMode) && safeGet(() => legacyStore()?.getItem('sao_player_id'))) || 'PLAYER';
+  // 玩家名稱。null = 沒有設定；undefined = 讀不到（丟例外，或暫存模式不讀舊鍵），不能當成沒有
+  const playerId = (formal = !degraded) => {
+    if (handle) return handle;
+    if (!legacy) return null;
+    if (!formal && tempMode) return undefined;
+    try { return legacyStore()?.getItem('sao_player_id') || null; } catch { return undefined; }
+  };
   let warned = false;
   // safe：這次交易剛換下的主檔原文，以及已經存進隔離區的舊鍵原文。舊鍵是別的內容時，先存一份到隔離區才換掉；存不進去就保留
   const mirrorOut = async (text, meta, safe) => {
@@ -773,10 +780,14 @@ export function openSave(options = {}) {
       const base = pick(raw, formal);
       if (base.status === 'unusable' || base.status === 'readonly' || base.status === 'unavailable')
         return { result: { ok: false, status: base.status, reason: base.reason, source: base.source, ...(base.notice ? { notice: base.notice } : {}) } };
-      const before = base.doc || createDefault(floor, handle || playerId(formal));
+      // 新存檔要填名字；上次讀不到名字的存檔，這次讀得到就補上
+      const name = !base.doc || base.doc.save_meta?.placeholder_handle ? playerId(formal) : null;
+      const before = base.doc || createDefault(floor);
       const doc = clone(before);
       doc.key_items = Array.isArray(doc.key_items) ? doc.key_items : [];
       doc.save_meta = isObj(doc.save_meta) ? doc.save_meta : {};
+      if (name) { doc.player.handle = name; delete doc.save_meta.placeholder_handle; }
+      else if (name === undefined) doc.save_meta.placeholder_handle = true;
       const removed = [];
       let failed = null;
       const value = fn(makeWriter(doc, me, floor, removed, (e) => { failed ??= { e }; }));
@@ -898,8 +909,8 @@ export function openSave(options = {}) {
       if (confirmed !== true) return { ok: false, status: 'rejected', reason: 'needs player confirmation' };
       await S();
       if (backend === 'readonly') return RO();
-      let doc;
-      if (rawOrNull == null) doc = createDefault(floor, handle || playerId());
+      let doc, name;
+      if (rawOrNull == null) { name = playerId(); doc = createDefault(floor, name || undefined); }
       else {
         const next = inspect(rawOrNull);
         if (next.status !== 'ok') return { ok: false, status: next.status === 'readonly' ? 'readonly' : 'unusable', reason: next.reason };
@@ -951,8 +962,14 @@ export function openSave(options = {}) {
             if (lr.kind === 'found') { old = lr.raw; keep(lr.raw, true); }
           }
           // 重新開始時，已經搬過的紀錄留著（舊存檔讀得懂才有）
-          const moved = rawOrNull == null ? inspect(old).doc?.save_meta?.moved_old : null;
-          if (moved) doc.save_meta.moved_old = moved;
+          const was = rawOrNull == null ? inspect(old).doc : null;
+          if (was?.save_meta?.moved_old) doc.save_meta.moved_old = was.save_meta.moved_old;
+          // 讀不到名字：沿用原本的；沒有可用的名字才用預設，並記下來等讀得到再補
+          if (rawOrNull == null && name === undefined) {
+            const kept = isStr(was?.player?.handle) && was.player.handle;
+            if (kept) doc.player.handle = kept;
+            if (!kept || was.save_meta?.placeholder_handle) doc.save_meta.placeholder_handle = true;
+          }
           text = seal(doc); // 摘要要最後算
           puts.push([SLOT, text]);
           return { puts, result: { ok: true, status: 'ok', quarantined: puts.length > 1 } };

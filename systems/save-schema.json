@@ -137,6 +137,7 @@
         "created_by": { "type": "string", "pattern": "^f[0-9]{3}$" },
         "written_by": { "type": "string", "pattern": "^f[0-9]{3}$" },
         "placeholder_player": { "type": "boolean", "description": "true = the player block still holds defaults from a floor without a level system; a floor with one may overwrite it." },
+        "placeholder_handle": { "type": "boolean", "description": "true = player.handle is a default because the player's name could not be read. The shared module fills it in on a later write; absent once the name is known." },
         "migrated_from": { "type": "string" },
         "moved_old": {
           "type": "object",

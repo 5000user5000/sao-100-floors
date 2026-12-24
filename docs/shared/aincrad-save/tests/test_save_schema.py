@@ -115,6 +115,10 @@ class SaveSchemaTests(unittest.TestCase):
             with self.subTest(bad=bad):
                 self.assertTrue(self.errors({**V10_SAVE, "save_meta": bad}))
 
+    def test_placeholder_handle(self):
+        self.assertEqual(self.errors({**V10_SAVE, "save_meta": {"rev": 1, "placeholder_handle": True}}), [])
+        self.assertTrue(self.errors({**V10_SAVE, "save_meta": {"rev": 1, "placeholder_handle": "yes"}}))
+
     def test_progression_resume(self):
         # Same cases as the validate() test in save.test.mjs
         ok = {"floor": 80, "scene": "camp", "safe_point": "fire"}
