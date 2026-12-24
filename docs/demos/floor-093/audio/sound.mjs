@@ -1,6 +1,6 @@
 // 配樂與音效（FR-11，接入索引 S09）。全部是本層原創的合成樂譜（audio/music、audio/sfx），載入時用共用 synth 渲染。
 // 頁面剛開時不出聲：第一次按「開始」才建立 AudioContext 並 unlock 配樂。
-import { BgmCrossfader } from '../../../shared/audio/bgm-player.js';
+import { BgmCrossfader } from './bgm-gain.mjs';
 import { check, renderTrack, renderEffect, encodeWav } from '../../../shared/audio/synth/synth.mjs';
 
 export const TRACKS = { oath: 'f093-oath', shade: 'f093-shade', night: 'f093-night' };   // 第一、二、三條血
