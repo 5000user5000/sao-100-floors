@@ -17,10 +17,11 @@ import { readSlot } from './palette.js?v=2';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { TownAudioEngine } from './town-audio.js?v=7';
+import { TownAudioEngine } from './town-audio.js?v=8';
 import { isChristmasActive } from './season-config.js?v=1';
 import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 import { loadTownPlayer } from './town-player.js?v=1';
+import { footing } from './town-space.js?v=1';
 import { release } from './boss-light.js?v=1';
 import { buildMarketStreet } from './market-street.js?v=3';
 import { buildCastle, buildLabyrinthGate, clearOldShell } from './castle.js?v=2';
@@ -349,6 +350,7 @@ export class Floor001TownWorld {
     this.qualityPref = 'auto';
     this.zone = 'town';
     this.christmasMode = isChristmasActive();
+    this.audio.setChristmasMode(this.christmasMode);
     this._reduceMotion = false;
     this.nearWeather = null;
     this._christmasCtrl = null;
@@ -380,6 +382,7 @@ export class Floor001TownWorld {
     this.activeInteract = null;
     this.npcCursors = [];
     this.colliders = [];
+    this.stonework = { gate: false, tower: false };
     this.windTimeUniform = { value: 0 };
 
     this._initRenderer();
@@ -1778,6 +1781,7 @@ export class Floor001TownWorld {
     // 2. Sculpted Twin-Tower Red-Roof South Gatehouse (wide open central vaulted arch to Emerald Plains!)
     loadEnvGlb('env_south_gatehouse.glb', { targetHeight: 16.2, sinkY: 0.06, preset: 'stone' }).then((res) => {
       if (!res) return;
+      this.stonework.gate = true;
       if (this._procGate) this._procGate.visible = false;
       if (this._procGateBanners) this._procGateBanners.visible = false;
       res.group.position.set(0, 0, 26.2);
@@ -1808,6 +1812,7 @@ export class Floor001TownWorld {
     // 5. Distant Gothic Multi-Tier Labyrinth Tower (z = 122) — rotated North (-Z) so its arched portal greets the road!
     loadEnvGlb('env_labyrinth_tower.glb', { targetHeight: 62.0, sinkY: 0.4, preset: 'stone' }).then((res) => {
       if (!res) return;
+      this.stonework.tower = true;
       if (this._procCitadel) this._procCitadel.visible = false;
       res.group.position.set(0, 0, 122);
       const stones = new Set();
@@ -2365,9 +2370,6 @@ export class Floor001TownWorld {
     this.arrivalCamTimer=0;
     this.lightTrace.start(id,this.player,document.body.classList.contains('still'));
     this.audio.playSkillSlash?.(id);
-    if (this.zone === 'plains') {
-      this.audio.enterCombat?.(18000);
-    }
     this.hud.preview(id);
   }
 
@@ -2509,7 +2511,7 @@ export class Floor001TownWorld {
     const onRoad = p.z >= 25.5 && p.z <= 108.5 && Math.abs(p.x-getRoadCenterX(p.z)) <= 2.7;
     const onFootway = Math.abs(p.x) >= 15.85 && Math.abs(p.x) < 29.35 && p.z > -21.5 && p.z < 23.5;
     const plazaY = Math.hypot(p.x,p.z) < 6 ? .20 : (onFootway ? .105 : .04);
-    const baseGroundY = onRoad ? .08 : p.z < -23 ? .40 : p.z < 26.5 ? plazaY : getTerrainHeight(p.x,p.z);
+    const baseGroundY = footing(p.x, p.z, onRoad ? .08 : p.z < -23 ? .40 : p.z < 26.5 ? plazaY : getTerrainHeight(p.x,p.z), this.stonework);
     const groundY = (this.christmasMode && this._christmasCtrl?.floorHeightAt)
       ? this._christmasCtrl.floorHeightAt(p.x, p.z, baseGroundY)
       : baseGroundY;

@@ -457,7 +457,8 @@ body:has(dialog[open]) :is(#waypoint,.horizon) { visibility:hidden }
 @media (max-width:1050px) {
   #game-canvas ~ #hud-layer #skill-bar { bottom:calc(var(--bottom) + 10px) }
   #guide { bottom:calc(var(--bottom) + 88px) }
-  #notice { bottom:calc(var(--bottom) + 132px) }
+  /* 互動按鈕的上緣在 144px，通知要排在它上面。 */
+  #notice { bottom:calc(var(--bottom) + 154px) }
 }
 @media (any-pointer:coarse), (max-width:600px) {
   #skill-bar { gap:9px; right:max(86px,env(safe-area-inset-right)); bottom:calc(var(--bottom) + 24px) }

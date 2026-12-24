@@ -189,7 +189,44 @@ def weapon(town, check):
     check(heroes == 1 and last["textures"] <= before["textures"] + 4, f"three quick changes leave one hero ({heroes}) {last}")
 
 
-PARTS = {"touch": touch, "weapon": weapon}
+def ground(town, check):
+    """Feet on the stone under the south gate, in front of it and on the steps of the tower."""
+    if town.screen != "laptop":
+        return
+    town.page.wait_for_function("game001.scene.getObjectByName('env_south_gatehouse') && game001.scene.getObjectByName('Labyrinth gate')", timeout=60000)
+    deep = town.ask("""async () => {
+      const T = await import('three'), G = game001, ray = new T.Raycaster(), out = [];
+      const stone = ['env_south_gatehouse', 'Labyrinth gate'].map(n => G.scene.getObjectByName(n));
+      for (const [x, z] of [[0, 21], [0, 24], [0, 26.5], [1.5, 24], [0, 30], [0, 32], [0, 105.6], [0, 106.4], [0, 107], [1.5, 107.6]]) {
+        Object.assign(G.player, {x, z, vx: 0, vz: 0}); G._updateExplore(.0001);
+        ray.set(new T.Vector3(G.player.x, G.player.y + 1.2, G.player.z), new T.Vector3(0, -1, 0));
+        const hit = ray.intersectObjects(stone, true)[0];
+        out.push([x, z, +(hit.point.y - G.player.y).toFixed(3)]);
+      }
+      return out; }""")
+    check(all(abs(d[2]) < .06 for d in deep), f"the stone is less than 6 cm off his soles {[d for d in deep if abs(d[2]) >= .06]}")
+
+
+def notice(town, check):
+    """A notice is never behind the button for talking, and practising in the empty meadow does not start the fight music."""
+    town.place(-9.7, 7.6)
+    town.page.wait_for_function("document.querySelector('#interact-prompt').classList.contains('show')")
+    town.ask("""() => { const n = document.querySelector('#notice'); n.textContent = '已接取　·　南門以外'; n.classList.add('visible'); }""")
+    town.wait(500)
+    gap = town.ask("""() => { const [a, b] = ['#notice', '#interact-prompt'].map(s => document.querySelector(s).getBoundingClientRect());
+      return a.right <= b.left || b.right <= a.left ? 99 : Math.max(b.top - a.bottom, a.top - b.bottom); }""")
+    check(gap >= 0, f"notice and button do not overlap ({gap:.0f} px apart)")
+    town.place(0, 45, 3.14)
+    town.wait(600)
+    town.ask("void game001.preview(0)")
+    town.wait(300)
+    heard = town.ask("performance.getEntriesByType('resource').map(r => r.name.split('/').pop()).filter(n => /^(floor-001|bgm)-.*ogg$/.test(n))")
+    check(not town.ask("game001.audio.inCombat") and town.ask("game001.audio.bgm.activeId") == "plains", "the meadow music goes on after a practice swing")
+    theme = "bgm-christmas.ogg" if town.season == "christmas" else "floor-001-town-beginnings.ogg"
+    check(sorted(set(heard)) == sorted([theme, "floor-001-emerald-plains.ogg"]), f"only the music of this visit is loaded {sorted(set(heard))}")
+
+
+PARTS = {"touch": touch, "weapon": weapon, "ground": ground, "notice": notice}
 
 
 def main():
