@@ -93,7 +93,10 @@ def mouse(town, check):
     pointer.up()
     check(abs(town.ask("game001.camYaw") - yaw) > .4 and not town.ask("game001.isDragging"), "dragging with the mouse still turns")
     pointer.click(*town.middle("#system"))
-    town.wait(400)
+    for _ in range(10):  # a busy computer needs longer than one short wait
+        town.wait(400)
+        if town.ask("document.querySelector('#window').open"):
+            break
     check(town.ask("document.querySelector('#window').open"), "a click opens the menu")
     town.ask("document.querySelector('#window [data-action=close]').click()")
 
