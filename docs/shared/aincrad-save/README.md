@@ -178,6 +178,11 @@ if (used.ok) heal(); // 效果在存檔成功後才套用
 
 範例不檢查那個場景或安全點現在能不能進入，樓層要自己檢查；不能進入就走預設入口。起點在載入時決定，之後別的分頁再存新的安全點，這一頁不會跟著移動。
 
+- 場景表裡每個場景都要有 `safePoints`，沒有安全點的寫 `safePoints: {}`，否則範例會出錯。
+- 下面的載入片段要接在「最小用法」的狀態檢查後面：`load()` 的 `status` 是 `ok` 或 `empty` 才往下做。已經有 `startFloor()` 時併進去，不要再開一個 session。
+- 還開著不認得 `resume` 的舊版模組分頁時，那一頁存檔不會更新位置，下次可能回到前一次的安全點。
+- 存檔裡如果已經有格式不同的 `progression.resume`，會被當成格式不合（`unusable`），原文保留、不會寫入。
+
 ```js
 import { openSave, resumePoint } from '../../shared/aincrad-save/save.js';
 

@@ -1,6 +1,6 @@
 # 各層本地鍵對照表
 
-各樓層目前存在瀏覽器裡的鍵，對應到共用存檔的哪裡；或者應該繼續留在本地。盤點基準是 upstream `704296cd`（2026-12-23）。表裡沒有的樓層或鍵，照下面的通則做。
+各樓層目前存在瀏覽器裡的鍵，對應到共用存檔的哪裡；或者應該繼續留在本地。盤點基準是 upstream `3bc99fe4`（2026-12-25）。表裡沒有的樓層或鍵，照下面的通則做。
 
 **這份只是對照，本 PR 沒有改任何樓層的程式。** 要不要改、什麼時候改，由各層層主決定。改的時候：
 
@@ -11,7 +11,7 @@
 - 打倒 Boss 時呼叫 `clearBoss()`，只有它會寫入 `cleared_bosses` 並解鎖下一層。
 - 劇情道具（交給 NPC 之前都不能賣、丟、拿去合成的東西）要明確標成關鍵物品：不用裝備的用 `addKeyItem()` 放進 `key_items[]`；要能裝備的用 `addKeyItem({ category: 'equipment' })`，放在 `inventory.items` 並帶 `key_item: true`（`key_items[]` 裡的不能裝）；還留在 `inventory.items` 的舊資料標 `key_item: true`。`indestructible: true` 只表示沒有耐久（和 `systems/stats/stats.schema.json` 一致），不會擋販售或用掉，所以舊劇情道具如果只標了 `indestructible`，要另外補標記。一般的販售、丟棄保護只看 `key_items[]` 和 `key_item: true`；`hasKeyItem`、`addKeyItem`、`removeKeyItem` 在過渡期另外把**沒有 `key_item` 欄位、也沒有 `category`** 的同 ID 舊資料當成劇情物品候選（相容例外）。已經分類或標了 `key_item: false` 的是一般物品。所以舊劇情道具如果要補 `category`，要同時補 `key_item: true`；ID 可能和一般物品撞名的，遷移時也要先補上。
 - 舊裝備沒有 `category` 就裝不上（`equip` 回 `false`）。要先依樓層自己的物品表認出是裝備，才補 `category: 'equipment'`；不能靠名稱或耐久猜，認不出來就原樣保留並提示玩家。做法見下方「舊裝備補分類」。
-- 遷移前建議先讓玩家匯出一份備份。`exportFile()` 匯出的是共用存檔，不包含本層自己的舊鍵，也不包含第 15 層只存在 `sao_save_state` 的進度；共用存檔是空的時回 `empty`，照常往下搬就好。舊鍵保留不刪，就是本層舊進度的備份。
+- 遷移前建議先讓玩家匯出一份備份。`exportFile()` 匯出的是共用存檔，不包含本層自己的舊鍵，也不包含還留在 `sao_save_state`、沒有匯入的進度；共用存檔是空的時回 `empty`，照常往下搬就好。舊鍵保留不刪，就是本層舊進度的備份。
 
 `floorNNN_world` 裡的欄位名稱只是建議，由層主自己決定。
 
@@ -133,9 +133,9 @@ await save.patch((w) => {
 | IndexedDB `aincrad-save` / `saves` / `main` | 本模組的共用存檔 | 不要手動清除 |
 | 同一個 store 的 `last-export`、`quarantine-<時間>`、`quarantine-legacy-<時間>` | 上次匯出的紀錄；重新開始或匯入前的舊主檔、舊鍵原文 | 隔離區是給玩家找回舊資料用的，模組不會自動刪除 |
 | `aincrad-save.main` | 選用的 `localStorageAdapter` 主鍵（只在樓層明確選用時存在），和 `sao_save_state` 分開 | 同上，屬於共用存檔 |
-| `aincrad-hud.layout.v1` | 共用觸控 HUD 的版面偏好（第 10、15、16、27、32 手機版、47、55、56、80 層透過 `createTouchHud()` 使用；第 24 層要加上 `?hud=shared` 才會用） | 留在本地 |
+| `aincrad-hud.layout.v1` | 共用觸控 HUD 的版面偏好（第 10、15、16、27、31、32 手機版、47、55、56、80 層透過 `createTouchHud()` 使用；第 24、85 層要加上 `?hud=shared` 才會用） | 留在本地 |
 | `avatar:p2:favs` | 共用角色模型庫（`docs/shared/avatar/library.html`）的收藏 | 留在本地 |
-| `aincrad-exploration.v1`、`aincrad-quest-log.v1` | 共用探索紀錄、任務日誌模組的預設鍵，目前只有第 15 層用預設鍵（第 85 層的任務日誌改用自己的鍵 `f085.sidequests`） | 這兩個模組的 README 寫明目前不寫入共用存檔；之後要不要接，由模組維護者決定 |
+| `aincrad-exploration.v1`、`aincrad-quest-log.v1` | 共用探索紀錄、任務日誌模組的預設鍵，第 15 層兩個都用預設鍵，第 74 層的任務日誌也用預設鍵（紀錄依樓層分開）；第 24、85 層的任務日誌用自己的鍵 | 這兩個模組的 README 寫明目前不寫入共用存檔；之後要不要接，由模組維護者決定 |
 
 ## 第 1 層
 
@@ -184,13 +184,11 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 |---|---|---|
 | `sao_save_state` | 舊的共用存檔，含 `floor015_world` 和 `flag_f015_*` | 改用模組的 writer：旗標用 `setFlag`，本層狀態用 `setWorld`，Boss 用 `clearBoss()` |
 | `f015.ui.prefs.v1`、`sao_f015_lang` | 偏好、語言 | 留在本地 |
-| `aincrad-exploration.v1`、`aincrad-quest-log.v1` | 探索紀錄、任務日誌（共用模組的預設鍵，`world-engine.js` 建立；`?dev=1` 時不寫入） | 留在本地，見上方「全站共用」 |
 
 第 15 層目前直接讀寫舊鍵（讀寫集中在 `progress.js`），有兩個寫入點：
 
 - `world-data.js` 的存檔函式每次寫入前會重新讀舊鍵。`player` 保留其他欄位，用本頁的值覆寫 handle、等級、經驗、HP、HP 上限、Col 和游標顏色；`inventory` 保留其他層的物品和結晶，改寫第 15 層自己的物品，裝備欄位裡其他層的武器會保留，其餘裝備欄位由本頁決定；`world_flags` 只覆寫 `flag_f015_*`。另外會把 `schema_version` 寫成 `"1.0"`、`current_floor` 寫成 15。
-- `game.js` 的 Boss 勝利在勝利當下讀舊鍵，由 `boss-settlement.js` 的 `settleBossClear()` 合併：寫入 `cleared_bosses`、最後一擊獎勵、解鎖第 16 層和兩個 `flag_f015_*`，也會把 `schema_version` 寫成 `"1.0"`。已有的等級、Col、背包和其他層的內容都保留。
-- `boss.html` 只讀 `sao_save_state` 來判斷有沒有存檔，也讀 `sao_player_id`，不寫入。
+- `game.js` 的 Boss 勝利在勝利當下讀舊鍵，寫入 `cleared_bosses`、解鎖第 16 層和兩個 `flag_f015_*`，也會把 `schema_version` 寫成 `"1.0"`。
 - 網址帶 `?dev=1` 時，兩個寫入點都只寫 session 鍵 `floor-015:dev:progress`，不寫舊鍵（第一次讀取可以讀舊鍵的內容）。這個 session 鍵留在 session。
 
 過渡期：第 15 層仍讀寫舊鍵。共用主檔建立後，第 15 層後續寫入舊鍵的進度不會自動合併。其他樓層透過共用模組成功寫入正式主檔時，舊鍵會更新為共用主檔的內容；但第 15 層在上次鏡像之後寫過舊鍵時，模組會保留舊鍵，不蓋掉。從那之後第 15 層的進度都在，但看不到其他樓層的新進度。單純 `load()` 不會鏡像；儲存裝置出問題而降級時、樓層關掉鏡像時，或瀏覽器拒絕寫入 localStorage 時，舊鍵也不會更新。遷移前建議先備份，再由層主與站長協調接入順序。已經改用模組的有第 16 層（打倒 Boss 時寫入）和第 74 層（一進場就寫入）。第 15 層改用模組時，舊鍵可能同時有比主檔新的第 15 層進度，要自己搬進來。站長在第 15 層遷移、實機驗證後把 `LEGACY_MIRROR` 改成 `false`。
@@ -331,6 +329,14 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 | `demo060.v04.settings` | 偏好 | 留在本地 |
 | `demo060.v04.mode` 等 session 鍵 | 模式、目前旅人、路線、鏡頭 | 留在 session |
 
+## 第 61 層
+
+| 鍵 | 內容 | 對應 |
+|---|---|---|
+| `sao61boot` | 上次載入走到哪一步，沒走完時改用省記憶體的畫法 | 留在本地 |
+
+目前沒有存遊玩進度。
+
 ## 第 68 層
 
 | 鍵 | 內容 | 對應 |
@@ -342,6 +348,15 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 | 鍵 | 內容 | 對應 |
 |---|---|---|
 | `sao_f073_llm_config_v1` | NPC 對話用的語言模型設定，含玩家自己輸入的 API 金鑰 | 留在本地，**不要搬**。共用存檔可以匯出成檔案，金鑰會跟著流出去 |
+
+## 第 74 層
+
+| 鍵 | 內容 | 對應 |
+|---|---|---|
+| IndexedDB `aincrad-save` | 等級、經驗值、Col、物品、旗標、任務選擇 | 已經改用本模組（`world/src/progress.mjs`），一進場就寫入，可以當改接的範例 |
+| `aincrad-quest-log.v1` | 任務日誌（共用模組的預設鍵；`?dev=1` 時不寫入） | 留在本地，見上方「全站共用」 |
+| `floor-074-world.pins.v1` | 玩家放在地圖上的標記 | 留在本地 |
+| `floor-074-world.prefs`、`floor-074-world.login`（session） | 偏好、登入畫面是否播過 | 留在 session |
 
 ## 第 76 層
 
@@ -393,9 +408,18 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 
 本層目前沒有進度、道具或 Boss 紀錄可以搬。
 
+## 第 93 層
+
+| 鍵 | 內容 | 對應 |
+|---|---|---|
+| `f093.demo.prefs.v1` | 畫面密度等偏好 | 留在本地 |
+| `f093.proto.mobile.hand`、`f093.proto.mobile.known` | 手機操作的左右手、是否看過操作提示 | 留在本地 |
+
+目前沒有存遊玩進度。
+
 ## 沒有使用本地鍵的樓層
 
-第 3、11、34、45、58、59 層，只透過登入畫面讀取 `sao_player_id`。第 31、43、46 層目前沒有本地存檔。第 80 層只有共用觸控 HUD 的版面偏好。
+第 3、8、11、34、45、58、59 層，只透過登入畫面讀取 `sao_player_id`。第 43、46 層目前沒有本地存檔。第 31、80 層除了登入畫面，只有共用觸控 HUD 的版面偏好。
 
 ## 有 Boss、可以呼叫 `clearBoss()` 的樓層
 
