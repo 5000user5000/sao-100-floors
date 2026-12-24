@@ -1,3 +1,4 @@
+import { LAYER } from './critters.js';
 import { tideMesh, swell, impact } from './surf.js';
 import { T, pi, tau, sin, cos, canvas, random, mesh, group } from './kit.js';
 import { apron, tideDrop, step, gate, span, tower, H, R } from './layout.js';
@@ -125,6 +126,9 @@ export function climate(scene, renderer) {
   light.layers.enable(2);
   hemi.layers.enable(2);
   dome.layers.enable(2);
+  // 鏡頭不動時單獨重畫小動物，仍要照到同樣的光。
+  light.layers.enable(LAYER);
+  hemi.layers.enable(LAYER);
   light.castShadow = true;
   light.shadow.mapSize.set(2048, 2048);
   Object.assign(light.shadow.camera, {

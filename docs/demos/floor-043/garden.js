@@ -99,6 +99,7 @@ const blossomMat = new T.MeshLambertMaterial({
 });
 thinLeaf(blossomMat, true);
 thinLeaf(vineMat);
+export { vineMat, blossomMat };
 const greens = [0x457329, 0x83aa2a, 0x9db730, 0x60862a, 0x739b2e];
 export function cascade(b, x, y, z, width, drop, count = 8, tone = 0xff93c3) {
   for (let j = 0; j < count; j++) {

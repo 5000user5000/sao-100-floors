@@ -110,7 +110,7 @@ export function streetFront(parent, side, start, district, end = 33) {
   b.finish(detail);
   return detail;
 }
-export function buildCity(scene, progress = () => {}) {
+export function buildCity(scene, sun, progress = () => {}) {
   const facades = [];
   let legacy, oldSteps;
   const b = new Batch();
@@ -120,7 +120,7 @@ export function buildCity(scene, progress = () => {}) {
   b.finish(scene);
   const details = workshops(scene);
   progress();
-  const plazaProps = buildPlazaProps(scene);
+  const plazaProps = buildPlazaProps(scene, sun);
   const quarter = neighborhoods(scene);
   progress();
   for (const [i, a] of streets.entries()) {
@@ -177,6 +177,28 @@ export function buildCity(scene, progress = () => {}) {
 
     m.finish(g, false);
   }
+  // 地面和外圍街坊排在最後畫。被花木、擺設和房屋擋住的地方不必先算一次再蓋掉，畫面不變。
+  const low = new T.Vector3(),
+    spot = new T.Matrix4();
+  scene.traverse((o) => {
+    if (!o.isInstancedMesh || o.userData.live || o.material.transparent || o.renderOrder) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    const size = o.geometry.boundingBox.getSize(low),
+      m = o.instanceMatrix.array;
+    const [w, h, d] = [size.x * Math.hypot(m[0], m[1], m[2]), size.y * Math.hypot(m[4], m[5], m[6]), size.z * Math.hypot(m[8], m[9], m[10])];
+    if (h < 2.2 && w * d > 400) {
+      o.renderOrder = 2;
+      return;
+    }
+    o.updateWorldMatrix(true, false);
+    let near = Infinity;
+    for (let i = 0; i < o.count; i += Math.ceil(o.count / 200)) {
+      o.getMatrixAt(i, spot);
+      low.setFromMatrixPosition(spot).applyMatrix4(o.matrixWorld);
+      near = Math.min(near, Math.hypot(low.x, low.z));
+    }
+    if (near > 105) o.renderOrder = 1;
+  });
   const embers = hearths(
     scene,
     town.filter((q) => q.type !== 4).map((q) => [q.east, q.h + 3, q.south]),

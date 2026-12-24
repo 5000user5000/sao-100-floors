@@ -117,6 +117,8 @@ export function shaderWarmup(renderer) {
       root.traverseVisible(collect);
       root.visible = shown;
     }
+    // 會動的角色不在畫面上時先收起來，著色器仍要備妥。
+    root.traverse((o) => o.userData.live && !o.visible && collect(o));
     list.sort((a, b) => b[1] - a[1]);
     for (const [o, wanted] of list) {
       const queue = wanted ? first : later;

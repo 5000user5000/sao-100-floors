@@ -555,7 +555,8 @@ export function neighborhoods(scene) {
       for (const [i, [q, start]] of treeRefs.entries()) {
         const treeLimit = q.id.startsWith('P') ? 152 : 52;
         if (Math.hypot(q.east - p.x, q.south - p.z) > treeLimit) continue;
-        if (m.geometry === leaf) for (let n = 0; n < 8; n++) m.setMatrixAt(start + n, zero);
+        // 每批有自己的外殼，認頂點資料才知道是不是葉簇。
+        if (m.geometry.attributes.position === leaf.attributes.position) for (let n = 0; n < 8; n++) m.setMatrixAt(start + n, zero);
         else m.setMatrixAt(i, zero);
       }
       m.instanceMatrix.needsUpdate = true;
