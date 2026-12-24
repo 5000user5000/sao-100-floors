@@ -1457,8 +1457,6 @@ function tryLadderInteract() {
     player.pos.set(0.0, 0.15 + EYE_H + 0.25, -bl.ladderY);
     player.velY = 0;
     showToast("已沿維修爬梯返回「星穹觀測懸橋」", "rgba(32, 95, 140, 0.92)");
-  } else {
-    showToast("這裡沒有可以攀爬的東西", "rgba(180, 95, 40, 0.92)");
   }
 }
 
