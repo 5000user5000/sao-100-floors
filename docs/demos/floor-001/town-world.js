@@ -1900,7 +1900,7 @@ export class Floor001TownWorld {
       { x: -4.9, y: getTerrainHeight(-4.9, 101.5), z: 101.5, hasLight: false },
       { x:  4.9, y: getTerrainHeight(4.9, 101.5), z: 101.5, hasLight: false }
     ];
-    const emberMat = new THREE.MeshBasicMaterial({ color: 0xff6e1e });
+    const emberMat = this.sight.patch(new THREE.MeshBasicMaterial({ color: 0xff6e1e }));
     brazierSpots.forEach((spot, idx) => {
       loadEnvGlb('env_gothic_brazier.glb', { targetHeight: 2.45, sinkY: 0.05, preset: 'iron' }).then((res) => {
         if (!res) return;

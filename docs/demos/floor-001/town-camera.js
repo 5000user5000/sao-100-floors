@@ -7,6 +7,7 @@ const NEED = 2.4;        // 鏡頭至少離主角這麼遠，才看得到他和�
 const STEEPEST = 1.5;    // 房子之間只容一人的窄縫裡，橫著看時幾乎從正上方看下來
 const UPWARD = 9;        // 往上試幾次
 const LEVEL = 0.05;
+const LEAD = 3.5;
 
 // 只擋鏡頭、不擋人的部分，數字量自模型：南門樓通道的頂，黑鐵宮大殿的牆、正面、敞開的門扇和石碑。
 const both = (x0, x1, z0, z1, top) => [{ min: [x0, -1, z0], max: [x1, top, z1] }, { min: [-x1, -1, z0], max: [-x0, top, z1] }];
@@ -40,7 +41,7 @@ export function blockersFrom(colliders, extra = []) {
 
 export function createTownCamera(floorUnder = () => -Infinity) {
   const arm = createFollowCamera({ height: HEIGHT, follow: 12, easeOut: 5, minDistance: 0.4, wallGap: 0.15, probeRadius: 0.1 });
-  const seen = { yaw: 0, pitch: 0, lift: 0 };
+  const seen = { yaw: 0, pitch: 0, lift: 0, reach: 0 };
   let fresh = true;
   const dirAt = (yaw, pitch) => ({ x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) });
   // 夠遠就用玩家自己的角度。擋住時先試著放平（雨棚下），再一點一點往上找，都不行就選最遠的。
@@ -51,18 +52,17 @@ export function createTownCamera(floorUnder = () => -Infinity) {
     for (const lift of tries) {
       const free = clearDistance(pivot, dirAt(yaw, pitch + lift), distance, arm.options);
       // 已經抬高時，要多出一截空間才放下來，免得在門檻上來回跳。
-      if (free >= need + (lift < seen.lift - 0.02 ? 0.5 : 0)) return lift;
+      if (free >= need + (lift < seen.lift - 0.02 ? 0.5 : 0)) return { lift, free };
       if (free > far + 0.05) { far = free; best = lift; }
     }
-    return best;
+    return { lift: best, free: far };
   }
   return {
     state: arm.state,
     setBlockers({ boxes, capsules }) { arm.setOptions({ boxes, capsules }); },
     reset() { fresh = true; arm.reset(); },
     update(hero, yaw, pitch, distance, dt) {
-      arm.setOptions({ distance });
-      if (fresh) { Object.assign(seen, { yaw, pitch, lift: 0 }); arm.state.pivot = null; arm.state.arm = distance; }
+      if (fresh) { Object.assign(seen, { yaw, pitch, lift: 0, reach: distance }); arm.state.pivot = null; arm.state.arm = distance; }
       const turn = ease(20, dt);
       seen.yaw += (yaw - seen.yaw) * turn;
       seen.pitch += (pitch - seen.pitch) * turn;
@@ -70,8 +70,16 @@ export function createTownCamera(floorUnder = () => -Infinity) {
       const back = dirAt(seen.yaw, seen.pitch), top = hero.y + HEIGHT;
       const low = floorUnder(hero.x + back.x * distance, hero.z + back.z * distance);
       const tilt = Math.max(seen.pitch, Math.asin(Math.max(-1, Math.min(1, (low - top) / distance))));
-      const want = liftFor({ x: hero.x, y: top, z: hero.z }, seen.yaw, tilt, distance);
-      seen.lift = fresh ? want : seen.lift + (want - seen.lift) * ease(Math.abs(want) > Math.abs(seen.lift) ? 14 : 5, dt);
+      // 鏡頭跟著的點比主角慢一點。進巷子前就先抬高，等那個點也出了巷子才放下。
+      const here = arm.state.pivot ?? { x: hero.x, y: top, z: hero.z };
+      const ahead = { x: here.x + (hero.x - here.x) * LEAD, y: top, z: here.z + (hero.z - here.z) * LEAD };
+      const now = liftFor(here, seen.yaw, tilt, distance), soon = liftFor(ahead, seen.yaw, tilt, distance);
+      const { lift: want, free } = Math.abs(soon.lift) > Math.abs(now.lift) ? soon : now;
+      seen.lift = fresh ? want : seen.lift + (want - seen.lift) * ease(Math.abs(want) > Math.abs(seen.lift) ? 10 : 5, dt);
+      // 抬高的同時先縮短，牆靠過來時才不會一下子掉到主角頭上。
+      const reach = want ? Math.min(distance, free) : distance;
+      seen.reach = fresh ? reach : seen.reach + (reach - seen.reach) * ease(reach < seen.reach ? 10 : 5, dt);
+      arm.setOptions({ distance: seen.reach });
       fresh = false;
       return arm.update(hero, seen.yaw, tilt + seen.lift, dt);
     },

@@ -254,7 +254,73 @@ def cards(town, check):
         check(abs(spot[1] - 2) < 1 and spot[2] == "town", f"{card}: back on the plaza without the opening {spot}")
 
 
-PARTS = {"touch": touch, "weapon": weapon, "ground": ground, "notice": notice, "cards": cards}
+PLACES = {
+    "plaza": (0, 3), "fountain south": (4, 18), "fountain north": (0, 8.2), "fountain east": (4.2, 12), "Argo": (-9.7, 7.6), "behind the stall": (17, 5),
+    "east footway": (16.6, -2), "east footway south": (16.6, 14), "west footway": (-16.6, -6), "west footway south": (-16.6, 14),
+    "lane W1": (-22, -.8), "lane W2": (-22, 9.8), "lane E1": (22, 3.6), "lane E2": (22, -7.6), "lane E3": (22, 12.2),
+    "behind the west row": (-27.8, -6), "behind the east row": (27.8, 8), "south-west corner": (-13, 22), "south-east corner": (13, 22),
+    "gate north": (0, 21.5), "in the gate": (0, 24), "gate wall": (1.5, 25.5), "gate south": (0, 29), "beside the gate": (5, 30),
+    "bridge": (0, -27), "bridge side": (4, -31), "palace door": (0, -36), "hall west": (-15, -45), "hall column": (-10, -50), "hall": (0, -55), "hall north": (6, -62),
+    "meadow": (-3.5, 50), "hill": (20, 75), "road": (0, 90), "tower yard": (0, 103), "tower door": (0, 107.5), "beside the door": (4, 104.5), "tower side": (-10, 104),
+    "moat corner": (12, -22), "tree": (14.3, 13),
+}
+LOOK = """async ({places, walks}) => {
+  const T = await import('three'), G = game001, W = 300, H = Math.round(W * innerHeight / innerWidth);
+  const target = new T.WebGLRenderTarget(W, H), pixels = new Uint8Array(W * H * 4), loop = G._loop, sample = G.budget.sample;
+  G._loop = () => {}; G.budget.sample = () => {};
+  const root = G.playerRig.root, red = new T.MeshBasicMaterial({color: 0xff0000, toneMapped: false, fog: false});
+  const others = G.scene.children.filter(o => o !== root), old = [];
+  G.mats.fireMat.visible = false;   // he shines through a flame, but no longer in pure red
+  root.traverse(o => { if (o.isMesh) { old.push([o, o.material]); o.material = red; } });
+  const hero = () => {
+    G.renderer.setRenderTarget(target); G.renderer.render(G.scene, G.camera); G.renderer.readRenderTargetPixels(target, 0, 0, W, H, pixels); G.renderer.setRenderTarget(null);
+    return Array.from({length: W * H}, (_, i) => pixels[4 * i] > 200 && pixels[4 * i + 1] < 30 && pixels[4 * i + 2] < 30);
+  };
+  const stand = (x, z, yaw) => { Object.assign(G.player, {x, z, vx: 0, vz: 0}); G.camYaw = yaw; G.camPitch = .11; G.arrivalCamTimer = 0; G.camDist = G.zoom = 7.8; };
+  const frame = () => { G._updateExplore(1 / 60); G.sight?.update(G.player, 1 / 60); };
+  const views = [];
+  for (const [name, [x, z]] of Object.entries(places)) for (let i = 0; i < 8; i++) {
+    stand(x, z, i * Math.PI / 4); G.view?.reset();
+    for (let n = 0; n < 90; n++) frame();
+    G.camera.updateMatrixWorld(); G.forest.update(G.camera);
+    const seen = hero(), shown = root.visible, was = others.map(o => o.visible);
+    others.forEach(o => { o.visible = false; }); root.visible = true;
+    const whole = hero();
+    others.forEach((o, k) => { o.visible = was[k]; }); root.visible = shown;
+    let a = 0, b = 0; whole.forEach((on, k) => { if (on) { b++; if (seen[k]) a++; } });
+    views.push([name, i * 45, +(a / Math.max(1, b)).toFixed(2)]);
+  }
+  const shakes = [];
+  for (const [name, x, z0, z1, x1 = x] of walks) for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    stand(x, z0, yaw); G.view?.reset(); for (let n = 0; n < 60; n++) frame();
+    const length = Math.hypot(x1 - x, z1 - z0), steps = Math.round(length * 60 / 5);
+    let last = null, way = 0, turns = 0;
+    for (let n = 0; n <= steps; n++) {
+      G.player.x = x + (x1 - x) * n / steps; G.player.z = z0 + (z1 - z0) * n / steps; frame();
+      const far = G.camera.position.distanceTo(new T.Vector3(G.player.x, G.player.y + 1.9, G.player.z));
+      if (last !== null && Math.abs(far - last) > .06) { const now = Math.sign(far - last); if (way && now !== way) turns++; way = now; }
+      last = far;
+    }
+    shakes.push([name, Math.round(yaw * 57.3), +(turns / length).toFixed(2)]);
+  }
+  old.forEach(([o, m]) => { o.material = m; }); target.dispose(); G.mats.fireMat.visible = true; G._loop = loop; G.budget.sample = sample; requestAnimationFrame(G._loop);
+  return {views, shakes};
+}"""
+
+
+def camera(town, check):
+    """The hero stays in the picture at every place and heading, and the camera does not swing to and fro on a walk."""
+    town.page.wait_for_function("game001.scene.getObjectByName('env_south_gatehouse') && game001.scene.getObjectByName('Labyrinth gate')", timeout=60000)
+    town.wait(6000)
+    walks = [("east row", 16.6, -20, 20), ("west row", -16.6, -20, 20), ("lane E1", 16, 3.6, 3.6, 28), ("lane W2", -16, 9.8, 9.8, -28), ("south gate", 0, 14, 36)]
+    seen = town.ask(LOOK, dict(places=PLACES, walks=walks))
+    poor = [v for v in seen["views"] if v[2] < .4]
+    check(not poor, f"{len(seen['views'])} views, hidden in {len(poor)} {poor[:8]}")
+    wild = [s for s in seen["shakes"] if s[2] > .4]
+    check(not wild, f"no swinging on {len(seen['shakes'])} walks, changes of direction per metre {wild or max(s[2] for s in seen['shakes'])}")
+
+
+PARTS = {"touch": touch, "weapon": weapon, "ground": ground, "notice": notice, "cards": cards, "camera": camera}
 
 
 def main():
