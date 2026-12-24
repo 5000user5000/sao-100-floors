@@ -1330,7 +1330,7 @@ test('舊的 ui（沒有 onMenuChange）：場景照常掛載，訂閱回傳可�
 
 // ── 交給樓層的服務 ──
 
-test('樓層拿到的 services 只有這幾個：input、frame、ui、save、settings、session、travel', OPTS, async () => {
+test('樓層拿到的 services 只有這幾個：input、frame、ui、save、settings、session、travel、almanac', OPTS, async () => {
   const w = makeWorld();
   const seen = [];
   w.FLOORS[80].scenes.probe = {
@@ -1344,7 +1344,165 @@ test('樓層拿到的 services 只有這幾個：input、frame、ui、save、set
     }),
   };
   assert.equal(await w.controller.travel(80, 'probe'), true);
-  assert.deepEqual(seen, [['frame', 'input', 'save', 'session', 'settings', 'travel', 'ui']]);
+  assert.deepEqual(seen, [['almanac', 'frame', 'input', 'save', 'session', 'settings', 'travel', 'ui']]);
+});
+
+// ── 曆書服務（services.almanac，草案）──
+
+// 記下 forMount 收到什麼的假服務
+function fakeAlmanac({ checkConfig } = {}) {
+  const calls = { forMount: [], checkConfig: [] };
+  return {
+    calls,
+    checkConfig: (config) => { calls.checkConfig.push(config); return checkConfig ? checkConfig(config) : config; },
+    forMount(args) { calls.forMount.push(args); return { enabled: args.config !== false, tag: `almanac-${args.floor}` }; },
+  };
+}
+
+// 加一個把 services 記下來的場景
+function addServicesProbe(w, id = 'probe') {
+  const probe = { services: null };
+  w.FLOORS[80].scenes[id] = {
+    title: id,
+    safe_point: id,
+    load: async () => ({
+      async mount(_slot, services, context) {
+        probe.services = services;
+        return { focus() {}, unmount: () => context.scope.close() };
+      },
+    }),
+  };
+  return probe;
+}
+
+test('services.almanac：每次掛載拿到 forMount 給的介面，交的是這一次的樓層和 scope', OPTS, async () => {
+  const almanac = fakeAlmanac();
+  const w = makeWorld({ almanac });
+  const probe = addServicesProbe(w);
+  await w.controller.travel(80, 'probe');
+  assert.equal(probe.services.almanac.tag, 'almanac-80');
+  assert.equal(almanac.calls.forMount.length, 1);
+  const { floor, config, scope } = almanac.calls.forMount[0];
+  assert.equal(floor, 80);
+  assert.deepEqual(config, {});
+  assert.equal(scope.closed, false);
+  await w.controller.travel(80, 'town');
+  assert.equal(scope.closed, true, '換層時那一次掛載的 scope 關掉');
+});
+
+test('services.almanac：這一次掛載的曆書介面也記在場景的紀錄上，換場景之後是新的那一份', OPTS, async () => {
+  const almanac = fakeAlmanac();
+  const w = makeWorld({ almanac });
+  const probe = addServicesProbe(w);
+  addServicesProbe(w, 'second');
+  await w.controller.travel(80, 'probe');
+  const first = w.controller.current;
+  assert.equal(first.almanac, probe.services.almanac, '紀錄上的和交給樓層的是同一份');
+  assert.equal(first.almanac.tag, 'almanac-80');
+  assert.equal(await w.controller.travel(80, 'second'), true);
+  const second = w.controller.current;
+  assert.notEqual(second.almanac, first.almanac, '換場景之後是這一次掛載的新介面');
+  assert.equal(almanac.calls.forMount.length, 2);
+  // 關掉曆書的樓層：紀錄上是關著的介面
+  const off = makeWorld({ almanac: fakeAlmanac() });
+  off.FLOORS[80].almanac = false;
+  addServicesProbe(off);
+  await off.controller.travel(80, 'probe');
+  assert.equal(off.controller.current.almanac.enabled, false);
+  // 主程式沒有曆書服務：也有一份關著的介面
+  const none = makeWorld();
+  addServicesProbe(none);
+  await none.controller.travel(80, 'probe');
+  assert.equal(none.controller.current.almanac.enabled, false);
+  assert.equal(none.controller.current.almanac.now(), null);
+});
+
+test('services.almanac：描述檔寫 almanac: false，交給 forMount 的設定是 false', OPTS, async () => {
+  const almanac = fakeAlmanac();
+  const w = makeWorld({ almanac });
+  w.FLOORS[80].almanac = false;
+  const probe = addServicesProbe(w);
+  await w.controller.travel(80, 'probe');
+  assert.equal(almanac.calls.forMount[0].config, false);
+  assert.equal(probe.services.almanac.enabled, false);
+  assert.deepEqual(almanac.calls.checkConfig, [], '關掉時不用檢查設定');
+});
+
+test('services.almanac：描述檔寫的是物件，先經 checkConfig 整理再交出去', OPTS, async () => {
+  const almanac = fakeAlmanac({ checkConfig: (c) => ({ ...c, cleaned: true }) });
+  const w = makeWorld({ almanac });
+  w.FLOORS[80].almanac = { holidays: false };
+  addServicesProbe(w);
+  await w.controller.travel(80, 'probe');
+  assert.deepEqual(almanac.calls.checkConfig, [{ holidays: false }]);
+  assert.deepEqual(almanac.calls.forMount[0].config, { holidays: false, cleaned: true });
+});
+
+test('services.almanac：checkConfig 丟錯時不擋下這一層，記警告，當成沒有設定', OPTS, async () => {
+  const almanac = fakeAlmanac({ checkConfig: () => { throw new Error('climate 格式不對'); } });
+  const w = makeWorld({ almanac });
+  const warnings = [];
+  w.log.warn = (...args) => warnings.push(args.join(' '));
+  w.FLOORS[80].almanac = { climate: 'bad' };
+  const probe = addServicesProbe(w);
+  assert.equal(await w.controller.travel(80, 'probe'), true);
+  assert.equal(w.where(), '80/probe');
+  assert.deepEqual(almanac.calls.forMount[0].config, {});
+  assert.equal(probe.services.almanac.tag, 'almanac-80');
+  assert.equal(warnings.some((m) => m.includes('climate 格式不對')), true);
+});
+
+test('services.almanac：描述檔沒寫或寫 true，設定是空物件', OPTS, async () => {
+  for (const value of [undefined, true]) {
+    const almanac = fakeAlmanac();
+    const w = makeWorld({ almanac });
+    if (value !== undefined) w.FLOORS[80].almanac = value;
+    addServicesProbe(w);
+    await w.controller.travel(80, 'probe');
+    assert.deepEqual(almanac.calls.forMount[0].config, {}, String(value));
+  }
+});
+
+test('services.almanac：主程式沒有曆書服務時，樓層拿到的是關著的介面，不出錯', OPTS, async () => {
+  const w = makeWorld();
+  const probe = addServicesProbe(w);
+  assert.equal(await w.controller.travel(80, 'probe'), true);
+  const a = probe.services.almanac;
+  assert.equal(a.enabled, false);
+  assert.equal(a.now(), null);
+  assert.equal(typeof a.subscribe(() => {}), 'function');
+  assert.equal(typeof a.on('clock.hour', () => {}), 'function');
+  assert.equal(typeof a.override({ kind: 'clear', intensity: 0 }), 'function');
+  assert.deepEqual(a.forecast({ hours: 6 }), []);
+});
+
+test('services.almanac：用真的服務，場景卸載後訂閱清掉（樓層沒有自己解除）', OPTS, async () => {
+  const { createAlmanacService } = await import('../services/almanac.js');
+  const pending = [];
+  let id = 0;
+  const timers = {
+    setTimeout: (fn, ms) => { pending.push({ id: ++id, fn, ms }); return id; },
+    clearTimeout: (n) => { const i = pending.findIndex((p) => p.id === n); if (i >= 0) pending.splice(i, 1); },
+  };
+  const compose = (ms, floor) => ({ v: 1, ms, floor, weather: { kind: 'clear', shown: null, intensity: 0, fadeS: 60, visibilityM: null, source: 'schedule', untilMs: null }, season: 'winter', holidays: [] });
+  const almanac = createAlmanacService({ compose, forecast: () => [], checkConfig: (c) => c, clock: () => 1_800_000_000_000, timers, log: { warn() {} } });
+  const w = makeWorld({ almanac });
+  const seen = [];
+  w.FLOORS[80].scenes.listener = {
+    title: 'listener',
+    safe_point: 'listener',
+    load: async () => ({
+      async mount(_slot, services, context) {
+        services.almanac.subscribe((snap) => seen.push(snap.floor));
+        return { focus() {}, unmount: () => context.scope.close() };
+      },
+    }),
+  };
+  await w.controller.travel(80, 'listener');
+  assert.deepEqual(seen, [80]);
+  assert.equal(pending.length, 1);
+  await w.controller.travel(80, 'town');
+  assert.equal(pending.length, 0, '卸載後計時器停了');
 });
 
 // ── 錯誤畫面要收回操作、鎖住背景 ──
