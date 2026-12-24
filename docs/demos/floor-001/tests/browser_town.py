@@ -59,6 +59,8 @@ class Town:
             body = (ROOT / DEMO / name).read_text(encoding="utf-8")
         if name == "town-world.js":
             body = body.replace("this._loop = this._loop.bind(this);", "window.game001 = this; this._loop = this._loop.bind(this);", 1)
+        if name == "boss.html":
+            body = body.replace("const game = new", "const game = window.game001 = new", 1)
         kind = {"js": "text/javascript", "html": "text/html", "css": "text/css"}[name.rsplit(".", 1)[1]]
         route.fulfill(body=body, content_type=f"{kind}; charset=utf-8")
 
@@ -226,7 +228,33 @@ def notice(town, check):
     check(sorted(set(heard)) == sorted([theme, "floor-001-emerald-plains.ogg"]), f"only the music of this visit is loaded {sorted(set(heard))}")
 
 
-PARTS = {"touch": touch, "weapon": weapon, "ground": ground, "notice": notice}
+def cards(town, check):
+    """After the boss, won or lost: the right controls are named, every button is in the picture, and one leads back to the plaza."""
+    page = town.page
+    for card, end in (("defeat", "G.player.invuln = 0; G.player.hp = 1; G._damagePlayer(999)"), ("victory", "G.boss.hp = 1; G._damageBoss(999)")):
+        town.ask("sessionStorage.setItem('f001.return', 'gate')")
+        page.goto(page.url.split("/floor-001/")[0] + "/floor-001/boss.html", wait_until="commit")
+        page.wait_for_function("window.game001 && !document.querySelector('#menu-overlay').classList.contains('hidden')", timeout=60000)
+        page.locator("#btn-start").click()
+        town.wait(600)
+        town.ask(f"(() => {{ const G = game001; {end}; }})()")
+        page.wait_for_selector(f"#{card}-overlay:not(.hidden)", timeout=20000)
+        town.wait(500)
+        seen = town.ask("""card => [...document.querySelectorAll(`#${card}-overlay .modal-footer > *`)].map(b => { const r = b.getBoundingClientRect();
+          return [b.innerText.trim(), r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight]; })""", card)
+        check(len(seen) == 3 and all(ok for _, ok in seen), f"{card}: three buttons, all in the picture {[t for t, ok in seen if not ok]}")
+        if card == "defeat":
+            text = page.inner_text("#defeat-desc")
+            phone = town.screen != "laptop"
+            check(("右鍵" in text) != phone and ("彈反」" in text) == phone, f"the advice names the controls of this screen ({text[18:52]})")
+        page.locator(f"#{card}-overlay a", has_text="回到起點之鎮").click()
+        page.wait_for_function("window.game001 && game001.mode === 'explore'", timeout=90000)
+        town.wait(300)
+        spot = town.ask("[game001.player.x, game001.player.z, game001.zone]")
+        check(abs(spot[1] - 2) < 1 and spot[2] == "town", f"{card}: back on the plaza without the opening {spot}")
+
+
+PARTS = {"touch": touch, "weapon": weapon, "ground": ground, "notice": notice, "cards": cards}
 
 
 def main():

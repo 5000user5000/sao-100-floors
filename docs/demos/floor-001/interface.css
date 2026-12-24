@@ -345,6 +345,9 @@ body:has(dialog[open]) :is(#waypoint,.horizon) { visibility:hidden }
   #hud-layer #notice { bottom:58px }
   #interact-prompt { bottom:25px }
   #cinematic-banner { display:none }
+  /* 橫向手機的勝利結算比畫面高，按鈕留在下緣，不必先捲動。 */
+  #victory-overlay .modal-card { padding-block:18px 0 }
+  #victory-overlay .modal-footer { position:sticky; bottom:0; padding-block:12px; background:#0b0e14 }
 }
 
 /* 畫質與開服練習 */

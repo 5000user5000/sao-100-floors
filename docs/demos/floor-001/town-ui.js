@@ -480,7 +480,10 @@ const hud = {
   onEnterWorld() {
     $('hud-layer').inert = false;
     $('hud-layer').classList.add('visible');
-    if (returning) { world.teleportTo('gate'); returning = false; }
+    // 從首領房回來：預設停在塔門前，結算畫面的「回到起點之鎮」則站在廣場。
+    const back = returning;
+    returning = '';
+    if (back === 'gate') world.teleportTo('gate');
     else banner('起點之鎮　·　轉移門廣場', world?.christmasMode ? 'FLOOR 01　 /　 聖誕冬日祭 · INNER AREA' : 'FLOOR 01　 /　 INNER AREA');
     $('guide').textContent = coarse.matches ? '左移動　右轉向　點技能發動，長按管理' : 'WASD 移動　·　拖曳轉向　·　M 選單　·　K 配置技能';
     $('guide').classList.add('visible');
@@ -528,9 +531,10 @@ const hud = {
     show(it.type);
   }
 };
-let returning = false;
+let returning = '';
 try {
-  returning = new URLSearchParams(location.search).has('return') && sessionStorage.getItem('f001.return')==='gate';
+  const back = new URLSearchParams(location.search).get('return');
+  if (back && sessionStorage.getItem('f001.return')==='gate') returning = back === 'town' ? 'town' : 'gate';
   sessionStorage.removeItem('f001.return');
 } catch {}
 $('ls-overlay').inert = true;
