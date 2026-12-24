@@ -26,13 +26,18 @@ import { ZONES, pickZone, load, warmUp } from './zones/index.mjs';
 import { loadCast } from './core/hero.mjs';
 import { quality } from './core/env.mjs';
 import { createOath } from './core/oath.mjs';
+import { dressSky } from './core/look.mjs';
 import { createOathUi } from './ui/oath.mjs';
 import { keepScroll, easySlide } from './ui/menu.mjs';
+import { createTitle } from './ui/title.mjs';
+import { createAtlas } from './ui/atlas.mjs';
+import { createJourney } from './core/journey.mjs';
+import { STOPS, skips } from './scene/floor-plan.mjs';
 
 const $ = s => document.querySelector(s),
   sleep = ms => new Promise(r => setTimeout(r, ms));
 
-export async function main({ touch = null } = {}) {
+export async function main({ touch = null, login = { on: false, done: Promise.resolve() } } = {}) {
   const params = new URLSearchParams(location.search),
     dev = params.has('dev') && params.get('dev') !== '0',
     prefs = loadPrefs();
@@ -111,7 +116,7 @@ export async function main({ touch = null } = {}) {
   for (const q of Object.values(SKY_QUALITY)) q.skyScale = Math.min(q.skyScale ?? 1, 0.5);
   try {
     loadSkyData();
-    const base = await early.sky;
+    const base = dressSky(await early.sky);
     for (const k of ['base', 'night', 'dawn']) {
       SKY[k] = skyVariant(base, k);
       const bad = validatePreset(SKY[k]);
@@ -140,7 +145,10 @@ export async function main({ touch = null } = {}) {
     bossHud = createHud({ t, camera, tr }),
     walkHud = createWalkHud({ t, camera, skills: CFG.skills });
   walkHud.fps = bossHud.fps;
-  const world = { yielded: new Set(), shades: new Set(), cleared: false, gate: false, oath: createOath(), told: new Set() }; // 這次遊玩的進度，只存在記憶體
+  // 這次遊玩的進度，只存在記憶體。skipped：用地圖轉移到它北邊而跳過的空甲
+  const world = {
+    yielded: new Set(), skipped: new Set(), shades: new Set(), cleared: false, gate: false, oath: createOath(), told: new Set(),
+  };
   const ctx = {
     tr, THREE, renderer, scene, camera, sky, sound, music, hud: walkHud, t, prefs, flash, SKY, skyFog, dev, input: null, res: 1,
     world, touch, sharp, spawn: undefined,
@@ -152,9 +160,9 @@ export async function main({ touch = null } = {}) {
     busy = false,
     hp = 0;
   const black = $('#black'),
-    veil = { down: 0, load: 0 },
+    veil = { down: 0, load: 0, trip: 0 },
     shade = () => {
-      black.style.opacity = Math.max(veil.down, veil.load).toFixed(3);
+      black.style.opacity = Math.max(veil.down, veil.load, veil.trip).toFixed(3);
     };
   ctx.fade = (to, dt) => {
     const v = Math.abs(to - veil.down) < 0.004 ? to : veil.down + (to - veil.down) * (1 - Math.exp(-5 * dt));
@@ -169,9 +177,10 @@ export async function main({ touch = null } = {}) {
     sky?.setSleigh(on);
     sky?.setFireworks?.(on);
   };
+  // 這張地圖要用的檔：程式、貼圖，還有誰就等誰的模型（先有模型，建好場景才穿得上去）
+  const supplies = next => Promise.all([load(next), cast('player', ...(next === 'court' ? ['ally', 'ally2'] : []))]);
   async function goto(next, spawn) {
-    // 這張地圖有誰就等誰的模型：先建好場景才穿得上去
-    const [createZone] = await Promise.all([load(next), cast('player', ...(next === 'court' ? ['ally', 'ally2'] : []))]),
+    const [createZone] = await supplies(next),
       bones = new Set();
     zone?.root.traverse(o => {
       if (o.skeleton) bones.add(o.skeleton);
@@ -200,7 +209,7 @@ export async function main({ touch = null } = {}) {
       // 庭院沿用正式 Demo 的區域：認出彈反圈，再把固定形狀的弧光換成共用劍光
       zone.root.traverse(o => {
         const u = o.material?.uniforms;
-        if (u?.uHit && u.uR) cue = o;
+        if (u?.uHit && u.uR) cue ??= o;
         if (o.geometry?.type === 'RingGeometry' && u?.uC && ['60c8ff', 'dfeaff'].includes(u.uC.value.getHexString()))
           o.material.visible = false;
       });
@@ -222,6 +231,11 @@ export async function main({ touch = null } = {}) {
     }
     hp = b.hp;
   }
+  // 試手感用：?dev=1&zone=court&bar=4 直接從第四階段（十三劍之前）開始。再來一場也一樣
+  const from = dev ? Number(params.get('bar')) : 0,
+    later = () => {
+      if (id === 'court' && from > 1) zone.dev.jumpBar(Math.min(from, 4));
+    };
   async function travel(next, spawn) {
     // 換地圖：變黑 → 換 → 開始 → 變亮
     if (busy) return;
@@ -236,17 +250,21 @@ export async function main({ touch = null } = {}) {
       else ctx.spawn = spawn;
       $('#loading').hidden = true;
       zone.begin();
+      later();
       await sleep(60);
       dim(0);
     } catch (e) {
-      console.error(e);
-      $('#loading').hidden = true;
-      const f = $('#fail');
-      f.querySelector('p').textContent = '載入失敗：' + (e?.message || e);
-      f.hidden = false;
+      broken(e);
     } finally {
       busy = false;
     }
+  }
+  function broken(e) {
+    console.error(e);
+    $('#loading').hidden = true;
+    const f = $('#fail');
+    f.querySelector('p').textContent = '載入失敗：' + (e?.message || e);
+    f.hidden = false;
   }
   const dim = to =>
     new Promise(done => {
@@ -328,7 +346,83 @@ export async function main({ touch = null } = {}) {
       renderer.domElement.focus?.();
     },
   });
-  const menuOpen = () => settings.open || vows.open;
+  const title = createTitle({
+    zone: () => zone,
+    gate: () => world.gate,
+    calm: () => flash.calm,
+    sfx: (name, o) => sound.sfx(name, o),
+    onOpen: () => zone?.pause(),
+    onClose: () => {
+      if (!menuOpen() && !document.hidden) zone?.resume();
+    },
+  });
+  // 地圖與轉移（ui/atlas.mjs、core/journey.mjs）
+  const journey = createJourney({
+    stops: STOPS,
+    at: () => zone.game.player,
+    // 打鬥中、倒下、正在做動作時不能走。眠櫻庭裡沒有地圖，這裡再擋一次
+    busy: () => {
+      if (!zone?.on || id === 'court' || busy) return 'act';
+      if (zone.game.player.state === 'down') return 'down';
+      return zone.S.act ? 'act' : zone.hot ? 'combat' : '';
+    },
+    prepare: s => supplies(s.zone),
+    // 畫面全黑時換過去。落在還沒讓路的空甲北邊，就當作它已經讓路
+    move: async s => {
+      for (const i of skips(s.id, world.yielded)) {
+        world.yielded.add(i);
+        world.skipped.add(i);
+      }
+      try {
+        if (id === s.zone) zone.hop('@' + s.id);
+        else {
+          await goto(s.zone, '@' + s.id);
+          zone.begin();
+        }
+        const p = zone.game.player;
+        sound.sfx('wake', { gain: 0.7 });
+        zone.arc.shower(p.x, zone.height(p.x, p.z) + 2, p.z, 26);
+        ctx.hud.say(t(s.name), '', 2.2);
+      } catch (e) {
+        broken(e);
+      }
+    },
+    tell: k => ctx.hud.say(t(k), '', 3, true),
+  });
+  const atlas = createAtlas({
+    t,
+    world,
+    zone: () => zone,
+    id: () => id,
+    journey,
+    free: () => !busy && !menuOpen(),
+    go: stop => {
+      const no = journey.request(stop);
+      if (no) return no;
+      // 從按下到換好都不能操作
+      busy = traveling = true;
+      ctx.input.reset();
+      return '';
+    },
+    onOpen: () => zone?.pause(),
+    onClose: () => {
+      if (menuOpen() || document.hidden) return;
+      zone?.resume();
+      renderer.domElement.focus?.();
+    },
+  });
+  let traveling = false;
+  const trip = dt => {
+    const v = journey.step(dt),
+      wait = traveling && v.wait;
+    if (v.dark !== veil.trip) {
+      veil.trip = v.dark;
+      shade();
+    }
+    if (traveling && $('#loading').hidden === wait) $('#loading').hidden = !wait;
+    if (traveling && !journey.moving) busy = traveling = false;
+  };
+  const menuOpen = () => settings.open || vows.open || title.open || atlas.open;
   const mute = () => {
     prefs.muted = !prefs.muted;
     apply('muted');
@@ -352,13 +446,36 @@ export async function main({ touch = null } = {}) {
       return true;
     },
     begin = () => {
-      if (calm()) zone.begin();
+      if (calm()) {
+        zone.begin();
+        later();
+      }
     };
-  const go = (to, spawn) => {
+  const wake = () => {
     sounding = true;
     sound.unlock?.();
     music.unlock();
+  };
+  const go = (to, spawn) => {
+    title.close();
+    wake();
     if (calm()) travel(to, spawn);
+  };
+  // 標題的主按鈕：門亮起、光漫滿畫面，退掉時正從轉移門走出來（層主 2026-12-24）。減少動態效果開著、或 ?dev=1 的檢查，就用一般的淡入
+  const plain = dev && params.get('link') !== '1';
+  const enter = async () => {
+    if (login.on) return;
+    title.close();
+    wake();
+    if (!calm()) return;
+    if (plain || flash.calm || id !== 'castle') return travel('castle', 'gate');
+    busy = true;
+    await title.enter();
+    ctx.spawn = 'gate';
+    zone.begin();
+    zone.arrive?.();
+    title.leave();
+    busy = false;
   };
   ctx.input = createInput({
     canvas: renderer.domElement, skills: CFG.skills,
@@ -372,10 +489,10 @@ export async function main({ touch = null } = {}) {
       run: v => zone?.input.run(v),
       mute,
       menu: () => {
-        if (!busy) settings.show();
+        if (!busy && !login.on) settings.show();
       },
       start: () => {
-        if (!$('#start').hidden) go('castle', 'south');
+        if (!$('#start').hidden) enter();
         else if (!$('#end').hidden) begin();
       },
     },
@@ -393,6 +510,16 @@ export async function main({ touch = null } = {}) {
     if (zone === cueItems() && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && (e.code === 'KeyE' || e.code === 'KeyF')) {
       e.preventDefault();
       return zone.input.press(e.code === 'KeyE' ? 'potion' : 'crystal');
+    }
+    // 地圖：和點小地圖同一件事
+    if (e.code === 'KeyT' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && id !== 'court') {
+      e.preventDefault();
+      return atlas.show();
+    }
+    // 鏡頭轉回前進方向：和手機的「朝北」同一件事
+    if (e.code === 'KeyV' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && zone.input.north) {
+      e.preventDefault();
+      return zone.input.north();
     }
     // 救人：自己跑過去，砍到他醒
     if (zone === cueItems() && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && e.code === 'KeyR') {
@@ -413,8 +540,9 @@ export async function main({ touch = null } = {}) {
     held.clear();
     look();
   });
-  $('#go').onclick = () => go('castle', 'south');
+  $('#go').onclick = enter;
   $('#goRoad').onclick = $('#toRoad').onclick = e => go('avenue', e.currentTarget.id === 'toRoad' ? 'north' : 'south');
+  $('#goSouth').onclick = () => go('castle', 'south');
   $('#goHill').onclick = () => go('mountain', 'south');
   $('#goCourt').onclick = () => go('court');
   $('#toCity').onclick = () => go('castle', 'south');
@@ -431,19 +559,27 @@ export async function main({ touch = null } = {}) {
     }
     setTimeout(() => (b.textContent = t('result.copy')), 1500);
   };
-  for (const b of document.querySelectorAll('#start button')) b.disabled = false;
-  $('#go').dataset.i18n = 'w.goCity';
-  $('#go').textContent = t('w.goCity');
+  for (const b of document.querySelectorAll('#start button, #from button')) b.disabled = false;
+  $('#go').dataset.i18n = 'title.enter';
+  $('#go').textContent = t('title.enter');
   if (skyError) ctx.hud.say(t('error.sky'), '', 6, true);
   else if (soundError) ctx.hud.say(t('error.music', { detail: soundError }), '', 6, true);
   // 可以開始玩了。其他地圖的檔案與隊友的模型在背後慢慢抓（檢查用 title 這個記號分辨前後）
   performance.mark('title');
+  // 登入播完才輪到標題畫面：掀開背景，把焦點交給主按鈕，城裡的音樂也從這裡開始
+  login.sfx = (name, o) => sound.sfx(name, o);
+  const linked = login.on;
+  login.done.then(() => {
+    title.ready();
+    if (linked) wake();
+  });
   band.load();
   warmUp().then(() => cast('ally', 'ally2'));
 
   /* ---------- 主迴圈 ---------- */
   let parts = {},
-    mark = 0;
+    mark = 0,
+    drawn = 0;
   ctx.lap = k => {
     const n = performance.now();
     parts[k] = (parts[k] || 0) + n - mark;
@@ -453,12 +589,17 @@ export async function main({ touch = null } = {}) {
     parts = {};
     mark = performance.now();
     music.update(raw);
+    // 登入的白畫面蓋住時不用畫，先畫幾格把著色器準備好就停，讓過場順一點
+    if (login.covered && drawn++ > 3) return;
+    title.update(raw < 0.5 ? raw : dt);
     if (zone) {
       zone.update(dt, raw);
       courtArc(zone.on && !menuOpen() ? dt : 0);
       if (id === 'court' && zone.game.over === 'win') world.cleared = true;
     }
     vows.update(i18n.lang);
+    if (zone) trip(dt);
+    atlas.update(dt, i18n.lang);
     if (current.player?.scar) current.player.scar.visible = world.oath.broken;
     if (sky) {
       sky.update(clock.tick(dt), dt);
@@ -547,6 +688,9 @@ export async function main({ touch = null } = {}) {
     get fighting() {
       return !!zone?.on && (id === 'court' || !!zone.locked);
     },
+    get close() {
+      return !!zone?.on && !!zone.close;
+    },
     get walking() {
       return !!zone?.on && id !== 'court';
     },
@@ -581,6 +725,8 @@ export async function main({ touch = null } = {}) {
         travel,
         goto,
         zones: Object.keys(ZONES),
+        atlas,
+        journey,
         summary: () => summary(zone.game),
         force: m => zone.dev.force(m),
         setHp: (who, h) => zone.dev.setHp(who, h),

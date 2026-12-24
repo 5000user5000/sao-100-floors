@@ -1,10 +1,15 @@
 // 守誓騎士城的場景：黑鋼的尖拱城。青色晶燈、窗台上的粉色花燈；窗內沒有火光，全城只有鍛造區有爐火。
 import * as THREE from 'three';
 import {
-  V, at, merge, limb, kit, canvas, instances, materials, slabMap, cherries, auroraRiver, walkable, NOISE,
+  V, at, merge, limb, kit, canvas, instances, materials, paving, halos, masonry, metric, tiled, shrubs, cherries, auroraRiver,
+  starDust, walkable, NOISE,
 } from '../core/build.mjs';
 import { sin, cos, PI, min, max, abs, hypot, atan2, floor, clamp, mix, smooth, lehmer, hash } from '../core/math.mjs';
 import { createFarHill } from './far-hill.mjs';
+import { GL, LAMP } from '../core/look.mjs';
+import { stones } from '../core/stone.mjs';
+import { quality } from '../core/env.mjs';
+import { buildHall, HALL_KEEP } from './warm-hall.mjs';
 import { CITY, SHAPES, BLOCKS, TOMBS, VOWS, PORTAL, ANVIL, FURNACE, LAMPS, TREES, STREET, LANE, LOOK } from './castle-map.mjs';
 
 // dawn：打贏團長之後的城（environment.yaml 的 flag_f093_boss_cleared）：晶燈與花燈熄滅，櫻花落盡，窗裡有火光
@@ -21,7 +26,7 @@ export function buildCastle({ env, dawn = false }) {
     plain = mats.black({ vertexColors: true });
 
   /* ---------- 地面 ---------- */
-  const slabs = slabMap(rnd),
+  const slabs = paving(rnd),
     road = mats.ice(slabs),
     strips = [],
     quad = (x0, x1, z0, z1, along) => {
@@ -41,10 +46,13 @@ export function buildCastle({ env, dawn = false }) {
   quad(26, 101, 320 - LANE - 0.6, 320 + LANE + 0.6, 'x');
   quad(89.4, 100.6, 214, 314.4);
   quad(-204, -148, 316, 324, 'x');
+  quad(-31.6, -21.4, 274, 306);
+  quad(-21.8, -6, 219, 227, 'x');
   for (const [x, z, r] of [
     [0, 320, 31],
     [-128, 320, 23],
     [95, 198, 23],
+    [-29, 266, 14.5],
     [0, 536, 12.6],
   ]) {
     const g = new THREE.CircleGeometry(r, 48).rotateX(-PI / 2).translate(x, 0.025, z),
@@ -70,7 +78,7 @@ export function buildCastle({ env, dawn = false }) {
   }
   {
     const g = new THREE.CircleGeometry(228, 72).rotateX(-PI / 2).translate(0, 0, 320),
-      m = std('#161c26', { roughness: 1 });
+      m = std('#141a30', { roughness: 1 });
     const o = put(new THREE.Mesh(g, m));
     o.name = 'ground';
   }
@@ -80,7 +88,7 @@ export function buildCastle({ env, dawn = false }) {
       p = g.attributes.position;
     for (let i = 0; i < p.count; i++) p.setY(i, -0.35 + max(0, hypot(p.getX(i), p.getZ(i) - 320) - 250) * 0.035);
     g.computeVertexNormals();
-    const o = put(new THREE.Mesh(g, std('#161c26', { roughness: 1 })));
+    const o = put(new THREE.Mesh(g, std('#141a30', { roughness: 1 })));
     o.name = 'outland';
     put(createFarHill({ dawn }));
   }
@@ -98,105 +106,159 @@ export function buildCastle({ env, dawn = false }) {
         merge(l)
           .rotateX(-PI / 2)
           .translate(0, 0.045, 320),
-        std('#7f93a8', { metalness: 0.8, roughness: 0.45, envMap: env, emissive: '#24504e', emissiveIntensity: 0.5 }),
+        std('#7f93a8', { metalness: 0.8, roughness: 0.45, envMap: env, emissive: '#26407a', emissiveIntensity: 0.6 }),
       ),
     );
     o.name = 'plaza-inlay';
   }
 
   /* ---------- 房屋：四種黑鋼尖拱屋，實例化 ---------- */
-  const facade = canvas(512, 512, (g, w, h) => {
-    // 左半牆面、右上屋瓦、右下素面；窗框畫尖拱
-    g.fillStyle = '#2b303a';
-    g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 1600; i++) {
-      const v = rr(28, 62) | 0;
-      g.fillStyle = `rgba(${v},${v + 4},${v + 11},.35)`;
-      g.fillRect(rr(0, w), rr(0, h), rr(8, 40), rr(3, 9));
-    }
-    for (let y = 256; y < 512; y += 16)
-      for (let x = ((y / 16) % 2) * 10 + 256; x < 512; x += 20) {
-        const v = rr(17, 34) | 0;
-        g.fillStyle = `rgb(${v},${v + 3},${v + 9})`;
-        g.fillRect(x, 512 - y - 0, 18, 14);
-      }
-    g.strokeStyle = '#12151b';
-    g.lineWidth = 9;
-    for (const y of [0, 128, 256]) {
-      g.beginPath();
-      g.moveTo(0, y);
-      g.lineTo(256, y);
-      g.stroke();
-    }
-    for (const x of [0, 128, 256]) {
-      g.beginPath();
-      g.moveTo(x, 0);
-      g.lineTo(x, 256);
-      g.stroke();
-    }
-    pane(g, '#0d1a22', '#10262c');
-  });
-  function pane(g, a, b) {
-    for (const [x, y] of [
+  // 牆面、屋瓦、素面共用一張：左上是有窗的牆（6.4 公尺見方），左下是沒窗的牆，右上屋瓦，右下素面
+  const stone = stones(),
+    N = quality.low ? 1024 : 2048,
+    WINDOWS = [
       [36, 32],
       [164, 32],
       [36, 160],
       [164, 160],
-    ]) {
-      const p = new Path2D(
-          `M${x} ${y + 80}V${y + 30}Q${x} ${y + 6} ${x + 28} ${y - 8}Q${x + 56} ${y + 6} ${x + 56} ${y + 30}V${y + 80}Z`,
-        ),
-        q = g.createLinearGradient(0, y - 8, 0, y + 80);
-      q.addColorStop(0, a);
-      q.addColorStop(1, b);
-      g.fillStyle = q;
-      g.fill(p);
-      g.strokeStyle = '#59677a';
-      g.lineWidth = 4;
-      g.stroke(p);
-      g.lineWidth = 2.5;
+    ],
+    lancet = (x, y, k = 0) =>
+      new Path2D(
+        `M${x - k} ${y + 80 + k}V${y + 30}Q${x - k} ${y + 6 - k} ${x + 28} ${y - 8 - k * 1.4}Q${x + 56 + k} ${y + 6 - k} ${x + 56 + k} ${y + 30}V${y + 80 + k}Z`,
+      ),
+    // 菱形的鉛條格子
+    lattice = (g, x, y, color, wide) => {
+      g.save();
+      g.clip(lancet(x, y));
+      g.strokeStyle = color;
+      g.lineWidth = wide;
       g.beginPath();
-      g.moveTo(x + 28, y - 8);
-      g.lineTo(x + 28, y + 80);
-      g.moveTo(x, y + 34);
-      g.lineTo(x + 56, y + 34);
+      for (let i = -8; i < 14; i++) {
+        g.moveTo(x + i * 11, y - 10);
+        g.lineTo(x + i * 11 + 62, y + 82);
+        g.moveTo(x + i * 11, y - 10);
+        g.lineTo(x + i * 11 - 62, y + 82);
+      }
       g.stroke();
-    }
-  }
-  // 窗光：晶石的冷光，亮度各窗不同；沒有暖色
-  const glowMap = canvas(256, 256, g => {
-    g.fillStyle = '#000';
-    g.fillRect(0, 0, 256, 256);
-    [
-      [18, 16, 0.5],
-      [82, 16, 0.12],
-      [18, 80, 0.85],
-      [82, 80, 0.4],
-    ].forEach(([x, y, k]) => {
-      const q = g.createLinearGradient(0, y - 4, 0, y + 40);
-      q.addColorStop(0, `rgba(90,170,190,${k * 0.35})`);
-      q.addColorStop(1, `rgba(130,226,224,${k})`);
+      g.restore();
+    };
+  const facade = canvas(N, N, g => {
+    g.scale(N / 512, N / 512);
+    g.fillStyle = '#2b3144';
+    g.fillRect(0, 0, 512, 512);
+    const speck = (x0, y0, n, lo, hi) => {
+      for (let i = 0; i < n; i++) {
+        const v = rr(lo, hi) | 0;
+        g.fillStyle = `rgba(${v},${v + 5},${v + 18},.35)`;
+        g.fillRect(x0 + rr(0, 256), y0 + rr(0, 256), rr(8, 40), rr(3, 9));
+      }
+    };
+    for (const y of [0, 256])
+      if (stone.wall) for (let i = 0; i < 4; i++) g.drawImage(stone.wall, (i % 2) * 128, y + (i >> 1) * 128, 128, 128);
+      else speck(0, y, 900, 34, 72);
+    if (stone.roof) for (let i = 0; i < 4; i++) g.drawImage(stone.roof, 256 + (i % 2) * 128, (i >> 1) * 128, 128, 128);
+    else
+      for (let y = 256; y < 512; y += 16)
+        for (let x = ((y / 16) % 2) * 10 + 256; x < 512; x += 20) {
+          const v = rr(17, 34) | 0;
+          g.fillStyle = `rgb(${v},${v + 4},${v + 15})`;
+          g.fillRect(x, 512 - y, 18, 14);
+        }
+    g.fillStyle = '#1d2233';
+    g.fillRect(256, 256, 256, 256);
+    speck(256, 256, 500, 22, 44);
+    // 每一層樓的石條，上緣積霜、下面有影子
+    for (const y of [0, 128, 256, 384]) {
+      const q = g.createLinearGradient(0, y + 7, 0, y + 22);
+      q.addColorStop(0, 'rgba(6,8,16,.75)');
+      q.addColorStop(1, 'rgba(6,8,16,0)');
       g.fillStyle = q;
-      g.fill(
-        new Path2D(
-          `M${x} ${y + 40}V${y + 15}Q${x} ${y + 3} ${x + 14} ${y - 4}Q${x + 28} ${y + 3} ${x + 28} ${y + 15}V${y + 40}Z`,
-        ),
-      );
+      g.fillRect(0, y + 7, 256, 15);
+      g.fillStyle = '#39425e';
+      g.fillRect(0, y, 256, 7);
+      g.fillStyle = '#8b9dc8';
+      g.fillRect(0, y, 256, 2.4);
+    }
+    for (const [x, y] of WINDOWS) {
+      g.strokeStyle = 'rgba(5,7,14,.7)';
+      g.lineWidth = 15;
+      g.stroke(lancet(x, y, 3));
+      g.strokeStyle = '#55618a';
+      g.lineWidth = 7;
+      g.stroke(lancet(x, y, 3));
+      const q = g.createLinearGradient(0, y - 8, 0, y + 80);
+      q.addColorStop(0, '#0a1024');
+      q.addColorStop(1, '#141f42');
+      g.fillStyle = q;
+      g.fill(lancet(x, y));
+      lattice(g, x, y, '#2c3759', 1.3);
+      g.strokeStyle = '#0c101c';
+      g.lineWidth = 3;
+      g.stroke(lancet(x, y));
+      g.fillStyle = '#0c101c';
+      g.fillRect(x + 26.6, y - 6, 2.8, 86);
+      g.fillStyle = '#3c4666';
+      g.fillRect(x - 9, y + 81, 74, 7);
+      g.fillStyle = '#a3b4dc';
+      g.fillRect(x - 9, y + 80, 74, 2.8);
+    }
+  });
+  // 窗光：晶石的冷光，靠窗台那一角映著花燈的粉。每一扇亮不亮由著色器決定。打贏之後整面變成火光
+  const glowMap = canvas(N / 2, N / 2, g => {
+    g.scale(N / 512 / 2, N / 512 / 2);
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, 512, 512);
+    WINDOWS.forEach(([x, y], i) => {
+      g.save();
+      g.clip(lancet(x, y, -2));
+      const q = g.createLinearGradient(0, y - 8, 0, y + 80);
+      q.addColorStop(0, dawn ? 'rgb(120,70,40)' : 'rgb(36,58,150)');
+      q.addColorStop(1, dawn ? 'rgb(255,190,110)' : 'rgb(132,190,255)');
+      g.fillStyle = q;
+      g.fillRect(x - 4, y - 12, 64, 96);
+      if (!dawn && i % 3 === 0) {
+        const p = g.createRadialGradient(x + 14, y + 74, 2, x + 14, y + 74, 34);
+        p.addColorStop(0, 'rgba(255,170,205,.95)');
+        p.addColorStop(1, 'rgba(255,150,200,0)');
+        g.fillStyle = p;
+        g.fillRect(x - 4, y - 12, 64, 96);
+      }
+      g.restore();
+      lattice(g, x, y, '#04060c', 1.7);
       g.fillStyle = '#000';
-      g.fillRect(x + 13, y - 4, 2, 44);
-      g.fillRect(x, y + 16, 28, 2);
+      g.fillRect(x + 26, y - 8, 4, 90);
     });
   });
+  // 每一棟的石頭深淺不同、每一扇窗自己決定亮不亮：棟用位置算，窗用 UV 的整數部分認（wall 會加上去）
+  const seeded = m => {
+    const old = m.onBeforeCompile;
+    m.onBeforeCompile = (q, r) => {
+      old.call(m, q, r);
+      q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSeed;').replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+    #ifdef USE_INSTANCING
+      vSeed = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
+    #else
+      vSeed = .5;
+    #endif`,
+      );
+      q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSeed;');
+    };
+    return m;
+  };
   const houseMat = mats.seeThrough(
-    mats.emit(
-      std('#aab4c6', {
-        map: facade, emissiveMap: glowMap,
-        emissive: dawn ? '#ff7a34' : '#ffffff',
-        emissiveIntensity: dawn ? 1.5 : 0.55,
-        roughness: 0.82, metalness: 0.25, envMap: env, envMapIntensity: 0.5,
-      }),
-      '{ vec3 wn = inverseTransformDirection(normal, viewMatrix); float up = smoothstep(.35, .9, wn.y), fr = n2(vW.xz * 1.6) * .6 + n2(vW.xz * 6.) * .4; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46, .5, .58), up * smoothstep(.35, .7, fr) * .5); totalEmissiveRadiance += mix(vec3(.05, .34, .28), vec3(.2, .14, .46), n2(vW.xz * .06 + uT * .05)) * (up * .1 + pow(1. - abs(dot(wn, normalize(cameraPosition - vW))), 3.) * .28); }',
-      'w-house',
+    seeded(
+      mats.emit(
+        std('#ffffff', {
+          map: facade, emissiveMap: glowMap, emissive: '#ffffff',
+          emissiveIntensity: dawn ? 1.5 : 1.15,
+          roughness: 0.86, metalness: 0.08, envMap: env, envMapIntensity: 0.5,
+        }),
+        `{ vec2 cell = floor(fract(vMapUv) * 4.); float pick = h2(vec2(floor(vMapUv.x) * 3.7 + cell.x, cell.y + vSeed * 91.)); totalEmissiveRadiance *= ${dawn ? 'mix(.12, 1.2, step(.3, pick))' : 'mix(.05, 1.15, smoothstep(.42, .95, pick))'}; }
+    { vec3 wn = inverseTransformDirection(normal, viewMatrix); diffuseColor.rgb *= mix(vec3(.72, .74, .8), vec3(1.12, 1.04, 1.1), vSeed) * mix(.72, 1., smoothstep(0., 5., vW.y)); float up = smoothstep(.3, .85, wn.y), fr = n2(vW.xz * 1.6) * .6 + n2(vW.xz * 6.) * .4; diffuseColor.rgb = mix(diffuseColor.rgb, ${GL.frost}, smoothstep(.62, .92, up * .62 + fr * .5) * .85); totalEmissiveRadiance += mix(${GL.rimA}, ${GL.rimB}, n2(vW.xz * .06 + uT * .05)) * (up * .06 + pow(1. - abs(dot(wn, normalize(cameraPosition - vW))), 3.) * .2); }`,
+        'w-house' + (dawn ? 'd' : ''),
+      ),
     ),
   );
   const uvBox = (w, h, d) => {
@@ -224,7 +286,9 @@ export function buildCastle({ env, dawn = false }) {
       face = (W, H, ry, X, Z) => {
         const g = new THREE.PlaneGeometry(W, H),
           u = g.attributes.uv;
-        for (let i = 0; i < 4; i++) u.setXY(i, u.getX(i) * 0.5, 0.5 + u.getY(i) * 0.5);
+        // 整數部分只是編號，貼圖會重複，看起來一樣
+        const id = (l.count = (l.count ?? 0) + 1) % 61;
+        for (let i = 0; i < 4; i++) u.setXY(i, id + u.getX(i) * 0.5, 0.5 + u.getY(i) * 0.5);
         l.push({ g, m: at(X, 0, Z, 0, ry) });
         return g;
       };
@@ -248,9 +312,19 @@ export function buildCastle({ env, dawn = false }) {
       for (let i = 0; i < u.count; i++) u.setXY(i, u0 + (u.getX(i) - 0.5) * 0.1, v0 + u.getY(i) * 0.05);
       return g;
     },
-    tile = (g, kx, ky) => {
+    // side：斜屋頂的方塊，貼圖要轉九十度，瓦片的下緣才朝屋簷（1 屋脊在左，-1 在右）
+    tile = (g, side = 0) => {
       const u = g.attributes.uv;
-      for (let i = 0; i < u.count; i++) u.setXY(i, 0.52 + ((u.getX(i) * kx) % 1) * 0.46, 0.52 + clamp(u.getY(i) * ky) * 0.46);
+      for (let i = 0; i < u.count; i++) {
+        const [a, b] = side ? [u.getY(i), side > 0 ? 1 - u.getX(i) : u.getX(i)] : [u.getX(i), u.getY(i)];
+        u.setXY(i, 0.505 + a * 0.49, 0.505 + clamp(b) * 0.49);
+      }
+      return g;
+    },
+    // 沒有窗的石牆：左下那一格
+    plainWall = (g, w) => {
+      const u = g.attributes.uv;
+      for (let i = 0; i < u.count; i++) u.setXY(i, 0.25 + (u.getX(i) / w) * 0.48, 0.01 + (u.getY(i) / w) * 0.48);
       return g;
     };
   const gable = (l, w, d, h, y, over = 0.5, x = 0, z = 0) => {
@@ -258,17 +332,18 @@ export function buildCastle({ env, dawn = false }) {
       a = atan2(h, w / 2);
     for (const s of [-1, 1])
       l.push({
-        g: tile(new THREE.BoxGeometry(L, 0.22, d + over * 2), 1, 1),
+        g: tile(new THREE.BoxGeometry(L, 0.22, d + over * 2), s),
         m: at(x + s * (w / 4 + over / 2), y + h / 2 - (over * h) / w, z, 0, 0, -s * a),
       });
     const t = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, h)]);
-    for (const s of [-1, 1]) l.push({ g: flat(new THREE.ShapeGeometry(t)), m: at(x, y, z + (s * d) / 2, 0, s > 0 ? 0 : PI) });
+    for (const s of [-1, 1])
+      l.push({ g: plainWall(new THREE.ShapeGeometry(t), max(w, h)), m: at(x, y, z + (s * d) / 2, 0, s > 0 ? 0 : PI) });
     l.push({ g: flat(new THREE.BoxGeometry(0.24, 0.5, d + over * 2.2)), m: at(x, y + h + 0.1, z) });
   };
   const cube = (l, w, h, d, x, y, z) =>
       l.push({ g: flat(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0)), m: at(x, y, z) }),
     cone = (l, r, h, x, y, z, n = 4) =>
-      l.push({ g: tile(new THREE.ConeGeometry(r, h, n).translate(0, h / 2, 0), 1, 1), m: at(x, y, z, 0, n === 4 ? PI / 4 : 0) });
+      l.push({ g: tile(new THREE.ConeGeometry(r, h, n).translate(0, h / 2, 0)), m: at(x, y, z, 0, n === 4 ? PI / 4 : 0) });
   const rib = (l, w, h, d) => {
       for (const sx of [-1, 1])
         for (const sz of [-1, 1]) {
@@ -346,7 +421,8 @@ export function buildCastle({ env, dawn = false }) {
   void arch;
   void uvBox;
   const homes = KINDS.map(() => []),
-    taken = [],
+    taken = HALL_KEEP.map(k => [...k]),
+    plan = [], // 每棟房子在平面上的位置，給地圖用
     lanterns = [];
   let loose = false;
   const put1 = (k, x, z, ry, s = 1) => {
@@ -362,6 +438,7 @@ export function buildCastle({ env, dawn = false }) {
       if (area.inside(X, Z, -0.8)) return false;
     }
     taken.push([x, z, r]);
+    plan.push([x, z, w * s, d * s, ry]);
     homes[k].push(at(x, 0, z, 0, ry, 0, V(s, s * rr(0.92, 1.16), s)));
     if (hash(x, z) < 0.75)
       for (const e of [-1, 1])
@@ -563,7 +640,7 @@ export function buildCastle({ env, dawn = false }) {
     k.box(0.5, 0.07, 0.5, x, 3.46, z);
   }
   const crystal = new THREE.OctahedronGeometry(0.17).scale(1, 1.75, 1),
-    cyan = new THREE.MeshBasicMaterial({ color: dawn ? '#3c4a50' : '#9af3e6' });
+    cyan = new THREE.MeshBasicMaterial({ color: dawn ? LAMP.off : LAMP.core });
   put(
     instances(
       crystal,
@@ -580,27 +657,74 @@ export function buildCastle({ env, dawn = false }) {
       'street-lamps',
     ),
   );
+  if (!dawn) {
+    const tall = [-1, 1].flatMap(e =>
+      [
+        [518, 1],
+        [122, -1],
+      ].map(([z, s]) => [e * 6.6, z - s * 3.9]),
+    );
+    put(
+      halos({
+        mats,
+        name: 'lamp-glow',
+        list: [
+          ...LAMPS.map(([x, z]) => [x, 3.9, z, 1.9, LAMP.light, 0.8]),
+          ...tall.map(([x, z]) => [x, 5.6, z, 3.4, LAMP.light, 0.7]),
+          ...lanterns.map(([x, y, z]) => [x, y + 0.3, z, 0.62, '#ff9cc0', 0.5]),
+        ],
+      }),
+    );
+    put(
+      halos({
+        mats,
+        flat: true, name: 'lamp-pools',
+        list: LAMPS.map(([x, z]) => [x * (abs(x) < 6 ? 0.82 : 1), 0.055, z, 4.6, LAMP.light, 0.34]),
+      }),
+    );
+  }
   const pool = [0, 1, 2].map(() => {
-    const l = new THREE.PointLight('#8ff2e2', 0, 15, 1.7);
+    const l = new THREE.PointLight(LAMP.light, 0, 15, 1.7);
     put(l);
     return l;
   });
 
-  /* ---------- 轉移門：十二根柱齒的石環，門框積霜；第一次有人靠近才亮 ---------- */
+  /* ---------- 轉移門：十二根柱齒的石環，門框積著厚霜；第一次有人靠近才亮 ---------- */
   {
+    const k = kit(),
+      { wall } = stones();
     k.tube(6.4, 6.1, 0.22, PORTAL.x, 0, PORTAL.z, 24);
     k.tube(5.3, 5, 0.22, PORTAL.x, 0.2, PORTAL.z, 24);
     for (const e of [-1, 1]) {
-      k.box(1.5, 6.4, 1.6, e * 3.4, 0.4, PORTAL.z);
-      k.box(1.9, 0.5, 2, e * 3.4, 0.4, PORTAL.z);
-      k.spire(1.1, 2.6, e * 3.4, 6.8, PORTAL.z);
+      const x = e * 3.4;
+      k.box(1.5, 6.4, 1.6, x, 0.4, PORTAL.z);
+      // 柱腳、腰線、柱頭：一階一階往外推
+      for (const [w, h, y] of [
+        [2.3, 0.4, 0.4],
+        [2, 0.5, 0.8],
+        [1.75, 0.22, 3.5],
+        [1.9, 0.3, 6.1],
+        [2.15, 0.34, 6.4],
+      ])
+        k.box(w, h, w + 0.1, x, y, PORTAL.z);
+      for (const f of [-1, 1]) for (const d of [-1, 1]) k.box(0.28, 5.2, 0.28, x + f * 0.72, 1.3, PORTAL.z + d * 0.78);
+      k.spire(1.25, 3.2, x, 6.7, PORTAL.z);
+      for (const f of [-1, 1]) for (const d of [-1, 1]) k.spire(0.3, 1.3, x + f * 0.8, 6.7, PORTAL.z + d * 0.8);
     }
     k.arch(8.2, 8.6, 0.8, 1.1, 0, 0.4, PORTAL.z);
     k.arch(6.4, 7.2, 0.2, 1.4, 0, 0.4, PORTAL.z);
+    k.arch(7.3, 7.9, 0.16, 1.5, 0, 0.4, PORTAL.z);
+    k.spire(0.42, 1.9, 0, 8.7, PORTAL.z);
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * PI * 2;
       k.box(0.5, 0.34, 0.9, sin(a) * 5.7, 0.2, PORTAL.z + cos(a) * 5.7, a);
     }
+    put(
+      new THREE.Mesh(
+        metric(merge(k.list), 2.4),
+        mats.seeThrough(masonry({ mats, env, map: wall && tiled(wall), frost: 0.95, tag: 'g', glow: 0.7 })),
+      ),
+    ).name = 'gate-stone';
   }
   const uGate = { value: 0 },
     veil = put(
@@ -613,7 +737,7 @@ export function buildCastle({ env, dawn = false }) {
             'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
           fragmentShader:
             NOISE.replace('varying vec3 vW;', '') +
-            'uniform float uK; varying vec2 vUv; void main(){ vec2 p = (vUv - vec2(.5, .42)) * vec2(5.6, 7.); float r = length(p * vec2(1., .82)), a = atan(p.y, p.x), n = n2(vec2(a * 2. + r * 1.4 - uT * .5, r * 2. - uT * .8)) * .6 + n2(vec2(a * 5. - uT * .4, r * 4.)) * .4, edge = smoothstep(2.65, 2.3, r), k = smoothstep(3. - uK * 3.2, 2.6 - uK * 3.2, 2.7 - r); gl_FragColor = vec4(mix(vec3(.2, .7, .95), vec3(.75, .95, 1.), n * n) * (n * n * 1.1 + smoothstep(.5, 0., abs(r - 2.45)) * .5) * edge * k * uK, 1.); }',
+            'uniform float uK; varying vec2 vUv; void main(){ vec2 p = (vUv - vec2(.5, .42)) * vec2(5.6, 7.); float r = length(p * vec2(1., .82)), w = r * 1.3 - uT * .45; vec2 q = mat2(cos(w), -sin(w), sin(w), cos(w)) * p; float n = n2(q * 1.5 + 9.) * .6 + n2(q * 3.7 + 31.) * .4, edge = smoothstep(2.65, 2.3, r), k = smoothstep(2.7 - uK * 3.2, 3.1 - uK * 3.2, r); gl_FragColor = vec4(mix(vec3(.2, .7, .95), vec3(.75, .95, 1.), n * n) * (n * n * 1.1 + smoothstep(.5, 0., abs(r - 2.45)) * .5) * edge * k * uK, 1.); }',
         }),
       ),
     );
@@ -794,6 +918,28 @@ export function buildCastle({ env, dawn = false }) {
   const steel = put(k.mesh(black, 'steel'));
   steel.frustumCulled = false;
   void plain;
+  // 街邊的矮叢：貼著房子，不擋路
+  {
+    const l = [],
+      tuck = (x, z, s) => !area.inside(x, z, 0.05) && l.push([x, 0, z, s]);
+    for (const [z0, z1] of [
+      [134, 292],
+      [346, 500],
+    ])
+      for (const e of [-1, 1]) for (let z = z0 + rnd() * 5; z < z1; z += rr(4.5, 10)) tuck(e * rr(6.35, 6.75), z, rr(0.7, 1.35));
+    for (const [x0, x1] of [
+      [-104, -32],
+      [32, 88],
+    ])
+      for (const e of [-1, 1])
+        for (let x = x0 + rnd() * 5; x < x1; x += rr(5, 11)) tuck(x, 320 + e * rr(5.35, 5.75), rr(0.7, 1.3));
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * PI * 2 + rnd() * 0.1;
+      tuck(cos(a) * 30.5, 320 + sin(a) * 30.5, rr(0.8, 1.5));
+    }
+    if (!dawn) put(shrubs({ mats, rnd, list: l }));
+  }
+  put(buildHall({ mats, env, dawn, black }));
   const trees = cherries({ mats, rnd, kinds: 3 });
   for (const [x, z, s] of TREES) trees.grow(x, z, s, 9);
   trees.build(scene);
@@ -906,15 +1052,25 @@ export function buildCastle({ env, dawn = false }) {
   }
   if (!dawn)
     put(
+      starDust({
+        mats,
+        rnd,
+        path: t => [sin(t * 5.2 + 0.6) * 40 - 4, 176 - 60 * (t - 0.42) ** 2, 620 - t ** 1.25 * 1080],
+        wide: 66, power: 1.7,
+        count: quality.low ? 3600 : 8200,
+        clouds: quality.low ? 5 : 8,
+      }),
+    );
+  if (!dawn)
+    put(
       auroraRiver({
         mats,
         from: 560, to: -560, squeeze: 0.16,
         bands: [
-          [-120, 52, 62, 0.7],
-          [-52, 62, 56, 0.95],
-          [8, 72, 60, 0.8],
-          [66, 60, 58, 0.95],
-          [128, 50, 62, 0.7],
+          [-150, 58, 62, 0.62],
+          [-74, 66, 56, 0.6],
+          [84, 64, 58, 0.62],
+          [156, 56, 62, 0.62],
         ],
       }),
     );
@@ -923,6 +1079,7 @@ export function buildCastle({ env, dawn = false }) {
     scene,
     area,
     houses: taken.length,
+    plan,
     kindle: v => {
       uGate.value = v;
     },

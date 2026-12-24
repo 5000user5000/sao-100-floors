@@ -44,16 +44,21 @@ test('音效：通過校驗，原創，id 與檔名一致', () => {
     assert.equal(e.id, 'f093-' + f.replace('.json', ''), f);
   }
 });
-test('團長的貼圖：四張都在、是 WebP、每張不超過 500 KB，署名寫在遊戲裡', () => {
-  const dir = new URL('../textures/captain/', import.meta.url),
-    list = readdirSync(dir).sort();
-  assert.deepEqual(list, ['cloth.webp', 'face-low.webp', 'face-open.webp', 'steel.webp']);
-  for (const f of list) {
-    const b = readFileSync(new URL(f, dir));
-    assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP', f);
-    assert.ok(statSync(new URL(f, dir)).size <= 500 * 1024, f);
+test('貼圖：團長五張、城裡四張，都是 WebP、每張不超過 500 KB，署名寫在遊戲裡', () => {
+  for (const [where, want] of [
+    ['captain', ['cloth.webp', 'face-low.webp', 'face-open.webp', 'ornament.webp', 'steel.webp']],
+    ['city', ['glass.webp', 'roof.webp', 'street.webp', 'wall.webp']],
+  ]) {
+    const dir = new URL(`../textures/${where}/`, import.meta.url),
+      list = readdirSync(dir).sort();
+    assert.deepEqual(list, want);
+    for (const f of list) {
+      const b = readFileSync(new URL(f, dir));
+      assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP', f);
+      assert.ok(statSync(new URL(f, dir)).size <= 500 * 1024, f);
+    }
   }
   const text = readFileSync(new URL('../ui/text.mjs', import.meta.url), 'utf8');
-  assert.match(text, /團長的臉、盔甲與布料用了四張貼圖，由 AI 繪圖/);
-  assert.match(text, /four textures painted by an AI image tool/);
+  assert.match(text, /紋飾用了五張貼圖，城裡的石牆、街石、屋瓦與暖廳的彩窗用了四張，都由 AI 繪圖/);
+  assert.match(text, /Nine textures were painted by an AI image tool/);
 });

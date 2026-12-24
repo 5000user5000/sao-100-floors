@@ -836,7 +836,9 @@ function material(env, U) {
   U.uArt ??= { value: atlas() };
   U.uHue ??= { value: 1 };
   U.uInk ??= { value: V(1, 1, 1) };
-  U.uCool ??= { value: 1 }; // uHue：根的光混多少紫，第二版只留冷綠；uInk：雕花線的顏色（第 6 具是古金）；uCool：邊緣的冷綠光，重繪的五具調低，鋼色才會是暖灰
+  U.uCool ??= { value: 1 };
+  U.uPolish ??= { value: 0 }; // 第 1 具的胸甲每天有人擦：沒有霜，比別處亮
+  // uHue：根的光混多少紫，第二版只留冷綠；uInk：雕花線的顏色（第 6 具是古金）；uCool：邊緣的冷綠光，重繪的五具調低，鋼色才會是暖灰
   const m = new THREE.MeshStandardMaterial({
     vertexColors: true, metalness: 1, roughness: 0.5, envMap: env, envMapIntensity: 1.15, side: THREE.DoubleSide,
   });
@@ -856,7 +858,7 @@ function material(env, U) {
         '#include <common>',
         `#include <common>
       #define VEIN_ON clamp(vK.x, 0., 1.)      // 反天使的發光紋路只長在金屬上（boss/fx/ascend.mjs）
-      varying vec2 vA; uniform sampler2D uArt; varying vec3 vK; varying vec3 vRaw; uniform float uT, uLife, uFrost, uLift, uFlat, uRim, uHue, uCool; uniform vec3 uInk; float hs(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      varying vec2 vA; uniform sampler2D uArt; varying vec3 vK; varying vec3 vRaw; uniform float uT, uLife, uFrost, uLift, uFlat, uRim, uHue, uCool, uPolish; uniform vec3 uInk; float hs(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
       float ns(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(hs(i), hs(i + vec3(1,0,0)), f.x), mix(hs(i + vec3(0,1,0)), hs(i + vec3(1,1,0)), f.x), f.y), mix(mix(hs(i + vec3(0,0,1)), hs(i + vec3(1,0,1)), f.x), mix(hs(i + vec3(0,1,1)), hs(i + vec3(1,1,1)), f.x), f.y), f.z); }`,
       )
       .replace(
@@ -867,8 +869,10 @@ function material(env, U) {
         float far = smoothstep(3.5, 8., length(vViewPosition)), n1 = mix(ns(vRaw * 24.), .5, far * .7), n2 = mix(ns(vRaw * 85.), .5, far), grime = n1 * .6 + n2 * .4, worn = smoothstep(.2, .34, dot(vColor.rgb, vec3(.333))), scr = smoothstep(.86, .97, ns(vec3(vRaw.x * 120. + vRaw.y * 150., vRaw.y * 22. - vRaw.x * 26., vRaw.z * 60.))) * smoothstep(.5, .75, ns(vRaw * 9. + 4.)) * metal * (1. - far);
         diffuseColor.rgb *= mix(1., mix(.66, 1.2, grime), metal); diffuseColor.rgb *= mix(1., .55 + .75 * n1, worn * metal); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .33, .37), scr * .45);
         vec4 ar = vA.x < 0. || hollow ? vec4(0.) : texture2D(uArt, vA); diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .3 * step(0., vA.x) * metal), dot(diffuseColor.rgb, vec3(.333)) > .22 ? vec3(.05, .045, .05) : mix(vec3(.2, .225, .25), vec3(.34, .37, .4), n1) * uInk, ar.r * .85); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .42, .5), ar.b * .9); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .05, .048), ar.g); metal *= 1. - ar.g * .8 - ar.b * .9; metal = max(metal, ar.r * .85);      // 雕花：紅＝銀線、綠＝花窗、藍＝鑲嵌的花
-        float fr = smoothstep(.5, 1.02, wn.y + (n2 - .5) * .35) * smoothstep(.2, .75, mix(ns(vRaw * 30. + 2.), .52, far) * .5 + n2 * .5) * uFrost; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46, .54, .63), fr * .6);      // 朝上的面積霜
+        float clean = uPolish * metal * smoothstep(1.09, 1.13, vRaw.y) * smoothstep(1.42, 1.36, vRaw.y) * smoothstep(.0, .05, vRaw.z) * smoothstep(.2, .16, abs(vRaw.x));
+        float fr = (1. - clean) * smoothstep(.5, 1.02, wn.y + (n2 - .5) * .35) * smoothstep(.2, .75, mix(ns(vRaw * 30. + 2.), .52, far) * .5 + n2 * .5) * uFrost; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46, .54, .63), fr * .6);      // 朝上的面積霜
         metalnessFactor = metal * mix(.62, .08, fr); roughnessFactor = mix(.88, clamp(.47 + (grime - .45) * .55 + fr * .4 - scr * .1, .24, .95), metal);
+        diffuseColor.rgb *= 1. + clean * .55; metalnessFactor = mix(metalnessFactor, .8, clean); roughnessFactor = mix(roughnessFactor, .2, clean);
         if (hollow) { diffuseColor.rgb = vec3(.006, .008, .011); metalnessFactor = 0.; roughnessFactor = 1.; }
         vec3 aur = mix(vec3(.09, .78, .56), vec3(.42, .26, .95), smoothstep(-.5, .9, sin(vRaw.y * 4.2 + vRaw.x * 3. + uT * .5)) * uHue); float rim = pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.);
         totalEmissiveRadiance += hollow ? vec3(0.) : (aur * .5 * uCool + mix(vec3(.23, .22, .25), vec3(.16, .22, .28), uCool)) * rim * uRim * (.4 + .6 * metal) + diffuseColor.rgb * uLift; totalEmissiveRadiance += vec3(.015, .26, .2) * ar.g * (.2 + .55 * uLife) * (.12 + 1.5 * pow(ns(vRaw * vec3(34., 11., 34.) + vec3(0., -uT * .12, 0.)), 2.)) * (1. - .75 * smoothstep(.1, .0, abs(ns(vRaw * vec3(42., 15., 42.) + 7.) - .5))) + vec3(.8, .42, .5) * ar.b * .1; totalEmissiveRadiance += (vK.x < 0. ? diffuseColor.rgb * 2.6 : aur * uLife) * vK.y * (.5 + .9 * pow(.5 + .5 * sin(vRaw.y * 15. + vRaw.x * 11. - uT * 2.6), 3.));

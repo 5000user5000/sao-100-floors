@@ -21,7 +21,9 @@ export const tones = {
   steel: '#68606A', deep: '#3A343F', edge: '#C2B5BA', bark: '#5A4843', bloom: '#F3BCCC', bloomDeep: '#B45C80', leather: '#3B2D31',
 };
 
-export const light = () => ({ uInk: { value: V(1.35, 1.16, 1.2) }, uCool: { value: 0.22 }, uHue: { value: 0.05 } });
+export const light = () => ({
+  uInk: { value: V(1.35, 1.16, 1.2) }, uCool: { value: 0.22 }, uHue: { value: 0.05 }, uPolish: { value: 1 },
+});
 
 export const body = A => {
   /* ---- 軀幹 ---- */

@@ -6,7 +6,7 @@ import { lookOf } from './fx/thirteen-fx.mjs';
 
 export function createEvents({
   path, game, xiii, sfx, S, flash, strikes, t, say, ctx, hud, me, cap, reform, sound, music, duel, ghosts, ring, items, fire,
-  shards,
+  shards, queue,
 }) {
   // 地上的軌跡依序亮起
   const order = list => {
@@ -27,6 +27,7 @@ export function createEvents({
     sfx('gust', { gain: 0.9, rate: 0.7 });
     S.quake = flash.calm ? 0 : 1.2;
     S.kick = 1.4;
+    S.chime = 0;
   };
   // 單挑開場：劍插進石板，裂紋一路竄到兩名隊友腳下
   function grip(g) {
@@ -140,7 +141,9 @@ export function createEvents({
       S.slow = flash.calm ? 0 : 0.5;
       music?.hush(false);
       hud.num(t('b4.caughtNum'), e.x, 2.1, e.z, '#f0cf9a', true);
-      say(t('b4.caught'), t('b4.caughtSub'), 3.4);
+      // 先看花開（fx/last-drop.mjs），花開滿了再說
+      queue.hold = 2.6;
+      queue.later = [t('b4.caught'), t('b4.caughtSub'), 2.8];
     },
     unanswered: e => {
       last13();

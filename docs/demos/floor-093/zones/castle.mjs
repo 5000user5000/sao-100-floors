@@ -2,6 +2,9 @@
 import { createWalkZone } from '../core/walk-zone.mjs';
 import { buildCastle } from '../scene/castle-scene.mjs';
 import { PLACES, SHAPES, PORTAL, TOMBS, VOWS, GUARDS, ANVIL, SMITH } from '../scene/castle-map.mjs';
+import { landings } from '../scene/floor-plan.mjs';
+import { withStones } from '../scene/waystone.mjs';
+import { setHouses } from '../ui/atlas-draw.mjs';
 import { pose } from '../core/env.mjs';
 import { OATHS, swear } from '../core/oath.mjs';
 import { quality } from '../core/env.mjs';
@@ -77,10 +80,11 @@ export const createZone = ctx =>
     id: 'castle', kind: 'safe', fight: false,
     music: p => ({ id: song(p, ctx.world), mix: { answer: ctx.world.cleared ? 1 : 0 } }),
     views: VIEWS,
-    build: ({ env, ctx }) => buildCastle({ env, dawn: ctx.world.cleared }),
+    build: ({ env, ctx }) => withStones(buildCastle({ env, dawn: ctx.world.cleared }), 'castle'),
     spawns: {
-      south: { x: 0, z: 534, yaw: 0 }, north: { x: 0, z: 128, yaw: PI }, plaza: { x: 0, z: 334, yaw: 0 },
-      west: { x: -196, z: 320, yaw: -PI / 2 },
+      gate: { x: 0, z: 311.8, yaw: 0 }, south: { x: 0, z: 534, yaw: 0 }, north: { x: 0, z: 128, yaw: PI },
+      plaza: { x: 0, z: 334, yaw: 0 }, west: { x: -196, z: 320, yaw: -PI / 2 },
+      ...landings('castle'),
     },
     exits: [
       { id: 'avenue', test: p => p.z < 120.5, to: 'avenue', spawn: 'south' },
@@ -96,7 +100,20 @@ export const createZone = ctx =>
       let near = -1,
         lit = [-2, 0, false],
         spot = null;
+      setHouses(stage.plan);
+      const folk = [...GUARDS.map(([x, z]) => ({ x, z, kind: 'folk' })), { x: SMITH.x, z: SMITH.z, kind: 'folk' }];
       stage.kindle(w.gate ? 1 : 0);
+      zone.kindle = v => stage.kindle(v); // 標題畫面按下進入時，門先亮一次
+      // 從轉移門走出來。規格 README 開頭：「街上的人都停下來，看著你身後的門。它從來沒有亮過。」
+      // 鏡頭先在前面看著他和亮著的門，再繞回背後；玩家一動就快轉
+      zone.arrive = () => {
+        w.gate = true;
+        stage.kindle(1);
+        zone.perform({
+          from: { x: 0, z: 317.6 }, to: { x: 0, z: 311.8, f: PI }, walk: 2.2, spin: [PI, 1.1, 3.3], dur: 3.3, bare: true,
+          skip: true, at: [[0.3, () => say(ctx.t('w.gateOn'), ctx.t('w.gateOnSub'), 4)]],
+        });
+      };
       // 立誓：走到門塔前，把左手按在誓詞板上。碰到黑鋼的那一刻才算立下
       const stand = pose({
           hy: -0.03, lean: 0.05, lx: 0.27, ly: 0.84, lz: 0.04, rx: -0.3, ry: 0.84, rz: 0.1, dx: -0.15, dy: -0.6, dz: -0.7,
@@ -139,6 +156,7 @@ export const createZone = ctx =>
       return {
         guards,
         label: () => null,
+        marks: () => folk,
         update(dt, g, clock) {
           const p = g.player;
           guards.update(dt, clock, p, w.cleared);

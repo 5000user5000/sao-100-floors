@@ -274,6 +274,9 @@ function stance(e) {
   switch (e.state) {
     case 'wait':
       return [pose({ ...B, hy: -0.02, lean: 0.16, nod: 0.55, dy: e.d.kind === '劍' ? -0.8 : B.dy, dz: 0.5 }), 4, 0];
+    // 停手：武器垂下來，頭微微低著
+    case 'spare':
+      return [pose({ ...B, hy: -0.02, lean: 0.1, nod: 0.36, dy: e.d.kind === '劍' ? -0.8 : B.dy, dz: 0.5 }), 6, 0];
     case 'greet': {
       const k = smooth(e.t / 0.5) * (1 - smooth((e.t - 0.9) / 0.4));
       return [
@@ -307,6 +310,8 @@ function stance(e) {
     case 'recover':
       // 被擋住：不把剩下的半下揮完，直接收回來
       if (e.guarded) return [pose({ ...B, hy: -0.16, lean: 0.24, nod: 0.3 }), 7, turnOf(e, i)];
+      // 第 5 具的「曉星」：挑完，頭還抬著（monsters.md）
+      if (i === 4) return [pose({ ...HIT[i], hy: -0.08, lean: -0.06, nod: -0.34 }), 6, turnOf(e, i)];
       return [pose({ ...HIT[i], hy: -0.2, lean: 0.42, nod: 0.4 }), 6, turnOf(e, i)];
     case 'hop':
       return [pose({ ...B, hy: -0.16, lean: -0.12, lfz: 0.3, rfz: -0.1 }), 16, 0];

@@ -28,7 +28,6 @@ details { margin: 0 0 12px; } summary { cursor: pointer; color: var(--petal); pa
 #oath { margin: 0; color: var(--ink); } #oath::backdrop { background: rgba(5, 8, 13, .45); } #oath .now { margin: -6px 0 12px; color: var(--aurora); } #oath .now.bad { color: #ff9a8e; }
 .vows { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; } .vows button { display: grid; gap: 3px; align-content: start; text-align: left; padding: 10px 14px 11px; line-height: 1.5; } .vows strong { font-size: 18px; font-weight: 600; color: var(--petal); }
 .vows em { font-style: normal; color: var(--aurora); } .vows button[aria-pressed="true"] { color: var(--ink); border-color: var(--petal); background: rgba(233, 185, 198, .16); } .vows button:disabled, #oath .primary:disabled { opacity: .5; cursor: default; }
-#start .home { margin: 10px 0 0; text-align: right; font-size: 13px; } #start .home a { color: var(--dim); }
 /* 團長登場：把介面收起來，只留她的台詞 */
 .film #hud, .film #pad { opacity: 0; } .film #msg { top: auto !important; bottom: 11vh; }      /* 各種版面都另外定了 top，不蓋過去的話，上下同時固定會把訊息框撐成蓋住整個畫面的黑框 */
  #hud, #pad { transition: opacity .35s; }
@@ -41,7 +40,7 @@ details { margin: 0 0 12px; } summary { cursor: pointer; color: var(--petal); pa
 @media (max-height: 430px) and (orientation: landscape) { .touch #oath { padding: 10px 14px; font-size: 12.5px; } .touch #oath h2 { font-size: 17px; } .touch #oath p { margin-bottom: 6px; line-height: 1.45; } .touch #oath .now { margin: 0 0 6px; } .touch .vows { grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; } .touch .vows button { padding: 7px 9px; line-height: 1.4; } .touch .vows strong { font-size: 15px; } .touch #oath > .row { bottom: -10px; margin: 0 -14px -10px; padding: 6px 14px 10px; } .touch #oath .row button { min-height: 40px; padding: 6px 18px; } }
 
 /* 直式手機：說明表改成一列一項，誓約一欄 */
-@media (max-width: 560px) and (orientation: portrait) { .vows { grid-template-columns: 1fr; } #start table:not(details table) tr { display: grid; grid-template-columns: 4.6em 1fr; } #start table:not(details table) :is(table, tbody) { display: block; } }
+@media (max-width: 560px) and (orientation: portrait) { .vows { grid-template-columns: 1fr; } #help table:not(details table) tr { display: grid; grid-template-columns: 4.6em 1fr; } #help table:not(details table) :is(table, tbody) { display: block; } }
 /* 第十三劍舉起時四周暗下來，只留中間（boss/fx/thirteen-fx.mjs 控制深淺） */
 #dusk { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse 78% 62% at 50% 44%, rgba(5, 7, 13, 0) 30%, rgba(5, 7, 13, .84) 100%); } #dusk[hidden] { display: none; }
 /* 三人小隊：道具、單挑的倒數與破綻 */

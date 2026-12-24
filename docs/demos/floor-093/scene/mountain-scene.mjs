@@ -1,6 +1,6 @@
 // 櫻花山：渣堆、開滿櫻花的黑色山坡、礦口平台與主礦道。平面與高度在 mountain-map.mjs。
 import * as THREE from 'three';
-import { V, at, merge, limb, kit, canvas, instances, materials, cherries, auroraRiver, NOISE } from '../core/build.mjs';
+import { V, at, merge, limb, kit, canvas, instances, materials, cherries, auroraRiver, starDust, NOISE } from '../core/build.mjs';
 import { sin, cos, PI, min, max, abs, hypot, atan2, clamp, mix, smooth, lehmer, hash } from '../core/math.mjs';
 import {
   PEAK,
@@ -28,6 +28,8 @@ import {
   ceiling,
 } from './mountain-map.mjs';
 import { GOLEM } from '../field/golem.mjs';
+import { GL, LAMP } from '../core/look.mjs';
+import { quality } from '../core/env.mjs';
 
 export function buildMountain({ env, dawn = false }) {
   const scene = new THREE.Group();
@@ -53,7 +55,7 @@ export function buildMountain({ env, dawn = false }) {
       m,
       `{ vec3 wn = inverseTransformDirection(normal, viewMatrix), v = normalize(cameraPosition - vW); float up = smoothstep(.62, .93, wn.y), a = n2(vW.xz * .9 + vW.y * .7) * .5 + n2(vW.xz * 3.7 + vW.y * 2.9) * .3 + n2(vW.xz * 11. - vW.y * 9.) * .2, st = n2(vec2(vW.y * 1.7 + n2(vW.xz * .2) * 5., (vW.x + vW.z) * .12)), inside = ${inside ? '1.' : '0.'};
       diffuseColor.rgb *= .55 + a * .9 + (st - .5) * .5 * (1. - up); if (up > 0. && inside < .5) { vec3 petal = mix(vec3(.3, .17, .22), vec3(.3, .32, .38), smoothstep(.45, .75, n2(vW.xz * .16))); float lay = smoothstep(.36, .66, a * .55 + n2(vW.xz * .11 + 9.) * .45); diffuseColor.rgb = mix(diffuseColor.rgb, petal * (.4 + a * .8), up * lay * .8); } totalEmissiveRadiance += diffuseColor.rgb * inside * .16;
-      vec2 vp = vec2(vW.x * .5 + vW.y * .9, vW.z * .5 - vW.y * .6); float area = smoothstep(.52, .72, n2(vp * .4 + 3.)); if (area > 0.) { float q = abs(n2(vp + n2(vp * 3.) * .5) - .5), vein = smoothstep(.03, .0, q) * area * (1. - up * .8); if (vein > .001) vein *= smoothstep(.45, .8, n2(vp * 7.)); totalEmissiveRadiance += mix(vec3(.05, .5, .46), vec3(.2, .3, .7), n2(vW.xz * .1)) * vein * (.35 + .35 * inside) * (.7 + .3 * sin(uT * .7 + vW.x)); } if (inside < .5) totalEmissiveRadiance += mix(vec3(.05, .4, .32), vec3(.22, .16, .5), n2(vW.xz * .05 + uT * .04)) * (pow(1. - abs(dot(wn, v)), 3.) * .22 + up * .05) * uDim * (1. - inside); }`,
+      vec2 vp = vec2(vW.x * .5 + vW.y * .9, vW.z * .5 - vW.y * .6); float area = smoothstep(.52, .72, n2(vp * .4 + 3.)); if (area > 0.) { float q = abs(n2(vp + n2(vp * 3.) * .5) - .5), vein = smoothstep(.03, .0, q) * area * (1. - up * .8); if (vein > .001) vein *= smoothstep(.45, .8, n2(vp * 7.)); totalEmissiveRadiance += mix(vec3(.07, .34, .74), vec3(.2, .3, .7), n2(vW.xz * .1)) * vein * (.35 + .35 * inside) * (.7 + .3 * sin(uT * .7 + vW.x)); } if (inside < .5) totalEmissiveRadiance += mix(${GL.rimA}, ${GL.rimB}, n2(vW.xz * .05 + uT * .04)) * (pow(1. - abs(dot(wn, v)), 3.) * .22 + up * .05) * uDim * (1. - inside); }`,
       'w-rock' + (inside ? 'i' : ''),
     );
   };
@@ -446,7 +448,7 @@ export function buildMountain({ env, dawn = false }) {
   const steel = put(k.mesh(black, 'steel'));
   steel.frustumCulled = false;
   const crystal = new THREE.OctahedronGeometry(0.16).scale(1, 1.75, 1),
-    cyan = new THREE.MeshBasicMaterial({ color: dawn ? '#3c4a50' : '#9af3e6' });
+    cyan = new THREE.MeshBasicMaterial({ color: dawn ? LAMP.off : LAMP.core });
   put(
     instances(
       crystal,
@@ -598,7 +600,7 @@ export function buildMountain({ env, dawn = false }) {
 
   /* ---------- 光：最近的三盞燈、渣堆與倒出來的熱渣 ---------- */
   const pool = [0, 1, 2].map(() => {
-      const l = new THREE.PointLight('#8ff2e2', 0, 16, 1.7);
+      const l = new THREE.PointLight(LAMP.light, 0, 16, 1.7);
       put(l);
       return l;
     }),
@@ -650,6 +652,17 @@ export function buildMountain({ env, dawn = false }) {
     ),
     'rock-shadow',
   );
+  if (!dawn)
+    put(
+      starDust({
+        mats,
+        rnd,
+        wide: 80, power: 1.6,
+        count: quality.low ? 3200 : 7000,
+        clouds: quality.low ? 4 : 7,
+        path: t => [sin(t * 5 + 2) * 70 - 40, 190 - 50 * (t - 0.4) ** 2, 460 - t * 1150],
+      }),
+    );
   if (!dawn)
     put(
       auroraRiver({

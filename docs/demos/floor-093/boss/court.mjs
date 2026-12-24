@@ -6,7 +6,7 @@ import { createZone as make } from '../zones/court.mjs';
 // 規則與姿勢
 import { CFG, FINALE } from './rules/config.mjs';
 import { nextBar } from './rules/combat.mjs';
-import { heavy13, away } from './rules/finale.mjs';
+import { heavy13, away, ahead } from './rules/finale.mjs';
 import { turn, swat } from './poses/court-poses.mjs';
 
 // 接線：文字與聲音、事件、手感、鏡頭、地上的記號
@@ -220,8 +220,8 @@ export function createZone(ctx) {
     side: 0, lens: 0, near: 0, high: 0, up: 0, pole: 0, toHer: 0, her: 0,
     // 花瓣還要靜止幾秒、總共凍住了多少秒
     still: 0, lag: 0,
-    // 這一場已經說過或放過的：被動說明、斬斷主根、化為光片、最後一個音、咳嗽第幾聲、往劍上捲的第幾聲（4 是放完）、亮圈閃過的那一劍
-    told: false, cut: false, gone: false, final: false, coughs: 0, swirl: 4, glint: -1,
+    // 這一場已經說過或放過的：被動說明、斬斷主根、化為光片、最後一個音、咳嗽第幾聲、往劍上捲的第幾聲（5 是放完）、花開的第幾聲、亮圈閃過的那一劍
+    told: false, cut: false, gone: false, final: false, coughs: 0, swirl: 5, chime: 9, glint: -1,
   };
   const lunge = createLunge({ game }),
     ward = createWard({ game, cap }),
@@ -242,7 +242,7 @@ export function createZone(ctx) {
   });
   const { ON } = createEvents({
     path, game, xiii, sfx, S, flash, strikes, t, say, ctx, hud, me, cap, reform, sound, music, duel, ghosts, ring, items,
-    fire: scatter.fire, shards: scatter.shards,
+    fire: scatter.fire, shards: scatter.shards, queue,
   });
   const last = createLastAct({ add, cap, me, S, sfx, say, t, sound, music, sky, SKY, scatter, strikes, camera });
 
@@ -290,36 +290,60 @@ export function createZone(ctx) {
       );
   }
 
-  // 第十三劍舉起來的時候，花瓣一陣一陣往劍上捲：四聲，越來越高
+  // 第十三劍舉起來的時候，花瓣一陣一陣往劍上捲：四聲，越來越高；凝成一滴的時候，只剩一聲。
+  // 落劍之後，她背後的花一片一片打開，一片一個音。沒有人接，只開得出三個音
+  const CHIME = [1, 1.125, 1.265, 1.5, 1.685];
   function swirl(b) {
     const f = b.fin;
-    if (b.state !== 'finale' || f.phase !== 'raise') return;
-    while (S.swirl < 4 && f.t > 0.12 + S.swirl * 0.3) {
-      sfx('petal', { gain: 0.34 + S.swirl * 0.1, rate: 0.82 + S.swirl * 0.2 });
-      S.swirl++;
-    }
+    if (b.state !== 'finale') return;
+    if (f.phase === 'raise') {
+      while (S.swirl < 4 && f.t > 0.12 + S.swirl * 0.3) {
+        sfx('petal', { gain: 0.34 + S.swirl * 0.1, rate: 0.82 + S.swirl * 0.2 });
+        S.swirl++;
+      }
+      if (S.swirl === 4 && f.dur - f.t < 0.42) {
+        S.swirl++;
+        sfx('glint', { gain: 0.8, rate: 1.75 });
+      }
+    } else
+      while (S.chime < (f.phase === 'caught' ? 5 : f.phase === 'sheathe' ? 3 : 0) && f.t > 0.1 + S.chime * 0.13) {
+        sfx('glint', { gain: 0.34, rate: CHIME[S.chime] });
+        S.chime++;
+      }
   }
 
-  // 十三劍的亮圈：和前面一樣，貼上的那一刻就是彈反
+  // RING：圈在到位前幾秒開始出現；later：接在後面那兩劍的圈
+  const RING = 0.9,
+    later = cue
+      ? [1, 2].map(() =>
+          Object.assign(add(new THREE.Mesh(cue.geometry, cue.material.clone())), { renderOrder: 4, name: 'ring-later' }),
+        )
+      : [];
+  // 十三劍的亮圈：和前面一樣，貼上的那一刻就是彈反。快劍的圈一個套一個提前畫出來，最裡面、最亮的是下一個落下的
+  const ringOf = (m, n, left, dim) => {
+    const u = m.material.uniforms;
+    m.visible = true;
+    m.quaternion.copy(camera.quaternion);
+    u.uC.value.set(n === 13 ? '#ffffff' : heavy13(n) ? '#ff9f8c' : '#ffdf9e');
+    u.uR.value = 0.26 + max(0, left) * 1.8;
+    u.uHit.value = left <= 0 ? 1 : 0;
+    u.uA.value = smooth((RING - left) / 0.12) * dim;
+  };
   function ring13(b) {
-    const f = b.fin,
-      u = cue?.material.uniforms;
-    if (cue && b.state === 'finale' && b.target === 'player' && ['swords', 'raise'].includes(f.phase)) {
-      const left = f.dur - f.t - CFG.guard.cue;
-      if (left < 0.9) {
-        cap.bones.Head.getWorldPosition(cue.position);
-        cue.visible = true;
-        cue.quaternion.copy(camera.quaternion);
-        u.uC.value.set(f.phase === 'raise' ? '#ffffff' : heavy13(f.n + 1) ? '#ff9f8c' : '#ffdf9e');
-        u.uR.value = 0.26 + max(0, left) * 1.8;
-        u.uHit.value = left <= 0 ? 1 : 0;
-        u.uA.value = smooth((0.9 - left) / 0.12);
-        if (left <= 0 && S.glint !== f.id) {
+    const f = b.fin;
+    for (const m of later) m.visible = false;
+    if (cue && b.state === 'finale' && b.target === 'player') {
+      ahead(b, 1 + later.length).forEach(({ n, left }, i) => {
+        const to = left - CFG.guard.cue;
+        if (to >= RING) return;
+        if (!i) cap.bones.Head.getWorldPosition(cue.position);
+        ringOf(i ? later[i - 1] : cue, n, to, i ? 0.55 : 1);
+        if (!i && to <= 0 && S.glint !== f.id) {
           S.glint = f.id;
           sfx('glint', { gain: 0.7 });
         }
-      }
-    } else if (cue && S.tint !== b.state) u.uC.value.set('#ffdf9e');
+      });
+    } else if (cue && S.tint !== b.state) cue.material.uniforms.uC.value.set('#ffdf9e');
     // 離開十三劍，亮圈換回平常的顏色
     S.tint = b.state;
   }
@@ -448,7 +472,7 @@ export function createZone(ctx) {
     lunge.clear();
     Object.assign(S, {
       refused: -9, shut: -9, vow: false, final: false, still: 0, lag: 0, slow: 0, gone: false, cut: false, lens: 0, high: 0,
-      coughs: 0, glint: -1,
+      coughs: 0, chime: 9, glint: -1, hitch: null,
     });
     cap.root.visible = true;
     last.clear();
@@ -489,11 +513,26 @@ export function createZone(ctx) {
         const o = ctx.world.oath;
         return (
           // 正式 Demo 寫的倍率是電腦的上限；手機的上限低一截，照實際的寫，也註明是哪一種裝置
-          zone.report.replace(/（倍率 [\d.]+）/, `（倍率 ${ctx.sharp().toFixed(2)}）`) +
+          zone.report
+            .replace(/（倍率 [\d.]+）/, `（倍率 ${ctx.sharp().toFixed(2)}）`)
+            // 正式 Demo 的對照表沒有「使用道具」
+            .replace(/undefined (?=\d)/g, '使用道具 ') +
           '\n' +
+          (S.hitch ? `最久那一格：${Math.round(S.hitch.ms)} ms，開打 ${S.hitch.at.toFixed(0)} 秒，她在${S.hitch.what}\n` : '') +
           `裝置：${phone ? '手機' : '電腦'} ${innerWidth}×${innerHeight}；減少閃爍：${flash.calm ? '開' : '關'}\n` +
           (o.id ? `誓約：${ctx.t('oath.' + o.id)}（${o.broken ? '違誓' : '守住'}）` : '誓約：沒有立誓')
         );
+      },
+      // 記下最久那一格掉在哪裡：真機第 7 場有一次 248 ms，查不出是哪一刻
+      slow(ms, cost, parts) {
+        const g = zone.game;
+        if (g && ms > (S.hitch?.ms ?? 0))
+          S.hitch = { ms, at: g.time, what: `「${CFG.moves[g.boss.move]?.name ?? '沒有出招'}」（${g.boss.state}）` };
+        zone.slow(ms, cost, parts);
+      },
+      // 手機手勢讀的是最先落下的那一個圈。場上同時有好幾個圈，不能讓外面自己去找
+      get cue() {
+        return cue;
       },
       get opening() {
         return opening.on;
@@ -522,6 +561,7 @@ export function createZone(ctx) {
         me.hero?.outline(S.outline);
         eyes(dt, raw);
         keepRing();
+        for (const m of later) if (cue) m.position.copy(cue.position);
         if (weight.dip) {
           camera.position.y += weight.dip;
           camera.updateMatrixWorld();
@@ -575,6 +615,7 @@ export function createZone(ctx) {
         },
       },
       dispose() {
+        for (const m of later) m.material.dispose();
         opening.dispose();
         arts.dispose();
         anti.dispose();

@@ -20,6 +20,9 @@ export const SHAPES = [
   { id: 'east', x0: 25, x1: 100, z0: 320 - LANE, z1: 320 + LANE },
   { id: 'eastNorth', x0: 90, x1: 100, z0: 214, z1: 325 },
   { id: 'grave', x: 95, z: 198, r: 22 },
+  { id: 'hall', x: -29, z: 266, r: 11.5 }, // 暖廳前庭：彩窗正前方
+  { id: 'hallLane', x0: -31, x1: -22, z0: 274, z1: 307 },
+  { id: 'hallDoor', x0: -20.6, x1: -5, z0: 219.6, z1: 226.4 },
   { id: 'ramp', x0: 5, x1: 34, z0: 494, z1: 500, y: x => LOOK * Math.min(1, Math.max(0, (x - 8) / 25)) },
   { id: 'lookout', x0: 33, x1: 64, z0: 494, z1: 511, y: () => LOOK },
 ];
@@ -40,6 +43,7 @@ for (let z = 286, i = 0; z > 138; z -= 18, i++) LAMPS.push([i % 2 ? 5.4 : -5.4, 
 for (let x = -44, i = 0; x > -104; x -= 18, i++) LAMPS.push([x, i % 2 ? 324.4 : 315.6]);
 for (let x = 44, i = 0; x < 88; x += 18, i++) LAMPS.push([x, i % 2 ? 324.4 : 315.6]);
 for (let z = 300, i = 0; z > 222; z -= 18, i++) LAMPS.push([i % 2 ? 99.4 : 90.6, z]);
+LAMPS.push([-38.5, 261], [-19.6, 261], [-31.4, 282], [-21.6, 292], [-18.4, 219.9], [-18.4, 226.1]);
 for (let i = 0; i < 8; i++) {
   const a = ((i + 0.5) / 8) * Math.PI * 2;
   LAMPS.push([Math.cos(a) * 24, 320 + Math.sin(a) * 24]);
@@ -58,6 +62,8 @@ export const BLOCKS = [
   [-17, 303, 0.7],
   [17, 303, 0.7],
   [95, 190, 0.7],
+  [-38.5, 270, 0.7],
+  [-19.4, 268.5, 0.7],
 ];
 export const TREES = [
   [-17, 337, 1.15],
@@ -65,9 +71,14 @@ export const TREES = [
   [-17, 303, 1.1],
   [17, 303, 1.15],
   [95, 190, 1.35],
+  [-38.5, 270, 1.25],
+  [-19.4, 268.5, 1.1],
 ];
 export const PLACES = [
   ['landing', 'w.stairs'],
+  ['hall', 'w.hall'],
+  ['hallLane', 'w.hall'],
+  ['hallDoor', 'w.hall'],
   ['southGate', 'w.southGate'],
   ['ramp', 'w.lookout'],
   ['lookout', 'w.lookout'],

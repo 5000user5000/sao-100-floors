@@ -75,10 +75,10 @@ export function createLens({ game, S, camera, anti, at, spot }) {
       S.near =
         (S.near || 0) +
         ((b.state === 'finale' && !['still', 'caught'].includes(b.fin.phase) ? 1 : 0) - (S.near || 0)) * ease(3, dt);
-      S.high =
-        (S.high || 0) +
-        ((b.state === 'finale' && b.fin.phase === 'raise' ? 1 : 0) - (S.high || 0)) *
-          ease(b.state === 'finale' && b.fin.phase === 'raise' ? 4.5 : 3, dt);
+      // 落劍之後再看一會：她背後的花開了才回到平常（fx/last-drop.mjs）
+      const f13 = b.state === 'finale' ? b.fin : null,
+        lift = f13?.phase === 'raise' ? 1 : (f13?.phase === 'caught' && f13.t < 1.6) || f13?.phase === 'sheathe' ? 0.55 : 0;
+      S.high = (S.high || 0) + (lift - (S.high || 0)) * ease(lift === 1 ? 4.5 : 3, dt);
       const up = S.high,
         back = (tall ? 4.1 : 2.3) - S.near * (tall ? 0.55 : 0.2) - S.kick * 0.22 + up * (tall ? 1 : 1.5),
         side = (tall ? 1 : 2.15) - S.near * (tall ? -0.12 : 0.25);
