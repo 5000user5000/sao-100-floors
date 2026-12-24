@@ -45,6 +45,7 @@ export function curvedLane(root, b) {
   const blocks = paint('paving', 3.71, 0.85, 0.018, { nx: 10, ny: 14, depth: 0.144 });
   const cobble = paint('masonry', 1.24, 0.84, 0.013, { depth: 0.128 });
   const stoneProgram = cobble.onBeforeCompile;
+  cobble.customProgramCacheKey = () => 'lane-cobble';
   cobble.onBeforeCompile = (shader) => {
     stoneProgram(shader);
     shader.fragmentShader = shader.fragmentShader.replace(

@@ -1,0 +1,22 @@
+{
+  "demo": "docs/demos/floor-043/index.html",
+  "paths": ["docs/demos/floor-043", "docs/demos/floor-041/three.module.min.js"],
+  "query": "quality=high",
+  "ready": "document.getElementById('loading')?.hidden && !window.floor43?.pending",
+  "shot_css": "body > *:not(canvas) { visibility: hidden !important }",
+  "goals": { "gpu_ms": 22, "load_s": 5, "draw_calls": 120, "triangles": 1200000 },
+  "views": [
+    { "name": "F01", "title": "淺藍花海", "move": "d" },
+    { "name": "F06", "title": "淺紫花海", "move": "d" },
+    { "name": "F07", "title": "淺白花谷", "move": "d" },
+    { "name": "F08", "title": "淺橙花海", "move": "d" },
+    { "name": "F09", "title": "粉色花海", "move": "d" },
+    { "name": "W01", "title": "金境", "move": "d" },
+    { "name": "W02", "title": "水境", "move": "d" },
+    { "name": "W03", "title": "木境", "move": "d" },
+    { "name": "W04", "title": "火境", "move": "d" },
+    { "name": "W05", "title": "土境", "move": "d" },
+    { "name": "C01", "title": "轉移門廣場", "move": "d", "wait_event": "floor43-props-ready", "wait_count": 4 },
+    { "name": "S01", "title": "望塔街", "move": "d", "wait_event": "floor43-props-ready", "wait_count": 4 }
+  ]
+}

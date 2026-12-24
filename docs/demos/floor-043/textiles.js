@@ -1,8 +1,8 @@
+import { shared } from './chance.js';
 import {
   T,
   pi,
   tau,
-  random,
   sin,
   cos,
   mesh,
@@ -17,7 +17,7 @@ import {
 } from './kit.js';
 import { brass, bronze, sphere } from './artisan.js';
 
-const rand = random(3821);
+const rand = shared('textiles', 3821);
 const copperMap = canvas(512, (c, n) => {
   c.fillStyle = '#cc8a60';
   c.fillRect(0, 0, n, n);

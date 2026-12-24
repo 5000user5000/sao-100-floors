@@ -2,101 +2,8 @@ import { Batch, T, random, sin, cos, mesh } from './kit.js';
 import { tower } from './layout.js';
 import { noise, time, vertexShader } from './sky.js';
 
-// 水滴在三角區的參數網格內追蹤。下坡攜砂，坡度減緩後把沉積分給四個鄰點。
-export function runoff(pos, rgb, nx, ny, gold) {
-  const row = nx + 1,
-    n = row * (ny + 1),
-    rng = random(gold ? 427 : 621);
-  const h = new Float32Array(n),
-    mask = new Float32Array(n),
-    water = new Float32Array(n);
-  const smooth = T.MathUtils.smoothstep;
-  for (let k = 0; k < n; k++) {
-    h[k] = pos[3 * k + 1];
-    const x = pos[3 * k],
-      z = pos[3 * k + 2];
-    mask[k] =
-      smooth(Math.min(k % row, nx - (k % row), k / row, ny - k / row), 2, 10) *
-      smooth(Math.hypot(x, z + tower), 56, 112);
-  }
-  function sample(x, y) {
-    const i = Math.floor(x),
-      j = Math.floor(y),
-      a = x - i,
-      b = y - j,
-      k = i + row * j;
-    const u = h[k],
-      v = h[k + 1],
-      s = h[k + row],
-      t = h[k + row + 1];
-    return {
-      k,
-      a,
-      b,
-      level: (u * (1 - a) + v * a) * (1 - b) + (s * (1 - a) + t * a) * b,
-      gx: (v - u) * (1 - b) + (t - s) * b,
-      gy: (s - u) * (1 - a) + (t - v) * a,
-    };
-  }
-  function store({ k, a, b }, d) {
-    h[k] += d * (1 - a) * (1 - b);
-    h[k + 1] += d * a * (1 - b);
-    h[k + row] += d * (1 - a) * b;
-    h[k + row + 1] += d * a * b;
-  }
-  for (let j = 0; j < n * 0.46; j++) {
-    let x = 3 + rng() * (nx - 6),
-      z = 3 + rng() * (ny - 6),
-      cell = sample(x, z),
-      dx = 0,
-      dz = 0,
-      v = 1,
-      w = 1,
-      silt = 0;
-    for (let t = 0; t < 34; t++) {
-      const { k, gx, gy, level } = cell;
-      if (mask[k] === 0) break;
-      const scale = Math.max(0.32, 1 - z / ny);
-      dx = 0.4 * dx - (0.6 * gx) / scale;
-      dz = 0.4 * dz - 0.6 * gy;
-      const l = Math.hypot(dx, dz);
-      if (l < 0.0001) break;
-      dx /= l;
-      dz /= l;
-      x += dx;
-      z += dz;
-      if (x < 2 || x >= nx - 2 || z < 2 || z >= ny - 2) break;
-      const next = sample(x, z),
-        drop = level - next.level,
-        cap = Math.min(9, Math.max(0.02, drop) * v * w * 0.38);
-      if (drop < 0 || silt > cap) {
-        const amount = (drop < 0 ? Math.min(-drop, silt) : 0.39 * (silt - cap)) * mask[k];
-        store(cell, amount);
-        silt -= amount;
-      } else {
-        const amount = Math.min(drop, (cap - silt) * (gold ? 0.19 : 0.28), 0.85) * mask[k];
-        h[k] -= amount * 0.52;
-        for (const d of [-1, 1, -row, row]) h[k + d] -= amount * 0.12;
-        silt += amount;
-      }
-      water[k] += w;
-      v = Math.sqrt(Math.max(0.02, Math.min(36, v * v + drop * 0.63)));
-      w *= 0.958;
-      cell = next;
-    }
-  }
-  for (let k = 0; k < n; k++) {
-    if (!mask[k]) continue;
-    const delta = h[k] - pos[k * 3 + 1],
-      f = mask[k];
-    const stain = f * (Math.min(0.33, Math.log1p(water[k]) * 0.083) + 0.09 * Math.tanh(-delta));
-    pos[k * 3 + 1] += f * delta;
-    rgb[k * 3] *= 1 - stain;
-    rgb[k * 3 + 1] *= 1 - stain * 1.14;
-    rgb[k * 3 + 2] *= 1 - stain * 0.53;
-  }
-}
-// 迎風面多層沙幕，遠層比近層高。俯視時淡出以露出地貌。
+// 迎風面多層沙幕，遠層比近層高。俯視時淡出以露出地貌，
+// 人在其中時近處散開，看得見後方的天門。
 export function sandFront(g) {
   for (let k = 0; k < 4; k++) {
     const mat = new T.ShaderMaterial({
@@ -108,6 +15,9 @@ export function sandFront(g) {
       fragmentShader: `varying vec2 coord;varying vec3 world;uniform float time,layer;
  ${noise}
  void main(){
+ float away=length(cameraPosition-world);
+ float fade=mix(smoothstep(9.,135.,away),smoothstep(90.,430.,away),smoothstep(1200.,1360.,length(cameraPosition.xz)));
+ if(fade<.004)discard;
  vec2 uv=coord;uv.x+=layer*.42-time*.002;
  vec2 st=uv*vec2(11.,3.3);
  float fold=fbm(st+vec2(0.,time*.038));
@@ -119,7 +29,7 @@ export function sandFront(g) {
  vec3 c=mix(vec3(.115,.049,.021),vec3(1.,.55,.24),k);
  c=mix(c,vec3(.81,.52,.33),.52*(1.-smoothstep(.14,.52,uv.y)));
  float edge=smoothstep(.0,.17,min(coord.x,1.-coord.x));
- gl_FragColor=vec4(c,(1.-rim)*edge*(.45+.13*layer)*(1.-smoothstep(151.,530.,cameraPosition.y))*smoothstep(9.,135.,length(cameraPosition-world)));
+ gl_FragColor=vec4(c,(1.-rim)*edge*(.45+.13*layer)*(1.-smoothstep(151.,530.,cameraPosition.y))*fade);
  }`,
     });
     const curtain = mesh(

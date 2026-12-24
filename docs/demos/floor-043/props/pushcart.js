@@ -23,9 +23,17 @@ export function createMarketPushcart(options = {}) {
   };
 
   // 值噪声与分形布朗运动 (FBM)，用于生成细腻自然的木纹、铜锈与岩石微孔
+  // 相鄰像素反覆查詢同一格點，記住最近的結果，不必每次重算三角函數。
+  const memoX = new Float64Array(4096).fill(NaN),
+    memoY = new Float64Array(4096),
+    memo = new Float64Array(4096);
   const hash2D = (x, y) => {
+    const slot = (Math.imul(x, 73) + Math.imul(y, 1619)) & 4095;
+    if (memoX[slot] === x && memoY[slot] === y) return memo[slot];
     const n = Math.sin(x * 127.1 + y * 311.7 + seed * 17.3) * 43758.5453123;
-    return n - Math.floor(n);
+    memoX[slot] = x;
+    memoY[slot] = y;
+    return (memo[slot] = n - Math.floor(n));
   };
   const noise2D = (x, y) => {
     const ix = Math.floor(x);

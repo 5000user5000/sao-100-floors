@@ -18,7 +18,17 @@ import {
   recipes,
 } from './field-plan.js';
 import { clock, slots, patches, revision } from './field-events.js';
-import { breeze, flow, currentGLSL, currents } from './petal-drift.js';
+import {
+  breeze,
+  flow,
+  currentGLSL,
+  swellGLSL,
+  bands,
+  gusts,
+  vec,
+  tide,
+  currents,
+} from './petal-drift.js';
 export { fields };
 export const fieldEye = { value: new T.Vector3() };
 const palette = species.map((q) => q[1]);
@@ -52,7 +62,9 @@ export function material(i, shadow = false, realm = -1) {
     });
     s.vertexShader =
       currentGLSL +
+      swellGLSL +
       `
+ float windAt(vec2 p){return current(p)${realm < 0 ? `+1.15*swell(p,${vec(gusts[i])})` : ''};}
  attribute vec4 plot,gene;
  attribute vec3 hurt,organ;
  uniform vec3 hue,fieldEye,baseHue,paleHue,deepHue;
@@ -66,7 +78,8 @@ export function material(i, shadow = false, realm = -1) {
           `
  #include <beginnormal_vertex>
  objectNormal.xz=turn(gene.x*6.283185)*objectNormal.xz;
- vec2 deflection=vec2(.89,-.456)*current(plot.xz)*(.105+.118*gene.z)+vec2((gene.z-.5)*.39,(gene.x-.5)*.33);
+ float blowing=windAt(plot.xz);
+ vec2 deflection=vec2(.89,-.456)*blowing*(.105+.118*gene.z)+vec2((gene.z-.5)*.39,(gene.x-.5)*.33);
  objectNormal.xz+=objectNormal.y*deflection*clamp(position.y*1.5,0.,1.);
  objectNormal.y-=dot(objectNormal.xz,deflection)*.46;
  `,
@@ -82,7 +95,7 @@ export function material(i, shadow = false, realm = -1) {
  float h0=${species[i][5].toFixed(3)};
  float head=step(.9,organ.z);
  float f=clamp(position.y/h0,0.,1.);
- float pressure=current(w);
+ float pressure=${shadow ? 'windAt(w)' : 'blowing'};
  float age=gardenTime-hurt.x;
  float ratio=age/max(.001,abs(hurt.y));
  float crush=0.,loss=0.,spring=0.;
@@ -137,7 +150,7 @@ export function material(i, shadow = false, realm = -1) {
  float tissue=1.-step(.1,abs(organ.z-1.));
  vec3 foliage=vec3(.71+.51*gene.w,.78+.32*gene.z,.7+.34*gene.y);
  vColor.rgb*=mix(mix(foliage,vec3(1.),head),pigment/max(baseHue,vec3(.016)),tissue);
- vColor.rgb*=.91+.107*pressure*head;
+ vColor.rgb*=.91+.107*${realm < 0 ? 'min(pressure,1.5)' : 'pressure'}*head;
  vColor.rgb=mix(vColor.rgb,vec3(.11,.082,.019),crush*.56);
  crown=vec2(f,pressure);
  `
@@ -157,13 +170,27 @@ export function material(i, shadow = false, realm = -1) {
  float line=(u*(.88+.12*v)+.027*sin(v*7.+u*11.))*${i === 2 ? '14.' : '25.'};
  float resolve=1.-smoothstep(.65,3.15,fwidth(line));
  if(tissue>.5){
-  float stripe=pow(.5+.5*cos(line),6.);
-  float side=pow(.5+.5*cos(line*2.33+v*13.),4.);
-  float edges=smoothstep(.84,1.,v)+smoothstep(.85,1.,abs(u));
-  outgoingLight*=.91+closeUp*resolve*(.047*sin(line)-.19*stripe-.073*side+.11*edges);
+  // 脈紋只在五米內看得到，遠處的花瓣不必算。
+  float vein=0.;
+  if(closeUp*resolve>0.){
+   float stripe=pow(.5+.5*cos(line),6.);
+   float side=pow(.5+.5*cos(line*2.33+v*13.),4.);
+   float edges=smoothstep(.84,1.,v)+smoothstep(.85,1.,abs(u));
+   vein=closeUp*resolve*(.047*sin(line)-.19*stripe-.073*side+.11*edges);
+  }
+  outgoingLight*=.91+vein;
   outgoingLight+=diffuseColor.rgb*(${realm === 3 ? '1.08' : realm === 1 ? '.39' : '.147'}+.31*rim+.067*crown.y);
   outgoingLight+=vec3(.117,.081,.043)*closeUp*rim*rim;
   outgoingLight*=mix(vec3(${i === 3 ? '.54,.22,.09' : '.96,.81,.65'}),vec3(1.),smoothstep(.0,.55,v));
+  #if NUM_DIR_LIGHTS > 0
+  // 朝太陽看時，光從花瓣背面透過來，瓣尖比花心薄，透得更亮。
+  vec3 sunward=directionalLights[0].direction;
+  float behind=.35-dot(normal,sunward);
+  if(behind>0.){
+   float against=.5-.5*dot(normalize(vViewPosition),sunward);
+   outgoingLight+=diffuseColor.rgb*sqrt(max(diffuseColor.rgb,vec3(0.)))*directionalLights[0].color*((.05+.19*against*against*against)*min(behind,1.)*(.35+.65*v));
+  }
+  #endif
  }else if(petal.z<.2){
   float midrib=1.-smoothstep(.015,.102,abs(u));
   outgoingLight+=diffuseColor.rgb*(.15+.19*rim+.17*midrib*closeUp);
@@ -178,10 +205,12 @@ export function material(i, shadow = false, realm = -1) {
 function tuft(i) {
   const pos = [],
     colors = [],
+    petals = [],
     idx = [],
     rng = random(239 + i);
   function pt(x, y, z, c, gain) {
     pos.push(x, y, z);
+    petals.push(c === palette[i] ? 1 : 0);
     colors.push(...new T.Color(c).multiplyScalar(gain).toArray());
     return pos.length / 3 - 1;
   }
@@ -212,15 +241,28 @@ function tuft(i) {
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  geo.setAttribute('petal', new T.Float32BufferAttribute(petals, 1));
   geo.setIndex(idx);
   geo.computeVertexNormals();
   return geo;
 }
 
 const masses = fields.map((_, i) => tuft(i));
+const look = {
+  gustShape: { value: new T.Vector4() },
+  toPale: { value: new T.Color() },
+  toDeep: { value: new T.Color() },
+};
+function dress(i) {
+  const [hue, pale, deep] = species[i].slice(1, 4).map((c) => new T.Color(c));
+  const ratio = (c) => [c.r / hue.r, c.g / hue.g, c.b / hue.b];
+  look.gustShape.value.fromArray(gusts[i]);
+  look.toPale.value.fromArray(ratio(pale));
+  look.toDeep.value.fromArray(ratio(deep));
+}
 const stems = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
 stems.onBeforeCompile = (s) => {
-  Object.assign(s.uniforms, {
+  Object.assign(s.uniforms, look, {
     gardenTime: clock,
     breeze,
     flow,
@@ -229,21 +271,47 @@ stems.onBeforeCompile = (s) => {
   });
   s.vertexShader =
     currentGLSL +
+    swellGLSL +
     `uniform sampler2D soilMark;uniform vec2 scuffOrigin;
+ uniform vec4 gustShape;uniform vec3 toPale,toDeep;attribute float zone;
+ attribute float petal;varying float vPetal;
  ` +
-    s.vertexShader.replace(
+    // 中景花叢是細小的面片，按各自朝向受光會有一半發黑。改以地面朝上的方向受光。
+    s.vertexShader
+      .replace(
+        '#include <beginnormal_vertex>',
+        'vec3 objectNormal=normalize(vec3(normal.x*.3,1.,normal.z*.3));',
+      )
+      .replace(
       '#include <begin_vertex>',
       `
  #include <begin_vertex>
+ vPetal=petal;
  vec2 w=instanceMatrix[3].xz;
  float d=length((modelMatrix*instanceMatrix[3]).xyz-cameraPosition);
  float cover=smoothstep(10.,21.,d)*(1.-smoothstep(41.,80.,d));
  vec2 uv=(vec2(w.x,-w.y)-scuffOrigin)/64.+.5;
  if(d<35.&&max(abs(uv.x-.5),abs(uv.y-.5))<.5)cover*=1.-texture2D(soilMark,uv).r;
  transformed.y=position.y*cover-.19*(1.-cover);
- transformed.xz+=cover*position.y*vec2(.21,-.107)*current(w+position.xz);
+ float gust=swell(w,gustShape);
+ transformed.xz+=cover*position.y*vec2(.21,-.107)*(current(w+position.xz)+1.15*gust);
+ vColor.rgb*=mix(vec3(1.),mix(vec3(1.),zone>0.?toPale:toDeep,.62*abs(zone)),petal)*(1.+.2*(gust-.31*gustShape.z*min(1.5,breeze)));
  `,
     );
+  s.fragmentShader =
+    'varying float vPetal;\n' +
+    s.fragmentShader
+      .replace(
+        '#include <normal_fragment_begin>',
+        'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;',
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+ // 與近景花瓣相同的透光量，兩段交接處顏色才接得上。
+ outgoingLight+=diffuseColor.rgb*vPetal*.147;
+ #include <opaque_fragment>`,
+      );
 };
 const farLeaves = new T.PlaneGeometry(1, 1, 2, 2);
 function landmark(i, parent) {
@@ -528,6 +596,12 @@ function fringe(parent) {
         mesh.dispose();
         parent.remove(mesh);
       }
+      dress(i);
+      if (!masses[i].attributes.zone)
+        masses[i].setAttribute(
+          'zone',
+          new T.InstancedBufferAttribute(new Float32Array(8500), 1).setUsage(T.DynamicDrawUsage),
+        );
       mesh = new T.InstancedMesh(masses[i], stems, 8500);
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
@@ -560,11 +634,17 @@ function fringe(parent) {
         tmp.scale.set(size, (0.91 + 0.18 * mass + 0.16 * chance) * recipes[i].height, size);
         tmp.updateMatrix();
         mesh.setMatrixAt(n, tmp.matrix);
-        mesh.setColorAt(n++, color.setRGB(0.94 + 0.21 * mass, 0.92 + 0.12 * mass, 0.92 - 0.16 * mass));
+        mesh.geometry.attributes.zone.array[n] = tide(i, px, -pr);
+        mesh.setColorAt(
+          n++,
+          i === 1
+            ? color.setRGB(0.84 + 0.14 * mass, 0.94 + 0.1 * mass, 1.04)
+            : color.setRGB(0.94 + 0.21 * mass, 0.92 + 0.12 * mass, 0.92 - 0.16 * mass),
+        );
       }
     mesh.count = n;
     if (n)
-      for (const a of [mesh.instanceMatrix, mesh.instanceColor]) {
+      for (const a of [mesh.instanceMatrix, mesh.instanceColor, mesh.geometry.attributes.zone]) {
         a.clearUpdateRanges();
         a.addUpdateRange(0, n * a.itemSize);
         a.needsUpdate = true;
@@ -603,6 +683,7 @@ export function meadows(scene) {
         const p = {};
         if (!sample(i, a, d, p)) continue;
         p.h = soil(i, p.x, p.r);
+        p.tone = Math.max(0, Math.min(255, p.tone + 69 * tide(i, p.x, -p.r)));
         cells.push(p);
       }
     if (tiles.size >= 240) tiles.delete(tiles.keys().next().value);

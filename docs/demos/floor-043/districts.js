@@ -60,13 +60,17 @@ export function streetStone(i) {
   if (variants.has(i)) return variants.get(i);
   const mat = pavement.clone();
   mat.color.set(stoneTints[i]);
-  mat.customProgramCacheKey = () => 'avenue' + i;
+  // 五條大街只差幾個數字，以參數傳入，共用一份著色器。
+  mat.customProgramCacheKey = () => 'avenue';
   mat.onBeforeCompile = (shader) => {
     pavement.onBeforeCompile(shader);
-    shader.vertexShader = shader.vertexShader.replace(
+    shader.uniforms.avenue = {
+      value: new T.Vector4(31.711 * i, i * 14.87, 0.82 + i * 0.095, 1.18 - i * 0.071),
+    };
+    shader.vertexShader = 'uniform vec4 avenue;\n' + shader.vertexShader.replace(
       'vMapUv=vBumpMapUv=',
       `
- uvM+=vec2(0.,${(31.711 * i).toFixed(3)});
+ uvM+=vec2(0.,avenue.x);
  vMapUv=vBumpMapUv=`,
     );
     shader.fragmentShader = shader.fragmentShader
@@ -76,8 +80,8 @@ export function streetStone(i) {
  vec2 coord=vMapUv;
  float margin=abs(coord.x*7.42);
  float sector=floor(coord.y*.41);
- float h=fract(sin(sector*45.47+${(i * 14.87).toFixed(3)})*381.9);
- vec2 slab=coord*vec2(${(0.82 + i * 0.095).toFixed(2)},${(1.18 - i * 0.071).toFixed(2)});
+ float h=fract(sin(sector*45.47+avenue.y)*381.9);
+ vec2 slab=coord*avenue.zw;
  if(margin>15.45)slab=vec2(-coord.y,coord.x)*vec2(1.67,1.49);
  else if(margin<2.25)slab=mat2(.707,.707,-.707,.707)*coord*1.12;
  else if(h>.5)slab=slab.yx;
@@ -94,7 +98,7 @@ export function streetStone(i) {
       T.ShaderChunk.bumpmap_pars_fragment.replaceAll('vBumpMapUv', 'streetUV'),
     );
     shader.fragmentShader =
-      'vec2 streetUV;\n' + shader.fragmentShader.replace('vec3 dust=', 'streetUV=slab;vec3 dust=');
+      'vec2 streetUV;uniform vec4 avenue;\n' + shader.fragmentShader.replace('vec3 dust=', 'streetUV=slab;vec3 dust=');
   };
   variants.set(i, mat);
   return mat;

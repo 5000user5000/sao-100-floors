@@ -1,13 +1,13 @@
 import * as T from '../floor-041/three.module.min.js';
 export { T };
+import { random, shared } from './chance.js';
+export { random };
+import { inFront } from './front.js';
 export const pi = Math.PI,
   tau = pi * 2,
   sin = Math.sin,
   cos = Math.cos;
-export function random(seed) {
-  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-}
-const rand = random(43);
+const rand = shared('kit', 43);
 export function canvas(n, paint) {
   const c = document.createElement('canvas');
   c.width = c.height = n;
@@ -75,8 +75,10 @@ export function surface(type, size, metalness = 0, roughness = 0.82) {
   });
   const mat = new T.MeshStandardMaterial({ map, metalness, roughness, bumpMap: map, bumpScale: 0.14 });
   // 實例縮放後仍用公尺計算磚縫。
+  // 尺寸以參數傳入，各種表面共用一份著色器，不必逐種編譯。
   mat.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace(
+    s.uniforms.tileSpan = { value: size };
+    s.vertexShader = 'uniform float tileSpan;\n' + s.vertexShader.replace(
       '#include <uv_vertex>',
       `
     #include <uv_vertex>
@@ -87,10 +89,10 @@ export function surface(type, size, metalness = 0, roughness = 0.82) {
       n=mat3(instanceMatrix)*n;
     #endif
     vec2 uvM=abs(n.y)>max(abs(n.x),abs(n.z))?p.xz:abs(n.x)>abs(n.z)?p.zy:p.xy;
-    vMapUv=vBumpMapUv=uvM/${size.toFixed(3)};`,
+    vMapUv=vBumpMapUv=uvM/tileSpan;`,
     );
   };
-  mat.customProgramCacheKey = () => type + size;
+  mat.customProgramCacheKey = () => 'floor43-surface';
   return mat;
 }
 export const stone = surface('stone', 10),
@@ -155,8 +157,9 @@ export class Batch {
         m.setColorAt(i, tmp.set(color));
       });
       m.receiveShadow = true;
-      m.castShadow = shadow && mat !== lit;
+      m.castShadow = shadow && mat !== lit && !mat.userData.glow;
       parent.add(m);
+      if (mat.userData.layered) inFront(m);
     }
     this.data.clear();
   }

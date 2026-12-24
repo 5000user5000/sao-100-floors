@@ -19,7 +19,7 @@ import {
 } from './kit.js';
 import { bronze, brass } from './artisan.js';
 import { step, gate, R } from './layout.js';
-import { noise } from './sky.js';
+import { swiftNoise } from './sky.js';
 import { crown, green, spray, barkMap } from './grove.js';
 
 // 石層由世界座標取樣，陡坡不依賴展平 UV。
@@ -30,6 +30,7 @@ export function strata(i, instanced = false) {
     metalness: i === 0 ? 0.4 : 0,
     side: T.DoubleSide,
   });
+  m.userData.layered = instanced;
   if (i === 2 && instanced) {
     m.bumpMap = barkMap;
     m.bumpScale = 0.23;
@@ -54,7 +55,7 @@ export function strata(i, instanced = false) {
       );
     s.fragmentShader =
       'varying vec3 strataPos;\n' +
-      noise +
+      swiftNoise +
       s.fragmentShader
         .replace(
           '#include <color_fragment>',
