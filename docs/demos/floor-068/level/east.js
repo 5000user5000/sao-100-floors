@@ -1,6 +1,7 @@
 // The east side: the foundling court, a street filled to its eaves with ash, and the White Tower · MIT · AI-assisted · @5000user5000
 import { house, chimney, lampPost, rungs, lanternAt, wallLamp, candles, brazier, arcade, banner, pinnacle, drumWall, helixRail, gable, tone, seeded, TAU, sin, cos, PI, mix, hypot, atan2, clamp } from './shapes.js';
 import { ripple } from './plan.js';
+const ALLEY = 0.54; // One step above the footing of the tower. Any higher, and there is no way back up from there.
 
 export const COURT = 5, ASH = 9.2;
 export const white = { x: 46, z: -36, r: 9, gate: 15, top: 42 };
@@ -130,7 +131,7 @@ export function ashAt(x, z) {
 }
 function ridge(b) {
   b.zone('ridge', { name: ['屋脊街', 'Ridge Street'], r: [56, -28, 101, 27], y: [7.5, 22] });
-  b.dunes([68, -26.6, 100.4, 26.4], ashAt, { step: 1.25, m: 'ash', c: 0xc6c6cc }); b.dunes([65.7, -20.6, 68, -3.9], ashAt, { step: 1.15, m: 'ash', c: 0xc6c6cc }); b.floor([44, -28.4, 70, -16.8], 0.6, 'cobble', { c: 0xb6b4b8, t: 1.8 });
+  b.dunes([68, -26.6, 100.4, 26.4], ashAt, { step: 1.25, m: 'ash', c: 0xc6c6cc }); b.dunes([65.7, -20.6, 68, -3.9], ashAt, { step: 1.15, m: 'ash', c: 0xc6c6cc }); b.floor([44, -28.4, 70, -16.8], ALLEY, 'cobble', { c: 0xb6b4b8, t: 1.8 });
   for (const k of roofs) buried(b, k);
   // Around the edge the fronts of taller houses still stand, with nothing behind them.
   const shell = (p, q, h, seed, skip = []) => { const rnd = seeded(seed), len = hypot(q[0] - p[0], q[1] - p[1]), n = Math.floor(len / 2.6); b.wall(p, q, ASH - 1.6, h + 1.6, rnd() < 0.5 ? 'brick' : 'plaster', { t: 0.6, c: [tone.lime, 0xb9b2aa][seed % 2], top: Array.from({ length: n + 1 }, (_, i) => [len * i / n, h + 1.6 - rnd() * 3.4]), holes: Array.from({ length: n }, (_, i) => skip.includes(i) || rnd() < 0.2 ? null : { at: len * (i + 0.5) / n, w: 1.1, h: 1.7, sill: 2.1, flat: true, shut: true, frameM: 'timber', frameC: tone.wood, bars: rnd() < 0.3 }).filter(Boolean) }); };
@@ -149,7 +150,7 @@ function ridge(b) {
   b.site('watch', 65, 15, -23.6);
   // Whoever slips off the edge here may live. There are rungs back up, and a lamp to find them by.
   b.wall([65.92, -20.5], [65.92, -16.9], 0.6, ASH - 0.8, 'brick', { t: 0.3, c: tone.lime, solid: false }); b.block(65.92, 0.6, -18.7, 0.3, ASH - 0.3, 3.6);
-  b.ladder('alley', 65.62, -18.4, 0.6, ASH + 0.02, -PI / 2, { name: ['巷底的鐵梯', 'Rungs from the alley'] }); rungs(b, 65.72, -18.4, 0.6, ASH, -PI / 2); lanternAt(b, 65.2, 0.6, -19.7, { size: 0.9, k: 1.1 });
+  b.ladder('alley', 65.62, -18.4, ALLEY, ASH + 0.02, -PI / 2, { name: ['巷底的鐵梯', 'Rungs from the alley'] }); rungs(b, 65.72, -18.4, ALLEY, ASH, -PI / 2); lanternAt(b, 65.2, ALLEY, -19.7, { size: 0.9, k: 1.1 });
   // The gangway over the drop.
   const n = Math.SQRT1_2, p = [white.x + n * 16.9, 15, white.z + n * 16.9], q = [white.x + n * 8.9, 15, white.z + n * 8.9];
   b.ramp(p, q, 2, 'plank', { smooth: true, t: 0.16, c: tone.oak });

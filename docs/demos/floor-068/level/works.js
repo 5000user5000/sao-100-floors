@@ -24,7 +24,8 @@ export function works(b) {
 function leads(b) {
   b.zone('leads', { name: ['飛扶壁', 'The Flying Buttresses'], r: [13.4, -186, 34, -112], y: [13, 40] });
   const y = LEADS; b.floor([19.2, -172, 21.5, -118], y, 'plank', { c: tone.oak, t: 0.16, side: 'timber' }); b.floor([21.4, -121.1, 24.5, -118.7], y, 'plank', { c: tone.oak, t: 0.16, side: 'timber' }); for (const z of [-121, -118.8]) b.rail([21.7, y, z], [24.5, y, z], 'timber', { h: 1 }); b.rail([21.6, y, -118.8], [21.6, y, -118.2], 'timber', { h: 1 });
-  b.rail([19.2, y, -171.8], [21.5, y, -171.8], 'timber', { h: 1 }); b.rail([19.2, y, -118.2], [21.5, y, -118.2], 'timber', { h: 1 }); b.block(18.6, y - 1, -146, 0.4, y + 2.4, 60);
+  // Half the end is open: whoever drops onto the leads from the stair above has to come back this way.
+  b.rail([20.6, y, -171.8], [21.5, y, -171.8], 'timber', { h: 1 }); b.rail([19.2, y, -118.2], [21.5, y, -118.2], 'timber', { h: 1 }); b.block(18.6, y - 1, -146, 0.4, y + 2.4, 60);
   for (let z = -170; z < -118; z += 8) { b.box([20.4, y - 1.1, z + 4], [2.6, 1, 0.24], 'timber', { c: tone.wood }); if (z !== -122) b.rail([21.6, y, z + 7.2], [21.6, y, z + 0.8], 'gothic', { c: tone.lime, h: 0.95 }); }
   for (const z of [-122, -138, -154, -168]) lanternAt(b, 19.5, y + 0.02, z + 1.2, { size: 0.9, k: 1.2 });
   // Rungs up a pier, a flight of steps along the back of an arch, rungs again.

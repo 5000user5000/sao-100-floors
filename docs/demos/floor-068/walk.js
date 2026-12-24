@@ -85,20 +85,37 @@ export function createWalk({ floors, solids, doors = [] }, { cell = 4 } = {}) {
     return false;
   }
 
+  // Is there room for this body to stand here? A step up can put a head into the floor above.
+  function fits(b, x, y, z) { const head = y + (b.tall ?? 1.7); return clear(x, z, b.radius, y, head) && hypot(out.x - x, out.z - z) < 0.02 && !ledgeAhead(x, z, y, head); }
+  // A fall can end inside something. Then the nearest open spot on the same side of every wall will do.
+  function free(b) {
+    const p = b.pos; if (b.air || fits(b, p.x, p.y, p.z)) return false;
+    for (let r = 0.1; r < 2; r += 0.1) for (let k = 0; k < 16; k++) {
+      const x = p.x + Math.sin(k * TAU / 16) * r, z = p.z + Math.cos(k * TAU / 16) * r, y = floorAt(x, z, p.y).y;
+      if (p.y - y > 3 || !fits(b, x, y, z) || ray(p.x, p.y + 1, p.z, x, max(y, p.y) + 1, z) < 1) continue;
+      p.x = x; p.y = y; p.z = z; return true;
+    }
+    return false;
+  }
+
   // Bodies are { pos, radius, tall, vy, air, peak }. `drop` is how deep a step down they accept.
   function nudge(b, dx, dz, drop) {
     const p = b.pos, feet = p.y, head = feet + (b.tall ?? 1.7);
     if (!clear(p.x + dx, p.z + dz, b.radius, feet, head)) return false;
-    const x = out.x, z = out.z;
+    let { x, z } = out;
     if (ledgeAhead(x, z, feet, head)) return false;
-    if (drop < Infinity || !b.air) { const g = floorAt(x, z, feet).y; if (drop < Infinity && feet - g > drop) return false; if (!b.air && g >= feet - 0.62) p.y = g; else if (!b.air) { b.air = true; b.peak = feet; b.vy = 0; } }
+    if (drop < Infinity || !b.air) { const g = floorAt(x, z, feet).y; if (drop < Infinity && feet - g > drop) return false;
+      // One step higher the head is somewhere else: slide off whatever is beside it, and never up into what is over it.
+      if (!b.air && g > feet + 1e-3) { if (!clear(x, z, b.radius, g, g + head - feet) || ledgeAhead(out.x, out.z, g, g + head - feet)) return false; ({ x, z } = out); }
+      if (!b.air && g >= feet - 0.62) p.y = g; else if (!b.air) { b.air = true; b.peak = feet; b.vy = 0; } }
     p.x = x; p.z = z; return true;
   }
   function slide(b, dx, dz, drop = Infinity) {
     const far = hypot(dx, dz); if (far < 1e-6) return 0;
     const n = max(1, ceil(far / max(0.12, b.radius * 0.6))), x0 = b.pos.x, z0 = b.pos.z; dx /= n; dz /= n;
     for (let i = 0; i < n; i++) if (!nudge(b, dx, dz, drop) && !(abs(dx) > abs(dz) ? nudge(b, dx, 0, drop) || nudge(b, 0, dz, drop) : nudge(b, 0, dz, drop) || nudge(b, dx, 0, drop))) break;
-    return hypot(b.pos.x - x0, b.pos.z - z0);
+    const went = hypot(b.pos.x - x0, b.pos.z - z0); if (went < 1e-4) free(b);
+    return went;
   }
   // Fall, or stand. Returns how far the body fell when it lands, otherwise 0.
   function settle(b, dt) {

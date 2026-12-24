@@ -28,11 +28,14 @@ human_reviewed: false
 - **第 21 項，清理。** 刪除十個沒有任何檔案載入的舊模組。`encounter.js` 與 `hound.js` 因生物庫登記指向它們而保留。
 - **第 22 項，登記與授權。** 見 [assets.md](./assets.md)。`shroud.js`、`small.js`、`puppet.js`、`cast.js`、`foes.js`、`kinds.js`、`mourner.js` 的 ACL 個別檢查都退出 2，工具未列為候選。
 
+- **樓主試走發現的卡死。** 白塔頂螺旋梯口靠左走，頭會卡進上層樓板，之後哪個方向都動不了。原因是 `walk.js` 踏上一階時只查舊高度的頭頂空間。現在改查新高度，摔落後嵌在牆裡也會移到最近的空位。用玩家的身體尺寸試走全城，同一組參數下卡死由 124 處降到 0，21 萬次一般步行與舊版 99.95% 相同。另修兩處回不來的地方：塔基外緣與巷底的高差從 0.6 m 降到 0.54 m，鉛頂走道北端的欄杆開了缺口。八處扶壁肩台仍只能跳下去重生。
+- **瀏覽器路線會偶發失敗。** `bells`、`west`、`north` 的角色可能在戰鬥中倒下，新舊版 `walk.js` 都會發生。最近一輪每條路線都至少完整通過一次，`bells` 失敗最多，不要只憑單次結果判斷。`bells` 與 `west` 原本會走進名冊台，已改路點繞過桌子。
+
 ### 第 23 項　檢查結果
 
 | 檢查 | 結果 |
 | --- | --- |
-| 本層 Node 測試 | 74 項通過 |
+| 本層 Node 測試 | 76 項通過 |
 | 本層接入的 11 個共用模組測試，Node 20.19.5 加 `--experimental-websocket` | 617 項通過 |
 | `validate_floors`、`validate_demos`、`validate_integration`、`validate_creatures` | 通過 |
 | 上述驗證器與 `integration_impact`、`integration_adoption`、`check_floor_claims` 的自測，`test_validate_creatures` 90 項 | 通過 |

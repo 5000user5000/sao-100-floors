@@ -129,6 +129,42 @@ test('wherever a survivable fall ends, there is a way back', () => {
   const home = [...flood({ from: [57, 0.6, -22] }).seen]; assert.ok(home.some(n => Math.hypot(n[0], n[2] - 56) < 2 && Math.abs(n[1] - 6) < 1));
 });
 
+test('nothing holds the traveller fast', () => {
+  // Every place where the walk once let a body in and not out again: heads in the floor above, falls that ended inside a wall.
+  // The first to be found by a player was the last turn of the stair in the White Tower.
+  const places = [
+    [-37.7, 1.35, 53.49], [21.14, 14.01, -146.65], [21.28, 13.92, -154.51], [21.4, 13.85, -162.48], [42.8, 40.29, -29.12], [46.38, 5.05, -8.64],
+    [51.47, 0, -28.29], [56.76, 11.9, -16.11], [61.83, 5, 22.18], [62.16, 11.9, -16.11], [63.05, 5, 21.72], [63.38, 6.88, 21.56],
+    [64, 11.9, -15.99], [72.07, 9.8, -6.78], [74.33, 9.7, 22.92], [74.36, 9.7, 9.02], [77.18, 9.5, -11.65], [77.75, 12.73, -1.1],
+    [78.39, 11.91, -6.47], [78.41, 12.24, -12.94], [78.98, 9.53, -11.65], [79.42, 11.2, -12.67], [80.17, 9.7, 9.09], [80.25, 9.7, 22.96],
+    [80.78, 9.49, -11.65], [82.58, 9.62, -11.65], [84.38, 9.65, -11.65], [84.97, 9.8, 0.15], [85.07, 10.17, -6.26], [89.14, 11, 20.98],
+  ];
+  const { w } = reached, body = (x, y, z) => ({ pos: { x, y, z }, radius: 0.32, tall: 1.72, vy: 0, air: false, peak: y });
+  const go = (b, a) => { w.slide(b, Math.sin(a) * 0.09, Math.cos(a) * 0.09); w.settle(b, 1 / 60); };
+  for (const [x, y, z] of places) {
+    let far = 0; for (let k = 0; k < 16; k++) { const b = body(x, y, z); for (let i = 0; i < 40; i++) go(b, k * Math.PI / 8); far = Math.max(far, Math.hypot(b.pos.x - x, b.pos.z - z)); }
+    assert.ok(far > 0.6, 'held at ' + [x, y, z]);
+  }
+  // Up the last turn, leaning on the edge of the floor above: whatever you lean on, you can turn round and go back down.
+  for (let lean = -8; lean <= 8; lean++) {
+    const b = body(43.71, 40.4, -30.35); for (let i = 0; i < 60; i++) go(b, Math.atan2(42.75 - 43.71, -29.2 + 30.35) + lean * 0.12);
+    const { x, z } = b.pos; let far = 0; for (let k = 0; k < 16; k++) { const c = body(x, b.pos.y, z); for (let i = 0; i < 40; i++) go(c, k * Math.PI / 8); far = Math.max(far, Math.hypot(c.pos.x - x, c.pos.z - z)); }
+    assert.ok(far > 0.6, 'held on the stair at ' + [x, b.pos.y, z]);
+  }
+  // And out of the footing of the tower, up into the alley.
+  const b = body(43, 0, -27.1); for (let i = 0; i < 40; i++) go(b, Math.PI / 2); assert.ok(b.pos.y > 0.5, 'still in the footing');
+});
+
+test('a stair through a floor can be climbed close to its edge', () => {
+  // The top flight in the granary, up its middle and along either side. The hole in the floor is hardly wider than the flight.
+  const { w } = reached;
+  for (const x of [-37.85, -38.45, -39.05]) {
+    const b = { pos: { x, y: 1.4, z: 56.8 }, radius: 0.32, tall: 1.72, vy: 0, air: false, peak: 1.4 }; w.settle(b, 1 / 60);
+    for (let i = 0; i < 100; i++) { w.slide(b, 0, -0.09, 1); w.settle(b, 1 / 60); }
+    assert.ok(b.pos.y > 5.9, 'stopped at ' + Object.values(b.pos));
+  }
+});
+
 test('everything borrowed is still where the plan expects it', async () => {
   const { shelf } = await import('./props.js'), book = JSON.parse(readFileSync(new URL('lod/lod.json', here)));
   for (const { name } of city.props) { assert.ok(shelf[name], name); assert.ok(existsSync(new URL('../' + shelf[name].src, here)), shelf[name].src); }

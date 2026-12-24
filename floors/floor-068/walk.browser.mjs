@@ -211,7 +211,7 @@ export default async function ({ page, key, ev, wait, log, shot, args, ending, r
       await key.tap('e'); await wait(3); await mark('chapel-fire');
       assert.ok(await ev(()=>!!__f068.seat),'chapel fire');
       await go(-3,10); await go(-12,-8); await go(-23.4,-13.5); await go(-34.2,-14.4); await go(-36,-16.2);
-      await go(-37,-21.6); await go(-59.4,-21.6); await go(-59.4,-5.4); await go(-58.5,-5.4); await go(-53.6,-9);
+      await go(-37,-21.6); await go(-59.4,-21.6); await go(-59.4,-5.4); await go(-58.5,-5.4); await go(-53.6,-6.4); await go(-53.6,-9); // Round the end of the desk, not through it.
       await mark('registry');
       await go(-52.2,-4.5); await go(-50.4,-1.8); await go(-45.9,2.7); await go(-45.9,20.7); await mark('crypt'); if ((await read()).hp<85) { await key.tap('f'); await wait(1.6); }
       await go(-39.6,24.3); await go(-14.4,25.2); await go(0,27); await go(5.4,24.3);
