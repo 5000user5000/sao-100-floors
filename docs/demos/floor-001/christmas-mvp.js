@@ -303,6 +303,7 @@ export async function loadChristmasMvpProps({
   getTerrainHeight,
   mats,
   onShadowDirty,
+  onMaterial = () => {},
   layout = CHRISTMAS_MARKET_LAYOUT,
 }) {
   const rootGroup = new THREE.Group();
@@ -349,6 +350,7 @@ export async function loadChristmasMvpProps({
         gltfLoader
           .loadAsync(url)
           .then((gltf) => {
+            gltf.scene.traverse(({ material }) => { if (material) onMaterial(material); });
             const box = new THREE.Box3().setFromObject(gltf.scene);
             const size = box.getSize(new THREE.Vector3());
             const center = box.getCenter(new THREE.Vector3());
@@ -415,8 +417,9 @@ export async function loadChristmasMvpProps({
         const holder = makePropInstance(tpl, { targetHeight: item.targetHeight, sinkY: item.sinkY, castShadow: true, isSmall: false });
         holder.position.set(item.x, placeY(item), item.z);
         holder.rotation.y = item.rotY || 0;
+        // top 是擋鏡頭的高度，見 town-camera.js。
+        pushCollider({ x: item.x, z: item.z, halfX: item.halfX, halfZ: item.halfZ, top: item.targetHeight });
         rootGroup.add(holder);
-        pushCollider({ x: item.x, z: item.z, halfX: item.halfX, halfZ: item.halfZ });
       })
     ),
     ...layout.garlandPillars.map((item) =>
