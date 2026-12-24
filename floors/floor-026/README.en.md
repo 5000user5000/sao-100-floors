@@ -53,7 +53,7 @@ The floor is rolling grassland that rises toward the middle. The Great Tree stan
 | Northern ridge | `(-0.6, 3.4)` | 3.45 km | Bare rock, out of reach of the tree's roots (see the choice in section 3) |
 | Labyrinth tower (the Hollow Tower) | `(0.8, -2.8)` | 2.91 km | 0.84 km from this floor's rim, and 0.79 km from the rim of Floor 27's disc (7.4 km across) |
 
-Floor 27 has not published a stair-exit position yet, so this floor sets the tower's position first and will confirm it with that floor's keeper (see section 8).
+Floor 27 has not published a stair-exit position yet, so this floor sets the tower's position first. Floor 27's keeper has agreed and will line their stair exit up with it (see section 8).
 
 ```text
                    [Stairhead] (from Floor 25)
@@ -269,8 +269,8 @@ The most comforting sounds on this floor are also its safety signal.
 
 | Floor | Link | Status |
 |:---:|:---|:---|
-| 25 | The stair exit lines up with the Ironclad Spire, and the pillar's top shows through the grass. Wren's past comes from the altered report in "The Miscalculation of Floor 25", **without saying who altered it**. Floor 25 also points the rise of the Knights of the Blood at Floors 26–27; this floor leaves that to Floor 27's liaison | Needs confirmation from Floor 25's keeper, @Complexcattt-1105 |
-| 27 | Warm mist smelling of sulfur and pine needles drifts down the Hollow Tower's last stairs, leading into Floor 27's opening | The tower's position needs confirmation from Floor 27's keeper, @james941022 |
+| 25 | The stair exit lines up with the Ironclad Spire, and the pillar's top shows through the grass. Wren's past comes from the altered report in "The Miscalculation of Floor 25", **without saying who altered it**. Floor 25 also points the rise of the Knights of the Blood at Floors 26–27; this floor leaves that to Floor 27's liaison | Wren's link agreed by Floor 25's keeper, @Complexcattt-1105 ([#860](https://github.com/waterdolphinkiller/sao-100-floors/issues/860)) |
+| 27 | Warm mist smelling of sulfur and pine needles drifts down the Hollow Tower's last stairs, leading into Floor 27's opening | Tower position agreed by Floor 27's keeper, @james941022 ([#860](https://github.com/waterdolphinkiller/sao-100-floors/issues/860)) |
 | 47, 60, 81, 100 | The seed can be planted on these floors. It grows into a small tree with a place to sit, and after a minute there you hear Floor 26's wind and birds | An idea. After this floor is merged, it goes to `lore/CROSS_FLOOR_THREADS.md` in a separate PR, and each keeper is asked. Floor 100 needs an RFC |
 
 | Already on another floor | How this floor stays different |
