@@ -145,6 +145,11 @@ export function isSleighDay(ms) {
   const j = new Date(ms + OBSERVER.tzHours * 3600000);
   return j.getUTCMonth() === 11 && j.getUTCDate() >= 24 && j.getUTCDate() <= 26;
 }
+/** 12-31 23:55 to 01-01 00:11 JST, every year: the New Year fireworks (sky-fireworks.js) and five minutes to load them. */
+export function isFireworksTime(ms) {
+  const j = new Date(ms + (OBSERVER.tzHours * 60 + 5) * 60000);
+  return j.getUTCMonth() === 0 && j.getUTCDate() === 1 && j.getUTCHours() === 0 && j.getUTCMinutes() < 16;
+}
 
 /**
  * The one clock of the tower. By default it IS real time (every floor agrees without

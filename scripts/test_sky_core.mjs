@@ -15,6 +15,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -989,6 +990,262 @@ describe('Christmas sleigh', () => {
     }
     assert.equal(n, 72 * H / SLEIGH_SLOT_MS);
     for (let t = to; t < to + H; t += 1000) assert.equal(sleighAt(t), null);
+  });
+});
+
+describe('seasonal extras in the renderer', () => {
+  const at = (h, min, s = 0) => core.jstToMs(2027, 1, 1) + ((h * 60 + min) * 60 + s) * 1000, START = at(0, -5), END = at(0, 11);
+  // sky-render.js without a browser: a three.js with nothing but what it makes while loading, and an extra that only counts
+  const renderer = (async () => {
+    const three = 'data:text/javascript,export class Vector2 {} export class Color {}';
+    const src = fs.readFileSync(path.join(SKY, 'sky-render.js'), 'utf8').replace("from 'three'", `from '${three}'`)
+      .replace("(await import('./sky-fireworks.js')).createFireworks", 'globalThis.__loadExtra()').replace(/(from|import\() ?'\.\//g, `$1 '${pathToFileURL(SKY).href}/`);
+    assert.ok(src.includes('__loadExtra'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sky-test-')), file = path.join(dir, 'sky-render.mjs');
+    try { fs.writeFileSync(file, src); return await import(pathToFileURL(file).href); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  })();
+  /** A page: a sky with nothing in it but the extra; { set(ms) frame at that time, calm, seen: what was asked for, made, drawn, dropped }. */
+  async function page(now) {
+    const { AincradSky } = await renderer, seen = { asked: 0, made: 0, drawn: 0, dropped: 0 }, sky = Object.create(AincradSky.prototype), scene = new Set();
+    const p = {
+      sky, seen, now, calm: false, wait: null, settle: () => new Promise((r) => setTimeout(r, 0)),
+      async set(ms) { p.now = ms; p.frame(); await p.settle(); },
+      frame() { sky._comfort.reduceFlicker = p.calm; globalThis.__loadExtra = load; if (sky._seasonal.fireworks.on) sky._updateSeasonal('fireworks'); seen.drawn += [...scene].filter((m) => m.visible).length; }
+    };
+    const load = async () => {
+      seen.asked++; await p.wait;
+      return () => { seen.made++; const mesh = { visible: false }; return { mesh, update() { mesh.visible = true; }, hide() { mesh.visible = false; }, dispose() { seen.dropped++; scene.delete(mesh); } }; };
+    };
+    Object.assign(sky, { _seasonal: { fireworks: {} }, _comfort: {}, _frozenElapsed: null, lateGroup: { add: (m) => scene.add(m) }, renderer: {} });
+    sky.setFireworks(true, () => p.now);
+    return p;
+  }
+
+  test('are asked for, made and drawn only inside their window, to the second', async () => {
+    let p = await page(START - 1000);
+    await p.set(START - 1000); assert.deepEqual(p.seen, { asked: 0, made: 0, drawn: 0, dropped: 0 });
+    await p.set(START); await p.set(START + 16); assert.deepEqual(p.seen, { asked: 1, made: 1, drawn: 1, dropped: 0 }, 'at the very start');
+    await p.set(END - 1); await p.set(END); await p.set(END + 16); assert.deepEqual(p.seen, { asked: 1, made: 1, drawn: 2, dropped: 1 }, 'gone at the very end');
+    // reduced motion switched off just as it ends, or just as the clock is set back before the start
+    for (const [before, after] of [[END - 1000, END], [START, START - 1], [END - 1000, at(24, 0)]]) {
+      p = await page(before); p.calm = true;
+      await p.set(before); p.calm = false; await p.set(after); await p.set(after);
+      assert.deepEqual(p.seen, { asked: 0, made: 0, drawn: 0, dropped: 0 });
+    }
+    // made in the last second, not drawn yet
+    p = await page(END - 1000); await p.set(END - 1000); await p.set(END);
+    assert.deepEqual(p.seen, { asked: 1, made: 1, drawn: 0, dropped: 1 });
+    // a clock set back, the same page asleep until the show, and the next year
+    p = await page(at(0, 1)); await p.set(at(0, 1)); await p.set(at(0, 1) + 16); await p.set(START - 1); assert.deepEqual(p.seen, { asked: 1, made: 1, drawn: 1, dropped: 1 });
+    await p.set(at(0, 5)); await p.set(at(0, 5) + 16); await p.set(at(9, 0)); assert.deepEqual(p.seen, { asked: 2, made: 2, drawn: 2, dropped: 2 });
+    await p.set(core.jstToMs(2028, 1, 1)); assert.equal(p.seen.made, 3);
+  });
+
+  test('that end, or fail, while they load leave nothing behind and the sky goes on', async () => {
+    const warn = console.warn, warned = [];
+    console.warn = (...a) => warned.push(a);
+    try {
+      let go, p = await page(END - 1000);
+      p.wait = new Promise((r) => { go = r; });
+      await p.set(END - 1000); p.now = END; go(); await p.settle();
+      assert.deepEqual(p.seen, { asked: 1, made: 0, drawn: 0, dropped: 0 }, 'over before it came');
+      // compiling: over meanwhile; the driver fails later on; the clock fails
+      const compiling = async (ready) => {
+        const q = await page(END - 1000), mat = {};
+        q.sky._compiledFor = [null];
+        q.sky.renderer = { extensions: { has: () => true }, getRenderTarget: () => null, setRenderTarget() {}, compile: () => new Set([mat]), properties: { get: () => ({ programs: new Map([[0, { isReady: () => ready(q) }]]) }) } };
+        await q.set(END - 1000);
+        await Promise.race([q.sky._seasonal.fireworks.loading, new Promise((_, no) => setTimeout(no, 2000, new Error('still waiting')).unref())]);
+        return q;
+      };
+      let looks = 0;
+      p = await compiling((q) => { q.now = END; return true; });
+      assert.deepEqual(p.seen, { asked: 1, made: 1, drawn: 0, dropped: 1 }); assert.equal(warned.length, 0);
+      p = await compiling(() => { if (looks++) throw new Error('lost'); return false; });
+      assert.deepEqual([p.seen, p.sky._seasonal.fireworks.on, warned.length], [{ asked: 1, made: 1, drawn: 0, dropped: 1 }, false, 1]);
+      p = await compiling((q) => { q.sky._seasonal.fireworks.now = () => { throw new Error('no clock'); }; return true; });
+      assert.deepEqual([p.seen, p.sky._seasonal.fireworks.on, warned.length], [{ asked: 1, made: 1, drawn: 0, dropped: 1 }, false, 2]);
+      p.frame();
+      assert.equal(warned.length, 2, 'once');
+    } finally { console.warn = warn; delete globalThis.__loadExtra; }
+  });
+
+  test('are compiled for where the sky is drawn by now, not for where it was drawn while the floor loaded', async () => {
+    const own = { lut: true };                                       // stands for any render target of a floor's
+    for (const [drawnTo, loading, want] of [
+      [{ screen: false, target: true }, [null], [own]],              // its post-processing came later
+      [{ screen: true, target: false }, [{}], [null]],
+      [{ screen: true, target: true }, [null], [null, own]],
+      [{ screen: false, target: false }, [null], [null]],            // not drawn yet: the loading's guess
+      [{ screen: false, target: false }, [{}], [own]]
+    ]) {
+      const p = await page(START), before = {}, seen = []; let target = before;
+      Object.assign(p.sky, { _compiledFor: loading, _drawnTo: drawnTo, lutReal: own });
+      p.sky.renderer = { extensions: { has: () => true }, getRenderTarget: () => target, setRenderTarget(t) { target = t; }, compile() { seen.push(target); return new Set(); } };
+      await p.set(START); await p.sky._seasonal.fireworks.loading;
+      assert.deepEqual([seen.length, ...seen.map((t, i) => t === want[i])], [want.length, ...want.map(() => true)], JSON.stringify([drawnTo, loading]));
+      assert.equal(target, before, 'and the target of the floor is back');
+      assert.equal(p.seen.made, 1);
+    }
+    delete globalThis.__loadExtra;
+  });
+});
+
+describe('New Year fireworks', () => {
+  const fw = () => import(pathToFileURL(path.join(SKY, 'sky-fireworks.js')).href);
+  test('are loaded from 12-31 23:55 to 01-01 00:11 JST, every year', () => {
+    for (const y of [2027, 2028, 2041]) {
+      const a = core.jstToMs(y, 1, 1) - 300e3, b = core.jstToMs(y, 1, 1, 0, 11);
+      assert.deepEqual([a - 1, a, b - 1, b].map(core.isFireworksTime), [false, true, true, false], String(y));
+    }
+    assert.equal(core.isFireworksTime(core.jstToMs(2027, 1, 2)), false);
+    assert.equal(core.isFireworksTime(core.jstToMs(2027, 6, 1)), false);
+    assert.equal(core.isFireworksTime(NaN), false);
+  });
+
+  test('there are at least 500 kinds, each its own shape or clearly its own colours', async () => {
+    const { SHAPES, PALETTES, KINDS, starTable } = await fw();
+    assert.equal(KINDS, SHAPES.length * PALETTES.length);
+    assert.ok(KINDS >= 500, `${KINDS}`);
+    assert.equal(new Set(SHAPES.map((s) => s.id)).size, SHAPES.length);
+    // colours: any two sets differ clearly (CIELAB) in the first colour or in the second, also when one of them is turned round
+    const lab = (c) => {
+      const m = Math.max(...c), [r, g, b] = c.map((x) => x / m), f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+      const [x, y, z] = [(0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089].map(f);
+      return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+    };
+    const far = (p, q) => Math.hypot(...lab(p).map((v, k) => v - lab(q)[k]));
+    const plain = PALETTES.filter((p) => p[0] !== 'rainbow');       // the rainbow gives every star its own colour
+    assert.equal(plain.length, PALETTES.length - 1);
+    for (const [k, p] of plain.entries()) for (const q of plain.slice(k + 1)) {
+      assert.ok(Math.max(far(p[1], q[1]), far(p[2], q[2])) >= 25, `${p[0]} / ${q[0]}`);
+      assert.ok(Math.max(far(p[1], q[2]), far(p[2], q[1])) >= 25, `${p[0]} / ${q[0]}, turned round`);
+    }
+    // shapes: the tables are sound, and no two shapes have the same stars and the same flight
+    const n = 60, t = starTable(n), row = n * 12, seen = new Set();
+    assert.ok(t.every(Number.isFinite));
+    SHAPES.forEach((s, k) => {
+      const stars = t.subarray(k * row, (k + 1) * row), used = [];
+      for (let i = 0; i < n; i++) if (stars[i * 12 + 8] > 0) used.push([...stars.subarray(i * 12, i * 12 + 8)]);
+      assert.ok(used.length >= 16, `${s.id}: ${used.length} stars`);
+      assert.ok(used.every((v) => Math.hypot(v[0], v[1], v[2]) + Math.hypot(v[4], v[5], v[6]) < 1.3), `${s.id} stays in its circle`);
+      assert.ok(s.tails.length && s.ends.length && s.opens[0] === 0 && s.life[1] < 6, s.id);
+      seen.add(JSON.stringify([used.map((v) => v.map((x) => +x.toFixed(2))), s.drag, s.fall, s.trail, s.wander, s.blink]));
+      // when it flashes, from the stars themselves: every moment from which many of them are suddenly brighter
+      const later = new Map();
+      for (let i = 0; i < n; i++) if (stars[i * 12 + 8] > 0 && stars[i * 12 + 7] > 0 && stars[i * 12 + 10] < 1) { const at = +stars[i * 12 + 7].toFixed(3); later.set(at, (later.get(at) || 0) + 1); }
+      assert.deepEqual(s.opens, [0, ...[...later].filter(([, many]) => many >= used.length / 10).map(([at]) => at).sort((a, b) => a - b)], `${s.id}: every flash is in the list the show is planned by`);
+    });
+    assert.equal(seen.size, SHAPES.length);
+  });
+
+  test('the show starts at midnight, brings every kind, ends inside its window, and never flashes more than three times a second', async () => {
+    const { SHAPES, PALETTES, KINDS, SITES, SLOTS, SHOW_S, newYearMs, showOf } = await fw();
+    const at = core.jstToMs(2027, 1, 1), kind = (s) => s.shape * PALETTES.length + s.palette, orders = new Set();
+    for (const d of [-300e3, 0, 660e3]) assert.equal(newYearMs(at + d), at);
+    for (const y of [2027, 2028, 2029, 2030, 2041]) {
+      const show = showOf(y), ends = new Array(SLOTS).fill(-Infinity), b = [...show].sort((p, q) => p.burst - q.burst);
+      assert.deepEqual(showOf(y), show, 'the same on every floor');
+      orders.add(b.map(kind).join());
+      assert.equal(new Set(show.map(kind)).size, KINDS, 'every kind in one night');
+      assert.equal(show.filter((s) => s.burst === 0).length, SITES, 'every side at midnight');
+      const last = show.filter((s) => s.burst === SHOW_S - 3);
+      assert.equal(last.length, SITES, 'and at the end');
+      assert.ok(show.every((s) => last.includes(s) || s.radius < last[0].radius), 'where they are the largest');
+      assert.ok(show.every((s) => s.burst >= 0 && s.burst <= SHOW_S && s.burst + s.life < 660));
+      assert.ok(show.every((s) => s.el - s.radius > 5 && s.el < 48), 'clear of the horizon');
+      for (const s of show) {                    // one shell at a time in each slot of the geometry
+        assert.ok(s.slot >= 0 && s.slot < SLOTS && s.burst - s.lift >= ends[s.slot]);
+        ends[s.slot] = s.burst + s.life;
+      }
+      const seen = new Map();
+      let large = 0;
+      for (const s of b) {
+        assert.ok(s.burst - (seen.get(kind(s)) ?? -Infinity) > 60, 'the same kind not twice within a minute');
+        seen.set(kind(s), s.burst);
+        if (SHAPES[s.shape].big) { assert.ok(s.burst - large < 8, 'a large one every few seconds'); large = s.burst; }
+      }
+      // flashes (a shell that opens twice counts twice) within the second after this one, up to 90 degrees to one side
+      const f = show.flatMap((s) => SHAPES[s.shape].opens.map((o) => ({ t: s.burst + o, az: s.az }))).sort((p, q) => p.t - q.t);
+      for (let i = 0; i < f.length; i++) {
+        const near = f.slice(i, i + 40).filter((s) => s.t < f[i].t + 1);
+        for (const s of near) assert.ok(near.filter((o) => (((o.az - s.az) % 360) + 360) % 360 <= 90).length <= 3, `${y} at ${f[i].t.toFixed(1)} s`);
+      }
+    }
+    assert.equal(orders.size, 5, 'another order every year');
+  });
+
+  test('one shell in ten is a drawing, never two in a row, and the last wave is full round ones', async () => {
+    const { SHAPES, SHOW_S, showOf } = await fw(), drawn = (s) => !!SHAPES[s.shape].face, id = (s) => SHAPES[s.shape].id;
+    assert.deepEqual(SHAPES.filter((s) => s.face).map((s) => s.id), ['heart', 'smile', 'star', 'butterfly', 'blossom', 'snowflake']);
+    for (let y = 2027; y < 2047; y++) {
+      const show = showOf(y), share = show.filter(drawn).length / show.length;
+      assert.ok(share > 0.08 && share < 0.12, `${y}: ${(share * 100).toFixed(1)} %`);
+      for (const [by, least] of [['launch', 2], ['burst', 7]]) {      // others between two drawings, as they rise and as they open
+        const l = by === 'burst' ? [...show].sort((p, q) => p.burst - q.burst) : show, at = l.flatMap((s, i) => (drawn(s) ? [i] : []));
+        assert.ok(at.slice(1).every((i, k) => i - at[k] - 1 >= least), `${y}, by ${by}`);
+      }
+      const last = show.filter((s) => s.burst >= SHOW_S - 15);
+      assert.ok(last.length >= 24 && last.every((s) => ['peony', 'chrysanthemum', 'willow', 'crown'].includes(id(s)) && s.radius >= 16), `${y}: the last wave`);
+      assert.ok(new Set(last.map(id)).size === 4);
+    }
+  });
+
+  test('drawings and rings come out a little untidy, each in its own way, and never edge-on', async () => {
+    const { SHAPES, KINDS, PALETTES, showOf, starTable } = await fw(), show = showOf(2027), D = 180 / Math.PI;
+    const loose = SHAPES.filter((s) => s.loose).map((s) => s.id);
+    assert.deepEqual(loose, ['saturn', 'ring', 'two rings', 'heart', 'smile', 'star', 'butterfly', 'blossom', 'snowflake']);
+    assert.ok(SHAPES.every((s) => s.loose >= 0 && s.loose <= 1));
+    const t = starTable(60);                     // the shader reads it as a negative scatter
+    SHAPES.forEach((s, k) => { const v = t[k * 60 * 12 + 11]; assert.ok(s.loose ? Math.abs(v + s.loose) < 1e-6 : v > 0, s.id); });
+    const poses = new Set(), drawings = show.filter((s) => SHAPES[s.shape].face);
+    for (const s of drawings) {
+      assert.ok(s.tilt * D >= 10 && s.tilt * D <= 32, 'tipped over, but nowhere near edge-on');
+      assert.ok(Math.abs(s.roll) * D < 18, 'upright enough to be read');
+      poses.add([s.tilt, s.axis, s.roll, s.lift].map((v) => v.toFixed(4)).join());
+    }
+    assert.equal(poses.size, drawings.length, 'no two alike');
+    assert.equal(KINDS, SHAPES.length * PALETTES.length, 'and none of it counts as a kind');
+  });
+
+  test('everybody sees the same at the same moment, however long the page has been open', async () => {
+    const { createFireworks, SHAPES } = await fw(), midnight = core.jstToMs(2027, 1, 1), v = (value) => ({ value });
+    class Attribute { constructor(array, size) { this.array = array; this.size = size; } }
+    class Geometry { attributes = {}; setAttribute(n, a) { this.attributes[n] = a; } setIndex(i) { this.index = i; } dispose() {} }
+    class Texture { constructor(data) { this.image = { data }; } dispose() {} }
+    class Material { constructor(o) { Object.assign(this, o); } dispose() {} }
+    class Mesh { constructor(geometry, material) { Object.assign(this, { geometry, material }); } removeFromParent() {} }
+    const THREE = { InstancedBufferGeometry: Geometry, BufferAttribute: Attribute, InstancedBufferAttribute: Attribute, DataTexture: Texture, ShaderMaterial: Material, Mesh };
+    const page = (qualityName) => createFireworks(THREE, {
+      qualityName, preset: { hasProjection: true }, meteorUniforms: { uViewport: v(null) }, _w: (d) => d,
+      uniforms: { uPxScale: v(1), uCloudSigma: v(0), uFFogK: v(0), uFFogAbove: v(0) }
+    });
+    const drawn = (f) => {                       // all the shader is given; in a slot with no brightness it draws nothing, whatever is left there
+      const { attributes: a, instanceCount } = f.mesh.geometry, u = f.mesh.material.uniforms, w = u.uShell.value;
+      return { visible: f.mesh.visible, instanceCount, shells: [...w].map((x, i) => (w[i - i % 32 + 11] > 0 ? x : 0)), stars: [...u.uStars.value.image.data], star: [...a.aStar.array], rnd: [...a.aRnd.array] };
+    };
+    const early = page('high'), sky = page('high'), phone = page('mobile');
+    for (let t = -5; t <= 120; t += 0.25) early.update(midnight + t * 1000);
+    let crowded = 0;
+    for (const t of [120.37, 300.2, 598.4]) {
+      for (const f of [early, sky, phone]) f.update(midnight + t * 1000);
+      const a = drawn(early), b = drawn(phone);
+      assert.deepEqual(drawn(sky), a, `${t} s`);
+      assert.deepEqual(b.shells, a.shells, 'a phone has fewer stars, the same shells in the same places');
+      assert.ok(a.shells.every(Number.isFinite) && a.instanceCount > 0 && b.instanceCount < a.instanceCount);
+      crowded = Math.max(crowded, a.shells.filter((x, i) => i % 32 === 11 && x > 0).length);
+    }
+    assert.ok(crowded >= 5);
+    // every quality level: the same shells, star k of each the same one, and as many arms or small bursts
+    const levels = ['high', 'medium', 'low', 'mobile', 'minimal'].map((q) => { const f = page(q); f.update(midnight + 300200); const d = drawn(f); return { ...d, n: d.stars.length / 12 / SHAPES.length }; });
+    for (const l of levels) {
+      assert.deepEqual(l.shells, levels[0].shells);
+      for (const slot of [0, 5]) assert.deepEqual(l.rnd.slice(slot * (l.n + 2) * 4, (slot + 1) * (l.n + 2) * 4), levels[0].rnd.slice(slot * (levels[0].n + 2) * 4, (slot * (levels[0].n + 2) + l.n + 2) * 4));
+    }
+    for (const id of ['dahlia', 'palm', 'spider', 'crossette', 'thousand', 'spinners']) {
+      const S = SHAPES.find((x) => x.id === id), arms = levels.map(({ n }) => new Set(Array.from({ length: n }, (_, i) => S.make(i, n, () => 0.5)).filter((x) => x.size !== 0).map((x) => x.at.map((c) => c.toFixed(4)).join())).size);
+      assert.equal(new Set(arms).size, 1, `${id}: ${arms}`);
+    }
   });
 });
 
