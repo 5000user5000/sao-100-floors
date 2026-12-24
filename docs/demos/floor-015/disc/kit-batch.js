@@ -1,10 +1,12 @@
 // 大量靜態物件的批次繪製：同一份幾何、同一個材質，以 multi-draw 一次送出。自行做網格剔除、細節等級與陰影清單。
 // ai_assisted: true
 import * as THREE from 'three';
+import { loadPack } from './pack.js';
 const MAXD = 8192;
 /** 幾何庫：多個 pack 併成一份 BufferGeometry。models：label → { cls: { off, sc, lods:[{start,count}|null], c:[x,y,z], r } } */
 export class KitLibrary {
   constructor(packs) {
+    this.urls = packs.map((p) => p.url);
     let nv = 0, ni = 0; for (const p of packs) { nv += p.views[1].length / 4; ni += p.views[5].length; }
     const P = new Uint16Array(nv * 4), N = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), C = new Uint8Array(nv * 4), K = new Uint8Array(nv * 4), I = new Uint32Array(ni); let v = 0, q = 0; this.models = new Map();
     for (const p of packs) {
@@ -19,7 +21,22 @@ export class KitLibrary {
     const g = this.geometry = new THREE.BufferGeometry(), drop = function () { this.array = null; }; // 上傳後釋放 CPU 副本
     const at = (n, a, s, norm) => { const b = new THREE.BufferAttribute(a, s, norm); b.onUpload(drop); g.setAttribute(n, b); }; at('position', P, 4, true); at('normal', N, 4, true); at('uv', U, 2, true); at('aTint', C, 4, true); at('aKit', K, 4, false); const ix = new THREE.BufferAttribute(I, 1); ix.onUpload(drop); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); this.vertices = nv; this.triangles = ni / 3;
   }
-  dispose() { this.geometry.dispose(); }
+  /** 繪圖環境中斷後 GPU 緩衝會消失，而 CPU 副本已釋放：重新讀檔補回，補好前這個庫的批次不畫。 */
+  watch(renderer) {
+    if (this.unwatch) return;
+    const el = renderer.domElement, on = () => this._reload();
+    el.addEventListener('webglcontextrestored', on); this.unwatch = () => el.removeEventListener('webglcontextrestored', on);
+  }
+  async _reload() {
+    const run = this.run = (this.run || 0) + 1; this.loading = true;
+    try {
+      const fresh = new KitLibrary(await Promise.all(this.urls.map((u) => loadPack(u)))).geometry;
+      if (run !== this.run) return;
+      for (const [n, a] of Object.entries(this.geometry.attributes)) a.array = fresh.attributes[n].array;
+      this.geometry.index.array = fresh.index.array; this.loading = false;
+    } catch (err) { console.warn('[Floor015] 外圈模型重新載入失敗', err); }
+  }
+  dispose() { this.run = (this.run || 0) + 1; this.unwatch?.(); this.geometry.dispose(); }
 }
 const texSize = (n) => { let s = Math.ceil(Math.sqrt(n * 4) / 4) * 4; return Math.max(s, 4); };
 const _m = new THREE.Matrix4(), _q = new THREE.Matrix4(), _v = new THREE.Vector3(), fr = new THREE.Frustum(), _pv = new THREE.Matrix4();
@@ -27,7 +44,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Matrix4(), _v = new THREE.Vector3
 export class KitBatch extends THREE.Mesh {
   /** items: [{ m: Matrix4|number[16], n: label, cls, ao, lamp }] */
   constructor(lib, material, items, { cell = 80, cast = true, minPx = 2.6, dynamic = false, name = 'disc-batch' } = {}) {
-    super(lib.geometry, material); this.name = name; this.isBatchedMesh = true; this.frustumCulled = false; this.castShadow = cast; this.receiveShadow = true; this.matrixAutoUpdate = false; this.dynamic = dynamic; this.minPx = minPx; this.quality = 1; this.shadowR = 90; this.lodBias = 1;
+    super(lib.geometry, material); this.lib = lib; this.name = name; this.isBatchedMesh = true; this.frustumCulled = false; this.castShadow = cast; this.receiveShadow = true; this.matrixAutoUpdate = false; this.dynamic = dynamic; this.minPx = minPx; this.quality = 1; this.shadowR = 90; this.lodBias = 1;
     const n = this.count = items.length, S = texSize(Math.max(1, n)), M = new Float32Array(S * S * 4), cs = Math.ceil(Math.sqrt(Math.max(1, n))), col = new Float32Array(cs * cs * 4);
     this._matricesTexture = new THREE.DataTexture(M, S, S, THREE.RGBAFormat, THREE.FloatType); this._colorsTexture = new THREE.DataTexture(col, cs, cs, THREE.RGBAFormat, THREE.FloatType); this._colorsTexture.colorSpace = THREE.ColorManagement.workingColorSpace;
     this.cx = new Float32Array(n); this.cy = new Float32Array(n); this.cz = new Float32Array(n); this.cr = new Float32Array(n); this.st = new Uint32Array(n * 3); this.ct = new Uint32Array(n * 3); this.items = dynamic ? items : null; this.pre = dynamic ? new Array(n) : null;
@@ -47,6 +64,7 @@ export class KitBatch extends THREE.Mesh {
   _bind(l) { this._multiDrawStarts = l.starts; this._multiDrawCounts = l.counts; this._multiDrawCount = l.n; this._indirectTexture = l.ids; }
   /** 每幀一次：依相機重建可見清單 */
   update(camera, h, sunPos) {
+    if (this.lib.loading) { this.visible = false; return; }
     const L = this.lists.main, S = this.lists.shadow, p = camera.position, e = camera.matrixWorldInverse; void e; _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(_pv);
     const px = (h / 2) * camera.projectionMatrix.elements[5] * this.quality, k0 = 34 / this.lodBias, k1 = 7 / this.lodBias, vis = this.vis; vis.length = 0; L.n = S.n = 0; L.tris = 0; const shr = this.castShadow ? this.shadowR : 0;
     for (const c of this.cells) { const d = Math.max(0, c.s.center.distanceTo(p) - c.s.radius); c.d = d; c.in = c.big * px > d * this.minPx && fr.intersectsSphere(c.s); if (c.in || d < shr) vis.push(c); }
@@ -60,7 +78,7 @@ export class KitBatch extends THREE.Mesh {
     }
     L.ids.needsUpdate = true; if (shr) S.ids.needsUpdate = true; this.main = camera; this.stats.draws = L.n; this.stats.tris = L.tris; this._bind(L); this.visible = L.n + S.n > 0; void sunPos;
   }
-  onBeforeRender(renderer, scene, camera) { this._bind(this.lists.main); if (camera !== this.main) this._multiDrawCount = 0; }
+  onBeforeRender(renderer, scene, camera) { this.lib.watch(renderer); this._bind(this.lists.main); if (camera !== this.main) this._multiDrawCount = 0; }
   onBeforeShadow() { this._bind(this.lists.shadow); }
   dispose() { this._matricesTexture.dispose(); this._colorsTexture.dispose(); for (const l of Object.values(this.lists)) l.ids.dispose(); }
 }
