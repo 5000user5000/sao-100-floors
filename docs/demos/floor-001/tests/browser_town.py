@@ -157,7 +157,39 @@ def touch(town, check):
             town.finger("touchEnd")
 
 
-PARTS = {"touch": touch}
+def weapon(town, check):
+    """Changing the weapon hands the old hero back to the graphics card and leaves everybody else alone."""
+    if town.screen == "landscape":
+        return
+    town.place(0, 3)
+    town.wait(4000)
+    town.ask("""() => {
+      const G = game001; window.lost = [];
+      const watch = (o, what) => o.addEventListener('dispose', () => lost.push(what));
+      G.scene.traverse(o => {
+        for (let p = o; p; p = p.parent) if (p === G.playerRig.root) return;
+        if (!o.isMesh) return;
+        watch(o.geometry, o.name || o.type);
+        for (const m of [o.material].flat()) { watch(m, 'material'); for (const t of Object.values(m)) if (t?.isTexture) watch(t, 'texture'); }
+      });
+      window.change = async key => { G.setWeapon(key); const rig = G.playerRig; while (!rig.root.getObjectByProperty('isSkinnedMesh', true)) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 700)); };
+      window.held = () => ({...G.renderer.info.memory});
+    }""")
+    # A model that is still on its way counts for up to 4 textures; without the hand-back six changes add 42.
+    town.ask("change('sword')")
+    before = town.ask("held()")
+    for key in ("rapier", "curved", "sword") * 2:
+        town.ask("key => change(key)", key)
+    after = town.ask("held()")
+    check(after["textures"] <= before["textures"] + 4 and after["geometries"] <= before["geometries"] + 8, f"six changes keep the memory level {before} -> {after}")
+    check(town.ask("lost.length") == 0, f"nothing else was thrown away {town.ask('lost.slice(0, 4)')}")
+    town.ask("async () => { game001.setWeapon('rapier'); game001.setWeapon('curved'); game001.setWeapon('sword'); await new Promise(r => setTimeout(r, 3500)); }")
+    heroes = town.ask("(() => { let n = 0; for (const o of game001.scene.children) if (o === game001.playerRig.root) for (const c of o.children) if (c.getObjectByProperty('isSkinnedMesh', true)) n++; return n; })()")
+    last = town.ask("held()")
+    check(heroes == 1 and last["textures"] <= before["textures"] + 4, f"three quick changes leave one hero ({heroes}) {last}")
+
+
+PARTS = {"touch": touch, "weapon": weapon}
 
 
 def main():

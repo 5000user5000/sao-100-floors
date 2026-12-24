@@ -1,5 +1,5 @@
 // Boss 房的省著畫：較輕的模型、只給陰影用的粗略外形、合併不動的石材、一次畫完的火花與碎片。
-// 只有 boss.html 會用到，城鎮的模型與載入方式不變。
+// 給 boss.html 用。城鎮只借用 release()，模型與載入方式不變。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadSmartGlb } from './glb-rig-loader.js?v=17';

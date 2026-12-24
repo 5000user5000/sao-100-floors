@@ -21,6 +21,7 @@ import { TownAudioEngine } from './town-audio.js?v=7';
 import { isChristmasActive } from './season-config.js?v=1';
 import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 import { loadTownPlayer } from './town-player.js?v=1';
+import { release } from './boss-light.js?v=1';
 import { buildMarketStreet } from './market-street.js?v=3';
 import { buildCastle, buildLabyrinthGate, clearOldShell } from './castle.js?v=2';
 import { hewn } from './fabric.js?v=2';
@@ -1673,7 +1674,9 @@ export class Floor001TownWorld {
     const rig = this.playerRig;
     // Prefer the authored town animation and retain the shared auto-rig as fallback.
     const pRes = await loadTownPlayer();
-    if (pRes && this.playerRig === rig) {
+    // 載入途中換了武器，這一份不再使用。
+    if (pRes && this.playerRig !== rig) release(pRes.group);
+    else if (pRes) {
       this.playerRig.body.visible = false;
       pRes.group.traverse(skipCast);
       this.playerRig.root.add(pRes.group);
@@ -1683,7 +1686,8 @@ export class Floor001TownWorld {
       const wepFile = this.weaponKey === 'rapier' ? 'weapon_rapier.glb' : 'weapon_straight_sword.glb';
       const wepRole = this.weaponKey === 'rapier' ? 'weapon_rapier' : 'weapon_sword';
       const wRes = await loadSmartGlb(wepFile, { targetHeight: 1.18, role: wepRole });
-      if (wRes && this.playerRig === rig) {
+      if (wRes && this.playerRig !== rig) release(wRes.group);
+      else if (wRes) {
         // Canon SAO Kirito back scabbard: Hilt UP over RIGHT shoulder (-X, +Y), leather scabbard
         // strapped flush along his diagonal back baldric down toward his LEFT hip (+X, -Y)!
         const scabbardGroup = new THREE.Group();
@@ -2011,6 +2015,9 @@ export class Floor001TownWorld {
     const pos = this.playerRig.root.position.clone();
     const rot = this.playerRig.root.rotation.y;
     this.scene.remove(this.playerRig.root);
+    // 每次換武器都重新載入主角。舊的只有他自己用，連同貼圖一起還給顯示卡。
+    release(this.playerRig.root);
+    this.playerGlbRig = null;
     this.playerRig = buildSwordsmanRig(0x171a22, 0xd8b878, key, 0x151822);
     this.playerRig.root.position.copy(pos);
     this.playerRig.root.rotation.y = rot;
