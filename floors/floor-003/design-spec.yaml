@@ -84,14 +84,20 @@ economy:
     lift_fare: {default: 5, with_flag_f003_lift_counterweight_built: 2}
     weapon_upgrade_labor: [80, 240]
     muffled_bell_craft: 120
+    healing_crystal_low: {price: 420, stock: 2}
+    tanned_hide: 60
+    fang_inlay_labor: 120
+    scout_services: {nest_location: 100, greystone_fetch: 90}  # 掛完三只指標鈴的人，巢穴位置免費
     antidote_crystal: {price: 260, per_player_limit_before_boss: 3, stock_players: 40}
     potion_low: 50
+    dessel_services: {hot_soup: 8, sharpen: 30, armor_patch: 50, shared_bed: 40}  # 見 dessel.md
     rope: 30
     torch: 10
   market_reference: {queen_spider_fang: 850, treant_heartwood: 320}
   drop_tables:
     floor_boss_common: [{item: "item-f003-treant-heartwood", chance: 0.60}, {item: "黑樹皮", chance: 0.80}, {item: "樹人節瘤碎片", chance: 0.35}]
     queen_spider: [{item: "item-f003-queen-spider-fang", chance: 1.0}]
+    field_boss: [{item: "item-f003-treant-heartwood", chance: 1.0}, {item: "黑樹皮", chance: 0.60}]
     last_attack: {item: null, note: "原作有記載，名稱待核對；不編造"}
 
 quests:
@@ -126,9 +132,9 @@ quests:
 
 npcs:
   five_class_mapping:
-    merchant_smith_tailor: ["瑪蒂達（代塞爾補給官）", "工匠之樹鐵匠（未命名服務模板）"]
-    informant: ["歐文（兼賣霧緣測繪圖）"]
-    quest_resident: ["歐文", "拉姆", "托爾"]
+    merchant_smith_tailor: ["瑪蒂達（代塞爾補給官）", "結晶商人（集會廣場，未命名服務模板）", "工匠之樹鐵匠（未命名服務模板）", "芮恩（代塞爾修繕匠）"]
+    informant: ["歐文（兼賣霧緣測繪圖）", "霧緣小徑口的斥候（巢穴情報，未命名服務模板）"]
+    quest_resident: ["歐文", "拉姆", "托爾", "公會書記官（未命名服務模板）"]
     town_guard: ["茲姆福特根部大廳守衛模板（游標顏色判定）"]
     ai_raid_partner: ["基滋梅爾（僅 flag_f003_elfwar_side_dark；原作角色，行為只依原作已知事實）"]
   schedules:
@@ -175,6 +181,38 @@ boss:
   enrage: {at_hp_bar: 4, mist_interval_mult: 0.7, post_mist_stagger_s: 2.0}
   balance_guardrails: {min_telegraph_s: 0.8, switch_window_each_phase: true, target_clear_min: [45, 60], canon_reference: "53 分鐘、零陣亡"}
 
+field_boss:  # 【本計畫原創設計】名稱、位置與擊破日為原作；其餘見 field-boss.md
+  boss_id: field-boss-f003-indolent-treent
+  name_en: "The Indolent Treent"
+  canon: "把守山間隘口；2022-12-18 由攻略組擊破（名稱來源有衝突，見 rumors）"
+  human_reviewed: false
+  at: northern_pass
+  arena: {diameter_m: 35, blocked_exit: "後方窄口有根牆，擊破後約 3 s 沉入地底"}
+  wake: {proximity_m: 9.5, or_first_hit: true, stretch_s: 2.6}
+  hp_bars: 2
+  attacks:
+    - {id: full_body_slam, telegraph_s: 1.35, damage_pct_hp: 0.24, shape: "直線 11 x 4.6 m", effect: "knockdown 1.0 s", punish_window_s: 2.7}
+    - {id: ground_drum, telegraph_s: [0.95, 1.37, 1.79], damage_pct_hp: 0.09, shape: "同心圓 r=5.2/8.0/10.6 m 依序"}
+    - {id: seed_rain, telegraph_s: 1.15, damage_pct_hp: 0.10, shape: "圓 r=1.9 m，5 顆（第 2 條血 7 顆）"}
+    - {id: yawn_pollen, telegraph_s: 1.5, damage_pct_hp: 0.02, shape: "扇形 72° 11.5 m", effect: "drowsy 1.7 s"}
+  nap: {hp_bar: 2, cooldown_s: 22, heal_pct_per_s: 0.016, max_s: 8, wake_by: "劍技，或累積約 420 傷害", punish_window_s: 3.0}
+  balance_guardrails: {min_telegraph_s: 0.8}
+
+dungeon_boss:  # 女王蜘蛛巢穴。名稱、重生間隔與毒牙掉落為原作；招式與數值為【本計畫原創設計】
+  boss_id: dungeon-boss-f003-nephila-regina
+  name_en: "Nephila Regina"
+  human_reviewed: false
+  at: queen_spider_nest
+  respawn_min_h: 3
+  hp_bars: 2
+  attacks:
+    - {id: fang_bite, telegraph_s: 0.9, damage_pct_hp: 0.16, shape: "扇形 77° 7.4 m", effect: "poison 4 s", parryable: true}
+    - {id: leg_sweep, telegraph_s: 1.0, damage_pct_hp: 0.13, shape: "圓 r=6.6 m", effect: "stagger 0.6 s"}
+    - {id: web_shot, telegraph_s: 0.85, damage_pct_hp: 0.05, shape: "直線 2.4 m 寬、最長 22 m", effect: "移速 -65% 3.2 s，翻滾可掙脫", parryable: true}
+    - {id: leap, telegraph_s: 1.45, damage_pct_hp: 0.22, shape: "圓 r=5.0 m", effect: "knockdown 0.9 s", punish_window_s: 2.6}
+  brood: {at_hp: [0.60, 0.30], count: [3, 4], note: "牆邊卵囊孵出小蜘蛛"}
+  nest: {entrances: ["倒木根盤下的洞口", "側面裂縫（搶先路線，前後都有蜘蛛）"], sticky_webs: "移速 -50%，可斬斷或用火把燒掉", exit_shortcut: "用繩索從女王廳攀出"}
+
 environment_engine:
   gravity_m_s2: 9.81
   pressure_kpa: 100.2
@@ -197,8 +235,8 @@ music_triggers:
   - {boss: nerius, track: "audio/04-withered-root-hall.ogg", bpm: [128, 140], key: "G minor", intensity: [0.70, 1.0], stinger: "毒霧蓄力 1.5 s 全曲淡出"}
 
 tech_art:
-  renderer: "Three.js r170 WebGL2（WebGPU 待引擎層統一後升級）"
-  demo: "docs/demos/floor-003/（瀏覽器漫遊原型：霧回流、銅鈴／消音鈴、南緣霧瀑）"
+  renderer: "Three.js r187 WebGL2（walk.html 漫遊原型仍為 r170）"
+  demo: "docs/demos/floor-003/（四段主線、三個可接任務、四個區域；另有 walk.html 漫遊原型：霧回流、銅鈴／消音鈴、南緣霧瀑）"
   budgets: {draw_calls_max: 120, target_fps: 60, instanced_trees: 900}
   style: "日系半寫實電影級 3D、PBR；Albedo 禁純黑/純白；霧色 #C9D2CC"
   save_flags: [flag_f003_elfwar_side_dark, flag_f003_elfwar_side_forest, flag_f003_kizmel_survived, flag_f003_dark_camp_access, flag_f003_guild_founded, flag_f003_nest_raced_als, flag_f003_nest_shared_with_als, flag_f003_mist_bells_hung, flag_f003_mist_bells_muffled, flag_f003_owen_son_map_found, flag_f003_lift_counterweight_built, flag_f003_lift_shift_taken]
@@ -232,7 +270,8 @@ acceptance_tests:
   - "霧中戰鬥結束 20 s 後霧開始回流、6 s 內恢復原能見度"
   - "銅鈴 120 m／消音鈴 40 m 可聞；銅鈴觸發 30 m 內蜘蛛仇恨，消音鈴不觸發"
   - "精靈戰爭選邊寫入後不可回滾；另一陣營巡邏兵敵對"
-  - "Boss 房直徑 55 m／挑高 22 m；所有高威脅招式 telegraph ≥ 0.8 s"
+  - "Boss 房直徑 55 m／挑高 22 m；守層、野外與巢穴三隻 Boss 的高威脅招式 telegraph ≥ 0.8 s"
+  - "怠惰樹人未擊破前，隘口窄口不可通行；擊破後可步行抵達代塞爾與迷宮入口"
   - "NPC 作息依時間切換座標與服務狀態；基滋梅爾不生成原作未描寫台詞"
 
 six_dimension_self_eval: {strata_fit: 19, sensory_physics: 19, narrative_tension: 17, interactivity: 14, cross_floor_ecology: 14, density: 9, total: 92}

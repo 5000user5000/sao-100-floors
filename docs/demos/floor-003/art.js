@@ -917,7 +917,7 @@ export function animateHumanoid(h, speed, t, swing = 0, style = 0) {
   h.cape[0].rotation.x = 0.08 + w * 0.42 + wind * 0.05; h.cape[1].rotation.x = 0.06 + w * 0.22 + Math.sin(t * 6) * 0.05 * (0.4 + w); h.cape[2].rotation.x = 0.05 + w * 0.18 + Math.sin(t * 6 + 1.2) * 0.07 * (0.4 + w);
 }
 
-// ------------------------------------------------------------------ Coppice spider (插圖 02)
+// ------------------------------------------------------------------ Thicket spider (插圖 02)
 // ------------------------------------------------------------------ 共用生物模型（ACL／docs/shared/models）
 // 來源：monster_armored_cave_spider、monster_dark_elf_swordswoman（CC BY-SA 4.0，作者待查）。
 // 本層只放減面版（models/README.md），載入失敗或尚未載入時回退原本的程序模型。

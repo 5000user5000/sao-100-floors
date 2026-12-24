@@ -162,7 +162,7 @@ export function buildTown({ forest, pbr, M, addCollider, tier }) {
   api.set(0);
   const build = (b, m, opt) => { const x = b.build(m, opt); if (x) T.add(x); return x; };
   build(WOOD, M.wood); build(STONE, M.stone); build(IRON, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.75, roughness: 0.42 })); build(GLOW, M.glow, { cast: false, receive: false }); build(CLOTH, M.cloth);
-  return { group: T, lift: api, anvil: V(anv[0], 0.92, anv[1]), forge, setMapDone() { const w = T.userData.mapWall; w.material.map.dispose(); w.material.map = paperMap(true); w.material.needsUpdate = true; },
+  return { group: T, lift: api, anvil: V(anv[0], 0.92, anv[1]), forge, setMapDone(done) { const w = T.userData.mapWall; if (!!w.userData.done === done) return; w.userData.done = done; w.material.map.dispose(); w.material.map = paperMap(done); w.material.needsUpdate = true; },
     update(dt, now) { forge.intensity = 15 + Math.sin(now * 9) * 2 + Math.sin(now * 23) * 1.4; } };
 }
 

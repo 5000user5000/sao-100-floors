@@ -23,7 +23,7 @@ const nodes = { owen: ['', 'path', 'confront', 'muffled', 'deliver'], clerk: [''
 const walk = (fn) => { for (const S of states()) for (const who of Object.keys(TALK)) for (const node of nodes[who] || ['']) fn(TALK[who](S, node), who, node); };
 
 test('任務定義通過 S15 檢查，能依序走完並領獎', async () => {
-  const defs = defineQuests(QUESTS); assert.equal(defs.size, 3); let raw = null;
+  const defs = defineQuests(QUESTS); assert.equal(defs.size, 4); assert.deepEqual(Object.fromEntries(QUESTS.map(q => [q.id, q.reward.col])), { 'jade-key': 600, 'mist-bells': 400, 'guild-charter': 500, 'last-pull': 300 }, '報酬與 design-spec.yaml 一致'); let raw = null;
   const log = createQuestLog({ quests: defs, storage: { getItem: () => raw, setItem: (_, v) => { raw = v; } }, flags: () => true, lock: (_, fn) => Promise.resolve().then(fn) });
   for (const q of QUESTS) { await log.accept(3, q.id); for (const s of q.steps) { assert.ok(s.en, `${q.id}/${s.id} 缺英文`); assert.ok((await log.advance(3, q.id, s.id)).ok); } assert.equal(log.state(3, q.id), 'ready'); assert.ok((await log.claim(3, q.id)).col > 0); assert.equal(await log.claim(3, q.id), null, '獎勵只發一次'); }
 });

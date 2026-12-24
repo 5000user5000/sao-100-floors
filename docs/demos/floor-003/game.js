@@ -15,7 +15,7 @@ import { createTown } from './town.js?v=1';
 import { preloadPeople, createFighter } from './people.js?v=1';
 import { NEST, PASS, LIFT, buildNest, buildPass, createRegion } from './places.js?v=1';
 import { createQueen, createTreent } from './foes.js?v=1';
-import { tr, applyDom } from './i18n.js?v=4';
+import { tr, applyDom, localize } from './i18n.js?v=5';
 import { createMenu, settingsPanel, syncSettings, paintVolume, symbol } from '../../shared/aincrad-ui/menu.js?v=1'; // 共用系統選單
 import { lessons, readSlot, mountBar, highlight, slotSummary, bindEditor } from '../floor-001/palette.js?v=2'; // 與第一層共用技能快捷欄（同一組欄位與改鍵）
 import { chime } from '../floor-001/controls.js?v=2'; // 第一層選單音
@@ -69,7 +69,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } } };
   const settings = Object.assign({ quality: 'auto', lang: (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en' }, store.get('sao100.f003.settings', {}));
   if (quality) settings.quality = quality;
-  const T = (k, v) => tr(settings.lang, k, v);
+  const T = (k, v) => tr(settings.lang, k, v), bi = (zh, en) => (settings.lang === 'en' ? en : zh);
   const saveSettings = () => store.set('sao100.f003.settings', settings);
   ART.preloadCreatures().then((st) => { G.creatures = st; upgradeSpiders(); return ART.prepareElfKnights(2); }).then((n) => { G.creatures = { ...ART.creatureStatus(), elfPool: n }; upgradeDuel(); });
   // shared aincrad-ui preferences (quality auto/detail/smooth, toggles, volumes)
@@ -407,11 +407,12 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   $('f-import').addEventListener('change', async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const s = JSON.parse(await f.text()); if (!validSave(s)) throw new Error('schema'); await dbPut('saves', s, SAVE_KEY); togglePause(false); applySave(s); prompt(T('p.imported', { n: RANK[s.demo_f003?.stage || 1] || 1 })); } catch { prompt(T('p.importBad')); } e.target.value = ''; });
   on('b-revive', () => { $('death').classList.remove('on'); respawnAtGate(); });
   on('b-newgame', async () => { await dbDelete('saves', SAVE_KEY); location.reload(); });
-  function refreshDom() { applyDom(settings.lang); HUD.bossHp = undefined; town?.relang(); HUD.sw = undefined; updateBossBars(); $('b-mute').textContent = T(prefs.muted ? 'btn.soundOff' : 'btn.soundOn'); $('b-view').textContent = T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'); renderWeaponHud(); renderObjective(); if (loadedSave && $('b-continue').style.display !== 'none') $('b-continue').textContent = T('intro.continue', { n: RANK[loadedSave.demo_f003?.stage || 1] || 1 }); }
+  function refreshDom() { applyDom(settings.lang); sharedText(); HUD.bossHp = undefined; town?.relang(); HUD.sw = undefined; updateBossBars(); $('b-mute').textContent = T(prefs.muted ? 'btn.soundOff' : 'btn.soundOn'); $('b-view').textContent = T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'); renderWeaponHud(); renderObjective(); if (loadedSave && $('b-continue').style.display !== 'none') $('b-continue').textContent = T('intro.continue', { n: RANK[loadedSave.demo_f003?.stage || 1] || 1 }); }
   // ---- 系統選單：共用 docs/shared/aincrad-ui，頁面版型、分頁名稱、快捷鍵與選單音沿用第一層（floor-001/town-ui.js）
   const sheet = $('window');
   const TABS = { profile: ['角色', 'STATUS'], storage: ['裝備', 'EQUIPMENT'], skills: ['技能', 'SKILLS'], journal: ['日誌', 'JOURNAL'], map: ['地圖', 'MAP'], settings: ['設定', 'SYSTEM'] };
   const EXTRAS = { help: ['操作手冊', 'CONTROLS'], tools: ['觀測工具', 'OBSERVATORY'] };
+  const HEAD_EN = { profile: 'Status', storage: 'Equipment', skills: 'Skills', journal: 'Journal', map: 'Map', settings: 'System', help: 'Controls', tools: 'Observatory' };
   const GEAR = { sword: ['新手單手直劍', 'STRAIGHT SWORD'], rapier: ['精鋼細劍', 'TEMPERED RAPIER'], curved: ['單手曲刀', 'CURVED SABRE'] };
   const MENU_KEYS = { KeyI: 'storage', KeyK: 'skills', KeyJ: 'journal' }; // 第一層：M 選單、I 裝備、K 技能、J 日誌
   const menu = createMenu(sheet, TABS, '03'); let menuPage = null, lastTab = 'profile', skillPick = 0; const stack = [];
@@ -435,48 +436,56 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   function pageHtml(id) {
     const hp = `${Math.ceil(P.hp).toLocaleString('en-US')} / ${CFG.maxHp.toLocaleString('en-US')}`, wk = W().id;
     switch (id) {
-      case 'profile': return `<div class="character"><button type="button" data-action="storage" aria-label="檢視隨身裝備" class="figure-slot">${silhouette()}</button><div>
+      case 'profile': return `<div class="character"><button type="button" data-action="storage" aria-label="${bi('檢視隨身裝備', 'View your equipment')}" class="figure-slot">${silhouette()}</button><div>
           ${caption('LEVEL　' + CFG.level)}<strong>${esc(String(playerId))}</strong>
           <div class="meter"><b style="width:${(P.hp / CFG.maxHp * 100).toFixed(1)}%"></b></div>HP　${hp}
           <div class="meter st"><b style="width:${(P.st / CFG.staminaMax * 100).toFixed(0)}%"></b></div>${T('ks.dodge')}　${Math.round(P.st / CFG.staminaMax * 100)}%
           <p>${placeName()}　·　Col ${P.col}${G.faction ? '　·　' + esc(T(G.faction === 'dark' ? 'fac.dark' : 'fac.forest')) : ''}</p></div></div>
-          ${rowB('storage', GEAR[wk][0], '目前裝備')}${rowB('skills', '技能快捷欄', slotSummary(), 'skills')}${rowB('journal', '攻略記錄', G.objSpec ? T(G.objSpec.stageKey) : '')}`;
-      case 'storage': return caption('隨身物品　/　3') + Object.entries(GEAR).map(([k, [name, en]], i) => rowB('equip-' + i, name, (wk === k ? '已裝備　' : '') + (town.enh(i) ? '+' + town.enh(i) + '　' : '') + en + '　·　' + T(WEAPONS[i].skillKey), wk === k ? 'check' : 'next', wk === k)).join('')
-          + caption('結晶　/　CRYSTALS') + `<p>回復結晶 ×${P.heals}　·　解毒結晶 ×${P.antidotes}　·　回復藥水 ×${P.potions}　·　Col ${P.col}</p>` + town.itemsHtml() + `<p>選擇武器即換裝，裝備會保留到下一次換裝。</p>`;
-      case 'skills': return caption('技能快捷欄　/　與第一層共用') + lessons.map(([en, zh, , ms, tempo, color], i) => `<button type="button" class="row" data-action="lesson-${i}" ${i === skillPick ? 'aria-current="true"' : ''} style="border-left-color:${color}"><span><b style="color:${color}">◆</b> ${zh}<small>${en}　·　${tempo}　·　${(ms / 1000).toFixed(2)} s</small></span>${icon('next')}</button>`).join('')
-          + `<div id="binding"></div><div id="slot-editor"></div><p id="assignment" role="status"></p>` + caption('武器劍技　/　E') + WEAPONS.map(w => `<p style="margin:4px 0"><b style="color:${w.css};text-shadow:0 0 1px #253241">◆</b> <b>${esc(T(w.skillKey))}</b>　${esc(T(w.nameKey))}</p>`).join('');
+          ${rowB('storage', bi(GEAR[wk][0], T(W().nameKey)), bi('目前裝備', 'Equipped'))}${rowB('skills', bi('技能快捷欄', 'Skill slots'), `<span class="slots">${slotSummary()}</span>`, 'skills')}${rowB('journal', bi('攻略記錄', 'Quest log'), G.objSpec ? T(G.objSpec.stageKey) : '')}`;
+      case 'storage': return caption(bi('隨身物品　/　3', 'WEAPONS　/　3')) + Object.entries(GEAR).map(([k, [name, en]], i) => rowB('equip-' + i, bi(name, T(WEAPONS[i].nameKey)), (wk === k ? bi('已裝備　', 'Equipped　') : '') + (town.enh(i) ? '+' + town.enh(i) + '　' : '') + bi(en + '　·　', '') + T(WEAPONS[i].skillKey), wk === k ? 'check' : 'next', wk === k)).join('')
+          + caption(bi('結晶　/　CRYSTALS', 'CRYSTALS')) + `<p>${T('hud.heal')} ×${P.heals}　·　${T('hud.anti')} ×${P.antidotes}　·　${bi('回復藥水', 'Healing potion')} ×${P.potions}　·　Col ${P.col}</p>` + town.itemsHtml() + `<p>${bi('選擇武器即換裝，裝備會保留到下一次換裝。', 'Pick a weapon to equip it. It stays equipped until you change it.')}</p>`;
+      case 'skills': return caption(bi('技能快捷欄　/　與第一層共用', 'SKILL SLOTS　/　shared with Floor 1')) + lessons.map(([en, zh, , ms, tempo, color], i) => `<button type="button" class="row" data-action="lesson-${i}" ${i === skillPick ? 'aria-current="true"' : ''} style="border-left-color:${color}"><span><b style="color:${color}">◆</b> ${bi(zh, en)}<small>${bi(`${en}　·　${tempo}　·　`, '')}${(ms / 1000).toFixed(2)} s</small></span>${icon('next')}</button>`).join('')
+          + `<div id="binding"></div><div id="slot-editor"></div><p id="assignment" role="status"></p>` + caption(bi('武器劍技　/　E', 'WEAPON SKILL　/　E')) + WEAPONS.map(w => `<p style="margin:4px 0"><b style="color:${w.css};text-shadow:0 0 1px #253241">◆</b> <b>${esc(T(w.skillKey))}</b>　${esc(T(w.nameKey))}</p>`).join('');
       case 'journal': { const o = G.objSpec, vars = o?.vars ? Object.fromEntries(Object.entries(o.vars).map(([k, v]) => [k, typeof v === 'string' && /^[a-z0-9]+\.[a-z0-9.]+$/i.test(v) ? T(v) : v])) : null;
-        return `${caption('第三層攻略　/　STAGE ' + (RANK[G.stage] || 1))}<h3>${o ? esc(T(o.stageKey)) : ''}</h3><p>${o ? T(o.key, vars) : ''}</p>${town.questHtml()}${caption('攻略手冊　/　GUIDE')}
-          ${rowB('map', '地標記錄', `指標鈴 ${bells.filter(b => b.hung).length} / 3`, 'map')}${rowB('help', '操作手冊', '移動、劍技、結晶與選單快捷鍵', 'journal')}
+        return `${caption(bi('第三層攻略　/　STAGE ', 'FLOOR 3　/　STAGE ') + (RANK[G.stage] || 1))}<h3>${o ? esc(T(o.stageKey)) : ''}</h3><p>${o ? T(o.key, vars) : ''}</p>${town.questHtml()}${caption(bi('攻略手冊　/　GUIDE', 'GUIDE'))}
+          ${rowB('map', bi('地標記錄', 'Landmarks'), `${bi('指標鈴', 'Marker bells')} ${bells.filter(b => b.hung).length} / 3`, 'map')}${rowB('help', bi('操作手冊', 'Controls'), bi('移動、劍技、結晶與選單快捷鍵', 'Movement, sword skills, crystals and menu keys'), 'journal')}
           ${rowB('restart', T('pause.restart'), '', 'next')}${rowB('copy', T('pause.copy'), 'systems/save-schema.json v1.0', 'next')}${rowB('export', T('pause.export'), '.sao.json', 'next')}${rowB('import', T('pause.import'), '', 'next')}
           <p><small>${[...G.flags].map(f => `<code>${esc(f)}</code>`).join(' ') || ''}</small></p>`; }
       case 'map': return `<p style="text-align:center;margin:4px 0 8px"><img alt="" src="${$('mini').toDataURL()}" style="width:min(260px,64vw);border-radius:50%"></p>`
-          + `<p>${placeName()}　·　${prefs.show ? '觀測模式' : '探索模式'}　X ${P.pos.x.toFixed(1)}　Z ${P.pos.z.toFixed(1)}</p>` + town.stonesHtml() + caption('地標　/　LANDMARKS')
-          + bells.map((b, i) => rowB('noop', `指標鈴 ${i + 1}`, b.hung ? '已掛上' : zone === 'forest' ? Math.round(Math.hypot(P.pos.x - b.x, P.pos.z - b.z)) + ' m' : '', b.hung ? 'check' : 'seal')).join('')
-          + rowB('noop', '女王蜘蛛巢穴', town.data.nest.cleared ? '已攻略' : town.data.nest.known ? '位置已標在小地圖上' : '每天換地方，問斥候', town.data.nest.cleared ? 'check' : town.data.nest.known ? 'next' : 'seal')
-          + rowB('noop', '北部隘口', town.data.treent ? '怠惰樹人已倒下' : G.stage === 4 ? '野外 Boss 擋在窄口' : '需先完成前兩段', town.data.treent ? 'check' : G.stage === 4 ? 'next' : 'seal')
-          + rowB('noop', '枯根之廳', G.bossDefeated ? '已攻略' : RANK[G.stage] >= 3 ? '守層 Boss' : '需先完成前面的關卡', G.bossDefeated ? 'check' : RANK[G.stage] >= 3 ? 'tower' : 'seal', zone === 'hall');
+          + `<p>${placeName()}　·　${modeName()}　X ${P.pos.x.toFixed(1)}　Z ${P.pos.z.toFixed(1)}</p>` + town.stonesHtml() + caption(bi('地標　/　LANDMARKS', 'LANDMARKS'))
+          + bells.map((b, i) => rowB('noop', `${bi('指標鈴', 'Marker bell')} ${i + 1}`, b.hung ? bi('已掛上', 'Hung') : zone === 'forest' ? Math.round(Math.hypot(P.pos.x - b.x, P.pos.z - b.z)) + ' m' : '', b.hung ? 'check' : 'seal')).join('')
+          + rowB('noop', bi('女王蜘蛛巢穴', "Queen spider's nest"), town.data.nest.cleared ? bi('已攻略', 'Cleared') : town.data.nest.known ? bi('位置已標在小地圖上', 'Marked on the minimap') : bi('每天換地方，問斥候', 'It moves every day; ask the scout'), town.data.nest.cleared ? 'check' : town.data.nest.known ? 'next' : 'seal')
+          + rowB('noop', bi('北部隘口', 'Northern pass'), town.data.treent ? bi('怠惰樹人已倒下', 'The Indolent Treent has fallen') : G.stage === 4 ? bi('野外 Boss 擋在窄口', 'A field boss blocks the gap') : bi('需先完成前兩段', 'Finish the first two stages'), town.data.treent ? 'check' : G.stage === 4 ? 'next' : 'seal')
+          + rowB('noop', bi('枯根之廳', 'Hall of Withered Roots'), G.bossDefeated ? bi('已攻略', 'Cleared') : RANK[G.stage] >= 3 ? bi('守層 Boss', 'Floor boss') : bi('需先完成前面的關卡', 'Finish the earlier stages'), G.bossDefeated ? 'check' : RANK[G.stage] >= 3 ? 'tower' : 'seal', zone === 'hall');
       case 'settings': return settingsPanel(prefs) + rowB('lang', T('btn.lang') === 'EN' ? 'English' : '中文', 'LANGUAGE') + rowB('view', T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'), 'V');
-      case 'tools': { const i = renderer.info; return `${caption('RENDER　/　效能')}<p>畫質 ${tierName}　·　FPS ${G.fpsShow || '—'}　·　Draw Calls ${G.calls || '—'}　·　三角面 ${(G.tris || 0).toLocaleString()}　·　幾何 ${i.memory.geometries}　·　貼圖 ${i.memory.textures}</p>`
-          + rowB('stage-2', '直接前往第二段', '兩名騎士', 'next') + rowB('stage-4', '直接前往第三段', '山間隘口', 'next') + rowB('nest-test', '女王蜘蛛巢穴', '測試用：直接進洞', 'next') + rowB('stage-3', '守層挑戰', '直接前往枯根之廳', 'tower'); }
-      case 'help': return `<h3>移動與視角</h3><p>WASD 移動，滑鼠拖曳轉動視角，滾輪縮放，V 切換第一／第三人稱。</p>
-          <h3>戰鬥</h3><p>左鍵連斬（長按蓄力放開＝劍技），E 發動目前武器的劍技（靠近人物或機關時改為互動），右鍵彈反，空白鍵翻滾，Q 與夥伴 Switch，Tab 鎖敵。</p>
-          <h3>技能快捷欄</h3><p>預設 1、2、3 或點按圖示發動水平斬、斜斬、垂直斬。欄位與快捷鍵和第一層共用，在「技能」頁可登錄與改鍵。</p>
-          <h3>互動</h3><p>畫面下方出現提示條時按 E：交談、採集、升降籃、路石、寶箱都用同一個鍵。手機點提示條。</p>
-          <h3>結晶</h3><p>F 回復結晶，用完時改喝藥水；T 解毒結晶。在霧中喊出結晶名稱會被蜘蛛聽到。</p>
-          <h3>呼出選單</h3><p>M 開啟選單。I 開啟裝備，K 管理技能，J 查看日誌，Esc 返回。</p>
-          <h3>觸控操作</h3><p>左半邊拖動行走，右半邊轉向；右下角按鈕與第一層守層戰相同。</p>`;
+      case 'tools': { const i = renderer.info; return `${caption(bi('RENDER　/　效能', 'RENDER'))}<p>${bi('畫質', 'Quality')} ${tierName}　·　FPS ${G.fpsShow || '—'}　·　Draw Calls ${G.calls || '—'}　·　${bi('三角面', 'Triangles')} ${(G.tris || 0).toLocaleString()}　·　${bi('幾何', 'Geometries')} ${i.memory.geometries}　·　${bi('貼圖', 'Textures')} ${i.memory.textures}</p>`
+          + rowB('stage-2', bi('直接前往第二段', 'Jump to stage 2'), bi('兩名騎士', 'Two Knights'), 'next') + rowB('stage-4', bi('直接前往第三段', 'Jump to stage 3'), bi('山間隘口', 'The Mountain Pass'), 'next') + rowB('nest-test', bi('女王蜘蛛巢穴', "Queen spider's nest"), bi('測試用：直接進洞', 'For testing: go straight in'), 'next') + rowB('stage-3', bi('守層挑戰', 'Floor boss'), bi('直接前往枯根之廳', 'Go straight to the Hall of Withered Roots'), 'tower'); }
+      case 'help': return [
+        ['移動與視角', 'Moving and looking', 'WASD 移動，滑鼠拖曳轉動視角，滾輪縮放，V 切換第一／第三人稱。', 'WASD to move, drag to look, wheel to zoom, V to switch between first and third person.'],
+        ['戰鬥', 'Combat', '左鍵連斬（長按蓄力放開＝劍技），E 發動目前武器的劍技（靠近人物或機關時改為互動），右鍵彈反，空白鍵翻滾，Q 與夥伴 Switch，Tab 鎖敵。', 'Left click for combos (hold and release for a sword skill), E for your weapon\'s sword skill (it interacts instead when you stand by a person or device), right click to parry, Space to dodge, Q to Switch with your partner, Tab to lock on.'],
+        ['技能快捷欄', 'Skill slots', '預設 1、2、3 或點按圖示發動水平斬、斜斬、垂直斬。欄位與快捷鍵和第一層共用，在「技能」頁可登錄與改鍵。', 'Press 1, 2, 3 or tap an icon for Horizontal, Slant and Vertical. Slots and keys are shared with Floor 1; change them on the Skills page.'],
+        ['互動', 'Interacting', '畫面下方出現提示條時按 E：交談、採集、升降籃、路石、寶箱都用同一個鍵。手機點提示條。', 'Press E when a prompt appears at the bottom: talking, gathering, the lift, waystones and chests all use the same key. On a phone, tap the prompt.'],
+        ['結晶', 'Crystals', 'F 回復結晶，用完時改喝藥水；T 解毒結晶。在霧中喊出結晶名稱會被蜘蛛聽到。', 'F uses a healing crystal, or a potion once they run out; T uses an antidote. Spiders hear you when you call out a crystal in the mist.'],
+        ['呼出選單', 'Menus', 'M 開啟選單。I 開啟裝備，K 管理技能，J 查看日誌，Esc 返回。', 'M opens the menu, I equipment, K skills, J the journal, Esc goes back.'],
+        ['觸控操作', 'Touch', '左半邊拖動行走，右半邊轉向；右下角按鈕與第一層守層戰相同。', 'Drag on the left half to walk and on the right half to look; the buttons match the Floor 1 boss fight.'],
+      ].map(([h, he, t, te]) => `<h3>${bi(h, he)}</h3><p>${bi(t, te)}</p>`).join('');
     }
     return '';
   }
-  const placeName = () => zone === 'hall' ? '枯根之廳' : zone === 'nest' ? '女王蜘蛛巢穴' : zone === 'pass' ? (P.pos.z < -84 ? '代塞爾' : '北部山脈隘口') : P.deck ? '旅人之樹・頂層平台' : P.pos.z < -15 ? '茲姆福特' : '迷霧森林';
+  const placeName = () => zone === 'hall' ? bi('枯根之廳', 'Hall of Withered Roots') : zone === 'nest' ? bi('女王蜘蛛巢穴', "Queen spider's nest") : zone === 'pass' ? (P.pos.z < -84 ? bi('代塞爾', 'Dessel') : bi('北部山脈隘口', 'Northern mountain pass')) : P.deck ? bi('旅人之樹・頂層平台', "Travelers' Tree, top deck") : P.pos.z < -15 ? bi('茲姆福特', 'Zumfut') : bi('迷霧森林', 'Forest of Wavering Mists');
+  const modeName = () => (prefs.show ? bi('觀測模式', 'Observer mode') : bi('探索模式', 'Explorer mode'));
   function renderMenu(id, update = false) {
     if (!update && menuPage && menuPage !== id) { if (!TABS[id] || !TABS[menuPage]) stack.push(menuPage); else stack.length = 0; }
     menuPage = id; if (TABS[id]) lastTab = id;
     const [name, en] = id === 'npc' ? town.heading() : TABS[id] || EXTRAS[id];
-    menu.render({ id, heading: [name, en], html: id === 'npc' ? town.npcHtml() : pageHtml(id), nav: !!TABS[id], hasBack: stack.length > 0, info: prefs.show ? '觀測模式' : '探索模式', animate: !update && !prefs.quiet });
-    if (id === 'skills') bindEditor(sheet, () => skillPick, (title, sub, yes) => { yes(); menuChime('confirm'); toast(title.replace('？', ''), 1.4); }, () => { });
+    menu.render({ id, heading: HEAD_EN[id] ? bi([name, en], [HEAD_EN[id], '']) : [name, en], html: id === 'npc' ? town.npcHtml() : pageHtml(id), nav: !!TABS[id], hasBack: stack.length > 0, info: modeName(), animate: !update && !prefs.quiet });
+    if (id === 'skills') bindEditor(sheet, () => skillPick, (title, sub, yes) => { yes(); menuChime('confirm'); toast(bi(title.replace('？', ''), 'Skill bar updated'), 1.4); }, () => { });
+    sharedText();
   }
+  // 共用模組的文字只有中文：英文模式時對照替換（只動共用模組畫的部分，不碰玩家自己取的名字）
+  const SHARED_UI = '#window > nav, #window > .panel > header > button, .ac-settings, .slots, #binding, #slot-editor, #assignment, #skill-bar';
+  function sharedText() { for (const el of document.querySelectorAll(SHARED_UI)) localize(el, settings.lang); }
+  { const mo = new MutationObserver(() => { if (settings.lang === 'en') sharedText(); }); for (const el of [sheet.querySelector('#body-panel'), $('skill-bar')]) if (el) mo.observe(el, { childList: true, subtree: true }); }
   function openMenu(id = null) {
     if (!G.playing || G.ended) return;
     if (!sheet.open) { G.paused = true; applyPrefs(); stack.length = 0; menuPage = null; renderMenu(id || lastTab); sheet.showModal(); menuChime('open'); }
@@ -538,7 +547,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   }
   function applySave(s) {
     const d = s.demo_f003 || {}; G.bellType = d.bell_type || 'bronze'; G.mode = d.mode || 'explorer'; G.faction = d.faction || null;
-    G.flags = new Set(Object.keys(s.world_flags || {}).filter(k => s.world_flags[k]));
+    G.flags = new Set(Object.keys(s.world_flags || {}).filter(k => s.world_flags[k])); fixFlags();
     P.col = s.player?.col ?? CFG.col; P.heals = s.inventory?.crystals?.healing ?? CFG.healCrystals; P.antidotes = s.inventory?.crystals?.antidote ?? CFG.antidotes; P.potions = s.inventory?.items?.find(i => i.item_id === 'healing_potion')?.qty ?? 0;
     G.bossDefeated = !!d.cleared; dropAllies(); town.load(d.town || null); if (Number.isInteger(d.weapon)) setWeapon(clamp(d.weapon, 0, 2), true);
     const st = RANK[d.stage] ? d.stage : 1; if (!d.town) town.assume(st);
@@ -746,7 +755,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   function syncLoadout() {
     document.querySelectorAll('#lo-weapons .weapon-btn').forEach(b => b.classList.toggle('selected', +b.dataset.weapon === loadoutPick));
     document.querySelectorAll('#lo-modes .mode-btn').forEach(b => b.classList.toggle('selected', b.dataset.mode === G.mode));
-    $('lo-ally').textContent = G.faction ? `${T(G.faction === 'dark' ? 'fac.dark' : 'fac.forest')}隊友待命中` : '隊友待命中';
+    $('lo-ally').textContent = G.faction ? T('lo.ally', { who: bi(T(G.faction === 'dark' ? 'fac.dark' : 'fac.forest'), G.faction === 'dark' ? 'Dark elf' : 'Forest elf') }) : T('lo.allyNone');
   }
   document.querySelectorAll('#lo-weapons .weapon-btn').forEach(b => b.addEventListener('click', () => { loadoutPick = +b.dataset.weapon; menuChime('note' + loadoutPick); syncLoadout(); }));
   document.querySelectorAll('#lo-modes .mode-btn').forEach(b => b.addEventListener('click', () => { G.mode = b.dataset.mode; menuChime('select'); syncLoadout(); }));
@@ -861,6 +870,9 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
       placePlayer(CLEARING.x + 2, CLEARING.z - 20, 0); if (G.ally) G.ally.away = true; refreshObjective();
     });
   }
+  // 旗標照任務規格寫：消音鈴那條路兩個旗標都成立；黑暗精靈營地只對選黑暗精靈的人開放
+  function bellFlags() { if (!bells.every(b => b.hung)) return; G.flags.add('flag_f003_mist_bells_hung'); if (G.bellType === 'muffled') G.flags.add('flag_f003_mist_bells_muffled'); }
+  function fixFlags() { const F = G.flags; if (F.has('flag_f003_mist_bells_muffled')) F.add('flag_f003_mist_bells_hung'); if (F.has('flag_f003_elfwar_side_forest')) F.delete('flag_f003_dark_camp_access'); } // 舊存檔漏寫或多寫的旗標
   // stage 2: duel, side choice, ally
   function makeAlly(kind, h) { return { kind, h, pos: h.g.position, away: false, atkT: 0, swing: 0, switchCd: 4, throwCd: 6, antidotes: 2, heals: 2, dashT: 0, ghostT: 0, ghostN: 0, speed: 0 }; }
   function chooseFaction(kind, silent = false) {
@@ -870,11 +882,11 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     G.elf = G.ally = makeAlly(kind, G.duel[kind]);
     const foe = { id: `knight-${foeKind}`, kind: 'knight', nameKey: foeKind === 'dark' ? 'name.dark' : 'name.forest', h: foeH, U: foeH.U, g: foeH.g, pos: foeH.g.position, hp: CFG.knight.hp, maxHp: CFG.knight.hp, r: 0.7, cd: 1.2, act: null, actT: 0, flash: 0, alive: true, stagger: 0, aggro: { player: 0, ally: 0 }, targetWho: 'player' };
     enemies.push(foe); G.foeKnight = foe; G.duel = null;
-    if (!silent) banner(T(kind === 'dark' ? 'b.chosenDark' : 'b.chosenForest'), T('b.chosenSub'), 2.6);
+    town.keyTo('side'); if (!silent) banner(T(kind === 'dark' ? 'b.chosenDark' : 'b.chosenForest'), T('b.chosenSub'), 2.6);
     refreshObjective(); snapshotCheckpoint(); autosave();
   }
   function onKnightDefeated() {
-    if (G.faction === 'dark') G.flags.add('flag_f003_kizmel_survived');
+    if (G.faction === 'dark') G.flags.add('flag_f003_kizmel_survived'); town.keyTo('fight');
     banner(T('b.win'), T(G.faction === 'dark' ? 'b.winDark' : 'b.winForest'), 3.2);
     spirit.visible = true; spiritLight.intensity = 40; G.foeKnight = null; refreshObjective(); autosave();
   }
@@ -902,10 +914,10 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   function onBossDefeated() {
     $('boss').hidden = true; G.ended = true; G.bossDefeated = true; town.add('wood'); clearTels(); sfx.victory(); G.mood = ''; rumble(1, 1, 700);
     banner(T('b.clear'), T('b.clearSub'), 4);
-    G.flags.add(G.bellType === 'bronze' ? 'flag_f003_mist_bells_hung' : 'flag_f003_mist_bells_muffled'); G.flags.add('flag_f003_boss_cleared');
+    bellFlags(); G.flags.add('flag_f003_boss_cleared');
     const mm = Math.floor(G.time / 60), ss = Math.floor(G.time % 60), dmgPct = G.dmgTaken / CFG.maxHp;
     const title = G.potionsUsed + G.crystalsUsed === 0 && dmgPct < 0.6 ? 'title.dancer' : G.parries >= 5 ? 'title.parry' : G.bellType === 'muffled' ? 'title.quiet' : G.switches >= 4 ? 'title.switch' : 'title.survivor';
-    $('endtitle').textContent = settings.lang === 'en' ? 'Nerius has shattered into polygons' : '涅里烏斯已化為多邊形消散';
+    $('endtitle').textContent = T('end.title');
     const fightT = G.time - (G.bossStartT ?? 0), rank = fightT < 150 && G.parries >= 2 && dmgPct < 0.6 ? 'S' : fightT < 240 ? 'A' : 'B';
     $('vic-rank').textContent = rank; $('vic-time').textContent = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`; $('vic-parries').textContent = G.parries; $('vic-switches').textContent = G.switches; $('end-title-name').textContent = T(title);
     $('endbody').innerHTML = T('end.body', { t: T('end.time', { m: mm, s: String(ss).padStart(2, '0') }), d: Math.round(G.dmgTaken), p: Math.round(dmgPct * 100), pot: G.potionsUsed, cry: G.crystalsUsed, sw: G.switches, par: G.parries,
@@ -1228,7 +1240,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
             hangBell(b); G.lastBell = bells.indexOf(b); sfx.bell(G.bellType === 'muffled');
             if (G.bellType === 'bronze') { for (let k = 0; k < 3; k++) { const a = Math.random() * 6.283; const s = makeSpider(b.x + Math.cos(a) * 20, b.z + Math.sin(a) * 20); s.lured = 10; s.state = 'chase'; } town.data.met = true; prompt(T('p.bronze'), 2.6); }
             else prompt(T('p.muffled'), 2.4);
-            if (bells.every(x => x.hung)) { G.flags.add(G.bellType === 'bronze' ? 'flag_f003_mist_bells_hung' : 'flag_f003_mist_bells_muffled'); town.advance('mist-bells', 'hang').then(() => { town.syncProps(); updateBellObjective(); }); }
+            if (bells.every(x => x.hung)) { bellFlags(); town.advance('mist-bells', 'hang').then(() => { town.syncProps(); updateBellObjective(); }); }
             updateBellObjective(); autosave();
           }
         } else b.hold = Math.max(0, b.hold - dt * 2);
@@ -1245,10 +1257,10 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
         for (const [k, h] of [['dark', D.dark], ['forest', D.forest]]) { const s = k === 'dark' ? 1 : -1; h.g.position.x = CLEARING.x - s * (1.4 + Math.sin(ph * 0.7) * 0.3); ART.animateHumanoid(h, 0.5, G.now + (k === 'dark' ? 0 : 1), Math.sin(ph + (k === 'dark' ? 0 : Math.PI)) * 0.5 + 0.5, k === 'dark' ? 2 : 1); }
         const dc = P.pos.distanceTo(CLEARING);
         if (Math.random() < dt * 2.2 && dc < 70) { noise(0.08, 3200, 2400, 0.25 * clamp(1 - dc / 70, 0.1, 1)); if (dc < 25) FX.burstSparks(new THREE.Vector3(CLEARING.x, 1.3, CLEARING.z), 14); }
-        if (dc < 13) { G.paused = true; $('choose').classList.add('on'); D.triggered = true; }
+        if (dc < 13) { G.paused = true; $('choose').classList.add('on'); D.triggered = true; town.keyTo('find'); }
       }
       if (spirit.visible) { portal.material.opacity = 0.72 + Math.sin(G.now * 3) * 0.16; portal.rotation.z = -G.now * 0.35; spiritLight.intensity = 30 + Math.sin(G.now * 3) * 10;
-        if (P.pos.distanceTo(spirit.position) < 5.2 && !G.fading && !inCombat()) { G.flags.add('flag_f003_dark_camp_access'); FX.aura('teleport', P.pos.clone()); sfx.teleport(); fade(() => beginStage(4)); } }
+        if (P.pos.distanceTo(spirit.position) < 5.2 && !G.fading && !inCombat()) { if (G.faction === 'dark') G.flags.add('flag_f003_dark_camp_access'); town.keyDone(); FX.aura('teleport', P.pos.clone()); sfx.teleport(); fade(() => beginStage(4)); } }
     }
     if (G.stage === 4 && zone === 'pass') { const safe = P.pos.z < -84; if (safe !== G.inDessel) { G.inDessel = safe; if (town.data.treent) { refreshObjective(); if (safe && !G.desselTold) { G.desselTold = true; banner(T('dessel.main'), T('dessel.sub'), 3.2); snapshotCheckpoint(); autosave(true); } } } }
     if (G.returnTo && zone === 'forest' && Math.hypot(P.pos.x - GATE.x, P.pos.z - GATE.z) < 3 && !G.fading) teleportBack();

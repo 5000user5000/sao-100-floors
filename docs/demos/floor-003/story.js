@@ -5,6 +5,7 @@
 
 // ------------------------------------------------------------------ 任務（S15 quest-log 格式）
 export const QUESTS = [
+  { floor: 3, id: 'jade-key', title: '翡翠秘鑰：霧中的兩名騎士', title_en: 'The Jade Key: Two Knights in the Mist', steps: [{ id: 'find', text: '循著金屬撞擊聲，找到霧中的空地', en: 'Follow the clash of steel to the clearing' }, { id: 'side', text: '在兩名精靈騎士之間選邊（不可更換）', en: 'Take a side between the two elf knights (permanent)' }, { id: 'fight', text: '與騎士並肩，擊退另一名騎士', en: 'Drive off the other knight beside yours' }, { id: 'follow', text: '跟著騎士走進發光的靈樹', en: 'Follow the knight into the glowing spirit tree' }], reward: { id: 'quest-f003-jade-key-two-knights', col: 600 } },
   { floor: 3, id: 'mist-bells', title: '霧裡的鈴聲', title_en: 'Bells in the Mist', steps: [{ id: 'accept', text: '和製圖師歐文談談', en: 'Talk to Owen the cartographer' }, { id: 'hang', text: '把三只指標鈴掛上霧中的樹', en: 'Hang the three marker bells in the mist' }, { id: 'backpack', text: '查看最後一棵指標樹的樹洞', en: 'Look inside the last marker tree' }, { id: 'return', text: '把半張地圖帶回給歐文', en: 'Bring the half map back to Owen' }], reward: { id: 'item-f003-sound-map', col: 400 } },
   { floor: 3, id: 'guild-charter', title: '公會的證明', title_en: 'Proof of a Guild', steps: [{ id: 'charter', text: '向公會書記官領空白契紙', en: 'Get a blank charter from the guild clerk' }, { id: 'nest', text: '找到今天的女王蜘蛛巢穴', en: "Find today's queen spider nest" }, { id: 'queen', text: '擊敗女王蜘蛛，取得公會憑證', en: 'Defeat the queen and take the guild proof' }, { id: 'register', text: '回書記官那裡蓋印', en: 'Have the clerk stamp the charter' }], reward: { id: 'flag_f003_guild_founded', col: 500 } },
   { floor: 3, id: 'last-pull', title: '拉繩人的最後一趟', title_en: "The Rope-Puller's Last Haul", steps: [{ id: 'ride', text: '搭西樹的升降籃', en: 'Ride the lift on the west tree' }, { id: 'sketch', text: '在頂層平台聽托爾說他的草圖', en: 'Hear Tor out on the top deck' }, { id: 'work', text: '替托爾湊材料造配重機，或替拉姆輪夜班', en: "Gather parts for Tor's counterweight, or take Ram's night shifts" }, { id: 'last', text: '搭拉姆親手拉的最後一趟', en: 'Take the last haul Ram pulls himself' }], reward: { id: 'item-f003-ropepuller-gloves', col: 300 } },
@@ -20,7 +21,7 @@ export const ITEMS = {
   torch: { n: ['火把', 'Torch'], d: ['進巢穴時點燃：看得更遠，蜘蛛也會慢半拍', 'Lit inside the nest: see farther, spiders react slower'], base: 10 },
   leather: { n: ['鞣皮', 'Tanned hide'], d: ['配重機的防滑墊', 'Grip pads for the counterweight'], base: 40 },
   stone: { n: ['迷宮灰石', 'Labyrinth greystone'], d: ['北部隘口岩壁下的灰石；配重塊與武器強化用', 'From the northern pass; counterweights and weapon upgrades'], base: 70 },
-  wood: { n: ['古樹硬木', 'Ancient hardwood'], d: ['怠惰樹人落下的硬木；滑輪架首選', 'Dropped by the Indolent Treent; best for pulley frames'], base: 320 },
+  wood: { n: ['古樹硬木芯', 'Ancient treant heartwood'], d: ['怠惰樹人落下的硬木；滑輪架首選', 'Dropped by the Indolent Treent; best for pulley frames'], base: 320 },
   fang: { n: ['女王蜘蛛毒牙', "Queen Spider's Poison Fang"], d: ['交給鐵匠，可替武器附加輕度中毒', 'A smith can add mild poison to a weapon with it'], base: 850 },
   proof: { n: ['公會憑證', 'Guild proof'], d: ['擊敗女王的系統憑證，不可交易', 'System proof of the queen’s defeat'], key: true },
   mapB: { n: ['半張地圖', 'Half a map'], d: ['舊背包裡的地圖，畫著一座水上的城', 'From an old backpack: a city on water'], key: true },
@@ -98,7 +99,7 @@ export const TALK = {
   },
   blue(S) { return { say: [['「旅團收人看等級，十級。解放隊收九級。差一級，喝酒就坐不同桌。」', '“The Brigade wants level ten. The Liberation Squad takes nine. One level apart, and we drink at different tables.”']], rows: [] }; },
   green(S) { return { say: [S.has(FLAGS.raced) ? ['「就是你吧，搶在我們前面進洞的。……隊長說，會議上見。」', '“So you are the one who went in ahead of us. …The leader says he will see you at the meeting.”'] : S.has(FLAGS.shared) ? ['「你就是在洞口等三小時的那個？下次會議有人刁難你們，我會開口。」', '“You are the one who waited three hours at the nest? If anyone gives you trouble at the next meeting, I will speak up.”'] : ['「資源要集中，前線才推得動。這話你去問藍披風的，他們會說我們是搶。」', '“Pool the supplies and the front moves. Ask the blue cloaks and they will call it robbery.”']], rows: [] }; },
-  camp(S) { return { say: [['「抬頭看。上面那排鉚釘，一根比房子還粗。整層只有這裡看得到。」', '“Look up. That row of rivets, each one thicker than a house. This is the only place on the floor you can see them.”'], S.treent ? ['「那棵樹倒了？難怪今天過來的人多。」', '“That tree is down? No wonder so many came through today.”'] : ['「那棵樹其實不壞。就是懶，懶到不肯讓路。」', '“That tree is not a bad sort. Just lazy. Too lazy to move aside.”']], rows: [] }; },
+  camp(S) { return { say: [['「抬頭看。上面那排鉚釘，一根比房子還粗。不用爬樹就看得到的，整層只有這裡。」', '“Look up. That row of rivets, each one thicker than a house. Nowhere else on the floor can you see them without climbing a tree.”'], S.treent ? ['「那棵樹倒了？難怪今天過來的人多。」', '“That tree is down? No wonder so many came through today.”'] : ['「那棵樹其實不壞。就是懶，懶到不肯讓路。」', '“That tree is not a bad sort. Just lazy. Too lazy to move aside.”']], rows: [] }; },
 };
 // 遊戲內可購買的貨架（README §6 物價；wall：不收購以外的規則由 S19 模組負責）
 export const SHELVES = {

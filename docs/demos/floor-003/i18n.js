@@ -3,7 +3,7 @@
 const S = {
   'floor.title': ['第 3 層・迷霧森林與巨樹之城茲姆福特', 'Floor 3 — The Forest of Wavering Mists & Zumfut'],
   'floor.sub': ['FLOOR 003 // ZUMFUT', 'FLOOR 003 // ZUMFUT'],
-  'name.spider': ['灌木蜘蛛', 'Coppice Spider'], 'name.dark': ['黑暗精靈騎士', 'Dark Elven Knight'], 'name.forest': ['森林精靈聖騎士', 'Forest Elven Hallowed Knight'],
+  'name.spider': ['灌木蜘蛛', 'Thicket Spider'], 'name.dark': ['黑暗精靈騎士', 'Dark Elven Knight'], 'name.forest': ['森林精靈聖騎士', 'Forest Elven Hallowed Knight'],
   'name.boss': ['邪惡樹人・涅里烏斯', 'Nerius the Evil Treant'], 'name.you': ['你', 'You'], 'name.ally': ['夥伴', 'Ally'],
   'hud.potion': ['藥水', 'Potion'], 'hud.heal': ['回復水晶', 'Heal'], 'hud.anti': ['解毒結晶', 'Antidote'], 'hud.poison': ['中毒 {s}s', 'Poisoned {s}s'], 'hud.target': ['仇恨目標：{t}', 'Aggro: {t}'],
   'btn.toTp': ['第三人稱', '3rd person'], 'btn.toFp': ['第一人稱', '1st person'], 'p.viewFp': ['第一人稱視角', 'First-person view'], 'p.viewTp': ['第三人稱視角', 'Third-person view'],
@@ -40,6 +40,14 @@ const S = {
   'pause.title': ['暫停', 'Paused'], 'pause.resume': ['繼續', 'Resume'], 'pause.restart': ['從目前關卡重來', 'Restart stage'],
   'pause.quality': ['畫質', 'Quality'], 'q.auto': ['自動', 'Auto'], 'q.ultra': ['Ultra', 'Ultra'], 'q.high': ['High', 'High'], 'q.performance': ['Performance', 'Performance'],
   'pause.save': ['存檔（.sao.json）', 'Save (.sao.json)'], 'pause.export': ['下載存檔', 'Download save'], 'pause.copy': ['複製存檔 JSON', 'Copy save JSON'], 'pause.import': ['匯入存檔', 'Import save'],
+  'lo.eyebrow': ['FLOOR 03　 /　 守層大廳', 'FLOOR 03　 /　 BOSS HALL'], 'lo.title': ['邪惡樹人・涅里烏斯', 'Nerius the Evil Treant'], 'lo.desc': ['枯根之門就在前方。確認隨身裝備與攻略規則，再與隊友一同進入。', 'The gate of withered roots is ahead. Check your gear and the rules, then go in with your ally.'],
+  'lo.h1': ['01　/　確認裝備', '01　/　LOADOUT'], 'lo.h2': ['02　/　攻略規則', '02　/　RULES'], 'lo.ally': ['{who}隊友待命中', '{who} ally standing by'], 'lo.allyNone': ['隊友待命中', 'Ally standing by'],
+  'lo.sword': ['劍技：垂直四方斬<br/>蒼藍光軌 · 均衡收招', 'Skill: Vertical Square<br/>Blue trail · balanced recovery'], 'lo.rapier': ['劍技：線性連刺<br/>櫻粉光軌 · 極速硬直', 'Skill: Linear Flurry<br/>Pink trail · very short recovery'], 'lo.curved': ['劍技：奪命弧斬<br/>琥珀光軌 · 高傷重斬', 'Skill: Reaver Arc<br/>Amber trail · heavy damage'],
+  'lo.explorer': ['<strong>探索模式 · Explorer</strong><span>標準攻略，陣亡後可在轉移門廣場復活，扣 10% Col。</span>', '<strong>Explorer</strong><span>Standard rules. If you fall, you revive at the Teleport Gate plaza and lose 10% Col.</span>'],
+  'lo.ironman': ['<strong>鐵人一命模式 · Ironman</strong><span>HP 歸零時播放碎裂與生命之碑劃線演出，存檔作廢。</span>', '<strong>Ironman</strong><span>One life. At zero HP your name is struck on the Monument of Life and the save is void.</span>'],
+  'lo.back': ['返回探索', 'Keep exploring'], 'lo.start': ['推開枯根之門　›', 'Open the gate　›'],
+  'end.title': ['涅里烏斯已化為多邊形消散', 'Nerius has shattered into polygons'], 'end.sub': ['第 3 層守層戰果 · 已登錄攻略記錄', 'Floor 3 boss result · recorded in your log'], 'end.detail': ['攻略記錄明細', 'Details'],
+  'aria.keys': ['戰鬥操作提示', 'Combat controls'], 'aria.pull': ['拉繩', 'Pull the rope'],
   'end.again': ['再玩一次', 'Play again'], 'end.stay': ['留在第 3 層', 'Stay on Floor 3'], 'end.walk': ['自由漫遊模式', 'Free-walk mode'], 'end.clear': ['🏆 FLOOR 003 CLEAR', '🏆 FLOOR 003 CLEAR'],
   'end.body': ['用時　<b>{t}</b><br>受到傷害　<b>{d}</b>（最大 HP 的 {p}%）<br>藥水／結晶　<b>{pot}</b> ／ <b>{cry}</b>　Switch　<b>{sw}</b>　彈反　<b>{par}</b><br>陣營　<b>{fac}</b>　鈴　<b>{bell}</b>　EXP　<b>+{exp}</b><br>稱號　<b style="font-size:19px">「{title}」</b><br><small>寫入的 World Flags：{flags}</small>',
     'Time <b>{t}</b><br>Damage taken <b>{d}</b> ({p}% of max HP)<br>Potions / crystals <b>{pot}</b> / <b>{cry}</b> · Switch <b>{sw}</b> · Parries <b>{par}</b><br>Faction <b>{fac}</b> · Bells <b>{bell}</b> · EXP <b>+{exp}</b><br>Title <b style="font-size:19px">“{title}”</b><br><small>World flags written: {flags}</small>'],
@@ -109,5 +117,25 @@ export function tr(lang, key, vars) {
 export function applyDom(lang, root = document) {
   root.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = tr(lang, el.dataset.i18n); });
   root.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = tr(lang, el.dataset.i18nHtml); });
+  root.querySelectorAll('[data-i18n-label]').forEach(el => { el.setAttribute('aria-label', tr(lang, el.dataset.i18nLabel)); });
   document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant';
+}
+
+// 共用模組（系統選單外框、設定頁、第一層的技能快捷欄）只有中文字。英文模式時逐段對照替換，切回中文時還原；
+// 查不到對照的字保留原文，共用模組改版也只會露出中文，不會壞掉。
+export const SHARED_EN = {
+  主選單: 'Main menu', 返回: 'Back', 關閉: 'Close', 角色: 'Status', 裝備: 'Gear', 技能: 'Skills', 日誌: 'Journal', 地圖: 'Map', 設定: 'System',
+  偏好設定: 'Preferences', 畫質: 'Quality', 自動: 'Auto', 精細: 'Detailed', 流暢: 'Smooth', 觀測模式: 'Observer mode', 觀測工具: 'Observatory', 略過登入動畫: 'Skip login animation', 減少動態效果: 'Reduce motion', 顯示小地圖: 'Show minimap',
+  靜音: 'Mute', 系統音效: 'Sound effects', 環境音量: 'Ambient volume', 操作手冊: 'Controls', 返回百層觀測塔: 'Back to the tower site',
+  技能快捷欄: 'Skill slots', 水平斬: 'Horizontal', 斜斬: 'Slant', 垂直斬: 'Vertical', 空欄: 'Empty', 右鍵管理: 'right-click to manage', 登錄或解除: 'Assign or clear', 欄位: 'Slot', 快捷鍵: 'key', 未登錄: 'Not assigned', 已登錄: 'Assigned',
+  點欄位登錄或交換: 'Tap a slot to assign or swap', 點已選欄位解除: 'tap the selected slot to clear it', 下拉可改鍵: 'The list changes its key',
+  已更新快捷欄: 'Skill bar updated', 城鎮與守層挑戰共用: 'shared with the other floors', 儲存空間不可用: 'Storage is unavailable', 僅在本頁生效: 'this change lasts until you leave the page',
+};
+const HAS = /[\u3400-\u9fff]/, RUN = /[\u3400-\u9fff]+/g, MARK = { '，': ', ', '。': '. ', '、': ', ', '：': ': ', '？': '?', '　': ' ' }, kept = new WeakMap();
+export function sharedEn(s) { const r = s.replace(RUN, w => SHARED_EN[w] ?? w); return HAS.test(r) ? r : r.replace(/[，。、：？　]/g, c => MARK[c]).replace(/ +$/, ''); }
+export function localize(root, lang) {
+  const swap = (key, old, get, set) => { if (lang === 'en') { const v = get(); if (v && HAS.test(v)) { const r = sharedEn(v); if (r !== v) { old[key] = v; set(r); } } } else if (key in old) { set(old[key]); delete old[key]; } };
+  const memo = (n) => { let o = kept.get(n); if (!o) kept.set(n, o = {}); return o; }, attrs = (el) => { for (const a of ['aria-label', 'title']) if (el.hasAttribute(a)) swap(a, memo(el), () => el.getAttribute(a), v => el.setAttribute(a, v)); };
+  attrs(root); const w = root.ownerDocument.createTreeWalker(root, 5); // 5＝元素＋文字
+  for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.nodeType === 3) swap('text', memo(n), () => n.data, v => { n.data = v; }); else attrs(n); }
 }
