@@ -25,6 +25,9 @@
 // 不然共用輸入會把整個桌面輸入拆掉。四個函式都只在 bindCanvas 被呼叫的那一刻讀一次，之後用讀到的那一份。
 // dispatch 丟錯或回傳不認得的值時，除了上面的處理，主程式還會請樓層 reset 一次（原因 'dispatch-error'），清掉按住的狀態：
 // 共用輸入看到「開始」沒被受理就不會送「停止」，樓層先記成按住才出錯的話，角色會一直走。reset 自己丟錯一樣只記一次錯。
+// reset 只通知樓層，共用輸入和觸控橋接器自己記的按鍵狀態不動：動作已受理、沒被整體重設或中斷，正常結束時才會送停止；
+// 可長按的鍵若仍符合觸發條件，仍可能送長按。
+// 樓層沒有給 reset 的話這件事做不到，訊息會照實說；主程式不替樓層補送「停止」（視窗失焦、開選單時共用輸入也只靠 reset 通知樓層）。
 // 錯誤訊息寫出樓層、動作 id 和階段；回傳 Promise（dispatch 寫成 async）時另外說明要同步回傳。
 // 回傳值只用「是不是那三個字串」和「讀一次 then」來判斷，讀 then 也包在保護裡（丟錯就當成一般不合格的值）。
 // dispatch 寫成 async 時，之後被拒絕的 Promise 由主程式接上處理、照樣記一次錯，不會變成未處理的拒絕。
@@ -369,13 +372,17 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
       // 樓層有錯時「不會卡住」比「還能按住」重要；滑鼠一動就有 camera.look，那種動作出錯會每下都 reset，錯誤訊息仍只記一次。
       // reset 只有一層保護：它裡面又觸發輸入而且又出錯時，不再疊一層 reset，免得一路遞迴下去
       let recovering = false;
+      // 訊息裡說的清理要是真的：樓層沒有給 reset（沒給或不是函式）時，按住的狀態沒有人清得掉，照實寫
+      const resetNote = resetFn
+        ? '已請樓層清掉按住的狀態（reset）'
+        : '這一層沒有給 reset，按住的狀態清不掉；有按住類動作的樓層要實作 reset';
       const clearHeldAfterFault = () => {
         if (recovering) return;
         recovering = true;
         try { reset('dispatch-error'); } finally { recovering = false; }
       };
       // 錯誤訊息帶上樓層、動作和階段，樓層作者才查得到是哪個動作出的事；
-      // 訊息不同就各記一次，所以不同動作的同一種錯不會被吞掉（同一個動作重複出錯 5 秒內還是只記一次）
+      // 訊息不同就分開記，所以不同動作的同一種錯不會被吞掉（短時間內重複的同一則會少記）
       // floor 在綁定時轉成文字一次；動作的 id、phase 由呼叫的人在呼叫樓層之前讀下來交進來
       // （樓層的 dispatch 可以在裡面改掉事件物件，之後才被拒絕的 async 那一筆紀錄也要寫原本的動作）。
       // 滑鼠移動的事件很密，所以只讀值，真的要記錯誤才組字串
@@ -395,7 +402,7 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
         try {
           result = floorDispatch(e);
         } catch (err) {
-          reportOnce(`樓層的輸入處理（dispatch）在處理 ${where(id, phase)} 時出錯，只影響這一下，之後照常；已請樓層清掉按住的狀態（reset）`, err);
+          reportOnce(`樓層的輸入處理（dispatch）在處理 ${where(id, phase)} 時出錯，只影響這一下，之後照常；${resetNote}`, err);
           clearHeldAfterFault();
           return 'rejected';
         }
@@ -410,7 +417,7 @@ export function createInputService({ log, onSystemMenu, escMode = 'rfc0004', tou
         const why = isPromise
           ? 'dispatch 要同步回傳 accepted、rejected 或 unsupported，不能是 async 函式或回傳 Promise'
           : '請回傳 accepted、rejected 或 unsupported';
-        reportOnce(`樓層的輸入處理（dispatch）在處理 ${where(id, phase)} 時回傳了不認得的值（${describeValue(result)}），當成沒有處理；已請樓層清掉按住的狀態（reset）。${why}`, new TypeError(describeValue(result)));
+        reportOnce(`樓層的輸入處理（dispatch）在處理 ${where(id, phase)} 時回傳了不認得的值（${describeValue(result)}），當成沒有處理；${resetNote}。${why}`, new TypeError(describeValue(result)));
         // async 的 dispatch 之後被拒絕：接上處理，免得變成未處理的拒絕。不是吞掉，錯誤照樣記下來（同樣的訊息短時間只記一次）。
         // 接處理的動作本身也包起來：樓層的 then 呼叫時丟錯、或用怪東西拒絕，都不能影響輸入
         if (isPromise) {
