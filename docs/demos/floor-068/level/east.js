@@ -179,7 +179,7 @@ function whiteTower(b) {
     b.turn([x, y0 + h, z], [[r - 0.05, -0.8], [r + 0.2, -0.6], [r + 0.42, -0.2], [r + 0.42, 0.12], [r - 0.05, 0.3]], m, { sides: n, flat: true, yaw: PI / n, c });
   });
   for (let k = 0; k < n; k++) { const a = (k + 0.5) * TAU / n; b.box([x + sin(a) * (r + 0.08), 0, z + cos(a) * (r + 0.08)], [0.7, top, 0.5], m, { yaw: a, c, bevel: 0.08 }); }
-  for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + PI / 8 + PI / 4 + 0.39; const g = [x + sin(a) * r, z + cos(a) * r]; for (let i = 0; i < 3; i++) b.box([g[0] + sin(a) * (0.7 - i * 0.18), i * 4.6, g[1] + cos(a) * (0.7 - i * 0.18)], [1.8 - i * 0.3, 4.8, 2.2 - i * 0.4], m, { yaw: a, c, bevel: 0.1 }); }
+  for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + PI / 8 + PI / 4 + 0.39; const g = [x + sin(a) * r, z + cos(a) * r]; for (let i = 0; i < 3; i++) b.box([g[0] + sin(a) * (0.7 - i * 0.18), i * 4.6, g[1] + cos(a) * (0.7 - i * 0.18)], [1.8 - i * 0.3, 4.8, 2.2 - i * 0.4], m, { yaw: a, c, bevel: 0.1, solid: i === 0 }); }
 
   // Inside: one long spiral. The lower half fell in, so the only way down is the counterweight.
   const a0 = TAU * door / n, turns = 2, a1 = a0 + 0.42 + turns * TAU - 0.9, inn = 5.1, out = r - wall + 0.05;

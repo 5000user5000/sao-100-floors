@@ -20,7 +20,7 @@ const held = new Map();
 function belongings(id) {
   if (!held.has(id)) {
     const z = zones[id], floors = city.floors.filter(f => inside(z, f.x, max(f.y0, f.y1) - 0.1, f.z, 1.2) && (f.hx ?? f.r1) > 0.3).sort((a, b) => max(a.y0, a.y1) - max(b.y0, b.y1));
-    held.set(id, { floors, solids: city.solids.filter(s => !s.low && !s.gate && s.y1 - s.y0 > 1.3 && inside(z, s.x, min(s.y1, max(s.y0, z.y[0])) + 0.1, s.z, 1.4)) });
+    held.set(id, { floors, solids: city.solids.filter(s => !s.low && !s.foes && !s.gate && s.y1 - s.y0 > 1.3 && inside(z, s.x, min(s.y1, max(s.y0, z.y[0])) + 0.1, s.z, 1.4)) });
   }
   return held.get(id);
 }

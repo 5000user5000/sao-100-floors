@@ -32,7 +32,7 @@ locations:
   bridge: {name: 年祭橋, site: gapSouth, xyz: [0, 0, -46.6], landmark: 兩側各六尊守衛像。中段的橋面由雙鐘放下。}
   court: {name: 聖堂前庭, site: fireCourt, xyz: [0, 0, -97.4], landmark: 正門從裡面閂著，東邊的宿館亮著燈。}
   wardens: {name: 守鐘人宿館, site: feast, xyz: [57, 0, -107.8], landmark: 明亮的長桌擺滿菜，沒有人坐。樓上有守鐘長的書房。}
-  leads: {name: 飛扶壁, site: terrace, xyz: [41, 13.2, -126], landmark: 從宿館露臺走上聖堂外牆，經兩道鐵梯進機室。}
+  leads: {name: 飛扶壁, site: terrace, xyz: [35.2, 13.2, -118.9], landmark: 從宿館露臺走上聖堂外牆，經兩道鐵梯進機室。}
   works: {name: 大鐘機室, site: escapement, xyz: [0.4, 31.2, -116.5], landmark: 擒縱輪每隔一陣子抖一下。軸承上有一個空孔。}
   crown: {name: 鐘樓頂, site: crown, xyz: [0, 50.4, -129.4], landmark: 油桶吊籃由此升上時針。}
   hand: {name: 時針, site: cableTop, xyz: [3.6, 90.1, -53.2], landmark: 走在指針上俯瞰全城。南端有油桶纜車。}

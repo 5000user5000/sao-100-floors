@@ -27,7 +27,7 @@ export function createThings(game) {
   function note(id) {
     const { flag } = notes[id];
     if (flag && !state[flag]) { state[flag] = true; audio.note?.(1); save(); record(); }
-    if (id === 'watch') return game.scenes.spyglass(); if (id === 'edge') return game.scenes.crack();
+    if (id === 'watch') return game.scenes.spyglass(); if (id === 'edge') return game.scenes.crack(); if (id === 'terrace') return game.scenes.lookout().then(() => read(id));
     audio.rustle?.(1500, 0.05, 0.3); read(id);
   }
   const places = { barefoot: [crowd[0].x, crowd[0].y ?? 0, crowd[0].z], mason: site('stele') };

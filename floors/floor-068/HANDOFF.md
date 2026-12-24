@@ -29,6 +29,7 @@ human_reviewed: false
 - **第 22 項，登記與授權。** 見 [assets.md](./assets.md)。`shroud.js`、`small.js`、`puppet.js`、`cast.js`、`foes.js`、`kinds.js`、`mourner.js` 的 ACL 個別檢查都退出 2，工具未列為候選。
 
 - **樓主試走發現的卡死。** 白塔頂螺旋梯口靠左走，頭會卡進上層樓板，之後哪個方向都動不了。原因是 `walk.js` 踏上一階時只查舊高度的頭頂空間。現在改查新高度，摔落後嵌在牆裡也會移到最近的空位。用玩家的身體尺寸試走全城，同一組參數下卡死由 124 處降到 0，21 萬次一般步行與舊版 99.95% 相同。另修兩處回不來的地方：塔基外緣與巷底的高差從 0.6 m 降到 0.54 m，鉛頂走道北端的欄杆開了缺口。八處扶壁肩台仍只能跳下去重生。
+- **樓主第二輪試走的修正。** 鉛頂走道旁的隱形長牆改成只擋敵人（`foes: true`），玩家可以隨處走回走道。整道拿掉時弓手會退上瓦片，北線 0/5；改後新舊版各跑八次都是 4/8。宿館：儲藏室門口的護牆板斷開，石階側面填實，二樓陽台開通。扶壁梯平台上的柱身與尖頂截到平台下，石階起點露出。爬梯時面向梯子，途中不再切換拔劍收劍。露臺的「望向南岸」移到看得到廣場的西南角，並加上真的看得到跪者的鏡頭。聖堂正門門檻補上 60 公分漏畫的石階。碰撞由 `leads.test.mjs` 把關，外觀待真人確認。
 - **瀏覽器路線會偶發失敗。** `bells`、`west`、`north` 的角色可能在戰鬥中倒下，新舊版 `walk.js` 都會發生。最近一輪每條路線都至少完整通過一次，`bells` 失敗最多，不要只憑單次結果判斷。`bells` 與 `west` 原本會走進名冊台，已改路點繞過桌子。
 
 ### 第 23 項　檢查結果
@@ -163,6 +164,8 @@ node floors/floor-068/session.browser.mjs --sparse
 node floors/floor-068/session.browser.mjs --sparse --retry
 node --test docs/demos/floor-068/prototype.test.mjs floors/floor-068/*.test.mjs docs/shared/{shop,interact,exploration,aincrad-save,aincrad-hud,status-hud,quest-log}/tests/*.test.mjs
 ```
+
+看地圖時用 `?dev=1&calm=1`：敵人與守喪者都不會醒來，打也打不醒。`calm` 只在 `dev=1` 時有效，進度與 `dev=1` 共用。這個模式不能用來驗證戰鬥或平衡。
 
 `dev=1` 改用 `dolvarren-068-v06-dev`，不讀寫正式進度 `dolvarren-068-v06`，不送共用進度更新。正式鍵原值保留。舊 run.mjs 的 STATE 只會寫正式鍵，需預置進度請使用本層 play.mjs。north 預置雙鐘，works 另預置機室火盆。舊 runner 即使失敗也可能回傳 0，以下保留舊紀錄供比對。
 

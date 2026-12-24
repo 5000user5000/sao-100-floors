@@ -42,6 +42,7 @@ import { t } from './words.js';
 const { damp, smoothstep } = T.MathUtils, { sin, cos, atan2, hypot, min, max, exp, abs } = Math;
 const wrap = a => atan2(sin(a), cos(a)), wait = seconds => new Promise(r => setTimeout(r, seconds * 1000));
 const params = new URLSearchParams(location.search), dev = params.get('dev') === '1', touch = matchMedia('(pointer: coarse)').matches;
+const calm = dev && params.get('calm') === '1'; // ?dev=1&calm=1: for looking round. No foe wakes, the Mourner included.
 const canvas = document.getElementById('view');
 const hud = createHud({ send: e => { if (e.id === 'item.use') act(e.item === 'loaf' ? 'eat' : 'item'); } });
 const state = readProgress(), prefs = loadPrefs();
@@ -87,7 +88,7 @@ const [built, hero, rules, shared] = await Promise.all([
 const events = new AbortController(), on = (target, name, handler, options) => target.addEventListener(name, handler, { signal: events.signal, ...options });
 const { mass } = hero, pos = mass.pos, walk = createWalk(city), audio = soundscape(), fx = effects(scene, camera, touch), feel = createFeel({ vibrate: browserVibrate(), reducedMotion: prefs.quiet });
 let control, seat = null, gone = 0, using = null, drawn = 0, footstep = 0, dropped = null, quick = Object.keys(goods).find(id => goods[id].use && state.bag[id]) ?? null;
-const game = { T, state, prefs, dev, touch, scene, camera, stage, renderer, city, built, hero, pos, walk, audio, fx, feel, hud, time: 0, quarter: 'hearth', busy: true, gait: null, safe: pos.clone(), save, record, stop, give, rest, lamp, place };
+const game = { T, state, prefs, dev, calm, touch, scene, camera, stage, renderer, city, built, hero, pos, walk, audio, fx, feel, hud, time: 0, quarter: 'hearth', busy: true, gait: null, safe: pos.clone(), save, record, stop, give, rest, lamp, place };
 Object.defineProperty(game, 'quick', { get: () => quick, set: v => { quick = v; } });
 audio.levels(prefs);
 async function record() {
@@ -261,7 +262,10 @@ const fine = [...built.props.children.filter(m => small.has(m.userData.name))], 
 
 function moveOn(dt) {
   climbing = null;
-  if (mech.climb) { climbing = mech.climbing(dt, mass, -control.lean.z, control.run); return 0; }
+  if (mech.climb) { // Turn to the rungs, whichever way you came, and stay turned.
+    const { yaw } = mech.climb.l, { rotation } = hero.body; rotation.y += wrap(yaw - rotation.y) * (1 - exp(-14 * dt));
+    climbing = mech.climbing(dt, mass, -control.lean.z, control.run); return 0;
+  }
   if (mech.riding) return 0;
   if (eye.film || game.busy || talk.open || player.hp <= 0) { if (!eye.film) fight.advance(dt, 0, 0, false); return game.gait ?? 0; }
   const { x, z } = control.lean, size = max(1, hypot(x, z)), s = sin(eye.yaw), c = cos(eye.yaw), ux = (x * c + z * s) / size, uz = (z * c - x * s) / size;
@@ -291,7 +295,7 @@ function tick(elapsed) {
     footstep += speed * dt; if (footstep > (speed > 5 ? 1.5 : 1.05)) { footstep = 0; audio.step(lookAt(game.quarter, pos).step, speed > 5); }
     if (!eye.film?.passing) place(); if (!eye.film) foes.update(dt); else boss.act(dt); trade.update(dt);
   }
-  const engaged = lockOn(); drawn = engaged ? 8 : drawn - dt; hero.form(engaged || drawn > 0 || !lookAt(game.quarter, pos).haven ? 'combat' : 'relaxed');
+  const engaged = lockOn(); drawn = engaged ? 8 : drawn - dt; if (!mech.climb) hero.form(engaged || drawn > 0 || !lookAt(game.quarter, pos).haven ? 'combat' : 'relaxed');
   hero.walk(dt, speed, { falling: mass.air && mass.peak - pos.y > 0.5, climbing: mech.climb ? climbing ?? 0 : null, held: !!seat || !!mech.riding }); if (dt) fight.contact();
   if (gone > 0 && (gone += elapsed) > 3.9) { gone = 0; rest(state.fire, { fallen: true }); }
   fx.update(dt); folk.update(dt); burn(dt);

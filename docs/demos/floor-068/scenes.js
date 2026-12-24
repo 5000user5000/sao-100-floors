@@ -53,6 +53,14 @@ export function createScenes(game) {
       : t('月亮上有鉚釘。\n有一個很小的人影，提著桶，從光的前面走過去。', 'There are rivets in the moon.\nSomebody very small walks across the light, carrying a pail.'), 7); } }]);
     game.folk?.shadow?.(false);
   }
+  // What the head warden saw every night: the plaza, from the corner of the terrace.
+  function lookout() {
+    const at = [33.6, 16, -117], up = state.f068_mourner_defeated;
+    return play([
+      { at, to: [33.5, 16.1, -116.6], look: [2, 3, -24], lookTo: [1, 2, -20], seconds: 3.2, fov: 30, run: () => { audio.breeze?.(); hud.say(t('從這裡看得見廣場。', 'You can see the plaza from here.'), 3); } },
+      { at: [33.5, 16.1, -116.6], look: [-5, 1, -14], lookTo: [4.5, 1, -17], seconds: 8, fov: 8, run: () => hud.say(up ? t('沒有人跪著了。', 'Nobody is kneeling any more.') : t('跪著的人一排一排，數得很清楚。', 'The kneeling are in rows. It would be easy to count them.'), 7) },
+    ]);
+  }
   async function crack() {
     const first = !state.f068_edge; state.f068_edge = true; if (first) { save(); record(); }
     const [x, y, z] = city.sites.edge;
@@ -131,5 +139,5 @@ export function createScenes(game) {
     audio.victory?.(); fight.reset();
   }
   void lerp; void knowsWhy;
-  return { play, arrival, ring, spyglass, crack, pin, through, handover, get met() { return met; }, set met(v) { met = v; } };
+  return { play, arrival, ring, spyglass, lookout, crack, pin, through, handover, get met() { return met; }, set met(v) { met = v; } };
 }

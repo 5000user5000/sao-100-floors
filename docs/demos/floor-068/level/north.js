@@ -67,7 +67,9 @@ function forecourt(b) {
   b.ring(0, -97.4, 0, 1.9, 0.12, 'ashlar', { c: tone.bone, t: 0.3 });
   // The steps up to the doors.
   for (let i = 0; i < 3; i++) b.box([0, 0, -106.2 - i * 0.5], [13 - i * 1, 0.16 * (i + 1), 3.6], 'ashlar', { c: tone.bone, bevel: 0.03 });
-  b.stand(0, -106.4, 6, 1.6, PI, 0, 0.48, 0.3); b.stand(0, -109, 5, 1.2, 0, 0.48, 0.48, 0.5);
+  b.stand(0, -106.4, 6, 1.6, PI, 0, 0.48, 0.3); b.stand(0, -108.7, 5, 0.9, 0, 0.48, 0.48, 0.5);
+  // The sill runs in under the doors as far as the marble, and a step goes down to it.
+  b.box([0, 0, -109.29], [5.6, 0.48, 0.62], 'ashlar', { c: tone.bone, bevel: 0 }); b.box([0, 0, -109.8], [5.6, 0.24, 0.4], 'ashlar', { c: tone.bone, bevel: 0.03 }); b.stand(0, -109.8, 2.8, 0.2, 0, 0.24, 0.24, 0.24);
 }
 
 function front(b) {
@@ -112,7 +114,7 @@ function body(b) {
     b.block(nave, 17, (z0 + z1) / 2, 1, 31, z1 - z0); b.part('lean', { p: [aisle + s * 0.8, 13, z0], q: [nave, 18.6, z0], z1, m: 'slate' }); b.stand(s * 18.2, (z0 + z1) / 2, (z1 - z0) / 2, 4.6, -s * PI / 2, 13, 18.6, 0.3, { roof: true });
     for (let i = 0; i <= n; i++) {
       const z = z0 + bay * i;
-      buttress(b, aisle, 0, z, s * PI / 2, 22, { w: 1.5, d: 2.6, steps: 3, c, pin: 6.5 });
+      buttress(b, aisle, 0, z, s * PI / 2, 22, { w: 1.5, d: 2.6, steps: 3, c, pin: 6.5, cut: s > 0 && Math.abs(z + 162) < 0.1 ? 19.4 : undefined, firm: s > 0 && z < -174 ? 2 : 1 }); // Firm further south, the ledge outside the leads would have no way off.
       flyer(b, aisle + s * 0.6, 19.5, nave, 27.6, z, c);
     }
     b.rail(s > 0 ? [15.6, 31.2, z0] : [nave, 31.2, z0], s > 0 ? [15.6, 31.2, z1 + 2] : [nave, 31.2, z1], 'gothic', { c, solid: s > 0, h: 1.15 });

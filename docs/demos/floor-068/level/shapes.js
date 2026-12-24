@@ -68,15 +68,15 @@ function dormer(b, [x0, z0, x1, z1], y, rise, along, k, s, bright) {
   const c = [(r[0] + r[2]) / 2, y + h0, (r[1] + r[3]) / 2]; b.box(c, [r[2] - r[0] - 0.12, 1.7, r[3] - r[1] - 0.12], 'plaster', { c: 0xa19a96, bevel: 0 });
 }
 
-// A stepped buttress standing against a wall. Yaw points away from the wall.
+// A stepped buttress standing against a wall. Yaw points away from the wall. `cut` ends it early, where a landing rests on it. `firm` is how many steps, from the ground, stop a body.
 export function buttress(b, x, y, z, yaw, h, o = {}) {
   const w = o.w ?? 1.2, d = o.d ?? 1.8, m = o.m ?? 'ashlar', c = o.c ?? tone.lime, at = (out, up) => [x + sin(yaw) * out, y + up, z + cos(yaw) * out], steps = o.steps ?? 3;
   for (let i = 0; i < steps; i++) {
-    const a = h * i / steps, e = h * (i + 1) / steps, dd = d * (1 - i / (steps + 0.4)), ww = w * (1 - i * 0.09);
-    b.box(at(dd / 2, a), [ww, e - a, dd], m, { yaw, c, solid: i === 0, bevel: 0.05 });
-    b.box(at(dd / 2 + 0.06, e - 0.16), [ww + 0.16, 0.2, dd + 0.14], m, { yaw, c, bevel: 0.06 });
+    const a = h * i / steps, whole = h * (i + 1) / steps, e = Math.min(whole, o.cut ?? whole); if (e <= a) break; const dd = d * (1 - i / (steps + 0.4)), ww = w * (1 - i * 0.09);
+    b.box(at(dd / 2, a), [ww, e - a, dd], m, { yaw, c, solid: i < (o.firm ?? 1), bevel: 0.05 });
+    if (e === whole) b.box(at(dd / 2 + 0.06, e - 0.16), [ww + 0.16, 0.2, dd + 0.14], m, { yaw, c, bevel: 0.06 });
   }
-  if (o.pinnacle !== false) pinnacle(b, ...at(d * 0.32, h), w * 0.42, o.pin ?? h * 0.22, { m, c });
+  if (o.pinnacle !== false && !(o.cut < h)) pinnacle(b, ...at(d * 0.32, h), w * 0.42, o.pin ?? h * 0.22, { m, c });
 }
 export function pinnacle(b, x, y, z, r, h, o = {}) {
   const m = o.m ?? 'ashlar', c = o.c ?? tone.lime;

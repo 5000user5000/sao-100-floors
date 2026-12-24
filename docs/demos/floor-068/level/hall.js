@@ -37,9 +37,13 @@ function dining(b) {
   const [x0, z0, x1, z1] = [41, -118, 71.2, -97.8];
   b.zone('wardens', { name: ['守鐘人宿館', "The Wardens' Hall"], r: [33, -134, 72, -97], y: [-0.5, 13] });
   b.floor([33, -134, 72, -97], 0, 'plank', { c: 0xb08a68, t: 0.8 }); b.box([56.5, 0.004, -107.7], [26, 0.012, 3.2], 'cloth', { c: 0x7a2632, bevel: 0 });
-  b.wall([41, -97.4], [41, -118], 0, 12.4, 'plaster', { t: 0.5, c: pale.c, caps: false, holes: [{ at: 4, w: 2.4, h: 3.4, sill: 0, rise: 1.6, frameM: 'ashlar', frameC: tone.bone }, { at: 10.2, w: 14, h: 4.4, sill: UP, flat: true, frameM: 'timber', frameC: tone.oak }] });
+  b.wall([41, -97.4], [41, -118], 0, 12.4, 'plaster', { t: 0.5, c: pale.c, caps: false, holes: [{ at: 4, w: 2.4, h: 3.4, sill: 0, rise: 1.6, frameM: 'ashlar', frameC: tone.bone }, { at: 10.2, w: 14, h: 4.4, sill: UP, flat: true, pass: true, frameM: 'timber', frameC: tone.oak }] });
   b.wall([41, -117.8], [72, -117.8], 0, 11, 'plaster', { t: 0.6, c: pale.c, caps: false, holes: [{ at: 27, w: 1.8, h: 2.8, sill: 0, rise: 1.1, frameM: 'ashlar', frameC: tone.bone }] });
-  for (const z of [z0 + 0.4, z1 - 0.1]) b.box([56.4, 0, z], [30, 1.25, 0.14], 'plank', { c: wood.c }); b.trim(() => { for (let i = 0; i < 20; i++) for (const z of [z0 + 0.5, z1 - 0.2]) b.box([42 + i * 1.52, 0.16, z], [1.2, 0.94, 0.06], 'plank', { c: 0x9a7a5c }); });
+  // Panelling along both long walls. On the north side it stops at the pantry door, which is a way through.
+  for (const [z, face, runs] of [[z0 + 0.4, z0 + 0.5, [[41.4, 66.85], [69.15, 71.4]]], [z1 - 0.1, z1 - 0.2, [[41.4, 71.4]]]]) for (const [a, e] of runs) {
+    b.box([(a + e) / 2, 0, z], [e - a, 1.25, 0.14], 'plank', { c: wood.c });
+    b.trim(() => { for (let i = 0; i < 20; i++) { const l = Math.max(a, 41.4 + i * 1.52), r = Math.min(e + 0.08, 42.6 + i * 1.52); if (r - l > 0.3) b.box([(l + r) / 2, 0.16, face], [r - l, 0.94, 0.06], 'plank', { c: 0x9a7a5c }); } });
+  }
   // Hammerbeams.
   for (let i = 0; i < 7; i++) {
     const x = 43.6 + i * 4.3; for (const s of [-1, 1]) { const z = -107.8 + s * 10; b.box([x, 6.4, z - s * 0.1], [0.34, 4.8, 0.4], 'timber', { c: tone.dark }); b.box([x, 10.4, z - s * 1.8], [0.34, 0.4, 4], 'timber', { c: tone.dark }); b.box([x, 7.2, z - s * 0.4], [0.24, 4.4, 0.24], 'timber', { c: tone.dark, tilt: -s * 0.72 }); b.box([x, 10.6, z - s * 3.6], [0.28, 3.8, 0.28], 'timber', { c: tone.dark }); b.box([x, 11, z], [0.3, 13.4, 0.34], 'timber', { c: tone.dark, tilt: -s * 0.893 }); }
@@ -114,7 +118,7 @@ function terrace(b) {
   const y = ROOF;
   b.floor([33, -134, 47, -118], y, 'flag', { c: tone.lime, t: 0.4, wet: 0.6, cuts: [[33.9, -130.8, 36.5, -122.2]] }); b.rail([36.6, y, -131], [36.6, y, -122.2], 'iron', { h: 1 }); b.rail([33.9, y, -131], [36.6, y, -131], 'iron', { h: 1 });
   b.rail([33.2, y, -133.8], [47, y, -133.8], 'merlon', { c: tone.bone, h: 1.1 }); b.rail([33.3, y, -133.8], [33.3, y, -121.4], 'merlon', { c: tone.bone, h: 1.1 }); b.rail([33.2, y, -118.2], [47, y, -118.2], 'merlon', { c: tone.bone, h: 1.1 }); b.rail([46.8, y, -118], [46.8, y, -134], 'merlon', { c: tone.bone, h: 1.1 });
-  lanternAt(b, 45.8, y + 0.02, -119.2, { size: 1.1 }); lanternAt(b, 38.4, y + 0.02, -132.8, { size: 1.1 }); b.site('terrace', 41, y, -126);
+  lanternAt(b, 45.8, y + 0.02, -119.2, { size: 1.1 }); lanternAt(b, 38.4, y + 0.02, -132.8, { size: 1.1 }); b.site('terrace', 35.2, y, -118.9); // The one corner the roof of the dining hall leaves open to the plaza.
   // A footbridge to the leads of the cathedral.
   const z = -119.9; b.ramp([33.2, y, z], [24.4, LEADS, z], 2.2, 'plank', { smooth: true, c: tone.oak, t: 0.22, side: 'timber' }); for (const s of [-1, 1]) b.rail([33.2, y, z + s * 1.05], [24.6, LEADS - 0.04, z + s * 1.05], 'timber', { h: 1 });
   for (const x of [30.6, 27.6]) b.box([x, y - 2.2, z], [0.2, 2.4, 2], 'timber', { c: tone.wood });

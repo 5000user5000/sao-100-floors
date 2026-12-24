@@ -71,6 +71,7 @@ export function createMourner(game, { makeShroud = createShroud, random = Math.r
     if (shroud) { shroud.sweep(); shroud.away = false; shroud.dim = 0; shroud.gone = 0; shroud.lit = waiting ? 1 : BARS; shroud.hang(); if (waiting) shroud.shed(floor(WORN * 0.8), null, 1.2); }
   }
   function wake() {
+    if (game.calm) return;
     if (foe.awake || foe.waiting || state.f068_mourner_defeated || !shroud) return;
     foe.awake = foe.engaged = true; foe.dormant = false; enter('rise'); if (game.scenes.met && !eye.film) foe.age = 1.5; audio.music('mourner-1', 1);
   }

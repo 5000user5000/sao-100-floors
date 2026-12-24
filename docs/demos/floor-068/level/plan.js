@@ -88,6 +88,11 @@ export function createPlan() {
     ramp(a, z, w, m, o = {}) {
       const dx = z[0] - a[0], dz = z[2] - a[2], run = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
       stand((a[0] + z[0]) / 2, (a[2] + z[2]) / 2, w / 2, run / 2 + 0.02, yaw, a[1], z[1], o.t ?? 0.5);
+      // Drawn as solid stone down to `solid`, so nobody walks in under the steps from the side either.
+      if (o.solid != null) for (let i = 0, n = Math.ceil(run); i < n; i++) {
+        const k = (i + 0.5) / n, top = Math.min(mix(a[1], z[1], i / n), mix(a[1], z[1], (i + 1) / n)) - 0.02;
+        if (top > o.solid + 0.05) block(mix(a[0], z[0], k), o.solid, mix(a[2], z[2], k), w, top, run / n, yaw);
+      }
       if (o.draw !== false) part(o.smooth ? 'ramp' : 'stairs', { a, b: z, w, m, c: o.c, side: o.side, t: o.t ?? 0.5, solid: o.solid, ash: o.ash, step: o.step });
       for (const s of o.rails ?? []) b.rail([a[0] + Math.cos(yaw) * s * (w / 2 - 0.16), a[1], a[2] - Math.sin(yaw) * s * (w / 2 - 0.16)],
         [z[0] + Math.cos(yaw) * s * (w / 2 - 0.16), z[1], z[2] - Math.sin(yaw) * s * (w / 2 - 0.16)], o.rail ?? 'stone', { c: o.railC });
@@ -110,13 +115,13 @@ export function createPlan() {
       const high = o.top ? Math.max(...o.top.map(k => k[1])) : h;
       if (o.solid !== false) {
         const doors = holes.filter(k => (k.sill < 0.5 || k.pass) && !k.shut).sort((m1, m2) => m1.at - m2.at);
-        let from = 0;
-        for (const k of [...doors, { at: len + 1, w: 2 }]) {
-          const to = Math.min(len, k.at - k.w / 2);
-          if (to - from > 0.02) { const [x, z] = at((from + to) / 2); block(x, y, z, to - from, y + high, t, yaw); }
-          if (k.h && y + k.sill + k.h < y + high) { const [x, z] = at(k.at); block(x, y + k.sill + k.h, z, k.w, y + high, t, yaw); }
-          if (k.pass) { const [x, z] = at(k.at); block(x, y, z, k.w, y + k.sill, t, yaw); }
-          from = k.at + k.w / 2;
+        // Between one jamb and the next, stone is wherever no opening is. One may stand above another.
+        const jambs = [...new Set([0, len, ...doors.flatMap(k => [k.at - k.w / 2, k.at + k.w / 2])].map(s => Math.min(len, Math.max(0, s))))].sort((s1, s2) => s1 - s2);
+        for (let i = 1; i < jambs.length; i++) {
+          const from = jambs[i - 1], to = jambs[i], mid = (from + to) / 2, [x, z] = at(mid); let foot = 0;
+          if (to - from <= 0.02) continue;
+          const open = doors.filter(k => Math.abs(mid - k.at) < k.w / 2).map(k => [k.pass ? k.sill : 0, k.h ? k.sill + k.h : Infinity]).sort((o1, o2) => o1[0] - o2[0]);
+          for (const [low, top] of [...open, [high, high]]) { if (low - foot > 1e-6) block(x, y + foot, z, to - from, y + low, t, yaw); foot = Math.max(foot, top); }
         }
       }
       for (const k of holes) if (k.lamp) {

@@ -44,7 +44,7 @@ export function createFoes(game) {
       wound: hit => wound(f, hit), parried() { f.enter('broken'); f.opened = false; sound(f, 'knee'); },
       cue: () => f.broken > 0 && !f.opened ? t('重創', 'Riposte') : '',
     };
-    f.mass = { pos: f.pos, radius: k.radius * 0.94, tall: k.low ? 0.6 : min(k.tall, 1.9), vy: 0, air: false, peak: 0 };
+    f.mass = { foe: true, pos: f.pos, radius: k.radius * 0.94, tall: k.low ? 0.6 : min(k.tall, 1.9), vy: 0, air: false, peak: 0 };
     home(f); fight.foes.push(f); return f;
   }
   // The settlement keeps a fire, and nobody follows you that far.
@@ -99,6 +99,7 @@ export function createFoes(game) {
 
   // ── Waking ─────────────────────────────────────────────────────────────────
   function triggered(f, dt) {
+    if (game.calm) return false;
     const { l, style } = f; if (player.hp <= 0) return false;
     if (l.with) { const o = all.find(q => q.id === l.with); if (o && (o.awake || o.phase === 'gone' && !spared(o.l) || o.phase === 'fall')) return (f.due += dt) > (l.wait ?? 0); if (!l.box && !l.near) return false; }
     if (l.flagged && !state[l.flagged] || l.unless && state[l.unless]) return false;
@@ -109,6 +110,7 @@ export function createFoes(game) {
     return (f.due += dt) > (l.wait ?? 0);
   }
   function rouse(f, struck = false) {
+    if (game.calm) return;
     if (f.awake || f.phase === 'gone') return;
     f.awake = true; f.dormant = false; f.due = 0; f.tick = 0; f.enter('opening');
     if (struck && (f.style.settled || ['kneel', 'lurk', 'soak'].includes(f.l.style))) { f.settled = true; f.drawn = 1; f.enter('reel'); f.span = 0.7; } else f.style.open?.(f, w);

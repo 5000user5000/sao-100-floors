@@ -19,6 +19,7 @@ export function createWalk({ floors, solids, doors = [] }, { cell = 4 } = {}) {
   for (const d of doors) { const s = { x: d.at[0], z: d.at[2], hx: d.size[0] / 2, hz: (d.size[2] ?? 0.3) / 2, y0: d.at[1], y1: d.at[1] + d.size[1], c: Math.cos(d.yaw), s: Math.sin(d.yaw), gate: d.id }; enter('s', s); if (!d.open) shut.add(d.id); }
   const none = { f: [], s: [] }, near = (x, z) => grid.get(key(floor(x / cell), floor(z / cell))) ?? none;
   const passes = s => s.gate && !shut.has(s.gate);
+  let hunting = false; // A solid marked `foes` holds them where they are posted. The traveller, sight and arrows go through.
 
   // The highest surface of one floor at a point, no higher than `limit`. A spiral can pass over the same point more than once.
   function under(f, x, z, limit) {
@@ -44,7 +45,7 @@ export function createWalk({ floors, solids, doors = [] }, { cell = 4 } = {}) {
   function floorAt(x, z, y, up = STEP) {
     const r = near(x, z), limit = y + up; footing.y = -Infinity; footing.floor = footing.mover = null;
     for (const f of r.f) { const h = under(f, x, z, limit); if (h > footing.y) { footing.y = h; footing.floor = f; } }
-    for (const s of r.s) if (!s.low && s.y1 <= limit && s.y1 > footing.y && !passes(s) && covers(s, x, z)) { footing.y = s.y1; footing.floor = s; }
+    for (const s of r.s) if (!s.low && !s.foes && s.y1 <= limit && s.y1 > footing.y && !passes(s) && covers(s, x, z)) { footing.y = s.y1; footing.floor = s; }
     // A lift parked flush with the landing must still register its passenger.
     for (const m of movers) if (m.y <= limit && m.y >= footing.y && covers(m, x, z)) { footing.y = m.y; footing.floor = m; footing.mover = m; }
     return footing;
@@ -53,7 +54,7 @@ export function createWalk({ floors, solids, doors = [] }, { cell = 4 } = {}) {
   function ceilingAt(x, z, y) {
     const r = near(x, z); let best = Infinity;
     for (const f of r.f) { let top = under(f, x, z, Infinity); while (top > -Infinity) { const low = top - f.t; if (low > y && low < best) best = low; top = f.r1 != null ? under(f, x, z, top - 0.01) : -Infinity; } }
-    for (const s of r.s) if (!s.low && s.y0 > y && s.y0 < best && !passes(s) && covers(s, x, z)) best = s.y0;
+    for (const s of r.s) if (!s.low && !s.foes && s.y0 > y && s.y0 < best && !passes(s) && covers(s, x, z)) best = s.y0;
     return best;
   }
 
@@ -64,7 +65,7 @@ export function createWalk({ floors, solids, doors = [] }, { cell = 4 } = {}) {
     for (let pass = 0; pass < 5; pass++) {
       let hit = false;
       for (const s of near(out.x, out.z).s) {
-        if (s.y1 <= feet + STEP || s.y0 >= head || passes(s)) continue;
+        if (s.y1 <= feet + STEP || s.y0 >= head || s.foes && !hunting || passes(s)) continue;
         const dx = out.x - s.x, dz = out.z - s.z;
         if (s.r != null) { const d = hypot(dx, dz), over = s.r + radius - d; if (over > 1e-4) { const k = d > 1e-4 ? over / d : 0; out.x += d > 1e-4 ? dx * k : over; out.z += dz * k; hit = true; } continue; }
         const lx = dx * s.c - dz * s.s, lz = dx * s.s + dz * s.c, qx = max(-s.hx, min(s.hx, lx)), qz = max(-s.hz, min(s.hz, lz)); let px = lx - qx, pz = lz - qz;
@@ -110,7 +111,8 @@ export function createWalk({ floors, solids, doors = [] }, { cell = 4 } = {}) {
       if (!b.air && g >= feet - 0.62) p.y = g; else if (!b.air) { b.air = true; b.peak = feet; b.vy = 0; } }
     p.x = x; p.z = z; return true;
   }
-  function slide(b, dx, dz, drop = Infinity) {
+  function slide(b, dx, dz, drop = Infinity) { hunting = !!b.foe; const went = shift(b, dx, dz, drop); hunting = false; return went; }
+  function shift(b, dx, dz, drop) {
     const far = hypot(dx, dz); if (far < 1e-6) return 0;
     const n = max(1, ceil(far / max(0.12, b.radius * 0.6))), x0 = b.pos.x, z0 = b.pos.z; dx /= n; dz /= n;
     for (let i = 0; i < n; i++) if (!nudge(b, dx, dz, drop) && !(abs(dx) > abs(dz) ? nudge(b, dx, 0, drop) || nudge(b, 0, dz, drop) : nudge(b, 0, dz, drop) || nudge(b, dx, 0, drop))) break;
@@ -140,7 +142,7 @@ export function createWalk({ floors, solids, doors = [] }, { cell = 4 } = {}) {
     const test = r => {
       for (const s of r.s) {
         if (seen.get(s) === id) continue; seen.set(s, id);
-        if (s.low && !low && !(crest && s.crest) || passes(s)) continue;
+        if (s.foes || s.low && !low && !(crest && s.crest) || passes(s)) continue;
         const ox = ax - s.x, oz = az - s.z, span = [0, best];
         if (!slab(ay, dy, s.y0 - pad, s.y1 + pad, span)) continue;
         if (s.r != null) {
@@ -185,7 +187,8 @@ export function createWalk({ floors, solids, doors = [] }, { cell = 4 } = {}) {
   const GAP = 0.9, links = new Map(), spot = (x, y, z) => { const i = Math.round(x / GAP), k = Math.round(z / GAP); return { i, k, y, id: ((i + 512) * 1024 + k + 512) * 128 + (Math.round(y / 1.1) + 60) }; };
   const wide = 0.42, probe = { pos: { x: 0, y: 0, z: 0 }, radius: wide, tall: 1.75, air: false };
   // Where a body ends up when it tries to walk from one grid point to the next. Null when it cannot.
-  function stride(from, i, k, drop = 1) {
+  function stride(from, i, k, drop = 1) { hunting = true; const to = tread(from, i, k, drop); hunting = false; return to; }
+  function tread(from, i, k, drop) {
     const p = probe.pos, x = i * GAP, z = k * GAP; p.x = from.i * GAP; p.y = from.y; p.z = from.k * GAP; probe.air = false;
     for (let n = 0; n < 3; n++) {
       const dx = (x - p.x) / (3 - n), dz = (z - p.z) / (3 - n), feet = p.y, head = feet + probe.tall;
@@ -213,7 +216,8 @@ export function createWalk({ floors, solids, doors = [] }, { cell = 4 } = {}) {
     return null;
   }
   // Can a body walk straight from here to there?
-  function straight(a, b, radius = 0.42, drop = 1) {
+  function straight(a, b, radius = 0.42, drop = 1) { hunting = true; const yes = direct(a, b, radius, drop); hunting = false; return yes; }
+  function direct(a, b, radius, drop) {
     const far = hypot(b.x - a.x, b.z - a.z), n = ceil(far / 0.6); let y = a.y;
     for (let i = 1; i <= n; i++) { const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n; if (!clear(x, z, radius, y, y + 1.6) || hypot(out.x - x, out.z - z) > 0.06 || ledgeAhead(x, z, y, y + 1.6)) return false; const g = floorAt(x, z, y).y; if (y - g > drop) return false; y = g; }
     return abs(y - b.y) < 1.4;

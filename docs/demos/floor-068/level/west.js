@@ -105,7 +105,7 @@ function yard(b) {
   for (const [x, z] of [[-62.4, 53.6], [-52.6, 54.6]]) {
     b.turn([x, YARD - 0.6, z], [[3.7, 0], [3.7, 0.9], [3.4, 1.1], [3.4, 10.4], [3.8, 10.8], [3.8, 11.2]], 'brick', { sides: 20, flat: true, c: tone.lime, solid: 3.6 }); b.turn([x, YARD + 10.4, z], [[4.1, 0], [2.4, 2.4], [0.3, 5], [0, 6.2]], 'slate', { sides: 20, flat: true, c: 0xd9dde6 });
     for (const h of [2.6, 5.4, 8.2]) b.turn([x, YARD + h, z], [[3.42, -0.09], [3.48, 0], [3.42, 0.09]], 'metal', { sides: 20, c: 0x4b4f58 });
-    b.box([x + 1.6, YARD, z - 3.2], [1.3, 1.7, 0.4], 'timber', { c: tone.wood, yaw: PI + 0.46 });
+    b.box([x + 1.6, YARD, z - 3.2], [1.3, 1.7, 0.4], 'timber', { c: tone.wood, yaw: PI + 0.46, solid: true });
   }
   // A weighing crane, wagons that never left.
   b.box([-54.6, YARD, 45], [0.5, 6.4, 0.5], 'timber', { c: tone.wood, solid: true }); b.box([-55.6, YARD + 6.1, 45], [6, 0.34, 0.34], 'timber', { c: tone.wood }); b.box([-53.6, YARD + 4.6, 45], [0.22, 2.1, 0.22], 'timber', { c: tone.wood, roll: 0.86 }); b.chain([-58.2, YARD + 6.1, 45], [-58.2, YARD + 2.7, 45], 0, 0.2); b.turn([-58.2, YARD + 2.5, 45], [[1, 0], [1, 0.08], [0.1, 0.12], [0.1, 0.3]], 'metal', { c: 0x5a5148 });
