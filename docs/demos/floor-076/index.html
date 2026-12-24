@@ -2285,9 +2285,11 @@ function swing(){
       let dy=Math.atan2(-dx,-dz)-player.yaw;
       while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
       player.yaw+=Math.max(-.65,Math.min(.65,dy));
-      window.__faceYaw=player.yaw;
     }
   }
+  /* 揮砍朝向鎖定（v3.36）：起手瞬間把模型朝向釘在揮砍方向（軟鎖定吸附後），
+     揮砍期間移動不再改向——修審查者回報：按住 S 後退+F 背對 Boss 揮劍卻照樣命中 */
+  window.__faceYaw=player.yaw;
   /* 命中判定改在主迴圈的斬擊窗內結算（v3.35），不再用 setTimeout：
      真實時間與遊戲 dt（頓幀/掉幀）會脫節，且踏步途中進入射程應算命中 */
 }
@@ -2870,7 +2872,8 @@ function bossHitCheck(){
   const d=boss.position.distanceTo(new THREE.Vector3(player.pos.x,6.3+player.pos.y,player.pos.z));
   const vulnerable=bossFight.state==='tired';
   const toBoss=new THREE.Vector3(boss.position.x-player.pos.x,0,boss.position.z-player.pos.z).normalize();
-  const facing=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
+  const fy=window.__faceYaw??player.yaw; /* 以角色實際朝向判定（v3.36），背對揮劍不算命中 */
+  const facing=new THREE.Vector3(-Math.sin(fy),0,-Math.cos(fy));
   if(d<15&&vulnerable&&facing.dot(toBoss)>.5){
     const hpBefore=bossFight.hp;bossFight.hp-=weaponForged?2:1;bossFight.flash=1;ringBell(523);spawnDmgNum();
     document.getElementById('bossBar').style.width=Math.max(0,bossFight.hp/bossFight.maxHp*100)+'%';
@@ -3158,7 +3161,7 @@ function animate(){
       const sin=Math.sin(player.yaw),cos=Math.cos(player.yaw);
       mvx+=(ix*cos+iz*sin)*speed*dt;
       mvz+=(iz*cos-ix*sin)*speed*dt;
-      window.__faceYaw=Math.atan2(-(ix*cos+iz*sin),-(iz*cos-ix*sin));
+      if(swingT>=1)window.__faceYaw=Math.atan2(-(ix*cos+iz*sin),-(iz*cos-ix*sin)); /* 揮砍中朝向鎖定（v3.36） */
       player.bob+=dt*speed*.55;
     }
     if(lungeDelay>0)lungeDelay-=dt;
