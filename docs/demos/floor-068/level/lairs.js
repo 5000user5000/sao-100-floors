@@ -220,7 +220,10 @@ function hearth(b, [x, y, z], seed, bell = true) {
   if (bell) b.turn([u - 0.62, y + 1.24, v + 0.2], [[0.12, 0], [0.085, 0.05], [0.07, 0.13], [0.045, 0.18], [0, 0.2]], 'metal', { c: tone.brass, sides: 14 });
 }
 function fires(b) {
-  const list = [['tower', [42.2, 0, -35.6]], ['under', [6.2, -18, 19.4]], ['works', [4.4, 31.2, -125]], ['high', [-3.2, 70, -162.2]], ['nave', [0, 0, -117.6]], ['north', [0, 0.12, -95.8]]];
-  list.forEach(([tag, at], i) => b.in(tag, () => hearth(b, at, 81 + i))); b.in('names', () => hearth(b, [0.6, ossuary.y, 29.4], 96, false));
+  // Build at the interaction/flame site. The respawn spot stands beside it.
+  const list = [['tower', 'fireTower'], ['under', 'fireChapel'], ['works', 'fireWorks'],
+    ['high', 'fireMoon'], ['nave', 'fireWatch'], ['north', 'fireCourt'], ['south', 'fireHearth']];
+  list.forEach(([tag, site], i) => b.in(tag, () => hearth(b, b.out.sites[site], 81 + i)));
+  b.in('names', () => hearth(b, [0.6, ossuary.y, 29.4], 96, false));
 }
 

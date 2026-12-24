@@ -47,7 +47,11 @@ const canvas = document.getElementById('view');
 const hud = createHud({ send: e => { if (e.id === 'item.use') act(e.item === 'loaf' ? 'eat' : 'item'); } });
 const state = readProgress(), prefs = loadPrefs();
 
-hud.loading(t('灰還在落', 'The ash is still falling'));
+function loading(fraction) {
+  const percent = Math.floor(fraction * 100);
+  hud.loading(percent < 100 ? t('載入中　', 'Loading  ') + percent + '%' : t('準備進入聖都…', 'Preparing the city…'));
+}
+loading(0);
 // The tower's shared sign-in opens the floor, and the city is built behind it. Test pages skip it.
 const signIn = prefs.skip || ['nologin', 'dev', 'cut'].some(name => params.has(name)) ? null
   : launchLinkStartLogin({ floorNumber: 68, allowCustomId: true, floorTitle: t('灰燼聖都・鐸瓦倫', 'Dolvarren, the Ashen Sanctuary'), floorSubtitle: t('不得留一人未應', 'Leave no one unanswered') });
@@ -78,7 +82,7 @@ async function openShared() {
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 1200); camera.userData.eye = true; scene.add(camera);
 const stage = createStage({ canvas, scene, camera, touch, still: prefs.quiet }), { renderer } = stage;
 const [built, hero, rules, shared] = await Promise.all([
-  raiseCity(scene, { size: touch ? 512 : 1024, report: k => hud.loading(t('灰還在落　', 'The ash is still falling  ') + Math.round(k * 100) + '%') }),
+  raiseCity(scene, { size: touch ? 512 : 1024, report: loading }),
   traveler(scene),
   fetch(new URL('../../shared/stats/stats-rules.json', import.meta.url)).then(r => r.json()),
   openShared(),
@@ -128,7 +132,7 @@ function save() {
 function give(item, n = 1) { state.bag[item] = min(99, (state.bag[item] ?? 0) + n); if (goods[item].use && !quick) quick = item; hud.notice(goods[item].name + ' × ' + n, 3); save(); }
 
 const skills = { heavy: t('垂直斬', 'Vertical'), riposte: t('重創・突刺', 'Riposte'), backstab: t('背刺', 'Backstab'), dash: t('音速突刺', 'Sonic Leap'), rise: t('水平斬', 'Horizontal'), plunge: t('下劈', 'Plunge') };
-const fight = game.fight = combat({ rules, hero, audio, fx, feel, walk, onFall: fell, onHit: hud.struck, power: () => game.trade?.power ?? 1, pace: () => game.trade?.pace ?? 1,
+const fight = game.fight = combat({ rules, hero, audio, fx, feel, walk, onFall: fell, onHit: hud.struck, power: () => game.trade?.power ?? 1, incoming: () => game.trade?.incoming ?? 1, pace: () => game.trade?.pace ?? 1,
   onMove: name => { if (skills[name]) hud.skill(skills[name]); stand(); },
   onAct: (kind, foe) => { if (kind === 'use') useNow(); else if (kind === 'cut') game.foes.cut?.(); else if (kind === 'struck') game.trade.struck?.(foe); } });
 const { player } = fight; game.player = player;
@@ -168,7 +172,7 @@ function stand() { if (!seat) return; seat = null; hero.calm(); }
 function fell() {
   gone = 0.001; stop(); audio.music(null, 1.2); state.falls++;
   if (state.plates) { state.lost = { at: game.safe.toArray(), n: state.plates }; state.plates = 0; things.glint(); }
-  save(); setTimeout(() => hud.banner('fell', t('火還沒熄', 'The fire still burns'), '', 3.2), 900);
+  save(); setTimeout(() => hud.banner('fell', t('你倒下了', 'You fell'), '', 3.2), 900);
 }
 async function rest(id, { fallen = false, warp = false } = {}) {
   const f = fires[id], first = f.flag && !state[f.flag], away = fallen || warp; game.busy = true; stop(); talk.close();
@@ -233,7 +237,7 @@ function reachable() {
 }
 function interact() { if (things.reading && !pick.current) things.close(); else pick.dispatch({ id: 'world.interact', target: pick.getInteractTarget() }); }
 const menu = game.menu = systemMenu({ sheet: document.getElementById('window'), prefs,
-  look: () => ({ player, state, area: game.quarter, pos, yaw: hero.body.rotation.y, log, name: playerName, level: zone => seen.level(68, zone), edge: trade.edge, power: trade.power, quick }),
+  look: () => ({ player, state, bridgeDown: mech.bridge.down, area: game.quarter, pos, yaw: hero.body.rotation.y, log, name: playerName, level: zone => seen.level(68, zone), edge: trade.edge, power: trade.power, quick }),
   changed(name) { if (name === 'quality') resize(); if (name === 'quiet') feel.setReducedMotion(prefs.quiet); audio.levels(prefs); },
   act(kind, name) {
     if (kind === 'fire') { menu.close(); if (free()) rest(state.fire, { warp: true }); }
@@ -253,7 +257,7 @@ const dynres = createDynres({ on: enabled(params.get('dynres')), apply: () => pr
 function resize() {
   const detail = prefs.quality === 'detail', most = touch ? 1.1e6 : prefs.quality === 'smooth' ? 1.2e6 : detail ? 3.8e6 : 2.3e6;
   renderer.setPixelRatio(min(devicePixelRatio, detail ? 2 : 1.5, Math.sqrt(most / (innerWidth * innerHeight))) * (prefs.quality === 'auto' ? dynres.scale : 1)); renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); talk.reframe();
 }
 resize(); on(window, 'resize', resize);
 // What still water does not bother to show: trim, the far town, and whatever is lower than a knee.
@@ -302,9 +306,14 @@ function tick(elapsed) {
   // Going over an edge that has no bottom, the eye stays where it was.
   if (dropped && !mass.air && player.hp > 0) { dropped = eye.photo = null; eye.reset(); }
   if (mass.air && mass.peak - pos.y > 15) dropped ??= { at: camera.position.toArray(), look: null, fov: FOV }; if (dropped) { dropped.look = [pos.x, max(pos.y, dropped.at[1] - 60), pos.z]; eye.photo = dropped; }
-  eye.update(dt || elapsed, { target: player.hp > 0 ? fight.target : null, riding: !!mech.riding, climbing: !!mech.climb, sitting: !!seat });
+  // Ease the camera sideways only when the body is between the eye and the embers.
+  const hearth = !engaged && !mass.air && !mech.climb && !mech.riding && hearths.find(h =>
+    abs(h.y - pos.y) < 0.9 && hypot(h.x - pos.x, h.z - pos.z) < 3.2);
+  eye.update(dt || elapsed, { hearth, target: player.hp > 0 ? fight.target : null, riding: !!mech.riding, climbing: !!mech.climb, sitting: !!seat });
 
   const apart = eye.film && !eye.film.passing || eye.photo && !talk.open && !dropped, from = apart ? focus.copy(camera.position).setY(camera.position.y - 1.5) : pos, where = apart ? quarterAt(from, 'square') : game.quarter, look = lookAt(where, from);
+  built.swings.ascentVeil.visible = !state.f068_mourner_defeated;
+  built.swings.journalPin.visible = !state.f068_pin;
   built.show(views[look.show]); stage.enter(look.air); stage.mirror.height = look.mirror; built.cull(camera.position, stage.frame?.at ?? from); folk.cull?.(camera.position, look.show); little.update(dt, look.show === 'open'); veil(!open(), game.time); spots.forEach((s, i) => { if (s.f) blaze.size(i, s.f.phase === 'hidden' ? s.size : 0); }); blaze.update(game.time);
   const hideWounds = player.hp > 0 && !!(eye.film || talk.open);
   const { uHurt } = stage.lens.finish; uHurt.value = damp(uHurt.value, player.hp <= 0 ? 0.8 : hideWounds ? 0 : max(player.flash * 1.15, player.hp < player.max * 0.28 ? 0.3 : 0), 8, elapsed);
@@ -316,7 +325,7 @@ function tick(elapsed) {
 // What is written over the picture.
 function write(dt, engaged, great, hideWounds) {
   const shown = pick.update(reachable()), { target } = fight, f = great ?? target ?? fight.foes.find(q => q.engaged && q.hp > 0); hud.prompt(shown?.prompt); things.update();
-  hud.boss(great && great.phase !== 'final' ? great : null, dt); hud.cue(f && !eye.film ? f.cue?.() ?? '' : '');
+  hud.boss(great && great.phase !== 'final' ? great : null, dt); hud.cue(!free() ? '' : f?.cue?.() || mech.liftCue(mass));
   hud.render(dt, { player, hideWounds, area: game.quarter, state, hero: pos, project: eye.project, quest: engaged ? null : objective(game.quarter, state), effects: trade.view(), item: quick && state.bag[quick] ? quick : null,
     foes: fight.foes.filter(q => q !== great && fight.live(q) && q.body.visible && fight.gap(q) < 18 && (q === target || q.hp < q.max)).map(q => ({ id: q.id, name: q.name, level: q.level, hp: q.hp, max: q.max, pos: q.pos, tall: q.tall, broken: q.broken, named: q === target })) });
   hud.lock(target && !eye.film ? eye.project(target.pos, target.boss ? 2.35 : (target.tall ?? 1.7) * 0.6) : null); control.fingers?.render(player, eye.project(pos, 1));

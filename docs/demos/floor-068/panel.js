@@ -2,7 +2,7 @@
 import { createMenu, settingsPanel, syncSettings, paintVolume, quality, symbol } from '../../shared/aincrad-ui/menu.js';
 import { t, en } from './words.js';
 import { areas, objective, pack } from './lore.js';
-import { drawChart, layers, layerOf } from './chart.js';
+import { mountChart, layers, layerOf } from './chart.js';
 import { quests, steps } from './quests.js';
 import { moves } from './combat.js';
 
@@ -55,7 +55,7 @@ const list = rows => `<dl class="lines">${rows.map(([a, b]) => `<div><dt>${a}</d
 
 export function systemMenu({ sheet, prefs, look, changed, act }) {
   const menu = createMenu(sheet, tabs, '68');
-  let page = 'profile', item = 'loaf', layer = null;
+  let page = 'profile', item = 'loaf', layer = null, unmountChart;
   const held = () => { const { player, state, edge, quick } = look(); return { items: pack(state, { loaves: player.loaves, maxLoaves: player.maxLoaves, edge }), quick }; };
   const html = {
     profile() {
@@ -93,7 +93,11 @@ export function systemMenu({ sheet, prefs, look, changed, act }) {
         return `<section class="quest"><h3>${q.title}<small>${next < 0 ? t('完成', 'Complete') : `${done.filter(Boolean).length} / ${done.length}`}</small></h3><ul>${q.steps.map((s, i) => done[i] || i === next ? `<li class="${done[i] ? 'done' : ''}">${s.text}</li>` : '').join('')}</ul></section>`;
       }).join('') + (log.warning ? `<p>${log.warning}</p>` : '');
     },
-    map: () => `<div class="chart"><div class="layers">${Object.entries(layers).map(([id, l]) => `<button type="button" data-action="layer-${id}" aria-pressed="${id === layer}">${l.name}</button>`).join('')}</div><canvas id="plan" width="1240" height="1500"></canvas></div>`,
+    map: () => `<div class="chart"><div class="layers">${Object.entries(layers).map(([id, l]) => `<button type="button" data-action="layer-${id}" aria-pressed="${id === layer}">${l.name}</button>`).join('')}
+      <button type="button" data-scale="${1 / 1.5}" aria-label="${t('縮小', 'Zoom out')}">−</button>
+      <button type="button" data-scale="1.5" aria-label="${t('放大', 'Zoom in')}">+</button>
+      <button type="button" data-scale="0" aria-label="${t('顯示全圖', 'Fit map')}">⤢</button>
+      </div><canvas id="plan" tabindex="0" aria-label="${t('拖曳或用方向鍵移動地圖', 'Drag or use arrow keys to pan the map')}"></canvas></div>`,
     settings: () => local(settingsPanel(prefs)) + `<div class="ac-settings"><div class="ac-links">
       <button type="button" data-action="fire">${symbol('ambient')}${t('回到火旁', 'Return to the fire')}</button>
       ${document.documentElement.dataset.hud === 'shared' ? `<button type="button" data-action="layout">${symbol('quality')}${t('調整觸控按鍵', 'Arrange buttons')}</button>` : ''}
@@ -102,12 +106,13 @@ export function systemMenu({ sheet, prefs, look, changed, act }) {
       + `<p>${t('火旁可以歇腳，敵人也會回來。倒下會回到上一堆火，身上的銘牌留在原地，走回去撿得到。鐘、門與捷徑都留著。', 'Rest at fires; foes return too. If you fall you wake at the last fire. The plates you carried stay where you fell, and you can walk back for them. Bells, doors and shortcuts stay as you left them.')}</p>`,
   };
   function show(id = page) {
+    unmountChart?.(); unmountChart = null;
     const sub = id === 'help'; if (!sub) page = id;
-    const { state, pos, yaw, name, area, level } = look(); if (id === 'map') layer ??= layerOf(area);
+    const { state, pos, yaw, name, area, level, bridgeDown } = look(); if (id === 'map') layer ??= layerOf(area);
     menu.render({ id, heading: sub ? manual : tabs[id], html: html[id](), nav: !sub, hasBack: sub, info: areas[area] ?? '', animate: !prefs.quiet });
     const who = sheet.querySelector('[data-id]'); if (who) who.textContent = name;
-    if (id === 'map') drawChart(sheet.querySelector('#plan'), { layer, state, level, pos, yaw, quarter: area });
     if (!sheet.open) { const now = sheet.querySelector('nav [aria-pressed=true]'); if (now) now.autofocus = true; sheet.showModal(); }
+    if (id === 'map') unmountChart = mountChart(sheet.querySelector('#plan'), { layer, state, level, pos, yaw, quarter: area, bridgeDown });
   }
   function set(name, value) { prefs[name] = value; try { localStorage.setItem(key, JSON.stringify(prefs)); } catch { /* Preference only. */ } changed(name); }
   sheet.addEventListener('click', e => {
@@ -125,6 +130,6 @@ export function systemMenu({ sheet, prefs, look, changed, act }) {
     else act(kind, name);
   });
   sheet.addEventListener('input', e => { if (!e.target.dataset.level) return; paintVolume(e.target); set(e.target.dataset.level, e.target.valueAsNumber); });
-  sheet.addEventListener('close', () => { layer = null; });
+  sheet.addEventListener('close', () => { unmountChart?.(); unmountChart = null; layer = null; });
   return { show, set, get open() { return sheet.open; }, close: () => sheet.close() };
 }

@@ -103,7 +103,7 @@ function upstairs(b) {
   b.wall([33.6, -121.8], [41, -121.8], UP, ROOF - UP - 0.3, 'plaster', { t: 0.3, c: pale.c, caps: false, holes: [{ at: 3.7, w: 1.8, h: 2.8, sill: 0, rise: 1.1, frameM: 'ashlar', frameC: tone.bone }] }); b.lid([33.8, -122, 41, -97.8], 10.9, 'plank', { c: 0x7d6450, t: 0.2 });
   // Study, x 47–71, z −133 … −118.
   b.floor([47, -133.4, 71.4, -118], UP, 'plank', { c: 0xa8805e, t: 0.3, side: 'timber' }); b.lid([33.8, -133.4, 71.4, -118], ROOF - 0.05, 'plank', { c: 0x7d6450, t: 0.3 }); b.wall([71.4, -118.2], [47, -118.2], UP, 4.4, 'plaster', { t: 0.4, c: pale.c, caps: false });
-  b.box([59, UP + 0.004, -126], [9, 0.012, 7], 'cloth', { c: 0x35486e, bevel: 0 }); b.box([60, UP, -126], [2.8, 0.82, 1.4], 'plank', { c: tone.wood, solid: true }); candles(b, 61, UP + 0.82, -126.2, 5, 0.2, 621, { k: 1.4 }); b.box([59.6, UP + 0.82, -125.9], [0.5, 0.04, 0.34], 'plaster', { c: 0xe6dcc2, yaw: 0.2 }); b.site('diary', 59.6, UP, -124.6, PI);
+  study(b);
   for (let i = 0; i < 6; i++) { const x = 49.4 + i * 3.4; if (i && i !== 3) { b.custom('books', { at: [x, UP, -132.7], yaw: 0, w: 3, h: 4, d: 0.5, seed: 640 + i }); b.block(x, UP, -132.7, 3, UP + 4, 0.7); } }
   // Across from the window: everything they ever wrote down about when the morning would come.
   for (const [i, x] of [56.2, 59.5, 62.8].entries()) { b.custom('books', { at: [x, UP, -118.75], yaw: PI, w: 3, h: 3.6, d: 0.5, seed: 650 + i }); b.block(x, UP, -118.75, 3, UP + 3.6, 0.7); } for (const [x, seed] of [[50.4, 1], [69, 2]]) banner(b, x, UP + 4, -118.46, PI, 1.5, 3, seed > 1 ? tone.wine : tone.indigo, { crest: seed });
@@ -114,6 +114,49 @@ function upstairs(b) {
   b.wall([71.2, -133.4], [71.2, -118], UP, ROOF - UP, 'plaster', { t: 0.3, c: pale.c, caps: false, solid: false }); b.site('bigWindow', 37.2, UP, -109, PI / 2);
   for (const z of [-101.6, -108.4, -115.4]) chandelier(b, 37.2, 9.7, z, 10.9);
 }
+// The shutters stopped at midnight. Two sets of books, one watch left unfinished.
+function study(b) {
+  const desk = UP + 0.82, ink = 0x30313e, paper = 0xe6dcc2;
+  b.box([59, UP + 0.004, -126], [9, 0.012, 7], 'cloth', { c: 0x35486e, bevel: 0 });
+  b.box([60, desk - 0.12, -126], [2.8, 0.12, 1.4], 'plank', { c: tone.oak });
+  for (const s of [-1, 1]) {
+    b.box([60 + s * 1.12, UP, -126], [0.34, 0.7, 1.2], 'timber', { c: tone.wood, taper: 0.8 });
+    b.box([60, desk - 0.28, -126 + s * 0.59], [2.36, 0.16, 0.07], 'timber', { c: tone.wood });
+    b.box([59.63 + s * 0.2, desk + 0.03, -125.87], [0.39, 0.046, 0.54], 'plaster', { c: paper });
+  }
+  b.block(60, UP, -126, 2.8, desk, 1.4);
+  b.box([59.63, desk, -125.87], [0.86, 0.03, 0.6], 'cloth', { c: tone.wine });
+  b.swing('journalPin', [59.8, desk + 0.08, -125.9], () => {
+    b.turn([59.82, desk + 0.117, -126.11], [[0, 0], [0.048, 0], [0.048, 0.06], [0.027, 0.06], [0.027, 0.45], [0, 0.46]], 'metal', { c: tone.brass, tilt: PI / 2, yaw: -0.24 });
+  });
+  candles(b, 61, desk, -126.2, 5, 0.2, 621, { k: 1.4 });
+  b.site('diary', 59.6, UP, -124.6, PI);
+  // On the east wall a small copy of the great dial, its two hands together.
+  const face = [70.66, UP + 3.32, -126], west = { roll: PI / 2, sides: 36 };
+  b.turn(face, [[1.69, -0.4], [1.69, 0.12], [1.59, 0.2], [1.48, 0.18], [1.46, 0.1]], 'metal', { ...west, c: tone.brass });
+  b.turn(face, [[1.5, 0.11], [0, 0.11]], 'plank', { ...west, c: ink });
+  for (let i = 0; i < 12; i++) {
+    const a = i * TAU / 12;
+    b.box([face[0] - 0.15, face[1] + 1.16 * cos(a), face[2] + 1.16 * sin(a)], [0.05, 0.22, i % 3 ? 0.05 : 0.13], 'metal', { c: tone.brass, tilt: a });
+  }
+  b.swing('studyMinute', face, () => {
+    b.box([face[0] - 0.21, face[1], face[2]], [0.06, 1.36, 0.07], 'metal', { c: tone.brass, glow: 0.22 });
+  });
+  b.box([face[0] - 0.26, face[1], face[2]], [0.06, 0.87, 0.15], 'metal', { c: tone.brass, taper: 0.3, glow: 0.22 });
+  b.turn(face, [[0.16, 0.26], [0.12, 0.34], [0, 0.38]], 'metal', { ...west, c: tone.brass });
+  for (const s of [-1, 1]) {
+    const z = -126 + s * 3.75, c = s === 1 ? tone.wine : tone.indigo;
+    banner(b, 70.94, UP + 5.75, z, -PI / 2, 1.95, 4.42, c, { crest: s === 1 ? 1 : 2 });
+    b.box([70.22, UP, z], [1.18, 0.94, 4.1], 'plank', { c: tone.wood, solid: true });
+    b.box([70.22, UP + 0.94, z], [1.32, 0.09, 4.18], 'timber', { c: tone.oak });
+    for (let i = -2; i <= 2; i++) {
+      const height = [3, 5, 1, 4, 2][i + 2];
+      for (let j = 0; j < height; j++) b.box([70.12, UP + 1.03 + j * 0.091, z + i * 0.58], [0.64, 0.09, 0.45], 'cloth', { c: j % 2 ? ink : c, yaw: sin(i + j) * 0.16, bevel: 0.012 });
+    }
+    candles(b, 69.97, UP + 1.03, z - s * 1.7, 4, 0.17, 747 + s, { k: 1.3 });
+  }
+}
+
 function terrace(b) {
   const y = ROOF;
   b.floor([33, -134, 47, -118], y, 'flag', { c: tone.lime, t: 0.4, wet: 0.6, cuts: [[33.9, -130.8, 36.5, -122.2]] }); b.rail([36.6, y, -131], [36.6, y, -122.2], 'iron', { h: 1 }); b.rail([33.9, y, -131], [36.6, y, -131], 'iron', { h: 1 });

@@ -281,6 +281,15 @@ const parts = {
       face([P(-w / 2, y, up > 0 ? z0 - nose : z0), P(-w / 2, y, up > 0 ? z1 : z1 + nose), P(w / 2, y, up > 0 ? z1 : z1 + nose), P(w / 2, y, up > 0 ? z0 - nose : z0)]);
       if (up > 0) { face([P(w / 2, low, z0), P(-w / 2, low, z0), P(-w / 2, y - 0.05, z0), P(w / 2, y - 0.05, z0)]); face([P(w / 2, y - 0.05, z0 - nose), P(-w / 2, y - 0.05, z0 - nose), P(-w / 2, y, z0 - nose), P(w / 2, y, z0 - nose)]); }
       else { face([P(-w / 2, low, z1), P(w / 2, low, z1), P(w / 2, y - 0.05, z1), P(-w / 2, y - 0.05, z1)]); face([P(-w / 2, y - 0.05, z1 + nose), P(w / 2, y - 0.05, z1 + nose), P(w / 2, y, z1 + nose), P(-w / 2, y, z1 + nose)]); }
+      // Close the underside and ends of the projecting lip when seen from a lower landing.
+      if (!coarse) {
+        const front = up > 0 ? z0 - nose : z1, back = front + nose, h = y - 0.05;
+        face([P(-w / 2, h, front), P(w / 2, h, front), P(w / 2, h, back), P(-w / 2, h, back)]);
+        for (const x of [-w / 2, w / 2]) {
+          const cap = [P(x, h, front), P(x, y, front), P(x, y, back), P(x, h, back)];
+          face(x > 0 ? cap : cap.reverse());
+        }
+      }
     }
     use(side ?? m, c);
     const foot = solid != null ? solid - a[1] : null, y0 = foot ?? min(0, up) * 0 - t, y1 = foot ?? up - t;
@@ -289,7 +298,7 @@ const parts = {
       const p = [P(s * w / 2, l0, z0), P(s * w / 2, l1, z1), P(s * w / 2, y, z1), P(s * w / 2, y, z0)];
       face(s > 0 ? [p[1], p[0], p[3], p[2]] : p);
     }
-    if (foot == null) face([P(w / 2, y0, 0), P(w / 2, y1, run), P(-w / 2, y1, run), P(-w / 2, y0, 0)].reverse());
+    if (foot == null) face([P(w / 2, y0, 0), P(w / 2, y1, run), P(-w / 2, y1, run), P(-w / 2, y0, 0)]);
     face([P(w / 2, up > 0 ? y0 : y0, 0), P(-w / 2, y0, 0), P(-w / 2, 0, 0), P(w / 2, 0, 0)]);
     face([P(-w / 2, y1, run), P(w / 2, y1, run), P(w / 2, up, run), P(-w / 2, up, run)]);
   },
@@ -314,7 +323,8 @@ const parts = {
       if (r0 > 0.01) face([at(r0, b, lb), at(r1, b, lb), at(r1, a, la), at(r0, a, la)]); else face([at(0, a, la), at(r1, b, lb), at(r1, a, la)]);
       face([at(r1, a, la), at(r1, b, lb), at(r1, b, yb), at(r1, a, ya)]);
       if (r0 > 0.01) face([at(r0, b, lb), at(r0, a, la), at(r0, a, ya), at(r0, b, yb)]);
-      if (stepped) { const e = y1 > y0 ? a : b, low = y1 > y0 ? mix(y0, y1, i / n) : mix(y0, y1, (i + 1) / n), f = [at(r0, e, low), at(r1, e, low), at(r1, e, ya), at(r0, e, ya)]; face(y1 > y0 ? f.reverse() : f); }
+      // Radial then upward gives a normal facing the lower tread on an ascending spiral.
+      if (stepped) { const e = y1 > y0 ? a : b, low = y1 > y0 ? mix(y0, y1, i / n) : mix(y0, y1, (i + 1) / n), f = [at(r0, e, low), at(r1, e, low), at(r1, e, ya), at(r0, e, ya)]; face(y1 > y0 ? f : f.reverse()); }
     }
   },
   wall({ p, q, y, h, t, m, c, holes, top, len, yaw, back, ash: k, caps }) {

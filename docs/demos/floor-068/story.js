@@ -1,5 +1,5 @@
 // What people here say, and what they do not · MIT · AI-assisted · @5000user5000
-import { both, knowsIve, knowsWhy } from './progress.js';
+import { both, knowsIve } from './progress.js';
 import { notes } from './lore.js';
 import { t } from './words.js';
 
@@ -52,7 +52,9 @@ function oren(s) {
 function dagan(s) {
   const title = t('達根　·　橋頭', 'Dagan · At the Bridgehead');
   if (end(s)) return { title, text: t('他把手舉到眼前擋光，像是忘了該怎麼擋。\n\n「七個。」達根說。「我一直不敢數出聲。現在可以一個一個說了。」', 'He lifts a hand against the light as if he had forgotten how.\n\n“Seven,” says Dagan. “I never dared count them aloud. I think I can say them now, one at a time.”') };
-  if (!s.f068_met_dagan) return { title, text: t('「先去把手烤暖。別在這裡跟他們一起跪。」\n\n那人靠著斷欄，沒有看你。「橋是從對面收起來的。鎖銷朝哪邊，你自己去看。」\n\n「東邊往上有座鐘，西邊往下有座鐘。敲了，橋就落。對面有什麼？」他想了想。「對面什麼也沒有。」\n\n他從腰上解下一只小鈴。「這個給你。我用不著了。」',
+  if (!s.f068_met_dagan) return { title, text: both(s)
+    ? t('「橋落下來的時候，我以為他們會站起來。」\n\n他把手從斷欄上移開。木頭上留下五道指印。\n\n「你要過去，就帶著這個。」他解下腰間的小鈴。', '“When the bridge came down, I thought they’d stand up.”\n\nHe lifts his hand from the broken rail. Five finger marks in the dust.\n\n“If you’re going across, take this.” He unhooks a little bell from his belt.')
+    : t('「先去把手烤暖。別在這裡跟他們一起跪。」\n\n那人靠著斷欄，沒有看你。「橋是從對面收起來的。鎖銷朝哪邊，你自己去看。」\n\n「東邊往上有座鐘，西邊往下有座鐘。敲了，橋就落。對面有什麼？」他想了想。「對面什麼也沒有。」\n\n他從腰上解下一只小鈴。「這個給你。我用不著了。」',
     '“Warm your hands first. Don’t go kneeling here with the rest of them.”\n\nThe man leaning on the broken rail does not look round. “That bridge was raised from the far side. See for yourself which way the bolts face.”\n\n“There is one bell up to the east, and one down to the west. Ring them and it comes down. What’s over there?” He thinks about it. “Nothing. There’s nothing over there.”\n\nHe unhooks a small bell from his belt. “Take this. I’ve no more use for it.”'),
     choices: [{ label: t('收下喚名鈴', 'Take the calling bell'), main: true, do: { set: ['f068_met_dagan', 'f068_handbell'], sound: 'handbell', next: { title, text: t('「Dol 是鐘鳴，Varren 是回應。這座城就叫這個名字。」\n\n「搖一下，躲著的東西會忍不住應你。灰底下會亮，牆後面會響。」他頓了頓。「淺眠的，也會被你吵醒。自己挑時候。」\n\n「我就是忘了搖。」\n\n（按 B 搖鈴）',
       '“Dol is the stroke of a bell. Varren is the answer. That’s all the name means.”\n\n“Ring it, and whatever is hiding can’t help but answer. There’s a glow under the ash. There’s an echo behind the wall.” He pauses. “It will wake the light sleepers too. Pick your moment.”\n\n“I forgot to ring it. That’s all.”\n\n(Press B to ring)') } } }] };
@@ -97,8 +99,7 @@ function lighter(s) {
   const page = { title, text: t('「這盞燈不能熄。我跟人約好的。」\n\n「月亮熄了，我就去接她。所以，」他把桶子放穩，「月亮沒熄，我就還沒遲到。」\n\n他的手很穩。桌上放著一雙小孩的紅手套，量過，做大了一點。', '“This lamp mustn’t go out. I promised somebody.”\n\n“When the moon goes out I’ll come and fetch her. So,” he says, setting the pail down with care, “as long as it’s lit, I’m not late yet.”\n\nHis hands are quite steady. There is a pair of red mittens on the table, a child’s, measured, and made a little too large.') };
   if (knowsIve(s) && s.f068_told) page.choices = [{ label: t('告訴他四一七的事', 'Tell him about 417'), main: true, do: { set: ['f068_promise'], next: { title, text: t('他聽完，很久沒有說話。燈在他背後燒。\n\n「……四歲。她那時候說她五歲了。她都會把手舉高一點，怕我量矮了。」\n\n「名冊上寫『約』？」他的聲音第一次抖了。「不是約。她是春天生的。二月。下雨。」\n\n他看著燈，看了很久。「底下那個人，還在點名，對不對？輪到她的時候，你搖一下鈴。我聽得見。」',
     'He hears you out, and says nothing for a long time. The lamp burns behind him.\n\n“…Four. She told everyone she was five. She used to put her hand up over her head, so I wouldn’t measure her short.”\n\n“It says *about*?” For the first time his voice shakes. “It isn’t about. She was born in spring. In February. It was raining.”\n\nHe looks at the lamp for a long time. “The one down there is still calling the roll, isn’t he? When it’s her turn, ring the bell. I’ll hear it.”') } } }];
-  else page.text += '\n\n' + t('（他在等的是誰？）', '(Who is he waiting to fetch?)');
-  void knowsWhy; return page;
+  return page;
 }
 
 const speakers = { mira, oren, dagan, holen, pedlar, mason, lighter };

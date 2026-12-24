@@ -1,7 +1,7 @@
 // Doors, lifts, ladders, bells, the bridge and the oil line: everything here that moves · MIT · AI-assisted · @5000user5000
 import * as T from '../floor-041/three.module.min.js';
 import { city } from './level/index.js';
-import { leaf, railed, fenceId } from './level/gear.js';
+import { leaf, railed, fenceId, treadRadius } from './level/gear.js';
 import { cable, cogs } from './level/works.js';
 import { span } from './level/north.js';
 import { t } from './words.js';
@@ -61,8 +61,8 @@ export function createMechanisms({ swings, walk, state, save, audio, fx, feel, s
   const lifts = city.lifts.map(l => {
     const [x, z] = l.at, y = l.stops[l.start], round = !!l.r, half = round ? l.r : min(...l.size) / 2;
     const plate = walk.mover(round ? { x, z, r: l.r, y, t: 0.3 } : { x, z, hx: l.size[0] / 2, hz: l.size[1] / 2, y, t: 0.3 });
-    return { id: l.id, name: l.name, needs: l.needs, stops: l.stops, speed: l.speed ?? 5, round, size: l.size, x, z, half, plate, body: swings['lift_' + l.id], fences: l.stops.map((_, i) => swings[fenceId({ id: l.id }, i)]),
-      stop: l.start, from: l.start, k: 1, span: 1, stood: 0, armed: true, told: 0, notch: 0, sunk: l.stops.map((_, i) => i === l.start ? 1 : 0), home: l.start };
+    return { id: l.id, name: l.name, needs: l.needs, stops: l.stops, speed: l.speed ?? 5, round, size: l.size, x, z, half, plate, radius: treadRadius(half), cap: swings['tread_' + l.id], body: swings['lift_' + l.id], fences: l.stops.map((_, i) => swings[fenceId({ id: l.id }, i)]),
+      stop: l.start, from: l.start, k: 1, span: 1, stood: 0, armed: true, told: -Infinity, notch: 0, sunk: l.stops.map((_, i) => i === l.start ? 1 : 0), home: l.start };
   });
   for (const l of lifts) l.stops.forEach((_, i) => walk.gate(fenceId(l, i), i === l.stop));
   const freeLift = l => !l.needs || state[l.needs];
@@ -71,6 +71,15 @@ export function createMechanisms({ swings, walk, state, save, audio, fx, feel, s
     if (!freeLift(l)) { if (time - l.told > 6) { l.told = time; audio.thud?.(0.5); say(t(...held[l.id]), 5); } return false; }
     l.from = l.stop; l.stop = to; l.k = 0; l.armed = false; l.stood = 0; l.span = abs(l.stops[to] - l.stops[l.from]) / l.speed + 1.1; l.notch = 0;
     walk.gate(fenceId(l, l.from), false); audio.ratchet?.(2); audio.thud?.(0.35); return true;
+  }
+  function liftCue(rider) {
+    const l = lifts.find(q => rider.mover === q.plate);
+    if (!l || rider.air) return '';
+    if (!freeLift(l)) return t('踏板鎖住了', 'Treadle locked');
+    const up = l.stops[1] > l.stops[0] ? 1 : 0;
+    if (l.k < 1) return l.stop === up ? t('↑ 上升中', '↑ Rising') : t('↓ 下降中', '↓ Descending');
+    if (!l.armed) return t('走出銅圈，再踩一次', 'Step off the brass plate to reset it');
+    return l.stop === up ? t('↓ 踩住銅圈下降', '↓ Stand on the brass plate to descend') : t('↑ 踩住銅圈上升', '↑ Stand on the brass plate to rise');
   }
   function moveLifts(dt, rider) {
     for (const l of lifts) {
@@ -82,10 +91,14 @@ export function createMechanisms({ swings, walk, state, save, audio, fx, feel, s
         const notch = Math.floor(abs(y - l.stops[l.from]) / 1.6);
         if (notch !== l.notch) { l.notch = notch; if (loud > 0) audio.ratchet?.(1, loud * 0.7); }
         if (l.k === 1) { if (loud > 0) { audio.thud?.(0.8 * loud); if (aboard) feel?.emit('guard'); } walk.gate(fenceId(l, l.stop), true); }
-      } else if (aboard && off < min(0.9, l.half * 0.6)) {
+      } else if (aboard && off < l.radius) {
         if (l.armed && (l.stood += dt) > 0.35) { if (!send(l, 1 - l.stop)) l.armed = false; }
-      } else { l.stood = 0; if (!aboard || off > min(1.15, l.half * 0.78)) l.armed = true; }
+      } else { l.stood = 0; if (!aboard || off > l.radius + 0.07) l.armed = true; }
       l.body.position.y = l.plate.y;
+      const pressed = l.k < 1 || !l.armed ? 1 : min(1, l.stood / 0.35);
+      l.cap.position.y = l.plate.y - 0.04 * pressed;
+      const departure = l.k < 1 ? l.from : l.stop;
+      l.cap.rotation.y = l.stops[departure] > l.stops[1 - departure] ? Math.PI : 0;
       l.sunk.forEach((was, i) => { const goal = l.k === 1 && l.stop === i ? 1 : 0; if (was === goal) return; l.sunk[i] = goal ? min(1, was + dt * 1.7) : max(0, was - dt * 2.4); });
       l.fences.forEach((g, i) => { g.position.y = l.stops[i] - 1.16 * smoothstep(l.sunk[i], 0, 1); });
     }
@@ -93,9 +106,16 @@ export function createMechanisms({ swings, walk, state, save, audio, fx, feel, s
   // Nobody steps off a moving plate.
   function keep(rider) {
     const l = lifts.find(q => q.k < 1 && rider.mover === q.plate); if (!l) return;
+    // A fast roll may cross the deck edge in one frame before the clamp runs.
+    // Carry the rider through that frame instead of leaving them falling inside the shaft.
+    rider.air = false; rider.vy = 0;
     const p = rider.pos, dx = p.x - l.x, dz = p.z - l.z;
+    p.y = l.plate.y;
     if (l.round) { const d = hypot(dx, dz), most = l.half - 0.34; if (d > most) { p.x = l.x + dx / d * most; p.z = l.z + dz / d * most; } }
-    else { p.x = l.x + clamp(dx, 0.36 - l.size[0] / 2, l.size[0] / 2 - 0.36); p.z = l.z + clamp(dz, 0.36 - l.size[1] / 2, l.size[1] / 2 - 0.36); }
+    else {
+      const mx = l.size[0] / 2 - 0.46, mz = l.size[1] / 2 - 0.46;
+      p.x = l.x + clamp(dx, -mx, mx); p.z = l.z + clamp(dz, -mz, mz);
+    }
   }
 
   // ── Ladders ────────────────────────────────────────────────────────────────
@@ -184,6 +204,7 @@ export function createMechanisms({ swings, walk, state, save, audio, fx, feel, s
     const strain = state.f068_pin_back ? 0 : (smoothstep(shiver, 0, 0.12) - smoothstep(shiver, 0.12, 0.5)) * 0.055 + sin(shiver * 46) * 0.006 * exp(-shiver * 4);
     for (const w of wheels) w.g.rotation[w.axis] = (turned + strain) * w.ratio;
     swings.minute.rotation.y = -strain * 0.05 - (state.f068_pin_back ? turned * 0.004 : 0);
+    swings.studyMinute.rotation.x = -swings.minute.rotation.y;
   }
 
   // Set everything the way it was left.
@@ -192,7 +213,7 @@ export function createMechanisms({ swings, walk, state, save, audio, fx, feel, s
   placeCar();
 
   return {
-    doors, lifts, ladders: rungs, bells, bridge, car, open, tryDoor, wrongSide: (id, p) => wrongSide(doors.get(id), p), send, mount, climbing, ring, lower, board, keep,
+    doors, lifts, liftCue, ladders: rungs, bells, bridge, car, open, tryDoor, wrongSide: (id, p) => wrongSide(doors.get(id), p), send, mount, climbing, ring, lower, board, keep,
     get climb() { return climb; }, get riding() { return car.ride && !car.ride.empty ? car.ride : null; },
     // The step where you leave the ladder, if you have to.
     letGo(body) { if (!climb || climb.phase !== 'climb') return false; const l = climb.l; body.pos.x = l.foot[0]; body.pos.z = l.foot[1]; body.air = true; body.vy = 0; body.peak = body.pos.y; climb = null; return true; },

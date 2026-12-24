@@ -50,6 +50,9 @@ function fence(b, l, i, y) {
   const [x, z] = l.at, line = [], n = l.r ? 12 : 4;
   if (l.r) for (let k = 0; k < n; k++) { const a = (k + 0.5) * TAU / n, r = l.r + 0.16; line.push([x + sin(a) * r, z + cos(a) * r]); }
   else { const u = l.size[0] / 2 + 0.08, v = l.size[1] / 2 + 0.08; line.push([x - u, z - v], [x + u, z - v], [x + u, z + v], [x - u, z + v]); }
+  // The landing fence sinks on arrival, the fixed bars on the cage do not.
+  if (l.cage) for (const s of [-1, 1]) b.block(x, y, z + s * (l.size[1] / 2 - 0.1), l.size[0] - 0.1, y + 3.1, 0.06, 0, { low: true });
+  if (l.basket) for (const s of [-1, 1]) b.block(x + s * (l.size[0] / 2 - 0.1), y, z, 0.06, y + 0.96, l.size[1] - 0.1, 0, { low: true });
   b.swing(fenceId(l, i), [x, y, z], () => line.forEach((p, k) => {
     const q = line[(k + 1) % n], dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz), yaw = Math.atan2(-dz, dx), mid = [(p[0] + q[0]) / 2, y, (p[1] + q[1]) / 2], m = Math.max(1, Math.round(len / 0.34));
     b.box([p[0], y, p[1]], [0.09, 1.08, 0.09], 'metal', { yaw, c: tone.bronze }); for (const up of [0.16, 0.92]) b.box([mid[0], y + up, mid[2]], [len, 0.05, 0.05], 'metal', { yaw, c: tone.iron });
@@ -58,8 +61,16 @@ function fence(b, l, i, y) {
   }), l.also);
 }
 
+// Same brass treadle on all five platforms. Keep the moving cap separate from the deck.
+export const treadRadius = half => Math.min(0.9, half * 0.6);
 function lift(b, l) {
   const [x, z] = l.at, y = l.stops[l.start], name = 'lift_' + l.id;
+  const r = treadRadius(l.r ?? Math.min(...l.size) / 2);
+  b.swing('tread_' + l.id, [x, y, z], () => {
+    b.turn([x, y, z], [[r, 0], [r, 0.05], [r - 0.04, 0.07], [0, 0.07]], 'metal', { c: tone.brass, sides: 24, glow: 0.45 });
+    b.turn([x, y + 0.07, z], [[r * 0.72, 0], [r * 0.7, 0.008], [0, 0.008]], 'metal', { c: tone.bronze, sides: 24 });
+    for (const s of [-1, 1]) b.box([x + s * r * 0.19, y + 0.079, z], [r * 0.48, 0.006, 0.08], 'metal', { yaw: s * -0.64, c: tone.brass, glow: 0.8 });
+  }, l.also);
   b.swing(name, [x, y, z], () => {
     if (l.weight) { // The weight that drives the great clock. You stand on its lid.
       b.turn([x, y - 4.2, z], [[0, 0], [0.5, 0.06], [1.45, 0.7], [1.55, 0.9], [1.55, 3.5], [1.7, 3.6], [1.7, 4.12], [1.6, 4.2], [0, 4.2]], 'metal', { c: tone.bronze, sides: 32 });

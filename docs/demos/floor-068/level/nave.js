@@ -51,12 +51,27 @@ function rest(b) {
   for (let i = 0; i < n; i++) b.vault([-nave, -136.4 - bay * (i + 1), nave, -136.4 - bay * i], 20.6, 9, m, { c: 0xc9c2b8, rib: m, ribC: c, w: 0.56 });
   // At the far end the roster lies open under the last lit window.
   const { x: exit, ...arch } = ascent, threshold = z0 + 0.6;
+  // A mourning hanging covers the bright stair throughout the watch. The gate keeps its collision.
+  b.swing('ascentVeil', [exit, 0, threshold + 0.62], () => {
+    const z = threshold + 0.62;
+    b.box([exit, -0.04, z], [3.9, 6.9, 0.09], 'cloth', { c: tone.indigo });
+    for (let i = -6; i <= 6; i++) {
+      b.box([exit + i * 0.3, 0.03, z + 0.045], [0.17, 6.76, 0.1], 'cloth', { c: tone.indigo, bevel: 0.045 });
+    }
+    for (const y of [0.24, 0.36, 6.56]) b.box([exit, y, z + 0.1], [3.92, 0.04, 0.03], 'cloth', { c: tone.brass });
+    b.box([exit, 6.8, z], [4.1, 0.12, 0.22], 'metal', { c: tone.bronze });
+    // Eleven marks around the dial. The stroke that ends the watch is missing.
+    for (let i = 1; i < 12; i++) {
+      const a = i * TAU / 12;
+      b.box([exit + sin(a) * 0.96, 3.52 + cos(a) * 0.96, z + 0.114], [0.07, 0.28, 0.018], 'cloth', { c: tone.brass, roll: -a });
+    }
+  });
   // The flight beyond the threshold is scenery until Floor 69 is playable.
   const stair = { ...arch, at: w + exit, shut: true, frameW: 0.32 };
   b.door('ascent', [exit, 0, threshold + 0.24], [stair.w, stair.h, 0.16], 0, { style: 'iron', twin: true, name: ['往上的門', 'The way up'] });
   for (const s of [-1, 1]) {
     b.box([exit + s * 1.9, 0, threshold - 2.6], [0.4, 7, 5.2], m, { c });
-    lanternAt(b, exit + s * 2.1, 2.6, threshold + 0.86, { size: 1.2, k: 2 });
+    lanternAt(b, exit + s * 1.45, 2.6, threshold - 0.9, { size: 1, k: 1 });
   }
   b.box([exit, 6.6, threshold - 2.6], [3.5, 0.4, 5.2], m, { c });
   b.box([exit, -0.2, threshold - 0.8], [3.4, 0.2, 1.6], m, { c });

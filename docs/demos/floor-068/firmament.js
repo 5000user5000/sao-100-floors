@@ -182,14 +182,27 @@ export function createFirmament(scene, { still } = {}) {
 
   // Painted wheels of glass: the rose over the west door, and the window in the plaza floor.
   const paint = roseWindow(); paint.anisotropy = 8;
+  // Wind scours the middle where people cross. Ash stays in the sheltered edges.
+  const dusty = canvasMap(paint.image.width, (g, size) => {
+    g.drawImage(paint.image, 0, 0);
+    const rnd = randomSource(6841), mid = size / 2;
+    for (let i = 0; i < 160; i++) {
+      const a = rnd() * PI * 2, k = Math.abs(Math.sin(a)), r = mid * (0.88 + rnd() * 0.19);
+      const x = mid + r * Math.sin(a), y = mid + r * Math.cos(a), w = (0.06 + rnd() * 0.29) * mid;
+      const dust = g.createRadialGradient(x, y, 0, x, y, w);
+      dust.addColorStop(0, 'rgba(151,148,143,' + (0.08 + 0.24 * k) + ')');
+      dust.addColorStop(1, 'rgba(151,148,143,0)');
+      g.fillStyle = dust; g.fillRect(x - w, y - w, 2 * w, 2 * w);
+    }
+  });
   const wheel = (r, at, flat, power) => {
-    const m = new T.MeshStandardMaterial({ map: paint, emissiveMap: paint, emissive: 0xffffff, emissiveIntensity: power, roughness: 0.16, metalness: 0 });
+    const m = new T.MeshStandardMaterial({ map: flat ? dusty : paint, emissiveMap: flat ? dusty : paint, emissive: 0xffffff, emissiveIntensity: power, roughness: 0.16, metalness: 0 });
     inCity(m, { key: ':wheel' });
     const mesh = new T.Mesh(new T.CircleGeometry(r, 64), m); mesh.position.fromArray(at); if (flat) mesh.rotation.x = -PI / 2; mesh.receiveShadow = true; root.add(mesh); return mesh;
   };
   const rose = wheel(6.2, [0, 24.3, -107.72], false, 2.6), floorGlass = wheel(6.15, [0, 0.012, -2], true, 0.62);
   // The same window from underneath, with the lamp behind it.
-  const under = new T.Mesh(new T.CircleGeometry(6.2, 64).rotateX(PI / 2), new T.MeshBasicMaterial({ map: paint, transparent: true, opacity: 0.86, depthWrite: false, toneMapped: false })); under.position.set(0, -0.05, -2); under.material.color.setRGB(1.5, 1.7, 2); root.add(under);
+  const under = new T.Mesh(new T.CircleGeometry(6.2, 64).rotateX(PI / 2), new T.MeshBasicMaterial({ map: dusty, transparent: true, opacity: 0.86, depthWrite: false, toneMapped: false })); under.scale.z = -1; under.position.set(0, -0.05, -2); under.material.color.setRGB(1.5, 1.7, 2); root.add(under);
 
   const color = new T.Color(1, 1, 1), glass = new T.Color(0, 0, 0), toLamp = new T.Vector3(); let covered = false;
   return {

@@ -10,7 +10,7 @@ export const areas = {
 };
 export const legend = {
   hearth: t('最後一座還有炊煙的地方', 'Where smoke still rises'), square: t('他們在等天亮', 'They are waiting for morning'), foundling: t('門框記得每個孩子的身高', 'The door frame remembers every child'), ridge: t('灰埋到屋簷，路就在屋頂上', 'The ash is up to the eaves. The road is the roofs'), tower: t('初誕之鐘', 'The Birth bell'),
-  lanes: t('灰落以前，這裡是地面', 'Before the ash, this was ground level'), yard: t('一粒也沒有剩', 'Not a grain left'), conduit: t('水往下流', 'Water goes down'), chapel: t('你剛才走過它的屋頂', 'You walked across its roof'), registry: t('每一個人都寫在這裡', 'Everyone is written down here'), names: t('帶燈', 'Bring a light'), edge: t('世界到這裡為止', 'The world stops here'),
+  lanes: t('灰落以前，這裡是地面', 'Before the ash, this was ground level'), yard: t('一粒也沒有剩', 'Not a grain left'), conduit: t('水往下流', 'Water goes down'), chapel: t('灰從彩窗的縫裡落下', 'Ash sifts through the stained glass'), registry: t('每一個人都寫在這裡', 'Everyone is written down here'), names: t('帶燈', 'Bring a light'), edge: t('世界到這裡為止', 'The world stops here'),
   bridge: t('十二尊守衛', 'Twelve guardians'), court: t('對岸', 'The far side'), wardens: t('燈火通明，一個人都沒有', 'Every lamp is lit. No one is home'), leads: t('風', 'Wind'), works: t('它一直想往前走', 'It keeps trying to go on'), crown: t('', ''), hand: t('子時', 'Midnight'), moon: t('有人在加油', 'Someone is filling the lamp'),
   watch: t('不得留一人未應', 'Leave no one unanswered'), rest: '',
 };
@@ -58,6 +58,14 @@ export const diaryPages = [
 // The next thing worth doing, said as shortly as it can be.
 export function objective(quarter, s) {
   if (s.f068_mourner_defeated) return quarter === 'rest' ? t('名冊右側　·　往上的門', 'The way up · Right of the roster') : s.f068_rubbing && !s.f068_lorn ? t('把洛恩的拓片帶給米拉', 'Bring Lorn’s rubbing to Mira') : t('天亮了　·　往安息廳尋找出口', 'Morning · Find the exit in the Hall of Rest');
+  if (quarter === 'hearth' && s.f068_rubbing && !s.f068_lorn) return t('把洛恩的拓片帶給米拉', 'Bring Lorn’s rubbing to Mira');
+  if (both(s) && ['crown', 'hand', 'moon'].includes(quarter)) {
+    if (quarter === 'moon') return s.f068_promise
+      ? t('提歐在等鈴聲', 'Teo is listening for the bell')
+      : t('燈後傳來哼唱聲', 'Someone is humming behind the lamp');
+    if (s.f068_met_lighter) return quarter === 'crown' ? t('沿東側木梯回大鐘機室', 'Down the east stairs to the clock room') : t('搭吊籃下去，或沿時針往南走', 'Take the hoist down or follow the hand south');
+    return quarter === 'crown' ? t('北側有座吊籃', 'An oil hoist stands to the north') : t('時針北端有階梯往下', 'Steps lead down from the north end of the hand');
+  }
   if (s.f068_waiting) { const { own, his } = answers(s); return his ? t('他在等四一七　·　到他面前，搖響喚名鈴', 'He is waiting for 417 · Stand before him and ring the calling bell') : own ? t('他在等四一七　·　你知道她的名字', 'He is waiting for 417 · You know her name') : s.f068_registry ? t('他在等四一七　·　育幼庭的門框上，刻著孩子們的身高', 'He is waiting for 417 · The children’s heights are cut into a door frame at the Foundling Court') : t('他在等四一七　·　名冊庫裡，一定有這一行', 'He is waiting for 417 · There must be a line for it in the registry'); }
   if (s.reached) return knowsWhy(s) && !s.f068_met_lighter ? t('月亮上有人　·　從鐘冠沿時針走過去', 'There is someone on the moon · Walk out along the hour hand') : t('白線之後，它還在點名', 'Beyond the line it is still calling the roll');
   if (both(s)) {
@@ -65,12 +73,13 @@ export function objective(quarter, s) {
     if (quarter === 'court') return s.f068_door_front ? t('穿過前廳，越過白線', 'Through the vestibule, over the white line') : t('正門從裡面閂著　·　東邊的宿館亮著燈', 'The front door is barred from within · Lights are burning to the east');
     if (quarter === 'wardens') return t('穿過長桌，往上走', 'Past the long table, and up');
     if (quarter === 'leads') return t('沿著鉛頂往北，找進機室的路', 'North along the leads, to the clock room');
-    if (quarter === 'works') return t('搭配重平台下到前廳', 'Ride the counterweight down to the vestibule');
-    if (quarter === 'watch') return t('把火點起來，再越過白線', 'Light the brazier, then cross the white line');
+    if (quarter === 'works') return knowsWhy(s) && !s.f068_met_lighter
+      ? t('日誌裡的那盞燈，還亮著嗎？', 'Is the lamp from the journal still burning?')
+      : t('搭配重平台下到前廳', 'Ride the counterweight down to the vestibule');
+    if (quarter === 'watch') return s.f068_fire_watch ? t('越過白線', 'Cross the white line') : t('點起火堆，再越過白線', 'Light the fire, then cross the white line');
     return t('越過年祭橋', 'Cross the bridge');
   }
-  if (quarter === 'hearth' && !s.f068_handbell) return t('向北下到廣場，找橋頭的人', 'Go north to the plaza and find the one at the bridgehead');
-  if (s.f068_rubbing && !s.f068_lorn && quarter === 'hearth') return t('把洛恩的拓片帶給米拉', 'Bring Lorn’s rubbing to Mira');
+  if (quarter === 'hearth' && !s.f068_handbell) return t('朝彩窗下階，找橋頭的人', 'Take the steps toward the stained glass. Find the man by the bridge.');
   if (['lanes', 'yard'].includes(quarter) && !s.f068_bell_rest) return s.f068_paper && !s.f068_rubbing ? t('拓下老井旁的碑文', 'Take a rubbing beside the old well') : t('從老井爬下去', 'Climb down the old well');
   if (['conduit', 'chapel'].includes(quarter) && !s.f068_bell_rest) return t('穿過聖堂，往更深的地方走', 'Through the chapel, and deeper');
   if (quarter === 'registry' && !s.f068_bell_rest) return s.f068_lift_ready ? t('往南，下到千名墓廊', 'South, down to the Gallery of Names') : t('升降籠從下面閂著，去把它推開', 'The lift is barred from below. Throw the bar');
@@ -85,7 +94,7 @@ export function objective(quarter, s) {
 // What the traveller carries. Read them in the pack; nobody explains them aloud. `use` marks what can be used from there.
 export const goods = {
   oil: { name: t('灰油', 'Ember oil'), use: true, text: t('抹在劍上，灰會自己燒起來。\n四十五秒內，劍更利。\n\n守鐘人拿它餵月亮。', 'Smear it on the blade and the ash takes light.\nFor forty-five seconds the sword bites deeper.\n\nThe wardens feed it to the moon.') },
-  warmstone: { name: t('暖石', 'Warm stone'), use: true, text: t('烤餅爐裡的卵石。\n揣在懷裡，灰寒近不了身，走路也輕。\n\n米拉說，以前每個上工的人都帶一顆。', 'A pebble from the bread oven.\nWith one inside your coat the ash-chill cannot settle, and your step is lighter.\n\nMira says everyone who went out to work used to carry one.') },
+  warmstone: { name: t('暖石', 'Warm stone'), use: true, text: t('烤餅爐裡的卵石。\n清空凍傷值並解除凍傷。接下來兩分鐘不再受凍，腳步也輕些。\n\n米拉說，以前每個上工的人都帶一顆。', 'A pebble from the bread oven.\nClears frost buildup and cures frostbite. For two minutes it keeps the cold out and lightens your step.\n\nMira says everyone who went out to work used to carry one.') },
   thread: { name: t('歸火繩', 'Homeward wick'), use: true, text: t('一截燈芯。點著了，就會往最近的火飄。\n回到上次歇腳的火旁，身上的銘牌都還在。', 'A stub of wick. Lit, it drifts towards the last fire you sat at, and you with it.\nYou keep every plate you carry.') },
   bronze: { name: t('鐘銅', 'Bell bronze'), text: t('敲碎的鐘身。拿在手裡，還有一點餘音。\n霍倫能用它補劍。', 'A shard of a bell. Hold it and there is still a little sound in it.\nHolen can mend a sword with this.') },
 };

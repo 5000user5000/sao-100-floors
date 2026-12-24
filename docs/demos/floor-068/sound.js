@@ -3,7 +3,8 @@ import { createScorePlayer } from '../../shared/audio/synth/score-player.mjs';
 
 const titles = ['hearth', 'lullaby', 'waltz', 'deep', 'heights', 'duel', 'mourner-1', 'mourner-2', 'mourner-3', 'dawn'];
 // What is playing where nobody is fighting. The nursery and the moon share one tune.
-const themes = { hearth: 'hearth', foundling: 'lullaby', moon: 'lullaby', wardens: 'waltz', chapel: 'deep', names: 'deep', registry: 'deep', leads: 'heights', hand: 'heights', crown: 'heights' };
+// Across the bridge the drowned chapel's voices return. The deserted hall keeps its dance.
+const themes = { court: 'deep', hearth: 'hearth', foundling: 'lullaby', moon: 'lullaby', wardens: 'waltz', chapel: 'deep', names: 'deep', registry: 'deep', leads: 'heights', hand: 'heights', crown: 'heights' };
 const soft = { hearth: 0.55, lullaby: 0.42, waltz: 0.4, deep: 0.6, heights: 0.6 };
 const { random, sin, min, max, hypot } = Math;
 

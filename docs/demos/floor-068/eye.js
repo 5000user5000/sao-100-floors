@@ -9,8 +9,9 @@ export const FOV = 52;
 export function createEye({ camera, hero, walk, feel }) {
   const pos = hero.body.position, aim = new T.Vector3(), foeAt = new T.Vector3(), spot = new T.Vector3();
   const cast = (o, d, far) => { const k = walk.ray(o.x, o.y, o.z, o.x + d.x * far, o.y + d.y * far, o.z + d.z * far, { crest: true }); return k < 1 ? k * far : Infinity; };
-  const follow = createFollowCamera({ distance: 4.4, height: 1.52, minDistance: 0.55, wallGap: 0.22, probeRadius: 0.17, easeOut: 3.4, follow: 15, fadeStart: 1.1, fadeEnd: 0.6, cast });
-  let yaw = 0, pitch = 0.1, reach = 4.4, lean = 0, film = null, photo = null;
+  // The player's centre can come within .32 m of a wall. Leave the lens on this side even then.
+  const follow = createFollowCamera({ distance: 4.4, height: 1.52, minDistance: 0.16, wallGap: 0.22, probeRadius: 0.17, easeOut: 3.4, follow: 15, fadeStart: 1.1, fadeEnd: 0.6, cast });
+  let yaw = 0, pitch = 0.1, reach = 4.4, lean = 0, byFire = 0, film = null, photo = null;
   const V = a => a.isVector3 ? a.clone() : new T.Vector3(...a);
   const lens = fov => { if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); } };
 
@@ -20,7 +21,7 @@ export function createEye({ camera, hero, walk, feel }) {
     get film() { return film; }, set photo(v) { photo = v; }, get photo() { return photo; },
     turn(dx, dy) { yaw -= dx * 0.0042; pitch = clamp(pitch + dy * 0.0034, -0.62, 1.25); },
     zoom(d) { reach = clamp(reach + d, 2.6, 8); },
-    face(angle, p = 0.1) { yaw = angle; pitch = p; follow.reset(); },
+    face(angle, p = 0.1) { yaw = angle; pitch = p; byFire = 0; follow.reset(); },
     reset() { follow.reset(); },
 
     // A shot is { at, to, look, lookTo, seconds, fov, run, each }. Positions ease from one to the other.
@@ -37,7 +38,7 @@ export function createEye({ camera, hero, walk, feel }) {
       film.i++; film.age = 0; if (film.i >= film.shots.length) film.done(false); else film.shots[film.i].run?.();
     },
 
-    update(dt, { target = null, riding = false, climbing = false, tight = 1, sitting = false } = {}) {
+    update(dt, { target = null, riding = false, climbing = false, tight = 1, sitting = false, hearth } = {}) {
       if (photo) { camera.position.set(...photo.at); camera.lookAt(...photo.look); lens(photo.fov ?? FOV); hero.show(!photo.alone); return; }
       if (film) {
         const s = film.shots[film.i], k = smoothstep(film.age / s.seconds, s.at.equals(s.to) ? 0 : -0.15, 1.15);
@@ -51,7 +52,11 @@ export function createEye({ camera, hero, walk, feel }) {
       }
       const arm = riding ? 7.4 : climbing ? 4.6 : sitting ? 3.4 : target?.boss ? max(reach, 6) : reach * tight;
       follow.setOptions({ distance: damp(follow.options.distance, arm * (camera.aspect < 0.8 ? 1.25 : 1), 3, dt), height: damp(follow.options.height, sitting ? 0.95 : target?.boss ? 1.8 : riding ? 1.2 : 1.52, 4, dt) });
-      follow.update(pos, yaw, pitch, dt); follow.apply(camera); hero.show(follow.state.opacity > 0.02);
+      const across = hearth && (hearth.x - pos.x) * cos(yaw) - (hearth.z - pos.z) * sin(yaw);
+      const ahead = hearth && (pos.x - hearth.x) * sin(yaw) + (pos.z - hearth.z) * cos(yaw);
+      const aligned = hearth && !target ? (1 - smoothstep(Math.abs(across), 0.16, 0.82)) * smoothstep(ahead, 0, 0.8) * (1 - smoothstep(ahead, 2.1, 3.2)) : 0;
+      byFire = damp(byFire, aligned, 4, dt);
+      follow.update(pos, yaw, pitch + byFire * max(0, 0.46 - pitch), dt); follow.apply(camera); hero.show(follow.state.opacity > 0.02);
       lean = damp(lean, target ? 1 : 0, 5, dt);
       if (lean > 0.01) {
         const { lookAt } = follow.state; if (target) foeAt.set(target.pos.x, target.pos.y + (target.boss ? 2.2 : (target.tall ?? 1.7) * 0.55), target.pos.z);
@@ -59,8 +64,13 @@ export function createEye({ camera, hero, walk, feel }) {
       }
       const v = feel.step(dt, false);
       // Over the right shoulder in a duel, so the blow you are reading is never behind your own head.
-      const want = lean * (target?.boss ? 0.8 : 0.46) * min(1, follow.state.arm / 4), c = camera.position, k = want > 0.02 ? walk.ray(c.x, c.y, c.z, c.x + cos(yaw) * (want + 0.2), c.y, c.z - sin(yaw) * (want + 0.2)) : 1, shoulder = max(0, k * (want + 0.2) - 0.2);
-      c.x += v.x + cos(yaw) * shoulder; c.y += v.y; c.z += v.z - sin(yaw) * shoulder; camera.rotateZ(v.roll); lens(FOV - v.fov + (riding ? 6 : 0));
+      const want = (lean * (target?.boss ? 0.8 : 0.46) + byFire * 1.8) * min(1, follow.state.arm / 4), c = camera.position, k = want > 0.02 ? walk.ray(c.x, c.y, c.z, c.x + cos(yaw) * (want + 0.2), c.y, c.z - sin(yaw) * (want + 0.2)) : 1, shoulder = max(0, k * (want + 0.2) - 0.2);
+      c.x += v.x + cos(yaw) * shoulder; c.y += v.y; c.z += v.z - sin(yaw) * shoulder;
+      if (byFire > 0.01 && lean <= 0.01) {
+        const { x, y, z } = follow.state.lookAt;
+        camera.lookAt(x + cos(yaw) * shoulder * 0.17, y, z - sin(yaw) * shoulder * 0.17);
+      }
+      camera.rotateZ(v.roll); lens(FOV - v.fov + (riding ? 6 : 0));
     },
     // Where something stands in the picture, from 0 to 1. Nothing for what is behind you.
     project(at, up = 0) { spot.set(at.x, at.y + up, at.z).project(camera); return spot.z < 1 ? { x: (spot.x + 1) / 2, y: (1 - spot.y) / 2 } : null; },

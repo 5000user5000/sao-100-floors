@@ -35,6 +35,22 @@ function plaza(b) {
   // The great window in the floor, its ring of dressed stone, and the bands that lead to it.
   b.ring(0, -2, 6.1, 7.1, 0.05, 'ashlar', { c: tone.bone, t: 0.4 });
   b.ring(0, -2, 0, 6.12, 0, 'glass', { draw: false });
+  // Exposed courses of roof slate disappear beneath the drifts. Keep the bridge approach clear.
+  for (const [x, z, yaw] of [[-5.6, 3.8, -0.78], [6.8, 2, 1.04]]) {
+    for (let i = 0; i < 3; i++) for (let j = -3; j <= 3; j++) {
+      if ((i === 2 && j < -1) || (i === 0 && j === 2)) continue;
+      const u = (j + (i % 2) * 0.5) * 0.45, v = i * 0.44 - 0.43;
+      b.box([x + u * cos(yaw) + v * sin(yaw), 0.096 - i * 0.032, z - u * sin(yaw) + v * cos(yaw)],
+        [0.435, 0.045, 0.58], 'slate', { c: i % 2 ? 0xb2b8c4 : 0xc1c8d3, yaw, tilt: 0.14, bevel: 0.008 });
+    }
+  }
+  for (const [x, z, rx, h, rz] of [[-5.8, 1.4, 2, 0.23, 2.4], [-5.3, 5.4, 3.2, 0.2, 1.3], [7, 0, 2.6, 0.22, 2.3], [4.8, 3, 1.3, 0.14, 1.6]]) {
+    b.heap(x, -0.04, z, rx, h, rz, 'ash', { c: 0xe2e2e6 });
+  }
+  // Two old iron splints hold the cracked panes. Their other faces can be seen from the pews.
+  b.swing('windowRepairs', [0, 0, -2], () => {
+    for (const yaw of [0.84, 1.18]) b.box([sin(yaw) * 3.64, -0.14, -2 + cos(yaw) * 3.64], [0.12, 0.19, 5.08], 'metal', { c: tone.iron, yaw });
+  }, ['under']);
   b.trim(() => {
     for (let i = 0; i < 24; i++) { const a = i * TAU / 24; b.turn([sin(a) * 6.6, 0.05, -2 + cos(a) * 6.6], [[0.1, 0], [0.09, 0.03], [0.03, 0.05], [0, 0.05]], 'metal', { c: tone.brass, sides: 8 }); }
   });
@@ -56,8 +72,8 @@ function plaza(b) {
   // West and east: guild houses over arcades. An archway opens on each side.
   const west = [[-34, -26, -24, -15.2, 4, 'n'], [-35, -15.2, -24, -7.2, 3, 'ns'], [-34, -7.2, -24, 1.6, 4, 'ns'], [-35, 6.4, -24, 14.2, 3, 'ns'], [-34, 14.2, -24, 24, 4, 'n']];
   const east = [[24, -16.4, 34, -8, 4, 'ns'], [24, -8, 35, 3.6, 3, 's'], [24, 8.4, 34, 16, 4, 'ns'], [24, 16, 35, 24, 3, 'n']];
-  west.forEach(([x0, z0, x1, z1, floors, party], i) => house(b, [x0, z0, x1, z1], 0, { front: 'e', faces: 'ew', floors, party, seed: 311 + i, lit: 0.16, dormers: i % 2 ? 2 : 1, ground: 4.4, along: i % 2 ? 'x' : 'z' }));
-  east.forEach(([x0, z0, x1, z1, floors, party], i) => house(b, [x0, z0, x1, z1], 0, { front: 'w', faces: 'ew', floors, party, seed: 431 + i, lit: 0.14, dormers: i % 2 ? 1 : 2, ground: 4.4, along: i % 2 ? 'z' : 'x' }));
+  west.forEach(([x0, z0, x1, z1, floors, party], i) => house(b, [x0, z0, x1, z1], 0, { front: 'e', faces: 'ew', floors, party, seed: 311 + i, upperC: i % 2 ? 0xaf9885 : 0x928e85, bay: i % 2 ? 3.3 : 2.6, lit: 0.08, dormers: i % 2 ? 2 : 1, ground: 4.4, along: i % 2 ? 'x' : 'z' }));
+  east.forEach(([x0, z0, x1, z1, floors, party], i) => house(b, [x0, z0, x1, z1], 0, { front: 'w', faces: 'ew', floors, party, seed: 431 + i, stone: 'ashlar', timber: i === 3, c: tone.bone, bay: 3.3, lit: 0.23, dormers: i % 2 ? 1 : 2, ground: 4.4, along: i % 2 ? 'z' : 'x' }));
   // West passage to Old Well Street, east passage up to the Foundling Court.
   passage(b, -24, 1.6, 6.4, -1); passage(b, 24, 3.6, 8.4, 1);
   // Shopfronts, awnings, and what was left on the stalls.
@@ -185,8 +201,8 @@ function hub(b) {
 
   // Backs of the town around the terrace.
   house(b, [-35, 24, -24.4, 34], 0, { front: 'n', faces: 'nes', floors: 4, seed: 71, lit: 0.1 }); house(b, [24.4, 24, 35, 34], 0, { front: 'n', faces: 'nws', floors: 4, seed: 72, lit: 0.1 });
-  house(b, [-34, 34, -23.2, 42.3], y, { front: 'e', faces: 'e', floors: 2, party: 'nw', seed: 73, lit: 0.05, door: false, dormers: 1 }); house(b, [-34, 45.6, -23.2, 66], y, { front: 'e', faces: 'e', floors: 3, party: 'w', seed: 74, lit: 0.08, door: false });
-  house(b, [23.2, 34, 34, 50], y, { front: 'w', faces: 'w', floors: 3, party: 'nse', seed: 75, lit: 0.08, door: false, dormers: 2 }); house(b, [23.2, 50, 34, 66], y, { front: 'w', faces: 'w', floors: 2, party: 'ne', seed: 76, lit: 0.05, door: false });
+  house(b, [-34, 34, -23.2, 42.3], y, { front: 'e', faces: 'e', floors: 2, party: 'nw', seed: 73, lit: 0.05, door: false, dormers: 1 }); house(b, [-34, 45.6, -23.2, 66], y, { front: 'e', faces: 'e', floors: 3, party: 'w', seed: 74, upperC: 0xcda787, bay: 3, lit: 0.16, door: false });
+  house(b, [23.2, 34, 34, 50], y, { front: 'w', faces: 'w', floors: 3, party: 'nse', seed: 75, timber: false, stone: 'ashlar', bay: 3.2, lit: 0.09, door: false, dormers: 2 }); house(b, [23.2, 50, 34, 66], y, { front: 'w', faces: 'w', floors: 2, party: 'ne', seed: 76, lit: 0.05, door: false });
   for (const [x, z, rx, h, rz] of [[-22, 62, 1.2, 0.9, 3], [21, 63, 2, 0.8, 2], [-8, 64.6, 3, 0.5, 0.9], [9, 64.6, 3, 0.6, 0.9], [-21.6, 28, 2, 0.5, 4], [21.8, 27, 1.8, 0.5, 4]]) b.heap(x, y - 0.03, z, rx, h, rz, 'ash', { c: 0xe2e2e6 });
 }
 // A lean-to on posts.

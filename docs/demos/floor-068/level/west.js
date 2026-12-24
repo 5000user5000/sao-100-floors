@@ -65,13 +65,19 @@ function square(b) {
   b.turn([x, y, z], [[3.1, 0], [3.1, 0.2], [2.7, 0.22], [2.7, 0.24]], 'ashlar', { c: tone.lime, sides: 24, flat: true });
   drumWall(b, x, z, 2.02, 12, y + 0.1, 0.8, 'ashlar', { t: 0.42, c: tone.bone }, k => k !== 3); b.turn([x, y + 0.9, z], [[1.74, 0], [1.72, 0.1], [2.34, 0.14], [2.38, 0]].reverse(), 'ashlar', { c: tone.bone, sides: 24, flat: true });
   for (const s of [-1, 1]) { b.box([x, y + 0.9, z + s * 2.05], [0.24, 3, 0.24], 'timber', { c: tone.wood }); b.box([x, y + 3.6, z + s * 1.1], [0.16, 0.18, 2.5], 'timber', { c: tone.wood, tilt: s * -0.42 }); }
-  b.box([x, y + 3.86, z], [0.22, 0.22, 4.6], 'timber', { c: tone.wood }); b.roof([x - 1.5, z - 2.3, x + 1.5, z + 2.3], y + 4.1, 1, 'slate', { eave: 0.2 }); b.turn([x, y + 3.1, z - 1.4], [[0.2, 0], [0.2, 2.8]], 'timber', { tilt: PI / 2, c: tone.oak }); b.rope([x, y + 3.1, z], [x, -14, z], 0, 0.03, 'timber', { n: 1, c: 0xa89a84 });
+  b.box([x, y + 3.86, z], [0.22, 0.22, 4.6], 'timber', { c: tone.wood }); b.roof([x - 1.5, z - 2.3, x + 1.5, z + 2.3], y + 4.1, 1, 'slate', { eave: 0.2 }); b.turn([x, y + 3.1, z - 1.4], [[0.2, 0], [0.2, 2.8]], 'timber', { tilt: PI / 2, c: tone.oak });
   throat(b, [x - 2, z - 2, x + 2, z + 2], y - 1.1, 7);
   b.ladder('well', x + 1.48, z, well.foot, y + 0.12, -PI / 2, { name: ['老井', 'Old Well'] }); b.site('well', x + 3.2, y, z, -PI / 2);
   // The mason who built it has his own stone beside it, no higher than a child.
   b.box([-50.1, y, 6.3], [0.95, 0.16, 0.6], 'ashlar', { c: tone.lime, yaw: -PI / 2 }); b.box([-50.1, y + 0.16, 6.3], [0.72, 0.98, 0.16], 'ashlar', { c: tone.bone, yaw: -PI / 2, bevel: 0.03 }); b.turn([-50.1, y + 0.98, 6.3], [[0.36, 0], [0.36, 0.16], [0, 0.16]], 'ashlar', { c: tone.bone, sides: 20, flat: true, tilt: 0 });
   b.block(-50.1, y, 6.3, 0.6, y + 1.2, 0.95); b.site('stele', -50.1, y, 6.3, -PI / 2); candles(b, -50.5, y + 0.02, 7.1, 4, 0.2, 313);
-  for (let i = 0; i <= 24; i++) b.box([x + 1.62, well.foot + 0.3 + i * 0.5, z], [0.05, 0.05, 0.56], 'metal', { c: 0x5a5a5e }); for (const s of [-1, 1]) b.box([x + 1.64, well.foot, z + s * 0.3], [0.05, 12.4, 0.05], 'metal', { c: 0x5a5a5e });
+  // The ladder must stay in view after the street gives way to the underground rooms.
+  b.swing('wellRungs', [x + 1.62, well.foot, z], () => {
+    // Hang the rope to one side of the drum, clear of the view up the ladder.
+    b.rope([x, y + 3.1, z - 0.85], [x, -14, z - 0.85], 0, 0.03, 'timber', { n: 1, c: 0xa89a84 });
+    for (let i = 0; i <= 24; i++) b.box([x + 1.62, well.foot + 0.3 + i * 0.5, z], [0.05, 0.05, 0.56], 'metal', { c: 0x5a5a5e });
+    for (const s of [-1, 1]) b.box([x + 1.64, well.foot, z + s * 0.3], [0.05, 12.4, 0.05], 'metal', { c: 0x5a5a5e });
+  }, ['under']);
   // Everything that stands round it.
   lampPost(b, -47.4, y, 10.4); lampPost(b, -61.8, y, -1.8); wallLamp(b, -49.6, y + 3.6, -4.2, 0); wallLamp(b, -45.2, y + 3.4, 2.4, -PI / 2);
   b.prop('cart_crates', [-48, y, -1.4], 2.4, 1, { solid: 1.1 }); b.prop('barrel_stack', [-61.8, y, 11.4], 0.5, 1, { solid: 0.9 }); b.prop('bench', [-50.2, y, 11.8], PI, 1, { solid: [1.7, 0.6, 0.6] }); b.prop('notice_pillar', [-59.4, y, 8.8], 0.5, 1, { solid: 0.6, high: 2 });
@@ -80,12 +86,20 @@ function square(b) {
   // Below: a brick shaft, and the old conduit that runs east under the plaza.
   const f = well.foot;
   b.in('under', () => {
-    drumWall(b, x, z, 2, 12, f + 4.2, y - 1.2 - f - 4.2, 'brick', { t: 0.4, c: 0x8f8d92, solid: false, back: { m: 'brick', c: 0x8f8d92 } }); drumWall(b, x, z, 2, 12, f, 4.2, 'brick', { t: 0.4, c: 0x8f8d92 }, k => k > 1 && k < 11);
+    // Carry the shaft up to the lip so the camera also meets stone while crossing into the conduit.
+    drumWall(b, x, z, 2, 12, f + 4.2, y - f - 4.2, 'brick', { t: 0.4, c: 0x8f8d92, back: { m: 'brick', c: 0x8f8d92 } });
+    drumWall(b, x, z, 2, 12, f, 4.2, 'brick', { t: 0.4, c: 0x8f8d92 }, k => k > 1 && k < 11);
+    // A little of the blue light from the mouth catches the rungs above the amber light at the foot.
+    b.lamp('blue', [x, y - 2.4, z], { bare: true, power: 8, reach: 10, color: 0x96b9e7 });
     // It leaves southward, turns once, and runs under the lanes to the chapel. You cannot see the end from the foot of the rungs.
     const brick = { t: 0.5, c: 0x9b979a, caps: false }, ribs = { c: 0x9b979a, rib: 'ashlar', ribC: tone.ash, w: 0.26 };
     b.zone('conduit', { name: ['老井暗渠', 'The Old Conduit'], r: [-57, 2, -24.2, 13], y: [-19, -8.6] });
     b.floor([-56.2, 2.3, -51.8, 8.2], f, 'flag', { c: tone.ash, t: 0.8, flood: 1 }); b.floor([-56.2, 8.2, -24, 12.6], f, 'flag', { c: tone.ash, t: 0.8, flood: 1 });
-    b.wall([-56, 12.6], [-56, 5.7], f, 4.5, 'brick', brick); b.wall([-52, 5.7], [-52, 8.6], f, 4.5, 'brick', brick); b.wall([-52.2, 8.4], [-24.4, 8.4], f, 4.5, 'brick', brick); b.wall([-24.4, 12.4], [-56.2, 12.4], f, 4.5, 'brick', brick); b.lid([-52.2, 8.2, -24, 12.6], f + 4.7, 'brick', { c: 0x77747c, t: 0.3 }); b.lid([-56.2, 5.9, -51.8, 8.6], f + 4.7, 'brick', { c: 0x77747c, t: 0.3 });
+    b.wall([-56, 12.6], [-56, 5.7], f, 4.5, 'brick', brick);
+    // Meet at the outside of both wall faces so looking down the passage never reveals a slit.
+    b.wall([-52, 5.7], [-52, 8.4 + brick.t / 2], f, 4.5, 'brick', brick);
+    b.wall([-52 - brick.t / 2, 8.4], [-24.4, 8.4], f, 4.5, 'brick', brick);
+    b.wall([-24.4, 12.4], [-56.2, 12.4], f, 4.5, 'brick', brick); b.lid([-52.2, 8.2, -24, 12.6], f + 4.7, 'brick', { c: 0x77747c, t: 0.3 }); b.lid([-56.2, 5.9, -51.8, 8.6], f + 4.7, 'brick', { c: 0x77747c, t: 0.3 });
     b.vault([-55.8, 6, -52.2, 8.6], f + 2.5, 1.7, 'brick', ribs); for (let i = 0; i < 7; i++) b.vault([mix(-55.8, -24.4, i / 7), 8.6, mix(-55.8, -24.4, (i + 1) / 7), 12.2], f + 2.5, 1.7, 'brick', ribs);
     for (const [cx, s] of [[-55.4, 1], [-46, 0], [-37.6, 1], [-30, 0]]) { b.box([cx, f, s ? 11.9 : 8.9], [1.2, 0.5, 0.5], 'ashlar', { c: tone.lime, solid: true }); candles(b, cx, f + 0.5, s ? 11.9 : 8.9, 7, 0.4, cx * -3, { k: 1.3 }); }
     wallLamp(b, -52.25, f + 2.5, 7.1, -PI / 2, { size: 0.7, out: 0.4 });

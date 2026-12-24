@@ -4,7 +4,6 @@ import { crowd, nook } from './level/south.js';
 import { fires } from './areas.js';
 import { notes, goods, registryLine, diaryPages } from './lore.js';
 import { both, lit } from './progress.js';
-import { placeProps } from './props.js';
 import { createLocks } from './lock.js';
 import { t } from './words.js';
 
@@ -31,7 +30,8 @@ export function createThings(game) {
     audio.rustle?.(1500, 0.05, 0.3); read(id);
   }
   const places = { barefoot: [crowd[0].x, crowd[0].y ?? 0, crowd[0].z], mason: site('stele') };
-  const special = new Set(['child', 'barefoot', 'mason', 'falseWall', 'lastRoster', 'crown']);
+  const special = new Set(['child', 'barefoot', 'mason', 'falseWall', 'lastRoster', 'crown', 'gapSouth']);
+  add('note:gapSouth', site('gapSouth'), () => both(state) ? '' : notes.gapSouth.ask, () => note('gapSouth'));
   for (const [id, n] of Object.entries(notes)) if (!special.has(id)) add('note:' + id, places[id] ?? site(id), () => n.ask, () => note(id));
   add('note:falseWall', site('falseWall'), () => state.f068_door_falseWall ? '' : notes.falseWall.ask, () => note('falseWall'));
   add('note:lastRoster', site('lastRoster'), () => state.f068_mourner_defeated ? notes.lastRoster.ask : '', () => note('lastRoster'));
@@ -91,8 +91,13 @@ export function createThings(game) {
   add('diary', site('diary'), () => t('讀桌上的日誌', 'Read the journal on the desk'), () => {
     let page = 0; audio.rustle?.(1600, 0.09, 0.46);
     const leaf = () => ({ title: t('守鐘長日誌', 'Journal of the Head Warden'), text: diaryPages[page].replace(/^(守鐘長日誌|Journal of the Head Warden)\s*/, ''), leave: page < diaryPages.length - 1 ? undefined : t('闔上', 'Close it'),
-      choices: page < diaryPages.length - 1 ? [{ label: t('翻頁', 'Turn the page'), main: true, run: () => { page++; audio.rustle?.(1500, 0.08, 0.4); return true; } }] : state.f068_pin ? [] : [{ label: t('收下銷軸', 'Take the pin'), main: true, run: () => { state.f068_pin = true; audio.take?.(); save(); record(); } }] });
-    state.f068_diary = true; save(); record(); game.talk.say(leaf);
+      choices: page < diaryPages.length - 1 ? [{ label: t('翻頁', 'Turn the page'), main: true, run: () => {
+        page++; audio.rustle?.(1500, 0.08, 0.4);
+        // The inventory copy contains the final page and the pin. Don't reveal them on opening.
+        if (page === diaryPages.length - 1 && !state.f068_diary) { state.f068_diary = true; save(); record(); }
+        return true;
+      } }] : state.f068_pin ? [] : [{ label: t('收下銷軸', 'Take the pin'), main: true, run: () => { state.f068_pin = true; audio.take?.(); save(); record(); } }] });
+    game.talk.say(leaf);
   });
   add('roster', site('roster'), () => state.f068_registry ? t('名冊台', 'The register') : t('翻開名冊', 'Open the register'), () => {
     if (!state.f068_registry) { state.f068_registry = true; audio.rustle?.(1600, 0.09, 0.46); save(); record(); read('registry', registryLine, t('名冊', 'The register')); }
@@ -117,10 +122,13 @@ export function createThings(game) {
   }
   // A box that somebody did lock. Nobody stands picking at it with a blade at their back.
   const locks = createLocks(game);
-  function lift(f) {
+  async function lift(f) {
     const closed = game.built.props.children.find(m => m.userData.name === 'chest' && m.userData.places.some(p => p.id === f.id)); if (!closed) return;
     const i = closed.userData.places.findIndex(p => p.id === f.id), place = closed.userData.places[i];
-    placeProps([{ ...place, tag: closed.userData.tag, name: 'chest_open' }], game.built.props).then(() => { closed.setMatrixAt(i, new game.T.Matrix4().makeScale(0, 0, 0)); closed.instanceMatrix.needsUpdate = true; game.stage.touchShadows(); });
+    const { placeProps } = await import('./props.js');
+    await placeProps([{ ...place, tag: closed.userData.tag, name: 'chest_open' }], game.built.props);
+    closed.setMatrixAt(i, new game.T.Matrix4().makeScale(0, 0, 0));
+    closed.instanceMatrix.needsUpdate = true; game.stage.touchShadows();
   }
   for (const f of city.finds.filter(f => f.lock)) {
     if (state.taken.includes(f.id)) lift(f);

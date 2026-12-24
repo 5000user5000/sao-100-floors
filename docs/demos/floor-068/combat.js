@@ -47,7 +47,7 @@ export const breathing = (hp = 100, sp = 100) => ({
 });
 const REGEN_IN_COMBAT = 40;
 
-export function combat({ rules, hero, audio, fx, feel, walk, onFall = () => {}, onHit, onMove, onAct = () => {}, power = () => 1, pace = () => 1 }) {
+export function combat({ rules, hero, audio, fx, feel, walk, onFall = () => {}, onHit, onMove, onAct = () => {}, power = () => 1, pace = () => 1, incoming = () => 1 }) {
   const pos = hero.body.position, mass = hero.mass;
   let lungs, calm, pressed, breath;
   const full = () => ({ sp: calm.sp_max, delay: 0, exhausted: false, exhausted_t: 0 });
@@ -115,7 +115,7 @@ export function combat({ rules, hero, audio, fx, feel, walk, onFall = () => {}, 
   }
 
   function lose(damage, knock = null) {
-    player.hp = max(0, player.hp - damage); player.flash = 0.45; queued = null; chainTimer = 0; shove = knock;
+    player.hp = max(0, player.hp - damage * incoming()); player.flash = 0.45; queued = null; chainTimer = 0; shove = knock;
     if (player.hp) return;
     begin('down'); audio.fall?.(); onFall();
   }

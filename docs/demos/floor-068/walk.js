@@ -1,13 +1,15 @@
 // Walks the plan: floors over floors, walls, ledges, falls, lifts, sight, and short ways round things · MIT · AI-assisted · @5000user5000
+import { archHeight } from './level/plan.js';
+
 const { abs, atan2, ceil, floor, hypot, max, min, sqrt, PI } = Math, TAU = PI * 2;
 
 export const STEP = 0.55;      // how high a foot is lifted without thinking
 export const GRAVITY = 21;
 
-export function createWalk({ floors, solids, doors = [] }, { cell = 4 } = {}) {
+export function createWalk({ floors, solids, doors = [], parts = [] }, { cell = 4 } = {}) {
   const grid = new Map(), shut = new Set(), movers = [];
   const key = (i, k) => (i + 512) * 2048 + k + 512;
-  const room = k => { let r = grid.get(k); if (!r) grid.set(k, r = { f: [], s: [] }); return r; };
+  const room = k => { let r = grid.get(k); if (!r) grid.set(k, r = { f: [], s: [], vaults: [] }); return r; };
   const extent = o => o.r1 != null ? [o.r1, o.r1] : o.r != null ? [o.r, o.r] : [abs(o.c) * o.hx + abs(o.s) * o.hz, abs(o.s) * o.hx + abs(o.c) * o.hz];
   const enter = (list, o) => {
     const [ex, ez] = extent(o);
@@ -16,8 +18,13 @@ export function createWalk({ floors, solids, doors = [] }, { cell = 4 } = {}) {
   };
   for (const f of floors) enter('f', f);
   for (const s of solids) enter('s', s);
+  // Vaults have no walkable floor above them. Only the camera needs their curved underside.
+  for (const p of parts) if (p.k === 'vault' && !p.holes?.length) {
+    const [x0, z0, x1, z1] = p.r;
+    enter('vaults', { x: (x0 + x1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, c: 1, s: 0, y: p.y, rise: p.rise });
+  }
   for (const d of doors) { const s = { x: d.at[0], z: d.at[2], hx: d.size[0] / 2, hz: (d.size[2] ?? 0.3) / 2, y0: d.at[1], y1: d.at[1] + d.size[1], c: Math.cos(d.yaw), s: Math.sin(d.yaw), gate: d.id }; enter('s', s); if (!d.open) shut.add(d.id); }
-  const none = { f: [], s: [] }, near = (x, z) => grid.get(key(floor(x / cell), floor(z / cell))) ?? none;
+  const none = { f: [], s: [], vaults: [] }, near = (x, z) => grid.get(key(floor(x / cell), floor(z / cell))) ?? none;
   const passes = s => s.gate && !shut.has(s.gate);
   let hunting = false; // A solid marked `foes` holds them where they are posted. The traveller, sight and arrows go through.
 
@@ -140,6 +147,19 @@ export function createWalk({ floors, solids, doors = [] }, { cell = 4 } = {}) {
     const dx = bx - ax, dy = by - ay, dz = bz - az, flat = hypot(dx, dz), id = ++stamp; let best = 1;
     const slab = (o, d, lo, hi, span) => { if (abs(d) < 1e-9) return o >= lo && o <= hi; let a = (lo - o) / d, b = (hi - o) / d; if (a > b) [a, b] = [b, a]; span[0] = max(span[0], a); span[1] = min(span[1], b); return span[0] <= span[1]; };
     const test = r => {
+      if (crest) for (const v of r.vaults) {
+        if (ay >= v.y + v.rise || max(ay, by) < v.y - 0.42 || seen.get(v) === id) continue;
+        seen.set(v, id);
+        const span = [0, best], ox = ax - v.x, oz = az - v.z;
+        if (!slab(ox, dx, -v.hx, v.hx, span) || !slab(oz, dz, -v.hz, v.hz, span)) continue;
+        // Match the crossed arches in mason.vault, allowing for the ribs and boss below them.
+        const n = max(1, ceil((span[1] - span[0]) * hypot(flat, dy) / 0.15));
+        for (let i = 0; i <= n; i++) {
+          const t = span[0] + (span[1] - span[0]) * i / n;
+          const h = max(archHeight(ox + dx * t, v.hx * 2, v.rise), archHeight(oz + dz * t, v.hz * 2, v.rise));
+          if (ay + dy * t >= v.y + h - 0.42) { best = t; break; }
+        }
+      }
       for (const s of r.s) {
         if (seen.get(s) === id) continue; seen.set(s, id);
         if (s.foes || s.low && !low && !(crest && s.crest) || passes(s)) continue;

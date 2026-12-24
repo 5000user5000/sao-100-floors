@@ -47,7 +47,8 @@ export function touchControls(options) {
   return {
     pad, bridge,
     render(player, at) {
-      if (at) pad.setAnchor(at.x * innerWidth, at.y * innerHeight);
+      // A shoulder view can put the hero over the movement thumb. Reserve that side in portrait.
+      if (at) pad.setAnchor(innerHeight > innerWidth ? innerWidth / 2 : at.x * innerWidth, at.y * innerHeight);
       const now = Math.ceil(player.hp) + '/' + player.max;
       if (now !== hp) { hp = now; pad.setHp(Math.ceil(player.hp), player.max); }
     },

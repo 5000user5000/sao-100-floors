@@ -10,6 +10,7 @@ const { max } = Math;
 // Numbers in one place, so that the tests can read them too.
 export const rates = {
   back: n => 5 + 3 * n, most: 10, hp: 12, sp: 10, arm: 0.06, edge: 0.09, oil: 0.28,
+  frost: { limit: 4, thaw: 5, seconds: 30, damage: 1.25 },
   shelf: { oil: 5, warmstone: 4, thread: 6, chart: 9 }, whet: level => ({ inputs: { bronze: level < 3 ? 1 : 2 }, fee: 4 + level * 3 }), steps: 5,
 };
 export const bodyOf = s => ({ hp: 100 + rates.hp * s.vigour, sp: 100 + rates.sp * s.breath });
@@ -59,14 +60,20 @@ export function createTrade(game) {
   deliverChart();
 
   // ── What clings to you ─────────────────────────────────────────────────────
+  // One mark thaws every five game seconds. A fresh hit resets the thaw clock.
+  // Only a full gauge starts the shared ailment timer. Never refresh it on hit.
+  const frost = rates.frost;
+  let thawLeft = 0;
+  const marks = () => Math.ceil(thawLeft / frost.thaw);
+  const incoming = () => status.has('chill') ? frost.damage : 1;
   const status = createStatus({
-    vitals: { get now() { return player.hp; }, get max() { return player.max; }, hurt(n) { player.hp = max(1, player.hp - n); player.flash = max(player.flash, 0.16); } },
+    vitals: { get now() { return player.hp; }, get max() { return player.max; }, hurt(n) { player.hp = max(1, player.hp - n * incoming()); player.flash = max(player.flash, 0.16); } },
     kinds: {
-      chill: { name: t('灰寒', 'Ash-chill'), glyph: '寒', text: t('腳步變重。火旁或暖石可以解。', 'Your step is heavy. Fire or a warm stone will lift it.'), seconds: 14, pace: 0.78 },
+      chill: { name: t('凍傷', 'Frostbite'), glyph: t('凍傷', 'Frostbite'), text: t('受到傷害增加 25%。在火旁休息或使用暖石可解除。', 'Take 25% more damage. Rest at a fire or use a warm stone to recover.'), seconds: frost.seconds },
       bleed: { name: t('流血', 'Bleeding'), glyph: '血', text: t('慢慢失血。', 'Losing blood.'), seconds: 6, every: 1, percent: 0.025 },
     },
-    buffs: { oil: { name: t('灰油', 'Ember oil'), glyph: '焰', text: t('劍上有火。', 'The blade is burning.') }, warm: { name: t('暖石', 'Warm stone'), glyph: '暖', text: t('灰寒近不了身。', 'The ash-chill cannot settle.'), pace: true } },
-    casts: { cold: { chill: 0.75 }, jagged: { bleed: 0.6 } },
+    buffs: { oil: { name: t('灰油', 'Ember oil'), glyph: '焰', text: t('劍上有火。', 'The blade is burning.') }, warm: { name: t('暖石', 'Warm stone'), glyph: '暖', text: t('不會累積凍傷值。', 'Prevents frost buildup.'), pace: true } },
+    casts: { jagged: { bleed: 0.6 } },
   });
   let count = Date.now();
   const stamp = kind => `${kind}-${count++}`;
@@ -102,7 +109,7 @@ export function createTrade(game) {
   }
   // ── The pedlar's cart ──────────────────────────────────────────────────────
   const chart = { name: t('鐸瓦倫舊圖', 'An old plan of Dolvarren'), about: t('灰落以前畫的。', 'Drawn before the ash.') };
-  const brief = { oil: t('抹在劍上，四十五秒', 'For the blade, forty-five seconds'), warmstone: t('擋灰寒，走得輕', 'Keeps off the chill'), thread: t('回到上一堆火', 'Back to the last fire') };
+  const brief = { oil: t('抹在劍上，四十五秒', 'For the blade, forty-five seconds'), warmstone: t('解除凍傷，保暖兩分鐘', 'Cures frostbite and keeps you warm for two minutes'), thread: t('回到上一堆火', 'Back to the last fire') };
   function pedlar(frame, lead) {
     let said = lead;
     return game.talk.say(() => ({ title: t('行商　·　車上的東西', 'The pedlar · What is on the cart'), text: said + '\n\n' + t(`身上的銘牌：${state.plates}`, `Plates carried: ${state.plates}`), frame, long: true, leave: t('先這樣', 'That is all'),
@@ -131,18 +138,46 @@ export function createTrade(game) {
 
   const api = {
     get body() { return bodyOf(state); }, get edge() { return sword().level; }, status, forge, shop, inventory,
+    get incoming() { return incoming(); },
     get power() { return (1 + rates.arm * state.arm + rates.edge * sword().level) * (1 + status.power('oil')); }, get pace() { return status.pace; },
     returning, smith, pedlar, giveBack,
     use(id) {
       if (id === 'oil') { status.boost('oil', rates.oil, 45); audio.ignite?.(); game.fx.spark(hero.blade.end, 'ember', 30); }
-      else if (id === 'warmstone') { status.clear(['chill']); status.boost('warm', 0.06, 120); audio.breath?.(); }
+      else if (id === 'warmstone') { thawLeft = 0; status.clear(['chill']); status.boost('warm', 0.06, 120); audio.breath?.(1); }
       else if (id === 'thread') { if (game.fight.engaged() && game.boss?.awake) { hud.notice(t('火苗一亮就滅了。這裡的風不讓它走。', 'The wick flares and goes out. Something here will not let it leave.'), 4); return false; } setTimeout(() => game.rest(state.fire, { warp: true }), 250); }
       return true;
     },
     // A blow that landed on you, and who dealt it.
-    struck(foe) { if (!foe) return; if (foe.cold && !status.held('warm') && status.afflict('cold').length) hud.notice(t('灰寒鑽進骨頭裡。', 'The cold gets into your bones.'), 3); if (foe.jagged) status.afflict('jagged'); },
-    update(dt) { status.step(dt); hero.wear({ ash: status.has('chill') ? 0.34 : 0 }); if (status.held('oil') && Math.random() < dt * 14) game.fx.spark(hero.blade.end, 'ember', 1); },
-    reset() { status.clear(); }, view: () => status.view(),
+    struck(foe) {
+      if (!foe || player.hp <= 0) return;
+      if (foe.cold && !status.held('warm') && !status.has('chill')) {
+        const count = marks() + 1;
+        if (count < frost.limit) thawLeft = count * frost.thaw;
+        else {
+          thawLeft = 0;
+          status.apply('chill');
+          hud.notice(t('凍傷', 'Frostbite'), 3);
+        }
+      }
+      if (foe.jagged) status.afflict('jagged');
+    },
+    update(dt) {
+      thawLeft = player.hp > 0 ? max(0, thawLeft - dt) : 0;
+      status.step(dt);
+      hero.wear({ ash: status.has('chill') ? 0.34 : 0 });
+      if (status.held('oil') && Math.random() < dt * 14) game.fx.spark(hero.blade.end, 'ember', 1);
+    },
+    reset() { thawLeft = 0; status.clear(); },
+    view() {
+      const effects = status.view();
+      if (thawLeft > 0) {
+        const count = marks(), value = count + '/' + frost.limit;
+        effects.unshift({ id: 'frost-load', name: t('凍傷值', 'Frost buildup') + ' ' + value,
+          glyph: t('凍傷值 ', 'Frost ') + value, left: Math.ceil(thawLeft), share: count / frost.limit,
+          text: t('每五秒消退一格。累積滿時凍傷。', 'One mark fades every five seconds. A full bar causes frostbite.') });
+      }
+      return effects;
+    },
   };
   return api;
 }

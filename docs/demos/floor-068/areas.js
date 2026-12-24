@@ -64,7 +64,7 @@ export function lookAt(id, { x, y, z }) {
 // Places to rest. `stand` is where you sit, `turn` which way you look: always at somewhere you have not been yet.
 const at = id => city.sites[id].slice(0, 3);
 export const fires = {
-  hearth: { at: at('fireHearth'), stand: [0, 6.16, 49.5], turn: 0, quarter: 'hearth' },
+  hearth: { at: at('fireHearth'), stand: [1.15, 6.16, 49.5], turn: 0, quarter: 'hearth' },
   tower: { at: at('fireTower'), stand: [42.2, 0, -35.6], turn: 1.1, quarter: 'tower', flag: 'f068_fire_tower' },
   chapel: { at: at('fireChapel'), stand: [6.2, -18, 19.4], turn: 0.25, quarter: 'chapel', flag: 'f068_fire_chapel' },
   court: { at: at('fireCourt'), stand: [0, 0.12, -95.8], turn: 0, quarter: 'court', flag: 'f068_fire_court' },

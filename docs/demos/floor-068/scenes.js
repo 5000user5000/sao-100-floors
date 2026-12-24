@@ -25,7 +25,14 @@ export function createScenes(game) {
   }
 
   // ── Bells ──────────────────────────────────────────────────────────────────
+  let ringing = false;
   async function ring(id) {
+    if (ringing) return;
+    ringing = true;
+    try { await strikeBell(id); } finally { ringing = false; }
+  }
+
+  async function strikeBell(id) {
     const flag = 'f068_bell_' + id, first = !state[flag], p = mech.bells[id].at;
     hero.play('SwitchCall', { duration: 1.4, fadeIn: 0.12 }); await wait(0.42); mech.ring(id); stage.shake(first ? 1 : 0.4); game.feel.emit('slam');
     if (!first) { hud.say(t('餘音傳得很遠，很久才停。', 'The sound goes a long way, and takes a long time to stop.'), 3); return; }
@@ -41,7 +48,7 @@ export function createScenes(game) {
       { at: [-15, 3.2, -14], to: [-13, 4.6, -16], look: [0, 8, -50], lookTo: [0, 3, -56], seconds: 5.4, fov: 52, run: () => mech.lower() },
       { at: [3.2, 1.7, -20], to: [1.2, 2.6, -24], look: [0, 6, -80], lookTo: [0, 14, -120], seconds: 5.2, fov: 46, run: () => hud.say(t('雙鐘相應。年祭橋落下來了。\n沒有一個人站起來。', 'The two bells answer one another, and the Procession Bridge comes down.\nNobody gets up.'), 5) });
     if (!mech.bridge.down && await play(shots) && opening) mech.lower();
-    hud.banner('lit', birth ? t('初誕之鐘', 'The Bell of Birth') : t('長眠之鐘', 'The Bell of Rest'), opening ? t('年祭橋　放下', 'The Procession Bridge is down') + '\n' + t('在火旁，可以沿著火走到別的火', 'From a fire you may now walk to any other fire') : t('橋鎖　一', 'One lock remains'), 5);
+    hud.banner('lit', birth ? t('初誕之鐘', 'The Bell of Birth') : t('長眠之鐘', 'The Bell of Rest'), opening ? (mech.bridge.down ? t('年祭橋已放下', 'The Procession Bridge is down') : t('年祭橋正在落下', 'The Procession Bridge is lowering')) + '\n' + t('在火旁，可以沿著火走到別的火', 'From a fire you may now walk to any other fire') : t('橋鎖　一', 'One lock remains'), 5);
     audio.chime?.();
   }
 
