@@ -6,9 +6,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js?v=2';
-import * as ART from './art.js?v=4';
-import { createFx } from './fx.js?v=1';
-import { tr, applyDom } from './i18n.js?v=2';
+import * as ART from './art.js?v=6';
+import { poseNerius, createNeriusFx } from './nerius.js?v=1';
+import { createAmbience } from './ambience.js?v=1';
+import { createFx } from './fx.js?v=2';
+import { tr, applyDom } from './i18n.js?v=3';
 import { createMenu, settingsPanel, syncSettings, paintVolume, symbol } from '../../shared/aincrad-ui/menu.js?v=1'; // 共用系統選單
 import { lessons, readSlot, mountBar, highlight, slotSummary, bindEditor } from '../floor-001/palette.js?v=2'; // 與第一層共用技能快捷欄（同一組欄位與改鍵）
 import { chime } from '../floor-001/controls.js?v=2'; // 第一層選單音
@@ -58,6 +60,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   if (quality) settings.quality = quality;
   const T = (k, v) => tr(settings.lang, k, v);
   const saveSettings = () => store.set('sao100.f003.settings', settings);
+  ART.preloadCreatures().then((st) => { G.creatures = st; upgradeSpiders(); return ART.prepareElfKnights(2); }).then((n) => { G.creatures = { ...ART.creatureStatus(), elfPool: n }; upgradeDuel(); });
   // shared aincrad-ui preferences (quality auto/detail/smooth, toggles, volumes)
   const f001 = store.get('f001.journey.v1', {}); // 第一層的設定：跨樓層沿用畫質、音量與動態偏好
   const prefs = Object.assign({ quality: 'auto', show: false, skip: false, quiet: false, radar: true, muted: false, effects: 70, ambient: 80 },
@@ -92,7 +95,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
   const fogColor = new THREE.Color(0xB3BEB6);
   scene.fog = new THREE.FogExp2(fogColor, 1.73 / CFG.vis.zumfut); scene.background = fogColor.clone();
-  const LIGHT = { forest: { hemi: 0.75, sun: 2.3, env: 0.3 }, hall: { hemi: 0.28, sun: 0, env: 0.15 } };
+  const LIGHT = { forest: { hemi: 0.75, sun: 2.3, env: 0.3 }, hall: { hemi: 0.8, sun: 0, env: 0.32 } };
   let lightBase = LIGHT.forest;
   ART.installHeightFog();
   ART.loadHdrEnvironment(renderer, scene, HDR_URL, 0.3);
@@ -123,7 +126,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   const hall = new THREE.Group(); hall.position.copy(HALL); hall.visible = false; scene.add(hall);
   const HW = ART.buildHall({ hall, pbr, arena: CFG.boss.arena, tier: buildTier });
   const v3 = new THREE.Vector3(), v3b = new THREE.Vector3();
-  const FX = createFx(scene);
+  const FX = createFx(scene), BFX = createNeriusFx(scene, HW.rootM);
 
   // ------------------------------------------------------------------ player (original swordsman)
   const P = { h: ART.makeHumanoid('swordsman'), weapon: 0, pos: new THREE.Vector3(), yaw: 0, hp: CFG.maxHp, st: CFG.staminaMax,
@@ -156,6 +159,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
 
   // ------------------------------------------------------------------ audio (Web Audio; floor OGG tracks + synthesized SFX)
   let ac = null, master = null, lowpass = null, sfxBus = null, curTrack = null; const music = {};
+  let ambBus = null, ambience = null;
   function ensureAudio() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     try {
@@ -167,7 +171,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
         const el = new Audio(); el.crossOrigin = 'anonymous'; el.loop = true; el.preload = 'auto'; el.src = RAW + f;
         try { const src = ac.createMediaElementSource(el), lp = ac.createBiquadFilter(), g = ac.createGain(); lp.type = 'lowpass'; lp.frequency.value = 9000; g.gain.value = 0; src.connect(lp).connect(g).connect(master); music[k] = { el, lp, g }; } catch { }
       }
-      const s = ac.createBufferSource(); s.buffer = noiseBuf(3); s.loop = true; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380; const wg = ac.createGain(); wg.gain.value = 0.035; s.connect(lp).connect(wg).connect(master); s.start();
+      ambBus = ac.createGain(); ambBus.gain.value = 0.55 * prefs.ambient / 100; ambBus.connect(master); ambience = createAmbience(ac, ambBus);
       if (G.stage) playTrack(G.stage === 3 ? 'boss' : G.stage === 2 ? 'war' : P.pos.z > -15 ? 'mist' : 'town', true);
     } catch { ac = null; }
   }
@@ -385,6 +389,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   function applyPrefs() {
     if (master) master.gain.value = prefs.muted || G.paused ? 0 : 0.9; if (sfxBus) sfxBus.gain.value = 0.8 * prefs.effects / 100;
     if (ac && music[curTrack]) music[curTrack].g.gain.setTargetAtTime(0.32 * prefs.ambient / 100, ac.currentTime, 0.2);
+    if (ambBus) ambBus.gain.setTargetAtTime(0.55 * prefs.ambient / 100, ac.currentTime, 0.2);
     $('mini').style.display = prefs.radar ? '' : 'none'; document.body.classList.toggle('still', !!prefs.quiet);
     grainEl.style.opacity = prefs.quiet ? 0 : TIERS[tierName].grain;
   }
@@ -527,7 +532,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     const body = e.kind === 'boss' ? e.T.body : e.kind === 'spider' ? e.model.body : e.h.body;
     try { FX.shatterDissolve(ART.bakePose(body), e.kind === 'boss' ? new THREE.Color(1.3, 0.6, 0.45) : new THREE.Color(0.7, 1.3, 1.7), e.kind === 'boss' ? 2.2 : 1.3); } catch { }
     FX.burstShards(e.pos.clone().setY(e.kind === 'boss' ? 5 : 1.2), undefined, e.kind === 'boss' ? 160 : 36, e.kind === 'boss' ? 4 : 1.2);
-    scene.remove(e.g); if (G.lock === e) G.lock = null;
+    scene.remove(e.g); if (e.h) ART.releaseElfKnight(e.h); if (G.lock === e) G.lock = null;
     hitstop(e.kind === 'boss' ? CFG.hitstop.kill : 0.03);
     if (e.kind === 'knight') onKnightDefeated();
     if (e.kind === 'boss') onBossDefeated();
@@ -570,13 +575,13 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
 
   // ------------------------------------------------------------------ telegraphs（地面危區投影＋紅光前搖）
   const tels = [];
-  function telegraph({ shape = 'circle', x, z, r = 3, yaw = 0, arc = Math.PI * 2 / 3, len = 7, width = 2, dur = 1, pct = 0.15, onHit = null, color = 0xff4030, owner = null, after = null, parryable = false }) {
+  function telegraph({ shape = 'circle', x, z, r = 3, yaw = 0, arc = Math.PI * 2 / 3, len = 7, width = 2, dur = 1, pct = 0.15, onHit = null, color = 0xff4030, owner = null, after = null, parryable = false, harmless = false }) {
     const grp = new THREE.Group(); grp.position.set(x, 0.05, z); grp.rotation.y = yaw;
     let geo; if (shape === 'circle') geo = new THREE.CircleGeometry(r, 40); else if (shape === 'fan') geo = new THREE.CircleGeometry(r, 32, Math.PI / 2 - arc / 2, arc); else { geo = new THREE.PlaneGeometry(width, len); geo.translate(0, len / 2, 0); }
     const base = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false }));
     const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.6), transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false }));
     base.rotation.x = fill.rotation.x = -Math.PI / 2; fill.scale.setScalar(0.01); grp.add(base, fill); scene.add(grp);
-    tels.push({ shape, x, z, r, yaw, arc, len, width, dur, t: 0, pct, grp, fill, onHit, owner, after, parryable });
+    tels.push({ shape, x, z, r, yaw, arc, len, width, dur, t: 0, pct, grp, fill, onHit, owner, after, parryable, harmless });
   }
   function inTel(Tl, px, pz) {
     const dx = px - Tl.x, dz = pz - Tl.z;
@@ -590,7 +595,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
       const Tl = tels[i]; Tl.t += dt; const k = clamp(Tl.t / Tl.dur, 0, 1);
       if (Tl.shape === 'line') Tl.fill.scale.set(1, k, 1); else Tl.fill.scale.setScalar(Math.max(0.01, k));
       if (Tl.t >= Tl.dur) {
-        if (!P.dead && inTel(Tl, P.pos.x, P.pos.z)) {
+        if (!Tl.harmless && !P.dead && inTel(Tl, P.pos.x, P.pos.z)) {
           if (P.iframe > 0) dmgNumber(P.pos, 'MISS', '#9fe6ff');
           else if (Tl.parryable && P.parryT > 0) parrySuccess(Tl.owner);
           else if (inSafeZone() && Tl.owner?.kind === 'spider') { FX.hexShield(P.pos); sfx.hex(); prompt(T('p.safe'), 1.6); }
@@ -603,21 +608,38 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   const clearTels = () => { for (const Tl of tels) scene.remove(Tl.grp); tels.length = 0; };
 
   // ------------------------------------------------------------------ enemies
+  // 共用蜘蛛模型晚一步載好時，把場上的程序蜘蛛換成 GLB（同一個外層群組，位置與狀態不變）
+  function upgradeSpiders() {
+    for (const e of enemies) if (e.kind === 'spider' && e.alive !== false && !e.model.glb) { const m = ART.makeSpiderModel(); if (!m.glb) return;
+      e.g.clear(); for (const c of [...m.g.children]) e.g.add(c); m.g = e.g; e.model = m; e.U = m.U; }
+  }
+  // 精靈模型晚一步就緒時，把還沒開打的對決中的程序黑暗騎士換成 GLB
+  function upgradeDuel() {
+    const D = G.duel; if (!D || D.triggered || D.dark.glbRig) return; const h = ART.takeElfKnight(); if (!h) return;
+    h.g.position.copy(D.dark.g.position); h.g.rotation.copy(D.dark.g.rotation); scene.remove(D.dark.g); scene.add(h.g); D.dark = h;
+  }
   function makeSpider(x, z) {
     const m = ART.makeSpiderModel(); m.g.position.set(x, 0, z); scene.add(m.g);
     const e = { id: `spider-${nextId++}`, kind: 'spider', nameKey: 'name.spider', g: m.g, model: m, U: m.U, pos: m.g.position, hp: CFG.spider.hp, maxHp: CFG.spider.hp, r: 1.6, state: 'wander', cd: 1 + Math.random(), lured: 0, target: new THREE.Vector3(x, 0, z), phase: Math.random() * 6, flash: 0, alive: true, stagger: 0 };
     enemies.push(e); return e;
   }
-  const knightModel = (kind) => { const h = ART.makeHumanoid(kind === 'dark' ? 'darkKnight' : 'forestKnight'); scene.add(h.g); return h; };
+  // 黑暗精靈騎士優先用共用 GLB（自動綁骨，池化重用），沒載到時回退程序模型
+  const knightModel = (kind) => { const h = (kind === 'dark' && ART.takeElfKnight()) || ART.makeHumanoid(kind === 'dark' ? 'darkKnight' : 'forestKnight'); scene.add(h.g); return h; };
+  const dropModel = (h) => { if (!h) return; scene.remove(h.g); ART.releaseElfKnight(h); };
   function makeBoss() {
     if (boss) { scene.remove(boss.g); const i = enemies.indexOf(boss); if (i >= 0) enemies.splice(i, 1); }
-    const Tm = ART.makeTreant(); Tm.g.position.set(HALL.x, -9, HALL.z - 6); scene.add(Tm.g);
+    const Tm = ART.makeTreant(); Tm.g.position.set(HALL.x, -0.9, HALL.z - 6); scene.add(Tm.g);
     const total = CFG.boss.barHp * CFG.boss.bars;
     boss = { id: 'boss-nerius', kind: 'boss', nameKey: 'name.boss', T: Tm, U: Tm.U, g: Tm.g, pos: Tm.g.position, hp: total, maxHp: total, r: CFG.boss.radius, state: 'rise', t: 0, cd: 2.2, act: null, actT: 0, weak: 0, flash: 0, alive: true, phase: 1,
-      mistActive: 0, mistPos: new THREE.Vector3(), mistMesh: null, nets: [], introT: 2.4, aggro: { player: 0, ally: 0 }, targetWho: 'player', lastMist: -99 };
+      mistActive: 0, mistPos: new THREE.Vector3(), nets: [], introT: 2.4, aggro: { player: 0, ally: 0 }, targetWho: 'player', lastMist: -99, dormant: true, stride: 0, walking: false };
     enemies.push(boss);
     HUD.bossBars = CFG.boss.bars; HUD.bossHp = HUD.bossPh = undefined; $('boss-hp-ghost').style.width = '100%';
-    $('boss').hidden = false; updateBossBars();
+    poseNerius(boss, 10, G.now); BFX.clear();
+  }
+  // 登場：枯樹等到有人走進 15 公尺才拔根（boss.md §1）
+  function wakeBoss() {
+    const B = boss; B.dormant = false; B.introT = 2.4; G.bossStartT = G.time; $('boss').style.display = ''; $('boss').hidden = false; updateBossBars();
+    sfx.roar(); noise(1.6, 180, 700, 0.35); G.shake = 0.6; rumble(0.8, 0.5, 500); BFX.dirt(B.pos.x, B.pos.z, 40, 7, 3); FX.crack(B.pos, 6); promptT = Math.min(promptT, 0.01); banner(T('b.wake'), T('b.wakeSub'), 2.6);
   }
   function updateBossBars() {
     if (!boss || (HUD.bossHp === boss.hp && HUD.bossPh === boss.phase)) return; HUD.bossHp = boss.hp; HUD.bossPh = boss.phase;
@@ -632,10 +654,10 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
 
   // ------------------------------------------------------------------ stages
   function placePlayer(x, z, yaw) { P.pos.set(x, 0, z); P.yaw = yaw; G.camYaw = yaw + Math.PI; P.h.g.position.copy(P.pos); P.lastStep.copy(P.pos); }
-  function clearEnemies() { for (const e of enemies) if (e.alive) scene.remove(e.g); enemies.length = 0; clearTels(); G.lock = null; if (boss) { if (boss.mistMesh) scene.remove(boss.mistMesh); for (const n of boss.nets) scene.remove(n.mesh); boss = null; } HW.poisonLight.intensity = 0; }
+  function clearEnemies() { for (const e of enemies) if (e.alive) { scene.remove(e.g); if (e.h) ART.releaseElfKnight(e.h); } enemies.length = 0; clearTels(); G.lock = null; if (boss) { for (const n of boss.nets) BFX.dropNet(n.mesh); BFX.clear(); boss = null; } HW.poisonLight.intensity = 0; }
   function setWorld(which) {
     const inHall = which === 'hall'; hall.visible = inHall; forest.visible = !inHall; sun.castShadow = !inHall;
-    lightBase = inHall ? LIGHT.hall : LIGHT.forest; hemi.color.set(inHall ? 0x9aa6c0 : 0xd6e0da); hemi.groundColor.set(inHall ? 0x2a2018 : 0x2f3826);
+    lightBase = inHall ? LIGHT.hall : LIGHT.forest; hemi.color.set(inHall ? 0xa9b0a6 : 0xd6e0da); hemi.groundColor.set(inHall ? 0x3c3428 : 0x2f3826);
     if (inHall) { G.expo = 0.42; ART.uWind.value.set(0, 0); } // 進入陰暗大廳：曝光 0.8 秒平滑拉升（§4 Auto-Exposure）
   }
   function pickWeather() { if (weather) return weather; let r = Math.random(); for (const [s, p] of WEATHER) { if ((r -= p) <= 0) return s; } return WEATHER[0][0]; }
@@ -680,8 +702,8 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
       bells.forEach(b => hangBell(b, true));
       setObjective('obj.s2.stage', 'obj.s2.find', null, CLEARING);
       banner(T('s2.main'), T('s2.sub')); playTrack('war'); G.mood = 'dusk';
-      if (G.ally) { scene.remove(G.ally.h.g); G.ally = null; }
-      if (G.duel) { scene.remove(G.duel.dark.g); scene.remove(G.duel.forest.g); }
+      if (G.ally) { dropModel(G.ally.h); G.ally = null; }
+      if (G.duel) { dropModel(G.duel.dark); dropModel(G.duel.forest); }
       G.duel = { dark: knightModel('dark'), forest: knightModel('forest'), t: 0, triggered: false };
       G.duel.dark.g.position.set(CLEARING.x - 1.6, 0, CLEARING.z); G.duel.forest.g.position.set(CLEARING.x + 1.6, 0, CLEARING.z);
       G.duel.dark.g.rotation.y = Math.PI / 2; G.duel.forest.g.rotation.y = -Math.PI / 2;
@@ -692,7 +714,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
       if (!G.ally) { const kind = G.faction || 'dark'; G.ally = makeAlly(kind, knightModel(kind)); }
       G.ally.pos.set(HALL.x + 3, 0, HALL.z + 17); G.ally.h.g.visible = true;
       setObjective('obj.s3.stage', 'obj.s3');
-      banner(T('s3.main'), T('s3.sub'), 3.2); playTrack('boss'); G.mood = 'dusk'; sfx.roar(); G.shake = 0.6; rumble(0.6, 0.4, 400);
+      banner(T('s3.main'), T('s3.sub'), 3.2); playTrack('boss'); G.mood = 'dusk'; prompt(T('p.dormant'), 4);
     }
     snapshotCheckpoint(); autosave();
   }
@@ -700,7 +722,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   function hangBell(b, silent = false) { b.hung = true; b.bell.visible = true; b.ring.visible = false; b.hold = 0; if (!silent) b.swing = 0.4; }
   function restartStage() {
     if (G.checkpoint) Object.assign(P, { hp: Math.max(G.checkpoint.hp, CFG.maxHp * 0.6), potions: G.checkpoint.potions, heals: G.checkpoint.heals, antidotes: G.checkpoint.antidotes });
-    if (G.stage !== 3 && G.ally) { scene.remove(G.ally.h.g); G.ally = null; }
+    if (G.stage !== 3 && G.ally) { dropModel(G.ally.h); G.ally = null; }
     $('end').classList.remove('on'); $('death').classList.remove('on');
     const keepFaction = G.stage === 2 && G.faction; beginStage(G.stage); if (keepFaction) chooseFaction(G.faction, true);
   }
@@ -727,7 +749,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   }
   function respawnAtGate() {
     const st = G.stage; G.ended = false; P.dead = false; P.state = 'idle'; P.hp = CFG.maxHp; P.poison = 0; P.stun = 0; P.h.g.visible = true; clearTels(); FX.clear();
-    if (st === 3) { if (boss) { scene.remove(boss.g); if (boss.mistMesh) scene.remove(boss.mistMesh); for (const n of boss.nets) scene.remove(n.mesh); const i = enemies.indexOf(boss); if (i >= 0) enemies.splice(i, 1); boss = null; } $('boss').style.display = 'none'; HW.poisonLight.intensity = 0; if (G.ally) G.ally.h.g.visible = false; }
+    if (st === 3) { if (boss) { scene.remove(boss.g); for (const n of boss.nets) BFX.dropNet(n.mesh); BFX.clear(); const i = enemies.indexOf(boss); if (i >= 0) enemies.splice(i, 1); boss = null; } $('boss').style.display = 'none'; HW.poisonLight.intensity = 0; if (G.ally) G.ally.h.g.visible = false; }
     if (st === 2 && G.foeKnight && G.foeKnight.alive) { G.foeKnight.hp = CFG.knight.hp; G.foeKnight.pos.set(CLEARING.x + 1.6, 0, CLEARING.z); G.foeKnight.act = null; G.foeKnight.aggro = { player: 0, ally: 0 }; }
     setWorld('forest'); placePlayer(GATE.x, GATE.z + 7, 0); FX.aura('teleport', P.pos.clone()); sfx.teleport();
     if (st >= 2) { G.returnTo = st; setObjective(st === 2 ? 'obj.s2.stage' : 'obj.s3.stage', 'obj.return', { where: 'where.' + st }, GATE); playTrack('town'); }
@@ -874,70 +896,73 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   // Boss behaviour（boss.md）：Phase 1 枝臂橫掃／根刺突襲／拔根踏步；Phase 2 腐葉毒霧／根網；Phase 3 狂暴
   const bossPhase = () => { const k = boss.hp / boss.maxHp; return k > 0.5 ? 1 : k > 0.25 ? 2 : 3; };
   function updateBoss(dt) {
-    const B = boss; B.t += dt; B.weak = Math.max(0, B.weak - dt);
-    const pulse = 0.5 + 0.5 * Math.sin(G.now * (B.phase === 3 ? 7 : 3.5));
-    B.T.coreMat.color.setRGB(2.0 + pulse * 1.6 + (B.weak > 0 ? 1.5 : 0), 0.3 + (B.weak > 0 ? 1.2 : 0), 0.22);
-    B.T.coreLight.intensity = (18 + pulse * 26 + (B.weak > 0 ? 40 : 0)) * G.expo;
-    B.U.uFlash.value = B.flash > 0 ? 0.35 : 0;
-    rimSet(B.U, B.act && B.actT > 0 ? 0.7 + 0.3 * Math.sin(G.now * 26) : B.phase === 3 ? 0.15 + pulse * 0.15 : 0);
+    const B = boss; B.t += dt; B.weak = Math.max(0, B.weak - dt); B.walking = false;
+    const pulse = 0.5 + 0.5 * Math.sin(G.now * (B.phase === 3 ? 7 : 3.5)), inhale = B.act?.kind === 'mist' && B.actT > 0 ? 1 : 0, dim = B.dormant ? 0.25 : 1;
+    B.T.coreMat.color.setRGB((1.25 + pulse * 0.9 + (B.weak > 0 ? 1.3 : 0) + inhale * 1.6) * dim, (0.12 + (B.weak > 0 ? 0.6 : 0)) * dim, 0.09 * dim);
+    B.T.coreLight.intensity = (4 + pulse * 5 + (B.weak > 0 ? 10 : 0) + inhale * 16) * G.expo * dim;
+    B.T.uPeel.value = lerp(B.T.uPeel.value, B.phase === 3 ? 0.75 + pulse * 0.25 : 0, 1 - Math.exp(-dt * 1.5));
+    B.U.uFlash.value = B.flash > 0 ? 0.3 : 0;
+    rimSet(B.U, B.act && B.actT > 0 ? 0.5 + 0.25 * Math.sin(G.now * 26) : 0);
+    poseNerius(B, dt, G.now);
     if (B.state === 'rise') {
-      B.introT -= dt; B.pos.y = lerp(-9, 0, smooth(0, 1, 1 - B.introT / 2.4)); G.shake = Math.max(G.shake, 0.15);
-      if (B.introT <= 0) { B.state = 'fight'; B.pos.y = 0; if (!G.lock) G.lock = B; }
+      if (B.dormant) { if (!P.dead && Math.hypot(P.pos.x - B.pos.x, P.pos.z - B.pos.z) < 15) wakeBoss(); return; }
+      B.introT -= dt; B.pos.y = lerp(-0.9, 0, smooth(0, 1, 1 - B.introT / 2.4)); G.shake = Math.max(G.shake, 0.15); if (Math.random() < dt * 14) BFX.dirt(B.pos.x, B.pos.z, 3, 4, 3);
+      if (B.introT <= 0) { B.state = 'fight'; B.pos.y = 0; B.cd = 1.2; if (!G.lock) G.lock = B; }
       return;
     }
     aggroTick(B, dt);
-    const ph = bossPhase(); if (ph !== B.phase) { B.phase = ph; if (ph === 2) banner(T('b.mist'), T('b.mistSub'), 2.6); if (ph === 3) { banner(T('b.enrage'), T('b.enrageSub'), 2.8); G.mood = 'warning'; sfx.roar(); rumble(0.7, 0.5, 400); } }
+    const ph = bossPhase(); if (ph !== B.phase) { B.phase = ph; if (ph === 2) banner(T('b.mist'), T('b.mistSub'), 2.6);
+      if (ph === 3) { banner(T('b.enrage'), T('b.enrageSub'), 2.8); G.mood = 'warning'; sfx.roar(); rumble(0.7, 0.5, 400); G.shake = 0.5; BFX.dirt(B.pos.x, B.pos.z, 50, 8, 2.4); FX.burstShards(B.pos.clone().setY(4.5), new THREE.Color(1.2, 0.4, 0.25), 60, 3); } }
     if (B.mistActive > 0) {
-      B.mistActive -= dt; HW.poisonLight.intensity = clamp(B.mistActive, 0, 1) * 40 * G.expo; HW.poisonLight.position.set(B.mistPos.x - HALL.x, 2, B.mistPos.z - HALL.z);
-      if (!P.dead && Math.hypot(P.pos.x - B.mistPos.x, P.pos.z - B.mistPos.z) < 13) { if (P.poison <= 0) prompt(T('p.poisoned')); P.poison = Math.max(P.poison, 6); }
-      if (B.mistActive <= 0) { scene.remove(B.mistMesh); B.mistMesh = null; HW.poisonLight.intensity = 0; }
+      B.mistActive = Math.max(0, B.mistActive - dt); const R = BFX.setMist(B.mistPos.x, B.mistPos.z, B.mistActive, G.now);
+      HW.poisonLight.intensity = clamp(B.mistActive, 0, 1) * 34 * G.expo; HW.poisonLight.position.set(B.mistPos.x - HALL.x, 2, B.mistPos.z - HALL.z);
+      if (!P.dead && R && Math.hypot(P.pos.x - B.mistPos.x, P.pos.z - B.mistPos.z) < R) { if (P.poison <= 0) prompt(T('p.poisoned')); P.poison = Math.max(P.poison, 6); }
     }
-    for (let i = B.nets.length - 1; i >= 0; i--) { const n = B.nets[i]; n.life -= dt; if (n.life <= 0 || n.hp <= 0) { scene.remove(n.mesh); B.nets.splice(i, 1); } }
+    for (let i = B.nets.length - 1; i >= 0; i--) { const n = B.nets[i]; n.life -= dt; n.mesh.scale.y = lerp(n.mesh.scale.y, n.life < 0.5 ? 0.01 : 0.35 + n.hp / 3 * 0.65, 1 - Math.exp(-dt * 10)); if (n.life <= 0 || n.hp <= 0) { BFX.dirt(n.x, n.z, 8, 3, 1.6); BFX.dropNet(n.mesh); B.nets.splice(i, 1); } }
     const target = B.targetWho === 'ally' && G.ally ? G.ally.pos : P.pos;
     const dx = target.x - B.pos.x, dz = target.z - B.pos.z, d = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz), rate = B.phase === 3 ? 0.7 : 1;
-    const arms = B.T.arms, legs = B.T.legs;
     if (B.act) {
-      B.actT -= dt; const a = B.act;
-      if (a.kind === 'sweep') { const k = clamp(1 - B.actT / a.dur, 0, 1); arms[a.side].rotation.x = -k * 1.6; arms[a.side].rotation.z = (a.side ? 1 : -1) * (0.35 + k * 0.9); }
-      if (a.kind === 'stomp') B.g.rotation.x = Math.min(0.25, clamp(1 - B.actT / a.dur, 0, 1) * 0.3);
-      if (a.kind === 'mist') B.T.crown.scale.setScalar(1 - clamp(1 - B.actT / a.dur, 0, 1) * 0.25);
-      if (B.actT <= -a.recover) { B.act = null; B.cd = (1.0 + Math.random() * 0.8) * rate; B.g.rotation.x = 0; B.T.crown.scale.setScalar(1); arms.forEach((arm, i) => { arm.rotation.x = 0; arm.rotation.z = (i ? 1 : -1) * 0.35; }); }
+      B.actT -= dt; if (B.actT > 0) B.g.rotation.y += angDiff(B.actYaw, B.g.rotation.y) * Math.min(1, dt * 7); // 前搖時轉向鎖定的攻擊方向
+      if (B.actT <= -B.act.recover) { B.act = null; B.cd = (1.0 + Math.random() * 0.8) * rate; }
     } else {
-      B.cd -= dt; B.g.rotation.y += angDiff(yaw, B.g.rotation.y) * Math.min(1, dt * 2.2);
-      if (d > 7) { B.pos.x += dx / d * 1.8 * dt; B.pos.z += dz / d * 1.8 * dt; legs[0].rotation.x = Math.sin(G.now * 2.5) * 0.25; legs[1].rotation.x = -Math.sin(G.now * 2.5) * 0.25; }
+      B.cd -= dt; if (B.weak <= 0) B.g.rotation.y += angDiff(yaw, B.g.rotation.y) * Math.min(1, dt * 2.2);
+      if (d > 7 && B.weak <= 0) { const v = B.phase === 3 ? 2.7 : 2.1; B.walking = true; B.pos.x += dx / d * v * dt; B.pos.z += dz / d * v * dt;
+        const st = Math.floor(B.stride / Math.PI + 0.5); B.stride += dt * v * 1.25; if (Math.floor(B.stride / Math.PI + 0.5) !== st) { tone(46, 0.35, 'sine', 0.22); noise(0.2, 240, 70, 0.25, 'lowpass'); G.shake = Math.max(G.shake, 0.12 * clamp(1.4 - d / 18, 0.2, 1)); BFX.dirt(B.pos.x, B.pos.z, 5, 2.5, 2.2); } }
       if (B.cd <= 0 && !P.dead) bossAct(d, yaw, target);
     }
     const ox = B.pos.x - HALL.x, oz = B.pos.z - HALL.z, od = Math.hypot(ox, oz); if (od > CFG.boss.arena - 4) { B.pos.x = HALL.x + ox / od * (CFG.boss.arena - 4); B.pos.z = HALL.z + oz / od * (CFG.boss.arena - 4); }
   }
   function bossAct(d, yaw, target) {
-    const B = boss, ph = B.phase, options = [];
+    const B = boss, ph = B.phase, options = []; B.actYaw = yaw;
     if (d < 9) options.push('sweep', 'stomp'); options.push('spike');
-    if (ph >= 2 && G.now - B.lastMist > (ph === 3 ? 13 : 18)) options.push('mist', 'mist');
+    if (ph >= 2 && G.now - B.lastMist > (ph === 3 ? 15 : 20)) options.push('mist', 'mist');
     if (ph >= 2 && Math.random() < 0.25) options.push('net');
     const pick = options[Math.floor(Math.random() * options.length)];
     if (pick === 'sweep') {
       const side = Math.random() < 0.5 ? 0 : 1; B.act = { kind: 'sweep', dur: 1.0, recover: 1.1, side }; B.actT = 1.0; noise(1.0, 300, 900, 0.2);
-      telegraph({ shape: 'fan', x: B.pos.x, z: B.pos.z, r: 7.5, yaw, arc: Math.PI * 2 / 3, dur: 1.0, pct: 0.18, owner: B, parryable: true, after: () => { G.shake = 0.3; noise(0.3, 900, 200, 0.5); } });
+      telegraph({ shape: 'fan', x: B.pos.x, z: B.pos.z, r: 7.5, yaw, arc: Math.PI * 2 / 3, dur: 1.0, pct: 0.18, owner: B, parryable: true, after: () => { G.shake = 0.3; noise(0.35, 900, 160, 0.6); for (let i = -2; i <= 2; i++) BFX.dirt(B.pos.x + Math.sin(yaw + i * 0.4) * 5.5, B.pos.z + Math.cos(yaw + i * 0.4) * 5.5, 4, 3.5, 0.8); } });
     } else if (pick === 'stomp') {
-      B.act = { kind: 'stomp', dur: 0.9, recover: 0.4 }; B.actT = 0.9;
+      B.act = { kind: 'stomp', dur: 0.9, recover: 0.7, side: Math.random() < 0.5 ? 0 : 1 }; B.actT = 0.9;
       telegraph({ shape: 'circle', x: B.pos.x, z: B.pos.z, r: 5.2, dur: 0.9, pct: 0.15, owner: B, onHit: () => { P.stun = 1.0; prompt(T('p.knocked')); },
-        after: () => { sfx.stomp(); G.shake = 0.6; rumble(1, 0.7, 260); if (!boss) return; B.weak = 2.0; FX.crack(B.pos, 5.5); prompt(T('p.weak'), 1.6); } });
+        after: () => { sfx.stomp(); G.shake = 0.6; rumble(1, 0.7, 260); if (!boss) return; B.weak = 2.0; FX.crack(B.pos, 5.5); BFX.dirt(B.pos.x, B.pos.z, 36, 6, 4.5); prompt(T('p.weak'), 1.6); } });
     } else if (pick === 'spike') {
-      const n = ph === 3 ? 5 : 3; B.act = { kind: 'spike', dur: 1.2, recover: 0.6 }; B.actT = 1.2; noise(1.2, 80, 400, 0.25, 'lowpass');
+      const n = ph === 3 ? 5 : 3; B.act = { kind: 'spike', dur: 1.2, recover: 0.8 }; B.actT = 1.2; noise(1.2, 80, 400, 0.25, 'lowpass');
       for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = i === 0 ? 0 : 2.5 + Math.random() * 5, x = target.x + Math.cos(a) * r, z = target.z + Math.sin(a) * r;
-        telegraph({ shape: 'circle', x, z, r: 2.0, dur: 1.2, pct: 0.22 / (i === 0 ? 1 : 2), owner: B, after: () => { tone(120, 0.2, 'sawtooth', 0.1); FX.crack({ x, z }, 1.6); } }); }
+        BFX.erupt(x, z, 1.2);
+        telegraph({ shape: 'circle', x, z, r: 2.0, dur: 1.2, pct: 0.22 / (i === 0 ? 1 : 2), owner: B, after: () => { tone(120, 0.2, 'sawtooth', 0.1); noise(0.25, 700, 140, 0.4); G.shake = Math.max(G.shake, 0.2); FX.crack({ x, z }, 1.6); } }); }
     } else if (pick === 'mist') {
-      B.lastMist = G.now; B.act = { kind: 'mist', dur: 1.5, recover: ph === 3 ? 2.0 : 0.5 }; B.actT = 1.5; sfx.inhale(); duckMusic(0.02, 0.3);
-      prompt(T('p.inhale'), 1.6);
-      telegraph({ shape: 'circle', x: B.pos.x, z: B.pos.z, r: 13, dur: 1.5, pct: 0.03, color: 0x6fe04a, owner: B, after: () => {
-        if (!boss) return; sfx.poison(); B.mistActive = 12; B.mistPos.copy(B.pos);
-        const m = new THREE.Mesh(new THREE.CircleGeometry(13, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.6, 0.35), transparent: true, opacity: 0.32, depthWrite: false, toneMapped: false }));
-        m.rotation.x = -Math.PI / 2; m.position.set(B.pos.x, 0.08, B.pos.z); scene.add(m); B.mistMesh = m; duckMusic(0.32, 0.8);
+      B.lastMist = G.now; B.act = { kind: 'mist', dur: 1.5, recover: ph === 3 ? 2.0 : 0.9 }; B.actT = 1.5; sfx.inhale(); duckMusic(0.02, 0.3);
+      prompt(T('p.inhale'), 1.8);
+      telegraph({ shape: 'circle', x: B.pos.x, z: B.pos.z, r: 18, dur: 1.5, color: 0x6fe04a, owner: B, harmless: true, after: () => { // 毒由擴散中的霧判定，圈內不直接扣血
+        if (boss !== B) return; sfx.poison(); B.mistActive = 12; B.mistPos.copy(B.pos); G.shake = Math.max(G.shake, 0.25); duckMusic(0.32, 0.8);
         if (B.phase === 3) { B.weak = 2.0; prompt(T('p.stagger'), 1.8); }
       } });
     } else if (pick === 'net') {
-      B.act = { kind: 'net', dur: 1.0, recover: 0.5 }; B.actT = 1.0;
-      setTimeout(() => { if (!boss || boss !== B) return; for (let i = 0; i < 3; i++) { const a = Math.random() * 6.283, r = 6 + Math.random() * 12, x = HALL.x + Math.cos(a) * r, z = HALL.z + Math.sin(a) * r; const mesh = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.12, 6, 24), new THREE.MeshStandardMaterial({ color: 0x3b2c1f, roughness: 1 })); mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, 0.25, z); scene.add(mesh); B.nets.push({ x, z, mesh, life: 14, hp: 3 }); } prompt(T('p.nets'), 1.8); }, 1000);
+      B.act = { kind: 'net', dur: 1.0, recover: 0.7 }; B.actT = 1.0; noise(0.9, 90, 320, 0.25, 'lowpass');
+      telegraph({ shape: 'circle', x: B.pos.x, z: B.pos.z, r: 1.5, dur: 1.0, color: 0xa97a3c, owner: B, harmless: true, after: () => { if (boss !== B) return;
+        const out = Math.atan2(P.pos.x - B.pos.x, P.pos.z - B.pos.z); // 專擋玩家往場邊撤的方向
+        for (let i = 0; i < 4; i++) { const a = out + (i - 1.5) * 0.55 + (Math.random() - 0.5) * 0.3, r = 8 + Math.random() * 7; let x = B.pos.x + Math.sin(a) * r, z = B.pos.z + Math.cos(a) * r; const hx = x - HALL.x, hz = z - HALL.z, hd = Math.hypot(hx, hz), lim = CFG.boss.arena - 4; if (hd > lim) { x = HALL.x + hx / hd * lim; z = HALL.z + hz / hd * lim; }
+          BFX.dirt(x, z, 8, 4, 1.8); B.nets.push({ x, z, mesh: BFX.makeNet(x, z), life: 14, hp: 3 }); } prompt(T('p.nets'), 1.8); } });
     }
   }
 
@@ -1002,6 +1027,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
       const running = (keys.has('ShiftLeft') || keys.has('ShiftRight') || mv.mag > 0.95) && P.st > 5;
       speed = (running ? CFG.run : CFG.walk) * mv.mag;
       if (boss) for (const n of boss.nets) if (Math.hypot(P.pos.x - n.x, P.pos.z - n.z) < 2.3) speed *= 0.6;
+      if (hall.visible) for (const b of HW.breaches) if (Math.hypot(P.pos.x - HALL.x - b.x, P.pos.z - HALL.z - b.z) < b.r) { speed *= 0.8; if (!G.mudTold) { G.mudTold = true; prompt(T('p.mud'), 2); } } // 軟泥摩擦 0.38
       if (running) P.st -= CFG.runDrain * dt;
       if (G.view === 'tp') P.yaw += angDiff(Math.atan2(mv.wx, mv.wz), P.yaw) * Math.min(1, dt * 12);
       [P.pos.x, P.pos.z] = collide(P.pos.x + mv.wx * speed * dt, P.pos.z + mv.wz * speed * dt);
@@ -1110,7 +1136,8 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     G.expo = lerp(G.expo, 1, 1 - Math.exp(-dt / 0.27));
     hemi.intensity = lightBase.hemi * G.expo; sun.intensity = lightBase.sun * G.expo; scene.environmentIntensity = lightBase.env * G.expo;
     if (forest.visible) FW.update(dt, G.now, P.pos, G.vis); else { HW.update(dt, G.now); HW.setExposure(G.expo); }
-    sun.position.set(P.pos.x - 30, 90, P.pos.z - 45); sun.target.position.copy(P.pos);
+    sun.position.copy(P.pos).addScaledVector(ART.SUN_DIR, 105); ART.fogSun.value.w = hall.visible ? 0 : 1; sun.target.position.copy(P.pos);
+    ambience?.update(G.now, { place: hall.visible ? 'hall' : P.pos.z < -15 ? 'town' : 'forest', wind: ART.uWind.value.y, vis: G.vis, raining: G.weather === 'drizzle_under_canopy', mist: boss?.mistActive || 0 });
     if (pipeline) pipeline.setMood(G.mood);
   }
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
@@ -1170,7 +1197,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
         G.hurtFlash = Math.max(0, G.hurtFlash - dt * 2);
       }
     } else if (G.ended) G.now += dt;
-    updateWorldFx(dt); FX.update(dt, G.now); updateCamera(dt); updateDmg(dt);
+    updateWorldFx(dt); FX.update(dt, G.now); if (G.playing && !G.paused) BFX.update(dt); updateCamera(dt); updateDmg(dt);
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('cinematic-banner').classList.remove('show'); }
     if (calloutT > 0) { calloutT -= dt; if (calloutT <= 0) $('callout-toast').classList.remove('show'); }
     if (promptT > 0) { promptT -= dt; if (promptT <= 0) $('prompt').classList.remove('on'); }
@@ -1193,7 +1220,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     { id: 'player', kind: 'player', handle: String(playerId), pos: P.pos.toArray().map(v => +v.toFixed(2)), yaw: +P.yaw.toFixed(3), hp: Math.ceil(P.hp), hp_max: CFG.maxHp, state: P.state, skill_id: P.state === 'skill' ? 'f003_vertical_sword_skill' : null },
     ...(G.ally ? [{ id: 'ally', kind: 'ally', faction: G.ally.kind, pos: G.ally.pos.toArray().map(v => +v.toFixed(2)), yaw: +G.ally.h.g.rotation.y.toFixed(3) }] : []),
     ...enemies.filter(e => e.alive).map(e => ({ id: e.id, kind: e.kind, pos: e.pos.toArray().map(v => +v.toFixed(2)), yaw: +e.g.rotation.y.toFixed(3), hp: Math.ceil(e.hp), hp_max: e.maxHp, action: e.act?.kind || e.state || null, aggro: e.aggro ? { ...e.aggro } : null, target: e.targetWho || 'player' }))] });
-  window.__floor003game = { showLoadout: () => showLoadout(), colliders: () => [...grid.values()].flat(), camera,  renderer, G, P, setWeapon, toggleView, WPN, get boss() { return boss; }, enemies, beginStage, chooseFaction, placePlayer, snapshot, buildSave, tier: () => tierName, FX, die };
+  window.__floor003game = { creatures: () => G.creatures, showLoadout: () => showLoadout(), colliders: () => [...grid.values()].flat(), camera,  renderer, G, P, setWeapon, toggleView, WPN, get boss() { return boss; }, enemies, beginStage, chooseFaction, placePlayer, snapshot, buildSave, tier: () => tierName, FX, BFX, die };
   (async () => {
     loadedSave = await dbGet('saves', SAVE_KEY);
     if (autostart) { const n = Number(autostart) || 1; if (n >= 2) G.faction = 'dark'; beginStage(n, n === 1); if (n === 2) placePlayer(CLEARING.x + 2, CLEARING.z - 20, 0); return; }

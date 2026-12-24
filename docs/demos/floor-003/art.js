@@ -11,6 +11,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'; // r180+：RGBELoader 已更名
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { buildAutoSkinnedHumanoid } from '../../shared/models/rig-loader.js?v=1'; // 全塔共用 GLB 自動綁骨（S03）
 
 const PERLIN = new ImprovedNoise();
 let seed = 7331; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -23,11 +24,16 @@ export const uWind = { value: new THREE.Vector2(0, 0.6) }; // 全域風場 uGlob
 let fogPatched = false;
 // F003 recipe — 劍氣撥霧：xz 圓心、半徑、強度 (w)。由 game.js 在揮劍/撥霧時寫入，20 s 後回聚。
 export const fogHole = { value: new THREE.Vector4(0, 0, 0, 0) };
+// 霧的方向性散射：朝太陽看偏暖偏亮、背光與低處偏冷綠；w＝強度（大廳為 0）
+export const SUN_DIR = new THREE.Vector3(-42, 62, 34).normalize();
+export const fogSun = { value: new THREE.Vector4(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z, 0) };
 export function installHeightFog() {
   if (fogPatched) return; fogPatched = true;
   // 每個材質（含未打補丁者）都拿到同一個 fogHole uniform；未提供者預設為 0 = 無洞。
-  THREE.Material.prototype.onBeforeCompile = function (sh) { sh.uniforms.fogHole = fogHole; };
+  THREE.Material.prototype.onBeforeCompile = function (sh) { sh.uniforms.fogHole = fogHole; sh.uniforms.fogSun = fogSun; };
   const C = THREE.ShaderChunk;
+  // Sprite 的頂點著色器沒有 transformed；補一個中心點，否則命中閃光 Sprite 會編譯失敗而不顯示
+  THREE.ShaderLib.sprite.vertexShader = THREE.ShaderLib.sprite.vertexShader.replace('#include <fog_vertex>', 'vec3 transformed = vec3( 0.0 );\n#include <fog_vertex>');
   C.fog_pars_vertex = C.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;\n varying vec3 vFogWorld;');
   C.fog_vertex = C.fog_vertex.replace('vFogDepth = - mvPosition.z;', `vFogDepth = - mvPosition.z;
     vec4 fogWP = vec4( transformed, 1.0 );
@@ -38,6 +44,7 @@ export function installHeightFog() {
   C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', `varying float vFogDepth;
   varying vec3 vFogWorld;
   uniform vec4 fogHole;
+  uniform vec4 fogSun;
   float fogHash( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
   float fogNoise( vec3 x ) { vec3 i = floor( x ); vec3 f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
     return mix( mix( mix( fogHash( i ), fogHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( fogHash( i + vec3( 0, 1, 0 ) ), fogHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
@@ -65,7 +72,15 @@ export function installHeightFog() {
     #else
       float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
     #endif
-    gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+    #ifdef FOG_ADD
+      gl_FragColor.rgb *= 1.0 - fogFactor; // 加法混合的光（螢火、光柱、光暈）在霧裡只會變暗，不會把霧色再加一次
+    #else
+      vec3 fogDir = normalize( vFogWorld - cameraPosition );
+      float fogS = max( dot( fogDir, fogSun.xyz ), 0.0 );
+      vec3 fogCol = fogColor * mix( vec3( 1.0 ), mix( vec3( 0.60, 0.72, 0.66 ), vec3( 1.02, 1.03, 0.98 ), smoothstep( -0.25, 0.55, fogDir.y ) ), fogSun.w );
+      fogCol += vec3( 0.62, 0.47, 0.25 ) * ( 0.45 * pow( fogS, 2.5 ) + 0.55 * pow( fogS, 10.0 ) ) * fogSun.w;
+      gl_FragColor.rgb = mix( gl_FragColor.rgb, fogCol, fogFactor );
+    #endif
   #endif`;
 }
 
@@ -76,13 +91,17 @@ const NOISE_GLSL = `
     return mix( mix( mix( mHash( i ), mHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( mHash( i + vec3( 0, 1, 0 ) ), mHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
                 mix( mix( mHash( i + vec3( 0, 0, 1 ) ), mHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( mHash( i + vec3( 0, 1, 1 ) ), mHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
   float mFbm( vec3 p ) { return 0.55 * mNoise( p ) + 0.3 * mNoise( p * 2.1 ) + 0.15 * mNoise( p * 4.3 ); }`;
+export const fogAdd = (mat) => { mat.defines = { ...(mat.defines || {}), FOG_ADD: '' }; return mat; };
+// 去背貼圖的邊緣在縮小取樣時會混到透明黑，除回 alpha 還原葉色
+const unbleed = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb /= max( diffuseColor.a, 0.25 );'); };
+const upLit = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize( vNormal );'); }; // 葉片兩面同光：背面不翻轉法線，否則半數草叢會全黑
 export function patchMat(mat, key, patches) {
-  mat.onBeforeCompile = (sh) => { sh.uniforms.fogHole = fogHole; for (const p of patches) p(sh, mat); };
+  mat.onBeforeCompile = (sh) => { sh.uniforms.fogHole = fogHole; sh.uniforms.fogSun = fogSun; for (const p of patches) p(sh, mat); };
   mat.customProgramCacheKey = () => key;
   return mat;
 }
 const PATCH = {
-  moss: ({ amount = 1, color = 0x5b7a37, low = 1.6, streak = 0.55 } = {}) => (sh, mat) => {
+  moss: ({ amount = 1, color = 0x66713f, low = 1.6, streak = 0.55 } = {}) => (sh, mat) => {
     mat.userData.moss = mat.userData.moss || { value: amount };
     sh.uniforms.uMoss = mat.userData.moss; sh.uniforms.uMossCol = { value: new THREE.Color(color) };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMWP; varying vec3 vMWN;')
@@ -144,12 +163,17 @@ const softShaft = (sh) => {
       float sEdge = abs( dot( normalize( vSN ), normalize( vSV ) ) );
       diffuseColor.a *= smoothstep( 0.05, 0.6, sEdge ) * smoothstep( 2.0, 9.0, length( vSV ) );`);
 };
-const windify = (mat, opts = {}) => patchMat(mat, 'wind_' + (opts.key || 'w'), [PATCH.wind(opts)]);
+// 霧團 sprite 貼地淡出：依世界高度淡掉下緣，避免切進地面出現水平硬邊
+export const softGround = (mat, key) => patchMat(mat, 'mist_' + key, [(sh) => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPY;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vPY = position.y;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPY;').replace('#include <map_particle_fragment>', `#include <map_particle_fragment>\n diffuseColor.a *= smoothstep( 0.0, ${(mat.size * 0.3).toFixed(2)}, vPY + ( 0.5 - gl_PointCoord.y ) * ${mat.size.toFixed(1)} );`);
+}]);
+const windify = (mat, opts = {}) => patchMat(mat, 'wind_' + (opts.key || 'w'), [PATCH.wind(opts), unbleed, ...(opts.up ? [upLit] : [])]);
 
 // ------------------------------------------------------------------ canvas textures
 function grassCanvas() { return canvas(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); let gs = 303; const r = () => ((gs = (gs * 16807) % 2147483647) - 1) / 2147483646;
   for (let i = 0; i < 26; i++) { const x0 = 6 + r() * (w - 12), lean = (r() - 0.5) * 34, tall = h * (0.45 + r() * 0.55), wd = 2.5 + r() * 3.5, c = 70 + r() * 60;
-    const gr = g.createLinearGradient(0, h, 0, h - tall); gr.addColorStop(0, `rgb(${c * 0.45 | 0},${c * 0.62 | 0},${c * 0.3 | 0})`); gr.addColorStop(1, `rgb(${c * 1.05 | 0},${c * 1.25 | 0},${c * 0.7 | 0})`);
+    const gr = g.createLinearGradient(0, h, 0, h - tall); gr.addColorStop(0, `rgb(${c * 0.85 | 0},${c * 0.98 | 0},${c * 0.6 | 0})`); gr.addColorStop(1, `rgb(${c * 1.05 | 0},${c * 1.25 | 0},${c * 0.7 | 0})`);
     g.fillStyle = gr; g.beginPath(); g.moveTo(x0 - wd, h); g.quadraticCurveTo(x0 + lean * 0.3, h - tall * 0.6, x0 + lean, h - tall); g.quadraticCurveTo(x0 + lean * 0.3 + wd * 0.4, h - tall * 0.6, x0 + wd, h); g.fill(); } }); }
 function canvas(w, h, paint) { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d', { willReadFrequently: true }), w, h); return c; }
 export function tex(c, rep = [1, 1], srgb = true) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
@@ -204,14 +228,15 @@ const strandCanvas = () => canvas(64, 256, (g, w, h) => {
   for (let i = 0; i < 46; i++) { const x = 6 + rnd() * (w - 12), len = h * (0.35 + rnd() * 0.65); g.strokeStyle = `rgba(${110 + rnd() * 40},${128 + rnd() * 40},${82 + rnd() * 30},${0.6 + rnd() * 0.4})`; g.lineWidth = 1 + rnd() * 2.2; g.beginPath(); g.moveTo(x, 0); let cx = x; for (let y = 0; y < len; y += 8) { cx += (rnd() - 0.5) * 3; g.lineTo(cx, y); } g.stroke(); }
 });
 const fernCanvas = () => canvas(128, 256, (g, w, h) => {
-  g.strokeStyle = '#3f5b2c'; g.lineWidth = 3; g.beginPath(); g.moveTo(w / 2, h); g.quadraticCurveTo(w / 2 + 6, h / 2, w / 2 - 4, 6); g.stroke();
-  for (let y = 14; y < h - 10; y += 7) { const k = Math.sin((y / h) * Math.PI) * (0.6 + 0.4 * (1 - y / h)); const L = 54 * k; for (const s of [-1, 1]) { g.fillStyle = `hsl(${95 + rnd() * 18},${38 + rnd() * 14}%,${24 + rnd() * 12}%)`; g.beginPath(); g.ellipse(w / 2 + s * L / 2, y, L / 2, 3.2, s * 0.35, 0, 6.283); g.fill(); } }
+  g.strokeStyle = '#6d7f4c'; g.lineWidth = 3; g.beginPath(); g.moveTo(w / 2, h); g.lineTo(w / 2, 6); g.stroke();
+  for (let y = 12; y < h - 26; y += 9) { const v = y / h, L = 62 * Math.min(1, v * 1.7) * (v > 0.72 ? 1 - (v - 0.72) * 2.2 : 1); // 羽狀複葉：每側小葉獨立、尖端收束
+    for (const sd of [-1, 1]) { g.fillStyle = `hsl(${84 + rnd() * 20},${24 + rnd() * 12}%,${34 + rnd() * 14}%)`; g.beginPath(); g.moveTo(w / 2, y + 4); g.quadraticCurveTo(w / 2 + sd * L * 0.5, y - 6, w / 2 + sd * L, y - 9); g.quadraticCurveTo(w / 2 + sd * L * 0.5, y + 3, w / 2, y + 8); g.fill(); } }
 });
 const groundCanvas = () => canvas(512, 512, (g, w, h) => {
   const img = g.createImageData(w, h), d = img.data;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const n = PERLIN.noise(x * 0.02, y * 0.02, 0.5) * 0.5 + PERLIN.noise(x * 0.08, y * 0.08, 2) * 0.3; const i = (y * w + x) * 4; d[i] = 58 + n * 30; d[i + 1] = 62 + n * 30; d[i + 2] = 42 + n * 18; d[i + 3] = 255; }
   g.putImageData(img, 0, 0);
-  for (let i = 0; i < 6500; i++) { const r = rnd(); g.fillStyle = r < 0.4 ? `rgba(${92 + rnd() * 36},${74 + rnd() * 24},${48 + rnd() * 16},0.6)` : r < 0.75 ? `rgba(${60 + rnd() * 30},${88 + rnd() * 40},${42 + rnd() * 20},0.6)` : `rgba(${28 + rnd() * 20},${30 + rnd() * 18},${22 + rnd() * 12},0.55)`; g.save(); g.translate(rnd() * w, rnd() * h); g.rotate(rnd() * 6.3); g.beginPath(); g.ellipse(0, 0, 2 + rnd() * 6, 1 + rnd() * 3, 0, 0, 6.283); g.fill(); g.restore(); }
+  for (let i = 0; i < 6500; i++) { const r = rnd(); g.fillStyle = r < 0.4 ? `rgba(${92 + rnd() * 36},${74 + rnd() * 24},${50 + rnd() * 16},0.34)` : r < 0.75 ? `rgba(${66 + rnd() * 24},${78 + rnd() * 26},${48 + rnd() * 16},0.34)` : `rgba(${28 + rnd() * 20},${30 + rnd() * 18},${24 + rnd() * 12},0.4)`; g.save(); g.translate(rnd() * w, rnd() * h); g.rotate(rnd() * 6.3); g.beginPath(); g.ellipse(0, 0, 2 + rnd() * 6, 1 + rnd() * 3, 0, 0, 6.283); g.fill(); g.restore(); }
 });
 const dirtCanvas = () => canvas(256, 512, (g, w, h) => {
   const img = g.createImageData(w, h), d = img.data;
@@ -220,6 +245,11 @@ const dirtCanvas = () => canvas(256, 512, (g, w, h) => {
 });
 export const softDotTex = () => tex(canvas(64, 64, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); }));
 export const shaftTex = () => tex(canvas(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#000'); gr.addColorStop(0.25, '#888'); gr.addColorStop(0.85, '#fff'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }), [1, 1], false);
+const shingleCanvas = () => canvas(256, 128, (g, w, h) => { // 木瓦：錯縫三排
+  g.fillStyle = '#5a4a3c'; g.fillRect(0, 0, w, h);
+  for (let r = 0; r < 4; r++) for (let i = -1; i < 9; i++) { const c = 150 + rnd() * 80; g.fillStyle = `rgb(${c},${c * 0.92},${c * 0.82})`; g.fillRect(i * 32 + (r % 2) * 16 + 1.5, r * 32, 29, 29 + rnd() * 3); g.fillStyle = 'rgba(30,20,14,.35)'; g.fillRect(i * 32 + (r % 2) * 16 + 1.5, r * 32, 29, 4); }
+});
+const clothCanvas = () => canvas(64, 128, (g, w, h) => { g.fillStyle = '#e9e2d2'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(70,45,25,.5)'; g.fillRect(5, 0, 4, h); g.fillRect(w - 9, 0, 4, h); g.beginPath(); g.arc(w / 2, h * 0.42, 13, 0, 6.283); g.lineWidth = 5; g.strokeStyle = 'rgba(70,45,25,.6)'; g.stroke(); g.fillRect(w / 2 - 2, h * 0.42, 4, 34); });
 const patinaCanvas = () => canvas(128, 128, (g, w, h) => {
   const img = g.createImageData(w, h), d = img.data;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const n = PERLIN.noise(x * 0.07, y * 0.07, 9) * 0.5 + 0.5; const p = n > 0.55 ? (n - 0.55) * 2.2 : 0; const i = (y * w + x) * 4; d[i] = lerp(150, 90, p) * (0.8 + n * 0.3); d[i + 1] = lerp(112, 140, p) * (0.8 + n * 0.3); d[i + 2] = lerp(62, 112, p) * (0.8 + n * 0.3); d[i + 3] = 255; }
@@ -383,27 +413,32 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
   const bark = barkTextures([126, 106, 88]), barkDark = barkTextures([92, 80, 70]);
   const M = {
     bark: mossify(new THREE.MeshStandardMaterial({ ...bark, roughness: 0.93, normalScale: new THREE.Vector2(1.4, 1.4) }), { amount: 1, key: 'bark' }),
-    baobab: mossify(new THREE.MeshStandardMaterial({ map: bark.map.clone(), normalMap: bark.normalMap.clone(), color: 0xd8c0aa, roughness: 0.9, normalScale: new THREE.Vector2(1.6, 1.6) }), { amount: 0.75, low: 4.5, key: 'baobab' }),
+    baobab: mossify(new THREE.MeshStandardMaterial({ map: bark.map.clone(), normalMap: bark.normalMap.clone(), color: 0xf0c39a, roughness: 0.9, normalScale: new THREE.Vector2(1.6, 1.6) }), { amount: 0.75, low: 4.5, key: 'baobab' }),
     root: mossify(new THREE.MeshStandardMaterial({ ...barkDark, roughness: 0.95 }), { amount: 1.2, low: 2.2, key: 'root' }),
-    leaf: windify(new THREE.MeshStandardMaterial({ map: tex(leafCanvas()), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, color: 0xc4d1b0 }), { strength: 0.05, key: 'leaf' }),
+    leaf: windify(new THREE.MeshStandardMaterial({ map: tex(leafCanvas()), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, color: 0xc4d1b0 }), { strength: 0.05, key: 'leaf', up: true }),
     strand: windify(new THREE.MeshStandardMaterial({ map: tex(strandCanvas()), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 1 }), { strength: -0.12, key: 'strand' }),
-    fern: windify(new THREE.MeshStandardMaterial({ map: tex(fernCanvas()), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }), { strength: 0.16, key: 'fern' }),
-    grass: patchMat(new THREE.MeshStandardMaterial({ map: tex(grassCanvas()), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.95, color: 0xc2cca4 }), 'grass', [PATCH.wind({ strength: 0.32 }), (sh) => { sh.fragmentShader = sh.fragmentShader.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'); }]), // 草葉兩面同光（法線朝上）
+    fern: windify(new THREE.MeshStandardMaterial({ map: tex(fernCanvas()), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }), { strength: 0.16, key: 'fern', up: true }),
+    grass: patchMat(new THREE.MeshStandardMaterial({ map: tex(grassCanvas()), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.95, color: 0xc2cca4 }), 'grass', [PATCH.wind({ strength: 0.32 }), unbleed, upLit]), // 草葉兩面同光（法線朝上）
     ground: new THREE.MeshStandardMaterial({ map: tex(groundCanvas(), [170, 140]), roughness: 0.97 }),
     dirt: new THREE.MeshStandardMaterial({ map: tex(dirtCanvas(), [1, 1]), transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }),
-    wood: new THREE.MeshStandardMaterial({ ...pbr('oak_wood', [1, 1]), vertexColors: true, roughness: 0.82 }),
+    wood: new THREE.MeshStandardMaterial({ ...pbr('oak_wood', [1, 1]), color: new THREE.Color(1.7, 4.4, 5.8), vertexColors: true, roughness: 0.82 }), // 校掉木紋貼圖的偏紅
     stone: mossify(new THREE.MeshStandardMaterial({ ...pbr('castle_stone', [1, 1]), vertexColors: true, roughness: 0.9 }), { amount: 0.8, low: 0.8, key: 'stone' }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     bronze: new THREE.MeshStandardMaterial({ map: tex(patinaCanvas()), vertexColors: true, metalness: 0.85, roughness: 0.38 }),
-    shaft: patchMat(new THREE.MeshBasicMaterial({ color: 0xfff2d2, alphaMap: shaftTex(), transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 'shaftSoft', [softShaft]),
+    shaft: patchMat(fogAdd(new THREE.MeshBasicMaterial({ color: 0xffe6b4, alphaMap: shaftTex(), transparent: true, opacity: 0.075, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })), 'shaftSoft', [softShaft]),
     rock: mossify(new THREE.MeshStandardMaterial({ ...pbr('castle_stone', [0.6, 0.6]), color: 0xb8b4a8, roughness: 0.95 }), { amount: 1.1, low: 0.3, key: 'rock' }),
     tent: new THREE.MeshStandardMaterial({ color: 0x3b3350, roughness: 0.9, side: THREE.DoubleSide }),
+    roof: new THREE.MeshStandardMaterial({ map: tex(shingleCanvas(), [10, 1]), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }),
+    cloth: new THREE.MeshStandardMaterial({ map: tex(clothCanvas()), vertexColors: true, roughness: 1, side: THREE.DoubleSide }),
   };
-  const WOOD = new Batch(), STONE = new Batch(), GLOW = new Batch(), BAOBAB = new Batch(), ROOTS = new Batch(), BARK = new Batch(), TENT = new Batch(), SHAFT = new Batch();
+  const WOOD = new Batch(), STONE = new Batch(), GLOW = new Batch(), BAOBAB = new Batch(), ROOTS = new Batch(), BARK = new Batch(), TENT = new Batch(), SHAFT = new Batch(), ROOF = new Batch(), CLOTH = new Batch();
   const WIN = new THREE.Color(2.6, 1.55, 0.62), LAMP = new THREE.Color(3.2, 1.9, 0.75), ROPE = 0xc9b48c, DOOR = 0x6e5236;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), up = V(0, 1, 0);
   const at = (p, rotY = 0, s = 1) => new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(up, rotY), V(s, s, s));
   const TR = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+
+  // 天幕：純霧色的大球，讓背景跟著霧的方向性散射變化（取代單色背景）
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, depthWrite: false })); sky.renderOrder = -10; sky.frustumCulled = false; forest.add(sky);
 
   // ground + path ribbon
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(760, 620), M.ground); ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, 150); ground.receiveShadow = true; forest.add(ground);
@@ -428,23 +463,31 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
     BAOBAB.add(trunk, 0xffffff, B);
     addCollider({ x: b.x, z: b.z, r: maxRadius(trunk, 0.1, 3) * b.s + 0.2 });
     for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.283 + sd, reach = 24 + rnd() * 6;
-      const rp = [V(Math.cos(a) * 12, 9, Math.sin(a) * 12), V(Math.cos(a) * 16.5, 3.4, Math.sin(a) * 16.5), V(Math.cos(a + 0.08) * 20.5, 0.6, Math.sin(a + 0.08) * 20.5), V(Math.cos(a + 0.12) * reach, -0.6, Math.sin(a + 0.12) * reach)], rrf = (t) => 2.6 * (1 - t * 0.82) + 0.2;
+      const rp = [V(Math.cos(a - 0.1) * 13.6, 17 + (k % 3) * 2.5, Math.sin(a - 0.1) * 13.6), V(Math.cos(a - 0.04) * 14.8, 9.5, Math.sin(a - 0.04) * 14.8), V(Math.cos(a) * 17, 3.6, Math.sin(a) * 17), V(Math.cos(a + 0.08) * 20.5, 0.6, Math.sin(a + 0.08) * 20.5), V(Math.cos(a + 0.12) * reach, -0.6, Math.sin(a + 0.12) * reach)], rrf = (t) => 2.7 * Math.min(1, 0.25 + t * 2.6) * (1 - t * 0.8) + 0.2; // 板根從樹幹高處漸漸隆起
       ROOTS.add(organicTube(rp, rrf, { radial: 12, seg: 16, bump: 0.16, sd: sd + k, uRep: 2 }), 0xffffff, B); tubeColliders(rp, rrf, B, addCollider, { bump: 0.16, step: 1.2 }); }
     const crownTips = [], crownParts = [];
     for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.283 + sd; branchFan(V(Math.cos(a) * 3, 52, Math.sin(a) * 3), V(Math.cos(a), 1.1, Math.sin(a)), 22 + rnd() * 6, 2, 2.6, sd + k * 2, crownParts, crownTips); }
     for (const g of crownParts) BAOBAB.add(g, 0xffffff, B);
-    b.leafMats = []; for (const tp of crownTips) for (let k = 0; k < 3; k++) b.leafMats.push(new THREE.Matrix4().compose(V(b.x + (tp.x + (rnd() - 0.5) * 6) * b.s, (tp.y + (rnd() - 0.5) * 4) * b.s, b.z + (tp.z + (rnd() - 0.5) * 6) * b.s), q.setFromEuler(new THREE.Euler(rnd() * 0.6, rnd() * 6.28, rnd() * 0.6)), V(3.2, 2.4, 3.2)));
+    b.leafMats = []; for (const tp of crownTips) for (let k = 0; k < 9; k++) { const ls = 4.2 + rnd() * 3; b.leafMats.push(new THREE.Matrix4().compose(V(b.x + (tp.x + (rnd() - 0.5) * 13) * b.s, (tp.y + (rnd() - 0.4) * 7) * b.s, b.z + (tp.z + (rnd() - 0.5) * 13) * b.s), q.setFromEuler(new THREE.Euler(rnd() * 0.6, rnd() * 6.28, rnd() * 0.6)), V(ls, ls * 0.72, ls))); }
     const place = (y, a, off) => { const r = surf(y / 60, a) * b.s + off; return new THREE.Matrix4().compose(V(b.x + Math.cos(a) * r, y * b.s, b.z + Math.sin(a) * r), q.setFromAxisAngle(up, Math.PI / 2 - a), sc); };
-    for (let i = 0; i < 46; i++) { const y = 10 + rnd() * 38, a = rnd() * 6.283; GLOW.add(winArch, WIN, place(y, a, 0.12)); WOOD.add(frameArch, 0xffffff, place(y, a, 0.1)); }
+    for (let i = 0; i < 46; i++) { const y = 10 + rnd() * 38, a = rnd() * 6.283; GLOW.add(winArch, rnd() < 0.72 ? WIN : new THREE.Color(0.16, 0.1, 0.07), place(y, a, 0.42)); WOOD.add(frameArch, 0xffffff, place(y, a, 0.3)); } // 發光面要在木框前面，否則整扇窗被框蓋住
     for (let k = 0; k < 3; k++) { const a = Math.PI / 2 + (k - 1) * 0.55 + (bi === 1 ? 0.8 : bi === 2 ? -0.8 : 0); WOOD.add(doorArch, DOOR, place(0.05, a, 0.12)); }
     for (let k = 0; k < 7; k++) {
       const y = 12 + k * 5.4 + rnd() * 1.5, a0 = rnd() * 6.283, arc = 0.9 + rnd() * 0.9, r = prof(y / 60) * b.s;
       WOOD.add(new THREE.CylinderGeometry(r + 2.5, r + 2.5, 0.32, 24, 1, false, a0, arc), 0xffffff, TR(b.x, y * b.s, b.z));
-      const railG = new THREE.TorusGeometry(r + 2.38, 0.06, 4, 28, arc); railG.rotateX(Math.PI / 2); railG.rotateY(-a0);
+      const railG = new THREE.TorusGeometry(r + 2.38, 0.06, 4, 28, arc); railG.rotateX(-Math.PI / 2); railG.rotateY(a0 - Math.PI / 2);
       WOOD.add(railG, 0xffffff, TR(b.x, y * b.s + 1.05, b.z));
-      for (let s = 0; s <= 6; s++) { const a = a0 + (s / 6) * arc; WOOD.add(new THREE.BoxGeometry(0.12, 1.1, 0.12), 0xffffff, TR(b.x + Math.cos(a) * (r + 2.38), y * b.s + 0.55, b.z + Math.sin(a) * (r + 2.38))); }
-      for (let s = 0; s <= 2; s++) { const a = a0 + (s / 2) * arc; WOOD.add(organicTube([V(b.x + Math.cos(a) * (r - 0.2), y * b.s - 2.6, b.z + Math.sin(a) * (r - 0.2)), V(b.x + Math.cos(a) * (r + 2.2), y * b.s - 0.2, b.z + Math.sin(a) * (r + 2.2))], 0.13, { radial: 5, seg: 2, bump: 0 })); }
-      const am = a0 + arc / 2; lanternPos.push(V(b.x + Math.cos(am) * (r + 2.2), y * b.s + 1.9, b.z + Math.sin(am) * (r + 2.2)));
+      for (let s = 0; s <= 6; s++) { const a = Math.PI / 2 - (a0 + (s / 6) * arc); WOOD.add(new THREE.BoxGeometry(0.12, 1.1, 0.12), 0xffffff, TR(b.x + Math.cos(a) * (r + 2.38), y * b.s + 0.55, b.z + Math.sin(a) * (r + 2.38))); }
+      for (let s = 0; s <= 2; s++) { const a = Math.PI / 2 - (a0 + (s / 2) * arc); WOOD.add(organicTube([V(b.x + Math.cos(a) * (r - 0.2), y * b.s - 2.6, b.z + Math.sin(a) * (r - 0.2)), V(b.x + Math.cos(a) * (r + 2.2), y * b.s - 0.2, b.z + Math.sin(a) * (r + 2.2))], 0.13, { radial: 5, seg: 2, bump: 0 })); }
+      { // 每層木廊加木瓦屋簷、門與布幔（插圖 01 的層層樹屋）
+        const span = arc * 0.72, s0 = a0 + (arc - span) / 2, ry = y * b.s + 3.1;
+        const roof = new THREE.CylinderGeometry(r + 0.1, r + 2.9, 1.5, 18, 3, true, s0, span); { const rp = roof.attributes.position; for (let i = 0; i < rp.count; i++) rp.setY(i, rp.getY(i) + Math.sin(rp.getX(i) * 5 + rp.getZ(i) * 3) * 0.05); }
+        ROOF.add(roof, k % 2 ? 0xa5633f : 0x8f6a45, TR(b.x, ry + 0.7, b.z));
+        for (let e = 0; e <= 3; e++) { const a = Math.PI / 2 - (s0 + (e / 3) * span); WOOD.add(new THREE.CylinderGeometry(0.09, 0.11, 3.1, 6), 0xb08a62, TR(b.x + Math.cos(a) * (r + 2.3), y * b.s + 1.55, b.z + Math.sin(a) * (r + 2.3))); }
+        const ac = Math.PI / 2 - (s0 + span / 2); WOOD.add(doorArch, DOOR, place(y + 0.2, ac, 0.16)); GLOW.add(winArch, WIN, place(y + 0.9, ac + 0.16, 0.16)); GLOW.add(winArch, WIN, place(y + 0.9, ac - 0.16, 0.16));
+        const cl = new THREE.PlaneGeometry(1.1, 2.4); CLOTH.add(cl, [0xb0503c, 0x4f7a6a, 0xc79a4b][k % 3], new THREE.Matrix4().compose(V(b.x + Math.cos(ac + 0.3) * (r + 2.55), y * b.s - 1.3, b.z + Math.sin(ac + 0.3) * (r + 2.55)), q.setFromAxisAngle(up, Math.PI / 2 - ac - 0.3), sc));
+      }
+      const am = Math.PI / 2 - (a0 + arc / 2); lanternPos.push(V(b.x + Math.cos(am) * (r + 2.2), y * b.s + 1.9, b.z + Math.sin(am) * (r + 2.2)));
     }
     for (let k = 0; k < 64; k++) { const a = Math.PI * 0.12 + (k / 64) * Math.PI * 0.76 + (bi === 1 ? 0.6 : bi === 2 ? -0.6 : 0), r = 26.5 * b.s + (rnd() - 0.5) * 0.3; STONE.add(new THREE.BoxGeometry(1.5 + rnd() * 0.6, 0.55 + rnd() * 0.2, 0.9), 0xffffff, at(V(b.x + Math.cos(a) * r, 0.28, b.z + Math.sin(a) * r), Math.PI / 2 - a)); if (k % 3 === 0) STONE.add(new THREE.BoxGeometry(1.4, 0.5, 0.85), 0xe8e2d8, at(V(b.x + Math.cos(a) * r, 0.82, b.z + Math.sin(a) * r), Math.PI / 2 - a)); }
     const pl = new THREE.PointLight(0xffa858, 22, 34, 2); pl.position.set(b.x, 3.2, b.z + 19.8 * b.s); forest.add(pl); lanternLights.push(pl);
@@ -460,8 +503,22 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
     for (let k = 1; k <= 2; k++) lanternPos.push(cp(k / 3, -1.4, 0));
     for (const [T, p] of [[A, pa], [Bt, pb]]) { const d = new THREE.Object3D(); d.position.copy(p).add(V(0, -0.15, 0)); d.lookAt(T.x, d.position.y, T.z); d.updateMatrix(); WOOD.add(new THREE.BoxGeometry(3.4, 0.3, 3.4), 0xffffff, d.matrix); }
   }
-  for (const p of lanternPos) { GLOW.add(new THREE.BoxGeometry(0.34, 0.46, 0.34), LAMP, TR(p.x, p.y, p.z)); WOOD.add(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 4), ROPE, TR(p.x, p.y + 0.65, p.z)); }
+  const hangLanterns = () => { for (const p of lanternPos) { GLOW.add(new THREE.BoxGeometry(0.34, 0.46, 0.34), LAMP, TR(p.x, p.y, p.z)); WOOD.add(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 4), ROPE, TR(p.x, p.y + 0.65, p.z)); }
+    const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(lanternPos.flatMap(p => [p.x, p.y, p.z]), 3)); // 霧中光暈
+    forest.add(new THREE.Points(hg, fogAdd(new THREE.PointsMaterial({ map: softDotTex(), color: new THREE.Color(0.85, 0.46, 0.16), size: 4.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })))); };
   if (!perf) lanternPos.filter((_, i) => i % 6 === 0).slice(0, 3).forEach(p => { const l = new THREE.PointLight(0xffb26a, 7, 14, 2); l.position.copy(p).add(V(0, -0.3, 0)); forest.add(l); lanternLights.push(l); });
+  // 樹根廣場：路燈、攤位、貨箱與木桶
+  const onPath = (z) => pathX(z);
+  for (const [z, sd] of [[-72, 1], [-64, -1], [-54, 1], [-44, -1], [-34, 1], [-24, -1], [-13, 1], [-2, -1]]) { const x = onPath(z) + sd * 3.4; // 進森林前的最後幾盞燈
+    WOOD.add(new THREE.CylinderGeometry(0.09, 0.13, 3.2, 7), 0x9a7a58, TR(x, 1.6, z)); WOOD.add(new THREE.BoxGeometry(0.95, 0.1, 0.1), 0x9a7a58, TR(x - sd * 0.4, 3.1, z)); lanternPos.push(V(x - sd * 0.78, 2.4, z)); addCollider({ x, z, r: 0.22, h: 3 }); }
+  for (const [x, z, ry, col] of [[-13, -76, 0.7, 0xb0503c], [13.5, -75, -0.7, 0x4f7a6a], [-17, -64, 1.2, 0xc79a4b], [18, -63, -1.2, 0xb0503c]]) { const M0 = at(V(x, 0, z), ry), L = (g, c, X, Y, Z, B0 = WOOD) => B0.add(g, c, M0.clone().multiply(TR(X, Y, Z)));
+    L(new THREE.BoxGeometry(3.6, 0.12, 1.3), 0xc09a6c, 0, 1.0, 0); L(new THREE.BoxGeometry(3.5, 0.9, 0.08), 0x9a7650, 0, 0.5, 0.6);
+    for (const px of [-1.75, 1.75]) for (const pz of [-0.9, 0.75]) L(new THREE.CylinderGeometry(0.06, 0.07, pz < 0 ? 2.9 : 2.5, 6), 0xa07f58, px, pz < 0 ? 1.45 : 1.25, pz);
+    const aw = new THREE.PlaneGeometry(4.1, 2.2, 8, 1); aw.rotateX(-Math.PI / 2 + 0.22); L(aw, col, 0, 2.72, 0, ROOF);
+    for (let i = 0; i < 7; i++) L(new THREE.SphereGeometry(0.13 + rnd() * 0.06, 7, 5), [0xb5482f, 0xd0a04a, 0x7c9a4c][i % 3], -1.4 + i * 0.46, 1.16, (rnd() - 0.5) * 0.7);
+    L(new THREE.BoxGeometry(0.8, 0.7, 0.8), 0xb28d61, 2.5, 0.35, 0.2); L(new THREE.CylinderGeometry(0.36, 0.33, 0.95, 12), 0x8f6b47, -2.5, 0.48, 0.1);
+    lanternPos.push(V(x, 2.35, z)); addCollider({ x, z, r: 1.9, h: 2.5 }); }
+  hangLanterns();
   // teleport gate (轉移門)
   const gate = { pos: V(0, 0, -80) };
   STONE.add(new THREE.CylinderGeometry(4.2, 4.6, 0.6, 32), 0xffffff, TR(0, 0.3, -80));
@@ -485,6 +542,9 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
       if (rnd() < 0.35 && Math.abs(x - pathX(z)) < 70) { const sp = p.clone(); sp.y -= 0.4; strandMats.push(new THREE.Matrix4().compose(sp, new THREE.Quaternion().setFromAxisAngle(up, rnd() * 6.28), V(1, 1.4 + rnd() * 1.6, 1))); } }
     addCollider({ x, z, r: variants[vi].trunkR * s + 0.12, kind: 'tree' }); placed++;
   }
+  for (let i = 0; i < (perf ? 70 : 120); i++) { const a = Math.PI + 0.1 + rnd() * (Math.PI - 0.2) , r = 88 + rnd() * 75, x = Math.cos(a) * r * 1.15, z = -128 + Math.sin(a) * r, s = 1 + rnd() * 0.8; // 樹城背後的林牆
+    const tm = new THREE.Matrix4().compose(V(x, 0, z), q.setFromAxisAngle(up, rnd() * 6.283), V(s, s * 1.15, s)); allTrunks.push(tm); trunkMats[i % 3].push(tm);
+    for (const tp of variants[i % 3].tips) { if (rnd() < 0.3) continue; const k = 3.6 + rnd() * 2; leafMats.push(new THREE.Matrix4().compose(tp.clone().applyMatrix4(tm), new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.7, rnd() * 6.28, (rnd() - 0.5) * 0.7)), V(k, k * 0.75, k))); } }
   for (const b of baobabs) leafMats.push(...b.leafMats);
   const leafGeo = merge([0, 1, 2].map(k => { const p = new THREE.PlaneGeometry(2, 2); p.rotateY(k * Math.PI / 3); p.rotateX((k - 1) * 0.35); return p; }));
   { // F003 recipe — 球面樹冠法線：卡片法線改指向樹冠球心外側，光照像一團葉球而非一片片紙
@@ -517,12 +577,12 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
   });
   // ground cover — F003 recipe：風吹草叢（instanced，沿小徑兩側，受 uWind 推動）
   const grassMats = [];
-  for (let i = 0; i < (perf ? 1600 : 3600); i++) { const z = -16 + rnd() * 400, side = rnd() < 0.5 ? -1 : 1, x = pathX(z) + side * (2.2 + Math.pow(rnd(), 1.3) * 16), s = 0.55 + rnd() * 0.6;
+  for (let i = 0; i < (perf ? 1600 : 3600); i++) { const z = -82 + rnd() * 466, side = rnd() < 0.5 ? -1 : 1, x = pathX(z) + side * (2.2 + Math.pow(rnd(), 1.3) * 16), s = 0.55 + rnd() * 0.6;
     if (Math.hypot(x - CLEARING.x, z - CLEARING.z) < 6) continue; grassMats.push(new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(up, rnd() * 6.28), V(s, s * (0.8 + rnd() * 0.6), s))); }
   const blade = new THREE.PlaneGeometry(0.9, 0.75, 1, 3); blade.translate(0, 0.375, 0); { const p = blade.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setZ(i, y * y * 0.25); } }
   const grassGeo = merge([0, 1, 2].map(k => { const b = blade.clone(); b.rotateY(k * Math.PI / 3); return b; }));
   { const p = grassGeo.attributes.position, n = grassGeo.attributes.normal; for (let i = 0; i < p.count; i++) n.setXYZ(i, 0, 1, 0); n.needsUpdate = true; }
-  for (let i = 0; i < (perf ? 1100 : 2200); i++) { const z = -20 + rnd() * 410, x = pathX(z) + (rnd() < 0.5 ? -1 : 1) * (3.6 + Math.pow(rnd(), 1.6) * 30), s = 0.38 + rnd() * 0.5; fernMats.push(new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(up, rnd() * 6.28), V(s, s, s))); }
+  for (let i = 0; i < (perf ? 1100 : 2200); i++) { const z = -30 + rnd() * 420, x = pathX(z) + (rnd() < 0.5 ? -1 : 1) * (3.6 + Math.pow(rnd(), 1.6) * 30), s = 0.38 + rnd() * 0.5; fernMats.push(new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(up, rnd() * 6.28), V(s, s, s))); }
   const frond = new THREE.PlaneGeometry(0.42, 1.25, 1, 3); frond.translate(0, 0.62, 0); { const p = frond.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setZ(i, y * y * 0.35); } }
   const fernGeo = merge([0, 1, 2, 3, 4, 5].map(k => { const f = frond.clone(); f.rotateX(-0.55); f.rotateY((k / 6) * 6.283); return f; }));
   const rockGeo = new THREE.IcosahedronGeometry(1, 3); { const p = rockGeo.attributes.position; for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)); v.multiplyScalar(1 + PERLIN.noise(v.x * 1.7, v.y * 1.7, v.z * 1.7) * 0.35); v.y = Math.max(v.y, -0.3) * 0.62; p.setXYZ(i, v.x, v.y, v.z); } rockGeo.computeVertexNormals(); }
@@ -530,11 +590,12 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
   for (let i = 0; i < 22; i++) { const z = 20 + rnd() * 360, x = pathX(z) + (rnd() < 0.5 ? -1 : 1) * (6 + rnd() * 22), L = 5 + rnd() * 6; const lp = [V(-L / 2, 0.45, 0), V(0, 0.55, 0.2), V(L / 2, 0.4, 0)], lrf = (t) => 0.5 - t * 0.12, LM = at(V(x, 0, z), rnd() * 6.28); ROOTS.add(organicTube(lp, lrf, { radial: 10, seg: 8, sd: i }), 0xffffff, LM); tubeColliders(lp, lrf, LM, addCollider, { bump: 0.12, step: 0.9 }); }
   // shafts, tents
   const shaftGeo = new THREE.CylinderGeometry(1.0, 4.4, 36, 14, 1, true); shaftGeo.translate(0, 18, 0);
-  for (let i = 0; i < 18; i++) { const z = 6 + i * 22 + rnd() * 10, x = pathX(z) + (rnd() - 0.5) * 22; SHAFT.add(shaftGeo, 0xffffff, new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0, 0.15)), sc)); }
+  const shaftQ = new THREE.Quaternion().setFromUnitVectors(up, SUN_DIR.clone().lerp(up, 0.35).normalize()); // 光柱對齊太陽方向
+  for (let i = 0; i < 26; i++) { const z = 6 + i * 15 + rnd() * 10, x = pathX(z) + (rnd() - 0.5) * 22; SHAFT.add(shaftGeo, 0xffffff, new THREE.Matrix4().compose(V(x, 0, z), shaftQ, sc)); }
   for (let k = 0; k < 3; k++) { const a = 2.4 + k * 0.5, x = CLEARING.x + Math.cos(a) * 27, z = CLEARING.z + Math.sin(a) * 27; TENT.add(new THREE.ConeGeometry(2.6, 3.4, 8, 1, true), 0xffffff, TR(x, 1.7, z)); GLOW.add(new THREE.SphereGeometry(0.16, 8, 6), new THREE.Color(1.2, 1.4, 3.0), TR(x + 2.2, 1.6, z)); }
   // build static batches: one draw call per material
   const add = (mesh) => { if (mesh) forest.add(mesh); return mesh; };
-  add(BAOBAB.build(M.baobab)); add(ROOTS.build(M.root)); add(BARK.build(M.bark)); add(WOOD.build(M.wood)); add(STONE.build(M.stone)); add(GLOW.build(M.glow, { cast: false })); add(TENT.build(M.tent)); add(SHAFT.build(M.shaft, { cast: false, receive: false }));
+  add(BAOBAB.build(M.baobab)); add(ROOTS.build(M.root)); add(BARK.build(M.bark)); add(WOOD.build(M.wood)); add(STONE.build(M.stone)); add(GLOW.build(M.glow, { cast: false })); add(TENT.build(M.tent)); add(ROOF.build(M.roof)); add(CLOTH.build(M.cloth, { cast: false })); add(SHAFT.build(M.shaft, { cast: false, receive: false }));
   // culled instance sets
   const strandGeo = (() => { const a = new THREE.PlaneGeometry(0.9, 3.2); a.translate(0, -1.6, 0); const b = a.clone(); b.rotateY(Math.PI / 2); return merge([a, b]); })();
   const C = {
@@ -560,11 +621,11 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
   const dot = softDotTex();
   const ffN = 300, ffGeo = new THREE.BufferGeometry(), ffPos = new Float32Array(ffN * 3); for (let i = 0; i < ffN; i++) { const z = rnd() * 390; ffPos.set([pathX(z) + (rnd() - 0.5) * 60, 0.6 + rnd() * 3.5, z], i * 3); }
   ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
-  forest.add(new THREE.Points(ffGeo, new THREE.PointsMaterial({ map: dot, color: new THREE.Color(1.6, 2.3, 0.8), size: 0.32, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })));
+  forest.add(new THREE.Points(ffGeo, fogAdd(new THREE.PointsMaterial({ map: dot, color: new THREE.Color(1.6, 2.3, 0.8), size: 0.32, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }))));
   const mistN = perf ? 600 : 1000, mistGeo = new THREE.BufferGeometry(), mistPos = new Float32Array(mistN * 3);
   for (let i = 0; i < mistN; i++) mistPos.set([(rnd() - 0.5) * 120, 0.3 + Math.pow(rnd(), 2) * 6, (rnd() - 0.5) * 120], i * 3);
   mistGeo.setAttribute('position', new THREE.BufferAttribute(mistPos, 3));
-  const mistMat = new THREE.PointsMaterial({ map: dot, color: 0xe9eeea, size: 11, transparent: true, opacity: 0.26, depthWrite: false });
+  const mistMat = softGround(new THREE.PointsMaterial({ map: dot, color: 0xe9eeea, size: 11, transparent: true, opacity: 0.26, depthWrite: false }), 'forest');
   const mist = new THREE.Points(mistGeo, mistMat); forest.add(mist);
   const lfN = 240, lfGeo = new THREE.BufferGeometry(), lfPos = new Float32Array(lfN * 3); for (let i = 0; i < lfN; i++) lfPos.set([(rnd() - 0.5) * 70, rnd() * 18, (rnd() - 0.5) * 70], i * 3);
   lfGeo.setAttribute('position', new THREE.BufferAttribute(lfPos, 3));
@@ -586,7 +647,7 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
   const weather = { state: 'canopy_dappled' };
   function setWeather(state) { weather.state = state; rain.visible = state === 'drizzle_under_canopy'; M.dirt.roughness = rain.visible ? 0.35 : 0.9; M.ground.roughness = rain.visible ? 0.62 : 0.97; }
   function update(dt, now, player, vis) {
-    uTime.value = now;
+    uTime.value = now; sky.position.set(player.x, 0, player.z);
     cull(player.x, player.z, Math.max(50, Math.min(260, vis * 2.4 + 20)), now);
     mist.position.set(player.x, 0, player.z); mistMat.opacity = Math.min(0.42, Math.max(0.05, 0.42 - (vis - 15) * 0.0045));
     const wx = uWind.value.x, wz = uWind.value.y;
@@ -635,6 +696,7 @@ export function bakePose(mesh) {
   for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i); mesh.applyBoneTransform(i, v); v.applyMatrix4(mesh.matrixWorld); out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(out, 3));
   if (src.attributes.color) g.setAttribute('color', src.attributes.color.clone());
+  if (src.index) g.setIndex(src.index.clone());
   g.computeVertexNormals(); return g;
 }
 function charMaterial(opts = {}) {
@@ -811,6 +873,8 @@ export function makeHumanoid(preset = 'swordsman', { swordUrl = null } = {}) {
     swordBase(out) { return out.set(0, 0.2, 0).applyMatrix4(sword.matrixWorld); } };
 }
 export function animateHumanoid(h, speed, t, swing = 0, style = 0) {
+  if (h.glbRig) { const dt = Math.min(0.1, Math.max(0, t - (h._lt || t))); h._lt = t; h._wp += dt * (1.6 + speed * 1.15) * (speed > 0.15 ? 1 : 0);
+    h.glbRig.updatePose({ speed, walkPhase: h._wp, time: t, combatReady: true, attackType: swing > 0 ? (style === 3 ? 'parry' : style === 1 ? 'skill' : 'attack') : null, attackProg: swing }); return; }
   const w = Math.min(speed / 6, 1.3), ph = t * (5.5 + speed * 1.15), s = Math.sin(ph);
   h.legs[0].rotation.x = s * 0.62 * w; h.legs[1].rotation.x = -s * 0.62 * w;
   h.knees[0].rotation.x = Math.max(0, -Math.cos(ph)) * 0.95 * w + 0.05; h.knees[1].rotation.x = Math.max(0, Math.cos(ph)) * 0.95 * w + 0.05;
@@ -832,7 +896,88 @@ export function animateHumanoid(h, speed, t, swing = 0, style = 0) {
 }
 
 // ------------------------------------------------------------------ Coppice spider (插圖 02)
+// ------------------------------------------------------------------ 共用生物模型（ACL／docs/shared/models）
+// 來源：monster_armored_cave_spider、monster_dark_elf_swordswoman（CC BY-SA 4.0，作者待查）。
+// 本層只放減面版（models/README.md），載入失敗或尚未載入時回退原本的程序模型。
+const CREATURE_URLS = { spider: './models/spider_f003.glb', darkElf: './models/dark_elf_f003.glb' };
+export function setCreatureUrls(o) { Object.assign(CREATURE_URLS, o); }
+let spiderTpl = null, elfBuf = null, creaturesReady = null;
+const parseGlb = (buf) => new Promise((res, rej) => { const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder); L.parse(buf.slice(0), '', res, rej); });
+export function preloadCreatures() {
+  if (creaturesReady) return creaturesReady;
+  creaturesReady = Promise.all([
+    bufferFrom(CREATURE_URLS.spider).then(parseGlb).then(gl => { spiderTpl = buildSpiderTemplate(gl); }).catch(() => { }),
+    bufferFrom(CREATURE_URLS.darkElf).then(buf => { elfBuf = buf; }).catch(() => { }),
+  ]).then(() => ({ spider: !!spiderTpl, darkElf: !!elfBuf }));
+  return creaturesReady;
+}
+export const creatureStatus = () => ({ spider: !!spiderTpl, darkElf: !!elfBuf });
+// 靜態蜘蛛網格 → 自動切出 8 條腿並綁到髖骨，讓腿能交替擺動（原檔沒有骨架）
+const SPIDER_W = 4.6; // 與原程序蜘蛛的展腳寬度相同
+function buildSpiderTemplate(gl) {
+  let mesh = null; gl.scene.updateMatrixWorld(true); gl.scene.traverse(n => { if (n.isMesh && !mesh) mesh = n; });
+  const geo = mesh.geometry.clone();
+  // meshopt 量化後的屬性是正規化整數，先轉成 Float32，否則套用縮放時會被夾在 [-1,1]
+  for (const [k, at] of Object.entries(geo.attributes)) { if (at.array instanceof Float32Array && !at.isInterleavedBufferAttribute) continue;
+    const f = new Float32Array(at.count * at.itemSize); for (let i = 0; i < at.count; i++) for (let c = 0; c < at.itemSize; c++) f[i * at.itemSize + c] = at.getComponent(i, c);
+    geo.setAttribute(k, new THREE.BufferAttribute(f, at.itemSize)); }
+  geo.applyMatrix4(mesh.matrixWorld); geo.computeBoundingBox();
+  const b = geo.boundingBox, sz = b.getSize(V(0, 0, 0)), k = SPIDER_W / Math.max(sz.x, sz.z);
+  geo.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); geo.scale(k, k, k); geo.computeBoundingBox();
+  const bb = geo.boundingBox, W = bb.max.x - bb.min.x, D = bb.max.z - bb.min.z, H = bb.max.y;
+  const ex = W * 0.17, ez = D * 0.40, hipY = H * 0.5, p = geo.attributes.position, n = p.count;
+  const ell = (x, z) => Math.hypot(x / ex, z / ez);
+  // 8 條腿的方位：取遠端頂點的角度，做 1D 環狀 k-means
+  let cent = [0.35, 0.8, 1.25, 1.75].flatMap(a => [a, Math.PI - a]);
+  const far = []; for (let i = 0; i < n; i++) { const x = p.getX(i), z = p.getZ(i); if (ell(x, z) > 2.2) far.push(Math.atan2(z, x)); }
+  const ad = (a, c) => { let d = a - c; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+  for (let it = 0; it < 12; it++) { const sx = new Float64Array(8), sy = new Float64Array(8), cnt = new Float64Array(8);
+    for (const a of far) { let bi = 0, bd = 9; for (let j = 0; j < 8; j++) { const d = Math.abs(ad(a, cent[j])); if (d < bd) { bd = d; bi = j; } } sx[bi] += Math.cos(a); sy[bi] += Math.sin(a); cnt[bi]++; }
+    cent = cent.map((c, j) => cnt[j] ? Math.atan2(sy[j], sx[j]) : c); }
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) { const x = p.getX(i), z = p.getZ(i), e = ell(x, z), a = Math.atan2(z, x); let bi = 0, bd = 9; for (let j = 0; j < 8; j++) { const d = Math.abs(ad(a, cent[j])); if (d < bd) { bd = d; bi = j; } }
+    const t = Math.min(1, Math.max(0, (e - 0.95) / 0.45)), w = t * t * (3 - 2 * t); si[i * 4] = 2 + bi; si[i * 4 + 1] = 1; sw[i * 4] = w; sw[i * 4 + 1] = 1 - w; }
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  const hips = cent.map(a => ({ a, x: Math.cos(a) * ex * 1.02, z: Math.sin(a) * ez * 1.02 }));
+  return { geo, material: mesh.material, hips, hipY, H };
+}
+function spiderFromTemplate() {
+  const T = spiderTpl, bones = [], root = bone('root', null, 0, 0, 0, bones), body = bone('body', root, 0, T.hipY, 0, bones);
+  const legs = T.hips.map((h, j) => { const bn = bone('leg' + j, body, h.x, 0, h.z, bones); const dir = V(Math.cos(h.a), 0, Math.sin(h.a));
+    const side = h.x >= 0 ? 1 : -1, order = Math.round(((Math.sin(h.a) + 1) / 2) * 3); return { bn, axis: V(-dir.z, 0, dir.x), phase: (order % 2 ? Math.PI : 0) + (side > 0 ? 0 : Math.PI) }; });
+  // 骨架原點設在髖部：把幾何的綁定位置交給 bind()，頂點不必搬移
+  const U = charUniforms(), mat = patchMat(T.material.clone(), 'charglb', [PATCH.char(U)]);
+  const mesh = new THREE.SkinnedMesh(T.geo, mat); mesh.add(root); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones)); mesh.castShadow = true; mesh.frustumCulled = false;
+  const g = new THREE.Group(); g.add(mesh); const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), up = V(0, 1, 0);
+  return { g, body: mesh, U, glb: true,
+    animate(ph, speed) { const w = Math.min(1, speed / 3) * 0.9 + 0.1 * Math.min(1, speed);
+      for (const L of legs) { const s = Math.sin(ph + L.phase); qa.setFromAxisAngle(up, s * 0.22 * w); qb.setFromAxisAngle(L.axis, -Math.max(0, Math.cos(ph + L.phase)) * 0.22 * w); L.bn.quaternion.copy(qa).multiply(qb); }
+      body.position.y = T.hipY + Math.abs(Math.sin(ph * 2)) * 0.05 * w; body.rotation.z = Math.sin(ph) * 0.03 * w; } };
+}
+// 黑暗精靈騎士：共用 GLB 經全塔 rig-loader 自動綁 11 骨，介面與程序人形相同（g／body／U）
+function elfKnightFromBuffer(height = 1.8) {
+  return parseGlb(elfBuf).then(gl => {
+    const model = gl.scene; model.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(model), size = box.getSize(V(0, 0, 0)), center = box.getCenter(V(0, 0, 0));
+    const rig = buildAutoSkinnedHumanoid(model, box, size, center, height, 'ally', { frustumCulled: false });
+    let body = null; rig.group.traverse(o => { if (o.isSkinnedMesh && !body) body = o; });
+    const U = charUniforms(); rig.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = patchMat(o.material.clone(), 'charglb', [PATCH.char(U)]); } });
+    const sword = new THREE.Group(); sword.add(swordMesh(0xb9bcc9, 0x8f7fc0)); (rig.rightHandSocket || rig.bones.rightForeArm).add(sword); sword.rotation.x = Math.PI / 2; const tip = 1.0;
+    const g = new THREE.Group(); g.add(rig.group);
+    return { g, body, U, glbRig: rig, sword, _wp: 0, _lt: 0,
+      setGlow(k) { sword.traverse(o => { if (o.isMesh && o.material.emissive) o.material.emissive.setRGB(1.6 * k, 1.0 * k, 0.25 * k); }); },
+      swordTip(out) { sword.updateWorldMatrix(true, false); return out.set(0, tip, 0).applyMatrix4(sword.matrixWorld); },
+      swordBase(out) { return out.set(0, 0.2, 0).applyMatrix4(sword.matrixWorld); } };
+  });
+}
+const elfPool = [];
+export function prepareElfKnights(count = 2, height = 1.82) {
+  if (!elfBuf) return Promise.resolve(0);
+  return Promise.all(Array.from({ length: count }, () => elfKnightFromBuffer(height).then(h => { elfPool.push(h); }).catch(() => { }))).then(() => elfPool.length);
+}
+export function takeElfKnight() { return elfPool.pop() || null; }
+export function releaseElfKnight(h) { if (h && h.glbRig && !elfPool.includes(h)) { h.g.parent?.remove(h.g); h.g.visible = true; elfPool.push(h); } }
 export function makeSpiderModel() {
+  if (spiderTpl) { try { return spiderFromTemplate(); } catch (e) { console.warn('spider GLB fallback', e); } }
   const bones = [], parts = [];
   const root = bone('root', null, 0, 0, 0, bones), body = bone('body', root, 0, 1.55, 0, bones), abd = bone('abd', body, 0, 0.35, -1.25, bones);
   const furC = canvas(128, 128, (g, w, h) => { g.fillStyle = '#c8c2b8'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1500; i++) { g.strokeStyle = `rgba(${150 + rnd() * 100},${146 + rnd() * 100},${140 + rnd() * 100},${0.35 + rnd() * 0.4})`; g.lineWidth = 1; const x = rnd() * w, y = rnd() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 4, y + 3 + rnd() * 5); g.stroke(); } });
@@ -859,56 +1004,84 @@ export function makeSpiderModel() {
 }
 
 // ------------------------------------------------------------------ Nerius the Evil Treant (插圖 04)
+// 多面體沒有索引，直接算法線會是平面著色；把同位置頂點的法線平均
+function smoothNormals(g) {
+  g.computeVertexNormals(); const p = g.attributes.position, n = g.attributes.normal, acc = new Map(), key = (i) => `${Math.round(p.getX(i) * 1e3)},${Math.round(p.getY(i) * 1e3)},${Math.round(p.getZ(i) * 1e3)}`;
+  for (let i = 0; i < p.count; i++) { const k = key(i), v = acc.get(k) || V(0, 0, 0); v.x += n.getX(i); v.y += n.getY(i); v.z += n.getZ(i); acc.set(k, v); }
+  for (const v of acc.values()) v.normalize(); for (let i = 0; i < p.count; i++) { const v = acc.get(key(i)); n.setXYZ(i, v.x, v.y, v.z); } return g;
+}
 export function makeTreant() {
-  const bark = barkTextures([84, 72, 62]);
-  const U = charUniforms();
-  const barkM = patchMat(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normalMap, roughness: 0.92, normalScale: new THREE.Vector2(1.6, 1.6) }), 'treant', [PATCH.moss({ amount: 0.85, low: 0.6, color: 0x5f7b3b }), PATCH.char(U)]);
+  const bark = barkTextures([112, 98, 84]);
+  const U = charUniforms(), uPeel = { value: 0 };
+  const vein = (sh) => { sh.uniforms.uPeel = uPeel; // 第三階段：樹皮剝落，裂縫透出暗紅
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vLP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP; uniform float uPeel;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n float vn = mFbm( vLP * vec3( 1.9, 0.9, 1.9 ) + 3.0 ); float vk = ( 1.0 - smoothstep( 0.0, 0.016, abs( vn - 0.5 ) ) ) * uPeel; float bare = smoothstep( 0.52, 0.6, mFbm( vLP * 0.8 + 9.0 ) ) * uPeel; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.20, 0.085, 0.06 ), bare * 0.8 );')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3( 1.1, 0.09, 0.04 ) * vk;'); };
+  const barkM = patchMat(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normalMap, roughness: 0.92, normalScale: new THREE.Vector2(1.6, 1.6) }), 'treant', [PATCH.moss({ amount: 0.42, low: 0.6, color: 0x5a6440 }), PATCH.char(U), vein]);
   const bones = [], parts = [], glow = [], moss = [];
   const root = bone('root', null, 0, 0, 0, bones), hips = bone('hips', root, 0, 3.6, 0, bones), torso = bone('torso', hips, 0, 0, 0, bones);
   const B = (geo, b) => parts.push({ geo, bone: b });
-  const legs = [];
+  // 肌肉團塊：表面起伏的橢球，蓋住根束接縫（肩、胸、髖、頭）
+  const lump = (x, y, z, sx, sy, sz, sd, amp = 0.3) => { const g = new THREE.IcosahedronGeometry(1, 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)); const n = PERLIN.noise(v.x * 1.7 + sd, v.y * 1.1, v.z * 1.7) * amp - Math.abs(PERLIN.noise(v.x * 5 + sd, v.y * 1.8, v.z * 5)) * amp * 0.8; v.multiplyScalar(1 + n); p.setXYZ(i, v.x * sx + x, v.y * sy + y, v.z * sz + z); }
+    const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 1.5); return smoothNormals(g); };
+  // 不規則根束：每條粗細、扭轉、起伏都不同，避免麻花繩感
+  const gnarl = (a, b, count, spread, thick, sd, taper = 0.75, seg = 14) => { const ax = b.clone().sub(a), L = ax.length(); ax.normalize(); const u = new THREE.Vector3().crossVectors(ax, Math.abs(ax.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0)).normalize(), w = new THREE.Vector3().crossVectors(ax, u).normalize(), out = [];
+    for (let k = 0; k < count; k++) { const r = (n) => { const x = Math.sin(sd * 12.9 + k * 78.2 + n * 37.7) * 43758.5; return x - Math.floor(x); }, ph = (k / count) * 6.283 + r(1) * 0.7, tw = (r(2) - 0.35) * 2.6, th = thick * (0.5 + r(3) * 0.95), rs = spread * (0.6 + r(4) * 0.5), pts = [];
+      for (let i = 0; i <= 7; i++) { const q = i / 7, an = ph + q * tw + Math.sin(q * 5 + r(5) * 6) * 0.25, s = rs * (1 + Math.sin(q * 3.14) * 0.22) * (1 - q * (1 - taper) * 0.6); pts.push(a.clone().addScaledVector(ax, L * (q * 1.06 - 0.03)).addScaledVector(u, Math.cos(an) * s).addScaledVector(w, Math.sin(an) * s)); }
+      out.push(organicTube(pts, (q) => th * (1 - q * (1 - taper)) * (1 + Math.sin(q * 9 + r(6) * 6) * 0.12), { radial: 8, seg, bump: 0.3, freq: 1.4, sd: sd + k * 1.7 })); }
+    return merge(out); };
+  const legs = [], knees = [];
   for (const sx of [-1, 1]) {
-    const hip = bone('hip', hips, sx * 0.9, 0, 0, bones), kn = bone('kn', hip, sx * 0.35, -1.9, 0.25, bones);
-    B(rootBundle(V(0, 0.2, 0), V(sx * 0.35, -1.9, 0.25), { count: 7, spread: 0.55, thick: 0.32, sd: sx * 2 }), hip);
-    B(rootBundle(V(0, 0, 0), V(sx * 0.2, -1.75, -0.2), { count: 7, spread: 0.46, thick: 0.28, sd: sx * 3 + 1 }), kn);
-    const toes = []; for (let k = 0; k < 6; k++) { const a = -1.3 + k * 0.52 + (sx > 0 ? 0.2 : -0.2); toes.push(organicTube([V(sx * 0.2, -1.6, -0.2), V(sx * 0.2 + Math.sin(a) * 0.7, -1.78, -0.2 + Math.cos(a) * 0.7), V(sx * 0.2 + Math.sin(a) * 1.5, -1.72, -0.2 + Math.cos(a) * 1.5), V(sx * 0.2 + Math.sin(a) * 2.1, -1.8, -0.2 + Math.cos(a) * 2.2)], (t) => 0.16 * (1 - t * 0.85), { radial: 6, seg: 8, sd: k + sx })); }
-    B(merge(toes), kn); legs.push(hip);
+    const hip = bone('hip', hips, sx * 1.0, 0, 0, bones), kn = bone('kn', hip, sx * 0.35, -1.9, 0.25, bones);
+    B(gnarl(V(0, 0.4, 0), V(sx * 0.35, -1.95, 0.25), 9, 0.52, 0.36, sx * 2 + 3), hip); B(lump(sx * 0.1, -0.35, 0.05, 0.78, 1.15, 0.78, sx * 3), hip);
+    B(lump(0, 0, 0.08, 0.62, 0.55, 0.62, sx * 5), kn); B(gnarl(V(0, 0.1, 0), V(sx * 0.2, -1.75, -0.2), 9, 0.46, 0.32, sx * 3 + 6, 1.1), kn);
+    const toes = []; for (let k = 0; k < 9; k++) { const a = -1.9 + k * 0.47 + (sx > 0 ? 0.2 : -0.2), L = 1.9 + rnd() * 1.1; toes.push(organicTube([V(sx * 0.2 + Math.sin(a) * 0.2, -1.0, -0.2 + Math.cos(a) * 0.2), V(sx * 0.2 + Math.sin(a) * 0.75, -1.62, -0.2 + Math.cos(a) * 0.75), V(sx * 0.2 + Math.sin(a + 0.15) * L * 0.6, -1.7, -0.2 + Math.cos(a + 0.15) * L * 0.6), V(sx * 0.2 + Math.sin(a - 0.1) * L, -1.86, -0.2 + Math.cos(a - 0.1) * L)], (t) => 0.27 * (1 - t * 0.88), { radial: 7, seg: 10, bump: 0.25, sd: k + sx })); }
+    B(merge(toes), kn); legs.push(hip); knees.push(kn);
   }
-  B(rootBundle(V(0, -0.2, 0), V(0, 3.3, 0.55), { count: 12, spread: 1.15, thick: 0.46, twist: 0.9, sd: 5, seg: 16 }), torso);
-  B(organicTube([V(0, -0.2, 0), V(0, 1.4, 0.2), V(0, 3.0, 0.45)], (t) => 1.0 + Math.sin(t * Math.PI) * 0.45, { radial: 14, seg: 14, bump: 0.22, sd: 9 }), torso);
-  B(rootBundle(V(-1.8, 3.05, 0.3), V(1.8, 3.05, 0.3), { count: 7, spread: 0.45, thick: 0.34, twist: 0.5, sd: 3 }), torso);
+  // 軀幹：倒三角、駝背；胸前的根束往兩肩張開
+  B(lump(0, 0.35, 0.05, 1.15, 0.85, 0.85, 4), torso); B(lump(0, 1.5, 0.2, 1.0, 1.25, 0.85, 7), torso); B(lump(0, 2.75, 0.25, 1.75, 1.0, 1.1, 9, 0.38), torso);
+  B(gnarl(V(0, -0.3, 0), V(0, 2.9, 0.35), 13, 0.98, 0.34, 5, 1.05, 16), torso);
+  for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) { const y0 = 0.9 + k * 0.42; B(organicTube([V(sx * 0.15, y0, 1.0 - k * 0.04), V(sx * 0.85, y0 + 0.75, 1.15), V(sx * 1.6, 2.75 + k * 0.14, 0.75), V(sx * 2.05, 3.0 + k * 0.05, 0.1 - k * 0.12)], (t) => 0.24 - t * 0.06, { radial: 8, seg: 14, bump: 0.28, sd: k * 2 + sx }), torso); }
+  for (let k = 0; k < 7; k++) { const x = -1.5 + k * 0.5; B(organicTube([V(x, 2.9, -0.5), V(x * 1.05, 3.6, -0.85), V(x * 1.2 + 0.1, 4.2 + (k % 3) * 0.3, -1.25 - (k % 2) * 0.3)], (t) => 0.17 * (1 - t * 0.92), { radial: 6, seg: 9, bump: 0.2, sd: k + 30 }), torso); } // 背上的斷枝
   const arms = [], elbows = [];
   for (const sx of [-1, 1]) {
-    const sh = bone('sh', torso, sx * 1.75, 3.0, 0.3, bones), el = bone('el', sh, sx * 0.4, -2.6, 0.35, bones);
-    B(rootBundle(V(0, 0, 0), V(sx * 0.4, -2.6, 0.35), { count: 6, spread: 0.38, thick: 0.26, sd: sx * 4 }), sh);
-    B(rootBundle(V(0, 0, 0), V(sx * 0.1, -2.4, 0.5), { count: 6, spread: 0.3, thick: 0.21, sd: sx * 5 + 2, taper: 0.6 }), el);
-    const claws = []; for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.3; claws.push(organicTube([V(sx * 0.1, -2.3, 0.5), V(sx * 0.1 + Math.sin(a) * 0.4, -3.0, 0.65 + Math.cos(a) * 0.1), V(sx * 0.1 + Math.sin(a) * 0.55, -3.7, 0.95), V(sx * 0.1 + Math.sin(a) * 0.5, -4.15, 1.4)], (t) => 0.11 * (1 - t * 0.92), { radial: 6, seg: 10, sd: k * 2 + sx })); }
+    const sh = bone('sh', torso, sx * 1.85, 2.95, 0.25, bones), el = bone('el', sh, sx * 0.4, -2.6, 0.35, bones);
+    B(lump(sx * 0.05, 0.05, 0, 0.92, 0.85, 0.88, sx * 11, 0.4), sh); B(gnarl(V(0, 0, 0), V(sx * 0.4, -2.65, 0.35), 8, 0.4, 0.31, sx * 4 + 9, 0.85), sh);
+    B(lump(0, 0, 0, 0.5, 0.5, 0.5, sx * 13), el); B(lump(sx * 0.05, -1.05, 0.2, 0.55, 1.0, 0.55, sx * 15), el); B(gnarl(V(0, 0.1, 0), V(sx * 0.1, -2.45, 0.5), 8, 0.4, 0.27, sx * 5 + 12, 0.8), el);
+    const claws = []; for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.42, w = k === 0 ? 0.8 : 1; claws.push(organicTube([V(sx * 0.1 + Math.sin(a) * 0.18, -2.15, 0.45), V(sx * 0.1 + Math.sin(a) * 0.62, -2.85 * w, 0.62), V(sx * 0.1 + Math.sin(a) * 0.98, -3.5 * w, 1.0), V(sx * 0.1 + Math.sin(a) * 0.9, -3.95 * w, 1.7)], (t) => 0.2 * (1 - t * 0.95) * (1 + Math.sin(t * 9.4) * 0.14), { radial: 8, seg: 14, bump: 0.18, sd: k * 2 + sx })); }
     B(merge(claws), el);
-    const spikes = []; for (let k = 0; k < 4; k++) spikes.push(organicTube([V(sx * 0.25, -0.5 - k * 0.5, 0.1), V(sx * (0.6 + k * 0.05), -0.2 - k * 0.5, -0.2), V(sx * (0.85 + k * 0.1), 0.2 - k * 0.45, -0.35)], (t) => 0.07 * (1 - t * 0.9), { radial: 5, seg: 6, sd: k }));
-    B(merge(spikes), sh);
-    for (let k = 0; k < 4; k++) { const p = new THREE.PlaneGeometry(0.4, 1.2); p.translate(0, -0.6, 0); p.rotateY(rnd() * 3); moss.push({ geo: p, bone: sh, m: new THREE.Matrix4().makeTranslation((rnd() - 0.5) * 0.4, -0.6 - k * 0.5, (rnd() - 0.5) * 0.4) }); }
+    const spk = []; for (let k = 0; k < 7; k++) { const y = 0.45 - k * 0.42, L = 0.7 + ((k * 7) % 5) * 0.13; spk.push(organicTube([V(sx * 0.3, y, -0.1), V(sx * (0.6 + L * 0.3), y + L * 0.45, -0.3), V(sx * (0.65 + L * 0.7), y + L * 1.05, -0.35 - (k % 3) * 0.2)], (t) => 0.12 * (1 - t * 0.92), { radial: 6, seg: 8, sd: k })); }
+    B(merge(spk), sh);
+    for (let k = 0; k < 7; k++) { const p = new THREE.PlaneGeometry(0.45, 1.3); p.translate(0, -0.6, 0); p.rotateY(rnd() * 3); moss.push({ geo: p, bone: sh, m: new THREE.Matrix4().makeTranslation(sx * 0.1 + (rnd() - 0.5) * 0.9, 0.1 - k * 0.36, (rnd() - 0.5) * 0.8) }); }
     arms.push(sh); elbows.push(el);
   }
-  const head = bone('head', torso, 0, 3.55, 0.75, bones), crown = bone('crown', head, 0, 0.85, 0.1, bones);
-  B(rootBundle(V(0, -0.5, -0.1), V(0, 0.9, 0.15), { count: 8, spread: 0.5, thick: 0.26, sd: 12 }), head);
-  const ant = [], tips = []; for (let k = 0; k < 7; k++) { const a = (k / 7) * 6.283; branchFan(V(Math.cos(a) * 0.35, 0, Math.sin(a) * 0.3), V(Math.cos(a) * 0.9, 1.4, Math.sin(a) * 0.6), 1.9 + rnd() * 0.6, 2, 0.1, k * 1.3 + 4, ant, tips, 6); }
+  // 頭：壓低前伸，眼窩與裂口；樹冠環抱暗紅節瘤
+  const head = bone('head', torso, 0, 3.25, 1.0, bones), crown = bone('crown', head, 0, 0.62, 0.0, bones);
+  B(gnarl(V(0, -0.7, -0.75), V(0, 0.25, 0.05), 7, 0.5, 0.3, 12, 0.9), head); B(lump(0, 0.2, 0.12, 0.66, 0.66, 0.68, 17, 0.35), head);
+  B(organicTube([V(-0.6, 0.42, 0.45), V(0, 0.56, 0.86), V(0.6, 0.42, 0.45)], () => 0.15, { radial: 8, seg: 12, bump: 0.35, sd: 2 }), head); // 眉脊
+  B(organicTube([V(-0.52, -0.28, 0.4), V(0, -0.46, 0.82), V(0.52, -0.28, 0.4)], () => 0.17, { radial: 8, seg: 12, bump: 0.35, sd: 6 }), head); // 下顎
+  for (let k = 0; k < 8; k++) { const x = -0.4 + k * 0.115; B(new THREE.ConeGeometry(0.04, 0.22 + (k % 3) * 0.05, 5).rotateX(k % 2 ? Math.PI : 0).translate(x, k % 2 ? 0.02 : -0.22, 0.86 - Math.abs(x) * 0.55), head); }
+  const ant = [], tips = []; for (let k = 0; k < 11; k++) { const a = (k / 11) * 6.283 + 0.1; branchFan(V(Math.cos(a) * 0.5, -0.3, Math.sin(a) * 0.46), V(Math.cos(a) * 1.5, 0.95, Math.sin(a) * 1.05 - 0.15), 1.9 + rnd() * 0.9, 2, 0.15, k * 1.3 + 4, ant, tips, 6); }
   B(merge(ant), crown);
-  for (const sx of [-1, 1]) { const e = new THREE.SphereGeometry(0.07, 8, 6); e.scale(1.6, 0.6, 0.5); glow.push({ geo: e, bone: head, color: new THREE.Color(2.4, 0.4, 0.25), m: new THREE.Matrix4().makeTranslation(sx * 0.2, 0.35, 0.48) }); }
-  const cg = new THREE.IcosahedronGeometry(0.42, 2); { const p = cg.attributes.position; for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)); v.multiplyScalar(1 + PERLIN.noise(v.x * 5, v.y * 5, v.z * 5) * 0.25); p.setXYZ(i, v.x, v.y, v.z); } cg.computeVertexNormals(); }
-  glow.push({ geo: cg, bone: crown, color: 0xffffff, m: new THREE.Matrix4().makeTranslation(0, 0.45, 0.05) });
+  for (let k = 0; k < 7; k++) { const a = (k / 7) * 6.283 + 0.4, c = Math.cos(a), d = Math.sin(a); B(organicTube([V(c * 0.6, -0.35, d * 0.55), V(c * 0.72, 0.15, d * 0.68), V(c * 0.5, 0.62, d * 0.46), V(c * 0.12, 0.86 + (k % 2) * 0.12, d * 0.1)], (t) => 0.11 * (1 - t * 0.6), { radial: 6, seg: 10, bump: 0.25, sd: k + 70 }), crown); } // 包住節瘤的枝籠
+  for (const sx of [-1, 1]) { const e = new THREE.SphereGeometry(0.075, 8, 6); e.scale(1.7, 0.6, 0.5); e.rotateZ(sx * 0.3); glow.push({ geo: e, bone: head, color: new THREE.Color(2.6, 1.0, 0.6), m: new THREE.Matrix4().makeTranslation(sx * 0.25, 0.27, 0.76) }); }
+  const cg = new THREE.IcosahedronGeometry(0.5, 4); { const p = cg.attributes.position; for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)); v.multiplyScalar(1 + PERLIN.noise(v.x * 5, v.y * 5, v.z * 5) * 0.35); p.setXYZ(i, v.x, v.y, v.z); } smoothNormals(cg); }
+  glow.push({ geo: cg, bone: crown, color: 0xffffff, m: new THREE.Matrix4().makeTranslation(0, 0.22, 0) });
   const body = skinnedFromParts(root, bones, parts, barkM);
   const g = new THREE.Group(); g.add(body);
   // extra skinned meshes sharing the skeleton (core/eyes glow, hanging moss)
   const extra = (list, m) => { const geos = list.map(p => { let x = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone(); if (p.m) x.applyMatrix4(p.m); x.applyMatrix4(p.bone.matrixWorld); x = prep(x, p.color ?? 0xffffff); const n = x.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), bi = bones.indexOf(p.bone); for (let i = 0; i < n; i++) { si[i * 4] = bi; sw[i * 4] = 1; } x.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); x.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); return x; });
     const sm = new THREE.SkinnedMesh(mergeGeometries(geos, false), m); sm.bind(body.skeleton, body.bindMatrix); sm.frustumCulled = false; g.add(sm); return sm; };
-  const coreMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.6, 0.35, 0.25), toneMapped: false });
+  const coreMat = patchMat(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.5, 0.14, 0.1), toneMapped: false }), 'nerknot', [(sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vLP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;' + NOISE_GLSL).replace('#include <color_fragment>', '#include <color_fragment>\n float kn = mFbm( vLP * 5.0 ); diffuseColor.rgb *= mix( 0.12, 1.5, smoothstep( 0.36, 0.66, kn ) );'); }]);
   extra(glow, coreMat);
-  const strandM = windify(new THREE.MeshStandardMaterial({ map: tex(strandCanvas()), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 1, color: 0x8a9a6a }), { strength: -0.1, key: 'tstrand' });
+  const strandM = windify(new THREE.MeshStandardMaterial({ map: tex(strandCanvas()), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 1, color: 0x57543f }), { strength: -0.1, key: 'tstrand' });
   extra(moss, strandM).castShadow = true;
-  for (const [i, sh] of arms.entries()) sh.rotation.z = (i ? 1 : -1) * 0.35;
-  const coreLight = new THREE.PointLight(0xff3020, 30, 20, 2); coreLight.position.set(0, 0.45, 0.05); crown.add(coreLight);
+  const coreLight = new THREE.PointLight(0xff4a30, 8, 16, 2); coreLight.position.set(0, 1.5, 1.2); crown.add(coreLight);
   g.scale.setScalar(1.12);
-  return { g, body, U, legs, arms, elbows, crown, head, torso, coreMat, coreLight, barkM };
+  return { g, body, U, uPeel, hips, legs, knees, arms, elbows, crown, head, torso, coreMat, coreLight, barkM };
 }
 
 // ================================================================== BOSS HALL (插圖 04 背景) — merged per material
@@ -942,6 +1115,19 @@ export function buildHall({ hall, pbr, arena, tier = 'high' }) {
   const wraps = [];
   for (let k = 0; k < 6; k++) { const pts = []; for (let i = 0; i <= 16; i++) { const t = i / 16, a = k * 1.05 + t * 4.2; pts.push(V(PX + Math.cos(a) * (2.25 + Math.sin(t * 9 + k) * 0.08), t * 19, PZ + Math.sin(a) * 2.25)); } wraps.push(organicTube(pts, (t) => 0.32 * (1 - t * 0.6), { radial: 8, seg: 40, sd: k })); }
   for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.283, L = 6 + rnd() * 7; wraps.push(organicTube([V(PX + Math.cos(a) * 2.2, 1.2, PZ + Math.sin(a) * 2.2), V(PX + Math.cos(a) * 3.4, 0.2, PZ + Math.sin(a) * 3.4), V(PX + Math.cos(a + 0.2) * L * 0.7, 0.05, PZ + Math.sin(a + 0.2) * L * 0.7), V(PX + Math.cos(a + 0.35) * L, -0.2, PZ + Math.sin(a + 0.35) * L)], (t) => 0.4 * (1 - t * 0.85), { radial: 8, seg: 14, sd: k + 20 })); }
+  // 鋼柱頂端與穹頂垂下的枯根（插圖 04）
+  for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.283 + 0.2, L = 9 + rnd() * 10; wraps.push(organicTube([V(PX + Math.cos(a) * 2, 17, PZ + Math.sin(a) * 2), V(PX + Math.cos(a) * 4, 20, PZ + Math.sin(a) * 4), V(PX + Math.cos(a + 0.1) * L * 0.75, 20.6 + rnd(), PZ + Math.sin(a + 0.1) * L * 0.75), V(PX + Math.cos(a + 0.2) * L, 17 - rnd() * 3, PZ + Math.sin(a + 0.2) * L)], (t) => 0.42 * (1 - t * 0.9), { radial: 7, seg: 16, sd: k + 40 })); }
+  for (let k = 0; k < (perf ? 14 : 26); k++) { const a = rnd() * 6.283, r = 6 + rnd() * 18, x = Math.cos(a) * r, z = Math.sin(a) * r, y = 25 - r * 0.12, L = 3 + rnd() * 6; wraps.push(organicTube([V(x, y, z), V(x + 0.3, y - L * 0.4, z - 0.2), V(x - 0.2, y - L * 0.75, z + 0.3), V(x + 0.15, y - L, z)], (t) => 0.13 * (1 - t * 0.9), { radial: 5, seg: 9, sd: k + 60 })); }
+  // 六處石板破口：軟泥、翻起的碎石、樹根與發光菌（boss.md §2）
+  const GL = new Batch(), MUD = new Batch(), breaches = [];
+  for (let k = 0; k < 6; k++) { const a = k * 1.047 + 0.5, d = k % 2 ? 17 : 11, x = Math.cos(a) * d, z = Math.sin(a) * d, r = 2.5 + rnd() * 0.8; breaches.push({ x, z, r });
+    const disc = new THREE.CircleGeometry(r, 26); { const p = disc.attributes.position; for (let i = 1; i < p.count; i++) { const aa = Math.atan2(p.getY(i), p.getX(i)), rr = r * (0.82 + PERLIN.noise(Math.cos(aa) * 1.6 + k * 4, Math.sin(aa) * 1.6, 2) * 0.35); p.setXY(i, Math.cos(aa) * rr, Math.sin(aa) * rr); } } disc.rotateX(-Math.PI / 2); MUD.add(disc, 0xffffff, TR(x, 0.03, z));
+    for (let i = 0; i < 12; i++) { const b = (i / 12) * 6.283 + rnd() * 0.3, br = r * (0.86 + rnd() * 0.2), slab = new THREE.BoxGeometry(0.5 + rnd() * 0.6, 0.16 + rnd() * 0.12, 0.4 + rnd() * 0.4); slab.rotateX((rnd() - 0.5) * 0.9); slab.rotateZ((rnd() - 0.5) * 0.9); slab.rotateY(rnd() * 3); ST.add(slab, 0xd8d0c4, TR(x + Math.cos(b) * br, 0.08, z + Math.sin(b) * br)); }
+    for (let i = 0; i < 5; i++) { const b = rnd() * 6.283, c = b + 1.6 + rnd() * 1.8, h = 0.25 + rnd() * 0.35; wraps.push(organicTube([V(x + Math.cos(b) * r * 0.9, -0.12, z + Math.sin(b) * r * 0.9), V(x + Math.cos(b) * r * 0.4, h, z + Math.sin(b) * r * 0.4), V(x + Math.cos(c) * r * 0.4, h * 0.7, z + Math.sin(c) * r * 0.4), V(x + Math.cos(c) * r * 1.1, -0.12, z + Math.sin(c) * r * 1.1)], (t) => 0.15 + 0.05 * Math.sin(t * 6), { radial: 7, seg: 12, sd: k * 5 + i })); }
+    for (let i = 0; i < 9; i++) { const b = rnd() * 6.283, rr = r * (0.55 + rnd() * 0.5), h = 0.1 + rnd() * 0.16, cap = new THREE.SphereGeometry(0.07 + rnd() * 0.06, 8, 4, 0, 6.283, 0, 1.6); GL.add(cap, new THREE.Color(0.25, 1.05, 0.8), TR(x + Math.cos(b) * rr, h, z + Math.sin(b) * rr)); }
+  }
+  hall.add(GL.build(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), { cast: false, receive: false }));
+  hall.add(MUD.build(new THREE.MeshStandardMaterial({ map: tex(groundCanvas(), [2, 2]), vertexColors: true, color: 0x9a8a78, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }), { cast: false }));
   const wm = new THREE.Mesh(merge(wraps), rootM); wm.castShadow = wm.receiveShadow = true; hall.add(wm);
   // sconces: iron static + instanced flames + limited point lights（手冊：同屏陰影點光 ≤4；此處皆不投影）
   const torches = [], flamePos = [];
@@ -955,8 +1141,14 @@ export function buildHall({ hall, pbr, arena, tier = 'high' }) {
   }
   hall.add(ST.build(stoneM)); hall.add(IR.build(ironM));
   const flames = new THREE.InstancedMesh(new THREE.ConeGeometry(0.2, 0.62, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 1.7, 0.5), toneMapped: false }), flamePos.length); flames.matrixAutoUpdate = false; flames.computeBoundingSphere(); hall.add(flames);
-  const crack = new THREE.SpotLight(0xe8e2d4, 70, 40, 0.34, 0.75, 1.6); crack.position.set(4, 21.5, 2); crack.target.position.set(0, 0, 0);
+  const crack = new THREE.SpotLight(0xe8e2d4, 420, 44, 0.34, 0.75, 1.6); crack.position.set(4, 21.5, 2); crack.target.position.set(0, 0, 0);
   crack.castShadow = true; crack.shadow.mapSize.set(perf ? 512 : 1024, perf ? 512 : 1024); hall.add(crack, crack.target);
+  // 穹頂裂縫的光柱與飄塵
+  const cone = new THREE.CylinderGeometry(0.9, 6.2, 22, 20, 1, true); cone.translate(0, -11, 0);
+  const beam = new THREE.Mesh(cone, patchMat(fogAdd(new THREE.MeshBasicMaterial({ color: 0xdfe6d2, alphaMap: shaftTex(), transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })), 'shaftSoft', [softShaft])); beam.position.copy(crack.position); beam.quaternion.setFromUnitVectors(V(0, -1, 0), crack.position.clone().negate().normalize()); hall.add(beam);
+  const duN = 260, duP = new Float32Array(duN * 3), duG = new THREE.BufferGeometry(); for (let i = 0; i < duN; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 20; duP.set([Math.cos(a) * r, rnd() * 14, Math.sin(a) * r], i * 3); } duG.setAttribute('position', new THREE.BufferAttribute(duP, 3));
+  hall.add(new THREE.Points(duG, fogAdd(new THREE.PointsMaterial({ map: softDotTex(), color: new THREE.Color(0.7, 0.66, 0.5), size: 0.13, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))));
+  const rim = new THREE.PointLight(0xa8c4b8, 260, 46, 1.8); rim.position.set(-9, 13, -19); hall.add(rim); // 背後冷光：把黑樹皮的輪廓從牆面分出來
   const poisonLight = new THREE.PointLight(0x7dff5a, 0, 30, 2); poisonLight.position.y = 2; hall.add(poisonLight);
   const hazeTex = tex(canvas(256, 256, (g, w, h) => { const img = g.createImageData(w, h), d = img.data; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const n = PERLIN.noise(x * 0.03, y * 0.03, 1.1) * 0.6 + PERLIN.noise(x * 0.08, y * 0.08, 5) * 0.4; const i = (y * w + x) * 4; d[i] = 170; d[i + 1] = 205; d[i + 2] = 150; d[i + 3] = Math.max(0, n + 0.12) * 230; } g.putImageData(img, 0, 0); }), [3, 3]);
   const hazeM = new THREE.MeshBasicMaterial({ map: hazeTex, transparent: true, opacity: 0.14, depthWrite: false });
@@ -967,7 +1159,8 @@ export function buildHall({ hall, pbr, arena, tier = 'high' }) {
     uTime.value = now;
     torches.forEach((T, i) => { const f = 0.85 + Math.sin(now * 13 + T.phase) * 0.08 + Math.sin(now * 29 + T.phase * 2) * 0.05; m4.compose(flamePos[i], qi, sc.set(1, f, 1)); flames.setMatrixAt(i, m4); if (T.light) T.light.intensity = 24 * f * expo; });
     flames.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < duN; i++) { duP[i * 3] += Math.sin(now * 0.3 + i) * 0.08 * dt; let y = duP[i * 3 + 1] - dt * 0.09; if (y < 0) y += 14; duP[i * 3 + 1] = y; } duG.attributes.position.needsUpdate = true;
     hazes[0].rotation.z += dt * 0.02; hazes[1].rotation.z -= dt * 0.015; hazeM.opacity = 0.13 + Math.sin(now * 0.5) * 0.03;
   }
-  return { torches, crack, poisonLight, update, setExposure(k) { expo = k; crack.intensity = 70 * k; } };
+  return { torches, crack, poisonLight, rootM, breaches, update, setExposure(k) { expo = k; crack.intensity = 420 * k; rim.intensity = 260 * k; } };
 }

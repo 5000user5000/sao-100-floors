@@ -75,6 +75,7 @@ const S = {
   'p.teleport': ['「轉移！」', '“Teleport!”'], 'p.colLoss': ['失去 {col} Col', 'Lost {col} Col'],
   'b.chosenDark': ['選定：黑暗精靈', 'Sided with the Dark Elf'], 'b.chosenForest': ['選定：森林精靈', 'Sided with the Forest Elf'], 'b.chosenSub': ['此選擇不可更換——擊退另一名騎士', 'No turning back — drive off the other knight'],
   'b.win': ['勝 利', 'VICTORY'], 'b.winDark': ['黑暗精靈騎士活了下來——封測的結局被改寫了', 'The Dark Elven Knight lives — the beta’s ending is rewritten'], 'b.winForest': ['聖騎士收劍：「人族的劍，比我想的乾淨。」', 'The Hallowed Knight sheathes: “A human’s blade, cleaner than I thought.”'],
+  'b.wake': ['枯 樹 拔 根', 'THE DEAD TREE WAKES'], 'b.wakeSub': ['涅里烏斯醒了——看前搖，趁破綻攻擊', 'Nerius stirs — read the wind-ups, strike the openings'], 'p.dormant': ['大廳中央只有一棵枯樹……走近看看', 'Only a dead tree stands in the hall… step closer'], 'p.mud': ['軟泥破口：移動變慢', 'Soft mud: you move slower'],
   'b.mist': ['毒 霧', 'POISON MIST'], 'b.mistSub': ['正式版新增——封測沒有的廣域毒技', 'New in the release — a wide poison attack absent from the beta'],
   'b.enrage': ['枯 萎 狂 暴', 'WITHERING RAGE'], 'b.enrageSub': ['每次毒霧後有 2 秒硬直，集中輸出節瘤！', 'A 2 s stagger follows each mist — hit the knot!'],
   'b.switch': ['S W I T C H', 'S W I T C H'], 'b.switchSub': ['夥伴接下仇恨——1.6 秒內傷害提升', 'Your ally takes aggro — bonus damage for 1.6 s'],

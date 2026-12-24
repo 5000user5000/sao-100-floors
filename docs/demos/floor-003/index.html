@@ -35,7 +35,7 @@
   .fade { position:fixed; inset:0; background:#cfeaf2; opacity:0; transition:opacity .6s; z-index:15; pointer-events:none; }
   #stick { position:fixed; width:120px; height:120px; border-radius:50%; border:1px solid var(--line); background:rgba(18,20,24,.25); display:none; pointer-events:none; z-index:7; }
   #stick i { position:absolute; left:50%; top:50%; width:46px; height:46px; margin:-23px 0 0 -23px; border-radius:50%; background:rgba(235,231,223,.35); }
-  #topbtns { position:fixed; left:50%; transform:translateX(-50%); bottom:max(12px,env(safe-area-inset-bottom)); display:flex; gap:8px; z-index:7; }
+  #topbtns { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(40px + env(safe-area-inset-bottom)); display:flex; gap:8px; z-index:7; } /* 讓開底部的「觀測塔」連結 */
   #topbtns button { font:inherit; font-size:12px; color:var(--ink); background:var(--glass); border:1px solid var(--line); padding:6px 10px; border-radius:3px; }
   .overlay { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(8,9,10,.62); z-index:20; padding:16px; }
   .overlay.on { display:flex; }
@@ -1044,7 +1044,7 @@
 </div></div>
 
 <script type="module">
-  import { startGame } from './game.js?v=6';
+  import { startGame } from './game.js?v=8';
   { // film-grain tile (2% 35mm grain overlay, Ultra/High only)
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), im = g.createImageData(128, 128);
     for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
