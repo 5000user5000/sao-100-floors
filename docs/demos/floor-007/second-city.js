@@ -490,6 +490,16 @@ const _secondCityHeightCache = new Map(); export function secondCityHeightAt(x, 
     const guard = pad && pad.prio >= 2 ? 1 - pad.w * .35 : 1;
     h = near.d <= hw ? near.y : lerp(h, near.y, (1 - smoothstep(hw, hw + 8, near.d)) * guard);
   }
+  // 路廊＋傳送門廣場重申（最後壓回）：pad 重套與 routeNear 漸入曾把路心
+  // 與廣場東半拉離路面／廣場高（路心偏差 >1.5m、廣場東半掉 4.8m），故在
+  // 一切漸入之後再壓一次。路線寬內不壓：階梯／坡道踏面與路廊交會（橋下
+  // 穿行）仍以 routeNear 為準；路廊只保護帶寬 5.2m、肩部漸出至 4.6m，
+  // 不回拉路旁房屋台面。廣場平坦至視覺圓盤 r6.3、漸出至 9.5m。
+  const onRoute = near && near.d <= near.route.width / 2;
+  if (!onRoute) {
+    if (pd < 9.5) h = lerp(h, CITY2_PORTAL_Y, 1 - smoothstep(6.3, 9.5, pd));
+    if (road.d < 4.6) h = lerp(h, road.y, 1 - smoothstep(2.6, 4.6, road.d));
+  }
   _secondCityHeightCache.set(_hk, h);
   return h;
 }
