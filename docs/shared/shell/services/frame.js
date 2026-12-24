@@ -1,0 +1,40 @@
+// 主程式唯一的畫面更新迴圈。樓層用 onFrame 登記，回傳解除函式交給 scope。
+// 沒有任何訂閱時停掉 rAF，所以換層的空檔不會空轉。
+
+// 交給樓層的 dt 上限（秒）：切回分頁、卡頓之後 dt 暴增會讓物體穿過地板
+const MAX_DT = 0.05;
+
+export function createFrameService({ log }) {
+  const subs = new Set();
+  let raf = 0;
+  let last = 0;
+  let ticking = false; // 正在叫訂閱者；下一幀由這一輪結束時排，中途不另外排
+
+  // 分頁切回來時重新起算：收到切回來的通知之後，第一幀的 dt 是 0。
+  // 瀏覽器如果在通知之前就先送出幀，那些幀照常算，各不超過 MAX_DT
+  try {
+    globalThis.document?.addEventListener?.('visibilitychange', () => { if (!globalThis.document.hidden) last = 0; });
+  } catch { /* 沒有可用的 document：不重新起算，dt 仍有上限 */ }
+
+  const tick = (t) => {
+    raf = 0;
+    const dt = last ? Math.min((t - last) / 1000, MAX_DT) : 0;
+    last = t;
+    ticking = true;
+    for (const fn of [...subs]) {
+      if (!subs.has(fn)) continue; // 這一幀裡剛被解除的不再叫
+      try { fn(dt, t); } catch (err) { subs.delete(fn); log.error('[shell] 幀更新出錯，已移除這個訂閱', err); }
+    }
+    ticking = false;
+    if (subs.size) raf = requestAnimationFrame(tick);
+  };
+
+  return {
+    get size() { return subs.size; },
+    onFrame(fn) {
+      subs.add(fn);
+      if (!raf && !ticking) { last = 0; raf = requestAnimationFrame(tick); }
+      return () => { subs.delete(fn); if (!subs.size && raf) { cancelAnimationFrame(raf); raf = 0; } };
+    },
+  };
+}

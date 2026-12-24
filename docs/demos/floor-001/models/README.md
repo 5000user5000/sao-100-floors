@@ -14,4 +14,6 @@
 | `weapon_bone_axe.glb` | 伊爾方 Phase 1 巨型骨斧 | 自動配適手部 | 靜態直立 `.glb` |
 | `weapon_nodachi.glb` | 伊爾方 Phase 2 野太刀 | 自動配適手部 | 靜態直立 `.glb` |
 
+Boss 房（`boss.html`）優先載入同名的輕量檔：電腦用 `*_lite.glb`，手機用 `*_phone.glb`，由 `scripts/build_floor_001_boss_light.py` 從上面的完整模型產生。換了完整模型後請重跑一次，或把對應的輕量檔從 `manifest.json` 移除，Boss 房就會直接用完整模型。
+
 > 💡 建議模型先用 `gltf-transform optimize --compress meshopt` 壓縮，確保單檔 ≤ 5 MB，瀏覽器秒載！
