@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CFG } from '../rules/config.mjs';
 import { createFighter } from '../../core/fighter.mjs';
 import { fighterPose } from '../../core/poses.mjs';
-import { VEIL } from '../../core/aurora.mjs';
+import { MIST } from '../../core/aurora.mjs';
 import { arcOf } from '../../core/strike-fx.mjs';
 import { sin, cos, PI, min, max, hypot, smooth, ease, atan2 } from '../../core/math.mjs';
 
@@ -81,11 +81,11 @@ export function createTrio({ root, env, mate, strikes, phone = false, flash }) {
           transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
           uniforms: { uT: { value: 0 }, uA: { value: 0 } },
           vertexShader:
-            'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-          fragmentShader: `uniform float uT, uA; varying vec3 vP; ${VEIL(true)} void main(){ vec4 v = veil(vP.xz * 1.9, vP.y * 1.05, uT * 2.2); gl_FragColor = vec4(mix(v.rgb, vec3(.55, .3, 1.), .35) * (v.a + .05) * uA * 1.4, 1.); }`,
+            'varying vec3 vP; varying float vF; void main(){ vP = position; vec4 e = modelViewMatrix * vec4(position, 1.); vF = abs(dot(normalize(normalMatrix * vec3(position.x, 0., position.z)), normalize(e.xyz))); gl_Position = projectionMatrix * e; }',
+          fragmentShader: `uniform float uT, uA; varying vec3 vP; varying float vF; ${MIST} void main(){ float a = atan(vP.x, vP.z), b = atan(-vP.x, -vP.z); vec4 p = mist(a * 1.7, vP.y * .92, 2.7, uT * 1.6), q = mist(b * 1.7 + 30., vP.y * .92, 6.1, uT * 1.6); float glow = exp(-vP.y * vP.y * 5.) * .22; gl_FragColor = vec4((mix(q.rgb * q.a, p.rgb * p.a, smoothstep(2.7, 1.7, abs(a))) * 1.05 + vec3(.22, .3, .72) * glow) * uA * smoothstep(1., .5, vP.y) * smoothstep(.08, .8, vF), 1.); }`,
         }),
       );
-      m.scale.set(1.35, 2.7, 1.35);
+      m.scale.set(1.6, 2.9, 1.6);
       m.visible = false;
       m.frustumCulled = false;
       m.renderOrder = 3;

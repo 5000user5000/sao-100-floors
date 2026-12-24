@@ -1,6 +1,7 @@
 // 團長戰的 HUD：沿用正式 Demo，加上極光斷與第四階段的說明列、裂口的倒數、隊友倒下
 import { createHud as make } from '../ui/hud.mjs';
-import { CFG, FINALE, SAFE, SWORDS, chainOf } from './rules/config.mjs';
+import { CFG, SAFE, SWORDS, chainOf } from './rules/config.mjs';
+import { rootAt } from './rules/base.mjs';
 import { nameOf } from './rules/arts.mjs';
 import { createRescue, rootLeft } from './rescue.mjs';
 const ART_ROWS = [
@@ -274,13 +275,18 @@ export function createHud(o) {
     }
     if (b.state === 'crack' && !g.over) {
       mark.hidden = false;
-      V.set(FINALE.trunk.x, 3.4, FINALE.trunk.z).project(camera);
+      const w = rootAt(b); // 裂口在她背後那截主根上
+      V.set(w.x, 2.5, w.z).project(camera);
       span.textContent = t('hud.secs', { what: t('b4.strike'), s: Math.ceil(b.dur - b.t) });
       span._c = {};
       bar.style.transform = `scaleX(${(1 - b.t / b.dur).toFixed(3)})`;
       bar._c = {};
-      const x = Math.min(innerWidth - 80, Math.max(80, (V.x * 0.5 + 0.5) * innerWidth)),
-        y = Math.min(innerHeight - 110, Math.max(110, (-V.y * 0.5 + 0.5) * innerHeight));
+      // 放在裂口的右上方，不擋住光
+      const x = Math.min(innerWidth - 80, Math.max(80, (V.x * 0.5 + 0.5) * innerWidth + mark.offsetWidth * 0.5 + 30)),
+        // 訊息框還在的時候，標記排在它下面，不要疊在一起
+        box = $('#msg'),
+        top = box.classList.contains('off') ? 110 : box.getBoundingClientRect().bottom + mark.offsetHeight + 10,
+        y = Math.min(innerHeight - 110, Math.max(top, (-V.y * 0.5 + 0.5) * innerHeight));
       mark.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     }
   };

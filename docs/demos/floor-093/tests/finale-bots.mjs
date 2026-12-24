@@ -78,7 +78,7 @@ export function finaleBot(o, rnd) {
     if (hold > 0 && (hold -= dt) <= 0) release(g, 'guard');
     if (b.state === 'crack') {
       if (b.t > o.react + 0.8) {
-        if (dist(p, FINALE.trunk) > 3) {
+        if (dist(p, C.rootAt(b)) > 2.2) {
           i.y = 1;
           i.run = true;
         } else press(g, 'attack');

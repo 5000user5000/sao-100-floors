@@ -18,6 +18,7 @@ export const FIXED = ['intro', 'pause', ...SCENES],
 export const canSwitch = g =>
   !g.over &&
   (open12(g.boss) || !FIXED.includes(g.boss.state)) &&
+  g.boss.state !== 'claim' && // 她舉手要單挑：換人會打斷她，隊友就不會被帶走
   awake(g.player) &&
   !tanker(g) &&
   g.cooldown <= 0 &&

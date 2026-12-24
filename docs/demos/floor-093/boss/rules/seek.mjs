@@ -37,8 +37,8 @@ export function rescueOf(g) {
 function foeSpot(g) {
   const b = g.boss,
     p = g.player;
-  if (b.state === 'crack') return { ...FINALE.trunk, reach: FINALE.cut - 0.8 };
-  if (b.state === 'root') return { ...rootAt(b), reach: CFG.attack.rootRange - 0.5 };
+  // 她的主根，和最後一擊的裂口：都在她背後
+  if (b.state === 'crack' || b.state === 'root') return { ...rootAt(b), reach: CFG.attack.rootRange - 0.5 };
   if (WAIT.includes(b.state) || b.locked || aloft(b)) return null;
   // 無光之影熄著燈：要自己看花瓣判斷她在哪
   if (b.move === 'shadow' && b.state === 'tele') return null;

@@ -97,13 +97,13 @@ export const CHIP = { stone: 0, frost: 1, feather: 2, petal: 3 };
 const CHIPS = {
   life: 1.7,
   count: phone => (phone ? 16 : 34),
-  uniforms: () => ({ uT: u(0), uKind: u(0), uR: u(2), uH: u(PI), uUp: u(1), uC: u(new THREE.Color()), uA: u(1) }),
+  uniforms: () => ({ uT: u(0), uKind: u(0), uR: u(2), uH: u(PI), uUp: u(1), uC: u(new THREE.Color()), uA: u(1), uSome: u(1) }),
   vertex: `
-    attribute vec4 aR; uniform float uT, uKind, uR, uH, uUp; varying vec2 v; varying float vA, vS;
+    attribute vec4 aR; uniform float uT, uKind, uR, uH, uUp, uSome; varying vec2 v; varying float vA, vS;
     void main(){ v = uv * 2. - 1.; vS = aR.w; float light = step(1.5, uKind), a = mix(-uH, uH, aR.x), t = max(0., uT - aR.y * .07), go = 1. - exp(-t * mix(2.6, 3.6, light)), r = uR * (.22 + go * mix(.35, 1.05, aR.z)), fall = mix(8.5, 1.5, light);
       float y = .12 + aR.w * .35 * (1. + light) + uUp * mix(2., 4.2, aR.y) * (light > .5 ? go * .42 : t) - .5 * fall * t * t, land = max(.03, y); vec3 c = vec3(sin(a) * r, land, cos(a) * r); c.x += light * sin(t * 4. + aR.w * 9.) * .16;
       float flying = step(.031, y), w = aR.w * 40. + t * mix(16., 5., light) * (aR.x - .5) * 2. * mix(.15, 1., flying), size = mix(mix(.06, .15, aR.z * aR.z), mix(.07, .11, aR.z), light); vec2 p = vec2(position.x * mix(.8, .5, light), position.y * mix(1., 1.9, light * step(uKind, 2.5))) * size * (uKind > .5 && uKind < 1.5 ? vec2(.5, 2.1) : vec2(1.));
-      p = vec2(p.x * cos(w) - p.y * sin(w), p.x * sin(w) + p.y * cos(w)); vec4 e = modelViewMatrix * vec4(c, 1.); e.xy += p * smoothstep(.5, 3.5, -e.z); vA = smoothstep(0., .03, t) * smoothstep(1.7, .9, uT + aR.z * .35); gl_Position = projectionMatrix * e; if (vA < .01) gl_Position = vec4(2., 2., 2., 1.); }`,
+      p = vec2(p.x * cos(w) - p.y * sin(w), p.x * sin(w) + p.y * cos(w)); vec4 e = modelViewMatrix * vec4(c, 1.); e.xy += p * smoothstep(.5, 3.5, -e.z); vA = smoothstep(0., .03, t) * smoothstep(1.7, .9, uT + aR.z * .35) * step(fract(aR.x * 7.7 + aR.w * 3.1), uSome); gl_Position = projectionMatrix * e; if (vA < .01) gl_Position = vec4(2., 2., 2., 1.); }`,
   fragment: `
     uniform float uKind, uA; uniform vec3 uC; varying vec2 v; varying float vA, vS;
     void main(){ float a = vA * uA; if (uKind < .5) { if (abs(v.x) * (1.1 + vS) + abs(v.y) > 1.) discard; gl_FragColor = vec4(mix(vec3(.09, .11, .15), vec3(.42, .5, .6), step(v.x * .6 + .1, v.y)) * a, a); }
@@ -257,9 +257,9 @@ export function createStrikeFx({ root, phone = false, name = 'strike' }) {
         uSeed: (++seed * 7.3) % 50,
       }),
     dust: ({ size = 2.4, color = '#9fb6c9', power = 1, ...at }) => dusts.fire({ ...at, uR: size, uC: color, uA: power }),
-    // spread：往正面兩側散開多少（弧度，PI 是四面八方）
-    chips: ({ kind = 'stone', size = 2, spread = PI, up = 1, color = '#cfe9f2', power = 1, ...at }) =>
-      chips.fire({ ...at, uKind: CHIP[kind], uR: size, uH: spread, uUp: up, uC: color, uA: min(1.4, power) }),
+    // spread：往正面兩側散開多少（弧度，PI 是四面八方）；some：畫幾成
+    chips: ({ kind = 'stone', size = 2, spread = PI, up = 1, color = '#cfe9f2', power = 1, some = 1, ...at }) =>
+      chips.fire({ ...at, uKind: CHIP[kind], uR: size, uH: spread, uUp: up, uC: color, uA: min(1.4, power), uSome: some }),
     curtain: ({ reach = 4, half = 1, tall = 3, color = '#7df0e0', power = 1, ...at }) =>
       curtains.fire({ ...at, uR: reach, uH: half, uTall: tall, uC: color, uA: power, uSeed: (++seed * 3.7) % 40 }),
     update(dt) {

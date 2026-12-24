@@ -1,7 +1,7 @@
 // 團長戰規則的共用小工具：事件、距離與角度、擊退、場地邊界、現在的對手是誰。其他規則檔都從這裡拿。
 import { say as tell } from '../../rules/events.mjs';
 import { say2 } from './finale.mjs';
-import { CFG, FINALE } from './config.mjs';
+import { CFG } from './config.mjs';
 import { party, partner } from './crew.mjs';
 
 const { PI, atan2, sin, cos, hypot, max, min } = Math;
@@ -36,7 +36,7 @@ export const PILLARS = Array.from({ length: CFG.arena.pillars }, (_, i) => {
 export const asleep = g => party(g).filter(a => a.state === 'sleep' || a.state === 'gone').length;
 export const boost = g => (g.boss.bar === 3 ? 1 : 1 + CFG.sleep.power * asleep(g)); // 批次 2：反天使在第四階段失效
 export const target = g => g[g.boss.target];
-export const pivot = b => (b.state === 'crack' ? FINALE.trunk : b.veil || b); // 玩家繞著誰移動、鏡頭看著誰。光熄滅時停在她原本的位置，才不會洩漏她去了哪裡
+export const pivot = b => (b.state === 'crack' ? rootAt(b) : b.veil || b); // 玩家繞著誰移動、鏡頭看著誰。光熄滅時停在她原本的位置，才不會洩漏她去了哪裡
 export const alone = g => !partner(g) && !g.duel; // 單挑時不算落單：格擋不會被推得更遠
 export const rootAt = b => ({ x: b.x - sin(b.f) * CFG.root.back, z: b.z - cos(b.f) * CFG.root.back });
 

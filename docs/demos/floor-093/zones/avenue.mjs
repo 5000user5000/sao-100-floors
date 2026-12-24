@@ -84,6 +84,7 @@ export const createZone = ctx =>
       };
     },
     spawns: { south: { x: 0, z: 114, yaw: 0 }, north: { x: 0, z: -432, yaw: PI } },
+    enter: (name, w) => D.enterAt(name, w.yielded),
     exits: [
       { id: 'court', test: p => p.z < ROAD.to + 6, to: 'court' },
       { id: 'castle', test: p => p.z > 117.6, to: 'castle', spawn: 'north' },

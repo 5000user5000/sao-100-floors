@@ -15,6 +15,21 @@ export const VEIL = phone => `
     vec3 c = mix(vec3(.10, .92, .58), vec3(.12, .66, .86), smoothstep(.02, .34, h)); c = mix(c, vec3(.46, .22, .95), smoothstep(.2, .72, h)); c = mix(c, vec3(.95, .55, .78), smoothstep(.05, .0, abs(h - .012)) * .3);
     return vec4(c, a); }`;
 
+// 沒有線條的極光（層主 2026-12-24：反天使發動時的極光還是太線條感）。用在她身邊：樁與她之間的光河、背後的光袍、單挑的光牆。
+// 和 veil 的差別：沒有直紋、沒有亮邊，只有一團一團寬好幾公尺的光，上下左右都慢慢淡掉。
+// mist(s, y, id, t)：s 沿著光幕走了幾公尺；y 離下緣多高（0～1）；id 是第幾片。回傳顏色與亮度
+export const MIST = `
+  float mh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+  float mn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. - 15.) + 10.); return mix(mix(mh(i), mh(i + vec2(1., 0.)), f.x), mix(mh(i + vec2(0., 1.)), mh(i + vec2(1., 1.)), f.x), f.y); }
+  vec4 mist(float s, float y, float id, float t){
+    float big = mn(vec2(s * .34 + id * 9.7 - t * .1, id * 3.1 + t * .07)) * .68 + mn(vec2(s * .8 + id * 4.3 + t * .13, id * 7.7 + y * .9)) * .32;     // 一團一團的亮暗
+    float low = .12 + .26 * mn(vec2(s * .42 - t * .12, id * 2.3 + 11.)), tall = .34 + .3 * mn(vec2(s * .3 + t * .08, id * 4.7 + 31.)), h = y - low;    // 下緣高高低低，上緣淡到不同的高度
+    float a = smoothstep(-.2, .12, h) * exp(-max(0., h) * max(0., h) / (tall * tall)) * smoothstep(.26, .78, big) * smoothstep(1., .72, y) * smoothstep(0., .1, y);
+    float mixer = h + (big - .5) * .5;
+    vec3 c = mix(vec3(.06, .74, .44), vec3(.07, .5, .62), smoothstep(-.02, .3, mixer)); c = mix(c, vec3(.36, .2, .78), smoothstep(.16, .56, mixer)); c = mix(c, vec3(.62, .3, .56), smoothstep(.5, .9, mixer) * .5);
+    return vec4(c, a);
+  }`;
+
 // 天空：繞庭院一圈的光幕，近的一層亮、遠的一層高。uniforms 沿用正式 Demo 的（uGather 收走、uFall 墜下、uDawn 天亮）
 const DOME = phone => `uniform float uT, uGather, uFall, uDawn, uCalm; varying vec3 vD; ${VEIL(phone)}
   void main(){ vec3 d = normalize(vD); float el = asin(clamp(d.y, -1., 1.)), n = 0.; if (el < .02) discard; vec2 r = normalize(d.xz + 1e-5);

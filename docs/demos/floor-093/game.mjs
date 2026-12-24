@@ -10,6 +10,7 @@ import { createHud } from './boss/hud.mjs';
 import { createInput } from './ui/input.mjs';
 import { createSettings, loadPrefs, savePrefs } from './ui/settings.mjs';
 import { createSound } from './audio/sound.mjs';
+import { createBand } from './audio/band.mjs';
 import { addHeavySfx } from './audio/heavy-sfx.mjs';
 import { createStageMusic, loadScores } from './audio/stage-music.mjs';
 import { context, playWhenSilent, unlockOnTap } from './audio/context.mjs';
@@ -116,7 +117,9 @@ export async function main({ touch = null } = {}) {
       const bad = validatePreset(SKY[k]);
       if (bad.length) throw new Error(`天空設定 ${k} 校驗失敗：${bad.join('；')}`);
     }
-    sky = new AincradSky({ renderer, scene, camera, preset: SKY.base, reduceFlicker: prefs.reduceFlicker, sleigh: false });
+    // 節日特效先關著，進到地圖才決定要不要放（festive）
+    const quiet = { sleigh: false, fireworks: false };
+    sky = new AincradSky({ renderer, scene, camera, preset: SKY.base, reduceFlicker: prefs.reduceFlicker, ...quiet });
     clock = new AincradClock();
   } catch (e) {
     skyError = true;
@@ -125,7 +128,12 @@ export async function main({ touch = null } = {}) {
   }
   const flash = createFlash(sky, prefs),
     sound = addHeavySfx(await early.sound, m => console.warn('[floor-093] 重擊音效', m)),
-    music = createStageMusic({ scores: await early.scores, volume: prefs.volume, muted: prefs.muted, context });
+    // 樂器的錄音（約 1.8 MB）等標題畫面出來才抓，不拖慢開場
+    band = createBand({ onError: m => console.warn('[floor-093] 樂器檔沒有載到，改用合成器', m) }),
+    music = createStageMusic({
+      scores: await early.scores, volume: prefs.volume, muted: prefs.muted, context, band, phone: !!touch,
+    });
+  sound.attach(music);
 
   /* ---------- 區域 ---------- */
   const tr = s => (i18n.lang === 'en' ? (MOVES_EN[s] ?? s) : s),
@@ -135,7 +143,7 @@ export async function main({ touch = null } = {}) {
   const world = { yielded: new Set(), shades: new Set(), cleared: false, gate: false, oath: createOath(), told: new Set() }; // 這次遊玩的進度，只存在記憶體
   const ctx = {
     tr, THREE, renderer, scene, camera, sky, sound, music, hud: walkHud, t, prefs, flash, SKY, skyFog, dev, input: null, res: 1,
-    world, touch, spawn: undefined,
+    world, touch, sharp, spawn: undefined,
   };
   let zone = null,
     id = null,
@@ -154,6 +162,12 @@ export async function main({ touch = null } = {}) {
       veil.down = v;
       shade();
     }
+  };
+  // 聖誕雪橇與跨年煙火只在團長戰以外的地圖出現：跟她打的時候，天上不該有東西搶走視線。
+  // 煙火的開關要等共用天空更新才有（上游 #833），還沒有就略過
+  const festive = on => {
+    sky?.setSleigh(on);
+    sky?.setFireworks?.(on);
   };
   async function goto(next, spawn) {
     // 這張地圖有誰就等誰的模型：先建好場景才穿得上去
@@ -174,6 +188,7 @@ export async function main({ touch = null } = {}) {
       bossHud.reset();
       bossHud.paint();
     } else walkHud.enter();
+    festive(next !== 'court');
     scene.fog.density = 0.016;
     lens();
     veil.down = 0;
@@ -423,6 +438,7 @@ export async function main({ touch = null } = {}) {
   else if (soundError) ctx.hud.say(t('error.music', { detail: soundError }), '', 6, true);
   // 可以開始玩了。其他地圖的檔案與隊友的模型在背後慢慢抓（檢查用 title 這個記號分辨前後）
   performance.mark('title');
+  band.load();
   warmUp().then(() => cast('ally', 'ally2'));
 
   /* ---------- 主迴圈 ---------- */

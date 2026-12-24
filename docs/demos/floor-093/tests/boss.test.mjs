@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { C } = await import('./finale-bots.mjs'),
-  { CFG, FINALE, SWORDS, newGame, nextBar, step, press } = C;
+  { CFG, FINALE, SWORDS, newGame, nextBar, step, press, rootAt } = C;
 const T = 1 / 60,
   run = (g, sec, each) => {
     for (let i = 0; i < sec * 60 && !g.over; i++) {
@@ -248,6 +248,7 @@ test('歸誓之後血歸零就是倒下，不會睡著', () => {
   assert.equal(g.why, 'dead');
   assert.ok(g.log.some(e => e.type === 'dead' && e.who === 'player'));
 });
+// 2026-12-24 層主改的規則：她在原地跪下，裂口在她背後那截主根上；以前裂口在樹幹上，她會被拖過去。測試的站位照新規則改
 test('裂口十秒內沒有人落劍就輸了；玩家落劍才會贏', () => {
   const end = hit => {
     const g = last();
@@ -267,8 +268,9 @@ test('裂口十秒內沒有人落劍就輸了；玩家落劍才會贏', () => {
     );
     return run(g, 14, g => {
       if (!hit) return;
-      g.player.x = FINALE.trunk.x;
-      g.player.z = FINALE.trunk.z + 2;
+      const w = rootAt(g.boss);
+      g.player.x = w.x + 1.6;
+      g.player.z = w.z;
       if (g.time % 0.4 < T) press(g, 'attack');
     });
   };
@@ -276,6 +278,50 @@ test('裂口十秒內沒有人落劍就輸了；玩家落劍才會贏', () => {
   assert.equal(a.over, 'lose');
   assert.equal(a.why, 'crack');
   assert.equal(end(true).over, 'win');
+});
+// 打到她的最後一條血見底，再走完她跪下的那一段。each 每一步都會叫，g.boss.state 是 pull 時主根正在伸過來
+const toCrack = (g, each = () => {}) =>
+  until(g, 'crack', g => {
+    heal(g);
+    g.boss.hp = Math.min(g.boss.hp, 1);
+    each(g);
+    if (g.boss.state === 'pull') return;
+    g.player.safe = 1;
+    Object.assign(g.player, { x: g.boss.x, z: g.boss.z + 1.4, f: Math.PI });
+    if (g.time % 0.3 < T) press(g, 'attack');
+  });
+const far = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+test('最後一條血見底，她在原地跪下、背對著樹，不會被拖回樹旁邊；裂口離玩家不到四公尺', () => {
+  const g = last();
+  assert.ok(until(g, 'duel', heal));
+  let from = null;
+  assert.ok(toCrack(g, g => g.boss.state === 'pull' && (from ??= { x: g.boss.x, z: g.boss.z })));
+  const b = g.boss,
+    w = rootAt(b);
+  assert.ok(far(b, from) < 0.01, `她移動了 ${far(b, from).toFixed(1)} 公尺`);
+  assert.ok(far(w, FINALE.trunk) < far(b, FINALE.trunk), '裂口在靠樹的那一邊');
+  assert.ok(far(g.player, w) < 4, `玩家離裂口 ${far(g.player, w).toFixed(1)} 公尺`);
+});
+test('主根伸過來時，站在路上的人讓開；隊友退到她面前左右兩側', () => {
+  const g = last(),
+    b = g.boss,
+    side = q => (q.x - b.x) * Math.cos(b.f) - (q.z - b.z) * Math.sin(b.f),
+    front = q => (q.x - b.x) * Math.sin(b.f) + (q.z - b.z) * Math.cos(b.f);
+  assert.ok(until(g, 'duel', heal));
+  let put = false;
+  assert.ok(
+    toCrack(g, g => {
+      if (put || b.state !== 'pull') return;
+      put = true;
+      Object.assign(g.player, { x: b.x, z: b.z - 3, state: 'free', knock: null });
+      Object.assign(g.ally, { x: b.x + 0.5, z: b.z - 5 });
+      Object.assign(g.ally2, { x: b.x + 1, z: b.z - 2 });
+    }),
+  );
+  assert.ok(Math.abs(side(g.player)) >= FINALE.lane - 0.05, `玩家離主根的路線 ${Math.abs(side(g.player)).toFixed(2)} 公尺`);
+  run(g, 3, heal);
+  assert.ok(front(g.ally) > 1.5 && front(g.ally2) > 1.5, '隊友在她面前');
+  assert.ok(side(g.ally) * side(g.ally2) < 0, '一左一右');
 });
 test('主根浮起時可以 Switch，十二秒倒數照走', () => {
   const g = newGame(() => 0.5);
@@ -391,6 +437,26 @@ test('單挑：第二、三條血各一次。亞絲娜睡著、Corin 被纏住�
     assert.equal(g.ally.state, 'sleep');
     assert.ok(!g.ally.sealed);
     assert.deepEqual(g.duelled, [bar]);
+  }
+});
+// #836 的回饋：她舉手準備單挑時，剛用完劍技的玩家按 Switch，她會變成 stagger，兩名隊友就不會被帶走
+test('單挑：她舉手的那段不能 Switch，隊友照樣被帶走', () => {
+  for (const how of ['劍技剛打完', '剛擋下一劍']) {
+    const g = toDuel(crewGame(1));
+    assert.equal(g.boss.state, 'claim');
+    for (let i = 0; i < 20; i++) step(g, T);
+    if (how === '劍技剛打完')
+      Object.assign(g.player, { state: 'skill', skill: 'slant', t: 0.3, hitN: C.CFG.skills.slant.hits.length, landed: 1 });
+    else g.switchT = 1;
+    g.cooldown = 0;
+    assert.equal(C.canSwitch(g), false, how);
+    press(g, 'switch');
+    assert.equal(g.boss.state, 'claim', how);
+    assert.equal(g.stats.switches, 0, how);
+    for (let i = 0; i < 200 && g.boss.state === 'claim'; i++) step(g, T);
+    assert.ok(g.duel, how + '：單挑被取消了');
+    assert.equal(g.ally.state, 'sleep', how);
+    assert.equal(g.ally2.state, 'bound', how);
   }
 });
 test('單挑時玩家倒下：Corin 掙脫，不會直接輸', () => {

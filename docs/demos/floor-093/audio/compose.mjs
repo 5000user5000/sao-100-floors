@@ -2,6 +2,7 @@
 // 全層動機是 B–D–E–F♯–A：誓詞前半句是前三音，後半句是後兩音。日常的每一句都停在第三個音，後面空著。
 // 每個聲部多一個 layer 欄位：播放時可以分層控音量（stage-music.mjs）。
 import { writeFileSync, readdirSync, unlinkSync } from 'node:fs';
+import { bossScores } from './boss-scores.mjs';
 const STEP = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 },
   here = f => new URL('./scores/' + f, import.meta.url);
 // C4 = 60
@@ -11,7 +12,7 @@ export const midi = s => {
   return STEP[m[1]] + 12 * (+m[2] + 1);
 };
 
-// 音色：合成器只有基本波形，這裡是近似的樂器
+// 音色：遊戲裡用真的樂器錄音演奏（band.mjs）。這裡的波形只有兩個用途：樂器檔下載失敗時頂著，以及讓共用的格式檢查與工具讀得懂
 const env = (attack, decay, sustain, release) => ({ attack, decay, sustain, release }),
   KIT = {
     accordion: { waveform: 'sawtooth', range: [55, 90], gain: 0.062, envelope: env(0.045, 0.1, 0.85, 0.09), filterHz: 2300 },
@@ -30,6 +31,23 @@ const env = (attack, decay, sustain, release) => ({ attack, decay, sustain, rele
     anvil: { waveform: 'sine', range: [76, 100], gain: 0.045, envelope: env(0.001, 0.5, 0, 0.3), filterHz: 6000 }, // 鐵砧的餘音
     hum: { waveform: 'triangle', range: [20, 48], gain: 0.34, envelope: env(1.6, 0.5, 0.9, 2.2), filterHz: 170 },
     drip: { waveform: 'sine', range: [78, 100], gain: 0.12, envelope: env(0.001, 0.09, 0, 0.12), filterHz: 6000 },
+    grand: { waveform: 'triangle', range: [24, 96], gain: 0.13, envelope: env(0.004, 0.6, 0.2, 0.6), filterHz: 3200 }, // 踩著踏板的鋼琴
+    pianolow: { waveform: 'triangle', range: [24, 96], gain: 0.13, envelope: env(0.004, 0.6, 0.2, 0.6), filterHz: 3200 },
+    // 團長戰的樂團（boss-scores.mjs）
+    violins: { waveform: 'sawtooth', range: [55, 88], gain: 0.05, envelope: env(0.09, 0.2, 0.85, 0.3), filterHz: 2600 },
+    violins2: { waveform: 'sawtooth', range: [55, 88], gain: 0.04, envelope: env(0.09, 0.2, 0.85, 0.3), filterHz: 2200 },
+    violas: { waveform: 'sawtooth', range: [48, 76], gain: 0.03, envelope: env(0.12, 0.2, 0.85, 0.35), filterHz: 1600 },
+    celli: { waveform: 'sawtooth', range: [36, 69], gain: 0.06, envelope: env(0.1, 0.2, 0.85, 0.3), filterHz: 900 },
+    basses: { waveform: 'triangle', range: [26, 45], gain: 0.14, envelope: env(0.1, 0.2, 0.85, 0.35), filterHz: 400 },
+    spic: { waveform: 'sawtooth', range: [55, 88], gain: 0.04, envelope: env(0.003, 0.1, 0.05, 0.05), filterHz: 2400 },
+    spiclow: { waveform: 'sawtooth', range: [33, 62], gain: 0.07, envelope: env(0.004, 0.12, 0.08, 0.06), filterHz: 1000 },
+    horn: { waveform: 'sawtooth', range: [40, 77], gain: 0.05, envelope: env(0.09, 0.2, 0.85, 0.3), filterHz: 900 },
+    hornsoft: { waveform: 'triangle', range: [45, 68], gain: 0.09, envelope: env(0.1, 0.2, 0.85, 0.4), filterHz: 900 },
+    timp: { waveform: 'sine', range: [33, 45], gain: 0.22, envelope: env(0.003, 0.5, 0, 0.3), filterHz: 500 },
+    tom: { waveform: 'noise', range: [60, 60], gain: 0.1, envelope: env(0.001, 0.12, 0, 0.08), filterHz: 300 },
+    drum: { waveform: 'noise', range: [60, 60], gain: 0.2, envelope: env(0.001, 0.25, 0, 0.2), filterHz: 160 },
+    swell: { waveform: 'noise', range: [60, 60], gain: 0.02, envelope: env(1.2, 0.3, 0.2, 0.4), filterHz: 6000 },
+    cymbal: { waveform: 'noise', range: [60, 60], gain: 0.03, envelope: env(0.002, 0.9, 0.05, 0.5), filterHz: 7000 },
   };
 const CHORD = {
   D: ['D4', 'F#4', 'A4'], Bm: ['B3', 'D4', 'F#4'], G: ['B3', 'D4', 'G4'], A: ['A3', 'C#4', 'E4'], Em: ['B3', 'E4', 'G4'],
@@ -38,20 +56,36 @@ const CHORD = {
 const ROOT = { D: 'D2', Bm: 'B1', G: 'G2', A: 'A2', Em: 'E2', 'F#m': 'F#2', 'F#': 'F#2' },
   FIFTH = { D: 'A2', Bm: 'F#2', G: 'D2', A: 'E2', Em: 'B1', 'F#m': 'C#2', 'F#': 'C#2' };
 
-// 一小節寫成 'F#5:1 G5:.5 -:1'；同時的音用 + 相連
+// 一小節寫成 'F#5:1 G5:.5 -:1'；同時的音用 + 相連；@ 後面是這個音的力度（和聲部的力度相乘後再對齊到 0.7）
 function bar(text, v = 0.7) {
   let at = 0;
   const out = [];
   for (const w of text.trim().split(/\s+/).filter(Boolean)) {
-    const [names, len] = w.split(':'),
+    const [names, rest] = w.split(':'),
+      [len, own] = rest.split('@'),
       d = +len;
-    if (names !== '-') for (const q of names.split('+')) out.push([+at.toFixed(4), midi(q), d, v]);
+    if (names !== '-')
+      for (const q of names.split('+'))
+        out.push([+at.toFixed(4), midi(q), d, own ? +Math.min(1, (+own * v) / 0.7).toFixed(3) : v]);
     at += d;
   }
   return out;
 }
 // level：整首的音量倍率，讓各曲在遊戲裡的響度接近（preview.mjs 會量）
-function track({ id, title, scene, bpm, sig = [3, 4], key = ['D', 'major'], voices, loop = true, note = '', level = 1 }) {
+// accent：每小節第一拍重多少、弱拍輕多少
+function track({
+  id,
+  title,
+  scene,
+  bpm,
+  sig = [3, 4],
+  key = ['D', 'major'],
+  voices,
+  loop = true,
+  note = '',
+  level = 1,
+  accent = 0.05,
+}) {
   const bars = Math.max(...voices.map(v => v[2].length)),
     patterns = {},
     seen = new Map(),
@@ -62,7 +96,14 @@ function track({ id, title, scene, bpm, sig = [3, 4], key = ['D', 'major'], voic
     const sequence = Array.from({ length: bars }, (_, i) => {
       const q = list[i];
       if (!q || (typeof q === 'string' && !q.trim())) return null;
-      const notes = typeof q === 'string' ? bar(q, v) : q,
+      const loud = typeof v === 'function' ? v(i) : v;
+      if (!loud) return null;
+      const notes = (typeof q === 'string' ? bar(q, loud) : q).map(([at, m, d, p]) => [
+          at,
+          m,
+          d,
+          +Math.min(1, p * (1 + (at === 0 ? accent : at % 1 ? -accent : 0))).toFixed(3),
+        ]),
         k = JSON.stringify(notes);
       if (!seen.has(k)) {
         const name = 'p' + seen.size;
@@ -79,7 +120,7 @@ function track({ id, title, scene, bpm, sig = [3, 4], key = ['D', 'major'], voic
     id: 'f093-' + id,
     title,
     scene,
-    description: '原創樂譜，合成器近似音色。' + note,
+    description: '原創樂譜。' + note,
     original: true,
     bpm,
     timeSignature: sig, key: { tonic: key[0], scale: key[1] },
@@ -212,7 +253,7 @@ const avenue = track({
 const FORGE = ['E', 'E', 'C', 'C', 'A', 'A', 'B', 'B'],
   even = q => Array(4).fill(`${q}:1`).join(' ');
 const forge = track({
-  id: 'forge', level: 1.7, title: '只為鎖鏈', scene: '黑鋼鍛造區', bpm: 76, sig: [4, 4], key: ['E', 'minor'],
+  id: 'forge', accent: 0, level: 1.7, title: '只為鎖鏈', scene: '黑鋼鍛造區', bpm: 76, sig: [4, 4], key: ['E', 'minor'],
   note: '鎚聲、鋼琴與低音提琴對齊，每一拍輕重相同。',
   voices: [
     [
@@ -308,14 +349,14 @@ const vow = track({
   voices: [
     [
       'piano',
-      'piano',
+      'grand',
       [
         'B4:1.5 D5:.5 E5:2', 'F#5:4', '', '', 'B4:1 D5:1 E5:1 F#5:1', '', 'B4:1 D5:1 E5:2', 'F#5:4', 'D5:1 C#5:1 B4:2',
         'A4:2 F#4:2', 'G4:1 B4:1 E5:2', 'C#5:4', 'B4:1.5 D5:.5 E5:2', 'F#5:4', '', '',
       ],
       0.82,
     ],
-    ['piano', 'piano', VOW.map(left), 0.4],
+    ['piano', 'grand', VOW.map(left), 0.4],
     [
       'cello',
       'cello',
@@ -331,12 +372,23 @@ const last = track({
   id: 'last-note', level: 2.5, title: '最後一個音', scene: '她化為光片之後', bpm: 44, sig: [4, 4], loop: false,
   note: '鋼琴補上動機的第五個音。',
   voices: [
-    ['piano', 'piano', ['A5:4', ''], 0.85],
-    ['piano', 'piano', ['D3+A3+D4+F#4:4', ''], 0.34],
+    ['piano', 'grand', ['A5:4', ''], 0.85],
+    ['piano', 'grand', ['D3+A3+D4+F#4:4', ''], 0.34],
   ],
 });
 
-export const SCORES = { city, avenue, forge, grave, 'oath-full': oath, hill, golem, vow, 'last-note': last };
+export const SCORES = {
+  city,
+  avenue,
+  forge,
+  grave,
+  'oath-full': oath,
+  hill,
+  golem,
+  ...bossScores(track),
+  vow,
+  'last-note': last,
+};
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   for (const f of readdirSync(here('.'))) if (f.endsWith('.json')) unlinkSync(here(f));
   for (const [k, s] of Object.entries(SCORES)) writeFileSync(here(k + '.json'), JSON.stringify(s) + '\n');

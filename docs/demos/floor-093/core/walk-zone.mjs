@@ -179,7 +179,8 @@ export function createWalkZone(ctx, def) {
     while (a.i < a.at.length && a.t >= a.at[a.i][0]) a.at[a.i++][1]();
     if (a.t >= a.dur) S.act = null;
   }
-  const spawnAt = name => def.spawns[name] ?? Object.values(def.spawns)[0];
+  // def.enter(名稱, 進度)：這張地圖要不要改從別的入口進來
+  const spawnAt = name => def.spawns[def.enter?.(name, ctx.world) ?? name] ?? Object.values(def.spawns)[0];
   function home(name = ctx.spawn) {
     const s = spawnAt(name);
     S.yaw = s.yaw;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CFG } from '../rules/config.mjs';
-import { FOES, MOVES, KIT, RULE, setup, newWalk, press, step, dist, fighting } from '../road/duel.mjs';
+import { FOES, MOVES, KIT, RULE, setup, newWalk, press, step, dist, fighting, enterAt } from '../road/duel.mjs';
 setup(CFG);
 const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 // 走到第 i 具面前，停在它的前兆剛開始
@@ -550,4 +550,24 @@ test('花影：模仿和自己的兩招輪流用，共三招以上，含一招�
     }
   }
   assert.deepEqual([...seen].sort(), ['behind', 'ring', 'slant']);
+});
+// #836 的回饋：新開遊戲直接挑戰團長，結束後按「回櫻並木道」，會被還沒讓路的空甲直接拉到第一具面前
+test('從庭院回來：六具都讓過路才從北口出現，否則從南口開始', () => {
+  const all = new Set(FOES.map((_, i) => i));
+  assert.equal(enterAt('north', new Set()), 'south');
+  assert.equal(enterAt('north', new Set([0, 1, 2])), 'south');
+  assert.equal(enterAt('north', all), 'north');
+  assert.equal(enterAt('south', all), 'south');
+  assert.equal(enterAt(undefined, new Set()), undefined);
+  // 南口與北口都不會被限制拉走
+  for (const [who, z] of [
+    [new Set(), 114],
+    [all, -432],
+  ]) {
+    const g = newWalk(seeded(3));
+    for (const i of who) Object.assign(g.foes[i], { state: 'kneel', x: 2.5, z: FOES[i].z });
+    Object.assign(g.player, { x: 0, z });
+    for (let i = 0; i < 30; i++) step(g, 1 / 60);
+    assert.ok(Math.abs(g.player.z - z) < 0.5, `${z} → ${g.player.z}`);
+  }
 });

@@ -135,13 +135,22 @@ function stance(b) {
         }),
         26,
       ];
+    // 主根撞上來之前：回頭看著它，站穩；撞上的那一刻胸口被往前頂
     case 'pull':
+      if (b.t < b.dur * 0.6)
+        return [
+          P({
+            hy: -0.12, lean: 0.06, nod: -0.05, twist: 0.42, rx: -0.36, ry: 0.98, rz: 0.2, dx: -0.3, dy: -0.6, dz: 0.5, lx: 0.42,
+            ly: 1.05, lz: 0.02, lfx: 0.24, lfz: 0.18, rfx: -0.2, rfz: -0.22,
+          }),
+          9,
+        ];
       return [
         P({
           hy: -0.2, lean: -0.32, nod: -0.3, rx: -0.56, ry: 1.1, rz: -0.1, dx: -0.6, dy: 0.1, dz: 0.6, lx: 0.52, ly: 1.1, lz: -0.1,
           lfz: 0.34, rfz: -0.1,
         }),
-        10,
+        22,
       ];
     case 'crack':
       return [

@@ -5,10 +5,10 @@ import { smooth, hypot, ease, cos, sin, max, atan2, min, PI } from '../core/math
 import { CFG, FINALE } from './rules/config.mjs';
 
 const SIDE = 0.3; // 近身時鏡頭繞過去多少（弧度，約 17 度）
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
-  TRUNK = FINALE.trunk;
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-export function createLens({ game, S, camera, anti, at }) {
+// spot(right, y, front, 放進哪裡)：以她跪下的地方為中心的位置（last-props.mjs）
+export function createLens({ game, S, camera, anti, at, spot }) {
   // 近身時鏡頭繞到側後方：正後方看過去，玩家的背影會把她整個人擋住。離遠了就回到正後方。墜櫻時退開。這裡只算幅度
   function shoulder(dt) {
     const g = game(),
@@ -61,15 +61,15 @@ export function createLens({ game, S, camera, anti, at }) {
       if (relicT) {
         // 那把劍（與拔劍的人，last-act.mjs）放在畫面右邊三分之一，字幕才不會蓋住。直式螢幕放中間、往上抬
         if (!tall) {
-          eye.set(TRUNK.x - 1.35, 1.12, TRUNK.z + 3.95);
-          aim.set(TRUNK.x + 1.02, 1.12, TRUNK.z + 1.62);
+          spot(-3.25, 1.12, -0.65, eye);
+          spot(-0.88, 1.12, -2.98, aim);
         } else {
-          eye.set(TRUNK.x - 2.3, 1.25, TRUNK.z + 4.3);
-          aim.set(TRUNK.x + 1.1, 0.35, TRUNK.z + 2.7);
+          spot(-4.2, 1.25, -0.3, eye);
+          spot(-0.8, 0.35, -1.9, aim);
         }
       } else {
-        eye.set(b.x + 1.7, 1.5, b.z + 3.2);
-        aim.set(b.x - 0.15, 0.95, b.z);
+        spot(1.7, 1.5, 3.2, eye);
+        spot(-0.15, 1.2, 0, aim);
       }
     } else {
       S.near =

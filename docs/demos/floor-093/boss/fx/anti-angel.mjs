@@ -1,13 +1,14 @@
 // 被動「反天使」的畫面（floors/floor-093/boss.md §4）：在她面前沒有人會死。致命傷停在 1 點血，人被樹根包住睡著，外圍亮起一根黑鋼樁，她的傷害與速度各 +3%。
 //   一直看得到的：十二根樁各有一條暗的細根線連到她，光環外圈有十二片刻痕，一片對一根樁。
-//   有人睡著時：熱從胸口沿著細根線流進樁，樁頂亮起，再流到她的光環，點亮一片刻痕。救醒就斷線、熄滅；睡過頭，那根樁就一直亮著。
+//   有人睡著時：熱從胸口化成極光流向樁，樁頂亮起，再像一條光河垂向她（aurora-river.mjs），點亮一片刻痕。救醒就散掉、熄滅；睡過頭，那根樁就一直亮著。
 //   她斬斷主根之後：十二條線一起斷掉，刻痕落地，被動失效。
 // 規則在 combat.mjs（fall、wake、boost），這裡只讀。光只走在細根線裡，不是光束。她的位置要保密的招（無光之影、花影齊斬）期間，線全部隱藏。
 import * as THREE from 'three';
-import { VEIL } from '../../core/aurora.mjs';
+import { MIST } from '../../core/aurora.mjs';
 import { CFG } from '../rules/config.mjs';
 import { sin, cos, PI, min, max, hypot, atan2, smooth, clamp, ease } from '../../core/math.mjs';
 import { createAscend } from './ascend.mjs';
+import { createRiver } from './aurora-river.mjs';
 const N = CFG.arena.pillars,
   R = CFG.arena.pillarR,
   TOP = 8.9,
@@ -69,22 +70,20 @@ export function createAntiAngel({
     new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       uniforms: { uT: { value: 0 }, uPx: { value: 1 / 900 } },
-      vertexShader: `attribute vec3 aA, aB; attribute vec4 aS; attribute vec2 aK; uniform float uT, uPx; varying float vK, vX, vL; varying vec4 vS; varying vec2 vC; varying float vId, vN, vWide;
+      vertexShader: `attribute vec3 aA, aB; attribute vec4 aS; attribute vec2 aK; uniform float uT, uPx; varying float vK, vX, vL, vId, vN; varying vec4 vS; varying vec2 vC;
     vec3 P(float k){ vec3 m = mix(aA, aB, .5); m.y -= aK.x; vec3 p = mix(mix(aA, m, k), mix(m, aB, k), k); float w = k * (1. - k) * 4.; p += vec3(sin(k * 17. + uT * 1.3 + aA.x), sin(k * 23. + uT * 1.7 + aA.z) * .6, cos(k * 19. + uT * 1.1 + aA.z)) * .05 * w; float gap = aS.w * w; p.y -= gap * gap * 1.6; return p; }
     void main(){ float k = position.x; vec3 p = P(k), d = P(min(1., k + .03)) - P(max(0., k - .03)), n = normalize(cross(d, p - cameraPosition)); float far = distance(p, cameraPosition); vK = k; vX = position.y; vS = aS; vC = aK; vL = distance(aA, aB); vId = float(gl_InstanceID); vN = smoothstep(2.5, 9., far);
-      vWide = smoothstep(.02, .3, aS.y); vec3 thin = n * position.y * max(.014, far * uPx * .9), tall = vec3(0., (position.y * .5 + .5) * 2.3 * pow(max(0., sin(3.1416 * k)), .5), 0.);      // 平常是一條很暗的細根線；光走過去時，沿著線垂起一片光幕
-      gl_Position = projectionMatrix * viewMatrix * vec4(p + mix(thin, tall, vWide), 1.); }`,
-      fragmentShader: `uniform float uT; varying float vK, vX, vL, vId, vN, vWide; ${VEIL(phone)} varying vec4 vS; varying vec2 vC;
-    float h(float n){ return fract(sin(n) * 43758.5); }
-    void main(){ if (vK > vS.z || abs(vK - .5) < vS.w * .5) discard; float e = 1. - vX * vX, strand = .6 + .4 * sin(vK * vL * 3. + vX * 2.6 + vId), ends = smoothstep(0., .04, vK) * smoothstep(1., .985, vK), gap = vS.z - vK, head = vS.z > .995 ? 1. : smoothstep(0., .16, gap) * (1. + 1.6 * exp(-gap * 9.));
-      vec3 c = mix(vec3(.3, .92, .8), vec3(.66, .5, .98), vC.y); vec4 v = veil(vec2(vK * vL * .5 + vId * 5.3, vId * 1.7), (vX * .5 + .5) * 1.05, uT * 1.7);
-      gl_FragColor = vec4((c * e * vS.x * strand * (.35 + .65 * abs(vK - .5) * 2.) * (1. - vWide) + mix(v.rgb, vec3(.50, .22, 1.), vC.y * .5) * v.a * vS.y * vWide * head * 1.9) * ends * vN, 1.); }`,
+      gl_Position = projectionMatrix * viewMatrix * vec4(p + n * position.y * max(.012, far * uPx * .8), 1.); }`,
+      fragmentShader: `varying float vK, vX, vL, vId, vN; varying vec4 vS; varying vec2 vC;
+    void main(){ if (vK > vS.z || abs(vK - .5) < vS.w * .5) discard; float e = 1. - vX * vX, strand = .6 + .4 * sin(vK * vL * 3. + vX * 2.6 + vId), ends = smoothstep(0., .04, vK) * smoothstep(1., .985, vK);
+      gl_FragColor = vec4(mix(vec3(.3, .92, .8), vec3(.66, .5, .98), vC.y) * e * vS.x * strand * (.35 + .65 * abs(vK - .5) * 2.) * ends * vN, 1.); }`,
     }),
   );
   threads.frustumCulled = false;
   threads.renderOrder = 2;
   threads.name = 'anti-threads';
   root.add(threads);
+  const river = createRiver({ root, flows: COUNT, phone });
 
   /* ---------- 光環外圈的十二片刻痕 ---------- */
   const kite = new THREE.Shape([
@@ -121,9 +120,10 @@ export function createAntiAngel({
         vertexShader:
           'varying vec2 v; void main(){ v = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader:
-          'uniform float uA, uP; uniform vec3 uC; varying vec2 v; void main(){ float r = length(v), a = atan(v.y, v.x); if (r > 1.) discard; ' +
-          frag +
-          ' }',
+          'uniform float uA, uP; uniform vec3 uC; varying vec2 v; ' +
+          (frag.includes('void main')
+            ? frag
+            : 'void main(){ float r = length(v), a = atan(v.y, v.x); if (r > 1.) discard; ' + frag + ' }'),
       }),
     );
     m.visible = false;
@@ -133,15 +133,17 @@ export function createAntiAngel({
     root.add(m);
     return m;
   };
+  // 一團亮起來再散開的光，沒有十字星芒
   const STAR =
-    'float ray = pow(max(0., cos(a * 2.)), 40.) + pow(max(0., cos(a * 2. + 1.5708)), 90.) * .5, k = exp(-r * 7.) * 1.5 + ray * pow(1. - r, 2.5) * 1.3 + smoothstep(.05, 0., abs(r - uP)) * (1. - uP); gl_FragColor = vec4(mix(uC, vec3(1.), exp(-r * 12.)) * k * uA, 1.);';
+    'float w = .14 + .2 * uP, q = (r - uP * .8) / w, k = (exp(-r * r * 14.) * 1.3 * (1. - uP) + exp(-q * q) * .32 * (1. - uP)) * smoothstep(1., .6, r); gl_FragColor = vec4(mix(uC, vec3(1.), exp(-r * r * 40.)) * k * uA, 1.);';
   const flares = [glow(STAR, 'anti-flare'), glow(STAR, 'anti-flare-2')],
     heart = glow(
-      'gl_FragColor = vec4(uC * (exp(-r * 6.) + smoothstep(.1, 0., abs(r - uP)) * .5 * (1. - uP)) * uA, 1.);',
+      'float q = (r - uP) / .22; gl_FragColor = vec4(uC * (exp(-r * r * 9.) + exp(-q * q) * .3 * (1. - uP)) * smoothstep(1., .55, r) * uA, 1.);',
       'anti-heart',
     ),
     ring = glow(
-      'float n = abs(fract(a * 1.90986) - .5), k = smoothstep(.05, 0., abs(r - uP)) + step(r, uP) * smoothstep(uP - .35, uP, r) * .25 + smoothstep(.06, .0, n) * step(r, uP) * smoothstep(uP - .3, uP, r) * .6; gl_FragColor = vec4(uC * k * uA, 1.);',
+      MIST +
+        'void main(){ float r = length(v), a = atan(v.y, v.x); if (r > 1.) discard; vec2 d = v / max(r, .001); float n = mn(d * 1.7 + 5. + uP) * .6 + mn(d * 3.9 + 20. - uP) * .4, q = (r - uP * .86 - (n - .5) * .16) / .17, k = exp(-q * q) * (.35 + .9 * n) + exp(-pow(max(0., uP * .86 - r) / .45, 2.)) * smoothstep(uP * .86 + .1, uP * .86 - .25, r) * .1 * n; gl_FragColor = vec4(mix(uC, vec3(.42, .3, .95), smoothstep(.35, .8, n) * .7) * k * smoothstep(1., .8, r) * uA, 1.); }',
       'anti-ring',
     );
   ring.rotation.x = -PI / 2;
@@ -336,7 +338,7 @@ export function createAntiAngel({
           open = S.reveal >= 0 ? clamp(rv / 0.7) : S.on ? 1 : 0,
           wink = rv >= 0 ? smooth(rv / 0.2) * (1 - smooth((rv - 0.8) / 0.9)) : 0,
           a = Math.atan2(crownAt.x - p.x, crownAt.z - p.z);
-        let base = S.on ? 0.16 : 0,
+        let base = S.on ? 0.1 : 0,
           live = wink * 0.55,
           reach = open,
           cut = 0;
@@ -352,7 +354,7 @@ export function createAntiAngel({
           } else if (s.t > T.climb) {
             live = max(live, s.t < T.cross ? 1.6 : 1.15 + 0.3 * sin(clock * 3 + i));
             reach = max(on, s.t > T.cross ? 1 : 0);
-            base = 0.3;
+            base = 0.1;
           }
           if (!s.off && s.t > T.climb && !s.beat) {
             s.beat = 1;
@@ -377,7 +379,15 @@ export function createAntiAngel({
         }
         aA.setXYZ(i, p.x, p.y, p.z);
         aB.setXYZ(i, crownAt.x - sin(a) * 0.3, crownAt.y + 0.06, crownAt.z - cos(a) * 0.3);
-        aS.setXYZW(i, base * show * (flash.calm ? 0.8 : 1), live * show, reach, cut);
+        aS.setXYZW(i, base * show * (flash.calm ? 0.8 : 1), 0, reach, cut);
+        tmp2.set(crownAt.x - sin(a) * 0.3, crownAt.y, crownAt.z - cos(a) * 0.3);
+        river.set(i, p, tmp2, {
+          live: live * show * (flash.calm ? 0.7 : 1),
+          reach,
+          cut: s?.off ? s.cut : cut,
+          violet: s?.gone ? 1 : 0,
+          thin: !s,
+        });
         aK.setXY(i, 2.6 + (i % 3) * 0.5, s?.gone ? 1 : 0);
         if (gems) {
           col.set(s && !s.off && s.t > T.climb ? (s.gone ? '#a98cff' : '#a9fff0') : '#2b3a46').lerp(LIT, S.dead ? 0 : wink * 0.8);
@@ -400,13 +410,11 @@ export function createAntiAngel({
             go = s.gone ? s.goneT / 1.2 : 0;
           aA.setXYZ(k, tmp.x, tmp.y, tmp.z);
           aB.setXYZ(k, p.x, p.y, p.z);
-          aS.setXYZW(
-            k,
-            0.3 * (1 - s.cut),
-            (s.gone ? 1 - go : 0.55 + 0.75 * left) * (s.off ? 1 - s.cut : 1),
-            smooth(up),
-            s.off ? s.cut : 0,
-          );
+          aS.setXYZW(k, 0.08 * (1 - s.cut), 0, smooth(up), s.off ? s.cut : 0);
+          river.set(k, tmp, p, {
+            live: (s.gone ? 1 - go : 0.5 + 0.6 * left) * (flash.calm ? 0.7 : 1),
+            reach: smooth(up), cut: s.cut, violet: 1 - left, kind: 1,
+          });
           aK.setXY(k, 1.2, 1 - left);
           if (s.t < 1.3 || s.off) {
             heart.visible = true;
@@ -418,7 +426,11 @@ export function createAntiAngel({
             heart.scale.setScalar(0.9);
           }
         }
-      for (; j < BODY; j++) aS.setXYZW(N + j, 0, 0, 0, 1);
+      for (; j < BODY; j++) {
+        aS.setXYZW(N + j, 0, 0, 0, 1);
+        river.set(N + j, tmp, tmp, {});
+      }
+      river.flush(clock);
       for (const a of [aA, aB, aS, aK]) a.needsUpdate = true;
       threads.visible = show > 0.01 || slots.some(Boolean);
       // 刻痕
@@ -463,7 +475,7 @@ export function createAntiAngel({
         ring.position.set(b.x, 0.05, b.z);
         ring.scale.setScalar(8);
         ring.material.uniforms.uP.value = 1 - (1 - S.wave) ** 2.2;
-        ring.material.uniforms.uA.value = (1 - S.wave) * 1.3;
+        ring.material.uniforms.uA.value = (1 - S.wave) * 0.75;
       }
       if (plumes.visible) {
         const w = plumes.userData,
@@ -494,6 +506,7 @@ export function createAntiAngel({
         m.geometry.dispose();
         m.material.dispose();
       }
+      river.dispose();
       ascend.dispose();
     },
   };

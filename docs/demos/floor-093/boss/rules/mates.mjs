@@ -1,14 +1,14 @@
 // 兩名隊友每一步做什麼：跟著、閃、救人、砍樹根、出劍。
 import { statsOf, awake, held, lunge, lunged } from './crew.mjs';
 import { note, toward, bounds, say, push, dist, go, rootAt, wrap } from './base.mjs';
-import { CFG } from './config.mjs';
+import { CFG, FINALE } from './config.mjs';
 import { keeps } from '../../core/oath.mjs';
 import { ringLive } from './captain.mjs';
 import { say2 } from './finale.mjs';
 import { swing } from './harm.mjs';
 import { TOOLS } from './tools.mjs';
 
-const { max, min, abs, sin, cos, hypot } = Math;
+const { max, min, abs, sin, cos, hypot, atan2 } = Math;
 
 /* ---------- 隊友 ---------- */
 // 不要貼在玩家身上：擋住視線，就看不到自己在操作的人（層主 2026-12-24）。靠太近就往旁邊讓，越近讓得越快
@@ -19,6 +19,18 @@ function apart(g, a, dt) {
   if (held(p) || a.dashing || d >= ROOM) return;
   const f = d > 0.05 ? toward(p, a) : p.f + a.side * 1.6;
   go(a, f, min(ROOM - d, (2 + (ROOM - d) * 5) * dt));
+}
+// 最後一擊時站哪裡：她面前（背對樹的那一邊）左右各一個。兩個人在同一側，就由比較靠中間的那一位換到另一側
+function watchFrom(g, a) {
+  const b = g.boss,
+    o = a === g.ally ? g.ally2 : g.ally,
+    f = atan2(b.x - FINALE.trunk.x, b.z - FINALE.trunk.z),
+    side = q => (q.x - b.x) * cos(f) - (q.z - b.z) * sin(f),
+    mine = side(a),
+    same = !o.dead && o.state !== 'gone' && mine >= 0 === side(o) >= 0,
+    swap = same && (abs(mine) < abs(side(o)) || (mine === side(o) && a === g.ally2)),
+    s = (mine >= 0 ? 1 : -1) * (swap ? -1 : 1);
+  return { x: b.x + sin(f) * 2.2 + cos(f) * s * 3.4, z: b.z + cos(f) * 2.2 - sin(f) * s * 3.4 };
 }
 export function stepAlly(g, dt, a) {
   const b = g.boss,
@@ -38,8 +50,16 @@ export function stepAlly(g, dt, a) {
     return;
   }
   if (a.state === 'bound') return;
+  // 最後一擊：退到她面前的左右兩側看著，不擋在玩家、裂口與主根之間
+  if (b.state === 'pull' || b.state === 'crack') {
+    const q = watchFrom(g, a),
+      d = dist(a, q);
+    if (d > 0.2) go(a, toward(a, q), min(d, C.speed * 1.2 * dt));
+    a.f = d > 0.7 ? toward(a, q) : toward(a, b);
+    return bounds(a);
+  }
   // 批次 2：這幾段隊友停手看著她
-  if (['cough', 'oath', 'pull', 'crack', 'shield', 'claim'].includes(b.state)) {
+  if (['cough', 'oath', 'shield', 'claim'].includes(b.state)) {
     a.f = toward(a, b);
     return bounds(a);
   }

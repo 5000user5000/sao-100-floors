@@ -137,9 +137,10 @@ test('斬她的主根：站在她正面按攻擊，會繞到背後去砍，不�
   assert.ok(t !== null && t < 2, '砍到主根花了 ' + t);
   assert.ok(near > 1.5, '離她最近 ' + near.toFixed(2));
 });
-test('最後一擊：按攻擊就跑到裂口前', () => {
-  const g = arena({ me: { x: 4, z: 0 } });
-  Object.assign(g.boss, { bar: 3, state: 'crack', t: 0, dur: 10, x: FINALE.kneel.x, z: FINALE.kneel.z });
+// 2026-12-24 層主改的規則：裂口在她背後那截主根上，她跪在哪裡就在哪裡；以前固定在樹幹
+test('最後一擊：站在她面前按攻擊，會繞到她背後的裂口砍下去', () => {
+  const g = arena({ me: { x: 0.4, z: 2.2 } });
+  Object.assign(g.boss, { bar: 3, state: 'crack', t: 0, dur: 10, x: 0, z: 0, f: 0 });
   press(g, 'attack');
   for (let i = 0; i < 60 * 6 && !g.over; i++) {
     if (g.player.state === 'free' && !g.player.seek && !g.buf) press(g, 'attack');
@@ -147,14 +148,14 @@ test('最後一擊：按攻擊就跑到裂口前', () => {
   }
   assert.equal(g.over, 'win');
 });
-test('最後一擊：從庭院的另一頭按一次攻擊，也會一路跑到樹幹前砍下去', () => {
+test('最後一擊：從庭院的另一頭按一次攻擊，也會一路跑到裂口前砍下去', () => {
   // 不釘住她，讓十秒的倒數照真的走
   const g = arena({ bar: 3, me: { x: 0, z: 31 } });
-  Object.assign(g.boss, { bar: 3, state: 'crack', t: 0, dur: FINALE.crack, x: FINALE.kneel.x, z: FINALE.kneel.z });
+  Object.assign(g.boss, { bar: 3, state: 'crack', t: 0, dur: FINALE.crack, x: 0, z: -24, f: 0 });
   press(g, 'attack');
   let t = 0;
   for (; t < FINALE.crack + 1 && !g.over; t += T) step(g, T);
-  assert.equal(g.over, 'win', `跑了 ${t.toFixed(1)} 秒，停在離樹幹 ${far(g.player, FINALE.trunk).toFixed(1)} 公尺`);
+  assert.equal(g.over, 'win', `跑了 ${t.toFixed(1)} 秒，停在離她 ${far(g.player, g.boss).toFixed(1)} 公尺`);
 });
 
 /* ---------- 救人 ---------- */

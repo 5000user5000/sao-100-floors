@@ -41,6 +41,7 @@ python3 -m http.server 8093 --bind 127.0.0.1 --directory docs
 | `boss/` | 守層戰。`rules/` 是規則與數值，不碰畫面，可以用 Node 測；`poses/` 姿勢，`fx/` 特效 |
 | `road/`、`field/` | 櫻並木道的空甲與花影、櫻花山的野獸與人偶 |
 | `scene/`、`models/` | 場景與角色的造型，都由程式產生 |
+| `textures/` | 團長的臉（半垂、睜開）、鋼面、布面，共四張 WebP |
 | `zones/` | 每張地圖一份設定 |
 | `ui/`、`touch/`、`i18n/` | 介面、手機操作、文字 |
 | `rules/`、`fx/`、`audio/`、`sky/` | 基本數值、閃爍控制、聲音與樂譜、天空設定 |
@@ -58,5 +59,8 @@ node --test docs/demos/floor-093/tests/*.test.mjs
 ## 出處
 
 - 共用模型庫，CC BY-SA 4.0：`hero_kirito`、`hero_asuna`、`weapons/arms`（tas287／YiShan8787），`npc_swordsman_corin`（Michael Wan）。檔案直接引用，沒有複製。載入時由程式調整，原檔沒有改：Corin 的衣服、手勢與骨架；桐人的褲子後側往內收，免得穿出大衣。
-- 天空、選單外框、劍軌、配樂合成與播放、解析度調節用 `docs/shared/` 的共用模組。
-- 其餘造型、動作、配樂與音效由程式產生。
+- 配樂是原創樂譜，用真的樂器錄音演奏：VSCO 2 Community Edition 與 VCSL（Versilian Studios，CC0 1.0）。裁切壓縮後放在 `audio/band/`，共 1.7 MB；載不到時改用共用的合成器。
+- 天空、選單外框、劍軌、音效合成、解析度調節用 `docs/shared/` 的共用模組。
+- 共用天空的節日特效（聖誕雪橇、跨年煙火）只在守層戰以外的三張地圖出現，開關在 `game.mjs` 的 `festive`。
+- 團長的臉、盔甲與布料的貼圖（`textures/captain/`）由 AI 繪圖（OpenAI Codex 內建的影像生成）依本層自己的三面圖畫成，再由本層的程式對位、調色、做成可以重複的貼圖。造型本身仍由程式產生，圖讀不到時改用純色。
+- 其餘造型、動作與音效由程式產生。

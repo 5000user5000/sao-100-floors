@@ -1,10 +1,11 @@
 // 反天使讓她「看得出變強了」的部分：遠遠看輪廓就知道。強度 k 由兩件事決定：打到第幾條血、亮著幾根樁。
 //   背後的枝冠：十二根枝刺從年輪往外長，血條越後面長得越長；亮一根樁，就有一根長成大刺、頂端結晶發亮（從正上方開始，左右輪流）。
-//   年輪本身：兩圈細線，十二片刻痕一片對一根枝刺。
+//   年輪本身：一圈柔光，十二片刻痕一片對一根枝刺。
 //   腳下的年輪：同樣十二格，亮幾格就是幾根。鎧甲上浮出細根的紋路，整個人有一圈輪廓光；雙翼維持一對，只變亮、微張（boss.md：不增加）。
 //   身邊的黑羽與光屑往她身後飄，走得快就拖成一道尾。
 // 她要隱身的招（無光之影、花影齊斬）期間全部收起；斬斷主根之後全部熄滅。規則在 combat.mjs，這裡只讀。
 import * as THREE from 'three';
+import { MIST } from '../../core/aurora.mjs';
 import { CFG } from '../rules/config.mjs';
 import { sin, cos, PI, min, max, smooth, clamp, ease } from '../../core/math.mjs';
 const N = CFG.arena.pillars;
@@ -31,15 +32,15 @@ export function createAscend({ root, cap, phone = false, flash }) {
   const FLAT =
       'varying vec2 v; void main(){ v = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     HEAD = `uniform float uT, uA, uK, uOn[${N}]; varying vec2 v; const vec3 TEAL = vec3(.44, .95, .84), PALE = vec3(.86, 1., .97), DUSK = vec3(.66, .55, 1.);\n`;
-  // 背後的大年輪：兩圈細線、十二片菱形刻痕，亮的那幾片拖著往外的光
+  // 背後的大年輪：一圈柔光、十二片菱形刻痕，亮的那幾片往外暈開
   const wheel = glow(
     new THREE.PlaneGeometry(2.6, 2.6),
     'anti-wheel',
     FLAT,
     HEAD +
       `void main(){ float r = length(v), a = atan(v.x, v.y); if (r > 1.28) discard; float n = fract(a / 6.28318 + .5 / ${N}.) * ${N}., i = floor(n), f = fract(n) - .5, on = uOn[int(mod(i, ${N}.))], lit = min(1., on), w = f * 6.28318 / ${N}. * r;
-      float line = smoothstep(.014, .002, abs(r - .84)) * (.45 + .55 * pow(.5 + .5 * sin(a * 3. - uT * 1.6), 3.)) + smoothstep(.009, .001, abs(r - .7 - .012 * sin(a * 12. + uT))) * .4, L = mix(.1, .17, lit), kite = abs(w) / mix(.032, .05, lit) + abs(r - .9) / L, body = smoothstep(1., .72, kite), rim = smoothstep(.26, .0, abs(kite - .9));
-      float ray = lit * smoothstep(.055, .0, abs(w)) * smoothstep(1.26, .92, r) * step(.9, r) * (.7 + .3 * sin(uT * 6. + i)), halo = lit * exp(-kite * 1.5) * .55; vec3 c = mix(TEAL, DUSK, step(1.5, on)); gl_FragColor = vec4((TEAL * line * (.35 + uK) + c * (rim * (.25 + .4 * uK) + halo + ray) + mix(c, PALE, .6) * body * lit * 1.5) * uA, 1.); }`,
+      float q = (r - .84) / .07, line = exp(-q * q) * (.1 + .2 * pow(.5 + .5 * sin(a * 2. - uT * 1.1), 2.)), L = mix(.1, .17, lit), kite = abs(w) / mix(.032, .05, lit) + abs(r - .9) / L, body = smoothstep(1., .72, kite), rim = smoothstep(.45, .0, abs(kite - .85)) * .6;
+      float ray = lit * exp(-w * w / .006) * smoothstep(1.26, .95, r) * smoothstep(.84, .98, r) * .45, halo = lit * exp(-kite * 1.2) * .7; vec3 c = mix(TEAL, DUSK, step(1.5, on)); gl_FragColor = vec4((TEAL * line * (.35 + uK) + c * (rim * (.25 + .4 * uK) + halo + ray) + mix(c, PALE, .6) * body * lit * 1.5) * uA, 1.); }`,
   );
   cap.root.add(wheel);
   wheel.renderOrder = -1;
@@ -113,9 +114,10 @@ export function createAscend({ root, cap, phone = false, flash }) {
     'anti-seal',
     'varying vec2 v; void main(){ v = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     HEAD +
-      `void main(){ float r = length(v), a = atan(v.x, v.y); if (r > 2.5) discard; float n = fract(a / 6.28318) * ${N}., i = floor(n), f = abs(fract(n) - .5), on = uOn[int(mod(i, ${N}.))], lit = min(1., on), w = f * 6.28318 / ${N}. * r, wob = .03 * sin(a * 5. + 1.) + .02 * sin(a * 11.);
-      float rings = smoothstep(.022, .004, abs(r - 1.5 + wob)) + smoothstep(.02, .004, abs(r - 2.05 - wob)) * .8 + smoothstep(.016, .004, abs(r - 1.02 + wob * 1.4)) * .5, cell = step(f, .42) * smoothstep(1.55, 1.6, r) * smoothstep(2., 1.95, r), pulse = .75 + .25 * sin(uT * 4. - r * 5.);
-      float roots = smoothstep(.05, .0, abs(w - .035 * sin(r * 9. + i))) * lit * smoothstep(.3, .8, r) * smoothstep(1.6, 1.2, r); vec3 c = mix(TEAL, DUSK, step(1.5, on)); gl_FragColor = vec4((TEAL * rings * (.3 + .7 * uK) + c * cell * (lit * .85 * pulse + .035 + .05 * uK) + c * roots * .9) * uA, 1.); }`,
+      MIST +
+      `void main(){ float r = length(v), a = atan(v.x, v.y); if (r > 2.5) discard; float fog = mn(v * .9 + vec2(uT * .11, -uT * .07)) * .65 + mn(v * 2.1 - uT * .09) * .35; float n = fract(a / 6.28318) * ${N}., i = floor(n), f = abs(fract(n) - .5), on = uOn[int(mod(i, ${N}.))], lit = min(1., on), w = f * 6.28318 / ${N}. * r, wob = .03 * sin(a * 5. + 1.) + .02 * sin(a * 11.);
+      float q1 = (r - 1.5 + wob * 2.) / .17, q2 = (r - 2.05 - wob * 2.) / .2, rings = (exp(-q1 * q1) * .5 + exp(-q2 * q2) * .34 + exp(-r * r * .7) * .3) * smoothstep(.2, .8, fog) * smoothstep(2.5, 2.1, r), cell = smoothstep(.5, .28, f) * smoothstep(1.45, 1.72, r) * smoothstep(2.15, 1.88, r), pulse = .75 + .25 * sin(uT * 4. - r * 5.);
+      float root = (w - .035 * sin(r * 5. + i)) / .13, roots = exp(-root * root) * lit * smoothstep(.2, .9, r) * smoothstep(1.7, 1.1, r) * .5; vec3 c = mix(TEAL, DUSK, step(1.5, on)); gl_FragColor = vec4((TEAL * rings * (.3 + .7 * uK) + c * cell * (lit * .85 * pulse + .035 + .05 * uK) + c * roots * .9) * uA, 1.); }`,
   );
   root.add(seal);
   seal.renderOrder = 0;
@@ -268,7 +270,7 @@ export function createAscend({ root, cap, phone = false, flash }) {
         seal.scale.setScalar(0.72 + 0.3 * open + 0.5 * S.burst * S.burst);
         q.uT.value = clock;
         q.uK.value = min(1, k);
-        q.uA.value = K * (0.25 + 0.75 * min(1, k) + S.burst * 0.6) * (1 - 0.6 * smooth((b.air || 0) / 2)) * calm;
+        q.uA.value = K * (0.2 + 0.55 * min(1, k) + S.burst * 0.25) * (1 - 0.6 * smooth((b.air || 0) / 2)) * calm;
       }
       S.vx += (clamp((b.x - S.px) / h, -9, 9) - S.vx) * ease(7, dt);
       S.vz += (clamp((b.z - S.pz) / h, -9, 9) - S.vz) * ease(7, dt);

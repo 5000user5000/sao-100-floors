@@ -31,6 +31,7 @@ import { createAntiAngel } from './fx/anti-angel.mjs';
 import { createArtsFx } from './fx/arts-fx.mjs';
 import { createDouble } from './fx/double.mjs';
 import { createDuelFx } from './fx/duel-fx.mjs';
+import { createEvenPetals, EVEN } from './fx/even-petals.mjs';
 import { createGhostFx } from './fx/ghost-fx.mjs';
 import { createGust } from './fx/gust.mjs';
 import { createItemFx } from './fx/item-fx.mjs';
@@ -148,6 +149,7 @@ export function createZone(ctx) {
     framing = createFrame({ camera, phone: !!phone }),
     steady = createSteady(),
     slit = createSlit({ root, camera, petals: air, flash }),
+    even = createEvenPetals({ air, path }),
     strikes = createStrikeFx({ root, phone }),
     trio = createTrio({ root, env: env3, mate: pal, strikes, phone, flash }),
     weight = createWeight({
@@ -155,6 +157,7 @@ export function createZone(ctx) {
       gust: createGust(air),
       sfx,
       flash,
+      petals: () => EVEN.trail[ctx.prefs.density] ?? 1,
       slow: s => {
         if (!flash.calm) S.slow = max(S.slow, s);
       },
@@ -232,7 +235,7 @@ export function createZone(ctx) {
   pal.lunge = createMateLunge({ game, who: 'ally' });
   trio.kin.lunge = createMateLunge({ game, who: 'ally2' });
   trio.kin.ground = () => 0;
-  const { shoulder, lens, gaze } = createLens({ game, S, camera, anti, at: steady.at }),
+  const { shoulder, lens, gaze } = createLens({ game, S, camera, anti, at: steady.at, spot: (...a) => last.spot(...a) }),
     rig = createRig({ camera, S, steady });
   const { ring, FELT } = createFeel({
     me, trio, pal, game, weight, old, clash, sfx, strikes, cap, xiii, queue, S, flash, arts, ward,
@@ -241,7 +244,7 @@ export function createZone(ctx) {
     path, game, xiii, sfx, S, flash, strikes, t, say, ctx, hud, me, cap, reform, sound, music, duel, ghosts, ring, items,
     fire: scatter.fire, shards: scatter.shards,
   });
-  const last = createLastAct({ add, cap, me, S, sfx, say, t, sound, music, sky, SKY, scatter });
+  const last = createLastAct({ add, cap, me, S, sfx, say, t, sound, music, sky, SKY, scatter, strikes, camera });
 
   // 規則送來的事件：正式 Demo 不認得的在 events.mjs，手感在 feel.mjs
   function react(g) {
@@ -278,6 +281,7 @@ export function createZone(ctx) {
       S.lag += dt;
     }
     if (S.lag) time.value -= S.lag;
+    even.update(dt, g, ctx.prefs.density);
     if (b.state === 'finale' && win.value >= 0) win.value = min(0.95, win.value + dt * 0.55);
     // 正式 Demo 每格都會重算數量，這裡接著乘
     if (air)
@@ -453,7 +457,7 @@ export function createZone(ctx) {
     arts.clear();
     anti.clear();
     trio.reset();
-    for (const q of [duel, ghosts, reform, items, weight, strikes, clash]) q.clear();
+    for (const q of [duel, ghosts, reform, items, weight, strikes, clash, even]) q.clear();
     swat.t = 9;
     xiii.clear();
     cue?.material.uniforms.uC.value.set('#ffdf9e');
@@ -484,9 +488,10 @@ export function createZone(ctx) {
       get report() {
         const o = ctx.world.oath;
         return (
-          zone.report +
+          // 正式 Demo 寫的倍率是電腦的上限；手機的上限低一截，照實際的寫，也註明是哪一種裝置
+          zone.report.replace(/（倍率 [\d.]+）/, `（倍率 ${ctx.sharp().toFixed(2)}）`) +
           '\n' +
-          `減少閃爍：${flash.calm ? '開' : '關'}\n` +
+          `裝置：${phone ? '手機' : '電腦'} ${innerWidth}×${innerHeight}；減少閃爍：${flash.calm ? '開' : '關'}\n` +
           (o.id ? `誓約：${ctx.t('oath.' + o.id)}（${o.broken ? '違誓' : '守住'}）` : '誓約：沒有立誓')
         );
       },
@@ -530,7 +535,8 @@ export function createZone(ctx) {
         }
         clash.update(raw);
         opening.update(dt, game().boss);
-        if (zone.on) music?.scene(S.vow && !game().over ? 'vow' : null, null, S.vow ? 2.4 : 0.8);
+        // 前三條血放哪一首由正式 Demo 的庭院決定（sound.play），第四階段換成〈歸誓〉
+        if (zone.on) music?.scene(S.vow && !game().over ? 'vow' : sound.state().track, null, S.vow ? 2.4 : 1.4);
       },
       warm() {
         const off = [];

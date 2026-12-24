@@ -177,7 +177,8 @@ export const WEIGHT = {
 };
 
 const SPRING = 13; // 鏡頭沉下去再浮回來的快慢
-export function createWeight({ strikes, gust, sfx, flash, slow }) {
+// petals()：揮劍帶起的花瓣畫幾成，照選單的花瓣密度
+export function createWeight({ strikes, gust, sfx, flash, slow, petals = () => 1 }) {
   const cam = { y: 0, v: 0 },
     S = { flare: 0, stepId: -1, launchId: -1, rings: new WeakSet() };
   const nearby = (g, q) => clamp(1.35 - hypot(g.player.x - q.x, g.player.z - q.z) / 13); // 打在遠處的隊友身上時，鏡頭不用跟著沉
@@ -262,7 +263,7 @@ export function createWeight({ strikes, gust, sfx, flash, slow }) {
         ...at(0.6),
         y: 0.8, kind: 'petal', size: 3.4,
         spread: w.cut?.half ?? 0.7,
-        up: 0.8, color: '#f6cfda', power: k1,
+        up: 0.8, color: '#f6cfda', power: k1, some: petals(),
       });
     for (const [far_, tall, delay, bright] of w.veil ??
       (b.bar === 2 && w.sag >= 0.08 && w.cut ? [[(w.cut.reach ?? m.reach) * 0.9, 2.2, 0, 0.8]] : []))

@@ -2,7 +2,6 @@
 // 遠處的沉睡者仍是正式 Demo 的 scene/court-scene.mjs。臉與頭髮在 folk.mjs（閉著眼），身體都在毯子裡。
 import * as THREE from 'three';
 import { buildCaptain, pose } from './captain.mjs';
-import { dropHair } from './captain-head.mjs';
 import { newHead } from './folk.mjs';
 import { V, at, merge, limb } from '../core/build.mjs';
 import { sin, cos, PI, atan2, smooth, hash, mix } from '../core/math.mjs';
@@ -11,6 +10,24 @@ const FACE = {
   skin: '#dcccc6', brow: 'rgba(92,72,62,.75)', bold: 0.0008, lash: '#3a2a28', tired: 0.5, flush: 0.12,
   lip: ['rgba(150,112,120,.55)', 'rgba(172,136,142,.45)'], frost: 1.6, vein: true, jaw: 1.03,
 };
+// 把正式 Demo 的頭髮與脖子從軟布那個網格裡拿掉：只留下不是跟著頭頸動的三角形
+function dropHair(mesh) {
+  const g = mesh.geometry,
+    bones = mesh.skeleton.bones.map(b => b.name),
+    head = new Set(['Head', 'HairTip', 'Neck'].map(n => bones.indexOf(n))),
+    S = g.attributes.skinIndex,
+    W = g.attributes.skinWeight,
+    keep = [];
+  const hairy = i => {
+    for (let k = 0; k < 4; k++) if (W.getComponent(i, k) > 0.4 && head.has(S.getComponent(i, k))) return true;
+    return false;
+  };
+  for (let i = 0; i < g.index.count; i += 3) {
+    const t = [g.index.getX(i), g.index.getX(i + 1), g.index.getX(i + 2)];
+    if (!t.some(hairy)) keep.push(...t);
+  }
+  g.setIndex(keep);
+}
 export function createSleeper({ env, hair = '#6a5546', hairDark = '#392c24', blanket = '#4f4450', low = false }) {
   const f = buildCaptain({ env, plain: true, short: true, noSkirt: true, hair, hairDark, seed: 41 }),
     g = new THREE.Group();

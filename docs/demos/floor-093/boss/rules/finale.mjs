@@ -2,7 +2,7 @@
 // 不碰畫面。combat.mjs 在每一步與出劍時呼叫這裡，A 是它傳進來的工具（避免互相 import）。
 // 戰鬥中會死人：反天使已經失效，血歸零就是倒下，不會被樹根救走。
 import { CFG, FINALE as F } from './config.mjs';
-const { sin, cos, atan2, hypot, min, max, PI } = Math,
+const { sin, cos, atan2, hypot, abs, min, max, PI } = Math,
   dist = (a, b) => hypot(a.x - b.x, a.z - b.z),
   toward = (a, b) => atan2(b.x - a.x, b.z - a.z),
   smooth = x => {
@@ -341,16 +341,39 @@ export function stepWild(g, h, A) {
   g.wild = g.wild.filter(w => w.t < m.tele + 0.7);
 }
 /* ---------- 最後一擊 ---------- */
+// 她留在原地跪下，背對著樹；主根從樹那邊貼著地伸過來，撞進背甲，被她用全身壓住。裂口就在她背後那截根上，和前三條血斬主根的位置相同
+// （層主 2026-12-24：以前她會被拖回樹幹前，玩家得跟著跑三十幾公尺，改成不要跑過去）
+const T = F.trunk,
+  fromTree = b => atan2(b.x - T.x, b.z - T.z);
 export function pull(g, A) {
   const b = g.boss;
   Object.assign(b, { hp: 1, queue: [], chain: 0, dark: 0, target: 'player' });
   g.ally.tank = g.ally2.tank = false;
-  b.from = { x: b.x, z: b.z };
   for (const a of [g.player, g.ally, g.ally2]) a.safe = 99;
   A.set(b, 'pull', F.pull);
   say2(g, 'pull');
 }
-export const crackHit = (g, a) => a.who === 'player' && g.boss.state === 'crack' && dist(a, F.trunk) <= F.cut; // 隊友不搶：這一劍要由玩家落下
+// 裂口：她背後那截主根。隊友不搶：這一劍要由玩家落下
+export const wound = b => ({ x: b.x - sin(b.f) * CFG.root.back, z: b.z - cos(b.f) * CFG.root.back });
+export const crackHit = (g, a) =>
+  a.who === 'player' && g.boss.state === 'crack' && dist(a, wound(g.boss)) <= CFG.attack.rootRange;
+// 主根要經過的地方讓出來：站在她和樹之間那條線上的人，往旁邊退開
+function lane(g, h) {
+  const b = g.boss,
+    d = hypot(T.x - b.x, T.z - b.z) || 1,
+    ux = (T.x - b.x) / d,
+    uz = (T.z - b.z) / d;
+  for (const a of [g.player, g.ally, g.ally2]) {
+    if (a.dead || a.state === 'gone') continue;
+    const along = (a.x - b.x) * ux + (a.z - b.z) * uz,
+      side = (a.x - b.x) * uz - (a.z - b.z) * ux,
+      short = F.lane - abs(side);
+    if (along < -0.3 || short <= 0) continue;
+    const s = min(short, 3.4 * h) * (side < 0 ? -1 : 1);
+    a.x += uz * s;
+    a.z -= ux * s;
+  }
+}
 
 export function stepScene(g, h, A) {
   const b = g.boss,
@@ -374,18 +397,15 @@ export function stepScene(g, h, A) {
     case 'shield':
       if (b.t >= b.dur) A.rest(g);
       break;
-    case 'pull': {
-      const k = smooth(b.t / b.dur),
-        K = F.kneel;
-      b.x = b.from.x + (K.x - b.from.x) * k;
-      b.z = b.from.z + (K.z - b.from.z) * k;
-      A.turn(b, 0, 8 * h);
+    case 'pull':
+      A.turn(b, fromTree(b), 8 * h);
+      lane(g, h);
       if (b.t >= b.dur) {
+        b.f = fromTree(b);
         A.set(b, 'crack', F.crack);
         say2(g, 'crack');
       }
       break;
-    }
     case 'crack':
       if (b.t >= b.dur) {
         g.why = 'crack';

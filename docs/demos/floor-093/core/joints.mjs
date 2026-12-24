@@ -52,7 +52,7 @@ export function createJoints(f) {
     const R = a.s < 0,
       br = sin(S.t * 1.4) * 0.004,
       from = w
-        .set(a.s * 0.178, 0.185, -0.005)
+        .set(a.s * (f.shoulder ?? 0.178), 0.185, -0.005)
         .applyQuaternion(qC)
         .add(pC);
     n.set(R ? P.rx : P.lx, (R ? P.ry : P.ly) + br, R ? P.rz : P.lz).sub(from);

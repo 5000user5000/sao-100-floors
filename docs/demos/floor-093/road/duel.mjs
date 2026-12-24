@@ -678,6 +678,9 @@ function stand(g) {
     say(g, 'oathWarn', { id: 'resolve' });
   }
 }
+// 從哪一頭進來。還有空甲沒讓路時，北口在它們身後，一出現就會被「不能越過」拉到第一具面前，所以改從南口開始。
+// passed：讓過路的有哪幾具（編號的集合）
+export const enterAt = (name, passed) => (name === 'north' && passed.size < FOES.length ? 'south' : name);
 export function step(g, dt, limit) {
   for (let left = dt; left > 1e-9;) {
     const h = min(left, 1 / 60);

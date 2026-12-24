@@ -3,7 +3,7 @@ import * as ART from './arts.mjs';
 import { CFG, FINALE } from './config.mjs';
 import { wrap, toward, rad, along, say, dist, rootAt, shove, set, note } from './base.mjs';
 import { tanker, party, held, endDuel, awake, cover } from './crew.mjs';
-import { say2, crackHit, halt, pull } from './finale.mjs';
+import { say2, crackHit, halt, pull, wound } from './finale.mjs';
 import { follow } from './captain.mjs';
 import { behind, breakOath } from '../../core/oath.mjs';
 import { TOOLS } from './tools.mjs';
@@ -60,7 +60,7 @@ export function swing(g, a, dmg, skill = null) {
   if (b.state === 'crack') {
     if (!crackHit(g, a)) return false;
     g.last = a.who;
-    say(g, 'cut', { ...FINALE.trunk, dmg, main: true });
+    say(g, 'cut', { ...wound(b), dmg, main: true });
     end(g, 'win');
     return true;
   }
