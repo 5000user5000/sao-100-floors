@@ -3,7 +3,8 @@
 import { clearDistance, createFollowCamera } from '../../shared/camera/follow-camera.js';
 
 const HEIGHT = 1.9;
-const NEED = 2.4;        // 鏡頭至少離主角這麼遠，才看得到他和前面的路
+const CLOSE = 0.9;       // 背靠著牆時越過肩膀往前看，比突然從頭頂看下來自然
+const NEED = 2.4;        // 非得抬高不可時，至少要這麼遠
 const STEEPEST = 1.5;    // 房子之間只容一人的窄縫裡，橫著看時幾乎從正上方看下來
 const UPWARD = 9;        // 往上試幾次
 const LEVEL = 0.05;
@@ -46,13 +47,14 @@ export function createTownCamera(floorUnder = () => -Infinity) {
   const dirAt = (yaw, pitch) => ({ x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) });
   // 夠遠就用玩家自己的角度。擋住時先試著放平（雨棚下），再一點一點往上找，都不行就選最遠的。
   function liftFor(pivot, yaw, pitch, distance) {
-    const need = Math.min(NEED, distance), room = Math.max(0, STEEPEST - pitch), level = LEVEL - pitch;
+    const room = Math.max(0, STEEPEST - pitch), level = LEVEL - pitch;
     const tries = [0, ...level < -0.05 ? [level] : [], ...Array.from({ length: UPWARD }, (_, i) => room * (i + 1) / UPWARD)];
     let best = 0, far = -1;
     for (const lift of tries) {
+      const need = Math.min(lift > 0.5 ? NEED : CLOSE, distance);
       const free = clearDistance(pivot, dirAt(yaw, pitch + lift), distance, arm.options);
       // 已經抬高時，要多出一截空間才放下來，免得在門檻上來回跳。
-      if (free >= need + (lift < seen.lift - 0.02 ? 0.5 : 0)) return { lift, free };
+      if (free >= need + (lift < seen.lift - 0.02 ? 0.3 : 0)) return { lift, free };
       if (free > far + 0.05) { far = free; best = lift; }
     }
     return { lift: best, free: far };
