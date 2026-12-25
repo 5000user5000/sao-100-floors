@@ -10,7 +10,7 @@ export const areas = {
 };
 export const legend = {
   hearth: t('最後一座還有炊煙的地方', 'Where smoke still rises'), square: t('他們在等天亮', 'They are waiting for morning'), foundling: t('門框記得每個孩子的身高', 'The door frame remembers every child'), ridge: t('灰埋到屋簷，路就在屋頂上', 'The ash is up to the eaves. The road is the roofs'), tower: t('初誕之鐘', 'The Birth bell'),
-  lanes: t('灰落以前，這裡是地面', 'Before the ash, this was ground level'), yard: t('一粒也沒有剩', 'Not a grain left'), conduit: t('水往下流', 'Water goes down'), chapel: t('灰從彩窗的縫裡落下', 'Ash sifts through the stained glass'), registry: t('每一個人都寫在這裡', 'Everyone is written down here'), names: t('帶燈', 'Bring a light'), edge: t('世界到這裡為止', 'The world stops here'),
+  lanes: '', yard: t('一粒也沒有剩', 'Not a grain left'), conduit: t('水往下流', 'Water goes down'), chapel: t('灰從彩窗的縫裡落下', 'Ash sifts through the stained glass'), registry: t('每一個人都寫在這裡', 'Everyone is written down here'), names: t('帶燈', 'Bring a light'), edge: t('世界到這裡為止', 'The world stops here'),
   bridge: t('十二尊守衛', 'Twelve guardians'), court: t('對岸', 'The far side'), wardens: t('燈火通明，一個人都沒有', 'Every lamp is lit. No one is home'), leads: t('風', 'Wind'), works: t('它一直想往前走', 'It keeps trying to go on'), crown: t('', ''), hand: t('子時', 'Midnight'), moon: t('有人在加油', 'Someone is filling the lamp'),
   watch: t('不得留一人未應', 'Leave no one unanswered'), rest: '',
 };
