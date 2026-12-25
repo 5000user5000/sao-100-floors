@@ -38,6 +38,7 @@ human_curator: "@andyy0216"
   - 城鎮配置在 `danac-city.js`（街道、街屋排列、風車、城牆），房型在 `danac-houses.js`。Demo 是縮小版：主城約 200 × 125 公尺、91 棟房屋、12 座風車，`map.yaml` 的主城半徑為 420 公尺。
   - 街上的路人使用共用系統 S28（`docs/shared/town-life/`），路線取自 `danac-city.js` 的街道，人數隨時段增減。路人與八位可對話的居民（`danac-folk.js`）借用第 24 層的居民模型並換上丹納克的服色；居民的稱呼與台詞為本計畫原創，由 AI 協助撰寫、尚未經人工審校。
   - 風車修理小遊戲（`danac-repair.js`，規則在 `danac-puzzles.js`）：制動桿使用共用解謎模組 S18 的時機條；齒輪箱與葉片配重為本層原創。三號風車的兩段併入《斷裂的主風軸》，也可以請安迪接手；另有四座停擺或抖動的風車可以自由修理，進度與支線旗標存在一起。劇本所寫的 15 秒時限未採用。
+  - 守層 Boss 房（`docs/demos/floor-059/boss.html`）：直徑 70 公尺的環形風洞平台（`gale-arena.js`）、高 17.6 公尺的《斷風鐵翼・風脊調律者》程式造型（`gale-knight.js`）與第一階段單人戰鬥（規則 `gale-fight.js`，畫面與操作 `gale-room.js`），由 AI 協助製作。這是 Boss 機制的可玩原型：玩家的攻擊、閃避、血量、回復結晶與按鍵都是暫時做法，等全塔共用的戰鬥系統推出後替換，在那之前不擴充。第二、三階段只保留設計（`boss.md`），難度未經真人驗證。往第 60 層的盤旋梯戰鬥中上鎖，可在「只看造型」模式打開。規則測試：`node --test docs/demos/floor-059/tests/gale-fight.test.mjs`。
 - **3D 空間座標規格（供 Three.js 引擎載入）**：見 [`map.yaml`](./map.yaml)
 - **俯視戰術地圖藍圖**：見 [`assets/preview-map.svg`](./assets/preview-map.svg)
 
