@@ -3276,7 +3276,7 @@ test('MIGRATION 範例：好幾個舊鍵有一個讀不到，就整批不搬、�
 
 test('once：參數不對丟 TypeError', async () => {
   const s = at(30, memoryAdapter());
-  for (const args of [[], [''], [1, () => {}], ['x'], ['x', 5], ['x', () => {}, null], ['x', () => {}, 'yes'], ['x', () => {}, { afterRestart: true }], ['x', () => {}, { afterRestart: undefined }]]) await rejected(s.patch((w) => w.once(...args)), /once (needs|afterRestart)/);
+  for (const args of [[], [''], [1, () => {}], ['x'], ['x', 5], ['x', () => {}, null], ['x', () => {}, 'yes'], ['x', () => {}, { afterRestart: true }]]) await rejected(s.patch((w) => w.once(...args)), /once (needs|afterRestart)/);
 });
 
 test('once：依序呼叫兩個名稱各算一次；在 once 裡再呼叫 once 整筆不寫，錯誤被接住也一樣', async () => {
@@ -3309,6 +3309,7 @@ test('once：等玩家回答時存檔被換掉（重新開始、匯入），舊�
   const other = createDefault(15, 'OTHER'); other.player.col = 110;
   const swaps = {
     restart: [(b) => b.replace(null, { confirmed: true }), 0],
+    'import（沒有重新開始過的檔案）': [(b) => b.replace(JSON.stringify(other), { confirmed: true }), 110],
     'import（同一次重新開始之後的備份）': [(b, was) => b.replace(was, { confirmed: true }), 0],
   };
   for (const [what, [swap, col]] of Object.entries(swaps))
@@ -3327,27 +3328,35 @@ test('once：等玩家回答時存檔被換掉（重新開始、匯入），舊�
       assert.equal((await answer(stale.doc.save_meta.restarted_at)).value, 'ran', what);
       assert.deepEqual([ran, stored(a).player.col, (await moveCol(s)).value], [1, col + (yes ? 100 : 0), 'already'], what);
     }
-  // 連續匯入兩份沒有重新開始過的檔案：兩份都沒有時間，哪一次的回答都不能用；不帶回答就照平常搬
-  for (const yes of [true, false]) {
-    const a = memoryAdapter(), s = at(30, a), b = at(15, a);
-    await b.replace(null, { confirmed: true });
-    const asked = (await moveCol(s)).doc.save_meta.restarted_at;
-    const answer = (afterRestart) => s.patch((w) => w.once('old-save', () => { if (yes) w.addCol(100); }, { afterRestart }));
-    assert.equal((await b.replace(JSON.stringify(other), { confirmed: true })).ok, true);
-    const stale = await answer(asked);
-    assert.deepEqual([stale.value, stale.doc.save_meta.restarted_at, stored(a).player.col], ['restarted', undefined, 110]);
-    const next = createDefault(15, 'NEXT'); next.player.col = 220;
-    assert.equal((await b.replace(JSON.stringify(next), { confirmed: true })).ok, true);
-    const raw = a.map.get(SLOT), r = await answer(stale.doc.save_meta.restarted_at);
-    assert.deepEqual([r.ok, r.status, a.map.get(SLOT) === raw], [false, 'rejected', true]);
-    assert.deepEqual([(await moveCol(s)).value, stored(a).player.col, (await moveCol(s)).value], ['ran', 320, 'already']);
-  }
   // 只是平常存檔，不用重問
   const a = memoryAdapter(), s = at(30, a), b = at(15, a);
   await b.replace(null, { confirmed: true });
   const asked = (await moveCol(s)).doc.save_meta.restarted_at;
   await b.patch((w) => w.addCol(2));
   assert.deepEqual([(await moveCol(s, { afterRestart: asked })).value, stored(a).player.col], ['ran', 102]);
+});
+
+test('MIGRATION 的搬移範例：等玩家回答時連續匯入兩份沒有重新開始過的備份，每一份都要重問', async (t) => {
+  const md = readFileSync(new URL('../MIGRATION.md', import.meta.url), 'utf8');
+  const code = [...md.matchAll(/```js\r?\n([\s\S]*?)```/g)].map((m) => m[1]).find((c) => c.includes('moveOldSave'));
+  const { moveOldSave } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage; });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (k === 'sao_floor030_save' ? JSON.stringify({ col: 5680, exp: 24 }) : null) } });
+  const file = (name, col) => { const d = createDefault(15, name); d.player.col = col; return JSON.stringify(d); };
+  for (const [one, two] of [[['A', 110], ['B', 220]], [['B', 220], ['A', 110]]])
+    for (const yes of [true, false]) {
+      const a = memoryAdapter(), s = at(30, a), b = at(15, a), asked = [];
+      await b.replace(null, { confirmed: true });
+      // 第一次、第二次詢問時各換一份；對最後那一份的回答是 yes，對前一份的相反
+      const r = await moveOldSave(s, async () => {
+        const n = asked.push(stored(a).player.handle);
+        if (n < 3) assert.equal((await b.replace(file(...[one, two][n - 1]), { confirmed: true })).ok, true);
+        return n === 2 ? !yes : yes;
+      });
+      assert.deepEqual([r.value, asked.slice(1), stored(a).player.col, stored(a).player.exp], ['ran', [one[0], two[0]], two[1] + (yes ? 680 : 0), yes ? 24 : 0]);
+      assert.equal((await moveCol(at(30, a))).value, 'already');
+    }
 });
 
 test('全部重新開始後，還沒搬過的樓層回 restarted，不自動搬；玩家同意才搬', async () => {

@@ -57,13 +57,19 @@ export async function moveOldSave(save, askPlayer) {
       quest_paid: oldPaid || now.quest_paid === true,
     });
   };
-  const first = (w) => w.once('old-save', move);
-  let r = await save.patch(first);
+  let r = await save.patch((w) => w.once('old-save', move));
   while (r.value === 'restarted') {                          // 'ran' 這次搬了，'already' 以前搬過，都不用問
-    const asked = r.doc.save_meta.restarted_at;              // 玩家回答的是這一份進度；等待時存檔被換掉，就會再問一次
-    if (asked === undefined) { r = await save.patch(first); continue; } // 換成沒有重新開始過的存檔：不用問，前一份的回答也不算
+    const asked = r.doc.save_meta.restarted_at;              // 玩家回答的是這一份進度
+    const snapshot = asked === undefined ? JSON.stringify(r.doc) : null; // 沒有重新開始過的存檔沒有這個時間，改記整份內容
     const yes = await askPlayer();                           // 要在 patch 外面問；不要的話用空函式記下來，之後不再問
-    r = await save.patch((w) => w.once('old-save', yes ? move : () => {}, { afterRestart: asked }));
+    r = await save.patch((w) => {
+      if (snapshot !== null) {
+        const current = w.get();
+        if (current.save_meta?.moved_old?.f030?.includes('old-save')) return 'already';
+        if (JSON.stringify(current) !== snapshot) return 'restarted';
+      }
+      return w.once('old-save', yes ? move : () => {}, { afterRestart: asked });
+    });
   }
   return r;
 }
@@ -89,7 +95,7 @@ export async function moveOldSave(save, askPlayer) {
 - 旗標用數字 `1` 表示完成的樓層，搬的時候寫成 `true`；別層是用 `getFlag(…) === true` 讀的。
 - 只重來本層時，在同一個 `patch` 裡用 `w.setWorld({ quest_paid: w.world()?.quest_paid === true })` 清掉本層狀態（只留下領獎紀錄，否則同一份獎勵能再領一次）、清掉本層的旗標，再寫 `w.enterFloor({ scene: null, safePoint: null })`；少了最後這個，下次載入會從舊的安全點開始。物品、Col、等級和通關紀錄是全站共用的，不會跟著清掉。搬過的舊進度不會再搬回來；還沒搬的（玩家選了「先不帶入」），下次載入仍會搬。
 - **玩家重新開始過，就要先問。** 玩家在任何一層用 `replace(null)` 全部重新開始後，還沒搬過的樓層會得到 `'restarted'`，不會自動把舊進度搬回來。模組分不出舊鍵裡的進度是重新開始之前還是之後玩的，所以由樓層問玩家。搬過的樓層仍是 `'already'`。
-- **玩家的回答只適用於當時那份進度。** 等待回答時，另一個分頁可能又重新開始或匯入存檔。`afterRestart` 要帶詢問當時的 `restarted_at`，選「不要」時也一樣；對不上就不執行、不留紀錄，再回 `'restarted'`，照範例重問一次。換來的存檔如果沒有重新開始過，就沒有 `restarted_at`：不要問，也不要拿前一次的回答去用，照範例重新呼叫一次，和平常第一次載入一樣直接搬。
+- **玩家的回答只適用於當時那份進度。** 每次詢問都要記下當時的進度，回答時在同一筆 `patch` 內核對。同意和拒絕都要核對。該名稱已經處理過就回 `'already'`。若進度已被換掉且尚未處理，不執行回呼、不留搬移紀錄，回 `'restarted'` 重新確認。兩份從未重新開始過的備份都可能沒有 `restarted_at`，不能只比這一欄。範例只對缺少時間的重問補比對：普通寫入改變快照也可能多問；若兩份內容完全相同就無法辨認替換。套至其他樓層須一併替換 `f030` 和名稱。
 - 匯入檔案時以檔案裡的紀錄為準：匯入「搬移前」的備份會再搬一次，匯入「搬移後」的不會。
 - `once` 只給搬舊進度用。「第一次進來送禮物」這類事情請用本層旗標，否則玩家重新開始後拿不到。
 - **同一份獎勵不要給兩次。** 玩家可能選了「先不帶入」，在共用存檔重做同一個任務，下次載入才搬舊存檔。範例用 `quest_paid` 處理這件事：兩邊都領過時，扣掉重複的那一份；只有舊存檔領過時照常給。本層每一個只能領一次的獎勵（任務的 Col、EXP、物品）都要有自己的領獎紀錄，發獎時先看有沒有領過，並在同一個 `patch` 裡寫下來：
