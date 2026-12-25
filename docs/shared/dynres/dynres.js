@@ -43,6 +43,8 @@ export function createState(now = 0, cfg = DEFAULTS) {
 // state: {scale, samples:[[t,ms]], since, calm}; returns the same object with updated scale.
 export function step(state, now, ms, cfg = DEFAULTS) {
   cfg = { ...DEFAULTS, ...cfg };
+  // A missing or broken frame time (undefined, NaN, negative) is skipped, not counted.
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return state;
   if (cfg.pause && ms > cfg.pause) {
     state.samples.length = 0; state.since = now; state.calm = null;
     return state;

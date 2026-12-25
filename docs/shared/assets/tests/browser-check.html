@@ -34,7 +34,7 @@ const assert = (value, message) => { if (!value) throw new Error(message); };
 
 const raw = await (await fetch(new URL(`../../models/${FILE}`, import.meta.url))).arrayBuffer();
 const sha256 = secure ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', raw)), b => b.toString(16).padStart(2, '0')).join('') : '0'.repeat(64);
-const manifest = { schema_version: 1, revision: 'a'.repeat(40), files: { [FILE]: { bytes: raw.byteLength, sha256, license: 'test', author: 'test' } } };
+const manifest = { schema_version: 1, files: { [FILE]: { revision: 'a'.repeat(40), bytes: raw.byteLength, sha256, license: 'test', author: 'test' } } };
 let requests = 0;
 const make = options => createAssets({ base: 'https://aincrad-assets.invalid/', manifest, mirrors: [mirror], localFirst: false, attempts: 1,
   fetch: (...args) => { requests++; return fetch(...args); }, ...options });
@@ -88,7 +88,7 @@ await check('離場後 Blob URL 失效、下載取消', async () => {
   assert(await fetch(url).then(() => false, () => true), 'Blob URL 仍有效');
 });
 // 真的資產倉：floor-000/ 只放檢查用的檔案。
-const live = { schema_version: 1, revision: 'a31c855432eecae65170223c1892ea5b91958582', prefix: 'floor-000/', files: { 'monster_perch_low.glb': {
+const live = { schema_version: 1, prefix: 'floor-000/', files: { 'monster_perch_low.glb': { revision: 'a31c855432eecae65170223c1892ea5b91958582',
   bytes: 188644, sha256: 'c6693ed450690443c23dc3e1c7fab33cbd7709737bd9a6a1ad6c6f4b5090bac7', license: 'CC-BY-SA-4.0', author: 'tas287' } } };
 const visitLive = async mirrors => {
   requests = 0;

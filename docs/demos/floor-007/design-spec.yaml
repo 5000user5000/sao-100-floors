@@ -70,7 +70,7 @@ economy:
   daily_wager_cap: 2000
   info: {cost: 10, bonus: 0.10, daily_cap: 10}
   cloak_ids: {buyable: cloak, hidden: cloak_tribra, note: "hidden 商品 buyGear 擋下不販售"}
-  wild_level: {recommended: 15, range: "15-19", note: "與樓層資料 recommended_level 同步，demo 不改 Boss 數值"}
+  wild_level: {recommended: 15, range: "15-18", note: "與樓層資料 recommended_level 同步，demo 不改 Boss 數值"}
 core_discipline:
   odds_as_intel:
     state_machine: [read, bet, fight]

@@ -15,7 +15,8 @@ world_flags_set:
   - "flag_f051_ritual_record"
 version: "V0.3.0.24"
 ai_assisted: true
-ai_workflow: "人類層主定深坑封印、儀式模式與歸還者碑；AI 協助落成縮放挑戰、記憶狀態維度與紀錄格式，經人工審校"
+human_reviewed: false
+ai_workflow: "人類層主定深坑封印、儀式模式與歸還者碑；AI 協助落成縮放挑戰、記憶狀態維度與紀錄格式；尚未經層主逐字審校"
 human_curator: "SmileBear (@billcheng749)"
 ---
 

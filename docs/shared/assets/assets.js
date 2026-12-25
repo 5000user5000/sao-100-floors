@@ -9,6 +9,7 @@ export const ASSET_BASE_URL = Object.freeze([
 
 export const CACHE_NAME = 'aincrad-assets-v1';
 const MiB = 1024 * 1024;
+const LATE_MS = 200; // 計時器晚這麼多才觸發，代表頁面剛才暫停過
 
 export const DEFAULTS = Object.freeze({
   maxCacheBytes: 300 * MiB, // 快取總量上限
@@ -38,13 +39,13 @@ export function manifestProblems(manifest) {
   const text = value => typeof value === 'string' && value.trim() !== '';
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) return ['內容必須是物件'];
   if (manifest.schema_version !== 1) problems.push('schema_version 必須是 1');
-  if (!/^[0-9a-f]{40}$/.test(manifest.revision ?? '')) problems.push('revision 必須是 40 位 commit SHA，不可用分支名稱');
   if (manifest.prefix !== undefined && !(typeof manifest.prefix === 'string' && manifest.prefix.endsWith('/')
     && safePath(manifest.prefix.slice(0, -1)))) problems.push('prefix 必須是以 / 結尾的相對路徑');
   const files = manifest.files;
   if (!files || typeof files !== 'object' || Array.isArray(files)) return [...problems, 'files 必須是物件'];
   for (const [path, entry] of Object.entries(files)) {
     if (!safePath(path)) problems.push(`${path}：路徑必須是相對路徑，不含 ..、反斜線、? 或 #`);
+    if (!/^[0-9a-f]{40}$/.test(entry?.revision ?? '')) problems.push(`${path}：revision 必須是 40 位 commit SHA，不可用分支名稱`);
     if (!Number.isSafeInteger(entry?.bytes) || entry.bytes <= 0) problems.push(`${path}：bytes 必須是正整數`);
     if (!/^[0-9a-f]{64}$/.test(entry?.sha256 ?? '')) problems.push(`${path}：sha256 必須是 64 位小寫十六進位`);
     if (!text(entry?.license)) problems.push(`${path}：缺少 license`);
@@ -80,98 +81,125 @@ const isLocalPage = () => {
 const hex = buffer => Array.from(new Uint8Array(buffer), b => b.toString(16).padStart(2, '0')).join('');
 
 // ---- 快取：以 SHA-256 為鍵。只碰 CACHE_NAME，不碰存檔。
-// 內容與使用紀錄分開存，更新「最近使用」時不必重寫整個大檔。
+// 所有場景與分頁共用一份帳本（sha -> { bytes, used }）。每次改動都先排隊取得鎖，再重讀帳本，
+// 所以「查額度、淘汰、記帳、寫檔」不會被別人插隊。讀檔不必等鎖。
 
-const bodyKey = sha => `https://aincrad-assets.invalid/body/${sha}`;
-const noteKey = sha => `https://aincrad-assets.invalid/note/${sha}`;
+const BODY = 'https://aincrad-assets.invalid/body/';
+const LEDGER = 'https://aincrad-assets.invalid/ledger';
 
-function createStore({ caches, storage, maxCacheBytes, reserveBytes, log }) {
+// Web Locks 可跨分頁排隊。舊瀏覽器沒有時，至少同一頁內依序執行。
+let line = Promise.resolve();
+const exclusive = (locks, run) => (locks ? locks.request(CACHE_NAME, run) : line = line.catch(() => {}).then(run));
+
+const readLedger = async cache => {
+  const data = await (await cache.match(LEDGER))?.json().catch(() => null);
+  return data ? new Map(Object.entries(data)) : null;
+};
+const saveLedger = (cache, files) => (files.size ? cache.put(LEDGER, new Response(JSON.stringify(Object.fromEntries(files)))) : cache.delete(LEDGER));
+
+// 寫到一半就關掉分頁，會留下沒記帳的檔案，或沒有檔案的帳。沒記帳的補記為最久沒用，優先淘汰。
+async function reconcile(cache, files) {
+  const lost = new Set(files.keys());
+  let changed = false;
+  for (const request of await cache.keys()) {
+    if (request.url === LEDGER) continue;
+    const sha = request.url.startsWith(BODY) ? request.url.slice(BODY.length) : null;
+    if (lost.delete(sha)) continue;
+    if (sha) { files.set(sha, { bytes: (await (await cache.match(request)).blob()).size, used: 0 }); changed = true; }
+    else await cache.delete(request.url); // 舊版的使用紀錄
+  }
+  for (const sha of lost) { files.delete(sha); changed = true; }
+  if (changed) await saveLedger(cache, files);
+}
+
+function createStore({ caches, storage, locks, maxCacheBytes, reserveBytes, log }) {
   let off = !caches;
-  let opening = null;
   let queue = Promise.resolve();
-  const index = new Map();   // sha -> { bytes, used }
+  let checked = false;
   const session = new Set(); // 這次用過的不淘汰，避免單層超過上限時反覆重抓
+  const touched = new Set(); // 讀過、還沒更新使用時間的
+  const queued = new Map();  // 還在排隊寫入的檔案 sha -> blob，寫完、略過或失敗就放掉
 
   const disable = error => {
     if (!off) log.warn?.('[assets] 快取停用，改為直接下載', error);
     off = true;
   };
-  const open = () => opening ??= (async () => {
-    const cache = await caches.open(CACHE_NAME);
-    const notes = (await cache.keys()).filter(request => request.url.includes('/note/'));
-    await Promise.all(notes.map(async request => {
-      const note = await (await cache.match(request))?.json().catch(() => null);
-      if (note) index.set(request.url.split('/').pop(), note);
-    }));
-    return cache;
-  })();
-  const note = (cache, sha, bytes) => {
-    const entry = { bytes, used: Date.now() };
-    index.set(sha, entry);
+  const update = run => queue = queue.then(() => off ? undefined : exclusive(locks, async () => {
+    const cache = await caches.open(CACHE_NAME); // 每次重開，別處清除快取後才不會寫進已刪除的那一份
+    const saved = await readLedger(cache), files = saved ?? new Map();
+    if (!saved || !checked) await reconcile(cache, files);
+    checked = true;
+    await run(cache, files);
+  })).catch(disable);
+  const touch = sha => {
+    if (session.has(sha)) return;
     session.add(sha);
-    return cache.put(noteKey(sha), new Response(JSON.stringify(entry)));
+    if (touched.add(sha).size > 1) return;
+    update(async (cache, files) => {
+      const list = [...touched];
+      touched.clear();
+      for (const item of list) if (files.has(item)) files.get(item).used = Date.now();
+      await saveLedger(cache, files);
+    });
   };
-  const drop = async (cache, sha) => {
-    await cache.delete(bodyKey(sha));
-    await cache.delete(noteKey(sha));
-    index.delete(sha);
-  };
-  const total = () => [...index.values()].reduce((sum, entry) => sum + entry.bytes, 0);
-  // 從最久沒用的開始刪，直到騰出 need 位元組；騰不出來回傳 false，而且什麼都不刪。
-  const free = async (cache, need) => {
-    const old = [...index].filter(([sha]) => !session.has(sha)).sort((a, b) => a[1].used - b[1].used);
-    if (old.reduce((sum, [, entry]) => sum + entry.bytes, 0) < need) return false;
-    for (const [sha, entry] of old) {
+  // 從最久沒用的開始挑，直到騰出 need 位元組；騰不出來回傳 null，而且什麼都不刪。
+  const victims = (files, need) => {
+    const list = [];
+    for (const [sha, { bytes }] of [...files].filter(([sha]) => !session.has(sha)).sort((a, b) => a[1].used - b[1].used)) {
       if (need <= 0) break;
-      await drop(cache, sha);
-      need -= entry.bytes;
+      list.push(sha);
+      need -= bytes;
     }
-    return true;
+    return need > 0 ? null : list;
   };
 
   return {
     async get(sha) {
       if (off) return null;
       try {
-        const cache = await open();
-        const hit = await cache.match(bodyKey(sha));
+        const blob = queued.get(sha);
+        if (blob) return await blob.arrayBuffer();
+        const hit = await (await caches.open(CACHE_NAME)).match(BODY + sha);
         if (!hit) return null;
         const buffer = await hit.arrayBuffer();
-        if (!session.has(sha)) note(cache, sha, buffer.byteLength).catch(() => {});
+        touch(sha);
         return buffer;
       } catch (error) { disable(error); return null; }
     },
-    async remove(sha) {
-      if (off) return;
-      try { await drop(await open(), sha); } catch (error) { disable(error); }
-    },
+    remove: sha => update(async (cache, files) => {
+      await cache.delete(BODY + sha);
+      files.delete(sha);
+      await saveLedger(cache, files);
+    }),
     // 排隊寫入，不讓呼叫端等。blob 要先建好：呼叫端可能把 ArrayBuffer 轉移給 Worker。
-    put(sha, blob) {
-      queue = queue.then(async () => {
-        if (off) return;
-        let cache;
-        try {
-          cache = await open();
-          if (index.has(sha) && await cache.match(bodyKey(sha))) return;
-          const { quota = Infinity, usage = 0 } = await storage?.estimate?.() ?? {};
-          const need = Math.max(total() + blob.size - maxCacheBytes, usage + blob.size + reserveBytes - quota);
-          if (need > 0 && !await free(cache, need)) return;
-          await note(cache, sha, blob.size);
-          await cache.put(bodyKey(sha), new Response(blob));
-        } catch (error) {
-          if (cache) await drop(cache, sha).catch(() => {});
-          disable(error);
-        }
-      });
-      return queue;
-    },
+    put: (sha, blob) => { queued.set(sha, blob); return update(async (cache, files) => {
+      if (files.has(sha) && await cache.match(BODY + sha)) return touch(sha);
+      files.delete(sha); // 有帳但檔案不見了，重新存
+      const { quota = Infinity, usage = 0 } = await storage?.estimate?.() ?? {};
+      const total = [...files.values()].reduce((sum, { bytes }) => sum + bytes, 0);
+      const drop = victims(files, Math.max(total + blob.size - maxCacheBytes, usage + blob.size + reserveBytes - quota));
+      if (!drop) return;
+      for (const old of drop) { await cache.delete(BODY + old); files.delete(old); }
+      // 先記帳再寫檔：中途被關掉時只會多算，不會漏算。
+      files.set(sha, { bytes: blob.size, used: Date.now() });
+      session.add(sha);
+      try {
+        await saveLedger(cache, files);
+        await cache.put(BODY + sha, new Response(blob));
+      } catch (error) {
+        files.delete(sha);
+        await cache.delete(BODY + sha).catch(() => {});
+        await saveLedger(cache, files).catch(() => {});
+        throw error;
+      }
+    }).then(() => { if (queued.get(sha) === blob) queued.delete(sha); }); },
     idle: () => queue,
   };
 }
 
 // 刪除本模組的全部快取，不影響存檔。給設定頁的「清除下載資料」用。
-export async function clearAssetCache(caches = globalThis.caches) {
-  return caches ? caches.delete(CACHE_NAME) : false;
+export async function clearAssetCache(caches = globalThis.caches, locks = globalThis.navigator?.locks) {
+  return caches ? exclusive(locks, () => caches.delete(CACHE_NAME)) : false;
 }
 
 /**
@@ -186,7 +214,7 @@ export function createAssets({
   base = globalThis.document?.baseURI, manifest = null, mirrors = ASSET_BASE_URL, signal, onProgress, onWait,
   localFirst = isLocalPage(), log = console,
   fetch = globalThis.fetch?.bind(globalThis), caches, crypto = globalThis.crypto,
-  storage = globalThis.navigator?.storage, ...options
+  storage = globalThis.navigator?.storage, locks = globalThis.navigator?.locks, ...options
 } = {}) {
   const cfg = { ...DEFAULTS, ...options };
   const remotes = checkMirrors(mirrors);
@@ -201,7 +229,13 @@ export function createAssets({
 
   // 沒有 SHA-256 就無法確認內容，不寫快取。部分瀏覽器連讀取 caches 都會丟例外。
   if (caches === undefined) { try { caches = globalThis.caches; } catch { caches = null; } }
-  const store = createStore({ ...cfg, caches: subtle ? caches : null, storage, log });
+  const store = createStore({ ...cfg, caches: subtle ? caches : null, storage, locks, log });
+
+  // 離場後不再通知；載入畫面自己出錯，不該影響檔案。
+  const notify = (callback, info) => {
+    if (life.signal.aborted) return;
+    try { callback?.(info); } catch (error) { log.warn?.('[assets] 進度回呼出錯，檔案照常載入', error); }
+  };
 
   let listing = null;
   const readManifest = () => listing ??= (async () => {
@@ -228,18 +262,24 @@ export function createAssets({
     const stop = new AbortController();
     const cancel = () => stop.abort(abortError());
     life.signal.addEventListener('abort', cancel, { once: true });
-    let timer;
-    const alive = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => stop.abort(new Error(`${cfg.stallMs} 毫秒沒有收到資料`)), cfg.stallMs);
+    let timer, paused;
+    const watch = () => {
+      const due = Date.now() + cfg.stallMs;
+      timer = setTimeout(() => {
+        // 手機切換 App 或主執行緒卡住時，恢復後計時器會比已收到的資料先處理。重新計時一次，真的斷線仍會放棄。
+        if (!paused && Date.now() - due > LATE_MS) { paused = true; watch(); }
+        else stop.abort(new Error(`${cfg.stallMs} 毫秒沒有收到資料`));
+      }, cfg.stallMs);
     };
+    const alive = () => { clearTimeout(timer); paused = false; watch(); };
     try {
       alive();
       const response = await fetch(url, { ...init, signal: stop.signal });
-      if (response.status === 429) throw Object.assign(new Error('HTTP 429 請求過多'), { limitSeconds: rateLimitSeconds(response.headers) });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const refuse = error => { response.body?.cancel().catch(() => {}); return error; }; // 不要的內容不必讀完
+      if (response.status === 429) throw refuse(Object.assign(new Error('HTTP 429 請求過多'), { limitSeconds: rateLimitSeconds(response.headers) }));
+      if (!response.ok) throw refuse(new Error(`HTTP ${response.status}`));
       // 有些開發伺服器找不到檔案時仍回傳首頁。
-      if (/^text\/html/i.test(response.headers.get('content-type') ?? '') && !/\.html?$/i.test(path)) throw new Error('收到的是網頁，不是檔案');
+      if (/^text\/html/i.test(response.headers.get('content-type') ?? '') && !/\.html?$/i.test(path)) throw refuse(new Error('收到的是網頁，不是檔案'));
       // 有壓縮傳輸時 content-length 是壓縮後的大小，不能當總量。
       const total = entry?.bytes ?? (response.headers.has('content-encoding') ? undefined
         : Number(response.headers.get('content-length')) || undefined);
@@ -255,7 +295,7 @@ export function createAssets({
         loaded += value.byteLength;
         if (entry && loaded > entry.bytes) stop.abort(new Error(`大小超過清單的 ${entry.bytes} 位元組`));
         if (stop.signal.aborted) throw stop.signal.reason;
-        onProgress?.({ path, loaded, total });
+        notify(onProgress, { path, loaded, total });
       }
       const out = new Uint8Array(loaded);
       let at = 0;
@@ -274,7 +314,14 @@ export function createAssets({
     if (subtle && hex(await subtle.digest('SHA-256', buffer)) !== entry.sha256) throw new Error('SHA-256 不符');
   }
 
-  const withSlot = async run => { await slot(); try { return await run(); } finally { leave(); } };
+  // 排隊時可能已經離場，拿到名額後要再確認一次。
+  const withSlot = async run => {
+    await slot();
+    try {
+      if (life.signal.aborted) throw abortError();
+      return await run();
+    } finally { leave(); }
+  };
   const sleep = ms => new Promise((resolve, reject) => {
     const stop = () => { clearTimeout(timer); reject(abortError()); };
     const timer = setTimeout(() => { life.signal.removeEventListener('abort', stop); resolve(); }, ms);
@@ -284,7 +331,7 @@ export function createAssets({
 
   const localUrl = path => new URL(encodePath(path), base).href;
   const remoteSources = (path, list, entry) => remotes
-    .map(template => ({ template, url: mirrorUrl(template, { ...entry, path, prefix: list.prefix, revision: list.revision }) }))
+    .map(template => ({ template, url: mirrorUrl(template, { ...entry, path, prefix: list.prefix }) }))
     .sort((a, b) => down.has(a.template) - down.has(b.template));
 
   // 開發時磁碟上的檔案一定優先，連快取都不先看，否則改過的模型會被舊版蓋掉。
@@ -336,8 +383,10 @@ export function createAssets({
     if (entry) {
       const cached = await store.get(entry.sha256);
       if (cached) {
-        try { await verify(cached, entry); onProgress?.({ path, loaded: entry.bytes, total: entry.bytes }); return cached; }
-        catch (error) { log.warn?.(`[assets] 快取內容損壞，重新下載 ${path}`, error); await store.remove(entry.sha256); }
+        const damaged = await verify(cached, entry).then(() => null, error => error);
+        if (!damaged) { notify(onProgress, { path, loaded: entry.bytes, total: entry.bytes }); return cached; }
+        log.warn?.(`[assets] 快取內容損壞，重新下載 ${path}`, damaged);
+        store.remove(entry.sha256); // 不必等：重新下載後的寫入排在它後面
       }
     }
     for (let attempt = 1, waited = 0; ;) {
@@ -349,7 +398,7 @@ export function createAssets({
       const wait = Math.min(...sources.map(({ template }) => limited.get(template) ?? Infinity)) - Date.now();
       if (wait > 0 && waited + wait <= cfg.maxWaitMs) {
         waited += wait;
-        onWait?.({ path, seconds: Math.ceil(wait / 1000) });
+        notify(onWait, { path, seconds: Math.ceil(wait / 1000) });
         await sleep(wait);
       } else if (attempt++ < cfg.attempts) await sleep(cfg.retryMs);
       else throw Object.assign(new Error(`資產載入失敗 ${path}\n${[...failures].join('\n')}`), wait > 0 && wait < Infinity ? { retryAfterSeconds: Math.ceil(wait / 1000) } : {});
@@ -374,6 +423,7 @@ export function createAssets({
     bytes,
     async blobUrl(path) {
       const buffer = await bytes(path);
+      if (life.signal.aborted) throw abortError(); // 等待期間可能剛好離場，這時建立的網址沒有人會釋放
       const type = TYPES[path.split('.').pop().toLowerCase()] ?? 'application/octet-stream';
       const url = URL.createObjectURL(new Blob([buffer], { type }));
       urls.add(url);

@@ -19,6 +19,7 @@ import {
   gorgeWestX, gorgeEastX, westUpperZ, eastUpperZ, noise2, ANCHOR, DECKS, GORGE_MESH_Z, SALT_PILLARS, stairY, filledShore
 } from './world-gorge.js';
 import { coreSwap } from './disc/core-swap.js';
+import { withFileUrl } from './disc/files.js';
 import { sight, markVertices, DECK_MODULES, isDeckRail } from './sight.js';
 
 const LAYOUT_URL = './scene_layout.json';
@@ -135,7 +136,7 @@ async function loadGroundTextures(fallbackMap, fallbackNormal) {
   const out = {};
   await Promise.all(Object.entries(GROUND_TEXTURES).map(async ([key, name]) => {
     const colour = name.endsWith('_a');
-    const t = await loader.loadAsync(`./textures/disc/${name}.webp`).catch(() => null);
+    const t = await withFileUrl(`./textures/disc/${name}.webp`, (url) => loader.loadAsync(url)).catch(() => null);
     if (t) {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = 8;

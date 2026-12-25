@@ -13,8 +13,8 @@
 
 ### 賭場與通行
 
-- **沃爾普塔籌碼（VoluptaChip）**：1 枚 = 100 Col（canon_anchor）；兌回損耗 2%、單日購籌上限 20,000 Col（provisional，economy-spec 既有值，本包不改）。
-- **VIP 海灘通行證（pass_vip_beach）**：兌換 5,000 枚（unverified）；替代路徑：海濱任務聲望、料理攤消費累積。
+- **沃爾普塔籌碼（VoluptaChip）**：單向購入基準價 1 枚 = 100 Col（canon_anchor）；籌碼不可兌回 Col、不定兌回換算率；單日購籌上限 20,000 Col（provisional）。
+- **VIP 海灘通行證（pass_vip_beach_day 一日證 400 枚／pass_vip_beach_season 季證 5,000 枚）**：替代路徑：海濱任務聲望、料理攤消費累積。
 - **貴賓席入場權（pass_arena_vip_seat）**：《籠門的聲音》盲聽三次全對獎勵（quest-mediation-and-cage 既有）；也可單場購買（provisional 300 Col/夜場），情報商座位區，價值在視角不在數值。
 - **日／夜場門票（ticket_arena_day / ticket_arena_night）**：30／80 Col（v0.1 物價錨點）；停賽期間（flag_f007_arena_strike）自動退票，不沒收。
 
@@ -42,10 +42,11 @@
 
 - 常規掉落：火龍鱗片、耐熱皮革、甲蟲甲殼、初級結晶碎片（boss.md 既有，登記 id 不改內容）。
 - **火龍的逆鱗（la_wyrm_reverse_scale）**：Last Attack Bonus，鍛造素材，防具火焰抗性略高，封頂 Act I 階梯一階（boss.md 既有）。
-- **賭場限定武器（weapon_casino_tier7_unique）**：兌換 100,000 枚、庫存 1（economy-spec provisional 既有）；名稱原創待定，本包不命名、不給數值，等維護者對兌換量級表態再補。
+- **賭場限定武器（weapon_casino_tier7_unique）**：兌換 3,500 枚、庫存 1；名稱原創待定，本包不命名、不給數值。
+- **頂獎展示品（display_top_prize）**：兌換 100,000 枚，只給外觀／紀錄碑稱號，不給戰力，非主線需求。
 
 ## 回收與防破產連動
 
-- 籌碼兌回損耗與彩池抽成是經濟回收（economy-spec sink 公式），道具層不另設回收稅。
+- 籌碼不可兌回 Col；彩池抽成銷毀與目錄兌換銷毀是經濟回收（economy-spec sink 公式），道具層不另設回收稅。
 - 輸光玩家走零工線取得的是 Col 與料理，不發籌碼，避免救濟變賭資（anti_bankruptcy 閘二的道具面落實）。
 - 任務道具（帳本、香料樣本）不可交易、不可丟棄至旗標完成，防軟鎖。
