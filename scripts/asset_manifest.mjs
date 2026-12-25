@@ -27,6 +27,23 @@ const eachFile = async (manifest, parallel, run) => {
   await Promise.all(Array.from({ length: parallel }, async () => { while (queue.length) await run(...queue.shift()); }));
 };
 
+// 命名規則見 docs/shared/assets/NAMING.md。這裡只擋會讓部分系統打不開或互相覆蓋的檔名。
+export function nameProblems(manifest) {
+  const problems = [], seen = new Map();
+  for (const name of Object.keys(manifest.files)) {
+    const path = manifest.prefix + name, folded = path.toLowerCase();
+    if (/[^A-Za-z0-9._/-]/.test(path)) problems.push(`${name}：路徑只能用英文、數字、連字號、底線與句點`);
+    if (path.length > 160) problems.push(`${name}：路徑超過 160 字元`);
+    if (seen.has(folded)) problems.push(`${name}：與 ${seen.get(folded)} 只差大小寫，在部分系統會互相覆蓋`);
+    seen.set(folded, name);
+  }
+  return problems;
+}
+export const nameHints = paths => paths.flatMap(path => [
+  /[A-Z]/.test(path) && `${path}：新檔名建議全部小寫`,
+  /(^|[/_-])(v\d+|final|new|copy|tmp|temp)(?=[._-]|$)/i.test(path) && `${path}：檔名不必寫版本，更新時沿用同一個檔名`,
+].filter(Boolean));
+
 export function prefixOf(folder) {
   const path = /^.*\/docs\/(?:demos\/)?(.+)$/.exec(resolve(folder).replaceAll('\\', '/'))?.[1];
   if (!path) throw new Error(`${folder} 必須在 docs/ 底下`);
@@ -41,6 +58,7 @@ export function checkFolder(folder, mirrors = ASSET_BASE_URL) {
   const problems = manifestProblems(manifest);
   if (problems.length) return problems;
   if (manifest.prefix !== prefixOf(folder)) return [`prefix 必須是 ${prefixOf(folder)}，資產倉的路徑才會對應主倉`];
+  problems.push(...nameProblems(manifest));
   for (const [path, entry] of Object.entries(manifest.files)) {
     const file = join(folder, path);
     if (existsSync(file)) {
@@ -129,6 +147,7 @@ export function addFiles(folder, paths, { revision, license, author, note }) {
   for (const path of paths) manifest.files[path] = { ...manifest.files[path], revision, ...digest(join(folder, path)), license, author, ...(note && { note }) };
   manifest.files = Object.fromEntries(Object.entries(manifest.files).sort(([a], [b]) => (a < b ? -1 : 1)));
   const problems = manifestProblems(manifest);
+  if (!problems.length) problems.push(...nameProblems(manifest));
   if (problems.length) throw new Error(problems.join('\n'));
   writeFileSync(target, `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
@@ -146,6 +165,8 @@ async function main() {
     if (!positionals.length) throw new Error('請列出要加入的檔案（相對該資料夾）');
     const manifest = addFiles(values.add, positionals.map(path => path.replaceAll('\\', '/')), values);
     console.log(`已寫入 ${join(values.add, NAME)}，共 ${Object.keys(manifest.files).length} 個檔案`);
+    const hints = nameHints(positionals);
+    if (hints.length) console.log(`提醒（搬移既有檔案時請忽略，保留原檔名）：\n  ${hints.join('\n  ')}`);
     return;
   }
   if (values.fetch) {

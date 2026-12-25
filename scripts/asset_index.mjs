@@ -16,9 +16,13 @@ import { ASSET_BASE_URL, mirrorUrl } from '../docs/shared/assets/assets.js';
 import { KINDS, areaOf, searchAssets } from '../docs/shared/assets/asset-search.js';
 import { NAME, findManifests } from './asset_manifest.mjs';
 
-const EXTENSIONS = { model: ['glb', 'gltf'], image: ['webp', 'jpg', 'jpeg', 'png', 'hdr', 'ktx2'], audio: ['ogg', 'mp3', 'wav'], data: ['bin', 'v32'] };
+const EXTENSIONS = {
+  model: ['glb', 'gltf', 'vrm', 'fbx', 'obj'], image: ['webp', 'avif', 'jpg', 'jpeg', 'png', 'gif', 'hdr', 'exr', 'ktx2'],
+  audio: ['ogg', 'opus', 'mp3', 'm4a', 'wav'], video: ['mp4', 'webm'], font: ['woff2', 'woff', 'ttf', 'otf'],
+};
+// 不是素材的檔案。其餘沒見過的格式一律列為「其他資料」，新格式不必改這裡也找得到。
+const NOT_ASSET = /\.(m?js|cjs|ts|css|html?|json|md|txt|ya?ml|csv|svg|map|wasm|py|sh|zip|glsl|wgsl|frag|vert|webmanifest)$|(^|\/)(\.|licen[sc]e|notice)[^/]*$/i;
 const KIND_OF = Object.fromEntries(Object.entries(EXTENSIONS).flatMap(([kind, list]) => list.map(ext => [ext, kind])));
-const MEDIA = Object.keys(KIND_OF).join('|');
 const extension = path => path.slice(path.lastIndexOf('.') + 1).toLowerCase();
 const read = path => (existsSync(path) ? readFileSync(path, 'utf8') : null);
 const json = path => JSON.parse(read(path) ?? 'null');
@@ -59,8 +63,8 @@ export function buildIndex(root) {
   const files = ['demos', 'shared', 'creature-library'].flatMap(name => walk(join(docs, name)));
   const facts = knownFacts(root), items = new Map();
   for (const file of files) {
-    const path = short(file), kind = KIND_OF[extension(path)];
-    if (kind && !path.includes('/previews/')) items.set(path, { path, kind, bytes: statSync(file).size, ...facts.get(path) });
+    const path = short(file), kind = KIND_OF[extension(path)] ?? 'data';
+    if (!NOT_ASSET.test(path) && !path.includes('/previews/')) items.set(path, { path, kind, bytes: statSync(file).size, ...facts.get(path) });
   }
   for (const folder of findManifests(docs)) {
     const { prefix, files: listed } = json(join(folder, NAME));
@@ -88,12 +92,13 @@ function markUsers(items, files, short) {
     byName.set(basename(item.path), byName.has(basename(item.path)) ? null : item);
     for (let folder = dirname(item.path); folder.includes('/'); folder = dirname(folder)) byFolder.set(folder, [...(byFolder.get(folder) ?? []), item]);
   }
+  const media = new RegExp(`[\\w.-]+\\.(?:${[...new Set([...items.keys()].map(extension))].join('|')})\\b`, 'gi');
   const mark = (item, field, user) => { if (item && areaOf(item.path) !== user) (item[field] ??= new Set()).add(user); };
   for (const file of files) {
     if (!/\.(js|mjs|html|css|json)$/i.test(file) || basename(file) === NAME) continue;
     const user = areaOf(short(file)), text = readFileSync(file, 'utf8');
     if (user === 'creature-library' || short(file) === 'shared/assets/index.json') continue;
-    for (const [name] of text.matchAll(new RegExp(`[\\w.-]+\\.(?:${MEDIA})\\b`, 'gi'))) mark(byName.get(name), 'used', user);
+    for (const [name] of text.matchAll(media)) mark(byName.get(name), 'used', user);
     for (const [path] of text.matchAll(/\b(?:floor-\d{3}|shared)(?:\/[\w.-]+)+/g)) {
       mark(items.get(path), 'used', user);
       for (const item of byFolder.get(path) ?? []) mark(item, 'maybe', user);

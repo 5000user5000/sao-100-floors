@@ -1,7 +1,7 @@
 // 素材索引的搜尋規則，網頁 index.html 與 scripts/asset_index.mjs 共用。
 // ai_assisted: true · human_reviewed: false
 
-export const KINDS = { model: '模型', image: '貼圖與圖片', audio: '音檔', data: '資料' };
+export const KINDS = { model: '模型', image: '貼圖與圖片', audio: '音檔', video: '影片', font: '字型', data: '其他資料' };
 
 // 檔名多半是英文，用中文也要找得到。同一列視為同義，繁簡都列。
 const TERMS = [

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { NAME, addFiles, checkFolder, checkMirror, fetchFiles, findManifests, notOnMain, prefixOf } from './asset_manifest.mjs';
+import { NAME, addFiles, checkFolder, checkMirror, fetchFiles, findManifests, nameHints, notOnMain, prefixOf } from './asset_manifest.mjs';
 
 const info = { revision: 'b'.repeat(40), license: 'CC0-1.0', author: 'test' };
 const MIRROR = ['https://x.test/{revision}/{path}'];
@@ -101,6 +101,24 @@ test('the asset path mirrors the folder below docs, for floors and shared assets
   assert.throws(() => prefixOf(join(docs, '../elsewhere')), /docs/);
   writeFileSync(join(shared, NAME), readFileSync(join(folder, NAME)));
   assert.match(checkFolder(shared).join(), /prefix 必須是 shared\/models\//);
+});
+
+test('names that break on some systems are refused; style is only a hint', t => {
+  const folder = floor(t), add = name => {
+    writeFileSync(join(folder, 'models', name), 'x');
+    return () => addFiles(folder, [`models/${name}`], info);
+  };
+  assert.throws(add('螃蟹.glb'), /只能用英文/);
+  assert.throws(add('big crab.glb'), /只能用英文/);
+  assert.throws(add(`${'x'.repeat(150)}.glb`), /160/);
+  assert.throws(() => readFileSync(join(folder, NAME)));
+  add('K02_final-v2.glb')();
+  const saved = JSON.parse(readFileSync(join(folder, NAME), 'utf8'));
+  saved.files['models/k02_FINAL-v2.glb'] = saved.files['models/K02_final-v2.glb'];
+  writeFileSync(join(folder, NAME), JSON.stringify(saved));
+  assert.match(checkFolder(folder, MIRROR).join(), /只差大小寫/);
+  assert.equal(nameHints(['models/K02_final-v2.glb']).length, 2);
+  assert.deepEqual(nameHints(['models/tide-guard-phase2-low.glb', 'models/cable_cage_old.glb', 'textures/renewal.webp']), []);
 });
 
 test('--fetch restores missing files, never overwrites, waits when limited, and leaves nothing half written', async t => {

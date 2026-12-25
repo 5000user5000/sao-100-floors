@@ -55,6 +55,12 @@ test('other floors that use a file are found by path, by unique name, or as a fo
   assert.equal(of('floor-001/same.glb').used, undefined);
 });
 
+test('formats nobody has used yet still show up, code does not', t => {
+  const files = ['splats/plaza.splat', 'video/opening.mp4', 'fonts/a.woff2', 'sky/dawn.exr', 'main.js', 'LICENSE', 'notes.md'];
+  const { items } = buildIndex(tower(t, Object.fromEntries(files.map(file => [`docs/demos/floor-077/${file}`, 'x']))));
+  assert.deepEqual(items.map(({ path, kind }) => [path.split('/').pop(), kind]), [['a.woff2', 'font'], ['dawn.exr', 'image'], ['plaza.splat', 'data'], ['opening.mp4', 'video']]);
+});
+
 test('search accepts Chinese for English file names and combines words and filters', () => {
   const items = [{ path: 'floor-001/models/stone_bridge.glb', kind: 'model' }, { path: 'floor-002/bridge.webp', kind: 'image', author: 'a', license: 'b' }, { path: 'floor-002/crab.glb', kind: 'model' }];
   assert.deepEqual(paths(searchAssets(items, { query: '桥' })), [items[0].path, items[1].path]);
