@@ -149,6 +149,7 @@ items:
     source: "賭場兌換櫃"
     cost_chips: 800
     alternative_paths: ["gear_fire_cloak_tribra"]
+    boss_gate_part: true
     tradable: false
   - id: "gear_fire_cloak_tribra"
     code_id: "cloak_tribra"
