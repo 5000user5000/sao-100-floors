@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createTownPBRMaterials } from '../floor-001/town-assets.js';
 import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
+import { PBR_BASE, loadPbrSet, loadPlayer } from './danac-assets.js';
 import { buildDanacTown } from './danac-town.js';
 import { planCity, solidIn, toLocal } from './danac-city.js';
 import { createDanacFolk } from './danac-folk.js';
@@ -21,23 +22,6 @@ import { buildDanacNature } from './danac-nature.js';
 import { createDanacQuestSystem } from './danac-quests.js';
 import { loadResident } from './danac-npcs.js';
 import { createDanacSky } from './danac-sky.js';
-
-const PBR_BASE = '../floor-001/textures/pbr/';
-const MODEL_BASE = '../floor-001/models/';
-
-// Redirect shared town-assets.js & glb-rig-loader.js relative fetches cleanly to ../floor-001/
-THREE.DefaultLoadingManager.setURLModifier((url) => {
-  if (url.startsWith('./textures/pbr/')) return url.replace('./textures/pbr/', PBR_BASE);
-  if (url.startsWith('./models/')) return url.replace('./models/', MODEL_BASE);
-  return url;
-});
-const _origFetch = window.fetch.bind(window);
-window.fetch = (input, init) => {
-  if (typeof input === 'string' && input.startsWith('./models/')) {
-    return _origFetch(input.replace('./models/', MODEL_BASE), init);
-  }
-  return _origFetch(input, init);
-};
 
 const SPOTS = {
   plaza:     { pos: [0, 0, 12],      yaw: Math.PI,         zone: '風車轉移門廣場（安全區）' },
@@ -100,22 +84,6 @@ function walkHeight(x, z) {
     return Math.max(base, 0.14);
   }
   return base;
-}
-
-function loadPbrSet(texLoader, name, repeatX = 1, repeatY = 1) {
-  const mk = (file, srgb = false) => {
-    const t = texLoader.load(`${PBR_BASE}${file}`);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(repeatX, repeatY);
-    t.anisotropy = 8;
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  };
-  return {
-    map: mk(`${name}_diff.webp`, true),
-    normalMap: mk(`${name}_nor.webp`, false),
-    roughnessMap: mk(`${name}_rough.webp`, false)
-  };
 }
 
 function makeSaoColorCursor(colorHex = 0x34e0a1) {
@@ -341,31 +309,11 @@ export async function startDanacWorld(canvas) {
   // Async load GPU-rigged Player + Canon Back Scabbard + 4 High-Detail PBR NPCs + Forged Weapons
   (async () => {
     // 1. Player (GPU 11-bone auto-skinned swordsman + canon right-shoulder back scabbard!)
-    const pRes = await loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' });
+    const pRes = await loadPlayer();
     if (pRes) {
       playerFallback.visible = false;
       playerRoot.add(pRes.group);
       playerGlbRig = pRes;
-
-      const wRes = await loadSmartGlb('weapon_straight_sword.glb', { targetHeight: 1.18, role: 'weapon_sword' });
-      if (wRes) {
-        const scabbardGroup = new THREE.Group();
-        const leatherMat = new THREE.MeshStandardMaterial({ color: 0x16181f, roughness: 0.56, metalness: 0.22 });
-        const silverTrim = new THREE.MeshStandardMaterial({ color: 0xc8d0dc, roughness: 0.24, metalness: 0.88 });
-        const sheath = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.022, 0.94, 10), leatherMat);
-        sheath.scale.set(1.25, 1.0, 0.52);
-        sheath.position.set(0, 0.72, 0);
-        const locket = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.034, 0.075, 10), silverTrim);
-        locket.scale.set(1.28, 1.0, 0.56);
-        locket.position.set(0, 0.27, 0);
-        const chape = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.11, 10), silverTrim);
-        chape.scale.set(1.22, 1.0, 0.52);
-        chape.position.set(0, 1.23, 0);
-        scabbardGroup.add(wRes.group, sheath, locket, chape);
-        scabbardGroup.position.set(-0.20, 0.34, -0.055);
-        scabbardGroup.rotation.set(0.06, 0.08, -2.62);
-        (pRes.backSocket || pRes.group).add(scabbardGroup);
-      }
     }
 
     // 2. All 5 Danac residents: own models (danac-npcs.js); file and role are the shared stand-in if one fails to load
