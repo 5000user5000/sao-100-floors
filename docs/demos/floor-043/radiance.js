@@ -1,15 +1,12 @@
 import { T, random } from './kit.js';
+import { bounce } from './crew.js';
+import { ready, shelf, single, fetchLight } from './light.js';
+import { NX, NY, NZ, slice, W, H, D, solve } from './bounce.js';
 import { step, tower, gate as waterGate } from './layout.js';
+import { views } from './views.js';
 
 // 以實際三角面建立局部體素。每個探針追蹤天光、直射遮擋與兩次漫反射。
 // 把結果存成三維貼圖，轉動相機時沿用，不依賴螢幕上是否看得到反光面。
-const NX = 108,
-  NY = 51,
-  NZ = 120,
-  slice = NX * NY;
-const W = NX / 3,
-  H = NY / 3,
-  D = NZ / 3;
 function raster(scene, toCell) {
   const cells = new Uint32Array(slice * NZ),
     world = new T.Matrix4(),
@@ -61,6 +58,7 @@ function raster(scene, toCell) {
   }
   scene.traverseVisible((o) => {
     const ember = o.userData.thermal;
+    if (o.userData.lively) return;
     if (
       !ember &&
       (!o.isMesh || o.material.transparent || o.material.isShaderMaterial || !o.material.color)
@@ -121,203 +119,18 @@ function raster(scene, toCell) {
   return cells;
 }
 
-function solve(cells, sun, light, evening, span) {
-  // DDA 逐格追蹤，記錄最後的空格及命中面的法線。
-  let ix = 0,
-    iy = 0,
-    iz = 0,
-    nx = 0,
-    ny = 0,
-    nz = 0;
-  function trace(x, y, z, dx, dy, dz) {
-    const sx = dx < 0 ? -1 : 1,
-      sy = dy < 0 ? -1 : 1,
-      sz = dz < 0 ? -1 : 1;
-    const rx = 1 / Math.max(0.00001, Math.abs(dx)),
-      ry = 1 / Math.max(0.00001, Math.abs(dy)),
-      rz = 1 / Math.max(0.00001, Math.abs(dz));
-    let tx = 0.5 * rx,
-      ty = 0.5 * ry,
-      tz = 0.5 * rz;
-    while (true) {
-      ix = x;
-      iy = y;
-      iz = z;
-      nx = ny = nz = 0;
-      if (tx < ty && tx < tz) {
-        x += sx;
-        tx += rx;
-        nx = -sx;
-        if (x < 0 || x >= NX) return 0;
-      } else if (ty < tz) {
-        y += sy;
-        ty += ry;
-        ny = -sy;
-        if (y < 0 || y >= NY) return 0;
-      } else {
-        z += sz;
-        tz += rz;
-        nz = -sz;
-        if (z < 0 || z >= NZ) return 0;
-      }
-      const surface = cells[x + y * NX + z * slice];
-      if (surface) return surface;
-    }
-  }
-  const scale = new T.Vector3(NX / span[0], NY / span[1], NZ / span[2]);
-  const data = new Uint8Array(W * H * D * 4),
-    moment = new Uint8Array(data.length),
-    daylight = new Uint8Array(data.length),
-    rng = random(571),
-    count = 64;
-  const directions = Array.from({ length: count }, (_, n) => {
-    const y = ((n + 0.5) * 2) / count - 1,
-      r = Math.sqrt(1 - y * y),
-      a = n * 2.399963;
-    return [r * Math.cos(a), y, r * Math.sin(a)];
-  });
-  const ambient = evening ? 0.22 : 0.44;
-  for (let k = 0; k < D; k++)
-    for (let j = 0; j < H; j++)
-      for (let i = 0; i < W; i++) {
-        const x = i * 3 + 1,
-          y = j * 3 + 1,
-          z = k * 3 + 1,
-          idx = 4 * (i + W * (j + k * H));
-        let R = 0,
-          G = 0,
-          B = 0,
-          sky = 0,
-          mx = 0,
-          my = 0,
-          mz = 0,
-          bx = 0,
-          by = 0,
-          bz = 0;
-        for (let n = 0; n < count; n++) {
-          const startLight = 0.2126 * R + 0.7152 * G + 0.0722 * B;
-          let [dx, dy, dz] = directions[n],
-            px = x,
-            py = y,
-            pz = z;
-          let tr = 1,
-            tg = 1,
-            tb = 1;
-          for (let bounce = 0; bounce < 3; bounce++) {
-            const hit = trace(px, py, pz, dx * scale.x, dy * scale.y, dz * scale.z);
-            if (!hit) {
-              if (dy > 0) {
-                if (!bounce) {
-                  sky += 2;
-                  bx += dx;
-                  by += dy;
-                  bz += dz;
-                } else {
-                  R += tr * ambient * 0.69;
-                  G += tg * ambient * 0.86;
-                  B += tb * ambient;
-                }
-              }
-              break;
-            }
-            if (hit & 0x2000000) {
-              R += tr * 0.79;
-              G += tg * 0.119;
-              B += tb * 0.014;
-              break;
-            }
-            if (bounce === 2) break;
-            tr *= ((hit >> 16) & 255) / 255;
-            tg *= ((hit >> 8) & 255) / 255;
-            tb *= (hit & 255) / 255;
-            const a = nx,
-              b = ny,
-              c = nz;
-            px = ix;
-            py = iy;
-            pz = iz;
-            const facing = a * sun.x + b * sun.y + c * sun.z;
-            if (facing > 0 && !trace(px, py, pz, sun.x * scale.x, sun.y * scale.y, sun.z * scale.z)) {
-              R += tr * light.r * facing;
-              G += tg * light.g * facing;
-              B += tb * light.b * facing;
-            }
-            if (!bounce) {
-              // 餘弦加權的半球方向。
-              const t = rng() * Math.PI * 2,
-                r = Math.sqrt(rng()),
-                h = Math.sqrt(1 - r * r),
-                u = r * Math.cos(t),
-                v = r * Math.sin(t);
-              dx = a ? a * h : u;
-              dy = b ? b * h : a ? u : v;
-              dz = c ? c * h : v;
-            }
-          }
-          // 以入射亮度的一階矩保留反射光的主方向。
-          const energy = 0.2126 * R + 0.7152 * G + 0.0722 * B - startLight;
-          mx += directions[n][0] * energy;
-          my += directions[n][1] * energy;
-          mz += directions[n][2] * energy;
-        }
-        const inv = 127 / (0.2126 * R + 0.7152 * G + 0.0722 * B + 1e-5);
-        // 可見天穹的一階矩，給背向天空的牆面較少冷色環境光。
-        daylight[idx] = Math.round(128 + (bx * 254) / count);
-        daylight[idx + 1] = Math.round(128 + (by * 254) / count);
-        daylight[idx + 2] = Math.round(128 + (bz * 254) / count);
-        daylight[idx + 3] = Math.round((255 * sky) / count);
-        moment[idx] = Math.round(128 + mx * inv);
-        moment[idx + 1] = Math.round(128 + my * inv);
-        moment[idx + 2] = Math.round(128 + mz * inv);
-        moment[idx + 3] = cells[x + y * NX + z * slice] ? 0 : 255;
-        data[idx] = Math.min(255, Math.round((510 * R) / count));
-        data[idx + 1] = Math.min(255, Math.round((510 * G) / count));
-        data[idx + 2] = Math.min(255, Math.round((510 * B) / count));
-        data[idx + 3] = Math.round((255 * sky) / count);
-      }
-  // 在相鄰探針間沿三個主軸測試遮擋，跨越牆壁的樣本不參與間接光濾波。
-  const smooth = new Uint8Array(data),
-    axes = [
-      [1, 4],
-      [NX, 4 * W],
-      [slice, 4 * W * H],
-    ],
-    sides = [-1, 1];
-  for (let k = 1; k < D - 1; k++)
-    for (let j = 1; j < H - 1; j++)
-      for (let i = 1; i < W - 1; i++) {
-        const idx = 4 * (i + W * (j + k * H));
-        if (!moment[idx + 3]) continue;
-        const start = 3 * i + 1 + (3 * j + 1) * NX + (3 * k + 1) * slice;
-        let w = 5,
-          r = data[idx] * w,
-          g = data[idx + 1] * w,
-          b = data[idx + 2] * w;
-        for (const [cell, delta] of axes)
-          for (const s of sides) {
-            const other = idx + s * delta;
-            if (!moment[other + 3] || cells[start + s * cell] || cells[start + s * 2 * cell]) continue;
-            const a = 1 / (1 + Math.abs(data[idx + 3] - data[other + 3]) / 39);
-            w += a;
-            r += a * data[other];
-            g += a * data[other + 1];
-            b += a * data[other + 2];
-          }
-        smooth[idx] = Math.round(r / w);
-        smooth[idx + 1] = Math.round(g / w);
-        smooth[idx + 2] = Math.round(b / w);
-      }
-  function volume(buffer) {
+function volumes({ smooth, moment, daylight }) {
+  const volume = (buffer) => {
     const tex = new T.Data3DTexture(buffer, W, H, D);
     tex.format = T.RGBAFormat;
     tex.type = T.UnsignedByteType;
     tex.minFilter = tex.magFilter = T.LinearFilter;
     tex.needsUpdate = true;
     return tex;
-  }
+  };
   return { radiance: volume(smooth), direction: volume(moment), sky: volume(daylight) };
 }
-export function probes(scene) {
+export function probes(scene, crowd) {
   const cache = new Map(),
     uniforms = {
       radianceVolume: { value: null },
@@ -328,84 +141,154 @@ export function probes(scene) {
       worldInverse: { value: new T.Matrix4() },
     };
   const keyLight = scene.children.find((o) => o.isDirectionalLight);
+  const solving = new Map();
+  const regionKey = (id) => id + '-' + (keyLight.color.b < 0.24) + scene.userData.lightRegion;
+  // 取出局部體素和光源。之後的追蹤不再讀取場景，可以交給背景執行緒。
+  function survey(camera, id, light = false) {
+    const evening = keyLight.color.b < 0.24;
+    const free = /^[FEW]/.test(id) || id === 'shop';
+    const gate = id === 'S03' || id === 'S05',
+      plaza = id === 'C01';
+    const local = new T.Matrix4().makeRotationY(
+      free ? 0 : plaza ? 0 : id === 'C02' ? step * 2 : step,
+    );
+    const range =
+      id === 'W02'
+        ? 186
+        : id === 'F02' || id === 'F05'
+          ? 125
+          : id.startsWith('W')
+            ? 77
+            : id === 'shop'
+              ? 40
+              : 48;
+    const span = free
+      ? [range, range * 0.62, range]
+      : ['T02', 'T03'].includes(id)
+        ? [54, 27, 56]
+        : id === 'T01'
+          ? [96, 114, 88]
+          : id === 'S06'
+            ? [64, 29, 118]
+            : id === 'C02'
+              ? [44, 21, 54]
+              : id === 'S02'
+                ? [32, 16, 34]
+                : id === 'S04'
+                  ? [194, 410, 190]
+                  : gate
+                    ? [130, 74, 88]
+                    : plaza
+                      ? [58, 20, 66]
+                      : [56, 19, 69];
+    const anchor = camera.position
+      .clone()
+      .addScaledVector(camera.getWorldDirection(new T.Vector3()), range * 0.233);
+    const start = free
+      ? [anchor.x - range / 2, anchor.y - range * 0.23, anchor.z - range / 2]
+      : ['T02', 'T03'].includes(id)
+        ? [-27, 337, -tower - 28]
+        : id === 'T01'
+          ? [-48, -4, -tower - 44]
+          : id === 'S06'
+            ? [-32, -2, -waterGate]
+            : id === 'C02'
+              ? [-22, -2, -waterGate - 12]
+              : id === 'S02'
+                ? [-16, -5, -waterGate - 24]
+                : id === 'S04'
+                  ? [-97, -12, -tower - 51]
+                  : gate
+                    ? [-65, -7, -tower + 30]
+                    : plaza
+                      ? [-29, -1, -48]
+                      : [-28, -1, -177];
+    const unit = new T.Matrix4()
+      .makeScale(1 / span[0], 1 / span[1], 1 / span[2])
+      .multiply(new T.Matrix4().makeTranslation(...start.map((q) => -q)))
+      .multiply(local);
+    if (light) return { unit, span };
+    const toCell = new T.Matrix4().makeScale(NX, NY, NZ).multiply(unit);
+    const sun = keyLight.position.clone().sub(keyLight.target.position).transformDirection(local);
+    const color = keyLight.color.clone().multiplyScalar(keyLight.intensity / Math.PI);
+    // 體素需要完整街景，先還原被畫面剔除的實例。
+    crowd.restore();
+    // 取樣可能早於第一次繪製，新加入的物件要先算好位置。
+    scene.updateMatrixWorld();
+    const { x, y, z } = sun,
+      { r, g, b } = color;
+    const input = { cells: raster(scene, toCell), sun: { x, y, z }, light: { r, g, b }, evening, span };
+    return { input, unit, span };
+  }
+  function keep(key, tex, { unit, span }) {
+    if (cache.size >= 12) {
+      const oldest = cache.keys().next().value;
+      for (const data of Object.values(cache.get(oldest).tex)) data.dispose();
+      cache.delete(oldest);
+    }
+    cache.set(key, { tex: volumes(tex), unit, span });
+  }
+  // 這時能用哪一份存檔。花海和五境的取樣範圍跟著鏡頭，只有站在入口、場景未受擊時才適用。
+  function onShelf(camera, id) {
+    const name = shelf(id, keyLight.color.b < 0.24);
+    if (!name || !/^[FW]/.test(id)) return name;
+    if (single[id] && keyLight.color.getHex() !== single[id]) return null;
+    const { eye, target } = views.find((v) => v.id === id),
+      at = new T.Vector3(...eye),
+      way = new T.Vector3(...target).sub(at).normalize();
+    const entry =
+      camera.position.distanceTo(at) < 0.001 &&
+      camera.getWorldDirection(new T.Vector3()).distanceTo(way) < 0.0001;
+    return entry && /^$|-0-0$/.test(scene.userData.lightRegion || '') ? name : null;
+  }
+  // 存檔已讀到就直接採用，不必再取樣。
+  function adopt(key, camera, id) {
+    const name = onShelf(camera, id);
+    if (!ready.has(name)) return false;
+    keep(key, ready.get(name), survey(camera, id, true));
+    return true;
+  }
+  // 有存檔但還沒讀到就等它，讀不到才當場計算。
+  async function gain(key, camera, id) {
+    const name = onShelf(camera, id);
+    if (name) {
+      const area = survey(camera, id, true);
+      if (await fetchLight(name)) {
+        if (!cache.has(key)) keep(key, ready.get(name), area);
+        // 另一個時段也先讀好，切換日暮時不必停下來算。
+        for (const evening of [false, true]) fetchLight(shelf(id, evening));
+        return;
+      }
+    }
+    const area = survey(camera, id),
+      tex = await bounce(area.input);
+    globalThis.floor43Bake?.(key, tex);
+    if (!cache.has(key)) keep(key, tex, area);
+  }
   return {
     uniforms,
+    // 這個機位有沒有現成的間接光。日暮那份一併先讀，切換時不必停下來算。
+    async baked(id) {
+      const evening = keyLight.color.b < 0.24;
+      if (!shelf(id, evening)) return false;
+      const found = await Promise.all([fetchLight(id + '-day'), fetchLight(id + '-dusk')]);
+      return found.every(Boolean);
+    },
+    // 進入新機位時，趁著色器編譯先算好，不佔用畫面執行緒。
+    ahead(camera, id) {
+      const key = regionKey(id);
+      if (cache.has(key) || adopt(key, camera, id)) return null;
+      if (!solving.has(key)) solving.set(key, gain(key, camera, id).finally(() => solving.delete(key)));
+      return solving.get(key);
+    },
     prepare(camera, id) {
       uniforms.worldInverse.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
-      const evening = keyLight.color.b < 0.24,
-        key = id + '-' + evening + scene.userData.lightRegion;
-      const free = /^[FEW]/.test(id) || id === 'shop';
-      if (!cache.has(key)) {
-        const gate = id === 'S03' || id === 'S05',
-          plaza = id === 'C01';
-        const local = new T.Matrix4().makeRotationY(
-          free ? 0 : plaza ? 0 : id === 'C02' ? step * 2 : step,
-        );
-        const range =
-          id === 'W02'
-            ? 186
-            : id === 'F02' || id === 'F05'
-              ? 125
-              : id.startsWith('W')
-                ? 77
-                : id === 'shop'
-                  ? 40
-                  : 48;
-        const span = free
-          ? [range, range * 0.62, range]
-          : ['T02', 'T03'].includes(id)
-            ? [54, 27, 56]
-            : id === 'T01'
-              ? [96, 114, 88]
-              : id === 'S06'
-                ? [64, 29, 118]
-                : id === 'C02'
-                  ? [44, 21, 54]
-                  : id === 'S02'
-                    ? [32, 16, 34]
-                    : id === 'S04'
-                      ? [194, 410, 190]
-                      : gate
-                        ? [130, 74, 88]
-                        : plaza
-                          ? [58, 20, 66]
-                          : [56, 19, 69];
-        const anchor = camera.position
-          .clone()
-          .addScaledVector(camera.getWorldDirection(new T.Vector3()), range * 0.233);
-        const start = free
-          ? [anchor.x - range / 2, anchor.y - range * 0.23, anchor.z - range / 2]
-          : ['T02', 'T03'].includes(id)
-            ? [-27, 337, -tower - 28]
-            : id === 'T01'
-              ? [-48, -4, -tower - 44]
-              : id === 'S06'
-                ? [-32, -2, -waterGate]
-                : id === 'C02'
-                  ? [-22, -2, -waterGate - 12]
-                  : id === 'S02'
-                    ? [-16, -5, -waterGate - 24]
-                    : id === 'S04'
-                      ? [-97, -12, -tower - 51]
-                      : gate
-                        ? [-65, -7, -tower + 30]
-                        : plaza
-                          ? [-29, -1, -48]
-                          : [-28, -1, -177];
-        const unit = new T.Matrix4()
-          .makeScale(1 / span[0], 1 / span[1], 1 / span[2])
-          .multiply(new T.Matrix4().makeTranslation(...start.map((q) => -q)))
-          .multiply(local);
-        const toCell = new T.Matrix4().makeScale(NX, NY, NZ).multiply(unit);
-        const sun = keyLight.position.clone().sub(keyLight.target.position).transformDirection(local);
-        const color = keyLight.color.clone().multiplyScalar(keyLight.intensity / Math.PI);
-        const tex = solve(raster(scene, toCell), sun, color, evening, span);
-        if (cache.size >= 12) {
-          const oldest = cache.keys().next().value;
-          for (const data of Object.values(cache.get(oldest).tex)) data.dispose();
-          cache.delete(oldest);
-        }
-        cache.set(key, { tex, unit, span });
+      const key = regionKey(id);
+      if (!cache.has(key) && !adopt(key, camera, id)) {
+        const area = survey(camera, id),
+          tex = solve(area.input);
+        globalThis.floor43Bake?.(key, tex);
+        keep(key, tex, area);
       }
       const { tex, unit, span } = cache.get(key);
       uniforms.probeTransform.value.copy(unit);

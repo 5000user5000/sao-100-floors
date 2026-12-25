@@ -1,6 +1,7 @@
 import { T, pi, sin, cos, tau, group, Batch, matte, metal, round, ball, random } from './kit.js';
 import { brass, bronze, paint, disk } from './artisan.js';
 import { tower, step, H } from './layout.js';
+import { embrasure } from './glow.js';
 
 // 遠景輪廓按原圖的塔腳、直筒、塔冠三段放樣。塔心和上層標高仍由平面圖約束。
 export function overhead(scene) {
@@ -14,6 +15,7 @@ export function overhead(scene) {
     trim = 0x9f693f;
   // 圓柱以連續弧長貼圖，避免在法線換向處拉伸磚縫。
   const project = facade.onBeforeCompile;
+  facade.customProgramCacheKey = () => 'spire-facade';
   facade.onBeforeCompile = (s) => {
     project(s);
     s.vertexShader = s.vertexShader.replace(
@@ -107,8 +109,8 @@ export function overhead(scene) {
     for (const y of [143, 203, 335]) {
       if (y !== 335 && i % 4 !== 0) continue;
       const r = y === 335 ? 46 : 47 - ((y - 98) * 3.2) / 190;
-      b.b(matte, 0x1f1713, ...pt(0, y, r + 0.36), 4.52, 24, 1.75, a);
-      b.add(round, matte, 0x1f1713, ...pt(0, y + 12, r + 0.36), 2.26, 1.72, 2.26, a, pi / 2);
+      b.b(embrasure, 0x1f1713, ...pt(0, y, r + 0.36), 4.52, 24, 1.75, a);
+      b.add(round, embrasure, 0x1f1713, ...pt(0, y + 12, r + 0.36), 2.26, 1.72, 2.26, a, pi / 2);
       for (const s of [-1, 1]) {
         b.b(facade, 0xb69065, ...pt(s * 2.72, y, r + 0.66), 1.1, 24, 2.3, a);
         b.b(facade, 0xfce1bd, ...pt(s * 3.56, y, r + 0.42), 0.68, 24, 2.6, a);

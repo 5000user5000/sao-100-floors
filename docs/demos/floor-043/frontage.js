@@ -1,10 +1,10 @@
+import { shared } from './chance.js';
 import {
   T,
   pi,
   tau,
   sin,
   cos,
-  random,
   metal,
   matte,
   round,
@@ -22,7 +22,7 @@ import { lupins } from './grove.js';
 const facets = new T.CylinderGeometry(1, 1, 1, 8);
 const cap = new T.CylinderGeometry(0.18, 1, 1, 8);
 const hues = [0xd1ab85, 0xebd6b1, 0xe2c096, 0xf6d9ab, 0xcda789];
-const rand = random(13091);
+const rand = shared('frontage', 13091);
 
 // 轉角挑窗由五個獨立窗格、斜撐和八角銅頂組成。
 export function oriel(b, x, y, z, size, green) {

@@ -28,13 +28,20 @@ import { waterfront } from './harbor.js';
 import { overhead } from './spire.js';
 import { openWater } from './horizon.js';
 import { wheelCourt } from './yard.js';
+import { reliefs, relieve } from './crew.js';
+import { painted, apartFrom } from './artisan.js';
+import { resume } from './chance.js';
 import { studio } from './studio.js';
+import { instanceCulling, scenery } from './cull.js';
+import { front } from './front.js';
+import { LAYER } from './critters.js';
 import { T, pi, cos, sin } from './kit.js';
 import { step, point, center, tower } from './layout.js';
 import { climate, time } from './sky.js';
 import { buildTower } from './tower.js';
 import { buildCity } from './city.js';
-import { wild } from './wild.js';
+import { wild, swatches } from './wild.js';
+import { hide } from './beacon.js';
 import { views } from './views.js';
 import { blossom } from './nectar.js';
 let macro = null;
@@ -267,6 +274,10 @@ window.floor43 = Object.freeze({
   get performance() {
     return meter.read();
   },
+  // 進場後仍在背景準備鏡頭外的物件。
+  get pending() {
+    return pending || warming || arriving;
+  },
 });
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.shadowMap.enabled = true;
@@ -278,16 +289,61 @@ const flowers = meadows(scene),
   landforms = habitats(scene);
 const realms = realmScenes(scene, landforms);
 const light = climate(scene, renderer);
-const finish = studio(renderer, scene);
+const crowd = instanceCulling(scene, light.sun);
+const finish = studio(renderer, scene, crowd);
+if (!/^#[MTX]/.test(location.hash)) {
+  const opening = location.hash.slice(1);
+  light.set(false, false);
+  finish.prime(scene, camera, [light.dome, light.sea, ...swatches(opening, hide(worlds.indexOf(opening)))]);
+}
 const spire = buildTower(scene);
 const background = new T.Group();
 scene.add(background);
 let city;
-const landscape = wild(scene);
-const yard = wheelCourt(scene),
-  harbor = waterfront(scene),
-  deck = overhead(scene),
+// 地形還在背景計算，先搭不相干的部分。
+// 水輪院、水門和塔橋各有專屬機位，去到才搭。其他機位不必等它們。
+const annex = () => {
+  const g = new T.Group();
+  g.visible = false;
+  scene.add(g);
+  return g;
+};
+const yard = annex(),
+  harbor = annex(),
+  deck = annex(),
   ocean = openWater(scene);
+// 各區開始取亂數的位置。固定下來，先搭後搭都是同一批花木、瓦片和紋理。
+const spots = {
+  yard: { artisan: 826819427, garden: 2532408029, joinery: 3363743826, patina: 4222638543, market: 3751752380 },
+  harbor: { artisan: 309497898 },
+  deck: { artisan: 3428516225 },
+  city: { artisan: 4200587633, garden: 792418920, joinery: 2060133297, patina: 2155100863, market: 435444792 },
+};
+function erect(id) {
+  if (id === 'C02' && !yard.children.length) apartFrom(spots.yard, () => wheelCourt(yard));
+  if (id === 'S02' && !harbor.children.length) apartFrom(spots.harbor, () => waterfront(harbor));
+  if ((id === 'S02' || id === 'S04') && !deck.children.length) apartFrom(spots.deck, () => overhead(deck));
+}
+erect(location.hash.slice(1));
+resume(spots.city);
+const breath = () => new Promise((next) => setTimeout(next));
+// 搭地形一段要幾百毫秒。趁停下來時搭，走動和轉身不受影響。走遠了就不再等。
+async function calm() {
+  do await breath();
+  while ((keys.size || pointers.size) && !warming && !cold && camera.position.length() < 300);
+}
+// 直接開在廣場或望塔街時，城牆擋住外面的地形，街景先顯示，地形隨後搭建。
+const swift = /^#(C01|S01)$/.test(location.hash) && (await finish.baked(true, location.hash.slice(1)));
+const land = new T.Group();
+land.visible = !swift;
+scene.add(land);
+let landscape = null,
+  raising = null;
+const raise = () =>
+  (raising ??= reliefs()
+    .then((shapes) => wild(land, shapes, swift ? calm : undefined))
+    .then((update) => (landscape = update)));
+if (!swift) await raise();
 let eveningAvenue,
   compressed = true;
 const third = ['S05', 'S06', 'T01'];
@@ -445,6 +501,7 @@ function release() {
   pointers.clear();
 }
 function go(id, storeIndex = -1, site = null, angle = 'street') {
+  cold = true;
   macro = null;
   previewEgg = false;
   elapsedEgg = 0;
@@ -481,10 +538,36 @@ function go(id, storeIndex = -1, site = null, angle = 'street') {
   resize();
 }
 const projected = new T.Vector3();
+let cold = true,
+  warming = false,
+  gathering = false,
+  pending = false,
+  arriving = false,
+  later = null,
+  visits = 0;
 let lastGardenShadow = -1;
 let townShadow = null;
 const shadowPosition = new T.Vector3();
+// 廣場的小動物。走遠以後停下，不佔資源。
+let fauna = null,
+  opened = false;
+const frameSize = new T.Vector2();
+camera.layers.enable(LAYER);
 function render(waterOnly) {
+  const walled =
+    swift && ['C01', 'S01'].includes(current.id) && !address && shop < 0 && camera.position.length() < 300;
+  // 地形搭好了但還在預備著色器時，去到看得見它的地方就直接顯示。
+  if (landscape && !walled) land.visible = true;
+  if (cold && !landscape && !walled) {
+    // 花草和鏡頭都貼著地形走。地形還沒搭好就換到別處時，先等它。
+    by('loading').hidden = false;
+    raise().then(() => {
+      land.visible = true;
+      dirty = true;
+    });
+    dirty = false;
+    return;
+  }
   renderer.info.reset();
   const p = camera.position;
   const zone = habitatIds.indexOf(current.id);
@@ -496,6 +579,7 @@ function render(waterOnly) {
   spire.hall.visible = inside || current.id === 'S05';
   light.dome.visible = current.id !== 'M01';
   light.focus(p, address || shop >= 0 ? 'shop' : current.id);
+  erect(current.id);
   yard.visible = current.id === 'C02';
   harbor.visible = current.id === 'S02';
   deck.visible = harbor.visible || current.id === 'S04';
@@ -529,10 +613,16 @@ function render(waterOnly) {
     Math.hypot(p.x, p.z) < 1100 ||
     p.y > 80 ||
     p.x * sin(camera.rotation.y) + p.z * cos(camera.rotation.y) > 0;
+  let herd = null;
   if (background.visible) {
-    city ??= buildCity(background);
-    city(p, atlas, address ? 'town' : shop >= 0 ? 'shop' : current.id, compressed);
+    // 搭好一段就先送出它的著色器，顯示卡不必等整座城搭完才開工。
+    city ??= buildCity(background, light.sun, () => {
+      if (swift && !visits) finish.eager(scene, camera, closeView(), current.id);
+    });
+    herd = city(p, atlas, address ? 'town' : shop >= 0 ? 'shop' : current.id, compressed, swift);
   }
+  fauna = herd?.zoo ?? null;
+  fauna?.write(camera, renderer.getDrawingBufferSize(frameSize));
   flowers(p, current.id, budget, evening, camera);
   realms.update(zone, p, budget, camera);
   if (address || shop >= 0 || /^[FEW]/.test(current.id)) spire.roof.visible = false;
@@ -548,7 +638,9 @@ function render(waterOnly) {
 
   renderer.shadowMap.enabled = !atlas;
   camera.updateMatrixWorld();
-  landscape(p, atlas, current.id, camera);
+  landscape?.(p, atlas, current.id, camera);
+  // 廣場上看不到城外。地形遠在霧後，不必送去繪製。
+  if (landscape && localPlaza) land.visible = false;
   scene.userData.lightRegion = address
     ? address.id + angleMode + Number(evening)
     : shop >= 0
@@ -568,10 +660,99 @@ function render(waterOnly) {
   const shadowKey = staticTown
     ? [current.id, evening, shop, address?.id, background.visible].join('/')
     : null;
-  scene.userData.stillTown = staticTown && townShadow === shadowKey && shadowPosition.equals(p);
+  scene.userData.stillTown =
+    staticTown && townShadow === shadowKey && shadowPosition.equals(light.sun.position);
   townShadow = shadowKey;
-  shadowPosition.copy(p);
-  finish(scene, camera, closeView(), address || shop >= 0 ? 'shop' : current.id, waterOnly);
+  shadowPosition.copy(light.sun.position);
+  const mode = address || shop >= 0 ? 'shop' : current.id;
+  if (['C01', 'S01'].includes(mode)) {
+    if (!warming && !cold) crowd.update(camera, canvas.height, mode === 'C01' ? 0.642 : null);
+  } else crowd.restore();
+  front.on = mode[0] === 'W';
+  if (cold) {
+    // 著色器在背景編譯，介面照常回應，舊畫面保留到新場景可以完整繪製。
+    cold = false;
+    const visit = ++visits;
+    by('loading').hidden = false;
+    const alive = () => visit === visits;
+    const early = swift && visit === 1 && !!herd;
+    if (early) {
+      // 擺設、動物、城外地形依次到齊，才算全部備妥。
+      arriving = true;
+      herd.all
+        .then(raise)
+        .then(() => {
+          arrivals.push([
+            land,
+            () => {
+              land.visible = true;
+              dirty = true;
+            },
+          ]);
+          settle();
+        })
+        .catch((e) => console.error('[floor-043] arrivals', e))
+        .finally(() => settle().then(() => (arriving = false)));
+    }
+    // 其他情況下動物先組裝好，與街景一起編譯、一起出現。
+    gathering = !early;
+    const together = async () => {
+      // 街景搭好才收單，搭建途中用到的紋理也交給背景。
+      const filled = painted().then(relieve);
+      if (!early) await filled;
+      if (!alive()) return;
+      if (herd && !early) {
+        // 擺設會擋光，放好才取樣。動物不影響間接光，可以同時進行。
+        await herd.props;
+        if (!alive()) return;
+        if (['C01', 'S01'].includes(mode)) {
+          await finish.baked(closeView(), mode);
+          if (!alive()) return;
+          finish.light(camera, closeView(), mode)?.catch(() => {});
+          // 動物還沒做好，先編譯其餘的著色器。
+          await Promise.all([finish.ahead(scene, camera, closeView(), mode, alive), herd.all]);
+        }
+      }
+      if (!alive()) return;
+      gathering = false;
+      return finish.warm(scene, camera, closeView(), mode, { alive, filled });
+    };
+    // 準備工作出錯也要進場，由渲染器在繪製時補編，不可停在載入畫面。
+    const entered = together().catch((e) => {
+      console.error('[floor-043] entry', e);
+      gathering = false;
+    });
+    entered.then((rest) => {
+      if (!alive()) return;
+      warming = false;
+      dirty = true;
+      later = rest;
+    });
+    warming = true;
+  }
+  if (warming) {
+    townShadow = null;
+    return;
+  }
+  finish(scene, camera, closeView(), mode, waterOnly);
+  if (!opened) {
+    opened = true;
+    window.dispatchEvent(new CustomEvent('floor43-open'));
+  }
+  by('loading').hidden = true;
+  if (later) {
+    const rest = later;
+    later = null;
+    pending = true;
+    const visit = visits;
+    rest(() => {
+      townShadow = null;
+      dirty = true;
+    }).finally(() => {
+      if (visit === visits) pending = false;
+    });
+    settle();
+  }
   meter.record(current.id, quality, budget, scene.userData.mainStats);
   by('coord').textContent =
     'E ' + Math.round(p.x) + '　N ' + Math.round(-p.z) + '　↥ ' + Math.round(p.y) + ' m';
@@ -777,7 +958,7 @@ canvas.onkeydown = (e) => {
   if (k === 'r') go(current.id, shop, address, angleMode);
   if (
     k === 'p' &&
-    ['S02', 'S04', 'S03', 'S05', 'F04', 'F05', 'E01', ...worlds, ...fields].includes(current.id)
+    ['C01', 'S01', 'S02', 'S04', 'S03', 'S05', 'F04', 'F05', 'E01', ...worlds, ...fields].includes(current.id)
   ) {
     motion = !motion;
     dirty = true;
@@ -800,6 +981,7 @@ window.addEventListener('resize', resize);
 let pressure = 0;
 let last = 0,
   lastWave = 0,
+  moved = 0,
   motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 function frame(now) {
   const frameDt = last ? Math.max(0, (now - last) / 1000) : 0,
@@ -856,16 +1038,54 @@ function frame(now) {
     flow.value += weather() * elapsed;
     tick(elapsed);
   }
+  let astir = false;
+  if (fauna && motion && !warming && !cold) {
+    fauna.advance(frameDt, camera.position);
+    // 鏡頭剛停下的片刻不接手，拖曳視角途中不必為此多畫一次街景。
+    if (!dirty && !playing && now - moved > 120 && now - lastWave >= 1000 / 31) {
+      const pace = fauna.write(camera);
+      astir = pace > 0 && now - lastWave >= 1000 / pace;
+    }
+  }
   if (dirty || (playing && now - lastWave >= (isGarden(current.id) ? 1000 / 60 : 40))) {
-    lastWave = now;
+    lastWave = moved = now;
     render(!dirty);
+  } else if (astir) {
+    lastWave = now;
+    finish.stir(scene, camera, closeView(), address || shop >= 0 ? 'shop' : current.id, fauna.patches);
   }
   requestAnimationFrame(frame);
 }
 window.addEventListener('hashchange', () => go(location.hash.slice(1) || 'M01'));
-window.addEventListener('floor43-props-ready', () => {
-  townShadow = null;
-  dirty = true;
+// 街景顯示以後，依次把做好的擺設、動物和城外地形放進來。
+const arrivals = [];
+let settling = null;
+const settle = () => (settling ??= arrange().finally(() => (settling = null)));
+async function arrange() {
+  while (arrivals.length && !warming && !cold) {
+    const [detail, appear] = arrivals.shift();
+    // 地形先按目前位置決定哪些要顯示，再準備。
+    if (detail === land) landscape(camera.position, atlas, current.id, camera);
+    // 只為避免停頓。失敗也要出現，由渲染器在繪製時補編。
+    await Promise.resolve(finish.warm(scene, camera, closeView(), current.id, { root: detail })).catch(() => {});
+    appear();
+    await breath();
+  }
+}
+// 晚到的小動物先隱藏，著色器備妥才出現，避免走動途中停頓。
+window.addEventListener('floor43-props-built', ({ detail }) => {
+  const appear = () => {
+    detail.visible = true;
+    scenery.revision++;
+    townShadow = null;
+    dirty = true;
+    window.dispatchEvent(new CustomEvent('floor43-props-ready'));
+  };
+  if (gathering) appear();
+  else {
+    arrivals.push([detail, appear]);
+    settle();
+  }
 });
 const args = new URLSearchParams(location.search);
 if (args.get('quality') === 'high') {
@@ -887,7 +1107,6 @@ if (!located) {
   else go(location.hash.slice(1) || 'F01');
 }
 if (entryField >= 0 && args.get('macro') === '1') closely();
-by('loading').hidden = true;
 requestAnimationFrame(frame);
 function adjacent(d) {
   const set = town.filter((q) => q.type === address.type && q.i === address.i);

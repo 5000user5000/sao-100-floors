@@ -4010,7 +4010,7 @@ window.createStudioAsset = function createShibaDogAsset(options) {
   var sdfRes = detail === 'low' ? [26, 38, 46] : (detail === 'high' ? [56, 82, 98] : [50, 74, 88]);
   var targetTris = detail === 'low' ? 3800 : (detail === 'high' ? 22000 : 16500);
 
-  var dogBodyMesh = K.buildOrganicSDFMesh({
+  var dogBodyMesh = (options.sculpt || K.buildOrganicSDFMesh)({
     name: 'shiba_1to1_sculpted_body',
     bounds: [[-0.175, -0.012, -0.45], [0.175, 0.625, 0.375]],
     res: sdfRes,
@@ -4021,7 +4021,7 @@ window.createStudioAsset = function createShibaDogAsset(options) {
     reproject: true,
     primitives: prims,
     material: furMat
-  });
+  }, K.buildOrganicSDFMesh);
   dogBodyMesh.userData.isFoot = true;
   root.add(dogBodyMesh);
 

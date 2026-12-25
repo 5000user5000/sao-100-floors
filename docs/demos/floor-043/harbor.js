@@ -83,6 +83,7 @@ function cable(b, points, turns, segments, r, closed = false) {
 function wetSteps() {
   const stone = paint('wetsetts', 1.54, 0.48, 0.06, { depth: 0.09 });
   const setup = stone.onBeforeCompile;
+  stone.customProgramCacheKey = () => 'harbor-steps';
   stone.onBeforeCompile = (shader) => {
     setup(shader);
     shader.vertexShader =

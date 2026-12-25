@@ -1,8 +1,10 @@
 import { terrainVisibility } from './terrain-visibility.js';
+import { apart } from './apart.js';
 import { limb, fern } from './understory.js';
-import { runoff, sandFront, basaltFall } from './landscape.js';
+import { sandFront, basaltFall } from './landscape.js';
+import { height, rockX, rockY } from './relief.js';
+export { height };
 import { spray, green } from './grove.js';
-import { biomes } from './habitats.js';
 import { tower } from './layout.js';
 import { ancient, copperRim, strata } from './frontier.js';
 import {
@@ -30,87 +32,6 @@ import {
 import { R, gate, corner, half, span, step, streets, point } from './layout.js';
 import { noise, vertexShader, time } from './sky.js';
 export const tones = [0x81acf9, 0xb89adf, 0xfff9de, 0xffa25b, 0xeb95aa];
-const colors = [0xffb534, 0x1d85ae, 0x56612a, 0xef4514, 0xc47142];
-function fb(x, z) {
-  return (
-    0.5 +
-    0.205 * sin(x * 0.021 + cos(z * 0.019) * 2) +
-    0.155 * cos(z * 0.041 + x * 0.023) +
-    0.09 * sin(x * 0.077 - z * 0.05) +
-    0.039 * sin(z * 0.214 + x * 0.247) +
-    0.019 * sin(x * 0.28 + z * 0.12 + cos(x * 0.04) * 3)
-  );
-}
-export function height(i, field, x, r) {
-  if (field) {
-    const edge = Math.min(r - corner - Math.abs(x) * Math.tan(half), R - Math.hypot(r, x));
-    const roll =
-      4.1 * sin(r * 0.033 + x * 0.021 + i) +
-      2.6 * sin(0.053 * x - 0.032 * r) +
-      2.7 * cos(0.027 * r + 0.034 * x);
-    const bank = Math.abs(x - 85 * sin(0.009 * r));
-    const mask = Math.min(1, Math.max(0, edge / 40));
-    const lip = Math.min(
-      1,
-      Math.max(0, edge) / (30 + 9 * sin(0.031 * r + 0.037 * x) + 4 * cos(0.064 * r)),
-    );
-    const hill =
-      (14 +
-        roll * 0.63 +
-        6.4 * cos(0.035 * (r - 1137) + x * 0.006) +
-        1.8 * sin(x * 0.024) +
-        0.62 * sin(x * 0.06 + 0.12 * r)) *
-      (i === 0 || i === 1 || i === 3
-        ? T.MathUtils.smoothstep(edge, 0, 26 + 2 * sin(x * 0.14 + r * 0.2))
-        : lip * lip * (3 - 2 * lip));
-    return i === 2
-      ? mask *
-          (1.6 +
-            Math.min(1, Math.max(0, bank - 2.7) / 2) * 1.1 +
-            Math.min(1, Math.max(0, bank - 7) / 90) * (12 + roll))
-      : hill *
-          (i === 0 || i === 1
-            ? 1 - 0.67 * T.MathUtils.smoothstep((i ? -x : x) + 0.42 * (r - 1146), -6, 49)
-            : 1);
-  }
-  const edge = Math.min(r - gate, ((R - r) * span) / (R - gate) - Math.abs(x));
-  const mask = Math.max(0, Math.min(1, edge / 100));
-  const n = fb(x, r);
-  const run = x + 44 * sin(r * 0.009) + 11 * sin(r * 0.029);
-  const crest = Math.abs(sin(0.022 * run + 0.39 * sin(r * 0.037) + 0.12 * sin(0.137 * x + 0.19 * r)));
-  const ridge = 1 - Math.pow(crest, 0.61);
-  const basin = Math.max(
-    0,
-    Math.min(
-      1,
-      (Math.max(Math.abs(x + 9 * sin((r - tower) * 0.039)) * 0.91, Math.abs(r - tower) * 0.75) -
-        34 -
-        7 * sin(x * 0.052 + r * 0.11)) /
-        74,
-    ),
-  );
-  const terrain = (base) => T.MathUtils.lerp(biomes[i][4], base, basin * basin * (3 - 2 * basin));
-  if (i === 0)
-    return terrain(
-      mask *
-        (19 + 177 * Math.pow(Math.max(n, 0), 1.56) + 68 * ridge + 17 * sin(0.025 * r + 0.016 * run)) *
-        (0.245 + 0.755 * T.MathUtils.smoothstep(Math.abs(run), 21, 199)),
-    );
-  if (i === 4)
-    return terrain(
-      mask *
-        (15 +
-          Math.floor(
-            (fb(x * 0.24, r * 0.16) + 0.13 * sin(0.044 * r + 0.012 * x + 0.73 * sin(0.04 * x))) * 8,
-          ) *
-            7.7 +
-          5 * n +
-          3 * ridge +
-          2 * sin(r * 0.064 + x * 0.034)),
-    );
-  if (i === 2) return terrain(mask * (10 + 8 * fb(x * 0.41, r * 0.37)));
-  return terrain(mask * (4 * n + 8 * Math.min(1, Math.max(0, (x - 28 + sin(0.074 * r) * 8) * 0.24))));
-}
 // 反解放射網格座標，按地表三角形插值，讓莖根貼地。
 const surfaces = [],
   peaks = [];
@@ -128,8 +49,8 @@ export function soil(i, x, r) {
   if (a + b <= 1) return y.getY(n) * (1 - a - b) + a * y.getY(n + 1) + b * y.getY(n + 229);
   return y.getY(n + 230) * (a + b - 1) + (1 - b) * y.getY(n + 1) + (1 - a) * y.getY(n + 229);
 }
-import { flow, breeze, currentGLSL } from './field-wind.js';
-import { fields, tracks } from './field-plan.js';
+import { flow, breeze, currentGLSL, swellGLSL, bands, gusts, vec } from './field-wind.js';
+import { fields, tracks, species } from './field-plan.js';
 export { trail } from './field-plan.js';
 // 踩踏蒙版只覆蓋鏡頭附近，地表與植株共享同一組地圖座標。
 const pixels = new Uint8Array(512 * 512);
@@ -199,6 +120,7 @@ function meadow(i) {
       );
     s.fragmentShader =
       currentGLSL +
+      swellGLSL +
       'uniform float cloudWind;uniform sampler2D soilMark;uniform vec2 scuffOrigin;uniform float scuffZone;varying vec3 vEarth;\n' +
       s.fragmentShader.replace('#include <common>', '#include <common>\\n' + noise).replace(
         '#include <map_fragment>',
@@ -206,16 +128,19 @@ function meadow(i) {
       #include <map_fragment>
       vec2 soil=vMapUv*32.;
       vec2 warp=vec2(noise(soil*.12),noise(soil*.17+44.));
-      diffuseColor*=texture2D(map,vMapUv*1.52+warp*.035).rgba*1.46;
-      float a=fbm(vMapUv*.77+warp*.13);
       float b=noise(vMapUv*8.);
-      diffuseColor.rgb*=.55+.68*a+.25*b;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.20,.046),.42*smoothstep(.52,.76,a));
       float track=abs(soil.x-${tracks[i].toFixed(1).replace('-', '(-') + (tracks[i] < 0 ? ')' : '')}-2.2-2.45*sin((soil.y-1146.)*.138)-4.35*sin((soil.y-1146.)*.041));
       float d=${i === 0 ? 'abs(track-.77)' : i === 2 || i === 4 ? '30.' : 'track'};
       float sand=1.-smoothstep(${i === 0 ? '.12,.33' : '.42,.86'},d+warp.y*.2-.1);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.29,.14)*(.42+noise(soil*17.)*.69+.4*b),sand);
       float distanceToGround=length(cameraPosition-vEarth);
+      // 三十多米外全由花色蓋住，底下的泥土和貼圖不必算。
+      float cover=smoothstep(10.,38.,distanceToGround)*(1.-sand*.92);
+      if(cover<1.){
+      diffuseColor*=texture2D(map,vMapUv*1.52+warp*.035).rgba*1.46;
+      float a=fbm(vMapUv*.77+warp*.13);
+      diffuseColor.rgb*=.55+.68*a+.25*b;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.20,.046),.42*smoothstep(.52,.76,a));
+      if(sand>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.29,.14)*(.42+noise(soil*17.)*.69+.4*b),sand);
       // 葉叢下方是泥土、草屑和細礫。花色底圖只在中遠景顯現。
       float soilNear=1.-smoothstep(5.,22.,distanceToGround);
       if(soilNear>0.){
@@ -227,18 +152,38 @@ function meadow(i) {
        dirt+=vec3(.096,.079,.055)*smoothstep(.73,.89,stones);
        diffuseColor.rgb=mix(diffuseColor.rgb,dirt*(.58+.67*strawGrass),soilNear);
       }
+      }
       float distant=smoothstep(520.,1490.,cameraPosition.y);
       float band=fbm(soil*vec2(.029,.057)+warp*.24);
       vec3 bloom=vec3(${new T.Color(tones[i]).toArray().join(',')});
-      float petals=noise(soil*3.4+warp*2.3);
+      // 花點隨距離成倍放大，維持一兩個像素大小。遠山仍看得出花粒，走動時也不閃。
+      vec2 across=dFdx(soil),along=dFdy(soil);
+      float level=max(0.,log2(max(1e-4,sqrt(abs(across.x*along.y-across.y*along.x))*2.6)));
+      float petals=.5;
+      // 腳邊看到的是泥土，花點只算遠處那一段。
+      if(distanceToGround>10.){
+      float grain=3.4*exp2(-floor(level));
+      petals=mix(noise(soil*grain+warp*2.3),noise(soil*grain*.5+warp*2.3),fract(level));
+      petals=mix(petals,.5,.24*smoothstep(0.,2.5,level));
       float filaments=noise(soil*vec2(.29,.73)+warp*1.41);
  float tuft=clamp(band*1.35-.24+(petals-.5)*.74+.34*(filaments-.5),.04,.86);
-      vec3 mass=mix(vec3(.155,.19,.027),bloom,tuft)*(.49+.41*noise(soil*.69+warp)+.33*b);
-      diffuseColor.rgb=mix(diffuseColor.rgb,mass,smoothstep(10.,38.,distanceToGround)*(1.-sand*.92));
-      diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.156,.169,.049),vec3(${new T.Color(tones[i]).toArray().join(',')}),smoothstep(.14,.67,band))*(.49+.57*b),distant);
+      // 斜著看花海時，前排的花會遮住後面的草葉。視線越平，看到的花越多。
+      float slant=clamp(abs(dot(normalize(vNormal),normalize(vViewPosition))),0.,1.);
+      float seen=1.-pow(1.-tuft,1.+.62/(slant+.2));
+      // 遠坡的色帶與近處的花同一套，走過去顏色不會變。
+      float zone=tide(vec2(soil.x,-soil.y),${vec(bands[i])});
+      vec3 blossom=mix(vec3(${new T.Color(species[i][3]).lerp(new T.Color(species[i][1]), i === 3 ? 0.75 : 0.5).toArray().join(',')}),vec3(${new T.Color(species[i][2]).lerp(new T.Color(species[i][1]), i === 3 ? 0.6 : 0).toArray().join(',')}),smoothstep(.36,.92,petals*.8+band*.55+.3*zone));
+      blossom=mix(blossom,vec3(${new T.Color(species[i][3]).toArray().join(',')}),${i === 3 ? '.42' : '.6'}*max(0.,-zone));
+      blossom=mix(bloom,blossom,.48+(zone<0.?-.3:.18)*zone)*(.82+.4*petals);
+      vec3 mass=mix(vec3(.115,.185,.045),blossom,seen)*(.49+.41*noise(soil*.69+warp)+.33*b);
+      diffuseColor.rgb=mix(diffuseColor.rgb,mass,cover);
+      }
+      if(distant>0.)diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.156,.169,.049),vec3(${new T.Color(tones[i]).toArray().join(',')}),smoothstep(.14,.67,band))*(.49+.57*b),distant);
       float shade=noise(soil*vec2(.011,.036)+warp*.28+vec2(-.063,.012)*cloudWind);
+      if(distanceToGround>11.){
       float sweep=current(vec2(soil.x,-soil.y));
-      diffuseColor.rgb*=1.+.083*sweep*smoothstep(11.,53.,distanceToGround);
+      diffuseColor.rgb*=1.+(.083*sweep+.34*(swell(vec2(soil.x,-soil.y),${vec(gusts[i])})-${(0.31 * gusts[i][2]).toFixed(3)}*min(1.5,breeze)))*smoothstep(11.,53.,distanceToGround);
+      }
  diffuseColor.rgb*=mix(.43,1.06,smoothstep(1.,26.,distanceToGround))*(.71+.49*shade);
  diffuseColor.rgb+=vec3(.106,.097,.04)*smoothstep(.69,.89,petals)*smoothstep(25.,64.,distanceToGround);
       vec2 markUV=(soil-scuffOrigin)/64.+.5;
@@ -284,7 +229,7 @@ function lava() {
  vec3 ridge=vec3(.034,.022,.028)*(.58+.89*cracks+.53*noise(p*11.));
  ridge+=vec3(.53,.033,.003)*(1.-smoothstep(.002,.018,abs(n-.48)));
  float vein=abs(sin(.092*xx+.036*zz+sin(.052*zz)+.41*cos(.18*xx-.27*zz)));
- crustMask=max(crustMask,smoothstep(32.,34.,length(vec2(xx,zz)))*(1.-smoothstep(.23,.36,vein)));
+ crustMask=max(crustMask,smoothstep(6.,33.,length(vec2(xx,zz))+15.*(noise(p*.11)-.55))*(1.-smoothstep(.23,.36,vein)));
  c=mix(c,ridge,crustMask);
  c=mix(c,vec3(.178,.060,.032),smoothstep(65.,660.,distance(world,cameraPosition))*.81);
       c=mix(c,mix(vec3(.28,.075,.025),vec3(1.,.38,.03),smoothstep(.26,.7,a)),smoothstep(450.,1600.,cameraPosition.y)*.88);gl_FragColor=vec4(c*mix(vec3(1.),vec3(1.35,.62,.37),1.-smoothstep(50.,450.,cameraPosition.y)),1.);
@@ -292,45 +237,6 @@ function lava() {
   });
 }
 // 花田從城角展向圓弧，星角從城邊收至星尖。共享邊高歸零。
-// 在原地形網格按匯流量切出沖溝，限制坡面碎屑高度。保留分區接縫及中心平地。
-function erode(pos, nx, ny, rock) {
-  const stride = nx + 1,
-    order = [],
-    flow = new Float32Array(pos.length / 3).fill(1);
-  for (let j = 2; j < ny - 3; j++)
-    for (let k = 2; k < nx - 1; k++) {
-      const v = j * stride + k;
-      if (Math.hypot(pos[3 * v], pos[3 * v + 2] + tower) > 60) order.push(v);
-    }
-  const offsets = [-1, 1, stride, -stride, stride + 1, stride - 1, 1 - stride, -stride - 1];
-  const y = (k) => pos[3 * k + 1];
-  for (let t = 0; t < 3; t++) {
-    const delta = new Float32Array(flow.length);
-    flow.fill(1);
-    order.sort((a, b) => y(b) - y(a));
-    for (const v of order) {
-      let slope = 0,
-        best = v;
-      for (const off of offsets) {
-        const w = v + off,
-          drop = (y(v) - y(w)) / (Math.abs(off) === 1 || Math.abs(off) === stride ? 1 : 1.41);
-        if (drop > slope) {
-          slope = drop;
-          best = w;
-        }
-      }
-      if (best === v) continue;
-      flow[best] += flow[v] * 0.91;
-      const cut = Math.min(slope * 0.28, Math.log(1 + flow[v]) * (rock ? 1.26 : 1.04));
-      const talus = Math.max(0, slope - (rock ? 7 : 3)) * 0.19;
-      delta[v] -= cut + talus;
-      delta[best] += 0.19 * cut + 0.77 * talus;
-    }
-    for (const v of order) pos[v * 3 + 1] = Math.max(0.12, y(v) + delta[v]);
-  }
-}
-const rockX = 324,
-  rockY = 398;
 // 遠景仍共用原有位置、法線、材質與所有邊界頂點，只精簡內部三角形。
 function distantIndex(nx, ny) {
   const idx = [],
@@ -355,56 +261,61 @@ function distantIndex(nx, ny) {
     }
   return new T.Uint32BufferAttribute(idx, 1);
 }
-function ground(parent, i, field) {
-  const geo = new T.BufferGeometry(),
-    pos = [],
-    rgb = [],
-    uv = [],
-    idx = [];
-  const nx = field ? 228 : rockX,
-    ny = field ? 228 : rockY;
-  const c = new T.Color();
-  for (let j = 0; j <= ny; j++)
-    for (let k = 0; k <= nx; k++) {
-      const u = (2 * k) / nx - 1,
-        t = j / ny;
-      const r = field ? corner + (R * cos(u * half) - corner) * t : gate + (R - gate) * t;
-      let x = field ? R * sin(u * half) * t : span * u * (1 - t);
-      if (!field && (i === 0 || i === 4) && k > 0 && k < nx && j > 0 && j < ny) {
-        x +=
-          ((0.241 * sin(k * 182.23 + j * 79.8) + 0.108 * sin(k * 0.49 + j * 0.97)) *
-            span *
-            2 *
-            (1 - t)) /
-          nx;
-      }
-      const y = height(i, field, x, r);
-      pos.push(x, y, -r);
-      uv.push(x / 32, r / 32);
-      const f = 0.53 + 0.64 * fb(x * 0.38, r * 0.42) + 0.11 * sin(x * 0.029 + r * 0.067);
-      c.set(field ? 0xffffff : colors[i]).multiplyScalar(f);
-      if (field && i === 2 && Math.abs(x - 85 * sin(r * 0.009)) < 4) c.set(0x808275);
-      if (!field && i === 2 && Math.abs(x - 32 * sin((r - gate) * 0.012)) < 10) c.set(0x806034);
-      rgb.push(c.r, c.g, c.b);
-      if (j < ny && k < nx) {
-        const a = j * (nx + 1) + k,
-          b = a + nx + 1;
-        idx.push(a, a + 1, b, b, a + 1, b + 1);
-      }
-    }
-  if (!field && (i === 0 || i === 4)) {
-    erode(pos, nx, ny, i === 0);
-    runoff(pos, rgb, nx, ny, i === 0);
+// 地面的材質不必等地形算好。先做出來，著色器才能提早送去編譯。
+const covers = new Map();
+function cover(i, field) {
+  const key = (field ? 'F' : 'W') + i;
+  if (!covers.has(key)) covers.set(key, field ? meadow(i) : i === 3 ? lava() : strata(i));
+  return covers.get(key);
+}
+// 各入口第一眼看得到的地面。F 是花海，W 是五行星角，S 是星角上成批的岩塊。
+const underfoot = {
+  F01: 'W0 F0 S0 S4 F1 F4',
+  F06: 'F1 S2 S4 F0',
+  F07: 'W2 F2 S2 F1',
+  F08: 'W4 F3 S4 F4',
+  F09: 'W0 F4 S0 S4 F0',
+  W01: 'W0 S0 F0 F4',
+  W02: 'S2 F0 F1',
+  W03: 'W2 S2 F1 F2',
+  W04: 'W3 S3 F2 F3',
+  W05: 'W4 S4 F3 F4',
+};
+// 一小塊樣板地，只供編譯，頂點屬性和真正的地形相同。
+export function swatches(id, hide) {
+  if (!underfoot[id]) return [];
+  const plain = new T.BufferGeometry(),
+    stone = new T.BufferGeometry();
+  for (const [name, n] of Object.entries({ position: 3, normal: 3, uv: 2, color: 3 })) {
+    const three = new T.BufferAttribute(new Float32Array(3 * n), n);
+    plain.setAttribute(name, three);
+    if (name !== 'color') stone.setAttribute(name, three);
   }
-  for (const [key, data, n] of [
-    ['position', pos, 3],
+  const codes = underfoot[id].split(' ');
+  if (hide) codes.unshift('H');
+  return codes.map((code) => {
+    const i = Number(code[1]),
+      o =
+        code[0] === 'S' || code === 'H'
+          ? new T.InstancedMesh(stone, code === 'H' ? hide : strata(i, true), 1)
+          : new T.Mesh(plain, cover(i, code[0] === 'F'));
+    o.receiveShadow = true;
+    // 岩塊逐塊上色，少了這項會另編一份。
+    if (o.isInstancedMesh) o.setColorAt(0, new T.Color());
+    return o;
+  });
+}
+function ground(parent, i, field, { index, position, normal, color, uv }) {
+  const geo = new T.BufferGeometry();
+  for (const [name, data, n] of [
+    ['position', position, 3],
     ['uv', uv, 2],
-    ['color', rgb, 3],
+    ['color', color, 3],
+    ['normal', normal, 3],
   ])
-    geo.setAttribute(key, new T.Float32BufferAttribute(data, n));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const mat = field ? meadow(i) : i === 3 ? lava() : strata(i);
+    geo.setAttribute(name, new T.BufferAttribute(data, n));
+  geo.setIndex(new T.BufferAttribute(index, 1));
+  const mat = cover(i, field);
   const groundMesh = mesh(parent, geo, mat);
   groundMesh.userData.full = geo.index;
   groundMesh.userData.thermal = !field && i === 3;
@@ -626,25 +537,31 @@ function rim(scene) {
   }
   b.finish(scene, false);
 }
-export function wild(scene) {
+export async function wild(scene, reliefs, breathe = () => {}) {
   const zones = [],
     terrain = [];
   const clip = terrainVisibility();
   let focus = -2;
   for (const [i, a] of streets.entries()) {
+    await breathe();
     const f = group(scene, -a - half);
-    ground(f, i, true);
+    ground(f, i, true, reliefs[i]);
     terrain.push([f.children[0], i, true]);
     if (i === 1) continue;
+    await breathe();
     const g = group(scene, -a);
-    ground(g, i, false);
+    ground(g, i, false, reliefs[5 + i]);
     terrain.push([g.children[0], i, false]);
+    await breathe();
     const props = group(g);
     if (i === 2) forest(props);
     else details(props, i);
+    apart(props);
     zones.push([props, a]);
   }
+  await breathe();
   rim(scene);
+  await breathe();
   copperRim(scene);
   let oldGrowth, fall;
   // 兩岸用垂直側面封水線，水域不加陸地或跨海道路。
