@@ -52,6 +52,9 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
   let _lastWinIdx = -1;
   let _samplingActive = false;
   let _thrustFiredMask = 0;
+  let _mistEmitTimer = 0;
+  let _spinDustTimer = 0;
+  let _chargeGlintFired = false;
 
   function _resetMoveTracker() {
     if (_samplingActive) {
@@ -61,6 +64,8 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
     _lastMoveRef = null;
     _lastWinIdx = -1;
     _thrustFiredMask = 0;
+    _mistEmitTimer = 0;
+    _spinDustTimer = 0;
     _hasPrevTip = false;
   }
 
@@ -83,7 +88,7 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
     get particles() { return particles; },
 
     /** Called every frame AFTER playerAvatar.update / playerGlbRig.updatePose so trails never lag 1 frame. */
-    samplePlayer(player, weaponKey, playerRig) {
+    samplePlayer(player, weaponKey, playerRig, dt = 0.016, waterLevel = 0.2) {
       if (!player || player.action !== 'move' || !player.move) {
         if (_samplingActive || _lastMoveRef) _resetMoveTracker();
         return;
@@ -102,6 +107,55 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
 
       const k = player.moveK ?? 0;
       const winIdx = activeWindowIndex(fx, k);
+
+      // F4: Mist Step — fast-fading pale sea-mist veil trailing behind Kirito during the dash
+      if (fx.mode === 'mist' && fx.mistWindow && k >= fx.mistWindow[0] && k <= fx.mistWindow[1]) {
+        _mistEmitTimer -= dt;
+        if (_mistEmitTimer <= 0) {
+          _mistEmitTimer = 0.036;
+          const fwdX = Math.sin(player.yaw || 0), fwdZ = Math.cos(player.yaw || 0);
+          particles.spawnDustPuff({
+            x: player.x - fwdX * 0.35,
+            y: player.y + 0.35,
+            z: player.z - fwdZ * 0.35,
+            vx: -fwdX * 1.4,
+            vy: 0.35,
+            vz: -fwdZ * 1.4,
+            colorHex: 0xd8eef8,
+            count: 2,
+            spread: 0.42,
+            size0: 0.46,
+            size1: 1.12,
+            life: 0.34,
+            opacity: 0.34
+          });
+        }
+      }
+
+      // F4: Eddy Turn — low centrifugal ground dust/spray ring while spinning
+      if (fx.mode === 'eddy' && winIdx === 0) {
+        _spinDustTimer -= dt;
+        if (_spinDustTimer <= 0) {
+          _spinDustTimer = 0.075;
+          const med = resolveGroundMedium(player.onPlatform ? player.y : Math.max(player.y, waterLevel), waterLevel, player.onPlatform);
+          const ang = k * Math.PI * 6;
+          particles.spawnDustPuff({
+            x: player.x + Math.cos(ang) * 0.95,
+            y: player.onPlatform ? player.y : Math.max(player.y, waterLevel),
+            z: player.z + Math.sin(ang) * 0.95,
+            vx: Math.cos(ang) * 2.4,
+            vy: med.isWater ? 0.85 : 0.42,
+            vz: Math.sin(ang) * 2.4,
+            colorHex: med.colorHex,
+            count: 2,
+            spread: 0.28,
+            size0: 0.34,
+            size1: 0.88,
+            life: 0.44,
+            opacity: 0.32
+          });
+        }
+      }
 
       // Outside active swing window (windup / recovery / hammer airborne): ensure ribbon is closed
       if (winIdx < 0) {
@@ -135,11 +189,18 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
           const beam = (isFinal && fx.finalBeam) ? fx.finalBeam : (fx.beam || 1.2);
           const fwdX = Math.sin(player.yaw || 0);
           const fwdZ = Math.cos(player.yaw || 0);
+          const sideX = Math.cos(player.yaw || 0);
+          const sideZ = -Math.sin(player.yaw || 0);
+          // Slight distinct lateral/vertical stagger on multi-thrusts so every pierce needle separates cleanly
+          const multi = fx.windows.length > 1 && !isFinal;
+          const latOff = multi ? ((winIdx % 2 === 0 ? -1 : 1) * (0.14 + (winIdx % 3) * 0.06)) : 0;
+          const yOff = multi ? (((winIdx % 3) - 1) * 0.14) : 0;
           const px = player.x ?? _base.x;
           const pz = player.z ?? _base.z;
-          const handY = Math.max((player.y ?? 0) + 1.02, _base.y);
-          _base.set(px + fwdX * 0.55, handY, pz + fwdZ * 0.55);
-          _tip.set(px + fwdX * 1.95, handY + 0.06, pz + fwdZ * 1.95);
+          const handY = Math.max((player.y ?? 0) + 1.02, _base.y) + yOff;
+          const reachEnd = isFinal && (kind === 'skill' || fx.mode === 'riposte') ? 2.35 : 1.95;
+          _base.set(px + fwdX * 0.55 + sideX * latOff, handY, pz + fwdZ * 0.55 + sideZ * latOff);
+          _tip.set(px + fwdX * reachEnd + sideX * latOff * 0.65, handY + 0.06, pz + fwdZ * reachEnd + sideZ * latOff * 0.65);
           trail.thrust(_base, _tip, look, heavy, beam);
         }
         _lastWinIdx = winIdx;
@@ -164,15 +225,136 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
         _dir.multiplyScalar(1 / bladeLen);
         const ext = (isFinalWin && fx.finalTipExt) ? fx.finalTipExt : (fx.tipExt || 0.30);
         _tip.addScaledVector(_dir, ext);
-        // For Eddy Turn (dual spin), leave center around hero visibly hollow & clear
+        // Eddy Turn: keep center around hero visibly hollow & open
         if (fx.mode === 'eddy' && winIdx === 0) {
-          _base.addScaledVector(_dir, bladeLen * 0.32);
+          _base.addScaledVector(_dir, bladeLen * 0.36);
+        }
+        // Counter (Wavestep Cut): push sweep slightly lower & wider so it reads unmistakably distinct
+        if (fx.mode === 'counter') {
+          _base.y -= 0.14;
+          _tip.y -= 0.10;
+        }
+        // Charge (Breaker Blow): give vertical cleave slight 12-deg cant so the towering arc reads clearly from behind
+        if (fx.mode === 'charge') {
+          const sx = Math.cos(player.yaw || 0), sz = -Math.sin(player.yaw || 0);
+          _tip.x += sx * 0.22;
+          _tip.z += sz * 0.22;
         }
       }
 
       trail.sample(_base, _tip, look, { hand: 0 });
       _samplingActive = true;
       _lastWinIdx = winIdx;
+    },
+
+    /** F4: Progressive blade glow during Breaker Blow hold + crisp diamond glint at full charge. */
+    onChargeHold(player, weaponKey, playerRig, ratio, justFull) {
+      if (playerRig?.bladeMat) {
+        const wp = WEAPON_PROFILES[weaponKey] || WEAPON_PROFILES.sword;
+        playerRig.bladeMat.emissive.setHex(wp.trailHex);
+        playerRig.bladeMat.emissiveIntensity = 0.25 + Math.min(1, Math.max(0, ratio)) * 2.6;
+      }
+      if (justFull) {
+        _chargeGlintFired = true;
+        if (_readBladeWorld(playerRig)) {
+          const wp = WEAPON_PROFILES[weaponKey] || WEAPON_PROFILES.sword;
+          particles.spawnImpact({
+            x: _tip.x, y: _tip.y, z: _tip.z,
+            kind: 3,
+            colorHex: wp.trailHex,
+            scale: 1.55,
+            angle: 0.78,
+            life: 0.20,
+            intensity: 1.05
+          });
+        }
+      } else if (ratio < 0.1) {
+        _chargeGlintFired = false;
+      }
+    },
+
+    /** F4: Per-move non-quake hit accent (e.g. Sword Skill 4th vertical cleave & Charge release ground dust/crack). */
+    onMoveHitAccent({ player, weaponKey, kind, isFinal, waterLevel = 0.2 }) {
+      const chainIdx = Math.max(0, (player?.chain || 1) - 1);
+      const fx = getBossMoveFx(kind, weaponKey, chainIdx);
+      const fwdX = Math.sin(player?.yaw || 0), fwdZ = Math.cos(player?.yaw || 0);
+      const gx = (player?.x || 0) + fwdX * 1.45;
+      const gz = (player?.z || 0) + fwdZ * 1.45;
+      const groundY = player?.onPlatform ? player.y : Math.max(player?.y || 0, waterLevel);
+      const med = resolveGroundMedium(groundY, waterLevel, !!player?.onPlatform);
+
+      if (isFinal && fx.finalDust) {
+        particles.spawnDustRing({
+          x: gx, y: groundY, z: gz,
+          colorHex: med.colorHex,
+          count: Math.round(12 * fx.finalDust),
+          innerR: 0.55,
+          speed: (med.isWater ? 4.8 : 3.8) * fx.finalDust,
+          size0: 0.45 * fx.finalDust,
+          size1: 1.35 * fx.finalDust,
+          life: 0.68,
+          opacity: 0.46,
+          lift: 0.85,
+          isWater: med.isWater
+        });
+        if (med.isWater) {
+          particles.spawnWaterDroplets({ x: gx, y: groundY, z: gz, colorHex: med.colorHex, count: 16, speed: 5.2, radius: 0.5 });
+        }
+        if (fx.finalCrack) {
+          const wp = WEAPON_PROFILES[weaponKey] || WEAPON_PROFILES.sword;
+          particles.spawnGroundCrack({
+            x: gx, y: groundY, z: gz,
+            radius: 1.65 * fx.finalCrack,
+            isWater: med.isWater,
+            colorHex: med.isWater ? med.colorHex : wp.trailHex,
+            life: med.isWater ? 0.58 : 0.85,
+            intensity: 0.78
+          });
+        }
+      } else if (fx.mode === 'counter' && fx.dust) {
+        particles.spawnDustRing({
+          x: player.x + fwdX * 0.9, y: groundY, z: player.z + fwdZ * 0.9,
+          colorHex: med.colorHex,
+          count: 10,
+          innerR: 0.75,
+          speed: 4.4,
+          size0: 0.42,
+          size1: 1.18,
+          life: 0.58,
+          opacity: 0.42,
+          lift: 0.72,
+          isWater: med.isWater
+        });
+      } else if (fx.mode === 'slam' && !fx.slamScales && fx.slamRadius) {
+        // Hammer light combo 3rd hit (AxeHeavyCleave, non-quake): compact heavy dust + debris
+        particles.spawnDustRing({
+          x: gx, y: groundY, z: gz,
+          colorHex: med.colorHex,
+          count: 12,
+          innerR: 0.55,
+          speed: 3.8,
+          size0: 0.48,
+          size1: 1.32,
+          life: 0.68,
+          opacity: 0.46,
+          lift: 0.85,
+          isWater: med.isWater
+        });
+        particles.spawnGroundCrack({
+          x: gx, y: groundY, z: gz,
+          radius: 1.75,
+          isWater: med.isWater,
+          colorHex: med.isWater ? med.colorHex : 0xe8b65a,
+          life: 0.78,
+          intensity: 0.75
+        });
+      }
+    },
+
+    /** Returns true when blade emissive should stay off (e.g. Hammer Skill airborne jump windup). */
+    suppressBladeGlow(player, weaponKey) {
+      if (!player || player.action !== 'move') return false;
+      return weaponKey === 'hammer' && player.kind === 'skill' && (player.moveK ?? 0) < 0.56;
     },
 
     /**
@@ -500,6 +682,30 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
     /** Compatible spark spawner replacing game.js's old 110-mesh `_spawnSparks`. */
     spawnSparks(x, y, z, colorHex, count = 24, speed = 7.5) {
       particles.spawnLegacySparks(x, y, z, colorHex, count, speed);
+    },
+
+    /** Instanced tumbling salt-crust shards & powder puff when Crassus's salt plates shatter (0 extra draw calls). */
+    spawnSaltShatter(pos) {
+      particles.spawnChips({
+        x: pos.x, y: pos.y, z: pos.z,
+        nx: 0, ny: 0.6, nz: 0.4,
+        colorHex: 0xede7db,
+        count: 5,
+        speed: 7.4,
+        size: 0.145,
+        spread: 0.95
+      });
+      particles.spawnDustPuff({
+        x: pos.x, y: Math.max(0.2, pos.y - 0.3), z: pos.z,
+        vx: 0, vy: 0.8, vz: 0,
+        colorHex: 0xd9d2c2,
+        count: 1,
+        spread: 0.4,
+        size0: 0.65,
+        size1: 1.55,
+        life: 0.62,
+        opacity: 0.38
+      });
     },
 
     /** Rebuild S33 trail if quality changes between fast ('phone') and balanced/cinema ('full'). */

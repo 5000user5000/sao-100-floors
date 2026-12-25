@@ -2400,17 +2400,7 @@ export class Floor015BossGame {
       if (!sp.visible) continue;
       sp.visible = false;
       sp.getWorldPosition(this._tmpProj);
-      const shard = new THREE.Mesh(this._saltChunkGeo, this._saltChunkMat);
-      shard.position.copy(this._tmpProj);
-      this.scene.add(shard);
-      const ang = Math.random() * Math.PI * 2;
-      this.thrownProps.push({
-        mesh: shard,
-        vx: Math.cos(ang) * (5 + Math.random() * 5),
-        vy: 4.5 + Math.random() * 4.5,
-        vz: Math.sin(ang) * (5 + Math.random() * 5),
-        life: 1.8
-      });
+      this.attackFx?.spawnSaltShatter(this._tmpProj);
     }
     this.bossRig.rSaltCap.visible = false;
 
@@ -2803,8 +2793,9 @@ export class Floor015BossGame {
         p.chargeT += dt;
         this._faceBoss(p);
         const full = HERO_MOVES.charge.full, was = p.chargeT - dt;
-        if (was < full && p.chargeT >= full) {
-          this._spawnSparks(p.x, p.y + 1.2, p.z, spec.trailHex, 22, 4.2);
+        const justFull = was < full && p.chargeT >= full;
+        this.attackFx?.onChargeHold(p, this.weaponKey, this.playerRig, p.chargeT / full, justFull);
+        if (justFull) {
           this.audio.playParryClang();
         }
         if (p.chargeAuto ? p.chargeT >= full : !p.held) {
@@ -2888,14 +2879,14 @@ export class Floor015BossGame {
     }
 
     // Sample S33 blade trail strictly AFTER character/weapon bone pose update (zero 1-frame lag)
-    this.attackFx?.samplePlayer(p, this.weaponKey, this.playerRig);
+    this.attackFx?.samplePlayer(p, this.weaponKey, this.playerRig, dt, this.waterLevel);
   }
 
   /** One frame of an attack: the step into it, each blow as it lands, and the roll into the next one. */
   _stepMove(dt, spec) {
     const p = this.player, m = p.move, b = this.boss, from = p.moveK;
     p.moveK = Math.min(1, from + dt / m.dur);
-    const k = p.moveK, glow = p.kind === 'light' ? 1.4 : 3.2;
+    const k = p.moveK, glow = this.attackFx?.suppressBladeGlow?.(p, this.weaponKey) ? 0 : (p.kind === 'light' ? 1.4 : 3.2);
     this.playerRig.armPivot.rotation.set(-0.7, (p.chain % 2 ? 1 : -1) * (1.6 - k * 3.2), 0.3);
     this.playerRig.bladeMat.emissive.setHex(spec.trailHex);
     this.playerRig.bladeMat.emissiveIntensity = glow;
@@ -2927,6 +2918,14 @@ export class Floor015BossGame {
           colorHex: spec.trailHex
         });
         if (last) this.feel.emit('heavy');
+      } else {
+        this.attackFx?.onMoveHitAccent({
+          player: p,
+          weaponKey: this.weaponKey,
+          kind: p.kind,
+          isFinal: last,
+          waterLevel: this.waterLevel
+        });
       }
       const reach = spec.range + (this.boss.phase === 3 ? (strong ? 5.6 : 4.4) : (strong ? 3.2 : 2.6));
       if (Math.hypot(b.x - p.x, b.z - p.z) > reach || b.under) continue;

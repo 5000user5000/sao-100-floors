@@ -107,13 +107,13 @@ export const BOSS_MOVE_FX = Object.freeze({
     sword: {
       mode: 'ribbon', look: 'sword_heavy',
       // 4 distinct cuts: first 3 brisk & tight, 4th vertical cleave brightest + ground dust
-      windows: [[0.10, 0.23], [0.30, 0.44], [0.50, 0.63], [0.71, 0.88]],
-      tipExt: 0.46, finalTipExt: 0.72, finalDust: 1.1, finalCrack: 0.7, sparkScale: 1.2
+      windows: [[0.08, 0.23], [0.27, 0.44], [0.48, 0.63], [0.70, 0.89]],
+      tipExt: 0.56, finalTipExt: 0.78, finalDust: 1.15, finalCrack: 0.75, sparkScale: 1.25
     },
     falchion: {
       mode: 'ribbon', look: 'sword_heavy',
-      windows: [[0.10, 0.23], [0.30, 0.44], [0.50, 0.63], [0.71, 0.88]],
-      tipExt: 0.48, finalTipExt: 0.76, finalDust: 1.15, finalCrack: 0.75, sparkScale: 1.25
+      windows: [[0.08, 0.23], [0.27, 0.44], [0.48, 0.63], [0.70, 0.89]],
+      tipExt: 0.58, finalTipExt: 0.80, finalDust: 1.2, finalCrack: 0.8, sparkScale: 1.3
     },
     hammer: {
       // Airborne windup has ZERO trail/VFX; everything detonates at the 0.62 slam impact
@@ -156,7 +156,7 @@ export const BOSS_MOVE_FX = Object.freeze({
   charge: Object.freeze({
     // Breaker Blow: progressive blade glow while holding, glint at full, big vertical cleave on release
     mode: 'charge', look: 'charge',
-    windows: [[0.28, 0.54]], tipExt: 0.78,
+    windows: [[0.14, 0.48]], tipExt: 0.92,
     finalDust: 1.35, finalCrack: 1.05, sparkScale: 1.45
   }),
   counter: Object.freeze({
