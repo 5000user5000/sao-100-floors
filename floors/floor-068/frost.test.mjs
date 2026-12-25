@@ -1,5 +1,5 @@
 // Floor 068 · MIT · AI-assisted · human_reviewed: false
-// Synthetic hits through the v0.6 combat and status adapters, not a balance trial.
+// Synthetic hits exercise the combat and status adapters. These tests do not measure balance.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';

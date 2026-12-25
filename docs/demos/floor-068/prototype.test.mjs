@@ -1,12 +1,12 @@
 // Run with node --test docs/demos/floor-068/prototype.test.mjs
 // Floor 068 · MIT · AI-assisted · human_reviewed: false · @5000user5000
 //
-// Rewritten for v0.6. The v0.5 file loaded routes.js, encounter.js and the old foes.js, which the game no longer uses.
+// The original suite loaded routes.js, encounter.js and an earlier implementation of foes.js.
 // Carried over: progress, directions, Ive's name, sword timing, falling, parry, eating, breath, music, quests, touch, preferences.
 // Dropped, because what they tested was replaced:
-//   · v0.2/v0.3 saves: v0.6 keeps its own key and does not read them. Mending a damaged v0.6 save is tested instead.
+//   · Legacy saves use separate storage keys. This suite tests recovery of damaged saves in the current format.
 //   · ground() and sites of routes.js: the city now stands on level/ and walk.js. Every site is walked to here.
-//   · The v0.5 Mourner (racks, bow, press, mend): floors/floor-068/mourner.test.mjs and finale.test.mjs cover the new one.
+//   · The original Mourner used racks, bow, press and mend. The current fight is covered by floors/floor-068/mourner.test.mjs and finale.test.mjs.
 // Kept as it was: the ash hound. The game no longer loads encounter.js and hound.js, but systems/creatures points to them and to
 // this file as its worked example of a fight, so the example has to go on working.
 //

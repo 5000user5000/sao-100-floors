@@ -26,7 +26,7 @@ human_curator: "@5000user5000"
 
 你一路走來的地面，竟是整座城市的屋頂。
 
-**v0.6 試作 · 天亮之前** · [認領提案 #327](https://github.com/waterdolphinkiller/sao-100-floors/issues/327) · [地圖與機關規格](./map.yaml) · [試玩原始碼](../../docs/demos/floor-068/) · [開發計畫](./development-plan.md)
+**v0.5 試玩版 · 天亮之前** · [認領提案 #327](https://github.com/waterdolphinkiller/sao-100-floors/issues/327) · [地圖與機關規格](./map.yaml) · [試玩原始碼](../../docs/demos/floor-068/) · [驗證與開發計畫](./development-plan.md) · [素材來源與授權](./assets.md)
 
 本層為自由原創。聖都的歷史早於玩家抵達，地名、習俗與居民均為本層設定。氣候依[第七幕](../../lore/STRATA_BIBLE.md)設計。建議等級為初稿，戰鬥數值尚未經真人試玩調整。
 

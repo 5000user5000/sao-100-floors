@@ -1,5 +1,5 @@
 // Floor 068 · MIT · AI-assisted · human_reviewed: false
-// Run against docs served on localhost. See HANDOFF.md for the isolated scenarios.
+// Run against docs served on localhost. See development-plan.md for setup and scenario limits.
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
