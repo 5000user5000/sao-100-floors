@@ -89,7 +89,7 @@ sensory_details:
 
 # 以下為本層自訂欄位
 
-time_cycle:                             # 規劃中的樓層常駐覆寫，只改玩家畫面；JST 塔鐘、任務、存檔與跨層同步不變（#305 定案）
+time_cycle:                             # 規劃中的樓層常駐覆寫。羊群與綁時刻的任務照這個循環走（已獲准例外，見 README.md 第 9 節）；其他部分，包括存檔與跨層同步，仍照 JST 塔鐘（#305 定案）
   length_min: 120
   first_visit_starts_at: "afternoon"
   phases:
