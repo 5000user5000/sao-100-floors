@@ -6782,7 +6782,7 @@ export async function startWorld() {
           text: '往北穿過熏蒸門、一路深入遠北遺跡挖掘場，那裡藏著通往迷宮的傳送陣。出發前請務必備妥足夠的抑制劑。',
         },
       ];
-      if (ctx.inhibitorCount >= 3 && ctx.labyrinthEntered) {
+      if (ctx.inhibitorCount >= 7 && ctx.labyrinthEntered) {
         if (f.flag_f005_raid_prepared) {
           pages.push({
             text: '你的攻略備料已經在滴定廳登記確認過了。帶著這批培養抑制劑從挖掘場傳送陣深入迷宮吧，務必小心回報。',
@@ -6814,7 +6814,7 @@ export async function startWorld() {
           text: '你也做出培養成品了啊。北坡供水受污染的事兩邊各有立場，一邊要護水源、一邊要保坑道支撐，我不替你選邊，你自己走出去親眼看過再拿主意。',
         });
       }
-      if (ctx.inhibitorCount >= 3 && ctx.labyrinthEntered) {
+      if (ctx.inhibitorCount >= 7 && ctx.labyrinthEntered) {
         if (f.flag_f005_raid_prepared) {
           pages.push({
             text: '攻略備料我這邊已經替你確認記下了。抑制劑跟家當都帶齊的話，隨時回挖掘場傳送陣往深處推進吧。',
@@ -6897,8 +6897,8 @@ export async function startWorld() {
     if (choice.action === 'raid_confirm') {
       setQuestFlag('flag_f005_raid_prepared');
       const replyText = dialogueState.npcId === 'viola'
-        ? '清點完畢——你已備妥三份以上培養抑制劑，也踏查過迷宮入口。滴定廳替你記下攻略備料確認，深入時請多留意霧氣變化。'
-        : '好！手頭備齊三份以上抑制劑，也摸過傳送陣那頭的路了。我這邊替你把攻略備料確認記上——下去之後穩著走，別硬拆撐梁！';
+        ? '清點完畢——你已備妥七份以上培養抑制劑，也踏查過迷宮入口。滴定廳替你記下攻略備料確認，深入時請多留意霧氣變化。'
+        : '好！手頭備齊七份以上抑制劑，也摸過傳送陣那頭的路了。我這邊替你把攻略備料確認記上——下去之後穩著走，別硬拆撐梁！';
       dialogueState.pages = [
         ...dialogueState.pages.slice(0, dialogueState.index + 1).map((p) => ({ text: p.text })),
         { text: replyText },

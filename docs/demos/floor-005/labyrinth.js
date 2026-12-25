@@ -1485,7 +1485,7 @@ export async function startLabyrinth() {
     -64.8,
     0.46,
     '迷宮區・菌母巢道',
-    ['濃霧深處無圖可循', '五色菌光冷暖為引', '青藍入紫，緋轉琥珀', '循暖光而行，勿貪冷白'],
+    [],
     '#66ebd4'
   );
   addCircleCollider(495.2, -64.8, 0.88);
@@ -1495,8 +1495,8 @@ export async function startLabyrinth() {
     500.0,
     -119.7,
     0.0,
-    '巢道石碑・五光詩',
-    ['青起幽藍轉深紫', '緋紅漸暖琥珀門', '冷白盡頭皆斷脈', '循暖而行，終見菌母'],
+    '巢道石碑',
+    [],
     '#c49cff'
   );
   addBoxCollider(500.0, -119.85, 2.2, 0.72);
@@ -1762,7 +1762,7 @@ export async function startLabyrinth() {
     524.1,
     -85.8,
     '菌燈匠石板',
-    '【遺跡銘文・菌燈匠石板】\n「外環生冷光，深巢藏餘溫。封巢者以五色菌叢標記正道：青起、藍折、紫沉、緋暖、琥珀為門——切莫追逐冷白死脈。」'
+    '【遺跡銘文・菌燈匠石板】\n「外環生冷光，深巢藏餘溫。封巢者鑄此石板，誌菌燈匠一脈守巢之責——此道曾有人守，後人慎行。」'
   );
   addDeadEndRelic(
     'relic_2',
@@ -2290,13 +2290,24 @@ export async function startLabyrinth() {
 
   // ─── 4. Boss Area: Mycelia, the Breathing Wall (菌母・米塞莉亞 — Boss 房北牆) ──
   const BOSS_CENTER_X = brCx; // 500.0
-  const BOSS_MAX_HP = 3;
+  // v0.10.1: numeric HP aligned to the spec's 4-bar structure (Demo values,
+  // NOT the spec's 72,000). One inhibitor bottle = 3/5 of a segment (180),
+  // so a full clear takes 7 bottles; the culture vat is repeatable.
+  const BOSS_MAX_HP = 1200;
+  const BOSS_SEG_HP = 300;
+  const BOSS_SEGMENTS = 4;
+  const INHIBITOR_DAMAGE = 180;
   const BOSS_BREATH_PERIOD = 6.0;
+  // Breathing quickens as segments fall (later segments compress faster).
+  const BOSS_PERIOD_BY_SEG = [6.0, 4.6, 5.2, 5.6, 6.0]; // index = segments remaining 0..4
   const BOSS_WALL_HALF_W = (BR.maxX - BR.minX) * 0.5; // 17.0 (matches 34m Boss Room width)
   const BOSS_WALL_ARC_K = 0.009;
   const BOSS_INTERACT_DIST = 4.6;
-  const BOSS_BASE_Z_BY_HP = [BR.minZ + 0.6, BR.minZ + 2.0, BR.minZ + 3.6, BR.minZ + 5.6];
-  const BOSS_PUSH_AMP_BY_HP = [0, 2.2, 2.9, 3.5];
+  // Indexed by segments remaining (0..4): wall base Z and breath push amplitude.
+  const BOSS_BASE_Z_BY_SEG = [BR.minZ + 0.6, BR.minZ + 2.0, BR.minZ + 3.6, BR.minZ + 4.6, BR.minZ + 5.6];
+  const BOSS_PUSH_AMP_BY_SEG = [0, 2.2, 2.6, 3.0, 3.5];
+  const bossSegRemaining = (hp) => (hp <= 0 ? 0 : Math.min(BOSS_SEGMENTS, Math.ceil(hp / BOSS_SEG_HP)));
+  const bossBreathPeriod = (hp) => BOSS_PERIOD_BY_SEG[bossSegRemaining(hp)] || BOSS_BREATH_PERIOD;
 
   const BOSS_TRANSITIONS = {
     inactive: new Set(['active']),
@@ -2311,14 +2322,14 @@ export async function startLabyrinth() {
     hp: savedBoss.hp,
     maxHp: BOSS_MAX_HP,
     breathTime: 0,
-    frontZ: BOSS_BASE_Z_BY_HP[clamp(savedBoss.hp, 0, BOSS_MAX_HP)],
+    frontZ: BOSS_BASE_Z_BY_SEG[bossSegRemaining(savedBoss.hp)],
     breathPush: 0,
     hitFlash: 0,
     witherProgress: savedBoss.state === 'done' ? 1.0 : 0.0,
     actionCooldown: 0,
     noItemHintCooldown: 0,
     rewardGranted: savedBoss.rewardGranted,
-    segLit: [savedBoss.hp >= 1 ? 1 : 0, savedBoss.hp >= 2 ? 1 : 0, savedBoss.hp >= 3 ? 1 : 0],
+    segLit: [0, 1, 2].map((seg) => clamp((savedBoss.hp / BOSS_MAX_HP) * 3 - seg, 0, 1)),
   };
   alcoveShieldGroup.visible = !boss.rewardGranted;
 
@@ -3910,8 +3921,10 @@ export async function startLabyrinth() {
 
   function syncBossUi(force = false) {
     const hudVisible = boss.state === 'active';
-    const pct = Math.round((boss.hp / boss.maxHp) * 100);
-    const cyclePos = (boss.breathTime % BOSS_BREATH_PERIOD) / BOSS_BREATH_PERIOD;
+    const ratio = boss.maxHp > 0 ? boss.hp / boss.maxHp : 0;
+    const pct = Math.round(ratio * 100);
+    const period = bossBreathPeriod(boss.hp);
+    const cyclePos = (boss.breathTime % period) / period;
     const inhaling = boss.state === 'active' && cyclePos < 0.5;
     const phaseText = inhaling ? '吸氣・菌牆前推（注意站位）' : '吐氣・菌牆退回（可靠近削弱）';
 
@@ -3927,12 +3940,13 @@ export async function startLabyrinth() {
       if (bossHpTrackEl) bossHpTrackEl.setAttribute('aria-valuenow', String(boss.hp));
       if (bossHpBarEl) {
         bossHpBarEl.style.width = `${pct}%`;
-        bossHpBarEl.style.background = boss.hp === 1
-          ? 'linear-gradient(90deg, #e04422, #ff8c38)'
-          : 'linear-gradient(90deg, #ff6a2a, #ffa03c)';
+        // SAO-style drain colour: yellow at full, shifting to red as HP falls.
+        const hue = Math.round(46 * ratio);
+        bossHpBarEl.style.background = `linear-gradient(90deg, hsl(${hue}, 92%, 46%), hsl(${hue}, 95%, 58%))`;
       }
       if (bossPhaseEl) bossPhaseEl.textContent = phaseText;
     }
+    syncPlayerHpUi();
 
     const near = isNearBossWall();
     const inhibCount = getInhibitorCount();
@@ -3998,24 +4012,38 @@ export async function startLabyrinth() {
     saveInventory(inventory);
     renderInventoryHud();
 
-    boss.hp = Math.max(0, boss.hp - 1);
+    const prevSeg = bossSegRemaining(boss.hp);
+    boss.hp = Math.max(0, boss.hp - INHIBITOR_DAMAGE);
     saveBossState(boss);
     syncGoalSummary();
     boss.hitFlash = 1.0;
     const impactX = clamp(player.x, BOSS_CENTER_X - BOSS_WALL_HALF_W + 1.5, BOSS_CENTER_X + BOSS_WALL_HALF_W - 1.5);
-    triggerInhibitorBurst(impactX, bossWallFrontZ(impactX));
+    const impactZ = bossWallFrontZ(impactX);
+    triggerInhibitorBurst(impactX, impactZ);
+    // The inhibitor burst also burns away minions caught near the impact point.
+    clearMinionsNear(impactX, impactZ + 1.2, 3.4);
 
     if (boss.hp === 0) {
       if (transitionBoss('done')) {
         boss.actionCooldown = 0;
         playInhibitorSfx(true);
         switchZoneBgm('plains');
+        clearAllMinions();
         showHint('菌母・米塞莉亞 枯萎退去！\n北牆後方龕室已開啟——前往寶箱台座領取「活織圓盾」。', 7600);
       }
     } else {
       playInhibitorSfx(false);
-      const extinguishedDesc = boss.hp === 2 ? '外翼肺囊暖光熄滅' : '中段肺囊暖光熄滅，僅剩核心明滅';
-      showHint(`投出培養抑制劑！${extinguishedDesc}，菌絲牆明顯退縮（菌母 HP ${boss.hp}/${boss.maxHp}）`, 4400);
+      const newSeg = bossSegRemaining(boss.hp);
+      const segDesc = newSeg === 3
+        ? '外層肺囊暖光黯淡'
+        : newSeg === 2
+          ? '中層肺囊暖光熄滅，菌牆深處有幼株蠕動'
+          : '僅剩核心肺囊明滅，菌母愈發狂躁';
+      showHint(`投出培養抑制劑！${segDesc}（菌母 HP ${boss.hp}/${boss.maxHp}）`, 4400);
+      // From the third segment onward, each lost segment spawns minions.
+      if (newSeg < prevSeg && newSeg <= 2 && newSeg >= 1) {
+        spawnMinions(2);
+      }
     }
 
     syncBossUi(true);
@@ -4029,6 +4057,443 @@ export async function startLabyrinth() {
     });
   }
 
+  // ─── Player Combat & Boss Attacks (v0.10.1) ────────────────────────────────
+  // Player HP is only live inside the Boss encounter. All three boss attacks
+  // are telegraphed and dodgeable; phase gating follows the 4 HP segments:
+  // seg 4 spray only, seg 3 adds the mycelium slam, seg 2/1 add minion
+  // summons on segment loss. Death respawns at the maze entry chamber with
+  // the boss reset and at least half the inhibitor stock kept.
+  const PLAYER_MAX_HP = 100;
+  const SPORE_DOT_PER_SEC = 6;
+  const SLAM_DAMAGE = 30;
+  const MINION_DAMAGE = 8;
+  const MINION_CAP = 4;
+  const playerCombat = {
+    hp: PLAYER_MAX_HP,
+    contaminated: 0,
+    inCloud: false,
+    slowUntil: 0,
+    hurtFlash: 0,
+    dead: false,
+    deaths: 0,
+  };
+  const damageFlashEl = $('damage-flash');
+  const sporeHazeEl = $('spore-haze');
+  const deathFadeEl = $('death-fade');
+  const playerHpBarEl = $('player-hp-bar');
+  const playerHpTextEl = $('player-hp-text');
+  const playerHpTrackEl = $('player-hp-track');
+  let lastPlayerHpSig = '';
+
+  function syncPlayerHpUi(force = false) {
+    const shown = Math.max(0, Math.ceil(playerCombat.hp));
+    const sig = `${shown}|${boss.state}`;
+    if (!force && sig === lastPlayerHpSig) return;
+    lastPlayerHpSig = sig;
+    if (playerHpBarEl) {
+      playerHpBarEl.style.width = `${(shown / PLAYER_MAX_HP) * 100}%`;
+      playerHpBarEl.classList.toggle('low', shown <= 30);
+    }
+    if (playerHpTextEl) playerHpTextEl.textContent = String(shown);
+    if (playerHpTrackEl) playerHpTrackEl.setAttribute('aria-valuenow', String(shown));
+  }
+
+  function damagePlayer(amount, opts = {}) {
+    if (boss.state !== 'active' || playerCombat.dead || playerCombat.hp <= 0) return false;
+    playerCombat.hp = Math.max(0, playerCombat.hp - amount);
+    playerCombat.hurtFlash = 1.0;
+    try { sfx.play('bossHurt'); } catch { /* sfx optional */ }
+    if (opts.from) {
+      const dx = player.x - opts.from.x;
+      const dz = player.z - opts.from.z;
+      const len = Math.hypot(dx, dz) || 1;
+      const kb = opts.knockback || 1.6;
+      [player.x, player.z] = resolveCollisions(
+        player.x + (dx / len) * kb,
+        player.z + (dz / len) * kb,
+        player.x,
+        player.z
+      );
+    }
+    syncPlayerHpUi(true);
+    if (playerCombat.hp <= 0) handlePlayerDeath();
+    return true;
+  }
+
+  function handlePlayerDeath() {
+    if (playerCombat.dead) return;
+    playerCombat.dead = true;
+    playerCombat.deaths += 1;
+    if (deathFadeEl) {
+      deathFadeEl.style.transition = 'opacity 0.7s ease';
+      deathFadeEl.style.opacity = '1';
+    }
+    showHint('攻略失敗……視野被孢子吞沒。', 2600);
+    setTimeout(() => {
+      const count = getInhibitorCount();
+      const keep = Math.ceil(count / 2);
+      if (keep < count) {
+        inventory.set(INHIBITOR_ITEM_NAME, keep);
+        saveInventory(inventory);
+        renderInventoryHud();
+      }
+      boss.hp = BOSS_MAX_HP;
+      boss.state = 'inactive';
+      boss.breathTime = 0;
+      boss.breathPush = 0;
+      saveBossState(boss);
+      clearAllMinions();
+      resetBossAttacks();
+      playerCombat.hp = PLAYER_MAX_HP;
+      playerCombat.contaminated = 0;
+      playerCombat.inCloud = false;
+      playerCombat.slowUntil = 0;
+      jump.reset();
+      Object.assign(player, SPAWN);
+      lastZoneKey = zoneAt(player.x, player.z);
+      switchZoneBgm('plains');
+      syncBossUi(true);
+      syncPlayerHpUi(true);
+      if (deathFadeEl) deathFadeEl.style.opacity = '0';
+      playerCombat.dead = false;
+      showHint(`在迷宮入口層醒來。菌母已恢復全盛；培養抑制劑保留 ${keep} 瓶，整備後可再次挑戰。`, 5600);
+    }, 1150);
+  }
+
+  // — Spore spray: wind-up (boss inhales, glow swells) → fan cloud → linger —
+  const SPRAY_INTERVAL_BY_SEG = [8.0, 5.0, 6.0, 7.0, 8.0]; // index = segments remaining
+  const spray = { phase: 'idle', t: 0, nextAt: 5.0, dirX: 0, dirZ: 1, zoneX: 0, zoneZ: 0, zoneR: 5.6, zoneUntil: 0 };
+  const SPRAY_PARTICLE_COUNT = 260;
+  const sprayGeo = new THREE.BufferGeometry();
+  const sprayPos = new Float32Array(SPRAY_PARTICLE_COUNT * 3);
+  const sprayVel = new Float32Array(SPRAY_PARTICLE_COUNT * 3);
+  sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
+  const sprayPoints = new THREE.Points(sprayGeo, new THREE.PointsMaterial({
+    size: 0.55,
+    map: softRadialTexture('rgba(190, 255, 215, 0.95)', 'rgba(70, 190, 120, 0)'),
+    color: 0xa9e8bb, transparent: true, opacity: 0.55, depthWrite: false,
+  }));
+  sprayPoints.visible = false;
+  sprayPoints.frustumCulled = false;
+  scene.add(sprayPoints);
+  const sprayBlobTex = softRadialTexture('rgba(170, 240, 195, 0.85)', 'rgba(60, 160, 100, 0)');
+  const sprayBlobs = [];
+  for (let i = 0; i < 5; i++) {
+    const sm = new THREE.SpriteMaterial({ map: sprayBlobTex, color: 0x8fdca8, transparent: true, opacity: 0, depthWrite: false });
+    const sp = new THREE.Sprite(sm);
+    sp.visible = false;
+    sp.scale.setScalar(5 + i * 0.8);
+    scene.add(sp);
+    sprayBlobs.push(sp);
+  }
+  const windupGlowMat = new THREE.SpriteMaterial({
+    map: softRadialTexture('rgba(255, 205, 130, 0.95)', 'rgba(255, 120, 40, 0)'),
+    color: 0xffc37a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const windupGlow = new THREE.Sprite(windupGlowMat);
+  windupGlow.visible = false;
+  scene.add(windupGlow);
+
+  function startSprayParticles(originX, originZ) {
+    for (let i = 0; i < SPRAY_PARTICLE_COUNT; i++) {
+      const idx = i * 3;
+      sprayPos[idx] = originX + (Math.random() - 0.5) * 9.0;
+      sprayPos[idx + 1] = 0.6 + Math.random() * 3.4;
+      sprayPos[idx + 2] = originZ + Math.random() * 0.6;
+      const fan = (Math.random() - 0.5) * 0.62;
+      const spd = 6.5 + Math.random() * 4.5;
+      const cos = Math.cos(fan), sin = Math.sin(fan);
+      sprayVel[idx] = (spray.dirX * cos - spray.dirZ * sin) * spd;
+      sprayVel[idx + 1] = (Math.random() - 0.5) * 0.7;
+      sprayVel[idx + 2] = (spray.dirX * sin + spray.dirZ * cos) * spd;
+    }
+    sprayGeo.attributes.position.needsUpdate = true;
+    sprayPoints.visible = true;
+  }
+
+  function updateSpray(dt) {
+    playerCombat.inCloud = false;
+    const seg = bossSegRemaining(boss.hp);
+    if (spray.phase === 'idle') {
+      windupGlow.visible = false;
+      if (elapsed >= spray.nextAt && seg >= 1) {
+        spray.phase = 'windup';
+        spray.t = 1.1;
+        const dx = player.x - BOSS_CENTER_X;
+        const dz = player.z - boss.frontZ;
+        const len = Math.hypot(dx, dz) || 1;
+        spray.dirX = dx / len;
+        spray.dirZ = dz / len;
+        try { sfx.play('bossBreath'); } catch { /* sfx optional */ }
+      }
+      return;
+    }
+    if (spray.phase === 'windup') {
+      spray.t -= dt;
+      const k = 1 - Math.max(0, spray.t / 1.1);
+      windupGlow.visible = true;
+      windupGlow.position.set(BOSS_CENTER_X, 2.6, boss.frontZ + 0.8);
+      windupGlow.scale.setScalar(2.5 + k * 5.5);
+      windupGlowMat.opacity = 0.25 + k * 0.5;
+      if (spray.t <= 0) {
+        spray.phase = 'spray';
+        spray.t = 1.5;
+        windupGlow.visible = false;
+        const ox = BOSS_CENTER_X + spray.dirX * 1.5;
+        const oz = boss.frontZ + spray.dirZ * 1.5;
+        startSprayParticles(ox, oz);
+        spray.zoneX = ox + spray.dirX * 8.5;
+        spray.zoneZ = oz + spray.dirZ * 8.5;
+        spray.zoneUntil = elapsed + 1.5 + 3.5;
+        sprayBlobs.forEach((sp, i) => {
+          sp.visible = true;
+          sp.position.set(ox + spray.dirX * (2 + i * 1.6) + (Math.random() - 0.5) * 3, 1.6 + Math.random() * 1.4, oz + spray.dirZ * (2 + i * 1.6) + (Math.random() - 0.5) * 3);
+          sp.material.opacity = 0.16 + Math.random() * 0.1;
+        });
+      }
+      return;
+    }
+    if (spray.phase === 'spray') {
+      spray.t -= dt;
+      for (let i = 0; i < SPRAY_PARTICLE_COUNT; i++) {
+        const idx = i * 3;
+        sprayPos[idx] += sprayVel[idx] * dt;
+        sprayPos[idx + 1] = Math.max(0.25, sprayPos[idx + 1] + sprayVel[idx + 1] * dt + Math.sin(elapsed * 2.1 + i) * 0.12 * dt);
+        sprayPos[idx + 2] += sprayVel[idx + 2] * dt;
+        sprayVel[idx] *= (1 - 0.35 * dt);
+        sprayVel[idx + 2] *= (1 - 0.35 * dt);
+      }
+      sprayGeo.attributes.position.needsUpdate = true;
+      if (spray.t <= 0) {
+        spray.phase = 'linger';
+        sprayPoints.visible = false;
+      }
+    } else if (spray.phase === 'linger') {
+      for (const sp of sprayBlobs) {
+        sp.position.x += spray.dirX * dt * 0.7;
+        sp.position.z += spray.dirZ * dt * 0.7;
+        sp.material.opacity = Math.max(0, sp.material.opacity - dt * 0.045);
+      }
+      if (elapsed >= spray.zoneUntil) {
+        spray.phase = 'idle';
+        spray.nextAt = elapsed + SPRAY_INTERVAL_BY_SEG[seg];
+        for (const sp of sprayBlobs) { sp.visible = false; sp.material.opacity = 0; }
+      }
+    }
+    if ((spray.phase === 'spray' || spray.phase === 'linger') && elapsed < spray.zoneUntil) {
+      const d = Math.hypot(player.x - spray.zoneX, player.z - spray.zoneZ);
+      if (d <= spray.zoneR && player.z > boss.frontZ - 0.5) playerCombat.inCloud = true;
+    }
+  }
+
+  // — Mycelium slam: warning ring (~0.9s) → tentacle strike → linger → retract —
+  const SLAM_INTERVAL_BY_SEG = [0, 5.5, 6.5, 7.5, 0]; // index = segments remaining; seg 4 = no slam
+  const SLAM_WARN_SEC = 0.9;
+  const SLAM_RADIUS = 2.3;
+  const slam = { phase: 'idle', t: 0, nextAt: 9.0, x: 0, z: 0 };
+  const slamGroup = new THREE.Group();
+  scene.add(slamGroup);
+  const slamWarnMat = new THREE.MeshBasicMaterial({ color: 0xff5a22, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+  const slamWarnRing = new THREE.Mesh(new THREE.RingGeometry(SLAM_RADIUS - 0.35, SLAM_RADIUS, 40), slamWarnMat);
+  slamWarnRing.rotation.x = -Math.PI / 2;
+  const slamDiscMat = new THREE.MeshBasicMaterial({ color: 0xff7a33, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+  const slamDisc = new THREE.Mesh(new THREE.CircleGeometry(SLAM_RADIUS, 40), slamDiscMat);
+  slamDisc.rotation.x = -Math.PI / 2;
+  const tentacleMat = new THREE.MeshStandardMaterial({ color: 0x6d4356, roughness: 0.85, metalness: 0.0, emissive: 0x2a0f1e, emissiveIntensity: 0.5 });
+  const tentacle = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 1.05, 7.2, 10), tentacleMat);
+  tentacle.castShadow = true;
+  slamGroup.add(slamWarnRing, slamDisc, tentacle);
+  slamGroup.visible = false;
+
+  function updateSlam(dt) {
+    const seg = bossSegRemaining(boss.hp);
+    if (slam.phase === 'idle') {
+      slamGroup.visible = false;
+      if (seg >= 1 && seg <= 3 && elapsed >= slam.nextAt) {
+        slam.phase = 'warn';
+        slam.t = SLAM_WARN_SEC;
+        slam.x = player.x;
+        slam.z = player.z;
+        slamGroup.visible = true;
+        slamWarnRing.position.set(slam.x, 0.09, slam.z);
+        slamDisc.position.set(slam.x, 0.07, slam.z);
+        tentacle.position.set(slam.x, 10.5, slam.z);
+        try { sfx.play('teleportCharge'); } catch { /* sfx optional */ }
+      }
+      return;
+    }
+    if (slam.phase === 'warn') {
+      slam.t -= dt;
+      slamDiscMat.opacity = 0.13 + 0.11 * (0.5 + 0.5 * Math.sin(elapsed * 26));
+      if (slam.t <= 0) { slam.phase = 'strike'; slam.t = 0.22; }
+      return;
+    }
+    if (slam.phase === 'strike') {
+      slam.t -= dt;
+      const k = 1 - Math.max(0, slam.t / 0.22);
+      tentacle.position.y = 10.5 - k * 6.9;
+      if (slam.t <= 0) {
+        tentacle.position.y = 3.6;
+        const d = Math.hypot(player.x - slam.x, player.z - slam.z);
+        if (d <= SLAM_RADIUS + 0.25) {
+          damagePlayer(SLAM_DAMAGE, { from: { x: slam.x, z: slam.z }, knockback: 2.3 });
+        }
+        triggerInhibitorBurst(slam.x, slam.z);
+        slam.phase = 'linger';
+        slam.t = 0.8;
+      }
+      return;
+    }
+    if (slam.phase === 'linger') {
+      slam.t -= dt;
+      slamDiscMat.opacity = Math.max(0.05, slamDiscMat.opacity - dt * 0.2);
+      if (slam.t <= 0) { slam.phase = 'retract'; slam.t = 0.6; }
+      return;
+    }
+    if (slam.phase === 'retract') {
+      slam.t -= dt;
+      const k = 1 - Math.max(0, slam.t / 0.6);
+      tentacle.position.y = 3.6 + k * 6.9;
+      if (slam.t <= 0) {
+        slam.phase = 'idle';
+        slam.nextAt = elapsed + SLAM_INTERVAL_BY_SEG[seg] * (0.9 + Math.random() * 0.25);
+        slamGroup.visible = false;
+      }
+    }
+  }
+
+  // — Minions: small mycelium sprouts that shamble toward the player —
+  const minions = [];
+  const minionGroup = new THREE.Group();
+  scene.add(minionGroup);
+  const minionStemGeo = new THREE.CylinderGeometry(0.09, 0.15, 0.52, 8);
+  const minionCapGeo = new THREE.SphereGeometry(0.36, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  const minionStemMat = new THREE.MeshStandardMaterial({ color: 0xd9d2c2, roughness: 0.9 });
+  const minionCapMat = new THREE.MeshStandardMaterial({ color: 0x63d8ae, roughness: 0.55, emissive: 0x1d7a58, emissiveIntensity: 0.85 });
+
+  function spawnMinions(n) {
+    let spawned = 0;
+    for (let i = 0; i < n && minions.length < MINION_CAP; i++) {
+      const g = new THREE.Group();
+      const stem = new THREE.Mesh(minionStemGeo, minionStemMat);
+      stem.position.y = 0.26;
+      const cap = new THREE.Mesh(minionCapGeo, minionCapMat);
+      cap.position.y = 0.5;
+      cap.castShadow = true;
+      g.add(stem, cap);
+      const side = (minions.length + i) % 2 === 0 ? -1 : 1;
+      const x = clamp(BOSS_CENTER_X + side * (3.2 + Math.random() * 2.4), BR.minX + 1.5, BR.maxX - 1.5);
+      const z = boss.frontZ + 2.6 + Math.random() * 1.2;
+      g.position.set(x, 0, z);
+      minionGroup.add(g);
+      minions.push({ g, x, z, phase: Math.random() * Math.PI * 2 });
+      spawned++;
+    }
+    if (spawned > 0) {
+      try { sfx.play('gather'); } catch { /* sfx optional */ }
+      showHint('菌母排出小菌株！它們會黏滯你的腳步——踩踏或以抑制劑餘波清除。', 4200);
+    }
+    return spawned;
+  }
+
+  function removeMinionAt(idx, withBurst) {
+    const m = minions[idx];
+    if (!m) return;
+    if (withBurst) triggerInhibitorBurst(m.x, m.z);
+    minionGroup.remove(m.g);
+    minions.splice(idx, 1);
+  }
+
+  function clearMinionsNear(x, z, r) {
+    for (let i = minions.length - 1; i >= 0; i--) {
+      if (Math.hypot(minions[i].x - x, minions[i].z - z) <= r) removeMinionAt(i, true);
+    }
+  }
+
+  function clearAllMinions() {
+    for (let i = minions.length - 1; i >= 0; i--) removeMinionAt(i, false);
+  }
+
+  function checkMinionStomp() {
+    for (let i = minions.length - 1; i >= 0; i--) {
+      if (Math.hypot(minions[i].x - player.x, minions[i].z - player.z) <= 0.95) {
+        removeMinionAt(i, true);
+        try { sfx.play('gather'); } catch { /* sfx optional */ }
+        showHint('踩扁了小菌株！', 1600);
+      }
+    }
+  }
+
+  function updateMinions(dt) {
+    const speed = bossSegRemaining(boss.hp) <= 1 ? 1.35 : 1.15;
+    for (let i = minions.length - 1; i >= 0; i--) {
+      const m = minions[i];
+      const dx = player.x - m.x;
+      const dz = player.z - m.z;
+      const len = Math.hypot(dx, dz) || 1;
+      if (len > 0.7) {
+        m.x += (dx / len) * speed * dt;
+        m.z += (dz / len) * speed * dt;
+      }
+      m.x = clamp(m.x, BR.minX + 1.0, BR.maxX - 1.0);
+      m.z = clamp(m.z, BR.minZ + 1.0, BR.maxZ - 0.6);
+      m.g.position.set(m.x, Math.abs(Math.sin(elapsed * 6 + m.phase)) * 0.09, m.z);
+      m.g.rotation.y = Math.atan2(dx, dz);
+      const capPulse = 1 + Math.sin(elapsed * 5 + m.phase) * 0.07;
+      m.g.scale.set(capPulse, 1, capPulse);
+      if (len <= 0.95 && jump.y < 0.45) {
+        if (damagePlayer(MINION_DAMAGE, { from: { x: m.x, z: m.z }, knockback: 1.1 })) {
+          playerCombat.slowUntil = elapsed + 2.0;
+          showHint('被小菌株黏住了！移動變慢——快離開菌母的攻擊範圍。', 2400);
+        }
+        removeMinionAt(i, false);
+      }
+    }
+  }
+
+  function resetBossAttacks() {
+    spray.phase = 'idle';
+    spray.nextAt = elapsed + 6.0;
+    spray.zoneUntil = 0;
+    sprayPoints.visible = false;
+    windupGlow.visible = false;
+    for (const sp of sprayBlobs) { sp.visible = false; sp.material.opacity = 0; }
+    slam.phase = 'idle';
+    slam.nextAt = elapsed + 9.0;
+    slamGroup.visible = false;
+  }
+
+  function updateBossCombat(dt) {
+    if (playerCombat.hurtFlash > 0) {
+      playerCombat.hurtFlash = Math.max(0, playerCombat.hurtFlash - dt * 2.1);
+      if (damageFlashEl) damageFlashEl.style.opacity = String(playerCombat.hurtFlash * 0.85);
+    }
+    if (boss.state !== 'active' || playerCombat.dead) {
+      if (sporeHazeEl) sporeHazeEl.style.opacity = '0';
+      if (canvas) canvas.style.filter = '';
+      return;
+    }
+    updateSpray(dt);
+    updateSlam(dt);
+    updateMinions(dt);
+    if (playerCombat.inCloud) {
+      playerCombat.contaminated = Math.max(playerCombat.contaminated, 0.6);
+    } else if (playerCombat.contaminated > 0) {
+      playerCombat.contaminated = Math.max(0, playerCombat.contaminated - dt);
+    }
+    const contaminatedNow = playerCombat.contaminated > 0;
+    if (sporeHazeEl) {
+      sporeHazeEl.style.transition = 'opacity 0.35s ease';
+      sporeHazeEl.style.opacity = contaminatedNow ? '0.9' : '0';
+    }
+    if (canvas) canvas.style.filter = contaminatedNow ? 'blur(1.3px)' : '';
+    if (contaminatedNow && !playerCombat.dead) {
+      playerCombat.hp = Math.max(0, playerCombat.hp - SPORE_DOT_PER_SEC * dt);
+      syncPlayerHpUi();
+      if (playerCombat.hp <= 0) handlePlayerDeath();
+    }
+  }
+
   function updateBoss(dt) {
     if (boss.actionCooldown > 0) boss.actionCooldown = Math.max(0, boss.actionCooldown - dt);
     if (boss.noItemHintCooldown > 0) boss.noItemHintCooldown = Math.max(0, boss.noItemHintCooldown - dt);
@@ -4038,6 +4503,11 @@ export async function startLabyrinth() {
     const inArena = inBossEncounterZone(player.x, player.z);
     if (boss.state === 'inactive' && inArena) {
       if (transitionBoss('active')) {
+        // Fresh encounter: player HP restored, attack timers re-armed.
+        playerCombat.hp = PLAYER_MAX_HP;
+        playerCombat.contaminated = 0;
+        resetBossAttacks();
+        syncPlayerHpUi(true);
         switchZoneBgm('boss');
         const hasInhib = getInhibitorCount() > 0;
         showHint(
@@ -4054,6 +4524,7 @@ export async function startLabyrinth() {
       }
     } else if (boss.state === 'active' && !inArena) {
       if (transitionBoss('paused')) {
+        resetBossAttacks();
         const curZone = zoneAt(player.x, player.z);
         switchZoneBgm('plains');
         if (curZone === 'mazeDeep' || curZone === 'maze') {
@@ -4063,20 +4534,21 @@ export async function startLabyrinth() {
     }
 
     // 2) Breathing progression, HP retreat & safe pushback through existing collision resolver
-    const targetBaseZ = BOSS_BASE_Z_BY_HP[clamp(boss.hp, 0, BOSS_MAX_HP)];
+    const targetBaseZ = BOSS_BASE_Z_BY_SEG[bossSegRemaining(boss.hp)];
     boss.frontZ = lerp(boss.frontZ, targetBaseZ, 1 - Math.exp(-dt * 4.2));
 
     let breathWave = 0;
     if (boss.state === 'active') {
-      const prevCyclePos = (boss.breathTime % BOSS_BREATH_PERIOD) / BOSS_BREATH_PERIOD;
+      const period = bossBreathPeriod(boss.hp);
+      const prevCyclePos = (boss.breathTime % period) / period;
       boss.breathTime += dt;
-      const nextCyclePos = (boss.breathTime % BOSS_BREATH_PERIOD) / BOSS_BREATH_PERIOD;
+      const nextCyclePos = (boss.breathTime % period) / period;
       if (prevCyclePos < 0.5 && nextCyclePos >= 0.5) {
         sfx.play('bossBreath');
       }
-      const phaseRad = (boss.breathTime / BOSS_BREATH_PERIOD) * Math.PI * 2;
-      breathWave = 0.5 - 0.5 * Math.cos(phaseRad); // 0 -> 1 (inhale advance 3s) -> 0 (exhale retreat 3s)
-      const targetPush = breathWave * BOSS_PUSH_AMP_BY_HP[clamp(boss.hp, 0, BOSS_MAX_HP)];
+      const phaseRad = (boss.breathTime / period) * Math.PI * 2;
+      breathWave = 0.5 - 0.5 * Math.cos(phaseRad); // 0 -> 1 (inhale advance) -> 0 (exhale retreat)
+      const targetPush = breathWave * BOSS_PUSH_AMP_BY_SEG[bossSegRemaining(boss.hp)];
       boss.breathPush = lerp(boss.breathPush, targetPush, 1 - Math.exp(-dt * 8.0));
     } else {
       // Inactive, paused or done: breathing stops advancing & eases smoothly back
@@ -4100,10 +4572,11 @@ export async function startLabyrinth() {
     }
     const w = smooth(0, 1, boss.witherProgress);
 
-    // Smooth per-segment illumination (seg 2 = outer HP>=3, seg 1 = mid HP>=2, seg 0 = core HP>=1)
+    // Smooth per-segment illumination: the 3 visual sac groups fade gradually
+    // with the numeric HP ratio (outer seg 2 first, core seg 0 last).
     const segRate = 1 - Math.exp(-dt * 4.5);
     for (let seg = 0; seg < 3; seg++) {
-      const targetLit = boss.hp >= (seg + 1) ? 1.0 : 0.0;
+      const targetLit = clamp(hpRatio * 3 - seg, 0, 1);
       boss.segLit[seg] = lerp(boss.segLit[seg], targetLit, segRate);
     }
 
@@ -4196,7 +4669,7 @@ export async function startLabyrinth() {
     warningZoneMesh.visible = showWarning;
     frontierMesh.visible = showWarning;
     if (showWarning) {
-      const maxAmp = BOSS_PUSH_AMP_BY_HP[clamp(boss.hp, 1, BOSS_MAX_HP)];
+      const maxAmp = BOSS_PUSH_AMP_BY_SEG[Math.max(1, bossSegRemaining(boss.hp))];
       // Align texture outer warning arc (+3.57 m south of quad center) with max inhale player boundary (frontZ + maxAmp + 0.55)
       warningZoneMesh.position.set(BOSS_CENTER_X, 0.068, boss.frontZ + maxAmp - 3.0);
       tmpBossCol.copy(warnCoolCol).lerp(warnHotCol, smooth(0.20, 0.92, breathWave));
@@ -4246,7 +4719,7 @@ export async function startLabyrinth() {
   const LABYRINTH_BANNER_ZONES = {
     mazeEntrance: {
       title: '迷宮入口・菌光回廊',
-      subtitle: '五色菌光引路的石廊・孢子霧漸次合攏',
+      subtitle: '古老石廊・孢子霧漸次合攏',
     },
     mazeDeep: {
       title: '迷宮深處・菌母巢道',
@@ -4302,7 +4775,7 @@ export async function startLabyrinth() {
 
   const initialHint = arrivalFlag && arrivalFlag.dest === 'labyrinth_entry'
     ? '傳送陣光粒子消散，已抵達濃霧瀰漫的迷宮入口石室……'
-    : '迷宮・入口層：北側拱門通往五色菌光巢道，南側回程傳送陣可返回遺跡挖掘場。';
+    : '迷宮・入口層：北側拱門通往巢道深處，南側回程傳送陣可返回遺跡挖掘場。';
 
   let arrivalDonePromise = Promise.resolve();
   if (arrivalFlag && arrivalFlag.transition) {
@@ -4389,7 +4862,7 @@ export async function startLabyrinth() {
       };
     },
     getHelpData: () => ({
-      routeNote: '循五色菌光（青→藍→紫→緋→琥珀）深入菌母之室；南側回程傳送陣可返回遺跡挖掘場。',
+      routeNote: '深入巢道前往菌母之室；南側回程傳送陣可返回遺跡挖掘場。',
     }),
   });
 
@@ -4419,7 +4892,8 @@ export async function startLabyrinth() {
     const mag = Math.hypot(mx, mz);
     if (mag > 0.05) {
       const running = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stickMove.x, stickMove.y) > 0.9;
-      const speed = (running ? SPEC.runSpeed : SPEC.walkSpeed) * 0.88 * Math.min(mag, 1);
+      const slowFactor = elapsed < playerCombat.slowUntil ? 0.55 : 1;
+      const speed = (running ? SPEC.runSpeed : SPEC.walkSpeed) * 0.88 * Math.min(mag, 1) * slowFactor;
       const sx = mx / mag, sz = mz / mag;
       const dx = (Math.cos(player.yaw) * sx - Math.sin(player.yaw) * sz) * speed * dt;
       const dz = (-Math.sin(player.yaw) * sx - Math.cos(player.yaw) * sz) * speed * dt;
@@ -4438,6 +4912,7 @@ export async function startLabyrinth() {
     }
 
     updateBoss(dt);
+    updateBossCombat(dt);
     updateMazeInteractables(dt);
     const distToReturnTp = Math.hypot(player.x - mzTpX, player.z - mzTpZ);
     returnTeleportCircle.update(dt, elapsed, distToReturnTp, isTeleportTransitionActive());
@@ -4456,7 +4931,8 @@ export async function startLabyrinth() {
       }
     }
 
-    jump.step(dt);
+    const landedNow = jump.step(dt);
+    if (landedNow) checkMinionStomp();
     const bob = mag > 0.05 && jump.grounded ? Math.sin(elapsed * 9.2) * 0.028 : 0;
     const floorY = floorHeightAt(player.x, player.z);
     camera.position.set(player.x, floorY + SPEC.eyeHeight + bob + jump.y, player.z);
@@ -4557,6 +5033,19 @@ export async function startLabyrinth() {
     tryJump: () => jump.tryJump(),
     releasePointerLook: () => pointerLook.release(),
     get boss() { return { state: boss.state, hp: boss.hp, maxHp: boss.maxHp, rewardGranted: boss.rewardGranted }; },
+    get playerHp() { return Math.max(0, Math.ceil(playerCombat.hp)); },
+    get playerMaxHp() { return PLAYER_MAX_HP; },
+    get bossDeaths() { return playerCombat.deaths; },
+    get bossCombat() {
+      return {
+        seg: bossSegRemaining(boss.hp),
+        spray: spray.phase,
+        slam: slam.phase,
+        minions: minions.length,
+        contaminated: playerCombat.contaminated > 0,
+        slowed: elapsed < playerCombat.slowUntil,
+      };
+    },
     get inBossRoom() { return isInBossRoom(player.x, player.z); },
     get membraneState() { return membraneDoor.state; },
     get inventory() { return Object.fromEntries(inventory); },

@@ -124,7 +124,12 @@ export function loadBossState(maxHp = 3) {
     const obj = JSON.parse(raw);
     if (!obj || typeof obj !== 'object') return fallback;
     const rawHp = Math.floor(Number(obj.hp));
-    const hp = Number.isFinite(rawHp) ? Math.max(0, Math.min(maxHp, rawHp)) : maxHp;
+    // v1 saves stored HP as segment counts (0..3 of 3). Rescale legacy values
+    // onto the v2 numeric scale (1200) so an old mid-fight save is not read as
+    // a nearly-dead boss.
+    const isLegacySegments = obj.v !== 2 && maxHp > 3 && rawHp >= 0 && rawHp <= 3;
+    const scaledHp = isLegacySegments ? Math.round((rawHp / 3) * maxHp) : rawHp;
+    const hp = Number.isFinite(scaledHp) ? Math.max(0, Math.min(maxHp, scaledHp)) : maxHp;
     let state = typeof obj.state === 'string' ? obj.state : 'inactive';
     if (hp === 0 || state === 'done') {
       return {
@@ -151,6 +156,7 @@ export function saveBossState(boss) {
   if (!st || !boss) return;
   try {
     const payload = {
+      v: 2,
       hp: Math.max(0, Math.floor(Number(boss.hp) || 0)),
       state: boss.state === 'done' ? 'done' : (boss.state === 'active' || boss.state === 'paused' ? 'paused' : 'inactive'),
       rewardGranted: Boolean(boss.rewardGranted),
@@ -470,9 +476,9 @@ export function getQuestStages(progress, ctx = {}) {
   } else if (!labEntered && !raidPrep) {
     main03Hint = '先進入迷宮並備足培養抑制劑，再展開深巢攻略。';
   } else if (!raidPrep) {
-    main03Hint = `找維奧拉或哈根確認攻略備料（需抑制劑>=3瓶且已進迷宮；目前 ${inhibitorCount} 瓶），或直接深入擊敗菌母。`;
+    main03Hint = `找維奧拉或哈根確認攻略備料（需抑制劑>=7瓶且已進迷宮；目前 ${inhibitorCount} 瓶），或直接深入擊敗菌母。`;
   } else {
-    main03Hint = '循五色菌光穿過菌膜門，以培養抑制劑擊敗菌母。';
+    main03Hint = '穿過菌膜門，以培養抑制劑擊敗菌母。';
   }
 
   return [
@@ -548,10 +554,10 @@ export function getCurrentGoalSummary(progress, ctx = {}) {
     if (inhibitorCount <= 0) {
       return '備妥「培養抑制劑」再深入攻略菌母（南側傳送陣可回挖掘場）。';
     }
-    if (!raidPrep && inhibitorCount < 3) {
-      return `循五色菌光深入菌母之室（目前抑制劑 ${inhibitorCount} 瓶，可先回城補充或直接挑戰）。`;
+    if (!raidPrep && inhibitorCount < 7) {
+      return `深入菌母之室（目前抑制劑 ${inhibitorCount} 瓶，可先回城補充或直接挑戰）。`;
     }
-    return '循五色菌光穿過菌膜門，以培養抑制劑擊敗菌母。';
+    return '穿過菌膜門，以培養抑制劑擊敗菌母。';
   }
 
   if (!cultured) {
@@ -565,7 +571,7 @@ export function getCurrentGoalSummary(progress, ctx = {}) {
     return '啟動遠北挖掘場深處的傳送陣，進入迷宮推進。';
   }
   if (!raidPrep) {
-    return `備足 3 瓶抑制劑找維奧拉／哈根確認（目前 ${inhibitorCount} 瓶），或進迷宮攻略菌母。`;
+    return `備足 7 瓶抑制劑找維奧拉／哈根確認（目前 ${inhibitorCount} 瓶），或進迷宮攻略菌母。`;
   }
-  return '經遠北挖掘場傳送陣進入迷宮，循五色菌光擊敗菌母。';
+  return '經遠北挖掘場傳送陣進入迷宮，擊敗菌母。';
 }

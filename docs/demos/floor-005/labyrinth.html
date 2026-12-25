@@ -368,21 +368,55 @@
     font-variant-numeric: tabular-nums;
   }
   #boss-hud .boss-bar {
-    position: relative; height: 8px; border-radius: 4px; overflow: hidden;
+    position: relative; height: 15px; border-radius: 4px; overflow: hidden;
     background: rgba(210, 226, 222, 0.16);
-    border: 1px solid rgba(255, 160, 60, 0.34);
+    border: 1px solid rgba(255, 160, 60, 0.42);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
   }
   #boss-hud .boss-bar i {
     display: block; height: 100%; width: 100%;
-    background: linear-gradient(90deg, #ff6a2a, #ffa03c);
+    background: linear-gradient(90deg, #ffb52e, #ffd23c);
     transition: width 0.35s ease, background 0.35s ease;
   }
   #boss-hud .boss-bar .boss-seg {
-    position: absolute; top: 0; bottom: 0; width: 1px;
-    background: rgba(12, 20, 22, 0.72); pointer-events: none;
+    position: absolute; top: 0; bottom: 0; width: 2px;
+    background: rgba(12, 20, 22, 0.78); pointer-events: none;
   }
-  #boss-hud .boss-bar .boss-seg:nth-of-type(1) { left: 33.333%; }
-  #boss-hud .boss-bar .boss-seg:nth-of-type(2) { left: 66.666%; }
+  #boss-hud .boss-bar .boss-seg:nth-of-type(1) { left: 25%; }
+  #boss-hud .boss-bar .boss-seg:nth-of-type(2) { left: 50%; }
+  #boss-hud .boss-bar .boss-seg:nth-of-type(3) { left: 75%; }
+  #boss-hud .player-hp-row {
+    display: flex; align-items: center; gap: 7px; margin-top: 7px;
+    font-size: 11px; color: #bfeee2; letter-spacing: 0.04em;
+  }
+  #boss-hud .player-hp-row .player-bar {
+    position: relative; flex: 1 1 auto; height: 8px; border-radius: 4px; overflow: hidden;
+    background: rgba(210, 226, 222, 0.16);
+    border: 1px solid rgba(94, 234, 212, 0.38);
+  }
+  #boss-hud .player-hp-row .player-bar i {
+    display: block; height: 100%; width: 100%;
+    background: linear-gradient(90deg, #1fbfa8, #5eead4);
+    transition: width 0.2s ease, background 0.2s ease;
+  }
+  #boss-hud .player-hp-row .player-bar i.low {
+    background: linear-gradient(90deg, #e04422, #ff8c38);
+  }
+  #boss-hud .player-hp-text {
+    flex: 0 0 auto; font-weight: 600; color: #5eead4; font-variant-numeric: tabular-nums;
+  }
+  #damage-flash, #spore-haze, #death-fade {
+    position: fixed; inset: 0; pointer-events: none; opacity: 0;
+  }
+  #damage-flash {
+    z-index: 30;
+    background: radial-gradient(ellipse at center, rgba(255, 40, 20, 0) 42%, rgba(255, 40, 20, 0.55) 100%);
+  }
+  #spore-haze {
+    z-index: 29;
+    background: radial-gradient(ellipse at center, rgba(120, 220, 160, 0.05) 30%, rgba(64, 160, 96, 0.42) 100%);
+  }
+  #death-fade { z-index: 40; background: #04070a; }
   #boss-hud .boss-phase {
     margin-top: 4px; font-size: 11.5px; color: var(--dim);
     display: flex; justify-content: space-between; gap: 8px;
@@ -1167,7 +1201,7 @@
     <div class="row"><span class="k">塔鐘（JST）</span><span id="hud-sky">--:--</span></div>
     <div class="row"><span class="k">背景音樂</span><span id="hud-bgm">待點擊啟動</span></div>
     <div class="hud-summary">
-      <div class="row hud-summary-row"><span class="k">目前目標</span><span id="hud-goal-summary">循五色菌光穿過菌膜門，以培養抑制劑擊敗菌母。</span></div>
+      <div class="row hud-summary-row"><span class="k">目前目標</span><span id="hud-goal-summary">穿過菌膜門，以培養抑制劑擊敗菌母。</span></div>
       <div class="row hud-summary-row hud-ops-row"><span class="k">操作摘要</span><span id="hud-ops-summary">左拖移動・右拖視角・靠近互動・左下選單</span></div>
     </div>
   </div>
@@ -1177,15 +1211,25 @@
   </div>
 </div>
 
+<div id="spore-haze" aria-hidden="true"></div>
+<div id="damage-flash" aria-hidden="true"></div>
+<div id="death-fade" aria-hidden="true"></div>
+
 <div id="boss-hud" class="panel" hidden role="region" aria-label="Boss 遭遇狀態" aria-live="polite">
   <div class="boss-head">
     <span class="boss-name">菌母・米塞莉亞</span>
-    <span id="boss-hp-text" class="boss-hp-text">HP 3/3</span>
+    <span id="boss-hp-text" class="boss-hp-text">HP 1200/1200</span>
   </div>
-  <div class="boss-bar" id="boss-hp-track" role="progressbar" aria-label="菌母・米塞莉亞 生命值" aria-valuemin="0" aria-valuemax="3" aria-valuenow="3">
+  <div class="boss-bar" id="boss-hp-track" role="progressbar" aria-label="菌母・米塞莉亞 生命值" aria-valuemin="0" aria-valuemax="1200" aria-valuenow="1200">
     <i id="boss-hp-bar"></i>
     <span class="boss-seg" aria-hidden="true"></span>
     <span class="boss-seg" aria-hidden="true"></span>
+    <span class="boss-seg" aria-hidden="true"></span>
+  </div>
+  <div class="player-hp-row" id="player-hp-row">
+    <span>玩家 HP</span>
+    <div class="player-bar" role="progressbar" aria-label="玩家生命值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="player-hp-track"><i id="player-hp-bar"></i></div>
+    <span id="player-hp-text" class="player-hp-text">100</span>
   </div>
   <div id="boss-phase" class="boss-phase">呼吸週期・觀察站位</div>
 </div>
@@ -1224,7 +1268,7 @@
     </div>
     <div class="portrait-guide-goal-box">
       <div class="portrait-guide-goal-label">目前目標</div>
-      <div id="portrait-guide-goal">循五色菌光穿過菌膜門，以培養抑制劑擊敗菌母。</div>
+      <div id="portrait-guide-goal">穿過菌膜門，以培養抑制劑擊敗菌母。</div>
     </div>
     <div class="portrait-guide-foot">
       <span class="portrait-guide-note">之後可由選單或展開左上 HUD 查看</span>
@@ -1273,7 +1317,7 @@
 <div id="help" class="panel">
   WASD／方向鍵移動・Shift 加快・E 互動・Space 跳躍・點擊畫面鎖定滑鼠環顧（ESC 釋放）<br>
   手機：左半邊拖曳移動、右半邊拖曳轉視角、右下跳躍鈕跳躍<br>
-  循五色菌光（青→藍→紫→緋→琥珀）深入菌母之室；南側回程傳送陣可返回遺跡挖掘場。
+  深入巢道前往菌母之室；南側回程傳送陣可返回遺跡挖掘場。
 </div>
 
 <div id="stick"><i></i></div>
