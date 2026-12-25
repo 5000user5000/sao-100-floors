@@ -121,6 +121,19 @@ test('names that break on some systems are refused; style is only a hint', t => 
   assert.deepEqual(nameHints(['models/tide-guard-phase2-low.glb', 'models/cable_cage_old.glb', 'textures/renewal.webp']), []);
 });
 
+test('a second asset with the same name does not replace someone else\'s', t => {
+  const folder = floor(t), castle = 'models/castle.glb', write = text => writeFileSync(join(folder, castle), text);
+  const add = options => addFiles(folder, [castle], { ...info, author: '甲', ...options }).files[castle];
+  write('first');
+  add();
+  write('first, improved');
+  const { sha256 } = add();
+  write('another castle');
+  assert.throws(() => add({ author: '乙' }), /已登記，作者是 甲/);
+  assert.equal(JSON.parse(readFileSync(join(folder, NAME), 'utf8')).files[castle].sha256, sha256);
+  assert.equal(add({ author: '甲、乙', replace: true }).author, '甲、乙');
+});
+
 test('--fetch restores missing files, never overwrites, waits when limited, and leaves nothing half written', async t => {
   const folder = floor(t);
   addFiles(folder, ['models/a.glb', 'models/b.glb'], info);

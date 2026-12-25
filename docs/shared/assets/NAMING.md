@@ -66,11 +66,27 @@ const borrowed = createAssets({ base: new URL('../floor-015/', import.meta.url),
 - 等級：`low` 低面數，`1k`、`2k` 貼圖大小。
 - **搬移舊檔一律保留原檔名**，不套用以上寫法。
 
+## 同名怎麼辦
+
+以「城堡」為例：
+
+|情況|做法|例子|
+|---|---|---|
+|不同樓層各有一座|不必改名，樓層資料夾已經分開，檔名也不必寫樓層編號|`floor-010/models/castle.glb`、`floor-090/models/castle.glb`|
+|同一層有兩座不同的|用地名、場景或外觀區分，不寫 `castle2`|`castle-harbor.glb`、`castle-ruins.glb`|
+|同一座的不同狀態或部件|同一個名稱開頭，後面接差別|`castle-harbor-night.glb`、`castle-harbor-gate.glb`|
+|可以互換的零件|用兩位數編號|`rock-01.glb`、`rock-02.glb`|
+|放在 `shared/`|一定要寫出風格或用途，不能只寫 `castle`|`castle-gothic.glb`、`castle-samurai.glb`|
+|內容其實一樣|不重複上傳，借用原本那一份|見「放哪裡」|
+
+搜尋「城堡」會列出檔名含 `castle`、`citadel`、`fortress` 的素材，每一筆都標明樓層與路徑。檔名看不出來的，靠清單裡的 `--note` 才找得到。
+
 ## 工具會檢查的事
 
 |情況|結果|
 |---|---|
 |中文、空格或特殊符號；只差大小寫的兩個檔名；路徑超過 160 字元|`--add` 與 CI 擋下，因為部分系統會打不開或互相覆蓋|
+|同一個路徑已登記在別的作者名下，內容又不同|`--add` 停下，避免蓋掉別人的素材。確定是更新同一個素材才加 `--replace`|
 |大寫、`v2`、`final` 等字樣|`--add` 提醒，不擋|
 
 ## 不適合放進來的

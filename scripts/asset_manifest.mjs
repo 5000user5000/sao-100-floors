@@ -7,6 +7,7 @@
 //     --license CC-BY-4.0 --author "名字" [--note "中文說明，供素材索引搜尋"] models/a.glb textures/b.webp
 //
 // --add 讀磁碟上的檔案算大小與 SHA-256，寫進該資料夾的清單；不上傳，也不刪除原檔。只更新列出的檔案，其他檔案的版本不變。
+// 同一個路徑已登記在別的作者名下、內容又不同時會停下，避免同名的新素材蓋掉別人的。確定是更新才加 --replace。
 // --check 也會連到第一個鏡像，確認每個 revision 都在資產倉的 main 上、檔案真的在那個 commit，而且 SHA-256 一致。連不上時只提醒。
 // --fetch 把清單裡缺少的檔案抓回本機，供離線遊玩。已存在的檔案一律不覆蓋。
 // 資產倉的路徑 = 主倉的路徑去掉 docs/demos/ 或 docs/，例如 docs/shared/models/ 對應 shared/models/。
@@ -140,11 +141,19 @@ export async function fetchFiles(folder, mirrors = ASSET_BASE_URL, fetch = globa
   return result;
 }
 
-export function addFiles(folder, paths, { revision, license, author, note }) {
+export function addFiles(folder, paths, { revision, license, author, note, replace = false }) {
   const target = join(folder, NAME);
   const manifest = existsSync(target) ? JSON.parse(readFileSync(target, 'utf8'))
     : { schema_version: 1, prefix: prefixOf(folder), files: {} };
-  for (const path of paths) manifest.files[path] = { ...manifest.files[path], revision, ...digest(join(folder, path)), license, author, ...(note && { note }) };
+  const digests = new Map(paths.map(path => [path, digest(join(folder, path))]));
+  const taken = replace ? [] : paths.filter(path => {
+    const old = Object.hasOwn(manifest.files, path) && manifest.files[path];
+    return old && old.author !== author && !matches(old, digests.get(path));
+  });
+  if (taken.length) {
+    throw new Error(`${taken.map(path => `${path}：已登記，作者是 ${manifest.files[path].author}`).join('\n')}\n如果是另一個素材，請換一個能區分的名字；如果是更新同一個素材，請加 --replace`);
+  }
+  for (const path of paths) manifest.files[path] = { ...manifest.files[path], revision, ...digests.get(path), license, author, ...(note && { note }) };
   manifest.files = Object.fromEntries(Object.entries(manifest.files).sort(([a], [b]) => (a < b ? -1 : 1)));
   const problems = manifestProblems(manifest);
   if (!problems.length) problems.push(...nameProblems(manifest));
@@ -159,7 +168,7 @@ export const findManifests = root => readdirSync(root, { recursive: true })
 async function main() {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-    check: { type: 'boolean' }, fetch: { type: 'string' }, add: { type: 'string' }, revision: { type: 'string' }, license: { type: 'string' }, author: { type: 'string' }, note: { type: 'string' },
+    check: { type: 'boolean' }, fetch: { type: 'string' }, add: { type: 'string' }, revision: { type: 'string' }, license: { type: 'string' }, author: { type: 'string' }, note: { type: 'string' }, replace: { type: 'boolean' },
   } });
   if (values.add) {
     if (!positionals.length) throw new Error('請列出要加入的檔案（相對該資料夾）');

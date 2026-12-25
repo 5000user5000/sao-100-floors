@@ -64,7 +64,8 @@ test('formats nobody has used yet still show up, code does not', t => {
 test('search accepts Chinese for English file names and combines words and filters', () => {
   const items = [{ path: 'floor-001/models/stone_bridge.glb', kind: 'model' }, { path: 'floor-002/bridge.webp', kind: 'image', author: 'a', license: 'b' }, { path: 'floor-002/crab.glb', kind: 'model' }];
   assert.deepEqual(paths(searchAssets(items, { query: '桥' })), [items[0].path, items[1].path]);
-  assert.deepEqual(paths(searchAssets(items, { query: '石 橋' })), [items[0].path]);
+  for (const query of ['石 橋', '石橋', '石桥']) assert.deepEqual(paths(searchAssets(items, { query })), [items[0].path]);
+  assert.deepEqual(paths(searchAssets([{ path: 'floor-010/models/castle.glb' }, { path: 'floor-090/models/castle.glb' }], { query: '城堡' })).length, 2);
   assert.deepEqual(paths(searchAssets(items, { query: 'CRAB', area: 'floor-002' })), [items[2].path]);
   assert.deepEqual(paths(searchAssets(items, { missing: true, kind: 'model' })), [items[0].path, items[2].path]);
   assert.equal(searchAssets(items, { query: '沒有這個' }).length, 0);
