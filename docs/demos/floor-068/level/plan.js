@@ -69,7 +69,7 @@ export function createPlan() {
       }
       const t = o.t ?? 0.6;
       for (const [p, q, r, s] of pieces) {
-        if (o.walk !== false) stand((p + r) / 2, (q + s) / 2, (r - p) / 2, (s - q) / 2, 0, y, y, t);
+        if (o.walk !== false) stand((p + r) / 2, (q + s) / 2, (r - p) / 2, (s - q) / 2, 0, y, y, t, { material: m });
         if (o.draw !== false) part('slab', { r: [p, q, r, s], y, t, m, c: o.c, side: o.side, round: o.round && o.round[0] > p && o.round[0] < r && o.round[1] > q && o.round[1] < s ? o.round : undefined, wet: o.wet, ash: o.ash, flood: o.flood });
       }
       return b;
@@ -87,7 +87,7 @@ export function createPlan() {
     // From one point to another, `w` wide. Stairs are drawn as steps and walked as a slope.
     ramp(a, z, w, m, o = {}) {
       const dx = z[0] - a[0], dz = z[2] - a[2], run = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
-      stand((a[0] + z[0]) / 2, (a[2] + z[2]) / 2, w / 2, run / 2 + 0.02, yaw, a[1], z[1], o.t ?? 0.5);
+      stand((a[0] + z[0]) / 2, (a[2] + z[2]) / 2, w / 2, run / 2 + 0.02, yaw, a[1], z[1], o.t ?? 0.5, { material: m });
       // Drawn as solid stone down to `solid`, so nobody walks in under the steps from the side either.
       if (o.solid != null) for (let i = 0, n = Math.ceil(run); i < n; i++) {
         const k = (i + 0.5) / n, top = Math.min(mix(a[1], z[1], i / n), mix(a[1], z[1], (i + 1) / n)) - 0.02;
@@ -101,7 +101,7 @@ export function createPlan() {
     // A ring or part of one, such as the floor of a round tower. `r0` = 0 fills it.
     ring(x, z, r0, r1, y, m, o = {}) {
       const a0 = o.a0 ?? 0, a1 = o.a1 ?? TAU;
-      add('floors', { x, z, r0, r1, a0, a1, y0: y, y1: o.y1 ?? y, t: o.t ?? 0.5, tag });
+      add('floors', { x, z, r0, r1, a0, a1, y0: y, y1: o.y1 ?? y, t: o.t ?? 0.5, tag, material: m });
       if (o.draw !== false) part('ring', { x, z, r0, r1, a0, a1, y0: y, y1: o.y1 ?? y, t: o.t ?? 0.5, m, c: o.c, steps: o.steps, ash: o.ash });
       return b;
     },

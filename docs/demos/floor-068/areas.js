@@ -1,5 +1,6 @@
 // What each quarter is like: its air, what is drawn from there, what is wet, what is underfoot · MIT · AI-assisted · @5000user5000
 import { city } from './level/index.js';
+import { skylight } from './level/south.js';
 
 const place = (air, show, o = {}) => ({ air, show, mirror: null, echo: 0.13, step: 'snow', ...o });
 export const quarters = {
@@ -8,7 +9,7 @@ export const quarters = {
   foundling: place('open', 'open'),
   ridge: place('high', 'open'),
   tower: place('house', 'open', { echo: 0.4, step: 'stone' }),
-  lanes: place('old', 'open', { mirror: -3 }),
+  lanes: place('old', 'open', { mirror: -3, step: 'stone' }),
   yard: place('old', 'open', { step: 'ash' }),
   conduit: place('dark', 'deep', { mirror: -18, echo: 0.62, step: 'water', dark: true }),
   chapel: place('under', 'deep', { mirror: -18, echo: 0.62, step: 'water' }),
@@ -59,6 +60,15 @@ export function lookAt(id, { x, y, z }) {
   const base = quarters[id] ?? quarters.hearth;
   for (const room of rooms) if (inside(room, x, y, z)) return { ...base, ...room.look };
   return base;
+}
+
+export function stepAt(id, pos, floor) {
+  // The pavement and the glass share a walkable plane. Include the raised stone rim.
+  if (id === 'square' && Math.abs(pos.y) < 0.3 &&
+      Math.hypot(pos.x - skylight.x, pos.z - skylight.z) <= skylight.rim) return 'glass';
+  if (floor?.material === 'plank' || floor?.material === 'timber') return 'wood';
+  if (floor?.material === 'metal') return 'metal';
+  return lookAt(id, pos).step;
 }
 
 // Places to rest. `stand` is where you sit, `turn` which way you look: always at somewhere you have not been yet.

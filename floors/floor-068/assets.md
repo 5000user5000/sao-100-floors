@@ -51,4 +51,9 @@ human_reviewed: false
 
 ## 音樂與音效
 
-十首樂譜為本層原創，AI 協助作曲，尚未經真人審聽。音效由程式即時合成，沒有錄音檔。
+十首樂譜為本層原創，AI 協助作曲。樂譜及音效均待真人審聽。詳見[聲景規格](./audio.md)。
+
+| 檔案 | 來源與處理 | 授權與審查 |
+| --- | --- | --- |
+| [foley.ogg](../../docs/demos/floor-068/foley.ogg) | 以 OpenAI Sound 為本層生成六組擬音，剪成 61 段，調整音量與淡化後編為單聲道 32 kHz Ogg Vorbis，約 445 KiB。包含兵器、腳步、絞盤、銅鐘、柴火、水滴與繩索等聲音。 | 本層原創內容擬依 CC BY-SA 4.0 提交，待作者確認。 |
+| [footstep-snow-ice-01 至 03](../../docs/demos/floor-001/audio/sfx/global/manifest.json) | 以相對路徑直接引用 @waterdolphinkiller 的[全塔共用腳步音效](../../audio/sfx/README.md)，用作積灰表面的碎冰聲。 | CC BY-SA 4.0 |

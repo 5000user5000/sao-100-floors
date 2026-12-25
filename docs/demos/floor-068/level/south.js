@@ -3,6 +3,7 @@ import { gantry } from './works.js';
 import { throat, house, buttress, pinnacle, tower, spire, lampPost, lanternAt, wallLamp, candles, brazier, pedestal, arcade, banner, run, tone, seeded, TAU, sin, cos, PI, mix, hypot, atan2 } from './shapes.js';
 
 export const HUB = 6;
+export const skylight = { x: 0, z: -2, rim: 7.1 };
 
 // Everyone who knelt down to wait. Two of them are not going to stay.
 export const crowd = (() => {
@@ -33,8 +34,8 @@ function plaza(b) {
   b.zone('square', { name: ['彩窗廣場', 'Plaza of Glass'], r: [-24, -26, 24, 22], y: [-1, 5.5] });
   const cage = [-21.42, -22.42, -17.38, -18.38]; b.floor([-24, -26, 24, 22], 0, 'cobble', { round: [0, -2, 6.9], wet: 1, t: 1, side: 'brick', cuts: [cage] }); throat(b, cage, 0, 9);
   // The great window in the floor, its ring of dressed stone, and the bands that lead to it.
-  b.ring(0, -2, 6.1, 7.1, 0.05, 'ashlar', { c: tone.bone, t: 0.4 });
-  b.ring(0, -2, 0, 6.12, 0, 'glass', { draw: false });
+  b.ring(skylight.x, skylight.z, 6.1, skylight.rim, 0.05, 'ashlar', { c: tone.bone, t: 0.4 });
+  b.ring(skylight.x, skylight.z, 0, 6.12, 0, 'glass', { draw: false });
   // Exposed courses of roof slate disappear beneath the drifts. Keep the bridge approach clear.
   for (const [x, z, yaw] of [[-5.6, 3.8, -0.78], [6.8, 2, 1.04]]) {
     for (let i = 0; i < 3; i++) for (let j = -3; j <= 3; j++) {

@@ -1,5 +1,6 @@
-// Original procedural soundscape · MIT · AI-assisted · @5000user5000
+// Dolvarren soundscape · MIT · AI-assisted · @5000user5000
 import { createScorePlayer } from '../../shared/audio/synth/score-player.mjs';
+import { loadFoley } from './foley.js';
 
 const titles = ['hearth', 'lullaby', 'waltz', 'deep', 'heights', 'duel', 'mourner-1', 'mourner-2', 'mourner-3', 'dawn'];
 // What is playing where nobody is fighting. The nursery and the moon share one tune.
@@ -8,16 +9,27 @@ const themes = { court: 'deep', hearth: 'hearth', foundling: 'lullaby', moon: 'l
 const soft = { hearth: 0.55, lullaby: 0.42, waltz: 0.4, deep: 0.6, heights: 0.6 };
 const { random, sin, min, max, hypot } = Math;
 
-export function soundscape() {
+export function soundscape({ sampled = true } = {}) {
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  let activated = false;
   let context, wind, air, score, filter, buffer, master, room, songs, out, side;
   let level = { effects: 1, ambient: 1 }, muted = false, wanted = null, playing = null, theme = null, held = 0;
   let nextDrop = 0, nextCrackle = 0, nextCall = 20, nextTick = 0, nextGust = 6, nextLife = 9, beat = 0;
   const scores = {}, ear = { x: 0, y: 0, z: 0, yaw: 0 };
-  const loaded = Promise.all(titles.map(id => fetch(new URL('./music/' + id + '.json', import.meta.url)).then(r => r.json()).then(s => { scores[id] = s; })))
-    .catch(error => console.warn('Floor 068: music unavailable', error));
+  const loaded = Promise.all(titles.map(id => fetch(new URL('./music/' + id + '.json', import.meta.url), { signal }).then(r => r.json()).then(s => { scores[id] = s; })))
+    .catch(error => { if (!signal.aborted) console.warn('Floor 068: music unavailable', error); });
+
+  function focus() {
+    if (!activated || signal.aborted) return;
+    if (muted || document.hidden) context?.suspend();
+    else start();
+  }
+  document.addEventListener('visibilitychange', focus, { signal });
 
   function start() {
-    if (muted || !window.AudioContext) return;
+    activated = true;
+    if (signal.aborted || muted || document.hidden || !window.AudioContext) return;
     if (!context) {
       context = new AudioContext(); const { sampleRate } = context;
       buffer = context.createBuffer(1, sampleRate * 4, sampleRate); const data = buffer.getChannelData(0);
@@ -32,11 +44,15 @@ export function soundscape() {
       const noise = context.createBufferSource(); noise.buffer = buffer; noise.loop = true;
       wind = context.createGain(); wind.gain.value = 0.06; filter = context.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 490; side = context.createStereoPanner();
       noise.connect(filter).connect(wind).connect(side).connect(air); noise.start();
-      loaded.then(() => { songs = createScorePlayer(() => muted ? null : context, scores, { out: () => score }); });
+      loaded.then(() => { if (!signal.aborted) songs = createScorePlayer(() => muted ? null : context, scores, { out: () => score }); });
+      // Keep cues synchronous even on a cold cache. Only switch once the entire bank decodes.
+      if (sampled) loadFoley(context, ambient => ready() ? (ambient ? air : out) : null, signal)
+        .then(effects => { if (!signal.aborted) Object.assign(sounds, effects); })
+        .catch(error => { if (!signal.aborted) console.warn('Floor 068: using synthesized effects', error); });
     }
     if (context.state === 'suspended') context.resume();
   }
-  const ready = () => context && !muted;
+  const ready = () => context && !muted && !document.hidden && !signal.aborted;
   function balance() { if (context) for (const [node, k] of [[master, level.effects], [score, level.ambient], [air, level.ambient]]) node.gain.setTargetAtTime(0.95 * k, context.currentTime, 0.05); }
   function tone(hz, volume, tail, delay = 0, type = 'sine', to = 0) {
     if (!ready() || volume < 0.0005) return;
@@ -75,7 +91,7 @@ export function soundscape() {
   const metal = (volume, base = 1) => { for (const [hz, tail] of [[1870, 0.5], [2790, 0.42], [4130, 0.3], [5480, 0.2]]) tone(hz * base * (0.97 + random() * 0.06), volume, tail); };
   const thud = (k = 1) => { tone(92, 0.34 * k, 0.42, 0, 'sine', 34); rustle(340, 0.3 * k, 0.32, 0, 80, 0.8, 0.005); };
 
-  const sounds = {
+  const fallback = {
     tone, rustle, thud,
     // The three great bells, and the small one in your hand.
     bell(which, k = 1) { strike({ birth: 220, rest: 146.83, hour: 98 }[which] ?? 146.83, 0.13 * k, { birth: 6, rest: 9, hour: 11 }[which] ?? 6); },
@@ -130,7 +146,14 @@ export function soundscape() {
       else if (kind === 'water') { rustle(1150 + random() * 500, 0.07, 0.14, 0, 480, 1.2, 0.01); tone(420 + random() * 160, 0.018, 0.12, 0.03, 'sine', 260); }
       else { tone(150 + random() * 30, 0.04, 0.07, 0, 'triangle', 80); rustle(1500, 0.026, 0.06, 0, 600, 1, 0.004); }
     },
+    embers(k) { rustle(1300, 0.05 * k, 0.21); rustle(2700, 0.026 * k, 0.09, 0.093); },
+    drop(k) { const pitch = 620 + random() * 160; tone(pitch, 0.022 * k, 0.23); tone(pitch * 1.46, 0.01 * k, 0.32, 0.04); },
+    tick(beat) { tone(beat ? 940 : 760, 0.03, 0.05, 0, 'square', 500); tone(70, 0.06, 0.12); },
+    table() { for (let i = 0; i < 2 + random() * 3; i++) tone(2900 + random() * 1400, 0.012, 0.3, i * 0.14 + random() * 0.1); },
+    distant(near) { strike(near ? 110 : 73.4, near ? 0.05 : 0.02, 7); },
+    rope() {},
   };
+  const sounds = { ...fallback };
   const wetness = { chapel: 1, conduit: 1, names: 0.7, registry: 0.4, watch: 0.3, edge: 0.5 };
 
   return Object.assign(sounds, {
@@ -156,21 +179,21 @@ export function soundscape() {
       filter.frequency.setTargetAtTime(danger ? 136 : (indoors ? 230 : high ? 760 : 460 + min(20, max(-8, height)) * 14) + sin(time * 0.31) * 120 + sin(time * 0.87) * 60, now, 0.4);
       wind.gain.setTargetAtTime((dawn ? 0.03 : boss ? 0.025 : indoors ? 0.04 : high ? 0.15 : 0.075) * (1 + 0.45 * sin(time * 0.23)), now, 0.6); side.pan.setTargetAtTime(sin(time * 0.17) * 0.4, now, 1);
       room.gain.setTargetAtTime(echo ?? 0.13, now, 0.5);
-      if (fire < 13 && time >= nextCrackle) { const k = 1 - fire / 13; rustle(1300, 0.05 * k, 0.21); rustle(2700, 0.026 * k, 0.09, 0.093); nextCrackle = time + 0.35 + random() * 1.4; }
-      const wet = wetness[quarter]; if (wet && !boss && time >= nextDrop) { const pitch = 620 + random() * 160; tone(pitch, 0.022 * wet, 0.23); tone(pitch * 1.46, 0.01 * wet, 0.32, 0.04); nextDrop = time + 1.9 + random() * 3.6; }
+      if (fire < 13 && time >= nextCrackle) { sounds.embers(1 - fire / 13); nextCrackle = time + 0.86 + random() * 0.65; }
+      const wet = wetness[quarter]; if (wet && !boss && time >= nextDrop) { sounds.drop(wet); nextDrop = time + 1.9 + random() * 3.6; }
       // Everything in the clock room keeps time but the clock.
-      if ((quarter === 'works' || quarter === 'crown') && time >= nextTick) { beat ^= 1; tone(beat ? 940 : 760, 0.03, 0.05, 0, 'square', 500); tone(70, 0.06, 0.12); nextTick = time + 1; }
+      if ((quarter === 'works' || quarter === 'crown') && time >= nextTick) { beat ^= 1; sounds.tick(beat); nextTick = time + 1; }
       if (high && time >= nextGust) { rustle(300, 0.24, 2.6, 0, 520, 0.7, 1.2); nextGust = time + 5 + random() * 8; }
       // Somebody in the next room is laying a table.
-      if (quarter === 'wardens' && !engaged && time >= nextLife) { for (let i = 0; i < 2 + random() * 3; i++) tone(2900 + random() * 1400, 0.012, 0.3, i * 0.14 + random() * 0.1); nextLife = time + 7 + random() * 10; }
+      if (quarter === 'wardens' && !engaged && time >= nextLife) { sounds.table(); nextLife = time + 7 + random() * 10; }
       // Far to the north, somebody is still counting.
       if (time >= nextCall && !boss && !talking) {
         if (dawn) { for (let i = 0; i < 3; i++) tone(2300 + random() * 900, 0.012, 0.12, i * 0.14, 'sine', 3300); nextCall = time + 5 + random() * 9; }
-        else { const near = quarter === 'watch' ? 1 : 0; strike(near ? 110 : 73.4, near ? 0.05 : 0.02, 7); nextCall = time + 26 + random() * 16; }
+        else { sounds.distant(quarter === 'watch'); nextCall = time + 26 + random() * 16; }
       }
     },
     // The shared settings give 0 to 100. Eighty is how the floor was mixed.
-    levels({ muted: off, effects, ambient }) { level = { effects: effects / 80, ambient: ambient / 80 }; balance(); if (off === muted) return; muted = off; if (muted) context?.suspend(); else if (context) start(); },
-    dispose() { context?.close(); },
+    levels({ muted: off, effects, ambient }) { level = { effects: effects / 80, ambient: ambient / 80 }; balance(); if (off === muted) return; muted = off; focus(); },
+    dispose() { lifetime.abort(); Object.assign(sounds, fallback); context?.close(); },
   });
 }

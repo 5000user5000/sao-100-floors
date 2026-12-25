@@ -8,7 +8,7 @@ import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js';
 import { createExploration } from '../../shared/exploration/exploration.js';
 import { openSave } from '../../shared/aincrad-save/save.js';
 import { city } from './level/index.js';
-import { quarterAt, lookAt, fires } from './areas.js';
+import { quarterAt, lookAt, stepAt, fires } from './areas.js';
 import { createStage } from './stage.js';
 import { raiseCity, views } from './quarry.js';
 import { createWalk } from './walk.js';
@@ -90,7 +90,7 @@ const [built, hero, rules, shared] = await Promise.all([
 
 // ── What everybody shares ────────────────────────────────────────────────────
 const events = new AbortController(), on = (target, name, handler, options) => target.addEventListener(name, handler, { signal: events.signal, ...options });
-const { mass } = hero, pos = mass.pos, walk = createWalk(city), audio = soundscape(), fx = effects(scene, camera, touch), feel = createFeel({ vibrate: browserVibrate(), reducedMotion: prefs.quiet });
+const { mass } = hero, pos = mass.pos, walk = createWalk(city), audio = soundscape({ sampled: !dev || params.get('foley') !== '0' }), fx = effects(scene, camera, touch), feel = createFeel({ vibrate: browserVibrate(), reducedMotion: prefs.quiet });
 let control, seat = null, gone = 0, using = null, drawn = 0, footstep = 0, dropped = null, quick = Object.keys(goods).find(id => goods[id].use && state.bag[id]) ?? null;
 const game = { T, state, prefs, dev, calm, touch, scene, camera, stage, renderer, city, built, hero, pos, walk, audio, fx, feel, hud, time: 0, quarter: 'hearth', busy: true, gait: null, safe: pos.clone(), save, record, stop, give, rest, lamp, place };
 Object.defineProperty(game, 'quick', { get: () => quick, set: v => { quick = v; } });
@@ -296,8 +296,10 @@ function tick(elapsed) {
     if (!mech.climb && !mech.riding && !eye.film?.passing) { const fall = walk.settle(mass, dt); if (fall) fight.land(fall); }
     if (pos.y < -62 && player.hp > 0) fight.suffer(9999);
     if (!mass.air && !mass.mover && !mech.climb && !mech.riding && player.hp > 0) game.safe.copy(pos);
-    footstep += speed * dt; if (footstep > (speed > 5 ? 1.5 : 1.05)) { footstep = 0; audio.step(lookAt(game.quarter, pos).step, speed > 5); }
-    if (!eye.film?.passing) place(); if (!eye.film) foes.update(dt); else boss.act(dt); trade.update(dt);
+    if (!eye.film?.passing) place();
+    footstep += speed * dt;
+    if (footstep > (speed > 5 ? 1.5 : 1.05)) { footstep = 0; audio.step(stepAt(game.quarter, pos, mass.on), speed > 5); }
+    if (!eye.film) foes.update(dt); else boss.act(dt); trade.update(dt);
   }
   const engaged = lockOn(); drawn = engaged ? 8 : drawn - dt; if (!mech.climb) hero.form(engaged || drawn > 0 || !lookAt(game.quarter, pos).haven ? 'combat' : 'relaxed');
   hero.walk(dt, speed, { falling: mass.air && mass.peak - pos.y > 0.5, climbing: mech.climb ? climbing ?? 0 : null, held: !!seat || !!mech.riding }); if (dt) fight.contact();

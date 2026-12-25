@@ -24,7 +24,7 @@ const held = {
 
 export function createMechanisms({ swings, walk, state, save, audio, fx, feel, say = () => {}, onDoor = () => {}, onRing = () => {}, onBridge = () => {}, onJolt = () => {} }) {
   let time = 0;
-  const far = new T.Vector3();
+  const far = new T.Vector3(), swing = new T.Vector3().fromArray(city.swings.swing);
   const heard = (x, y, z, reach = 34) => max(0, 1 - hypot(far.x - x, (far.y - y) * 1.2, far.z - z) / reach);
 
   // ── Doors ──────────────────────────────────────────────────────────────────
@@ -61,6 +61,7 @@ export function createMechanisms({ swings, walk, state, save, audio, fx, feel, s
   const lifts = city.lifts.map(l => {
     const [x, z] = l.at, y = l.stops[l.start], round = !!l.r, half = round ? l.r : min(...l.size) / 2;
     const plate = walk.mover(round ? { x, z, r: l.r, y, t: 0.3 } : { x, z, hx: l.size[0] / 2, hz: l.size[1] / 2, y, t: 0.3 });
+    plate.material = 'metal';
     return { id: l.id, name: l.name, needs: l.needs, stops: l.stops, speed: l.speed ?? 5, round, size: l.size, x, z, half, plate, radius: treadRadius(half), cap: swings['tread_' + l.id], body: swings['lift_' + l.id], fences: l.stops.map((_, i) => swings[fenceId({ id: l.id }, i)]),
       stop: l.start, from: l.start, k: 1, span: 1, stood: 0, armed: true, told: -Infinity, notch: 0, sunk: l.stops.map((_, i) => i === l.start ? 1 : 0), home: l.start };
   });
@@ -226,12 +227,16 @@ export function createMechanisms({ swings, walk, state, save, audio, fx, feel, s
       for (const d of doors.values()) if (d.k < d.goal) { d.k = min(1, d.k + dt / d.pace); if (d.k > 0.4) walk.gate(d.id, true); pose(d); if (d.k === 1 && d.style !== 'bones') audio.thud?.(d.style === 'great' ? 0.9 : 0.3); }
       moveLifts(dt, body); const landed = moveCar(dt, body); clockwork(dt);
       for (const b of Object.values(bells)) { b.age += dt; b.g.rotation.x = b.age < 14 ? sin(b.age * 2.5) * exp(-b.age * 0.32) * 0.42 * b.force : 0; }
+      // A short creak as the empty seat turns back at the top of its arc.
+      if (cos((time - dt) * 1.35) > 0 && cos(time * 1.35) <= 0 && heard(swing.x, swing.y, swing.z, 16)) {
+        audio.at?.(swing, 'rope');
+      }
       swings.swing.rotation.x = sin(time * 1.35) * (0.07 + 0.05 * sin(time * 0.23));
       if (bridge.falling) {
         bridge.age += dt; const a = bridge.age - 0.7;
         if (a > 0) {
           const drop = min(1, (a / 1.7) ** 2.4), after = a - 1.7; bridge.k = after < 0 ? drop : 1 - max(0, sin(after * 9)) * 0.05 * exp(-after * 4.5); setLeaf(bridge.k);
-          if (after >= 0 && !bridge.hit) { bridge.hit = 1; onBridge(); audio.thud?.(1.4); audio.slide?.(); feel?.emit('slam'); for (const x of [-3, 0, 3]) fx.shatter?.({ x, y: 0.2, z: span.gap }, 'ash', 60, 2); }
+          if (after >= 0 && !bridge.hit) { bridge.hit = 1; onBridge(); audio.thud?.(1.4); audio.slide?.('bridge'); feel?.emit('slam'); for (const x of [-3, 0, 3]) fx.shatter?.({ x, y: 0.2, z: span.gap }, 'ash', 60, 2); }
           if (after > 1.2) settle();
         }
       }
