@@ -5,7 +5,7 @@
 // def：
 //   id、kind（'safe' 或 'field'）、fight（有沒有空甲與花影）
 //   build({ env, ctx }) → stage { scene, limit(p), stand(x,z), ground(x,z), update(o), setBloom?(k), eye(E, p, lock), fog(p), petals(p), props?（揮劍會有反應的東西，見 props.mjs）, along?(p), hush?(p) }
-//   spawns { 名稱: { x, z, yaw } }、exits [{ id, test(p), to, spawn }]、place(p) → 地名、goal(p) → 離目的地幾公尺（或 null）
+//   spawns { 名稱: { x, z, yaw } }、exits [{ id, test(p), to, spawn }]、place(p) → 地名、goal(p) → [往哪裡, 還有幾公尺]（或 null）
 //   fresh?(g)：每次開始時改寫規則狀態（櫻花山在這裡放野獸）；stage.dark?(p) → 0–1，坑道裡把天光調暗
 //   music?(p, g, zone) → { id, mix, fade }：現在該放哪一首、每一層多大聲（audio/stage-music.mjs）
 //   actors?({ stage, env, scene, ctx }) → { update(dt, g, clock), event?(e), dispose?(), marks?(g)（小地圖上的人與對手）, hot?(g)（有沒有被盯上）, settle?(g)（轉移之後）}
@@ -21,6 +21,7 @@ import { createClash, between } from './clash.mjs';
 import { createFx } from './fx.mjs';
 import { createSkillFx } from './skill-fx.mjs';
 import { createProps } from './props.mjs';
+import { fill } from './prime.mjs';
 import { oathEvents } from '../ui/oath.mjs';
 import { createCull } from './cull.mjs';
 import { disposeTree } from './dispose.mjs';
@@ -398,7 +399,7 @@ export function createWalkZone(ctx, def) {
     const goal = def.goal?.(p) ?? null,
       sk = p.state === 'skill' ? CFG.skills[p.skill] : null;
     hud.update(real, {
-      where: def.place(p, t) + (goal ? '　' + goal : ''),
+      where: def.place(p, t) + (goal ? '　' + t('w.toward', { place: t(goal[0]), n: max(0, round(goal[1])) }) : ''),
       way: stage.along?.(p) ?? null,
       foe: lock || foe?.free ? actors.label(foe, G) : null,
       player: p, skill: sk,
@@ -538,6 +539,7 @@ export function createWalkZone(ctx, def) {
         if (S.act?.skip) S.act.hurry = true;
         if (!S.on || S.paused || S.act) return;
         if (k === 'switch') return say(t('w.alone'), t('w.aloneSub'), 1.6);
+        if (k === 'potion' || k === 'crystal') return say(t('w.noItem'), t('w.noItemSub'), 1.6);
         D.press(G, k, k === 'dodge' && D.locked(G) ? dodgeBy(steady.lag, a) : a);
       },
       release: k => D.release(G, k),
@@ -590,8 +592,10 @@ export function createWalkZone(ctx, def) {
           o.frustumCulled = false;
         }
       });
+      const empty = fill(root);
       renderer.compile(scene, camera);
       renderer.render(scene, camera);
+      empty();
       for (const o of off) o.visible = false;
       for (const o of cull) o.frustumCulled = true;
       view(0, 0);

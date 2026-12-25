@@ -260,13 +260,13 @@ export function materials({ env }) {
       map,
     );
   };
-  // 路面的薄冰映出往北流的極光
+  // 路面的薄冰映出往北流的極光。細的亮線（1.1）與整體（.42）是層主 2026-12-25 選的：原本 2.6 與 .55，有人實玩說眩光、看不清路
   const ice = (map, o = {}) =>
     emit(
       std('#ffffff', { map, roughness: 0.82, metalness: 0.15, envMap: env, envMapIntensity: 0.3, ...o }),
       `{ diffuseColor.rgb *= mix(.66, 1.2, n2(vW.xz * .13)); diffuseColor.rgb = mix(diffuseColor.rgb, ${GL.frost} * .5, smoothstep(.56, .78, n2(vW.xz * .42) * .6 + n2(vW.xz * 1.7) * .4) * .55); }
-    { float a = smoothstep(.4, .62, n2(vW.xz * vec2(.5, .3)) * .55 + n2(vW.xz * 1.9) * .3 + n2(vW.xz * 6.) * .15), q0 = vW.x + sin(vW.z * .08 + uT * .12) * .7, s = pow(n2(vec2(q0 * 1.3, vW.z * .045 - uT * .05)), 2.) * .9 + pow(n2(vec2(q0 * 7., vW.z * .06 + uT * .07)), 4.) * 2.6;
-    vec3 v = normalize(cameraPosition - vW); float f = pow(1. - clamp(v.y, 0., 1.), 2.2); totalEmissiveRadiance += mix(${GL.cool}, ${GL.deep}, n2(vW.xz * vec2(.2, .03) + uT * .03)) * a * s * (.12 + f * .8) * .55 * uDim; }`,
+    { float a = smoothstep(.4, .62, n2(vW.xz * vec2(.5, .3)) * .55 + n2(vW.xz * 1.9) * .3 + n2(vW.xz * 6.) * .15), q0 = vW.x + sin(vW.z * .08 + uT * .12) * .7, s = pow(n2(vec2(q0 * 1.3, vW.z * .045 - uT * .05)), 2.) * .9 + pow(n2(vec2(q0 * 7., vW.z * .06 + uT * .07)), 4.) * 1.1;
+    vec3 v = normalize(cameraPosition - vW); float f = pow(1. - clamp(v.y, 0., 1.), 2.2); totalEmissiveRadiance += mix(${GL.cool}, ${GL.deep}, n2(vW.xz * vec2(.2, .03) + uT * .03)) * a * s * (.12 + f * .8) * .42 * uDim; }`,
       'w-ice',
     );
   return { uT, uDim, uFocus, std, world, emit, seeThrough, black, soil, ice };

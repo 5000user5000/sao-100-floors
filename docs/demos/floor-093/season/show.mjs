@@ -1,6 +1,6 @@
 // 聖誕點燈的時間表、雪橇的路線、煙火的節目。只有數字，沒有依賴 three，Node 測試直接讀。
 //   先寫「聖夜」兩個字，字化掉之後燈才由下往上亮（字會擋住樹）→ 星星點亮，音樂開始 → 雪橇從西北方飛來，繞樹一圈，掛著花瓣傘的禮物落下 → 往東北離開 → 煙火
-import { atan2, cos, hypot, lehmer, max, min, mix, PI, sin } from '../core/math.mjs';
+import { abs, atan2, cos, exp, hypot, lehmer, max, min, mix, PI, sin, smooth } from '../core/math.mjs';
 
 // 樹：廣場北緣，轉移門的正後方。標題畫面從門洞裡就看得到整棵樹。r 是擋路的半徑
 export const TREE = { x: 0, z: 296, tall: 14, r: 3.1 };
@@ -93,11 +93,84 @@ export function flightAt(t, ahead = 0) {
 /* ---------- 禮物 ---------- */
 // 繞樹時一件一件放下來。at：出發後第幾秒放手；落在樹腳外一圈，不擋住往北的路
 export const GIFTS = [12.4, 13, 13.7, 14.4, 15.1, 15.8, 16.4].map((at, i) => {
-  const a = PI * (-0.42 + 0.14 * i),
+  const a = PI * (0.42 - 0.14 * i), // 雪橇由東往西繞過樹的南邊，落點也照這個順序，禮物才不必倒著飄
     r = 5 + (i % 2) * 0.9;
   return { at, x: TREE.x + sin(a) * r, z: TREE.z + cos(a) * r, spin: i * 1.7, wrap: i % 4, size: 0.46 + 0.1 * ((i * 5) % 4) };
 });
 export const FALL = 5.2; // 一件飄幾秒才落地
+const REST = 0.05; // 落地後離地面多高：放在薄雪上
+const SACK = [2.35, -1.35]; // 雪橇上的布袋：離雪橇底多高、在後面多遠（公尺）
+// 出發後第 t 秒，這一件禮物在哪裡、怎麼晃、傘張多開。還沒放手就是 null。
+// 位置和速度從頭到尾連續（層主 2026-12-25：掉落要再順一點）：從布袋裡滑出來，帶著雪橇的速度，傘一開就慢下來，
+// 像鐘擺晃著往下，落地輕輕彈一下，傘再往外飄開。禮物和傘永遠在同一條線上（up），怎麼晃都不會分家
+export function giftAt(g, t) {
+  const s = t - g.at;
+  if (s <= 0) return null;
+  const a = flightAt(g.at, SACK[1]),
+    b = flightAt(g.at + 0.05, SACK[1]),
+    speed = k => ((b[k] - a[k]) / 0.05) * 0.8,
+    // 橫向用「繞著樹轉幾度、離樹多遠」來算，才會順著雪橇的圈子飄下來，不會從樹枝裡穿過去
+    ax = a.x - TREE.x,
+    az = a.z - TREE.z,
+    r0 = hypot(ax, az),
+    turn0 = atan2(ax, az),
+    turnBy = (az * speed('x') - ax * speed('z')) / (r0 * r0),
+    away = atan2(g.x - TREE.x, g.z - TREE.z),
+    u = min(1, s / FALL),
+    late = FALL * u,
+    // 空氣把速度吃掉（SLOW 秒慢到三分之一），再慢慢飄向要落的地方
+    SLOW = 0.9,
+    glide = (from, v, to) => {
+      const far = v * SLOW * (1 - exp(-late / SLOW));
+      return from + far + (to - from - v * SLOW * (1 - exp(-FALL / SLOW))) * smooth(u);
+    },
+    // 上下：先被拋起來一點，落地時每秒 1.6 公尺
+    y0 = a.y + SACK[0],
+    drop =
+      u * u * (3 - 2 * u) * (REST - y0) +
+      y0 +
+      (u ** 3 - 2 * u * u + u) * (speed('y') + 1.1) * FALL -
+      (u ** 3 - u * u) * 1.6 * FALL,
+    down = max(0, s - FALL),
+    phase = g.spin,
+    // 傘打開之後才開始晃，快落地時停下來
+    sway = 0.3 * smooth((s - 0.3) / 1.2) * smooth((1 - u) * 1.8),
+    lean = sway * sin(2.7 * s + phase),
+    nod = sway * 0.6 * cos(2.1 * s + phase * 1.7),
+    up = [-sin(lean) * cos(nod), cos(lean) * cos(nod), sin(nod)],
+    // 禮物到傘有多長；晃的時候繞著中間偏上的地方擺
+    rope = 1.05 + g.size * 1.35,
+    // 往近的那一邊繞
+    ahead = turn0 + turnBy * SLOW,
+    turn = glide(turn0, turnBy, ahead + atan2(sin(away - ahead), cos(away - ahead))),
+    r = glide(r0, (ax * speed('x') + az * speed('z')) / r0, hypot(g.x - TREE.x, g.z - TREE.z)),
+    x = TREE.x + sin(turn) * r - up[0] * rope * 0.6,
+    z = TREE.z + cos(turn) * r - up[2] * rope * 0.6,
+    y = drop + (1 - up[1]) * rope * 0.6 + 0.12 * exp(-5 * down) * abs(sin(7 * down)),
+    // 落地之後，傘先往樹的外側飄開，再降下來攤平、收掉：不會從禮物身上穿過去
+    off = smooth(down / 1.5),
+    far = (1.6 + g.size * 2.2) * off;
+  return {
+    x,
+    y,
+    z,
+    lean,
+    nod,
+    yaw: phase + 1.6 * (1 - u) ** 2,
+    // 剛從布袋裡出來；落地的那一下微微壓扁
+    out: mix(0.3, 1, smooth(s / 0.4)),
+    squash: 1 - 0.14 * exp(-7 * down) * sin(min(PI, 14 * down)),
+    land: down > 0,
+    top: {
+      x: x + up[0] * rope + sin(away) * far,
+      y: mix(y + up[1] * rope, 0.16, smooth((down - 0.6) / 1.4)),
+      z: z + up[2] * rope + cos(away) * far, lean: lean - 0.35 * sin(away) * sin(PI * off),
+      nod: nod + 0.35 * cos(away) * sin(PI * off),
+      // 張開幾成、攤平幾成
+      open: smooth((s - 0.3) / 0.8) * (1 - smooth((down - 0.9) / 1.2)), flat: off,
+    },
+  };
+}
 
 /* ---------- 煙火 ---------- */
 // 用共用天空的煙火（docs/shared/sky/sky-fireworks.js），節目自己排：[形狀, 配色]，都是它原本就有的名字

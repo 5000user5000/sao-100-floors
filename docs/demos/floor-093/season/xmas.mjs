@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { clamp, ease, hypot, min, PI, sin } from '../core/math.mjs';
 import { disposeTree } from '../core/dispose.mjs';
+import { createPrimer } from '../core/prime.mjs';
 import { SHOW, SONG, TREE } from './show.mjs';
 import { createTree } from './tree.mjs';
 import { createSleigh } from './sleigh.mjs';
@@ -48,6 +49,9 @@ export async function createXmas({ zone, root: place, stage, env, ctx, low }) {
     return null;
   }
   stage.scene.add(root);
+  // 樹、雪橇、禮物、煙火都先在顯示卡上準備好，一格兩件：等到飛過來、放下禮物的那一刻才準備，畫面會頓一下
+  const primer = createPrimer({ renderer, scene: ctx.scene, camera });
+  for (const o of [root, fire?.mesh]) if (o) primer.add(o);
   // 樹會擋路
   const { limit } = stage,
     R = TREE.r + 0.35;
@@ -95,6 +99,10 @@ export async function createXmas({ zone, root: place, stage, env, ctx, low }) {
     get near() {
       return near && clock < 0 && zone.S.on && !zone.S.act;
     },
+    // 還有幾件沒準備好（檢查用）
+    get cold() {
+      return primer.left;
+    },
     // 正在演第幾秒（檢查用）
     get at() {
       return clock;
@@ -111,6 +119,7 @@ export async function createXmas({ zone, root: place, stage, env, ctx, low }) {
     start,
     update(dt, p, time) {
       if (gone()) return;
+      primer.step();
       const on = zone.S.on;
       // 還沒點過燈：等玩家從門裡走出來、鏡頭繞回背後、「轉移門已啟動」的字收掉。從別的城門進來的，走到廣場附近才開始
       if (clock < 0 && on && !zone.S.act) {
@@ -194,6 +203,7 @@ export async function createXmas({ zone, root: place, stage, env, ctx, low }) {
       }
     },
     dispose() {
+      primer.clear();
       fire?.dispose();
       title.dispose();
       // 先釋放形狀與貼圖再拿掉：拿掉之後，地圖自己的清理就找不到它們了

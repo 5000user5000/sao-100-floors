@@ -60,6 +60,7 @@ import { current } from '../core/fighter.mjs';
 import { clamp, ease, sin, min, max, PI } from '../core/math.mjs';
 import { keeps } from '../core/oath.mjs';
 import { createSteady, steerBy, dodgeBy } from '../core/steady.mjs';
+import { createPrimer, fill } from '../core/prime.mjs';
 import { createStrikeFx } from '../core/strike-fx.mjs';
 
 // 正式 Demo 的掉格紀錄把下面這些全寫成「其他」。分開記，才看得出是登場、走位，還是四招與十三劍
@@ -176,7 +177,8 @@ export function createZone(ctx) {
     severed = createCutRoot({ root, cap, game, strikes, flash }),
     wind = createGust(air),
     // 震波、地裂、炸開的花與劍氣：四招連擊和她其他的招式共用
-    roll = createShockwave({ root, phone, flash }),
+    primer = createPrimer({ renderer: ctx.renderer, scene: ctx.scene, camera }),
+    roll = createShockwave({ root, phone, flash, late: o => primer.add(o) }),
     bloom = createBloom({ root, phone }),
     aura = createAura({ root, cap, phone, flash }),
     weight = createWeight({
@@ -495,7 +497,8 @@ export function createZone(ctx) {
     lunge.clear();
     Object.assign(S, {
       refused: -9, shut: -9, vow: false, final: false, still: 0, lag: 0, slow: 0, gone: false, cut: false, lens: 0, high: 0,
-      coughs: 0, chime: 9, hitch: null, drops: [], early: [], rest: {}, scale: [], gripped: 0, shot: '', freed: false,
+      coughs: 0, chime: 9, hitch: null, drops: [], early: [], rest: {}, scale: [], gaps: [0, 0, 0], streak: 0, longest: null,
+      gripped: 0, shot: '', freed: false,
     });
     cap.root.visible = true;
     last.clear();
@@ -549,6 +552,10 @@ export function createZone(ctx) {
           // 越後面越多是手機發燙，整場平均是別的原因
           (S.drops?.length ? `每分鐘掉格：${Array.from(S.drops, n => n ?? 0).join('、')}\n` : '') +
           (S.early?.length ? `第一分鐘每 10 秒：${Array.from(S.early, n => n ?? 0).join('、')}\n` : '') +
+          // 一直連著掉是顯示卡來不及，零零星星是系統偶爾搶走時間
+          (S.longest
+            ? `掉格長短：差一格 ${S.gaps[0]}、差兩格 ${S.gaps[1]}、更久 ${S.gaps[2]}；最長連續 ${S.longest.n} 格（開打 ${S.longest.at.toFixed(0)} 秒）\n`
+            : '') +
           (Object.keys(S.rest ?? {}).length
             ? `「其他」裡面：${Object.entries(S.rest)
                 .sort((a, b) => b[1] - a[1])
@@ -572,6 +579,11 @@ export function createZone(ctx) {
           const ten = Math.floor(g.time / 10);
           (S.early ??= [])[ten] = (S.early[ten] ?? 0) + 1;
         }
+        if (g) {
+          (S.gaps ??= [0, 0, 0])[ms < 42 ? 0 : ms < 59 ? 1 : 2]++;
+          S.streak = (S.streak ?? 0) + 1;
+          if (S.streak > (S.longest?.n ?? 0)) S.longest = { n: S.streak, at: g.time };
+        }
         const what = g && restOf(g);
         if (what) (S.rest ??= {})[what] = (S.rest[what] ?? 0) + 1;
         if (g && ms > (S.hitch?.ms ?? 0))
@@ -590,6 +602,8 @@ export function createZone(ctx) {
       },
       update(dt, raw = dt) {
         tick(raw);
+        primer.step();
+        if (raw <= 0.025) S.streak = 0;
         S.slow = max(0, S.slow - raw);
         S.quake = max(0, S.quake - raw * 2.6);
         S.kick = max(0, S.kick - raw * 3.2);
@@ -638,7 +652,9 @@ export function createZone(ctx) {
         ctx.renderer.compile(ctx.scene, camera);
         for (const o of off) o.visible = false;
         barrage.warm(ctx.renderer);
+        const empty = fill(root);
         zone.warm();
+        empty();
       },
       // jumpBar(4)：直接到她停下劍的那一刻
       dev: {

@@ -70,7 +70,7 @@ export const createZone = ctx => {
       const s = top(p);
       return t(PLACES.find(q => s < q[0])[1]);
     },
-    goal: p => `${max(0, round(trail.length - top(p)))} m`,
+    goal: p => ['w.oreRoom', trail.length - top(p)],
     // 「朝北」鍵在這張地圖改成朝著路的方向
     ahead: p => {
       const c = trail.at(min(trail.length, top(p) + 5)),

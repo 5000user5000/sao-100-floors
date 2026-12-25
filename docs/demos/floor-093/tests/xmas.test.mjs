@@ -4,7 +4,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { midi } from '../audio/compose.mjs';
 import { xmasOn } from '../season/day.mjs';
-import { bar, FALL, FLIGHT, flightAt, GIFTS, programme, SHOW, SONG, TREE } from '../season/show.mjs';
+import { bar, FALL, FLIGHT, flightAt, giftAt, GIFTS, programme, SHOW, SONG, TREE } from '../season/show.mjs';
 import { BLOCKS, LAMPS, PORTAL, SHAPES } from '../scene/castle-map.mjs';
 // 和 core/build.mjs 的 walkable 同一套算法的入口：build.mjs 要用 three，這裡用最小替身載入
 import { register } from 'node:module';
@@ -67,6 +67,52 @@ test('禮物落在廣場上走得到的地方，不壓到街燈，也不擋住�
     assert.ok(area.inside(g.x, g.z, 0.3), `${g.x.toFixed(1)}, ${g.z.toFixed(1)}`);
     assert.ok(LAMPS.every(([x, z]) => Math.hypot(x - g.x, z - g.z) > 0.9));
     assert.ok(SHOW.sleigh + g.at + FALL < SHOW.fire + 2, '煙火開始前後都落地了');
+  }
+});
+test('禮物掉落從頭到尾都順：接著雪橇的速度、中途不跳、輕輕落地', () => {
+  for (const [i, g] of GIFTS.entries()) {
+    const D = 1 / 240,
+      at = t => giftAt(g, g.at + t),
+      speed = (p, q) => ['x', 'y', 'z'].map(k => (q[k] - p[k]) / D);
+    assert.equal(giftAt(g, g.at - 0.01), null);
+    // 放手的那一刻，橫向跟著雪橇走
+    const a = flightAt(g.at),
+      b = flightAt(g.at + 0.05),
+      out = speed(at(D), at(2 * D)),
+      go = [(b.x - a.x) / 0.05, (b.z - a.z) / 0.05];
+    assert.ok(out[0] * go[0] + out[2] * go[1] > 0.45 * (go[0] ** 2 + go[1] ** 2), `第 ${i + 1} 件放手時停住了`);
+    let was = null;
+    for (let t = D; t < FALL - 2 * D; t += D) {
+      const v = speed(at(t), at(t + D));
+      if (was) {
+        const pull = Math.hypot(...v.map((x, k) => x - was[k])) / D;
+        assert.ok(pull < 14, `第 ${i + 1} 件第 ${t.toFixed(2)} 秒突然變快或變慢：${pull.toFixed(0)} 公尺／秒平方`);
+      }
+      assert.ok(at(t).y > 0.04, `第 ${i + 1} 件第 ${t.toFixed(2)} 秒陷進地裡`);
+      was = v;
+    }
+    // 落點就在放手的那一側：飄的路不會比需要的長太多（以前要橫越整個廣場）
+    let long = 0;
+    for (let t = 0.05; t < FALL; t += 0.05) long += Math.hypot(at(t + 0.05).x - at(t).x, at(t + 0.05).z - at(t).z);
+    assert.ok(long < Math.hypot(a.x - g.x, a.z - g.z) + 7, `第 ${i + 1} 件繞了 ${long.toFixed(0)} 公尺`);
+    // 一路上不穿過樹；落地之後，傘不穿過自己的禮物
+    for (let t = 0.05; t < FALL + 3; t += 0.05) {
+      const q = at(t),
+        half = g.size * 1.5 * 0.71,
+        bough = TREE.r * Math.max(0, 1 - q.y / TREE.tall);
+      assert.ok(Math.hypot(q.x - TREE.x, q.z - TREE.z) > bough + half, `第 ${i + 1} 件第 ${t.toFixed(2)} 秒碰到樹`);
+      const c = q.top,
+        wide = g.size * 1.9 * c.open;
+      if (t > FALL && c.open > 0.05)
+        assert.ok(
+          c.y > q.y + g.size * 1.2 || Math.hypot(c.x - q.x, c.z - q.z) > half + wide * 0.75,
+          `第 ${i + 1} 件的傘第 ${t.toFixed(2)} 秒穿過禮物`,
+        );
+    }
+    const down = speed(at(FALL - 3 * D), at(FALL - 2 * D))[1];
+    assert.ok(down > -2.2 && down < -1, `落地速度 ${down.toFixed(1)}`);
+    const end = at(FALL + 4);
+    assert.ok(Math.hypot(end.x - g.x, end.z - g.z) < 0.01 && Math.abs(end.y - 0.05) < 0.01 && end.top.open < 0.01);
   }
 });
 test('樹旁邊兩側都走得過去，通往北大街', () => {

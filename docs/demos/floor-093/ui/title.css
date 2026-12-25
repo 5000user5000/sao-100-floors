@@ -24,10 +24,16 @@ html:lang(en) .tl-sub { display: none; }
 #go.tl-go:hover:not(:disabled)::before, #go.tl-go:focus-visible::before { background: linear-gradient(rgba(30, 62, 74, .95), rgba(15, 34, 46, .97)); }
 #go.tl-go:focus-visible { outline: 0; } #go.tl-go:focus-visible::after { background: radial-gradient(ellipse 70% 120% at 50% 110%, rgba(220, 235, 234, .75), transparent 72%); }
 #go.tl-go:disabled { cursor: default; font-size: 15px; letter-spacing: .16em; color: #9fb2c1; } #go.tl-go:disabled::after { opacity: .3; animation: none; }
+/* 載入時按鈕下面那一行：正在做什麼。不佔位置，好了之後版面才不會跳 */
+.tl-main { position: relative; } .tl-stage { position: absolute; top: 100%; left: 50%; margin: 10px 0 0; transform: translateX(-50%); white-space: nowrap; font-size: 13px; letter-spacing: .1em; color: #a9bac7; text-shadow: 0 1px 8px rgba(5, 9, 16, .95); }
+#start.ready .tl-stage, .linking .tl-stage { display: none; }
 /* 按下 LINK START：光從門裡漫出來，接到過場的白畫面 */
 #flare { position: fixed; left: 50%; top: 50%; width: 100vmax; height: 100vmax; margin: -50vmax 0 0 -50vmax; z-index: 3; pointer-events: none; border-radius: 50%; background: radial-gradient(circle, #f6f9fd 0, #f6f9fd 26%, rgba(196, 236, 255, .82) 38%, rgba(120, 205, 240, .34) 54%, rgba(95, 184, 220, 0) 70%); } #flare[hidden] { display: none; }
 /* 登入之前先鋪白，過場淡入時才不會先閃過標題；載入失敗的訊息要蓋在過場上面 */
 .linking body { background: #f6f9fd; } .linking :is(#start, .hud) { visibility: hidden; } #fail { z-index: 99995; }
+/* 網路慢時，過場載好之前不要只有一片白 */
+.linking body::after { content: 'AINCRAD ・ FLOOR 93'; position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; font-size: 13px; letter-spacing: .4em; text-indent: .4em; color: #7f97ab; animation: tl-late .5s .7s both; }
+@keyframes tl-late { from { opacity: 0; } }
 /* 登入播完，標題一行一行浮出來。城還沒載好時，先看得到樓層名和「載入中」，其餘等載好再出現 */
 #start.title header > *, .tl-main > *, .tl-nav { transition: opacity .9s, transform 1.1s cubic-bezier(.2, .7, .2, 1); }
 .linking #start.title header > *, .linking #go, #start.title:not(.ready) :is(.tl-vow, .tl-key, .tl-nav) { opacity: 0; transform: translateY(12px); }

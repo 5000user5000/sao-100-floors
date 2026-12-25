@@ -93,7 +93,7 @@ export const createZone = ctx =>
       { id: 'mountain', test: p => p.x < -200.5, to: 'mountain', spawn: 'south' },
     ],
     place: (p, t) => t(placeOf(p)),
-    goal: p => (p.z < 505 && Math.abs(p.x) < 31 ? `${max(0, round(p.z - 120))} m` : null),
+    goal: p => (p.z < 505 && Math.abs(p.x) < 31 ? ['w.northGate', p.z - 120] : null),
     actors({ zone, env, scene, stage }) {
       const guards = createGuards({ env, scene, spots: GUARDS, stand: stage.stand, low: quality.low }),
         smith = createSmith({ env, scene, ...SMITH, low: quality.low }),

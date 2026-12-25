@@ -21,6 +21,7 @@ python3 -m http.server 8093 --bind 127.0.0.1 --directory docs
 | `?lang=en` | 英文 |
 | `?link=0` | 不播 LINK START 登入 |
 | `?xmas=1`、`?xmas=0` | 強制打開或關掉聖誕點燈，不管日期 |
+| `?gpu=soft` | 試試沒有顯示卡時的最低畫質。平常會自己判斷 |
 | `?dev=1` | 檢查用入口 `window.__game`，預設不播過場 |
 
 ## 操作

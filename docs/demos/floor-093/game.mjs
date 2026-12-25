@@ -9,7 +9,7 @@ import { createI18n, pickLang } from './ui/i18n.mjs';
 import { createHud } from './boss/hud.mjs';
 import { createInput } from './ui/input.mjs';
 import { createSettings, loadPrefs, savePrefs } from './ui/settings.mjs';
-import { createSound } from './audio/sound.mjs';
+import { createSound, loadPack } from './audio/sound.mjs';
 import { createBand } from './audio/band.mjs';
 import { createStageMusic, loadScores } from './audio/stage-music.mjs';
 import { context, playWhenSilent, unlockOnTap } from './audio/context.mjs';
@@ -24,9 +24,12 @@ import { createFarLand } from './scene/far-land.mjs';
 import { ZONES, pickZone, load, warmUp } from './zones/index.mjs';
 import { loadCast } from './core/hero.mjs';
 import { quality } from './core/env.mjs';
+import { software } from './core/gpu.mjs';
+import { loading } from './ui/loading.mjs';
 import { createOath } from './core/oath.mjs';
 import { dressSky } from './core/look.mjs';
 import { createSkyTrim } from './core/sky-trim.mjs';
+import { createOnePass } from './core/one-pass.mjs';
 import { createOathUi } from './ui/oath.mjs';
 import { keepScroll, easySlide } from './ui/menu.mjs';
 import { createTitle } from './ui/title.mjs';
@@ -55,9 +58,10 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
   // 上游 #305：減少動態效果管全畫面，選單動畫也要停。只寫玩家自己的選擇，系統設定由共用模組自己讀
   const still = () => document.body.classList.toggle('still', prefs.reduceFlicker === true);
   still();
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }),
-    // 上游技術手冊「色彩空間與高分屏頻寬鎖定」：電腦最多 1.55，手機最多 1.25
-    sharp = () => Math.min(devicePixelRatio, touch ? 1.25 : 1.55);
+  const soft = software(),
+    renderer = new THREE.WebGLRenderer({ antialias: !soft, powerPreference: 'high-performance' }),
+    // 上游技術手冊「色彩空間與高分屏頻寬鎖定」：電腦最多 1.55，手機最多 1.25。沒有顯示卡時只畫一半
+    sharp = () => (soft ? 0.5 : Math.min(devicePixelRatio, touch ? 1.25 : 1.55));
   const dynres = createPace({
     on: enabled(params.get('dynres')),
     apply: k => {
@@ -90,17 +94,15 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
   /* ---------- 先開始抓 ---------- */
   // 彼此無關的東西同時抓，用到時才等。網路慢時，每多排一輪就多等 0.2 秒以上。
   // 角色模型（上游共用角色）一個 0.7 MB：一開始只要主角，隊友眠櫻庭才有。載不到就用替身，遊戲照樣能玩
-  quality.low = !!touch;
+  quality.low = !!touch || soft;
   const first = pickZone(location.search);
   let soundError = null;
   const cast = (...roles) =>
-      loadCast({ low: !!touch, roles }).catch(e => console.warn('[floor-093] 角色模型沒有載到，改用替身', e)),
+      loadCast({ low: quality.low, roles }).catch(e => console.warn('[floor-093] 角色模型沒有載到，改用替身', e)),
     trouble = what => m => {
       soundError ??= m;
       console.warn(`[floor-093] ${what}`, m);
     };
-  // 音效包 0.7 MB，邊開邊載，不擋開場
-  const sound = createSound({ volume: prefs.volume, muted: prefs.muted, onError: trouble('音訊') });
   const early = {
     sky: loadPreset(new URL('./sky/floor-093.json', import.meta.url).href),
     scores: loadScores(trouble('配樂')),
@@ -109,6 +111,13 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
   };
   // 失敗留給用到的地方處理，這裡只是避免瀏覽器先報一次「沒有人接」
   for (const p of Object.values(early)) p.catch(() => {});
+  // 音效包 0.8 MB：等城和角色都抓完才開始，不跟它們搶頻寬（慢速網路因此早兩秒能開始）
+  const quiet = Promise.allSettled([early.zone, early.cast]),
+    sound = createSound({
+      volume: prefs.volume, muted: prefs.muted,
+      onError: trouble('音訊'),
+      pack: () => quiet.then(() => loadPack()),
+    });
 
   /* ---------- 天空（S04）與音訊（S09） ---------- */
   const SKY = {},
@@ -118,7 +127,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     skyError = false;
   // 天空縮小了畫再放大（上游的 skyScale）：極光是整個畫面最貴的部分，又很柔，縮小看不出差別；星星另外畫，一樣銳利。
   // 手機 0.35、電腦 0.38（一倍螢幕維持 0.5）都放大比對過，和 0.5 分不出來，每格再省約 1.2～2.4 ms。只改這一頁
-  const small = touch ? 0.35 : Math.min(0.5, 0.59 / sharp());
+  const small = touch || soft ? 0.35 : Math.min(0.5, 0.59 / sharp());
   for (const q of Object.values(SKY_QUALITY)) q.skyScale = Math.min(q.skyScale ?? 1, small);
   try {
     loadSkyData();
@@ -138,6 +147,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     scene.background = new THREE.Color('#0b131f');
   }
   const trim = createSkyTrim({ sky, camera }),
+    onePass = createOnePass({ scene, sky }),
     flash = createFlash(sky, prefs),
     // 樂器的錄音（約 1.8 MB）等標題畫面出來才抓，不拖慢開場
     band = createBand({ onError: m => console.warn('[floor-093] 樂器檔沒有載到，改用合成器', m) }),
@@ -209,6 +219,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     veil.down = 0;
     renderer.renderLists.dispose();
     zone = createZone(ctx);
+    onePass.fresh();
     zone.start();
     cue = zone.cue ?? null;
     if (next === 'court') {
@@ -287,8 +298,13 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     });
   ctx.goto = goto;
   ctx.travel = travel;
+  await quiet;
+  loading.step('build');
+  await sleep(34); // 讓進度先畫出來，接下來搭場景會佔住一兩秒
   await goto(first, params.get('spawn') || undefined);
+  loading.step('light');
   if (sky) await sky.precompile().catch(() => {});
+  loading.done();
 
   /* ---------- 系統選單（S02） ---------- */
   const apply = (key, live) => {
@@ -531,7 +547,8 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
       e.preventDefault();
       return zone.xmas.again();
     }
-    if (zone === cueItems() && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && (e.code === 'KeyE' || e.code === 'KeyF')) {
+    // 路上還不能用：zone 自己會說明
+    if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && (e.code === 'KeyE' || e.code === 'KeyF')) {
       e.preventDefault();
       return zone.input.press(e.code === 'KeyE' ? 'potion' : 'crystal');
     }
@@ -588,6 +605,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
   $('#go').textContent = t('title.enter');
   if (skyError) ctx.hud.say(t('error.sky'), '', 6, true);
   else if (soundError) ctx.hud.say(t('error.music', { detail: soundError }), '', 6, true);
+  else if (soft) ctx.hud.say(t('w.soft'), t('w.softSub'), 12);
   // 可以開始玩了。其他地圖的檔案與隊友的模型在背後慢慢抓（檢查用 title 這個記號分辨前後）
   performance.mark('title');
   // 登入播完才輪到標題畫面：掀開背景，把焦點交給主按鈕，城裡的音樂也從這裡開始

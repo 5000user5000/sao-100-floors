@@ -98,7 +98,7 @@ export const createZone = ctx =>
       { id: 'castle', test: p => p.z > 117.6, to: 'castle', spawn: 'north' },
     ],
     place: (p, t) => t(PLACES.find(q => p.z > q[0])[1]),
-    goal: p => `${max(0, round(p.z - ROAD.to))} m`,
+    goal: p => ['w.courtGate', p.z - ROAD.to],
     actors: actors,
   });
 

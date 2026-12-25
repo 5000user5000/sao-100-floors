@@ -19,7 +19,8 @@ const u = value => ({ value }),
   },
   ADD = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending };
 
-export function createShockwave({ root, phone, flash }) {
+// late：裂縫的形狀比較晚下載完，到了之後交給它先在顯示卡上準備好（core/prime.mjs）
+export function createShockwave({ root, phone, flash, late = () => {} }) {
   const made = [],
     pool = (n, geometry, material, name, order = 0) =>
       Array.from({ length: n }, () => {
@@ -138,6 +139,7 @@ export function createShockwave({ root, phone, flash }) {
   loadCracks().then(({ glass, ground }) => {
     fill(fine, ground);
     fill(bold, { shards: glass, twigs: [] });
+    for (const s of [craters[0], slates[0]]) late(s.m);
   });
   const slate = () =>
     new THREE.ShaderMaterial({

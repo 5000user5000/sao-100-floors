@@ -141,7 +141,12 @@
 <link rel="modulepreload" href="./models/hair.mjs">
 <link rel="modulepreload" href="./models/knight-parts.mjs">
 <link rel="modulepreload" href="./season/day.mjs">
+<link rel="modulepreload" href="./ui/loading.mjs">
+<link rel="modulepreload" href="./core/gpu.mjs">
+<link rel="modulepreload" href="./core/one-pass.mjs">
+<link rel="modulepreload" href="./core/prime.mjs">
 <script type="application/json" id="ahead">["./zones/avenue.mjs","./road/shade-view.mjs","./road/avenue.mjs","./road/armour-strike.mjs","./road/armour.mjs","./models/knights.mjs","./road/armour-look.mjs","./scene/court-gate.mjs","./models/knights/cherry.mjs","./models/knights/petal.mjs","./models/knights/crown.mjs","./models/knights/heron.mjs","./models/knights/wing.mjs","./models/knights/moon.mjs","./boss/court.mjs","./boss/wrap.mjs","./boss/cues.mjs","./boss/poses/court-poses.mjs","./zones/court.mjs","./boss/feel.mjs","./boss/events.mjs","./boss/lens.mjs","./boss/lunge.mjs","./boss/ward.mjs","./boss/frame.mjs","./boss/fx/nest.mjs","./boss/marks.mjs","./boss/rig.mjs","./boss/blade.mjs","./boss/cut-root.mjs","./boss/opening.mjs","./boss/declutter.mjs","./boss/last-act.mjs","./boss/arts-shot.mjs","./ui/arts-title.mjs","./boss/fx/anti-angel.mjs","./boss/fx/double.mjs","./boss/fx/duel-fx.mjs","./boss/fx/even-petals.mjs","./boss/fx/gust.mjs","./boss/fx/ghost-fx.mjs","./boss/fx/arts-fx.mjs","./boss/fx/reform.mjs","./boss/fx/scatter.mjs","./boss/fx/item-fx.mjs","./boss/fx/trio.mjs","./boss/fx/slit.mjs","./boss/fx/bloom.mjs","./boss/fx/thirteen-fx.mjs","./boss/fx/weight.mjs","./boss/fx/blade-aura.mjs","./boss/stow.mjs","./boss/fx/shockwave.mjs","./boss/fx/last-arts-fx.mjs","./boss/poses/poses.mjs","./boss/poses/float-pose.mjs","./boss/court-scene.mjs","./boss/wall.mjs","./models/sleeper.mjs","./boss/poses/last-arts-pose.mjs","./boss/fx/pane.mjs","./boss/last-props.mjs","./boss/fx/ascend.mjs","./boss/fx/aurora-river.mjs","./boss/fx/flower-fall.mjs","./boss/fx/last-drop.mjs","./boss/fx/sword-marks.mjs","./boss/fx/blows.mjs","./boss/fx/scars.mjs","./boss/fx/crack-map.mjs","./boss/poses/thirteen.mjs","./boss/poses/release.mjs","./boss/poses/states.mjs","./boss/poses/arts-pose.mjs","./boss/court-dress.mjs","./scene/court-scene.mjs","./boss/poses/cuts.mjs","./ui/glass-lines.mjs","./textures/arts/shards.json","./textures/captain/cloth.webp","./textures/captain/face-open.webp","./textures/captain/ornament.webp","./textures/captain/face-low.webp","./textures/captain/steel.webp","./textures/arts/slash.webp","./textures/arts/title-reverie.webp","./textures/arts/title-endgame.webp","./textures/arts/title-sakura.webp","./textures/arts/title-demise.webp","./zones/mountain.mjs","./field/wild.mjs","./scene/mountain-scene.mjs","./field/golem.mjs","./core/shatter.mjs","./models/golem.mjs","./models/beasts.mjs","./core/kick.mjs","./models/crawlers.mjs","./models/wolf.mjs","./models/beast-steps.mjs","./core/clear-view.mjs"]</script>
+<script type="application/json" id="heavy">[["../../shared/models/players/hero_kirito_low.glb",280],["./textures/land/frost.webp",225],["./textures/land/bark.webp",209],["https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js",206],["./textures/city/glass.webp",187],["./textures/land/rock.webp",155],["./textures/city/wall.webp",137],["./textures/city/roof.webp",102],["https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",101],["../../shared/sky/data/bsc5.bin",89],["./textures/land/plate.webp",85],["./textures/city/street.webp",83],["../../shared/sky/sky-render.js",54],["../../shared/sky/sky-core.js",37],["../../shared/models/weapons/arms.glb",32],["./models/captain.mjs",24],["./ui/text.mjs",21],["https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/GLTFLoader.js",21]]</script>
 <!-- 要先抓的檔到這裡 -->
 <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
 <link rel="stylesheet" href="./ui/hud.css">
@@ -183,14 +188,15 @@
 <div id="flare" aria-hidden="true" hidden></div>
 <section id="start" class="title" aria-labelledby="startTitle">
   <header>
-    <p class="tl-eyebrow"><i></i><span data-i18n="title.floor"></span><i></i></p>
-    <h1 id="startTitle"><span data-i18n="title.a"></span><span data-i18n="title.b"></span></h1>
+    <p class="tl-eyebrow"><i></i><span data-i18n="title.floor">AINCRAD ・ FLOOR 93</span><i></i></p>
+    <h1 id="startTitle"><span data-i18n="title.a">未曉櫻庭</span><span data-i18n="title.b">與守誓騎士城</span></h1>
     <p class="tl-sub" lang="en">THE UNDAWNED SAKURA COURT &amp; OATHKEEP</p>
   </header>
   <div class="tl-main">
     <p class="tl-xmas" data-i18n="xmas.tag" hidden></p>
     <p class="tl-vow" data-i18n="title.vow"></p>
-    <button id="go" class="tl-go" disabled data-i18n="title.loading"></button>
+    <button id="go" class="tl-go" disabled data-i18n="title.loading">載入中…</button>
+    <p id="stage" class="tl-stage"></p>
     <p class="tl-key" data-i18n="title.key"></p>
   </div>
   <!-- 站台發布時，沒有回首頁連結的頁面會被加上一顆固定在底部中央的按鈕（scripts/enrich_demos_seo.py），會蓋住手機的劍技鍵 -->
@@ -240,6 +246,7 @@
 const fail = m => { document.documentElement.classList.remove('linking'); const f = document.getElementById('fail'); f.querySelector('p').textContent = m; f.hidden = false; };
 try {
   if (!document.createElement('canvas').getContext('webgl2')) throw new Error('這個瀏覽器不支援 WebGL2，請改用新版的 Chrome、Edge、Firefox 或 Safari');
+  import('./ui/loading.mjs').catch(() => {});
   const game = import('./game.mjs'), hands = import('./ui/phone.mjs'), { startLogin } = await import('./ui/login.mjs'), login = startLogin();
   for (const p of [game, hands]) p.catch(() => {});
   await login.shown;

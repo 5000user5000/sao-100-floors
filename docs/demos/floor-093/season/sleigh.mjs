@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { at, limb, merge, V } from '../core/build.mjs';
 import { clamp, cos, exp, hash, hypot, max, min, mix, PI, sin, smooth } from '../core/math.mjs';
-import { FALL, FLIGHT, flightAt, GIFTS } from './show.mjs';
+import { FALL, FLIGHT, flightAt, giftAt, GIFTS } from './show.mjs';
 import { giftShape, paperOf } from './tree.mjs';
 
 const lin = hex => {
@@ -575,6 +575,7 @@ export function createSleigh({ env, atlas, paper, clock: uT }) {
   const M = new THREE.Matrix4(),
     Q = new THREE.Quaternion(),
     E = new THREE.Euler(0, 0, 0, 'YXZ'),
+    tilt = new THREE.Euler(0, 0, 0, 'ZXY'), // 先轉自己的方向，再往旁邊倒
     P = V(),
     S = V(BIG, BIG, BIG),
     side = V(),
@@ -683,34 +684,30 @@ export function createSleigh({ env, atlas, paper, clock: uT }) {
       }
       let landed = 0;
       GIFTS.forEach((g, i) => {
-        const k = (t - g.at) / FALL,
+        const q = giftAt(g, t),
           o = boxes[i];
-        o.visible = k > 0;
-        if (k <= 0) {
+        o.visible = !!q;
+        if (!q) {
           canopy.setMatrixAt(i, M.makeScale(0, 0, 0));
           return;
         }
-        const from = flightAt(g.at),
-          q = min(1, k),
-          swing = (1 - q) * 0.9,
-          sway = sin(k * 9 + i) * swing,
-          x = mix(from.x, g.x, smooth(q ** 0.8)) + sway,
-          z = mix(from.z, g.z, smooth(q ** 0.8)) + cos(k * 7 + i * 2) * swing * 0.6,
-          y = mix(from.y - 1, 0.05, q ** 1.12);
-        o.position.set(x, y, z);
-        o.rotation.set(0, g.spin + (1 - q) * 2.4, sway * 0.22);
-        const open = smooth(min(1, (t - g.at) / 0.5)) * (1 - smooth((k - 1) * 4)),
-          size = g.size * 1.9 * open;
-        E.set(0, g.spin, sway * 0.22);
+        const wide = 1 + (1 - q.squash) * 0.5,
+          big = g.size * 1.5 * q.out,
+          c = q.top,
+          size = g.size * 1.9 * c.open;
+        o.position.set(q.x, q.y, q.z);
+        o.rotation.copy(tilt.set(q.nod, q.yaw, q.lean));
+        o.scale.set(big * wide, big * q.squash, big * wide);
+        tilt.set(c.nod, q.yaw * 0.5, c.lean);
         canopy.setMatrixAt(
           i,
           M.compose(
-            P.set(x - sway * 0.35, y + g.size * 1.5 * 0.9 + 0.95 * open, z),
-            Q.setFromEuler(E),
-            side.set(size, size * (0.6 + 0.4 * open), size),
+            P.set(c.x, c.y, c.z),
+            Q.setFromEuler(tilt),
+            side.set(size, size * mix(0.6 + 0.4 * c.open, 0.16, c.flat), size),
           ),
         );
-        if (k >= 1 && (last - g.at) / FALL < 1) landed++;
+        if (q.land && last - g.at <= FALL) landed++;
       });
       canopy.instanceMatrix.needsUpdate = true;
       last = t;
