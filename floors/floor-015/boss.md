@@ -9,6 +9,7 @@ recommended_raid_size: 30
 weaknesses: ["胸甲鹽晶剝落後的腹縫", "雙螯內側關節", "背甲接縫", "眼柄"]
 last_attack_bonus: "碎潮曲刃（Tide-Cleaver Falchion）"
 ai_assisted: true
+human_reviewed: true
 human_curator: "@Lun8211"
 ---
 
@@ -82,6 +83,30 @@ HP 跌破 25% 時，克萊斯憤怒撞崩北壁中層海閘，廳內響起長達
 | 高台橫斬 | 單側巨螯抬過 `+5.5 m` 欄杆外緣，鐵欄杆被刮出火星（1.1 秒） | 沿懸台前緣的橫向斬擊 | 貼緊外牆內側即可避開，切忌靠欄杆貪刀 |
 | 斷索剪擊 | 左鋸螯高舉咬住兩座懸台間的鐵索主纜，發出刺耳鋼絲斷裂彈響（1.4 秒） | 切斷該座連接橋，阻斷團隊換位通道 | 投擲刃／長槍組於 1.4 秒內猛擊眼柄或左螯關節即可打斷；未打斷則改由外牆石階繞行 |
 | 瀕死翻浪重壓 | 最後 10% 血量時雙螯高舉拍擊深水 1.5 秒，掀起直衝 `+5.5 m` 懸台的巨幅水柱砸落 | 大範圍水壓鈍擊＋濕滑失衡 | 抓緊懸台內側安全錨環或舉盾斜撐，浪退後克萊斯仰腹翻浮 **2.6 秒**，成為終結 Last Attack 的決戰窗口 |
+
+### Demo 追加招式
+
+> **ai_assisted: true · human_reviewed: true**｜以下內容對照 [`docs/demos/floor-015/boss-moves.js`](../../docs/demos/floor-015/boss-moves.js) 與 [`docs/demos/floor-015/game.js`](../../docs/demos/floor-015/game.js)（`_resolveBossStrike` / `_updateSaltShots`）補記。3D Boss 廳實機 Demo 共實裝 **17 招**（除第 3 節原有的 12 招外，另追加 5 招標記 `extra: true` 的實機招式，並於血量降低後解鎖 5 組連段）。**註：追加招式與連段的實戰難度目前尚未經真人完整試玩驗證。**
+
+#### 實機追加招式（`extra: true`）
+
+| 招式名稱（`boss-moves.js` ID） | 所屬階段 | 前搖時間 | 應對／閃避方式 | 能否彈反（依 `game.js` `_resolveBossStrike`） |
+| :--- | :--- | :---: | :--- | :--- |
+| 左螯追砸（`slam_left`） | Phase 1（HP ≤ 86%，接於 `slam` 後連段） | `0.95` 秒（收招 `1.65` 秒） | 重螯砸灘後先別貪刀，保持距 Boss 中心 `> 7.4 m` 或抓時機翻滾閃避；落地後同樣生成濕鹽泥與擴散衝擊波 | **本體可彈反**（映射至 `slam`，`_damagePlayer(205, true)`）；擴散衝擊波**不可彈反**（`false`） |
+| 鏟鹽拋射（`salt_fling`） | Phase 1（距離 `≥ 5 m`）／Phase 2（距離 `≥ 6 m`） | `1.1` 秒（收招 `1.2` 秒；鹽塊拋出後飛行 `0.6` 秒落地） | 觀察目標與周圍共 4 處地面預警圈（半徑 `2.3 m`），在鹽塊落地前走出或翻滾離圈 | **不可彈反**（`_updateSaltShots` 落地判定 `_damagePlayer(125, false)`） |
+| 回身甩鏈（`chain_back`） | Phase 2（HP ≤ 50%，接於 `chain_spin` 後連段） | `0.95` 秒（收招 `1.5` 秒） | 第一圈甩鏈後勿急著貼回輸出，先拉開至 `> 9.2 m` 以外避開反方向回掃與擴散衝擊波（最大半徑 `10.2 m`） | **本體可彈反**（映射至 `chain_spin`，`_damagePlayer(215, true)`）；擴散衝擊波**不可彈反**（`false`） |
+| 反手橫斬（`platform_back`） | Phase 3（HP ≤ 20%，接於 `platform_sweep` 後連段） | `0.95` 秒（收招 `1.2` 秒） | 高台橫斬後繼續緊貼外牆內側（距圓廳中心 `≥ 21.7 m`）或退至 `> 9.5 m` 外，待右螯反手橫掃收招再反擊 | **可彈反**（映射至 `platform_sweep`，`_damagePlayer(215, true)`） |
+| 潛游突襲（`dive_burst`） | Phase 3（滿潮深水 `4.2 m`） | `1.7` 秒（打擊 `0.5` 秒、收招 `1.5` 秒） | 前搖前半段會在水下追蹤目標，過半（約 `0.85` 秒）後鎖定落點；等半徑 `6.5 m` 的水紋預警圈固定後立刻奔跑或翻滾離開中心 | **不可彈反**（`_resolveBossStrike` 呼叫 `_damagePlayer(205, false)`） |
+
+#### 實機連段（`OPENINGS`）
+
+| 階段 | 觸發條件 | 連段順序（各段前搖） | 備註 |
+| :--- | :--- | :--- | :--- |
+| Phase 1 | HP ≤ 86% | 重螯砸灘 `slam`（`1.1s`）→ 左螯追砸 `slam_left`（`0.95s`） | 兩段本體皆可彈反，擴散衝擊波不可彈反 |
+| Phase 1 | HP ≤ 75% | 鋸螯橫削 `saw_sweep`（`1.0s`）→ 重螯砸灘 `slam`（`1.1s`） | 兩段本體皆可彈反；`saw_sweep` 命中附加出血 |
+| Phase 2 | HP ≤ 50% | 甩鏈清場 `chain_spin`（`1.0s`）→ 回身甩鏈 `chain_back`（`0.95s`） | 兩段本體皆可彈反，擴散衝擊波不可彈反 |
+| Phase 2 | HP ≤ 42% | 暗潮掃腿 `submerged_sweep`（`1.1s`）→ 重螯砸灘 `slam`（`1.1s`） | 兩段本體皆可彈反，擴散衝擊波不可彈反 |
+| Phase 3 | HP ≤ 20% | 高台橫斬 `platform_sweep`（`1.1s`）→ 反手橫斬 `platform_back`（`0.95s`） | 兩段皆可緊貼外牆閃避或彈反 |
 
 ---
 

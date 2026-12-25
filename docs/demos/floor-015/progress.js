@@ -81,8 +81,8 @@ export const progressSettled = (ms = 1500) => within(tail, ms);
 
 export const exportProgress = () => (save ? save.exportFile() : Promise.resolve({ ok: false, reason: 'closed' }));
 /** Both replace the whole save (the old one goes to the module's quarantine): ask the player first. */
-export const importProgress = (file) => save.importFile(file, { confirmed: true });
-export const restartProgress = () => save.replace(null, { confirmed: true });
+export const importProgress = (file) => (save ? save.importFile(file, { confirmed: true }) : Promise.resolve({ ok: false, reason: 'closed' }));
+export const restartProgress = () => (save ? save.replace(null, { confirmed: true }) : Promise.resolve({ ok: false, reason: 'closed' }));
 
 export function floorQuery(lang) {
   const params = new URLSearchParams();

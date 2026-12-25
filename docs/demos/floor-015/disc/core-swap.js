@@ -39,7 +39,7 @@ export class CoreSwap {
     const out = [], dyn = []; for (const it of this.static) { const sp = placer.spots.length, np = placer.npcs.length; placer._expand(it.n, placeAt(it), 1, 0, out); placer.spots.length = sp; placer.npcs.length = np; }
     for (const o of this.live) { o.parts = []; const list = []; placer._expand(o.n, new THREE.Matrix4(), 1, 0, list); for (const e of list) { o.parts.push({ id: dyn.length, m: new THREE.Matrix4().fromArray(e.m) }); dyn.push(e); } }
     if (out.length) this.batches.push(...placer._batch(placer.lib, out, true, 'core-kit', { cell: 40 })); this.dyn = null;
-    if (dyn.length) { this.dyn = new KitBatch(placer.lib, placer.material, dyn, { dynamic: true, name: 'core-kit-live', cell: 1e5 }); placer.batches.push(this.dyn); placer.group.add(this.dyn); this.batches.push(this.dyn); }
+    if (dyn.length) { this.dyn = new KitBatch(placer.lib, placer.thin, dyn, { dynamic: true, name: 'core-kit-live', cell: 1e5 }); placer.batches.push(this.dyn); placer.group.add(this.dyn); this.batches.push(this.dyn); }
     for (const j of fresh) if (!j.bad) { j.old.forEach(drop); j.done?.(); }
     this.engine.disc?.setQuality(this.engine.qualityMode); this.engine._shadowDirty = true;
   }

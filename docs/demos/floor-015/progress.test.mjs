@@ -183,3 +183,21 @@ test('dev mode keeps its own copy in the tab', async (t) => {
   assert.equal(normal.floorQuery('zh'), '');
   assert.equal(normal.floorQuery('en'), '?lang=en');
 });
+
+test('export, import and restart return closed before openProgress finishes', async (t) => {
+  const { progress } = await page(t);
+  assert.deepEqual(await progress.exportProgress(), { ok: false, reason: 'closed' });
+  assert.deepEqual(await progress.importProgress(null), { ok: false, reason: 'closed' });
+  assert.deepEqual(await progress.restartProgress(), { ok: false, reason: 'closed' });
+
+  // Also during devMode trial copy, before the session itself is opened
+  let releaseTrial;
+  const trialAdapter = { read: () => new Promise((resolve) => { releaseTrial = () => resolve(null); }) };
+  const devPage = await page(t, { search: '?dev=1' });
+  const pending = devPage.progress.openProgress({ trialFrom: { adapter: trialAdapter }, waitMs: 5000 });
+  assert.deepEqual(await devPage.progress.exportProgress(), { ok: false, reason: 'closed' });
+  assert.deepEqual(await devPage.progress.importProgress(null), { ok: false, reason: 'closed' });
+  assert.deepEqual(await devPage.progress.restartProgress(), { ok: false, reason: 'closed' });
+  releaseTrial();
+  await pending;
+});
