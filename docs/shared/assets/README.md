@@ -111,20 +111,27 @@ node scripts/asset_index.mjs --find 螃蟹
 
 ## 備份與還原
 
-[`asset-backup.yml`](../../../.github/workflows/asset-backup.yml) 每天執行一次，清單有變動時會從資產倉下載登記的檔案，逐個核對 SHA-256，打包放到 [GitHub Releases](https://github.com/waterdolphinkiller/sao-100-floors/releases)（標籤 `asset-backup-年-月`）。維護者也可以在 Actions 手動執行。網頁不讀這裡，只供資產倉出問題時還原。
+[`asset-backup.yml`](../../../.github/workflows/asset-backup.yml) 每天執行一次，從資產倉下載**還沒備份過的內容**，逐個核對 SHA-256，打包放到 [GitHub Releases](https://github.com/waterdolphinkiller/sao-100-floors/releases)（標籤 `asset-backup-年-月`）。網頁不讀這裡，只供資產倉出問題時還原。
 
-- 每份清單一個 zip，裡面有清單（作者與授權）與全部檔案。素材、作者或授權有變動才新增一份，舊的不覆蓋。**請勿刪除舊備份**。
-- **從主倉移除原檔前**，先執行 `--status`，看到「已備份」才移除。
+- **每個內容只存一次**。第一次備份整層，之後改了一張貼圖就只存那一張，沒有變動就略過。哪個版本用哪些檔案，由主倉 Git 裡的清單記錄。
+- **每一份都要留著，請勿刪除**。還原一層通常需要好幾份，換掉的舊版本也只在當時那一份裡。
+- **每月 2 日自動演練**：把全部素材從備份還原一次並核對，失敗時 Actions 會顯示錯誤。
+- 維護者可以在 Actions 手動執行備份或演練。
+
+**從主倉移除原檔前**，先確認顯示「已備份」：
 
 ```
-node scripts/asset_backup.mjs --status
-node scripts/asset_backup.mjs --verify floor-015_xxxxxxxxxxxx.zip
+node scripts/asset_backup.mjs --status docs/demos/floor-015
 ```
 
-還原時，先用 `--verify` 核對下載的備份檔，再解壓縮：
+還原會自動找出需要的備份、下載並核對。只補缺少的檔案，已存在的不覆蓋：
 
-- **放回主倉或本機**：`floor-NNN/` 解壓縮到 `docs/demos/`，`shared/` 與 `creature-library/` 解壓縮到 `docs/`。磁碟上有檔案時，本機預覽會直接使用。
-- **換新的資產倉**：zip 內的路徑與資產倉相同，解壓縮後整份上傳。再用新的 commit 重跑 `--add`，並改 `assets.js` 的 `ASSET_BASE_URL`。
+```
+node scripts/asset_backup.mjs --restore docs/demos/floor-015
+```
+
+- **還原以前的版本**：先用 Git 取出當時的 `asset-manifest.json`，再執行同一行。
+- **換新的資產倉**：`node scripts/asset_backup.mjs --restore --to restored` 會把全部樓層還原到 `restored/`，路徑與資產倉相同，整份上傳即可。再用新的 commit 重跑 `--add`，並改 `assets.js` 的 `ASSET_BASE_URL`。
 
 ## 離線遊玩
 
