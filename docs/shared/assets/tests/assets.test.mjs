@@ -158,8 +158,7 @@ test('a rate limited file waits for the announced time, then loads; other files 
   let open = false, asked = 0;
   const { assets } = make({ [atA('a.glb')]: () => { asked++; return open ? new Response(data) : tooMany(40); }, [`${LOCAL}ui.png`]: body(3) },
     { 'a.glb': data }, { mirrors: [A], parallel: 1, onWait: wait => waits.push(wait) });
-  let result = null;
-  assets.bytes('a.glb').then(buffer => { result = buffer; });
+  const result = bytesOf(assets.bytes('a.glb'));
   await flush();
   assert.deepEqual(waits, [{ path: 'a.glb', seconds: 41 }]);
   assert.equal((await assets.bytes('ui.png')).byteLength, 3);
@@ -170,7 +169,7 @@ test('a rate limited file waits for the announced time, then loads; other files 
   t.mock.timers.tick(12_000);
   await flush();
   assert.equal(asked, 2);
-  assert.deepEqual(new Uint8Array(result), data);
+  assert.deepEqual(await result, data); // 核對 SHA-256 的時間不固定，要等它完成
 });
 
 test('a rate limited mirror is skipped when another one works; endless limits and dispose end the wait', async () => {
