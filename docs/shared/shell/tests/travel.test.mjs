@@ -3433,3 +3433,42 @@ test('寫入失敗、提示收掉之後呼叫舊的按鈕：什麼都不做', OP
   assert.equal(lastTravel.status, 'commit-failed');
   assert.equal(await w.controller.travel(80, 'dock'), true);
 });
+
+// ── 按下「重新載入」之後，寫入放行之前又直接換層：最後的紀錄不被舊的寫入蓋回去 ──
+
+test('按「重新載入」之後、寫入放行之前又從測試入口換層：放行、收尾都結束之後，最後的紀錄仍是後來要求的目的地', OPTS, async () => {
+  const { w, timers, commit } = await slowCommitWorld();
+  const toArena = w.controller.travel(80, 'arena');
+  await commit.entered;
+  timers.fireAll();
+  pressReload(w);
+  assert.equal(await w.controller.travel(80, 'dock'), false, '離開之後的新要求直接回 false');
+  assert.deepEqual(w.controller.lastTravel, { to: '80/dock', status: 'leaving' }, '離開之後直接提出的要求有紀錄');
+  commit.open();
+  await toArena;
+  await flush();
+  await flush();
+  assert.deepEqual(w.controller.lastTravel, { to: '80/dock', status: 'leaving' }, '舊的寫入收尾不把紀錄蓋回寫的那個場景');
+  assert.equal(w.stats.dock.mounts, 0);
+});
+
+test('按「重新載入」之後、寫入放行之前又從測試入口換層：寫的那一趟回 false，場景收掉一次、存檔請求回 revoked，網址和安全點是寫的那個場景', OPTS, async () => {
+  const { w, timers, commit } = await slowCommitWorld();
+  let unmounts = 0;
+  const arena = w.capture('arena', (svc, ctx) => ({ unmount() { unmounts += 1; return ctx.scope.close(); } }));
+  const toArena = w.controller.travel(80, 'arena');
+  await commit.entered;
+  timers.fireAll();
+  pressReload(w);
+  assert.equal(await w.controller.travel(80, 'dock'), false);
+  commit.open();
+  assert.equal(await toArena, false, '寫的那一趟回 false');
+  await flush();
+  assert.equal(unmounts, 1, '場景收掉一次');
+  const late = await arena.services.save.request('flag.set', { name: 'late', value: true });
+  assert.deepEqual([late.ok, late.status], [false, 'revoked']);
+  assert.equal(w.env.urls.at(-1), '80/arena', '網址跟上寫好的安全點');
+  assert.equal(sceneInDoc(w.backend.doc), 'arena');
+  assert.equal(w.stats.dock.mounts, 0);
+  assert.notEqual(w.svc.input.owner, 'scene');
+});
