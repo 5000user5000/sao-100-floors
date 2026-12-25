@@ -81,7 +81,7 @@ zones:
         name: "南門安全區界碑（通往風之高原）"
         pos: { x: 0.0, y: -290.0, floor_z: 0.0 }
       - id: "west-gate-canyon"
-        name: "西門風閘口（通往剪風峽谷）"
+        name: "西門風閘口（經城外小路通往蓄風哨站與剪風峽谷）"
         pos: { x: -410.0, y: 110.0, floor_z: 0.0 }
       - id: "northeast-gate-spire"
         name: "東北攻略出征門（通往風脊迷宮塔）"
@@ -154,25 +154,28 @@ zones:
   - id: "shear-wind-canyon"
     recommended_level: "78-79"
     sub_zone_id: "floor-059-shear-canyon"
-    name_zh: "西郊・剪風峽谷與蓄風哨站"
+    name_zh: "西南郊・剪風峽谷與蓄風哨站"
     name_en: "Shear-Wind Canyon & Kitewatch Outpost"
     type: "field"
     zone_tag: "field"
     safe_zone: false
-    center: { x: -1240.0, y: 80.0 }
+    center: { x: -801.0, y: -576.0 }
     floor_z: -14.0
     top_z: 62.0
     radius_m: 620.0
     landmarks:
       - id: "kitewatch-outpost"
         name: "蓄風哨站（索倫測風鳶據點）"
-        pos: { x: -820.0, y: 120.0, floor_z: 8.0 }
+        pos: { x: -381.0, y: -536.0, floor_z: 8.0 }
+      - id: "canyon-mouth"
+        name: "剪風峽谷谷口（大榆樹草坡西緣）"
+        pos: { x: -453.0, y: -608.0, floor_z: 6.0 }
       - id: "obsidian-wind-fissure"
         name: "黑曜風巢裂隙（黑曜甲蟲與剪風鷹群聚・鏡水拓片遺落點）"
-        pos: { x: -1420.0, y: -60.0, floor_z: -14.0 }
+        pos: { x: -981.0, y: -716.0, floor_z: -14.0 }
       - id: "canyon-mineral-spine"
         name: "西谷風蝕黑曜礦脊"
-        pos: { x: -1580.0, y: 240.0, floor_z: -4.0 }
+        pos: { x: -1141.0, y: -416.0, floor_z: -4.0 }
 
   - id: "windmill-three-pillar-vault"
     recommended_level: "77-79"
@@ -232,9 +235,10 @@ zones:
 
 routes:
   - { from: "danac-main-town", to: "breezy-plateau", distance_m: 520, walk_s: 370, run_s: 130, note: "出南門界碑沿微風草坡步行 6 分鐘即達靜憩大榆樹" }
-  - { from: "danac-main-town", to: "shear-wind-canyon", distance_m: 840, walk_s: 600, run_s: 210, note: "出西門逆 WSW 強風前行，須留意陣風阻力" }
+  - { from: "danac-main-town", to: "shear-wind-canyon", distance_m: 870, walk_s: 620, run_s: 218, note: "出南門沿黃土路到靜憩大榆樹，再走西岔路到蓄風哨站與谷口；亦可由西門沿城外小路抵達。逆 WSW 強風，須留意陣風阻力" }
+  - { from: "breezy-plateau", to: "shear-wind-canyon", distance_m: 350, walk_s: 250, run_s: 88, note: "由靜憩大榆樹沿黃土岔路向西，直達蓄風哨站" }
   - { from: "danac-main-town", to: "north-steel-overlook", distance_m: 1580, walk_s: 1130, run_s: 395, note: "沿城北冷鋼檢修大道直抵北緣高空觀測廊道" }
   - { from: "danac-main-town", to: "windspine-spire", distance_m: 1210, walk_s: 865, run_s: 300, note: "出東北門順風沿風蝕幹道直抵風脊迷宮塔入口" }
-  - { from: "shear-wind-canyon", to: "north-steel-overlook", distance_m: 2240, walk_s: 1600, run_s: 560, note: "高空外環側道，斥候巡邏路線" }
+  - { from: "shear-wind-canyon", to: "north-steel-overlook", distance_m: 2660, walk_s: 1900, run_s: 665, note: "高空外環側道，斥候巡邏路線" }
   - { from: "windspine-spire", to: "gale-breaker-arena", distance_m: 240, walk_s: 195, run_s: 75, note: "穿過 L1–L4 導風閘與氣流橋直登塔頂 Ø70 m 風洞平台" }
   - { from: "danac-main-town", to: "windmill-three-pillar-vault", distance_m: 25, walk_s: 30, run_s: 15, note: "由三號大風車檢修暗門垂降 18 m 冷鋼梯進入" }
