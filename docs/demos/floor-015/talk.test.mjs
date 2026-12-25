@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // B2/B4/B5 unit tests: dialogue tables (14 roles x 10, 53 places x 4, >=40 situational),
 // exact ZH/EN parity, zero CJK in EN, zero duplicates, non-repeating 5-talk picker,
 // 8 kid riddles, and all 12 easter eggs (idempotent flags + title at 12/12 with zero rewards).

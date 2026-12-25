@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // B3 unit tests for Floor 015 outer-disc stalls, anti-arbitrage, idempotency,
 // save/reload stock persistence, and full merchant/fisher stall mapping.
 

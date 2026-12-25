@@ -1,5 +1,5 @@
 // S21 變透：鏡頭與主角之間的細物件以網點挖空。這裡放本層共用的一份實例，以及「哪些算細物件」的規則。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { createSeeThrough } from '../../shared/camera/see-through.js';
 
 export const sight = createSeeThrough();

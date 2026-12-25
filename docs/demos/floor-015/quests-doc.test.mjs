@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Cross-checks floors/floor-015/quests/quest-f015-outer-*.md against disc/story.js & disc/places.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';

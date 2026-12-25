@@ -1,5 +1,5 @@
 // S21 變透的範圍：只有細物件，會踩的東西不能列進來。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

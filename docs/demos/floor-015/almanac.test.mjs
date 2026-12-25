@@ -1,5 +1,5 @@
 // S45 曆書接入。全部用真的共用模組算，只把時鐘換成指定時刻。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hostAlmanac, bindAlmanac, weatherIdOf, HOLIDAY_NAMES, SEASON_NAMES, FLOOR } from './almanac.js';

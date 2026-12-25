@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Regression test for Floor 015 English localization coverage (i18n-en.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';

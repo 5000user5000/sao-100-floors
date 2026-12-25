@@ -2,7 +2,7 @@
 // 本層只認 services.almanac 的介面（docs/shared/shell/INTERFACE.md 4.7）。這一頁是單層頁，沒有主程式可以給服務，
 // 所以由 hostAlmanac() 代替主程式組一份相同的服務；日後掛進主程式時，把它給的 services.almanac 傳進 bindAlmanac() 即可。
 // 計算規則不在這裡，也不改寫共用的資料。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 export const FLOOR = 15;
 
 /** 節日、劇情給的是分類（kind），不是本層的天氣名；雷雨歸到驟雨。本層沒有雪：雪不在表內，見 weatherIdOf。 */
