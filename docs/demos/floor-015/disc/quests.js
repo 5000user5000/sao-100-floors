@@ -1,10 +1,11 @@
 // 外圈支線的執行端：指派有名字的居民、任務標記、互動點與對話選項。劇本文字在 story.js。
 // ai_assisted: true
 import * as THREE from 'three';
-import { persistState } from '../world-data.js';
+import { persistState, WEATHERS } from '../world-data.js';
 import { FOLK, DISC_QUESTS, DISC_QUEST_MAP, currentStep, advanceStep } from './story.js';
 import { isEn, say, FOLK_EN, DISC_ROLE_EN, DISC_TIDE_LINES_EN, DISC_QUESTS_EN, OUTER_PLACE_NAMES_EN, OUTER_PLACE_NOTES_EN, TITLES_EN } from '../i18n-en.js';
 import { personaForDiscNpc } from '../npc-persona.js';
+import { pickTalkLine, pickPlaceLine } from './talk.js';
 
 const qEn = (q) => (isEn() ? DISC_QUESTS_EN[q?.id] : null);
 const stepEn = (q, stepIdx) => qEn(q)?.steps?.[stepIdx] || null;
@@ -14,7 +15,17 @@ const ROLE_ZH = { guard: '衛兵', merchant: '攤商', farmer: '農人', porter:
 const LOW = 1.7, REACH = 3.1, ICON = { new: ['!', '#ffd24a'], turn: ['?', '#ffd24a'], goal: ['◆', '#7ceeff'] };
 const TIDE_LINES = [(w) => w > 12, '鐘剛敲過，水正高。現在下去的，不是勇敢，是不會看表。', (w) => w < 1.7, '底谷露出來了。要去就趁現在，聽到第一響就回頭。'];
 export class DiscStory {
-  constructor(disc) { this.disc = disc; this.engine = disc.engine; this.named = new Map(); this.live = new Map(); this.targets = []; this.dirty = true; this._t = 0; this.group = new THREE.Group(); this.group.name = 'disc-quest-marks'; this.pool = []; this.tex = new Map(); this.spots = new Map(); }
+  constructor(disc) { this.disc = disc; this.engine = disc.engine; this.named = new Map(); this.live = new Map(); this.targets = []; this.dirty = true; this._t = 0; this.group = new THREE.Group(); this.group.name = 'disc-quest-marks'; this.pool = []; this.tex = new Map(); this.spots = new Map(); this._turns = new Map(); this._askTurns = new Map(); }
+  _talkContext() {
+    const e = this.engine;
+    const wObj = WEATHERS[e.weatherIdx] || {};
+    return {
+      waterY: e.waterY,
+      weather: `${wObj.id || ''} ${wObj.name || ''} ${wObj.en || ''}`,
+      hour: e.aincradClock?.time?.hours ?? 10,
+      flags: e.state?.world_flags || {}
+    };
+  }
   get state() { return this.engine.state.quests; }
 
   /** 每個地點挑一個站位給有名字的居民；其餘路人補上所屬地點 */
@@ -122,7 +133,18 @@ export class DiscStory {
   }
   quote(id) {
     const d = this.def(id); if (!d) return ''; const { q } = d, st = this.state, f = FOLK[q.site], fe = FOLK_EN[q.site], en = isEn();
-    if (this._ask === id) { this._ask = null; const p = this.disc.places.get(q.site); return en ? `“${placeNote(p)}”` : `「${p.note}。」`; }
+    if (this._ask === id) {
+      this._ask = null;
+      const p = this.disc.places.get(q.site);
+      const aTurn = this._askTurns.get(id) || 0;
+      this._askTurns.set(id, aTurn + 1);
+      const localLine = pickPlaceLine(q.site, q.idx, aTurn, en ? 'en' : 'zh');
+      const note = en ? placeNote(p) : `${p.note}。`;
+      if (localLine) {
+        return en ? `“${localLine}”\n\n(${note})` : `「${localLine}」\n\n（${note}）`;
+      }
+      return en ? `“${note}”` : `「${note}」`;
+    }
     if (q.named) {
       for (const x of DISC_QUESTS) {
         const c = currentStep(st, x);
@@ -137,9 +159,16 @@ export class DiscStory {
       const ask = en && DISC_QUESTS_EN[n.id]?.ask ? DISC_QUESTS_EN[n.id].ask : n.ask;
       return `${intro}\n\n${ask}`;
     }
-    const w = this.engine.waterY, pool = [...(en && fe ? fe[3] : (f?.[4] || [en ? 'Wind’s up—keep your footing.' : '風大，站穩一點。']))];
-    if (Math.abs(q.x) < 760) for (let i = 0; i < TIDE_LINES.length; i += 2) if (TIDE_LINES[i](w)) pool.push(en ? DISC_TIDE_LINES_EN[i / 2] : TIDE_LINES[i + 1]);
-    this._talk = (this._talk || 0) + 1; const s = pool[(q.idx + this._talk) % pool.length];
+    const turn = this._turns.get(id) || 0;
+    this._turns.set(id, turn + 1);
+    const s = pickTalkLine({
+      role: d.roleKey || q.role || 'crowd',
+      site: q.site || '',
+      idx: q.idx || 0,
+      turn,
+      context: this._talkContext(),
+      lang: en ? 'en' : 'zh'
+    });
     return en ? (s.startsWith('“') ? s : `“${s}”`) : (s.startsWith('「') ? s : `「${s}」`);
   }
   _timed(x, c, sayTxt) {

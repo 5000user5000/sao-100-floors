@@ -23,6 +23,7 @@ import { mountPuzzlePanel } from '../../shared/puzzles/puzzle-panel.js';
 import { discMapHtml, bindMap, loadPlaceNames, discGroups, drawDiscRadar, drawDiscOverview } from './disc/map.js';
 import { DISC_QUEST_MAP } from './disc/story.js';
 import { personaForTownCrowd, EAST_VILLAGERS } from './npc-persona.js';
+import { pickTalkLine } from './disc/talk.js';
 import { outside } from './disc/field.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, WEATHERS, NPC_DEFS,
@@ -2245,23 +2246,50 @@ function show(id, update = false) {
   }
 }
 
+const npcTalkTurns = new Map();
+function currentTalkContext() {
+  const wObj = WEATHERS[engine?.weatherIdx || 0] || {};
+  return {
+    waterY: engine?.waterY,
+    weather: `${wObj.id || ''} ${wObj.name || ''} ${wObj.en || ''}`,
+    hour: engine?.aincradClock?.time?.hours ?? 10,
+    flags: engine?.state?.world_flags || {}
+  };
+}
+
 function buildNpcQuoteText(npcId) {
   const def = npcDef(npcId);
   if (!def) return '';
   if (def.q) return engine.disc.story.quote(npcId);
   if (def.villager) {
-    return lang === 'en' ? def.villager.quoteEn : def.villager.quoteZh;
+    const turn = npcTalkTurns.get(npcId) || 0;
+    npcTalkTurns.set(npcId, turn + 1);
+    if (turn === 0) return lang === 'en' ? def.villager.quoteEn : def.villager.quoteZh;
+    const en = lang === 'en';
+    const line = pickTalkLine({
+      role: def.roleKey || 'merchant',
+      site: def.villager.shortId === 'marin' ? 'market' : 'westlookout',
+      idx: def.villager.shortId === 'marin' ? 7 : 13,
+      turn: turn - 1,
+      context: currentTalkContext(),
+      lang: en ? 'en' : 'zh'
+    });
+    return en ? `“${line}”` : `「${line}」`;
   }
   if (def.crowd) {
     const en = lang === 'en';
     const per = def.crowd.persona;
-    if (per.roleKey === 'kid') {
-      return en ? '“Counted the bells yet? When it rings twice, my mom drags me straight off the stairs.”' : '「你有數今天敲了幾聲鐘嗎？敲兩聲的時候，我媽就會把我從石階上拎回去。」';
-    }
-    if (per.roleKey === 'elder') {
-      return en ? '“Sea wind’s got teeth today. Keep oil on your blade if you’re heading down to the flats.”' : '「今天海風帶鹽碴。要下谷的話，刀上記得抹油。」';
-    }
-    return en ? '“Busy morning on the cliff. Watch your boots on the damp cobbles by the cable tower.”' : '「崖上今天人來人往的。經過懸索塔旁邊那段濕石板，腳下踩穩一點。」';
+    const turn = npcTalkTurns.get(npcId) || 0;
+    npcTalkTurns.set(npcId, turn + 1);
+    const line = pickTalkLine({
+      role: per.roleKey || 'townsfolk',
+      site: '',
+      idx: def.crowd.index || 0,
+      turn,
+      context: currentTalkContext(),
+      lang: en ? 'en' : 'zh'
+    });
+    return en ? `“${line}”` : `「${line}」`;
   }
   const st = engine.state;
   const f = st.world_flags;
