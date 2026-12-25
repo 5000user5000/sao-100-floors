@@ -10,12 +10,18 @@ items:
     name_zh: "沃爾普塔籌碼"
     type: "currency"
     rate_col: 100                # canon_anchor，economy-spec currency 既有
-    redeem_fee_rate: 0.02        # provisional，economy-spec 既有
+    redeemable_for_col: false    # economy-spec currency：籌碼不可兌回 Col，只換商品目錄
     tradable: false
-  - id: "pass_vip_beach"
-    name_zh: "VIP 海灘通行證"
+  - id: "pass_vip_beach_day"
+    name_zh: "VIP 海灘一日通行證"
     type: "access_pass"
-    cost_chips: 5000             # unverified，economy-spec redemption_catalog 既有
+    cost_chips: 400              # economy-spec redemption_catalog
+    alternative_paths: ["海濱任務聲望", "料理攤消費累積"]
+    tradable: false
+  - id: "pass_vip_beach_season"
+    name_zh: "VIP 海灘季通行證"
+    type: "access_pass"
+    cost_chips: 5000             # economy-spec redemption_catalog
     alternative_paths: ["海濱任務聲望", "料理攤消費累積"]
     tradable: false
   - id: "pass_arena_vip_seat"
@@ -131,10 +137,10 @@ items:
   - id: "weapon_casino_tier7_unique"
     name_zh: "賭場限定武器（名稱原創待定）"
     type: "equipment"
-    cost_chips: 100000           # provisional，economy-spec 既有
+    cost_chips: 3500             # economy-spec redemption_catalog 實用武器拆件
     stock_limit: 1
     stats: "未定，等維護者對兌換量級表態再補，不先給數值"
-  - id: "gear_fire_cloak_casino"
+  - id: "gear_firecloak"
     code_id: "cloak"
     name_zh: "抗火披風"
     type: "equipment"
@@ -153,4 +159,22 @@ items:
     source: "特里布拉村瑪莉娜製備"
     recipe: {material_heat_leather: 6, material_vine_fiber: 4, spice_heat_resistant: 2}
     requires: {cook_skill_min: 40, location: "特里布拉村"}
+    tradable: false
+  - id: "gear_breaksword"
+    name_zh: "破勢劍"
+    type: "equipment"
+    source: "賭場兌換櫃"
+    cost_chips: 1500             # economy-spec redemption_catalog
+    tradable: false
+  - id: "consumable_recovery_crystal"
+    name_zh: "回復結晶"
+    type: "consumable"
+    source: "賭場兌換櫃"
+    cost_chips: 300              # economy-spec redemption_catalog
+    tradable: false
+  - id: "display_top_prize"
+    name_zh: "頂獎展示品"
+    type: "display_only"
+    source: "賭場兌換櫃"
+    cost_chips: 100000           # economy-spec redemption_catalog，只給外觀／紀錄碑稱號
     tradable: false

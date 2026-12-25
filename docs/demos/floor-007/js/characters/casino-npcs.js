@@ -6,16 +6,26 @@
 // 依賴：THREE（注入）。匯出：createCasinoNpcs(THREE) -> {group, npcs, update}
 // npcs[i]：{...person, group, arms[肩], elbows, head(頭組), legs, phase}
 // 站位：荷官在桌北緣外、賭客在桌南緣外，中心離桌緣扶手外側 ≥0.34m，裙襬（rz≈0.22）不穿桌面
+// 固定事實（台詞逐句對照，不新增衝突說法；台詞不寫會變的數字）
+// 荷官・潮汐桌：身分=潮汐桌荷官／固定事實=機率公開寫在桌邊／永不宣稱=保證獲利
+// 荷官・骰子桌：身分=骰子桌荷官／固定事實=只認骰子點數／永不宣稱=能預測點數
+// 荷官・21點桌：身分=21點桌荷官／固定事實=只發牌不代決／永不宣稱=替玩家保證勝負
+// 兌換櫃員：身分=兌換櫃員／固定事實=籌碼不可兌回 Col／永不宣稱=目錄外商品可換
+// 情報販子：身分=情報販子／固定事實=情報有價、等潮退／永不宣稱=沒把握的事
+// 賭客・贏家：身分=贏錢賭客／固定事實=鬥技場下注未開放（傳聞口吻）／永不宣稱=有必勝秘訣
+// 賭客・沉思：身分=算期望值賭客／固定事實=樣本小不下結論／永不宣稱=已算出必勝法
+// 賭客・垂頭：身分=輸光賭客／固定事實=已一無所有／永不宣稱=已想好後路
+// 巡邏守衛：身分=巡邏守衛／固定事實=只管秩序／永不宣稱=公開巡邏路線
 const PEOPLE = [
-  { name: '荷官・潮汐桌', lines: ['歡迎來到潮汐桌。平潮、漲潮、暗潮，機率都寫在桌邊，公開透明。','下注前先看清楚倍率，賭場不騙人——至少這張桌不騙。'], x: -7, z: -3.25, ry: 0, skin: 0xf2c9a6, hair: 0x2b2118, cloth: 0x7a1f2b, mood: 'dealer', female: true, hairStyle: 'long', eyes: 0x5a3a22 },
-  { name: '荷官・骰子桌', lines: ['骰子節奏，聽準了再出手。','常夏的第七層，連骰子都熱得發燙。'], x: 0, z: -5.75, ry: 0, skin: 0xe8b48c, hair: 0x111111, cloth: 0x1f3a5f, mood: 'dealer', female: false, hairStyle: 'short', eyes: 0x3a2a1a },
-  { name: '荷官・21點桌', lines: ['21 點，請下注。超過就爆，別貪。','封測時有人在這層輸光財產……希望你不是下一個。'], x: 7, z: -3.25, ry: 0, skin: 0xf7d7b5, hair: 0x6b3d16, cloth: 0x14532d, mood: 'dealer', female: true, hairStyle: 'bun', eyes: 0x2e5a3a },
-  { name: '兌換櫃員', lines: ['兌換櫃在這裡，傳說門檻與每日上限都照公告走。','籌碼只能在遊戲裡用，換不回現實的錢喔。'], x: -10.5, z: 4, ry: Math.PI / 2, skin: 0xf2c9a6, hair: 0x3a2a1a, cloth: 0xb8860b, mood: 'clerk', female: true, hairStyle: 'braids', eyes: 0x6b4423 },
-  { name: '情報販子', lines: ['情報要買嗎？鬥技場的弊端、順風之路的近路，都有價。','落潮先生說過，情報要等潮退。急不得。'], x: 10.5, z: 5, ry: -Math.PI / 2, skin: 0xe8b48c, hair: 0x222222, cloth: 0x4a2c6d, mood: 'broker', female: false, hairStyle: 'short', eyes: 0x4a3a5a },
-  { name: '賭客・贏家', lines: ['哈哈！今天手氣旺到爆，潮汐桌是我的提款機！','再贏一把我就去鬥技場押怪物！'], x: -6.2, z: -0.1, ry: Math.PI, skin: 0xf7d7b5, hair: 0x8a5a2b, cloth: 0xd97706, mood: 'win', female: false, hairStyle: 'short', eyes: 0x2a4a6b },
-  { name: '賭客・沉思', lines: ['……漲潮的機率是公開的，但連開三次暗潮，這不合理。','別吵，我在算期望值。'], x: 1.4, z: -2.6, ry: Math.PI, skin: 0xc98a5e, hair: 0x111111, cloth: 0x334155, mood: 'think', female: true, hairStyle: 'long', eyes: 0x33241a },
-  { name: '賭客・垂頭', lines: ['一無所有了……跟封測那傢伙一樣。','早知道就走逆風之路，至少怪物不會騙錢。'], x: 7.6, z: -0.1, ry: Math.PI, skin: 0xf2c9a6, hair: 0x555555, cloth: 0x475569, mood: 'lose', female: false, hairStyle: 'short', eyes: 0x3d3d3d },
-  { name: '巡邏守衛', lines: ['賭場內禁止鬧事，籌碼糾紛找櫃台。','夜賽快開始了，鬥技場那邊更熱鬧。'], x: 0, z: 7.5, ry: Math.PI, skin: 0xe8b48c, hair: 0x2b2118, cloth: 0x1e3a8a, mood: 'guard', female: false, hairStyle: 'short', eyes: 0x2a2a3a },
+  { name: '荷官・潮汐桌', lines: ['歡迎來到潮汐桌。平潮、漲潮、暗潮，機率都寫在桌邊，公開透明。','下注前先看清楚倍率，賭場不騙人——至少這張桌不騙。','潮汐桌看的是耐心，急著翻本的人通常先離席。','你又來了。先看兩局再出手，不收你錢。','桌外的事我不清楚，我只管這張桌的牌。'], x: -7, z: -3.25, ry: 0, skin: 0xf2c9a6, hair: 0x2b2118, cloth: 0x7a1f2b, mood: 'dealer', female: true, hairStyle: 'long', eyes: 0x5a3a22 },
+  { name: '荷官・骰子桌', lines: ['骰子節奏，聽準了再出手。','常夏的第七層，連骰子都熱得發燙。','骰盅落下之前，誰的話都不算數。','站這麼久，手癢就下小注，別盯著我看。','場外的傳聞我不接，骰子只認點數。'], x: 0, z: -5.75, ry: 0, skin: 0xe8b48c, hair: 0x111111, cloth: 0x1f3a5f, mood: 'dealer', female: false, hairStyle: 'short', eyes: 0x3a2a1a },
+  { name: '荷官・21點桌', lines: ['21 點，請下注。超過就爆，別貪。','以前有人在這層輸光財產……希望你不是下一個。','十六點要不要牌，看你今晚睡不睡得著。','又見面了。昨天的手氣不算數，今天重來。','我只發牌，不替人做決定。'], x: 7, z: -3.25, ry: 0, skin: 0xf7d7b5, hair: 0x6b3d16, cloth: 0x14532d, mood: 'dealer', female: true, hairStyle: 'bun', eyes: 0x2e5a3a },
+  { name: '兌換櫃員', lines: ['兌換櫃在這裡，傳說門檻與每日上限都照公告走。','籌碼只能在這裡換商品與通行證，換不回 Col 喔。','要換的東西先想好，櫃台不退換。','排隊的人少了，你慢慢看目錄沒關係。','目錄以外的東西我沒有，問我也變不出來。'], x: -10.5, z: 4, ry: Math.PI / 2, skin: 0xf2c9a6, hair: 0x3a2a1a, cloth: 0xb8860b, mood: 'clerk', female: true, hairStyle: 'braids', eyes: 0x6b4423 },
+  { name: '情報販子', lines: ['情報要買嗎？鬥技場的弊端、順風之路的近路，都有價。','落潮先生說過，情報要等潮退。急不得。','便宜的情報通常最貴，你懂的。','你問過的我記得，答案沒變，價錢也沒變。','沒把握的事我不賣，砸招牌比少賺更痛。'], x: 10.5, z: 5, ry: -Math.PI / 2, skin: 0xe8b48c, hair: 0x222222, cloth: 0x4a2c6d, mood: 'broker', female: false, hairStyle: 'short', eyes: 0x4a3a5a },
+  { name: '賭客・贏家', lines: ['哈哈！今天手氣旺到爆，潮汐桌是我的提款機！','鬥技場那邊聽說還沒輪到我們下注，先在這裡過癮。','贏了就該請客，今晚椰子飲料我包了！','你也來沾喜氣？站我旁邊，別擋我的光。','別問我秘訣，問就是運氣，說破就不靈了。'], x: -6.2, z: -0.1, ry: Math.PI, skin: 0xf7d7b5, hair: 0x8a5a2b, cloth: 0xd97706, mood: 'win', female: false, hairStyle: 'short', eyes: 0x2a4a6b },
+  { name: '賭客・沉思', lines: ['……漲潮的機率是公開的，但連開三次暗潮，這不合理。','別吵，我在算期望值。','樣本太小，結論先放著，這才是紀律。','你又來了。安靜站著，我不介意多一個觀眾。','我不知道的比知道的多，所以我下注很慢。'], x: 1.4, z: -2.6, ry: Math.PI, skin: 0xc98a5e, hair: 0x111111, cloth: 0x334155, mood: 'think', female: true, hairStyle: 'long', eyes: 0x33241a },
+  { name: '賭客・垂頭', lines: ['一無所有了……跟以前那傢伙一樣。','早知道就走逆風之路，至少怪物不會騙錢。','海濱長椅睡起來其實不差，真的。','別可憐我，給我留點面子就好。','往後怎麼辦我還沒想好，別逼我現在回答。'], x: 7.6, z: -0.1, ry: Math.PI, skin: 0xf2c9a6, hair: 0x555555, cloth: 0x475569, mood: 'lose', female: false, hairStyle: 'short', eyes: 0x3d3d3d },
+  { name: '巡邏守衛', lines: ['賭場內禁止鬧事，籌碼糾紛找櫃台。','夜賽快開始了，鬥技場那邊更熱鬧。','錢包看好，人多的地方手也多。','巡邏路線不公開，你跟著我走也沒用。','我只管秩序，誰贏誰輸不歸我管。'], x: 0, z: 7.5, ry: Math.PI, skin: 0xe8b48c, hair: 0x2b2118, cloth: 0x1e3a8a, mood: 'guard', female: false, hairStyle: 'short', eyes: 0x2a2a3a },
 ];
 
 const TAU = Math.PI * 2;
