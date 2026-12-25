@@ -50,7 +50,7 @@ import {
   scaleBoxUVsToMeters,
   myceliumPatchAlphaTexture,
   createPbrTextureBank,
-} from './floor005-common.js';
+} from './floor005-common.js?v=2';
 
 const SPEC = {
   eyeHeight: 1.62,
@@ -639,7 +639,7 @@ export async function startWorld() {
     roughness: 0.94,
     color: 0xffffff,
     emissive: 0xecf3ff,
-    emissiveIntensity: 0.42,
+    emissiveIntensity: 0.06,
     syncEmissiveMap: true,
   });
   const daisFloorMat = new THREE.MeshStandardMaterial({
@@ -657,7 +657,7 @@ export async function startWorld() {
     roughness: 0.94,
     color: 0xffffff,
     emissive: 0xecf3ff,
-    emissiveIntensity: 0.42,
+    emissiveIntensity: 0.06,
     syncEmissiveMap: true,
   });
   const limeWallMat = new THREE.MeshStandardMaterial({
@@ -4384,6 +4384,7 @@ export async function startWorld() {
     plazaSouthFill.intensity = lerp(2.6, 2.0, nightFactor);
 
     limeFloorMat.emissiveIntensity = lerp(0.06, 0.04, nightFactor);
+    daisFloorMat.emissiveIntensity = limeFloorMat.emissiveIntensity;
     limeWallMat.emissiveIntensity = lerp(0.06, 0.04, nightFactor);
     limeTrimMat.emissiveIntensity = lerp(0.05, 0.03, nightFactor);
 
