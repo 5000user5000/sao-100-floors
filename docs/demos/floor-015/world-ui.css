@@ -1549,11 +1549,12 @@ body:has(dialog[open]) :is(#skill-cluster, #skill-callout, #combo-hud) {
 }
 
 /* Shared aincrad-hud compatibility scoping for Floor 015 */
-.th-root {
-  z-index: 28;
+/* Keep touch-capture layer (.th-zone) below #hud-layer (z-index: 10) so top-right orbs (incl. .boss-orb) stay clickable on touch devices */
+body .th-root {
+  z-index: 8;
   display: none;
 }
-.th-root.th-editing { display: block !important; z-index: 60 !important; }
+body .th-root.th-editing { display: block !important; z-index: 60 !important; }
 body:has(#title-overlay:not(.hidden)) .th-root:not(.th-editing),
 body:has(dialog[open]) .th-root:not(.th-editing),
 body:has(.sao-ls-overlay) .th-root:not(.th-editing),

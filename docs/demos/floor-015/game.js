@@ -3625,6 +3625,37 @@ export class Floor015BossGame {
     });
     const fState = this.followCam.update({ x: this.player.x, y: this.player.y, z: this.player.z }, yaw, pitch, dt);
     desiredPos.set(fState.position.x, fState.position.y, fState.position.z);
+
+    // Keep camera smoothly outside Crassus's carapace & outstretched claws (both lock-on and lock-off)
+    const keepCamOutsideBoss = (pos, rate) => {
+      if (this.boss.state === 'dead' || this.boss.under) return;
+      const bossTop = this.boss.y + 7.2;
+      if (pos.y >= bossTop) return;
+      const minR = 7.2;
+      const dx = pos.x - this.boss.x;
+      const dz = pos.z - this.boss.z;
+      const d = Math.hypot(dx, dz);
+      if (d >= minR) return;
+      // Fallback direction away from Boss toward player if camera sits on Boss axis
+      let nx = d > 0.05 ? dx / d : (this.player.x - this.boss.x);
+      let nz = d > 0.05 ? dz / d : (this.player.z - this.boss.z);
+      const nl = Math.hypot(nx, nz);
+      if (nl > 0.001) { nx /= nl; nz /= nl; } else { nx = 0; nz = 1; }
+      const tx = this.boss.x + nx * minR;
+      const tz = this.boss.z + nz * minR;
+      const alpha = rate > 0 ? 1 - Math.exp(-rate * dt) : 1;
+      pos.x += (tx - pos.x) * alpha;
+      pos.z += (tz - pos.z) * alpha;
+      // Stay inside the circular arena wall
+      const ar = Math.hypot(pos.x, pos.z);
+      const maxCamR = this.arenaRadius - 0.8;
+      if (ar > maxCamR && ar > 0.001) {
+        pos.x = (pos.x / ar) * maxCamR;
+        pos.z = (pos.z / ar) * maxCamR;
+      }
+    };
+    keepCamOutsideBoss(desiredPos, 0);
+
     if (this.lockOn && this.boss.state !== 'dead') {
       desiredLook.set(
         this.player.x * 0.24 + this.boss.x * 0.76,
@@ -3636,6 +3667,7 @@ export class Floor015BossGame {
     }
 
     this.camera.position.copy(this._camAt ??= this.camera.position.clone()).lerp(desiredPos, 1 - Math.exp(-6.5 * dt));
+    keepCamOutsideBoss(this.camera.position, 14);
     this._camAt.copy(this.camera.position); // the shake below is never carried into the next frame
     this.camLook.lerp(desiredLook, 1 - Math.exp(-8.0 * dt));
 
