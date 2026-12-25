@@ -16,16 +16,19 @@
     .check { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14.5px; color: var(--ink-stone); grid-column: 1 / -1; }
     .check input { width: 18px; height: 18px; accent-color: var(--brass); }
     #list { list-style: none; margin: 12px 0 0; padding: 0; }
-    #list li { padding: 14px 0; border-top: 1px solid var(--line-subtle); }
+    #list li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 16px; padding: 14px 0; border-top: 1px solid var(--line-subtle); }
+    .thumb { width: 96px; height: 96px; display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: var(--bg-elevated); color: var(--ink-stone); font-size: 13px; }
+    .thumb img { width: 100%; height: 100%; object-fit: contain; }
+    audio { color-scheme: dark; width: 100%; max-width: 420px; height: 40px; margin-top: 8px; }
     .row { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
-    .row a { color: var(--brass-bright); overflow-wrap: anywhere; font-size: 15.5px; }
+    .row a { color: var(--brass-bright); } .row .name { overflow-wrap: anywhere; font-size: 15.5px; color: var(--ink-ivory); }
     .row span, dl { color: var(--ink-stone); font-size: 13.5px; }
     dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 6px 0 0; }
     dt { color: var(--ink-stone); } dd { margin: 0; color: var(--ink-ivory); overflow-wrap: anywhere; }
     dd a { color: var(--brass-bright); } .gap { color: var(--sao-amber); }
     #more { min-height: 44px; padding: 0 20px; margin-top: 16px; font: inherit; color: var(--ink-ivory); background: var(--bg-elevated); border: 1px solid var(--brass-hairline); border-radius: 4px; cursor: pointer; }
     :is(input, select, button, a):focus-visible { outline: 2px solid var(--brass-bright); outline-offset: 2px; }
-    @media (max-width: 720px) { form { grid-template-columns: 1fr 1fr; } form > :first-child { grid-column: 1 / -1; } }
+    @media (max-width: 720px) { form { grid-template-columns: 1fr 1fr; } form > :first-child { grid-column: 1 / -1; } #list li { grid-template-columns: 72px minmax(0, 1fr); gap: 4px 12px; } .thumb { width: 72px; height: 72px; } }
   </style>
 </head>
 <body>
@@ -40,7 +43,7 @@
     <h1>全塔素材索引</h1>
     <p>搜尋各樓層與共用的模型、貼圖和音檔。使用前請先確認作者與授權。</p>
     <form id="form" role="search">
-      <input id="query" type="search" placeholder="例如：螃蟹、橋、boss、作者名" aria-label="搜尋素材" autocomplete="off" />
+      <input id="query" type="search" placeholder="例如：螃蟹、石橋、第15層 樹" aria-label="搜尋素材" autocomplete="off" />
       <select id="area" aria-label="樓層"><option value="">全部樓層</option></select>
       <select id="kind" aria-label="種類"><option value="">全部種類</option></select>
       <label class="check"><input id="missing" type="checkbox" />只看缺作者或授權的素材</label>
@@ -58,11 +61,24 @@
     const people = list => list.map(areaName).join('、');
     let index, found = [], shown = 0;
 
+    const siteUrl = path => `../../${path.startsWith('floor-') ? 'demos/' : ''}${path}`;
+    // 瀏覽器能直接顯示的圖片才預覽；模型用既有的預覽圖。沒有或讀不到時顯示種類。
+    function thumb(item, url) {
+      const box = make('div', KINDS[item.kind], { className: 'thumb' });
+      const src = item.thumb ? siteUrl(item.thumb) : /\.(webp|avif|jpe?g|png|gif)$/i.test(item.path) ? url : '';
+      if (src) {
+        const image = make('img', undefined, { loading: 'lazy', decoding: 'async', alt: '' });
+        image.addEventListener('error', () => { box.textContent = KINDS[item.kind]; });
+        image.src = src;
+        box.replaceChildren(image);
+      }
+      return box;
+    }
     function entry(item) {
-      const li = make('li'), row = make('div', undefined, { className: 'row' }), dl = make('dl'), area = areaOf(item.path), floor = index.floors[area];
-      const local = `../../${area.startsWith('floor-') ? 'demos/' : ''}${item.path}`;
-      row.append(make('a', item.name || item.note || item.path.split('/').pop(), { href: item.external ?? local, target: '_blank', rel: 'noopener' }),
-        make('span', areaName(area)), make('span', KINDS[item.kind]), make('span', size(item.bytes)));
+      const li = make('li'), row = make('div', undefined, { className: 'row' }), dl = make('dl'), body = make('div'), area = areaOf(item.path), floor = index.floors[area];
+      const url = item.external ?? siteUrl(item.path), opens = item.kind === 'image' && !/\.(hdr|exr|ktx2)$/i.test(item.path);
+      row.append(make('span', item.name || item.note || item.path.split('/').pop(), { className: 'name' }),
+        make('span', areaName(area)), make('span', KINDS[item.kind]), make('span', size(item.bytes)), make('a', opens ? '看原圖' : '下載', { href: url, target: '_blank', rel: 'noopener' }));
       if (item.external) row.append(make('span', '存放在資產倉'));
       const add = (label, value, className = '') => { const dd = make('dd', undefined, { className }); dd.append(value); dl.append(make('dt', label), dd); };
       add('路徑', item.path);
@@ -75,7 +91,10 @@
       }
       if (item.used) add('使用', people(item.used));
       if (item.maybe) add('可能使用', people(item.maybe));
-      li.append(row, dl);
+      body.append(row);
+      if (item.kind === 'audio') body.append(make('audio', undefined, { controls: true, preload: 'none', src: url, ariaLabel: `試聽 ${item.path.split('/').pop()}` }));
+      body.append(dl);
+      li.append(thumb(item, url), body);
       return li;
     }
     function more() {
@@ -105,6 +124,8 @@
       $('form').addEventListener('input', update);
       $('form').addEventListener('submit', event => event.preventDefault());
       $('more').addEventListener('click', more);
+      // 一次只播一個。play 事件不會往上傳，所以用 capture。
+      $('list').addEventListener('play', event => { for (const audio of document.querySelectorAll('audio')) if (audio !== event.target) audio.pause(); }, true);
       update();
     } catch (error) {
       $('count').textContent = `讀不到索引（${error.message}）。本機預覽請先執行 node scripts/asset_index.mjs --build。`;

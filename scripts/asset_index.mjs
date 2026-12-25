@@ -45,7 +45,7 @@ export function knownFacts(root) {
     for (const { path } of asset.sources ?? []) if (path) add(path, { id: asset.asset_id, name: asset.name, author: asset.author, license: asset.license });
   }
   for (const model of json(join(root, 'docs/creature-library/catalog/models.json')) ?? []) {
-    if (model.path) add(model.path, { id: model.id, name: [model.name, ...(model.aliases ?? [])].join(' '), license: model.license });
+    if (model.path) add(model.path, { id: model.id, name: [model.name, ...(model.aliases ?? [])].join(' '), license: model.license, thumb: model.preview && assetPath(model.preview) });
   }
   // 這份 YAML 只有「- id:」加單行欄位，逐行讀即可，不必多裝套件。
   for (const block of (read(join(root, 'assets/models/manifest.yaml')) ?? '').split(/^ {2}- (?=id:)/m).slice(1)) {

@@ -61,6 +61,19 @@ test('formats nobody has used yet still show up, code does not', t => {
   assert.deepEqual(items.map(({ path, kind }) => [path.split('/').pop(), kind]), [['a.woff2', 'font'], ['dawn.exr', 'image'], ['plaza.splat', 'data'], ['opening.mp4', 'video']]);
 });
 
+test('Chinese search does not confuse short words, and floors can be typed', () => {
+  const find = (query, ...list) => paths(searchAssets(list.map(path => ({ path, kind: 'model' })), { query }));
+  assert.deepEqual(find('风', 'floor-001/window.glb', 'floor-001/wind_01.ogg'), ['floor-001/wind_01.ogg']);
+  assert.deepEqual(find('雨', 'floor-001/terrain.glb', 'floor-001/rain-loop.ogg'), ['floor-001/rain-loop.ogg']);
+  assert.deepEqual(find('金屬', 'floor-001/environment.glb', 'floor-001/iron_gate.glb'), ['floor-001/iron_gate.glb']);
+  assert.deepEqual(find('地板', 'floor-015/sky.hdr', 'floor-015/floor15_sky.hdr', 'floor-015/wood_floor.webp'), ['floor-015/wood_floor.webp']);
+  for (const query of ['第15层', '第 15 層', '15層', 'F015', 'f15', 'floor-015']) assert.deepEqual(find(query, 'floor-015/a.glb', 'floor-001/a.glb', 'floor-115/a.glb'), ['floor-015/a.glb'], query);
+  assert.deepEqual(find('第15層螃蟹', 'floor-015/crab.glb', 'floor-015/a.glb', 'floor-001/crab.glb'), ['floor-015/crab.glb']);
+  for (const [query, name] of Object.entries({ 房子: 'house', 石头: 'rock', 木头: 'wood', 桌子: 'table', 箱子: 'crates', 骑士: 'knight', 头像: 'portraits', 脚步声: 'footstep', 图标: 'icons', 盔甲: 'armor' })) {
+    assert.equal(find(query, `floor-001/${name}/01.webp`).length, 1, query);
+  }
+});
+
 test('search accepts Chinese for English file names and combines words and filters', () => {
   const items = [{ path: 'floor-001/models/stone_bridge.glb', kind: 'model' }, { path: 'floor-002/bridge.webp', kind: 'image', author: 'a', license: 'b' }, { path: 'floor-002/crab.glb', kind: 'model' }];
   assert.deepEqual(paths(searchAssets(items, { query: '桥' })), [items[0].path, items[1].path]);
