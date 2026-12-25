@@ -7,12 +7,259 @@
 
 import * as THREE from 'three';
 import {
-  buildMedievalTownHouse,
   buildStreetLamp,
   buildSouthGatehouse,
   buildStonePlanterAndBench,
   buildPlazaBuntingGarlands
 } from '../floor-001/town-assets.js';
+
+/**
+ * Half-timbered town house, maintained by Floor 059.
+ * Copied unchanged from docs/demos/floor-001/town-assets.js at 61e3facc (MIT), because
+ * Floor 001 removed this export in ba77f0d5 (Issue #847).
+ */
+function buildMedievalTownHouse(mats, { w = 9.5, h = 9.5, d = 8.4, useSlate = false, hasAwning = true } = {}) {
+  const g = new THREE.Group();
+  const { limestoneMat, tudorMat, terracottaMat, slateRoofMat, oakWoodMat, wroughtIronMat, brassMat, windowGlassMat, contactShadowMat } = mats;
+
+  // Soft Baked Contact Shadow Apron under building footprint (grounds architecture cleanly on cobbles!)
+  if (contactShadowMat) {
+    const aoApron = new THREE.Mesh(new THREE.PlaneGeometry(w + 3.2, d + 3.2), contactShadowMat);
+    aoApron.rotation.x = -Math.PI / 2;
+    aoApron.position.y = 0.055;
+    g.add(aoApron);
+  }
+
+  // Ground Floor: Heavy Carved Limestone Base + Corner Stone Quoins
+  const groundH = h * 0.42;
+  const base = new THREE.Mesh(new THREE.BoxGeometry(w, groundH, d), limestoneMat);
+  base.position.y = groundH / 2;
+  base.castShadow = true;
+  base.receiveShadow = true;
+  g.add(base);
+  [-w / 2, w / 2].forEach(qx => {
+    const quoin = new THREE.Mesh(new THREE.BoxGeometry(0.42, groundH, 0.44), limestoneMat);
+    quoin.position.set(qx, groundH / 2, d / 2);
+    g.add(quoin);
+  });
+
+  // Cantilevered Upper Half-Timbered Tudor Story (overhangs ground story authentically!)
+  const upperH = h * 0.58;
+  const uw = w + 0.7;
+  const ud = d + 0.7;
+  const upper = new THREE.Mesh(new THREE.BoxGeometry(uw, upperH, ud), tudorMat);
+  upper.position.y = groundH + upperH / 2;
+  upper.castShadow = true;
+  upper.receiveShadow = true;
+  g.add(upper);
+
+  // TRUE 3D PROTRUDING TUDOR OAK TIMBER RELIEF + DEEP RECESSED PHYSICAL REFLECTIVE WINDOWS!
+  const frontZ = ud / 2 + 0.05;
+  // Horizontal oak stringcourses & vertical structural timber posts
+  [groundH + 0.14, groundH + upperH * 0.5, h - 0.12].forEach(by => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(uw + 0.12, 0.24, 0.18), oakWoodMat);
+    rail.position.set(0, by, frontZ);
+    rail.castShadow = true;
+    g.add(rail);
+  });
+  [-uw / 2 + 0.14, -uw * 0.18, uw * 0.18, uw / 2 - 0.14].forEach(px => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, upperH + 0.06, 0.18), oakWoodMat);
+    post.position.set(px, groundH + upperH / 2, frontZ);
+    post.castShadow = true;
+    g.add(post);
+  });
+
+  // Deeply Recessed 3D Casement Windows (Reflective Physical Glass catching live sky + 3D sills & mullions!)
+  [-uw * 0.33, 0, uw * 0.33].forEach((wx, idx) => {
+    const ww = idx === 1 ? 1.85 : 1.35;
+    const wh = 1.95;
+    const wy = groundH + upperH * 0.55;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.28, wh + 0.28, 0.22), oakWoodMat);
+    frame.position.set(wx, wy, frontZ + 0.02);
+    frame.castShadow = true;
+    g.add(frame);
+
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), windowGlassMat);
+    glass.position.set(wx, wy, frontZ + 0.14);
+    g.add(glass);
+
+    // 3D Cross Mullions & Protruding Oak Window Sill
+    const mV = new THREE.Mesh(new THREE.BoxGeometry(0.08, wh, 0.08), oakWoodMat);
+    mV.position.set(wx, wy, frontZ + 0.16);
+    const mH = new THREE.Mesh(new THREE.BoxGeometry(ww, 0.08, 0.08), oakWoodMat);
+    mH.position.set(wx, wy, frontZ + 0.16);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.44, 0.16, 0.38), oakWoodMat);
+    sill.position.set(wx, wy - wh / 2 - 0.12, frontZ + 0.12);
+    g.add(mV, mH, sill);
+  });
+
+  // Dark Oak Corbel Beams supporting the overhang
+  for (let i = -2; i <= 2; i++) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, d + 1.05), oakWoodMat);
+    beam.position.set(i * (w * 0.2), groundH + 0.04, 0);
+    beam.castShadow = true;
+    g.add(beam);
+  }
+
+  // True Half-Timbered Triangular Gable Walls (Plaster with properly normalized architectural UVs — ZERO tiling bug!)
+  const roofH = h * 0.56;
+  const halfW = uw * 0.5;
+  const gableShape = new THREE.Shape();
+  gableShape.moveTo(-halfW, 0);
+  gableShape.lineTo(halfW, 0);
+  gableShape.lineTo(0, roofH);
+  gableShape.closePath();
+  const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: ud, bevelEnabled: false });
+  gableGeo.translate(0, 0, -ud / 2);
+  // Normalize ExtrudeGeometry world-unit UVs so real Poly Haven lime plaster renders at natural 1:1 scale!
+  const gUv = gableGeo.attributes.uv;
+  for (let i = 0; i < gUv.count; i++) {
+    gUv.setXY(i, gUv.getX(i) * 0.14, gUv.getY(i) * 0.14);
+  }
+  gUv.needsUpdate = true;
+  const gableMesh = new THREE.Mesh(gableGeo, tudorMat);
+  gableMesh.position.y = h - 0.08;
+  gableMesh.castShadow = true;
+  gableMesh.receiveShadow = true;
+  g.add(gableMesh);
+
+  // Real 3D Diagonal Tudor Corner X-Braces on Upper Story Facade (no flat painted lines!)
+  const bayW = uw * 0.32;
+  const bayH = upperH * 0.48;
+  const diagLen = Math.hypot(bayW * 0.85, bayH * 0.85);
+  const diagAng = Math.atan2(bayH, bayW);
+  [-uw * 0.33, uw * 0.33].forEach(cx => {
+    [-1, 1].forEach(dir => {
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(diagLen, 0.16, 0.14), oakWoodMat);
+      strut.position.set(cx, groundH + upperH * 0.26, frontZ - 0.01);
+      strut.rotation.z = dir * diagAng;
+      g.add(strut);
+    });
+  });
+
+  // 3D Gable King-Post, Collar Beam, Diagonal Gable Struts & Attic Window
+  const kingPost = new THREE.Mesh(new THREE.BoxGeometry(0.24, roofH * 0.90, 0.18), oakWoodMat);
+  kingPost.position.set(0, h + roofH * 0.45, frontZ);
+  g.add(kingPost);
+  const collarBeam = new THREE.Mesh(new THREE.BoxGeometry(halfW * 1.12, 0.22, 0.18), oakWoodMat);
+  collarBeam.position.set(0, h + roofH * 0.44, frontZ);
+  g.add(collarBeam);
+  [-1, 1].forEach(side => {
+    const gStrut = new THREE.Mesh(new THREE.BoxGeometry(halfW * 0.52, 0.16, 0.16), oakWoodMat);
+    gStrut.position.set(side * halfW * 0.34, h + roofH * 0.22, frontZ);
+    gStrut.rotation.z = side * 0.72;
+    g.add(gStrut);
+  });
+  const atticWin = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.35, 0.22), oakWoodMat);
+  atticWin.position.set(0, h + roofH * 0.34, frontZ + 0.02);
+  g.add(atticWin);
+  const atticGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.05), windowGlassMat);
+  atticGlass.position.set(0, h + roofH * 0.34, frontZ + 0.14);
+  g.add(atticGlass);
+
+  // Two Overhanging Sloped Shingle Roof Slabs + Carved Oak Gable Bargeboards
+  const roofMat = useSlate ? slateRoofMat : terracottaMat;
+  const slopeLen = Math.hypot(halfW + 0.65, roofH + 0.35);
+  const slopeAng = Math.atan2(roofH, halfW);
+  const roofLenZ = d + 2.0;
+  [-1, 1].forEach(side => {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.26, roofLenZ), roofMat);
+    slab.position.set(side * (halfW * 0.5 + 0.12), h + roofH * 0.5 + 0.08, 0);
+    slab.rotation.z = -side * slopeAng;
+    slab.castShadow = true;
+    slab.receiveShadow = true;
+    g.add(slab);
+
+    [-roofLenZ / 2, roofLenZ / 2].forEach(fz => {
+      const fascia = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.1, 0.34, 0.24), oakWoodMat);
+      fascia.position.set(side * (halfW * 0.5 + 0.12), h + roofH * 0.5 + 0.05, fz);
+      fascia.rotation.z = -side * slopeAng;
+      g.add(fascia);
+    });
+  });
+  const ridgeBeam = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, roofLenZ + 0.3), oakWoodMat);
+  ridgeBeam.position.set(0, h + roofH + 0.18, 0);
+  g.add(ridgeBeam);
+
+  // Window Flower Boxes overflowing with Crimson & Gold Blossoms under Upper Casements!
+  const boxFoliageMat = new THREE.MeshStandardMaterial({ color: 0x2d6428, roughness: 0.85 });
+  const redBloomMat = new THREE.MeshStandardMaterial({ color: 0xc92a3e, roughness: 0.7 });
+  const goldBloomMat = new THREE.MeshStandardMaterial({ color: 0xf2bc38, roughness: 0.7 });
+  [-1.0, 1.0].forEach((side, idx) => {
+    const fbx = side * (uw * 0.33);
+    const fby = groundH + upperH * 0.22;
+    const fbz = frontZ + 0.24;
+    const planter = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.28, 0.36), oakWoodMat);
+    planter.position.set(fbx, fby, fbz);
+    g.add(planter);
+    for (let k = -2; k <= 2; k++) {
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), k % 2 === 0 ? boxFoliageMat : (idx === 0 ? redBloomMat : goldBloomMat));
+      bush.position.set(fbx + k * 0.28, fby + 0.22, fbz);
+      g.add(bush);
+    }
+  });
+
+  // Stone Chimney Stack rising through roof
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.15, roofH * 0.92, 1.15), limestoneMat);
+  chimney.position.set(w * 0.28, h + roofH * 0.52, -d * 0.22);
+  chimney.castShadow = true;
+  g.add(chimney);
+
+  // Ground-Floor Arched Stone Doorway, Recessed Oak Door & Stone Entry Step
+  const step = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.22, 1.0), limestoneMat);
+  step.position.set(0, 0.11, d / 2 + 0.45);
+  step.receiveShadow = true;
+  g.add(step);
+  const doorArch = new THREE.Mesh(new THREE.BoxGeometry(2.65, 3.3, 0.42), limestoneMat);
+  doorArch.position.set(0, 1.65, d / 2 + 0.08);
+  g.add(doorArch);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.95, 2.85, 0.46), oakWoodMat);
+  door.position.set(0, 1.42, d / 2 + 0.10);
+  g.add(door);
+
+  if (hasAwning) {
+    const awnMat = useSlate ? mats.awningAzureMat : mats.awningCrimsonMat;
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(w * 0.74, 0.14, 2.05), awnMat);
+    awning.position.set(0, groundH - 0.25, d / 2 + 0.92);
+    awning.rotation.x = 0.28;
+    awning.castShadow = true;
+    g.add(awning);
+
+    // Front Scalloped Valance Flap & Forged Iron Support Brackets
+    const valance = new THREE.Mesh(new THREE.BoxGeometry(w * 0.74, 0.28, 0.06), awnMat);
+    valance.position.set(0, groundH - 0.62, d / 2 + 1.88);
+    g.add(valance);
+    [-w * 0.34, w * 0.34].forEach(bx => {
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.85), wroughtIronMat);
+      brace.position.set(bx, groundH - 0.52, d / 2 + 0.88);
+      brace.rotation.x = -0.32;
+      g.add(brace);
+    });
+
+    // Authentic Hanging Wrought-Iron Medieval Guild Signboard!
+    const signArm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.35), wroughtIronMat);
+    signArm.position.set(-w * 0.36, groundH + 0.1, d / 2 + 0.65);
+    g.add(signArm);
+    const signPlaque = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.96), oakWoodMat);
+    signPlaque.position.set(-w * 0.36, groundH - 0.42, d / 2 + 0.92);
+    signPlaque.castShadow = true;
+    g.add(signPlaque);
+    const signCrest = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.11, 12), brassMat);
+    signCrest.rotation.z = Math.PI / 2;
+    signCrest.position.set(-w * 0.36, groundH - 0.42, d / 2 + 0.92);
+    g.add(signCrest);
+  }
+
+  // Wrought-Iron Wall Lantern with Warm Bloom-Ready Amber Glass
+  const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.72), wroughtIronMat);
+  bracket.position.set(w * 0.34, groundH - 0.45, d / 2 + 0.34);
+  g.add(bracket);
+  const bulb = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), mats.warmLanternMat);
+  bulb.position.set(w * 0.34, groundH - 0.72, d / 2 + 0.62);
+  g.add(bulb);
+
+  return g;
+}
 
 export function buildDanacTown(scene, mats, pbr) {
   const { matCobble, matDeckStone, matStone, matPlaster, matRoof, matColdsteel, matWood, matSail, matGold } = pbr;
