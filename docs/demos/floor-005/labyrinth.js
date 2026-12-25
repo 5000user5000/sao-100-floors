@@ -65,7 +65,7 @@ import {
   scaleCylinderUVsToMeters,
   myceliumPatchAlphaTexture,
   createPbrTextureBank,
-} from './floor005-common.js';
+} from './floor005-common.js?v=2';
 
 const SPEC = {
   eyeHeight: 1.62,
