@@ -18,12 +18,16 @@ import { createCraftDialog, enhanceLevel, enhanceMult, yieldOf, HAND_BONUS, MAX_
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 import { initSaoVfx } from '../../sao-vfx.js';
 import { Floor015WorldEngine } from './world-engine.js';
-import { createFloor15Puzzle } from './floor-systems.js';
+import { createFloor15Puzzle, stallForNpc } from './floor-systems.js';
 import { mountPuzzlePanel } from '../../shared/puzzles/puzzle-panel.js';
 import { discMapHtml, bindMap, loadPlaceNames, discGroups, drawDiscRadar, drawDiscOverview } from './disc/map.js';
 import { DISC_QUEST_MAP } from './disc/story.js';
 import { personaForTownCrowd, EAST_VILLAGERS } from './npc-persona.js';
 import { pickTalkLine, pickShopChatter } from './disc/talk.js';
+import {
+  guardTideReport, nearestUnvisitedDirection, elderLocalRumor,
+  pickKidRiddle, workStatusReply, buyerStallOpinion
+} from './disc/interactions.js';
 import { outside } from './disc/field.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, WEATHERS, NPC_DEFS,
@@ -606,6 +610,7 @@ try {
     onOpenNpc(npcId) {
       activeNpcId = npcId;
       npcQuoteOverride = null;
+      activeRiddle = null;
       show('npc');
     },
     onOpenRumors() {
@@ -1546,8 +1551,129 @@ function renderNpc() {
     actions.push(row(`npcact-${idx}`, label, sub, primary ? 'check' : 'next', primary));
   };
 
+  const addRoleInteractions = (roleKey, site, idx) => {
+    const langCode = en ? 'en' : 'zh';
+    if (roleKey === 'guard') {
+      addAct(
+        en ? 'Ask about tide, bells & nearest safe ground' : '問目前潮位、下一次鐘聲與安全區',
+        en ? 'Live water level, 45/20/5m bell & refuge bearing' : '查詢即時水位、潮鐘倒數與高處石龕方向',
+        () => {
+          const lmList = Object.values(LANDMARKS).filter((l) => !l.disc).map((l) => ({
+            id: l.id, name: en ? (LANDMARK_EN[l.id]?.name || l.name) : l.name, x: l.x, z: l.z, safe: l.safe, elev: l.elev
+          }));
+          const plList = [...(engine.disc?.places?.values() || [])].map((p) => ({
+            id: p.id, name: en ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : p.name, x: p.x, z: p.z, safe: p.safe, y: p.y
+          }));
+          npcQuoteOverride = guardTideReport({
+            waterY: engine.waterY,
+            tideHours: engine.tideHours,
+            tidePhase: engine.tidePhase,
+            playerPos: engine.playerPos,
+            landmarks: lmList,
+            places: plList,
+            lang: langCode
+          });
+        }
+      );
+    } else if (roleKey === 'walk' || roleKey === 'townsfolk') {
+      addAct(
+        en ? 'Ask directions (nearest unvisited place)' : '向他問路（最近還沒去過的地點）',
+        en ? 'Compass bearing & distance using your exploration log' : '依實際探索進度報出方向與距離',
+        () => {
+          const lmList = Object.values(LANDMARKS).filter((l) => !l.disc).map((l) => ({
+            id: l.id, name: en ? (LANDMARK_EN[l.id]?.name || l.name) : l.name, x: l.x, z: l.z
+          }));
+          const plList = [...(engine.disc?.places?.values() || [])].map((p) => ({
+            id: p.id, name: en ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : p.name, x: p.x, z: p.z
+          }));
+          const isVisited = (pid) => {
+            if (LANDMARKS[pid] && !LANDMARKS[pid].disc) {
+              return engine.exploration?.levelForLocal?.(pid) === 'visited';
+            }
+            return Boolean(engine.state?.visitedSites?.[pid]);
+          };
+          npcQuoteOverride = nearestUnvisitedDirection({
+            playerPos: engine.playerPos,
+            landmarks: lmList,
+            places: plList,
+            isVisited,
+            lang: langCode
+          });
+        }
+      );
+    } else if (roleKey === 'elder' || roleKey === 'matron') {
+      addAct(
+        en ? 'Hear a local rumor' : '聽一則地方傳聞',
+        en ? 'Stories tied to this spot' : '聽聽只有當地人才知道的事',
+        () => {
+          const turn = (roleActionTurns.get(`${activeNpcId}:rumor`) || 0);
+          roleActionTurns.set(`${activeNpcId}:rumor`, turn + 1);
+          npcQuoteOverride = elderLocalRumor({ site, idx, turn, lang: langCode });
+        }
+      );
+    } else if (roleKey === 'kid') {
+      if (activeRiddle && activeRiddle.npcId === activeNpcId) {
+        const r = activeRiddle.riddle;
+        for (const opt of r.opts) {
+          addAct(
+            en ? `Answer: ${opt.en}` : `回答：${opt.zh}`,
+            en ? 'Guess the riddle (just for fun)' : '猜猜看（純粹好玩，不給獎勵）',
+            () => {
+              npcQuoteOverride = opt.ok
+                ? (en ? r.rightEn : r.rightZh)
+                : (en ? opt.wrongEn : opt.wrongZh);
+              activeRiddle = null;
+            },
+            true
+          );
+        }
+      } else {
+        addAct(
+          en ? 'Play a riddle game' : '陪他玩猜謎',
+          en ? 'Floor 15 riddles—just for laughs, no reward' : '第十五層原創猜謎（不給獎勵）',
+          () => {
+            const turn = (roleActionTurns.get(`${activeNpcId}:riddle`) || 0);
+            roleActionTurns.set(`${activeNpcId}:riddle`, turn + 1);
+            const r = pickKidRiddle(idx, turn);
+            activeRiddle = { npcId: activeNpcId, riddle: r };
+            npcQuoteOverride = en ? r.qEn : r.qZh;
+          }
+        );
+      }
+    } else if (roleKey === 'farmer' || roleKey === 'salter' || roleKey === 'porter') {
+      addAct(
+        en ? 'Ask what they’re working on' : '問他現在在做什麼',
+        en ? 'Changes with location, time of day & tide' : '回答會配合地點、時間與潮位',
+        () => {
+          const pObj = site ? engine.disc?.places?.get(site) : null;
+          const pName = pObj ? (en ? (OUTER_PLACE_NAMES_EN[pObj.id] || pObj.name) : pObj.name) : (en ? 'Brinehold' : '布萊恩港');
+          npcQuoteOverride = workStatusReply({
+            role: roleKey,
+            placeName: pName,
+            hour: engine.aincradClock?.time?.hours ?? 10,
+            tidePhaseId: engine.tidePhase?.id || 'low_tide',
+            waterY: engine.waterY,
+            lang: langCode
+          });
+        }
+      );
+    } else if (roleKey === 'buyer') {
+      addAct(
+        en ? 'Ask if this stall is worth buying from' : '問這攤值不值得買',
+        en ? 'Honest (sometimes blunt) shopper review' : '聽聽客人的真實評價，偶爾會說壞話',
+        () => {
+          const turn = (roleActionTurns.get(`${activeNpcId}:buyer`) || 0);
+          roleActionTurns.set(`${activeNpcId}:buyer`, turn + 1);
+          const stallId = stallForNpc('merchant', site || '') || 'default';
+          npcQuoteOverride = buyerStallOpinion({ stallId, idx, turn, lang: langCode });
+        }
+      );
+    }
+  };
+
   if (def.q) {
     engine.disc.story.actions(activeNpcId, { addAct, close: closeWindow });
+    addRoleInteractions(def.roleKey, def.q.site, def.q.idx || 0);
     if (def.roleKey === 'cook') {
       const orderHotFood = (nameZh, nameEn, price, heal) => {
         if (st.hp >= st.hpMax) {
@@ -1609,8 +1735,9 @@ function renderNpc() {
     addAct(
       en ? 'Keep chatting' : '多聊兩句',
       en ? 'Hear what’s going on in Brinehold' : '聽聽布萊恩港的街頭近況',
-      () => {}
+      () => { activeRiddle = null; }
     );
+    addRoleInteractions(def.roleKey, '', def.crowd.index || 0);
     addAct(
       en ? 'Ask about Brinehold' : '打聽布萊恩港',
       en ? 'Hear local harbor tips' : '問問這座港城的事',
@@ -2290,7 +2417,9 @@ function show(id, update = false) {
 }
 
 const npcTalkTurns = new Map();
+const roleActionTurns = new Map();
 let npcQuoteOverride = null;
+let activeRiddle = null;
 let shopChatterTurn = 0;
 function currentTalkContext() {
   const wObj = WEATHERS[engine?.weatherIdx || 0] || {};

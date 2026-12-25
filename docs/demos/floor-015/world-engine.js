@@ -4515,6 +4515,10 @@ export class Floor015WorldEngine {
     if (surf.zone !== this.lastZoneId) {
       this.exploration?.walkRoute?.(this.lastZoneId, surf.zone);
       this.exploration?.visitLocal?.(surf.zone);
+      if (typeof surf.zone === 'string' && surf.zone.startsWith('disc_')) {
+        this.state.visitedSites = this.state.visitedSites || {};
+        this.state.visitedSites[surf.zone.slice(5)] = true;
+      }
       this.lastZoneId = surf.zone;
       const zLabel = trFrozen(surf.zoneZh);
       const sLabel = trFrozen(surf.surfaceZh);
