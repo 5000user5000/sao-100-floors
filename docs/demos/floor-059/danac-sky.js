@@ -5,8 +5,9 @@ import * as THREE from 'three';
 // environment.yaml: dome at 310 m, wind from WSW, steel visibility 50 % (the projector panels show).
 const look = (id, zh, en, over) => ({
   id: `floor-059-${id}`, floor: 59, name: { zh, en },
-  // A wide edge: this floor lies inside the main cloud layer, so past the rim there is only grey cloud
-  dome: { heightM: 310, seams: 0.4, edgeFeatherM: 1100 },
+  // The dome reaches on past the rim, so that its edge lies behind the hills: held at one hour, it would else end in a band of
+  // the open sky at another hour, black at night.
+  dome: { heightM: 310, seams: 0.4, edgeFeatherM: 1100, areas: [{ shape: 'disk', show: 'projection', radiusM: 14000 }] },
   stars: { brightness: 1.1, milkyWay: 1.0 },
   ...over
 });

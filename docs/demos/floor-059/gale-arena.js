@@ -116,7 +116,7 @@ export function buildArena(scene, set) {
   ring(b, 'grate', DARK, 4.9, 35, -0.05);
   ring(b, 'steel', DARK, 33.2, 35, 0.16); wall(b, 'steel', DARK, 33.2, 0, 0.16, false); // kerb
   // Tower below
-  wall(b, 'steel', DARK, 35.4, -2.4, 0.16); wall(b, 'steel', DARK, 26, -16, -2.4, true, 48, 35.4); wall(b, 'slab', SLATE, 25, -120, -14, true, 40);
+  wall(b, 'steel', DARK, 35.4, -2.4, 0.16); wall(b, 'steel', DARK, 26, -16, -2.4, true, 48, 35.4); wall(b, 'slab', SLATE, 25, -216, -14, true, 40);
   for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; b.place(Math.cos(a) * 31, -8.2, -Math.sin(a) * 31, a - Math.PI / 2); b.box('steel', STEEL, 0, 0, 0, 0.7, 15, 0.7, { skip: '', turn: new THREE.Matrix4().makeRotationX(0.6) }); }
 
   // Gates: frame, brace and lamp. The louvres move, see below.
@@ -126,6 +126,7 @@ export function buildArena(scene, set) {
     for (const s of [-1, 1]) {
       b.box('steel', STEEL, s * 5.5, 5, 0, 1, 10, 1.5); b.box('steel', DARK, s * 5.5, 0.6, 0.1, 1.5, 1.2, 2);
       b.box('steel', DARK, s * 5.5, 4.2, 1.9, 0.5, 9, 0.5, { skip: '', turn: new THREE.Matrix4().makeRotationX(-0.38) });
+      b.box('steel', DARK, s * 5.5, ARENA.ceiling / 2, -1.9, 0.9, ARENA.ceiling + 3, 0.9); // piers that carry floor 60
       b.box('lamp', 0xffffff, s * 5.5, 7.1, 0.8, 0.34, 0.6, 0.12, { skip: '' });
     }
     b.box('steel', STEEL, 0, 10.4, 0, 13, 1.2, 1.8, { skip: '' }); b.box('steel', 0x7d6232, 0, 9.72, 0.5, 10, 0.16, 0.3, { skip: '' }); b.box('steel', DARK, 0, 0.32, 0, 10, 0.34, 1.1);

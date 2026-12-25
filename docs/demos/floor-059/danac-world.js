@@ -22,6 +22,7 @@ import { buildDanacNature } from './danac-nature.js';
 import { createDanacQuestSystem } from './danac-quests.js';
 import { loadResident } from './danac-npcs.js';
 import { createDanacSky } from './danac-sky.js';
+import { buildHorizon } from './danac-horizon.js';
 
 const SPOTS = {
   plaza:     { pos: [0, 0, 12],      yaw: Math.PI,         zone: '風車轉移門廣場（安全區）' },
@@ -114,7 +115,7 @@ export async function startDanacWorld(canvas) {
   scene.background = new THREE.Color(MOODS.spring.skyHorizon);
   scene.fog = new THREE.FogExp2(MOODS.spring.fog, MOODS.spring.fogDensity);
 
-  const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 950);
+  const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 2600);
 
   // Environment IBL
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -235,9 +236,8 @@ export async function startDanacWorld(canvas) {
     });
   }
 
-  // Overhead Floor 60 Colossal Steel Underside & Artificial Light Disc
+  // Underside of floor 60 for the simple sky; the shared sky draws the dome itself
   const ceilGroup = new THREE.Group();
-  let slab, lightDisc;
   {
     ceilGroup.position.y = 148;
     const underside = new THREE.Mesh(
@@ -245,35 +245,11 @@ export async function startDanacWorld(canvas) {
       new THREE.MeshStandardMaterial({ color: 0x334152, roughness: 0.68, metalness: 0.72 })
     );
     ceilGroup.add(underside);
-    slab = underside;
-    for (let i = 0; i < 8; i++) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(450, 6, 5), pbr.matColdsteel);
-      rib.position.y = -6;
-      rib.rotation.y = (i * Math.PI) / 8;
-      ceilGroup.add(rib);
-    }
-    const lightRing = new THREE.Mesh(
-      new THREE.TorusGeometry(62, 2.8, 12, 48),
-      new THREE.MeshBasicMaterial({ color: 0xfff4d8 })
-    );
-    lightRing.rotation.x = Math.PI / 2;
-    lightRing.position.y = -8;
-    ceilGroup.add(lightRing);
-    lightDisc = lightRing.material;
     scene.add(ceilGroup);
   }
 
-  // Distant Northeast Windspine Spire Silhouette
-  {
-    const spire = new THREE.Group();
-    spire.position.set(145, 0, -145);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(16, 24, 118, 12), pbr.matColdsteel);
-    base.position.y = 59;
-    const ringArena = new THREE.Mesh(new THREE.CylinderGeometry(22, 20, 8, 24), pbr.matStone);
-    ringArena.position.y = 120;
-    spire.add(base, ringArena);
-    scene.add(spire);
-  }
+  // Hills to the horizon, and the Windspine Spire to the north-east
+  buildHorizon(scene, { near: terrainHeight });
 
   // =========================================================================
   // PLAYER & ALL 4 RESIDENT NPCs (Upgraded to GPU 11-Bone 360° PBR Characters!)
@@ -481,7 +457,7 @@ export async function startDanacWorld(canvas) {
 
   // The tower's shared sky takes over from the gradient once it has loaded
   let sharedSky = null, mood = 'spring';
-  const discColor = lightDisc.color.clone(), dimmed = [];
+  const dimmed = [];
   scene.traverse((o) => { if (o.material?.userData?.daylit) dimmed.push([o.material, o.material.color.clone()]); });
   createDanacSky({ renderer, scene, camera, sun: sunLight, hemi: hemiLight, look: mood, quality: new URLSearchParams(location.search).get('sky') || 'auto' })
     .then((s) => {
@@ -489,10 +465,7 @@ export async function startDanacWorld(canvas) {
       sharedSky = s;
       plainSky.visible = false;
       scene.background = null;
-      // Floor 60 as environment.yaml has it: 310 m up, and its girders bare, so that the dome shows between them
-      slab.visible = false;
-      ceilGroup.position.y = 310;
-      ceilGroup.scale.setScalar(310 / 148);
+      ceilGroup.visible = false;
     })
     .catch((error) => console.warn('共用天空未載入，沿用本層的簡易天空', error));
 
@@ -505,7 +478,6 @@ export async function startDanacWorld(canvas) {
     u.uDay.value = day;
     town.setDaylight(day);
     sunLight.target.position.set(Math.round(p.x / 10) * 10, 0, Math.round(p.z / 10) * 10); // shadows go with the player
-    lightDisc.color.copy(discColor).multiplyScalar(0.25 + 0.75 * day);
     for (const [material, color] of dimmed) material.color.copy(color).multiplyScalar(day);
   }
 
@@ -805,3 +777,4 @@ export async function startDanacWorld(canvas) {
     }
   };
 }
+    playMusic(zInfo.key);

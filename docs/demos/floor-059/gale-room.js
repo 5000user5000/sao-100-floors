@@ -12,6 +12,7 @@ import { createSharedSfx } from '../../shared/audio/sfx-player.js';
 import { BgmCrossfader } from '../../shared/audio/bgm-player.js';
 import { PBR_BASE, loadPbrSet, loadPlayer } from './danac-assets.js';
 import { createDanacSky } from './danac-sky.js';
+import { buildHorizon, SPIRE } from './danac-horizon.js';
 import { ARENA, boundStair, buildArena, winchAt } from './gale-arena.js';
 import { createGaleKnight } from './gale-knight.js';
 import { createFight, RULES } from './gale-fight.js';
@@ -32,7 +33,7 @@ export async function startGaleRoom(canvas) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, 0.2, 950);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, 0.2, 2600);
   scene.background = new THREE.Color(0x8794a1);
   scene.fog = new THREE.FogExp2(0x8794a1, 0.004);
   const hemi = new THREE.HemisphereLight(0xb7c6d6, 0x4a4f55, 1.2), sun = new THREE.DirectionalLight(0xe9eef5, 2.2);
@@ -47,6 +48,7 @@ export async function startGaleRoom(canvas) {
 
   const textures = new THREE.TextureLoader(), set = (name) => loadPbrSet(textures, name);
   const arena = buildArena(scene, set);
+  buildHorizon(scene, { y: -SPIRE.deck, centre: SPIRE, spire: false, eye: SPIRE.deck });
   // The ceiling keeps the sky's light off, so the work lamps light the ring from above
   const lamps = new THREE.SpotLight(0xffd9a8, 1500, 90, 1.05, 0.6, 1.7);
   lamps.position.set(0, ARENA.ceiling - 2, 0);

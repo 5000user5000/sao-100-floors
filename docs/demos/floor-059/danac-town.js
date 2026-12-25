@@ -17,6 +17,14 @@ import { MILLS } from './danac-city.js';
 import { bakeStatic } from './danac-batch.js';
 import { buildCity, createKit } from './danac-houses.js';
 
+/** White in the middle, black at the rim: the valley mist has no border. */
+function softEdge() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), fade = g.createRadialGradient(64, 64, 14, 64, 64, 63);
+  fade.addColorStop(0, '#fff'); fade.addColorStop(1, '#000'); g.fillStyle = fade; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
 export function buildDanacTown(scene, mats, pbr, plan) {
   const { matCobble, matDeckStone, matStone, matPlaster, matRoof, matColdsteel, matWood, matSail, matGold } = pbr;
   const windmillRotors = [];
@@ -65,9 +73,12 @@ export function buildDanacTown(scene, mats, pbr, plan) {
     upperBowl.castShadow = true;
     const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.52, 4.6, 12), matColdsteel);
     spire.position.set(0, 2.6, 6);
-    const vane = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.5, 6), matGold);
-    vane.rotation.z = -Math.PI / 2;
-    vane.position.set(0.4, 5.05, 6);
+    // The arrow points to where the wind comes from: west-south-west, as the grass and the HUD have it
+    const vane = new THREE.Group(), head = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.0, 8), matGold), rod = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 8), matGold), tail = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.8, 0.06), matGold);
+    head.rotation.z = rod.rotation.z = Math.PI / 2; head.position.x = -1.4; tail.position.x = 1.05;
+    vane.add(head, rod, tail);
+    vane.rotation.y = Math.PI / 8; // from west towards south
+    vane.position.set(0, 5.05, 6);
     townGroup.add(basin, basinRim, water, upperBowl, spire, vane);
     colliders.push({ x: 0, z: 6, r: 4.05 });
     colliders.push({ x: -4.6, z: -7, r: 1.05 }, { x: 4.6, z: -7, r: 1.05 }); // Teleport Gate pillars
@@ -371,12 +382,12 @@ export function buildDanacTown(scene, mats, pbr, plan) {
     }
 
     const cloudSea = new THREE.Mesh(
-      new THREE.PlaneGeometry(460, 200),
-      new THREE.MeshBasicMaterial({ color: 0xcbdbe8, transparent: true, opacity: 0.48, depthWrite: false })
+      new THREE.PlaneGeometry(760, 330),
+      new THREE.MeshBasicMaterial({ color: 0xcbdbe8, transparent: true, opacity: 0.55, depthWrite: false, alphaMap: softEdge() })
     );
     cloudSea.rotation.x = -Math.PI / 2;
     cloudSea.material.userData.daylit = true; // unlit: danac-world.js dims it at night
-    cloudSea.position.set(0, -18, -175);
+    cloudSea.position.set(0, -20, -275);
     og.add(cloudSea);
 
     townGroup.add(og);
