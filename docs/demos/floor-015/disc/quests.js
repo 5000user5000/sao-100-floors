@@ -135,6 +135,8 @@ export class DiscStory {
       catchphrase: '', questIds: [], q
     };
   }
+  /** What a named resident says to someone passing by. */
+  greeting(id) { const q = this.def(id)?.q; return !q?.named ? '' : (isEn() && FOLK_EN[q.named] ? FOLK_EN[q.named][2] : FOLK[q.named][3]); }
   quote(id) {
     const d = this.def(id); if (!d) return ''; const { q } = d, st = this.state, f = FOLK[q.site], fe = FOLK_EN[q.site], en = isEn();
     if (this._ask === id) {

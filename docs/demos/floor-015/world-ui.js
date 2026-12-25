@@ -24,6 +24,7 @@ import { discMapHtml, bindMap, loadPlaceNames, discGroups, drawDiscRadar, drawDi
 import { DISC_QUEST_MAP } from './disc/story.js';
 import { personaForTownCrowd, EAST_VILLAGERS } from './npc-persona.js';
 import { pickTalkLine, pickShopChatter } from './disc/talk.js';
+import { createTalkView, readingTime } from './talk-view.js';
 import {
   guardTideReport, nearestUnvisitedDirection, elderLocalRumor,
   pickKidRiddle, riddleOptions, workStatusReply, buyerStallOpinion
@@ -592,6 +593,17 @@ try {
       bannerTimer = setTimeout(() => $('zone-banner').classList.remove('show'), 3200);
     },
     onInteractPrompt(txt, picked) {
+      const near = txt ? talkTarget() : null;
+      interactBtn.classList.toggle('talk', !!near);
+      talk.hushBark(); // whoever was near before
+      if (near) {
+        interactBtn.textContent = say(`跟${near.name}說話`, `Talk to ${near.name}`);
+        interactBtn.disabled = talk.open;
+        interactBtn.classList.add('show');
+        touchHud?.clearInteract();
+        remark(near);
+        return;
+      }
       if (txt) {
         interactBtn.textContent = txt;
         interactBtn.disabled = false;
@@ -618,7 +630,7 @@ try {
       activeNpcId = npcId;
       npcQuoteOverride = null;
       activeRiddle = null;
-      show('npc');
+      openTalk();
     },
     onOpenRumors() {
       show('rumors');
@@ -776,6 +788,7 @@ function syncPrefs({ applyQuality = true } = {}) {
 function caption(title) {
   return `<div class="f15-label">${title}</div>`;
 }
+const menuRow = row;
 function row(action, name, sub = '', mark = 'next', selected = false, disabled = false) {
   return `<button type="button" class="row" data-action="${esc(action)}" ${selected ? 'aria-current="true"' : ''} ${disabled ? 'disabled' : ''}>
     <span>${name}${sub ? `<small>${sub}</small>` : ''}</span>${icon(mark)}</button>`;
@@ -1576,8 +1589,91 @@ function npcDef(id) {
   return engine?.disc?.story?.def(id) || null;
 }
 
+/* ============================================================================
+ * TALKING OVER THE SCENE (talk-view.js): subtitles and answers, no window, no pause
+ * ============================================================================ */
+const talk = createTalkView({
+  root: $('talk-view'),
+  labels: () => (lang === 'en' ? { next: 'Go on', leave: 'Goodbye' } : { next: '繼續', leave: '先這樣' }),
+  onEnd: () => {
+    clearInterval(talkWatch);
+    document.body.classList.remove('talking');
+    interactBtn.disabled = !interactBtn.classList.contains('show');
+    talkedAt.set(activeNpcId, performance.now());
+  }
+});
+let talkWatch = 0, lastRemark = -1e9;
+const talkedAt = new Map(); // npc id -> when he last spoke, so nobody repeats himself at every step
+/** The plain name: subtitles have no room for a trade. */
+function speakerName(def) {
+  if (lang === 'en') return (CORE_NPC_EN[def.id]?.name || def.persona?.nameEn || def.en || def.name).split(' the ')[0];
+  return def.persona?.nameZh || String(def.name).split('・').pop();
+}
+function talkTarget() {
+  const it = engine?.activeInteractable;
+  const id = it?.type === 'npc' ? it.npcId : it?.id === 'npc_extra_marin' ? 'villager:marin' : it?.id === 'npc_extra_torren' ? 'villager:torren' : null;
+  const def = id && npcDef(id);
+  return def ? { id, def, name: speakerName(def) } : null;
+}
+const inQuotes = (line) => (/^[「“（(]/.test(line) ? line : lang === 'en' ? `“${line}”` : `「${line}」`);
+/** Coming near, people say something of their own accord; it costs nothing and starts nothing. */
+function remark({ id, def, name }) {
+  const now = performance.now();
+  if (talk.open || sheet.open || now - lastRemark < 7000 || now - (talkedAt.get(id) ?? -1e9) < 90000) return;
+  lastRemark = now;
+  talkedAt.set(id, now);
+  const en = lang === 'en';
+  const line = def.villager ? (en ? def.villager.quoteEn : def.villager.quoteZh)
+    : def.q?.named ? engine.disc.story.greeting(id)
+    : !def.q && !def.crowd ? (en ? CORE_NPC_EN[id]?.catchphrase || def.catchphrase : def.catchphrase)
+    : pickTalkLine({ role: def.roleKey || 'crowd', site: def.q?.site || '', idx: (def.q?.idx ?? def.crowd?.index ?? 0) + 3, turn: Math.floor(now / 90000), context: currentTalkContext(), lang: en ? 'en' : 'zh' });
+  if (line) talk.bark(name, inQuotes(line), readingTime(line, en));
+}
+function speakerPos(def) {
+  if (def.q) return { x: def.q.wx ?? def.q.x, z: def.q.wz ?? def.q.z };
+  if (def.crowd) return engine.townCrowd?.byIndex(def.crowd.index);
+  return engine.interactables.find((it) => it.npcId === def.id || it.id === `npc_extra_${def.villager?.shortId}`);
+}
+function openTalk() {
+  const def = npcDef(activeNpcId);
+  if (!def) return;
+  if (sheet.open) closeWindow();
+  const first = !talk.open;
+  const brief = !first && !npcQuoteOverride && !def.q && !def.crowd && !def.villager;
+  const text = buildNpcQuoteText(activeNpcId); // first: what he says may use up a pending question
+  const choices = talkChoices();
+  talk.say(speakerName(def), text, choices, lang === 'en' ? 130 : 56, brief);
+  engine.audio.playUiPing(first ? 780 : 920);
+  if (!first) return;
+  document.body.classList.add('talking');
+  interactBtn.disabled = true;
+  let hp = engine.state.hp;
+  clearInterval(talkWatch);
+  talkWatch = setInterval(() => {
+    const now = npcDef(activeNpcId), at = now && speakerPos(now), p = engine.playerPos;
+    if (now?.crowd) engine.townCrowd?.hold(now.crowd.index, p);
+    // Walking off ends it, and so does being struck
+    if (!at || Math.hypot(at.x - p.x, at.z - p.z) > 7.5 || engine.state.hp < hp) talk.stop();
+    hp = engine.state.hp;
+  }, 200);
+}
+/** The answers of the menu page, as data. Buying and selling needs a list, so that one still opens the page. */
+function talkChoices() {
+  npcRows = [];
+  renderNpc();
+  const rows = npcRows, def = npcDef(activeNpcId);
+  npcRows = null;
+  if (def.shopId || activeNpcId === 'klaus') rows.unshift({ action: 'talk-shop', label: say('看看貨架', 'See the wares'), sub: say('買賣物品', 'Buy and sell') });
+  return rows.sort((a, b) => !!b.primary - !!a.primary);
+}
+
+let npcRows = null;
 function renderNpc() {
   npcHandlers = [];
+  const row = (action, label, sub = '', mark = 'next', primary = false, disabled = false) => {
+    npcRows?.push({ action, label, sub, primary, disabled });
+    return menuRow(action, label, sub, mark, primary, disabled);
+  };
   const en = lang === 'en';
   const def = npcDef(activeNpcId);
   if (!def) return `<p>${en ? 'NPC not found.' : '找不到對應的 NPC。'}</p>`;
@@ -2557,6 +2653,11 @@ function pickSaveFile() {
 /* ============================================================================
  * MENU NAVIGATION, DIALOG LOCK & CONFIRMATION SHEET
  * ============================================================================ */
+window.addEventListener('keydown', (e) => {
+  if (!talk.open || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (e.repeat ? ['KeyE', 'Enter', 'Escape'].includes(e.code) : talk.key(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+
 function lockEngine() {
   const paused = sheet.open || ask.open || !!puzzleDialog?.open || crafts.open || !!touchHud?.editing;
   if (paused) unbindKeyboard?.release?.();
@@ -2566,6 +2667,7 @@ function lockEngine() {
 function show(id, update = false) {
   const first = !sheet.open;
   if (!first && !update && page === id) return;
+  talk.stop();
   if (first) {
     lastFocus = document.activeElement;
     stack.length = 0;
@@ -2882,6 +2984,9 @@ for (const d of [sheet, ask]) {
 function useAction(action) {
   if (action === 'yes' || action === 'no') return answer(action === 'yes');
   if (ask.open) return;
+  if (action === 'talk-next') return talk.next();
+  if (action === 'talk-end') return talk.stop();
+  if (action === 'talk-shop') return show('npc');
   if (action === 'back') return back();
   if (action === 'close') return closeWindow();
   if (action === 'boss') return confirmBossGate();
@@ -3075,7 +3180,9 @@ function useAction(action) {
       persistState(engine.state);
       engine._syncWorldFlagsVisuals();
       engine._emitHud();
-      if (res !== 'closed' && sheet.open) show('npc', true);
+      if (res === 'closed') talk.stop();
+      else if (sheet.open) show('npc', true);
+      else if (talk.open) openTalk();
     };
     const res = fn();
     if (res && typeof res.then === 'function') res.then(finalize);

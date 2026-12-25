@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { computeBossCameraTarget, createBossCameraState, bossShellHeight } from './boss-camera.js';
+import { BOSS_SIZE, BOSS_MOVES, GROWN, HALL, crouch } from './boss-moves.js';
 
 const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
@@ -141,6 +142,30 @@ test('lock-on mode preserves existing framing', () => {
   assert.ok(Math.abs(t.lookAt.z - (6 * 0.24 + -2 * 0.76)) < 1e-6);
 });
 
+test('lock-on keeps the hero in frame with the Boss right in front of him and a wall behind', () => {
+  for (const turn of [0, 1.1, 2.6, -2]) for (const [r, room] of [[4, 7.4], [12, 7.4], [19.2, 3.3], [21, 1.7]]) for (const gap of [2.4, 4, 8, 16]) {
+    const at = (d) => ({ x: Math.sin(turn) * d, y: 0, z: Math.cos(turn) * d });
+    const player = at(r), boss = { ...at(r - gap), yaw: turn, under: false }, followPos = { ...at(r + room), y: 3.8 };
+    const st = createBossCameraState();
+    let shown;
+    for (let i = 0; i < 90; i++) shown = st.step({ player, boss, lockOn: true, bossAlive: true, followPos, playerVisualY: 0 }, 1 / 60);
+    const c = projectPoint(shown.position, shown.lookAt, { x: player.x, y: 1.1, z: player.z });
+    assert.ok(c.inFront && Math.abs(c.ndcX) < 0.05 && c.ndcY > -0.7 && c.ndcY < 0.5, `r ${r} gap ${gap}: chest at ${c.ndcY.toFixed(2)}`);
+    assert.ok(!isInsideBossBody(shown.position, boss), `r ${r} gap ${gap}: camera inside the Boss`);
+  }
+});
+
+test('the picture never loses the hero while a shell slide passes over him', () => {
+  const st = createBossCameraState(), player = { x: 0, y: 0, z: 4 };
+  for (let i = 0; i < 120; i++) {
+    const boss = { x: 0, y: 0, z: -4.5 + Math.min(12, Math.max(0, i - 30) * 18.5 / 60), yaw: 0, under: false };
+    player.z = Math.max(player.z, boss.z + 2.4 > player.z && boss.z < player.z ? boss.z + 2.4 : player.z);
+    const { position, lookAt } = st.step({ player, boss, lockOn: true, bossAlive: true, followPos: { x: 0, y: 3.8, z: player.z + 7.4 }, playerVisualY: 0 }, 1 / 60);
+    const c = projectPoint(position, lookAt, { x: 0, y: 1.1, z: player.z });
+    assert.ok(c.inFront && Math.abs(c.ndcY) < 0.75, `frame ${i}: chest at ${c.ndcY.toFixed(2)}`);
+  }
+});
+
 test('the hero stays in frame with his back to the south wall, on the floor and on the stairs', () => {
   const boss = { x: 0, y: 0, z: -6, yaw: 0, under: false };
   for (const y of [0, 2.8, 5.5]) for (let a = -1; a <= 1; a += 0.1) for (const r of [17, 19, 22]) {
@@ -156,5 +181,48 @@ test('fighting face to face from the south keeps the ordinary view', () => {
   for (const dist of [4.6, 6, 9]) {
     const st = computeBossCameraTarget({ player: { x: 0, y: 0, z: dist }, boss: { x: 0, y: 0, z: 0, yaw: 0 }, playerVisualY: 0 });
     assert.ok(st.liftWeight < 0.05 && !st.hidden, `lifted ${st.liftWeight.toFixed(2)} at ${dist} m`);
+  }
+});
+
+/* The hall and the Boss as the fight uses them. The tests above check the solver against the model file, at size 1. */
+const REAL = { arenaRadius: HALL.walk, maxCamY: HALL.height - 4.5, lockDist: 8.6, liftDist: 12.5 };
+
+test('an enlarged Boss has an enlarged shell', () => {
+  for (const [x, z] of MEASURED) {
+    const one = bossShellHeight({ x: 0, y: 0, z: 0, yaw: 0 }, x, z), big = bossShellHeight({ x: 0, y: 0, z: 0, yaw: 0, size: BOSS_SIZE }, x * BOSS_SIZE, z * BOSS_SIZE);
+    assert.ok(Math.abs(big - one * BOSS_SIZE) < 1e-9);
+  }
+});
+
+test('in the large hall the hero stays in frame and the camera out of the Boss, locked and unlocked', () => {
+  for (const lockOn of [true, false]) for (let turn = -3; turn < 3.2; turn += 0.5) for (const r of [6, 14, 22, 27, 30.5]) for (const gap of [4.8, 7, 12, 20]) for (const y of [0, 5.5]) {
+    if (y && r < HALL.deckIn) continue;
+    const at = (d) => ({ x: Math.sin(turn) * d, z: Math.cos(turn) * d }), player = { ...at(r), y };
+    const boss = { ...at(r - gap), y: y ? 1.95 : 0, yaw: turn, size: BOSS_SIZE, under: false };
+    if (Math.hypot(boss.x, boss.z) > HALL.bossHigh) continue;
+    const room = Math.max(1.2, Math.min(8.3, HALL.walk - 0.8 - r)), followPos = { ...at(r + room), y: y + 4 };
+    const st = createBossCameraState(REAL);
+    let shown;
+    for (let i = 0; i < 90; i++) shown = st.step({ player, boss, lockOn, bossAlive: true, followPos, playerVisualY: y }, 1 / 60);
+    const c = projectPoint(shown.position, shown.lookAt, { x: player.x, y: y + 1.1, z: player.z }), label = `${lockOn ? 'locked' : 'free'} turn ${turn} r ${r} gap ${gap} y ${y}`;
+    assert.ok(c.inFront && Math.abs(c.ndcX) < 0.1 && Math.abs(c.ndcY) < 0.85, `${label}: chest at ${c.ndcY.toFixed(2)}`);
+    assert.ok(!isInsideBossBody(shown.position, boss), `${label}: camera inside the Boss`);
+    assert.ok(shown.position.y < HALL.height, `${label}: camera above the ceiling`);
+  }
+});
+
+test('nobody is out of reach under the deck, and Crassus crouches there', () => {
+  assert.ok(HALL.bossLow + 7.4 + GROWN >= HALL.walk - 0.75, 'a slam at the edge reaches the wall');
+  assert.equal(crouch(10), 0);
+  assert.equal(crouch(HALL.bossLow), 1);
+  assert.ok(HALL.pillars + 2.4 < HALL.deckIn && HALL.deckOut <= HALL.radius);
+});
+
+test('stepping clear of a blow is still possible at a walk', () => {
+  // From the edge of his shell, after 0.3 s to notice, in the heavy plate that is slowed most by knee-deep water
+  const radius = { slam: 7.4, leg_stomp: 5, submerged_sweep: 7.8, slide_charge: 6.2 }, rim = 3.7 * BOSS_SIZE;
+  for (const [id, r] of Object.entries(radius)) {
+    const time = BOSS_MOVES[id].windup + (BOSS_MOVES[id].strike ?? 0.42) * 0.38 - 0.3;
+    assert.ok(rim + 8.2 * 0.75 * time > r + GROWN, id);
   }
 });

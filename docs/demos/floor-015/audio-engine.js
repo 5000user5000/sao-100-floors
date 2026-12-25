@@ -11,11 +11,13 @@
 
 import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
 import { connectSharedSfx } from './shared-sfx.js';
+import { BOSS_SOUND_MAP, createBossSounds } from './boss-sounds.js';
 
 export class Floor015AudioEngine {
   constructor() {
     this.ctx = null;
-    this.shared = connectSharedSfx(this); // S09 files first, the synthesised sounds below as fallback
+    this.shared = connectSharedSfx(this, BOSS_SOUND_MAP); // recorded files first, the synthesised sounds below as fallback
+    this.boss = createBossSounds((name, how) => this.shared(name, how));
     this.bgm = new BgmCrossfader({
       tracks: {
         phase1: '../floor-001/audio/floor-001-field-combat.ogg',
@@ -63,8 +65,16 @@ export class Floor015AudioEngine {
       this.bgmFilter.connect(this.master);
 
       this.sfxBus = this.ctx.createGain();
-      this.sfxBus.gain.value = 0.85;
-      this.sfxBus.connect(this.master);
+      this.sfxBus.gain.value = 1;
+      // Several blows may land in the same instant: this keeps their sum from clipping
+      const limit = this.ctx.createDynamicsCompressor();
+      limit.threshold.value = -8; limit.knee.value = 6; limit.ratio.value = 8; limit.attack.value = 0.002; limit.release.value = 0.16;
+      this.sfxBus.connect(limit);
+      const level = this.ctx.createGain();
+      level.gain.value = 0.72; // a web audio compressor turns its own output up by about 4 dB
+      limit.connect(level);
+      level.connect(this.master);
+      this.shared.load();
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -123,6 +133,7 @@ export class Floor015AudioEngine {
   playBronzeBell(baseHz = 82.41) {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared('toll', { pitch: baseHz / 82.41 })) return;
     const now = ctx.currentTime;
     const partials = [
       { ratio: 1.0,   amp: 0.24, decay: 2.8 },
@@ -158,6 +169,7 @@ export class Floor015AudioEngine {
   playSluiceFlood(heavy = false) {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.boss.event('flood')) return;
     const now = ctx.currentTime;
     this.playBronzeBell(heavy ? 82.41 : 110.0);
 
@@ -191,9 +203,10 @@ export class Floor015AudioEngine {
   }
 
   /* Salt crust armor shatter or pillar-crack warning */
-  playSaltCrack(isCollapse = false) {
+  playSaltCrack(isCollapse = false, event = isCollapse ? 'armour_off' : 'salt') {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.boss.event(event)) return;
     const now = ctx.currentTime;
     const shards = isCollapse ? 10 : 6;
     for (let i = 0; i < shards; i++) {
@@ -223,9 +236,11 @@ export class Floor015AudioEngine {
 
   /* Right Crusher Claw trapped in collapsed salt pillar -> 3.2s punish horn */
   playClawStuck() {
-    this.playSaltCrack(true);
     const ctx = this.ensure();
     if (!ctx) return;
+    this.heroicUntil = ctx.currentTime + 3.4;
+    if (this.boss.event('stuck')) return;
+    this.playSaltCrack(true);
     const now = ctx.currentTime;
     // Heroic E-Dorian brass callout: E4 -> B4 -> F#5
     [329.63, 493.88, 739.99].forEach((hz, idx) => {
@@ -246,7 +261,6 @@ export class Floor015AudioEngine {
       osc.start(t);
       osc.stop(t + 0.95);
     });
-    this.heroicUntil = now + 3.4;
   }
 
   /* Duck BGM briefly so 1.6s Pillar-Smash crack rumble cuts through cleanly */
@@ -263,6 +277,7 @@ export class Floor015AudioEngine {
 
   /* Physical water suction + wave crash */
   playWaterWave(isSuction = false) {
+    if (!this.ensure() || this.shared(isSuction ? 'swell' : 'surge')) return;
     this._noise(isSuction ? 0.95 : 0.72, {
       filterType: 'bandpass',
       freq: isSuction ? 260 : 1250,
@@ -277,7 +292,7 @@ export class Floor015AudioEngine {
   playAnvilClang() {
     const ctx = this.ensure();
     if (!ctx) return;
-    if (this.shared('anvil', { pitch: 0.94 + Math.random() * 0.12 })) return;
+    if (this.shared('deflect', { pitch: 0.94 + Math.random() * 0.12 }) || this.shared('anvil', { pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     [980, 1540, 2320].forEach((hz, i) => {
       const osc = ctx.createOscillator();
@@ -293,9 +308,12 @@ export class Floor015AudioEngine {
     });
   }
 
-  playSlash(isSkill = false) {
+  /** `weapon` picks the kind of swing: a rapier stabs, a hammer drags the air along. */
+  playSlash(isSkill = false, weapon = '') {
     const ctx = this.ensure();
     if (!ctx) return;
+    const swing = weapon === 'rapier' ? 'hero_thrust' : isSkill || weapon === 'hammer' ? 'hero_heavy' : 'hero_swing';
+    if (this.shared(swing, { pitch: 0.95 + Math.random() * 0.1 })) { if (isSkill) this.shared('skill', { gain: 0.8 }); return; }
     if (this.shared(isSkill ? 'skill' : 'slash', { pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     this._noise(isSkill ? 0.34 : 0.17, {
@@ -320,13 +338,33 @@ export class Floor015AudioEngine {
     }
   }
 
-  playHit(heavy = false, armored = false) {
+  /** The hero is struck. */
+  playHurt() {
+    if (!this.ensure()) return;
+    if (this.shared('hurt')) this.shared('blunt', { gain: 0.8 });
+    else this.playHit(true);
+  }
+
+  playCharge() {
+    if (this.ensure() && !this.shared('hero_charge')) this.playParryClang();
+  }
+
+  playStep(wet) {
+    if (this.ctx) this.shared(wet ? 'step_water' : 'step_stone', { pitch: 0.95 + Math.random() * 0.1 });
+  }
+
+  playDodge() {
+    if (this.ensure() && !this.shared('dodge', { gain: 1.3 })) this.playSlash(false);
+  }
+
+  playHit(heavy = false, armored = false, opening = false) {
     if (armored) {
       this.playAnvilClang();
       return;
     }
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.shared(heavy ? 'shell_heavy' : 'shell', { pitch: 0.94 + Math.random() * 0.12 })) { if (opening) this.shared('crit'); return; }
     if (this.shared(heavy ? 'blunt' : 'hit', { pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -346,7 +384,7 @@ export class Floor015AudioEngine {
   playParryClang() {
     const ctx = this.ensure();
     if (!ctx) return;
-    if (this.shared('parry', { pitch: 0.94 + Math.random() * 0.12 })) return;
+    if (this.shared('parry', { gain: 1.7, pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     [1318, 1976, 2637, 3520].forEach((freq, i) => {
       const osc = ctx.createOscillator();

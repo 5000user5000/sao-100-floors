@@ -30,7 +30,7 @@
   <link rel="preload" href="../../shared/sky/data/dome-heights.json" as="fetch" crossorigin />
 
   <!-- Floor styles first, then official shared Aincrad UI & Touch HUD stylesheets -->
-  <link rel="stylesheet" href="./world-ui.css?v=6" />
+  <link rel="stylesheet" href="./world-ui.css?v=7" />
   <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css?v=1" />
   <link rel="stylesheet" href="../../shared/aincrad-hud/hud.css?v=1" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -153,6 +153,7 @@
     </div>
 
     <button type="button" id="interact-prompt" disabled></button>
+    <section id="talk-view" aria-label="對話"></section>
     <div id="toast-feed" aria-live="polite"></div>
 
     <!-- Bottom-Right SAO Circular Sword Skill Cluster (matching reference video!) -->
@@ -220,6 +221,6 @@
   <dialog id="window" aria-labelledby="heading"></dialog>
   <dialog id="confirm" aria-labelledby="question"></dialog>
 
-  <script type="module" src="./world-ui.js?v=5"></script>
+  <script type="module" src="./world-ui.js?v=7"></script>
 </body>
 </html>
