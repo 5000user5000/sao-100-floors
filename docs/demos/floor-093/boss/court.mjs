@@ -6,11 +6,12 @@ import { createZone as make } from '../zones/court.mjs';
 // 規則與姿勢
 import { CFG, FINALE } from './rules/config.mjs';
 import { nextBar } from './rules/combat.mjs';
-import { heavy13, away, ahead } from './rules/finale.mjs';
+import { away } from './rules/finale.mjs';
 import { turn, swat } from './poses/court-poses.mjs';
 
 // 接線：文字與聲音、事件、手感、鏡頭、地上的記號
 import { wrapContext } from './wrap.mjs';
+import { createCues } from './cues.mjs';
 import { createEvents } from './events.mjs';
 import { createFeel } from './feel.mjs';
 import { AMOUNT } from '../core/petal-amount.mjs';
@@ -22,9 +23,12 @@ import { createFrame } from './frame.mjs';
 import { createRig } from './rig.mjs';
 import { createMarks } from './marks.mjs';
 import { createBlade } from './blade.mjs';
+import { createCutRoot } from './cut-root.mjs';
 import { createDeclutter } from './declutter.mjs';
 import { createOpening } from './opening.mjs';
 import { createLastAct } from './last-act.mjs';
+import { createArtShot } from './arts-shot.mjs';
+import { createArtsTitle } from '../ui/arts-title.mjs';
 
 // 特效：只讀規則，不改數值
 import { createAntiAngel } from './fx/anti-angel.mjs';
@@ -41,13 +45,19 @@ import { createSlit } from './fx/slit.mjs';
 import { createThirteenFx } from './fx/thirteen-fx.mjs';
 import { createTrio } from './fx/trio.mjs';
 import { createWeight } from './fx/weight.mjs';
+import { createBloom } from './fx/bloom.mjs';
+import { createAura } from './fx/blade-aura.mjs';
+import { createLastArtsFx } from './fx/last-arts-fx.mjs';
+import { createShockwave } from './fx/shockwave.mjs';
+import { createStow } from './stow.mjs';
 
 // 每張地圖共用的
 import { softAurora } from '../core/aurora.mjs';
 import { createClash } from '../core/clash.mjs';
 import { captain, makeEnv } from '../core/env.mjs';
+import { LEAP } from '../core/poses.mjs';
 import { current } from '../core/fighter.mjs';
-import { clamp, smooth, ease, sin, min, max, PI } from '../core/math.mjs';
+import { clamp, ease, sin, min, max, PI } from '../core/math.mjs';
 import { keeps } from '../core/oath.mjs';
 import { createSteady, steerBy, dodgeBy } from '../core/steady.mjs';
 import { createStrikeFx } from '../core/strike-fx.mjs';
@@ -55,12 +65,11 @@ import { createStrikeFx } from '../core/strike-fx.mjs';
 export function createZone(ctx) {
   let zone = null;
   const game = () => zone?.game;
-  const { inner, t, queue, tick } = wrapContext(ctx, game);
+  const { inner, t, queue, tick, say } = wrapContext(ctx, game);
   zone = make(inner);
   const { root } = zone,
     { camera, sound, music, hud, flash, sky, SKY } = ctx,
     sfx = (n, o) => sound?.sfx(n, o),
-    say = (a, b = '', s = 2.4, bad = false) => hud.say(a, b, s, bad),
     cap = captain.now,
     phone = !!ctx.touch;
   // 在正式 Demo 的庭院裡找第一個符合的物件。有些東西它沒有命名，只能看材質認
@@ -119,6 +128,7 @@ export function createZone(ctx) {
   for (const f of [cap, me, pal]) f.ground = () => 0;
   // 她跳起來時，影子留在地上、光環的光跟著上去
   const shadow = cap.root.children.find(o => o.renderOrder === -1 && o.isMesh && o !== cap.halo),
+    mine = me.root.children.find(o => o.renderOrder === -1 && o.isMesh),
     glowOf = first(o => o.isPointLight && o.parent === root),
     crown = first(o => o.isInstancedMesh && o.material.alphaTest === 0.5),
     dome = find('sky-threads'),
@@ -152,9 +162,20 @@ export function createZone(ctx) {
     even = createEvenPetals({ air, path }),
     strikes = createStrikeFx({ root, phone }),
     trio = createTrio({ root, env: env3, mate: pal, strikes, phone, flash }),
+    severed = createCutRoot({ root, cap, game, strikes, flash }),
+    wind = createGust(air),
+    // 震波、地裂、炸開的花與劍氣：四招連擊和她其他的招式共用
+    roll = createShockwave({ root, phone, flash }),
+    bloom = createBloom({ root, phone }),
+    aura = createAura({ root, cap, phone, flash }),
     weight = createWeight({
+      root,
+      camera,
       strikes,
-      gust: createGust(air),
+      roll,
+      bloom,
+      aura,
+      gust: wind,
       sfx,
       flash,
       petals: () => EVEN.trail[ctx.prefs.density] ?? 1,
@@ -193,7 +214,11 @@ export function createZone(ctx) {
   // 亮著樁的時候，雙翼收不攏
   {
     const pose = cap.pose;
-    cap.pose = (to, rate, dt) => pose(anti.ascend.wing > (to.open ?? 0) ? { ...to, open: anti.ascend.wing } : to, rate, dt);
+    const stow = createStow(cap);
+    cap.pose = (to, rate, dt) => {
+      pose(anti.ascend.wing > (to.open ?? 0) ? { ...to, open: anti.ascend.wing } : to, rate, dt);
+      stow(dt, !!to.stow);
+    };
   }
 
   const opening = createOpening({
@@ -220,8 +245,8 @@ export function createZone(ctx) {
     side: 0, lens: 0, near: 0, high: 0, up: 0, pole: 0, toHer: 0, her: 0,
     // 花瓣還要靜止幾秒、總共凍住了多少秒
     still: 0, lag: 0,
-    // 這一場已經說過或放過的：被動說明、斬斷主根、化為光片、最後一個音、咳嗽第幾聲、往劍上捲的第幾聲（5 是放完）、花開的第幾聲、亮圈閃過的那一劍
-    told: false, cut: false, gone: false, final: false, coughs: 0, swirl: 5, chime: 9, glint: -1,
+    // 這一場已經說過或放過的：被動說明、斬斷主根、化為光片、最後一個音、咳嗽第幾聲、往劍上捲的第幾聲（5 是放完）、花開的第幾聲
+    told: false, cut: false, gone: false, final: false, coughs: 0, swirl: 5, chime: 9,
   };
   const lunge = createLunge({ game }),
     ward = createWard({ game, cap }),
@@ -230,6 +255,14 @@ export function createZone(ctx) {
       game,
       onBreak: (x, z) => strikes.chips({ x, z, y: 0.7, f: 0, kind: 'petal', size: 2, spread: PI, up: 0.9, color: '#f3c9d6' }),
     });
+  // 音速衝擊貼著地面射出去：正式 Demo 把人抬到 0.9 公尺，這裡壓低（只有畫面）
+  me.floor = 0;
+  me.lift = () => {
+    const p = game()?.player,
+      y = me.root.position.y;
+    // air：被櫻滅打離地面
+    return (p?.state === 'skill' && CFG.skills[p.skill].leap ? (y / 0.9) * LEAP : y) + (p?.air ?? 0);
+  };
   cap.lunge = lunge.step;
   me.lunge = createRootStep({ game });
   pal.lunge = createMateLunge({ game, who: 'ally' });
@@ -238,11 +271,30 @@ export function createZone(ctx) {
   const { shoulder, lens, gaze } = createLens({ game, S, camera, anti, at: steady.at, spot: (...a) => last.spot(...a) }),
     rig = createRig({ camera, S, steady });
   const { ring, FELT } = createFeel({
-    me, trio, pal, game, weight, old, clash, sfx, strikes, cap, xiii, queue, S, flash, arts, ward,
+    me, trio, pal, game, weight, old, clash, sfx, strikes, cap, xiii, queue, S, flash, arts, ward, roll,
   });
+  S.camera = camera;
+  const title = createArtsTitle({ t, flash }),
+    shot = createArtShot({ game, S, camera, calm: () => flash.calm }),
+    barrage = createLastArtsFx({
+      root,
+      cap,
+      phone,
+      flash,
+      strikes,
+      roll,
+      bloom,
+      aura,
+      gust: wind,
+      sfx,
+      S,
+      clash,
+      title,
+      jolt: (who, x, y, z) => (who === 'player' ? me : who === 'ally2' ? trio.kin : pal)?.jolt?.(x, y, z),
+    });
   const { ON } = createEvents({
     path, game, xiii, sfx, S, flash, strikes, t, say, ctx, hud, me, cap, reform, sound, music, duel, ghosts, ring, items,
-    fire: scatter.fire, shards: scatter.shards, queue,
+    fire: scatter.fire, shards: scatter.shards, queue, barrage,
   });
   const last = createLastAct({ add, cap, me, S, sfx, say, t, sound, music, sky, SKY, scatter, strikes, camera });
 
@@ -264,6 +316,7 @@ export function createZone(ctx) {
       shadow.scale.setScalar(1 + up * 0.22);
     }
     if (glowOf) glowOf.position.y += up;
+    if (mine) mine.position.y = 0.012 - (g.player.air || 0);
     me.hero?.sleep(g.player.state === 'sleep' ? 1 : 0);
     pal.hero?.sleep(g.ally.state === 'sleep' ? 1 : 0);
     // 前三條血眼瞼半垂，斬斷主根之後才完全睜開
@@ -312,47 +365,20 @@ export function createZone(ctx) {
       }
   }
 
-  // RING：圈在到位前幾秒開始出現；later：接在後面那兩劍的圈
-  const RING = 0.9,
-    later = cue
-      ? [1, 2].map(() =>
-          Object.assign(add(new THREE.Mesh(cue.geometry, cue.material.clone())), { renderOrder: 4, name: 'ring-later' }),
-        )
-      : [];
-  // 十三劍的亮圈：和前面一樣，貼上的那一刻就是彈反。快劍的圈一個套一個提前畫出來，最裡面、最亮的是下一個落下的
-  const ringOf = (m, n, left, dim) => {
-    const u = m.material.uniforms;
-    m.visible = true;
-    m.quaternion.copy(camera.quaternion);
-    u.uC.value.set(n === 13 ? '#ffffff' : heavy13(n) ? '#ff9f8c' : '#ffdf9e');
-    u.uR.value = 0.26 + max(0, left) * 1.8;
-    u.uHit.value = left <= 0 ? 1 : 0;
-    u.uA.value = smooth((RING - left) / 0.12) * dim;
+  const cues = createCues({ cue, add, camera, cap, sfx });
+  // 斬主根到她在中央重新現身：這段誰都打不到誰，先收起介面，字放到畫面下方（和登場同一個樣式）
+  let film = false;
+  const curtain = on => {
+    if (on === film) return;
+    film = on;
+    document.body.classList.toggle('film', on);
   };
-  function ring13(b) {
-    const f = b.fin;
-    for (const m of later) m.visible = false;
-    if (cue && b.state === 'finale' && b.target === 'player') {
-      ahead(b, 1 + later.length).forEach(({ n, left }, i) => {
-        const to = left - CFG.guard.cue;
-        if (to >= RING) return;
-        if (!i) cap.bones.Head.getWorldPosition(cue.position);
-        ringOf(i ? later[i - 1] : cue, n, to, i ? 0.55 : 1);
-        if (!i && to <= 0 && S.glint !== f.id) {
-          S.glint = f.id;
-          sfx('glint', { gain: 0.7 });
-        }
-      });
-    } else if (cue && S.tint !== b.state) cue.material.uniforms.uC.value.set('#ffdf9e');
-    // 離開十三劍，亮圈換回平常的顏色
-    S.tint = b.state;
-  }
-
   // 每一格，規則與正式 Demo 的畫面走完之後。先處理事件，再讓每個特效照規則的狀態更新
   function paint(dt) {
     const g = game(),
       b = g.boss;
     react(g);
+    if (!opening.on) curtain(b.state === 'oath' && b.t > FINALE.release.grab - 0.15 && b.t < FINALE.reform.clear + 0.6);
     g.anti = anti;
     // 第一次進庭院：說明她的被動
     if (!S.told && b.state === 'move' && b.bar < 3 && !g.over) {
@@ -373,13 +399,17 @@ export function createZone(ctx) {
     strikes.update(dt);
     if (glowOf) glowOf.intensity *= 1 + 2.4 * weight.flare;
     xiii.update(dt, g);
+    for (const q of [roll, bloom]) q.update(dt);
+    barrage.update(dt, g);
+    aura.update(dt);
     // 她的步調越高，劍光越盛
     if (b.bar < 3 && cap.sword.aura) cap.sword.aura.uniforms.uA.value *= 1 + 0.7 * max(0, g.heat - 0.5) * 2;
     swirl(b);
+    severed.update(dt, g);
     last.update(dt, g);
     petals(dt, g);
     drawMarks(dt, g);
-    ring13(b);
+    cues.draw(b);
     scatter.update(dt);
     swing(dt, b);
   }
@@ -421,30 +451,11 @@ export function createZone(ctx) {
     } else rig.rest();
     lens(dt);
     gaze(dt);
-    if (on) framing.keep(game().player);
+    // 連擊的鏡頭自己會把玩家留在畫面裡，不再往回轉
+    if (on && shot.update(dt) < 0.4) framing.keep(game().player);
+    shot.rest(raw);
     // 規則要知道「畫面上的往前」是哪個方向：她從身邊衝過的那一下，走位才不會左右顛倒
     if (game()) game().input.face = steady.face;
-  }
-  // 彈反圈套在她的光環上。鏡頭還沒轉到她時，圈貼在離她最近的畫面邊緣：照樣看得出什麼時候縮到底、她在哪一邊
-  const spot = new THREE.Vector3();
-  function keepRing() {
-    if (!cue?.visible) return;
-    const tall = camera.aspect < 1,
-      half = Math.tan((camera.fov * Math.PI) / 360),
-      side = (tall ? 0.74 : 0.84) * half * camera.aspect,
-      high = 0.6 * half,
-      low = (tall ? 0.42 : 0.6) * half;
-    cue.quaternion.copy(camera.quaternion);
-    spot.copy(cue.position).applyMatrix4(camera.matrixWorldInverse.copy(camera.matrixWorld).invert());
-    // 換成離鏡頭 1 公尺的平面。在背後的話，左右取遠的那一邊
-    const near = spot.z > -0.5,
-      deep = max(near ? 6 : -spot.z, 4),
-      x = near ? Math.sign(spot.x || 1) * side : spot.x / -spot.z,
-      y = near ? 0 : spot.y / -spot.z,
-      qx = max(-side, min(side, x)),
-      qy = max(-low, min(high, y));
-    if (!near && qx === x && qy === y) return;
-    cue.position.set(qx * deep, qy * deep, -deep).applyMatrix4(camera.matrixWorld);
   }
   // 鏡頭還在轉的時候，搖桿照畫面的方向走；轉完就和規則一樣，不必換算
   const stick = { x: 0, y: 0, bent: false },
@@ -467,24 +478,26 @@ export function createZone(ctx) {
       me.root.rotation.y += spun;
     };
   const begin = () => {
+    curtain(false);
     unspin();
     turn.player = 0;
     lunge.clear();
     Object.assign(S, {
       refused: -9, shut: -9, vow: false, final: false, still: 0, lag: 0, slow: 0, gone: false, cut: false, lens: 0, high: 0,
-      coughs: 0, chime: 9, glint: -1, hitch: null,
+      coughs: 0, chime: 9, hitch: null, drops: [], gripped: 0, shot: '', freed: false,
     });
     cap.root.visible = true;
     last.clear();
+    shot.clear();
     scatter.clear();
     trail.clear();
     arts.clear();
     anti.clear();
     trio.reset();
-    for (const q of [duel, ghosts, reform, items, weight, strikes, clash, even]) q.clear();
+    for (const q of [duel, ghosts, reform, items, weight, strikes, roll, bloom, aura, clash, even, severed, barrage]) q.clear();
     swat.t = 9;
     xiii.clear();
-    cue?.material.uniforms.uC.value.set('#ffdf9e');
+    cues.reset();
     S.quake = S.kick = S.her = S.toHer = queue.hold = 0;
     queue.later = null;
     const first = !ctx.world.metCaptain;
@@ -518,6 +531,8 @@ export function createZone(ctx) {
             // 正式 Demo 的對照表沒有「使用道具」
             .replace(/undefined (?=\d)/g, '使用道具 ') +
           '\n' +
+          // 越後面越多是手機發燙，整場平均是別的原因
+          (S.drops?.length ? `每分鐘掉格：${Array.from(S.drops, n => n ?? 0).join('、')}\n` : '') +
           (S.hitch ? `最久那一格：${Math.round(S.hitch.ms)} ms，開打 ${S.hitch.at.toFixed(0)} 秒，她在${S.hitch.what}\n` : '') +
           `裝置：${phone ? '手機' : '電腦'} ${innerWidth}×${innerHeight}；減少閃爍：${flash.calm ? '開' : '關'}\n` +
           (o.id ? `誓約：${ctx.t('oath.' + o.id)}（${o.broken ? '違誓' : '守住'}）` : '誓約：沒有立誓')
@@ -525,7 +540,9 @@ export function createZone(ctx) {
       },
       // 記下最久那一格掉在哪裡：真機第 7 場有一次 248 ms，查不出是哪一刻
       slow(ms, cost, parts) {
-        const g = zone.game;
+        const g = zone.game,
+          minute = Math.floor((g?.time ?? 0) / 60);
+        if (g) (S.drops ??= [])[minute] = (S.drops[minute] ?? 0) + 1;
         if (g && ms > (S.hitch?.ms ?? 0))
           S.hitch = { ms, at: g.time, what: `「${CFG.moves[g.boss.move]?.name ?? '沒有出招'}」（${g.boss.state}）` };
         zone.slow(ms, cost, parts);
@@ -560,8 +577,7 @@ export function createZone(ctx) {
         S.outline = (S.outline ?? 0) + ((out ? 1 : 0) - (S.outline ?? 0)) * ease(out ? 9 : 4, dt);
         me.hero?.outline(S.outline);
         eyes(dt, raw);
-        keepRing();
-        for (const m of later) if (cue) m.position.copy(cue.position);
+        cues.keep();
         if (weight.dip) {
           camera.position.y += weight.dip;
           camera.updateMatrixWorld();
@@ -578,6 +594,8 @@ export function createZone(ctx) {
         // 前三條血放哪一首由正式 Demo 的庭院決定（sound.play），第四階段換成〈歸誓〉
         if (zone.on) music?.scene(S.vow && !game().over ? 'vow' : sound.state().track, null, S.vow ? 2.4 : 1.4);
       },
+      // 每格畫完之後（game.mjs）
+      painted: renderer => barrage.painted(renderer),
       warm() {
         const off = [];
         root.traverse(o => {
@@ -588,6 +606,7 @@ export function createZone(ctx) {
         });
         ctx.renderer.compile(ctx.scene, camera);
         for (const o of off) o.visible = false;
+        barrage.warm(ctx.renderer);
         zone.warm();
       },
       // jumpBar(4)：直接到她停下劍的那一刻
@@ -615,12 +634,13 @@ export function createZone(ctx) {
         },
       },
       dispose() {
-        for (const m of later) m.material.dispose();
+        curtain(false);
+        cues.dispose();
         opening.dispose();
         arts.dispose();
         anti.dispose();
         trio.dispose();
-        for (const q of [duel, ghosts, double, items, strikes, clash, slit]) q.dispose();
+        for (const q of [duel, ghosts, double, items, weight, strikes, roll, bloom, aura, clash, slit, barrage]) q.dispose();
         xiii.dispose();
         trail.dispose();
         zone.dispose();

@@ -3,6 +3,7 @@ import { createHud as make } from '../ui/hud.mjs';
 import { CFG, SAFE, SWORDS, chainOf } from './rules/config.mjs';
 import { rootAt } from './rules/base.mjs';
 import { nameOf } from './rules/arts.mjs';
+import { hitsOf } from './rules/last-arts.mjs';
 import { createRescue, rootLeft } from './rescue.mjs';
 const ART_ROWS = [
     ['triple', ''],
@@ -41,8 +42,12 @@ export function createHud(o) {
       'beforeend',
       [
         ...ART_ROWS,
+        ['reverie', '＊'],
         ['aurora', '＊＊'],
+        ['endgame', '＊＊'],
         ['finale', '＊＊＊'],
+        ['sakura', '＊＊＊'],
+        ['demise', '＊＊＊'],
         ['chop', '＊＊＊'],
         ['sweep', '＊＊＊'],
         ['thrust', '＊＊＊'],
@@ -96,9 +101,19 @@ export function createHud(o) {
     bState = $('#bState'),
     stock = [...document.querySelectorAll('#items i')],
     duelBox = $('#duel'),
-    name = () => {
-      for (const e of document.querySelectorAll('#team .two [data-i18n], #items [data-i18n]')) set(e, t(e.dataset.i18n));
-    };
+    labels = [...document.querySelectorAll('#team .two [data-i18n], #items [data-i18n]')],
+    mark = $('#mark'),
+    span = mark.querySelector('span'),
+    bar = mark.querySelector('i'),
+    msg = $('#msg');
+  // 隊友與道具的字只有換語言才會變，看第一個就知道
+  let shown = '';
+  const name = () => {
+    const now = t(labels[0].dataset.i18n);
+    if (now === shown) return;
+    shown = now;
+    for (const e of labels) set(e, t(e.dataset.i18n));
+  };
   function trio(g, on) {
     name();
     const a = g.ally2,
@@ -190,7 +205,21 @@ export function createHud(o) {
     V.set(p.x, 1.1, p.z).project(camera);
     lead.style.transform = `translate(${((V.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-V.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
   }
+  // 第四階段：反天使失效，同一列換成反英雄，一格一層
+  function lone(g) {
+    const n = g.hero?.n ?? 0,
+      key = 'hero' + n + t('hero.name');
+    if (key === C.anti) return;
+    const more = C.anti.startsWith('hero') && n > +C.anti[4];
+    C.anti = key;
+    anti.hidden = false;
+    anti.className = 'hero' + (n ? ' lit' : '') + (more ? ' pop' : '');
+    set(anti.querySelector('b'), t('hero.name'));
+    set(anti.querySelector('em'), n ? t('hero.power', { n: Math.round(CFG.hero.dmg * n * 100) }) : '');
+    cells.forEach((e, i) => (e.className = i >= CFG.hero.most ? 'none' : i < n ? 'on' : ''));
+  }
   function passive(g) {
+    if (g.boss.bar === 3) return lone(g);
     const A = g.anti,
       lit = A?.lit ?? 0,
       gone = A ? A.slots.filter(s => s?.gone).length : 0,
@@ -224,6 +253,24 @@ export function createHud(o) {
       (_, i) => `<i class="${(i < at ? 'done' : i === at && live ? 'now' : '') + (i % 4 === 3 || i === 12 ? ' big' : '')}"></i>`,
     ).join('');
   }
+  // 連擊：名字、一排劍數（每一串的第一劍與最後一擊比較大），前兩次附一句提示
+  function barrage(q) {
+    const key = 'art' + q.id + ':' + q.n + t('move.' + q.k);
+    if (key === C.key) return;
+    C.key = key;
+    if (C.id !== q.id) {
+      C.id = q.id;
+      seen[q.k] = (seen[q.k] || 0) + 1;
+    }
+    const list = hitsOf(q.k);
+    cast.classList.add('on');
+    cast.classList.toggle('heavy', q.n === list.length - 1);
+    set(cast.firstChild, t('move.' + q.k));
+    set(cast.lastChild, seen[q.k] <= 2 ? t('tip.' + q.k) : '');
+    cast.children[1].innerHTML = list
+      .map((h, i) => `<i class="${(i < q.n ? 'done' : i === q.n ? 'now' : '') + (h.last || h.lead ? ' big' : '')}"></i>`)
+      .join('');
+  }
   function casting(g, on) {
     const xiii = on && !g.over && g.boss.state === 'finale' && !!g.boss.fin;
     if (xiii !== C.xiii) {
@@ -232,8 +279,9 @@ export function createHud(o) {
     }
     if (xiii) return thirteen(g);
     const b = g.boss,
-      k = b.move,
-      busy = on && !g.over && ['tele', 'strike'].includes(b.state) && !!CFG.moves[k]?.name,
+      k = b.move;
+    if (on && !g.over && b.art) return barrage(b.art);
+    const busy = on && !g.over && ['tele', 'strike'].includes(b.state) && !!CFG.moves[k]?.name,
       name = busy ? nameOf(k) : '',
       key = busy ? k + b.teleId + t('move.' + name) : '';
     if (key === C.key) return;
@@ -263,15 +311,11 @@ export function createHud(o) {
     casting(g, on);
     teach(g, on);
     trio(g, on);
-    const b = g.boss,
-      mark = $('#mark'),
-      span = mark.querySelector('span'),
-      bar = mark.querySelector('i');
-    if (b.air > 0.6) $('#msg').classList.add('off'); // 她在空中時就在畫面上緣，訊息先讓開
+    const b = g.boss;
+    if (b.air > 0.6) msg.classList.add('off'); // 她在空中時就在畫面上緣，訊息先讓開
     if (g.ally.dead) {
-      const s = $('#aState');
-      s.textContent = t('b4.fallen');
-      s._c = {};
+      aInfo.textContent = t('b4.fallen');
+      aInfo._c = {};
     }
     if (b.state === 'crack' && !g.over) {
       mark.hidden = false;
@@ -284,7 +328,7 @@ export function createHud(o) {
       // 放在裂口的右上方，不擋住光
       const x = Math.min(innerWidth - 80, Math.max(80, (V.x * 0.5 + 0.5) * innerWidth + mark.offsetWidth * 0.5 + 30)),
         // 訊息框還在的時候，標記排在它下面，不要疊在一起
-        box = $('#msg'),
+        box = msg,
         top = box.classList.contains('off') ? 110 : box.getBoundingClientRect().bottom + mark.offsetHeight + 10,
         y = Math.min(innerHeight - 110, Math.max(top, (-V.y * 0.5 + 0.5) * innerHeight));
       mark.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;

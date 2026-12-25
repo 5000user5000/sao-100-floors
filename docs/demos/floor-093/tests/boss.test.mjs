@@ -336,6 +336,9 @@ test('裂口十秒內沒有人落劍就輸了；玩家落劍才會贏', () => {
         if (g.time % 0.3 < T) press(g, 'attack');
       }),
     );
+    // 沒有人落劍：站遠一點、放下劍。上面一路連按攻擊，最後一下可能剛好砍到裂口（2026-12-25 加了連擊之後，她停下的位置變了）
+    if (!hit) Object.assign(g.player, { x: g.boss.x + 9, z: g.boss.z + 9, state: 'free' });
+    g.buf = null;
     return run(g, 14, g => {
       if (!hit) return;
       const w = rootAt(g.boss);

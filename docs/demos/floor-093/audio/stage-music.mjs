@@ -30,6 +30,7 @@ export function createStageMusic({
   let ac = null,
     master = null,
     duck = null,
+    sag = null,
     power = 1,
     vol = volume,
     mute = muted,
@@ -93,7 +94,8 @@ export function createStageMusic({
         }
         master = ac.createGain();
         master.gain.value = level();
-        master.connect(ac.destination);
+        sag = ac.createGain();
+        master.connect(sag).connect(ac.destination);
         duck = ac.createGain();
         duck.gain.value = power;
         // 全奏時把最大聲的地方輕輕壓住，不會破音
@@ -185,6 +187,17 @@ export function createStageMusic({
     power(v, sec = 0.3) {
       power = Math.max(0, Math.min(1.5, Number.isFinite(v) ? v : 1));
       if (ac) ramp(duck, power, Math.max(0.01, sec));
+    },
+    // 重擊落下的那一刻，配樂讓開到剩 k 成，back 秒內回來（sound.mjs）
+    dip(k = 0.5, back = 0.55) {
+      if (!ac) return;
+      const t = ac.currentTime,
+        g = sag.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(Math.min(g.value, 1), t);
+      g.linearRampToValueAtTime(k, t + 0.012);
+      g.setValueAtTime(k, t + 0.07);
+      g.linearRampToValueAtTime(1, t + 0.07 + back);
     },
     setVolume(v) {
       vol = v;

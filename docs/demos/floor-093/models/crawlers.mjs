@@ -1,7 +1,8 @@
 // 櫻花山兩種貼地走的野獸：熔渣蜥（渣殼底下透著火）、噬鋼獸（全身疊著黑鋼甲片）。這裡只有造型與骨架，動作在 beasts.mjs。
 // 骨架是一節一節的群組，不蒙皮，所以每個關節都用一塊肌肉蓋住接縫。座標：頭朝 +z，牠的左邊是 +x。
 import * as THREE from 'three';
-import { V, at, merge, limb, NOISE } from '../core/build.mjs';
+import { V, at, merge, limb } from '../core/build.mjs';
+import { NOISE, uN2 } from '../core/noise.mjs';
 import { sin, cos, PI, min, max, abs, pow, mix, smooth, hash } from '../core/math.mjs';
 
 /* ---------- 形狀 ---------- */
@@ -133,6 +134,7 @@ function skin({ env, uT, ember }) {
   m.onBeforeCompile = q => {
     q.uniforms.uT = uT;
     q.uniforms.uHeat = uHeat;
+    q.uniforms.uN2 = uN2;
     q.vertexShader = q.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;');

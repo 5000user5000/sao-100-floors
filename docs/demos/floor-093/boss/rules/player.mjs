@@ -9,6 +9,8 @@ import { opened, ringLive } from './captain.mjs';
 import { swing, sweep, NORMAL } from './harm.mjs';
 import { aidOf, needs, rescueOf, runFor, saving, stepSeek } from './seek.mjs';
 import { mark, moved } from '../../core/seek.mjs';
+import { floating } from './airborne.mjs';
+import { spent } from './last-arts.mjs';
 export { aidOf, rescueOf, saving };
 
 const { max, min, hypot, sin, cos, PI } = Math;
@@ -18,6 +20,7 @@ export const FIXED = ['intro', 'pause', ...SCENES],
 export const canSwitch = g =>
   !g.over &&
   (open12(g.boss) || !FIXED.includes(g.boss.state)) &&
+  g.boss.state !== 'art' && // 連擊中不能換人
   g.boss.state !== 'claim' && // 她舉手要單挑：換人會打斷她，隊友就不會被帶走
   awake(g.player) &&
   !tanker(g) &&
@@ -45,6 +48,7 @@ export function press(g, key, dir) {
     }
   }
   if (held(p)) return; // 被纏住或睡著時不收招式，免得醒來才放出
+  if (floating(p) && key !== 'guard') return; // 浮在半空：只能舉劍
   if (key === 'dodge' && p.state === 'dodge' && p.t < CFG.dodge.redirect) return;
   if (key === 'potion' || key === 'crystal') {
     if (!canUse(g, key)) return void say2(g, 'cannot', { k: key, none: g.items[key] <= 0 });
@@ -98,7 +102,8 @@ function doSwitch(g) {
   if (keeps(g, 'crowd')) say2(g, 'oathMind', { id: 'crowd' }); // 立誓：提醒她現在的對手是隊友
   if (b.state === 'root') return say(g, 'switch');
   const m = CFG.moves[b.move],
-    left = b.state === 'stagger' ? b.dur - b.t : b.state === 'strike' && b.parried ? opened(g, m.parried) : 0,
+    // 打完連擊才換人：她本來還要多久才站得穩，照樣給足
+    left = b.state === 'stagger' || spent(b) ? b.dur - b.t : b.state === 'strike' && b.parried ? opened(g, m.parried) : 0,
     going = b.state === 'strike' && !b.parried && m.dim; // 剛彈反就換人：該有的破綻照給。會轉暗的招讓它出完，照常接光環轉暗
   b.ringStop = true;
   for (const r of b.rings)
@@ -107,6 +112,8 @@ function doSwitch(g) {
       r.off = true;
       r.t = 0;
     }
+  // 收招走到第幾秒被接手：只給畫面用，見 last-arts.mjs 的 stepSpent
+  b.relay = b.state === 'recover' && spent(b) ? { id: b.teleId, t: b.t } : null;
   if (b.state !== 'dim' && !going) set(b, 'stagger', max(CFG.switch.stun, left));
   say(g, 'switch');
 }
@@ -251,8 +258,15 @@ export function stepPlayer(g, dt) {
     x /= n;
     y /= n;
   }
-  const k =
-    p.state === 'free' ? 1 : p.state === 'guard' || p.state === 'use' ? C.guardMove : p.state === 'attack' ? C.attackMove : 0;
+  const k = floating(p)
+    ? 0
+    : p.state === 'free'
+      ? 1
+      : p.state === 'guard' || p.state === 'use'
+        ? C.guardMove
+        : p.state === 'attack'
+          ? C.attackMove
+          : 0;
   const fast = (g.input.run || g.boss.state === 'crack') && p.state === 'free' ? C.run : 1;
   // 姿勢用：正在往前跑
   p.fast = fast > 1 && y > 0.4;

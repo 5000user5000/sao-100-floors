@@ -1,5 +1,5 @@
 // 第 93 層內共用的小工具。沒有依賴，瀏覽器和 Node 都能用。
-export const { sin, cos, tan, min, max, PI, atan, atan2, hypot, exp, round, abs, floor, pow, sqrt } = Math;
+export const { sin, cos, tan, min, max, PI, asin, atan, atan2, hypot, exp, round, abs, floor, pow, sqrt } = Math;
 export const clamp = (x, a = 0, b = 1) => min(b, max(a, x));
 export const mix = (a, b, k) => a + (b - a) * k;
 export const smooth = x => {

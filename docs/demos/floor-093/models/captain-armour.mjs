@@ -9,6 +9,7 @@ import { Soup, tube, V, neckW } from './armour-kit.mjs';
 import { neck } from './head.mjs';
 import { buildCaptainFace, DROP } from './captain-face.mjs';
 import { buildCaptainHair } from './captain-hair.mjs';
+import { tile } from '../core/tile.mjs';
 
 const { sin, cos, PI, max, min, abs, pow, sign } = Math,
   SIDES = [
@@ -85,6 +86,20 @@ const W1 = [
     ];
   };
 
+// 一顆鉚釘：半顆圓頭
+function stud(F, p, bone, r = 0.0032) {
+  F.sheet(
+    6,
+    3,
+    (u, v) => {
+      const b = u * PI * 2,
+        h = v * PI;
+      return [p[0] + sin(b) * sin(h) * r, p[1] + cos(h) * r, p[2] + cos(b) * sin(h) * r];
+    },
+    bone,
+    { wrap: true, on: '', thick: 0, tint: [1.5, 1.5, 1.5], out: p },
+  );
+}
 function torso(F) {
   // 內襯：只在肩窩與腰的縫裡看得到
   F.sheet(
@@ -113,15 +128,25 @@ function torso(F) {
   );
   F.sheet(
     44,
-    18,
+    F.detail < 1 ? 10 : 18,
     (u, v) => {
       const a = (u - 0.5) * 3.16;
       return chest(a, mix(1.4205 - arm(a), low(0)(a), v));
     },
     'Chest',
-    // 胸口不放紋飾（層主 2026-12-24）：規格寫原本刻著徽記的地方只剩磨平的痕跡
-    { on: 'lrb', keel: 0.5, trim: 0.9, ao: (u, v) => tucked(1.43 - v * 0.28) },
+    // 胸口不放紋飾（層主 2026-12-24）：規格寫原本刻著徽記的地方只剩磨平的痕跡。6 就是那塊磨痕。
+    // 兩側各一道縱稜，從腰往肩散開；格數照給，稜線才會正好落在頂點上
+    {
+      on: 'lrb', keel: [0.5, 0.25, 0.75], trim: 0.9, exact: true,
+      ao: (u, v) => tucked(1.43 - v * 0.28),
+      art: (u, v, [x, y, z]) => (z > 0 ? [x / 0.05, (y - 1.312) / 0.056, 6] : [9, 9, 6]),
+    },
   );
+  // 鉚釘：把胸甲釘在背甲上的那一排，還有下緣三顆
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 5; i++) stud(F, chest(s * 1.47, 1.29 - i * 0.03, 0.0008), 'Chest', 0.0034);
+    stud(F, chest(s * 0.52, 1.168, 0.0008), 'Chest', 0.003);
+  }
   // 護喉：兩片 V 字，壓在胸甲上面
   for (const [y0, side, tip, off] of [
     [1.418, 1.395, 0.044, 0.0034],
@@ -1240,28 +1265,33 @@ function back(F) {
 function bark(cap) {
   const m = cap.roots?.mesh.material;
   if (!m) return;
-  const before = m.onBeforeCompile;
+  const before = m.onBeforeCompile,
+    skin = tile('bark');
+  // 樹皮不反光：原本朝上的面一整片亮，看起來像塑膠
+  m.roughness = 1;
+  m.envMapIntensity = 0.12;
   m.onBeforeCompile = (s, r) => {
     before.call(m, s, r);
+    if (skin) s.uniforms.uSkin = { value: skin };
     s.fragmentShader = s.fragmentShader
       .replace(
         'uniform float uPulse;',
-        `uniform float uPulse;
+        `uniform float uPulse; ${skin ? 'uniform sampler2D uSkin;' : ''}
       float bh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float bn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(bh(i), bh(i + vec2(1., 0.)), f.x), mix(bh(i + vec2(0., 1.)), bh(i + 1.), f.x), f.y); }
       float barkOf(vec2 u){ float w = u.x * 9. + sin(u.y * 1.3) * .8, a = bn(vec2(w, u.y * 1.6)), b = bn(vec2(w * 2.7, u.y * 5.)); return smoothstep(.2, .75, a) * .7 + b * .3; }`,
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-      float bark = barkOf(vBark); { vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1); normal = normalize(abs(det) * normal - sign(det) * (dFdx(bark) * r1 + dFdy(bark) * r2) * .022); }`,
+      ${skin ? 'vec3 peel = texture2D(uSkin, vec2(vBark.x, vBark.y * .16)).rgb; float bark = barkOf(vBark);' : 'float bark = barkOf(vBark);'} { vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1); normal = normalize(abs(det) * normal - sign(det) * (dFdx(bark) * r1 + dFdy(bark) * r2) * ${skin ? '.009' : '.022'}); }`,
       )
       .replace(
         '#include <emissivemap_fragment>',
-        `diffuseColor.rgb *= mix(.35, 1.35, bark); float up = inverseTransformDirection(normal, viewMatrix).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .5, .58), smoothstep(.45, .95, up) * smoothstep(.35, .8, bark) * .5);
+        `${skin ? 'diffuseColor.rgb = peel * vec3(1.05, .96, .92) * mix(.45, 1., bark);' : 'diffuseColor.rgb *= mix(.35, 1.35, bark);'} float up = inverseTransformDirection(normal, viewMatrix).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .5, .58), smoothstep(.45, .95, up) * smoothstep(.5, .95, bark) * .32);
       #include <emissivemap_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => 'captain-bark';
+  m.customProgramCacheKey = () => 'captain-bark' + (skin ? '-skin' : '');
   m.needsUpdate = true;
 }
 

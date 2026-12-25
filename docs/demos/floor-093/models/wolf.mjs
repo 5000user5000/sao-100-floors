@@ -2,7 +2,7 @@
 // 一張蒙皮，身體、腿、尾巴與一束束長毛都在裡面，一次畫完。腳用反向運動學踩在地上，走跑不會滑。
 // 動作照規則的時間走（field/wild.mjs 的 state、t、dur、hits），咬到人的那一刻嘴正好合上。座標：頭朝 +z，牠的左邊是 +x。
 import * as THREE from 'three';
-import { NOISE } from '../core/build.mjs';
+import { NOISE, uN2 } from '../core/noise.mjs';
 import { sin, cos, PI, min, max, abs, hypot, pow, mix, clamp, smooth, ease, lehmer } from '../core/math.mjs';
 
 /* ---------- 骨架：[上一節, x, y, z]，站著不動時的位置 ---------- */
@@ -607,6 +607,7 @@ function pelt(env) {
     m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, envMap: env, envMapIntensity: 0.45 });
   m.onBeforeCompile = q => {
     q.uniforms.uEye = uEye;
+    q.uniforms.uN2 = uN2;
     q.vertexShader = q.vertexShader
       .replace(
         '#include <common>',

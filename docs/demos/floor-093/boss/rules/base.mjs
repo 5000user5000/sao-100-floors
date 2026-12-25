@@ -34,7 +34,8 @@ export const PILLARS = Array.from({ length: CFG.arena.pillars }, (_, i) => {
   return { x: sin(a) * CFG.arena.pillarR, z: cos(a) * CFG.arena.pillarR };
 });
 export const asleep = g => party(g).filter(a => a.state === 'sleep' || a.state === 'gone').length;
-export const boost = g => (g.boss.bar === 3 ? 1 : 1 + CFG.sleep.power * asleep(g)); // 批次 2：反天使在第四階段失效
+// 反天使在第四階段失效，換成反英雄（last-arts.mjs）
+export const boost = g => (g.boss.bar === 3 ? 1 + CFG.hero.dmg * (g.hero?.n ?? 0) : 1 + CFG.sleep.power * asleep(g));
 export const target = g => g[g.boss.target];
 export const pivot = b => (b.state === 'crack' ? rootAt(b) : b.veil || b); // 玩家繞著誰移動、鏡頭看著誰。光熄滅時停在她原本的位置，才不會洩漏她去了哪裡
 export const alone = g => !partner(g) && !g.duel; // 單挑時不算落單：格擋不會被推得更遠

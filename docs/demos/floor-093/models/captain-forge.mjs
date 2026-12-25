@@ -78,7 +78,7 @@ export class Forge {
   /* 一片甲。f(u, v) → [x, y, z]，v = 0 是上緣。
      bone：骨頭名稱，或 (x, y, z, u, v) → [[骨頭, 比例]…]
      on：哪幾邊有亮邊與厚度，l 左（u = 0）r 右 t 上 b 下；keel：稜線在哪個 u；
-     art(u, v, [x, y, z]) → [x, y, 哪一種紋飾]，x y 從 0 到 1：1 胸紋、2 葉紋、3 鱗甲（x y 是公尺）、4 下襬刺繡、5 素面布的滾邊、9 舊的鋼色（劍鞘）；trim：亮邊有幾成是櫻花色
+     art(u, v, [x, y, z]) → [x, y, 哪一種紋飾]，x y 從 0 到 1：1 胸紋、2 葉紋、3 鱗甲（x y 是公尺）、4 下襬刺繡、5 素面布的滾邊與菱花織紋、6 磨掉徽記的痕跡、9 舊的鋼色（劍鞘）；trim：亮邊有幾成是櫻花色
      ao(u, v)：被上一片壓住的地方暗；nick：邊緣缺口多深（公尺）；out：曲面的中心，用來判斷哪一面朝外 */
   sheet(nu, nv, f, bone, o = {}) {
     const {
@@ -378,13 +378,16 @@ export function forgeMaterial(env, { low = false } = {}) {
           c = mix(c, mix(vec3(.085, .10, .155), vec3(.215, .197, .209), worn), wear * smoothstep(.75, 1.35, tone + scar * .3) * .5); c = mix(c, mix(vec3(.10, .118, .18), vec3(.225, .207, .219), worn), crest * .34);
           // 櫻花色的鑲嵌：線條浮起來一點，外圍壓一道暗溝，才像嵌進鋼裡
           float d0 = vF.z > .5 && vF.z < 2.5 ? artAt(vF.xy, vF.z) : -1., aw = clamp(fwidth(d0) * .8, .02, .6), ink = d0 > -.99 ? smoothstep(-aw, aw, d0) * (1. - smoothstep(.9, 1.6, fwidth(d0))) : 0., bed = d0 > -.99 ? smoothstep(-.55, -.08, d0) * (1. - ink) : 0.;
+          // 徽記被銼掉的地方：一塊橢圓，留著同一個方向的銼痕，比較亮、不反光
+          float filed = 0.;
+          if (vF.z > 5.5 && vF.z < 6.5 && dot(vF.xy, vF.xy) < 1.) { filed = smoothstep(1., .62, length(vF.xy) + n1(vF.x * 7. + vF.y * 5.) * .22) * near; float rasp = n1(dot(vF.xy, vec2(46., 15.))) * .6 + n1(dot(vF.xy, vec2(118., 41.))) * .4; c = mix(c, vec3(.085, .098, .145) * (.45 + rasp), filed * .55); }
           c *= 1. - .5 * groove; c = mix(c, mix(vec3(.15, .175, .26), vec3(.335, .315, .328), worn) * (.7 + .5 * smoothstep(.6, 1.4, tone)), max(edge * (1. - vF.w), keel * .6));
           // 主要的甲片有兩道櫻花色的邊：外緣一道、裡面再一道細的
           float trim = max(edge, (1. - smoothstep(w * .6, w * 1.3, abs(d - .0062))) * .75 * step(.6, vF.w) * min(1., .0016 / (.0006 + px))) * vF.w; ink = max(ink, trim); c *= 1. - .6 * bed;
           vec3 cherry = uInk * mix(.5, 1.12, smoothstep(-.05, .42, max(d0, trim * .3))) * (.8 + .3 * smoothstep(.6, 1.4, tone)); c = mix(c, cherry, ink);
           float shade = mix(.1, 1., vO.x); c *= shade;
           float fr = smoothstep(.55, 1.02, wn.y + (tone - 1.) * .3) * smoothstep(.85, 1.35, tone + scar * .25) * uFrost; c = mix(c, vec3(.42, .5, .58), fr * .6);
-          diffuseColor.rgb = c; metalnessFactor = mix(mix(.72, .62, worn), .3, ink) * (1. - fr * .8); roughnessFactor = clamp(mix(mix(.4, .52, worn), .36, ink) - (tone - 1.) * .12 - scar * .03 + fr * .35 + (1. - vO.x) * .2, .22, .9);
+          diffuseColor.rgb = c; metalnessFactor = mix(mix(.72, .62, worn), .3, ink) * (1. - fr * .8); roughnessFactor = clamp(mix(mix(.4, .52, worn), .36, ink) - (tone - 1.) * .12 - scar * .03 + fr * .35 + filed * .2 + (1. - vO.x) * .2, .22, .9);
           // 裂紋與刮痕有深淺
           float h = (-smoothstep(.35, 1.3, -scar) * .0006 + (d0 > -.99 ? smoothstep(-.3, .25, d0) * .0011 : 0.)) * near; vec3 ax = dFdx(-vViewPosition), ay = dFdy(-vViewPosition), r1 = cross(ay, normal), r2 = cross(normal, ax); float det = dot(ax, r1);
           normal = normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
@@ -397,13 +400,17 @@ export function forgeMaterial(env, { low = false } = {}) {
           if (hem < 0. || side < 0.) discard;
           vec3 tp = vRaw * 3.1 + vO.y * vec3(3.1, 7.7, 5.3); float fine = wrap3(uCloth, tp, tw, 0.), wide = wrap3(uCloth, tp, tw, 4.), vein = clamp((fine - wide) / .1, -1., 2.);
           float low = 1. - smoothstep(0., .16, hem), torn = (1. - smoothstep(.0006, .0032, min(hem, side * 2.4 + .0012))) * near;
-          vec3 c = vColor.rgb * (behind ? vec3(1.) : vec3(clamp(wide / .18, .6, 1.5))) * (1. + (.34 + .5 * low) * vein) * mix(.42, 1.12, vE.w);
+          // 正面那條淺色的布：圖上的紋路太像石頭，收掉大半，換成斜紋的織線
+          float plain = step(4.5, vF.z), twill = plain * (.5 + .5 * sin((vRaw.x * .8 + vRaw.y) * 1900.)) * (1. - smoothstep(1.2, 3.2, away));
+          vec3 c = vColor.rgb * (behind ? vec3(1.) : vec3(mix(clamp(wide / .18, .6, 1.5), .94, plain * .8))) * (1. + (.34 + .5 * low) * vein * (1. - .78 * plain) - twill * .16) * mix(mix(.42, .3, plain), 1.12, vE.w);
           c = mix(c, vec3(.2, .185, .245), clamp(torn * .7 + low * smoothstep(.55, 1.6, vein) * .6, 0., .8));
           if (behind) c = mix(vec3(.23, .125, .145), vec3(.3, .28, .36), torn * .6) * mix(.35, 1., vE.w);
           // 下襬的刺繡、素面布的滾邊：同一種櫻花色，但是絲線，暗一點、沒有反光
           float thread = 0.;
           if (!behind && vF.z > 3.5) {
             if (vF.z < 4.5) { float d1 = artAt(vec2(s / .2, (vE.y - .05) / .2), 4.), tw1 = clamp(fwidth(d1) * .8, .03, .6); thread = d1 > -.99 ? smoothstep(-tw1, tw1, d1) : 0.; }
+            // 中央一列菱花：越往下越密，破掉的下襬自然斷掉
+            if (vF.z > 4.5) { vec2 q = vec2(vRaw.x, abs(fract(vE.y / .062) - .5) * .062); float ring = abs(vRaw.x) / .62 + q.y, dw = fwidth(ring) * .8 + .0002, dia = 1. - smoothstep(.0011, .0011 + dw, abs(ring - .0185)), core = 1. - smoothstep(.0052, .0052 + dw, abs(vRaw.x) + q.y); thread = max(dia, core) * .8 * min(1., .0032 / (.0008 + dw)); }
             float line = min(side, hem), lw = fwidth(line); thread = max(thread, smoothstep(.0085 + lw, .0085, abs(line - .0125) + .0065) * .85);
           }
           c = mix(c, uInk * vec3(.62, .55, .6) * (.75 + .4 * clamp(vein + .5, 0., 1.)) * mix(.6, 1.1, vE.w), thread);

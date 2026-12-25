@@ -1,6 +1,8 @@
 // 她的劍：沿著劍尖走過的路畫劍光，劍尖碰到石板時拖出火星與刮痕。
 import * as THREE from 'three';
 import { createSwordTrail } from '../../../shared/sword-trail/sword-trail.js';
+import { FINALE } from './rules/config.mjs';
+import { hitsOf } from './rules/last-arts.mjs';
 import { max, min } from '../core/math.mjs';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -25,6 +27,7 @@ export function createBlade({ root, camera, phone, cap, arts, sfx, game }) {
       colors: {
         lit: { color: '#7df0e0', inner: 0.3 }, heavy: { color: '#c9fff6', inner: 0.06 }, bare: { color: '#dfe6ee', inner: 0.35 },
         // 十三劍：前六劍冷、後六劍暖，和劍壓同色（fx/thirteen-fx.mjs 的 TONE）
+        blossom: { color: '#ff9fc4', inner: 0.12 }, sapphire: { color: '#5f8bff', inner: 0.1 },
         sleeping: { color: '#a99bff', inner: 0.08 }, waking: { color: '#ff9fc0', inner: 0.08 },
       },
       level: phone ? 'phone' : 'full',
@@ -37,6 +40,7 @@ export function createBlade({ root, camera, phone, cap, arts, sfx, game }) {
   SOFT(root.children.find(o => o.isMesh && o.geometry.attributes.shade && o.geometry.attributes.params).material, soft);
   const lookOf = b => {
     const f = b.fin;
+    if (b.art) return { sakura: 'blossom', demise: 'sapphire', reverie: 'heavy' }[b.art.k] ?? 'bare';
     if (b.bar < 3) return arts.heavy(b.move) ? 'heavy' : 'lit';
     return f?.phase === 'done'
       ? 'bare'
@@ -46,7 +50,7 @@ export function createBlade({ root, camera, phone, cap, arts, sfx, game }) {
   };
   let cutting = false;
   function swing(dt, b) {
-    soft.value = b.bar === 3 && b.fin?.phase !== 'done' ? 1 : 0;
+    soft.value = b.state === 'oath' || (b.bar === 3 && b.fin?.phase !== 'done') ? 1 : 0;
     const f = b.fin,
       still = ['wing', 'embrace', 'roots', 'stance'].includes(b.move),
       live =
@@ -57,7 +61,8 @@ export function createBlade({ root, camera, phone, cap, arts, sfx, game }) {
             (f.phase === 'gap' && f.t < 0.14) ||
             (f.phase === 'raise' && f.dur - f.t < 0.15) ||
             (['caught', 'sheathe'].includes(f.phase) && f.t < 0.14))) ||
-        (b.state === 'oath' && b.t > 1.45 && b.t < 1.8);
+        (b.state === 'art' && hitsOf(b.art.k).some(h => b.art.t > h.t - 0.09 && b.art.t < h.t + 0.1)) ||
+        (b.state === 'oath' && b.t > FINALE.release.cut - 0.06 && b.t < FINALE.release.cut + 0.34);
     if (live) {
       const s = cap.sword.group;
       s.updateWorldMatrix(true, false);

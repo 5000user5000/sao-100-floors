@@ -334,31 +334,94 @@ test('樂器載到就用錄音，載不到就用合成器頂著；兩種都照�
   }
 });
 
-// 重擊音效（audio/heavy-sfx.mjs）：格式正確、夠低、不會太長；沒聽過的名字交回給原本的音效
-test('重擊音效：通過共用格式，石板與重步的能量集中在低音', async () => {
-  const { HEAVY, addHeavySfx } = await import('../audio/heavy-sfx.mjs'),
-    { renderEffect } = await import('../../../shared/audio/synth/synth.mjs');
-  const low = id => {
-    const { samples, sampleRate } = renderEffect(HEAVY[id]);
-    let y = 0,
-      a = 0,
-      b = 0;
-    const k = 1 - Math.exp((-2 * Math.PI * 160) / sampleRate);
-    for (const x of samples) {
-      y += (x - y) * k;
-      a += y * y;
-      b += x * x;
-    }
-    return a / b;
+/* ---------- 音效 ---------- */
+// 2026-12-25 換過：原本的重擊音效要求「能量集中在 160 Hz 以下」，手機喇叭正好放不出來（重步少 17 dB、心跳聽不到）。
+// 現在事先做成一包（tools/sfx/build.py），改成檢查手機喇叭上夠不夠大聲
+const PACK = JSON.parse(readFileSync(new URL('../audio/blows/index.json', import.meta.url), 'utf8')).sounds;
+const code = dir =>
+  readdirSync(new URL(dir, import.meta.url), { recursive: true })
+    .filter(f => f.endsWith('.mjs'))
+    .map(f => readFileSync(new URL(dir + f, import.meta.url), 'utf8'))
+    .join('\n');
+test('程式裡叫得到的音效，音效包裡都有', async () => {
+  const { WEIGHT } = await import('../boss/fx/blows.mjs'),
+    { CFG } = await import('../boss/rules/config.mjs'),
+    { BORROWED, RAISE } = await import('../boss/wrap.mjs'),
+    all = ['../boss/', '../core/', '../zones/', '../field/', '../ui/', '../../../../docs/demos/floor-093/zones/']
+      .map(code)
+      .join('\n'),
+    used = new Set([...all.matchAll(/sfx\(\s*'([a-z0-9-]+)'/g)].map(m => m[1]));
+  for (const w of Object.values(WEIGHT)) for (const [name] of w.sound ?? []) used.add(name);
+  // 庭院的前兆是 sfx(招式名)。沒有自己聲音的招借別人的；對劍三招用舉劍聲；失控的主根另外叫
+  for (const [k, m] of Object.entries(CFG.moves))
+    if (m.tele && !m.art && k !== 'wild' && !k.startsWith('finale')) used.add(RAISE[k] ? 'raise' : (BORROWED[k]?.[0] ?? k));
+  assert.ok(used.size > 45, String(used.size));
+  assert.deepEqual([...used].filter(k => !PACK[k]).sort(), []);
+});
+test('手機喇叭上夠大聲：重擊最響，前兆與小事讓開', () => {
+  const at = k => PACK[k].db;
+  for (const k of ['clang', 'skill-hit', 'finisher', 'slab', 'boom', 'burst', 'iai', 'shatter'])
+    assert.ok(at(k) >= -10.5, `${k} ${at(k)}`);
+  for (const k of ['strike', 'heavy', 'flit', 'parry', 'guard', 'hurt', 'rush', 'frost', 'glass', 'dive'])
+    assert.ok(at(k) >= -15, `${k} ${at(k)}`);
+  for (const [k, s] of Object.entries(PACK)) assert.ok(s.db > -24 && s.db < -5, `${k} ${s.db}`);
+  assert.ok(at('step') < at('slab') - 8 && at('swing') < at('skill-hit') - 6);
+});
+test('連斬會連著響的聲音，都有三個版本以上', () => {
+  for (const k of ['flit', 'clang', 'guard', 'strike', 'skill-hit', 'swing', 'heavy', 'thud', 'frost', 'glass'])
+    assert.ok(PACK[k].takes.length >= 3, k);
+});
+test('音效輪流放不同的版本；重擊時配樂讓開；靜音就不出聲；沒載到用合成的頂著', async () => {
+  const ac = fake(),
+    made = [],
+    put = (o, k, v) => ((o[k] = v), o);
+  ac.createBufferSource = () => {
+    const s = { playbackRate: {}, connect: n => n, start: (...a) => made.push(put(s, 'at', a)) };
+    return s;
   };
-  for (const [name, data] of Object.entries(HEAVY)) {
-    assert.deepEqual(check(data), [], name);
-    assert.ok(data.duration <= 1, name);
+  ac.createDynamicsCompressor = undefined;
+  globalThis.AudioContext = function () {
+    return ac;
+  };
+  const { createSound } = await import('../audio/sound.mjs'),
+    dips = [],
+    takes = [1, 2, 3].map(at => ({ buffer: {}, at, len: 0.2 })),
+    set = { slab: { takes, dip: 0.5 }, hit: { takes: takes.slice(0, 1), bend: 0.3 } },
+    s = createSound({ pack: async () => set });
+  s.attach({ dip: k => dips.push(k) });
+  await s.ready;
+  // 還沒按過任何鍵：瀏覽器不准出聲
+  s.sfx('slab');
+  assert.equal(made.length, 0);
+  s.unlock();
+  for (let i = 0; i < 4; i++) s.sfx('slab', { gain: i ? 1 : 0.5 });
+  assert.deepEqual(
+    made.map(m => m.at[1]),
+    [1, 2, 3, 1],
+  );
+  assert.deepEqual(dips, [0.75, 0.5, 0.5, 0.5]);
+  // bend：第幾擊的音高只照三成改
+  s.sfx('hit', { rate: 2 });
+  assert.ok(Math.abs(made.at(-1).playbackRate.value - 1.3) < 1e-9);
+  s.sfx('沒有這個');
+  s.setMuted(true);
+  s.sfx('slab');
+  assert.equal(made.length, 5);
+  // 音效包沒載到
+  const got = globalThis.fetch,
+    lost = [];
+  // 網址裡的 demos/ 在硬碟上是 docs/demos/
+  globalThis.fetch = async url => ({
+    ok: true,
+    json: async () => JSON.parse(readFileSync(new URL(String(url).replace('/self-docs/demos/', '/docs/demos/')), 'utf8')),
+  });
+  try {
+    const spare = createSound({ pack: () => Promise.reject(new Error('404')), onError: m => lost.push(m) });
+    await spare.ready;
+    for (const k of ['parry', 'slab', 'boom', 'glass', 'dive', 'finisher']) assert.ok(spare.has(k), k);
+    assert.deepEqual(lost, ['404']);
+  } finally {
+    globalThis.fetch = got;
+    delete globalThis.AudioContext;
   }
-  for (const id of ['slab', 'thud']) assert.ok(low(id) > 0.5, `${id} 低音只佔 ${low(id).toFixed(2)}`);
-  const heard = [],
-    sound = addHeavySfx({ sfx: n => heard.push(n), state: () => ({ volume: 0, muted: true }) });
-  sound.sfx('strike');
-  sound.sfx('slab');
-  assert.deepEqual(heard, ['strike']);
 });

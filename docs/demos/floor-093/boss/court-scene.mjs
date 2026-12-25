@@ -1,9 +1,11 @@
-// 眠櫻庭的場景：沿用正式 Demo。改三件事：第四階段開始後，收走的極光要還給天空；南緣的庭門換成和櫻並木道同一道（scene/court-gate.mjs）；
-// 巨櫻的花是結了霜的藍白，和庭門外一致
+// 眠櫻庭的場景：沿用正式 Demo。改四件事：第四階段開始後，收走的極光要還給天空；南緣的庭門換成和櫻並木道同一道（scene/court-gate.mjs）；
+// 巨櫻的花是結了霜的藍白，和庭門外一致；
+// 樹皮、鋼板、石板的細節（court-dress.mjs）
 import * as THREE from 'three';
 import { buildCourtyard as build } from '../scene/court-scene.mjs';
 import { buildGate, FROST } from '../scene/court-gate.mjs';
 import { bloomMaterial, shadeBlooms } from '../core/build.mjs';
+import { dressCourt } from './court-dress.mjs';
 import { quality } from '../core/env.mjs';
 import { smooth } from '../core/math.mjs';
 export * from '../scene/court-scene.mjs';
@@ -42,6 +44,13 @@ export function buildCourtyard(o) {
     shadeBlooms(crown, list, m => (m.elements[13] - 9) / 17, FROST);
     pink.map.dispose();
     pink.dispose();
+  }
+  dressCourt({ scene: o.scene, env: o.env, low: quality.low });
+  // 手機：八百多個鍊環各少一半的面，離鏡頭二十公尺以上看不出來
+  const links = quality.low && o.scene.getObjectByName('chains');
+  if (links) {
+    links.geometry.dispose();
+    links.geometry = new THREE.TorusGeometry(0.2, 0.064, 3, 6).scale(1, 2, 1);
   }
   const uT = { value: 0 },
     gate = buildGate({

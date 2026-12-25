@@ -1,9 +1,11 @@
 // 建場景的共用工具（層內共用）：合併形狀、樹枝、畫布貼圖、黑鋼與薄冰的材質、櫻樹、光幕、花燈與晶燈。
 // 做法由櫻並木道的場景抽出來，外觀與它一致。所有亂數都由傳入的 rnd 產生，每次載入的場景相同。
 import * as THREE from 'three';
-import { sin, cos, PI, min, max, pow, hypot, clamp, mix, smooth, hash } from './math.mjs';
+import { sin, cos, PI, max, pow, hypot, clamp, mix, round, smooth, hash } from './math.mjs';
 import { GL, BLOOM, DUST } from './look.mjs';
 import { stones } from './stone.mjs';
+import { tile, tiled } from './tile.mjs';
+import { NOISE, SKIN, uN2 } from './noise.mjs';
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const at = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) =>
   new THREE.Matrix4().compose(
@@ -166,8 +168,7 @@ export function instances(g, m, list, name) {
   return o;
 }
 
-export const NOISE =
-  'uniform float uT; varying vec3 vW; float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }';
+export { NOISE, uN2, tiled };
 
 // 擋在鏡頭和主角中間的東西用細點透掉。在視角座標裡算，實例化的樹也適用。uFocus 是主角的位置
 export const seeThroughAt = uFocus => m => {
@@ -200,6 +201,7 @@ export function materials({ env }) {
   // 實例化的東西也要算進位置，所以世界座標在這裡自己乘
   const world = q => {
     q.uniforms.uT = uT;
+    q.uniforms.uN2 = uN2;
     q.uniforms.uDim = uDim;
     q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace(
       '#include <begin_vertex>',
@@ -212,9 +214,17 @@ export function materials({ env }) {
     );
     q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDim; ' + NOISE);
   };
-  const emit = (m, code, tag) => {
+  // skin：依世界座標貼的圖（stone.mjs 的名字）。code 裡用 skin(座標 ÷ 公尺, 法線) 取色
+  const emit = (m, code, tag, skin = null) => {
     m.onBeforeCompile = q => {
       world(q);
+      if (skin) {
+        q.uniforms.uSkin = { value: skin };
+        q.fragmentShader = q.fragmentShader.replace(
+          '#include <normal_pars_fragment>',
+          '#include <normal_pars_fragment>\n' + SKIN,
+        );
+      }
       q.fragmentShader = q.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + code);
     };
     m.customProgramCacheKey = () => tag;
@@ -222,13 +232,33 @@ export function materials({ env }) {
   };
   const seeThrough = seeThroughAt(uFocus);
   // 黑鋼：霧黑；上緣積霜，側緣映著極光
-  const black = (o = {}) =>
-    emit(
-      std('#262b35', { roughness: 0.78, metalness: 0.55, envMap: env, envMapIntensity: 1, ...o }),
-      `{ vec3 wn = inverseTransformDirection(normal, viewMatrix), v = normalize(cameraPosition - vW); float rim = pow(1. - abs(dot(wn, v)), 2.5), up = smoothstep(.6, 1., wn.y), fr = n2(vW.xz * 3. + vW.y * 2.) * .6 + n2(vW.xz * 9. + vW.y * 7.) * .4;
+  // skin：換成有鉚釘的鋼板（或別的圖），size 是一張圖幾公尺
+  const black = ({ skin = null, size = 6, light = 0.62, ...o } = {}) => {
+    const map = skin && tile(skin),
+      dress = map
+        ? `vec3 sk = skin(vW / ${size.toFixed(1)}, wn); diffuseColor.rgb = sk * ${light.toFixed(2)}; normal = dent(normal, dot(sk, vec3(.4)), .16); wn = inverseTransformDirection(normal, viewMatrix);`
+        : '';
+    return emit(
+      std(map ? '#ffffff' : '#262b35', { roughness: 0.78, metalness: 0.55, envMap: env, envMapIntensity: 1, ...o }),
+      `{ vec3 wn = inverseTransformDirection(normal, viewMatrix), v = normalize(cameraPosition - vW); ${dress} float rim = pow(1. - abs(dot(wn, v)), 2.5), up = smoothstep(.6, 1., wn.y), fr = n2(vW.xz * 3. + vW.y * 2.) * .6 + n2(vW.xz * 9. + vW.y * 7.) * .4;
     diffuseColor.rgb = mix(diffuseColor.rgb, ${GL.frost} * .72, smoothstep(.3, .62, fr) * (up * .72 + .03)); totalEmissiveRadiance += mix(${GL.rimA}, ${GL.rimB}, n2(vW.xz * .13 + uT * .05)) * (rim * .42 + abs(wn.x) * .05 + up * .06); }`,
-      'w-black',
+      'w-black' + (map ? skin + size + light : ''),
+      map,
     );
+  };
+  // 泥土與岩面：遠近兩種大小疊起來，看不出重複；大塊的明暗由雜訊給
+  // first：最前面先跑的一段，挖洞用（要另外給 tag）
+  const soil = (skin, { color = '#141a30', size = 7, light = 0.22, first = '', tag = '', ...o } = {}) => {
+    const map = tile(skin);
+    if (!map) return emit(std(color, { roughness: 1, ...o }), first, 'w-soil' + tag);
+    return emit(
+      std('#ffffff', { roughness: 1, ...o }),
+      `${first} { vec3 wn = inverseTransformDirection(normal, viewMatrix), a = skin(vW / ${size.toFixed(1)}, wn), b = skin(vW / ${(size * 4.3).toFixed(1)} + .37, wn); float far = smoothstep(18., 80., length(cameraPosition - vW)), lay = n2(vW.xz * .045) * .6 + n2(vW.xz * .19 + 7.) * .4;
+      diffuseColor.rgb = mix(a, b, .25 + .6 * far) * mix(.42, 1.25, smoothstep(.28, .72, lay)) * ${light.toFixed(3)}; normal = dent(normal, dot(a, vec3(.4)) * (1. - far), .05); }`,
+      'w-soil' + skin + size + light + tag,
+      map,
+    );
+  };
   // 路面的薄冰映出往北流的極光
   const ice = (map, o = {}) =>
     emit(
@@ -238,7 +268,7 @@ export function materials({ env }) {
     vec3 v = normalize(cameraPosition - vW); float f = pow(1. - clamp(v.y, 0., 1.), 2.2); totalEmissiveRadiance += mix(${GL.cool}, ${GL.deep}, n2(vW.xz * vec2(.2, .03) + uT * .03)) * a * s * (.12 + f * .8) * .55 * uDim; }`,
       'w-ice',
     );
-  return { uT, uDim, uFocus, std, world, emit, seeThrough, black, ice };
+  return { uT, uDim, uFocus, std, world, emit, seeThrough, black, soil, ice };
 }
 
 // 街石：用圖的話一塊大約半公尺；沒有載到就用下面程式畫的黑鋼石板。UV 一格寬 11、長 14 公尺（各場景的 quad 照這個算）
@@ -304,6 +334,7 @@ export const slabMap = rnd =>
 // 櫻樹的樹皮。rnd 由地圖給，同一張地圖每次載入都長得一樣
 export function barkMap(rnd) {
   const rr = (a, b) => a + rnd() * (b - a);
+  // 圖載不到才用畫的；亂數照樣抽，樹的位置才不會變
   const bark = canvas(128, 256, (g, w, h) => {
     g.fillStyle = '#4a4650';
     g.fillRect(0, 0, w, h);
@@ -314,7 +345,13 @@ export function barkMap(rnd) {
     }
   });
   bark.repeat.set(2, 3);
-  return bark;
+  if (!stones().bark) return bark;
+  bark.dispose();
+  const t = tiled(stones().bark);
+  // 樹幹的 UV：橫的是沿著長度，直的是繞一圈
+  t.rotation = PI / 2;
+  t.repeat.set(1, 2);
+  return t;
 }
 // 一叢花：畫一次，樹上每一片都用它
 // tone：花的配色，預設是全層的淡紫粉；庭門用結霜的藍白（scene/court-gate.mjs）
@@ -343,8 +380,13 @@ export function bloomMaterial(rnd, tone = BLOOM) {
   const m = new THREE.MeshStandardMaterial({
     map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, emissive: tone.glow, emissiveMap: map, emissiveIntensity: 0.62,
   });
-  // 每一片花自己的深淺（shadeBlooms）連微光一起算，不然夜裡只剩一種粉
+  // 每一片花自己的深淺（shadeBlooms）連微光一起算，不然夜裡只剩一種粉。
+  // 貼近鏡頭的花縮小到消失：一片有兩公尺大，擋在眼前只看得到一塊平板，也白畫很多像素
   m.onBeforeCompile = q => {
+    q.vertexShader = q.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\n#ifdef USE_INSTANCING\n transformed *= smoothstep(1.6, 4.6, distance(cameraPosition, (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz));\n#endif',
+    );
     q.fragmentShader = q.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n#ifdef USE_INSTANCING_COLOR\n totalEmissiveRadiance *= vColor;\n#endif',
@@ -365,8 +407,11 @@ export function shadeBlooms(mesh, list, of, tone = BLOOM) {
   mesh.instanceColor.needsUpdate = true;
 }
 // 櫻樹的樹形（層主的參考圖）：主幹扭著往上長，枝條平平伸出去，花一層一層像雲。reach：往 +x 那一側多伸多遠，並木道用來遮住路
-export function treeShapes({ rnd, kinds, reach = 0 }) {
-  const rr = (a, b) => a + rnd() * (b - a);
+export function treeShapes({ rnd, kinds, reach = 0, low = false }) {
+  // 手機：樹枝一圈少幾邊、少分幾段；位置與粗細都不變
+  const rr = (a, b) => a + rnd() * (b - a),
+    bough = (pts, r0, r1, seg, sides, seed) =>
+      limb(pts, r0, r1, low ? max(2, round(seg * 0.65)) : seg, low ? max(3, round(sides * 0.62)) : sides, seed);
   return Array.from({ length: kinds }, (_, n) => {
     const list = [],
       tips = [],
@@ -376,7 +421,7 @@ export function treeShapes({ rnd, kinds, reach = 0 }) {
       top = V(lean, h, rr(-0.3, 0.3)),
       side = rr(-0.35, 0.35);
     list.push({
-      g: limb(
+      g: bough(
         [
           V(0, -0.35, 0),
           V(-lean * 0.5, h * 0.26, side),
@@ -394,7 +439,7 @@ export function treeShapes({ rnd, kinds, reach = 0 }) {
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * PI * 2 + n + rr(-0.25, 0.25);
       list.push({
-        g: limb(
+        g: bough(
           [
             V(cos(a) * 0.18, 0.62, sin(a) * 0.18),
             V(cos(a) * 0.62, 0.2, sin(a) * 0.62),
@@ -422,7 +467,7 @@ export function treeShapes({ rnd, kinds, reach = 0 }) {
           m = V(top.x + cos(a + 0.35) * len * 0.42, mix(h, y, 0.8) + 0.18, top.z + sin(a + 0.35) * len * 0.42),
           e = V(top.x + cos(a) * len, y + rr(-0.1, 0.3), top.z + sin(a) * len);
         list.push({
-          g: limb([top, V(mix(top.x, m.x, 0.5), mix(h, m.y, 0.65), mix(top.z, m.z, 0.5)), m, e], 0.2, 0.045, 9, 5, k + n),
+          g: bough([top, V(mix(top.x, m.x, 0.5), mix(h, m.y, 0.65), mix(top.z, m.z, 0.5)), m, e], 0.2, 0.045, 9, 5, k + n),
         });
         tips.push(m, e, m.clone().lerp(e, 0.5));
         for (let j = 0; j < 2; j++) {
@@ -430,7 +475,7 @@ export function treeShapes({ rnd, kinds, reach = 0 }) {
             l = rr(0.9, 1.7),
             f = m.clone().lerp(e, 0.35 + 0.3 * j),
             q = V(f.x + cos(b) * l, f.y + rr(0.1, 0.45), f.z + sin(b) * l);
-          list.push({ g: limb([f, q], 0.075, 0.03, 3, 4, j) });
+          list.push({ g: bough([f, q], 0.075, 0.03, 3, 4, j) });
           tips.push(q);
         }
       }
@@ -446,11 +491,11 @@ export function bloomCard() {
 }
 
 // 櫻樹：n 種樹形、一片花、兩種材質。grow() 把一棵樹的位置加進清單，build() 一次建立
-export function cherries({ mats, rnd, kinds = 3 }) {
+export function cherries({ mats, rnd, kinds = 3, low = false }) {
   const rr = (a, b) => a + rnd() * (b - a),
     bark = barkMap(rnd);
   const wood = mats.seeThrough(mats.std('#a39aa6', { map: bark, emissive: '#2b2a33', emissiveIntensity: 0.5 })),
-    shapes = treeShapes({ rnd, kinds }).map(e => ({ ...e, trees: [] }));
+    shapes = treeShapes({ rnd, kinds, low }).map(e => ({ ...e, trees: [] }));
   const bloom = mats.seeThrough(bloomMaterial(rnd));
   const card = bloomCard();
   const blooms = [], // [矩陣, 在樹冠裡多高]
@@ -494,7 +539,7 @@ export function cherries({ mats, rnd, kinds = 3 }) {
 export function auroraRiver({ mats, from, to, squeeze = 0.22, bands }) {
   const { uT, uDim } = mats,
     m = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT, uDim },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT, uN2, uDim },
       vertexShader: `attribute vec2 aR; uniform float uT; varying vec2 vUv; varying vec2 vR; varying float vD;
     void main(){ vUv = uv; vR = aR; vec3 p = position; float k = smoothstep(0., .25, uv.x) * smoothstep(1., .7, uv.x); p.x += (sin(p.z * .021 + uT * .10 + aR.x * 17.) * 15. + sin(p.z * .057 - uT * .16 + aR.x * 5.) * 5.) * k; p.y += sin(p.z * .017 + uT * .07 + aR.x * 9.) * 5. * k; vD = length(p - cameraPosition); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
       fragmentShader:
@@ -613,7 +658,7 @@ export function halos({ mats, list, flat = false, name = 'halos' }) {
   );
   g.instanceCount = list.length;
   const m = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: mats.uT, uDim: mats.uDim },
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: mats.uT, uN2, uDim: mats.uDim },
       polygonOffset: flat, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
       vertexShader: `attribute vec4 aP; attribute vec3 aC; varying vec3 vC; varying vec2 vP; varying vec3 vW; void main(){ vP = position.xy; ${
         flat
@@ -646,14 +691,6 @@ export function metric(g, unit = 3.2) {
     else u.setXY(i, p.getX(i) / unit, p.getY(i) / unit);
   }
   return g;
-}
-export function tiled(image) {
-  const t = new THREE.Texture(image);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8;
-  t.needsUpdate = true;
-  return t;
 }
 // 砌石：越靠近地面越暗，朝上的面與稜線積霜。frost：0 到 1
 export function masonry({ mats, env, map = null, frost = 0.6, tag = '', glow = 0.22, ...o }) {

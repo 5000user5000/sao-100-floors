@@ -8,6 +8,7 @@ import {
 } from './armour-kit.mjs';
 import { toned, onShell, ringPlate, cusp, cape, folds, leaf, rosette, hands, hilt } from './knight-parts.mjs';
 import { refineFace, neck } from './head.mjs';
+import { retire } from '../core/retire.mjs';
 import { strands, sway, onHead, SKULL } from './hair.mjs';
 
 const { sin, cos, PI, max, min, abs, pow, sqrt } = Math;
@@ -983,14 +984,7 @@ export function buildFolk({ env, kind = 'guard', which = 0, low = false, share =
     wide: man ? 1.16 : 1.02,
     band: kind === 'smith' ? '#7d3b34' : null,
   });
-  for (const m of old) {
-    m.removeFromParent();
-    m.geometry.dispose();
-    m.material.dispose();
-  }
-  f.head.removeFromParent();
-  f.head.geometry.dispose();
-  f.head.material.dispose();
+  old.forEach(retire);
   f.meshes = [body];
   if (kind === 'guard') {
     const g = f.sword.group;

@@ -215,7 +215,7 @@ export function arcOf(who, tip, way) {
 
 export function createStrikeFx({ root, phone = false, name = 'strike' }) {
   const make = (id, kind, size, geometry, order) => pool({ root, name: `${name}-${id}`, kind, size, geometry, order });
-  const slashes = make('slash', SLASH, phone ? 5 : 7, grid(phone ? 26 : 44)),
+  const slashes = make('slash', SLASH, phone ? 7 : 9, grid(phone ? 26 : 44)),
     lances = make('lance', LANCE, 3, grid(16, -1));
   const cracks = make('crack', CRACK, 8, new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), 0);
   const dusts = make('dust', DUST, phone ? 4 : 6, swarm(DUST.count(phone)), 2),

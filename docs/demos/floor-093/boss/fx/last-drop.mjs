@@ -230,4 +230,3 @@ export function createLastDrop({ root, camera, phone = false, flash }) {
     },
   };
 }
-export const passes = r => -Math.log(1 - min(0.999, r / RUN.far)) / RUN.rate; // 漣漪幾秒後走到 r 公尺（和著色器裡的同一條式子，給測試核對）

@@ -1,6 +1,7 @@
 // 人的臉與脖子：形狀照團長的分鏡量出來，畫面用畫布畫，再貼到臉上。團長、守軍、學徒、沉睡者共用這一份，長相寫在 LOOK。
 // 頭部座標：y 從下巴量起（公尺），x 是這個人的左手邊，z 是正前方。整顆頭掛在 Head 骨頭上，位置和正式 Demo 的頭相同。
 import * as THREE from 'three';
+import { retire } from '../core/retire.mjs';
 import { SOFT, grid, blend, dim, lin, step, mix, clamp, rnd, neckW } from './armour-kit.mjs';
 
 const { sin, cos, PI, pow, abs, exp, max, min, sign } = Math;
@@ -477,7 +478,7 @@ export function refineFace(cap, env, { low = false, look = {}, eyes = [0], name 
   face.name = name;
   face.position.copy(old.position);
   old.parent.add(face);
-  old.visible = false;
+  retire(old);
   let now = 0;
   return {
     mesh: face, parts: { g, looks },

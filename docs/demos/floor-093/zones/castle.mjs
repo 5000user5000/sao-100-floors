@@ -11,7 +11,7 @@ import { quality } from '../core/env.mjs';
 import { createGuards } from '../models/guards.mjs';
 import { createSmith } from '../models/smith.mjs';
 import { near as within2 } from '../audio/stage-music.mjs';
-import { PI, hypot, round, max, min, smooth, ease } from '../core/math.mjs';
+import { PI, hypot, round, max, min, smooth } from '../core/math.mjs';
 const byId = Object.fromEntries(SHAPES.map(s => [s.id, s])),
   within = (s, p) => (s.r ? hypot(p.x - s.x, p.z - s.z) <= s.r : p.x >= s.x0 && p.x <= s.x1 && p.z >= s.z0 && p.z <= s.z1);
 export const placeOf = p => PLACES.find(([id]) => within(byId[id], p))?.[1] ?? 'w.city';

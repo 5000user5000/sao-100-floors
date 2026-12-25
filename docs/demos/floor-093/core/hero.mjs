@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { min, max, sqrt, clamp, smooth } from './math.mjs';
+import { retire } from './retire.mjs';
 import { fitCorin } from '../models/corin.mjs';
 import { FILE as ARMS, armUp, keepArms } from '../models/arms.mjs';
 
@@ -196,7 +197,8 @@ export function wear(f, role) {
     const lit = rimLight(s.material, RIM[role]);
     rims.push([lit, lit.clone()]);
   }
-  for (const o of [...f.meshes, f.head]) if (o) o.visible = false;
+  for (const o of f.meshes) o.visible = false;
+  retire(f.head);
   f.root.add(hero);
   const behind = role === 'player' ? shade(skins) : null;
   // 每根骨頭的修正：先把新模型的站姿（手臂斜垂）轉成跟原本一樣直垂，再套原本的旋轉

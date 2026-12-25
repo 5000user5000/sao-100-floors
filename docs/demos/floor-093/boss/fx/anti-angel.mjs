@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { MIST } from '../../core/aurora.mjs';
 import { CFG } from '../rules/config.mjs';
-import { sin, cos, PI, min, max, hypot, atan2, smooth, clamp, ease } from '../../core/math.mjs';
+import { sin, cos, PI, min, max, atan2, smooth, clamp, ease } from '../../core/math.mjs';
 import { createAscend } from './ascend.mjs';
 import { createRiver } from './aurora-river.mjs';
 const N = CFG.arena.pillars,
@@ -292,7 +292,8 @@ export function createAntiAngel({
         f.y = 0;
         f.v = 0.4 + Math.random() * 0.8;
       }
-      flare(flares[0], crownAt, 2.4, 0.9);
+      // 小一點、短一點：鏡頭這時在她背後，太亮會蓋掉割斷的那一下
+      flare(flares[0], crownAt, 1.15, 0.55);
     },
     clear() {
       slots.fill(null);

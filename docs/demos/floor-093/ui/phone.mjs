@@ -1,5 +1,6 @@
 // 手機操作：整份沿用 mobile/touch.js 的第三版手勢（停住格擋、圈縮到底往上滑彈反），每張地圖都一樣
 import { menace } from '../boss/rules/crew.mjs';
+import { aheadArt } from '../boss/rules/last-arts.mjs';
 const DEMO = new URL('../', import.meta.url).href;
 // 眼前最快落下的那一擊還有幾秒：團長的前兆與殘影、十三劍的每一劍，或路上的空甲與野獸
 export function danger(g) {
@@ -8,7 +9,13 @@ export function danger(g) {
     f = b?.fin;
   if (b) {
     const own =
-        b.state === 'tele' ? b.dur - b.t : b.state === 'finale' && ['swords', 'raise'].includes(f?.phase) ? f.dur - f.t : null,
+        b.state === 'art'
+          ? (aheadArt(b, 1)[0]?.left ?? null)
+          : b.state === 'tele'
+            ? b.dur - b.t
+            : b.state === 'finale' && ['swords', 'raise'].includes(f?.phase)
+              ? f.dur - f.t
+              : null,
       ghost = menace(g)?.left ?? null;
     return own === null ? ghost : ghost === null ? own : Math.min(own, ghost);
   }

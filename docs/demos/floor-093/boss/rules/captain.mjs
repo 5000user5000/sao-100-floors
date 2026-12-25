@@ -7,6 +7,7 @@ import { tempo, set, rad, target, toward, bounds, say, dist, boost, turn, onPath
 import { keeps, OATH, burden, breakOath } from '../../core/oath.mjs';
 import { fall, bind, expose } from './harm.mjs';
 import { TOOLS } from './tools.mjs';
+import { dueArt, heroGap, startArt, stepArt } from './last-arts.mjs';
 import { strike } from './strikes.mjs';
 
 const { max, min, PI, sin, cos, abs, hypot } = Math;
@@ -17,6 +18,7 @@ function usable(g, k) {
   if (k === b.forced) return true; // 檢查用的強制出招：保留到真的出招
   if (k === 'embrace') return awake(g.player) && !!crew(g).some(awake) && !b.locked && !g.duel; // 沒有隊友醒著時不用，否則沒人能斬細根
   if (k === 'stance') return b.target === 'player' && b.bar < 2;
+  if (CFG.moves[k].art) return b.target === 'player' && awake(g.player);
   if (k === 'aurora') return !b.locked && b.target === 'player' && crew(g).some(awake);
   if (['petal', 'shadow', 'echo'].includes(k)) return b.target === 'player' || (k === 'shadow' && b.opening); // 花瓣的縫只開給玩家看。第三條血開場的無光之影例外（FR-5）
   return true;
@@ -49,7 +51,7 @@ export function rest(g, chained) {
     [lo, hi] = CFG.boss.gap[b.bar];
   b.gap = chained
     ? 0
-    : (lo + g.rnd() * (hi - lo)) * (b.target === 'player' ? tempo(g, 'gap') : 1) +
+    : (lo + g.rnd() * (hi - lo)) * (b.target === 'player' ? tempo(g, 'gap') * heroGap(g) : 1) +
       (party(g).some(a => a.state === 'bound' && !a.sealed) ? CFG.bind.wait : 0);
   set(b, 'move', 0);
   b.next = chained ? b.queue.shift() : b.next || plan(g);
@@ -68,6 +70,13 @@ function plan(g) {
     b.queue = [];
     b.chain = 0;
     return k;
+  }
+  // 血到了就一定出的連擊：哪一條血、剩幾成時出哪一招寫在 CFG.due
+  const must = dueArt(g);
+  if (must) {
+    b.queue = [];
+    b.chain = 0;
+    return must;
   }
   // 第三條血：無光之影之後一定出一次花眠之擁
   if (b.then && usable(g, b.then)) {
@@ -102,6 +111,7 @@ function telegraph(g) {
   const b = g.boss,
     k = b.next,
     name = ART.nameOf(k);
+  if (CFG.moves[k].art) return startArt(g, k, TOOLS);
   if (k === name) {
     b.repeat = b.last === k ? b.repeat + 1 : 1;
     b.clean = 0;
@@ -294,12 +304,13 @@ export function stepBoss(g, dt) {
     if (b.rootT <= 0 && (b.state === 'move' || b.state === 'recover')) expose(g);
   }
   // 選好之後換了目標，或有人倒下：重選
-  if (b.next && !usable(g, b.next)) {
+  if (b.next && !usable(g, b.next) && b.next !== dueArt(g)) {
     b.queue = [];
     b.chain = 0;
     b.next = choose(g);
   }
   if (SCENES.includes(b.state)) return stepScene(g, dt, TOOLS);
+  if (b.state === 'art') return stepArt(g, dt, TOOLS);
   const t = target(g),
     f = toward(b, t),
     d = dist(b, t);
@@ -332,8 +343,10 @@ export function stepBoss(g, dt) {
         const L = B.leash,
           r = dist(b, L);
         if (r > L.r) {
-          b.x = L.x + ((b.x - L.x) * L.r) / r;
-          b.z = L.z + ((b.z - L.z) * L.r) / r;
+          // 衝過頭才會站在外面：走回來，不能一格就拉回去（2026-12-25 檢查抓到：踏雪之後瞬移四公尺）
+          const back = min(r - L.r, (d > stop ? 2 : 1) * B.speed * dt);
+          b.x -= ((b.x - L.x) / r) * back;
+          b.z -= ((b.z - L.z) / r) * back;
           held = true;
         }
       }

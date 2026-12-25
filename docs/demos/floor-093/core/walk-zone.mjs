@@ -16,12 +16,13 @@ import { AMOUNT } from './petal-amount.mjs';
 import { CFG } from '../rules/config.mjs';
 import * as D from '../road/duel.mjs';
 import { createFighter } from './fighter.mjs';
-import { fighterPose, DRAW, DRAWN, isLow, parried, SHEATHED, STOW } from './poses.mjs';
+import { fighterPose, DRAW, DRAWN, isLow, LEAP, parried, SHEATHED, STOW } from './poses.mjs';
 import { createClash, between } from './clash.mjs';
 import { createFx } from './fx.mjs';
 import { createSkillFx } from './skill-fx.mjs';
 import { createProps } from './props.mjs';
 import { oathEvents } from '../ui/oath.mjs';
+import { createCull } from './cull.mjs';
 import { disposeTree } from './dispose.mjs';
 import { createSteady, dodgeBy, steerBy } from './steady.mjs';
 import { sin, cos, min, max, PI, atan2, hypot, round, abs, clamp, mix, smooth, ease, wrap } from './math.mjs';
@@ -48,6 +49,7 @@ export function createWalkZone(ctx, def) {
   const env = makeEnv(renderer),
     stage = def.build({ env, ctx });
   root.add(stage.scene);
+  const cull = createCull(stage.scene); // 只畫鏡頭裡的房子、樹、花燈
   const me = createFighter({ role: 'player', env });
   root.add(me.root, me.world);
   // 劍尖下面的地面多高（core/motion.mjs：劍尖碰到地就停住）
@@ -87,6 +89,7 @@ export function createWalkZone(ctx, def) {
       stage.setBloom?.(prefs.density);
     };
   const zone = {
+    cull, // 測試工具換鏡頭時要自己再叫一次
     fx,
     arc,
     S,
@@ -120,9 +123,8 @@ export function createWalkZone(ctx, def) {
         b = D.foeOf(G),
         y = height(p.x, p.z);
       sfx('skill-hit', { rate: 1 + e.n * 0.23 });
+      if (e.last) sfx('finisher', { gain: 0.75 });
       if (e.id === 'sonic_leap') fx.streak(S.leap, p, 0.4, y);
-      if (e.id === 'horizontal_square')
-        fx.side(e.n, b && D.dist(p, b) < 3.2 ? b : { x: p.x + sin(p.f) * 1.6, z: p.z + cos(p.f) * 1.6 }, p.f, y);
       if (e.last) S.shake = max(S.shake, e.id === 'horizontal_square' ? 0.24 : 0.14);
     },
     evade: () => num(t('num.evade'), G.player.x, height(G.player.x, G.player.z) + 2, G.player.z, '#6fe3d2'),
@@ -289,14 +291,15 @@ export function createWalkZone(ctx, def) {
       );
     const k = p.state === 'skill' ? CFG.skills[p.skill] : null,
       last = k ? k.hits.at(-1)[0] : 0,
-      y = height(p.x, p.z) + (k?.leap ? sin(clamp((p.t - k.from) / (last - k.from)) * PI) * 0.9 : 0);
+      y = height(p.x, p.z) + (k?.leap ? sin(clamp((p.t - k.from) / (last - k.from)) * PI) * LEAP : 0);
     S.face += wrap(p.f - S.face) * ease(20, dt);
     me.root.position.set(p.x, y, p.z);
+    me.floor = height(p.x, p.z);
     me.root.rotation.y = S.face + spin;
     me.update(dt);
     me.root.visible = me.world.visible = p.state !== 'down' || p.t < 0.12;
     me.sword.glow(k ? (p.t < last + 0.08 ? 0.4 + 0.6 * smooth(p.t / k.hits[0][0]) : max(0, 1 - (p.t - last - 0.08) / 0.15)) : 0);
-    arc.update(dt, p, me);
+    arc.update(dt, p, me, foe);
   }
   function eye(real, dt, foe, lock) {
     // 走路時跟在背後；打鬥時用眠櫻庭的公式，兩者平滑切換
@@ -311,7 +314,7 @@ export function createWalkZone(ctx, def) {
     S.zoom += ((S.slowT > 0 && !flash.calm ? 1 : 0) - S.zoom) * ease(S.slowT > 0 ? 20 : 6, real);
     if (lock) {
       const at = steady.follow(p, foe, real),
-        want = max(8, D.dist(p, foe) + 4.9);
+        want = max(9.8, D.dist(p, foe) + 6.4);
       S.cf = atan2(p.x - at.x, p.z - at.z);
       S.cr = S.tx < 0.15 ? want : S.cr + (want - S.cr) * ease(6, dt);
       S.fx = at.x;
@@ -329,9 +332,10 @@ export function createWalkZone(ctx, def) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
-    E.x = mix(S.cx + sx * 5.4, S.fx + sin(S.cf) * cr, T);
-    E.y = S.cy + mix(2.75, (tall ? 4.6 : 3.65) + max(0, S.cr - 8) * 0.1, T);
-    E.z = mix(S.cz + cx * 5.4, S.fz + cos(S.cf) * cr, T);
+    // 鏡頭在背後幾公尺（層主 2026-12-25：太靠近，視野偏小。原本走路 5.4、打鬥 8）
+    E.x = mix(S.cx + sx * 6.9, S.fx + sin(S.cf) * cr, T);
+    E.y = S.cy + mix(3.3, (tall ? 5.3 : 4.35) + max(0, S.cr - 9.8) * 0.1, T);
+    E.z = mix(S.cz + cx * 6.9, S.fz + cos(S.cf) * cr, T);
     stage.eye(E, p, T, S.cy);
     camera.position.set(E.x + sin(S.clock * 71) * sh, E.y + sin(S.clock * 83) * sh, E.z);
     aim.set(mix(S.cx - sx * 5, S.fx, T), S.cy + mix(1.9, 1.3, T), mix(S.cz - cx * 5, S.fz, T));
@@ -385,6 +389,7 @@ export function createWalkZone(ctx, def) {
     key.position.set(p.x + 6, py + 14, p.z + 9);
     key.target.position.set(p.x, py, p.z);
     stage.update({ clock: S.clock, dt, p, dim: 1 - 0.72 * T, focus: focus.set(p.x, S.cy + 1.05, p.z), camera });
+    cull(camera);
     if (S.on || S.shot) {
       const q = def.music?.(p, G, zone);
       ctx.music?.scene(q?.id ?? null, q?.mix, q?.fade);

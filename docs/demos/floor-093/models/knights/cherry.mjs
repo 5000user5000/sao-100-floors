@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {
   C, VOID, SOFT, SIDES, METAL, prim, T, RX, RY, RZ, SC, put, root, shell, grid, tube, plate, blade, lathe, trunkW, neckW, skirtW,
-  frontW, tassetW, V, clamp, mix, smooth, step, lin, blend, dim, rr,
+  frontW, tassetW, V, clamp, mix, step, lin, blend, dim, rr,
 } from '../armour-kit.mjs';
 import {
   steel, cusp, leaf, rosette, sakura, plant, spray, drape, trim, folds, tassel, onShell, lattice, arms, legs, engrave,

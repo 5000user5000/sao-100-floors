@@ -11,7 +11,6 @@ import { createInput } from './ui/input.mjs';
 import { createSettings, loadPrefs, savePrefs } from './ui/settings.mjs';
 import { createSound } from './audio/sound.mjs';
 import { createBand } from './audio/band.mjs';
-import { addHeavySfx } from './audio/heavy-sfx.mjs';
 import { createStageMusic, loadScores } from './audio/stage-music.mjs';
 import { context, playWhenSilent, unlockOnTap } from './audio/context.mjs';
 import { createFlash } from './fx/flash.mjs';
@@ -27,6 +26,7 @@ import { loadCast } from './core/hero.mjs';
 import { quality } from './core/env.mjs';
 import { createOath } from './core/oath.mjs';
 import { dressSky } from './core/look.mjs';
+import { createSkyTrim } from './core/sky-trim.mjs';
 import { createOathUi } from './ui/oath.mjs';
 import { keepScroll, easySlide } from './ui/menu.mjs';
 import { createTitle } from './ui/title.mjs';
@@ -96,9 +96,10 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
       soundError ??= m;
       console.warn(`[floor-093] ${what}`, m);
     };
+  // 音效包 0.7 MB，邊開邊載，不擋開場
+  const sound = createSound({ volume: prefs.volume, muted: prefs.muted, onError: trouble('音訊') });
   const early = {
     sky: loadPreset(new URL('./sky/floor-093.json', import.meta.url).href),
-    sound: createSound({ volume: prefs.volume, muted: prefs.muted, onError: trouble('音訊') }),
     scores: loadScores(trouble('配樂')),
     zone: load(first),
     cast: cast('player'),
@@ -112,8 +113,10 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
   let sky = null,
     clock = null,
     skyError = false;
-  // 天空用一半解析度畫（上游的 skyScale）：極光是整個畫面最貴的部分，1080p 每格從 17 ms 降到 10 ms，看不出差別。只改這一頁
-  for (const q of Object.values(SKY_QUALITY)) q.skyScale = Math.min(q.skyScale ?? 1, 0.5);
+  // 天空縮小了畫再放大（上游的 skyScale）：極光是整個畫面最貴的部分，又很柔，縮小看不出差別；星星另外畫，一樣銳利。
+  // 手機 0.35、電腦 0.38（一倍螢幕維持 0.5）都放大比對過，和 0.5 分不出來，每格再省約 1.2～2.4 ms。只改這一頁
+  const small = touch ? 0.35 : Math.min(0.5, 0.59 / sharp());
+  for (const q of Object.values(SKY_QUALITY)) q.skyScale = Math.min(q.skyScale ?? 1, small);
   try {
     loadSkyData();
     const base = dressSky(await early.sky);
@@ -131,8 +134,8 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     console.error('[floor-093] 天空無法載入', e);
     scene.background = new THREE.Color('#0b131f');
   }
-  const flash = createFlash(sky, prefs),
-    sound = addHeavySfx(await early.sound, m => console.warn('[floor-093] 重擊音效', m)),
+  const trim = createSkyTrim({ sky, camera }),
+    flash = createFlash(sky, prefs),
     // 樂器的錄音（約 1.8 MB）等標題畫面出來才抓，不拖慢開場
     band = createBand({ onError: m => console.warn('[floor-093] 樂器檔沒有載到，改用合成器', m) }),
     music = createStageMusic({
@@ -223,7 +226,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     const g = zone.game,
       p = g.player,
       b = g.boss;
-    arc.update(dt, p, current.player);
+    arc.update(dt, p, current.player, b);
     if (b.hp < hp && (p.state === 'attack' || p.state === 'skill') && Math.hypot(p.x - b.x, p.z - b.z) < 3.6) {
       const at = p.state === 'skill' ? CFG.skills[p.skill].hits.map(h => h[0]) : [CFG.attack.combo[p.combo].hit];
       if (at.some(h => p.t >= h && p.t < h + 0.06))
@@ -617,7 +620,10 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
           : 'night',
     );
     ctx.lap('sky');
+    camera.updateMatrixWorld();
+    trim.update();
     renderer.render(scene, camera);
+    zone?.painted?.(renderer);
     ctx.lap('render');
   }
   const playing = () => !!zone?.on && !zone.game.over && !menuOpen() && !document.hidden && !busy,

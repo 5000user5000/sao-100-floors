@@ -87,7 +87,7 @@ function finale(g, A) {
   const b = g.boss;
   Object.assign(b, { bar: 3, hp: CFG.boss.hp[3], max: CFG.boss.hp[3], locked: false, move: 'finale' });
   g.ally.t = 0;
-  b.fin = { phase: 'still', n: 0, t: 0, dur: F.still, every: pace(g), tries: 0, from: null, to: null };
+  b.fin = { phase: 'still', n: 0, t: 0, dur: F.still, every: pace(g), base: pace(g), tries: 0, from: null, to: null };
   A.set(b, 'finale', 99);
   b.fin.id = ++b.teleId;
   say2(g, 'finale', { every: b.fin.every });
@@ -98,6 +98,8 @@ const phase = (g, p, dur) => {
   f.t = 0;
   f.dur = dur;
 };
+// 反英雄的層數（last-arts.mjs）會讓十三劍快一點，每一組開始時才換，同一組的亮圈才對得上
+const quick = g => (g.boss.fin.every = g.boss.fin.base / (1 + CFG.hero.rate * (g.hero?.n ?? 0)));
 // 第 n 劍（1～12）和上一劍隔幾秒。三組的拍子各不相同（config.mjs 的 beats），每組第四劍是重劍
 export const heavy13 = n => n % 4 === 0;
 export const beat13 = (every, n) => max(F.least, every * F.beats[Math.floor((n - 1) / 4)][(n - 1) % 4]);
@@ -296,6 +298,7 @@ function stepFinale(g, h, A) {
     case 'gap':
       if (f.n >= 12) raise(g);
       else {
+        quick(g);
         aim(g, 1);
         phase(g, 'swords', beat13(f.every, f.n + 1));
       }
@@ -318,6 +321,7 @@ function duel(g, A) {
   g.pathLeft = g.path.length;
   g.path = [];
   b.fin.phase = 'done'; // 軌跡已經走完：之後不再替她加速
+  for (const a of [g.player, g.ally, g.ally2]) if (a && !a.dead && a.hp > 0) a.hp = min(a.max, a.hp + a.max * F.breath);
   b.move = null;
   b.next = null;
   g.wildT = 3;
@@ -335,6 +339,8 @@ export function stepWild(g, h, A) {
   const W = F.wild,
     m = CFG.moves.wild,
     p = g.player;
+  // 她出連擊的時候，主根先不來湊熱鬧
+  if (b.state === 'art') g.wildT = max(g.wildT, 1.4);
   if ((g.wildT -= h) <= 0) {
     g.wildT = W.every[0] + g.rnd() * (W.every[1] - W.every[0]);
     const batch = { hit: false };
@@ -386,7 +392,7 @@ const T = F.trunk,
   fromTree = b => atan2(b.x - T.x, b.z - T.z);
 export function pull(g, A) {
   const b = g.boss;
-  Object.assign(b, { hp: 1, queue: [], chain: 0, dark: 0, target: 'player' });
+  Object.assign(b, { hp: 1, queue: [], chain: 0, dark: 0, target: 'player', art: null, air: 0 });
   g.ally.tank = g.ally2.tank = false;
   for (const a of [g.player, g.ally, g.ally2]) a.safe = 99;
   A.set(b, 'pull', F.pull);

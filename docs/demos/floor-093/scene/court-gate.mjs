@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { sin, cos, PI, min, max, hypot, mix, smooth, clamp } from '../core/math.mjs';
 import { V, at, merge, limb, flower, bloomMaterial, shadeBlooms } from '../core/build.mjs';
+import { N2, uN2 } from '../core/noise.mjs';
 
 const R = 7, // 門洞的半徑
   MID = 6.9, // 門洞的圓心高度
@@ -21,7 +22,6 @@ export const FROST = {
   ],
 };
 
-const NOISE = `float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + vec2(1., 1.)), f.x), f.y); }`;
 // 發光的東西隔著霧也看得到一點：霧只算一部分
 const FOG = `uniform vec3 fogColor; uniform float fogDensity; varying float vFar; vec3 veiled(vec3 c, float k){ return mix(c, fogColor, k * (1. - exp(-fogDensity * fogDensity * vFar * vFar))); }`;
 const END = `
@@ -60,7 +60,7 @@ function feather() {
 const WING_V = `attribute float aS; varying vec2 vU; varying vec3 vP; varying float vS, vFar, vH;
   void main(){ vU = uv; vS = aS; vec4 l = instanceMatrix * vec4(position, 1.), w = modelMatrix * l; vP = w.xyz; vH = l.y; vec4 c = viewMatrix * w; vFar = -c.z; gl_Position = projectionMatrix * c; }`;
 // 每一片像薄玻璃：中間一道稜，兩面明暗不同，邊緣透光，裡面有霜裂。越上面越亮、越粉
-const WING_F = `uniform float uT, uDim, uOpen, uDawn; varying vec2 vU; varying vec3 vP; varying float vS, vH; ${NOISE} ${FOG}
+const WING_F = `uniform float uT, uDim, uOpen, uDawn; varying vec2 vU; varying vec3 vP; varying float vS, vH; ${N2} ${FOG}
   void main(){ float h = clamp(vH / 13.2, 0., 1.), side = abs(vU.x), seam = exp(-abs(vP.x) * .34);
     vec3 low = vec3(.050, .036, .150), mid = vec3(.230, .092, .350), high = vec3(.800, .330, .640), c = mix(low, mid, smoothstep(.0, .50, h)); c = mix(c, high, smoothstep(.40, .98, h + (vS - .5) * .14));
     float face = vU.x > 0. ? 1.22 : .66, ice = n2(vec2(vU.x * 1.7 + vS * 31., vU.y * 4. + vS * 17.)), crack = smoothstep(.05, .0, abs(ice - .5)) * smoothstep(.35, .9, vS), breath = .93 + .07 * sin(uT * .8 + vS * 6.);
@@ -71,14 +71,14 @@ const WING_F = `uniform float uT, uDim, uOpen, uDawn; varying vec2 vU; varying v
 
 /* ---------- 透明的那把劍：裡面一格一格的晶體，光從裡面透出來 ---------- */
 const CRYSTAL_V = `varying vec3 vP, vN, vW; varying float vFar; void main(){ vP = position; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vec4 c = viewMatrix * w; vFar = -c.z; gl_Position = projectionMatrix * c; }`;
-const CRYSTAL_F = `uniform float uT, uDim, uDawn; varying vec3 vP, vN, vW; ${NOISE} ${FOG}
+const CRYSTAL_F = `uniform float uT, uDim, uDawn; varying vec3 vP, vN, vW; ${N2} ${FOG}
   float cell(vec2 p){ vec2 i = floor(p), f = fract(p); float a = 9., b = 9.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)), o = vec2(h2(i + g), h2(i + g + 41.)); float d = length(g + o - f); if (d < a) { b = a; a = d; } else b = min(b, d); } return b - a; }
   void main(){ vec3 v = normalize(cameraPosition - vW); float rim = pow(1. - abs(dot(vN, v)), 2.2), e = cell(vP.xy * vec2(1.5, .85) + vec2(vP.z, 0.)), vein = smoothstep(.045, .0, e), slow = n2(vec2(vP.y * .4 - uT * .25, vP.x + 3.));
     vec3 c = mix(vec3(.012, .085, .420), vec3(.095, .400, 1.05), .2 + .8 * slow) * (.8 + .5 * vN.x) * (.8 + .5 * smoothstep(13., 2., vP.y)) + vec3(.40, .74, 1.15) * (vein * .26 + rim * .85); gl_FragColor = vec4(veiled(c * (.85 + .15 * sin(uT * .7)) * mix(.65, 1., uDim) * (1. - .85 * uDawn), .5), 1.);${END} }`;
 
 /* ---------- 只有光、沒有形狀的幾片：門縫裡的光、冰面上的倒影、劍與花圈的光暈 ---------- */
 const GLOW_V = `varying vec2 vU; varying vec3 vW; varying float vFar; void main(){ vU = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vec4 c = viewMatrix * w; vFar = -c.z; gl_Position = projectionMatrix * c; }`;
-const GLOW_F = `uniform int uK; uniform float uT, uDim, uOpen, uDawn, uZ; varying vec2 vU; varying vec3 vW; ${NOISE} ${FOG}
+const GLOW_F = `uniform int uK; uniform float uT, uDim, uOpen, uDawn, uZ; varying vec2 vU; varying vec3 vW; ${N2} ${FOG}
   void main(){ vec2 p = vU * 2. - 1.; vec3 c = vec3(0.); float far = exp(-fogDensity * fogDensity * vFar * vFar * .35);
     if (uK == 0) { float x = abs(vW.x), y = vU.y; c = mix(vec3(.62, .22, .60), vec3(1., .74, .88), smoothstep(2.6, .0, x)) * (.10 + .74 * exp(-x * .55)) * (.45 + .55 * smoothstep(1., .0, y)) * (.86 + .28 * n2(vec2(x * 1.3, vW.y * .35 - uT * .12))) * mix(1., .16, uDawn); }      // 門縫裡
     else if (uK == 1) { float d = vW.z - uZ, x = vW.x, r = n2(vec2(x * 4.2, d * .32 + uT * .08)) * .6 + n2(vec2(x * 11., d * .7 - uT * .05)) * .4, s = smoothstep(.25, .8, r), wide = .28 + d * .012 + uOpen * .5;      // 冰面上：中間是門縫的光，兩旁是羽翼，左邊一道是劍
@@ -90,7 +90,7 @@ const GLOW_F = `uniform int uK; uniform float uT, uDim, uOpen, uDawn, uZ; varyin
     gl_FragColor = vec4(c * far * mix(.6, 1., uDim), 1.); }`;
 // 門檻上爬出來的冷霧
 const MIST_V = `attribute vec4 aR; uniform float uT; varying vec2 vP; varying float vA, vS, vFar; void main(){ vP = position.xy * 2.; vS = aR.w; float k = fract(aR.y + uT * .035 * (.6 + aR.w)); vec4 c = modelViewMatrix * vec4((aR.x - .5) * 21., .5 + aR.z * .9 + k * .7, 1. + k * 7., 1.); vFar = -c.z; vA = smoothstep(0., .2, k) * smoothstep(1., .5, k) * smoothstep(2., 9., vFar); c.xy += position.xy * vec2(7.5, 2.9) * (.7 + .6 * aR.w); gl_Position = projectionMatrix * c; }`;
-const MIST_F = `uniform float uT, uDim, uDawn; varying vec2 vP; varying float vA, vS; ${NOISE} ${FOG} void main(){ float z = n2(vP * vec2(2.1, 1.3) + vS * 23. + uT * .09), a = smoothstep(1., .1, length(vP) + (z - .5) * .8); gl_FragColor = vec4(mix(vec3(.17, .17, .34), vec3(.44, .24, .46), exp(-abs(vS - .5) * 3.)) * a * a * vA * .62 * (1. - .85 * uDawn) * exp(-fogDensity * fogDensity * vFar * vFar * .4) * mix(.6, 1., uDim), 1.); }`;
+const MIST_F = `uniform float uT, uDim, uDawn; varying vec2 vP; varying float vA, vS; ${N2} ${FOG} void main(){ float z = n2(vP * vec2(2.1, 1.3) + vS * 23. + uT * .09), a = smoothstep(1., .1, length(vP) + (z - .5) * .8); gl_FragColor = vec4(mix(vec3(.17, .17, .34), vec3(.44, .24, .46), exp(-abs(vS - .5) * 3.)) * a * a * vA * .62 * (1. - .85 * uDawn) * exp(-fogDensity * fogDensity * vFar * vFar * .4) * mix(.6, 1., uDim), 1.); }`;
 
 // 直直插著的劍：劍尖在土裡，握把朝上。六角的劍身、平的護手
 function blade() {
@@ -159,7 +159,7 @@ export function buildGate({ z0, env, rnd, uT, uDim, bark, black, card, low = fal
         fragmentShader,
         fog: true,
         uniforms: {
-          uT, uDim, uOpen, uDawn, fogColor: u(new THREE.Color()), fogDensity: u(0), fogNear: u(1), fogFar: u(9), ...uniforms,
+          uT, uN2, uDim, uOpen, uDawn, fogColor: u(new THREE.Color()), fogDensity: u(0), fogNear: u(1), fogFar: u(9), ...uniforms,
         },
         ...o,
       }),
@@ -306,13 +306,13 @@ export function buildGate({ z0, env, rnd, uT, uDim, bark, black, card, low = fal
     roughness: 0.94, envMap: env, envMapIntensity: 0.25,
   });
   wood.onBeforeCompile = q => {
-    Object.assign(q.uniforms, { uT, uOpen, uDawn, uZ: u(z0) });
+    Object.assign(q.uniforms, { uT, uN2, uOpen, uDawn, uZ: u(z0) });
     q.vertexShader = q.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');
     // 上緣積霜；靠近門的一側映著粉光，靠近左邊那把劍的映著藍光
     q.fragmentShader = q.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float uOpen, uDawn, uZ; varying vec3 vW; ${NOISE}`)
+      .replace('#include <common>', `#include <common>\nuniform float uOpen, uDawn, uZ; varying vec3 vW; ${N2}`)
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>

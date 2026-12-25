@@ -5,6 +5,10 @@ const { artBot } = await import('./arts-bots.mjs'); // 批次 3 的新劍技
 const { CFG, FINALE, press, release, step, newGame, dist, canSwitch } = C,
   wrap = a => Math.atan2(Math.sin(a), Math.cos(a)),
   ang = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
+// 已知的漏洞（2026-12-25 查到）：遮成醒著的話，模擬玩家會對睡著的隊友喊 Switch，她就去打睡著的人，真人做不到，所以勝率偏高。
+// STRICT=1 照真人的限制量：新手 4%、一般 23%、熟練 71%（各 432 場）；照舊是 21／59／81%。
+// 難度的門檻（balance.test.mjs）是用舊的量法定的，要不要重訂等層主決定，在那之前測試照舊
+const HIDE = process.env.STRICT ? 'gone' : 'free';
 // 三人小隊：會喝藥、會擋殘影；單挑時知道樹根砍不斷，不去白砍
 function crewed(o, rnd, base) {
   let id = -1,
@@ -49,7 +53,7 @@ function crewed(o, rnd, base) {
     if (spot > o.react * 1.5 && !busy && p.state === 'free' && rnd() < dt * 6) return press(g, 'aid');
     // 正式 Demo 的模擬玩家會自己走過去救亞絲娜。現在有救人鍵，所以不讓它看到誰睡著
     const was = [g.ally, g.ally2].map(a => a?.state);
-    for (const a of [g.ally, g.ally2]) if (['sleep', 'bound'].includes(a?.state)) a.state = 'free';
+    for (const a of [g.ally, g.ally2]) if (['sleep', 'bound'].includes(a?.state)) a.state = HIDE;
     base(g, dt);
     [g.ally, g.ally2].forEach((a, i) => {
       if (['sleep', 'bound'].includes(was[i])) a.state = was[i];
@@ -71,7 +75,7 @@ export function finaleBot(o, rnd) {
       p = g.player,
       i = g.input,
       f = b.fin;
-    if (g.boss.bar < 3 || ['pull', 'crack', 'finale'].includes(b.state)) {
+    if ((g.boss.bar < 3 && b.state !== 'art') || ['pull', 'crack', 'finale'].includes(b.state)) {
       if (b.state !== 'finale' && b.state !== 'crack') return base(g, dt);
     }
     i.x = i.y = 0;
@@ -105,6 +109,28 @@ export function finaleBot(o, rnd) {
         if (dist(p, b) > 2.4) i.y = 1;
         else if (p.state === 'free') press(g, 'skill', 'horizontal_square');
       }
+      return;
+    }
+    // 連擊（last-arts.mjs）：看亮圈彈第一劍，不然就早點舉劍、整串擋完。終末墜落的圈有 4.2 公尺，鎖定後跑不出去，一樣用彈或擋的
+    if (b.state === 'art') {
+      const q = b.art,
+        [h] = C.aheadArt(b, 1);
+      if (h && id !== `${q.id}-${h.n}`) {
+        id = `${q.id}-${h.n}`;
+        done = false;
+        // 彈得準不準和十三劍一樣；沒打算彈的就早一點舉劍
+        at = rnd() < o.parry ? 0.12 + gauss() * o.aim : 0.42 + rnd() * 0.2;
+        if (rnd() < o.wrong * 0.6) at = -9;
+      }
+      if (h && !done && h.left <= at) {
+        done = true;
+        release(g, 'guard');
+        press(g, 'guard');
+        // 按住到這一串打完
+        const l = C.hitsOf(q.k),
+          e = l.findIndex((x, n) => n >= h.n && x.end);
+        hold = Math.max(0.2, h.left + (l[e].t - l[h.n].t) / q.rate + 0.1);
+      } else if (!h && dist(p, b) < 4 && p.state === 'free' && b.air < 0.5) press(g, 'attack');
       return;
     }
     const w = g.wild.find(w => !w.done && w.t > o.react && dist(p, w) < CFG.moves.wild.reach + 0.3);

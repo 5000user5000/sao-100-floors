@@ -2,7 +2,7 @@
 // 發生什麼、在第幾秒，都由規則決定（rules/finale.mjs）；這裡只畫。物件的形狀在 last-props.mjs。
 // 她在原地跪下（層主 2026-12-24），所以裂口、那把劍、拔劍的人站哪裡，都照她的位置與朝向擺（props.spot）。
 import * as THREE from 'three';
-import { CFG } from './rules/config.mjs';
+import { CFG, FINALE } from './rules/config.mjs';
 import { PI, atan2, ease, max, min, mix, smooth, wrap } from '../core/math.mjs';
 import { ARCH, createLastProps } from './last-props.mjs';
 
@@ -28,18 +28,40 @@ export function createLastAct({ add, cap, me, S, sfx, say, t, sound, music, sky,
     });
   }
 
+  // 割斷之前的聲音：劍在手裡翻轉、抓住根、劍身壓上去
+  const GRIP = [
+    [0.55, 'swing', { gain: 0.35, rate: 0.8 }],
+    [FINALE.release.grab, 'link', { gain: 0.6, rate: 0.7 }],
+    [FINALE.release.grab + 0.12, 'roots', { gain: 0.3, rate: 1.3 }],
+    [FINALE.release.lay - 0.05, 'drag', { gain: 0.32, rate: 1.1 }],
+  ];
+  function grip(b) {
+    while ((S.gripped ?? 0) < GRIP.length && b.t >= GRIP[S.gripped ?? 0][0]) {
+      const [, name, o] = GRIP[S.gripped ?? 0];
+      S.gripped = (S.gripped ?? 0) + 1;
+      sfx(name, o);
+    }
+  }
+
   // 斬斷主根：翼散落、光環熄滅、極光回到天上
   function release(b) {
-    if (b.state === 'oath' && b.t > 1.58 && !S.cut) {
+    if (b.state === 'oath') grip(b);
+    if (b.state === 'oath' && b.t > FINALE.release.cut && !S.cut) {
       S.cut = b.released = true;
       sfx('cut');
       sfx('burst');
       scatter.fire(scatter.wings, b.x, b.z, b.f);
       sky?.setPreset(SKY.base);
+    }
+    // 鏡頭切回正面才出字，不擋住割斷的那一下
+    if (b.state === 'oath' && b.t > FINALE.release.cut + 0.45 && !S.freed) {
+      S.freed = true;
       say(t('b4.released'), t('b4.releasedSub'), 4);
     }
     if (b.released && b.bar < 3) {
-      cap.wings.feathers.visible = cap.wings.twigs.visible = cap.halo.visible = cap.roots.mesh.visible = false;
+      cap.wings.feathers.visible = cap.wings.twigs.visible = cap.halo.visible = false;
+      // 斷掉的主根還要彈開、縮回地裡（cut-root.mjs），等她化成花瓣才整個收掉
+      if (b.state !== 'oath' || b.t > FINALE.reform.gone) cap.roots.mesh.visible = false;
       cap.sword.blade.emissiveIntensity = 0.12;
       cap.sword.aura.uniforms.uA.value = 0;
     }

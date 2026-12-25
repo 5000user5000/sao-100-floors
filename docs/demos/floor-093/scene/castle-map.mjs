@@ -48,6 +48,28 @@ for (let i = 0; i < 8; i++) {
   const a = ((i + 0.5) / 8) * Math.PI * 2;
   LAMPS.push([Math.cos(a) * 24, 320 + Math.sin(a) * 24]);
 }
+// 鍛造區的家當：[是什麼, x, z, 轉向]。擋路的大小在 GEAR_R
+export const GEAR = [
+  ['trough', -131.4, 318.2, 0.2],
+  ['ingots', -134.6, 327.4, -0.35],
+  ['coal', -139.6, 327.6, 0.15],
+  ['rack', -129.5, 330.2, 0],
+  ['coil', -123.4, 312.6, 0],
+  ['coil', -122.1, 313.5, 1],
+  ['bellows', -137.6, 313.4, 0.5],
+  ['barrel', -124.4, 331.4, 0],
+  ['barrel', -123.5, 330.6, 1],
+];
+const GEAR_R = { trough: 1.15, ingots: 0.9, coal: 1.3, rack: 1.2, coil: 0.6, bellows: 1.1, barrel: 0.45 };
+// 跨街的鋼桁架，暖管沿著它過街：[x, z, 沿哪一軸, 多高]。都高過鏡頭
+export const SPANS = [
+  [0, 386, 'x', 7.8],
+  [0, 442, 'x', 8.4],
+  [0, 252, 'x', 8.1],
+  [0, 190, 'x', 7.7],
+  [-68, 320, 'z', 8.2],
+  [62, 320, 'z', 7.9],
+];
 export const BLOCKS = [
   [PORTAL.x - 3.4, PORTAL.z, 1],
   [PORTAL.x + 3.4, PORTAL.z, 1],
@@ -55,6 +77,7 @@ export const BLOCKS = [
   [SMITH.x, SMITH.z, 0.35],
   [FURNACE.x, FURNACE.z, 4.6],
   [-126, 336, 2.2],
+  ...GEAR.map(([k, x, z]) => [x, z, GEAR_R[k]]),
   ...TOMBS.map(t => [t.x, t.z, 0.8]),
   ...LAMPS.map(([x, z]) => [x, z, 0.25]),
   [-17, 337, 0.7],

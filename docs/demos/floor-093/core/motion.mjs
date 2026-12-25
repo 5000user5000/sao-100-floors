@@ -3,7 +3,7 @@
 //   走跑：步頻與步幅跟著速度；橫移時髖部轉向移動方向，上半身仍面向對手。
 //   過渡：起步、停下都有加減速。髖先動，軀幹跟上，手再跟上，劍尖最後。
 //   時間軸動作（姿勢帶 exact）：照時間軸走，只在切換的瞬間把差距慢慢收掉。
-// 姿勢可以多帶幾個記號：act 是動作中（腳照姿勢站，不跑步）、exact 是時間軸、stride 是動作中也照常邁步、air 是離地（0～1）、plant 是這幾格不准換腳、skid 是兩腳貼地滑（被撞退）、stab 是刻意把劍插進地裡幾公尺（平常劍尖碰到地就停住）。
+// 姿勢可以多帶幾個記號：act 是動作中（腳照姿勢站，不跑步）、exact 是時間軸、stride 是動作中也照常邁步、air 是離地（0～1）、plant 是這幾格不准換腳、skid 是兩腳貼地滑（被撞退）、stab 是刻意把劍插進地裡幾公尺（平常劍尖碰到地就停住）、flip 是反握（0 正握、1 反握，見 joints.mjs）。
 import * as THREE from 'three';
 import { createJoints } from './joints.mjs';
 import { sin, cos, PI, min, max, abs, hypot, exp, atan2, sqrt, pow, clamp, mix, smooth, ease, wrap } from './math.mjs';
@@ -32,6 +32,7 @@ const KEYS = [
     'open',
     'wrap',
     'raise',
+    'flip',
   ],
   FEET = ['lfx', 'lfz', 'lfy', 'lfa', 'rfx', 'rfz', 'rfy', 'rfa'];
 // 誰先動：大於 1 較快到位，小於 1 較慢
@@ -63,7 +64,8 @@ const DIP = 0.06,
   REACH = 0.5; // 腳離髖部的水平距離超過這個，就得換腳
 
 const WRIST = 1.95, // 手腕最多折到約 112 度，再多就像斷掉
-  CLEAR = 0.035; // 劍尖離地至少這麼高：外面那層光比劍身粗一點
+  CLEAR = 0.035, // 劍尖離地至少這麼高：外面那層光比劍身粗一點
+  HIP = 0.95; // 腰多高
 const Q = Array.from({ length: 4 }, () => new THREE.Quaternion()),
   A = new THREE.Vector3(),
   D = new THREE.Vector3(),
@@ -96,6 +98,8 @@ export function enliven(f, { role = 'player' } = {}) {
 
   f.pose = (to, rate = 12, dt = 1 / 60) => {
     M.to = to;
+    // 大多數姿勢沒有寫 flip：就是正握
+    to.flip ??= 0;
     if (M.first) {
       for (const k of KEYS) {
         cur[k] = to[k];
@@ -527,7 +531,9 @@ export function enliven(f, { role = 'player' } = {}) {
     hand.updateWorldMatrix(true, false);
     A.setFromMatrixPosition(hand.matrixWorld);
     Q[1].setFromRotationMatrix(hand.matrixWorld);
-    D.set(0, 0, 1).applyQuaternion(Q[1]);
+    // 反握時劍從另一側伸出來
+    const turn = (now.flip || 0) * PI;
+    D.set(0, -sin(turn), cos(turn)).applyQuaternion(Q[1]);
     // 主角與隊友的模型比動作骨架矮一點：用上一格模型的手低了多少，算出真正的手高
     const shown = f.hero?.bones.HandR,
       low = shown && M.handY !== undefined ? clamp(shown.matrixWorld.elements[13] - M.handY, -0.3, 0.1) : 0;
@@ -544,7 +550,21 @@ export function enliven(f, { role = 'player' } = {}) {
     hand.quaternion.copy(Q[0].setFromRotationMatrix(hand.parent.matrixWorld).invert().multiply(Q[2]));
   }
 
+  // 整個人以腰為軸往前翻（終末的俯衝）。腳步與手腕都照站直的算，算完才翻
+  const tip = a => {
+    M.tipped = !!a;
+    if (!a) return;
+    root.rotation.order = 'YXZ';
+    root.rotation.x = a;
+    const y = root.rotation.y;
+    root.position.x -= HIP * sin(a) * sin(y);
+    root.position.z -= HIP * sin(a) * cos(y);
+    root.position.y += HIP * (1 - cos(a));
+    root.updateMatrixWorld(true);
+  };
+
   f.update = (dt, o) => {
+    if (M.tipped) root.rotation.x = 0;
     if (f.lift) root.position.y = f.lift();
     // 出劍時往前送的一步（boss/lunge.mjs）。各地圖每一格都會把人擺回規則裡的位置，所以這裡只要加上去
     if (f.lunge) {
@@ -576,6 +596,7 @@ export function enliven(f, { role = 'player' } = {}) {
     bones.SkirtF?.rotation.set(min(0.2, M.sk * 0.5) - max(0, fwd - 0.1) * 0.85 - now.lean * 0.1, 0, M.sz * 0.6);
     bones.SkirtB?.rotation.set(max(-0.1, M.sk) + max(0, -rear - 0.12) * 0.75 - now.lean * 0.1, 0, M.sz);
     bones.HairTip?.rotation.set(M.hair - now.nod * 0.4, 0, M.sz * 0.5);
+    tip(M.to.dive || 0);
   };
   f.motion = M;
   return f;

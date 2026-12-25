@@ -1,13 +1,12 @@
 // 第 4 具・根冠霸主（層主 2026-12-23 指定，其他五具以它為標準）：樹根長成的大角、刀片般的肩甲、霜毛領、暗櫻紅的破披風、裂開的巨盾。
 import * as THREE from 'three';
 import {
-  C, geo, rnd, rr, grid, tube, plate, prim, T, RX, RY, RZ, SC, put, rivet, petal, root, bundle, twig, blade, waist, limbs,
-  tassetW, SIDES, V, clamp, mix, step, lin, blend, dim,
+  C, geo, rnd, rr, grid, tube, plate, T, RX, RY, RZ, SC, put, rivet, petal, root, bundle, twig, blade, waist, limbs, tassetW,
+  SIDES, V, clamp, mix, step, lin, blend, dim,
 } from '../armour-kit.mjs';
 import { art } from '../art-atlas.mjs';
 import {
-  SILVER, PALE, CHERRY, EDGE, DECO, dark, cuirass, gorget, nape, lames, faulds, cape, capeW, ball, strap, kneeStar, gap, hilt,
-  engrave,
+  SILVER, PALE, CHERRY, DECO, dark, cuirass, gorget, nape, lames, faulds, cape, capeW, ball, strap, kneeStar, gap, hilt, engrave,
 } from '../knight-parts.mjs';
 const { sin, cos, PI, min, max, abs, pow, floor } = Math;
 

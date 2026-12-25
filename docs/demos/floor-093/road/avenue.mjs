@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { sin, cos, PI, min, max, abs, pow, hypot, clamp, mix, smooth, hash as hz } from '../core/math.mjs';
 import {
-  V, at, merge, limb, canvas, seeThroughAt, barkMap, bloomMaterial, bloomCard, treeShapes, shadeBlooms, paving, starDust,
+  V, at, merge, limb, canvas, materials, barkMap, bloomMaterial, bloomCard, treeShapes, shadeBlooms, paving, starDust,
 } from '../core/build.mjs';
+import { NOISE, uN2 } from '../core/noise.mjs';
 import { GL, LAMP, DRIFT } from '../core/look.mjs';
 import { stones } from '../core/stone.mjs';
 import { quality } from '../core/env.mjs';
@@ -30,51 +31,20 @@ export function buildAvenue({ env }) {
     scene.add(o);
     return o;
   };
-  const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...o });
-  const steel = std('#39424f', { roughness: 0.5, metalness: 0.75, envMap: env, envMapIntensity: 0.9 });
-
-  const cutout = (m, a, b, half) =>
-    (m.onBeforeCompile = q => {
-      q.vertexShader = q.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');
-      q.fragmentShader = q.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
-        .replace(
-          '#include <clipping_planes_fragment>',
-          `#include <clipping_planes_fragment>\nif (vW.z > ${a.toFixed(1)} && vW.z < ${b.toFixed(1)} && abs(vW.x) < ${half.toFixed(1)}) discard;`,
-        );
-    });
-  // 擋在鏡頭和主角中間的樹與黑鋼，用細點透掉
-  const uFocus = { value: V(0, 1, 0) },
-    seeThrough = seeThroughAt(uFocus);
+  // 材質與另外三張地圖共用（core/build.mjs）
+  const mats = materials({ env }),
+    { std, uT, uDim, uFocus, seeThrough } = mats,
+    black = mats.black({ skin: 'plate', size: 4.4 }),
+    boulder = mats.soil('rock', { color: '#171b23', size: 4.5, light: 0.42 }),
+    // 裂谷那一段的地面挖開
+    hole = half =>
+      `if (vW.z > ${GORGE.to.toFixed(1)} && vW.z < ${GORGE.from.toFixed(1)} && abs(vW.x) < ${half.toFixed(1)}) discard;`;
   /* ---------- 地面：石板路、路旁積霜的花瓣、更外面的凍土 ---------- */
   // 黑鋼板霧黑、不反光；反光的是板上結的薄冰，所以極光只映在冰上
   const slabs = paving(rnd);
   if (stones().street) slabs.repeat.set((ROAD.half * 2) / 3.7, L / 3.7);
   else slabs.repeat.set(1, L / 14);
-  const uT = { value: 0 },
-    uDim = { value: 1 };
-  const WORLD = q => {
-    q.uniforms.uT = uT;
-    q.vertexShader = q.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');
-  };
-  const NOISE =
-    'uniform float uT; varying vec3 vW; float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }';
-  const iceMat = std('#ffffff', { map: slabs, roughness: 0.82, metalness: 0.15, envMap: env, envMapIntensity: 0.3 });
-  iceMat.onBeforeCompile = q => {
-    WORLD(q);
-    q.uniforms.uDim = uDim;
-    q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDim; ' + NOISE).replace(
-      '#include <emissivemap_fragment>',
-      `#include <emissivemap_fragment>
-      { float ice = smoothstep(.4, .62, n2(vW.xz * vec2(.5, .3)) * .55 + n2(vW.xz * 1.9) * .3 + n2(vW.xz * 6.) * .15), q0 = vW.x + sin(vW.z * .08 + uT * .12) * .7, s = pow(n2(vec2(q0 * 1.3, vW.z * .045 - uT * .05)), 2.) * .9 + pow(n2(vec2(q0 * 7., vW.z * .06 + uT * .07)), 4.) * 2.6;
-        vec3 v = normalize(cameraPosition - vW); float f = pow(1. - clamp(v.y, 0., 1.), 2.2); totalEmissiveRadiance += mix(${GL.cool}, ${GL.deep}, n2(vW.xz * vec2(.2, .03) + uT * .03)) * ice * s * (.12 + f * .8) * .55 * uDim; }`,
-    );
-  };
-  put(new THREE.PlaneGeometry(ROAD.half * 2, L).rotateX(-PI / 2).translate(0, 0.02, midZ), iceMat, 'road');
+  put(new THREE.PlaneGeometry(ROAD.half * 2, L).rotateX(-PI / 2).translate(0, 0.02, midZ), mats.ice(slabs), 'road');
   const drift = canvas(512, 512, (g, w, h) => {
     g.fillStyle = DRIFT.base;
     g.fillRect(0, 0, w, h);
@@ -108,19 +78,11 @@ export function buildAvenue({ env }) {
       uv.setXY(i, p.getX(i) / 5, p.getZ(i) / 5);
     }
     g.computeVertexNormals();
-    const m = std('#c9cadf', { map: drift, roughness: 1 });
-    cutout(m, GORGE.to, GORGE.from, 60);
-    const cut0 = m.onBeforeCompile;
-    m.onBeforeCompile = q => {
-      cut0(q);
-      q.uniforms.uT = uT;
-      q.uniforms.uDim = uDim;
-      q.fragmentShader = q.fragmentShader.replace('varying vec3 vW;', 'uniform float uDim; ' + NOISE).replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-      { float a = n2(vec2(vW.x * .16 + sin(vW.z * .05 + uT * .1) * 1.2, vW.z * .05 - uT * .07)), b = n2(vec2(vW.x * .5 + uT * .05, vW.z * .11 + uT * .06)); totalEmissiveRadiance += diffuseColor.rgb * mix(${GL.cool}, ${GL.deep}, smoothstep(.35, .75, n2(vW.xz * .05 + uT * .03))) * smoothstep(.38, .85, a * .7 + b * .3) * 1.1 * uDim; }`,
-      );
-    };
+    const m = mats.emit(
+      std('#c9cadf', { map: drift, roughness: 1 }),
+      `${hole(60)} { float a = n2(vec2(vW.x * .16 + sin(vW.z * .05 + uT * .1) * 1.2, vW.z * .05 - uT * .07)), b = n2(vec2(vW.x * .5 + uT * .05, vW.z * .11 + uT * .06)); totalEmissiveRadiance += diffuseColor.rgb * mix(${GL.cool}, ${GL.deep}, smoothstep(.35, .75, n2(vW.xz * .05 + uT * .03))) * smoothstep(.38, .85, a * .7 + b * .3) * 1.1 * uDim; }`,
+      'w-drift',
+    );
     put(g, m, 'drift');
   }
   // 遠景地面往外緩升，擋住地平線下方：不擋的話會露出天幕外緣以外、跟塔鐘走的真實天空（白天是亮的）
@@ -132,9 +94,7 @@ export function buildAvenue({ env }) {
       p.setY(i, -0.12 + d * 0.035);
     }
     g.computeVertexNormals();
-    const m = std('#1a2230', { roughness: 1 });
-    cutout(m, GORGE.to, GORGE.from, 58);
-    put(g, m, 'ground');
+    put(g, mats.soil('frost', { size: 9, first: hole(58), tag: 'cut' }), 'ground');
   }
 
   /* ---------- 暖管：沿路西側往北，接頭處漏熱 ---------- */
@@ -146,7 +106,7 @@ export function buildAvenue({ env }) {
       { g: new THREE.BoxGeometry(1, 0.3, 0.34).translate(px, 0.06, z) },
     );
   }
-  put(merge(pipe), steel, 'warm-pipe');
+  put(merge(pipe), black, 'warm-pipe');
   const STEAM = 14,
     steamG = new THREE.InstancedBufferGeometry();
   steamG.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
@@ -157,6 +117,7 @@ export function buildAvenue({ env }) {
       for (let k = 0; k < STEAM; k++) a.set([px + rr(-0.3, 0.3), z + rr(-1.6, 1.6), k / STEAM, rnd()], (i * STEAM + k) * 4);
     });
     steamG.setAttribute('aS', new THREE.InstancedBufferAttribute(a, 4));
+    steamG.instanceCount = LEAKS.length * STEAM;
   }
   const steam = put(
     steamG,
@@ -175,7 +136,7 @@ export function buildAvenue({ env }) {
   /* ---------- 櫻樹：四種樹形，枝條往路中央伸，合成一條花的隧道 ---------- */
   const bark = barkMap(rnd);
   const wood = std('#a39aa6', { map: bark, emissive: '#2b2a33', emissiveIntensity: 0.5 }),
-    shapes = treeShapes({ rnd, kinds: 4, reach: 2.3 });
+    shapes = treeShapes({ rnd, kinds: 4, reach: 2.3, low: quality.low });
   const bloomMat = bloomMaterial(rnd);
   const card = bloomCard();
   const CHUNK = 47,
@@ -273,7 +234,7 @@ export function buildAvenue({ env }) {
   /* ---------- 路外的黑鋼岩：擋住視線，也說明走不出去 ---------- */
   {
     const N = 230,
-      o = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), std('#171b23', { roughness: 0.92, metalness: 0.3 }), N);
+      o = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), boulder, N);
     for (let i = 0; i < N; i++) {
       const s = i % 2 ? 1 : -1;
       let z = ROAD.from - 4 - (i / N) * (L - 8);
@@ -289,18 +250,8 @@ export function buildAvenue({ env }) {
   }
 
   /* ---------- 黑鋼：燈架、護欄、騎士像、裂谷橋、拱架 ---------- */
-  const black = std('#262b35', { roughness: 0.78, metalness: 0.55, envMap: env, envMapIntensity: 1 }),
-    solid = [],
+  const solid = [],
     lamps = [];
-  black.onBeforeCompile = q => {
-    WORLD(q);
-    q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE).replace(
-      '#include <emissivemap_fragment>',
-      `#include <emissivemap_fragment>
-      { vec3 wn = inverseTransformDirection(normal, viewMatrix), v = normalize(cameraPosition - vW); float rim = pow(1. - abs(dot(wn, v)), 2.5), up = smoothstep(.6, 1., wn.y), fr = n2(vW.xz * 3. + vW.y * 2.) * .6 + n2(vW.xz * 9. + vW.y * 7.) * .4;      // 上緣積霜，側緣映著極光
-        diffuseColor.rgb = mix(diffuseColor.rgb, ${GL.frost} * .72, smoothstep(.3, .62, fr) * (up * .72 + .03)); totalEmissiveRadiance += mix(${GL.rimA}, ${GL.rimB}, n2(vW.xz * .13 + uT * .05)) * (rim * .55 + abs(wn.x) * .05 + up * .06); }`,
-    );
-  };
   const box = (l, w, h, d, x, y, z, ry = 0) => l.push({ g: new THREE.BoxGeometry(w, h, d), m: at(x, y, z, 0, ry) });
   for (let z = 104, i = 0; z > -436; z -= 18, i++)
     if (!gap(z)) lamps.push([(i % 2 ? 1 : -1) * (i % 2 ? ROAD.half + 0.55 : ROAD.half + 1.75), z, i]);
@@ -368,10 +319,11 @@ export function buildAvenue({ env }) {
   }
   // 裂谷：兩側的岩壁、谷底發光的根線、黑鋼桁架橋
   const mid = (GORGE.from + GORGE.to) / 2,
-    wide = GORGE.from - GORGE.to;
+    wide = GORGE.from - GORGE.to,
+    cliff = mats.soil('rock', { color: '#10141b', size: 6, light: 0.34, side: THREE.DoubleSide, tag: 'two' });
   {
     const N = 96,
-      o = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), std('#14181f', { roughness: 0.95, metalness: 0.3 }), N);
+      o = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), boulder, N);
     for (let i = 0; i < N; i++) {
       const s = i % 2 ? 1 : -1,
         z = s > 0 ? GORGE.from + 0.9 : GORGE.to - 0.9,
@@ -395,17 +347,14 @@ export function buildAvenue({ env }) {
     scene.add(o);
     for (const s of [1, -1]) {
       const g = new THREE.PlaneGeometry(120, 12).translate(0, -6.02, 0);
-      const m = new THREE.Mesh(g, std('#10141b', { roughness: 1, side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(g, cliff);
       m.position.z = s > 0 ? GORGE.from : GORGE.to;
       m.name = 'gorge-face';
       scene.add(m);
     }
     // 東西兩端的岩壁，不然會看穿到天空
     {
-      const o = new THREE.Mesh(
-        new THREE.PlaneGeometry(wide + 4, 12.4).rotateY(PI / 2).translate(0, -5.9, mid),
-        std('#10141b', { roughness: 1, side: THREE.DoubleSide }),
-      );
+      const o = new THREE.Mesh(new THREE.PlaneGeometry(wide + 4, 12.4).rotateY(PI / 2).translate(0, -5.9, mid), cliff);
       o.position.x = -59.8;
       const e = o.clone();
       e.position.x = 59.8;
@@ -413,7 +362,7 @@ export function buildAvenue({ env }) {
       scene.add(o, e);
     }
     const flow = new THREE.ShaderMaterial({
-      uniforms: { uT },
+      uniforms: { uT, uN2 },
       vertexShader:
         'varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
       fragmentShader:
@@ -620,7 +569,7 @@ export function buildAvenue({ env }) {
   // 近看是一條條的線，遠看連成光幕。居民以為是極光；越往北越密
   const curtain = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    uniforms: { uT, uCalm: { value: 0 } },
+    uniforms: { uT, uN2, uCalm: { value: 0 } },
     vertexShader: `attribute vec3 aC; varying vec2 vUv; varying vec3 vC, vW; uniform float uT; void main(){ vUv = uv; vC = aC; vec3 p = position; p.x += sin(uT * .22 + position.z * .12 + aC.x * 9.) * (.4 + uv.y * 1.1); p.z += cos(uT * .17 + position.x * .1 + aC.x * 5.) * .7; vW = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
     fragmentShader:
       NOISE.replace('varying vec3 vW;', '') +
@@ -686,7 +635,7 @@ export function buildAvenue({ env }) {
 
   /* ---------- 頭頂的大光幕：一道道往北流，全部匯向巨櫻 ---------- */
   const river = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT, uDim },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT, uN2, uDim },
     vertexShader: `attribute vec2 aR; uniform float uT; varying vec2 vUv; varying vec2 vR; varying float vD; varying vec3 vW2;
     void main(){ vUv = uv; vR = aR; vec3 p = position; float k = smoothstep(0., .25, uv.x) * smoothstep(1., .7, uv.x); p.x += (sin(p.z * .021 + uT * .10 + aR.x * 17.) * 15. + sin(p.z * .057 - uT * .16 + aR.x * 5.) * 5.) * k; p.y += sin(p.z * .017 + uT * .07 + aR.x * 9.) * 5. * k; vD = length(p - cameraPosition); vW2 = cameraPosition; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
     fragmentShader:
@@ -720,7 +669,7 @@ export function buildAvenue({ env }) {
     m.setAttribute('aR', new THREE.Float32BufferAttribute(R, 2));
     scene.add(
       starDust({
-        mats: { uT, uDim },
+        mats,
         rnd,
         wide: 70, power: 1.6,
         count: quality.low ? 3200 : 7000,
@@ -749,7 +698,7 @@ export function buildAvenue({ env }) {
     }
     box(9, 5.5, 4, 0, 11.4);
     box(10, 0.8, 5, 0, 14.6);
-    put(merge(l), steel, 'north-gate');
+    put(merge(l), black, 'north-gate');
     const lamp = new THREE.InstancedMesh(
       new THREE.OctahedronGeometry(0.42).scale(1, 1.6, 1),
       new THREE.MeshBasicMaterial({ color: LAMP.core }),

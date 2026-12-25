@@ -5,42 +5,11 @@ import { pose } from '../../models/captain.mjs';
 import { smooth, clamp, PI, sin } from '../../core/math.mjs';
 import { FINALE } from '../rules/config.mjs';
 import { thirteenPose } from './thirteen.mjs';
-import { artPose, claimPose } from './arts-pose.mjs'; // 前三條血的每一招：時間軸
+import { releasePose } from './release.mjs';
+import { artsPose, relayed, relayPose } from './last-arts-pose.mjs';
+import { artPose, claimPose, afterglow } from './arts-pose.mjs'; // 前三條血的每一招：時間軸
+import { dimPose, duelPose, pausePose, pinPose, pullPose, rootPose, shieldPose } from './states.mjs';
 const P = o => pose({ open: 0, lx: 0.3, ly: 0.95, lz: 0.12, lfx: 0.14, lfz: 0.18, rfx: -0.15, rfz: -0.18, rfa: -0.45, ...o });
-const LUNGE = { lfz: 0.46, rfz: -0.44, hy: -0.24 };
-const DUEL = {
-  chop: [
-    {
-      hy: -0.04, lean: -0.04, twist: -0.35, rx: -0.32, ry: 1.62, rz: -0.1, dx: -0.05, dy: 0.45, dz: -0.9, lx: 0.24, ly: 1.15,
-      lz: 0.34, lfz: 0.24,
-    },
-    {
-      hy: -0.26, lean: 0.48, rx: -0.05, ry: 0.84, rz: 0.52, dx: 0, dy: -0.42, dz: 1, lx: 0.36, ly: 0.9, lz: -0.16, lfz: 0.42,
-      rfz: -0.34,
-    },
-  ],
-  sweep: [
-    {
-      hy: -0.22, lean: 0.24, twist: -1, rx: -0.54, ry: 1, rz: -0.06, dx: -0.8, dy: -0.08, dz: -0.55, lx: 0.2, ly: 1.08, lz: 0.4,
-      lfz: 0.26, rfz: -0.56,
-    },
-    {
-      hy: -0.24, lean: 0.3, twist: 1, rx: 0.28, ry: 1, rz: 0.36, dx: 1, dy: 0, dz: 0.15, lx: 0.48, ly: 0.98, lz: -0.26, lfz: 0.32,
-      rfz: -0.4,
-    },
-  ],
-  thrust: [
-    {
-      hy: -0.16, lean: 0.1, twist: -0.75, rx: -0.4, ry: 1.3, rz: -0.16, dx: 0.12, dy: -0.04, dz: 1, lx: 0.1, ly: 1.3, lz: 0.46,
-      lfz: 0.3, rfz: -0.36,
-    },
-    {
-      ...LUNGE, hy: -0.32, lfz: 0.56, lean: 0.58, twist: 0.5, rx: 0.02, ry: 1.14, rz: 0.62, dx: 0, dy: 0, dz: 1, lx: 0.42, ly: 1,
-      lz: -0.38,
-    },
-  ],
-};
-for (const k in DUEL) DUEL[k] = DUEL[k].map(P);
 const READY = P({ hy: -0.05, lean: 0.06, nod: 0, rx: -0.32, ry: 0.86, rz: 0.24, dx: -0.05, dy: -0.25, dz: 1 }),
   SALUTE = P({
     lean: -0.02, nod: 0, rx: -0.05, ry: 1.2, rz: 0.29, dx: 0.02, dy: 1, dz: 0.04, re: 0.2, lfx: 0.08, lfz: 0, rfx: -0.08, rfz: 0,
@@ -68,7 +37,7 @@ const stabbed = b =>
   (b.state === 'finale' && b.fin?.phase === 'caught' && b.fin.t > 0.8) ||
   (b.bar < 3 && !!STABS[b.move]?.includes(b.state));
 export function captainPose(b) {
-  const [o, ...rest] = stance(b);
+  const [o, ...rest] = relayed(b) ? relayPose(b, stance) : stance(b);
   return [stabbed(b) ? { ...o, stab: STAB } : o, ...rest];
 }
 function stance(b) {
@@ -103,86 +72,33 @@ function stance(b) {
         4,
       ];
     case 'oath':
-      if (b.t < 1.5)
-        // 反手，劍伸到背後
-        return [
-          P({
-            open: 0.4, hy: -0.12, lean: 0.1, twist: -0.7, rx: -0.44, ry: 1.3, rz: -0.24, dx: 0.3, dy: 0.4, dz: -0.86, lx: 0.4,
-            ly: 1, lz: 0.1, lfz: 0.16,
-          }),
-          9,
-        ];
-      if (b.t < 2.2)
-        // 斬斷背後的主根
-        return [
-          P({
-            open: 0.9, hy: -0.16, lean: 0.34, twist: 0.7, rx: -0.52, ry: 0.9, rz: -0.34, dx: -0.7, dy: -0.1, dz: -0.7, lx: 0.46,
-            ly: 1.1, lz: -0.2, lfz: 0.3,
-          }),
-          40,
-        ];
-      if (b.t < FINALE.reform.move) return [{ ...HANG, open: 0, nod: 0.4, lean: 0.12 }, 5];
+      if (b.t < FINALE.reform.move) return [releasePose(b.t), 60]; // 反手從腰後割斷主根
       if (b.t < FINALE.reform.clear - 0.1) return [BOW, 9];
       if (b.t < FINALE.reform.clear + 0.5) return [LOOK, 4];
       return [SALUTE, 6]; // 化成花瓣，在中央現身，抬眼，行禮
     case 'finale':
       return f.phase === 'still' ? [SALUTE, 10] : thirteenPose(b) || [READY, 9]; // 十三劍：boss/poses/thirteen.mjs
     case 'shield':
-      return [
-        P({
-          hy: -0.2, lean: 0.2, rx: -0.2, ry: 1.24, rz: 0.42, dx: 0.85, dy: 0.5, dz: 0.1, lx: 0.3, ly: 1.2, lz: 0.4, lfx: 0.26,
-          rfx: -0.26, lfz: 0.14, rfz: -0.14,
-        }),
-        26,
-      ];
-    // 主根撞上來之前：回頭看著它，站穩；撞上的那一刻胸口被往前頂
+      return [shieldPose(b), 60];
     case 'pull':
-      if (b.t < b.dur * 0.6)
-        return [
-          P({
-            hy: -0.12, lean: 0.06, nod: -0.05, twist: 0.42, rx: -0.36, ry: 0.98, rz: 0.2, dx: -0.3, dy: -0.6, dz: 0.5, lx: 0.42,
-            ly: 1.05, lz: 0.02, lfx: 0.24, lfz: 0.18, rfx: -0.2, rfz: -0.22,
-          }),
-          9,
-        ];
-      return [
-        P({
-          hy: -0.2, lean: -0.32, nod: -0.3, rx: -0.56, ry: 1.1, rz: -0.1, dx: -0.6, dy: 0.1, dz: 0.6, lx: 0.52, ly: 1.1, lz: -0.1,
-          lfz: 0.34, rfz: -0.1,
-        }),
-        22,
-      ];
+      return [pullPose(b), 60];
     case 'crack':
-      return [
-        P({
-          hy: -0.48, lean: 0.56 + 0.02 * sin(b.t * 17), nod: -0.35, rx: -0.16, ry: 0.66, rz: 0.44, dx: 0, dy: -1, dz: 0.1,
-          lx: 0.16, ly: 0.62, lz: 0.44, lfz: 0.28, rfz: -0.36,
-        }),
-        8,
-      ];
+      return [pinPose(b), 8];
   }
+  // 四招連擊
+  const arts = artsPose(b);
+  if (arts) return arts;
+  if (b.state === 'root') return [rootPose(b), 60];
+  if (b.state === 'pause') return [pausePose(b), 60];
   if (b.bar === 3) {
-    const D = DUEL[b.move];
-    if (b.state === 'tele' && D) return [b.dur - b.t < 0.12 ? D[1] : D[0], b.dur - b.t < 0.12 ? 42 : 14];
-    if (b.state === 'strike' && D) return [D[1], 46];
-    if (b.state === 'recover' && D && b.t < 0.25) return [D[1], 20];
-    if (['move', 'recover', 'link'].includes(b.state)) return [READY, 9];
+    const a = duelPose(b);
+    if (a) return a;
   }
   if (b.bar < 3) {
     const a = artPose(b);
     if (a) return a;
   }
-  const [o, r] = before(b);
-  if (!['dim', 'root', 'pause'].includes(b.state)) return [o, r];
-  if (b.state === 'pause') return [{ ...o, act: 1 }, r];
-  const br = sin(b.t * 3.3),
-    be = sin(b.t * 3.3 - 0.7);
-  // 光環轉暗、被主根拉住時：喘息
-  return [
-    {
-      ...o, act: 1, lean: o.lean + 0.028 * br, nod: o.nod + 0.03 * be, ry: o.ry + 0.012 * br, ly: o.ly + 0.016 * br,
-      open: o.open + 0.04 * be,
-    },
-    r,
-  ];
+  // 打完大招轉暗：餘勢由 artPose 畫完，接著才垮下去
+  if (b.state === 'dim') return [dimPose(b, afterglow(b)), 60];
+  return before(b);
 }
