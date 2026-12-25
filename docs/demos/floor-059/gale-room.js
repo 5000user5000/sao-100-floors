@@ -9,7 +9,7 @@ import { createSeeThrough } from '../../shared/camera/see-through.js';
 import { createStatusHud } from '../../shared/status-hud/status-hud.js';
 import { joystick } from '../../shared/status-hud/frame.js';
 import { createSharedSfx } from '../../shared/audio/sfx-player.js';
-import { BgmCrossfader } from '../../shared/audio/bgm-player.js';
+import { createMusic } from './danac-music.js';
 import { PBR_BASE, loadPbrSet, loadPlayer } from './danac-assets.js';
 import { createDanacSky } from './danac-sky.js';
 import { buildHorizon, SPIRE } from './danac-horizon.js';
@@ -98,7 +98,7 @@ export async function startGaleRoom(canvas) {
   // ── Sound ───────────────────────────────────────────────────────────
   let audio = null, sound = true;
   const sfx = createSharedSfx({ map: SOUNDS, getContext: () => audio, isEnabled: () => sound });
-  const music = new BgmCrossfader({ tracks: { boss: '../floor-001/audio/floor-001-boss-illfang.ogg' }, baseVolumes: { boss: 0.42 } });
+  const music = createMusic(['boss']);
   function wake() { if (audio) return; try { audio = new AudioContext(); sfx.preload(); music.unlock(); } catch { audio = null; } }
   function setSound(on) { sound = on; music.setMuted(!on); $('sound').textContent = on ? '聲音：開' : '聲音：關'; $('sound').setAttribute('aria-pressed', on); }
 

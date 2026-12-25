@@ -21,8 +21,9 @@ import { clearDistance, rayBox } from '../../shared/camera/follow-camera.js';
 import { buildDanacNature } from './danac-nature.js';
 import { createDanacQuestSystem } from './danac-quests.js';
 import { loadResident } from './danac-npcs.js';
-import { createDanacSky } from './danac-sky.js';
+import { SKY_LOOKS, createDanacSky } from './danac-sky.js';
 import { buildHorizon } from './danac-horizon.js';
+import { createMusic } from './danac-music.js';
 
 const SPOTS = {
   plaza:     { pos: [0, 0, 12],      yaw: Math.PI,         zone: '風車轉移門廣場（安全區）' },
@@ -52,6 +53,12 @@ const MOODS = {
     sunColor: 0xd8e6f2, sunIntensity: 1.80, sunPos: [50, 95, -45],
     hemiSky: 0x9cb0c4, hemiGround: 0x29333a, hemiIntensity: 0.92,
     sssColor: 0x86b89a, windBase: 12.8, exposure: 0.96
+  },
+  squall: {
+    skyTop: 0x36404c, skyHorizon: 0x6c7986, fog: 0x66737f, fogDensity: 0.0050,
+    sunColor: 0xc6d4e2, sunIntensity: 1.20, sunPos: [50, 95, -45],
+    hemiSky: 0x8b9caf, hemiGround: 0x262d33, hemiIntensity: 0.88,
+    sssColor: 0x7aa38c, windBase: 13.5, exposure: 0.92
   }
 };
 
@@ -463,6 +470,7 @@ export async function startDanacWorld(canvas) {
     .then((s) => {
       s.setLook(mood);
       sharedSky = s;
+      wantNearWeather();
       plainSky.visible = false;
       scene.background = null;
       ceilGroup.visible = false;
@@ -481,8 +489,20 @@ export async function startDanacWorld(canvas) {
     for (const [material, color] of dimmed) material.color.copy(color).multiplyScalar(day);
   }
 
+  // Rain close to the camera (shared near-weather, S04) follows the shared sky; fetched the first time it rains
+  let nearWeather = null, nearAsked = false;
+  async function wantNearWeather() {
+    if (nearAsked || !sharedSky || SKY_LOOKS[mood].weather?.type !== 'rain') return;
+    nearAsked = true;
+    try {
+      const [{ createNearWeather }, { createSkySource }] = await Promise.all([import('../../shared/near-weather/near-weather.mjs'), import('../../shared/near-weather/sky-source.mjs')]);
+      nearWeather = createNearWeather({ scene, camera, renderer, source: createSkySource(sharedSky.sky), windDeg: 247, windSpeed: MOODS.squall.windBase, quality: 'auto' });
+    } catch (error) { console.warn('近景天氣未載入，只用共用天空的雨', error); }
+  }
+
   function applyMood(key) {
     mood = key;
+    wantNearWeather();
     if (sharedSky) sharedSky.setLook(key);
     const m = MOODS[key] || MOODS.spring; // 'live' has no colours of its own
     currentWindSpeed = m.windBase;
@@ -510,6 +530,12 @@ export async function startDanacWorld(canvas) {
       applyMood(btn.dataset.mood);
     });
   });
+
+  // Music: the town within the walls, the plateau where the zone banner says FIELD or OVERLOOK. Starts with the first key or click
+  const music = createMusic(['town', 'plateau']), soundBtn = document.getElementById('btn-sound');
+  const playMusic = (zone) => { const now = ['plateau', 'canyon', 'overlook'].includes(zone) ? 'plateau' : 'town'; if (now !== playing) { playing = now; music.play(now); } };
+  let playing = '', soundOn = true;
+  soundBtn.addEventListener('click', () => { soundOn = !soundOn; music.setMuted(!soundOn); soundBtn.textContent = soundOn ? '音樂：開' : '音樂：關'; soundBtn.setAttribute('aria-pressed', soundOn); });
 
   // Less flicker: the shared sky follows <body class="still"> (and the system setting) by itself
   const stillBtn = document.getElementById('btn-still');
@@ -752,6 +778,7 @@ export async function startDanacWorld(canvas) {
 
     const zInfo = detectZoneInfo(p.x, p.z);
     zoneEl.textContent = `區域：${zInfo.label}`;
+    playMusic(zInfo.key);
     if (zInfo.key !== lastZoneKey) {
       lastZoneKey = zInfo.key;
       showZoneBanner(zInfo.title, zInfo.sub);
@@ -767,6 +794,7 @@ export async function startDanacWorld(canvas) {
     camera.lookAt(p.x, p.y + 1.45, p.z);
 
     updateSharedSky(dt);
+    nearWeather?.update(dt);
     renderer.render(scene, camera);
   }
   animate();
@@ -777,4 +805,3 @@ export async function startDanacWorld(canvas) {
     }
   };
 }
-    playMusic(zInfo.key);

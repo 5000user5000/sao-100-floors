@@ -44,6 +44,17 @@ export const SKY_LOOKS = {
     },
     clouds: { coverage: 0.9, density: 1.35, speed: 2.4, altitudeM: 900, windDeg: 247, color: '#d6dce3' },
     fog: { density: 0.0036, horizonHaze: 0.8 }
+  }),
+  // environment.yaml high_altitude_squall, the rarest of the four: driving rain at the top of the wind range
+  squall: look('squall', '第 59 層・高空颮風', 'Floor 59 · High-altitude squall', {
+    time: { lock: 15 },
+    atmosphere: {
+      turbidity: 4, exposure: 0.8, tint: '#d6dee8',
+      gradient: { mix: 0.65, day: { zenith: '#56616e', horizon: '#8d99a5' }, dusk: { zenith: '#3b424c', horizon: '#6b6b72' }, night: { zenith: '#0a0e14', horizon: '#161c24' } }
+    },
+    clouds: { coverage: 1, density: 1.6, speed: 1.55, altitudeM: 700, windDeg: 247, color: '#aab3bd' },
+    weather: { type: 'rain', intensity: 0.7 },
+    fog: { density: 0.0042, horizonHaze: 0.9 }
   })
 };
 
