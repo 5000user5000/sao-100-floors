@@ -17,7 +17,7 @@ export const DEFAULTS = Object.freeze({
   parallel: 6,              // 同時下載數
   attempts: 2,              // 全部來源都失敗時，整輪最多試幾次
   retryMs: 1000,
-  maxWaitMs: 330000,        // 被限流時，單一檔案最多總共等多久（Hugging Face 每 5 分鐘重算）
+  maxWaitMs: 60000,         // 被限流時，單一檔案最多總共等多久。背景載入可以調長（Hugging Face 每 5 分鐘重算）
 });
 
 const TYPES = {
@@ -180,6 +180,7 @@ export async function clearAssetCache(caches = globalThis.caches) {
  * signal    中止時等同 dispose()，可直接傳主程式給場景的 AbortSignal
  * onProgress({ path, loaded, total })  total 可能沒有值
  * onWait({ path, seconds })  被限流、要等待時呼叫，可用來更新載入畫面
+ * 因限流而放棄時，錯誤的 retryAfterSeconds 是還要等幾秒
  */
 export function createAssets({
   base = globalThis.document?.baseURI, manifest = null, mirrors = ASSET_BASE_URL, signal, onProgress, onWait,
@@ -351,7 +352,7 @@ export function createAssets({
         onWait?.({ path, seconds: Math.ceil(wait / 1000) });
         await sleep(wait);
       } else if (attempt++ < cfg.attempts) await sleep(cfg.retryMs);
-      else throw new Error(`資產載入失敗 ${path}\n${[...failures].join('\n')}`);
+      else throw Object.assign(new Error(`資產載入失敗 ${path}\n${[...failures].join('\n')}`), wait > 0 && wait < Infinity ? { retryAfterSeconds: Math.ceil(wait / 1000) } : {});
     }
   }
 

@@ -156,18 +156,18 @@ test('a rate limited file waits for the announced time, then loads; other files 
   const flush = async () => { for (let i = 0; i < 50; i++) await new Promise(resolve => setImmediate(resolve)); };
   const data = body(8), waits = [];
   let open = false, asked = 0;
-  const { assets } = make({ [atA('a.glb')]: () => { asked++; return open ? new Response(data) : tooMany(120); }, [`${LOCAL}ui.png`]: body(3) },
+  const { assets } = make({ [atA('a.glb')]: () => { asked++; return open ? new Response(data) : tooMany(40); }, [`${LOCAL}ui.png`]: body(3) },
     { 'a.glb': data }, { mirrors: [A], parallel: 1, onWait: wait => waits.push(wait) });
   let result = null;
   assets.bytes('a.glb').then(buffer => { result = buffer; });
   await flush();
-  assert.deepEqual(waits, [{ path: 'a.glb', seconds: 121 }]);
+  assert.deepEqual(waits, [{ path: 'a.glb', seconds: 41 }]);
   assert.equal((await assets.bytes('ui.png')).byteLength, 3);
   open = true;
-  t.mock.timers.tick(100_000);
+  t.mock.timers.tick(30_000);
   await flush();
   assert.equal(asked, 1);
-  t.mock.timers.tick(22_000);
+  t.mock.timers.tick(12_000);
   await flush();
   assert.equal(asked, 2);
   assert.deepEqual(new Uint8Array(result), data);
@@ -177,9 +177,11 @@ test('a rate limited mirror is skipped when another one works; endless limits an
   const data = body(8);
   const two = make({ [atA('a.glb')]: () => tooMany(200), [`https://b.test/${sha(data)}`]: data }, { 'a.glb': data });
   assert.deepEqual(await bytesOf(two.assets.bytes('a.glb')), data);
-  const never = make({ [atA('a.glb')]: () => tooMany(200) }, { 'a.glb': data }, { mirrors: [A], maxWaitMs: 1000 });
-  await assert.rejects(never.assets.bytes('a.glb'), /429/);
-  const left = make({ [atA('a.glb')]: () => tooMany(200) }, { 'a.glb': data }, { mirrors: [A], onWait: () => left.assets.dispose() });
+  const never = make({ [atA('a.glb')]: () => tooMany(200) }, { 'a.glb': data }, { mirrors: [A], onWait: () => assert.fail('超過 60 秒不該等') });
+  await assert.rejects(never.assets.bytes('a.glb'), error => /429/.test(error.message) && error.retryAfterSeconds > 190 && error.retryAfterSeconds <= 201);
+  const broken = make({}, { 'a.glb': data }, { mirrors: [A] });
+  await assert.rejects(broken.assets.bytes('a.glb'), error => !('retryAfterSeconds' in error));
+  const left = make({ [atA('a.glb')]: () => tooMany(20) }, { 'a.glb': data }, { mirrors: [A], onWait: () => left.assets.dispose() });
   await assert.rejects(left.assets.bytes('a.glb'), { name: 'AbortError' });
 });
 
