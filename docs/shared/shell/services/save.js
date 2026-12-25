@@ -379,7 +379,8 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
       return enqueue(async () => {
         try {
           const r = await patchOn(floor, (w) => commitTravel(w, { scene, safePoint }));
-          if (r.ok) return { ok: true };
+          // persistent：和存檔請求成功時一樣，底層已經回報 false 就是 false，否則以服務目前的狀態為準
+          if (r.ok) return { ok: true, persistent: r.persistent };
           warn('[shell] 安全點保存失敗', r.detail);
           return { ok: false, reason: r.reason, detail: r.detail };
         } catch (err) {

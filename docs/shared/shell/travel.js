@@ -69,6 +69,8 @@ export function createTravelController(deps) {
   // 計時器可以換掉（測試用假的）；預設的不拖住 Node 的程序結束
   const setTimer = deps.setTimer ?? ((fn, ms) => { const id = setTimeout(fn, ms); id?.unref?.(); return id; });
   const clearTimer = deps.clearTimer ?? ((id) => clearTimeout(id));
+  // services.travel.request 排的換層也可以換掉（測試用：自己決定排好的那一筆什麼時候送到）；沒給就晚一點自己送
+  const deferRequest = deps.deferRequest ?? ((fn) => { setTimeout(fn); });
   const { FLOORS, resolveDestination } = registry;
 
   let lastUnmount = null;
@@ -82,7 +84,8 @@ export function createTravelController(deps) {
   // 按了「重新載入」之後：{ floor, scene }（前往的目的地）。這一頁正在離開，不會回頭：
   // 不再接受換層、排隊的請求失效、已經開始的寫入照常收尾但不交出操作權
   let reloading = null;
-  // 自動回退過一次、之後還沒有一趟不是回退的換層成功進場：換層再失敗就不再自動回退，改顯示有按鈕的錯誤畫面
+  // 自動回退過一次、之後還沒有一趟從主程式這邊要求的（選單、錯誤畫面上的按鈕、開頁、測試入口）換層成功提交並進場：
+  // 失敗的那一趟沒有被更新的要求接手時，就不再自動回退，改顯示有按鈕的錯誤畫面
   // （場景自己要求去一個一直失敗的目的地時，不會沒有盡頭地回退、重掛、再要求）
   let fellBack = false;
   // 按下的當下通知：排隊等寫入結果的請求不必等寫入回來，先到的那個就讓它以 false 結束
@@ -253,7 +256,7 @@ export function createTravelController(deps) {
 
   // 失敗收尾：拆掉這次的半成品，能回退就回退，不能就顯示有按鈕的錯誤畫面。
   // 永遠回 false，不丟錯；收尾本身出錯時至少把序號和紀錄收乾淨
-  async function failTravel({ dest, to, seq, attempt, failure, error, done, fallback, origin }) {
+  async function failTravel({ dest, to, seq, attempt, failure, error, done, fallback, origin, chain }) {
     try {
       if (attempt) {
         // 已經正式進場（current 指著它）之後才出錯：拆掉的就是目前場景，current 不能還指著它
@@ -279,7 +282,7 @@ export function createTravelController(deps) {
       if (fallback && !fellBack && canGoBack) {
         fellBack = true;
         ui.toast('載入失敗，回到上一個安全點');
-        await travel(lastGood.floor, lastGood.scene, { fallback: false, report: false, origin: { floor: dest.floor, scene: dest.scene, reason } });
+        await travel(lastGood.floor, lastGood.scene, { fallback: false, report: false, origin: { floor: dest.floor, scene: dest.scene, reason }, chain });
         return false;
       }
       // 連回退也失敗：說明兩件事都失敗，按鈕指向玩家原本要去的地方
@@ -317,7 +320,7 @@ export function createTravelController(deps) {
   // 寫成功才正式進場，寫失敗就不進場
   // 沒有進入重新載入時，好幾個通過檢查的請求同時在等，只有最後一個會接手嘗試：前面的被取代，以 false 結束，不會一個一個照順序做
   // 回傳值只代表這次要求的目的地有沒有進得去；回到上一個場景不算成功
-  async function travel(floorN, sceneId, { fallback = true, report = true, origin = null } = {}) {
+  async function travel(floorN, sceneId, { fallback = true, report = true, origin = null, chain = null, relay = false, fromScene = false } = {}) {
     // 換層一律晚一個微任務才開始：外面的程式在主程式叫它的當下同步叫換層，不會在主程式這一段呼叫的中間開始
     await null;
     // 這一頁正在離開：不排隊、不掛載、不寫入
@@ -333,6 +336,11 @@ export function createTravelController(deps) {
       return false;
     }
     const to = `${dest.floor}/${dest.scene}`;
+    // 一串：從外面的入口或已經正式進場的場景要求換層開始；之後「還沒正式進場的掛載的轉交」和「自動回退」都接在同一串後面。
+    // asked 是這一串要求過的目的地。轉交（relay）要去這裡面的目的地不受理：到這裡再問一次（services.travel.request 提出的時候問過一次）
+    const asked = chain ?? new Set();
+    if (relay && asked.has(to)) return false;
+    asked.add(to);
     const def = FLOORS[dest.floor];
     let shared;
     if (checkFloorEntry) {
@@ -364,7 +372,7 @@ export function createTravelController(deps) {
     try {
       return await enter();
     } catch (unexpected) {
-      return await failTravel({ dest, to, seq, attempt: ctx.attempt, failure: 'mount-failed', error: unexpected, done, fallback, origin });
+      return await failTravel({ dest, to, seq, attempt: ctx.attempt, failure: 'mount-failed', error: unexpected, done, fallback, origin, chain: asked });
     } finally {
       ctx.attempt?.settle?.();
     }
@@ -433,14 +441,21 @@ export function createTravelController(deps) {
       let requested = false;
       const travelApi = {
         request: (f, s) => {
-          if (!live() || reloading || !resolveDestination(f, s)) return false; // 離開期間不受理，也不排計時器
+          const want = resolveDestination(f, s);
+          if (!live() || reloading || !want) return false; // 離開期間不受理，也不排計時器
           if (requested) return false;
+          // 場景還沒正式進場時提出的要求算轉交：同一串已經要求過的目的地不受理，不佔上面那一格，場景照常掛載完成
+          const early = current !== attempt;
+          if (early && asked.has(`${want.floor}/${want.scene}`)) {
+            warnOnce('travel.request:asked', '還沒正式進場就要求去這一串已經要求過的目的地，沒有受理');
+            return false;
+          }
           requested = true;
-          setTimeout(async () => {
+          deferRequest(async () => {
             try {
               if (!live()) { warnOnce('travel.request', 'travel.request 排好的換層到的時候這一次掛載已經失效，已忽略'); return; }
               if (reloading) return; // 按下「重新載入」之後才到的舊排程：不碰 lastTravel，也不前往別處
-              await travel(f, s);
+              await travel(f, s, early ? { chain: asked, relay: true, fromScene: true } : { fromScene: true });
             } finally {
               // 沒成功、場景還在（被擋下、被別的來源取代）：解除，之後可以再要求。成功的話這個場景已經卸載，不用處理
               if (live()) requested = false;
@@ -612,7 +627,9 @@ export function createTravelController(deps) {
         pending = null;
         current = attempt;
         saveGrant.open(); // 正式進場：存檔請求從這裡開始才會寫入
-        if (!origin && !viewOnly) fellBack = false; // 不是回退、而且有提交新安全點的換層成功進場：之後失敗又可以自動回退一次（只供檢視的不提交，不算）
+        // 恢復自動回退：不是回退、有提交新安全點、而且是從主程式這邊要求的（選單、錯誤畫面的按鈕、開頁、測試入口）。
+        // 場景自己用 services.travel.request 要求的不算：主程式分不出那是玩家走進門還是場景自己發的；只供檢視的不提交，也不算
+        if (!origin && !viewOnly && !fromScene) fellBack = false;
         if (!viewOnly) lastGood = dest;
         // 場景已經是目前場景；網址或標題改不了只記下來，不拆場景
         try { env.setUrl(dest.floor, dest.scene); } catch (err) { log.warn('[shell] 更新網址出錯', err); }
@@ -639,7 +656,7 @@ export function createTravelController(deps) {
       } catch (err) {
         error = err;
       }
-      return failTravel({ dest, to, seq, attempt, failure, error, done, fallback, origin });
+      return failTravel({ dest, to, seq, attempt, failure, error, done, fallback, origin, chain: asked });
     }
   }
 
