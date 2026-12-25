@@ -18,6 +18,7 @@ import { loadSharedGlb } from './shared-rig-loader.js';
 import { loadFloor15Kirito } from './hero-kirito-loader.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { sight } from './sight.js';
+import { hostAlmanac, bindAlmanac, HOLIDAY_NAMES } from './almanac.js';
 import { createInteractTargets } from '../../shared/interact/target.js';
 import { AincradClock, validatePreset } from '../../shared/sky/sky-core.js';
 import { AincradSky, loadSkyData, loadPreset } from '../../shared/sky/sky-render.js';
@@ -279,7 +280,9 @@ export class Floor015WorldEngine {
     this.tideHours = 1.2;
     this.timeScale = 30; // 30x: 1 game hour = 2 real minutes (smoother surge pacing)
     this.weatherIdx = 0;
-    this.weatherTimer = 0;
+    this.weatherAuto = true;   // false once the player picks a weather by hand
+    this.almanac = null;
+    this.towerDay = null;      // { id, holidays, season } from the almanac
     this.lastBellFired = -1;
     this.waterY = 0.25;
     this.pillarHz = 68;
@@ -485,6 +488,7 @@ export class Floor015WorldEngine {
     this._initPlayer();
     this._initWorld();
     this._initSharedSkyAndWeather();
+    this._initAlmanac();
     this._initVfxPools();
     this._initFrameCost();
     this._initEvents();
@@ -1918,6 +1922,7 @@ export class Floor015WorldEngine {
       '🌊 歡迎降臨第 15 層《潮汐鹽峽與懸索渡口》！目前為低潮通行窗，可自由探索全層、對話 NPC 或挑戰野外怪。',
       '🌊 Welcome to Floor 15: Tidal Salt-Fjord & Cable Crossings! Low tide is open—explore the disc, speak with locals, or hunt in the canyon.'
     ), 'info');
+    this._announceHoliday();
     this._emitHud();
   }
 
@@ -1985,6 +1990,51 @@ export class Floor015WorldEngine {
     } catch (err) {
       console.warn('[Floor015] AincradSky fallback to local sky dome:', err);
     }
+  }
+
+  /** S45: the shared almanac picks the weather, so everyone on the floor sees the same sky. Without it the floor keeps its own. */
+  async _initAlmanac() {
+    try {
+      const mounts = await hostAlmanac({ search: location.search, doc: document });
+      if (this._disposed) { mounts.dispose(); return; }
+      this.almanac = bindAlmanac(mounts, new Set(WEATHERS.map((w) => w.id)), (day) => {
+        const before = this.towerDay;
+        this.towerDay = day;
+        const fresh = day.holidays.filter((id) => !before?.holidays.includes(id) && HOLIDAY_NAMES[id]);
+        if (this.started) this._announceHoliday(fresh);
+        if (this.weatherAuto) this._followTowerWeather(!!before && this.started);
+        this.menuDirty = true;
+      });
+    } catch (err) {
+      console.warn('[Floor015] shared almanac unavailable, weather stays manual:', err?.message || err);
+    }
+  }
+
+  _announceHoliday(ids = this.towerDay?.holidays || []) {
+    const names = ids.map((id) => HOLIDAY_NAMES[id]).filter(Boolean);
+    if (names.length) this.cb.onToast?.(say(`🗓 全塔曆書：現在是${names.map((n) => n[0]).join('、')}。`, `🗓 Tower Almanac: ${names.map((n) => n[1]).join(', ')}.`), 'info');
+  }
+
+  _followTowerWeather(announce) {
+    const i = WEATHERS.findIndex((w) => w.id === this.towerDay?.id);
+    if (i < 0 || i === this.weatherIdx) return;
+    if (announce) this._showWeather(i);
+    else this.weatherIdx = i;
+  }
+
+  /** Back to the almanac after a weather picked by hand. */
+  followAlmanac() {
+    this.weatherAuto = true;
+    this._followTowerWeather(true);
+    this.menuDirty = true;
+  }
+
+  /** ' (about N min …)' for the red-flag lines, so a halted ferry never looks like a dead end. */
+  _calmHint(maxWind) {
+    if (!this.weatherAuto || !this.almanac?.enabled) return say('', '');
+    const min = this.almanac.minutesUntil((id) => WEATHERS.find((w) => w.id === id).wind <= maxWind);
+    if (min) return say(`約 ${min} 分鐘後風勢轉弱；也可以從地圖傳送，或趁低潮走谷底。`, ` Winds ease in about ${min} min; the map can take you across, or walk the gorge at low tide.`);
+    return say('可以從地圖傳送，或趁低潮走谷底。', ' The map can take you across, or walk the gorge at low tide.');
   }
 
   _syncNearWeather() {
@@ -2238,8 +2288,14 @@ export class Floor015WorldEngine {
     ), 'info');
   }
 
+  /** A weather picked by hand holds until the player goes back to the almanac. */
   setWeather(idx) {
-    this.weatherIdx = idx % WEATHERS.length;
+    this.weatherAuto = false;
+    this._showWeather(idx % WEATHERS.length);
+  }
+
+  _showWeather(idx) {
+    this.weatherIdx = idx;
     this.menuDirty = true;
     const w = WEATHERS[this.weatherIdx];
     const wen = WEATHER_EN[w.id];
@@ -3375,8 +3431,8 @@ export class Floor015WorldEngine {
     if (weather.wind > maxWind) {
       this.waitingForCage = null;
       this.cb.onToast?.(say(
-        `🚩 瑪爾塔拉下停駛紅旗！目前陣風 ${weather.wind.toFixed(1)} m/s 超過 ${maxWind} m/s 安全紅線！`,
-        `🚩 Marta ran up the red flag! Crosswind ${weather.wind.toFixed(1)} m/s exceeds the ${maxWind} m/s safety limit!`
+        `🚩 瑪爾塔拉下停駛紅旗！目前陣風 ${weather.wind.toFixed(1)} m/s 超過 ${maxWind} m/s 安全紅線！${this._calmHint(maxWind)}`,
+        `🚩 Marta ran up the red flag! Crosswind ${weather.wind.toFixed(1)} m/s exceeds the ${maxWind} m/s safety limit!${this._calmHint(maxWind)}`
       ), 'warn');
       return false;
     }
@@ -3572,8 +3628,8 @@ export class Floor015WorldEngine {
       if (weather.wind > maxWind) {
         this.waitingForCage = null;
         this.cb.onToast?.(say(
-          `🚩 瑪爾塔拉下停駛紅旗！目前陣風 ${weather.wind.toFixed(1)} m/s 超過 ${maxWind} m/s 安全紅線（完成瑪爾塔主索重絞可放寬至 16 m/s）！`,
-          `🚩 Marta raised the red flag! Gusts at ${weather.wind.toFixed(1)} m/s exceed the ${maxWind} m/s limit (re-stranding the cables raises it to 16 m/s).`
+          `🚩 瑪爾塔拉下停駛紅旗！目前陣風 ${weather.wind.toFixed(1)} m/s 超過 ${maxWind} m/s 安全紅線（完成瑪爾塔主索重絞可放寬至 16 m/s）！${this._calmHint(maxWind)}`,
+          `🚩 Marta raised the red flag! Gusts at ${weather.wind.toFixed(1)} m/s exceed the ${maxWind} m/s limit (re-stranding the cables raises it to 16 m/s).${this._calmHint(maxWind)}`
         ), 'warn');
         return;
       }
@@ -6121,6 +6177,7 @@ export class Floor015WorldEngine {
     this._envRT?.dispose?.();
     this.vfxPool?.dispose?.();
     this.nearWeather?.dispose?.();
+    this.almanac?.dispose();
     this.aincradSky?.dispose?.();
     this.playerAvatar?.dispose?.();
     this.interactTargets?.clear?.();

@@ -35,6 +35,7 @@ import {
   eggSaltBootsLine, eggFifthPillarLine, eggHerringCatsLine, eggTideWatchLine
 } from './disc/eggs.js';
 import { outside } from './disc/field.js';
+import { HOLIDAY_NAMES, SEASON_NAMES } from './almanac.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, WEATHERS, NPC_DEFS,
   QUEST_CATALOG, TAVERN_RUMORS, SWORD_SKILLS, SWORD_SKILL_MAP, DEFAULT_EQUIPPED_SKILLS,
@@ -1187,6 +1188,20 @@ function renderMap() {
     <p class="f15-footnote">${en ? `Position X ${Math.round(engine.playerPos.x)}  Y ${engine.playerPos.y.toFixed(1)}m  Z ${Math.round(engine.playerPos.z)} · Tide ${engine.waterY.toFixed(1)}m` : `目前座標 X ${Math.round(engine.playerPos.x)}　Y ${engine.playerPos.y.toFixed(1)}m　Z ${Math.round(engine.playerPos.z)}　·　水位 ${engine.waterY.toFixed(1)}m`}</p>`;
 }
 
+/** S45: what the shared almanac says right now, and the way back to it after a weather picked by hand. */
+function almanacRow(en) {
+  const day = engine.towerDay;
+  if (!engine.almanac?.enabled || !day) return '';
+  const k = en ? 1 : 0;
+  const time = new Date(engine.almanac.now()).toLocaleTimeString('en-GB', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' });
+  const today = [SEASON_NAMES[day.season]?.[k], ...day.holidays.map((id) => HOLIDAY_NAMES[id]?.[k])].filter(Boolean).join(' · ');
+  const next = engine.weatherAuto ? engine.almanac.minutesUntil((id) => id !== day.id) : null;
+  const note = engine.weatherAuto
+    ? (next ? (en ? `Next change in about ${next} min` : `約 ${next} 分鐘後換天氣`) : (en ? 'Shared by the whole tower' : '全塔同一份天氣'))
+    : (en ? 'Weather picked by hand · tap to follow the tower again' : '目前是手動天氣 · 點一下恢復跟隨');
+  return row('almanac-follow', en ? `Tower Almanac · ${today}` : `全塔曆書 · ${today}`, en ? `Tower time ${time} · ${note}` : `塔內時間 ${time} · ${note}`, 'globe');
+}
+
 function renderTools() {
   const en = lang === 'en';
   const perf = window.__floor015Stats || {};
@@ -1237,6 +1252,7 @@ function renderTools() {
     <div class="seg-grid">${WEATHERS.map((wt, idx) =>
       `<button type="button" data-action="weather-${idx}" aria-pressed="${engine.weatherIdx === idx}">${esc(en ? (WEATHER_EN[wt.id]?.name || wt.zh) : wt.zh)}</button>`
     ).join('')}</div>
+    ${almanacRow(en)}
     ${caption(en ? 'LIGHTING // COLOR GRADING' : 'LIGHTING // 電影光影調色')}
     <div class="seg-grid">${moods.map(([id, label]) =>
       `<button type="button" data-action="mood-${id}" aria-pressed="${engine.lightingMood === id}">${label}</button>`
@@ -2923,6 +2939,11 @@ function useAction(action) {
     closeWindow();
     touchHud?.editLayout(true);
     lockEngine();
+    return;
+  }
+  if (action === 'almanac-follow') {
+    engine.followAlmanac();
+    show('tools', true);
     return;
   }
   if (action === 'sky-realtime') {
