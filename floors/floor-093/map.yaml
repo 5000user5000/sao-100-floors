@@ -126,7 +126,7 @@ zones:
     combat_radius_m: 26
     connections: ["sakura-avenue"]
     landmarks:
-      - { id: "court-gate", name_zh: "庭門", at: { x: 0, y: 444 }, door_height_m: 14, sword_height_m: 19, note: "兩扇門是一對收攏的羽翼，上方浮著一圈花。門的兩側各插著一把劍，被樹根纏住：西邊那把是透明的晶體，裡面亮著，像「未央」；東邊那把是黑鋼，沒有光，像「負曉」。上方的兩個旗扣是空的。有人走近，門就往裡打開；進去之後關上。" }
+      - { id: "court-gate", name_zh: "庭門", at: { x: 0, y: 444 }, door_height_m: 14, sword_height_m: 19, note: "兩扇門是一對收攏的羽翼，上方用細根吊著一圈花，線很細，遠看像浮著。門的兩側各插著一把劍，被樹根纏住：西邊那把是透明的晶體，裡面亮著，像「未央」；東邊那把是黑鋼，沒有光，像「負曉」。上方的兩個旗扣是空的。有人走近，門就往裡打開；進去之後關上。" }
       - { id: "blacksteel-stakes", name_zh: "十二根黑鋼樁", at: { x: 0, y: 480 }, ring_radius_m: 30 }
       - { id: "root-wall", name_zh: "根壁", at: { x: 0, y: 480 }, ring_radius_m: 39 }
       - { id: "sleeping-tree", name_zh: "巨櫻的樹幹", at: { x: 0, y: 522 }, radius_m: 4.6, note: "和根壁重疊 1.6 m 是刻意的，樹幹嵌在根壁裡。" }
@@ -182,7 +182,7 @@ routes:
     points: [[-366, 84, 50], [-330, 130, 69], [-345, 165, 76], [-380, 180, 85]]
 
 waystones:  # 路石的由來見 README.md 第 1 節。at 是玩家轉移過去站的位置，石頭立在旁邊
-  - { id: "way-warm-hall", name_zh: "暖廳", at: { x: -29, y: -273 }, lit: true }
+  - { id: "way-warm-hall", name_zh: "暖廳", at: { x: -29, y: -273 }, lit: true, note: "在暖廳南牆外 21 公尺。" }
   - { id: "way-forge", name_zh: "鍛造區", at: { x: -111, y: -320 }, lit: true }
   - { id: "way-graveyard", name_zh: "墓園", at: { x: 95, y: -214 }, lit: true }
   - { id: "way-lookout", name_zh: "南城牆望台", at: { x: 48, y: -501, z: 7 }, lit: true }
