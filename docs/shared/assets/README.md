@@ -111,7 +111,7 @@ node scripts/asset_index.mjs --find 螃蟹
 
 ## 備份與還原
 
-清單合併到 `main` 後，[`asset-backup.yml`](../../../.github/workflows/asset-backup.yml) 會從資產倉下載登記的檔案，逐個核對 SHA-256，打包放到 [GitHub Releases](https://github.com/waterdolphinkiller/sao-100-floors/releases)（標籤 `asset-backup-年份`）。每週再檢查一次有沒有漏掉。網頁不讀這裡，只供資產倉出問題時還原。
+[`asset-backup.yml`](../../../.github/workflows/asset-backup.yml) 每天執行一次，清單有變動時會從資產倉下載登記的檔案，逐個核對 SHA-256，打包放到 [GitHub Releases](https://github.com/waterdolphinkiller/sao-100-floors/releases)（標籤 `asset-backup-年-月`）。維護者也可以在 Actions 手動執行。網頁不讀這裡，只供資產倉出問題時還原。
 
 - 每份清單一個 zip，裡面有清單（作者與授權）與全部檔案。素材、作者或授權有變動才新增一份，舊的不覆蓋。**請勿刪除舊備份**。
 - **從主倉移除原檔前**，先執行 `--status`，看到「已備份」才移除。

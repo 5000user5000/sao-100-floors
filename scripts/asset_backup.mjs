@@ -21,7 +21,7 @@ import { crc32 } from 'node:zlib';
 import { manifestProblems } from '../docs/shared/assets/assets.js';
 import { NAME, fetchFiles, findManifests } from './asset_manifest.mjs';
 
-export const TAG = 'asset-backup-'; // 後面接年份，每年一個 Release，避免超過單一 Release 1000 個檔案的上限
+export const TAG = 'asset-backup-'; // 後面接年月。每月一個 Release，避免超過單一 Release 1000 個檔案的上限
 const MAX_BYTES = 2 * 1024 ** 3 - 1; // GitHub Releases 的單檔上限是 2 GiB
 const sha256 = data => createHash('sha256').update(data).digest('hex');
 const byName = ([a], [b]) => (a < b ? -1 : 1);
@@ -158,10 +158,10 @@ const NOTES = `外置資產的自動備份（#684）。素材平常放在 [Huggi
 - 核對與還原方式見 [說明](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/docs/shared/assets/README.md#備份與還原)。
 `;
 
-export function upload(file, { tags, year = new Date().getUTCFullYear(), run = gh }) {
-  const tag = TAG + year, name = basename(file);
+export function upload(file, { tags, month = new Date().toISOString().slice(0, 7), run = gh }) {
+  const tag = TAG + month, name = basename(file);
   if (!tags.has(tag)) {
-    run('release', 'create', tag, '--title', `外置資產備份 ${year}`, '--notes', NOTES, '--prerelease', '--latest=false');
+    run('release', 'create', tag, '--title', `外置資產備份 ${month}`, '--notes', NOTES, '--prerelease', '--latest=false');
     tags.add(tag);
   }
   run('release', 'upload', tag, file, '--clobber'); // 只會蓋掉先前上傳到一半的同名檔案

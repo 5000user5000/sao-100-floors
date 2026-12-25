@@ -90,21 +90,28 @@ test('素材、作者或授權改變才重新備份；說明與 revision 不影�
   assert.match(backupName({ ...manifestOf(CONTENT), prefix: 'shared/models/' }), /^shared\.models_/);
 });
 
-test('上傳到當年的 Release，核對雜湊；下次就認得已備份', async t => {
+test('上傳到當月的 Release，核對雜湊；下次就認得已備份', async t => {
   const { folder, output } = setup(t), file = await pack(folder, output, host(CONTENT)), { run, releases } = fakeGh();
   const { tags, found } = published(run);
   assert.equal(found.size, 0);
-  assert.equal(upload(file, { tags, year: 2026, run }), `${TAG}2026`);
-  upload(file, { tags, year: 2026, run });
+  assert.equal(upload(file, { tags, month: '2026-12', run }), `${TAG}2026-12`);
+  upload(file, { tags, month: '2026-12', run });
   assert.equal(releases.length, 1);
-  assert.equal(published(run).found.get(basename(file)).tag, `${TAG}2026`);
+  assert.equal(published(run).found.get(basename(file)).tag, `${TAG}2026-12`);
 });
 
 test('上傳後內容不符就移除並報錯；上傳到一半的檔案與其他 Release 不算備份', async t => {
   const { folder, output } = setup(t), file = await pack(folder, output, host(CONTENT)), name = basename(file), { run, releases } = fakeGh({ corrupt: true });
-  assert.throws(() => upload(file, { tags: published(run).tags, year: 2026, run }), /上傳後核對失敗/);
+  assert.throws(() => upload(file, { tags: published(run).tags, month: '2026-12', run }), /上傳後核對失敗/);
   assert.deepEqual(releases[0].assets, []);
   releases[0].assets.push({ name, state: 'starter' });
   releases.push({ tag: 'v0.28.0', draft: false, assets: [{ name, state: 'uploaded' }] });
   assert.equal(published(run).found.size, 0);
+});
+
+test('換月後，先前 Release 裡的備份仍然認得，不會重做', async t => {
+  const { folder, output } = setup(t), file = await pack(folder, output, host(CONTENT)), { run, releases } = fakeGh();
+  releases.push({ tag: `${TAG}2026`, draft: false, assets: [{ name: 'old.zip', state: 'uploaded' }] }); // 改成每月之前的標籤
+  assert.match(upload(file, { tags: published(run).tags, run }), /^asset-backup-\d{4}-\d{2}$/);
+  assert.deepEqual([...published(run).found.keys()].sort(), [basename(file), 'old.zip'].sort());
 });

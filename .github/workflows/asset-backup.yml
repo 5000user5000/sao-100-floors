@@ -1,15 +1,15 @@
 name: Back up external assets
 
-# 外置資產（#684）備份到 GitHub Releases。清單變動時備份新內容，每週再檢查一次有沒有漏掉。
+# 外置資產（#684）備份到 GitHub Releases。每天一次，只備份有變動的清單。
+# 不在每次合併時執行：同一層一天改很多次，也只會產生一份備份。急著移除主倉原檔時可以手動執行。
 on:
   push:
     branches: [main]
     paths:
-      - 'docs/**/asset-manifest.json'
       - 'scripts/asset_backup.mjs'
       - '.github/workflows/asset-backup.yml'
   schedule:
-    - cron: '41 3 * * 1'
+    - cron: '41 19 * * *'
   workflow_dispatch:
 
 permissions:
