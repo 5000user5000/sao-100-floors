@@ -130,7 +130,7 @@ export function createNpcSystem(ctx = {}, deps = {}) {
           model.name = 'npc-' + def.id + '-model';
           n.object.add(model);
         })
-        .catch(() => { /* keep fallback */ });
+        .catch((err) => { console.error('[floor10 npc] model load failed', def.id, err); });
     }
   }
 
@@ -351,7 +351,7 @@ export function createNpcSystem(ctx = {}, deps = {}) {
     const dlg = buildDialogue(n.id);
     events.emit('dialogue', dlg);
     if (opts.present !== false) {
-      try { ctx.hud?.dialog?.(dlg); ctx.onDialogue?.(dlg); } catch (_) { /* optional */ }
+      try { ctx.hud?.dialog?.(dlg); ctx.onDialogue?.(dlg); } catch (err) { console.error('[floor10 npc] dialog failed', err); }
     }
     return dlg;
   }

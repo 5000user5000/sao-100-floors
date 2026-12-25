@@ -115,7 +115,7 @@ export function createLighting(renderer, scene, camera, { isPhone = false, snow 
     renderer.shadowMap.needsUpdate = true;
   }
 
-  function update(dt, { hour = 9.2, weather = 'clear_morning_mist', playerX = 0, playerZ = 44 } = {}) {
+  function update(dt, { hour = 9.2, weather = 'clear_morning_mist', playerX = 0, playerZ = 44, zone = 'town' } = {}) {
     shadowTimer += dt;
     const movedSq = (playerX - lastShadowX) ** 2 + (playerZ - lastShadowZ) ** 2;
     if (movedSq >= 2.56 || shadowTimer >= 0.12) {
@@ -127,9 +127,11 @@ export function createLighting(renderer, scene, camera, { isPhone = false, snow 
     const isNight = hour >= 19.5 || hour < 5.5;
     if (cinema) cinema.setMood(isDusk || isNight ? 'dusk' : 'dawn');
 
+    const inMaze = zone === 'labyrinth';
     if (weather === 'dense_fog') scene.fog.density = 0.015;
     else if (weather === 'light_rain') scene.fog.density = 0.010;
-    else scene.fog.density = 0.0068;
+    else if (inMaze) scene.fog.density = snow ? 0.0135 : 0.0148;
+    else scene.fog.density = snow ? 0.0076 : 0.0068;
 
     if (isNight) {
       scene.fog.color.setHex(0x162647);
@@ -147,14 +149,24 @@ export function createLighting(renderer, scene, camera, { isPhone = false, snow 
       hemiLight.groundColor.setHex(0x4a3b34);
       hemiLight.intensity = 0.68;
       scene.environmentIntensity = 0.52;
+    } else if (inMaze) {
+      scene.fog.color.setHex(0x3f6d64);
+      scene.background.setHex(0x4a7a70);
+      sunLight.color.setHex(0xd8f0d4);
+      sunLight.intensity = 1.22;
+      hemiLight.color.setHex(0xb7e0d4);
+      hemiLight.groundColor.setHex(0x2c4638);
+      hemiLight.intensity = 0.62;
+      scene.environmentIntensity = 0.48;
     } else {
-      scene.fog.color.setHex(snow ? 0x9ab0b8 : 0x6e8f80);
-      sunLight.color.setHex(0xfff1dc);
-      sunLight.intensity = 1.55;
-      hemiLight.color.setHex(0xdceeff);
-      hemiLight.groundColor.setHex(0x4b5c42);
-      hemiLight.intensity = 0.68;
-      scene.environmentIntensity = 0.56;
+      scene.fog.color.setHex(snow ? 0x8aa4b0 : 0x6e8f80);
+      scene.background.setHex(snow ? 0x8eacb6 : 0x6d9385);
+      sunLight.color.setHex(snow ? 0xe8f2ff : 0xfff1dc);
+      sunLight.intensity = snow ? 1.42 : 1.55;
+      hemiLight.color.setHex(snow ? 0xd4e6f4 : 0xdceeff);
+      hemiLight.groundColor.setHex(snow ? 0x6a7380 : 0x4b5c42);
+      hemiLight.intensity = snow ? 0.78 : 0.68;
+      scene.environmentIntensity = snow ? 0.62 : 0.56;
     }
 
     if (sky) {

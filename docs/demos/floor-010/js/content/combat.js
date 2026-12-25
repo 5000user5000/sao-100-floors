@@ -4,43 +4,35 @@
  * 霧行者 / 竹甲武者 (bamboo labyrinth), 迷宮守衛・竹偶 (waterworks).
  * 千本鳥居參道 and the arena spawn nothing ("安靜本身就是警告").
  *
- * Models: ONLY shared models whose manifest floors_usable includes floor 10.
- * The spec creatures have no dedicated GLB, so each is represented by an allowed shared model
- * (mapping recorded in MONSTER_DEFS[].modelNote). the floor-024-only crab/perch models
- * and monster_canyon_wyvern (020-100) are never referenced.
+ * Models: Floor 10 PBR `_low.glb` creatures from models/MANIFEST.json.
+ * Combat instances share the already-loaded templates so phone Draw Calls stay in budget.
  *
  * S43: every attack shows a ground telegraph (circle / cone / line) whose outline equals the hit area.
  */
 
 import { t } from './i18n.js';
 import {
-  resolveTHREE, resolveScene, playerPos, dist2, createEmitter, mat, mesh, tryGetModel, normalizeModel,
+  resolveTHREE, resolveScene, playerPos, dist2, createEmitter, loadFloorModel,
   disposeObject, notify, playSound, clamp,
 } from './util.js';
 import { createTelegraphPool, coversArea } from './telegraph.js';
 import { zoneAt, isNoSpawn } from './env-rules.js';
 
-const SHARED = '../../shared/models/monsters/';
-
-/** Shared monster models allowed on floor 10 per docs/shared/models/manifest.json floors_usable. */
+/** Floor 10 PBR monster models. Heights match models/MANIFEST.json bounding boxes. */
 export const ALLOWED_MONSTER_MODELS = Object.freeze({
-  monster_frenzied_boar: { floors: '001-015', height: 1.35 },
-  monster_labyrinth_skeleton_swordsman: { floors: '001-099', height: 1.82 },
-  monster_wasteland_dire_wolf: { floors: '001-090', height: 1.45 },
-  monster_reedshade_wolf: { floors: '001-075', height: 1.4 },
-  monster_maneater_flytrap: { floors: '001-075', height: 2.4 },
-  monster_living_heavy_knight: { floors: '010-100', height: 2.35 },
-  monster_armored_cave_spider: { floors: '001-099', height: 1.9 },
-  monster_ancient_gargoyle: { floors: '001-100', height: 2.8 },
-  monster_goblin_raider: { floors: '001-050', height: 1.38 },
-  monster_dark_elf_swordswoman: { floors: '003-075', height: 1.7 },
+  f010_bamboo_hare: { file: 'f010_bamboo_hare_low.glb', height: 0.745 },
+  f010_aotake_snake: { file: 'f010_aotake_snake_low.glb', height: 0.573 },
+  f010_bamboo_monkey: { file: 'f010_bamboo_monkey_low.glb', height: 1.502 },
+  f010_mist_walker: { file: 'f010_mist_walker_low.glb', height: 1.62 },
+  f010_bamboo_armor_warrior: { file: 'f010_bamboo_armor_warrior_low.glb', height: 2.31 },
+  f010_bamboo_puppet: { file: 'f010_bamboo_puppet_low.glb', height: 2.42 },
 });
 
 
 export const MONSTER_DEFS = Object.freeze([
   {
     id: 'bamboo_hare', nameKey: 'monster.hare.name', level: 17, zone: 'outskirts',
-    model: 'monster_frenzied_boar', modelNote: '竹林野兔無專屬模型，以允許的 monster_frenzied_boar 代表獵物型小怪',
+    model: 'f010_bamboo_hare', modelNote: '竹林野兔使用本層 PBR 模型 f010_bamboo_hare_low.glb',
     hp: 120, damage: 40, speed: 3.2, aggroRadius: 5, flee: true, respawnS: 180, xp: 60,
     loot: [{ key: 'item.rabbitMeat', n: 1 }],
     attacks: [{ id: 'lunge', shape: 'cone', radius: 2.2, halfAngle: 0.6, windup: 0.8, recover: 0.9, cooldown: 2.4, mult: 1 }],
@@ -48,7 +40,7 @@ export const MONSTER_DEFS = Object.freeze([
   },
   {
     id: 'green_snake', nameKey: 'monster.snake.name', level: 18, zone: 'stream',
-    model: 'monster_reedshade_wolf', modelNote: '青竹蛇無專屬模型，以允許的 monster_reedshade_wolf（水岸伏擊型）代表',
+    model: 'f010_aotake_snake', modelNote: '青竹蛇使用本層 PBR 模型 f010_aotake_snake_low.glb',
     hp: 180, damage: 70, speed: 2.6, aggroRadius: 6, ambush: true, nightBonus: true, respawnS: 300, xp: 110,
     loot: [{ key: 'item.snakeGall', n: 1 }],
     attacks: [{ id: 'bite', shape: 'line', length: 3.2, width: 1.0, windup: 0.85, recover: 1.0, cooldown: 2.6, mult: 1 }],
@@ -56,7 +48,7 @@ export const MONSTER_DEFS = Object.freeze([
   },
   {
     id: 'node_monkey', nameKey: 'monster.monkey.name', level: 18, zone: 'outskirts',
-    model: 'monster_goblin_raider', modelNote: '竹節猿無專屬模型，以允許的 monster_goblin_raider（群居小型人形）代表',
+    model: 'f010_bamboo_monkey', modelNote: '竹節猿使用本層 PBR 模型 f010_bamboo_monkey_low.glb',
     hp: 240, damage: 80, speed: 3.0, aggroRadius: 7, pack: true, respawnS: 600, xp: 130,
     loot: [{ key: 'item.bamboo', n: 2 }],
     attacks: [{ id: 'slam', shape: 'circle', radius: 2.0, windup: 0.9, recover: 1.1, cooldown: 2.8, mult: 1 }],
@@ -64,7 +56,7 @@ export const MONSTER_DEFS = Object.freeze([
   },
   {
     id: 'mist_walker', nameKey: 'monster.mistwalker.name', level: 19, zone: 'labyrinth',
-    model: 'monster_dark_elf_swordswoman', modelNote: '霧行者（人形怪）無專屬模型，以允許的 monster_dark_elf_swordswoman 代表人型敵人',
+    model: 'f010_mist_walker', modelNote: '霧行者使用本層 PBR 模型 f010_mist_walker_low.glb',
     hp: 320, damage: 110, speed: 2.8, aggroRadius: 8, soundHunter: true, respawnS: 900, xp: 180,
     loot: [],
     attacks: [{ id: 'sweep', shape: 'cone', radius: 2.8, halfAngle: 1.0, windup: 0.9, recover: 1.0, cooldown: 2.5, mult: 1 }],
@@ -72,7 +64,7 @@ export const MONSTER_DEFS = Object.freeze([
   },
   {
     id: 'armored_warrior', nameKey: 'monster.armored.name', level: 20, zone: 'labyrinth', elite: true,
-    model: 'monster_living_heavy_knight', modelNote: '竹甲武者（菁英重甲）無專屬模型，以允許的 monster_living_heavy_knight 代表',
+    model: 'f010_bamboo_armor_warrior', modelNote: '竹甲武者使用本層 PBR 模型 f010_bamboo_armor_warrior_low.glb',
     hp: 900, damage: 180, speed: 2.0, aggroRadius: 8, respawnS: 1800, xp: 420,
     resist: { slash: 0.5 }, weak: { blunt: 1.3, pierce: 1.25 },
     loot: [{ key: 'item.armorPlate', n: 1 }],
@@ -84,7 +76,7 @@ export const MONSTER_DEFS = Object.freeze([
   },
   {
     id: 'bamboo_puppet', nameKey: 'monster.puppet.name', level: 21, zone: 'labyrinth', construct: true,
-    model: 'monster_labyrinth_skeleton_swordsman', modelNote: '竹偶（機關造物）無專屬模型，以允許的 monster_labyrinth_skeleton_swordsman（迷宮雜兵）代表',
+    model: 'f010_bamboo_puppet', modelNote: '竹偶使用本層 PBR 模型 f010_bamboo_puppet_low.glb',
     hp: 520, damage: 140, speed: 1.8, aggroRadius: 6, respawnS: 240, xp: 260,
     loot: [],
     attacks: [{ id: 'thrust', shape: 'line', length: 4.0, width: 1.1, windup: 0.95, recover: 1.1, cooldown: 2.8, mult: 1 }],
@@ -103,24 +95,132 @@ export function createCombatSystem(ctx = {}, deps = {}) {
   if (root) { root.name = 'floor10-content-monsters'; scene.add(root); }
   const monsters = [];
   const tuning = ctx.combatTuning || {};
+  const batches = new Map();
+  const dummy = THREE ? new THREE.Object3D() : null;
+  const phone = ctx.quality === 'phone' || ctx.isPhone === true;
+  let modelsReady = false;
+  let modelsFailed = false;
+  let modelsLoading = false;
+
+  function hideFallback(g) {
+    const fb = g?.getObjectByName?.('fallback');
+    if (fb) fb.visible = false;
+  }
 
   function buildMesh(def) {
     if (!root) return null;
     const g = new THREE.Group();
     g.name = 'monster-' + def.id;
-    const color = { bamboo_hare: 0xb59a6a, green_snake: 0x4f8f4a, node_monkey: 0x7a5a3a, mist_walker: 0x6f7f8f, armored_warrior: 0x8a7a3a, bamboo_puppet: 0x9aa06a }[def.id] || 0x888888;
     const h = ALLOWED_MONSTER_MODELS[def.model]?.height || 1.5;
-    const body = mesh(THREE, new THREE.CapsuleGeometry(h * 0.25, h * 0.5, 4, 8), mat(THREE, color), 'fallback');
+    // Capsule stays hidden in normal view; shown only if the PBR GLB fails to load.
+    const body = new THREE.Mesh(
+      new THREE.CapsuleGeometry(h * 0.25, h * 0.5, 4, 8),
+      new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.8 }),
+    );
+    body.name = 'fallback';
     body.position.y = h * 0.5;
+    body.visible = false;
     g.add(body);
     root.add(g);
-    tryGetModel(ctx, def.model).then(m => {
-      if (!m) return;
-      normalizeModel(THREE, m, h);
-      body.visible = false;
-      g.add(m);
-    }).catch(() => {});
     return g;
+  }
+
+  function makeBatch(def, parts, minY) {
+    const cap = Math.max(4, def.spawns.length + 2);
+    const meshes = parts.map((part) => {
+      const im = new THREE.InstancedMesh(part.geometry, part.material, cap);
+      im.name = 'combat-' + def.model;
+      im.castShadow = false;
+      im.receiveShadow = true;
+      im.frustumCulled = true;
+      im.count = 0;
+      root.add(im);
+      return im;
+    });
+    batches.set(def.id, { def, parts, minY, meshes, cap });
+  }
+
+  async function ensureModels() {
+    if (!THREE || !root || modelsReady || modelsFailed || modelsLoading) return;
+    let pending = 0;
+    for (const def of MONSTER_DEFS) {
+      if (batches.has(def.id)) continue;
+      const tpl = ctx.getModelTemplate?.(def.model);
+      if (tpl?.parts?.length) {
+        makeBatch(def, tpl.parts, tpl.minY || 0);
+        continue;
+      }
+      pending++;
+    }
+    if (batches.size === MONSTER_DEFS.length) {
+      modelsReady = true;
+      for (const m of monsters) hideFallback(m.object);
+      return;
+    }
+    if (pending && ctx.getModelTemplate) return; // wait for world templates
+    modelsLoading = true;
+    try {
+      for (const def of MONSTER_DEFS) {
+        if (batches.has(def.id)) continue;
+        const spec = ALLOWED_MONSTER_MODELS[def.model];
+        const scene = await loadFloorModel(ctx, spec.file, spec.height);
+        if (!scene) throw new Error('missing ' + spec.file);
+        scene.updateMatrixWorld(true);
+        const parts = [];
+        scene.traverse((o) => {
+          if (o.isMesh && o.geometry) parts.push({ geometry: o.geometry, material: o.material, matrix: o.matrixWorld.clone() });
+        });
+        if (!parts.length) throw new Error('no mesh in ' + spec.file);
+        const box = new THREE.Box3().setFromObject(scene);
+        makeBatch(def, parts, Number.isFinite(box.min.y) ? box.min.y : 0);
+      }
+      modelsReady = true;
+      for (const m of monsters) hideFallback(m.object);
+    } catch (err) {
+      modelsFailed = true;
+      console.error('[floor-010] combat PBR models failed:', err);
+      for (const m of monsters) {
+        const fb = m.object?.getObjectByName?.('fallback');
+        if (fb) fb.visible = true;
+      }
+    } finally {
+      modelsLoading = false;
+    }
+  }
+
+  function syncBatches(camera) {
+    if (!modelsReady || !dummy) return;
+    const cam = camera || ctx.camera;
+    const cx = cam?.position?.x ?? 0;
+    const cz = cam?.position?.z ?? 0;
+    const maxDist = phone ? 22 : 58;
+    const hideOnQuietApproach = cam && cz > 12;
+    for (const batch of batches.values()) {
+      let count = 0;
+      if (hideOnQuietApproach) {
+        batch.meshes.forEach((im) => { im.count = 0; im.visible = false; });
+        continue;
+      }
+      for (const m of monsters) {
+        if (m.def.id !== batch.def.id || m.state === 'dead') continue;
+        if (cam && Math.hypot(m.x - cx, m.z - cz) > maxDist) continue;
+        if (count >= batch.cap) break;
+        const s = m.state === 'hidden' ? 0.85 : (m.state === 'telegraph' ? 1 + 0.05 * Math.sin(m.t * 30) : 1);
+        dummy.position.set(m.x, -(batch.minY * s), m.z);
+        dummy.rotation.set(0, m.yaw, 0);
+        dummy.scale.setScalar(s);
+        dummy.updateMatrix();
+        batch.meshes.forEach((im, pi) => {
+          im.setMatrixAt(count, new THREE.Matrix4().multiplyMatrices(dummy.matrix, batch.parts[pi].matrix));
+        });
+        count++;
+      }
+      batch.meshes.forEach((im) => {
+        im.count = count;
+        im.visible = count > 0;
+        im.instanceMatrix.needsUpdate = true;
+      });
+    }
   }
 
   function spawn(defId, x, z, opts = {}) {
@@ -149,7 +249,7 @@ export function createCombatSystem(ctx = {}, deps = {}) {
       if (typeof ctx.damagePlayer === 'function') return ctx.damagePlayer(amount, info);
       if (ctx.player && Number.isFinite(ctx.player.hp)) { ctx.player.hp = Math.max(0, ctx.player.hp - amount); return; }
       if (ctx.state && Number.isFinite(ctx.state.php)) { ctx.state.php = Math.max(0, ctx.state.php - amount); return; }
-    } catch (_) { /* optional */ }
+    } catch (err) { console.error('[floor-010] damagePlayer failed', err); }
   }
 
   function playerInvulnerable(state) {
@@ -342,7 +442,7 @@ export function createCombatSystem(ctx = {}, deps = {}) {
       m.object.position.set(m.x, 0, m.z);
       m.object.rotation.y = m.yaw;
       if (m.hitFlash > 0) m.hitFlash -= dt;
-      m.object.visible = m.state !== 'dead';
+      m.object.visible = m.state !== 'dead' && modelsFailed;
       if (m.state === 'hidden') m.object.scale.setScalar(0.85);
       else m.object.scale.setScalar(m.state === 'telegraph' ? 1 + 0.05 * Math.sin(m.t * 30) : 1);
     }
@@ -355,7 +455,9 @@ export function createCombatSystem(ctx = {}, deps = {}) {
     const p = playerPos(ctx, state);
     const mods = state.modifiers || deps.env?.getActiveModifiers?.({ ...state, position: p, carrying: deps.quests?.isCarryingChild?.() }) || {};
     if (state.paused) return;
+    ensureModels();
     for (const m of monsters) updateMonster(m, dt, p, state, mods);
+    syncBatches(state.camera || ctx.camera);
     if (mods.zone === 'approach' && !quietAnnounced) { quietAnnounced = true; events.emit('quietApproach', {}); }
     if (mods.zone !== 'approach') quietAnnounced = false;
     // core-driven player attack input
@@ -388,6 +490,6 @@ export function createCombatSystem(ctx = {}, deps = {}) {
     activeTelegraphs: () => monsters.filter(m => m.state === 'telegraph').map(m => ({ uid: m.uid, area: { ...m.attack.area }, progress: m.t / m.attack.windup })),
     update,
     snapshot() { return { count: monsters.length, alive: monsters.filter(m => m.state !== 'dead').length, telegraphing: monsters.filter(m => m.state === 'telegraph').length }; },
-    dispose() { events.clear(); pool.dispose(); if (root) disposeObject(root); },
+    dispose() { events.clear(); pool.dispose(); batches.clear(); if (root) disposeObject(root); },
   };
 }

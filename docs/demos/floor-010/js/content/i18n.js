@@ -772,7 +772,7 @@ function detectLocale() {
     if (stored) return stored;
     const nav = normalizeLocale(g.navigator?.language);
     if (nav) return nav;
-  } catch (_) { /* storage / navigator may be unavailable */ }
+  } catch (err) { console.error('[floor10 i18n] locale detect failed', err); }
   return DEFAULT_LOCALE;
 }
 
@@ -792,7 +792,7 @@ export function setLocale(lang) {
   if (!next || next === current) return current;
   const prev = current;
   current = next;
-  try { globalThis.localStorage?.setItem?.('floor010-locale', next); } catch (_) { /* ignore */ }
+  try { globalThis.localStorage?.setItem?.('floor010-locale', next); } catch (err) { console.error('[floor10 i18n] locale persist failed', err); }
   for (const cb of [...listeners]) { try { cb(next, prev); } catch (e) { console.warn('[floor10 i18n] listener failed', e); } }
   return current;
 }

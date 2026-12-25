@@ -153,6 +153,10 @@ inputCtrl = createInputController({
         yaw: player.state.yaw,
         heavy: act === 'burst',
       });
+      visuals.vfx?.skillName?.({
+        name: act === 'burst' ? ['爆發', 'Burst'] : ['水平斬', 'Horizontal'],
+        position: { x: player.state.px, y: 2.35, z: player.state.pz },
+      });
     } else if (act === 'dodge') audio.play('dodge', pos);
     else if (act === 'parry') audio.play('parry', pos);
   },
@@ -167,6 +171,9 @@ content = mountContent({
   scene,
   camera,
   document,
+  quality: isPhone ? 'phone' : 'desktop',
+  isPhone,
+  getModelTemplate: (id) => world.manifest?.templates?.get(id) || null,
   player: player.state,
   state: player.state,
   getPlayerPosition: () => ({ x: player.state.px, y: 0, z: player.state.pz }),
@@ -197,19 +204,12 @@ function setView(view) {
 // 依 URL ?shot= 設定初始機位
 const shot = params.get('shot');
 if (shot === 'town') setView(snowOn ? 'snow-town' : 'taketori-town');
+else if (shot === '1' || shot === 'torii' || shot === 'torii-approach') setView('torii-approach');
 else if (shot === 'maze') setView('bamboo-labyrinth');
 else if (shot === 'boss') setView('boss-arena');
 else player.syncTransform();
 
-// 立即暴露 window.__demo 供 demo_acceptance.py 驗收
-window.__demo = {
-  renderer,
-  scene,
-  camera,
-  setView,
-};
-
-// 背景預編譯 shader 與非同步載入主角／地標模型（不阻塞首幀）
+// 背景預編譯 shader；驗收要等 PBR 地標與主角就緒後才暴露 __demo，避免 6 秒 settle 拍到佔位幾何
 const compiled = precompileShaders(renderer, scene, camera).then((how) => {
   document.documentElement.dataset.shaderPrecompile010 = how;
   return how;
@@ -217,10 +217,43 @@ const compiled = precompileShaders(renderer, scene, camera).then((how) => {
   console.error('[floor-010] shader precompile failed:', err);
   return 'failed';
 });
-window.__demo.compiled = compiled;
 
-player.loadAvatar();
-world.loadLandmarks();
+const avatarReady = player.loadAvatar();
+const landmarksReady = world.loadLandmarks();
+Promise.allSettled([avatarReady, landmarksReady]).then((results) => {
+  for (const r of results) {
+    if (r.status === 'rejected') console.error('[floor-010] startup asset failed:', r.reason);
+  }
+  window.__demo = {
+    renderer,
+    scene,
+    camera,
+    setView,
+    compiled,
+  };
+  document.documentElement.dataset.floor010Demo = 'ready';
+}).catch((err) => {
+  console.error('[floor-010] demo ready gate failed:', err);
+  window.__demo = { renderer, scene, camera, setView, compiled };
+});
+
+let hitStopT = 0;
+content?.handle?.on?.('monsterHit', (info) => {
+  const m = content.handle.combat?.monsters?.find((x) => x.uid === info?.uid);
+  const pos = m ? { x: m.x, y: 1.15, z: m.z } : { x: player.state.px, y: 1.2, z: player.state.pz };
+  visuals.vfx?.damage?.({ value: info?.damage ?? 0, position: pos, heavy: !!info?.elite });
+  visuals.vfx?.sparks?.({ position: pos, heavy: !!info?.elite });
+  hitStopT = Math.max(hitStopT, 0.07);
+});
+content?.handle?.on?.('monsterDefeated', (info) => {
+  const m = content.handle.combat?.monsters?.find((x) => x.uid === info?.uid);
+  const pos = m ? { x: m.x, y: 0.9, z: m.z } : { x: player.state.px, y: 0.9, z: player.state.pz };
+  visuals.vfx?.shatter?.({ position: pos, count: isPhone ? 28 : 42, exp: info?.xp });
+});
+content?.handle?.on?.('bossShatter', () => {
+  visuals.vfx?.shatter?.({ position: { x: 0, y: 1.1, z: -72 }, count: isPhone ? 48 : 90, size: 1.35 });
+  hitStopT = Math.max(hitStopT, 0.12);
+});
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -235,9 +268,13 @@ let gameHour = 9.2;
 function loop(now) {
   requestAnimationFrame(loop);
   const frameMs = now - lastNow;
-  const dt = Math.min(0.05, Math.max(0, frameMs / 1000));
+  let dt = Math.min(0.05, Math.max(0, frameMs / 1000));
   lastNow = now;
   dynres.sample(now, frameMs);
+  if (hitStopT > 0) {
+    hitStopT = Math.max(0, hitStopT - dt);
+    dt *= 0.12;
+  }
 
   const paused = menu.paused;
   if (!paused) gameHour = (gameHour + dt * (1 / 60)) % 24;
@@ -252,7 +289,7 @@ function loop(now) {
   const weather = snowOn ? 'overcast_bamboo_shade' : 'clear_morning_mist';
   const wetness = snowOn ? 0.35 : 0.25;
 
-  lighting.update(dt, { hour: gameHour, weather, playerX: player.state.px, playerZ: player.state.pz });
+  lighting.update(dt, { hour: gameHour, weather, playerX: player.state.px, playerZ: player.state.pz, zone });
   audio.update({ x: player.state.px, z: player.state.pz }, player.state.yaw, zone);
 
   // 傳入完整 state 給隊友內容模組（player, hour, weather, zone, paused, noise, iframeT, input）
@@ -272,6 +309,7 @@ function loop(now) {
     hour: gameHour,
     weather,
     zone,
+    camera,
     paused,
     noise: player.state.noise,
     iframeT: player.state.iframeT,
@@ -290,6 +328,7 @@ function loop(now) {
     hp: { now: player.state.php, max: player.state.maxHp },
     sp: { now: player.state.sp, max: player.state.maxSp },
     wetness,
+    lanternGlow: snowOn ? 1.38 : 1.0,
     paused,
     camera,
   });
@@ -300,3 +339,4 @@ function loop(now) {
 
 requestAnimationFrame(loop);
 document.documentElement.dataset.floor010Core = 'ready';
+

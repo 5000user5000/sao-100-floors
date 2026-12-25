@@ -140,7 +140,7 @@ export function createTelegraphPool(ctx, THREE, scene, { color = '#ff4030' } = {
           get active() { return !!w.active; },
           dispose() { w.dispose?.(); },
         };
-      } catch (_) { h = null; }
+      } catch (err) { console.error('[floor10 telegraph] ground warn failed', err); h = null; }
     }
     if (!h && THREE && scene) h = makeFallbackWarn(THREE, scene, color);
     if (!h) {

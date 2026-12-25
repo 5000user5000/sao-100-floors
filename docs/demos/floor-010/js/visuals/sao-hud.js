@@ -65,7 +65,7 @@ const CSS = `
 .f10v-minimap{position:absolute;right:14px;top:14px;width:136px;height:136px;border-radius:50%;pointer-events:auto;cursor:pointer;background:radial-gradient(circle at 50% 45%,rgba(30,40,48,.85),rgba(8,10,14,.9));border:2px solid var(--f10v-line);box-shadow:0 0 0 3px rgba(0,0,0,.35),0 4px 18px rgba(0,0,0,.45),inset 0 0 18px rgba(120,200,255,.12)}
 .f10v-minimap canvas{width:100%;height:100%;border-radius:50%;display:block}
 .f10v-minimap .tag{position:absolute;left:50%;bottom:-16px;transform:translateX(-50%);font-size:10px;letter-spacing:.14em;color:var(--f10v-accent);text-shadow:0 1px 2px #000;white-space:nowrap}
-.f10v-skills{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);width:340px;height:120px;pointer-events:none}
+.f10v-skills{position:absolute;right:16px;bottom:86px;left:auto;transform:none;width:228px;height:196px;pointer-events:none}
 .f10v-skill{position:absolute;width:74px;height:74px;border-radius:50%;pointer-events:auto;cursor:pointer;border:2px solid var(--f10v-line);background:radial-gradient(circle at 50% 35%,rgba(60,72,88,.55),rgba(12,15,20,.62));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f6f1e4;box-shadow:0 4px 14px rgba(0,0,0,.4),inset 0 0 12px rgba(90,184,255,.12);padding:0;transition:transform .12s,border-color .12s}
 .f10v-skill:hover{border-color:#bfe6ff;transform:translateY(-2px)}
 .f10v-skill .ico{font-size:22px;line-height:1;color:#bfe6ff;text-shadow:0 0 8px rgba(90,184,255,.8)}
@@ -76,9 +76,9 @@ const CSS = `
 .f10v-skill .pct{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
 .f10v-skill.cooling .pct{display:flex}
 .f10v-skill.cooling .ico,.f10v-skill.cooling .nm{opacity:.35}
-.f10v-skill.s0{left:18px;bottom:0}
-.f10v-skill.s1{left:133px;bottom:34px;width:80px;height:80px}
-.f10v-skill.s2{right:18px;bottom:0}
+.f10v-skill.s0{right:8px;left:auto;bottom:0}
+.f10v-skill.s1{right:82px;left:auto;bottom:46px;width:80px;height:80px}
+.f10v-skill.s2{right:8px;left:auto;bottom:104px}
 .f10v-views{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;flex-wrap:nowrap;white-space:nowrap;justify-content:center;gap:4px;max-width:min(96vw,1140px);padding:5px 8px;border-radius:10px;background:rgba(12,15,20,.55);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(201,178,122,.35);pointer-events:auto}
 .f10v-chip{display:flex;align-items:center;gap:4px;padding:3px 6px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#d8d2c2;font-size:11px;cursor:pointer;line-height:1.3}
 .f10v-chip .k{font-weight:800;color:var(--f10v-accent)}
@@ -102,11 +102,12 @@ const CSS = `
 .f10v-list button:hover{border-color:var(--f10v-accent)}
 .f10v-hint{font-size:10px;color:#a9a394;line-height:1.4}
 @media (max-width:900px),(pointer:coarse){
- .f10v-status{min-width:210px;transform:scale(.86);transform-origin:left top}
- .f10v-minimap{width:96px;height:96px;top:10px;right:10px}
- .f10v-mapbtn{right:114px;top:12px}
- .f10v-skills{transform:translateX(-50%) scale(.8);transform-origin:bottom center;bottom:50px}
- .f10v-views{bottom:4px;gap:2px;padding:3px 4px}
+ .f10v-status{min-width:188px;transform:scale(.78);transform-origin:left top;left:8px;top:8px}
+ .f10v-minimap{width:78px;height:78px;top:8px;right:8px}
+ .f10v-mapbtn{right:92px;top:10px;padding:3px 8px;font-size:11px}
+ .f10v-skills{right:6px;bottom:168px;width:156px;height:140px;transform:scale(.72);transform-origin:bottom right}
+ .f10v-skill .nm{display:none}
+ .f10v-views{bottom:4px;gap:2px;padding:3px 4px;max-width:min(58vw,520px)}
  .f10v-chip{padding:2px 5px;font-size:10px}
  .f10v-chip .lbl{display:none}
  .f10v-map .panel{flex-direction:column}
@@ -134,8 +135,8 @@ export function createSaoHud(ctx = {}, opts = {}) {
   const listeners = [];
   const on = (target, type, fn, opt) => { target.addEventListener(type, fn, opt); listeners.push(() => target.removeEventListener(type, fn, opt)); };
   const emit = (type, payload) => {
-    try { ctx?.onVisualsEvent?.(type, payload); } catch (_) { /* ignore */ }
-    try { doc.dispatchEvent(new CustomEvent('floor10visuals:' + type, { detail: payload })); } catch (_) { /* ignore */ }
+    try { ctx?.onVisualsEvent?.(type, payload); } catch (err) { console.error('[f10 visuals] onVisualsEvent failed', err); }
+    try { doc.dispatchEvent(new CustomEvent('floor10visuals:' + type, { detail: payload })); } catch (err) { console.error('[f10 visuals] event dispatch failed', err); }
   };
 
   // CSS once
@@ -446,7 +447,7 @@ export function createSaoHud(ctx = {}, opts = {}) {
     mapOpen = typeof force === 'boolean' ? force : !mapOpen;
     map.classList.toggle('open', mapOpen);
     if (mapOpen) drawMap();
-    try { callbacks.onMapToggle?.(mapOpen); } catch (_) { /* ignore */ }
+    try { callbacks.onMapToggle?.(mapOpen); } catch (err) { console.error('[f10 visuals] onMapToggle failed', err); }
     emit('mapToggle', { open: mapOpen });
     return mapOpen;
   }
@@ -568,7 +569,7 @@ export function createSaoHud(ctx = {}, opts = {}) {
     setMarkers(m = {}) { normalizeMarkers(m); },
     setFilters(f = {}) { for (const k of Object.keys(filters)) if (typeof f[k] === 'boolean') { filters[k] = f[k]; filterInputs[k].inp.checked = f[k]; } },
     dispose() {
-      for (const off of listeners) { try { off(); } catch (_) { /* ignore */ } }
+      for (const off of listeners) { try { off(); } catch (err) { console.error('[f10 visuals] listener cleanup failed', err); } }
       listeners.length = 0;
       root.remove();
       if (ownsStyle) style?.remove();

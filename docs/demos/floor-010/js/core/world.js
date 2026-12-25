@@ -65,6 +65,102 @@ function pushTranslatedBox(arr, w, h, d, x, y, z) {
   arr.push(g);
 }
 
+function canvasTex(draw, size = 256, repeat = [1, 1]) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const g = cv.getContext('2d');
+  draw(g, size);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat[0], repeat[1]);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function woodWallTexture(snow) {
+  return canvasTex((g, size) => {
+    g.fillStyle = snow ? '#4a4038' : '#5a4332';
+    g.fillRect(0, 0, size, size);
+    for (let x = 0; x < size; x += 18) {
+      g.fillStyle = x % 36 === 0 ? '#6a4e38' : '#4e3828';
+      g.fillRect(x, 0, 16, size);
+      g.fillStyle = 'rgba(20,12,8,0.28)';
+      g.fillRect(x + 15, 0, 2, size);
+    }
+    g.fillStyle = 'rgba(255,220,170,0.06)';
+    for (let y = 0; y < size; y += 28) g.fillRect(0, y, size, 2);
+  }, 256, [2.4, 1.6]);
+}
+
+function tileRoofTexture(snow) {
+  return canvasTex((g, size) => {
+    g.fillStyle = snow ? '#c5d0d2' : '#2a3138';
+    g.fillRect(0, 0, size, size);
+    g.strokeStyle = snow ? 'rgba(90,110,120,0.45)' : 'rgba(12,16,20,0.55)';
+    g.lineWidth = 2;
+    for (let y = 0; y < size; y += 14) {
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo(size, y);
+      g.stroke();
+      for (let x = (y / 14) % 2 ? 10 : 0; x < size; x += 20) {
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x, y + 14);
+        g.stroke();
+      }
+    }
+  }, 256, [3, 2]);
+}
+
+function bambooFenceTexture() {
+  return canvasTex((g, size) => {
+    g.fillStyle = '#3d5a32';
+    g.fillRect(0, 0, size, size);
+    for (let x = 6; x < size; x += 14) {
+      const grd = g.createLinearGradient(x, 0, x + 10, 0);
+      grd.addColorStop(0, '#2f4a28');
+      grd.addColorStop(0.45, '#6f9a4e');
+      grd.addColorStop(1, '#2a4324');
+      g.fillStyle = grd;
+      g.fillRect(x, 0, 10, size);
+      g.fillStyle = 'rgba(30,40,18,0.45)';
+      for (let y = 18; y < size; y += 36) g.fillRect(x, y, 10, 3);
+    }
+    g.fillStyle = '#8a6a3a';
+    g.fillRect(0, 28, size, 8);
+    g.fillRect(0, size - 40, size, 8);
+  }, 256, [6, 1.4]);
+}
+
+function leafCardTexture(snow) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const g = cv.getContext('2d');
+  g.clearRect(0, 0, 256, 256);
+  const colors = snow
+    ? ['#7f9d86', '#6b8c74', '#9bb5a4', '#d7e4dc']
+    : ['#3f7a38', '#4f8d42', '#2f642c', '#6aa354'];
+  for (let i = 0; i < 42; i++) {
+    const x = 18 + (i * 37) % 220;
+    const y = 16 + (i * 53) % 220;
+    g.save();
+    g.translate(x, y);
+    g.rotate((i * 0.7) % Math.PI);
+    g.fillStyle = colors[i % colors.length];
+    g.beginPath();
+    g.ellipse(0, 0, 7 + (i % 5), 18 + (i % 7), 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export function buildWorld(scene, visualsMaterials, { isPhone = false, snow = false } = {}) {
   const root = new THREE.Group();
   root.name = 'floor010-world';
@@ -74,9 +170,11 @@ export function buildWorld(scene, visualsMaterials, { isPhone = false, snow = fa
 
   // 1. 地形（地面＋石板主幹道＋演武場白砂＋遠山剪影）
   const groundMat = new THREE.MeshStandardMaterial({
-    color: snow ? 0xcad6d2 : 0x3b4d37,
+    color: snow ? 0xe4eef2 : 0x3b4d37,
     roughness: snow ? 0.9 : 0.92,
-    metalness: 0.02,
+    metalness: snow ? 0.04 : 0.02,
+    emissive: snow ? 0x8aa0b0 : 0x000000,
+    emissiveIntensity: snow ? 0.08 : 0,
   });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 220, 1, 1), groundMat);
   ground.rotation.x = -Math.PI / 2;
@@ -129,10 +227,10 @@ export function buildWorld(scene, visualsMaterials, { isPhone = false, snow = fa
     pushTranslatedBox(fenceGeos, len, 2.4, 0.45, cx, 1.2, cz);
   }
 
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x3b3026, roughness: 0.82 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: snow ? 0xbcc8c8 : 0x262d34, roughness: 0.72 });
-  const shojiMat = vMats.shojiWindow || new THREE.MeshStandardMaterial({ color: 0xf5e8cf, emissive: 0xff5e14, emissiveIntensity: 1.05, roughness: 0.7 });
-  const fenceMat = new THREE.MeshStandardMaterial({ color: 0x52643d, roughness: 0.85 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: woodWallTexture(snow), roughness: 0.78 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: snow ? 0xe8eef0 : 0xffffff, map: tileRoofTexture(snow), roughness: 0.62 });
+  const shojiMat = vMats.shojiWindow || new THREE.MeshStandardMaterial({ color: 0xf5e8cf, emissive: 0xffaa55, emissiveIntensity: 1.05, roughness: 0.7 });
+  const fenceMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: bambooFenceTexture(), roughness: 0.74 });
 
   const addMerged = (geos, mat, name, castShadow = true) => {
     if (!geos.length) return;
@@ -148,6 +246,20 @@ export function buildWorld(scene, visualsMaterials, { isPhone = false, snow = fa
   addMerged(roofGeos, roofMat, 'machiya-roofs', true);
   addMerged(shojiGeos, shojiMat, 'machiya-shoji', false);
   addMerged(fenceGeos, fenceMat, 'maze-fences', !isPhone);
+
+  // 迷宮體積光柱：合併成單一 additive mesh，控制 Draw Calls
+  const shaftGeos = [];
+  const shaftSpots = [[-6, -16], [5, -22], [-8, -30], [7, -36], [-4, -44], [3, -28]];
+  for (const [sx, sz] of shaftSpots) {
+    const shaft = new THREE.CylinderGeometry(0.18, 1.15, 11.5, isPhone ? 5 : 7, 1, true);
+    shaft.translate(sx, 6.2, sz);
+    shaftGeos.push(shaft);
+  }
+  const shaftMat = new THREE.MeshBasicMaterial({
+    color: 0xb7ead8, transparent: true, opacity: 0.11, depthWrite: false,
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+  addMerged(shaftGeos, shaftMat, 'maze-light-shafts', false);
 
   // 3. 朱紅鳥居（合併靜態幾何：參道 6 座＋演武場入口 2 座）
   const toriiGeos = [];
@@ -172,7 +284,7 @@ export function buildWorld(scene, visualsMaterials, { isPhone = false, snow = fa
   const lanternBodyGeo = new THREE.CylinderGeometry(0.28, 0.36, 1.85, 6);
   const lanternBodyMat = new THREE.MeshStandardMaterial({ color: 0x6e726b, roughness: 0.88 });
   const lanternCoreGeo = new THREE.BoxGeometry(0.36, 0.42, 0.36);
-  const lanternCoreMat = vMats.lantern || new THREE.MeshStandardMaterial({ color: 0xffe4b0, emissive: 0xff5208, emissiveIntensity: 1.15, roughness: 0.4 });
+  const lanternCoreMat = vMats.lantern || new THREE.MeshStandardMaterial({ color: 0xffcf88, emissive: 0xffaa55, emissiveIntensity: snow ? 1.45 : 1.22, roughness: 0.4 });
   const lanternBodies = new THREE.InstancedMesh(lanternBodyGeo, lanternBodyMat, LANTERN_ANCHORS.length);
   const lanternCores = new THREE.InstancedMesh(lanternCoreGeo, lanternCoreMat, LANTERN_ANCHORS.length);
   lanternBodies.name = 'stone-lantern-bodies';
@@ -196,7 +308,7 @@ export function buildWorld(scene, visualsMaterials, { isPhone = false, snow = fa
 
   // 5. 竹林 InstancedMesh（竹幹＋竹葉冠層，精控面數）
   const rand = seededRandom(10010);
-  const bambooCount = isPhone ? 90 : 460;
+  const bambooCount = isPhone ? 64 : 320;
   const culmGeo = new THREE.CylinderGeometry(0.11, 0.14, 11.5, isPhone ? 4 : 5, 1, true);
   culmGeo.translate(0, 5.75, 0);
   const culmMat = new THREE.MeshStandardMaterial({ color: 0x3f6b3a, roughness: 0.68 });
@@ -212,11 +324,15 @@ export function buildWorld(scene, visualsMaterials, { isPhone = false, snow = fa
   leafPlaneA.dispose();
   leafPlaneB.dispose();
   const leafMat = new THREE.MeshStandardMaterial({
-    color: snow ? 0x6b8c74 : 0x4b7d42,
+    color: snow ? 0xd7e6dc : 0xffffff,
+    map: leafCardTexture(snow),
     roughness: 0.78,
     side: THREE.DoubleSide,
+    alphaTest: 0.28,
+    transparent: false,
+    depthWrite: true,
   });
-  const leafCount = isPhone ? 60 : 320;
+  const leafCount = isPhone ? 40 : 180;
   const leafInst = new THREE.InstancedMesh(leafGeo, leafMat, leafCount);
   leafInst.name = 'bamboo-canopy';
 
@@ -267,12 +383,13 @@ export function buildWorld(scene, visualsMaterials, { isPhone = false, snow = fa
     c.translate(Math.cos(a) * 98, 11, -18 + Math.sin(a) * 106);
     ridgeGeos.push(c);
   }
-  addMerged(ridgeGeos, new THREE.MeshStandardMaterial({ color: snow ? 0x5c7274 : 0x2a4534, roughness: 0.96 }), 'far-ridges', false);
+  // 遠景錐體剪影在驗收機位會讀成廉價幾何，改由霧與竹林深度承擔遠景
+  ridgeGeos.forEach((g) => g.dispose());
 
   // 7. 飄雪粒子（?snow=1 啟用）
   let snowPoints = null;
   if (snow) {
-    const count = isPhone ? 240 : 600;
+    const count = isPhone ? 320 : 860;
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       pos[i * 3] = (rand() - 0.5) * 70;
@@ -281,7 +398,7 @@ export function buildWorld(scene, visualsMaterials, { isPhone = false, snow = fa
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const mat = new THREE.PointsMaterial({ color: 0xf0f6ff, size: 0.22, transparent: true, opacity: 0.85 });
+    const mat = new THREE.PointsMaterial({ color: 0xf7fbff, size: isPhone ? 0.26 : 0.32, transparent: true, opacity: 0.92, depthWrite: false });
     snowPoints = new THREE.Points(geo, mat);
     snowPoints.name = 'snow-particles';
     root.add(snowPoints);
@@ -321,6 +438,8 @@ export function buildWorld(scene, visualsMaterials, { isPhone = false, snow = fa
 
   function update(dt, camera) {
     manifestHandle?.updateVisibility(camera);
+    const shafts = root.getObjectByName('maze-light-shafts');
+    if (shafts && camera) shafts.visible = camera.position.z < 8;
     if (snowPoints) {
       const arr = snowPoints.geometry.attributes.position.array;
       for (let i = 1; i < arr.length; i += 3) {

@@ -28,7 +28,7 @@ function makeCanvas(w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; return c;
 }
 function reducedMotion() {
-  try { return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; }
+  try { return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch (err) { console.error('[floor10 vfx] reduced-motion query failed', err); return false; }
 }
 function xyz(p, fallbackY = 0) {
   if (!p) return { x: 0, y: fallbackY, z: 0 };
@@ -83,13 +83,13 @@ function drawSkillTitle(g, w, h, { zh, en, primary }) {
   g.shadowColor = 'rgba(90,184,255,0.95)';
   g.shadowBlur = 22;
   g.fillStyle = '#f4fbff';
-  try { g.letterSpacing = '6px'; } catch (_) { /* older canvas */ }
+  try { g.letterSpacing = '6px'; } catch (err) { console.error('[floor10 vfx] letterSpacing unsupported', err); }
   g.fillText(main || '', 52, sub && sub !== main ? h * 0.42 : h * 0.5);
   if (sub && sub !== main) {
     g.font = '600 30px "Noto Sans TC", system-ui, sans-serif';
     g.shadowBlur = 10;
     g.fillStyle = '#9fd6ff';
-    try { g.letterSpacing = '3px'; } catch (_) { /* ignore */ }
+    try { g.letterSpacing = '3px'; } catch (err) { console.error('[floor10 vfx] letterSpacing unsupported', err); }
     g.fillText(sub, 54, h * 0.70);
   }
   g.shadowBlur = 0;
@@ -229,10 +229,10 @@ function createRibbon(THREE) {
       '  float life = clamp(1.0 - vAge / uLife, 0.0, 1.0);',
       '  float fade = life * life;',
       '  float across = 1.0 - abs(vSide - 0.5) * 2.0;',
-      '  float core = smoothstep(0.62, 1.0, vSide) * smoothstep(0.0, 0.5, life);',
-      '  vec3 col = mix(uColor, vec3(0.92, 0.98, 1.0), core);',
-      '  float a = fade * (0.35 + 0.65 * across) * uBoost;',
-      '  gl_FragColor = vec4(col * a * 1.8, a);',
+      '  float core = smoothstep(0.48, 1.0, across) * smoothstep(0.0, 0.5, life);',
+      '  vec3 col = mix(uColor, vec3(1.0, 0.98, 0.94), core * 0.92);',
+      '  float a = fade * (0.28 + 0.72 * across) * uBoost;',
+      '  gl_FragColor = vec4(col * a * 2.15, a);',
       '}',
     ].join('\n'),
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -388,7 +388,7 @@ export function createCombatVfx(ctx = {}, opts = {}) {
     const noop = () => null;
     return {
       ok: false, reason: !THREE ? 'THREE missing' : 'scene missing',
-      slash: noop, trailSample: noop, trailEnd: noop, skillName: noop, damage: noop, shatter: noop,
+      slash: noop, trailSample: noop, trailEnd: noop, skillName: noop, damage: noop, shatter: noop, sparks: noop,
       reward: noop, warning: { show: noop, progress: noop, follow: noop, land: noop, cancel: noop, covers: () => false },
       update() {}, clear() {}, dispose() {}, stats: () => ({}),
     };
@@ -429,7 +429,7 @@ export function createCombatVfx(ctx = {}, opts = {}) {
     }
     a.mesh.geometry.dispose();
     a.mesh.geometry = buildArcGeometry(THREE, radius, arc, width);
-    a.mat.uniforms.uColor.value.set(p.color || TRAIL_COLOR);
+    a.mat.uniforms.uColor.value.set(p.color || (p.heavy ? '#ffb24a' : TRAIL_COLOR));
     a.mesh.position.set(at.x, at.y, at.z);
     a.mesh.rotation.set(p.tilt ?? -1.05, p.yaw ?? 0, p.roll ?? 0);
     a.mesh.visible = true;
@@ -456,7 +456,7 @@ export function createCombatVfx(ctx = {}, opts = {}) {
       current[hand] = r;
     }
     if (opt.color) r.mat.uniforms.uColor.value.set(opt.color);
-    r.mat.uniforms.uBoost.value = opt.skill === false ? 0.8 : 1.15;
+    r.mat.uniforms.uBoost.value = opt.skill === false ? 0.95 : 1.38;
     const H = xyz(hilt), Tp = xyz(tip);
     const inner = opt.inner ?? 0.35;
     const s = {
@@ -546,12 +546,41 @@ export function createCombatVfx(ctx = {}, opts = {}) {
     return d;
   }
 
+  // ---------------- hit sparks
+  const sparkBursts = [];
+  const sparkGeo = track(new THREE.TetrahedronGeometry(0.045, 0));
+  function sparks(p = {}) {
+    const at = xyz(p.position || p.at, 1.15);
+    const count = Math.min(p.count ?? (phone ? 8 : 14), phone ? 10 : 18);
+    const mat = new THREE.MeshBasicMaterial({
+      color: p.heavy ? 0xffc56a : 0xbfe6ff, transparent: true, opacity: 1,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    });
+    const inst = new THREE.InstancedMesh(sparkGeo, mat, count);
+    inst.frustumCulled = false;
+    inst.renderOrder = 43;
+    inst.raycast = () => {};
+    const parts = [];
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 1.6 + Math.random() * 2.4;
+      parts.push({
+        x: at.x, y: at.y, z: at.z,
+        vx: Math.cos(a) * sp, vy: 1.4 + Math.random() * 2.2, vz: Math.sin(a) * sp,
+        s: 0.55 + Math.random() * 0.7,
+      });
+    }
+    root.add(inst);
+    sparkBursts.push({ inst, mat, parts, age: 0, life: p.duration ?? 0.22 });
+    return inst;
+  }
+
   // ---------------- polygon shards
   const shardBursts = [];
   const shardGeo = track(new THREE.TetrahedronGeometry(1, 0));
   function shatter(p = {}) {
     const at = xyz(p.position || p.at, 0.9);
-    const count = Math.min(p.count ?? (phone ? 28 : 56), phone ? 40 : 90);
+    const count = Math.min(p.count ?? (phone ? 40 : 90), phone ? 48 : 90);
     const size = p.size ?? 1.0;
     const mat = new THREE.MeshBasicMaterial({
       color: 0xffffff, vertexColors: false, transparent: true, opacity: 1,
@@ -703,6 +732,29 @@ export function createCombatVfx(ctx = {}, opts = {}) {
       const pop = k < 0.12 ? 1 + (d.crit ? 0.55 : 0.3) * (1 - k / 0.12) : 1;
       d.sprite.scale.set(d.baseScale * (256 / 160) * pop, d.baseScale * pop, 1);
     }
+    // sparks
+    for (let i = sparkBursts.length - 1; i >= 0; i--) {
+      const b = sparkBursts[i];
+      b.age += dt;
+      const k = b.age / b.life;
+      if (k >= 1) {
+        root.remove(b.inst); b.inst.dispose?.(); b.mat.dispose();
+        sparkBursts.splice(i, 1);
+        continue;
+      }
+      b.parts.forEach((s, j) => {
+        s.vy -= 8 * dt;
+        s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+        dummy.position.set(s.x, s.y, s.z);
+        dummy.rotation.set(s.x, s.y, s.z);
+        const sc = s.s * (1 - k);
+        dummy.scale.set(sc, sc, sc);
+        dummy.updateMatrix();
+        b.inst.setMatrixAt(j, dummy.matrix);
+      });
+      b.inst.instanceMatrix.needsUpdate = true;
+      b.mat.opacity = 1 - k;
+    }
     // shards
     for (let i = shardBursts.length - 1; i >= 0; i--) {
       const b = shardBursts[i];
@@ -766,6 +818,8 @@ export function createCombatVfx(ctx = {}, opts = {}) {
     for (const r of rewards) { r.active = false; r.sprite.visible = false; }
     for (const b of shardBursts) { root.remove(b.inst); b.inst.dispose?.(); b.mat.dispose(); }
     shardBursts.length = 0;
+    for (const b of sparkBursts) { root.remove(b.inst); b.inst.dispose?.(); b.mat.dispose(); }
+    sparkBursts.length = 0;
     for (const w of warns) { w.state = 'idle'; w.mesh.visible = false; }
   }
 
@@ -778,7 +832,7 @@ export function createCombatVfx(ctx = {}, opts = {}) {
   }
 
   return {
-    ok: true, root, slash, trailSample, trailEnd, skillName, damage, shatter, reward, warning,
+    ok: true, root, slash, trailSample, trailEnd, skillName, damage, shatter, sparks, reward, warning,
     update, clear, dispose,
     stats: () => ({
       arcs: arcs.filter((a) => a.active).length,

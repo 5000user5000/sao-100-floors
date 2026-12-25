@@ -11,7 +11,7 @@
 import { t, getLocale, onLocaleChange } from './i18n.js';
 import {
   resolveTHREE, resolveScene, playerPos, dist2, createEmitter, mat, mesh, makeHumanoid,
-  tryGetModel, normalizeModel, disposeObject, notify, playSound, clamp, getDocument,
+  tryGetModel, normalizeModel, disposeObject, notify, playSound, clamp, getDocument, loadFloorModel,
 } from './util.js';
 import { createTelegraphPool, coversArea } from './telegraph.js';
 
@@ -99,19 +99,32 @@ export function createBossSystem(ctx = {}, deps = {}) {
     bossObj.name = 'boss-ichimonji';
     const fb = makeHumanoid(THREE, { robe: 0x1d2a4a, hair: 0x1a1a1a, height: 1.85, hat: 'kasa' });
     fb.name = 'boss-fallback';
+    fb.visible = false;
     const armor = mesh(THREE, new THREE.BoxGeometry(0.62, 0.5, 0.36), mat(THREE, 0x9a8a4a), 'bamboo-armor');
     armor.position.y = 1.15;
+    armor.visible = false;
     const sword = mesh(THREE, new THREE.BoxGeometry(0.05, 0.05, 1.1), mat(THREE, 0xd0d6dc), 'katana');
     sword.position.set(0.35, 1.0, 0.4);
+    sword.visible = false;
     bossObj.add(fb, armor, sword);
     bossObj.position.set(b.x, 0, b.z);
     root.add(bossObj);
-    tryGetModel(ctx, spec.model.local).then(m => {
-      if (!m || !bossObj) return;
-      normalizeModel(THREE, m, spec.model.height);
-      fb.visible = false;
-      bossObj.add(m);
-    }).catch(() => {});
+    Promise.resolve()
+      .then(async () => (await tryGetModel(ctx, spec.model.local)) || (await loadFloorModel(ctx, spec.model.local, spec.model.height)))
+      .then((m) => {
+        if (!m || !bossObj) return;
+        normalizeModel(THREE, m, spec.model.height);
+        fb.visible = false;
+        armor.visible = false;
+        sword.visible = false;
+        bossObj.add(m);
+      })
+      .catch((err) => {
+        console.error('[floor-010] boss model load failed', err);
+        fb.visible = true;
+        armor.visible = true;
+        sword.visible = true;
+      });
 
     partnerObj = new THREE.Group();
     partnerObj.name = 'switch-partner';
@@ -128,7 +141,7 @@ export function createBossSystem(ctx = {}, deps = {}) {
       if (typeof ctx.damagePlayer === 'function') return ctx.damagePlayer(amount, info);
       if (ctx.player && Number.isFinite(ctx.player.hp)) { ctx.player.hp = Math.max(0, ctx.player.hp - amount); return; }
       if (ctx.state && Number.isFinite(ctx.state.php)) { ctx.state.php = Math.max(0, ctx.state.php - amount); }
-    } catch (_) { /* optional */ }
+    } catch (err) { console.error('[floor-010] boss damagePlayer failed', err); }
   }
   function invulnerable(state) {
     return sw.iframeT > 0 || (state?.iframeT ?? state?.player?.iframeT ?? 0) > 0 || !!state?.player?.invulnerable;
@@ -365,7 +378,7 @@ export function createBossSystem(ctx = {}, deps = {}) {
     events.emit('switch', { count: sw.count, combo: sw.combo, partner: t('switch.partner') });
     notify(ctx, t('switch.executed', { partner: t('switch.partner'), mult: sw.combo.toFixed(1) }), 'success');
     playSound(ctx, 'burst');
-    try { ctx.camera?.shake?.(0.3); ctx.vfx?.switchBurst?.(); } catch (_) { /* optional */ }
+    try { ctx.camera?.shake?.(0.3); ctx.vfx?.switchBurst?.(); } catch (err) { console.error('[floor-010] boss switch vfx failed', err); }
     const res = damageBoss(burst, { by: 'partner', multiplier: 1 });
     return { ok: true, count: sw.count, combo: sw.combo, burst, result: res };
   }
@@ -443,7 +456,7 @@ export function createBossSystem(ctx = {}, deps = {}) {
       doc.body?.appendChild(overlayEl);
       setTimeout(() => { if (overlayEl) overlayEl.style.opacity = '1'; }, 30);
       return overlayEl;
-    } catch (_) { return null; }
+    } catch (err) { console.error('[floor-010] boss overlay failed', err); return null; }
   }
 
   function renderOverlay(stats) {
@@ -468,7 +481,7 @@ export function createBossSystem(ctx = {}, deps = {}) {
     b.state = 'shatter';
     b.t = 0;
     b.timeScale = 0.35; // slow-mo
-    try { ctx.setTimeScale?.(0.35); } catch (_) { /* optional */ }
+    try { ctx.setTimeScale?.(0.35); } catch (err) { console.error('[floor-010] setTimeScale failed', err); }
     spawnShards();
     playSound(ctx, 'burst');
     events.emit('bossShatter', { shards: shardData.length });
@@ -478,11 +491,11 @@ export function createBossSystem(ctx = {}, deps = {}) {
     b.state = 'clear';
     b.t = 0;
     b.timeScale = 1;
-    try { ctx.setTimeScale?.(1); } catch (_) { /* optional */ }
+    try { ctx.setTimeScale?.(1); } catch (err) { console.error('[floor-010] setTimeScale failed', err); }
     const stats = clearStats();
     b.clear = { title: 'CONGRATULATIONS', stats, shown: true };
     showOverlay(stats);
-    try { ctx.hud?.showClear?.(b.clear); ctx.onBossClear?.(b.clear); } catch (_) { /* optional */ }
+    try { ctx.hud?.showClear?.(b.clear); ctx.onBossClear?.(b.clear); } catch (err) { console.error('[floor-010] boss clear HUD failed', err); }
     events.emit('clear', b.clear);
     deps.quests?.onBossDefeated?.(stats);
     deps.env?.setBossRoom?.(false);

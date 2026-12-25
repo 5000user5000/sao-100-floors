@@ -37,7 +37,7 @@ let current = null;
 
 function safe(label, fn, fallback) {
   try { return fn(); } catch (e) {
-    console.warn('[floor10 visuals] ' + label + ' failed', e);
+    console.error('[floor10 visuals] ' + label + ' failed', e);
     return fallback;
   }
 }

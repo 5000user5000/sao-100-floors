@@ -123,7 +123,7 @@ export function createEnvController(ctx = {}, deps = {}) {
     const prev = env.weather;
     env.weather = w;
     events.emit('weather', { weather: w, prev, visibilityM: visibility() });
-    try { ctx.onWeatherChange?.(w, prev); } catch (_) { /* optional */ }
+    try { ctx.onWeatherChange?.(w, prev); } catch (err) { console.error('[floor10 env] onWeatherChange failed', err); }
     return env.weather;
   }
 

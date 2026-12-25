@@ -21,7 +21,7 @@ export function playerPos(ctx, state) {
     ctx?.state?.player, ctx?.state, ctx?.S,
   ];
   if (typeof ctx?.getPlayerPosition === 'function') {
-    try { const p = ctx.getPlayerPosition(); if (p) cand.unshift(p); } catch (_) { /* ignore */ }
+    try { const p = ctx.getPlayerPosition(); if (p) cand.unshift(p); } catch (err) { console.error('[floor10] getPlayerPosition failed', err); }
   }
   for (const c of cand) {
     if (!c) continue;
@@ -51,7 +51,7 @@ export function createEmitter() {
       const set = map.get(type);
       if (set) for (const cb of [...set]) { try { cb(payload); } catch (e) { console.warn('[floor10] listener error', type, e); } }
       const any = map.get('*');
-      if (any && type !== '*') for (const cb of [...any]) { try { cb({ type, payload }); } catch (_) { /* ignore */ } }
+      if (any && type !== '*') for (const cb of [...any]) { try { cb({ type, payload }); } catch (err) { console.error('[floor10] listener error', type, err); } }
     },
     clear() { map.clear(); },
   };
@@ -60,7 +60,7 @@ export function createEmitter() {
 /** Forward an event to optional ctx hooks: ctx.onContentEvent(type, payload) and ctx.events.emit. */
 export function forwardToCtx(ctx, type, payload) {
   try { ctx?.onContentEvent?.(type, payload); } catch (e) { console.warn('[floor10] ctx.onContentEvent failed', e); }
-  try { ctx?.events?.emit?.(type, payload); } catch (_) { /* ignore */ }
+  try { ctx?.events?.emit?.(type, payload); } catch (err) { console.error('[floor10] ctx.events.emit failed', err); }
 }
 
 export function playSound(ctx, name, opts) {
@@ -68,7 +68,7 @@ export function playSound(ctx, name, opts) {
     if (typeof ctx?.audio?.play === 'function') return ctx.audio.play(name, opts);
     if (typeof ctx?.playSound === 'function') return ctx.playSound(name, opts);
     if (typeof ctx?.sfx === 'function') return ctx.sfx(name, opts);
-  } catch (_) { /* audio is optional */ }
+  } catch (err) { console.error('[floor10] audio play failed', err); }
   return undefined;
 }
 
@@ -78,7 +78,7 @@ export function notify(ctx, text, kind = 'info') {
     if (typeof ctx?.hud?.message === 'function') return ctx.hud.message(text, kind);
     if (typeof ctx?.msg === 'function') return ctx.msg(text, kind);
     if (typeof ctx?.ui?.msg === 'function') return ctx.ui.msg(text, kind);
-  } catch (_) { /* HUD is optional */ }
+  } catch (err) { console.error('[floor10] HUD notify failed', err); }
   return undefined;
 }
 
@@ -173,7 +173,7 @@ export async function tryGetModel(ctx, id) {
   const clone = (o) => {
     if (!o) return null;
     const src = o.scene || o;
-    try { return src.clone ? src.clone(true) : null; } catch (_) { return null; }
+    try { return src.clone ? src.clone(true) : null; } catch (err) { console.error('[floor10] model clone failed', err); return null; }
   };
   const bag = ctx?.models || ctx?.assets || ctx?.sharedModels;
   if (bag) {
@@ -182,7 +182,7 @@ export async function tryGetModel(ctx, id) {
     if (c) return c;
   }
   if (typeof ctx?.loadModel === 'function') {
-    try { return clone(await ctx.loadModel(id)); } catch (_) { return null; }
+    try { return clone(await ctx.loadModel(id)); } catch (err) { console.error('[floor10] ctx.loadModel failed', id, err); return null; }
   }
   return null;
 }
@@ -204,6 +204,44 @@ export function normalizeModel(THREE, obj, targetHeight) {
     obj.position.x -= c.x;
     obj.position.z -= c.z;
     obj.position.y -= box2.min.y;
-  } catch (_) { /* leave as is */ }
+  } catch (err) { console.error('[floor10] normalizeModel failed', err); }
   return obj;
+}
+
+const floorModelCache = new Map();
+
+/** Load a Floor 10 local GLB (meshopt) and return a grounded clone. Failures are logged. */
+export async function loadFloorModel(ctx, file, targetHeight) {
+  const THREE = resolveTHREE(ctx);
+  if (!THREE || !file) return null;
+  const url = file.startsWith('models/') || file.startsWith('./') ? file.replace(/^\.\//, '') : ('models/' + file);
+  try {
+    if (!floorModelCache.has(url)) {
+      floorModelCache.set(url, (async () => {
+        const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+          import('../../vendor/loaders/GLTFLoader.js'),
+          import('../../vendor/libs/meshopt_decoder.module.js'),
+        ]);
+        const loader = new GLTFLoader();
+        loader.setMeshoptDecoder(MeshoptDecoder);
+        const gltf = await loader.loadAsync('./' + url);
+        if (!gltf?.scene) throw new Error('empty gltf scene: ' + url);
+        return gltf.scene;
+      })());
+    }
+    const scene = await floorModelCache.get(url);
+    const clone = scene.clone(true);
+    clone.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = false;
+        o.receiveShadow = true;
+        o.frustumCulled = true;
+      }
+    });
+    return normalizeModel(THREE, clone, targetHeight);
+  } catch (err) {
+    floorModelCache.delete(url);
+    console.error('[floor10] local model load failed:', url, err);
+    return null;
+  }
 }

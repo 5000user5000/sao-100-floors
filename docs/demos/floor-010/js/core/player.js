@@ -17,6 +17,7 @@ export function createPlayer(scene, world, { isPhone = false, onAvatarReady } = 
   fallbackMesh.position.y = 0.87;
   fallbackMesh.castShadow = true;
   fallbackMesh.name = 'player-placeholder';
+  fallbackMesh.visible = false;
   group.add(fallbackMesh);
 
   const state = {
@@ -60,6 +61,7 @@ export function createPlayer(scene, world, { isPhone = false, onAvatarReady } = 
     } catch (err) {
       console.error('[floor-010] hero_kirito_floor001 load failed:', err);
       document.documentElement.dataset.sharedAvatar010 = 'fallback';
+      fallbackMesh.visible = true;
     }
   }
 

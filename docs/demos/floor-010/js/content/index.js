@@ -25,7 +25,7 @@ import { createEmitter, playerPos, forwardToCtx, notify } from './util.js';
 let current = null;
 
 export function initFloor10Content(ctx = {}) {
-  if (current) { try { current.dispose(); } catch (_) { /* ignore */ } }
+  if (current) { try { current.dispose(); } catch (err) { console.error('[floor10 content] previous dispose failed', err); } }
   if (ctx.locale) setLocale(ctx.locale);
   const events = createEmitter();
   const deps = {};
@@ -120,13 +120,13 @@ export function initFloor10Content(ctx = {}) {
     getSnapshot,
     dispose() {
       offLocale();
-      [boss, combat, npcs, quests, env].forEach(s => { try { s.dispose?.(); } catch (_) { /* ignore */ } });
+      [boss, combat, npcs, quests, env].forEach(s => { try { s.dispose?.(); } catch (err) { console.error('[floor10 content] dispose failed', err); } });
       events.clear();
       if (current === handle) current = null;
     },
   };
   current = handle;
-  try { ctx.onContentReady?.(handle); } catch (_) { /* optional */ }
+  try { ctx.onContentReady?.(handle); } catch (err) { console.error('[floor10 content] onContentReady failed', err); }
   return handle;
 }
 

@@ -56,7 +56,7 @@ export const QUEST_DEFS = Object.freeze([
 
 /** World interactables placed by the content layer (positions in demo coordinates). */
 export const WORLD_OBJECTS = Object.freeze([
-  { id: 'forestRules', labelKey: 'obj.forestRules', x: 0, z: 25 },
+  { id: 'forestRules', labelKey: 'obj.forestRules', x: 5.8, z: 24.2 },
   { id: 'beaconWind', labelKey: 'obj.beaconWind', x: -6, z: 12 },
   { id: 'beaconNode', labelKey: 'obj.beaconNode', x: 9, z: -20 },
   { id: 'beaconSound', labelKey: 'obj.beaconSound', x: -10, z: -36 },
@@ -101,7 +101,7 @@ export function createQuestSystem(ctx = {}, deps = {}) {
     if (flags[name] === value) return;
     flags[name] = value;
     events.emit('flag', { flag: name, value });
-    try { ctx.setFlag?.(name, value); ctx.seed?.setFlag?.(name, value); } catch (_) { /* optional */ }
+    try { ctx.setFlag?.(name, value); ctx.seed?.setFlag?.(name, value); } catch (err) { console.error('[floor10 quests] setFlag failed', name, err); }
     applyFlagVisuals(name);
   }
 
@@ -129,8 +129,10 @@ export function createQuestSystem(ctx = {}, deps = {}) {
       } else if (o.id === 'hut') {
         body = mesh(THREE, new THREE.BoxGeometry(3, 2, 2.6), mat(THREE, 0x7a6242), 'hut-body');
         body.position.y = 1;
+        body.visible = false;
         const roof = mesh(THREE, new THREE.ConeGeometry(2.4, 1.1, 4), mat(THREE, 0x4f5d3a), 'hut-roof');
         roof.position.y = 2.5; roof.rotation.y = Math.PI / 4;
+        roof.visible = false;
         g.add(roof);
       } else if (o.id === 'swordGrave') {
         body = mesh(THREE, new THREE.BoxGeometry(0.5, 1.1, 0.25), mat(THREE, 0x8a8a86), 'grave-stone');
@@ -141,15 +143,19 @@ export function createQuestSystem(ctx = {}, deps = {}) {
       } else if (o.id === 'oldBamboo') {
         body = mesh(THREE, new THREE.CylinderGeometry(0.22, 0.26, 7, 8), mat(THREE, 0x5f8a3c), 'old-bamboo');
         body.position.y = 3.5;
+        body.visible = false;
       } else if (o.id === 'oldForge') {
         body = mesh(THREE, new THREE.BoxGeometry(1.6, 1.1, 1.2), mat(THREE, 0x3b3330), 'old-forge');
         body.position.y = 0.55;
       } else if (o.id.endsWith('Board') || o.id === 'forestRules') {
         body = mesh(THREE, new THREE.BoxGeometry(1.6, 1.0, 0.08), mat(THREE, 0x8a6a42), 'board');
         body.position.y = 1.3;
+        body.visible = false;
         for (const sx of [-0.7, 0.7]) {
           const leg = mesh(THREE, new THREE.BoxGeometry(0.1, 1.4, 0.1), mat(THREE, 0x5a4328), 'board-leg');
-          leg.position.set(sx, 0.7, 0); g.add(leg);
+          leg.position.set(sx, 0.7, 0);
+          leg.visible = false;
+          g.add(leg);
         }
       } else {
         body = mesh(THREE, new THREE.CylinderGeometry(0.3, 0.35, 0.25, 8), mat(THREE, 0x9a9486), 'spot');
@@ -399,7 +405,7 @@ export function createQuestSystem(ctx = {}, deps = {}) {
   function applyWorldChange(id, meta = {}) {
     if (applied.has(id)) return false;
     applied.add(id);
-    try { APPLIERS[id]?.(); } catch (e) { console.warn('[floor10 quests] world change failed', id, e); }
+    try { APPLIERS[id]?.(); } catch (e) { console.error('[floor10 quests] world change failed', id, e); }
     const payload = { change: id, applied3D: !!(THREE && scene), ...meta };
     events.emit('worldChange', payload);
     return true;

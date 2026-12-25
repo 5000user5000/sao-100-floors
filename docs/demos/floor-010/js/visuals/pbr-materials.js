@@ -173,10 +173,11 @@ export function generateWetCobblestoneCanvases({ size = 1024, seed = 1010, rows 
     cr *= wetDark; cg *= wetDark; cb *= wetDark * 1.02;
     const o = i * 4;
     aimg.data[o] = clamp(cr, 0, 255); aimg.data[o + 1] = clamp(cg, 0, 255); aimg.data[o + 2] = clamp(cb, 0, 255); aimg.data[o + 3] = 255;
-    let rough = lerp(0.80, 0.56, e) + (grain[i] - 0.5) * 0.10;
-    rough = clamp(rough, 0.46, 0.86);
-    rough = lerp(rough, lerp(0.50, 0.36, e), 0.5);          // damp stone
-    rough = lerp(rough, lerp(0.27, 0.15, e), p);            // puddle glaze 0.15-0.27, joints stay rougher
+    let rough = lerp(0.94, 0.88, e) + (grain[i] - 0.5) * 0.04;
+    rough = clamp(rough, 0.88, 0.96);                       // dry joints / moss stay matte ≥ 0.88
+    rough = lerp(rough, lerp(0.28, 0.18, e), 0.55);         // damp stone tops
+    rough = lerp(rough, lerp(0.26, 0.15, e), p);            // puddle glaze 0.15-0.28
+    if (e < 0.42) rough = Math.max(rough, 0.88);            // snow / moss joints
     const rv = clamp(rough, 0, 1) * 255;
     rimg.data[o] = rv; rimg.data[o + 1] = rv; rimg.data[o + 2] = rv; rimg.data[o + 3] = 255;
   }
@@ -254,7 +255,7 @@ function lanternPaperCanvas(size = 256) {
   if (!cv) return null;
   const g = cv.getContext('2d');
   const grd = g.createLinearGradient(0, 0, 0, size);
-  grd.addColorStop(0, '#ffb45a'); grd.addColorStop(0.45, '#ffe1a0'); grd.addColorStop(0.6, '#ffd27a'); grd.addColorStop(1, '#ff9a3c');
+  grd.addColorStop(0, '#ffaa55'); grd.addColorStop(0.45, '#ffcf88'); grd.addColorStop(0.6, '#ffc070'); grd.addColorStop(1, '#ffaa55');
   g.fillStyle = grd; g.fillRect(0, 0, size, size);
   const r = rng(77);
   g.globalAlpha = 0.10; g.strokeStyle = '#fff6dc';
@@ -269,7 +270,7 @@ function lanternPaperCanvas(size = 256) {
 
 /** Warm paper lantern (提灯) emissive material with breathing/flicker. */
 export function createLanternMaterial(THREE, opts = {}) {
-  const { color = 0xffb070, emissive = 0xff5208, intensity = 1.15, flicker = true, phase = Math.random() * 6.28 } = opts;
+  const { color = 0xffc070, emissive = 0xffaa55, intensity = 1.22, flicker = true, phase = Math.random() * 6.28 } = opts;
   const M = THREE.MeshStandardMaterial || THREE.MeshLambertMaterial;
   const mat = new M({ color, roughness: 0.7, metalness: 0 });
   mat.name = 'f10-lantern-paper';
@@ -302,7 +303,7 @@ function shojiCanvas(size = 256) {
 
 /** Shoji (障子) interior window glow with kumiko lattice. */
 export function createShojiWindowMaterial(THREE, opts = {}) {
-  const { intensity = 1.05, color = 0xffd9a8, emissive = 0xff5e14, flicker = false } = opts;
+  const { intensity = 1.12, color = 0xffcf88, emissive = 0xffaa55, flicker = false } = opts;
   const M = THREE.MeshStandardMaterial || THREE.MeshLambertMaterial;
   const mat = new M({ color, roughness: 0.9, metalness: 0 });
   mat.name = 'f10-shoji-window';
@@ -376,7 +377,7 @@ export function generateBambooGoboCanvas(size = 512, seed = 4242) {
     sg.drawImage(cv, 0, 0);
     g.clearRect(0, 0, size, size);
     g.drawImage(soft, 0, 0);
-  } catch (_) { /* blur optional */ }
+  } catch (err) { console.error('[floor10 pbr] gobo blur failed', err); }
   return cv;
 }
 
@@ -503,7 +504,7 @@ export function applyRimLight(THREE, material, { color = 0xbfe4ff, strength = 0.
   };
   const prev = material.onBeforeCompile;
   material.onBeforeCompile = function (shader, renderer) {
-    try { prev?.call(this, shader, renderer); } catch (_) { /* keep going */ }
+    try { prev?.call(this, shader, renderer); } catch (err) { console.error('[floor10 pbr] rim compile hook failed', err); }
     shader.uniforms.uRimColor = uniforms.uRimColor;
     shader.uniforms.uRimStrength = uniforms.uRimStrength;
     shader.uniforms.uRimPower = uniforms.uRimPower;
@@ -530,8 +531,8 @@ export function applyRimLight(THREE, material, { color = 0xbfe4ff, strength = 0.
  */
 export function createHeroLightRig(THREE, opts = {}) {
   const {
-    hero = null, scene = null, fillIntensity = 1.1, rimIntensity = 1.6, hemiIntensity = 0.35,
-    fillColor = 0xffe2b8, rimColor = 0xaaddff, fresnel = true, rimStrength = 0.5,
+    hero = null, scene = null, fillIntensity = 1.18, rimIntensity = 1.72, hemiIntensity = 0.36,
+    fillColor = 0xffe2b8, rimColor = 0xbfe4ff, fresnel = true, rimStrength = 0.46,
     liftMaterials = true,
   } = opts;
   const group = new THREE.Group();
@@ -574,8 +575,8 @@ export function createHeroLightRig(THREE, opts = {}) {
       for (const m of mats) {
         if (fresnel && applyRimLight(THREE, m, { color: rimColor, strength: rimStrength })) n++;
         if (liftMaterials) {
-          if ('envMapIntensity' in m) m.envMapIntensity = Math.max(m.envMapIntensity ?? 1, 1.35);
-          if (m.emissive && m.emissive.getHex?.() === 0) { m.emissive.setHex(0x2b5588); m.emissiveIntensity = Math.max(m.emissiveIntensity ?? 1, 0.38); }
+          if ('envMapIntensity' in m) m.envMapIntensity = Math.max(m.envMapIntensity ?? 1, 1.18);
+          if (m.emissive && m.emissive.getHex?.() === 0) { m.emissive.setHex(0x243e5c); m.emissiveIntensity = Math.max(m.emissiveIntensity ?? 1, 0.16); }
         }
       }
     });
@@ -652,7 +653,7 @@ export function injectWetSheen(THREE, mat, { lamps = WET_MAX_LAMPS } = {}) {
   };
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = function (shader, renderer) {
-    try { prev?.call(this, shader, renderer); } catch (_) { /* keep going */ }
+    try { prev?.call(this, shader, renderer); } catch (err) { console.error('[floor10 pbr] wet sheen compile hook failed', err); }
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = 'varying vec3 vF10World;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
@@ -756,7 +757,7 @@ export function setWetSheenLamps(mat, list = []) {
  */
 export function createPointLightPool(THREE, scene, opts = {}) {
   const {
-    size = 4, color = 0xff8424, distance = 24, decay = 1.58, range = 30,
+    size = 4, color = 0xffb060, distance = 24, decay = 1.58, range = 30,
     lanternStrength = 1.0,
   } = opts;
   const lights = [];
