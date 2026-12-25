@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Pure data & math configuration for Floor 015 player attack VFX (no Three.js dependency).
 // Covers every move in HERO_MOVES (Boss arena) and every combat skill in SWORD_SKILLS (Open World).
 

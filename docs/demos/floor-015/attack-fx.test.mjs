@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Unit tests for Floor 015 Attack VFX (F1-F6):
 //   - 1:1 coverage of HERO_MOVES & SWORD_SKILLS in BOSS_MOVE_FX / WORLD_SKILL_FX
 //   - 8-azimuth carapace & world surface hit-point placement

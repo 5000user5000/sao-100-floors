@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Floor 015 Attack VFX orchestrator for Boss Arena (F1-F4, F6) and Open World (F5-F6).
 // Wraps S33 shared sword-trail (../../shared/sword-trail/sword-trail.js) + pooled instanced VFX.
 

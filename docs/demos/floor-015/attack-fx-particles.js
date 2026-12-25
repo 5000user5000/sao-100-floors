@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // GPU-instanced, zero-GC attack VFX particle pools for Floor 015 (Boss Arena & Open World).
 // 4 InstancedMesh draw calls max when active (0 when idle):
 //   1. Velocity-stretched tapered sparks, matte salt/stone/wood chips & arching water droplets

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Conversations without a window: what people say is written over the scene like a film subtitle, answers are a short column
 // of buttons on the right, and the world goes on meanwhile. Nothing here knows about quests or shops; world-ui.js does.
 

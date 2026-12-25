@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // What the Boss fight sounds like: every move of Crassus gets a warning, a swing and a landing of its own.
 // The recordings are the combat takes of floor 024 (its SoundForge renders, no third-party samples) and the S09 set of
 // floor 001; both are played from where they are, nothing is copied.

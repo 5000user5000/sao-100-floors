@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Pure camera solver for the Floor 015 Boss Arena (no Three.js dependency).
 // Lock-on keeps the over-the-shoulder framing, and gives way only so far that the hero stays in the picture.
 // Unlocked mode keeps horizontal facing fixed (-Z) and smoothly lifts the camera
