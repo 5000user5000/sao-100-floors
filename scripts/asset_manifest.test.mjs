@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { NAME, addFiles, checkFolder, checkMirror } from './asset_manifest.mjs';
+import { NAME, addFiles, checkFolder, checkMirror, fetchFiles, isOnMain } from './asset_manifest.mjs';
 
 const info = { revision: 'b'.repeat(40), license: 'CC0-1.0', author: 'test' };
 const MIRROR = ['https://x.test/{revision}/{path}'];
@@ -51,6 +51,42 @@ test('the mirror must hold the same bytes at the pinned commit', async t => {
   assert.deepEqual(await run(plain(404)), [1, 0]);
   assert.deepEqual(await run(plain(503)), [0, 1]);
   assert.deepEqual(await run(async () => { throw new TypeError('offline'); }), [0, 1]);
+});
+
+const HF = 'https://huggingface.co/datasets/org/repo/resolve/{revision}/{path}';
+
+test('the revision must be in the history of main, across pages', async t => {
+  const other = Array.from({ length: 1000 }, (_, i) => ({ id: i.toString(16).padStart(40, '0') }));
+  const pages = last => async url => {
+    assert.match(url, /^https:\/\/huggingface\.co\/api\/datasets\/org\/repo\/commits\/main\?/);
+    return Response.json(new URL(url).searchParams.get('p') === '0' ? other : last);
+  };
+  assert.equal(await isOnMain(info.revision, HF, pages([{ id: info.revision }])), true);
+  assert.equal(await isOnMain(info.revision, HF, pages([])), false);
+  assert.equal(await isOnMain(info.revision, MIRROR[0], () => assert.fail('不該連線')), true);
+
+  const manifest = addFiles(floor(t), ['models/a.glb'], info);
+  const linked = new Response(null, { status: 302, headers: { 'x-linked-etag': `"${manifest.files['models/a.glb'].sha256}"` } });
+  const run = commits => checkMirror(manifest, [HF], async url => (url.includes('/api/') ? commits() : linked));
+  assert.match((await run(() => Response.json([]))).problems.join(), /不在資產倉的 main 上/);
+  const down = await run(() => new Response(null, { status: 503 }));
+  assert.deepEqual([down.problems.length, down.warnings.length], [0, 1]);
+});
+
+test('--fetch restores missing files, never overwrites, waits when limited, and leaves nothing half written', async t => {
+  const folder = floor(t);
+  addFiles(folder, ['models/a.glb', 'models/b.glb'], info);
+  writeFileSync(join(folder, 'models/a.glb'), 'edited');
+  rmSync(join(folder, 'models/b.glb'));
+  const bad = await fetchFiles(folder, MIRROR, async () => new Response('xxx'));
+  assert.deepEqual([bad.fetched.length, bad.failed.length], [0, 1]);
+  assert.deepEqual(readdirSync(join(folder, 'models')), ['a.glb']);
+
+  const waits = [], replies = [new Response(null, { status: 429, headers: { ratelimit: '"resolvers";r=0;t=9' } }), new Response('bbb')];
+  const good = await fetchFiles(folder, MIRROR, async () => replies.shift(), async seconds => { waits.push(seconds); });
+  assert.deepEqual([good.fetched, good.edited, waits], [['models/b.glb'], ['models/a.glb'], [10]]);
+  assert.equal(readFileSync(join(folder, 'models/a.glb'), 'utf8'), 'edited');
+  assert.equal(readFileSync(join(folder, 'models/b.glb'), 'utf8'), 'bbb');
 });
 
 test('missing licence or a branch name is refused and nothing is written', t => {

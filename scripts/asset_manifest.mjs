@@ -2,24 +2,29 @@
 // 外置資產清單（docs/demos/floor-NNN/asset-manifest.json）的產生與檢查。規則與瀏覽器共用 docs/shared/assets/assets.js。
 //
 //   node scripts/asset_manifest.mjs --check
+//   node scripts/asset_manifest.mjs --fetch docs/demos/floor-015 [更多樓層資料夾]
 //   node scripts/asset_manifest.mjs --add docs/demos/floor-015 --revision <40 位 commit SHA> \
 //     --license CC-BY-4.0 --author "名字" models/a.glb textures/b.webp
 //
 // --add 讀磁碟上的檔案算大小與 SHA-256，寫進該層清單；不上傳，也不刪除原檔。
-// --check 也會連到第一個鏡像，確認清單裡的檔案真的在那個 commit，而且 SHA-256 一致。連不上時只提醒。
+// --check 也會連到第一個鏡像，確認 revision 在資產倉的 main 上、檔案真的在那個 commit，而且 SHA-256 一致。連不上時只提醒。
+// --fetch 把清單裡缺少的檔案抓回本機，供離線遊玩。已存在的檔案一律不覆蓋。
 // 一份清單只有一個 revision，因此資產倉的新 commit 必須仍包含清單裡的舊檔。
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { basename, join, relative, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { ASSET_BASE_URL, manifestProblems, mirrorUrl } from '../docs/shared/assets/assets.js';
+import { ASSET_BASE_URL, manifestProblems, mirrorUrl, rateLimitSeconds } from '../docs/shared/assets/assets.js';
 
 export const NAME = 'asset-manifest.json';
-const digest = path => {
-  const data = readFileSync(path);
-  return { bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') };
+const describe = data => ({ bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') });
+const digest = path => describe(readFileSync(path));
+const matches = (a, b) => a.bytes === b.bytes && a.sha256 === b.sha256;
+const eachFile = async (manifest, parallel, run) => {
+  const queue = Object.entries(manifest.files);
+  await Promise.all(Array.from({ length: parallel }, async () => { while (queue.length) await run(...queue.shift()); }));
 };
 
 // 主倉還留著的檔案要跟清單一致；已移走的檔案至少要有一個鏡像可用。
@@ -32,18 +37,35 @@ export function checkFolder(folder, mirrors = ASSET_BASE_URL) {
   for (const [path, entry] of Object.entries(manifest.files)) {
     const file = join(folder, path);
     if (existsSync(file)) {
-      const now = digest(file);
-      if (now.bytes !== entry.bytes || now.sha256 !== entry.sha256) problems.push(`${path}：與主倉裡的檔案不一致，請重新執行 --add`);
+      if (!matches(digest(file), entry)) problems.push(`${path}：與主倉裡的檔案不一致，請重新執行 --add`);
     } else if (!mirrors.length) problems.push(`${path}：主倉沒有這個檔案，而 ASSET_BASE_URL 還沒有設定鏡像`);
   }
   return problems;
 }
 
+// 未合併的 PR 也讀得到檔案，但它的紀錄之後可能被刪除，所以 revision 必須在 main 的歷史裡。
+// 只看得懂 Hugging Face 的網址；其他鏡像回傳 true。
+export async function isOnMain(revision, mirror, fetch = globalThis.fetch) {
+  const [, kind, repo] = /^https:\/\/huggingface\.co\/(datasets\/)?([^/]+\/[^/]+)\/resolve\//.exec(mirror) ?? [];
+  if (!repo) return true;
+  const limit = 1000;
+  for (let page = 0; ; page++) {
+    const response = await fetch(`https://huggingface.co/api/${kind ? 'datasets' : 'models'}/${repo}/commits/main?p=${page}&limit=${limit}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const commits = await response.json();
+    if (commits.some(({ id }) => id === revision)) return true;
+    if (commits.length < limit) return false;
+  }
+}
+
 // 線上會先讀鏡像，所以主倉還有原檔也要核對。回傳 { problems, warnings }。
 export async function checkMirror(manifest, mirrors = ASSET_BASE_URL, fetch = globalThis.fetch) {
   const problems = [], warnings = [];
-  const queue = mirrors.length ? Object.entries(manifest.files) : [];
-  const one = async ([path, entry]) => {
+  if (!mirrors.length) return { problems, warnings };
+  try {
+    if (!await isOnMain(manifest.revision, mirrors[0], fetch)) problems.push(`revision ${manifest.revision.slice(0, 7)} 不在資產倉的 main 上，請先合併資產倉的 PR，再用 main 的 commit 重跑 --add`);
+  } catch (error) { warnings.push(`無法確認 revision 是否在資產倉的 main 上（${error.message}）`); }
+  await eachFile(manifest, 8, async (path, entry) => {
     const url = mirrorUrl(mirrors[0], { ...entry, path, prefix: manifest.prefix, revision: manifest.revision });
     try {
       // Hugging Face 的大檔在轉址回應就附上 SHA-256，不必下載；其他檔案才下載核對。
@@ -57,9 +79,38 @@ export async function checkMirror(manifest, mirrors = ASSET_BASE_URL, fetch = gl
       else if (!sha256) problems.push(`${path}：鏡像在 ${manifest.revision.slice(0, 7)} 沒有這個檔案（HTTP ${response.status}）`);
       else if (sha256 !== entry.sha256) problems.push(`${path}：鏡像的內容與清單不一致`);
     } catch (error) { warnings.push(`${path}：連不上鏡像（${error.message}）`); }
-  };
-  await Promise.all(Array.from({ length: 8 }, async () => { while (queue.length) await one(queue.shift()); }));
+  });
   return { problems, warnings };
+}
+
+// 把本機缺少的檔案抓回來。先寫暫存檔再改名，中斷後重跑不會留下半個檔案。
+export async function fetchFiles(folder, mirrors = ASSET_BASE_URL, fetch = globalThis.fetch, wait = seconds => new Promise(resolve => setTimeout(resolve, seconds * 1000))) {
+  const manifest = JSON.parse(readFileSync(join(folder, NAME), 'utf8'));
+  const problems = manifestProblems(manifest);
+  if (problems.length) throw new Error(problems.join('\n'));
+  const result = { fetched: [], same: [], edited: [], failed: [] };
+  await eachFile(manifest, 6, async (path, entry) => {
+    const file = join(folder, path);
+    if (existsSync(file)) { result[matches(digest(file), entry) ? 'same' : 'edited'].push(path); return; }
+    const reasons = [];
+    for (const template of mirrors) {
+      const url = mirrorUrl(template, { ...entry, path, prefix: manifest.prefix, revision: manifest.revision });
+      try {
+        let response = await fetch(url);
+        if (response.status === 429) { await wait(rateLimitSeconds(response.headers)); response = await fetch(url); }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = Buffer.from(await response.arrayBuffer());
+        if (!matches(describe(data), entry)) throw new Error('內容與清單不一致');
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(`${file}.part`, data);
+        renameSync(`${file}.part`, file);
+        result.fetched.push(path);
+        return;
+      } catch (error) { reasons.push(`${url}：${error.message}`); }
+    }
+    result.failed.push(`${path}：${reasons.join('；') || '沒有設定鏡像'}`);
+  });
+  return result;
 }
 
 export function addFiles(folder, paths, { revision, license, author }) {
@@ -78,7 +129,7 @@ export function addFiles(folder, paths, { revision, license, author }) {
 async function main() {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-    check: { type: 'boolean' }, add: { type: 'string' }, revision: { type: 'string' }, license: { type: 'string' }, author: { type: 'string' },
+    check: { type: 'boolean' }, fetch: { type: 'string' }, add: { type: 'string' }, revision: { type: 'string' }, license: { type: 'string' }, author: { type: 'string' },
   } });
   if (values.add) {
     if (!positionals.length) throw new Error('請列出要加入的檔案（相對該層資料夾）');
@@ -86,7 +137,18 @@ async function main() {
     console.log(`已寫入 ${join(values.add, NAME)}，共 ${Object.keys(manifest.files).length} 個檔案`);
     return;
   }
-  if (!values.check) throw new Error('請指定 --check 或 --add <樓層資料夾>');
+  if (values.fetch) {
+    for (const folder of [values.fetch, ...positionals]) {
+      const { fetched, same, edited, failed } = await fetchFiles(folder);
+      console.log(`${folder}：抓回 ${fetched.length} 個，已有 ${same.length} 個`);
+      if (edited.length) console.log(`  與清單不符、保留本機版本：${edited.join('、')}`);
+      for (const problem of failed) console.error(`  失敗 ${problem}`);
+      if (fetched.length) console.log('  這些檔案只供本機使用，請不要提交回主倉。');
+      if (failed.length) process.exitCode = 1;
+    }
+    return;
+  }
+  if (!values.check) throw new Error('請指定 --check、--fetch <樓層資料夾> 或 --add <樓層資料夾>');
   const demos = join(root, 'docs/demos');
   const folders = readdirSync(demos, { withFileTypes: true }).filter(item => item.isDirectory() && existsSync(join(demos, item.name, NAME)));
   let failed = 0;

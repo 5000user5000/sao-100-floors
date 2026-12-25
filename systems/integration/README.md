@@ -62,7 +62,7 @@ status: integration_guide
 |S41|手機轉向後畫面沒跟著轉、連點放大頁面、iPhone 沒有聲音、切到背景仍在播放|可用|docs/shared/phone/README.md docs/shared/phone/orient.js#watchOrientation docs/shared/phone/zoom.js#stopZoom docs/shared/phone/sound.js#unlockOnTap,playWhenSilent,pauseInBackground|
 |S42|樓層頁面放進 The Seed 的網站時跟 NPC 對話（登入與對話內容都在樓層外面）|原型|docs/shared/seed-port/README.md docs/shared/seed-port/example.html docs/shared/seed-port/scene-port.js#connectShell|
 |S43|怪物出手前的地面攻擊預警（圓形、扇形、直線），範圍與傷害判定一致|可用|docs/shared/ground-warn/README.md docs/shared/ground-warn/example.html docs/shared/ground-warn/LICENSE.txt docs/shared/ground-warn/ground-warn.js#createGroundWarn,covers,DEFAULT_COLOR,LAND_TIME,CANCEL_TIME docs/shared/ground-warn/ground-warn-core.js#resolveArea,covers|
-|S44|單層大檔超過 15 MiB、要把模型貼圖音檔放到主倉外、重複下載大檔|可用|docs/shared/assets/README.md docs/shared/assets/assets.js#createAssets,clearAssetCache,manifestProblems,mirrorUrl,ASSET_BASE_URL,CACHE_NAME,DEFAULTS scripts/asset_manifest.mjs#checkFolder,checkMirror,addFiles,NAME scripts/demo_size_budget.py|
+|S44|單層大檔超過 15 MiB、要把模型貼圖音檔放到主倉外、重複下載大檔|可用|docs/shared/assets/README.md docs/shared/assets/assets.js#createAssets,clearAssetCache,manifestProblems,mirrorUrl,rateLimitSeconds,ASSET_BASE_URL,CACHE_NAME,DEFAULTS scripts/asset_manifest.mjs#checkFolder,checkMirror,isOnMain,fetchFiles,addFiles,NAME scripts/demo_size_budget.py|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -337,7 +337,7 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 ### S44　外置資產載入
 
-適用：單層素材超過 15 MiB 預算，或大檔要放到主倉以外。來源：[#684](https://github.com/waterdolphinkiller/sao-100-floors/issues/684)。先讀 `docs/shared/assets/README.md`。每個場景各建一個 `createAssets({base:import.meta.url,manifest:'./asset-manifest.json',signal})`，`await bytes(path)` 交給 `GLTFLoader.parseAsync`，貼圖與音檔用 `await blobUrl(path)`，離場 `dispose()` 只取消與釋放這個場景的東西。未列在清單的路徑照舊讀本地檔。快取只寫 `aincrad-assets-v1`，有上限並替存檔留空間。鏡像只在 `ASSET_BASE_URL` 設定。檔案先合併到資產倉，再用該 commit 產生清單；**單層試搬通過前不可把檔案移出主倉**。替代：素材在預算內的樓層不必接。驗二次進場沒有重新下載、斷線時快取可用、離場後沒有殘留下載；執行 `node --test "docs/shared/assets/tests/*.test.mjs"` 與 `node scripts/asset_manifest.mjs --check`。
+適用：單層素材超過 15 MiB 預算，或大檔要放到主倉以外。來源：[#684](https://github.com/waterdolphinkiller/sao-100-floors/issues/684)。先讀 `docs/shared/assets/README.md`。每個場景各建一個 `createAssets({base:import.meta.url,manifest:'./asset-manifest.json',signal})`，`await bytes(path)` 交給 `GLTFLoader.parseAsync`，貼圖與音檔用 `await blobUrl(path)`，離場 `dispose()` 只取消與釋放這個場景的東西。未列在清單的路徑照舊讀本地檔。快取只寫 `aincrad-assets-v1`，有上限並替存檔留空間。本機預覽時磁碟上的檔案一定優先。被限流時會等候並呼叫 `onWait`，載入畫面應顯示。離線遊玩先執行 `node scripts/asset_manifest.mjs --fetch docs/demos/floor-NNN`。鏡像只在 `ASSET_BASE_URL` 設定。檔案先合併到資產倉，再用該 commit 產生清單；**單層試搬通過前不可把檔案移出主倉**。替代：素材在預算內的樓層不必接。驗二次進場沒有重新下載、斷線時快取可用、離場後沒有殘留下載；執行 `node --test "docs/shared/assets/tests/*.test.mjs"` 與 `node scripts/asset_manifest.mjs --check`。
 
 ### 新增或更新共用系統
 

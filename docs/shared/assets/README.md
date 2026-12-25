@@ -23,14 +23,15 @@ assets.dispose();      // 離場：取消下載中的檔案、釋放這個場景
 
 - 還沒有外置檔案的樓層省略 `manifest`，全部照舊讀本地檔。
 - 沒列在清單的路徑讀本地檔，不驗證也不另外快取。
-- `onProgress({ path, loaded, total })` 可做載入進度。
+- `onProgress({ path, loaded, total })` 可做載入進度。被限流而要等待時會呼叫 `onWait({ path, seconds })`，請在載入畫面顯示，避免玩家以為當機。
 - 引用外部貼圖的 `.gltf` 不適用，請打包成 `.glb`。
 
 ## 讀取順序
 
-1. 瀏覽器快取（以 SHA-256 為鍵，讀出後重新核對內容，損壞就重抓）。
-2. 線上：依 `ASSET_BASE_URL` 的順序嘗試，最後才是本地路徑。`localhost` 與 `file://`：先讀本地檔。
-3. 連不上、15 秒沒收到資料、大小或 SHA-256 不符，就換下一個來源。全部失敗會再試一輪，仍失敗則丟出列有每個來源原因的錯誤，由樓層決定顯示什麼。
+1. 本機預覽（`localhost`、區網網址）：**磁碟上的檔案一定優先**。與清單不符時仍使用本機檔，並在主控台提醒重跑 `--add`。本機沒有這個檔案才往下找。
+2. 瀏覽器快取（以 SHA-256 為鍵，讀出後重新核對內容，損壞就重抓）。
+3. 依 `ASSET_BASE_URL` 的順序嘗試。線上最後才試本地路徑。
+4. 連不上、15 秒沒收到資料、大小或 SHA-256 不符，就換下一個來源。被限流（HTTP 429）且沒有其他來源可用時，依伺服器指定的時間等候再試，單一檔案最多共等 5 分半。全部失敗會再試一輪，仍失敗則丟出列有每個來源原因的錯誤，由樓層決定顯示什麼。
 
 ## 快取與存檔
 
@@ -40,7 +41,7 @@ assets.dispose();      // 離場：取消下載中的檔案、釋放這個場景
 - 只讀寫 `aincrad-assets-v1`，不碰存檔和其他樓層的快取。`clearAssetCache()` 可做成設定頁的「清除下載資料」。
 - 額度已滿、瀏覽器封鎖快取時，自動改為直接下載。
 - 非安全環境（例如用區網 `http://192.168.x.x` 測手機）沒有 SHA-256，只核對檔案大小，不快取。
-- 直接雙擊開啟 HTML（`file://`）時，瀏覽器本來就不載入 ES 模組。離線試玩請開本機伺服器，例如 `python -m http.server`。
+- 直接雙擊開啟 HTML（`file://`）時，瀏覽器本來就不載入 ES 模組。離線試玩請開本機伺服器，見「離線遊玩」。
 
 上限與逾時見 `assets.js` 的 `DEFAULTS`，可在 `createAssets` 覆寫。
 
@@ -66,9 +67,20 @@ node scripts/asset_manifest.mjs --add docs/demos/floor-015 --revision <commit SH
 node scripts/asset_manifest.mjs --check
 ```
 
-`--check` 會確認清單裡的檔案真的在資產倉的那個 commit，而且 SHA-256 一致，所以要**先上傳並合併到資產倉的 `main`，再用那個 commit 產生清單**。
+`--check` 會確認 `revision` 在資產倉的 `main` 上、檔案真的在那個 commit，而且 SHA-256 一致，所以要**先上傳並合併到資產倉的 `main`，再用那個 commit 產生清單**。
 
 一份清單只有一個 `revision`，所以資產倉的新 commit 必須仍包含清單裡的舊檔。鏡像網址必須含 `{revision}` 或 `{sha256}`，指向 `main` 會直接報錯。
+
+## 離線遊玩
+
+先把外置的檔案抓回本機，再開本機伺服器：
+
+```
+node scripts/asset_manifest.mjs --fetch docs/demos/floor-015
+cd docs && python -m http.server
+```
+
+只會抓缺少的檔案，已存在的一律不覆蓋，中斷後可以重跑。抓回來的檔案只供本機使用，**請不要提交回主倉**。
 
 ## 單層預算
 

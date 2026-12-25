@@ -17,6 +17,7 @@ export const DEFAULTS = Object.freeze({
   parallel: 6,              // 同時下載數
   attempts: 2,              // 全部來源都失敗時，整輪最多試幾次
   retryMs: 1000,
+  maxWaitMs: 330000,        // 被限流時，單一檔案最多總共等多久（Hugging Face 每 5 分鐘重算）
 });
 
 const TYPES = {
@@ -65,10 +66,15 @@ function checkMirrors(mirrors) {
   return [...mirrors];
 }
 
-// 本機開發先讀磁碟上的檔案；線上先走鏡像，本地路徑留作最後備援。
+// 被限流（HTTP 429）時要等幾秒。Hugging Face 用 RateLimit: "resolvers";r=0;t=秒數，其他服務多半用 Retry-After。
+export const rateLimitSeconds = headers =>
+  (Number(/;\s*t=(\d+)/.exec(headers.get('ratelimit') ?? '')?.[1] ?? headers.get('retry-after')) || 30) + 1;
+
+// 本機開發（含用區網網址測手機）先讀磁碟上的檔案；線上先走鏡像，本地路徑留作最後備援。
 const isLocalPage = () => {
   const { protocol, hostname } = globalThis.location ?? {};
-  return protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost)$/.test(hostname ?? '');
+  return protocol === 'file:'
+    || /^(localhost|\[::1\]|(127|10)(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|.*\.(localhost|local))$/.test(hostname ?? '');
 };
 
 const hex = buffer => Array.from(new Uint8Array(buffer), b => b.toString(16).padStart(2, '0')).join('');
@@ -172,10 +178,11 @@ export async function clearAssetCache(caches = globalThis.caches) {
  * base      相對路徑的起點，通常傳 import.meta.url
  * manifest  asset-manifest.json 的網址（相對 base）或已讀好的物件；省略時全部讀本地檔
  * signal    中止時等同 dispose()，可直接傳主程式給場景的 AbortSignal
- * onProgress({ path, loaded, total })  total 只有列在 manifest 的檔案才一定有值
+ * onProgress({ path, loaded, total })  total 可能沒有值
+ * onWait({ path, seconds })  被限流、要等待時呼叫，可用來更新載入畫面
  */
 export function createAssets({
-  base = globalThis.document?.baseURI, manifest = null, mirrors = ASSET_BASE_URL, signal, onProgress,
+  base = globalThis.document?.baseURI, manifest = null, mirrors = ASSET_BASE_URL, signal, onProgress, onWait,
   localFirst = isLocalPage(), log = console,
   fetch = globalThis.fetch?.bind(globalThis), caches, crypto = globalThis.crypto,
   storage = globalThis.navigator?.storage, ...options
@@ -183,6 +190,7 @@ export function createAssets({
   const cfg = { ...DEFAULTS, ...options };
   const remotes = checkMirrors(mirrors);
   const down = new Set();     // 這次連不上的鏡像，之後排到最後
+  const limited = new Map();  // 被限流的鏡像 -> 何時可以再試
   const urls = new Set();
   const pending = new Map();  // 同一個檔案同時只下載一次
   const waiting = [];
@@ -215,7 +223,7 @@ export function createAssets({
   const leave = () => { const next = waiting.shift(); if (next) next(); else active--; };
 
   // 下載一個網址。太久沒收到資料就放棄，讓呼叫端換下一個來源。
-  async function download(url, path, entry) {
+  async function download(url, path, entry, init) {
     const stop = new AbortController();
     const cancel = () => stop.abort(abortError());
     life.signal.addEventListener('abort', cancel, { once: true });
@@ -226,8 +234,11 @@ export function createAssets({
     };
     try {
       alive();
-      const response = await fetch(url, { signal: stop.signal });
+      const response = await fetch(url, { ...init, signal: stop.signal });
+      if (response.status === 429) throw Object.assign(new Error('HTTP 429 請求過多'), { limitSeconds: rateLimitSeconds(response.headers) });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      // 有些開發伺服器找不到檔案時仍回傳首頁。
+      if (/^text\/html/i.test(response.headers.get('content-type') ?? '') && !/\.html?$/i.test(path)) throw new Error('收到的是網頁，不是檔案');
       // 有壓縮傳輸時 content-length 是壓縮後的大小，不能當總量。
       const total = entry?.bytes ?? (response.headers.has('content-encoding') ? undefined
         : Number(response.headers.get('content-length')) || undefined);
@@ -262,18 +273,65 @@ export function createAssets({
     if (subtle && hex(await subtle.digest('SHA-256', buffer)) !== entry.sha256) throw new Error('SHA-256 不符');
   }
 
-  function sources(path, list, entry) {
-    const local = { url: new URL(encodePath(path), base).href };
-    if (!entry) return [local];
-    const outside = remotes.map(template => ({ template, url: mirrorUrl(template, { ...entry, path, prefix: list.prefix, revision: list.revision }) }))
-      .sort((a, b) => down.has(a.template) - down.has(b.template));
-    return localFirst ? [local, ...outside] : [...outside, local];
+  const withSlot = async run => { await slot(); try { return await run(); } finally { leave(); } };
+  const sleep = ms => new Promise((resolve, reject) => {
+    const stop = () => { clearTimeout(timer); reject(abortError()); };
+    const timer = setTimeout(() => { life.signal.removeEventListener('abort', stop); resolve(); }, ms);
+    if (life.signal.aborted) stop();
+    else life.signal.addEventListener('abort', stop, { once: true });
+  });
+
+  const localUrl = path => new URL(encodePath(path), base).href;
+  const remoteSources = (path, list, entry) => remotes
+    .map(template => ({ template, url: mirrorUrl(template, { ...entry, path, prefix: list.prefix, revision: list.revision }) }))
+    .sort((a, b) => down.has(a.template) - down.has(b.template));
+
+  // 開發時磁碟上的檔案一定優先，連快取都不先看，否則改過的模型會被舊版蓋掉。
+  async function localCopy(path, entry, failures) {
+    let buffer;
+    try { buffer = await download(localUrl(path), path, null, { cache: 'no-cache' }); }
+    catch (error) {
+      if (life.signal.aborted) throw abortError();
+      failures.add(`${localUrl(path)}：${error.message}`);
+      return null;
+    }
+    try { await verify(buffer, entry); } catch (error) {
+      log.warn?.(`[assets] 使用本機的 ${path}，但它與清單不符（${error.message}）。要發布時請先上傳到資產倉，再重跑 node scripts/asset_manifest.mjs --add`);
+    }
+    return buffer;
+  }
+
+  // 依序試一輪，都失敗時回傳 null。
+  async function tryOnce(path, entry, sources, failures) {
+    for (const { url, template } of sources) {
+      if (life.signal.aborted) throw abortError();
+      if (template && limited.get(template) > Date.now()) continue;
+      try {
+        const buffer = await download(url, path, entry);
+        if (entry) {
+          await verify(buffer, entry);
+          if (template) store.put(entry.sha256, new Blob([buffer]));
+        }
+        return buffer;
+      } catch (error) {
+        if (life.signal.aborted) throw abortError();
+        failures.add(`${url}：${error.message}`);
+        if (template && error.limitSeconds) limited.set(template, Date.now() + error.limitSeconds * 1000);
+        else if (template) down.add(template);
+      }
+    }
+    return null;
   }
 
   async function load(path) {
     if (!safePath(path)) throw new TypeError(`資產路徑無效：${path}`);
     const list = await readManifest();
     const entry = Object.hasOwn(list.files, path) ? list.files[path] : null;
+    const failures = new Set();
+    if (entry && localFirst) {
+      const buffer = await withSlot(() => localCopy(path, entry, failures));
+      if (buffer) return buffer;
+    }
     if (entry) {
       const cached = await store.get(entry.sha256);
       if (cached) {
@@ -281,29 +339,20 @@ export function createAssets({
         catch (error) { log.warn?.(`[assets] 快取內容損壞，重新下載 ${path}`, error); await store.remove(entry.sha256); }
       }
     }
-    await slot();
-    try {
-      const failures = [];
-      for (let attempt = 1; attempt <= cfg.attempts; attempt++) {
-        if (attempt > 1) await new Promise(resolve => setTimeout(resolve, cfg.retryMs));
-        for (const { url, template } of sources(path, list, entry)) {
-          if (life.signal.aborted) throw abortError();
-          try {
-            const buffer = await download(url, path, entry);
-            if (entry) {
-              await verify(buffer, entry);
-              if (template) store.put(entry.sha256, new Blob([buffer]));
-            }
-            return buffer;
-          } catch (error) {
-            if (life.signal.aborted) throw abortError();
-            failures.push(`${url}：${error.message}`);
-            if (template) down.add(template);
-          }
-        }
-      }
-      throw new Error(`資產載入失敗 ${path}\n${failures.join('\n')}`);
-    } finally { leave(); }
+    for (let attempt = 1, waited = 0; ;) {
+      const sources = entry ? remoteSources(path, list, entry) : [];
+      if (!entry || !localFirst) sources.push({ url: localUrl(path) });
+      const buffer = await withSlot(() => tryOnce(path, entry, sources, failures));
+      if (buffer) return buffer;
+      // 被限流時等到對方指定的時間，不算在重試次數內。等待時不佔下載名額，其他檔案照常載入。
+      const wait = Math.min(...sources.map(({ template }) => limited.get(template) ?? Infinity)) - Date.now();
+      if (wait > 0 && waited + wait <= cfg.maxWaitMs) {
+        waited += wait;
+        onWait?.({ path, seconds: Math.ceil(wait / 1000) });
+        await sleep(wait);
+      } else if (attempt++ < cfg.attempts) await sleep(cfg.retryMs);
+      else throw new Error(`資產載入失敗 ${path}\n${[...failures].join('\n')}`);
+    }
   }
 
   const bytes = async path => {

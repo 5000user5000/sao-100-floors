@@ -126,6 +126,63 @@ test('localhost reads the local file first', async () => {
   assert.deepEqual(calls, [`${LOCAL}a.glb`]);
 });
 
+test('localhost keeps an edited local file even when the released one is cached', async () => {
+  const caches = fakeCaches(), released = body(8), warnings = [];
+  const online = make({ [atA('a.glb')]: released }, { 'a.glb': released }, { caches });
+  await online.assets.bytes('a.glb');
+  await online.assets.idle();
+  for (const edited of [body(8, 5), body(30, 5)]) {
+    const { assets, calls } = make({ [`${LOCAL}a.glb`]: edited }, { 'a.glb': released }, { caches, localFirst: true, log: { warn: text => warnings.push(text) } });
+    assert.deepEqual(await bytesOf(assets.bytes('a.glb')), edited);
+    assert.deepEqual(calls, [`${LOCAL}a.glb`]);
+  }
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /--add/);
+});
+
+test('localhost uses the released file when the local one is missing or is a fallback page', async () => {
+  const data = body(8);
+  const page = () => new Response('<!doctype html>', { headers: { 'content-type': 'text/html; charset=utf-8' } });
+  for (const local of [404, page]) {
+    const { assets } = make({ [`${LOCAL}a.glb`]: local, [atA('a.glb')]: data }, { 'a.glb': data }, { localFirst: true });
+    assert.deepEqual(await bytesOf(assets.bytes('a.glb')), data);
+  }
+});
+
+const tooMany = seconds => new Response(null, { status: 429, headers: { ratelimit: `"resolvers";r=0;t=${seconds}` } });
+
+test('a rate limited file waits for the announced time, then loads; other files keep loading', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const flush = async () => { for (let i = 0; i < 50; i++) await new Promise(resolve => setImmediate(resolve)); };
+  const data = body(8), waits = [];
+  let open = false, asked = 0;
+  const { assets } = make({ [atA('a.glb')]: () => { asked++; return open ? new Response(data) : tooMany(120); }, [`${LOCAL}ui.png`]: body(3) },
+    { 'a.glb': data }, { mirrors: [A], parallel: 1, onWait: wait => waits.push(wait) });
+  let result = null;
+  assets.bytes('a.glb').then(buffer => { result = buffer; });
+  await flush();
+  assert.deepEqual(waits, [{ path: 'a.glb', seconds: 121 }]);
+  assert.equal((await assets.bytes('ui.png')).byteLength, 3);
+  open = true;
+  t.mock.timers.tick(100_000);
+  await flush();
+  assert.equal(asked, 1);
+  t.mock.timers.tick(22_000);
+  await flush();
+  assert.equal(asked, 2);
+  assert.deepEqual(new Uint8Array(result), data);
+});
+
+test('a rate limited mirror is skipped when another one works; endless limits and dispose end the wait', async () => {
+  const data = body(8);
+  const two = make({ [atA('a.glb')]: () => tooMany(200), [`https://b.test/${sha(data)}`]: data }, { 'a.glb': data });
+  assert.deepEqual(await bytesOf(two.assets.bytes('a.glb')), data);
+  const never = make({ [atA('a.glb')]: () => tooMany(200) }, { 'a.glb': data }, { mirrors: [A], maxWaitMs: 1000 });
+  await assert.rejects(never.assets.bytes('a.glb'), /429/);
+  const left = make({ [atA('a.glb')]: () => tooMany(200) }, { 'a.glb': data }, { mirrors: [A], onWait: () => left.assets.dispose() });
+  await assert.rejects(left.assets.bytes('a.glb'), { name: 'AbortError' });
+});
+
 test('failure names every source; a transient failure is retried', async () => {
   const data = body(8);
   const bad = make({ [atA('a.glb')]: 404 }, { 'a.glb': data });
