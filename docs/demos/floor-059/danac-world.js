@@ -14,6 +14,7 @@ import { createTownPBRMaterials } from '../floor-001/town-assets.js';
 import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
 import { buildDanacTown } from './danac-town.js';
 import { planCity, solidIn, toLocal } from './danac-city.js';
+import { createDanacFolk } from './danac-folk.js';
 import { clearDistance, rayBox } from '../../shared/camera/follow-camera.js';
 import { buildDanacNature } from './danac-nature.js';
 import { createDanacQuestSystem } from './danac-quests.js';
@@ -322,7 +323,7 @@ export async function startDanacWorld(canvas) {
   let playerGlbRig = null;
   const npcEntities = [];
   const KLAUS_TOWN_POS = new THREE.Vector3(-13.2, walkHeight(-13.2, 20.5), 20.5);
-  const KLAUS_ELM_POS  = new THREE.Vector3(8.2, walkHeight(8.2, 84.5), 84.5);
+  const KLAUS_ELM_POS  = new THREE.Vector3(11, walkHeight(11, 84.9), 84.9);
 
   function getKlausCurrentPos() {
     return questSys.flags.flag_f059_shieldman_rested ? KLAUS_ELM_POS : KLAUS_TOWN_POS;
@@ -462,11 +463,13 @@ export async function startDanacWorld(canvas) {
   }
 
   const blocked = solidIn(town.boxes, colliders);
+  const folk = createDanacFolk({ scene, camera, height: walkHeight, flags: () => questSys.flags, solid: blocked });
+  for (const [x, z] of [[-19.5, -25.5], [-15.5, 21], [KLAUS_TOWN_POS.x, KLAUS_TOWN_POS.z], [21.5, -21.5], [-67.5, 4]]) folk.avoid(x, z);
 
   let activeTarget = null;
   let dialogueOpen = false;
   function openDialogue(item) {
-    const dlg = questSys.getDialogue(item.id);
+    const dlg = questSys.getDialogue(item.id) ?? folk.getDialogue(item.id);
     if (!dlg) return;
     dialogueOpen = true;
     dlgSpeaker.textContent = dlg.speaker;
@@ -480,6 +483,7 @@ export async function startDanacWorld(canvas) {
       btn.addEventListener('click', () => {
         if (ch.action) ch.action();
         closeDialogue();
+        if (ch.next) openDialogue({ id: ch.next });
       });
       dlgChoices.appendChild(btn);
     }
@@ -798,12 +802,16 @@ export async function startDanacWorld(canvas) {
     questSys.updateProps(dt, t);
     nature.update(dt, t, currentWindSpeed, windFactor, playerRoot.position);
 
+    folk.update(dt, p, sharedSky ? sharedSky.hours() : 12);
+
     // 4. Proximity Interact (Dynamic NPCs + 3D Quest Props) & Zone Transition Banner
     activeTarget = null;
     let bestD = Infinity;
-    for (const item of questSys.getActiveInteractables(klausTargetPos)) {
-      const d = playerRoot.position.distanceTo(item.pos);
-      if (d <= item.radius && d < bestD) { bestD = d; activeTarget = item; }
+    // On the map, not in height (the elm stands on a hill). What the player faces wins over what is a step nearer.
+    for (const item of [...questSys.getActiveInteractables(klausTargetPos), ...folk.interactables]) {
+      const dx = item.pos.x - p.x, dz = item.pos.z - p.z, d = Math.hypot(dx, dz);
+      const score = d - 1.2 * (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / (d || 1);
+      if (d <= item.radius && score < bestD) { bestD = score; activeTarget = item; }
     }
     if (activeTarget && !dialogueOpen) {
       labelEl.textContent = activeTarget.label;

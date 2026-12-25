@@ -242,7 +242,10 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
         return {
           speaker: '克勞斯・鐵衛 // 南坡・靜憩大榆樹',
           text: '「……剛才不知不覺真的睡了半小時。四月的風吹過三葉草的聲音，居然能讓人忘記這是在近六十層高空。石椅旁那壺草茶留給路過的前線夥伴，謝謝你替我扛了那班哨。」',
-          choices: [{ label: '好好歇著吧，前線還需要你這面老盾', action: () => {} }]
+          choices: [
+            { label: '在他旁邊坐下，靠著大榆樹小憩', accent: 'gold', next: 'elm', action: () => {} },
+            { label: '好好歇著吧，前線還需要你這面老盾', action: () => {} }
+          ]
         };
       }
       if (flags.flag_f059_shieldman_pushed_on) {
@@ -379,11 +382,25 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
     if (targetId === 'elm') {
       const restedNote = flags.flag_f059_shieldman_rested
         ? '石椅旁克勞斯留下的黃銅茶壺正冒著淡淡洋甘菊清香。'
-        : '';
+        : flags.q2_branch_a
+        ? '這裡背風又安靜，等索倫點頭換班，克勞斯就能來這裡睡上半小時。'
+        : '石椅還空著。暖石餐館前那位握盾的手一直在發抖的老盾衛，也許正需要這樣一個地方。';
       return {
         speaker: '回憶錨點 // 2024 年 4 月 11 日・風之高原',
         text: `你靠著粗壯的榆樹幹坐下。高空橫風在坡頂被枝葉柔化成輕緩的四月微風，白三葉草與蒲公英隨風起伏沙響。${restedNote}頭頂鉛灰雲隙後仍是第 60 層龐大的冷鋼底盤，但至少在這半小時裡，你不必握緊劍柄。`,
-        choices: [{ label: '起身繼續探索第 59 層', action: () => {} }]
+        choices: [
+          { label: '閉上眼睛，聽一會兒風', accent: 'gold', next: 'elm_rest', action: () => {} },
+          { label: '起身繼續探索第 59 層', action: () => {} }
+        ]
+      };
+    }
+    if (targetId === 'elm_rest') {
+      return {
+        speaker: '靜憩大榆樹 // 風停的半小時',
+        text: flags.flag_f059_shieldman_rested
+          ? '你閉上眼。風車的聲音遠得像另一層樓的事，身旁老盾衛的呼吸又沉又慢。再睜開眼時，樹影已經移了一掌寬，肩上不知什麼時候多了一條帶著茶香的毯子。'
+          : '你閉上眼。葉子沙沙響，遠處的風車一圈一圈數著時間。再睜開眼時，樹影已經移了一掌寬，掌心壓出幾道草痕，肩膀比來時鬆了許多。',
+        choices: [{ label: '拍掉身上的草葉，站起來', action: () => {} }]
       };
     }
     if (targetId === 'overlook') {
@@ -403,7 +420,7 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
     const list = [
       { id: 'andy',     pos: new THREE.Vector3(-19.5, 0, -25.5), radius: 5.2, label: '與「安迪・測風者（@andyy0216）」對話' },
       { id: 'helga',    pos: new THREE.Vector3(-15.5, 0,  21.0), radius: 5.5, label: '與暖石餐館老闆娘「赫爾嘉」對話' },
-      { id: 'klaus',    pos: klausPos.clone(),                   radius: 5.0, label: '與老盾衛「克勞斯」對話' },
+      { id: 'klaus',    pos: klausPos.clone(),                   radius: flags.flag_f059_shieldman_rested ? 2.8 : 5, label: '與老盾衛「克勞斯」對話' },
       { id: 'talia',    pos: new THREE.Vector3( 21.5, 0, -21.5), radius: 5.2, label: '與鍛造學徒「塔莉亞」對話' },
       { id: 'soren',    pos: new THREE.Vector3(-67.5, 0,   4.0), radius: 5.8, label: '與蓄風哨站斥候「索倫」對話' },
       { id: 'elm',      pos: new THREE.Vector3(  6.0, 0,  86.0), radius: 7.5, label: '在「靜憩大榆樹」下小憩片刻' },

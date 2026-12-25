@@ -70,12 +70,15 @@ export async function createDanacSky({ renderer, scene, camera, sun, hemi, look:
   }
   loadSkyData().catch((error) => console.warn('共用星表未載入，使用替代星空', error));
   const clock = new AincradClock();
+  let look = first;
   const sky = new AincradSky({ renderer, scene, camera, preset: SKY_LOOKS[first], quality, autoQuality: quality === 'auto' });
   sky.envIntensity = 1.35;
   sky.envHemiShare = 0.6;
   return {
     sky,
-    setLook(name) { if (SKY_LOOKS[name]) { sky.setPreset(SKY_LOOKS[name]); sky.update(clock.tick(0), 0); sky.refreshLighting(); } },
+    /** Hour of the day in the sky one sees (a look may hold it still). */
+    hours: () => SKY_LOOKS[look].time?.lock ?? clock.time.hours,
+    setLook(name) { if (SKY_LOOKS[name]) { look = name; sky.setPreset(SKY_LOOKS[name]); sky.update(clock.tick(0), 0); sky.refreshLighting(); } },
     /** Returns how bright the day is (1 = noon, 0 = night) for what the scene lights do not reach. */
     update(dt) {
       sky.update(clock.tick(dt), dt);
