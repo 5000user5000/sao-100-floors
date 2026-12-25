@@ -102,11 +102,18 @@ const controller = createTravelController({
     },
     now: () => performance.now(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    // 頁面看不看得見：背景分頁的計時器會被放慢或凍結，樓層的收拾也一樣被凍住，這段時間不算在卸載的期限裡
+    isVisible: () => document.visibilityState !== 'hidden',
+    onVisibleChange(fn) {
+      const handler = () => fn(document.visibilityState !== 'hidden');
+      document.addEventListener('visibilitychange', handler);
+      return () => document.removeEventListener('visibilitychange', handler);
+    },
   },
 });
 const { travel } = controller;
 // 頁面關掉或離開時，換層裡還沒觸發的計時器一起清掉
-addEventListener('pagehide', () => controller.dispose());
+addEventListener('pagehide', (e) => { if (!e.persisted) controller.dispose(); });
 
 // 描述檔檢查整理好的「每個場景照做哪幾個設定」；查不到（沒進場、描述檔有問題）就是沒有照做
 function currentUsesSettings(current) {
