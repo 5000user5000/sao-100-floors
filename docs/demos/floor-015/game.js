@@ -31,6 +31,7 @@ import { Floor015AudioEngine } from './audio-engine.js';
 import { loadSharedGlb, getSharedGltfLoader } from './shared-rig-loader.js';
 import { loadFloor15Kirito } from './hero-kirito-loader.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
+import { createBossCameraState } from './boss-camera.js';
 import { createFloor15Stats } from './floor-systems.js';
 import { loadFloor15Model } from './world-assets.js';
 
@@ -834,6 +835,7 @@ export class Floor015BossGame {
     this.staminaState = null;
     this.playerAvatar = null;
     this._bossCamBody = null;
+    this.bossCam = createBossCameraState({ arenaRadius: this.arenaRadius });
     this.followCam = createFollowCamera({
       distance: 7.4,
       height: 2.3,
@@ -3607,69 +3609,34 @@ export class Floor015BossGame {
       return;
     }
 
-    const desiredPos = this._tmpDesiredPos;
-    const desiredLook = this._tmpDesiredLook;
     const py = this.playerRig.root.position.y;
+    const bossAlive = this.boss.state !== 'dead';
     if (this._bossCamBody?.capsules?.[0]) {
       this._bossCamBody.capsules[0].a = [this.boss.x, this.boss.y + 1.0, this.boss.z];
       this._bossCamBody.capsules[0].b = [this.boss.x, this.boss.y + 5.2, this.boss.z];
     }
 
-    const yaw = (this.lockOn && this.boss.state !== 'dead')
-      ? Math.atan2(this.player.x - this.boss.x, this.player.z - this.boss.z)
-      : 0;
-    const pitch = this.lockOn ? 0.24 : 0.34;
-    this.followCam.setOptions({
-      distance: this.lockOn ? 7.6 : 8.4,
-      height: py + 2.0 - this.player.y
-    });
-    const fState = this.followCam.update({ x: this.player.x, y: this.player.y, z: this.player.z }, yaw, pitch, dt);
-    desiredPos.set(fState.position.x, fState.position.y, fState.position.z);
-
-    // Keep camera smoothly outside Crassus's carapace & outstretched claws (both lock-on and lock-off)
-    const keepCamOutsideBoss = (pos, rate) => {
-      if (this.boss.state === 'dead' || this.boss.under) return;
-      const bossTop = this.boss.y + 7.2;
-      if (pos.y >= bossTop) return;
-      const minR = 7.2;
-      const dx = pos.x - this.boss.x;
-      const dz = pos.z - this.boss.z;
-      const d = Math.hypot(dx, dz);
-      if (d >= minR) return;
-      // Fallback direction away from Boss toward player if camera sits on Boss axis
-      let nx = d > 0.05 ? dx / d : (this.player.x - this.boss.x);
-      let nz = d > 0.05 ? dz / d : (this.player.z - this.boss.z);
-      const nl = Math.hypot(nx, nz);
-      if (nl > 0.001) { nx /= nl; nz /= nl; } else { nx = 0; nz = 1; }
-      const tx = this.boss.x + nx * minR;
-      const tz = this.boss.z + nz * minR;
-      const alpha = rate > 0 ? 1 - Math.exp(-rate * dt) : 1;
-      pos.x += (tx - pos.x) * alpha;
-      pos.z += (tz - pos.z) * alpha;
-      // Stay inside the circular arena wall
-      const ar = Math.hypot(pos.x, pos.z);
-      const maxCamR = this.arenaRadius - 0.8;
-      if (ar > maxCamR && ar > 0.001) {
-        pos.x = (pos.x / ar) * maxCamR;
-        pos.z = (pos.z / ar) * maxCamR;
-      }
-    };
-    keepCamOutsideBoss(desiredPos, 0);
-
-    if (this.lockOn && this.boss.state !== 'dead') {
-      desiredLook.set(
-        this.player.x * 0.24 + this.boss.x * 0.76,
-        this.boss.y + 2.8,
-        this.player.z * 0.24 + this.boss.z * 0.76
-      );
-    } else {
-      desiredLook.set(this.player.x, py + 2.2, this.player.z - 5);
+    let followPos = null;
+    if (this.lockOn && bossAlive) {
+      const yaw = Math.atan2(this.player.x - this.boss.x, this.player.z - this.boss.z);
+      this.followCam.setOptions({
+        distance: 7.6,
+        height: py + 2.0 - this.player.y
+      });
+      followPos = this.followCam.update({ x: this.player.x, y: this.player.y, z: this.player.z }, yaw, 0.24, dt).position;
     }
 
-    this.camera.position.copy(this._camAt ??= this.camera.position.clone()).lerp(desiredPos, 1 - Math.exp(-6.5 * dt));
-    keepCamOutsideBoss(this.camera.position, 14);
-    this._camAt.copy(this.camera.position); // the shake below is never carried into the next frame
-    this.camLook.lerp(desiredLook, 1 - Math.exp(-8.0 * dt));
+    const camState = this.bossCam.step({
+      player: this.player,
+      boss: this.boss,
+      lockOn: this.lockOn,
+      bossAlive,
+      followPos,
+      playerVisualY: py
+    }, dt);
+
+    this.camera.position.set(camState.position.x, camState.position.y, camState.position.z);
+    this.camLook.set(camState.lookAt.x, camState.lookAt.y, camState.lookAt.z);
 
     this.camera.lookAt(this.camLook);
     this.feel.apply(this.camera, dt);
