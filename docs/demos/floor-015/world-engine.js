@@ -67,6 +67,8 @@ import {
   SWORD_SKILLS, SWORD_SKILL_MAP, DEFAULT_EQUIPPED_SKILLS,
   createSwordSkillFx, createTrainingDummies
 } from './world-combat-fx.js';
+import { createWorldAttackFx } from './attack-fx.js';
+import { WEAPON_PROFILES, WORLD_SKILL_FX } from './attack-fx-config.js';
 
 const PBR_BASE = new URL('../floor-001/textures/pbr/', import.meta.url).href;
 
@@ -615,6 +617,7 @@ export class Floor015WorldEngine {
     this._setPipeline(mode === 'cinema' && !!this.postPipeline);
     if (this.waterUniforms?.uUseMirror) this.waterUniforms.uUseMirror.value = this.useMirrorReflection ? 1.0 : 0.0;
     this.disc?.setQuality(mode);
+    this.worldAttackFx?.setQuality(mode);
     this._shadowDirty = true;
     this._refStamp = -1000;
     this.menuDirty = true;
@@ -1330,23 +1333,6 @@ export class Floor015WorldEngine {
           })
           .catch(() => {});
       });
-
-    // Multi-Layer Luminous Sword Skill Ribbon Slash Trail (white plasma core + weapon aura)
-    this.slashArc = new THREE.Mesh(
-      new THREE.RingGeometry(1.05, 3.35, 32, 1, -Math.PI * 0.62, Math.PI * 1.24),
-      new THREE.MeshBasicMaterial({ color: 0x6ce8ff, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    this.slashArc.rotation.x = -Math.PI / 2;
-    this.slashArc.position.y = 1.15;
-    this.slashArc.layers.enable(BLOOM_LAYER);
-    this.slashCore = new THREE.Mesh(
-      new THREE.RingGeometry(1.75, 2.55, 32, 1, -Math.PI * 0.52, Math.PI * 1.04),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    this.slashCore.position.z = 0.02;
-    this.slashCore.layers.enable(BLOOM_LAYER);
-    this.slashArc.add(this.slashCore);
-    this.playerGroup.add(this.slashArc);
   }
 
   /**
@@ -1478,8 +1464,16 @@ export class Floor015WorldEngine {
       onAsyncUpdate: () => { this._shadowDirty = true; this.menuDirty = true; }
     });
     this.expansion?.syncChests?.(this.state.openedChests);
-    // SAO Sword Skill Blade Trail, SDF Impact Glyphs & 3 Golden Training Dummies
+    // SAO Sword Skill Blade Trail, SDF Impact Glyphs, Pooled Attack Particles & 3 Golden Training Dummies
     this.combatFx = createSwordSkillFx(this.scene);
+    this.worldAttackFx = createWorldAttackFx({
+      THREE,
+      scene: this.scene,
+      camera: this.camera,
+      quality: this.qualityMode
+    });
+    this._lightTrailActive = false;
+    this._lastBladeTipY = null;
     this.trainingDummies = createTrainingDummies(this.scene, this.mats, getFloor15WalkableHeight);
     if (this.trainingDummies?.dummies) {
       this.trainingDummies.dummies.forEach((d) => {
@@ -2198,6 +2192,11 @@ export class Floor015WorldEngine {
       const dLen = Math.hypot(dashX, dashZ) || 1;
       this._dodgeDashDir.set(dashX / dLen, 0, dashZ / dLen);
       this._dodgeDashTimer = 0.22;
+      this.worldAttackFx?.onFootwork({
+        x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z,
+        vx: this._dodgeDashDir.x * 10, vz: this._dodgeDashDir.z * 10,
+        waterY: this.waterY
+      });
       this.playerAvatar?.playAction?.('Jump', { fadeIn: 0.08, duration: 0.55, loop: false });
 
       // Perfect Dodge / Just-Evade check against any nearby monster in crimson attack windup!
@@ -2742,25 +2741,28 @@ export class Floor015WorldEngine {
     this.comboResetTimer = 3.2;
   }
 
-  _samplePlayerBladeTrail(colorHex) {
+  _samplePlayerBladeTrail(colorHex, innerOverride = null) {
     if (!this.combatFx) return;
+    const wp = WEAPON_PROFILES[this.state.weaponId] || WEAPON_PROFILES.sword;
     const sock = this.playerAvatar?.rightHandSocket || this.playerRig?.rightHandSocket || this.playerAvatar?.rightHandBone;
     if (sock) {
+      this.playerGroup?.updateMatrixWorld(true);
       sock.updateWorldMatrix(true, false);
       sock.getWorldPosition(this._tmpHilt);
       sock.getWorldQuaternion(this._tmpQuat);
-      (this.playerAvatar?.holdWeapon ? this._tmpTip.set(0, 1.1, 0) : this._tmpTip.set(0, 0.08, 1.24)).applyQuaternion(this._tmpQuat).add(this._tmpHilt);
-      if (Math.hypot(this._tmpTip.x - this._tmpHilt.x, this._tmpTip.z - this._tmpHilt.z) < 0.25) {
-        const fwdX = Math.sin(this.playerYaw), fwdZ = Math.cos(this.playerYaw);
-        this._tmpTip.set(this._tmpHilt.x + fwdX * 1.18, this._tmpHilt.y + 0.15, this._tmpHilt.z + fwdZ * 1.18);
-      }
+      // Use real weapon blade length along the hand socket's true 3D orientation (never snap vertical swings horizontal!)
+      const bLen = wp.bladeLen || 1.20;
+      (this.playerAvatar?.holdWeapon ? this._tmpTip.set(0, bLen, 0) : this._tmpTip.set(0, 0.08, bLen)).applyQuaternion(this._tmpQuat).add(this._tmpHilt);
     } else {
       const ang = (0.35 - Math.max(0, this.attackAnim)) * 7.5 + this.playerYaw - Math.PI * 0.6;
       const sx = Math.sin(ang), cz = Math.cos(ang);
-      this._tmpHilt.set(this.playerPos.x + sx * 0.45, this.playerPos.y + 1.15, this.playerPos.z + cz * 0.45);
-      this._tmpTip.set(this.playerPos.x + sx * 2.15, this.playerPos.y + 1.28, this.playerPos.z + cz * 2.15);
+      const bLen = wp.bladeLen || 1.20;
+      this._tmpHilt.set(this.playerPos.x + sx * 0.42, this.playerPos.y + 1.15, this.playerPos.z + cz * 0.42);
+      this._tmpTip.set(this.playerPos.x + sx * (0.42 + bLen), this.playerPos.y + 1.26, this.playerPos.z + cz * (0.42 + bLen));
     }
-    this.combatFx.sampleBlade(this._tmpHilt, this._tmpTip, colorHex);
+    this._lastBladeTipY = this._tmpTip.y;
+    const inner = Number.isFinite(innerOverride) ? innerOverride : (wp.innerStart ?? 0.36);
+    this.combatFx.sampleBlade(this._tmpHilt, this._tmpTip, colorHex, inner);
   }
 
   _faceNearestCombatTarget(reach = 8.5) {
@@ -2814,11 +2816,28 @@ export class Floor015WorldEngine {
       hits++;
       this.trainingDummies.hitDummy(dm, fwdX, fwdZ, heavy);
       this._registerComboHit(dmg);
-      this._tmpGlyphPos.set(dm.x, dm.y + 1.15, dm.z);
-      this._tmpGlyphDir.set(fwdX, 0, fwdZ);
       const colInt = parseInt(String(skillColor).replace('#', ''), 16) || wep.trailHex;
-      this.combatFx?.spawnGlyph(glyph, this._tmpGlyphPos, this._tmpGlyphDir, colInt, glyphScale, glyphParam);
-      this.vfxPool?.spawnSparks(dm.x, dm.y + 1.15, dm.z, heavy ? 32 : 16, colInt, heavy ? 1.2 : 0.9);
+      const skillId = this.activeSkillTimeline?.skill?.id || null;
+      const skFx = skillId ? WORLD_SKILL_FX[skillId] : null;
+      const hitPt = this.worldAttackFx?.onHit({
+        playerPos: this.playerPos,
+        playerYaw: this.playerYaw,
+        targetPos: dm,
+        targetRadius: 0.54,
+        bladeY: this._lastBladeTipY,
+        weaponId: this.state.weaponId,
+        colorHex: colInt,
+        skillId,
+        heavy,
+        armored: !!dm.armored,
+        isBreak: !!dm.armored && this.state.weaponId === 'hammer'
+      });
+      this._tmpGlyphPos.set(hitPt ? hitPt.x : dm.x, hitPt ? hitPt.y : (dm.y + 1.15), hitPt ? hitPt.z : dm.z);
+      this._tmpGlyphDir.set(fwdX, 0, fwdZ);
+      if (glyph !== 'wave') {
+        const scMul = skFx ? skFx.glyphScale : 0.74;
+        this.combatFx?.spawnGlyph(glyph, this._tmpGlyphPos, this._tmpGlyphDir, colInt, glyphScale * scMul, glyphParam);
+      }
       this._spawnFloatingText(
         dm.x, dm.y + 2.25 + (hits - 1) * 0.25, dm.z,
         `${dmg}${isCrit ? '!' : ''}${dm.armored && wep.dmgType === 'blunt' ? say(' 破殼!', ' BREAK!') : ''}`,
@@ -2928,13 +2947,12 @@ export class Floor015WorldEngine {
     this.combatPhase = 'active';
     this.combatPhaseTimer = 0;
 
-    this.slashArc.material.color.setHex(this._trailColorHex);
-    this.slashArc.material.opacity = 0.85;
-    if (this.slashCore) this.slashCore.material.opacity = 0.72;
-    this.slashArc.scale.setScalar(1.38);
     if (skill.wake) {
-      this._tmpGlyphPos.set(this.playerPos.x, this.playerPos.y + 0.25, this.playerPos.z);
-      this.combatFx?.spawnGlyph('wave', this._tmpGlyphPos, null, this._trailColorHex, 3.6, 0);
+      this.worldAttackFx?.onSkillWake({
+        x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z,
+        waterY: this.waterY, yaw: this.playerYaw,
+        colorHex: this._trailColorHex, skillId: skill.id, hitIdx: 0, isFinal: false
+      });
     }
 
     this.audio.playSlash(true);
@@ -2966,8 +2984,6 @@ export class Floor015WorldEngine {
     const wep = WEAPONS[this.state.weaponId] || WEAPONS.hammer;
     const fwdX = Math.sin(this.playerYaw), fwdZ = Math.cos(this.playerYaw);
 
-    this._samplePlayerBladeTrail(this._trailColorHex);
-
     for (let i = 0; i < sk.hits.length; i++) {
       if (tl.fired[i]) continue;
       const h = sk.hits[i];
@@ -2976,9 +2992,15 @@ export class Floor015WorldEngine {
         if (h.clip) {
           this.playerAvatar?.playAction?.(h.clip, { fadeIn: 0.04, duration: 0.36, loop: false });
         }
-        this._tmpGlyphPos.set(this.playerPos.x + fwdX * 1.9, this.playerPos.y + 1.15, this.playerPos.z + fwdZ * 1.9);
         this._tmpGlyphDir.set(fwdX, 0, fwdZ);
-        this.combatFx?.spawnGlyph(h.glyph || 'lens', this._tmpGlyphPos, this._tmpGlyphDir, this._trailColorHex, h.scale || 2.8, h.param ?? h.rot ?? 0);
+        if (sk.id === 'meteor_break') {
+          this.worldAttackFx?.onSkillWake({
+            x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z,
+            waterY: this.waterY, yaw: this.playerYaw,
+            colorHex: this._trailColorHex, skillId: sk.id,
+            hitIdx: i, isFinal: i === sk.hits.length - 1
+          });
+        }
 
         const reach = wep.range + (sk.reachBonus || 2.0) + 0.9;
         const dummyHits = this._evaluateDummyHits(reach, h.mult, {
@@ -3017,14 +3039,35 @@ export class Floor015WorldEngine {
           m.hitFlash = 0.24;
           mobHits++;
           this._registerComboHit(dmg);
-          this._tmpGlyphPos.set(m.pos.x, m.pos.y + 1.15, m.pos.z);
-          this.combatFx?.spawnGlyph(h.glyph || 'lens', this._tmpGlyphPos, this._tmpGlyphDir, this._trailColorHex, h.scale || 2.8, h.param ?? h.rot ?? 0);
-          this.vfxPool?.spawnSparks(m.pos.x, m.pos.y + 1.15, m.pos.z, isClash ? 48 : 28, isClash ? 0xfde047 : this._trailColorHex, isClash ? 1.35 : 1.05);
+          const hitPt = this.worldAttackFx?.onHit({
+            playerPos: this.playerPos,
+            playerYaw: this.playerYaw,
+            targetPos: m.pos,
+            targetRadius: m.def.radius || 0.72,
+            bladeY: this._lastBladeTipY,
+            weaponId: this.state.weaponId,
+            colorHex: isClash ? 0xfde047 : this._trailColorHex,
+            skillId: sk.id,
+            heavy: !!sk.heavy,
+            armored: !!m.def.armored,
+            isBreak: !!m.def.armored && this.state.weaponId === 'hammer',
+            isClash
+          });
+          this._tmpGlyphPos.set(hitPt ? hitPt.x : m.pos.x, hitPt ? hitPt.y : (m.pos.y + 1.15), hitPt ? hitPt.z : m.pos.z);
+          if ((h.glyph || 'lens') !== 'wave') {
+            const scMul = WORLD_SKILL_FX[sk.id]?.glyphScale ?? 0.74;
+            this.combatFx?.spawnGlyph(h.glyph || 'lens', this._tmpGlyphPos, this._tmpGlyphDir, this._trailColorHex, (h.scale || 2.8) * scMul, h.param ?? h.rot ?? 0);
+          }
           this._spawnFloatingText(m.pos.x, m.pos.y + 2.25 + i * 0.18, m.pos.z, `${dmg} ${note}`.trim(), isClash ? '#7deaff' : sk.color);
           this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
           if (m.hp <= 0) this._killMonster(m);
         }
 
+        if (dummyHits === 0 && mobHits === 0 && (h.glyph || 'lens') !== 'wave') {
+          const scMul = WORLD_SKILL_FX[sk.id]?.glyphScale ?? 0.74;
+          this._tmpGlyphPos.set(this.playerPos.x + fwdX * 1.9, this.playerPos.y + 1.15, this.playerPos.z + fwdZ * 1.9);
+          this.combatFx?.spawnGlyph(h.glyph || 'lens', this._tmpGlyphPos, this._tmpGlyphDir, this._trailColorHex, (h.scale || 2.8) * scMul, h.param ?? h.rot ?? 0);
+        }
         if (dummyHits > 0 || mobHits > 0) {
           const last = i === sk.hits.length - 1;
           this._land({ last, skill: true, burst: last && sk.slot === 'burst' });
@@ -3102,10 +3145,17 @@ export class Floor015WorldEngine {
       lungeSpeed: 3.4
     };
 
-    this.slashArc.material.color.setHex(wep.trailHex);
-    this.slashArc.material.opacity = 0.68;
-    if (this.slashCore) this.slashCore.material.opacity = 0.48;
-    this.slashArc.scale.setScalar(1.04);
+    this.worldAttackFx?.onLightAccent({
+      x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z,
+      waterY: this.waterY, yaw: this.playerYaw,
+      weaponId: this.state.weaponId, comboStep: this.comboStep
+    });
+    if (this.state.weaponId === 'rapier') {
+      const fx = Math.sin(this.playerYaw), fz = Math.cos(this.playerYaw);
+      this._tmpGlyphPos.set(this.playerPos.x + fx * 1.35, this.playerPos.y + 1.18, this.playerPos.z + fz * 1.35);
+      this._tmpGlyphDir.set(fx, 0, fz);
+      this.combatFx?.spawnGlyph('beam', this._tmpGlyphPos, this._tmpGlyphDir, wep.trailHex, 1.55, 0, 0.22);
+    }
     this.audio.playSlash(false);
 
     this._faceNearestCombatTarget(Math.max(7.0, wep.range + 2.0));
@@ -3131,9 +3181,8 @@ export class Floor015WorldEngine {
       let dmg = Math.round(this._weaponDamage(wep, isSkill ? 'skillDmg' : 'baseDmg'));
       this._registerComboHit(dmg);
       this.burstEnergy = Math.min(100, this.burstEnergy + 9);
-      this._tmpGlyphPos.set(m.pos.x, m.pos.y + 1.15, m.pos.z);
+      const lightGlyph = this.state.weaponId === 'rapier' ? 'beam' : 'lens';
       this._tmpGlyphDir.copy(fwd);
-      this.combatFx?.spawnGlyph('lens', this._tmpGlyphPos, this._tmpGlyphDir, wep.trailHex, 2.2, (this.comboStep - 1) * 0.65);
       let note = '';
       let isClashParry = false;
 
@@ -3184,7 +3233,21 @@ export class Floor015WorldEngine {
       const heavyImpact = isSkill || isClashParry || wep.dmgType === 'blunt';
       this._land({ crit: isClashParry, heavy: isSkill });
       const sparkHex = isClashParry ? 0xfde047 : (heavyImpact ? wep.trailHex : 0xffb347);
-      this.vfxPool?.spawnSparks(m.pos.x, m.pos.y + 1.15, m.pos.z, isClashParry ? 58 : (isSkill ? 36 : 18), sparkHex, isClashParry ? 1.35 : 1.0);
+      const hitPt = this.worldAttackFx?.onHit({
+        playerPos: this.playerPos,
+        playerYaw: this.playerYaw,
+        targetPos: m.pos,
+        targetRadius: m.def.radius || 0.72,
+        bladeY: this._lastBladeTipY,
+        weaponId: this.state.weaponId,
+        colorHex: sparkHex,
+        heavy: heavyImpact,
+        armored: !!m.def.armored,
+        isBreak: !!m.def.armored && this.state.weaponId === 'hammer',
+        isClash: isClashParry
+      });
+      this._tmpGlyphPos.set(hitPt ? hitPt.x : m.pos.x, hitPt ? hitPt.y : (m.pos.y + 1.15), hitPt ? hitPt.z : m.pos.z);
+      this.combatFx?.spawnGlyph(lightGlyph, this._tmpGlyphPos, this._tmpGlyphDir, wep.trailHex, 1.58, (this.comboStep - 1) * 0.65);
 
       if (isClashParry) this.audio.playParryClash?.();
       else this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
@@ -3214,9 +3277,9 @@ export class Floor015WorldEngine {
         isSkill: false,
         heavy: wep.dmgType === 'blunt',
         skillColor: '#' + wep.trailHex.toString(16).padStart(6, '0'),
-        glyph: 'lens',
+        glyph: this.state.weaponId === 'rapier' ? 'beam' : 'lens',
         glyphParam: (this.comboStep - 1) * 0.65,
-        glyphScale: 2.2
+        glyphScale: this.state.weaponId === 'rapier' ? 1.8 : 2.1
       });
       if (dHits > 0) {
         this._hitMonstersThisSwing.add('__dummies__');
@@ -4447,15 +4510,9 @@ export class Floor015WorldEngine {
 
     if (this.attackAnim > 0) {
       this.attackAnim = Math.max(0, this.attackAnim - dt);
-      const op = Math.max(0, this.attackAnim * 2.1);
-      this.slashArc.material.opacity = op;
-      if (this.slashCore) this.slashCore.material.opacity = op * 0.85;
-      this.slashArc.rotation.z = (0.35 - this.attackAnim) * 9.5;
-      if (!this.activeSkillTimeline) this._samplePlayerBladeTrail(this._trailColorHex);
-    } else if (this.slashArc.material.opacity > 0) {
-      this.slashArc.material.opacity = 0;
-      if (this.slashCore) this.slashCore.material.opacity = 0;
-      if (!this.activeSkillTimeline) this.combatFx?.endTrail();
+    } else if (this._lightTrailActive && !this.activeSkillTimeline) {
+      this._lightTrailActive = false;
+      this.combatFx?.endTrail();
     }
 
     // Animate Safe-Zone Purple Hex Barrier ripple
@@ -4780,6 +4837,20 @@ export class Floor015WorldEngine {
         wading: wadeAmt
       });
     }
+
+    // Sample Open World blade trail AFTER avatar pose update so the ribbon stays locked to the blade (zero 1-frame lag)
+    if (this.activeSkillTimeline) {
+      const skFx = WORLD_SKILL_FX[this.activeSkillTimeline.skill?.id];
+      this._samplePlayerBladeTrail(this._trailColorHex, skFx?.trailInner ?? null);
+      this._lightTrailActive = true;
+    } else if (this.attackAnim > 0.04 && this.attackAnim < 0.25) {
+      const lightInner = this.state.weaponId === 'rapier' ? 0.86 : null;
+      this._samplePlayerBladeTrail(this._trailColorHex, lightInner);
+      this._lightTrailActive = true;
+    } else if (this._lightTrailActive) {
+      this._lightTrailActive = false;
+      this.combatFx?.endTrail();
+    }
   }
 
   _updateMonstersAndWorld(dt) {
@@ -4873,8 +4944,8 @@ export class Floor015WorldEngine {
                 this.playerAvatar?.playAction?.('ParryDeflect', { fadeIn: 0.04, duration: 0.42, loop: false });
                 this._land({ crit: true });
                 this._tmpGlyphPos.set(this.playerPos.x + Math.sin(this.playerYaw) * 0.8, this.playerPos.y + 1.2, this.playerPos.z + Math.cos(this.playerYaw) * 0.8);
-                this.combatFx?.spawnGlyph('hex', this._tmpGlyphPos, null, 0xfde047, 3.0, 0);
-                this.vfxPool?.spawnSparks(this.playerPos.x, this.playerPos.y + 1.2, this.playerPos.z, 40, 0xfde047, 1.3);
+                this.combatFx?.spawnGlyph('hex', this._tmpGlyphPos, null, 0xfde047, 2.2, 0, 0.24);
+                this.worldAttackFx?.onGuardParry({ playerPos: this.playerPos, yaw: this.playerYaw });
                 this.audio.playParryClash?.();
                 this._spawnFloatingText(this.playerPos.x, this.playerPos.y + 2.35, this.playerPos.z, 'JUST PARRY! +30%', '#7deaff');
                 this._emitHud();
@@ -5482,7 +5553,8 @@ export class Floor015WorldEngine {
     this._updatePlayer(simDt);
     this._updateMonstersAndWorld(simDt);
     this.vfxPool?.update(dt, getFloor15Height);
-    this.combatFx?.update(dt, this.camera);
+    this.combatFx?.update(simDt, this.camera);
+    this.worldAttackFx?.update(simDt, this.camera, this.playerPos.y);
     if (this.started) {
       (this.townCrowd ??= createBrineholdCrowd(this)).update(simDt);
       this._syncTownCrowdInteractables(simDt);
@@ -5817,6 +5889,7 @@ export class Floor015WorldEngine {
           this.playerAvatar?.update?.(stepDt, { speed: 0, walkPhase: 0, wade: 0, grounded: true });
           this.vfxPool?.update(stepDt, getFloor15WalkableHeight);
           this.combatFx?.update(stepDt, this.camera);
+          this.worldAttackFx?.update(stepDt, this.camera, this.playerPos.y);
           this.trainingDummies?.update(stepDt);
         }
         if (this.useCinemaPipeline && this.postPipeline) this.postPipeline.render();
@@ -6176,6 +6249,8 @@ export class Floor015WorldEngine {
     this.mirrorRT?.dispose?.();
     this._envRT?.dispose?.();
     this.vfxPool?.dispose?.();
+    this.combatFx?.dispose?.();
+    this.worldAttackFx?.dispose?.();
     this.nearWeather?.dispose?.();
     this.almanac?.dispose();
     this.aincradSky?.dispose?.();

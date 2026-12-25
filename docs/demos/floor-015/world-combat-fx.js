@@ -76,14 +76,27 @@ export function createSwordSkillFx(scene) {
       varying vec3 vColor;
       varying vec3 vParam;
       void main() {
-        float life = vParam.x; // 1 = fresh, 0 = expired
-        float across = vParam.y; // 0 inner/hilt, 1 outer tip
+        float life = clamp(vParam.x, 0.0, 1.0);   // 1 = fresh leading edge, 0 = expired tail
+        float across = clamp(vParam.y, 0.0, 1.0); // 0 = inner/hilt edge, 1 = outer cutting edge
         float mask = vParam.z;
-        float core = smoothstep(0.76, 0.96, across);
-        float streak = 0.72 + 0.28 * fract(sin(floor(across * 22.0) * 78.23) * 4375.5);
-        float fade = smoothstep(0.0, 0.35, life) * smoothstep(0.0, 0.28, across) * mask;
-        float a = clamp(mix(0.32, 0.98, core) * fade, 0.0, 1.0);
-        vec3 col = mix(vColor * streak, vec3(1.0, 1.0, 1.0), core * 0.88) * (1.0 + core * 0.85);
+
+        // Razor-thin luminous cutting edge (only outer ~11% hits hot glint; transitions rapidly to weapon hue)
+        float outerEdge = smoothstep(0.86, 0.955, across) * (1.0 - smoothstep(0.978, 1.0, across));
+        float bodyBand = smoothstep(0.16, 0.74, across) * (1.0 - smoothstep(0.985, 1.0, across));
+
+        // Procedural wispy streak erosion along the fading tail so arcs dissipate cleanly, never as a hard sheet
+        float s1 = fract(sin(floor(across * 34.0) * 91.7 + 13.1) * 43758.5);
+        float s2 = sin(across * 46.0 - life * 11.0) * 0.5 + 0.5;
+        float streak = mix(0.62, 1.0, s1 * 0.6 + s2 * 0.4);
+        float tailErode = smoothstep(0.0, 0.44, life + (streak - 0.55) * 0.24);
+        float headTaper = smoothstep(1.0, 0.94, life) * 0.15 + 0.85;
+
+        // Restrained luminance for Open World golden-angle bloom: never washes into solid white
+        float a = clamp((bodyBand * 0.40 * streak + outerEdge * 0.86) * tailErode * headTaper * mask, 0.0, 0.94);
+        if (a < 0.012) discard;
+        vec3 tinted = vColor * (0.78 + 0.26 * streak);
+        vec3 hotEdge = mix(vColor, vec3(1.0, 0.98, 0.94), 0.78);
+        vec3 col = mix(tinted, hotEdge, outerEdge) * (0.86 + outerEdge * 0.28);
         gl_FragColor = vec4(col * a, a);
       }
     `
@@ -134,24 +147,31 @@ export function createSwordSkillFx(scene) {
     if (count < capacity) count++;
   }
 
-  function sampleBlade(hiltVec, tipVec, colorHex = 0x5ab8ff) {
+  function sampleBlade(hiltVec, tipVec, colorHex = 0x5ab8ff, innerStart = 0.28) {
     _colTmp.setHex(colorHex);
     _curDir.subVectors(tipVec, hiltVec);
     const len = _curDir.length();
     if (len < 0.05) return;
     _curDir.multiplyScalar(1 / len);
+    const inner = Math.max(0.10, Math.min(0.84, innerStart));
+    const span = Math.max(0.16, 1.02 - inner);
 
     if (!trailActive || hiltVec.distanceToSquared(_prevHilt) > 25.0) {
       _prevHilt.copy(hiltVec);
       _olderHilt.copy(hiltVec);
       _prevDir.copy(_curDir);
       _prevLen = len;
-      _pushSample(hiltVec, tipVec, _colTmp, 0);
+      _tmpP.copy(hiltVec).addScaledVector(_curDir, len * inner);
+      _tmpTip.copy(_tmpP).addScaledVector(_curDir, len * span);
+      _pushSample(_tmpP, _tmpTip, _colTmp, 0);
       trailActive = true;
       return;
     }
 
-    const steps = 6;
+    // Adaptive angular subdivision so fast swings & burst combos stay silky smooth with zero polygonal kinks
+    const dotDir = Math.max(-1, Math.min(1, _prevDir.dot(_curDir)));
+    const angDelta = Math.acos(dotDir);
+    const steps = Math.max(6, Math.min(18, Math.ceil(angDelta / 0.065)));
     _qRot.setFromUnitVectors(_prevDir, _curDir);
     _tan.subVectors(hiltVec, _olderHilt).multiplyScalar(0.5);
     _axis.subVectors(hiltVec, _prevHilt);
@@ -161,9 +181,8 @@ export function createSwordSkillFx(scene) {
       _tmpP.copy(_prevHilt).addScaledVector(_axis, u - bend).addScaledVector(_tan, bend);
       _qPart.identity().slerp(_qRot, u);
       _tmpD.copy(_prevDir).applyQuaternion(_qPart).multiplyScalar(_prevLen + (len - _prevLen) * u);
-      // Sample inner 14% to 100% of blade for rich glowing arc
-      _tmpP.addScaledVector(_tmpD, 0.14);
-      _tmpTip.copy(_tmpP).addScaledVector(_tmpD, 0.96);
+      _tmpP.addScaledVector(_tmpD, inner);
+      _tmpTip.copy(_tmpP).addScaledVector(_tmpD, span);
       _pushSample(_tmpP, _tmpTip, _colTmp, 1);
     }
     _olderHilt.copy(_prevHilt);
@@ -217,10 +236,11 @@ export function createSwordSkillFx(scene) {
         float reach = 0.08 + 0.92 * smoothstep(0.0, 0.16, t);
         float back = mix(-reach, reach, smoothstep(0.62, 1.0, t));
         float x = (2.0 * p.x - back - reach) / max(0.002, reach - back);
-        float w = 0.095 * max(0.0, 1.0 - x * x) * (1.0 - smoothstep(0.22, 1.0, t));
-        float edge = 1.0 - smoothstep(0.0, max(0.015, fwidth(p.y) * 1.4), abs(p.y) - w);
-        float core = 1.0 - smoothstep(0.0, max(0.01, w * 0.55), abs(p.y));
-        return clamp(edge * (0.9 + 0.9 * core), 0.0, 2.0);
+        if (abs(x) > 1.0) return 0.0;
+        float w = 0.052 * sqrt(max(0.0, 1.0 - x * x)) * (1.0 - smoothstep(0.24, 1.0, t));
+        float edge = 1.0 - smoothstep(0.0, max(0.010, fwidth(p.y) * 1.25), abs(p.y) - w);
+        float core = 1.0 - smoothstep(0.0, max(0.006, w * 0.38), abs(p.y));
+        return clamp(edge * (0.78 + 0.62 * core), 0.0, 1.6);
       }
 
       void main() {
@@ -231,65 +251,70 @@ export function createSwordSkillFx(scene) {
         float light = 0.0;
 
         if (kind < 0.5) {
-          // 0: Slash Lens + crisp expanding impact ring
+          // 0: Razor Slash Lens + delicate fast-fading shock rim
           float cs = cos(param), sn = sin(param);
           vec2 rp = mat2(cs, -sn, sn, cs) * vQ;
           float lens = slashLens(rp, t);
-          float crossLens = 0.55 * slashLens(mat2(0.34, -0.94, 0.94, 0.34) * rp / 0.65, t);
-          float ring = (1.0 - smoothstep(0.016, 0.055, abs(r - (0.10 + 0.85 * t)))) * (1.0 - t) * 0.95;
+          float crossLens = 0.42 * slashLens(mat2(0.34, -0.94, 0.94, 0.34) * rp / 0.62, t);
+          float ring = (1.0 - smoothstep(0.008, 0.028, abs(r - (0.14 + 0.78 * t)))) * (1.0 - smoothstep(0.15, 0.75, t)) * 0.62;
           light = max(max(lens, crossLens), ring);
         } else if (kind < 1.5) {
-          // 1: Piercing Thrust Beam + muzzle shock ring
-          float headX = mix(-0.92, 1.0, smoothstep(0.0, 0.28, t));
-          float width = 0.26 * (1.0 - smoothstep(0.35, 1.0, t));
-          float beam = (1.0 - smoothstep(width * 0.3, width, abs(vQ.y))) *
-                       smoothstep(-1.0, -0.65, vQ.x - 1.6 * smoothstep(0.35, 1.0, t)) *
-                       step(vQ.x, headX);
-          float burst = (1.0 - smoothstep(0.02, 0.26, r)) * (1.0 - t) * 1.4;
-          light = max(beam * 1.55, burst);
+          // 1: Sleek Piercing Thrust Needle (Rage Spike / Vorpal Strike / Rapier)
+          float headX = mix(-0.92, 1.0, smoothstep(0.0, 0.24, t));
+          float tailX = mix(-1.0, 0.85, smoothstep(0.38, 1.0, t));
+          float u = (vQ.x - tailX) / max(0.02, headX - tailX);
+          float taper = smoothstep(0.0, 0.22, u) * smoothstep(1.02, 0.72, u);
+          float width = (0.012 + 0.115 * taper) * (1.0 - smoothstep(0.32, 1.0, t));
+          float body = (1.0 - smoothstep(width * 0.25, max(0.008, width), abs(vQ.y))) * step(0.0, u) * step(u, 1.0);
+          float spine = (1.0 - smoothstep(0.0, max(0.005, width * 0.35), abs(vQ.y))) * step(0.0, u) * step(u, 1.0);
+          float burst = (1.0 - smoothstep(0.012, 0.11, r)) * (1.0 - smoothstep(0.0, 0.45, t)) * 0.95;
+          light = max(body * (0.85 + 0.55 * spine), burst);
         } else if (kind < 2.5) {
-          // 2: Expanding Shockwave / Wake Ring (flat on ground)
-          float front = 0.14 + 0.82 * (1.0 - (1.0 - t) * (1.0 - t));
-          float ring = (1.0 - smoothstep(0.012, 0.075, abs(r - front))) * 1.55;
-          float innerGlow = (1.0 - smoothstep(0.0, front, r)) * 0.22;
-          light = max(ring, innerGlow) * (1.0 - smoothstep(0.45, 1.0, t));
+          // 2: Fine Expanding Shock Rim (NO filled white inner disc!)
+          float front = 0.16 + 0.78 * (1.0 - (1.0 - t) * (1.0 - t));
+          float ring = (1.0 - smoothstep(0.007, 0.032, abs(r - front))) * 0.95;
+          light = ring * (1.0 - smoothstep(0.35, 1.0, t));
         } else if (kind < 3.5) {
-          // 3: SAO Horizontal Square 4-Edge Rune (param = 1..4 lit edges)
+          // 3: SAO Horizontal Square 4-Edge Frame — razor-thin crisp architectural lines (param = 1..4)
           float sides = max(1.0, floor(param + 0.5));
-          float wide = 0.62 + 0.26 * step(3.5, sides) * smoothstep(0.1, 1.0, t);
+          float wide = 0.64 + 0.20 * step(3.5, sides) * smoothstep(0.12, 1.0, t);
           float far = max(abs(vQ.x), abs(vQ.y));
           float sideId = abs(vQ.y) > abs(vQ.x) ? (vQ.y < 0.0 ? 0.0 : 2.0) : (vQ.x > 0.0 ? 1.0 : 3.0);
           float along = (sideId < 0.5 ? vQ.x : sideId < 1.5 ? vQ.y : sideId < 2.5 ? -vQ.x : -vQ.y) / wide * 0.5 + 0.5;
-          float drawn = step(sideId + 0.5, sides) * (sideId + 1.5 > sides ? step(along, smoothstep(0.0, 0.25, t) * 1.04) : 1.0);
+          float drawn = step(sideId + 0.5, sides) * (sideId + 1.5 > sides ? step(along, smoothstep(0.0, 0.24, t) * 1.04) : 1.0);
           float off = abs(far - wide);
-          float lineGlow = 1.65 * (1.0 - smoothstep(0.0, 0.042, off)) + 0.58 * (1.0 - smoothstep(0.0, 0.16, off));
-          float cornerFlash = step(3.5, sides) * (1.0 - smoothstep(0.0, 0.72, r)) * (1.0 - t) * 0.42;
-          light = (drawn * lineGlow + cornerFlash) * (1.0 - smoothstep(0.55, 1.0, t));
+          float coreLine = 1.25 * (1.0 - smoothstep(0.0, 0.017, off));
+          float softAura = 0.34 * (1.0 - smoothstep(0.0, 0.062, off));
+          // Delicate corner diamond sparks only on 4th-edge completion (NO washed-out white fill!)
+          float cornerD = length(abs(vQ) - vec2(wide));
+          float cornerPin = step(3.5, sides) * (1.0 - smoothstep(0.0, 0.085, cornerD)) * (1.0 - smoothstep(0.0, 0.55, t)) * 0.75;
+          light = (drawn * (coreLine + softAura) + cornerPin) * (1.0 - smoothstep(0.55, 1.0, t));
         } else if (kind < 4.5) {
-          // 4: 5-Point Star Burst (Starburst Stream finisher)
+          // 4: SAO 5-Point Star Burst — crisp hollow fine-line pentagram outline (NO solid white center blob!)
           float a = (0.5 - abs(fract(atan(vQ.x, vQ.y) * 5.0 / 6.2832) - 0.5)) * 1.2566;
-          float edge = 0.24 / (0.2234 * cos(a) + 0.6426 * sin(a)) * smoothstep(-0.12, 0.28, t);
-          float outline = (1.0 - smoothstep(0.0, 0.075, abs(r - edge))) * 1.7 * (1.0 - smoothstep(0.35, 1.0, t));
-          float core = (1.0 - smoothstep(0.0, edge, r)) * 0.85 * (1.0 - smoothstep(0.0, 0.55, t));
-          light = max(outline, core);
+          float edge = 0.26 / (0.2234 * cos(a) + 0.6426 * sin(a)) * smoothstep(-0.08, 0.24, t);
+          float thinLine = (1.0 - smoothstep(0.0, 0.026, abs(r - edge))) * 1.32;
+          float auraLine = (1.0 - smoothstep(0.0, 0.072, abs(r - edge))) * 0.32;
+          float subtleTint = (1.0 - smoothstep(0.0, edge, r)) * 0.09 * (1.0 - smoothstep(0.0, 0.42, t));
+          light = (max(thinLine, auraLine) + subtleTint) * (1.0 - smoothstep(0.38, 1.0, t));
         } else {
-          // 5: Golden Guard / Just Parry Hex Ripple
+          // 5: Golden Guard / Just Parry Crisp Hex Rim
           vec2 hp = vQ * 3.8;
           vec2 s = vec2(1.0, 1.73205);
           vec2 h = s * 0.5;
           vec2 ga = mod(hp, s) - h;
           vec2 gb = mod(hp - h, s) - h;
           vec2 gv = dot(ga, ga) < dot(gb, gb) ? ga : gb;
-          float hex = 1.0 - smoothstep(0.38, 0.46, max(abs(gv.x), dot(abs(gv), vec2(0.5, 0.866))));
-          float mask = (1.0 - smoothstep(0.58, 0.96, r)) * (1.0 - t);
-          float rim = (1.0 - smoothstep(0.0, 0.08, abs(r - (0.35 + 0.52 * t)))) * (1.0 - t) * 1.4;
-          light = max(hex * mask * 1.25, rim);
+          float hexLine = smoothstep(0.41, 0.47, max(abs(gv.x), dot(abs(gv), vec2(0.5, 0.866))));
+          float mask = (1.0 - smoothstep(0.48, 0.88, r)) * (1.0 - smoothstep(0.2, 1.0, t));
+          float rim = (1.0 - smoothstep(0.0, 0.036, abs(r - (0.32 + 0.52 * t)))) * (1.0 - t) * 1.15;
+          light = max(hexLine * mask * 0.65, rim);
         }
 
-        float a = clamp(light, 0.0, 1.0);
-        if (a < 0.01) discard;
-        vec3 col = mix(vTint, vec3(1.0), smoothstep(0.95, 1.6, light));
-        gl_FragColor = vec4(col * a * 1.25, a);
+        float a = clamp(light, 0.0, 0.95);
+        if (a < 0.012) discard;
+        vec3 col = mix(vTint, vec3(1.0, 0.98, 0.94), smoothstep(0.92, 1.45, light) * 0.72);
+        gl_FragColor = vec4(col * a * 0.92, a);
       }
     `
   });
@@ -427,13 +452,37 @@ export function createSwordSkillFx(scene) {
     }
   }
 
+  function clear() {
+    count = 0;
+    head = 0;
+    trailActive = false;
+    trailGeo.setDrawRange(0, 0);
+    trailMesh.visible = false;
+    for (let i = 0; i < glyphMax; i++) glyphs[i].active = false;
+    glyphMesh.count = 0;
+    glyphMesh.visible = false;
+  }
+
+  function dispose() {
+    clear();
+    scene.remove(trailMesh);
+    trailGeo.dispose();
+    trailMat.dispose();
+    scene.remove(glyphMesh);
+    glyphGeo.dispose();
+    glyphMat.dispose();
+    glyphMesh.dispose?.();
+  }
+
   return {
     trailMesh,
     glyphMesh,
     sampleBlade,
     endTrail,
     spawnGlyph,
-    update
+    update,
+    clear,
+    dispose
   };
 }
 

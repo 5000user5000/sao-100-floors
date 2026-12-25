@@ -6,9 +6,11 @@ import { createSwordTrail } from '../../shared/sword-trail/sword-trail.js';
 import {
   BOSS_TRAIL_COLORS,
   WEAPON_PROFILES,
+  WORLD_SKILL_FX,
   getBossMoveFx,
   activeWindowIndex,
   computeBossHitPoint,
+  computeWorldHitPoint,
   resolveGroundMedium
 } from './attack-fx-config.js';
 import { createAttackFxParticles } from './attack-fx-particles.js';
@@ -746,5 +748,337 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
       trail.dispose();
       particles.dispose();
     }
+  };
+}
+
+/**
+ * F5: Open World attack VFX controller.
+ * Connects F2 surface-anchored hit points & directional sparks/scars + F3 volumetric
+ * procedural-noise dust, water splashes & ground cracks to Open World light combos & 9 sword skills.
+ */
+export function createWorldAttackFx({ THREE: T, scene, camera, quality = 'balanced', reducedMotion = false }) {
+  // Keep particle pools off BLOOM_LAYER so metallic sparks stay razor-sharp and dust never washes out
+  const particles = createAttackFxParticles({
+    THREE: T,
+    scene,
+    quality,
+    reducedMotion,
+    brightnessCap: 1.12,
+    bloomLayer: null
+  });
+
+  const _hitPt = { x: 0, y: 0, z: 0, nx: 0, ny: 0.2, nz: 1 };
+
+  return {
+    get particles() { return particles; },
+
+    /**
+     * F2 + F5: Surface-anchored target hit (monster or training dummy) at actual blade height.
+     * Returns the computed contact point so world-engine.js can anchor target-side glyphs identically.
+     */
+    onHit({
+      playerPos,
+      playerYaw = 0,
+      targetPos,
+      targetRadius = 0.62,
+      bladeY = null,
+      weaponId = 'sword',
+      colorHex = 0x5ab8ff,
+      skillId = null,
+      heavy = false,
+      armored = false,
+      isBreak = false,
+      isClash = false
+    }) {
+      const hit = computeWorldHitPoint(playerPos, targetPos, targetRadius, bladeY, _hitPt);
+      const wp = WEAPON_PROFILES[weaponId] || WEAPON_PROFILES.sword;
+      const skFx = skillId ? WORLD_SKILL_FX[skillId] : null;
+      const sideX = Math.cos(playerYaw), sideZ = -Math.sin(playerYaw);
+      const fanX = hit.nx * 0.55 + sideX * 0.78;
+      const fanY = 0.36;
+      const fanZ = hit.nz * 0.55 + sideZ * 0.78;
+      const sparkCount = skFx ? skFx.sparkCount : (heavy ? 20 : 13);
+      const isBlunt = weaponId === 'hammer';
+      const isPierce = weaponId === 'rapier' || skFx?.style === 'thrust' || skFx?.style === 'heavy_thrust';
+
+      if (isClash || isBreak) {
+        particles.spawnImpact({
+          x: hit.x, y: hit.y, z: hit.z,
+          kind: isClash ? 2 : 1,
+          colorHex: isClash ? 0xffe49e : colorHex,
+          scale: isClash ? 1.85 : 1.75,
+          angle: (Math.random() - 0.5) * 0.8,
+          life: isClash ? 0.22 : 0.24,
+          intensity: 0.94
+        });
+        particles.spawnDirectionalSparks({
+          x: hit.x, y: hit.y, z: hit.z,
+          dx: fanX, dy: fanY + 0.15, dz: fanZ,
+          tx: sideX, ty: 0.15, tz: sideZ,
+          colorHex: isClash ? 0xffe49e : colorHex,
+          count: Math.round(sparkCount * 1.35),
+          speed: wp.sparkSpeed * 1.18,
+          spread: isPierce ? 0.28 : 0.62,
+          width: isPierce ? 0.016 : 0.024,
+          lenMul: isPierce ? 0.082 : 0.072
+        });
+        if (isBlunt || armored) {
+          particles.spawnChips({
+            x: hit.x, y: hit.y, z: hit.z,
+            nx: hit.nx, ny: 0.45, nz: hit.nz,
+            colorHex: 0xded6c6,
+            count: 11,
+            speed: 6.4,
+            size: 0.058
+          });
+        }
+        return hit;
+      }
+
+      if (armored && !isBlunt && !heavy) {
+        // Glancing blow on hard shell: matte shell chips + sparse sparks, no deep slash scar
+        particles.spawnChips({
+          x: hit.x, y: hit.y, z: hit.z,
+          nx: hit.nx, ny: 0.45, nz: hit.nz,
+          colorHex: 0xe4ddd0,
+          count: 10,
+          speed: 5.5,
+          size: 0.054
+        });
+        particles.spawnDirectionalSparks({
+          x: hit.x, y: hit.y, z: hit.z,
+          dx: fanX, dy: fanY, dz: fanZ,
+          tx: sideX, ty: 0.12, tz: sideZ,
+          colorHex: 0xe6d4b2,
+          count: 6,
+          speed: 6.4,
+          spread: 0.55,
+          width: 0.018,
+          lenMul: 0.055,
+          lifeMin: 0.12,
+          lifeMax: 0.24
+        });
+        return hit;
+      }
+
+      // Clean exposed hit: crisp weapon-colored razor scar + directional velocity-stretched sparks
+      particles.spawnImpact({
+        x: hit.x, y: hit.y, z: hit.z,
+        kind: 0,
+        colorHex,
+        scale: heavy ? 1.52 : 1.18,
+        angle: (Math.random() - 0.5) * 1.1,
+        life: heavy ? 0.20 : 0.16,
+        intensity: 0.88
+      });
+      particles.spawnDirectionalSparks({
+        x: hit.x, y: hit.y, z: hit.z,
+        dx: fanX, dy: fanY, dz: fanZ,
+        tx: sideX, ty: 0.12, tz: sideZ,
+        colorHex,
+        count: sparkCount,
+        speed: wp.sparkSpeed * (heavy ? 1.12 : 0.98),
+        spread: isPierce ? 0.24 : wp.sparkSpread,
+        width: isPierce ? 0.016 : 0.022,
+        lenMul: isPierce ? 0.082 : 0.070
+      });
+      if (isBlunt) {
+        particles.spawnChips({
+          x: hit.x, y: hit.y, z: hit.z,
+          nx: hit.nx, ny: 0.42, nz: hit.nz,
+          colorHex: 0xd9d2c2,
+          count: heavy ? 12 : 8,
+          speed: 6.2,
+          size: 0.058
+        });
+      }
+      return hit;
+    },
+
+    /**
+     * F3 + F5: Ground wake dust, water splash, debris chips & radial cracks for Sword Skills.
+     * Replaces flat horizontal neon ground discs with grounded volumetric dust/water physics.
+     */
+    onSkillWake({ x, y, z, waterY = 0.2, yaw = 0, colorHex = 0x5ab8ff, skillId = null, hitIdx = 0, isFinal = false }) {
+      const skFx = skillId ? WORLD_SKILL_FX[skillId] : null;
+      const groundY = Math.max(y, waterY);
+      const med = resolveGroundMedium(y, waterY, false);
+      const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw);
+
+      if (skillId === 'meteor_break') {
+        const s = isFinal ? 1.28 : 0.88;
+        const gx = x + fwdX * 1.45;
+        const gz = z + fwdZ * 1.45;
+        particles.spawnDustRing({
+          x: gx, y: groundY, z: gz,
+          colorHex: med.colorHex,
+          count: Math.round((isFinal ? 18 : 11) * s),
+          innerR: 0.58 * s,
+          speed: (med.isWater ? 5.2 : 4.1) * s,
+          size0: 0.50 * s,
+          size1: 1.52 * s,
+          life: med.isWater ? 0.66 : 0.78,
+          opacity: med.isWater ? 0.52 : 0.46,
+          lift: med.isWater ? 1.35 : 0.88,
+          isWater: med.isWater
+        });
+        if (med.isWater) {
+          particles.spawnWaterDroplets({ x: gx, y: groundY, z: gz, colorHex: med.colorHex, count: Math.round(20 * s), speed: 5.8 * s, radius: 0.65 * s });
+        } else {
+          particles.spawnChips({
+            x: gx, y: groundY + 0.12, z: gz,
+            nx: 0, ny: 0.95, nz: 0,
+            colorHex: med.chipHex,
+            count: Math.round((isFinal ? 20 : 12) * s),
+            speed: 6.2 * s,
+            size: 0.088,
+            spread: 0.92
+          });
+        }
+        particles.spawnGroundCrack({
+          x: gx, y: groundY, z: gz,
+          radius: Math.min(3.1, (isFinal ? 2.5 : 1.75) * s),
+          isWater: med.isWater,
+          colorHex: med.isWater ? med.colorHex : (colorHex || 0xe8b65a),
+          life: med.isWater ? 0.62 : 0.96,
+          intensity: isFinal ? 0.96 : 0.78
+        });
+        return;
+      }
+
+      // Dash / lunge / burst skill wake: grounded outward dust or water spray plume behind lunge
+      const dustAmt = skFx?.dust ?? 0.75;
+      particles.spawnDustRing({
+        x: x + fwdX * 0.45, y: groundY, z: z + fwdZ * 0.45,
+        colorHex: med.colorHex,
+        count: Math.round(9 * dustAmt),
+        innerR: 0.52,
+        speed: (med.isWater ? 4.4 : 3.4) * dustAmt,
+        size0: 0.36 * dustAmt,
+        size1: 1.12 * dustAmt,
+        life: 0.58,
+        opacity: med.isWater ? 0.46 : 0.38,
+        lift: med.isWater ? 1.05 : 0.62,
+        isWater: med.isWater
+      });
+      if (med.isWater) {
+        particles.spawnWaterDroplets({ x, y: groundY, z, colorHex: med.colorHex, count: 10, speed: 4.5, radius: 0.45 });
+      }
+    },
+
+    /** F4 + F5: Weapon-specific ground accent on light 3-hit combos (heavy hammer weight, sword 3rd-hit dust). */
+    onLightAccent({ x, y, z, waterY = 0.2, yaw = 0, weaponId = 'sword', comboStep = 0 }) {
+      const groundY = Math.max(y, waterY);
+      const med = resolveGroundMedium(y, waterY, false);
+      const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw);
+      const gx = x + fwdX * 1.25;
+      const gz = z + fwdZ * 1.25;
+
+      if (weaponId === 'hammer') {
+        const isFinisher = comboStep === 2;
+        particles.spawnDustRing({
+          x: gx, y: groundY, z: gz,
+          colorHex: med.colorHex,
+          count: isFinisher ? 12 : 6,
+          innerR: 0.45,
+          speed: isFinisher ? 3.8 : 2.6,
+          size0: isFinisher ? 0.44 : 0.32,
+          size1: isFinisher ? 1.22 : 0.85,
+          life: isFinisher ? 0.66 : 0.48,
+          opacity: 0.42,
+          lift: 0.72,
+          isWater: med.isWater
+        });
+        if (med.isWater) {
+          particles.spawnWaterDroplets({ x: gx, y: groundY, z: gz, colorHex: med.colorHex, count: isFinisher ? 14 : 7, speed: 4.6, radius: 0.4 });
+        } else {
+          particles.spawnChips({
+            x: gx, y: groundY + 0.1, z: gz,
+            nx: 0, ny: 0.9, nz: 0,
+            colorHex: med.chipHex,
+            count: isFinisher ? 12 : 6,
+            speed: 5.2,
+            size: 0.075
+          });
+        }
+        if (isFinisher) {
+          particles.spawnGroundCrack({
+            x: gx, y: groundY, z: gz,
+            radius: 1.65,
+            isWater: med.isWater,
+            colorHex: med.isWater ? med.colorHex : 0xe8b65a,
+            life: 0.76,
+            intensity: 0.75
+          });
+        }
+      } else if (comboStep === 2 && (weaponId === 'sword' || weaponId === 'falchion')) {
+        particles.spawnDustPuff({
+          x: gx, y: groundY, z: gz,
+          vx: fwdX * 2.2, vy: 0.55, vz: fwdZ * 2.2,
+          colorHex: med.colorHex,
+          count: 4,
+          spread: 0.48,
+          size0: 0.34,
+          size1: 0.96,
+          life: 0.52,
+          opacity: 0.34
+        });
+      }
+    },
+
+    /** F3 + F5: Footwork kick-up dust or water spray on dodge/dash. */
+    onFootwork({ x, y, z, vx = 0, vz = 0, waterY = 0.2 }) {
+      const groundY = Math.max(y, waterY);
+      const med = resolveGroundMedium(y, waterY, false);
+      particles.spawnDustPuff({
+        x, y: groundY, z,
+        vx: -vx * 0.22, vy: med.isWater ? 0.95 : 0.48, vz: -vz * 0.22,
+        colorHex: med.colorHex,
+        count: 4,
+        spread: 0.36,
+        size0: 0.34,
+        size1: 0.92,
+        life: 0.48,
+        opacity: med.isWater ? 0.46 : 0.36
+      });
+      if (med.isWater) {
+        particles.spawnWaterDroplets({ x, y: groundY, z, colorHex: med.colorHex, count: 7, speed: 3.9, radius: 0.28 });
+      }
+    },
+
+    /** F2 + F5: Crisp golden Just Parry clash (finished within 0.24s). */
+    onGuardParry({ playerPos, yaw = 0 }) {
+      const cx = playerPos.x + Math.sin(yaw) * 0.85;
+      const cy = playerPos.y + 1.22;
+      const cz = playerPos.z + Math.cos(yaw) * 0.85;
+      particles.spawnImpact({
+        x: cx, y: cy, z: cz,
+        kind: 2,
+        colorHex: 0xffe49e,
+        scale: 2.0,
+        angle: 0.16,
+        life: 0.22,
+        intensity: 0.95
+      });
+      particles.spawnDirectionalSparks({
+        x: cx, y: cy, z: cz,
+        dx: Math.sin(yaw), dy: 0.55, dz: Math.cos(yaw),
+        tx: Math.cos(yaw), ty: 0.2, tz: -Math.sin(yaw),
+        colorHex: 0xffe9a8,
+        count: 28,
+        speed: 10.2,
+        spread: 1.05,
+        width: 0.028,
+        lenMul: 0.052,
+        lifeMin: 0.12,
+        lifeMax: 0.24
+      });
+    },
+
+    setQuality(mode) { particles.setQuality(mode); },
+    setReducedMotion(flag) { particles.setReducedMotion(flag); },
+    update(dt, cam = camera, floorY = 0) { particles.update(dt, cam, floorY); },
+    clear() { particles.clear(); },
+    dispose() { particles.dispose(); }
   };
 }

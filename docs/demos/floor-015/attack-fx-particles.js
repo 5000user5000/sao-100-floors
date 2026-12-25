@@ -58,12 +58,13 @@ void main() {
 
   if (kind < 0.5) {
     float along = clamp(vLocalPos.z + 0.5, 0.0, 1.0);
-    float headHeat = smoothstep(0.18, 0.92, along);
-    float fade = (1.0 - smoothstep(0.45, 1.0, t)) * smoothstep(0.0, 0.18, along);
-    float hot = (1.0 - smoothstep(0.0, 0.36, t)) * headHeat;
-    vec3 ember = vColor * mix(1.0, 0.38, smoothstep(0.45, 1.0, t));
-    vec3 col = mix(ember, vec3(1.0, 0.96, 0.88), hot * 0.78) * (bright * uBrightnessCap);
-    float a = clamp(fade * (0.55 + 0.45 * headHeat), 0.0, 1.0);
+    float headHeat = smoothstep(0.28, 0.96, along);
+    float tailMask = smoothstep(0.0, 0.24, along);
+    float fade = (1.0 - smoothstep(0.42, 1.0, t)) * tailMask;
+    float hot = (1.0 - smoothstep(0.0, 0.52, t)) * headHeat;
+    vec3 ember = vColor * mix(1.15, 0.42, smoothstep(0.42, 1.0, t));
+    vec3 col = mix(ember, vec3(1.0, 0.97, 0.88), hot * 0.90) * (bright * uBrightnessCap * (0.95 + 0.45 * headHeat));
+    float a = clamp(fade * (0.48 + 0.52 * headHeat), 0.0, 1.0);
     if (a < 0.02) discard;
     gl_FragColor = vec4(col * a, a);
   } else if (kind < 1.5) {
@@ -876,7 +877,7 @@ export function createAttackFxParticles({
         s.rx += s.vrx * dt; s.ry += s.vry * dt; s.rz += s.vrz * dt;
         _obj.rotation.set(s.rx, s.ry, s.rz);
         const shrink = 1 - Math.max(0, (t - 0.65) / 0.35);
-        _obj.scale.set(s.width * shrink, s.width * 0.65 * shrink, s.lenMul * shrink);
+        _obj.scale.set(s.width * 0.82 * shrink, s.width * 0.40 * shrink, s.lenMul * 0.76 * shrink);
       } else {
         const spd = Math.hypot(s.vx, s.vy, s.vz);
         if (spd > 0.05) {
