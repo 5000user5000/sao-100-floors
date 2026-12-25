@@ -11,7 +11,7 @@
 import { t, getLocale, onLocaleChange } from './i18n.js';
 import {
   resolveTHREE, resolveScene, playerPos, dist2, createEmitter, mat, mesh, makeHumanoid,
-  tryGetModel, normalizeModel, disposeObject, notify, playSound, clamp, getDocument, loadFloorModel,
+  tryGetModel, normalizeModel, disposeObject, notify, playSound, clamp, getDocument, loadFloorModel, groundSkinned,
 } from './util.js';
 import { createTelegraphPool, coversArea } from './telegraph.js';
 
@@ -21,7 +21,7 @@ export const BOSS_SPEC = Object.freeze({
   hpBars: 4,
   totalHp: 96000,
   hpPerBar: 24000,
-  position: { x: 0, z: -72 },
+  position: { x: 3.1, z: -68.6 },
   arenaRadius: 21,
   model: { local: 'models/vinish-sword-master.glb', height: 1.85 },
   phases: [
@@ -93,6 +93,7 @@ export function createBossSystem(ctx = {}, deps = {}) {
   const root = THREE && scene ? new THREE.Group() : null;
   if (root) { root.name = 'floor10-content-boss'; scene.add(root); }
   let bossObj = null, partnerObj = null, shards = null;
+  let bossReady = Promise.resolve();
   const shardData = [];
   if (root) {
     bossObj = new THREE.Group();
@@ -109,15 +110,23 @@ export function createBossSystem(ctx = {}, deps = {}) {
     bossObj.add(fb, armor, sword);
     bossObj.position.set(b.x, 0, b.z);
     root.add(bossObj);
-    Promise.resolve()
+    bossReady = Promise.resolve()
       .then(async () => (await tryGetModel(ctx, spec.model.local)) || (await loadFloorModel(ctx, spec.model.local, spec.model.height)))
       .then((m) => {
-        if (!m || !bossObj) return;
+        if (!m || !bossObj) throw new Error('boss model missing');
         normalizeModel(THREE, m, spec.model.height);
         fb.visible = false;
         armor.visible = false;
         sword.visible = false;
+        m.traverse((o) => {
+          if (!o.isMesh) return;
+          o.castShadow = false;
+          o.receiveShadow = true;
+          o.frustumCulled = false;
+        });
         bossObj.add(m);
+        groundSkinned(THREE, m);
+        bossObj.visible = true;
       })
       .catch((err) => {
         console.error('[floor-010] boss model load failed', err);
@@ -635,6 +644,9 @@ export function createBossSystem(ctx = {}, deps = {}) {
     if (bossObj) {
       bossObj.position.set(b.x, 0, b.z);
       bossObj.rotation.y = b.yaw;
+      const cam = ctx.camera;
+      const inArenaView = !cam || cam.position.z < -42;
+      bossObj.visible = inArenaView && !(b.defeated && b.state !== 'bow' && b.state !== 'entrance');
       if (b.state === 'stagger') bossObj.rotation.x = 0.25; else bossObj.rotation.x = 0;
       if (b.state === 'bow') bossObj.rotation.x = Math.min(0.6, b.t * 0.4);
       if (b.lureArmed) bossObj.rotation.y = b.yaw + Math.PI * 0.8;
@@ -669,6 +681,7 @@ export function createBossSystem(ctx = {}, deps = {}) {
     hideClear() { if (overlayEl) { overlayEl.parentNode?.removeChild?.(overlayEl); overlayEl = null; } },
     isDefeated: () => b.defeated,
     state: b,
+    ready: bossReady,
     update,
     snapshot,
     dispose() { offLocale(); events.clear(); pool.dispose(); if (overlayEl) overlayEl.parentNode?.removeChild?.(overlayEl); if (root) disposeObject(root); },

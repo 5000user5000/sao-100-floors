@@ -24,11 +24,14 @@ export const PLACEMENTS = {
     { x: 0, z: 12, ry: 0, phone: false }, { x: 0, z: 6, ry: 0 }, { x: 0, z: 0, ry: 0, phone: false },
     { x: 0, z: -52, ry: 0 },
   ],
-  f010_dojo_arena: [{ x: 0, z: -76, ry: 0 }],
+  f010_dojo_arena: [{ x: 0, z: -84, ry: 0 }],
   f010_katana_rack: [{ x: -5.5, z: -66, ry: 0.6 }, { x: 5.5, z: -66, ry: -0.6, phone: false }],
   f010_bamboo_puppet: [{ x: -9, z: -80, ry: 0.5 }, { x: 9, z: -80, ry: -0.5 }],
   f010_takenoko_minka: [
     { x: -33, z: 16, ry: P / 2 }, { x: -34, z: 6, ry: P / 2, phone: false }, { x: -25, z: 2, ry: 0, phone: false },
+    { x: -9.6, z: 36.4, ry: P / 2, s: 0.7, camZ0: 32 }, { x: 9.8, z: 36.8, ry: -P / 2, s: 0.7, camZ0: 32 },
+    { x: -22.4, z: 38.2, ry: P / 2, s: 0.64, phone: false, camZ0: 32 }, { x: 23.2, z: 37.6, ry: -P / 2, s: 0.64, phone: false, camZ0: 32 },
+    { x: -27.2, z: 19.2, ry: P / 2, s: 0.7, camZ0: 16 }, { x: 27.2, z: 19.2, ry: -P / 2, s: 0.7, phone: false, camZ0: 16 },
   ],
   f010_village_well: [{ x: -29, z: 11, ry: 0 }],
   f010_bamboo_shoots: [
@@ -48,10 +51,18 @@ export const PLACEMENTS = {
     { x: -14, z: -8, ry: 2.0, phone: false }, { x: 14, z: -12, ry: 0.7 },
     { x: -16, z: -40, ry: 1.6, phone: false }, { x: 16, z: -42, ry: 2.6, phone: false },
     { x: -20, z: 48, ry: 0.9, phone: false }, { x: 20, z: 50, ry: 1.9, phone: false },
+    { x: -11.5, z: -22, ry: 0.4, camZ1: 4 }, { x: 12.2, z: -29, ry: 1.8, phone: false, camZ1: 4 },
   ],
   f010_takegaki_fence: [
     { x: -8.5, z: 33, ry: P / 2 }, { x: 8.5, z: 33, ry: P / 2 },
     { x: -8.5, z: -24, ry: P / 2, phone: false }, { x: 8.5, z: -26, ry: P / 2, phone: false },
+    { x: -36.4, z: -34, ry: 0, camZ1: 6 }, { x: -31.9, z: -34, ry: 0, camZ1: 6 },
+    { x: -27.4, z: -34, ry: 0, camZ1: 6 }, { x: -22.9, z: -34, ry: 0, camZ1: 6 },
+    { x: -18.4, z: -34, ry: 0, camZ1: 6 },
+    { x: 4.5, z: -34, ry: 0, camZ1: 6 }, { x: 9.0, z: -34, ry: 0, camZ1: 6 },
+    { x: 13.5, z: -34, ry: 0, camZ1: 6 }, { x: 18.0, z: -34, ry: 0, camZ1: 6 },
+    { x: 22.5, z: -34, ry: 0, camZ1: 6 }, { x: 27.0, z: -34, ry: 0, camZ1: 6 },
+    { x: 31.5, z: -34, ry: 0, camZ1: 6 }, { x: 36.0, z: -34, ry: 0, camZ1: 6 },
   ],
   f010_taiko_bridge: [{ x: -17, z: 18, ry: P / 2 }],
   f010_notice_board: [
@@ -90,7 +101,7 @@ const PHONE_Z_BAND = {
   f010_bamboo_planter: [28, Infinity],
   f010_maple_accent: [-50, Infinity],
   f010_bamboo_bush: [-8, Infinity],
-  f010_takegaki_fence: [18, Infinity],
+  f010_takegaki_fence: [-40, Infinity],
   f010_bamboo_grove: [-20, 40],
   f010_stone_lantern: [-70, Infinity],
   f010_bamboo_hare: [-80, 8],
@@ -118,6 +129,7 @@ const CULL_DISTANCE = {
   f010_katana_rack: [60, 45],
   f010_bamboo_planter: [70, 55],
   f010_notice_board: [80, 48],
+  f010_takenoko_minka: [78, 58],
 };
 
 function downscaleTexture(tex, maxSize) {
@@ -267,7 +279,10 @@ export async function loadManifestModels(root, { isPhone = false, onLoaded } = {
       meshes,
       spots: spots.map((p) => ({ x: p.x, z: p.z })),
       parts,
-      base: spots.map((p) => ({ x: p.x, z: p.z, ry: p.ry || 0, s: p.s ?? 1 })),
+      base: spots.map((p) => ({
+        x: p.x, z: p.z, ry: p.ry || 0, s: p.s ?? 1,
+        camZ0: p.camZ0, camZ1: p.camZ1,
+      })),
       minY,
       dist: cull ? cull[isPhone ? 1 : 0] : Infinity,
       lastKey: '',
@@ -287,12 +302,16 @@ export async function loadManifestModels(root, { isPhone = false, onLoaded } = {
     if (!camera) return;
     const cx = camera.position.x, cz = camera.position.z;
     for (const c of cullables) {
-      if (!Number.isFinite(c.dist) && !(isPhone && PHONE_Z_BAND[c.id])) continue;
+      const hasCamBand = c.base.some((p) => p.camZ0 != null || p.camZ1 != null);
+      if (!Number.isFinite(c.dist) && !hasCamBand && !(isPhone && PHONE_Z_BAND[c.id])) continue;
       const band = PHONE_Z_BAND[c.id] && (isPhone || /hare|snake|monkey|mist_walker|armor_warrior|bamboo_puppet/.test(c.id))
         ? PHONE_Z_BAND[c.id]
         : (isPhone ? PHONE_Z_BAND[c.id] : null);
       const inBand = !band || (cz >= band[0] && cz <= band[1]);
-      const vis = c.base.map((p) => inBand && Math.hypot(p.x - cx, p.z - cz) <= c.dist);
+      const vis = c.base.map((p) => {
+        const camOk = (p.camZ0 == null || cz >= p.camZ0) && (p.camZ1 == null || cz <= p.camZ1);
+        return camOk && inBand && Math.hypot(p.x - cx, p.z - cz) <= c.dist;
+      });
       const key = vis.map((v) => (v ? 1 : 0)).join('');
       if (key === c.lastKey) continue;
       c.lastKey = key;

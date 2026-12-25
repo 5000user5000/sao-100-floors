@@ -113,20 +113,37 @@ export function disposeObject(obj) {
   obj.parent?.remove?.(obj);
 }
 
-/** Simple humanoid placeholder: robe cylinder + head sphere + optional hair / hat. */
+/** Low-poly Japanese figure: hakama, kimono sleeves, obi, head and hair. */
 export function makeHumanoid(THREE, { robe = 0x33415e, skin = 0xe8c4a0, hair = 0x222222, height = 1.7, hat = null, child = false } = {}) {
   const g = new THREE.Group();
   const h = child ? height * 0.72 : height;
-  const body = mesh(THREE, new THREE.CylinderGeometry(h * 0.16, h * 0.24, h * 0.62, 10), mat(THREE, robe), 'body');
-  body.position.y = h * 0.31;
-  const head = mesh(THREE, new THREE.SphereGeometry(h * 0.13, 12, 10), mat(THREE, skin), 'head');
-  head.position.y = h * 0.74;
-  const hairM = mesh(THREE, new THREE.SphereGeometry(h * 0.138, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(THREE, hair), 'hair');
-  hairM.position.y = h * 0.755;
-  g.add(body, head, hairM);
+  const robeMat = mat(THREE, robe);
+  const darkMat = mat(THREE, 0x2a2420);
+  for (const sx of [-1, 1]) {
+    const leg = mesh(THREE, new THREE.CylinderGeometry(h * 0.042, h * 0.05, h * 0.36, 6), darkMat, 'leg');
+    leg.position.set(sx * h * 0.065, h * 0.18, 0);
+    g.add(leg);
+  }
+  const hakama = mesh(THREE, new THREE.CylinderGeometry(h * 0.15, h * 0.21, h * 0.32, 8), robeMat, 'hakama');
+  hakama.position.y = h * 0.4;
+  const torso = mesh(THREE, new THREE.CylinderGeometry(h * 0.125, h * 0.15, h * 0.28, 8), robeMat, 'torso');
+  torso.position.y = h * 0.66;
+  for (const sx of [-1, 1]) {
+    const sleeve = mesh(THREE, new THREE.CylinderGeometry(h * 0.045, h * 0.062, h * 0.26, 6), robeMat, 'sleeve');
+    sleeve.position.set(sx * h * 0.175, h * 0.64, 0.01);
+    sleeve.rotation.z = sx * 0.42;
+    g.add(sleeve);
+  }
+  const obi = mesh(THREE, new THREE.CylinderGeometry(h * 0.158, h * 0.158, h * 0.055, 8), mat(THREE, 0xc4a15a), 'obi');
+  obi.position.y = h * 0.53;
+  const head = mesh(THREE, new THREE.SphereGeometry(h * 0.115, 10, 8), mat(THREE, skin), 'head');
+  head.position.y = h * 0.86;
+  const hairM = mesh(THREE, new THREE.SphereGeometry(h * 0.122, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), mat(THREE, hair), 'hair');
+  hairM.position.y = h * 0.875;
+  g.add(hakama, torso, obi, head, hairM);
   if (hat === 'kasa') {
-    const k = mesh(THREE, new THREE.ConeGeometry(h * 0.3, h * 0.14, 14), mat(THREE, 0x8a7a4a), 'kasa');
-    k.position.y = h * 0.88;
+    const k = mesh(THREE, new THREE.ConeGeometry(h * 0.28, h * 0.13, 12), mat(THREE, 0x8a7a4a), 'kasa');
+    k.position.y = h * 0.98;
     g.add(k);
   }
   g.userData.procedural = true;
@@ -167,13 +184,62 @@ export function setLanternLit(lantern, lit) {
   box.material.color?.setHex(lit ? 0xffd28a : 0x8d8a80);
 }
 
+/** Clone a GLB scene and rebind skinned meshes onto the cloned skeleton. */
+export function cloneSkinned(THREE, src) {
+  if (!src) return null;
+  let hasSkin = false;
+  src.traverse((o) => { if (o.isSkinnedMesh) hasSkin = true; });
+  if (!hasSkin) return src.clone(true);
+  const map = new Map();
+  const dst = src.clone(true);
+  const walk = (a, b) => {
+    map.set(a, b);
+    a.children.forEach((c, i) => walk(c, b.children[i]));
+  };
+  walk(src, dst);
+  src.traverse((o) => {
+    if (!o.isSkinnedMesh || !o.skeleton) return;
+    const cloned = map.get(o);
+    if (!cloned) return;
+    const bones = o.skeleton.bones.map((bone) => map.get(bone)).filter(Boolean);
+    if (bones.length !== o.skeleton.bones.length) return;
+    cloned.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses), o.bindMatrix);
+  });
+  return dst;
+}
+
+/** Ground a skinned figure using posed mesh bounds, then fall back to Box3. */
+export function groundSkinned(THREE, obj) {
+  if (!THREE?.Box3 || !obj) return obj;
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  let usedSkin = false;
+  obj.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    o.skeleton?.update?.();
+    o.computeBoundingBox?.();
+    if (!o.boundingBox) return;
+    const posed = o.boundingBox.clone().applyMatrix4(o.matrixWorld);
+    box.union(posed);
+    usedSkin = true;
+  });
+  if (!usedSkin || !Number.isFinite(box.min.y)) {
+    const fallback = new THREE.Box3().setFromObject(obj);
+    if (Number.isFinite(fallback.min.y)) obj.position.y -= fallback.min.y;
+    return obj;
+  }
+  obj.position.y -= box.min.y;
+  return obj;
+}
+
 /** Try to obtain a model from ctx: ctx.models[id] / ctx.assets[id] / ctx.loadModel(id). Returns a clone or null. */
 export async function tryGetModel(ctx, id) {
   if (!id) return null;
+  const THREE = resolveTHREE(ctx);
   const clone = (o) => {
     if (!o) return null;
     const src = o.scene || o;
-    try { return src.clone ? src.clone(true) : null; } catch (err) { console.error('[floor10] model clone failed', err); return null; }
+    try { return cloneSkinned(THREE, src); } catch (err) { console.error('[floor10] model clone failed', err); return null; }
   };
   const bag = ctx?.models || ctx?.assets || ctx?.sharedModels;
   if (bag) {
@@ -230,15 +296,16 @@ export async function loadFloorModel(ctx, file, targetHeight) {
       })());
     }
     const scene = await floorModelCache.get(url);
-    const clone = scene.clone(true);
+    const clone = cloneSkinned(THREE, scene);
     clone.traverse((o) => {
       if (o.isMesh) {
         o.castShadow = false;
         o.receiveShadow = true;
-        o.frustumCulled = true;
+        o.frustumCulled = !o.isSkinnedMesh;
       }
     });
-    return normalizeModel(THREE, clone, targetHeight);
+    normalizeModel(THREE, clone, targetHeight);
+    return groundSkinned(THREE, clone);
   } catch (err) {
     floorModelCache.delete(url);
     console.error('[floor10] local model load failed:', url, err);

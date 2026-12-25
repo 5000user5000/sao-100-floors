@@ -220,7 +220,8 @@ const compiled = precompileShaders(renderer, scene, camera).then((how) => {
 
 const avatarReady = player.loadAvatar();
 const landmarksReady = world.loadLandmarks();
-Promise.allSettled([avatarReady, landmarksReady]).then((results) => {
+const bossReady = content?.handle?.ready || Promise.resolve();
+Promise.allSettled([avatarReady, landmarksReady, bossReady]).then((results) => {
   for (const r of results) {
     if (r.status === 'rejected') console.error('[floor-010] startup asset failed:', r.reason);
   }

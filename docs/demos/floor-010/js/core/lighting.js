@@ -130,7 +130,8 @@ export function createLighting(renderer, scene, camera, { isPhone = false, snow 
     const inMaze = zone === 'labyrinth';
     if (weather === 'dense_fog') scene.fog.density = 0.015;
     else if (weather === 'light_rain') scene.fog.density = 0.010;
-    else if (inMaze) scene.fog.density = snow ? 0.0135 : 0.0148;
+    else if (inMaze) scene.fog.density = snow ? 0.0164 : 0.0182;
+    else if (zone === 'boss_arena') scene.fog.density = snow ? 0.0084 : 0.0074;
     else scene.fog.density = snow ? 0.0076 : 0.0068;
 
     if (isNight) {
@@ -150,14 +151,23 @@ export function createLighting(renderer, scene, camera, { isPhone = false, snow 
       hemiLight.intensity = 0.68;
       scene.environmentIntensity = 0.52;
     } else if (inMaze) {
-      scene.fog.color.setHex(0x3f6d64);
-      scene.background.setHex(0x4a7a70);
+      scene.fog.color.setHex(0x2d5c52);
+      scene.background.setHex(0x345f56);
       sunLight.color.setHex(0xd8f0d4);
-      sunLight.intensity = 1.22;
+      sunLight.intensity = 1.16;
       hemiLight.color.setHex(0xb7e0d4);
       hemiLight.groundColor.setHex(0x2c4638);
-      hemiLight.intensity = 0.62;
-      scene.environmentIntensity = 0.48;
+      hemiLight.intensity = 0.58;
+      scene.environmentIntensity = 0.46;
+    } else if (zone === 'boss_arena') {
+      scene.fog.color.setHex(snow ? 0x8aa0aa : 0x8d8778);
+      scene.background.setHex(snow ? 0x8eacb6 : 0x8f9388);
+      sunLight.color.setHex(0xffe2c0);
+      sunLight.intensity = 1.28;
+      hemiLight.color.setHex(0xe7d7c0);
+      hemiLight.groundColor.setHex(0x5a4e40);
+      hemiLight.intensity = 0.56;
+      scene.environmentIntensity = 0.5;
     } else {
       scene.fog.color.setHex(snow ? 0x8aa4b0 : 0x6e8f80);
       scene.background.setHex(snow ? 0x8eacb6 : 0x6d9385);

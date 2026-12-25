@@ -114,6 +114,7 @@ export function initFloor10Content(ctx = {}) {
 
   const handle = {
     i18n, env, npcs, quests, combat, boss, events,
+    ready: Promise.allSettled([boss.ready, npcs.ready]),
     on: events.on,
     update,
     interact: (state = {}) => handleInteraction({ ...state, interact: true }),

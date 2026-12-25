@@ -9,7 +9,7 @@
 import { t, pick, onLocaleChange } from './i18n.js';
 import {
   resolveTHREE, resolveScene, playerPos, dist2, createEmitter, makeHumanoid, makeMarker,
-  tryGetModel, normalizeModel, disposeObject,
+  tryGetModel, loadFloorModel, normalizeModel, groundSkinned, disposeObject,
 } from './util.js';
 
 export const NPC_INTERACT_RANGE = 3.2; // matches demo pick range
@@ -90,6 +90,7 @@ export function createNpcSystem(ctx = {}, deps = {}) {
   if (root) { root.name = 'floor10-content-npcs'; scene.add(root); }
 
   const npcs = new Map();
+  const npcLoads = [];
   for (const def of NPC_DEFS) {
     const n = {
       def, id: def.id,
@@ -98,6 +99,7 @@ export function createNpcSystem(ctx = {}, deps = {}) {
       visible: true,
       object: null,
       marker: null,
+      model: null,
       label: '',
       talked: 0,
     };
@@ -121,18 +123,30 @@ export function createNpcSystem(ctx = {}, deps = {}) {
     // Optional model upgrade (non-blocking).
     const wantShared = def.model?.shared;
     if (wantShared || def.model?.local) {
-      Promise.resolve()
-        .then(async () => (wantShared ? await tryGetModel(ctx, wantShared) : null) || (def.model?.local ? await tryGetModel(ctx, def.model.local) : null))
+      npcLoads.push(Promise.resolve()
+        .then(async () => (wantShared ? await tryGetModel(ctx, wantShared) : null)
+          || (def.model?.local ? await tryGetModel(ctx, def.model.local) : null)
+          || (def.model?.local ? await loadFloorModel(ctx, def.model.local, def.model.height) : null))
         .then(model => {
           if (!model || !n.object) return;
           normalizeModel(THREE, model, def.model.height);
-          fallback.visible = false;
+          groundSkinned(THREE, model);
+          fallback.visible = true;
+          model.visible = false;
           model.name = 'npc-' + def.id + '-model';
+          model.traverse((o) => {
+            if (!o.isMesh) return;
+            o.castShadow = false;
+            o.receiveShadow = true;
+            o.frustumCulled = !o.isSkinnedMesh;
+          });
+          n.model = model;
           n.object.add(model);
         })
-        .catch((err) => { console.error('[floor10 npc] model load failed', def.id, err); });
+        .catch((err) => { console.error('[floor10 npc] model load failed', def.id, err); }));
     }
   }
+  const npcsReady = Promise.allSettled(npcLoads);
 
   const flags = () => (quests?.getFlags ? quests.getFlags() : {});
   const qstate = (id) => (quests?.getQuest ? quests.getQuest(id) : null);
@@ -328,7 +342,18 @@ export function createNpcSystem(ctx = {}, deps = {}) {
       if (n.object) {
         n.object.position.x = n.position.x;
         n.object.position.z = n.position.z;
-        n.object.visible = n.visible;
+        n.object.rotation.y = Math.atan2(-n.position.x, 8);
+        const cam = ctx.camera;
+        const distCam = cam ? Math.hypot(n.position.x - cam.position.x, n.position.z - cam.position.z) : 0;
+        const phone = !!(ctx.isPhone || ctx.quality === 'phone');
+        const hideFar = phone ? distCam > 16 : distCam > 46;
+        n.object.visible = n.visible && !hideFar;
+        if (n.model) {
+          const close = distCam <= (phone ? 14 : 16);
+          n.model.visible = close;
+          const fallback = n.object.getObjectByName('npc-' + n.id + '-fallback');
+          if (fallback) fallback.visible = !close;
+        }
       }
     }
   }
@@ -423,6 +448,7 @@ export function createNpcSystem(ctx = {}, deps = {}) {
     interactWithNearestNpc,
     choose,
     refreshPlacements,
+    ready: npcsReady,
     update,
     snapshot() { return [...npcs.values()].map(n => ({ id: n.id, x: +n.position.x.toFixed(2), z: +n.position.z.toFixed(2), visible: n.visible })); },
     dispose() {
