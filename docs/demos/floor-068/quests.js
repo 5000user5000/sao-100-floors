@@ -6,7 +6,7 @@ export const quests = [
   { floor: 68, id: 'the-relief', title: t('交班', 'The Relief'), steps: [
     { id: 'first-bell', text: t('敲響一座鐘', 'Ring one of the bells') },
     { id: 'second-bell', text: t('敲響另一座鐘，讓橋落下來', 'Ring the other, and bring down the bridge') },
-    { id: 'cross', text: t('過橋，越過白線', 'Cross the bridge and the white line') },
+    { id: 'cross', text: t('過橋，穿過聖堂的灰幕', 'Cross the bridge and pass through the veil in the sanctuary') },
     { id: 'end-the-watch', text: t('讓夜班結束', 'End the watch') },
   ] },
   { floor: 68, id: 'upside-down', title: t('爐邊的倒字', 'Upside Down'), steps: [

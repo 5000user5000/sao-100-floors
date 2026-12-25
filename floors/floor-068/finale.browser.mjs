@@ -8,7 +8,11 @@ export default async function finale({ page, reload, key, ev, wait, until, press
   await go(0,-119.4); await mark('watch'); await useTarget('fire:watch');
   await wait(3);
   assert.equal(await ev(() => __f068.state.fire), 'watch');
-  await go(0,-125); await mark('line'); await useTarget('line');
+  await go(0,-125);
+  assert.notEqual(await ev(() => __f068.pick.current?.id), 'line');
+  await go(0,-135.5); await mark('line');
+  assert.equal(await ev(() => __f068.state.reached), false);
+  await useTarget('line');
   await until(() => !__f068.busy && __f068.boss.awake);
   await mark('inside');
   // Let the three invulnerable transitions pass and reserve the parry for the dash.

@@ -1,5 +1,6 @@
 // Everything within arm's reach: doors, rungs, bells, fires, writing, and what other people left behind · MIT · AI-assisted · @5000user5000
 import { city } from './level/index.js';
+import { fogGate } from './level/nave.js';
 import { crowd, nook } from './level/south.js';
 import { fires } from './areas.js';
 import { notes, goods, registryLine, diaryPages } from './lore.js';
@@ -103,7 +104,8 @@ export function createThings(game) {
     if (!state.f068_registry) { state.f068_registry = true; audio.rustle?.(1600, 0.09, 0.46); save(); record(); read('registry', registryLine, t('名冊', 'The register')); }
     else game.trade.returning('registry');
   });
-  add('line', site('line'), () => both(state) && !state.f068_mourner_defeated && !state.f068_waiting && !game.boss?.awake ? t('越過白線', 'Cross the white line') : '', () => game.scenes.through(), { range: 2.6 });
+  add('line', site('line'), () => pos.z > fogGate.z && both(state) && !state.f068_mourner_defeated && !state.f068_waiting && !game.boss?.awake
+    ? t('穿過灰幕', 'Pass through the veil') : '', () => game.scenes.through(), { range: fogGate.w / 2 });
 
   // ── Fires ──────────────────────────────────────────────────────────────────
   for (const [id, f] of Object.entries(fires)) add('fire:' + id, f.at, () => f.flag && !state[f.flag] ? t('把火點起來', 'Kindle the fire') : t('在火旁歇一會', 'Rest by the fire'), () => game.rest(id), { range: 2.3 });

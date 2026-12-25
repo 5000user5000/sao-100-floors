@@ -37,7 +37,7 @@ locations:
   crown: {name: 鐘樓頂, site: crown, xyz: [0, 50.4, -129.4], landmark: 油桶吊籃由此升上時針。}
   hand: {name: 時針, site: cableTop, xyz: [3.6, 90.1, -53.2], landmark: 走在指針上俯瞰全城。南端有油桶纜車。}
   moon: {name: 月背, site: lamplighter, xyz: [0, 70, -160.4], landmark: 點燈人在這裡加油。}
-  watch: {name: 中央聖堂前廳, site: line, xyz: [0, 0, -125], landmark: 白線、灰幕與值更規。}
+  watch: {name: 中央聖堂前廳, site: line, xyz: [0, 0, -135.5], landmark: 前廳盡頭的拱門垂著灰幕，左側刻著值更規。}
   rest: {name: 安息廳, site: boss, xyz: [0, 0, -170], landmark: 墓架沿銅軌排在兩側。往上的門在名冊右側。}
 
 routes:
@@ -77,7 +77,7 @@ interactions:
   - {at: names, site: bellRest, xyz: [8.6, -40, 42.6], action: 敲響長眠之鐘, set: [f068_bell_rest]}
   - {at: wardens, site: diary, xyz: [59.6, 6.6, -124.6], action: 讀守鐘長日誌並收下銷軸, set: [f068_diary, f068_pin]}
   - {at: works, site: escapement, xyz: [0.4, 31.2, -116.5], action: 把銷軸裝回大鐘, requires: [f068_pin], set: [f068_pin_back]}
-  - {at: watch, site: line, xyz: [0, 0, -125], action: 越過白線, requires: [f068_bell_birth, f068_bell_rest]}
+  - {at: watch, site: line, xyz: [0, 0, -135.5], action: 穿過灰幕, requires: [f068_bell_birth, f068_bell_rest]}
 
 side_quests:
   - title: 爐邊的倒字

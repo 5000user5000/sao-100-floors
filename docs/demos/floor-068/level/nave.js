@@ -2,7 +2,7 @@
 import { run, form, lanternAt, wallLamp, candles, brazier, pedestal, banner, pinnacle, tone, seeded, TAU, sin, cos, PI, mix, hypot, atan2, clamp } from './shapes.js';
 
 export const arena = { x: 0, z: -160, hx: 13, hz: 21.6 };
-export const line = -128;
+export const fogGate = { z: -136, w: 4.6, h: 7.3 };
 export const ascent = { x: 10.4, w: 3.4, h: 5.8, rise: 1.43 };
 const weightHole = [-7.4, -120.8, -3.2, -116.6]; // The clock's weight comes down through the vault here.
 
@@ -12,9 +12,9 @@ export function nave(b) {
 }
 
 function watch(b) {
-  const m = 'ashlar', c = tone.bone, z0 = -136, z1 = -109.6, w = 13.6;
-  b.zone('watch', { name: ['值更前廳', 'The Hall of the Watch'], r: [-14, -136, 14, -109.4], y: [-0.5, 30] });
-  b.floor([-w, z0, w, z1], 0, 'marble', { t: 1, wet: 0.5, ash: 0 }); b.box([0, 0.004, line], [2 * w, 0.014, 0.6], 'plaster', { c: 0xfffdf6, bevel: 0 });
+  const m = 'ashlar', c = tone.bone, z0 = fogGate.z, z1 = -109.6, w = 13.6;
+  b.zone('watch', { name: ['值更前廳', 'The Hall of the Watch'], r: [-14, z0, 14, -109.4], y: [-0.5, 30] });
+  b.floor([-w, z0, w, z1], 0, 'marble', { t: 1, wet: 0.5, ash: 0 });
   for (const s of [-1, 1]) {
     b.wall(s > 0 ? [w, z1 + 1.4] : [-w, z0], s > 0 ? [w, z0] : [-w, z1 + 1.4], 0, 17, m, { t: 0.8, c, caps: false, plinth: 1.3, holes: [7, 14, 21].map(at => ({ at, w: 3.2, h: 9.4, sill: 1.8, rise: 2.8, shut: true, glass: { c: 0x5d86cc, glow: 0.32, style: 2 } })) });
     for (const z of [-111.6, -122.8, -134]) b.pier([s * 12.4, 0, z], 20, 0.7, m, { c, shafts: 8 });
@@ -26,16 +26,19 @@ function watch(b) {
   for (const [a, e] of [[-134.8, -122.8], [-122.8, -110.6]]) b.vault([-12.4, a, 12.4, e], 20, 8.6, m, { c: 0xc9c2b8, rib: m, ribC: c, w: 0.6, holes: [weightHole] }); for (const side of 'nsew') { const [p, q] = run(weightHole, side, 0.05); b.wall(p, q, 25.4, 5.8, m, { t: 0.4, c, caps: true, solid: false }); } b.lid([-w, z0, w, z1], 31, 'brick', { c: tone.grey, t: 0.6, cuts: [[-7.2, -120.6, -3.4, -116.8]] });
   // Inner faces of the west front, and the screen that divides this hall from the next.
   b.wall([w, z1 + 0.2], [-w, z1 + 0.2], 0, 30.4, m, { t: 0.4, c, caps: false, holes: [{ at: w, w: 5.6, h: 8.7, sill: 0, rise: 5.1, frame: 'front' }] });
-  b.wall([-w, z0], [w, z0], 0, 30.4, m, { t: 1.4, c, caps: false, plinth: 1.3, holes: [{ at: w, w: 4.6, h: 7.4, sill: 0, rise: 3.6 }, { at: w, w: 7, h: 9, sill: 13, rise: 5, glass: { c: 0xffb35c, glow: 1, style: 2 } }] });
-  for (const s of [-1, 1]) { b.block(s * 17.8, 0, z0, 8.4, 13, 1.4); b.wall([s > 0 ? 22 : -13.2, z0 - 0.35], [s > 0 ? 13.2 : -22, z0 - 0.35], 0, 13, m, { t: 0.7, c, caps: true, plinth: 1.3, solid: false }); } b.door('fog', [0, 0, z0], [4.6, 7.3, 0.3], 0, { style: 'fog', fog: true, name: ['灰幕', 'The veil of ash'] });
+  b.wall([-w, z0], [w, z0], 0, 30.4, m, { t: 1.4, c, caps: false, plinth: 1.3, holes: [{ at: w, w: fogGate.w, h: 7.4, sill: 0, rise: 3.6 }, { at: w, w: 7, h: 9, sill: 13, rise: 5, glass: { c: 0xffb35c, glow: 1, style: 2 } }] });
+  for (const s of [-1, 1]) { b.block(s * 17.8, 0, z0, 8.4, 13, 1.4); b.wall([s > 0 ? 22 : -13.2, z0 - 0.35], [s > 0 ? 13.2 : -22, z0 - 0.35], 0, 13, m, { t: 0.7, c, caps: true, plinth: 1.3, solid: false }); }
+  b.door('fog', [0, 0, z0], [fogGate.w, fogGate.h, 0.3], 0, { style: 'fog', fog: true, name: ['灰幕', 'The veil of ash'] });
+  // The prompt remains in reach when the player is flush against the closed gate.
+  b.site('line', 0, 0, z0 + 0.5, PI);
   b.door('front', [0, 0, -108.6], [5.36, 8.5, 0.34], PI, { from: 'n', style: 'great', twin: true, also: ['north'], name: ['聖堂正門', 'Great west door'] });
-  // The rules of the watch, cut where everybody going past the line would have to read them.
-  b.box([-7.6, 0, -132.9], [2.6, 3.4, 0.4], m, { c: tone.lime, solid: true, bevel: 0.07 }); b.box([-7.6, 0.8, -132.66], [2.1, 2.2, 0.04], 'slate', { c: 0x4b4e57, bevel: 0 }); b.site('rules', -7.6, 0, -131.6, 0); b.site('line', 0, 0, line + 3, PI);
+  // The rules of the watch are carved to the left of the veil.
+  b.box([-7.6, 0, -132.9], [2.6, 3.4, 0.4], m, { c: tone.lime, solid: true, bevel: 0.07 }); b.box([-7.6, 0.8, -132.66], [2.1, 2.2, 0.04], 'slate', { c: 0x4b4e57, bevel: 0 }); b.site('rules', -7.6, 0, -131.6, 0);
   b.box([9.8, 0, -112.4], [2, 0.86, 1], 'plank', { c: tone.oak, solid: true }); lanternAt(b, 10.4, 0.86, -112.4, { size: 0.8 }); b.site('fireWatch', 0, 0, -119.4); for (const x of [-9.4, 9.4]) form(b, x, 0, -122.8, PI / 2, 2.4);
 }
 
 function rest(b) {
-  const m = 'ashlar', c = tone.bone, z0 = -185, z1 = -136, w = 21.4, nave = 13.6, n = 6, bay = 48 / n;
+  const m = 'ashlar', c = tone.bone, z0 = -185, z1 = fogGate.z, w = 21.4, nave = 13.6, n = 6, bay = 48 / n;
   b.zone('rest', { name: ['安息廳', 'The Hall of Rest'], r: [-22, -186, 22, -136.4], y: [-0.5, 31] });
   b.floor([-w, z0, w, z1], 0, 'marble', { t: 1, wet: 0.8, ash: 0 });
   for (const s of [-1, 1]) {

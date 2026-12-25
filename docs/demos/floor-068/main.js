@@ -8,6 +8,7 @@ import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js';
 import { createExploration } from '../../shared/exploration/exploration.js';
 import { openSave } from '../../shared/aincrad-save/save.js';
 import { city } from './level/index.js';
+import { fogGate } from './level/nave.js';
 import { quarterAt, lookAt, stepAt, fires } from './areas.js';
 import { createStage } from './stage.js';
 import { raiseCity, views } from './quarry.js';
@@ -147,7 +148,7 @@ const spots = city.parts.filter(p => p.k === 'fire').map(p => ({ x: p.at[0], y: 
 const hearths = Object.entries(fires).map(([id, f]) => ({ x: f.at[0], y: f.at[1] + 0.16, z: f.at[2], size: 1.25, flag: f.flag, id })); spots.push(...hearths);
 for (const f of foes.all) if (f.l.style === 'fire') spots.push({ x: f.l.at[0], y: f.l.at[1] + 0.16, z: f.l.at[2], size: 1.25, f });
 game.spots = spots;
-const blaze = game.blaze = flames(scene, spots), veil = ashVeil(scene, [0, 0, -136], 4.6, 7.3);
+const blaze = game.blaze = flames(scene, spots), veil = ashVeil(scene, [0, 0, fogGate.z], fogGate.w, fogGate.h);
 spots.forEach((s, i) => { if (s.flag && !state[s.flag]) blaze.size(i, 0); }); const open = () => state.f068_mourner_defeated || state.f068_waiting; walk.gate('fog', open());
 function kindle(id) { const { flag } = fires[id]; spots.forEach((s, i) => { if (s.flag === flag) blaze.size(i, s.size); }); }
 const lantern = arm('lamp'); lantern.scale.setScalar(0.82); lantern.position.set(0.29, 0.86, 0.02); hero.body.add(lantern); lantern.visible = false;
@@ -191,7 +192,7 @@ async function rest(id, { fallen = false, warp = false } = {}) {
 }
 // Along the fires. The list is short enough to read aloud.
 function journey() {
-  const list = things.open().filter(id => id !== seat?.id), names = { tower: t('白塔下', 'Foot of the White Tower'), watch: t('白線之前', 'Before the White Line') };
+  const list = things.open().filter(id => id !== seat?.id), names = { tower: t('白塔下', 'Foot of the White Tower'), watch: t('聖堂前廳', 'Sanctuary Vestibule') };
   if (list.length) talk.say({ title: t('沿著火走', 'Along the fires'), text: t('伸手擋一下風，火就往那邊偏。', 'Shelter it with your hand, and the flame leans the way you mean to go.'), long: true, leave: t('留在這裡', 'Stay here'),
     choices: list.map(id => ({ label: names[id] ?? areas[id], run: () => { rest(id, { warp: true }); } })) });
 }

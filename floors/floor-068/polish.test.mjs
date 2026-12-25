@@ -30,6 +30,55 @@ test('every fire has its bed of ash at the flame, clear of the revival point', (
   }
 });
 
+test('the veil alone marks the gate and the player can approach and back away without entering', () => {
+  const { pos, state, things, walk } = room({ f068_bell_birth: true, f068_bell_rest: true });
+  const { at: [x, y, z], size: [width] } = city.doors.find(d => d.id === 'fog');
+  const [sx, sy, sill] = city.sites.line;
+  assert.match(objective('watch', state), /灰幕/);
+  assert.deepEqual([sx, sy], [x, y]);
+  assert.ok(sill > z && sill - z < 1);
+  assert.ok(!city.parts.some(p => p.k === 'box' && p.at[0] === sx && Math.abs(p.at[2] - sill) < 0.5
+    && p.at[1] < y + 0.05 && p.size[0] >= width && p.size[1] < 0.05), 'no strip across the threshold');
+  const prompt = () => things.near().find(q => q.id === 'line');
+  const body = { pos, radius: 0.32, tall: 1.72, air: false };
+  for (const dx of [0, -width / 2 + 0.4, width / 2 - 0.4]) {
+    pos.set(x + dx, y, z + 4);
+    assert.equal(prompt(), undefined);
+    walk.slide(body, 0, -2.8);
+    assert.equal(prompt()?.prompt, '穿過灰幕');
+    walk.slide(body, 0, -2);
+    assert.ok(pos.z > z && Math.abs(pos.z - sill) < 0.25);
+    assert.equal(prompt()?.prompt, '穿過灰幕');
+    walk.slide(body, 0, 3.5);
+    assert.equal(prompt(), undefined);
+    assert.equal(state.reached, false);
+  }
+  pos.set(x + width / 2 + 0.2, y, z + 1.1);
+  assert.equal(prompt(), undefined);
+});
+
+test('the veil permits a retry but never offers entry from inside or after the fight', () => {
+  const game = room({ f068_bell_rest: true });
+  const { pos, state, things } = game;
+  const canEnter = () => things.near().some(q => q.id === 'line');
+  pos.fromArray(city.sites.line);
+  assert.equal(canEnter(), false);
+  state.f068_bell_birth = state.reached = true;
+  assert.match(objective('watch', state), /灰幕/);
+  assert.equal(canEnter(), true);
+  game.boss = { awake: true };
+  assert.equal(canEnter(), false);
+  game.boss.awake = false;
+  state.f068_waiting = true;
+  assert.equal(canEnter(), false);
+  state.f068_waiting = false;
+  state.f068_mourner_defeated = true;
+  assert.equal(canEnter(), false);
+  state.f068_mourner_defeated = false;
+  pos.z -= 1.5;
+  assert.equal(canEnter(), false);
+});
+
 test('both bells retire the broken edge, the bridge lands once and stays open on reload', () => {
   const { state, pos, things, mech, walk, heard } = room({ f068_bell_rest: true });
   pos.fromArray(city.sites.gapSouth);

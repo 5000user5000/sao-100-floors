@@ -89,13 +89,13 @@ export function createScenes(game) {
     hud.notice(t('它會準時報時了。連最裡面那間大廳也聽得見。', 'It will strike the hour now. It can be heard even in the innermost hall.'), 6);
   }
 
-  // ── The white line ─────────────────────────────────────────────────────────
+  // ── The veil of ash ────────────────────────────────────────────────────────
   let met = false;
   async function through() {
     if (!state.reached) { state.reached = true; save(); }
-    hero.form('combat'); const { boss } = game, from = new T.Vector3(0, 0, -134.4), to = new T.Vector3(0, 0, -140.6), walkIn = 2.1; let gait = 3;
+    hero.form('combat'); const { boss } = game, from = pos.clone(), to = new T.Vector3(0, 0, -140.6), walkIn = 2.1;
     const shots = [{ at: [2.6, 1.05, -143.4], to: [1.5, 1.5, -145], look: [0, 1.3, -136], lookTo: [0, 1.5, -139], seconds: walkIn, fov: 50, hero: true,
-      run: () => { audio.breeze?.(); hero.body.rotation.y = 0; pos.copy(from); game.quarter = 'rest'; }, each: (dt, age) => { pos.lerpVectors(from, to, smoothstep(age, 0, walkIn)); game.gait = age < walkIn - 0.1 ? gait : 0; } }];
+      run: () => { audio.breeze?.(); hero.body.rotation.y = Math.atan2(from.x - to.x, from.z - to.z); game.quarter = 'rest'; }, each: (dt, age) => { pos.lerpVectors(from, to, smoothstep(age, 0, walkIn)); game.gait = age < walkIn - 0.1 ? 3 : 0; } }];
     const waiting = state.f068_waiting; if (!met && !waiting) shots.push(
       { at: [-6.4, 0.7, -152.6], to: [-3.6, 0.62, -158.4], look: [1.4, 5.2, -178], lookTo: [0.5, 3.1, -175], seconds: 5.2, fov: 46, run: () => { game.gait = 0; audio.plates?.(3); hud.say(t('「四一四。在。四一五。在。四一六。在。」', '“Four-fourteen. Present. Four-fifteen. Present. Four-sixteen. Present.”'), 4.4); } },
       { at: [2.7, 0.75, -168.4], to: [3.3, 1.2, -167], look: [-0.2, 2.4, -174.6], lookTo: [-0.2, 3.3, -174.6], seconds: 4.2, fov: 46, run: () => boss?.wake() });

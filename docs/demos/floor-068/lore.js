@@ -67,16 +67,16 @@ export function objective(quarter, s) {
     return quarter === 'crown' ? t('北側有座吊籃', 'An oil hoist stands to the north') : t('時針北端有階梯往下', 'Steps lead down from the north end of the hand');
   }
   if (s.f068_waiting) { const { own, his } = answers(s); return his ? t('他在等四一七　·　到他面前，搖響喚名鈴', 'He is waiting for 417 · Stand before him and ring the calling bell') : own ? t('他在等四一七　·　你知道她的名字', 'He is waiting for 417 · You know her name') : s.f068_registry ? t('他在等四一七　·　育幼庭的門框上，刻著孩子們的身高', 'He is waiting for 417 · The children’s heights are cut into a door frame at the Foundling Court') : t('他在等四一七　·　名冊庫裡，一定有這一行', 'He is waiting for 417 · There must be a line for it in the registry'); }
-  if (s.reached) return knowsWhy(s) && !s.f068_met_lighter ? t('月亮上有人　·　從鐘冠沿時針走過去', 'There is someone on the moon · Walk out along the hour hand') : t('白線之後，它還在點名', 'Beyond the line it is still calling the roll');
+  if (s.reached) return knowsWhy(s) && !s.f068_met_lighter ? t('月亮上有人　·　從鐘冠沿時針走過去', 'There is someone on the moon · Walk out along the hour hand') : t('灰幕後，它還在點名', 'Beyond the veil it is still calling the roll');
   if (both(s)) {
     if (s.f068_pin && !s.f068_pin_back) return t('把銷軸裝回大鐘機室', 'Fit the pin in the clock room');
-    if (quarter === 'court') return s.f068_door_front ? t('穿過前廳，越過白線', 'Through the vestibule, over the white line') : t('正門從裡面閂著　·　東邊的宿館亮著燈', 'The front door is barred from within · Lights are burning to the east');
+    if (quarter === 'court') return s.f068_door_front ? t('穿過前廳盡頭的灰幕', 'Pass through the veil at the end of the vestibule') : t('正門從裡面閂著　·　東邊的宿館亮著燈', 'The front door is barred from within · Lights are burning to the east');
     if (quarter === 'wardens') return t('穿過長桌，往上走', 'Past the long table, and up');
     if (quarter === 'leads') return t('沿著鉛頂往北，找進機室的路', 'North along the leads, to the clock room');
     if (quarter === 'works') return knowsWhy(s) && !s.f068_met_lighter
       ? t('日誌裡的那盞燈，還亮著嗎？', 'Is the lamp from the journal still burning?')
       : t('搭配重平台下到前廳', 'Ride the counterweight down to the vestibule');
-    if (quarter === 'watch') return s.f068_fire_watch ? t('越過白線', 'Cross the white line') : t('點起火堆，再越過白線', 'Light the fire, then cross the white line');
+    if (quarter === 'watch') return s.f068_fire_watch ? t('穿過灰幕，進入安息廳', 'Pass through the veil into the Hall of Rest') : t('點起火堆，再穿過灰幕', 'Light the fire, then pass through the veil');
     return t('越過年祭橋', 'Cross the bridge');
   }
   if (quarter === 'hearth' && !s.f068_handbell) return t('朝彩窗下階，找橋頭的人', 'Take the steps toward the stained glass. Find the man by the bridge.');
