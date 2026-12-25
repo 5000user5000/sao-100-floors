@@ -3,12 +3,14 @@ import { items as winterItems } from './winter-data.js';
 import { aux } from './gear-data.js';
 import { items as herbItems } from './herb-data.js';
 import { items as toolItems } from './tool-data.js';
+import { items as lifeItems } from './life-data.js';
 // What the monsters drop: floors/floor-024/items/drops.md. Chances are provisional. No DOM and no Three.js here.
 // Per kind: two ordinary drops, one rare one and one only the last hit can give. Each is rolled alone and gives one piece.
 export const items = {
   ...winterItems,
   ...herbItems,
   ...toolItems,
+  ...lifeItems,
   ...Object.fromEntries(Object.entries(aux).map(([id,a]) => [id,[a.name,'material']])),
   saw:['鋸螯片','material'],shell:['空螺殼','material'],silver:['湖底銀沙','material'],claw:['雙齒螯尖','material'],
   scale:['帆紋鱗','material'],spine:['透脊魚骨','material'],fin:['完整帆鰭','material'],

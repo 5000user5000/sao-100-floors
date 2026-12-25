@@ -19,12 +19,15 @@ import {
 import { paint, disk, bronze, brass, limestone, azur, pipe } from './artisan.js';
 import { step, tower } from './layout.js';
 import { floor } from './flight.js';
+import { makeShell } from './hatch-shell.js';
 
 export const phases = [
   ['圓廳', 'Hall'],
   ['Ⅰ 赤銅', 'Ⅰ Copper'],
   ['Ⅱ 霜銀', 'Ⅱ Silver'],
-  ['Ⅲ 雙色', 'Ⅲ Split'],
+  ['Ⅲ 雙翼', 'Ⅲ Twin wings'],
+  ['黑蛋', 'Black egg'],
+  ['黑白蛋', 'Two-tone egg'],
 ];
 const palette = [0xffc43b, 0x35bffc, 0x73da61, 0xff491e, 0xd48756];
 const ink = 0x3b2821,
@@ -155,6 +158,7 @@ export function crownHall(scene) {
   const marble = paint('hallTravertine', 9.2, 0.33, 0.14, { nx: 7, ny: 8, depth: 0.042 });
   const shine = marble.onBeforeCompile;
   const mood = { value: 0 };
+  marble.customProgramCacheKey = () => 'crown-marble';
   marble.onBeforeCompile = (s) => {
     shine(s);
     s.uniforms.stage = mood;
@@ -469,11 +473,14 @@ export function crownHall(scene) {
       b.add(round, bronze, brass, 0, 0.57, 0, 1.12, 1.2, 1.12);
       b.finish(g);
     }
-  return (active, phase, open, p, focus) => {
+  let shell;
+  return (active, phase, open, p, egg) => {
     axis.visible = active;
     if (!active) return;
     cutaway.visible = p.x * sin(step) - p.z * cos(step) > tower - 21;
     openDoor(open);
+    if (egg) shell ??= makeShell(root);
+    if (shell) shell(egg);
     mood.value = phase;
     for (const { crimson, pearl, s, j } of rows) {
       crimson.visible = phase === 1 || (phase === 3 && s < 0);
@@ -496,8 +503,8 @@ export function crownHall(scene) {
       l.intensity = phase ? 139 : 41;
     }
     crests.forEach((m, i) => {
-      m.emissiveIntensity = phase === 3 ? (i === focus ? 2.02 : 0.26) : phase ? 0.4 : 0.09;
-      lines[i].emissiveIntensity = phase === 3 ? (i === focus ? 2.07 : 0.18) : phase ? 0.34 : 0;
+      m.emissiveIntensity = phase === 3 ? 0.065 : phase ? 0.4 : 0.09;
+      lines[i].emissiveIntensity = phase === 3 ? 0 : phase ? 0.34 : 0;
     });
   };
 }

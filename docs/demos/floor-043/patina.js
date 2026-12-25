@@ -1,7 +1,7 @@
+import { shared } from './chance.js';
 import {
   T,
   canvas,
-  random,
   sin,
   cos,
   pi,
@@ -18,7 +18,7 @@ import {
 } from './kit.js';
 import { brass, bronze, limestone, ebony, azur } from './artisan.js';
 import { chestnut } from './joinery.js';
-const rand = random(599);
+const rand = shared('patina', 599);
 const cloth = canvas(1024, (g, n) => {
   for (let j = 0; j < 8; j++) {
     const u = j * 128,

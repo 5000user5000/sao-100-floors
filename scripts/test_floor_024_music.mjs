@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { createChoice, createMusic, calm, linger, trackOf, scoreNames } from '../docs/demos/floor-024/music.js';
+import { createChoice, createMusic, calm, linger, onset, trackOf, scoreNames } from '../docs/demos/floor-024/music.js';
 import { notesIn, loops, lengthOf } from '../docs/demos/floor-024/score.js';
+import { createFoes } from '../docs/demos/floor-024/foes.js';
+import { foes as kinds } from '../docs/demos/floor-024/foe-data.js';
 import { createAmbient, wanted } from '../docs/demos/floor-024/ambient.js';
 import { createFootsteps, createFoeSound, materialOf } from '../docs/demos/floor-024/steps.js';
 
@@ -12,11 +14,45 @@ test('the fight comes before the city and fades back after a pause', () => {
   const choose = createChoice(), at = (fighting,zone,dt=.1) => choose({fighting,zone},dt);
   assert.equal(at(false,null),'field');
   assert.equal(at(false,'panareze'),'town');
-  assert.equal(at(true,'panareze'),'fight');
+  assert.equal(at(true,'panareze'),'town');
+  assert.equal(at(true,'panareze',onset),'fight');
   assert.equal(at(false,'panareze',calm-.5),'fight');
   assert.equal(at(false,'panareze',1),'town');
   assert.equal(at(false,'dawn-harbor',1),'town');
   assert.equal(at(false,'dawn-harbor',linger),'harbor');
+});
+test('a passing moment near a foe does not start the fight music, a held one does within a second', () => {
+  const choose = createChoice(), at = (fighting,dt=1/60) => choose({fighting},dt);
+  for (let i = 0; i < 20; i++) assert.equal(at(true),'field');
+  assert.equal(at(false),'field');
+  let n = 0;
+  while (at(true) !== 'fight') n++;
+  assert.ok(n/60 >= onset-.05 && n/60 <= 1,'fight after '+n/60+' s');
+  // A blink out of reach keeps it; a few quiet seconds end it.
+  for (let i = 0; i < 60; i++) assert.equal(at(i % 10 !== 0),'fight');
+  let quiet = 0;
+  while (at(false) === 'fight') quiet++;
+  assert.ok(Math.abs(quiet/60-calm) < .05 && calm >= 3 && calm <= 5,'back after '+quiet/60+' s');
+});
+test('an ordinary field fight (crab, wolf) holds fight.engaged from the first noticing on, so the music changes', () => {
+  for (const kind of ['crab','wolf']) {
+    let seed = 7;
+    const foes = createFoes([{kind,at:[0,-12]}],{stand:() => 0,random:() => (seed = seed*16807%2147483647)/2147483647});
+    foes.player.radius = .26;
+    const [foe] = foes.all, choose = createChoice();
+    let woke = null, music = null, flicker = 0;
+    for (let i = 0; i < 60*20 && music === null; i++) {
+      if (i === 60) foes.player.z = foe.z+kinds[kind].sense-.5; // after a second the player steps up to it
+      foes.step();
+      if (woke === null && foe.fighting) woke = i;
+      if (woke !== null && !foes.engaged) flicker++;
+      if (choose({fighting:foes.engaged},1/60) === 'fight') music = i;
+    }
+    assert.ok(woke !== null && music !== null,kind+' fights '+woke+' '+music+' '+foe.state+' '+foe.z);
+    assert.ok((music-woke)/60 <= 1,kind+' music '+(music-woke)/60+' s after it notices');
+    for (let i = 0; i < 600; i++) { foes.step(); if (!foes.engaged) flicker++; }
+    assert.equal(flicker,0,kind+' stays engaged while it fights');
+  }
 });
 test('the guardian and the duel outrank a fight; the guardian goes by phase', () => {
   const choose = createChoice();
@@ -119,19 +155,17 @@ test('footsteps come with the stride, never repeat a variant, and stay quiet whe
   for (let x = 500.1; x < 500.7; x += .1) at(x);
   assert.equal(played.length,n);
 });
-test('monsters announce their warning and attack once, every blow, and the guardian its moves', () => {
-  const played = [], sound = createFoeSound({play:id => played.push(id)});
+test('monsters announce their warning and attack once and their fall; blows and the guardian sound elsewhere', () => {
+  const played = [], sound = createFoeSound({play:id => played.push(id),fell:() => played.push('fell')});
   const wolf = {id:'wolf-0',kind:'wolf',state:'rest',health:100}, boss = {id:'boss',kind:'guardian',phase:1,state:'sleep',health:1000};
   sound.update([wolf,boss]);
   wolf.state = 'warning'; sound.update([wolf,boss]); sound.update([wolf,boss]);
   wolf.state = 'attack'; sound.update([wolf,boss]);
   wolf.health = 80; sound.update([wolf,boss]);
-  assert.deepEqual(played,['wolf-growl','wolf-leap','wolf-hit']);
-  played.length = 0;
+  wolf.state = 'dead'; sound.update([wolf,boss]); sound.update([wolf,boss]);
   boss.state = 'strike'; sound.update([boss]);
-  boss.state = 'shift'; boss.phase = 2; sound.update([boss]);
   boss.state = 'dead'; sound.update([boss]);
-  assert.deepEqual(played,['boss-warning','boss-phase-shift','boss-defeat']);
+  assert.deepEqual(played,['wolf-growl','wolf-leap','fell']);
 });
 
 test('ambient beds belong to their zones and hours, and fade in and out', () => {

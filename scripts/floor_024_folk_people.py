@@ -208,3 +208,38 @@ PEOPLE = {
                   hair=dict(dark="9A968E", mid="C9C5BC", light="EEEBE4"), hairline=((0, 52), (40, 46), (62, 26), (80, 6), (100, -4), (125, -30), (180, -44)),
                   beard=dict(full=.004, color="D6D1C6", light="F2EFE8", wide=.030), bare=dict(neck=(.050, .030, .054, .02), arm=.60))),
 }
+
+# Crowd passers-by drawn from concept art (proposals folk-kids-elders): two children and two old people, no story of their own.
+PEOPLE["kid_boy"] = PEOPLE["child"] | dict(
+    carries="", glance=1, work=look_around,
+    build=PEOPLE["child"]["build"] | dict(all=(.93, .93, .93), hips=(.78, .90, .74), spine=(.92, 1.06, .72), chest=(.84, .90, .72), head=(.95, .95, .93),
+               leftUpperLeg=(.84, 1.16, .74), leftLowerLeg=(.84, 1.16, .74), leftUpperArm=(.74, 1.02, .94), leftLowerArm=(.74, 1.04, .94)),
+    pose=dict(leftUpperArm=(0, 70, 0), leftLowerArm=(-16, 0, 0), leftHand=(6, 6, 8), rightUpperArm=(0, -70, 0), rightLowerArm=(-16, 0, 0), rightHand=(6, -6, -8),
+              leftUpperLeg=(0, -4, 0)) | fingers("left", LOOSE) | fingers("right", LOOSE),
+    look=PEOPLE["child"]["look"] | dict(skin="F2CCAA", iris=("3E7A76", "8CC6BE", 1.0), freckles=1, smile=1.1, lip=.25, line="B07A62",
+                                        brow=dict(color="A08A62", line=((-.018, .0215, .0015), (-.005, .0245, .0024), (.010, .0245, .0020), (.022, .0195, .0004))),
+                                        hair=dict(dark="9C8A66", mid="C8B48C", light="EADCB8"), bare=dict(neck=(.030, .045, .052, .03), arm=.27)))
+PEOPLE["kid_girl"] = PEOPLE["child"] | dict(
+    carries=".R", glance=-1,
+    build=PEOPLE["child"]["build"] | dict(all=(.80, .80, .80)),
+    pose=dict(leftUpperArm=(0, 70, 0), leftLowerArm=(-16, 0, 0), leftHand=(6, 6, 8), rightUpperArm=(0, -61, 0), rightLowerArm=(-72, 0, 20), rightHand=(34, -14, 0),
+              rightThumbProximal=(0, -14, -22), leftUpperLeg=(0, -3, 0)) | fingers("left", LOOSE) | fingers("right", HALF),
+    look=PEOPLE["child"]["look"] | dict(freckles=0, iris=("4E5A3E", "9AAA80", 1.0),
+                                        brow=dict(color="4A3226", line=((-.018, .0215, .0015), (-.005, .0245, .0024), (.010, .0245, .0020), (.022, .0195, .0004))),
+                                        hair=dict(dark="3A2820", mid="5A4234", light="8A6A54"), ribbon="D8B040"))
+PEOPLE["elder_man"] = PEOPLE["elder"] | dict(
+    stance={"Spine": (13, 0, 0), "Chest": (9, 0, 0), "Neck": (-9, 0, 0), "Head": (-7, 0, 0)},
+    stroll={"Spine": (14, 0, 0), "Chest": (9, 0, 0), "Neck": (-9, 0, 0), "Head": (-8, 0, 0), "LowerArm.L": (-10, 0, 0)},
+    face=PEOPLE["elder"]["face"] | dict(width=.92, jaw=.94, sink=.004, beard=dict(full=.0065)),
+    look=PEOPLE["elder"]["look"] | dict(skin="E0AC88", iris=("5E6A50", "A8B494", .92), wrinkles=1.6,
+                                        brow=dict(color="D8D4CA", line=((-.021, .0170, .0042), (-.008, .0182, .0062), (.008, .0178, .0058), (.025, .0100, .0020))),
+                                        beard=dict(full=.0065, color="D6D1C6", light="F2EFE8")))
+PEOPLE["elder_woman"] = PEOPLE["matron"] | dict(
+    swing=8, glance=-1, gait=dict(frames=30, speed=.85, bob=.008),
+    stance={"Spine": (10, 0, 0), "Chest": (7, 0, 0), "Neck": (-6, 0, 0), "Head": (-5, 0, 0)},
+    stroll={"Spine": (10, 0, 0), "Chest": (7, 0, 0), "Neck": (-6, 0, 0), "Head": (-6, 0, 0)},
+    build=PEOPLE["matron"]["build"] | dict(all=(.95, .95, .95)),
+    face=PEOPLE["matron"]["face"] | dict(width=.98, jaw=1.0),
+    look=PEOPLE["matron"]["look"] | dict(skin="EDC2A2", age=1.0, wrinkles=1.6, crease=.0058, iris=("4E5A46", "98A68A", .92),
+                                         brow=dict(color="C9C4BA", line=((-.020, .0178, .0016), (-.006, .0210, .0026), (.010, .0212, .0021), (.023, .0155, .0004))),
+                                         hair=dict(dark="9A968E", mid="C9C5BC", light="EEEBE4")))

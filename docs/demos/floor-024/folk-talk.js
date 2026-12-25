@@ -29,7 +29,8 @@ export const lineFor = (id, state, count = 0) => {
   return list[count % list.length];
 };
 
-export function talkToFolk({player, clock, flagsOn = () => new Set(), talked}, quest) {
+// `teach(id)` -> true when this person can repeat a minigame lesson now (the fisher, with the shared minigames), and does it on 'teach'.
+export function talkToFolk({player, clock, flagsOn = () => new Set(), talked, teach}, quest) {
   let weather = 'clear', open = null, current = null;
   const counts = {};
   const near = () => {
@@ -51,7 +52,12 @@ export function talkToFolk({player, clock, flagsOn = () => new Set(), talked}, q
       const id = target().slice(5), {name,item} = folkLines[id];
       talked?.(id);
       const {text} = lineFor(id,{hours:clock.time.hours,weather,on:flagsOn()},counts[id] = (counts[id] ?? -1)+1);
-      open = {title:name,text:'「'+text.replace(/^「|」$/g,'')+'」',note:item ? '物品（'+item.kind+'）：'+item.text : '',chart:false};
+      open = {title:name,text:'「'+text.replace(/^「|」$/g,'')+'」',note:item ? '物品（'+item.kind+'）：'+item.text : '',chart:false,...(teach?.(id) ? {choices:[{label:'請教釣魚',to:'teach'}],skip:true,next:''} : {}),who:id};
+    },
+    choose(to) {
+      if (!open) return quest.choose(to);
+      if (to === 'teach' && teach?.(open.who)) { const who = open.who; open = null; return teach(who,true); }
+      return false;
     },
     close() {
       if (!open) return quest.close();

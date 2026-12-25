@@ -1,10 +1,11 @@
-// The guardian's sounds, all made on the spot: the bells and what is left of them, its shell and hammer, the logs, the water
-// of the chamber, and a sign of its own before every attack. Nothing here is read back by the rules.
+// The guardian's sounds: the bells and what is left of them, its shell and hammer, the logs, the water of the chamber, and a
+// sign of its own before every attack. The blows, bells and water are recorded takes (combat-sfx.js); only the standing water
+// of the chamber is made on the spot. Nothing here is read back by the rules.
 import { toMap, walls, waters } from './chamber-plan.js';
+import { play } from './combat-sfx.js';
 
-const bells = [196,174.6,130.8];
-// The partials of a bell are not whole multiples; the high ones carry it on the small loudspeaker of a phone. Two close together beat slowly while they fade.
-const partials = [[.5,.05,7],[.503,.03,7],[1,.09,4.2],[1.004,.04,5],[1.19,.05,3],[1.5,.04,2.4],[2,.045,2.2],[2.66,.04,1.6],[4.07,.03,1.1]];
+// The three bells sound lower one after the other: the playback rate of the one recorded toll.
+const bells = [1,.89,.667];
 const [cx,cy] = toMap([0,0]), [west,south,east,north] = walls.chamber, carries = 30; // metres the water is heard outside
 
 // Every attack has its own beat and its own matter, so that it is known without looking. Steps of 1/60 s in the state of the
@@ -31,13 +32,13 @@ const turns = {
 // The blows themselves, after their warning. The logs, the ring and the wall of water have events of their own.
 const blows = {
   strike:[...signs.strike,[54,'swing'],[61,'thud']],
-  sweep:[...signs.sweep,[66,'swing']],
+  sweep:[...signs.sweep,[66,'sweep']],
   rush:Array.from({length:26},(_,i) => [1+i*9,'stamp',1])
 };
 const score = {...signs,...turns,...blows};
 
 export function createBossSound(line) {
-  let context, noise, noiseOf, out, bus, water, state = 'sleep', last = 0, health = 0, quiet = 0, next = 0, murmur = 0;
+  let context, noise, out, bus, water, state = 'sleep', last = 0, health = 0, quiet = 0, next = 0, murmur = 0;
 
   function open() {
     const ctx = line();
@@ -51,12 +52,6 @@ export function createBossSound(line) {
       bus = channel(1);
       murmur = ctx.currentTime+4;
       next = 0;
-      if (noiseOf !== ctx) {
-        noiseOf = ctx;
-        noise = ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
-        const data = noise.getChannelData(0);
-        for (let i = 0; i < data.length; i++) data[i] = 2*Math.random()-1;
-      }
     }
     return ctx;
   }
@@ -78,139 +73,33 @@ export function createBossSound(line) {
     water = null;
   }
   function fade(gain) { gain.gain.setTargetAtTime(0,context.currentTime,.06); }
-
-  function shape(source, to, level, at, rise, decay) {
-    const t = context.currentTime+at, gain = context.createGain();
-    gain.gain.setValueAtTime(.0001,t);
-    gain.gain.exponentialRampToValueAtTime(level,t+rise);
-    gain.gain.exponentialRampToValueAtTime(.0001,t+rise+decay);
-    source.connect(gain).connect(bus);
-    to.start(t);
-    to.stop(t+rise+decay+.05);
-  }
-  function glide(param, [from,to = from], at, length) {
-    const t = context.currentTime+at;
-    param.setValueAtTime(from,t);
-    if (to !== from) param.exponentialRampToValueAtTime(to,t+length);
-  }
-  function tone(hz, level, decay, {at = 0, rise = .006, type = 'sine'} = {}) {
-    const osc = context.createOscillator();
-    osc.type = type;
-    glide(osc.frequency,[hz].flat(),at,rise+decay);
-    shape(osc,osc,level,at,rise,decay);
-  }
-  function hiss(kind, hz, level, rise, decay, {at = 0, q = 1} = {}) {
-    const source = context.createBufferSource(), filter = context.createBiquadFilter();
-    source.buffer = noise;
-    source.loop = true;
-    filter.type = kind;
-    filter.Q.value = q;
-    glide(filter.frequency,[hz].flat(),at,rise+decay);
-    source.connect(filter);
-    shape(filter,source,level,at,rise,decay);
-  }
-  function ringing(hz, level, {rise = .006, long = 1} = {}) {
-    for (const [k,share,decay] of partials) tone(hz*k,share*level,decay*long,{rise});
-  }
+  const sound = (id, rate = 1, gain = 1) => play(context,id,{rate,gain,out:bus});
 
   // ---------- one beat each, `k` goes from 0 to 1 over a warning ----------
 
   const beats = {
-    clack(i) {
-      tone(620*1.26**i,.2,.13,{type:'triangle'});
-      tone(1490*1.26**i,.09,.1);
-      hiss('highpass',2600,.025,.002,.02);
-    },
-    glint() {
-      tone(2350,.09,.3);
-      tone(3520,.045,.22);
-    },
-    plate(k) { hiss('bandpass',[1250-700*k,900-520*k],.6+.2*k,.004,.06,{q:2}); },
-    wood(k) {
-      tone([250,185],.2+.1*k,.1,{type:'triangle'});
-      tone(505,.15,.07);
-      hiss('bandpass',760,.1,.002,.03,{q:3});
-    },
-    hum(k) {
-      const hz = 233*2**(k*.75), long = .34-.24*k;
-      tone([hz*.94,hz],.1+.07*k,long*.35,{rise:long});
-      tone([hz*1.89,hz*2.01],.035+.03*k,long*.35,{rise:long});
-    },
-    swell(k) {
-      hiss('bandpass',[330+260*k,700+700*k],.14+.2*k,.5-.2*k,.5,{q:.8});
-      hiss('lowpass',170,.16+.14*k,.4,.6);
-    },
-    stamp(k) {
-      tone([175,62],.3+.12*k,.15);
-      tone([420,180],.18,.09,{type:'triangle'});
-      hiss('bandpass',1150,.16+.12*k,.008,.11);
-    },
-    swing() { hiss('bandpass',[380,1250],.22,.09,.16,{q:1.4}); },
-    thud() {
-      tone([130,44],.34,.4);
-      hiss('lowpass',900,.2,.003,.16);
-    },
-    groan(k) {
-      tone([118*k,61*k],.14,1.3,{rise:.18,type:'triangle'});
-      tone([121*k,64*k],.1,1.2,{rise:.2,type:'triangle'});
-      hiss('bandpass',[420*k,210*k],.12,.2,1,{q:4});
-    },
-    grind() {
-      hiss('bandpass',[260,340],.3,.25,.6,{q:6});
-      tone([92,104],.09,.6,{rise:.25,type:'sawtooth'});
-    },
-    rise() {
-      hiss('bandpass',[380,900],.17,.7,1.3,{q:.7});
-      hiss('lowpass',200,.2,.5,1.5);
-    },
-    fall() {
-      tone([88,36],.34,1.2);
-      hiss('lowpass',[700,160],.26,.01,1);
-    },
-    knell() { ringing(98,.8,{rise:.03,long:1.15}); }
+    clack(i) { sound('boss-tick-metal',1.26**i); },
+    glint() { sound('boss-glint'); },
+    plate(k) { sound('boss-tick-plate',1.15-.35*k,.7+.3*k); },
+    wood(k) { sound('boss-tick-wood',1,.7+.3*k); },
+    hum(k) { sound('boss-hum',2**(k*.75),.6+.4*k); },
+    swell(k) { sound('water-swell',.9+.25*k,.6+.4*k); },
+    stamp(k) { sound('boss-stamp',1,.7+.3*k); },
+    swing() { sound('boss-swing'); },
+    sweep() { sound('boss-sweep'); },
+    thud() { sound('boss-slam',1.1,.6); },
+    groan(k) { sound('boss-groan',k); },
+    grind() { sound('boss-grind'); },
+    rise() { sound('water-surge',.9,.7); },
+    fall() { sound('boss-fall'); },
+    knell() { sound('bell-toll',.5); }
   };
-  function knock() {
-    tone([210,120],.26,.16,{type:'triangle'});
-    tone(470,.14,.08);
-    hiss('bandpass',620,.16,.002,.06,{q:2});
-  }
-  function reel() {
-    [[1180,.09,.8],[1771,.06,.6],[2510,.04,.45]].forEach(([hz,level,decay]) => tone(hz,level,decay));
-    tone([150,58],.2,.7,{rise:.05,type:'triangle'});
-  }
-  // A dull knock on the shell; on the open gills it is wet and goes down.
-  function hurt(open) {
-    if (open) {
-      tone([410,170],.13,.2,{type:'triangle'});
-      hiss('bandpass',[1500,600],.14,.004,.16);
-    } else {
-      tone([300,255],.09,.09,{type:'triangle'});
-      tone(930,.03,.07);
-    }
-  }
 
   return {
-    // The three bells sound lower one after the other.
-    bell(i) {
-      if (!open()) return;
-      ringing(bells[i] ?? 146.8,1);
-      hiss('highpass',3200,.03,.003,.12);
-    },
-    slam() {
-      if (!open()) return;
-      tone(52,.32,1.1);
-      tone(38,.25,1.6,{at:.02,type:'triangle'});
-      tone([360,140],.16,.3,{type:'triangle'});
-      hiss('lowpass',900,.26,.01,.9);
-    },
-    flow() {
-      if (!open()) return;
-      hiss('bandpass',600,.3,.5,3.5);
-      hiss('lowpass',180,.2,.3,3);
-    },
-    splash() {
-      if (open()) hiss('bandpass',1400,.22,.01,.45);
-    },
+    bell(i) { if (open()) sound('bell-toll',bells[i] ?? .75); },
+    slam() { if (open()) sound('boss-slam'); },
+    flow() { if (open()) sound('water-surge'); },
+    splash() { if (open()) sound('water-splash'); },
     // After every step of the rules: the signs before the attacks, blows on the guardian, its change and its death.
     follow(boss) {
       const heard = open(), lost = boss.health < health;
@@ -227,10 +116,11 @@ export function createBossSound(line) {
       if (!heard) return;
       for (const [at,name,k] of score[state] ?? []) if (at > from && at <= boss.t) beats[name](k);
       for (const e of boss.events) {
-        if (e.kind === 'reel') reel();
-        else if (e.kind === 'bell' && state !== 'shift') knock();
+        if (e.kind === 'reel') sound('boss-reel');
+        else if (e.kind === 'bell' && state !== 'shift') sound('bell-knock');
       }
-      if (lost && !quiet) { quiet = 5; hurt(boss.open); }
+      // A dull knock on the shell; on the open gills it is wet.
+      if (lost && !quiet) { quiet = 5; sound(boss.open ? 'hit-gill' : 'hit-bell'); }
     },
     // Each frame, with the place of the player: the water of the chamber, and the bells that still hum while nobody fights.
     room(x, z, level) {
@@ -244,6 +134,11 @@ export function createBossSound(line) {
         return;
       }
       if (!water) {
+        if (noise?.sampleRate !== ctx.sampleRate) {
+          noise = ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
+          const data = noise.getChannelData(0);
+          for (let i = 0; i < data.length; i++) data[i] = 2*Math.random()-1;
+        }
         const gain = channel(0), filters = [['bandpass',.6],['lowpass',.5]].map(([type,q]) => {
           const filter = ctx.createBiquadFilter();
           filter.type = type;
@@ -270,7 +165,7 @@ export function createBossSound(line) {
       if (now < murmur) return;
       murmur = now+14+10*Math.random();
       // Never while it fights: there the bells count down to the ring.
-      if (near === 1 && (state === 'sleep' || state === 'dead')) ringing(bells[Math.floor(Math.random()*3)]/2,.3,{rise:.9});
+      if (near === 1 && (state === 'sleep' || state === 'dead')) sound('bell-toll',bells[Math.floor(Math.random()*3)]/2,.3);
     },
     // When the chamber is put away.
     stop() {

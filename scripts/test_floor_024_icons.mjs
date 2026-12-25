@@ -7,9 +7,9 @@ import { consumables } from '../docs/demos/floor-024/shop-data.js';
 
 const dir = new URL('../docs/demos/floor-024/icons/',import.meta.url);
 
-test('the 82 icons are 128 px webp files, under 600 KB together', () => {
+test('the 113 icons are 128 px webp files, under 800 KB together', () => {
   const files = readdirSync(dir).sort();
-  assert.equal(files.length,82);
+  assert.equal(files.length,113); // 82, 10 fish, 11 failed brews, 4 fishing kits, the pickaxe and 5 winter pieces
   assert.deepEqual(files,iconIds.map(id => id+'.webp').sort());
   let total = 0;
   for (const file of files) {
@@ -22,7 +22,7 @@ test('the 82 icons are 128 px webp files, under 600 KB together', () => {
     if (chunk === 'VP8 ') assert.deepEqual([bytes.readUInt16LE(26) & 0x3fff,bytes.readUInt16LE(28) & 0x3fff],[128,128],file);
     else if (chunk === 'VP8X') assert.deepEqual([bytes.readUIntLE(24,3)+1,bytes.readUIntLE(27,3)+1],[128,128],file);
   }
-  assert.ok(total < 600*1024,total);
+  assert.ok(total < 800*1024,total);
 });
 
 test('every bag item and consumable has a picture, and its rarity is one of four', () => {

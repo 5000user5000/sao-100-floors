@@ -50,7 +50,7 @@ export function createItems(ctx) {
       }
       if (c.kind === 'tool') return refuse(c.name+'要在寶箱前使用，這裡不能用');
       if (c.kind === 'lure') return refuse(c.name+'要在走失的寵物附近使用，這裡不能用');
-      if (c.kind === 'bait') return refuse(c.name+'要留給釣魚，目前不能使用');
+      if (c.kind === 'bait') return refuse(c.name+(ctx.games?.() ? '要到釣點下竿時使用' : '要留給釣魚，目前不能使用'));
       if (c.kind === 'soup') { ctx.warm?.(c.seconds); ctx.sfx?.play('pickup-common'); return done(id,'喝了'+c.name+'，身子暖了，寒霧退到畫面邊緣'); }
       if (c.kind === 'meal') { ctx.sfx?.play('pickup-common'); return done(id,'吃了'+c.name+'，肚子暖了'); }
       if ((c.kind === 'potion' || id === 'crystal-heal') && vitals.now >= vitals.max) return refuse('HP 已滿，不需要使用'+c.name);

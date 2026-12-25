@@ -23,12 +23,15 @@ export const legend = [
   {kind:'inn',label:'宿',color:'#9ec9ff',text:'客棧'},
   {kind:'board',label:'板',color:'#ffe08a',text:'任務板'},
   {kind:'npc',label:'人',color:'#c9b2ff',text:'重要人物'},
-  {kind:'quest',label:'!',color:'#ffb347',text:'有委託可接'}
+  {kind:'quest',label:'!',color:'#ffb347',text:'有委託可接'},
+  {kind:'fish',label:'釣',color:'#6fd0ff',text:'釣點'},
+  {kind:'ore',label:'礦',color:'#d9b27c',text:'礦脈'}
 ];
 const look = Object.fromEntries(legend.map(l => [l.kind,l]));
 const mark = (key, kind, center, name, quest = false) => ({key,kind,center,name,service:true,label:quest ? '!' : look[kind].label,color:quest ? look.quest.color : look[kind].color});
 
-export function serviceMarks(offers = () => false) {
+// `life`: the fishing spots and veins of life.js (empty while the shared minigames are off).
+export function serviceMarks(offers = () => false, life = []) {
   const out = [
     ...Object.entries(stores).map(([id,s]) => mark('shop:'+id,'shop',s.center,s.name)),
     ...Object.entries(workshops).map(([id,s]) => mark('shop:'+id,'shop',s.center,s.name)),
@@ -42,5 +45,6 @@ export function serviceMarks(offers = () => false) {
   ];
   // The owners of lost pets: one mark per person, "!" while their errand is open.
   for (const [id,p] of Object.entries(pets)) out.push(mark('pet:'+id,'npc',p.at,givers[p.giver]?.name ?? p.giver,offers('pet:'+id)));
+  for (const m of life) out.push(mark(m.key,m.kind,m.center,m.name));
   return out;
 }

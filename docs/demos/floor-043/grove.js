@@ -1,5 +1,6 @@
+import { shared } from './chance.js';
 import { T, pi, tau, sin, cos, random, canvas, post, wood, matte, ball } from './kit.js';
-const rng = random(43531),
+const rng = shared('grove', 43531),
   twig = new T.CylinderGeometry(0.42, 1, 1, 7),
   Y = new T.Vector3(0, 1, 0);
 // 老樹的縱向裂皮、瘤節和剝落處都沿枝幹本地軸生長。

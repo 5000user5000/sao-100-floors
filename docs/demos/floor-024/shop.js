@@ -10,6 +10,8 @@ export function dayKey(date) { return date.getFullYear()+'-'+two(date.getMonth()
 
 const full = () => Object.fromEntries(Object.entries(stores).map(([id,s]) => [id,{...s.stock}]));
 const empty = () => Object.fromEntries(Object.keys(stores).map(id => [id,0]));
+// The consignment stall (stall-desk.js) is run by the grocer's clerk.
+export const deskAt = 'grocer';
 const clock = hour => two(Math.floor(hour))+':00';
 
 // `ctx`: store, bag, wallet, vitals, rest() after a night, sfx, now() -> Date, hours() -> game hours.
@@ -57,7 +59,7 @@ export function createShop(ctx) {
   function menu(id) {
     if (!open(id)) return {title:stores[id].name,text:'現在休息中。營業時間 '+clock(stores[id].hours[0])+' 至 '+clock(stores[id].hours[1])+'。',note,chart:false,skip:true,next:'',choices:[back]};
     return {title:stores[id].name,text:wallet$()+'\n今日本店收購額度剩 '+left(id)+' Col',note,chart:false,skip:true,next:'',
-      choices:[{label:'買東西',to:'buy'},{label:'賣素材',to:'sell'},back]};
+      choices:[{label:'買東西',to:'buy'},{label:'賣素材',to:'sell'},...(ctx.desk && id === deskAt ? [{label:'寄售攤位',to:'stall'}] : []),back]};
   }
   function buy(id) {
     const shelf = stock[id], list = Object.keys(stores[id].stock);
@@ -103,6 +105,7 @@ export function createShop(ctx) {
       if (screen.page === 'buy') return buy(screen.at);
       if (screen.page === 'sell') return sell();
       if (screen.page === 'ask') return ask();
+      if ((screen.page === 'stall' || screen.page === 'consign') && ctx.desk) return {...ctx.desk.page(screen.page,stores[screen.at].name,{label:'返回',to:'menu'}),note};
       return menu(screen.at);
     },
     advance() { return false; },
@@ -110,6 +113,10 @@ export function createShop(ctx) {
       if (screen === null) return false;
       if (to === 'leave') { screen = null; note = ''; return true; }
       const {at} = screen;
+      if (ctx.desk && at === deskAt && open(at)) {
+        if (to === 'stall' || to === 'stall-consign') { note = ''; screen = {at,page:to === 'stall' ? 'stall' : 'consign'}; sfx?.play('quest-page'); return true; }
+        if (to.startsWith('stall-')) { const said = ctx.desk.act(to); if (said === null) return false; screen = {at,page:'stall'}; return result(said); }
+      }
       if (to === 'menu' || to === 'buy' || to === 'sell') {
         if (at === 'inn' || !open(at)) return false;
         note = '';

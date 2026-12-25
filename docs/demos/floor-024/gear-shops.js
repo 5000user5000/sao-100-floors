@@ -2,7 +2,7 @@
 // Where each stands comes from gear-data.js; the models' own extras say where the keeper stands.
 import * as T from 'three';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
-import { loadNpc } from './npcs.js';
+import { loadNpc, lodFile } from './npcs.js';
 import { dropDecks } from './texture-budget.js';
 
 const nearRange = {laptop:62,phone:30}, keeperRange = {laptop:90,phone:45};
@@ -35,7 +35,7 @@ export async function placeGearShops(scene, shops, {height, deck = () => false})
         // The keeper's textures are only loaded once the quay is near.
         if (seen && !s.keeper && !s.loading) {
           s.loading = true;
-          loadNpc(keepers[s.id],s.at,0).then(keeper => { s.keeper = keeper; scene.add(keeper.model); });
+          loadNpc(lodFile(keepers[s.id],q),s.at,0).then(keeper => { s.keeper = keeper; scene.add(keeper.model); });
         }
         if (!s.keeper) continue;
         s.keeper.model.visible = seen;

@@ -41,6 +41,9 @@ export async function createSharedHud(canvas, parts = load) {
   document.documentElement.dataset.hud = 'shared';
   document.querySelector('meta[name=viewport]').content = 'width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover';
   let target, fighting = false, storage = null;
+  // The menu button of the shared interface sends ui.back; ours, which opens the menu, is wired by createHud only.
+  const menuButton = document.querySelector('#openMenu');
+  if (menuButton) menuButton.onclick = () => target?.dispatch({id:'ui.menu'});
   try { storage = localStorage; } catch {}
   const words = translate(event => target?.dispatch(event) ?? 'rejected',() => fighting);
   const bridge = shared.createActionBridge({dispatch:words.dispatch,reset(reason) { words.reset(); target?.reset(reason); }});
@@ -59,6 +62,8 @@ export async function createSharedHud(canvas, parts = load) {
     connect(next) { target = next; pages.connect(next); },
     tick(dt) { pages.tick(dt); words.tick(dt); },
     setMinimap:touch.setMinimap,
+    // The group photo buttons place themselves (fixed, see index.html); P reaches it through the actions.
+    setPhoto(desk, phone) { document.body.append(desk,phone); },
     render(next) {
       const state = pages.render(next), list = state.combat?.ready && state.combat.skills || [];
       fighting = Boolean(state.combat?.ready);

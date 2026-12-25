@@ -12,7 +12,7 @@ background:var(--mg-bg);color:var(--mg-fg);padding:10px;border-radius:12px;font:
 .mg-panel .mg-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .mg-panel button{min-width:var(--mg-tap);min-height:var(--mg-tap);padding:0 12px;font-size:16px;border-radius:10px;
 border:2px solid var(--mg-accent);background:transparent;color:var(--mg-fg);touch-action:manipulation}
-.mg-panel button.mg-hold{flex:1;background:rgba(242,184,75,.15)}
+.mg-panel button.mg-hold{flex:1;background:rgba(242,184,75,.15);touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none}
 .mg-panel button.mg-hold.on{background:var(--mg-accent);color:#000}
 .mg-panel .mg-msg{min-height:2.8em;margin-top:6px}
 @media (prefers-reduced-motion: reduce){.mg-panel *{transition:none!important}}`;
@@ -100,8 +100,17 @@ export function mountMinigamePanel(parent, game, o = {}) {
   const down = (e) => { e.preventDefault(); if (!game.done) { game.press(); hold.classList.add('on'); } };
   const up = (e) => { e?.preventDefault?.(); if (!game.done && game.state.holding !== false) game.release(); hold.classList.remove('on'); };
   hold.addEventListener('pointerdown', down); hold.addEventListener('pointerup', up); hold.addEventListener('pointercancel', up); hold.addEventListener('pointerleave', up);
-  const onKey = (e) => { if (e.code !== 'Space' || e.repeat) return; if (e.type === 'keydown') down(e); else up(e); };
-  win.addEventListener('keydown', onKey); win.addEventListener('keyup', onKey);
+  hold.addEventListener('contextmenu', (e) => e.preventDefault()); // 手機長按不跳選單
+  hold.addEventListener('click', (e) => e.preventDefault()); // 按鈕的 click（含 Enter/空白）不當作一次按壓
+  // 鍵盤：Space／Enter 按下＝按住、放開＝放開；Enter 在其他按鈕上時保留原本的點擊
+  const onKey = (e) => {
+    if (e.code !== 'Space' && e.code !== 'Enter' && e.code !== 'NumpadEnter') return;
+    if (e.code !== 'Space' && e.target?.tagName === 'BUTTON' && e.target !== hold) return;
+    if (e.repeat) { e.preventDefault(); return; }
+    if (e.type === 'keydown') down(e); else up(e);
+  };
+  const onBlur = () => up();
+  win.addEventListener('keydown', onKey); win.addEventListener('keyup', onKey); win.addEventListener('blur', onBlur);
 
   // 畫面點擊：某些階段為選位置，其餘當作按住
   const tapMode = () => (game.type === 'herbs' && (game.phase === 'find' || game.phase === 'extract'))
@@ -140,7 +149,7 @@ export function mountMinigamePanel(parent, game, o = {}) {
     if (game.done) return L;
     if (game.type === 'herbs' && game.phase === 'tool') for (const [k, t] of [['dig', '挖根'], ['cut', '剪莖'], ['pinch', '摘花']]) L.push([t, () => game.choose({ tool: k })]);
     if (game.type === 'alchemy') {
-      if (game.phase === 'grind') L.push(['研磨', () => { game.press(); game.release(); }], ['下一樣', () => game.choose({ next: true })]);
+      if (game.phase === 'grind') L.push(['下一樣', () => game.choose({ next: true })]);
       if (game.phase === 'brew') {
         for (const id of st.recipe.order) if (!st.added.includes(id)) L.push([`投入 ${o.names?.[id] || id}`, () => game.choose({ add: id })]);
         if (st.added.length === st.recipe.order.length) L.push(['↻ 順時針', () => game.choose({ stir: 'cw' })], ['↺ 逆時針', () => game.choose({ stir: 'ccw' })]);
@@ -173,7 +182,7 @@ export function mountMinigamePanel(parent, game, o = {}) {
     hold.disabled = game.done; hold.textContent = holdLabel();
   }
   const holdLabel = () => ({ fishing: { ready: '按住蓄力', cast: '放開拋出', wait: '揚竿', bite: '揚竿！', fight: '按住收線' }[game.phase],
-    herbs: { clear: '按住撥土', extract: '按住施力' }[game.phase], alchemy: { brew: '按住加火' }[game.phase], mining: '按住舉鎬，放開下鎬',
+    herbs: { clear: '按住撥土', extract: '按住施力' }[game.phase], alchemy: { grind: '按住研磨', brew: '按住加火' }[game.phase], mining: '按住舉鎬，放開下鎬',
     smithing: { heat: '按住鼓風', hammer: '短按輕敲／長按重敲' }[game.phase], cooking: game.phase === 'chop' ? '切' : '按住加火', bugs: '按住靠近', woodcutting: { notch: '按住舉斧，放開砍', back: '按住鋸，放手停' }[game.phase] }[game.type] || '按住');
 
   // ---------- 繪圖 ----------
@@ -244,5 +253,5 @@ export function mountMinigamePanel(parent, game, o = {}) {
   }
   renderActions(true);
   raf = win.requestAnimationFrame(frame);
-  return { el, destroy() { win.cancelAnimationFrame(raf); unsub(); win.removeEventListener('keydown', onKey); win.removeEventListener('keyup', onKey); el.remove(); } };
+  return { el, destroy() { win.cancelAnimationFrame(raf); unsub(); win.removeEventListener('keydown', onKey); win.removeEventListener('keyup', onKey); win.removeEventListener('blur', onBlur); el.remove(); } };
 }

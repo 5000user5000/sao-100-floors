@@ -6,7 +6,7 @@
 |---|---|---|---|
 | `fishing` | `createFishing({species, zone, hour, weather, rod, line, bait})` | 按住蓄力拋竿（往返，附弧線預覽）→ 等待，小抖動是試咬，提早揚竿會嚇跑魚 → 大幅下沉時揚竿 → 拉扯：按住收線、放開放線，魚有體力與動作（休息、游動、猛衝、逃竄），張力過高斷線、太鬆脫鉤、線放光逃走 → 上岸 | `species, name, size, rarity, item` |
 | `herbs` | `createHerbGathering({herb, field, decoys, hour})` | 在相似植物中認出正確那株 → 按住撥土（過頭會刮傷）→ 選工具：挖根、剪莖、摘花 → 依根向拖曳方向、按住施力，壓力停在綠區；太猛一段段斷根 | `intact, freshness, toolOk` |
-| `alchemy` | `createBrew({recipe, names})` | 研缽研磨到目標細度 → 按住加火控溫 → 依序投料 → 依方向攪拌、看顏色變化 → 對的顏色出鍋。錯序、過攪、太冷做出失敗品；過熱、逆攪可得變種 | `item, variant, color, orderErrors` |
+| `alchemy` | `createBrew({recipe, names})` | 按住研缽研磨到目標細度 → 按住加火控溫 → 依序投料 → 依方向攪拌、看顏色變化 → 對的顏色出鍋。錯序、過攪、太冷做出失敗品；過熱、逆攪可得變種 | `item, variant, color, orderErrors` |
 | `mining` | `createMining({ore})` | 敲礦面聽聲（清脆＝裂縫）→ 礦石轉動，裂縫轉到鎬下時放手下鎬，力道依硬度 → 打偏或過猛崩角降純度 | `purity` |
 | `smithing` | `createSmithing({recipe})` | 按住鼓風燒到指定火色 → 出爐，點部位，短按輕敲、長按重敲 → 冷了回爐，冷敲會裂 → 降到淬火溫度時淬火 | `accuracy, reheats` |
 | `cooking` | `createCooking({dish})` | 依食譜步驟：等速切塊、按住加火讓指針停在火力區、熟度到標記時加料／翻面／加蓋、起鍋 | `doneness, burnt` |

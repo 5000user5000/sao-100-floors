@@ -13,6 +13,7 @@ import {
 import { fromLegacy, LEGACY_PROFILES } from '../../shared/stats/legacy.js';
 import { createExploration } from '../../shared/exploration/exploration.js';
 import { defineQuests, createQuestLog } from '../../shared/quest-log/quest-log.js';
+import { discQuestDefs } from './disc/story.js';
 import { createLifeSkills } from '../../shared/life-skills/life-skills.js';
 import { createShop } from '../../shared/shop/shop.js';
 import {
@@ -241,7 +242,8 @@ export const FLOOR15_QUEST_DEFS = defineQuests([
     title: '雙岬燈塔的潮鐘和聲',
     steps: [{ id: 'accept' }, { id: 'ring-beacon' }, { id: 'report' }],
     reward: { id: 'reward_f015_twin_beacon', col: 1200 }
-  }
+  },
+  ...discQuestDefs()
 ]);
 
 export function createFloor15QuestLog({ flags = () => undefined, storage = undefined, memoryOnly = false, readOnly = false } = {}) {
@@ -266,11 +268,20 @@ export function createFloor15LifeSkills({
     now,
     hour,
     nodes: [
-      { id: 'ore_0', item: 'weathered_steel_ore', respawnMs: 30000, durationMs: 1600, xp: 10 },
-      { id: 'ore_1', item: 'weathered_steel_ore', respawnMs: 30000, durationMs: 1600, xp: 10 },
-      { id: 'ore_2', item: 'weathered_steel_ore', respawnMs: 30000, durationMs: 1600, xp: 10 }
+      // The S24 minigame is the work itself, so no extra waiting time
+      { id: 'ore_0', item: 'weathered_steel_ore', respawnMs: 30000, durationMs: 0, xp: 10 },
+      { id: 'ore_1', item: 'weathered_steel_ore', respawnMs: 30000, durationMs: 0, xp: 10 },
+      { id: 'ore_2', item: 'weathered_steel_ore', respawnMs: 30000, durationMs: 0, xp: 10 },
+      { id: 'fish_herring', item: 'fjord_fish', respawnMs: 0, durationMs: 0, xp: 8 }
     ],
     recipes: [
+      {
+        id: 'smoke_fillet',
+        kind: 'cook',
+        inputs: { fjord_fish: 1 },
+        output: { item: 'item-f015-smoked-fjord-fillet', amount: 1 },
+        xp: 10
+      },
       {
         id: 'craft_anti_rust_oil',
         kind: 'brew',
@@ -308,7 +319,8 @@ export const F15_BASE_PRICES = Object.freeze({
   salt_shell_shard: 110,
   fen_leather: 130,
   osprey_tendon: 150,
-  sluice_gear_core: 360
+  sluice_gear_core: 360,
+  fjord_fish: 64
 });
 
 export function createFloor15Shops({
@@ -316,7 +328,7 @@ export function createFloor15Shops({
   persist = () => true,
   now = () => Date.now()
 } = {}) {
-  const isMaterial = (id) => ['salted_crab_bait', 'weathered_steel_ore', 'salt_shell_shard', 'fen_leather', 'osprey_tendon', 'sluice_gear_core'].includes(id);
+  const isMaterial = (id) => ['salted_crab_bait', 'weathered_steel_ore', 'salt_shell_shard', 'fen_leather', 'osprey_tendon', 'sluice_gear_core', 'fjord_fish'].includes(id);
 
   const wallet = {
     col: () => Math.max(0, Math.floor(Number(state.col) || 0)),
@@ -401,7 +413,8 @@ export function createFloor15Shops({
       name: '礁灣漁村碼頭・鮮鹽魚排攤',
       shelf: {
         'item-f015-smoked-fjord-fillet': { price: 150, stock: 20 },
-        salted_crab_bait: { price: 75, stock: 14 }
+        salted_crab_bait: { price: 75, stock: 14 },
+        fjord_fish: { price: 120, stock: 4 }
       },
       sellRatio: 0.5,
       buyBackBudget: 2500,
@@ -430,6 +443,146 @@ export function createFloor15Shops({
     shops[id] = s;
   }
   return shops;
+}
+
+/**
+ * Five outer-disc shared-stock stalls (daily restock, 0.4 sellRatio, 1,500 Col daily buyback budget).
+ * Kept separate from createFloor15Shops so the original 4 shops remain unchanged.
+ */
+export function createFloor15Stalls({
+  state,
+  persist = () => true,
+  now = () => Date.now()
+} = {}) {
+  const isMaterial = (id) => ['salted_crab_bait', 'weathered_steel_ore', 'salt_shell_shard', 'fen_leather', 'osprey_tendon', 'sluice_gear_core', 'fjord_fish'].includes(id);
+
+  const wallet = {
+    col: () => Math.max(0, Math.floor(Number(state.col) || 0)),
+    add: (n) => {
+      state.col = Math.max(0, Math.floor(Number(state.col) || 0) + Math.floor(n));
+    }
+  };
+  const inventory = {
+    count: (id) => isMaterial(id)
+      ? Math.max(0, Math.floor(Number(state.materials?.[id]) || 0))
+      : Math.max(0, Math.floor(Number(state.items?.[id]) || 0)),
+    add: (id, n = 1) => {
+      const bucket = isMaterial(id) ? state.materials : state.items;
+      bucket[id] = Math.max(0, Math.floor(Number(bucket[id]) || 0) + Math.floor(n));
+      if (id === 'item-f015-hemp-cleat-boots') state.hasBoots = true;
+      if (id === 'item-f015-brine-mist-coat') state.hasCoat = true;
+      if (id === 'item-f015-tide-gauge-dial') state.hasDial = true;
+      return true;
+    },
+    remove: (id, n = 1) => {
+      const bucket = isMaterial(id) ? state.materials : state.items;
+      const cur = Math.max(0, Math.floor(Number(bucket[id]) || 0));
+      if (cur < n) return false;
+      bucket[id] = cur - Math.floor(n);
+      return true;
+    }
+  };
+
+  const basePrice = (id) => F15_BASE_PRICES[id];
+  const makePersister = (shopId) => (snap) => {
+    try {
+      state.shops = state.shops || {};
+      state.shops[shopId] = snap;
+      const r = persist(state);
+      return r !== false;
+    } catch {
+      return false;
+    }
+  };
+
+  const defs = {
+    stall_general: {
+      id: 'stall_general',
+      name: '外圈雜貨攤',
+      shelf: {
+        'item-f015-salt-bath-oil': { price: 330, stock: 4 },
+        'item-f015-smoked-fjord-fillet': { price: 190, stock: 6 },
+        salted_crab_bait: { price: 95, stock: 6 }
+      }
+    },
+    stall_fish: {
+      id: 'stall_fish',
+      name: '峽灣漁攤',
+      shelf: {
+        'item-f015-smoked-fjord-fillet': { price: 175, stock: 6 },
+        salted_crab_bait: { price: 90, stock: 8 }
+      },
+      buyOnlyIds: ['fjord_fish']
+    },
+    stall_ore: {
+      id: 'stall_ore',
+      name: '礦材晶鹽攤',
+      shelf: {
+        weathered_steel_ore: { price: 240, stock: 4 },
+        salt_shell_shard: { price: 165, stock: 4 }
+      }
+    },
+    stall_rope: {
+      id: 'stall_rope',
+      name: '皮索縛具攤',
+      shelf: {
+        fen_leather: { price: 195, stock: 4 },
+        osprey_tendon: { price: 225, stock: 4 },
+        'item-f015-hemp-cleat-boots': { price: 1450, stock: 1 }
+      }
+    },
+    stall_raid: {
+      id: 'stall_raid',
+      name: '前線補給攤',
+      shelf: {
+        'item-f015-salt-bath-oil': { price: 340, stock: 4 },
+        'item-f015-smoked-fjord-fillet': { price: 195, stock: 6 },
+        sluice_gear_core: { price: 540, stock: 1 }
+      }
+    }
+  };
+
+  const stalls = {};
+  for (const [id, d] of Object.entries(defs)) {
+    const s = createShop({
+      id: d.id,
+      shelf: d.shelf,
+      restock: { mode: 'daily' },
+      sellRatio: 0.4,
+      basePrice,
+      buyBackBudget: 1500,
+      now,
+      wallet,
+      inventory,
+      persist: makePersister(id)
+    });
+    if (state.shops?.[id]) {
+      try { s.load(state.shops[id]); } catch {}
+    }
+    s.meta = {
+      id: d.id,
+      name: d.name,
+      shelfIds: Object.keys(d.shelf),
+      buyOnlyIds: d.buyOnlyIds || []
+    };
+    stalls[id] = s;
+  }
+  return stalls;
+}
+
+const ORE_SITES = new Set(['cave', 'saltmine', 'ambermine', 'quenchyard', 'basaltpit']);
+const ROPE_SITES = new Set(['ropewalk', 'fenstilt', 'reedhut', 'cliffwalk', 'hunters']);
+const RAID_SITES = new Set(['vanguard', 'southgate', 'northpass', 'beaconhill', 'rivetpost', 'labferry', 'lakewatch']);
+const FISH_SITES = new Set(['herring', 'driftcamp', 'swbeacon']);
+
+/** Maps every outer-disc merchant and fisher to one of the 5 shared-stock stalls. */
+export function stallForNpc(role, site = '') {
+  if (role !== 'merchant' && role !== 'fisher') return null;
+  if (role === 'fisher' || FISH_SITES.has(site)) return 'stall_fish';
+  if (ORE_SITES.has(site)) return 'stall_ore';
+  if (ROPE_SITES.has(site)) return 'stall_rope';
+  if (RAID_SITES.has(site)) return 'stall_raid';
+  return 'stall_general';
 }
 
 /* ============================================================================

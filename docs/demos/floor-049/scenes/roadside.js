@@ -17,28 +17,28 @@ export const CARAVAN_COL = [0xffb44a, 0x7a86ff, 0x3fd1b0, 0xff5a4a];   // enviro
 export const WHITE = 0xeef3ff;
 const OFF = [0, 3.4, 7.6, 12.4, 17.8];        // metres behind the lead: lamp-bearer, beast, wagon, wagon, unlit porter
 const HALF_X = [0.7, 1.7, 2.3, 2.3, 0.7], HALF_Z = [0.5, 0.85, 1.3, 1.3, 0.5];
-const X0 = -140, GATE_MARGIN = 250, FADE_M = 16;
+const X0 = -140, FADE_M = 16;
 const RECT_REACH = 120;     // m: a caravan's collision boxes are only kept up to date this close to the player (nothing else reads them)
 const FAR = -1e9;
 
 const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
 
 /* ------------------------------------------------------------------ pure: caravans */
-/** Where caravan i's lead is at time t (s). Even i walk west (+x, your way, on the south lane), odd i east. They loop between the cargo ramp and the west gate. */
-export function caravanLead(i, t, L){
-  const dir = i % 2 ? -1 : 1, k = i >> 1, n = CARAVANS / 2, len = L + GATE_MARGIN - X0;
+/** Where caravan i's lead is at time t (s). Even i walk west (+x, your way, on the south lane), odd i east. They loop between the cargo ramp and `end`, the last x the player can walk to (terrain.walkEnd). */
+export function caravanLead(i, t, end){
+  const dir = i % 2 ? -1 : 1, k = i >> 1, n = CARAVANS / 2, len = end - X0;
   const s = ((k + (dir < 0 ? 0.5 : 0)) / n * len + SPEED[dir] * t) % len;
-  return {dir, x: dir > 0 ? X0 + s : L + GATE_MARGIN - s};
+  return {dir, x: dir > 0 ? X0 + s : end - s};
 }
 /** 0..1: units shrink into the dark over their last 16 m at either end of the route, so nothing pops in view. */
-export const routeFade = (x, L) => clamp01(Math.min(x - X0, L + GATE_MARGIN - x) / FADE_M);
+export const routeFade = (x, end) => clamp01(Math.min(x - X0, end - x) / FADE_M);
 export const unitX = (lead, u) => lead.x - lead.dir * OFF[u];
 /** Pure. The collision boxes (x0,x1,z0,z1) of caravan i's five units at t; a unit that is still fading in or out has none. */
-export function unitRects(T, i, t, L){
-  const lead = caravanLead(i, t, L);
+export function unitRects(T, i, t, end){
+  const lead = caravanLead(i, t, end);
   return OFF.map((_, u) => {
     const x = unitX(lead, u), z = T.roadZ(x) + lead.dir * LANE;
-    return routeFade(x, L) < 1 ? null : {x0: x - HALF_X[u], x1: x + HALF_X[u], z0: z - HALF_Z[u], z1: z + HALF_Z[u]};
+    return routeFade(x, end) < 1 ? null : {x0: x - HALF_X[u], x1: x + HALF_X[u], z0: z - HALF_Z[u], z1: z + HALF_Z[u]};
   });
 }
 
@@ -51,20 +51,22 @@ const hit = (a, b, m = 0) => a.x0 - m < b.x1 && a.x1 + m > b.x0 && a.z0 - m < b.
 
 /** Pure and deterministic. Every fixed prop with its collision box. Props stand on the road's south shoulder (the north side is a 3 m strip to the wall). */
 export function roadsideSites(T, spec){
-  const L = T.valleyLength(spec), rz = T.roadZ, stones = T.stoneSites(spec), bays = T.laybySites(spec), r = rng(4949);
+  const L = T.valleyLength(spec), E = T.walkEnd(spec), rz = T.roadZ, stones = T.stoneSites(spec), bays = T.laybySites(spec), r = rng(4949);
   const shoulder = x => rz(x) + ROAD_HALF;
   const free = (x, w) => stones.every(s => Math.abs(s.x - x) > w + 3) && bays.every(b => Math.abs(b.x - x) > b.length / 2 + 6 + w);
-  const shops = SHOP_X.map((x, i) => ({x, kind: i, rect: rectAt(x, shoulder(x) + 1.4 + 1.7, 5.6, 3.4)}));
-  const shrines = SHRINE_X.map(x => ({x, rect: rectAt(x, shoulder(x) + 2.6, 1.8, 1.8)}));
-  const wrecks = WRECK_X.map((x, i) => ({x, flip: i % 2, rect: rectAt(x, shoulder(x) + 3.1, 4.4, 3.4)}));
+  // the approach to the pass (last stone -> walk end) is sparse: one last lamp stall, a wreck, a shrine at the top of the road
+  const at = f => L + (E - L) * f;
+  const shops = [...SHOP_X, at(0.4)].map((x, i) => ({x, kind: i, rect: rectAt(x, shoulder(x) + 1.4 + 1.7, 5.6, 3.4)}));
+  const shrines = [...SHRINE_X, at(0.85)].map(x => ({x, rect: rectAt(x, shoulder(x) + 2.6, 1.8, 1.8)}));
+  const wrecks = [...WRECK_X, at(0.65)].map((x, i) => ({x, flip: i % 2, rect: rectAt(x, shoulder(x) + 3.1, 4.4, 3.4)}));
   const taken = [...shops, ...shrines, ...wrecks].map(s => s.rect);
   const heaps = [];
-  for (let x = 70; x < L - 40; x += 32 + r() * 40){
+  for (let x = 70; x < E - 40; x += 32 + r() * 40){
     const w = 2.6 + r() * 2, d = 2.2 + r() * 1.6, rect = rectAt(x, shoulder(x) + 1.5 + d / 2 + r() * 2, w, d);
     if (free(x, w) && !taken.some(t => hit(rect, t, 3))){ heaps.push({x, kind: heaps.length % 3, seed: (r() * 1e9) | 0, rect}); taken.push(rect); }
   }
   const posts = [];
-  for (let x = 40, k = 0; x < L; x += 40, k++){
+  for (let x = 40, k = 0; x < E; x += 40, k++){
     const rect = rectAt(x, shoulder(x) + 1.0, 0.4, 0.4);
     if (free(x, 1) && !taken.some(t => hit(rect, t, 1.5))) posts.push({x, z: rect.z0 + 0.2, lit: k % 3 !== 2, rect});
   }
@@ -127,7 +129,7 @@ function lightSet(THREE, group, halo, {cap, near, far, fog}){
 /** Build everything. ctx = the scene context, halo = the soft round texture valley3d already made. Returns {stones, enter, exit, update}. */
 export function buildRoadside(ctx, halo){
   const {THREE, group, G, batcher: B, terrain: T, material, spec} = ctx;
-  const L = T.valleyLength(spec), sites = roadsideSites(T, spec), Y = (x, z) => T.surfaceY(x, z, spec);
+  const E = T.walkEnd(spec), sites = roadsideSites(T, spec), Y = (x, z) => T.surfaceY(x, z, spec);
   const near = lightSet(THREE, group, halo, {cap: 400, near: 30, far: 70, fog: true});        // lamp posts, shrines: seen only close by, the fog eats them
   const beacons = lightSet(THREE, group, halo, {cap: 400, near: 200, far: 330, fog: false});  // stalls: the trade the road lives on, visible through the dark
   const landmarks = lightSet(THREE, group, halo, {cap: 200, near: 600, far: 1100, fog: false}); // mile stones and the Hollow: the only things you steer by from far away
@@ -287,9 +289,9 @@ export function buildRoadside(ctx, halo){
       const d = Math.hypot(px - mid.x, pz - mid.z), away = clamp01((d - 40) / 220);   // no wash across your face once you are inside it
       for (const g of glows) g.material.opacity = 0.55 * lit * away;
       for (const c of caravans){
-        const lead = caravanLead(c.i, t, L);
+        const lead = caravanLead(c.i, t, E);
         c.units.forEach((parts, u) => {
-          const x = unitX(lead, u), z = T.roadZ(x) + lead.dir * LANE, f = routeFade(x, L), y = Y(x, z) + (u === 1 || u === 0 || u === 4 ? Math.abs(Math.sin(t * 3 + c.i + u)) * 0.04 : 0);
+          const x = unitX(lead, u), z = T.roadZ(x) + lead.dir * LANE, f = routeFade(x, E), y = Y(x, z) + (u === 1 || u === 0 || u === 4 ? Math.abs(Math.sin(t * 3 + c.i + u)) * 0.04 : 0);
           const dz = (T.roadZ(x + 1) - T.roadZ(x - 1)) / 2 * lead.dir, th = -Math.atan2(dz, lead.dir);
           base.compose(P.set(x, y, z), q.setFromAxisAngle(UP, th), V.set(f, f, f));
           for (const {p, idx} of parts) mesh[p.g].setMatrixAt(idx, out.multiplyMatrices(base, p.m));
@@ -297,10 +299,10 @@ export function buildRoadside(ctx, halo){
         const inReach = Math.abs(lead.x - px) < RECT_REACH + OFF[4];
         if (inReach){
           c.rect = true;
-          unitRects(T, c.i, t, L).forEach((n, u) => Object.assign(rects[c.i][u], n || {x0: FAR, x1: FAR, z0: FAR, z1: FAR}));
+          unitRects(T, c.i, t, E).forEach((n, u) => Object.assign(rects[c.i][u], n || {x0: FAR, x1: FAR, z0: FAR, z1: FAR}));
         } else if (c.rect){ for (const r of rects[c.i]) r.x0 = r.x1 = r.z0 = r.z1 = FAR; c.rect = false; }
         const k = c.i * 3, lampPos = (u, slot, hex, sz, bead) => {
-          const x = unitX(lead, u), z = T.roadZ(x) + lead.dir * LANE, f = routeFade(x, L), la = lampAt[u], sg = lead.dir;
+          const x = unitX(lead, u), z = T.roadZ(x) + lead.dir * LANE, f = routeFade(x, E), la = lampAt[u], sg = lead.dir;
           mover.set(k + slot, x + sg * la[0], Y(x, z) + la[1], z + sg * la[2], hex, sz * f, bead * f);
         };
         lampPos(0, 0, c.col, 1.7, 0.13); lampPos(3, 1, c.col, 1.2, 0.1); lampPos(4, 2, WHITE, 1.3, 0.1);

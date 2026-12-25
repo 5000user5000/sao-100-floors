@@ -9,7 +9,9 @@ const R = BREWS[0];
 function grindAll(g) {
   while (g.phase === 'grind') {
     const st = g.state.grinding;
-    while (g.state.grinding.fineness < st.target - 0.05) { g.press(); g.release(); }
+    g.press();
+    while (g.state.grinding.fineness < st.target - 0.05) g.step(0.05);
+    g.release();
     g.choose({ next: true });
   }
 }
@@ -94,4 +96,15 @@ test('提示用 names 顯示材料名稱，缺名時退回 ID', () => {
   assert.equal(g.state.recipe.orderNames[0], '甲草');
   const f = createBrew({ recipe: R, seed: 1, names: (id) => `名-${id}` });
   assert.ok(f.hints()[0].includes(`名-${a}`));
+});
+
+test('研磨要按住：點一下不前進，按住隨時間推進，放開就停', () => {
+  const g = createBrew({ recipe: R, seed: 1 });
+  g.press(); g.release(); g.step(1);
+  assert.equal(g.state.grinding.fineness, 0, '點一下不應推進');
+  g.press(); g.step(0.5);
+  const held = g.state.grinding.fineness;
+  assert.ok(held > 0, '按住應推進');
+  g.release(); g.step(2);
+  assert.equal(g.state.grinding.fineness, held, '放開後不再推進');
 });

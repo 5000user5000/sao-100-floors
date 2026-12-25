@@ -136,7 +136,8 @@ def miss(page):
     page.evaluate("([x,z]) => put(x,z)",spot(4.3))
     row = page.evaluate("""() => { const {fight} = test24, h = fight.probe().hits; let stop = 0, light = 0;
       click(); tick(40,() => { stop = Math.max(stop,fight.probe().stop); light = Math.max(light,...review24.scene.children.filter(o => o.isMesh && o.geometry.attributes.shade).map(o => o.geometry.drawRange.count)); });
-      return [fight.probe().hits-h,stop,light,fight.view(test24.camera).numbers.length]; }""")
+      return [fight.probe().hits-h,stop,light,fight.view(test24.camera).numbers.filter(n => !n.miss).length]; }""")
+    # Since the empty-swing change a miss floats a MISS tag (no damage number); only damage numbers count here.
     assert row[0] == 0 and row[1] == 0 and row[3] == 0 and row[2] > 0, f"a miss: {row}"
 
 
@@ -160,6 +161,9 @@ def first(session):
     with session() as page:
         page.evaluate(STEPS)
         page.evaluate("([x,z]) => { put(x,z); tick(3,() => {},true); }",spot(1.8))
+        # The tailor's keeper streams in once the quay is near; her shader is built when she is added, not by the attack.
+        page.wait_for_load_state("networkidle")
+        page.evaluate("tick(3,() => {},true)")
         row = page.evaluate("""() => { const {renderer} = review24, built = renderer.info.programs.length, times = [];
           click(); for (let i = 0; i < 40; i++) { const t = performance.now(); tick(1,() => {},true); renderer.getContext().finish(); times.push(performance.now()-t); }
           return {built:renderer.info.programs.length-built,worst:Math.max(...times),usual:times.sort((a,b) => a-b)[20]}; }""")

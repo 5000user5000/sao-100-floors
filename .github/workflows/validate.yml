@@ -41,9 +41,39 @@ jobs:
             python scripts/validate_skills.py
           fi
 
+      - name: Check ES module import/export links (warnings only, never blocks)
+        run: |
+          {
+            echo '### ES module import/export links (--warn)'
+            echo '```'
+            python scripts/check_import_exports.py --warn
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Shared asset loader and external asset manifests
+        run: |
+          node --test "docs/shared/assets/tests/*.test.mjs" scripts/asset_manifest.test.mjs scripts/asset_index.test.mjs scripts/asset_backup.test.mjs
+          node scripts/asset_manifest.mjs --check
+
+      - name: List external asset changes for reviewers (never blocks)
+        continue-on-error: true
+        run: |
+          if git rev-parse -q --verify HEAD^1 >/dev/null; then
+            node scripts/asset_manifest.mjs --changes HEAD^1 | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Floor size budget (warnings only, never blocks)
+        run: |
+          python scripts/test_demo_size_budget.py
+          if git rev-parse -q --verify HEAD^1 >/dev/null; then
+            python scripts/demo_size_budget.py --base HEAD^1 >> "$GITHUB_STEP_SUMMARY"
+          else
+            python scripts/demo_size_budget.py >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Summarize adoption evidence
         run: |
           python scripts/integration_adoption.py --test-modules --output "$RUNNER_TEMP/adoption.json" >> "$GITHUB_STEP_SUMMARY"

@@ -1,6 +1,7 @@
 // Owner: quest builder. Scene "white-lamp-hollow": the village at the pillar feet (stones 4-5), plus a "ridge" stop where
 // Vela, Marrie and Penny live. Enter from the valley walk (button or E) once stopped between stones 4 and 5 (shadowBand(spec)).
 import {cycleMin, shadowBand} from '../world-engine.js';
+import {BLEND_MIN} from '../daycycle.js';
 import {makeHollowScene3D} from '../scenes/hollow3d.js';
 
 export const inHollow = (spec, m) => { const [from, to] = shadowBand(spec); return m >= from && m <= to; };
@@ -61,7 +62,7 @@ export default {
       time.appendChild(document.createElement('br'));
       time.appendChild(document.createTextNode(t('hollow.time.skip')));
       G.spec.phases.forEach((ph, i) => time.appendChild(btn(t('hollow.btn.skip', {phase: t('core.phase.' + ph.phase)}),
-        () => G.setClock(Math.floor(G.state.clock.tMin / cycleMin(G.spec)) * cycleMin(G.spec) + G.spec.phases.slice(0, i).reduce((a, q) => a + q.min, 0)))));
+        () => G.setClock(Math.floor(G.state.clock.tMin / cycleMin(G.spec)) * cycleMin(G.spec) + G.spec.phases.slice(0, i).reduce((a, q) => a + q.min, 0) + BLEND_MIN))));   // land on the plateau, not on the half-blended boundary
       panel.appendChild(time);
     });
 

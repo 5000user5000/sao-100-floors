@@ -45,8 +45,9 @@ test('she is a guest: not in the fighters table until the party is built, never 
   enlist(all,steps);
   assert.equal(all.yuuki.letter,'Y');
   assert.ok(Object.values(heroes).every(h => !h.arms));
-  assert.equal(all.yuuki.skills,heroes.kirito.skills);
-  assert.equal(all.yuuki.moves,heroes.kirito.moves);
+  // Her own cuts and skills since phase 2 of yuuki-skills/design.md (test_floor_024_yuuki_skills.mjs).
+  assert.notEqual(all.yuuki.skills,heroes.kirito.skills);
+  assert.notEqual(all.yuuki.moves,heroes.kirito.moves);
   assert.ok(steps.yuuki.leg.upper+steps.yuuki.leg.lower < steps.yuuki.leg.hip[1]);
 });
 

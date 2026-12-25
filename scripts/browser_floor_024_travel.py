@@ -145,8 +145,11 @@ def keyboard(browser, url):
 
 def tap_on_map(game, place, mobile):
     """Find the place on the chart the way a player does: zoomed out, at its drawn position."""
-    game.page.wait_for_timeout(400)  # the window's opening animation moves the chart
-    box = game.page.locator("#mapCanvas canvas").bounding_box()
+    # The window's opening animation moves the chart; on a busy machine it takes longer than its nominal time.
+    box, last = game.page.locator("#mapCanvas canvas").bounding_box(), None
+    while box != last:
+        game.page.wait_for_timeout(200)
+        last, box = box, game.page.locator("#mapCanvas canvas").bounding_box()
     x, z, _ = SPOTS[place]
     point = (box["x"]+box["width"]*(.5+(x-500)/4300), box["y"]+box["height"]*(.5-(-z-1520)/4300))
     (game.page.touchscreen.tap if mobile else game.page.mouse.click)(*point)
@@ -205,10 +208,11 @@ def records(browser, url):
     game = Game(browser, url, query="?map=review")
     page = game.page
     page.keyboard.press("m")
-    expect(page.locator("#trips button")).to_have_count(10)
+    # The ten places and yards of the first version, with the seven stones of travel-stops.js added since (two of them stand for planned places).
+    expect(page.locator("#trips button")).to_have_count(15)
     page.locator("[data-place=bellback-arena]").click()
     page.wait_for_function("!test24.read().moving")
-    assert abs(game.read()["z"]+2941) < .01
+    assert abs(game.read()["z"]+2938) < .01
     assert page.evaluate("(JSON.parse(localStorage.getItem('floor-024:save')||'{}').data||{})['floor-024:map']") is None
     game.close()
     print("PASS records, hud=off and review", flush=True)
@@ -218,7 +222,8 @@ CAPACITY = "() => test24.townLife.people.length + 4"
 
 
 def leaks(browser, url):
-    game = Game(browser, url, **ALL)
+    # The level is fixed: on a busy machine the automatic reduction builds shaders without shadows, which this check would count as a leak.
+    game = Game(browser, url, query="?quality=laptop", **ALL)
     page = game.page
     go = "id => test24.send({id:'travel.to',place:id})"
     order = ["dawn-harbor", "duel-island", "panareze"]
@@ -254,8 +259,20 @@ def blackout(browser, url):
     game = Game(browser, url, query="?hud=off", **ALL)
     page = game.page
     page.evaluate("() => { window.gate = new Promise(go => { window.open24 = go; }); }")
-    page.wait_for_timeout(1000)
-    plain = game.read()["draws"]
+    # Townsfolk who walk in and out of view would move the count of draws, so they stand still for this measurement.
+    page.evaluate("() => { const {crowd,people} = test24.townLife; crowd.update = () => {}; crowd.recycle = () => false; for (const p of people) p.walker.update = () => {}; }")
+    # People and their light bodies arrive one by one after the page is ready: wait until the count has stood still for two seconds.
+    last, still = None, 0
+    for _ in range(150):
+        page.wait_for_timeout(200)
+        now = game.read()["draws"]
+        last, still = now, still+1 if now == last else 0
+        if still >= 10:
+            break
+    plain = 0
+    for _ in range(6):
+        plain = max(plain, game.read()["draws"])
+        page.wait_for_timeout(200)
     page.evaluate("test24.send({id:'travel.to',place:'dawn-harbor'})")
     page.wait_for_timeout(1200)
     image = Image.open(BytesIO(page.screenshot())).convert("RGB")

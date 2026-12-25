@@ -134,6 +134,7 @@ export default {
     'boss.defeat.retry': '原地再戰',
 
     'boss.victory.eyebrow': 'FLOOR 049 // DAWNCALLER DOWN',
+    'boss.victory.headline': '恭喜通關！！',
     'boss.victory.title': '曦喚者停擺',
     'boss.victory.desc': 'Last Attack Bonus：初片（The First Pane）。一片邊緣沒有刻口的空白濾片。用時 {t}，{lamp}。',
     'boss.victory.lamp.dark': '全程熄燈，靠鏈條與口令打完',
@@ -275,6 +276,7 @@ export default {
     'boss.defeat.retry': 'Fight again here',
 
     'boss.victory.eyebrow': 'FLOOR 049 // DAWNCALLER DOWN',
+    'boss.victory.headline': 'Congratulations!!',
     'boss.victory.title': 'The Dawncaller stops',
     'boss.victory.desc': 'Last Attack Bonus: The First Pane. A blank filter with no notch on its edge. Time {t}; {lamp}.',
     'boss.victory.lamp.dark': 'dark the whole way, by chain and call-outs',

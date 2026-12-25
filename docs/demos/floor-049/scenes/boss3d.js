@@ -2,7 +2,7 @@
 // It only DRAWS the fight held in G.state.ext.boss (logic half: features/boss.js). Arena size, drop, telegraph seconds, impact
 // diameters and the 9/9 cycle are read from that state, which comes from floors/floor-049/boss.md; nothing about the fight is copied here.
 // World mapping (project frame: x = metres to the west, north is -z, y up, valley floor y 0): arena ax (west->east) -> world x = width - ax,
-// arena ay (north->south) -> world z = ay - depth/2, world y = open_edge_drop_m (the cliff top). The view is the shell's first person camera
+// arena ay (north->south) -> world z = ay - depth/2, world y = open_edge_drop_m (the cliff top). The view is the shell's third person camera
 // (camera3d.js); the logic half moves the player relative to ctx.cam.heading, which this scene hands over each frame as ext.boss.heading.
 // Materials here have fog: false on purpose: the valley's night fog (8 m visibility) is a valley-floor effect and would hide the whole
 // 52 x 34 m cliff-top arena, its telegraphs and the 480 m drop.
@@ -27,11 +27,48 @@ export function makeBossScene3D(K){
   const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
   const hash = (i, j) => { const x = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return x - Math.floor(x); };
 
+  /* ---------------- victory light ---------------- */
+  // White spiral bands that rise round the player, and three rings (purple, green, pink) that swell off the rig. Generated geometry, no assets.
+  // The bands are pushed to full white so the existing bloom (post.js) lifts them; nothing here adds a pass.
+  const BANDS = 20, SEG = 120, BAND_H = 30, RISE_S = 1.6, HALO_COL = [0xa66bff, 0x6bffa8, 0xff6bd0];
+  function buildVictory(T, group){
+    const pos = [], col = [], idx = [], TINT = [[0.85, 0.85, 0.85], [0.85, 0.85, 0.85], [0.85, 0.72, 0.85], [0.72, 0.85, 0.8]];
+    for (let b = 0; b < BANDS; b++){
+      const r0 = 3.5 + hash(b, 1) * 11, turns = 1.5 + hash(b, 2) * 2, ph0 = hash(b, 3) * Math.PI * 2, hw = 0.06 + hash(b, 4) * 0.22, dir = b % 2 ? 1 : -1, tint = TINT[b % 4];
+      for (let k = 0; k <= SEG; k++){
+        const u = k / SEG, a = ph0 + dir * u * turns * Math.PI * 2, r = r0 * (1 + 0.18 * Math.sin(u * 6 + b)), y = u * BAND_H, h = hw * (1 + u), fade = Math.min(1, u * 30) * (1 - u) ** 0.7;   // full from the floor up, so the low turns are in the view at eye height
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        pos.push(x, y - h, z, x, y + h, z); col.push(...tint.map(c => c * fade), ...tint.map(c => c * fade));
+        if (k < SEG){ const i = (b * (SEG + 1) + k) * 2; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
+      }
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(col, 3)); geo.setIndex(idx);
+    const add = o => ({transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide, ...o});
+    const bands = new T.Mesh(geo, new T.MeshBasicMaterial(add({vertexColors: true})));
+    bands.frustumCulled = false;   // the bounding sphere is of the unscaled helix; the group grows from the floor
+    S.vic = new T.Group(); S.vic.visible = false; S.vic.add(bands); S.vicBands = bands;
+    S.halo = HALO_COL.map(c => { const m = new T.Mesh(S.geo.torus, new T.MeshBasicMaterial(add({color: c}))); m.frustumCulled = false; m.visible = false; group.add(m); return m; });
+    group.add(S.vic);
+  }
+  function updateVictory(won, dt, towerTop, p){
+    if (!won){ S.wonT = 0; S.vic.visible = false; S.halo.forEach(m => { m.visible = false; }); return; }
+    const first = S.wonT === 0, still = REDUCED_MOTION.matches; S.wonT += dt;
+    if (first) S.pos(p.x, p.y, 0, S.vic.position);
+    const rise = still ? 1 : Math.min(1, S.wonT / RISE_S), k = 1 - (1 - rise) * (1 - rise);
+    S.vic.visible = true; S.vic.scale.set(1, Math.max(0.02, k), 1); S.vic.rotation.y = still ? 0 : S.wonT * 0.7;
+    S.halo.forEach((m, i) => {
+      const u = still ? 0.2 + i * 0.25 : (S.wonT * 0.3 + i / 3) % 1;
+      m.visible = true; m.position.copy(towerTop); m.scale.setScalar(1.5 + u * 26); m.material.opacity = (1 - u) * Math.min(1, S.wonT * 2);
+      m.lookAt(S.ctx.camera.position);
+    });
+  }
+
   /* ---------------- build ---------------- */
   function build(ctx){
     const {THREE, group, G} = ctx;
     const T = THREE;
-    S = {ctx, G, T, clock: 0, sig: '', staticMeshes: [], fall: 0, yaw: 0, pose: {aL: 0, aR: 0, zL: 0, zR: 0, lean: 0, halo: 1}};
+    S = {ctx, G, T, clock: 0, wonT: 0, sig: '', staticMeshes: [], fall: 0, yaw: 0, pose: {aL: 0, aR: 0, zL: 0, zR: 0, lean: 0, halo: 1}};
     const v3 = new T.Vector3(), up = new T.Vector3(0, 1, 0);
     S.v3 = v3;
 
@@ -110,6 +147,7 @@ export function makeBossScene3D(K){
 
     /* phase 4 cycle clock on the tower plate: lit arc / dark arc / needle */
     S.cycle = new T.Group(); S.cycle.visible = false; group.add(S.cycle);
+    buildVictory(T, group);
     S.needle = mesh(S.geo.box, new T.MeshBasicMaterial({color: 0xffffff}), S.cycle, 0, 0, 0, 0.25, 0.12, 2.1);
 
     /* the rig */
@@ -292,11 +330,11 @@ export function makeBossScene3D(K){
     if (rimCol) g.children[1].material.color.setHex(rimCol);
   }
 
-  const inZone = m => { const cp = S.ctx.camera.position; return m.r > 0 && Math.hypot(cp.x - (S.dim.w - m.x), cp.z - (m.y - S.dim.d / 2)) < m.r; };
+  const inZone = m => { const cp = S.ctx.cam.pos; return m.r > 0 && Math.hypot(cp.x - (S.dim.w - m.x), cp.z - (m.y - S.dim.d / 2)) < m.r; };
   function showZone(z, m, op, gray, k){
-    // standing inside a column the eye sees its far wall everywhere: keep it a tint, not a white-out (the outside view is the full strength one)
+    // standing inside a column the camera sees its far wall everywhere: keep it a tint, not a white-out (the outside view is the full strength one)
     const inside = inZone(m), shy = inside ? 0.3 : 1;
-    if (lockedOn(m, inside)) S.lockedIn = true;   // the zone froze on you: the screen flashes (a ring underfoot is out of a first person view)
+    if (lockedOn(m, inside)) S.lockedIn = true;   // the zone froze on you: the screen flashes (the avatar stands over the ring, so the screen carries the cue)
     const col = gray ? 0xebebeb : rgb(ZCOL[m.id]), isRect = m.id === 'sweep' || m.id === 'dust';
     z.root.visible = true; z.root.position.set(0, 0, 0);
     z.circ.visible = !isRect && m.r > 0; z.rect.visible = isRect; z.inner.visible = false; z.col.visible = false;
@@ -416,17 +454,19 @@ export function makeBossScene3D(K){
     S.cycle.visible = !!f && ph === 3;
     if (S.cycle.visible){ const cy = B.phases[3].cycle, u = ((f.cycT % cy.period) / cy.period) * Math.PI * 2; S.needle.position.set(Math.cos(u) * 5.35, 0.2, -Math.sin(u) * 5.35); S.needle.rotation.y = Math.PI / 2 + u; S.needle.scale.set(0.3, 0.12, 1.5); }
     S.towerLight.position.copy(toTower).add(new T.Vector3(0, 2, 0));
-    S.towerLight.intensity = dark4 ? 0 : lit4 ? 2200 : 500;
+    S.towerLight.intensity = mode === 'won' || dark4 ? 0 : lit4 ? 2200 : 500;   // won: the tower lamp is out, so the white light below reads against the room
     const wide = !!(f && f.win && ph !== 1);
-    S.coreLight.position.copy(toTower).add(new T.Vector3(0, -3, 0)); S.coreLight.intensity = wide ? 500 : 0;
+    S.coreLight.position.copy(toTower).add(new T.Vector3(0, -3, 0)); S.coreLight.intensity = wide && mode !== 'won' ? 500 : 0;
 
     animateRig(f, toTower, p, dt, c, wide, mode);
+    updateVictory(mode === 'won', dt, toTower, p);
 
     /* player */
     const pl = S.player, hurtF = f && f.flash > 0;
     if (mode === 'dead' && e.dead && e.dead.cause === 'fall') S.fall += dt; else S.fall = 0;
-    S.pos(p.x, p.y, -0.5 * 30 * S.fall * S.fall, pl.g.position);
-    pl.body.visible = pl.head.visible = pl.lamp.visible = pl.ring.visible = false;   // first person: no body in the view; the lamp light stays
+    S.pos(p.x, p.y, (Math.hypot(p.x - TOWER.x, p.y - TOWER.y) < 4.8 ? 0.5 : 0) - 0.5 * 30 * S.fall * S.fall, pl.g.position);   // standing on the tower's 0.5 m base plate (radius 4.8) lifts the feet onto it
+    pl.body.visible = pl.head.visible = pl.lamp.visible = false;   // the avatar (avatar3d.js) is the body; this marker carries the lamp light, the position and the ring
+    pl.ring.visible = mode !== 'won';   // the ring under the avatar's feet is the glare cue: cyan = standing in a mast shadow, amber = in the light, grey = lantern out
     pl.g.scale.y = (f && f.crouch ? 0.6 : 1) * 1.6;
     pl.body.material.color.setHex(hurtF ? 0xff6a5a : lamp === 'dark' ? 0x8a96a6 : 0xffd27a);
     const inSh = f ? inShadow(f, p) : false;
@@ -447,13 +487,31 @@ export function makeBossScene3D(K){
     tl.mast4.userData.set(G.t(locked ? 'boss.canvas.mast4locked' : 'boss.canvas.mast4'), locked ? '#ffd27a' : '#c9b58a');
     tl.mast4.position.set(S.masts[3].p.x, S.masts[3].p.y + MAST_H + 3.4, S.masts[3].p.z);
     tl.shade.visible = !dark4 && spots.includes(FOURTH_SHADOW);
+    if (mode === 'won') for (const k in tl) tl[k].visible = false;   // the clear picture is bare: no signposts
 
-    /* camera: the shell's first person view; the scene only gives the feet position (it falls with the player off the east edge) */
+    /* camera: the shell's third person view; the scene only gives the feet position (it falls with the player off the east edge) */
     const cam = ctx.cam, pw = pl.g.position;
     cam.pos.copy(pw); e.heading = cam.heading; cam.apply();   // applied here too so the screen overlays below use this frame's view
+    // a signpost that would sit half under the status block is left out for that frame instead (the block is DOM, drawn over the canvas)
+    const plate = document.getElementById('bplate'), hud = plate && !plate.classList.contains('hidden') ? plate.getBoundingClientRect() : null;
+    ctx.camera.updateMatrixWorld();
+    for (const k of ['tower', 'back', 'shade', 'exit', 'drop', 'mast4']){
+      const lb = tl[k], base = k === 'shade' || mode === 'won' ? lb.visible : true;
+      let under = false;
+      if (hud && base){
+        const cv = document.getElementById('c').getBoundingClientRect(), p = S.v3.copy(lb.position).project(ctx.camera), d = ctx.camera.position.distanceTo(lb.position);
+        if (p.z < 1){
+          const hw = lb.scale.x / 2 / (d * Math.tan(T.MathUtils.degToRad(ctx.camera.fov / 2)) * ctx.camera.aspect) * cv.width / 2, hh = hw * lb.scale.y / lb.scale.x;
+          const cx = cv.left + (p.x * 0.5 + 0.5) * cv.width, cy = cv.top + (0.5 - p.y * 0.5) * cv.height;
+          under = cx + hw > hud.left - 6 && cx - hw < hud.right + 6 && cy + hh > hud.top - 6 && cy - hh < hud.bottom + 6;
+        }
+      }
+      lb.visible = base && !under;
+    }
 
     /* overlays */
-    const veil = GLARE_VEIL[gl] || 0, wash = 0.62 * washAge, shade = inSh && !dark4 ? 0.16 : 0;
+    const calm = mode === 'won';   // the fight is over: no glare veil, wash or shade over the clear picture
+    const veil = calm ? 0 : GLARE_VEIL[gl] || 0, wash = calm ? 0 : 0.62 * washAge, shade = inSh && !dark4 && !calm ? 0.16 : 0;
     const place = (q, d, a) => {
       const h = 2 * Math.tan(T.MathUtils.degToRad(ctx.camera.fov / 2)) * d * 1.06;
       q.position.copy(ctx.camera.position).add(S.v3.set(0, 0, -d).applyQuaternion(ctx.camera.quaternion)); q.quaternion.copy(ctx.camera.quaternion);

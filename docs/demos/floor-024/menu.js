@@ -15,7 +15,7 @@ const heroNames = {kirito:'桐人',asuna:'亞絲娜'}, slotNames = {weapon:'武�
 // `ctx`: save (the store of save.js: info(), exportText(), importText(), reset(keep)), reload() and keep (keys a reset leaves alone), bag, items, settings, story (journal()), board (cards, describe()) or null, objective() -> text, sfx, go(target) for 'skills' and 'map'.
 export function createMenu(ctx) {
   const {bag,items,settings} = ctx;
-  let open = false, page = 'bag', tab = 'consumable', picked = null, note = '', confirm = null, sure = false, exported = '', lesson = 0;
+  let open = false, page = 'bag', tab = 'consumable', query = '', picked = null, note = '', confirm = null, sure = false, exported = '', lesson = 0;
   const play = id => ctx.sfx?.play(id);
   const journal = () => ctx.story?.journal() ?? [];
   // Keepsakes of the story and key pieces in the bag are the key items; both are only to be read.
@@ -28,22 +28,24 @@ export function createMenu(ctx) {
     if (by === 'new') return [...list].reverse();
     return [...list].sort((a,b) => a.name.localeCompare(b.name,'zh-Hant'));
   }
+  // The filter: part of a name, any case; it narrows the list of every tab and is not saved.
+  const matches = i => !query || i.name.toLowerCase().includes(query.toLowerCase());
   const find = id => listOf(tab).find(i => i.id === id);
   const slotOf = id => settings.get('quick').indexOf(id);
   function bagView() {
-    const list = sorted(listOf(tab));
+    const list = sorted(listOf(tab).filter(matches));
     if (!list.some(i => i.id === picked)) picked = list[0]?.id ?? null;
     const item = list.find(i => i.id === picked), info = item && describe(item.id,item.keep);
     const quick = settings.get('quick');
     return {
-      tab,tabs:tabs.map(([id,name]) => ({id,name,count:listOf(id).length})),
+      tab,query,tabs:tabs.map(([id,name]) => ({id,name,count:listOf(id).filter(matches).length})),
       sort:settings.get('sort'),sorts:sorts.map(([id,name]) => ({id,name})),
       list:list.map(i => ({id:i.id,name:i.name,count:i.count,slot:slotOf(i.id)+1 || 0,drag:tab === 'consumable'})),
       selected:item ? {id:item.id,name:info.name,count:item.count,text:info.text,facts:info.facts,
         use:tab === 'consumable',drop:tab !== keyTab,slotable:tab === 'consumable',
         confirm:confirm?.id === item.id ? (confirm.all ? '全部丟棄' : '丟棄 1 個') : null} : null,
       slots:quick.map((id,i) => ({n:i+1,key:keyNames[i],id,name:consumables[id]?.name ?? id,count:bag.count(id)})),
-      empty:'這一類目前沒有物品'
+      empty:query ? '沒有名稱含「'+query+'」的物品' : '這一類目前沒有物品'
     };
   }
   function logView() {
@@ -77,7 +79,7 @@ export function createMenu(ctx) {
     const list = gear.pieces(), who = {};
     const heroes = ['kirito','asuna'].map(id => {
       const slots = Object.entries(gear.worn(id)).map(([slot,p]) => { if (p) who[p.uid] = id; return {slot,label:slotNames[slot],piece:p}; });
-      return {id,name:heroNames[id],strength:gear.strength(id),load:Math.round(gear.load(id)*100)/100,capacity:gear.capacity(id),heavy:gear.heavy(id),attack:Math.round(gear.attack(id)*100),defense:gear.defense(id),slots};
+      return {id,name:heroNames[id],strength:gear.strength(id),agility:gear.agility?.(id),load:Math.round(gear.load(id)*100)/100,capacity:gear.capacity(id),heavy:gear.heavy(id),attack:Math.round(gear.attack(id)*100),defense:gear.defense(id),slots};
     });
     return {warning:gear.warning || '',heroes,pieces:list.map(p => ({...p,wornBy:who[p.uid] ?? null,can:Object.fromEntries(['kirito','asuna'].map(h => [h,who[p.uid] === h ? '已穿戴' : gear.why(h,p.uid)])) })),hint:'武器、衣甲與飾品由回鉚鐵鋪與折帆裁縫舖購買、修補與強化；戰鬥中不能換裝。'};
   }
@@ -112,6 +114,7 @@ export function createMenu(ctx) {
     tab(id) { if (!open || page !== 'bag' || !tabs.some(([t]) => t === id)) return false; tab = id; picked = null; confirm = null; note = ''; return true; },
     // The tutorial page: `to` is the step to show, counted from 0. Reading it once marks the tutorial as seen.
     guide(to) { if (!open || page !== 'guide') return false; lesson = stepAt(to).at; settings.set('guided',true); return true; },
+    filter(text) { if (!open || page !== 'bag') return false; query = String(text ?? '').trim().slice(0,20); return true; },
     sort(id) { if (!open || page !== 'bag' || !sorts.some(([s]) => s === id)) return false; settings.set('sort',id); return true; },
     select(id) { if (!open || page !== 'bag' || !find(id)) return false; picked = id; confirm = null; note = ''; return true; },
     use(id) {

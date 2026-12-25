@@ -33,7 +33,12 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern}) {
   root.visible = false;
   scene.add(root);
   const glow = [], base = new WeakMap();
-  let loading = false, built = false, phone = true, hooked = null, tree = null, glints = null, light = null, pool = null;
+  let loading = false, built = false, phone = true, hooked = null, tree = null, glints = null, pool = null;
+  // The fir's lamp is in the scene from the start, dark until the tree is up at night: a light that appears later changes the
+  // light count of every lit shader, and all of them are built again in the frames that first draw them.
+  const light = new T.PointLight(0xffa850,0,18,1.3);
+  light.position.set(fir.center[0],(height(fir.center[0],-fir.center[1]) ?? .8)+3.4,-fir.center[1]+2.4);
+  scene.add(light);
 
   const loader = getSmartGltfLoader();
   const load = name => loader.loadAsync(`./${name}.glb`).then(g => { g.scene.updateMatrixWorld(true); return g.scene; }).catch(() => null);
@@ -179,9 +184,6 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern}) {
       refresh(cam,view);
     };
     tree.add(glints);
-    light = new T.PointLight(0xffa850,0,18,1.3);
-    light.position.set(0,3.4,2.4);
-    tree.add(light);
     if (lantern) {
       hooked = new T.Mesh(lantern.geometry,lantern.material.clone());
       hooked.material.emissive = hooked.material.emissive?.clone() ?? new T.Color(0xffb35a);
@@ -227,6 +229,7 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern}) {
   function update({player, camera, hours, level, dt, time}) {
     const on = open();
     root.visible = on && built;
+    if (!on || !built) light.intensity = 0;
     if (!on) return;
     phone = level !== 'laptop';
     if (!built) { if (!loading) build(); return; }
@@ -284,6 +287,6 @@ export function placeXmas(scene, {data, ground, height, open, hung, lantern}) {
       if (Math.hypot(x-fir.center[0],y-fir.center[1]) < fir.solid) return true;
       return ['snowman','gifts'].some(k => live(k).some(e => Math.hypot(x-e.at[0],y-e.at[1]) < foot[k]));
     },
-    dispose() { scene.remove(root); }
+    dispose() { scene.remove(root,light); }
   };
 }

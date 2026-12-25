@@ -2,6 +2,7 @@
 import {glareStep, spiderGrabs, shadowBand, stoneAt, totalMetres} from '../world-engine.js';
 import {inHollow} from './hollow.js';
 import {SPIDER_EVERY_S} from '../world-data.js';
+import {walkEnd} from '../render/terrain.js';
 import {makeValleyScene3D} from '../scenes/valley3d.js';
 import {spawnSpider, stepSpider} from '../scenes/sword.js';
 
@@ -11,8 +12,9 @@ let inShadow = false;
 export const SAFE_M = 30;       // the east-end start: no spiders, no glare, nothing to hurry for (a stage choice: the setting gives no start-area size)
 export const HINT_S = 7;        // seconds a hint stays up
 /** Pure. Which one-time hint is due, or null. Order = priority. `flags` are the hint flags already spent. */
-export function pickHint({metres, lamp, phaseId, total, inBand, flags}){
+export function pickHint({metres, lamp, phaseId, total, warn, inBand, flags}){
   const safe = metres < SAFE_M, due = [
+    ['core.hint.tower', metres >= warn],
     ['core.hint.end', metres >= total],
     ['core.hint.noon', phaseId === 'direct_noon' && !safe],
     ['core.hint.dark', lamp === 'dark' && !safe],
@@ -23,13 +25,15 @@ export function pickHint({metres, lamp, phaseId, total, inBand, flags}){
   return hit ? hit[0] : null;
 }
 export const HINT_FLAG = {'core.hint.safe': 'flag_f049_hint_safe', 'core.hint.leave': 'flag_f049_hint_leave', 'core.hint.dark': 'flag_f049_hint_dark',
-  'core.hint.noon': 'flag_f049_hint_noon', 'core.hint.hollow': 'flag_f049_hint_hollow', 'core.hint.end': 'flag_f049_hint_end'};
+  'core.hint.noon': 'flag_f049_hint_noon', 'core.hint.hollow': 'flag_f049_hint_hollow', 'core.hint.end': 'flag_f049_hint_end', 'core.hint.tower': 'flag_f049_hint_tower'};
+/** Where the tower warning shows, and the distance back to walk before the tower can trigger again: halfway from the last stone to the tower. */
+export const towerWarnM = spec => (totalMetres(spec) + walkEnd(spec)) / 2;
 
-const valley = {
+export const valley = {
   id: 'valley',
 
   update(G, {dtSim, phase: p}){
-    const {spec, state: s} = G, pl = s.player, ext = s.ext.valley, total = totalMetres(spec);
+    const {spec, state: s} = G, pl = s.player, ext = s.ext.valley, total = totalMetres(spec), warn = towerWarnM(spec), end = walkEnd(spec);
     const [bandFrom, bandTo] = shadowBand(spec);
     const safe = pl.metres < SAFE_M, dtReal = dtSim / (s.clock.speed || 1);
     inShadow = (pl.metres >= bandFrom && pl.metres <= bandTo) || safe;   // the start area clears glare like a pillar's shadow
@@ -61,7 +65,7 @@ const valley = {
       if (ext.hint.left <= 0 || (ext.hint.key === 'core.hint.safe' && !safe)) ext.hint = null;
     }
     if (!ext.hint){
-      const key = pickHint({metres: pl.metres, lamp: pl.lamp, phaseId: p.phase, total, inBand: inHollow(spec, pl.metres), flags: s.flags});
+      const key = pickHint({metres: pl.metres, lamp: pl.lamp, phaseId: p.phase, total, warn, inBand: inHollow(spec, pl.metres), flags: s.flags});
       if (key){ G.setFlag(HINT_FLAG[key]); ext.hint = {key, left: HINT_S}; }
     }
 
@@ -76,6 +80,10 @@ const valley = {
     }
     if (p.phase === 'direct_noon' && pl.glare >= spec.glare.max && pl.metres < total && !(s.msg && s.msg.key === 'core.msg.glare'))
       G.setMsg('core.msg.glare', {max: spec.glare.max});
+
+    // reaching the tower starts the boss fight (features/boss.js listens); it re-arms only after you walk back past the warning point
+    if (pl.metres < warn) ext.towerHeld = false;
+    else if (!ext.towerHeld && pl.metres >= end){ ext.towerHeld = true; pl.moving = false; G.emit('valley:tower'); }
   },
 
   hud(G){
@@ -83,10 +91,11 @@ const valley = {
     $('glabel').textContent = t('core.hud.glare', {max: spec.glare.max});
     $('gnum').textContent = t('core.hud.glareValue', {n: pl.glare.toFixed(1)});
     $('gfill').style.width = (pl.glare / spec.glare.max * 100) + '%';
-    $('pnum').textContent = pl.metres.toFixed(0) + ' / ' + total + ' m';
-    $('pfill').style.width = (pl.metres / total * 100) + '%';
+    const counted = Math.min(pl.metres, total);   // the counted road ends at stone 8; the tower stretch past it is not part of the count
+    $('pnum').textContent = counted.toFixed(0) + ' / ' + total + ' m';
+    $('pfill').style.width = (counted / total * 100) + '%';
     $('state').textContent = t(pl.moving ? 'core.hud.moving' : 'core.hud.idle');
-    document.querySelectorAll('[data-lamp]').forEach(b => b.classList.toggle('active', b.dataset.lamp === pl.lamp));
+    document.querySelectorAll('[data-lamp]').forEach(b => { const on = b.dataset.lamp === pl.lamp; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     document.querySelectorAll('[data-sp]').forEach(b => b.classList.toggle('active', +b.dataset.sp === s.clock.speed));
   },
 
@@ -105,7 +114,7 @@ export default {
   install(G){
     G.registerScene(valley);
     G.registerScene3D(makeValleyScene3D());
-    G.on('reset', () => { G.state.ext.valley = {spiderClock: 0, spider: null, spawns: 0, kills: 0, heading: 0, hint: null}; });
+    G.on('reset', () => { G.state.ext.valley = {spiderClock: 0, spider: null, spawns: 0, kills: 0, heading: 0, hint: null, towerHeld: true}; });   // towerHeld starts true: a save made at the tower must not fight on load; walking short of the warning point clears it
     document.querySelectorAll('[data-lamp]').forEach(b => b.onclick = () => G.setLamp(b.dataset.lamp));
     document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { G.state.clock.speed = +b.dataset.sp; });
     document.querySelectorAll('[data-start]').forEach(b => b.onclick = () => {

@@ -12,7 +12,8 @@ export function createNearLayer({scene, camera}) {
     update({type, intensity, hours, level, dt}) {
       const on = type !== 'clear' && intensity > 0;
       if (!layer && !on) return;
-      layer ??= createNearWeather({scene, camera, type:'clear', intensity:0, windDeg:300, windSpeed:2});
+      // Fine, small six-armed crystals near the camera and soft dots far off, at a lower contrast than the shared default.
+      layer ??= createNearWeather({scene, camera, type:'clear', intensity:0, windDeg:300, windSpeed:2, snowArt:'fine', snowSize:.7});
       const quality = qualities[level] ?? qualities.phone, state = layer.getState();
       if (state.type !== (on ? type : 'clear') || state.quality !== quality || Math.abs(state.intensity-(on ? intensity : 0)) > .01 || Math.abs(state.hour-hours) > .05) {
         layer.setOptions({type:on ? type : 'clear', intensity:on ? intensity : 0, quality, hour:hours, camera});

@@ -16,14 +16,21 @@ const spot = (world, {joint, at:on}) => at(boss.matrix(world, joint), on);
 const apart = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 const sure = (clip, t) => boss.pose(clip, Math.min(t, boss.length(clip)));
 
+// Width and height of a WebP picture (lossy, lossless or extended).
+function webpSize(b) {
+  const kind = b.toString('ascii', 12, 16);
+  if (kind === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+  if (kind === 'VP8L') { const n = b.readUInt32LE(21); return [(n & 0x3fff) + 1, ((n >> 14) & 0x3fff) + 1]; }
+  return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
+}
+
 test('limits', () => {
-  for (const [w, triangles, bytes, picture] of [[near, 45000, 3_000_000, 2048], [far, 16000, 900_000, 1024]]) {
+  for (const [w, triangles, bytes, picture] of [[near, 45000, 3_000_000, 1024], [far, 16000, 900_000, 1024]]) {
     const parts = w.info.meshes.flatMap(m => m.primitives);
     assert.ok(parts.reduce((s, p) => s + w.info.accessors[p.indices].count / 3, 0) <= triangles);
     assert.ok(w.bytes <= bytes && w.image.length <= 500_000 && parts.length <= 4 && w.info.images.length === 1);
     assert.ok(w.info.skins[0].joints.length <= 70);
-    const i = w.image.findIndex((b, k) => b === 0xff && w.image[k + 1] >= 0xc0 && w.image[k + 1] <= 0xc2);
-    assert.deepEqual([w.image.readUInt16BE(i + 5), w.image.readUInt16BE(i + 7)], [picture, picture]);
+    assert.deepEqual(webpSize(w.image), [picture, picture]);
   }
 });
 

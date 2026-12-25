@@ -1,5 +1,7 @@
 // Which skill each hero carries in each slot, kept in the browser. A record that cannot be read, or a skill nobody
 // knows, falls back to the one the hero starts with. No DOM here.
+// So does a skill that went to another hero: Asuna's Mother's Rosario is Yuuki's now, and an Asuna who carried it
+// carries Star Splash again, with it gone from her reserve (test_floor_024_yuuki_skills.mjs).
 import { heroes, slots } from './combat-data.js';
 import { keys } from './store.js';
 

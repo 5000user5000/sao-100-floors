@@ -85,7 +85,7 @@ export function createDirector({story, apply = () => {}, scenes = sceneData}) {
       const now = step();
       if (!now) return null;
       const last = index === scene.steps.length-1;
-      return {title:now.who || '　',text:now.text,note:[now.note,scene.steps.length > 1 ? (index+1)+'/'+scene.steps.length : ''].filter(Boolean).join('\n'),
+      return {title:now.who || '　',mood:now.mood,text:now.text,note:[now.note,scene.steps.length > 1 ? (index+1)+'/'+scene.steps.length : ''].filter(Boolean).join('\n'),
         chart:false,skip:true,next:now.choices ? '' : last ? '結束' : '繼續',choices:now.choices?.map(({label,to}) => ({label,to})) ?? []};
     },
     advance() {

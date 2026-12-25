@@ -34,7 +34,7 @@ test('settings: defaults, clean values, steps and the record that survives a rel
   const again = createSettings(m.store);
   assert.equal(again.get('skipStory'),true);
   assert.equal(again.get('music'),m.settings.get('music'));
-  assert.deepEqual(Object.keys(defaults).sort(),['guided','music','quality','quick','sensitivity','skipStory','sfx','sort'].sort());
+  assert.deepEqual(Object.keys(defaults).sort(),['buzz','guided','music','quality','quick','sensitivity','shake','skipStory','sfx','sort'].sort());
   assert.ok(rows.length >= 5);
   assert.deepEqual(levels,{high:'laptop',mid:'phone',low:'low'});
   assert.equal(quickSlots,3);
@@ -254,4 +254,24 @@ test('gear page: both heroes, the pieces with why a hero cannot wear one, and we
   assert.equal(menu.view().gear.heroes[0].slots[0].piece,null);
   menu.show('bag');
   assert.equal(menu.equip({hero:'kirito',slot:'weapon'}),false);
+});
+
+test('the bag filter narrows every tab by part of a name, is not saved and needs the bag page open', () => {
+  const m = make();
+  assert.equal(m.menu.filter('藥'),false,'closed menu');
+  m.bag.add('potion',2);
+  m.bag.add('wood',3);
+  m.menu.toggle();
+  const all = m.menu.view().bag;
+  const potion = all.list[0].name, part = potion.slice(0,1);
+  assert.ok(m.menu.filter(part));
+  const some = m.menu.view().bag;
+  assert.equal(some.query,part);
+  assert.ok(some.list.every(i => i.name.includes(part)) && some.list.length >= 1);
+  assert.ok(m.menu.filter('沒有這種東西'));
+  assert.equal(m.menu.view().bag.list.length,0);
+  assert.match(m.menu.view().bag.empty,/沒有名稱含/);
+  assert.ok(m.menu.filter(''));
+  assert.equal(m.menu.view().bag.list.length,all.list.length);
+  assert.equal(m.store.getItem(keys.settings)?.includes('沒有這種東西') ?? false,false);
 });

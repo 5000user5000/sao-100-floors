@@ -1,6 +1,8 @@
+import { shared } from './chance.js';
 import { blossom, lintel } from './ornament.js';
 import { ridges, flue, shutters, gutter, valance } from './patina.js';
 import { shopfront, loft, glass, chestnut, honey, lantern } from './joinery.js';
+import { shine, spill } from './glow.js';
 import { crown, lupins, thinLeaf } from './grove.js';
 import { counter, drapery } from './textiles.js';
 import { cascade, tub, carpentry, wrought } from './garden.js';
@@ -10,7 +12,6 @@ import {
   tau,
   sin,
   cos,
-  random,
   canvas,
   Batch,
   group,
@@ -49,7 +50,7 @@ const linen = new T.MeshStandardMaterial({
   bumpScale: 0.012,
   roughness: 0.93,
 });
-const rand = random(2403),
+const rand = shared('market', 2403),
   plane = new T.PlaneGeometry();
 const foliage = canvas(256, (c) => {
   // 枝梢、葉片與花序以透明裁切保留縫隙和投影。
@@ -145,6 +146,7 @@ function flowers(b, x, y, z, w, n) {
   }
 }
 export function lamp(b, x, y, z, s = 1) {
+  shine(b, x, y, z, 1.7 * s);
   b.add(post, metal, iron, x, y + s * 0.7, z, 0.037 * s, s, 0.037 * s);
   b.add(post, lantern, 0xffdc9a, x, y, z, 0.198 * s, 0.558 * s, 0.198 * s);
   b.add(post, lit, 0xffc052, x, y - 0.08 * s, z, 0.101 * s, 0.325 * s, 0.101 * s);
@@ -260,6 +262,7 @@ export function hall(b, x, z, w, h, id, close = true, style = null) {
     if (close) {
       if (w < 12 || (id + j) % 3 === 0) shopfront(b, u, z, bay, h, id, j);
       lamp(b, X, 3.45, z + 0.65);
+      spill(b, X, 0.13, z + 1.5, 3.1);
       if ((id + j) % 2 === 0) {
         carpentry(b, u, 7, z, bay - 0.25, id + j);
         cascade(b, X, 5.84, z + 0.89, 1.25, 2.91, 4);
@@ -403,6 +406,7 @@ export function arcade(b, x, z, w) {
       if (j === 1 || j === 3) lupins(b, f, 0.9, z + 0.07, 1.22);
       flowers(b, f, 0.52, z - 0.12, 2.76, 18);
       lamp(b, f, 3.82, z - 0.07, 0.84);
+      spill(b, f, 0.13, z + 0.6, 2.9);
       canopy(b, f, 3.3, z - 1, w / n - 0.42, 1.62, 0xe7b450);
     }
   }

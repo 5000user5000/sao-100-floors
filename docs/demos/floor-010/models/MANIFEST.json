@@ -1,0 +1,1300 @@
+{
+  "floor": 10,
+  "name": "第 10 層：和風竹林與武士之城",
+  "generator": "docs/demos/floor-010/scripts/build_all.py (Blender 4.3.2 + gltf-transform 4.5.1)",
+  "units": "metres, glTF Y-up; origin at (0,0,0), base on Y=0",
+  "limits": {
+    "maxGlbBytes": 3145728,
+    "maxTextureBytes": 512000,
+    "compression": "EXT_meshopt_compression + EXT_texture_webp"
+  },
+  "allChecksPassed": true,
+  "count": 23,
+  "models": [
+    {
+      "id": "f010_samurai_castle",
+      "name": "武士之城・天守",
+      "zone": "武士之城",
+      "file": "f010_samurai_castle.glb",
+      "lowFile": "f010_samurai_castle_low.glb",
+      "boundingBox": {
+        "min": [
+          -7.51,
+          0.0,
+          -8.277
+        ],
+        "max": [
+          7.51,
+          18.977,
+          8.277
+        ],
+        "size": [
+          15.02,
+          18.977,
+          16.554
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -7.5,
+          0.009,
+          -8.265
+        ],
+        "max": [
+          7.5,
+          18.976,
+          8.278
+        ],
+        "size": [
+          15.0,
+          18.966,
+          16.542
+        ]
+      },
+      "triangles": 44680,
+      "lowTriangles": 7826,
+      "fileSizeBytes": 1463648,
+      "fileSizeKB": 1429.3,
+      "lowFileSizeBytes": 479340,
+      "lowFileSizeKB": 468.1,
+      "compression": "meshopt+webp",
+      "textures": 24,
+      "maxTextureKB": 112.1,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": 0.009,
+      "lowRatio": 0.45,
+      "notes": "三層天守：石垣基座、白漆喰牆、黑木框架、反り瓦屋根、鯱風棟飾"
+    },
+    {
+      "id": "f010_torii_gate",
+      "name": "千本鳥居・朱紅鳥居（鋼鐵鉚接基座）",
+      "zone": "千本鳥居參道",
+      "file": "f010_torii_gate.glb",
+      "lowFile": "f010_torii_gate_low.glb",
+      "boundingBox": {
+        "min": [
+          -3.555,
+          -0.0,
+          -0.6
+        ],
+        "max": [
+          3.555,
+          6.469,
+          0.6
+        ],
+        "size": [
+          7.109,
+          6.469,
+          1.2
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -3.555,
+          -0.0,
+          -0.601
+        ],
+        "max": [
+          3.555,
+          6.469,
+          0.601
+        ],
+        "size": [
+          7.109,
+          6.469,
+          1.202
+        ]
+      },
+      "triangles": 3716,
+      "lowTriangles": 1672,
+      "fileSizeBytes": 629540,
+      "fileSizeKB": 614.8,
+      "lowFileSizeBytes": 200792,
+      "lowFileSizeKB": 196.1,
+      "compression": "meshopt+webp",
+      "textures": 21,
+      "maxTextureKB": 112.1,
+      "groundedY0": true,
+      "minY": -0.0,
+      "lowMinY": -0.0,
+      "lowRatio": 0.45,
+      "notes": "曲線笠木、島木、貫、額束；基座為鋼鐵鉚接（本層鋼鐵錨點）"
+    },
+    {
+      "id": "f010_dojo_arena",
+      "name": "神無月道場・演武場",
+      "zone": "演武場",
+      "file": "f010_dojo_arena.glb",
+      "lowFile": "f010_dojo_arena_low.glb",
+      "boundingBox": {
+        "min": [
+          -9.0,
+          -0.0,
+          -9.0
+        ],
+        "max": [
+          9.0,
+          6.61,
+          9.0
+        ],
+        "size": [
+          18.0,
+          6.61,
+          18.0
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -9.0,
+          -0.003,
+          -9.0
+        ],
+        "max": [
+          9.045,
+          6.611,
+          9.0
+        ],
+        "size": [
+          18.045,
+          6.613,
+          18.001
+        ]
+      },
+      "triangles": 12564,
+      "lowTriangles": 2313,
+      "fileSizeBytes": 1262232,
+      "fileSizeKB": 1232.6,
+      "lowFileSizeBytes": 368880,
+      "lowFileSizeKB": 360.2,
+      "compression": "meshopt+webp",
+      "textures": 45,
+      "maxTextureKB": 130.6,
+      "groundedY0": true,
+      "minY": -0.0,
+      "lowMinY": -0.003,
+      "lowRatio": 0.4,
+      "notes": "白砂演武場、木造道場平台、瓦屋根、木刀架、卷藁、太鼓"
+    },
+    {
+      "id": "f010_takenoko_minka",
+      "name": "筍芽村・茅葺民家",
+      "zone": "筍芽村",
+      "file": "f010_takenoko_minka.glb",
+      "lowFile": "f010_takenoko_minka_low.glb",
+      "boundingBox": {
+        "min": [
+          -5.541,
+          0.0,
+          -4.524
+        ],
+        "max": [
+          5.541,
+          6.568,
+          4.524
+        ],
+        "size": [
+          11.082,
+          6.567,
+          9.047
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -5.541,
+          0.0,
+          -4.524
+        ],
+        "max": [
+          5.541,
+          6.569,
+          4.524
+        ],
+        "size": [
+          11.082,
+          6.569,
+          9.047
+        ]
+      },
+      "triangles": 7728,
+      "lowTriangles": 3090,
+      "fileSizeBytes": 757316,
+      "fileSizeKB": 739.6,
+      "lowFileSizeBytes": 282968,
+      "lowFileSizeKB": 276.3,
+      "compression": "meshopt+webp",
+      "textures": 27,
+      "maxTextureKB": 112.1,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": 0.0,
+      "lowRatio": 0.4,
+      "notes": "茅葺屋根、緣側、障子、竹簍與筍、堆放竹材"
+    },
+    {
+      "id": "f010_village_well",
+      "name": "筍芽村・石井與井屋",
+      "zone": "筍芽村",
+      "file": "f010_village_well.glb",
+      "lowFile": "f010_village_well_low.glb",
+      "boundingBox": {
+        "min": [
+          -1.3,
+          0.0,
+          -1.0
+        ],
+        "max": [
+          1.3,
+          3.1,
+          1.0
+        ],
+        "size": [
+          2.6,
+          3.1,
+          2.0
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -1.3,
+          0.0,
+          -1.0
+        ],
+        "max": [
+          1.3,
+          3.1,
+          1.0
+        ],
+        "size": [
+          2.6,
+          3.1,
+          2.0
+        ]
+      },
+      "triangles": 782,
+      "lowTriangles": 350,
+      "fileSizeBytes": 388940,
+      "fileSizeKB": 379.8,
+      "lowFileSizeBytes": 127644,
+      "lowFileSizeKB": 124.7,
+      "compression": "meshopt+webp",
+      "textures": 15,
+      "maxTextureKB": 112.1,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": 0.0,
+      "lowRatio": 0.45,
+      "notes": "石井、木柱、小瓦屋根、釣瓶"
+    },
+    {
+      "id": "f010_wind_cliff",
+      "name": "聽風崖・無名劍塚與風鈴祠",
+      "zone": "聽風崖",
+      "file": "f010_wind_cliff.glb",
+      "lowFile": "f010_wind_cliff_low.glb",
+      "boundingBox": {
+        "min": [
+          -4.96,
+          0.0,
+          -4.188
+        ],
+        "max": [
+          4.96,
+          6.15,
+          4.188
+        ],
+        "size": [
+          9.919,
+          6.15,
+          8.377
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -4.96,
+          -0.007,
+          -4.188
+        ],
+        "max": [
+          4.96,
+          6.15,
+          4.188
+        ],
+        "size": [
+          9.919,
+          6.157,
+          8.377
+        ]
+      },
+      "triangles": 3240,
+      "lowTriangles": 1279,
+      "fileSizeBytes": 954056,
+      "fileSizeKB": 931.7,
+      "lowFileSizeBytes": 219956,
+      "lowFileSizeKB": 214.8,
+      "compression": "meshopt+webp",
+      "textures": 27,
+      "maxTextureKB": 155.7,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": -0.007,
+      "lowRatio": 0.4,
+      "notes": "斷崖岩盤、無名劍塚立刀、注連繩石碑、風鈴小祠"
+    },
+    {
+      "id": "f010_stone_lantern",
+      "name": "石燈籠（六角・青苔花崗）",
+      "zone": "通用裝飾",
+      "file": "f010_stone_lantern.glb",
+      "lowFile": "f010_stone_lantern_low.glb",
+      "boundingBox": {
+        "min": [
+          -0.617,
+          0.0,
+          -0.542
+        ],
+        "max": [
+          0.617,
+          2.62,
+          0.542
+        ],
+        "size": [
+          1.234,
+          2.62,
+          1.084
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -0.621,
+          -0.0,
+          -0.546
+        ],
+        "max": [
+          0.621,
+          2.621,
+          0.546
+        ],
+        "size": [
+          1.242,
+          2.621,
+          1.092
+        ]
+      },
+      "triangles": 734,
+      "lowTriangles": 330,
+      "fileSizeBytes": 270904,
+      "fileSizeKB": 264.6,
+      "lowFileSizeBytes": 81132,
+      "lowFileSizeKB": 79.2,
+      "compression": "meshopt+webp",
+      "textures": 6,
+      "maxTextureKB": 112.1,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": -0.0,
+      "lowRatio": 0.45,
+      "notes": "火袋為暖色發光和紙（emissive）"
+    },
+    {
+      "id": "f010_bamboo_grove",
+      "name": "竹林叢（多稈・竹葉冠）",
+      "zone": "和風竹林",
+      "file": "f010_bamboo_grove.glb",
+      "lowFile": "f010_bamboo_grove_low.glb",
+      "boundingBox": {
+        "min": [
+          -2.677,
+          0.0,
+          -2.7
+        ],
+        "max": [
+          2.677,
+          10.35,
+          2.7
+        ],
+        "size": [
+          5.354,
+          10.35,
+          5.401
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -2.491,
+          0.0,
+          -2.7
+        ],
+        "max": [
+          2.491,
+          10.209,
+          2.7
+        ],
+        "size": [
+          4.983,
+          10.209,
+          5.401
+        ]
+      },
+      "triangles": 1960,
+      "lowTriangles": 692,
+      "fileSizeBytes": 323888,
+      "fileSizeKB": 316.3,
+      "lowFileSizeBytes": 235240,
+      "lowFileSizeKB": 229.7,
+      "compression": "meshopt+webp",
+      "textures": 12,
+      "maxTextureKB": 122.9,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": 0.0,
+      "lowRatio": 0.35,
+      "notes": "8 稈帶竹節，枝葉卡片含 alpha，根部土丘、筍與苔石"
+    },
+    {
+      "id": "f010_bamboo_shoots",
+      "name": "筍叢",
+      "zone": "筍芽村",
+      "file": "f010_bamboo_shoots.glb",
+      "lowFile": "f010_bamboo_shoots_low.glb",
+      "boundingBox": {
+        "min": [
+          -0.9,
+          -0.0,
+          -0.886
+        ],
+        "max": [
+          0.9,
+          0.95,
+          0.886
+        ],
+        "size": [
+          1.8,
+          0.95,
+          1.773
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -0.892,
+          0.0,
+          -0.911
+        ],
+        "max": [
+          0.892,
+          0.95,
+          0.911
+        ],
+        "size": [
+          1.783,
+          0.95,
+          1.822
+        ]
+      },
+      "triangles": 552,
+      "lowTriangles": 220,
+      "fileSizeBytes": 313344,
+      "fileSizeKB": 306.0,
+      "lowFileSizeBytes": 94168,
+      "lowFileSizeKB": 92.0,
+      "compression": "meshopt+webp",
+      "textures": 9,
+      "maxTextureKB": 122.3,
+      "groundedY0": true,
+      "minY": -0.0,
+      "lowMinY": 0.0,
+      "lowRatio": 0.4,
+      "notes": "採集點裝飾"
+    },
+    {
+      "id": "f010_nobori_banner",
+      "name": "武士幟旗（幟）",
+      "zone": "武士之城",
+      "file": "f010_nobori_banner.glb",
+      "lowFile": "f010_nobori_banner_low.glb",
+      "boundingBox": {
+        "min": [
+          -0.705,
+          0.0,
+          -0.36
+        ],
+        "max": [
+          0.705,
+          5.33,
+          0.36
+        ],
+        "size": [
+          1.41,
+          5.33,
+          0.72
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -0.705,
+          0.0,
+          -0.36
+        ],
+        "max": [
+          0.705,
+          5.329,
+          0.36
+        ],
+        "size": [
+          1.41,
+          5.329,
+          0.72
+        ]
+      },
+      "triangles": 360,
+      "lowTriangles": 161,
+      "fileSizeBytes": 600432,
+      "fileSizeKB": 586.4,
+      "lowFileSizeBytes": 108056,
+      "lowFileSizeKB": 105.5,
+      "compression": "meshopt+webp",
+      "textures": 12,
+      "maxTextureKB": 155.7,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": 0.0,
+      "lowRatio": 0.45,
+      "notes": "石座、旗竿、波動布面"
+    },
+    {
+      "id": "f010_takegaki_fence",
+      "name": "竹籬（建仁寺垣）",
+      "zone": "通用裝飾",
+      "file": "f010_takegaki_fence.glb",
+      "lowFile": "f010_takegaki_fence_low.glb",
+      "boundingBox": {
+        "min": [
+          -2.175,
+          -0.0,
+          -0.125
+        ],
+        "max": [
+          2.175,
+          1.88,
+          0.125
+        ],
+        "size": [
+          4.35,
+          1.88,
+          0.25
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -2.184,
+          0.0,
+          -0.129
+        ],
+        "max": [
+          2.184,
+          1.88,
+          0.125
+        ],
+        "size": [
+          4.369,
+          1.88,
+          0.254
+        ]
+      },
+      "triangles": 1124,
+      "lowTriangles": 502,
+      "fileSizeBytes": 167448,
+      "fileSizeKB": 163.5,
+      "lowFileSizeBytes": 68468,
+      "lowFileSizeKB": 66.9,
+      "compression": "meshopt+webp",
+      "textures": 9,
+      "maxTextureKB": 29.4,
+      "groundedY0": true,
+      "minY": -0.0,
+      "lowMinY": 0.0,
+      "lowRatio": 0.45,
+      "notes": "直立竹、橫押竹、繩結"
+    },
+    {
+      "id": "f010_taiko_bridge",
+      "name": "太鼓橋（朱塗木拱橋）",
+      "zone": "竹取町",
+      "file": "f010_taiko_bridge.glb",
+      "lowFile": "f010_taiko_bridge_low.glb",
+      "boundingBox": {
+        "min": [
+          -4.4,
+          0.0,
+          -1.5
+        ],
+        "max": [
+          4.4,
+          2.855,
+          1.5
+        ],
+        "size": [
+          8.8,
+          2.855,
+          3.0
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -4.4,
+          0.0,
+          -1.5
+        ],
+        "max": [
+          4.4,
+          2.855,
+          1.5
+        ],
+        "size": [
+          8.8,
+          2.855,
+          3.0
+        ]
+      },
+      "triangles": 4104,
+      "lowTriangles": 1640,
+      "fileSizeBytes": 458660,
+      "fileSizeKB": 447.9,
+      "lowFileSizeBytes": 143076,
+      "lowFileSizeKB": 139.7,
+      "compression": "meshopt+webp",
+      "textures": 12,
+      "maxTextureKB": 112.1,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": 0.0,
+      "lowRatio": 0.4,
+      "notes": "跨越參道水道"
+    },
+    {
+      "id": "f010_katana_rack",
+      "name": "刀架",
+      "zone": "演武場",
+      "file": "f010_katana_rack.glb",
+      "lowFile": "f010_katana_rack_low.glb",
+      "boundingBox": {
+        "min": [
+          -0.75,
+          -0.0,
+          -0.275
+        ],
+        "max": [
+          0.75,
+          1.272,
+          0.275
+        ],
+        "size": [
+          1.5,
+          1.272,
+          0.55
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -0.75,
+          -0.0,
+          -0.275
+        ],
+        "max": [
+          0.75,
+          1.272,
+          0.275
+        ],
+        "size": [
+          1.5,
+          1.272,
+          0.55
+        ]
+      },
+      "triangles": 624,
+      "lowTriangles": 312,
+      "fileSizeBytes": 228544,
+      "fileSizeKB": 223.2,
+      "lowFileSizeBytes": 72044,
+      "lowFileSizeKB": 70.4,
+      "compression": "meshopt+webp",
+      "textures": 9,
+      "maxTextureKB": 76.3,
+      "groundedY0": true,
+      "minY": -0.0,
+      "lowMinY": -0.0,
+      "lowRatio": 0.5,
+      "notes": "三把入鞘刀"
+    },
+    {
+      "id": "f010_notice_board",
+      "name": "入林三則木牌／公告板",
+      "zone": "竹取町",
+      "file": "f010_notice_board.glb",
+      "lowFile": "f010_notice_board_low.glb",
+      "boundingBox": {
+        "min": [
+          -1.15,
+          0.0,
+          -0.4
+        ],
+        "max": [
+          1.15,
+          2.65,
+          0.4
+        ],
+        "size": [
+          2.3,
+          2.65,
+          0.8
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -1.15,
+          0.0,
+          -0.4
+        ],
+        "max": [
+          1.15,
+          2.65,
+          0.4
+        ],
+        "size": [
+          2.3,
+          2.65,
+          0.8
+        ]
+      },
+      "triangles": 480,
+      "lowTriangles": 240,
+      "fileSizeBytes": 400904,
+      "fileSizeKB": 391.5,
+      "lowFileSizeBytes": 124244,
+      "lowFileSizeKB": 121.3,
+      "compression": "meshopt+webp",
+      "textures": 15,
+      "maxTextureKB": 112.1,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": 0.0,
+      "lowRatio": 0.5,
+      "replaces": "prop_guild_quest_board.glb（共用庫，町口）",
+      "notes": "本層原創公告板，可取代共用公會佈告欄"
+    },
+    {
+      "id": "f010_bamboo_planter",
+      "name": "竹筒盆栽（幼竹）",
+      "zone": "竹取町",
+      "file": "f010_bamboo_planter.glb",
+      "lowFile": "f010_bamboo_planter_low.glb",
+      "boundingBox": {
+        "min": [
+          -1.376,
+          0.0,
+          -1.429
+        ],
+        "max": [
+          1.376,
+          2.042,
+          1.429
+        ],
+        "size": [
+          2.752,
+          2.042,
+          2.858
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -1.376,
+          0.0,
+          -1.429
+        ],
+        "max": [
+          1.376,
+          2.042,
+          1.431
+        ],
+        "size": [
+          2.752,
+          2.042,
+          2.86
+        ]
+      },
+      "triangles": 2424,
+      "lowTriangles": 969,
+      "fileSizeBytes": 369536,
+      "fileSizeKB": 360.9,
+      "lowFileSizeBytes": 122532,
+      "lowFileSizeKB": 119.7,
+      "compression": "meshopt+webp",
+      "textures": 12,
+      "maxTextureKB": 122.3,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": 0.0,
+      "lowRatio": 0.4,
+      "replaces": "f090_barrel_planter_b.glb（冬季包木桶盆栽）",
+      "notes": "取代冬季包借用資產"
+    },
+    {
+      "id": "f010_bamboo_bush",
+      "name": "熊笹草叢",
+      "zone": "和風竹林",
+      "file": "f010_bamboo_bush.glb",
+      "lowFile": "f010_bamboo_bush_low.glb",
+      "boundingBox": {
+        "min": [
+          -0.803,
+          -0.0,
+          -0.85
+        ],
+        "max": [
+          0.803,
+          0.926,
+          0.85
+        ],
+        "size": [
+          1.605,
+          0.926,
+          1.7
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -0.725,
+          -0.0,
+          -0.85
+        ],
+        "max": [
+          0.725,
+          1.063,
+          0.85
+        ],
+        "size": [
+          1.45,
+          1.063,
+          1.7
+        ]
+      },
+      "triangles": 432,
+      "lowTriangles": 208,
+      "fileSizeBytes": 283428,
+      "fileSizeKB": 276.8,
+      "lowFileSizeBytes": 278940,
+      "lowFileSizeKB": 272.4,
+      "compression": "meshopt+webp",
+      "textures": 12,
+      "maxTextureKB": 85.5,
+      "groundedY0": true,
+      "minY": -0.0,
+      "lowMinY": -0.0,
+      "lowRatio": 0.4,
+      "replaces": "f090_snow_bush_c.glb（冬季包雪灌木）",
+      "notes": "取代冬季包借用資產"
+    },
+    {
+      "id": "f010_maple_accent",
+      "name": "紅楓點景樹",
+      "zone": "通用裝飾",
+      "file": "f010_maple_accent.glb",
+      "lowFile": "f010_maple_accent_low.glb",
+      "boundingBox": {
+        "min": [
+          -2.44,
+          0.0,
+          -2.65
+        ],
+        "max": [
+          2.44,
+          4.114,
+          2.65
+        ],
+        "size": [
+          4.879,
+          4.114,
+          5.3
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -2.6,
+          -0.0,
+          -2.65
+        ],
+        "max": [
+          2.6,
+          4.29,
+          2.65
+        ],
+        "size": [
+          5.199,
+          4.29,
+          5.3
+        ]
+      },
+      "triangles": 1944,
+      "lowTriangles": 792,
+      "fileSizeBytes": 153292,
+      "fileSizeKB": 149.7,
+      "lowFileSizeBytes": 129972,
+      "lowFileSizeKB": 126.9,
+      "compression": "meshopt+webp",
+      "textures": 6,
+      "maxTextureKB": 36.0,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": -0.0,
+      "lowRatio": 0.35,
+      "notes": "秋季點景"
+    },
+    {
+      "id": "f010_bamboo_hare",
+      "name": "竹林野兔 Lv.17（裝飾）",
+      "zone": "和風竹林",
+      "file": "f010_bamboo_hare.glb",
+      "lowFile": "f010_bamboo_hare_low.glb",
+      "boundingBox": {
+        "min": [
+          -0.201,
+          -0.0,
+          -0.472
+        ],
+        "max": [
+          0.201,
+          0.745,
+          0.472
+        ],
+        "size": [
+          0.402,
+          0.745,
+          0.945
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -0.201,
+          0.001,
+          -0.472
+        ],
+        "max": [
+          0.201,
+          0.745,
+          0.47
+        ],
+        "size": [
+          0.402,
+          0.745,
+          0.942
+        ]
+      },
+      "triangles": 1592,
+      "lowTriangles": 636,
+      "fileSizeBytes": 506012,
+      "fileSizeKB": 494.2,
+      "lowFileSizeBytes": 88188,
+      "lowFileSizeKB": 86.1,
+      "compression": "meshopt+webp",
+      "textures": 12,
+      "maxTextureKB": 155.7,
+      "groundedY0": true,
+      "minY": -0.0,
+      "lowMinY": 0.001,
+      "lowRatio": 0.4,
+      "replaces": "monster_reedshade_wolf_low.glb（蘆影狼，竹海迷宮裝飾）",
+      "notes": "本層生態鏈物種，取代外層借用裝飾怪"
+    },
+    {
+      "id": "f010_aotake_snake",
+      "name": "青竹蛇 Lv.18（裝飾）",
+      "zone": "和風竹林",
+      "file": "f010_aotake_snake.glb",
+      "lowFile": "f010_aotake_snake_low.glb",
+      "boundingBox": {
+        "min": [
+          -0.579,
+          0.0,
+          -0.511
+        ],
+        "max": [
+          0.579,
+          0.573,
+          0.511
+        ],
+        "size": [
+          1.158,
+          0.573,
+          1.022
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -0.579,
+          -0.004,
+          -0.511
+        ],
+        "max": [
+          0.579,
+          0.574,
+          0.511
+        ],
+        "size": [
+          1.158,
+          0.578,
+          1.022
+        ]
+      },
+      "triangles": 1264,
+      "lowTriangles": 503,
+      "fileSizeBytes": 377968,
+      "fileSizeKB": 369.1,
+      "lowFileSizeBytes": 112632,
+      "lowFileSizeKB": 110.0,
+      "compression": "meshopt+webp",
+      "textures": 9,
+      "maxTextureKB": 112.1,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": -0.004,
+      "lowRatio": 0.4,
+      "replaces": "原第24層外借裝飾怪（池畔澤蟹裝飾）",
+      "notes": "本層生態鏈物種，取代外層借用裝飾怪"
+    },
+    {
+      "id": "f010_bamboo_monkey",
+      "name": "竹節猿 Lv.18（裝飾）",
+      "zone": "和風竹林",
+      "file": "f010_bamboo_monkey.glb",
+      "lowFile": "f010_bamboo_monkey_low.glb",
+      "boundingBox": {
+        "min": [
+          -0.399,
+          0.0,
+          -0.44
+        ],
+        "max": [
+          0.399,
+          1.502,
+          0.44
+        ],
+        "size": [
+          0.798,
+          1.502,
+          0.879
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -0.399,
+          -0.0,
+          -0.44
+        ],
+        "max": [
+          0.4,
+          1.502,
+          0.44
+        ],
+        "size": [
+          0.799,
+          1.502,
+          0.879
+        ]
+      },
+      "triangles": 1288,
+      "lowTriangles": 514,
+      "fileSizeBytes": 293168,
+      "fileSizeKB": 286.3,
+      "lowFileSizeBytes": 94568,
+      "lowFileSizeKB": 92.4,
+      "compression": "meshopt+webp",
+      "textures": 12,
+      "maxTextureKB": 60.6,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": -0.0,
+      "lowRatio": 0.4,
+      "replaces": "原第24層外借裝飾怪（地精掠奪者裝飾）",
+      "notes": "本層生態鏈物種，取代外層借用裝飾怪"
+    },
+    {
+      "id": "f010_mist_walker",
+      "name": "霧行者 Lv.19（裝飾）",
+      "zone": "和風竹林",
+      "file": "f010_mist_walker.glb",
+      "lowFile": "f010_mist_walker_low.glb",
+      "boundingBox": {
+        "min": [
+          -0.517,
+          0.0,
+          -0.46
+        ],
+        "max": [
+          0.517,
+          1.62,
+          0.46
+        ],
+        "size": [
+          1.034,
+          1.62,
+          0.92
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -0.517,
+          0.0,
+          -0.46
+        ],
+        "max": [
+          0.513,
+          1.62,
+          0.46
+        ],
+        "size": [
+          1.03,
+          1.62,
+          0.92
+        ]
+      },
+      "triangles": 716,
+      "lowTriangles": 286,
+      "fileSizeBytes": 597716,
+      "fileSizeKB": 583.7,
+      "lowFileSizeBytes": 120344,
+      "lowFileSizeKB": 117.5,
+      "compression": "meshopt+webp",
+      "textures": 18,
+      "maxTextureKB": 155.7,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": 0.0,
+      "lowRatio": 0.4,
+      "replaces": "monster_maneater_flytrap.glb（食人花，竹海迷宮三株）",
+      "notes": "本層生態鏈物種，取代外層借用裝飾怪"
+    },
+    {
+      "id": "f010_bamboo_armor_warrior",
+      "name": "竹甲武者 Lv.20（裝飾）",
+      "zone": "和風竹林",
+      "file": "f010_bamboo_armor_warrior.glb",
+      "lowFile": "f010_bamboo_armor_warrior_low.glb",
+      "boundingBox": {
+        "min": [
+          -0.535,
+          0.0,
+          -0.39
+        ],
+        "max": [
+          0.535,
+          2.31,
+          0.39
+        ],
+        "size": [
+          1.069,
+          2.31,
+          0.78
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -0.528,
+          0.0,
+          -0.39
+        ],
+        "max": [
+          0.535,
+          2.31,
+          0.39
+        ],
+        "size": [
+          1.062,
+          2.31,
+          0.78
+        ]
+      },
+      "triangles": 880,
+      "lowTriangles": 352,
+      "fileSizeBytes": 310228,
+      "fileSizeKB": 303.0,
+      "lowFileSizeBytes": 92372,
+      "lowFileSizeKB": 90.2,
+      "compression": "meshopt+webp",
+      "textures": 12,
+      "maxTextureKB": 76.3,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": 0.0,
+      "lowRatio": 0.4,
+      "replaces": "原第24層外借裝飾怪（裂帆鱸躍水裝飾）",
+      "notes": "本層生態鏈菁英，取代外層借用裝飾怪"
+    },
+    {
+      "id": "f010_bamboo_puppet",
+      "name": "迷宮守衛・竹偶 Lv.21（裝飾）",
+      "zone": "演武場",
+      "file": "f010_bamboo_puppet.glb",
+      "lowFile": "f010_bamboo_puppet_low.glb",
+      "boundingBox": {
+        "min": [
+          -0.669,
+          0.0,
+          -0.35
+        ],
+        "max": [
+          0.669,
+          2.42,
+          0.35
+        ],
+        "size": [
+          1.338,
+          2.42,
+          0.7
+        ]
+      },
+      "lowBoundingBox": {
+        "min": [
+          -0.676,
+          0.0,
+          -0.35
+        ],
+        "max": [
+          0.67,
+          2.42,
+          0.35
+        ],
+        "size": [
+          1.346,
+          2.42,
+          0.7
+        ]
+      },
+      "triangles": 560,
+      "lowTriangles": 252,
+      "fileSizeBytes": 397052,
+      "fileSizeKB": 387.7,
+      "lowFileSizeBytes": 129000,
+      "lowFileSizeKB": 126.0,
+      "compression": "meshopt+webp",
+      "textures": 15,
+      "maxTextureKB": 112.1,
+      "groundedY0": true,
+      "minY": 0.0,
+      "lowMinY": 0.0,
+      "lowRatio": 0.45,
+      "notes": "水道機關層機關造物"
+    }
+  ],
+  "preexistingThirdParty": {
+    "note": "既有 vinish.dev CC BY 4.0 模型（未修改，見 vinish-CREDITS.txt）",
+    "files": [
+      "vinish-ronin.glb",
+      "vinish-shoji.glb",
+      "vinish-stone-lantern.glb",
+      "vinish-sword-master.glb",
+      "vinish-swordswoman.glb",
+      "vinish-taiko.glb",
+      "vinish-torii.glb"
+    ]
+  }
+}

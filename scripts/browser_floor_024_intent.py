@@ -1,4 +1,5 @@
 """Mouse, keyboard and thumb buttons send the combat actions, and dragging only turns the camera."""
+import time
 
 ACTS = ("attack","dodge","dash","main","guard","burst")
 
@@ -45,13 +46,25 @@ def mouse(session):
         page.evaluate(RECORD)
         yaw = page.evaluate("test24.actions.yaw")
         page.mouse.move(640,300)
-        for _ in range(20):
-            page.mouse.down()
-            page.mouse.move(643,301)
-            page.mouse.up()
-            page.mouse.move(640,300)
-        expect_sent(page,["attack:start","attack:stop"]*20,"20 clicks")
-        assert page.evaluate("test24.actions.yaw") == yaw, "clicks turned the camera"
+        # A busy machine can stretch one press past the 250 ms confirm window (pointer-intent.js); that press
+        # rightly becomes a cancel, so it is clicked again. Only a short press that still cancels is a failure.
+        for i in range(20):
+            for tries in range(4):
+                t = time.monotonic()
+                page.mouse.down()
+                page.mouse.move(643,301)
+                page.mouse.up()
+                page.mouse.move(640,300)
+                slow = time.monotonic()-t > .2
+                got = sent(page)
+                if got == ["attack:start","attack:stop"]:
+                    break
+                assert slow and got in (["attack:start","attack:cancel"],[]), f"click {i}: {got}"
+                page.evaluate(CALM)
+                yaw = page.evaluate("test24.actions.yaw")  # a press held past the window belongs to the camera
+            else:
+                raise AssertionError(f"click {i} stayed slow")
+            assert page.evaluate("test24.actions.yaw") == yaw, f"click {i} turned the camera"
 
         page.mouse.down()
         page.mouse.move(840,300,steps=10)

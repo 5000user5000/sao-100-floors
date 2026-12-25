@@ -6,7 +6,10 @@ import { readFileSync } from 'node:fs';
 import { createTerrainField, seededRng, OUTER_HOUSES, RING_STALLS, ALLEYS } from '../terrain.js';
 import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, buildAudience } from '../scenery.js';
 import { createCasino } from '../casino.js';
-import { CITY2_BUILDINGS, CITY2_ROAD, city2RoadInfo, inSecondCityWalkable, secondCityHeightAt, MAIN_PORTAL, CITY2_PORTAL, MAIN_PORT, CITY2_PORT, CITY2_STAIRS, CITY2_SEED, city2StairInfo, city2LayoutData } from '../second-city.js';
+import { CITY2_BUILDINGS, CITY2_ROAD, CITY2_COLLIDERS, CITY2_LOOKOUT, CITY2_ROAD_CONTROL, CITY2_ROAD_BENDS, city2RoadInfo, inSecondCityWalkable, secondCityHeightAt, MAIN_PORTAL, CITY2_PORTAL, MAIN_PORT, CITY2_PORT, CITY2_STAIRS, CITY2_RAMPS, CITY2_SEED, city2StairInfo, city2RampInfo, city2LayoutData, lectioSheetMask, CITY2_DENSE_ANNEX, CITY2_VIEWPOINT_RAIL } from '../second-city.js';
+import { EXPLORE_VIEWPOINT, EXPLORE_INTEL, createExplorationLoop } from '../exploration.js';
+import { TRIBULA, TRIBULA_PATH, TRIBULA_PATH_CONTROL, TRIBULA_HOUSES, TRIBULA_CHURCH, TRIBULA_RUIN, TRIBULA_GATE, TRIBULA_RUMOURS, tribulaPathInfo, tribulaLaneInfo, tribulaHeightAt, inTribulaWalkable } from '../tribula.js';
+import { WAYSTATION, WAYSTATION_BRANCH, WAYSTATION_BRANCH_CONTROL, WAYSTATION_MAIN, WAYSTATION_WELL, WAYSTATION_SHED, WAYSTATION_SIGN, WAYSTATION_VIEWPOINT, BONE_PLAIN, DISCOVERY_POINTS, createDiscoveryRecord, waystationBranchInfo, waystationHeightAt, inWaystationWalkable } from '../waystation.js';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -14,6 +17,38 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ' ' + detail : ''}`);
 };
 const src = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+// 曲線路心量測：最大坡度、最小轉彎半徑（相鄰三點外接圓）、最長近直線段
+// （累計轉向 <6° 的最長弧長）——彎度要顧、不要直線長段的量化判準。
+const curveMetrics = (R) => {
+  let maxGrade = 0, minRadius = Infinity;
+  for (let i = 1; i < R.length; i++) {
+    const d = Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]);
+    maxGrade = Math.max(maxGrade, Math.abs(R[i][2] - R[i - 1][2]) / d);
+  }
+  for (let i = 1; i < R.length - 1; i++) {
+    const a = R[i - 1], b = R[i], c = R[i + 1];
+    const A = Math.hypot(b[0] - a[0], b[1] - a[1]), B = Math.hypot(c[0] - b[0], c[1] - b[1]),
+      C = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    const area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+    if (area > 1e-6) minRadius = Math.min(minRadius, A * B * C / (4 * area));
+  }
+  const heads = R.slice(1).map((p, i) => Math.atan2(p[1] - R[i][1], p[0] - R[i][0]));
+  let longestStraight = 0;
+  for (let i = 0; i < heads.length; i++) {
+    let turn = 0, d = 0;
+    for (let j = i; j < heads.length; j++) {
+      if (j > i) {
+        let dh = heads[j] - heads[j - 1];
+        while (dh > Math.PI) dh -= Math.PI * 2;
+        while (dh < -Math.PI) dh += Math.PI * 2;
+        turn += Math.abs(dh);
+      }
+      d += Math.hypot(R[j + 1][0] - R[j][0], R[j + 1][1] - R[j][1]);
+      if (turn < 0.105) longestStraight = Math.max(longestStraight, d); else break;
+    }
+  }
+  return { maxGrade, minRadius, longestStraight };
+};
 const indexSrc = src('index.html'), scenerySrc = src('scenery.js'),
   terrainSrc = src('terrain.js'), hallSrc = src('js/world/casino-hall.js');
 
@@ -138,7 +173,7 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('map plan svg single source', src('floor-007-plan.svg').includes('viewBox="-450 -450 900 900"')
     && src('floor-007-plan-en.svg').includes('viewBox="-450 -450 900 900"')
     && indexSrc.includes("'./floor-007-plan.svg'") && indexSrc.includes("'./floor-007-plan-en.svg'")
-    && blockout.pois.length === 13
+    && blockout.pois.length === 15 // +Tribula 教堂/村口
     && blockout.pois.some((q) => q.name === 'Lectio 萊克西奧主城' && !q.provisional && q.x === 255 && q.z === -205));
   check('bud hare lazy eco-gated', src('bud-hare.js').includes("count: 2")
     && src('bud-hare.js').includes('../../creature-library/kit/install.mjs')
@@ -223,6 +258,11 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
 // 13) 第二城：40 棟避盤山路、入口淨空、BFS 主城→第二城連通
 {
   check('lectio buildings 40', CITY2_BUILDINGS.length === 40, `n=${CITY2_BUILDINGS.length}`);
+  check('lectio dense annex plan >=18 clear', CITY2_DENSE_ANNEX.length >= 18
+    && CITY2_DENSE_ANNEX.every((a) => a.h <= 4.6 && a.w >= 2.3), `n=${CITY2_DENSE_ANNEX.length}`);
+  check('viewpoint stone rail gap+height', CITY2_VIEWPOINT_RAIL.length >= 8
+    && CITY2_VIEWPOINT_RAIL.every((seg) => Math.abs(seg.x - 255) > 1.8 && seg.h >= .9 && seg.h <= 1),
+    `segs=${CITY2_VIEWPOINT_RAIL.length}`);
   const worst = Math.min(...CITY2_BUILDINGS.map((b) => city2RoadInfo(b.x, b.z).d - Math.hypot(b.w, b.d) / 2));
   check('lectio buildings clear of road', worst > 1.5, `worst clearance=${worst.toFixed(2)}m`);
   check('lectio entrance clear', CITY2_BUILDINGS.every((b) => Math.hypot(b.x - 248, b.z + 142) > 12));
@@ -264,7 +304,7 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     && !CITY2_BUILDINGS.some((b) => Math.hypot(b.x - CITY2_PORT.landing[0], b.z - CITY2_PORT.landing[1]) < 8));
   check('boats clear of road', city2RoadInfo(...CITY2_PORT.boat).d > 12 && Math.hypot(MAIN_PORT.boat[0], MAIN_PORT.boat[1] - 58) > 12);
 }
-// 16) 階梯：台階連續、heightAt 對齊台階面、blockout 同資料源
+// 16) 城區內部只留傳送門階梯巷 1 條、其餘含原天階全坡道：連續、heightAt 對齊、blockout 同資料源
 {
   let continuous = true, aligned = true;
   for (const r of CITY2_STAIRS) {
@@ -283,6 +323,14 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   }
   check('stairs continuous steps', continuous);
   check('heightAt aligns stair treads', aligned);
+// 17. slab/harbour 0.1m 鄰點不得跳高 (審查實測點): 石板東緣在可走寬內、
+// 港區盆地與房屋 pad 同 w=1 不得硬切換 (舊值跳 4.06m / 16m)。
+{
+    const pairs = [[[268.39, -152], [268.49, -152]], [[305.5, -166.9], [305.5, -167]]];
+    const jumps = pairs.map(([a, b]) => Math.abs(secondCityHeightAt(a[0], a[1]) - secondCityHeightAt(b[0], b[1])));
+    check('slab/harbour 0.1m height continuity', jumps.every((j) => j < 1), jumps.map((j) => j.toFixed(2)).join('/'));
+    check('portal slab east edge at slab height', Math.abs(secondCityHeightAt(268.49, -152) - 14) < 1e-9);
+  }
   const blockout = JSON.parse(src('blockout.json'));
   check('blockout stairs same source', blockout.secondCity?.seed === CITY2_SEED
     && blockout.secondCity.stairs.length === CITY2_STAIRS.length
@@ -295,8 +343,95 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   }));
   check('stairs calls budget 1 instanced', (src('second-city.js').match(/stepIM/g) || []).length >= 2
     && (src('second-city.js').match(/new THREE\.InstancedMesh\(new THREE\.BoxGeometry\(1, \.34, 1\)/g) || []).length === 1);
+  const internalStairs = CITY2_STAIRS;
+  check('only portal stair alley (x=270), sky route is ramp', CITY2_STAIRS.length === 7
+    && !CITY2_STAIRS.some((r) => r.from[0] === 254)
+    && internalStairs[0].id === 'portal-stair-link' && internalStairs[1].id === 'portal-stair-join'
+    && internalStairs.slice(2).every((r) => r.from[0] === 270 && r.to[0] === 270)
+    && CITY2_RAMPS.length === 9 && CITY2_RAMPS.every((r) => r.from[0] !== 270)
+    && CITY2_RAMPS[0].id === 'sky-ramp'
+    && CITY2_RAMPS[0].from.join() === '254,-154,11.5' && CITY2_RAMPS[0].to.join() === '254,-212,35.5');
+  // 傳送門連接：內部階梯巷距傳送門 8m（貼廣場東緣），且台階面含廣場同高 y=14 接點
+  const portalDist = Math.min(...internalStairs.map((r) => {
+    const dx = r.to[0] - r.from[0], dz = r.to[1] - r.from[1];
+    const t = Math.max(0, Math.min(1, ((CITY2_PORTAL.x - r.from[0]) * dx + (CITY2_PORTAL.z - r.from[1]) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(CITY2_PORTAL.x - (r.from[0] + dx * t), CITY2_PORTAL.z - (r.from[1] + dz * t));
+  }));
+  check('internal stair connects portal plaza', portalDist <= 7.22
+    && internalStairs[0].from.join() === '267,-152,14' && internalStairs[0].to.join() === '267,-161.13,14'
+    && internalStairs[1].from.join() === '267,-161.13,14' && internalStairs[1].to.join() === '269.7,-161.13,14'
+    && internalStairs.some((r) => r.from[2] <= 14 && r.to[2] >= 14));
+  // 回歸（維護者實走）：舊斜線連接段與巷段 1 重疊，(269,-152) 東移一小步
+  // 最近路線選到下方巷面 14→9.3。L 形改線後連接段足跡內全程 y=14，
+  // 且巷中心北行不跳高（兩路線只在同高接點重疊）。
+  {
+    let linkFlat = true;
+    for (let z = -152; z >= -161.13; z -= .25)
+      for (const dx of [-1, -.5, 0, .5, 1])
+        if (Math.abs(secondCityHeightAt(267 + dx, z) - 14) > 1e-9) linkFlat = false;
+    for (let x = 267; x <= 269.7; x += .25) // 東接至 269.7；x=270 巷台階面 13.9，落差 0.1 為台階本身
+      if (Math.abs(secondCityHeightAt(x, -161.13) - 14) > 1e-9) linkFlat = false;
+    check('portal link footprint flat y=14 (no overlap drop)', linkFlat);
+    let alleyMaxStep = 0, prevH = secondCityHeightAt(270, -148);
+    for (let z = -148.25; z >= -166; z -= .25) {
+      const h = secondCityHeightAt(270, z);
+      alleyMaxStep = Math.max(alleyMaxStep, Math.abs(h - prevH)); prevH = h;
+    }
+    check('alley centre walk no height jump at link join', alleyMaxStep <= .21,
+      `maxStep=${alleyMaxStep.toFixed(2)}m/0.25m`);
+  }
+  let rampSmooth = true, rampAligned = true;
+  for (const r of CITY2_RAMPS) {
+    let prev = null;
+    for (let i = 0; i <= 160; i++) {
+      const tt = i / 160, x = r.from[0] + (r.to[0] - r.from[0]) * tt, z = r.from[1] + (r.to[1] - r.from[1]) * tt;
+      const info = city2RampInfo(x, z);
+      if (!info || Math.abs(info.y - (r.from[2] + (r.to[2] - r.from[2]) * tt)) > 1e-9) { rampSmooth = false; break; } // 段端點與鄰段共用、同高
+      if (prev !== null && Math.abs(info.y - prev) > (r.to[2] - r.from[2]) / 160 + 1e-9) rampSmooth = false;
+      if (Math.abs(secondCityHeightAt(x, z) - info.y) > 1e-9) rampAligned = false;
+      prev = info.y;
+    }
+  }
+  check('ramps smooth continuous (no steps)', rampSmooth);
+  check('heightAt aligns ramp surface', rampAligned);
+  check('blockout ramps same source', blockout.secondCity.ramps?.length === CITY2_RAMPS.length
+    && blockout.secondCity.ramps.every((q, i) => q.id === CITY2_RAMPS[i].id
+      && q.from.join() === CITY2_RAMPS[i].from.join() && q.to.join() === CITY2_RAMPS[i].to.join()));
   check('layout data decoupled', city2LayoutData().seed === CITY2_SEED
     && city2LayoutData().buildings.length === 40);
+  // 地形破裂修復：坡道邊不再硬切崖、房屋中心接地、Lectio sheet 不穿主地形區
+  let rampEdgeMax = 0, rampEdgeBad = 0, rampEdgeN = 0;
+  for (const r of CITY2_RAMPS) for (let tt = .05; tt < 1; tt += .05) {
+    const x = r.from[0] + (r.to[0] - r.from[0]) * tt, z = r.from[1] + (r.to[1] - r.from[1]) * tt;
+    const dx = r.to[0] - r.from[0], dz = r.to[1] - r.from[1], len = Math.hypot(dx, dz);
+    for (const sd of [-1, 1]) {
+      const a = secondCityHeightAt(x - dz / len * sd * (r.width / 2 - .05), z + dx / len * sd * (r.width / 2 - .05));
+      const bx = x - dz / len * sd * (r.width / 2 + .6), bz = z + dx / len * sd * (r.width / 2 + .6);
+      const rd = city2RoadInfo(bx, bz); // overpass 橋台側面本就是崖，排除交叉樣本
+      if (rd.d < 4.6 && rd.y - (r.from[2] + (r.to[2] - r.from[2]) * tt) > 2.5) continue;
+      const b = secondCityHeightAt(bx, bz);
+      rampEdgeMax = Math.max(rampEdgeMax, Math.abs(a - b)); rampEdgeN++; if (Math.abs(a - b) > 0.6) rampEdgeBad++;
+    }
+  }
+  check('ramp edges blend into terrain (no trench cliff)', rampEdgeBad <= 20 && rampEdgeMax < 2,
+    `bad=${rampEdgeBad}/${rampEdgeN} max=${rampEdgeMax.toFixed(2)}m (house-pad adjacency walled)`);
+  const houseDiff = CITY2_BUILDINGS.map((b) => Math.abs(secondCityHeightAt(b.x, b.z) - b.y));
+  check('lectio houses grounded (pad wins road/harbour)', Math.max(...houseDiff) < 1.6,
+    `worst=${Math.max(...houseDiff).toFixed(2)}m`);
+  check('lectio sheet sinks under main terrain between cities/behind waystation',
+    lectioSheetMask(128, -135) === 0 && lectioSheetMask(140, -90) === 0 && lectioSheetMask(255, -205) === 1);
+  // 回退原版後只修兩項：天空斜切（穹頂跟隨相機＋遠脊 Lectio 缺口）＋樹冠三色票
+  {
+    const scSrc = src('second-city.js'), skySrc = src('scenery.js'), distSrc = src('distant.js');
+    check('sky dome follows camera + distant ridge gap (no diagonal cut)',
+      skySrc.includes('sky.position.copy(camera.position)')
+      && distSrc.includes('天空斜切修復'));
+    check('canopy 3-tone palette', scSrc.includes('CANOPY = [0x55763f, 0x6f8f4e, 0x8fae5e]'));
+    // 階梯開口保留（原版行為）：擋土牆在巷口留缺口、牆垛只框巷側
+    check('stair alley opening kept (walls skip alley, piers flank)',
+      scSrc.includes('nearAlley(x, z, .6)) continue')
+      && scSrc.includes('ax + s * 2.1'));
+  }
 }
 // 17) 經濟：hidden 商品擋、playTide 單注上限 100、可達籌碼計算、勞務日上限
 {
@@ -318,5 +453,232 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     && idx.includes('__F007_SNOW_FILTER__') && idx.includes("type: 'snow'") && idx.includes('不綁日期'));
   check('no other project name in second-city', !src('second-city.js').includes('Town' + 'place'));
 }
-console.log(`failed=${failed}`);
+
+// 19) Tribula：16 棟（民宅14+教堂+廢屋）、入口/主巷淨空、BFS 主城→村口→教堂、傳聞點、無傳送門
+{
+  check('tribula buildings 14+church+ruin=16', TRIBULA_HOUSES.length === 14
+    && TRIBULA_HOUSES.length + 2 >= 12 && TRIBULA_HOUSES.length + 2 <= 18,
+    `houses=${TRIBULA_HOUSES.length}`);
+  check('tribula church tallest', TRIBULA_CHURCH.towerH > Math.max(...TRIBULA_HOUSES.map((b) => b.h)) + 6,
+    `tower=${TRIBULA_CHURCH.towerH}`);
+  check('tribula roofs not all blue dome', TRIBULA_HOUSES.every((b) => b.roof !== 'dome')
+    && new Set(TRIBULA_HOUSES.map((b) => b.roof)).size >= 3);
+  const laneClear = Math.min(...TRIBULA_HOUSES.map((b) => tribulaLaneInfo(b.x, b.z) - Math.hypot(b.w, b.d) / 2));
+  check('tribula houses clear of lane/ring', laneClear > 0.4, `worst=${laneClear.toFixed(2)}m`);
+  check('tribula gate clear', TRIBULA_HOUSES.every((b) => Math.hypot(b.x - TRIBULA_GATE.x, b.z - TRIBULA_GATE.z) > 7));
+  check('tribula rumours 5 narrative bilingual', TRIBULA_RUMOURS.length === 5
+    && TRIBULA_RUMOURS.every((r) => r.text_zh && r.text_en && r.label_zh && r.label_en));
+  check('tribula no portal in index', !indexSrc.includes('Portal to Tribula') && !src('tribula.js').includes('buildPortal'));
+  const blockedT = (x, z) => [...TRIBULA_HOUSES, TRIBULA_CHURCH, TRIBULA_RUIN]
+    .some((b) => Math.abs(x - b.x) < (b.w ?? 8) / 2 + .7 && Math.abs(z - b.z) < (b.d ?? 7) / 2 + .7);
+  const walkT = (x, z) => (Math.hypot(x, z) <= 113 || inTribulaWalkable(x, z)) && !blockedT(x, z);
+  const seenT = new Set(['-58,-70']), qT = [[-58, -70]];
+  while (qT.length) { const [x, z] = qT.pop();
+    for (const [dx, dz] of [[2,0],[-2,0],[0,2],[0,-2]]) { const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
+      if (!seenT.has(k) && walkT(nx, nz)) { seenT.add(k); qT.push([nx, nz]); } } }
+  const nearT = (tx, tz) => [...seenT].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x - tx, z - tz) < 7; });
+  check('BFS main->tribula gate->church->graveyard', nearT(-91, -98) && nearT(-117, -104) && nearT(-126, -106),
+    `cells=${seenT.size}`);
+  const fieldT = createTerrainField();
+  const tm = curveMetrics(TRIBULA_PATH);
+  check('tribula path curved: grade <11%, radius >=5m, no straight >12m', tm.maxGrade < 0.11
+    && tm.minRadius >= 5 && tm.longestStraight < 12
+    && TRIBULA_PATH.every(([x, z, y]) => Math.abs(fieldT.heightAt(x, z) - y) < 0.35),
+    `grade=${(tm.maxGrade * 100).toFixed(1)}% radius=${tm.minRadius.toFixed(1)}m straight=${tm.longestStraight.toFixed(1)}m`);
+  check('tribula height finite + gate low church high',
+    Number.isFinite(tribulaHeightAt(-107, -98)) && tribulaHeightAt(-121, -106) > tribulaHeightAt(-91, -98));
+}
+// 20) 兩城通道之字路：曲線彎度、坡度、無台面、路廊淨空、BFS、scatter 避路
+{
+  const cm = curveMetrics(CITY2_ROAD);
+  check('switchback curved: grade <13% (was 28.8% straight)', cm.maxGrade < 0.13,
+    `max=${(cm.maxGrade * 100).toFixed(1)}% pts=${CITY2_ROAD.length}`);
+  check('switchback bend radius >=4.5m + no straight run >18m',
+    cm.minRadius >= 4.5 && cm.longestStraight < 18,
+    `radius=${cm.minRadius.toFixed(1)}m straight=${cm.longestStraight.toFixed(1)}m bends=${CITY2_ROAD_BENDS.length}`);
+  check('switchback no turn platforms (bend markers only)',
+    CITY2_ROAD_BENDS.length === 13
+    && !src('second-city.js').includes('ROAD_' + 'PLATFORMS')
+    && !src('second-city.js').includes('CylinderGeometry(5.4, 6.1')); // 台面圓台建模已移除
+  const wayClear = Math.min(
+    city2RoadInfo(WAYSTATION_MAIN.x, WAYSTATION_MAIN.z).d - WAYSTATION_MAIN.r,
+    city2RoadInfo(WAYSTATION_SHED.x, WAYSTATION_SHED.z).d - 4.5,
+    city2RoadInfo(WAYSTATION_WELL.x, WAYSTATION_WELL.z).d - 1.6);
+  check('waystation structures clear of switchback road', wayClear > 8, `worst clearance=${wayClear.toFixed(1)}m`);
+  check('backdrop tribula grid removed + east road seg removed',
+    !src('boss-aghyellr.js').includes('特里布拉村：白屋群') && !src('boss-aghyellr.js').includes('[40, -34, 110, -100]'));
+  check('terrain carves road corridors + scatter avoids road',
+    terrainSrc.includes('步行路廊切山') && terrainSrc.includes('city2RoadInfo(x, z).d > 5.2')
+    && terrainSrc.includes('tribulaPathInfo(x, z).d > 4.6'));
+  const fieldC = createTerrainField();
+  check('channel entrance not buried by mountain',
+    CITY2_ROAD.every(([x, z, y]) => Math.abs(fieldC.heightAt(x, z) - y) < 0.4),
+    `h(74,-54)=${fieldC.heightAt(74, -54).toFixed(2)} h(94,-82)=${fieldC.heightAt(94, -82).toFixed(2)}`);
+  const blockedC = (x, z) => CITY2_BUILDINGS.some((b) => Math.abs(x - b.x) < b.w / 2 + .7 && Math.abs(z - b.z) < b.d / 2 + .7)
+    || Math.hypot(x - WAYSTATION_MAIN.x, z - WAYSTATION_MAIN.z) < WAYSTATION_MAIN.r + .7;
+  const walkC = (x, z) => (Math.hypot(x, z) <= 113 || inSecondCityWalkable(x, z)) && !blockedC(x, z);
+  const seenC = new Set(['74,-54']), qC = [[74, -54]];
+  while (qC.length) { const [x, z] = qC.pop();
+    for (const [dx, dz] of [[3,0],[-3,0],[0,3],[0,-3]]) { const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
+      if (!seenC.has(k) && walkC(nx, nz)) { seenC.add(k); qC.push([nx, nz]); } } }
+  const nearC = (tx, tz) => [...seenC].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x - tx, z - tz) < 9; });
+  check('BFS volupta->switchback->portal->lookout', nearC(248, -142) && nearC(255, -250), `cells=${seenC.size}`);
+  const blockoutC = JSON.parse(src('blockout.json'));
+  check('blockout road/tribula same source (control skeletons)',
+    JSON.stringify(blockoutC.secondCity.road) === JSON.stringify(CITY2_ROAD_CONTROL)
+    && JSON.stringify(blockoutC.tribula.path) === JSON.stringify(TRIBULA_PATH_CONTROL)
+    && blockoutC.tribula.houses === TRIBULA_HOUSES.length && blockoutC.tribula.safeZone === false);
+}
+// 21) 山路驛站：舊遠景聚落轉生活功能區＋探索發現紀錄（零數值）
+{
+  const bossSrc = src('boss-aghyellr.js');
+  check('backdrop hamlet houses removed (14 bg houses gone)',
+    !bossSrc.includes('NE_' + 'HAMLET') && !bossSrc.includes('SphereGeometry(3.6, 12, 8')
+    && bossSrc.includes('山路驛站'));
+  const bm = curveMetrics(WAYSTATION_BRANCH);
+  check('waystation branch curved: grade <13%, radius >=4m, no straight >14m',
+    bm.maxGrade < 0.13 && bm.minRadius >= 4 && bm.longestStraight < 14,
+    `grade=${(bm.maxGrade * 100).toFixed(1)}% radius=${bm.minRadius.toFixed(1)}m straight=${bm.longestStraight.toFixed(1)}m`);
+  const [bx, bz] = WAYSTATION_BRANCH_CONTROL[0];
+  check('waystation branch joins switchback centreline',
+    city2RoadInfo(bx, bz).d < 1.2, `d=${city2RoadInfo(bx, bz).d.toFixed(2)}m`);
+  const structClear = Math.min(
+    waystationBranchInfo(WAYSTATION_MAIN.x, WAYSTATION_MAIN.z).d - WAYSTATION_MAIN.r,
+    waystationBranchInfo(WAYSTATION_SHED.x, WAYSTATION_SHED.z).d - 4.5,
+    waystationBranchInfo(WAYSTATION_WELL.x, WAYSTATION_WELL.z).d - 1.6,
+    waystationBranchInfo(WAYSTATION_VIEWPOINT.x, WAYSTATION_VIEWPOINT.z).d - 1.8);
+  check('waystation structures clear of branch path', structClear > 0.4,
+    `worst=${structClear.toFixed(2)}m`);
+  check('discovery points >=6 bilingual with rest/well/supply/sign/viewpoint/bone',
+    DISCOVERY_POINTS.length >= 6
+    && DISCOVERY_POINTS.every((p) => p.label_zh && p.label_en && p.text_zh && p.text_en)
+    && ['rest', 'well', 'supply', 'sign', 'viewpoint', 'bone'].every((k) => DISCOVERY_POINTS.some((p) => p.kind === k)));
+  check('discovery clues tie to Tribula rumours',
+    DISCOVERY_POINTS.filter((p) => p.text_zh.includes('特里布拉')).length >= 4);
+  const store = new Map();
+  const fake = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const rec1 = createDiscoveryRecord(fake);
+  const r1 = rec1.record('waystation-rest'), r2 = rec1.record('waystation-rest');
+  const rec2 = createDiscoveryRecord(fake);
+  check('discovery record logs once + persists (zero reward)',
+    r1.isNew && !r2.isNew && r2.count === 1 && rec2.found().includes('waystation-rest')
+    && r1.total === DISCOVERY_POINTS.length);
+  const blockedW = (x, z) => Math.hypot(x - WAYSTATION_MAIN.x, z - WAYSTATION_MAIN.z) < WAYSTATION_MAIN.r + .7
+    || Math.hypot(x - WAYSTATION_WELL.x, z - WAYSTATION_WELL.z) < 2
+    || Math.abs(x - WAYSTATION_SHED.x) < 4.4 && Math.abs(z - WAYSTATION_SHED.z) < 3.2
+    || Math.hypot(x - BONE_PLAIN.skullX, z - BONE_PLAIN.skullZ) < BONE_PLAIN.skullR + .7
+    || CITY2_BUILDINGS.some((b) => Math.abs(x - b.x) < b.w / 2 + .7 && Math.abs(z - b.z) < b.d / 2 + .7);
+  const walkW = (x, z) => (Math.hypot(x, z) <= 113 || inSecondCityWalkable(x, z) || inWaystationWalkable(x, z)) && !blockedW(x, z);
+  const seenW = new Set(['74,-54']), qW = [[74, -54]];
+  while (qW.length) { const [x, z] = qW.pop();
+    for (const [dx, dz] of [[2,0],[-2,0],[0,2],[0,-2]]) { const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
+      if (!seenW.has(k) && walkW(nx, nz)) { seenW.add(k); qW.push([nx, nz]); } } }
+  const nearW = (tx, tz) => [...seenW].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x - tx, z - tz) < 6; });
+  check('BFS main->branch->waystation door/well/shed/sign/viewpoint + bone plain',
+    DISCOVERY_POINTS.every((p) => nearW(p.x, p.z)), `cells=${seenW.size}`);
+  check('waystation height finite + plaza above pad',
+    Number.isFinite(waystationHeightAt(128, -108)) && waystationHeightAt(128, -108) > 1
+    && WAYSTATION.plazaY === 1.5);
+  const blockoutW = JSON.parse(src('blockout.json'));
+  check('blockout waystation same source',
+    JSON.stringify(blockoutW.waystation.branch) === JSON.stringify(WAYSTATION_BRANCH_CONTROL)
+    && blockoutW.pois.some((p) => p.name === '山路驛站' && p.x === 128 && p.z === -118)
+    && blockoutW.waystation.discovery.length === DISCOVERY_POINTS.length);
+}
+// 22) 探索最小驗證：觀景/情報點可達（BFS）、淨空、狀態機、零數值、地圖圖標預設隱藏
+{
+  const clearOf = (x, z) => Math.min(
+    Math.hypot(x - CITY2_LOOKOUT.x, z - CITY2_LOOKOUT.z) - CITY2_LOOKOUT.r,
+    ...CITY2_COLLIDERS.map((b) => {
+      const dx = x - b.x, dz = z - b.z, co = Math.cos(-b.ry), si = Math.sin(-b.ry);
+      const lx = Math.abs(dx * co - dz * si) - b.hw, lz = Math.abs(dx * si + dz * co) - b.hd;
+      return Math.hypot(Math.max(lx, 0), Math.max(lz, 0)) + (lx < 0 && lz < 0 ? Math.max(lx, lz) : 0);
+    }));
+  for (const [name, pt] of [['viewpoint', EXPLORE_VIEWPOINT], ['intel', EXPLORE_INTEL]]) {
+    check(`explore ${name} walkable`, inSecondCityWalkable(pt.x, pt.z));
+    check(`explore ${name} clearance >2m`, clearOf(pt.x, pt.z) > 2, `clear=${clearOf(pt.x, pt.z).toFixed(1)}m`);
+  }
+  // 觀景石碑 (257.2,-246)：index 以 viewpoint.x+2.2 放置、底半徑 .75，邊緣距碰撞體須 >2m
+  const stoneX = EXPLORE_VIEWPOINT.x + 2.2, stoneZ = EXPLORE_VIEWPOINT.z;
+  check('explore viewpoint stone at (257.2,-246) in index', indexSrc.includes('EXPLORE_VIEWPOINT.x + 2.2')
+    && Math.abs(stoneX - 257.2) < 1e-9 && stoneZ === -246);
+  check('explore viewpoint stone clearance >2m', clearOf(stoneX, stoneZ) - .75 > 2,
+    `edgeClear=${(clearOf(stoneX, stoneZ) - .75).toFixed(1)}m`);
+  check('explore viewpoint on highest terrace', secondCityHeightAt(EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z) > 51.5,
+    `h=${secondCityHeightAt(EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z).toFixed(1)}`);
+  check('explore intel off main road', city2RoadInfo(EXPLORE_INTEL.x, EXPLORE_INTEL.z).d > 10,
+    `roadD=${city2RoadInfo(EXPLORE_INTEL.x, EXPLORE_INTEL.z).d.toFixed(1)}m`);
+  // BFS：傳送門落點 → 觀景點 → 情報點（2m 格、建築 OBB+0.35 與瞭望塔為阻擋、每步高差 <=2m，既有移動無攀爬）
+  const blocked = (x, z) => !inSecondCityWalkable(x, z)
+    || Math.hypot(x - CITY2_LOOKOUT.x, z - CITY2_LOOKOUT.z) < CITY2_LOOKOUT.r + .35
+    || CITY2_COLLIDERS.some((b) => { const dx = x - b.x, dz = z - b.z, co = Math.cos(-b.ry), si = Math.sin(-b.ry);
+      return Math.abs(dx * co - dz * si) < b.hw + .35 && Math.abs(dx * si + dz * co) < b.hd + .35; });
+  const bfs = (sx, sz, tx, tz) => {
+    const dist = new Map([[sx + ',' + sz, 0]]), q = [[sx, sz]];
+    while (q.length) { const [x, z] = q.shift(), d = dist.get(x + ',' + z);
+      if (Math.hypot(x - tx, z - tz) <= 2) return d;
+      for (const [dx, dz] of [[2,0],[-2,0],[0,2],[0,-2],[2,2],[2,-2],[-2,2],[-2,-2]]) {
+        const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
+        if (dist.has(k) || blocked(nx, nz)) continue;
+        if (Math.abs(secondCityHeightAt(nx, nz) - secondCityHeightAt(x, z)) > 2) continue;
+        dist.set(k, d + Math.hypot(dx, dz)); q.push([nx, nz]);
+      } }
+    return Infinity;
+  };
+  const leg1 = bfs(...CITY2_PORTAL.landing, EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z);
+  const leg2 = bfs(EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z, EXPLORE_INTEL.x, EXPLORE_INTEL.z);
+  check('explore BFS portal->viewpoint reachable', Number.isFinite(leg1), `path=${leg1.toFixed(0)}m`);
+  check('explore BFS viewpoint->intel reachable', Number.isFinite(leg2), `path=${leg2.toFixed(0)}m`);
+  // 狀態機：hidden 不可收集 → 站上觀景點點亮 → 收集登錄 → 重複不重登
+  const store = new Map();
+  const loop = createExplorationLoop({ storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } });
+  check('explore starts hidden, intel locked', loop.state() === 'hidden'
+    && loop.collect(EXPLORE_INTEL.x, EXPLORE_INTEL.z) === null && loop.record().count === 0);
+  check('explore viewpoint reveals once', loop.visitViewpoint(EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z) === true
+    && loop.visitViewpoint(EXPLORE_VIEWPOINT.x, EXPLORE_VIEWPOINT.z) === false && loop.state() === 'revealed');
+  const got = loop.collect(EXPLORE_INTEL.x, EXPLORE_INTEL.z);
+  check('explore collect logs discovery', Boolean(got) && got.record.count === 1 && got.record.total === 1
+    && loop.collect(EXPLORE_INTEL.x, EXPLORE_INTEL.z) === null);
+  // 零數值：探索模組不碰錢包/賠率；地圖圖標預設 hidden、點亮才顯示
+  const exploreSrc = src('exploration.js');
+  check('explore zero-value (no wallet/odds writes)', !/onChips|claimLabour|playTide|chips\s*[+\-]=/.test(exploreSrc));
+  check('explore map icon hidden until revealed', indexSrc.includes('id="f007PlanIntel"')
+    && indexSrc.includes("intelIcon.hidden = exploreLoop.state() === 'hidden'"));
+  // 情報長文：換行面板完整顯示＋取得後可重讀，不走 #status 單行截斷
+  check('explore intel full text in wrapping panel, re-readable', indexSrc.includes('id="intelPanel"')
+    && indexSrc.includes('#intelPanel{') && indexSrc.includes('white-space:normal')
+    && indexSrc.includes('showIntelPanel((en ? got.text_en : got.text_zh)')
+    && indexSrc.includes('重讀巷尾情報')
+    && !indexSrc.includes('setStatus((en ? got.text_en : got.text_zh)'));
+}
+// 21. 路廊／傳送門廣場重申＋distant POI 名（PR #752 審查阻斷點迴歸）
+{
+  const segD=(x,z,r)=>{const dx=r.to[0]-r.from[0],dz=r.to[1]-r.from[1];const t=Math.max(0,Math.min(1,((x-r.from[0])*dx+(z-r.from[1])*dz)/(dx*dx+dz*dz)));return Math.hypot(x-(r.from[0]+dx*t),z-(r.from[1]+dz*t));};
+  const inBlend=(x,z)=>[...CITY2_STAIRS,...CITY2_RAMPS].some(r=>segD(x,z,r)<r.width/2+2.5);
+const inRoute=(x,z)=>[...CITY2_STAIRS,...CITY2_RAMPS].some(r=>segD(x,z,r)<r.width/2);
+  let roadDev = 0, roadAt = '';
+  for (const [x, z, y] of CITY2_ROAD) {
+    if (inRoute(x, z)) continue; // 只跳過路線本身寬度（橋下穿行）；漸入帶內路面仍須重申
+    const dev = Math.abs(secondCityHeightAt(x, z) - y);
+    if (dev > roadDev) { roadDev = dev; roadAt = x.toFixed(1) + ',' + z.toFixed(1); }
+  }
+  check('road centreline reasserted after pads/routes', roadDev < 0.05,
+    'maxDev=' + roadDev.toFixed(3) + ' at ' + roadAt);
+check('overpass crossings reassert road height (not sunk)',
+  Math.abs(secondCityHeightAt(235.4, -169.5) - 24.9) < 0.75
+  && Math.abs(secondCityHeightAt(240.4, -169.1) - 25.4) < 0.75,
+  'h=' + secondCityHeightAt(235.4, -169.5).toFixed(2) + '/' + secondCityHeightAt(240.4, -169.1).toFixed(2));
+  let plazaDev = 0;
+  for (let k = 0; k < 16; k++) {
+    const a = k / 16 * Math.PI * 2;
+    const x = CITY2_PORTAL.x + Math.cos(a) * 4.5, z = CITY2_PORTAL.z + Math.sin(a) * 4.5;
+    if (inBlend(x, z)) continue; plazaDev = Math.max(plazaDev, Math.abs(secondCityHeightAt(x, z) - 14));
+  }
+  check('portal plaza flat r4.5 (east half included)', plazaDev < 0.05,
+    'maxDev=' + plazaDev.toFixed(3));
+  const distantSrc = src('distant.js');
+  check('distant poi uses existing road-station name',
+    distantSrc.includes("poi('山路驛站', 128, -118)") && !distantSrc.includes('東北遠景聚落'));
+}
+console.log('failed=' + failed);
 process.exit(failed ? 1 : 0);

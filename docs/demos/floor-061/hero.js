@@ -1,0 +1,232 @@
+// 第 61 层 可以操作的角色：桐人、亚丝娜（2026-12-20 用户「放桐人和亚丝娜，像鸣潮那样点击就换角色、按 1 2 换角色」）
+//   · 模型用项目共用的 docs/shared/models/players/hero_kirito.glb / hero_asuna.glb（CC BY-SA 4.0，只引用、不复制）。
+//     模型自带骨架（Pelvis / Spine / ArmL / ThighL …）但没有动作 → 走路、站着呼吸都是这里用程序摆骨头。
+//   · 步行时镜头从「眼睛」改成跟在角色身后（第三人称）：镜头往后拉 3.4 m、略偏右肩；后面有墙就拉近，不穿墙。
+//     进屋（亚丝娜家）、飞行时照旧用第一人称，角色藏起来。
+//   · 换角色：右边两个头像按钮，或按 1 / 2；换的时候新角色从原地冒出来。
+// ?hero=0 关掉（照旧第一人称）；自动检查（无头浏览器）默认关，要测角色加 ?hero=1。
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const BASE = new URL('../../shared/models/', import.meta.url).href;
+const WHO = [
+  { id: 'kirito', name: '桐人', en: 'Kirito', file: 'players/hero_kirito.glb', pic: 'previews/hero_kirito.webp', h: 1.72, stride: 1.0 },
+  { id: 'asuna', name: '亞絲娜', en: 'Asuna', file: 'players/hero_asuna.glb', pic: 'previews/hero_asuna.webp', h: 1.64, stride: 0.92 },
+  // 有纪：ALO 篇（Mother's Rosario）的角色，不在 SAO 时期的时间线里；2026-12-20 用户「那有纪也加上」，当成彩蛋角色
+  { id: 'yuuki', name: '有紀', en: 'Yuuki', file: 'players/hero_yuuki.glb', pic: 'previews/hero_yuuki.webp', h: 1.56, stride: 0.88 },
+];
+const EYE = 1.7, DIST = 3.4, SIDE = 0.45, LOOK_H = 1.5;   // 眼睛高度（跟 map.js 的步行一样）、镜头离角色多远、偏右肩多少、镜头看着角色哪个高度
+
+export function buildHero({ scene, camera, params, lang = 'zh', night = null, moon = [-0.78, 0.6, -0.2] }) {
+  const q = params.get('hero');
+  const enabled = q === '1' || (q !== '0' && !navigator.webdriver);
+  const api = { enabled, ready: Promise.resolve(), place() { return false; }, tick() {}, switchTo() {}, probe: () => ({ enabled: false }), get shown() { return false; } };
+  if (!enabled) return api;
+
+  const root = new THREE.Group(); root.name = 'hero'; root.visible = false; scene.add(root);
+  // 脚下的小圆影（太阳的阴影图只在需要时重画，会动的人投不出真影子）
+  const blob = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x0b1020, transparent: true, opacity: 0.32, depthWrite: false }));
+  blob.position.y = 0.03; blob.layers.set(1); blob.renderOrder = 2; root.add(blob);
+  const heroes = [];
+  // 镜头离角色太近（背贴着墙）时角色淡掉：uHF＝画几成（点阵），0＝不画
+  // 夜里的灯照得到人（night＝map.js 的 addNightGround，跟路人、房子同一套）：黑衣服先提亮一点再照；再加一圈淡淡的月光边
+  const MOON = { value: new THREE.Vector3(...moon).normalize() }, ALB = '(diffuseColor.rgb * clamp(0.026 / max(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.004), 1.0, 2.2))';
+  const lit = (sh) => {
+    if (!night) return; sh.uniforms.uHMoon = MOON;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + String.fromCharCode(10) + 'varying vec3 vHW;').replace('#include <project_vertex>', '#include <project_vertex>' + String.fromCharCode(10) + 'vHW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + String.fromCharCode(10) + 'varying vec3 vHW; uniform vec3 uHMoon;');
+    night(sh, 'vHW', '1.0', ALB, 0.35);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', ['if (uNGOn > 0.001) { vec3 hN = inverseTransformDirection(normal, viewMatrix), hV = normalize(vViewPosition); float hF = pow(1.0 - saturate(dot(normal, hV)), 3.0), hM = smoothstep(-0.35, 0.75, dot(hN, uHMoon));',
+      '  outgoingLight += uNGOn * (vec3(0.17, 0.26, 0.52) * hF * (0.25 + 0.75 * hM) * 0.42 + ' + ALB + ' * vec3(0.20, 0.27, 0.46) * 0.4 * (0.35 + 0.65 * (0.5 + 0.5 * hN.y))); }', '#include <opaque_fragment>'].join(String.fromCharCode(10)));
+  };
+  const HF = { value: 1 }, fadeMat = (m) => { m.customProgramCacheKey = () => 'hero-3' + (night ? 'n' : ''); m.onBeforeCompile = (sh) => { lit(sh); sh.uniforms.uHF = HF; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + String.fromCharCode(10) + 'uniform float uHF;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + String.fromCharCode(10) + 'if (uHF < 0.999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= uHF) discard;'); }; };
+  let sideK = 1;   // 镜头偏右肩几成（右肩那点碰到墙就往身体中间收）
+  let cur = 0, heading = 0, phase = 0, amp = 0, lastYaw = null, lastX = null, lastZ = null, popT = 1, shown = false, idleT = 0, camD = DIST;
+
+  const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
+  // 摆一根骨头：R＝「在角色自己的前后左右上下」里要转的量（角色朝 +Z、左手在 +X）。换算回骨头自己的座标再乘上去
+  const pose = (b, R) => { if (b) b.bone.quaternion.copy(b.rest).multiply(qc.copy(b.wInv).multiply(R).multiply(b.w)); };
+  const rx = (a) => qa.setFromAxisAngle(X, a), ry = (a) => qa.setFromAxisAngle(Y, a), rz = (a) => qa.setFromAxisAngle(Z, a);
+
+  function setup(gltf, who) {
+    const model = gltf.scene;
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(model), size = box.getSize(new THREE.Vector3());
+    const s = who.h / Math.max(0.01, size.y);
+    model.scale.setScalar(s); model.position.set(-(box.min.x + box.max.x) / 2 * s, -box.min.y * s, -(box.min.z + box.max.z) / 2 * s);
+    const holder = new THREE.Group(); holder.add(model); holder.visible = false; root.add(holder);
+    model.traverse((n) => {
+      if (!n.isMesh) return;
+      n.frustumCulled = false; n.layers.set(1);   // 第 1 层：湖面倒影里不画
+      const ms = Array.isArray(n.material) ? n.material : [n.material];
+      for (const m of ms) { if (m.map) m.map.colorSpace = THREE.SRGBColorSpace; m.envMapIntensity = 1.0; m.roughness = Math.max(0.6, m.roughness ?? 0.8); m.metalness = Math.min(0.1, m.metalness ?? 0); fadeMat(m); }
+    });
+    holder.updateMatrixWorld(true);
+    // 每根骨头记下：站直时自己的朝向 rest、站直时在角色座标里的朝向 w
+    const B = {}, hq = holder.getWorldQuaternion(new THREE.Quaternion()).invert(), hInv = holder.matrixWorld.clone().invert();
+    model.traverse((n) => {
+      if (!n.isBone) return;
+      const w = n.getWorldQuaternion(new THREE.Quaternion()).premultiply(hq);
+      B[n.name] = { bone: n, rest: n.quaternion.clone(), w, wInv: w.clone().invert(), p: n.getWorldPosition(new THREE.Vector3()), m0: hInv.clone().multiply(n.matrixWorld) };   // m0＝站直时这根骨头在角色座标里的位置和朝向（挂剑用）
+    });
+    // 手臂：量一下现在离「水平」垂下多少（T 字站姿是 0、A 字站姿约 45 度），算出还要往下放多少才贴近身体
+    const drop = (arm, hand) => {
+      if (!B[arm] || !B[hand]) return { side: 1, ang: 1.2 };
+      const d = B[hand].p.clone().sub(B[arm].p);
+      return { side: Math.sign(d.x) || 1, ang: 1.33 - Math.atan2(-d.y, Math.abs(d.x)) };
+    };
+    return { who, holder, B, armL: drop('ArmL', 'HandL'), armR: drop('ArmR', 'HandR'), pelvisY: B.Pelvis ? B.Pelvis.bone.position.y : 0 };
+  }
+
+  // 每一帧摆姿势：a＝走路的幅度 0~1（跑步更大），ph＝迈步的相位，t＝时间（站着时呼吸用）
+  function animate(H, a, ph, t, run) {
+    const B = H.B, sw = Math.sin(ph), cw = Math.cos(ph), k = run ? 1.25 : 1;
+    const br = Math.sin(t * 1.6) * (1 - a);   // 呼吸
+    const leg = 0.62 * a * k, knee = 0.95 * a * k, arm = (run ? 0.95 : 0.5) * a;
+    pose(B.ThighL, rx(-sw * leg)); pose(B.ThighR, rx(sw * leg));
+    pose(B.CalfL, rx(knee * Math.max(0, -cw) + 0.04 * a)); pose(B.CalfR, rx(knee * Math.max(0, cw) + 0.04 * a));
+    pose(B.FootL, rx(-0.25 * a * Math.max(0, sw))); pose(B.FootR, rx(-0.25 * a * Math.max(0, -sw)));
+    // 手臂：先放下来贴近身体，再前后摆（跟同一边的腿相反）；跑步时手肘弯得多
+    const el = (run ? 1.1 : 0.22) * a + 0.12;
+    qb.copy(rz(-H.armL.side * (H.armL.ang + 0.02 * br))); pose(B.ArmL, qa.setFromAxisAngle(X, sw * arm).multiply(qb));
+    qb.copy(rz(-H.armR.side * (H.armR.ang + 0.02 * br))); pose(B.ArmR, qa.setFromAxisAngle(X, -sw * arm).multiply(qb));
+    pose(B.ForearmL, ry(-H.armL.side * (el + 0.25 * a * Math.max(0, sw)))); pose(B.ForearmR, ry(-H.armR.side * (el + 0.25 * a * Math.max(0, -sw))));
+    // 身体：走路时腰跟肩反着扭一点、往前倾一点；站着时胸口随呼吸起伏
+    pose(B.Pelvis, ry(sw * 0.07 * a)); pose(B.Spine, qa.setFromAxisAngle(Y, -sw * 0.1 * a).multiply(qb.setFromAxisAngle(X, (run ? 0.16 : 0.05) * a)));
+    pose(B.Chest, rx(0.012 * br)); pose(B.Head, qa.setFromAxisAngle(X, -(run ? 0.1 : 0.03) * a + 0.01 * br).multiply(qb.setFromAxisAngle(Y, sw * 0.03 * a)));
+    if (B.Pelvis) B.Pelvis.bone.position.y = H.pelvisY + (Math.abs(cw) * 0.035 * a - 0.02 * a) / (H.holder.children[0].scale.y || 1);   // 走路时身体上下颠
+    // 大衣下摆、头发：腿往前迈时前摆跟着掀一点，后摆和头发往后飘
+    for (const sfx of ['L', 'R']) {
+      const s = sfx === 'L' ? -sw : sw;
+      pose(B['Front1' + sfx], rx(Math.min(0, s) * leg * 0.75)); pose(B['Back1' + sfx], rx(Math.max(0, s) * leg * 0.4 + 0.1 * a * k));
+      pose(B['Back2' + sfx], rx(0.12 * a * k)); pose(B['Side1' + sfx], rx(0.05 * a));
+    }
+    for (const n of ['ManeC1', 'ManeL1', 'ManeR1']) pose(B[n], rx(0.1 * a * k + 0.015 * br));
+    for (const n of ['ManeC2', 'ManeL2', 'ManeR2', 'LockL2', 'LockR2']) pose(B[n], rx(0.12 * a * k + 0.02 * Math.sin(t * 2.1 + 1)));
+  }
+
+  // ---------- 头像按钮（学鸣潮：右边一列，点一下或按数字键换人）----------
+  const css = document.createElement('style');
+  css.textContent = `
+    #heroBar { position: fixed; right: 18px; top: 50%; transform: translateY(-50%); display: none; flex-direction: column; gap: 12px; z-index: 6; }
+    #heroBar button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; flex-direction: row-reverse; opacity: 0.72; transition: opacity .15s, transform .15s; }
+    #heroBar button .pic { width: 54px; height: 54px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); background-color: #6b7078; background-size: 640%; background-position: 50% 9.5%; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+    #heroBar button .tag { font: 600 13px/1.2 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.8); text-align: right; }
+    #heroBar button .tag b { display: inline-block; min-width: 18px; padding: 1px 5px; margin-left: 6px; border-radius: 5px; background: rgba(20,30,50,.6); border: 1px solid rgba(255,255,255,.35); font-weight: 600; text-align: center; }
+    #heroBar button.on { opacity: 1; transform: scale(1.08); }
+    #heroBar button.on .pic { border-color: #ffd36b; box-shadow: 0 0 0 3px rgba(255,211,107,.35), 0 2px 12px rgba(0,0,0,.4); }
+    body.touch #heroBar { top: 34%; right: 10px; }
+    body.touch #heroBar button .pic { width: 46px; height: 46px; }
+  `;
+  document.head.appendChild(css);
+  const bar = document.createElement('div'); bar.id = 'heroBar';
+  WHO.forEach((w, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', lang === 'en' ? w.en : w.name);
+    b.innerHTML = `<span class="pic" style="background-image:url('${BASE + w.pic}')"></span><span class="tag">${lang === 'en' ? w.en : w.name}<b>${i + 1}</b></span>`;
+    b.addEventListener('click', (e) => { e.stopPropagation(); switchTo(i); });
+    b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    bar.appendChild(b);
+  });
+  document.body.appendChild(bar);
+  const paint = () => [...bar.children].forEach((b, i) => b.classList.toggle('on', i === cur));
+
+  function switchTo(i) {
+    if (i === cur || !heroes[i]) return;
+    cur = i; popT = 0; paint();
+    heroes.forEach((H, k) => { if (H) H.holder.visible = k === cur; });
+  }
+  // 1 / 2 / 3 换角色（抢在 map.js 的「数字键去地点」前面：步行中这几个键归换角色，剩下的数字照旧去地点）
+  addEventListener('keydown', (e) => {
+    if (!shown || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest && e.target.closest('input, select, textarea, dialog')) return;
+    if (/^[1-9]$/.test(e.key) && Number(e.key) <= WHO.length) { switchTo(Number(e.key) - 1); e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
+
+  // ---------- 配剑（收在鞘里）----------
+  // 武器用共用的 weapons/arms.glb：剑的握把在原点、剑身朝 +Y；剑鞘的鞘口在原点、鞘身朝 -Y；单位就是米。
+  // 把「鞘 + 倒插进去的剑」拼成一组，再挂到骨头上：where＝这一组在角色座标里（角色朝 +Z、左手在 +X）要摆的位置和角度
+  const ARMS = {
+    kirito: { sword: 'Sword_K', sheath: 'Scabbard_K', bone: 'Chest', at: (h) => [-0.13, 0.835 * h, -0.135], rot: [0, 0, 0.44] },      // 斜背在背上：剑柄在右肩上面，鞘尖指向左腰
+    asuna: { sword: 'Sword_A', sheath: 'Scabbard_A', bone: 'Pelvis', at: (h) => [0.17, 0.575 * h, 0.04], rot: [1.05, 0, 0.08] },      // 挂在左腰：剑柄朝前、略往上，鞘尖朝后下（太竖的话鞘尖会拖到地上）
+    yuuki: { file: 'weapons/arms_yuuki.glb', guard: 0.115, sword: 'Sword_Y', sheath: 'Scabbard_Y', bone: 'Pelvis', at: (h) => [0.165, 0.6 * h, 0.03], rot: [1.2, 0, 0.08] },   // 挂在左腰，跟亚丝娜一样
+  };
+  function attachArms(H, arms) {
+    const A = ARMS[H.who.id], b = A && H.B[A.bone];
+    const sw = arms.getObjectByName(A.sword), sh = arms.getObjectByName(A.sheath);
+    if (!b || !sw || !sh) return;
+    const set = new THREE.Group(); set.name = 'arms-' + H.who.id;
+    const sheath = sh.clone(), sword = sw.clone();
+    sword.rotation.z = Math.PI; sword.position.y = A.guard || 0.072;   // 剑倒过来插进鞘里：护手（离握把 0.072 m）卡在鞘口
+    set.add(sheath, sword);
+    set.traverse((n) => { if (n.isMesh) { fadeMat(n.material); n.layers.set(1); n.frustumCulled = false; if (n.material.map) n.material.map.colorSpace = THREE.SRGBColorSpace; } });
+    // 这一组想摆在角色座标的 D；骨头站直时在角色座标是 m0 → 挂在骨头底下要用 m0 的逆 × D（骨头动了剑就跟着动）
+    const D = new THREE.Matrix4().compose(new THREE.Vector3(...A.at(H.who.h)), new THREE.Quaternion().setFromEuler(new THREE.Euler(...A.rot, 'ZXY')), new THREE.Vector3(1, 1, 1));
+    b.m0.clone().invert().multiply(D).decompose(set.position, set.quaternion, set.scale);
+    b.bone.add(set); H.arms = set;
+  }
+  const loader = new GLTFLoader();
+  api.ready = Promise.all(WHO.map((w, i) => loader.loadAsync(BASE + w.file).then((g) => { heroes[i] = setup(g, w); }, (err) => { console.warn('角色载不到：' + w.file, err && err.message); })))
+    .then(() => { if (!heroes[cur]) cur = heroes.findIndex(Boolean); if (cur >= 0) heroes[cur].holder.visible = true; paint(); })
+    .then(() => Promise.all(['weapons/arms.glb', ...new Set(Object.values(ARMS).map((a) => a.file).filter(Boolean))].map((f) => loader.loadAsync(BASE + f).then((g) => {
+      for (const H of heroes) if (H && !H.arms && (ARMS[H.who.id].file || 'weapons/arms.glb') === f) attachArms(H, g.scene);
+    }, (err) => { console.warn('武器载不到：' + f, err && err.message); }))));
+
+  const fwd = new THREE.Vector3(), tgt = new THREE.Vector3();
+  // 步行每走一步之后调：摆角色、把镜头拉到身后。回 true＝镜头已经摆好（第三人称）；回 false＝这次用第一人称（进屋、飞行、还没载好）
+  api.place = ({ x, y, z, yaw, pitch, third, run, dt, clearOf, groundAt }) => {
+    const H = heroes[cur];
+    shown = !!(H && third); root.visible = shown; bar.style.display = shown ? 'flex' : 'none';
+    if (!shown) { lastX = null; return false; }
+    // 走了多远 → 迈步的相位；朝走的方向转身
+    const dX = lastX === null ? 0 : x - lastX, dZ = lastX === null ? 0 : z - lastZ, moved = Math.hypot(dX, dZ);
+    if (lastX !== null && moved > 20) { lastX = x; lastZ = z; }   // 快速移动：不算走路
+    else if (moved > 1e-4 && dt > 0) {
+      const want = Math.atan2(x - lastX, z - lastZ);
+      let d = want - heading; d = Math.atan2(Math.sin(d), Math.cos(d));
+      heading += d * Math.min(1, dt * 12);
+      phase += moved / (0.62 * H.who.stride) * (run ? 0.62 : 1);
+    }
+    const speed = dt > 0 ? moved / dt : 0;
+    amp += ((speed > 0.3 ? 1 : 0) - amp) * Math.min(1, (dt || 0.016) * 9);
+    if (lastX === null) heading = yaw + Math.PI;   // 刚出现：背对镜头
+    lastX = x; lastZ = z; idleT += dt || 0;
+    popT = Math.min(1, popT + (dt || 0.016) * 5);
+    const e = 1 - Math.pow(1 - popT, 3);
+    root.position.set(x, y, z); H.holder.rotation.y = heading; H.holder.scale.setScalar(0.86 + 0.14 * e);
+    animate(H, amp, phase, idleT, run && speed > 9);
+    // 镜头：看着角色胸口上面一点，从身后偏右肩的地方看过去；一路往后试，碰到墙或钻进地面就停在前面
+    fwd.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+    // 右肩那一点碰到墙（离墙不到 30 厘米）：往身体中间收，最多收到正中间（人自己站的地方一定不碰墙）。以前不管，镜头会站在墙的背面，旁边那面墙整片看穿（2026-12-23 检查）
+    const sideAt = (yw, ox, oz) => { for (let k = 1; k > 0.01; k -= 0.2) if (clearOf(x + ox + Math.cos(yw) * SIDE * k, z + oz - Math.sin(yw) * SIDE * k)) return k; return 0; };
+    const D_ = Math.max(0.001, Math.min(0.1, dt || 0.016));   // 一帧多久：夹在 1～100 毫秒（时钟往回跳时不夹的话会算出空的座标，整个画面变黑）
+    { const w = sideAt(yaw, 0, 0), q = D_; sideK += w < sideK ? -Math.min(sideK - w, q * 9) : (w - sideK) * (1 - Math.exp(-q * 5)); if (!clearOf(x + Math.cos(yaw) * SIDE * sideK, z - Math.sin(yaw) * SIDE * sideK)) sideK = w; }
+    const sx = Math.cos(yaw) * SIDE * sideK, sz = -Math.sin(yaw) * SIDE * sideK;
+    tgt.set(x + sx, y + LOOK_H, z + sz);
+    // 从胸口往镜头那边最远能退几米（yw 朝哪看、(ox, oz) 人挪了多少、gnd 要不要管地面）
+    const reach = (yw, ox, oz, gnd) => {
+      const cp = Math.cos(pitch), fx = -Math.sin(yw) * cp, fy = Math.sin(pitch), fz = -Math.cos(yw) * cp, kS = ox || oz || yw !== yaw ? Math.min(sideK, sideAt(yw, ox, oz)) : sideK, bx = x + ox + Math.cos(yw) * SIDE * kS, bz = z + oz - Math.sin(yw) * SIDE * kS;
+      const hitAt = (d) => { const px = bx - fx * d, pz = bz - fz * d; return !clearOf(px, pz) || (gnd && tgt.y - fy * d < groundAt(px, pz) + 0.25); };
+      let ok = 0.1, hit = 0; for (let d = 0.2; d <= DIST + 1e-3; d += 0.2) { if (hitAt(d)) { hit = d; break; } ok = d; }
+      if (hit) for (let k = 0; k < 5; k++) { const m = (ok + hit) / 2; if (hitAt(m)) hit = m; else ok = m; }   // 再对半找 5 次，准到 1 厘米以内（2026-12-23：以前一格 0.2 米，贴着斜墙走镜头一跳一跳）
+      return ok;
+    };
+    let ok = reach(yaw, 0, 0, true);
+    // 照现在转头、走路的快慢，0.05 / 0.1 秒以后会不会碰到墙：会的话现在就开始拉近（2026-12-23 检查：转很快时来不及拉，镜头会钻进房子里几帧）
+    const wy = lastYaw === null || !dt ? 0 : Math.max(-12, Math.min(12, Math.atan2(Math.sin(yaw - lastYaw), Math.cos(yaw - lastYaw)) / dt)); lastYaw = yaw;
+    if (dt > 0 && (Math.abs(wy) > 0.3 || speed > 0.3) && moved < 5) for (const q of [0.05, 0.1]) ok = Math.min(ok, reach(yaw + wy * q, (dX / dt) * q, (dZ / dt) * q, false));
+    if (!(camD >= 0)) camD = DIST; camD += ok < camD ? -Math.min((camD - ok) * (1 - Math.exp(-D_ * 20)), 28 * D_) : (ok - camD) * (1 - Math.exp(-D_ * 5));   // 被挡住约 0.15 秒拉近、一秒最多 28 米（以前一帧拉到底，整个画面跳一下），放开了慢慢拉远
+    camera.position.set(tgt.x - fwd.x * camD, tgt.y - fwd.y * camD, tgt.z - fwd.z * camD);
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    { const q = Math.min(1, Math.max(0, (camD - 0.45) / 0.6)); HF.value = q * q * (3 - 2 * q); }   // 1 米以内慢慢淡、45 厘米以内不画（不然整个画面都是后脑勺）
+    return true;
+  };
+  // 每帧调：不在步行了就把角色和头像收起来
+  api.tick = (walking) => { if (!walking && shown) { shown = false; root.visible = false; bar.style.display = 'none'; lastX = null; } };
+  api.switchTo = switchTo;
+  api.probe = () => ({ enabled: true, loaded: heroes.filter(Boolean).length, armed: heroes.filter((H) => H && H.arms).length, cur: WHO[cur] && WHO[cur].id, shown, heading, amp: +amp.toFixed(2), camD: +camD.toFixed(2), bones: heroes[cur] ? Object.keys(heroes[cur].B).length : 0 });
+  Object.defineProperty(api, 'shown', { get: () => shown });
+  Object.defineProperty(api, 'at', { get: () => (shown ? root.position : null) });   // 角色现在站在哪（脚底）；没显示＝null
+  return api;
+}

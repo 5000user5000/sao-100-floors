@@ -40,7 +40,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;
 .hp-wrap{margin-top:5px;width:280px;height:16px;padding:2px;
   background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.7));
   clip-path:polygon(6px 0,100% 0,calc(100% - 14px) 100%,58% 100%,52% 72%,0 72%)}
-#hp-bar{height:100%;width:100%;
+#hp-bar{height:100%;width:100%;transition:width .35s ease;
   background:linear-gradient(90deg,#a7f3d0,#34d399 55%,#16a34a);
   clip-path:polygon(6px 0,100% 0,calc(100% - 14px) 100%,58% 100%,52% 72%,0 72%)}
 .hp-num{display:flex;justify-content:flex-end;gap:10px;align-items:baseline;margin-top:3px;
@@ -407,3 +407,245 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;
 #teleport-panel .choices button{text-align:left}
 #teleport-panel .choices button small{display:block;font-weight:400;opacity:.72;margin-top:2px}
 #teleport-panel{max-height:82vh;overflow-y:auto}
+
+/* 存檔管理（選單設定頁） */
+.save-box{border:1px solid rgba(82,100,119,.3);border-left:3px solid var(--amber);
+  background:rgba(253,251,244,.55);padding:10px 12px;margin-bottom:6px}
+#save-status{font-size:13px;line-height:1.7;color:var(--ink);margin-bottom:8px;word-break:break-word}
+#save-status .bad{color:#b03a2e;font-weight:700}
+.save-actions button.danger{color:#8c2b1f}
+.save-actions button.danger:hover{background:#f6c9bf}
+.save-actions button:disabled{opacity:.45;cursor:not-allowed}
+
+/* ---------- 第三輪 UI 優化（2026-12-25）：觸控目標≥44px／對比／面板動畫／安全區 ----------
+   手機 390×844 逐面板截圖驗收（screenshots-ui2/）；未動地板/NPC/3D。 */
+:root{--mute:#43566b;--amber-label:#7c4a03;--amber-deep:#9a4a08}
+button,select,input,label{-webkit-tap-highlight-color:transparent}
+button,select{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:focus-visible,select:focus-visible,input:focus-visible,.minimap-wrap:focus-visible{
+  outline:none;box-shadow:inset 0 0 0 2.5px var(--amber-deep)}
+.minimap-wrap:focus-visible{border-radius:50%}
+
+/* 面板遮罩＋關閉動畫（.closing 僅視覺，.open 即時移除） */
+#panel-scrim{position:fixed;inset:0;z-index:19;background:rgba(8,14,22,.44);
+  opacity:0;transition:opacity .18s ease;cursor:pointer;pointer-events:none}
+#panel-scrim.show{opacity:1;pointer-events:auto}
+.panel.closing,.overlay-panel.closing{display:block;pointer-events:none;
+  animation:panel-out .16s ease-in forwards}
+.overlay-panel.closing{display:flex}
+@keyframes panel-out{to{opacity:0;transform:translateX(-50%) translateY(10px) scale(.98)}}
+#board-panel.closing{animation:panel-out-xy .16s ease-in forwards}
+@keyframes panel-out-xy{to{opacity:0;transform:translate(-50%,-50%) translateY(10px) scale(.98)}}
+#menu-panel.closing,#map-panel.closing{animation:overlay-out .16s ease-in forwards}
+@keyframes overlay-out{to{opacity:0;transform:translateY(-8px) scale(.985)}}
+.panel,.overlay-panel{overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:rgba(180,83,9,.55) transparent}
+.panel::-webkit-scrollbar,.overlay-panel ::-webkit-scrollbar{width:6px}
+.panel::-webkit-scrollbar-thumb,.overlay-panel ::-webkit-scrollbar-thumb{
+  background:rgba(180,83,9,.5);border-radius:99px}
+.panel{width:min(680px,calc(100vw - var(--sal) - var(--sar) - 20px));
+  max-height:calc(100dvh - var(--sat) - var(--sab) - 36px)}
+.panel h2,.overlay-panel h2{padding-right:52px}
+.panel .role{font-size:11.5px}
+.panel .line{font-size:16px;line-height:1.85}
+.panel .choices button{min-height:52px;font-size:15px;line-height:1.5}
+.panel .close-x,.overlay-panel .close-x{width:46px;height:46px;font-size:16px;flex:none}
+.panel .close-x{top:10px;right:12px}
+.side-label{font-size:11.5px}
+
+/* equip-btn（裝備/買素材/訂製/強化/修理）：原無樣式，補齊觸控目標與回饋 */
+.equip-btn{font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;color:var(--ink);
+  background:rgba(222,230,236,.75);border:none;border-left:3px solid var(--amber);
+  clip-path:var(--cut-sm);min-height:46px;padding:9px 15px;white-space:nowrap;
+  transition:background .15s,transform .065s}
+.equip-btn:hover{background:#ffe4b3}
+.equip-btn:active{transform:scale(.957)}
+.equip-btn:disabled{opacity:.45;cursor:not-allowed}
+.q-head{flex-wrap:wrap}
+.item-row>div,.quest-row{min-width:0}
+.item-row>div:not(.item-ico){flex:1;min-width:0}
+.quest-row p,.item-row p{font-size:13px;line-height:1.75}
+.kv{min-height:46px;flex-wrap:wrap}
+.seg button{min-height:48px;font-size:14px}
+.help-table{font-size:13.5px}
+.help-table th,.help-table td{padding-top:9px;padding-bottom:9px}
+
+/* 告示板：slider/checkbox 觸控目標 */
+#board-panel{width:min(860px,calc(100vw - var(--sal) - var(--sar) - 16px));
+  max-height:calc(100dvh - var(--sat) - var(--sab) - 24px)}
+#board-panel input[type=range]{height:46px;margin:0;cursor:pointer}
+#board-panel input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:99px;
+  background:rgba(37,50,65,.22)}
+#board-panel input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;
+  margin-top:-10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9bd,#efa633 72%);
+  border:2px solid #fff;box-shadow:0 2px 8px rgba(10,16,26,.35)}
+#board-panel input[type=range]::-moz-range-track{height:8px;border-radius:99px;background:rgba(37,50,65,.22)}
+#board-panel input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;
+  background:#efa633;border:2px solid #fff}
+#board-panel input[type=range]:disabled{opacity:.4}
+#board-panel .restrow{min-height:44px;cursor:pointer;font-size:12.5px}
+#board-panel input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:#b45309;cursor:pointer}
+#board-panel .meta,#board-panel .note{font-size:11.5px;line-height:1.6}
+#board-log{font-size:13.5px}
+#board-panel .killval{white-space:nowrap}
+#board-panel .choices{position:sticky;bottom:-22px;z-index:2;margin:14px -6px 0;padding:10px 6px 4px;
+  background:linear-gradient(180deg,rgba(246,249,252,0),#eef3f7 34%)}
+
+/* 傳送/鍛造 */
+#teleport-panel .choices button{min-height:58px}
+#teleport-panel .choices button small{font-size:12.5px;color:var(--mute);opacity:1}
+#forge-panel{width:min(720px,calc(100vw - var(--sal) - var(--sar) - 20px))}
+
+/* HUD 對比與字級 */
+.nameplate{background:linear-gradient(135deg,rgba(248,250,254,.72),rgba(196,210,224,.58))}
+.chip,#route{background:linear-gradient(135deg,rgba(248,250,254,.68),rgba(196,210,224,.52))}
+#clock{font-size:16px}
+#route{font-size:12.5px}
+#zone-state{font-size:11.5px}
+.hp-num{font-size:12px}
+#hp-bar.low{background:linear-gradient(90deg,#fecaca,#f87171 55%,#dc2626);
+  animation:hp-low-pulse 1s ease-in-out infinite alternate}
+@keyframes hp-low-pulse{from{filter:brightness(1)}to{filter:brightness(1.28)}}
+.minimap-legend{font-size:10.5px;background:rgba(16,26,40,.66);padding:3px 10px}
+#objective{font-size:13.5px}
+#objective .obj-label{font-size:10.5px}
+#status-line{font-size:12px;background:rgba(16,26,40,.66);padding:6px 12px}
+#controls-help{font-size:12px;background:rgba(16,26,40,.6)}
+#prompt{font-size:15.5px;padding:10px 24px;max-width:calc(100vw - var(--sal) - var(--sar) - 24px);
+  white-space:normal;text-align:center;line-height:1.5}
+#toast{font-size:15.5px;max-width:calc(100vw - var(--sal) - var(--sar) - 24px)}
+#zone-banner{z-index:18}
+#toolbar button,#toolbar select{min-height:44px;font-size:13.5px;padding:10px 15px}
+#toolbar select{cursor:pointer}
+#start-overlay{padding:calc(20px + var(--sat)) calc(20px + var(--sar)) calc(20px + var(--sab)) calc(20px + var(--sal))}
+#start-overlay .desc{font-size:15px}
+#start-overlay .fine{font-size:12.5px;color:#b9c9d1}
+#start-overlay .fine a{display:inline-block;padding:6px 4px}
+#link-start-btn{min-height:58px}
+#weapon-btn,#jump-btn{width:60px;height:60px;transition:background .15s,color .15s,transform .065s}
+#attack-btn{transition:background .15s,transform .065s}
+.map-zone{min-height:46px}
+.map-legend{font-size:13px;line-height:1.95}
+.map-note{font-size:12.5px}
+#save-status{font-size:13.5px}
+
+/* 手機佈局（≤640px，390×844 驗收）：工具列貼底全寬、提示避開觸控簇、面板近全螢幕 */
+@media (max-width:640px){
+  #hud-topleft{top:calc(10px + var(--sat));left:calc(10px + var(--sal))}
+  .hp-wrap{width:148px}
+  .hp-num{font-size:11px;letter-spacing:0;gap:6px}
+  .hp-num .lv{font-size:12px}
+  #player-name{font-size:13.5px}
+  #hud-topright{top:calc(10px + var(--sat));right:calc(10px + var(--sar));gap:5px}
+  .chip,#route{padding:3px 10px}
+  #clock{font-size:14px}
+  #route{font-size:11.5px;max-width:54vw;text-align:right;line-height:1.35}
+  #zone-state{font-size:10.5px}
+  .minimap-wrap{width:86px;height:86px;margin-top:5px}
+  .minimap-legend{display:none}
+  #objective{top:calc(98px + var(--sat));left:calc(10px + var(--sal));
+    width:min(224px,calc(100vw - 128px));font-size:12.5px;padding:8px 13px 10px}
+  #toolbar{top:auto;left:calc(8px + var(--sal));right:calc(8px + var(--sar));
+    bottom:calc(8px + var(--sab));transform:none;max-width:none;gap:6px;
+    animation:stretch .2s var(--spring)}
+  #toolbar button,#toolbar select{flex:.85;min-height:48px;font-size:12.5px;padding:8px 2px;
+    text-align:center}
+  #toolbar select{flex:1.5}
+  #toolbar #music-btn{flex:1.3}
+  #status-line{left:calc(10px + var(--sal));bottom:calc(216px + var(--sab));max-width:48vw}
+  #prompt{bottom:calc(262px + var(--sab))}
+  #toast{bottom:auto;top:calc(206px + var(--sat))}
+  #joystick{left:calc(18px + var(--sal));bottom:calc(96px + var(--sab))}
+  #interact-btn{right:calc(18px + var(--sar));bottom:calc(196px + var(--sab))}
+  #attack-btn{right:calc(16px + var(--sar));bottom:calc(104px + var(--sab))}
+  #weapon-btn{right:calc(104px + var(--sar));bottom:calc(180px + var(--sab))}
+  #jump-btn{right:calc(104px + var(--sar));bottom:calc(104px + var(--sab))}
+  .panel{bottom:calc(10px + var(--sab));padding:16px 16px 18px;
+    max-height:calc(100dvh - var(--sat) - var(--sab) - 20px)}
+  #board-panel{top:calc(8px + var(--sat));bottom:calc(8px + var(--sab));
+    transform:translateX(-50%);max-height:none;display:none}
+  #board-panel.open{display:block;animation:stretch-x .2s var(--spring)}
+  #board-panel.closing{display:block;animation:panel-out .16s ease-in forwards}
+  #board-panel .zones{grid-template-columns:1fr 1fr;gap:9px}
+  #board-panel .zone{padding:10px 11px}
+  #board-panel .zone h3{font-size:14px}
+  #board-panel label{font-size:11.5px}
+  #board-panel .choices{bottom:-18px}
+  #board-panel .popnum{font-size:23px}
+  #board-panel .choices button{flex:1 1 30%;padding:10px 6px;font-size:13.5px}
+  #menu-panel{top:calc(8px + var(--sat));left:calc(8px + var(--sal));right:calc(8px + var(--sar));
+    width:auto;max-height:calc(100dvh - var(--sat) - var(--sab) - 16px);padding:14px 14px 16px}
+  .menu-body{gap:10px}
+  .menu-tabs{width:66px;gap:6px}
+  .menu-tabs button{min-height:54px;font-size:13px;letter-spacing:.06em;padding:8px 2px}
+  .char-head{padding:10px 12px;gap:11px}
+  .char-head .crest{width:44px;height:44px}
+  .char-name{font-size:17px}
+  .seg button{flex:1 1 auto;padding:9px 10px}
+  .save-actions button{flex:1 1 30%;font-size:13px;padding:9px 4px;white-space:nowrap}
+  #map-panel{inset:calc(8px + var(--sat)) calc(8px + var(--sar)) calc(8px + var(--sab)) calc(8px + var(--sal));
+    padding:13px 14px 14px}
+  #world-map{height:min(50dvh,94vw)}
+  .map-side{flex:1;min-height:0}
+  #zone-banner{min-width:min(540px,92vw);padding:12px 18px 14px}
+  #start-overlay h1{font-size:26px;letter-spacing:.14em}
+  #start-overlay .overline{font-size:10.5px;letter-spacing:.18em;gap:8px}
+}
+@media (prefers-reduced-motion:reduce){
+  #hp-bar.low{animation:none}
+  #panel-scrim{transition:none}
+}
+
+/* ---------- issue #143 回報修復（2026-12-25） ----------
+   S2 context-loss overlay／S3 地圖標籤（canvas 內）／S4 選單淡出 HUD＋輸入回饋 */
+#gl-overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;
+  padding:calc(20px + var(--sat)) calc(20px + var(--sar)) calc(20px + var(--sab)) calc(20px + var(--sal));
+  background:rgba(6,12,20,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#gl-overlay[hidden]{display:none!important}
+.gl-card{max-width:min(520px,94vw);color:var(--ink);background:var(--paper);
+  border-top:2px solid #fff;border-bottom:2px solid #fff;clip-path:var(--cut);
+  box-shadow:inset 0 3px 0 var(--amber);filter:drop-shadow(0 24px 54px rgba(6,12,20,.62));
+  padding:24px 28px 26px;text-align:center}
+.gl-card h2{margin:0 0 10px;font-family:var(--serif);font-size:22px;letter-spacing:.14em}
+.gl-card p{margin:0 0 10px;font-size:14.5px;line-height:1.8;color:var(--mute)}
+#gl-state{font-family:var(--mono);font-size:12.5px;color:var(--amber-deep);font-weight:700}
+#gl-reload-btn{font:inherit;font-size:15px;font-weight:700;letter-spacing:.1em;cursor:pointer;
+  color:var(--ink);background:linear-gradient(120deg,#ffe4b3,#ffd98a);border:none;
+  border-left:3px solid var(--amber);clip-path:var(--cut-sm);min-height:52px;padding:12px 26px;
+  transition:background .15s,transform .065s}
+#gl-reload-btn:hover{background:#ffe4b3}
+#gl-reload-btn:active{transform:scale(.957)}
+
+/* S4：全螢幕 overlay（選單/地圖）開啟時，周邊 HUD 淡出不被壓住邊緣資訊 */
+#hud-topleft,#hud-topright,#objective,#toolbar,#controls-help,#status-line,
+#joystick,#interact-btn,#attack-btn,#weapon-btn,#jump-btn{
+  transition:opacity .18s ease,visibility .18s}
+body.overlay-open #hud-topleft,body.overlay-open #hud-topright,body.overlay-open #objective,
+body.overlay-open #toolbar,body.overlay-open #controls-help,body.overlay-open #status-line,
+body.overlay-open #joystick,body.overlay-open #interact-btn,body.overlay-open #attack-btn,
+body.overlay-open #weapon-btn,body.overlay-open #jump-btn{
+  opacity:0;visibility:hidden;pointer-events:none!important}
+
+/* S4：互動提示距離/範圍外淡提示＋按鍵回饋 chip */
+#prompt .dist{font-family:var(--mono);font-size:12px;color:var(--mute);margin-left:8px;letter-spacing:.04em}
+#prompt.far{background:rgba(246,249,253,.78);border-top-color:rgba(245,166,35,.55);
+  border-bottom-color:rgba(245,166,35,.55);font-size:14px;color:var(--mute)}
+#prompt.shake{animation:prompt-shake .3s ease}
+@keyframes prompt-shake{0%,100%{transform:translateX(-50%)}25%{transform:translateX(calc(-50% - 6px))}
+  75%{transform:translateX(calc(-50% + 6px))}}
+#key-feedback{left:50%;bottom:calc(76px + var(--sab));transform:translateX(-50%) translateY(6px);
+  opacity:0;pointer-events:none;background:rgba(16,26,40,.78);color:#e8eef4;
+  border:1px solid rgba(255,255,255,.4);border-radius:99px;padding:6px 18px;
+  font-size:13px;font-weight:700;letter-spacing:.1em;white-space:nowrap;
+  text-shadow:0 1px 3px rgba(0,0,0,.6);transition:opacity .15s ease,transform .15s ease}
+#key-feedback.show{opacity:1;transform:translateX(-50%)}
+#key-feedback b{color:#ffd98a;font-family:var(--mono)}
+@media (max-width:640px){
+  #key-feedback{bottom:calc(222px + var(--sab));font-size:12.5px}
+  .gl-card{padding:20px 20px 22px}
+}
+@media (prefers-reduced-motion:reduce){
+  #prompt.shake{animation:none}
+  #hud-topleft,#hud-topright,#objective,#toolbar,#controls-help,#status-line,
+  #joystick,#interact-btn,#attack-btn,#weapon-btn,#jump-btn{transition:none}
+}

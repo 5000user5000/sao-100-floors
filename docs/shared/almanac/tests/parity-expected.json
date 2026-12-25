@@ -1,0 +1,31 @@
+{
+  "note": "用 Node 跑 runCases() 算出來的指紋；換計算或題目時用 WRITE_PARITY_EXPECTED=1 重新產生",
+  "node": "v24.22.1",
+  "digest": "1a59c935",
+  "groups": {
+    "season-climate": {
+      "digest": "e623c062",
+      "count": 360
+    },
+    "spells": {
+      "digest": "8b568333",
+      "count": 771
+    },
+    "weather-at": {
+      "digest": "226c9645",
+      "count": 500
+    },
+    "lightning": {
+      "digest": "8e642be1",
+      "count": 45755
+    },
+    "holidays": {
+      "digest": "5401b0fb",
+      "count": 150
+    },
+    "lunar": {
+      "digest": "e610a602",
+      "count": 360
+    }
+  }
+}

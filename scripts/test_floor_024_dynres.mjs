@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { step, enabled, tuning } from '../docs/demos/floor-024/dynres.js';
+import { step, enabled, DEFAULTS as tuning } from '../docs/shared/dynres/dynres.js';
 
 const fresh = () => ({ scale: 1, samples: [], since: 0, calm: null });
 const run = (state, from, to, ms) => { for (let t = from; t <= to; t += 16) step(state, t, ms); return state; };

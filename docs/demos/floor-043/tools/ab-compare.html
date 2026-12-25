@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>新舊版畫面對比</title>
+<style>
+:root { color-scheme: dark; --bg: #14181a; --panel: #1d2326; --line: #333c40; --text: #e8ecec; --soft: #a3afb2;
+  --pass: #7fcf9a; --review: #f0c465; --unsure: #9fb8e8; --fail: #ff8c7a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, "Noto Sans TC", sans-serif;
+  display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
+nav { border-right: 1px solid var(--line); padding: 16px 8px; }
+nav button { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; border: 0; background: none; }
+nav button[aria-current=true] { background: var(--panel); }
+main { padding: 20px; max-width: 1360px; }
+h1 { font-size: 22px; margin: 0; }
+p { margin: 4px 0 16px; color: var(--soft); }
+button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  padding: 8px 12px; cursor: pointer; }
+button:hover { border-color: var(--soft); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--review); outline-offset: 2px; }
+button[aria-pressed=true] { background: var(--text); color: var(--bg); }
+.pass { color: var(--pass); } .review { color: var(--review); } .unsure { color: var(--unsure); } .fail { color: var(--fail); }
+#stage { position: relative; overflow: hidden; background: #000; border-radius: 6px; touch-action: pan-y; cursor: ew-resize; }
+#stage img { display: block; width: 100%; user-select: none; -webkit-user-drag: none; }
+#stage #new { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--cut, 50%)); }
+#edge { position: absolute; top: 0; bottom: 0; left: var(--cut, 50%); width: 2px; background: #fff; pointer-events: none; }
+#stage span { position: absolute; top: 10px; background: #000b; padding: 2px 10px; border-radius: 4px; }
+#stage span:first-of-type { left: 10px; } #stage span:last-of-type { right: 10px; }
+#stage.diff #new, #stage.diff #edge, #stage.diff span { display: none; }
+input[type=range] { width: 100%; margin: 12px 0; accent-color: var(--text); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 20px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+thead th { color: var(--soft); }
+h2 { font-size: 17px; margin: 28px 0 4px; }
+@media (max-width: 760px) { body { display: block; } nav { border: 0; border-bottom: 1px solid var(--line); display: flex; overflow-x: auto; } nav button { width: auto; white-space: nowrap; } }
+</style>
+</head>
+<body>
+<nav aria-label="機位"></nav>
+<main>
+  <h1></h1><p id="about"></p>
+  <div id="stage"><img id="old" alt="舊版畫面"><img id="new" alt="新版畫面"><div id="edge"></div><span>舊版</span><span>新版</span></div>
+  <input type="range" min="0" max="100" value="50" step="0.5" aria-label="新舊分界">
+  <div class="row">
+    <button id="heat" aria-pressed="false">顯示差異</button>
+    <button id="yes" aria-pressed="false">新版可以</button>
+    <button id="no" aria-pressed="false">退回</button>
+    <button id="save">下載核可檔</button><span id="tally" role="status"></span>
+  </div>
+  <h2>檢查結果</h2>
+  <table><tbody id="checks"></tbody></table>
+  <h2>距離目標</h2>
+  <table><thead><tr><th>項目</th><th>舊版</th><th>新版</th><th>目標</th></tr></thead><tbody id="goals"></tbody></table>
+</main>
+<script>
+const report = /*REPORT*/null;
+const label = { pass: '通過', review: '待核可', unsure: '測不準', fail: '擋下' };
+const $ = (s) => document.querySelector(s);
+const stage = $('#stage'), range = $('input');
+const store = 'ab-gate:' + report.demo;
+let verdicts = {}, at = 0;
+try { verdicts = JSON.parse(localStorage.getItem(store)) || {}; } catch { /* Start empty. */ }
+const row = () => report.views[at];
+// A verdict belongs to one exact image. A new render needs a new look.
+const verdict = (r) => (verdicts[r.view]?.image === r.new.image ? verdicts[r.view]?.ok : undefined);
+function cells(tr, list) {
+  for (const [text, cls] of list) {
+    const td = document.createElement('td');
+    td.textContent = text;
+    if (cls) td.className = cls;
+    tr.append(td);
+  }
+  return tr;
+}
+function draw() {
+  const r = row();
+  $('nav').replaceChildren(...report.views.map((v, i) => {
+    const b = document.createElement('button'), s = document.createElement('span');
+    b.append(v.view + ' ' + v.title, s);
+    const ok = verdict(v);
+    s.textContent = ok === true ? '可以' : ok === false ? '退回' : label[v.status];
+    s.className = ok === false ? 'fail' : ok ? 'pass' : v.status;
+    b.setAttribute('aria-current', i === at);
+    b.onclick = () => { at = i; draw(); };
+    return b;
+  }));
+  $('h1').textContent = r.view + ' ' + r.title;
+  $('#about').textContent = '舊版 ' + report.base + '，' + report.size + '，' + (r.new.gpu || '');
+  const heat = stage.classList.contains('diff');
+  $('#old').src = r.view + (heat ? '-diff.png' : '-old.png');
+  $('#new').src = r.view + '-new.png';
+  $('#yes').setAttribute('aria-pressed', verdict(r) === true);
+  $('#no').setAttribute('aria-pressed', verdict(r) === false);
+  $('#checks').replaceChildren(...r.checks.map(([n, s, d]) =>
+    cells(document.createElement('tr'), [[n], [label[s], s], [d]])));
+  const fmt = (v, d) => (v === undefined ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: d }));
+  $('#goals').replaceChildren(...[['GPU 毫秒', 'gpu_ms', 1, 'gpu_ms'], ['載入秒數', 'load_s', 1, 'load_s'],
+    ['繪製次數', 'calls', 0, 'draw_calls'], ['三角形', 'triangles', 0, 'triangles']].map(([n, k, d, g]) => {
+    const goal = report.goals[g];
+    return cells(document.createElement('tr'), [[n], [fmt(r.old[k], d)],
+      [fmt(r.new[k], d), goal && r.new[k] <= goal ? 'pass' : 'review'], [goal ? '≤ ' + fmt(goal, 0) : '—']]);
+  }));
+  const done = report.views.filter((v) => verdict(v) !== undefined).length;
+  $('#tally').textContent = '已看 ' + done + ' / ' + report.views.length;
+}
+function cut(v) { range.value = v; stage.style.setProperty('--cut', v + '%'); }
+range.oninput = () => cut(range.value);
+const drag = (e) => {
+  const b = stage.getBoundingClientRect();
+  cut(Math.max(0, Math.min(100, ((e.clientX - b.left) / b.width) * 100)));
+};
+stage.onpointerdown = (e) => { stage.setPointerCapture(e.pointerId); drag(e); };
+stage.onpointermove = (e) => { if (e.buttons) drag(e); };
+$('#heat').onclick = (e) => { e.target.setAttribute('aria-pressed', stage.classList.toggle('diff')); draw(); };
+const decide = (ok) => () => {
+  verdicts[row().view] = { ok, image: row().new.image };
+  try { localStorage.setItem(store, JSON.stringify(verdicts)); } catch { /* Kept for this visit only. */ }
+  draw();
+};
+$('#yes').onclick = decide(true);
+$('#no').onclick = decide(false);
+$('#save').onclick = () => {
+  const ok = Object.fromEntries(report.views.filter((v) => verdict(v)).map((v) => [v.view, v.new.image]));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(ok, null, 2)], { type: 'application/json' }));
+  a.download = 'approvals.json';
+  a.click();
+};
+draw();
+</script>
+</body>
+</html>

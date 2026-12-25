@@ -75,4 +75,4 @@ human_reviewed: false
 
 採蜜甲蟲在暖風裡沿花帶遷移。短尾鼬成群追著甲蟲鑽進車轍，鐵喙鷂則守在沒有樹蔭的岔口。蜂鳴突然斷掉時，先看地上的翼影，再決定要不要穿越空地。
 
-各區地面、氣候與氣味見 [environment.yaml](./environment.yaml)。五閂樂句、塔內留白和破繭提示見 [audio.md](./audio.md)。
+各區地面、氣候與氣味見 [environment.yaml](./environment.yaml)。五閂樂句、塔內留白和破殼提示見 [audio.md](./audio.md)。

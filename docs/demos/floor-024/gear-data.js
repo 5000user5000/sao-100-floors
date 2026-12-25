@@ -1,3 +1,4 @@
+import { stats } from './combat-edge.js';
 // The equipment of the two workshops: floors/floor-024/items/equipment.md. All numbers are provisional. No DOM and no Three.js here.
 // `code` is the item_id without the prefix (f024_s1); hero is who can wear it ('kirito', 'asuna' or both); slot is weapon, armor or trinket.
 export const prefix = 'f024_';
@@ -59,8 +60,8 @@ export const press = {mats:{wrench:1,link:2,ratchet:1}};
 
 // The load: 2 + STR x 0.06 kg over the three worn places; more than 80% of it shortens the roll.
 export const baseLoad = 2, perStr = .06, heavy = .8, heavyRoll = .95;
-// Strength by level for each hero (system-design: Kirito 10+2n, Asuna 10+n, n = level - 1). The damage formula is relative to Lv.38.
-export const strength = (hero, level) => 10+(hero === 'kirito' ? 2 : 1)*(Math.max(1,level)-1);
+// Strength by level for each hero, from the one STR/AGI formula of combat-edge.js (Kirito 10+2n, Asuna and Yuuki 10+n).
+export const strength = (hero, level) => stats(level,hero).str;
 export const capacity = (hero, level) => Math.round((baseLoad+strength(hero,level)*perStr)*1e4)/1e4;
 export const baseLevel = 38;
 export const mostPieces = 30;

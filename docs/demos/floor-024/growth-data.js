@@ -1,6 +1,6 @@
 // Experience and health by level: systems/CORE_MECHANICS_SPEC.md and floors/floor-024/system-design.md (growth chapter). No DOM and no Three.js here.
 export const start = 38, top = 100, lastHit = 1.15, guardFactor = 3;
-export const perLevel = {str:1,agi:1}; // stored and shown; not used in combat yet (provisional, waits for #315)
+export const perLevel = {str:1,agi:1}; // old save fields only: STR and AGI in play come from stats() in combat-edge.js
 
 export const expToNext = level => Math.round(120*level**1.85);
 export const hpMax = level => Math.round(342+(level-1)*128.356+(level-1)**1.52*5.8);

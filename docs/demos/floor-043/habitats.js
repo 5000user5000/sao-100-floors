@@ -1,3 +1,4 @@
+import { basins } from './relief.js';
 import { limb, spreadRoots, fern } from './understory.js';
 import { spray, green } from './grove.js';
 import {
@@ -20,15 +21,16 @@ import { tower, step, point } from './layout.js';
 
 import { clock } from './field-events.js';
 import { strata } from './frontier.js';
+import { apart } from './apart.js';
 import { noise, time } from './sky.js';
 
 // 每個三角區的形心與塔心等距。水面留空，波峰只在塔基之外生成。
 export const biomes = [
-  ['金 · 斷金礦脈', 'Ore seam', '晶簇崩裂', 'Fracture', 57],
-  ['水 · 斜岸潮湧', 'Tidal surge', '湧潮斷木', 'Surf & flotsam', -2],
-  ['木 · 巨木林隙', 'Canopy break', '折木壓草', 'Windthrow', 14],
-  ['火 · 熔殼裂隙', 'Lava fissure', '熔殼開裂', 'Rupture', 3],
-  ['土 · 風蝕階地', 'Terraces', '階壁坍塌', 'Collapse', 39],
+  ['金 · 斷金礦脈', 'Ore seam', '晶簇崩裂', 'Fracture', basins[0]],
+  ['水 · 斜岸潮湧', 'Tidal surge', '湧潮斷木', 'Surf & flotsam', basins[1]],
+  ['木 · 巨木林隙', 'Canopy break', '折木壓草', 'Windthrow', basins[2]],
+  ['火 · 熔殼裂隙', 'Lava fissure', '熔殼開裂', 'Rupture', basins[3]],
+  ['土 · 風蝕階地', 'Terraces', '階壁坍塌', 'Collapse', basins[4]],
 ];
 export const habitatIds = biomes.map((_, i) => 'W0' + (i + 1));
 export const state = biomes.map(() => ({
@@ -601,6 +603,7 @@ export function habitats(scene) {
         if (i === 1) tide(root, rand, callbacks);
         else if (i === 2) livingGround(root, rand, callbacks);
         else mineral(root, i, rand, callbacks);
+        apart(root);
         sites.set(i, { root, callbacks });
       }
       const site = sites.get(i);

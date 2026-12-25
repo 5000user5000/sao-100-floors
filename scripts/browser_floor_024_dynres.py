@@ -34,7 +34,8 @@ def run(opened):
         page.evaluate("window.__f024slow = 0")
         high = watch(page, 25, "fast")
         # Recovery needs frames under 12 ms; a busy machine without a GPU may never get there, and then the scale rightly stays low.
-        own = page.evaluate(FRAMES)
+        # The scale steps up only after 3 s in which every one-second p90 stays under 12 ms; one quick second is not that.
+        own = max(page.evaluate(FRAMES) for _ in range(4))
         if own < 12:
             assert high > low, (low, high, own)
         else:

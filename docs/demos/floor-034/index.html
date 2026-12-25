@@ -2,7 +2,8 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
 <title>第 34 層・哨站鎮 3D — 競獵之森與獸道哨站</title>
 <!-- ai_assisted: true | ai_role: 人類層主定世界觀、生態狀態機與空間拓撲，AI 協助 3D 實作，待層主逐字審校 | human_curator: @jacky013579 -->
 <!-- WebGL 3D 哨站鎮（第一期：鎮核心）。2D 生態告示板原型保留於 board.html，共用 ecology.js 狀態機。
@@ -22,9 +23,9 @@
   <h1>競獵之森與獸道哨站</h1>
   <p class="desc">踏出轉移門，松脂與獸皮的氣味先撞上來。哨站鎮的告示板上只寫一句話：<br>
   <b>獵場不是無主之地，獵得太狠，整層樓會反過來獵你。</b><br>
-  找獵場監哈洛・芬恩領你的第一張獵照。</p>
+  找獵場監哈洛・芬恩領你的第一張獵照。出城門即五獵區——魔物巡邏、族群指數決定獸群多寡，崩落時獸群會衝向城牆。</p>
   <button id="link-start-btn" type="button">LINK START</button>
-  <div class="fine">WASD 移動・滑鼠拖曳視角・左鍵點擊攻擊・空白鍵跳躍・Shift 疾跑・E 互動（工坊訂製）・F 攻擊・Q 切換武器・M 地圖・Esc 選單・觸控搖桿支援<br>
+  <div class="fine">WASD 移動・滑鼠拖曳視角・左鍵點擊攻擊（武器平時斜背後背，攻擊自動拔劍）・空白鍵跳躍・Shift 疾跑・E 互動・F 攻擊・Q 切換武器・M 地圖・Esc 選單・觸控搖桿支援<br>
   生態狀態機 2D 原型：<a href="./board.html">board.html</a></div>
 </div>
 
@@ -33,8 +34,8 @@
     <div class="crest" aria-hidden="true"><span>34</span></div>
     <div class="np-body">
       <div id="player-name"><span id="player-id">PLAYER</span></div>
-      <div class="hp-wrap"><div id="hp-bar"></div></div>
-      <div class="hp-num"><span>HP 18450 / 18450</span><span class="lv">Lv.48</span></div>
+      <div class="hp-wrap" role="progressbar" aria-label="HP" aria-valuemin="0" aria-valuemax="18450" aria-valuenow="18450" id="hp-progress"><div id="hp-bar"></div></div>
+      <div class="hp-num"><span id="hp-num-text">HP 18450 / 18450</span><span class="lv">Lv.48</span></div>
     </div>
   </div>
 </div>
@@ -42,7 +43,7 @@
   <div class="chip" id="clock">08:00</div>
   <div id="route" class="drive">獸王路線：驅趕（drive）</div>
   <div class="chip town" id="zone-state">安全區・圈內</div>
-  <div class="minimap-wrap">
+  <div class="minimap-wrap" role="button" tabindex="0" aria-label="開啟哨站鎮地圖" aria-haspopup="dialog">
     <span class="minimap-n" aria-hidden="true">N</span>
     <canvas id="minimap" width="264" height="264"></canvas>
   </div>
@@ -57,15 +58,16 @@
     <option value="medium">畫質：均衡</option>
     <option value="low">畫質：流暢</option>
   </select>
-  <button id="music-btn" type="button">♪ 配樂：開</button>
-  <button id="board-btn" type="button">告示板</button>
-  <button id="map-btn" type="button">地圖</button>
-  <button id="menu-btn" type="button">選單</button>
+  <button id="music-btn" type="button" aria-pressed="true">♪ 配樂：開</button>
+  <button id="board-btn" type="button" aria-haspopup="dialog">告示板</button>
+  <button id="map-btn" type="button" aria-haspopup="dialog">地圖</button>
+  <button id="menu-btn" type="button" aria-haspopup="dialog">選單</button>
 </div>
-<div class="hud" id="prompt"></div>
-<div class="hud" id="toast"></div>
+<div class="hud" id="prompt" aria-live="polite"></div>
+<div class="hud" id="key-feedback" aria-hidden="true"></div>
+<div class="hud" id="toast" role="status" aria-live="polite"></div>
 <div class="hud" id="status-line"></div>
-<div class="hud" id="controls-help" hidden>WASD 移動・拖曳視角・左鍵攻擊・空白鍵跳躍・滾輪縮放<br>Shift 疾跑・E 互動・M 地圖・Esc 選單</div>
+<div class="hud" id="controls-help" hidden>WASD 移動・拖曳視角・左鍵攻擊（自動拔劍，約 3 秒收回後背）・空白鍵跳躍<br>Shift 疾跑・E 互動・M 地圖・Esc 選單・出城門進五獵區</div>
 <div id="joystick"><div id="joystick-knob"></div></div>
 <button id="interact-btn" type="button" hidden>互動</button>
 <button id="attack-btn" type="button" hidden>攻擊</button>
@@ -73,7 +75,20 @@
 <button id="jump-btn" type="button" hidden>跳躍</button>
 <div id="teleport-flash" aria-hidden="true"></div>
 
-<section class="panel" id="dialog-panel" aria-live="polite">
+<div id="panel-scrim" hidden aria-hidden="true"></div>
+
+<!-- WebGL context 遺失（issue #143 S2）：顯示可恢復提示，不讓玩家只看到凍結/消失分頁 -->
+<div id="gl-overlay" hidden role="alertdialog" aria-labelledby="gl-title" aria-describedby="gl-desc">
+  <div class="gl-card">
+    <h2 id="gl-title">畫面暫時中斷</h2>
+    <p id="gl-desc">瀏覽器回收了 3D 繪圖資源（WebGL context lost），遊戲進度已嘗試存檔。
+    多數情況會自動恢復；若長時間沒有回來，請重新載入頁面（存檔會自動讀回）。</p>
+    <p id="gl-state">等待瀏覽器恢復中…</p>
+    <button id="gl-reload-btn" type="button">重新載入（讀回存檔）</button>
+  </div>
+</div>
+
+<section class="panel" id="dialog-panel" role="dialog" aria-modal="false" aria-labelledby="dialog-name">
   <button class="close-x" data-close="dialog-panel" type="button" aria-label="關閉">✕</button>
   <h2 id="dialog-name"></h2>
   <div class="role" id="dialog-role"></div>
@@ -81,7 +96,7 @@
   <div class="choices" id="dialog-choices"></div>
 </section>
 
-<section class="panel" id="board-panel" aria-live="polite">
+<section class="panel" id="board-panel" role="dialog" aria-modal="false" aria-label="獵場告示板">
   <button class="close-x" data-close="board-panel" type="button" aria-label="關閉">✕</button>
   <h2>獵場告示板</h2>
   <div class="role">族群指數與獵權歸屬・每小時更新・第 <span id="board-day">0</span> 天</div>
@@ -95,7 +110,7 @@
 </section>
 
 <!-- 傳送選單：轉移門互動開啟，SAO 光學清單 -->
-<section class="panel" id="teleport-panel" aria-live="polite">
+<section class="panel" id="teleport-panel" role="dialog" aria-modal="false" aria-label="轉移門傳送選單">
   <button class="close-x" data-close="teleport-panel" type="button" aria-label="關閉">✕</button>
   <h2>轉移門</h2>
   <div class="role">TELEPORT GATE・第 34 層傳送點</div>
@@ -103,7 +118,7 @@
 </section>
 
 <!-- 圖克工坊：鍛造共用模組 S20 皮革防具訂製 -->
-<section class="panel" id="forge-panel" aria-live="polite">
+<section class="panel" id="forge-panel" role="dialog" aria-modal="false" aria-label="圖克工坊皮革防具訂製">
   <button class="close-x" data-close="forge-panel" type="button" aria-label="關閉">✕</button>
   <h2>圖克工坊・皮革防具訂製</h2>
   <div class="role">TUKE WORKSHOP・鍛造共用模組（S20）</div>
@@ -111,7 +126,7 @@
 </section>
 
 <!-- 全螢幕地圖：Canvas 程序繪製（鎮平面圖／安全區／五區指數／NPC 即時位置） -->
-<section class="overlay-panel" id="map-panel" aria-label="哨站鎮地圖">
+<section class="overlay-panel" id="map-panel" role="dialog" aria-modal="false" aria-label="哨站鎮地圖">
   <div class="map-head">
     <div><h2>哨站鎮地圖</h2><div class="role">FLOOR 034 MAP・安全區與五獵區</div></div>
     <button class="close-x" data-close="map-panel" type="button" aria-label="關閉地圖">✕</button>
@@ -137,23 +152,23 @@
 </section>
 
 <!-- 系統選單：SAO 右手下拉意象，四分頁皆接真實遊戲狀態 -->
-<section class="overlay-panel" id="menu-panel" aria-label="系統選單">
+<section class="overlay-panel" id="menu-panel" role="dialog" aria-modal="false" aria-label="系統選單">
   <div class="menu-head">
     <div><h2>系統選單</h2><div class="role">MENU・第 34 層</div></div>
     <button class="close-x" data-close="menu-panel" type="button" aria-label="關閉選單">✕</button>
   </div>
   <div class="menu-body">
     <nav class="menu-tabs" role="tablist" aria-label="選單分頁">
-      <button type="button" role="tab" data-tab="char" class="active">角色</button>
-      <button type="button" role="tab" data-tab="quest">任務</button>
-      <button type="button" role="tab" data-tab="items">道具</button>
-      <button type="button" role="tab" data-tab="settings">設定</button>
+      <button type="button" role="tab" id="tab-char" data-tab="char" class="active" aria-selected="true" aria-controls="page-char">角色</button>
+      <button type="button" role="tab" id="tab-quest" data-tab="quest" aria-selected="false" aria-controls="page-quest">任務</button>
+      <button type="button" role="tab" id="tab-items" data-tab="items" aria-selected="false" aria-controls="page-items">道具</button>
+      <button type="button" role="tab" id="tab-settings" data-tab="settings" aria-selected="false" aria-controls="page-settings">設定</button>
     </nav>
     <div class="menu-pages">
-      <div class="menu-page active" id="page-char"></div>
-      <div class="menu-page" id="page-quest"></div>
-      <div class="menu-page" id="page-items"></div>
-      <div class="menu-page" id="page-settings">
+      <div class="menu-page active" id="page-char" role="tabpanel" aria-labelledby="tab-char"></div>
+      <div class="menu-page" id="page-quest" role="tabpanel" aria-labelledby="tab-quest"></div>
+      <div class="menu-page" id="page-items" role="tabpanel" aria-labelledby="tab-items"></div>
+      <div class="menu-page" id="page-settings" role="tabpanel" aria-labelledby="tab-settings">
         <div class="side-label">畫質</div>
         <div class="seg" id="quality-seg">
           <button type="button" data-quality="auto">自動</button>
@@ -162,18 +177,29 @@
           <button type="button" data-quality="low">流暢</button>
         </div>
         <div class="side-label">配樂</div>
-        <div class="seg"><button type="button" id="menu-music-btn">♪ 配樂：開</button></div>
+        <div class="seg"><button type="button" id="menu-music-btn" aria-pressed="true">♪ 配樂：開</button></div>
         <div class="side-label">音效（SoundForge）</div>
-        <div class="seg"><button type="button" id="menu-sfx-btn">🔊 音效：開</button></div>
+        <div class="seg"><button type="button" id="menu-sfx-btn" aria-pressed="true">🔊 音效：開</button></div>
         <div class="side-label">天空（Shared Sky・JST 同步）</div>
-        <div class="seg"><button type="button" id="menu-flicker-btn">減少閃爍：自動</button></div>
+        <div class="seg"><button type="button" id="menu-flicker-btn" aria-pressed="false">減少閃爍：自動</button></div>
+        <div class="side-label">存檔（本機 localStorage・單一槽）</div>
+        <div class="save-box">
+          <div id="save-status" aria-live="polite">讀取存檔狀態中…</div>
+          <div class="seg save-actions">
+            <button type="button" id="save-now-btn">手動存檔</button>
+            <button type="button" id="save-load-btn">讀取存檔</button>
+            <button type="button" id="save-delete-btn" class="danger">刪除存檔</button>
+          </div>
+          <p class="map-note">自動存檔：每 15 秒、關鍵事件（領獵照／任務抉擇／生態結算／鍛造／擊殺／傳送／設定變更）與離開頁面時。存位置／HP／武器／背包／鍛造防具／生態指數與獵壓／任務 flag／設定。</p>
+        </div>
         <div class="side-label">操作說明</div>
         <table class="help-table">
           <tr><th>移動</th><td>WASD（鏡頭相對）／觸控左下搖桿</td></tr>
           <tr><th>視角</th><td>滑鼠或手指拖曳畫面（拖曳不攻擊）・滾輪縮放</td></tr>
           <tr><th>疾跑</th><td>Shift</td></tr>
           <tr><th>互動</th><td>E／靠近 NPC 或告示板點右下「對話」按鈕；轉移門旁開傳送選單</td></tr>
-          <tr><th>攻擊</th><td>滑鼠左鍵點擊／F／J／右下「攻擊」按鈕；Q 或「武器」按鈕切換武器</td></tr>
+          <tr><th>攻擊</th><td>滑鼠左鍵點擊／F／J／右下「攻擊」按鈕；武器非使用時斜背後背，攻擊自動拔到右手，約 3 秒無攻擊收回；Q 或「武器」按鈕切換武器（切換後先背後）</td></tr>
+          <tr><th>獵區</th><td>出三城門或轉移門傳送進 A–E 五獵區；魔物依族群指數增減，擊殺累積獵壓並掉落素材，E 區禁獵</td></tr>
           <tr><th>跳躍</th><td>空白鍵／右下「跳躍」按鈕（空中可移動與攻擊）</td></tr>
           <tr><th>地圖</th><td>M／工具列「地圖」／點小地圖</td></tr>
           <tr><th>選單</th><td>Esc／工具列「選單」；↑↓ 切換分頁</td></tr>

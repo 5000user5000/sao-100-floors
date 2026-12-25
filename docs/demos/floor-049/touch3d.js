@@ -1,6 +1,6 @@
-// Touch controls: a stick (walk, rim = run), one-finger look (camera3d.js), and lamp / interact / Go-Stop buttons.
+// Touch controls: a stick (walk, rim = run), one-finger look (camera3d.js), and lamp / sword / interact / Go-Stop buttons.
 // Shown only on touch screens (or with ?touch=1 for testing on a desktop). Everything goes through existing channels:
-// the walker's `pad`, G.setLamp, a synthetic 'e' keydown (what the keyboard sends), and the toolbar's Go/Stop button.
+// the walker's `pad`, G.setLamp, synthetic 'e' / 'f' keydowns (what the keyboard sends), and the toolbar's Go/Stop button.
 import {pad} from './walk3d.js';
 
 const $ = id => document.getElementById(id);
@@ -9,6 +9,7 @@ const LAMPS = ['coloured', 'white', 'dark'];
 export function mountTouch(G){
   if (!matchMedia('(pointer: coarse)').matches && !new URLSearchParams(location.search).has('touch')) return;
   $('touch').classList.remove('hidden');
+  document.body.classList.add('touch');   // the lantern slots step aside: the touch layer has its own lantern button
   const stick = $('stick'), knob = $('knob');
   let id = null;
   const set = (cx, cy, x, y) => {
@@ -27,6 +28,9 @@ export function mountTouch(G){
 
   const lampBtn = $('t-lamp'), show = () => { lampBtn.textContent = G.t('core.lamp.' + G.state.player.lamp); };
   lampBtn.onclick = () => G.setLamp(LAMPS[(LAMPS.indexOf(G.state.player.lamp) + 1) % 3]);
+  $('t-sw').onclick = () => dispatchEvent(new KeyboardEvent('keydown', {key: 'f', code: 'KeyF'}));   // valley3d.js swings on KeyF
+  const sw = () => { $('t-sw').style.display = G.state.scene === 'valley' ? '' : 'none'; };   // the sword is a valley tool
+  G.on('scene:change', sw); sw();
   $('t-act').onclick = () => dispatchEvent(new KeyboardEvent('keydown', {key: 'e', code: 'KeyE'}));
   $('t-go').onclick = () => $('move').click();
   G.on('lamp:change', show); G.on('lang:change', show); G.on('reset', show); show();

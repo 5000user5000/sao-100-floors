@@ -1,13 +1,13 @@
 // Plays the synth descriptions in sfx/*.json (format: floors/floor-024/sfx/README.md) through the page's audio context.
 // `line()` gives the AudioContext or null while sound is off. A missing file only means that sound stays silent.
-// Everything in sfx/: interface and reward sounds, monsters and the guardian, the duel, story cues, footsteps by material and the zone beds.
+// Everything in sfx/: interface and reward sounds, monster calls, the duel, story cues, footsteps by material and the zone beds.
 import { mixSettings, mixChain, panOf, panTo } from './mix.js';
 
 export const names = ['level-up','xp-gain','drop','pickup-common','pickup-rare','inventory-full',
   'quest-accept','quest-complete','event-reward-bell','quest-page','dialogue-start','dialogue-type','dialogue-skip','ferry-whistle','col-credit',
-  'duel-countdown','duel-win','duel-lose','boss-warning','boss-phase-shift','boss-defeat',
-  'crab-warn','crab-charge','crab-hit','perch-warn','perch-leap','perch-hit','wolf-growl','wolf-leap','wolf-hit',
-  'slime-warn','slime-slam','slime-hit','goblin-taunt','goblin-throw','goblin-hit','guard-warn','guard-punch','guard-hit','dummy-hit',
+  'duel-countdown','duel-win','duel-lose',
+  'crab-warn','crab-charge','perch-warn','perch-leap','wolf-growl','wolf-leap',
+  'slime-warn','slime-slam','goblin-taunt','goblin-throw','guard-warn','guard-punch',
   ...['wood','stone','mud','water','grate','snow'].flatMap(m => [1,2,3].map(n => 'footstep-'+m+'-'+n)),
   'amb-lake-wave','amb-harbor-rope','amb-reeds','amb-sunken-drips','amb-sluice-flow','amb-plaza-crowd','amb-distant-bell','winter-chime'];
 const spacing = {'xp-gain':.1,'pickup-common':.16,drop:.1}; // seconds between two plays of a stackable sound

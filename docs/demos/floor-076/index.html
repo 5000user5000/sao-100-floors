@@ -47,6 +47,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 #bossBar{height:100%;width:100%;background:linear-gradient(180deg,#ff6b6b,#d92b2b);transition:width .3s}
 #bossBarWrap::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(12.5% - 2px),rgba(10,10,16,.9) calc(12.5% - 2px) 12.5%);pointer-events:none}
 #dmgFx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;background:radial-gradient(ellipse at center,transparent 46%,rgba(255,40,40,.5) 100%)}
+#bossDir{position:fixed;z-index:12;left:50%;top:50%;transform:translate(-50%,-50%);font-size:30px;line-height:1;color:#ffb35c;text-shadow:0 0 14px rgba(255,90,60,.9),0 2px 6px #000;pointer-events:none;display:none}
 @media(max-width:760px){#hpBox{bottom:118px;width:min(220px,52vw)}}
 #objective{left:18px;bottom:18px;max-width:min(420px,78vw);background:transparent;border:none;padding:11px 14px;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.8)}
 #objective .tag{font-size:10px;letter-spacing:.3em;color:var(--brass);font-family:ui-monospace,monospace}
@@ -116,6 +117,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 </div>
 
 <div id="dmgFx"></div>
+<div id="bossDir" title="遠征旗艦方向">▲</div>
 <div class="hud" id="bossBox"><div class="name">失控的遠征旗艦</div><div class="sub">FLOOR BOSS // RUNAWAY EXPEDITION FLAGSHIP</div><div id="bossBarWrap"><div id="bossBar"></div></div></div>
 <div class="hud" id="hpBox"><div class="row"><span>HP</span><span id="hpNum">100 / 100</span><span id="crystalNum">蒼穹風晶 0 / 18</span></div><div id="hpBarWrap"><div id="hpBar"></div></div></div>
 <canvas class="hud" id="minimap" width="256" height="256"></canvas>
@@ -277,7 +279,31 @@ const M={
   lamp:new THREE.MeshStandardMaterial({color:0xffd9a0,emissive:0xffa63d,emissiveIntensity:2.6}),
   window:new THREE.MeshStandardMaterial({color:0xffe9a8,emissive:0xffc23d,emissiveIntensity:2.6}),
 };
-const colliders=[]; // {x,z,r}
+const colliders=[]; /* {x,z,r} 圓形；{x,z,hw,hd,ry} 矩形（建築/工廠，v3.34） */
+function colliderLocal(c,px,pz){ /* 世界座標→矩形碰撞體 local 座標 */
+  const dx=px-c.x,dz=pz-c.z,cs=Math.cos(c.ry),sn=Math.sin(c.ry);
+  return [dx*cs-dz*sn,dx*sn+dz*cs];
+}
+function colliderHit(c,px,pz,pad){ /* 點是否在碰撞體（外擴 pad）內，相機取樣用 */
+  if(c.r!==undefined)return Math.hypot(px-c.x,pz-c.z)<c.r+pad;
+  const [lx,lz]=colliderLocal(c,px,pz);
+  return Math.abs(lx)<c.hw+pad&&Math.abs(lz)<c.hd+pad;
+}
+function resolveColliders(){ /* 玩家推出碰撞體；多趟處理牆角/兩體交界（v3.34） */
+  for(let pass=0;pass<3;pass++)for(const c of colliders){
+    if(c.r!==undefined){
+      const dx=player.pos.x-c.x,dz=player.pos.z-c.z,d=Math.hypot(dx,dz);
+      if(d<c.r&&d>.001){player.pos.x=c.x+dx/d*c.r;player.pos.z=c.z+dz/d*c.r;}
+    }else{
+      const pad=.7,hw=c.hw+pad,hd=c.hd+pad;
+      let [lx,lz]=colliderLocal(c,player.pos.x,player.pos.z);
+      if(Math.abs(lx)>=hw||Math.abs(lz)>=hd)continue;
+      if(hw-Math.abs(lx)<hd-Math.abs(lz))lx=lx<0?-hw:hw;else lz=lz<0?-hd:hd;
+      const cs=Math.cos(c.ry),sn=Math.sin(c.ry);
+      player.pos.x=c.x+lx*cs+lz*sn;player.pos.z=c.z-lx*sn+lz*cs;
+    }
+  }
+}
 function box(w,h,d,mat,x,y,z,ry=0,parent=scene,shadow=true){
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
   m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=shadow;m.receiveShadow=true;parent.add(m);return m;
@@ -887,7 +913,7 @@ function building(x,z,w,d,h,roofMat,signText,ry=0){h*=2.1;
     const mt=new THREE.Mesh(ge,parts[0].material);mt.castShadow=parts[0].castShadow;mt.receiveShadow=parts[0].receiveShadow;
     g.add(mt);parts.forEach(o=>{o.geometry.dispose();o.removeFromParent();});
   }
-  colliders.push({x,z,r:Math.max(w,d)*.62});
+  colliders.push({x,z,hw:w/2+.8,hd:d/2+.8,ry}); /* 矩形貼合牆面，門口走得到（v3.34） */
   return g;
 
 }
@@ -1147,7 +1173,7 @@ const gears=[],factorySmoke=[];
       const win=new THREE.Mesh(new THREE.PlaneGeometry(2.6,3.4),M.window);
       win.position.set(x-w/2+4+i*(w-8)/4,4.5+j*5.4,z-10.1);win.rotation.y=Math.PI;scene.add(win);
     }
-    colliders.push({x,z,r:w*.58});
+    colliders.push({x,z,hw:w/2+.6,hd:10.6,ry:0}); /* 矩形貼合廠房（v3.34） */
   }
   /* 高聳煙囪群＋動態煙霧 */
   const smokeTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;
@@ -2093,6 +2119,9 @@ const sword=new THREE.Group();
   sword.scale.setScalar(2.4);scene.add(sword);
 }
 let swingT=1,comboIdx=0,comboTimer=0,swingBuffer=false,lungeVel=0,lungeDelay=0,hitstopT=0;
+let swingHitDone=true; /* 本段揮砍是否已命中（命中窗內只結算一次，v3.35） */
+let camShakeT=0,camShakeAmp=0; /* 相機震動：命中/受擊觸發，衰減（v3.35） */
+function addCamShake(amp,dur=.22){camShakeAmp=Math.max(camShakeAmp,amp);camShakeT=Math.max(camShakeT,dur);}
 /* 3D 刀光：扇形弧面體（有厚度與縱深），與劍揮砍軸對齊 */
 const slashTrail=(()=>{
   const seg=36,rIn=1.08,rOut=1.34,arc=Math.PI*.98,depth=.055; /* 細如劍刃的刀光 */
@@ -2150,7 +2179,9 @@ function updateBladeTrail(active,phase=1){
   bt.mesh.material.opacity=bt.hist.length>1?.32:0;
 }
 let dashT=0,dashCd=0;
-function dash(){if(started&&dashCd<=0){dashT=.22;dashCd=1.1;hurtCd=Math.max(hurtCd,.3);ringBell(659);}}
+function dash(){if(started&&dashCd<=0){dashT=.22;dashCd=1.1;hurtCd=Math.max(hurtCd,.3);ringBell(659);
+  /* 閃避取消揮砍（v3.35）：收招不必等完，閃完可立刻接下一段；連段計時保留 */
+  if(swingT<1){swingT=1;swingBuffer=false;lungeVel=0;swingHitDone=true;}}}
 addEventListener('keydown',e=>{if(e.code==='KeyQ')dash();});
 const dashBtnEl=document.getElementById('dashBtn');
 dashBtnEl.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();dash();});
@@ -2245,10 +2276,24 @@ function swing(){
   if(swingT<.62){swingBuffer=true;return;} /* 輸入緩衝：連點接招 */
   /* swingT>=.62 可取消收招直接接下一段（原神式連段取消窗口） */
   comboIdx=comboTimer>0?(comboIdx+1)%3:0;
-  swingT=0;comboTimer=COMBOS[comboIdx].dur+.55;
+  swingT=0;swingHitDone=false;comboTimer=COMBOS[comboIdx].dur+.55;
   lungeVel=COMBOS[comboIdx].lunge;lungeDelay=COMBOS[comboIdx].dur*.30; /* 踏步跟斬擊走，不跟蓄力走 */
   ringBell(COMBOS[comboIdx].pitch);
-  setTimeout(()=>{if(bossHitCheck())hitstopT=.055;},COMBOS[comboIdx].dur*560);
+  /* 軟鎖定（v3.35）：Boss 核心外露且在 28 單位內起手時，朝向自動吸附（上限 .65 rad），
+     踏步方向跟著對準核心，不必先手動轉正才打得到 */
+  if(typeof bossFight!=='undefined'&&bossFight.active&&bossFight.state==='tired'){
+    const dx=boss.position.x-player.pos.x,dz=boss.position.z-player.pos.z;
+    if(Math.hypot(dx,dz)<28){
+      let dy=Math.atan2(-dx,-dz)-player.yaw;
+      while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
+      player.yaw+=Math.max(-.65,Math.min(.65,dy));
+    }
+  }
+  /* 揮砍朝向鎖定（v3.36）：起手瞬間把模型朝向釘在揮砍方向（軟鎖定吸附後），
+     揮砍期間移動不再改向——修審查者回報：按住 S 後退+F 背對 Boss 揮劍卻照樣命中 */
+  window.__faceYaw=player.yaw;
+  /* 命中判定改在主迴圈的斬擊窗內結算（v3.35），不再用 setTimeout：
+     真實時間與遊戲 dt（頓幀/掉幀）會脫節，且踏步途中進入射程應算命中 */
 }
 addEventListener('keydown',e=>{if(e.code==='KeyF')swing();});
 
@@ -2349,7 +2394,20 @@ document.getElementById('muteBtn').addEventListener('click',e=>{
 
 
 /* ============ 劇情・對話・互動 ============ */
-const flags={talkedIan:false,roster:null,enteredGate:false,bossDown:false,defenseOff:false,logTaken:false};
+const flags={talkedIan:false,roster:null,enteredGate:false,bossDown:false,defenseOff:false,logTaken:false,
+  sq:{chen:0,tetsu:0,shino:0,xiaoman:0,sera:0}}; /* 支線階段：0未接 1進行 2待回報 3完成 */
+/* 五位 NPC 支線差異化：各自有觸發、跑腿點與獎勵（v3.33） */
+const SQ_INFO={
+  chen:['拾晶的理由','去風晶山水晶洞口，找老陳刻了名字的標記石'],
+  tetsu:['師兄弟','把第 47 號刻痕的舊錘交給葛倫'],
+  shino:['等商隊的人','去雲帆商隊碼頭，看看貨箱裡有沒有商隊留下的東西'],
+  xiaoman:['想離開的人','去測弧觀測島，替小滿看一眼雲海穿破點的方向'],
+  sera:['情報的價格','去東側迷宮死路盡頭，確認回航燈殘骸的情報'],
+};
+function sqAccept(key){flags.sq[key]=1;saveGame();
+  showBanner('支線《'+SQ_INFO[key][0]+'》','已接取——'+SQ_INFO[key][1],4200);ringBell(659);}
+function sqComplete(key,reward){flags.sq[key]=3;saveGame();
+  showBanner('支線完成《'+SQ_INFO[key][0]+'》',reward,4800);ringBell(880);}
 let dlgQueue=[],dlgOpen=false;
 function say(name,lines,onDone){
   saveGame(); /* 對話開始即存檔：涵蓋各 NPC 首遇 flag 與記名選擇（enteredGate 不入存檔，見 saveGame） */
@@ -2382,12 +2440,14 @@ function updateObjective(){
   if(flags.logTaken)el.textContent='防衛系統已解除，LA「旗艦的航行日誌」入手。76 層，攻略完成。名冊上的人，一個都沒少。';
   else if(flags.defenseOff)el.textContent='防衛系統已解除，回航訊號恢復。回到競技場東側的控制台，取下 LA「旗艦的航行日誌」。';
   else if(flags.bossDown)el.textContent='遠征旗艦已墜落，但防衛系統還在運作——回航鎖扣未解，播報聲未停。前往競技場東側的防衛系統控制台，手動關閉它。';
-  else if(flags.enteredGate)el.textContent='守層 Boss 戰——失控的遠征旗艦！躲開俯衝紅圈，它低空懸停、核心外露時揮劍（點擊/F）攻擊核心。銅柱旁可緩慢回復 HP。';
+  else if(flags.enteredGate)el.textContent='守層 Boss 戰——失控的遠征旗艦！紅圈內環縮到底就是俯衝落點，離開圈內；旗艦不在畫面時跟著邊緣箭頭找它。它低空懸停、核心外露時揮劍（點擊/F）攻擊核心。銅柱旁可緩慢回復 HP。';
   else if(!flags.talkedIan)el.textContent='《遠征隊名冊的第一頁》——先去廣場北側的名冊牆前，找測弧員伊恩・維爾。';
   else if(!flags.roster&&crystalCount<8)el.textContent=`《歸還人數》——收集八枚蒼穹風晶（${crystalCount} / 8，不消耗），才能在遠征隊名冊牆記名。`;
   else if(!flags.roster)el.textContent='八枚風晶齊了。回爐心市名冊牆前，寫下歸還欄的第一行。';
   else if(crystalCount<18)el.textContent=`${flags.roster==='blank'?'名冊暫留白，已可前往競技場':'歸還人數：一名'}。蒼穹風晶能削弱旗艦的動力核心（${crystalCount} / 18）——集齊十八枚，遠征旗艦將因核心共振而衰弱；也可直接北上，踏入競技場它即降臨迎戰，不必等滿弧。`;
   else el.textContent='十八枚風晶齊了，遠征旗艦已因核心共振大幅衰弱。沿水管迷宮往北，踏入競技場它即降臨迎戰——不必等滿弧。';
+  const act=Object.keys(SQ_INFO).find(k=>flags.sq[k]===1||flags.sq[k]===2);
+  if(act)el.textContent+='｜支線《'+SQ_INFO[act][0]+'》：'+(flags.sq[act]===1?SQ_INFO[act][1]:'回去向委託人回報');
 }
 const modal=document.getElementById('modal');
 document.querySelectorAll('.choice').forEach(btn=>btn.addEventListener('click',()=>{
@@ -2429,6 +2489,17 @@ const INTERACTS=[
         '我以前是攻略組的斥候，61 層那次探路，整隊只回來我一個。從那之後我不進迷宮了，改賣情報——這座工廠八十個人沒回來，我太懂那種感覺了。',
         '免費送你一條：找風晶別只盯著草甸北邊，風晶山的水晶洞裡和水管迷宮的死路盡頭都藏了好幾枚。還有，記名的時候……如果選了寫亡者那頁，來找我，情報打九折。',
       ]);
+    }else if(flags.sq.sera===0){
+      say('瑟拉・繫風',[
+        '有條情報，我自己驗證不了——61 層之後，我不進迷宮了。東側水管死路的盡頭，據說有一盞回航燈的殘骸。真的話，代表遠征隊曾經想回來，而且試過。',
+        '你去替我看一眼。情報的價格我先說好：驗證回來，旗艦俯衝的破綻我免費告訴你——那可是能救命的東西。',
+      ],()=>sqAccept('sera'));
+    }else if(flags.sq.sera===1)say('瑟拉・繫風',['東側死路盡頭，回航燈殘骸。看清楚燈芯的狀態，那決定這條情報值多少錢。']);
+    else if(flags.sq.sera===2){
+      say('瑟拉・繫風',[
+        '燈芯還溫著……那不是殘骸，是有人定期去點的。謝了，這條情報我不賣了——有些東西賣了會折壽。',
+        '約好的破綻：旗艦俯衝落地後，核心外露的時間比看起來長。別急著砍第一下，等它喘完那口氣，你能多砍好幾劍。',
+      ],()=>sqComplete('sera','瑟拉的情報：旗艦俯衝後核心外露時間延長'));
     }else if(flags.bossDown&&!flags.defenseOff)say('瑟拉・繫風',['旗艦墜落的消息，我已經賣給三個商隊了。……開玩笑的，這條免費。不過播報還沒停，防衛系統還鎖著——競技場東側的控制台，記得去關。這條也免費。']);
     else if(flags.bossDown)say('瑟拉・繫風',['遠征旗艦墜落的消息，我已經賣給三個商隊了。……開玩笑的，這條免費。播報聲停了，八十個人終於可以休息了。']);
     else if(crystalCount>=18)say('瑟拉・繫風',['十八枚全齊？我的情報網都沒你快。那艘旗艦現在怕得要命，去吧，我在這裡等你的好消息——這條情報，免費。']);
@@ -2438,7 +2509,12 @@ const INTERACTS=[
     ]);
   }},
   {x:40,z:146,r:11,label:'葛倫・星鋼（鍛造師）',action(){
-    if(weaponForged){
+    if(flags.sq.tetsu===1){flags.sq.tetsu=2;saveGame();
+      say('葛倫・星鋼',[
+        '這把錘……握柄上第 47 號的刻痕。是我弟弟帶上旗艦的工具。鐵心那傢伙，替他收了幾十年？',
+        '他當年沒拉住人，我也沒等到人。……替我跟他說，錘子我收下了。師兄弟之間，不欠了。',
+      ]);
+    }else if(weaponForged){
       say('葛倫・星鋼',['……這把舊錘，握柄上有第 47 號的刻痕。是我弟弟帶上旗艦的工具。鐵心那傢伙……原來一直替他收著。','他說出發前最後一盞回航燈，是他修好的。那盞燈後來亮過嗎？——算了，劍先拿去。雲穹鈦鋼劍用得還順手吧？刃口的導光溝槽會自己洩電，砍那艘旗艦正好。']);
     }else if(crystalCount>=6){
       say('葛倫・星鋼',[
@@ -2472,6 +2548,18 @@ const INTERACTS=[
         '我丈夫是商隊的，雲帆商隊跑上跑下，一年見不到幾次面。所以我把茶屋開在驛站口，他回來第一眼就能看到燈。',
         '避弧茶一杯 950 Col，喝了低壓不適會輕一點。不過你剛來，這杯我請——活著回來再付。',
       ]);
+    }else if(flags.sq.shino===0){
+      say('阿篠',[
+        '雲帆商隊這趟過期三天了。往常再怎麼耽擱，碼頭貨箱裡都會留一封信或一塊茶磚，報個平安。',
+        '我走不開——滿弧的時候全鎮的人都擠在這裡。你能替我去商隊碼頭看一眼貨箱嗎？有信的話，帶回來給我。',
+      ],()=>sqAccept('shino'));
+    }else if(flags.sq.shino===1)say('阿篠',['商隊碼頭在爐心市東邊，沿水管路走就到。貨箱上刻著雲帆的記號，很好認。']);
+    else if(flags.sq.shino===2){
+      say('阿篠',[
+        '信在，茶磚也在——他們被弧流耽擱在下層，人沒事，下一趟就到。……謝謝你跑這一趟。等人的滋味，最怕的是沒消息。',
+        '這壺避弧茶你帶著，常備在身上。低壓不適會輕很多，滿弧的時候也比較不難受——算茶屋的謝禮。',
+      ],()=>{playerHP=PLAYER_MAXHP;updateHP();
+        sqComplete('shino','避弧茶常備：積電傷害降低・HP 全回復');});
     }else if(flags.bossDown)say('阿篠',['聽說你把那艘旗艦擊沉了！今晚茶屋免費，我丈夫的商隊也快到了，雙喜臨門。']);
     else say('阿篠',['茶還熱著。集風晶累了就回來坐坐，滿弧的時候別在外面逞強，銅柱和茶屋都是你的朋友。']);
   }},
@@ -2482,6 +2570,18 @@ const INTERACTS=[
         '我和葛倫是同門師兄弟，他繼承了師父的爐子，我自己出來開店。別看我這樣，年輕時也跟攻略組跑過前線，盾牌就是我打的。',
         '你的劍刃口有點鈍了。去挑戰那艘旗艦之前，先集風晶削弱牠，再來我這裡把劍磨利——順序別搞反。',
       ]);
+    }else if(flags.sq.tetsu===0){
+      say('鐵心',[
+        '有件東西，我收了幾十年，一直不敢還。葛倫弟弟的舊錘——出發前最後一盞回航燈，是他用這把錘修好的。',
+        '當年我沒拉住他，之後就更沒臉見葛倫。你替我把錘子交給他，什麼都不用多說，他看刻痕就懂。',
+      ],()=>sqAccept('tetsu'));
+    }else if(flags.sq.tetsu===1)say('鐵心',['葛倫在鍛造鋪那邊。錘子交給他就好——師兄弟的事，讓錘子自己說。']);
+    else if(flags.sq.tetsu===2){
+      say('鐵心',[
+        '他收下了，還說不欠了……幾十年了，就等這一句。謝了。',
+        '你的甲我重新補過了，襯了雲穹鈦鋼的邊。往後挨電、挨打，都能多撐一口氣。',
+      ],()=>{PLAYER_MAXHP=120;playerHP=Math.min(PLAYER_MAXHP,playerHP+20);updateHP();
+        sqComplete('tetsu','鐵心的補甲：HP 上限 100 → 120');});
     }else if(flags.bossDown)say('鐵心',['聽說你把遠征旗艦擊沉了。劍拿來我看看——刃口還好，葛倫的手藝確實沒話說。下次維修免費，算我請的。']);
     else say('鐵心',['磨刀補甲，隨到隨修。集風晶的時候小心水晶洞裡的伏蛛，牠們的毒腺能腐蝕刃口，沾到要馬上擦。']);
   }},
@@ -2492,7 +2592,18 @@ const INTERACTS=[
         '風晶這東西，退弧的時候在風晶山的岩縫間凝結，亮得跟星星一樣。撿的時候輕手輕腳，水晶洞裡的伏蛛就在旁邊結網。',
         '名冊牆那邊……我老伴的名字在下層的牆上。這層的牆，希望寫的都是活人。',
       ]);
-    }else say('老陳',[`風晶 ${crystalCount} 枚啦？不錯不錯。記住，退弧撿晶，滿弧躲柱，老頭子的經驗談，免費。`]);
+    }else if(flags.sq.chen===0){
+      say('老陳',[
+        '你問我撿了半輩子風晶，圖什麼？不賣錢。磨成粉，添進名冊牆下的油燈——燈亮著，回來的人才找得到路。我老伴的名字在下層的牆上，我懂等不到人的滋味。',
+        '風晶山水晶洞口有塊標記石，是我年輕時和老伴刻了名字的。腰不行了，爬不上去。你替我看一眼，它還在不在。',
+      ],()=>sqAccept('chen'));
+    }else if(flags.sq.chen===1)say('老陳',['標記石在風晶山水晶洞口附近，石面朝東。刻痕淺了的話，替我摸一摸，告訴我還認不認得出來。']);
+    else if(flags.sq.chen===2){
+      say('老陳',[
+        '還在，名字還認得出來……好，好。那我這輩子撿的晶，沒白撿。',
+        '這是我半輩子的標記圖，哪裡還凝著風晶，我都記在上面。往後你在小地圖上就能看見剩下的風晶——替老頭子，把它們都撿回來，添進燈裡。',
+      ],()=>sqComplete('chen','老陳的標記圖：小地圖顯示未撿的風晶'));
+    }else say('老陳',[`風晶 ${crystalCount} 枚啦？不錯不錯。記住，退弧撿晶，滿弧躲柱，撿回來的晶添進燈裡——回來的人找得到路。`]);
   }},
   {x:254.5,z:-267,r:11,label:'風晶山・小滿',action(){
     if(!flags.metXiaoman){flags.metXiaoman=true;
@@ -2501,6 +2612,17 @@ const INTERACTS=[
         '這附近的風晶我都標記過了，你撿走沒關係——反正退弧之後還會再凝結。',
         '等我攢夠錢，我要去 80 層看雲海穿破點。聽說那裡的風大到能把人吹回 76 層呢！',
       ]);
+    }else if(flags.sq.xiaoman===0){
+      say('小滿',[
+        '我想離開這裡。不是討厭風晶山——是想去 80 層看雲海穿破點，親眼看看雲是怎麼被風撕開的。師父說我撿晶比逐弧狼快，可我連這層的邊都沒摸過。',
+        '測弧觀測島的觀測儀能看到穿破點的方向。你替我去看一眼，告訴我那邊的雲，真的像傳說中那樣亮嗎？',
+      ],()=>sqAccept('xiaoman'));
+    }else if(flags.sq.xiaoman===1)say('小滿',['觀測島在繫風營西邊，沿水管路一直走。觀測儀對著北方，雲海穿破點就在那個方向。']);
+    else if(flags.sq.xiaoman===2){
+      say('小滿',[
+        '真的亮著啊……那我更要去了。不過不是現在——等這層攻略完，名冊寫滿，我再走。風晶山還需要有人守著，師父也還在。',
+        '教你採晶者的步法：在岩縫間跳慣了，腳程自然快。往後你跑起來，會比以前輕快一點。',
+      ],()=>sqComplete('xiaoman','採晶者步法：移動速度 +12%'));
     }else say('小滿',['退弧快到了，風晶山的岩縫開始發亮了。撿晶的時候小心伏蛛，牠的網在滿弧時會發光，很好認。']);
   }},
   {x:-580,z:295,r:10,label:'航海羅盤（遺物）',action(){
@@ -2579,6 +2701,26 @@ const INTERACTS=[
       say('伊恩・維爾（遠方）',['76 層的門，開了。名冊上的人，一個都沒少。——去吧，上面見。']);
     }
   }},
+  {x:270,z:-280,r:12,label:'標記石（風晶山水晶洞口）',action(){
+    if(flags.sq.chen===1){flags.sq.chen=2;saveGame();
+      say('標記石',['石面朝東，刻著兩個名字，筆畫被風磨淺了，但還認得出來。石腳堆著一小圈風晶粉，是年年有人來添的痕跡。','回去告訴老陳：還在。']);
+    }else say('標記石',['石面朝東，刻著兩個名字。石腳有一小圈風晶粉——有人年年來添。']);
+  }},
+  {x:577,z:227,r:16,label:'商隊貨箱（雲帆商隊碼頭）',action(){
+    if(flags.sq.shino===1){flags.sq.shino=2;saveGame();
+      say('商隊貨箱',['貨箱上刻著雲帆的記號。裡面有一封信和一塊茶磚——商隊被弧流耽擱在下層，人平安，下一趟就到。','把信和茶磚帶回茶屋給阿篠。']);
+    }else say('商隊貨箱',['貨箱上刻著雲帆的記號，繩結打得很牢。商隊的東西，等商隊的人來開。']);
+  }},
+  {x:-577,z:-472,r:16,label:'觀測儀（測弧觀測島）',action(){
+    if(flags.sq.xiaoman===1){flags.sq.xiaoman=2;saveGame();
+      say('觀測儀',['觀測儀對著北方。雲海在遠處被風撕開一道口子，光從裂縫裡漏出來，亮得像另一層天。','那就是 80 層雲海穿破點的方向。回去告訴小滿：真的亮著。']);
+    }else say('觀測儀',['觀測儀對著北方，雲海深處有一道發亮的裂縫——80 層雲海穿破點的方向。']);
+  }},
+  {x:504,z:-4,r:12,label:'回航燈殘骸（迷宮死路）',action(){
+    if(flags.sq.sera===1){flags.sq.sera=2;saveGame();
+      say('回航燈殘骸',['死路盡頭立著一盞回航燈，燈罩裂了，燈芯卻還溫著——有人定期來點它。','遠征隊曾經想回來，而且試過。回去告訴瑟拉，這條情報是真的。']);
+    }else say('回航燈殘骸',['一盞回航燈立在死路盡頭，燈芯還溫著。有人定期來點它。']);
+  }},
 ];
 let nearInteract=null;
 function interact(){
@@ -2602,7 +2744,7 @@ function updateChargeUI(){
 
 
 /* ============ 玩家 HP・風晶收集・守層 Boss 戰 ============ */
-let playerHP=100;const PLAYER_MAXHP=100;
+let playerHP=100;let PLAYER_MAXHP=100; /* 鐵心支線補甲後 120 */
 function updateHP(){
   document.getElementById('hpBar').style.width=Math.max(0,playerHP/PLAYER_MAXHP*100)+'%';
   document.getElementById('hpBar').className=playerHP<=30?'low':'';
@@ -2611,7 +2753,7 @@ function updateHP(){
 let hurtCd=0;
 function hurtPlayer(dmg,why){
   if(!started||hurtCd>0||flags.bossDown&&why==='boss')return;
-  hurtCd=.8;playerHP-=dmg;updateHP();ringBell(98);
+  hurtCd=.8;playerHP-=dmg;updateHP();ringBell(98);addCamShake(.3,.3); /* 受擊震屏（v3.35） */
   const fx=document.getElementById('dmgFx');
   fx.animate([{opacity:1},{opacity:0}],{duration:520,easing:'ease-out'});
   if(playerHP<=0){
@@ -2662,16 +2804,20 @@ const bossFight={active:false,state:'circle',t:0,hp:24,maxHp:24,tx:52.5,tz:-381,
 const bossPower=()=>1-crystalCount/18;              /* 1=全盛，0=集齊 */
 const bossDmgScale=()=>.45+bossPower()*.95;         /* 傷害倍率 1.4 → 0.45 */
 const telegraphs=[];
-function makeTelegraph(x,z,r,color=0xff4444){
+function makeTelegraph(x,z,r,color=0xff4444,dur=1.05){
   const ring=new THREE.Mesh(new THREE.RingGeometry(r-.7,r,40),
     new THREE.MeshBasicMaterial({color,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));
   ring.rotation.x=-Math.PI/2;ring.position.set(x,.35,z);scene.add(ring);
   const disc=new THREE.Mesh(new THREE.CircleGeometry(r,40),
     new THREE.MeshBasicMaterial({color,transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false}));
   disc.rotation.x=-Math.PI/2;disc.position.set(x,.3,z);scene.add(disc);
-  const tg={ring,disc,x,z,r,t:0};telegraphs.push(tg);return tg;
+  /* 收縮計時環（v3.37）：內環隨預警時間縮向圓心，縮到底就是落點時刻——不用猜還剩多久 */
+  const timer=new THREE.Mesh(new THREE.RingGeometry(.82,1,40),
+    new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false}));
+  timer.rotation.x=-Math.PI/2;timer.position.set(x,.42,z);timer.scale.set(r,r,1);scene.add(timer);
+  const tg={ring,disc,timer,x,z,r,t:0,dur};telegraphs.push(tg);return tg;
 }
-function clearTelegraph(tg){scene.remove(tg.ring);scene.remove(tg.disc);
+function clearTelegraph(tg){scene.remove(tg.ring);scene.remove(tg.disc);scene.remove(tg.timer);
   const i=telegraphs.indexOf(tg);if(i>=0)telegraphs.splice(i,1);}
 /* ============ 進度保存（localStorage，版本化 key；file:// 失敗時當無存檔） ============ */
 const SAVE_KEY='f076-map-lite-save-v1';
@@ -2699,6 +2845,8 @@ function loadGame(){
     const d=JSON.parse(raw);if(!d||d.v!==1)return;
     if(d.flags&&typeof d.flags==='object')Object.assign(flags,d.flags);
     flags.enteredGate=false;flags.bossDown=!!d.bossDown;
+    flags.sq={chen:0,tetsu:0,shino:0,xiaoman:0,sera:0,...(flags.sq||{})};
+    if(flags.sq.tetsu>=3){PLAYER_MAXHP=120;playerHP=Math.min(PLAYER_MAXHP,playerHP+20);updateHP();}
     flags.defenseOff=!!flags.defenseOff;flags.logTaken=!!flags.logTaken;
     rosterChoice=flags.roster||null;drawRoster();
     if(Array.isArray(d.crystals))for(const i of d.crystals){
@@ -2730,7 +2878,8 @@ function bossHitCheck(){
   const d=boss.position.distanceTo(new THREE.Vector3(player.pos.x,6.3+player.pos.y,player.pos.z));
   const vulnerable=bossFight.state==='tired';
   const toBoss=new THREE.Vector3(boss.position.x-player.pos.x,0,boss.position.z-player.pos.z).normalize();
-  const facing=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
+  const fy=window.__faceYaw??player.yaw; /* 以角色實際朝向判定（v3.36），背對揮劍不算命中 */
+  const facing=new THREE.Vector3(-Math.sin(fy),0,-Math.cos(fy));
   if(d<15&&vulnerable&&facing.dot(toBoss)>.5){
     const hpBefore=bossFight.hp;bossFight.hp-=weaponForged?2:1;bossFight.flash=1;ringBell(523);spawnDmgNum();
     document.getElementById('bossBar').style.width=Math.max(0,bossFight.hp/bossFight.maxHp*100)+'%';
@@ -2797,7 +2946,7 @@ function updateBoss(dt){
       break;}
     case 'tired':
       moveTo(bossFight.tx,7.5+Math.sin(elapsed*3)*.8,bossFight.tz,1.2);facePlayer();
-      if(bossFight.t>3.4){bossFight.state='hover';bossFight.t=0;}
+      if(bossFight.t>(flags.sq.sera>=3?5.2:3.4)){bossFight.state='hover';bossFight.t=0;} /* 瑟拉情報：核心外露延長 */
       break;
     case 'fall':{
       /* SAO 式碎片消散：艦體下沉傾斜，青色多邊形碎片自艦身剝離上升 */
@@ -2850,13 +2999,16 @@ function updateBoss(dt){
     if(bossFight.boltT<=0){bossFight.boltT=6.5;
       for(let i=0;i<3;i++){
         const bx=px+(Math.random()-.5)*36,bz=pz+(Math.random()-.5)*36;
-        const tg=makeTelegraph(bx,bz,8,0x66d9ff);tg.bolt=true;tg.delay=1.25;
+        const tg=makeTelegraph(bx,bz,8,0x66d9ff,1.25);tg.bolt=true;tg.delay=1.25;
       }
       ringBell(262);
     }
   }
   for(const tg of[...telegraphs]){
     tg.t+=dt;const s=1+Math.sin(elapsed*14)*.04;tg.ring.scale.set(s,s,1);
+    const prog=Math.min(1,tg.t/(tg.dur||1.05)); /* 計時環收縮＋底盤漸濃（v3.37） */
+    const ts=Math.max(.02,tg.r*(1-prog));tg.timer.scale.set(ts,ts,1);
+    tg.disc.material.opacity=.16+prog*.3;
     if(tg.bolt&&tg.t>=tg.delay){
       const d=Math.hypot(px-tg.x,pz-tg.z);
       const bolt=new THREE.Mesh(new THREE.CylinderGeometry(.5,1.6,90,8),
@@ -2869,6 +3021,28 @@ function updateBoss(dt){
   }
 }
 
+
+/* Boss 離屏方向箭頭（v3.37）：旗艦盤旋常繞到鏡頭外，箭頭貼螢幕邊指它的方向；
+   俯衝預警/俯衝中轉紅，提醒先看紅圈再找本體 */
+const bossDirEl=document.getElementById('bossDir');
+const _bdV=new THREE.Vector3(),_bdQ=new THREE.Quaternion();
+function updateBossDir(){
+  if(!bossFight.active){bossDirEl.style.display='none';return;}
+  _bdV.copy(boss.position).sub(camera.position)
+    .applyQuaternion(_bdQ.copy(camera.quaternion).invert());
+  const tanV=Math.tan(camera.fov*Math.PI/360),tanH=tanV*camera.aspect;
+  if(_bdV.z<0&&Math.abs(_bdV.x/(-_bdV.z))<tanH*.92&&Math.abs(_bdV.y/(-_bdV.z))<tanV*.92){
+    bossDirEl.style.display='none';return; /* 本體在畫面內，不需要箭頭 */
+  }
+  let nx=_bdV.x,ny=_bdV.z>0?Math.max(-_bdV.y,Math.hypot(_bdV.x,_bdV.y)*.35+1):-_bdV.y;
+  const nl=Math.hypot(nx,ny)||1;nx/=nl;ny/=nl;
+  const m=52;
+  bossDirEl.style.display='block';
+  bossDirEl.style.left=Math.max(m,Math.min(innerWidth-m,innerWidth/2+nx*(innerWidth/2-m)))+'px';
+  bossDirEl.style.top=Math.max(m,Math.min(innerHeight-m,innerHeight/2+ny*(innerHeight/2-m)))+'px';
+  bossDirEl.style.transform=`translate(-50%,-50%) rotate(${Math.atan2(nx,-ny)}rad)`;
+  bossDirEl.style.color=(bossFight.state==='telegraph'||bossFight.state==='dive')?'#ff5c5c':'#ffb35c';
+}
 
 /* ============ 小地圖 ============ */
 const mm=document.getElementById('minimap').getContext('2d');
@@ -2902,6 +3076,7 @@ function drawMinimap(){
   dot(0,-735,6,'#ffe9a8','外塔');
   if(bossFight.active)dot(boss.position.x,boss.position.z,7,'#ff4444','BOSS');
   if(flags.bossDown&&!flags.logTaken)dot(DEFENSE_CONSOLE.x,DEFENSE_CONSOLE.z,6,'#ff7766','控制台');
+  if(flags.sq.chen>=3)for(const c of crystals)if(!c.got)dot(c.x,c.z,3.5,'#7fe3ff'); /* 老陳標記圖 */
   /* 玩家箭頭 */
   mm.save();mm.translate(px(player.pos.x),pz(player.pos.z));mm.rotate(-player.yaw);
   mm.beginPath();mm.moveTo(0,-11);mm.lineTo(7,8);mm.lineTo(-7,8);mm.closePath();
@@ -2912,6 +3087,7 @@ function drawMinimap(){
 
 /* ============ 主迴圈 ============ */
 const clock=new THREE.Clock();
+let camBackSmooth=17; /* 相機距離平滑狀態（v3.34） */
 let elapsed=0;
 function animate(){
   requestAnimationFrame(animate);
@@ -2988,7 +3164,7 @@ function animate(){
   if(started&&chargeTimer>.5){
     chargeTimer=0;
     if(nearPillar&&charge>0){charge--;updateChargeUI();}
-    if(started&&charge>=5)hurtPlayer(3,'charge');
+    if(started&&charge>=5)hurtPlayer(flags.sq.shino>=3?1:3,'charge'); /* 避弧茶常備：積電傷害降低 */
     if(started&&nearPillar&&playerHP<PLAYER_MAXHP){playerHP=Math.min(PLAYER_MAXHP,playerHP+1.2);updateHP();}
     else if(inBand&&!nearPillar){
       if(p.id==='full'&&charge<5){charge++;updateChargeUI();}
@@ -3000,7 +3176,7 @@ function animate(){
   if(started&&modal.style.display!=='flex'){
     const oldCaveX=player.pos.x,oldCaveZ=player.pos.z;
     const run=keys.ShiftLeft||keys.ShiftRight;
-    let speed=run?22:12;if(dashT>0)speed=48;
+    let speed=(run?22:12)*(flags.sq.xiaoman>=3?1.12:1);if(dashT>0)speed=48; /* 採晶者步法 */
     if(charge>=5)speed*=.62;
     let ix=0,iz=0;
     if(keys.KeyW||keys.ArrowUp)iz-=1;
@@ -3010,25 +3186,28 @@ function animate(){
     ix+=joyVec.x;iz+=joyVec.y;
     if(dashT>0&&Math.abs(ix)<.08&&Math.abs(iz)<.08)iz=-1;
     const len=Math.hypot(ix,iz);
+    let mvx=0,mvz=0;
     if(len>.08){
       ix/=Math.max(1,len);iz/=Math.max(1,len);
       const sin=Math.sin(player.yaw),cos=Math.cos(player.yaw);
-      player.pos.x+=(ix*cos+iz*sin)*speed*dt;
-      player.pos.z+=(iz*cos-ix*sin)*speed*dt;
-      window.__faceYaw=Math.atan2(-(ix*cos+iz*sin),-(iz*cos-ix*sin));
+      mvx+=(ix*cos+iz*sin)*speed*dt;
+      mvz+=(iz*cos-ix*sin)*speed*dt;
+      if(swingT>=1)window.__faceYaw=Math.atan2(-(ix*cos+iz*sin),-(iz*cos-ix*sin)); /* 揮砍中朝向鎖定（v3.36） */
       player.bob+=dt*speed*.55;
     }
     if(lungeDelay>0)lungeDelay-=dt;
-    else if(lungeVel>.4){ /* 踏步向前：揮砍帶動身體前衝 */
-      player.pos.x+=-Math.sin(player.yaw)*lungeVel*dt;
-      player.pos.z+=-Math.cos(player.yaw)*lungeVel*dt;
+    else if(lungeVel>.4){ /* 踏步向前：沿揮砍鎖定朝向（v3.37，急甩滑鼠不偏向） */
+      const ly=window.__faceYaw??player.yaw;
+      mvx+=-Math.sin(ly)*lungeVel*dt;
+      mvz+=-Math.cos(ly)*lungeVel*dt;
       lungeVel*=Math.pow(.0018,dt);
     }
     if(comboTimer>0)comboTimer-=dt;
-    /* 碰撞與邊界 */
-    for(const c of colliders){
-      const dx=player.pos.x-c.x,dz=player.pos.z-c.z,d=Math.hypot(dx,dz);
-      if(d<c.r&&d>.001){player.pos.x=c.x+dx/d*c.r;player.pos.z=c.z+dz/d*c.r;}
+    /* 碰撞與邊界：位移切 substep（單步 ≤0.6），衝刺/掉幀不穿薄碰撞體（v3.34） */
+    const steps=Math.max(1,Math.ceil(Math.hypot(mvx,mvz)/.6));
+    for(let i=0;i<steps;i++){
+      player.pos.x+=mvx/steps;player.pos.z+=mvz/steps;
+      resolveColliders();
     }
     if(player.pos.y>=-.5 && !caveSegmentClear(oldCaveX,oldCaveZ,player.pos.x,player.pos.z)){
       const x=player.pos.x,z=player.pos.z;
@@ -3057,17 +3236,24 @@ function animate(){
       if(player.pos.y<=0&&!player.falling){player.pos.y=0;player.grounded=true;}
     }
   }
-  const shake=charge>=5?Math.sin(elapsed*46)*.045:0;
+  let shake=charge>=5?Math.sin(elapsed*46)*.045:0;
+  let shakeX=0;
+  if(camShakeT>0){camShakeT-=dt;const k=camShakeAmp*Math.min(1,camShakeT/.22);
+    shake+=Math.sin(elapsed*91)*k;shakeX=Math.cos(elapsed*113)*k*.7;
+    if(camShakeT<=0)camShakeAmp=0;} /* 命中/受擊震屏衰減（v3.35） */
   const caveClose=Math.hypot(player.pos.x-CAVE.x,player.pos.z-CAVE.z)<29;
-  let camBack=caveClose?8.5:17;const camUp=caveClose?3.9:8.5;
-  for(let s=3;s<=camBack;s+=1.15){ /* 沿相機線段取樣碰撞體，撞牆拉近 */
+  let camTarget=caveClose?8.5:(bossFight.active?20.5:17);const camUp=caveClose?3.9:(bossFight.active?9.5:8.5); /* Boss 戰拉遠（v3.37） */
+  for(let s=3;s<=camTarget;s+=1.15){ /* 沿相機線段取樣碰撞體，撞牆拉近 */
     const cx=player.pos.x+Math.sin(player.yaw)*s,cz=player.pos.z+Math.cos(player.yaw)*s;
     let hit=caveClose&&caveSolid(cx,cz);
-    for(const c of colliders){if(Math.hypot(cx-c.x,cz-c.z)<c.r+1.5){hit=true;break;}}
-    if(hit){camBack=Math.max(caveClose?1.1:4,s-2);break;}
+    if(!hit)for(const c of colliders){if(colliderHit(c,cx,cz,1.5)){hit=true;break;}}
+    if(hit){camTarget=Math.max(caveClose?1.1:4,s-2);break;}
   }
+  /* 相機距離平滑：拉近快（防穿牆）、拉遠慢（v3.34） */
+  camBackSmooth+=(camTarget-camBackSmooth)*Math.min(1,dt*(camTarget<camBackSmooth?18:4));
+  const camBack=camBackSmooth;
   camera.position.set(
-    player.pos.x+Math.sin(player.yaw)*Math.cos(player.pitch)*camBack,
+    player.pos.x+Math.sin(player.yaw)*Math.cos(player.pitch)*camBack+shakeX,
     6.3+player.pos.y+camUp-Math.sin(player.pitch)*camBack+shake,
     player.pos.z+Math.cos(player.yaw)*Math.cos(player.pitch)*camBack);
   camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch-.18;
@@ -3133,13 +3319,26 @@ function animate(){
     }
     updateBladeTrail(true,swingT);
     camera.rotation.z=cb.roll*s;
-    camera.fov=(innerHeight>innerWidth?80:66)+s*4.5;camera.updateProjectionMatrix();
+    camera.fov=(innerHeight>innerWidth?80:66)+s*4.5+(dashT>0?5:0);camera.updateProjectionMatrix();
+    /* 命中窗（v3.35）：斬擊段 phase .40–.80 內逐幀判定，踏步進入射程也算；
+       命中頓幀與震屏依段數加重，三段收尾最有份量 */
+    if(!swingHitDone&&swingT>=.40&&swingT<=.80&&bossHitCheck()){
+      swingHitDone=true;
+      hitstopT=comboIdx===2?.09:.05;
+      addCamShake(comboIdx===2?.32:.16,comboIdx===2?.3:.2);
+    }
     if(swingT>=1&&swingBuffer){swingBuffer=false;swing();}
   }else{
     if(!window.__swordOnHand)sword.rotation.set(.5+Math.sin(elapsed*1.7)*.03,player.yaw+Math.PI-.18,-.62+Math.sin(player.bob)*.035);
     updateBladeTrail(false);
     camera.rotation.z*=.8;
+    /* FOV 回正（v3.35）：舊版揮砍結束後 FOV 停在收招值不回來；
+       現在平滑回到基準，閃避中額外 +5 速度感 */
+    const fovBase=(innerHeight>innerWidth?80:66)+(dashT>0?5:0);
+    if(Math.abs(camera.fov-fovBase)>.01){
+      camera.fov+=(fovBase-camera.fov)*Math.min(1,dt*10);camera.updateProjectionMatrix();}
   }
+  dashBtnEl.style.opacity=dashCd>0?.35:1; /* 閃避冷卻視覺（v3.35） */
   /* NPC 待機・Boss 盤旋・雲團漂移 */
   if((window.__shadowT=(window.__shadowT||0)+dt)>(mapMobile?1.10:.60)){window.__shadowT=0;renderer.shadowMap.needsUpdate=true;}
   if(window.__factoryGear)window.__factoryGear.rotation.z+=dt*.05;
@@ -3185,6 +3384,7 @@ function animate(){
   const kite=scene.getObjectByName('kite');
   if(kite){kite.rotation.z=.7+Math.sin(elapsed*1.3)*.22;kite.position.y=34+Math.sin(elapsed*.9)*2.2;}
 
+  camera.updateMatrixWorld();updateBossDir();
   renderer.info.reset();if(mapMobile)renderer.render(scene,camera);else composer.render();
 }
 function resize(){
@@ -3206,7 +3406,7 @@ animate();
   const views={
     town:[10,140,.1,-.04],roster:[0,116,0,.02],tower:[52,-330,0,.16],
     fin:[175,-145,.7,-.02],camp:[-285,0,1.15,0],sheds:[262.5,-244,0,-.02],cave:[258,-270,-Math.PI/2,-.02],
-    gate:[0,158,0,.05],aerial:[0,520,0,-.55,170],console:[66,-383,-1.11,-.02],
+    gate:[0,158,0,.05],aerial:[0,520,0,-.55,170],console:[66,-383,-1.11,-.02],chen:[-16,158,0,-.02],marker:[270,-272,0,-.02],
   };
   if(views[q.get('view')]){const[x,z,yaw,pitch,y=0]=views[q.get('view')];
     player.pos.x=x;player.pos.z=z;player.pos.y=y;player.yaw=yaw;player.pitch=pitch;}

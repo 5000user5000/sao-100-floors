@@ -1,0 +1,205 @@
+# 第 93 層地圖規格 v0.1：座標、範圍、路線與敵人位置
+# 單位公尺。原點是樓層中心，x 向東、y 向北、z 向上；z = 0 是轉移門廣場的地面
+# 換成 Three.js／glTF：X = x、Y = z、Z = -y
+# 沒有標記的位置照 2026-12-24 的試玩版量出來。標 provisional: true 的是提案，還沒有在遊戲裡走過
+# 尺寸都是試作值
+floor: 93
+map_version: "0.1"
+name_zh: "第 93 層：未曉櫻庭與守誓騎士城"
+name_en: "Floor 93: The Undawned Sakura Court & Oathkeep"
+status: "draft"
+ai_assisted: true
+ai_role: "依層主 2026-12-24 同意的方向，把試玩版量到的位置整理成座標，並替沒有座標的地點提案；已由層主逐字審校"
+human_curator: "@NatsusakaCalice"
+human_reviewed: true
+
+coordinate_system:
+  origin: "樓層圓盤中心 (0, 0, 0)"
+  axes: "x 向東、y 向北、z 向上，單位公尺"
+  z_zero: "轉移門廣場的地面"
+  gltf_axes: "X = x、Y = z、Z = -y"
+
+dimensions:
+  diameter_m: 1400
+  radius_m: 700
+  ceiling_z_m: 209  # 同 environment.yaml 的 sky_dome_ceiling_height_m
+  slab_bottom_z_m: -25  # 暫定，沿用共用天空的預設值，全塔還沒有定案
+  steel_visibility_percent: 90
+
+vertical_alignment:
+  from_floor_92:
+    stair_exit: { x: 0, y: -540, z: 0 }
+    note: "第 92 層還沒有人認領，由之後的層主對齊這裡。"
+  labyrinth:
+    has_tower: false
+    stand_in: "sleeping-court"
+    center: { x: 0, y: 480 }
+    radius_m: 36
+  to_floor_94:
+    stairs: { x: 0, y: 505, z: 0 }
+    opens_when: "flag_f093_boss_cleared"
+    note: "在眠櫻庭北側的樹根之間，和第 94 層的樓梯出口對齊。"
+
+terrain:
+  south_gap:
+    name_zh: "南側缺口"
+    center: { x: 0, y: -320 }
+    inner_radius_m: 226
+    half_angle_deg: 66
+    note: "樓板在正南缺了一塊，從平台的護欄一直缺到樓層邊緣。底下常年是雲海，看不見第 92 層，所以居民不知道下面住著人。缺口的由來還沒寫。"
+  mountain_cliff:
+    name_zh: "櫻花山外側的斷崖"
+    height_m: 15
+    note: "山腳超出樓層邊緣的部分沿邊緣切斷，西北面是斷崖。山路都在東南面。"
+
+zones:
+  - id: "south-terrace"
+    sub_zone_id: "floor-093-south-terrace"
+    name_zh: "南門外平台"
+    name_en: "South Terrace"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: 0, y: -536, z: 0 }
+    radius_m: 12
+    connections: ["oathkeep-city"]
+    note: "第 92 層的階梯從這裡上來，沒有怪物。平台沿城牆外側彎成弧形，寬 26 m，外圍是黑鋼護欄，主根從邊緣垂下去。"
+
+  - id: "oathkeep-city"
+    sub_zone_id: "floor-093-oathkeep-city"
+    name_zh: "守誓騎士城"
+    name_en: "Oathkeep"
+    zone_tag: "safe_zone"
+    safe_zone: true
+    center: { x: 0, y: -320, z: 0 }
+    radius_m: 200
+    connections: ["south-terrace", "sakura-avenue", "sakura-mountain"]
+    gates:
+      - { id: "south-gate", name_zh: "南門", at: { x: 0, y: -518 }, width_m: 7.2 }
+      - { id: "north-gate", name_zh: "北城門", at: { x: 0, y: -120 }, width_m: 7.2, note: "立誓處。誓詞刻在兩側門塔的正面。" }
+      - { id: "west-postern", name_zh: "西側門", at: { x: -200, y: -320 }, width_m: 6.8, note: "礦工出入的窄門，外面是渣堆。" }
+    streets:
+      - { name_zh: "南街", from: { x: 0, y: -508 }, to: { x: 0, y: -350 }, width_m: 12 }
+      - { name_zh: "北街", from: { x: 0, y: -290 }, to: { x: 0, y: -134 }, width_m: 12 }
+      - { name_zh: "西街", from: { x: -30, y: -320 }, to: { x: -106, y: -320 }, width_m: 10 }
+      - { name_zh: "東街", from: { x: 30, y: -320 }, to: { x: 95, y: -320 }, width_m: 10, note: "在 (95, -320) 轉向北，通到墓園。" }
+    landmarks:
+      - { id: "teleport-plaza", name_zh: "轉移門廣場", at: { x: 0, y: -320 }, radius_m: 30 }
+      - { id: "forge", name_zh: "黑鋼鍛造區", at: { x: -128, y: -320 }, radius_m: 22 }
+      - { id: "graveyard", name_zh: "無名騎士墓園", at: { x: 95, y: -198 }, radius_m: 22, note: "十二座碑排成半圓，在北半邊。" }
+      - { id: "south-lookout", name_zh: "南城牆望台", at: { x: 48, y: -502, z: 7 }, size_m: { x: 31, y: 17 } }
+      - { id: "warm-hall", name_zh: "暖廳", at: { x: -30, y: -232 }, size_m: { x: 24, y: 40 }, provisional: true, note: "靠近主管線。最冷的夜裡，醒著的人都進得來。" }
+      - { id: "main-valve", name_zh: "總閥門", at: { x: -18, y: -132, z: -3 }, provisional: true, note: "在檢修溝裡。" }
+      - { id: "inn", name_zh: "旅店", at: { x: 38, y: -350 }, size_m: { x: 18, y: 14 }, provisional: true }
+      - { id: "supply-shop", name_zh: "補給鋪", at: { x: 20, y: -376 }, size_m: { x: 12, y: 10 }, provisional: true }
+      - { id: "armoury", name_zh: "兵器庫", at: { x: -38, y: -350 }, size_m: { x: 16, y: 12 }, provisional: true }
+
+  - id: "sakura-avenue"
+    sub_zone_id: "floor-093-sakura-avenue"
+    name_zh: "櫻並木道"
+    name_en: "Sakura Avenue"
+    zone_tag: "field"
+    safe_zone: false
+    bounds: { x_min: -9, x_max: 9, y_min: -120, y_max: 430 }
+    road_width_m: 7
+    connections: ["oathkeep-city", "sleeping-court"]
+    note: "本層沒有迷宮塔，由這條路擔任迷宮的角色。430 到 444 是庭前引道。"
+    sections:
+      - { name_zh: "南段", y_from: -120, y_to: 60 }
+      - { name_zh: "中段", y_from: 60, y_to: 250 }
+      - { name_zh: "北段", y_from: 250, y_to: 430 }
+    warm_pipe: { x: -4, leaks_y: [-88, -30, 26, 92, 150, 214, 270, 334, 392], note: "主管線沿路的西側往北。漏熱的地方，花開得最盛。" }
+    landmarks:
+      - { id: "gorge", name_zh: "裂谷與黑鋼橋", at: { x: 0, y: 152, z: -9 }, size_m: { x: 120, y: 28 }, note: "谷底有發光的根線，只有橋過得去。" }
+      - { id: "fallen-line", name_zh: "落線處", at: { x: 12.6, y: 238 }, note: "一整束發光的根線扎進路旁的地裡。" }
+      - { id: "knight-statues", name_zh: "騎士像", count: 12, x: [-7, 7], west_y: [32, 50, 68, 86, 133, 426], east_y: [28, 46, 64, 82, 133, 426], note: "立在路的兩旁。最後兩對分別在裂谷橋頭與庭門前。" }
+    clearings_y: [[-121, -88], [128, 176], [212, 250], [312, 330]]  # 沒有樹的地方，看得到整片極光
+
+  - id: "sleeping-court"
+    sub_zone_id: "floor-093-sleeping-court"
+    name_zh: "眠櫻庭"
+    name_en: "Court of the Sleeping Sakura"
+    zone_tag: "anti_teleport_zone"  # 只禁轉移結晶，回復與解毒結晶可用，見 boss.md
+    safe_zone: false
+    center: { x: 0, y: 480, z: 0 }
+    radius_m: 36
+    combat_radius_m: 26
+    connections: ["sakura-avenue"]
+    landmarks:
+      - { id: "court-gate", name_zh: "庭門", at: { x: 0, y: 444 } }
+      - { id: "blacksteel-stakes", name_zh: "十二根黑鋼樁", at: { x: 0, y: 480 }, ring_radius_m: 30 }
+      - { id: "root-wall", name_zh: "根壁", at: { x: 0, y: 480 }, ring_radius_m: 39 }
+      - { id: "sleeping-tree", name_zh: "巨櫻的樹幹", at: { x: 0, y: 522 }, radius_m: 4.6 }
+
+  - id: "sakura-mountain"
+    sub_zone_id: "floor-093-sakura-mountain"
+    name_zh: "櫻花山"
+    name_en: "Sakura Mountain"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: -380, y: 180, z: 85 }
+    radius_m: 340
+    connections: ["oathkeep-city"]
+    landmarks:
+      - { id: "slag-heaps", name_zh: "渣堆", at: { x: -316, y: -208, z: 3 } }
+      - { id: "sakura-glade", name_zh: "林間平地", at: { x: -417, y: -62, z: 25 }, radius_m: 11 }
+      - { id: "pithead", name_zh: "礦口平台", at: { x: -366, y: 84, z: 50 }, radius_m: 16 }
+      - { id: "mine-mouth", name_zh: "坑口", at: { x: -382, y: 100, z: 50 } }
+      - { id: "main-gallery", name_zh: "主礦道", at: { x: -403, y: 142, z: 48 }, ceiling_m: 5.4 }
+      - { id: "ore-chamber", name_zh: "礦室", at: { x: -362, y: 222, z: 45 }, radius_m: 8.5 }
+      - { id: "summit-nest", name_zh: "山頂巢域", at: { x: -380, y: 180, z: 85 }, radius_m: 35, provisional: true }
+
+underground:
+  - id: "grave-tunnel"
+    name_zh: "墓園通道"
+    provisional: true
+    points: [[95, -177, -3], [84, -60, -5], [74, 60, -5], [70, 152, -5], [52, 300, -5], [30, 440, -5], [16, 518, -3]]
+    note: "從墓碑後面沿著鎖鏈往北，有一半得跪著走。在裂谷的東端外面繞過去，出口在根壁背面、靠近樹幹的地方。"
+  - id: "service-trench"
+    name_zh: "檢修溝"
+    provisional: true
+    points: [[-30, -138, -3], [-6, -126, -3], [-6, 138, -3], [-6, 166, -3], [-6, 330, -3]]
+    note: "從薇絲娜的後院貼著主管線往北，每隔約 60 m 有一個出口。到裂谷要先上來，走橋過去。330 以北被樹根堵死。"
+  - id: "deep-crack"
+    name_zh: "地下裂縫"
+    provisional: true
+    at: { x: 8, y: 530, z: -8 }
+    size_m: { x: 14, y: 2 }
+    note: "異變那年被絞斷的鋼骨，裂口穿到樓板底下，看得見第 92 層的燈火。團長繞到樹後就看得到；玩家在第 4 章走到通道盡頭時會看見。只能往下看，過不去。"
+
+routes:
+  - id: "main-road"
+    name_zh: "主線"
+    length_m: 1045
+    points: [[0, -540, 0], [0, -518, 0], [0, -320, 0], [0, -120, 0], [0, 444, 0], [0, 480, 0], [0, 505, 0]]
+  - id: "mine-road"
+    name_zh: "上櫻花山"
+    length_m: 714  # 從西側門到礦室
+    points: [[-203, -320, 0], [-272, -276, 1], [-316, -208, 3], [-340, -132, 11], [-402, -90, 21], [-417, -62, 25], [-380, -13, 32], [-334, 30, 43], [-366, 84, 50], [-382, 100, 50], [-403, 142, 48], [-392, 180, 46], [-362, 222, 45]]
+  - id: "summit-path"
+    name_zh: "上山頂的小路"
+    provisional: true
+    points: [[-366, 84, 50], [-330, 130, 69], [-345, 165, 76], [-380, 180, 85]]
+
+encounters:  # 招式與數值見 README.md 第 5 節、monsters.md 與 boss.md
+  - { name_zh: "空甲", zone: "sakura-avenue", kinds: ["劍", "劍", "槍", "盾", "槍", "盾"], at_y: [-85, 10, 105, 200, 295, 390], note: "由南到北各守一段路。居民最遠走到第一具。" }
+  - { name_zh: "花影", zone: "sakura-avenue", y_from: 250, y_to: 430, count: 4 }
+  - { name_zh: "蔓根", zone: "sakura-avenue", y_from: -120, y_to: 430, note: "只在主管線旁邊。", provisional: true }
+  - { name_zh: "霜羽鼬", zone: "sakura-avenue", y_from: -120, y_to: 430, note: "路旁的積霜裡。", provisional: true }
+  - { name_zh: "極光蛾", zone: "sakura-avenue", y_from: -120, y_to: 430, provisional: true }
+  - { name_zh: "熔渣蜥", zone: "sakura-mountain", at: [[-270, -270], [-302, -236]] }
+  - { name_zh: "寄櫻狼", zone: "sakura-mountain", at: [[-422, -56], [-412, -60], [-424, -46]], note: "第一隻帶頭。櫻並木道也會出現，位置還沒定。" }
+  - { name_zh: "黑鋼騎士人偶", zone: "sakura-mountain", at: [[-373, 91]], note: "守在坑口前，左右各移動 6.5 m。它高約 6 m，主礦道的洞頂只有 5.4 m，進不去。" }
+  - { name_zh: "噬鋼獸", zone: "sakura-mountain", at: [[-386, 188]] }
+  - { name_zh: "櫻背巨獸", zone: "sakura-mountain", at: [[-440, 40]], range_m: 45, provisional: true }
+  - { name_zh: "櫻嵐龍", zone: "sakura-mountain", at: [[-380, 180]], range_m: 35, provisional: true }
+  - { name_zh: "極光天偶", zone: "all", note: "極光最盛時從天幕降下，避開鍛造區。" }
+  - { name_zh: "未至黎明的夜天使", zone: "sleeping-court", at: [[0, 480]] }
+
+npc_homes:  # 作息見 npcs/
+  - { npc: "char-f093-squire", name_zh: "艾芮", at: { x: 14, y: -136 }, place: "北城門旁的門房", provisional: true }
+  - { npc: "char-f093-grave-keeper", name_zh: "葛雷姆", at: { x: 70, y: -182 }, place: "墓園旁的石屋", provisional: true }
+  - { npc: "char-f093-stone-carver", name_zh: "史坦", at: { x: 126, y: -208 }, place: "墓園外牆邊的石工坊", provisional: true }
+  - { npc: "char-f093-gardener", name_zh: "薇絲娜", at: { x: -36, y: -146 }, place: "北城牆邊的老屋", provisional: true }
+  - { npc: "char-f093-lamp-bearer", name_zh: "露米娜", at: { x: -22, y: -452 }, place: "城南的小屋", provisional: true }
+  - { npc: "char-f093-flagless-knight", name_zh: "席格", at: { x: 15, y: 434 }, place: "庭門旁的石屋", provisional: true }
+  - { npc: "char-f093-blacksmith", name_zh: "布蘭特", at: { x: -128, y: -323 }, place: "鍛造區的爐邊" }

@@ -15,12 +15,153 @@ export const MAIN_PORT = { x: -16, z: 74, boat: [-16, 84], landing: [-10, 62] };
 export const CITY2_PORT = { x: 308, z: -150, boat: [320, -142], landing: [302, -154] }; // Lectio 山腳港口（東南沿岸）
 export const MAIN_PORTAL = { x: 6.5, z: 58, landing: [-3.5, 58] };     // 主城傳送門（出生點東側，不擋出生朝向）
 
-// 盤山之字路：主城外環 NE（r113）→ 港區 → 住宅坡地 → 瞭望塔，[x, z, 路面 y]
+// 盤山之字路（switchback）：主城外環 NE → 傳送門廣場 → 住宅坡地 → 瞭望塔，[x, z, 路面 y]；
+// 不走直線陡坡、也不走折線尖角：折返彎是連續圓弧髮夾彎，路段本身帶緩彎，
+// 全程曲線；轉彎不做平台，燈籠/路牌只作彎道標示，建模避開路徑或作擋土/護欄。
 export const CITY2_PORTAL_Y = 14; // 傳送門高台（港區上方第一切台）
-export const CITY2_ROAD = [
-  [80, -80, 0], [122, -104, 2], [158, -84, 5], [188, -124, 9], [222, -104, 12],
-  [248, -142, 14], [210, -158, 22], [196, -182, 30], [210, -206, 38],
-  [196, -230, 46], [228, -248, 52], [255, -250, 54],
+// 控制點（之字骨架）：主城外環 NE → 傳送門廣場之字切過山環（舊直線段被
+// 山體埋住、且穿過東北遠景聚落屋群），再之字折返上山至瞭望塔
+// （舊段坡度達 28.8% 陡坡，拉長折返腿降至 <13%）。
+export const CITY2_ROAD_CONTROL = [
+  [74, -54, 0], [94, -82, 2.4], [112, -66, 4.2], [136, -90, 6], [154, -74, 7.8],
+  [178, -98, 9.6], [196, -82, 11.2], [220, -106, 12.8], [238, -122, 13.6], [248, -142, 14],
+];
+// 上段（傳送門廣場 → 瞭望塔）平行腿 serpentine：腿與腿平行、間距 13.5m，
+// 折返是半徑 6.75m 半圓髮夾彎（不抄近路，弧長完整保留，坡度才壓得住）；
+// 對角 V 形折返圓弧化會抄掉四成路長、弧段坡度衝上 28%，故不用。
+const CITY2_ROAD_UPPER = { xWest: 196, xEast: 242, zFirst: -155.5, zStep: 13.5, legs: 5 };
+// 折線骨架 → 連續曲線路心：每個折返點以圓弧（fillet）取代尖角，半徑盡量
+// 取大（受相鄰腿長限制）；腿段中段以 sin² 緩彎側偏，兩端切線連續，
+// 路面/切山/淨空/BFS 全部讀同一條密取樣曲線，不再有筆直長段。
+export function curveRoad(control, { radius = 12, bow = 2.4, step = 3.2 } = {}) {
+  const pts = [];
+  const push = (x, z, y) => {
+    const last = pts[pts.length - 1];
+    if (!last || Math.hypot(x - last[0], z - last[1]) > .4) pts.push([x, z, y]);
+  };
+  // 各折返點的圓弧切點與圓心
+  const bends = control.map((b, i) => {
+    if (i === 0 || i === control.length - 1) return null;
+    const a = control[i - 1], c = control[i + 1];
+    const d1 = [b[0] - a[0], b[1] - a[1]], d2 = [c[0] - b[0], c[1] - b[1]];
+    const l1 = Math.hypot(...d1), l2 = Math.hypot(...d2); if (!l1 || !l2) return { r: 0, trim: 0, from: [...b], to: [...b], center: [b[0], b[1]] }; // 重複控制點防呆：零長邊不除零
+    const u1 = [d1[0] / l1, d1[1] / l1], u2 = [d2[0] / l2, d2[1] / l2];
+    const cos = Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1]));
+    const delta = Math.acos(cos); if (delta < 1e-6) return { r: 0, trim: 0, from: [...b], to: [...b], center: [b[0], b[1]] }; // delta≈0 共線防呆：tan(delta/2)≈0 使 r=trim/tan 變 0/0 NaN，退化為直通點
+    const trim = Math.min(radius * Math.tan(delta / 2), .46 * Math.min(l1, l2));
+    const r = trim / Math.tan(delta / 2);
+    const bis = [-u1[0] + u2[0], -u1[1] + u2[1]], bl = Math.hypot(...bis) || 1;
+    const dist = r / Math.cos(delta / 2);
+    return {
+      r, trim,
+      from: [b[0] - u1[0] * trim, b[1] - u1[1] * trim, b[2] - (b[2] - a[2]) * trim / l1],
+      to: [b[0] + u2[0] * trim, b[1] + u2[1] * trim, b[2] + (c[2] - b[2]) * trim / l2],
+      center: [b[0] + bis[0] / bl * dist, b[1] + bis[1] / bl * dist],
+    };
+  });
+  for (let i = 0; i < control.length - 1; i++) {
+    const start = i === 0 ? control[0] : bends[i].to;
+    const end = i === control.length - 2 ? control[i + 1] : bends[i + 1].from;
+    const dx = end[0] - start[0], dz = end[1] - start[1], len = Math.hypot(dx, dz);
+    const n = Math.max(1, Math.round(len / step));
+    const side = i % 2 ? 1 : -1; // 緩彎左右交替，路段不筆直
+    const bowAmp = Math.min(bow, len * .09);
+    for (let k = i === 0 ? 0 : 1; k <= n; k++) {
+      const t = k / n, off = bowAmp * side * Math.sin(Math.PI * t) ** 2;
+      push(start[0] + dx * t - dz / (len || 1) * off,
+        start[1] + dz * t + dx / (len || 1) * off,
+        start[2] + (end[2] - start[2]) * t);
+    }
+    const bend = bends[i + 1];
+    if (bend) { // 圓弧髮夾彎：繞圓心等角取樣，y 沿弧長緩升
+      const a0 = Math.atan2(bend.from[1] - bend.center[1], bend.from[0] - bend.center[0]);
+      let a1 = Math.atan2(bend.to[1] - bend.center[1], bend.to[0] - bend.center[0]);
+      while (a1 - a0 > Math.PI) a1 -= Math.PI * 2;
+      while (a1 - a0 < -Math.PI) a1 += Math.PI * 2;
+      const m = Math.max(3, Math.round(Math.abs(a1 - a0) * bend.r / step));
+      for (let k = 1; k <= m; k++) {
+        const t = k / m, ang = a0 + (a1 - a0) * t;
+        push(bend.center[0] + Math.cos(ang) * bend.r,
+          bend.center[1] + Math.sin(ang) * bend.r,
+          bend.from[2] + (bend.to[2] - bend.from[2]) * t);
+      }
+    }
+  }
+  return pts;
+}
+// 上段 serpentine 路心：入口斜腿 → 半圓髮夾彎＋帶緩彎的平行腿交替 → 出口斜腿；
+// y 按全段弧長均分（傳送門 14 → 瞭望塔 54），坡度全程一致、不在彎上陡升。
+function upperRoad() {
+  const { xWest, xEast, zFirst, zStep, legs } = CITY2_ROAD_UPPER;
+  const r = zStep / 2, pts = [];
+  const push = (x, z) => {
+    const last = pts[pts.length - 1];
+    if (!last || Math.hypot(x - last[0], z - last[1]) > .4) pts.push([x, z, 0]);
+  };
+  const leg = (ax, az, bx, bz, side) => { // 帶 sin² 緩彎的腿段，兩端切線連續
+    const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
+    const n = Math.max(2, Math.round(len / 3.2)), bowAmp = Math.min(2.4, len * .06);
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, off = bowAmp * side * Math.sin(Math.PI * t) ** 2;
+      push(ax + dx * t - dz / len * off, az + dz * t + dx / len * off);
+    }
+  };
+  const hairpin = (cx, cz, west) => { // 半圓髮夾彎：由南腿切點繞外側到北腿切點
+    const m = 8;
+    for (let k = 0; k <= m; k++) {
+      const ang = Math.PI / 2 + (west ? 1 : -1) * Math.PI * k / m;
+      push(cx + Math.cos(ang) * r, cz + Math.sin(ang) * r);
+    }
+  };
+  leg(248, -142, xWest, zFirst, -1); // 入口斜腿（傳送門廣場西出）
+  for (let i = 0; i < legs; i++) {
+    const zLeg = zFirst - zStep * (i + 1), east = i % 2 === 0;
+    hairpin(east ? xWest : xEast, zLeg + r, east);
+    leg(east ? xWest : xEast, zLeg, east ? xEast : xWest, zLeg, i % 2 ? 1 : -1);
+  }
+  leg(xEast, zFirst - zStep * legs, 255, -250, 1); // 出口斜腿至瞭望塔
+  let total = 0;
+  const cum = pts.map((p, i) => (total += i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0));
+  pts.forEach((p, i) => { p[2] = CITY2_PORTAL_Y + (54 - CITY2_PORTAL_Y) * cum[i] / total; });
+  return pts;
+}
+// 接點平滑：傳送門廣場轉向與出口斜腿接點以二次 Bezier 圓弧化，不留尖角
+function smoothJunction(pts, idx, trim) {
+  const at = (dir) => {
+    let d = 0;
+    for (let i = idx; dir > 0 ? i < pts.length - 1 : i > 0; i += dir) {
+      const seg = Math.hypot(pts[i + dir][0] - pts[i][0], pts[i + dir][1] - pts[i][1]);
+      if (d + seg >= trim) {
+        const t = (trim - d) / seg;
+        return { i: dir > 0 ? i : i + dir, p: [0, 1, 2].map((k) => pts[i][k] + (pts[i + dir][k] - pts[i][k]) * t) };
+      }
+      d += seg;
+    }
+    return { i: dir > 0 ? pts.length - 1 : 0, p: pts[dir > 0 ? pts.length - 1 : 0] };
+  };
+  const A = at(-1), C = at(1), B = pts[idx], arc = [];
+  for (let k = 0; k <= 8; k++) {
+    const t = k / 8, u = 1 - t;
+    arc.push([0, 1, 2].map((j) => u * u * A.p[j] + 2 * u * t * B[j] + t * t * C.p[j]));
+  }
+  return [...pts.slice(0, A.i + 1), ...arc, ...pts.slice(C.i + 1)];
+}
+const _lowerRoad = curveRoad(CITY2_ROAD_CONTROL);
+let _road = [..._lowerRoad, ...upperRoad().slice(1)];
+_road = smoothJunction(_road, _lowerRoad.length - 1, 13);
+_road = smoothJunction(_road,
+  _road.reduce((bi, p, i) => Math.hypot(p[0] - 242, p[1] + 223) < Math.hypot(_road[bi][0] - 242, _road[bi][1] + 223) ? i : bi, 0), 12);
+export const CITY2_ROAD = _road;
+// 折返彎頂：只放彎道燈籠/路牌作標示，不做平台建模
+export const CITY2_ROAD_BENDS = [
+  ...CITY2_ROAD_CONTROL.slice(1, -1).map(([x, z, y]) => ({ x, z, y })),
+  ...Array.from({ length: CITY2_ROAD_UPPER.legs }, (_, i) => {
+    const east = i % 2 === 0, { xWest, xEast, zFirst, zStep } = CITY2_ROAD_UPPER;
+    const x = (east ? xWest : xEast) + (east ? -1 : 1) * zStep / 2;
+    const z = zFirst - zStep * (i + .5);
+    return { x, z, y: CITY2_ROAD.reduce((best, p) =>
+      Math.hypot(p[0] - x, p[1] - z) < Math.hypot(best[0] - x, best[1] - z) ? p : best)[2] };
+  }),
 ];
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -94,8 +235,8 @@ export const CITY2_STALLS = Array.from({ length: 8 }, (_, i) => {
 function buildBuildingList() {
   const rng = mulberry(20261220);
   const plan = [ // [台面索引, 棟數, x 範圍]
-    [0, 2, 212, 284], [1, 7, 206, 322], [2, 8, 206, 324], [3, 9, 204, 328],
-    [4, 8, 210, 322], [5, 4, 224, 308], [6, 2, 228, 284],
+    [0, 2, 212, 284], [1, 6, 200, 328], [2, 9, 190, 336], [3, 9, 198, 334],
+    [4, 8, 200, 332], [5, 4, 224, 308], [6, 2, 228, 284], // 之字路切台面，住宅台面 x 範圍放寬補滿
   ];
   const roofCycle = ['flat', 'flat', 'hip', 'flat', 'flat', 'hip', 'flat', 'dome']; // 平頂為主、橙坡頂次之、藍圓頂地標配給 1/8
   const list = [];
@@ -106,14 +247,14 @@ function buildBuildingList() {
     for (let x = x0; x <= x1; x += 1.5) {
       const w = tier === 'harbour' ? 5.6 + rng() * 2.2 : 5.8 + rng() * 4.4;
       const d = 5 + rng() * 2.6, z = contourZ(x, t) + (rng() - .5) * 2.2;
-      if (ellipseE(x, z) > .92) continue;
-      if (city2RoadInfo(x, z).d < Math.hypot(w, d) / 2 + 1.9) continue;
+      if (ellipseE(x, z) > .95) continue;
+      if (city2RoadInfo(x, z).d < Math.hypot(w, d) / 2 + 1.65) continue;
       if (Math.hypot(x - 248, z + 142) < 13.5) continue;
       if (Math.hypot(x - CITY2_PORTAL.x, z - CITY2_PORTAL.z) < 11) continue;
       if (Math.hypot(x - CITY2_PORT.landing[0], z - CITY2_PORT.landing[1]) < 9.5) continue;
       if (Math.hypot(x - 255, z + 254) < 13) continue;
       if (CITY2_STALLS.some((s2) => Math.hypot(x - s2.x, z - s2.z) < 4.6)) continue;
-      if (nearAlley(x, z, w / 2 - 1.6)) continue;
+      if (nearAlley(x, z, w / 2 - 2.2)) continue;
       cands.push({ x, z, w, d, score: rng() - Math.abs(x - 262) / 230 }); // 密度中心密、邊緣疏
     }
     if (cands.length < count * 3) for (let x = x0; x <= x1; x += 1.5) { // 放寬池：小屋補滿
@@ -128,7 +269,7 @@ function buildBuildingList() {
     }
     cands.sort((a, b) => b.score - a.score);
     const placed = [];
-    for (const gap of [10.6, 9.6, 8.8, 8.0, 7.4, 6.9]) {
+    for (const gap of [10.6, 9.6, 8.8, 8.0, 7.4, 6.9, 6.3, 5.8, 5.2, 4.8]) { // 之字路切台面後補滿 40 棟的放寬階梯
       for (const c of cands) {
         if (placed.length >= count) break;
         if (placed.some((b) => Math.abs(c.x - b.x) < gap)) continue;
@@ -172,69 +313,136 @@ export const LECTIO_INN = { x: _innBuilding.x, z: _innBuilding.z, y: _innBuildin
   ry: _innBuilding.ry, building: _innBuilding };
 export const CITY2_COLLIDERS = [...CITY2_BUILDINGS.map((b) => ({ x: b.x, z: b.z, hw: b.w / 2 + .35, hd: b.d / 2 + .35, ry: b.ry })),
   ...CITY2_STALLS.map((t) => ({ x: t.x, z: t.z, hw: 1.5, hd: 1.1, ry: 0 }))];
+// ── 階梯密鋪（Ticket B）：附屬小量體計畫（純資料）──
+// 沿等高線屋群以側附小量體＋前露台＋低院牆加密，前排屋頂銜接後排地基的錯落感；
+// 不改 40 棟佈局/碰撞/可走範圍，渲染併入既有 InstancedMesh（零新增 draw call）。
+// 側附量體逐棟驗淨空（鄰屋/巷口/盤山路），不合者跳過，不硬塞穿模。
+export const CITY2_DENSE_ANNEX = CITY2_BUILDINGS.flatMap((b, i) => {
+  const aw = 2.3 + ((i * 37) % 10) / 10 * 1.3, ad = b.d * .72, ah = Math.min(b.h * .62, 4.6);
+  for (const side of [i % 2 ? 1 : -1, i % 2 ? -1 : 1]) {
+    const ox = side * (b.w / 2 + aw / 2 - .35), oz = ((i * 53) % 10) / 10 - .5;
+    const cx = b.x + ox * Math.cos(b.ry) + oz * Math.sin(b.ry);
+    const cz = b.z - ox * Math.sin(b.ry) + oz * Math.cos(b.ry);
+    if (nearAlley(cx, cz, aw / 2 - 1.2)) continue;
+    if (city2RoadInfo(cx, cz).d < aw / 2 + 2.2) continue;
+    if (CITY2_BUILDINGS.some((o, j) => j !== i
+      && Math.abs(cx - o.x) < (aw + o.w) / 2 + .7 && Math.abs(cz - o.z) < (ad + o.d) / 2 + .7)) continue;
+    return [{ i, ox, oz, w: aw, d: ad, h: ah }];
+  }
+  return [];
+});
+// 觀景點（255,-246）石砌護欄：面向山城與海灣（南側）弧段，高 .95m＋壓頂石；
+// 中央留 3.6m 開口不擋通道/觸發站位。前景石欄→中景白屋→遠景海灣三層構圖。
+export const CITY2_VIEWPOINT_RAIL = Array.from({ length: 15 }, (_, k) => {
+  const x = 248.6 + k * .92;
+  return { x, z: -242.7 - Math.pow((x - 255) / 7, 2) * 1.1, len: .98, h: .95,
+    ry: Math.atan2(2 * (x - 255) * 1.1 / 49, 1) };
+}).filter((seg) => Math.abs(seg.x - 255) > 1.8);
 
 // 階梯路線資料先行（與 Three 解耦）：只借資料先行機制，不複製任何 layout 座標/名稱/常數；
 // Lectio 座標（255,-205）與階梯建模皆為本層自有（原作道路為貼地色帶，階梯為自加）。
 export const CITY2_SEED = 'f007-city2-20261219';
+// 城區內部只留 1 條階梯巷：傳送門（262,-148）東側 x=270 巷，距傳送門 8m、
+// 貼廣場東緣，段 2 台階面含與廣場同高 y=14 的接點；其餘兩巷＋原天階（x=254，
+// 房屋左側長梯）全改坡道——uyu 2026-12-23 指截圖左邊多一條，即原天階。
+const alleySegments = (ax, ai) => {
+  const segs = [];
+  const top = ax === 296 ? 3 : 5; // 東巷只上到第三台面（港區側）
+  for (let i = 0; i < top; i++) {
+    const a = CITY2_TERRACES[i], b = CITY2_TERRACES[i + 1];
+    segs.push({
+      id: `alley-${ax}-${i + 1}`, name_zh: `巷${'一二三'[ai]}段${i + 1}`,
+      from: [ax, +contourZ(ax, a.t).toFixed(2), a.y], to: [ax, +contourZ(ax, b.t).toFixed(2), b.y],
+      width: 2.6,
+    });
+  }
+  return segs;
+};
 export const CITY2_STAIRS = [
-  { id: 'sky-stair', name_zh: '天階', from: [254, -154, 11.5], to: [254, -212, 35.5], width: 3.2, stepH: 0.2 },
-  // 放射階梯巷：逐台面分段（每段跨一面擋土牆，台階面與台面高度對齊）
-  ...ALLEY_X.flatMap((ax, ai) => {
-    const segs = [];
-    const top = ax === 296 ? 3 : 5; // 東巷只上到第三台面（港區側）
-    for (let i = 0; i < top; i++) {
-      const a = CITY2_TERRACES[i], b = CITY2_TERRACES[i + 1];
-      segs.push({
-        id: `alley-${ax}-${i + 1}`, name_zh: `階梯巷${'一二三'[ai]}段${i + 1}`,
-        from: [ax, +contourZ(ax, a.t).toFixed(2), a.y], to: [ax, +contourZ(ax, b.t).toFixed(2), b.y],
-        width: 2.6, stepH: 0.2,
-      });
-    }
-    return segs;
-  }),
+    // 寬3.4=石板寬,東緣268.7切巷道西緣;平台寬對齊width,石板上不掉落。
+  {      id: 'portal-stair-link', name_zh: '傳送門連接段', from: [267, -152, 14], to: [267, -161.13, 14], width: 3.4, stepH: 0.2 },
+  { id: 'portal-stair-join', name_zh: '傳送門連接段東接', from: [267, -161.13, 14], to: [269.7, -161.13, 14], width: 2.2, stepH: 0.2 },
+  ...alleySegments(270, 1).map((s, i) => ({ ...s, name_zh: `傳送門階梯巷段${i + 1}`, stepH: 0.2 })),
+];
+export const CITY2_RAMPS = [
+  { id: 'sky-ramp', name_zh: '天階坡道', from: [254, -154, 11.5], to: [254, -212, 35.5], width: 3.2 },
+  ...ALLEY_X.flatMap((ax, ai) => (ax === 270 ? []
+    : alleySegments(ax, ai).map((s) => ({ ...s, name_zh: `坡道${s.name_zh}` })))),
 ];
 export function city2LayoutData() {
   return { seed: CITY2_SEED, center: SECOND_CITY.center, road: CITY2_ROAD,
     buildings: CITY2_BUILDINGS.map((b) => [b.x, b.z, b.y, b.tier]),
-    stairs: CITY2_STAIRS, stalls: CITY2_STALLS };
+    stairs: CITY2_STAIRS, ramps: CITY2_RAMPS, stalls: CITY2_STALLS };
 }
-export function city2StairInfo(x, z) {
-  let best = null;
-  for (const r of CITY2_STAIRS) {
+function city2RouteInfo(routes, x, z, smooth) {
+  let best = null, sum = 0, ySum = 0, wMax = 0;
+  for (const r of routes) {
     const [ax, az, ay] = r.from, [bx, bz, by] = r.to;
     const dx = bx - ax, dz = bz - az;
     const t = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz));
     const d = Math.hypot(x - (ax + dx * t), z - (az + dz * t));
     if (d <= r.width / 2 && (!best || d < best.d)) {
       const rawY = lerp(ay, by, t);
-      const y = ay + Math.floor((rawY - ay) / r.stepH) * r.stepH; // 台階面高度（heightAt 對齊）
+      const y = smooth ? rawY : ay + Math.floor((rawY - ay) / r.stepH) * r.stepH; // 坡道平滑／台階面高度（heightAt 對齊）
       best = { d, y, route: r, t };
     }
   }
   return best;
 }
+export function city2StairInfo(x, z) { return city2RouteInfo(CITY2_STAIRS, x, z, false); }
+export function city2RampInfo(x, z) { return city2RouteInfo(CITY2_RAMPS, x, z, true); }
+// 走廊近旁查詢（地形漸入用）：回傳 width/2+pad 內最近路線與其路面高，
+// 中心線外高度沿段線性外推（端點夾制），供 heightAt 把切坡/填方漸入山體。
+function city2RouteNear(x, z, pad) {
+  let best = null, sum = 0, ySum = 0, wMax = 0;
+  for (const [routes, smooth] of [[CITY2_STAIRS, false], [CITY2_RAMPS, true]]) {
+    for (const r of routes) {
+      const [ax, az, ay] = r.from, [bx, bz, by] = r.to;
+      const dx = bx - ax, dz = bz - az;
+      const t = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz));
+      const d = Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+      if (d <= r.width / 2 + pad && (!best || d - r.width / 2 < best.d - best.route.width / 2)) {
+        const rawY = lerp(ay, by, t);
+        best = { d, route: r, y: smooth ? rawY : ay + Math.floor((rawY - ay) / r.stepH) * r.stepH };
+      }
+    }
+  }
+  return best;
+}
+// Lectio 地形 sheet 權重：城區橢圓內為 1，向外漸降至 0。
+// 主地形 mesh 範圍內（兩城之間、驛站後方）sheet 依此權重沉到主地形之下，
+// 不再以海床面/複製面穿出主地形；城區與東側海岸仍由本 sheet 呈現。
+export function lectioSheetMask(x, z) {
+  return 1 - smoothstep(1.0, 1.28, ellipseE(x, z));
+}
 
 // 切台壓平目標：房屋台面/等高線巷/市集/風車台。回傳 {y, w} w=壓平權重（邊緣漸入山坡）。
 function padTarget(x, z) {
-  let best = null;
-  const consider = (d, r, y) => {
+  let best = null, sum = 0, ySum = 0, wMax = 0;
+  const add = (y, w, prio, core) => {
+    const a = w + prio * 2 * core, wt = w * w * a ** 4;
+    sum += wt; ySum += wt * y; wMax = Math.max(wMax, w);
+    if (!best || wt > best.wt) best = { y, w, prio, wt };
+  };
+  const consider = (d, r, y, prio = 0) => {
     if (d > r + 5) return;
     const w = 1 - smoothstep(r, r + 5, d);
-    if (!best || w > best.w) best = { y, w };
+    // 加權混合非勝者全拿, core 連續權重漸變：港區盆地曾以 w=1 平手壓過房屋 pad，東側兩棟浮空 16m
+    add(y, w, prio, Math.max(0, 1 - d / r));
   };
-  consider(Math.hypot(x - 236, z + 240), 6.5, 50); // 風車台（盤山路山脊肩部，優先於鄰屋台面）
-  consider(Math.hypot(x - 305, z + 152), 21, 3.5); // 港區盆地：碼頭/貨箱/渡船落點貼水，不被東側山坡埋掉
-  for (const b of CITY2_BUILDINGS) consider(Math.hypot(x - b.x, z - b.z), Math.max(b.w, b.d) * .72, b.y);
-  for (const st of CITY2_STALLS) consider(Math.hypot(x - st.x, z - st.z), 3.2, st.y);
+  consider(Math.hypot(x - 236, z + 240), 6.5, 50, 3); // 風車台（盤山路山脊肩部，優先於鄰屋台面）
+  consider(Math.hypot(x - 305, z + 152), 21, 3.5, 1); // 港區盆地：碼頭/貨箱/渡船落點貼水，不被東側山坡埋掉
+  for (const b of CITY2_BUILDINGS) consider(Math.hypot(x - b.x, z - b.z), Math.max(b.w, b.d) * .72, b.y, 2);
+  for (const st of CITY2_STALLS) consider(Math.hypot(x - st.x, z - st.z), 3.2, st.y, 1);
   const t = contourT(x, z);
   for (const lt of CITY2_LANE_TS) {
     const d = Math.abs(t - lt);
     if (d < 7 && ellipseE(x, z) < .98) {
       const w = (1 - smoothstep(2.2, 7, d)) * .92;
-      if (!best || w > best.w) best = { y: terraceLevel(lt), w };
+          add(terraceLevel(lt), w, 0, Math.max(0, 1 - d / 7));
     }
   }
-  return best;
+  return best ? { y: ySum / sum, w: wMax, prio: best.prio } : null;
 }
 
 function baseHeight(x, z) {
@@ -242,7 +450,12 @@ function baseHeight(x, z) {
   const theta = Math.atan2((z - SECOND_CITY.center[1]) / SECOND_CITY.rz, (x - SECOND_CITY.center[0]) / SECOND_CITY.rx);
   const coastMod = 1 + .055 * Math.sin(theta * 5 + 1.7) + .035 * Math.sin(theta * 9 - .6);
   const e = ellipseE(x, z) / coastMod;
-  const edge = 1 - smoothstep(0.98, 1.13, e);
+  // 海岸邊坡放寬（原 0.98–1.13 約 11m 落差 20–35m 成垂直崖牆，截圖整島如切塊）：
+  // 東/南 0.96–1.38 約 34m 緩降入海；西/北面朝兩城之間，提早 0.84–1.18
+  // 降坡，山體在主地形 mesh 邊界前已落下，不以整面崖牆切斷兩城之間。
+  const west = Math.max(0, -Math.cos(theta)), north = Math.max(0, -Math.sin(theta));
+  const edge = 1 - smoothstep(lerp(.96, .74, Math.max(west, north * .7)),
+    lerp(1.38, 1.22, west), e);
   let mountain = terraceLevel(contourT(x, z)) + mountainRelief(x, z);
   if (mountain > 57) mountain = 57 + (mountain - 57) * .25; // 背山軟上限：瞭望塔（基座55/塔頂72）仍為最高地標
   const pad = edge > 0 ? padTarget(x, z) : null;
@@ -250,22 +463,49 @@ function baseHeight(x, z) {
   return lerp(-2.4, mountain, edge);
 }
 
-export function secondCityHeightAt(x, z) {
+const _secondCityHeightCache = new Map(); export function secondCityHeightAt(x, z) { const _hk = x + ',' + z; const _cached = _secondCityHeightCache.get(_hk); if (_cached !== undefined) return _cached; if (_secondCityHeightCache.size > 8192) _secondCityHeightCache.clear(); // 快取包裝：每幀同座標多次呼叫只算一次（精確座標鍵、值不變、上限清空防無界成長）
   let h = baseHeight(x, z);
   // 盤山路走廊：路基隆起連主城，路面壓平（邊坡陡收，不埋鄰屋）
   const road = city2RoadInfo(x, z);
   if (road.d < 42) {
-    // 盤山路沿西側山脊切出：路基是寬山脊而非窄堤，之字彎外側陡落、內側切坡
-    const ridge = road.y - 0.35 - Math.max(0, road.d - 4) * 0.48;
-    h = Math.max(h, ridge);
-    h = lerp(h, road.y, 1 - smoothstep(2.6, 6.5, road.d));
+    // 盤山路沿西側山脊切出：路基是寬山脊而非窄堤。邊坡放緩（0.48→0.34/m）
+    // ＋軟最大值接山體（原硬 max 在交線切出折痕崖面，兩城之間路基如懸空堤）。
+    const ridge = road.y - 0.35 - Math.max(0, road.d - 4) * 0.34;
+    // 路脊影響 10–27m 漸退回山體：原 42m 硬截斷在路外形成整圈崖環（實測 x140→150 跳 24m）
+    const ridgeH = 0.5 * (h + ridge + Math.sqrt((h - ridge) ** 2 + 4)) - 1;
+    h = lerp(h, ridgeH, 1 - smoothstep(10, 27, road.d));
+    h = lerp(h, road.y, 1 - smoothstep(2.6, 10, road.d));
   }
   const ld = Math.hypot(x - CITY2_LOOKOUT.x, z - CITY2_LOOKOUT.z);
   if (ld < 11) h = lerp(h, CITY2_LOOKOUT.y, 1 - smoothstep(6, 11, ld));
   const pd = Math.hypot(x - CITY2_PORTAL.x, z - CITY2_PORTAL.z);
   if (pd < 9) h = lerp(h, CITY2_PORTAL_Y, 1 - smoothstep(4.5, 9, pd)); // 傳送門石台廣場（高台，擋土牆圍邊）
-  const stair = city2StairInfo(x, z);
-  if (stair) h = stair.y; // 可走高度按階梯函式：不懸空不穿階
+  // 房屋/港區/風車 pad 在路脊之後重套：路脊曾埋屋 18m、港區 pad 曾浮屋 16m（實測中心高差）。
+  const pad = padTarget(x, z);
+  if (pad && pad.prio >= 1) h = lerp(h, pad.y, pad.w * pad.w);
+  // 階梯/坡道走廊：路面寬內精確貼合（可走高度不變），寬外 8m 把地形漸入
+  // 路面高——原硬切使坡道成白溝、兩側 9–16m 垂直崖（實測 edge jump）。
+  // 漸入權重讓房屋 pad（不把屋基拉向坡道）。
+  const near = city2RouteNear(x, z, 8);
+  if (near) {
+    const hw = near.route.width / 2;
+    const guard = pad && pad.prio >= 2 ? 1 - pad.w * .35 : 1;
+    h = near.d <= hw ? near.y : lerp(h, near.y, (1 - smoothstep(hw, hw + 8, near.d)) * guard);
+  }
+  // 路廊＋傳送門廣場重申（最後壓回）：pad 重套與 routeNear 漸入曾把路心
+  // 與廣場東半拉離路面／廣場高（路心偏差 >1.5m、廣場東半掉 4.8m），故在
+  // 一切漸入之後再壓一次。路線寬內不壓：階梯／坡道踏面與路廊交會（橋下
+  // 穿行）仍以 routeNear 為準；路廊只保護帶寬 5.2m、肩部漸出至 4.6m，
+  // 不回拉路旁房屋台面。廣場平坦至視覺圓盤 r6.3、漸出至 9.5m。
+  const onRoute = near && near.d <= near.route.width / 2;
+  const rf = near ? smoothstep(near.route.width / 2, near.route.width / 2 + 2.5, near.d) : 1;
+  const overpass = near && road.d < 4.6 && road.y - near.y > 2.5; // 路面從巷子上方跨過
+  const routeFade = overpass ? 1 : rf * rf * rf;
+  if (!onRoute) {
+    if (pd < 9.5) h = lerp(h, CITY2_PORTAL_Y, (1 - smoothstep(6.3, 9.5, pd)) * routeFade);
+    if (road.d < 4.6) h = lerp(h, road.y, (1 - smoothstep(2.6, 4.6, road.d)) * routeFade);
+  }
+  _secondCityHeightCache.set(_hk, h);
   return h;
 }
 
@@ -381,14 +621,23 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i) + (X0 + X1) / 2, z = pos.getZ(i) + (Z0 + Z1) / 2;
       let h = secondCityHeightAt(x, z);
-      if (mainHeightAt && x < 182 && z > -182) h = Math.max(h, mainHeightAt(x, z) - 0.05);
+      // 兩城之間/驛站後方：本 sheet 在主地形 mesh 範圍內依城區權重沉到
+      // 主地形之下 1.1m（原 max(main-0.05) 使海床面與複製面穿出主地形、
+      // 交線鋸齒破裂）；城區內權重 1 不受影響，東側無主地形處照常呈現。
+      if (mainHeightAt && x > -182 && x < 182 && z > -182 && z < 182) {
+        const mask = lectioSheetMask(x, z);
+        if (mask < 1) h = lerp(mainHeightAt(x, z) - 1.1, h, mask);
+      }
+      // patch 矩形邊界潛入海面下，不留硬直角 sheet 邊（截圖右下青色塊角）。
+      const edgeDist = Math.min(x - X0, X1 - x, z - Z0, Z1 - z);
+      if (edgeDist < 16) h = lerp(-9, h, smoothstep(0, 16, edgeDist));
       xs[i] = x; zs[i] = z; hs[i] = h;
       pos.setXYZ(i, x, h, z);
     }
     const C = (hex) => new THREE.Color(hex);
     const deepSea = C(0x185a7d), midSea = C(0x2f84a3), shallow = C(0x86c8ba),
       wetSand = C(0xb08a5e), drySand = C(0xe6d3a3), algae = C(0x5d6b52),
-      grassA = C(0xb5bd86), grassB = C(0x8fae67), lush = C(0x6f9a58), dry = C(0xcbb98f),
+      grassA = C(0xa9b878), grassB = C(0x7fa35c), lush = C(0x6f9a58), dry = C(0xcbb98f),
       earth = C(0xa3906f), rockWarm = C(0xab9c80), rockCool = C(0x8d968c), rockDark = C(0x767d72),
       dust = C(0xd6c49c), quay = C(0xcabfa4), haze = C(0xa9c8cf), c = new THREE.Color(), c2 = new THREE.Color();
     const W = SX + 1;
@@ -543,7 +792,7 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
     const rg = new THREE.BufferGeometry();
     rg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     rg.setIndex(idx); rg.computeVertexNormals();
-    const roads = new THREE.Mesh(rg, paper(THREE, 0xe2d4b4, { side: THREE.DoubleSide }));
+    const roads = new THREE.Mesh(rg, paper(THREE, 0xdcc9a4, { side: THREE.DoubleSide }));
     roads.receiveShadow = true; group.add(roads);
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3));
@@ -561,9 +810,11 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
         const z = contourZ(x, bt);
         if (ellipseE(x, z) > .97 || city2RoadInfo(x, z).d < 5.2 || nearAlley(x, z, .6)) continue;
         const ry = -Math.atan(curveDeriv(x));
-        // 高擋土牆：向下深嵌坡腳、向上托住上層切台（8m 階差）
-        walls.push({ p: [x, lowerY + 2.1, z], ry, s: [3.6, 11.8, 1.3], c: pick(stoneTints) });
-        caps.push({ p: [x, lowerY + CITY2_TERRACE_STEP + .18, z], ry, s: [3.6, .36, 1.6], c: 0xc4b294 });
+        // 高擋土牆貼陡坡頂（t=bt+1.7）：原牆在 bt 中點、地形僅升一半，
+        // 牆帽懸空 4m 成棕色浮板；移至坡頂後帽與上層台面齊平、牆身嵌坡。
+        const wz = contourZ(x, bt + 1.7);
+        walls.push({ p: [x, lowerY + 2.1, wz], ry, s: [3.6, 11.8, 1.3], c: pick(stoneTints) });
+        caps.push({ p: [x, lowerY + CITY2_TERRACE_STEP + .18, wz], ry, s: [3.6, .36, 1.6], c: 0xc4b294 });
         // 牆腳碎石＋灌木帶：擋土牆與台面草地之間不硬切（獨立 rng，不漂移既有排布）
         if (rngW() < .8) {
           const fx = x + (rngW() - .5) * 2.6, fs = .32 + rngW() * .62;
@@ -620,11 +871,11 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
 
   steps.push(() => {
     // ── 40 棟建築：白牆（#EBE7DF 上限，奶油色系微差）/三種屋頂/窗/門/遮陽棚 ──
-    const wallTints = [0xebe7df, 0xf3ead8, 0xe9e2d2, 0xf0e6da, 0xf2ddd2, 0xdfe8ea];
-    const shutterTints = [0x2456a6, 0x2456a6, 0x2e7d86, 0xe8dfc8];
+    const wallTints = [0xf7f3ea, 0xf3ead8, 0xefe6d4, 0xf8f5ee, 0xe9dfca]; // 聖托里尼：白牆＋暖沙白（港區偏暖、上城偏純白）
+    const shutterTints = [0x2456a6, 0x2456a6, 0x2456a6, 0x2e7d86]; // 鈷藍百葉為主
     const walls = [], plinths = [], domes = [], hips = [], slabs = [], annexes = [];
     const windows = [], shutters = [], doors = [], awnings = [];
-    for (const b of CITY2_BUILDINGS) {
+    CITY2_BUILDINGS.forEach((b, bi) => {
       const tint = wallTints[Math.min(wallTints.length - 1, Math.floor(b.tint * wallTints.length))];
       walls.push({ p: [b.x, b.y + b.h / 2 - .25, b.z], ry: b.ry, s: [b.w, b.h, b.d], c: tint });
       plinths.push({ p: [b.x, b.y + .18, b.z], ry: b.ry, s: [b.w + .55, .75, b.d + .55], c: 0xb3a284 });
@@ -658,6 +909,27 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
       doors.push({ p: local(b, b.doorSide * b.w, 1.05, b.d / 2 + .04), ry: b.ry, c: pick([0x1d4e9e, 0x1d4e9e, 0x6e4a2f, 0x2e7d86]) });
       if (b.tier === 'harbour' || rng() < .3) // 門口遮陽棚
         awnings.push({ p: local(b, b.doorSide * b.w, 2.45, b.d / 2 + .75), ry: b.ry, rx: -.42, order: 'YXZ', s: [2.4, .09, 1.6], c: pick([0xc96f3b, 0x2e7d86, 0xd8c39a]) });
+      // 密鋪：前露台石板＋低院牆（門位留缺口）——屋縫生活面，不擋巷道
+      slabs.push({ p: local(b, 0, .1, b.d / 2 + .95), ry: b.ry, s: [b.w * .88, .22, 1.9], c: 0xdcc9a4 });
+      for (const s2 of [-1, 1]) {
+        const wx = s2 * b.w * .3;
+        if (Math.abs(wx - b.doorSide * b.w) < 1.15) continue; // 門前不砌牆
+        annexes.push({ p: local(b, wx, .42, b.d / 2 + 1.84), ry: b.ry, s: [b.w * .34, .58, .3], c: 0xd9cdb2 });
+        slabs.push({ p: local(b, wx, .76, b.d / 2 + 1.84), ry: b.ry, s: [b.w * .36, .12, .44], c: 0xe8dfc8 });
+      }
+      // 密鋪：側附小量體（計畫已驗淨空）＋陶土/暖沙平頂，高低錯落
+      const da = CITY2_DENSE_ANNEX.find((a) => a.i === bi);
+      if (da) {
+        annexes.push({ p: local(b, da.ox, da.h / 2 - .2, da.oz), ry: b.ry, s: [da.w, da.h, da.d], c: tint });
+        slabs.push({ p: local(b, da.ox, da.h - .08, da.oz), ry: b.ry, s: [da.w + .34, .2, da.d + .34], c: pick([0xc2704e, 0xd8c39a, 0xd8c39a]) });
+        plinths.push({ p: local(b, da.ox, -1.4, da.oz), ry: b.ry, s: [da.w + .24, 3.2, da.d + .24], c: 0xa8977a });
+      }
+    });
+    // 觀景點石砌護欄＋壓頂石（併入同一 instanced call，零新增）
+    for (const seg of CITY2_VIEWPOINT_RAIL) {
+      const baseY = secondCityHeightAt(seg.x, seg.z);
+      annexes.push({ p: [seg.x, baseY + seg.h / 2 - .08, seg.z], ry: seg.ry, s: [seg.len, seg.h, .46], c: 0xd9cdb2 });
+      slabs.push({ p: [seg.x, baseY + seg.h + .02, seg.z], ry: seg.ry, s: [seg.len + .14, .16, .64], c: 0xe8dfc8 });
     }
     im(new THREE.BoxGeometry(1, 1, 1), paper(THREE, 0xffffff), [...walls, ...plinths, ...slabs, ...annexes, ...awnings]);
     im(new THREE.SphereGeometry(.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), paper(THREE, 0x2456a6), domes);
@@ -669,7 +941,7 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
   });
 
   steps.push(() => {
-    // ── 階梯：天階＋放射階梯巷＋門口石台階，全部 1 call ──
+    // ── 傳送門階梯巷＋門口石台階 1 call；其餘巷＋原天階坡道斜板 1 call ──
     const stepItems = [];
     for (const r of CITY2_STAIRS) {
       const [ax, az, ay] = r.from, [bx, bz, by] = r.to;
@@ -680,7 +952,8 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
         stepItems.push({ p: [x, city2StairInfo(x, z).y - .17, z], ry, s: [r.width, 1, len / n + .1], c: pick([0xd8cdb4, 0xcfc0a4, 0xe2d6bc]) });
       }
       // 天階/巷口平台
-      stepItems.push({ p: [ax, ay - .17, az], ry, s: [r.width + 1.2, 1, 2.2], c: 0xd8cdb4 });
+      stepItems.push({ p: [ax, ay - .17, az], ry, s: [r.width, 1, 2.2], c: 0xd8cdb4 });
+      stepItems.push({ p: [bx, by - .17, bz], ry, s: [r.width, 1, 1.2], c: 0xd8cdb4 }); // 頂端 1.2m 石板緩衝平台
     }
     for (const b of CITY2_BUILDINGS) for (let k = 0; k < 2; k++)
       stepItems.push({ p: local(b, b.doorSide * b.w, -.16 - k * .18, b.d / 2 + .5 + k * .55), ry: b.ry, s: [2.2, 1, .62], c: 0xd8cdb4 });
@@ -693,13 +966,48 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
       if (stepIM.instanceColor) stepIM.instanceColor.needsUpdate = true; }
     stepIM.castShadow = stepIM.receiveShadow = true;
     group.add(stepIM);
-    // 天階兩側矮牆
-    const cheeks = [];
-    for (let z = -156; z >= -210; z -= 4.2) {
-      const y = city2StairInfo(254, z)?.y ?? 11.5;
-      for (const s of [-1, 1]) cheeks.push({ p: [254 + s * 2.05, y + .45, z], s: [.5, 1.15, 4.4], c: 0xb3a284 });
+    const rampItems = CITY2_RAMPS.map((r) => {
+      const [ax, az, ay] = r.from, [bx, bz, by] = r.to;
+      const len = Math.hypot(bx - ax, bz - az), rise = by - ay;
+      return { p: [(ax + bx) / 2, (ay + by) / 2 - .17, (az + bz) / 2],
+        ry: Math.atan2(bx - ax, bz - az), rx: -Math.atan2(rise, len), order: 'YXZ',
+        s: [r.width, .34, Math.hypot(len, rise) + .2], c: 0xc9b995 };
+    });
+    im(new THREE.BoxGeometry(1, 1, 1), paper(THREE, 0xffffff), rampItems);
+    // 盤山路跨 x=238 坡道巷 5 處（路面高出巷面 8–13m）：巷兩側石砌橋台
+    // 托住路面、巷面從台間穿過成地下道口，不再是路堤埋巷/路面懸空。
+    const abutments = [];
+    for (const [rx, rz, ry2] of CITY2_ROAD) {
+      const hit = city2RampInfo(rx, rz);
+      if (!hit || ry2 - hit.y < 2.5) continue;
+      if (abutments.some((a) => Math.hypot(a.p[0] - rx, a.p[2] - rz) < 9)) continue;
+      const [ax, az] = hit.route.from, [bx, bz] = hit.route.to;
+      const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz) || 1;
+      const px = -dz / len, pz = dx / len, hw = hit.route.width / 2 + .45;
+      for (const s of [-1, 1]) abutments.push({
+        p: [rx + px * s * hw, (ry2 + hit.y) / 2 - .2, rz + pz * s * hw],
+        ry: Math.atan2(dx, dz), s: [.9, ry2 - hit.y + .4, 7.6], c: 0xa8977a });
     }
-    const boxItems = [...cheeks];
+    im(new THREE.BoxGeometry(1, 1, 1), paper(THREE, 0xffffff), abutments);
+    // 坡道側擋土牆：漸入後仍與鄰台高差 >1.2m 處（貼屋台高架段）石牆托邊，
+    // 不留懸空板邊/土崖。取樣間距 3m，1 instanced call。
+    const rampWalls = [];
+    for (const r of CITY2_RAMPS) {
+      const [ax, az, ay] = r.from, [bx, bz, by] = r.to;
+      const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz) || 1;
+      const px = -dz / len, pz = dx / len, hw = r.width / 2;
+      for (let d = 1.5; d < len; d += 3) {
+        const t = d / len, x = lerp(ax, bx, t), z = lerp(az, bz, t), y = lerp(ay, by, t);
+        for (const s of [-1, 1]) {
+          const toeY = secondCityHeightAt(x + px * s * (hw + 2.6), z + pz * s * (hw + 2.6));
+          if (Math.abs(y - toeY) < 1.2) continue;
+          rampWalls.push({ p: [x + px * s * (hw + .35), (y + toeY) / 2 - .15, z + pz * s * (hw + .35)],
+            ry: Math.atan2(dx, dz), s: [.7, Math.abs(y - toeY) + .5, 3.15], c: 0xa8977a });
+        }
+      }
+    }
+    im(new THREE.BoxGeometry(1, 1, 1), paper(THREE, 0xffffff), rampWalls);
+    const boxItems = [];
 
     // ── 市集小攤（港區步道沿弧）──
     const counters = [], canopies = [], stallCrates = [], stallPosts = [];
@@ -807,6 +1115,36 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
   });
 
   steps.push(() => {
+    // ── 之字路彎道標示＋護石：彎頂外側燈籠/路牌（不做平台），護石作擋土/護欄不擋路 ──
+    const lampPosts = [], lampHeads = [], guardStones = [], signs = [], signPosts = [];
+    CITY2_ROAD_BENDS.forEach(({ x, z, y }, i) => {
+      const a = i * 2.4;
+      const lx = x + Math.cos(a) * 4.4, lz = z + Math.sin(a) * 4.4;
+      if (city2RoadInfo(lx, lz).d >= 3.1) { // 燈側路廊淨空；路牌在對側另驗（下），兩側互不連帶
+      lampPosts.push({ p: [lx, secondCityHeightAt(lx, lz) + 1.25, lz] });
+      lampHeads.push({ p: [lx, secondCityHeightAt(lx, lz) + 2.65, lz] }); }
+      if (i % 3 === 1) { const sx = x - Math.cos(a) * 4.2, sz = z - Math.sin(a) * 4.2; if (city2RoadInfo(sx, sz).d >= 3.1) { const gy = secondCityHeightAt(sx, sz); signs.push({ p: [sx, gy + 1.7, sz], ry: a, s: [1.7, .5, .09], c: 0xf2e8d2 }); signPosts.push({ p: [sx, gy + .85, sz] }); } } // 對側路廊淨空（原只驗燈側）＋落點地面高（原用彎道 y）＋立柱（原懸空）
+    });
+    im(new THREE.CylinderGeometry(.08, .1, 2.5, 6), paper(THREE, 0x4a3b2c), lampPosts);
+    im(new THREE.SphereGeometry(.32, 9, 7),
+      new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffc46b, emissiveIntensity: 1.4 }), lampHeads, { shadow: false });
+    im(new THREE.CylinderGeometry(.06, .08, 1.7, 6), paper(THREE, 0x4a3b2c), signPosts); im(new THREE.BoxGeometry(1, 1, 1), paper(THREE, 0xffffff), signs);
+    for (let i = 0; i < CITY2_ROAD.length - 1; i++) {
+      const [ax, az, ay] = CITY2_ROAD[i], [bx, bz, by] = CITY2_ROAD[i + 1];
+      const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
+      for (let d = 3; d < len; d += 3.4) {
+        const t = d / len, x = lerp(ax, bx, t), z = lerp(az, bz, t), y = lerp(ay, by, t);
+        for (const sd of [-1, 1]) {
+          const ex = x - dz / len * 3.3 * sd, ez = z + dx / len * 3.3 * sd;
+          if (CITY2_BUILDINGS.some((b) => Math.hypot(ex - b.x, ez - b.z) < Math.hypot(b.w, b.d) / 2 + .8)) continue;
+          guardStones.push({ p: [ex, Math.max(secondCityHeightAt(ex, ez), y - .4) + .24, ez],
+            ry: rng() * 6.28, s: [.6 + rng() * .45, .55, .6 + rng() * .45], c: pick([0xa89474, 0x968a74, 0xb5a582]) });
+        }
+      }
+    }
+    im(new THREE.DodecahedronGeometry(.66, 0), paper(THREE, 0xffffff), guardStones);
+  });
+  steps.push(() => {
     // ── 植被 scatter：密度梯度（市集軸密、邊緣疏、留白）、抖動、避路避巷 ──
     const laneTs = CITY2_LANE_TS;
     const clearOf = (x, z, houseD) =>
@@ -835,27 +1173,35 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
     for (const [x, h, z] of treePts) {
       const s = .75 + rng() * .85, tilt = (rng() - .5) * .14;
       trunks.push({ p: [x, h + .85 * s, z], ry: rng() * 6.28, rz: tilt, s: [s, s, s] });
-      canopies.push({ p: [x, h + 2.6 * s, z], ry: rng() * 6.28, s: [s * 1.3, s * .92, s * 1.3], c: pick([0x6f8f4e, 0x7fa055, 0x5d7f45, 0x87a75a]) });
-      canopies.push({ p: [x + (rng() - .5) * 1.6, h + 3.3 * s, z + (rng() - .5) * 1.6], ry: rng() * 6.28, s: [s * .85, s * .6, s * .85], c: pick([0x7fa055, 0x87a75a, 0x6f8f4e]) });
+      // 樹冠三色票（只改色票）：深/中/淺三階，主冠深中、副冠淺一階；
+      // rng 消耗次序與原版一致，下游排布不漂移。
+      const CANOPY = [0x55763f, 0x6f8f4e, 0x8fae5e];
+      const mainRy = rng() * 6.28, ci = Math.floor(rng() * 2);
+      canopies.push({ p: [x, h + 2.6 * s, z], ry: mainRy, s: [s * 1.3, s * .92, s * 1.3], c: CANOPY[ci] });
+      const subX = x + (rng() - .5) * 1.6, subZ = z + (rng() - .5) * 1.6, subRy = rng() * 6.28;
+      rng(); // 原版副冠 pick 的 rng 消耗保留
+      canopies.push({ p: [subX, h + 3.3 * s, subZ], ry: subRy, s: [s * .85, s * .6, s * .85], c: CANOPY[ci + 1] });
       discs.push({ p: [x, h + .04, z], s: [1.9 * s, 1, 1.9 * s] });
     }
     im(new THREE.CylinderGeometry(.16, .32, 1.8, 6), paper(THREE, 0x6e5638), trunks);
     im(new THREE.IcosahedronGeometry(1.4, 1), paper(THREE, 0xffffff), canopies);
     // 絲柏：盤山路邊＋天階兩側＋瞭望塔環（垂直節奏）
     const cypress = [];
-    for (let i = 0; i < CITY2_ROAD.length - 1; i++) {
-      const [ax, az, ay] = CITY2_ROAD[i], [bx, bz, by] = CITY2_ROAD[i + 1];
-      const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / 21);
-      let dx = bx - ax, dz = bz - az; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-      for (let k = 1; k <= n; k++) {
-        const t = k / (n + 1), s = (k + i) % 2 ? 1 : -1;
-        const x = lerp(ax, bx, t) - dz * s * 4.6, z = lerp(az, bz, t) + dx * s * 4.6;
-        if (ellipseE(x, z) > .98) continue;
+    { // 沿曲線弧長每 ~21m 一棵（路心已密取樣，不能按段數）
+      let acc = 0, side = 1;
+      for (let i = 1; i < CITY2_ROAD.length; i++) {
+        const [ax, az] = CITY2_ROAD[i - 1], [bx, bz] = CITY2_ROAD[i];
+        acc += Math.hypot(bx - ax, bz - az);
+        if (acc < 21) continue;
+        acc = 0; side = -side;
+        let dx = bx - ax, dz = bz - az; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+        const x = bx - dz * side * 4.6, z = bz + dx * side * 4.6;
+        if (ellipseE(x, z) > .98 || city2RoadInfo(x, z).d < 3.4) continue;
         cypress.push({ p: [x, secondCityHeightAt(x, z) + 2.3, z], ry: rng() * 6.28, s: [1, .85 + rng() * .5, 1] });
       }
     }
     for (const z of [-162, -178]) for (const s of [-1, 1])
-      cypress.push({ p: [254 + s * 3.6, (city2StairInfo(254, z)?.y ?? 6) + 2.3, z], s: [1, 1.05, 1] });
+      cypress.push({ p: [254 + s * 3.6, secondCityHeightAt(254 + s * 3.6, z) + 2.3, z], s: [1, 1.05, 1] }); // 原讀已拆除天階 stairInfo 回退 y6，絲柏埋地
     for (let i = 0; i < 6; i++) {
       const a = i / 6 * Math.PI * 2 + .4;
       cypress.push({ p: [CITY2_LOOKOUT.x + Math.cos(a) * 7.4, CITY2_LOOKOUT.y + 2.3, CITY2_LOOKOUT.z + Math.sin(a) * 7.4], s: [1, 1.1, 1] });
@@ -932,12 +1278,15 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
 
     // ── 路燈：盤山路＋等高線巷＋港區步道 ──
     const lampPts = [];
-    for (let i = 0; i < CITY2_ROAD.length - 1; i++) {
-      const [ax, az, ay] = CITY2_ROAD[i], [bx, bz, by] = CITY2_ROAD[i + 1];
-      const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / 17);
-      for (let k = 1; k <= n; k++) {
-        const t = k / (n + 1);
-        lampPts.push([lerp(ax, bx, t) + 3.2, lerp(ay, by, t), lerp(az, bz, t)]);
+    { // 沿曲線弧長每 ~17m 一盞，偏路側 3.2m（垂直路向）
+      let acc = 0;
+      for (let i = 1; i < CITY2_ROAD.length; i++) {
+        const [ax, az, ay] = CITY2_ROAD[i - 1], [bx, bz, by] = CITY2_ROAD[i];
+        const len = Math.hypot(bx - ax, bz - az);
+        acc += len;
+        if (acc < 17) continue;
+        acc = 0;
+        lampPts.push([bx - (bz - az) / len * 3.2, by, bz + (bx - ax) / len * 3.2]);
       }
     }
     for (const lt of [154.8, 186.8, 218.8])

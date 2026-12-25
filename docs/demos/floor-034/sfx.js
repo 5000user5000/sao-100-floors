@@ -61,7 +61,7 @@ export function createSfxBank() {
     lastPlay.set(file, now);
     const src = c.createBufferSource(); src.buffer = buf;
     src.playbackRate.value = Math.max(0.5, Math.min(2, rate * (1 + (Math.random() * 2 - 1) * jitter)));
-    const g = c.createGain(); g.gain.value = Math.max(0, Math.min(1.5, gain));
+    const g = c.createGain(); g.gain.value = Number.isFinite(gain) ? Math.max(0, Math.min(1.5, gain)) : 0.7;
     let out = g;
     if (Math.abs(pan) > 0.01 && c.createStereoPanner) {
       const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan));
@@ -91,6 +91,6 @@ export function createSfxBank() {
       });
     },
     setMuted(m) { muted = !!m; if (master) master.gain.value = muted ? 0 : volume; return muted; },
-    setVolume(v) { volume = Math.max(0, Math.min(1, v)); if (master && !muted) master.gain.value = volume; }
+    setVolume(v) { if (!Number.isFinite(v)) return; volume = Math.max(0, Math.min(1, v)); if (master && !muted) master.gain.value = volume; }
   };
 }
