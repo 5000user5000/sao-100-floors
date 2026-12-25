@@ -46,7 +46,8 @@ export const TITLES_EN = {
   '繪圖的中立者': 'Neutral Cartographer',
   '第一響就走的人': 'Gone at First Bell',
   '帶著一枚硬幣的人': 'Keeper of the Bitten Coin',
-  '走過三祠的人': 'Pilgrim of Three Shrines'
+  '走過三祠的人': 'Pilgrim of Three Shrines',
+  '閒聊也是攻略': 'Chatter Is Strategy Too'
 };
 export const trTitle = (zh) => pick(TITLES_EN, zh, zh);
 

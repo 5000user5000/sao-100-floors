@@ -28,6 +28,12 @@ import {
   guardTideReport, nearestUnvisitedDirection, elderLocalRumor,
   pickKidRiddle, workStatusReply, buyerStallOpinion
 } from './disc/interactions.js';
+import {
+  EASTER_EGGS, EGG_TITLE_ZH, EGG_TITLE_EN, recordEasterEgg, countEasterEggs,
+  eggImpatientLine, eggBigFishLine, eggExtraGuardLine, eggBridgeOriginLine,
+  eggFloor8AirAction, eggFullHpCookLine, eggWrongBossTaleLine, eggNightBellstonesLine,
+  eggSaltBootsLine, eggFifthPillarLine, eggHerringCatsLine, eggTideWatchLine
+} from './disc/eggs.js';
 import { outside } from './disc/field.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, WEATHERS, NPC_DEFS,
@@ -1041,9 +1047,18 @@ function renderJournal() {
   const lsBrewLv = engine.lifeSkills?.proficiency?.level?.('brew') ?? 1;
   const lsForgeLv = engine.lifeSkills?.proficiency?.level?.('forge') ?? 1;
 
+  const eggs = countEasterEggs(st);
+  const eggsHtml = eggs.list.map((e) => (
+    e.found
+      ? `<div class="f15-card"><div class="f15-card-head"><div><span class="f15-badge done">${en ? 'Heard' : '已聽過'}</span></div><small>${esc(e.flag)}</small></div><h3>${esc(en ? e.titleEn : e.titleZh)}</h3></div>`
+      : `<div class="f15-card"><div class="f15-card-head"><div><span class="f15-badge">${en ? 'Unheard' : '未聽過'}</span></div></div><p>${esc(en ? e.hintEn : e.hintZh)}</p></div>`
+  )).join('');
+
   return `${caption(en ? 'SHARED QUEST LOG (S15 · ONE-TIME REWARD PROTECTION)' : '共用任務日誌同步（S15 · 跨分頁安全防重複領獎）')}
     ${qlSummary}
     ${caption(en ? `LIFE SKILLS (S17) · Gathering Lv.${lsGatherLv} / Brewing Lv.${lsBrewLv} / Smithing Lv.${lsForgeLv}` : `生活技能熟練度（S17）· 採集 Lv.${lsGatherLv} / 調製 Lv.${lsBrewLv} / 鍛造 Lv.${lsForgeLv}`)}
+    ${caption(en ? `ODDITIES HEARD ${eggs.found}/${eggs.total}` : `聽過的怪事 ${eggs.found}／${eggs.total}`)}
+    ${eggsHtml}
     ${caption(en ? `FLOOR 15 QUESTS (${Object.keys(QUEST_CATALOG).length} CORE, COMMUNITY & OUTER SCRIPTS)` : `第 15 層 ${Object.keys(QUEST_CATALOG).length} 條核心、共創與外環探索劇本`)}
     ${questHtml}
     ${caption(devMode ? (en ? 'WORLD FLAGS (DEV MODE · TAB ONLY)' : 'WORLD FLAGS（開發模式 · 僅分頁暫存 / Tab only）') : (en ? 'WORLD FLAGS (SHARED AINCRAD SAVE)' : 'WORLD FLAGS（已存入艾恩葛朗特共用存檔）'))}
@@ -1671,15 +1686,182 @@ function renderNpc() {
     }
   };
 
+  const grantEgg = (flag) => {
+    if (!flag) return;
+    const res = recordEasterEgg(st, flag);
+    if (res.newlyFound) {
+      const meta = EASTER_EGGS.find((e) => e.flag === flag);
+      engine.audio.playUiPing(1040);
+      addToast(say(
+        `✨ 聽過的怪事（${res.count}／${res.total}）：${meta?.titleZh || flag}`,
+        `✨ Oddities Heard (${res.count}/${res.total}): ${meta?.titleEn || flag}`
+      ), 'good');
+    }
+    if (res.titleAwarded) {
+      engine.celebrate?.();
+      addToast(say(
+        `🏅 集滿 12 則怪事！獲得稱號「${EGG_TITLE_ZH}」！`,
+        `🏅 All 12 oddities heard! Earned title "${EGG_TITLE_EN}"!`
+      ), 'skill');
+    }
+  };
+
+  const addEggInteractions = (roleKey, site, idx, isCrowd = false) => {
+    const langCode = en ? 'en' : 'zh';
+    const hour = engine.aincradClock?.time?.hours ?? 10;
+    const isNight = hour >= 20 || hour < 5;
+
+    // #2 Fisher giant fish brag
+    if (roleKey === 'fisher') {
+      addAct(
+        en ? 'Ask about the fish that got away yesterday' : '問他昨天差點釣到什麼魚',
+        en ? 'Every fisher has a fish story' : '每個漁夫都有一條差點拉上來的魚',
+        () => {
+          const step = (eggMemory.fishSteps.get(activeNpcId) || 0) + 1;
+          eggMemory.fishSteps.set(activeNpcId, step);
+          const r = eggBigFishLine(step, langCode);
+          npcQuoteOverride = r.text;
+          if (r.triggered) grantEgg(r.flag);
+        }
+      );
+    }
+    // #3 North Pass guard headcount +1
+    if (roleKey === 'guard' && site === 'northpass') {
+      addAct(
+        en ? 'Help run the watchtower headcount' : '幫他清點北隘人數',
+        en ? 'Count helmets along the parapet' : '幫忙數一下哨塔上的頭盔',
+        () => {
+          const r = eggExtraGuardLine(langCode);
+          npcQuoteOverride = r.text;
+          if (r.triggered) grantEgg(r.flag);
+        }
+      );
+    }
+    // #4 Brinehold cableway origin debate
+    if (isCrowd && roleKey === 'townsfolk') {
+      const side = idx % 3 === 0 ? 'east' : (idx % 3 === 1 ? 'west' : 'truth');
+      addAct(
+        en ? 'Ask which end built the cableway first' : '問懸索橋是從哪邊先蓋的',
+        en ? 'Brinehold’s oldest street argument' : '布萊恩港吵了最久的街頭爭論',
+        () => {
+          const r = eggBridgeOriginLine(side, eggMemory, langCode);
+          npcQuoteOverride = r.text;
+          if (r.triggered) grantEgg(r.flag);
+        }
+      );
+    }
+    // #5 Merchant Floor 8 Air (1 Col; 2nd purchase refunds 1 Col)
+    if (roleKey === 'merchant') {
+      addAct(
+        en ? 'Buy "Floor 8 Air" (1 Col)' : '買一瓶「第八層的空氣」（1 Col）',
+        en ? 'A corked glass bottle on the corner of the stall' : '攤角擺著一只塞著軟木塞的空玻璃瓶',
+        () => {
+          const r = eggFloor8AirAction(st, eggMemory, langCode);
+          npcQuoteOverride = r.text;
+          if (r.triggered) grantEgg(r.flag);
+        }
+      );
+    }
+    // #7 Post-boss ridiculously wrong retelling
+    if (f.flag_f015_boss_cleared && (roleKey === 'walk' || roleKey === 'townsfolk' || roleKey === 'crowd')) {
+      addAct(
+        en ? 'Hear their version of the Boss fight' : '聽他轉述打倒 Boss 的經過',
+        en ? 'Word travels fast—and gets weirder' : '港裡都在傳那一戰，內容越傳越誇張',
+        () => {
+          const r = eggWrongBossTaleLine(langCode);
+          npcQuoteOverride = r.text;
+          if (r.triggered) grantEgg(r.flag);
+        }
+      );
+    }
+    // #8 Night-only Bell Stones hum
+    if (isNight && site === 'bellstones') {
+      addAct(
+        en ? 'Listen to the Bell Stones after dark' : '問問潮鐘立石入夜後的聲音',
+        en ? 'Night-only resonance' : '只有晚上才聽得見的低鳴',
+        () => {
+          const r = eggNightBellstonesLine(langCode);
+          npcQuoteOverride = r.text;
+          if (r.triggered) grantEgg(r.flag);
+        }
+      );
+    }
+    // #9 Saltworks standing boots
+    if (roleKey === 'salter' && (site === 'saltworks' || site === 'saltersrow')) {
+      addAct(
+        en ? 'Ask how they dry those salt-caked boots' : '問問他的鹽靴怎麼晾乾',
+        en ? 'Salter trade secret' : '鹽工才知道的小事',
+        () => {
+          const r = eggSaltBootsLine(langCode);
+          npcQuoteOverride = r.text;
+          if (r.triggered) grantEgg(r.flag);
+        }
+      );
+    }
+    // #10 Brinehold fifth-pillar rumor truth
+    if ((roleKey === 'elder' || roleKey === 'matron') && !site) {
+      addAct(
+        en ? 'Press about the tavern’s "fifth pillar" rumor' : '追問酒館「第五根柱子」的真相',
+        en ? 'What really happened at the dock?' : '碼頭石柱到底有幾根？',
+        () => {
+          const r = eggFifthPillarLine(langCode);
+          npcQuoteOverride = r.text;
+          if (r.triggered) grantEgg(r.flag);
+        }
+      );
+    }
+    // #11 Herring Bay no-cats legend
+    if (site === 'herring') {
+      addAct(
+        en ? 'Ask why Herring Bay has no cats' : '問問鯡魚灣為什麼沒有貓',
+        en ? 'Strange for a fishing village' : '滿地魚乾卻看不見半隻貓',
+        () => {
+          const r = eggHerringCatsLine(langCode);
+          npcQuoteOverride = r.text;
+          if (r.triggered) grantEgg(r.flag);
+        }
+      );
+    }
+    // #12 Tide Gauge / Lakewatch watch-runner mishap
+    if (site === 'tidegauge' || site === 'lakewatch') {
+      addAct(
+        en ? 'Ask about the 9m15s watch-runner mishap' : '問問信使對錶時出過的洋相',
+        en ? 'Off the record from Heinz’s ledger' : '海因茨帳本裡沒寫的那一次',
+        () => {
+          const r = eggTideWatchLine(langCode);
+          npcQuoteOverride = r.text;
+          if (r.triggered) grantEgg(r.flag);
+        }
+      );
+    }
+  };
+
   if (def.q) {
-    engine.disc.story.actions(activeNpcId, { addAct, close: closeWindow });
+    const discAddAct = (label, sub, fn, primary = false) => {
+      const isKeepChat = label === '多聊兩句' || label === 'Keep chatting';
+      addAct(label, sub, () => {
+        if (isKeepChat && def.roleKey === 'walk') {
+          if (eggMemory.lastChatNpc === activeNpcId) eggMemory.chatStreak += 1;
+          else { eggMemory.lastChatNpc = activeNpcId; eggMemory.chatStreak = 2; }
+          const imp = eggImpatientLine(eggMemory.chatStreak, en ? 'en' : 'zh');
+          if (imp.text) {
+            npcQuoteOverride = imp.text;
+            if (imp.triggered) grantEgg(imp.flag);
+            return;
+          }
+        }
+        return fn();
+      }, primary);
+    };
+    engine.disc.story.actions(activeNpcId, { addAct: discAddAct, close: closeWindow });
     addRoleInteractions(def.roleKey, def.q.site, def.q.idx || 0);
+    addEggInteractions(def.roleKey, def.q.site, def.q.idx || 0, false);
     if (def.roleKey === 'cook') {
       const orderHotFood = (nameZh, nameEn, price, heal) => {
         if (st.hp >= st.hpMax) {
-          npcQuoteOverride = en
-            ? '“Full health already and still lining up at my soup pot? Go swing a sword or haul a crate first, then come back hungry!”'
-            : '「血條滿成這樣還跑來排我的湯鍋？先去砍兩隻螃蟹或扛趟貨，餓了再回來找我！」';
+          const r = eggFullHpCookLine(en ? 'en' : 'zh');
+          npcQuoteOverride = r.text;
+          if (r.triggered) grantEgg(r.flag);
           return;
         }
         if (st.col < price) {
@@ -1735,9 +1917,21 @@ function renderNpc() {
     addAct(
       en ? 'Keep chatting' : '多聊兩句',
       en ? 'Hear what’s going on in Brinehold' : '聽聽布萊恩港的街頭近況',
-      () => { activeRiddle = null; }
+      () => {
+        activeRiddle = null;
+        if (def.roleKey === 'townsfolk' || def.roleKey === 'walk') {
+          if (eggMemory.lastChatNpc === activeNpcId) eggMemory.chatStreak += 1;
+          else { eggMemory.lastChatNpc = activeNpcId; eggMemory.chatStreak = 2; }
+          const imp = eggImpatientLine(eggMemory.chatStreak, en ? 'en' : 'zh');
+          if (imp.text) {
+            npcQuoteOverride = imp.text;
+            if (imp.triggered) grantEgg(imp.flag);
+          }
+        }
+      }
     );
     addRoleInteractions(def.roleKey, '', def.crowd.index || 0);
+    addEggInteractions(def.roleKey, '', def.crowd.index || 0, true);
     addAct(
       en ? 'Ask about Brinehold' : '打聽布萊恩港',
       en ? 'Hear local harbor tips' : '問問這座港城的事',
@@ -2418,6 +2612,7 @@ function show(id, update = false) {
 
 const npcTalkTurns = new Map();
 const roleActionTurns = new Map();
+const eggMemory = { lastChatNpc: null, chatStreak: 0, sawEast: false, sawWest: false, airBought: 0, fishSteps: new Map() };
 let npcQuoteOverride = null;
 let activeRiddle = null;
 let shopChatterTurn = 0;
