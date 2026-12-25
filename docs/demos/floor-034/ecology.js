@@ -3,6 +3,10 @@
 // 參數對齊 floors/floor-034/environment.yaml 的 ecology 段：
 // growth_rate 0.08、harvest_per_kill 0.02、migration_threshold 20、
 // migration_rate 0.15、rest_rotation_growth_multiplier 2.0、growth_floor_pop 6.0
+// 設計意圖（規格原文，勿「修正」）：growth = growth_rate * max(pop, growth_floor_pop)
+// * (1 - pop/100)；growth_floor_pop 為鄰區個體滲入的最低回復，指數歸零不永久滅絕、
+// 休獵下以週計回升。改成 pop*growth_rate 會讓歸零區永遠 0（2026-12-25 外部審查
+// 曾誤報此項，模擬證實去 floor 後崩落恢復 d28 仍 0.0，現行 d28=64.4）。
 export const PARAMS = {
   growthRate: 0.08,
   harvestPerKill: 0.02,
@@ -32,6 +36,9 @@ export function createEcologyState() {
   for (const z of ZONE_DEFS) {
     state.pop[z.id] = z.init;
     state.kills[z.id] = z.defaultKills;
+    // rest = 輪休休獵決議（同時最多一區、pop<40 才可啟用、獸王路線 rest 判定），
+    // 與 E 區 noHunting 禁獵緩衝是不同語意：E 區獵壓鎖 0、違規另行記錄，
+    // 不可預設 rest=true，否則獸王路線永遠 rest、其他區無法休獵、E 生長還 ×2。
     state.rest[z.id] = false;
   }
   return state;
@@ -51,6 +58,9 @@ export function settleDay(pop, kills, rest) {
   const flows = [];
   for (const z of ZONE_DEFS) {
     if (inter[z.id] < PARAMS.migrationThreshold && !rest[z.id]) {
+      // migration_out = migration_rate * 中間值（規格原文；中間值 <20 故單日 <3 點）。
+      // 下行 min 為防禦性上限（rate<1 時恆等於 rate*inter，非全量送出）；
+      // inter<=0 時 out=0 不遷徙。
       let out = PARAMS.migrationRate * Math.max(inter[z.id], 0);
       out = Math.min(out, Math.max(inter[z.id], 0));
       if (out <= 0) continue;

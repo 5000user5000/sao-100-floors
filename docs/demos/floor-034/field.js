@@ -2,7 +2,9 @@
 // ai_assisted: true | ai_role: 人類層主定生態狀態機與獵區拓撲，AI 協助實作，待層主逐字審校 | human_curator: @jacky013579
 // 零自有二進位：地貌全程序 instanced；共用魔物 GLB 以 ../../shared/models/monsters/ 相對路徑
 // 延遲載入（manifest 2026-12-19：boar 218,016 tris/1.35m、dire wolf 159,432/1.45m、
-// maneater flytrap 131,812/2.4m），LOD 僅最近 2 隻顯示 GLB，其餘程序版；失敗保留程序版並明示。
+// maneater flytrap 131,812/2.4m）。LOD 以「物種」為單位切換（2026-12-25 層主回報
+// B 區 3 隻追逐中 2 隻寫實 GLB＋1 隻程序卡通並排）：同種在跟隨半徑內全員同外觀，
+// 追逐中絕不混排；三角形預算不足時整種退程序版（仍一致）；失敗/流暢全程序版並明示。
 import { ZONE_DEFS, bandOf } from "./ecology.js";
 import { groundHeightAt, enhanceGroundMaterial, STREAM_PTS } from "./ground.js";
 
@@ -1238,6 +1240,9 @@ export function buildField(THREE, scene, opts) {
   const monsters = [];
   const monsterModelStatus = {};
   const glbTemplates = {};
+  const glbTris = {};          // 每種 GLB 三角形數（LOD 預算）
+  const glbSpeciesOn = {};     // 物種級 LOD 開關（遲滯，避免邊界閃爍混排）
+  let glbLodStats = { visible: 0, tris: 0, species: {} };
   let glbLoadState = "pending"; // pending|loading|done|skipped-low
   function targetCount(zoneId) {
     const pop = ecology.pop[zoneId], base = FIELD_ZONES[zoneId].base;
@@ -1528,6 +1533,7 @@ export function buildField(THREE, scene, opts) {
       try {
         const loaded = await opts.loadSharedModel(spec.file, spec.height, false);
         glbTemplates[kind] = loaded.group;
+        glbTris[kind] = loaded.tris || 0;
         monsterModelStatus[kind] = `ok ${spec.file}（${spec.name}，${loaded.tris} tris）`;
         for (const m of monsters) if (m.kind === kind && !m.glb) attachGlb(m);
       } catch (e) {
@@ -1537,7 +1543,7 @@ export function buildField(THREE, scene, opts) {
     glbLoadState = "done";
     const ok = Object.values(monsterModelStatus).filter(s => s.startsWith("ok")).length;
     opts.notice(`魔物共用模型載入 ${ok}/${Object.keys(SPECIES).length} 種` +
-      (ok < Object.keys(SPECIES).length ? "，其餘保留程序版魔物" : "（LOD 最近 2 隻顯示）"));
+      (ok < Object.keys(SPECIES).length ? "，其餘保留程序版魔物" : "（同種統一外觀 LOD）"));
     return monsterModelStatus;
   }
 
@@ -1728,14 +1734,41 @@ export function buildField(THREE, scene, opts) {
         }
       }
     }
-    // GLB LOD：最近 2 隻（42m 內）顯示共用模型，其餘程序版
+    // GLB LOD（物種級一致性，2026-12-25 修「追逐中 GLB 與程序版並排」）：
+    // 舊版只顯示最近 2 隻 GLB，第 3 隻同種追逐者是程序卡通版——外觀不一致。
+    // 新版以物種為單位：某種被觸發（任一成員 42m 內或追逐中）後，該種在
+    // 跟隨半徑 60m 內全員共用已載入 GLB 複製顯示（clone 共享幾何/材質）；
+    // 三角形預算（精細 130 萬／均衡 75 萬）不足時整種退程序版，絕不混排；
+    // 追逐中的物種優先配額且不受預算截斷（整群一致優先於預算）。
+    // GLB 載入失敗/未到/流暢畫質：該種全員程序版（一致）。遲滯：開啟後
+    // 最近成員退到 55m 外才關閉，避免邊界反覆切換。
     lodT -= dt;
     if (lodT <= 0) {
       lodT = 0.25;
-      const cands = monsters.filter(m => m.glb && m.state !== "dead" && m.state !== "dying")
-        .map(m => ({ m, d: Math.hypot(m.pos.x - player.pos.x, m.pos.z - player.pos.z) }))
-        .filter(o => o.d < 42).sort((a, b) => a.d - b.d);
-      const show = new Set(opts.getQualityLevel() === "low" ? [] : cands.slice(0, 2).map(o => o.m));
+      const ql = opts.getQualityLevel();
+      const budget = ql === "low" ? 0 : ql === "medium" ? 750000 : 1300000;
+      const groups = Object.keys(SPECIES).map(kind => {
+        const members = monsters
+          .filter(m => m.kind === kind && m.state !== "dead" && m.state !== "dying")
+          .map(m => ({ m, d: Math.hypot(m.pos.x - player.pos.x, m.pos.z - player.pos.z) }));
+        const near = members.filter(o => o.d < 60);
+        return { kind, members, near,
+          nearest: members.length ? Math.min(...members.map(o => o.d)) : 1e9,
+          aggro: members.some(o => o.m.aggro),
+          hasGlb: !!glbTemplates[kind] && near.every(o => o.m.glb) };
+      }).filter(g => g.near.length &&
+        (g.aggro || g.nearest < 42 || (glbSpeciesOn[g.kind] && g.nearest < 55)));
+      groups.sort((a, b) => (b.aggro - a.aggro) || (a.nearest - b.nearest));
+      let usedTris = 0;
+      const show = new Set();
+      for (const g of groups) {
+        const cost = (glbTris[g.kind] || 0) * g.near.length;
+        const on = g.hasGlb && budget > 0 && (g.aggro || usedTris + cost <= budget);
+        glbSpeciesOn[g.kind] = on;
+        if (on) { usedTris += cost; for (const o of g.near) show.add(o.m); }
+      }
+      for (const kind of Object.keys(SPECIES))
+        if (!groups.some(g => g.kind === kind)) glbSpeciesOn[kind] = false;
       for (const m of monsters) {
         const use = show.has(m);
         if (use !== m.glbVisible) {
@@ -1744,6 +1777,12 @@ export function buildField(THREE, scene, opts) {
           for (const p of m.mesh.procParts) p.visible = !use;
         }
       }
+      glbLodStats = { visible: show.size, tris: usedTris,
+        species: Object.fromEntries(Object.keys(SPECIES).map(k =>
+          [k, { on: !!glbSpeciesOn[k],
+                glb: monsters.filter(m => m.kind === k && m.glbVisible).length,
+                alive: monsters.filter(m => m.kind === k &&
+                  m.state !== "dead" && m.state !== "dying").length }])) };
     }
     // 銀背水鹿：飲水低頭、玩家靠近沿溪退開
     for (const d of deer) {
@@ -1962,7 +2001,8 @@ export function buildField(THREE, scene, opts) {
           target: targetCount(zn.id), pop: +ecology.pop[zn.id].toFixed(1)
         };
       return { byZone, total: monsters.length, fieldColliders: fieldColliders.length,
-        glbVisible: monsters.filter(m => m.glbVisible).length, ground: groundStats,
+        glbVisible: monsters.filter(m => m.glbVisible).length, glbLod: glbLodStats,
+        ground: groundStats,
         assault: assault ? assault.zone : null, cubState: cub.state };
     }
   };
