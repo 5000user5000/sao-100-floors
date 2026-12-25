@@ -43,13 +43,13 @@ function playerFrom(state, ctx) {
  * @returns {Promise<object>} handle
  */
 export async function initFloor27Visuals(ctx = {}) {
-  if (active && !ctx.allowMultiple) { try { active.dispose(); } catch {} }
+  if (active && !ctx.allowMultiple) { try { active.dispose(); } catch (err) { console.error('[floor027] visuals dispose failed', err); } }
   const THREE = await resolveThree(ctx);
   const flags = Object.assign({ pbr: true, vfx: true, hud: true }, ctx.modules || {});
   // Respect the default snow scenery: when the page runs with ?snow=0 the rig stays subtle.
   let snowOn = ctx.snow;
   if (snowOn == null && typeof location !== 'undefined') {
-    try { snowOn = new URLSearchParams(location.search).get('snow') !== '0'; } catch { snowOn = true; }
+    try { snowOn = new URLSearchParams(location.search).get('snow') !== '0'; } catch (err) { console.error('[floor027] snow query parse failed', err); snowOn = true; }
   }
   const pbrCtx = Object.assign({}, ctx, { pbr: Object.assign({}, ctx.pbr || {}) });
   if (snowOn === false && pbrCtx.pbr.cobble == null) pbrCtx.pbr.materials = false;
@@ -98,7 +98,14 @@ export async function initFloor27Visuals(ctx = {}) {
         break;
       case 'parried':
       case 'block':
-        if (at) vfx.damageNumber(at, ev.damage ?? 0, { kind: 'block' });
+        if (at) { vfx.damageNumber(at, ev.damage ?? 0, { kind: 'block' }); vfx.hitSpark(at, { heavy: true, count: 22 }); }
+        break;
+      case 'switch':
+        vfx.skillCallout({ zh: 'Switch!', en: 'Switch!' }, at || ev.player, { life: 1.1 });
+        if (at) vfx.slashTrail({ position: at, color: '#ffd27a', radius: 2.1, life: 0.24 });
+        break;
+      case 'dodge':
+        if (at) vfx.slashTrail({ position: at, color: 'pale', radius: 1.2, arc: Math.PI * 0.5, life: 0.14 });
         break;
       case 'heal':
         if (at) vfx.damageNumber(at, ev.amount ?? ev.damage ?? 0, { kind: 'heal' });

@@ -21,7 +21,7 @@ import { launchLinkStartLogin } from '../../../../shared/link-start-login.js';
 import { ZONES, ZONE_BY_ID, VIEWS, getTerrainHeight, zoneAt, creekCenter, BRIDGES } from './zones.js';
 import { CollisionWorld } from './collision.js';
 import { buildWorld } from './world.js';
-import { loadHero, loadFloorModels, replaceLandmark } from './assets.js';
+import { loadHero, loadFloorModels, replaceLandmark, prepareBudgetModel, countObjectTris, downscaleObjectMaps } from './assets.js';
 import { createAudio } from './audio.js';
 import { createSaveStore } from './save.js';
 import { loadContent, updateContent, loadVisuals } from './content-bridge.js';
@@ -127,6 +127,7 @@ async function boot() {
   setLoad('載入主角 hero_kirito…');
   let hero = await loadHero({ lowPower: isMobile });
   if (hero) {
+    if (isMobile) downscaleObjectMaps(hero.group, 512);
     playerRoot.add(hero.group);
   } else {
     // Model file unavailable: simple visible stand-in so the world stays playable.
@@ -354,6 +355,7 @@ async function boot() {
       player.attackCd = 0.5;
       audio.playSfx('swing', { volume: 0.6 });
       const res = contentCtl.playerAttack?.({ facing: player.yaw });
+      visuals?.handleEvent?.({ type: 'skill', position: { x: player.pos.x, y: player.pos.y, z: player.pos.z }, trail: { yaw: player.yaw, color: 'kirito', radius: 1.7 } });
       if (res && res.hit !== false && (res.damage || res.hit)) { feel.landed({ heavy: !!res.heavy }); state.hitstop = hitStop({}) / 60; audio.playSfx('hit', { volume: 0.7 }); }
       return 'accepted';
     }
@@ -396,6 +398,7 @@ async function boot() {
       player.attackCd = 0.7;
       audio.playSfx('swing', { volume: 0.75 });
       const res = contentCtl.playerSkill({ facing: player.yaw });
+      visuals?.handleEvent?.({ type: 'skill', position: { x: player.pos.x, y: player.pos.y, z: player.pos.z }, name: { zh: '水平四方斬', en: 'Horizontal Square' }, trail: { yaw: player.yaw, color: '#ffb347', radius: 2.2, life: 0.26 } });
       if (res && res.hit !== false && (res.damage || res.hit)) {
         feel.landed({ heavy: true });
         state.hitstop = hitStop({ heavy: true }) / 60;
@@ -412,6 +415,7 @@ async function boot() {
       if (ok) {
         audio.playSfx('lock', { volume: 0.65 });
         toast('Switch！隊友交接');
+        visuals?.handleEvent?.({ type: 'switch', position: { x: player.pos.x, y: player.pos.y + 1.4, z: player.pos.z } });
       }
       return ok ? 'accepted' : 'rejected';
     }
@@ -424,6 +428,7 @@ async function boot() {
     player.dodgeDir.copy(f.lengthSq() > 0 ? f : new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)));
     contentCtl?.playerDodge?.();
     audio.playSfx('dodge', { volume: 0.6 });
+    visuals?.handleEvent?.({ type: 'dodge', position: { x: player.pos.x, y: player.pos.y, z: player.pos.z } });
     return 'accepted';
   }
   function startParry() {
@@ -431,6 +436,7 @@ async function boot() {
     player.parry = 0.18;
     contentCtl?.playerParry?.();
     audio.playSfx('parry', { volume: 0.5 });
+    visuals?.handleEvent?.({ type: 'parried', position: { x: player.pos.x, y: player.pos.y + 1.2, z: player.pos.z } });
     return 'accepted';
   }
 
@@ -760,15 +766,6 @@ async function boot() {
   const LOW_SHARED_REWRITE = {
     'monster_reedshade_wolf.glb': 'monster_reedshade_wolf_low.glb',
   };
-  function countObjectTris(obj) {
-    let tris = 0;
-    obj.traverse(o => {
-      if (!o.isMesh || !o.geometry) return;
-      const g = o.geometry;
-      tris += g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0);
-    });
-    return tris;
-  }
   async function loadContentModel(id, path) {
     const { getSmartGltfLoader } = await import('../../../../shared/models/rig-loader.js');
     let chosenPath = path;
@@ -776,31 +773,29 @@ async function boot() {
       if (chosenPath.endsWith(fullName)) chosenPath = chosenPath.slice(0, -fullName.length) + lowName;
     }
     const isMonster = /\/monsters\//.test(chosenPath);
-    // Un-decimated shared monster GLBs without a _low.glb are ~95k-100k tris each.
-    // Enforce per-model triangle caps so js/content/combat.js stays inside Desktop (120k) & Phone (50k) Gold budgets.
-    const triCap = isMonster ? (isMobile ? 15000 : 45000) : (isMobile ? 18000 : 50000);
+    const isNpc = /\/npcs\//.test(chosenPath);
+    // Shared NPC/monster GLBs are 45k–196k tris. Quadric-simplify into Gold budgets
+    // so the real PBR characters stay readable instead of collapsing into blobs.
+    const targetTris = isNpc ? (isMobile ? 3200 : 7800) : (isMonster ? (isMobile ? 3200 : 7800) : (isMobile ? 4000 : 9000));
     const url = new URL(chosenPath, new URL('../../', import.meta.url)).href;
     let cached = contentModelCache.get(url);
     if (!cached) {
       cached = new Promise((res, rej) => getSmartGltfLoader().load(url, g => res(g.scene), undefined, rej))
         .then(tpl => {
-          const tris = countObjectTris(tpl);
-          if (tris > triCap) {
-            tpl.traverse(o => {
-              if (o.isMesh) {
-                o.geometry?.dispose?.();
-                const ms = Array.isArray(o.material) ? o.material : [o.material];
-                for (const m of ms) {
-                  if (!m) continue;
-                  for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) m[k]?.dispose?.();
-                  m.dispose?.();
-                }
-              }
-            });
+          const height = isNpc ? 1.72 : (isMonster ? 1.8 : 1.74);
+          const prepared = prepareBudgetModel(tpl, { targetTris, targetHeight: isNpc ? height : 0, castShadow: !isMobile });
+          if (!prepared) {
+            console.error('[floor027] prepareBudgetModel failed', id, chosenPath);
             return null;
           }
-          tpl.traverse(o => { if (o.isMesh) { o.castShadow = !isMobile; o.receiveShadow = true; } });
-          return tpl;
+          const tris = countObjectTris(prepared);
+          if (tris > targetTris * 1.8) console.error('[floor027] model still over budget after decimate', id, tris, targetTris);
+          if (isMobile) downscaleObjectMaps(prepared, 512);
+          return prepared;
+        })
+        .catch(err => {
+          console.error('[floor027] content model load failed', id, chosenPath, err);
+          throw err;
         });
       contentModelCache.set(url, cached);
     }
@@ -856,6 +851,8 @@ async function boot() {
     objectPositions: CONTENT_OBJECTS,
     monsterSpawns: CONTENT_SPAWNS,
     loadModel: loadContentModel,
+    useSharedNpcModels: true,
+    isMobile,
     savedContent: store.world.content ?? null,
     applyAtmosphere: false,
     events: {
@@ -935,7 +932,7 @@ async function boot() {
     snow: state.snow,
     // Floor 74 SAO HUD + wet-cobble PBR enabled by default (legacy #hudLeft docked cleanly below .f027v-tl)
     modules: { pbr: true, vfx: true, hud: params.get('vhud') !== '0' },
-    pbr: { lamps: world.lampAnchors, sky: false, canopy: !isMobile, heroLight: true, lightPool: !isMobile, applyAtmosphere: false },
+    pbr: { lamps: world.lampAnchors, sky: false, canopy: !isMobile, heroLight: true, heroLightOptions: { fillIntensity: 0.95, rimIntensity: 1.95 }, lightPool: !isMobile, applyAtmosphere: false, snowLayers: state.snow, mobile: isMobile },
     hud: {
       keyboard: true,
       cameraKeys: false,
@@ -956,6 +953,16 @@ async function boot() {
     },
   });
   if (visuals?.pbr?.applyCobbleTo && world.terrain) visuals.pbr.applyCobbleTo(world.terrain);
+  if (visuals?.pbr) {
+    scene.traverse(obj => {
+      if (!obj.isMesh || !obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (m === world.mats?.roof && visuals.pbr.materials?.roofSnow) obj.material = visuals.pbr.materials.roofSnow;
+        if (m === world.mats?.window && visuals.pbr.materials?.warmWindow) obj.material = visuals.pbr.materials.warmWindow;
+      }
+    });
+  }
   if (visuals) console.info('[floor027] visuals module initialised');
 
   // ---------- shader background precompile ----------
@@ -1007,7 +1014,7 @@ async function boot() {
     camera.position.copy(cinematic.position);
     camera.lookAt(cinematic.target);
     camera.updateMatrixWorld();
-    if (hero) hero.setLod(camera.position.distanceTo(player.pos) > 18);
+    if (hero) hero.setLod(camera.position.distanceTo(player.pos) > 18 ? 'low' : 'high');
     return true;
   }
   window.__demo = {
@@ -1082,7 +1089,7 @@ async function boot() {
       audio.playAt('boss', boss.pos, { volume: 0.8 });
     }
     if (state.bossOn && !inArena && Math.hypot(player.pos.x - bz.x, player.pos.z - bz.z) > bz.r + 10) state.bossOn = false;
-    ui.bossWrap.style.display = state.bossOn ? 'block' : 'none';
+    ui.bossWrap.style.display = 'none';
     if (!state.bossOn || state.ended) return;
     boss.attackTimer -= dt;
     if (boss.telegraph > 0) {
@@ -1275,11 +1282,27 @@ async function boot() {
 
     if (autoSave > 0) { autoSave -= dt; if (autoSave <= 0 && ready.controls) persist('auto'); }
 
+    const drained = contentCtl?.drainEvents?.() || [];
+    for (const ev of drained) {
+      const type = String(ev.type || '');
+      if (type === 'combat:hit' || type === 'hit') visuals?.handleEvent?.({ type: 'hit', position: ev.position, damage: ev.damage, heavy: ev.heavy });
+      else if (type === 'combat:kill' || type === 'kill') visuals?.handleEvent?.({ type: 'kill', position: ev.position, exp: ev.exp, col: ev.col });
+      else if (type === 'combat:parried' || type === 'parried') visuals?.handleEvent?.({ type: 'parried', position: ev.position || player.pos });
+      else if (type === 'combat:playerHurt' || type === 'playerHurt') visuals?.handleEvent?.({ type: 'playerHurt', position: player.pos, damage: ev.damage });
+      else if (type === 'boss:telegraph' || type === 'telegraph') visuals?.handleEvent?.({ type: 'telegraph', area: ev.area, windup: ev.windup });
+      else if (type === 'boss:shatter' || type === 'boss:settlement') visuals?.handleEvent?.({ type: 'bossDefeated', position: { x: 174, y: 3, z: 0 }, banner: 'CONGRATULATIONS' });
+      else if (type === 'boss:switch') visuals?.handleEvent?.({ type: 'switch', position: { x: player.pos.x, y: player.pos.y + 1.5, z: player.pos.z } });
+    }
+    const bossState = contentCtl?.boss?.getState?.();
     visuals?.update?.(dt, {
       player: playerRoot, playerYaw: player.yaw,
       hp: { now: player.hp, max: player.hpMax },
+      sp: { now: 100, max: 100 },
       zone: state.zone.name,
-      boss: state.bossOn ? { x: boss.pos.x, z: boss.pos.z } : undefined,
+      env: { temperature: -3.5, snowfall: state.snow ? 0.85 : 0, visibility: 180, breath: phaseAt().name },
+      boss: state.bossOn || bossState?.active ? { x: contentCtl?.boss?.pos?.x ?? boss.pos.x, z: contentCtl?.boss?.pos?.z ?? boss.pos.z, hp: bossState?.hp ?? state.bossHp, maxHp: bossState?.maxHp ?? state.bossMax } : undefined,
+      bossHud: bossState?.active ? { hp: bossState.hp, maxHp: bossState.maxHp } : undefined,
+      switchPrompt: bossState?.switchWindow,
     });
 
     // Distance culling for content monsters & NPCs so distant off-zone entities stay within budgets

@@ -58,7 +58,7 @@ export function readPosition(p) {
 export function groundY(ctx, x, z, fallback = 0) {
   const fn = ctx && (ctx.terrainHeight || ctx.getHeight || ctx.heightAt || (ctx.terrain && ctx.terrain.heightAt));
   if (typeof fn === "function") {
-    try { const h = fn.call(ctx.terrain || ctx, x, z); if (Number.isFinite(h)) return h; } catch (e) { /* ignore */ }
+    try { const h = fn.call(ctx.terrain || ctx, x, z); if (Number.isFinite(h)) return h; } catch (e) { console.error("[floor027] terrain height failed", e); }
   }
   return fallback;
 }
@@ -74,7 +74,7 @@ export function emitEvent(ctx, type, payload) {
     if (typeof ctx.dispatchEvent === "function" && typeof CustomEvent === "function") {
       ctx.dispatchEvent(new CustomEvent("floor27:" + type, { detail }));
     }
-  } catch (e) { /* never let a listener break gameplay */ }
+  } catch (e) { console.error("[floor027] emitEvent listener failed", type, e); }
 }
 
 export function playSfx(ctx, name, opts) {
@@ -85,7 +85,7 @@ export function playSfx(ctx, name, opts) {
     if (typeof a.play === "function") a.play(name, opts);
     else if (typeof a.playSfx === "function") a.playSfx(name, opts);
     else if (typeof a === "function") a(name, opts);
-  } catch (e) { /* ignore */ }
+  } catch (e) { console.error("[floor027] playSfx failed", name, e); }
 }
 
 export class BreathSystem {
@@ -136,6 +136,92 @@ export class BreathSystem {
     this.atmosphere = { fogDensity: PHASES.inhale.fogDensity, fogColor: PHASES.inhale.fogColor, visibility: 320, mistLevel: 0.18, tint: PHASES.inhale.tint, shake: 0 };
     this._fogBase = null;
     this.stats = { disturbances: 0, bellWarnings: 0, scaldDamage: 0 };
+    this.visuals = null;
+  }
+
+  _ensureVisuals() {
+    const T = this.ctx.THREE;
+    const scene = this.ctx.scene;
+    if (this.visuals || !T || !scene) return;
+    const root = new T.Group();
+    root.name = "floor27-breath-visuals";
+    const steamCount = this.ctx.isMobile ? 72 : 140;
+    const pos = new Float32Array(steamCount * 3);
+    const steamGeo = new T.BufferGeometry();
+    steamGeo.setAttribute("position", new T.BufferAttribute(pos, 3));
+    const steamMat = new T.PointsMaterial({ color: 0xd8e6ef, size: 0.92, transparent: true, opacity: 0.42, depthWrite: false, sizeAttenuation: true });
+    const steam = new T.Points(steamGeo, steamMat);
+    steam.name = "breath-steam";
+    steam.frustumCulled = false;
+    root.add(steam);
+
+    const crackMat = new T.MeshStandardMaterial({ color: 0x3a2a22, emissive: 0xff8a3c, emissiveIntensity: 0.15, roughness: 0.7, metalness: 0.1 });
+    const cracks = [];
+    const crackSpots = [
+      { x: 50, z: -26 }, { x: 124, z: 3.6 }, { x: 136, z: -3.6 },
+      { x: 118, z: 5.2 }, { x: 118, z: -5.2 }, { x: 142, z: 5.2 }, { x: 142, z: -5.2 },
+    ];
+    for (const s of crackSpots) {
+      const m = new T.Mesh(new T.PlaneGeometry(2.4, 0.28), crackMat.clone());
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(s.x, groundY(this.ctx, s.x, s.z) + 0.04, s.z);
+      m.name = "breath-crack";
+      root.add(m);
+      cracks.push(m);
+    }
+    scene.add(root);
+    this.visuals = { root, steam, steamCount, cracks, crackMat, seeds: Array.from({ length: steamCount }, (_, i) => i * 1.37) };
+  }
+
+  _updateVisuals() {
+    this._ensureVisuals();
+    const v = this.visuals;
+    if (!v) return;
+    const phase = this.phase;
+    const inhale = phase === "inhale";
+    const hold = phase === "hold";
+    const exhale = phase === "exhale";
+    const stir = phase === "stir";
+    const steamK = inhale ? 0.22 : hold ? 0.08 : exhale ? 0.92 : 0.48;
+    v.steam.material.opacity = 0.22 + steamK * 0.5;
+    v.steam.material.size = exhale ? 1.35 : inhale ? 0.72 : 0.95;
+    v.steam.material.color.setHex(exhale ? 0xffd2a8 : inhale ? 0xb9d4e8 : 0xd8e6ef);
+    const arr = v.steam.geometry.attributes.position;
+    const anchors = [
+      { x: 50, z: -26 }, { x: 46, z: -22 }, { x: 54, z: -28 },
+      { x: 124, z: 3.6 }, { x: 136, z: -3.6 }, { x: 130, z: 0 },
+    ];
+    for (let i = 0; i < v.steamCount; i++) {
+      const a = anchors[i % anchors.length];
+      const seed = v.seeds[i];
+      const rise = ((this.time * (exhale ? 0.55 : 0.28) + seed) % 1);
+      const pull = inhale ? (1 - rise) : rise;
+      arr.setXYZ(
+        i,
+        a.x + Math.sin(seed * 2.1 + this.time * 0.7) * (exhale ? 1.4 : 0.7),
+        groundY(this.ctx, a.x, a.z) + 0.2 + pull * (exhale ? 3.4 : 1.8),
+        a.z + Math.cos(seed * 1.7 + this.time * 0.5) * (exhale ? 1.2 : 0.6),
+      );
+    }
+    arr.needsUpdate = true;
+    const crackPulse = inhale ? 0.35 + 0.25 * Math.sin(this.time * 2.2)
+      : hold ? 0.12
+      : exhale ? 1.15 + 0.35 * Math.sin(this.time * 4.4)
+      : 0.55 + 0.45 * Math.abs(Math.sin(this.time * 7.5));
+    for (const c of v.cracks) {
+      c.material.emissiveIntensity = crackPulse;
+      c.material.emissive.setHex(stir ? 0xff5533 : exhale ? 0xff8a3c : 0x7eb6d8);
+    }
+    if (this.ctx.scene) {
+      this.ctx.scene.traverse((o) => {
+        if (!o.name || !String(o.name).startsWith("dragon-pillar-")) return;
+        o.traverse((m) => {
+          if (!m.isMesh || !m.material || !m.material.emissive) return;
+          m.material.emissive.setHex(exhale ? 0xff7a3c : stir ? 0xff5533 : 0x6aa0c8);
+          m.material.emissiveIntensity = crackPulse * 0.55;
+        });
+      });
+    }
   }
 
   _normalizeZones(z) {
@@ -157,7 +243,7 @@ export class BreathSystem {
         const id = typeof r === "string" ? r : r && r.id;
         const found = id && this.getZone(id);
         if (found) return found;
-      } catch (e) { /* fall through */ }
+      } catch (e) { console.error("[floor027] zoneAt failed", e); }
     }
     let best = null, bestD = Infinity;
     for (const q of this.zones) {
@@ -467,6 +553,7 @@ export class BreathSystem {
     }
 
     this._updateAtmosphere(dt, state);
+    this._updateVisuals();
     return this.events;
   }
 
@@ -495,9 +582,9 @@ export class BreathSystem {
         if (scene.fog.isFogExp2 || "density" in scene.fog) scene.fog.density = a.fogDensity;
         else if ("far" in scene.fog) { scene.fog.far = a.visibility; scene.fog.near = Math.min(scene.fog.near, a.visibility * 0.25); }
         if (scene.fog.color && typeof scene.fog.color.setHex === "function" && ctx.tintFog !== false) scene.fog.color.setHex(a.fogColor);
-      } catch (e) { /* ignore */ }
+      } catch (e) { console.error("[floor027] atmosphere fog update failed", e); }
     }
-    if (typeof ctx.onAtmosphere === "function") { try { ctx.onAtmosphere(this.getAtmosphere()); } catch (e) { /* ignore */ } }
+    if (typeof ctx.onAtmosphere === "function") { try { ctx.onAtmosphere(this.getAtmosphere()); } catch (e) { console.error("[floor027] onAtmosphere failed", e); } }
     if (shake > 0 && ctx.camera && ctx.cameraShake !== false && !state.reducedMotion) {
       const c = ctx.camera;
       if (c.position) c.position.y += Math.sin(this.time * 23) * shake * 0.3;

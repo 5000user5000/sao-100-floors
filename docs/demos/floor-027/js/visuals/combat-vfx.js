@@ -28,7 +28,7 @@ export const TRAIL_COLORS = Object.freeze({
   yuuki: { color: '#b48cff', inner: 0.35 },
   red: { color: '#ff5340', inner: 0.35 },
 });
-export const RIBBON_LIFE = 0.16;
+export const RIBBON_LIFE = 0.22;
 export const SKILL_TITLE_LIFE = 1.3;
 export const DAMAGE_LIFE = 0.9;
 export const MAX_DAMAGE_NUMBERS = 14;
@@ -108,10 +108,10 @@ export function createCombatVfx(THREE, ctx = {}) {
       'void main(){',
       '  float fade = clamp(1.0 - vAge / uLife, 0.0, 1.0);',
       '  float across = clamp((vSide - uInner) / max(1.0 - uInner, 0.01), 0.0, 1.0);',
-      '  float core = smoothstep(0.55, 1.0, vSide);',
-      '  vec3 col = mix(uColor, vec3(1.0), core * 0.85);',
-      '  float a = fade * fade * smoothstep(0.0, 0.35, across + core);',
-      '  gl_FragColor = vec4(col * (1.0 + core * 0.8), a);',
+      '  float core = smoothstep(0.42, 1.0, vSide);',
+      '  vec3 col = mix(uColor, vec3(1.0), core * 0.92);',
+      '  float a = fade * fade * smoothstep(0.0, 0.28, across + core);',
+      '  gl_FragColor = vec4(col * (1.15 + core * 1.05), a);',
       '}',
     ].join('\n'),
   });
@@ -154,10 +154,10 @@ export function createCombatVfx(THREE, ctx = {}) {
     else if (o.position) {
       // procedural arc swing when no blade samples are supplied
       const c = toVec3(THREE, o.position);
-      const radius = o.radius ?? 1.6;
+      const radius = o.radius ?? 1.85;
       const yaw = o.yaw ?? 0;
-      const arc = o.arc ?? Math.PI * 0.9;
-      const tilt = o.tilt ?? 0.35;
+      const arc = o.arc ?? Math.PI * 1.05;
+      const tilt = o.tilt ?? 0.42;
       const steps = o.steps ?? 12;
       for (let i = 0; i <= steps; i++) {
         const a = yaw - arc / 2 + (arc * i) / steps;
@@ -194,7 +194,7 @@ export function createCombatVfx(THREE, ctx = {}) {
   const SPARKS = 96;
   const sparkGeo = new THREE.BufferGeometry();
   sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SPARKS * 3), 3));
-  const sparkMat = new THREE.PointsMaterial({ color: 0xffdf9e, size: 0.12, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const sparkMat = new THREE.PointsMaterial({ color: 0xffdf9e, size: 0.16, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const sparkPts = new THREE.Points(sparkGeo, sparkMat);
   sparkPts.frustumCulled = false;
   root.add(sparkPts);
@@ -220,7 +220,7 @@ export function createCombatVfx(THREE, ctx = {}) {
       g.fillStyle = '#e9c46a'; g.fillRect(0, 8, 6, h - 16);
       g.textBaseline = 'middle';
       g.font = '700 52px "Noto Serif TC", "Songti TC", serif';
-      try { g.letterSpacing = '6px'; } catch {}
+      try { g.letterSpacing = '6px'; } catch (err) { console.error('[floor027] skill callout letterSpacing failed', err); }
       g.fillStyle = '#f6f1e4';
       g.shadowColor = 'rgba(90,184,255,.65)'; g.shadowBlur = 14;
       g.fillText(nm.main, 28, nm.sub ? h * 0.40 : h * 0.5);
@@ -417,7 +417,7 @@ export function createCombatVfx(THREE, ctx = {}) {
 
   function groundAt(x, z, y) {
     if (typeof y === 'number') return y;
-    if (groundY) { try { return groundY(x, z); } catch { return 0; } }
+    if (groundY) { try { return groundY(x, z); } catch (err) { console.error('[floor027] vfx groundY failed', err); return 0; } }
     return 0;
   }
 
@@ -440,7 +440,7 @@ export function createCombatVfx(THREE, ctx = {}) {
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
       uniforms: {
-        uColor: { value: new THREE.Color(o.color ?? area.color ?? (o.elite ? 0xff8a2a : 0xff3b2f)) },
+        uColor: { value: new THREE.Color(o.color ?? area.color ?? (o.elite ? 0xff9a2a : 0xff2418)) },
         uProgress: { value: 0 }, uFlash: { value: 0 }, uAlpha: { value: 1 },
         uShape: { value: shape === 'line' ? 2 : shape === 'sector' ? 1 : 0 },
         uHalf: { value: area.halfAngle ?? Math.PI },
@@ -519,11 +519,11 @@ export function createCombatVfx(THREE, ctx = {}) {
         g.fillStyle = '#e9c46a'; g.fillRect(w * 0.2, 10, w * 0.6, 3); g.fillRect(w * 0.2, h - 13, w * 0.6, 3);
         g.textAlign = 'center'; g.textBaseline = 'middle';
         g.font = '800 64px "Noto Serif TC", serif';
-        try { g.letterSpacing = '14px'; } catch {}
+        try { g.letterSpacing = '14px'; } catch (err) { console.error('[floor027] settlement letterSpacing failed', err); }
         g.fillStyle = '#fff4d6'; g.shadowColor = 'rgba(255,210,122,.9)'; g.shadowBlur = 22;
         g.fillText(o.banner ?? 'CONGRATULATIONS', w / 2, h * 0.36);
         g.shadowBlur = 0;
-        try { g.letterSpacing = '4px'; } catch {}
+        try { g.letterSpacing = '4px'; } catch (err) { console.error('[floor027] settlement subtitle letterSpacing failed', err); }
         g.font = '600 34px "Noto Serif TC", serif';
         g.fillStyle = '#bfe6ff';
         g.fillText(title.main + (title.sub ? '  /  ' + title.sub : ''), w / 2, h * 0.72);

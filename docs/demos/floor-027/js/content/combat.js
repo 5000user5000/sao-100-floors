@@ -117,8 +117,8 @@ class BuiltinTelegraph {
       c.material?.dispose?.();
     }
     const side = T.DoubleSide;
-    const borderMat = () => new T.MeshBasicMaterial({ color: this.color, transparent: true, opacity: 0.9, depthWrite: false, side });
-    const fillMat = () => new T.MeshBasicMaterial({ color: this.color, transparent: true, opacity: 0.38, depthWrite: false, side });
+    const borderMat = () => new T.MeshBasicMaterial({ color: this.color, transparent: true, opacity: 0.98, depthWrite: false, side });
+    const fillMat = () => new T.MeshBasicMaterial({ color: this.color, transparent: true, opacity: 0.52, depthWrite: false, side });
     if (shape === "line") {
       const b = new T.Mesh(new T.PlaneGeometry(1, 1), borderMat());
       const f = new T.Mesh(new T.PlaneGeometry(1, 1), fillMat());
@@ -225,7 +225,7 @@ export function createTelegraph(ctx, opts = {}) {
         w.covers = (x, z) => (lastArea ? coversArea(lastArea, x, z) : origCovers(x, z));
         return w;
       }
-    } catch (e) { /* fall back to built-in */ }
+    } catch (e) { console.error("[floor027] shared S43 telegraph unavailable, using built-in", e); }
   }
   const b = new BuiltinTelegraph(T, ctx && ctx.scene, opts);
   b.s43 = "builtin";
@@ -359,11 +359,14 @@ export class CombatSystem {
       if (obj && obj.isObject3D) {
         if (m.body) m.body.visible = false;
         obj.name = "model-" + m.model;
+        obj.updateWorldMatrix(true, true);
+        const box = new this.THREE.Box3().setFromObject(obj);
+        if (!box.isEmpty()) obj.position.y -= box.min.y;
         m.group.add(obj);
         m.modelLoaded = m.model;
         this.loadedModels[m.model] = (this.loadedModels[m.model] || 0) + 1;
       }
-    } catch (e) { /* procedural fallback stays */ }
+    } catch (e) { console.error("[floor027] monster model load failed", m.model, e); }
   }
 
   playerPos() {
@@ -466,7 +469,7 @@ export class CombatSystem {
     this.hitstopCount++;
     this._float(m.pos, String(dmg), skill ? 0xffd27a : 0xffffff);
     playSfx(this.ctx, "hit");
-    this._push("hit", { target: m.uid, species: m.species, damage: dmg, source, text: t("combat.hit", { monster: t(m.def.nameKey), dmg }) });
+    this._push("hit", { target: m.uid, species: m.species, damage: dmg, source, heavy: !!skill, position: { x: m.pos.x, y: (m.pos.y || 0) + 1.2, z: m.pos.z }, text: t("combat.hit", { monster: t(m.def.nameKey), dmg }) });
     if (skill && m.state !== "windup") { m.stagger = 0.8; m.state = "stagger"; }
     if (m.hp <= 0) this._kill(m, source);
     return dmg;
@@ -477,7 +480,7 @@ export class CombatSystem {
     m.respawn = m.def.respawn;
     if (m.telegraph) m.telegraph.cancel();
     this.kills[m.species] = (this.kills[m.species] || 0) + 1;
-    this._push("kill", { target: m.uid, species: m.species, source, text: t("combat.defeated", { monster: t(m.def.nameKey) }) });
+    this._push("kill", { target: m.uid, species: m.species, source, position: { x: m.pos.x, y: (m.pos.y || 0) + 1.1, z: m.pos.z }, exp: 180 + m.level * 12, col: 40 + m.level * 3, text: t("combat.defeated", { monster: t(m.def.nameKey) }) });
     if (this.hooks.onKill) this.hooks.onKill(m.species, m);
     if (m.group) m.group.visible = false;
   }
@@ -485,7 +488,7 @@ export class CombatSystem {
   _float(pos, text, color) {
     this.floaters.push({ x: pos.x, y: 2.2, z: pos.z, text, color, life: 0.9 });
     if (typeof this.ctx.onFloatingText === "function") {
-      try { this.ctx.onFloatingText({ position: { x: pos.x, y: 2.2, z: pos.z }, text, color }); } catch (e) { /* ignore */ }
+      try { this.ctx.onFloatingText({ position: { x: pos.x, y: 2.2, z: pos.z }, text, color }); } catch (e) { console.error("[floor027] onFloatingText failed", e); }
     }
   }
 
@@ -503,7 +506,7 @@ export class CombatSystem {
     P.hp = Math.max(0, P.hp - dmg);
     this._float(this.playerPos(), "-" + Math.round(dmg), 0xff4747);
     this._push("playerHurt", { damage: Math.round(dmg), source: source && source.uid, text: t("combat.playerHurt", { dmg: Math.round(dmg) }) });
-    if (typeof this.ctx.onPlayerDamage === "function") { try { this.ctx.onPlayerDamage(dmg, source && source.species); } catch (e) { /* ignore */ } }
+    if (typeof this.ctx.onPlayerDamage === "function") { try { this.ctx.onPlayerDamage(dmg, source && source.species); } catch (e) { console.error("[floor027] onPlayerDamage failed", e); } }
     if (P.hp <= 0) {
       P.down = true;
       this._push("playerDown", { text: t("combat.playerDown") });

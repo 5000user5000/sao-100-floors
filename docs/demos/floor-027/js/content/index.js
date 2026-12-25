@@ -38,7 +38,7 @@ export class Floor27Content {
     inner.onEvent = (type, detail) => {
       this.events.push(Object.assign({ type }, detail));
       if (this.events.length > 200) this.events.shift();
-      if (typeof userOnEvent === "function") { try { userOnEvent(type, detail); } catch (e) { /* ignore */ } }
+      if (typeof userOnEvent === "function") { try { userOnEvent(type, detail); } catch (e) { console.error("[floor027] onEvent listener failed", type, e); } }
     };
     this.inner = inner;
 

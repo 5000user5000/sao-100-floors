@@ -95,7 +95,7 @@ export class NpcQuestSystem {
       for (const n of this.npcs) this._buildNpc(n);
       for (const o of this.objects) this._buildObject(o);
     }
-    for (const n of this.npcs) this._placeModel(n);
+    await Promise.all(this.npcs.map((n) => this._placeModel(n)));
     this.breath.anomaly = 4; // creek runs 3–5°C hot until 《溪水為什麼變燙》 is resolved
     return this;
   }
@@ -172,7 +172,7 @@ export class NpcQuestSystem {
   _makeLabel(textFn) {
     const T = this.THREE;
     if (typeof this.ctx.createLabel === "function") {
-      try { const l = this.ctx.createLabel(textFn()); if (l) { l.userData.f27Text = textFn; return l; } } catch (e) { /* ignore */ }
+      try { const l = this.ctx.createLabel(textFn()); if (l) { l.userData.f27Text = textFn; return l; } } catch (e) { console.error("[floor027] createLabel failed", e); }
     }
     if (typeof document === "undefined" || !T.Sprite || !T.CanvasTexture) return null;
     try {
@@ -185,7 +185,7 @@ export class NpcQuestSystem {
       spr.userData.f27Canvas = c;
       this._paintLabel(spr);
       return spr;
-    } catch (e) { return null; }
+    } catch (e) { console.error("[floor027] NPC label sprite failed", e); return null; }
   }
 
   _paintLabel(spr) {
@@ -211,19 +211,48 @@ export class NpcQuestSystem {
     }
   }
 
+  _groundNpcModel(obj, n) {
+    const T = this.THREE;
+    if (!T || !obj) return;
+    obj.updateWorldMatrix(true, true);
+    const box = new T.Box3().setFromObject(obj);
+    if (box.isEmpty()) return;
+    const height = Math.max(0.001, box.max.y - box.min.y);
+    const want = n.height || 1.7;
+    if (Math.abs(height - want) > 0.04) obj.scale.multiplyScalar(want / height);
+    obj.updateWorldMatrix(true, true);
+    box.setFromObject(obj);
+    obj.position.y -= box.min.y;
+    obj.updateWorldMatrix(true, true);
+  }
+
   async _placeModel(n) {
     const loader = this.ctx.loadModel || this.ctx.modelLoader?.load || this.ctx.loadGLB;
-    if (typeof loader !== "function" || !n.group || this.ctx.useSharedNpcModels !== true) return;
+    if (typeof loader !== "function" || !n.group) return;
+    const path = NPC_MODEL_PATHS[n.model];
+    if (!path) {
+      console.error("[floor027] missing NPC model path", n.id, n.model);
+      return;
+    }
     try {
-      const res = await loader.call(this.ctx.modelLoader || this.ctx, n.model, NPC_MODEL_PATHS[n.model]);
+      const res = await loader.call(this.ctx.modelLoader || this.ctx, n.model, path);
       const obj = res && (res.scene || res.object || res);
       if (obj && obj.isObject3D) {
-        if (n.body) n.body.visible = false;
+        if (n.body) {
+          n.body.visible = false;
+          n.body.traverse((m) => { m.visible = false; });
+        }
         obj.name = "model-" + n.model;
+        this._groundNpcModel(obj, n);
         n.group.add(obj);
         n.modelLoaded = n.model;
+        n.group.userData.npcModel = n.model;
+      } else {
+        console.error("[floor027] NPC model returned empty", n.id, n.model, path);
       }
-    } catch (e) { /* keep procedural fallback */ }
+    } catch (e) {
+      console.error("[floor027] NPC model load failed", n.id, n.model, path, e);
+    }
   }
 
   _buildObject(o) {
@@ -280,7 +309,7 @@ export class NpcQuestSystem {
     this.sceneChanges.push(change);
     this._applySceneVisuals();
     this._push("sceneStateChange", change);
-    try { if (typeof this.ctx.onSceneStateChange === "function") this.ctx.onSceneStateChange(Object.assign({}, this.sceneState), change); } catch (e) { /* ignore */ }
+    try { if (typeof this.ctx.onSceneStateChange === "function") this.ctx.onSceneStateChange(Object.assign({}, this.sceneState), change); } catch (e) { console.error("[floor027] onSceneStateChange failed", e); }
     return change;
   }
 

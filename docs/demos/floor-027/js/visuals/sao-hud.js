@@ -89,8 +89,14 @@ const CSS = `
 .f027v-north{position:absolute;top:2px;left:50%;transform:translateX(-50%);font:700 10px ui-monospace,monospace;color:#ffd76a;text-shadow:0 1px 2px #000}
 .f027v-zoom{pointer-events:auto;display:flex;gap:4px}
 .f027v-zoom button,.f027v-mapbtn{pointer-events:auto;cursor:pointer;border:1px solid var(--border);background:var(--panel);color:#ece8df;border-radius:4px;font-size:11px;padding:2px 7px}
-.f027v-bottom{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:min(96vw,1140px)}
-.f027v-skills{position:relative;display:flex;justify-content:center;align-items:flex-end;gap:10px;padding:10px 26px 8px;border-radius:50% 50% 18px 18px / 60% 60% 18px 18px;background:linear-gradient(180deg,rgba(12,20,34,.18),rgba(12,20,34,.55));border:1px solid rgba(200,212,224,.18);border-bottom:none;backdrop-filter:blur(8px)}
+.f027v-bottom{position:absolute;bottom:108px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:min(58vw,640px);pointer-events:none}
+.f027v-skills{position:absolute;right:16px;bottom:18px;display:flex;justify-content:center;align-items:flex-end;gap:8px;padding:12px 16px 10px;border-radius:50% 50% 22px 22px / 62% 62% 22px 22px;background:linear-gradient(180deg,rgba(12,20,34,.18),rgba(12,20,34,.55));border:1px solid rgba(200,212,224,.18);border-bottom:none;backdrop-filter:blur(8px);pointer-events:none}
+.f027v-bossbars{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:min(360px,42vw);display:none;flex-direction:column;gap:3px;pointer-events:none}
+.f027v-bossbars.on{display:flex}
+.f027v-bossbar{height:7px;background:rgba(20,28,38,.72);border:1px solid rgba(255,180,120,.35);border-radius:4px;overflow:hidden}
+.f027v-bossbar>i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#c0392b,#ff8a5a)}
+.f027v-switch{position:absolute;left:50%;top:28%;transform:translateX(-50%);display:none;padding:8px 16px;border:1px solid #ffd27a;background:rgba(10,16,26,.78);color:#ffe6b0;font:700 18px "Noto Serif TC",serif;letter-spacing:.18em;text-shadow:0 0 12px rgba(255,210,122,.7)}
+.f027v-switch.on{display:block}
 .f027v-skill{pointer-events:auto;cursor:pointer;position:relative;width:60px;height:60px;border-radius:50%;border:1px solid rgba(201,178,122,.55);background:rgba(16,18,22,.72);color:#ece6d6;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:0}
 .f027v-skill .nm{font-size:9.5px;line-height:1.1;text-align:center;max-width:54px;overflow:hidden}
 .f027v-skill .sp{font:600 9px ui-monospace,monospace;color:#8fc7ff}
@@ -115,7 +121,7 @@ const CSS = `
 .f027v-item{pointer-events:auto;cursor:pointer;text-align:left;border:1px solid var(--border);background:rgba(255,255,255,.03);color:#ece8df;border-radius:4px;padding:6px 8px;font-size:12px;display:flex;justify-content:space-between;gap:6px}
 .f027v-item small{color:#a8cce0}
 .f027v-item[disabled]{opacity:.5;cursor:not-allowed}
-@media (max-width:760px),(pointer:coarse){.f027v-mapcard{grid-template-columns:1fr}.f027v-skill{width:52px;height:52px}.f027v-cams{font-size:10px}.f027v-track{width:120px}.f027v-mini{width:96px;height:96px}.f027v-mini canvas{width:96px;height:96px}}
+@media (max-width:900px),(pointer:coarse){.f027v-mapcard{grid-template-columns:1fr}.f027v-skill{width:44px;height:44px}.f027v-skill .nm{font-size:8px;max-width:40px}.f027v-cams{display:none}.f027v-track{width:108px}.f027v-mini{width:78px;height:78px}.f027v-mini canvas{width:78px;height:78px}.f027v-tl{top:8px;left:68px;gap:4px}.f027v-tr{top:8px;right:8px}.f027v-hpframe{padding:5px 10px 5px 8px;gap:6px}.f027v-env{font-size:10px;padding:4px 8px}.f027v-skills{left:200px;right:auto;bottom:8px;gap:5px;padding:8px 10px 8px}.f027v-bossbars{width:min(240px,46vw);top:8px}.f027v-bottom{width:min(70vw,420px);bottom:8px}}
 @media (prefers-reduced-motion:reduce){.f027v-dot{animation:none}}
 `;
 
@@ -197,7 +203,17 @@ export function createSaoHud(ctx = {}) {
   skillBar.setAttribute('role', 'toolbar');
   const camBar = el('div', 'f027v-cams');
   camBar.setAttribute('role', 'toolbar');
-  bottom.append(skillBar, camBar);
+  bottom.append(camBar);
+  const bossBars = el('div', 'f027v-bossbars');
+  const bossBarFills = [];
+  for (let i = 0; i < 5; i++) {
+    const row = el('div', 'f027v-bossbar');
+    const fill = el('i');
+    row.appendChild(fill);
+    bossBars.appendChild(row);
+    bossBarFills.push(fill);
+  }
+  const switchEl = el('div', 'f027v-switch', 'Switch!');
 
   /* map modal */
   const map = el('div', 'f027v-map');
@@ -216,7 +232,7 @@ export function createSaoHud(ctx = {}) {
   card.append(head, mapCanvas, list);
   map.appendChild(card);
 
-  root.append(tl, tr, bottom, map);
+  root.append(tl, tr, bottom, skillBar, bossBars, switchEl, map);
   document.body.appendChild(root);
 
   let filter = 'all';
@@ -455,6 +471,18 @@ export function createSaoHud(ctx = {}) {
     if (typeof yaw === 'number') view.player.yaw = yaw;
     if (Array.isArray(state.enemies)) view.enemies = state.enemies;
     if (state.boss && typeof state.boss.x === 'number') view.enemies = [...(view.enemies || []).filter((e) => !e.boss), Object.assign({ boss: true }, state.boss)];
+    const bossHud = state.bossHud || (state.boss && state.boss.hp != null ? state.boss : null);
+    if (bossHud && Number.isFinite(bossHud.hp) && Number.isFinite(bossHud.maxHp || bossHud.hpMax)) {
+      const maxHp = bossHud.maxHp ?? bossHud.hpMax;
+      const ratio = clamp(bossHud.hp / Math.max(1, maxHp), 0, 1);
+      bossBars.classList.add('on');
+      for (let i = 0; i < 5; i++) {
+        const seg = clamp(ratio * 5 - i, 0, 1);
+        bossBarFills[i].style.width = (seg * 100).toFixed(1) + '%';
+      }
+    } else bossBars.classList.remove('on');
+    const sw = state.switchPrompt;
+    switchEl.classList.toggle('on', !!(sw && (sw.open || sw === true)));
     if (Array.isArray(state.pois)) view.pois = state.pois;
     if (Array.isArray(state.teleportPoints)) { points = state.teleportPoints.map((q) => Object.assign({}, q)); }
     if (state.minimapScale) miniScale = state.minimapScale;

@@ -85,7 +85,7 @@ export function zoneAt(x, z) {
 
 /** Named camera views for demo_acceptance.py and ?view=<name>. */
 export const VIEWS = Object.freeze({
-  plaza:      { position: [-16, 9, 40],   target: [2, 2, 18] },
+  plaza:      { position: [-18, 13.8, 44], target: [2, 2.4, 16] },
   watchtower: { position: [20, 12, 50],   target: [34, 7, 30] },
   thermo:     { position: [36, 9, -44],   target: [50, 3, -26] },
   ravine:     { position: [72, 10, 44],   target: [90, 2, 20] },

@@ -156,6 +156,12 @@ export class PantongBoss {
     const eyeMat = new T.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff9a2a, emissiveIntensity: 1.4 });
     const eyeL = new T.Mesh(new T.SphereGeometry(0.32, 10, 8), eyeMat); eyeL.scale.set(0.55, 1.2, 0.5); eyeL.position.set(-0.55, 4.8, 3.6);
     const eyeR = eyeL.clone(); eyeR.position.x = 0.55;
+    const haloMat = new T.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.42, depthWrite: false, blending: T.AdditiveBlending });
+    const halo = new T.Mesh(new T.SphereGeometry(0.92, 14, 12), haloMat);
+    halo.position.set(0, 4.85, 3.72);
+    halo.name = "pantong-amber-halo";
+    this.halo = halo;
+    this.haloMat = haloMat;
     const armL = new T.Mesh(new T.CapsuleGeometry(0.8, 2.2, 4, 8), stone); armL.position.set(-2.8, 1.8, 1.4); armL.rotation.x = 0.6;
     const armR = armL.clone(); armR.position.x = 2.8;
     const seam = new T.Mesh(new T.TorusGeometry(1.2, 0.08, 6, 20), new T.MeshStandardMaterial({ color: 0xdfe8f0, emissive: 0xbfd8ea, emissiveIntensity: 0.2 }));
@@ -166,7 +172,7 @@ export class PantongBoss {
       bell.position.set(-0.8 + i * 0.4, 3.6 - Math.sin((i / 4) * Math.PI) * 0.3, 2.9);
       bells.add(bell);
     }
-    boss.add(body, back, head, brow, eyeL, eyeR, armL, armR, seam, bells);
+    boss.add(body, back, head, brow, eyeL, eyeR, halo, armL, armR, seam, bells);
     boss.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     this.boss = boss;
     this.eyes = [eyeL, eyeR];
@@ -181,17 +187,20 @@ export class PantongBoss {
     for (const p of this.party) {
       const g = new T.Group();
       g.name = "party-" + p.id;
+      const body = new T.Group();
+      body.name = "party-fallback";
       const torso = new T.Mesh(new T.CapsuleGeometry(0.26, 0.8, 4, 8), this._mat(partyColors[p.id]));
       torso.position.y = 1.05;
       const headM = new T.Mesh(new T.SphereGeometry(0.15, 10, 8), this._mat(0xe8c8a8));
       headM.position.y = 1.72;
+      body.add(torso, headM);
       const ring = new T.Mesh(new T.RingGeometry(0.5, 0.62, 20), new T.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.8, side: T.DoubleSide }));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
       const hpBg = new T.Mesh(new T.PlaneGeometry(1.0, 0.08), new T.MeshBasicMaterial({ color: 0x111111, depthWrite: false }));
       const hp = new T.Mesh(new T.PlaneGeometry(0.96, 0.05), new T.MeshBasicMaterial({ color: p.color, depthWrite: false }));
       hp.position.z = 0.001; hpBg.add(hp); hpBg.position.y = 2.05;
-      g.add(torso, headM, ring, hpBg);
-      p.group = g; p.hpBar = hp; p.hpBg = hpBg;
+      g.add(body, ring, hpBg);
+      p.group = g; p.body = body; p.hpBar = hp; p.hpBg = hpBg;
       this.root.add(g);
     }
 
@@ -210,6 +219,40 @@ export class PantongBoss {
     this.root.visible = true;
     this.boss.visible = false;
     for (const p of this.party) p.group.visible = false;
+    this._loadPartyModels();
+  }
+
+  async _loadPartyModels() {
+    const loader = this.ctx.loadModel || this.ctx.modelLoader?.load || this.ctx.loadGLB;
+    if (typeof loader !== "function") return;
+    const models = {
+      ai1: ["npc_kob_shield_guard", "../../shared/models/npcs/npc_kob_shield_guard.glb"],
+      ai2: ["npc_intel_ranger", "../../shared/models/npcs/npc_intel_ranger.glb"],
+      ai3: ["npc_town_gate_guard", "../../shared/models/npcs/npc_town_gate_guard.glb"],
+    };
+    for (const p of this.party) {
+      const spec = models[p.id];
+      if (!spec || !p.group) continue;
+      try {
+        const res = await loader.call(this.ctx.modelLoader || this.ctx, spec[0], spec[1]);
+        const obj = res && (res.scene || res.object || res);
+        if (obj && obj.isObject3D) {
+          if (p.body) {
+            p.body.visible = false;
+            p.body.traverse((m) => { m.visible = false; });
+          }
+          obj.name = "party-model-" + p.id;
+          obj.updateWorldMatrix(true, true);
+          const box = new this.THREE.Box3().setFromObject(obj);
+          if (!box.isEmpty()) obj.position.y -= box.min.y;
+          p.group.add(obj);
+        } else {
+          console.error("[floor027] party model empty", p.id, spec[0]);
+        }
+      } catch (e) {
+        console.error("[floor027] party model load failed", p.id, spec[0], e);
+      }
+    }
   }
 
   _push(type, payload) {
@@ -984,7 +1027,14 @@ export class PantongBoss {
       const ph = this.breath.phase;
       const open = ph === "inhale" ? 1.2 : ph === "hold" ? 0.45 : ph === "exhale" ? 0.15 : 0.8;
       for (const e of this.eyes) e.scale.y = open;
-      this.eyeMat.emissiveIntensity = ph === "inhale" ? 2.2 : 0.8;
+      const charging = !!(this.current && this.current.stage === "windup");
+      this.eyeMat.emissiveIntensity = charging ? 3.6 + Math.sin(this.breath.time * 10) * 0.8 : (ph === "inhale" ? 2.4 : 0.9);
+      if (this.haloMat) {
+        this.haloMat.opacity = charging ? 0.72 + 0.22 * Math.sin(this.breath.time * 8) : (this.phase >= 3 ? 0.58 : this.phase >= 2 ? 0.46 : 0.34);
+        if (this.halo) this.halo.scale.setScalar(charging ? 1.35 : 1.0 + this.phase * 0.08);
+      }
+      if (this.eyes[1]) this.eyes[1].visible = this.phase < 3;
+      if (this.eyes[0]) this.eyes[0].scale.x = this.phase >= 2 ? 0.72 : 0.55;
       if (this.head) this.head.position.y = this.state === "listen" || this.state === "dying" ? 3.9 : 4.6;
       if (this.seam) this.seam.material.emissiveIntensity = this.seamExposed ? 1.8 : 0.2;
       if (this.bells) this.bells.rotation.z = Math.sin(this.breath.time * (this.current ? 9 : 2)) * (this.current ? 0.12 : 0.03);

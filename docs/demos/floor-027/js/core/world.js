@@ -73,8 +73,8 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     bark: new THREE.MeshStandardMaterial({ color: 0x2c1e12, roughness: 1 }),
     pine: new THREE.MeshStandardMaterial({ color: 0x1e3a2c, roughness: 0.9 }),
     iron: new THREE.MeshStandardMaterial({ color: 0x232c31, roughness: 0.5, metalness: 0.6 }),
-    lamp: new THREE.MeshStandardMaterial({ color: 0xffc98a, emissive: 0xffa64d, emissiveIntensity: 2.2 }),
-    window: new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb45a, emissiveIntensity: 1.4 }),
+    lamp: new THREE.MeshStandardMaterial({ color: 0xffd088, emissive: 0xffaa55, emissiveIntensity: 2.45 }),
+    window: new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb45a, emissiveIntensity: 1.65 }),
     rock: new THREE.MeshStandardMaterial({ map: noiseTexture(0x465a54, 0.25, 9), roughness: 0.95 }),
     wallStone: new THREE.MeshStandardMaterial({ map: noiseTexture(0x7d8a96, 0.22, 9), roughness: 0.9 }),
     boss: new THREE.MeshStandardMaterial({ color: 0x3c4744, roughness: 0.8 }),
@@ -293,6 +293,7 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     collision.addBox('watchtower', q.x, q.z, 2.0, 2.0, gy, 8);
     house('watch-barracks', q.x + 10, q.z + 5, 6.5, 3.5, 5, -0.6);
     lamp(q.x - 6, q.z - 4);
+    lampAnchors.push({ x: q.x + 1.4, y: gy + 6.4, z: q.z + 1.1, intensity: 14, radius: 11, distance: 22, decay: 1.55, color: 0xffb060, priorityBoost: 8 });
     label('守望台', q.x, gy + 11, q.z);
   }
 
@@ -311,6 +312,8 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     landmarks.thermo = th;
     collision.addBox('house:thermo-main', q.x, q.z, 4.1, 3.3, gy, 6.4);
     lamp(q.x - 6, q.z + 4);
+    lampAnchors.push({ x: q.x + 1.6, y: gy + 2.4, z: q.z + 3.2, intensity: 11, radius: 10, distance: 20, decay: 1.55, color: 0xffc070, priorityBoost: 6 });
+    lampAnchors.push({ x: q.x - 1.8, y: gy + 2.3, z: q.z + 3.1, intensity: 10, radius: 9, distance: 18, decay: 1.55, color: 0xffaa55, priorityBoost: 5 });
     label('測溫所', q.x, gy + 8, q.z);
   }
 

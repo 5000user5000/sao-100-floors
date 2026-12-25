@@ -28,7 +28,7 @@ export const F027_PALETTE = Object.freeze({
   coldSteelDark: 0x2d3542,
   coldSteelSilver: 0xc8d4e0,
   frostIceBlue: 0xa8cce0,
-  poolLight: 0xff8424,
+  poolLight: 0xffb060,
   windowDeepOrange: 0xdb2402,
   rimCool: 0xaaddff,
   rimEmissive: 0x2b5588,
@@ -319,9 +319,11 @@ export function createSnowCobbleMaterial(THREE, opts = {}) {
         '  vec2 f027LD; float f027GC;',
         '  float f027Lamp = f027WarmLamp(f027LD, f027GC);',
         '  float f027Glaze = f027GlazeMask();',
-        '  float f027IceRough = mix(0.27, 0.15, clamp(f027Lamp * 1.45, 0.0, 1.0));',
-        '  float f027StoneRough = mix(roughnessFactor, f027IceRough, f027Glaze);',
-        '  roughnessFactor = clamp(mix(f027StoneRough, max(roughnessFactor, 0.88), f027SnowDry), 0.14, 0.94);',
+        '  float f027IceRough = mix(0.26, 0.16, clamp(f027Lamp * 1.45, 0.0, 1.0));',
+        '  float f027WetBare = mix(0.28, 0.18, clamp(f027Lamp * 1.2, 0.0, 1.0));',
+        '  float f027StoneRough = mix(f027WetBare, f027IceRough, f027Glaze);',
+        '  roughnessFactor = mix(f027StoneRough, max(roughnessFactor, 0.90), f027SnowDry);',
+        '  roughnessFactor = clamp(roughnessFactor, 0.15, 0.96);',
         '}',
       ].join('\n'))
       .replace('#include <metalnessmap_fragment>', [
@@ -341,7 +343,7 @@ export function createSnowCobbleMaterial(THREE, opts = {}) {
         '  if (f027Lamp > 0.008) {',
         '    float lampComp = clamp(f027Lamp / (0.68 + f027Lamp * 0.58), 0.0, 1.0);',
         '    float lampSoft = pow(lampComp, 1.48);',
-        '    vec3 warmAmberCol = mix(vec3(1.0, 0.54, 0.16), vec3(1.0, 0.78, 0.38), lampSoft * 0.68);',
+        '    vec3 warmAmberCol = mix(vec3(1.0, 0.667, 0.333), vec3(1.0, 0.816, 0.533), lampSoft * 0.68);',
         '    vec3 Lw = normalize(vec3(f027LD.x, 0.55, f027LD.y));',
         '    vec3 Hw = normalize(Lw + f027Vw);',
         '    float crownLambert = max(dot(f027Nw, Lw), 0.0);',
@@ -358,7 +360,7 @@ export function createSnowCobbleMaterial(THREE, opts = {}) {
         '    float iceFresnel = 0.08 + 0.92 * pow(1.0 - max(dot(f027Nw, f027Vw), 0.0), 3.4);',
         '    float glazeDistFade = 1.0 - smoothstep(40.0, 92.0, f027CamDist);',
         '    float streak = anisoGGX * reflAlign * f027GC * iceFresnel * f027Glaze * glazeDistFade * clamp(f027Lamp * 2.1, 0.0, 1.15);',
-        '    totalEmissiveRadiance += mix(vec3(1.0, 0.62, 0.24), vec3(1.0, 0.82, 0.46), 0.4) * streak * 0.66;',
+        '    totalEmissiveRadiance += mix(vec3(1.0, 0.667, 0.333), vec3(1.0, 0.816, 0.533), 0.45) * streak * 0.78;',
         '  }',
         '  float snowSssVis = f027SnowDry * clamp(dot(f027Nw, normalize(vec3(-0.64, 0.34, 0.69))) * 0.5 + 0.5, 0.0, 1.0);',
         '  totalEmissiveRadiance += vec3(0.048, 0.062, 0.088) * snowSssVis;',
@@ -372,7 +374,7 @@ export function createSnowCobbleMaterial(THREE, opts = {}) {
         '}',
       ].join('\n'));
   };
-  mat.customProgramCacheKey = () => 'f027-snow-wet-cobble-glaze-v1';
+  mat.customProgramCacheKey = () => 'f027-snow-wet-cobble-glaze-v2';
   setCobbleLamps(mat, lamps);
   return mat;
 }
@@ -574,7 +576,7 @@ export function createWarmLightPool(THREE, scene, { size = POINT_LIGHT_POOL_SIZE
   const lights = [];
   const slots = [];
   for (let i = 0; i < size; i++) {
-    const l = new THREE.PointLight(F027_PALETTE.poolLight, 0, 24, 1.58);
+    const l = new THREE.PointLight(0xffb86a, 0, 24, 1.58);
     l.name = 'f027_warm_pool_' + i;
     l.visible = true; // never toggled: keeps the light count fixed, no shader recompile
     l.castShadow = false;
@@ -798,7 +800,7 @@ export function createAincradCanopy(THREE, {
 }
 
 /* ---------------- Protagonist rim / fill light (spec §9.4, floor-010 method) ---------------- */
-export function createHeroRimLight(THREE, { rimColor = F027_PALETTE.rimCool, rimIntensity = 1.5, rimDistance = 5, fillColor = F027_PALETTE.heroFill, fillIntensity = 0 } = {}) {
+export function createHeroRimLight(THREE, { rimColor = F027_PALETTE.rimCool, rimIntensity = 1.85, rimDistance = 5.4, fillColor = F027_PALETTE.heroFill, fillIntensity = 0.62 } = {}) {
   const group = new THREE.Group();
   group.name = 'f027_hero_rim_rig';
   const rim = new THREE.PointLight(rimColor, rimIntensity, rimDistance, 2);
@@ -868,7 +870,7 @@ export function createSnowPbrRig(THREE, ctx = {}) {
     }
   }
 
-  let sky = null, canopy = null, heroRig = null, pool = null;
+  let sky = null, canopy = null, heroRig = null, pool = null, snowFar = null, snowNear = null;
   // Sky dome is opt-in so the default floor-027 snow-night sky and snowfall stay as they are.
   if (opts.sky === true) { sky = createTwilightSkyDome(THREE, opts.skyOptions || {}); group.add(sky); }
   if (opts.canopy !== false) { canopy = createAincradCanopy(THREE, opts.canopyOptions || {}); group.add(canopy); }
@@ -878,8 +880,29 @@ export function createSnowPbrRig(THREE, ctx = {}) {
     pool = createWarmLightPool(THREE, scene, opts.lightPoolOptions || {});
     pool.setAnchors(opts.lamps || ctx.lamps || []);
   }
+  const snowLayersOn = opts.snowLayers !== false && ctx.snow !== false;
+  if (snowLayersOn) {
+    const makeFlakes = (count, size, opacity, name) => {
+      const pos = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        pos[i * 3] = (Math.random() - 0.5) * 46;
+        pos[i * 3 + 1] = Math.random() * 18;
+        pos[i * 3 + 2] = (Math.random() - 0.5) * 46;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({ color: 0xe8f2fa, size, transparent: true, opacity, depthWrite: false, sizeAttenuation: true });
+      const pts = new THREE.Points(geo, mat);
+      pts.name = name;
+      pts.frustumCulled = false;
+      group.add(pts);
+      return pts;
+    };
+    snowFar = makeFlakes(opts.mobile ? 120 : 240, 0.28, 0.34, 'f027_snow_far_mist');
+    snowNear = makeFlakes(opts.mobile ? 90 : 180, 0.085, 0.82, 'f027_snow_near_fine');
+  }
   const heroObj = ctx.playerObject || (ctx.player && ctx.player.isObject3D ? ctx.player : null);
-  if (heroRig && heroObj && opts.heroEmissive !== false) restores.push(applyHeroRimEmissive(THREE, heroObj));
+  if (heroRig && heroObj && opts.heroEmissive !== false) restores.push(applyHeroRimEmissive(THREE, heroObj, { intensity: 0.22 }));
 
   const saved = { fog: null, applied: false };
   if (scene && opts.applyAtmosphere === true && scene.fog) {
@@ -904,10 +927,28 @@ export function createSnowPbrRig(THREE, ctx = {}) {
       const yaw = typeof state.playerYaw === 'number' ? state.playerYaw : readYaw(pl);
       // local offset (0, 1.7, -1.4): behind the hero (facing 0 -> +z)
       const s = Math.sin(yaw), c = Math.cos(yaw);
-      rim.position.set(tmp.x - 1.4 * s, tmp.y + 1.7, tmp.z - 1.4 * c);
-      fill.position.set(tmp.x + 1.2 * c + 1.6 * s, tmp.y + 1.4, tmp.z - 1.2 * s + 1.6 * c);
+      rim.position.set(tmp.x - 1.45 * s, tmp.y + 1.72, tmp.z - 1.45 * c);
+      fill.position.set(tmp.x + 1.15 * s, tmp.y + 1.38, tmp.z + 1.15 * c);
+      rim.intensity = 1.85;
+      fill.intensity = 0.95;
     }
     if (pool) pool.update(dt || 0, hasP ? { x: tmp.x, z: tmp.z } : ctx.camera);
+    const cam = ctx.camera;
+    const driftSnow = (pts, fall, sway) => {
+      if (!pts || !cam) return;
+      pts.position.set(cam.position.x, 0, cam.position.z);
+      const arr = pts.geometry.attributes.position;
+      for (let i = 0; i < arr.count; i++) {
+        let y = arr.getY(i) - fall * (dt || 0);
+        let x = arr.getX(i) + Math.sin(time * 0.7 + i) * sway * (dt || 0);
+        if (y < 0) y += 18;
+        if (x > 23) x -= 46; if (x < -23) x += 46;
+        arr.setXYZ(i, x, y, arr.getZ(i));
+      }
+      arr.needsUpdate = true;
+    };
+    driftSnow(snowFar, 0.55, 0.35);
+    driftSnow(snowNear, 1.15, 0.18);
     for (const m of flickerMats) {
       m.emissiveIntensity = m.userData.f027BaseIntensity * (0.95 + 0.05 * Math.sin(time * 7.3) * Math.sin(time * 2.1));
     }
