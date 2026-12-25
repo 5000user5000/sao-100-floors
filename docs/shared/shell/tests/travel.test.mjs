@@ -227,6 +227,8 @@ test('提交失敗：卸載準備中的場景，之後的回退挑真正成功�
   assert.equal(w.where(), '80/town');
   assert.equal(w.lastGood(), '80/town');
 
+  // 自動回退過一次之後，要有一趟不是回退的換層成功，之後的失敗才會再自動回退
+  assert.equal(await w.controller.travel(80, 'town'), true);
   w.stats.dock.failMount = true;
   await w.controller.travel(80, 'dock');
   assert.equal(w.where(), '80/town');
@@ -1988,20 +1990,21 @@ test('C 等 B 的時候又來了 D：只有最新的繼續，C 回被取代，C 
   assert.deepEqual(w.controller.lastTravel, { to: '80/town', status: 'ok' });
 });
 
-test('B 掛載時送出合法的 flag.set，存檔訂閱者收到通知就換去 C（只供檢視）：存檔和 lastGood 一致', OPTS, async () => {
+test('B 掛載時送出 flag.set：正式進場之前不寫入，存檔訂閱者沒有收到通知，換層照常完成', OPTS, async () => {
   const w = serviceWorld();
-  w.capture('b', async (services) => { await services.save.request('flag.set', { name: 'seen', value: true }); });
-  w.capture('c', async () => ({ status: 'view-only' }));
+  let result;
+  w.capture('b', async (services) => { result = await services.save.request('flag.set', { name: 'seen', value: true }); });
   await w.controller.travel(80, 'town');
-  let toC = null;
-  w.save.onChange((e) => { if (e.name === 'flag.set' && !toC) toC = w.controller.travel(80, 'c'); });
-  const toB = w.controller.travel(80, 'b');
-  assert.equal(await toB, false);
-  assert.equal(await toC, true);
-  assert.equal(w.where(), '80/c');
-  assert.equal(w.lastGood(), '80/town');
-  assert.equal(savedScene(w), 'town');
-  assert.equal(w.backend.doc.world_flags.flag_f080_seen, true);
+  const notified = [];
+  w.save.onChange((e) => notified.push(e.name));
+  assert.equal(await w.controller.travel(80, 'b'), true);
+  assert.equal(result.status, 'rejected');
+  assert.equal(result.detail, 'not-committed');
+  assert.deepEqual(notified, []);
+  assert.equal(w.where(), '80/b');
+  assert.equal(w.lastGood(), '80/b');
+  assert.equal(savedScene(w), 'b');
+  assert.equal(w.backend.doc.world_flags?.flag_f080_seen, undefined);
   assert.equal(w.liveSlots(), 1);
 });
 
@@ -2011,13 +2014,14 @@ const settle = () => new Promise((r) => setTimeout(r, 15)); // services.travel.r
 
 test('掛載途中呼叫 travel.request，之後 mount 丟錯：回到上一個場景後不會又被送走，只記一筆警告', OPTS, async () => {
   const w = serviceWorld();
+  const accepted = [];
   w.capture('b', async (services) => {
-    assert.equal(services.travel.request(80, 'dock'), true);
-    assert.equal(services.travel.request(80, 'dock'), true);
+    accepted.push(services.travel.request(80, 'dock'), services.travel.request(80, 'dock'));
     throw new Error('掛載失敗');
   });
   await w.controller.travel(80, 'town');
   assert.equal(await w.controller.travel(80, 'b'), false);
+  assert.deepEqual(accepted, [true, false], '同一次掛載已經有一個請求，後面的不受理');
   await settle();
   assert.equal(w.stats.dock.mounts, 0, '排好的換層不能發動');
   assert.equal(w.where(), '80/town');
@@ -2676,6 +2680,57 @@ test('讀 status 的時候場景同步叫了下一趟換層：這一趟被取代
   assert.equal(w.liveSlots(), 1);
   assert.equal(w.controller.lastTravel.status, 'ok');
   assert.equal(w.controller.lastTravel.to, '80/dock');
+});
+
+// 讀屬性的時候場景同步叫了下一趟換層，下一趟的目的地失敗：這一趟被取代、沒有寫安全點，失敗之後回到更早的場景，不會循環
+// d 的失敗點：load() 丟錯、mount() 丟錯、提交失敗
+for (const [label, setup] of Object.entries({
+  'load() 丟錯': (w, attempts) => { w.FLOORS[80].scenes.d = { title: 'd', safe_point: 'd', load: async () => { attempts.n += 1; throw new Error('d 載入壞了'); } }; },
+  'mount() 丟錯': (w, attempts) => { addScene(w, 'd', async () => { attempts.n += 1; throw new Error('d 掛載壞了'); }); },
+  '提交失敗': (w, attempts) => {
+    addScene(w, 'd', async (_slot, _services, context) => { attempts.n += 1; return { focus() {}, unmount: () => context.scope.close() }; });
+    failFor(w.backend, 'd');
+  },
+})) {
+  test(`讀 status 的時候場景同步叫去會失敗的目的地（${label}）：這一趟被取代，沒有寫安全點，目的地只試一次，回到更早的場景並有操作權`, OPTS, async () => {
+    const w = serviceWorld();
+    const attempts = { n: 0 };
+    const written = [];
+    const failing = w.backend.beforeWrite;
+    setup(w, attempts);
+    const fail = w.backend.beforeWrite ?? failing;
+    w.backend.beforeWrite = (next) => { written.push(sceneInDoc(next)); return fail?.(next); };
+    let nested = null;
+    // 只叫一次：之後重新掛載的 b 不再叫，測試才收得了尾
+    const probe = hostileScene(w, 'b', () => ({
+      status: (n) => { if (n === 1 && !nested) nested = w.controller.travel(80, 'd'); return 'ready'; },
+    }));
+    await w.controller.travel(80, 'town');
+    assert.equal(await w.controller.travel(80, 'b'), false, '被取代的這一趟回 false');
+    assert.equal(await nested, false, 'd 失敗');
+    await flush();
+    assert.equal(attempts.n, 1, 'd 只試一次');
+    assert.equal(probe.unmounts, 1, 'b 卸載一次');
+    assert.ok(!written.includes('b'), `b 沒有寫安全點：${written.join('、')}`);
+    assert.equal(w.where(), '80/town');
+    assert.equal(w.svc.input.owner, 'scene', '回到更早的場景，操作權在場景');
+    assert.equal(w.env.urls.at(-1), '80/town');
+    assert.equal(savedScene(w), 'town');
+  });
+}
+
+test('讀 status 的時候場景同步叫了下一趟換層，這一趟是只供檢視的場景：被取代，不進場，下一趟接手', OPTS, async () => {
+  const w = serviceWorld();
+  let nested = null;
+  const probe = hostileScene(w, 'b', () => ({
+    status: (n) => { if (n === 1) nested = w.controller.travel(80, 'dock'); return 'view-only'; },
+  }));
+  await w.controller.travel(80, 'town');
+  assert.equal(await w.controller.travel(80, 'b'), false, '被取代的這一趟回 false');
+  assert.equal(await nested, true);
+  assert.equal(probe.unmounts, 1, '卸載剛好一次');
+  assert.equal(w.where(), '80/dock');
+  assert.equal(savedScene(w), 'dock');
 });
 
 // 取消訊號的監聽器裡立刻去寫檔：撤權要在送出取消訊號之前
