@@ -3279,20 +3279,29 @@ test('once：參數不對丟 TypeError', async () => {
   for (const args of [[], [''], [1, () => {}], ['x'], ['x', 5], ['x', () => {}, null], ['x', () => {}, 'yes'], ['x', () => {}, { afterRestart: true }]]) await rejected(s.patch((w) => w.once(...args)), /once (needs|afterRestart)/);
 });
 
-test('once：在 once 裡再呼叫 once，兩個名稱都留得住；同名不會跑第二次；內層丟錯整筆不寫', async () => {
+test('once：依序呼叫兩個名稱各算一次；在 once 裡再呼叫 once 整筆不寫，錯誤被接住也一樣', async () => {
   const add = (w, n) => () => { w.addCol(n); };
   const a = memoryAdapter(), s = at(30, a);
-  await s.patch((w) => { w.setPlayer({ col: 0 }); });
-  const seen = [];
-  await s.patch((w) => w.once('outer', () => { w.addCol(10); seen.push(w.once('inner', add(w, 25)), w.once('outer', add(w, 1000))); }));
-  assert.deepEqual(seen, ['ran', 'already']);
-  assert.deepEqual([stored(a).player.col, stored(a).save_meta.moved_old], [35, { f030: ['outer', 'inner'] }]);
-  for (const name of ['inner', 'outer']) assert.equal((await moveCol(at(30, a), undefined, name)).value, 'already');
-  assert.equal(stored(a).player.col, 35);
-  // 內層丟錯：外層接住也一樣，整筆不寫、兩個名稱都不留
+  const both = (w) => [w.once('a', add(w, 10)), w.once('b', add(w, 25))];
+  assert.deepEqual([(await s.patch(both)).value, (await at(30, a).patch(both)).value], [['ran', 'ran'], ['already', 'already']]);
+  assert.deepEqual([stored(a).player.col, stored(a).save_meta.moved_old], [35, { f030: ['a', 'b'] }]);
   const raw = a.map.get(SLOT);
-  const bad = await s.patch((w) => w.once('outer2', () => { w.addCol(10); try { w.once('inner2', () => { w.addCol(25); throw new Error('inner bad'); }); } catch { /* 樓層吃掉 */ } }));
-  assert.deepEqual([bad.ok, bad.reason.includes('inner bad'), a.map.get(SLOT) === raw], [false, true, true]);
+  const nest = {
+    '不同名': (w) => w.once('c', () => { w.addCol(10); w.once('d', add(w, 25)); }),
+    '同名': (w) => w.once('c', () => { w.addCol(10); w.once('c', add(w, 25)); }),
+    '內層已經搬過': (w) => w.once('c', () => { w.addCol(10); w.once('a', add(w, 25)); }),
+    '外層接住巢狀的錯': (w) => w.once('c', () => { w.addCol(10); try { w.once('d', add(w, 25)); } catch { /* 樓層吃掉 */ } }),
+    '外層接住內層的錯': (w) => w.once('c', () => { w.addCol(10); try { w.once('d', () => { w.addCol(25); throw new Error('inner'); }); } catch { /* 樓層吃掉 */ } }),
+  };
+  for (const [what, fn] of Object.entries(nest)) {
+    const r = await s.patch(fn);
+    assert.deepEqual([r.ok, r.status, a.map.get(SLOT) === raw], [false, 'rejected', true], what);
+    assert.match(r.reason, /inside another once/, what);
+  }
+  // 失敗後沒有留下紀錄：依序重試照常搬，各一次
+  assert.equal((await moveCol(at(30, a), undefined, 'c')).value, 'ran');
+  assert.equal((await moveCol(at(30, a), undefined, 'd')).value, 'ran');
+  assert.equal(stored(a).player.col, 235);
 });
 
 test('once：等玩家回答時存檔被換掉（重新開始、匯入），舊的回答不算，要重問', async () => {

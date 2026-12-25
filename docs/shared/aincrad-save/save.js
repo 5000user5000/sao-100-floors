@@ -213,6 +213,7 @@ export function itemsByTab(doc) {
 // ---------- 寫入用的 Writer：只開放本層可以做的事 ----------
 // fail：記下 once 裡的錯誤。呼叫端就算把它吃掉，這次 patch 也不寫入
 function makeWriter(doc, me, floor, log, fail) {
+  let moving = false; // 正在 once 的 fn 裡
   const ownFlag = `flag_${me}_`;
   const ownWorld = `floor${me.slice(1)}_world`;
   const keyIds = () => new Set(doc.key_items.map((k) => k.item_id));
@@ -423,18 +424,20 @@ function makeWriter(doc, me, floor, log, fail) {
     // 'ran' 這次執行了；'already' 以前搬過；'restarted' 玩家全部重新開始過而本層還沒搬：不執行，由樓層問玩家，
     // 要帶入舊進度（或用空函式表示不要），再帶 afterRestart 呼叫一次，值是詢問當時的 save_meta.restarted_at。
     // 等玩家回答時存檔又被換掉（重新開始、匯入），值就對不上，仍回 'restarted'，要重問。
+    // fn 裡不能再呼叫 once：整筆不寫，錯誤被呼叫端接住也一樣。
     once(name, fn, opts = {}) {
+      if (moving) { const e = new TypeError('once cannot be called inside another once'); fail(e); throw e; }
       if (!isStr(name) || !name || typeof fn !== 'function' || !isObj(opts)) throw new TypeError('once needs a name, a function and an options object');
       if (opts.afterRestart !== undefined && !isStr(opts.afterRestart)) throw new TypeError('once afterRestart must be the restarted_at the player was asked about');
       const m = doc.save_meta;
       const done = m.moved_old?.[me] ?? [];
       if (done.includes(name)) return 'already';
       if (m.restarted_at !== opts.afterRestart) return 'restarted';
-      // 先記再執行：fn 裡又呼叫 once 時，兩個名稱都留得住。丟錯時整筆不寫，紀錄也不會留下
-      m.moved_old = { ...m.moved_old, [me]: [...done, name] };
+      moving = true;
       try {
         if (typeof fn(w)?.then === 'function') throw new TypeError('once callback must be synchronous (IndexedDB transaction)');
-      } catch (e) { fail(e); throw e; }
+      } catch (e) { fail(e); throw e; } finally { moving = false; }
+      m.moved_old = { ...m.moved_old, [me]: [...done, name] };
       return 'ran';
     },
     // 只記錄目前所在樓層，不解鎖；要擋的層請先查 isUnlocked()
