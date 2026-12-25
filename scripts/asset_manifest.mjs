@@ -2,16 +2,19 @@
 // 外置資產清單（docs/ 底下的 asset-manifest.json）的產生與檢查。規則與瀏覽器共用 docs/shared/assets/assets.js。
 //
 //   node scripts/asset_manifest.mjs --check
+//   node scripts/asset_manifest.mjs --changes origin/main
 //   node scripts/asset_manifest.mjs --fetch docs/demos/floor-015 [更多資料夾]
 //   node scripts/asset_manifest.mjs --add docs/demos/floor-015 --revision <40 位 commit SHA> \
 //     --license CC-BY-4.0 --author "名字" [--note "中文說明，供素材索引搜尋"] models/a.glb textures/b.webp
 //
 // --add 讀磁碟上的檔案算大小與 SHA-256，寫進該資料夾的清單；不上傳，也不刪除原檔。只更新列出的檔案，其他檔案的版本不變。
-// 同一個路徑已登記在別的作者名下、內容又不同時會停下，避免同名的新素材蓋掉別人的。確定是更新才加 --replace。
+// 同一個路徑已登記，而作者或授權不同時會停下，避免蓋掉別人的素材或改掉授權。確定要改才加 --replace。
 // --check 也會連到第一個鏡像，確認每個 revision 都在資產倉的 main 上、檔案真的在那個 commit，而且 SHA-256 一致。連不上時只提醒。
+// --changes <commit> 列出清單從那個 commit 到現在，有哪些檔案換了內容、作者、授權或被移除，供審查者核對。只列出，不阻擋。
 // --fetch 把清單裡缺少的檔案抓回本機，供離線遊玩。已存在的檔案一律不覆蓋。
 // 資產倉的路徑 = 主倉的路徑去掉 docs/demos/ 或 docs/，例如 docs/shared/models/ 對應 shared/models/。
 
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
@@ -148,12 +151,13 @@ export function addFiles(folder, paths, { revision, license, author, note, repla
   const manifest = existsSync(target) ? JSON.parse(readFileSync(target, 'utf8'))
     : { schema_version: 1, prefix: prefixOf(folder), files: {} };
   const digests = new Map(paths.map(path => [path, digest(join(folder, path))]));
-  const taken = replace ? [] : paths.filter(path => {
-    const old = Object.hasOwn(manifest.files, path) && manifest.files[path];
-    return old && old.author !== author && !matches(old, digests.get(path));
+  const taken = replace ? [] : paths.flatMap(path => {
+    const old = Object.hasOwn(manifest.files, path) ? manifest.files[path] : null;
+    const changes = !old ? [] : [['作者', old.author, author], ['授權', old.license, license]].filter(([, from, to]) => from !== to);
+    return changes.length ? `${path}：已登記，${changes.map(([name, from, to]) => `${name} ${from} → ${to}`).join('，')}` : [];
   });
   if (taken.length) {
-    throw new Error(`${taken.map(path => `${path}：已登記，作者是 ${manifest.files[path].author}`).join('\n')}\n如果是另一個素材，請換一個能區分的名字；如果是更新同一個素材，請加 --replace`);
+    throw new Error(`${taken.join('\n')}\n如果是另一個素材，請換一個能區分的名字；如果確定要更改同一個素材的作者或授權，請加 --replace`);
   }
   for (const path of paths) manifest.files[path] = { ...manifest.files[path], revision, ...digests.get(path), license, author, ...(note && { note }) };
   manifest.files = Object.fromEntries(Object.entries(manifest.files).sort(([a], [b]) => (a < b ? -1 : 1)));
@@ -167,10 +171,61 @@ export function addFiles(folder, paths, { revision, license, author, note, repla
 export const findManifests = root => readdirSync(root, { recursive: true })
   .filter(path => basename(path) === NAME).map(path => dirname(join(root, path))).sort();
 
+const readManifest = folder => { try { return JSON.parse(readFileSync(join(folder, NAME), 'utf8')); } catch { return null; } };
+const entriesOf = manifests => manifests.flatMap(manifest => Object.entries(manifest?.files ?? {}).map(([name, entry]) => [(manifest.prefix ?? '') + name, entry]));
+
+// 父子資料夾可以各有清單，但同一個路徑只能登記一次，否則作者與內容會各說各話。
+export function duplicatePaths(folders) {
+  const seen = new Map(), found = [];
+  for (const folder of folders) {
+    const manifest = readManifest(folder);
+    for (const name of Object.keys(manifest?.files ?? {})) {
+      const path = (manifest.prefix ?? '') + name, key = path.toLowerCase(), first = seen.get(key);
+      if (first && first !== folder) found.push({ folder, problem: `${name}：${path} 已登記在 ${basename(first)}/${NAME}，同一個路徑只能留一份` });
+      else seen.set(key, folder);
+    }
+  }
+  return found;
+}
+
+// 某個 commit 裡的全部清單。
+export function manifestsAt(commit, root) {
+  const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  return git('ls-tree', '-r', '-z', '--name-only', commit, '--', 'docs').split('\0').filter(path => basename(path) === NAME)
+    .map(path => { try { return JSON.parse(git('show', `${commit}:${path}`)); } catch { return null; } });
+}
+
+// 新增的檔案只算數量；要看的是原本就有、卻換了內容、作者、授權或不見的。
+export function changedEntries(before, after) {
+  const old = new Map(entriesOf(before)), now = new Map(entriesOf(after)), rows = [];
+  for (const [path, entry] of [...old].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const next = now.get(path);
+    if (!next) rows.push({ path, field: 'removed', from: entry.author, to: '' });
+    else for (const field of ['sha256', 'author', 'license']) if (entry[field] !== next[field]) rows.push({ path, field, from: entry[field], to: next[field] });
+  }
+  return { rows, added: [...now.keys()].filter(path => !old.has(path)).length };
+}
+
+export function changesTable({ rows, added }, limit = 200) {
+  // 內容來自投稿者，轉成純文字，避免弄壞表格或插入連結。
+  const plain = value => String(value).replace(/\s+/g, ' ').replace(/[^\p{L}\p{N} ./-]/gu, c => `&#${c.codePointAt(0)};`);
+  const names = { sha256: '內容', author: '作者', license: '授權', removed: '從清單移除' };
+  const lines = ['### 外置素材清單的變動', '', `新增 ${added} 個檔案。${rows.length ? '以下既有的檔案有變動，請審查者確認是原作者同意的更新：' : '沒有既有的檔案換內容、作者或授權。'}`];
+  if (rows.length) {
+    lines.push('', '|路徑|項目|變動|', '|---|---|---|');
+    for (const { path, field, from, to } of rows.slice(0, limit)) {
+      const change = field === 'removed' ? `原作者 ${plain(from)}` : [from, to].map(value => plain(field === 'sha256' ? String(value).slice(0, 7) : value)).join(' → ');
+      lines.push(`|${plain(path)}|${names[field]}|${change}|`);
+    }
+    if (rows.length > limit) lines.push('', `另有 ${rows.length - limit} 項未列出。`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 async function main() {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-    check: { type: 'boolean' }, fetch: { type: 'string' }, add: { type: 'string' }, revision: { type: 'string' }, license: { type: 'string' }, author: { type: 'string' }, note: { type: 'string' }, replace: { type: 'boolean' },
+    check: { type: 'boolean' }, changes: { type: 'string' }, fetch: { type: 'string' }, add: { type: 'string' }, revision: { type: 'string' }, license: { type: 'string' }, author: { type: 'string' }, note: { type: 'string' }, replace: { type: 'boolean' },
   } });
   if (values.add) {
     if (!positionals.length) throw new Error('請列出要加入的檔案（相對該資料夾）');
@@ -191,12 +246,17 @@ async function main() {
     }
     return;
   }
-  if (!values.check) throw new Error('請指定 --check、--fetch <資料夾> 或 --add <資料夾>');
-  const folders = findManifests(join(root, 'docs'));
+  if (values.changes) {
+    console.log(changesTable(changedEntries(manifestsAt(values.changes, root), findManifests(join(root, 'docs')).map(readManifest))));
+    return;
+  }
+  if (!values.check) throw new Error('請指定 --check、--changes <commit>、--fetch <資料夾> 或 --add <資料夾>');
+  const folders = findManifests(join(root, 'docs')), repeated = duplicatePaths(folders);
   let failed = 0;
   for (const folder of folders) {
     const file = relative(root, join(folder, NAME)).replaceAll('\\', '/');
     const problems = checkFolder(folder);
+    problems.push(...repeated.filter(item => item.folder === folder).map(item => item.problem));
     if (!problems.length) {
       const remote = await checkMirror(JSON.parse(readFileSync(join(folder, NAME), 'utf8')));
       problems.push(...remote.problems);

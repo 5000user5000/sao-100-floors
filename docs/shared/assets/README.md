@@ -76,7 +76,9 @@ node scripts/asset_manifest.mjs --add docs/demos/floor-015 --revision <commit SH
 node scripts/asset_manifest.mjs --check
 ```
 
-`--check` 會確認每個 `revision` 都在資產倉的 `main` 上、檔案真的在那個 commit，而且 SHA-256 一致，所以要**先上傳並合併到資產倉的 `main`，再用那個 commit 產生清單**。
+`--check` 會確認每個 `revision` 都在資產倉的 `main` 上、檔案真的在那個 commit，而且 SHA-256 一致，所以要**先上傳並合併到資產倉的 `main`，再用那個 commit 產生清單**。父子資料夾的清單重複登記同一個路徑也會擋下。
+
+審查時看 CI 摘要的「外置素材清單的變動」，會列出既有檔案的內容、作者、授權與移除。本機執行 `node scripts/asset_manifest.mjs --changes origin/main`。
 
 `prefix` 由工具依資料夾位置產生：主倉的路徑去掉 `docs/demos/` 或 `docs/`，例如 `docs/shared/models/` 對應 `shared/models/`。鏡像網址必須含 `{revision}` 或 `{sha256}`，指向 `main` 會直接報錯。
 
@@ -85,6 +87,8 @@ node scripts/asset_manifest.mjs --check
 每個檔案各自鎖定 `revision`，更新一個檔案不會牽動其他檔案。別人在資產倉改了、刪了同一層的檔案，已發布的網站仍讀原本的版本。
 
 - **更新檔案**：沿用同一個檔名，合併到資產倉後，對那個檔案重跑 `--add`。快取以內容的 SHA-256 為鍵，不會讀到舊版。
+- **成對的檔案**：要一起用的檔案（例如 `.json` 和它的 `.bin`）在同一次 `--add` 一起更新，鎖定同一個 `revision`，避免新舊混用。
+- **換作者或授權**：`--add` 會停下，確定要改才加 `--replace`。
 - **退回舊版**：還原主倉清單的那次改動即可，不必重新上傳。
 - **改名**：盡量不要，路徑是永久編號。非改不可時，先上傳新名字並 `--add`，程式改用新路徑，再從清單刪掉舊的那一筆。資產倉的舊檔最後才刪。
 - **重做整層**：新設計放新資料夾，不覆蓋舊檔，完成後再切換。

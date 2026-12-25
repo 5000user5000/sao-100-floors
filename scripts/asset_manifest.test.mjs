@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NAME, addFiles, checkFolder, checkMirror, fetchFiles, findManifests, nameHints, nameProblems, notOnMain, prefixOf } from './asset_manifest.mjs';
+import { NAME, addFiles, changedEntries, changesTable, checkFolder, checkMirror, duplicatePaths, fetchFiles, findManifests, manifestsAt, nameHints, nameProblems, notOnMain, prefixOf } from './asset_manifest.mjs';
 
 const info = { revision: 'b'.repeat(40), license: 'CC0-1.0', author: 'test' };
 const MIRROR = ['https://x.test/{revision}/{path}'];
@@ -131,7 +131,7 @@ test('a second asset with the same name does not replace someone else\'s', t => 
   write('first, improved');
   const { sha256 } = add();
   write('another castle');
-  assert.throws(() => add({ author: '乙' }), /已登記，作者是 甲/);
+  assert.throws(() => add({ author: '乙' }), /已登記，作者 甲 → 乙/);
   assert.equal(JSON.parse(readFileSync(join(folder, NAME), 'utf8')).files[castle].sha256, sha256);
   assert.equal(add({ author: '甲、乙', replace: true }).author, '甲、乙');
 });
@@ -181,4 +181,62 @@ test('missing licence or a branch name is refused and nothing is written', t => 
   assert.throws(() => addFiles(folder, ['models/a.glb'], { ...info, license: undefined }), /license/);
   assert.throws(() => addFiles(folder, ['models/a.glb'], { ...info, revision: 'main' }), /revision/);
   assert.throws(() => readFileSync(join(folder, NAME)));
+});
+
+test('the same file does not change author or licence without --replace', t => {
+  const folder = floor(t), add = options => addFiles(folder, ['models/a.glb'], { ...info, license: 'CC-BY-4.0', author: '甲', ...options }).files['models/a.glb'];
+  add();
+  const before = readFileSync(join(folder, NAME), 'utf8');
+  assert.throws(() => add({ author: '乙' }), /作者 甲 → 乙.*--replace/s);
+  assert.throws(() => add({ license: 'CC0-1.0' }), /授權 CC-BY-4\.0 → CC0-1\.0/);
+  assert.throws(() => add({ license: 'CC0-1.0', author: '乙' }), /作者 .*授權 /);
+  assert.equal(readFileSync(join(folder, NAME), 'utf8'), before);
+  add({ note: '小蝦', revision: 'c'.repeat(40) });
+  assert.equal(add({ license: 'CC0-1.0', replace: true }).license, 'CC0-1.0');
+});
+
+test('a parent and a child folder cannot both register one path', t => {
+  const folder = floor(t), models = join(folder, 'models');
+  addFiles(folder, ['models/a.glb'], info);
+  addFiles(models, ['b.glb'], info);
+  assert.deepEqual(duplicatePaths([folder, models]), []);
+  addFiles(models, ['a.glb'], { ...info, author: 'other' });
+  assert.deepEqual([checkFolder(folder), checkFolder(models)], [[], []]);
+  const [found, ...more] = duplicatePaths([folder, models]);
+  assert.equal(more.length, 0);
+  assert.equal(found.folder, models);
+  assert.match(found.problem, /^a\.glb：.*floor-000\/models\/a\.glb/);
+  const saved = JSON.parse(readFileSync(join(models, NAME), 'utf8'));
+  saved.files = { 'A.glb': saved.files['a.glb'] };
+  writeFileSync(join(models, NAME), JSON.stringify(saved));
+  assert.equal(duplicatePaths([folder, models]).length, 1);
+  writeFileSync(join(models, NAME), '{');
+  assert.deepEqual(duplicatePaths([folder, models]), []);
+});
+
+test('changes between two sets of manifests list content, author, licence and removals, not additions', () => {
+  const entry = options => ({ ...info, bytes: 1, sha256: '1'.repeat(64), ...options });
+  const at = (prefix, files) => ({ prefix, files });
+  const before = [at('floor-000/', { 'a.glb': entry(), 'b.glb': entry(), 'models/c.glb': entry(), 'd.glb': entry() })];
+  const after = [at('floor-000/', { 'a.glb': entry({ sha256: '2'.repeat(64), author: '乙|<b>' }), 'b.glb': entry({ revision: 'c'.repeat(40), note: 'x' }), 'new.glb': entry() }),
+    at('floor-000/models/', { 'c.glb': entry({ license: 'MIT' }) })];
+  const changes = changedEntries(before, after);
+  assert.deepEqual(changes.rows.map(({ path, field }) => [path, field]), [['floor-000/a.glb', 'sha256'], ['floor-000/a.glb', 'author'], ['floor-000/d.glb', 'removed'], ['floor-000/models/c.glb', 'license']]);
+  assert.equal(changes.added, 1);
+  const table = changesTable(changes);
+  assert.match(table, /1111111 → 2222222/);
+  assert.doesNotMatch(table, /乙\||<b>/);
+  assert.match(changesTable(changedEntries(before, before)), /沒有/);
+});
+
+test('--changes reads the manifests of an earlier commit', t => {
+  const folder = floor(t), root = join(folder, '../../..'), git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t.test', '-c', 'commit.gpgsign=false', ...args], { stdio: 'pipe' });
+  addFiles(folder, ['models/a.glb'], info);
+  git('init', '-q');
+  git('add', '.');
+  git('commit', '-qm', 'x');
+  addFiles(folder, ['models/a.glb'], { ...info, license: 'MIT', replace: true });
+  const [before] = manifestsAt('HEAD', root);
+  assert.equal(before.files['models/a.glb'].license, info.license);
+  assert.deepEqual(changedEntries([before], [JSON.parse(readFileSync(join(folder, NAME), 'utf8'))]).rows, [{ path: 'floor-000/models/a.glb', field: 'license', from: info.license, to: 'MIT' }]);
 });

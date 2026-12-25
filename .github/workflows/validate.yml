@@ -58,6 +58,13 @@ jobs:
           node --test "docs/shared/assets/tests/*.test.mjs" scripts/asset_manifest.test.mjs scripts/asset_index.test.mjs
           node scripts/asset_manifest.mjs --check
 
+      - name: List external asset changes for reviewers (never blocks)
+        continue-on-error: true
+        run: |
+          if git rev-parse -q --verify HEAD^1 >/dev/null; then
+            node scripts/asset_manifest.mjs --changes HEAD^1 | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Floor size budget (warnings only, never blocks)
         run: |
           python scripts/test_demo_size_budget.py

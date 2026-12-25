@@ -30,6 +30,8 @@ human_reviewed: false
 const borrowed = createAssets({ base: new URL('../floor-015/', import.meta.url), manifest: './asset-manifest.json' });
 ```
 
+借用的素材會跟著原樓層更新。**原樓層更新前，先查索引的「使用」和「可能使用」，通知借用的樓層**，確認新版本也適合。
+
 ## 資料夾
 
 `floor-NNN/種類/場景/檔名`，場景可省略，例如 `floor-015/models/harbor/`。
@@ -86,7 +88,9 @@ const borrowed = createAssets({ base: new URL('../floor-015/', import.meta.url),
 |情況|結果|
 |---|---|
 |中文、空格或特殊符號；只差大小寫的兩個檔名；路徑超過 160 字元|`--add` 與 CI 擋下，因為部分系統會打不開或互相覆蓋|
-|同一個路徑已登記在別的作者名下，內容又不同|`--add` 停下，避免蓋掉別人的素材。確定是更新同一個素材才加 `--replace`|
+|同一個路徑已登記，作者或授權不同（內容相同也算）|`--add` 停下，避免蓋掉別人的素材或改掉授權。確定要更改同一個素材才加 `--replace`|
+|父子資料夾各有清單，登記了同一個路徑|CI 擋下，只能留一份|
+|既有檔案換了內容、作者、授權，或從清單移除|CI 摘要逐項列出，不擋，由審查者確認|
 |大寫、`v2`、`final` 等字樣|`--add` 提醒，不擋|
 
 ## 不適合放進來的
