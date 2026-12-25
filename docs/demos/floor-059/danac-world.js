@@ -13,6 +13,8 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createTownPBRMaterials } from '../floor-001/town-assets.js';
 import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
 import { buildDanacTown } from './danac-town.js';
+import { planCity, solidIn, toLocal } from './danac-city.js';
+import { clearDistance, rayBox } from '../../shared/camera/follow-camera.js';
 import { buildDanacNature } from './danac-nature.js';
 import { createDanacQuestSystem } from './danac-quests.js';
 import { loadResident } from './danac-npcs.js';
@@ -79,6 +81,8 @@ function terrainHeight(x, z) {
   return 0;
 }
 
+const CITY = planCity();
+
 function walkHeight(x, z) {
   // Northern Overlook stone deck (exact top surface y = 3.20 m)
   if (z <= -96 && z >= -118 && Math.abs(x) <= 18) return 3.22;
@@ -90,11 +94,7 @@ function walkHeight(x, z) {
   const base = terrainHeight(x, z);
   // Cobblestone Plaza & Town Roads (uniform top surface at y = 0.12 m + 0.02 m boot clearance)
   const onPlaza = Math.hypot(x, z) <= 30.8;
-  const onMillRoad = z >= -36.0 && z <= -20.0 && Math.abs(x) <= 63.5;
-  const onNorthRoad = z >= -82.0 && z <= 0.0 && Math.abs(x) <= 5.4;
-  const onSouthPath = z >= 0.0 && z <= 44.0 && Math.abs(x) <= 3.9;
-  const onWestRoad = x >= -76.5 && x <= -12.0 && Math.abs(z - 4.0) <= 4.1;
-  if (onPlaza || onMillRoad || onNorthRoad || onSouthPath || onWestRoad) {
+  if (onPlaza || CITY.onPaving(x, z)) {
     return Math.max(base, 0.14);
   }
   return base;
@@ -174,7 +174,7 @@ export async function startDanacWorld(canvas) {
   sunLight.shadow.camera.near = 10;
   sunLight.shadow.camera.far = 380;
   sunLight.shadow.bias = -0.0005;
-  scene.add(sunLight);
+  scene.add(sunLight, sunLight.target);
 
   // Simple gradient sky: shown until the shared sky is ready, and kept if that fails
   const skyMat = new THREE.ShaderMaterial({
@@ -238,14 +238,14 @@ export async function startDanacWorld(canvas) {
   scene.add(ground);
 
   // Build Modular Danac Town & Highland Nature
-  const town = buildDanacTown(scene, sharedTownMats, pbr);
+  const town = buildDanacTown(scene, sharedTownMats, pbr, CITY);
   const { windmillRotors, forgeLights } = town;
   const colliders = [
     ...town.colliders,
     { x: 6, z: 86, r: 1.25 },    // Quiet Elm Tree trunk
     { x: -72, z: 4, r: 4.1 }     // Kitewatch Outpost
   ];
-  const nature = buildDanacNature(scene, sharedTownMats, pbr, terrainHeight, MOODS.spring);
+  const nature = buildDanacNature(scene, sharedTownMats, pbr, terrainHeight, MOODS.spring, CITY);
   const questListEl = document.getElementById('quest-list');
   const resetQuestsBtn = document.getElementById('btn-reset-quests');
 
@@ -461,6 +461,8 @@ export async function startDanacWorld(canvas) {
     bannerTimer = setTimeout(() => bannerEl.classList.remove('show'), 3600);
   }
 
+  const blocked = solidIn(town.boxes, colliders);
+
   let activeTarget = null;
   let dialogueOpen = false;
   function openDialogue(item) {
@@ -540,6 +542,8 @@ export async function startDanacWorld(canvas) {
     u.uFogDensity.value = scene.fog.density;
     u.uSunDir.value.copy(sharedSky.sky.lighting.keyDir);
     u.uDay.value = day;
+    town.setDaylight(day);
+    sunLight.target.position.set(Math.round(p.x / 10) * 10, 0, Math.round(p.z / 10) * 10); // shadows go with the player
     lightDisc.color.copy(discColor).multiplyScalar(0.25 + 0.75 * day);
     for (const [material, color] of dimmed) material.color.copy(color).multiplyScalar(day);
   }
@@ -607,8 +611,30 @@ export async function startDanacWorld(canvas) {
     if (z > 36)  return { key: 'plateau',  label: '南坡・風之高原（靜憩大榆樹）',     title: 'FIELD · 第 59 層 風之高原',     sub: '安全區解除 — 2024 年 4 月 11 日的微風草坡與白三葉草海' };
     if (x < -52) return { key: 'canyon',   label: '西郊・蓄風哨站與剪風峽谷',         title: 'FIELD · 剪風峽谷與蓄風哨站',   sub: 'WSW 強陣風警戒 — 索倫的測風鳶在岩脊上空翻飛' };
     if (x > 14 && z < -14 && z > -36) return { key: 'forge', label: '磨坊街・塔莉亞鼓風鍛爐', title: 'SAFE AREA · 丹納克磨坊街鼓風爐', sub: '要塞冷鋼鍛造炭火與第 58 層「鏡水」拓片傳聞' };
-    if (z < -16 && z >= -78) return { key: 'mill', label: '鐵軸磨坊街（冷鋼大風車陣）', title: 'SAFE AREA · 鐵軸磨坊街', sub: '八座冷鋼傳動大風車隨 WSW 風速規律轉動' };
+    if (z < -16 && z >= -78) return { key: 'mill', label: '鐵軸磨坊街（冷鋼大風車陣）', title: 'SAFE AREA · 鐵軸磨坊街', sub: '十二座冷鋼傳動大風車隨 WSW 風速規律轉動' };
     return { key: 'town', label: '風車轉移門廣場（安全區）', title: 'SAFE AREA · 第 59 層 丹納克主城', sub: '進入安全圈 — 無法進行戰鬥' };
+  }
+
+  // The camera stops in front of houses and walls (S21, shared/camera)
+  const eye = new THREE.Vector3(), toCamera = new THREE.Vector3();
+  let arm = camDist;
+  function castTown(from, dir, far) {
+    let hit = Infinity;
+    for (const b of town.boxes) {
+      if (Math.hypot(b.x - from.x, b.z - from.z) > far + (b.w + b.d) / 2) continue;
+      const [x, z] = toLocal(b, from.x, from.z), [dx, dz] = toLocal({ x: 0, z: 0, rot: b.rot }, dir.x, dir.z);
+      hit = Math.min(hit, rayBox({ x, y: from.y, z }, { x: dx, y: dir.y, z: dz }, far, { min: [-b.w / 2, 0, -b.d / 2], max: [b.w / 2, b.top, b.d / 2] }));
+    }
+    return hit;
+  }
+  function keepCameraOut() {
+    eye.set(p.x, p.y + 1.6, p.z);
+    toCamera.copy(camera.position).sub(eye);
+    const want = toCamera.length();
+    toCamera.normalize();
+    const clear = clearDistance(eye, toCamera, want, { cast: castTown, minDistance: 0.4 });
+    arm = clear < arm ? clear : arm + (clear - arm) * 0.08; // in at once, out slowly
+    camera.position.copy(eye).addScaledVector(toCamera, Math.min(arm, want));
   }
 
   function animate() {
@@ -664,6 +690,19 @@ export async function startDanacWorld(canvas) {
         p.z = c.z + (dz / d) * minD;
       }
     }
+
+    // Houses and walls: pushed out through the nearest side
+    for (const b of town.boxes) {
+      const [lx, lz] = toLocal(b, p.x, p.z), ox = b.w / 2 + 0.45 - Math.abs(lx), oz = b.d / 2 + 0.45 - Math.abs(lz);
+      if (ox <= 0 || oz <= 0) continue;
+      const mx = ox < oz ? Math.sign(lx) * ox : 0, mz = ox < oz ? 0 : Math.sign(lz) * oz;
+      const c = Math.cos(b.rot), s = Math.sin(b.rot);
+      p.x += mx * c + mz * s;
+      p.z += -mx * s + mz * c;
+    }
+
+    // Pushed from one wall into the next: the gap is too narrow, so stay outside it
+    if (blocked(p.x, p.z, 0.4) && !blocked(prevX, prevZ, 0.4)) { p.x = prevX; p.z = prevZ; }
 
     const horizSpeed = Math.hypot(p.vx, p.vz);
     if (horizSpeed > 0.18) {
@@ -750,6 +789,7 @@ export async function startDanacWorld(canvas) {
         w.rotor.rotation.z -= dt * 0.55 * windFactor * w.speedMul;
       }
     });
+    town.updateSails();
     const forgeBoost = q1Fixed ? 1.35 : 1.0;
     for (const fl of forgeLights) {
       fl.intensity = (12.5 + Math.sin(t * 11.0) * 2.2 + Math.cos(t * 17.3) * 1.4) * forgeBoost;
@@ -785,6 +825,7 @@ export async function startDanacWorld(canvas) {
     const camY = p.y + 1.75 + Math.sin(camPitch) * camDist;
     const camZ = p.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
     camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 10));
+    keepCameraOut();
     camera.lookAt(p.x, p.y + 1.45, p.z);
 
     updateSharedSky(dt);

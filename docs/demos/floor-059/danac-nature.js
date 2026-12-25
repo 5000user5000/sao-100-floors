@@ -10,8 +10,9 @@ import {
   buildMossyBoulder,
   makePetalFlowerTexture
 } from '../floor-001/town-assets.js';
+import { bakeStatic, joinInstanced } from './danac-batch.js';
 
-export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
+export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, plan) {
   const { matStone, matWood, matRoof, matColdsteel, matSail } = pbr;
 
   // =========================================================================
@@ -56,6 +57,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
       // Keep clear of west canyon road
       if (x < 0 && Math.abs(z - 4) < 5.2) continue;
     }
+    if (plan.covered(x, z)) continue;
     const y = terrainHeight(x, z);
     offsets[placed * 3] = x;
     offsets[placed * 3 + 1] = y - 0.02;
@@ -261,8 +263,8 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
   const ryeTints = new Float32Array(RYE_COUNT);
   let rp = 0;
   const ryePlots = [
-    { cx: 52,  cz: -56, wx: 28, wz: 22 },
-    { cx: -56, cz: -58, wx: 26, wz: 22 }
+    { cx: 160, cz: -30, wx: 42, wz: 70 },
+    { cx: -77, cz: -60, wx: 16, wz: 44 }
   ];
   while (rp < RYE_COUNT) {
     const plot = ryePlots[rp % ryePlots.length];
@@ -298,6 +300,8 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
   ryeMesh.frustumCulled = false;
   scene.add(ryeMesh);
 
+  // Everything here stands still and is baked below into one mesh per material
+  const still = new THREE.Group();
   // =========================================================================
   // 3. GIANT QUIET ELM TREE (Canon Anchor) + 22 ORGANIC TREES & BOULDERS
   // =========================================================================
@@ -307,14 +311,14 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
     const elm = buildOrganicOakTree(mats, 59);
     elm.position.set(ex, ey - 0.15, ez);
     elm.scale.setScalar(1.52);
-    scene.add(elm);
+    still.add(elm);
 
     // Leeward Stone Bench & Tea Kettle beside the Quiet Elm Tree
     const bench = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.55, 0.85), matStone);
     bench.position.set(ex + 2.8, ey + 0.28, ez - 2.0);
     bench.rotation.y = -0.35;
     bench.castShadow = true;
-    scene.add(bench);
+    still.add(bench);
   }
 
   const treeSpots = [
@@ -325,11 +329,14 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
     [-46, 26, 0.88], [48, 28, 0.92], [-60, -14, 1.0], [56, -12, 1.05],
     [-34, -76, 0.9], [36, -74, 0.95]
   ];
-  treeSpots.forEach(([tx, tz, sc], idx) => {
+  // Trees in yards and at corners of the new quarters
+  [[44, -8], [80, 21], [104, 8.5], [62, -47], [99, -47], [36, -68], [64, -78], [140, 10], [146, -20], [-34, -74], [-22, -60], [-52, -78], [30, 40], [70, 42], [104, 40]]
+    .forEach(([x, z]) => treeSpots.push([x, z, 0.8]));
+  treeSpots.filter(([x, z]) => !plan.covered(x, z, 1.2)).forEach(([tx, tz, sc], idx) => {
     const tr = buildOrganicOakTree(mats, idx + 11);
     tr.position.set(tx, terrainHeight(tx, tz) - 0.1, tz);
     tr.scale.setScalar(sc);
-    scene.add(tr);
+    still.add(tr);
   });
 
   const boulderSpots = [
@@ -341,7 +348,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
     const b = buildMossyBoulder(mats, idx + 5);
     b.position.set(bx, terrainHeight(bx, bz) - 0.15, bz);
     b.scale.setScalar(sc);
-    scene.add(b);
+    still.add(b);
   });
 
   // Rustic wooden fence lining the edge of the South Gate path
@@ -352,11 +359,11 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.15, 6), matWood);
       post.position.set(fx, fy + 0.55, fz);
       post.castShadow = true;
-      scene.add(post);
+      still.add(post);
       if (fz < 52) {
         const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 3.6), matWood);
         rail.position.set(fx, fy + 0.85, fz + 1.75);
-        scene.add(rail);
+        still.add(rail);
       }
     }
   }
@@ -383,7 +390,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
     }
   }
   outpostGroup.add(opBase, opDeck, opRoof);
-  scene.add(outpostGroup);
+  still.add(outpostGroup);
 
   // Shear-Wind Canyon dramatic obsidian-tinted rock spires behind the outpost
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.78, metalness: 0.18 });
@@ -391,8 +398,12 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
     const spire = new THREE.Mesh(new THREE.ConeGeometry(rr, rh, 7), rockMat);
     spire.position.set(rx, rh * 0.45, rz);
     spire.castShadow = true;
-    scene.add(spire);
+    still.add(spire);
   }
+
+  scene.add(still);
+  bakeStatic(still);
+  joinInstanced(still);
 
   // Soren's Wind-Kite tethered above Kitewatch Outpost
   const kiteGroup = new THREE.Group();

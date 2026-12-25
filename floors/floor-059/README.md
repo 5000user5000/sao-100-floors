@@ -35,6 +35,7 @@ human_curator: "@andyy0216"
 
 - **3D 實機世界 Demo（瀏覽器可走動）**：[`docs/demos/floor-059/`](../../docs/demos/floor-059/index.html)
   - 天空使用[全塔共用天空](../../docs/shared/sky/README.md)，本層設定在 `danac-sky.js`。「現在時刻」跟塔鐘走；「四月晴風」「黃金逆光」「鉛灰陣風」只鎖定頭頂天幕的時刻，用來呈現 2024 年 4 月的劇情，外緣天空仍跟塔鐘。
+  - 城鎮配置在 `danac-city.js`（街道、街屋排列、風車、城牆），房型在 `danac-houses.js`。Demo 是縮小版：主城約 200 × 125 公尺、91 棟房屋、12 座風車，`map.yaml` 的主城半徑為 420 公尺。
 - **3D 空間座標規格（供 Three.js 引擎載入）**：見 [`map.yaml`](./map.yaml)
 - **俯視戰術地圖藍圖**：見 [`assets/preview-map.svg`](./assets/preview-map.svg)
 
