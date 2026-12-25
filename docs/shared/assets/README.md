@@ -1,6 +1,6 @@
 # 共用資產載入器（assets）
 
-讓模型、貼圖、音檔可以放在主倉以外，樓層程式仍用原本的相對路徑取用。純 ES 模組，不匯入 three.js。設計依據見 [#684](https://github.com/waterdolphinkiller/sao-100-floors/issues/684)。
+讓模型、貼圖、音檔可以放在主倉以外，樓層程式仍用原本的相對路徑取用。純 ES 模組，不匯入 three.js。設計依據見 [#684](https://github.com/waterdolphinkiller/sao-100-floors/issues/684)。位置與命名見 [NAMING.md](NAMING.md)。
 
 > **目前狀態**：資產倉 [sao-100-floors-assets](https://huggingface.co/datasets/sao-100-floors/sao-100-floors-assets) 已接上，還沒有樓層使用。單層試搬通過、備份流程完成之前，**請先不要把檔案移出主倉**。
 
@@ -51,15 +51,20 @@ assets.dispose();      // 離場：取消下載中的檔案、釋放這個場景
 
 ## asset-manifest.json
 
-放在 `docs/demos/floor-NNN/`：
+放在 `docs/demos/floor-NNN/`，或 `docs/shared/` 底下的模組資料夾：
 
 ```json
 {
   "schema_version": 1,
-  "revision": "資產倉的 40 位 commit SHA",
   "prefix": "floor-015/",
   "files": {
-    "models/boss.glb": { "bytes": 2097152, "sha256": "64 位十六進位", "license": "CC-BY-4.0", "author": "作者" }
+    "models/boss.glb": {
+      "revision": "資產倉的 40 位 commit SHA",
+      "bytes": 2097152,
+      "sha256": "64 位十六進位",
+      "license": "CC-BY-4.0",
+      "author": "作者"
+    }
   }
 }
 ```
@@ -71,9 +76,37 @@ node scripts/asset_manifest.mjs --add docs/demos/floor-015 --revision <commit SH
 node scripts/asset_manifest.mjs --check
 ```
 
-`--check` 會確認 `revision` 在資產倉的 `main` 上、檔案真的在那個 commit，而且 SHA-256 一致，所以要**先上傳並合併到資產倉的 `main`，再用那個 commit 產生清單**。
+`--check` 會確認每個 `revision` 都在資產倉的 `main` 上、檔案真的在那個 commit，而且 SHA-256 一致，所以要**先上傳並合併到資產倉的 `main`，再用那個 commit 產生清單**。父子資料夾的清單重複登記同一個路徑也會擋下。
 
-一份清單只有一個 `revision`，所以資產倉的新 commit 必須仍包含清單裡的舊檔。鏡像網址必須含 `{revision}` 或 `{sha256}`，指向 `main` 會直接報錯。
+審查時看 CI 摘要的「外置素材清單的變動」，會列出既有檔案的內容、作者、授權與移除。本機執行 `node scripts/asset_manifest.mjs --changes origin/main`。
+
+`prefix` 由工具依資料夾位置產生：主倉的路徑去掉 `docs/demos/` 或 `docs/`，例如 `docs/shared/models/` 對應 `shared/models/`。鏡像網址必須含 `{revision}` 或 `{sha256}`，指向 `main` 會直接報錯。
+
+## 之後怎麼更新
+
+每個檔案各自鎖定 `revision`，更新一個檔案不會牽動其他檔案。別人在資產倉改了、刪了同一層的檔案，已發布的網站仍讀原本的版本。
+
+- **更新檔案**：沿用同一個檔名，合併到資產倉後，對那個檔案重跑 `--add`。快取以內容的 SHA-256 為鍵，不會讀到舊版。
+- **成對的檔案**：要一起用的檔案（例如 `.json` 和它的 `.bin`）在同一次 `--add` 一起更新，鎖定同一個 `revision`，避免新舊混用。
+- **換作者或授權**：`--add` 會停下，確定要改才加 `--replace`。
+- **退回舊版**：還原主倉清單的那次改動即可，不必重新上傳。
+- **改名**：盡量不要，路徑是永久編號。非改不可時，先上傳新名字並 `--add`，程式改用新路徑，再從清單刪掉舊的那一筆。資產倉的舊檔最後才刪。
+- **重做整層**：新設計放新資料夾，不覆蓋舊檔，完成後再切換。
+- **其他樓層也在用的檔案**：先讓引用它的樓層都改用載入器，才能移出主倉。例如許多樓層直接引用第 1 層的模型、貼圖與音檔。
+- **只上傳確定要用、已壓縮的版本**。舊版本也佔資產倉的容量，而歷史不能清理。
+
+## 找素材
+
+開[全塔素材索引](https://waterdolphinkiller.github.io/sao-100-floors/shared/assets/)，或在本機執行：
+
+```
+node scripts/asset_index.mjs --find 螃蟹
+```
+
+- 收錄主倉 `docs/` 與資產倉的全部模型、圖片與音檔，可用中文、英文、路徑或作者搜尋，並列出使用的樓層。網頁上可以直接看圖、試聽與轉動 3D 模型。
+- 索引在網站部署時自動產生，不要手改，也不提交 `index.json`。本機預覽網頁先執行 `node scripts/asset_index.mjs --build`。
+- 名稱、作者與授權取自資產清單、共用模型表、生物登記與 `assets/models/manifest.yaml`。用 `--add` 登記時加上 `--note "中文說明"`，之後就能用中文找到。
+- **移出主倉前先查有誰在用**。「使用」是程式直接寫出這個檔案，「可能使用」是只寫出它的資料夾。執行時才組出來的路徑可能漏列，仍要請相關樓層確認。
 
 ## 離線遊玩
 

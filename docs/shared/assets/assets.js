@@ -38,13 +38,13 @@ export function manifestProblems(manifest) {
   const text = value => typeof value === 'string' && value.trim() !== '';
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) return ['內容必須是物件'];
   if (manifest.schema_version !== 1) problems.push('schema_version 必須是 1');
-  if (!/^[0-9a-f]{40}$/.test(manifest.revision ?? '')) problems.push('revision 必須是 40 位 commit SHA，不可用分支名稱');
   if (manifest.prefix !== undefined && !(typeof manifest.prefix === 'string' && manifest.prefix.endsWith('/')
     && safePath(manifest.prefix.slice(0, -1)))) problems.push('prefix 必須是以 / 結尾的相對路徑');
   const files = manifest.files;
   if (!files || typeof files !== 'object' || Array.isArray(files)) return [...problems, 'files 必須是物件'];
   for (const [path, entry] of Object.entries(files)) {
     if (!safePath(path)) problems.push(`${path}：路徑必須是相對路徑，不含 ..、反斜線、? 或 #`);
+    if (!/^[0-9a-f]{40}$/.test(entry?.revision ?? '')) problems.push(`${path}：revision 必須是 40 位 commit SHA，不可用分支名稱`);
     if (!Number.isSafeInteger(entry?.bytes) || entry.bytes <= 0) problems.push(`${path}：bytes 必須是正整數`);
     if (!/^[0-9a-f]{64}$/.test(entry?.sha256 ?? '')) problems.push(`${path}：sha256 必須是 64 位小寫十六進位`);
     if (!text(entry?.license)) problems.push(`${path}：缺少 license`);
@@ -284,7 +284,7 @@ export function createAssets({
 
   const localUrl = path => new URL(encodePath(path), base).href;
   const remoteSources = (path, list, entry) => remotes
-    .map(template => ({ template, url: mirrorUrl(template, { ...entry, path, prefix: list.prefix, revision: list.revision }) }))
+    .map(template => ({ template, url: mirrorUrl(template, { ...entry, path, prefix: list.prefix }) }))
     .sort((a, b) => down.has(a.template) - down.has(b.template));
 
   // 開發時磁碟上的檔案一定優先，連快取都不先看，否則改過的模型會被舊版蓋掉。

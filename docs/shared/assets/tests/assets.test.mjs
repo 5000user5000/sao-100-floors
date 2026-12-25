@@ -8,8 +8,8 @@ const A = 'https://a.test/{revision}/{path}';
 const B = 'https://b.test/{sha256}';
 const body = (size, fill = 1) => new Uint8Array(size).fill(fill);
 const sha = data => createHash('sha256').update(data).digest('hex');
-const entry = data => ({ bytes: data.length, sha256: sha(data), license: 'CC0-1.0', author: 'test' });
-const manifestOf = files => ({ schema_version: 1, revision: REV, prefix: 'floor-000/',
+const entry = data => ({ revision: REV, bytes: data.length, sha256: sha(data), license: 'CC0-1.0', author: 'test' });
+const manifestOf = files => ({ schema_version: 1, prefix: 'floor-000/',
   files: Object.fromEntries(Object.entries(files).map(([path, data]) => [path, entry(data)])) });
 const quiet = { warn() {} };
 
@@ -158,8 +158,7 @@ test('a rate limited file waits for the announced time, then loads; other files 
   let open = false, asked = 0;
   const { assets } = make({ [atA('a.glb')]: () => { asked++; return open ? new Response(data) : tooMany(40); }, [`${LOCAL}ui.png`]: body(3) },
     { 'a.glb': data }, { mirrors: [A], parallel: 1, onWait: wait => waits.push(wait) });
-  let result = null;
-  assets.bytes('a.glb').then(buffer => { result = buffer; });
+  const result = bytesOf(assets.bytes('a.glb'));
   await flush();
   assert.deepEqual(waits, [{ path: 'a.glb', seconds: 41 }]);
   assert.equal((await assets.bytes('ui.png')).byteLength, 3);
@@ -170,7 +169,7 @@ test('a rate limited file waits for the announced time, then loads; other files 
   t.mock.timers.tick(12_000);
   await flush();
   assert.equal(asked, 2);
-  assert.deepEqual(new Uint8Array(result), data);
+  assert.deepEqual(await result, data); // 核對 SHA-256 的時間不固定，要等它完成
 });
 
 test('a rate limited mirror is skipped when another one works; endless limits and dispose end the wait', async () => {
@@ -183,6 +182,16 @@ test('a rate limited mirror is skipped when another one works; endless limits an
   await assert.rejects(broken.assets.bytes('a.glb'), error => !('retryAfterSeconds' in error));
   const left = make({ [atA('a.glb')]: () => tooMany(20) }, { 'a.glb': data }, { mirrors: [A], onWait: () => left.assets.dispose() });
   await assert.rejects(left.assets.bytes('a.glb'), { name: 'AbortError' });
+});
+
+test('each file is read from its own revision', async () => {
+  const a = body(3), b = body(4), newer = 'c'.repeat(40);
+  const manifest = manifestOf({ 'a.glb': a, 'b.glb': b });
+  manifest.files['b.glb'].revision = newer;
+  const { assets, calls } = make({ [atA('a.glb')]: a, [atA('b.glb').replace(REV, newer)]: b }, null, { manifest, mirrors: [A] });
+  assert.deepEqual(await bytesOf(assets.bytes('a.glb')), a);
+  assert.deepEqual(await bytesOf(assets.bytes('b.glb')), b);
+  assert.equal(calls.length, 2);
 });
 
 test('failure names every source; a transient failure is retried', async () => {
@@ -271,7 +280,7 @@ test('quota errors, a blocked Cache API and insecure pages still load', async ()
 test('manifest rules and mirror templates reject moving targets', async () => {
   assert.deepEqual(manifestProblems(manifestOf({ 'a.glb': body(1) })), []);
   const bad = manifestOf({ '../a.glb': body(1) });
-  bad.revision = 'main';
+  bad.files['../a.glb'].revision = 'main';
   delete bad.files['../a.glb'].license;
   assert.equal(manifestProblems(bad).length, 3);
   assert.throws(() => createAssets({ mirrors: ['https://x.test/resolve/main/{path}'] }), TypeError);
