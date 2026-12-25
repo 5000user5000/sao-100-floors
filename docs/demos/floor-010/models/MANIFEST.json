@@ -52,11 +52,11 @@
         ]
       },
       "triangles": 44680,
-      "lowTriangles": 18756,
+      "lowTriangles": 7826,
       "fileSizeBytes": 1463648,
       "fileSizeKB": 1429.3,
-      "lowFileSizeBytes": 720268,
-      "lowFileSizeKB": 703.4,
+      "lowFileSizeBytes": 479340,
+      "lowFileSizeKB": 468.1,
       "compression": "meshopt+webp",
       "textures": 24,
       "maxTextureKB": 112.1,
@@ -147,32 +147,32 @@
       "lowBoundingBox": {
         "min": [
           -9.0,
-          0.0,
+          -0.003,
           -9.0
         ],
         "max": [
-          9.0,
-          6.61,
+          9.045,
+          6.611,
           9.0
         ],
         "size": [
-          18.0,
-          6.61,
-          18.0
+          18.045,
+          6.613,
+          18.001
         ]
       },
       "triangles": 12564,
-      "lowTriangles": 5024,
+      "lowTriangles": 2313,
       "fileSizeBytes": 1262232,
       "fileSizeKB": 1232.6,
-      "lowFileSizeBytes": 421608,
-      "lowFileSizeKB": 411.7,
+      "lowFileSizeBytes": 368880,
+      "lowFileSizeKB": 360.2,
       "compression": "meshopt+webp",
       "textures": 45,
       "maxTextureKB": 130.6,
       "groundedY0": true,
       "minY": -0.0,
-      "lowMinY": 0.0,
+      "lowMinY": -0.003,
       "lowRatio": 0.4,
       "notes": "白砂演武場、木造道場平台、瓦屋根、木刀架、卷藁、太鼓"
     },
@@ -404,50 +404,50 @@
       "lowFile": "f010_bamboo_grove_low.glb",
       "boundingBox": {
         "min": [
-          -2.8,
+          -2.677,
           0.0,
-          -2.401
+          -2.7
         ],
         "max": [
-          2.8,
-          10.298,
-          2.401
+          2.677,
+          10.35,
+          2.7
         ],
         "size": [
-          5.601,
-          10.298,
-          4.802
+          5.354,
+          10.35,
+          5.401
         ]
       },
       "lowBoundingBox": {
         "min": [
-          -2.8,
-          -0.006,
-          -2.401
+          -2.491,
+          0.0,
+          -2.7
         ],
         "max": [
-          2.8,
-          10.298,
-          2.401
+          2.491,
+          10.209,
+          2.7
         ],
         "size": [
-          5.601,
-          10.304,
-          4.803
+          4.983,
+          10.209,
+          5.401
         ]
       },
-      "triangles": 10854,
-      "lowTriangles": 3797,
-      "fileSizeBytes": 682800,
-      "fileSizeKB": 666.8,
-      "lowFileSizeBytes": 238168,
-      "lowFileSizeKB": 232.6,
+      "triangles": 1960,
+      "lowTriangles": 692,
+      "fileSizeBytes": 323888,
+      "fileSizeKB": 316.3,
+      "lowFileSizeBytes": 235240,
+      "lowFileSizeKB": 229.7,
       "compression": "meshopt+webp",
-      "textures": 15,
-      "maxTextureKB": 122.3,
+      "textures": 12,
+      "maxTextureKB": 122.9,
       "groundedY0": true,
       "minY": 0.0,
-      "lowMinY": -0.006,
+      "lowMinY": 0.0,
       "lowRatio": 0.35,
       "notes": "8 稈帶竹節，枝葉卡片含 alpha，根部土丘、筍與苔石"
     },
@@ -846,50 +846,50 @@
       "lowFile": "f010_bamboo_bush_low.glb",
       "boundingBox": {
         "min": [
-          -0.776,
-          0.0,
-          -0.786
+          -0.803,
+          -0.0,
+          -0.85
         ],
         "max": [
-          0.776,
-          0.857,
-          0.786
+          0.803,
+          0.926,
+          0.85
         ],
         "size": [
-          1.552,
-          0.857,
-          1.573
+          1.605,
+          0.926,
+          1.7
         ]
       },
       "lowBoundingBox": {
         "min": [
-          -0.776,
-          0.0,
-          -0.786
+          -0.725,
+          -0.0,
+          -0.85
         ],
         "max": [
-          0.776,
-          0.857,
-          0.786
+          0.725,
+          1.063,
+          0.85
         ],
         "size": [
-          1.552,
-          0.857,
-          1.573
+          1.45,
+          1.063,
+          1.7
         ]
       },
-      "triangles": 248,
-      "lowTriangles": 98,
-      "fileSizeBytes": 243984,
-      "fileSizeKB": 238.3,
-      "lowFileSizeBytes": 72696,
-      "lowFileSizeKB": 71.0,
+      "triangles": 432,
+      "lowTriangles": 208,
+      "fileSizeBytes": 283428,
+      "fileSizeKB": 276.8,
+      "lowFileSizeBytes": 278940,
+      "lowFileSizeKB": 272.4,
       "compression": "meshopt+webp",
-      "textures": 6,
-      "maxTextureKB": 122.3,
+      "textures": 12,
+      "maxTextureKB": 85.5,
       "groundedY0": true,
-      "minY": 0.0,
-      "lowMinY": 0.0,
+      "minY": -0.0,
+      "lowMinY": -0.0,
       "lowRatio": 0.4,
       "replaces": "f090_snow_bush_c.glb（冬季包雪灌木）",
       "notes": "取代冬季包借用資產"
@@ -902,50 +902,50 @@
       "lowFile": "f010_maple_accent_low.glb",
       "boundingBox": {
         "min": [
-          -2.576,
-          -0.0,
-          -2.332
+          -2.44,
+          0.0,
+          -2.65
         ],
         "max": [
-          2.576,
-          3.855,
-          2.332
+          2.44,
+          4.114,
+          2.65
         ],
         "size": [
-          5.152,
-          3.856,
-          4.663
+          4.879,
+          4.114,
+          5.3
         ]
       },
       "lowBoundingBox": {
         "min": [
-          -2.576,
-          0.0,
-          -2.332
+          -2.6,
+          -0.0,
+          -2.65
         ],
         "max": [
-          2.576,
-          3.855,
-          2.332
+          2.6,
+          4.29,
+          2.65
         ],
         "size": [
-          5.152,
-          3.855,
-          4.663
+          5.199,
+          4.29,
+          5.3
         ]
       },
-      "triangles": 656,
-      "lowTriangles": 229,
-      "fileSizeBytes": 322900,
-      "fileSizeKB": 315.3,
-      "lowFileSizeBytes": 101748,
-      "lowFileSizeKB": 99.4,
+      "triangles": 1944,
+      "lowTriangles": 792,
+      "fileSizeBytes": 153292,
+      "fileSizeKB": 149.7,
+      "lowFileSizeBytes": 129972,
+      "lowFileSizeKB": 126.9,
       "compression": "meshopt+webp",
-      "textures": 9,
-      "maxTextureKB": 122.3,
+      "textures": 6,
+      "maxTextureKB": 36.0,
       "groundedY0": true,
-      "minY": -0.0,
-      "lowMinY": 0.0,
+      "minY": 0.0,
+      "lowMinY": -0.0,
       "lowRatio": 0.35,
       "notes": "秋季點景"
     },
