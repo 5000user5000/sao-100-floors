@@ -114,7 +114,7 @@ const PHONE_Z_BAND = {
 
 const CULL_DISTANCE = {
   f010_stone_lantern: [70, 55],
-  f010_bamboo_grove: [85, 65],
+  f010_bamboo_grove: [30, 65],
   f010_bamboo_bush: [55, 42],
   f010_maple_accent: [80, 60],
   f010_takegaki_fence: [60, 45],

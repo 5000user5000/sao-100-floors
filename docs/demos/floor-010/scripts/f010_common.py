@@ -5,7 +5,8 @@ import bpy
 from mathutils import Vector
 
 ALPHA = {"bamboo_leaf", "maple"}
-EMISSIVE = {"washi": ((1.0, 0.72, 0.38), 2.5)}
+DOUBLE_SIDED = {"cloth", "cloth_red", "thatch"}
+EMISSIVE = {"washi": ((1.0, 0.72, 0.38), 2.5), "chochin": ((1.0, 0.62, 0.30), 3.0)}
 
 
 def _img(path, noncolor=False):
@@ -56,8 +57,10 @@ def make_material_factory(texdir):
             col, strength = EMISSIVE[name]
             nt.links.new(base.outputs["Color"], bsdf.inputs["Emission Color"])
             bsdf.inputs["Emission Strength"].default_value = strength
-        if name not in ALPHA:
+        if name not in ALPHA and name not in DOUBLE_SIDED:
             mat.use_backface_culling = True
+        if name in DOUBLE_SIDED:
+            mat.use_backface_culling = False
         cache[name] = mat
         return mat
 

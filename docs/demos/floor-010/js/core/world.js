@@ -252,7 +252,8 @@ export function buildWorld(scene, visualsMaterials, { isPhone = false, snow = fa
   const vMats = visualsMaterials?.materials || {};
 
   // 1. 地形（地面＋石板主幹道＋演武場白砂＋遠山剪影）
-  const groundMat = new THREE.MeshStandardMaterial({
+  // 竹林地面：非雪景時接入 js/visuals 的青苔竹林石階土路無縫 PBR 貼圖組
+  const groundMat = (!snow && vMats.bambooPath) || new THREE.MeshStandardMaterial({
     color: snow ? 0xf2f7f8 : 0xffffff,
     map: groundTexture(snow),
     roughness: snow ? 0.86 : 0.92,

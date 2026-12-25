@@ -19,50 +19,50 @@
       "lowFile": "f010_samurai_castle_low.glb",
       "boundingBox": {
         "min": [
-          -7.5,
+          -7.51,
           0.0,
-          -7.9
+          -8.277
         ],
         "max": [
-          7.5,
-          17.343,
-          7.9
+          7.51,
+          18.977,
+          8.277
         ],
         "size": [
-          15.0,
-          17.343,
-          15.8
+          15.02,
+          18.977,
+          16.554
         ]
       },
       "lowBoundingBox": {
         "min": [
           -7.5,
-          0.0,
-          -7.9
+          0.009,
+          -8.265
         ],
         "max": [
           7.5,
-          17.343,
-          7.9
+          18.976,
+          8.278
         ],
         "size": [
           15.0,
-          17.343,
-          15.8
+          18.966,
+          16.542
         ]
       },
-      "triangles": 9748,
-      "lowTriangles": 4386,
-      "fileSizeBytes": 843284,
-      "fileSizeKB": 823.5,
-      "lowFileSizeBytes": 279800,
-      "lowFileSizeKB": 273.2,
+      "triangles": 44680,
+      "lowTriangles": 18756,
+      "fileSizeBytes": 1463648,
+      "fileSizeKB": 1429.3,
+      "lowFileSizeBytes": 720268,
+      "lowFileSizeKB": 703.4,
       "compression": "meshopt+webp",
-      "textures": 27,
+      "textures": 24,
       "maxTextureKB": 112.1,
       "groundedY0": true,
       "minY": 0.0,
-      "lowMinY": 0.0,
+      "lowMinY": 0.009,
       "lowRatio": 0.45,
       "notes": "三層天守：石垣基座、白漆喰牆、黑木框架、反り瓦屋根、鯱風棟飾"
     },
@@ -74,50 +74,50 @@
       "lowFile": "f010_torii_gate_low.glb",
       "boundingBox": {
         "min": [
-          -3.4,
-          0.0,
-          -0.52
+          -3.555,
+          -0.0,
+          -0.6
         ],
         "max": [
-          3.4,
-          6.16,
-          0.52
+          3.555,
+          6.469,
+          0.6
         ],
         "size": [
-          6.8,
-          6.16,
-          1.04
+          7.109,
+          6.469,
+          1.2
         ]
       },
       "lowBoundingBox": {
         "min": [
-          -3.4,
-          0.0,
-          -0.52
+          -3.555,
+          -0.0,
+          -0.601
         ],
         "max": [
-          3.4,
-          6.16,
-          0.52
+          3.555,
+          6.469,
+          0.601
         ],
         "size": [
-          6.8,
-          6.16,
-          1.04
+          7.109,
+          6.469,
+          1.202
         ]
       },
-      "triangles": 2932,
-      "lowTriangles": 1318,
-      "fileSizeBytes": 413816,
-      "fileSizeKB": 404.1,
-      "lowFileSizeBytes": 130980,
-      "lowFileSizeKB": 127.9,
+      "triangles": 3716,
+      "lowTriangles": 1672,
+      "fileSizeBytes": 629540,
+      "fileSizeKB": 614.8,
+      "lowFileSizeBytes": 200792,
+      "lowFileSizeKB": 196.1,
       "compression": "meshopt+webp",
-      "textures": 12,
+      "textures": 21,
       "maxTextureKB": 112.1,
       "groundedY0": true,
-      "minY": 0.0,
-      "lowMinY": 0.0,
+      "minY": -0.0,
+      "lowMinY": -0.0,
       "lowRatio": 0.45,
       "notes": "曲線笠木、島木、貫、額束；基座為鋼鐵鉚接（本層鋼鐵錨點）"
     },
@@ -130,49 +130,49 @@
       "boundingBox": {
         "min": [
           -9.0,
-          0.0,
+          -0.0,
           -9.0
         ],
         "max": [
           9.0,
-          6.25,
+          6.61,
           9.0
         ],
         "size": [
           18.0,
-          6.25,
+          6.61,
           18.0
         ]
       },
       "lowBoundingBox": {
         "min": [
           -9.0,
-          -0.0,
+          0.0,
           -9.0
         ],
         "max": [
           9.0,
-          6.245,
+          6.61,
           9.0
         ],
         "size": [
           18.0,
-          6.245,
+          6.61,
           18.0
         ]
       },
-      "triangles": 3448,
-      "lowTriangles": 1378,
-      "fileSizeBytes": 1297708,
-      "fileSizeKB": 1267.3,
-      "lowFileSizeBytes": 263456,
-      "lowFileSizeKB": 257.3,
+      "triangles": 12564,
+      "lowTriangles": 5024,
+      "fileSizeBytes": 1262232,
+      "fileSizeKB": 1232.6,
+      "lowFileSizeBytes": 421608,
+      "lowFileSizeKB": 411.7,
       "compression": "meshopt+webp",
-      "textures": 36,
-      "maxTextureKB": 155.7,
+      "textures": 45,
+      "maxTextureKB": 130.6,
       "groundedY0": true,
-      "minY": 0.0,
-      "lowMinY": -0.0,
+      "minY": -0.0,
+      "lowMinY": 0.0,
       "lowRatio": 0.4,
       "notes": "白砂演武場、木造道場平台、瓦屋根、木刀架、卷藁、太鼓"
     },
@@ -184,49 +184,49 @@
       "lowFile": "f010_takenoko_minka_low.glb",
       "boundingBox": {
         "min": [
-          -5.51,
-          -0.0,
-          -3.485
+          -5.541,
+          0.0,
+          -4.524
         ],
         "max": [
-          5.51,
-          6.125,
-          3.485
+          5.541,
+          6.568,
+          4.524
         ],
         "size": [
-          11.02,
-          6.126,
-          6.97
+          11.082,
+          6.567,
+          9.047
         ]
       },
       "lowBoundingBox": {
         "min": [
-          -5.511,
+          -5.541,
           0.0,
-          -3.485
+          -4.524
         ],
         "max": [
-          5.51,
-          6.116,
-          3.485
+          5.541,
+          6.569,
+          4.524
         ],
         "size": [
-          11.021,
-          6.116,
-          6.97
+          11.082,
+          6.569,
+          9.047
         ]
       },
-      "triangles": 2268,
-      "lowTriangles": 901,
-      "fileSizeBytes": 643860,
-      "fileSizeKB": 628.8,
-      "lowFileSizeBytes": 206820,
-      "lowFileSizeKB": 202.0,
+      "triangles": 7728,
+      "lowTriangles": 3090,
+      "fileSizeBytes": 757316,
+      "fileSizeKB": 739.6,
+      "lowFileSizeBytes": 282968,
+      "lowFileSizeKB": 276.3,
       "compression": "meshopt+webp",
-      "textures": 24,
+      "textures": 27,
       "maxTextureKB": 112.1,
       "groundedY0": true,
-      "minY": -0.0,
+      "minY": 0.0,
       "lowMinY": 0.0,
       "lowRatio": 0.4,
       "notes": "茅葺屋根、緣側、障子、竹簍與筍、堆放竹材"

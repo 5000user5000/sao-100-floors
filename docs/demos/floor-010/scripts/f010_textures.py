@@ -441,6 +441,92 @@ def tatami(n, seed=26):
     return dict(base=base, rough=0.85 + 0.1 * weave, height=weave, nstrength=0.8)
 
 
+
+def vermilion_moss(n, seed=27):
+    """Weathered vermilion lacquer near pillar feet: peeling patches, exposed grain, damp moss gradient at the bottom."""
+    u, v = grid(n)
+    brush = fbm(n, 48, seed, fy=6)
+    peel = fbm(n, 7, seed + 1)
+    grain = fbm(n, 40, seed + 2, fy=3)
+    base = mix((0.60, 0.10, 0.05), (0.78, 0.17, 0.08), brush)
+    worn = smoothstep(0.58, 0.72, peel)
+    base = mix(base, mix((0.36, 0.24, 0.16), (0.50, 0.36, 0.24), grain), worn * 0.8)
+    # v=0 bottom: mossy damp band
+    damp = np.clip(1 - v / 0.45, 0, 1) ** 1.3
+    moss = damp * (0.55 + 0.45 * fbm(n, 9, seed + 3))
+    base = mix(base, (0.17, 0.25, 0.10), np.clip(moss, 0, 1) * 0.75)
+    base *= (1 - 0.25 * damp)[..., None]
+    rough = 0.34 + 0.25 * worn + 0.35 * damp
+    h = brush * 0.5 + worn * 0.4 + moss * 0.3
+    return dict(base=base, rough=rough, height=h, nstrength=1.0)
+
+
+def smoothstep(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def copper(n, seed=28):
+    """Dark aged copper / iron trim with verdigris streaks."""
+    f = fbm(n, 6, seed)
+    fine = fbm(n, 60, seed + 1)
+    base = mix((0.16, 0.20, 0.19), (0.30, 0.26, 0.20), f)
+    verd = np.clip((fbm(n, 4, seed + 2) - 0.55) * 3, 0, 1)
+    base = mix(base, (0.22, 0.40, 0.33), verd * 0.6)
+    rough = 0.42 + 0.25 * f
+    metal = 0.85 - 0.4 * verd
+    return dict(base=base, rough=rough, height=fine, metal=metal, nstrength=0.6)
+
+
+def chochin(n, seed=29):
+    """Paper lantern: warm paper with horizontal ribs and a red band."""
+    u, v = grid(n)
+    rib = np.sin(v * 14 * 2 * np.pi) * 0.5 + 0.5
+    fib = fbm(n, 30, seed)
+    base = mix((0.95, 0.80, 0.55), (1.0, 0.92, 0.74), fib)
+    base *= (0.82 + 0.18 * rib)[..., None]
+    band = ((v > 0.40) & (v < 0.60)).astype(np.float32)
+    base = mix(base, (0.70, 0.12, 0.08), band * 0.85)
+    return dict(base=base, rough=0.6 + 0.1 * rib, height=rib, nstrength=1.2)
+
+
+def _plaque(n, text, vertical=False, seed=30):
+    from PIL import Image, ImageDraw, ImageFont
+    fib = fbm(n, 24, seed, fy=4)
+    base = mix((0.62, 0.46, 0.26), (0.78, 0.62, 0.38), fib)
+    img = Image.fromarray((np.clip(base, 0, 1) * 255).astype(np.uint8), "RGB")
+    dr = ImageDraw.Draw(img)
+    font_path = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+    if vertical:
+        chars = list(text)
+        size = int(n * 0.8 / len(chars))
+        font = ImageFont.truetype(font_path, size)
+        for i, ch in enumerate(chars):
+            bb = dr.textbbox((0, 0), ch, font=font)
+            w = bb[2] - bb[0]; h = bb[3] - bb[1]
+            y = n * 0.1 + i * (n * 0.8 / len(chars))
+            dr.text(((n - w) / 2 - bb[0], y - bb[1] + (n * 0.8 / len(chars) - h) / 2), ch, font=font, fill=(18, 12, 8))
+    else:
+        size = int(n * 0.82 / len(text))
+        font = ImageFont.truetype(font_path, size)
+        bb = dr.textbbox((0, 0), text, font=font)
+        w = bb[2] - bb[0]; h = bb[3] - bb[1]
+        dr.text(((n - w) / 2 - bb[0], (n - h) / 2 - bb[1]), text, font=font, fill=(18, 12, 8))
+    # dark lacquer frame border
+    b = int(n * 0.05)
+    dr.rectangle([0, 0, n - 1, n - 1], outline=(60, 22, 14), width=b)
+    arr = np.asarray(img).astype(np.float32) / 255.0
+    return dict(base=arr, rough=0.45 + 0.1 * fib, height=fib, nstrength=0.4)
+
+
+def plaque_dojo(n, seed=30):
+    return _plaque(n, "神無月道場", vertical=False, seed=seed)
+
+
+def plaque_torii(n, seed=31):
+    return _plaque(n, "千本鳥居", vertical=True, seed=seed)
+
+
 GENERATORS = {
     "kawara": kawara, "plaster": plaster, "timber": timber, "wood_light": wood_light,
     "ishigaki": ishigaki, "granite": granite, "vermilion": vermilion, "bamboo": bamboo,
@@ -449,6 +535,8 @@ GENERATORS = {
     "fur_hare": fur_hare, "snake_skin": snake_skin, "fur_monkey": fur_monkey,
     "mist_cloth": mist_cloth, "bamboo_armor": bamboo_armor, "soil": soil, "bark": bark,
     "maple": maple, "tatami": tatami,
+    "vermilion_moss": vermilion_moss, "copper": copper, "chochin": chochin,
+    "plaque_dojo": plaque_dojo, "plaque_torii": plaque_torii,
 }
 ALPHA_MATERIALS = {"bamboo_leaf", "maple"}
 

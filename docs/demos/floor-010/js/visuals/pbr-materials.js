@@ -887,6 +887,74 @@ export function createPointLightPool(THREE, scene, opts = {}) {
   };
 }
 
+// ---------------------------------------------------------------- authored seamless ground PBR sets (textures/*.webp, 512x512)
+/**
+ * Blender-authored seamless ground sets in ../../textures/:
+ *  - f010_wet_cobble_*   : wet stone streets / town plaza / shrine stone path (main-stone-path)
+ *  - f010_bamboo_path_*  : mossy bamboo forest floor / stepping-stone dirt paths (ground-base)
+ * BaseColor is sRGB; normal + roughness stay linear. RepeatWrapping on every map.
+ */
+const GROUND_TEXTURE_DIR = new URL('../../textures/', import.meta.url);
+
+export const GROUND_PBR_SETS = {
+  wetCobble: { prefix: 'f010_wet_cobble', tileMeters: 3.2, normalScale: 1.0 },
+  bambooPath: { prefix: 'f010_bamboo_path', tileMeters: 3.6, normalScale: 0.85 },
+};
+
+function loadGroundTexture(THREE, url, { srgb = false, repeat = [1, 1] } = {}) {
+  return new Promise((resolve, reject) => {
+    new THREE.TextureLoader().load(url, (tex) => {
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeat[0], repeat[1]);
+      if (srgb && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+      else if (!srgb && THREE.NoColorSpace !== undefined) tex.colorSpace = THREE.NoColorSpace;
+      tex.anisotropy = 8;
+      tex.needsUpdate = true;
+      resolve(tex);
+    }, undefined, (err) => reject(err instanceof Error ? err : new Error('texture load failed: ' + url)));
+  });
+}
+
+/** Loads one seamless set; resolves { map, normalMap, roughnessMap } or rejects (caller logs). */
+export function loadGroundPbrSet(THREE, setName, repeat = [1, 1]) {
+  const set = GROUND_PBR_SETS[setName];
+  if (!THREE?.TextureLoader || !set) return Promise.reject(new Error('ground PBR set unavailable: ' + setName));
+  const base = new URL(set.prefix, GROUND_TEXTURE_DIR).href;
+  return Promise.all([
+    loadGroundTexture(THREE, base + '_basecolor.webp', { srgb: true, repeat }),
+    loadGroundTexture(THREE, base + '_normal.webp', { repeat }),
+    loadGroundTexture(THREE, base + '_roughness.webp', { repeat }),
+  ]).then(([map, normalMap, roughnessMap]) => ({ map, normalMap, roughnessMap, normalScale: set.normalScale }));
+}
+
+/** Swap authored maps onto a material, disposing the procedural canvases they replace. */
+export function applyGroundPbrSet(mat, maps) {
+  if (!mat || !maps) return false;
+  const old = new Set([mat.map, mat.normalMap, mat.roughnessMap].filter(Boolean));
+  mat.map = maps.map;
+  if ('normalMap' in mat) mat.normalMap = maps.normalMap;
+  if ('roughnessMap' in mat) mat.roughnessMap = maps.roughnessMap;
+  mat.normalScale?.set?.(maps.normalScale ?? 1, maps.normalScale ?? 1);
+  for (const t of old) {
+    if (t !== mat.map && t !== mat.normalMap && t !== mat.roughnessMap) t.dispose?.();
+  }
+  mat.needsUpdate = true;
+  return true;
+}
+
+/**
+ * Matte mossy bamboo-forest floor material. Starts as a flat moss colour and receives the
+ * authored f010_bamboo_path set once loaded. roughness stays 1 so the map's own values apply
+ * (wet stepping stones ~0.17-0.26 glossy, moss / seams >= 0.90 matte).
+ */
+export function createBambooPathMaterial(THREE, opts = {}) {
+  const M = THREE.MeshStandardMaterial || THREE.MeshPhongMaterial || THREE.MeshLambertMaterial;
+  const mat = new M({ color: opts.color ?? 0xffffff, roughness: 1.0, metalness: 0.0 });
+  mat.name = 'f10-bamboo-path';
+  mat.userData.f10 = { kind: 'bamboo-path' };
+  return mat;
+}
+
 // ---------------------------------------------------------------- module controller
 export function createFloor10Materials(ctx = {}, opts = {}) {
   const THREE = resolveTHREE(ctx);
@@ -900,10 +968,31 @@ export function createFloor10Materials(ctx = {}, opts = {}) {
 
   const materials = {
     wetCobblestone: createWetCobblestoneMaterial(THREE, { size: texSize, wetness: o.wetness ?? 1, repeat: o.cobbleRepeat || [6, 6] }),
+    bambooPath: createBambooPathMaterial(THREE, { color: o.snow ? 0xe4eef2 : 0xffffff }),
     lantern: createLanternMaterial(THREE, o.lantern || {}),
     shojiWindow: createShojiWindowMaterial(THREE, o.shoji || {}),
     woodInteriorGlow: createWoodInteriorGlowMaterial(THREE, o.wood || {}),
   };
+  // Authored seamless ground sets. main-stone-path is 7.6 x 114 m, ground-base is 180 x 220 m;
+  // repeats keep one tile at its authored world size so stones stay square.
+  const groundReady = [];
+  if (o.authoredGround !== false) {
+    const cobbleTile = GROUND_PBR_SETS.wetCobble.tileMeters;
+    const bambooTile = GROUND_PBR_SETS.bambooPath.tileMeters;
+    groundReady.push(loadGroundPbrSet(THREE, 'wetCobble', o.cobbleRepeat || [7.6 / cobbleTile, 114 / cobbleTile])
+      .then((maps) => { applyGroundPbrSet(materials.wetCobblestone, maps); return 'wetCobble'; })
+      .catch((err) => { console.error('[floor10 pbr] wet cobble ground set failed to load', err); return null; }));
+    const snowGround = o.snow ?? (typeof location !== 'undefined' && new URLSearchParams(location.search).get('snow') === '1');
+    if (!snowGround) {
+      groundReady.push(loadGroundPbrSet(THREE, 'bambooPath', o.bambooRepeat || [180 / bambooTile, 220 / bambooTile])
+        .then((maps) => { applyGroundPbrSet(materials.bambooPath, maps); return 'bambooPath'; })
+        .catch((err) => { console.error('[floor10 pbr] bamboo path ground set failed to load', err); return null; }));
+    }
+  }
+  Promise.all(groundReady).then((done) => {
+    if (typeof document !== 'undefined') document.documentElement.dataset.groundPbr010 = done.filter(Boolean).join(',') || 'none';
+  });
+
   const lanterns = new Set([materials.lantern]);
   const windows = new Set([materials.shojiWindow]);
 
