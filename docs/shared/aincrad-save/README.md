@@ -122,7 +122,7 @@ await startFloor();
 | `mergeSkillSlots(slots)` | `slots` 要是陣列，每項是 `{skill_id, proficiency}`，`skill_id` 為非空字串、`proficiency` 為整數（否則丟 `TypeError`）。任一項熟練度不在 0～1000 就回傳 `false`、整批不寫。依 `skill_id` 和既有技能槽合併，已存在的取較大的熟練度，新的依輸入順序接在後面；同一批裡重複的 `skill_id` 也取較大值。存檔裡原本就有重複的 `skill_id` 時，這批有碰到的 ID 會把所有同 ID 項目都寫成同一個最大值，順序和擴充欄位照舊，不合併、不刪除；沒碰到的不動。**有任何改變才回傳 `true`，完全沒變回傳 `false`** |
 | `save.startTemp()`（session 方法，不是 Writer） | 舊鍵讀不到時，玩家同意後開暫存存檔；見上方「暫存模式」 |
 | `enterFloor({ scene, safePoint })`、`clearBoss()` | 只作用在本層。`enterFloor()` 記錄目前所在樓層，不會解鎖；只有 `clearBoss()` 會解鎖下一層。帶 `scene`、`safePoint`（字串或 null）任一個時，把 `progression.resume` 整個換成本層的位置，沒給的那個是 null；都不帶時，本層的 `resume` 保留，別層的刪掉。型別不對會丟 `TypeError`，這次 `patch` 不寫入 |
-| `once(name, fn, { afterRestart })` | 把本層的舊存檔搬進來，只做一次。沒搬過就執行 `fn(w)`（同步函式）、在同一次寫入記下來，回 `'ran'`；搬過回 `'already'`；玩家全部重新開始過、本層還沒搬時回 `'restarted'`，不執行，問過玩家後帶 `afterRestart: true` 再呼叫。`fn` 丟錯時整筆不寫、不留紀錄。每層的名稱各自分開。寫法見 [MIGRATION.md](MIGRATION.md)「把本層的舊存檔搬進來」 |
+| `once(name, fn, { afterRestart })` | 把本層的舊存檔搬進來，只做一次。沒搬過就執行 `fn(w)`（同步函式）、在同一次寫入記下來，回 `'ran'`；搬過回 `'already'`；玩家全部重新開始過、本層還沒搬時回 `'restarted'`，不執行，問過玩家後帶 `afterRestart` 再呼叫，值是詢問當時的 `save_meta.restarted_at`；等待回答時存檔又被重新開始或匯入換掉，會再回 `'restarted'`，要重問。`fn` 丟錯時整筆不寫、不留紀錄。每層的名稱各自分開。寫法見 [MIGRATION.md](MIGRATION.md)「把本層的舊存檔搬進來」 |
 | `addLastAttackBonus(id)` | 記錄拿到的最後一擊獎勵（LA）ID，只增不減、自動去重；獎勵物品本身仍用 `addItem` 放進背包 |
 
 ### 角色欄位怎麼寫
@@ -211,7 +211,7 @@ await save.patch((w) => w.enterFloor({ scene: 'camp', safePoint: 'campfire' }));
 
 ### 可裝備的劇情物品
 
-要能裝備的劇情物品，用 `addKeyItem` 並給 `category`。例如「劇情取得、可以裝備、不能賣也不能丟的武器」：
+要能裝備的劇情物品，用 `addKeyItem` 並給 `category`。例如「劇情取得、可以裝備、不能賣也不能丟的武器」（`fNNN` 要先換成自己的樓層編號，例如 `f030`）：
 
 ```js
 const id = 'item-fNNN-story-blade';

@@ -3276,7 +3276,55 @@ test('MIGRATION 範例：好幾個舊鍵有一個讀不到，就整批不搬、�
 
 test('once：參數不對丟 TypeError', async () => {
   const s = at(30, memoryAdapter());
-  for (const args of [[], [''], [1, () => {}], ['x'], ['x', 5], ['x', () => {}, null], ['x', () => {}, 'yes']]) await rejected(s.patch((w) => w.once(...args)), /once needs/);
+  for (const args of [[], [''], [1, () => {}], ['x'], ['x', 5], ['x', () => {}, null], ['x', () => {}, 'yes'], ['x', () => {}, { afterRestart: true }]]) await rejected(s.patch((w) => w.once(...args)), /once (needs|afterRestart)/);
+});
+
+test('once：在 once 裡再呼叫 once，兩個名稱都留得住；同名不會跑第二次；內層丟錯整筆不寫', async () => {
+  const add = (w, n) => () => { w.addCol(n); };
+  const a = memoryAdapter(), s = at(30, a);
+  await s.patch((w) => { w.setPlayer({ col: 0 }); });
+  const seen = [];
+  await s.patch((w) => w.once('outer', () => { w.addCol(10); seen.push(w.once('inner', add(w, 25)), w.once('outer', add(w, 1000))); }));
+  assert.deepEqual(seen, ['ran', 'already']);
+  assert.deepEqual([stored(a).player.col, stored(a).save_meta.moved_old], [35, { f030: ['outer', 'inner'] }]);
+  for (const name of ['inner', 'outer']) assert.equal((await moveCol(at(30, a), undefined, name)).value, 'already');
+  assert.equal(stored(a).player.col, 35);
+  // 內層丟錯：外層接住也一樣，整筆不寫、兩個名稱都不留
+  const raw = a.map.get(SLOT);
+  const bad = await s.patch((w) => w.once('outer2', () => { w.addCol(10); try { w.once('inner2', () => { w.addCol(25); throw new Error('inner bad'); }); } catch { /* 樓層吃掉 */ } }));
+  assert.deepEqual([bad.ok, bad.reason.includes('inner bad'), a.map.get(SLOT) === raw], [false, true, true]);
+});
+
+test('once：等玩家回答時存檔被換掉（重新開始、匯入），舊的回答不算，要重問', async () => {
+  const tick = () => new Promise((r) => setTimeout(r, 5)); // 重新開始的時間記到毫秒
+  const other = createDefault(15, 'OTHER'); other.player.col = 110;
+  const swaps = {
+    restart: [(b) => b.replace(null, { confirmed: true }), 0],
+    'import（沒有重新開始過的檔案）': [(b) => b.replace(JSON.stringify(other), { confirmed: true }), 110],
+    'import（同一次重新開始之後的備份）': [(b, was) => b.replace(was, { confirmed: true }), 0],
+  };
+  for (const [what, [swap, col]] of Object.entries(swaps))
+    for (const yes of [true, false]) {
+      const a = memoryAdapter(), s = at(30, a), b = at(15, a);
+      await b.replace(null, { confirmed: true });
+      const r = await moveCol(s), asked = r.doc.save_meta.restarted_at;
+      assert.equal(r.value, 'restarted');
+      await tick();
+      assert.equal((await swap(b, a.map.get(SLOT))).ok, true, what);
+      let ran = 0;
+      const answer = (afterRestart) => s.patch((w) => w.once('old-save', () => { ran++; if (yes) w.addCol(100); }, { afterRestart }));
+      const stale = await answer(asked);
+      assert.deepEqual([stale.value, ran, stored(a).player.col, stored(a).save_meta.moved_old], ['restarted', 0, col, undefined], what);
+      // 用新的那份再問一次
+      assert.equal((await answer(stale.doc.save_meta.restarted_at)).value, 'ran', what);
+      assert.deepEqual([ran, stored(a).player.col, (await moveCol(s)).value], [1, col + (yes ? 100 : 0), 'already'], what);
+    }
+  // 只是平常存檔，不用重問
+  const a = memoryAdapter(), s = at(30, a), b = at(15, a);
+  await b.replace(null, { confirmed: true });
+  const asked = (await moveCol(s)).doc.save_meta.restarted_at;
+  await b.patch((w) => w.addCol(2));
+  assert.deepEqual([(await moveCol(s, { afterRestart: asked })).value, stored(a).player.col], ['ran', 102]);
 });
 
 test('全部重新開始後，還沒搬過的樓層回 restarted，不自動搬；玩家同意才搬', async () => {
@@ -3287,12 +3335,13 @@ test('全部重新開始後，還沒搬過的樓層回 restarted，不自動搬�
   const s = at(30, a);
   assert.deepEqual([(await moveCol(s)).value, stored(a).player.col], ['restarted', 0]);
   assert.equal((await moveCol(s)).value, 'restarted', '沒回答之前每次都一樣');
-  assert.equal((await moveCol(s, { afterRestart: true })).value, 'ran');
+  const asked = stored(a).save_meta.restarted_at;
+  assert.equal((await moveCol(s, { afterRestart: asked })).value, 'ran');
   assert.equal((await moveCol(s)).value, 'already');
   assert.equal(stored(a).player.col, 100);
   // 玩家不要：用空函式記下來，之後不再問
   const other = at(85, a);
-  assert.equal((await other.patch((w) => w.once('old-save', () => {}, { afterRestart: true }))).value, 'ran');
+  assert.equal((await other.patch((w) => w.once('old-save', () => {}, { afterRestart: asked }))).value, 'ran');
   assert.equal((await moveCol(other)).value, 'already');
   assert.equal(stored(a).player.col, 100);
 });
@@ -3903,6 +3952,12 @@ test('已經確認的名字不會被改掉；沒有設定名字時不留記號',
   c.fault.on = false;
   await d.s.patch((w) => w.addCol(1));
   assert.deepEqual(nameOf(d.adapter), ['SINON', undefined]);
+});
+
+test('placeholder_handle 不是布林的存檔不能用', () => {
+  const d = createDefault(30, 'KIRITO');
+  for (const ok of [true, false]) assert.deepEqual(validate({ ...d, save_meta: { ...d.save_meta, placeholder_handle: ok } }), []);
+  for (const bad of ['false', 1, null]) assert.match(validate({ ...d, save_meta: { ...d.save_meta, placeholder_handle: bad } }).join(), /placeholder_handle/);
 });
 
 test('暫存遊玩匯出的存檔匯入後，名字會補上', async () => {

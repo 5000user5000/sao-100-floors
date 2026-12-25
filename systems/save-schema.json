@@ -145,7 +145,7 @@
           "patternProperties": { "^f[0-9]{3}$": { "type": "array", "items": { "type": "string", "minLength": 1 } } },
           "additionalProperties": false
         },
-        "restarted_at": { "type": "string", "description": "When the player restarted everything. Floors that have not moved their old progress must ask before doing so." },
+        "restarted_at": { "type": "string", "description": "When the player restarted everything, or last imported a save that had been restarted. Floors that have not moved their old progress must ask before doing so; the answer only counts while this value is unchanged." },
         "save_id": { "type": "string", "description": "Random id of the main save this text belongs to, written by the shared module. Never taken over from an imported file or from sao_save_state." },
         "digest": { "type": "string", "description": "Checksum of this save without this field, written by the shared module. A mismatch means another writer changed the content." },
         "legacy_digest": { "type": "string", "description": "Checksum of the sao_save_state text this save has already dealt with (merged or quarantined). Travels with copies, so it is a hint, not proof that this browser holds that text." },

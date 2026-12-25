@@ -144,7 +144,7 @@ export function validate(d) {
     const m = d.save_meta;
     opt(m, 'rev', (v) => isInt(v), 'save_meta.rev');
     for (const k of ['created_by', 'written_by']) opt(m, k, (v) => isStr(v) && FLOOR_TAG_RE.test(v), `save_meta.${k}`);
-    opt(m, 'placeholder_player', (v) => typeof v === 'boolean', 'save_meta.placeholder_player');
+    for (const k of ['placeholder_player', 'placeholder_handle']) opt(m, k, (v) => typeof v === 'boolean', `save_meta.${k}`);
     for (const k of ['migrated_from', 'save_id', 'digest', 'legacy_digest', 'restarted_at']) opt(m, k, isStr, `save_meta.${k}`);
     if ('moved_old' in m && need(isObj(m.moved_old), 'save_meta.moved_old'))
       for (const [k, v] of Object.entries(m.moved_old)) need(FLOOR_TAG_RE.test(k) && isArr(v) && v.every((x) => isStr(x) && x), `save_meta.moved_old.${k}`);
@@ -421,17 +421,20 @@ function makeWriter(doc, me, floor, log, fail) {
     },
     // 本層的舊進度只搬一次。沒搬過才執行 fn，並在同一次寫入記進 save_meta.moved_old[本層]。
     // 'ran' 這次執行了；'already' 以前搬過；'restarted' 玩家全部重新開始過而本層還沒搬：不執行，由樓層問玩家，
-    // 要帶入舊進度（或用空函式表示不要）再帶 afterRestart: true 呼叫一次。
+    // 要帶入舊進度（或用空函式表示不要），再帶 afterRestart 呼叫一次，值是詢問當時的 save_meta.restarted_at。
+    // 等玩家回答時存檔又被換掉（重新開始、匯入），值就對不上，仍回 'restarted'，要重問。
     once(name, fn, opts = {}) {
       if (!isStr(name) || !name || typeof fn !== 'function' || !isObj(opts)) throw new TypeError('once needs a name, a function and an options object');
+      if (opts.afterRestart !== undefined && !isStr(opts.afterRestart)) throw new TypeError('once afterRestart must be the restarted_at the player was asked about');
       const m = doc.save_meta;
       const done = m.moved_old?.[me] ?? [];
       if (done.includes(name)) return 'already';
-      if (m.restarted_at && opts.afterRestart !== true) return 'restarted';
+      if (m.restarted_at !== opts.afterRestart) return 'restarted';
+      // 先記再執行：fn 裡又呼叫 once 時，兩個名稱都留得住。丟錯時整筆不寫，紀錄也不會留下
+      m.moved_old = { ...m.moved_old, [me]: [...done, name] };
       try {
         if (typeof fn(w)?.then === 'function') throw new TypeError('once callback must be synchronous (IndexedDB transaction)');
       } catch (e) { fail(e); throw e; }
-      m.moved_old = { ...m.moved_old, [me]: [...done, name] };
       return 'ran';
     },
     // 只記錄目前所在樓層，不解鎖；要擋的層請先查 isUnlocked()
@@ -919,7 +922,8 @@ export function openSave(options = {}) {
       doc.saved_at_iso = new Date().toISOString();
       doc.save_meta = isObj(doc.save_meta) ? doc.save_meta : {};
       // 全部重新開始：留下時間，還沒搬過舊進度的樓層就不會自動搬回來（見 w.once）
-      if (rawOrNull == null) doc.save_meta.restarted_at = doc.saved_at_iso;
+      // 匯入的檔案原本就有這個時間時也換成現在：別的分頁還在等玩家回答的舊問題就不會套到這份進度
+      if (rawOrNull == null || doc.save_meta.restarted_at) doc.save_meta.restarted_at = doc.saved_at_iso;
       // 匯入檔的識別碼和舊鍵處理紀錄屬於匯出它的那份主檔，在這裡不算數
       doc.save_meta.save_id = newSaveId();
       delete doc.save_meta.legacy_digest;

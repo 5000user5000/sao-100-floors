@@ -11,7 +11,7 @@
 - 打倒 Boss 時呼叫 `clearBoss()`，只有它會寫入 `cleared_bosses` 並解鎖下一層。
 - 劇情道具（交給 NPC 之前都不能賣、丟、拿去合成的東西）要明確標成關鍵物品：不用裝備的用 `addKeyItem()` 放進 `key_items[]`；要能裝備的用 `addKeyItem({ category: 'equipment' })`，放在 `inventory.items` 並帶 `key_item: true`（`key_items[]` 裡的不能裝）；還留在 `inventory.items` 的舊資料標 `key_item: true`。`indestructible: true` 只表示沒有耐久（和 `systems/stats/stats.schema.json` 一致），不會擋販售或用掉，所以舊劇情道具如果只標了 `indestructible`，要另外補標記。一般的販售、丟棄保護只看 `key_items[]` 和 `key_item: true`；`hasKeyItem`、`addKeyItem`、`removeKeyItem` 在過渡期另外把**沒有 `key_item` 欄位、也沒有 `category`** 的同 ID 舊資料當成劇情物品候選（相容例外）。已經分類或標了 `key_item: false` 的是一般物品。所以舊劇情道具如果要補 `category`，要同時補 `key_item: true`；ID 可能和一般物品撞名的，遷移時也要先補上。
 - 舊裝備沒有 `category` 就裝不上（`equip` 回 `false`）。要先依樓層自己的物品表認出是裝備，才補 `category: 'equipment'`；不能靠名稱或耐久猜，認不出來就原樣保留並提示玩家。做法見下方「舊裝備補分類」。
-- 遷移前建議先讓玩家匯出一份備份。`exportFile()` 匯出的是共用存檔，不包含本層自己的舊鍵，也不包含還留在 `sao_save_state`、沒有匯入的進度；共用存檔是空的時回 `empty`，照常往下搬就好。舊鍵保留不刪，就是本層舊進度的備份。
+- 搬移前建議先讓玩家備份。正式主檔已有內容時，`exportFile()` 匯出主檔，不會再合併舊鍵。主檔空白而 `sao_save_state` 有內容時，匯出舊鍵原文，結果帶 `source: 'legacy'`。請檢查 `restorable`。兩者都沒有內容才回 `empty`。如果瀏覽器拒絕讀取共用舊鍵，請先停下來重試。本層另外保存的舊鍵不包含在匯出檔裡，請保留原文。
 
 `floorNNN_world` 裡的欄位名稱只是建議，由層主自己決定。
 
@@ -50,17 +50,20 @@ export async function moveOldSave(save, askPlayer) {
     const twice = oldPaid && now.quest_paid === true;        // 新進度也領過（本層發獎時寫的）：同一份只算一次
     const col = int(old.col - 5000 - (twice ? QUEST.col : 0)); // 5000 是本層試玩的起始金額，這裡只搬多賺的
     if (!w.addCol(col) || !w.addExp(int(old.exp))) throw new Error('Col or EXP limit');
-    w.addCrystals('healing', int(old.potions));
+    if (!w.addCrystals('healing', int(old.potions))) throw new Error('healing crystal limit');
     if (old.bossCleared) w.clearBoss();
     w.setWorld({
       ...now, quest_step: Math.max(now.quest_step ?? 0, int(old.questStep)), hp: now.hp ?? int(old.hp),
       quest_paid: oldPaid || now.quest_paid === true,
     });
   };
-  const r = await save.patch((w) => w.once('old-save', move));
-  if (r.value !== 'restarted') return r;                     // 'ran' 這次搬了，'already' 以前搬過
-  const yes = await askPlayer();                             // 要在 patch 外面問；不要的話用空函式記下來，之後不再問
-  return save.patch((w) => w.once('old-save', yes ? move : () => {}, { afterRestart: true }));
+  let r = await save.patch((w) => w.once('old-save', move));
+  while (r.value === 'restarted') {                          // 'ran' 這次搬了，'already' 以前搬過，都不用問
+    const asked = r.doc.save_meta.restarted_at;              // 玩家回答的是這一份進度；等待時存檔被換掉，就會再問一次
+    const yes = await askPlayer();                           // 要在 patch 外面問；不要的話用空函式記下來，之後不再問
+    r = await save.patch((w) => w.once('old-save', yes ? move : () => {}, { afterRestart: asked }));
+  }
+  return r;
 }
 ```
 
@@ -75,11 +78,13 @@ export async function moveOldSave(save, askPlayer) {
   ```
 
   內容壞掉的鍵（讀得到，但解析不了）和讀不到不同：`readKey` 回 `null`，只略過那一個，其他照搬，原文留在舊鍵裡。
+- 第一次帶入共用金額前，先讓其他分頁完成存檔並關閉。已開啟的第 15 層若讀到的是空白主檔或佔位角色，之後的第一次儲存可能寫回舊金額。若需要支援同時遊玩，接入前還要處理這種舊畫面寫回，並以兩個分頁驗證搬移後的 Col、EXP 和領獎紀錄一致。
 - 搬完後舊鍵不要刪，也不要再寫，留著當備份。位置、設定這類要留在本地的東西，另外用一個新的鍵存。
 - `int()` 會把負數、小數和缺少的值變成 `0` 或整數。`-1` 有意義的步驟、要判斷有沒有歸零的 HP，請用原始的值。
 - 旗標用數字 `1` 表示完成的樓層，搬的時候寫成 `true`；別層是用 `getFlag(…) === true` 讀的。
 - 只重來本層時，在同一個 `patch` 裡用 `w.setWorld({ quest_paid: w.world()?.quest_paid === true })` 清掉本層狀態（只留下領獎紀錄，否則同一份獎勵能再領一次）、清掉本層的旗標，再寫 `w.enterFloor({ scene: null, safePoint: null })`；少了最後這個，下次載入會從舊的安全點開始。物品、Col、等級和通關紀錄是全站共用的，不會跟著清掉。搬過的舊進度不會再搬回來；還沒搬的（玩家選了「先不帶入」），下次載入仍會搬。
 - **玩家重新開始過，就要先問。** 玩家在任何一層用 `replace(null)` 全部重新開始後，還沒搬過的樓層會得到 `'restarted'`，不會自動把舊進度搬回來。模組分不出舊鍵裡的進度是重新開始之前還是之後玩的，所以由樓層問玩家。搬過的樓層仍是 `'already'`。
+- **玩家的回答只適用於當時那份進度。** 等待回答時，另一個分頁可能又重新開始或匯入存檔。`afterRestart` 要帶詢問當時的 `restarted_at`，選「不要」時也一樣；對不上就不執行、不留紀錄，再回 `'restarted'`，照範例重問一次。
 - 匯入檔案時以檔案裡的紀錄為準：匯入「搬移前」的備份會再搬一次，匯入「搬移後」的不會。
 - `once` 只給搬舊進度用。「第一次進來送禮物」這類事情請用本層旗標，否則玩家重新開始後拿不到。
 - **同一份獎勵不要給兩次。** 玩家可能選了「先不帶入」，在共用存檔重做同一個任務，下次載入才搬舊存檔。範例用 `quest_paid` 處理這件事：兩邊都領過時，扣掉重複的那一份；只有舊存檔領過時照常給。本層每一個只能領一次的獎勵（任務的 Col、EXP、物品）都要有自己的領獎紀錄，發獎時先看有沒有領過，並在同一個 `patch` 裡寫下來：
@@ -101,7 +106,7 @@ export async function moveOldSave(save, askPlayer) {
     ['flag_f027_vigil_bell_ringer_caught', 'flag_f027_vigil_bell_watch_kept'],
     ['flag_f027_letter_delivered', 'flag_f027_letter_sealed'],
   ];
-  const decided = CHOICES.filter((group) => group.some((k) => flags[k] === true)).flat();
+  const decided = CHOICES.filter((group) => group.some((k) => flags[k] === true || flags[k] === 1)).flat();
   // 旗標迴圈的 if 多加一個條件：!decided.includes(k)
   ```
 
@@ -258,7 +263,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 
 | 鍵 | 內容 | 對應 |
 |---|---|---|
-| `floor027-save-v1` | 改版前的手動存檔：位置、計量、旗標、分支、劇情步驟、經驗、Col、Boss HP | 本層已經改用本模組：`floor027_world` 還不存在時會讀這個鍵，把旗標、分支、劇情步驟和主要計量帶進來，經驗、Col、HP 等沒有帶。這段沒有用 `w.once`，所以玩家全部重新開始後會再帶入一次；讀取丟出例外時會當成沒有舊存檔，之後存過檔就不再帶入。要改用 `w.once` 時：`flag_f027_*` 四個旗標寫入 `world_flags`（舊存檔裡是數字 `1`，要寫成 `true`），兩兩二選一，寫法見上方「二選一的結果不要合併」；`flags` 裡的 `breath`、`corridor`、`heat`、`survey` 和分支、劇情步驟 → `floor027_world`；`col`、`exp` → `player.*`（要不要加總由層主決定；要加的話，兩條支線的獎勵各只能領一次：`bellStep` 到 3 給 2800 Col、14500 EXP，`letterStep` 到 3 給 4200 Col、17500 EXP）；Boss HP 歸零 → `clearBoss()`（用原始的 `bossHp <= 0` 判斷，沒有這個值不算；`bellStep` 的 `-1` 是還沒接，照原值搬）；談判分支選定後不能改，也是選過的保留新的；位置和計量留在本地 |
+| `floor027-save-v1` | 改版前的手動存檔：位置、計量、旗標、分支、劇情步驟、經驗、Col、Boss HP | 本層已經改用本模組：`floor027_world` 還不存在時會讀這個鍵，把旗標、分支、劇情步驟和主要計量帶進來，經驗、Col 和玩家 HP 沒有帶入。Boss HP、結局狀態與舊 X 座標另有保留。這段沒有用 `w.once`，所以在共用存檔全部重新開始後，只要舊鍵仍可用，就可能再帶入一次。舊鍵讀取拋錯時會當成沒有舊存檔，之後存過檔就不再帶入。要改用 `w.once` 時：`flag_f027_*` 四個旗標寫入 `world_flags`（舊存檔裡是數字 `1`，要寫成 `true`），兩兩二選一，寫法見上方「二選一的結果不要合併」；`flags` 裡的 `breath`、`corridor`、`heat`、`survey` 和分支、劇情步驟 → `floor027_world`；`col`、`exp` → `player.*`（要不要加總由層主決定；要加的話，兩條支線的獎勵各只能領一次：`bellStep` 到 3 給 2800 Col、14500 EXP，`letterStep` 到 3 給 4200 Col、17500 EXP）；Boss HP 歸零 → `clearBoss()`（用原始的 `bossHp <= 0` 判斷，沒有這個值不算；`bellStep` 的 `-1` 是還沒接，照原值搬）；談判分支選定後不能改，也是選過的保留新的；位置和計量留在本地 |
 
 ## 第 28 層
 
