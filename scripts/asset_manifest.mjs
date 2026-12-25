@@ -23,9 +23,9 @@ import { parseArgs } from 'node:util';
 import { ASSET_BASE_URL, manifestProblems, mirrorUrl, rateLimitSeconds } from '../docs/shared/assets/assets.js';
 
 export const NAME = 'asset-manifest.json';
-const describe = data => ({ bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') });
+export const describe = data => ({ bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') });
 const digest = path => describe(readFileSync(path));
-const matches = (a, b) => a.bytes === b.bytes && a.sha256 === b.sha256;
+export const matches = (a, b) => a.bytes === b.bytes && a.sha256 === b.sha256;
 const eachFile = async (manifest, parallel, run) => {
   const queue = Object.entries(manifest.files);
   await Promise.all(Array.from({ length: parallel }, async () => { while (queue.length) await run(...queue.shift()); }));
@@ -146,25 +146,31 @@ export async function fetchFiles(folder, mirrors = ASSET_BASE_URL, fetch = globa
   return result;
 }
 
-export function addFiles(folder, paths, { revision, license, author, note, replace = false }) {
+// 算出加入檔案後的清單並檢查，不寫入。已登記的檔案可以不給作者與授權，沿用原本的。
+export function mergeFiles(folder, paths, { revision, license, author, note, replace = false }) {
   const target = join(folder, NAME);
   const manifest = existsSync(target) ? JSON.parse(readFileSync(target, 'utf8'))
     : { schema_version: 1, prefix: prefixOf(folder), files: {} };
   const digests = new Map(paths.map(path => [path, digest(join(folder, path))]));
   const taken = replace ? [] : paths.flatMap(path => {
     const old = Object.hasOwn(manifest.files, path) ? manifest.files[path] : null;
-    const changes = !old ? [] : [['作者', old.author, author], ['授權', old.license, license]].filter(([, from, to]) => from !== to);
+    const changes = !old ? [] : [['作者', old.author, author], ['授權', old.license, license]].filter(([, from, to]) => to && from !== to);
     return changes.length ? `${path}：已登記，${changes.map(([name, from, to]) => `${name} ${from} → ${to}`).join('，')}` : [];
   });
   if (taken.length) {
     throw new Error(`${taken.join('\n')}\n如果是另一個素材，請換一個能區分的名字；如果確定要更改同一個素材的作者或授權，請加 --replace`);
   }
-  for (const path of paths) manifest.files[path] = { ...manifest.files[path], revision, ...digests.get(path), license, author, ...(note && { note }) };
+  for (const path of paths) manifest.files[path] = { ...manifest.files[path], revision, ...digests.get(path), ...(license && { license }), ...(author && { author }), ...(note && { note }) };
   manifest.files = Object.fromEntries(Object.entries(manifest.files).sort(([a], [b]) => (a < b ? -1 : 1)));
   const problems = manifestProblems(manifest);
   if (!problems.length) problems.push(...prefixProblem(manifest, folder), ...nameProblems(manifest));
   if (problems.length) throw new Error(problems.join('\n'));
-  writeFileSync(target, `${JSON.stringify(manifest, null, 2)}\n`);
+  return manifest;
+}
+
+export function addFiles(folder, paths, options) {
+  const manifest = mergeFiles(folder, paths, options);
+  writeFileSync(join(folder, NAME), `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
 }
 
