@@ -41,6 +41,15 @@ jobs:
             python scripts/validate_skills.py
           fi
 
+      - name: Check ES module import/export links (warnings only, never blocks)
+        run: |
+          {
+            echo '### ES module import/export links (--warn)'
+            echo '```'
+            python scripts/check_import_exports.py --warn
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
