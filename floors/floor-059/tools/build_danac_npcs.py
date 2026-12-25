@@ -153,37 +153,150 @@ def yoke(f, color, wide=.135, deep=.12, lift=.016):
             f.rect(90, 70, cloth(color)), smooth=6, rim=.006)
 
 
-def tousled(f, look, low=(-6, -10, -32), fringe=(), wild=1.0, seed=3, hang=.0, lift=.012, part=10, counts=(11, 10, 8), wide=.0200, tufts=4):
-    """Hair in three layers like shingles, each lock ending in a point that stands a little off the head.
-    low: degrees below the eyes where the lowest layer ends beside the face, behind the ear and at the nape. hang: metres it
-    falls on from there. fringe: (degrees to the side, degrees up, width)."""
-    b, dice, n = f.body, np.random.default_rng(seed), 0
-    hair_base(f, look, .010, knot=b.skull_at(180, 76, 0))
-    rect = hair_rect(f, look["hair"])
 
-    def lock(path, w, thick, **kw):
-        nonlocal n
-        n += 1
-        f.lock(path, w, thick, rect, ((n % 3) / 3, (n % 3 + 1) / 3, 0, 1), **kw)
-    for layer, (count, share, off) in enumerate(zip(counts, (1, .62, .26), (0, .006, .011))):
+def windblown(f, look, part=-24, seed=4):
+    """Hair that lives in the wind: parted at one side, a long fringe swept across the brow, sides combed back over the ears
+    and a ragged back whose points lift off the neck. Broad locks that overlap, so no gaps stand in a row."""
+    dice, (at, lock) = np.random.default_rng(seed), locks(f, look, (170, 70))
+    # Back, from the nape up like shingles. Each lock drifts to one side, all with the wind.
+    for low, top, off, count, w in ((-43, 30, .008, 9, .0215), (-24, 48, .015, 9, .0230), (-4, 64, .020, 8, .0240), (18, 80, .024, 7, .0240)):
+        for i in range(count):
+            a = 96 + 168 * (i + .5) / count + dice.uniform(-4, 4)
+            end, drift, flick = low + dice.uniform(-6, 5), 10 + dice.uniform(-6, 8), dice.uniform(.004, .016)
+            lock([at(a - 4, top, off * .6), at(a, top - (top - end) * .30, off + .004), at(a + drift * .4, top - (top - end) * .65, off + .005), at(a + drift, end, off * .7 + flick)], w)
+    # Sides, combed back over the top of the ear.
+    for s in (1, -1):
+        for first, up, last, low, off, w in ((52, 40, 84, -14, .008, .0170), (60, 46, 98, -8, .011, .0195), (50, 54, 88, 4, .016, .0205), (66, 60, 112, 2, .018, .0215), (54, 68, 100, 20, .022, .0220)):
+            j = dice.uniform(-3, 3, 2)
+            lock([at(s * first, up + 14, off * .7), at(s * (first + 6), up - 4, off + .005), at(s * (first + (last - first) * .55), (up + low) / 2 + 4, off + .006), at(s * (last + j[0]), low + j[1], off * .6 + .009)], w)
+        # Pointed locks in front of the ear, and two that lie over its upper edge.
+        for a0, a1, end, w in ((54, 62, -13, .0125), (62, 70, -20, .0135), (68, 77, -12, .0120)):
+            lock([at(s * a0, 40, .014), at(s * (a0 + 5), 20, .017), at(s * a1, 2, .013), at(s * (a1 + 2), end, .005)], w, .0075)
+        for a0, a1, end in ((64, 88, -3), (74, 102, -9)):
+            lock([at(s * a0, 44, .020), at(s * (a0 + 9), 26, .025), at(s * (a1 - 5), 10, .027), at(s * a1, end, .026)], .0170, .0085)
+    # Over the crown, from the parting to the far side and back.
+    for to, lift in ((62, .023), (88, .025), (116, .026), (146, .026)):
+        lock([at(part, 60, .012), at(part + 6, 78, .022), at(to, 74, lift + .003), at(to + 4, 50, lift), at(to + 10, 30, lift - .004)], .0240)
+    for to in (-66, -96, -128):
+        lock([at(part, 62, .012), at(part - 12, 76, .020), at(to, 66, .024), at(to - 8, 42, .020), at(to - 12, 24, .018)], .0225)
+    # The long side of the fringe: one sweep over the brow, each lock lying on the next.
+    for k, (root, mid, high, to, up, w) in enumerate(((66, 38, 38, 60, -6, .0170), (64, 28, 38, 50, 0, .0185), (62, 18, 37, 39, 5, .0190), (60, 8, 36, 27, 9, .0185), (58, -3, 35, 13, 11, .0170), (56, -12, 34, -1, 15, .0145))):
+        lock([at(part, root, .012), at(part + (mid - part) * .45, (root + high) / 2 + 7, .027 - .001 * k), at(mid, high, .027 - .0015 * k), at(mid + (to - mid) * .62, high + (up - high) * .62, .021 - .001 * k), at(to, up, .008)], w, .0095, 13)
+    # The short side falls the other way.
+    for root, mid, high, to, up, w in ((62, -40, 42, -57, -4, .0165), (58, -34, 38, -47, 6, .0165), (55, -28, 36, -36, 13, .0140)):
+        lock([at(part - 1, root, .012), at(part + (mid - part) * .5, (root + high) / 2 + 4, .023), at(mid, high, .022), at(to, up, .008)], w, .0090)
+    # What the wind has pulled loose.
+    lock([at(part, 58, .020), at(-8, 40, .030), at(8, 22, .024), at(13, 2, .011)], .0060, .0045, 11, THIN)
+    for a, up, w in ((168, 62, .0150), (138, 56, .0160), (-166, 48, .0155), (112, 46, .0150), (-136, 52, .0145), (176, 30, .0155), (146, 24, .0150), (-150, 20, .0150)):
+        lock([at(a - 6, up + 16, .016), at(a, up, .029), at(a + 9, up - 13, .034), at(a + 19, up - 22, .039)], w, .0080)
+    for a, end in ((128, -40), (144, -49), (160, -52), (176, -54), (-168, -52), (-152, -48), (-134, -40)):
+        lock([at(a - 5, -8, .012), at(a, -24, .015), at(a + 4, end + 10, .012), at(a + 9, end, .014)], .0140, .0075)
+
+
+FULL = ([0, .18, .62, .86, 1], [.45, 1, 1, .58, .04])  # a lock that stays broad and comes to a point late
+THIN = ([0, .3, .7, 1], [.5, 1, .7, .04])
+ROOT = ([0, .16, .60, .85, 1], [.06, .75, 1, .62, .04])  # for hair whose roots show: it grows out of the skin in a point
+
+
+def locks(f, look, knot, lift=.011):
+    """The layer close to the skull, and a function that lays one lock over it."""
+    hair_base(f, look, lift, knot=f.body.skull_at(*knot, 0))
+    rect, n = hair_rect(f, look["hair"]), [0]
+
+    def lock(path, w, thick=.0095, rows=10, sizes=FULL):
+        n[0] += 1
+        k = n[0] % 3
+        f.lock(path, w, thick, rect, (k / 3, (k + 1) / 3, 0, 1), rows=rows, sizes=sizes)
+    return f.body.skull_at, lock
+
+
+def combed_back(f, look, seed=8):
+    """Short stiff hair pushed back from the brow by hand, close at the sides, with one lock that has come loose."""
+    at, lock = locks(f, look, (180, 40), .008)
+    dice = np.random.default_rng(seed)
+    behind = lambda a: 180 - a if a >= 0 else -180 - a  # noqa: E731
+    for low, top, off, count, w in ((-33, 24, .004, 10, .0185), (-16, 42, .008, 10, .0195), (4, 58, .012, 9, .0205)):
+        for i in range(count):
+            a = 92 + 176 * (i + .5) / count + dice.uniform(-3, 3)
+            end, drift = low + dice.uniform(-4, 4), dice.uniform(-7, 7)
+            lock([at(a, top, off), at(a, top * .7 + end * .3, off + .004), at(a + drift * .5, top * .3 + end * .7, off + .004), at(a + drift, end, off * .6 + .005)], w, .0080)
+    # The sides, from the temple back over the ear. Fine at the edge, so the hairline is ragged rather than cut in blocks.
+    for s in (1, -1):
+        for a0, u0, a1, u1, off, w in ((56, 15, 88, 1, .008, .0140), (55, 24, 96, 8, .009, .0145),
+                                       (51, 31, 100, 15, .011, .0155), (50, 38, 106, 23, .013, .0165), (46, 44, 110, 32, .015, .0175), (44, 51, 116, 41, .017, .0185), (38, 57, 122, 50, .018, .0190)):
+            j = dice.uniform(-3, 3)
+            lock([at(s * a0, u0, .001), at(s * (a0 * .75 + a1 * .25), u0 * .75 + u1 * .25 + 2, off), at(s * (a0 * .4 + a1 * .6), u0 * .4 + u1 * .6 + 3, off + .003), at(s * a1, u1 + 2, off + .002), at(s * (a1 + 14), u1 - 7 + j, off * .8 + .002)], w, .0075, 11, ROOT)
+        # Sideburns grow down, not back, and close up the temple.
+        for a0, a1, up, end, w in ((58, 63, 24, -6, .0110), (64, 69, 22, -17, .0120), (70, 75, 20, -22, .0120), (75, 81, 20, -10, .0110)):
+            lock([at(s * a0, up, .005), at(s * (a0 + 2), up - 10, .008), at(s * (a1 - 1), (up + end) / 2 - 3, .007), at(s * a1, end, .002)], w, .0060, 9)
+    # From the brow over the crown, in straight lines from front to back, each row starting behind the last and lying on it.
+    for row, (up, high) in enumerate(((39, .012), (49, .016), (61, .020))):
+        for a in np.linspace(-46, 46, 9 - row % 2):
+            j = dice.uniform(-4, 4, 2)
+            back = behind(a * 1.1 + j[0])
+            top = 84 - abs(a) * .42
+            lock([at(a, up, .001), at(a, up + 8, high), at(a * 1.12, max(top, up + 9), high + .003), at(back, top, high + .002), at(back, top * .5 + 22, high), at(back, 28 + j[1], .013)], .0185, .0085, 12, ROOT)
+    # One lock has come loose, and a thinner one with it.
+    lock([at(20, 54, .014), at(19, 46, .024), at(14, 33, .019), at(7, 17, .006)], .0125, .0065, 11)
+    lock([at(25, 52, .014), at(25, 44, .021), at(23, 34, .015), at(18, 24, .005)], .0080, .0055, 10)
+
+
+def goggle_hair(f, look, seed=11):
+    """Dry fair hair that a strap has pressed flat for years: smooth above it, sticking out in all directions below."""
+    at, lock = locks(f, look, (176, 74))
+    dice = np.random.default_rng(seed)
+    for low, top, off, count, w in ((-48, 14, .008, 10, .0180), (-34, 18, .013, 10, .0190), (-18, 20, .017, 9, .0190)):
+        for i in range(count):
+            a = 94 + 172 * (i + .5) / count + dice.uniform(-5, 5)
+            end, drift, flick = low + dice.uniform(-7, 7), dice.uniform(-15, 15), dice.uniform(.006, .022)
+            lock([at(a, top + 14, off * .8), at(a, top - 4, off + .002), at(a + drift * .4, top * .35 + end * .65, off + .005), at(a + drift, end, off * .5 + flick)], w, .0085)
+    # Over the crown to every side, ending under the strap.
+    for ring_, (start, end, lift, count, w) in enumerate(((70, 6, .015, 15, .0225), (80, 24, .020, 11, .0225))):
+        for i in range(count):
+            a = -180 + 360 * (i + .5 * ring_) / count + dice.uniform(-6, 6)
+            if abs(a) < 48:
+                continue
+            j = dice.uniform(-6, 6)
+            lock([at(a - 12, 86 if ring_ else 80, .010), at(a - 6, start - 8, lift), at(a, (start + end) / 2, lift + .001), at(a + j, end, .015)], w, .0085)
+    for a in np.linspace(-44, 44, 7):
+        lock([at(170, 80, .010), at(a * 1.2, 80, .018), at(a, 60, .020), at(a, 42, .018), at(a, 30, .013)], .0200, .0085)
+    # The sides: over the ear, and before it.
+    for s in (1, -1):
+        for a0, a1, end, off, w in ((56, 63, -16, .013, .0125), (62, 72, -24, .014, .0135), (68, 82, -10, .020, .0150), (76, 98, -4, .026, .0165), (84, 112, -14, .024, .0160)):
+            j = dice.uniform(-4, 4)
+            lock([at(s * a0, 36, .016), at(s * (a0 + 3), 20, off + .003), at(s * (a1 - 4), 6, off + .003), at(s * (a1 + j), end, off * .7 + .004)], w, .0080)
+    # What is left of a fringe comes out below the goggles in bunches that lean on one another.
+    for a0, a1, end, w, lift in ((-2, 20, 9, .0170, .021), (12, 32, 4, .0165, .019), (24, 45, 7, .0160, .020), (38, 54, -5, .0145, .018), (10, 7, 15, .0125, .024),
+                                 (-10, -23, 5, .0170, .021), (-24, -36, 10, .0160, .019), (-34, -47, 0, .0160, .020), (-42, -56, -8, .0140, .018)):
+        lock([at(a0, 46, .012), at(a0 * .8 + a1 * .2, 33, lift), at(a0 * .35 + a1 * .65, 21, lift + .001), at(a1, end, .009)], w, .0085)
+    lock([at(4, 30, .022), at(-1, 20, .026), at(-8, 8, .020), at(-10, -2, .012)], .0055, .0042, 9, THIN)
+
+
+def smooth_bob(f, look, part=20, long=.092, seed=14):
+    """A short bob, cut in one line that falls towards the chin and turns in, with a full fringe swept from a side parting."""
+    at, lock = locks(f, look, (178, 80))
+    b, dice, down = f.body, np.random.default_rng(seed), -Z
+    for count, first, off, drop, w in ((12, 66, .012, 1.0, .0215), (11, 60, .020, .90, .0230), (8, 70, .026, .62, .0235)):
         for s in (1, -1):
             for i in range(count):
-                at = 48 + 10 * layer + (178 - 48 - 10 * layer) * (i + .5 * (layer % 2)) / (count - .5) + dice.uniform(-3, 3) * wild
-                end = 58 + (np.interp(at, [48, 95, 178], low) - 58) * share + dice.uniform(-6, 6) * wild
-                lean, flick = dice.uniform(-10, 10) * wild, (.004 + .013 * dice.uniform(0, 1) * wild) * (1 if hang == 0 or layer else .2)
-                last = b.skull_at(s * (at + lean), end, lift * .55 + off + flick) - Z * hang * (layer == 0)
-                path = [b.skull_at(s * at, 84, .006 + off * .7), b.skull_at(s * at, 62, lift + off), b.skull_at(s * (at + lean * .2), 62 + (end - 62) * .45, lift + off + .004),
-                        b.skull_at(s * (at + lean * .6), 62 + (end - 62) * .78, lift + off + .002)]
-                if hang and layer == 0:
-                    path.append(b.skull_at(s * (at + lean), end, lift + .004) - Z * hang * .35)
-                lock(path + [last], wide * (1 - .06 * layer), .0092, rows=9, root=.35, tip=.05)
-    for k, (to, up, w) in enumerate(fringe):
-        lock([b.skull_at(part * .4, 80, .010), b.skull_at(part + (to - part) * .40, 58, lift + .010 + .003 * (k % 2)), b.skull_at(part + (to - part) * .85, (58 + up) / 2, lift + .012), b.skull_at(to + 4 * np.sign(to - part), up, .009)],
-             w, .0078, rows=10, root=.4, tip=.04)
-    for k in range(tufts):
-        a = -70 + 140 * k / max(tufts - 1, 1) + dice.uniform(-12, 12)
-        root = b.skull_at(180 + a * .3, 74, .010)
-        lock([root, b.skull_at(a, 82, lift + .008), b.skull_at(a, 62, lift + .009), b.skull_at(a * 1.1, 46, lift + .010 + .004 * wild)], .0150, .0085, rows=8, root=.3, tip=.03)
+                a = first + (180 - first) * (i + .5 * (count % 2)) / (count - .5)
+                j = dice.uniform(-1, 1, 2)
+                ear = at(s * a, 10, off + .003)
+                away = unit((ear - b.heart) * [1, 1, 0])
+                fall = long * drop * (1.12 - .30 * (a - first) / (180 - first)) * (1 + .05 * j[0])
+                lock([at(s * a, 82, .008 + off * .5), at(s * a, 60, .008 + off * .8), at(s * a, 34, .006 + off), ear, ear + down * fall * .55 + away * .005, ear + down * fall - away * (.014 - .006 * j[1])], w, .0095, 11)
+    for to, lift in ((-70, .024), (-115, .026), (-150, .026), (75, .024), (120, .026)):
+        lock([at(part, 62, .014), at(part + (4 if to > 0 else -8), 78, .022), at(to, 72, lift + .002), at(to, 48, lift)], .0240)
+    # Beside the face: longest in front.
+    for s in (1, -1):
+        for a, fall, w, off in ((50, .116, .0120, .015), (57, .128, .0145, .017), (65, .120, .0155, .020)):
+            ear = at(s * a, 6, off)
+            away = unit((ear - b.heart) * [1, 1, 0])
+            lock([at(s * a * .8, 70, .020), at(s * a * .96, 40, .021), ear, ear + down * fall * .55 + away * .004, ear + down * fall - away * .010 - X * s * .004], w, .0085, 12)
+    for k, (root, mid, high, to, up, w) in enumerate(((66, -42, 36, -55, -3, .0165), (65, -32, 36, -45, 3, .0180), (63, -20, 35, -33, 6, .0190), (61, -8, 34, -20, 8, .0190), (59, 3, 33, -7, 9, .0180), (57, 12, 33, 6, 12, .0155))):
+        lock([at(part, root, .013), at(part + (mid - part) * .45, (root + high) / 2 + 7, .028 - .001 * k), at(mid, high, .028 - .0015 * k), at(mid + (to - mid) * .6, high + (up - high) * .6, .022 - .001 * k), at(to, up, .010)], w, .0092, 12)
+    for root, mid, high, to, up, w in ((63, 40, 40, 54, -3, .0165), (59, 34, 37, 43, 6, .0170), (55, 27, 35, 31, 12, .0150)):
+        lock([at(part + 1, root, .013), at(part + (mid - part) * .5, (root + high) / 2 + 4, .024), at(mid, high, .023), at(to, up, .010)], w, .0088)
 
 
 def draw_on_face(f, marks):
@@ -661,7 +774,7 @@ def bib(f, over, color, strap):
 # ---------- the five ----------
 
 def dress_andy(f, look):
-    tousled(f, look, (-2, -8, -34), ((46, 6, .0120), (34, 12, .0135), (22, 19, .0110), (6, 9, .0150), (-8, 14, .0125), (-22, 7, .0150), (-37, 4, .0125)), wild=1.0, seed=5, part=14)
+    windblown(f, look)
     grey, coat = "3E444C", "5F7274"
     shirt(f, "D9D4C4", look["bare"]["neck"], collar=False)
     trousers(f, "4A4640", .30, .75)
@@ -708,7 +821,7 @@ def dress_helga(f, look):
 
 def dress_klaus(f, look):
     draw_on_face(f, tired)
-    tousled(f, look, (6, 0, -24), ((44, 18, .0130), (31, 25, .0135), (17, 22, .0140), (2, 26, .0135), (-13, 21, .0140), (-28, 23, .0135), (-42, 14, .0125)), wild=.6, seed=8, lift=.007, part=-20, wide=.0180, tufts=3)
+    combed_back(f, look)
     steel, trim, pad = "77838E", "4E5863", "4A4038"
     shirt(f, "6A5E50", look["bare"]["neck"], collar=False)
     trousers(f, "3E3A38", .30, .75)
@@ -735,7 +848,7 @@ def dress_klaus(f, look):
 
 
 def dress_soren(f, look):
-    tousled(f, look, (-8, -20, -44), ((50, 2, .0110), (38, 8, .0130), (25, 14, .0115), (10, 6, .0145), (-6, 13, .0115), (-20, 5, .0140), (-36, 0, .0125)), wild=1.25, seed=11, part=24, hang=.010, lift=.013)
+    goggle_hair(f, look)
     coat = "6E6650"
     shirt(f, "D5CDB8", look["bare"]["neck"], collar=False)
     trousers(f, "3F464C", .28, .80)
@@ -755,7 +868,7 @@ def dress_soren(f, look):
 
 
 def dress_talia(f, look):
-    tousled(f, look, (-24, -34, -44), ((50, -14, .0130), (42, 0, .0125), (30, 9, .0135), (15, 5, .0150), (1, 7, .0140), (-13, 4, .0150), (-27, 6, .0135), (-41, -2, .0130), (-50, -16, .0130)), wild=.65, seed=14, part=18, hang=.026, lift=.015, wide=.0225, tufts=3)
+    smooth_bob(f, look)
     hide = "7A4E32"
     blouse = shirt(f, "C9C2B4", look["bare"]["neck"], collar=False)
     legs = trousers(f, "474C58", .28, .90)
