@@ -235,8 +235,8 @@ music_triggers:
   - {boss: nerius, track: "audio/04-withered-root-hall.ogg", bpm: [128, 140], key: "G minor", intensity: [0.70, 1.0], stinger: "毒霧蓄力 1.5 s 全曲淡出"}
 
 tech_art:
-  renderer: "Three.js r187 WebGL2（walk.html 漫遊原型仍為 r170）"
-  demo: "docs/demos/floor-003/（四段主線、三個可接任務、四個區域；另有 walk.html 漫遊原型：霧回流、銅鈴／消音鈴、南緣霧瀑）"
+  renderer: "Three.js r187 WebGL2"
+  demo: "docs/demos/floor-003/（四段主線、三個可接任務、四個區域；自由漫遊用 ?skip=1&stage=5&travel=all）"
   budgets: {draw_calls_max: 120, target_fps: 60, instanced_trees: 900}
   style: "日系半寫實電影級 3D、PBR；Albedo 禁純黑/純白；霧色 #C9D2CC"
   save_flags: [flag_f003_elfwar_side_dark, flag_f003_elfwar_side_forest, flag_f003_kizmel_survived, flag_f003_dark_camp_access, flag_f003_guild_founded, flag_f003_nest_raced_als, flag_f003_nest_shared_with_als, flag_f003_mist_bells_hung, flag_f003_mist_bells_muffled, flag_f003_owen_son_map_found, flag_f003_lift_counterweight_built, flag_f003_lift_shift_taken]

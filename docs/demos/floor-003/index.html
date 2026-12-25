@@ -36,8 +36,10 @@
   #prompt.on, #toast.on { opacity:1; }
   #toast { right:max(12px,env(safe-area-inset-right)); bottom:calc(max(12px,env(safe-area-inset-bottom)) + 92px); padding:5px 10px; font-size:12px; opacity:0; transition:opacity .3s; z-index:6; }
   #arrowWrap { position:fixed; left:0; top:0; pointer-events:none; transform:translate(-50%,-50%); display:none; text-align:center; z-index:5; }
-  #arrow { width:0; height:0; margin:0 auto; border-left:11px solid transparent; border-right:11px solid transparent; border-bottom:20px solid var(--gold); filter:drop-shadow(0 0 6px rgba(217,194,127,.8)); }
-  #arrowd { font-size:11px; color:var(--gold); margin-top:2px; text-shadow:0 1px 3px #000; }
+  #arrow { position:relative; width:38px; height:38px; margin:0 auto; border-radius:50%; background:#11171de0; border:2px solid var(--gold); box-sizing:border-box; }
+  #arrow::before { content:""; position:absolute; left:50%; top:46%; width:0; height:0; margin:-9px 0 0 -8px; border-left:8px solid transparent; border-right:8px solid transparent; border-bottom:15px solid #ffd982; }
+  #arrowd { display:inline-block; font:700 12px/18px var(--ui,system-ui); color:#ffe3a3; margin-top:3px; padding:0 8px; border-radius:9px; background:#11171dd9; }
+  #arrowWrap.faint { opacity:.72; } #arrowWrap.faint #arrow { border-style:dashed; }
   #lock { position:fixed; left:0; top:0; pointer-events:none; width:22px; height:22px; margin:-11px 0 0 -11px; border:2px solid #ff6a5a; transform:rotate(45deg); box-shadow:0 0 10px rgba(255,90,70,.8); display:none; z-index:5; }
   #lock::after { content:""; position:absolute; inset:5px; border:1px solid #ffd0c8; }
   #aggro { position:fixed; left:0; top:0; pointer-events:none; display:none; transform:translate(-50%,-100%); color:#ff6a5a; font-size:15px; text-shadow:0 0 6px #000; z-index:5; }
@@ -67,6 +69,8 @@
   .settle b { color:var(--gold); }
   .memorial { list-style:none; padding:0; margin:6px 0; font-size:15px; letter-spacing:.08em; }
   .memorial li { border-bottom:1px solid var(--line); padding:4px 0; }
+  .f3-note { margin-top:14px; padding-top:12px; border-top:1px solid #7dd3fc99; display:grid; gap:5px; justify-items:center; text-align:center; font:500 12px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; color:#475569; }
+  .f3-note b { color:#0f172a; font-size:13px; } .f3-note button { margin-top:5px; width:100%; min-height:42px; font:700 14px/1.2 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; color:#0369a1; background:#fff; border:2px solid #0284c7; cursor:pointer; }
   #credit { position:fixed; left:max(12px,env(safe-area-inset-left)); bottom:max(12px,env(safe-area-inset-bottom)); font-size:11px; opacity:.6; z-index:7; }
   #credit a { color:var(--cyan); }
   @media (hover:hover) and (pointer:fine) { }
@@ -563,29 +567,36 @@
   @media (any-pointer:coarse) and (orientation:landscape) and (max-height:560px) {
     #skill-bar { bottom:calc(max(20px,env(safe-area-inset-bottom)) + 22px) !important; right:calc(max(12px,env(safe-area-inset-right)) + 172px) !important; }
     #topbtns { bottom:auto !important; top:max(10px,env(safe-area-inset-top)); left:calc(max(16px,env(safe-area-inset-left)) + var(--hudw) + 14px) !important; transform:none; gap:6px; } #topbtns button { width:38px; height:32px; }
-    #hud-layer .player-hp-readout, #hud-layer .player-hp-readout * { white-space:nowrap; flex-shrink:0; } :root { --hudw:clamp(230px,calc(100vw - 427px - env(safe-area-inset-left)),320px); } #hud-layer .player-hud { width:var(--hudw); } #obj { max-width:max(200px,calc(100vw - var(--hudw) - 226px - env(safe-area-inset-left) - env(safe-area-inset-right))); } #mini { width:100px !important; height:100px !important; } #prompt { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 124px) !important; max-width:60vw; left:40%; }
+    #hud-layer .player-hp-readout, #hud-layer .player-hp-readout * { white-space:nowrap; flex-shrink:0; } :root { --hudw:clamp(214px,calc(100vw - 466px - env(safe-area-inset-left)),320px); } #hud-layer .player-hud { width:var(--hudw); } #obj { max-width:max(200px,calc(100vw - var(--hudw) - 262px - env(safe-area-inset-left) - env(safe-area-inset-right))); } #mini { width:100px !important; height:100px !important; } #prompt { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 124px) !important; max-width:60vw; left:40%; }
   }
+  @media (any-pointer:coarse) { #credit { display:none; } } /* 手機上會和「觀測塔」連結疊在一起；規格連結與自由漫遊改放在選單的設定頁 */
   /* 手機：畫面每幀都在動，背景模糊與濾鏡會讓瀏覽器每幀重算一次。改用較實的底色，外觀相近 */
   @media (any-pointer:coarse) {
     .glass, #hud-layer .sao-hp-nameplate, #hud-layer .sao-bar-shell, .modal-backdrop, .modal-card, #sao-seo-backlink { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
-    .glass { background:rgba(17,20,24,.82); } #hud-layer .sao-hp-nameplate { background:linear-gradient(135deg,#33424fe0,#1b2732d9); } #hud-layer .player-hud, .crystal-gem.on, #arrow { filter:none; } #grain { display:none; }
+    .glass { background:rgba(17,20,24,.82); } #hud-layer .sao-hp-nameplate { background:linear-gradient(135deg,#33424fe0,#1b2732d9); } #hud-layer .player-hud, .crystal-gem.on { filter:none; } #grain { display:none; }
   }
   /* 手機：功能鈕改成圖示（文字留給朗讀軟體），省下的寬度讓給目標框；提示移到上緣，不再被右側按鍵蓋住 */
   @media (any-pointer:coarse) {
     #topbtns button { padding:0; position:relative; } #topbtns button:not(#b-lang) { font-size:0; }
     #topbtns button:not(#b-lang)::before { content:""; position:absolute; inset:0; margin:auto; width:19px; height:19px; background:currentColor; -webkit-mask:var(--i) center/contain no-repeat; mask:var(--i) center/contain no-repeat; }
-    #b-pause { --i:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='3.4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M8%205v14M16%205v14'/%3E%3C/svg%3E"); }
+    #b-pause { --i:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='2.4'%20stroke-linecap='round'%3E%3Cpath%20d='M4%207h16M4%2012h16M4%2017h16'/%3E%3C/svg%3E"); } #topbtns button#b-pause { width:auto; padding:0 10px 0 31px; } #topbtns button#b-pause:not(#b-lang)::before { right:auto; left:9px; width:17px; height:17px; } #b-pause::after { content:attr(data-t); font-size:12px; font-weight:600; }
     #b-mute { --i:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.9'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%209h4l5-4v14l-5-4H3ZM16%209a4%204%200%200%201%200%206M18.6%206.4a8%208%200%200%201%200%2011.2'/%3E%3C/svg%3E"); } #b-mute[data-off=true] { --i:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.9'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%209h4l5-4v14l-5-4H3ZM16%209l6%206m-6%200%206-6'/%3E%3C/svg%3E"); opacity:.72; }
     #b-view { --i:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.9'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%2011a4%204%200%201%200%200-8%204%204%200%200%200%200%208ZM4%2021c0-4.2%203.6-7%208-7s8%202.8%208%207'/%3E%3C/svg%3E"); } #b-view[data-v=tp] { --i:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.9'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M2%2012s4-7%2010-7%2010%207%2010%207-4%207-10%207S2%2012%202%2012ZM12%2015a3%203%200%201%200%200-6%203%203%200%200%200%200%206Z'/%3E%3C/svg%3E"); }
     #toast { bottom:auto !important; right:auto !important; left:50% !important; top:calc(max(10px,env(safe-area-inset-top)) + 46px) !important; transform:translateX(-50%); max-width:60vw; text-align:center; }
   }
+  /* 手機直向：小地圖在左、目標框在右，功能鈕收進右上角。中間到技能列之間留空看路；打 Boss 時整排往下讓出血條 */
   @media (any-pointer:coarse) and (orientation:portrait) {
-    #toast { top:calc(max(12px,env(safe-area-inset-top)) + 96px) !important; left:12px !important; transform:none; max-width:52vw; text-align:left; }
-    #topbtns { gap:6px; } #topbtns button { width:42px; height:38px; }
+    :root { --t:max(12px,env(safe-area-inset-top)); --ot:92px; } :root:has(#boss:not([hidden])) { --ot:176px; }
+    #topbtns { bottom:auto; left:auto; transform:none; top:calc(var(--t) + 2px); right:max(12px,env(safe-area-inset-right)); display:grid; grid-template-columns:repeat(2,40px); gap:6px; } #topbtns button { width:40px; height:35px; } #topbtns button#b-pause { grid-column:1 / 3; width:86px; } #b-lang { display:none; }
+    #obj { top:calc(var(--t) + var(--ot)) !important; max-width:58vw !important; } #mini { left:max(12px,env(safe-area-inset-left)); right:auto !important; top:calc(var(--t) + var(--ot)) !important; width:112px !important; height:112px !important; }
+    #toast { top:calc(var(--t) + var(--ot) + 122px) !important; left:12px !important; transform:none; max-width:calc(100vw - 24px); text-align:left; } #prompt { bottom:calc(max(20px,env(safe-area-inset-bottom)) + 332px) !important; }
     .touch-actions:not([hidden]) { bottom:calc(max(20px,env(safe-area-inset-bottom)) + 24px); } #skill-bar { bottom:calc(max(20px,env(safe-area-inset-bottom)) + 260px) !important; } /* 最下排不壓到「觀測塔」連結 */
   }
+  @media (any-pointer:coarse) and (max-height:340px), (any-pointer:coarse) and (max-width:340px) { #obj small, #obj .side { display:none; } #obj { padding:5px 10px; } } /* 四吋小螢幕：目標框只留一行，細節看日誌 */
+  @media (any-pointer:coarse) and (orientation:portrait) and (max-width:340px) { #topbtns { grid-template-columns:repeat(2,36px); gap:4px; } #topbtns button { width:36px; } #topbtns button#b-pause { width:76px; padding-left:27px; } #mini { width:96px !important; height:96px !important; } #toast { top:calc(var(--t) + var(--ot) + 102px) !important; max-width:114px; } }
+  @media (any-pointer:coarse) and (orientation:landscape) and (max-width:640px) { #obj { top:calc(max(10px,env(safe-area-inset-top)) + 40px) !important; max-width:200px !important; } #mini { left:max(12px,env(safe-area-inset-left)); right:auto !important; top:112px !important; width:84px !important; height:84px !important; } } /* 四吋橫向：目標框移到功能鈕下方，小地圖靠左，不壓到右側按鍵 */
   .fps-meter[data-position=f003] { left:max(12px,env(safe-area-inset-left)); transform:none; top:calc(max(10px,env(safe-area-inset-top)) + 98px); bottom:auto; font-size:12px; }
-  @media (orientation:portrait) { .fps-meter[data-position=f003] { top:calc(max(12px,env(safe-area-inset-top)) + 136px); } }
+  @media (orientation:portrait) { .fps-meter[data-position=f003] { top:auto; bottom:calc(max(20px,env(safe-area-inset-bottom)) + 24px); } }
   /* 亮霧前的小字：加深陰影與左上角的柔和暗底，狀態列在晨光裡也讀得到 */
   #hud-layer .player-subrow, #hud-layer .player-hp-readout { text-shadow:0 1px 2px #000d,0 0 6px #000a,0 0 14px #0007; }
   #hud-layer .player-hud::before { content:""; position:absolute; z-index:-1; inset:-22px -70px -26px -34px; background:radial-gradient(ellipse at 34% 42%,#0b1210a6,#0b121057 46%,transparent 72%); pointer-events:none; }
@@ -1011,7 +1022,7 @@
 </div>
 <div id="topbtns"><button type="button" id="b-pause" data-i18n="btn.pause">暫停</button><button type="button" id="b-mute">音效 開</button><button type="button" id="b-view">第三人稱</button><button type="button" id="b-lang" data-i18n="btn.lang">EN</button></div>
 <div id="stick"><i></i></div>
-<div id="credit">SAO 100 Floors・<a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-003" target="_blank" rel="noopener">Floor 003 spec</a>・<a href="./walk.html" data-i18n="end.walk">自由漫遊模式</a></div>
+<div id="credit">SAO 100 Floors・<a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-003" target="_blank" rel="noopener">Floor 003 spec</a>・<a href="./?skip=1&amp;stage=5&amp;travel=all" data-i18n="end.walk">自由漫遊</a></div>
 
 <div class="overlay" id="intro"><div class="card glass">
   <h1 data-i18n="intro.title">FLOOR 003｜迷霧森林</h1>
@@ -1084,7 +1095,7 @@
   <div class="reward-strip"><div><strong id="end-title-name">稱號</strong><span data-i18n="end.sub">第 3 層守層戰果 · 已登錄攻略記錄</span></div><div class="rank-letter" id="vic-rank">S</div></div>
   <dl class="stats-grid"><div class="stat-box"><dt>CLEAR TIME</dt><dd id="vic-time">00:00</dd></div><div class="stat-box"><dt>PERFECT PARRY</dt><dd id="vic-parries">0</dd></div><div class="stat-box"><dt>SWITCH COUNT</dt><dd id="vic-switches">0</dd></div></dl>
   <details class="settle modal-desc"><summary data-i18n="end.detail">攻略記錄明細</summary><div id="endbody"></div></details>
-  <div class="modal-footer"><button type="button" class="btn-brass" id="b-again" data-i18n="end.again">再玩一次</button><button type="button" class="btn-brass" id="b-stay" data-i18n="end.stay">留在第 3 層</button><button type="button" class="btn-ivory" id="b-walk" data-i18n="end.walk">自由漫遊模式</button></div>
+  <div class="modal-footer"><button type="button" class="btn-brass" id="b-again" data-i18n="end.again">再玩一次</button><button type="button" class="btn-ivory" id="b-stay" data-i18n="end.stay">留在第 3 層</button></div>
 </div></div>
 
 <script type="module">
@@ -1096,6 +1107,12 @@
   }
   const params = new URLSearchParams(location.search);
   const opts = { quality: params.get('q') || null, weather: params.get('weather') || null };
+  // 登入畫面補一段說明：這是角色扮演，不用帳號密碼（共用模組 S01 沒有改動）
+  const loginNote = () => {
+    const box = document.querySelector('.sao-ls-login'); if (!box || box.querySelector('.f3-note')) return; const zh = (navigator.language || 'zh').toLowerCase().startsWith('zh'), n = document.createElement('div'); n.className = 'f3-note';
+    n.innerHTML = zh ? '<b>這是角色扮演畫面，不是真的登入</b><span>ID 隨意取；密碼只是裝飾，不會送出任何資料</span><button type="button">免登入，直接開始 ▸</button>' : '<b>Role-play screen, not a real login</b><span>Pick any ID. The password is decoration; nothing is sent.</span><button type="button">Play without signing in ▸</button>';
+    n.querySelector('button').addEventListener('click', () => document.querySelector('.sao-ls-skip')?.click()); box.append(n);
+  };
   let skipPref = false; try { skipPref = !!JSON.parse(localStorage.getItem('sao100.f003.prefs') || '{}').skip; } catch { }
   if (params.has('skip') || skipPref) {
     startGame({ playerId: params.get('id') || 'GUEST', autostart: params.get('stage') || null, ...opts });
@@ -1104,7 +1121,7 @@
     const go = (id) => { if (!started) { started = true; startGame({ playerId: id || 'GUEST', ...opts }); } };
     import('../../shared/link-start-login.js').then(({ launchLinkStartLogin }) => {
       let savedId = ''; try { savedId = localStorage.getItem('sao_player_id') || ''; } catch { } // 沒登入過的玩家預填 GUEST，不用原著角色名
-      launchLinkStartLogin({ playerId: savedId || 'GUEST', floorNumber: 3, floorTitle: '迷霧森林與巨樹之城茲姆福特', floorSubtitle: 'FLOOR 003 // ZUMFUT & THE FOREST OF WAVERING MISTS', allowCustomId: true, onComplete: ({ playerId } = {}) => go(playerId) });
+      launchLinkStartLogin({ playerId: savedId || 'GUEST', floorNumber: 3, floorTitle: '迷霧森林與巨樹之城茲姆福特', floorSubtitle: 'FLOOR 003 // ZUMFUT & THE FOREST OF WAVERING MISTS', allowCustomId: true, onComplete: ({ playerId } = {}) => go(playerId) }); loginNote();
     }).catch(() => go('GUEST'));
   }
 </script>

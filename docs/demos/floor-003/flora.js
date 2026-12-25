@@ -294,3 +294,38 @@ export function lowIndex(geo, cells = 46) {
   const ix = geo.index, n = ix ? ix.count : p.count, out = [], at = (i) => rep[ix ? ix.getX(i) : i], dup = new Set(); for (let i = 0; i < n; i += 3) { const a = at(i), c = at(i + 1), d = at(i + 2); if (a === c || c === d || a === d) continue; const lo = Math.min(a, c, d), hi = Math.max(a, c, d), q = lo + (a + c + d - lo - hi) * 131072 + hi * 17179869184; if (dup.has(q)) continue; dup.add(q); out.push(a, c, d); }
   return new THREE.BufferAttribute(p.count > 65535 ? new Uint32Array(out) : new Uint16Array(out), 1);
 }
+
+// 霧裡的微光：發光菌類的光暈，直立一張、貼地一張。吃的霧只有實物的一半，隔著霧仍看得到下一叢在哪
+export function glowCards(parent, list, { color = [0.34, 1.3, 1.08], size = 2.4, disc = 3.6 } = {}) { // list：[x, z, 大小]
+  const n = list.length, g = new THREE.InstancedBufferGeometry(), p = new THREE.PlaneGeometry(1, 1), a = new Float32Array(n * 8); g.index = p.index; g.setAttribute('position', p.attributes.position); g.setAttribute('uv', p.attributes.uv);
+  list.forEach(([x, z, k = 1], i) => { a.set([x, z, k, 0], i * 8); a.set([x, z, k, 1], i * 8 + 4); }); g.setAttribute('aAt', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n * 2;
+  const uGlow = { value: new THREE.Vector3(...color) }, uGlowS = { value: new THREE.Vector2(size, disc) };
+  const m = patchMat(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false }), 'f3glow', [(sh) => { Object.assign(sh.uniforms, { uGlow, uGlowS });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aAt; uniform vec2 uGlowS; varying vec4 vGl;').replace('#include <begin_vertex>', `
+      vec2 gf = cameraPosition.xz - modelMatrix[ 3 ].xz - aAt.xy; gf /= max( length( gf ), 0.01 ); vec2 gs = position.xy * aAt.z; vGl = vec4( uv * 2.0 - 1.0, aAt.w, fract( aAt.x * 0.37 + aAt.y * 0.11 ) );
+      vec3 transformed = aAt.w > 0.5 ? vec3( aAt.x + gs.x * uGlowS.y, 0.07, aAt.y - gs.y * uGlowS.y ) : vec3( aAt.x + gf.y * gs.x * uGlowS.x, 0.45 * aAt.z + gs.y * uGlowS.x, aAt.y - gf.x * gs.x * uGlowS.x );`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uGlow; varying vec4 vGl;').replace('#include <map_fragment>', `
+      float gd = dot( vGl.xy, vGl.xy ), ge = exp( - gd * 3.4 ) * ( 1.0 - smoothstep( 0.55, 1.0, gd ) ); diffuseColor = vec4( uGlow * ge * ( vGl.z > 0.5 ? 0.42 : 0.74 ) * ( 0.84 + 0.16 * sin( uClock * 1.1 + vGl.w * 6.283 ) ), 1.0 );`).replace('#include <fog_fragment>', `
+      #ifdef USE_FOG
+        float gdi = distance( vFogWorld, cameraPosition ), gfd = gdi * fogDensity * 0.42; gl_FragColor.rgb *= exp( - gfd * gfd ) * mix( 0.42, 1.0, smoothstep( 3.0, 15.0, gdi ) ); // 近處收斂，看得清菇的形狀
+      #endif`); }]);
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = 5; parent.add(o); return o;
+}
+
+// 揮劍劈開的霧：霧團從身前往外翻，約一秒散掉。平時不畫
+export function mistBurst(parent, count = 11) {
+  const g = new THREE.InstancedBufferGeometry(), p = new THREE.PlaneGeometry(1, 1), r = rng(97), a = new Float32Array(count * 4); g.index = p.index; g.setAttribute('position', p.attributes.position); g.setAttribute('uv', p.attributes.uv);
+  for (let i = 0; i < count; i++) a.set([(i + 0.5) / count * 2 - 1, r(), r(), r()], i * 4); g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = count;
+  const uBurst = { value: new THREE.Vector4(0, 0, 0, 1) };
+  const m = patchMat(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), 'f3burst', [(sh) => { sh.uniforms.uBurst = uBurst;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSeed; uniform vec4 uBurst; varying vec4 vBu;').replace('#include <begin_vertex>', `
+      float bt = uBurst.w, be = 1.0 - ( 1.0 - bt ) * ( 1.0 - bt ), ba = uBurst.z + aSeed.x * 1.35, br = mix( 1.9, 6.4 + 2.6 * aSeed.w, be ); vec2 bd = vec2( sin( ba ), cos( ba ) );
+      vec3 bc = vec3( uBurst.x + bd.x * br, 0.35 + aSeed.y * 1.5 + be * 0.7, uBurst.y + bd.y * br ); vec2 bf = cameraPosition.xz - modelMatrix[ 3 ].xz - bc.xz; bf /= max( length( bf ), 0.01 );
+      float bs = mix( 1.0, 3.6, be ) * ( 0.8 + 0.5 * aSeed.z ), bw = aSeed.z * 6.283 + be * 1.6, bq = cos( bw ), bz = sin( bw ); vec2 bp = vec2( position.x * bq - position.y * bz, position.x * bz + position.y * bq ) * bs; vBu = vec4( uv, aSeed.z, bt );
+      vec3 transformed = bc + vec3( bf.y * bp.x, bp.y * 0.72, - bf.x * bp.x );`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vBu;').replace('#include <fog_fragment>', `
+      vec2 bu = vBu.xy * 2.0 - 1.0; float bn = texture2D( uNoise, vBu.xy * 0.42 + vBu.z * 5.1 + vBu.w * 0.06 ).r, bl = smoothstep( 1.0, 0.1, length( bu ) + ( 0.5 - bn ) * 0.75 );
+      gl_FragColor = vec4( f3FogCol( normalize( vFogWorld - cameraPosition ) ) * 1.1, bl * 0.62 * smoothstep( 0.0, 0.10, vBu.w ) * ( 1.0 - vBu.w ) * ( 1.0 - vBu.w * 0.4 ) );`); }]);
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = 6; o.visible = false; parent.add(o);
+  return { mesh: o, fire(x, z, yaw) { uBurst.value.set(x, z, yaw, 0); o.visible = true; }, update(dt) { if (!o.visible) return; uBurst.value.w += dt / 1.15; if (uBurst.value.w >= 1) { uBurst.value.w = 1; o.visible = false; } } };
+}

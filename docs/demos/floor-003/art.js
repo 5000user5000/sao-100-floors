@@ -483,7 +483,7 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
     lastCull = { x: px, z: pz, r: R, t: now };
     const NEAR = Math.min(R, perf ? 42 : 64);
     C.near.forEach(c => c.update(px, pz, 0, NEAR)); C.leaf.update(px, pz, 0, NEAR); C.imp.update(px, pz, NEAR, R);
-    C.vine.update(px, pz, 0, Math.min(R, 45)); C.rock.update(px, pz, 0, Math.min(R, perf ? 60 : 90)); C.contact?.update(px, pz, 0, Math.min(R, perf ? 40 : 60)); townG.visible = pz < R + 4; campG.visible = pz > CLEARING.z - 34 - R; for (const S of bellSets) S.g.visible = Math.abs(S.z - pz) < R + 8; culls++;
+    C.vine.update(px, pz, 0, Math.min(R, 45)); C.rock.update(px, pz, 0, Math.min(R, perf ? 60 : 90)); C.fungi.update(px, pz, 0, Math.min(R, 70)); trailGlow.visible = pz > -60; C.contact?.update(px, pz, 0, Math.min(R, perf ? 40 : 60)); townG.visible = pz < R + 4; campG.visible = pz > CLEARING.z - 34 - R; for (const S of bellSets) S.g.visible = Math.abs(S.z - pz) < R + 8; culls++;
   }
   let culls = 0;
   // 浮塵、螢火、落葉、地霧與雨：都由頂點著色器推動
@@ -492,6 +492,12 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
   const flies = FL.motes(forest, { count: perf ? 60 : 120, size: 44, tall: 3.4, px: 0.3, color: [0.9, 1.7, 0.5], kind: 'fly', seed: 87 });
   const falling = FL.motes(forest, { count: perf ? 90 : 200, size: 34, tall: 15, px: 0.17, kind: 'leaf', fall: 0.75, seed: 63 });
   const rain = FL.rainLines(forest, { count: perf ? 420 : 900 });
+  // 小徑兩側的發光菌類（environment.yaml 的林地微光）：霧裡總看得到下一叢，順著走就不會迷路
+  const trail = []; for (let z = 6, s = 1; z < 376; z += 15, s = -s) trail.push([pathX(z) + s * (2.7 + 0.45 * Math.sin(z * 1.7)), z, 0.9 + 0.25 * Math.sin(z * 0.9)]);
+  { const b = new Batch(); for (let i = 0; i < 7; i++) { const a = i * 2.4, r = i ? 0.09 + 0.05 * i : 0, h = 0.24 + 0.3 * ((i * 0.618 + 0.55) % 1), R = 0.07 + 0.09 * ((i * 0.377 + 0.6) % 1), x = Math.cos(a) * r, z = Math.sin(a) * r, cap = new THREE.SphereGeometry(R, 9, 4, 0, 6.2832, 0, 1.5);
+      b.add(new THREE.CylinderGeometry(0.014, 0.024, h, 5, 1, true), new THREE.Color(0.13, 0.34, 0.31), TR(x, h / 2, z)); cap.scale(1, 0.66, 1); b.add(cap, new THREE.Color(0.16, 0.92, 0.78), TR(x, h - 0.01, z)); }
+    C.fungi = new Culled(forest, b.geometry(), M.glow, trail.map(([x, z, k], i) => at(V(x, 0, z), i * 1.9, k * 1.15)), { receive: false }); }
+  const trailGlow = FL.glowCards(forest, trail, perf ? {} : { color: [0.19, 0.74, 0.62] }), burst = FL.mistBurst(forest, perf ? 9 : 14);
   const birdGeo = new THREE.BufferGeometry(); birdGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.25, -0.6, 0.1, -0.1, 0, 0, -0.1, 0, 0, 0.25, 0.6, 0.1, -0.1, 0, 0, -0.1], 3)); birdGeo.computeVertexNormals();
   const birds = new THREE.InstancedMesh(birdGeo, new THREE.MeshBasicMaterial({ color: 0x2a2a28, side: THREE.DoubleSide }), 14); birds.frustumCulled = false; birds.matrixAutoUpdate = false; forest.add(birds);
   seed = perf ? 2088580221 : 2009183493;
@@ -518,7 +524,7 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
   function setDetail(k) { detail = k; plants[0].setDensity(k); plants[1].setDensity(Math.min(1, 0.4 + k * 0.6)); mist.setCount(Math.min(1, 0.35 + k * 0.65)); }
   const reach = (vis) => Math.max(48, Math.min(260, vis * 1.8 + 8)); // 超過這個距離，霧已經把東西完全蓋掉
   function update(dt, now, player, vis, camera) {
-    uTime.value = now; sky.position.set(player.x, 0, player.z); eye.copy(player); FL.uPlayer.value.copy(player); if (camera) { camera.getWorldDirection(fw); fw.y = 0; fw.normalize(); eye.set(camera.position.x, 0, camera.position.z); }
+    burst.update(dt); uTime.value = now; sky.position.set(player.x, 0, player.z); eye.copy(player); FL.uPlayer.value.copy(player); if (camera) { camera.getWorldDirection(fw); fw.y = 0; fw.normalize(); eye.set(camera.position.x, 0, camera.position.z); }
     cull(player.x, player.z, reach(vis), now);
     for (const [i, k] of [[0, 0.30], [1, 0.27]]) { const S = plants[i].uRing.value.z; plants[i].center(eye.x + fw.x * S * k, eye.z + fw.z * S * k); }
     mist.set(eye.x + fw.x * 14, eye.z + fw.z * 14, Math.min(0.62, Math.max(0.10, 0.62 - (vis - 15) * 0.0052))); dust.set(eye.x + fw.x * 9, eye.z + fw.z * 9, 1); falling.set(eye.x + fw.x * 10, eye.z + fw.z * 10); flies.set(eye.x + fw.x * 14, eye.z + fw.z * 14, Math.min(1, Math.max(0, (90 - vis) / 40)));
@@ -526,7 +532,7 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
     birds.visible = player.z < 40;
     if (birds.visible) { for (let i = 0; i < 14; i++) { const a = now * 0.18 + i * 0.45, r = 34 + (i % 4) * 6, y = 78 + Math.sin(now * 0.7 + i) * 3; m4.compose(V(Math.cos(a) * r, y, -125 + Math.sin(a) * r * 0.7), q.setFromEuler(new THREE.Euler(0, -a, Math.sin(now * 9 + i) * 0.5)), sc); birds.setMatrixAt(i, m4); } birds.instanceMatrix.needsUpdate = true; }
   }
-  return { baobabs, gate, bells, spirit, portal, spiritLight, update, setWeather, weather, M, finish, bakeFar, setDetail, contact, get detail() { return detail; }, get culls() { return culls; }, recull() { lastCull.x = 1e9; }, reach, townG, sets: C, plants, mist, shafts };
+  return { baobabs, gate, bells, spirit, portal, spiritLight, burst, update, setWeather, weather, M, finish, bakeFar, setDetail, contact, get detail() { return detail; }, get culls() { return culls; }, recull() { lastCull.x = 1e9; }, reach, townG, sets: C, plants, mist, shafts };
 }
 
 // ================================================================== SKINNED CHARACTERS (one draw call each)

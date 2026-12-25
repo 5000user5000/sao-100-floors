@@ -205,7 +205,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
 
   // ------------------------------------------------------------------ state
   const G = { stage: 0, playing: false, paused: false, ended: false, time: 0, now: 0, hitstop: 0, bellType: 'bronze', mode: 'explorer', faction: null, ally: null, elf: null, mate: null, torch: false, lastBell: 2, wall: 0, foeKnight: null, duel: null,
-    stirredAt: -999, stirAt: new THREE.Vector2(), vis: CFG.vis.zumfut, visMul: 1, weather: 'canopy_dappled', dmgTaken: 0, potionsUsed: 0, crystalsUsed: 0, deaths: 0, switches: 0, parries: 0, hurtFlash: 0, shake: 0,
+    stirredAt: -999, openedAt: -999, burstAt: -999, stirAt: new THREE.Vector2(), vis: CFG.vis.zumfut, visMul: 1, weather: 'canopy_dappled', dmgTaken: 0, potionsUsed: 0, crystalsUsed: 0, deaths: 0, switches: 0, parries: 0, hurtFlash: 0, shake: 0,
     camYaw: Math.PI, camPitch: 0.32, camDist: 6.8, camDistCur: 6.8, camPitchCur: 0.32, hero: 0, lock: null, objective: null, objSpec: null, checkpoint: null, returnTo: 0,
     mood: '', flags: new Set(), view: 'fp', fpPitch: -0.06, skillT: 0, expo: 1, buf: null, fpsAcc: 0, fpsN: 0, fpsT: 0, hpLowT: 0, bossDefeated: false, fading: false };
   const enemies = []; let boss = null, nextId = 1;
@@ -324,11 +324,17 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     }
     for (const e of enemies) if (e.alive && e.pos.distanceTo(P.pos) < 70) dot(e.pos.x, e.pos.z, e.big ? 8 : 4, '#E0574C');
     if (G.ally && G.ally.h.g.visible) dot(G.ally.pos.x, G.ally.pos.z, 4.5, '#9BD67A');
-    if (G.objective && G.objective.zone === zone) { const [a, b] = toMini(G.objective.pos.x, G.objective.pos.z); mini.strokeStyle = '#D9C27F'; mini.lineWidth = 3; mini.beginPath(); mini.arc(clamp(a, 8, W - 8), clamp(b, 8, W - 8), 7 + Math.sin(G.now * 5) * 2, 0, 6.283); mini.stroke(); }
+    if (G.objective && G.objective.zone === zone) { const [a, b] = toMini(G.objective.pos.x, G.objective.pos.z); const dx = a - R, dy = b - R, d = Math.hypot(dx, dy), lim = R - 20; mini.strokeStyle = mini.fillStyle = '#FFD982';
+      if (d <= lim) { mini.lineWidth = 3.5; mini.beginPath(); mini.arc(a, b, 8 + Math.sin(G.now * 5) * 2, 0, 6.283); mini.stroke(); }
+      else { mini.save(); mini.translate(R + dx / d * lim, R + dy / d * lim); mini.rotate(Math.atan2(dy, dx)); const k = 1 + Math.sin(G.now * 5) * 0.12; mini.scale(k, k); mini.beginPath(); mini.moveTo(16, 0); mini.lineTo(-8, 11); mini.lineTo(-3, 0); mini.lineTo(-8, -11); mini.closePath(); mini.lineWidth = 5; mini.strokeStyle = '#10151ae6'; mini.stroke(); mini.fill(); mini.restore(); } }
+    { const [a, b] = toMini(P.pos.x, P.pos.z - 1), l = Math.hypot(a - R, b - R) || 1, near = G.objective?.zone === zone && Math.abs(angDiff(Math.atan2(b - R, a - R), Math.atan2(...toMini(G.objective.pos.x, G.objective.pos.z).reverse().map(v => v - R)))) < 0.4, nr = near ? R - 46 : R - 15, x = R + (a - R) / l * nr, y = R + (b - R) / l * nr; mini.font = '700 21px system-ui, sans-serif'; mini.textAlign = 'center'; mini.textBaseline = 'middle'; mini.lineWidth = 5; mini.strokeStyle = '#10151ae6'; mini.strokeText('N', x, y); mini.fillStyle = '#dfe9ea'; mini.fillText('N', x, y); }
     mini.restore();
     mini.save(); mini.translate(R, R); mini.rotate(-(P.yaw - G.camYaw)); mini.fillStyle = '#fff'; mini.beginPath(); mini.moveTo(0, -9); mini.lineTo(6, 6); mini.lineTo(-6, 6); mini.closePath(); mini.fill(); mini.restore();
     mini.strokeStyle = 'rgba(235,231,223,.35)'; mini.lineWidth = 2; mini.beginPath(); mini.arc(R, R, R - 2, 0, 6.283); mini.stroke();
+    const left = zone === 'forest' ? 1 - (G.now - G.stirredAt) / (CFG.regroupDelay + CFG.regroupDur) : 0; if (left > 0) { mini.strokeStyle = '#8fe6ff'; mini.lineWidth = 5; mini.beginPath(); mini.arc(R, R, R - 3, -Math.PI / 2, -Math.PI / 2 + left * 6.283); mini.stroke(); } // 外圈藍線：霧散開還剩多久
   }
+  const touchUi = matchMedia('(any-pointer:coarse)').matches;
+  let ringN = 0, ringY = 0, ringR = 0; // 手機的指引箭頭繞著畫面中央走，避開目標框、小地圖與技能列
   let VW = innerWidth, VH = innerHeight; // 視窗尺寸只在改變時讀，避免每幀強制重排
   const setText = (el, s) => { if (el._t !== s) { el._t = s; el.textContent = s; } }, show = (el, on) => { const d = on ? 'block' : 'none'; if (el._d !== d) { el._d = d; el.style.display = d; } };
   const project = (p, y = 0) => { v3.set(p.x, p.y + y, p.z).project(camera); return { x: (v3.x * 0.5 + 0.5) * VW, y: (-v3.y * 0.5 + 0.5) * VH, behind: v3.z > 1 }; };
@@ -337,11 +343,10 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     if (!o || o.zone !== zone || G.paused || G.hero > 0 || P.ride || P.deck) show(w, false);
     else {
       const dist = Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z);
-      if (o.hideFar && dist > 40) show(w, false);
-      else {
+      const faint = o.hideFar && dist > 40; {
         let { x, y, behind } = project(o.pos, 2.5); const m = 60, on = !behind && x > m && x < VW - m && y > m && y < VH - m; let ang = 0;
-        if (!on) { const cx = VW / 2, cy = VH / 2; let dx = x - cx, dy = y - cy; if (behind) { dx = -dx; dy = -dy; } ang = Math.atan2(dy, dx) + Math.PI / 2; const s = Math.min((cx - m) / Math.abs(dx || 1e-3), (cy - m) / Math.abs(dy || 1e-3)); x = cx + dx * s; y = cy + dy * s; }
-        show(w, true); w.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; $('arrow').style.transform = `rotate(${(on ? Math.PI : ang).toFixed(2)}rad)`; setText($('arrowd'), `${Math.round(dist)} m`);
+        if (!on) { const cx = VW / 2, cy = VH / 2; let dx = x - cx, dy = y - cy; if (behind) { dx = -dx; dy = -dy; } ang = Math.atan2(dy, dx) + Math.PI / 2; if (touchUi) { const l = Math.hypot(dx, dy) || 1, port = VH > VW; if (--ringN < 0) { ringN = 30; const b = (id) => $(id).getBoundingClientRect(), t = Math.max(b('obj').bottom, port ? b('mini').bottom : 0) + 28, u = b('skill-bar').top - 46; ringY = port ? (t + u) / 2 : cy; ringR = port ? clamp((u - t) / 2, 10, VH * 0.12) : VH * 0.24; } x = port ? cx + dx / l * VW * 0.36 : VW * 0.42 + dx / l * VW * 0.27; y = ringY + dy / l * ringR; } else { const s = Math.min((cx - m) / Math.abs(dx || 1e-3), (cy - m) / Math.abs(dy || 1e-3)); x = cx + dx * s; y = cy + dy * s; } }
+        show(w, true); w.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; $('arrow').style.transform = `rotate(${(on ? Math.PI : ang).toFixed(2)}rad)`; setText($('arrowd'), faint ? '? m' : `${Math.round(dist)} m`); w.classList.toggle('faint', !!faint);
       }
     }
     const L = G.lock && G.lock.alive ? G.lock : null, lk = $('lock');
@@ -425,7 +430,6 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   on('b-view', () => toggleView());
   function toggleView() { G.view = G.view === 'fp' ? 'tp' : 'fp'; FX.trailStart(); refreshDom(); toast(T(G.view === 'fp' ? 'p.viewFp' : 'p.viewTp'), 1.2); }
   on('b-again', () => location.reload());
-  on('b-walk', () => { location.href = './walk.html'; });
   document.querySelectorAll('#modepick button').forEach(b => b.addEventListener('click', () => { G.mode = b.dataset.mode; document.querySelectorAll('#modepick button').forEach(x => x.classList.toggle('sel', x === b)); }));
   on('b-start', () => { ensureAudio(); $('intro').classList.remove('on'); newRun(); });
   on('b-continue', () => { ensureAudio(); $('intro').classList.remove('on'); if (loadedSave) applySave(loadedSave); });
@@ -434,7 +438,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   $('f-import').addEventListener('change', async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const s = JSON.parse(await f.text()); if (!validSave(s)) throw new Error('schema'); await dbPut('saves', s, SAVE_KEY); togglePause(false); applySave(s); prompt(T('p.imported', { n: RANK[s.demo_f003?.stage || 1] || 1 })); } catch { prompt(T('p.importBad')); } e.target.value = ''; });
   on('b-revive', () => { $('death').classList.remove('on'); respawnAtGate(); });
   on('b-newgame', async () => { await dbDelete('saves', SAVE_KEY); location.reload(); });
-  function refreshDom() { applyDom(settings.lang); sharedText(); HUD.bossHp = undefined; town?.relang(); HUD.sw = undefined; updateBossBars(); $('b-mute').textContent = T(prefs.muted ? 'btn.soundOff' : 'btn.soundOn'); $('b-mute').dataset.off = !!prefs.muted; $('b-view').dataset.v = G.view; for (const id of ['b-pause', 'b-mute', 'b-view', 'b-lang']) $(id).title = id === 'b-view' ? T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp') : $(id).textContent; $('b-view').textContent = T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'); renderWeaponHud(); renderObjective(); if (loadedSave && $('b-continue').style.display !== 'none') $('b-continue').textContent = T('intro.continue', { n: RANK[loadedSave.demo_f003?.stage || 1] || 1 }); }
+  function refreshDom() { applyDom(settings.lang); sharedText(); HUD.bossHp = undefined; town?.relang(); HUD.sw = undefined; updateBossBars(); $('b-mute').textContent = T(prefs.muted ? 'btn.soundOff' : 'btn.soundOn'); $('b-mute').dataset.off = !!prefs.muted; $('b-pause').dataset.t = T('btn.pause'); $('b-view').dataset.v = G.view; for (const id of ['b-pause', 'b-mute', 'b-view', 'b-lang']) $(id).title = id === 'b-view' ? T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp') : $(id).textContent; $('b-view').textContent = T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'); renderWeaponHud(); renderObjective(); if (loadedSave && $('b-continue').style.display !== 'none') $('b-continue').textContent = T('intro.continue', { n: RANK[loadedSave.demo_f003?.stage || 1] || 1 }); }
   // ---- 系統選單：共用 docs/shared/aincrad-ui，頁面版型、分頁名稱、快捷鍵與選單音沿用第一層（floor-001/town-ui.js）
   const sheet = $('window');
   const TABS = { profile: ['角色', 'STATUS'], storage: ['裝備', 'EQUIPMENT'], skills: ['技能', 'SKILLS'], journal: ['日誌', 'JOURNAL'], map: ['地圖', 'MAP'], settings: ['設定', 'SYSTEM'] };
@@ -484,7 +488,8 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
           + rowB('noop', bi('女王蜘蛛巢穴', "Queen spider's nest"), town.data.nest.cleared ? bi('已攻略', 'Cleared') : town.data.nest.known ? bi('位置已標在小地圖上', 'Marked on the minimap') : bi('每天換地方，問斥候', 'It moves every day; ask the scout'), town.data.nest.cleared ? 'check' : town.data.nest.known ? 'next' : 'seal')
           + rowB('noop', bi('北部隘口', 'Northern pass'), town.data.treent ? bi('怠惰樹人已倒下', 'The Indolent Treent has fallen') : G.stage === 4 ? bi('野外 Boss 擋在窄口', 'A field boss blocks the gap') : bi('需先完成前兩段', 'Finish the first two stages'), town.data.treent ? 'check' : G.stage === 4 ? 'next' : 'seal')
           + rowB('noop', bi('枯根之廳', 'Hall of Withered Roots'), G.bossDefeated ? bi('已攻略', 'Cleared') : RANK[G.stage] >= 3 ? bi('守層 Boss', 'Floor boss') : bi('需先完成前面的關卡', 'Finish the earlier stages'), G.bossDefeated ? 'check' : RANK[G.stage] >= 3 ? 'tower' : 'seal', zone === 'hall');
-      case 'settings': return settingsPanel(prefs) + rowB('lang', T('btn.lang') === 'EN' ? 'English' : '中文', 'LANGUAGE') + rowB('view', T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'), 'V') + rowB('fps', bi('顯示 FPS', 'Show FPS'), `${prefs.fps ? bi('開', 'On') : bi('關', 'Off')}　·　${bi('左上角顯示幀率，方便回報手機順不順', 'Frame rate in the top left, for reporting how your phone runs')}`, prefs.fps ? 'check' : 'next');
+      case 'settings': return settingsPanel(prefs) + rowB('lang', T('btn.lang') === 'EN' ? 'English' : '中文', 'LANGUAGE') + rowB('view', T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'), 'V') + rowB('fps', bi('顯示 FPS', 'Show FPS'), `${prefs.fps ? bi('開', 'On') : bi('關', 'Off')}　·　${bi('左上角顯示幀率，方便回報手機順不順', 'Frame rate in the top left, for reporting how your phone runs')}`, prefs.fps ? 'check' : 'next')
+          + rowB('roam', bi('自由漫遊', 'Free roam'), bi('不接任務，直接逛樹城、森林與隘口；不寫入進度', 'Skip the quests and look around the tree city, the forest and the pass; nothing is saved'), 'map') + `<a class="row" href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-003" target="_blank" rel="noopener"><span>${bi('第 3 層規格', 'Floor 3 spec')}<small>GitHub ↗</small></span></a>`;
       case 'tools': { const i = renderer.info; return `${caption(bi('RENDER　/　效能', 'RENDER'))}<p>${bi('畫質', 'Quality')} ${tierName}${lean && tierName === 'performance' ? ` ${stepNow + 1} / ${STEPS.length}` : ''}　·　${canvas.width}×${canvas.height}　·　FPS ${G.fpsShow || '—'}${beat.cap ? bi('（裝置鎖在 30）', ' (device capped at 30)') : ''}　·　Draw Calls ${G.calls || '—'}　·　${bi('三角面', 'Triangles')} ${(G.tris || 0).toLocaleString()}　·　${bi('幾何', 'Geometries')} ${i.memory.geometries}　·　${bi('貼圖', 'Textures')} ${i.memory.textures}</p>`
           + rowB('stage-2', bi('直接前往第二段', 'Jump to stage 2'), bi('兩名騎士', 'Two Knights'), 'next') + rowB('stage-4', bi('直接前往第三段', 'Jump to stage 3'), bi('山間隘口', 'The Mountain Pass'), 'next') + rowB('nest-test', bi('女王蜘蛛巢穴', "Queen spider's nest"), bi('測試用：直接進洞', 'For testing: go straight in'), 'next') + rowB('stage-3', bi('守層挑戰', 'Floor boss'), bi('直接前往枯根之廳', 'Go straight to the Hall of Withered Roots'), 'tower'); }
       case 'help': return [
@@ -494,9 +499,10 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
         ['互動', 'Interacting', '畫面下方出現提示條時按 E：交談、採集、升降籃、路石、寶箱都用同一個鍵。手機點提示條。', 'Press E when a prompt appears at the bottom: talking, gathering, the lift, waystones and chests all use the same key. On a phone, tap the prompt.'],
         ['結晶', 'Crystals', 'F 回復結晶，用完時改喝藥水；T 解毒結晶。在霧中喊出結晶名稱會被蜘蛛聽到。', 'F uses a healing crystal, or a potion once they run out; T uses an antidote. Spiders hear you when you call out a crystal in the mist.'],
         ['呼出選單', 'Menus', 'M 開啟選單。I 開啟裝備，K 管理技能，J 查看日誌，Esc 返回。', 'M opens the menu, I equipment, K skills, J the journal, Esc goes back.'],
-        ['觸控操作', 'Touch', '左半邊拖動行走，右半邊轉向；右下角按鈕與第一層守層戰相同。', 'Drag on the left half to walk and on the right half to look; the buttons match the Floor 1 boss fight.'],
+        ['觸控操作', 'Touch', '左半邊拖動行走，推遠一點會跑；右半邊拖動轉視角。右下角的按鈕與第一層守層戰相同：連斬、劍技、彈反、翻滾、換手、鎖定、回復、解毒。圓圖示是三個技能。提示條出現時點它就能交談或採集。', 'Drag on the left half to walk (push further to run) and on the right half to look. The buttons match the Floor 1 boss fight: combo, sword skill, parry, dodge, Switch, lock-on, heal and antidote. The round icons are your three skills. When a prompt appears, tap it to talk or gather.'],
+        ['找路', 'Finding your way', '畫面上的金色箭頭和小地圖的箭頭都指向目標，數字是距離；小地圖的 N 是北方，外圈藍線是霧散開還剩多久。霧裡揮劍可以把霧劈開，小徑兩旁有發光的菌類帶路。', 'The gold arrow on screen and on the minimap points to your goal, with the distance beside it. N marks north, and the blue rim shows how long the mist stays open. Swing your sword to part the mist; glowing fungi line the path.'],
         ['素材來源', 'Asset credits', '草木與森林地面貼圖：第 74 層（CC BY-SA 4.0）。泥地與岩壁：第 46 層（Poly Haven，CC0）。石材、木料、天空與兩把劍：第 1 層。人物與蜘蛛：全塔共用模型的減面版。', 'Foliage and forest-floor textures: Floor 74 (CC BY-SA 4.0). Mud and cliffs: Floor 46 (Poly Haven, CC0). Stone, wood, sky and two of the swords: Floor 1. People and spiders: reduced copies of the tower-wide shared models.'],
-      ].map(([h, he, t, te]) => `<h3>${bi(h, he)}</h3><p>${bi(t, te)}</p>`).join('');
+      ].sort((x, y) => (touchUi ? (y[1] === 'Touch') - (x[1] === 'Touch') || (y[1] === 'Finding your way') - (x[1] === 'Finding your way') : 0)).map(([h, he, t, te]) => `<h3>${bi(h, he)}</h3><p>${bi(t, te)}</p>`).join('');
     }
     return '';
   }
@@ -535,6 +541,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     if (action === 'export') return exportSave(false); if (action === 'copy') return exportSave(true); if (action === 'import') return $('f-import').click();
     if (action === 'lang') { settings.lang = settings.lang === 'zh' ? 'en' : 'zh'; saveSettings(); refreshDom(); return renderMenu('settings', true); }
     if (action === 'view') { toggleView(); return renderMenu('settings', true); }
+    if (action === 'roam') { location.href = './?skip=1&stage=5&travel=all'; return; }
     if (action === 'fps') { prefs.fps = !prefs.fps; savePrefs(); meter?.dispose(); meter = fpsMeter(prefs.fps); menuChime('select'); return renderMenu('settings', true); }
     const [type, k] = action.split('-');
     if (type === 'toggle') prefs[k] = !prefs[k];
@@ -568,7 +575,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
       world_flags: flags,
       demo_f003: { stage: G.stage, bells_hung: bells.filter(b => b.hung).length, bell_type: G.bellType, faction: G.faction, mode: G.mode, ironman_dead: false, cleared, weapon: P.weapon, town: town.save() } };
   }
-  function autosave(quiet = false) { dbPut('saves', buildSave(), SAVE_KEY).then(() => { if (!quiet || !saveOk) toast(T(saveOk ? 'p.saved' : 'p.saveFail'), saveOk ? 1.2 : 2.4); }); }
+  function autosave(quiet = false) { if (autostart) return; dbPut('saves', buildSave(), SAVE_KEY).then(() => { if (!quiet || !saveOk) toast(T(saveOk ? 'p.saved' : 'p.saveFail'), saveOk ? 1.2 : 2.4); }); }
   function exportSave(copy) {
     const text = JSON.stringify(buildSave(), null, 2);
     if (copy) { navigator.clipboard?.writeText(text).then(() => prompt(T('p.copied')), () => prompt(T('p.copyFail'))); return; }
@@ -598,7 +605,9 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     if (P.hp <= 0) die();
   }
   const heal = (amount) => { P.hp = Math.min(CFG.maxHp, P.hp + amount); };
-  const stir = () => { if (zone === 'forest') { G.stirredAt = G.now; G.stirAt.set(P.pos.x, P.pos.z); } };
+  const stir = () => { // 揮劍劈開霧：霧還沒回流就再揮，只延長時間，不會先關上再打開
+    if (zone !== 'forest') return; if (G.now - G.stirredAt > CFG.regroupDelay + CFG.regroupDur) G.openedAt = G.now; G.stirredAt = G.now; G.stirAt.set(P.pos.x, P.pos.z);
+    if (G.now - G.burstAt > 0.9) { G.burstAt = G.now; FW.burst.fire(P.pos.x, P.pos.z, P.yaw); } };
   const addAggro = (e, who, amt) => { if (e && e.aggro) e.aggro[who] += amt; };
   function currentFoe() { if (boss && boss.alive && boss.state !== 'rise') return boss; return zone === 'forest' && G.foeKnight && G.foeKnight.alive ? G.foeKnight : null; }
   function damageEnemy(e, base, isSkill, who = 'player') {
@@ -814,6 +823,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
       if (hero) { placePlayer(0, -62, Math.PI); G.camYaw = 0; G.hero = 4.5; banner(T('floor.title'), T('floor.sub'), 4); setTimeout(() => { if (G.stage === 1) banner(T('s1.main'), T('s1.sub')); }, 4300); }
       else { placePlayer(0, -60, 0); banner(T('s1.main'), T('s1.sub')); }
       bells.forEach(b => { b.hung = false; b.hold = 0; b.bell.visible = false; }); spawnForestSpiders(); updateBellObjective(); G.mood = 'dawn';
+      if (touchUi && !prefs.menuTip) setTimeout(() => { if (G.stage !== 1 || !G.playing || G.paused) return; prefs.menuTip = true; savePrefs(); prompt(T('p.menuTip'), 4.5); }, 10500); // 第一次用手機玩：告訴玩家任務、地圖、操作在哪
     }
     if (n === 2) {
       if (here) { for (const e of enemies.slice()) if (e.kind === 'spider' && e.pos.distanceTo(CLEARING) < 70) { dropFoe(e); enemies.splice(enemies.indexOf(e), 1); } }
@@ -879,8 +889,8 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     setTimeout(async () => {
       G.ended = true;
       if (G.mode === 'ironman') {
-        await dbPut('memorial', { handle: String(playerId), floor: 3, stage: G.stage, at: new Date().toISOString() });
-        const s = buildSave(); s.demo_f003.ironman_dead = true; await dbPut('saves', s, SAVE_KEY);
+        if (!autostart) await dbPut('memorial', { handle: String(playerId), floor: 3, stage: G.stage, at: new Date().toISOString() });
+        const s = buildSave(); s.demo_f003.ironman_dead = true; if (!autostart) await dbPut('saves', s, SAVE_KEY);
         const names = (await dbAll('memorial')).slice(-8).reverse().map(m => `<li>${String(m.handle).replace(/[<>&"']/g, '')}<small>　F00${m.floor}・${(m.at || '').slice(0, 10)}</small></li>`).join('');
         $('dtitle').textContent = T('death.ironTitle'); $('dbody').innerHTML = `${T('death.ironman')}<h2>${T('death.memorial')}</h2><ul class="memorial">${names}</ul>`;
         $('b-revive').style.display = 'none'; $('b-newgame').style.display = '';
@@ -1142,6 +1152,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   }
 
   // ------------------------------------------------------------------ player step (input buffer, states, ribbon, decals)
+  let strayAt = -99; const warnStray = () => { if (G.now - strayAt < 6) return; strayAt = G.now; prompt(T('p.stray'), 3.2); };
   function collide(nx, nz, r = 0.45) {
     if (P.deck) { const D = P.deck, dx = nx - D.x, dz = nz - D.z, a = clamp(Math.atan2(dz, dx), D.a0, D.a1), d = clamp(Math.hypot(dx, dz), D.r0 + 0.1, D.r1 - 0.1); return [D.x + Math.cos(a) * d, D.z + Math.sin(a) * d]; } // 樹城頂層平台
     if (ZN[zone]) { const q = walkable(nx, nz, r); if (boss && boss.alive && boss.pos.y < 1.5) { const bx = q[0] - boss.pos.x, bz = q[1] - boss.pos.z, bd = Math.hypot(bx, bz), min = boss.r + r; if (bd < min && bd > 1e-3) return walkable(boss.pos.x + bx / bd * min, boss.pos.z + bz / bd * min, r); } return q; }
@@ -1155,7 +1166,9 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     const cx = Math.floor(nx / CELL), cz = Math.floor(nz / CELL);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const list = grid.get(`${cx + i},${cz + j}`); if (!list) continue; for (const c of list) { const dx = nx - c.x, dz = nz - c.z, d = Math.hypot(dx, dz), min = c.r + r; if (d < min && d > 1e-4) { nx = c.x + dx / d * min; nz = c.z + dz / d * min; } } }
     if (nz < -90 && liftRg.depth(nx, nz) < r) { if (P.pos.z >= -90.01) nz = -90; else [nx, nz] = liftRg.collide(nx, nz, r); }
-    return [clamp(nx, -330, 330), clamp(nz, -140, 410)];
+    const mid = nz < -20 ? 0 : pathX(nz), off = nx - mid; // 樹城與小徑以外約 130 m 就沒有內容了：霧會擋住去路，提醒往回走
+    if (Math.abs(off) > 130) { if (nx !== P.pos.x || nz !== P.pos.z) warnStray(); nx = mid + Math.sign(off) * 130; }
+    return [nx, clamp(nz, -140, 396)];
   }
   function moveVector() {
     let fx = 0, fz = 0;
@@ -1318,20 +1331,19 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
 
   // ------------------------------------------------------------------ environment: fog memory, wind, exposure
   function updateWorldFx(dt) {
-    let base = zone === 'nest' ? (G.torch ? CFG.vis.torch : CFG.vis.nest) : CFG.vis[zone] || CFG.vis.hall;
+    let visRate = 2.5, base = zone === 'nest' ? (G.torch ? CFG.vis.torch : CFG.vis.nest) : CFG.vis[zone] || CFG.vis.hall;
     if (zone === 'forest') {
       const z = P.pos.z; base = z < -15 ? CFG.vis.zumfut : z < 40 ? lerp(CFG.vis.edge, CFG.vis.deep, smooth(0, 40, z)) : CFG.vis.deep;
       if (G.stage === 2 && P.pos.distanceTo(CLEARING) < 30) base = lerp(base, CFG.vis.clearing, 0.7);
-      const t = G.now - G.stirredAt; const mult = t < 0.4 ? lerp(1, CFG.stirMult, t / 0.4) : t < CFG.regroupDelay ? CFG.stirMult : t < CFG.regroupDelay + CFG.regroupDur ? lerp(CFG.stirMult, 1, (t - CFG.regroupDelay) / CFG.regroupDur) : 1;
-      base *= mult * G.visMul;
+      const t = G.now - G.stirredAt, o = G.now - G.openedAt, open = clamp(o / 0.35, 0, 1) * (1 - clamp((t - CFG.regroupDelay) / CFG.regroupDur, 0, 1)), kick = o < 1.8 ? Math.sin(Math.PI * o / 1.8) * 0.7 : 0; // kick：剛劈開時多推開一點，再落回規格的倍率
+      base *= (1 + (CFG.stirMult - 1) * open + kick) * G.visMul; if (o < 1.8) visRate = 9;
       // F003 recipe — 劍氣撥霧：在揮劍處撕開半徑 8 m 的局部霧洞，20 s 後回聚
-      const hk = t < 0.35 ? t / 0.35 : t < CFG.regroupDelay ? 1 : t < CFG.regroupDelay + CFG.regroupDur ? 1 - (t - CFG.regroupDelay) / CFG.regroupDur : 0;
-      ART.fogHole.value.set(G.stirAt.x, G.stirAt.y, CFG.disperseR * (0.55 + 0.45 * Math.min(1, t / 0.35)), 0.9 * hk);
+      ART.fogHole.value.set(G.stirAt.x, G.stirAt.y, CFG.disperseR * (0.55 + 0.45 * Math.min(1, o / 0.35)), 0.9 * open);
       if (t > CFG.regroupDelay && t < CFG.regroupDelay + 0.1) prompt(T('p.regroup'), 1.6);
       const ws = lerp(0.3, 2.2, 0.5 + 0.5 * Math.sin(G.now * 0.11) * Math.sin(G.now * 0.037 + 1)); ART.uWind.value.set(Math.sin(G.now * 0.05) * 0.2, ws); // 全域風場：北風陣風
     }
     if (zone === 'forest') fogColor.lerpColors(fogTown, fogDeep, smooth(-24, 46, P.pos.z)); // 走進樹冠底下，霧色由暖灰轉成較深的青綠
-    G.vis = lerp(G.vis, base, 1 - Math.exp(-dt * 2.5)); scene.fog.density = 1.73 / G.vis * (lean && (STEPS[stepNow].direct || !phone) ? 1.35 : 1); // 直接繪製時霧在 sRGB 空間混合，加濃才會有相同的能見度
+    G.vis = lerp(G.vis, base, 1 - Math.exp(-dt * visRate)); scene.fog.density = 1.73 / G.vis * (lean && (STEPS[stepNow].direct || !phone) ? 1.35 : 1); // 直接繪製時霧在 sRGB 空間混合，加濃才會有相同的能見度
     const L = LIGHT[zone]; if (L.fog) { ART.fogHole.value.w = 0; scene.fog.color.setHex(L.fog); scene.background.setHex(L.bg); } else { scene.fog.color.copy(fogColor); scene.background.copy(fogColor); }
     G.expo = lerp(G.expo, 1, 1 - Math.exp(-dt / 0.27));
     hemi.intensity = lightBase.hemi * G.expo; sun.intensity = lightBase.sun * G.expo; scene.environmentIntensity = lightBase.env * G.expo; LOOK.uBeam.value.copy(sun.color).multiplyScalar(sun.intensity);
@@ -1428,7 +1440,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     if (G.fpsT > 3) { const fps = G.fpsN / G.fpsAcc; G.fpsShow = fps.toFixed(1); if (settings.quality === 'auto' && fps < 40 && tierName !== 'performance' && G.time > 5) { applyTier(tierName === 'ultra' ? 'high' : 'performance'); toast(T('p.autoDown', { q: T('q.' + tierName) }), 3); } G.fpsT = G.fpsAcc = G.fpsN = 0; }
     requestAnimationFrame(frame);
   }
-  addEventListener('resize', () => { idleN = 0; VW = innerWidth; VH = innerHeight; renderer.setSize(VW, VH); camera.aspect = VW / VH; camera.updateProjectionMatrix(); });
+  addEventListener('resize', () => { idleN = 0; ringN = 0; VW = innerWidth; VH = innerHeight; renderer.setSize(VW, VH); camera.aspect = VW / VH; camera.updateProjectionMatrix(); });
 
   // ------------------------------------------------------------------ boot
   const busy = () => !G.playing || G.paused || G.ended || P.dead || G.fading || sheet.open || !!G.loadoutOpen;
