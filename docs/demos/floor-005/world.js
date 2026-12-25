@@ -63,7 +63,9 @@ import {
   scaleBoxUVsToMeters,
   myceliumPatchAlphaTexture,
   createPbrTextureBank,
-} from './floor005-common.js?v=2';
+  createPointerLook,
+  createJump,
+} from './floor005-common.js?v=3';
 
 const SPEC = {
   eyeHeight: 1.62,
@@ -5656,7 +5658,16 @@ export async function startWorld() {
     if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (!isGateBlocked() && !culture.panelOpen && !dialogueOpen && saoUi) {
         e.preventDefault();
+        // Opening the menu needs a free cursor: leave pointer lock first.
+        if (!saoUi.isMenuOpen()) pointerLook.release();
         saoUi.toggleMenu();
+        return;
+      }
+    }
+    if (e.code === 'Space' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (!isCameraControlBlocked()) {
+        e.preventDefault();
+        jump.tryJump();
         return;
       }
     }
@@ -5745,6 +5756,30 @@ export async function startWorld() {
     return true;
   }
 
+  // Pointer Lock mouse look (desktop): tap the scene to lock, ESC releases.
+  // Drag-look below stays as the pre-lock / unsupported fallback; while
+  // locked the pointerdown drag path is bypassed.
+  const pointerLook = createPointerLook(canvas, {
+    isActive: () => !isCameraControlBlocked(),
+    hintEl: document.getElementById('plock-hint'),
+    onLook: (dx, dy) => {
+      if (dx !== 0 || dy !== 0) cameraRecenterActive = false;
+      player.yaw -= dx * 0.0042;
+      player.pitch = clamp(player.pitch - dy * 0.0032, -1.05, 1.15);
+    },
+  });
+
+  // Jump: vertical offset only; horizontal collision is unchanged, so a
+  // jump can never cross a wall or enter a building collider.
+  const jump = createJump();
+  const jumpBtnEl = document.getElementById('btn-jump');
+  if (jumpBtnEl) {
+    jumpBtnEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!isCameraControlBlocked()) jump.tryJump();
+    });
+  }
+
   function resetTouchControls() {
     movePointer = null;
     lookPointer = null;
@@ -5759,6 +5794,8 @@ export async function startWorld() {
 
   canvas.addEventListener('pointerdown', (e) => {
     if (culture.panelOpen || dialogueOpen || (saoUi && saoUi.isMenuOpen()) || isGateBlocked()) return;
+    // While pointer-locked, mouse look is driven by movementX/Y instead.
+    if (e.pointerType === 'mouse' && document.pointerLockElement === canvas) return;
     const isTouch = e.pointerType === 'touch';
     if (isTouch && e.clientX < (canvas.clientWidth || window.innerWidth) * 0.5 && movePointer === null) {
       movePointer = e.pointerId;
@@ -6383,6 +6420,7 @@ export async function startWorld() {
 
   function openCulturePanel() {
     if (!cultureModalEl || !culturePanelEl) return;
+    pointerLook.release();
     if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
     if (dialogueOpen) closeDialogue();
     keys.clear();
@@ -6854,6 +6892,7 @@ export async function startWorld() {
   }
 
   function openDialogue(npcId) {
+    pointerLook.release();
     const npc = npcs.find((n) => n.id === npcId);
     const builder = DIALOGUES[npcId];
     if (!npc || !builder || !npcDialogEl) return false;
@@ -7354,7 +7393,7 @@ export async function startWorld() {
       const prevZ = player.z;
       [player.x, player.z] = resolveCollisions(player.x + dx, player.z + dz, player.x, player.z);
       const moved = Math.hypot(player.x - prevX, player.z - prevZ);
-      if (moved > 0.0005) {
+      if (moved > 0.0005 && jump.grounded) {
         footstepDist += moved;
         const stride = running ? 2.7 : 2.0;
         if (footstepDist >= stride) {
@@ -7385,10 +7424,11 @@ export async function startWorld() {
       }
     }
 
+    jump.step(dt);
     const bobAmp = zoneKey === 'belt' ? 0.045 : 0.028;
-    const bob = mag > 0.05 ? Math.sin(elapsed * (zoneKey === 'belt' ? 7.5 : 9.2)) * bobAmp : 0;
+    const bob = mag > 0.05 && jump.grounded ? Math.sin(elapsed * (zoneKey === 'belt' ? 7.5 : 9.2)) * bobAmp : 0;
     const floorY = floorHeightAt(player.x, player.z);
-    camera.position.set(player.x, floorY + SPEC.eyeHeight + bob, player.z);
+    camera.position.set(player.x, floorY + SPEC.eyeHeight + bob + jump.y, player.z);
     camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
 
     // 2) Shared Sky update + Spatial lighting & sightline-consistent atmosphere
@@ -7636,6 +7676,11 @@ export async function startWorld() {
       syncCultureUi(true);
     },
     get zone() { return zoneAt(player.x, player.z); },
+    get pointerLocked() { return pointerLook.locked; },
+    get jumpY() { return jump.y; },
+    get jumpGrounded() { return jump.grounded; },
+    tryJump: () => jump.tryJump(),
+    releasePointerLook: () => pointerLook.release(),
     get zoneBanner() { return zoneBanner.getState(); },
     get skyReady() { return Boolean(sky); },
     get inventory() { return Object.fromEntries(inventory); },

@@ -432,6 +432,26 @@
   }
   #controls button:hover { background: rgba(92, 232, 207, 0.14); }
   #controls button.on { border-color: var(--teal); color: var(--teal); }
+  #plock-hint {
+    left: 50%; transform: translateX(-50%);
+    bottom: calc(var(--safe-bottom) + 96px);
+    padding: 7px 14px; font-size: 12.5px; color: var(--ink);
+    z-index: 17; pointer-events: none; white-space: nowrap;
+  }
+  #plock-hint[hidden] { display: none; }
+  #btn-jump { display: none; }
+  @media (pointer: coarse), (max-width: 680px) {
+    #btn-jump {
+      display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 0;
+      position: fixed; right: var(--safe-right); bottom: calc(var(--safe-bottom) + 84px);
+      width: 56px; height: 56px; border-radius: 50%; z-index: 18;
+      font: inherit; font-size: 11px; line-height: 1.15; color: var(--ink);
+      background: rgba(10, 18, 20, 0.72); border: 1px solid var(--line);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent;
+    }
+    #btn-jump:active { border-color: var(--teal); color: var(--teal); }
+  }
 
   #help {
     left: max(12px, env(safe-area-inset-left));
@@ -1244,9 +1264,13 @@
   <button type="button" id="btn-reset" aria-label="回到迷宮入口層"><span class="ico">↺</span><span class="lbl-full"> 回到迷宮入口層</span><span class="lbl-short"> 入口層</span></button>
 </div>
 
+<div id="plock-hint" class="panel" hidden>點擊畫面鎖定滑鼠視角・ESC 釋放游標</div>
+
+<button type="button" id="btn-jump" aria-label="跳躍">⤒<span>跳躍</span></button>
+
 <div id="help" class="panel">
-  WASD／方向鍵移動・Shift 加快・E 互動・拖曳滑鼠環顧<br>
-  手機：左半邊拖曳移動、右半邊拖曳轉視角<br>
+  WASD／方向鍵移動・Shift 加快・E 互動・Space 跳躍・點擊畫面鎖定滑鼠環顧（ESC 釋放）<br>
+  手機：左半邊拖曳移動、右半邊拖曳轉視角、右下跳躍鈕跳躍<br>
   循五色菌光（青→藍→紫→緋→琥珀）深入菌母之室；南側回程傳送陣可返回遺跡挖掘場。
 </div>
 
@@ -1281,7 +1305,7 @@
 </div>
 
 <script type="module">
-  import { startLabyrinth } from './labyrinth.js?v=5';
+  import { startLabyrinth } from './labyrinth.js?v=6';
   startLabyrinth();
 </script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
