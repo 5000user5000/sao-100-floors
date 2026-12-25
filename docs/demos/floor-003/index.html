@@ -35,13 +35,13 @@
   #prompt { left:50%; bottom:calc(max(16px,env(safe-area-inset-bottom)) + 160px); transform:translateX(-50%); padding:7px 14px; font-size:14px; opacity:0; transition:opacity .25s; max-width:92vw; text-align:center; z-index:6; }
   #prompt.on, #toast.on { opacity:1; }
   #toast { right:max(12px,env(safe-area-inset-right)); bottom:calc(max(12px,env(safe-area-inset-bottom)) + 92px); padding:5px 10px; font-size:12px; opacity:0; transition:opacity .3s; z-index:6; }
-  #arrowWrap { position:fixed; pointer-events:none; transform:translate(-50%,-50%); display:none; text-align:center; z-index:5; }
+  #arrowWrap { position:fixed; left:0; top:0; pointer-events:none; transform:translate(-50%,-50%); display:none; text-align:center; z-index:5; }
   #arrow { width:0; height:0; margin:0 auto; border-left:11px solid transparent; border-right:11px solid transparent; border-bottom:20px solid var(--gold); filter:drop-shadow(0 0 6px rgba(217,194,127,.8)); }
   #arrowd { font-size:11px; color:var(--gold); margin-top:2px; text-shadow:0 1px 3px #000; }
-  #lock { position:fixed; pointer-events:none; width:22px; height:22px; margin:-11px 0 0 -11px; border:2px solid #ff6a5a; transform:rotate(45deg); box-shadow:0 0 10px rgba(255,90,70,.8); display:none; z-index:5; }
+  #lock { position:fixed; left:0; top:0; pointer-events:none; width:22px; height:22px; margin:-11px 0 0 -11px; border:2px solid #ff6a5a; transform:rotate(45deg); box-shadow:0 0 10px rgba(255,90,70,.8); display:none; z-index:5; }
   #lock::after { content:""; position:absolute; inset:5px; border:1px solid #ffd0c8; }
-  #aggro { position:fixed; pointer-events:none; display:none; transform:translate(-50%,-100%); color:#ff6a5a; font-size:15px; text-shadow:0 0 6px #000; z-index:5; }
-  .dmg { position:fixed; pointer-events:none; font:700 18px system-ui; text-shadow:0 1px 4px #000; transform:translate(-50%,-50%); z-index:5; }
+  #aggro { position:fixed; left:0; top:0; pointer-events:none; display:none; transform:translate(-50%,-100%); color:#ff6a5a; font-size:15px; text-shadow:0 0 6px #000; z-index:5; }
+  .dmg { position:fixed; left:0; top:0; pointer-events:none; font:700 18px system-ui; text-shadow:0 1px 4px #000; transform:translate(-50%,-50%); z-index:5; }
   .fade { position:fixed; inset:0; background:#cfeaf2; opacity:0; transition:opacity .6s; z-index:15; pointer-events:none; }
   #stick { position:fixed; width:120px; height:120px; border-radius:50%; border:1px solid var(--line); background:rgba(18,20,24,.25); display:none; pointer-events:none; z-index:7; }
   #stick i { position:absolute; left:50%; top:50%; width:46px; height:46px; margin:-23px 0 0 -23px; border-radius:50%; background:rgba(235,231,223,.35); }
@@ -562,8 +562,33 @@
   /* 手機橫向：高度不夠，技能快捷欄移到觸控鍵左側、功能鈕移到上緣，不再蓋住目標框與小地圖 */
   @media (any-pointer:coarse) and (orientation:landscape) and (max-height:560px) {
     #skill-bar { bottom:calc(max(20px,env(safe-area-inset-bottom)) + 22px) !important; right:calc(max(12px,env(safe-area-inset-right)) + 172px) !important; }
-    #topbtns { bottom:auto !important; top:max(10px,env(safe-area-inset-top)); left:55% !important; } #mini { width:104px !important; height:104px !important; } #prompt { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 124px) !important; max-width:60vw; left:40%; }
+    #topbtns { bottom:auto !important; top:max(10px,env(safe-area-inset-top)); left:calc(max(16px,env(safe-area-inset-left)) + var(--hudw) + 14px) !important; transform:none; gap:6px; } #topbtns button { width:38px; height:32px; }
+    #hud-layer .player-hp-readout, #hud-layer .player-hp-readout * { white-space:nowrap; flex-shrink:0; } :root { --hudw:clamp(230px,calc(100vw - 427px - env(safe-area-inset-left)),320px); } #hud-layer .player-hud { width:var(--hudw); } #obj { max-width:max(200px,calc(100vw - var(--hudw) - 226px - env(safe-area-inset-left) - env(safe-area-inset-right))); } #mini { width:100px !important; height:100px !important; } #prompt { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 124px) !important; max-width:60vw; left:40%; }
   }
+  /* 手機：畫面每幀都在動，背景模糊與濾鏡會讓瀏覽器每幀重算一次。改用較實的底色，外觀相近 */
+  @media (any-pointer:coarse) {
+    .glass, #hud-layer .sao-hp-nameplate, #hud-layer .sao-bar-shell, .modal-backdrop, .modal-card, #sao-seo-backlink { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+    .glass { background:rgba(17,20,24,.82); } #hud-layer .sao-hp-nameplate { background:linear-gradient(135deg,#33424fe0,#1b2732d9); } #hud-layer .player-hud, .crystal-gem.on, #arrow { filter:none; } #grain { display:none; }
+  }
+  /* 手機：功能鈕改成圖示（文字留給朗讀軟體），省下的寬度讓給目標框；提示移到上緣，不再被右側按鍵蓋住 */
+  @media (any-pointer:coarse) {
+    #topbtns button { padding:0; position:relative; } #topbtns button:not(#b-lang) { font-size:0; }
+    #topbtns button:not(#b-lang)::before { content:""; position:absolute; inset:0; margin:auto; width:19px; height:19px; background:currentColor; -webkit-mask:var(--i) center/contain no-repeat; mask:var(--i) center/contain no-repeat; }
+    #b-pause { --i:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='3.4'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M8%205v14M16%205v14'/%3E%3C/svg%3E"); }
+    #b-mute { --i:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.9'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%209h4l5-4v14l-5-4H3ZM16%209a4%204%200%200%201%200%206M18.6%206.4a8%208%200%200%201%200%2011.2'/%3E%3C/svg%3E"); } #b-mute[data-off=true] { --i:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.9'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M3%209h4l5-4v14l-5-4H3ZM16%209l6%206m-6%200%206-6'/%3E%3C/svg%3E"); opacity:.72; }
+    #b-view { --i:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.9'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%2011a4%204%200%201%200%200-8%204%204%200%200%200%200%208ZM4%2021c0-4.2%203.6-7%208-7s8%202.8%208%207'/%3E%3C/svg%3E"); } #b-view[data-v=tp] { --i:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.9'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M2%2012s4-7%2010-7%2010%207%2010%207-4%207-10%207S2%2012%202%2012ZM12%2015a3%203%200%201%200%200-6%203%203%200%200%200%200%206Z'/%3E%3C/svg%3E"); }
+    #toast { bottom:auto !important; right:auto !important; left:50% !important; top:calc(max(10px,env(safe-area-inset-top)) + 46px) !important; transform:translateX(-50%); max-width:60vw; text-align:center; }
+  }
+  @media (any-pointer:coarse) and (orientation:portrait) {
+    #toast { top:calc(max(12px,env(safe-area-inset-top)) + 96px) !important; left:12px !important; transform:none; max-width:52vw; text-align:left; }
+    #topbtns { gap:6px; } #topbtns button { width:42px; height:38px; }
+    .touch-actions:not([hidden]) { bottom:calc(max(20px,env(safe-area-inset-bottom)) + 24px); } #skill-bar { bottom:calc(max(20px,env(safe-area-inset-bottom)) + 260px) !important; } /* 最下排不壓到「觀測塔」連結 */
+  }
+  .fps-meter[data-position=f003] { left:max(12px,env(safe-area-inset-left)); transform:none; top:calc(max(10px,env(safe-area-inset-top)) + 98px); bottom:auto; font-size:12px; }
+  @media (orientation:portrait) { .fps-meter[data-position=f003] { top:calc(max(12px,env(safe-area-inset-top)) + 136px); } }
+  /* 亮霧前的小字：加深陰影與左上角的柔和暗底，狀態列在晨光裡也讀得到 */
+  #hud-layer .player-subrow, #hud-layer .player-hp-readout { text-shadow:0 1px 2px #000d,0 0 6px #000a,0 0 14px #0007; }
+  #hud-layer .player-hud::before { content:""; position:absolute; z-index:-1; inset:-22px -70px -26px -34px; background:radial-gradient(ellipse at 34% 42%,#0b1210a6,#0b121057 46%,transparent 72%); pointer-events:none; }
   #skill-bar { position:absolute; display:flex; gap:12px; right:max(30px,env(safe-area-inset-right)); bottom:calc(var(--bottom) + 10px); font-family:var(--ui); pointer-events:none; transition:opacity .2s; }
   #hud-layer:not(.visible) #skill-bar, body:has(dialog[open]) #skill-bar { visibility:hidden; opacity:0 }
   #skill-bar button { position:relative; width:54px; height:54px; border-radius:50%; pointer-events:auto; touch-action:none; border:1px solid #ffffffc9; background:radial-gradient(ellipse at 47% 70%,#34526b,#122237e8 72%); color:var(--accent); box-shadow:inset 0 0 0 3px #15253c, inset 0 0 0 4px #acd6e766,0 3px 12px #10213b57; display:grid; place-items:center; user-select:none; padding:0; cursor:pointer; }
@@ -1063,7 +1088,7 @@
 </div></div>
 
 <script type="module">
-  import { startGame } from './game.js?v=9';
+  import { startGame } from './game.js?v=10';
   { // film-grain tile (2% 35mm grain overlay, Ultra/High only)
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), im = g.createImageData(128, 128);
     for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }

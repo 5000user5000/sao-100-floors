@@ -5,16 +5,18 @@
 // 鎖敵與 120 ms 輸入緩衝（§6）、仇恨值表與 AI 隊友行為樹（§7）、save-schema 存檔／雙死亡模式／Entity Snapshot／雙語（§8）、
 // 鍵鼠＋手把震動＋觸控（§9）、人眼高度英雄構圖進場（§10）。主角為原創劍士造型。
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js?v=2';
-import * as ART from './art.js?v=7';
-import { poseNerius, createNeriusFx } from './nerius.js?v=2';
+import * as ART from './art.js?v=8';
+import { LOOK, Lamp, createLightRig, useField } from './look.js?v=1'; // 霧、漏光、燈光場與固定點光名額
+import * as FL from './flora.js?v=1';
+import { createPhonePipeline } from './post.js?v=1'; // 手機檔的輕量後製（電腦高畫質沿用 S05）
+import { poseNerius, createNeriusFx } from './nerius.js?v=3';
 import { createAmbience } from './ambience.js?v=2';
-import { createFx } from './fx.js?v=2';
-import { createTown } from './town.js?v=1';
-import { preloadPeople, createFighter } from './people.js?v=1';
-import { NEST, PASS, LIFT, buildNest, buildPass, createRegion } from './places.js?v=1';
-import { createQueen, createTreent } from './foes.js?v=1';
+import { createFx } from './fx.js?v=3';
+import { createTown } from './town.js?v=2';
+import { preloadPeople, createFighter } from './people.js?v=2';
+import { NEST, PASS, LIFT, buildNest, buildPass, createRegion } from './places.js?v=2';
+import { createQueen, createTreent } from './foes.js?v=2';
 import { tr, applyDom, localize } from './i18n.js?v=5';
 import { createMenu, settingsPanel, syncSettings, paintVolume, symbol } from '../../shared/aincrad-ui/menu.js?v=1'; // 共用系統選單
 import { lessons, readSlot, mountBar, highlight, slotSummary, bindEditor } from '../floor-001/palette.js?v=2'; // 與第一層共用技能快捷欄（同一組欄位與改鍵）
@@ -22,6 +24,7 @@ import { chime } from '../floor-001/controls.js?v=2'; // 第一層選單音
 import { watchOrientation } from '../../shared/phone/orient.js?v=1'; // S41 手機轉向、防連點放大、靜音鍵與背景暫停
 import { stopZoom } from '../../shared/phone/zoom.js?v=1';
 import { unlockOnTap, playWhenSilent, pauseInBackground } from '../../shared/phone/sound.js?v=1';
+import { createGroundWarn } from '../../shared/ground-warn/ground-warn.js?v=1'; // S43 地面攻擊預警
 import { createDynres, enabled } from '../../shared/dynres/dynres.js?v=1'; // S25 連續卡頓時先降算圖解析度（?dynres=0 關閉）
 import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js?v=1'; // S38 網址加 ?fps=1 顯示幀率
 
@@ -55,7 +58,9 @@ const CFG = {
 };
 const WEATHER = [['canopy_dappled', 0.48], ['drizzle_under_canopy', 0.30], ['heavy_mist_surge', 0.22]]; // environment.yaml weather_cycle
 const RANK = { 1: 1, 2: 2, 4: 3, 3: 4, 5: 5 }; // 關卡編號沿用舊存檔與 ?stage= 連結：3＝枯根之廳，隘口後來補上所以是 4；5＝攻略後自由探索
-const TIERS = { ultra: { dpr: 1.55, shadow: 2048, pipeline: true, grain: 0.05 }, high: { dpr: 1.4, shadow: 2048, pipeline: true, grain: 0.035 }, performance: { dpr: 1, shadow: 1024, pipeline: false, grain: 0 } }; // 手冊：像素比上限 1.55（行動端 1.25）
+const TIERS = { ultra: { dpr: 1.55, shadow: 2048, pipeline: true, grain: 0.05 }, high: { dpr: 1.4, shadow: 2048, pipeline: true, grain: 0.035 }, performance: { dpr: 1.25, shadow: 1024, pipeline: 'phone', grain: 0 } }; // 手冊：像素比上限 1.55（行動端 1.25）
+// 手機檔的五段細節：由 S25 動態解析度偵測卡頓，依序降解析度、植被密度、多重取樣與光束，順了再升回來
+const STEPS = [{ dpr: 1.25, samples: 4, ray: true, plants: 1 }, { dpr: 1.1, samples: 4, ray: true, plants: 0.8 }, { dpr: 1, samples: 2, ray: true, plants: 0.62 }, { dpr: 0.88, samples: 2, ray: false, plants: 0.45 }, { dpr: 0.75, samples: 0, ray: false, plants: 0.3, direct: true }];
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -74,7 +79,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   ART.preloadCreatures().then((st) => { G.creatures = st; upgradeSpiders(); return ART.prepareElfKnights(2); }).then((n) => { G.creatures = { ...ART.creatureStatus(), elfPool: n }; upgradeDuel(); });
   // shared aincrad-ui preferences (quality auto/detail/smooth, toggles, volumes)
   const f001 = store.get('f001.journey.v1', {}); // 第一層的設定：跨樓層沿用畫質、音量與動態偏好
-  const prefs = Object.assign({ quality: 'auto', show: false, skip: false, quiet: false, radar: true, muted: false, effects: 70, ambient: 80 },
+  const prefs = Object.assign({ quality: 'auto', show: false, skip: false, quiet: false, radar: true, muted: false, fps: false, effects: 70, ambient: 80 },
     Object.fromEntries(['quality', 'skip', 'quiet', 'muted', 'effects', 'ambient'].filter(k => f001[k] !== undefined).map(k => [k, f001[k]])), store.get('sao100.f003.prefs', {}));
   const prefQ = { auto: 'auto', detail: 'ultra', smooth: 'performance' };
   if (!quality) settings.quality = prefQ[prefs.quality] || 'auto';
@@ -82,9 +87,9 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
 
   // ------------------------------------------------------------------ renderer, quality tiers, lighting
   const canvas = $('game'), mobile = matchMedia('(pointer:coarse)').matches;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !(settings.quality === 'performance' || (settings.quality === 'auto' && mobile)), stencil: true, powerPreference: 'high-performance' }); // 手機檔在 post.js 的畫布裡做多重取樣，螢幕緩衝不必再開一份
   renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   const detectTier = () => {
     if (mobile) return 'performance';
@@ -94,30 +99,48 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     return 'high';
   };
   let tierName = settings.quality === 'auto' ? detectTier() : settings.quality;
-  const buildTier = tierName;
+  const buildTier = tierName, lean = buildTier === 'performance'; // lean：場景用手機檔的內容量建置
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 900);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  let pipeline = null; try { pipeline = createAincradCinemaPipeline(renderer, camera); } catch { pipeline = null; }
+  scene.environment = ART.smallSky(renderer); // 反射用的環境：內建的小張天空；電腦高畫質再換成完整 HDR
+  let pipeline = null, phone = null; // 後製：電腦高畫質用第一層共用管線（S05），手機檔用 post.js；都不支援時直接繪製
   const hemi = new THREE.HemisphereLight(0xd6e0da, 0x2f3826, 0.75); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffe6cc, 2.3); // canopy_filtered_kelvin 4800K
   sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 220 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun, sun.target);
-  const fogColor = new THREE.Color(0xB3BEB6);
+  const fogColor = new THREE.Color(0xB3BEB6), fogTown = new THREE.Color(0xAEB9B0), fogDeep = new THREE.Color(0x8FA399);
   scene.fog = new THREE.FogExp2(fogColor, 1.73 / CFG.vis.zumfut); scene.background = fogColor.clone();
+  // 每區一盞會投影的主光、一盞半球光和固定幾盞點光：光源數量不變，換區不必重編著色器。leak：漏光 [強度, 一格公尺, 亮斑增益]
   const LIGHT = {
-    forest: { hemi: 0.75, sun: 2.3, env: 0.3, sky: 0xd6e0da, ground: 0x2f3826, fog: null, beam: 1 }, hall: { hemi: 0.8, sun: 0, env: 0.32, sky: 0xa9b0a6, ground: 0x3c3428, fog: 0x1a1612, bg: 0x14161a, beam: 0 },
-    nest: { hemi: 0.62, sun: 0, env: 0.16, sky: 0x9fb4b0, ground: 0x2a251e, fog: 0x0f1514, bg: 0x0b0f0e, beam: 0 }, pass: { hemi: 0.85, sun: 2.4, env: 0.34, sky: 0xdbe6ea, ground: 0x4a463c, fog: 0xbcc7cb, bg: 0xbcc7cb, beam: 0.7 },
+    forest: { hemi: 1.5, sun: 4.4, sunCol: 0xffdfb4, env: 0.3, sky: 0xcfe2da, ground: 0x30331c, fog: null, beam: 1, leak: [0.92, 34, 1.5], ray: 1 },
+    hall: { hemi: 1.25, sun: 6.2, sunCol: 0xe8e2d4, env: 0.32, sky: 0x9fb0b8, ground: 0x453a2c, fog: 0x1c1b1a, bg: 0x0c0c0d, beam: 0, ray: 0 },
+    nest: { hemi: 1.7, sun: 7.5, sunCol: 0xdfeef0, env: 0.16, sky: 0x9fb4b0, ground: 0x2a251e, fog: 0x131c1b, bg: 0x0b0f0e, beam: 0, ray: 0 },
+    pass: { hemi: 2.0, sun: 4.0, sunCol: 0xffe8c8, env: 0.34, sky: 0xd4e2ea, ground: 0x4c4636, fog: 0xb4c0c5, bg: 0xb4c0c5, beam: 0.7, leak: [0.55, 58, 1.35], ray: 0.55 },
   };
   let lightBase = LIGHT.forest;
   ART.installHeightFog();
-  ART.loadHdrEnvironment(renderer, scene, HDR_URL, 0.3);
+  if (!lean) ART.loadHdrEnvironment(renderer, scene, HDR_URL, 0.3);
   const grainEl = $('grain'); let basePR = 1; const query = new URLSearchParams(location.search);
-  const dynres = createDynres({ on: enabled(query.get('dynres')), apply: (k) => renderer.setPixelRatio(basePR * k) }), meter = createFpsMeter({ getScale: () => dynres.scale });
+  const dynres = createDynres({ on: enabled(query.get('dynres')), apply: (k) => (lean && tierName === 'performance' ? applyStep(Math.round((1 - k) * 10)) : renderer.setPixelRatio(basePR * k)) }), fpsMeter = (on) => createFpsMeter({ position: 'f003', search: on ? '?fps=1' : undefined, getScale: () => dynres.scale });
+  let meter = fpsMeter(prefs.fps); // S38：設定頁的「顯示 FPS」或網址 ?fps=1
+  // 畫面被鎖在 30 幀時（手機省電模式、瀏覽器限速），降畫質不會更順。開場停畫十來幀，只量螢幕節拍；遊戲中降到最低階仍釘在 33 ms 也視同鎖幀。
+  // 鎖幀期間 S25 的門檻由 18 改成 36 ms，讓畫質升回來；一出現更短的幀就改回 60 幀目標
+  const beat = { cap: false, n: 0, fast: 0, slow: 0, t: 0, skip: 0, list: [] };
+  function setCap(on) { beat.cap = on; dynres.config.high = on ? 36 : 18; dynres.reset(performance.now()); }
+  function watchBeat(ms) {
+    if (beat.skip > 0) { beat.skip--; if (ms > 2 && ms < 200) beat.list.push(ms); if (!beat.skip && beat.list.length > 5) { const m = beat.list.sort((a, b) => a - b)[beat.list.length >> 1]; beat.list = []; if (m > 30 && m < 36) setCap(true); } return; }
+    if (!G.playing || G.paused || G.fading || ms > 500) { beat.n = beat.fast = beat.slow = beat.t = 0; return; }
+    beat.n++; beat.t += ms; if (ms < 28) beat.fast++; else if (ms > 38) beat.slow++;
+    if (beat.t < 1500) return;
+    if (beat.cap ? beat.fast > beat.n * 0.3 : dynres.scale <= dynres.config.floor && beat.n > 30 && beat.fast <= beat.n * 0.04 && beat.slow <= beat.n * 0.1) setCap(!beat.cap);
+    beat.n = beat.fast = beat.slow = beat.t = 0;
+  }
+  let stepNow = 0, FWref = null, phoneBad = false;
+  function applyStep(i) { stepNow = Math.min(STEPS.length - 1, Math.max(0, i)); const q = STEPS[stepNow]; basePR = Math.min(devicePixelRatio, q.dpr); renderer.setPixelRatio(basePR); phone?.configure({ samples: q.samples, ray: q.ray, sharpen: q.dpr < 1 ? 0.55 : 0.42 }); FWref?.setDetail(q.plants); }
   function applyTier(name) {
     tierName = name; const t = TIERS[name];
-    basePR = Math.min(devicePixelRatio, t.dpr, mobile ? 1.25 : 1.55); renderer.setPixelRatio(basePR * (dynres.scale || 1));
+    if (t.pipeline === 'phone') { if (!phone && !phoneBad) try { phone = createPhonePipeline(renderer, camera, { sunDir: () => LOOK.fogSun.value }); phone?.selfTest().then(ok => { if (ok) return; phone.dispose(); phone = null; phoneBad = true; }); } catch { phone = null; } applyStep(lean ? Math.round((1 - (dynres.scale || 1)) * 10) : 0); }
+    else { if (t.pipeline && !pipeline) try { pipeline = createAincradCinemaPipeline(renderer, camera); } catch { pipeline = null; } basePR = Math.min(devicePixelRatio, t.dpr, mobile ? 1.25 : 1.55); renderer.setPixelRatio(basePR * (dynres.scale || 1)); }
     if (sun.shadow.mapSize.x !== t.shadow) { sun.shadow.mapSize.set(t.shadow, t.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
     grainEl.style.opacity = t.grain;
   }
@@ -127,7 +150,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   const texLoader = new THREE.TextureLoader();
   const pbr = (id, rep) => {
     const load = (m, srgb) => { const t = texLoader.load(`${PBR}${id}_${m}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-    return { map: load('diff', true), normalMap: load('nor', false), roughnessMap: load('rough', false) };
+    return { map: load('diff', true), normalMap: load('nor', false) }; // 場景用輕量材質，不必下載粗糙度貼圖
   };
   const forest = new THREE.Group(); scene.add(forest);
   const grid = new Map(), CELL = 12;
@@ -138,7 +161,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   // 女王蜘蛛巢穴每輪隨機開在三處之一；三處都先留出空地，倒木才不會和樹重疊
   const nestSpots = [[42, 110, -1.2], [-48, 205, 1.2], [46, 300, -1.2]].map(([dx, z, yaw]) => { const x = pathX(z) + dx, c = Math.cos(yaw), n = Math.sin(yaw); return { x, z, yaw, clear: [[14, -2.5, 19], [0, 5, 12]].map(([a, b, r]) => ({ x: x + a * c + b * n, z: z - a * n + b * c, r })) }; });
   const FW = ART.buildForest({ forest, pbr, pathX, CLEARING, tier: buildTier, addCollider: gridAdd, clear: nestSpots.flatMap(s => s.clear) });
-  const { baobabs, bells, spirit, portal, spiritLight } = FW;
+  FWref = FW; const { baobabs, bells, spirit, portal, spiritLight } = FW;
   const GATE = FW.gate.pos;
   const HALL = new THREE.Vector3(800, 0, 0);
   const hall = new THREE.Group(); hall.position.copy(HALL); hall.visible = false; scene.add(hall);
@@ -147,14 +170,16 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   let zone = 'forest', town = null; const ORIGIN = { forest: new THREE.Vector3(), hall: HALL, nest: NEST, pass: PASS }, ZN = { nest: null, pass: null };
   const nestG = new THREE.Group(), passG = new THREE.Group(); nestG.position.copy(NEST); passG.position.copy(PASS); nestG.visible = passG.visible = false; scene.add(nestG, passG);
   const liftRg = createRegion([{ a: [-9, -80], b: [-38, -114], r: 10 }, { a: [-38, -114], b: [LIFT.x, LIFT.z], r: 7 }]); // 安全圈北側只有通往升降籃的木棧道可走
+  // 幾何與貼圖可以先在開場畫面背後做好（PRE），任務資料仍等真的進入時才接上
+  const PRE = {}, makeZone = (id) => (PRE[id] ||= id === 'nest' ? buildNest({ group: nestG, tier: buildTier }) : buildPass({ group: passG, pbr, M: FW.M, tier: buildTier }));
   function ensureZone(id) {
-    if (id === 'nest' && !ZN.nest) ZN.nest = buildNest({ group: nestG, tier: buildTier });
-    if (id === 'pass' && !ZN.pass) { ZN.pass = buildPass({ group: passG, pbr, M: FW.M, tier: buildTier }); town.spawnPass(ZN.pass); for (const i of town.data.ore) { const o = ZN.pass.ore[i]; if (o) { o.taken = true; o.g.visible = false; } } ZN.pass.setGate(town.data.treent, true); }
+    if (id === 'nest' && !ZN.nest) ZN.nest = makeZone('nest');
+    if (id === 'pass' && !ZN.pass) { ZN.pass = makeZone('pass'); town.spawnPass(ZN.pass); for (const i of town.data.ore) { const o = ZN.pass.ore[i]; if (o) { o.taken = true; o.g.visible = false; } } ZN.pass.setGate(town.data.treent, true); }
     return ZN[id];
   }
-  const torchL = new THREE.PointLight(0xffb06a, 0, 18, 1.35); torchL.visible = false; scene.add(torchL);
+  const torchL = new Lamp(0xffb06a, 0, 18, 1.35); torchL.weight = 3; torchL.visible = false; scene.add(torchL);
   const v3 = new THREE.Vector3(), v3b = new THREE.Vector3();
-  const FX = createFx(scene), BFX = createNeriusFx(scene, HW.rootM);
+  const sunDir = new THREE.Vector3().copy(ART.SUN_DIR), shadowAt = { x: 1e9, z: 1e9 }, FX = createFx(scene), BFX = createNeriusFx(scene, HW.rootM);
 
   // ------------------------------------------------------------------ player (original swordsman)
   const P = { h: ART.makeHumanoid('swordsman'), weapon: 0, pos: new THREE.Vector3(), yaw: 0, hp: CFG.maxHp, st: CFG.staminaMax,
@@ -169,7 +194,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   scene.add(camera);
   const vm = new THREE.Group(); vm.position.set(0.3, -0.3, -0.52); camera.add(vm);
   const vmPivot = new THREE.Group(); vm.add(vmPivot);
-  const vmLight = new THREE.PointLight(0xffffff, 0.6, 2, 2); vmLight.position.set(-0.2, 0.3, 0.2); vm.add(vmLight);
+  const rig = createLightRig(scene, lean ? 2 : 4), cast = FL.createCast({ planar: lean, near: lean ? 11 : 30 }), FIELD = {}; // cast：角色的遠近面數與腳下影子；手機檔的主光陰影貼圖只在走動幾公尺後重畫
   function setWeapon(i, silent = false) {
     if (i === P.weapon && !silent && P.h.sword.children.length) return; P.weapon = i; const w = W();
     P.h.setWeapon(w.tp.group, w.len); vmPivot.clear(); w.fp.group.rotation.set(0, 0, 0); vmPivot.add(w.fp.group);
@@ -196,14 +221,14 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
       master = ac.createGain(); master.gain.value = prefs.muted ? 0 : 0.9; master.connect(lowpass);
       sfxBus = ac.createGain(); sfxBus.gain.value = 0.8 * prefs.effects / 100; sfxBus.connect(master);
       for (const [k, f] of Object.entries(TRACKS)) {
-        const el = new Audio(); el.crossOrigin = 'anonymous'; el.loop = true; el.preload = 'auto'; el.src = RAW + f;
+        const el = new Audio(); el.crossOrigin = 'anonymous'; el.loop = true; el.preload = 'none'; el.src = RAW + f; // 走到那一區才下載
         try { const src = ac.createMediaElementSource(el), lp = ac.createBiquadFilter(), g = ac.createGain(); lp.type = 'lowpass'; lp.frequency.value = 9000; g.gain.value = 0; src.connect(lp).connect(g).connect(master); music[k] = { el, lp, g }; } catch { }
       }
       ambBus = ac.createGain(); ambBus.gain.value = 0.55 * prefs.ambient / 100; ambBus.connect(master); ambience = createAmbience(ac, ambBus);
       if (G.stage) playTrack(zoneTrack(), true);
     } catch { ac = null; }
   }
-  watchOrientation(); stopZoom(); playWhenSilent(); unlockOnTap(() => { if (ac && !document.hidden && ac.state === 'suspended') ac.resume().catch(() => { }); });
+  watchOrientation(); stopZoom(); playWhenSilent(); unlockOnTap(() => { if (!ac || document.hidden) return; if (ac.state === 'suspended') ac.resume().catch(() => { }); const m = music[curTrack]; if (G.playing && m?.el.paused) m.el.play().catch(() => { }); }); // iPhone 換曲若被擋下，下一次觸控補播
   pauseInBackground({ pause: () => { for (const m of Object.values(music)) m.el.pause(); ac?.suspend(); }, resume: () => { if (!ac) return; ac.resume().catch(() => { }); if (G.playing) playTrack(curTrack, true); } });
   function playTrack(k, force = false) {
     if (!ac) { curTrack = k; return; } if (curTrack === k && !force) return; curTrack = k;
@@ -269,8 +294,8 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
       L.textContent = cd ? `SWITCH ${P.switchCd.toFixed(1)}s` : 'Q SWITCH'; L.classList.toggle('ready', !cd); L.classList.toggle('cd', cd); F.style.width = cd ? `${Math.max(0, Math.min(100, (1 - P.switchCd / CFG.switchCd) * 100)).toFixed(1)}%` : '100%';
       partner.disabled = cd; partner.textContent = cd ? Math.ceil(P.switchCd) + 's' : T('ta.switch'); }
     const lk = !!(G.lock && G.lock.alive); if (HUD.lock !== lk) { HUD.lock = lk; $('hud-lock').textContent = lk ? 'LOCK ON' : 'LOCK OFF'; $('hud-lock').style.opacity = lk ? '0.92' : '0.38'; }
-    $('ccol').textContent = P.col;
-    $('pois').textContent = P.poison > 0 ? T('hud.poison', { s: Math.ceil(P.poison) }) : '';
+    setText($('ccol'), `${P.col}`);
+    setText($('pois'), P.poison > 0 ? T('hud.poison', { s: Math.ceil(P.poison) }) : '');
     $('poisonfx').style.opacity = P.poison > 0 ? 1 : 0; $('damage').style.opacity = clamp(G.hurtFlash, 0, 1);
     // low-HP heartbeat vignette (§3.12)
     const low = P.hp > 0 && k < 0.2 && G.playing && !G.ended && !G.paused;
@@ -278,7 +303,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     else $('vignette').style.opacity = 0;
     if (lowpass) lowpass.frequency.setTargetAtTime(low ? 950 : 20000, ac.currentTime, 0.3);
   }
-  const mini = $('mini').getContext('2d');
+  const mini = $('mini').getContext('2d'); let miniT = 0;
   function drawMini() {
     const W = 264, R = W / 2, scale = zone === 'hall' ? 4.2 : zone === 'nest' ? 3.4 : zone === 'pass' ? 2.2 : 1.6; mini.clearRect(0, 0, W, W);
     mini.save(); mini.beginPath(); mini.arc(R, R, R - 2, 0, 6.283); mini.clip();
@@ -304,28 +329,30 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     mini.save(); mini.translate(R, R); mini.rotate(-(P.yaw - G.camYaw)); mini.fillStyle = '#fff'; mini.beginPath(); mini.moveTo(0, -9); mini.lineTo(6, 6); mini.lineTo(-6, 6); mini.closePath(); mini.fill(); mini.restore();
     mini.strokeStyle = 'rgba(235,231,223,.35)'; mini.lineWidth = 2; mini.beginPath(); mini.arc(R, R, R - 2, 0, 6.283); mini.stroke();
   }
-  const project = (p, y = 0) => { v3.set(p.x, p.y + y, p.z).project(camera); return { x: (v3.x * 0.5 + 0.5) * innerWidth, y: (-v3.y * 0.5 + 0.5) * innerHeight, behind: v3.z > 1 }; };
+  let VW = innerWidth, VH = innerHeight; // 視窗尺寸只在改變時讀，避免每幀強制重排
+  const setText = (el, s) => { if (el._t !== s) { el._t = s; el.textContent = s; } }, show = (el, on) => { const d = on ? 'block' : 'none'; if (el._d !== d) { el._d = d; el.style.display = d; } };
+  const project = (p, y = 0) => { v3.set(p.x, p.y + y, p.z).project(camera); return { x: (v3.x * 0.5 + 0.5) * VW, y: (-v3.y * 0.5 + 0.5) * VH, behind: v3.z > 1 }; };
   function updateMarkers() {
     const w = $('arrowWrap'), o = G.objective;
-    if (!o || o.zone !== zone || G.paused || G.hero > 0 || P.ride || P.deck) w.style.display = 'none';
+    if (!o || o.zone !== zone || G.paused || G.hero > 0 || P.ride || P.deck) show(w, false);
     else {
       const dist = Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z);
-      if (o.hideFar && dist > 40) w.style.display = 'none';
+      if (o.hideFar && dist > 40) show(w, false);
       else {
-        let { x, y, behind } = project(o.pos, 2.5); const m = 60, on = !behind && x > m && x < innerWidth - m && y > m && y < innerHeight - m; let ang = 0;
-        if (!on) { const cx = innerWidth / 2, cy = innerHeight / 2; let dx = x - cx, dy = y - cy; if (behind) { dx = -dx; dy = -dy; } ang = Math.atan2(dy, dx) + Math.PI / 2; const s = Math.min((cx - m) / Math.abs(dx || 1e-3), (cy - m) / Math.abs(dy || 1e-3)); x = cx + dx * s; y = cy + dy * s; }
-        w.style.display = 'block'; w.style.left = `${x}px`; w.style.top = `${y}px`; $('arrow').style.transform = `rotate(${on ? Math.PI : ang}rad)`; $('arrowd').textContent = `${Math.round(dist)} m`;
+        let { x, y, behind } = project(o.pos, 2.5); const m = 60, on = !behind && x > m && x < VW - m && y > m && y < VH - m; let ang = 0;
+        if (!on) { const cx = VW / 2, cy = VH / 2; let dx = x - cx, dy = y - cy; if (behind) { dx = -dx; dy = -dy; } ang = Math.atan2(dy, dx) + Math.PI / 2; const s = Math.min((cx - m) / Math.abs(dx || 1e-3), (cy - m) / Math.abs(dy || 1e-3)); x = cx + dx * s; y = cy + dy * s; }
+        show(w, true); w.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; $('arrow').style.transform = `rotate(${(on ? Math.PI : ang).toFixed(2)}rad)`; setText($('arrowd'), `${Math.round(dist)} m`);
       }
     }
     const L = G.lock && G.lock.alive ? G.lock : null, lk = $('lock');
-    if (L) { const p = project(L.pos, L.lockY ?? (L.kind === 'spider' ? 3.2 : 2.4)); lk.style.display = p.behind ? 'none' : 'block'; lk.style.left = `${p.x}px`; lk.style.top = `${p.y}px`; } else lk.style.display = 'none';
+    if (L) { const p = project(L.pos, L.lockY ?? (L.kind === 'spider' ? 3.2 : 2.4)); show(lk, !p.behind); lk.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) rotate(45deg)`; } else show(lk, false);
     const foe = currentFoe(), ag = $('aggro');
-    if (foe && foe.aggro && G.ally && !P.dead) { const tgt = foe.targetWho === 'ally' ? G.ally.pos : P.pos; const p = project(tgt, 2.6); ag.style.display = p.behind ? 'none' : 'block'; ag.style.left = `${p.x}px`; ag.style.top = `${p.y}px`; $('btarget').textContent = T('hud.target', { t: T(foe.targetWho === 'ally' ? 'name.ally' : 'name.you') }); }
-    else { ag.style.display = 'none'; $('btarget').textContent = ''; }
+    if (foe && foe.aggro && G.ally && !P.dead) { const tgt = foe.targetWho === 'ally' ? G.ally.pos : P.pos; const p = project(tgt, 2.6); show(ag, !p.behind); ag.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; setText($('btarget'), T('hud.target', { t: T(foe.targetWho === 'ally' ? 'name.ally' : 'name.you') })); }
+    else { show(ag, false); setText($('btarget'), ''); }
   }
   const dmgPool = [];
   function dmgNumber(pos, text, color = '#fff') { const el = document.createElement('div'); el.className = 'dmg'; el.style.color = color; el.textContent = text; document.body.appendChild(el); dmgPool.push({ el, p: pos.clone().setY(pos.y + 2.2), life: 0.9 }); }
-  function updateDmg(dt) { for (let i = dmgPool.length - 1; i >= 0; i--) { const d = dmgPool[i]; d.life -= dt; d.p.y += dt * 1.2; const p = project(d.p); d.el.style.left = `${p.x}px`; d.el.style.top = `${p.y}px`; d.el.style.opacity = clamp(d.life * 2, 0, 1); if (d.life <= 0 || p.behind) { d.el.remove(); dmgPool.splice(i, 1); } } }
+  function updateDmg(dt) { for (let i = dmgPool.length - 1; i >= 0; i--) { const d = dmgPool[i]; d.life -= dt; d.p.y += dt * 1.2; const p = project(d.p); d.el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-50%)`; d.el.style.opacity = clamp(d.life * 2, 0, 1); if (d.life <= 0 || p.behind) { d.el.remove(); dmgPool.splice(i, 1); } } }
 
   // ------------------------------------------------------------------ input: keyboard / mouse / touch / gamepad, 120 ms buffer, hold-to-charge
   const keys = new Set(); let move = { x: 0, y: 0 }, padMove = { x: 0, y: 0 };
@@ -407,7 +434,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   $('f-import').addEventListener('change', async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const s = JSON.parse(await f.text()); if (!validSave(s)) throw new Error('schema'); await dbPut('saves', s, SAVE_KEY); togglePause(false); applySave(s); prompt(T('p.imported', { n: RANK[s.demo_f003?.stage || 1] || 1 })); } catch { prompt(T('p.importBad')); } e.target.value = ''; });
   on('b-revive', () => { $('death').classList.remove('on'); respawnAtGate(); });
   on('b-newgame', async () => { await dbDelete('saves', SAVE_KEY); location.reload(); });
-  function refreshDom() { applyDom(settings.lang); sharedText(); HUD.bossHp = undefined; town?.relang(); HUD.sw = undefined; updateBossBars(); $('b-mute').textContent = T(prefs.muted ? 'btn.soundOff' : 'btn.soundOn'); $('b-view').textContent = T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'); renderWeaponHud(); renderObjective(); if (loadedSave && $('b-continue').style.display !== 'none') $('b-continue').textContent = T('intro.continue', { n: RANK[loadedSave.demo_f003?.stage || 1] || 1 }); }
+  function refreshDom() { applyDom(settings.lang); sharedText(); HUD.bossHp = undefined; town?.relang(); HUD.sw = undefined; updateBossBars(); $('b-mute').textContent = T(prefs.muted ? 'btn.soundOff' : 'btn.soundOn'); $('b-mute').dataset.off = !!prefs.muted; $('b-view').dataset.v = G.view; for (const id of ['b-pause', 'b-mute', 'b-view', 'b-lang']) $(id).title = id === 'b-view' ? T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp') : $(id).textContent; $('b-view').textContent = T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'); renderWeaponHud(); renderObjective(); if (loadedSave && $('b-continue').style.display !== 'none') $('b-continue').textContent = T('intro.continue', { n: RANK[loadedSave.demo_f003?.stage || 1] || 1 }); }
   // ---- 系統選單：共用 docs/shared/aincrad-ui，頁面版型、分頁名稱、快捷鍵與選單音沿用第一層（floor-001/town-ui.js）
   const sheet = $('window');
   const TABS = { profile: ['角色', 'STATUS'], storage: ['裝備', 'EQUIPMENT'], skills: ['技能', 'SKILLS'], journal: ['日誌', 'JOURNAL'], map: ['地圖', 'MAP'], settings: ['設定', 'SYSTEM'] };
@@ -457,8 +484,8 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
           + rowB('noop', bi('女王蜘蛛巢穴', "Queen spider's nest"), town.data.nest.cleared ? bi('已攻略', 'Cleared') : town.data.nest.known ? bi('位置已標在小地圖上', 'Marked on the minimap') : bi('每天換地方，問斥候', 'It moves every day; ask the scout'), town.data.nest.cleared ? 'check' : town.data.nest.known ? 'next' : 'seal')
           + rowB('noop', bi('北部隘口', 'Northern pass'), town.data.treent ? bi('怠惰樹人已倒下', 'The Indolent Treent has fallen') : G.stage === 4 ? bi('野外 Boss 擋在窄口', 'A field boss blocks the gap') : bi('需先完成前兩段', 'Finish the first two stages'), town.data.treent ? 'check' : G.stage === 4 ? 'next' : 'seal')
           + rowB('noop', bi('枯根之廳', 'Hall of Withered Roots'), G.bossDefeated ? bi('已攻略', 'Cleared') : RANK[G.stage] >= 3 ? bi('守層 Boss', 'Floor boss') : bi('需先完成前面的關卡', 'Finish the earlier stages'), G.bossDefeated ? 'check' : RANK[G.stage] >= 3 ? 'tower' : 'seal', zone === 'hall');
-      case 'settings': return settingsPanel(prefs) + rowB('lang', T('btn.lang') === 'EN' ? 'English' : '中文', 'LANGUAGE') + rowB('view', T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'), 'V');
-      case 'tools': { const i = renderer.info; return `${caption(bi('RENDER　/　效能', 'RENDER'))}<p>${bi('畫質', 'Quality')} ${tierName}　·　FPS ${G.fpsShow || '—'}　·　Draw Calls ${G.calls || '—'}　·　${bi('三角面', 'Triangles')} ${(G.tris || 0).toLocaleString()}　·　${bi('幾何', 'Geometries')} ${i.memory.geometries}　·　${bi('貼圖', 'Textures')} ${i.memory.textures}</p>`
+      case 'settings': return settingsPanel(prefs) + rowB('lang', T('btn.lang') === 'EN' ? 'English' : '中文', 'LANGUAGE') + rowB('view', T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'), 'V') + rowB('fps', bi('顯示 FPS', 'Show FPS'), `${prefs.fps ? bi('開', 'On') : bi('關', 'Off')}　·　${bi('左上角顯示幀率，方便回報手機順不順', 'Frame rate in the top left, for reporting how your phone runs')}`, prefs.fps ? 'check' : 'next');
+      case 'tools': { const i = renderer.info; return `${caption(bi('RENDER　/　效能', 'RENDER'))}<p>${bi('畫質', 'Quality')} ${tierName}${lean && tierName === 'performance' ? ` ${stepNow + 1} / ${STEPS.length}` : ''}　·　${canvas.width}×${canvas.height}　·　FPS ${G.fpsShow || '—'}${beat.cap ? bi('（裝置鎖在 30）', ' (device capped at 30)') : ''}　·　Draw Calls ${G.calls || '—'}　·　${bi('三角面', 'Triangles')} ${(G.tris || 0).toLocaleString()}　·　${bi('幾何', 'Geometries')} ${i.memory.geometries}　·　${bi('貼圖', 'Textures')} ${i.memory.textures}</p>`
           + rowB('stage-2', bi('直接前往第二段', 'Jump to stage 2'), bi('兩名騎士', 'Two Knights'), 'next') + rowB('stage-4', bi('直接前往第三段', 'Jump to stage 3'), bi('山間隘口', 'The Mountain Pass'), 'next') + rowB('nest-test', bi('女王蜘蛛巢穴', "Queen spider's nest"), bi('測試用：直接進洞', 'For testing: go straight in'), 'next') + rowB('stage-3', bi('守層挑戰', 'Floor boss'), bi('直接前往枯根之廳', 'Go straight to the Hall of Withered Roots'), 'tower'); }
       case 'help': return [
         ['移動與視角', 'Moving and looking', 'WASD 移動，滑鼠拖曳轉動視角，滾輪縮放，V 切換第一／第三人稱。', 'WASD to move, drag to look, wheel to zoom, V to switch between first and third person.'],
@@ -468,6 +495,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
         ['結晶', 'Crystals', 'F 回復結晶，用完時改喝藥水；T 解毒結晶。在霧中喊出結晶名稱會被蜘蛛聽到。', 'F uses a healing crystal, or a potion once they run out; T uses an antidote. Spiders hear you when you call out a crystal in the mist.'],
         ['呼出選單', 'Menus', 'M 開啟選單。I 開啟裝備，K 管理技能，J 查看日誌，Esc 返回。', 'M opens the menu, I equipment, K skills, J the journal, Esc goes back.'],
         ['觸控操作', 'Touch', '左半邊拖動行走，右半邊轉向；右下角按鈕與第一層守層戰相同。', 'Drag on the left half to walk and on the right half to look; the buttons match the Floor 1 boss fight.'],
+        ['素材來源', 'Asset credits', '草木與森林地面貼圖：第 74 層（CC BY-SA 4.0）。泥地與岩壁：第 46 層（Poly Haven，CC0）。石材、木料、天空與兩把劍：第 1 層。人物與蜘蛛：全塔共用模型的減面版。', 'Foliage and forest-floor textures: Floor 74 (CC BY-SA 4.0). Mud and cliffs: Floor 46 (Poly Haven, CC0). Stone, wood, sky and two of the swords: Floor 1. People and spiders: reduced copies of the tower-wide shared models.'],
       ].map(([h, he, t, te]) => `<h3>${bi(h, he)}</h3><p>${bi(t, te)}</p>`).join('');
     }
     return '';
@@ -507,6 +535,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     if (action === 'export') return exportSave(false); if (action === 'copy') return exportSave(true); if (action === 'import') return $('f-import').click();
     if (action === 'lang') { settings.lang = settings.lang === 'zh' ? 'en' : 'zh'; saveSettings(); refreshDom(); return renderMenu('settings', true); }
     if (action === 'view') { toggleView(); return renderMenu('settings', true); }
+    if (action === 'fps') { prefs.fps = !prefs.fps; savePrefs(); meter?.dispose(); meter = fpsMeter(prefs.fps); menuChime('select'); return renderMenu('settings', true); }
     const [type, k] = action.split('-');
     if (type === 'toggle') prefs[k] = !prefs[k];
     if (type === 'quality') { prefs.quality = k; settings.quality = prefQ[k]; saveSettings(); applyTier(k === 'auto' ? detectTier() : prefQ[k]); prompt(T('p.quality', { q: T('q.' + tierName) }), 1.2); }
@@ -630,14 +659,12 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   }
 
   // ------------------------------------------------------------------ telegraphs（地面危區投影＋紅光前搖）
-  const tels = [];
+  // 圖形用 S43 共用預警（一個一次繪製，填色推到邊線就是命中），範圍直接取自 inTel：半徑、角度、長寬都已含角色體型的緩衝，看到的就是會打到的
+  const tels = [], warns = [];
+  function warnOn(area) { const calm = !!prefs.quiet; let q = warns.find(w => w.calm === calm && !w.w.area); if (!q) { q = { calm, w: createGroundWarn({ THREE, scene, calm }) }; warns.push(q); } q.w.show(area); return q.w; }
   function telegraph({ shape = 'circle', x, z, r = 3, yaw = 0, arc = Math.PI * 2 / 3, len = 7, width = 2, dur = 1, pct = 0.15, onHit = null, color = 0xff4030, owner = null, after = null, parryable = false, harmless = false }) {
-    const grp = new THREE.Group(); grp.position.set(x, 0.05, z); grp.rotation.y = yaw;
-    let geo; if (shape === 'circle') geo = new THREE.CircleGeometry(r, 40); else if (shape === 'fan') geo = new THREE.CircleGeometry(r, 32, Math.PI / 2 - arc / 2, arc); else { geo = new THREE.PlaneGeometry(width, len); geo.translate(0, len / 2, 0); }
-    const base = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false }));
-    const fill = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.6), transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false }));
-    base.rotation.x = fill.rotation.x = -Math.PI / 2; fill.scale.setScalar(0.01); grp.add(base, fill); scene.add(grp);
-    tels.push({ shape, x, z, r, yaw, arc, len, width, dur, t: 0, pct, grp, fill, onHit, owner, after, parryable, harmless });
+    const warn = warnOn(shape === 'line' ? { x: x - Math.sin(yaw) * 0.4, z: z - Math.cos(yaw) * 0.4, facing: yaw, length: len + 0.8, width: width + 0.7, color } : { x, z, radius: r + 0.35, facing: yaw, halfAngle: shape === 'fan' ? arc / 2 + 0.1 : Math.PI, color });
+    tels.push({ shape, x, z, r, yaw, arc, len, width, dur, t: 0, pct, warn, onHit, owner, after, parryable, harmless });
   }
   function inTel(Tl, px, pz) {
     const dx = px - Tl.x, dz = pz - Tl.z;
@@ -649,7 +676,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   function updateTels(dt) {
     for (let i = tels.length - 1; i >= 0; i--) {
       const Tl = tels[i]; Tl.t += dt; const k = clamp(Tl.t / Tl.dur, 0, 1);
-      if (Tl.shape === 'line') Tl.fill.scale.set(1, k, 1); else Tl.fill.scale.setScalar(Math.max(0.01, k));
+      Tl.warn.progress(k);
       if (Tl.t >= Tl.dur) {
         if (!Tl.harmless && !P.dead && inTel(Tl, P.pos.x, P.pos.z)) {
           if (P.iframe > 0) dmgNumber(P.pos, 'MISS', '#9fe6ff');
@@ -657,11 +684,19 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
           else if (inSafeZone() && Tl.owner?.kind === 'spider') { FX.hexShield(P.pos); sfx.hex(); prompt(T('p.safe'), 1.6); }
           else { hurt(Tl.pct * CFG.maxHp); Tl.onHit?.(); }
         }
-        Tl.after?.(); scene.remove(Tl.grp); Tl.grp.traverse(o => { if (o.isMesh) o.material.dispose(); }); tels.splice(i, 1);
+        Tl.after?.(); Tl.warn.land(); tels.splice(i, 1);
       }
     }
   }
-  const clearTels = () => { for (const Tl of tels) scene.remove(Tl.grp); tels.length = 0; };
+  // 有預警的地方先把草壓低，讓紅圈看得清楚；結束後草再慢慢站起來
+  FL.uFlat.value.slice(0, 3).forEach((v, i) => { const b = FW.bells[i]; v.set(b.x, b.z, 2.75, 1); });
+  const flats = Array.from({ length: FL.FLAT - 3 }, () => ({ T: null, k: 0 }));
+  function updateFlats(dt) {
+    for (const f of flats) if (f.T && !tels.includes(f.T)) f.T = null;
+    for (const Tl of tels) if (!flats.some(f => f.T === Tl)) { const f = flats.find(q => !q.T && q.k < 0.05) || flats.find(q => !q.T); if (f) { f.T = Tl; f.k = 0; } }
+    flats.forEach((f, i) => { const v = FL.uFlat.value[i + 3]; if (f.T) { const q = f.T.shape === 'circle' || f.T.shape === 'fan' ? 0 : f.T.len / 2; f.k = Math.min(1, f.k + dt * 7); v.set(f.T.x + Math.sin(f.T.yaw) * q, f.T.z + Math.cos(f.T.yaw) * q, (q || f.T.r) + 0.3, f.k); } else if (f.k > 0) { f.k = Math.max(0, f.k - dt * 0.8); v.w = f.k; } });
+  }
+  const clearTels = () => { for (const q of warns) q.w.hide(); tels.length = 0; };
 
   // ------------------------------------------------------------------ enemies
   // 共用蜘蛛模型晚一步載好時，把場上的程序蜘蛛換成 GLB（同一個外層群組，位置與狀態不變）
@@ -727,7 +762,9 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   }
   function setWorld(id) {
     zone = id; forest.visible = id === 'forest'; hall.visible = id === 'hall'; nestG.visible = id === 'nest'; passG.visible = id === 'pass';
-    const L = lightBase = LIGHT[id]; sun.castShadow = L.sun > 0; hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.ground);
+    const L = lightBase = LIGHT[id], O = ORIGIN[id], R = id === 'hall' ? HW : ZN[id], bm = R?.beam; hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.ground); sun.color.setHex(L.sunCol);
+    sunDir.copy(bm ? bm.dir : ART.SUN_DIR).normalize(); LOOK.fogSun.value.set(sunDir.x, sunDir.y, sunDir.z, L.beam); LOOK.uSunK.value.set(L.leak ? L.leak[0] : 0, L.leak ? 1 / L.leak[1] : 1, L.leak ? L.leak[2] : 1, id === 'forest' ? 1 : 0); LOOK.uSunPool.value.set(O.x + (bm ? bm.pool[0] : 0), O.z + (bm ? bm.pool[1] : 0), 0, bm ? bm.pool[2] : 0); LOOK.uFieldK.value = 1;
+    useField(id === 'forest' ? FIELD.forest : R?.field, { ox: O.x, oz: O.z, cool: id === 'nest' ? 0x8ff0de : 0x8fe6ff }); shadowAt.x = 1e9;
     if (id === 'hall' || id === 'nest') G.expo = 0.42; // 進入陰暗處：曝光 0.8 秒平滑拉升（§4 Auto-Exposure）
     if (id !== 'forest') ART.uWind.value.set(0, id === 'pass' ? 1.7 : 0); torchL.visible = id === 'nest' && G.torch; HUD.zone = undefined;
   }
@@ -1293,16 +1330,26 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
       if (t > CFG.regroupDelay && t < CFG.regroupDelay + 0.1) prompt(T('p.regroup'), 1.6);
       const ws = lerp(0.3, 2.2, 0.5 + 0.5 * Math.sin(G.now * 0.11) * Math.sin(G.now * 0.037 + 1)); ART.uWind.value.set(Math.sin(G.now * 0.05) * 0.2, ws); // 全域風場：北風陣風
     }
-    G.vis = lerp(G.vis, base, 1 - Math.exp(-dt * 2.5)); scene.fog.density = 1.73 / G.vis;
+    if (zone === 'forest') fogColor.lerpColors(fogTown, fogDeep, smooth(-24, 46, P.pos.z)); // 走進樹冠底下，霧色由暖灰轉成較深的青綠
+    G.vis = lerp(G.vis, base, 1 - Math.exp(-dt * 2.5)); scene.fog.density = 1.73 / G.vis * (lean && (STEPS[stepNow].direct || !phone) ? 1.35 : 1); // 直接繪製時霧在 sRGB 空間混合，加濃才會有相同的能見度
     const L = LIGHT[zone]; if (L.fog) { ART.fogHole.value.w = 0; scene.fog.color.setHex(L.fog); scene.background.setHex(L.bg); } else { scene.fog.color.copy(fogColor); scene.background.copy(fogColor); }
     G.expo = lerp(G.expo, 1, 1 - Math.exp(-dt / 0.27));
-    hemi.intensity = lightBase.hemi * G.expo; sun.intensity = lightBase.sun * G.expo; scene.environmentIntensity = lightBase.env * G.expo;
-    if (forest.visible) FW.update(dt, G.now, P.pos, G.vis); else if (hall.visible) { HW.update(dt, G.now); HW.setExposure(G.expo); } else ZN[zone].update(dt, G.now, P.pos.x - ORIGIN[zone].x, P.pos.z - ORIGIN[zone].z, G.expo);
+    hemi.intensity = lightBase.hemi * G.expo; sun.intensity = lightBase.sun * G.expo; scene.environmentIntensity = lightBase.env * G.expo; LOOK.uBeam.value.copy(sun.color).multiplyScalar(sun.intensity);
+    if (forest.visible) FW.update(dt, G.now, P.pos, G.vis, camera); else if (hall.visible) { HW.update(dt, G.now, P.pos); HW.setExposure(G.expo); } else ZN[zone].update(dt, G.now, P.pos.x - ORIGIN[zone].x, P.pos.z - ORIGIN[zone].z, G.expo);
     if (torchL.visible) { torchL.position.set(P.pos.x + Math.sin(P.yaw - 0.7) * 0.6, 1.9, P.pos.z + Math.cos(P.yaw - 0.7) * 0.6); torchL.intensity = 11 + Math.sin(G.now * 13) * 1.2 + Math.sin(G.now * 31) * 0.8; }
-    sun.position.copy(P.pos).addScaledVector(ART.SUN_DIR, 105); ART.fogSun.value.w = L.beam; sun.target.position.copy(P.pos);
+    aimSun(); rig.update(P.pos, dt); if ((castT -= dt) <= 0) { castT = 0.8; dynamics(); } cast.update(P.pos, P.deck ? P.pos.y : zone === 'pass' ? 0.05 : 0, 0.42 * G.expo * (zone === 'forest' ? clamp(G.vis / 60, 0.55, 1) : 1), zone === 'forest' ? FW.reach(G.vis) : 120);
     if (G.playing && ac && (G.trackT = (G.trackT || 0) - dt) <= 0) { G.trackT = 0.5; playTrack(zoneTrack()); }
     ambience?.update(G.now, { place: zone === 'hall' ? 'hall' : zone === 'nest' ? 'cave' : zone === 'pass' ? (P.pos.z < -84 ? 'camp' : 'pass') : P.pos.z < -15 ? 'town' : 'forest', wind: ART.uWind.value.y, vis: G.vis, raining: zone === 'forest' && G.weather === 'drizzle_under_canopy', mist: boss?.mistActive || 0 });
-    if (pipeline) pipeline.setMood(G.mood);
+    pipeline?.setMood(G.mood); if (phone) { phone.setMood(G.mood); phone.strength = lightBase.ray * G.expo; }
+  }
+  // 主光跟著玩家走。陰影中心對齊貼圖格線，移動時邊緣不閃；手機檔只在離上次位置超過 5 m 時重畫（人物不在貼圖裡，另由 shades 畫）
+  const axR = new THREE.Vector3(), axU = new THREE.Vector3(), aim = new THREE.Vector3();
+  let castT = 0, cullMark = -1; // 樹木的顯示範圍剛更新時，陰影晚一幀再畫，兩件重活不擠在同一幀
+  function dynamics() { cast.scan(P.h.g); for (const e of enemies) cast.scan(e.g); for (const h of [G.ally?.h, G.elf?.h, G.mate?.h, G.foeKnight, G.duel?.dark, G.duel?.forest]) if (h?.g) cast.scan(h.g); town.eachPerson((g) => cast.scan(g)); }
+  function aimSun() {
+    if (lean) { const f = G.view === 'fp' ? 9 : 5, x = P.pos.x - Math.sin(G.camYaw) * f, z = P.pos.z - Math.cos(G.camYaw) * f; if (Math.hypot(x - shadowAt.x, z - shadowAt.z) < 5) return; if (zone === 'forest' && FW.culls !== cullMark) { cullMark = FW.culls; return; } shadowAt.x = x; shadowAt.z = z; aim.set(x, P.pos.y, z); dynamics(); renderer.shadowMap.needsUpdate = true; } else aim.copy(P.pos);
+    axR.set(0, 1, 0).cross(sunDir).normalize(); axU.copy(sunDir).cross(axR); const t = 76 / sun.shadow.mapSize.x, a = Math.round(aim.dot(axR) / t) * t, b = Math.round(aim.dot(axU) / t) * t, c = aim.dot(sunDir);
+    aim.set(0, 0, 0).addScaledVector(axR, a).addScaledVector(axU, b).addScaledVector(sunDir, c); sun.target.position.copy(aim); sun.position.copy(aim).addScaledVector(sunDir, 105);
   }
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
   function cameraHits(x, y, z) {
@@ -1346,9 +1393,10 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   }
 
   // ------------------------------------------------------------------ main loop
+  let idleN = 0;
   const timer = new THREE.Timer(); timer.connect(document); // r183+: THREE.Clock 已棄用
   function frame(ts) {
-    timer.update(ts); const raw = timer.getDelta(), dt = Math.min(raw, 0.05); meter?.tick(ts);
+    timer.update(ts); const raw = timer.getDelta(), dt = Math.min(raw, 0.05); meter?.tick(ts); watchBeat(raw * 1000);
     if (G.playing && !G.paused && !G.fading) dynres.sample(performance.now(), raw * 1000); else dynres.reset(performance.now());
     pollGamepad(dt);
     if (G.playing && !G.paused && !G.ended) {
@@ -1360,37 +1408,40 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
         for (const e of enemies) { if (!e.alive) continue; e.flash = Math.max(0, (e.flash || 0) - dt); if (e.pois > 0) { e.pois -= dt; e.poisT -= dt; if (e.poisT <= 0) { e.poisT = 0.8; const d = Math.min(e.hp - 1, W().light * 0.22); if (d > 0) { e.hp -= d; dmgNumber(e.pos.clone().setY(e.big ? (e.hitY || 5) - 0.4 : 0), `${Math.round(d)}`, '#b7e36a'); if (e.big) updateBossBars(); } } }
           if (e.kind === 'spider') updateSpider(e, dt); else if (e.kind === 'knight') updateKnightFoe(e, dt); else if (e.update) e.update(dt); else updateBoss(dt); }
         for (let i = enemies.length - 1; i >= 0; i--) if (!enemies[i].alive) enemies.splice(i, 1);
-        updateAlly(dt); updateTels(dt); stageLogic(dt); town.update(dt);
+        updateAlly(dt); updateTels(dt); updateFlats(dt); stageLogic(dt); town.update(dt);
         G.hurtFlash = Math.max(0, G.hurtFlash - dt * 2);
       }
     } else if (G.ended) G.now += dt;
-    G.wall += dt; town.updatePeople(dt); updateWorldFx(dt); FX.update(dt, G.now); if (G.playing && !G.paused) BFX.update(dt); updateCamera(dt); updateDmg(dt);
+    G.wall += dt; town.updatePeople(dt); updateWorldFx(dt); FX.update(dt, G.now); if (!G.paused) { for (const q of warns) q.w.update(dt); if (G.playing) BFX.update(dt); } updateCamera(dt); updateDmg(dt);
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('cinematic-banner').classList.remove('show'); }
     if (calloutT > 0) { calloutT -= dt; if (calloutT <= 0) $('callout-toast').classList.remove('show'); }
     if (promptT > 0) { promptT -= dt; if (promptT <= 0) $('prompt').classList.remove('on'); }
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); }
-    updateHud(); drawMini(); updateMarkers();
+    updateHud(); if ((miniT -= dt) <= 0) { miniT = lean ? 0.045 : 0; drawMini(); } updateMarkers();
     if (TIERS[tierName].grain && !prefs.quiet) grainEl.style.backgroundPosition = `${(Math.random() * 128) | 0}px ${(Math.random() * 128) | 0}px`;
     renderer.info.autoReset = false; renderer.info.reset();
-    if (TIERS[tierName].pipeline && pipeline) pipeline.render(scene); else renderer.render(scene, camera);
+    renderer.shadowMap.autoUpdate = !lean; const mode = TIERS[tierName].pipeline;
+    const still = lean && (G.paused || !G.playing) && !document.hidden && (idleN = (idleN + 1) & 3) !== 1; // 手機檔：選單或開場卡片蓋著時，後面的場景每四幀才畫一次，省電也不發燙
+    if (beat.skip > 0 || still) { /* 量螢幕節拍或背景靜置，這一幀不畫 */ } else if (mode === 'phone' && phone && !STEPS[stepNow].direct) phone.render(scene); else if (mode === true && pipeline) pipeline.render(scene); else renderer.render(scene, camera);
     G.calls = renderer.info.render.calls; G.tris = renderer.info.render.triangles;
     G.fpsAcc += dt; G.fpsN++; G.fpsT += dt;
     if (G.fpsT > 3) { const fps = G.fpsN / G.fpsAcc; G.fpsShow = fps.toFixed(1); if (settings.quality === 'auto' && fps < 40 && tierName !== 'performance' && G.time > 5) { applyTier(tierName === 'ultra' ? 'high' : 'performance'); toast(T('p.autoDown', { q: T('q.' + tierName) }), 3); } G.fpsT = G.fpsAcc = G.fpsN = 0; }
     requestAnimationFrame(frame);
   }
-  addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+  addEventListener('resize', () => { idleN = 0; VW = innerWidth; VH = innerHeight; renderer.setSize(VW, VH); camera.aspect = VW / VH; camera.updateProjectionMatrix(); });
 
   // ------------------------------------------------------------------ boot
   const busy = () => !G.playing || G.paused || G.ended || P.dead || G.fading || sheet.open || !!G.loadoutOpen;
   town = createTown({ G, P, CFG, T, scene, forest, FW, $, sfx, tone, noise, prompt, banner, toast, pathX, CLEARING, esc, rowB, caption, nestSpots, pbr, FX, tier: buildTier, passGroup: passG, readOnly: !!autostart, busy, inCombat, fade, closeMenu: () => togglePause(false), openMenu, renderMenu, menuOpen: () => sheet.open, chime: menuChime, autosave: () => autosave(true),
     gridAdd, gridDrop, zone: () => zone, enterZone, ensureZone, placePlayer, enterNest, zoneTargets, lastTree, renderObjective: () => { if (G.playing) refreshObjective(); }, updateBells: updateBellObjective, hung: () => bells.filter(b => b.hung).length, lang: () => settings.lang, weaponHud: renderWeaponHud, weaponName: () => [tr('zh', W().nameKey), tr('en', W().nameKey)] });
+  FIELD.forest = FW.finish(town.place);
   $('pid').textContent = String(playerId).slice(0, 18); // 名牌顯示玩家在 LINK START 輸入的 ID
   setWeapon(0, true); refreshDom(); applyPrefs(); setWorld('forest'); placePlayer(0, -62, Math.PI); G.camYaw = 0;
   const snapshot = () => ({ schema: 'sao100.entity_snapshot.v1', floor: 3, t: +G.time.toFixed(3), entities: [
     { id: 'player', kind: 'player', handle: String(playerId), pos: P.pos.toArray().map(v => +v.toFixed(2)), yaw: +P.yaw.toFixed(3), hp: Math.ceil(P.hp), hp_max: CFG.maxHp, state: P.state, skill_id: P.state === 'skill' ? 'f003_vertical_sword_skill' : null },
     ...(G.ally ? [{ id: 'ally', kind: 'ally', faction: G.ally.kind, pos: G.ally.pos.toArray().map(v => +v.toFixed(2)), yaw: +G.ally.h.g.rotation.y.toFixed(3) }] : []),
     ...enemies.filter(e => e.alive).map(e => ({ id: e.id, kind: e.kind, pos: e.pos.toArray().map(v => +v.toFixed(2)), yaw: +e.g.rotation.y.toFixed(3), hp: Math.ceil(e.hp), hp_max: e.maxHp, action: e.act?.kind || e.state || null, aggro: e.aggro ? { ...e.aggro } : null, target: e.targetWho || 'player' }))] });
-  window.__floor003game = { creatures: () => G.creatures, showLoadout: () => showLoadout(), colliders: () => [...grid.values()].flat(), camera,  renderer, G, P, setWeapon, toggleView, WPN, get boss() { return boss; }, enemies, beginStage, chooseFaction, placePlayer, snapshot, buildSave, applySave, town, zone: () => zone, zones: ZN, enterZone, enterNest, leaveNest, testNest, refreshObjective, showBossHud, inCombat, dangers: () => tels.map(t => ({ ...t, hit: inTel(t, P.pos.x, P.pos.z) })), info: () => ({ calls: G.calls, tris: G.tris }), tier: () => tierName, FX, BFX, die };
+  window.__floor003game = { creatures: () => G.creatures, showLoadout: () => showLoadout(), colliders: () => [...grid.values()].flat(), camera,  renderer, G, P, setWeapon, toggleView, WPN, get boss() { return boss; }, enemies, beginStage, chooseFaction, placePlayer, snapshot, buildSave, applySave, town, zone: () => zone, zones: ZN, enterZone, enterNest, leaveNest, testNest, refreshObjective, showBossHud, inCombat, dangers: () => tels.map(t => ({ ...t, hit: inTel(t, P.pos.x, P.pos.z) })), info: () => ({ calls: G.calls, tris: G.tris }), tier: () => tierName, FX, BFX, die, look: { step: applyStep, get now() { return stepNow; }, get phone() { return phone; }, FW, LOOK, rig, cast, FIELD, textures: FL.textureStatus, dynres, beat, telegraph, covers: inTel } };
   (async () => {
     loadedSave = await dbGet('saves', SAVE_KEY);
     town.start(); if (autostart) { const n = RANK[Number(autostart)] ? Number(autostart) : 1; if (n >= 2) G.faction = 'dark'; if (n === 3) town.data.treent = town.data.passOpen = true; beginStage(n, n === 1); if (n === 2) placePlayer(CLEARING.x + 2, CLEARING.z - 20, 0); return; }
@@ -1398,5 +1449,16 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     if (validSave(loadedSave) && d && !d.ironman_dead && (!d.cleared || d.stage === 5) && ((d.stage || 1) > 1 || (d.bells_hung || 0) > 0 || d.town?.log?.includes('f003:'))) { $('b-continue').style.display = ''; $('b-continue').textContent = T('intro.continue', { n: RANK[d.stage] || 1 }); }
     $('intro').classList.add('on');
   })();
-  requestAnimationFrame(frame);
+  // 開場預熱：著色器先編好再開始畫；貼圖一幀上傳一張；玩家還在看開場說明時，把隘口與巢穴也先建好
+  const rest = (ms = 0) => new Promise(r => setTimeout(r, ms)), nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+  const compile = () => { const t = TIERS[tierName].pipeline === 'phone' && phone && !STEPS[stepNow].direct ? phone.targets.main : null, tone = renderer.toneMapping; if (t) { renderer.setRenderTarget(t); renderer.toneMapping = THREE.NoToneMapping; } let p; try { p = renderer.compileAsync(scene, camera); } catch { p = null; } renderer.setRenderTarget(null); renderer.toneMapping = tone; return Promise.race([p, rest(5000)]).catch(() => { }); };
+  async function warmUp() {
+    canvas.style.opacity = 0; canvas.style.transition = 'opacity .7s'; updateWorldFx(0); updateCamera(1); if (TIERS[tierName].pipeline !== true) await compile();
+    requestAnimationFrame(frame); await nextFrame(); await nextFrame(); if (!G.playing) P.h.g.visible = vm.visible = false; canvas.style.opacity = 1; // 開場只看風景，開始後主角與手上的劍才出現
+    await Promise.race([FL.texturesReady(), rest(15000)]); for (const t of FL.textureStatus().list) { try { renderer.initTexture(t); } catch { } await nextFrame(); }
+    FW.bakeFar(renderer, scene); await nextFrame();
+    for (const id of ['pass', 'nest']) { await rest(500); if (G.playing || PRE[id] || document.hidden) break; makeZone(id); await nextFrame(); if (TIERS[tierName].pipeline !== true) await compile(); }
+    await rest(400); if (!G.playing && !document.hidden) beat.skip = 13;
+  }
+  warmUp().catch((e) => { console.error(e); canvas.style.opacity = 1; });
 }

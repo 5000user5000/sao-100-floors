@@ -3,8 +3,8 @@
 // 怠惰樹人 The Indolent Treent：同一套樹人骨架的苔綠變體；會打瞌睡回血，要用劍技叫醒。
 // 數值、招式與外觀為本專案擴寫；名稱與「女王巢穴／野外 Boss 守隘口」為原著錨點。
 import * as THREE from 'three';
-import * as ART from './art.js?v=7';
-import { REST, side, ease, settle } from './nerius.js?v=2';
+import * as ART from './art.js?v=8';
+import { REST, side, ease, settle } from './nerius.js?v=3';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
@@ -38,7 +38,7 @@ export function makeQueen() {
   const abM = ART.patchMat(new THREE.MeshPhysicalMaterial({ map: abdomenTex(), roughness: 0.34, metalness: 0.15, clearcoat: 0.55, clearcoatRoughness: 0.35 }), 'queenab', [ART.PATCH.char(m.U)]), abd = new THREE.Mesh(ab, abM); abd.position.set(0, 0.38, -1.42); abd.rotation.x = 0.3; abd.castShadow = true; body.add(abd);
   const cr = new ART.Batch(); for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.36, L = 0.52 - Math.abs(i - 3) * 0.075; cr.add(ART.organicTube([V(Math.sin(a) * 0.3, 0.34, 0.42), V(Math.sin(a) * 0.44, 0.34 + L * 0.55, 0.34), V(Math.sin(a) * 0.56, 0.36 + L, 0.12)], (t) => 0.05 * (1 - t * 0.94), { radial: 7, seg: 9, bump: 0 }), i % 2 ? 0xd9a844 : 0xf0c766); } const crown = cr.build(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.9, roughness: 0.28, emissive: 0x3a2608 })); crown.matrixAutoUpdate = true; body.add(crown);
   const eyeM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.35, 0.2), toneMapped: false }), eg = []; for (const [x, y, z, s] of [[0.1, 0.14, 1.0, 0.055], [-0.1, 0.14, 1.0, 0.055], [0.24, 0.17, 0.94, 0.04], [-0.24, 0.17, 0.94, 0.04], [0.09, 0.25, 0.93, 0.035], [-0.09, 0.25, 0.93, 0.035], [0.33, 0.24, 0.83, 0.03], [-0.33, 0.24, 0.83, 0.03]]) eg.push(new THREE.SphereGeometry(s, 8, 6).translate(x, y, z)); const eyes = new THREE.Mesh(ART.merge(eg), eyeM); body.add(eyes);
-  const glow = new THREE.PointLight(0xff5a2a, 6, 9, 2); glow.position.set(0, 0.7, 1.7); body.add(glow);
+  const glow = new ART.Lamp(0xff5a2a, 6, 9, 2); glow.position.set(0, 0.7, 1.7); body.add(glow);
   g.scale.setScalar(k); return { ...m, g, abd, eyes, eyeM, glow, bodyBone: body, legs: bones.slice(2), baseY: body.position.y };
 }
 const QREST = { rx: 0, rz: 0, dy: 0, fl: 0, abd: 0.3 };

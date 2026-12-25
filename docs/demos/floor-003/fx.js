@@ -3,7 +3,7 @@
 // 多邊形碎裂消散 shader、結晶光效（回復螺旋／解毒淨化環／轉移光柱）、安全圈六角光盾、Switch 殘影與風線、
 // 異常狀態體表粒子、地面貼花（腳印／重踏裂痕）。每類特效各用一個 draw call 的池子。
 import * as THREE from 'three';
-import { softDotTex, shaftTex, makeCanvas, tex } from './art.js?v=7';
+import { softDotTex, shaftTex, makeCanvas, tex } from './art.js?v=8';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const cr = (p0, p1, p2, p3, t, out) => { const t2 = t * t, t3 = t2 * t; return out.set(0, 0, 0)
@@ -56,7 +56,7 @@ export function createFx(scene) {
     for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.life -= dt; if (s.life <= 0) { sparks.splice(i, 1); continue; }
       s.v.y -= 14 * dt; s.p.addScaledVector(s.v, dt); if (s.p.y < 0.03 && s.v.y < 0) { s.p.y = 0.03; s.v.y *= -0.35; s.v.x *= 0.6; s.v.z *= 0.6; } }
     for (const s of sparks) { m4.lookAt(tgt.copy(s.p).add(s.v), s.p, up); q.setFromRotationMatrix(m4); const k = Math.min(1, s.life * 2.5); m4.compose(s.p, q, sc.set(k, k, Math.min(2.2, s.v.length() * 0.18) * k)); spMesh.setMatrixAt(n++, m4); }
-    spMesh.count = n; spMesh.instanceMatrix.needsUpdate = true;
+    spMesh.count = n; spMesh.visible = n > 0; if (n) spMesh.instanceMatrix.needsUpdate = true;
   }
 
   // ---------------------------------------------------------------- polygon shards
@@ -70,7 +70,7 @@ export function createFx(scene) {
     let n = 0;
     for (let i = shards.length - 1; i >= 0; i--) { const s = shards[i]; s.life -= dt; if (s.life <= 0) { shards.splice(i, 1); continue; } s.v.y += (0.8 - s.v.y) * dt * 1.4; s.v.x *= 1 - dt; s.v.z *= 1 - dt; s.p.addScaledVector(s.v, dt); s.r.addScaledVector(s.rv, dt); }
     for (const s of shards) { const k = Math.min(1, s.life / 1.1); m4.compose(s.p, q.setFromEuler(eul.set(s.r.x, s.r.y, s.r.z)), sc.setScalar(0.4 + k * 0.8)); shMesh.setMatrixAt(n, m4); shMesh.setColorAt(n, tmpC.copy(s.c).multiplyScalar(k)); n++; }
-    shMesh.count = n; shMesh.instanceMatrix.needsUpdate = true; if (shMesh.instanceColor) shMesh.instanceColor.needsUpdate = true;
+    shMesh.count = n; shMesh.visible = n > 0; if (n) shMesh.instanceMatrix.needsUpdate = true; if (n && shMesh.instanceColor) shMesh.instanceColor.needsUpdate = true;
   }
 
   // ---------------------------------------------------------------- polygon shatter dissolve (SAO 多邊形碎裂消散)
@@ -82,6 +82,7 @@ export function createFx(scene) {
   const dissolveFS = `uniform vec3 uCol; varying float vK;
     void main() { vec3 c = mix( uCol, vec3( 1.7, 2.5, 2.9 ), smoothstep( 0.0, 0.35, vK ) ); float a = 1.0 - smoothstep( 0.5, 1.0, vK ); gl_FragColor = vec4( c * ( 0.55 + 0.9 * vK ), a ); }`;
   function shatterDissolve(geo, color = new THREE.Color(0.8, 1.4, 1.8), dur = 1.4) {
+    if (geo.index) geo = geo.toNonIndexed(); // 碎片以三角形為單位飛散，共用頂點要先拆開
     const n = geo.attributes.position.count, P = geo.attributes.position, ctr = new Float32Array(n * 3), rr = new Float32Array(n);
     for (let t = 0; t + 2 < n; t += 3) { const cx = (P.getX(t) + P.getX(t + 1) + P.getX(t + 2)) / 3, cy = (P.getY(t) + P.getY(t + 1) + P.getY(t + 2)) / 3, cz = (P.getZ(t) + P.getZ(t + 1) + P.getZ(t + 2)) / 3, r = Math.random(); for (let k = 0; k < 3; k++) { ctr.set([cx, cy, cz], (t + k) * 3); rr[t + k] = r; } }
     geo.setAttribute('aCenter', new THREE.BufferAttribute(ctr, 3)); geo.setAttribute('aRand', new THREE.BufferAttribute(rr, 1));
@@ -163,7 +164,7 @@ export function createFx(scene) {
   function crack(pos, r) { decal(cracks, pos, Math.random() * 6.283, r * 2, r * 2, 10); }
   function updateDecals(dt) { for (const pool of [feet, cracks]) { let n = 0; for (let i = pool.list.length - 1; i >= 0; i--) { const d = pool.list[i]; d.life -= dt; if (d.life <= 0) pool.list.splice(i, 1); }
     for (const d of pool.list) { m4.compose(d.p, q.setFromAxisAngle(up, d.yaw), sc.set(d.sx, 1, d.sz)); pool.im.setMatrixAt(n, m4); pool.im.setColorAt(n, tmpC.setRGB(Math.min(1, d.life / d.max * 1.5) * 0.85, 0, 0)); n++; }
-    pool.im.count = n; pool.im.instanceMatrix.needsUpdate = true; pool.im.instanceColor.needsUpdate = true; } }
+    pool.im.count = n; pool.im.visible = n > 0; if (n) pool.im.instanceMatrix.needsUpdate = pool.im.instanceColor.needsUpdate = true; } }
 
   function update(dt, now) {
     updateRibbon(now); updateSparks(dt); updateShards(dt); updateStatus(now); updateDecals(dt);

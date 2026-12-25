@@ -3,7 +3,7 @@
 // 同一個模型靠「依綁定位置限定範圍的換色」＋體型微調＋小配件，做出規格裡的歐文、拉姆、托爾、瑪蒂達等人。
 // 載入失敗或尚未載入時，回退本層原本的程序人形，任務照常可玩。
 import * as THREE from 'three';
-import * as ART from './art.js?v=7';
+import * as ART from './art.js?v=8';
 import { buildAutoSkinnedHumanoid } from '../../shared/models/rig-loader.js?v=1';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), C = (h) => new THREE.Color(h);

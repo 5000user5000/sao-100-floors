@@ -2,7 +2,7 @@
 // 依 floors/floor-003/boss.md：根刺竄出、根網、擴散毒霧、碎石；姿勢以關節目標值＋阻尼趨近，不需要動作檔。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { organicTube, softDotTex, softGround } from './art.js?v=7';
+import { organicTube, softDotTex, softGround } from './art.js?v=8';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const clamp01 = (x) => Math.min(1, Math.max(0, x));

@@ -1,9 +1,10 @@
 // SAO 100 Floors — Floor 003：居民、對話、任務、商店、升降籃與路石（MIT）
 // 操作與畫面沿用第一層：E 交談、珍珠白斜切提示條、對話開在共用選單視窗、頭頂八面體游標。
 // 接共用模組：S14 互動目標、S15 任務日誌、S18 時機條、S19 商店、S29 路石、S06 共用存檔（只寫旗標、關鍵物品與通關，不動 Col）。
+import { Lamp } from './look.js?v=1';
 import * as THREE from 'three';
-import { createPerson, npcCursor, preloadPeople } from './people.js?v=1';
-import { TOWN, LIFT, NEST, PASS, buildTown, buildNestMouth, makeWaystone } from './places.js?v=1';
+import { createPerson, npcCursor, preloadPeople } from './people.js?v=2';
+import { TOWN, LIFT, NEST, PASS, buildTown, buildNestMouth, makeWaystone } from './places.js?v=2';
 import { QUESTS, FLAGS, ITEMS, CAST_INFO, TALK, SHELVES } from './story.js?v=1';
 import { createInteractTargets } from '../../shared/interact/target.js?v=1';
 import { defineQuests, createQuestLog } from '../../shared/quest-log/quest-log.js?v=1';
@@ -21,7 +22,7 @@ export function createTown(ctx) {
   const { G, P, CFG, T, scene, forest, FW, $, sfx, tone, noise, prompt, banner, toast, pathX, CLEARING, esc, rowB, caption, nestSpots } = ctx;
   const L = () => (ctx.lang() === 'en' ? 1 : 0), pick = (pair) => (pair ? pair[L()] : ''), touch = matchMedia('(pointer:coarse)').matches;
   let D = FRESH(); // 本輪進度（隨存檔）
-  const W = buildTown({ forest, pbr: ctx.pbr, M: FW.M, addCollider: ctx.gridAdd, tier: ctx.tier }), lift = W.lift;
+  const W = buildTown({ forest: FW.townG || forest, pbr: ctx.pbr, M: FW.M, addCollider: ctx.gridAdd, tier: ctx.tier }), lift = W.lift;
 
   // ------------------------------------------------------------------ 任務日誌（S15）：存在本層存檔裡，重新開始就清空
   const qDefs = defineQuests(QUESTS); let qRaw = null, log = null;
@@ -177,7 +178,7 @@ export function createTown(ctx) {
   }
 
   // 第三棵指標樹下的舊背包
-  const backpack = new THREE.Group(); { const m = new THREE.MeshStandardMaterial({ color: 0x6b5236, roughness: 0.95 }), b = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.26, 3, 3, 3), m); { const p = b.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 - Math.max(0, y) * 0.5)); p.setZ(i, p.getZ(i) * (1.15 - Math.abs(y) * 0.6)); } b.geometry.computeVertexNormals(); } b.position.y = 0.26; const f = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.3), m); f.position.set(0, 0.5, 0.03); f.rotation.x = 0.25; const pp = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.2), new THREE.MeshStandardMaterial({ color: 0xe4d4aa, side: THREE.DoubleSide })); pp.position.set(0.05, 0.6, 0.02); pp.rotation.set(-0.5, 0.2, 0.2); const l = new THREE.PointLight(0xffd68a, 5, 5, 2); l.position.y = 0.9; backpack.add(b, f, pp, l); backpack.visible = false; forest.add(backpack); }
+  const backpack = new THREE.Group(); { const m = new THREE.MeshStandardMaterial({ color: 0x6b5236, roughness: 0.95 }), b = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.26, 3, 3, 3), m); { const p = b.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 - Math.max(0, y) * 0.5)); p.setZ(i, p.getZ(i) * (1.15 - Math.abs(y) * 0.6)); } b.geometry.computeVertexNormals(); } b.position.y = 0.26; const f = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.3), m); f.position.set(0, 0.5, 0.03); f.rotation.x = 0.25; const pp = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.2), new THREE.MeshStandardMaterial({ color: 0xe4d4aa, side: THREE.DoubleSide })); pp.position.set(0.05, 0.6, 0.02); pp.rotation.set(-0.5, 0.2, 0.2); const l = new Lamp(0xffd68a, 5, 5, 2); l.position.y = 0.9; backpack.add(b, f, pp, l); backpack.visible = false; forest.add(backpack); }
 
   // ------------------------------------------------------------------ 每幀
   const look = V(0, 1.6, 0);
@@ -194,12 +195,12 @@ export function createTown(ctx) {
   function update(dt) {
     travel.step(dt); const v = travel.view(); darkEl.style.opacity = v.dark; if (v.notice && v.notice !== lastNote) toast(v.notice, 2.6); lastNote = v.notice;
     for (const [id, s] of Object.entries(stoneObj)) s.set(travel.usable(id), G.now);
-    updateLift(dt); W.update(dt, G.now); targets.update(ctx.busy() || game || P.ride ? [] : candidates()); showPrompt(targets.current);
+    updateLift(dt); W.update(dt, G.now); if (ctx.busy() || game || P.ride) targets.update([]); else if ((scanT -= dt) <= 0) { scanT = 0.07; targets.update(candidates()); } showPrompt(targets.current); // 互動目標一秒掃 14 次就夠
     if (ctx.zone() === 'forest' && P.pos.z > 0) D.mud = 'mist';
     // 走近今天的巢穴：解放隊已經在洞口整備；沒買情報的人也可以自己找到
     if (mouth && ctx.zone() === 'forest' && step('guild-charter') === 'nest' && !D.nest.choice) { const d = dist(mouth.mouth); if (d < 75) placeSquad(); if (d < 26 && !D.nest.known) { D.nest.known = true; toast(pick(['找到今天的女王蜘蛛巢穴', "Found today's queen spider nest"]), 2.4); refresh(); ctx.autosave(); } }
   }
-  let lastNote = '';
+  let lastNote = '', scanT = 0;
 
   // ------------------------------------------------------------------ 存檔、日誌與道具頁
   const save = () => ({ ...JSON.parse(JSON.stringify(D)), log: log.exportJSON() });
@@ -222,6 +223,6 @@ export function createTown(ctx) {
   const stone = (id) => ({ x: stoneAt[id][0], y: 0, z: stoneAt[id][1] });
   const markers = () => { const out = []; if (ctx.zone() === 'forest') { for (const e of people.values()) if (e?.cur && e.zone === 'forest') out.push([e.p.g.position.x, e.p.g.position.z, e.who === 'smith' || e.who === 'crystal' || e.who === 'scout' ? '#42b7aa' : '#f6c85f']); if (mouth && D.nest.known) out.push([mouth.mouth.x, mouth.mouth.z, '#d9a8ff']); for (const id of ['town', 'edge', 'clearing']) out.push([stoneAt[id][0], stoneAt[id][1], '#8ee8ff']); } return out; };
 
-  return { relang, stone, saveItems, quick, keyTo, keyDone, start, update, updatePeople, interact, action, npcHtml, heading, itemsHtml, questHtml, stonesHtml, sideGoal, markers, save, load, reset, assume, mirror, advance, step, st, add, n, spawnPass: (Z) => { for (const id of ['pass', 'dessel']) { const a = stoneAt[id]; stoneObj[id] = makeWaystone(ctx.passGroup, a[0] - PASS.x, a[1]); Z.obstacles.push({ x: a[0] - PASS.x, z: a[1], r: 0.62, h: 2 }); } preloadPeople().then(() => populate(PASS_ROSTER(Z))); },
+  return { place: W, eachPerson: (fn) => { for (const e of people.values()) if (e?.p?.g?.visible) fn(e.p.g); }, relang, stone, saveItems, quick, keyTo, keyDone, start, update, updatePeople, interact, action, npcHtml, heading, itemsHtml, questHtml, stonesHtml, sideGoal, markers, save, load, reset, assume, mirror, advance, step, st, add, n, spawnPass: (Z) => { for (const id of ['pass', 'dessel']) { const a = stoneAt[id]; stoneObj[id] = makeWaystone(ctx.passGroup, a[0] - PASS.x, a[1]); Z.obstacles.push({ x: a[0] - PASS.x, z: a[1], r: 0.62, h: 2 }); } preloadPeople().then(() => populate(PASS_ROSTER(Z))); },
     get data() { return D; }, get squadHere() { return squad.length > 0 && !!mouth; }, get mouth() { return mouth; }, get game() { return game; }, lift, W, targets, travel: () => travel, talkTo, syncProps, people, cap, travelTo: go, leaveTalk() { cur = null; }, enhK: (i) => 1 + D.enh[i] * 0.06, venom: (i) => D.venom[i], enh: (i) => D.enh[i], placeSquad, ensureMouth };
 }
